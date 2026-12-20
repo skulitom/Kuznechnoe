@@ -11,6 +11,7 @@ import { joinMarsh } from './railMarsh.js'
 import { streamWidth } from './streams.js'
 import { market, marketApron, storeShed, serviceApron, docks, centre, stairways, platformRadius, flags } from './novostroyekPlan.js'
 import { paths as bankPaths, ascents } from './novostroyekAscent.js'
+import { pondHuts, pondPaths, pondFences } from './forestPondPlan.js'
 import { gardens } from './allotmentPlan.js'
 import { hillPaths } from './lookout.js'
 import { forestTracks, footprint, isSpur } from './forestPlan.js'
@@ -219,6 +220,10 @@ export function atlas(canvas, data, H) {
       stroke(line, dirt || yardLane(line) || woodlandRoad(line) || turnout ? '#f6e3bf' : '#fffff5', size)
     }
     if (s > 0.52) {
+      for (const path of pondPaths) stroke(path, '#f6e3bf', 1.47)
+      if (s > 1.6) {
+        for (const { point, w } of pondFences) stroke([point(-w / 2, 0), point(w / 2, 0)], '#928a73', 0.8 / s)
+      }
       for (const path of cutThroughs) stroke(path, '#f6e3bf', 1.03)
       for (const ring of stopBay) fill(ring, '#fffef2')
       fill(stopPad.ring, '#d4cfc6')
@@ -328,7 +333,7 @@ export function atlas(canvas, data, H) {
           }
       }
     if (s > 0.66)
-      for (const { ring, tunnel } of [...gardens, ...novSheds, storeShed]) {
+      for (const { ring, tunnel } of [...gardens, ...novSheds, ...pondHuts, storeShed]) {
         fill(ring, tunnel ? '#cad4cd' : '#a59081')
         stroke(ring, '#8d8175', 0.55 / s)
       }

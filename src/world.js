@@ -14,6 +14,7 @@ import { bogForest } from './bogForest.js'
 import { bogPlan } from './volkovskoye.js'
 import { fitRailLake } from './railMarsh.js'
 import { waterLevels } from './swimming.js'
+import { findPond } from './forestPondPlan.js'
 import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { graniteField } from './granite.js'
@@ -147,7 +148,7 @@ export async function createWorld(canvas, data) {
   const works = approaches(data, H),
     plants = routePlants(data, H, roads)
   const ridges = ridgeDetails(scene, H, season, assets, plants, roads)
-  const { trail, thread, wind, beachNet, dandelions, updateMarket, updateSunShop, stairHeight, rocks, roof } = town(
+  const { trail, thread, wind, beachNet, dandelions, updateMarket, updateSunShop, stairHeight, rocks, pondRocks, roof } = town(
     scene,
     data,
     H,
@@ -160,7 +161,10 @@ export async function createWorld(canvas, data) {
     streams.shoreHeight,
   )
   banks(streams, H, roads, plants, rocks)
-  const reeds = marshPlants(scene, season, H, plants, roads, streams)
+  // Granite variants are seeded in insertion order. Keep the existing banks unchanged.
+  rocks.push(...pondRocks)
+  const gardenPond = findPond(data.lakes)
+  const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond)
   const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks)
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small)
   const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small)

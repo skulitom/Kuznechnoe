@@ -11,6 +11,7 @@ import { marshCrossing } from './railMarsh.js'
 import { waterField } from './swimming.js'
 import { kioskId } from './fairPlan.js'
 import { easternObstacles } from './novostroyekPlan.js'
+import { pondObstacles } from './forestPondPlan.js'
 import { gardens, gardenEdges } from './allotmentPlan.js'
 import { squareObstacles } from './plazas.js'
 import { plotPlan, gardenFences, plotTrees, plotPosts } from './upperPlots.js'
@@ -38,7 +39,7 @@ import { findGrip, handReach, pullUp } from './roofWalk.js'
 import { clamp } from './landscape.js'
 
 // Leave a scenic margin between the player and the edge of the terrain mesh.
-export const bounds = { west: -1930, east: 2030, north: -2475, south: 1950 }
+export const bounds = { west: -1930, east: 2140, north: -2475, south: 1950 }
 function inside(points, x, z) {
   let odd = false
   for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
@@ -103,7 +104,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   if (hasStation) {
     for (const lot of plotPlan(data.buildings)) index(lot.returns)
-    for (const item of [...gardens, ...gardenEdges, ...novBuildings, ...yardFences(data)]) index(item.ring)
+    for (const item of [...pondObstacles, ...gardens, ...gardenEdges, ...novBuildings, ...yardFences(data)]) index(item.ring)
     for (const fence of gardenFences) index(fence.ring)
     for (const [hut] of cornerHuts) index(hut.ring)
     for (const p of [

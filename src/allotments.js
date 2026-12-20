@@ -1,4 +1,5 @@
 import { novBuildings, novSheds, byYard } from './novYards.js'
+import { pondHuts, pondFences, pondTrails, pondBeds } from './forestPondPlan.js'
 import { gardens, gardenEdges, inGarden, site, pathBounds, plotPaths } from './allotmentPlan.js'
 import { paving } from './paving.js'
 import { Color } from 'three'
@@ -85,6 +86,13 @@ export function allotments({
 }) {
   let seed = 120121012
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  // Adding plots at the pond must not redraw the older yards and tree lines.
+  function* withPond(existing, additions) {
+    yield* existing
+    const saved = seed
+    yield* additions
+    seed = saved
+  }
   const { boards: wood, stone, cover } = garageBatches
   const mesh = new Batch(),
     glass = new Batch()
@@ -98,7 +106,7 @@ export function allotments({
     )
   for (const [i, row] of plotPaths.entries())
     strip(footway, row, i === 0 ? 2.29 : 1.52, 0.044, 0xaf9e85, 3.21)
-  for (const g of [...gardens, ...novSheds]) {
+  for (const g of withPond([...gardens, ...novSheds], pondHuts)) {
     const { x, z, w, d, a, point, i } = g
     const l = w / 2,
       r = d / 2
@@ -359,7 +367,7 @@ export function allotments({
     }
   }
 
-  for (const { x, z, w, a, i, point } of [...gardenEdges, ...fences]) {
+  for (const { x, z, w, a, i, point } of withPond([...gardenEdges, ...fences], pondFences)) {
     const { local: p, box } = frame(x, 0, z, a),
       n = ceil(w / 2.327),
       h = 1.174 + (i % 4) * 0.087
@@ -414,9 +422,9 @@ export function allotments({
       }
     }
   }
-  const occupied = [...gardens, ...gardenEdges, ...pathBounds, ...novBuildings, ...fences]
+  const occupied = [...gardens, ...gardenEdges, ...pathBounds, ...novBuildings, ...fences, ...pondHuts, ...pondFences]
   // Short timber-edged rows. Omit any bed close to a roof or fence.
-  for (const [x, z, a, count] of [
+  for (const [x, z, a, count] of withPond([
     [803.2, -15.8, 0.342, 4],
     [813.1, -14.68, -0.953, 3],
     [836.7, -16.6, 0.673, 6],
@@ -485,7 +493,7 @@ export function allotments({
     [1308, 169, -0.13, 7],
     [1323, 174, -0.12, 6],
     [1406, 57, -1.07, 6],
-  ]) {
+  ], pondBeds)) {
     const { local: p } = frame(x, 0, z, a)
     const edge = (u, v, dy = 0) => {
       const t = p(u, 0, v)
@@ -500,6 +508,7 @@ export function allotments({
       const bed = site(center.x, center.z, l * 2, 1.08, a)
       if (
         byYard(center.x, center.z, 1.4) ||
+        (x > 1900 && [center, ...points].some(p => pondTrails.blocked(p.x, p.z, null, 0.48))) ||
         occupied.some((b) => b.overlaps(bed, 0.36)) ||
         [...points, center].some((q) => roadLookup.blocked(q.x, q.z, null, 0.72))
       )

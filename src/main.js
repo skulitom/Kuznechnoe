@@ -64,6 +64,7 @@ import { captureMouse, mouseLook, walkLens } from './mouseLook.js'
 import { atlas } from './atlas.js'
 import { english, toggleLanguage, t, tr, nameOf, labelOf, streetName } from './language.js'
 import { places, credit } from './places.js'
+import { pondPanorama } from './forestPondPlan.js'
 import { sources, sphereViewer } from './photos.js'
 
 const $ = (q) => document.querySelector(q)
@@ -213,7 +214,7 @@ function help() {
     <p>${icon(CloudSnow)}<span><b>Погода и освещение</b> В меню справа вверху выберите время года, погоду и время суток. Чтобы земля покрылась снегом, выберите зиму. Для снегопада включите «Снег».</span></p>
     <p>${icon(MapIcon)}<span><b>Старт с карты</b> Нажмите «Выбрать старт», укажите точку на карте и выберите «Идти отсюда». Клавиша M вернёт вас на карту.</span></p>
     <p>${icon(Route)}<span><b>К Окунёвке</b> Следуйте вдоль золотой линии. Выберите остановку или точку на графике высот. Пробел ставит маршрут на паузу. Нажмите «Прогулка», чтобы продолжить пешком.</span></p></div>
-    <p>Во время прогулки приближайте вид колёсиком. Нажмите Esc и выберите «Панорамы», чтобы посмотреть ближайшие снимки Google по направлению взгляда. У гаражей за улицей Новостроек и в некоторых дворах доступен вид со спутника. В 31 точке кнопка «Фото · 2020» откроет снимок здания.</p>
+    <p>Во время прогулки приближайте вид колёсиком. Нажмите Esc и выберите «Панорамы», чтобы посмотреть ближайшие снимки Google по направлению взгляда. У гаражей за улицей Новостроек, в огородах у лесного пруда и в некоторых дворах доступен вид со спутника. В 31 точке кнопка «Фото · 2020» откроет снимок здания.</p>
     <p>Приблизьте карту, чтобы увидеть названия улиц и рельеф. F — полный экран, H — скрыть управление, Home — вернуться к общему виду.</p>
     <button class="pill accent" id="about">Источники и авторы</button>`,
       `<h2>Exploring Kuznechnoe</h2>
@@ -225,7 +226,7 @@ function help() {
     <p>${icon(CloudSnow)}<span><b>Weather and light</b> Open the season menu at the top right to choose weather and time of day. Winter covers the ground in snow. Choose Snow for falling flakes in any season.</span></p>
     <p>${icon(MapIcon)}<span><b>Start on the map</b> Choose Pick walk start, tap a spot and select Walk here. Press M to return to the map.</span></p>
     <p>${icon(Route)}<span><b>Okunovka route</b> Follow the gold line, scrub the elevation profile or jump to a stop. Space pauses playback. Select Walk to take over at that point.</span></p></div>
-    <p>In Walk mode, scroll to zoom. Press Esc and select Street View to compare your location and direction with nearby Google imagery, where available. In the garage lanes off Novostroyek, in the garden lanes west of Gagarina, near the rink, on Tsentralnaya and in the upper courtyards of Priozerskoye, Satellite map opens the overhead view. At 31 matched viewpoints around town, Photo · 2020 opens a photograph of the same building.</p>
+    <p>In Walk mode, scroll to zoom. Press Esc and select Street View to compare your location and direction with nearby Google imagery, where available. In the garage lanes off Novostroyek, in the gardens west of Gagarina and by the forest pond, near the rink, on Tsentralnaya and in the upper courtyards of Priozerskoye, Satellite map opens the overhead view. At 31 matched viewpoints around town, Photo · 2020 opens a photograph of the same building.</p>
     <p>On the map, zoom in for street names and slope shading. Press F for fullscreen, H to hide controls or Home to reset.</p>
     <button class="pill accent" id="about">Sources and credits</button>`,
     ),
@@ -234,8 +235,9 @@ function help() {
 }
 const satellite = (coords) =>
   'https://www.google.com/maps/@?api=1&map_action=map&center=' + coords + '&zoom=19&basemap=satellite'
-function street(coords, angle, tilt) {
-  const base = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + coords + '&heading=' + angle
+function street(coords, angle, tilt, panorama) {
+  const base = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + coords +
+    '&heading=' + angle + (panorama ? '&pano=' + panorama : '')
   if (tilt == null) return base
   // Maps takes horizontal field of view and positive pitch points up.
   const horizontal =
@@ -308,6 +310,9 @@ function gallery(p, i = 0) {
     many = p.photos.length > 1,
     caption = {
       school: t('Earlier school building'),
+      'pond-bend': tr('Гранит у поворота', 'Granite at the bend'),
+      'pond-ascent': tr('Южный подъём', 'South climb'),
+      'pond-plots': tr('Теплицы у пруда', 'Greenhouses by the pond'),
       'stadium-goal': tr('Южные ворота', 'South goal'),
       'stadium-court': tr('Баскетбольная площадка', 'Basketball court'),
       'stadium-track': tr('Беговая дорожка', 'Running track'),
@@ -960,6 +965,7 @@ function updateWalkInfo() {
   el('geo').textContent = lat + tr('° С, ', '° N, ') + lon + tr('° В', '° E')
   const address = world.roads.street(s.x, s.z)
   const atStadium = onStadium(s.x, s.z, 5)
+  const atPond = s.x > 1955 && s.x < 2110 && s.z > 91 && s.z < 291
   const name = el('address')
   if (s.swimming) name.textContent = tr('Плавание', 'Swimming')
   else if (s.wading) name.textContent = tr('Мелководье', 'Wading')
@@ -969,6 +975,7 @@ function updateWalkInfo() {
       ? tr('Солнышко · 2 этаж', 'Solnishko · Upstairs')
       : tr('Солнышко · 1 этаж', 'Solnishko · Ground floor')
   } else if (inShop(s.x, s.z)) name.textContent = tr('Пятёрочка', 'Pyaterochka')
+  else if (atPond) name.textContent = tr('Лесной пруд', 'Forest pond')
   else if (atStadium) name.textContent = tr('Школьный стадион', 'School stadium')
   else if (s.x > 1289 && s.x < 1307 && s.z > -93 && s.z < -80)
     name.textContent = tr('Рынок на Юбилейной', 'Yubileynaya market')
@@ -982,6 +989,7 @@ function updateWalkInfo() {
   // The nearest panorama can be on a different street at the rink and upper bend.
   const overhead =
     atStadium ||
+    atPond ||
     (s.x > 1330 && s.x < 1455 && s.z > 23 && s.z < 204) ||
     (s.x > 1222 && s.x <= 1330 && s.z > 159 && s.z < 366) ||
     Math.hypot(s.x - 104.8, s.z + 74) < 37 ||
@@ -995,7 +1003,7 @@ function updateWalkInfo() {
     ? 'https://xn--d1aqfbaa1ao.xn--p1ai/photo/' + ref[3] + '/'
     : overhead
       ? satellite(lat + ',' + lon)
-      : street(lat + ',' + lon, bearing, s.pitch)
+      : street(lat + ',' + lon, bearing, s.pitch, pondPanorama(s.x, s.z))
 }
 function dock() {
   if (s.mode === 'walk') {

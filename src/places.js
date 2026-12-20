@@ -1,3 +1,4 @@
+import { bendView, climbView } from './forestPondPlan.js'
 import { glade, ledge, turnToRock } from './eastRidge.js'
 import {
   Goal,
@@ -1025,6 +1026,35 @@ export const places = [
       'За синей остановкой «Ровное» виден кирпичный домик. Дальше по улице, у поворота на грунтовку, над берёзами поднимается вышка. Высота вышки и размеры построек оценены по снимкам.',
     about:
       'Look past the blue Rovnoye shelter to the brick building. Farther along Novostroyek, the tower rises above the birches by the gravel turn. The tower height and building dimensions are estimated from photographs.',
+  },
+  {
+    id: 'forest-pond',
+    nearby: 'radio-mast',
+    shortRu: 'Лесной пруд',
+    name: 'Forest pond gardens',
+    ru: 'Огороды у лесного пруда',
+    label: 'Forest pond',
+    icon: Sprout,
+    pose: [1990, 182, -0.78, 0.71, 184, 3],
+    walk: bendView.slice(0, 2),
+    heading: bendView[2],
+    tilt: bendView[3] * Math.PI / 180,
+    walkFov: 47,
+    otherWalk: {
+      ru: 'Южный подъём',
+      en: 'South climb',
+      walk: climbView.slice(0, 2),
+      heading: climbView[2],
+      tilt: climbView[3] * Math.PI / 180,
+      walkFov: 47,
+    },
+    high: 1,
+    photos: ['forest-pond', 'pond-bend', 'pond-ascent', 'pond-plots'],
+    render: true,
+    aboutRu:
+      'От поворота у гранитных глыб идите на восток. У первой развилки сверните направо к теплицам и пруду. Южная колея ведёт обратно на дорогу. Тропы и постройки показаны приблизительно.',
+    about:
+      'Head east from the granite bend. Take the first right towards the greenhouses and follow the pond path to the southern track. The paths and buildings are approximate.',
   },
   {
     id: 'stadium',

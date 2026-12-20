@@ -1,3 +1,4 @@
+import { pastPond } from './forestPondPlan.js'
 import { pastFountain } from './fountainPlan.js'
 import { churchOpening, churchGrade } from './churchPlan.js'
 // The dated extract still calls the elongated clearing south of Novostroyek
@@ -15,7 +16,7 @@ export function eastMap(data) {
     corrected.lakes = data.lakes.filter((l) => l !== lake)
   }
   if (!mapped) corrected.roads = [...data.roads, [ridgeTrack, 3.38, true, '', false, null]]
-  corrected.roads = corrected.roads.map(pastFountain)
+  corrected.roads = corrected.roads.map(pastFountain).map(pastPond)
   return corrected
 }
 

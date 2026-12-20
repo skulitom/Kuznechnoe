@@ -17,6 +17,7 @@ import { clearing, onExercisePad } from './centralPlan.js'
 import { inPlots } from './upperPlots.js'
 import { courtWinter } from './courtWinter.js'
 import { inLakeBend } from './lakeRoad.js'
+import { pondOpening, findPond } from './forestPondPlan.js'
 import { inGarden } from './allotmentPlan.js'
 import { vergeSurface } from './okunovkaVerge.js'
 import { reedOpening, meadowShader, marshTreeHeight, onSandHeaps } from './railMarsh.js'
@@ -155,6 +156,21 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
         vec3 herbs=mix(vec3(.106,.086,.036),vec3(.134,.207,.049),smoothstep(.24,.56,silt+.34*clump));
         herbs*=clamp(.08+1.92*clump+.51*silt,.38,1.44);
         diffuseColor.rgb=mix(diffuseColor.rgb,herbs,.67*bank*close);
+      }
+      // Broken ground on the exposed bend, then moss among the
+      // boulders at the wooded turnoff farther south.
+      if (town.x>1820. && town.x<2120. && town.y<8. && town.y> -328.) {
+        vec2 q=town*vec2(1.,-1.);
+        float blend=(1.-smoothstep(.77,1.,max(abs(q.x-1970.)/150.,abs(q.y-160.)/168.)))*close;
+        float moss=texture2D(grass,q*.21).g;
+        float gravel=texture2D(fragments,q*.37).g;
+        float litter=texture2D(floorMap,q*.45).g;
+        float clearing=1.-smoothstep(22.,48.,distance(q,vec2(1938.,51.))+18.*(moss-.36));
+        float green=smoothstep(.28,.54,moss+.24*litter-.055*clearing);
+        vec3 earth=mix(vec3(.092,.077,.042),vec3(.278,.218,.162),clearing);
+        vec3 ground=mix(earth,vec3(.091,.142,.035),green);
+        ground*=clamp(.38+1.21*moss+.95*(gravel-.23)+1.09*(litter-.29),.29,1.58);
+        diffuseColor.rgb=mix(diffuseColor.rgb,ground,.78*blend);
       }
       // The dirt track beyond the courtyard crosses a mixed stand.
       // Blend the leaf litter out before reaching the paved lane.
@@ -632,6 +648,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
     idx = []
   const beachLevel =
     lakes.find(([, ring]) => ring.some(([x, z]) => x < -700 && x > -950 && z < -1500 && z > -1560))?.[0] ?? 43
+  const gardenLevel = findPond(lakes)?.[0]
   const pondLevel = lakes.find(([, ring]) =>
     ring.some(([x, z]) => x >= 445 && x < 450 && z < -120 && z > -238),
   )?.[0]
@@ -715,7 +732,14 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
           fresnel*=.59;
         }
         vec3 c=mix(blue,reflected,fresnel);
-        if(p.x>1355.&&p.x<1655.&&p.y> -785.&&p.y< -477.) {
+        if(p.x>1945.&&p.x<2040.&&p.y>158.&&p.y<218.) {
+          // Quieter ripples in the shelter of the alders.
+          bend*=.14+.12*depth;
+          reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend,.001,.999)).rgb;
+          vec3 shallows=mix(vec3(.074,.087,.043),vec3(.013,.053,.042),smoothstep(0.,.42,depth));
+          c=mix(shallows,reflected*vec3(.67,.77,.75),fresnel);
+        }
+        else if(p.x>1355.&&p.x<1655.&&p.y> -785.&&p.y< -477.) {
           // Dark peat and nearly still water under a mirrored skyline.
           bend*=.047+.056*depth;
           reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend,.001,.999)).rgb;
@@ -780,7 +804,11 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       lastFov = camera.fov
       // Only one reflection pass. Use the nearest featured lake's plane.
       const { x, z } = camera.position
-      const level = playerLevel ?? (Math.hypot(x - 1540, z + 630) < 337 ? bogLevel : creek.level(camera))
+      const nearGardens = Math.hypot(x - 1990, z - 185) < 157
+      const level =
+        playerLevel ??
+        (nearGardens ? gardenLevel : null) ??
+        (Math.hypot(x - 1540, z + 630) < 337 ? bogLevel : creek.level(camera))
       const dy =
         level !== null
           ? level - mainLevel
@@ -903,6 +931,7 @@ export function forest(
       onEastSite(x, z) ||
       (x > 1293 && x < 1537 && z > -124 && z < 75 && roads.blocked(x, z, null, h * 0.36)) ||
       inGarden(x, z, 2.32) ||
+      pondOpening(x, z) ||
       (x > 655 && x < 870 && z > -116 && z < 54 && roads.blocked(x, z, null, h * 0.36)) ||
       gardenMargin(x, z) ||
       reedOpening(x, z) ||

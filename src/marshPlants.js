@@ -6,7 +6,7 @@ import { marshBed, marshDeck, marshDepth, marshLevel, meadowMargin } from './rai
 // The pool has a fringe of sedges, stands of upright stems in shallow
 // water, and a few taller reeds with russet heads. Leave irregular
 // windows of open water between them and below the deck.
-export function marshPlants(scene, season, H, plants, roads, streams) {
+export function marshPlants(scene, season, H, plants, roads, streams, gardenPond) {
   let seed = 162
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const position = [],
@@ -304,11 +304,35 @@ export function marshPlants(scene, season, H, plants, roads, streams) {
   const mesh = new T.Mesh(geometry, mat)
   const fringe = new T.Mesh(finish(), mat)
   scene.add(mesh, fringe)
+  // Separate draw range for the distant garden pond. Match the local
+  // water level and leave a break at the end of the path.
+  let pond
+  if (gardenPond) {
+    const [level, bank] = gardenPond
+    for (const [i, [x, z]] of bank.entries()) {
+      const [a, b] = bank[(i + 1) % bank.length]
+      const len = Math.hypot(x - a, z - b)
+      for (let d = 0; d < len; d += 0.12) {
+        const u = x + (a - x) * d / len, v = z + (b - z) * d / len
+        const cover = Math.cos(0.4*u + 0.16*v) + Math.sin(0.24*v)
+        if (cover < -0.46 || Math.hypot(u - 1984, v - 170) < 4) continue
+        const reach = random() * (1.48 + cover)
+        const px = u + (b - z) * reach / len, pz = v - (a - x) * reach / len
+        const height = 0.63 + 0.31 * cover + random() * 0.38
+        ink.setHex(i % 2 ? 0x607537 : 0x596d39)
+        for (let j = 0; j < 6; j++) blade(px, level - 0.072, pz, height * (0.62 + 0.46 * random()), 0.018, random() * 0.45, j * 2.4 + d)
+        if (random() < 0.13) reed(px, level - 0.055, pz, height * 1.14)
+      }
+    }
+    pond = new T.Mesh(finish(), mat)
+    scene.add(pond)
+  }
   return (time, x, z) => {
     clock.value = time
     const distance = Math.hypot(x - 274, z + 104)
     mesh.visible = distance < 196
     fringe.visible = Math.hypot(x - 248, z + 257) < 351
+    if (pond) pond.visible = Math.hypot(x - 1990, z - 185) < 195
     alders.visible = distance < 70
   }
 }

@@ -4,6 +4,8 @@ import { yardTracks, yardLane, yardFences } from './novYards.js'
 import { eastJunction, garageRow } from './eastJunction.js'
 import { pyaterochka } from './pyaterochka.js'
 import { townEntrance } from './townEntrance.js'
+import { forestPond } from './forestPond.js'
+import { pondRoad, pondPaths, northTrack, southTrack } from './forestPondPlan.js'
 import { mastRoad } from './mastRoad.js'
 import { stonemason } from './stonemason.js'
 import { kniLoop } from './kniPlan.js'
@@ -368,7 +370,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
         dz = b.z - a.z,
         len = hypot(dx, dz)
       const exact =
-        Math.min(Math.abs(a.x), Math.abs(b.x)) < 1800 && Math.min(Math.abs(a.z), Math.abs(b.z)) < 1860
+        (Math.min(Math.abs(a.x), Math.abs(b.x)) < 1800 && Math.min(Math.abs(a.z), Math.abs(b.z)) < 1860) ||
+        (a.x > 1770 && a.x < 2140 && a.z > -60 && a.z < 360)
       const count = Math.ceil(len / (exact ? 24 : step))
       const parts = b.arc ? 3 : 1
       for (let j = i ? 1 : 0; j < count + parts; j++) {
@@ -496,6 +499,14 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     if (fairDrive(line)) continue // inside the continuous paved forecourt
     if (line[0][0] === 1077.4 && line[0][1] === 318) {
       strip(roseRoad, line, 4.42, 0.064, 0xc7a693, 4.25)
+      continue
+    }
+    if (line === pondRoad || (line[0][0] === 1807.5 && line[1][0] === 1778.5)) {
+      strip(downhill, line, 8.25, 0.075, 0xc4b5a0, 6.9)
+      continue
+    }
+    if (line === southTrack || line === northTrack) {
+      strip(forestLane, line, w + 0.66, 0.054, 0xb7a48c, 5.16)
       continue
     }
     if (highTrack(line)) {
@@ -1073,6 +1084,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     surface,
     assets,
   })
+  for (const path of pondPaths) strip(footway, path, 1.69, 0.039, 0xad987e, 2.34)
   const boardMap = allotments({
     garageBatches,
     fences: yardFences(data),
@@ -1131,6 +1143,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     roadLookup,
   })
   townEntrance({ frame, H, rod, solid, tops, scene, Batch, surface, plants, asphalt, apron, strip })
+  const pondRocks = []
+  forestPond({ H, plants, frame, rod, cable, rocks: pondRocks, roadLookup })
   mastRoad({ frame, H, rod, tops, plants, asphalt, strip, gravel, garageBatches, brick: redWalls, cable })
   const yard = new Batch()
   stationYard({ garageBatches, frame, H, rod, cable, solid, tops, yard, plants })
@@ -1745,6 +1759,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     updateMarket,
     updateSunShop,
     rocks,
+    pondRocks,
     roof,
     stairHeight: (x, z, h) => churchFloor(x, z, localFloor(x, z, stairHeight(x, z, h))),
   }

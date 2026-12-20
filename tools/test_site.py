@@ -82,6 +82,7 @@ def eastern_places(mobile=False):
     for key,ru,en,x,z,heading,lens in [
         ('stadium','Стадион','School stadium',846.12,-425.32,41,68),
         ('street-market','Рынок','Yubileynaya market',1291.5,-92.68,150,53),
+        ('forest-pond','Лесной пруд','Forest pond gardens',1939.420265,60.551062,335.97,47),
         ('radio-mast','Вышка связи','Novostroyek radio tower',1578.58,-58.42,109,44.7),
         ('pond-fork','Развилка у прудов','Pond junction',582.95,-118.46,277.3,67),
         ('garden-steps','Спуск к пруду','Garden steps',639.1214,-85.5891,298.5,62),
@@ -159,6 +160,33 @@ def eastern_places(mobile=False):
             p.wait_for_selector('#nearby')
             click('#nearby')
             assert p.locator('#otherWalk').is_visible()
+        if key == 'forest-pond':
+            assert p.locator('#otherWalk').inner_text() == ('Южный подъём' if mobile else 'South climb')
+            click('#photo')
+            for name in ('pond-bend', 'pond-ascent', 'pond-plots'):
+                click('#next')
+                image = p.locator('#dialog img.hero')
+                image.evaluate('img=>img.decode()')
+                assert name in image.get_attribute('src')
+            click('#dismiss')
+            if mobile:
+                p.locator('#otherWalk').tap()
+            else:
+                click('#otherWalk')
+                expect(True)
+            turn = state()
+            assert turn['mode'] == 'walk' and abs(turn['heading'] - 82.67) < .02
+            assert abs(turn['x'] - 1910.50828) < .01 and abs(turn['z'] - 249.38034) < .01
+            assert abs(turn['pitchDown'] + 21.31) < .01
+            p.wait_for_function("document.querySelector('#compare')?.href.includes('pano=4izMMPZT-79nfejghxWK1Q')")
+            if not mobile:
+                p.keyboard.press('Escape')
+                expect(False)
+            p.evaluate("location.hash='view=radio-mast'")
+            p.wait_for_selector('#walkHere')
+            p.evaluate("location.hash='view=forest-pond'")
+            p.wait_for_function("name=>document.querySelector('.detail h2')?.textContent===name",
+                                arg=ru if mobile else en)
         if key == 'radio-mast':
             for title in (['Камнетёс', ru] if mobile else ['Stonemason monument', en]):
                 click('#nearby')
@@ -255,6 +283,8 @@ def eastern_places(mobile=False):
             expect(True)
             assert abs(state()['heading']-heading)<.02 and abs(state()['verticalFov']-lens)<.02
         s=state()
+        if key == 'forest-pond':
+            p.wait_for_function("document.querySelector('#compare')?.href.includes('pano=cT3nk_HOIMyQE9Y5Si5BgA')")
         if key in ('nov-yards','nov-sheds','stadium'):
             p.wait_for_function("document.querySelector('#compare')?.href.includes('basemap=satellite')")
         assert s['mode']=='walk' and abs(s['x']-x)<.02 and abs(s['z']-z)<.02

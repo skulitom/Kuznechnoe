@@ -4682,6 +4682,51 @@ test('Yubileynaya 1 and the facing kiosks share shopfronts, clear paths and step
 })
 
 
+import {
+  pondRoad, northTrack, southTrack, pondPaths, pondHuts, pondFences, pondPoles, findPond,
+} from '../src/forestPondPlan.js'
+
+test('forest pond tracks connect the two marked bends and keep every garden path open', () => {
+  const p = walker(town, {}, true, H)
+  assert.ok(findPond(town.lakes))
+  for (const line of [pondRoad, northTrack, southTrack]) {
+    assert.ok(town.roads.some(([road, , dirt]) => road === line && dirt))
+  }
+  const place = places.find(({ id }) => id === 'forest-pond')
+  for (const { walk: [x, z] } of [place, place.otherWalk]) assert.deepEqual(p.start(x, z, 0), { x, z })
+  for (const { x, z } of [...pondHuts, ...pondFences]) assert.ok(p.start(x, z, 0).error)
+  for (const [x, z] of pondPoles) assert.ok(p.start(x, z, 0).error)
+  // The far end of the through road continues outside the walkable map.
+  for (const line of [pondRoad, northTrack.slice(0, -1), southTrack, ...pondPaths]) {
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = line[i - 1], [u, v] = line[i]
+      const steps = Math.ceil(2 * Math.hypot(u - a, v - b))
+      for (let j = 0; j <= steps; j++) {
+        const x = a + (u - a) * j / steps, z = b + (v - b) * j / steps
+        assert.deepEqual(p.start(x, z, 0), { x, z })
+      }
+    }
+  }
+})
+
+test('walking past the pond and down the southern climb returns to the granite bend', () => {
+  const s = { mode: 'walk', season: 1, x: northTrack[0][0], z: northTrack[0][1], yaw: 0, pitch: 0 }
+  const p = walker(town, s, true, H)
+  p.reset()
+  const loop = [
+    ...northTrack.slice(1, 5), ...pondPaths[0].slice(1),
+    ...southTrack.slice(0, 8).reverse(), ...pondRoad.slice(8, 12).reverse(),
+  ]
+  for (const [x, z] of loop) {
+    for (let step = 0; step < 260 && Math.hypot(s.x - x, s.z - z) > 0.48; step++) {
+      s.yaw = Math.atan2(s.x - x, s.z - z)
+      p.step(0.05, 0, -1, true)
+      assert.ok(!s.swimming)
+    }
+    assert.ok(Math.hypot(s.x - x, s.z - z) <= 0.48, `Stopped at ${s.x},${s.z} before ${x},${z}`)
+  }
+})
+
 import { mast as radioTower, footings, blueStop, platform as outboundPad, platformLift,
   radioHut, brickHouse, workshop, stacks, mastClearing } from '../src/mastPlan.js'
 
