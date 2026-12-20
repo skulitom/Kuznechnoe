@@ -220,6 +220,26 @@ export function rainLoop(context) {
   return buffer
 }
 
+// A soft pulse train with a changing breath envelope and a little
+// filtered air. Synthesize it once so it also works in the offline build.
+export function catPurr(context) {
+  const rate = 24000
+  const buffer = context.createBuffer(1, rate * 2.34, rate)
+  const samples = buffer.getChannelData(0)
+  let air = 0, phase = 0
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / rate
+    const breath = Math.sin(3.72 * t + 0.26)
+    const gain = Math.min(1, t * 9, (2.34 - t) * 4) * (0.2 + 0.8 * Math.abs(breath))
+    air += 0.12 * (2 * Math.random() - 1 - air)
+    phase += (2 * Math.PI / rate) * (25 + 1.3 * breath + 0.39 * Math.sin(t * 10) + air)
+    const pulse = (0.5 + 0.5 * Math.cos(phase)) ** 2
+    samples[i] = gain * (0.032 * Math.sin(phase * 3) + pulse *
+      (0.054 * Math.sin(phase * 5) + 0.024 * Math.sin(phase * 9) + 0.11 * air))
+  }
+  return buffer
+}
+
 export function walkAmbience(data, state, notify) {
   const Context = window.AudioContext || window.webkitAudioContext
   const mixAt = natureMap(data)
@@ -233,6 +253,22 @@ export function walkAmbience(data, state, notify) {
     muted = localStorage.getItem(preference) === 'off'
   } catch {
     // Storage can be disabled for a local file.
+  }
+
+  let purrBuffer, voice
+  function stopPurr() {
+    if (!voice) return
+    voice.gain.setTargetAtTime(0, context.currentTime, 0.024)
+    voice = null
+  }
+  function purr() {
+    if (!active) return
+    stopPurr()
+    const src = context.createBufferSource()
+    src.buffer = purrBuffer ??= catPurr(context)
+    voice = context.createGain()
+    src.connect(voice).connect(master)
+    src.start(context.currentTime + 0.34)
   }
 
   let footfalls = 0
@@ -357,6 +393,7 @@ export function walkAmbience(data, state, notify) {
     if (!wanted) {
       if (active) {
         active = false
+        stopPurr()
         tracks.get('snow')?.gain.gain.setTargetAtTime(0, context.currentTime, 0.02)
         for (const [name, track] of tracks) if (track.failed) tracks.delete(name)
         master.gain.setTargetAtTime(0, context.currentTime, 0.035)
@@ -425,6 +462,8 @@ export function walkAmbience(data, state, notify) {
   return {
     update,
     footfall,
+    purr,
+    stopPurr,
     sync,
     toggle,
     supported: !!Context,

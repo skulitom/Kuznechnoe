@@ -26,6 +26,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { asset, photoURL } from './assets.js'
 import * as T from 'three'
+import { neighbourhoodCats } from './cats.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
 import { town, mix, dist } from './model.js'
 
@@ -210,6 +211,8 @@ export async function createWorld(canvas, data) {
   const roadside = verges(scene, data, H, season, roads, plants, overcast)
   outdoorMaterials(scene, climate, dome, H)
   const weatherFX = precipitation(scene, camera, H, small)
+  const cats = neighbourhoodCats(scene, H)
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   let lastLight
   const view = new T.Vector3(),
     projected = new T.Vector3()
@@ -265,6 +268,7 @@ export async function createWorld(canvas, data) {
       camera.position.set(X, Math.max(eye(X, Z), height + Math.sin(pitch) * r), Z)
       view.set(x, height, z)
     }
+    fov = cats.draw(state, time, camera.position, view, fov, reduced, camera.aspect)
     const near = mode === 'walk' ? 0.12 : Math.max(0.23, Math.min(4, r * 0.007))
     if (fov !== camera.fov || camera.near !== near) {
       camera.fov = fov
@@ -318,6 +322,7 @@ export async function createWorld(canvas, data) {
   }
   resize()
   return {
+    cats,
     addVisitor: model => scene.add(model),
     H: floor,
     terrain: H,

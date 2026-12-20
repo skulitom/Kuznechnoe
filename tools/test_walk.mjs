@@ -132,9 +132,60 @@ const town = eastMap(sourceTown)
 const raw = readFileSync('public/geo/height.bin')
 const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 
-import { natureMap } from '../src/ambience.js'
+import { catPurr, natureMap } from '../src/ambience.js'
+import { cats, neighbourhoodCats } from '../src/cats.js'
 import { atSpillway, culvertInlet } from '../src/shoreline.js'
 import { beachReeds, eastBeachWalk, sandTrack } from '../src/shoreAccess.js'
+
+test('the cats are reachable from the street and petting never moves the walker', () => {
+  const scene = new THREE.Scene()
+  const neighbourhood = neighbourhoodCats(scene, H)
+  const player = walker(town, {}, true, H)
+  assert.equal(new Set(cats.map(c => c.name)).size, cats.length)
+  for (const c of cats) {
+    assert.deepEqual(player.start(c.x, c.z, 0), { x: c.x, z: c.z })
+    const s = { mode: 'walk', x: c.x + 1.39 * Math.sin(c.yaw), z: c.z + 1.39 * Math.cos(c.yaw),
+      yaw: c.yaw, pitch: 0.6, jump: 0 }
+    assert.equal(neighbourhood.action(s, H)?.name, c.name)
+    for (const off of [{ yaw: c.yaw + Math.PI }, { swimming: true }, { jump: 1 },
+      { mode: 'map' }, { z: c.z + 2.1 }]) {
+      assert.equal(neighbourhood.pet({ ...s, ...off }, H), false)
+    }
+    assert.equal(neighbourhood.pet(s, (x, z) => H(x, z) + 3), false)
+    const before = { ...s }
+    assert.ok(neighbourhood.pet(s, H))
+    assert.equal(neighbourhood.pet(s, H), false)
+    neighbourhood.step(s, 1.1)
+    assert.ok(neighbourhood.status(s, H).petting)
+    const draw = aspect => neighbourhood.draw(s, 1.1, new THREE.Vector3(s.x, H(s.x, s.z) + 1.77, s.z),
+      new THREE.Vector3(), 68, false, aspect)
+    assert.ok(draw(0.46) > draw(1.6))
+    assert.equal(scene.children.filter(o => o.visible).length, 1)
+    neighbourhood.step(s, 2)
+    assert.ok(neighbourhood.status(s, H).canPet)
+    assert.deepEqual(s, before)
+    for (const off of [{ x: s.x + 0.4 }, { pitch: 0 }, { mode: 'map' }, { jump: 0.1 }]) {
+      assert.ok(neighbourhood.pet(s, H))
+      neighbourhood.step({ ...s, ...off }, 0.1)
+      assert.equal(neighbourhood.petting, false)
+    }
+  }
+})
+
+test('the purr has audible pulses and fades to silence at both ends', () => {
+  const buffer = catPurr({
+    createBuffer(channels, length, rate) {
+      assert.equal(channels, 1)
+      assert.equal(rate, 24000)
+      const samples = new Float32Array(length)
+      return { getChannelData: () => samples }
+    },
+  })
+  const sound = buffer.getChannelData(0)
+  const peak = sound.reduce((v, x) => Math.max(v, Math.abs(x)), 0)
+  assert.ok(peak > 0.025 && peak < 1)
+  assert.ok(Math.abs(sound[0]) < 0.0001 && Math.abs(sound.at(-1)) < 0.0001)
+})
 
 test('Walk nature sounds follow the shore, open streams and forest through the seasons', () => {
   const mix = natureMap(town)

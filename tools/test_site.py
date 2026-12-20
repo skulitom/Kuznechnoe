@@ -463,6 +463,34 @@ def step(ms):
     p.evaluate("t=>advanceTime(t)", ms)
 
 
+def pet_cat(mobile=False):
+    p.evaluate("location.hash='walk=61.12223066,29.88235983,321.612,43,55'")
+    p.wait_for_function("JSON.parse(render_game_to_text()).cat?.canPet")
+    start = state()
+    assert start['cat']['name'] == 'Ryzhik' and not start['shop']['action']
+    prompt = p.locator('#shopDoor.pet')
+    assert ('Погладить Рыжика' if mobile else 'Pet Ryzhik') in prompt.inner_text()
+    if mobile:
+        prompt.tap()
+    else:
+        p.keyboard.press('KeyE')
+    step(1050)
+    assert state()['cat']['petting'] and not prompt.is_visible()
+    shot('mobile-pet' if mobile else 'pet')
+    step(3100)
+    after = state()
+    assert after['cat']['canPet'] and prompt.is_visible()
+    assert all(start[k] == after[k] for k in ('x', 'z', 'heading', 'pitchDown', 'verticalFov'))
+    if not mobile:
+        p.keyboard.press('KeyE')
+        step(500)
+        assert state()['cat']['petting']
+        p.keyboard.down('s')
+        step(750)
+        p.keyboard.up('s')
+        assert not state()['cat']['petting'] and not prompt.is_visible()
+
+
 def crouch_while_running():
     def guarded():
         return p.evaluate("!window.dispatchEvent(new Event('beforeunload', {cancelable:true}))")
@@ -790,6 +818,7 @@ with sync_playwright() as pw:
         assert p.locator('.detail h2').inner_text()=='Солнышко'
         click('#language')
         solnishko()
+        pet_cat()
         click('[data-mode=aerial]')
         click('[data-i="17"]')
         click("#lookout")
@@ -841,6 +870,7 @@ with sync_playwright() as pw:
         p.locator('[data-i="17"]').tap()
         shot('mobile-sunshop')
         solnishko(True)
+        pet_cat(True)
         p.locator('[data-mode=aerial]').tap()
         p.locator('[data-i="17"]').tap()
         assert p.locator('#lookout').is_visible()

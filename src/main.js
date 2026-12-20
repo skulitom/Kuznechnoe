@@ -7,6 +7,7 @@ import {
   Box,
   Map as MapIcon,
   Footprints,
+  PawPrint,
   Camera,
   Info,
   Maximize,
@@ -914,11 +915,26 @@ function switchMode(mode, capture = true) {
   sync()
   dock()
 }
+function interact() {
+  if (s.mode !== 'walk' || world.cats.petting) return
+  if (useSunDoor(s) || useDoor(s)) dirty = true
+  else if (world.cats.pet(s, player.surface)) {
+    el('status').hidden = true
+    ambience.purr()
+    dirty = true
+  }
+}
 function syncDoor() {
   const button = el('shopDoor')
   const action = sunAction(s) || doorAction(s)
-  button.hidden = !action
-  if (action) {
+  const cat = !action && world?.cats.action(s, player.surface)
+  button.hidden = (!action && !cat) || !!world?.cats.petting
+  button.classList.toggle('pet', !!cat)
+  if (cat) {
+    const name = tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
+    if (button.querySelector('span').textContent !== name)
+      button.querySelector('span').innerHTML = icon(PawPrint, 17) + name
+  } else if (action) {
     button.querySelector('span').textContent =
       action === 'raise' ? tr('Поднять прилавок', 'Lift counter hatch') :
       action === 'lower' ? tr('Опустить прилавок', 'Lower counter hatch') :
@@ -1384,9 +1400,7 @@ function navigate() {
   el('jump').onclick = (e) => {
     if (!e.detail) player.jump()
   }
-  el('shopDoor').onclick = () => {
-    if (useSunDoor(s) || useDoor(s)) dirty = true
-  }
+  el('shopDoor').onclick = interact
   // Preserve the physical controls when the keyboard is set to Cyrillic.
   const movement = ['arrowup', 'arrowdown', 'arrowright', 'arrowleft', 'w', 's', 'a', 'd', 'shift', 'q', 'e']
   const keyName = (e) => {
@@ -1445,9 +1459,10 @@ function navigate() {
       switchMode('map')
       return
     }
-    if (k === 'e' && s.mode === 'walk' && (sunAction(s) || shopCoords(s.x, s.z))) {
+    if (k === 'e' && s.mode === 'walk' &&
+        (sunAction(s) || shopCoords(s.x, s.z) || world.cats.petting || world.cats.action(s, player.surface))) {
       e.preventDefault()
-      if (!e.repeat && (useSunDoor(s) || useDoor(s))) dirty = true
+      if (!e.repeat) interact()
       return
     }
     if (k === ' ' && s.mode === 'walk') {
@@ -1563,6 +1578,10 @@ async function start() {
     const time = (simTime += dt * 1000)
     input(dt)
     friends.update(dt)
+    if (world?.cats.step(s, dt)) {
+      dirty = true
+      if (!world.cats.petting) ambience.stopPurr()
+    }
     if (s.mode === 'walk') ambience.update()
     if (flight) {
       flight.start ??= time
@@ -1655,11 +1674,12 @@ async function start() {
               climbing: player.climbing,
               onRoof: player.onRoof,
               nature: ambience.status(),
+              cat: world.cats.status(s, player.surface),
               shop: sunStatus(s) ?? { inside: inShop(x, z), door: s.doorSlide || 0, action: doorAction(s) || null },
               velocity: player.velocity(),
               mouseLocked: document.pointerLockElement === canvas,
               wasdLocked,
-              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold C to crouch with WASD or Ctrl with arrows, Space jump, jump facing a nearby roof to pull up, keep moving into a ledge to climb, E door, N nature sounds, Esc release, M map',
+              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold C to crouch with WASD or Ctrl with arrows, Space jump, jump facing a nearby roof to pull up, keep moving into a ledge to climb, E use door or pet a nearby cat, N nature sounds, Esc release, M map',
             }
           : {}),
         ...(route ? { routeMetres: route.d, playing: route.playing, onFoot: route.foot } : {}),

@@ -1409,6 +1409,17 @@ dialog.gallery {
   box-shadow: 0 3px 18px #03141933;
   touch-action: manipulation;
 }
+#shopDoor.pet {
+  top: 73%;
+}
+#shopDoor.pet span {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+#shopDoor.pet svg {
+  color: var(--sun);
+}
 #shopDoor kbd {
   display: grid;
   place-items: center;
