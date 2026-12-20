@@ -51,6 +51,7 @@ import { walkAmbience } from './ambience.js'
 import { skies, periods, readConditions, shareConditions } from './conditions.js'
 import { eastMap, eastGrade } from './eastRidge.js'
 import { gradeSquare } from './plazas.js'
+import { gradeStadium, onStadium } from './stadiumPlan.js'
 import { inShop, shopCoords, doorAction, slideDoor, useDoor } from './marketPlan.js'
 import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunUpper, sunStatus } from './sunPlan.js'
 import { createWorld, journey } from './world.js'
@@ -257,6 +258,9 @@ function gallery(p, i = 0) {
     many = p.photos.length > 1,
     caption = {
       school: t('Earlier school building'),
+      'stadium-goal': tr('Южные ворота', 'South goal'),
+      'stadium-court': tr('Баскетбольная площадка', 'Basketball court'),
+      'stadium-track': tr('Беговая дорожка', 'Running track'),
       'market-yard': tr('За «Пятёрочкой»', 'Behind Pyaterochka'),
       'market-loading': tr('Разгрузка у «Пятёрочки»', 'Pyaterochka loading bays'),
       nadezhda: tr('Бар «Надежда»', 'Nadezhda bar'),
@@ -876,6 +880,7 @@ function updateWalkInfo() {
     lon = (29.86 + s.x / 53890).toFixed(6)
   el('geo').textContent = lat + tr('° С, ', '° N, ') + lon + tr('° В', '° E')
   const address = world.roads.street(s.x, s.z)
+  const atStadium = onStadium(s.x, s.z, 5)
   const name = el('address')
   if (s.swimming) name.textContent = tr('Плавание', 'Swimming')
   else if (s.wading) name.textContent = tr('Мелководье', 'Wading')
@@ -885,6 +890,7 @@ function updateWalkInfo() {
       ? tr('Солнышко · 2 этаж', 'Solnishko · Upstairs')
       : tr('Солнышко · 1 этаж', 'Solnishko · Ground floor')
   } else if (inShop(s.x, s.z)) name.textContent = tr('Пятёрочка', 'Pyaterochka')
+  else if (atStadium) name.textContent = tr('Школьный стадион', 'School stadium')
   else if (s.x > 1289 && s.x < 1307 && s.z > -93 && s.z < -80)
     name.textContent = tr('Рынок на Юбилейной', 'Yubileynaya market')
   else if (Math.hypot(s.x + 56.7, s.z + 118.1) < 10.6) name.textContent = streetName('Кузнечное, КНИ')
@@ -896,6 +902,7 @@ function updateWalkInfo() {
   )
   // The nearest panorama can be on a different street at the rink and upper bend.
   const overhead =
+    atStadium ||
     (s.x > 1330 && s.x < 1455 && s.z > 23 && s.z < 204) ||
     (s.x > 1222 && s.x <= 1330 && s.z > 159 && s.z < 366) ||
     Math.hypot(s.x - 104.8, s.z + 74) < 37 ||
@@ -1462,6 +1469,7 @@ async function start() {
     const grid = new Int16Array(await (await fetch(asset('geo/height.bin'))).arrayBuffer())
     eastGrade(grid, data)
     gradeSquare(grid)
+    gradeStadium(grid)
     H = sampler(grid)
     s.mode = 'map'
     tell('WebGL 2 is unavailable. Showing the interactive map.', 6000)

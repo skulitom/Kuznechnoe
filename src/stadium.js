@@ -1,0 +1,183 @@
+import { sportsSurface } from './stadiumSurface.js'
+import {
+  field,
+  court,
+  school,
+  post,
+  goalLine,
+  seats,
+  courtPost,
+  yardLinks,
+  yardCircle,
+} from './stadiumPlan.js'
+
+export function stadium(parts) {
+  const { scene, frame, rod, H, strip, footway, apron, plants, Batch, surface } = parts
+  sportsSurface(parts)
+  const white = 0xf5f4e6,
+    green = 0x29594f,
+    iron = 0x405054
+  const { local, box } = frame(field.x, field.height + 0.044, field.z, field.angle)
+  const nets = new Batch()
+  function web(quad, w, h, color = 0xfffcec) {
+    nets.face(quad, color, [0, 0, w, 0, w, h, 0, h])
+  }
+
+  for (const end of [-1, 1]) {
+    const p = (x, y, d = 0) => local(x, y, end * (goalLine + d))
+    // A shallow roof, swept back stays, and an open mouth on the pitch side.
+    for (const x of [-post, post]) {
+      rod(p(x, 0), p(x, 2.44), 0.062, white)
+      rod(p(x, 2.44), p(x, 2.44, 0.77), 0.033, white)
+      rod(p(x, 2.44, 0.77), p(x, 0.04, 2), 0.034, white)
+      rod(p(x, 0.04), p(x, 0.04, 2), 0.038, white)
+      nets.face([p(x, 0.04), p(x, 0.04, 2), p(x, 2.44, 0.77), p(x, 2.44)], white, [0, 0, 16, 0, 6, 20, 0, 20])
+    }
+    rod(p(-post, 2.44), p(post, 2.44), 0.062, white)
+    rod(p(-post, 0.04, 2), p(post, 0.04, 2), 0.038, white)
+    rod(p(-post, 2.44, 0.77), p(post, 2.44, 0.77), 0.021, white)
+    web([p(-post, 0, 2), p(post, 0, 2), p(post, 2.44, 0.77), p(-post, 2.44, 0.77)], 60, 22)
+    web([p(-post, 2.44), p(post, 2.44), p(post, 2.44, 0.77), p(-post, 2.44, 0.77)], 60, 6)
+    // Ball stops leave a gap behind the goal and room to run around both sides.
+    for (let i = -3; i <= 3; i++) {
+      rod(p(i * 3.5, -0.05, 4.5), p(i * 3.5, 5.12, 4.5), 0.063, green)
+      if (i === 3) continue
+      const a = i * 3.5,
+        b = a + 3.5
+      for (const y of [0.12, 2.52, 5.03]) rod(p(a, y, 4.5), p(b, y, 4.5), 0.029, green)
+      web([p(a, 0.12, 4.5), p(b, 0.12, 4.5), p(b, 5.03, 4.5), p(a, 5.03, 4.5)], 23, 33, 0x3e6a63)
+    }
+    for (const side of [-1, 1]) {
+      const x = 28 * side
+      rod(p(x, 0.01), p(x, 1.61), 0.024, white)
+      parts.solid.face(
+        [p(x, 1.61), p(x + 0.44 * side, 1.48, 0.05), p(x + 0.51 * side, 1.2, 0.09), p(x, 1.25)],
+        0xea5822,
+      )
+    }
+  }
+  const netTexture = surface(64, 64, (c) => {
+    c.fillStyle = 'white'
+    c.fillRect(0, 0, 3, 64)
+    c.fillRect(0, 0, 64, 3)
+  })
+  const net = nets.finish(scene, netTexture, { transparent: true, depthWrite: false, opacity: 0.88 })
+  net.renderOrder = 1
+
+  for (const v of seats) {
+    for (const w of [-1.43, 1.43]) {
+      box(34.62, 0.22, v + w, 0.47, 0.44, 0.088, green)
+      box(34.82, 0.58, v + w, 0.064, 0.72, 0.064, green)
+    }
+    for (const t of [-1, 0, 1]) {
+      const tint = [0x995b32, 0xc18044, 0xb46b3c][t + 1]
+      box(34.55 + t * 0.17, 0.42, v, 0.15, 0.082, 3.8, tint)
+      box(34.77, 0.78 + t * 0.138, v, 0.075, 0.112, 3.8, tint)
+    }
+  }
+  // Exercise bars on the dark pad behind the southern goal.
+  for (const side of [-1, 1]) {
+    const x = side * 5.2 + 1.2
+    for (let i = 0; i < 4; i++) {
+      const h = 1.4 + i * 0.35
+      rod(local(x, 0, 52.6 + i * 1.65), local(x, h + 0.09, 52.6 + i * 1.65), 0.06, green)
+      if (i < 3) rod(local(x, h, 52.6 + i * 1.65), local(x, h, 52.6 + (i + 1) * 1.65), 0.022, 0xf0a63b)
+    }
+    const bar = 1.2 + side * 0.33
+    for (const z of [53.6, 56.5]) rod(local(bar, 0, z), local(bar, 1.19, z), 0.045, green)
+    rod(local(bar, 1.19, 53.35), local(bar, 1.19, 56.75), 0.035, 0xf0a63b)
+  }
+
+  const hoop = frame(court.x, court.height + 0.044, court.z, court.angle)
+  for (const side of [-1, 1]) {
+    const q = (x, y, z) => hoop.local(side * x, y, z)
+    const t = (x, y, z, w, h, d, color) => hoop.box(side * x, y, z, w, h, d, color)
+    t(courtPost, 1.81, 0, 0.16, 3.62, 0.16, 0x235668)
+    for (const z of [-0.53, 0.53]) {
+      rod(q(courtPost, 2.42, 0), q(10.95, 3.31, z), 0.045, 0x235668)
+      rod(q(courtPost, 3.59, 0), q(10.95, 3.69, z), 0.039, 0x235668)
+    }
+    t(10.91, 3.46, 0, 0.085, 1.11, 1.81, white)
+    for (const sign of [-1, 1]) {
+      t(10.855, 3.46, 0.86 * sign, 0.03, 1.1, 0.052, iron)
+      t(10.855, 3.46 + sign * 0.514, 0, 0.03, 0.05, 1.76, iron)
+      t(10.852, 3.29, 0.29 * sign, 0.03, 0.445, 0.042, 0xb5432a)
+      t(10.852, 3.29 + sign * 0.213, 0, 0.03, 0.04, 0.6, 0xb5432a)
+    }
+    t(10.77, 3.05, 0, 0.2, 0.07, 0.12, 0xce461d)
+    const ring = (i, y = 3.05, r = 0.23) =>
+      q(10.46 + r * Math.cos((i * Math.PI) / 8), y, r * Math.sin((i * Math.PI) / 8))
+    for (let i = 0; i < 16; i++) {
+      rod(ring(i), ring(i + 1), 0.021, 0xe34e1c)
+      for (const d of [-2, 2]) rod(ring(i), ring(i + d, 2.68, 0.147), 0.006, white)
+    }
+  }
+
+  // Keep the drive and the existing paths. Add the last links to the two courts.
+  for (const link of yardLinks) strip(footway, link, 1.76, 0.065, 0xd4cfc1, 3)
+  const apronAt = (u, v) => school.point(u, v)
+  // The pale paved assembly area at the inside corner of the main school.
+  strip(footway, [apronAt(35, -5.6), apronAt(73, -5.6)], 14.4, 0.038, 0xdbb4a2, 3.65)
+  strip(footway, [apronAt(33.4, -13), apronAt(33.4, 10)], 2.13, 0.061, 0xd2c8b3, 3.55)
+  // A circular widening where the paths meet.
+  const [cx, cz] = yardCircle
+  function polar(i, r) {
+    const x = cx + r * Math.cos((i * Math.PI) / 16),
+      z = cz + r * Math.sin((i * Math.PI) / 16)
+    return [x, H(x, z) + 0.082, z]
+  }
+  for (let i = 0; i < 32; i++) {
+    for (const [a, b] of [
+      [0, 1.82],
+      [1.82, 3.55],
+    ]) {
+      const corners = [polar(i, a), polar(i, b), polar(i + 1, b), polar(i + 1, a)]
+      apron.face(
+        corners,
+        0xc6bfae,
+        corners.flatMap(([x, , z]) => [x / 4, z / 4]),
+      )
+    }
+  }
+  for (const [u, v, h] of [
+    [19, 31, 4.8],
+    [28, 34, 5.7],
+    [38, 18, 4.6],
+    [45, 35, 5.8],
+    [61, 16, 4.8],
+    [71, 20, 5.3],
+    [81, 32, 5.4],
+    [46, -7, 3.7],
+    [58, -7, 3.4],
+  ]) {
+    const [x, z] = apronAt(u, v)
+    plants.trees.push([x, z, h, 2])
+    if (v < 0) {
+      const planter = frame(x, H(x, z), z, school.angle)
+      planter.box(0, 0.043, 0, 2, 0.21, 2, 0x797663)
+      planter.box(0, 0.15, 0, 1.78, 0.04, 1.78, 0x594530)
+    }
+  }
+}
+
+// Roof vents follow the rows on the teaching wings and gym in the overhead view.
+export function schoolVents(frame, y) {
+  const { box } = frame(school.x, y, school.z, school.angle)
+  for (const [u, v, n, dx, dz] of [
+    [4, -49, 3, 7.1, 0],
+    [5.8, -29, 5, 0, 6.2],
+    [16, -29, 5, 0, 6.2],
+    [26.5, -35, 7, 6.7, 0],
+    [79, -25.8, 4, 6.4, 0],
+    [90.5, -6.2, 4, 7.3, 0],
+  ]) {
+    for (let i = 0; i < n; i++) {
+      const x = u + i * dx,
+        z = v + i * dz
+      box(x, 0.13, z, 2.9, 0.28, 2.3, 0x696e71)
+      box(x, 0.55, z, 2.32, 0.62, 1.87, 0xb1b0a2)
+      box(x, 0.84, z, 2.15, 0.26, 1.74, 0x41494a)
+      box(x, 1.04, z, 2.69, 0.14, 2.26, 0xc7c8c4)
+    }
+  }
+}

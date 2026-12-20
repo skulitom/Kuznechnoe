@@ -256,6 +256,7 @@ export const places = [
   },
   {
     id: 'pionerskaya',
+    nearby: 'stadium',
     shortRu: 'Школа',
     aboutRu:
       'Школа выходит на Молодёжную улицу. На спуске по Пионерской слева видны арочные балконы, справа — бывшие дома № 4, 6 и 8 в облике 2010-х годов.',
@@ -1024,6 +1025,34 @@ export const places = [
       'За синей остановкой «Ровное» виден кирпичный домик. Дальше по улице, у поворота на грунтовку, над берёзами поднимается вышка. Высота вышки и размеры построек оценены по снимкам.',
     about:
       'Look past the blue Rovnoye shelter to the brick building. Farther along Novostroyek, the tower rises above the birches by the gravel turn. The tower height and building dimensions are estimated from photographs.',
+  },
+  {
+    id: 'stadium',
+    nearby: 'pionerskaya',
+    shortRu: 'Стадион',
+    name: 'School stadium',
+    ru: 'Школьный стадион',
+    label: 'Stadium',
+    icon: Goal,
+    pose: [861, -438, -1.07, 0.91, 221, 1.5],
+    walk: [846.12, -425.32],
+    heading: 41,
+    tilt: 0.048,
+    walkFov: 68,
+    otherWalk: {
+      ru: 'У школы',
+      en: 'Schoolyard',
+      walk: [917.85, -388.01],
+      heading: 310,
+      tilt: 0.045,
+      walkFov: 63,
+    },
+    high: 1.5,
+    photos: ['stadium', 'stadium-goal', 'stadium-track', 'stadium-court'],
+    render: true,
+    aboutRu:
+      'На опушке за школой беговая дорожка огибает футбольное поле. За южными воротами стоят турники. От скамеек у бровки тропа ведёт к баскетбольной площадке и школьному двору.',
+    about: 'A running track circles the football pitch at the edge of the woods. Look for the bars behind the south goal, then follow the path past the benches to the basketball court and schoolyard.',
   },
 ]
 export const photos = {

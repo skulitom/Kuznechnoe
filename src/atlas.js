@@ -1,4 +1,5 @@
 import { cutThroughs } from './pioneerGreen.js'
+import { mapStadium } from './stadiumSurface.js'
 import { basin, potRings, courtPaving, beds } from './fountainPlan.js'
 import { yardLane, yardTracks, yardFences, novSheds, workshopRows } from './novYards.js'
 import { stopPad, stopBay, stopShelter, townSign, stopPole } from './entrancePlan.js'
@@ -309,6 +310,7 @@ export function atlas(canvas, data, H) {
             stroke([point(i * run, -width / 2), point(i * run, width / 2)], '#88755f', 0.95 / s)
       }
     }
+    mapStadium(c, s)
     for (const [p, platform, main] of data.rails) {
       let w = Math.max(main ? 3 : 1.6, (main ? 2.45 : 1.25) / s)
       stroke(p, platform ? '#848787' : '#697374', w)

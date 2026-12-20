@@ -4,6 +4,7 @@ import { bathhouse } from './bathhouse.js'
 import { wingId, upperOutline } from './novostroyekPlan.js'
 import { brickWing } from './novostroyekWing.js'
 import { schoolRow, schoolRoof } from './schoolHomes.js'
+import { schoolVents } from './stadium.js'
 import { upperHouses } from './upperHouses.js'
 import * as T from 'three'
 import { elevations, windowBays, landings } from './frontage.js'
@@ -179,7 +180,7 @@ export function residences({
         : panel
           ? 0x727278
           : school
-            ? 0x713933
+            ? 0x939495
             : 0x686965
     const front = schoolRow.has(id)
       ? sides.find((side) => side.doors.length)
@@ -558,6 +559,7 @@ export function residences({
           [],
         ).flat(),
       )
+      if (school) schoolVents(frame, base + eaves)
       if (panel && !easternHeights.has(id))
         for (const { x, z, angle, doors } of sides) {
           const { box } = frame(x, base + eaves, z, angle)

@@ -75,6 +75,7 @@ def key(key):
 
 def eastern_places(mobile=False):
     for key,ru,en,x,z,heading,lens in [
+        ('stadium','Стадион','School stadium',846.12,-425.32,41,68),
         ('street-market','Рынок','Yubileynaya market',1291.5,-92.68,150,53),
         ('radio-mast','Вышка связи','Novostroyek radio tower',1578.58,-58.42,109,44.7),
         ('pond-fork','Развилка у прудов','Pond junction',582.95,-118.46,277.3,67),
@@ -96,6 +97,19 @@ def eastern_places(mobile=False):
         p.evaluate("id=>location.hash='view='+id",key)
         p.wait_for_function("name=>document.querySelector('.detail h2')?.textContent===name",arg=ru if mobile else en,timeout=5000)
         p.locator('#photo img').evaluate('img=>img.decode()')
+        if key == 'stadium':
+            for title in (['Школа', ru] if mobile else ['Kuznechnoe school', en]):
+                click('#nearby')
+                assert p.locator('.detail h2').inner_text() == title
+            assert p.locator('#otherWalk').inner_text() == ('У школы' if mobile else 'Schoolyard')
+            if not mobile:
+                click('#photo')
+                for name in ('stadium-goal', 'stadium-track', 'stadium-court'):
+                    click('#next')
+                    photo = p.locator('#dialog img.hero')
+                    photo.evaluate('img=>img.decode()')
+                    assert name in photo.get_attribute('src')
+                p.keyboard.press('Escape')
         if key=='garden-steps':
             for title in (['Подстанция',ru] if mobile else ['Kuznechnaya substation',en]):
                 click('#nearby')
@@ -236,7 +250,7 @@ def eastern_places(mobile=False):
             expect(True)
             assert abs(state()['heading']-heading)<.02 and abs(state()['verticalFov']-lens)<.02
         s=state()
-        if key in ('nov-yards','nov-sheds'):
+        if key in ('nov-yards','nov-sheds','stadium'):
             p.wait_for_function("document.querySelector('#compare')?.href.includes('basemap=satellite')")
         assert s['mode']=='walk' and abs(s['x']-x)<.02 and abs(s['z']-z)<.02
         shot(('mobile-' if mobile else '')+key+'-walk')

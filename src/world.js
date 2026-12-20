@@ -8,6 +8,7 @@ import { eastWood } from './eastWood.js'
 import { eastGrade, ridgeOpening, woodlandRoad } from './eastRidge.js'
 import { gradeServiceYard } from './novostroyekPlan.js'
 import { gradeSquare } from './plazas.js'
+import { gradeStadium } from './stadiumPlan.js'
 import { bogForest } from './bogForest.js'
 import { bogPlan } from './volkovskoye.js'
 import { fitRailLake } from './railMarsh.js'
@@ -103,6 +104,7 @@ export async function createWorld(canvas, data) {
   bog.fit(raw)
   eastGrade(raw, data)
   gradeSquare(raw)
+  gradeStadium(raw)
   gradeServiceYard(raw)
   assets.bog = new T.DataTexture(bog.mask, bog.size, bog.size)
   assets.bog.magFilter = T.LinearFilter

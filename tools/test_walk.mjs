@@ -1173,6 +1173,77 @@ test('the bank above Pionerskaya stays below the first windows and the school ap
   assert.ok(Math.max(...rear) < 25)
 })
 
+import {
+  field,
+  court,
+  gradeStadium,
+  goalLine,
+  yardLinks,
+  courtPost,
+  post,
+  school,
+  trackWidth,
+  trackEnd,
+  bend,
+} from '../src/stadiumPlan.js'
+
+function schoolSurface() {
+  const grid = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2).slice()
+  gradeStadium(grid)
+  return sampler(grid)
+}
+
+test('the stadium and basketball court sit flat, with a continuous lap and open paths from the school', () => {
+  const level = schoolSurface()
+  const player = walker(town, {}, true, level)
+  function open([x, z]) {
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  }
+  const extent = trackWidth - bend
+  for (const side of [-1, 1]) {
+    for (let v = bend - trackEnd; v <= trackEnd - bend; v += 0.5) {
+      for (const u of [0, 12, 28, trackWidth - 2, trackWidth]) {
+        const p = field.point(side * u, v)
+        assert.ok(Math.abs(level(...p) - field.height) < 0.001)
+        if (u > 28) open(p)
+      }
+    }
+    for (const end of [-1, 1]) {
+      for (let j = 0; j <= 90; j++) {
+        const a = (j * Math.PI) / 180
+        open(field.point(side * (extent + 18 * Math.cos(a)), end * (trackEnd - bend + 18 * Math.sin(a))))
+      }
+      for (let u = 0; u < extent; u += 0.5) open(field.point(side * u, end * (trackEnd - 2)))
+      assert.ok(Math.abs(level(...court.point(side * 13, end * 7.2)) - court.height) < 0.001)
+    }
+  }
+  for (const link of [...yardLinks, [school.point(55, 26), school.point(-18, 26)]]) {
+    const route = journey(link)
+    for (let t = 0; t < route.length; t += 0.34) open(route.at(t))
+  }
+  assert.equal(level(1046, -394), H(1046, -394))
+})
+
+test('players can run through the goal mouth but cannot pass through its net or the ball stop', () => {
+  const ground = schoolSurface()
+  for (const end of [-1, 1]) {
+    const [x, z] = field.point(0, end * (goalLine - 3))
+    const s = { x, z, yaw: -field.angle, season: 1 }
+    const player = walker(town, s, true, ground)
+    player.reset()
+    for (let j = 0; j < 90; j++) player.step(1 / 60, 0, end, true)
+    const [u, v] = field.axes(s.x, s.z)
+    assert.ok(Math.abs(u) < 0.1 && v * end > goalLine + 1.3 && v * end < goalLine + 1.7, [u, v].join(','))
+    for (const p of [
+      field.point(post, end * goalLine),
+      field.point(0, end * 48.5),
+      court.point(end * courtPost, 0),
+    ])
+      assert.ok(player.start(...p, 0).error)
+    assert.ok(!player.start(...field.point(12, end * 48.5), 0).error)
+  }
+})
+
 test('four former Pionerskaya entry points meet the recessed court and both smaller houses', () => {
   let entries = 0
   for (const id of oldHouses) {

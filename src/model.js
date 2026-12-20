@@ -43,6 +43,7 @@ import { platform as buildPlatform } from './platform.js'
 import { lakeBeach } from './beach.js'
 import { substation } from './substation.js'
 import { oldHouses } from './pionerskaya.js'
+import { stadium } from './stadium.js'
 import { pondAxes, forkPaving, pondGravel } from './pondFork.js'
 import { cornerId, driveMask, stationYard } from './stationYard.js'
 import { sidingDetails } from './railFootpath.js'
@@ -984,6 +985,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       }
     }
   }
+  stadium({ scene, H, frame, rod, solid, assets, season, strip, footway, apron, plants, Batch, surface })
   forecourt({ frame, scene, H, rod, cable, solid, tops, assets, apron, footway, plants, Batch, surface })
   houseOfCulture({ frame, scene, H, assets, season, rod, apron, solid, plants, asphalt, surface, Batch })
   const shopGlass = new Batch()

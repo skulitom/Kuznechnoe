@@ -26,6 +26,7 @@ import { onEastLawn } from './eastGardens.js'
 import { courtLawn } from './courtGardens.js'
 import { inClearing } from './ridges.js'
 import { onPionerskaya } from './pionerskaya.js'
+import { onStadium, schoolClearing } from './stadiumPlan.js'
 import { inStationYard } from './stationYard.js'
 import { onRailApproach } from './levelCrossing.js'
 import { onForecourt } from './stationPlan.js'
@@ -927,6 +928,7 @@ export function forest(
       onRailApproach(x, z) ||
       inStationYard(x, z) ||
       onPionerskaya(x, z) ||
+      schoolClearing(x, z) ||
       (x > -858 && x < -775 && z > -1545 && z < -1513) ||
       (x > 570 && x < 589 && z < -119 && z > -142) ||
       (x > 579 && x < 597 && z < -97 && z > -115) ||
@@ -947,6 +949,7 @@ export function forest(
       (rooted && (roads.blocked(x, z, null, 0.14) || inChannel(x, z, 0.05))) ||
       (!lift && shoreOpening(x, z)) ||
       (rooted && onSandHeaps(x, z, H)) ||
+      onStadium(x, z, 1.7) ||
       hallMeadow(x, z) ||
       onPioneerPaving(x, z, 1.2) ||
       inCourt(x, z, 1.39) ||
@@ -979,6 +982,7 @@ export function forest(
   }
   for (let i = 0; i < plants.shrubs.length; i += 8) {
     const [x, y, z, h, k, a, b, d] = plants.shrubs.slice(i, i + 8)
+    if (onStadium(x, z, 1.5)) continue
     if (sandTrack(x,z)<1.32+h*.26 || (h > 1.3 && k < 8 && shoreOpening(x, z)) || onPioneerPaving(x, z, 0.55) || inCourt(x, z, 0.68) || byYard(x, z, 0.68) || beachClearing(x, z, 1.46))
       continue
     if (d < 0 || k >= 8) pos.push(x, y - h * 0.17, z, h * 1.24)
@@ -1181,6 +1185,7 @@ export function verges(scene, data, H, season, roads, plants, overcast) {
           if (a > 592 && a < 645 && b > -110 + (a - 596) * 0.45 && roads.blocked(a, b, null, 2.4)) continue
           if (
             onPioneerPaving(a, b, 0.22) ||
+            onStadium(a, b, 1.3) ||
             inCourt(a, b, 0.16) ||
             byYard(a, b, 0.16) ||
             beachClearing(a, b, 0.12)
