@@ -52,10 +52,14 @@ const ru = {
     'Плывите с помощью джойстика. Для ускорения удерживайте «Быстрее».',
   'Use the stick to move and swipe to look around':
     'Идите с помощью джойстика и осматривайтесь движением пальца',
-  'WASD walk · Shift run · Ctrl crouch · Space jump · Esc cursor':
-    'WASD — идти · Shift — бег · Ctrl — присесть · Пробел — прыжок · Esc — курсор',
-  'Click to look around · WASD walk · Ctrl crouch · Space jump':
-    'Щёлкните для обзора · WASD — идти · Ctrl — присесть · Пробел — прыжок',
+  'WASD walk · Shift run · C crouch · Space jump · Esc cursor':
+    'WASD — идти · Shift — бег · C — присесть · Пробел — прыжок · Esc — курсор',
+  'Click to look around · WASD walk · C crouch · Space jump':
+    'Щёлкните для обзора · WASD — идти · C — присесть · Пробел — прыжок',
+  'Fullscreen · Ctrl or C to crouch with WASD · Esc for cursor':
+    'На весь экран · Ctrl или C — присесть · Esc — курсор',
+  'Hold C to crouch with WASD. Ctrl+W can close this tab.':
+    'С WASD удерживайте C, чтобы присесть. Ctrl+W может закрыть вкладку.',
   '3D needs WebGL 2. The map and photos are available.': 'Для 3D нужен WebGL 2. Карта и фотографии доступны.',
   'Copy coordinates': 'Скопировать координаты',
   'Copy walk link': 'Скопировать ссылку на это место',

@@ -128,6 +128,51 @@ let route = null,
   toastTimer,
   stripScroll = 0
 const keys = new Set()
+const ctrlHeld = () => keys.has('ctrlLeft') || keys.has('ctrlRight')
+function clearKeys() {
+  keys.clear()
+  window.removeEventListener('beforeunload', confirmWalkExit)
+}
+// Windowed browsers may handle Ctrl+(Shift+)W before the page gets KeyW.
+// Only ask about leaving while the player is holding the crouch modifier.
+function confirmWalkExit(event) {
+  if (!ctrlHeld() || modal.open || s.mode !== 'walk') return
+  event.preventDefault()
+  event.returnValue = true
+  clearKeys()
+}
+
+// Keyboard Lock handles reserved shortcuts only in page-initiated fullscreen.
+// Leave Esc and the rest of the keyboard with the browser.
+let wasdRequest = null
+let wasdLocked = false
+function syncWalkKeyboard() {
+  if (!navigator.keyboard?.lock) return
+  const active =
+    s.mode === 'walk' && document.fullscreenElement && document.pointerLockElement === canvas && !modal.open
+  if (!active) {
+    if (wasdRequest) navigator.keyboard.unlock()
+    if (wasdLocked && s.mode === 'walk' && document.pointerLockElement === canvas && !modal.open)
+      tell('Hold C to crouch with WASD. Ctrl+W can close this tab.')
+    wasdRequest = null
+    wasdLocked = false
+    return
+  }
+  if (wasdRequest) return
+  const request = navigator.keyboard.lock(['KeyW', 'KeyA', 'KeyS', 'KeyD'])
+  wasdRequest = request
+  request.then(
+    () => {
+      if (wasdRequest !== request) return
+      wasdLocked = true
+      tell('Fullscreen · Ctrl or C to crouch with WASD · Esc for cursor')
+    },
+    () => {
+      if (wasdRequest === request) tell('Hold C to crouch with WASD. Ctrl+W can close this tab.')
+    },
+  )
+}
+
 function tell(text, ms = 3300) {
   clearTimeout(toastTimer)
   el('status').textContent = t(text)
@@ -142,7 +187,9 @@ function dialog(html, kind = '') {
     a.rel = 'noopener noreferrer'
   }
   el('dismiss').onclick = () => modal.close()
+  clearKeys()
   if (!modal.open) modal.showModal()
+  syncWalkKeyboard()
   modal.scrollTop = 0
 }
 modal.onclick = (e) => {
@@ -159,7 +206,7 @@ function help() {
     <div class="help">
     <p>${icon(Orbit)}<span><b>Обзор</b> Вращайте и наклоняйте камеру левой кнопкой мыши. Масштаб меняется колёсиком или двумя пальцами.</span></p>
     <p>${icon(Move)}<span><b>Перемещение</b> Перетаскивайте вид правой кнопкой мыши или двумя пальцами. Можно использовать стрелки. Двойной щелчок приближает выбранное место.</span></p>
-    <p>${icon(Footprints)}<span><b>Прогулка</b> Идите с помощью WASD (ЦФЫВ) или стрелок. Для бега удерживайте Shift, для прыжка нажмите пробел. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Для ускорения удерживайте Shift или кнопку «Быстрее» на телефоне. Зимой по льду можно ходить. Чтобы присесть, удерживайте Ctrl или C (С). Если браузер закрывает вкладку по Ctrl+W, используйте C или двигайтесь стрелками. Чтобы забраться на уступ, прыгните и продолжайте двигаться к нему. У низкой крыши повернитесь к краю и прыгните. Если дотянетесь, то подтянетесь автоматически. Кнопка с динамиком или клавиша N (Т) включает и выключает звуки природы, в том числе хруст снега под ногами зимой. Щёлкните по сцене, чтобы осматриваться мышью. Esc вернёт курсор. У дверей «Пятёрочки» и «Солнышка» нажмите E (У) или коснитесь кнопки на экране. Так же можно поднять откидную часть прилавка в «Солнышке». На телефоне двигайтесь джойстиком и поворачивайте камеру пальцем.</span></p>
+    <p>${icon(Footprints)}<span><b>Прогулка</b> Идите с помощью WASD (ЦФЫВ) или стрелок. Для бега удерживайте Shift, для прыжка нажмите пробел. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Для ускорения удерживайте Shift или кнопку «Быстрее» на телефоне. Зимой по льду можно ходить. Чтобы присесть на ходу или на бегу, удерживайте C (С). Ctrl используйте со стрелками. В полноэкранном режиме (F) с захватом мыши браузер может разрешить Ctrl с WASD. Иначе Ctrl+W закрывает вкладку, а Ctrl+Shift+W — окно. Чтобы забраться на уступ, прыгните и продолжайте двигаться к нему. У низкой крыши повернитесь к краю и прыгните. Если дотянетесь, то подтянетесь автоматически. Кнопка с динамиком или клавиша N (Т) включает и выключает звуки природы, в том числе хруст снега под ногами зимой. Щёлкните по сцене, чтобы осматриваться мышью. Esc вернёт курсор. У дверей «Пятёрочки» и «Солнышка» нажмите E (У) или коснитесь кнопки на экране. Так же можно поднять откидную часть прилавка в «Солнышке». На телефоне двигайтесь джойстиком и поворачивайте камеру пальцем.</span></p>
     <p>${icon(CloudSnow)}<span><b>Погода и освещение</b> В меню справа вверху выберите время года, погоду и время суток. Чтобы земля покрылась снегом, выберите зиму. Для снегопада включите «Снег».</span></p>
     <p>${icon(MapIcon)}<span><b>Старт с карты</b> Нажмите «Выбрать старт», укажите точку на карте и выберите «Идти отсюда». Клавиша M вернёт вас на карту.</span></p>
     <p>${icon(Route)}<span><b>К Окунёвке</b> Следуйте вдоль золотой линии. Выберите остановку или точку на графике высот. Пробел ставит маршрут на паузу. Нажмите «Прогулка», чтобы продолжить пешком.</span></p></div>
@@ -171,7 +218,7 @@ function help() {
     <div class="help">
     <p>${icon(Orbit)}<span><b>Orbit</b> Drag to turn and tilt. Scroll or pinch to zoom.</span></p>
     <p>${icon(Move)}<span><b>Move</b> Right-drag, use two fingers or press the arrow keys. Double-click the ground to move closer.</span></p>
-    <p>${icon(Footprints)}<span><b>Walk</b> Move with WASD or arrows, hold Shift to run and press Space to jump. Walk into a lake to start swimming automatically. Hold Shift or the Faster button on touchscreens to swim faster. In winter you can walk on the ice. Hold Ctrl or C to crouch. If your browser closes tabs with Ctrl+W, use C or move with the arrow keys. To climb a ledge, jump and keep moving toward it. Face a low roof and jump near the edge to pull yourself up automatically if it’s within reach. Press N or use the speaker button to toggle nature sounds, including the crunch of snow underfoot in winter. Click the scene to look with your mouse. Esc releases it. Face the doors at Pyaterochka or Solnishko and press E or tap the prompt. Use the same control for the counter hatch in Solnishko. On touchscreens use the stick and swipe to look.</span></p>
+    <p>${icon(Footprints)}<span><b>Walk</b> Move with WASD or arrows, hold Shift to run and press Space to jump. Walk into a lake to start swimming automatically. Hold Shift or the Faster button on touchscreens to swim faster. In winter you can walk on the ice. Hold C to crouch while walking or running. Ctrl also works with the arrow keys. For Ctrl with WASD, press F and use mouse look in a browser that allows keyboard lock. Otherwise Ctrl+W can close the tab and Ctrl+Shift+W can close the window. To climb a ledge, jump and keep moving toward it. Face a low roof and jump near the edge to pull yourself up automatically if it’s within reach. Press N or use the speaker button to toggle nature sounds, including the crunch of snow underfoot in winter. Click the scene to look with your mouse. Esc releases it. Face the doors at Pyaterochka or Solnishko and press E or tap the prompt. Use the same control for the counter hatch in Solnishko. On touchscreens use the stick and swipe to look.</span></p>
     <p>${icon(CloudSnow)}<span><b>Weather and light</b> Open the season menu at the top right to choose weather and time of day. Winter covers the ground in snow. Choose Snow for falling flakes in any season.</span></p>
     <p>${icon(MapIcon)}<span><b>Start on the map</b> Choose Pick walk start, tap a spot and select Walk here. Press M to return to the map.</span></p>
     <p>${icon(Route)}<span><b>Okunovka route</b> Follow the gold line, scrub the elevation profile or jump to a stop. Space pauses playback. Select Walk to take over at that point.</span></p></div>
@@ -394,8 +441,10 @@ function header() {
     }
   }
   if (!document.fullscreenEnabled) el('fullscreen').hidden = true
-  document.onfullscreenchange = () =>
-    (el('fullscreen').innerHTML = icon(document.fullscreenElement ? Minimize : Maximize))
+  document.onfullscreenchange = () => {
+    el('fullscreen').innerHTML = icon(document.fullscreenElement ? Minimize : Maximize)
+    syncWalkKeyboard()
+  }
   el('help').onclick = help
   el('credits').onclick = () => dialog(sources())
   el('reset').onclick = reset
@@ -539,6 +588,7 @@ function syncJump() {
   if (!s.swimming) keys.delete('swimFast')
 }
 function sync() {
+  syncWalkKeyboard()
   if (s.mode !== 'walk' && document.pointerLockElement === canvas) document.exitPointerLock()
   el('app').dataset.mode = s.mode
   el('app').classList.toggle('picking', !!s.picking)
@@ -579,7 +629,7 @@ function leave() {
   s.orbitFov = null
   selected = null
   flight = null
-  keys.clear()
+  clearKeys()
   s.picking = false
   spot = null
   player.reset()
@@ -777,8 +827,8 @@ function startWalk(p, capture = true, upper = false, roof = false) {
       : !finePointer()
         ? 'Use the stick to move and swipe to look around'
         : capture
-          ? 'WASD walk · Shift run · Ctrl crouch · Space jump · Esc cursor'
-          : 'Click to look around · WASD walk · Ctrl crouch · Space jump',
+          ? 'WASD walk · Shift run · C crouch · Space jump · Esc cursor'
+          : 'Click to look around · WASD walk · C crouch · Space jump',
     4400,
   )
   if (capture) lockMouse()
@@ -1209,14 +1259,16 @@ function navigate() {
     joy = [0, 0]
   function release() {
     look.reset()
-    keys.clear()
+    clearKeys()
     joy = [0, 0]
     player.stop()
     el('joystick').firstChild.style.transform = ''
     fingers.clear()
     dirty = true
   }
+  modal.addEventListener('close', syncWalkKeyboard)
   document.addEventListener('pointerlockchange', () => {
+    syncWalkKeyboard()
     const locked = document.pointerLockElement === canvas
     el('app').classList.toggle('locked', locked)
     if (locked) {
@@ -1341,12 +1393,16 @@ function navigate() {
     if (e.key === 'Control') return e.code === 'ControlRight' ? 'ctrlRight' : 'ctrlLeft'
     return /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase()
   }
-  const ctrlHeld = () => keys.has('ctrlLeft') || keys.has('ctrlRight')
   window.onkeydown = (e) => {
     if (modal.open || e.altKey || e.metaKey) return
     const k = keyName(e)
     if (s.mode === 'walk' && (k === 'ctrlLeft' || k === 'ctrlRight' || (k === 'c' && !e.ctrlKey))) {
-      if (e.target.tagName !== 'INPUT' && !e.repeat) keys.add(k)
+      if (e.target.tagName === 'INPUT' || e.repeat) return
+      if (k !== 'c' && !ctrlHeld()) {
+        window.addEventListener('beforeunload', confirmWalkExit)
+        if (!wasdLocked) tell('Hold C to crouch with WASD. Ctrl+W can close this tab.')
+      }
+      keys.add(k)
       return
     }
     // Only claim walking controls while crouching. Leave other browser shortcuts alone.
@@ -1425,7 +1481,10 @@ function navigate() {
       keys.add(k)
     }
   }
-  window.onkeyup = (e) => keys.delete(keyName(e))
+  window.onkeyup = (e) => {
+    keys.delete(keyName(e))
+    if (e.key === 'Control' && !ctrlHeld()) window.removeEventListener('beforeunload', confirmWalkExit)
+  }
   window.onblur = release
   return (dt) => {
     if (route || modal.open) return
@@ -1604,7 +1663,8 @@ async function start() {
               shop: sunStatus(s) ?? { inside: inShop(x, z), door: s.doorSlide || 0, action: doorAction(s) || null },
               velocity: player.velocity(),
               mouseLocked: document.pointerLockElement === canvas,
-              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold Ctrl or C to crouch, Space jump, jump facing a nearby roof to pull up, keep moving into a ledge to climb, E door, N nature sounds, Esc release, M map',
+              wasdLocked,
+              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold C to crouch with WASD or Ctrl with arrows, Space jump, jump facing a nearby roof to pull up, keep moving into a ledge to climb, E door, N nature sounds, Esc release, M map',
             }
           : {}),
         ...(route ? { routeMetres: route.d, playing: route.playing, onFoot: route.foot } : {}),

@@ -462,6 +462,46 @@ def step(ms):
     p.evaluate("t=>advanceTime(t)", ms)
 
 
+def crouch_while_running():
+    def guarded():
+        return p.evaluate("!window.dispatchEvent(new Event('beforeunload', {cancelable:true}))")
+
+    # C must work with Shift already down. No close prompt for normal movement.
+    p.keyboard.down('Shift')
+    p.keyboard.down('w')
+    p.keyboard.down('c')
+    step(350)
+    assert state()['crouching'] and state()['eyeHeight'] == 1.10
+    assert not guarded()
+    p.keyboard.up('c')
+    step(350)
+    assert not state()['crouching']
+    p.keyboard.up('w')
+    p.keyboard.up('Shift')
+
+    # Browser-level close accelerators can swallow W before the page sees it.
+    # Dispatch the page event directly so tests never close a browser window.
+    for shift in (False, True):
+        if shift:
+            p.keyboard.down('Shift')
+        p.keyboard.down('ControlLeft')
+        assert p.evaluate("""shift => !window.dispatchEvent(new KeyboardEvent('keydown', {
+            key:'w', code:'KeyW', ctrlKey:true, shiftKey:shift, cancelable:true
+        }))""", shift)
+        step(350)
+        assert state()['crouching']
+        assert guarded()
+        p.keyboard.up('w')
+        p.keyboard.up('ControlLeft')
+        if shift:
+            p.keyboard.up('Shift')
+        step(350)
+        assert not guarded() and not state()['crouching']
+    p.keyboard.down('ControlRight')
+    p.keyboard.up('ControlRight')
+    assert not guarded()
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome", args=["--mute-audio"])
     try:
@@ -535,6 +575,7 @@ with sync_playwright() as pw:
         )
         print("jump", [(i["jump"], i["velocity"]) for i in jump], flush=True)
         assert jump[0]["jump"] > 0.8 and jump[1]["velocity"]["up"] < 0 and jump[2]["jump"] == 0
+        crouch_while_running()
         key("Escape")
         expect(False)
         p.mouse.click(600, 390)
