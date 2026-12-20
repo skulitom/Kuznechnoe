@@ -257,7 +257,7 @@ export function sunShop({ brick, glass, frame, rod, H, scene, solid, surface, as
     const { local: pt, box } = frame(...local(...start), shopAngle + angle)
     const l = u - width / 2,
       r = u + width / 2
-    box(u, y + h / 2, 0.035, width + 0.173, h + 0.189, 0.056, trim)
+    box(u, y + h / 2, 0.013, width + 0.173, h + 0.189, 0.054, trim)
     const uv = (u * 0.127) % 1
     glass.face([pt(l, y, 0.074), pt(r, y, 0.074), pt(r, y + h, 0.074), pt(l, y + h, 0.074)], 0xfefefe, [
       uv,
@@ -308,11 +308,11 @@ export function sunShop({ brick, glass, frame, rod, H, scene, solid, surface, as
   // Broad shallow steps with one return rail on either side.
   for (const [i, [depth, height]] of landingSteps.entries()) {
     const h = height - base
-    box(u, h - 0.327, depth * 0.5, 2.798, 0.65, depth, 0x8e8274)
+    const back = i ? landingSteps[i - 1][0] : 0
+    box(u, h - 0.334, (depth + back) / 2, 2.798, 0.65, depth - back, 0x8e8274)
     box(u, h - 0.031, depth - 0.164, 2.833, 0.062, 0.361, 0xb7a99a)
     box(u, h - 0.049, depth + 0.016, 2.835, 0.018, 0.019, 0x67574c)
     if (!i) box(u, h - 0.021, 0.482, 2.829, 0.043, 0.984, 0xaf9e8d)
-    const back = i ? depth - 0.34 : 0
     apron.face(
       [
         local(8.513, h + 0.005, back),
@@ -353,7 +353,7 @@ export function sunShop({ brick, glass, frame, rod, H, scene, solid, surface, as
     tube([a, cy(0) - 0.064, 0], [a, cy(1.8) - 0.09, 1.8], 0.039, dark)
   }
   // White roller boxes, the sun sign, a small security camera and conduit.
-  box(6.04, 2.944, 0.106, 2.178, 1.156, 0.147, 0x655842)
+  box(6.04, 2.944, 0.079, 2.178, 1.156, 0.147, 0x655842)
   sign.face(face(4.969, 7.111, 2.383, 3.505, 0.188), 0xffffff, [0, 0, 1, 0, 1, 1, 0, 1])
   tube([0.052, 2.258, 0.079], [0.78, 2.258, 0.079], 0.019, grey)
   tube([0.78, 2.258, 0.079], [0.78, 2.604, 0.079], 0.019, grey)
@@ -373,7 +373,7 @@ export function sunShop({ brick, glass, frame, rod, H, scene, solid, surface, as
     const w = curb,
       y = ground(u, w) - base
     const top = y + 1.033
-    box(u, y + 0.469, w, 0.505, 1.085, 0.502, 0x844330)
+    box(u, y + 0.469, w, 0.44, 1.085, 0.44, 0x844330)
     for (let i = 0; i < 4; i++) {
       const { local: pt } = frame(...local(u, y, w), shopAngle + (i * Math.PI) / 2)
       brick.face(

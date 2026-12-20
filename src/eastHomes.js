@@ -152,7 +152,12 @@ export function eastHomes(scene, assets, rod, steps) {
     surface,
     finish: () => {
       skin.finish()
-      terraceSkin.finish()
+      // Across the valley, the thin terrace cladding and wall can round
+      // to the same depth. Bias the printed surface, leaving the masonry
+      // in place where stairs and railings run behind other buildings.
+      const terrace = terraceSkin.finish()
+      terrace.material.polygonOffset = true
+      terrace.material.polygonOffsetUnits = -2
       schoolSkin.finish()
       // The end wall is in shade in the source. Restore its albedo before
       // the local sun and shadow map are applied.

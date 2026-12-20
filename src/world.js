@@ -93,6 +93,11 @@ export async function createWorld(canvas, data) {
     binary('stonemason').then((data) => {
       assets.stonemason = data
     }),
+    // A walk link can start inside the market. Decode the two product
+    // maps before the first frame, even when arriving by a direct link.
+    ...['lemonade', 'korochki'].map(async (name) => {
+      assets[name] = await loader.loadAsync(asset('textures/' + name + '.jpg'))
+    }),
     ...['town', 'station', 'school', 'train'].map(async (name) => {
       assets[name] = await loader.loadAsync(photoURL(name))
     }),

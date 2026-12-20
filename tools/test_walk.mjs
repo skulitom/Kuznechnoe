@@ -3247,6 +3247,8 @@ test('strips crossing between nodes get distinct levels without lifting distant 
     ],
   ].map((line) => height(line, 4, 0.07))
   assert.equal(new Set(junction).size, 4)
+  assert.equal(junction[0], 0.0705)
+  for (const y of junction) assert.ok(Math.abs(y * 1000 - Math.round(y * 1000)) > 0.49)
   assert.ok(junction.every((y) => Math.abs(y - 0.07) < 0.0061))
   assert.equal(
     height(
@@ -3257,7 +3259,7 @@ test('strips crossing between nodes get distinct levels without lifting distant 
       4,
       0.07,
     ),
-    0.07,
+    junction[0],
   )
 })
 
@@ -4616,6 +4618,27 @@ test('The four mast piers block movement individually and the centre stays walka
 
 
 import { doorX, sill, rise, stair, sunAction, swingSunDoors, useSunDoor } from '../src/sunPlan.js'
+import { sunRoom } from '../src/sunInterior.js'
+
+test('both Solnishko rooms keep floors and trim behind the exterior brick', () => {
+  for (const upper of [false, true]) {
+    const boxes = [], floors = []
+    sunRoom({
+      box: (...args) => boxes.push(args),
+      panel: (_, corners) => floors.push(corners),
+    }, () => {}, null, upper)
+    for (const [x, , d, w, , length] of boxes) {
+      assert.ok(x - w / 2 >= 0.04 && x + w / 2 <= 11.96, 'side wall clearance')
+      assert.ok(d - length / 2 >= 0.04 && d + length / 2 <= 8.61, 'front and rear clearance')
+    }
+    const spansDoor = boxes.some(([x, y, d, w, h]) =>
+      d < 0.2 && Math.abs(x - doorX) < w / 2 && Math.abs(y - 1.5) < h / 2)
+    assert.equal(spansDoor, upper)
+    const right = floors.find((face) => face[0][0] === stair.wall)
+    assert.equal(right[0][2], 0, 'floor still meets the threshold')
+    assert.equal(right[2][2], upper ? stair.start : 8.59)
+  }
+})
 
 function solnishko() {
   const [x, z] = shopPoint(doorX, 2.6)

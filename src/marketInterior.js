@@ -82,7 +82,7 @@ function vestibule(parent, signs) {
   }
 }
 
-export function installMarket(scene, surface, signs) {
+export function installMarket(scene, surface, signs, assets) {
   const root = new T.Group()
   root.position.set(market.x, shopFloor, market.z)
   root.rotation.y = -market.a
@@ -100,7 +100,7 @@ export function installMarket(scene, surface, signs) {
       fitted = new T.Group()
       root.add(fitted)
       gate = entranceGate(fitted, batch, surface)
-      salesFloor(fitted, surface)
+      salesFloor(fitted, surface, assets)
     }
     if (fitted) {
       fitted.visible = distance < 55 * 55
@@ -109,7 +109,7 @@ export function installMarket(scene, surface, signs) {
   }
 }
 
-function salesFloor(parent, surface) {
+function salesFloor(parent, surface, assets) {
   const parts = batch(parent)
   const { box, cylinder, produce, panel, label, finish } = parts
   let seed = 197684472
@@ -117,7 +117,7 @@ function salesFloor(parent, surface) {
   const atlas = printStock(surface)
   const { print, item, price, sign } = atlas
   const { chair, till } = tillFurniture(parts, surface, atlas, hang)
-  const products = brandedStock(parent, atlas)
+  const products = brandedStock(parent, atlas, assets)
   const shelves = groceryShelves(parent, surface, parts)
   // Draw the floor once including a soft skirt of occlusion around the
   // displays. Its UV origin is at the far wall. Each tile is 45 cm wide.
@@ -335,7 +335,7 @@ function salesFloor(parent, surface) {
     for (let j = 0; j < levels; j++) {
       const y = bottom + j * step
       put(0, y, front / 2, length, 0.036, front, 0xf3cc33)
-      put(0, y - 0.01, front + 0.009, length, 0.055, 0.029, 0xdddcd5)
+      put(0, y - 0.01, front + 0.009, length + 0.008, 0.055, 0.029, 0xdddcd5)
       // Stock the front row. Use full bottle profiles only where people
       // can get close to them on the aisle ends and at eye level.
       if (type === 'soda' || type === 'snack') {
@@ -420,8 +420,8 @@ function salesFloor(parent, surface) {
     box(x, 0.418, d, w + 0.014, 0.089, l + 0.012, cooler ? 0xd3dad8 : 0xeae3ce)
     box(x, 1.302, d, long ? 0.073 : w, height - 0.252, long ? l : 0.071, 0x48443d)
     for (const s of [-1, 1]) {
-      if (long) box(x, 1.26, d + s * (l / 2 - 0.014), w, height - 0.13, 0.034, 0xeadcb7)
-      else box(x + s * (w / 2 - 0.014), 1.32, d, 0.034, height, l, 0xcbc6b9)
+      if (long) box(x, 1.26, d + s * (l / 2 - 0.014), w + 0.008, height - 0.13, 0.034, 0xeadcb7)
+      else box(x + s * (w / 2 - 0.014), 1.32, d, 0.034, height, l + 0.008, 0xcbc6b9)
     }
     const n = long ? Math.ceil(l / 1.24) : Math.ceil(w / 1.35)
     for (let j = 1; j < n; j++) {

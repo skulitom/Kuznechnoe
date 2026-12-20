@@ -49,6 +49,11 @@ def open_view(mobile=False, fallback=False):
         )
     page.goto(url)
     page.wait_for_selector("#loading", state="detached", timeout=load_timeout)
+    if not fallback:
+        # A direct walk link can display the shelf on the first frame.
+        assert page.evaluate("""() => ['lemonade', 'korochki'].every(name =>
+            performance.getEntriesByName(new URL('textures/'+name+'.jpg', location.href).href)
+                .some(resource => resource.decodedBodySize > 0))""")
     return page
 
 
@@ -424,10 +429,6 @@ def shopping(mobile=False):
     walk_key('w',6.30)
     assert state()['shop']['inside']
     assert not p.locator('#shopDoor').is_visible()
-    # Check the actual in-world textures separately from the gallery thumbnails.
-    p.wait_for_function("""() => ['lemonade', 'korochki'].every(name =>
-        performance.getEntriesByName(new URL('textures/'+name+'.jpg', location.href).href)
-            .some(resource => resource.decodedBodySize > 0))""")
     prefix = 'mobile-' if mobile else ''
     # Cross the gate, then turn between the guide rail and produce.
     walk_key('d',1.5)

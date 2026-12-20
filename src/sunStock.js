@@ -74,7 +74,7 @@ function pastry({ box, produce: oval }, x, y, z, type) {
     for (let i = -1; i <= 1; i++)
       box(x + i * 0.029, y + 0.043 - Math.abs(i) * 0.005, z, 0.007, 0.006, 0.055, 0xf9c677, -0.31)
   } else {
-    for (let i = 0; i < 3; i++) box(x, y + i * 0.016, z, 0.143, 0.017, 0.113, i === 1 ? 0x804726 : 0xe5a149)
+    for (let i = 0; i < 3; i++) box(x, y + i * 0.016, z, 0.143, 0.016, 0.113, i === 1 ? 0x804726 : 0xe5a149)
     box(x, y + 0.044, z, 0.126, 0.011, 0.096, 0xffefc5)
     oval(x, y + 0.058, z, 0.023, 0.015, 0.024, 0x98282d)
   }

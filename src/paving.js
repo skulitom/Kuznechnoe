@@ -142,6 +142,9 @@ export function pavementLevels() {
       if (!grid.has(cell)) grid.set(cell, new Set())
       grid.get(cell).add(height)
     }
-    return height / 1000
+    // Hand-laid aprons use whole millimetres. Render mapped strips
+    // between those levels so even a shifted path cannot end up flush
+    // with a yard, as at the supermarket's 61 mm side apron.
+    return (height + 0.5) / 1000
   }
 }

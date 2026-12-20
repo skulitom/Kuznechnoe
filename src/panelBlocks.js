@@ -511,8 +511,8 @@ export function panelBlocks({
       const u = (j + 0.5) * w
       if (projecting.includes(j)) stack(u, w, j)
       else for (const n of levels) bay(j * w, w, n)
-      box(u, 15.47, 0.06, w - 0.024, 0.914, 0.161, 0xc9caca)
-      if (!projecting.includes(j)) box(u, 15.43, 0.15, 0.21, 0.19, 0.032, 0x505355)
+      box(u, 15.47, 0.03, w - 0.024, 0.914, 0.1, 0xc9caca)
+      if (!projecting.includes(j)) box(u, 15.43, 0.089, 0.21, 0.19, 0.032, 0x505355)
     }
     return
   }

@@ -1097,6 +1097,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
 
   const updateMarket = pyaterochka({
     scene,
+    assets,
     Batch,
     surface,
     frame,
@@ -1137,7 +1138,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   garageBatches.boards.finish(scene, boardMap, {}, true)
   sheets.finish(scene, assets, season)
   forestShoulders({ scene, H: shoreHeight, plants, roads: data.roads, Batch, assets, frame, rod, cable })
-  const flat = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }
+  // Paving already follows the terrain with a physical height offset.
+  // A slope bias drags it in front of contact shadows at grazing angles.
+  const flat = { polygonOffset: true, polygonOffsetUnits: -1 }
   for (let [batch, texture, brightness] of [
     [asphalt, assets.asphalt_02, 1.45],
     [stationRoad, assets.asphalt_02, 1.36],

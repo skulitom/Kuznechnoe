@@ -159,6 +159,7 @@ const { sin, cos, PI } = Math
 
 export function pyaterochka({
   scene,
+  assets,
   Batch,
   surface,
   frame,
@@ -344,7 +345,9 @@ export function pyaterochka({
       for (let j = 0; j < 5; j++) {
         const tint = [0xc9cdcd, 0xa5aaae, 0xd6d8d7, 0xa9aeb1, red][j]
         const cut = angle === 0 && i === 0 && j < 2 ? lobby[1] : 0
-        b((i + 0.5) * bay + cut / 2, 0.623 + j * 1.183, -0.017, bay - cut - 0.012, 1.179, 0.11, tint)
+        // The panel face is at +44 mm. Recess its solid backing to the
+        // wall line without changing the inner face at -72 mm.
+        b((i + 0.5) * bay + cut / 2, 0.623 + j * 1.183, -0.036, bay - cut - 0.012, 1.179, 0.072, tint)
         const x = i * bay + cut + 0.007,
           r = (i + 1) * bay - 0.007,
           y = 0.034 + j * 1.183,
@@ -385,10 +388,10 @@ export function pyaterochka({
     if (angle !== 0 && !side) continue
     const pane = (a, start, n, stickers) => {
       const w = 1.178
-      b(a + (n * w) / 2, start + 0.59, 0.084, n * w + 0.099, 1.257, 0.124, trim)
+      b(a + (n * w) / 2, start + 0.59, 0.062, n * w + 0.099, 1.257, 0.09, trim)
       for (let j = 0; j < n; j++) {
         const u = a + w * j
-        b(u + w * 0.5, start + 0.58, 0.141, 1.088, 1.104, 0.037, 0x353631)
+        b(u + w * 0.5, start + 0.58, 0.116, 1.088, 1.104, 0.036, 0x353631)
         const v = 519 + j * 379
         face(
           (x, y) => q(x, y, 0.166),
@@ -402,7 +405,7 @@ export function pyaterochka({
           stickers ? 1012 : 732,
           0xffffff,
         )
-        b(u, start + 0.589, 0.172, 0.041, 1.131, 0.057, 0xbcbebd)
+        b(u, start + 0.589, 0.148, 0.041, 1.131, 0.105, 0xbcbebd)
       }
       b(a + (n * w) / 2, start + 1.23, 0.153, n * w + 0.265, 0.049, 0.279, trim)
       b(a + (n * w) / 2, start - 0.043, 0.137, n * w + 0.093, 0.049, 0.229, 0xb6bab8)
@@ -493,5 +496,5 @@ export function pyaterochka({
   panels.finish(scene, steelSheets(surface))
   const signs = graphics(surface)
   art.finish(scene, signs, { alphaTest: 0.41 })
-  return installMarket(scene, surface, signs)
+  return installMarket(scene, surface, signs, assets)
 }

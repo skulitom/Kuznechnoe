@@ -80,8 +80,8 @@ function stairs(parts, sign) {
       const d = start + i * pitch
       const nose = d + (first ? 0 : pitch)
       box((l + r) / 2, y - 0.134, d + pitch / 2, r - l, 0.261, pitch, 0xb09170)
-      box((l + r) / 2, y - 0.021, d + pitch / 2, r - l, 0.043, pitch + 0.014, 0xd4c0a7)
-      box((l + r) / 2, y - 0.009, nose, r - l, 0.025, 0.039, 0x61473a)
+      box((l + r) / 2, y - 0.021, d + pitch / 2, r - l + 0.012, 0.043, pitch + 0.014, 0xd4c0a7)
+      box((l + r) / 2, y - 0.009, nose, r - l + 0.018, 0.025, 0.039, 0x61473a)
       box((l + r) / 2, y + 0.001, nose + (first ? 0.06 : -0.06), r - l, 0.006, 0.014, walnut)
     }
     const a = Math.atan2(half, end - start) * (first ? 1 : -1)
@@ -117,13 +117,16 @@ function stairs(parts, sign) {
   sign('way', 10.71, rise + 0.58, start - 0.074, 1.55, 0.38)
 }
 
-function room(parts, sign, floor, upper) {
+export function sunRoom(parts, sign, floor, upper) {
   const { box, panel } = parts
   const wall = upper ? 0xf0e6ce : 0xf9e7c4,
     trim = upper ? 0x4b8585 : 0xad6240
+  // Keep the slab edges and even the widest moulding inside the brick
+  // shell. Its front and sides are single faces at d = 0 and x = 0, 12.
+  const inset = 0.05
   // Leave a full-height void over both flights and the turn.
   const slab = (l, r, far) => {
-    box((l + r) / 2, -0.074, far / 2, r - l, 0.142, far, 0xf6eedc)
+    box((l + r) / 2, -0.078, (far + inset) / 2, r - l, 0.134, far - inset, 0xf6eedc)
     panel(
       floor,
       [
@@ -135,28 +138,36 @@ function room(parts, sign, floor, upper) {
       [l / 12, 1 - far / 8.65, (r - l) / 12, far / 8.65],
     )
   }
-  slab(0.04, stair.wall, 8.59)
-  slab(stair.wall, 11.96, upper ? stair.start : 8.59)
-  if (upper) box(6, 2.689, 4.32, 11.94, 0.074, 8.58, 0xf9f4e7)
-  for (const [x, d, w, len] of [
-    [0.09, 4.324, 0.145, 8.585],
-    [11.91, 4.324, 0.145, 8.585],
-    [6, 8.562, 11.95, 0.147],
-    [(doorX - leaf) / 2, 0.078, doorX - leaf, 0.148],
-    [(12 + doorX + leaf) / 2, 0.078, 12 - doorX - leaf, 0.148],
-    ...(upper ? [[doorX, 0.078, leaf * 2, 0.148]] : []),
+  slab(inset, stair.wall, 8.59)
+  slab(stair.wall, 12 - inset, upper ? stair.start : 8.59)
+  if (upper) box(6, 2.689, 4.32, 11.9, 0.074, 8.54, 0xf9f4e7)
+  // Wall spans end at the inside corners. The final two components
+  // point into the room so a trim layer only thickens the visible face.
+  const front = (l, r) => [l, r, inset, 0.152, 0, 1]
+  for (const [l, r, near, far, dx, dd] of [
+    [inset, 0.1625, inset, 8.59, 1, 0],
+    [11.8375, 12 - inset, inset, 8.59, -1, 0],
+    [0.1625, 11.8375, 8.4885, 8.59, 0, -1],
+    ...(upper
+      ? [front(0.1625, 11.8375)]
+      : [front(0.1625, doorX - leaf), front(doorX + leaf, 11.8375)]),
   ]) {
-    box(x, 1.425, d, w, 2.854, len, wall)
+    const x = (l + r) / 2, d = (near + far) / 2
     for (const [y, h, color, out] of [
-      [0.51, 1.02, trim, 0.013],
-      [0.07, 0.14, walnut, 0.031],
-      [1.026, 0.066, oak, 0.03],
-      [2.58, 0.091, ivory, 0.022],
-    ])
-      box(x, y, d, w + out, h, len + out, color)
+      [1.425, 2.854, wall, 0],
+      [0.51, 1.02, trim, 0.007],
+      [0.07, 0.14, walnut, 0.016],
+      [1.026, 0.066, oak, 0.015],
+      [2.58, 0.091, ivory, 0.011],
+    ]) {
+      const u = dx * out, v = dd * out
+      // Let the ends wrap the jamb instead of sharing the wall's end face.
+      const w = r - l + Math.abs(u) + Math.abs(v) / 2
+      box(x + u / 2, y, d + v / 2, w, h, far - near + Math.abs(v), color)
+    }
   }
   if (!upper) {
-    box(doorX, 2.51, 0.077, 1.53, 0.428, 0.151, wall)
+    box(doorX, 2.51, 0.101, 2 * leaf, 0.428, 0.102, wall)
     sign('exit', doorX, 2.47, 0.164, 0.672, 0.164, 0, 1)
     box(doorX, 0.008, 0.971, 1.813, 0.014, 1.42, 0x514844)
     for (let i = 0; i < 38; i++) box(doorX, 0.016, 0.277 + i * 0.037, 1.766, 0.006, 0.015, 0x67594f)
@@ -224,7 +235,7 @@ export function installSunShop(scene, surface) {
       for (const upper of [false, true]) {
         const parts = batch(group(interior, 0, upper ? rise : 0)),
           sign = print(parts)
-        room(parts, sign, floor, upper)
+        sunRoom(parts, sign, floor, upper)
         if (!upper) stairs(parts, sign)
         fitCounter(parts, sign, glass, upper)
         stockRoom(parts, sign, glass, upper)

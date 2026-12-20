@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { asset } from './assets.js'
 
 // Texture coordinates refer to the two product pictures supplied for the shop.
 // The four flavours share one photograph. Project each onto its own profile,
@@ -111,16 +110,14 @@ function snackShape(art) {
   })
 }
 
-export function brandedStock(group, atlas) {
-  const loader = new T.TextureLoader()
-  function material(name) {
-    const map = loader.load(asset('textures/' + name + '.jpg'))
+export function brandedStock(group, atlas, assets) {
+  function material(map) {
     map.anisotropy = 8
     map.colorSpace = T.SRGBColorSpace
     return new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide })
   }
-  const soda = material('lemonade'),
-    snack = material('korochki')
+  const soda = material(assets.lemonade),
+    snack = material(assets.korochki)
   const printed = new T.MeshBasicMaterial({ map: atlas.print, vertexColors: true, side: T.DoubleSide })
   const variants = new Map()
   function place(drink, flavour, detailed, x, y, d, nx, nd, turn, brightness) {
