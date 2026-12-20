@@ -1,0 +1,58 @@
+// Spatial lookup shared by grass, kerbs and the on-foot street readout.
+export function roadIndex(roads) {
+  const cell = (x) => Math.floor(x / 24)
+  const grid = new Map()
+  for (const [line, width, , name] of roads) {
+    for (let i = 1; i < line.length; i++) {
+      const [x, z] = line[i - 1],
+        [u, v] = line[i],
+        dx = u - x,
+        dz = v - z,
+        d2 = dx * dx + dz * dz
+      if (!d2) continue
+      const segment = { line, width, name, x, z, dx, dz, d2 }
+      const reach = width / 2 + 4
+      for (let a = cell(Math.min(x, u) - reach); a <= cell(Math.max(x, u) + reach); a++) {
+        for (let b = cell(Math.min(z, v) - reach); b <= cell(Math.max(z, v) + reach); b++) {
+          const key = a * 1000 + b
+          if (!grid.has(key)) grid.set(key, [])
+          grid.get(key).push(segment)
+        }
+      }
+    }
+  }
+  const at = (x, z) => grid.get(cell(x) * 1000 + cell(z))
+  function distance(x, z, s) {
+    const X = x - s.x,
+      Z = z - s.z
+    const t = Math.max(0, Math.min(1, (X * s.dx + Z * s.dz) / s.d2))
+    return Math.hypot(X - t * s.dx, Z - t * s.dz) - s.width / 2
+  }
+  function blocked(x, z, ignore, margin = 0.6) {
+    return at(x, z)?.some((s) => s.line !== ignore && distance(x, z, s) < margin)
+  }
+  function street(x, z) {
+    let best = 3,
+      name = ''
+    for (const s of at(x, z) || []) {
+      if (!s.name || (s.width < 4 && s.name !== 'Зелёная улица')) continue
+      const d = distance(x, z, s)
+      if (d < best) {
+        best = d
+        name = s.name
+      }
+    }
+    return name
+  }
+  function direction(x, z, yaw) {
+    let best = 3
+    for (const s of at(x, z) || []) {
+      const d = distance(x, z, s)
+      if (d >= best) continue
+      best = d
+      yaw = Math.atan2(-s.dx, -s.dz)
+    }
+    return yaw
+  }
+  return { blocked, street, direction }
+}

@@ -1,0 +1,830 @@
+"""Playwright smoke and interaction tests. Pass a local URL or run against dist/ under a Pages subpath."""
+import json
+import sys
+from pathlib import Path
+from urllib.parse import urlsplit, unquote
+from playwright.sync_api import sync_playwright
+
+base = "https://example.test/Kuznechnoe/"
+url = sys.argv[1] if len(sys.argv) > 1 else base
+out = Path(".cache/qa")
+out.mkdir(parents=True, exist_ok=True)
+errors = []
+# Cold startup on a software WebGL context can take longer than normal UI interactions.
+load_timeout = 95000
+
+
+def static(route):
+    path = unquote(urlsplit(route.request.url).path)
+    if path.startswith("/Kuznechnoe/"):
+        file = (Path("dist") / (path[len("/Kuznechnoe/") :] or "index.html")).resolve()
+        if file.is_relative_to(Path("dist").resolve()) and file.is_file():
+            route.fulfill(path=file)
+            return
+    errors.append(path)
+    route.abort()
+
+
+def open_view(mobile=False, fallback=False):
+    page = browser.new_page(
+        viewport={"width": 390, "height": 844} if mobile else {"width": 1280, "height": 800},
+        has_touch=mobile,
+        is_mobile=mobile,
+        reduced_motion="reduce",
+    )
+    page.set_default_timeout(10000)
+    page.set_default_navigation_timeout(load_timeout)
+    page.on("pageerror", lambda e: errors.append(str(e)[:500]))
+    page.on("console", lambda m: errors.append(m.text[:500]) if m.type == "error" else None)
+    page.on(
+        "response",
+        lambda r: errors.append(str(r.status) + " " + r.url[:130]) if r.status >= 400 else None,
+    )
+    if url == base:
+        page.route("**/*", static)
+    if fallback:
+        page.add_init_script(
+            """const ctx=HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext=function(kind,...rest){return kind==='webgl2'?null:ctx.call(this,kind,...rest)}"""
+        )
+    page.goto(url)
+    page.wait_for_selector("#loading", state="detached", timeout=load_timeout)
+    return page
+
+
+def shot(name):
+    p.wait_for_timeout(180)
+    p.screenshot(path=out / (name + ".jpg"), quality=90)
+
+
+def state():
+    return json.loads(p.evaluate("render_game_to_text()"))
+
+
+def click(selector):
+    p.locator(selector).click(timeout=5000)
+
+
+def expect(lock):
+    p.wait_for_function("!!document.pointerLockElement === " + str(lock).lower(), timeout=3000)
+
+
+def key(key):
+    p.keyboard.press(key)
+
+
+def eastern_places(mobile=False):
+    for key,ru,en,x,z,heading,lens in [
+        ('street-market','Рынок','Yubileynaya market',1291.5,-92.68,150,53),
+        ('radio-mast','Вышка связи','Novostroyek radio tower',1578.58,-58.42,109,44.7),
+        ('pond-fork','Развилка у прудов','Pond junction',582.95,-118.46,277.3,67),
+        ('garden-steps','Спуск к пруду','Garden steps',639.1214,-85.5891,298.5,62),
+        ('okunovka-road','Спуск к Окунёвке','Okunovka descent',-651.97,-1412.18,317.1,56),
+        ('marsh-bridge','Мостик у путей','Marsh footbridge',279.98,-106.93,239.7,63.2),
+        ('pine-junction','У старой сосны','Pine crossroads',-211.12465,-332.6862,328.5,64),
+        ('granite-field','Песчаная поляна','Granite sand clearing',1601,42,99,51),
+        ('church-ridge','Вид на храм','Church overlook',1584,460,272,51),
+        ('nov-yards','Гаражи','Garages off Novostroyek',1374,46.9,68,46),
+        ('nov-sheds','Огороды','Sheds and gardens',1259.7,249,161,55),
+        ('fountain','Фонтан','Granite fountain',1258.391,-162.45,20.53,45),
+        ('sadovaya','Садовая, 3','Sadovaya 3',1231.617,-273.137,131,44),
+        ('pioner10','Пионерская, 10','Pionerskaya 10',1213.263,-275.472,332,45),
+        ('pioner13','Пионерская, 13','Pionerskaya 13',1294.9,-309.75,24.9,40.6),
+        ('church-track','Лесная дорога','Woodland track',1600,460,184,56),
+        ('church','Храм Георгия','St George’s Church',1202.47,392.68,176.69,32.76)
+    ]:
+        p.evaluate("id=>location.hash='view='+id",key)
+        p.wait_for_function("name=>document.querySelector('.detail h2')?.textContent===name",arg=ru if mobile else en,timeout=5000)
+        p.locator('#photo img').evaluate('img=>img.decode()')
+        if key=='garden-steps':
+            for title in (['Подстанция',ru] if mobile else ['Kuznechnaya substation',en]):
+                click('#nearby')
+                assert p.locator('.detail h2').inner_text()==title
+        if key=='okunovka-road':
+            click('#join')
+            p.wait_for_selector('[data-stop="4"][aria-pressed="true"]')
+            assert abs(state()['routeMetres']-2832)<.51 and not state()['playing']
+            assert p.locator('[data-stop="4"]').inner_text()==('Спуск к озеру' if mobile else 'Lake road')
+            assert p.locator('.stops button').evaluate_all("""items=>items.length===6 &&
+                items.every(b=>b.getBoundingClientRect().left>=0 &&
+                    b.getBoundingClientRect().right<=innerWidth && b.scrollWidth<=b.clientWidth+1)""")
+            if mobile:
+                shot('mobile-lake-road-stops')
+            p.evaluate("location.hash='view=beach'")
+            p.wait_for_function("name=>document.querySelector('.detail h2')?.textContent===name",
+                                arg='Пляж Окунёвки' if mobile else 'Okunovka Beach')
+            for title in ([ru,'Пляж Окунёвки',ru] if mobile else [en,'Okunovka Beach',en]):
+                click('#nearby')
+                assert p.locator('.detail h2').inner_text()==title
+        if key=='marsh-bridge':
+            for title in (['Переход через пути',ru] if mobile else ['Railway crossing',en]):
+                click('#nearby')
+                assert p.locator('.detail h2').inner_text()==title
+            assert p.locator('#otherWalk').inner_text() == ('Вид на озеро' if mobile else 'Lake view')
+            if mobile:
+                p.locator('#otherWalk').tap()
+                assert p.locator('#joystick').is_visible()
+            else:
+                click('#otherWalk')
+                expect(True)
+            deck = state()
+            assert deck['mode'] == 'walk' and abs(deck['heading'] - 345) < .02
+            assert abs(deck['x'] - 273.6) < .01 and abs(deck['z'] + 104.15) < .01
+            assert abs(deck['elevation'] - 13.406) < .01 and abs(deck['pitchDown'] - 6.3) < .01
+            if not mobile:
+                assert abs(deck['verticalFov'] - 40) < .01
+                shot('lake-from-deck')
+                p.keyboard.press('Escape')
+                expect(False)
+            p.evaluate("location.hash='view=rail'")
+            p.wait_for_selector('#nearby')
+            click('#nearby')
+            assert p.locator('#otherWalk').is_visible()
+        if key == 'radio-mast':
+            for title in (['Камнетёс', ru] if mobile else ['Stonemason monument', en]):
+                click('#nearby')
+                assert p.locator('.detail h2').inner_text() == title
+            if mobile:
+                p.locator('#otherWalk').tap()
+            else:
+                click('#otherWalk')
+                expect(True)
+            turn = state()
+            assert turn['mode'] == 'walk' and abs(turn['heading'] - 158) < .02
+            assert abs(turn['x'] - 1746) < .01 and abs(turn['z'] + 59.8) < .01
+            assert abs(turn['pitchDown'] + 25.6) < .01
+            shot(('mobile-' if mobile else '') + 'radio-turn')
+            if not mobile:
+                p.keyboard.press('Escape')
+                expect(False)
+            p.evaluate("location.hash='view=stone'")
+            p.wait_for_selector('#nearby')
+            click('#nearby')
+            assert p.locator('#otherWalk').is_visible()
+        if key == 'street-market':
+            for title in (['Пятёрочка', ru] if mobile else ['Pyaterochka', en]):
+                click('#nearby')
+                assert p.locator('.detail h2').inner_text() == title
+            click('#photo')
+            for i, path in enumerate(['street-market', 'market-fruit', 'market-bakery', 'market-kiosks', 'market-opposite']):
+                if i:
+                    click('#next')
+                image = p.locator('img.hero')
+                image.evaluate('img=>img.decode()')
+                assert image.get_attribute('src').endswith('/' + path + '.jpg')
+            click('#dismiss')
+            if mobile:
+                p.locator('#otherWalk').tap()
+            else:
+                click('#otherWalk')
+                expect(True)
+            court = state()
+            assert court['mode'] == 'walk' and abs(court['heading'] - (21 if mobile else 30)) < .02
+            assert abs(court['x'] - 1287.1) < .01 and abs(court['z'] + 100.6) < .01
+            shot('market-opposite')
+            if not mobile:
+                p.keyboard.press('Escape')
+                expect(False)
+            p.evaluate("location.hash='view=pyaterochka'")
+            p.wait_for_selector('#nearby')
+            assert p.locator('#otherWalk').inner_text() == ('За магазином' if mobile else 'Service yard')
+            if mobile:
+                p.locator('#otherWalk').tap()
+            else:
+                click('#photo')
+                for image in ('nadezhda', 'market-loading', 'market-yard'):
+                    click('#previous')
+                    p.wait_for_function("""key => {
+                        const img = document.querySelector('#dialog img.hero')
+                        return img.src.includes(key) && img.naturalWidth > 0
+                    }""", arg=image)
+                p.keyboard.press('Escape')
+                click('#otherWalk')
+                expect(True)
+            yard = state()
+            assert yard['mode'] == 'walk' and abs(yard['heading'] - 221.81) < .02
+            assert abs(yard['x'] - 1329.197) < .01 and abs(yard['z'] + 28.225) < .01
+            shot('mobile-service-yard' if mobile else 'service-yard')
+            if not mobile:
+                p.keyboard.press('Escape')
+                expect(False)
+            p.evaluate("location.hash='view=street-market'")
+            p.wait_for_selector('#walkHere')
+            assert p.locator('.detail h2').inner_text() == (ru if mobile else en)
+        if key=='pine-junction':
+            for title in (['Верхний двор',ru] if mobile else ['Priozerskoye 17',en]):
+                click('#nearby')
+                assert p.locator('.detail h2').inner_text()==title
+        if key=='fountain':
+            for title in (['Садовая, 3','Пионерская, 10','Пионерская, 13',ru] if mobile else ['Sadovaya 3','Pionerskaya 10','Pionerskaya 13',en]):
+                click('#nearby')
+                assert p.locator('.detail h2').inner_text()==title
+        if key=='nov-yards':
+            for title in (['Огороды',ru] if mobile else ['Sheds and gardens',en]):
+                click('#nearby')
+                assert p.locator('.detail h2').inner_text()==title
+        if key=='church-ridge':
+            for title in (['Лесная дорога', ru] if mobile else ['Woodland track',en]):
+                click('#nearby')
+                assert p.locator('.detail h2').inner_text()==title
+        if mobile:
+            p.locator('#walkHere').tap()
+            assert p.locator('#joystick').is_visible()
+        else:
+            shot(key)
+            click('#walkHere')
+            expect(True)
+            assert abs(state()['heading']-heading)<.02 and abs(state()['verticalFov']-lens)<.02
+        s=state()
+        if key in ('nov-yards','nov-sheds'):
+            p.wait_for_function("document.querySelector('#compare')?.href.includes('basemap=satellite')")
+        assert s['mode']=='walk' and abs(s['x']-x)<.02 and abs(s['z']-z)<.02
+        shot(('mobile-' if mobile else '')+key+'-walk')
+        if key == 'marsh-bridge':
+            audible = "JSON.parse(render_game_to_text()).nature"
+            p.wait_for_function(f"{audible}.playing && {audible}.layers.includes('reeds')", timeout=20000)
+            assert 'shore' in state()['nature']['layers']
+            def toggle_sound():
+                if mobile:
+                    p.locator('#sound').tap()
+                else:
+                    p.keyboard.press('n')
+            toggle_sound()
+            assert state()['nature']['muted'] and not state()['nature']['playing']
+            toggle_sound()
+            p.wait_for_function(f"{audible}.playing && !{audible}.muted")
+        if key == 'garden-steps':
+            # Direct #view links must open a card even during a walk.
+            p.evaluate("location.hash='view=power'")
+            p.wait_for_selector('#walkHere')
+            assert p.locator('.detail h2').inner_text() == ('Подстанция' if mobile else 'Kuznechnaya substation')
+            if not mobile:
+                expect(False)
+            continue
+        if mobile:
+            p.locator('[data-mode=aerial]').tap()
+        else:
+            p.keyboard.press('Escape')
+            expect(False)
+            click('[data-mode=aerial]')
+        if key == 'marsh-bridge':
+            assert state()['mode'] == 'aerial' and not p.locator('#sound').is_visible()
+
+
+def walk_key(key, metres):
+    p.evaluate("""([key, ms])=>{
+       const press = type=>window.dispatchEvent(new KeyboardEvent(type,{key,code:'Key'+key.toUpperCase()}))
+       press('keydown')
+       advanceTime(ms)
+       press('keyup')
+       advanceTime(400)
+    }""",[key,metres/3.8*1000])
+
+
+def swimming(mobile=False):
+    p.evaluate("location.hash='walk=61.13662290,29.84476526,180,9,67'")
+    p.wait_for_function("Math.abs(JSON.parse(render_game_to_text()).z+1518)<.01")
+    assert not state()['wading'] and state()['waterLevel'] is None
+    if mobile:
+        stick = p.locator('#joystick').bounding_box()
+        p.mouse.move(stick['x'] + stick['width']/2, stick['y'] + stick['height']/2)
+        p.mouse.down()
+        p.mouse.move(stick['x'] + stick['width']/2, stick['y'] + stick['height']/2 - 39)
+    else:
+        p.keyboard.down('w')
+    try:
+        step(1600)
+        assert state()['wading'], state()
+        step(3500)
+        assert state()['swimming'] and state()['eyeHeight'] == 0.34, state()
+    finally:
+        if mobile:
+            p.mouse.up()
+        else:
+            p.keyboard.up('w')
+    step(1700)
+    assert p.locator('#address').inner_text() == ('Плавание' if mobile else 'Swimming')
+    shot('mobile-swim' if mobile else 'swim')
+    if mobile:
+        button = p.locator('#jump')
+        assert button.inner_text() == 'Быстрее'
+        box = button.bounding_box()
+        p.mouse.move(box['x'] + box['width']/2, box['y'] + box['height']/2)
+        p.keyboard.down('w')
+        p.mouse.down()
+        step(1200)
+        assert state()['velocity']['z'] > 2.9
+        p.mouse.up()
+        step(1100)
+        assert 1.8 < state()['velocity']['z'] < 1.9
+        p.keyboard.up('w')
+    else:
+        p.keyboard.press('Space')
+    step(300)
+    assert not state()['jump'] and state()['swimming']
+    if not mobile:
+        p.keyboard.down('Shift')
+        p.keyboard.down('s')
+        step(1200)
+        assert state()['velocity']['z'] < -2.9
+        step(4500)
+        p.keyboard.up('s')
+        p.keyboard.up('Shift')
+        step(600)
+        assert state()['waterLevel'] is None and state()['eyeHeight'] == 1.77
+        assert p.locator('#jump').text_content() == 'Jump'
+    print('Swimming passed', 'joystick' if mobile else 'keyboard', flush=True)
+
+
+def solnishko(mobile=False):
+    prefix = 'mobile-' if mobile else ''
+    def interact(action):
+        assert state()['shop']['action'] == action, state()
+        p.locator('#shopDoor').wait_for()
+        if mobile:
+            p.locator('#shopDoor').tap()
+        else:
+            p.keyboard.press('e')
+        step(750)
+    if mobile:
+        p.locator('#otherWalk').tap()
+    else:
+        click('#otherWalk')
+        expect(True)
+    assert state()['shop']['id'] == 'sunshop'
+    interact('open')
+    walk_key('w', 5)
+    assert state()['shop']['floor'] == 1
+    entrance = state()['elevation']
+    shot(prefix + 'sun-entrance')
+    walk_key('a', 3.29)
+    walk_key('w', 1.52)
+    interact('raise')
+    assert state()['shop']['hatch'] == 1
+    shot(prefix + 'sun-hatch')
+    walk_key('w', 2.62)
+    assert state()['z'] < 58, state()
+    walk_key('s', 2.62)
+    interact('lower')
+    assert state()['shop']['hatch'] == 0
+    walk_key('s', 1.52)
+    walk_key('d', 3.29)
+    walk_key('w', 4.97)
+    assert abs(state()['elevation'] - entrance - 1.43) < .01
+    walk_key('a', 1.3)
+    walk_key('s', 5.04)
+    walk_key('a', 4.21)
+    assert state()['shop']['floor'] == 2 and abs(state()['elevation'] - entrance - 2.86) < .01
+    shot(prefix + 'sun-toys')
+    walk_key('d', 4.21)
+    walk_key('w', 5.04)
+    walk_key('d', 1.3)
+    walk_key('s', 9.97)
+    assert not state()['shop']['inside']
+    interact('close')
+    assert state()['shop']['door'] == 0
+    if not mobile:
+        p.keyboard.press('Escape')
+        expect(False)
+    print('Solnishko counter, both flights and exit', 'touch' if mobile else 'keyboard', flush=True)
+
+
+def shopping(mobile=False):
+    import math
+    angle = math.atan2(-22.4, 19.9)
+    def here():
+        v=state()
+        x,z=v["x"]-1316.6, v["z"]-16.8
+        return (x*math.cos(angle)+z*math.sin(angle), x*math.sin(angle)-z*math.cos(angle))
+    def door():
+        if mobile:
+            p.locator('#shopDoor').tap()
+        else:
+            p.keyboard.press('e')
+        step(900)
+    assert state()['shop']['action']=='open' and p.locator('#shopDoor').is_visible()
+    walk_key('w',4)
+    assert -3.3<here()[1]<-3.14
+    door()
+    assert state()['shop']['door']==1
+    walk_key('w',6.30)
+    assert state()['shop']['inside']
+    assert not p.locator('#shopDoor').is_visible()
+    # Check the actual in-world textures separately from the gallery thumbnails.
+    p.wait_for_function("""() => ['lemonade', 'korochki'].every(name =>
+        performance.getEntriesByName(new URL('textures/'+name+'.jpg', location.href).href)
+            .some(resource => resource.decodedBodySize > 0))""")
+    prefix = 'mobile-' if mobile else ''
+    # Cross the gate, then turn between the guide rail and produce.
+    walk_key('d',1.5)
+    assert abs(here()[0]-3.21)<.10 and abs(here()[1]-3.1)<.13, here()
+    walk_key('d',1.55)
+    walk_key('w',1.45)
+    walk_key('d',.85)
+    assert abs(here()[0]-5.61)<.12 and abs(here()[1]-4.55)<.13, here()
+    walk_key('w',10.35)
+    assert abs(here()[1]-14.9)<.18, here()
+    walk_key('d',2.49)
+    walk_key('s',7.25)
+    assert abs(here()[0]-8.09)<.12 and abs(here()[1]-7.66)<.18, here()
+    shot(prefix+'shop-aisle')
+    # Follow the second checkout and leave along the wall.
+    walk_key('s',2.53)
+    walk_key('a',2.49)
+    walk_key('w',2.24)
+    walk_key('a',4.78)
+    assert abs(here()[0]-.83)<.12 and abs(here()[1]-7.36)<.12,here()
+    shot(prefix+'shop-checkout')
+    walk_key('s',3.29)
+    walk_key('d',.88)
+    walk_key('s',9.17)
+    assert not state()['shop']['inside'] and here()[1]<-4.76,here()
+    door()
+    assert state()['shop']['door']==0
+    assert abs(state()['heading']-311.618)<.02
+    print("Round trip to the chillers and down an aisle",here(),"touch" if mobile else "keyboard",flush=True)
+
+def step(ms):
+    p.evaluate("t=>advanceTime(t)", ms)
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(channel="chrome", args=["--mute-audio"])
+    try:
+        p = open_view()
+        assert state()["mode"] == "aerial"
+        assert p.locator("[data-mode=photo]").count() == 0
+        assert p.locator('html').get_attribute('lang') == 'ru'
+        assert p.locator('[data-i="17"]').inner_text() == 'Солнышко'
+        assert p.locator('#language').inner_text() == 'EN'
+        shot("aerial")
+        click('#help')
+        assert 'Прогулка по Кузнечному' in p.locator('#dialog').inner_text()
+        click('#about')
+        assert 'Географические данные' in p.locator('#dialog').inner_text()
+        click('#dismiss')
+        click('#language')
+        assert p.locator('html').get_attribute('lang') == 'en'
+        assert p.locator('[data-i="17"]').inner_text() == 'Solnishko'
+        assert p.locator('#language').inner_text() == 'RU'
+        shot('english')
+        click("[data-mode=walk]")
+        expect(True)
+        assert not p.locator("#strip").count()
+        start = state()
+        shot("walk")
+        assert not start["crouching"] and start["eyeHeight"] == 1.77
+        for button in ("ControlLeft", "ControlRight", "c"):
+            p.keyboard.down(button)
+            step(400)
+            low = state()
+            assert low["crouching"] and low["eyeHeight"] == 1.10
+            assert (low["x"], low["z"], low["elevation"]) == (start["x"], start["z"], start["elevation"])
+            if button == "ControlLeft":
+                shot("crouch")
+            p.keyboard.up(button)
+            step(400)
+            assert not state()["crouching"] and state()["eyeHeight"] == 1.77
+        # One input warp after capture used to turn the camera by 59°
+        # and pitch it down 40°. A small movement must still respond.
+        p.mouse.move(300, 350)
+        assert state()["heading"] == start["heading"] and state()["pitchDown"] == start["pitchDown"]
+        p.mouse.move(400, 312, steps=10)
+        after = state()
+        print("walk", start, after, flush=True)
+        assert abs((after["heading"]-start["heading"]) - 13.178) < .002
+        assert abs((after["pitchDown"]-start["pitchDown"]) + 5.008) < .002
+        p.evaluate("""() => {
+          for (const [movementX,movementY] of [[-694,361],[1,-802],[-773,1]])
+            document.dispatchEvent(new PointerEvent('pointermove',{pointerType:'mouse', movementX, movementY}))
+        }""")
+        assert state()["heading"] == after["heading"] and state()["pitchDown"] == after["pitchDown"]
+        p.keyboard.down("ControlLeft")
+        p.keyboard.down("ArrowUp")
+        step(300)
+        p.keyboard.up("ArrowUp")
+        p.keyboard.up("ControlLeft")
+        assert abs(state()["x"] - start["x"]) > 0.2
+        step(400)
+        assert not state()["crouching"]
+        p.keyboard.down("w")
+        step(300)
+        p.keyboard.up("w")
+        assert abs(state()["x"] - start["x"]) > 0.4
+        jump = p.evaluate(
+            """()=>{
+          const jump=()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:' '}))
+          const state=()=>JSON.parse(render_game_to_text())
+          jump();advanceTime(300);const rise=state();jump();advanceTime(260);const fall=state()
+          advanceTime(320);return [rise,fall,state()]
+        }"""
+        )
+        print("jump", [(i["jump"], i["velocity"]) for i in jump], flush=True)
+        assert jump[0]["jump"] > 0.8 and jump[1]["velocity"]["up"] < 0 and jump[2]["jump"] == 0
+        key("Escape")
+        expect(False)
+        p.mouse.click(600, 390)
+        expect(True)
+        key("m")
+        expect(False)
+        assert state()["mode"] == "map"
+        click("#pick")
+        p.mouse.move(553, 300)
+        p.mouse.down()
+        p.mouse.move(625, 390, steps=6)
+        p.mouse.up()
+        assert state()["start"] is None
+        p.mouse.click(619, 400)
+        assert state()["start"]
+        before = state()
+        click('#language')
+        assert state() == before and p.locator('#confirmWalk').inner_text() == 'Идти отсюда'
+        click('#language')
+        shot("picked")
+        p.mouse.click(542, 352)
+        marker = state()["start"]
+        assert marker
+        click("#confirmWalk")
+        expect(True)
+        assert state()["x"] == marker["x"] and state()["z"] == marker["z"]
+        key("m")
+        click("#pick")
+        key("Escape")
+        assert not state()["picking"]
+        click("#reset")
+        click('[data-i="0"]')
+        click("#photo")
+        assert p.locator("#dialog").is_visible()
+        click("#dismiss")
+        click("#all")
+        click("#route")
+        click('[data-stop="1"]')
+        click("#perspective")
+        shot("power")
+        click('[data-stop="2"]')
+        shot("rail")
+        before = state()
+        click('#language')
+        assert state() == before and 'Лесная дорога' in p.locator('.stops').inner_text()
+        click('#language')
+        click('[data-stop="3"]')
+        p.wait_for_function("Math.abs(JSON.parse(render_game_to_text()).x+375.9)<.1")
+        click('[data-stop="4"]')
+        p.wait_for_function("Math.abs(JSON.parse(render_game_to_text()).x+650)<.1")
+        assert abs(state()['z']+1413.9)<.1
+        shot('lake-road-stops')
+        click('[data-stop="5"]')
+        shot("beach")
+        assert abs(state()["routeMetres"] - int(p.locator('#profile input').get_attribute('max'))) <= .51
+        assert abs(state()['x']+829.9)<.1 and abs(state()['z']+1534.5)<.1
+        click("#play")
+        step(500)
+        assert state()["routeMetres"] < 40
+        click("#end")
+        # The place cards and route bar share the same destinations.
+        for index, x, z in ((4,464.3,-120.7),(5,284.1,-112.7),(6,-829.9,-1534.5)):
+            click(f'[data-i="{index}"]')
+            click("#join")
+            p.wait_for_function("""p=>{
+                const s=JSON.parse(render_game_to_text())
+                return s.routeMetres>0 && !s.playing && Math.hypot(s.x-p[0],s.z-p[1])<.1
+            }""",arg=[x,z])
+            click("#end")
+        p.evaluate("location.hash='route=995'")
+        p.wait_for_function("JSON.parse(render_game_to_text()).routeMetres===995")
+        view = state()
+        assert view["onFoot"] and not view["playing"]
+        click('[data-mode="walk"]')
+        expect(True)
+        walk = state()
+        assert walk["mode"]=="walk" and "routeMetres" not in walk
+        for field in ["x","z","heading","pitchDown"]:
+            assert abs(view[field]-walk[field]) < .01,(field,view,walk)
+        key("Escape")
+        expect(False)
+        # Footfalls use actual displacement and start only after the winter
+        # recording has decoded. A stationary turn must not make a step.
+        assert state()['nature']['footfalls'] == 0
+        click("#season")
+        click('[data-season="3"]')
+        p.keyboard.down("w")
+        try:
+            p.wait_for_function("JSON.parse(render_game_to_text()).nature.footfalls >= 2", timeout=20000)
+        finally:
+            p.keyboard.up("w")
+        step(500)
+        contacts = state()['nature']['footfalls']
+        p.keyboard.down("q")
+        step(360)
+        p.keyboard.up("q")
+        assert state()['nature']['footfalls'] == contacts
+        click("#season")
+        click('[data-season="1"]')
+        swimming()
+        # Restore the town overview for the later map hit test.
+        key("Home")
+        assert state()["mode"] == "aerial"
+        click("#season")
+        click("#overcast")
+        assert state()["overcast"] and state()["season"] == "Summer"
+        for i in [0, 2, 3, 1]:
+            click("#season")
+            click('[data-season="' + str(i) + '"]')
+            assert state()["season"] == ["Spring", "Summer", "Autumn", "Winter"][i]
+            if i == 3:
+                shot("winter")
+        assert state()["overcast"]
+        click("#season")
+        click("#overcast")
+        assert not state()["overcast"]
+        for sky, period in [("rain", "night"), ("snow", "morning"), ("mist", "evening"), ("clear", "daytime")]:
+            click("#season")
+            click(f'[data-weather="{sky}"]')
+            click("#season")
+            click(f'[data-time="{period}"]')
+            current = state()
+            assert current["weather"] == sky and current["timeOfDay"] == period
+            assert current["season"] == "Summer"
+            assert p.locator('#menu [aria-pressed="true"]').count() == 3
+        key("f")
+        p.wait_for_function("!!document.fullscreenElement")
+        key("f")
+        p.wait_for_function("!document.fullscreenElement")
+        click("[data-mode=map]")
+        click("#pick")
+        p.mouse.click(20, 220)
+        assert state()["start"] is None
+        click("#cancelPick")
+        click("#reset")
+        click('[data-i="6"]')
+        click("#walkHere")
+        expect(True)
+        shot("beach-start")
+        key("Escape")
+        expect(False)
+        p.evaluate("location.hash='walk=61.122650,29.878890,232'")
+        p.wait_for_function("Math.abs(JSON.parse(render_game_to_text()).x-1018)<1")
+        # The walk position changes during hashchange. The address and
+        # reference link update in the next rendered frame.
+        p.wait_for_function("""()=>document.querySelector('#address')?.textContent.includes('Gagarina')
+                            && document.querySelector('#compare')?.href.includes('heading=232')""")
+        assert "Gagarina" in p.locator("#address").inner_text()
+        before = state()
+        click('#language')
+        p.wait_for_function("document.querySelector('#address').textContent.includes('Гагарина')")
+        # Sound buffers can finish decoding between these two frames.
+        # Check the saved mute preference along with the full Walk pose.
+        after = state()
+        assert after.pop("nature")["muted"] == before.pop("nature")["muted"]
+        assert after == before
+        click('#language')
+        assert "heading=232" in p.locator("#compare").get_attribute("href")
+        shot("gagarin")
+        for index, heading, pitch, name in [(10, 292, "8.0", "yubileynaya"), (11, 309, "5.7", "school"), (12, 167, "186300", "vulkan"), (13, 8.3, "186280", "courts"), (14, 357.4, "186284", "railhomes"), (15, 337.1, "186306", "gagarina"), (16, 201, "4.4", "novostroyek"), (17, 310.8, "-4.3", "sunshop"), (18, 295, "-13.7", "ruins"), (19, 86, "-4.9", "hill"), (20, 279.63, "-3.8", "creek"), (21, 53.6, "basemap=satellite", "rink"), (22, 60.1, "186271", "terraces"), (23, 64.3, "186312", "molodyozhnaya"), (24, 292, "1.4", "bathhouse"), (25, 1.7, "186281", "uppercourt"), (7, 103, "10.7", "stone"), (26, 311.62, "-1.2", "pyaterochka"), (27, 237, "basemap=satellite", "kni")]:
+            click("[data-mode=aerial]")
+            click(f'[data-i="{index}"]')
+            shot(name+"-detail")
+            if index == 11:
+                click("#photo")
+                click("#next")
+                assert "Earlier school building" in p.locator("#dialog").inner_text()
+                key("Escape")
+            click("#walkHere")
+            expect(True)
+            assert abs(state()["heading"] - heading) < .2 and not p.locator("#strip").count()
+            if name == 'pyaterochka':
+                shopping()
+            if name in ("kni","vulkan","courts"): 
+                assert abs(state()["verticalFov"] - {"kni":45,"vulkan":40.17,"courts":42.62}[name]) < .01
+            if name == "uppercourt":
+                assert abs(state()["verticalFov"] - 42.55) < .01
+            if name == "molodyozhnaya":
+                assert abs(state()["verticalFov"] - 35.94) < .01
+            if name == "terraces":
+                assert abs(state()["verticalFov"] - 44.9) < .01
+            key("Escape")
+            expect(False)
+            p.wait_for_function("f=>document.querySelector('#compare').href.includes(f)",
+                                arg=pitch if index in (21,27) else f"heading={round(heading)}&pitch={pitch}&fov=" if index < 12 or 16 <= index <= 20 or name in ("bathhouse","pyaterochka") else f"/photo/{pitch}/")
+            shot(name+"-walk")
+        p.evaluate("location.hash='view=novostroyek'")
+        p.wait_for_selector('#otherWalk')
+        assert p.locator('#otherWalk').inner_text() == 'By the bar'
+        click('#photo')
+        for image in ('novostroyek', 'novostroyek-climb', 'novostroyek-descent', 'nadezhda-rear'):
+            if image != 'novostroyek':
+                click('#next')
+            hero = p.locator('#dialog img.hero')
+            hero.evaluate('img=>img.decode()')
+            assert hero.get_attribute('src').endswith('/' + image + '.jpg')
+        key('Escape')
+        click('#otherWalk')
+        expect(True)
+        lane = state()
+        assert abs(lane['x']-1230.46) < .01 and abs(lane['z']+21.027) < .01
+        assert abs(lane['heading']-138) < .01 and abs(lane['pitchDown']+10.5) < .01
+        assert lane['verticalFov'] == 44
+        shot('nadezhda-rear')
+        key('Escape')
+        expect(False)
+        click("[data-mode=aerial]")
+        click('[data-i="17"]')
+        assert p.locator('.detail h2').inner_text()=='Solnishko'
+        click('#language')
+        assert p.locator('.detail h2').inner_text()=='Солнышко'
+        click('#language')
+        solnishko()
+        click('[data-mode=aerial]')
+        click('[data-i="17"]')
+        click("#lookout")
+        assert state()['mode']=='aerial' and abs(state()['heading']-307.4)<.05
+        shot("window")
+        eastern_places()
+        p.evaluate("location.hash='view=volkovskoye'")
+        p.wait_for_selector('#walkHere')
+        assert p.locator('.detail h2').inner_text() == 'Lake Maloye Volkovskoye'
+        shot("volkovskoye")
+        click('#language')
+        assert p.locator('.detail h2').inner_text() == 'Малое Волковское'
+        click('#language')
+        click('#walkHere')
+        expect(True)
+        assert state()['mode']=='walk' and abs(state()['x']-1585)<.02 and abs(state()['z']+531)<.02
+        assert abs(state()['heading']-321)<.02 and abs(state()['verticalFov']-49)<.02
+        shot("volkovskoye-walk")
+        key('Escape')
+        expect(False)
+        p.goto(url.split('#')[0].split('?')[0]+"?season=winter&sky=overcast#view=sunshop")
+        p.wait_for_selector("#loading", state="detached", timeout=load_timeout)
+        assert state()['season']=='Winter' and state()['overcast']
+        assert state()['mode']=='aerial' and abs(state()['heading']-307.4)<.05
+        assert p.locator('html').get_attribute('lang') == 'en'
+        click('#language')
+        assert p.locator('#season span').inner_text() == 'Зима' and state()['overcast']
+        shot("winter-window")
+        p.evaluate("location.hash='walk=61.1222122,29.8823901,310.8,5.4,57.2'")
+        p.wait_for_function('JSON.parse(render_game_to_text()).mode==="walk"')
+        assert state()['season']=='Winter' and abs(state()['verticalFov']-57.2)<.05
+        shot('winter-shop')
+        p.evaluate("location.hash='walk=61.122403,29.882394,201.4,5.8'")
+        p.wait_for_function("Math.abs(JSON.parse(render_game_to_text()).heading-201.4)<.01")
+        shot('solnishko-drive')
+        # Hold the physical W key with the Russian keyboard layout.
+        p.evaluate("""()=>{
+            const event=type=>window.dispatchEvent(new KeyboardEvent(type,{code:'KeyW',key:'ц'}))
+            event('keydown');advanceTime(3300);event('keyup')
+        }""")
+        assert state()['z'] > 74.5, state()
+        p.close()
+        p = open_view(mobile=True)
+        shot("mobile")
+        p.locator('#language').tap()
+        assert p.locator('[data-mode=walk]').inner_text()=='Walk'
+        p.locator('#language').tap()
+        assert p.locator('[data-mode=walk]').inner_text()=='Прогулка'
+        p.locator('[data-i="17"]').tap()
+        shot('mobile-sunshop')
+        solnishko(True)
+        p.locator('[data-mode=aerial]').tap()
+        p.locator('[data-i="17"]').tap()
+        assert p.locator('#lookout').is_visible()
+        p.locator('#lookout').tap()
+        assert 320 < state()['heading'] < 322 and p.locator('.pin:visible').count()==0
+        shot('mobile-window')
+        eastern_places(True)
+        p.evaluate("location.hash='view=pyaterochka'")
+        p.wait_for_selector('#walkHere')
+        p.locator('#walkHere').tap()
+        shopping(True)
+        p.locator('[data-mode=aerial]').tap()
+        p.evaluate("location.hash='view=volkovskoye'")
+        p.wait_for_selector('#walkHere')
+        assert p.locator('.detail h2').inner_text() == 'Малое Волковское'
+        shot('mobile-volkovskoye')
+        p.locator('#walkHere').tap()
+        assert p.locator('#joystick').is_visible() and abs(state()['x']-1585)<.02
+        shot('mobile-volkovskoye-walk')
+        p.locator('[data-mode=aerial]').tap()
+        p.keyboard.press('Home')
+        p.locator("[data-mode=map]").tap()
+        p.locator("#pick").tap()
+        p.touchscreen.tap(298, 421)
+        shot("mobile-map")
+        p.locator("#confirmWalk").tap()
+        expect(False)
+        assert p.locator("#joystick").is_visible()
+        p.locator("#jump").tap()
+        step(120)
+        assert state()["jump"] > 0
+        shot("mobile-walk")
+        swimming(True)
+        p.close()
+        p = open_view(fallback=True)
+        assert state()["mode"] == "map" and not p.locator("#pick").count()
+        click('[data-i="1"]')
+        assert p.locator("#dialog").is_visible()
+    finally:
+        print("errors", errors[:10], flush=True)
+        browser.close()
+    assert not errors
+    print("Checks passed")

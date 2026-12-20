@@ -1,0 +1,105 @@
+import * as T from 'three'
+
+// Map a point on a wall to the original photograph. Four measured corners
+// (top left, top right, bottom right, bottom left) determine the homography.
+export function photoPlane([x0, y0], [x1, y1], [x2, y2], [x3, y3]) {
+  const a = x1 - x2,
+    b = x3 - x2,
+    c = x0 - x1 + x2 - x3
+  const d = y1 - y2,
+    e = y3 - y2,
+    f = y0 - y1 + y2 - y3
+  const det = a * e - b * d
+  if (Math.abs(det) < 0.001) throw Error('Photo plane needs four distinct corners')
+  const g = (c * e - b * f) / det,
+    h = (a * f - c * d) / det
+  return (s, t) => {
+    const k = 1 + g * s + h * t
+    return [
+      (x0 + ((1 + g) * x1 - x0) * s + ((1 + h) * x3 - x0) * t) / k,
+      (y0 + ((1 + g) * y1 - y0) * s + ((1 + h) * y3 - y0) * t) / k,
+    ]
+  }
+}
+
+export function panels(scene, texture) {
+  const positions = [],
+    uv = [],
+    index = []
+  const { width, height } = texture.image
+  const litPanels = []
+  function add(surface, project, columns = 1, rows = 1, glass = null) {
+    const base = positions.length / 3
+    if (glass) litPanels.push({ base, columns, rows, glass })
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i <= columns; i++) {
+        const s = i / columns,
+          t = j / rows
+        positions.push(...surface(s, t))
+        const [x, y] = project(s, t)
+        uv.push(x / width, 1 - y / height)
+        if (i < columns && j < rows) {
+          const p = base + j * (columns + 1) + i,
+            q = p + columns + 1
+          index.push(p, q, p + 1, q, q + 1, p + 1)
+        }
+      }
+  }
+  function finish() {
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+    geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    if (litPanels.length) {
+      const room = new Float32Array(positions.length)
+      for (const { base, columns, rows, glass } of litPanels) {
+        const [cx, cy, w, h] = glass
+        let k = base * 3
+        const n = Math.sin(positions[k] * 12.89 + positions[k+1] * 3.3 + positions[k+2] * 7.41) * 44752
+        for (let j = 0; j <= rows; j++)
+          for (let i = 0; i <= columns; i++) {
+            room[k++] = (i / columns - cx) / w
+            room[k++] = (j / rows - cy) / h
+            room[k++] = n - Math.floor(n)
+          }
+      }
+      geo.setAttribute('room', new T.BufferAttribute(room, 3))
+    }
+    geo.setIndex(index)
+    geo.computeVertexNormals()
+    texture.colorSpace = T.SRGBColorSpace
+    texture.anisotropy = 8
+    const mesh = new T.Mesh(
+      geo,
+      new T.MeshLambertMaterial({
+        map: texture,
+        side: T.DoubleSide,
+        emissive: 0xffffff,
+        emissiveMap: texture,
+        emissiveIntensity: 0.32,
+      }),
+    )
+    if (litPanels.length) mesh.material.userData.homeWindows = 'photo'
+    mesh.receiveShadow = true
+    scene.add(mesh)
+    return mesh
+  }
+  return { add, finish }
+}
+
+// Each 1500 × 1000 source is masked into a 1536 × 960 cell, two per row.
+// Project surfaces with subdivisions so the perspective correction holds
+// between all four corners even when the original view was very oblique.
+export function photoWall(panels3d, local) {
+  return (tile, corners, left, width, lower, upper, offset = 0.021, cols = 3, rows = 2) => {
+    const sample = photoPlane(...corners)
+    panels3d.add(
+      (s, t) => local(left + width * s, upper - t * (upper - lower), offset),
+      (s, t) => {
+        const [x, y] = sample(s, t)
+        return [x + (tile % 2) * 1536, y + Math.floor(tile / 2) * 960]
+      },
+      cols,
+      rows,
+    )
+  }
+}

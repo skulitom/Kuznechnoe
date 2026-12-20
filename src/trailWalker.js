@@ -1,0 +1,187 @@
+import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+
+// A single visitor in walking coordinates. Their soles are the origin and
+// local -Z is forward, as it is for the first-person camera.
+export function trailWalker() {
+  const group = (parent) => {
+    const node = new T.Group()
+    parent?.add(node)
+    return node
+  }
+  const root = group(),
+    hips = group(root),
+    chest = group(hips),
+    head = group(chest)
+  root.name = 'Walking companion'
+  root.visible = false
+  // Small contact shadow at the boot soles, also visible when the
+  // renderer disables the directional shadow map on mobile.
+  const pad = document.createElement('canvas')
+  pad.width = pad.height = 64
+  const ctx = pad.getContext('2d'),
+    fade = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
+  fade.addColorStop(0, 'rgba(15,17,19,.59)')
+  fade.addColorStop(0.48, 'rgba(15,17,19,.33)')
+  fade.addColorStop(1, 'rgba(15,17,19,0)')
+  ctx.fillStyle = fade
+  ctx.fillRect(0, 0, 64, 64)
+  const shadow = new T.Mesh(
+    new T.PlaneGeometry(1.05, 0.74),
+    new T.MeshBasicMaterial({
+      map: new T.CanvasTexture(pad),
+      transparent: true,
+      depthWrite: false,
+    }),
+  )
+  shadow.rotation.x = -Math.PI / 2
+  shadow.position.set(0, 0.044, -0.03)
+  root.add(shadow)
+  const colors = new Map()
+  const material = (color) => {
+    if (!colors.has(color)) colors.set(color, new T.MeshLambertMaterial({ color }))
+    return colors.get(color)
+  }
+  const shell = new T.MeshLambertMaterial()
+  function part(parent, geo, color, x, y, z) {
+    const mesh = new T.Mesh(geo, color === null ? shell : material(color))
+    mesh.position.set(x, y, z)
+    mesh.castShadow = mesh.receiveShadow = true
+    parent.add(mesh)
+    return mesh
+  }
+  const ballGeo = new T.SphereGeometry(1, 16, 12)
+  const ball = (parent, c, x, y, z, w, h, d) => {
+    const mesh = part(parent, ballGeo, c, x, y, z)
+    mesh.scale.set(w, h, d)
+    return mesh
+  }
+  const box = (parent, c, x, y, z, w, h, d, r = 0.018) =>
+    part(parent, new RoundedBoxGeometry(w, h, d, 2, r), c, x, y, z)
+  const limb = (parent, c, y, len, r) =>
+    part(parent, new T.CapsuleGeometry(r, len - 2 * r, 5, 10), c, 0, y, 0)
+  const navy = 0x233442,
+    seam = 0x18242e,
+    wool = 0x344a50,
+    boot = 0x523e32,
+    skin = 0xc88a67,
+    hair = 0x452f29,
+    cream = 0xfce3b5,
+    pack = 0x425e5f
+  ball(hips, navy, 0, 0.015, 0, 0.196, 0.145, 0.15)
+  box(chest, null, 0, 0.32, 0, 0.404, 0.603, 0.302, 0.102)
+  box(chest, navy, 0, 0.09, 0, 0.406, 0.071, 0.311, 0.029)
+  box(chest, seam, 0, 0.33, -0.153, 0.012, 0.453, 0.014)
+  box(chest, cream, 0.015, 0.49, -0.161, 0.017, 0.044, 0.01)
+  // Quilted day pack, canvas straps, top flap and small trail patch.
+  box(chest, pack, 0, 0.35, 0.199, 0.361, 0.485, 0.205, 0.069)
+  box(chest, wool, 0, 0.488, 0.254, 0.354, 0.161, 0.136, 0.047)
+  box(chest, navy, 0, 0.202, 0.29, 0.274, 0.138, 0.088, 0.036)
+  box(chest, cream, 0, 0.49, 0.327, 0.075, 0.065, 0.012).rotation.z = Math.PI / 4
+  box(chest, 0xc87642, 0, 0.49, 0.336, 0.04, 0.04, 0.009).rotation.z = Math.PI / 4
+  ball(chest, wool, 0, 0.556, 0.065, 0.252, 0.14, 0.195)
+  ball(chest, navy, 0, 0.595, -0.024, 0.204, 0.087, 0.179)
+  head.position.y = 0.64
+  box(head, skin, 0, 0.11, -0.032, 0.227, 0.262, 0.222, 0.075)
+  ball(head, hair, 0, 0.14, 0.008, 0.126, 0.142, 0.123)
+  ball(head, skin, 0, 0.097, -0.145, 0.021, 0.031, 0.022)
+  for (const side of [-1, 1])
+    box(head, 0x633830, side * 0.013, 0.052, -0.142, 0.028, 0.005, 0.004).rotation.z = side * 0.15
+  ball(head, null, 0, 0.232, -0.017, 0.145, 0.128, 0.151)
+  part(head, new T.CylinderGeometry(0.15, 0.15, 0.068, 24), navy, 0, 0.201, -0.019)
+  box(head, cream, 0, 0.203, -0.17, 0.046, 0.036, 0.009)
+  const limbs = []
+  for (const side of [-1, 1]) {
+    ball(head, skin, side * 0.118, 0.094, -0.011, 0.023, 0.037, 0.025)
+    ball(head, 0x312423, side * 0.047, 0.122, -0.143, 0.009, 0.012, 0.006)
+    box(head, hair, side * 0.05, 0.146, -0.143, 0.043, 0.008, 0.006).rotation.z = side * 0.06
+    box(chest, wool, side * 0.147, 0.425, -0.131, 0.051, 0.364, 0.049).rotation.z = side * 0.088
+    box(chest, cream, side * 0.147, 0.4, -0.16, 0.052, 0.027, 0.01)
+    box(chest, navy, side * 0.115, 0.234, -0.144, 0.086, 0.019, 0.021).rotation.z = side * 0.65
+    box(chest, 0x778785, side * 0.155, 0.28, -0.147, 0.021, 0.027, 0.018)
+    box(chest, seam, side * 0.098, 0.155, 0.311, 0.022, 0.059, 0.035)
+    const arm = group(chest),
+      fore = group(arm),
+      leg = group(hips),
+      shin = group(leg),
+      foot = group(shin)
+    arm.position.set(side * 0.235, 0.499, 0)
+    arm.rotation.z = side * 0.093
+    fore.position.y = -0.299
+    limb(arm, null, -0.128, 0.419, 0.09)
+    limb(fore, null, -0.117, 0.357, 0.076)
+    limb(fore, navy, -0.249, 0.113, 0.056)
+    ball(fore, skin, 0, -0.321, -0.01, 0.053, 0.076, 0.057)
+    leg.position.x = side * 0.105
+    shin.position.y = -0.425
+    foot.position.y = -0.395
+    limb(leg, navy, -0.21, 0.599, 0.102)
+    limb(shin, navy, -0.18, 0.504, 0.086)
+    box(foot, boot, 0, -0.017, -0.044, 0.164, 0.166, 0.277, 0.048)
+    box(foot, seam, 0, -0.081, -0.044, 0.166, 0.056, 0.282, 0.021)
+    for (let i = 0; i < 3; i++) box(foot, 0xb79c79, 0, 0.028, -0.096 - i * 0.026, 0.096, 0.012, 0.013)
+    limbs.push({ side, arm, fore, leg, shin, foot })
+  }
+  let yaw = 0,
+    phase = 0,
+    pace = 0,
+    duck = 0,
+    immersion = 0,
+    previous = null
+  function update(p, dt, guest, camera, instant) {
+    if (!p) {
+      root.visible = false
+      previous = null
+      return
+    }
+    shell.color.setHex(guest ? 0xeba331 : 0x278db0)
+    shadow.visible = !p.jumping && !p.climbing && p.depth < 0.03
+    const pos = root.position
+    const snap = !previous || Math.hypot(p.x - pos.x, p.z - pos.z, p.y - pos.y) > 7.5
+    const blend = snap || instant ? 1 : 1 - Math.exp(-dt * 16)
+    const dx = (p.x - pos.x) * blend,
+      dz = (p.z - pos.z) * blend
+    pos.x += dx
+    pos.z += dz
+    pos.y += (p.y - pos.y) * blend
+    yaw += Math.atan2(Math.sin(p.yaw - yaw), Math.cos(p.yaw - yaw)) * blend
+    root.rotation.y = yaw
+    const distance = snap ? 0 : Math.hypot(dx, dz)
+    const speed = distance / Math.max(0.01, dt)
+    pace += (Math.min(1, speed / 3.2) - pace) * blend
+    phase += distance * (p.swimming ? 1.8 : 3.33) * (dx * Math.sin(yaw) + dz * Math.cos(yaw) > 0 ? -1 : 1)
+    immersion += (p.depth - immersion) * blend
+    duck += (p.crouch / 0.67 - duck) * blend
+    head.rotation.x += (-p.pitch * 0.63 - duck * 0.36 - head.rotation.x) * blend
+    const walk = Math.sin(phase) * pace
+    const bend = duck * 1.105
+    hips.position.y = 0.929 - 0.46 * duck - 0.945 * immersion + 0.026 * Math.abs(walk)
+    chest.position.y = -0.109 * duck
+    chest.rotation.x = -0.54 * duck - 0.065 * pace
+    if (p.swimming) {
+      hips.position.y = 0.115
+      chest.rotation.x = -1.18
+      head.rotation.x = 1.03 - p.pitch * 0.26
+    }
+    for (const { side, arm, fore, leg, shin, foot } of limbs) {
+      const swing = side * walk
+      leg.rotation.x = bend + swing * 0.62 + (p.jumping ? 0.32 : 0)
+      shin.rotation.x = -bend * 2 - Math.max(0, -swing) * 0.54 - (p.jumping ? 0.65 : 0)
+      foot.rotation.x = -leg.rotation.x - shin.rotation.x
+      arm.rotation.x = -swing * 0.57 + duck * 0.98
+      fore.rotation.x = 0.24 + pace * 0.48 + duck * 0.48
+      arm.rotation.z = side * 0.093
+      if (p.swimming) {
+        leg.rotation.x = -1.26 + swing * 0.27
+        shin.rotation.x = -0.2
+        foot.rotation.x = 0.36
+        arm.rotation.x = 2.38 + swing * 0.46
+        arm.rotation.z = side * (0.85 + Math.cos(phase) * 0.47)
+      }
+      if (p.climbing) arm.rotation.x = 2.45
+    }
+    previous = p
+    root.visible = !camera || Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > 0.55
+  }
+  return { root, update }
+}

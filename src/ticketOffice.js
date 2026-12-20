@@ -1,0 +1,110 @@
+import { panels } from './projection.js'
+
+// The long track-facing wall, seen from the platform in the summer view.
+// The grille patterns differ between the two windows.
+export function ticketOffice({ scene, surface, local: p, box, rod, plants }) {
+  const sheet = surface(1024, 1024, (c) => {
+    const rect = (x, y, w, h, color) => {
+      c.fillStyle = color
+      c.fillRect(x, y, w, h)
+    }
+    const word = (s, x, y, size, w, color) => {
+      c.font = 'bold ' + size + 'px Arial'
+      c.textAlign = 'center'
+      c.fillStyle = color
+      c.fillText(s, x, y, w)
+    }
+    rect(0, 0, 1024, 1024, '#decfb1')
+    rect(4, 4, 1016, 245, '#313e48')
+    rect(9, 10, 1006, 234, '#f5ecd5')
+    word('К', 137, 203, 204, 210, '#214775')
+    word('БИЛЕТНАЯ', 606, 112, 98, 701, '#1f2d38')
+    word('КАССА', 606, 217, 99, 662, '#1f2d38')
+    rect(0, 267, 537, 757, '#e4e0cf')
+    rect(0, 268, 537, 78, '#29426b')
+    word('РАСПИСАНИЕ', 268, 326, 51, 469, 'white')
+    for (let i = 0; i < 18; i++) {
+      const y = 368 + i * 35
+      rect(12, y, 513, 2, '#8a8a7e')
+      for (let j = 0; j < 6; j++)
+        rect(20 + j * 86, y + 11, 31 + 26 * Math.sin(i + j) ** 2, 8, i % 6 === 2 ? '#a33d35' : '#444b54')
+    }
+    rect(558, 268, 466, 756, '#f4eede')
+    word('ОБЪЯВЛЕНИЕ', 792, 361, 52, 406, '#323332')
+    for (let j = 0; j < 18; j++) rect(581, 405 + 30 * j, 340 + 66 * Math.cos(j * 0.8) ** 2, 9, '#434447')
+  })
+  const prints = panels(scene, sheet)
+  function notice(x, y, w, h, ox, oy, dx, dy) {
+    box(x, y, 4.141, w + 0.023, h + 0.025, 0.039, 0x574636)
+    prints.add(
+      (s, t) => p(x + w * (s - 0.5), y + h * (0.5 - t), 4.165),
+      (s, t) => [ox + dx * s, oy + dy * t],
+    )
+  }
+  notice(-3.88, 3.057, 0.695, 0.228, 1, 1, 1021, 249)
+  notice(-5.028, 2.159, 0.427, 0.644, 2, 268, 531, 749)
+  for (const x of [-4.64, -4.409]) notice(x, 2.03, 0.182, 0.297, 560, 270, 460, 751)
+  prints.finish()
+  const white = 0xe4dfcd,
+    trim = 0x7d462f,
+    wood = 0x613427
+  for (const x of [1.65, 3.93]) {
+    const bar = (a, b, c, d, r = 0.009) => rod(p(x + a, b, 4.128), p(x + c, d, 4.128), r, white)
+    box(x, 2.595, 4.077, 1.225, 1.796, 0.019, 0x374b5b)
+    for (let j = 0; j < 18; j++) {
+      const t = x - 0.534 + j * 0.063
+      box(t, 2.596, 4.091, 0.056, 1.715, 0.014, [0x414f66, 0x354b61, 0x5d6772, 0x3e5064][(j + 2) % 4])
+    }
+    for (let a of [-0.59, 0, 0.59]) box(x + a, 2.586, 4.109, 0.052, 1.787, 0.034, white)
+    for (let y of [1.719, 2.59, 3.466]) box(x, y, 4.11, 1.217, 0.047, 0.036, white)
+    for (let s of [-1, 1]) {
+      if (x < 2)
+        for (let h of [1.731, 2.596]) {
+          for (let a of [0.115, 0.467]) bar(s * a, h, s * a, h + 0.837)
+          bar(s * 0.115, h, s * 0.32, h + 0.837)
+          bar(s * 0.32, h + 0.837, s * 0.467, h)
+        }
+      else {
+        for (let j = 0; j < 5; j++)
+          bar(s * 0.065, 1.747, s * (j < 3 ? 0.092 + j * 0.23 : 0.57), j < 3 ? 3.41 : 3.011 - (j - 3) * 0.624)
+        for (let j = 0; j < 3; j++) bar(s * 0.037, 2.17 + j * 0.515, s * 0.582, 2.466 + j * 0.402)
+      }
+    }
+  }
+  // Two closed service leaves next to the ticket door, under a standing-seam canopy.
+  box(-2.628, 1.806, 4.088, 3.68, 2.419, 0.092, wood)
+  for (let i of [-1, 1]) {
+    const x = i === 1 ? -1.394 : -2.638
+    box(x, 1.824, 4.155, 1.184, 2.239, 0.061, i === 1 ? 0x9c5434 : 0x582924)
+    if (i < 0) for (let j = -4; j <= 4; j++) box(x + j * 0.117, 1.818, 4.194, 0.012, 2.14, 0.016, 0x3b231e)
+    rod(p(x + 0.417, 1.761, 4.173), p(x + 0.417, 1.761, 4.264), 0.032, 0x91867b)
+  }
+  box(-3.866, 1.802, 4.104, 0.935, 2.233, 0.033, 0x171616)
+  box(-3.87, 0.696, 4.184, 0.92, 0.057, 0.241, 0x827363)
+  box(-3.335, 1.802, 4.188, 0.117, 2.281, 0.136, trim)
+  box(-3.273, 1.799, 4.588, 0.067, 2.203, 0.823, wood, -0.122)
+  rod(p(-3.326, 1.682, 4.871), p(-3.326, 1.942, 4.871), 0.018, white)
+  for (const y of [1.682, 1.942]) rod(p(-3.326, y, 4.871), p(-3.206, y, 4.871), 0.017, white)
+  for (const x of [-3.21, -2.05]) {
+    box(x, 3.25, 4.199, 0.131, 0.13, 0.191, wood)
+    rod(p(x, 3.135, 4.216), p(x, 3.248, 4.216), 0.058, white)
+  }
+  // Concrete edging with a low strip of marigolds against the timber skirt.
+  for (let k = 0; k < 9; k++) box(-0.462 + 0.643 * k, 0.147, 4.839, 0.634, 0.137, 0.09, 0xc3b9a3)
+  for (let j = 0; j < 145; j++) {
+    const x = -0.717 + j * 0.0392,
+      z = 4.48 + 0.269 * Math.cos(j * 2.5),
+      h = 0.125 + 0.046 * Math.cos(j * 0.203) + 0.193 * Math.sin(j * 1.373) ** 2
+    const v = p(x, 0.134, z)
+    plants.grass.push(v.x, v.y, v.z, h)
+    if (j % 2 === 0 || x < 0.78) {
+      rod(v, p(x, 0.14 + h, z), 0.008, 0x567034)
+      rod(
+        p(x, 0.14 + h, z),
+        p(x, 0.18 + h, z),
+        0.035,
+        x < 0.78 ? 0xe8b532 : [0xc65a6f, 0xf2ddb2, 0xb4364b][j % 3],
+      )
+    }
+  }
+}

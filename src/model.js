@@ -1,0 +1,1746 @@
+import { pioneerGreen, hallId } from './pioneerGreen.js'
+import { fountainCourt } from './fountain.js'
+import { yardTracks, yardLane, yardFences } from './novYards.js'
+import { eastJunction, garageRow } from './eastJunction.js'
+import { pyaterochka } from './pyaterochka.js'
+import { townEntrance } from './townEntrance.js'
+import { mastRoad } from './mastRoad.js'
+import { stonemason } from './stonemason.js'
+import { kniLoop } from './kniPlan.js'
+import { localFloor } from './novostroyekPlan.js'
+import { churchApproach } from './churchApproach.js'
+import { wingGround } from './novostroyekWing.js'
+import { ascentGround } from './ascentGround.js'
+import { replacedLink } from './novostroyekAscent.js'
+import { plots } from './upperPlots.js'
+import { forestShoulders, onNorthRoad } from './northRoad.js'
+import { allotments } from './allotments.js'
+import { isGarage, garageLane } from './garages.js'
+import { yardRoofs } from './yardRoofs.js'
+import { transformerHouse, transformerId } from './transformerHouse.js'
+import { courtWinter } from './courtWinter.js'
+import { forestTracks, isSpur } from './forestPlan.js'
+import { noise as forestNoise } from './stoneSurface.js'
+import { parish } from './church.js'
+import { churchFloor } from './churchPlan.js'
+import { highTrack } from './eastRidge.js'
+import * as T from 'three'
+import { laneWorks, onLane } from './lane.js'
+import { hillFixtures } from './lookout.js'
+import { shopId, courtFloor, shopLocal } from './shopPlan.js'
+import { bathId, onBathSteps } from './bathPlan.js'
+import { sunShop, finishBrickwork } from './sunShop.js'
+import { shopYard } from './shopYard.js'
+import { nursery } from './central.js'
+import { centralFloor } from './centralPlan.js'
+import { creekFloor } from './creekPlan.js'
+import { roofField } from './roofWalk.js'
+import { creekWorks, grit, valleyTower } from './creek.js'
+import { westStairs, westRoad } from './westRoad.js'
+import { forecourt } from './forecourt.js'
+import { platformWays, depotBuildings, onForecourt } from './stationPlan.js'
+import { platform as buildPlatform } from './platform.js'
+import { lakeBeach } from './beach.js'
+import { substation } from './substation.js'
+import { oldHouses } from './pionerskaya.js'
+import { pondAxes, forkPaving, pondGravel } from './pondFork.js'
+import { cornerId, driveMask, stationYard } from './stationYard.js'
+import { sidingDetails } from './railFootpath.js'
+import { levelCrossing, trackPosition } from './levelCrossing.js'
+import { avenue } from './avenue.js'
+import { fairDrive, magnitId, kioskId } from './fairPlan.js'
+import { streetMarket } from './streetMarket.js'
+import { lakeApproach, lakeRoad, inLakeBend } from './lakeRoad.js'
+
+import { crossingDetails } from './okunovka.js'
+import { paving, roadSections, crossSection, pavementLevels } from './paving.js'
+import { courtRoad, gagarinaCourt } from './gagarinaCourt.js'
+import { houseOfCulture, stationBuilding } from './landmarks.js'
+import { streetDetails } from './streets.js'
+import { residences } from './residences.js'
+import { rand } from './landscape.js'
+
+const { sin, cos, PI, hypot, atan2 } = Math
+const V = (x, y, z) => new T.Vector3(x, y, z)
+const pick = (a) => a[Math.floor(rand() * a.length)]
+export const dist = (a, b) => hypot(a[0] - b[0], a[1] - b[1])
+export const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+function surface(width, height, draw) {
+  const cv = document.createElement('canvas')
+  cv.width = width
+  cv.height = height
+  draw(cv.getContext('2d'), width, height)
+  const map = new T.CanvasTexture(cv)
+  map.anisotropy = 8
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.colorSpace = T.SRGBColorSpace
+  return map
+}
+function grain(c, w, h, n, alpha = 0.08) {
+  for (let i = 0; i < n; i++) {
+    c.fillStyle = rand() < 0.5 ? 'rgba(20,14,9,' + alpha + ')' : 'rgba(250,249,248,' + alpha + ')'
+    c.fillRect(rand() * w, rand() * h, rand() * 2 + 1, rand() * 2 + 1)
+  }
+}
+function facade(concrete) {
+  return surface(768, 768, (c, w, h) => {
+    c.fillStyle = '#fff9eb'
+    c.fillRect(0, 0, w, h)
+    for (let i = 0; i < 128; i++) {
+      for (let j = 0; j < 48; j++) {
+        c.fillStyle = 'rgba(97,77,47,' + rand() * 0.12 + ')'
+        c.fillRect(16 * j - 8 * (i % 2), 6 * i, 15, 5)
+      }
+    }
+    for (let i = 0; i < 6; i++)
+      for (let j = 0; j < 6; j++) {
+        const x = i * 128,
+          y = j * 128
+        c.fillStyle = '#dccfbf'
+        c.fillRect(x, y, 128, 2)
+        c.fillStyle = '#9a9080'
+        c.fillRect(x + 30, y + 26, 72, 74)
+        c.fillStyle = '#fffcf2'
+        c.fillRect(x + 32, y + 28, 68, 71)
+        c.fillStyle = pick(['#485963', '#566673', '#344652', '#374249', '#6b858e'])
+        c.fillRect(x + 35, y + 31, 62, 63)
+        c.fillStyle = '#283844'
+        c.fillRect(x + 35, y + 31, 62, 8)
+        if (rand() < 0.5) {
+          c.fillStyle = 'rgba(240,222,198,.45)'
+          c.fillRect(x + 36, y + 35, 12 + rand() * 22, 57)
+        }
+        c.fillStyle = '#eeeade'
+        c.fillRect(x + 64, y + 31, 4, 64)
+        c.fillRect(x + 35, y + 47, 61, 3)
+        c.fillStyle = '#706a61'
+        c.fillRect(x + 29, y + 98, 75, 5)
+        if (i === 2 || i === 5) {
+          c.fillStyle = '#55504a65'
+          c.fillRect(x + 14, y + 114, 100, 14)
+          c.fillStyle = pick(['#d0dfde', '#b7b1a5', '#ccd7d1', '#89a49f', '#cbc3ba'])
+          c.fillRect(x + 18, y + 77, 95, 37)
+          c.fillStyle = '#685f57'
+          c.fillRect(x + 18, y + 77, 95, 3)
+          c.fillStyle = '#f6eee0'
+          c.fillRect(x + 18, y + 110, 96, 4)
+          for (let p = 0; p < 6; p++) c.fillRect(x + 18 + p * 15, y + 80, 1, 30)
+        }
+      }
+    c.globalCompositeOperation = 'multiply'
+    c.globalAlpha = 0.25
+    c.drawImage(concrete, 0, 0, w, h)
+    c.globalAlpha = 1
+    c.globalCompositeOperation = 'source-over'
+    grain(c, w, h, 65000)
+  })
+}
+
+class Batch {
+  vertices = []
+  uv = []
+  colours = []
+  index = []
+  face(pts, colour, uv, indices = [0, 1, 2, 0, 2, 3]) {
+    this.roof?.face(pts, indices)
+    const start = this.vertices.length / 3
+    for (let p of pts) this.vertices.push(...p)
+    const col = new T.Color(colour)
+    for (let i = 0; i < pts.length; i++) this.colours.push(col.r, col.g, col.b)
+    if (uv) this.uv.push(...uv)
+    for (let i of indices) this.index.push(start + i)
+  }
+  finish(scene, map = null, options = {}, cast = false) {
+    const geo = new T.BufferGeometry()
+    for (let [k, v, s] of [
+      ['position', this.vertices, 3],
+      ['color', this.colours, 3],
+      ['uv', this.uv, 2],
+    ]) {
+      if (v.length) geo.setAttribute(k, new T.Float32BufferAttribute(v, s))
+    }
+    geo.setIndex(this.index)
+    geo.computeVertexNormals()
+    this.vertices = []
+    this.colours = []
+    this.uv = []
+    this.index = []
+    const material = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, ...options })
+    const mesh = new T.Mesh(geo, material)
+    mesh.castShadow = cast
+    mesh.receiveShadow = true
+    scene.add(mesh)
+    return mesh
+  }
+}
+
+export function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H) {
+  const boxes = [],
+    rods = [],
+    rocks = [],
+    cables = [],
+    cableColors = []
+  const solid = new Batch(),
+    walls = new Batch(),
+    tops = new Batch()
+  const roof = roofField(H)
+  tops.roof = roof
+  const rotation = new T.Quaternion(),
+    up = V(0, 1, 0)
+  function block(x, y, z, w, h, d, color, yaw = 0) {
+    rotation.setFromAxisAngle(up, -yaw)
+    boxes.push([new T.Matrix4().compose(V(x, y, z), rotation, V(w, h, d)), color])
+  }
+  function rod(a, b, r, c) {
+    const d = b.clone().sub(a)
+    rotation.setFromUnitVectors(up, d.clone().normalize())
+    rods.push([new T.Matrix4().compose(a.clone().lerp(b, 0.5), rotation, V(r, d.length(), r)), c])
+  }
+  function cable(a, b, c = 0x605a51) {
+    cables.push(...a, ...b)
+    const col = new T.Color(c)
+    cableColors.push(...col, ...col)
+  }
+  function frame(x, y, z, a) {
+    const local = (u, v, w) => V(x + cos(a) * u - sin(a) * w, y + v, z + sin(a) * u + cos(a) * w)
+    const box = (u, v, w, width, height, depth, c, turn = 0) =>
+      block(...local(u, v, w), width, height, depth, c, a + turn)
+    return { local, box }
+  }
+  function instances(geo, collection, cast = true) {
+    const mesh = new T.InstancedMesh(geo, new T.MeshLambertMaterial(), collection.length)
+    for (let [i, [mat, c]] of collection.entries()) {
+      mesh.setMatrixAt(i, mat)
+      mesh.setColorAt(i, new T.Color(c))
+    }
+    mesh.castShadow = cast
+    mesh.receiveShadow = true
+    scene.add(mesh)
+  }
+
+  function building([id, ring, kind, levels, cladding]) {
+    if (
+      kind === 'church' ||
+      kind === 'train_station' ||
+      id === 23155802 ||
+      id === cornerId ||
+      oldHouses.has(id)
+    )
+      return
+    if (
+      plots.has(id) ||
+      isGarage(id) ||
+      id === shopId ||
+      id === bathId ||
+      id === transformerId ||
+      depotBuildings.has(id) ||
+      data.architecture[id] ||
+      garageRow(id) ||
+      id === 197684472 ||
+      id === hallId ||
+      id === 1302596858 ||
+      id === magnitId || id === kioskId ||
+      id === 171778300
+    ) {
+      // Keep the original seed sequence for unrelated scenery and trees.
+      rand()
+      rand()
+      for (let i = 0; i < ring.length; i++) {
+        const length = dist(ring[i], ring[(i + 1) % ring.length])
+        if (length > 16 && levels >= 3)
+          for (let t = 6; t < length - 2; t += 13) for (let j = 1; j < levels; j++) rand()
+      }
+      return
+    }
+    let floor = Math.min(...ring.map((p) => H(...p)))
+    let length = 0,
+      front
+    for (let i = 0; i < ring.length; i++) {
+      let a = ring[i],
+        b = ring[(i + 1) % ring.length]
+      if (dist(a, b) > length) {
+        length = dist(a, b)
+        front = [a, b]
+      }
+    }
+    if (!length) return
+    const [a, b] = front
+    const angle = atan2(b[1] - a[1], b[0] - a[0])
+    const levelsKnown = levels || (kind === 'apartments' ? 3 : 1)
+    const h = levelsKnown * 3.1 + (levelsKnown === 1 ? 1.35 : 1.1)
+    const y = Math.max(...ring.map((p) => H(...p))) + h
+    const tall = levelsKnown > 1
+    const shed =
+      id !== 139743556 &&
+      (kind === 'garages' || (length > 30 && !tall)) &&
+      kind !== 'retail' &&
+      kind !== 'office'
+    let color = tall
+      ? pick([0xf9eee0, 0xffecd1, 0xe2e0d0, 0xf6ebdd, 0xe9d7b3, 0xe7e5d8])
+      : pick([0xf3e2b5, 0xb79068, 0xc19c71, 0xd9dee0, 0xefefde, 0xa2bbb3])
+    if (id === 2307005) color = 0xb3ac96
+    if (kind === 'school' || cladding === 'brick') color = 0xfffaf1
+    if (id === 137880282 || id === 223392936) color = 0xedba72
+    if (id === 139743556) color = 0xefe7c9
+    const roof = tall
+      ? pick([0x817971, 0x918d82, 0x666766, 0x7e827f, 0x9b715b])
+      : pick([0x913f32, 0x7e5846, 0x696b67, 0x384f55, 0xb6593a, 0x697776, 0x427973])
+    for (let i = 0; i < ring.length; i++) {
+      let p = ring[i],
+        q = ring[(i + 1) % ring.length],
+        len = dist(p, q)
+      let pt = ([x, z], l) => [x, l, z]
+      let face = (l, r) => [pt(p, l), pt(q, l), pt(q, r), pt(p, r)]
+      solid.face(face(floor - 1, y - h + 0.59), 0x8a8177)
+      const u = Math.max(1, Math.round(len / 3.3)) / 6,
+        v = levelsKnown / 6
+      if (len > 2.9 && !shed) walls.face(face(y - h + 0.59, y), color, [0, 0, u, 0, u, v, 0, v])
+      else solid.face(face(y - h + 0.59, y), color)
+      // End the facade exactly at the fascia. A coplanar overlap here
+      // made the brick and roof colours alternate with camera movement.
+      solid.face(face(y, y + 0.24), id === 139743556 ? 0x777977 : roof)
+      if (tall && len > 16) {
+        const angle = atan2(q[1] - p[1], q[0] - p[0])
+        const mid = mix(p, q, 0.43)
+        let { box, local } = frame(mid[0], y - h, mid[1], angle)
+        box(0, 1.6, 0, 1.8, 2.6, 0.35, 0x484746)
+        box(0, 3, 0, 3, 0.23, 3, 0x83766a)
+        tops.roof.awning(local, 0, 3.115, 0, 3, 3)
+        if (levelsKnown >= 3)
+          for (let t = 6; t < len - 2; t += 13) {
+            const [x, z] = mix(p, q, t / len)
+            for (let j = 1; j < levelsKnown; j++) {
+              const { box } = frame(x, y - h + j * 3.1, z, angle)
+              box(0, 0.5, 0, 3, 0.25, 2.2, 0xdad5c8)
+              box(0, 1.03, 0, 3, 1, 2.1, pick([0xc8c6b9, 0xabc2c0, 0xe5e5de, 0xbdb3a5]))
+              box(0, 1.57, 0, 3.1, 0.085, 2.2, 0x56595a)
+            }
+          }
+      }
+    }
+    if (id === 139743556) nursery({ ring, y, frame, rod, tops })
+    const flat = ring.map((p) => new T.Vector2(...p))
+    tops.face(
+      ring.map(([x, z]) => [x, y + 0.23, z]),
+      roof,
+      null,
+      T.ShapeUtils.triangulateShape(flat, []).flat(),
+    )
+    if (!tall && ring.length === 4 && length < 31) {
+      const i = ring.indexOf(a),
+        c = ring[(i + 2) % 4],
+        d = ring[(i + 3) % 4]
+      const slope = Math.min(3, dist(b, c) * 0.27)
+      const pt = ([x, z], dy) => [x, y + 0.24 + dy, z],
+        r = pt(mix(a, d, 0.5), slope),
+        s = pt(mix(b, c, 0.5), slope)
+      tops.face([pt(a, 0), pt(b, 0), s, r], roof)
+      tops.face([pt(c, 0), pt(d, 0), r, s], roof)
+      for (const [l, m, n] of [
+        [a, d, r],
+        [b, c, s],
+      ])
+        solid.face([pt(l, 0), pt(m, 0), n], color, null, [0, 1, 2])
+    } else if (tall) {
+      let center = ring.reduce((p, q) => [p[0] + q[0] / ring.length, p[1] + q[1] / ring.length], [0, 0])
+      for (let i = 4; i < length; i += 12) {
+        let p = mix(mix(a, b, i / length), center, 0.21)
+        block(p[0], y + 0.85, p[1], 1.3, 1.6, 0.9, 0xcac0a9, angle)
+        block(p[0], y + 1.7, p[1], 1.55, 0.2, 1.15, 0x575a55, angle)
+      }
+    }
+  }
+  data.buildings.forEach(building)
+
+  const pavementLevel = pavementLevels()
+  // Each strip follows the sampled terrain and shares its UV distance across bends.
+  function strip(batch, points, width, dy, color, repeat = 8, offset = 0, step = 4) {
+    if (width >= 1 && dy >= 0.034 && dy <= 0.09 && offset === 0) dy = pavementLevel(points, width, dy)
+    let prev,
+      s = 0
+    const col = new T.Color(color)
+    const sections = roadSections(points, Math.abs(offset) + width / 2)
+    for (let i = 0; i < sections.length - 1; i++) {
+      const a = sections[i],
+        b = sections[i + 1],
+        dx = b.x - a.x,
+        dz = b.z - a.z,
+        len = hypot(dx, dz)
+      const exact =
+        Math.min(Math.abs(a.x), Math.abs(b.x)) < 1800 && Math.min(Math.abs(a.z), Math.abs(b.z)) < 1860
+      const count = Math.ceil(len / (exact ? 24 : step))
+      const parts = b.arc ? 3 : 1
+      for (let j = i ? 1 : 0; j < count + parts; j++) {
+        const t = Math.min(1, j / count)
+        const normal =
+          j === 0 ? a : j >= count ? b : { x: a.x + t * dx, z: a.z + t * dz, nx: -dz / len, nz: dx / len }
+        // Keep the blue beach fence outside the inside shoulder of the bend.
+        // Crop the U coordinate by the same amount so the wheel paths stay put.
+        const inset =
+          batch === northRoad && normal.x < -725 && normal.z < -1480 && normal.z > -1575
+            ? 1.49 * Math.min(1, (-normal.z - 1480) / 42, (1575 + normal.z) / 20)
+            : 0
+        const end = (k) => {
+          const [X, Z] = crossSection(normal, k, j === 0 ? 2 : Math.max(0, j - count))
+          return [X, H(X, Z) + dy, Z]
+        }
+        const left = end(offset - width / 2 + inset),
+          right = end(offset + width / 2)
+        const v = (s + t * len) / repeat
+        if (j > count && normal.turn * offset >= width / 2) continue
+        if (prev && (exact || j > count)) {
+          const edge = [
+            [prev[0][0], prev[0][2], prev[3], prev[2]],
+            [prev[1][0], prev[1][2], 1, prev[2]],
+            [right[0], right[2], 1, v],
+            [left[0], left[2], inset / width, v],
+          ]
+          if (j > count && Math.abs(offset) <= width / 2) edge.splice(normal.turn > 0 ? 2 : 3, 1)
+          paving(batch, edge, dy, col, H)
+        } else if (prev)
+          batch.face([prev[0], prev[1], right, left], color, [0, prev[2], 1, prev[2], 1, v, 0, v])
+        prev = [left, right, v, inset / width]
+      }
+      s += len
+    }
+  }
+  const roseRoad = new Batch(),
+    forestLane = new Batch(),
+    downhill = new Batch(),
+    turnoff = new Batch(),
+    footway = new Batch(),
+    sandyPath = new Batch(),
+    stationRoad = new Batch(),
+    northRoad = new Batch(),
+    asphalt = new Batch(),
+    gravel = new Batch(),
+    roads = new Batch(),
+    tracks = new Batch(),
+    paint = new Batch()
+  const apron = new Batch()
+  const axes = pondAxes(data)
+  forkPaving({ axes, H, Batch, scene, assets, season })
+  const hillside = westStairs(H, frame, rod, apron)
+  hillFixtures({
+    H,
+    V,
+    frame,
+    rod,
+    cable,
+    asphalt,
+    strip,
+    footway,
+    gravel,
+    boulder(x, z, w, h, a, tint) {
+      rocks.push([
+        new T.Matrix4().compose(V(x, H(x, z), z), rotation.setFromAxisAngle(up, a), V(w, h, w * 0.77)),
+        tint,
+      ])
+    },
+  })
+  for (const [line, w] of forestTracks) {
+    const road = w > 2
+    strip(
+      road ? turnoff : footway,
+      line,
+      w * 1.19,
+      road ? (w > 3 ? 0.078 : 0.064) : 0.038,
+      road ? 0xb8aa98 : 0xaca293,
+      road ? 4.45 : 2.15,
+    )
+  }
+  // One strip through the fork so the surface, shoulders and texture
+  // coordinates stay continuous where the named portion ends.
+  const forestLegs = data.roads
+    .filter(([p, w, dirt]) => !dirt && w > 6 && onNorthRoad(p[0]))
+    .sort((a, b) => b[0][0][1] - a[0][0][1])
+  const highway = forestLegs.flatMap(([line], i) => (i ? line.slice(1) : line))
+  if (highway.length) strip(northRoad, highway, forestLegs[0][1] + 0.86, 0.088, 0x999594, 7.2)
+  const shore = lakeApproach(data)
+  if (shore)
+    lakeRoad(shore, {
+      strip,
+      stationRoad,
+      gravel,
+      roads,
+      solid,
+      tops,
+      H,
+      frame,
+      rod,
+      cable,
+      plants,
+      roadLookup,
+      scene,
+      Batch,
+      season,
+      assets,
+      rocks(x, z, r) {
+        const q = new T.Quaternion().setFromAxisAngle(up, x + z)
+        rocks.push([
+          new T.Matrix4().compose(V(x, H(x, z) - r * 0.26, z), q, V(r, r * 0.78, r * 1.28)),
+          0x72695e,
+        ])
+      },
+    })
+  const roadLines = shore?.roads || data.roads
+  const busLoop = kniLoop(roadLines)
+  if (busLoop) strip(stationRoad, busLoop.line, 4.82, 0.079, 0x918e87, 5.65)
+  for (let [line, w, dirt, name, bridge, stairs] of roadLines) {
+    if (line[0][0] === 1309.7 && line[0][1] === -330.1) {
+      // The access to No. 13 blends into pale aggregate at the grass verge.
+      strip(stationRoad, line, 4.12, 0.071, 0x897d72, 4.61)
+      continue
+    }
+    if (fairDrive(line)) continue // inside the continuous paved forecourt
+    if (line[0][0] === 1077.4 && line[0][1] === 318) {
+      strip(roseRoad, line, 4.42, 0.064, 0xc7a693, 4.25)
+      continue
+    }
+    if (highTrack(line)) {
+      strip(forestLane, line, 3.67, 0.067, 0xbaa28d, 5.16)
+      continue
+    }
+    if (line === busLoop?.entry || line === busLoop?.exit) continue
+    if (name === 'Юбилейная улица') {
+      // The stripe fades at both crossings and the turning bay.
+      for (const [from,to] of [[1014,1038],[1038,1148],[1148,1280],[1280,1396]]) {
+        const run=line.filter(([x])=>x>from+2 && x<to-2)
+        if (run.length>1) strip(paint,run,.102,.104,0xd1cbb7,5.1)
+      }
+    }
+    if (line[0][0]===1081.3 && line[0][1]===-173.4) {
+      // The pavement past the hall is broad enough for the paired planters.
+      strip(asphalt,line,2.88,0.079,0x938b85)
+      continue
+    }
+    // The two walks beside the 8B memorial are paved together with
+    // the island so that their joints follow the same grade.
+    if ((line[0][0] === 1103 && line[0][1] === -165.4) ||
+        (line[0][0] === 1105.8 && line[0][1] === -137.5)) continue
+    // The OSM stair lines at 8B are two samples of one broad flight.
+    if (
+      stairs &&
+      ((line[0][0] === 1088.7 && line[0][1] === -139.8) || (line[0][0] === 1112 && line[0][1] === -130.9))
+    )
+      continue
+    if (dirt && [687.9, 845.5, 758.6].includes(line[0][0]) && [-54.8, -41.6, -129.6].includes(line[0][1])) {
+      if (w < 2) strip(footway, line, 1.96, 0.048, 0xb9a88f, 2.94)
+      else if (line[0][0] === 845.5) {
+        // The main tyre tracks sweep west through the fork. Start the
+        // southern branch inside that curve, beneath the continuous strip.
+        strip(downhill, [[808.13, -2.87], ...line.slice(3)], w + 0.61, 0.067, 0xc0b4a4, 4.88)
+      } else strip(downhill, line, w + 0.86, 0.071, 0xc0b4a4, 4.9)
+      continue
+    }
+    if (line[0][0] === 1271.7 && line[0][1] === 26.7) continue // replaced by wingGround
+    if (line[0][0] === 1288.3 && line[0][1] === -24 && dirt) {
+      strip(downhill, line, 5.72, 0.07, 0xbca18d, 5.2)
+      continue
+    }
+    if (line[0][0] === 1299.9 && line[0][1] === 62.7 && dirt) {
+      strip(downhill, line, w + 1.77, 0.067, 0xb09585, 5.21)
+      continue
+    }
+    if (replacedLink(line[0])) continue
+    if (stairs && line[0][0] === 1284.5 && line[0][1] === -0.8) continue // two flights at No 4
+    if (name === 'улица Новостроек' && line[0][0] === 1534.8) {
+      // The weathered centre stripe continues through the forecourt bend.
+      // The two bright edge lines only resume beyond the last turnoff.
+      const stop = line.findIndex(([x, z]) => x === 1299.9 && z === 62.7)
+      const east = line.slice(0, stop + 1),
+        rest = line.slice(stop)
+      strip(stationRoad, east, w + 0.82, 0.09, 0x979494, 7.52)
+      strip(roads, rest, w + 0.85, 0.052, 0xc6bba3)
+      strip(asphalt, rest, w, 0.087, 0x808080)
+      for (const side of [-1, 1]) strip(roads, rest, 0.12, 0.122, 0xeee5cd, 8, side * (w / 2 - 0.27))
+      strip(roads, east, 0.105, 0.102, 0xc3bfb1, 6.5)
+      strip(paint, rest, 0.15, 0.118, 0xffffff)
+      // Fan the two minor roads into the curved pavement.
+      strip(
+        asphalt,
+        [
+          [1459.39, -81.4],
+          [1454.1, -85.43],
+          [1451.27, -88.22],
+        ],
+        7.4,
+        0.081,
+        0x818080,
+        6.21,
+      )
+      strip(
+        asphalt,
+        [
+          [1468.7, -61.26],
+          [1469.1, -55.63],
+          [1469.3, -53.5],
+        ],
+        7.66,
+        0.079,
+        0x84807c,
+        5.62,
+      )
+      continue
+    }
+    if (line[0][0] === 1500.6 && line[0][1] === -70.2) {
+      strip(footway, line, 1.46, 0.044, 0xb29984, 2.34)
+      strip(
+        apron,
+        [
+          [1460.61, -89.53],
+          [1463.04, -90.45],
+          [1467.21, -90.79],
+        ],
+        2.43,
+        0.058,
+        0xa9a095,
+        2.4,
+      )
+      strip(
+        apron,
+        [
+          [1488, -94.7],
+          [1490.46, -95.93],
+          [1493.41, -100.51],
+        ],
+        3.46,
+        0.065,
+        0xb2a9a4,
+        3.48,
+      )
+      continue
+    }
+    if (name === 'улица Новостроек' && line[0][0] === 1589.8) {
+      strip(stationRoad,line,w+.82,.09,0x979494,7.52)
+      strip(paint,line,.13,.114,0xe9e4da)
+      for(let k=-3;k<=3;k++)strip(roads,[[1557.57,-60.81+k*1.08],[1560.69,-60.65+k*1.08]],.54,.128,0xe3dfd5,5)
+      continue
+    }
+    if (courtRoad(line, w, { strip, asphalt, stationRoad, footway, gravel, roads, apron, H })) continue
+    // The service drive turns into the gravel apron behind Solnishko.
+    // Avoid a second road, shoulder and footway crossing the same pad.
+    if (w === 4 && line[0][0] === 1238.7 && line[0][1] === 9.1) {
+      strip(downhill, line.slice(0, -1), 4.89, 0.071, 0x9c948e, 4.28)
+      continue
+    }
+    if (
+      w < 2 &&
+      ((line[0][0] === 1196.1 && line[0][1] === 84.8 && line[1][0] === 1199.8) ||
+        (line[0][0] === 1191.3 && line[0][1] === 72.1 && line[1][0] === 1196.1))
+    )
+      continue
+    // From the top tread to the junction the walking line is on the
+    // raised gravel parking area. Only the continuation needs a path.
+    if (w < 2 && line[0][0] === 1195.2 && line[0][1] === 87.2) {
+      strip(footway, line.slice(1), w + 0.53, 0.048, 0xb4a696, 2.9)
+      continue
+    }
+    if (w === 4 && line[0][0] === 933.5 && line[0][1] === -35.6) continue // paved by gagarinaCourt
+    // The two unmarked sections meet midway between the bus turnouts.
+    if (name === 'Приозерское шоссе' && line[0][0] === -36.02 && line[0][1] === -117.1) continue
+    if (
+      w === 4 &&
+      ((line[0][0] === -179 && line[0][1] === -207.6) || (line[0][0] === -154.3 && line[0][1] === -242.2))
+    ) {
+      strip(stationRoad, line, w + 0.82, 0.079, 0x918e87, 5.65)
+      continue
+    }
+    if (
+      (line[0][0] === -319.4 && w === 5.8) ||
+      (line[0][0] === -270.5 && w === 4) ||
+      (line.at(-1)[0] === -244.7 && w === 4) ||
+      (line.at(-1)[0] === -27.86 && w === 4)
+    ) {
+      strip(northRoad, line, w + 0.87, 0.078, 0x96938c, 6.15)
+      continue
+    }
+    if (w < 2 && onBathSteps(line[0])) continue
+    if (!dirt && w > 6 && onNorthRoad(line[0])) continue
+    if (isSpur(line)) continue
+    if (yardLane(line)) {
+      strip(downhill, line, w + 0.36, 0.071, 0xbfae9b, 4.35)
+      continue
+    }
+    if (name === 'Центральная улица' && line[0][0] === 69.2) {
+      const lane = data.roads.find(([p, w]) => w === 4 && p[0][0] === -192.8 && p[0][1] === -489.6)
+      const join = mix(line[10], line[11], 0.68)
+      strip(stationRoad, [...line.slice(0, 11), join], w + 0.61, 0.086, 0x9b9692, 6.42)
+      // Narrow at the last garden. Hand over to gravel on a straight
+      // segment past the turn, so both strips meet at the same angle.
+      const end = mix(lane[0][0], lane[0][1], 0.55)
+      strip(northRoad, [join, ...line.slice(11), end], 4.71, 0.084, 0xada599, 6.42)
+      strip(downhill, [end, ...lane[0].slice(1)], 4.71, 0.074, 0xbcae9b, 4.55)
+      continue
+    }
+    if (w === 4 && line[0][0] === -192.8 && line[0][1] === -489.6) continue
+    if (name === 'Зелёная улица' && w === 3.45) {
+      strip(roseRoad, line, w + 0.75, 0.081, 0xffffff, 4.8)
+      continue
+    }
+    if (bridge && line[0][0] === 347.8 && line[0][1] === 8.2) continue
+    if (line[0][0] === 338.7 && line[0][1] === 11.32) {
+      strip(footway, line, 2.16, 0.044, 0xbfb7aa, 3.12)
+      continue
+    }
+    if (line.at(-1)[0] === 347.8 && line.at(-1)[1] === 8.2) {
+      const ramp = line.findIndex(([x, z]) => x === 400.9 && z === 23.9)
+      strip(footway, line.slice(0, ramp + 1), 2.17, 0.047, 0xb5a592, 3.6)
+      strip(turnoff, line.slice(ramp, ramp + 4).reverse(), 3.78, 0.065, 0x927565, 4.2)
+      strip(turnoff, line.slice(ramp + 3, ramp + 5), 3.77, 0.065, 0x987861, 4.8)
+      strip(downhill, line.slice(ramp + 4, ramp + 8), 5.2, 0.068, 0xc3b5ab, 3.9)
+      strip(
+        roseRoad,
+        [
+          [368.3, 9.41],
+          [364.3, 7.56],
+          [358.6, 6.12],
+        ],
+        3.06,
+        0.073,
+        0x666666,
+        4.86,
+      )
+      strip(footway, line.slice(ramp + 7), 2.66, 0.06, 0xbeb4aa, 3.42)
+      continue
+    }
+    if (name === 'Приозерское шоссе' && line[0][0] === 577 && line[0][1] === 832.4) {
+      const a = line.findIndex(([x, z]) => x === 263.7 && z === 434)
+      const b = line.findIndex(([x, z]) => x === 184.7 && z === 146.8)
+      strip(northRoad, line.slice(a, b + 1), w + 0.87, 0.088, 0x999594, 7.2)
+      strip(paint, line.slice(a, b + 1), 0.096, 0.098, 0x9a927f)
+      const bend = line.findIndex(([x, z]) => x === 30.9 && z === -21.17)
+      if (bend > 0)
+        strip(stationRoad, [...line.slice(bend), [-46.02, -127.605]], w + 0.93, 0.086, 0x898786, 7.78)
+      for (const half of [line.slice(0, a + 1), line.slice(b, bend > 0 ? bend + 1 : undefined)]) {
+        strip(roads, half, w + 0.85, 0.052, 0xc6bba3)
+        strip(asphalt, half, w, 0.087, 0x808080)
+        strip(paint, half, 0.15, 0.118, 0xffffff)
+        for (const side of [-1, 1]) strip(roads, half, 0.12, 0.122, 0xeee5cd, 8, side * (w / 2 - 0.27))
+      }
+      continue
+    }
+    if (
+      dirt &&
+      w === 4 &&
+      [line[0], line.at(-1)].some(
+        ([x, z]) =>
+          (x === 271.48 && z === 317.49) || (x === 252.26 && z === 240.82) || (x === 273.57 && z === 373.66),
+      )
+    ) {
+      strip(downhill, line, w + 0.92, 0.075, 0xbda997, 4.3)
+      continue
+    }
+    // The chipped edge of the highway continues south to the garden drives.
+    if (w === 6.05 && line.at(-1)[1] === -571.9) {
+      const split = line.findIndex(([x, z]) => x === -250.2 && z === -401.6)
+      if (split > 0) {
+        // Meet on the straight, so the two end caps have the same tangent.
+        const transition = mix(line[split - 1], line[split], 0.76)
+        strip(
+          stationRoad,
+          [[-46.02, -127.605], ...line.slice(0, split), transition],
+          w + 0.74,
+          0.086,
+          0x938f8d,
+          7.84,
+        )
+        strip(northRoad, [transition, ...line.slice(split)], w + 0.86, 0.088, 0x999594, 7.2)
+        continue
+      }
+    }
+    if (
+      w === 4 &&
+      ((line[0][0] === -151.4 && line[0][1] === -437.1) ||
+        (line[0][0] === -175.7 && line[0][1] === -467.4) ||
+        (line[0][0] === -56.2 && line[0][1] === -378.3))
+    ) {
+      strip(downhill, [...line].reverse(), w + 0.82, 0.076, 0xbcae9b, 4.55)
+      continue
+    }
+    if (onLane(line)) {
+      laneWorks({ strip, line, frame, H, rod, stationRoad, gravel, footway, roads, plants })
+      continue
+    }
+    if (line.some(([x, z]) => Math.hypot(x - 1101, z + 166.2) < 0.45)) {
+      dirt = false
+      w = 2.18
+    }
+    // Separate the two woodland spurs at the west end of the parking area.
+    if (line[0][0] === -828 && line[0][1] === -1582.3) {
+      strip(forestLane, line.slice(0, 3), 3.32, 0.059, 0xbaa28d, 5.16)
+      strip(downhill, line.slice(2), w + 0.54, 0.059, 0xa69784, 4.55)
+      continue
+    }
+    if (line[0][0] === -826.3 && line[0][1] === -1586.2) {
+      strip(footway, line, 1.57, 0.04, 0x9e907d, 2.67)
+      continue
+    }
+    // The shoreline trail follows soft sand. Keep its navigable
+    // centreline in the map without laying a hard road over the beach.
+    if (Math.hypot(line[0][0] + 823.6, line[0][1] + 1571.2) < 0.25) {
+      // The short footway ends on open ground just inside the second gate.
+      strip(sandyPath, line, 2.26, 0.05, 0xbba58c, 1.94)
+      continue
+    }
+    if (Math.hypot(line[0][0] + 809.9, line[0][1] + 1566.3) < 0.25) {
+      // The ground material broadens through the gate and fades into
+      // the strand. Resume a distinct footpath only beyond open sand.
+      strip(footway, line.slice(3), 1.85, 0.059, 0x9e8c74, 3)
+      continue
+    }
+    if (Math.hypot(line[0][0] + 814.8, line[0][1] + 1589.6) < 0.2) {
+      // This entire loop is an open gravel apron. The shader draws
+      // wheel marks directly on the sloping ground.
+      continue
+    }
+    if (!stairs && line[0][0] === 1183.5 && line[0][1] === 406.8) {
+      strip(roseRoad, line, 2.74, 0.059, 0xc7a693, 3.8)
+      continue
+    }
+    if (bridge && Math.hypot(line[0][0] - 278.8, line[0][1] + 105.2) < 1) continue
+    if (dirt && line.some(([x, z]) => Math.hypot(x - 644.4, z + 86.3) < 0.5)) {
+      const fork = data.roads.find(([r]) => r[0][0] === 845.5 && r[0][1] === -41.6)[0]
+      const through = [
+        ...line.slice(0, -1),
+        [801.2, -4.02],
+        [805.55, -3.05],
+        [807.24, -3.21],
+        [810.27, -4.24],
+        ...fork.slice(0, 3).reverse(),
+      ]
+      strip(downhill, through.slice(0, axes.left + 1), w + 0.84, 0.073, 0xc4baac, 5.1)
+      strip(downhill, through.slice(axes.right), w + 0.84, 0.073, 0xc4baac, 5.1)
+      continue
+    }
+    if (dirt && w === 3 && line[0][0] === -294.5 && line[0][1] === -356.2) {
+      strip(turnoff, line, 3.58, 0.06, 0xaaa6a3, 4.9)
+      continue
+    }
+    if (dirt && w === 3 && Math.hypot(line[0][0] - 580.1, line[0][1] + 118.6) < 0.4) {
+      strip(turnoff, line.slice(axes.end), w + 0.47, 0.066, 0xbdb8b2, 4.3)
+      continue
+    }
+    if (dirt && w < 2 && !stairs && line.some(([x, z]) => x > 220 && x < 370 && z > -150 && z < -80)) {
+      // Turn through the last metre so the gravel meets the stair
+      // squarely, rather than ending on a diagonal under one stringer.
+      if (Math.hypot(line.at(-1)[0] - 278.8, line.at(-1)[1] + 105.2) < 0.1) {
+        const mouth = [...line.slice(0, -1), [280.22, -106.09], [279.51, -105.37], [278.68, -105.175]]
+        strip(footway, mouth, 2.12, 0.043, 0x98958c, 2.68)
+      } else if (line[0][0] === 268.8 && line[0][1] === -103.1) {
+        const exit = [[268.98, -103.14], [267.7, -102.87], [264.85, -101.26], ...line.slice(1)]
+        strip(footway, exit, 1.66, 0.049, 0xb1a59b, 2.47)
+      } else strip(footway, line, w + 0.73, 0.034, 0xc2bdb6, 3.65)
+      continue
+    }
+    if (line[0][0] === 203 && line[0][1] === 2.2 && w === 3.15) {
+      // The bend beside No. 6 has a narrow raised kerb. Stop it where
+      // the path enters and where the drive opens onto the highway.
+      strip(stationRoad, line, w + 0.21, 0.071, 0xb3ada9, 5.2)
+      for (const side of [-1, 1])
+        for (const part of [line.slice(0, 4), line.slice(3, 8)]) {
+          strip(roads, part, 0.19, 0.086, 0x7a756d, 3.75, side * (w / 2 + 0.064))
+          strip(roads, part, 0.135, 0.119, 0xc7c1b7, 3.75, side * (w / 2 + 0.073))
+        }
+      continue
+    }
+    if (line[0][0] === 150.2 && line[0][1] === 106.1 && w === 1.61) {
+      strip(footway, line, w + 0.09, 0.061, 0xcac2b6, 3.07)
+      strip(gravel, line.slice(1, -1), 0.465, 0.044, 0xa69b86, 3.67, 1.286)
+      continue
+    }
+    if (name === 'Приозерское шоссе' && w === 6.05) {
+      strip(stationRoad, line, w + 0.74, 0.086, 0x938f8d, 7.84)
+      continue
+    }
+    if (stairs) {
+      if (hillside.add(line, w, stairs)) continue
+      if (
+        line.some(
+          ([x, z]) => Math.hypot(x - 777.1, z - 1066.1) < 0.17 || Math.hypot(x - 810.1, z - 1113.1) < 0.28,
+        )
+      )
+        continue
+      const [x, z] = line[0],
+        end = line.at(-1),
+        ang = atan2(end[1] - z, end[0] - x)
+      const len = dist(line[0], end),
+        count = stairs[0] || Math.max(2, Math.round(len / 0.55))
+      for (let j = 0; j < count; j++) {
+        const [a, b] = mix(line[0], end, (j + 0.5) / count)
+        const { box } = frame(a, H(a, b), b, ang)
+        box(0, -0.055, 0, len / count + 0.01, 0.48, w, 0xb8b2a5)
+        if (stairs[2] && j % 3 === 0) box(0, 0.64, w * 0.5, 0.055, 1.12, 0.055, 0x5f6968)
+      }
+      if (stairs[2])
+        for (let j = 0; j < count; j++) {
+          const pts = [j, j + 1].map((i) => {
+            const [a, b] = mix(line[0], end, i / count)
+            return frame(a, H(a, b), b, ang).local(0, 1.17, w * 0.5)
+          })
+          rod(...pts, 0.055, 0x5f6968)
+        }
+    }
+    if (name === 'Привокзальная улица' && line.some(([x, z]) => z > 1030)) {
+      strip(stationRoad, line, w + 0.71, 0.087, 0x808080, 7.92)
+      continue
+    }
+    strip(
+      roads,
+      line,
+      w + (w < 2 ? 0.26 : 0.85),
+      w < 2 ? 0.036 : 0.052,
+      dirt ? 0x877e6e : name === 'Пионерская улица' || name === 'Привокзальная улица' ? 0x837968 : 0xc6bba3,
+    )
+    strip(
+      dirt ? gravel : asphalt,
+      line,
+      w,
+      w < 2 ? 0.055 : w < 5 ? 0.07 : 0.087,
+      dirt ? 0xb0aaa2 : w < 2 ? 0xbeb8ad : 0x808080,
+    )
+    if (w >= 7 && !dirt) {
+      strip(paint, line, 0.15, 0.118, 0xffffff)
+      for (let side of [-1, 1]) strip(roads, line, 0.12, 0.122, 0xeee5cd, 8, side * (w / 2 - 0.27))
+    }
+  }
+  creekWorks({ frame, rod, apron, H, scene, assets, Batch, season })
+  const beachNet = lakeBeach({ scene, data, H: shoreHeight, frame, rod, rocks, solid, tops, assets, Batch, plants, roadLookup, season })
+  substation({ data, scene, H, frame, rod, cable, Batch, assets, season, gravel })
+  sidingDetails({
+    beds: works.beds,
+    scene,
+    assets,
+    frame,
+    rod,
+    cable,
+    plants,
+    level: works.level,
+    solid,
+    Batch,
+    H,
+    season,
+    rocks,
+  })
+  for (let [line, platform, main, ref] of data.rails) {
+    if (platformWays.has(ref)) continue
+    if (platform) {
+      strip(roads, line, 3.8, 0.36, 0xc5beb1)
+      continue
+    }
+    const bed = works.beds.find((b) => b.ref === ref)
+    for (const portion of bed ? bed.outer : [line]) {
+      strip(tracks, portion, 4.1, 0.15, 0xffffff, 4.8)
+      for (let side of [-1, 1]) strip(roads, portion, 0.122, 0.2, 0xc8bfb4, 8, side * 0.76)
+    }
+    // Profile steel heads, rusted webs and sleeper ends at both crossings.
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1],
+        b = line[i]
+      const len = dist(a, b),
+        ang = atan2(b[1] - a[1], b[0] - a[0])
+      const n = Math.ceil(len / 0.635)
+      if (Math.min(a[0], b[0]) > 677 || Math.max(a[0], b[0]) < 236) continue
+      for (let j = 0; j < n; j++) {
+        const [x, z] = mix(a, b, (j + 0.5) / n)
+        const [u, w] = trackPosition(x, z)
+        const atCreek = (ref === 129707329 || ref === 257711253) && Math.hypot(x - 319, z - 29) < 42
+        if (!atCreek && !(Math.abs(u) < 16 && Math.abs(w) > 4.25 && Math.abs(w) < 70)) continue
+        const { box } = frame(x, H(x, z), z, ang)
+        box(0, 0.163, 0, 0.235, 0.062, 2.7, 0x473f37)
+        for (const d of [-0.76, 0.76]) {
+          const ax = x - sin(ang) * d,
+            az = z + cos(ang) * d
+          const h = H(ax, az) - H(x, z)
+          box(0, h + 0.238, d, len / n + 0.014, 0.095, 0.074, 0x54382a)
+          box(0, h + 0.289, d, len / n + 0.014, 0.041, 0.085, 0xb4b0a7)
+          box(0, h + 0.199, d, 0.22, 0.03, 0.264, 0x604533)
+        }
+      }
+    }
+    if (main) {
+      let carry = 0
+      for (let i = 1; i < line.length; i++) {
+        let a = line[i - 1],
+          b = line[i],
+          len = dist(a, b),
+          ang = atan2(b[1] - a[1], b[0] - a[0])
+        while (carry < len) {
+          const [x, z] = mix(a, b, carry / len)
+          if (
+            Math.hypot(x - 594, z - 823) < 57 ||
+            roadLookup.blocked(x - sin(ang) * 3.9, z + cos(ang) * 3.9, null, 0.49)
+          ) {
+            carry += 46
+            continue
+          }
+          const { box } = frame(x, H(x, z), z, ang)
+          box(0, 4.1, 3.9, 0.32, 8.7, 0.32, 0x7c756b)
+          box(0, 6.9, 1.7, 0.14, 0.18, 5, 0x554b43)
+          carry += 46
+        }
+        carry -= len
+        cable(V(a[0], H(...a) + 6.8, a[1]), V(b[0], H(...b) + 6.8, b[1]))
+      }
+    }
+  }
+  forecourt({ frame, scene, H, rod, cable, solid, tops, assets, apron, footway, plants, Batch, surface })
+  houseOfCulture({ frame, scene, H, assets, season, rod, apron, solid, plants, asphalt, surface, Batch })
+  const shopGlass = new Batch()
+  const dandelions = streetMarket({ frame, scene, H, rod, tops, asphalt, surface, Batch, glass: shopGlass, plants })
+  gagarinaCourt({ data, H, frame, strip, asphalt, apron, gravel, footway, rod, cable, solid, plants, roadLookup })
+  const redWalls = new Batch()
+  const updateSunShop = sunShop({ brick: redWalls, glass: shopGlass, frame, rod, H, scene, solid, surface, assets, Batch, season, apron })
+  shopYard({ frame, rod, H, scene, surface, assets, Batch, season, plants, cable })
+  // The central and northern courts share the same two material batches.
+  const sheets = yardRoofs()
+  const garageBatches = {
+    stone: new Batch(),
+    metal: new Batch(),
+    numbers: new Batch(),
+    boards: new Batch(),
+    cover(a, b, c, tint) {
+      roof.sheet(a, b, c)
+      sheets.cover(a, b, c, tint)
+    },
+  }
+  const transformer = data.buildings.find(([id]) => id === transformerId)
+  if (transformer) transformerHouse(transformer[1], { garageBatches, H, frame, rod, solid, scene, Batch, surface, apron })
+  westRoad({
+    garageBatches,
+    tops,
+    footway,
+    rocks(x, z, r) {
+      const q = new T.Quaternion().setFromAxisAngle(up, x + z)
+      rocks.push([
+        new T.Matrix4().compose(V(x, H(x, z) - r * 0.21, z), q, V(r, r * 0.83, r * 1.43)),
+        0x827d73,
+      ])
+    },
+    surface,
+    solid,
+    H,
+    season,
+    frame,
+    rod,
+    cable,
+    strip,
+    turnoff,
+    plants,
+    asphalt,
+    gravel,
+    roadLookup,
+    scene,
+    assets,
+    data,
+    Batch,
+  })
+  buildPlatform({ frame, H, scene, assets, apron, rod, cable, solid, plants, Batch, surface, season })
+  levelCrossing({ data, frame, H, rod, cable, solid, tops, apron, asphalt, roads, gravel, plants })
+  for (const [path, width] of yardTracks)
+    strip(width > 2 ? downhill : footway, path, width, 0.059, 0xb29c82, 3.48)
+  pioneerGreen({
+    data,
+    scene,
+    assets,
+    H,
+    frame,
+    solid,
+    tops,
+    rod,
+    cable,
+    plants,
+    strip,
+    footway,
+    asphalt,
+    roadLookup,
+  })
+  fountainCourt({ scene, frame, assets, solid, cable, asphalt, H, Batch, surface, season, plants })
+  const { floor: garageFloor, finish: finishGarages } = garageLane({
+    data,
+    H,
+    scene,
+    garageBatches,
+    frame,
+    rod,
+    apron,
+    strip,
+    gravel,
+    plants,
+    roadLookup,
+    surface,
+    assets,
+  })
+  const boardMap = allotments({
+    garageBatches,
+    fences: yardFences(data),
+    turnoff,
+    strip,
+    footway,
+    apron,
+    frame,
+    rod,
+    solid,
+    tops,
+    plants,
+    H,
+    gravel,
+    scene,
+    assets,
+    Batch,
+    surface,
+    roadLookup,
+    season,
+  })
+
+  const updateMarket = pyaterochka({
+    scene,
+    Batch,
+    surface,
+    frame,
+    rod,
+    gravel,
+    apron,
+    H,
+    asphalt,
+    tops,
+    strip,
+    solid,
+    cable,
+    plants,
+  })
+  churchApproach({ H, strip, roseRoad, rocks, scene, season, Batch })
+  wingGround({ H, strip, gravel, downhill, apron, plants, rod, frame, roadLookup, cable })
+  ascentGround({H,strip,gravel,downhill,apron,footway,plants,rod,frame,cable,roadLookup})
+  eastJunction({
+    garageBatches,
+    frame,
+    rod,
+    H,
+    strip,
+    apron,
+    gravel,
+    asphalt,
+    data,
+    plants,
+    cable,
+    solid,
+    roadLookup,
+  })
+  townEntrance({ frame, H, rod, solid, tops, scene, Batch, surface, plants, asphalt, apron, strip })
+  mastRoad({ frame, H, rod, tops, plants, asphalt, strip, gravel, garageBatches, brick: redWalls, cable })
+  const yard = new Batch()
+  stationYard({ garageBatches, frame, H, rod, cable, solid, tops, yard, plants })
+  finishGarages()
+  garageBatches.boards.finish(scene, boardMap, {}, true)
+  sheets.finish(scene, assets, season)
+  forestShoulders({ scene, H: shoreHeight, plants, roads: data.roads, Batch, assets, frame, rod, cable })
+  const flat = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }
+  for (let [batch, texture, brightness] of [
+    [asphalt, assets.asphalt_02, 1.45],
+    [stationRoad, assets.asphalt_02, 1.36],
+    [northRoad, assets.asphalt_02, 1.31],
+    [gravel, assets.gravel_road, 1.34],
+    [roseRoad, assets.gravel_road, 1],
+    [yard, assets.gravel_road, 1.03],
+    [forestLane, assets.gravel_road, 1.29],
+    [downhill, assets.gravel_road, 1.37],
+    [turnoff, assets.gravel_road, 1.16],
+    [footway, assets.gravel_road, 1.24],
+    [sandyPath, assets.gravel_road, 1.12],
+  ]) {
+    const mesh = batch.finish(scene, texture, flat)
+    mesh.material.defines = {
+      CITY_ASPHALT: batch === asphalt || batch === stationRoad ? 1 : 0,
+      STATION_ROAD: batch === stationRoad ? 1 : 0,
+      WOODROAD: batch === northRoad ? 1 : 0,
+      RED_GRAVEL: batch === roseRoad ? 1 : 0,
+      GRAVEL: batch === gravel ? 1 : 0,
+      YARD: batch === yard ? 1 : 0,
+      TRAIL:
+        batch === forestLane
+          ? 5
+          : batch === downhill
+            ? 1
+            : batch === turnoff
+              ? 2
+              : batch === footway
+                ? 3
+                : batch === sandyPath
+                  ? 4
+                  : 0,
+    }
+    const coverage = batch === yard ? driveMask(surface) : null
+    mesh.material.onBeforeCompile = (s) => {
+      courtWinter(s, season, assets)
+      if (coverage) s.uniforms.drive = { value: coverage }
+      s.uniforms.season = season
+      s.uniforms.factor = { value: brightness }
+      s.uniforms.aggregate = { value: assets.rocky_gravel }
+      s.fragmentShader =
+        (batch === forestLane ? forestNoise + '\n' : '') +
+        'uniform vec3 season; uniform float factor; uniform sampler2D aggregate; uniform sampler2D drive;\n' +
+        s.fragmentShader.replace('#include <map_fragment>', '').replace(
+          '#include <color_fragment>',
+          `
+        #include <color_fragment>
+        #if CITY_ASPHALT
+          // One surface across the intersecting strips, car parks and ramps.
+          // The metre-based projections continue across changes in road width.
+          vec2 p=courtXY;
+          float bed=texture2D(aggregate,p*.021).g-.266;
+          float dustBase=texture2D(aggregate,mat2(.101,.057,-.057,.101)*p).g-.266;
+          float grain=texture2D(aggregate,p*.51).g-.266;
+          float repair=smoothstep(-.045,.069,bed+.54*dustBase+.19*grain);
+          vec3 old=texture2D(map,mat2(.128,.037,-.037,.128)*p).rgb;
+          vec3 tarPatch=texture2D(map,mat2(.069,-.206,.206,.069)*p).rgb;
+          vec3 surf=mix(old,tarPatch,repair);
+          float sand=texture2D(map,p.yx*.572).g-.35;
+          surf*=clamp(.944+.116*repair+.23*bed+.153*grain+.44*sand,.62,1.39);
+        #else
+          vec3 surf=texture2D(map,vMapUv).rgb;
+        #endif
+        float worn=dot(surf,vec3(.8,1.3,.4));
+        diffuseColor.rgb*=worn*worn*factor;
+        #if YARD
+          vec2 m=(vMapUv*5.2+vec2(24.,5.))/vec2(56.,32.);
+          vec2 cover=texture2D(drive,m).rg;
+          float chip=texture2D(aggregate,vMapUv*4.).g;
+          float speck=texture2D(map,vMapUv*6.3).g;
+          float edge=cover.r+.55*(surf.r-.42)+.86*(chip-.36)+.47*(speck-.46);
+          if(edge<.51) discard;
+          float fade=smoothstep(.51,.93,edge);
+          diffuseColor.rgb*=mix(vec3(.35,.35,.2),vec3(.94,.93,.9),fade)
+            *(.77+.43*cover.g)*(.35+1.53*speck)*(.61+chip);
+        #endif
+        #if WOODROAD
+          vec2 uv=vMapUv;
+          float grit=texture2D(aggregate,uv*vec2(3.1,4.27)).g;
+          float stone=texture2D(aggregate,uv.yx*vec2(.82,1.05)).r;
+          float dust=texture2D(map,uv.yx*vec2(2.7,2.1)).g;
+          float coarse=texture2D(aggregate,uv*vec2(.77,.119)).r;
+          float wear=sin(uv.y*.604)+sin(uv.y*1.84+uv.x*.44);
+          float lateral=abs(uv.x-.5+.009*wear+.004*sin(uv.y*11.83));
+          float rim=lateral+.117*(grit-.26)+.07*(stone-.41)+.11*(dust-.35)+.013;
+          if(rim>.492)discard;
+          float berm=smoothstep(.314,.461,rim);
+          float groove=abs(abs(lateral-.206+.006*wear)-.108);
+          float tyre=1.-smoothstep(.014,.081,groove+.041*(grit-.23));
+          vec2 t=vec2(uv.x+.037*wear,uv.y*.793+uv.x*.142);
+          float patches=smoothstep(.344,.55,stone+.11*(grit-.3)+.036*wear);
+          float repair=texture2D(map,t).g;
+          float coat=mix(surf.g,repair,.24+patches*.63);
+          float wornMix=clamp(coat*coat*6.3,.066,1.3);
+          vec3 tar=vec3(.314,.303,.291)*wornMix*(.79+.58*dust)*(.94+.127*tyre);
+          tar*=.72+coarse*.62+.18*grit+.072*wear;
+          vec3 shoulder=vec3(.269,.215,.152)*(.57+.74*stone)*max(.34,3.74*grit);
+          diffuseColor.rgb=mix(tar,shoulder,berm)*(.93+.22*patches);
+          worn=mix(.84,1.06,dust);
+        #endif
+        #if STATION_ROAD
+          vec2 uv=vMapUv;
+          float edge=abs(uv.x-.5+.008*sin(uv.y*4.)+.012*sin(uv.y*1.8));
+          float chips=texture2D(aggregate,uv*vec2(3.74,4.5)).g;
+          float dust=texture2D(aggregate,uv.yx*.942).r;
+          float grit=texture2D(map,uv.yx*vec2(2.7,5.)).r;
+          float rim=edge+.14*(chips-.26)+.173*(dust-.41)+.155*(grit-.35)+.012;
+          if(rim>.499)discard;
+          float shoulder=smoothstep(.318,.471,rim);
+          float patches=smoothstep(.34,.55,dust+.08*chips);
+          vec3 asphalt=mix(diffuseColor.rgb,vec3(.268,.247,.223)*pow(max(.35,grit*2.81),1.15),.29+.29*patches);
+          diffuseColor.rgb=mix(asphalt,vec3(.298,.253,.207)*pow(max(.38,chips*3.52),1.31),shoulder);
+          diffuseColor.rgb*=(.89+.56*dust)*(.83+.59*grit);
+          float wet=smoothstep(.682,.75,dust+.19*grit+.034*sin(uv.y*33.));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.168,.149,.127),wet*.58);
+        #endif
+        #if RED_GRAVEL
+          ${grit}
+          if(courtXY.x> -95. && courtXY.y>221.){
+            diffuseColor.rgb=mix(vec3(.32,.236,.209),vec3(.459,.352,.324),clamp(.13+.35*wheel+.33*chip,0.,1.))*clamp(.37+.52*textureGain+.55*chip,.48,1.41);
+          }
+        #endif
+        #if GRAVEL
+          float offset=abs(vMapUv.x-.5+sin(vMapUv.y*5.)*.013);
+          float marks=1.-smoothstep(.028,.127,abs(offset-.253+surf.r*.03));
+          vec3 chips=texture2D(map,vMapUv*vec2(3.4,7.1)).rgb;
+          float chipsFine=texture2D(aggregate,courtXY*.91).g;
+          float dirts=texture2D(aggregate,courtXY*.137).r;
+          float fill=smoothstep(.27,.55,dirts+.18*marks);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.39,.325,.274)*(.52+1.53*chipsFine),.41*fill);
+          diffuseColor.rgb*=1.+(chipsFine-.277)*1.42;
+          float shoulder=smoothstep(.336,.517,offset+.095*(chips.r-.39));
+          diffuseColor.rgb*=(.81+.24*marks)*(.52+1.28*chips.g)*mix(vec3(1.),vec3(.66,.63,.54),shoulder);
+        #endif
+        #if TRAIL
+          // Vary the worn width with sand, stones and vegetation. On the
+          // turnoff the two wheel tracks separate past the first few metres.
+          vec2 uv=vMapUv;
+          float grain=texture2D(map,uv*vec2(5.2,6.4)).g;
+          float pieces=dot(texture2D(aggregate,uv*vec2(2.1,2.56)).rgb,vec3(.57,1.25,.65));
+          float sand=dot(texture2D(map,uv*.77).rgb,vec3(.52,1.48,.56));
+          float x=abs(uv.x-.5+.018*sin(uv.y*2.1)+.022*sin(uv.y*4.28)+.073*(surf.r-.4));
+          float rim=x+.122*(grain-.42)+.064*(pieces-1.)+.043*(sand-1.);
+          float marks=1.-smoothstep(.024,.14,abs(x-.193));
+          #if TRAIL==2
+            float split=smoothstep(.0,.74,uv.y);
+            float roots=abs(x-.214)+.128*(grain-.43)+.067*(pieces-1.)+.065*(sand-.96);
+            rim=mix(rim,.32+roots,split);
+          #endif
+          #if TRAIL==3
+            float stones=texture2D(aggregate,uv*vec2(1.75,1.91)).g;
+            float grit=texture2D(aggregate,uv*vec2(4.72,5.77)).r;
+            // Blend the coarser railway ballast out along the trail.
+            float railway=1.-smoothstep(8.,20.,distance(courtXY,vec2(${shopLocal(273.8, -104.15).join(',')})));
+            rim+=railway*(.158*(stones-.28)+.11*(grit-.32));
+            diffuseColor.rgb*=mix(1.,clamp(.38+stones*1.46+grit*.74,.41,1.54),railway);
+            vec2 delta=vec2(1184.7,60.9)+mat2(.93356,.35843,-.35843,.93356)*courtXY-vec2(278.8,-105.2);
+            vec2 bridge=mat2(-.97865,-.20552,.20552,-.97865)*delta;
+            float occlusion=(1.-smoothstep(.51,1.24,abs(bridge.y)))*smoothstep(-.41,.16,bridge.x)*(1.-smoothstep(10.03,10.62,bridge.x));
+            diffuseColor.rgb*=1.-.78*occlusion;
+          #endif
+          #if TRAIL==4
+            rim+=.66*smoothstep(4.5,7.3,uv.y)+.081*pieces-.04;
+          #endif
+          #if TRAIL==1 || TRAIL==2
+            // The pale compacted wheel lanes merge into loose gravel.
+            float grit=texture2D(aggregate,uv.yx*vec2(1.21,1.05)).g;
+            float flecks=texture2D(aggregate,uv*vec2(5.6,7.8)).b;
+            float dust=texture2D(map,uv.yx*vec2(.49,.51)).r;
+            rim+=.24*(grit-.29)+.25*(flecks-.27)+.19*(dust-.35)+.032;
+            float lane=1.-smoothstep(.026,.124,abs(x-.183+.016*sin(uv.y*2.76))+.072*(grit-.26));
+            float pebbles=pow(clamp(1.12*grit+1.79*flecks+.23,.34,1.57),1.59);
+            float wash=texture2D(aggregate,uv*vec2(.83,.49)).r;
+            lane*=smoothstep(.15,.43,wash+.06*sin(uv.y*.734));
+            diffuseColor.rgb*=mix(vec3(1.01,.975,.931),vec3(1.055,1.06,1.065),lane)
+              *mix(pebbles,1.,.26+.45*lane)*(.645+dust*1.11);
+            float crystals=texture2D(aggregate,courtXY*1.23).g;
+            diffuseColor.rgb*=mix(vec3(.932,.949,.995),vec3(1.08,1.02,.975),lane)
+              *clamp(.64+1.32*crystals,.59,1.54);
+            marks*=.46+.29*lane;
+          #endif
+          #if TRAIL==5
+            vec2 soilUV=courtXY;
+            float stone=texture2D(aggregate,soilUV*.34).g;
+            float grit=texture2D(aggregate,soilUV*1.37).g;
+            float moss=fbm(soilUV*1.19);
+            float n=fbm(soilUV*6.);
+            float rut=abs(x-.201+.016*sin(uv.y*3.4))+.112*(grit-.26)+.183*(n-.45)+.12*(moss-.46);
+            float gritPatch=smoothstep(.46,.69,fbm(soilUV*.347)+.64*(grit-.28));
+            float grass=smoothstep(.102,.181,rut+.049*sin(uv.y*1.654)+.029*sin(uv.y*4.1));
+            vec3 soil=mix(vec3(.096,.067,.042),vec3(.326,.231,.152),smoothstep(.32,.72,moss+.36*(stone-.27)));
+            soil*=clamp(-.19+1.96*stone+2.21*grit+1.37*(n-.52),.32,1.91);
+            float debris=smoothstep(.53,.71,stone+.27*moss+.48*(grit-.32));
+            soil=mix(soil,vec3(.503,.439,.391),max(debris,.53*gritPatch));
+            soil*=.74+.78*noise(soilUV*26.4)+.27*gritPatch;
+            vec3 herbs=mix(vec3(.032,.049,.012),vec3(.116,.144,.029),smoothstep(.34,.69,n+.31*(moss-.49)));
+            herbs*=clamp(.16+1.83*n+1.14*(grit-.28),.29,1.56);
+            herbs*=.58+.98*noise(soilUV*31.2);
+            grass*=1.-.47*gritPatch;
+            diffuseColor.rgb=mix(soil*vec3(1.67,1.78,1.81),herbs*1.24,grass);
+            rim+=.131*(n-.46)+.078*stone-.024;
+          #endif
+          if (rim>.422)discard;
+          float margin=smoothstep(.267,.456,rim);
+          float chips=mix(1.,clamp(pieces*pieces,.44,1.86),.24+margin*.4);
+          #if TRAIL==5
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.059,.075,.024)*(.49+1.71*n),margin);
+          #else
+          diffuseColor.rgb*=mix(vec3(1.04,.936,.845),vec3(.54,.51,.381),margin);
+          diffuseColor.rgb*=(.87+.14*marks)*(.49+grain*1.42)*chips*(.68+.36*sand);
+          #endif
+          #if TRAIL==1
+            // Feather the lane into the compressed aggregate at Solnishko.
+            float joinYard = (1.-smoothstep(2.3,3.,abs(courtXY.x-23.7))) *
+              smoothstep(-16.,-5.,courtXY.y)*(1.-smoothstep(-1.,1.,courtXY.y));
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.207,.185,.162)*(.41+grain*1.54)*chips,joinYard*.78);
+          #endif
+        #endif
+        if(season.z>.5){
+          float prints=texture2D(aggregate,vMapUv*vec2(4.71,6.21)).r;
+          float sand=texture2D(aggregate,vMapUv*.922).b;
+          float track=1.-smoothstep(.03,.115,abs(abs(vMapUv.x-.5)-.217+.18*(prints-.35)));
+          float snow=smoothstep(.251,.482,prints*.578+surf.g*.328+sand*.273-track*.068);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.895,.926,.975)*(.56+.465*worn),.26+.701*snow);
+          #if TRAIL==3
+            vec2 foot=vec2(1184.7,60.9)+mat2(.93356,.35843,-.35843,.93356)*courtXY;
+            if(distance(foot,vec2(273.8,-104.15))<26.){
+              float bank=smoothstep(.19,.49,abs(vMapUv.x-.5)+.15*(prints-.43));
+              vec3 tread=vec3(.79,.83,.88)*(.57+prints*.38+sand*.29);
+              diffuseColor.rgb=mix(diffuseColor.rgb,tread,.43+.47*bank);
+            }
+          #endif
+          #if WOODROAD || STATION_ROAD
+            // Packed snow is nearly continuous between the lake and the junction.
+            float lines=abs(abs(vMapUv.x-.5)-.186+.012*sin(vMapUv.y*1.7));
+            float polished=1.-smoothstep(.011,.08,lines+.021*(prints-.39));
+            vec3 packedSnow=vec3(.685,.734,.798)*(.89+.24*worn+.13*prints-.126*polished);
+            float packedWeight=.61;
+            #if WOODROAD
+              // Overlapping tyres polish broad bands in the packed snow.
+              // Fine ruts wind independently inside the older passes.
+              float wander=.007*sin(1.7*uv.y)+.008*sin(.53*uv.y);
+              float wheels=abs(uv.x-.5+wander+.008*(prints-.38));
+              float lane=min(abs(wheels-.124),abs(wheels-.341));
+              float ruts=min(lane,min(abs(wheels-.206-.015*sin(uv.y)),abs(wheels-.39)));
+              float cut=1.-smoothstep(.001,.014,ruts);
+              float polish=1.-smoothstep(.023,.109,lane);
+              float gritLine=texture2D(aggregate,uv*vec2(10.,1.18)).r;
+              float streak=texture2D(map,uv*vec2(8.,.27)).g;
+              float roughBank=smoothstep(.379,.453,wheels+.16*(prints-.35));
+              vec3 slush=vec3(.71,.72,.74)*(.59+gritLine*.94);
+              float gritRim=smoothstep(.464,.528,gritLine*.58+prints*.52+.034*wear+.034*roughBank);
+              float scratches=texture2D(aggregate,uv*vec2(5.8,.32)).r;
+              float pitted=smoothstep(.421,.541,gritLine*.56+prints*.56+.013*wear);
+              float sideRut=1.-smoothstep(.001,.036,abs(wheels-.343)+.007*wear);
+              packedSnow*=vec3(.99,.95,.893)*(.84+.39*scratches-.24*pitted-.13*sideRut);
+              slush*=1.-.78*gritRim;
+              packedSnow*=.94+.25*streak-.235*polish-.154*cut*(.41+prints*1.26);
+              packedSnow=mix(packedSnow,slush,.83*roughBank);
+              packedWeight=.78;
+            #endif
+            #if STATION_ROAD
+              // courtXY is a rotation about the centre of the market courtyard.
+              vec2 town=vec2(1184.7,60.9)+mat2(.93356,.35843,-.35843,.93356)*courtXY;
+              packedWeight*=1.-smoothstep(57.,86.,length(town-vec2(-202.,-319.)));
+              // Parallel tyre grooves in the compacted strip. Offset the
+              // passes just enough that the edges break up along the road.
+              float tyre=abs(uv.x-.50+.009*sin(2.1*uv.y)+.014*(dust-.36));
+              float groove=1.-smoothstep(.003,.018,min(abs(tyre-.159),abs(tyre-.201)));
+              float tread=.67+.33*sin(uv.y*149.+3.*sin(tyre*133.));
+              packedSnow*=1.-.054*polished-.127*groove*tread-.082*shoulder*(.4+chips);
+              packedWeight*=1.21;
+            #endif
+            diffuseColor.rgb=mix(diffuseColor.rgb,packedSnow,packedWeight);
+          #endif
+        }
+      `,
+        )
+      if (batch === downhill || batch === turnoff)
+        pondGravel(s, assets, batch === downhill ? 'through' : 'branch')
+    }
+  }
+  const verges = roads.finish(
+    scene,
+    surface(256, 256, (c, w, h) => {
+      c.fillStyle = '#fcfbf8'
+      c.fillRect(0, 0, w, h)
+      grain(c, w, h, 20000, 0.12)
+    }),
+    flat,
+  )
+  verges.material.onBeforeCompile = (s) => {
+    courtWinter(s, season, assets)
+    s.uniforms.season = season
+    s.fragmentShader =
+      'uniform vec3 season;\n' +
+      s.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+      #include <color_fragment>
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.844,.897,.96)*texture2D(map,vMapUv*2.3).r,season.z*.844);
+    `,
+      )
+  }
+  tracks.finish(
+    scene,
+    surface(256, 256, (c, w, h) => {
+      c.fillStyle = '#938979'
+      c.fillRect(0, 0, w, h)
+      grain(c, w, h, 24000, 0.29)
+      for (let y = 0; y < 256; y += 32) {
+        c.fillStyle = '#514238'
+        c.fillRect(46, y, 164, 14)
+      }
+      for (let x of [80, 176]) {
+        c.fillStyle = '#47392d'
+        c.fillRect(x - 7, 0, 14, h)
+        c.fillStyle = '#bbb4a4'
+        c.fillRect(x - 4, 0, 7, h)
+      }
+    }),
+    flat,
+  )
+  paint.finish(
+    scene,
+    surface(8, 64, (c) => {
+      c.fillStyle = '#fffde4'
+      c.fillRect(0, 0, 8, 28)
+    }),
+    { ...flat, alphaTest: 0.45 },
+  )
+  const route = new Batch(),
+    narrow = new Batch()
+  // The path crosses two narrow embankments and the stepped deck
+  // between the 4 m terrain samples. Trace both overlays at this finer
+  // spacing so they remain above the walking surface on either slope.
+  const guide = [data.route[0]]
+  for (const b of data.route.slice(1)) {
+    const a = guide.at(-1)
+    if (a[0] > 243 && a[0] < 305 && a[1] > -145 && a[1] < -85) {
+      const n = Math.ceil(dist(a, b) / 0.34)
+      for (let j = 1; j < n; j++) guide.push(mix(a, b, j / n))
+    }
+    guide.push(b)
+  }
+  strip(route, guide, 2.15, 0.37, 0xffb429, 10, 0, 2)
+  function liftRoute(batch) {
+    for (let i = 0; i < batch.vertices.length; i += 3) {
+      const x = batch.vertices[i],
+        z = batch.vertices[i + 2]
+      if (x > 243 && x < 305 && z > -145 && z < -85) batch.vertices[i + 1] += works.level(x, z) - H(x, z)
+    }
+  }
+  liftRoute(route)
+  const trail = route.finish(scene, null, { ...flat, emissive: 0xd6650b })
+  strip(narrow, guide, 0.34, 0.26, 0xffc662, 10, 0, 1.4)
+  liftRoute(narrow)
+  const thread = narrow.finish(scene, null, {
+    ...flat,
+    emissive: 0x733c00,
+    transparent: true,
+    opacity: 0.73,
+    depthWrite: false,
+  })
+  trail.visible = thread.visible = false
+
+  // Transmission corridors, lattice pylons and the Kuznechnaya yard.
+  const steel = 0x747875
+  function tower(x, z, y, ang, rise) {
+    const { box, local } = frame(x, y, z, ang)
+    const radius = Math.hypot(x - 175.6, z + 183.7) < 0.3 ? 1.76 : 2.6
+    const taper = (radius - 0.6) / (23 + rise)
+    for (let s of [-1, 1])
+      for (let k of [-1, 1]) {
+        const corner = (i, j) => local(i * (radius - j * taper), j, s * (radius - j * taper))
+        rod(corner(k, rise ? -0.58 : 0), corner(k, 23 + rise), 0.145, steel)
+        for (let a = 0; a < 20 + rise; a += 4) {
+          rod(corner(k, a), corner(-k, a + 4), 0.066, steel)
+          rod(
+            corner(k, a),
+            local(k * (radius - (a + 4) * taper), a + 4, -s * (radius - (a + 4) * taper)),
+            0.066,
+            steel,
+          )
+        }
+        rod(local(0, 23 + rise, 0), local(0, 19 + rise, 5 * s), 0.105, steel)
+        rod(local(0, 18 + rise, 0), local(0, 14 + rise, 5 * s), 0.105, steel)
+      }
+    for (let y of [14 + rise, 19 + rise]) {
+      box(0, y, 0, 0.36, 0.35, 10.6, steel)
+      for (let s of [-1, 1]) box(0, y - 0.65, s * 4.9, 0.38, 1.28, 0.38, 0x41483c)
+    }
+  }
+  for (const [line, high] of data.lines) {
+    let prev
+    for (let i = 0; i < line.length; i++) {
+      const [x, z] = line[i],
+        a = line[i - 1] || line[i],
+        b = line[i + 1] || line[i]
+      const angle = atan2(b[1] - a[1], b[0] - a[0]),
+        y = H(x, z)
+      const localPins = high && valleyTower({ x, z, angle, H, frame, rod })
+      // The long span across the lake clears the sand ridge from the
+      // footbridge. Estimate three extra lattice bays on its two supports.
+      const rise = (x === 58 && z === -610) || (x === 284 && z === -288.8) ? 12 : 0
+      if (high && !localPins) tower(x, z, y, angle, rise)
+      if (!high) {
+        block(x, y + 4, z, 0.24, 8.8, 0.24, 0x7a6755)
+        block(x, y + 8, z, 0.18, 0.18, 2.7, 0x494d44, angle)
+      }
+      const { local } = frame(x, y, z, angle)
+      const pins =
+        localPins ||
+        (high
+          ? [local(0, 17.8 + rise, -4.9), local(0, 17.8 + rise, 4.9), local(0, 12.9 + rise, -4.9), local(0, 12.9 + rise, 4.9)]
+          : [local(0, 8, -1), local(0, 8, 1)])
+      if (prev)
+        pins.forEach((p, j) => {
+          let start = prev[j],
+            v = start
+          for (let a = 1; a <= 10; a++) {
+            let t = a / 10,
+              q = start.clone().lerp(p, t)
+            q.y -= 4 * t * (1 - t) * Math.min(6, start.distanceTo(p) * 0.024)
+            cable(v, q, rise && start.z < -520 ? 0xb7bab6 : undefined)
+            v = q
+          }
+        })
+      prev = pins
+    }
+  }
+  // Road details and granite ledges.
+  for (const [line, w] of data.roads) {
+    if (w < 5) continue
+    let carry = 13
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1],
+        b = line[i],
+        len = dist(a, b),
+        ang = atan2(b[1] - a[1], b[0] - a[0])
+      while (carry < len) {
+        let [x, z] = mix(a, b, carry / len)
+        if (
+          x > 0 &&
+          x < 1610 &&
+          z > -500 &&
+          z < 1230 &&
+          !(x > 196 && x < 285 && z > 167 && z < 410) &&
+          !(x > 1294 && x < 1353 && z > -21 && z < 41) &&
+          !(x > 1482 && x < 1610 && z < -52 && z > -100) &&
+          !(x > 1270 && x < 1338 && z > -116 && z < -89) &&
+          !onForecourt(x, z) &&
+          !inLakeBend(x, z) &&
+          Math.hypot(x - 594, z - 823) > 47
+        ) {
+          const { box, local } = frame(x, H(x, z), z, ang)
+          const off = w / 2 + 1.2
+          box(0, 3.5, off, 0.19, 8, 0.19, 0x85867c)
+          rod(local(0, 7.4, off), local(0, 8, off - 2.1), 0.075, steel)
+          box(0, 8, off - 2.2, 0.39, 0.22, 0.9, 0x464846)
+        }
+        carry += 39
+      }
+      carry -= len
+    }
+  }
+  // Retain the town's seeded details after replacing the polygon-edge rocks.
+  for (const [k, path] of data.areas)
+    if (k === 4) for (let i = 0; i < Math.ceil(path.length / 4) * 5; i++) rand()
+  for (const [h, shore] of data.lakes) {
+    if (
+      !shore.some(
+        ([x, z]) =>
+          (x > 1100 && x < 1350 && z > 440 && z < 650) || (x < -700 && x > -950 && z < -1500 && z > -1560),
+      )
+    )
+      continue
+    for (let i = 0; i < shore.length; i++) {
+      const a = shore[i],
+        b = shore[(i + 1) % shore.length]
+      for (let j = 0; j < dist(a, b); j += 1.8 + rand() * 3) {
+        const [x, z] = mix(a, b, j / dist(a, b))
+        if (z < -1500 || rand() < 0.44) continue
+        // Keep the small open outlet clear without changing the seed downstream.
+        const r = 0.56 + rand() * 1.7
+        const turn = rand() * 6, tint = pick([0x938e80, 0x827f77, 0xa0958c])
+        if (Math.hypot(x + 691, z + 1442.4) < 2.6) continue
+        rocks.push([
+          new T.Matrix4().compose(
+            V(x, h - 0.12, z),
+            rotation.setFromAxisAngle(up, turn),
+            V(r, r * 0.48, r * 0.78),
+          ),
+          tint,
+        ])
+      }
+    }
+  }
+  // Preserve the procedural seed after retiring the old ring of fourteen rocks.
+  for (let k = 0; k < 14; k++) rand()
+  const wind = stonemason({ scene, frame, H, rod, assets, season, plants, solid, Batch, apron, surface })
+  avenue({ roads: data.roads, lookup: roadLookup, H, plants, rod, frame, solid })
+  crossingDetails({ solid, paths: works.paths, handrails: works.handrails, frame, rod, cable, H, tops, season, assets, scene, Batch })
+  const residentialHeight = residences({
+    redWalls,
+    season,
+    data,
+    scene,
+    H,
+    frame,
+    rod,
+    solid,
+    tops,
+    apron,
+    Batch,
+    surface,
+    assets,
+  })
+  finishBrickwork(redWalls, scene, surface, assets)
+  const concrete = assets.concrete_wall_004
+  stationBuilding({ frame, scene, H, assets, rod, cable, apron: new Batch(), season, plants,surface })
+  const plaza = apron.finish(scene, concrete, flat)
+  plaza.material.onBeforeCompile = (s) => {
+    courtWinter(s, season, assets)
+    s.uniforms.season = season
+    s.fragmentShader =
+      'uniform vec3 season;\n' +
+      s.fragmentShader.replace('#include <map_fragment>', '').replace(
+        '#include <color_fragment>',
+        `
+      #include <color_fragment>
+      vec3 stone=texture2D(map,vMapUv).rgb;
+      vec2 joint=abs(fract(vMapUv*2.0)-.5);
+      float grooves=smoothstep(.494,.5,max(joint.x,joint.y));
+      float grain=dot(stone,vec3(.35,.55,.1));
+      float dust=dot(texture2D(map,vMapUv*4.).rgb,vec3(.35,.55,.1));
+      diffuseColor.rgb*=vec3(.98,.99,1.04)*(.17+grain*.89+dust*.31)*mix(1.,.65,grooves);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.91,.943,.982)*(.64+.67*dust),season.z*.82);
+    `,
+      )
+  }
+  const markings = new Batch()
+  streetDetails({
+    scene,
+    H,
+    frame,
+    rod,
+    cable,
+    surface,
+    roads: data.roads,
+    roadLookup,
+    solid: markings,
+    tops,
+  })
+  markings.finish(scene, null, flat)
+  parish({ scene, frame, rod, cable, tops, H, assets, season, Batch, overcast, plants, roadLookup })
+  solid.finish(scene, null, {}, true)
+  walls.finish(scene, facade(assets.concrete_wall_004.image), {}, true)
+  const roofs = tops.finish(scene, null, {}, true)
+  roofs.material.onBeforeCompile = (s) => {
+    s.uniforms.season = season
+    s.fragmentShader =
+      'uniform vec3 season;\n' +
+      s.fragmentShader.replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.77,.79),season.z*.93);',
+      )
+  }
+  instances(new T.BoxGeometry(), boxes)
+  instances(new T.CylinderGeometry(1, 1, 1, 6), rods)
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(cables, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(cableColors, 3))
+  scene.add(
+    new T.LineSegments(g, new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.58 })),
+  )
+  const stairHeight = (x, z, ground) =>
+    centralFloor(
+      x,
+      z,
+      creekFloor(
+        x,
+        z,
+        garageFloor(
+          x,
+          z,
+          courtFloor(
+            x,
+            z,
+            hillside.height(x, z, residentialHeight(x, z, shore ? shore.height(x, z, ground) : ground)),
+          ),
+        ),
+      ),
+    )
+  return {
+    trail,
+    thread,
+    wind,
+    beachNet,
+    dandelions,
+    updateMarket,
+    updateSunShop,
+    rocks,
+    roof,
+    stairHeight: (x, z, h) => churchFloor(x, z, localFloor(x, z, stairHeight(x, z, h))),
+  }
+}

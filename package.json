@@ -1,0 +1,22 @@
+{
+  "name": "kuznechnoe",
+  "private": true,
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --base=./",
+    "preview": "vite preview",
+    "friends": "npm run build && node tools/friends.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/onest": "^5.3.2",
+    "lucide": "^1.94.0",
+    "peerjs": "1.5.5",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}

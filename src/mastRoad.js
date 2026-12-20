@@ -1,0 +1,258 @@
+import { Color } from 'three'
+import { paving } from './paving.js'
+import { radioMast } from './radioMast.js'
+import { roadsidePine } from './novostroyekWing.js'
+import {
+  blueStop,
+  platform,
+  platformLift,
+  layBy,
+  brickHouse,
+  brickPath,
+  workshop,
+  stacks,
+  lights,
+  yardEntry,
+  vergePines,
+  vergeTrees,
+} from './mastPlan.js'
+
+function outbound({ frame, rod, H, tops, asphalt }) {
+  const pave = (batch, points, lift, tint) =>
+    paving(
+      batch,
+      points.map(([x, z]) => [x, z, x / 5, z / 5]),
+      lift,
+      new Color(tint),
+      H,
+    )
+  pave(asphalt, layBy, 0.087, 0x85817d)
+  pave(asphalt, platform.ring, platformLift, 0x847974)
+  // Alternating painted stones around the shallow pull-in.
+  for (const side of [-1, 0, 1]) {
+    const n = side ? 5 : 14
+    for (let i = 0; i < n; i++) {
+      const [x, z] = platform.point(side ? side * 6.332 : (i - 6.5) * 0.907, side ? (i - 2) * 0.889 : 2.225)
+      frame(x, H(x, z), z, platform.a).box(
+        0,
+        0.055,
+        0,
+        side ? 0.13 : 0.902,
+        0.266,
+        side ? 0.882 : 0.142,
+        (i + (side < 0 ? 1 : 0)) % 2 ? 0x4b4741 : 0xe5e3d8,
+      )
+    }
+  }
+  const { x, z, a } = blueStop
+  const { box: b, local: p } = frame(x, H(x, z) + platformLift, z, a)
+  const blue = 0x416f8c,
+    steel = 0x345365,
+    light = 0x5587a4
+  for (const s of [-1, 1]) {
+    for (const v of [-0.935, 0.93]) b(s * 2.585, 1.135, v, 0.084, 2.563, 0.081, steel)
+    b(s * 2.597, 0.995, 0, 0.043, 1.697, 1.881, blue)
+    for (let i = -8; i <= 8; i++) b(s * 2.597, 0.996, i * 0.109, 0.077, 1.696, 0.052, light)
+    for (const y of [0.142, 1.859, 2.36]) b(s * 2.59, y, 0, 0.079, 0.067, 1.956, steel)
+    b(s * 2.641, 1.294, 0.231, 0.023, 0.213, 0.17, 0xc6c3af)
+    b(s * 2.641, 1.068, 0.167, 0.023, 0.157, 0.113, 0xd7d0b5)
+  }
+  for (const u of [-1.29, 0, 1.29]) b(u, 1.176, -0.934, 0.06, 2.382, 0.071, steel)
+  for (const y of [0.142, 1.852, 2.353]) b(0, y, -0.934, 5.241, 0.067, 0.071, steel)
+  b(0, 0.99, -0.936, 5.21, 1.698, 0.041, blue)
+  for (let i = -23; i <= 23; i++) b(i * 0.109, 0.99, -0.936, 0.052, 1.698, 0.079, light)
+  for (const u of [-2.23, -0.747, 0.747, 2.23]) {
+    b(u, 0.252, -0.495, 0.064, 0.517, 0.063, steel)
+    b(u, 0.443, -0.586, 0.063, 0.063, 0.651, steel)
+  }
+  for (let j = 0; j < 3; j++) b(0, 0.505, -0.679 + j * 0.151, 4.89, 0.06, 0.143, 0x49616b)
+  b(0, 2.427, 0.154, 5.94, 0.218, 2.61, blue)
+  for (const v of [-1.148, 1.456])
+    for (let j = -28; j <= 28; j++) b(0.104 * j, 2.424, v, 0.05, 0.213, 0.022, light)
+  tops.face(
+    [p(-2.979, 2.54, -1.16), p(2.979, 2.54, -1.16), p(2.979, 2.54, 1.47), p(-2.979, 2.54, 1.47)],
+    0x6c8b9b,
+  )
+  // Raised marker above the near end of the roof, facing along the road.
+  const sign = frame(...p(1.986, 2.54, 0.4), a - Math.PI / 2)
+  rod(sign.local(0, -0.02, 0), sign.local(0, 0.965, 0), 0.036, steel)
+  sign.box(0, 0.677, 0, 0.604, 0.834, 0.062, 0x8b9ea5)
+  for (const k of [-1, 1]) {
+    const face = (x, y, w, h, c, t = 0.044) => sign.box(x, y, k * t, w, h, 0.009, c)
+    face(0, 0.726, 0.527, 0.57, 0xe1dfcf)
+    face(0, 0.711, 0.422, 0.218, 0x514e46, 0.053)
+    for (const u of [-0.145, -0.048, 0.049, 0.146]) face(u, 0.747, 0.074, 0.094, 0xb7c6c6, 0.06)
+    for (const u of [-0.133, 0.133]) face(u, 0.593, 0.067, 0.07, 0x393632, 0.06)
+  }
+}
+
+function buildings({ H, frame, rod, brick, tops, garageBatches, strip, gravel }) {
+  const masonry = (f, height, batch, color) => {
+    const { x, z, w, d, a } = f
+    const { box, local } = frame(x, H(...f.point(0, d / 2)), z, a)
+    const corners = [
+      [-w / 2, -d / 2],
+      [w / 2, -d / 2],
+      [w / 2, d / 2],
+      [-w / 2, d / 2],
+    ]
+    for (let i = 0; i < 4; i++) {
+      const [u, v] = corners[i],
+        [s, t] = corners[(i + 1) % 4]
+      const width = (i % 2 ? d : w) / 4.16,
+        rise = (height + 1.47) / 3.08
+      batch.face([local(u, -1.47, v), local(s, -1.47, t), local(s, height, t), local(u, height, v)], color, [
+        0,
+        0,
+        width,
+        0,
+        width,
+        rise,
+        0,
+        rise,
+      ])
+    }
+    box(0, height - 0.055, 0, w + 0.16, 0.164, d + 0.16, 0x4d453e)
+    box(0, -0.633, 0, w + 0.07, 1.728, d + 0.07, 0x766f62)
+    tops.face(
+      corners.map(([u, v]) => local(u * 1.027, height + 0.031, v * 1.027)),
+      0x504b45,
+    )
+    return { b: box, p: local }
+  }
+  const { b, p } = masonry(brickHouse, 4.14, brick, 0xf0d8cd)
+  strip(gravel, brickPath, 1.07, 0.041, 0x9c8d79, 3.18)
+  const v = brickHouse.d / 2
+  b(0, 1.171, v + 0.04, 1.328, 2.28, 0.139, 0x4e423a)
+  b(0, 1.113, v + 0.121, 1.12, 2.09, 0.038, 0x72584a)
+  b(-0.388, 1.141, v + 0.172, 0.055, 0.213, 0.084, 0x322d28)
+  b(0, 2.367, v + 0.083, 1.62, 0.154, 0.29, 0xb19e88)
+  b(0, 0.057, v + 0.37, 1.561, 0.207, 0.691, 0x8a8275)
+  for (const k of [-1, 1]) {
+    b(k * 3.231, 3.07, -0.227, 0.088, 0.116, 2.731, 0xb1a290)
+    b(0, 3.955, k * v, 6.512, 0.076, 0.108, 0x744635)
+  }
+  // Capped zinc vents against the skyline.
+  for (const [u, w, h, r] of [
+    [-1.94, -0.91, 0.62, 0.257],
+    [-1.33, 0.03, 0.492, 0.198],
+    [1.94, -1.766, 1.092, 0.086],
+  ]) {
+    rod(p(u, 4.12, w), p(u, 4.14 + h, w), r, 0xa09d96)
+    rod(p(u, 4.121 + h, w), p(u, 4.158 + h, w), r + 0.053, 0x585855)
+    rod(p(u, 4.166 + h, w), p(u, 4.212 + h, w), r + 0.072, 0x9b9e99)
+  }
+  const { b: box } = masonry(workshop, 3.253, garageBatches.stone, 0xc6bcb1)
+  const front = workshop.d / 2
+  for (const u of [-3.46, 0.07, 3.5]) {
+    box(u, 1.292, front + 0.02, 3.04, 2.716, 0.129, 0x4c433d)
+    for (const k of [-1, 1]) {
+      box(u + k * 0.722, 1.264, front + 0.103, 1.413, 2.59, 0.069, u > 1 ? 0x63605a : 0x735951)
+      box(u + k * 0.084, 1.17, front + 0.158, 0.081, 0.17, 0.059, 0x362d2a)
+    }
+    box(u, 2.699, front + 0.09, 3.22, 0.116, 0.234, 0x887e70)
+  }
+  box(2.42, 3.556, -1.756, 2.657, 1.17, 2.51, 0x857769)
+  box(2.42, 4.197, -1.756, 2.91, 0.164, 2.78, 0x51473f)
+  strip(gravel, yardEntry, 5.43, 0.044, 0xa99e8a, 5)
+  strip(
+    gravel,
+    [
+      [1608, -67.88],
+      [1619, -67.4],
+      [1629.86, -69.5],
+    ],
+    4.55,
+    0.051,
+    0x928775,
+    4,
+  )
+  for (const [i, f] of stacks.entries()) {
+    const at = frame(f.x, H(f.x, f.z)-.11, f.z, f.a).box
+    at(0, -0.427, 0, f.w + 0.012, 0.88, f.d + 0.018, 0x8a8176)
+    for (let j = 0; j < 5 - i * 2; j++) {
+      for (const k of [-1, 1]) at(k * f.w * 0.357, 0.017 + j * 0.244, 0, 0.11, 0.132, f.d * 0.941, 0x53443a)
+      at(
+        Math.sin(3.8 * j) * 0.121,
+        0.156 + j * 0.244,
+        0,
+        f.w,
+        0.167,
+        f.d,
+        j % 2 ? 0x97918a : 0xb0aba3,
+        0.033 * Math.sin(j),
+      )
+    }
+  }
+}
+
+function roadside({ H, frame, rod, cable, plants }) {
+  let previous
+  for (const [i, [x, z]] of lights.entries()) {
+    const { local: p, box } = frame(x, H(x, z), z, 0.193)
+    const tip = p(i ? 0 : -1.12, 7.17, 0)
+    rod(p(0, -0.28, 0), tip, 0.131, 0x8a8276)
+    box(i ? 0 : -1.04, 6.705, 0, 0.116, 0.113, 1.35, 0x534c43)
+    for (const k of [-1, 1]) {
+      const end = p(i ? 0 : -1.04, 6.99, k * 0.58)
+      rod(p(i ? 0 : -1.04, 6.703, k * 0.58), end, 0.045, 0x423934)
+      if (previous) {
+        const start = previous(0, 6.99, k * 0.58)
+        let old = start
+        for (let j = 1; j <= 7; j++) {
+          const point = start.clone().lerp(end, j / 7)
+          point.y -= 0.24 * Math.sin((Math.PI * j) / 7)
+          cable(old, point, 0x443e3a)
+          old = point
+        }
+      }
+    }
+    if (!i) {
+      rod(tip, p(-1.58, 8.08, 0.04), 0.041, 0x524d42)
+      rod(p(-1.58, 8.08, 0.04), p(-1.86, 8.41, 0.08), 0.073, 0x696863)
+    }
+    previous = (u, y, v) => p(i ? u : u - 1.04, y, v)
+  }
+  plants.trees.push(...vergeTrees)
+  for (const [x, z, h] of vergePines) roadsidePine({ H, frame, rod, plants }, x, z, h, x)
+  // Interrupted belts of low scrub leave the door and the north drive open.
+  for (const [cx, cz, w, d, h] of [
+    [1591, -45.33, 8.5, 1.41, 1.62],
+    [1599.81, -43.25, 6.3, 2.1, 2.8],
+    [1602.1, -48.22, 4.22, 2.75, 1.1],
+    [1610.67, -49.14, 4.5, 1.86, 1.29],
+    [1626.78, -46.06, 12.46, 3.18, 1.83],
+    [1650.42, -48.14, 28.73, 3.1, 1.52],
+    [1611.22, -65.64, 5.31, 1.43, 0.86],
+    [1648.4, -67.26, 20.67, 4.72, 1.65],
+    [1752.54, -22.75, 4.37, 7.71, 2.15],
+    [1774.8, -14.25, 3.18, 11.72, 1.7],
+  ]) {
+    for (let j = 0; j < w * d * 1.53; j++) {
+      const x = cx + 0.48 * w * Math.sin(j * 37.344),
+        z = cz + 0.5 * d * Math.cos(j * 7.815)
+      plants.shrubs.push(
+        x,
+        H(x, z) - 0.09,
+        z,
+        h * (0.817 + 0.387 * Math.sin(j * 1.07)),
+        4 + (j % 4),
+        0.455,
+        0.317,
+        0.53,
+      )
+    }
+  }
+  for (let i = 0; i < 650; i++) {
+    const x = 1593 + 48 * (0.5 + 0.5 * Math.sin(i * 77.166)),
+      z = -49.88 + 9.51 * (0.5 + 0.5 * Math.cos(i * 4.11))
+    if ((x < 1619 && x > 1603) || platform.contains(x, z, 0.19)) continue
+    plants.meadow.push(x, H(x, z) - 0.038, z, 0.33 + 0.15 * Math.sin(i * 2.1))
+  }
+}
+export function mastRoad(ctx) {
+  radioMast(ctx)
+  outbound(ctx)
+  buildings(ctx)
+  roadside(ctx)
+}

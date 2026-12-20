@@ -1,0 +1,8 @@
+networkx==3.3
+numpy==1.26.4
+pillow==10.3.0
+rasterio==1.4.4
+requests==2.32.3
+scipy==1.11.1
+shapely==2.2.0
+playwright==1.66.0

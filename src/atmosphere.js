@@ -1,0 +1,128 @@
+import * as T from 'three'
+import { inShop } from './marketPlan.js'
+import { inSunShop, sill } from './sunPlan.js'
+import { streetLighting } from './streetLighting.js'
+
+// Dawn is in the east (+x), evening in the west. Light colours are sRGB,
+// while haze, sky and the remaining ambient light use linear RGB.
+const hours = {
+  morning: { sun: [1, 0.28, -0.23], light: 0xffcc91, power: 2.42, ambient: 1.23, tint: [1, 0.9, 0.93], fog: [0.86, 0.69, 0.56], sky: [0.092, 0.315, 0.61], haze: 0.00155, lamps: 0.08 },
+  daytime: { sun: [-780, 779, 420], light: 0xffeac9, power: 2.72, ambient: 1.38, tint: [1, 1, 1], fog: [0.69, 0.81, 0.87], sky: [0.08, 0.37, 0.69], haze: 0, lamps: 0 },
+  evening: { sun: [-1, 0.165, 0.22], light: 0xff9957, power: 2.17, ambient: 0.96, tint: [0.91, 0.71, 0.76], fog: [0.75, 0.353, 0.239], sky: [0.068, 0.105, 0.269], haze: 0.0013, lamps: 0.58 },
+  night: { sun: [0.57, 0.52, 0.82], light: 0xb8d8ff, power: 1.06, ambient: 1.03, tint: [0.105, 0.178, 0.332], fog: [0.032, 0.055, 0.099], sky: [0.002, 0.006, 0.026], haze: 0.0018, lamps: 1 },
+}
+const density = { clear: 0, overcast: 0, rain: 0.0046, snow: 0.006, mist: 0.017 }
+
+export function atmosphere() {
+  return {
+    sunRay: { value: new T.Vector3() },
+    zenith: { value: new T.Color() },
+    horizon: { value: new T.Color() },
+    daylight: { value: new T.Color() },
+    // distance extinction, illuminated windows, amount of rain, night
+    air: { value: new T.Vector4() },
+  }
+}
+
+export function lightScene(uniforms, scene, sun, ambient, overcast, state, camera, height) {
+  const { timeOfDay = 'daytime', weather = 'clear' } = state
+  const hour = hours[timeOfDay]
+  const night = timeOfDay === 'night', day = timeOfDay === 'daytime'
+  const cloudy = weather !== 'clear', mist = weather === 'mist'
+  const rain = weather === 'rain', snow = weather === 'snow'
+  overcast.value = Number(cloudy)
+  uniforms.sunRay.value.set(...hour.sun).normalize()
+  uniforms.zenith.value.setRGB(...hour.sky)
+  uniforms.daylight.value.setRGB(...hour.tint)
+  const horizon = uniforms.horizon.value.setRGB(...hour.fog)
+  if (cloudy) {
+    horizon.lerp(new T.Color(...(night ? [0.05, 0.071, 0.107] : [0.69, 0.74, 0.76])), day || night ? 1 : 0.55)
+    if (rain) horizon.multiplyScalar(0.68)
+    if (snow) horizon.multiplyScalar(1.08)
+    if (mist) horizon.multiplyScalar(1.12)
+  }
+  if (rain) uniforms.daylight.value.multiplyScalar(0.72)
+  const { x, y, z } = camera.position
+  const above = y - height(x, z)
+  const indoors = (above < 5.6 && inShop(x, z, true)) || (y < sill + 5.6 && inSunShop(x, z))
+  // Limit the optical depth at the orbit target even when the camera is
+  // looking almost horizontally across town. Walk keeps the ground fog.
+  const orbit = state.mode === 'aerial' && !state.target ? state.r : 0
+  const range = Math.max(0, above - 12, orbit - 35)
+  const near = Math.hypot(hour.haze, density[weather])
+  const limit = mist ? 0.45 : snow ? 0.31 : rain ? 0.26 : 0.18
+  const haze = near / (1 + range * near / limit)
+  uniforms.air.value.set(indoors ? 0 : haze, hour.lamps, rain ? 1 : 0, night ? 1 : 0)
+  scene.fog.color.copy(horizon)
+  scene.fog.density = day && !haze ? (cloudy ? 0.00067 : 0.00041) : 0.00031
+  ambient.intensity = hour.ambient * (cloudy ? 1.66 : 1)
+  ambient.color.setHex(night ? 0xc0d5ff : 0xe4efff)
+  sun.intensity = hour.power * (cloudy ? 0.213 : 1)
+  sun.color.setHex(cloudy && day ? 0xf2f1ed : hour.light)
+  return indoors
+}
+
+// Grade the outdoor materials in linear space. The landscape uses a mix
+// of custom shaders, unlit sprites and lit meshes. Apply the same optical
+// depth to all three before conversion to the screen colour space.
+export function outdoorMaterials(scene, uniforms, sky, height) {
+  const seen = new Set()
+  const lamps = streetLighting(scene, height, uniforms)
+  scene.traverse((object) => {
+    if (!object.material || object === sky || object === lamps) return
+    for (const mat of [object.material].flat()) {
+      if (seen.has(mat)) continue
+      seen.add(mat)
+      const before = mat.onBeforeCompile, key = mat.customProgramCacheKey()
+      const windows = mat.userData.homeWindows
+      const paving = mat.defines?.CITY_ASPHALT || mat.defines?.YARD
+      const ground = paving || mat.userData.terrain
+      const photo = windows === 'photo'
+      const bulbCount = uniforms.streetBulbs.value.length
+      mat.customProgramCacheKey = () => key + '-weather-' + (windows || (ground ? 'ground' : 'outdoor'))
+      mat.onBeforeCompile = function(shader, renderer) {
+        before.call(this, shader, renderer)
+        Object.assign(shader.uniforms, uniforms)
+        if (windows) shader.vertexShader =
+          `attribute ${photo ? 'vec3' : 'float'} room; varying vec3 vRoom;\n` +
+          shader.vertexShader.replace('#include <begin_vertex>',
+            `#include <begin_vertex>\nvRoom=${photo ? 'room' : 'vec3(0.,0.,room)'};`)
+        shader.fragmentShader = (windows ? 'varying vec3 vRoom;\n' : '') +
+          (ground ? `uniform vec3 streetBulbs[${bulbCount}];\n` : '') +
+          'uniform vec4 air; uniform vec3 horizon,daylight,sunRay;\n' +
+          shader.fragmentShader.replace('#include <colorspace_fragment>', `
+            gl_FragColor.rgb *= daylight;
+            ${paving ? `
+              float sheen=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+              gl_FragColor.rgb = mix(gl_FragColor.rgb,gl_FragColor.rgb*.62+horizon*.37*sheen,air.z*(1.-season.z));
+            ` : ''}
+            ${ground ? `
+              if(air.y>.1 && vViewPosition.z<200.){
+                vec3 here=cameraPosition-vViewPosition*mat3(viewMatrix);
+                if(here.x>960. && here.x<1250. && here.z<8. && here.z> -363.){
+                  for(int i=0;i<${bulbCount};i++){
+                    vec2 delta=here.xz-streetBulbs[i].xz;
+                    float cone=max(0.,1.-dot(delta,delta)/110.);
+                    gl_FragColor.rgb+=air.y*vec3(1.,.54,.19)*(.038+.63*diffuseColor.g)*cone*cone;
+                  }
+                }
+              }
+            ` : ''}
+            ${windows ? `
+              ${photo ? 'float glass=1.-smoothstep(.397,.5,max(abs(vRoom.x),abs(vRoom.y)));' : ''}
+              float lit = smoothstep(.98-.48*air.y,1.-.48*air.y,vRoom.z)*air.y;
+              vec3 warmth = mix(vec3(1.,.44,.13),vec3(1.,.85,.64),fract(vRoom.z*27.));
+              float pane=1.-smoothstep(.21,.54,diffuseColor.g);
+              gl_FragColor.rgb += warmth * lit * glass * pane * (.23 + diffuseColor.g * 1.69);
+            ` : ''}
+            if(air.x > 0.) {
+              float depthInAir = air.x / max(gl_FragCoord.w,.00001);
+              gl_FragColor.rgb = mix(gl_FragColor.rgb,horizon,1.-exp(-depthInAir*(.35+depthInAir)));
+            }
+            #include <colorspace_fragment>
+          `)
+      }
+    }
+  })
+}
+

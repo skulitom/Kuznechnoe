@@ -1,0 +1,251 @@
+import { Color } from 'three'
+import { paving } from './paving.js'
+import { shedDoor } from './yardDoors.js'
+
+// Mapped outlines of the buildings around the eastern gravel turn.
+// The winter view from across Novostroyek shows the low red and gray
+// doors at the left and the short storage buildings on the right.
+// Bay divisions and details around the blind sides are estimates.
+const groups = new Map([
+  // OSM way, front edge, bay count, end bays
+  [621990898, [2, 8, 0]],
+  [621990899, [0, 9, 0]],
+  [621990900, [0, 10, 0]],
+  [621990901, [0, 13, 4]],
+  [621990902, [0, 2, 0]],
+  [621990903, [0, 2, 0]],
+  [621990904, [0, 4, 0]],
+  [621990905, [0, 5, 0]],
+  [621990906, [0, 4, 0]],
+])
+export const eastStore = (id) => groups.has(id)
+
+export function storeFronts(id, ring) {
+  const [first, count, ends] = groups.get(id)
+  const [[x, z], [X, Z], [U, V]] = ring.map((_, j) => ring[(first + j) % 4])
+  const width = Math.hypot(X - x, Z - z),
+    depth = Math.hypot(U - X, V - Z)
+  const angle = Math.atan2(Z - z, X - x)
+  const fronts = [{ x, z, angle, width, depth, count }]
+  if (ends) fronts.push({ x: X, z: Z, angle: angle - Math.PI / 2, width: depth, depth: width, count: ends })
+  return fronts
+}
+
+export function storeRow(id, ring, { H, frame, garageBatches, rod, strip, gravel }) {
+  const fronts = storeFronts(id, ring)
+  const { x, z, angle, width: w, depth: d } = fronts[0]
+  const { local, box } = frame(x, 0, z, angle)
+  const base = Math.min(...ring.map((q) => H(...q)))
+  const eave = Math.max(...ring.map((q) => H(...q))) + 2.68
+  const roof = (u, v) => local(u, eave + v * 0.018, v)
+  const { stone, cover } = garageBatches
+  const tint = id === 621990901 ? 0xcec1aa : 0xb6aea2
+  for (const [u, v, U, V] of [
+    [0, 0, w, 0],
+    [w, 0, w, -d],
+    [w, -d, 0, -d],
+    [0, -d, 0, 0],
+  ]) {
+    const len = Math.hypot(U - u, V - v) / 4.68
+    const a = roof(u, v),
+      b = roof(U, V)
+    const low = base - 0.72
+    stone.face([local(u, low, v), local(U, low, V), b, a], tint, [
+      0,
+      0,
+      len,
+      0,
+      len,
+      (b.y - low) / 3.6,
+      0,
+      (a.y - low) / 3.6,
+    ])
+  }
+  cover(roof(-0.21, 0.32), roof(w + 0.21, 0.32), roof(-0.21, -d - 0.21), 0x716c67)
+  for (const v of [0.12, -d - 0.09]) box(w / 2, eave + v * 0.018 - 0.074, v, w + 0.35, 0.128, 0.26, 0x534f48)
+  for (const t of [0, w]) {
+    rod(roof(t, 0), roof(t, -d), 0.05, 0x575049)
+  }
+  for (const [side, f] of fronts.entries()) {
+    const { local: p, box: trim } = frame(f.x, 0, f.z, f.angle)
+    const span = f.width / f.count
+    const width = Math.min(3.21, span - 0.52)
+    const paint = [0x765d4e, 0x686965, 0x535950, 0x2e4a4e, 0x685b54, 0x586365, 0x605347]
+    const point = (u, v) => {
+      const q = p(u, 0, v)
+      return [q.x, q.z]
+    }
+    strip(gravel, [point(0.02, 2.49), point(f.width - 0.02, 2.49)], 5, 0.056, 0x968778, 4.94)
+    for (let i = 0; i < f.count; i++) {
+      const u = span * (i + 0.5)
+      const ground = Math.max(...[-width / 2, 0, width / 2].map((t) => H(...point(u + t, 0.11))))
+      const y = ground + 0.094
+      const colour = id === 621990901 && !side && i === 10 ? 0xa3382d : paint[(id + i * 3) % paint.length]
+      const pos = p(u, y, 0)
+      shedDoor(frame(pos.x, pos.y, pos.z, f.angle), garageBatches, width, 2.18, colour, id + i)
+      trim(u, y - 0.185, 0.131, width + 0.25, 0.37, 0.29, 0x827668)
+      trim(u, y + 2.316, 0.058, width + 0.36, 0.099, 0.126, 0x958d80)
+      if (i % 2) {
+        const at = u + span * 0.5 - 0.108
+        trim(at, y + 1.584, 0.084, 0.191, 0.282, 0.171, 0x716d61)
+        trim(at, y + 1.62, 0.174, 0.116, 0.066, 0.031, 0x252925)
+        rod(p(at, y + 1.71, 0.06), p(at, eave - 0.33, 0.06), 0.012, 0x3f372f)
+      }
+      if (!side && i % 4 === 1) {
+        const top = roof(u, -d * 0.49)
+        const q = top.clone().setY(top.y + 0.72)
+        rod(top, q, 0.086, 0x413835)
+        rod(q, q.clone().setY(q.y + 0.054), 0.137, 0x534b46)
+      }
+    }
+  }
+}
+
+export const yieldPost = [1718.9, -68.4]
+export const yardPoles = [
+  [1702.3, -94.4],
+  [1723.8, -100.7],
+  [1732.6, -115.2],
+]
+export function eastApron({ H, frame, strip, gravel, rod, cable, solid, plants, roadLookup }) {
+  // The tyre tracks divide within one gravel surface. Fit its flared
+  // perimeter to the terrain triangles rather than covering the tarmac.
+  const verge = new Color(0x9f8e78)
+  for (const quad of [
+    [
+      [1728, -64.2],
+      [1751.5, -65.2],
+      [1731, -94],
+      [1709, -91],
+    ],
+    [
+      [1709, -91],
+      [1731, -94],
+      [1712, -112],
+      [1699, -98],
+    ],
+    [
+      [1709, -91],
+      [1699, -98],
+      [1670, -86.5],
+      [1678, -79],
+    ],
+    // Fill the shallow vee where the left wheel track joins the fork.
+    [
+      [1678, -79],
+      [1709, -91],
+      [1718, -77.5],
+    ],
+    [
+      [1718, -77.5],
+      [1709, -91],
+      [1728, -64.2],
+    ],
+    [
+      [1699, -98],
+      [1712, -112],
+      [1701, -128],
+      [1693, -116],
+    ],
+  ])
+    paving(
+      gravel,
+      quad.map(([x, z]) => [x, z, x / 5.1, z / 5.1]),
+      0.031,
+      verge,
+      H,
+    )
+  strip(
+    gravel,
+    [
+      [1743, -68.6],
+      [1737, -75],
+      [1728, -86],
+      [1710, -101],
+      [1696, -116],
+    ],
+    11.1,
+    0.048,
+    0x998973,
+    5,
+  )
+  strip(
+    gravel,
+    [
+      [1731, -81],
+      [1715, -85],
+      [1704, -89],
+      [1693, -92],
+    ],
+    6.3,
+    0.052,
+    0x9f9079,
+    4.8,
+  )
+  // Back of the yield sign on the left verge and the power line.
+  const [sx, sz] = yieldPost
+  const { local: p } = frame(sx, H(sx, sz), sz, -0.5)
+  rod(p(0, -0.06, 0), p(0, 2.44, 0), 0.034, 0x787874)
+  solid.face([p(-0.455, 2.54, 0), p(0.455, 2.54, 0), p(0, 1.75, 0)], 0x8c8b82, null, [0, 1, 2])
+  let start
+  for (const [x, z] of yardPoles) {
+    const { local } = frame(x, H(x, z), z, -0.46)
+    const top = local(0, 6.17, 0)
+    rod(local(0, -0.15, 0), top, 0.091, 0x514439)
+    rod(local(-0.68, 5.82, 0), local(0.68, 5.82, 0), 0.045, 0x463932)
+    if (start) {
+      let prev = start
+      for (let i = 1; i <= 10; i++) {
+        const q = start.clone().lerp(top, i / 10)
+        q.y -= 0.49 * Math.sin((Math.PI * i) / 10)
+        cable(prev, q, 0x272524)
+        prev = q
+      }
+    }
+    start = top
+  }
+  for (const [x, z, h, k] of [
+    [1705, -67.5, 6.5, 1],
+    [1708, -69, 3, -1],
+    [1738, -95, 3.6, 3],
+    [1741, -89, 2.8, -3],
+    [1751, -78, 8.2, 2],
+    [1741, -82, 3.1, -1],
+    [1744, -80, 5.2, 2],
+    [1745, -78, 2.8, 3],
+    [1739, -86, 3.7, 3],
+    [1718, -156, 12, -3],
+    [1712, -155, 9.2, -2],
+    [1709, -157, 8.8, -2],
+    [1753, -82, 5.9, -2],
+    [1758, -76, 4.5, -3],
+    [1693, -128.1, 7.2, -2],
+    [1654, -76, 5.1, 3],
+  ]) {
+    if (!roadLookup.blocked(x, z, null, 1.35)) plants.trees.push([x, z, h, k])
+  }
+  // Sparse alder stems remain visible on the snow-covered verge.
+  for (let i = 0; i < 118; i++) {
+    const right = i % 2 === 0
+    const x = (right ? 1748 : 1709) + 9 * Math.sin(i * 4.78)
+    const z = (right ? -82 : -74) + 5 * Math.sin(i * 0.76)
+    if (roadLookup.blocked(x, z, null, 1.5) || (!right && z < -78)) continue
+    const h = 0.51 + 0.74 * Math.cos(i * 2.48) ** 2
+    if (i % 3 === 0) {
+      const { local } = frame(x, H(x, z), z, 2.4 * i)
+      const height = h * (i % 5 === 0 ? 3.2 : 1.6)
+      const tip = local(0.17, height, -0.2)
+      rod(local(0, -0.04, 0), tip, 0.023, 0x655044)
+      for (let j = 0; j < 4; j++) {
+        const a = i + 2.4 * j
+        rod(
+          local(0.09, height * (0.27 + j * 0.13), -0.07),
+          local(0.4 * Math.cos(a), height * (0.73 + j * 0.08), 0.41 * Math.sin(a)),
+          0.013,
+          0x554435,
+        )
+      }
+    }
+    plants.shrubs.push(x, H(x, z) - 0.08, z, h, 4 + (i % 4), 0.51, (i * 0.25) % 1, (i * 0.36) % 1)
+  }
+}

@@ -1,0 +1,388 @@
+import { eyeHeight } from './walk.js'
+import { atmosphere, lightScene, outdoorMaterials } from './atmosphere.js'
+import { precipitation } from './precipitation.js'
+import { snowTracks } from './lakeWinter.js'
+import { treeShade } from './treeShade.js'
+import { yardTracks, yardGrade } from './novYards.js'
+import { eastWood } from './eastWood.js'
+import { eastGrade, ridgeOpening, woodlandRoad } from './eastRidge.js'
+import { gradeServiceYard } from './novostroyekPlan.js'
+import { gradeSquare } from './plazas.js'
+import { bogForest } from './bogForest.js'
+import { bogPlan } from './volkovskoye.js'
+import { fitRailLake } from './railMarsh.js'
+import { waterLevels } from './swimming.js'
+import { marshPlants } from './marshPlants.js'
+import { channels, banks } from './streams.js'
+import { graniteField } from './granite.js'
+import { cutExcavation } from './forestPlan.js'
+import { meadow } from './meadow.js'
+import { stationFloor } from './stationPlan.js'
+import { crossingFloor } from './levelCrossing.js'
+import { hillPaths } from './lookout.js'
+import { ridgeDetails } from './ridges.js'
+import { roadIndex } from './roads.js'
+import { approaches, routePlants } from './okunovka.js'
+import { asset, photoURL } from './assets.js'
+import * as T from 'three'
+import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
+import { town, mix, dist } from './model.js'
+
+export async function createWorld(canvas, data) {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  const gl = renderer.getContext(),
+    debug = gl.getExtension('WEBGL_debug_renderer_info')
+  const software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+  const small = software || matchMedia('(pointer:coarse)').matches
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(48, 1, 0.5, 6300)
+  const loader = new T.TextureLoader()
+  const binary = async (name) => (await fetch(asset('geo/' + name + '.bin'))).arrayBuffer()
+  const assets = {}
+  const files = [
+    'grass_ground',
+    'gravel_road',
+    'asphalt_02',
+    'rocky_gravel',
+    'aerial_sand',
+    'forrest_ground_01',
+    'concrete_wall_004',
+    'spruces',
+    'foliage',
+    'rock_pitted_mossy',
+    'rock_pitted_mossy_n',
+    'lichen_rock',
+    'lichen_rock_n',
+    'concrete_moss',
+    'brickwork',
+    'courtwork',
+    'eastwork',
+    'terraces',
+    'schoolwork',
+    'endwall',
+    'pioner10',
+    'pioner12',
+    'pioner14',
+    'pioner13',
+    'pioner3',
+  ]
+  const textures = Promise.all(
+    files.map(async (name) => {
+      let tex = await loader.loadAsync(
+        asset('textures/' + name + (name === 'spruces' || name === 'foliage' ? '.png' : '.jpg')),
+      )
+      tex.wrapS = tex.wrapT = T.RepeatWrapping
+      tex.anisotropy = 4
+      assets[name] = tex
+    }),
+  )
+  const [elevation, trees, grass, coast, cover] = await Promise.all([
+    binary('height'),
+    binary('trees'),
+    loader.loadAsync(asset('geo/ground.jpg')),
+    loader.loadAsync(asset('geo/shore.png')),
+    loader.loadAsync(asset('geo/cover.png')),
+    textures,
+    loader.loadAsync(asset('geo/haul.png')).then((t) => {
+      assets.haul = t
+    }),
+    loader.loadAsync(asset('geo/geology.png')).then((t) => {
+      assets.geology = t
+    }),
+    binary('stonemason').then((data) => {
+      assets.stonemason = data
+    }),
+    ...['town', 'station', 'school', 'train'].map(async (name) => {
+      assets[name] = await loader.loadAsync(photoURL(name))
+    }),
+  ])
+  const raw = new Int16Array(elevation)
+  cutExcavation(raw)
+  fitRailLake(raw, data.lakes)
+  const bog = bogPlan(data)
+  bog.fit(raw)
+  eastGrade(raw, data)
+  gradeSquare(raw)
+  gradeServiceYard(raw)
+  assets.bog = new T.DataTexture(bog.mask, bog.size, bog.size)
+  assets.bog.magFilter = T.LinearFilter
+  assets.bog.minFilter = T.LinearMipmapLinearFilter
+  assets.bog.generateMipmaps = true
+  assets.bog.needsUpdate = true
+  const H = sampler(raw)
+  const season = { value: new T.Vector3() }
+  scene.fog = new T.FogExp2(new T.Color(0.69, 0.81, 0.87), 0.00041)
+  const ambient = new T.HemisphereLight(0xe4efff, 0xbebdb7, 1.38)
+  const sun = new T.DirectionalLight(0xffeac9, 2.72)
+  sun.position.set(-580, 530, 300)
+  sun.castShadow = true
+  sun.shadow.mapSize.setScalar(small ? 1024 : 4096)
+  Object.assign(sun.shadow.camera, { left: -900, right: 900, top: 900, bottom: -900, near: 10, far: 2250 })
+  sun.shadow.normalBias = 0.28
+  sun.shadow.bias = -0.00014
+  renderer.shadowMap.enabled = !software
+  renderer.shadowMap.type = T.PCFShadowMap
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
+  scene.add(ambient, sun, sun.target)
+  const overcast = { value: 0 }
+  const climate = atmosphere()
+  const dome = sky(scene, overcast, season, climate)
+  const roads = roadIndex([...data.roads, ...hillPaths, ...yardTracks])
+  yardGrade(raw, H, roads)
+  const easternTracks = roadIndex(data.roads.filter(([line]) => woodlandRoad(line)))
+  const streams = channels(data, H, roads)
+  const tracks = snowTracks()
+  const shade = treeShade()
+  turf(scene, raw, grass, season, assets, cover, streams, data.infill, tracks, shade)
+  const works = approaches(data, H),
+    plants = routePlants(data, H, roads)
+  const ridges = ridgeDetails(scene, H, season, assets, plants, roads)
+  const { trail, thread, wind, beachNet, dandelions, updateMarket, updateSunShop, stairHeight, rocks, roof } = town(
+    scene,
+    data,
+    H,
+    season,
+    assets,
+    roads,
+    works,
+    plants,
+    overcast,
+    streams.shoreHeight,
+  )
+  banks(streams, H, roads, plants, rocks)
+  const reeds = marshPlants(scene, season, H, plants, roads, streams)
+  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks)
+  const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small)
+  const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small)
+  const surface = document.createElement('canvas')
+  surface.width = surface.height = 1401
+  const ctx = surface.getContext('2d')
+  ctx.drawImage(assets.geology.image, 0, 0)
+  const mask = ctx.getImageData(0, 0, 1401, 1401).data
+  function exposed(x, z) {
+    const i = 4 * (Math.round((x + 2800) / 4) + 1401 * Math.round((z + 2800) / 4))
+    return (
+      ridgeOpening(data, easternTracks, x, z) ||
+      bog.opening(x, z) ||
+      streams.inside(x, z, 1.05) ||
+      mask[i + 1] > 58 ||
+      mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 102
+    )
+  }
+  const floor = (x, z) =>
+    stationFloor(
+      x,
+      z,
+      stairHeight(
+        x,
+        z,
+        crossingFloor(x, z, rockFloor(x, z, ridges(x, z, streams.floor(x, z, works.level(x, z))))),
+      ),
+    )
+  const levels = waterLevels(data.lakes)
+  const lake = water(scene, levels, coast, season, small, streams, overcast, tracks)
+  const refreshTrees = forest(
+    scene,
+    new Uint16Array(trees),
+    streams.shoreHeight,
+    season,
+    small,
+    assets.spruces.image,
+    software,
+    roads,
+    assets.foliage.image,
+    plants,
+    overcast,
+    exposed,
+    (x, z) => ridges(x, z, streams.treeGround(x, z)),
+    streams.inside,
+    shade,
+  )
+  const grassVisibility = meadow(scene, plants.meadow, season, overcast, small)
+  const roadside = verges(scene, data, H, season, roads, plants, overcast)
+  outdoorMaterials(scene, climate, dome, H)
+  const weatherFX = precipitation(scene, camera, H, small)
+  let lastLight
+  const view = new T.Vector3(),
+    projected = new T.Vector3()
+  const raycaster = new T.Raycaster()
+  // A small signed distance tolerance keeps a ground-level camera off the lake bed.
+  const eye = (x, z) => rockFloor(x, z, H(x, z)) + 2.12
+  function point(x, z, h = 0) {
+    projected.set(x, H(x, z) + h, z).project(camera)
+    return [((projected.x + 1) * innerWidth) / 2, ((1 - projected.y) * innerHeight) / 2, projected.z]
+  }
+  function groundAt(x, y) {
+    raycaster.setFromCamera({ x: (x / innerWidth) * 2 - 1, y: 1 - (y / innerHeight) * 2 }, camera)
+    const r = raycaster.ray
+    const p = new T.Vector3()
+    for (let d = 0.5; d < 4300; d += Math.max(1, d * 0.018)) {
+      r.at(d, p)
+      if (p.y <= H(p.x, p.z)) {
+        let lo = d - Math.max(1, d * 0.018),
+          hi = d
+        for (let i = 0; i < 10; i++) {
+          const m = (lo + hi) / 2
+          r.at(m, p)
+          if (p.y > H(p.x, p.z)) lo = m
+          else hi = m
+        }
+        return [p.x, p.z]
+      }
+    }
+  }
+  function render(state, time, walkSurface = floor) {
+    const { x, z, yaw, pitch, r, mode } = state
+    wind(time)
+    if (beachNet) beachNet.visible = !season.value.z
+    dandelions.visible = !season.value.y && !season.value.z
+    const at = state.target
+    let fov = mode === 'walk' ? (state.fov ?? 73) : (state.orbitFov ?? (innerWidth < 700 ? 62 : 46))
+    if (at) {
+      camera.position.set(...at.from)
+      view.set(...at.to)
+      fov = at.fov || 58
+    } else if (mode === 'walk') {
+      const height = walkSurface(x, z) + eyeHeight(state) + state.jump
+      camera.position.set(x, height, z)
+      view.set(
+        x - Math.sin(yaw) * Math.cos(pitch),
+        height - Math.sin(pitch),
+        z - Math.cos(yaw) * Math.cos(pitch),
+      )
+    } else {
+      const height = H(x, z) + (state.lift || 0)
+      const X = x + Math.sin(yaw) * Math.cos(pitch) * r,
+        Z = z + Math.cos(yaw) * Math.cos(pitch) * r
+      camera.position.set(X, Math.max(eye(X, Z), height + Math.sin(pitch) * r), Z)
+      view.set(x, height, z)
+    }
+    const near = mode === 'walk' ? 0.12 : Math.max(0.23, Math.min(4, r * 0.007))
+    if (fov !== camera.fov || camera.near !== near) {
+      camera.fov = fov
+      camera.near = near
+      camera.updateProjectionMatrix()
+    }
+    camera.lookAt(view)
+    const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H)
+    const lighting = state.timeOfDay + ':' + state.weather
+    const changed = lastLight !== lighting
+    if (changed) {
+      lastLight = lighting
+      lake.refresh()
+    }
+    weatherFX(state, time, indoors)
+    updateMarket(camera.position, state)
+    updateSunShop(camera.position, state)
+    roadside.visible = camera.position.y < 181
+    shade.update(camera.position)
+    grassVisibility(camera)
+    dryGrass(camera)
+    youngGrass(camera)
+    if (refreshTrees()) {
+      renderer.shadowMap.needsUpdate = true
+      lake.refresh()
+    }
+    const span = r > 520 ? 1040 : r > 175 ? 480 : 205
+    if (
+      changed ||
+      Math.hypot(sun.target.position.x - x, sun.target.position.z - z) > span * 0.36 ||
+      span !== sun.shadow.camera.right
+    ) {
+      sun.position.copy(climate.sunRay.value).multiplyScalar(1179).add(new T.Vector3(x, 0, z))
+      sun.target.position.set(x, 0, z)
+      Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span })
+      sun.shadow.camera.updateProjectionMatrix()
+      renderer.shadowMap.needsUpdate = true
+    }
+    trail.visible = !!at && !at.foot
+    thread.visible = !!at && at.foot
+    reeds(time, camera.position.x, camera.position.z)
+    lake.tick(time, state)
+    renderer.render(scene, camera)
+  }
+  function resize() {
+    renderer.setPixelRatio(software ? 0.55 : Math.min(devicePixelRatio, small ? 1.6 : 1.75))
+    renderer.setSize(innerWidth, innerHeight, false)
+    camera.aspect = innerWidth / innerHeight
+    camera.updateProjectionMatrix()
+    lake.refresh()
+  }
+  resize()
+  return {
+    addVisitor: model => scene.add(model),
+    H: floor,
+    terrain: H,
+    handrails: works.handrails,
+    roof,
+    roads,
+    software,
+    resize,
+    render,
+    point,
+    groundAt,
+    renderer,
+    season,
+    refresh: lake.refresh,
+  }
+}
+
+export function journey(line) {
+  const distances = [0]
+  for (let i = 1; i < line.length; i++) distances.push(distances[i - 1] + dist(line[i - 1], line[i]))
+  const length = distances.at(-1)
+  function at(d) {
+    if (d <= 0) return line[0]
+    if (d >= length) return line.at(-1)
+    const i = distances.findIndex((s) => s > d)
+    return mix(line[i - 1], line[i], (d - distances[i - 1]) / (distances[i] - distances[i - 1]))
+  }
+  function pose(d, H, onFoot) {
+    const [x, z] = at(d)
+    const a = at(d - (onFoot ? 3 : 45)),
+      b = at(d + (onFoot ? 10 : 61))
+    const yaw = Math.atan2(a[0] - b[0], a[1] - b[1])
+    const back = onFoot ? 0 : 76,
+      front = onFoot ? 12 : 18
+    const X = x + Math.sin(yaw) * back,
+      Z = z + Math.cos(yaw) * back
+    const f = onFoot
+      ? [...at(Math.min(length, d + front))]
+      : [x - Math.sin(yaw) * front, z - Math.cos(yaw) * front]
+    if (length - d < 16) {
+      f[0] = x - 2
+      f[1] = z + (onFoot ? 11 : 32)
+    }
+    const target = {
+      foot: onFoot,
+      from: [X, H(X, Z) + (onFoot ? 1.77 : 62), Z],
+      to: [f[0], H(...f) + (onFoot ? 1.53 : 1.3), f[1]],
+      fov: onFoot ? 76 : 56,
+    }
+    // Report the actual look direction so a walker takes over without
+    // turning at a bend, on the steps or at the shore.
+    const dx = X - f[0],
+      dz = Z - f[1]
+    const pitch = Math.atan2(target.from[1] - target.to[1], Math.hypot(dx, dz))
+    return { x, z, yaw: Math.atan2(dx, dz), pitch, r: 96, target }
+  }
+  // Resolve the intermediate stops once by position. A junction added
+  // upstream can change the waypoint indices without moving a stop.
+  const nearest = (point) => {
+    let best = 0
+    for (let i = 1; i < line.length; i++) {
+      if (dist(line[i], point) < dist(line[best], point)) best = i
+    }
+    return distances[best]
+  }
+  const stops = [
+    { label: 'Town', d: 0 },
+    { label: 'Substation', d: nearest([464.3, -120.7]) },
+    { label: 'Rail crossing', d: nearest([284.1, -112.7]) },
+    { label: 'Forest road', d: nearest([-375.9, -791]) },
+    { label: 'Lake road', d: nearest([-650, -1413.9]) },
+    { label: 'Beach', d: length },
+  ]
+  return { length, at, distances, pose, stops }
+}

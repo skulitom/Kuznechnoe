@@ -1,0 +1,173 @@
+import { shopAngle, shopLocal, landingSteps } from './shopPlan.js'
+
+// The sketch is viewed from the front step. x goes right, d goes into
+// the building. Both rooms use the same counter and stairwell footprint.
+export const sill = landingSteps[0][1]
+export const doorX = 9.922,
+  leaf = 0.749
+export const rise = 2.86
+export const stair = { wall: 7.82, divider: 9.42, start: 3.43, end: 6.59, count: 9 }
+export const counter = { front: 4.89, back: 5.83, left: 6.04, right: 7.26 }
+export const freezer = [3.02, 5.55, 0.34, 1.31]
+export const clerk = [4.96, 6.25]
+const width = 12,
+  depth = 8.65
+export function sunCoords(x, z) {
+  if (x < 1183 || x > 1201 || z < 51 || z > 69) return
+  const [u, w] = shopLocal(x, z)
+  return [u, -w]
+}
+export function inSunShop(x, z) {
+  const p = sunCoords(x, z)
+  return !!p && p[0] > 0 && p[0] < width && p[1] >= 0 && p[1] < depth
+}
+
+// There are two possible floor heights in the shop, but only one in
+// the stairwell. Crossing the half landing selects the returning flight.
+export function sunUpper(x, z, upper) {
+  if (!inSunShop(x, z)) return false
+  const [u, d] = sunCoords(x, z)
+  return u > stair.wall && d >= stair.start ? u < stair.divider : upper
+}
+export function sunFloor(x, z, upper) {
+  if (!inSunShop(x, z)) return
+  const [u, d] = sunCoords(x, z)
+  if (u > stair.wall && d >= stair.start) {
+    const f = Math.min(1, (d - stair.start) / (stair.end - stair.start))
+    return sill + rise * (u > stair.divider ? f / 2 : 1 - f / 2)
+  }
+  return sill + (upper ? rise : 0)
+}
+
+export function sunAction(s) {
+  if (s.mode !== 'walk') return
+  const p = sunCoords(s.x, s.z)
+  if (!p) return
+  const [u, d] = p
+  const front = Math.cos(s.yaw + shopAngle)
+  if (
+    !s.sunUpper &&
+    Math.abs(u - doorX) < 1.27 &&
+    Math.abs(d) < 3.12 &&
+    (d < 0 ? front > 0.25 : front < -0.25)
+  ) {
+    if (!s.sunOpen) return 'open'
+    if (Math.abs(d) > 1.11) return 'close'
+  }
+  const mid = (counter.front + counter.back) / 2
+  if (
+    !s.sunUpper &&
+    u > counter.left - 0.24 &&
+    u < counter.right + 0.24 &&
+    Math.abs(d - mid) < 2.06 &&
+    (d < mid ? front > 0.26 : front < -0.26)
+  ) {
+    if (!s.sunHatch) return 'raise'
+    if (Math.abs(d - mid) > 0.82) return 'lower'
+  }
+}
+export function sunStatus(s) {
+  const p = sunCoords(s.x, s.z)
+  if (!p) return
+  const inside = inSunShop(s.x, s.z)
+  if (!inside && (Math.abs(p[0] - doorX) > 1.5 || Math.abs(p[1]) > 3.2)) return
+  return {
+    id: 'sunshop',
+    inside,
+    floor: inside ? (s.sunUpper ? 2 : 1) : null,
+    door: s.sunSwing || 0,
+    hatch: s.sunLift || 0,
+    action: sunAction(s) || null,
+  }
+}
+export function useSunDoor(s) {
+  const action = sunAction(s)
+  if (!action) return false
+  if (action === 'raise' || action === 'lower') s.sunHatch = action === 'raise'
+  else {
+    s.sunOpen = action === 'open'
+    // The paired leaves swing away from the visitor.
+    if (s.sunOpen && !s.sunSwing) s.sunOut = sunCoords(s.x, s.z)[1] > 0
+  }
+  return true
+}
+export function swingSunDoors(s, dt, reduced) {
+  if (!s.sunOpen && !s.sunHatch && !s.sunSwing && !s.sunLift) return false
+  const p = sunCoords(s.x, s.z)
+  if (p) {
+    const [u, d] = p
+    if (!s.sunUpper && s.sunSwing && Math.abs(u - doorX) < 1 && Math.abs(d) < 1.1) s.sunOpen = true
+    if (
+      !s.sunUpper &&
+      s.sunLift &&
+      u > counter.left - 0.2 &&
+      u < counter.right + 0.2 &&
+      d > counter.front - 0.32 &&
+      d < counter.back + 0.32
+    )
+      s.sunHatch = true
+  }
+  const advance = (v, open) => {
+    const target = open ? 1 : 0
+    return reduced ? target : v + Math.sign(target - v) * Math.min(1.94 * dt, Math.abs(target - v))
+  }
+  const swing = s.sunSwing || 0,
+    lift = s.sunLift || 0
+  s.sunSwing = advance(swing, s.sunOpen)
+  s.sunLift = advance(lift, s.sunHatch)
+  return swing !== s.sunSwing || lift !== s.sunLift
+}
+export const opening = (t = 0) => (Math.PI / 2) * t * t * (3 - 2 * t)
+const displays = [
+  [0.17, counter.left, counter.front, counter.back],
+  [counter.right, stair.wall, counter.front, counter.back],
+  [0.16, 0.83, 1.15, 4.76],
+  [0.17, 7.76, 7.78, 8.53],
+  freezer,
+]
+export function sunBlocked(x, z, state, upper) {
+  const p = sunCoords(x, z)
+  if (!p) return false
+  const [u, d] = p
+  const r = 0.27,
+    edge = r + 0.15
+  if (u < -r || u > width + r || d < -1.18 || d > depth + r) return false
+  const offset = Math.abs(u - doorX)
+  if (d > -r && (u < edge || u > width - edge || d > depth - edge)) return true
+  if (d < edge && d > -r && (upper || offset > leaf - r)) return true
+  if (!upper && offset < leaf + 0.33 && Math.abs(d) < 1.18) {
+    // Point-to-segment distance to the nearer moving leaf, including its handle.
+    const a = opening(state.sunSwing),
+      c = Math.cos(a),
+      s = Math.sin(a) * (state.sunOut ? -1 : 1)
+    const along = Math.min(leaf, Math.max(0, (leaf - offset) * c + d * s))
+    if ((leaf - offset - along * c) ** 2 + (d - along * s) ** 2 < 0.33 ** 2) return true
+  }
+  if (d < 0) return false
+  if (d > stair.start - 0.31 && u > stair.wall - 0.34) {
+    if (u < stair.wall + 0.34) return true
+    if (d < stair.end + 0.31 && Math.abs(u - stair.divider) < 0.31) return true
+    // Closed underside at the foot, guardrail over the opening at the top.
+    if (d < stair.start + 0.1 && u < stair.divider !== !!upper) return true
+  }
+  for (const [l, h, front, back] of displays)
+    if (u > l - r && u < h + r && d > front - r && d < back + r) return true
+  if (
+    !upper &&
+    d > counter.front - r &&
+    d < counter.back + r &&
+    u > counter.left &&
+    u < counter.right &&
+    (state.sunLift || 0) < 0.94
+  )
+    return true
+  return !upper && (u - clerk[0]) ** 2 + (d - clerk[1]) ** 2 < 0.57 ** 2
+}
+export function sunCeiling(x, z, upper) {
+  const p = sunCoords(x, z)
+  if (!p) return Infinity
+  const [u, d] = p
+  if (!upper && Math.abs(u - doorX) <= 1.35 && d >= -1.9 && d < 0.4) return sill + 2.25
+  if (!inSunShop(x, z)) return Infinity
+  return sill + (upper || (u > stair.wall && d >= stair.start) ? 5.51 : rise - 0.14)
+}

@@ -1,0 +1,66 @@
+import { bogLake, bogLevel } from './volkovskoye.js'
+import { joinMarsh, marshCrossing } from './railMarsh.js'
+
+// Keep the player and reflected surface on the very same shoreline and datum.
+export function waterLevels(lakes) {
+  return lakes.map((lake) => (bogLake(lake) ? [bogLevel, lake[1], lake[2]] : joinMarsh(lake)))
+}
+
+// The terrain only dips a few centimetres under some lakes. Estimate the
+// shallows by distance from the bank, including the shores of islands.
+const shallows = 4.5
+const band = (z) => Math.floor(z / 16)
+export function waterField(lakes) {
+  const rows = new Map()
+  for (const lake of waterLevels(lakes)) {
+    const [, outer, holes = []] = lake
+    for (const ring of [outer, ...holes]) {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [x, z] = ring[j],
+          [endX, endZ] = ring[i]
+        const dx = endX - x,
+          dz = endZ - z
+        if (!dx && !dz) continue
+        const edge = { x, z, endZ, dx, dz, inv: 1 / (dx * dx + dz * dz) }
+        // Include nearby edges even if the horizontal test ray misses them.
+        const last = band(Math.max(z, endZ) + shallows)
+        for (let k = band(Math.min(z, endZ) - shallows); k <= last; k++) {
+          if (!rows.has(k)) rows.set(k, new Map())
+          const row = rows.get(k)
+          if (!row.has(lake)) row.set(lake, [])
+          row.get(lake).push(edge)
+        }
+      }
+    }
+  }
+  function sample(x, z) {
+    const row = rows.get(band(z))
+    if (!row || marshCrossing(x, z)) return null
+    for (const [[level], edges] of row) {
+      let inside = false
+      let dist2 = shallows * shallows
+      for (const e of edges) {
+        const u = x - e.x,
+          v = z - e.z
+        if (e.z > z !== e.endZ > z && u < (v * e.dx) / e.dz) inside = !inside
+        const t = Math.max(0, Math.min(1, (u * e.dx + v * e.dz) * e.inv))
+        dist2 = Math.min(dist2, (u - e.dx * t) ** 2 + (v - e.dz * t) ** 2)
+      }
+      if (inside) {
+        const d = Math.sqrt(dist2) / shallows
+        return { level, depth: d * d * (3 - 2 * d) }
+      }
+    }
+    return null
+  }
+  // Support height, movement and the camera often query the same spot.
+  let lastX, lastZ, last
+  return (x, z) => {
+    if (x !== lastX || z !== lastZ) {
+      lastX = x
+      lastZ = z
+      last = sample(x, z)
+    }
+    return last
+  }
+}

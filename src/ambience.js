@@ -1,0 +1,444 @@
+import { asset } from './assets.js'
+import { inShop } from './marketPlan.js'
+import { inSunShop } from './sunPlan.js'
+import { marshRing } from './railMarsh.js'
+import { bogLake } from './volkovskoye.js'
+import { beachReeds } from './shoreAccess.js'
+import { atSpillway, culvertInlet } from './shoreline.js'
+
+const clamp = (x) => Math.max(0, Math.min(1, x))
+// The floor is dry from the outer sliding doors, including the vestibule.
+const indoors = (x, z) => inShop(x, z, true) || inSunShop(x, z)
+function fade(distance, range) {
+  const t = clamp(1 - distance / range)
+  return t * t * (3 - 2 * t)
+}
+
+function outline(points, closed = true) {
+  const xs = points.map(([x]) => x),
+    zs = points.map(([, z]) => z)
+  return {
+    points,
+    closed,
+    west: Math.min(...xs),
+    east: Math.max(...xs),
+    north: Math.min(...zs),
+    south: Math.max(...zs),
+  }
+}
+
+// Query the nearest point on the mapped bank, including bends and island
+// beaches. An open stream has no segment joining its mouth to its source.
+function nearest(shapes, x, z, range, filled = false) {
+  let dx = 0,
+    dz = 0,
+    best = range * range
+  for (const shape of shapes) {
+    if (
+      x < shape.west - range ||
+      x > shape.east + range ||
+      z < shape.north - range ||
+      z > shape.south + range
+    )
+      continue
+    const p = shape.points
+    let inside = false
+    for (let i = shape.closed ? 0 : 1; i < p.length; i++) {
+      const [a, b] = p[i ? i - 1 : p.length - 1],
+        [c, d] = p[i]
+      const u = c - a,
+        v = d - b
+      if (filled && b > z !== d > z && x < a + ((z - b) * u) / v) inside = !inside
+      const t = clamp(((x - a) * u + (z - b) * v) / (u * u + v * v || 1))
+      const X = a + t * u - x,
+        Z = b + t * v - z
+      const dist = X * X + Z * Z
+      if (dist < best) {
+        best = dist
+        dx = X
+        dz = Z
+      }
+    }
+    if (inside) return { strength: 1 }
+  }
+  const distance = Math.sqrt(best)
+  return { strength: fade(distance, range), dx, dz, distance }
+}
+
+export function natureMap(data) {
+  const woods = data.areas.filter(([k]) => k === 1 || k === 2 || k === 9).map(([, p]) => outline(p))
+  const pond = outline(marshRing)
+  // Along the boardwalk the listener is surrounded by the same rustle.
+  // Use short bank sections as emitters, weighted by length so a bend
+  // with more outline vertices doesn't sound louder than a straight bank.
+  // The open northern end joins the lake. It has no bank of its own.
+  const sections = marshRing.slice(0, -1).map(([a, b], i) => {
+    const [c, d] = marshRing[i + 1]
+    return [(a + c) / 2, (b + d) / 2, Math.hypot(c - a, d - b)]
+  })
+  function pondDirection(x, z, yaw) {
+    let weight = 0,
+      east = 0,
+      south = 0
+    for (const [u, v, length] of sections) {
+      const dx = u - x,
+        dz = v - z
+      const r2 = dx * dx + dz * dz + 12
+      const w = length / (r2 * r2)
+      const gain = w / Math.sqrt(r2)
+      east += dx * gain
+      south += dz * gain
+      weight += w
+    }
+    return (east * Math.cos(yaw) - south * Math.sin(yaw)) / weight
+  }
+  const banks = []
+  const sheltered = []
+  // The gravel causeway passes between two small willow-lined ponds.
+  // Retain both shores here, even when the listener is closer to one.
+  for (const [, shore, islands] of data.lakes) {
+    const local = shore.some(([x, z]) => x > 539 && x < 579 && z > -140 && z < -104)
+    for (const p of [shore, ...islands]) {
+      if (local) sheltered.push([outline(p)])
+      else banks.push(outline(p))
+    }
+  }
+  const sedges = data.lakes.filter(bogLake).map(([, shore]) => outline(shore))
+  // Rushes continue down the channel almost to the open lake.
+  const channel = [
+    outline(
+      [
+        [273, -108],
+        [267, -126],
+        [254, -151],
+      ],
+      false,
+    ),
+  ]
+  const grass = beachReeds.map((line) => outline(line, false))
+  const pipe = culvertInlet(data)
+  const streams = data.streams
+    .filter((_, i) => !data.waterways[i][1])
+    .map((p) => {
+      // The sound source stops at the exposed lip, before the embankment.
+      if (pipe && p.length && atSpillway(...p[0])) return outline([p[0], [pipe.x, pipe.z]], false)
+      return outline(p, false)
+    })
+  return ({ x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading }) => {
+    const trees = nearest(woods, x, z, 30, true).strength
+    const lake = nearest(banks, x, z, 40)
+    const creek = nearest(streams, x, z, 17)
+    const bog = nearest(sedges, x, z, 24)
+    const pool = nearest([pond], x, z, 40)
+    const poolPan = pool.strength ? pondDirection(x, z, yaw) : 0
+    const poolReeds = fade(pool.distance, 24)
+    const fringe = Math.max(bog.strength, poolReeds)
+    const bed = nearest(channel, x, z, 16)
+    const bank = nearest(grass, x, z, 10)
+    // Positive is right in the camera frame. Keep a wide stereo image
+    // even when the nearest bank is entirely on one side.
+    const pan = ({ dx, dz, distance }) => (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(3, distance)
+    // Blend directions by distance while keeping the level of the loudest
+    // source. A step across the road should not flip the stereo field.
+    const wave = 0.42 - 0.29 * fringe
+    let shore = Math.max(lake.strength, pool.strength) * wave
+    const openWater = (lake.strength * wave) / (3 + lake.distance)
+    const stillWater = (pool.strength * wave) / (3 + pool.distance)
+    let weight = openWater + stillWater
+    let balance = pan(lake) * openWater + poolPan * stillWater
+    let rustle = 0
+    for (const water of sheltered) {
+      const edge = nearest(water, x, z, 25)
+      if (!edge.strength) continue
+      const gain = edge.strength * 0.15
+      const w = gain / (3 + edge.distance)
+      weight += w
+      balance += pan(edge) * w
+      shore = Math.max(shore, gain)
+      rustle = Math.max(rustle, 0.5 * fade(edge.distance, 14))
+    }
+    const direction = weight ? balance / weight : 0
+    const reeds = Math.max(fringe, bed.strength, 0.72 * bank.strength, rustle)
+    const outside = indoors(x, z) ? 0 : 1
+    const thaw = season === 3 ? 0 : 1
+    const song = timeOfDay === 'night' ? 0 : timeOfDay === 'evening' ? 0.48 : 1
+    const rain = weather === 'rain'
+    return {
+      snow: outside * (1 - thaw),
+      rain: outside * (rain ? 0.55 : 0),
+      wind: outside * (0.22 + trees * 0.07 + (overcast ? 0.06 : 0) + (thaw ? 0 : 0.05)),
+      birds: outside * [0.39, 0.33, 0.14, 0][season] * (0.43 + trees * 0.57) * song * (rain ? 0.14 : overcast ? 0.8 : 1),
+      shore: outside * thaw * Math.max(shore, swimming ? 0.45 : wading ? 0.35 : 0),
+      reeds: outside * reeds * [0.21, 0.26, 0.31, 0][season],
+      reedsPan:
+        (pan(bog) * bog.strength + poolPan * poolReeds +
+          pan(bed) * bed.strength +
+          pan(bank) * bank.strength +
+          direction * rustle) *
+        0.27,
+      brook: outside * thaw * creek.strength * 0.41,
+      shorePan: swimming ? 0 : direction * 0.46,
+      brookPan: pan(creek) * 0.68,
+    }
+  }
+}
+
+const preference = 'kuznechnoe.nature'
+const layers = ['wind', 'birds', 'shore', 'brook', 'reeds', 'rain']
+const sounds = [...layers, 'snow']
+// tools/snow.py packs twelve isolated boot contacts into a single file.
+export const snowSlots = 12, snowSeconds = 0.4, snowMaxGain = 0.55
+
+// Low, diffuse patter with scattered close drops in each channel. Generate
+// once on the first rainy walk so this also works in the offline edition.
+export function rainLoop(context) {
+  const rate = 24000
+  const buffer = context.createBuffer(2, rate * 11, rate)
+  for (let ch = 0; ch < 2; ch++) {
+    const samples = buffer.getChannelData(ch)
+    let broad = 0, soft = 0
+    for (let i = 0; i < samples.length; i++) {
+      broad += (Math.random() * 2 - 1 - broad) * 0.48
+      soft += (broad - soft) * 0.083
+      samples[i] = 0.054 * (broad + soft)
+    }
+    for (let i = 0; i < 1600; i++) {
+      const first = Math.floor(Math.random() * (samples.length - 660))
+      const tone = 0.25 + Math.random() * 1.32
+      const volume = 0.009 + Math.random() ** 4 * 0.073
+      for (let j = 0; j < 660; j++) {
+        const drop = Math.sin(tone * j * (1 + j * 0.00057)) + Math.random() - 0.5
+        samples[first + j] += volume * drop * Math.exp(-j / 116)
+      }
+    }
+    // Leave headroom for two simultaneous snow contacts and wind.
+    for (let i = 0; i < samples.length; i++) {
+      const fade = Math.min(1, i / 90, (samples.length - 1 - i) / 90)
+      samples[i] = 0.12 * Math.tanh(samples[i] / 0.12) * fade
+    }
+  }
+  return buffer
+}
+
+export function walkAmbience(data, state, notify) {
+  const Context = window.AudioContext || window.webkitAudioContext
+  const mixAt = natureMap(data)
+  const tracks = new Map()
+  let context, master, mix, pauseTimer, last
+  let muted = false,
+    active = false,
+    away = false,
+    interacted = false
+  try {
+    muted = localStorage.getItem(preference) === 'off'
+  } catch {
+    // Storage can be disabled for a local file.
+  }
+
+  let footfalls = 0
+  function footfall(pace, landing) {
+    if (!active || state.season !== 3 || indoors(state.x, state.z) || context.state !== 'running') return
+    const track = tracks.get('snow')
+    if (!track?.buffer) return
+    const now = context.currentTime
+    // Don't stack footsteps after a long frame or a simulated time jump.
+    if (now < track.nextContact) return
+    const source = context.createBufferSource()
+    source.buffer = track.buffer
+    const speed = clamp(pace / 8)
+    const rate = (landing ? 0.9 : 0.94 + 0.14 * speed) + Math.random() * 0.065
+    source.playbackRate.value = rate
+    const gain = landing ? snowMaxGain : (0.31 + 0.16 * speed) * (0.92 + Math.random() * 0.08)
+    track.gain.gain.setTargetAtTime(gain, now, 0.005)
+    track.pan?.pan.setTargetAtTime(landing ? 0 : footfalls % 2 ? 0.1 : -0.1, now, 0.012)
+    // Pick uniformly from every recording except the one that just played.
+    const previous = track.slot ?? snowSlots
+    const sample = Math.floor(Math.random() * (previous === snowSlots ? snowSlots : snowSlots - 1))
+    track.slot = sample >= previous ? sample + 1 : sample
+    track.nextContact = now + 0.24
+    source.connect(track.gain)
+    source.start(now, track.slot * snowSeconds)
+    source.stop(now + snowSeconds / rate)
+    source.onended = () => source.disconnect()
+    footfalls++
+  }
+
+  function playBirds(track) {
+    const source = context.createBufferSource()
+    source.buffer = track.buffer
+    source.playbackRate.value = 0.96 + Math.random() * 0.08
+    const envelope = context.createGain()
+    source.connect(envelope).connect(track.gain)
+    const now = context.currentTime
+    const start = now + (track.called ? 3 + Math.random() * 9 : 0.18)
+    const duration = 6 + Math.random() * 7
+    envelope.gain.setValueAtTime(0, start)
+    envelope.gain.linearRampToValueAtTime(1, start + 0.65)
+    envelope.gain.setValueAtTime(1, start + duration - 1.1)
+    envelope.gain.linearRampToValueAtTime(0, start + duration)
+    source.start(start, Math.random() * Math.max(0, track.buffer.duration - duration * 1.05))
+    source.stop(start + duration)
+    track.called = true
+    source.onended = () => {
+      envelope.disconnect()
+      playBirds(track)
+    }
+  }
+
+  async function load(name) {
+    const gain = context.createGain()
+    gain.gain.value = 0
+    const pan = context.createStereoPanner?.()
+    if (pan) gain.connect(pan).connect(master)
+    else gain.connect(master)
+    const track = { gain, pan }
+    tracks.set(name, track)
+    try {
+      if (name === 'rain') track.buffer = rainLoop(context)
+      else {
+        const response = await fetch(asset('audio/' + name + '.mp3'))
+        if (!response.ok) throw new Error(response.statusText)
+        track.buffer = await context.decodeAudioData(await response.arrayBuffer())
+      }
+      if (name === 'snow') return
+      if (name === 'birds') playBirds(track)
+      else {
+        const source = context.createBufferSource()
+        source.buffer = track.buffer
+        source.loop = true
+        source.connect(gain)
+        source.start(0, Math.random() * source.buffer.duration)
+      }
+      adjust(name, track)
+    } catch (error) {
+      gain.disconnect()
+      pan?.disconnect()
+      // Retry on re-entry, not on every metre of a walk.
+      track.failed = true
+      console.warn('Could not play nature sound', name, error)
+    }
+  }
+
+  function adjust(name, track) {
+    if (name === 'snow') {
+      if (!mix.snow) track.gain.gain.setTargetAtTime(0, context.currentTime, 0.012)
+      return
+    }
+    track.gain.gain.setTargetAtTime(mix[name], context.currentTime, 0.38)
+    track.pan?.pan.setTargetAtTime(mix[name + 'Pan'] || 0, context.currentTime, 0.18)
+  }
+
+  function update() {
+    if (!active) return
+    const { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading } = state
+    if (
+      last &&
+      Math.abs(x - last.x) + Math.abs(z - last.z) < 0.65 &&
+      Math.abs(yaw - last.yaw) < 0.1 &&
+      swimming === last.swimming && wading === last.wading &&
+      season === last.season &&
+      overcast === last.overcast &&
+      weather === last.weather &&
+      timeOfDay === last.timeOfDay &&
+      indoors(x, z) === indoors(last.x, last.z)
+    )
+      return
+    last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading }
+    mix = mixAt(state)
+    for (const name of sounds) {
+      const track = tracks.get(name)
+      if (track) adjust(name, track)
+      else if (mix[name] > 0) load(name)
+    }
+  }
+
+  function sync() {
+    const wanted = state.mode === 'walk' && !muted && !away && !document.hidden
+    if (!wanted) {
+      if (active) {
+        active = false
+        tracks.get('snow')?.gain.gain.setTargetAtTime(0, context.currentTime, 0.02)
+        for (const [name, track] of tracks) if (track.failed) tracks.delete(name)
+        master.gain.setTargetAtTime(0, context.currentTime, 0.035)
+        pauseTimer = setTimeout(() => context.suspend().catch(() => {}), 220)
+      }
+      return
+    }
+    if (!Context || (active && context.state === 'running')) return
+    if (!context) {
+      // Direct Walk links start silently until the first real input.
+      if (!interacted) return
+      try {
+        context = new Context()
+        master = context.createGain()
+        master.gain.value = 0
+        master.connect(context.destination)
+      } catch {
+        return
+      }
+    }
+    clearTimeout(pauseTimer)
+    context.resume().catch(() => {})
+    active = true
+    last = null
+    update()
+    master.gain.setTargetAtTime(1, context.currentTime, 0.16)
+  }
+
+  function toggle() {
+    muted = interacted && !muted
+    interacted = true
+    try {
+      localStorage.setItem(preference, muted ? 'off' : 'on')
+    } catch {
+      // Retain the preference in memory for the current visit.
+    }
+    sync()
+    notify(muted)
+  }
+
+  document.addEventListener('visibilitychange', sync)
+  window.addEventListener('pagehide', () => {
+    away = true
+    sync()
+  })
+  window.addEventListener('pageshow', () => {
+    away = false
+    sync()
+  })
+  for (const event of ['pointerdown', 'pointerup', 'keydown', 'click']) {
+    window.addEventListener(
+      event,
+      (e) => {
+        if (!e.isTrusted || e.target.closest?.('#sound') || (state.mode === 'walk' && e.code === 'KeyN'))
+          return
+        const first = !interacted
+        interacted = true
+        if (state.mode === 'walk' && !muted && context?.state !== 'running') {
+          sync()
+          if (first) notify()
+        }
+      },
+      true,
+    )
+  }
+  return {
+    update,
+    footfall,
+    sync,
+    toggle,
+    supported: !!Context,
+    get enabled() {
+      return interacted && !muted
+    },
+    status: () => ({
+      muted,
+      footfalls,
+      playing:
+        active &&
+        context?.state === 'running' &&
+        layers.some((name) => mix[name] && tracks.get(name)?.buffer),
+      layers: layers.filter((name) => active && mix[name] > 0 && tracks.get(name)?.buffer),
+    }),
+  }
+}

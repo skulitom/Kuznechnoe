@@ -1,0 +1,73 @@
+import * as T from 'three'
+
+// Local contact shade follows the rendered ground, even on a steep cut.
+// Stamp once per 16 m square, in world coordinates. The 32 m fade fits
+// inside the 80 m patch even when the eye reaches the edge of the square.
+export function treeShade() {
+  const n = 512, span = 80, density = n / span
+  const pixels = new Uint8Array(n * n)
+  const map = new T.DataTexture(pixels, n, n, T.RedFormat)
+  map.minFilter = map.magFilter = T.LinearFilter
+  const centre = new T.Vector2(Infinity, Infinity)
+  const cells = new Map()
+  const cell = x => Math.floor(x / 16)
+  let positions
+  function index(base, species) {
+    positions = base.array
+    for (let i = 0; i < base.count; i++) {
+      if (species.getX(i) >= 8 || base.getW(i) < 1.8) continue
+      const key = 1000 * cell(base.getX(i)) + cell(base.getZ(i))
+      if (!cells.has(key)) cells.set(key, [])
+      cells.get(key).push(i * 4)
+    }
+  }
+  function stamp(i) {
+    const r = density * Math.min(1.62, 0.16 + positions[i + 3] * 0.078)
+    const u = (positions[i] - centre.x) * density + (n - 1) * 0.5
+    const v = (positions[i + 2] - centre.y) * density + (n - 1) * 0.5
+    for (let j = Math.max(0, Math.ceil(v - r)); j <= Math.min(n - 1, v + r); j++) {
+      for (let k = Math.max(0, Math.ceil(u - r)); k <= Math.min(n - 1, u + r); k++) {
+        const q = ((j - v) ** 2 + (k - u) ** 2) / (r * r)
+        if (q >= 1) continue
+        const dst = j * n + k
+        pixels[dst] = Math.max(pixels[dst], 255 * (1 - q) ** 3)
+      }
+    }
+  }
+  function update({ x, z }) {
+    const a = cell(x), b = cell(z)
+    if (centre.x === a * 16 + 8 && centre.y === b * 16 + 8) return
+    centre.set(a * 16 + 8, b * 16 + 8)
+    pixels.fill(0)
+    for (let i = a - 2; i <= a + 2; i++)
+      for (let j = b - 2; j <= b + 2; j++) {
+        const group = cells.get(i * 1000 + j)
+        if (group) for (const at of group) stamp(at)
+      }
+    map.needsUpdate = true
+  }
+  return { index, update, map, centre }
+}
+
+export const forestFloor = `
+  uniform sampler2D rootShade;
+  uniform vec2 shadeCentre;
+  // Interpolate the materials, never the numeric land-cover classes.
+  vec3 coverWeights(vec2 p) {
+    float id=texture2D(cover,p).r*255.;
+    return vec3(float(abs(id-1.)<.46),float(abs(id-11.)<.49),
+                float((id>3.5 && id<6.5) || id>11.5));
+  }
+  vec3 groundWeights(vec2 uv) {
+    vec2 dim=vec2(textureSize(cover,0));
+    vec2 pos=uv*dim-.5;
+    vec2 centre=(floor(pos)+.5)/dim;
+    vec2 w=fract(pos);
+    vec2 d=1./dim;
+    return mix(
+      mix(coverWeights(centre),coverWeights(centre+vec2(d.x,0.)),w.x),
+      mix(coverWeights(centre+vec2(0.,d.y)),coverWeights(centre+d),w.x),
+      w.y);
+  }
+`
+

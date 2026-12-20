@@ -1,0 +1,1624 @@
+import '@fontsource-variable/onest'
+import './style.css'
+import { together } from './together.js'
+import { asset, photoURL } from './assets.js'
+import {
+  createElement,
+  Box,
+  Map as MapIcon,
+  Footprints,
+  Camera,
+  Info,
+  Maximize,
+  Minimize,
+  Sun,
+  Cloud,
+  CloudRain,
+  CloudSnow,
+  CloudFog,
+  Sunrise,
+  Sunset,
+  MoonStar,
+  Leaf,
+  Sprout,
+  Snowflake,
+  ChevronDown,
+  ChevronUp,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Minus,
+  House,
+  MapPin,
+  MapPinOff,
+  Route,
+  Play,
+  Pause,
+  X,
+  Mountain,
+  Move3d,
+  Images,
+  Link,
+  ExternalLink,
+  RotateCcw,
+  Move,
+  Orbit,
+  Scan,
+  Volume2,
+  VolumeX,
+} from 'lucide'
+import { walkAmbience } from './ambience.js'
+import { skies, periods, readConditions, shareConditions } from './conditions.js'
+import { eastMap, eastGrade } from './eastRidge.js'
+import { gradeSquare } from './plazas.js'
+import { inShop, shopCoords, doorAction, slideDoor, useDoor } from './marketPlan.js'
+import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunUpper, sunStatus } from './sunPlan.js'
+import { createWorld, journey } from './world.js'
+import { clamp, sampler } from './landscape.js'
+import { bounds, eyeHeight, walker } from './walk.js'
+import { captureMouse, mouseLook, walkLens } from './mouseLook.js'
+import { atlas } from './atlas.js'
+import { english, toggleLanguage, t, tr, nameOf, labelOf, streetName } from './language.js'
+import { places, credit } from './places.js'
+import { sources, sphereViewer } from './photos.js'
+
+const $ = (q) => document.querySelector(q)
+const el = (id) => document.getElementById(id)
+const icon = (shape, w = 19) =>
+  createElement(shape, { width: w, height: w, 'stroke-width': 1.9, 'aria-hidden': true }).outerHTML
+const btn = (id, shape, label, cls = 'round glass') =>
+  '<button class="' +
+  cls +
+  '" id="' +
+  id +
+  '" title="' +
+  t(label) +
+  '" aria-label="' +
+  t(label) +
+  '">' +
+  icon(shape) +
+  '</button>'
+const { sin, cos, atan2, hypot, round } = Math
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+const compact = () => innerWidth < 760
+const local = window.localViews || []
+const canvas = el('world'),
+  map = el('map'),
+  bar = el('bottom'),
+  modal = el('dialog')
+const modes = [
+  ['aerial', Box, '3D view'],
+  ['map', MapIcon, 'Map'],
+  ['walk', Footprints, 'Walk'],
+]
+if (local.length) modes.push(['photo', Camera, '360°'])
+const seasons = [
+  ['Spring', Sprout],
+  ['Summer', Sun],
+  ['Autumn', Leaf],
+  ['Winter', Snowflake],
+]
+const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
+const pose = ([x, z, yaw, pitch, r, lift]) => ({ x, z, yaw, pitch, r, lift })
+const s = { ...pose(home()), mode: 'aerial', season: 1, labels: true }
+const look = mouseLook(s)
+const finePointer = () => matchMedia('(pointer:fine)').matches
+let player,
+  friends,
+  ambience,
+  pickError,
+  spot = null,
+  world,
+  data,
+  chart,
+  H,
+  trip,
+  viewer,
+  selected = null,
+  flight,
+  folded = false,
+  dirty = true,
+  photo = 0,
+  compareModel = false,
+  fov = 73
+let route = null,
+  elapsed = 0,
+  lastFrame = 0,
+  toastTimer,
+  stripScroll = 0
+const keys = new Set()
+function tell(text, ms = 3300) {
+  clearTimeout(toastTimer)
+  el('status').textContent = t(text)
+  el('status').hidden = false
+  toastTimer = setTimeout(() => (el('status').hidden = true), ms)
+}
+function dialog(html, kind = '') {
+  modal.className = 'glass ' + kind
+  modal.innerHTML = btn('dismiss', X, 'Close') + html
+  for (const a of modal.querySelectorAll('a:not([download])')) {
+    a.target = '_blank'
+    a.rel = 'noopener noreferrer'
+  }
+  el('dismiss').onclick = () => modal.close()
+  if (!modal.open) modal.showModal()
+  modal.scrollTop = 0
+}
+modal.onclick = (e) => {
+  if (e.target === modal) {
+    const b = modal.getBoundingClientRect()
+    if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) modal.close()
+  }
+}
+function help() {
+  dialog(
+    tr(
+      `<h2>Прогулка по Кузнечному</h2>
+    <p>Найдите золотой купол храма над озером. Нажмите на метку или фотографию, чтобы перенестись к выбранному месту.</p>
+    <div class="help">
+    <p>${icon(Orbit)}<span><b>Обзор</b> Вращайте и наклоняйте камеру левой кнопкой мыши. Масштаб меняется колёсиком или двумя пальцами.</span></p>
+    <p>${icon(Move)}<span><b>Перемещение</b> Перетаскивайте вид правой кнопкой мыши или двумя пальцами. Можно использовать стрелки. Двойной щелчок приближает выбранное место.</span></p>
+    <p>${icon(Footprints)}<span><b>Прогулка</b> Идите с помощью WASD (ЦФЫВ) или стрелок. Для бега удерживайте Shift, для прыжка нажмите пробел. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Для ускорения удерживайте Shift или кнопку «Быстрее» на телефоне. Зимой по льду можно ходить. Чтобы присесть, удерживайте Ctrl или C (С). Если браузер закрывает вкладку по Ctrl+W, используйте C или двигайтесь стрелками. Чтобы забраться на уступ, прыгните и продолжайте двигаться к нему. У низкой крыши повернитесь к краю и прыгните. Если дотянетесь, то подтянетесь автоматически. Кнопка с динамиком или клавиша N (Т) включает и выключает звуки природы, в том числе хруст снега под ногами зимой. Щёлкните по сцене, чтобы осматриваться мышью. Esc вернёт курсор. У дверей «Пятёрочки» и «Солнышка» нажмите E (У) или коснитесь кнопки на экране. Так же можно поднять откидную часть прилавка в «Солнышке». На телефоне двигайтесь джойстиком и поворачивайте камеру пальцем.</span></p>
+    <p>${icon(CloudSnow)}<span><b>Погода и освещение</b> В меню справа вверху выберите время года, погоду и время суток. Чтобы земля покрылась снегом, выберите зиму. Для снегопада включите «Снег».</span></p>
+    <p>${icon(MapIcon)}<span><b>Старт с карты</b> Нажмите «Выбрать старт», укажите точку на карте и выберите «Идти отсюда». Клавиша M вернёт вас на карту.</span></p>
+    <p>${icon(Route)}<span><b>К Окунёвке</b> Следуйте вдоль золотой линии. Выберите остановку или точку на графике высот. Пробел ставит маршрут на паузу. Нажмите «Прогулка», чтобы продолжить пешком.</span></p></div>
+    <p>Во время прогулки приближайте вид колёсиком. Нажмите Esc и выберите «Панорамы», чтобы посмотреть ближайшие снимки Google по направлению взгляда. У гаражей за улицей Новостроек и в некоторых дворах доступен вид со спутника. В 31 точке кнопка «Фото · 2020» откроет снимок здания.</p>
+    <p>Приблизьте карту, чтобы увидеть названия улиц и рельеф. F — полный экран, H — скрыть управление, Home — вернуться к общему виду.</p>
+    <button class="pill accent" id="about">Источники и авторы</button>`,
+      `<h2>Exploring Kuznechnoe</h2>
+    <p>Look for the gold dome of St George’s Church above the lake. Select a marker or a photograph to fly to that place.</p>
+    <div class="help">
+    <p>${icon(Orbit)}<span><b>Orbit</b> Drag to turn and tilt. Scroll or pinch to zoom.</span></p>
+    <p>${icon(Move)}<span><b>Move</b> Right-drag, use two fingers or press the arrow keys. Double-click the ground to move closer.</span></p>
+    <p>${icon(Footprints)}<span><b>Walk</b> Move with WASD or arrows, hold Shift to run and press Space to jump. Walk into a lake to start swimming automatically. Hold Shift or the Faster button on touchscreens to swim faster. In winter you can walk on the ice. Hold Ctrl or C to crouch. If your browser closes tabs with Ctrl+W, use C or move with the arrow keys. To climb a ledge, jump and keep moving toward it. Face a low roof and jump near the edge to pull yourself up automatically if it’s within reach. Press N or use the speaker button to toggle nature sounds, including the crunch of snow underfoot in winter. Click the scene to look with your mouse. Esc releases it. Face the doors at Pyaterochka or Solnishko and press E or tap the prompt. Use the same control for the counter hatch in Solnishko. On touchscreens use the stick and swipe to look.</span></p>
+    <p>${icon(CloudSnow)}<span><b>Weather and light</b> Open the season menu at the top right to choose weather and time of day. Winter covers the ground in snow. Choose Snow for falling flakes in any season.</span></p>
+    <p>${icon(MapIcon)}<span><b>Start on the map</b> Choose Pick walk start, tap a spot and select Walk here. Press M to return to the map.</span></p>
+    <p>${icon(Route)}<span><b>Okunovka route</b> Follow the gold line, scrub the elevation profile or jump to a stop. Space pauses playback. Select Walk to take over at that point.</span></p></div>
+    <p>In Walk mode, scroll to zoom. Press Esc and select Street View to compare your location and direction with nearby Google imagery, where available. In the garage lanes off Novostroyek, in the garden lanes west of Gagarina, near the rink, on Tsentralnaya and in the upper courtyards of Priozerskoye, Satellite map opens the overhead view. At 31 matched viewpoints around town, Photo · 2020 opens a photograph of the same building.</p>
+    <p>On the map, zoom in for street names and slope shading. Press F for fullscreen, H to hide controls or Home to reset.</p>
+    <button class="pill accent" id="about">Sources and credits</button>`,
+    ),
+  )
+  el('about').onclick = () => dialog(sources())
+}
+const satellite = (coords) =>
+  'https://www.google.com/maps/@?api=1&map_action=map&center=' + coords + '&zoom=19&basemap=satellite'
+function street(coords, angle, tilt) {
+  const base = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + coords + '&heading=' + angle
+  if (tilt == null) return base
+  // Maps takes horizontal field of view and positive pitch points up.
+  const horizontal =
+    (2 * Math.atan((Math.tan(((s.fov ?? 73) * Math.PI) / 360) * innerWidth) / innerHeight) * 180) / Math.PI
+  return (
+    base + '&pitch=' + ((-tilt * 180) / Math.PI).toFixed(1) + '&fov=' + clamp(horizontal, 10, 100).toFixed(1)
+  )
+}
+const refs = {
+  'radio-mast': [['61.1235341,29.8897478', 100.43, -3.85 * Math.PI / 180]],
+  'street-market': [['61.1239042,29.8838814', 150.02, -19.03 * Math.PI / 180]],
+  bathhouse: [['61.1249384,29.8781768', 303, -0.045]],
+  creek: [['61.122916,29.8668468', 280, 0.0665]],
+  town: [['61.12458,29.8802809', 188, 0.0248]],
+  yubileynaya: [['61.1246015,29.8800895', 292, -0.14]],
+  pionerskaya: [['61.126533,29.8794167', 309, -0.1]],
+  station: [['61.1155912,29.8710099', 66]],
+  crossing: [['61.1155912,29.8710099', 66]],
+}
+// In the courtyards Street View may snap to a different street.
+// Offer a dated photograph only while the camera faces the matching wall.
+const streetPhotos = [
+  [1041.66, -291.8, 340.5, 186310],
+  [1029.39, -255.23, 334.5, 186311],
+  [975.96, -225.63, 64.3, 186312],
+  [973.82, -225.13, 342.4, 186313],
+  [958.29, -176.02, 335, 186314],
+  [951.66, -163.71, 61.5, 186315],
+  [1173.12, -387.38, 47.5, 186309],
+  [959.78, 1078.37, 184.9, 186286],
+  [948.18, 1117.42, 178.6, 186285],
+  [927.02, 1127.32, 357.4, 186284],
+  [916.64, 1048.13, 284.5, 186283],
+  [687.66, 838, 283.8, 186282],
+  [784.12, 820.2, 196.1, 186258],
+  [1180.83, 102.72, 60.4, 186316],
+  [1188.92, 108.57, 322.7, 186318],
+  [887.96, -6.28, 86, 186319],
+  [860.56, -22.67, 72, 186302],
+  [977.52, 3.07, 67.2, 186303],
+  [969.43, -8.92, 340.4, 186304],
+  [1044.14, -93.72, 259.4, 186305],
+  [1050.75, -77.64, 337.1, 186306],
+  [989.26, -109.41, 77.7, 186307],
+  [1162.95, -48.49, 319.1, 186308],
+  [1235.75, 19.4, 310.8, 186263],
+  [1195.61, -139.44, 59, 186269],
+  [1337.7, -180.8, 278.3, 186270],
+  [1292.53, -174.08, 60.1, 186271],
+  [1195.53, -135.51, 154.8, 186264],
+  [1118.59, -129.03, 82, 186266],
+  [1298, -188.18, 168.7, 186260],
+  [-173.55, -233.55, 167, 186300],
+  [-90.88, -184.36, 79, 186278],
+  [-111.17, -217.87, 84.4, 186279],
+  [-115.32, -224.18, 8.3, 186280],
+  [-208.53, -344, 279.3, 186277],
+  [-355.03, -406.95, 1.7, 186281],
+  [160.33, 111.31, 63.6, 186301],
+  [176.35, 81.23, 352.6, 186273],
+  [135.93, 53.71, 66.7, 186274],
+  [-293.22, -368.21, 187.9, 186272],
+  [-348.57, -400.31, 112.2, 186275],
+  [-334.67, -415.64, 67.9, 186276],
+  [42.38, -188.8, 108, 186317],
+  [1245.91, -260.5, 143, 186259],
+]
+function gallery(p, i = 0) {
+  const id = p.photos[i],
+    many = p.photos.length > 1,
+    caption = {
+      school: t('Earlier school building'),
+      'market-yard': tr('За «Пятёрочкой»', 'Behind Pyaterochka'),
+      'market-loading': tr('Разгрузка у «Пятёрочки»', 'Pyaterochka loading bays'),
+      nadezhda: tr('Бар «Надежда»', 'Nadezhda bar'),
+      'station-0384': tr('Электричка на Санкт-Петербург', 'St Petersburg commuter train'),
+      'station-cash': tr('Билетная касса', 'Ticket office'),
+      'station-island': tr('Переход к островной платформе', 'Crossing to the island platform'),
+      'station-winter': tr('Зимний вечер на станции', 'Winter evening at the station'),
+      'church-thaw': tr('Весенняя дорога к храму', 'Church road in spring'),
+      'nadezhda-rear': tr('Бар «Надежда» со двора', 'Nadezhda from the courtyard'),
+      'novostroyek-climb': tr('Тропинки у лестницы', 'Footpaths beside the steps'),
+      'novostroyek-descent': tr('Спуск к стоянке', 'Steps down to the car park'),
+    }[id] ?? nameOf(p)
+  dialog(
+    `<img class="hero" src="${photoURL(id)}" alt="${caption}">
+    <div class="caption"><div><b>${caption}</b><small>${credit(id, english)}</small></div>
+    ${many ? btn('previous', ChevronLeft, 'Previous photograph') + btn('next', ChevronRight, 'Next photograph') : ''}</div>`,
+    'gallery',
+  )
+  if (many) {
+    el('next').onclick = () => gallery(p, (i + 1) % p.photos.length)
+    el('previous').onclick = () => gallery(p, (i + p.photos.length - 1) % p.photos.length)
+  }
+}
+function pageLanguage() {
+  document.documentElement.lang = english ? 'en' : 'ru'
+  document.title = tr('Кузнечное · Прогулка в 3D', 'Kuznechnoe · 3D explorer')
+  $('meta[name=description]').content = tr(
+    'Исследуйте Кузнечное в 3D. Пройдите от станции по лесной дороге к пляжу Окунёвки.',
+    'Explore Kuznechnoe in 3D, from the railway station to the forest road and Okunovka Beach.',
+  )
+  el('brand').title = tr('Вернуться к общему виду', 'Return to the town overview')
+  $('#brand span').innerHTML =
+    t('Kuznechnoe') + '<small>' + tr('Ленинградская область', 'Leningrad Oblast, Russia') + '</small>'
+  $('nav').setAttribute('aria-label', tr('Режим просмотра', 'View mode'))
+  canvas.setAttribute(
+    'aria-label',
+    tr('Интерактивная 3D-модель Кузнечного', 'Interactive 3D model of Kuznechnoe'),
+  )
+  map.setAttribute('aria-label', tr('Карта Кузнечного', 'Map of Kuznechnoe'))
+  syncDoor()
+  syncJump()
+  el('credits').textContent = tr('Источники', 'Credits')
+  $('footer a').textContent = tr('© Участники OpenStreetMap', '© OpenStreetMap contributors')
+  if (el('loading')) {
+    $('#loading b').textContent = t('Kuznechnoe')
+    $('#loading span').textContent = tr('Загружаем посёлок…', 'Loading the landscape…')
+  }
+}
+pageLanguage()
+
+function changeLanguage() {
+  if (el('strip')) stripScroll = el('strip').scrollLeft
+  toggleLanguage()
+  pageLanguage()
+  el('status').hidden = true
+  header()
+  drawPins = pins()
+  if (s.picking) startBar()
+  else if (route) routeBar()
+  else if (s.mode === 'photo') photoBar()
+  else if (selected) detail(selected)
+  else dock()
+  sync()
+  el('language').focus({ preventScroll: true })
+}
+
+function soundButton() {
+  const button = el('sound')
+  const muted = !ambience.enabled
+  button.innerHTML = icon(muted ? VolumeX : Volume2)
+  button.title = muted
+    ? tr('Включить звуки природы (N)', 'Enable nature sounds (N)')
+    : tr('Выключить звуки природы (N)', 'Mute nature sounds (N)')
+  button.setAttribute('aria-label', tr('Звуки природы', 'Nature sounds'))
+  button.setAttribute('aria-pressed', String(!muted))
+  button.setAttribute('aria-keyshortcuts', 'N')
+}
+
+let drawPins
+function header() {
+  $('nav').innerHTML = modes
+    .map(([id, img, text]) => `<button data-mode="${id}">${icon(img, 18)}${t(text)}</button>`)
+    .join('')
+  $('nav').onclick = (e) => {
+    const m = e.target.closest('button')?.dataset.mode
+    if (m) switchMode(m)
+  }
+  el('brand').onclick = reset
+  const skyNames = [tr('Ясно', 'Clear'), t('Overcast'), tr('Дождь', 'Rain'), tr('Снег', 'Snow'), tr('Туман', 'Mist')]
+  const dayNames = [tr('Утро', 'Morning'), tr('День', 'Daytime'), tr('Вечер', 'Evening'), tr('Ночь', 'Night')]
+  const skyIcons = [Sun, Cloud, CloudRain, CloudSnow, CloudFog]
+  const dayIcons = [Sunrise, Sun, Sunset, MoonStar]
+  const group = (heading, attr, values, icons, labels) =>
+    `<div role="group" aria-label="${heading}"><b>${heading}</b><div class="choices">${values.map((v, i) =>
+      `<button ${v === 'overcast' ? 'id="overcast"' : ''} data-${attr}="${v}">${icon(icons[i], 21)}${labels[i]}</button>`
+    ).join('')}</div></div>`
+  el('tools').innerHTML =
+    `<div id="weather"><button class="glass pill" id="season" aria-controls="menu" aria-expanded="false"></button>
+    <div hidden class="glass menu" id="menu">
+      ${group(tr('Время года', 'Season'), 'season', [0, 1, 2, 3], seasons.map(v => v[1]), seasons.map(v => t(v[0])))}
+      ${group(tr('Погода', 'Weather'), 'weather', skies, skyIcons, skyNames)}
+      ${group(tr('Время суток', 'Time of day'), 'time', periods, dayIcons, dayNames)}
+    </div></div>
+    <button class="round glass" id="language" lang="${tr('en', 'ru')}" title="${tr('English', 'Русский')}" aria-label="${tr('English', 'Русский')}">${tr('EN', 'RU')}</button>` +
+    btn('fullscreen', document.fullscreenElement ? Minimize : Maximize, 'Toggle fullscreen') +
+    btn('help', Info, 'How to explore')
+  el('controls').innerHTML = `
+    <button class="glass" id="north" aria-label="${t('Face north')}" title="${t('Face north')}">
+    <svg width="42" height="42" viewBox="0 0 48 48"><text x="24" y="10" font-weight="700" fill="white" font-size="10" text-anchor="middle">${tr('С', 'N')}</text>
+      <path fill="#ff7861" d="M24 13 30 28 24 26 18 28Z"/><path fill="#fff" d="M24 42 30 28 24 26 18 28Z"/></svg></button>
+    <div class="glass zoom">${btn('plus', Plus, 'Zoom in', 'round')}${btn('minus', Minus, 'Zoom out', 'round')}</div>
+    ${btn('sound', Volume2, 'Nature sounds')}${btn('reset', House, 'Reset view')}${btn('labels', s.labels ? MapPin : MapPinOff, 'Toggle place markers')}`
+  friends.mount()
+  el('sound').onclick = ambience.toggle
+  el('language').onclick = changeLanguage
+  el('elevation')?.remove()
+  document
+    .querySelector('footer')
+    .insertAdjacentHTML(
+      'afterbegin',
+      `<span id="elevation" title="${tr('Примерная высота над уровнем моря', 'Approximate elevation above sea level')}">` +
+        icon(Mountain, 14) +
+        '<span></span></span>',
+    )
+  el('fullscreen').onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    } catch {
+      tell('Fullscreen is unavailable in this browser.')
+    }
+  }
+  if (!document.fullscreenEnabled) el('fullscreen').hidden = true
+  document.onfullscreenchange = () =>
+    (el('fullscreen').innerHTML = icon(document.fullscreenElement ? Minimize : Maximize))
+  el('help').onclick = help
+  el('credits').onclick = () => dialog(sources())
+  el('reset').onclick = reset
+  el('north').onclick = () => {
+    if (s.mode === 'map') chart.home()
+    else {
+      s.yaw = 0
+      flight = null
+    }
+    dirty = true
+  }
+  el('labels').onclick = () => {
+    s.labels = !s.labels
+    el('labels').innerHTML = icon(s.labels ? MapPin : MapPinOff)
+    dirty = true
+  }
+  el('plus').onclick = () => zoom(1.35)
+  el('minus').onclick = () => zoom(0.74)
+  const menu = (open) => {
+    el('menu').hidden = !open
+    el('season').setAttribute('aria-expanded', open)
+  }
+  el('season').onclick = () => menu(el('menu').hidden)
+  document.onpointerdown = (e) => {
+    if (!e.target.closest('#weather')) menu(false)
+  }
+  function showConditions() {
+    const [txt, img] = seasons[s.season]
+    const w = skies.indexOf(s.weather), p = periods.indexOf(s.timeOfDay)
+    s.overcast = s.weather !== 'clear'
+    const description = [t(txt), skyNames[w], dayNames[p]].join(' · ')
+    const button = el('season')
+    button.title = description
+    button.setAttribute('aria-label', tr('Время года, погода и время суток', 'Season, weather and time of day') + ' · ' + description)
+    button.innerHTML = icon(w ? skyIcons[w] : p !== 1 ? dayIcons[p] : img) + '<span>' + t(txt) + '</span>' + icon(ChevronDown, 15)
+    for (const b of el('menu').querySelectorAll('button')) {
+      const { season, weather, time } = b.dataset
+      b.setAttribute('aria-pressed', +season === s.season || weather === s.weather || time === s.timeOfDay)
+    }
+    world?.season.value.set(+(s.season === 0), +(s.season === 2), +(s.season === 3))
+    world?.refresh()
+    menu(false)
+    dirty = true
+  }
+  el('menu').onclick = (e) => {
+    const b = e.target.closest('button')
+    if (!b) return
+    const { season, weather, time } = b.dataset
+    if (weather) s.weather = weather === 'overcast' && s.weather === weather ? 'clear' : weather
+    if (time) s.timeOfDay = time
+    if (season !== undefined) s.season = Number(season)
+    showConditions()
+    el('season').focus({ preventScroll: true })
+  }
+  if (!s.weather) {
+    const params = new URLSearchParams(location.search)
+    Object.assign(s, readConditions(params))
+    const requested = seasons.findIndex(([name]) => name.toLowerCase() === params.get('season'))
+    s.season = requested < 0 ? 1 : requested
+  }
+  showConditions()
+}
+function pins() {
+  const all = places.concat(
+    local.map((p, i) => ({
+      ...p,
+      id: 'local' + i,
+      icon: Camera,
+      label: p.name,
+      pose: [p.x, p.z],
+      number: i,
+    })),
+  )
+  el('pins').innerHTML = all
+    .map(
+      (p) =>
+        `<button hidden id="pin-${p.id}" class="pin" aria-label="${labelOf(p)}" title="${labelOf(p)}"><span>${icon(p.icon, 16)}<b>${labelOf(p)}</b></span><i></i></button>`,
+    )
+    .join('')
+  for (const p of all) {
+    p.node = el('pin-' + p.id)
+    p.node.onclick = () => (p.number == null ? visit(p) : openPhoto(p.number))
+  }
+  return () => {
+    const onMap = s.mode === 'map'
+    if (spot) {
+      const [x, y] = chart.point(spot.x, spot.z)
+      Object.assign(el('spawn').style, { left: x + 'px', top: y + 'px' })
+    }
+    if (el('pins').hidden) return
+    const used = []
+    if (onMap && friends.other) {
+      const [x, y] = chart.point(friends.other.x, friends.other.z)
+      used.push([x, y, 32])
+    }
+    const W = innerWidth,
+      H = innerHeight
+    for (const p of all) {
+      const node = p.node
+      const [x, y, depth] = onMap ? chart.point(...p.pose) : world.point(p.pose[0], p.pose[1], p.high || 1)
+      const personal = p.number != null
+      let show =
+        s.labels &&
+        s.mode !== 'photo' &&
+        !route &&
+        (!selected || onMap) &&
+        s.mode !== 'walk' &&
+        depth < 1 &&
+        depth >= 0 &&
+        x > 20 &&
+        x < W - 24 &&
+        y > (compact() ? 166 : 143) &&
+        y < H - (folded ? 74 : 134)
+      if (personal && !onMap && s.r > 560) show = false
+      // Keep distant pins off nearby buildings when orbiting at street level.
+      if (!onMap && (s.r < 32 || hypot(p.pose[0] - s.x, p.pose[1] - s.z) > s.r * 5.5)) show = false
+      const half = labelOf(p).length * 3.5 + 27
+      let dot = personal || x < half + 5 || x > W - half - 5 || (x > W - 100 && y > H * 0.26 && y < H * 0.7)
+      for (const [X, Y, r] of used) {
+        if (Math.abs(y - Y) < 65 && Math.abs(x - X) < half + r + 8) dot = true
+        if (Math.abs(y - Y) < 41 && Math.abs(x - X) < 17 + r) show = false
+      }
+      if (dot && !onMap && !personal) show = false
+      node.hidden = !show
+      if (show) {
+        used.push([x, y, dot ? 18 : half])
+        node.classList.toggle('dot', dot)
+        node.style.left = x + 'px'
+        node.style.top = y + 'px'
+      }
+    }
+  }
+}
+function swimHint() {
+  return finePointer() ? 'WASD swim · Shift swim faster' : 'Use the stick to swim and hold Faster to speed up'
+}
+function syncJump() {
+  const button = el('jump')
+  button.textContent = s.swimming ? tr('Быстрее', 'Faster') : tr('Прыжок', 'Jump')
+  button.classList.toggle('swim', !!s.swimming)
+  if (!s.swimming) keys.delete('swimFast')
+}
+function sync() {
+  if (s.mode !== 'walk' && document.pointerLockElement === canvas) document.exitPointerLock()
+  el('app').dataset.mode = s.mode
+  el('app').classList.toggle('picking', !!s.picking)
+  el('spawn').hidden = !spot
+  document
+    .querySelectorAll('[data-mode]')
+    .forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === s.mode))
+  map.hidden = s.mode !== 'map'
+  canvas.hidden = !map.hidden
+  el('weather').hidden = s.mode === 'photo' || s.mode === 'map' || !world
+  syncDoor()
+  syncJump()
+  el('jump').hidden = el('joystick').hidden = s.mode !== 'walk'
+  el('sound').hidden = s.mode !== 'walk' || !ambience.supported
+  ambience.sync()
+  soundButton()
+  el('controls').hidden = !!route
+  el('labels').hidden = !!s.picking || s.mode === 'photo' || s.mode === 'walk' || !!selected
+  el('north').hidden = s.mode === 'photo'
+  el('elevation').hidden = s.mode === 'photo' || s.picking
+  el('pins').hidden = !!s.picking || s.mode === 'photo' || s.mode === 'walk' || !!route
+  dirty = true
+}
+function fly(to) {
+  const from = { ...s }
+  const end = pose(to)
+  let delta = end.yaw - s.yaw
+  end.yaw = s.yaw + atan2(sin(delta), cos(delta))
+  const d = hypot(end.x - s.x, end.z - s.z)
+  flight = { from, end, d, start: null, duration: reduced ? 0 : Math.min(2200, 840 + d * 0.63) }
+  dirty = true
+}
+function leave() {
+  friends?.remember()
+  look.reset()
+  route = null
+  s.target = null
+  s.orbitFov = null
+  selected = null
+  flight = null
+  keys.clear()
+  s.picking = false
+  spot = null
+  player.reset()
+  el('status').hidden = true
+}
+function reset() {
+  leave()
+  if (!world) {
+    chart.home()
+    sync()
+    dock()
+    return
+  }
+  const aerial = s.mode === 'aerial'
+  s.mode = 'aerial'
+  folded = false
+  stripScroll = 0
+  if (aerial) fly(home())
+  else Object.assign(s, pose(home()))
+  sync()
+  dock()
+}
+function visit(p, { showCard = false } = {}) {
+  if (!world) {
+    gallery(p)
+    return
+  }
+  if (el('strip')) stripScroll = el('strip').scrollLeft
+  leave()
+  selected = p
+  if (s.mode === 'walk' && !showCard) {
+    startWalk(p)
+    return
+  }
+  if (s.mode !== 'aerial') Object.assign(s, pose(home()))
+  s.mode = 'aerial'
+  fly(p.pose)
+  sync()
+  detail(p)
+}
+function pickStart(point) {
+  const where = point ? player.start(...point, 25, false, true) : null
+  s.picking = true
+  spot = where?.error ? null : where
+  sync()
+  pickError = where?.error
+  startBar()
+}
+function startBar() {
+  const message = t(pickError || 'Select a spot on the map')
+  bar.className = 'walkStart glass'
+  bar.innerHTML = `<div aria-live="polite"><b>${spot ? (spot.offset ? tr('Ближайшее свободное место', 'Nearby open ground') : streetName(world.roads.street(spot.x, spot.z)) || tr('Точка старта', 'Starting point')) : message}</b>
+    <small>${spot ? round(H(spot.x, spot.z)) + tr(' м · Нажмите на карту для переноса', ' m elevation · Select to move pin') : tr('Сдвиньте или приблизьте карту', 'Drag to pan or zoom in for precision')}</small></div>
+    ${spot ? '<button class="pill accent" id="confirmWalk">' + icon(Footprints, 16) + t('Walk here') + '</button>' : ''}
+    ${btn('cancelPick', X, 'Cancel selection', 'round')}`
+  if (spot) el('confirmWalk').onclick = () => switchMode('walk')
+  el('cancelPick').onclick = () => {
+    leave()
+    sync()
+    dock()
+  }
+}
+function lockMouse() {
+  if (!finePointer() || document.pointerLockElement === canvas) return
+  look.reset()
+  captureMouse(canvas).catch(() => {
+    if (s.mode === 'walk' && !document.pointerLockElement)
+      tell('Click the scene to retry mouse capture, or drag to look around.')
+  })
+}
+// Keep the orbit target in front of the window so zoom and rotate remain available.
+function lookout([x, z, height, heading, down, fov]) {
+  leave()
+  // A narrow portrait screen would otherwise crop out the shop on the right.
+  const narrow = clamp((0.74 - innerWidth / innerHeight) / 0.28, 0, 1)
+  const yaw = (-(heading + 14 * narrow) * Math.PI) / 180,
+    pitch = (down * Math.PI) / 180,
+    r = 17
+  const a = x - sin(yaw) * cos(pitch) * r,
+    b = z - cos(yaw) * cos(pitch) * r
+  Object.assign(s, {
+    mode: 'aerial',
+    x: a,
+    z: b,
+    yaw,
+    pitch,
+    r,
+    lift: height - H(a, b) - sin(pitch) * r,
+    orbitFov: fov + 6 * narrow,
+  })
+  folded = true
+  sync()
+  dock()
+  dirty = true
+}
+function openLocation() {
+  if (friends.acceptLink()) return
+  const metre = /^#route=(\d+(?:\.\d+)?)$/.exec(location.hash)
+  if (world && metre) {
+    beginRoute(0, false)
+    route.d = Math.min(Number(metre[1]), trip.length)
+    route.foot = true
+    routeState()
+    routeUpdate(0)
+    return
+  }
+  if (world && location.hash.startsWith('#view=')) {
+    const place = places.find((p) => p.id === location.hash.slice(6))
+    if (place?.lookout) lookout(place.lookout)
+    else if (place) visit(place, { showCard: true })
+    return
+  }
+  if (!world || !location.hash.startsWith('#walk=')) return
+  const values = location.hash.slice(6).split(',').map(Number)
+  // An optional sixth value disambiguates the two walkable floors of Solnishko.
+  if (values.length < 3 || values.length > 6 || !values.every(Number.isFinite)) return
+  if (values.length === 6 && values[5] !== 2) return
+  const [lat, lon, bearing, tilt, angle, floor] = values
+  const x = (lon - 29.86) * 53890, z = (61.123 - lat) * 111430
+  const upper = floor === 2 && inSunShop(x, z)
+  const position = player.start(x, z, 25, upper, true)
+  if (position.error) {
+    tell(position.error)
+    return
+  }
+  leave()
+  s.x = position.x
+  s.z = position.z
+  s.yaw = (-bearing * Math.PI) / 180
+  startWalk(null, false, upper)
+  if (angle != null) {
+    s.fov = clamp(angle, 12, 73)
+    s.autoLens = false
+  }
+  if (tilt != null) s.pitch = clamp((tilt * Math.PI) / 180, -1.5, 1.5)
+}
+function travel({ x, z, yaw, pitch, upper, roof }) {
+  leave()
+  Object.assign(s, { x, z, yaw })
+  startWalk(null, false, upper, roof)
+  if (pitch != null) s.pitch = pitch
+}
+function startHost() {
+  if (s.mode !== 'walk') {
+    if (s.mode === 'map' && !spot) {
+      const at = player.start(chart.view.x, chart.view.z, 110, false, true)
+      if (at.error) {
+        modal.close()
+        tell(at.error)
+        return false
+      }
+      spot = at
+    }
+    switchMode('walk', false)
+  }
+  return s.mode === 'walk'
+}
+function startWalk(p, capture = true, upper = false, roof = false) {
+  const at = roof ? { x: s.x, z: s.z } : player.start(...(p?.walk || [s.x, s.z]), 110, upper, true)
+  if (at.error) {
+    Object.assign(chart.view, { x: s.x, z: s.z, scale: 0.65 })
+    s.mode = 'map'
+    pickStart([s.x, s.z])
+    return
+  }
+  s.x = at.x
+  s.z = at.z
+  s.sunUpper = sunUpper(s.x, s.z, upper)
+  if (p) {
+    s.yaw = atan2(s.x - p.pose[0], s.z - p.pose[1])
+    if (p.id === 'station') s.yaw = (-14 * Math.PI) / 180
+    if (p.id === 'beach') s.yaw = Math.PI
+    if (p.id === 'lake') s.yaw = -2.65
+    if (p.id === 'power') s.yaw = Math.PI
+    if (p.id === 'rail') s.yaw = 2.13
+    const heading = innerWidth <= innerHeight ? (p.portraitHeading ?? p.heading) : p.heading
+    if (heading != null) s.yaw = (-heading * Math.PI) / 180
+  }
+  s.mode = 'walk'
+  if (roof) player.standOnRoof()
+  player.refreshWater()
+  // A photo stop can open on its measured lens. Leave a wider field on
+  // portrait screens and retain the normal zoom range once walking.
+  s.walkLens = walkLens(innerWidth, innerHeight)
+  s.autoLens = !p?.walkFov || innerWidth <= innerHeight
+  s.fov = s.autoLens ? s.walkLens : p.walkFov
+  s.pitch = p?.tilt ?? (p?.id === 'station' ? -0.112 : 0.018)
+  s.r = 15
+  s.lift = 0
+  sync()
+  dock()
+  tell(
+    s.swimming
+      ? swimHint()
+      : !finePointer()
+        ? 'Use the stick to move and swipe to look around'
+        : capture
+          ? 'WASD walk · Shift run · Ctrl crouch · Space jump · Esc cursor'
+          : 'Click to look around · WASD walk · Ctrl crouch · Space jump',
+    4400,
+  )
+  if (capture) lockMouse()
+}
+function switchMode(mode, capture = true) {
+  if (!world && mode !== 'map') {
+    tell('3D needs WebGL 2. The map and photos are available.')
+    return
+  }
+  if (mode === 'photo') {
+    openPhoto(photo)
+    return
+  }
+  if (mode === s.mode && !route && !selected) {
+    if (mode === 'walk') lockMouse()
+    return
+  }
+  const prev = s.mode,
+    p = selected,
+    hadRoute = !!route,
+    chosen = spot
+  if (mode === 'walk' && route) {
+    const { x, z, yaw, pitch } = trip.pose(route.d, H, true)
+    leave()
+    Object.assign(s, { x, z, yaw })
+    startWalk(null, capture)
+    s.pitch = clamp(pitch, -1.5, 1.5)
+    return
+  }
+  if (mode === 'walk' && prev === 'photo') {
+    const p = local[photo]
+    if (p.match) {
+      const [x, z, heading] = p.match
+      Object.assign(s, { x, z, yaw: s.yaw - (p.yaw || 0) - (heading * Math.PI) / 180 })
+    }
+    const pitch = s.pitch
+    leave()
+    startWalk(null, capture)
+    s.pitch = clamp(pitch, -1.5, 1.5)
+    return
+  }
+  if (mode === 'walk' && prev === 'map' && !chosen) {
+    if (friends.saved && !s.picking) {
+      travel(friends.saved)
+      return
+    }
+    pickStart([chart.view.x, chart.view.z])
+    return
+  }
+  leave()
+  if (mode === 'map') {
+    chart.home()
+    s.mode = 'map'
+    if (p || prev === 'photo' || hadRoute || prev === 'walk' || s.r < 500)
+      Object.assign(chart.view, { x: p ? p.pose[0] : s.x, z: p ? p.pose[1] : s.z, scale: 0.62 })
+  } else if (mode === 'walk') {
+    const fallback = prev === 'aerial' && s.r > 500 && !hadRoute
+    if (prev === 'map') {
+      s.x = chosen.x
+      s.z = chosen.z
+      s.yaw = world.roads.direction(s.x, s.z, s.yaw)
+    }
+    if (fallback && !p) {
+      s.x = 1157
+      s.z = -154
+      s.yaw = 1.35
+    }
+    startWalk(p, capture)
+    return
+  } else {
+    if (prev === 'map' && chart.view.scale > 0.32)
+      Object.assign(s, {
+        x: chart.view.x,
+        z: chart.view.z,
+        r: clamp(750 / chart.view.scale, 145, 1200),
+        pitch: 0.7,
+        lift: 0,
+      })
+    else if (prev === 'map') Object.assign(s, pose(home()))
+    else if (prev !== 'aerial' || hadRoute) Object.assign(s, { r: 230, pitch: 0.46, lift: 3 })
+    s.mode = mode
+  }
+  sync()
+  dock()
+}
+function syncDoor() {
+  const button = el('shopDoor')
+  const action = sunAction(s) || doorAction(s)
+  button.hidden = !action
+  if (action) {
+    button.querySelector('span').textContent =
+      action === 'raise' ? tr('Поднять прилавок', 'Lift counter hatch') :
+      action === 'lower' ? tr('Опустить прилавок', 'Lower counter hatch') :
+      action === 'open' ? tr('Открыть дверь', 'Open door') : tr('Закрыть дверь', 'Close door')
+  }
+}
+function updateWalkInfo() {
+  const lat = (61.123 - s.z / 111430).toFixed(6),
+    lon = (29.86 + s.x / 53890).toFixed(6)
+  el('geo').textContent = lat + tr('° С, ', '° N, ') + lon + tr('° В', '° E')
+  const address = world.roads.street(s.x, s.z)
+  const name = el('address')
+  if (s.swimming) name.textContent = tr('Плавание', 'Swimming')
+  else if (s.wading) name.textContent = tr('Мелководье', 'Wading')
+  else if (s.onIce) name.textContent = tr('На льду', 'On the ice')
+  else if (inSunShop(s.x, s.z)) {
+    name.textContent = s.sunUpper
+      ? tr('Солнышко · 2 этаж', 'Solnishko · Upstairs')
+      : tr('Солнышко · 1 этаж', 'Solnishko · Ground floor')
+  } else if (inShop(s.x, s.z)) name.textContent = tr('Пятёрочка', 'Pyaterochka')
+  else if (s.x > 1289 && s.x < 1307 && s.z > -93 && s.z < -80)
+    name.textContent = tr('Рынок на Юбилейной', 'Yubileynaya market')
+  else if (Math.hypot(s.x + 56.7, s.z + 118.1) < 10.6) name.textContent = streetName('Кузнечное, КНИ')
+  else name.textContent = streetName(address) || t('Kuznechnoe')
+  const link = el('compare')
+  const bearing = round(((((-s.yaw * 180) / Math.PI) % 360) + 360) % 360)
+  const ref = streetPhotos.find(
+    ([x, z, b]) => Math.hypot(x - s.x, z - s.z) < 8 && Math.cos(((b - bearing) * Math.PI) / 180) > 0.866,
+  )
+  // The nearest panorama can be on a different street at the rink and upper bend.
+  const overhead =
+    (s.x > 1330 && s.x < 1455 && s.z > 23 && s.z < 204) ||
+    (s.x > 1222 && s.x <= 1330 && s.z > 159 && s.z < 366) ||
+    Math.hypot(s.x - 104.8, s.z + 74) < 37 ||
+    (s.x > 665 && s.x < 930 && s.z > -104 && s.z < 51) ||
+    address === 'Центральная улица' ||
+    (s.x > -381 && s.x < -192 && s.z > -570 && s.z < -242) ||
+    (s.x >= -192 && s.x < -18 && s.z < -89 && s.z > -292) ||
+    (s.z < -308 && s.z > -493 && Math.abs(s.x - 0.74 * s.z - 173) < 26)
+  link.firstChild.nodeValue = t(ref ? 'Photo · 2020' : overhead ? 'Satellite map' : 'Street View') + ' '
+  link.href = ref
+    ? 'https://xn--d1aqfbaa1ao.xn--p1ai/photo/' + ref[3] + '/'
+    : overhead
+      ? satellite(lat + ',' + lon)
+      : street(lat + ',' + lon, bearing, s.pitch)
+}
+function dock() {
+  if (s.mode === 'walk') {
+    bar.className = 'walkInfo glass'
+    bar.innerHTML =
+      '<div><b id="address"></b><small id="geo"></small></div><a class="pill" target="_blank" rel="noopener" id="compare">' +
+      t('Street View') +
+      ' ' +
+      icon(ExternalLink, 14) +
+      '</a>' +
+      btn('copySpot', Link, location.protocol === 'file:' ? 'Copy coordinates' : 'Copy walk link', 'round')
+    updateWalkInfo()
+    el('copySpot').onclick = async () => {
+      const values = [
+        (61.123 - s.z / 111430).toFixed(6),
+        (29.86 + s.x / 53890).toFixed(6),
+        round(((((-s.yaw * 180) / Math.PI) % 360) + 360) % 360),
+      ]
+      const offline = location.protocol === 'file:'
+      const here = new URL(location.href)
+      if (s.season === 1) here.searchParams.delete('season')
+      else here.searchParams.set('season', seasons[s.season][0].toLowerCase())
+      shareConditions(here.searchParams, s)
+      const link = offline
+        ? values.slice(0, 2).join(', ')
+        : here.href.split('#')[0] +
+          '#walk=' +
+          [...values, ((s.pitch * 180) / Math.PI).toFixed(2), s.fov.toFixed(2), ...(s.sunUpper ? [2] : [])].join(',')
+      try {
+        await navigator.clipboard.writeText(link)
+        tell(offline ? 'Coordinates copied' : 'Walk link copied')
+      } catch {
+        el('geo').textContent = values.slice(0, 2).join(', ')
+        tell('Select the coordinates below to copy them.')
+      }
+    }
+    return
+  }
+  const onMap = s.mode === 'map' && world
+  bar.className = 'places' + (folded ? ' folded' : '')
+  bar.innerHTML = `<div class="dockHead"><button class="pill glass" id="collapse">${icon(Images, 17)} ${t('Places')} ${icon(folded ? ChevronUp : ChevronDown, 14)}</button>
+    ${onMap ? '<button id="pick" class="pill accent">' + icon(Footprints, 17) + tr('Выбрать старт', 'Pick walk start') + '</button>' : world ? '<button id="route" class="pill accent">' + icon(Route, 18) + t('Okunovka route') + '</button>' : ''}
+    <span class="instruction">${s.mode === 'map' ? tr('Тяните для сдвига · Колесо для масштаба', 'Drag to pan · Scroll to zoom') : icon(Orbit, 15) + tr(' Тяните для поворота <em></em> Колесо для масштаба', ' Drag to rotate <em></em> Scroll to zoom')}</span></div>
+    ${
+      folded
+        ? ''
+        : `<div class="rail">${btn('back', ChevronLeft, 'Previous places')}<div id="strip">` +
+          places
+            .map(
+              (p, i) =>
+                `<button class="tile" data-i="${i}" aria-label="${tr('Открыть', 'Visit')} ${nameOf(p)}"><img alt="" src="${photoURL(p.photos[0])}"><b>${labelOf(p)}</b></button>`,
+            )
+            .join('') +
+          '</div>' +
+          btn('more', ChevronRight, 'More places') +
+          '</div>'
+    }`
+  el('collapse').onclick = () => {
+    if (el('strip')) stripScroll = el('strip').scrollLeft
+    folded = !folded
+    dock()
+    dirty = true
+  }
+  if (el('pick')) el('pick').onclick = () => pickStart()
+  if (el('route')) el('route').onclick = () => beginRoute()
+  if (!folded) {
+    const strip = el('strip')
+    strip.onclick = (e) => {
+      const b = e.target.closest('.tile')
+      if (b) visit(places[b.dataset.i])
+    }
+    strip.onwheel = (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault()
+        strip.scrollLeft += e.deltaY
+      }
+    }
+    strip.onscroll = () => {
+      if (!strip.isConnected) return
+      el('back').hidden = strip.scrollLeft < 7
+      el('more').hidden = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 7
+    }
+    strip.scrollLeft = stripScroll
+    strip.onscroll()
+    const shift = (d) =>
+      strip.scrollBy({ left: d * strip.clientWidth * 0.73, behavior: reduced ? 'instant' : 'smooth' })
+    el('back').onclick = () => shift(-1)
+    el('more').onclick = () => shift(1)
+  }
+}
+function detail(p) {
+  const nearby = p.nearby && places.find((place) => place.id === p.nearby)
+  const ref = refs[p.id]?.[0]
+  bar.className = 'detail glass'
+  bar.innerHTML = `<button id="photo" aria-label="${tr('Увеличить фото', 'Enlarge photo')} · ${nameOf(p)}">
+    <img src="${photoURL(p.photos[0])}" alt="${nameOf(p)}">${icon(Scan, 17)}</button>
+    <section><h2>${tr(p.shortRu, p.name)}</h2><small lang="ru">${!english && p.shortRu === p.ru ? (p.id === 'sunshop' ? 'Магазин' : 'Кузнечное') : p.ru}</small><p>${tr(p.aboutRu, p.about)}</p>
+    <div class="actions">
+    <button id="walkHere" class="accent pill">${icon(Footprints, 16)}${t('Walk here')}</button>
+    ${p.otherWalk ? '<button id="otherWalk" class="pill">' + icon(Camera, 16) + tr(p.otherWalk.ru, p.otherWalk.en) + '</button>' : ''}
+    ${ref ? `<a class="pill" href="${street(...ref)}" target="_blank" rel="noopener">${t('Street View')} ${icon(ExternalLink, 14)}</a>` : ''}
+    ${p.lookout ? '<button class="pill" id="lookout">' + icon(Camera, 16) + tr('Вид из окна', 'Window view') + '</button>' : ''}
+    ${p.stop ? '<button class="pill" id="join">' + icon(Route, 15) + tr('Маршрут', 'Route') + '</button>' : ''}
+    ${nearby ? '<button id="nearby" class="pill">' + icon(nearby.icon, 16) + labelOf(nearby) + '</button>' : ''}
+    <button id="all" class="pill">${icon(Images, 16)} ${t('Places')}</button>
+    </div></section>${btn('close', X, 'Close place', 'round')}`
+  el('photo').onclick = () => gallery(p)
+  el('walkHere').onclick = () => switchMode('walk')
+  if (p.otherWalk) el('otherWalk').onclick = () => {
+    leave()
+    startWalk({ id: p.id, pose: p.pose, ...p.otherWalk })
+  }
+  el('close').onclick = () => {
+    selected = null
+    sync()
+    dock()
+  }
+  if (nearby) el('nearby').onclick = () => visit(nearby)
+  if (p.lookout) el('lookout').onclick = () => lookout(p.lookout)
+  el('all').onclick = reset
+  if (el('join'))
+    el('join').onclick = () => beginRoute(trip.stops.find(({ label }) => label === p.stop).d, false)
+}
+async function openPhoto(i) {
+  leave()
+  photo = (i + local.length) % local.length
+  const p = local[photo]
+  compareModel = false
+  s.mode = 'photo'
+  s.x = p.x
+  s.z = p.z
+  s.yaw = p.yaw || 0
+  s.pitch = 0
+  fov = 72
+  sync()
+  photoBar()
+  viewer ??= sphereViewer(world.renderer)
+  tell('Loading panorama…', 20000)
+  try {
+    await viewer.load(asset(p.src))
+    if (local[photo] !== p || s.mode !== 'photo') return
+    el('status').hidden = true
+    dirty = true
+  } catch {
+    if (local[photo] === p && s.mode === 'photo') tell('This local panorama could not be opened.')
+  }
+}
+function photoBar() {
+  const p = local[photo]
+  bar.className = 'pano glass'
+  bar.innerHTML =
+    btn('prev360', ChevronLeft, 'Previous panorama') +
+    `<div><b>${nameOf(p)}</b><small></small></div>` +
+    btn('next360', ChevronRight, 'Next panorama') +
+    btn('exit360', X, 'Leave panorama', 'round') +
+    `<button class="pill glass" id="toggleModel" title="${tr('Сравнить панораму с моделью (C)', 'Switch between the panorama and approximate 3D view (C)')}"></button>`
+  const toggle = el('toggleModel')
+  toggle.onclick = () => {
+    compareModel = !compareModel
+    renderCompare()
+  }
+  function renderCompare() {
+    toggle.setAttribute('aria-pressed', String(compareModel))
+    toggle.innerHTML = compareModel
+      ? icon(Camera, 16) + tr(' К панораме', ' Show 360°')
+      : icon(Box, 16) + tr(' К модели', ' Show 3D')
+    bar.querySelector('small').textContent = compareModel
+      ? tr('Модель · ', 'Approximate view · ') + (photo + 1) + ' / ' + local.length
+      : tr(p.dateRu || p.date, p.date) +
+        ' · ' +
+        (photo + 1) +
+        ' / ' +
+        local.length +
+        tr(' · Локально', ' · Local only')
+    dirty = true
+  }
+  renderCompare()
+  el('prev360').onclick = () => openPhoto(photo - 1)
+  el('next360').onclick = () => openPhoto(photo + 1)
+  el('exit360').onclick = () => switchMode('aerial')
+}
+
+function beginRoute(d = 0, play = !reduced) {
+  leave()
+  route = { d, playing: play, foot: false, speed: 1 }
+  s.mode = 'aerial'
+  sync()
+  routeBar()
+}
+function routeBar() {
+  const profile = Array.from({ length: 241 }, (_, i) => H(...trip.at((trip.length * i) / 240)))
+  let low = Math.floor(Math.min(...profile)),
+    hi = Math.ceil(Math.max(...profile))
+  let points = profile.map((v, i) => i * 2 + ',' + round(38 - ((v - low) / (hi - low)) * 34)).join(' ')
+  bar.className = 'journey glass'
+  bar.innerHTML = `<div class="routeTop"><h2>${icon(Route)} ${t('Okunovka route')}</h2><span id="distance"></span>
+      <button class="pill" id="perspective"></button>
+      ${btn('end', X, 'Exit route', 'round')}</div>
+    <div class="stops">${trip.stops.map(({ label }, i) => '<button data-stop="' + i + '">' + t(label) + '</button>').join('')}</div>
+    <div class="player">
+      <button class="round accent" id="play"></button><button id="speed">${route.speed}×</button>
+      <div id="profile">
+        <svg preserveAspectRatio="none" viewBox="0 0 480 41"><polygon points="0,41 ${points} 480,41" fill="#a0c8b9" opacity=".46"/><polyline points="${points}" fill="none" stroke="#e0eee6" stroke-width="1.3"/></svg>
+        <div id="position"></div>
+        <input type="range" title="${tr('Профиль высот', 'Elevation profile')}, ${low}–${hi} ${tr('м', 'metres')}" aria-label="${tr('Расстояние от начала маршрута', 'Distance along the beach route')}" min="0" step="1" max="${round(trip.length)}"></div>
+      <div id="altitude"></div></div>`
+  el('end').onclick = reset
+  el('play').onclick = () => {
+    if (route.d >= trip.length - 1) route.d = 0
+    route.playing = !route.playing
+    routeState()
+  }
+  el('speed').onclick = () => {
+    route.speed = route.speed === 4 ? 0.5 : route.speed * 2
+    el('speed').textContent = route.speed + '×'
+  }
+  el('perspective').onclick = () => {
+    route.foot = !route.foot
+    routeState()
+  }
+  $('#profile input').oninput = (e) => {
+    route.playing = false
+    route.d = Math.min(+e.target.value, trip.length)
+    routeState()
+  }
+  $('.stops').onclick = (e) => {
+    const b = e.target.closest('button')
+    if (!b) return
+    route.playing = false
+    route.d = trip.stops[b.dataset.stop].d
+    routeState()
+  }
+  routeState()
+}
+function routeState() {
+  el('play').innerHTML = icon(route.playing ? Pause : route.d >= trip.length - 1 ? RotateCcw : Play)
+  el('play').setAttribute('aria-label', t(route.playing ? 'Pause route' : 'Play route'))
+  el('perspective').innerHTML = route.foot
+    ? icon(Move3d, 16) + tr('С высоты', 'Aerial view')
+    : icon(Footprints, 16) + tr('Пешком', 'Ground view')
+  dirty = true
+}
+function routeUpdate(dt) {
+  const r = route
+  if (r.playing) {
+    r.d = Math.min(trip.length, r.d + dt * r.speed * (r.foot ? 5 : 23))
+    if (r.d >= trip.length) {
+      r.playing = false
+      routeState()
+    }
+  }
+  Object.assign(s, trip.pose(r.d, H, r.foot))
+  el('distance').textContent =
+    (r.d / 1000).toFixed(2) + ' / ' + (trip.length / 1000).toFixed(2) + tr(' км', ' km')
+  $('#profile input').value = r.d
+  el('position').style.left = (r.d / trip.length) * 100 + '%'
+  el('altitude').innerHTML = icon(Mountain, 16) + round(H(s.x, s.z)) + tr(' м', ' m')
+  const stop = trip.stops.findLastIndex(({ d }) => d <= r.d + 0.5)
+  $('.stops')
+    .querySelectorAll('button')
+    .forEach((b, i) => b.setAttribute('aria-pressed', i === stop))
+}
+function zoom(factor, x, y) {
+  if (route) return
+  flight = null
+  if (s.mode === 'map') chart.zoom(factor, x, y)
+  else if (s.mode === 'photo') fov = clamp(fov / factor, 32, 95)
+  else if (s.mode === 'walk') {
+    s.autoLens = false
+    s.fov = clamp(s.fov / factor, 12, 73)
+  } else s.r = clamp(s.r / factor, 12, 1940)
+  dirty = true
+}
+function move(right, back) {
+  if (s.mode === 'map') {
+    chart.view.x += right / chart.view.scale
+    chart.view.z += back / chart.view.scale
+  } else {
+    let X = s.x + cos(s.yaw) * right + sin(s.yaw) * back,
+      Z = s.z - sin(s.yaw) * right + cos(s.yaw) * back
+    s.x = clamp(X, bounds.west, bounds.east)
+    s.z = clamp(Z, bounds.north, bounds.south)
+  }
+  flight = null
+  dirty = true
+}
+function navigate() {
+  const fingers = new Map()
+  let pan = false,
+    joy = [0, 0]
+  function release() {
+    look.reset()
+    keys.clear()
+    joy = [0, 0]
+    player.stop()
+    el('joystick').firstChild.style.transform = ''
+    fingers.clear()
+    dirty = true
+  }
+  document.addEventListener('pointerlockchange', () => {
+    const locked = document.pointerLockElement === canvas
+    el('app').classList.toggle('locked', locked)
+    if (locked) {
+      fingers.clear()
+      document.activeElement?.blur()
+      if (s.mode !== 'walk') document.exitPointerLock()
+      else if (el('status').textContent.startsWith(tr('Щёлкните для обзора', 'Click to look around')))
+        el('status').hidden = true
+    } else {
+      release()
+      if (s.mode === 'walk') {
+        document.body.classList.remove('clean')
+        tell('Click the scene to look around · M for map')
+      }
+    }
+  })
+  document.addEventListener(window.PointerEvent ? 'pointermove' : 'mousemove', (e) => {
+    if (document.pointerLockElement === canvas && s.mode === 'walk' && look.move(e)) dirty = true
+  })
+  const separation = () => {
+    let [a, b] = fingers.values()
+    return hypot(a.x - b.x, a.y - b.y)
+  }
+  for (const layer of [canvas, map]) {
+    layer.oncontextmenu = (e) => e.preventDefault()
+    layer.onpointerdown = (e) => {
+      if (route) return
+      flight = null
+      if (s.mode === 'walk' && e.pointerType === 'mouse' && e.button === 0 && finePointer()) {
+        if (document.pointerLockElement === canvas) return
+        lockMouse()
+      } else layer.setPointerCapture(e.pointerId)
+      fingers.set(e.pointerId, {
+        x: e.clientX,
+        y: e.clientY,
+        startX: e.clientX,
+        startY: e.clientY,
+        tap: e.button === 0 && !e.shiftKey,
+      })
+      if (fingers.size > 1) for (const f of fingers.values()) f.tap = false
+      pan = e.button !== 0 || e.shiftKey
+    }
+    layer.onpointermove = (e) => {
+      const f = fingers.get(e.pointerId)
+      if (!f || route || document.pointerLockElement === canvas) return
+      if (hypot(e.clientX - f.startX, e.clientY - f.startY) > 5) f.tap = false
+      if (s.mode === 'map' && f.tap) return
+      const dx = e.clientX - f.x,
+        dy = e.clientY - f.y
+      const two = fingers.size === 2,
+        before = two ? separation() : 0
+      f.x = e.clientX
+      f.y = e.clientY
+      if (two && before) zoom(separation() / before)
+      if (s.mode === 'map') move(-dx, -dy)
+      else if (s.mode === 'aerial' && (pan || two)) {
+        const k = (s.r * (two ? 0.45 : 0.91)) / innerHeight
+        move(-dx * k, (-dy * k) / Math.max(0.28, sin(s.pitch)))
+      } else if (!two) {
+        const orbit = s.mode === 'aerial'
+        const k = s.mode === 'photo' ? fov * 0.000052 : 0.0048
+        s.yaw += (orbit ? -dx : dx) * k
+        s.pitch = clamp(s.pitch + (orbit ? dy : -dy) * k, orbit ? 0.09 : -1.33, orbit ? 1.38 : 1.18)
+      }
+      dirty = true
+    }
+    layer.onlostpointercapture = layer.onpointercancel = (e) => fingers.delete(e.pointerId)
+    layer.onpointerup = (e) => {
+      const f = fingers.get(e.pointerId)
+      fingers.delete(e.pointerId)
+      if (f?.tap && layer === map && world && hypot(e.clientX - f.startX, e.clientY - f.startY) <= 5) {
+        pickStart(chart.unproject(e.clientX, e.clientY))
+      }
+    }
+    layer.onwheel = (e) => {
+      e.preventDefault()
+      zoom(Math.exp(-clamp(e.deltaY, -150, 150) * 0.00195), e.clientX, e.clientY)
+    }
+    layer.ondblclick = (e) => {
+      if (route || s.mode !== 'aerial') return
+      const p = world.groundAt(e.clientX, e.clientY)
+      if (p) fly([...p, s.yaw, s.pitch, Math.max(22, s.r * 0.52), 0])
+    }
+  }
+  const stick = el('joystick')
+  function joystick(e) {
+    const b = stick.getBoundingClientRect()
+    let x = e.clientX - b.x - b.width / 2,
+      y = e.clientY - b.y - b.height / 2,
+      k = Math.max(31, hypot(x, y))
+    joy = [x / k, y / k]
+    stick.firstChild.style.transform = 'translate(' + joy[0] * 31 + 'px,' + joy[1] * 31 + 'px)'
+  }
+  stick.onpointerdown = (e) => {
+    stick.setPointerCapture(e.pointerId)
+    joystick(e)
+  }
+  stick.onpointermove = (e) => {
+    if (stick.hasPointerCapture(e.pointerId)) joystick(e)
+  }
+  stick.onlostpointercapture = () => {
+    joy = [0, 0]
+    stick.firstChild.style.transform = ''
+  }
+  el('jump').onpointerdown = (e) => {
+    e.preventDefault()
+    if (s.swimming) {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      keys.add('swimFast')
+    } else player.jump()
+  }
+  el('jump').onlostpointercapture = () => keys.delete('swimFast')
+  el('jump').onclick = (e) => {
+    if (!e.detail) player.jump()
+  }
+  el('shopDoor').onclick = () => {
+    if (useSunDoor(s) || useDoor(s)) dirty = true
+  }
+  // Preserve the physical controls when the keyboard is set to Cyrillic.
+  const movement = ['arrowup', 'arrowdown', 'arrowright', 'arrowleft', 'w', 's', 'a', 'd', 'shift', 'q', 'e']
+  const keyName = (e) => {
+    if (e.key === 'Control') return e.code === 'ControlRight' ? 'ctrlRight' : 'ctrlLeft'
+    return /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase()
+  }
+  const ctrlHeld = () => keys.has('ctrlLeft') || keys.has('ctrlRight')
+  window.onkeydown = (e) => {
+    if (modal.open || e.altKey || e.metaKey) return
+    const k = keyName(e)
+    if (s.mode === 'walk' && (k === 'ctrlLeft' || k === 'ctrlRight' || (k === 'c' && !e.ctrlKey))) {
+      if (e.target.tagName !== 'INPUT' && !e.repeat) keys.add(k)
+      return
+    }
+    // Only claim walking controls while crouching. Leave other browser shortcuts alone.
+    if (e.ctrlKey && !(s.mode === 'walk' && ctrlHeld() && (movement.includes(k) || k === ' '))) return
+    if (k === ' ' && e.target.closest?.('#menu')) return
+    if (k === 'escape') {
+      if (!el('menu').hidden) {
+        el('season').click()
+        el('season').focus({ preventScroll: true })
+        return
+      }
+      if (s.picking) {
+        el('cancelPick').click()
+        return
+      }
+      if (document.pointerLockElement === canvas) {
+        document.exitPointerLock()
+        return
+      }
+      if (document.fullscreenElement) {
+        document.exitFullscreen()
+        return
+      }
+      if (s.mode === 'walk') {
+        document.body.classList.remove('clean')
+        return
+      }
+      if (document.body.classList.contains('clean')) document.body.classList.remove('clean')
+      else reset()
+      return
+    }
+    if (k === 'f' && !e.repeat) {
+      el('fullscreen').click()
+      return
+    }
+    if (k === 'n' && s.mode === 'walk' && ambience.supported) {
+      if (!e.repeat) ambience.toggle()
+      return
+    }
+    if (k === 'm' && !e.repeat) {
+      document.body.classList.remove('clean')
+      switchMode('map')
+      return
+    }
+    if (k === 'e' && s.mode === 'walk' && (sunAction(s) || shopCoords(s.x, s.z))) {
+      e.preventDefault()
+      if (!e.repeat && (useSunDoor(s) || useDoor(s))) dirty = true
+      return
+    }
+    if (k === ' ' && s.mode === 'walk') {
+      e.preventDefault()
+      if (!e.repeat) player.jump()
+      return
+    }
+    if (k === 'h') {
+      document.body.classList.toggle('clean')
+      return
+    }
+    if (k === 'home') {
+      reset()
+      return
+    }
+    if (k === 'c' && s.mode === 'photo' && !e.repeat) {
+      el('toggleModel').click()
+      return
+    }
+    if (route && k === ' ') {
+      e.preventDefault()
+      el('play').click()
+      return
+    }
+    if (e.target.tagName === 'INPUT' || route) return
+    if (['+', '=', '-'].includes(k)) zoom(k === '-' ? 0.81 : 1.25)
+    if (movement.includes(k)) {
+      e.preventDefault()
+      keys.add(k)
+    }
+  }
+  window.onkeyup = (e) => keys.delete(keyName(e))
+  window.onblur = release
+  return (dt) => {
+    if (route || modal.open) return
+    let x = +keys.has('d') - keys.has('a') + keys.has('arrowright') - keys.has('arrowleft') + joy[0]
+    let z = +keys.has('s') - keys.has('w') + keys.has('arrowdown') - keys.has('arrowup') + joy[1]
+    let turn = +keys.has('q') - keys.has('e')
+    const speed = dt * (keys.has('shift') ? 3 : 1) * (s.mode === 'map' ? 405 : s.r * 0.56)
+    if (turn) {
+      s.yaw += turn * dt
+      dirty = true
+    }
+    if (s.mode === 'walk') {
+      if (slideDoor(s, dt, reduced)) dirty = true
+      if (swingSunDoors(s, dt, reduced)) dirty = true
+      const swimming = s.swimming
+      const fast = keys.has('shift') || keys.has('swimFast')
+      if (player.step(dt, x, z, fast, ambience.footfall, ctrlHeld() || keys.has('c'))) dirty = true
+      if (swimming !== s.swimming) {
+        syncJump()
+        if (s.swimming) tell(swimHint(), 2900)
+        else if (el('status').textContent === t(swimHint())) el('status').hidden = true
+      }
+      return
+    }
+    if (!x && !z) return
+    if (s.mode === 'photo') {
+      s.yaw -= x * dt
+      s.pitch = clamp(s.pitch + dt * z, -1, 1)
+      dirty = true
+    } else move(x * speed, z * speed)
+  }
+}
+
+async function start() {
+  data = eastMap(await (await fetch(asset('geo/town.json'))).json())
+  trip = journey(data.route)
+  if (canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
+    world = await createWorld(canvas, data)
+    H = world.H
+  } else {
+    const grid = new Int16Array(await (await fetch(asset('geo/height.bin'))).arrayBuffer())
+    eastGrade(grid, data)
+    gradeSquare(grid)
+    H = sampler(grid)
+    s.mode = 'map'
+    tell('WebGL 2 is unavailable. Showing the interactive map.', 6000)
+  }
+  player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof)
+  ambience = walkAmbience(data, s, (muted) => {
+    soundButton()
+    if (muted !== undefined)
+      tell(
+        muted ? tr('Звуки природы выключены', 'Nature sounds off') : tr('Звуки природы включены', 'Nature sounds on'),
+        1400,
+      )
+  })
+  chart = atlas(map, data, H)
+  friends = together({
+    world, s, player, dialog, modal, icon, tell, startHost, travel,
+    invalidate: () => { dirty = true },
+  })
+  header()
+  drawPins = pins()
+  const input = navigate()
+  dock()
+  sync()
+  window.addEventListener('hashchange', openLocation)
+  openLocation()
+  window.onresize = () => {
+    world?.resize()
+    if (s.mode === 'walk') {
+      s.walkLens = walkLens(innerWidth, innerHeight)
+      if (s.autoLens) s.fov = s.walkLens
+    }
+    dirty = true
+    el('strip')?.onscroll()
+  }
+  let simTime = performance.now()
+  const update = (dt) => {
+    const time = (simTime += dt * 1000)
+    input(dt)
+    friends.update(dt)
+    if (s.mode === 'walk') ambience.update()
+    if (flight) {
+      flight.start ??= time
+      const { from, end, start, duration, d } = flight
+      const f = duration ? clamp((time - start) / duration, 0, 1) : 1
+      const t = f * f * (3 - 2 * f)
+      for (let k in end) s[k] = from[k] + (end[k] - from[k]) * t
+      s.r += Math.min(420, d * 0.43) * sin(Math.PI * t)
+      if (f === 1) flight = null
+      dirty = true
+    }
+    if (route && (dirty || route.playing)) {
+      routeUpdate(dt)
+      dirty = true
+    }
+  }
+  function draw() {
+    const time = simTime
+    if (
+      dirty ||
+      (!reduced && (s.mode === 'aerial' || s.mode === 'walk') &&
+        (s.weather === 'rain' || s.weather === 'snow' ? time - lastFrame > (world?.software ? 85 : 28)
+          : !world?.software && time - lastFrame > 65))
+    ) {
+      if (s.mode === 'map') chart.draw(s, true, friends.other)
+      else if (s.mode === 'photo' && compareModel) {
+        const p = local[photo]
+        const [x, z, heading] = p.match || [p.x, p.z, 270]
+        const yaw = s.yaw - (p.yaw || 0) - (heading * Math.PI) / 180
+        world.render(
+          { ...s, weather: p.overcast ? 'overcast' : 'clear', overcast: !!p.overcast, timeOfDay: 'daytime',
+            mode: 'walk', x, z, yaw, fov, r: 15, jump: 0, bob: 0, crouch: 0 },
+          time * 0.001,
+        )
+      } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
+      else world.render(s, time * 0.001, player.surface)
+      if (dirty) {
+        syncDoor()
+        drawPins()
+        const at = s.mode === 'map' ? spot || chart.view : s
+        if (s.mode === 'walk' && !document.pointerLockElement) {
+          updateWalkInfo()
+        }
+        const altitude = s.mode === 'walk' ? player.surface(s.x, s.z) + s.jump : H(at.x, at.z)
+        $('#elevation span').textContent = round(altitude) + tr(' м', ' m')
+        $('#north svg').style.transform = 'rotate(' + (s.mode === 'map' ? 0 : s.yaw) + 'rad)'
+      }
+      lastFrame = time
+      dirty = false
+    }
+  }
+  window.advanceTime = (ms) => {
+    const n = Math.max(1, Math.ceil(ms / 16.667))
+    for (let i = 0; i < n; i++) update(ms / (n * 1000))
+    // A deterministic frame step must draw animated water even with
+    // reduced motion enabled in the test browser.
+    dirty = true
+    draw()
+    elapsed = performance.now()
+  }
+  window.render_game_to_text = () => {
+    const { x, z } = s.mode === 'map' ? chart.view : s
+    const facing = ((((-s.yaw * 180) / Math.PI) % 360) + 360) % 360
+    return JSON.stringify(
+      {
+        mode: s.mode,
+        together: friends.state(),
+        season: seasons[s.season][0],
+        overcast: !!s.overcast,
+        weather: s.weather,
+        timeOfDay: s.timeOfDay,
+        place: selected?.name,
+        axes: 'Metres from 61.123 N, 29.86 E. +x east, +z south. Heading clockwise from north.',
+        x,
+        z,
+        elevation: s.mode === 'walk' ? player.surface(x, z) : H(x, z),
+        heading: facing,
+        pitchDown: (s.pitch * 180) / Math.PI,
+        ...(s.mode === 'walk' ? { verticalFov: s.fov } : {}),
+        ...(s.mode === 'map' ? { scale: chart.view.scale, picking: !!s.picking, start: spot } : {}),
+        ...(s.mode === 'walk'
+          ? {
+              jump: s.jump,
+              crouching: s.crouch > 0,
+              swimming: s.swimming,
+              wading: s.wading,
+              onIce: s.onIce,
+              waterLevel: s.waterLevel,
+              eyeHeight: eyeHeight(s),
+              climbing: player.climbing,
+              onRoof: player.onRoof,
+              nature: ambience.status(),
+              shop: sunStatus(s) ?? { inside: inShop(x, z), door: s.doorSlide || 0, action: doorAction(s) || null },
+              velocity: player.velocity(),
+              mouseLocked: document.pointerLockElement === canvas,
+              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold Ctrl or C to crouch, Space jump, jump facing a nearby roof to pull up, keep moving into a ledge to climb, E door, N nature sounds, Esc release, M map',
+            }
+          : {}),
+        ...(route ? { routeMetres: route.d, playing: route.playing, onFoot: route.foot } : {}),
+      },
+      (_, v) => (typeof v === 'number' ? +v.toFixed(3) : v),
+    )
+  }
+  const frame = (time) => {
+    update(clamp((time - elapsed) / 1000, 0, 0.1))
+    elapsed = time
+    draw()
+    requestAnimationFrame(frame)
+  }
+  elapsed = simTime
+  frame(elapsed)
+  el('loading').remove()
+}
+start().catch((e) => {
+  console.error(e)
+  el('loading').innerHTML = tr(
+    '<b>Не удалось загрузить посёлок</b><span>Проверьте подключение к сети и повторите попытку.</span><button class="accent pill">Повторить</button>',
+    '<b>Couldn’t load the landscape</b><span>Check your connection and try again.</span><button class="accent pill">Retry</button>',
+  )
+  $('#loading button').onclick = () => location.reload()
+})

@@ -1,0 +1,695 @@
+import { doorParts } from './doorParts.js'
+import { panels, photoWall, photoPlane } from './projection.js'
+
+// The 14 July 2020 DomoPhoto survey, 3dfxVoodoo3, CC BY-SA 4.0.
+// Tile order and retained regions in tools/highway_materials.py. The source
+// photographs and the adapted layouts are credited in public/licenses.txt.
+const four = 37625546,
+  five = 58881419,
+  six = 58881462,
+  seven = 58881420,
+  nine = 58901616,
+  rail = 171779352,
+  sad = 183583310
+const heights = new Map([
+  [four, 13.16],
+  [five, 13.18],
+  [six, 13.16],
+  [seven, 10.13],
+  [nine, 10.15],
+  [rail, 6.96],
+  [sad, 6.96],
+])
+const rect = (x, y, r, b) => [
+  [x, y],
+  [r, y],
+  [r, b],
+  [x, b],
+]
+const { abs, cos, max, min, ceil } = Math
+const metal = 0x514d4b,
+  concrete = 0xa29f96
+const frames = [
+  [
+    1,
+    [
+      [433, 240],
+      [490, 234],
+      [491, 308],
+      [433, 315],
+    ],
+  ],
+  [
+    1,
+    [
+      [433, 376],
+      [491, 370],
+      [491, 443],
+      [433, 449],
+    ],
+  ],
+  [1, rect(432, 512, 491, 591)],
+  [1, rect(433, 655, 490, 734)],
+  [
+    0,
+    [
+      [575, 305],
+      [625, 293],
+      [625, 355],
+      [575, 366],
+    ],
+  ],
+  [
+    0,
+    [
+      [574, 409],
+      [630, 405],
+      [630, 461],
+      [575, 467],
+    ],
+  ],
+  [0, rect(575, 513, 633, 573)],
+  [0, rect(575, 614, 633, 672)],
+  [0, rect(857, 616, 935, 695)],
+  [
+    4,
+    [
+      [303, 269],
+      [365, 242],
+      [365, 366],
+      [303, 390],
+    ],
+  ],
+  [
+    4,
+    [
+      [304, 459],
+      [369, 444],
+      [369, 570],
+      [304, 582],
+    ],
+  ],
+  [5, rect(821, 451, 906, 586)],
+]
+const recessed = [
+  [
+    [450, 601],
+    [547, 597],
+    [547, 676],
+    [450, 673],
+  ],
+  [
+    [451, 514],
+    [547, 503],
+    [547, 593],
+    [451, 600],
+  ],
+  [
+    [450, 422],
+    [546, 405],
+    [546, 500],
+    [450, 510],
+  ],
+  [
+    [450, 325],
+    [545, 296],
+    [545, 402],
+    [450, 420],
+  ],
+]
+export function courts(scene, assets, rod, steps) {
+  const art = panels(scene, assets.courtwork)
+  function decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, solid }) {
+    if (!heights.has(id)) return false
+    const wall = photoWall(art, local)
+    const end = L < 16,
+      forward = cos(angle) > 0,
+      levels = id === rail || id === sad ? 2 : id === seven || id === nine ? 3 : 4
+    const stair = doors.length > 0
+    const tube = (a, b, r = 0.02, c = metal) => rod(local(...a), local(...b), r, c)
+    function brick(lo, hi, top = eaves - 0.12) {
+      const nx = ceil((hi - lo) / 3.36),
+        ny = ceil((top - 0.56) / 2.42)
+      const dx = (hi - lo) / nx,
+        dy = (top - 0.56) / ny
+      for (let i = 0; i < nx; i++)
+        for (let j = 0; j < ny; j++) {
+          wall(
+            1,
+            [
+              [273, 262],
+              [422, 241],
+              [422, 360],
+              [273, 377],
+            ],
+            lo + dx * i,
+            dx,
+            0.56 + j * dy,
+            0.56 + (j + 1) * dy,
+            0.011,
+            2,
+            1,
+          )
+        }
+    }
+    function windowAt(u, n, i, width = 1.37, h = 1.55, y = 1.29 + 2.97 * n) {
+      const [tile, sample] = frames[i]
+      wall(tile, sample, u - width / 2, width, y, y + h, 0.046)
+      box(u, y - 0.027, 0.107, width + 0.118, 0.075, 0.211, n % 2 === 0 ? 0xb8b5aa : 0x99989b)
+      box(u, y + h, 0.057, width + 0.19, 0.095, 0.106, concrete)
+      shadow(u, y - 0.04, width + 0.32, 0.32)
+    }
+    function pipe(u) {
+      const y = at(u, 0.21) + 0.45
+      tube([u, y, 0.196], [u, eaves - 0.79, 0.196], 0.074, 0x74767a)
+      tube([u, y, 0.196], [u, y - 0.17, 0.49], 0.08, 0x707377)
+      tube([u, eaves - 0.79, 0.196], [u, eaves - 0.18, 0.43], 0.075, 0x828689)
+      tube([u, eaves - 0.18, 0.43], [u, eaves - 0.18, 0], 0.095, 0x828689)
+      for (let v = 1.2; v < eaves; v += 2.94) box(u, v, 0.169, 0.18, 0.05, 0.244, metal)
+    }
+    function entry(u, color) {
+      const lattice = id === rail,
+        depth = lattice ? 1.48 : 1.29,
+        w = lattice ? 2 : 2.26
+      const y = max(0.13, at(u, depth) + 0.12),
+        y0 = at(u, 0.39)
+      terrace(u, 0, w + 0.67, depth + 1.61)
+      box(u, y - 0.23, depth / 2, w, 0.46, depth, concrete)
+      steps.add(local(u, 0, depth / 2), angle, w, depth, base + y)
+      box(u, y + 1.1, 0.061, 1.39, 2.24, 0.112, metal)
+      const style = 20 + ((doors.findIndex((d) => d.u === u) + id) % 4)
+      image(style, u, y, 1.23, 2.1, 0.128)
+      doorParts(box, u, y, 0.128, 1.23, 2.1, style)
+      box(u, y + 2.34, 0.116, 0.3, 0.106, 0.174, 0xccc6b6)
+      if (id === five || id === six) {
+        const pos = u + 0.82
+        tube([pos, y, 0.148], [pos, y + 1.79, 0.148], 0.034, 0xc6a767)
+        tube([pos, y + 1.79, 0.148], [pos + 0.177, y + 1.97, 0.148], 0.034, 0xc6a767)
+        tube([pos + 0.177, y + 1.97, 0.148], [pos + 0.177, y + 1.97, 0], 0.034, 0xc6a767)
+        for (const h of [0.41, 1.57]) box(pos, y + h, 0.119, 0.127, 0.05, 0.141, metal)
+      }
+      const top = y + 2.64
+      shadow(u, top, w + 0.52, 2.4)
+      if (lattice) {
+        // The three red trellises rake outwards and support a shallow lean-to.
+        solid.face(
+          [
+            local(u - 1.12, top, 0.03),
+            local(u - 1.12, top - 0.32, 1.66),
+            local(u + 1.12, top - 0.32, 1.66),
+            local(u + 1.12, top, 0.03),
+          ],
+          0x713f32,
+        )
+        for (const side of [-1, 1]) {
+          const a = u + side * 0.964
+          for (let j = 0; j < 4; j++)
+            tube([a, y0, 0.064 + 0.255 * j], [a, top - 0.115 * j, 0.064 + 0.502 * j], 0.037, color)
+          for (let j = 1; j < 5; j++)
+            tube([a, y + 0.49 * j, 0.01], [a, y + 0.474 * j, 0.83 + 0.16 * j], 0.031, color)
+          tube([a, top, 0], [a, top - 0.32, 1.66], 0.064, color)
+        }
+        box(u, top - 0.32, 1.642, 2.21, 0.107, 0.12, color)
+      } else {
+        box(u, top, 0.826, w + 0.5, 0.155, 1.62, 0x9a9591)
+        box(u, top + 0.095, 0.826, w + 0.57, 0.052, 1.69, 0x555456)
+        for (const side of [-1, 1])
+          tube([u + side, top - 0.79, 0.09], [u + side, top - 0.06, 1.45], 0.045, metal)
+      }
+    }
+    function balcony(u, n, w, style) {
+      const y = 0.56 + 2.97 * n,
+        iron = style === 'iron',
+        d = iron ? 0.95 : 1.15
+      shadow(u, y, w + 0.62, 2.05)
+      box(u, y, d * 0.49, w + 0.12, 0.149, d + 0.12, iron ? 0x726e69 : concrete)
+      const sides = [u - w / 2, u + w / 2]
+      for (const a of sides) {
+        box(a, y + 1.02, d * 0.5, 0.056, 0.065, d, metal)
+        for (let j = 1; j <= 5; j++) box(a, y + 0.55, (d * j) / 5, 0.029, 0.98, 0.029, metal)
+      }
+      box(u, y + 1.04, d, w + 0.076, 0.057, 0.068, metal)
+      if (iron) {
+        const count = ceil(w / 0.144)
+        for (let j = 1; j < count; j++)
+          box(u - w / 2 + (w * j) / count, y + 0.556, d, 0.024, 0.97, 0.024, n === 1 ? 0x4d7163 : metal)
+        return
+      }
+      const glass = style === 'glass' || style === 'mint' || style === 'cream'
+      const height = glass ? 2.63 : 1
+      const c =
+        style === 'mint' ? 0x99ae9d : style === 'cream' ? 0xdcd5bc : style === 'ochre' ? 0xaa8957 : 0x939397
+      box(u, y + 0.56, d, w, 1, 0.078, c)
+      if (glass) {
+        box(u, y + height, d / 2, w + 0.13, 0.098, d + 0.12, metal)
+        for (const a of sides) {
+          box(a, y + height / 2, d / 2, 0.064, height, d, c)
+          box(a, y + 1.79, d / 2, 0.078, 1.44, d - 0.114, 0x647071)
+          for (let i = 0; i < 3; i++) box(a, y + 1.79, d * i * 0.49, 0.09, 1.51, 0.049, c)
+        }
+      }
+      const [tile, crop] =
+        style === 'mint'
+          ? [
+              3,
+              [
+                [583, 235],
+                [660, 173],
+                [660, 310],
+                [583, 354],
+              ],
+            ]
+          : style === 'glass'
+            ? [
+                3,
+                [
+                  [584, 375],
+                  [663, 331],
+                  [663, 484],
+                  [584, 512],
+                ],
+              ]
+            : style === 'cream'
+              ? [
+                  1,
+                  [
+                    [581, 328],
+                    [731, 309],
+                    [731, 456],
+                    [581, 468],
+                  ],
+                ]
+              : style === 'ochre'
+                ? [
+                    4,
+                    [
+                      [537, 540],
+                      [741, 559],
+                      [741, 627],
+                      [537, 610],
+                    ],
+                  ]
+                : [
+                    1,
+                    [
+                      [584, 260],
+                      [735, 246],
+                      [735, 286],
+                      [584, 305],
+                    ],
+                  ]
+      wall(tile, crop, u - w / 2, w, y + 0.074, y + height, d + 0.048)
+    }
+
+    function recess(u, w, j) {
+      // The galleries have full-height masonry piers. The dark returns
+      // behind them make the changes of plane visible from the footpath.
+      box(u, eaves / 2 + 0.19, 0.063, w, eaves - 0.68, 0.089, 0x403c36)
+      for (const side of [-1, 1])
+        box(u + side * w * 0.49, eaves / 2 + 0.16, 0.257, 0.23, eaves - 0.56, 0.48, 0xbbb9ae)
+      for (let n = 0; n < 4; n++) {
+        const v = 0.56 + 2.97 * n
+        const style = j === 2 ? n : j === 1 ? [1, 0, 2, 0][n] : j === 0 ? [0, 0, 1, 1][n] : [0, 2, 0, 3][n]
+        box(u, v, 0.286, w, 0.15, 0.49, 0x85817a)
+        wall(0, recessed[style], u - w * 0.47, w * 0.94, v + 0.085, v + 2.91, 0.168, 5, 4)
+        box(u, v + 1.047, 0.326, w - 0.21, 0.07, 0.144, metal)
+        if (style < 2) box(u, v + 0.57, 0.321, w - 0.24, 0.889, 0.126, style === 0 ? 0xb4aea0 : 0x9a917b)
+        else for (const a of [-1, 0, 1]) box(u + a * w * 0.244, v + 1.96, 0.19, 0.055, 1.8, 0.059, 0xb9b9ac)
+      }
+    }
+
+    if (id === sad) {
+      box(L / 2, eaves - 0.232, 0.107, L, 0.118, 0.311, 0xd5b68b)
+      for (const u of end ? [L / 2] : [L * 0.22, L * 0.51, L * 0.809]) {
+        box(u, eaves + 0.48, -0.948, 1.24, 0.878, 0.267, 0x918375)
+        box(u, eaves + 0.536, -0.793, 0.719, 0.57, 0.051, 0x443e38)
+        for (let j = 0; j < 9; j++) {
+          const arch = (k, z) =>
+            local(u - 0.766 + (1.532 * k) / 9, eaves + 0.747 + 0.32 * Math.sin((k * Math.PI) / 9), z)
+          solid.face([arch(j, -0.57), arch(j + 1, -0.57), arch(j + 1, -3.1), arch(j, -3.1)], 0x786d64)
+        }
+      }
+      if (!stair) {
+        box(L / 2, 3.62, 0.009, L, 6.18, 0.014, 0xcf965a)
+        for (const u of end ? [L - 0.62] : [1.03, 5.95, 11.46, 17.32, 21.29]) {
+          const y = 3.32 + 0.826 * Math.sin(u)
+          tube([u, y - 0.37, 0.04], [u, y, 0.468], 0.034)
+          tube([u, y, 0.365], [u + 0.066, y + 0.077, 0.457], 0.349, 0xe2e0da)
+          tube([u, y - 0.239, 0.464], [u + 0.089, y + 0.072, 0.722], 0.018)
+        }
+        pipe(0.249)
+      }
+      if (stair) {
+        // Use one homography for the plaster, masking only the lower
+        // right-hand corner where a parked car covers the last doorway.
+        const sample = photoPlane([236, 270], [1402, 408], [1402, 705], [236, 724])
+        const patch = (s0, t0, s1, t1) =>
+          art.add(
+            (i, j) =>
+              local(L * (s0 + i * (s1 - s0)), eaves - 0.17 - (eaves - 0.34) * (t0 + j * (t1 - t0)), 0.024),
+            (i, j) => {
+              const [a, b] = sample(s0 + i * (s1 - s0), t0 + j * (t1 - t0))
+              return [1536 + a, 2880 + b]
+            },
+            24,
+            6,
+          )
+        patch(0, 0, 1, 0.71)
+        patch(0, 0.71, 0.657, 1)
+        for (let j = 0; j < 4; j++)
+          wall(
+            7,
+            rect(688, 398, 744, 500),
+            L * (0.657 + (j * 0.343) / 4),
+            (L * 0.343) / 4,
+            0.17,
+            eaves - 0.17 - (eaves - 0.34) * 0.71,
+            0.022,
+          )
+        for (const [i, u] of [2.41, 9.61, 19.83].entries()) {
+          const y = max(0.065, at(u, 1.15) + 0.06)
+          terrace(u, 0, 1.92, 2.96)
+          if (i > 0) {
+            box(u, y + 1.032, 0.076, 1.32, 2.12, 0.105, 0x673b2c)
+            box(u, y + 1.039, 0.133, 1.135, 2.056, 0.03, 0x492a25)
+            box(u + 0.41, y + 1, 0.167, 0.05, 0.145, 0.064, 0xc0b997)
+          }
+          const top = i === 0 ? 3.09 : 2.58
+          for (let j = 0; j < 8; j++) {
+            const point = (n, w) =>
+              local(u - 1.01 + n * 0.2525, top + 0.486 * Math.sin((n * Math.PI) / 8) - 0.214 * w, w)
+            solid.face([point(j, 0), point(j, 1), point(j + 1, 1), point(j + 1, 0)], i ? 0x60543f : 0x824a27)
+            rod(point(j, 1), point(j + 1, 1), 0.032, metal)
+          }
+          for (const v of [u - 1, u + 1]) tube([v, top - 0.846, 0.04], [v, top - 0.22, 1], 0.026)
+          shadow(u, top, 2.44, 1.45)
+        }
+        tube([0.04, 3.35, 0.18], [L - 0.04, 3.35, 0.18], 0.034, 0xdbccad)
+        pipe(L - 0.12)
+      } else {
+        for (let i = 0; i < (end ? 2 : 8); i++)
+          for (let n = 0; n < 2; n++)
+            windowAt(((i + 0.5) * L) / (end ? 2 : 8), n, (n + i) % 3, 1.21, 1.67, 0.84 + n * 3.14)
+      }
+      return true
+    }
+
+    brick(0, L)
+    if (id === rail) {
+      if (end) {
+        if (!forward) {
+          // Gable and vent sit on the projecting edge of the roof.
+          const sample = photoPlane([305, 516], [544, 493], [544, 671], [305, 674])
+          for (let j = 0; j < 4; j++)
+            wall(
+              6,
+              [
+                [305, 516],
+                [544, 493],
+                [544, 671],
+                [305, 674],
+              ],
+              (j * L) / 4,
+              L / 4,
+              4.71,
+              eaves - 0.095,
+              0.031,
+            )
+          for (let j = 0; j < 4; j++)
+            art.add(
+              (s, t) => {
+                const u = (s + j) / 4
+                return local((L + 0.98) * u - 0.49, eaves + 1.75 * (1 - t) * (1 - 2 * abs(u - 0.5)), 0.527)
+              },
+              (s, t) => {
+                const [a, b] = sample(s, 1 - (1 - t) * (1 - 2 * abs((s + j) / 4 - 0.5)))
+                return [a, 2880 + b]
+              },
+              6,
+              3,
+            )
+        }
+        if (!forward)
+          wall(
+            6,
+            [
+              [152, 544],
+              [884, 475],
+              [886, 870],
+              [152, 838],
+            ],
+            0.06,
+            L - 0.13,
+            0.56,
+            4.79,
+            0.021,
+            10,
+            5,
+          )
+        box(L / 2, eaves + 0.53, 0.584, 0.72, 0.41, 0.13, 0x453a32)
+        for (let j = 0; j < 5; j++) box(L / 2, eaves + 0.36 + 0.087 * j, 0.662, 0.76, 0.033, 0.08, 0x797262)
+      } else {
+        for (const { u } of doors) entry(u, 0x713725)
+        for (let i = 0; i < 3; i++) {
+          const u = ((i + 0.5) * L) / 3
+          for (let n = 0; n < 2; n++) {
+            for (const side of [-1, 1])
+              windowAt(u + side * 2.91, n, (i + side + n + 1) % 3, 1.68, 1.704, 1.24 + n * 3.06)
+            if (!stair || n) windowAt(u, n, 5, 1.14, 1.61, 1.11 + n * 2.87)
+          }
+        }
+        if (stair)
+          wall(
+            6,
+            [
+              [894, 624],
+              [934, 632],
+              [934, 659],
+              [894, 651],
+            ],
+            0.135,
+            1.14,
+            2.72,
+            3.17,
+            0.088,
+          )
+      }
+      return true
+    }
+
+    if ((id === five && !end) || id === seven) {
+      for (let i = 0.3; i < L; i += 0.97) box(i, eaves + 0.34, -0.12, 0.026, 0.69, 0.024, 0x797c83)
+      box(L / 2, eaves + 0.67, -0.12, L, 0.034, 0.028, metal)
+    }
+    if (end) {
+      if (id === five) {
+        const half = L / 2
+        box(half, eaves + 0.14, 0, L * 0.55, 0.4, 0.25, 0xb8b6b3)
+        box(half, eaves + 0.35, 0, L * 0.56, 0.076, 0.44, metal)
+      }
+      if (id === six || id === four) {
+        // Taller wind wall on the exposed end, cap stepped up at the middle.
+        box(L / 2, eaves + 0.154, -0.048, L, 0.414, 0.29, 0xaba99f)
+        box(L / 2, eaves + 0.386, -0.048, L + 0.23, 0.066, 0.456, metal)
+        box(L / 2, eaves + 0.51, -0.048, L * 0.51, 0.39, 0.317, 0xbdb8b0)
+        box(L / 2, eaves + 0.728, -0.048, L * 0.52, 0.064, 0.434, metal)
+      }
+      if (id === five && !forward) {
+        wall(
+          3,
+          [
+            [731, 35],
+            [1290, 187],
+            [1301, 769],
+            [737, 768],
+          ],
+          0.014,
+          L - 0.028,
+          1.48,
+          eaves - 0.112,
+          0.02,
+          14,
+          12,
+        )
+        for (let i = 0; i < 5; i++)
+          wall(
+            3,
+            [
+              [884, 652],
+              [1005, 653],
+              [1005, 722],
+              [884, 721],
+            ],
+            (L * i) / 5,
+            L / 5,
+            0.56,
+            1.48,
+            0.02,
+            4,
+            3,
+          )
+        pipe(0.33)
+      } else if (id === seven && !forward) {
+        wall(
+          4,
+          [
+            [88, 247],
+            [478, 74],
+            [520, 819],
+            [87, 821],
+          ],
+          0.015,
+          L - 0.03,
+          0.56,
+          eaves - 0.091,
+          0.022,
+          17,
+          9,
+        )
+        box(L * 0.212, 1.387, 0.66, 4.1, 0.126, 1.49, 0x806653)
+        box(L * 0.212, 0.42, 0.418, 3.78, 1.74, 0.835, 0x737477)
+      } else if (id === six && forward) {
+        wall(
+          1,
+          [
+            [421, 157],
+            [568, 130],
+            [573, 774],
+            [421, 772],
+          ],
+          5.8,
+          4.16,
+          0.56,
+          eaves - 0.145,
+          0.023,
+          6,
+          11,
+        )
+        for (let n = 0; n < 4; n++) {
+          windowAt(11.75, n, n ? 8 : 3, 2.29)
+          if (n) balcony(11.75, n, 3.27, n === 2 ? 'cream' : 'solid')
+        }
+      } else {
+        const xs = id === seven ? [0.26, 0.735] : id === nine ? [0.269, 0.75] : [0.55]
+        for (const x of xs)
+          for (let n = 0; n < levels; n++) windowAt(x * L, n, (n + (x > 0.5 ? 0 : 4)) % 8, 1.23)
+      }
+      return true
+    }
+    if (!stair) {
+      // Kitchen and bedroom windows are grouped between loggias. The red
+      // bands in 186274 only occur on No. 6.
+      if (levels === 4 && id !== five) {
+        const bays = [0.033, 0.339, 0.663, 0.967]
+        for (const [j, t] of bays.entries()) recess(t * L, j === 0 || j === 3 ? 3.94 : 4.39, j)
+        for (let j = 0; j < 3; j++) {
+          const u = ((bays[j] + bays[j + 1]) * L) / 2
+          pipe(u)
+          for (let n = 0; n < 4; n++) {
+            if (n && id === six)
+              for (let k = 0; k < 3; k++)
+                box(u, n * 2.97 + 1.62 + 0.46 * k, 0.023, 11.99, 0.103, 0.013, 0x995342)
+            for (const [i, delta] of [-5.53, -2.08, 2.1, 5.46].entries()) {
+              const wide = i === 0 || i === 3
+              windowAt(u + delta, n, wide ? 8 : (j + n + i) % 8, wide ? 1.94 : 1.28)
+            }
+          }
+          box(u, eaves + 0.558, -5.53, 1.95, 1.13, 0.774, 0x99978c)
+          box(u, eaves + 1.17, -5.53, 2.17, 0.114, 0.895, metal)
+        }
+      } else {
+        const count = levels === 3 ? 12 : 20
+        for (let j = 0; j < count; j++) {
+          const u = ((j + 0.727) * L) / (count + 0.45)
+          const stack = levels === 3 ? [0, 4, 7, 11].includes(j) : j % 5 === 2
+          for (let n = 0; n < levels; n++) {
+            windowAt(u, n, 8 + ((j + n) % 4), stack ? 1.73 : 1.31)
+            if (stack && n)
+              balcony(u, n, id === seven ? 3.06 : 2.57, id === seven ? (n === 2 ? 'cream' : 'ochre') : 'iron')
+          }
+        }
+        pipe(0.29)
+        pipe(L * 0.493)
+        pipe(L - 0.28)
+        if (id === nine) {
+          // Satellite dish visible between the south balcony stacks in 186276.
+          const u = L - 8.37
+          tube([u, 3.96, 0.03], [u, 4.13, 0.63], 0.027)
+          const point = (t) =>
+            local(u + 0.337 * Math.cos(t), 4.277 + 0.34 * Math.sin(t), 0.636 - 0.111 * Math.sin(t))
+          for (let j = 0; j < 22; j++)
+            solid.face(
+              [point((j * Math.PI) / 11), point(((j + 1) * Math.PI) / 11), local(u, 4.277, 0.57)],
+              0xd9d7d2,
+              null,
+              [0, 1, 2],
+            )
+          tube([u, 4.03, 0.65], [u, 4.17, 1.02], 0.018)
+          tube([u, 4.17, 1.02], [u, 4.2, 0.947], 0.045, 0x969591)
+          for (let i = 0; i < 3; i++) {
+            const x = L - 0.98 - i * 1.04
+            box(x, 4.37, 0.865, 0.66, 0.165, 0.21, 0x77624a)
+            for (let j = 0; j < 6; j++)
+              box(
+                x - 0.24 + j * 0.094,
+                4.53 + 0.077 * Math.sin(j * 7 + i),
+                0.859,
+                0.114,
+                0.209,
+                0.159,
+                j % 2 ? 0x718549 : 0x465c39,
+              )
+          }
+        }
+      }
+      return true
+    }
+    for (const [j, { u }] of doors.entries()) {
+      entry(u, 0x99877a)
+      if (id === five) box(u, eaves / 2, 0.034, 1.49, eaves - 0.55, 0.029, 0x954a38)
+      for (let n = 1; n < levels; n++) windowAt(u, n, (j + n) % 4, 1.15, 1.68, 0.43 + n * 2.97)
+      const left = j ? (doors[j - 1].u + u) / 2 : 0,
+        right = j === doors.length - 1 ? L : (u + doors[j + 1].u) / 2
+      for (const [start, finish] of [
+        [left, u - 1.4],
+        [u + 1.4, right],
+      ]) {
+        const width = finish - start
+        const count = width > 6.78 ? 3 : 2
+        const stack = start > u
+        for (let n = 0; n < levels; n++) {
+          if (id === six && n)
+            for (let k = 0; k < 3; k++)
+              box(
+                (start + finish) / 2,
+                n * 2.97 + 1.62 + 0.46 * k,
+                0.023,
+                width * 0.736,
+                0.11,
+                0.016,
+                0x945140,
+              )
+          for (let i = 0; i < count; i++) {
+            const a = start + ((i + 0.5) * width) / count
+            const bal = stack && i === (id === five && j === 2 ? count - 1 : Math.floor(count / 2))
+            windowAt(a, n, bal ? 8 : (j + i + n) % 8, bal ? 1.91 : 1.33)
+            if (bal && n)
+              balcony(
+                a,
+                n,
+                2.873,
+                id === five && j === 2
+                  ? ['', 'iron', 'glass', 'mint'][n]
+                  : (j * 3 + n) % 4 === 0
+                    ? 'cream'
+                    : 'iron',
+              )
+          }
+        }
+      }
+      pipe(min(L - 0.18, u + 1.479))
+    }
+    return true
+  }
+  return { heights, decorate, finish: () => art.finish() }
+}

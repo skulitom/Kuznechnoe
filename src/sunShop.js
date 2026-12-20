@@ -1,0 +1,437 @@
+import { shopAngle, shopPoint, landingSteps, posts, curb, shopRails } from './shopPlan.js'
+import { doorX, leaf } from './sunPlan.js'
+import { installSunShop } from './sunInterior.js'
+
+// Reconstruct the shop from the winter views. Make the masonry and the
+// sunburst locally so no photographic pixels are needed for this address.
+function redBrick(surface, assets) {
+  return surface(1536, 1152, (g, W, h) => {
+    let seed = 417
+    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+    g.fillStyle = '#856453'
+    g.fillRect(0, 0, W, h)
+    for (let row = 0; row < 40; row++) {
+      const y = (row * h) / 40
+      for (let j = -1; j <= 15; j++) {
+        const x = j * 96 + (row % 2) * 48
+        const light = random() * 26 - 14
+        const col = `rgb(${157 + light},${69 + light + random() * 9},${44 + 0.82 * light + random() * 7})`
+        g.fillStyle = '#58362a'
+        g.fillRect(x + 0.57, y + 0.57, 94.3, 26.39)
+        g.fillStyle = col
+        g.beginPath()
+        g.roundRect(x + 1.53, y + 2.23 + random(), 92.16, 23.35 + random() * 1.26, 1.64 + random())
+        g.fill()
+        g.fillStyle = '#efb3884a'
+        g.fillRect(x + 4.7, y + 3.53, 82.1, 1.05)
+        for (let n = 0; n < 10; n++) {
+          g.fillStyle = random() > 0.5 ? '#64291b24' : '#fb9d7928'
+          g.fillRect(
+            x + random() * 77 + 2,
+            y + random() * 22 + 2.8,
+            random() * 14 + 0.63,
+            random() * 2.8 + 0.32,
+          )
+        }
+      }
+    }
+    g.globalAlpha = 0.54
+    g.globalCompositeOperation = 'overlay'
+    g.drawImage(assets.concrete_wall_004.image, 0, 0, W, h)
+    g.globalAlpha = 0.185
+    g.globalCompositeOperation = 'multiply'
+    g.drawImage(assets.concrete_moss.image, 0, 0, W, h)
+    g.globalCompositeOperation = 'source-over'
+    g.globalAlpha = 0.66
+    const im = g.getImageData(0, 0, W, h)
+    for (let i = 0; i < im.data.length; i += 4) {
+      const v = (random() + random() - 1) * 26
+      for (let j = 0; j < 3; j++) im.data[i + j] += v
+    }
+    g.putImageData(im, 0, 0)
+  })
+}
+function signArt(surface) {
+  return surface(768, 384, (g, W, h) => {
+    const bg = g.createLinearGradient(0, 0, 0, h)
+    bg.addColorStop(0, '#bbb598')
+    bg.addColorStop(0.19, '#f4eccb')
+    bg.addColorStop(0.85, '#fbf1d3')
+    bg.addColorStop(1, '#d7caa3')
+    g.fillStyle = bg
+    g.fillRect(0, 0, W, h)
+    g.translate(384, 192)
+    for (let j = 0; j < 36; j++) {
+      g.fillStyle = j % 2 ? '#f3c232' : '#e0ac29'
+      g.beginPath()
+      g.moveTo(-13.6, 128)
+      g.lineTo(7, j % 2 ? 188 : 172)
+      g.lineTo(12, 129)
+      g.fill()
+      g.rotate(Math.PI / 18)
+    }
+    g.strokeStyle = '#c59a21'
+    g.lineWidth = 8
+    g.fillStyle = '#ffe965'
+    g.beginPath()
+    g.arc(0, 0, 144, 0, Math.PI * 2)
+    g.fill()
+    g.stroke()
+    g.fillStyle = '#912e1c'
+    g.fillRect(-384, -63, 768, 126)
+    g.font = 'italic 900 114px Arial'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.lineWidth = 8
+    g.strokeStyle = '#431a11'
+    g.strokeText('СОЛНЫШКО', 3, 7, 740)
+    g.fillStyle = '#ffe362'
+    g.fillText('СОЛНЫШКО', 0, 1, 740)
+  })
+}
+function reflection(surface, assets) {
+  return surface(1024, 768, (g, w, h) => {
+    const glass = g.createLinearGradient(0, 0, 0, h)
+    glass.addColorStop(0, '#64767f')
+    glass.addColorStop(0.52, '#2b3031')
+    glass.addColorStop(1, '#201e19')
+    g.fillStyle = glass
+    g.fillRect(0, 0, w, h)
+    g.globalAlpha = 0.397
+    for (let j = 0; j < 6; j++)
+      g.drawImage(
+        assets.foliage.image,
+        (j % 4) * 768,
+        0,
+        768,
+        768,
+        j * 201 - 207,
+        41 + ((j * 159) % 236),
+        591,
+        709,
+      )
+    g.fillStyle = '#aaadb3'
+    g.globalAlpha = 0.091
+    for (let j = 0; j < 20; j++) g.fillRect((j * 1173) % 1024, 0, 3 + ((j * 23) % 34), h)
+  })
+}
+
+export function finishBrickwork(brick, scene, surface, assets) {
+  const walls = brick.finish(scene, redBrick(surface, assets), {}, true)
+  walls.material.bumpMap = assets.concrete_wall_004
+  walls.material.bumpScale = 0.058
+  walls.material.emissive.setHex(0x39241a)
+}
+
+export function sunShop({ brick, glass, frame, rod, H, scene, solid, surface, assets, Batch, season, apron }) {
+  const [x, z] = shopPoint(0, 0)
+  const ground = (u, w) => H(...shopPoint(u, w))
+  const base = 28.01
+  const { local, box } = frame(x, base, z, shopAngle)
+  const sign = new Batch(),
+    tin = new Batch()
+  const cream = 0xd4ccc0,
+    grey = 0x9c9a92,
+    trim = 0x58483e,
+    dark = 0x28272a,
+    pipe = 0x504a43
+  const tube = (a, b, r = 0.021, c = pipe) => rod(local(...a), local(...b), r, c)
+  const roof = 0x504a26
+  const face = (l, r, y, t, d) =>
+    [
+      [l, y, d],
+      [r, y, d],
+      [r, t, d],
+      [l, t, d],
+    ].map((v) => local(...v))
+  function panel(a, b, h, eaveLength) {
+    const [u, w] = a,
+      [v, s] = b,
+      reps = Math.hypot(u - v, w - s) / 4.16
+    brick.face([local(u, -0.296, w), local(v, -0.296, s), local(v, h, s), local(u, h, w)], 0xffffff, [
+      0,
+      0,
+      reps,
+      0,
+      reps,
+      (h + 0.296) / 3.08,
+      0,
+      (h + 0.296) / 3.08,
+    ])
+    const turn = Math.atan2(s - w, v - u)
+    const { box } = frame(...local(u, 0, w), shopAngle + turn)
+    box(reps * 2.08, -1.178, -0.052, reps * 4.16 + 0.045, 1.791, 0.189, 0x423329)
+    box(reps * 2.08, -0.285, -0.01, reps * 4.16 + 0.045, 0.057, 0.158, 0x694736)
+    const lintel = eaveLength ?? reps * 4.16
+    if (lintel) box(lintel * 0.5, h - 0.069, 0.004, lintel + 0.184, 0.152, 0.186, 0x784433)
+  }
+  const eave = 5.611
+  panel([0, 0], [doorX - leaf, 0], eave, 8.28)
+  panel([doorX + leaf, 0], [12, 0], eave, 0)
+  brick.face(face(doorX - leaf, doorX + leaf, 2.33, eave, 0), 0xffffff,
+    [0, 0.8526, 0.36, 0.8526, 0.36, 1.918, 0, 1.918])
+  panel([12, 0], [12, -8.65], eave, 0)
+  panel([12, -8.65], [0, -8.65], eave)
+  panel([0, -8.65], [0, 0], eave)
+  // The shallow profiled roof runs behind a taller cross gable over the door.
+  const ridge = 7.161
+  const plane = (pts, col) =>
+    tin.face(
+      pts.map((p) => local(...p)),
+      col,
+    )
+  for (const [edge, back] of [
+    [0.44, false],
+    [-9.09, true],
+  ]) {
+    // The front apron stops at the return of the brick gable.
+    const end = back ? 12.29 : 8.36
+    const toe = eave - 0.136
+    plane(
+      [
+        [-0.31, toe, edge],
+        [end, toe, edge],
+        [end, ridge, edge + (back ? 1.22 : -1.22)],
+        [-0.31, ridge, edge + (back ? 1.22 : -1.22)],
+      ],
+      roof,
+    )
+    for (let a = -0.268; a < end; a += 0.106) {
+      tube([a, toe, edge], [a, ridge, edge + (back ? 1.22 : -1.22)], 0.0126, 0x655d37)
+    }
+    box((end - 0.31) / 2, toe - 0.041, edge, end + 0.31, 0.109, 0.084, 0x35382c)
+  }
+  for (const u of [-0.015, 12.015])
+    tin.face(
+      [
+        [u, eave - 0.144, u > 0 ? -6.748 : 0.443],
+        [u, eave - 0.144, -9.092],
+        [u, ridge, -7.88],
+        [u, ridge, u > 0 ? -6.748 : -0.781],
+      ].map((p) => local(...p)),
+      roof,
+    )
+  box(4.065, ridge, -4.315, 8.73, 0.101, 7.186, 0x49492f)
+  box(10.32, ridge, -7.341, 3.96, 0.101, 1.12, 0x49492f)
+  const peak = 8.711
+  brick.face(face(8.36, 12, 5.582, 7.11, 0.017), 0xffffff, [0, 0, 0.875, 0, 0.875, 0.496, 0, 0.496])
+  brick.face(
+    [local(8.36, 7.109, 0.017), local(12, 7.109, 0.017), local(10.18, peak, 0.017)],
+    0xffffff,
+    [0, 0.496, 0.875, 0.496, 0.437, 1.101],
+    [0, 1, 2],
+  )
+  // Close the back of the high roof where it meets the flat top.
+  brick.face(
+    [local(8.36, ridge, -6.8), local(10.18, peak, -6.8), local(12, ridge, -6.8)],
+    0xffffff,
+    [0, 0.5, 0.437, 1.0, 0.875, 0.5],
+    [0, 1, 2],
+  )
+  for (const u of [8.36, 12]) {
+    const depth = u > 10 ? -6.807 : -0.842
+    brick.face(
+      [local(u, 5.61, 0), local(u, 5.61, depth), local(u, 7.146, depth), local(u, 7.146, 0)],
+      0xffffff,
+      [0, 0, -depth / 4.16, 0, -depth / 4.16, 0.5, 0, 0.5],
+    )
+    const a = 10.18 + (u - 10.18) * 1.124
+    plane(
+      [
+        [a, 6.906, 0.382],
+        [a, 6.906, -6.84],
+        [10.18, peak + 0.083, -6.84],
+        [10.18, peak + 0.083, 0.382],
+      ],
+      0x62605c,
+    )
+    for (let j = 0; j < 66; j++) {
+      const w = 0.38 - j * 0.11
+      tube([a, 6.906, w], [10.18, peak + 0.083, w], 0.0119, j % 5 ? 0x787975 : 0x969896)
+    }
+    tube([a, 6.906, 0.39], [10.18, peak + 0.083, 0.39], 0.05, 0x787976)
+  }
+  box(10.18, peak + 0.11, -3.228, 0.135, 0.103, 7.265, 0x908e81)
+  // Sashes have depth, metal lintels and a slightly projecting drip edge.
+  function windowAt(start, angle, u, y, width, h, style) {
+    const { local: pt, box } = frame(...local(...start), shopAngle + angle)
+    const l = u - width / 2,
+      r = u + width / 2
+    box(u, y + h / 2, 0.035, width + 0.173, h + 0.189, 0.056, trim)
+    const uv = (u * 0.127) % 1
+    glass.face([pt(l, y, 0.074), pt(r, y, 0.074), pt(r, y + h, 0.074), pt(l, y + h, 0.074)], 0xfefefe, [
+      uv,
+      0.03,
+      uv + 0.36,
+      0.03,
+      uv + 0.36,
+      0.974,
+      uv,
+      0.974,
+    ])
+    for (const a of [l, r]) box(a, y + h / 2, 0.102, 0.061, h + 0.12, 0.083, cream)
+    for (const b of [y, y + h]) box(u, b, 0.105, width, 0.062, 0.076, cream)
+    box(u, y - 0.044, 0.146, width + 0.185, 0.072, 0.184, grey)
+    if (style === 'shut' || style === 'open') {
+      box(u, y + h + 0.132, 0.128, width + 0.233, 0.276, 0.213, cream)
+      const drop = style === 'shut' ? h + 0.026 : 0.232
+      box(u, y + h - drop * 0.5, 0.164, width - 0.016, drop, 0.052, 0xc7c4bb)
+      for (let i = 0; i < drop / 0.057; i++)
+        box(u, y + h - i * 0.057, 0.192, width - 0.022, 0.009, 0.008, 0xa5a29a)
+      box(u, y + h - drop, 0.18, width, 0.031, 0.084, 0x89877f)
+    } else if (style === 'high') box(u, y + h * 0.61, 0.109, width, 0.046, 0.081, cream)
+  }
+  const front = (...p) => windowAt([0, 0, 0], 0, ...p)
+  for (const [j, u] of [2.32, 4.91, 7.424].entries()) {
+    front(u, 0.538, 1.545, 1.604, j === 1 ? 'open' : 'shut')
+    front(u, 3.535, 0.813, 1.61, 'high')
+  }
+  front(10.115, 3.535, 0.759, 1.61, 'high')
+  front(10.115, 5.754, 0.672, 1.526, 'fixed')
+  for (const u of [1.926, 6.371]) {
+    windowAt([12, 0, 0], -Math.PI * 0.5, u, 3.51, 0.841, 1.61, 'high')
+    windowAt([12, 0, 0], -Math.PI * 0.5, u, 0.716, 0.888, 1.792, 'fixed')
+  }
+  for (const u of [1.7, 4.3, 9.64])
+    for (const y of [0.758, 3.56]) windowAt([12, 0, -8.65], Math.PI, u, y, 0.901, 1.47, 'high')
+  for (const u of [2.06, 6.52]) windowAt([0, 0, -8.65], Math.PI * 0.5, u, 3.51, 0.84, 1.61, 'high')
+  box(7.46, 1.036, -8.717, 1.25, 2.192, 0.109, 0x554e40)
+  box(7.46, 2.249, -9.136, 1.84, 0.124, 1.057, 0x48493b)
+  const u = doorX
+  for (const side of [-1, 1]) {
+    box(u + side * (leaf + 0.055), 1.17, 0.033, 0.119, 2.38, 0.135, trim)
+    box(u + side * (leaf + 0.021), 1.16, 0.103, 0.069, 2.32, 0.075, cream)
+  }
+  box(u, 2.377, 0.134, 1.648, 0.193, 0.173, cream)
+  box(u, 2.529, 0.153, 0.332, 0.09, 0.241, 0xeddcbe)
+
+  // Broad shallow steps with one return rail on either side.
+  for (const [i, [depth, height]] of landingSteps.entries()) {
+    const h = height - base
+    box(u, h - 0.327, depth * 0.5, 2.798, 0.65, depth, 0x8e8274)
+    box(u, h - 0.031, depth - 0.164, 2.833, 0.062, 0.361, 0xb7a99a)
+    box(u, h - 0.049, depth + 0.016, 2.835, 0.018, 0.019, 0x67574c)
+    if (!i) box(u, h - 0.021, 0.482, 2.829, 0.043, 0.984, 0xaf9e8d)
+    const back = i ? depth - 0.34 : 0
+    apron.face(
+      [
+        local(8.513, h + 0.005, back),
+        local(8.513, h + 0.005, depth + 0.012),
+        local(11.318, h + 0.005, depth + 0.012),
+        local(11.318, h + 0.005, back),
+      ],
+      0xcabeb1,
+      [0, 0, 0, 0.475, 1, 0.475, 1, 0],
+    )
+    for (const a of [8.554, 11.29]) {
+      box(a, h + 0.385, depth - 0.065, 0.038, 0.811, 0.038, dark)
+      if (i) tube([a, h + 0.795, depth - 0.065], [a, h + 0.945, depth - 0.411], 0.024, dark)
+      else {
+        box(a, h + 0.79, 0.593, 0.051, 0.052, 1.171, dark)
+        for (let j = 0; j < 6; j++) box(a, h + 0.375, 0.126 + j * 0.177, 0.021, 0.816, 0.021, dark)
+      }
+    }
+  }
+  // Shallow metal canopy on brackets with a corrugated front edge.
+  const cy = (v) => 2.775 - v * 0.161
+  plane(
+    [
+      [8.025, cy(0), 0],
+      [11.815, cy(0), 0],
+      [11.815, cy(1.839), 1.839],
+      [8.025, cy(1.839), 1.839],
+    ],
+    0x66665d,
+  )
+  for (let j = 0; j < 43; j++) {
+    const a = 8.043 + j * 0.089
+    tube([a, cy(0), 0], [a, cy(1.85), 1.85], 0.016, 0x92928c)
+  }
+  box(9.92, cy(1.82) - 0.054, 1.796, 3.796, 0.106, 0.065, 0x4c4b43)
+  for (const a of [8.477, 11.563]) {
+    tube([a, 1.956, 0.085], [a, cy(1.34) - 0.087, 1.34], 0.037, dark)
+    tube([a, cy(0) - 0.064, 0], [a, cy(1.8) - 0.09, 1.8], 0.039, dark)
+  }
+  // White roller boxes, the sun sign, a small security camera and conduit.
+  box(6.04, 2.944, 0.106, 2.178, 1.156, 0.147, 0x655842)
+  sign.face(face(4.969, 7.111, 2.383, 3.505, 0.188), 0xffffff, [0, 0, 1, 0, 1, 1, 0, 1])
+  tube([0.052, 2.258, 0.079], [0.78, 2.258, 0.079], 0.019, grey)
+  tube([0.78, 2.258, 0.079], [0.78, 2.604, 0.079], 0.019, grey)
+  box(0.78, 2.604, 0.174, 0.116, 0.137, 0.289, grey)
+  box(0.715, 2.605, 0.341, 0.259, 0.131, 0.161, cream, -0.3)
+  box(0.584, 2.606, 0.315, 0.031, 0.093, 0.089, 0x232420)
+  tube([12.232, 6.87, -6.85], [12.232, 6.87, 0.382], 0.077, 0x56534d)
+  for (const a of [0.178, 11.818]) {
+    const high = a > 10
+    const bend = high ? 6.442 : 5.138
+    tube([a, -0.464, 0.148], [a, bend, 0.148], 0.059, 0x644336)
+    tube([a, bend, 0.148], high ? [12.232, 6.86, 0.16] : [a, 5.464, 0.427], 0.061, 0x614036)
+    for (let j = 0; j < bend; j += 1.44) box(a, j, 0.106, 0.148, 0.053, 0.246, 0x59352a)
+    tube([a, -0.454, 0.148], [a, -0.544, 0.343], 0.061, 0x4a3931)
+  }
+  for (const u of posts) {
+    const w = curb,
+      y = ground(u, w) - base
+    const top = y + 1.033
+    box(u, y + 0.469, w, 0.505, 1.085, 0.502, 0x844330)
+    for (let i = 0; i < 4; i++) {
+      const { local: pt } = frame(...local(u, y, w), shopAngle + (i * Math.PI) / 2)
+      brick.face(
+        [
+          pt(-0.254, -0.09, 0.254),
+          pt(0.254, -0.09, 0.254),
+          pt(0.254, 1.011, 0.254),
+          pt(-0.254, 1.011, 0.254),
+        ],
+        0xffffff,
+        [0.1, 0, 0.223, 0, 0.223, 0.357, 0.1, 0.357],
+      )
+      solid.face(
+        [pt(-0.307, 1.04, 0.308), pt(0.307, 1.04, 0.308), pt(0, 1.144, 0)],
+        0x584b3f,
+        null,
+        [0, 1, 2],
+      )
+    }
+    // Thin metal drip lip beneath the caps.
+    box(u, top - 0.047, w, 0.64, 0.019, 0.635, 0x322e29)
+    box(u, top - 0.006, w, 0.61, 0.059, 0.612, 0x503e31)
+  }
+  const rail = (a, b, n) => {
+    const pt = (t, h) => {
+      const u = a[0] + (b[0] - a[0]) * t,
+        w = a[1] + (b[1] - a[1]) * t
+      return [u, ground(u, w) + h - base, w]
+    }
+    for (let i = 0; i <= n; i++) {
+      tube(pt(i / n, -0.16), pt(i / n, 0.837), 0.031, dark)
+      if (i) for (const h of [0.194, 0.802]) tube(pt((i - 1) / n, h), pt(i / n, h), 0.023, dark)
+    }
+  }
+  for (const section of shopRails) rail(...section)
+  glass.finish(scene, reflection(surface, assets))
+  const logo = sign.finish(scene, signArt(surface))
+  logo.material.emissiveMap = logo.material.map
+  logo.material.emissiveIntensity = 0.209
+  logo.material.emissive.setHex(0xffffff)
+  const sheet = tin.finish(scene, null, {}, true)
+  sheet.material.onBeforeCompile = (s) => {
+    s.uniforms.snowSeason = season
+    s.uniforms.roughMetal = { value: assets.rocky_gravel }
+    s.vertexShader =
+      'varying vec3 roofPoint;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n roofPoint=position;')
+    s.fragmentShader =
+      'uniform vec3 snowSeason;uniform sampler2D roughMetal;varying vec3 roofPoint;\n' +
+      s.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         float seam=texture2D(roughMetal,roofPoint.xz*.438).g;
+         float drift=texture2D(roughMetal,roofPoint.zx*.094).r;
+         float white=roofPoint.y<32.? .806 : roofPoint.y>35.12?.317:.048;
+         float frost=smoothstep(.4,.8,.79*seam+.904*drift);
+         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.831,.869)*(.718+.828*seam),snowSeason.z*(white+.15*frost));`,
+      )
+  }
+  return installSunShop(scene, surface)
+}

@@ -1,0 +1,225 @@
+import * as T from 'three'
+import { sandTrack, beachReeds } from './shoreAccess.js'
+import { vergeRise } from './okunovkaVerge.js'
+
+// The shallow, reedy west lip of the swimming beach. Positions are estimated
+// from the bend in the mapped shore, looking west from the centre of the sand.
+export const clump = [-839.8, -1512.95]
+export const driftwood = [-837.4, -1513.5]
+
+export function beachBank({ H: terrain, frame, rod, shadow, rocks, plants, tops, roadLookup, scene, Batch }) {
+  const H = (x, z) => terrain(x, z) + vergeRise(x, z)
+  let seed = 3127
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const up = new T.Vector3(0, 1, 0)
+  const stone = (x, z, w, h, d, angle) => {
+    const m = new T.Matrix4().compose(
+      new T.Vector3(x, H(x, z) - h * 0.16, z),
+      new T.Quaternion().setFromAxisAngle(up, angle),
+      new T.Vector3(w, h, d),
+    )
+    rocks.push([m, 0x70665d])
+  }
+  // The dark shelf rises from the water in broken courses. The granite
+  // instances share the mineral shader and Walk floor with the town rocks.
+  for (const [x, z, w, h] of [
+    [-784, -1280, 4.9, 2.1],
+    [-778, -1277, 4.6, 2.8],
+    [-772, -1275, 5.1, 2.1],
+    [-770, -1269, 4.8, 3.1],
+    [-764, -1272, 5.6, 3.9],
+    [-760, -1266, 5.8, 4.3],
+    [-756, -1269, 3.3, 2.7],
+    [-752, -1264, 5.1, 4.2],
+    [-747, -1270, 3.9, 2.5],
+    [-741, -1266, 3.9, 1.63],
+  ]) {
+    stone(x, z, w, h, w * 0.77, random() * 1.4 - 0.81)
+    for (let i = 0; i < 5; i++) {
+      const scale = 0.37 + random() * 1.48
+      stone(x + w * (2 * random() - 1), z - random() * 3.6, scale, scale * 0.76, scale * 0.81, random() * 3)
+    }
+  }
+  for (const [x, z, w, h, d] of [
+    [-820.3, -1515.78, 0.86, 0.39, 0.43],
+    [-822.55, -1516.47, 0.33, 0.19, 0.25],
+    [-826.3, -1520.4, 0.61, 0.43, 0.53],
+    [-830.7, -1513.4, 0.29, 0.14, 0.22],
+  ]) {
+    stone(x, z, w, h, d, random())
+    shadow([x, z], w * 1.64, d * 1.89, 0.6)
+  }
+  const [x, z] = driftwood
+  const { local } = frame(x, H(x, z), z, -1.34)
+  shadow(driftwood, 1.41, 0.37, 0.79, -1.34)
+  rod(local(-1.08, 0.11, 0), local(1.08, 0.072, 0), 0.152, 0x48372b)
+  rod(local(0.27, 0.12, 0), local(0.41, 0.318, 0.128), 0.046, 0x514233)
+  tops.face(
+    [
+      local(-1.08, 0.267, -0.105),
+      local(1.08, 0.23, -0.105),
+      local(1.08, 0.23, 0.105),
+      local(-1.08, 0.267, 0.105),
+    ],
+    0x695947,
+  )
+
+  // Forked alders have bare shoots right down to the water in January.
+  // Small crowns use the seasonal leaf atlas, leaving the branches visible.
+  const twigs = new Batch()
+  // Narrow tapering branch segments, split into a few bent sections. Give
+  // twigs a sharp end even when the camera is only a step from the clump.
+  function branch(a, b, r, tip, color) {
+    const axis = b.clone().sub(a).normalize()
+    const u = axis
+      .clone()
+      .cross(new T.Vector3(1, 0, 0))
+      .normalize()
+    const v = axis.clone().cross(u)
+    const edges = r > 0.032 ? 6 : 3
+    const ring = []
+    for (let i = 0; i <= edges; i++) {
+      const theta = (i * Math.PI * 2) / edges
+      const offset = u.clone().multiplyScalar(Math.cos(theta)).addScaledVector(v, Math.sin(theta))
+      const p = a.clone().addScaledVector(offset, r)
+      const q = b.clone().addScaledVector(offset, tip)
+      if (i) twigs.face([ring[0], p, q, ring[1]], color)
+      ring[0] = p
+      ring[1] = q
+    }
+  }
+  function alder(x, z, h, spread, count) {
+    const ground = Math.max(H(x, z), 43.45)
+    const { local } = frame(x, ground, z, random() * 6.28)
+    const radius = h * (h > 4 ? 0.011 : 0.0076)
+    const color = h > 5 ? 0x493f36 : 0x5c4d3f
+    for (let j = 0; j < count; j++) {
+      const a = (6.28 * j) / count + random() * 0.55
+      const dx = Math.cos(a) * spread,
+        dz = Math.sin(a) * spread
+      const tip = h * (0.68 + 0.35 * random())
+      let prev = local(dx * 0.074, -0.115, dz * 0.074)
+      for (let k = 1; k <= 7; k++) {
+        const t = k / 7
+        const next = local(dx * t + tip * 0.04 * (random() - 0.5), tip * t, dz * t)
+        branch(prev, next, radius * (1.15 - t), radius * (1.02 - t), color)
+        const b = a + 2.41 * k
+        const span = (0.066 + random() * 0.159) * tip * (1.27 - t * 0.59)
+        const fork = prev.clone().lerp(next, 0.34 + random() * 0.43)
+        const reach = new T.Vector3(span * Math.cos(b), span, span * Math.sin(b))
+        const joint = fork.clone().addScaledVector(reach, 0.55)
+        const end = fork.clone().add(reach)
+        end.y += span * 0.46
+        branch(fork, joint, radius * 0.39, radius * 0.21, color)
+        branch(joint, end, radius * 0.21, 0.00045, color)
+        const side = joint.clone().add(new T.Vector3(-0.46 * reach.z, span * 0.68, 0.35 * reach.x))
+        branch(joint, side, radius * 0.168, 0.00035, color)
+        prev = next
+      }
+      if (h > 4) {
+        // The alder already has a forked 3D stem, down to the roots.
+        plants.trees.push([prev.x, prev.z, h * 0.67, 5 + (j % 3), prev.y - terrain(prev.x, prev.z) - h * 0.42])
+      }
+    }
+    if (h < 4) plants.shrubs.push(x, ground - 0.03, z, h * 0.96, 5, random(), random(), random())
+  }
+  shadow(clump, 1.65, 1.35)
+  alder(...clump, 8.56, 1.86, 4)
+  alder(-842.95, -1513.43, 4.28, 0.99, 3)
+  for (let i = 0; i < 24; i++) {
+    const x = -846 + random() * 16
+    const z = -1511.44 - Math.max(0, -838.7 - x) * 0.31 + random() * 1.22 - 0.34
+    alder(x, z, 0.34 + random() ** 1.4 * 1.82, 0.096 + random() * 0.27, 2 + (i % 3))
+  }
+  // Dense mixed belt behind the shelf, with a narrow opening at rock level.
+  for (let j = 0; j < 342; j++) {
+    const x = -846 + random() * 131
+    const z = -1282 + Math.max(0, x + 793) * 0.4 + 22 * random()
+    if (H(x, z) < 44.04 || roadLookup.blocked(x, z, null, 3.1)) continue
+    plants.trees.push([x, z, 7.5 + random() * 10.8, Math.floor(random() * 7) - 4])
+  }
+  // Low conifers behind the sedges close the view up the southern inlet.
+  for (let j = 0; j < 230; j++) {
+    const x = -736 + random() * 85,
+      z = -1208 + random() * 37
+    if (H(x, z) < 44 || roadLookup.blocked(x, z, null, 4.45)) continue
+    plants.trees.push([x, z, 4.8 + random() * 10.7, Math.floor(random() * 5) - 4])
+  }
+  for (let j = 0; j < 105; j++) {
+    const x = -789 + random() * 39
+    const z = -1532 + Math.max(0, x + 777) * 0.82 + 12 * random()
+    if (H(x, z) < 44 || roadLookup.blocked(x, z, null, 2.2)) continue
+    plants.trees.push([x, z, 5.6 + random() * 11.1, Math.floor(random() * 8) - 4])
+  }
+  // A screen of tall bare saplings between the ditch and the lake.
+  for (let i = 0; i < 50; i++) {
+    const along = random() * 53 - 31
+    const offset = 6.5 + random() * 9.4
+    const x = -650 + 0.662 * along - 0.75 * offset
+    const z = -1414 + 0.75 * along + 0.662 * offset
+    if (H(x, z) < 44.1 || roadLookup.blocked(x, z, null, 2.62)) continue
+    if (i % 4 === 0) alder(x, z, 3.8 + random() * 5, 0.51 + random() * 0.89, 2)
+    else plants.trees.push([x, z, 4.7 + random() * 6.9, i % 4])
+  }
+  // The same short runs define the rustle audible in Walk. Scatter
+  // reeds in loose clumps, avoiding tall stems on the swimming beach.
+  for (const band of beachReeds) {
+    for (let i = 1; i < band.length; i++) {
+      const [a, b] = band[i - 1],
+        [u, v] = band[i]
+      for (let j = 0; j < Math.hypot(u - a, v - b) * 1.2; j++) {
+        const t = random()
+        for (let k = 0; k < 7; k++) {
+          const x = a + t * (u - a) + random() - 0.5,
+            z = b + t * (v - b) + random() * 1.4 - 0.7
+          const y = H(x, z)
+          if (y < 43.22 || y > 43.73) continue
+          plants.grass.push(x, y - 0.07, z, 0.43 + random() * 0.54)
+        }
+      }
+    }
+  }
+  // Saplings and tufts on the two sloping edges, with bare sand
+  // between them. Keep tall branches out of the walkers' line of sight.
+  for (const [x, z, h] of [
+    [-759.2, -1511.6, 1.45],
+    [-766.7, -1515.4, 2.62],
+    [-769.1, -1515.8, 1.4],
+    [-776.8, -1528.5, 3.64],
+    [-782.4, -1527.7, 2.2],
+    [-757.4, -1517.4, 1.17],
+  ])
+    if (!roadLookup.blocked(x, z, null, 1)) plants.trees.push([x, z, h, -2, 0.05])
+
+  // Use tight groups instead of a uniform scatter. Stones and grasses
+  // beside the culvert follow the incised bed and the raised verge.
+  for (let i = 0; i < 225; i++) {
+    const outlet = i < 67
+    const a = outlet ? -698 + random() * 16 : -792 + random() * 43
+    const b = outlet ? -1450 + random() * 13 : -1530 + random() * 23
+    for (let j = 0; j < 13; j++) {
+      const x = a + (random() - random()) * 2.5,
+        z = b + (random() - random()) * 2.2
+      if (roadLookup.blocked(x, z, null, 0.64)) continue
+      const y = H(x, z)
+      if (y < 43.56) continue
+      if (outlet) {
+        if (Math.hypot(x + 688.7, z + 1444) < 1.42) continue
+      } else {
+        const d = sandTrack(x, z)
+        if (d < 0.85 + random() * 0.46 || d > 7.8 || (x < -778 && z > -1525 && random() < 0.86)) continue
+      }
+      const h = 0.14 + random() ** 1.4 * (outlet ? 0.7 : 0.39)
+      if (j === 0) plants.shrubs.push(x, y - 0.062, z, 0.43 + h, 5, random(), random(), random())
+      else if (j === 1 || (outlet && j === 2)) {
+        const r = 0.058 + random() ** 2 * (outlet ? 0.26 : 0.131)
+        stone(x, z, r, 0.54 * r, 0.78 * r, random() * 5)
+      } else if (j % 3 === 0) plants.meadow.push(x, y - 0.02, z, h)
+      else plants.grass.push(x, y - 0.031, z, h)
+    }
+  }
+  alder(-781.16, -1518.29, 6.98, 1.48, 3)
+  alder(-776.74, -1517.61, 4.83, 1.3, 2)
+  alder(-772.22, -1514.32, 3.32, 1.01, 3)
+  twigs.finish(scene)
+}

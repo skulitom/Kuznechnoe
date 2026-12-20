@@ -1,0 +1,194 @@
+import * as T from 'three'
+import { bathAxis, bathFlights, bathId, bathSlabs, middle, high, lower } from './bathPlan.js'
+import { elevations } from './frontage.js'
+import { doorParts } from './doorParts.js'
+
+// The two projecting wings, bare brick and roof line are visible from the
+// junction. Windows behind the trees and along the rear are inferred.
+export function bathhouse({
+  data,
+  frame,
+  rod,
+  solid,
+  tops,
+  apron,
+  redWalls,
+  glazing,
+  atlas,
+  steps,
+  scene,
+  Batch,
+  surface,
+}) {
+  const ring = data.buildings.find(([id]) => id === bathId)?.[1]
+  if (!ring) return
+  const lintel = 0xd7cbbb,
+    zinc = 0x898989,
+    eave = 34.18
+  for (const { x, z, angle, length: L } of elevations(ring, [])) {
+    const { local, box } = frame(x, 0, z, angle)
+    const front = L > 23,
+      wing = L > 7.9 && L < 8.4
+    const wall = (a, b, c, d, w = 0) => [local(a, c, w), local(b, c, w), local(b, d, w), local(a, d, w)]
+    solid.face(wall(0, L, 24, 27.15), 0x655b53)
+    redWalls.face(wall(0, L, 27.12, eave), 0xfffaf9, [0, 0, L / 4.16, 0, L / 4.16, 2.3, 0, 2.3])
+    box(L * 0.5, 27.13, 0.025, L, 0.093, 0.106, 0x4d4542)
+    box(L * 0.5, eave, -0.05, L + 0.16, 0.242, 0.33, zinc)
+    box(L * 0.5, eave - 0.16, 0.025, L, 0.086, 0.094, 0x655959)
+    if (L < 4.1) continue
+    if (wing) {
+      // Square, blind end walls with the bent light fixture near the coping.
+      const u = L * 0.43
+      rod(local(u, eave, 0), local(u, eave + 0.75, 0.37), 0.032, 0x423d37)
+      box(u, eave + 0.77, 0.46, 0.203, 0.129, 0.38, 0x30302f)
+      continue
+    }
+    const count = front ? 11 : Math.round(L / 3.42)
+    for (let j = 0; j < count; j++) {
+      const u = ((j + 0.5) * L) / count
+      const door = front && j === 5
+      for (let k = 0; k < 2; k++) {
+        if (!k && door) {
+          box(u, 27.92, 0.076, 1.87, 2.39, 0.17, 0x312827)
+          glazing.face(wall(u - 0.87, u + 0.87, 26.82, 29.03, 0.174), 0xb3a395, atlas.uv(21))
+          doorParts(box, u, 26.82, 0.174, 1.74, 2.21, 21)
+          box(u, 29.12, 0.09, 2.16, 0.179, 0.28, lintel)
+          box(u + 1.18, 28.19, 0.059, 0.41, 0.288, 0.086, 0x1f4356)
+          for (let y = 28.14; y < 28.3; y += 0.05) box(u + 1.18, y, 0.109, 0.3, 0.015, 0.024, 0xeae2d7)
+          continue
+        }
+        const width = front ? 1.16 : 1.54,
+          y = k ? 30.83 : 27.58,
+          height = k ? 1.924 : 1.83
+        box(u, y + height / 2, 0.02, width + 0.12, height + 0.095, 0.068, 0x655651)
+        glazing.face(
+          wall(u - width / 2, u + width / 2, y, y + height, 0.065),
+          k ? 0xece7e2 : 0xbdb6b0,
+          atlas.uv((3 * j + k) % 14),
+        )
+        box(u, y + height + 0.085, 0.038, width + 0.44, 0.171, 0.123, lintel)
+        box(u, y - 0.054, 0.089, width + 0.153, 0.097, 0.227, zinc)
+        box(u, y + height - 0.503, 0.084, width, 0.054, 0.048, 0xc1bab2)
+      }
+    }
+    if (front || L > 14) {
+      for (const u of [0.53, L - 0.53]) {
+        rod(local(u, 27.17, 0.157), local(u, 34.05, 0.157), 0.078, 0x756d65)
+        rod(local(u, 27.17, 0.157), local(u, 26.99, 0.437), 0.083, 0x66635e)
+        for (const y of [27.58, 30.36, 33.34]) box(u, y, 0.147, 0.205, 0.05, 0.21, 0x504640)
+      }
+    }
+    if (!front) continue
+    // Lettering is visible in part. Use only the town name on open steelwork.
+    const letters = new Batch()
+    const map = surface(1024, 128, (g) => {
+      g.fillStyle = '#8d3934'
+      g.font = 'bold 108px Arial'
+      g.textAlign = 'center'
+      g.fillText('КУЗНЕЧНОЕ', 512, 105, 976)
+    })
+    letters.face(wall(6, 18, 34.46, 35.96, -0.327), 0xffffff, [0, 0, 1, 0, 1, 1, 0, 1])
+    letters.finish(scene, map, { alphaTest: 0.45 }, true)
+    for (let u = 8; u <= 16; u += 2) {
+      box(u, 34.86, -0.405, 0.037, 1.41, 0.039, 0x403531)
+      rod(local(u, eave, -1.12), local(u, 35.38, -0.41), 0.026, 0x514641)
+    }
+    for (const y of [34.77, 35.426]) box(12, y, -0.385, 8.32, 0.033, 0.031, 0x443634)
+    for (let j = 0; j < 4; j++) {
+      box(4.7 + j * 4.27, eave + 0.36, -18.34, 0.773, 0.82, 0.624, 0x716355)
+      box(4.7 + j * 4.27, eave + 0.81, -18.34, 0.945, 0.118, 0.81, 0x544945)
+    }
+  }
+  tops.face(
+    ring.map(([x, z]) => [x, eave + 0.031, z]),
+    0x827e7b,
+    null,
+    T.ShapeUtils.triangulateShape(
+      ring.map((p) => new T.Vector2(...p)),
+      [],
+    ).flat(),
+  )
+
+  const [x, z, a] = bathAxis,
+    { local, box } = frame(x, 0, z, a)
+  const tube = (p, q, r = 0.028, tint = 0xe0b04e) => rod(local(...p), local(...q), r, tint)
+  function cap(u, v, w, d, y) {
+    const l = u - w / 2,
+      r = u + w / 2,
+      m = v - d / 2,
+      n = v + d / 2
+    box(u, y - 0.656, v, w, 1.29, d, 0x78726d)
+    box(u, y - 0.058, v, w + 0.024, 0.111, d + 0.016, 0xb2aaa0)
+    apron.face(
+      [local(l, y, m), local(l, y, n), local(r, y, n), local(r, y, m)],
+      w < 1 ? 0xa79688 : 0xb7b4ae,
+      [l / 2, m / 2, l / 2, n / 2, r / 2, n / 2, r / 2, m / 2],
+    )
+    steps.add(local(u, 0, v), a, w, d, y)
+  }
+  bathSlabs(cap)
+  for (const [start, end, v, width, , base, top] of bathFlights) {
+    for (const s of [-1, 1]) {
+      const w = v + s * (width / 2 - 0.042)
+      if (v && Math.sign(v) !== s) continue
+      const bar = (t, h) => [start + (end - start) * t, base + t * (top - base) + h, w]
+      for (let j = 0; j <= 3; j++) tube(bar(j / 3, -0.047), bar(j / 3, 0.964), 0.037)
+      tube(bar(0, 0.965), bar(1, 0.965), 0.044)
+      tube(bar(0, 0.49), bar(1, 0.49), 0.021)
+    }
+  }
+  // Irregular granite set in mortar on either side of the main stair.
+  let seed = 253
+  const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  for (const s of [-1, 1]) {
+    cap(9.255, s * 5.865, 4.27, 8.84, high)
+    box(7.176, 25.71, s * 5.865, 0.137, 2.02, 8.84, 0x615d58)
+    for (let row = 0; row < 6; row++) {
+      let v = 1.456
+      const y = middle + 0.034 + 0.246 * row
+      while (v < 10.23) {
+        const w = Math.min(10.27 - v, 0.242 + 0.41 * random()),
+          h = 0.208 + 0.041 * random()
+        const pts = [
+          [0.015, 0.13 + 0.29 * random()],
+          [0.03 + 0.24 * random(), 0.013],
+          [0.65 + random() * 0.32, 0],
+          [1, 0.13 + 0.33 * random()],
+          [0.89 + 0.11 * random(), 0.77 + 0.21 * random()],
+          [0.48 + 0.28 * random(), 1],
+          [0.19 * random(), 0.86 + 0.14 * random()],
+        ].map(([i, j]) => local(7.09 - 0.052 * random(), y + j * h, s * (v + i * w)))
+        const centre = local(6.989, y + h * 0.53, s * (v + 0.47 * w))
+        const color = new T.Color(
+          [0x897975, 0xada299, 0x958985, 0x7e7572, 0x999488][Math.floor(random() * 5)],
+        )
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i],
+            q = pts[(i + 1) % pts.length]
+          solid.face([p, q, centre], color.clone().multiplyScalar(0.75 + random() * 0.56), null, [0, 1, 2])
+        }
+        v += w + 0.009
+      }
+    }
+    box(7.116, high - 0.063, s * 5.865, 0.302, 0.142, 8.84, 0xbdb4a4)
+    for (let j = 0; j <= 5; j++) {
+      const v = s * (2.13 + 1.584 * j)
+      tube([7.298, high - 0.01, v], [7.298, high + 0.892, v], 0.035)
+    }
+    for (const dy of [0.406, 0.893])
+      tube([7.298, high + dy, s * 2.13], [7.298, high + dy, s * 10.04], dy > 0.6 ? 0.038 : 0.023)
+    tube([7.298, high + 0.89, s * 2.13], [11.39, high + 0.963, s * 1.404], 0.036)
+    for (let i = 0; i < 8; i++)
+      box(0.78 + i * 0.435, lower + 0.115 + i * 0.139, s * 3.803, 0.442, 0.463, 0.128, 0x756b62)
+    // Keep the crest and the two wing returns anchored to the terrace.
+    for (let j = 0; j < 3; j++) {
+      const v = s * (6.9 + j * 1.14)
+      box(10.15, high + 0.199, v, 0.984, 0.498, 1.102, j % 2 ? 0x54796c : 0x637d54)
+      box(10.15, high + 0.46, v, 1.056, 0.071, 1.143, 0xb0a99e)
+      box(10.15, high + 0.508, v, 0.923, 0.033, 1.014, 0x453b32)
+    }
+  }
+  box(0.68, lower + 0.084, 0, 0.2, 0.214, 7.56, 0x978e81)
+  for (let i = 0; i < 8; i++)
+    box(0.97 + i * 0.412, lower + 0.047 + i * 0.14, 0, 0.431, 0.261 + i * 0.037, 7.48, 0x45362c)
+}

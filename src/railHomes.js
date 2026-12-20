@@ -1,0 +1,358 @@
+import { lockerEnd } from './eastLayout.js'
+// Station neighbourhood. July 2020 photographs 186283–6 and 186258.
+// The cabinets at Nos. 7, 8 and 9 and the steps are physical walk obstacles.
+export function railHomes({
+  id,
+  L,
+  angle,
+  forward,
+  rect,
+  local,
+  box,
+  doors,
+  wall,
+  tile,
+  tube,
+  entry,
+  eaves,
+  at,
+  image,
+  shadow,
+  solid,
+}) {
+  const five = id === 138475038,
+    seven = id === 138475042,
+    eight = id === 138475045,
+    nine = id === 138475048
+  const end = L < 15
+  const top = eaves - 0.119
+  const steel = 0x4a4540
+  const brick = seven
+    ? [
+        [640, 316],
+        [724, 326],
+        [724, 465],
+        [640, 461],
+      ]
+    : [
+        [663, 264],
+        [840, 293],
+        [840, 377],
+        [663, 351],
+      ]
+  const brickTile = (l, r, hi = top) =>
+    tile(seven ? 284 : 286, brick, l, r, 0.56, hi, seven ? 1.24 : 2.68, seven ? 2.13 : 1.13)
+  const pane = (u, n, wide = false, yellow = false) => {
+    const y = 1.13 + n * 2.984,
+      w = wide ? 1.82 : 1.22
+    if (wide)
+      wall(
+        286,
+        [
+          [391, 352],
+          [450, 327],
+          [451, 445],
+          [392, 464],
+        ],
+        u - w / 2,
+        w,
+        y,
+        y + 1.54,
+        0.041,
+      )
+    else if (yellow)
+      wall(
+        284,
+        [
+          [731, 344],
+          [812, 354],
+          [812, 448],
+          [731, 439],
+        ],
+        u - w / 2,
+        w,
+        y,
+        y + 1.54,
+        0.042,
+      )
+    else
+      wall(
+        286,
+        n
+          ? [
+              [923, 301],
+              [987, 309],
+              [987, 437],
+              [923, 428],
+            ]
+          : rect(905, 559, 975, 689),
+        u - w / 2,
+        w,
+        y,
+        y + 1.54,
+        0.042,
+      )
+    box(u, y - 0.033, 0.129, w + 0.12, 0.085, 0.239, 0xbab3a6)
+    box(u, y + 1.573, 0.068, w + 0.326, 0.133, 0.133, 0x999587)
+    shadow(u, y - 0.064, w + 0.28, 0.31)
+  }
+  function locker(u, w, c, depth = 0.78) {
+    const y = at(u, 0.45)
+    box(u, y + 0.547, depth * 0.5, w, 1.26, depth, c)
+    box(u, y + 1.186, depth * 0.5, w + 0.096, 0.071, depth + 0.13, 0x565453)
+    for (let i = 0; i < 2; i++) {
+      const a = u + ((i - 0.5) * w) / 2
+      box(a, y + 0.596, depth, w * 0.487, 1.149, 0.058, i ? c : 0x546e67)
+      box(u + (i - 0.5) * 0.132, y + 0.716, depth + 0.048, 0.041, 0.19, 0.076, steel)
+    }
+    shadow(u, 1.48, w + 0.47, 0.5)
+  }
+  function dish(u, y, dia) {
+    const p = local(u, y, 0.375)
+    tube([u, y, 0.05], [u, y, 0.39])
+    for (let j = 0; j < 16; j++) {
+      const point = (k) =>
+        local(
+          u + 0.5 * dia * Math.cos((k * Math.PI) / 8),
+          y + 0.5 * dia * Math.sin((k * Math.PI) / 8),
+          0.51 + 0.086 * Math.cos((k * Math.PI) / 8),
+        )
+      solid.face([p, point(j), point(j + 1)], 0xb5b8b9, null, [0, 1, 2])
+    }
+    tube([u, y - 0.47 * dia, 0.5], [u - 0.1, y, 0.756], 0.014)
+  }
+  if (seven || eight || nine) {
+    if (end) {
+      if (!forward && eight) {
+        wall(
+          286,
+          [
+            [650, 194],
+            [1334, 348],
+            [1336, 635],
+            [650, 617],
+          ],
+          0,
+          L,
+          2.24,
+          top,
+          0.022,
+          14,
+          8,
+        )
+        wall(
+          286,
+          [
+            [650, 617],
+            [1160, 631],
+            [1160, 745],
+            [650, 740],
+          ],
+          0,
+          9.1,
+          0.61,
+          2.24,
+          0.022,
+          10,
+          3,
+        )
+        tile(286, brick, 9.1, L, 0.61, 2.24, 3.8, 2)
+      } else if (!forward && nine) {
+        brickTile(0, L)
+        wall(
+          285,
+          [
+            [821, 277],
+            [1180, 327],
+            [1180, 650],
+            [821, 648],
+          ],
+          4.05,
+          5.93,
+          0.94,
+          top,
+          0.021,
+          10,
+          8,
+        )
+        wall(285, rect(641, 527, 696, 599), 0.91, 0.87, 1.52, 2.69, 0.037)
+      } else if (forward && seven) {
+        brickTile(0, L)
+        for (const u of [3.795, 8.726]) for (const n of [0, 1]) pane(u, n, false, n && u < 5)
+        for (const u of [5.86, 6.52])
+          for (const n of [0, 1])
+            wall(284, rect(890, 359, 911, 395), u, 0.367, 1.934 + 2.932 * n, 2.61 + 2.932 * n, 0.04)
+        dish(L - 1.24, 4.22, 0.822)
+        dish(L - 0.43, 4.22, 0.735)
+        dish(1.02, 4.45, 1.06)
+      } else {
+        brickTile(0, L)
+        for (const u of [0.327 * L, 0.69 * L]) for (let n = 0; n < 2; n++) pane(u, n)
+      }
+      if (lockerEnd(id, forward)) {
+        const colour = eight ? 0x33605a : 0x694e41
+        locker(1.78, 2.26, colour)
+        locker(L - 1.13, 1.67, colour)
+        for (let n = 0; n < 2; n++)
+          tube([0.05, 2.91 + n * 0.26, 0.055], [L - 0.08, 2.91 + n * 0.26, 0.055], 0.019)
+      }
+    } else {
+      brickTile(0, L)
+      for (let i = 0; i < 8; i++) {
+        const u = ((i + 0.5) * L) / 8
+        for (let n = 0; n < 2; n++)
+          if (n || !doors.some((d) => Math.abs(d.u - u) < 1.544)) pane(u, n, i === 1 || i === 6, i % 3 === 0)
+      }
+      for (const { u } of doors) {
+        entry(u, 20, {
+          tent: eight,
+          d: 1.037,
+          w: 1.192,
+          canopy: eight ? 0x434044 : 0x82584b,
+          threshold: 0.116,
+        })
+        locker(u + 1.73, 0.842, eight ? 0x386453 : 0x7b5445)
+      }
+      if (doors.length) {
+        tube([0, 2.93, 0.12], [L, 2.93, 0.12], 0.025)
+        for (const { u } of doors) tube([u - 0.81, 2.93, 0.13], [u - 0.81, 0.43, 0.13], 0.028)
+      }
+      if (seven && forward) dish(20.47, 4.26, 1.17)
+    }
+    return
+  }
+  if (five) {
+    // The mapped brickwork steps forward at both projecting loggias.
+    if (L < 1.4) return
+    brickTile(0, L)
+    if (L < 3.45) {
+      const width = L - 0.1
+      wall(
+        283,
+        [
+          [435, 472],
+          [587, 487],
+          [589, 589],
+          [435, 574],
+        ],
+        0.17,
+        L - 0.34,
+        4.12,
+        5.91,
+        0.04,
+      )
+      box(L / 2, 1.923, 0.334, width, 2.99, 0.66, 0x70412e)
+      wall(
+        283,
+        [
+          [430, 570],
+          [587, 578],
+          [589, 787],
+          [430, 784],
+        ],
+        0.045,
+        L - 0.09,
+        0.56,
+        3.499,
+        0.674,
+        8,
+        5,
+      )
+      box(L / 2, 3.568, 0.37, L + 0.04, 0.138, 0.875, 0x727170)
+      box(L / 2, 4.391, 0.829, L, 0.043, 0.047, steel)
+      for (let j = 0; j < 19; j++)
+        box(0.051 + ((L - 0.102) * j) / 18, 3.993, 0.823, 0.024, 0.817, 0.024, steel)
+      for (const u of [0.04, L - 0.04]) box(u, 4.396, 0.455, 0.045, 0.048, 0.796, steel)
+    } else if (L < 8.5) {
+      if (L < 6.6) {
+        pane(L * 0.52, 0)
+        pane(L * 0.52, 1)
+        box(L * 0.44, 0.591, 0.411, 2.52, 0.103, 0.874, 0x784a42)
+        dish(0.297, 2.52, 1.03)
+      } else {
+        for (const x of [0.285, 0.71]) for (const n of [0, 1]) pane(x * L, n, n === 1)
+      }
+    } else {
+      const count = Math.round(L / 3.36)
+      for (let i = 0; i < count; i++) {
+        const u = ((i + 0.5) * L) / count
+        for (let n = 0; n < 2; n++)
+          if (!doors.some((d) => Math.abs(d.u - u) < 1.42) || n) pane(u, n, i % 2 === 1)
+      }
+      for (const { u } of doors) entry(u, 20, { canopy: 0x77594d })
+      if (doors.length) {
+        box(L / 2, top + 0.736, -3.65, 1.822, 1.534, 0.917, 0xada7a1)
+        box(L / 2, top + 1.53, -3.65, 2.06, 0.092, 1.048, steel)
+      }
+    }
+    return
+  }
+  // No. 52. Glassed-in end gallery and fixed ladder on the road side.
+  if (!end && doors.length) {
+    wall(
+      258,
+      [
+        [468, 421],
+        [1141, 308],
+        [1140, 536],
+        [468, 570],
+      ],
+      13.14,
+      L - 13.14,
+      2.846,
+      top,
+      0.023,
+      18,
+      10,
+    )
+    tile(258, rect(1036, 467, 1120, 528), 0, 13.14, 0.56, top, 1.779, 1.42)
+    tile(258, rect(1036, 467, 1120, 528), 13.14, L, 0.56, 2.846, 1.779, 1.42)
+    for (const u of [1.73, 5.18, 8.77, 11.94]) image(9, u, 4.81, 1.8, 1.225)
+    for (const u of [2.57, 5.3, 10.8, 14.8, 19.42, 26.67, 29.789])
+      wall(
+        258,
+        [
+          [971, 381],
+          [1104, 365],
+          [1104, 445],
+          [971, 460],
+        ],
+        u - 1.16,
+        2.32,
+        1.166,
+        2.763,
+        0.047,
+      )
+    for (const { u } of doors) entry(u, 23, { w: 1.66, d: 0.95 })
+    for (const u of [7.6, 21.07]) {
+      box(u, 7.618, -4.168, 1.815, 1.477, 1.13, 0x99968b)
+      box(u, 8.441, -4.168, 2.52, 0.129, 1.84, steel)
+    }
+  } else if (end && !forward) {
+    wall(
+      258,
+      [
+        [1163, 299],
+        [1392, 395],
+        [1392, 691],
+        [1163, 710],
+      ],
+      0,
+      L,
+      0.61,
+      top,
+      0.023,
+      8,
+      8,
+    )
+    for (const u of [1.06, 1.88]) tube([u, 2.03, 0.424], [u, 7.79, 0.424], 0.039)
+    for (let j = 0; j < 20; j++) tube([1.06, 2.08 + j * 0.29, 0.421], [1.88, 2.08 + j * 0.29, 0.421], 0.018)
+    for (let j = 0; j < 12; j++) box(5.85 + j * 0.391, 4.536, 0.435, 0.023, 1.018, 0.025, steel)
+    box(8.01, 5.05, 0.435, 4.5, 0.038, 0.038, steel)
+    box(8.01, 4.026, 0.247, 4.6, 0.159, 0.54, 0xb6b6b3)
+  } else {
+    const n = end ? 2 : 9
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < 2; i++) image(8 + (j % 4), (L * (j + 0.5)) / n, 1.13 + i * 3.024, 1.97, 1.61)
+  }
+}

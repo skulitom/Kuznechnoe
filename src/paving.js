@@ -1,0 +1,147 @@
+// Offset each link perpendicular to its own heading. The intersection of
+// those two offset lines is the miter. Averaging positions instead would
+// give the longer link more weight and pinch the inside of unequal bends.
+export function roadSections(points, reach) {
+  const clean = []
+  for (const [x, z] of points) {
+    const last = clean.at(-1)
+    if (last && Math.hypot(x - last[0], z - last[1]) < 0.01) continue
+    clean.push([x, z])
+  }
+  if (clean.length < 2) return []
+  const closed = clean.length > 2 && clean[0][0] === clean.at(-1)[0] && clean[0][1] === clean.at(-1)[1]
+  const links = []
+  for (let i = 1; i < clean.length; i++) {
+    const x = clean[i][0] - clean[i - 1][0],
+      z = clean[i][1] - clean[i - 1][1]
+    const length = Math.hypot(x, z)
+    links.push({ nx: -z / length, nz: x / length, length })
+  }
+  return clean.map(([x, z], i) => {
+    const a = links[i - 1] || (closed ? links.at(-1) : links[0])
+    const b = links[i] || (closed ? links[0] : links.at(-1))
+    const nx = a.nx + b.nx,
+      nz = a.nz + b.nz
+    const twiceCos = Math.hypot(nx, nz)
+    if (twiceCos < 1e-6) return { x, z, nx: b.nx, nz: b.nz }
+    // Keep the inside corner short of the neighbouring section on tight
+    // service drives, and cap spikes at hairpins.
+    const sine = Math.sqrt(Math.max(0, 1 - 0.25 * twiceCos * twiceCos))
+    const span = Math.min(a.length, b.length) * 0.48
+    const radius = Math.min(3, 2 / twiceCos, span / Math.max(1e-9, reach * sine))
+    const join = { x, z, nx: (nx * radius) / twiceCos, nz: (nz * radius) / twiceCos }
+    if (twiceCos < 1.4) {
+      // Round the outside edge around the original node. Leave the
+      // inside at the intersection to avoid overlap on the return leg.
+      join.turn = Math.sign(a.nx * b.nz - a.nz * b.nx)
+      join.arc = [a, { nx: nx / twiceCos, nz: nz / twiceCos }, b]
+    }
+    return join
+  })
+}
+
+export function crossSection(join, k, part = 0) {
+  const n = join.turn * k < 0 ? join.arc[part] : join
+  return [join.x + k * n.nx, join.z + k * n.nz]
+}
+
+// Clip a paved strip to the very same triangular facets used for the ground.
+// Each vertex carries x,z and texture u,v. Splitting the two axes and their
+// sum ensures even the middle of a wide road cannot dip under a hillside.
+export function paving(batch, quad, dy, colour, height) {
+  function split(poly, axis) {
+    if (axis === 3) {
+      const start = batch.vertices.length / 3
+      for (let i = 0; i < poly.length; i++) {
+        const [x, z, u, v] = poly[i]
+        batch.vertices.push(x, height(x, z) + dy, z)
+        batch.uv.push(u, v)
+        batch.colours.push(colour.r, colour.g, colour.b)
+        if (i >= 2) batch.index.push(start, start + i - 1, start + i)
+      }
+      return
+    }
+    const coord = (p) => (axis === 2 ? p[0] + p[1] : p[axis])
+    let low = Infinity,
+      high = -Infinity
+    for (const p of poly) {
+      const c = coord(p)
+      low = Math.min(low, c)
+      high = Math.max(high, c)
+    }
+    for (let grid = Math.ceil((low + 0.0001) / 4) * 4; grid < high - 0.0001; grid += 4) {
+      const left = [],
+        right = []
+      let a = poly.at(-1),
+        u = coord(a)
+      for (const b of poly) {
+        const v = coord(b)
+        if ((u - grid) * (v - grid) < 0) {
+          const t = (grid - u) / (v - u)
+          const meet = [
+            a[0] + t * (b[0] - a[0]),
+            a[1] + t * (b[1] - a[1]),
+            a[2] + t * (b[2] - a[2]),
+            a[3] + t * (b[3] - a[3]),
+          ]
+          left.push(meet)
+          right.push(meet)
+        }
+        if (v <= grid) left.push(b)
+        if (v >= grid) right.push(b)
+        a = b
+        u = v
+      }
+      if (left.length > 2) split(left, axis + 1)
+      poly = right
+    }
+    if (poly.length > 2) split(poly, axis + 1)
+  }
+  split(quad, 0)
+}
+
+// Two different UV projections at exactly the same height can flicker
+// through one another. Reserve a height once per strip, so its entire
+// centreline and both shoulders keep following the terrain continuously.
+// An 8 m grid limits the search to nearby strips, including long links
+// crossing between mapped nodes. Distances here are in millimetres.
+export function pavementLevels() {
+  const grid = new Map()
+  return (points, width, dy) => {
+    const cells = new Set()
+    const r = width / 2
+    for (let i = 1; i < points.length; i++) {
+      const [x, z] = points[i - 1],
+        [a, b] = points[i]
+      const parts = Math.max(1, Math.ceil(Math.hypot(a - x, b - z) / 8))
+      for (let j = 0; j <= parts; j++) {
+        const u = x + ((a - x) * j) / parts,
+          v = z + ((b - z) * j) / parts
+        const radius = r + 4
+        for (let col = Math.floor((u - radius) / 8); col <= Math.floor((u + radius) / 8); col++)
+          for (let row = Math.floor((v - radius) / 8); row <= Math.floor((v + radius) / 8); row++)
+            cells.add(col * 65536 + row)
+      }
+    }
+    const base = Math.round(dy * 1000)
+    const occupied = new Set()
+    for (const cell of cells) {
+      const levels = grid.get(cell)
+      if (levels) for (const level of levels) occupied.add(level)
+    }
+    let height = base
+    if (occupied.has(base)) {
+      // Stay within a few mm of the designed grade. Prefer to separate
+      // the surfaces by 2 mm when the junction has room between layers.
+      const offsets = [2, -2, 3, -3, 4, -4, 1, -1, 5, -5, 6, -6]
+      const clear = (d) => !occupied.has(base + d)
+      const gap = offsets.find((d) => clear(d) && clear(d - 1) && clear(d + 1)) ?? offsets.find(clear)
+      if (gap !== undefined) height += gap
+    }
+    for (const cell of cells) {
+      if (!grid.has(cell)) grid.set(cell, new Set())
+      grid.get(cell).add(height)
+    }
+    return height / 1000
+  }
+}

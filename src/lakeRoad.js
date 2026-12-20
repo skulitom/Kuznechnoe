@@ -1,0 +1,334 @@
+// The western shore of Lake Kuznechnoe. Use the paired road and pavement
+// polylines to keep their surfaces and intersections together through the S.
+const { cos, sin, hypot, atan2 } = Math
+export const inLakeBend = (x, z) => x > 853 && x < 1040 && z > 369 && z < 716
+export const greenHouse = [998.1, 439.75]
+const near = (a, b) => hypot(a[0] - b[0], a[1] - b[1]) < 0.31
+const point = (p, u, w) => [p.x + cos(p.a) * u - sin(p.a) * w, p.z + sin(p.a) * u + cos(p.a) * w]
+const rect = (p, l, w) => [point(p, -l, -w), point(p, l, -w), point(p, l, w), point(p, -l, w)]
+function segments(path) {
+  let distance = 0
+  return path.slice(1).map(([X, Z], i) => {
+    const [x, z] = path[i],
+      dx = X - x,
+      dz = Z - z
+    const length = hypot(dx, dz)
+    const info = { x, z, a: atan2(dz, dx), length, d: distance, dx: dx / length, dz: dz / length }
+    distance += length
+    return info
+  })
+}
+// Retain each mapped vertex and shared driveway, round the chord
+// between them with unit tangents. This also removes the kinks in paint.
+function curve(points) {
+  const tangents = points.map((p, i) => {
+    const a = points[i - 1] || p,
+      b = points[i + 1] || p
+    const dx = b[0] - a[0],
+      dz = b[1] - a[1]
+    const d = hypot(dx, dz) || 1
+    return [dx / d, dz / d]
+  })
+  const out = [points[0]]
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i]
+    const d = hypot(b[0] - a[0], b[1] - a[1])
+    const n = Math.ceil(d / 2.23)
+    for (let j = 1; j < n; j++) {
+      const t = j / n,
+        f = t * t * (3 - 2 * t)
+      out.push(
+        a.map(
+          (v, k) =>
+            v + (b[k] - v) * f + t * (1 - t) * d * ((1 - t) * tangents[i - 1][k] - t * tangents[i][k]),
+        ),
+      )
+    }
+    out.push(b)
+  }
+  return out
+}
+export function lakeApproach(data) {
+  const road = data.roads?.find(([line, w]) => w === 7.5 && near(line[0], [1534.8, -60.6]))
+  const walk = data.roads?.find(([line, w]) => w < 2 && near(line[0], [620.7, 809.2]) && line.length > 34)
+  if (!road || !walk) return
+  const split = (r, start, end) => {
+    const [line, ...meta] = r
+    const a = line.findIndex((p) => near(p, start)),
+      b = line.findIndex((p) => near(p, end))
+    if (a < 1 || b <= a) throw Error('Check shore road control points after a map update')
+    return {
+      line: line.slice(a, b + 1),
+      ends: [
+        [line.slice(0, a + 1), ...meta],
+        [line.slice(b), ...meta],
+      ],
+    }
+  }
+  const route = split(road, [1033.9, 370.8], [868, 724.1])
+  const shoulder = split(walk, [871.6, 712], [1020.5, 377.2])
+  const line = curve(route.line)
+  const path = curve(shoulder.line.slice().reverse())
+  const way = segments(line),
+    side = segments(path)
+  const junction = side.find((p) => near([p.x, p.z], [923.2, 426.7])).d
+  const edge = (d) => {
+    const s = side.find((t) => t.d + t.length >= d)
+    return point(s, d - s.d, 0)
+  }
+  const walks = [
+    [...side.filter((s) => s.d < junction - 3.89).map((p) => [p.x, p.z]), edge(junction - 3.89)],
+    [edge(junction + 3.89), ...side.filter((s) => s.d > junction + 3.89).map((p) => [p.x, p.z]), path.at(-1)],
+  ]
+  function at(d, w) {
+    const a = way.find((p) => p.d + p.length >= d) || way.at(-1)
+    const [x, z] = point(a, d - a.d, w)
+    return { x, z, a: a.a }
+  }
+  const poles = [16, 52, 101, 143.7, 179, 219, 263, 310, 349, 391, 434].map((d) => at(d, -5.29))
+  const blocks = Array.from({ length: 5 }, (_, i) => at(234.22 + i * 1.79, 5.72))
+  const obstacles = [
+    ...blocks.map((p) => rect(p, 0.9, 0.263)),
+    ...poles.map((p) => rect(p, 0.127, 0.127)),
+    rect({ x: greenHouse[0], z: greenHouse[1], a: 0.13 }, 3.76, 2.93),
+  ]
+  function height(x, z, ground) {
+    if (!inLakeBend(x, z)) return ground
+    for (const s of side) {
+      const u = (x - s.x) * s.dx + (z - s.z) * s.dz
+      if (u < -0.92 || u > s.length + 0.92) continue
+      const w = (z - s.z) * s.dx - (x - s.x) * s.dz
+      if (hypot(w, Math.max(-u, 0, u - s.length)) < 0.985) {
+        const d = s.d + u
+        if (Math.abs(d - junction) < 3.89) return ground
+        return ground + 0.195
+      }
+    }
+    return ground
+  }
+  return {
+    line,
+    path,
+    side,
+    way,
+    at,
+    height,
+    blocks,
+    poles,
+    obstacles,
+    walks,
+    roads: data.roads.flatMap((r) => (r === road ? route.ends : r === walk ? shoulder.ends : [r])),
+  }
+}
+export function lakeRoad(
+  plan,
+  {
+    strip,
+    stationRoad,
+    gravel,
+    roads,
+    solid,
+    tops,
+    H,
+    frame,
+    rod,
+    cable,
+    plants,
+    roadLookup,
+    rocks,
+    scene,
+    Batch,
+    season,
+    assets,
+  },
+) {
+  const { line, walks, poles, blocks, at } = plan
+  let seed = 29158
+  const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
+  strip(gravel, line, 3.85, 0.059, 0x9e8b79, 4.4, -3.37)
+  strip(stationRoad, line, 7.91, 0.085, 0x82817e, 7.77)
+  for (const sign of [-1, 1]) strip(roads, line, 0.098, 0.118, 0xbeb8ab, 6, 3.47 * sign)
+  strip(roads, line, 0.105, 0.119, 0xbcb4a1)
+  const grit = new Batch()
+  for (const stretch of walks) {
+    strip(grit, stretch, 1.84, 0.194, 0x979384, 1.79)
+    const runs = segments(stretch)
+    for (const k of [-1, 1]) {
+      let last
+      for (const [i, s] of runs.entries()) {
+        const n = Math.ceil(s.length / 1.32)
+        const edge = (d, t, h) => {
+          const [x, z] = point(s, d, k * (0.83 + t * 0.165))
+          return [x, H(x, z) + h, z]
+        }
+        if (!last) last = [edge(0, 0, 0.21), edge(0, 1, 0.21), edge(0, 1, -0.095)]
+        for (let j = 0; j < n; j++) {
+          const d = (s.length * (j + 1)) / n
+          const end = [edge(d, 0, 0.21), edge(d, 1, 0.21), edge(d, 1, -0.095)]
+          const colour = [0xaaa594, 0xaaa69e, 0x938f8b, 0x999896][Math.floor(random() * 4)]
+          solid.face([last[0], end[0], end[1], last[1]], colour)
+          solid.face([last[2], end[2], end[1], last[1]], (i * n + j) % 3 === 1 ? 0xbab6ad : 0x757571)
+          last = end
+        }
+      }
+    }
+  }
+  const aggregate = grit.finish(scene, assets.rocky_gravel)
+  aggregate.material.onBeforeCompile = (s) => {
+    s.uniforms.season = season
+    s.fragmentShader =
+      'uniform vec3 season;\n' +
+      s.fragmentShader.replace(
+        '#include <map_fragment>',
+        'vec3 chips=texture2D(map,vMapUv).rgb;float grit=dot(chips,vec3(.26,.59,.15));diffuseColor.rgb*=mix(vec3(.68,.79,.87)*(.31+grit*2.5),vec3(2.15,2.29,2.49)*(.67+grit),season.z);',
+      )
+  }
+  // The white temporary barriers were beside the rock cut in 2019.
+  for (const { x, z, a } of blocks) {
+    const { local, box } = frame(x, H(x, z) + 0.032, z, a)
+    const shape = [
+      [0.31, 0],
+      [0.31, 0.164],
+      [0.132, 0.622],
+      [0.099, 0.771],
+    ]
+    for (const sign of [-1, 1]) {
+      for (let i = 1; i < shape.length; i++) {
+        const [w, h] = shape[i - 1],
+          [v, t] = shape[i]
+        solid.face(
+          [
+            local(-0.883, h, sign * w),
+            local(0.883, h, sign * w),
+            local(0.883, t, sign * v),
+            local(-0.883, t, sign * v),
+          ],
+          i === 1 ? 0xa5a398 : 0xe2e1d9,
+        )
+        solid.face(
+          [
+            local(sign * 0.883, h, -w),
+            local(sign * 0.883, h, w),
+            local(sign * 0.883, t, v),
+            local(sign * 0.883, t, -v),
+          ],
+          0xc4c5bb,
+        )
+      }
+      for (const off of [-0.53, 0, 0.53])
+        rod(local(off, 0.17, sign * 0.306), local(off, 0.622, sign * 0.128), 0.031, 0xd2d1c6)
+    }
+    box(0, 0.77, 0, 1.76, 0.02, 0.194, 0xd9dad2)
+    box(0, 0.045, 0, 1.77, 0.096, 0.66, 0x969589)
+  }
+  let prev
+  for (const { x, z, a } of poles) {
+    const { local, box } = frame(x, H(x, z), z, a)
+    rod(local(0, -0.44, 0), local(0, 7.36, 0), 0.112, 0x726859)
+    rod(local(0, 7.33, 0), local(0, 7.65, 0.21), 0.048, 0x3c413e)
+    rod(local(0, 7.65, 0.21), local(0, 8.61, 2.53), 0.038, 0x464644)
+    rod(local(0, 8.42, 2.13), local(0, 8.72, 2.86), 0.094, 0x3c403c)
+    box(0, 8.53, 2.56, 0.25, 0.081, 0.58, 0xbcb9a7)
+    box(0, 6.91, 0, 0.137, 0.077, 1.31, 0x444239)
+    const pins = [-0.54, 0, 0.54].map((w) => local(0, 7.06, w))
+    for (const [k, p] of pins.entries()) {
+      rod(p, local(0, 6.89, (k - 1) * 0.54), 0.062, 0x342e2d)
+      if (!prev) continue
+      let last = prev[k]
+      for (let m = 1; m <= 10; m++) {
+        const t = m / 10,
+          q = prev[k].clone().lerp(p, t)
+        q.y -= t * (1 - t) * 2.31
+        cable(last, q, 0x423931)
+        last = q
+      }
+    }
+    prev = pins
+  }
+  // Dark green timber house on the low garden plot beyond the birches.
+  const [x, z] = greenHouse,
+    { box, local } = frame(x, H(x, z), z, 0.13)
+  box(0, 0.98, 0, 7.5, 4.14, 5.86, 0x26533c)
+  for (const k of [-1, 1]) {
+    const end = 3.75 * k
+    solid.face(
+      [local(end, 3.05, -2.93), local(end, 5.54, 0), local(end, 3.05, 2.93)],
+      0x255035,
+      null,
+      [0, 1, 2],
+    )
+    const roof = (u, v) => local(u, 5.6 - Math.abs(v) * 0.849, v)
+    tops.face([roof(-4.06, 0), roof(4.06, 0), roof(4.06, 3.24 * k), roof(-4.06, 3.24 * k)], 0x6e3130)
+    for (let i = -4.05; i < 4.06; i += 0.31) rod(roof(i, 0), roof(i, 3.24 * k), 0.018, 0x5d2c2b)
+    rod(roof(-4.06, 0), roof(-4.06, 3.24 * k), 0.052, 0x9b9987)
+    for (const [h, w] of [
+      [1.49, -1.47],
+      [1.49, 1.47],
+      [3.72, 0],
+    ]) {
+      box(end, h, w, 0.098, 1.25, 1.13, 0xeeeede)
+      for (const t of [-1, 1]) box(end + k * 0.051, h, w + 0.247 * t, 0.031, 1.054, 0.405, 0x354445)
+    }
+    for (let i = -2.21; i < 3; i += 2.23) {
+      box(i, 1.61, 2.93 * k, 1.15, 1.37, 0.095, 0xd9dbca)
+      box(i, 1.61, 2.99 * k, 0.975, 1.19, 0.057, 0x354445)
+    }
+  }
+  for (let j = 0; j < 25; j++) box(0, -0.15 + j * 0.133, 0, 7.522, 0.011, 5.88, 0x143528)
+  for (let i = 0; i < 3100; i++) {
+    const x = 948 + random() * 68,
+      z = 422 + random() * 39
+    if (roadLookup.blocked(x, z, null, 1.79) || hypot(x - greenHouse[0], z - greenHouse[1]) < 5.34) continue
+    const h = H(x, z)
+    plants.grass.push(x, h - 0.04, z, 0.31 + random() * 0.46)
+    if (i % 9 === 0) plants.meadow.push(x, h, z, 0.48 + random() * 0.36)
+    if (i % 47 === 0 && z > 435)
+      plants.shrubs.push(x, h - 0.14, z, 1.2 + random() * 2.88, 4 + (i % 4), random(), random(), random())
+    if (i % 61 === 0 && z > 444) plants.trees.push([x, z, 5.6 + random() * 4.2, 1])
+  }
+  // Birch and alder on the inside of the hollow screen the higher road.
+  for (let i = 0; i < 175; i++) {
+    const x = 868 + random() * 40,
+      z = 389 + random() * 50
+    if (roadLookup.blocked(x, z, null, 4.8)) continue
+    if (i % 5 === 0) plants.trees.push([x, z, 6 + random() * 8, i % 4])
+    else
+      plants.shrubs.push(
+        x,
+        H(x, z) - 0.19,
+        z,
+        1.6 + random() * 3.9,
+        (i % 4) + 4,
+        random(),
+        random(),
+        random(),
+      )
+  }
+  for (let i = 0; i < 3700; i++) {
+    const d = random() * 428,
+      q = i % 2 ? 1 : -1
+    const w = (q < 0 ? 5.48 : 6.03) + random() ** 1.63 * 8.56
+    const { x, z } = at(d, q * w)
+    if (roadLookup.blocked(x, z, null, 0.39)) continue
+    const y = H(x, z)
+    if (y < 12.58 || hypot(x - greenHouse[0], z - greenHouse[1]) < 5.1) continue
+    plants.meadow.push(x, y, z, 0.22 + random() * 0.71)
+    if (q < 0 && d < 135 && d > 33) continue
+    if (i % 3 === 0 && w > 6.2)
+      plants.shrubs.push(
+        x,
+        y - 0.25,
+        z,
+        Math.min((w - (q > 0 ? 5.59 : 4.92)) * 0.873, 0.87 + random() * 4.36),
+        4 + (i % 4),
+        random() * 0.55,
+        random() * 0.72,
+        random(),
+      )
+    if (i % 31 === 0 && w > 10.65 && Math.abs(d - 156) > 19)
+      plants.trees.push([x, z, 5.42 + random() * 6.32, i % 4])
+    if (q > 0 && w < 9.27 && (d < 94 || (d > 220 && d < 278)) && i % 4 === 1)
+      rocks(x, z, 0.19 + random() * 0.73)
+  }
+}

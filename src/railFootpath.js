@@ -1,0 +1,550 @@
+import * as T from 'three'
+import { marshAlders } from './marshAlders.js'
+import { crossingSnow, crossingWear } from './crossingSnow.js'
+import { marshBed } from './railMarsh.js'
+
+// The two industrial lines and the main railway intersect the trail at
+// different angles. Split the OSM lines exactly where the detailed beds
+// take over from the distant textured strips.
+export const sidingIds = [129707329, 149430572, 257711253]
+const clamp = (t) => Math.max(0, Math.min(1, t))
+const lerp = (a, b, t) => a + (b - a) * t
+export const signalFoot = [286.64, -130.8]
+export const wirePosts = [
+  [293, -176],
+  [288.74, -127.5],
+  [289.96, -102.4],
+  [300, -56],
+]
+const highSiding = 149430572
+const bankWeight = (z) => clamp((44 - Math.abs(z + 114)) / 18)
+function makeBed(path, ref, H) {
+  const line = path[0][1] > path.at(-1)[1] ? path.slice().reverse() : path
+  const before = [],
+    core = [],
+    after = []
+  for (let i = 0; i < line.length; i++) {
+    const [x, z] = line[i]
+    if (i) {
+      const [u, v] = line[i - 1]
+      for (const [cut, left, right] of [
+        [-161, before, core],
+        [-72, core, after],
+      ]) {
+        if (v < cut && z >= cut) {
+          const p = [lerp(u, x, (cut - v) / (z - v)), cut]
+          left.push(p)
+          right.push(p)
+        }
+      }
+    }
+    if (z !== -161 && z !== -72) (z < -161 ? before : z < -72 ? core : after).push(line[i])
+  }
+  const joints = []
+  let along = 0
+  for (let i = 1; i < core.length; i++) {
+    const [x, z] = core[i - 1],
+      [X, Z] = core[i]
+    const len = Math.hypot(X - x, Z - z),
+      n = Math.ceil(len / 0.63)
+    for (let j = 0; j <= n; j++) {
+      if (i > 1 && !j) continue
+      const a = lerp(x, X, j / n),
+        b = lerp(z, Z, j / n)
+      joints.push({ x: a, z: b, h: H(a, b), s: along + (len * j) / n })
+    }
+    along += len
+  }
+  for (let i = 0; i < joints.length; i++) {
+    const a = joints[Math.max(0, i - 1)],
+      b = joints[Math.min(i + 1, joints.length - 1)],
+      p = joints[i]
+    const len = Math.hypot(b.x - a.x, b.z - a.z)
+    p.nx = (b.z - a.z) / len
+    p.nz = (a.x - b.x) / len
+    // Both railheads share a level cross-section. Account for sloping
+    // triangles at both rail seats. On the lower bench the very
+    // ends of the sleepers can be buried in the side of the bank.
+    p.y = 0.128 + Math.max(p.h, ...[-0.85, 0.85].map((w) => H(p.x + p.nx * w, p.z + p.nz * w) - 0.082))
+  }
+  // Limit short kinks at triangle boundaries. Do not lower the ballast
+  // below the rail seats where the embankment rises beside them.
+  const source = joints.map((p) => p.y)
+  for (const [i, p] of joints.entries()) {
+    const neighbours = source.slice(Math.max(i - 6, 0), i + 7)
+    const mean = neighbours.reduce((v, h) => v + h, 0) / neighbours.length
+    p.y = Math.max(p.y - 0.008, mean)
+  }
+  // From the foot of the bank, the upper rail is just above eye height.
+  // Blend the inferred profile into the terrain beyond the crossing.
+  if (ref === highSiding)
+    for (const p of joints) p.y = lerp(p.y, Math.max(p.y, 14.71 + 0.006 * (p.z + 115)), bankWeight(p.z))
+  const segments = joints.slice(1).map((p, i) => {
+    const a = joints[i],
+      dx = p.x - a.x,
+      dz = p.z - a.z
+    return { a, b: p, dx, dz, d2: dx * dx + dz * dz, upper: ref === highSiding }
+  })
+  // Precompute sections for both the ballast mesh and the walker's
+  // contact surface. A 4 m terrain cell spans most of the steep bank.
+  const widths =
+    ref === 129707329
+      ? [-4.24, -2.5, -1.42, -0.88, 0.88, 1.42, 2.34, 4.71]
+      : ref === highSiding
+        ? [
+            -4.62, -4.1, -3.5, -3.04, -2.35, -1.65, -1.42, -1.16, -0.88, 0.88, 1.42, 2.25, 3.2, 4.45, 6.4,
+            8.65,
+          ]
+        : [-4.62, -4.1, -3.5, -3.04, -2.35, -1.42, -0.88, 0.88, 1.42, 2.35, 3.5]
+  function at(p, w) {
+    const x = p.x + w * p.nx,
+      z = p.z + w * p.nz,
+      ground = H(x, z)
+    const fall = clamp((Math.abs(w) - 1.42) / 1.5)
+    let y = Math.max(ground + 0.039, lerp(p.y, ground + 0.064, fall))
+    if (ref === highSiding) {
+      // Worn lip under the exposed timber ends. The far side is a
+      // grass shoulder extending past the rail, with a gentler fall.
+      const weight = bankWeight(z)
+      if (w < -0.88) {
+        const lip = 0.118 * clamp((-w - 0.88) / 0.54)
+        const bank = p.y - lip - 0.625 * Math.max(0, -w - 1.42)
+        y = lerp(y, Math.max(ground + 0.039, bank), weight)
+      } else if (w > 1.42) {
+        const shelf = p.y - 0.095 * (w - 1.42) + 0.032 * Math.sin(1.68 * z + w)
+        y = lerp(y, Math.max(y, shelf), weight * clamp((8.65 - w) / 4.2))
+      }
+    }
+    if (ref === 129707329 && Math.abs(w) < 1.47)
+      y += 0.041 + 0.021 * Math.sin(8.4 * z + 17.5 * w) + 0.009 * Math.cos(1.81 * z - w)
+    return [x, y, z]
+  }
+  for (const p of joints) p.section = widths.map((w) => at(p, w))
+  return { ref, segments, widths, at, outer: [before, after] }
+}
+
+export function footRails(data, H) {
+  const beds = data.rails
+    .filter((t) => sidingIds.includes(t[3]))
+    .map(([path, , , ref]) => makeBed(path, ref, H))
+  const rows = new Map()
+  // Query the same diagonal as Batch.face. Only the raised shoulder
+  // needs a triangle test beyond the ordinary sleeper contact strip.
+  const bankRows = new Map()
+  function triangle(a, b, c) {
+    const u = b[0] - a[0],
+      v = b[2] - a[2],
+      r = c[0] - a[0],
+      s = c[2] - a[2]
+    const det = u * s - r * v
+    if (Math.abs(det) < 1e-8) return
+    const height = (x, z) => {
+      const t = ((x - a[0]) * s - (z - a[2]) * r) / det,
+        m = ((z - a[2]) * u - (x - a[0]) * v) / det
+      return t < -1e-6 || m < -1e-6 || t + m > 1.000001
+        ? -Infinity
+        : a[1] + t * (b[1] - a[1]) + m * (c[1] - a[1])
+    }
+    for (let j = Math.floor(Math.min(a[2], b[2], c[2])); j <= Math.max(a[2], b[2], c[2]); j++) {
+      if (!bankRows.has(j)) bankRows.set(j, [])
+      bankRows.get(j).push(height)
+    }
+  }
+  for (const bed of beds)
+    if (bed.ref === highSiding)
+      for (const { a, b } of bed.segments)
+        for (let j = 1; j < bed.widths.length; j++) {
+          triangle(a.section[j - 1], b.section[j - 1], b.section[j])
+          triangle(a.section[j - 1], b.section[j], a.section[j])
+        }
+  for (const bed of beds)
+    for (const s of bed.segments) {
+      for (let j = Math.floor(s.a.z - 3); j <= s.b.z + 3; j++) {
+        if (!rows.has(j)) rows.set(j, [])
+        rows.get(j).push(s)
+      }
+    }
+  function floor(x, z, y) {
+    if (x < 218 || x > 310 || z < -161 || z > -72) return y
+    let best = 2.65,
+      level = y
+    for (const { a, b, dx, dz, d2, upper } of rows.get(Math.floor(z)) || []) {
+      const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / d2)
+      const d = Math.hypot(x - lerp(a.x, b.x, t), z - lerp(a.z, b.z, t))
+      if (d >= best) continue
+      best = d
+      const rail = 0.1 * clamp(1 - Math.abs(d - 0.76) / 0.27)
+      // Use the actual face of the raised bed beyond the sleeper ends.
+      // A wide ground blend here would let the walker hover over the cut.
+      const contact = upper ? clamp((1.42 - d) / 0.28) : clamp((2.65 - d) / 1.38)
+      level = lerp(y, lerp(a.y, b.y, t) + 0.048 + rail, contact)
+    }
+    if (x > 285) for (const height of bankRows.get(Math.floor(z)) || []) level = Math.max(level, height(x, z))
+    return Math.max(level, y)
+  }
+  return { beds, floor }
+}
+
+export function sidingDetails({
+  beds,
+  scene,
+  assets,
+  frame,
+  rod,
+  cable,
+  plants,
+  level,
+  solid,
+  Batch,
+  H,
+  season,
+  rocks,
+}) {
+  const snow = new Batch()
+  const stone = new Batch()
+  const sleepers = new Batch()
+  let seed = 108
+  const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
+  const colours = [0xa6a29a, 0x776659, 0x93867b, 0x68635a, 0xab9a82, 0x837c79]
+  const chip = (x, y, z, r) => {
+    const rot = new T.Quaternion().setFromEuler(new T.Euler(random(), random() * 6, random()))
+    const m = new T.Matrix4().compose(new T.Vector3(x, y, z), rot, new T.Vector3(r, r * 0.52, r * 0.78))
+    rocks.push([m, colours[Math.floor(random() * colours.length)]])
+  }
+  for (const { segments, ref, widths, at } of beds) {
+    const west = ref === 129707329,
+      main = ref === 257711253
+    const side = (p, w, dy = 0) => [p.x + w * p.nx, p.y + dy, p.z + w * p.nz]
+    const snowLine = (p, i) => {
+      const [x, y, z] = p.section[i]
+      const w = Math.abs(widths[i])
+      const depth = 0.117 + 0.019 * Math.sin(3.11 * p.s + x) - (west ? 0.023 : 0)
+      return [x, y + lerp(depth, 0.006, clamp((w - 1.36) / 2.04)), z]
+    }
+    for (const { a, b, dx, dz } of segments) {
+      const x = (a.x + b.x) * 0.5,
+        z = (a.z + b.z) * 0.5,
+        y = (a.y + b.y) * 0.5
+      for (let j = 1; j < widths.length; j++) {
+        const u = widths[j - 1],
+          v = widths[j]
+        const tint = u < 0 && v > 0 ? 0xccc5ba : 0xd8d1c6
+        snow.face([snowLine(a, j - 1), snowLine(b, j - 1), snowLine(b, j), snowLine(a, j)], 0xffffff, [
+          u,
+          a.s,
+          u,
+          b.s,
+          v,
+          b.s,
+          v,
+          a.s,
+        ])
+        stone.face(
+          [a.section[j - 1], b.section[j - 1], b.section[j], a.section[j]],
+          tint,
+          [u, a.s, u, b.s, v, b.s, v, a.s].map((k) => k / 2.8),
+        )
+      }
+      const { box, local } = frame(x, y, z, Math.atan2(dz, dx))
+      const concrete = west || main
+      box(
+        0,
+        -0.045,
+        0,
+        0.247,
+        0.155,
+        2.68,
+        concrete ? [0x888375, 0x8e877f, 0x76716c][Math.floor(random() * 3)] : 0x453a30,
+      )
+      if (west) {
+        const a = x * 0.48,
+          b = z * 0.73
+        sleepers.face(
+          [
+            local(-0.123, 0.034, -1.34),
+            local(-0.123, 0.034, 1.34),
+            local(0.123, 0.034, 1.34),
+            local(0.123, 0.034, -1.34),
+          ],
+          0xd2c6b2,
+          [a, b, a, b + 1.68, a + 0.155, b + 1.68, a + 0.155, b],
+        )
+      }
+      for (const w of [-0.76, 0.76]) {
+        box(0, 0.042, w, 0.196, 0.022, 0.312, 0x47372f)
+        for (const v of [-0.114, 0.114]) {
+          box(0, 0.069, w + v, 0.072, 0.04, 0.044, 0x604b3c)
+          if (!main && Math.abs(z + 112) < 21) {
+            box(0, 0.089, w + v * 0.76, 0.05, 0.017, 0.088, 0x856550)
+            box(0, 0.103, w + v, 0.031, 0.018, 0.031, 0x514437, 0.31)
+          }
+        }
+        // Extrude a continuous rail profile to keep joints flush on bends.
+        const profile = [
+          [-0.076, 0.048],
+          [-0.076, 0.075],
+          [-0.013, 0.086],
+          [-0.013, 0.169],
+          [-0.038, 0.178],
+          [-0.038, 0.21],
+          [0.038, 0.21],
+          [0.038, 0.178],
+          [0.013, 0.169],
+          [0.013, 0.086],
+          [0.076, 0.075],
+          [0.076, 0.048],
+        ]
+        for (let i = 1; i < profile.length; i++) {
+          const [u, h] = profile[i - 1],
+            [v, k] = profile[i]
+          solid.face(
+            [side(a, w + u, h), side(a, w + v, k), side(b, w + v, k), side(b, w + u, h)],
+            i === 6 ? 0xd0cec2 : i < 4 || i > 8 ? 0x44352c : 0x674833,
+          )
+        }
+      }
+      if (Math.abs(z + 111) < 25)
+        for (let i = 0; i < 17; i++) {
+          const w = (random() - 0.5) * 4.5
+          if (Math.abs(Math.abs(w) - 0.76) < 0.145) continue
+          const [X, Y, Z] = at(a, w)
+          chip(X, Y + 0.003, Z, 0.022 + random() * 0.048)
+        }
+    }
+  }
+  // Reeds and willow scrub sit on the far shoulder. The footpath
+  // crosses it obliquely, then bends towards the road by the sheds.
+  const upper = beds.find((bed) => bed.ref === highSiding)
+  for (const { a } of upper?.segments || []) {
+    if (a.z < -147 || a.z > -84) continue
+    for (let i = 0; i < 21; i++) {
+      const w = 1.87 + random() ** 1.31 * 4.68
+      const x = a.x + w * a.nx,
+        z = a.z + w * a.nz + random() * 0.61
+      const trail = Math.abs(z + 120.8 + (x - 290.9) * 0.494)
+      if (trail < 1.24 || (z < -114.1 && z > -119.8)) continue
+      const y = level(x, z)
+      plants.meadow.push(x, y - 0.058, z, 0.32 + random() * 0.86)
+      if (i % 5 === 0) plants.grass.push(x, y - 0.049, z, 0.22 + random() * 0.56)
+      if (w > 4.6 && trail > 3.4 && i % 4 === 0)
+        plants.shrubs.push(x, y - 0.13, z, 1.7 + random() * 2.43, 5, random(), random(), random())
+    }
+  }
+  // Small deciduous crowns screen the marsh on either side of the
+  // bridge entrance, leaving the path beside the track open.
+  for (let i = 0; i < 146; i++) {
+    const z = -144 + random() * 53
+    if (z > -113 && z < -100) continue
+    const x = 278.5 + 0.083 * (z + 113) - random() * 2.64
+    const ground = marshBed(x, z, H(x, z))?.y ?? H(x, z)
+    plants.shrubs.push(x, ground - 0.18, z, 2.11 + random() * 3.74, 5, random() * 0.65, random(), random())
+    if (i % 6 === 0) plants.trees.push([x - 1.17, z, 6.91 + random() * 5.13, 3])
+  }
+  // A low ridge of broken stone flanks the beaten path to the bridge.
+  for (let n = 0; n < 430; n++) {
+    const z = -126 + random() * 15.3,
+      x = 278.5 + 0.067 * (z + 113) + (random() - 0.5) * 1.94
+    const r = 0.035 + random() ** 2 * 0.38
+    const floor = marshBed(x, z, H(x, z))?.y ?? H(x, z)
+    chip(x, floor - r * 0.12, z, r)
+  }
+  // The sheltered flank is lined with tall saplings, leaving a narrow
+  // gap on the trail below the rail. Their canopy hides much of the pond.
+  for (let i = 0; i < 136; i++) {
+    const z = -146 + (i / 136) * 52
+    const x = 277.64 + Math.sin(z * 1.37) * 0.71 + 0.082 * (z + 112)
+    if (z > -108.43 && z < -102.28) continue
+    const ground = marshBed(x, z, H(x, z))?.y ?? H(x, z)
+    const h = 2.84 + 0.77 * Math.cos(z * 0.49) + 1.24 * Math.sin(z * 1.86)
+    plants.shrubs.push(x, ground - 0.14, z, h, 5 + (i % 3), (i * 0.812) % 1, (i * 0.367) % 1, (i * 0.253) % 1)
+  }
+  sleepers.finish(scene, assets.concrete_wall_004)
+  crossingSnow(snow, scene, assets, season, false)
+  const ballast = stone.finish(scene, assets.rocky_gravel)
+  ballast.material.onBeforeCompile = (s) => {
+    s.uniforms.season = season
+    s.uniforms.sand = { value: assets.gravel_road }
+    s.uniforms.verge = { value: assets.grass_ground }
+    s.vertexShader =
+      'varying vec2 town;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n town=position.xz;')
+    s.fragmentShader =
+      'varying vec2 town;uniform sampler2D sand,verge;uniform vec3 season;\n' +
+      s.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+      vec3 tex=texture2D(map,town/2.86).rgb;
+      float shade=dot(tex,vec3(.6,1.3,.67));
+      float grit=texture2D(map,town/1.04).g;
+      float flecks=texture2D(sand,town/2.6).r;
+      float patchTone=texture2D(map,town/5.6).g;
+      float chips=texture2D(map,vec2(town.x+town.y,town.y-town.x)/1.74).r;
+      // Cool crushed granite, with warmer, coarser fragments. Keep a
+      // second frequency on the slope where the first one foreshortens.
+      float value=pow(shade,1.92)*(.44+.89*grit)*(.53+.82*chips)*(.64+.63*patchTone);
+      vec3 rock=mix(vec3(.80,.91,1.04),vec3(1.16,1.05,.92),smoothstep(.17,.51,patchTone))*value;
+      rock = rock * 1.28 + vec3(.056,.059,.06);
+      rock+=vec3(.92,.99,1.07)*.39*smoothstep(.46,.73,grit);
+      ${crossingWear}
+      float side=abs(vMapUv.x*2.8);
+      vec2 coarseUV=vec2(.87*town.x-.49*town.y,.49*town.x+.87*town.y);
+      vec3 stones=texture2D(map,coarseUV*.159).rgb;
+      float grey=dot(stones,vec3(.65,1.19,.76));
+      float speckle=texture2D(map,town*.36).g;
+      float vein=texture2D(map,town*.047).g;
+      float path=(1.-smoothstep(.21,1.39,min(dist,trackside*1.39)+.53*(shade-.82)+1.44*(flecks-.39)+.69*(vein-.28)))*smoothstep(.81,1.38,side);
+      float dust=dot(texture2D(sand,town/3.8).rgb,vec3(.61,1.45,.58));
+      rock=mix(rock,vec3(1.19,1.095,.99)*dust*dust*(.62+.54*grit),(.61+.14*shade)*path);
+      float crossing=1.-smoothstep(.37,1.3,dist+.43*(shade-.82));
+      rock+=vec3(.122,.092,.059)*crossing;
+      // Cool grey faces, warm fragments and occasional pale quartz
+      // interrupt the trodden dust. Shade the exposed ends of the ties.
+      float fleck=clamp(.84+1.87*(grey-.8)+.94*(speckle-.27),.13,1.89);
+      vec3 granite=mix(vec3(.884,.938,1.13),vec3(1.19,1.04,.98),smoothstep(.21,.47,stones.g));
+      rock*=granite*mix(fleck, .7+.43*fleck,path*.83);
+      rock+=vec3(.21,.19,.17)*smoothstep(1.05,1.31,grey);
+      float lip=1.-smoothstep(0.,.45,abs(side-1.37));
+      float highBank=smoothstep(288.8,290.2,town.x-.1*(town.y+111.));
+      rock*=1.-lip*highBank*.47;
+      float gritEdge=1.-smoothstep(.42,1.35,trackside+.48*(vein-.29));
+      rock+=vec3(.204,.15,.123)*gritEdge*fleck;
+      float buried=smoothstep(1.78,2.68,side+vein-.29)*(1.-path);
+      rock=mix(rock,vec3(.141,.163,.066)*(.4+grey),buried*.37*smoothstep(.3,.47,patchTone));
+      float terrace=smoothstep(292.2,293.2,town.x-.102*(town.y+112.))*smoothstep(1.68,3.3,side+shade-.8);
+      if(terrace>0.){
+        vec3 turf=texture2D(verge,town/4.1).rgb*vec3(.58,.65,.47);
+        turf=mix(turf,vec3(.58,.31,.092)*(.38+.54*grit),season.y*.7);
+        rock=mix(rock,turf,terrace*(1.-path));
+      }
+      float joint=abs(fract(vMapUv.y*2.8/.623)-.5);
+      float edge=1.-smoothstep(.06,.33,abs(side-.76));
+      rock*=1.-.27*edge-.18*(1.-smoothstep(.18,.41,joint))*(1.-smoothstep(1.35,1.57,side));
+      diffuseColor.rgb*=mix(rock,vec3(.72,.76,.8)*(.48+.59*shade),season.z);
+    `,
+      )
+  }
+  marshAlders({ frame, H, level, rod, cable, plants })
+  // Saplings take root on a low spoil ridge above the west path.
+  for (const [x, z, h, bend] of [
+    [278.68, -108.62, 6.6, 0.54],
+    [278.11, -112.37, 9.25, -0.44],
+    [277.4, -119.48, 7.2, 0.57],
+  ]) {
+    const { local } = frame(x, H(x, z), z, 0)
+    const leaves = []
+    let last = local(0, -0.17, 0)
+    for (let i = 1; i <= 15; i++) {
+      const k = i / 15,
+        r = 0.068 * (1.06 - k)
+      const top = local(0.24 * Math.sin(6 * k), h * k, k * bend + 0.115 * Math.sin(k * 11))
+      rod(last, top, r, i % 4 ? 0xbdb6a4 : 0x897d6d)
+      for (const j of [0.13 + random() * 0.32, 0.58 + random() * 0.31]) {
+        const t = last.clone().lerp(top, j)
+        t.x += r * 0.47
+        t.z += (random() - 0.52) * r
+        rod(t, t.clone().add(new T.Vector3(0.003, 0.019 + random() * 0.058, 0.018)), r * 0.71, 0x423e36)
+      }
+      if (i > 3) {
+        const a = 2.38 * i,
+          d = (1 - k) * 1.81 + 0.22
+        const tip = top.clone().add(new T.Vector3(Math.cos(a) * d, 0.22 + random() * 0.63, Math.sin(a) * d))
+        rod(top, tip, 0.018 * (1.4 - k), 0x534837)
+        leaves.push([tip.x, tip.y - 0.91, tip.z, 1.45 + random() * 1.54])
+      }
+      last = top
+    }
+    plants.trees.push([x, z, h, 1, 0, leaves])
+  }
+  for (let i = 0; i < 1150; i++) {
+    const z = -129 + random() * 30
+    const x = 278.45 + 0.049 * (z + 113) + (random() - 0.5) * 2.17
+    if (z < -108.2) {
+      const h = 0.16 + random() * 0.25
+      plants.meadow.push(x, H(x, z) - 0.019, z, h)
+    }
+    if (i % 2) continue
+    const dx = 291.86 + 0.102 * (z + 112) + 0.0038 * (z + 114) ** 2 - 1.68 - random() * 2.9
+    const ground = level(dx, z)
+    chip(dx, ground, z, random() * 0.037 + 0.011)
+    if (z > -109.4 || z < -124.1 || (z < -116.95 && z > -117.9 && dx > 288.5)) {
+      for (let j = 0; j < 3; j++) {
+        const A = dx + 0.41 * (random() - 0.5),
+          B = z + 0.61 * (random() - 0.5)
+        plants.meadow.push(A, level(A, B) - 0.013, B, 0.12 + random() * 0.31)
+      }
+    }
+  }
+  // Scatter angular granite on the inside of the bend and under the first tread.
+  for (let i = 0; i < 316; i++) {
+    const t = random() ** 1.4 * 1.95
+    const edge = (random() > 0.5 ? 1 : -1) * random() ** 0.49 * 0.89
+    const x = 278.7 + t + 0.205 * edge,
+      z = -105.17 - t * (0.16 + 0.32 * t) - 0.979 * edge
+    const r = 0.009 + random() ** 3 * (Math.abs(edge) > 0.68 ? 0.062 : 0.027)
+    chip(x, H(x, z) + 0.041 - r * 0.32, z, r)
+  }
+  // Short length of dark timber on the shoulder below the signal.
+  {
+    const x = 285.94,
+      z = -119.45
+    const { box } = frame(x, level(x, z), z, 1.37)
+    box(0, 0.061, 0, 1.41, 0.207, 0.273, 0x473d39)
+    box(0.3, 0.173, 0, 0.21, 0.022, 0.286, 0x49332b)
+    for (const u of [-0.39, 0.254, 0.347]) box(u, 0.178, -0.046, 0.032, 0.051, 0.044, 0x292823)
+    for (let i = 0; i < 35; i++) {
+      const a = x + random() - 0.5,
+        b = z + random() * 2.3 - 1.15
+      chip(a, level(a, b), b, 0.034 + random() * 0.079)
+    }
+  }
+  // A two-aspect signal on a concrete plinth, looking down the siding.
+  {
+    const [x, z] = signalFoot,
+      { box, local } = frame(x, level(x, z), z, -0.06)
+    box(0, 0.38, 0, 0.58, 1.06, 0.53, 0x746f62)
+    box(0, 0.894, 0, 0.44, 0.078, 0.41, 0x474239)
+    box(-0.27, 1.06, -0.28, 0.36, 0.581, 0.25, 0x676761)
+    box(-0.27, 1.35, -0.28, 0.405, 0.046, 0.294, 0x403e38)
+    rod(local(-0.186, 0.33, -0.25), local(-0.186, 4.57, -0.25), 0.019, 0x403830)
+    for (const s of [-1, 1]) {
+      rod(local(0.157 * s, 4.01, -0.065), local(0.157 * s, 5.27, -0.065), 0.034, 0x22221e)
+    }
+    rod(local(0, 0.84, 0), local(0, 4.87, 0), 0.091, 0x60564b)
+    box(0, 3.22, 0.123, 0.17, 0.61, 0.032, 0xe0daca)
+    for (let i = 0; i < 3; i++) box(0, 3.04 + i * 0.166, 0.142, 0.083, 0.08, 0.009, 0x26221d)
+    box(0, 4.75, 0.12, 0.67, 0.845, 0.16, 0x151613)
+    for (const h of [4.38, 5.12]) rod(local(0, h, 0), local(0, h, 0.2), 0.336, 0x171814)
+    for (const h of [4.48, 5.01]) {
+      rod(local(0, h, 0.19), local(0, h, 0.247), 0.219, 0x11120f)
+      rod(local(0, h, 0.248), local(0, h, 0.269), 0.147, h < 4.6 ? 0xc44929 : 0x293031)
+      box(0, h + 0.19, 0.37, 0.38, 0.041, 0.36, 0x181918)
+    }
+  }
+  let previous
+  for (const [x, z] of wirePosts) {
+    // Move the fittings and the endpoints of all three wires
+    // with the slight lean of the pole south of the crossing.
+    const post = frame(x, level(x, z), z, 1.46)
+    const lean = z === -102.4 ? 0.088 : 0
+    const local = (u, v, w) => post.local(u + v * lean, v, w)
+    const box = (u, v, ...rest) => post.box(u + v * lean, v, ...rest)
+    rod(local(0, -0.55, 0), local(0, 8.87, 0), 0.135, 0x675e50)
+    rod(local(0, -0.16, 0), local(0, 0.65, 0), 0.191, 0x696258)
+    box(0, 0.044, 0, 0.491, 0.474, 0.51, 0x888374)
+    box(0, 0.296, 0, 0.443, 0.05, 0.454, 0x544a3d)
+    for (const u of [-0.17, 0.17])
+      for (const w of [-0.17, 0.17]) box(u, 0.336, w, 0.051, 0.061, 0.046, 0x352f26)
+    rod(local(0, 8.86, 0), local(0, 8.93, 0), 0.146, 0x493e37)
+    for (const y of [5.62, 5.695, 5.77]) rod(local(0, y, -0.48), local(0, y + 0.041, -0.48), 0.094, 0x48322b)
+    for (const y of [0.79, 4.56, 5.75, 6.11, 7.65])
+      rod(local(0, y, 0), local(0, y + 0.088, 0), 0.146, 0x443d35)
+    rod(local(0, 7.65, 0), local(0, 7.46, -2.65), 0.023, 0x3e3933)
+    rod(local(0, 6.09, 0), local(0, 7.46, -2.34), 0.038, 0x403931)
+    for (let i = 0; i < 6; i++)
+      rod(local(0, 7.46, -2.16 - i * 0.088), local(0, 7.46, -2.21 - i * 0.088), 0.071, 0x292421)
+    box(0, 5.53, -0.18, 0.14, 0.14, 0.65, 0x463f36)
+    const ends = [local(0, 7.46, -2.65), local(0, 5.53, -0.48), local(0, 5.78, 0)]
+    if (previous) for (let k = 0; k < 3; k++) cable(previous[k], ends[k], 0x473e38)
+    previous = ends
+  }
+}

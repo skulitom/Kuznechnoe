@@ -1,0 +1,293 @@
+import * as T from 'three'
+import { hillGarden } from './lookout.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { trackMargin, ruinsPoint, trail, forestTracks, pines } from './forestPlan.js'
+
+// Low branches at eye level matter here, particularly at the sides of
+// the trail. Build the nearest trunks, knots, stubs and exposed roots in 3D.
+export function woodland(scene, H, assets, plants, rand, ground = H) {
+  const bark = []
+  const { sin, cos } = Math
+  const up = new T.Vector3(0, 1, 0)
+  function wood(a, b, r, t, k) {
+    const dir = b.clone().sub(a),
+      length = dir.length()
+    const geo = new T.CylinderGeometry(t, r, length, r > 0.12 ? 12 : 6, 1, true)
+    const { uv, position } = geo.attributes
+    const colours = [],
+      colour = new T.Color(k)
+    for (let i = 0; i < position.count; i++) {
+      uv.setXY(i, uv.getX(i) * Math.max(0.35, 5 * r), uv.getY(i) * length * 0.42)
+      colours.push(...colour.toArray())
+    }
+    geo.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
+    geo.applyQuaternion(new T.Quaternion().setFromUnitVectors(up, dir.normalize()))
+    const mid = a.clone().lerp(b, 0.5)
+    geo.translate(mid.x, mid.y, mid.z)
+    bark.push(geo)
+  }
+  function tree(x, z, h, r, pine = false, needles = false) {
+    const base = ground(x, z)
+    let center = new T.Vector3(x, base - 0.183, z)
+    const shade = pine ? 0x696255 : 0x786f5e
+    const leaves = []
+    for (let j = 0; j < 5; j++) {
+      const a = j * 1.26 + rand() * 0.52,
+        d = r * (2.51 + rand() * 1.8)
+      const X = x + d * cos(a),
+        Z = z + d * sin(a)
+      wood(
+        center.clone().addScaledVector(up, 0.18 + r * 1.86),
+        new T.Vector3(X, ground(X, Z) - r * 0.3, Z),
+        r * 0.66,
+        0.012,
+        shade,
+      )
+    }
+    const count = pine ? 15 : 8
+    for (let i = 0; i < count; i++) {
+      const next = center
+        .clone()
+        .add(new T.Vector3(rand() * 0.167 - 0.084, h / count, rand() * 0.167 - 0.084))
+      const k = i / count
+      const colour = pine && i > 5 ? 0x9d6952 : shade
+      // A small overlap keeps daylight out of tapered, tilted stem joints.
+      const axis = next.clone().sub(center).normalize()
+      wood(
+        center.clone().addScaledVector(axis, -0.026),
+        next.clone().addScaledVector(axis, 0.026),
+        r * (1 - 0.94 * k),
+        r * (1 - (0.94 * (i + 1)) / count),
+        needles && pine ? new T.Color(0x4f4237).lerp(new T.Color(0xa06444), Math.min(1, i * 0.194)) : colour,
+      )
+      center = next
+      if (pine && i >= 2 && i <= 6) {
+        const a = i * 2.13 + 1.21,
+          d = i === 4 ? 1.74 : 1.2
+        const p = center.clone().add(new T.Vector3(d * cos(a), 0.12, d * sin(a)))
+        const q = p.clone().lerp(center, 0.52)
+        wood(center, p, 0.047, 0.012, shade)
+        wood(q, p.clone().add(new T.Vector3(0.38, 0.4, -0.23)), 0.029, 0.006, shade)
+        wood(q, p.clone().add(new T.Vector3(-0.42, -0.06, 0.47)), 0.018, 0.004, shade)
+      }
+      if (i < (pine ? 3 : 1)) continue
+      for (let j = 0; j < 2; j++) {
+        const a = j * 2.76 + i * 2.38 + rand() * 0.56
+        const factor = pine ? (k < 0.46 ? 0.18 : 0.99) : 0.95
+        const d = (0.14 + rand() * 0.13) * h * factor * (1 - 0.77 * k)
+        const tip = center
+          .clone()
+          .add(new T.Vector3(cos(a) * d, h * (pine ? 0.027 : 0.144) * (0.47 + rand()), sin(a) * d))
+        const mid = center.clone().lerp(tip, 0.48)
+        mid.y += pine ? -0.145 : 0.04
+        wood(center, mid, r * 0.26, 0.026, shade)
+        wood(mid, tip, 0.026, 0.009, shade)
+        if (!pine || k > 0.43) {
+          const size = h * (0.13 + rand() * 0.14) * (1.28 - k * 0.66)
+          leaves.push([tip.x, tip.y - size * 0.48, tip.z, size * (pine ? 1.08 : 1.52)])
+        }
+      }
+    }
+    if (pine && typeof needles === 'function') {
+      for (const [u, y, v, size] of leaves) needles(u, y + size * 0.5, v, size)
+    } else if (pine) {
+      // Evergreen clusters remain in winter. Keep the bark visible below.
+      for (const [u, y, v, size] of leaves)
+        plants.shrubs.push(u, y, v, size, 8 + (Math.floor(size * 11) % 4), rand() * 0.26, 0.12 + rand() * 0.31, rand())
+    } else {
+      plants.trees.push([x, z, h, Math.floor(rand() * 4), 0, leaves])
+      plants.trees.push([x, z, h * 1.09, 2])
+    }
+  }
+  function finish() {
+    const material = new T.MeshLambertMaterial({ map: assets.rocky_gravel, vertexColors: true })
+    material.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+     vec3 grain=texture2D(map,vMapUv).rgb;
+     float cracks=texture2D(map,vMapUv*vec2(3.51,1.48)).g;
+     diffuseColor.rgb*=vec3(1.18,1.39,1.58)*clamp(-.29+2.91*grain.g+2.39*cracks,.16,1.94);
+  `,
+      )
+    }
+    const mesh = new T.Mesh(mergeGeometries(bark), material)
+    mesh.receiveShadow = mesh.castShadow = true
+    scene.add(mesh)
+  }
+  return { tree, wood, finish }
+}
+
+export function undergrowth(scene, H, season, assets, plants, roads, rand, ridge, ground) {
+  const { cos } = Math
+  const { tree, finish } = woodland(scene, H, assets, plants, rand, ground)
+  const bushes = (x, z, h, k = 4 + Math.floor(rand() * 4)) => {
+    const hue = rand(),
+      tone = rand(),
+      variation = rand()
+    h = Math.min(h, (trackMargin(x, z) + 0.23) * 0.93)
+    if (h > 0.24) plants.shrubs.push(x, ground(x, z) - 0.067 - h * 0.091, z, h, k, hue, tone, variation)
+  }
+  for (const [u, v, h, r] of pines) {
+    tree(...ridge(u, v), h, r, true)
+  }
+  for (const [u, v, h] of [
+    [5.94, -4.84, 4],
+    [0.51, -7.1, 4.1],
+    [8.6, -7.41, 4.74],
+    [10, -7.1, 8.23],
+    [-0.42, 7.1, 6.48],
+    [-7.41, 6.44, 5.28],
+    [-13.66, -2.41, 6.52],
+  ])
+    tree(...ridge(u, v), h, 0.068)
+  for (const [u, v, h] of [
+    [-3.83, -3.49, 2.44],
+    [9.57, 1.14, 8.31],
+    [7.13, -3.27, 4.16],
+    [5.17, 6.74, 9.8],
+    [4.72, 7.88, 6.2],
+    [10.66, 3.71, 6.6],
+    [-10.28, -1.55, 7.45],
+    [-10.4, 1.96, 7.71],
+    [-1.92, -10.91, 5.6],
+    [1.48, -11.15, 4.23],
+    [-3.77, -11.05, 6.13],
+    [2.8, 11.19, 5.64],
+    [-4.72, 10.81, 4.61],
+  ]) {
+    tree(...ruinsPoint(u, v), h, h * 0.0125)
+  }
+  for (const [u, v, h] of [
+    [-3.96, -3.42, 1.32],
+    [4.24, -3.55, 0.94],
+    [4.87, -3.22, 0.68],
+    [9.6, -1, 2.44],
+    [9.84, 2.4, 2.64],
+    [5.43, 8.19, 2.6],
+    [-10.41, -2.14, 3],
+    [-10.77, 2.43, 2.16],
+    [-12.44, 3.15, 2.2],
+    [1.44, 11.05, 2.61],
+    [-4.97, 9.7, 2],
+  ])
+    bushes(...ruinsPoint(u, v), h)
+  for (let i = 0; i < 610; i++) {
+    const sign = rand() < 0.5 ? 1 : -1
+    const [x, z] =
+      i % 2
+        ? ruinsPoint(rand() * 34 - 17, sign * (11.41 + rand() * 7.94))
+        : ruinsPoint(sign * (15.5 + rand() * 6.3), rand() * 30 - 15)
+    if (trackMargin(x, z) < 1.4 || roads.blocked(x, z, null, 0.7)) continue
+    if (i % 4) bushes(x, z, 0.69 + rand() * 3.19)
+    else plants.trees.push([x, z, 3.45 + rand() * 7.41, i % 12 ? 2 : 3])
+  }
+  for (let i = 0; i < 640; i++) {
+    const u = rand() * 39 - 19,
+      v = (rand() < 0.5 ? 1 : -1) * (3.76 + rand() * 8)
+    const [x, z] = ridge(u, v)
+    if (trackMargin(x, z) < 1.96) continue
+    const near = Math.abs(v) < 6.22 && u > -9 && u < 12
+    if (near || rand() < 0.67) bushes(x, z, near ? 0.48 + rand() * 0.89 : 1.24 + rand() * 3.17)
+    else plants.trees.push([x, z, Math.min(trackMargin(x, z) * 2.27, 4.25 + rand() * 7.22), i % 7 ? 2 : 0])
+  }
+  for (let i = 0; i < 5680; i++) {
+    const u = rand() * 35 - 17,
+      v = rand() * 14 - 7
+    const mids = Math.abs(v - 0.67 * Math.sin(u * 0.63) - 0.28) < 0.59 + 0.38 * cos(u * 0.863)
+    if (Math.abs(v) < 2.94 && (!mids || u < -6.8)) continue
+    const [x, z] = ridge(u, v)
+    if (trackMargin(x, z) < 0.01) continue
+    const top = ground(x, z)
+    const h = (Math.abs(v) < 2.94 ? 0.24 : 0.63) * rand() + 0.117
+    plants.meadow.push(x, top + 0.005, z, h)
+  }
+  const sprouts = []
+  for (const [path, w] of forestTracks) {
+    for (let j = 1; j < path.length; j++) {
+      const [a, b] = path[j - 1],
+        [endX, endZ] = path[j]
+      const length = Math.hypot(endX - a, endZ - b),
+        dx = (endX - a) / length,
+        dz = (endZ - b) / length
+      for (let i = 0; i < length; i += 0.18) {
+        const side = Math.round(i / 0.18) % 2 === 0 ? 1 : -1,
+          offset = side * (w * 0.5 + rand() * 1.13)
+        const x = a + dx * i - dz * offset,
+          z = b + dz * i + dx * offset
+        if (z < 116 || trackMargin(x, z) < -0.03) continue
+        plants.meadow.push(x, ground(x, z), z, 0.16 + rand() * 0.45)
+        if (rand() < 0.32) sprouts.push([x, z])
+        const l = side * (1.32 + rand() * 4.7),
+          X = x - l * dz,
+          Z = z + l * dx
+        if (trackMargin(X, Z) < 1.44 || roads.blocked(X, Z, null, 0.7) || ground(X, Z) - H(X, Z) > 0.1)
+          continue
+        if (i % 1 < 0.41) bushes(X, Z, 0.67 + rand() * 2.47)
+        else if (i % 1 > 0.931 && path === trail && z < 148 && trackMargin(X, Z) > 2.61)
+          tree(X, Z, 7 + rand() * 5, 0.127 + rand() * 0.074, i % 2 < 1)
+      }
+    }
+  }
+  for (let i = 0; i < 296; i++) {
+    const [x, z] = ridge(rand() * 24 - 10, (rand() < 0.5 ? 1 : -1) * (3.48 + rand() * 3.45))
+    if (trackMargin(x, z) > 0.18) sprouts.push([x, z])
+  }
+  for (const [u, v] of [
+    [1.82, -5.31],
+    [0.62, -5.45],
+    [-3.91, -4.22],
+    [3.7, 4.65],
+    [-8.24, -2.76],
+    [-3.93, -1.27],
+    [3.78, -1.73],
+    [7.46, -0.42],
+  ])
+    sprouts.push(ruinsPoint(u, v))
+  ferns(scene, sprouts, season, rand, ground)
+  hillGarden(H, ground, plants, roads, tree)
+  finish()
+}
+
+export function ferns(scene, sprouts, season, rand, ground) {
+  const blade = new T.PlaneGeometry(0.233, 1, 1, 7)
+  const { position } = blade.attributes
+  for (let i = 0; i < position.count; i++) {
+    const t = position.getY(i) + 0.5
+    position.setXYZ(i, position.getX(i), t * (1.32 - t), t * t * 0.67)
+  }
+  blade.computeVertexNormals()
+  const material = new T.MeshLambertMaterial({ side: T.DoubleSide })
+  material.onBeforeCompile = (s) => {
+    s.uniforms.season = season
+    s.vertexShader = 'varying vec2 vLeaf;\n' + s.vertexShader.replace('#include <uv_vertex>', 'vLeaf=uv;')
+    s.fragmentShader =
+      'varying vec2 vLeaf; uniform vec3 season;\n' +
+      s.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+   vec2 p=vLeaf;
+   float x=abs(p.x-.5)*2.;
+   float width=sqrt(max(0.,1.-pow(abs(p.y*1.98-.8),2.)));
+   float l=fract(16.*p.y-1.63*x);
+   if(season.z>.5 || (x>.031 && (x>width || abs(l-.5)>.432-.32*x)))discard;
+   vec3 stem=mix(vec3(.061,.177,.026),vec3(.343,.219,.055),season.y);
+   diffuseColor.rgb=stem*(.36+p.y*.88+.217*l+.17*x);
+  `,
+      )
+  }
+  const leaves = new T.InstancedMesh(blade, material, sprouts.length * 6)
+  const transform = new T.Object3D()
+  for (const [i, [x, z]] of sprouts.entries()) {
+    const h = 0.47 + rand() * 0.91
+    transform.position.set(x, ground(x, z) - 0.045, z)
+    for (let j = 0; j < 6; j++) {
+      transform.rotation.set(rand() * 0.62 - 0.64, 1.0472 * j + rand() * 0.71, 0, 'YXZ')
+      transform.scale.setScalar((0.66 + rand() * 0.52) * h)
+      transform.updateMatrix()
+      leaves.setMatrixAt(i * 6 + j, transform.matrix)
+    }
+  }
+  leaves.receiveShadow = true
+  scene.add(leaves)
+}

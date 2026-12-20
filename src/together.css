@@ -1,0 +1,170 @@
+#together {
+  position: relative;
+  font-weight: 620;
+}
+#together svg {
+  color: var(--sun);
+}
+#together:is([data-session='waiting'], [data-session='connecting'], [data-session='connected'])::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  top: 0;
+  right: 1px;
+  border: 2px solid #142a2b;
+  background: var(--sun);
+  border-radius: 50%;
+}
+#together[data-session='connected']::after {
+  background: #73e4ab;
+}
+dialog.together {
+  width: min(94vw, 440px);
+  padding: 28px;
+}
+.together h2 {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  padding-right: 36px;
+  margin: 0 0 17px;
+  font-size: 23px;
+  line-height: 1.12;
+  letter-spacing: -0.6px;
+}
+.together h2 svg {
+  color: var(--sun);
+}
+.together .companion {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #ffffff0d;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+.companion b {
+  margin-left: auto;
+}
+.companion i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffc450;
+}
+.companion i.blue {
+  background: #67cfef;
+}
+.together form {
+  border-top: 1px solid #ffffff28;
+  padding-top: 18px;
+  margin-top: 18px;
+  display: grid;
+  gap: 10px;
+}
+.together label {
+  font-weight: 600;
+  font-size: 14px;
+}
+.together input {
+  box-sizing: border-box;
+  background: #091e20;
+  color: white;
+  border: 1px solid #ffffff30;
+  width: 100%;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 16px;
+  padding: 12px;
+}
+.together input::placeholder {
+  color: #b1c0c0;
+}
+.together small {
+  display: block;
+  margin-top: 17px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #aec5c4;
+}
+.together .quiet {
+  background: #ffffff14;
+}
+.together .quiet:hover {
+  background: #ffffff24;
+}
+.together .pairError {
+  color: #ffcf77;
+}
+.together .pairActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.together .pairActions button {
+  flex: auto;
+}
+.together #hostWalk.quiet {
+  width: 100%;
+  margin-top: 10px;
+  color: white;
+}
+.together #hostWalk.accent,
+.together #openFriends {
+  width: 100%;
+  color: #14272b;
+}
+@media (max-width: 1399px) {
+  #together span {
+    display: none;
+  }
+  #together {
+    padding: 0;
+    width: 44px;
+  }
+}
+@media (max-width: 870px) {
+  #together {
+    width: 39px;
+    height: 39px;
+  }
+}
+@media (max-width: 1110px) and (min-width: 761px) {
+  #tools #together {
+    position: absolute;
+    right: 0;
+    top: 52px;
+  }
+}
+@media (max-width: 500px) {
+  #tools #together {
+    position: absolute;
+    right: 0;
+    top: 55px;
+    height: 41px;
+    width: 41px;
+  }
+  dialog.together {
+    padding: 22px;
+  }
+}
+@media (max-width: 435px) {
+  #tools #together {
+    top: 108px;
+    right: 0;
+  }
+  #app #status {
+    max-width: calc(100vw - 135px);
+  }
+}
+@media (max-height: 600px) {
+  #tools #together {
+    position: absolute;
+    right: 0;
+    top: 45px;
+  }
+}

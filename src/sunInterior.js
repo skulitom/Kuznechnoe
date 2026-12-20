@@ -1,0 +1,239 @@
+import * as T from 'three'
+import { shopAngle, shopPoint } from './shopPlan.js'
+import { counter, doorX, leaf, opening, rise, sill, stair } from './sunPlan.js'
+import { batch } from './shopBatch.js'
+import { shopPrint, tiledFloor } from './sunPrint.js'
+import { fitCounter, stockRoom } from './sunStock.js'
+
+const oak = 0x935533,
+  walnut = 0x58372b,
+  ivory = 0xf8f2dc,
+  steel = 0xa5aaab
+function group(parent, x = 0, y = 0, d = 0) {
+  const node = new T.Group()
+  node.position.set(x, y, -d)
+  parent.add(node)
+  return node
+}
+
+function entrance(root, glass, print) {
+  const leaves = []
+  for (const side of [-1, 1]) {
+    const door = group(root, doorX - side * leaf)
+    const parts = batch(door)
+    const { box, label } = parts
+    for (const x of [side * 0.038, side * (leaf - 0.038)]) box(x, 1.15, 0, 0.076, 2.3, 0.083, ivory)
+    const x = (side * leaf) / 2
+    for (const y of [0.06, 0.77, 1.32, 2.24]) box(x, y, 0, leaf, 0.091, 0.09, ivory)
+    box(x, 0.41, 0, 0.62, 0.64, 0.06, 0xd4cebe)
+    box(x, 0.07, 0, 0.72, 0.1, 0.099, steel)
+    label(glass, x, 1.51, 0, leaf - 0.114, 1.47, 0, -1)
+    for (const k of [-1, 1]) {
+      box(side * 0.632, 1.136, k * 0.113, 0.034, 0.39, 0.034, walnut)
+      for (const y of [0.955, 1.316]) box(side * 0.632, y, k * 0.075, 0.033, 0.035, 0.102, walnut)
+    }
+    if (side < 0) {
+      box(x, 1.57, -0.018, 0.49, 0.161, 0.018, walnut)
+      print(parts)('door', x, 1.57, -0.029, 0.477, 0.146)
+    }
+    parts.finish()
+    leaves.push({ door, side })
+  }
+  return (s) => {
+    for (const { door, side } of leaves) door.rotation.y = side * (s.sunOut ? -1 : 1) * opening(s.sunSwing)
+  }
+}
+
+function hatch(root, print) {
+  const node = group(root, counter.right, 0.981, (counter.front + counter.back) / 2)
+  const parts = batch(node)
+  const span = counter.right - counter.left
+  parts.box(-span / 2, 0, 0, span - 0.015, 0.065, 0.9, oak)
+  parts.box(-span / 2, -0.038, 0, span - 0.03, 0.019, 0.878, walnut)
+  for (const k of [-1, 1]) {
+    parts.box(-0.052, 0.036, 0.317 * k, 0.105, 0.013, 0.112, steel)
+    parts.box(-span + 0.172, 0.068, 0.334 * k, 0.17, 0.02, 0.025, 0xc5b292)
+    for (const x of [0.102, 0.242]) parts.box(-span + x, 0.047, 0.334 * k, 0.015, 0.046, 0.024, steel)
+  }
+  parts.box(-span / 2, -0.082, -0.423, 0.55, 0.116, 0.035, walnut)
+  print(parts)('hatch', -span / 2, -0.082, -0.444, 0.54, 0.113)
+  parts.finish()
+  return (s) => {
+    node.rotation.z = -opening(s.sunLift)
+  }
+}
+
+function stairs(parts, sign) {
+  const { box, cylinder } = parts
+  const { start, end, count, wall, divider } = stair
+  const pitch = (end - start) / count,
+    step = rise / (2 * count)
+  const half = rise / 2
+  box(wall, 2.755, 5.956, 0.14, 5.51, 5.056, 0xf0dfb9)
+  box(9.86, half - 0.085, 7.56, 4.01, 0.17, 1.94, 0xc7ac8b)
+  // Two opposite flights sharing one full-width landing and a steel balustrade.
+  for (const first of [true, false]) {
+    const l = first ? divider : wall + 0.07,
+      r = first ? 11.85 : divider
+    for (let i = 0; i < count; i++) {
+      const y = first ? (i + 1) * step : rise - i * step
+      const d = start + i * pitch
+      const nose = d + (first ? 0 : pitch)
+      box((l + r) / 2, y - 0.134, d + pitch / 2, r - l, 0.261, pitch, 0xb09170)
+      box((l + r) / 2, y - 0.021, d + pitch / 2, r - l, 0.043, pitch + 0.014, 0xd4c0a7)
+      box((l + r) / 2, y - 0.009, nose, r - l, 0.025, 0.039, 0x61473a)
+      box((l + r) / 2, y + 0.001, nose + (first ? 0.06 : -0.06), r - l, 0.006, 0.014, walnut)
+    }
+    const a = Math.atan2(half, end - start) * (first ? 1 : -1)
+    for (const x of first ? [divider + 0.062, r - 0.069] : [divider - 0.062, l + 0.069]) {
+      for (let n = 0; n <= 18; n++) {
+        const top = first ? (half * n) / 18 : rise - (half * n) / 18
+        cylinder(x, top + 0.457, start + ((end - start) * n) / 18, n % 6 ? 0.014 : 0.033, 1.102, 0x494848)
+      }
+      box(
+        x,
+        (first ? 0 : half) + half / 2 + 1.009,
+        (start + end) / 2,
+        0.087,
+        0.075,
+        Math.hypot(half, end - start) + 0.113,
+        oak,
+        0,
+        a,
+      )
+    }
+  }
+  box(8.662, rise * 0.5, start + 0.049, 1.53, rise, 0.104, 0xebd7ac)
+  box(8.662, 0.525, start - 0.01, 1.53, 1.05, 0.023, 0xb78665)
+  sign('stair', 8.658, 1.84, start - 0.028, 1.407, 0.43)
+  sign('food', 8.658, 1.371, start - 0.028, 1.407, 0.43)
+  sign('turn', 10.57, 3.202, 8.462, 1.776, 0.52)
+  sign('down', 8.857, 3.202, 8.462, 1.5, 0.444)
+  for (let i = 0; i <= 14; i++)
+    cylinder(divider + 0.062 + i * 0.164, rise + 0.467, start, 0.019, 0.958, 0x424344)
+  box(10.67, rise + 0.965, start, 2.39, 0.078, 0.085, oak)
+  box(10.68, rise + 0.294, start, 2.38, 0.041, 0.041, 0x554f4b)
+  box(10.71, rise + 0.58, start - 0.05, 1.598, 0.414, 0.042, walnut)
+  sign('way', 10.71, rise + 0.58, start - 0.074, 1.55, 0.38)
+}
+
+function room(parts, sign, floor, upper) {
+  const { box, panel } = parts
+  const wall = upper ? 0xf0e6ce : 0xf9e7c4,
+    trim = upper ? 0x4b8585 : 0xad6240
+  // Leave a full-height void over both flights and the turn.
+  const slab = (l, r, far) => {
+    box((l + r) / 2, -0.074, far / 2, r - l, 0.142, far, 0xf6eedc)
+    panel(
+      floor,
+      [
+        [l, 0, 0],
+        [r, 0, 0],
+        [r, 0, far],
+        [l, 0, far],
+      ],
+      [l / 12, 1 - far / 8.65, (r - l) / 12, far / 8.65],
+    )
+  }
+  slab(0.04, stair.wall, 8.59)
+  slab(stair.wall, 11.96, upper ? stair.start : 8.59)
+  if (upper) box(6, 2.689, 4.32, 11.94, 0.074, 8.58, 0xf9f4e7)
+  for (const [x, d, w, len] of [
+    [0.09, 4.324, 0.145, 8.585],
+    [11.91, 4.324, 0.145, 8.585],
+    [6, 8.562, 11.95, 0.147],
+    [(doorX - leaf) / 2, 0.078, doorX - leaf, 0.148],
+    [(12 + doorX + leaf) / 2, 0.078, 12 - doorX - leaf, 0.148],
+    ...(upper ? [[doorX, 0.078, leaf * 2, 0.148]] : []),
+  ]) {
+    box(x, 1.425, d, w, 2.854, len, wall)
+    for (const [y, h, color, out] of [
+      [0.51, 1.02, trim, 0.013],
+      [0.07, 0.14, walnut, 0.031],
+      [1.026, 0.066, oak, 0.03],
+      [2.58, 0.091, ivory, 0.022],
+    ])
+      box(x, y, d, w + out, h, len + out, color)
+  }
+  if (!upper) {
+    box(doorX, 2.51, 0.077, 1.53, 0.428, 0.151, wall)
+    sign('exit', doorX, 2.47, 0.164, 0.672, 0.164, 0, 1)
+    box(doorX, 0.008, 0.971, 1.813, 0.014, 1.42, 0x514844)
+    for (let i = 0; i < 38; i++) box(doorX, 0.016, 0.277 + i * 0.037, 1.766, 0.006, 0.015, 0x67594f)
+  }
+  for (const x of upper ? [2.32, 4.91, 7.424, 10.115] : [2.32, 4.91, 7.424]) {
+    const w = upper ? 0.85 : 1.53
+    box(x, 1.39, 0.175, w + 0.142, 1.695, 0.075, 0x9f8668)
+    box(x, 1.39, 0.223, w, 1.604, 0.044, 0xfff9dd)
+    const shut = !upper && x !== 4.91
+    box(x, 1.39, 0.25, w - 0.091, 1.51, 0.02, shut ? 0xcdbfa8 : 0xcae1de)
+    for (let j = 0; j < (shut ? 26 : 5); j++) box(x, 2.11 - j * 0.058, 0.263, w - 0.092, 0.048, 0.029, 0xe3d7bc)
+    box(x, 0.549, 0.243, w + 0.201, 0.062, 0.263, ivory)
+    box(x, 1.39, 0.278, 0.055, 1.59, 0.044, ivory)
+    box(x, 1.649, 0.28, w, 0.052, 0.046, ivory)
+    for (const side of [-1, 1])
+      for (let i = 0; i < 5; i++)
+        box(
+          x + side * (w / 2 - i * 0.046),
+          1.433,
+          0.293 + (i % 2) * 0.028,
+          0.054,
+          1.764,
+          0.06,
+          i % 2 ? 0xe4d19f : ivory,
+        )
+  }
+  for (const x of [1.59, 4.23, 6.76, 10.02])
+    for (const d of [1.85, 4.2, 6.84]) {
+      if (x > 8 && !upper && d > 3) continue
+      const y = upper ? 2.611 : 2.674
+      box(x, y, d, 1.375, 0.073, 0.367, 0xaba9a0)
+      box(x, y - 0.04, d, 1.316, 0.025, 0.328, 0xfffde3)
+      for (let i = -5; i <= 5; i++) box(x + i * 0.117, y - 0.059, d, 0.012, 0.014, 0.306, 0xede8d2)
+    }
+  for (let i = 1; i < 14; i++) {
+    const z = i * 0.6
+    const w = upper || z < stair.start ? 11.72 : 7.68
+    box(0.14 + w / 2, upper ? 2.65 : 2.71, z, w, 0.009, 0.012, 0xd6d1bc)
+  }
+}
+
+export function installSunShop(scene, surface) {
+  const [x, z] = shopPoint(0, 0)
+  const root = group(scene, x, sill, -z)
+  root.rotation.y = -shopAngle
+  const glass = new T.MeshBasicMaterial({
+    color: 0xb6dbdc,
+    transparent: true,
+    opacity: 0.145,
+    side: T.DoubleSide,
+    depthWrite: false,
+  })
+  const print = shopPrint(surface)
+  const swing = entrance(root, glass, print)
+  let interior, lift
+  return (eye, state) => {
+    const distance = eye.distanceToSquared(root.position)
+    root.visible = distance < 600 ** 2
+    if (!root.visible) return
+    swing(state)
+    if (!interior && distance < 44 ** 2) {
+      interior = group(root)
+      const floor = tiledFloor(surface)
+      lift = hatch(interior, print)
+      for (const upper of [false, true]) {
+        const parts = batch(group(interior, 0, upper ? rise : 0)),
+          sign = print(parts)
+        room(parts, sign, floor, upper)
+        if (!upper) stairs(parts, sign)
+        fitCounter(parts, sign, glass, upper)
+        stockRoom(parts, sign, glass, upper)
+        parts.finish()
+      }
+    }
+    if (interior) {
+      interior.visible = distance < 55 ** 2
+      if (interior.visible) lift(state)
+    }
+  }
+}

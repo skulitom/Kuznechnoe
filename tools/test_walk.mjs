@@ -1,0 +1,4654 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { captureMouse, mouseLook, walkLens } from '../src/mouseLook.js'
+import {
+  centre,
+  flags,
+  localFloor,
+  market,
+  stairways,
+  supermarketCars,
+  wingId,
+  wing,
+  upperOutline,
+  wingDeck,
+  wingStairs,
+  bankStairs,
+  footStairs,
+  gradeServiceYard,
+  docks,
+  dockStairs,
+  storeShed,
+  binFence,
+  yardBins,
+  palletStacks,
+  yardPole,
+  shopFloor as deliveryLevel,
+  wingRails,
+  landing,
+  whiteBlueWhite,
+  level as stoneFloor,
+} from '../src/novostroyekPlan.js'
+import { gardens, gardenEdges, pathBounds } from '../src/allotmentPlan.js'
+import { plotPlan, gardenFences, plotTrees, plotPosts, plotCars, plotDrives } from '../src/upperPlots.js'
+import {
+  rinkPoint,
+  boards,
+  gates,
+  centralFloor,
+  iceLevel,
+  clearing,
+  powerPoles,
+  sheds,
+  gymPoint,
+  bars,
+} from '../src/centralPlan.js'
+import { audit } from './check_grades.mjs'
+import {
+  railPoint,
+  railLocal,
+  bearing,
+  flights,
+  accessRamp,
+  express,
+  islandTrain,
+  stationFloor,
+  stationSurface,
+  deck,
+  lower,
+  island,
+  board,
+  datum,
+  platformWays,
+} from '../src/stationPlan.js'
+import {
+  cutExcavation,
+  ruinsFloor,
+  ruinsPoint,
+  ruinsLocal,
+  wallTop,
+  trunks,
+  trail,
+  trackMargin,
+} from '../src/forestPlan.js'
+import {
+  lanePoint,
+  laneCars,
+  laneLamps,
+  laneHatch,
+  laneTrees,
+  vergeTrees,
+  onLane,
+  onPorchPath,
+} from '../src/lane.js'
+import { hill, hillTrees, hillPaths, hillPoint, shelf } from '../src/lookout.js'
+import { depot, planCoordinates } from '../src/plazas.js'
+import {
+  axis,
+  doorAction,
+  doorPlanes,
+  useDoor,
+  slideDoor,
+  shopCoords,
+  inShop,
+  fixtures,
+  gate,
+  gateOpening,
+  tillRows,
+  shelfX,
+} from '../src/marketPlan.js'
+import { groceryShelves } from '../src/marketShelves.js'
+import { groceryPrint } from '../src/marketPrint.js'
+import { displays, range } from '../src/marketRange.js'
+import { eyeHeight, walker } from '../src/walk.js'
+import { roofField } from '../src/roofWalk.js'
+import { places } from '../src/places.js'
+import { journey } from '../src/world.js'
+import { sampler } from '../src/landscape.js'
+import { addCrown, plantShrub, plantTree } from '../src/treePlacement.js'
+import { treeShade } from '../src/treeShade.js'
+import { paving, roadSections, crossSection, pavementLevels } from '../src/paving.js'
+
+import {
+  eastMap,
+  eastGrade,
+  basinDistance,
+  pineDistance,
+  pineTrail,
+  trailX,
+  ridgeOpening,
+  ridgeHeight,
+  glade,
+  ledge,
+  eastPines,
+  woodlandRoad,
+  ridgeTrack,
+  turnToRock,
+} from '../src/eastRidge.js'
+
+const sourceTown = JSON.parse(readFileSync('public/geo/town.json', 'utf8'))
+const town = eastMap(sourceTown)
+const raw = readFileSync('public/geo/height.bin')
+const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
+
+import { natureMap } from '../src/ambience.js'
+import { atSpillway, culvertInlet } from '../src/shoreline.js'
+import { beachReeds, eastBeachWalk, sandTrack } from '../src/shoreAccess.js'
+
+test('Walk nature sounds follow the shore, open streams and forest through the seasons', () => {
+  const mix = natureMap(town)
+  const at = (x, z, season = 1, yaw = 0) => mix({ x, z, yaw, season, overcast: false })
+  const beach = at(-823, -1520)
+  assert.ok(beach.shore > 0.34 && beach.shore > at(-823, -1540).shore)
+  const marsh = at(274, -102)
+  assert.ok(marsh.shore > 0.1 && marsh.shore < beach.shore * 0.5)
+  assert.ok(marsh.reeds > 0.23 && at(266, -128).reeds > 0.21)
+  assert.equal(beach.reeds, 0)
+  for (const [p] of beachReeds) {
+    assert.ok(at(...p).reeds > 0.16 && at(...p).shore > 0.36)
+    assert.equal(at(...p, 3).reeds, 0)
+  }
+  const pipe = culvertInlet(town)
+  const nearPipe = at(pipe.x, pipe.z)
+  assert.ok(nearPipe.brook > 0.4 && nearPipe.shore > 0.35)
+  // Listen from the buried end. The sound should come from the mouth.
+  assert.ok(at(-687.7, -1444.8).brookPan < -0.3)
+  assert.equal(at(pipe.x, pipe.z, 3).brook, 0)
+  assert.ok(at(274, -102, 2).reeds > marsh.reeds)
+  assert.equal(at(274, -102, 3).reeds, 0)
+  const [, ring] = town.lakes.find(bogLake)
+  assert.ok(at(...ring[0]).reeds > 0.2)
+  const right = at(290, -105, 1, Math.PI).reedsPan
+  assert.ok(right > 0 && Math.abs(at(290, -105).reedsPan + right) < 1e-6)
+  assert.ok(at(344, 1).brook > 0.33)
+  assert.equal(at(1094, 211).brook, 0)
+  assert.ok(at(1094, 211).birds > at(1157, -154).birds)
+  assert.ok(at(1094, 211, 0).birds > at(1094, 211, 2).birds)
+  const ice = at(-823, -1520, 3)
+  assert.equal(ice.birds + ice.shore + ice.brook, 0)
+  assert.ok(ice.wind > 0)
+  assert.equal(ice.snow, 1)
+  for (const season of [0, 1, 2]) assert.equal(at(-823, -1520, season).snow, 0)
+  for (const distance of [-3, 0, 1.5, 2.6]) assert.equal(at(...market.point(axis, distance), 3).snow, 0)
+  assert.equal(at(...market.point(axis, 3.2), 3).snow, 1)
+  const shop = at(...market.point(axis, -2))
+  assert.equal(shop.wind + shop.birds + shop.shore + shop.brook, 0)
+})
+
+test('crouching changes the stationary view and walking speed without moving the feet', () => {
+  for (const reduced of [true, false]) {
+    const s = { x: 0, z: 0, yaw: 0 }
+    const w = walker({ buildings: [], lakes: [] }, s, reduced)
+    const hits = []
+    const step = (seconds, back, crouch) => w.step(seconds, 0, back, true, (...hit) => hits.push(hit), crouch)
+    assert.equal(eyeHeight(s), 1.77)
+    assert.equal(step(0.04, 0, true), true)
+    assert.ok(eyeHeight(s) < 1.77 && (reduced || eyeHeight(s) > 1.1))
+    step(0.36, 0, true)
+    assert.equal(eyeHeight(s), 1.1)
+    assert.equal(step(0.1, 0, true), false)
+    assert.equal(hits.length, 0)
+    assert.deepEqual([s.x, s.z, s.jump], [0, 0, 0])
+    step(1, -1, true)
+    assert.ok(s.z < -1.7 && s.z > -1.86)
+    assert.ok(hits.length > 0 && hits.every(([pace, landed]) => !landed && pace <= 1.85))
+    w.jump()
+    step(0.35, 0, true)
+    assert.ok(s.jump > 1.4)
+    step(0.6, 0, false)
+    assert.equal(s.jump, 0)
+    assert.equal(s.crouch, 0)
+    assert.equal(eyeHeight(s), 1.77)
+    step(0.4, 0, true)
+    w.reset()
+    assert.equal(eyeHeight(s), 1.77)
+  }
+})
+
+test('footfalls track grounded distance with or without head bob, including strafing and running', () => {
+  const travel = (right, back, run, reduced, fps) => {
+    const s = { x: 0, z: 0, yaw: 0 }
+    const p = walker({ buildings: [], lakes: [] }, s, reduced)
+    const hits = []
+    const contact = (pace, landing) => hits.push({ pace, landing })
+    for (let i = 0; i < fps * 4; i++) p.step(1 / fps, right, back, run, contact)
+    assert.ok(hits.every(({ pace, landing }) => pace > 0 && !landing))
+    return hits.length
+  }
+  const walk = travel(0, -1, false, true, 60)
+  assert.ok(walk >= 8 && walk <= 9)
+  assert.equal(travel(1, 0, false, false, 30), walk)
+  assert.equal(travel(-1, 1, false, true, 120), walk)
+  assert.ok(travel(0, -0.35, false, true, 30) < walk)
+  const run = travel(0, -1, true, false, 60)
+  assert.ok(run >= 11 && run <= 13)
+})
+
+test('a wall, idling, relocation and flight produce no steps, landing produces one impact', () => {
+  const s = { x: 0, z: 0, yaw: 0 }
+  const p = walker({ buildings: [], lakes: [] }, s, true, (x) => x > 0 ? 4 : 0)
+  const hits = []
+  const contact = (pace, landing) => hits.push(landing)
+  p.step(1, 1, 0, true, contact)
+  p.step(1, 0, 0, false, contact)
+  s.x = -25
+  p.reset()
+  p.step(1, 0, 0, false, contact)
+  p.jump()
+  p.step(0.75, 0, -1, true, contact)
+  assert.ok(s.jump > 0)
+  assert.deepEqual(hits, [])
+  p.step(0.15, 0, 0, false, contact)
+  p.step(1, 0, 0, false, contact)
+  assert.deepEqual(hits, [true])
+})
+
+test('the reed bed and water stay continuous across the railway footbridge', () => {
+  const mix = natureMap(town)
+  const along = (t, yaw) => mix({ x: 278.8 - 10 * t, z: -105.2 + 2.1 * t, yaw, season: 1 })
+  for (const yaw of [0, Math.PI / 2, Math.PI * 1.5]) {
+    let last = along(0, yaw)
+    for (let i = 1; i <= 100; i++) {
+      const now = along(i / 100, yaw),
+        reverse = along(i / 100, yaw + Math.PI)
+      assert.ok(now.reeds > 0.22 && now.shore > 0.1)
+      for (const field of ['shorePan', 'reedsPan']) {
+        assert.ok(Math.abs(now[field] - last[field]) < 0.018)
+        assert.ok(Math.abs(now[field] + reverse[field]) < 1e-6)
+      }
+      last = now
+    }
+  }
+  assert.ok(along(0, 0).shorePan < -0.1 && along(1, 0).shorePan > 0.1)
+})
+
+test('water from both banks of the pond road stays balanced on the walk to the substation', () => {
+  const mix = natureMap(town)
+  const at = (x, yaw = -Math.PI / 2, season = 1) =>
+    mix({ x, z: -119.9 + (x - 544) * 0.022, yaw, season })
+  let last = at(540)
+  for (let x = 540; x <= 584; x += 0.5) {
+    const current = at(x)
+    assert.ok(current.shore > 0.08 && current.shore <= 0.15 && current.reeds > 0.02)
+    assert.ok(Math.abs(current.shorePan) < 0.11)
+    assert.ok(Math.abs(current.shorePan - last.shorePan) < 0.04)
+    assert.ok(Math.abs(current.shorePan + at(x, Math.PI / 2).shorePan) < 1e-6)
+    last = current
+  }
+  assert.equal(at(562, 0, 3).shore + at(562, 0, 3).reeds, 0)
+})
+
+test('sound direction rotates with the listener and ignores culverts and imaginary closing segments', () => {
+  const mix = natureMap({
+    areas: [],
+    lakes: [],
+    streams: [
+      [
+        [0, 0],
+        [0, 60],
+        [60, 60],
+      ],
+      [
+        [2, 0],
+        [2, 50],
+      ],
+    ],
+    waterways: [
+      ['stream', false],
+      ['stream', true],
+    ],
+  })
+  const at = (x, yaw) => mix({ x, z: 30, yaw, season: 1 })
+  assert.equal(at(30, 0).brook, 0)
+  assert.ok(at(2, 0).brookPan < 0)
+  assert.ok(at(2, Math.PI).brookPan > 0)
+  assert.ok(at(2, 0).brook > at(12, 0).brook)
+  assert.equal(at(18, 0).brook, 0)
+  for (const name of ['shore', 'brook', 'birds', 'wind']) {
+    const file = readFileSync('public/audio/' + name + '.mp3')
+    assert.ok(file.length > 10000 && file.length < 1000000)
+  }
+})
+
+test('each walking start and the route centreline are on usable ground', () => {
+  const player = walker(town, {}, true)
+  const path = journey(town.route)
+  assert.ok(path.length > 3000 && path.length < 3200)
+  for (const [x, z] of [
+    ...places.map((p) => p.walk),
+    ...Array.from({ length: Math.ceil(path.length * 2) }, (_, i) => path.at(i / 2)),
+  ]) {
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+    assert.ok(Number.isFinite(H(x, z)))
+  }
+})
+
+test('mouse capture retries without raw movement only if unsupported', async () => {
+  const calls = []
+  await captureMouse({
+    requestPointerLock: async (option) => {
+      calls.push(option)
+      if (option) throw new DOMException('unsupported', 'NotSupportedError')
+    },
+  })
+  assert.deepEqual(calls, [{ unadjustedMovement: true }, undefined])
+  let count = 0
+  await assert.rejects(
+    captureMouse({
+      requestPointerLock() {
+        count++
+        throw new DOMException('cancelled', 'NotAllowedError')
+      },
+    }),
+  )
+  assert.equal(count, 1)
+})
+
+test('walk look rejects isolated warps in both axes and cancels stale input on relock', () => {
+  const view = { yaw: 0, pitch: 0 }
+  const look = mouseLook(view)
+  const move = (movementX, movementY, timeStamp) => look.move({ movementX, movementY, timeStamp })
+  assert.equal(move(-447, 301, 0), false)
+  assert.equal(move(4, 2, 5), true)
+  for (const [dx, dy] of [
+    [-694, 361],
+    [1, -802],
+    [-773, 1],
+    [0, 97],
+    [108, 0],
+    [NaN, 0],
+  ])
+    assert.equal(move(dx, dy, 7), false)
+  assert.equal(move(91, 7, 13), false)
+  look.reset()
+  assert.equal(move(94, 7, 14), false)
+  assert.equal(move(101, 7, 123), false)
+  assert.equal(move(-2, -4, 126), true)
+  assert.ok(Math.abs(view.yaw + 0.0046) < 1e-9 && Math.abs(view.pitch + 0.0046) < 1e-9)
+})
+
+test('fast swipes preserve distance including coalesced samples and zoom sensitivity', () => {
+  const view = { yaw: 0, pitch: 0, fov: 36.5 }
+  const look = mouseLook(view)
+  const samples = Array.from({ length: 16 }, (_, i) => ({ movementX: 85, movementY: -1, timeStamp: i * 6 }))
+  samples.splice(5, 0, { movementX: -600, movementY: 378, timeStamp: 29 })
+  look.move({ movementX: 760, movementY: 362, getCoalescedEvents: () => samples })
+  assert.ok(Math.abs(view.yaw + (1360 * 0.0023) / 2) < 1e-9)
+  assert.ok(Math.abs(view.pitch + (16 * 0.0023) / 2) < 1e-9)
+  assert.equal(look.move({ pointerType: 'touch', movementX: 3, movementY: 2 }), false)
+})
+
+test('Okunovka Beach leads through shallows to a surface swim and back to dry land', () => {
+  for (const reduced of [false, true]) {
+    const s = { x: -821, z: -1518, yaw: Math.PI, season: 1 }
+    const w = walker(town, s, reduced, H)
+    w.step(1.65, 0, -1, false)
+    assert.ok(s.wading && !s.swimming && eyeHeight(s) < 1.7 && eyeHeight(s) > 0.4)
+    w.step(4, 0, -1, false)
+    assert.ok(s.swimming && !s.wading)
+    assert.equal(w.surface(s.x, s.z), 43.49)
+    assert.ok(Math.abs(w.velocity().z - 1.85) < 0.01)
+    const dryFootstep = () => assert.fail('no footsteps or landings in the lake')
+    w.jump()
+    w.step(1.5, 1, -1, true, dryFootstep, true)
+    assert.equal(s.jump, 0)
+    assert.equal(s.crouch, 0)
+    assert.ok(Math.abs(Math.hypot(w.velocity().x, w.velocity().z) - 2.95) < 0.01)
+    w.step(2, 0, 0, false, dryFootstep)
+    assert.ok(Math.abs(eyeHeight(s) - 0.34) <= (reduced ? 1e-6 : 0.02))
+    assert.equal(w.velocity().z, 0)
+    w.step(6.5, 0, 1, true)
+    w.step(1, 0, 0, false)
+    assert.ok(s.z < -1517 && !s.swimming && !s.wading)
+    assert.equal(eyeHeight(s), 1.77)
+    assert.equal(s.waterLevel, null)
+  }
+})
+
+test('water starts, island shores, walls and a stationary change to ice', () => {
+  const square = (r) => [[-r, -r], [r, -r], [r, r], [-r, r]]
+  const lake = [5, square(30), [square(4)]]
+  const s = { x: 12, z: 0, yaw: 0, season: 2 }
+  const wall = square(1).map(([x, z]) => [x + 16, z])
+  const w = walker({ buildings: [[1, wall]], lakes: [lake] }, s, false, () => 5)
+  assert.deepEqual(w.start(12, 0, 0, false, true), { x: 12, z: 0 })
+  assert.ok(w.start(16, 0, 0, false, true).error)
+  w.step(0, 0, 0, false)
+  assert.ok(s.swimming)
+  s.season = 3
+  w.step(0.1, 0, 0, false)
+  assert.ok(!s.swimming && s.onIce && eyeHeight(s) === 1.77)
+  w.step(1, 1, 0, false)
+  assert.ok(s.x > 14 && s.x < 15)
+  s.season = 0
+  w.step(1, 1, 0, false)
+  assert.ok(s.swimming && !s.onIce && s.x < 15)
+  w.step(6, -1, 0, false)
+  w.step(1, 0, 0, false)
+  assert.ok(Math.abs(s.x) < 4 && s.waterLevel === null && eyeHeight(s) === 1.77)
+  w.step(4, -1, 0, false)
+  assert.ok(s.swimming && s.x < -8)
+  w.reset()
+  assert.ok(!s.swimming && !s.onIce && !s.wading && eyeHeight(s) === 1.77)
+})
+
+test('a jump into deep water settles without a second jump or a dry landing sound', () => {
+  const s = { x: -0.3, z: 0, yaw: 0, season: 1 }
+  const lake = [0, [[0, -10], [24, -10], [24, 10], [0, 10]], []]
+  const w = walker({ buildings: [], lakes: [lake] }, s, false)
+  w.jump()
+  w.step(0.72, 1, 0, true)
+  assert.ok(s.jump > 0 && !s.swimming)
+  w.jump()
+  w.step(0.9, 1, 0, true, () => assert.fail('dry landing sound'))
+  assert.ok(s.swimming && !s.jump && Math.abs(eyeHeight(s) - 0.34) < 0.04)
+})
+
+test('collisions, sprint, diagonal speed and jump landing', () => {
+  const s = { x: 0, z: 0, yaw: 0 }
+  const square = [
+    [2, -8],
+    [8, -8],
+    [8, 8],
+    [2, 8],
+  ]
+  const player = walker(
+    { buildings: [[1, square]], lakes: [[0, square.map(([x, z]) => [-x, z]), []]] },
+    s,
+    false,
+  )
+  player.step(0.9, 1, 0, true)
+  assert.ok(s.x < 1.6 && s.x > 1.4)
+  player.step(0.9, -1, 0, true)
+  assert.ok(s.x < -2 && s.x > -8 && s.wading)
+  for (const [dir, run, speed] of [
+    [[0, 1], false, 3.8],
+    [[0, 1], true, 8],
+    [[1, 1], true, 8],
+  ]) {
+    player.reset()
+    s.x = 0
+    s.z = 100
+    player.step(0.5, ...dir, run)
+    const { x, z } = player.velocity()
+    assert.ok(Math.abs(Math.hypot(x, z) - speed) < 0.01)
+  }
+  player.reset()
+  player.jump()
+  player.step(0.4, 0, 0, false)
+  assert.ok(s.jump > 1)
+  player.jump()
+  player.step(0.41, 0, 0, false)
+  assert.equal(s.jump, 0)
+})
+
+test('low steps, assisted climbing and solid obstacles use the same rules across town', () => {
+  const wall = [
+    [5, -4],
+    [7, -4],
+    [7, 4],
+    [5, 4],
+  ]
+  const s = { x: -0.8, z: 0, yaw: 0 }
+  const data = { buildings: [[12, wall]], lakes: [[0, wall.map(([x, z]) => [-x, z]), []]] }
+  for (const height of [0.34, 0.82, 1.42, 1.92, 2.04, 2.4]) {
+    s.x = -0.8
+    const floor = (x) => (x < 0 ? 0 : height)
+    const player = walker(data, s, true, floor)
+    player.step(0.45, 1, 0, false)
+    assert.equal(s.x >= 0, height < 0.37)
+    if (height < 0.37) {
+      assert.equal(s.jump, 0)
+      continue
+    }
+    let last = 0,
+      peak = 0
+    player.jump()
+    for (let i = 0; i < 126; i++) {
+      player.step(1 / 120, 1, 0, false)
+      const feet = floor(s.x) + s.jump
+      assert.ok(Math.abs(feet - last) < 0.075, 'continuous feet at ' + height)
+      peak = Math.max(peak, feet)
+      last = feet
+    }
+    assert.equal(s.x > 0.3, height < 2.05)
+    assert.equal(s.jump, 0)
+    assert.ok(peak <= 2.05)
+    player.jump()
+    player.step(1, 1, 0, true)
+    assert.ok(s.x < 4.6, 'a jump cannot bypass a building')
+    s.x = -2
+    player.reset()
+    player.jump()
+    player.step(1, -1, 0, true)
+    assert.ok(s.x < -7 && !s.jump, 'a running jump can clear a narrow inlet')
+  }
+})
+
+test('jump timing forgives late takeoffs and early landings without a midair double jump', () => {
+  const s = { x: -0.02, z: 0, yaw: 0 }
+  const p = walker({ buildings: [], lakes: [] }, s, true, (x) => (x < 0 ? 2 : 0))
+  p.step(0.1, 1, 0, false)
+  assert.ok(s.jump > 1.85 && p.velocity().up < 0)
+  p.jump()
+  p.step(0.2, 0, 0, false)
+  assert.ok(s.jump > 2.98)
+  const up = p.velocity().up
+  p.jump()
+  assert.equal(p.velocity().up, up)
+  p.step(1, 0, 0, false)
+  assert.equal(s.jump, 0)
+  p.jump()
+  p.step(0.4, 0, 0, false)
+  assert.ok(Math.abs(s.jump - 1.48) < 0.001)
+  p.step(0.3, 0, 0, false)
+  p.jump()
+  assert.ok(p.velocity().up < 0)
+  p.step(0.18, 0, 0, false)
+  assert.ok(s.jump > 0.4 && p.velocity().up > 0)
+  p.step(0.62, 0, 0, false)
+  p.jump()
+  p.stop()
+  p.step(0.25, 0, 0, false)
+  assert.equal(s.jump, 0, 'no queued jump after focus loss')
+  s.x = -0.02
+  p.reset()
+  p.step(0.23, 1, 0, false)
+  p.jump()
+  p.step(0.45, 0, 0, false)
+  assert.equal(s.jump, 0, 'grace and buffer both expire')
+})
+
+test('releasing movement cancels a pull-up and sprinting clears a low obstacle in one jump', () => {
+  const s = { x: -0.04, z: 0, yaw: 0 }
+  const p = walker({ buildings: [], lakes: [] }, s, true, (x) => (x < 0 ? 0 : 2))
+  p.jump()
+  p.step(0.38, 1, 0, false)
+  assert.ok(s.x < 0 && s.jump > 1.5)
+  p.step(0.6, 0, 0, false)
+  assert.ok(s.x < 0 && !s.jump)
+  const q = walker({ buildings: [], lakes: [] }, s, true, (x) => (x >= 0 && x < 0.7 ? 0.6 : 0))
+  q.jump()
+  q.step(0.4, 1, 0, true)
+  assert.ok(s.jump > 1.46 && s.x > 1)
+})
+
+test('sampled street faces match the relief inside each triangle', () => {
+  const poly = [
+    [970.5, 71.6, 0, 0],
+    [975.1, 77.4, 1, 0],
+    [999.2, 58.3, 1, 1],
+    [994.6, 52.5, 0, 1],
+  ]
+  const batch = { vertices: [], uv: [], index: [], colours: [] }
+  paving(batch, poly, 0.087, { r: 1, g: 1, b: 1 }, H)
+  assert.ok(batch.index.length > 6)
+  for (let k = 0; k < batch.index.length; k += 3) {
+    const [x, y, z] = [0, 1, 2].map((axis) =>
+      batch.index.slice(k, k + 3).reduce((sum, i) => sum + batch.vertices[3 * i + axis] / 3, 0),
+    )
+    assert.ok(Math.abs(y - H(x, z) - 0.087) < 0.0001)
+  }
+})
+
+import { photoPlane } from '../src/projection.js'
+import { approaches } from '../src/okunovka.js'
+import { pondGardens, gardenPoint, gardenObstacles } from '../src/pondGardens.js'
+import {
+  club, clubPoint, walkingLevel, stairPlanters, pots, hallBirches, hallSign, gradeSquare,
+  bustCentre, bollards, squareTrees, shelter, shelterFloor, opening, island as gardenIsland, islandEdge,
+} from '../src/plazas.js'
+import { bustGeometry } from '../src/graniteBust.js'
+
+test('photographic wall coordinates return to their calibrated corners', () => {
+  const corners = [
+    [124, 289],
+    [581, 227],
+    [583, 475],
+    [124, 451],
+  ]
+  const project = photoPlane(...corners)
+  for (const [i, p] of [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ].entries()) {
+    const [x, y] = project(...p)
+    assert.ok(Math.hypot(x - corners[i][0], y - corners[i][1]) < 0.000001)
+  }
+  assert.throws(() => photoPlane([0, 0], [0, 0], [0, 0], [0, 0]))
+})
+
+test('the walked height follows both stepped paths, with no large jumps', () => {
+  const { paths, level } = approaches(town, H)
+  const bridge = paths.find((p) => p.bridge)
+  assert.ok(bridge && paths.length > 1)
+  assert.ok(bridge.length > 10 && bridge.length < 11)
+  for (const path of paths) {
+    let prev = null
+    for (const { x, y, z } of path.treads) {
+      assert.ok(Math.abs(level(x, z) - y) < 0.01)
+      if (prev != null) assert.ok(Math.abs(y - prev) < 0.24)
+      prev = y
+    }
+  }
+  const route = journey(town.route)
+  const mid = (route.distances[47] + route.distances[48]) * 0.5
+  const at = route.pose(mid, level, true)
+  assert.ok(Math.abs(at.target.from[1] - bridge.treads[14].y - 1.77) < 0.001)
+  assert.ok(bridge.treads[14].y > H(at.x, at.z) + 0.5)
+  const end = structuredClone(town.route.at(-1))
+  route.pose(route.length - 5, level, true)
+  route.pose(route.length, level, true)
+  assert.deepEqual(town.route.at(-1), end)
+})
+test('the garden landing narrows on the left and joins the flight without a drop', () => {
+  const { paths, handrails, level } = approaches(town, H)
+  const [platform, stairs] = paths
+  assert.ok(platform.landing && platform.width > stairs.width + 0.6)
+  const at = places.find((p) => p.id === 'garden-steps')
+  const [x, z] = at.walk
+  const s = { x, z, yaw: 0 }
+  const player = walker(town, s, true, level, H, handrails)
+  assert.deepEqual(player.start(x, z), { x, z })
+  const returns = handrails.filter((p) => p.cross)
+  assert.equal(returns.length, 1)
+  assert.deepEqual(
+    [returns[0].b.x, returns[0].b.z].map((v) => +v.toFixed(3)),
+    gardenPoint(-4.86, 3.552).map((v) => +v.toFixed(3)),
+  )
+  // A corridor for the walker through the inside corner in both directions.
+  for (const offset of [-0.23, 0, 0.23]) {
+    let h
+    for (let u = 0.8; u > -7; u -= 0.017) {
+      const p = gardenPoint(u, 2.94 + offset)
+      const y = player.surface(...p)
+      if (h != null) assert.ok(Math.abs(y - h) < 0.2, 'step at ' + u)
+      h = y
+    }
+  }
+  const first = handrails[0]
+  assert.ok(Math.abs(player.surface(first.a.x, first.a.z) - first.a.top - 0.032) < 0.001)
+  const run = (jump) => {
+    Object.assign(s, { x, z })
+    player.reset()
+    if (jump) player.jump()
+    player.step(0.66, Math.sin(platform.angle), -Math.cos(platform.angle), false)
+    player.step(0.8, 0, 0, false)
+    return Math.hypot(s.x - x, s.z - z)
+  }
+  assert.ok(run(false) < 1)
+  assert.ok(run(true) > 2)
+})
+
+test('the garden terrace supports the gable and shrubs stay upright on both banks', () => {
+  const plants = { trees: [], shrubs: [], meadow: [] }
+  const batch = { face() {} }
+  const frame = (x, y, z, a) => ({
+    box() {},
+    local: (u, v, w) =>
+      new THREE.Vector3(x + u * Math.cos(a) - w * Math.sin(a), y + v, z + u * Math.sin(a) + w * Math.cos(a)),
+  })
+  const { cover } = yardRoofs()
+  pondGardens({ H, frame, plants, cover, strip() {}, rod() {}, wood: batch, glass: batch, mesh: batch, tops: batch })
+  for (let i = 3; i < plants.shrubs.length; i += 8) assert.ok(plants.shrubs[i] > 0 && plants.shrubs[i] < 5)
+  const player = walker(town, {}, true, H)
+  for (const ring of gardenObstacles()) {
+    const centre = [0, 1].map((i) => ring.reduce((sum, p) => sum + p[i], 0) / ring.length)
+    assert.ok(player.start(...centre, 0).error)
+  }
+  const gable = gardenPoint(-5.21, 22)
+  assert.ok(H(...gable) > 28.4 && H(...gable) < 28.85)
+  for (const [x, z] of town.route) {
+    if (x > 595 && x < 670) assert.deepEqual(player.start(x, z), { x, z })
+  }
+})
+
+test('approach to the House of Culture rises to the threshold', () => {
+  const elevations = [5, 4, 3, 2, 1].map((w) => {
+    const x = club.x + 12 * Math.cos(club.angle) - w * Math.sin(club.angle)
+    const z = club.z + 12 * Math.sin(club.angle) + w * Math.cos(club.angle)
+    return walkingLevel(x, z, H(x, z))
+  })
+  assert.ok(elevations.every((y, i) => !i || y > elevations[i - 1]))
+  assert.equal(elevations.at(-1), club.floor)
+})
+
+test('the granite bust and plinth have continuous finite surfaces at pedestrian scale', () => {
+  const bust = bustGeometry()
+  bust.computeBoundingBox()
+  const { min, max } = bust.boundingBox
+  assert.ok(Math.abs(max.x - min.x - 1.94) < .001)
+  assert.ok(Math.abs(max.z - min.z - 1.82) < .001)
+  assert.ok(Math.abs(max.y - 3.708) < .001 && min.y < -.12)
+  for (const attr of Object.values(bust.attributes)) assert.ok(attr.array.every(Number.isFinite))
+  const n = bust.attributes.normal
+  for (let i = 0; i < n.count; i++)
+    assert.ok(Math.abs(Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) - 1) < .001)
+  bust.dispose()
+})
+
+test('the 8B garden meets the stairs and avenue, with two clear paths around the bust', () => {
+  const grid = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2).slice()
+  gradeSquare(grid)
+  const ground = sampler(grid)
+  const { level } = approaches(town, ground)
+  const player = walker(town, {}, true, level)
+  const at = (...p) => ground(...clubPoint(...p))
+  const clear = (u, w) => {
+    const [x, z] = clubPoint(u, w)
+    assert.deepEqual(player.start(x, z), { x, z }, 'passage at ' + [u, w])
+    return level(x, z) - ground(x, z)
+  }
+  const centre = at(...bustCentre)
+  assert.ok(centre > 19.1 && centre < 19.3)
+  for (const w of [12.6, 49.5]) assert.equal(at(8.43, w), H(...clubPoint(8.43, w)))
+  for (const sign of [-1, 1]) {
+    const point = clubPoint(bustCentre[0], bustCentre[1] + sign * .88)
+    assert.ok(Math.abs(level(...point) - centre - .284) < .001)
+  }
+  for (let w = 24.5; w < 40.7; w += .15) {
+    for (const u of [islandEdge(gardenIsland.left, w) - 1.18, islandEdge(gardenIsland.right, w) + 1.18])
+      assert.ok(Math.abs(clear(u, w) - .103) < .001)
+  }
+  for (const [a, b] of bollards) {
+    assert.ok(a > opening[0] && a < opening[1])
+    assert.ok(Math.abs(clear(a, b) - .333) < .001)
+  }
+  for (const [u, w] of [bustCentre, ...squareTrees, [shelter.lane, 62]]) {
+    const [x, z] = clubPoint(u, w)
+    assert.notDeepEqual(player.start(x, z), { x, z })
+  }
+  for (let w = 53; w < 75; w += .5) clear(10.7, w)
+  assert.equal(level(...clubPoint(18, 63)), shelterFloor(ground))
+})
+
+test('both 8B flights meet the upper drive and lower lane across their full width', () => {
+  const { level } = approaches(town, H)
+  const player = walker(town, {}, true, level)
+  for (const [first, last, depths, rise] of [
+    [-5.6, 19.5, [12.601, 12.25, 11.55, 10.85, 10.15, 9.799], 0.134],
+    [4.5, 14.45, [2.701, 2.475, 2.025, 1.575, 1.349], 0.15],
+  ]) {
+    for (let u = first; u <= last; u += 0.1) {
+      const heights = depths.map((w) => {
+        const [x, z] = clubPoint(u, w)
+        assert.deepEqual(player.start(x, z), { x, z })
+        assert.ok(level(x, z) > H(x, z) + 0.05, 'exposed tread')
+        return level(x, z)
+      })
+      for (let i = 1; i < heights.length; i++) assert.ok(Math.abs(heights[i] - heights[i - 1] - rise) < 0.002)
+    }
+  }
+  for (const [u, w] of [...stairPlanters, ...pots, [8.43, 30.58], [11.54, 0.25]]) {
+    const [x, z] = clubPoint(u, w)
+    assert.notDeepEqual(player.start(x, z), { x, z })
+  }
+  for (const [id, , , , edge, , grade, , ripple] of audit(town, H).issues) {
+    if (id === 192 || id === 700) assert.ok(edge <= 0.2 && grade <= 0.085 && ripple <= 0.06)
+  }
+})
+
+test('the service apron meets the hall door and the birch strip remains solid', () => {
+  const { level } = approaches(town, H)
+  const player = walker(town, {}, true, level)
+  for (const [u, w] of [...hallBirches, hallSign]) {
+    const [x, z] = clubPoint(u, w)
+    assert.notDeepEqual(player.start(x, z), { x, z })
+  }
+  for (let d = 27.73; d <= 29.76; d += 0.1) {
+    const outside = level(...clubPoint(club.width + 1.422, -d))
+    const landing = level(...clubPoint(club.width + 1.395, -d))
+    assert.ok(landing - outside > 0 && landing - outside <= 0.23)
+  }
+  for (let d = 11; d <= 34; d += 0.5) {
+    const ground = H(...clubPoint(club.width, -d))
+    assert.ok(ground < club.floor + 0.043 && ground > club.floor - 0.37)
+  }
+})
+
+test('the slab path to 5A clears the play equipment and the wooded path retains its dip', () => {
+  const player = walker(town, {}, true)
+  for (const index of [248, 778, 246]) {
+    const [line] = town.roads[index]
+    for (let j = 1; j < line.length; j++) {
+      const [x, z] = line[j - 1],
+        dx = line[j][0] - x,
+        dz = line[j][1] - z
+      const n = Math.ceil(Math.hypot(dx, dz) * 4)
+      let prev = H(x, z)
+      for (let k = 1; k <= n; k++) {
+        const a = x + (dx * k) / n,
+          b = z + (dz * k) / n
+        assert.deepEqual(player.start(a, b), { x: a, z: b })
+        const y = H(a, b)
+        if (index === 248) assert.ok(y > 23.45 && Math.abs(y - prev) < 0.036)
+        prev = y
+      }
+    }
+  }
+  assert.ok(H(913.5, -55.5) - H(929, -65.31) > 3.55)
+  for (const [x, z] of [
+    [988.46, -59.01],
+    [984.67, -52.82],
+    [992.56, -59.1],
+    [981.72, -48.47],
+  ])
+    assert.notDeepEqual(player.start(x, z), { x, z })
+})
+
+test('footpath clears the mapped transmission tower and matches the tour', () => {
+  const path = journey(town.route)
+  let clearance = Infinity
+  for (let d = 1090; d < 1150; d += 0.05) {
+    const [x, z] = path.at(d)
+    clearance = Math.min(clearance, Math.hypot(x - 175.6, z + 183.7))
+  }
+  assert.ok(clearance > 3.35)
+  assert.ok(
+    town.roads.some(([line]) => line.some(([x, z]) => x === town.route[53][0] && z === town.route[53][1])),
+  )
+})
+
+import { elevations, landings, windowBays } from '../src/frontage.js'
+
+test('straight façade runs keep every mapped doorway at its surveyed node', () => {
+  let count = 0
+  for (const [id, ring] of town.buildings) {
+    const info = town.architecture[id]
+    if (!info) continue
+    const sides = elevations(ring, info.entrances)
+    const seen = new Set()
+    for (const { x, z, length, angle, doors } of sides)
+      for (const { u, node } of doors) {
+        const [a, b] = ring[node]
+        assert.ok(Math.hypot(x + u * Math.cos(angle) - a, z + u * Math.sin(angle) - b) < 0.12)
+        assert.ok(u > 1 && u < length - 1)
+        assert.ok(!seen.has(node))
+        seen.add(node)
+        count++
+      }
+    assert.equal(seen.size, info.entrances.length)
+  }
+  assert.ok(count >= 160)
+})
+test('Yubileynaya and Gagarina retain their different end walls and entrances', () => {
+  const sides = (id) =>
+    elevations(town.buildings.find((b) => b[0] === id)[1], town.architecture[id].entrances)
+  const brick = sides(23155801)
+  const front = brick.find((s) => s.doors.some((d) => d.type === 'staircase'))
+  assert.equal(brick.length, 4)
+  assert.equal(windowBays(front, { id: 23155801 }).filter((w) => w.stair).length, 3)
+  assert.ok(Math.cos(front.angle) < -0.9)
+  const end = brick.find((s) => s.length < 14 && s.x > 1050)
+  assert.equal(windowBays(end, { id: 23155801 }).filter((w) => w.balcony).length, 2)
+  const panel = sides(175525466).find((s) => s.z < -140 && s.length > 11 && s.length < 14)
+  assert.equal(windowBays(panel, { panel: true, id: 175525466 }).length, 0)
+  for (const id of [23155801, 23984021, 175525466, 39472081]) {
+    const r = town.buildings.find((b) => b[0] === id)[1]
+    const y = town.architecture[id].entrances.map(([i]) => H(...r[i]))
+    assert.ok(Math.max(...y) - Math.min(...y) < 0.65)
+  }
+})
+test('the entrance landing and steps work at oblique angles across grid cells', () => {
+  const t = landings()
+  const angle = -2.77
+  const at = (w) => ({ x: 12 - Math.sin(angle) * w, z: -12 + Math.cos(angle) * w })
+  for (let i = 0; i < 3; i++) t.add(at((1 + i * 0.3) / 2), angle, 2.2, 1 + i * 0.3, 20.45 - i * 0.15)
+  const sample = (w) => t.height(at(w).x, at(w).z, 20)
+  for (const [w, h] of [
+    [0.5, 20.45],
+    [1.15, 20.3],
+    [1.45, 20.15],
+    [1.8, 20],
+  ])
+    assert.ok(Math.abs(sample(w) - h) < 1e-5)
+  assert.equal(t.height(15, -14, 20), 20)
+})
+
+import { crossing, crossingFloor, crossingTracks } from '../src/levelCrossing.js'
+
+test('all four road/rail nodes have a continuous deck above the sleepers', () => {
+  const nodes = crossingTracks(town)
+  assert.equal(nodes.length, 4)
+  const { x, z, angle } = crossing
+  const floor = (u) => crossingFloor(x + Math.cos(angle) * u, z + Math.sin(angle) * u, 0)
+  for (const [u, w] of nodes) {
+    assert.ok(Math.abs(w) < 0.08)
+    assert.ok(floor(u) > 0.28 && floor(u) < 0.31)
+    assert.ok(floor(u - 0.76) > 0.28 && floor(u + 0.76) > 0.28)
+  }
+  for (let i = -150; i < 150; i++) assert.ok(Math.abs(floor(i / 10) - floor((i + 1) / 10)) < 0.01)
+  assert.equal(floor(23), 0)
+})
+
+test('the skew siding beyond the junction also carries the road over the rails', () => {
+  assert.ok(crossingFloor(555.7, 843.8, 0) > 0.28)
+  for (const [x, z] of [
+    [558.3, 845.4],
+    [552.5, 842.3],
+  ])
+    assert.ok(crossingFloor(x, z, 0) > 0.27)
+  assert.equal(crossingFloor(545, 849, 0), 0)
+})
+
+import { pondAxes, collar, forkPosts, forkPaving } from '../src/pondFork.js'
+
+test('the climbing track turns between the pole and the concrete collar at the pond fork', () => {
+  const { spur, branch, through, end } = pondAxes(town)
+  const { level } = approaches(town, H)
+  const player = walker(town, {}, true, level)
+  const place = places.find((p) => p.id === 'pond-fork')
+  assert.deepEqual(place.walk, [582.95, -118.46])
+  assert.equal(place.heading, 277.3)
+  assert.ok(!player.start(...place.walk, 0)?.error)
+  assert.deepEqual(spur[end], [578.9, -167.8])
+  assert.ok(Math.abs(H(582.93, -125.3) - 18.92) < 0.05)
+  assert.ok(Math.abs(H(583.3, -128.3) - 19.14) < 0.05)
+  assert.ok(through(...forkPosts[0]) < -3)
+  assert.ok(branch(...forkPosts[2]) < -2 && branch(...collar) > 1.34)
+  for (const p of forkPosts) assert.ok(player.start(...p, 0).error)
+  assert.ok(Math.abs(level(...collar) - H(...collar) - 0.232) < 1e-5)
+  let previous = level(...spur[0])
+  for (let i = 1; i <= end; i++) {
+    const [x, z] = spur[i - 1]
+    const [dx, dz] = [spur[i][0] - x, spur[i][1] - z]
+    const n = Math.ceil(Math.hypot(dx, dz) * 5)
+    for (let j = 1; j <= n; j++) {
+      const a = x + (j * dx) / n,
+        b = z + (j * dz) / n
+      assert.ok(Math.abs(branch(a, b)) < 1e-6)
+      const height = level(a, b)
+      assert.ok(Math.abs(height - previous) < 0.05)
+      previous = height
+      for (const side of [-0.64, 0.64]) assert.ok(!player.start(a + side, b, 0)?.error)
+    }
+  }
+})
+
+test('the fork and the gravel road share one road surface without doubled triangles', () => {
+  class Batch {
+    vertices = []
+    uv = []
+    colours = []
+    index = []
+    finish() {
+      this.material = {}
+      return this
+    }
+  }
+  const axes = pondAxes(town)
+  const { vertices, uv, index } = forkPaving({ axes, H, Batch, assets: {} })
+  assert.ok(index.length > 300 && uv.every(Number.isFinite))
+  const faces = new Set()
+  for (let i = 0; i < index.length; i += 3) {
+    const face = index
+      .slice(i, i + 3)
+      .map((v) => {
+        const [x, y, z] = vertices.slice(v * 3, v * 3 + 3)
+        assert.ok(Math.abs(y - H(x, z) - 0.084) < 1e-6)
+        return x + ',' + z
+      })
+      .sort()
+      .join('|')
+    assert.ok(!faces.has(face), face)
+    faces.add(face)
+  }
+})
+
+test('the causeway follows open-lane samples above both ponds and below the fork', () => {
+  const route = journey(town.route)
+  const h = (d) => H(...route.at(d))
+  assert.ok(h(591) - h(692) > 11.35)
+  assert.ok(h(620) - h(632) > 2.52)
+  assert.ok(h(664) - h(692) > 0.45)
+  assert.ok(h(720) - h(692) > 1.43)
+  assert.ok(h(692) > 17.3 && h(692) < 17.8)
+  const ponds = town.lakes.filter(([, pts]) =>
+    pts.some(([x, z]) => x > 539 && x < 579 && z > -140 && z < -104),
+  )
+  assert.equal(ponds.length, 2)
+  for (const [water] of ponds) {
+    for (let d = 669; d <= 710; d += 0.5) assert.ok(h(d) > water + 0.68)
+  }
+  const descent = town.roads.find(([line]) => line.some(([x, z]) => x === 644.4 && z === -86.3))
+  assert.equal(descent[1], 3.4)
+})
+
+test('the foot crossing has two distinct spur beds and a continuous walk onto the bridge', () => {
+  const route = journey(town.route)
+  const { beds, level } = approaches(town, H)
+  assert.equal(beds.length, 3)
+  for (const bed of beds) {
+    assert.deepEqual(bed.outer[0].at(-1), [bed.segments[0].a.x, bed.segments[0].a.z])
+    assert.deepEqual(bed.outer[1][0], [bed.segments.at(-1).b.x, bed.segments.at(-1).b.z])
+    for (const { a, b } of bed.segments) {
+      assert.ok(Math.abs(a.y - b.y) < 0.095)
+      assert.ok(level(a.x, a.z) >= a.y - 0.005)
+    }
+  }
+  const east = level(...town.route[45]),
+    west = level(...town.route[46])
+  // The upper rail is close to eye level when standing on the lower bench.
+  assert.ok(east - west > 1.63 && east - west < 1.81)
+  const bank = beds.find((b) => b.ref === 149430572)
+  const sightline = level(286.94, -111.6) + 1.77
+  const upper = bank.segments.find(({ a, b }) => a.z <= -111.6 && b.z >= -111.6).a
+  assert.ok(Math.abs(upper.y + 0.21 - sightline) < 0.34)
+  let last
+  for (let d = route.distances[44]; d < route.distances[50]; d += 0.05) {
+    const y = level(...route.at(d))
+    if (last !== undefined) assert.ok(Math.abs(y - last) < 0.245)
+    last = y
+  }
+})
+
+test('the bank follows both rendered triangles across the slope between the sidings', () => {
+  const { beds, level } = approaches(town, H)
+  const bank = beds.find((b) => b.ref === 149430572)
+  let samples = 0
+  for (const { a, b } of bank.segments) {
+    if (a.z >= -96 || a.z <= -129) continue
+    for (let j = 1; bank.widths[j] <= -1.42; j++) {
+      for (const corner of [b.section[j - 1], a.section[j]]) {
+        const [x, y, z] = corner.map((v, k) => (v + a.section[j - 1][k] + b.section[j][k]) / 3)
+        assert.ok(Math.abs(level(x, z) - y) < 0.001)
+        samples++
+      }
+    }
+  }
+  assert.ok(samples > 500)
+})
+test('the foot crossing start frames the far rail, exposed timber and raised shoulder', () => {
+  const { beds, level } = approaches(town, H)
+  const { walk, heading, tilt, walkFov } = places.find((p) => p.id === 'rail')
+  const [x, z] = walk
+  const eye = level(x, z) + 1.77
+  const player = walker(town, {}, true, level)
+  assert.deepEqual(player.start(x, z, 0), { x, z })
+  // Intersect the view centreline with the actual rail heads, including
+  // the curve at the approach to the bridge. Angles are positive down.
+  const bank = beds.find((b) => b.ref === 149430572)
+  function depression(bed, offset, bearing) {
+    const a = (bearing * Math.PI) / 180
+    const forwardX = Math.sin(a),
+      forwardZ = -Math.cos(a)
+    for (const { a: p, b: q } of bed.segments) {
+      const X = p.x + offset * p.nx - x,
+        Z = p.z + offset * p.nz - z
+      const dx = q.x - p.x + offset * (q.nx - p.nx),
+        dz = q.z - p.z + offset * (q.nz - p.nz)
+      const d = (X * dz - Z * dx) / (forwardX * dz - forwardZ * dx)
+      const t = (forwardZ * d - Z) / dz
+      if (d > 0 && t >= 0 && t <= 1)
+        return (Math.atan2(eye - p.y - (q.y - p.y) * t - 0.21, d) * 180) / Math.PI
+    }
+    assert.fail('missing rail in view')
+  }
+  const west = beds.find((b) => b.ref === 129707329)
+  const far = depression(west, -0.76, heading)
+  assert.ok(far > 23 && far < 29)
+  assert.ok(depression(west, 0.76, heading) > (tilt * 180) / Math.PI + walkFov / 2)
+  const high = depression(bank, -0.76, heading - 180)
+  assert.ok(high > -4 && high < 0.5)
+  const { a } = bank.segments.find(({ a, b }) => a.z <= z && b.z > z)
+  const reveal = a.y + 0.0325 - bank.at(a, -1.34)[1]
+  assert.ok(reveal > 0.1 && reveal < 0.16)
+  assert.ok(a.y - bank.at(a, 3.2)[1] < 0.24)
+  assert.ok(Math.abs(level(a.x + 3.2 * a.nx, a.z + 3.2 * a.nz) - bank.at(a, 3.2)[1]) < 0.001)
+})
+
+test('the gate meets the driveway and the walker stays outside the perimeter', () => {
+  const player = walker(town, {}, true)
+  assert.deepEqual(player.start(377.5, -119.7, 0), { x: 377.5, z: -119.7 })
+  assert.ok(player.start(377.5, -114.5, 0).error)
+  assert.ok(player.start(440, -78, 0).error)
+})
+
+test('beach path drops to the water with clear access through all four fence openings', () => {
+  const b = town.beach
+  const player = walker(town, {}, true)
+  assert.equal(b.bench.length, 7)
+  assert.equal(b.dressing_room.length, 2)
+  assert.equal(b.entrance.length, 4)
+  for (const [x, z] of b.entrance) assert.deepEqual(player.start(x, z, 0), { x, z })
+  for (const [x, z] of [...b.dressing_room, ...b.bench, ...b.beachvolleyball])
+    assert.ok(player.start(x, z, 0).error)
+  const levels = [-1555, -1548, -1540, -1532, -1524, -1517].map((z) => H(-821, z))
+  assert.ok(levels.every((y, i) => i === 0 || levels[i - 1] > y))
+  assert.ok(levels[0] - levels.at(-1) > 1.1)
+  const h = town.lakes.find(([, ring]) => ring.some(([x, z]) => x === -818.7 && z === -1515.3))[0]
+  assert.ok(Math.abs(H(-818.7, -1515.3) - h) < 0.08)
+  assert.ok(H(-818.7, -1511) < h)
+  assert.ok(H(-818.7, -1521) > h)
+})
+
+import { yardObstacles, cornerId, lot } from '../src/stationYard.js'
+import { oldHouses, historicBays, panelHouse } from '../src/pionerskaya.js'
+
+test('the four historical houses and the garden buildings have walk boundaries', () => {
+  const player = walker(town, {}, true)
+  const restored = town.buildings.filter((b) => b[6] === 'historical')
+  assert.deepEqual(new Set(restored.map((b) => b[0])), new Set([cornerId, ...oldHouses]))
+  for (const ring of [...restored.map((b) => b[1]), ...yardObstacles()]) {
+    const mean = (i) => ring.reduce((v, p) => v + p[i], 0) / ring.length
+    assert.ok(player.start(mean(0), mean(1), 0).error)
+    const spot = player.start(mean(0), mean(1))
+    assert.ok(spot.offset > 0 && spot.offset <= 25)
+  }
+  const c = Math.cos(lot.angle),
+    s = Math.sin(lot.angle)
+  for (const side of [-1, 1]) {
+    for (let w = lot.depth + 0.6; w < 17; w += 0.25) {
+      const x = lot.x + c * side * 4.85 - s * w,
+        z = lot.z + s * side * 4.85 + c * w
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+      assert.ok(H(x, z) > 9.85 && H(x, z) < 10.33)
+    }
+  }
+})
+
+test('the bank above Pionerskaya stays below the first windows and the school approach remains walkable', () => {
+  const player = walker(town, {}, true)
+  const a = Math.atan2(40.3, 106.7),
+    c = Math.cos(a),
+    s = Math.sin(a)
+  const pos = (u, v) => [1047.4 + c * u - s * v, -395.3 + s * u + c * v]
+  for (let u = 6; u < 120; u += 0.5) {
+    const [x, z] = pos(u, 0)
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+    const road = H(x, z)
+    for (const v of [-2, 2]) assert.ok(Math.abs(H(...pos(u, v)) - road) < 0.25)
+    if (u < 40 || u > 100) continue
+    const rise = H(...pos(u, -11)) - road
+    assert.ok(rise > 0.55 && rise < 2.35)
+    assert.ok(H(...pos(u, 19)) < road - 0.85)
+  }
+  const ring = town.buildings.find(([id]) => id === panelHouse)[1]
+  const rear = town.architecture[panelHouse].entrances.map(([i]) => H(...ring[i]))
+  assert.equal(rear.length, 4)
+  assert.ok(Math.max(...rear) - Math.min(...rear) < 0.4)
+  assert.ok(Math.max(...rear) < 25)
+})
+
+test('four former Pionerskaya entry points meet the recessed court and both smaller houses', () => {
+  let entries = 0
+  for (const id of oldHouses) {
+    const ring = town.buildings.find((b) => b[0] === id)[1]
+    const sides = elevations(ring, town.architecture[id].entrances)
+    const road = sides.find((s) => s.length > 16 && Math.cos(s.angle) < -0.91)
+    const bays = historicBays(road, id)
+    assert.equal(bays.length, sides.length === 4 ? 4 : 8)
+    const front = sides.find((s) => s.doors.length)
+    assert.ok(Math.cos(front.angle) > 0.9)
+    assert.equal(historicBays(front, id).filter((b) => b.stair).length, front.doors.length)
+    entries += front.doors.length
+    const level = ring.map((p) => H(...p))
+    assert.ok(Math.max(...level) - Math.min(...level) < 0.17)
+  }
+  assert.equal(entries, 4)
+})
+
+test('both sides of the timber station have four walkable treads and a level forecourt', () => {
+  const c = Math.cos(depot.angle),
+    s = Math.sin(depot.angle)
+  function stepHeight(u, w) {
+    const x = depot.x + c * u - s * w,
+      z = depot.z + s * u + c * w
+    return +(walkingLevel(x, z, H(x, z)) - H(x, z)).toFixed(3)
+  }
+  for (const side of [-1, 1]) {
+    assert.deepEqual(
+      [6.41, 6.12, 5.82, 5.49, 5.12].map((w) => stepHeight(-2.97 * side, w * side)),
+      [0.114, 0.269, 0.406, 0.543, 0.68],
+    )
+    assert.deepEqual(
+      [7.64, 7.31, 6.99, 6.67, 6.36].map((u) => stepHeight(u * side, 0.13 * side)),
+      [0.114, 0.269, 0.406, 0.543, 0.68],
+    )
+    assert.equal(stepHeight(2.97 * side, 5.12 * side), 0.114)
+  }
+  const p = places.find(({ id }) => id === 'station')
+  assert.equal(stepHeight(...planCoordinates(depot, ...p.walk)), 0.114)
+})
+
+test('station steps, boarding areas and crossing match the mapped platform centre lines', () => {
+  const platforms = town.rails.filter(([, p]) => p)
+  assert.deepEqual(new Set(platforms.map((r) => r[3])), platformWays)
+  for (const [line, , , id] of platforms) {
+    const [u, w] = railLocal(...line[0])
+    const [x, z] = railPoint(u, w)
+    assert.ok(Math.hypot(x - line[0][0], z - line[0][1]) < 1e-7)
+    if (id === 1010803495) assert.ok(Math.abs(w - 6.56) < 0.26)
+    else assert.ok(Math.abs(w) < 0.26)
+  }
+  for (const a of flights) {
+    let last = a.lo
+    for (let j = 0; j < a.n; j++) {
+      const t = ((j + 0.5) * a.length) / a.n
+      const pt = railPoint(a.u + t * Math.cos(a.dir), a.w + t * Math.sin(a.dir))
+      const level = stationFloor(...pt, H(...pt)) - datum
+      assert.ok(level > last && level - last < 0.176)
+      last = level
+    }
+    assert.ok(Math.abs(last - a.hi) < 0.001)
+  }
+  assert.equal(stationSurface(30, 0.9), deck)
+  assert.equal(stationSurface(105, 0), lower)
+  assert.equal(stationSurface(-1.82, 3.77), board)
+  assert.equal(stationSurface(-1.81, 6.56), island)
+})
+test('the south ramp joins both decks alongside the stairs and keeps the crossing clear', () => {
+  const player = walker(town, {}, true)
+  const { base, left, right, landing } = accessRamp
+  for (const w of [left + 0.48, (left + right) / 2, right - 0.48]) {
+    for (let i = -1; i <= 21; i++) {
+      const u = base.u - base.length * i / 20
+      const [x,z] = railPoint(u,w)
+      assert.deepEqual(player.start(x,z,0), {x,z})
+      const expected = lower + (deck-lower) * Math.min(1, Math.max(0, i/20))
+      assert.ok(Math.abs(stationFloor(x,z,H(x,z)) - datum - expected) < .001)
+    }
+  }
+  assert.equal(stationSurface(base.u+landing/2, left+.15), lower)
+  for (const {u,w} of [{u:express.end-.5,w:express.w},...islandTrain]) {
+    const [x,z] = railPoint(u,w)
+    assert.notDeepEqual(player.start(x,z,0), {x,z})
+  }
+  for (let w=0; w<=6.6; w+=.22) {
+    const [x,z] = railPoint(-1.81,w)
+    assert.deepEqual(player.start(x,z,0), {x,z})
+  }
+})
+test('the island, boarding shelter and all three platform approaches are open, with solid trains', () => {
+  const player = walker(town, {}, true)
+  for (const [u, w] of [
+    [9.6, -55],
+    [10, -32],
+    [9.66, -13.5],
+    [16.7, -10.3],
+    [16.7, -2.51],
+    [31.4, -1.05],
+    [-1.81, 3.76],
+    [-1.81, 6.57],
+    [0.3, 0.04],
+    [60, 0.06],
+  ]) {
+    const [x, z] = railPoint(u, w)
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  }
+  for (const [u, w] of [
+    [8.5, 3.77],
+    [149, 3.8],
+    [-25.8, -9.65],
+    [29.5, 10],
+    [-3.8, -3.29],
+    [36.32, -2.04],
+    [12.2, -76],
+  ]) {
+    const p = railPoint(u, w)
+    assert.ok(player.start(...p, 0).error)
+    assert.ok(player.start(...p).offset)
+  }
+  assert.ok(H(...railPoint(26, -101)) - H(...railPoint(26, -1)) > 5.5)
+})
+
+import { westStairs } from '../src/westRoad.js'
+
+test('Priozerskoye courtyards preserve local gradients at the six wall viewpoints', () => {
+  // Relative heights constrain the fit to the photographs. They are not
+  // absolute surveying benchmarks.
+  for (const [id, x, z, lo, hi] of [
+    [38615526, -173.55, -233.55, 0.12, 0.61],
+    [60770957, -90.88, -184.36, -0.66, -0.18],
+    [34071611, -111.17, -217.87, -0.41, 0.21],
+    [60770951, -115.32, -224.18, -0.45, 0.2],
+    [24877938, -208.53, -344, 0.78, 1.41],
+    [58881418, -355.03, -406.95, -0.18, 0.48],
+  ]) {
+    const [, ring] = town.buildings.find((b) => b[0] === id)
+    const entranceLevels = town.architecture[id].entrances.map(([i]) => H(...ring[i])).sort((a, b) => a - b)
+    const delta = entranceLevels[Math.floor(entranceLevels.length / 2)] - H(x, z)
+    assert.ok(delta > lo && delta < hi, [id, delta])
+  }
+  const road = town.roads.find(([line]) => line[0][0] === -56.02 && line.at(-1)[0] === -299.2)
+  assert.equal(road[1], 6.05)
+  assert.ok(H(...road[0].at(-1)) - H(...road[0][0]) > 9.1)
+  // The walk joins at the second vertex, coming in on the cross street.
+  const join = town.route.findIndex(([x, z]) => x === -65.37 && z === -148.45)
+  assert.ok(join > 0)
+  assert.deepEqual(road[0].slice(1), town.route.slice(join, join + road[0].length - 1))
+})
+test('the three western and four generic eastern stairs follow their treads without a drop', () => {
+  const caps = []
+  function frame(x, y, z, angle) {
+    function local(u, v, w) {
+      return {
+        x: x + u * Math.cos(angle) - w * Math.sin(angle),
+        y: y + v,
+        z: z + u * Math.sin(angle) + w * Math.cos(angle),
+      }
+    }
+    function box(u, v, w, width, height) {
+      if (height < 0.1) caps.push(local(u, v + height / 2, w))
+    }
+    return { local, box }
+  }
+  const steps = westStairs(H, frame, () => {})
+  const flights = []
+  for (const [line, w, , , , info] of town.roads) {
+    if (!info || !steps.add(line, w, info)) continue
+    const [x, z] = line[0],
+      [a, b] = line.at(-1)
+    let prev = H(x, z)
+    for (let j = 1; j <= 160; j++) {
+      const u = x + ((a - x) * j) / 160,
+        v = z + ((b - z) * j) / 160
+      const height = steps.height(u, v, H(u, v))
+      assert.ok(Math.abs(height - prev) < 0.291, [x, z, j, height - prev])
+      prev = height
+    }
+    flights.push(info[0])
+  }
+  assert.deepEqual(
+    flights.sort((a, b) => a - b),
+    [0, 0, 3, 4, 8, 8, 11],
+  )
+  assert.equal(caps.length, 40)
+  for (const { x, y, z } of caps)
+    assert.ok(Math.abs(steps.height(x, z, H(x, z)) - y) < 0.016, [x, z, y, H(x, z)])
+})
+
+test('the shop extension, cabinet bank and two trunks are solid while the door and stairs remain clear', () => {
+  const player = walker(town, {}, true)
+  for (const [x, z] of [
+    [-182.96, -196.8],
+    [-170.61, -216.31],
+    [-99.96, -215.57],
+    [-112.54, -234.02],
+    [-164.3, -219.05],
+  ]) {
+    assert.ok(player.start(x, z, 0).error, [x, z])
+  }
+  for (const [x, z] of [
+    [-163.1, -218.31],
+    [-141.3, -217.82],
+    [-147.8, -216.55],
+    [-154.31, -215.45],
+    [-111.3, -233.28],
+  ]) {
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  }
+})
+
+test('the upper highway climbs without following the wooded banks across the road', () => {
+  const path = journey(town.route)
+  const rise = H(...path.at(2160)) - H(...path.at(1960))
+  assert.ok(rise > 20 && rise < 23, rise)
+  for (let i = 1940; i < 2163; i += 0.25) {
+    const [x, z] = path.at(i),
+      [a, b] = path.at(i - 2),
+      [c, d] = path.at(i + 2)
+    const length = Math.hypot(c - a, d - b)
+    const level = H(x, z)
+    for (const w of [-3.75, 3.75]) {
+      const edge = H(x + (w * (d - b)) / length, z - (w * (c - a)) / length)
+      assert.ok(Math.abs(edge - level) < 0.048, [i, edge, level])
+    }
+    assert.ok(Math.abs(H(a, b) + H(c, d) - 2 * level) < 0.095, i)
+  }
+})
+
+test('street cross-sections follow the carriageway without copying the heights of the verges', () => {
+  const { length, edgeCount, abrupt, steep } = audit(town, H)
+  assert.ok(length > 28000, length)
+  assert.ok(edgeCount / length < 0.002, edgeCount)
+  assert.ok(abrupt / length < 0.003, abrupt)
+  assert.ok(steep / length < 0.034, steep)
+})
+test('shore blending does not fill the adjoining western excavation to lake height', () => {
+  for (const [x, z, y] of [
+    [-1964, -744, -45.7],
+    [-2144, -744, -9.6],
+  ])
+    assert.ok(Math.abs(H(x, z) - y) < 2, [x, z, H(x, z)])
+})
+test('the low bank at number 4 and the two views of 6 stay close to their photographed plinths', () => {
+  const bank = H(160.33, 111.31) - H(202.4, 104.2)
+  assert.ok(bank > 0.4 && bank < 1.95, bank)
+  const six = H(185, 27.9)
+  for (const height of [H(176.35, 81.23), H(135.93, 53.71)])
+    assert.ok(Math.abs(height - six) < 0.43, height - six)
+})
+test('the garden trees, cellar hatch and angled porch supports block walking, leaving room at the doors', () => {
+  const player = walker(town, {}, true)
+  const porch = (u, w) => [52.9 + 0.613 * u - 0.79 * w, -184.1 + 0.79 * u + 0.613 * w]
+  for (const [x, z] of [
+    [170.71, 60.8],
+    [1259.6, -253.36],
+    [-322.18, -402.46],
+    porch(4.71 + 0.96, 0.81),
+    porch(14 - 0.96, 0.81),
+  ])
+    assert.ok(player.start(x, z, 0).error, [x, z])
+  for (const [x, z] of [
+    porch(4.71, 0.8),
+    porch(14, 0.8),
+    porch(23.4, 0.8),
+    [160.33, 111.31],
+    [176.35, 81.23],
+    [135.93, 53.71],
+    [-293.22, -368.21],
+    [-348.57, -400.31],
+    [-334.67, -415.64],
+    [42.38, -188.8],
+    [1245.91, -260.5],
+  ])
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+})
+
+test('the drive at 6 meets the lawn path and the narrower strip past 4 at shared nodes', () => {
+  const roads = town.roads
+  const drive = roads.find(([p]) => p[0][0] === 203 && p[0][1] === 2.2)
+  const link = roads.find(([p, w]) => w < 2 && p[0][0] === 150.2 && p[0][1] === 106.1)
+  const lawn = roads.find(([p]) => p.at(-1)[0] === 133.1 && p.at(-1)[1] === 57.4)
+  assert.deepEqual(drive[0].at(-1), link[0][0])
+  assert.ok(drive[0].some(([x, z]) => x === lawn[0][0][0] && z === lawn[0][0][1]))
+  const player = walker(town, {}, true)
+  for (const [line] of [drive, link, lawn]) {
+    const path = journey(line)
+    for (let t = 0; t < path.length; t += 0.5) {
+      const [x, z] = path.at(t)
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+    }
+  }
+})
+
+import { easternHeights } from '../src/eastHomes.js'
+import {
+  shopPoint,
+  shopLocal,
+  shopAngle,
+  yardCars,
+  yardTree,
+  binSpots,
+  landingSteps,
+  posts,
+  curb,
+  courtFloor,
+  channel,
+  channelTop,
+  channelBack,
+  terraceLevel,
+  ledgeRuns,
+} from '../src/shopPlan.js'
+
+test('all eastern residential doorways and the matched cameras have open approaches', () => {
+  const player = walker(town, {}, true)
+  let n = 0
+  for (const [id, ring] of town.buildings) {
+    if (!easternHeights.has(id)) continue
+    for (const { x, z, angle, doors } of elevations(ring, town.architecture[id].entrances)) {
+      for (const { u } of doors) {
+        n++
+        for (let d = 0.6; d <= 3.1; d += 0.3) {
+          const a = x + Math.cos(angle) * u - Math.sin(angle) * d,
+            b = z + Math.sin(angle) * u + Math.cos(angle) * d
+          assert.deepEqual(player.start(a, b, 0), { x: a, z: b }, [id, x, z, u, d].join(', '))
+        }
+      }
+    }
+  }
+  assert.equal(n, 89) // Includes the four stairwells at Pionerskaya 3.
+  for (const [x, z] of [
+    [959.78, 1078.37],
+    [948.18, 1117.42],
+    [927.02, 1127.32],
+    [916.64, 1048.13],
+    [687.66, 838],
+    [784.12, 820.2],
+    [1180.83, 102.72],
+    [1188.92, 108.57],
+    [887.96, -6.28],
+    [860.56, -22.67],
+    [977.52, 3.07],
+    [969.43, -8.92],
+    [1044.14, -93.72],
+    [1050.75, -77.64],
+    [989.26, -109.41],
+    [1162.95, -48.49],
+    [1235.75, 19.4],
+    [1195.61, -139.44],
+    [1340.79, -184.55],
+    [1292.53, -174.08],
+    [1195.53, -135.51],
+    [1118.59, -129.03],
+    [1298, -188.18],
+    [1190.68, 109.12],
+    [1191.3, 104.42],
+    [1188.92, 108.57],
+    [1199.916, 81.48],
+    [1195.08, 73.02],
+  ])
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+})
+test('Gagarina preserves the main climb and limits the false pit under number 3', () => {
+  assert.ok(Math.abs(H(949, 20) - 26.425) < 0.12)
+  assert.ok(Math.abs(H(965.8, 80.8) - H(1028.5, 30.6) - 7.46) < 0.25)
+  assert.ok(Math.abs(H(1188.92, 108.57) - H(1171.8, 72.6) + 0.49) < 0.18)
+  assert.ok(Math.abs(H(1044.14, -93.72) - H(1008.3, -89.3) + 0.4) < 0.15)
+})
+test('the red brick shop and forest bins leave a clear walk through both stairways', () => {
+  const player = walker(town, {}, true)
+  const blocked = (u, w) => Boolean(player.start(...shopPoint(u, w), 0).error)
+  for (const u of posts) assert.ok(blocked(u, curb))
+  for (const u of binSpots) assert.ok(blocked(u, 49.533))
+  for (const [l, r, w] of ledgeRuns) assert.ok(blocked((l + r) * 0.5, w))
+  for (const [u, w] of [
+    [9.27, curb],
+    [9.92, 0.87],
+    [19.28, 18.3],
+    [19.28, 20.3],
+    [19.28, 22.8],
+    [20.6, 47.56],
+  ]) {
+    const [a, b] = shopLocal(...shopPoint(u, w))
+    assert.ok(Math.hypot(a - u, b - w) < 1e-6)
+    assert.ok(!blocked(u, w), [u, w].join(', '))
+  }
+  for (const [end, top] of landingSteps) {
+    const p = shopPoint(9.92, end - 0.14)
+    assert.equal(courtFloor(...p, H(...p)), top)
+  }
+})
+
+import { benchAngle } from '../src/beach.js'
+
+test('Solnishko, Okunovka, a parked car and the station support real landings', () => {
+  const floor = (x, z) => stationFloor(x, z, courtFloor(x, z, H(x, z)))
+  const s = {}
+  const player = walker(town, s, true, floor, H)
+  function climb([x, z], yaw, delay, minRise) {
+    Object.assign(s, { x, z, yaw })
+    player.reset()
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+    player.step(0.55, 0, -1, false)
+    const base = player.surface(s.x, s.z)
+    player.jump()
+    player.step(delay, 0, -1, false)
+    player.step(0.9, 0, 0, false)
+    const landed = player.surface(s.x, s.z)
+    assert.equal(s.jump, 0)
+    assert.ok(landed > base + minRise, [x, z, base, landed].join(' '))
+    return landed
+  }
+  const onCap = climb(shopPoint(28, 18.1), Math.PI - shopAngle, 0.55, 0.6)
+  const [u, w] = shopLocal(s.x, s.z)
+  assert.ok(w >= channel.front && w <= channelBack)
+  assert.ok(Math.abs(onCap - channelTop(u)) < 0.001)
+  const [x, z, a] = yardCars[0]
+  climb([x - 2.65 * Math.sin(a), z + 2.65 * Math.cos(a)], -a, 0.65, 1.3)
+  player.step(0.55, 0, -1, false)
+  assert.ok(s.jump > 0.1, 'step off the roof and fall')
+  player.step(0.85, 0, 0, false)
+  assert.equal(s.jump, 0)
+  for (const [point, angle, delay, height] of [
+    [town.beach.bench[0], benchAngle(...town.beach.bench[0]), 0.35, 0.487],
+    [town.beach.picnic_site[0], 0.19, 0.575, 0.839],
+  ]) {
+    const [x, z] = point
+    const start = [x - 1.94 * Math.sin(angle), z + 1.94 * Math.cos(angle)]
+    const top = climb(start, -angle, delay, height - 0.15)
+    assert.ok(Math.abs(top - H(x, z) - height) < 0.001)
+    assert.ok(player.start(x, z, 0).error, 'map starts stay off furniture')
+  }
+  assert.equal(climb(railPoint(6, 3.37), -bearing, 0.61, 1.12), datum + deck)
+})
+
+test('Solnishko cover runs between both flats under the stairs, embedded in the bank', () => {
+  const player = walker(town, {}, true)
+  const blocked = (u, w) => Boolean(player.start(...shopPoint(u, w), 0).error)
+  const { start, end, front, width, height } = channel
+  assert.ok(start <= 0.26 && end >= 34.72)
+  assert.deepEqual([width, height], [2.19, 1.38])
+  const floor = (u, w) => {
+    const p = shopPoint(u, w)
+    return courtFloor(...p, H(...p))
+  }
+  for (let u = 20.6; u < 33.4; u += 0.125) {
+    assert.ok(blocked(u, front), 'no cuts through the retaining face')
+    assert.ok(!blocked(u, 21.22) && !blocked(u, channelBack + 0.54), 'upper parking and cap')
+    const exposed = channelTop(u) - H(...shopPoint(u, front))
+    assert.ok(exposed > 0.16 && exposed < 0.85, 'partly buried at ' + u)
+    assert.ok(Math.abs(floor(u, channelBack + 0.001) - floor(u, channelBack - 0.001)) < 0.12)
+    assert.ok(terraceLevel(u, channelBack) > channelTop(u) - 0.13)
+  }
+  for (let u = 1; u <= 12; u++) assert.ok(channelTop(u) < H(...shopPoint(u, front)))
+  assert.ok(blocked(32.98, front), 'no gap at the flats')
+  for (let w = 18.25; w <= 23.5; w += 0.125) assert.ok(!blocked(19.28, w), 'wooden steps')
+  for (let u = 14; u <= 33; u += 0.1) assert.ok(!blocked(u, 21.35), 'continuous upper walkway')
+  // The discarded unit crossed the yard diagonally here. Its far
+  // corner overlapped the building, which still blocks the player.
+  for (let d = 0; d <= 11; d += 0.25)
+    for (const w of [0.04, 1.1, 2.15]) {
+      assert.ok(!blocked(23.72 + 0.83205 * d + 0.5547 * w, 28.48 - 0.5547 * d + 0.83205 * w))
+    }
+})
+
+test('forest trail, excavation, doorway, jumping and landing', () => {
+  const heights = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
+  cutExcavation(heights)
+  const base = sampler(heights)
+  const floor = (x, z) => ruinsFloor(x, z, base(x, z))
+  const [x, z] = ruinsPoint(-1.12, -1.6)
+  const s = { x, z, yaw: (61 * Math.PI) / 180 }
+  const player = walker(town, s, true, floor)
+  for (const [x, z] of trail) {
+    assert.ok(trackMargin(x, z) < -0.65)
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  }
+  for (const [x, z, r] of trunks) {
+    assert.ok(player.start(x, z, 0).error)
+    assert.ok(trackMargin(x, z) > r + 0.29, 'the full path must clear each pine, including at bends')
+  }
+  for (const [a, b] of [
+    [0, -1],
+    [4.13, -1],
+    [0, 6],
+    [-2, 0],
+  ]) {
+    assert.ok(Math.abs(floor(...ruinsPoint(a, b)) - wallTop) < 0.04)
+  }
+  const local = () => ruinsLocal(s.x, s.z)
+  player.step(0.61, 1, 0, false)
+  assert.ok(local()[0] < -0.24 && local()[0] > -0.72, 'a wall must stop a grounded walker')
+  assert.ok(floor(s.x, s.z) < 26.6)
+  player.jump()
+  let last = floor(s.x, s.z),
+    onWall = false
+  for (let frame = 0; frame < 115; frame++) {
+    player.step(1 / 120, 1, 0, false)
+    const ground = floor(s.x, s.z),
+      feet = ground + s.jump
+    assert.ok(Math.abs(feet - last) < 0.08, 'jump height should be continuous across walls')
+    if (ground > 27.21) onWall = true
+    last = feet
+  }
+  assert.ok(onWall && local()[0] > 0.46 && s.jump === 0, 'clear and land')
+  ;[s.x, s.z] = ruinsPoint(0, 1.3)
+  player.reset()
+  player.step(0.18, 1, 0, false)
+  assert.ok(s.jump > 0.41 && floor(s.x, s.z) < 26.6, 'fall from the top rather than snapping')
+  player.step(0.53, 0, 0, false)
+  assert.equal(s.jump, 0)
+  ;[s.x, s.z] = ruinsPoint(-1.4, -3.34)
+  player.reset()
+  player.step(0.71, 1, 0, false)
+  assert.ok(local()[0] > 0.9 && s.jump === 0, 'opening allows level walking')
+})
+
+test('the granite above Gagarina, tree collisions and the rear strip below Yubileynaya 4', () => {
+  const floor = (x, z) => Math.max(H(x, z), shelf(...planCoordinates(hill, x, z)))
+  const s = { x: hill.x, z: hill.z, yaw: -Math.PI / 2 }
+  const player = walker(town, s, true, floor)
+  const summit = floor(s.x, s.z)
+  assert.ok(summit > 28.25 && summit < 28.74 && Math.abs(summit - H(1054, -37) - 5.57) < 0.22)
+  for (const [x, z] of hillTrees) assert.ok(player.start(x, z, 0).error)
+  for (const [path] of hillPaths) for (const [x, z] of path) assert.deepEqual(player.start(x, z, 0), { x, z })
+  const [, shell] = town.buildings.find(([id]) => id === 75039773)
+  const heights = shell.map(([x, z]) => H(x, z))
+  assert.ok(Math.max(...heights) - Math.min(...heights) < 1, 'a continuous foundation, clear of the bank')
+  const slot = floor(...hillPoint(2, 2.27))
+  assert.ok(slot + 0.42 < floor(...hillPoint(2, 1.57)))
+  player.jump()
+  for (let j = 0; j < 114; j++) {
+    player.step(1 / 120, 0, -1, false)
+    if (j === 43) assert.ok(floor(s.x, s.z) + s.jump > summit + 1.02)
+  }
+  assert.equal(s.jump, 0)
+  assert.ok(s.x > hill.x + 3)
+})
+
+test('the Yubileynaya drive joins the surrounding lanes and all six entrances stay open', () => {
+  const found = town.roads.filter(([line]) => onLane(line))
+  assert.equal(found.length, 1)
+  const [[lane, width]] = found
+  assert.equal(width, 5.3)
+  const neighbours = town.roads.filter(
+    ([line]) => line !== lane && line.some(([x, z]) => lane.some(([u, v]) => x === u && z === v)),
+  )
+  assert.equal(neighbours.length, 8)
+  const player = walker(town, {}, true)
+  for (const [x, z] of [...laneLamps, laneHatch, ...laneCars, ...laneTrees, ...vergeTrees]) {
+    assert.ok(player.start(x, z, 0).error, 'blocked at ' + [x, z])
+  }
+  for (let i = 0; i < 6; i++) {
+    for (let d = 0.65; d < 9; d += 0.2) {
+      const [x, z] = lanePoint(12 + 16 * i, d)
+      if (d < 7.6) assert.ok(onPorchPath(x, z, 1))
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+    }
+  }
+  for (let i = 12; i <= 92; i += 0.25) {
+    const [x, z] = lanePoint(i, 1.12)
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  }
+})
+
+test('route bearings and inclines agree with the ground camera at every stop', () => {
+  const trip = journey(town.route)
+  for (const d of [...trip.distances, trip.length - 11]) {
+    const {
+      yaw,
+      pitch,
+      target: { from, to },
+    } = trip.pose(d, H, true)
+    const dx = to[0] - from[0],
+      dy = to[1] - from[1],
+      dz = to[2] - from[2]
+    const length = Math.hypot(dx, dy, dz)
+    assert.ok(length > 1)
+    assert.ok(Math.abs(dx / length + Math.sin(yaw) * Math.cos(pitch)) < 1e-7)
+    assert.ok(Math.abs(dz / length + Math.cos(yaw) * Math.cos(pitch)) < 1e-7)
+    assert.ok(Math.abs(dy / length + Math.sin(pitch)) < 1e-7)
+  }
+})
+test('the shoulder rises from the lane with clearance to the shop, bin pad and vehicle parking', () => {
+  const player = walker(town, {}, true)
+  for (const [x, z] of yardCars) assert.ok(player.start(x, z, 0).error)
+  for (const [a, b] of yardTree) assert.ok(player.start(...shopPoint(a, b), 0).error)
+  // Preserve the clearance on both sides of the small tree at the bend.
+  for (let i = 0; i <= 50; i++) {
+    const t = i / 50
+    for (const [a, b] of [
+      [26 - 1.12 * t, 15.8 - 3.7 * t],
+      [27.58, 9 + 6.5 * t],
+    ]) {
+      const [x, z] = shopPoint(a, b)
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+    }
+  }
+  const suv = yardCars.find((car) => car[4] === 'offroad')
+  const rise = H(...suv) - H(1191.3, 104.42)
+  assert.ok(rise > 0.29 && rise < 0.68, 'shoulder height ' + rise)
+  for (let i = 0; i < 120; i++) {
+    const w = 17.96 + i * 0.247
+    const [x, z] = shopPoint(19.28 + 1.32 * Math.min(1, Math.max(0, (w - 21.3) / 2.7)), w)
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  }
+})
+
+import { garagePlan } from '../src/garages.js'
+test('all garage doors face accessible ramps that end before the highway', () => {
+  const player = walker(town, {}, true)
+  const { lots, floor } = garagePlan(town, H)
+  assert.equal(lots.length, 9)
+  const path = town.route,
+    width = 6.05
+  const edge = (x, z) =>
+    Math.min(
+      ...path.slice(1).map(([a, b], i) => {
+        const [u, v] = path[i],
+          dx = a - u,
+          dz = b - v
+        const t = Math.min(1, Math.max(0, ((x - u) * dx + (z - v) * dz) / (dx * dx + dz * dz)))
+        return Math.hypot(x - u - t * dx, z - v - t * dz) - width / 2
+      }),
+    )
+  for (const { at, doors, id, reach } of lots)
+    for (const { u, y, length } of doors) {
+      assert.ok(reach > 1 && reach < 7, 'Unexpected apron at ' + id)
+      assert.ok(Math.abs(edge(...at(u, reach))) < 0.43, 'Apron disconnected from the route at ' + id)
+      assert.ok(player.start(...at(u, -0.3), 0).error)
+      for (const off of [-0.98, 0, 0.98]) {
+        const target = at(u + off, 0)
+        assert.ok(Math.abs(floor(...target, H(...target)) - y) < 0.001)
+        const end = at(u + off, length)
+        assert.ok(edge(...end) > 0, 'Ramp intrudes on highway at ' + id)
+        assert.ok(Math.abs(floor(...end, H(...end)) - H(...end)) < 0.001)
+        let previous
+        for (let w = 0.45; w <= length + 1; w += 0.1) {
+          const [x, z] = at(u + off, w),
+            level = floor(x, z, H(x, z))
+          assert.deepEqual(player.start(x, z, 0), { x, z })
+          if (previous != null) assert.ok(Math.abs(previous - level) < 0.055, 'Step at ' + id)
+          previous = level
+        }
+      }
+    }
+})
+
+import { northStand, onNorthRoad, forestShoulders } from '../src/northRoad.js'
+import { shoreNodes, vergeRise, vergePoint, vergeCoord } from '../src/okunovkaVerge.js'
+import { marshAlders } from '../src/marshAlders.js'
+
+test('the small crest at the two paths is visible from the Okunovka descent', () => {
+  // At the winter viewpoint the road bends left above the low section
+  // and hides the turn into the car park. Compare in the 860 × 490 view.
+  const camera = new THREE.PerspectiveCamera(56, 860 / 490, 0.12, 3000)
+  const x = -651.97, z = -1412.18
+  const yaw = THREE.MathUtils.degToRad(317.1)
+  const eye = H(x, z) + 1.77
+  camera.position.set(x, eye, z)
+  camera.lookAt(x + Math.sin(yaw), eye - Math.tan(THREE.MathUtils.degToRad(8.1)), z - Math.cos(yaw))
+  camera.updateMatrixWorld()
+  function row(a, b) {
+    const point = new THREE.Vector3(a, H(a, b), b).project(camera)
+    return 245 * (1 - point.y)
+  }
+  const crest = row(-741.3, -1509.8)
+  assert.ok(crest >= 191 && crest <= 197, 'bend projects at ' + crest)
+  assert.ok(crest + 3 < row(-777.7, -1543.5))
+  assert.ok(H(-741.3, -1509.8) - H(-700.9, -1471.8) > 1.1)
+  assert.ok(Math.abs(H(-777.7, -1543.5) - 48.91) < 0.1)
+})
+
+test('the whole Ratnoye shore meets the lake except where the open streams cut the bank', () => {
+  const ground = channels(town, H, roadIndex(town.roads))
+  const [level, ring] = town.lakes.find(([, path]) => path.some(p => atSpillway(...p)))
+  const offset = (x, z) => ground.floor(x, z, H(x, z)) - level
+  let length = 0
+  for (const [i, [x, z]] of ring.entries()) {
+    const [u, v] = ring[(i + 1) % ring.length]
+    const d = Math.hypot(u - x, v - z)
+    length += d
+    for (let j = 0; j < d; j += 0.25) {
+      const a = x + (u - x) * j / d, b = z + (v - z) * j / d
+      const dy = offset(a, b)
+      assert.ok(dy < 0.05 && (dy > -0.05 || ground.inside(a, b, 1.5)), [a, b, dy])
+      // Half a metre into the polygon, even the tight turns are wet.
+      assert.ok(offset(a + (v - z) * 0.5 / d, b - (u - x) * 0.5 / d) < 0.01)
+    }
+  }
+  assert.ok(length > 1200)
+  const pipe = culvertInlet(town)
+  const { pts } = ground.lines.find(({pts}) => atSpillway(pts[0].x, pts[0].z))
+  assert.ok(Math.abs(pts[0].y - level) < 0.02)
+  const end = pts.at(-1)
+  assert.ok(Math.hypot(end.x - pipe.x, end.z - pipe.z) < 0.01)
+  assert.ok(end.y < pts[0].y && end.y > level - 0.08)
+  assert.ok(walker(town, {}, true).start(pipe.x, pipe.z, 0).error)
+})
+
+test('Okunovka ditch falls below the shoulder, preserves the road and meets the walking surface', () => {
+  const ground = channels(town, H, roadIndex(town.roads))
+  const level = (x, z) => ground.floor(x, z, H(x, z))
+  for (const node of shoreNodes) {
+    assert.ok(town.route.some(([x, z]) => node[0] === x && node[1] === z))
+    assert.ok(Math.abs(vergeCoord(...node)[1]) < 1e-6)
+  }
+  for (let u = -34; u < 89; u += 0.5) {
+    for (const w of [-3.46, -2, 0, 2, 3.46]) {
+      const p = vergePoint(u, w)
+      assert.equal(vergeRise(...p), 0)
+      assert.equal(level(...p), H(...p))
+    }
+    if (u < -24 || u > 68) continue
+    const dip = vergePoint(u, 4.97),
+      rim = vergePoint(u, 7.02)
+    assert.ok(level(...dip) < H(...dip) - 0.25)
+    assert.ok(level(...rim) > H(...rim) + 0.24)
+    assert.ok(!ground.inside(...dip))
+  }
+  // Recreate the tile containing the panorama viewpoint. Compare Walk
+  // heights with ray hits on both banks of the rendered drainage channel.
+  const mesh = new THREE.PlaneGeometry(400, 400, 100, 100)
+  mesh.rotateX(-Math.PI / 2)
+  mesh.translate(-600, 0, -1400)
+  const verts = mesh.attributes.position
+  for (let i = 0; i < verts.count; i++) verts.setY(i, H(verts.getX(i), verts.getZ(i)))
+  mesh.setIndex(ground.carve(3, 5, mesh, mesh.index))
+  const groundMesh = new THREE.Mesh(mesh, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
+  const ray = new THREE.Raycaster()
+  for (const [x, z] of [
+    [-692.33, -1444.29], [-690.19, -1442.77], [-688.54, -1443.9], [-688.27, -1444.57],
+    [-754.21, -1501.77], [-760.87, -1506.93], [-778.4, -1515.87], [-784.23, -1516.76],
+  ]) {
+    ray.set(new THREE.Vector3(x, 100, z), new THREE.Vector3(0, -1, 0))
+    const [hit] = ray.intersectObject(groundMesh)
+    assert.ok(hit && Math.abs(hit.point.y - level(x, z)) < 0.002, 'bank height at ' + [x,z])
+    assert.ok(Math.abs(hit.point.y - ground.treeGround(x, z)) < 0.0001, 'roots at shore ' + [x,z])
+    assert.ok(Math.abs(level(x, z) - ground.shoreHeight(x, z) - vergeRise(x, z)) < 0.002)
+  }
+  for (const u of [-14, 0, 13, 28, 53]) {
+    for (const w of [-4.45, 3.91, 4.97, 5.53, 7.02, 8.2]) {
+      const [x, z] = vergePoint(u, w)
+      ray.set(new THREE.Vector3(x, 100, z), new THREE.Vector3(0, -1, 0))
+      const [hit] = ray.intersectObject(groundMesh)
+      assert.ok(hit && Math.abs(hit.point.y - level(x, z)) < 0.002, 'ditch surface mismatch at ' + [u, w])
+      assert.ok(Math.abs(hit.point.y - ground.treeGround(x, z)) < 0.0001, 'roots at ditch ' + [u,w])
+    }
+  }
+})
+
+test('the first opaque trunk pixels penetrate the bank without shortening the treetop', () => {
+  for (const [x, z, height] of [
+    [-1008.422, -1407.8, 15.9], [-88.9, -772.3, 19.5], [682.2, 574.6, 18.8], [1653, -641.9, 11.8],
+    [-688.27, -1444.57, 0.42],
+  ]) {
+    const ground = H(x, z)
+    for (const broad of [true, false]) {
+      const p = []
+      plantTree(p, x, ground, z, height, broad)
+      const [u, base, v, size] = p
+      assert.equal(u, x)
+      assert.equal(v, z)
+      assert.ok(base + size * (broad ? 0.016 : 0.005) < ground)
+      assert.ok(Math.abs(base + size - (ground + height)) < 1e-6)
+    }
+  }
+})
+
+test('contact shade stays at the root across tile boundaries and ignores loose leaves', () => {
+  const shade = treeShade()
+  const base = new THREE.InstancedBufferAttribute(new Float32Array([16, 5, -4, 15, 19, 10, -4, 6]), 4)
+  const kinds = new THREE.InstancedBufferAttribute(new Float32Array([4, 0, 0, 0, 10, 0, 0, -1]), 4)
+  shade.index(base, kinds)
+  function sample(x, z) {
+    const { width, data } = shade.map.image
+    const u = Math.floor(((x - shade.centre.x) / 80 + 0.5) * width)
+    const v = Math.floor(((z - shade.centre.y) / 80 + 0.5) * width)
+    return data[v * width + u]
+  }
+  for (const x of [15.9, 16.1, 0, 33]) {
+    shade.update({ x, z: -5 })
+    assert.ok(sample(16, -4) > 225)
+    assert.equal(sample(19, -4), 0)
+  }
+  shade.update({ x: 270, z: -5 })
+  assert.ok(shade.map.image.data.every(value => !value))
+})
+
+test('shrubs follow the downhill edge, while attached leaves retain their branch height', () => {
+  const bank = (x, z) => 16 + 1.2 * z
+  for (const k of [4, 5, 6, 7]) {
+    const p = []
+    plantShrub(p, 0, 17, 0, 2, k, bank)
+    const [, base, , height] = p
+    const r = k === 6 ? 0.52 : 0.34
+    assert.ok(base + height * (k === 6 ? 0.12 : 0.17) < bank(0, -r))
+  }
+  const plants = { shrubs: [] }
+  addCrown(plants, 1, 23, 2, 4, 5, 0.6, 0.4, 0)
+  assert.equal(plants.shrubs[1], 23)
+  assert.ok(plants.shrubs[7] < 0, 'the winter shader must omit leaves on a 3D branch')
+})
+
+test('branches and twigs stay attached to their own patch of woodland', () => {
+  const frame = (x, y, z) => ({ local: (u, v, w) => new THREE.Vector3(x + u, y + v, z + w) })
+  const plants = { trees: [], grass: [], shrubs: [], flowers: [], meadow: [] }
+  const short = (a, b) => assert.ok(a.distanceTo(b) < 5, 'branch extends past its parent tree')
+  class Batch {
+    face() {}
+    finish() {
+      return { material: {} }
+    }
+  }
+  forestShoulders({ H, plants, frame, rod: short, cable: short, roads: town.roads, Batch, assets: {} })
+  marshAlders({ H, level: H, plants, frame, rod: short, cable: short })
+})
+import { roadIndex } from '../src/roads.js'
+test('the corrected forest bends join their side tracks and leave room for the walk', () => {
+  const stems = northStand(town.roads).trunks,
+    lookup = roadIndex(town.roads)
+  const p = walker(town, {}, true)
+  assert.ok(stems.length > 130)
+  for (const [x, z] of stems) {
+    assert.ok(!lookup.blocked(x, z, null, 1.74))
+    assert.ok(p.start(x, z, 0).error)
+  }
+  const legs = town.roads.filter(([line, w]) => onNorthRoad(line[0]) && w > 6)
+  assert.equal(legs.length, 2)
+  for (const [path, width] of legs) {
+    assert.equal(width, 6.05)
+    const start = town.route.findIndex(([x, z]) => x === path[0][0] && z === path[0][1])
+    const end = path.findIndex(([x, z]) => x === -800.6 && z === -1568.3)
+    const segment = end < 0 ? path : path.slice(0, end + 1)
+    assert.ok(start > 0)
+    assert.deepEqual(town.route.slice(start, start + segment.length), segment)
+  }
+  for (const [a, b] of [
+    [-328.7, -677.3],
+    [-384.8, -815.9],
+    [-429.5, -887.4],
+    [-461.3, -935],
+    [-536.4, -1117.7],
+    [-597.4, -1303.4],
+  ]) {
+    const roads = town.roads.filter(([line]) => line.some(([x, z]) => x === a && z === b))
+    assert.ok(roads.length >= 2)
+    assert.ok(town.route.some(([x, z]) => x === a && z === b))
+  }
+})
+
+import { lakeApproach } from '../src/lakeRoad.js'
+test('the lakeside street keeps both years of camera positions in the townbound lane', () => {
+  const plan = lakeApproach(town)
+  for (const [lat, lon] of [
+    [61.1181329, 29.8766353],
+    [61.1181189, 29.876632],
+    [61.1183066, 29.8765727],
+    [61.1185663, 29.8764727],
+    [61.119047, 29.8769193],
+    [61.1190895, 29.877066],
+    [61.1191813, 29.8778206],
+  ]) {
+    const x = (lon - 29.86) * 53890,
+      z = (61.123 - lat) * 111430
+    const lane = plan.way
+      .map((s) => {
+        const dx = x - s.x,
+          dz = z - s.z,
+          u = dx * s.dx + dz * s.dz,
+          w = dz * s.dx - dx * s.dz
+        return { w, d: Math.hypot(w, Math.max(-u, 0, u - s.length)) }
+      })
+      .sort((a, b) => a.d - b.d)[0]
+    assert.ok(lane.w < -0.7 && lane.d < 3.23)
+  }
+})
+test('pavement and junctions follow the lake bend with a clear walk past the barriers', () => {
+  const { way, side, obstacles, height } = lakeApproach(town)
+  const player = walker(town, {}, true)
+  for (const seg of side) {
+    for (let d = 0; d < seg.length; d += 0.35) {
+      const x = seg.x + seg.dx * d,
+        z = seg.z + seg.dz * d
+      const gap = Math.min(
+        ...way.map((s) => {
+          const dx = x - s.x,
+            dz = z - s.z,
+            u = dx * s.dx + dz * s.dz
+          return Math.hypot(dz * s.dx - dx * s.dz, Math.max(-u, 0, u - s.length))
+        }),
+      )
+      assert.ok(gap > 4.3 && gap < 5.22)
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+      const y = height(x, z, H(x, z))
+      const a = x + 0.1 * seg.dx,
+        b = z + 0.1 * seg.dz
+      assert.ok(Math.abs(y - height(a, b, H(a, b))) < 0.225)
+    }
+  }
+  for (const p of obstacles) {
+    const [x, z] = p.reduce(([x, z], [u, v]) => [x + u / p.length, z + v / p.length], [0, 0])
+    assert.notDeepEqual(player.start(x, z, 0), { x, z })
+  }
+  for (const [x, z] of [
+    [923.2, 426.7],
+    [924.9, 431],
+    [887.8, 606.4],
+    [881.4, 480.4],
+    [887.7, 640.4],
+    [881.7, 692.8],
+  ]) {
+    assert.ok(town.roads.filter(([p]) => p.some(([u, v]) => u === x && v === z)).length >= 2)
+  }
+})
+
+test('the uphill lane, three junctions and the beach route share the corrected highway', () => {
+  const main = town.roads.find(([p, w]) => w === 6.05 && p.at(-1)[1] === -571.9)[0]
+  const player = walker(town, {}, true)
+  for (const [x, z] of [
+    [-255, -418.8],
+    [-256.4, -425],
+    [-266.2, -470.1],
+  ]) {
+    const contains = ([a, b]) => a === x && b === z
+    assert.ok(main.some(contains) && town.route.some(contains))
+    const lane = town.roads.find(([p, w]) => w === 4 && contains(p.at(-1)))[0]
+    assert.ok(lane.length > 1)
+    for (let i = 1; i < lane.length; i++) {
+      const [a, b] = lane[i - 1],
+        [u, v] = lane[i],
+        n = Math.ceil(4 * Math.hypot(u - a, v - b))
+      for (let j = 0; j <= n; j++) {
+        const x = a + ((u - a) * j) / n,
+          z = b + ((v - b) * j) / n
+        assert.deepEqual(player.start(x, z, 0), { x, z })
+      }
+    }
+  }
+  const start = main.findIndex(([x, z]) => x === -250.2 && z === -401.6)
+  assert.ok(start > 0)
+  const road = main.slice(start)
+  assert.ok(H(...road.at(-1)) - H(...road[0]) > 6.7)
+  for (let i = 1; i < road.length; i++) {
+    const [x, z] = road[i - 1],
+      [u, v] = road[i]
+    assert.ok(Math.abs(H(x, z) - H(u, v)) < 0.09 * Math.hypot(x - u, z - v))
+  }
+})
+test('all garden entrances are clear and fences, porches, parked cars and trunks are solid', () => {
+  const player = walker(town, {}, true)
+  const lots = plotPlan(town.buildings)
+  assert.equal(lots.length, 23)
+  for (const { walls, depth, entry, ring, u } of lots) {
+    const heights = ring.map((p) => H(...p))
+    assert.ok(Math.max(...heights) - Math.min(...heights) < 1.6)
+    const { point } = walls[entry]
+    assert.ok(player.start(...point(u, depth - 0.12), 0).error)
+    for (let t = 0.5; t < 3; t += 0.11) {
+      const [x, z] = point(u, depth + t)
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+    }
+  }
+  for (const fence of gardenFences) assert.ok(player.start(...fence.point(fence.length / 2, 0), 0).error)
+  for (const [x, z] of [...plotTrees, ...plotPosts, ...plotCars]) assert.ok(player.start(x, z, 0).error)
+  for (const drive of plotDrives) {
+    for (let i = 1; i < drive.length; i++) {
+      const [a, b] = drive[i - 1],
+        [u, v] = drive[i]
+      const n = Math.ceil(Math.hypot(a - u, b - v) * 8)
+      for (let j = 0; j <= n; j++) {
+        if (i === 1 && (Math.hypot(a - u, b - v) * j) / n < 0.68) continue
+        const x = a + ((u - a) * j) / n,
+          z = b + ((v - b) * j) / n
+        assert.deepEqual(player.start(x, z, 0), { x, z })
+      }
+    }
+  }
+})
+
+test('route stops stay fixed when new waypoints split a road segment', () => {
+  const extra = town.route.flatMap(([x, z], i, all) =>
+    i === 0
+      ? [[x, z]]
+      : [
+          [(x + all[i - 1][0]) / 2, (z + all[i - 1][1]) / 2],
+          [x, z],
+        ],
+  )
+  for (const points of [town.route, extra]) {
+    const trip = journey(points)
+    assert.deepEqual(
+      trip.stops.map(({ d }) => trip.at(d)),
+      [points[0], [464.3, -120.7], [284.1, -112.7], [-375.9, -791], [-650, -1413.9], points.at(-1)],
+    )
+    assert.deepEqual(
+      places
+        .filter((p) => p.stop)
+        .map((p) => p.stop)
+        .sort(),
+      ['Beach', 'Lake road', 'Rail crossing', 'Substation'],
+    )
+    assert.ok(places.filter((p) => p.stop).every((p) => trip.stops.some((stop) => stop.label === p.stop)))
+  }
+})
+
+import { creekFloor, span, deckHeight, reach, brace, portal, crossings } from '../src/creekPlan.js'
+test('the Zelyonaya span and both crossings support a continuous walking line', () => {
+  const player = walker(town, {}, true)
+  const floor = (x, z) => creekFloor(x, z, H(x, z))
+  const [a, b, t] = span
+  const deckPoint = (s, d) => [a + s * Math.cos(t) - d * Math.sin(t), b + s * Math.sin(t) + d * Math.cos(t)]
+  for (let j = 0; j < 97; j++) {
+    const u = (reach * j) / 96
+    for (const d of [-0.34, 0, 0.34]) {
+      const [x, z] = deckPoint(u, d)
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+      assert.ok(Math.abs(floor(x, z) - deckHeight(u)) < 0.018)
+    }
+  }
+  const mid = deckPoint(reach / 2, 0)
+  assert.ok(floor(...mid) - H(...mid) > 0.6)
+  const rail = deckPoint(reach / 2, 0.84)
+  assert.ok(player.start(...rail, 0).error)
+  for (const [x, z] of [
+    brace,
+    [382.16, 25.39],
+    [portal[0] - Math.sin(portal[2]) * 2.53, portal[1] + Math.cos(portal[2]) * 2.53],
+  ]) {
+    assert.ok(player.start(x, z, 0).error)
+  }
+  for (const [x, z] of crossings) assert.ok(Math.abs(floor(x, z) - H(x, z) - 0.298) < 0.001)
+  const path = town.roads.find(([line]) => line[0][0] === 338.7 && line[0][1] === 11.32)[0]
+  const line = [[359.2, 6.02], [352.7, 6.1], [347.8, 8.2], ...path.slice(0, 4)]
+  let last = floor(...line[0])
+  for (const [[x, z], [u, v]] of line.slice(1).map((p, i) => [line[i], p])) {
+    for (let i = 1; i <= 180; i++) {
+      const a = x + ((u - x) * i) / 180,
+        b = z + ((v - z) * i) / 180
+      const y = floor(a, b)
+      assert.ok(Math.abs(y - last) < 0.224, 'step at ' + [a, b, y - last])
+      assert.deepEqual(player.start(a, b, 0), { x: a, z: b })
+      last = y
+    }
+  }
+})
+
+test('gravel street, power yard climb and highway turnoffs share mapped nodes', () => {
+  const lookup = roadIndex(town.roads)
+  const lane = town.roads.find(([p, w, , name]) => name === 'Зелёная улица' && w === 3.45)[0]
+  const highway = town.roads.find(([p]) => p[0][0] === 577 && p[0][1] === 832.4)[0]
+  const joins = (p) => town.roads.filter(([l]) => l.some(([x, z]) => x === p[0] && z === p[1])).length
+  for (const p of [
+    [368.97, 9.36],
+    [366.12, -1.82],
+    [383.1, 40.7],
+  ]) {
+    assert.equal(lookup.street(...p), 'Зелёная улица')
+    assert.ok(Math.abs(H(...p) - 11) < 0.28)
+  }
+  assert.equal(joins(lane[0]), 3, 'both halves of the lane and the side road')
+  assert.equal(joins([371, 15.1]), 2)
+  assert.ok(H(400.9, 23.9) - H(371, 15.1) > 2.9)
+  for (const i of [19, 23, 28, 30]) assert.ok(joins(highway[i]) >= 2)
+  assert.ok(H(...highway[31]) - H(...highway[28]) > 4.6)
+  for (const [l] of town.roads.filter(([l]) => l.some(([x, z]) => x > 329 && x < 419 && z > -43 && z < 96))) {
+    for (let i = 1; i < l.length; i++) assert.notDeepEqual(l[i], l[i - 1])
+  }
+})
+
+import { mast, glasshouse, hatchCovers } from '../src/creekPlan.js'
+import { parked } from '../src/eastLayout.js'
+test('landmarks retain their approximate bearings in the three views of the gravel fork', () => {
+  // Read from the August 2013 views. These angles constrain placement
+  // and guard against later drift. They do not independently measure depth.
+  const fork = [368.974, 9.36],
+    north = [366.129, -1.816],
+    south = [383.077, 40.739]
+  const car = parked.find((p) => p[4] === 'wagon')
+  const check = ([x, z], [a, b], expected) => {
+    const azimuth = (Math.atan2(a - x, z - b) * 180) / Math.PI
+    const difference = ((azimuth - expected + 540) % 360) - 180
+    assert.ok(Math.abs(difference) < 2, 'bearing change in degrees ' + difference)
+  }
+  check(fork, span, 273.4)
+  check(fork, [338.7, 11.32], 266.9)
+  check(fork, hatchCovers[0], 297.1)
+  check(fork, hatchCovers[1], 302.5)
+  check(fork, portal, 117.6)
+  check(north, portal, 127.5)
+  check(north, brace, 21.9)
+  check(south, brace, 350)
+  check(south, mast, 6.8)
+  check(south, glasshouse, 132.2)
+  check(fork, car, 140.7)
+  check(north, car, 149.8)
+  check(south, car, 0)
+})
+
+test('Tsentralnaya retains its dip and has a continuous upper grade and connected turn', () => {
+  const street = town.roads.find(([, , , name]) => name === 'Центральная улица')
+  const line = street[0]
+  const player = walker(town, {}, true)
+  const path = journey(line)
+  assert.ok(path.length > 434 && path.length < 438)
+  assert.ok(H(15.7, -215.1) > 20.3 && H(15.7, -215.1) < 21.1)
+  assert.ok(H(-151.4, -437.1) > 31.7 && H(-151.4, -437.1) < 32.6)
+  assert.ok(H(-175.7, -467.4) > 33 && H(-175.7, -467.4) < 33.8)
+  const branches = town.roads.filter(([[p]]) => p[0] === line.at(-1)[0] && p[1] === line.at(-1)[1])
+  assert.equal(branches.length, 2)
+  for (let m = 321; m < path.length - 1; m++) {
+    const a = path.at(m - 1),
+      b = path.at(m + 1),
+      [x, z] = path.at(m)
+    assert.ok(Math.abs(H(...b) - H(...a)) < 0.081 * Math.hypot(b[0] - a[0], b[1] - a[1]))
+    assert.ok(Math.abs(H(...b) + H(...a) - 2 * H(x, z)) < 0.065)
+  }
+  for (const n of [78, 80, 81, 87, 88, 89, 90, 91, 307, 316]) {
+    const p = journey(town.roads[n][0])
+    for (let m = 0; m < p.length; m += 0.29) {
+      const [x, z] = p.at(m)
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+    }
+  }
+  for (const [x, z] of [...powerPoles, ...sheds]) assert.ok(player.start(x, z, 0).error)
+})
+
+test('rounded boards fit mapped rink corners, with two open gates and solid goal frames', () => {
+  const player = walker(town, {}, true)
+  // Unrounded vertices of OSM way 37404126, in model coordinates
+  // rounded to centimetres. These constrain the fit to the outline only.
+  for (const [x, z] of [
+    [81.73, -83.76],
+    [84.21, -87.9],
+    [97.7, -97.81],
+    [102.21, -98.56],
+    [106.22, -96.6],
+    [126.81, -68.67],
+    [127.49, -64.24],
+    [125.52, -60.09],
+    [112.03, -50.18],
+    [107.38, -49.29],
+    [103.44, -51.49],
+    [82.85, -79.42],
+  ]) {
+    assert.ok(
+      boards.some(({ a }) => {
+        const [u, v] = rinkPoint(...a)
+        return Math.hypot(x - u, z - v) < 0.32
+      }),
+    )
+  }
+  assert.equal(boards.filter((b) => b.opening).length, 2)
+  for (const [i, { a, b, opening }] of boards.entries()) {
+    const next = boards[(i + 1) % boards.length].a
+    assert.ok(Math.hypot(b[0] - next[0], b[1] - next[1]) < 1e-6)
+    const [x, z] = rinkPoint((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    assert.equal(Boolean(player.start(x, z, 0).error), !opening)
+  }
+  for (const u of gates)
+    for (let v = 2; v <= 21; v += 0.13) {
+      const [x, z] = rinkPoint(u, v)
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+    }
+  for (const sign of [-1, 1]) assert.ok(player.start(...rinkPoint(sign * 20.5, 0), 0).error)
+})
+
+test('rink stays above the triangular ground and the exercise pad stays clear of trees', () => {
+  for (let u = -23.3; u <= 23.3; u += 0.25)
+    for (let v = -14.3; v <= 14.3; v += 0.25) {
+      if (Math.hypot(Math.max(0, Math.abs(u) - 17.35), Math.max(0, Math.abs(v) - 8.35)) > 6) continue
+      const [x, z] = rinkPoint(u, v)
+      const base = H(x, z)
+      assert.ok(iceLevel - base > 0.025 && iceLevel - base < 0.175)
+      assert.equal(centralFloor(x, z, base), iceLevel)
+      assert.ok(clearing(x, z))
+    }
+  const player = walker(town, {}, true)
+  for (let a = -10; a <= 10; a += 0.5)
+    for (let b = -5.8; b <= 5.8; b += 0.5) {
+      const [x, z] = gymPoint(a, b)
+      assert.ok(clearing(x, z) && Math.abs(H(x, z) - 22.97) < 0.068)
+    }
+  for (const [u, v] of bars) assert.ok(player.start(...gymPoint(u, v), 0).error)
+})
+
+test('the bank drops between the field and the houses and clears their foundations', () => {
+  for (const id of [136895476, 171779346, 171779350, 171779353, 139743556]) {
+    const [, ring] = town.buildings.find(([ref]) => ref === id)
+    const heights = ring.map((p) => H(...p))
+    assert.ok(Math.max(...heights) - Math.min(...heights) < 1.6)
+  }
+  assert.ok(H(40, -52.7) - H(...gymPoint(0, 0)) > 8)
+})
+
+import {
+  terraceCars,
+  yardSeats,
+  courtPoles,
+  terraces,
+  panelRun,
+  recessed,
+  smallBooth,
+} from '../src/terracePlan.js'
+
+test('Yubileynaya upper entrances and parking court retain separate levels and gentle drives', () => {
+  const result = audit(town, H).issues
+  for (const id of [137, 139, 140, 198, 752, 764]) {
+    const row = result.find(([i]) => i === id)
+    assert.ok(row[4] <= 0.18 && row[6] < 0.09 && row[8] <= 0.05, JSON.stringify(row))
+  }
+  const upper = H(1354.4, -198.6),
+    parking = H(1302.2, -180)
+  assert.ok(upper - parking > 3.1 && upper - parking < 3.9)
+  assert.ok(H(1370.97, -210) - upper < 1.75 && H(1370.97, -210) > upper)
+  assert.ok(H(1310, -202.2) - H(1292.3, -152) < 0.85)
+  const avenue = town.roads.find(([, , , name]) => name === 'Юбилейная улица')[0]
+  for (const side of [13, 139, 141, 198, 751, 764]) {
+    const [line] = town.roads[side]
+    assert.ok(
+      avenue.some(([x, z]) => line.some(([a, b]) => a === x && b === z)),
+      side,
+    )
+  }
+})
+
+test('projected balconies and cars block walking while the mapped courtyard paths stay open', () => {
+  const player = walker(town, {}, true)
+  for (const [x, z] of [...terraceCars, ...yardSeats, ...courtPoles, smallBooth]) {
+    assert.ok(player.start(x, z, 0).error, [x, z])
+  }
+  for (const [id, ring] of town.buildings) {
+    if (!terraces.has(id)) continue
+    let count = 0
+    for (const { x, z, length, angle } of elevations(ring, town.architecture[id].entrances)) {
+      const run = panelRun(id, angle, length, x, z)
+      if (run?.face !== 'flats') continue
+      for (let j = 0; j < run.count; j++) {
+        const u = ((j + 0.5) * length) / run.count
+        if (!recessed(j + run.first)) continue
+        const a = x + Math.cos(angle) * u - Math.sin(angle),
+          b = z + Math.sin(angle) * u + Math.cos(angle)
+        assert.ok(player.start(a, b, 0).error, [a, b])
+        count++
+      }
+    }
+    assert.equal(count, 12)
+  }
+  for (const idx of [136, 137, 140, 651, 713, 715, 716, 717]) {
+    const path = journey(town.roads[idx][0])
+    for (let t = 0; t < path.length; t += 0.42) {
+      const [x, z] = path.at(t)
+      assert.deepEqual(player.start(x, z, 0), { x, z }, [idx, x, z].join(', '))
+    }
+  }
+})
+
+import { schoolCars, schoolTrees, warnings, lamps, tyreBed, shed, serviceSills } from '../src/schoolLane.js'
+
+test('the Gagarina service row follows the slope beneath both leaves of each door', () => {
+  const [x, z, angle] = shed
+  const c = Math.cos(angle)
+  const s = Math.sin(angle)
+  const doors = serviceSills(H)
+  assert.equal(doors.length, 7)
+  assert.ok(doors[0].y - doors.at(-1).y > 0.4)
+  for (const { u, y } of doors) {
+    for (const offset of [-0.94, -0.47, 0, 0.47, 0.94]) {
+      const t = u + offset
+      const apron = H(x + c * t - s * 3.1, z + s * t + c * 3.1) + 0.046
+      assert.ok(y >= apron && y - apron < 0.15)
+    }
+  }
+})
+import { schoolRow, dormitory } from '../src/schoolHomes.js'
+
+test('the school houses and dormitory retain open sight lines and distinct foundations', () => {
+  const player = walker(town, {}, true)
+  assert.equal(schoolRow.size, 6)
+  // Height of the eye relative to the plinth estimated by fitting three
+  // building corners from the photographs. Keep tolerances for lens shift.
+  for (const [x, z, target, eye] of [
+    [1041.66, -291.8, 3, 1.6],
+    [1029.39, -255.23, 5, 1.39],
+    [975.96, -225.63, 7, 1.86],
+    [973.82, -225.13, 6, 1.5],
+    [958.29, -176.02, 8, 1.37],
+    [951.66, -163.71, 9, 2.31],
+    [1173.12, -387.38, 'dormitory', 1.72],
+  ]) {
+    const id = target === 'dormitory' ? dormitory : [...schoolRow].find(([, n]) => n === target)[0]
+    const poly = town.buildings.find(([i]) => i === id)[1]
+    const doors = town.architecture[id].entrances
+    assert.equal(doors.length, id === dormitory ? 1 : 2)
+    const plinth = Math.max(...doors.map(([i]) => H(...poly[i])))
+    assert.ok(Math.abs(H(x, z) + 1.77 - plinth - eye) < 0.47, [target, plinth, H(x, z)])
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  }
+  for (const [x, z] of [...schoolCars, ...schoolTrees, ...warnings, ...lamps, tyreBed, shed])
+    assert.ok(player.start(x, z, 0).error, [x, z])
+  assert.ok(H(1014.3, -307.2) - H(1034.6, -299.6) > 1.2)
+})
+
+import { courtRoad } from '../src/gagarinaCourt.js'
+import { transformerHouse, transformerId } from '../src/transformerHouse.js'
+
+const pavingBatch = () => ({ vertices: [], uv: [], colours: [], index: [] })
+
+test('the Gagarina drive and spur share a full width asphalt junction without paving the garden track', () => {
+  const asphalt = pavingBatch(), roads = {}
+  const strips = []
+  function apply(i) {
+    const [line, w] = town.roads[i]
+    return courtRoad(line, w, { H, asphalt, roads, strip: (...args) => strips.push(args) })
+  }
+  assert.ok(apply(202))
+  assert.ok(apply(784))
+  assert.equal(apply(203), false)
+  const surfaces = strips.filter(([batch]) => batch === asphalt)
+  assert.equal(surfaces.length, 2)
+  const [[, main, width, height], [, spur, sideWidth, sideHeight]] = surfaces
+  assert.deepEqual(main, town.roads[202][0].slice(1))
+  assert.deepEqual(spur, town.roads[784][0])
+  assert.deepEqual(main[2], spur.at(-1))
+  assert.equal(width, 4)
+  assert.equal(sideWidth, 4)
+  assert.ok(height > sideHeight && sideHeight > 0.062)
+  assert.ok(asphalt.index.length >= 36)
+  for (let i = 0; i < asphalt.vertices.length; i += 3) {
+    const [x, y, z] = asphalt.vertices.slice(i, i + 3)
+    assert.ok(Math.hypot(x - 1103.5, z - 32.9) < 5)
+    assert.ok(Math.abs(y - H(x, z) - 0.062) < 1e-6)
+  }
+})
+
+test('the brick substation stays solid with its metal doors facing out towards the two drives', () => {
+  const [, ring, kind, floors, material] = town.buildings.find(([id]) => id === transformerId)
+  assert.deepEqual([kind, floors, material], ['service', 1, 'brick'])
+  const player = walker(town, {}, true)
+  assert.ok(player.start(1117.35, 25.78, 0).error)
+  const metal = [], roof = []
+  class Batch {
+    face() {}
+    finish() {}
+  }
+  const frame = (x, y, z, a) => ({
+    local: (u, v, d) => new THREE.Vector3(u, v, d).applyAxisAngle(new THREE.Vector3(0, 1, 0), -a).add(new THREE.Vector3(x, y, z)),
+    box() {},
+  })
+  const garageBatches = { stone: new Batch(), metal: { face: (pts) => metal.push(pts) }, cover: (...pts) => roof.push(pts) }
+  transformerHouse(ring, { garageBatches, H, frame, rod() {}, solid: new Batch(), Batch, surface() {}, apron: pavingBatch() })
+  assert.equal(roof.length, 2)
+  assert.equal(metal.length, 5)
+  for (const leaf of metal) {
+    const mid = leaf[0].clone().lerp(leaf[1], 0.5)
+    const face = mid.x < 1116 ? 2 : 3
+    const [x, z] = ring[face], [X, Z] = ring[(face + 1) % 4]
+    const outside = ((mid.z - z) * (X - x) - (mid.x - x) * (Z - z)) / Math.hypot(X - x, Z - z)
+    assert.ok(outside > 0.07 && outside < 0.09)
+  }
+})
+
+test('the drive to the red shop climbs above the parking lane without a sharp ridge', () => {
+  const player = walker(town, {}, true)
+  const grades = audit(town, H).issues
+  for (const i of [202, 322]) {
+    const record = grades.find(([j]) => j === i)
+    assert.ok(record[4] <= 0.22 && record[6] < 0.155 && record[8] <= 0.06, record)
+  }
+  assert.ok(H(1059.5, 29.6) - H(1056, 38.3) > 1.1)
+  assert.ok(H(1070.9, 0) - H(1033.2, 19.5) > 5.1)
+  for (const i of [102, 202, 322, 352, 353, 731, 732]) {
+    const path = journey(town.roads[i][0])
+    for (let t = 0; t < path.length; t += 0.34) {
+      const [x, z] = path.at(t)
+      assert.deepEqual(player.start(x, z, 0), { x, z }, [i, x, z].join(', '))
+    }
+  }
+})
+
+import { bathAxis, bathSlabs, bathCars, bathTrees, onBath } from '../src/bathPlan.js'
+
+test('fractional end stations do not introduce a bump on a constant grade', () => {
+  const sample = {
+    roads: [
+      [
+        [
+          [0, 0],
+          [21.05, 0],
+        ],
+        4,
+        false,
+        'Test',
+      ],
+    ],
+  }
+  const linear = audit(sample, (x) => x * 0.13)
+  assert.equal(linear.abrupt, 0)
+  assert.equal(linear.issues[0][6], 0.13)
+  assert.equal(linear.issues[0][8], 0)
+  assert.ok(audit(sample, (x) => x * 0.13 + 0.21 * Math.max(0, x - 19.9)).abrupt > 0)
+})
+
+test('the end of Yubileynaya climbs to the bathhouse without burying treads or blocking the landings', () => {
+  const player = walker(town, {}, true),
+    t = landings()
+  for (const [x, z] of [...bathCars, ...bathTrees, onBath(2, 0), onBath(7.3, 4)])
+    assert.ok(player.start(x, z, 0).error, [x, z])
+  let n = 0
+  bathSlabs((u, v, w, d, h) => {
+    const [x, z] = onBath(u, v)
+    t.add({ x, z }, bathAxis[2], w, d, h)
+    if (w < 1) {
+      n++
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+    }
+    for (let i = -0.5; i < 0.51; i += 0.1)
+      for (let j = -0.5; j < 0.51; j += 0.05) {
+        const g = H(...onBath(u + i * w, v + j * d))
+        assert.ok(g < h + 0.002 && g > h - 1.29, [u, v, g, h])
+      }
+  })
+  assert.equal(n, 26)
+  for (const [a, b, v] of [
+    [-1.4, 5.5, -4.89],
+    [-1.4, 5.5, 4.89],
+    [5.57, 26, 0],
+  ]) {
+    let prev
+    for (let i = a; i < b; i += 0.08) {
+      const [x, z] = onBath(i, v),
+        h = t.height(x, z, H(x, z))
+      if (prev != null) assert.ok(h >= prev - 0.001 && h - prev < 0.18, [x, z, h, prev])
+      prev = h
+    }
+  }
+  const rows = audit(town, H).issues
+  for (const i of [9, 14]) {
+    const row = rows.find(([j]) => i === j)
+    assert.ok(row[6] <= 0.13 && row[8] <= 0.06, row)
+  }
+  assert.ok(H(943, -235.4) - H(981.3, -219.4) > 1.65)
+})
+
+test('the Priozerskoye 9 climb joins the forecourt at grade and keeps the steep section', () => {
+  const roads = audit(town, H).issues
+  for (const [id, maxCross, maxBump] of [
+    [239, 0.115, 0.07],
+    [107, 0.096, 0.06],
+    [109, 0.135, 0.12],
+  ]) {
+    const row = roads.find(([i]) => i === id)
+    assert.ok(row[4] <= maxCross && row[8] <= maxBump, JSON.stringify(row))
+  }
+  const road = journey([...town.roads[239][0]].reverse())
+  const y = (d) => H(...road.at(d))
+  assert.ok(y(36) - y(0) > 5.8 && y(36) - y(0) < 6.45)
+  assert.ok(y(26) - y(10) > 3.1 && y(26) - y(10) < 4.0)
+  assert.ok(y(4) - y(0) < 0.18 && y(42) - y(36) < 0.42)
+  assert.deepEqual(town.roads[107][0].at(-1), [-289.2, -439.2])
+  assert.ok(town.roads[239][0].some(([x, z]) => x === -289.2 && z === -439.2))
+})
+test('paths between 17, 9 and the playground remain open around cars, trees and benches', () => {
+  const player = walker(town, {}, true, H)
+  for (const id of [107, 109, 239, 244, 813, 814]) {
+    const r = journey(town.roads[id][0])
+    for (let d = 0; d < r.length; d += 0.28) {
+      const [x, z] = r.at(d)
+      assert.deepEqual(player.start(x, z, 0), { x, z }, 'Blocked on way ' + id + ' at ' + d)
+    }
+  }
+  for (const [x, z] of [
+    [-325, -417.3],
+    [-346.66, -419.17],
+    [-279.23, -404.21],
+    [-269.86, -395.14],
+  ]) {
+    assert.notDeepEqual(player.start(x, z, 0), { x, z })
+  }
+  for (const [x, z] of [
+    [-334.67, -415.64],
+    [-348.57, -400.31],
+    [-355.03, -406.95],
+  ]) {
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+    assert.ok(H(x, z) > 38.88 && H(x, z) < 39.85)
+  }
+})
+
+test('allotment buildings and boundaries block the walker and leave the mapped lanes continuous', () => {
+  const player = walker(town, {}, true)
+  assert.equal(gardens.length, 25)
+  assert.ok(gardens.some((g) => g.tunnel))
+  for (const { x, z } of [...gardens, ...gardenEdges]) assert.notDeepEqual(player.start(x, z, 0), { x, z })
+  for (const edge of gardenEdges) {
+    for (let t = -edge.w / 2; t < edge.w / 2; t += 0.19) {
+      const [x, z] = edge.point(t, 0)
+      assert.ok(!gardens.some((g) => g.contains(x, z, 0.34)), [x, z].join(','))
+    }
+  }
+  for (const i of [127, 128, 129, 130, 780]) {
+    const [line] = town.roads[i]
+    const path = journey(line)
+    for (let t = 0; t <= path.length; t += 0.2) {
+      const [x, z] = path.at(t)
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+    }
+  }
+})
+
+test('garden access paths remain open between the inferred plot fences', () => {
+  const player = walker(town, {}, true)
+  for (const path of pathBounds)
+    for (let u = -path.w / 2; u <= path.w / 2; u += 0.15) {
+      const [x, z] = path.point(u, 0)
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+    }
+})
+
+test('the monument has three white–blue–white flags and the sculpt has an outward winding', () => {
+  assert.deepEqual(whiteBlueWhite, [0xffffff, 0x0083d6, 0xffffff])
+  const model = readFileSync('public/geo/stonemason.bin')
+  const n = model.readUInt32LE(0)
+  const p = new Int16Array(model.buffer, model.byteOffset + 4, n * 3)
+  const f = new Uint16Array(model.buffer, model.byteOffset + 4 + n * 6, (model.length - 4 - 7 * n) / 2)
+  let vol = 0
+  assert.ok(n > 20000 && n <= 65535 && f.length % 3 === 0)
+  for (let j = 0; j < f.length; j += 3) {
+    const a = f[j] * 3,
+      b = f[j + 1] * 3,
+      c = f[j + 2] * 3
+    vol +=
+      p[a] * (p[b + 1] * p[c + 2] - p[c + 1] * p[b + 2]) +
+      p[a + 1] * (p[b + 2] * p[c] - p[b] * p[c + 2]) +
+      p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c])
+  }
+  assert.ok(vol / 6e12 > 1 && vol / 6e12 < 3)
+})
+test('both stair approaches, the market entrance, cars and island use their real collision shapes', () => {
+  const player = walker(town, {}, true)
+  for (const [x, z] of [centre, flags.point(0, 0), market.point(axis, -doorPlanes[0]), ...supermarketCars]) {
+    assert.ok(player.start(x, z, 0).error, [x, z])
+  }
+  for (const f of stairways) {
+    const points = [f.top, ...f.treads]
+    for (const [j, d] of points.entries()) {
+      const [x, z] = f.point(d - 0.08, 0)
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+      assert.ok(Math.abs(localFloor(x, z, H(x, z)) - (stoneFloor - j * f.rise)) < 0.002)
+    }
+  }
+  for (let v = 3.25; v < 12; v += 0.1) {
+    const [x, z] = market.point(1.71, v)
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  }
+})
+test('the southern camera lies in the Yubileynaya turn and the shop road retains its drop', () => {
+  const bend = journey(town.roads[9][0])
+  const offset = Math.min(
+    ...Array.from({ length: 320 }, (_, i) => {
+      const [x, z] = bend.at(i * 0.1)
+      return Math.hypot(x - 1468.8474, z + 68.3623)
+    }),
+  )
+  assert.ok(offset < 2, offset)
+  const shop = town.roads[297][0]
+  assert.ok(shop.some(([x, z]) => x === 1469.3 && z === -53.5))
+  assert.ok(H(1321.7, 31) - H(1452.7, -48.5) > 5.75)
+  for (const i of [9, 297]) {
+    const record = audit(town, H).issues.find(([id]) => id === i)
+    assert.ok(record[4] < 0.14 && record[8] < 0.065, JSON.stringify(record))
+  }
+})
+
+test('the rendered cross sections preserve mapped widths on both sides of bends', () => {
+  let checks = 0
+  for (const [line, w] of town.roads) {
+    const sections = roadSections(line, w / 2)
+    for (let i = 0; i < sections.length; i++) {
+      const p = sections[i]
+      for (const side of [-1, 1]) {
+        const q = sections[i + side]
+        if (!q) continue
+        const dx = q.x - p.x,
+          dz = q.z - p.z
+        const edge = (k) => {
+          const [x, z] = crossSection(p, k, side > 0 ? 2 : 0)
+          return (((z - p.z) * dx - (x - p.x) * dz) * side) / Math.hypot(dx, dz)
+        }
+        for (const k of [-w / 2, w / 2]) {
+          assert.ok(Math.abs(edge(k) - k) < 0.005, JSON.stringify([p, q, k, edge(k)]))
+        }
+        if (i > 0 && i < sections.length - 1) checks++
+      }
+    }
+  }
+  assert.ok(checks > 9000)
+})
+
+test('a closed pavement rejoins itself and sharp elbows have a rounded outside corner', () => {
+  const loop = roadSections(
+    [
+      [0, 0],
+      [0, 0],
+      [10, 0],
+      [10, 20],
+      [0, 20],
+      [0, 0],
+    ],
+    2,
+  )
+  assert.equal(loop.length, 5)
+  assert.deepEqual(loop[0], loop.at(-1))
+  const [, elbow] = roadSections(
+    [
+      [0, 0],
+      [28, 0],
+      [19, 12],
+    ],
+    2,
+  )
+  for (const part of [0, 1, 2]) {
+    const [x, z] = crossSection(elbow, -2, part)
+    assert.ok(Math.abs(Math.hypot(x - 28, z) - 2) < 1e-6)
+    assert.deepEqual(crossSection(elbow, 2, part), crossSection(elbow, 2, 0))
+  }
+  assert.deepEqual(crossSection(elbow, -2, 0), [28, -2])
+  const repeated = roadSections(
+    [
+      [2, 0],
+      [0, 0],
+      [2, 0],
+    ],
+    2,
+  )
+  for (const p of repeated) assert.ok(crossSection(p, 2).every(Number.isFinite))
+})
+
+test('Novostroyek 4 keeps the six residential entrances behind the low wing', () => {
+  const ring = town.buildings.find(([id]) => id === wingId)[1]
+  const upper = upperOutline(ring, town.architecture[wingId].entrances)
+  assert.equal(upper.entrances.length, 6)
+  assert.deepEqual(
+    upper.entrances.map(([index]) => upper.ring[index]),
+    [9, 14, 19, 24, 29, 34].map((i) => ring[i]),
+  )
+  for (const [x, z] of upper.ring) {
+    const v = (z - wing.z) * Math.cos(wing.a) - (x - wing.x) * Math.sin(wing.a)
+    assert.ok(v < -16.9)
+  }
+  const player = walker(town, {}, true)
+  for (const [u, v] of wingRails) assert.ok(player.start(...wing.point(u, v), 0).error)
+})
+
+function deliveryTerrain() {
+  const grid = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2).slice()
+  gradeServiceYard(grid)
+  return sampler(grid)
+}
+
+import { ascents, treads as laneTreads, railings as laneRails, paths as bankPaths } from '../src/novostroyekAscent.js'
+
+test('both public stairs by Nadezhda have clear concrete treads and solid rails', () => {
+  const H = deliveryTerrain()
+  const floor = (x, z) => localFloor(x, z, H(x, z))
+  const player = walker(town, {}, true, floor, H)
+  assert.equal(laneTreads.length, 56)
+  assert.deepEqual(ascents.map(f => f.count), [40, 16])
+  const mapped = town.roads.find(([[start]]) => start[0] === 1220.7 && start[1] === 9.4)
+  assert.equal(ascents[0].count, mapped[5][0])
+  for (const cap of laneTreads) {
+    for (const fraction of [-0.499, 0, 0.499]) {
+      for (const across of [-0.48, 0, 0.48]) {
+        const point = cap.point(fraction * cap.w, across * cap.d)
+        assert.ok(H(...point) < cap.top, 'soil breaks through tread at ' + point)
+        assert.ok(Math.abs(floor(...point) - cap.top) < 0.001, 'floor at ' + point)
+      }
+    }
+  }
+  for (const f of ascents) {
+    let prev = floor(...f.point(-0.1, 0))
+    for (let i = 0; i <= f.count * 10; i++) {
+      const point = f.point(f.run * (i + 0.5) / 10, 0)
+      assert.ok(!player.start(...point, 0).error, 'obstruction at ' + point)
+      const height = floor(...point)
+      assert.ok(Math.abs(height - prev) < 0.24)
+      prev = height
+    }
+  }
+  for (const r of laneRails) assert.ok(player.start(r.x, r.z, 0).error)
+  for (const path of bankPaths) {
+    for (const [i, a] of path.slice(1).entries()) {
+      const b = path[i]
+      for (let k = 0; k <= 20; k++) {
+        const p = a.map((v, j) => v + (b[j] - v) * k / 20)
+        assert.ok(!player.start(...p, 0).error, 'bank path blocked at ' + p)
+      }
+    }
+  }
+})
+
+test('all three service stairs reach a closed door without crossing the shop wall', () => {
+  const H = deliveryTerrain()
+  const floor = (x,z) => localFloor(x,z,H(x,z))
+  const s = { mode:'walk', doorOpen:true, doorSlide:1 }
+  const player = walker(town,s,true,floor,H)
+  const { run, rise, count } = dockStairs
+  for (const { wall, mid, dir, width, depth } of docks) {
+    const end = mid + dir * width / 2
+    for (let i=0;i<=count;i++) {
+      const x = end + dir * (i-0.5) * run
+      for (const t of [0.4,0.5,0.6]) {
+        const p = wall.point(x,depth*t)
+        assert.ok(!player.start(...p,0).error)
+        assert.ok(Math.abs(floor(...p) - (deliveryLevel-i*rise))<0.001)
+      }
+      assert.ok(player.start(...wall.point(x,depth),0).error)
+    }
+    assert.ok(!player.start(...wall.point(mid,depth*0.5),0).error)
+    assert.ok(player.start(...wall.point(mid,0.08),0).error)
+    const [x,z] = wall.point(mid,depth*0.5)
+    assert.equal(doorAction({...s,x,z}),undefined)
+    const approach = wall.point(end + dir*(count*run+0.25),depth/2)
+    assert.ok(!player.start(...approach,0).error)
+    assert.ok(Math.abs(floor(...approach) - (deliveryLevel-count*rise)) < 0.18)
+  }
+})
+
+test('Pyaterochka has a clear delivery lane between solid yard fixtures', () => {
+  const H = deliveryTerrain()
+  const player = walker(town,{},true,H,H)
+  assert.ok(player.start(storeShed.x,storeShed.z,0).error)
+  for (const [x,z] of [...yardBins, ...palletStacks, ...binFence, yardPole])
+    assert.ok(player.start(...market.point(x,z),0).error)
+  for (let x=-3;x<27;x+=0.25) for(const z of [-22.92,-23.8,-25.13])
+    assert.ok(!player.start(...market.point(x,z),0).error)
+  for (let z=-22;z<-7;z+=0.25)
+    assert.ok(!player.start(...market.point(32.13,z),0).error)
+})
+
+test('the stepped approach at No 4 stays above the ground and reaches the door', () => {
+  const H = deliveryTerrain()
+  const player = walker(town, {}, true)
+  const check = (u, v, y) => {
+    const [x, z] = wing.point(u, v)
+    assert.ok(H(x, z) < y, JSON.stringify([x, z, y, H(x, z)]))
+    assert.ok(Math.abs(localFloor(x, z, H(x, z)) - y) < 0.002)
+  }
+  for (const s of [footStairs, bankStairs, wingStairs]) {
+    for (let i = 0; i < s.count; i++) {
+      const offset = s.top + (i + 0.5) * s.run
+      const [x, z] = wing.point(s.u ?? offset, s.v ?? offset)
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+      for (const edge of [-0.49, 0, 0.49])
+        for (const t of [0.02, 0.5, 0.98]) {
+          const at = s.top + (i + t) * s.run
+          if (s === wingStairs) check(s.u + edge * s.w, at, wingDeck - (i + 1) * s.rise)
+          else check(at, s.v + edge * s.w, landing - (s === footStairs ? bankStairs.count * bankStairs.rise : 0) - (i + 1) * s.rise)
+        }
+    }
+  }
+  check(46.16,footStairs.v,landing - bankStairs.count * bankStairs.rise)
+  check(36.78,bankStairs.v,landing)
+  check(wingStairs.u, bankStairs.v, landing)
+  check(wingStairs.u, 0.78, wingDeck)
+})
+
+import {
+  kniStop,
+  kniLoop,
+  kniCars,
+  notice,
+  seats,
+  litterBins,
+  gardenSpans,
+  shelterPad,
+  kniTrees,
+  brickLaneTrees,
+} from '../src/kniPlan.js'
+
+test('House 23 has a clear viewpoint on the highway and a level two-leaf gate', () => {
+  const player = walker(town, {}, true)
+  const view = places.find((p) => p.id === 'kni').otherWalk
+  const [x, z] = view.walk
+  assert.deepEqual(player.start(x, z, 0), { x, z })
+  assert.equal(view.walkFov, 60)
+  const [, ring] = town.buildings.find(([id]) => id === 223392942)
+  const front = elevations(ring, town.architecture[223392942].entrances).find((s) => s.doors.length)
+  const toward = view.heading * Math.PI / 180
+  assert.equal(front.doors.length, 2)
+  for (const door of front.doors) {
+    const dx = front.x + Math.cos(front.angle) * door.u - x
+    const dz = front.z + Math.sin(front.angle) * door.u - z
+    const forward = dx * Math.sin(toward) - dz * Math.cos(toward)
+    assert.ok(forward > 12 && forward < 19)
+    assert.ok(Math.abs(dx * Math.cos(toward) + dz * Math.sin(toward)) < forward * 0.55)
+  }
+  const levels = []
+  let leaves = 0
+  gardenSpans(([a, b, t], length, gate, kind) => {
+    if (!kind) return
+    for (const d of [-length / 2, 0, length / 2]) {
+      levels.push(H(a + Math.cos(t) * d, b + Math.sin(t) * d))
+    }
+    if (kind !== 'drive') return
+    assert.ok(gate && player.start(a, b, 0).error)
+    leaves++
+  })
+  assert.equal(leaves, 2)
+  assert.ok(Math.max(...levels) - Math.min(...levels) < 0.25, levels)
+})
+
+test('KNI trees stand on the verge outside roads and the brick courtyards', () => {
+  const lookup = roadIndex(town.roads)
+  const player = walker(town, {}, true)
+  const walls = town.buildings.filter(([id]) =>
+    [34071611, 60770951, 60770957, 60770959, 223392942, 223392965].includes(id),
+  )
+  for (const [x, z] of [...kniTrees, ...brickLaneTrees]) {
+    assert.ok(!lookup.blocked(x, z, null, 0.48), [x, z])
+    assert.ok(player.start(x, z, 0).error, [x, z])
+    for (const [id, ring] of walls)
+      for (let k = 0; k < ring.length; k++) {
+        const [a, b] = ring[k],
+          [c, d] = ring[(k + 1) % ring.length],
+          dx = c - a,
+          dz = d - b
+        const t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz)))
+        assert.ok(Math.hypot(x - a - t * dx, z - b - t * dz) > 2.3, [x, z, id])
+      }
+  }
+})
+
+test('the KNI bus loop rejoins the highway, preserving the climb and easing both entrances', () => {
+  const bend = town.roads[4][0],
+    through = town.roads[829][0],
+    out = town.roads[830][0],
+    into = town.roads[816][0]
+  assert.deepEqual(bend.at(-1), through[0])
+  assert.deepEqual(out.at(-1), through[0])
+  assert.deepEqual(into.at(-1), out[0])
+  assert.deepEqual(into[0], through.at(-1))
+  assert.deepEqual(through.at(-1), town.roads[831][0][0])
+  assert.deepEqual(town.roads[6][0][0], town.roads[831][0][1])
+  assert.deepEqual(town.roads[152][0].at(-1), [-27.86, -109.17])
+  assert.ok(bend.some(([x, z]) => x === -27.86 && z === -109.17))
+  const bay = kniLoop(town.roads)
+  assert.equal(bay.entry, into)
+  assert.equal(bay.exit, out)
+  assert.deepEqual(bay.line, [...into, ...out.slice(1)])
+  assert.equal(kniLoop([town.roads[816]]), undefined)
+  const loop = journey(bay.line)
+  for (let i = 1; i < loop.length; i++) assert.ok(Math.abs(H(...loop.at(i)) - H(...loop.at(i - 1))) < 0.05, i)
+  const grades = audit(town, H).issues
+  for (const [id, cap] of [
+    [4, 0.05],
+    [21, 0.05],
+    [109, 0.075],
+    [110, 0.06],
+    [152, 0.06],
+    [817, 0.035],
+    [829, 0.02],
+    [830, 0.02],
+  ]) {
+    const row = grades.find(([n]) => n === id)
+    assert.ok(row[4] < 0.19 && row[8] <= cap, JSON.stringify(row))
+  }
+  const west = journey(town.roads[109][0])
+  const rise = H(...west.at(west.length)) - H(...west.at(west.length - 47))
+  assert.ok(rise > 4.5 && rise < 5.1, rise)
+  assert.ok(H(10.83, -50.6) - H(-52.2, -122.4) > 5.55)
+  for (const id of [223392942, 223392965, 60770959]) {
+    const h = town.buildings.find(([n]) => n === id)[1].map((p) => H(...p))
+    assert.ok(Math.max(...h) - Math.min(...h) < 0.48, [id, h])
+  }
+})
+
+test('the platform has an open front, a level slab and solid sides, seats, bins and gates', () => {
+  const player = walker(town, {}, true)
+  const [x, z, t] = kniStop
+  const at = (u, w) => [x + u * Math.cos(t) - w * Math.sin(t), z + u * Math.sin(t) + w * Math.cos(t)]
+  const steps = westStairs(H)
+  for (let u = -1.8; u <= 1.8; u += 0.2) {
+    for (let w = 0.34; w < 1.13; w += 0.23) {
+      const [a, b] = at(u, w)
+      assert.equal(steps.height(a, b, H(a, b)), H(x, z) + shelterPad.rise)
+      assert.deepEqual(player.start(a, b, 0), { x: a, z: b })
+    }
+  }
+  for (const [a, b] of [
+    at(0, -0.45),
+    at(2.34, 0.08),
+    at(-2.34, 0.08),
+    at(0, -0.85),
+    notice,
+    ...seats,
+    ...litterBins,
+    ...kniCars,
+  ])
+    assert.ok(player.start(a, b, 0).error, [a, b])
+  gardenSpans(([a, b]) => assert.ok(player.start(a, b, 0).error, [a, b]))
+  for (const [a, b] of [
+    [-48.23, -123.57],
+    [-173.55, -233.55],
+    [-90.88, -184.36],
+    [-111.17, -217.87],
+    [-115.32, -224.18],
+  ])
+    assert.deepEqual(player.start(a, b, 0), { x: a, z: b })
+})
+
+test('the spur at No. 5 leaves both bays on a gentle slope and the end wall on level ground', () => {
+  const gable = town.buildings.find(([id]) => id === 58881419)[1].map((p) => H(...p))
+  assert.ok(Math.max(...gable) - Math.min(...gable) < 0.1)
+  const bays = kniCars.filter(([x, z]) => x < -290 && z < -345)
+  assert.equal(bays.length, 2)
+  for (const [x, z, a] of bays) {
+    const at = (u, v) => H(x + u * Math.cos(a) - v * Math.sin(a), z + u * Math.sin(a) + v * Math.cos(a))
+    const tyres = [-1.324, 1.324].flatMap((u) => [-0.781, 0.781].map((v) => at(u, v)))
+    assert.ok(Math.max(...tyres) - Math.min(...tyres) < 0.3, tyres)
+    assert.ok(Math.abs(tyres[0] + tyres[3] - tyres[1] - tyres[2]) / 4 < 0.025, tyres)
+  }
+})
+
+test('the nine parked cars near KNI stay off the mapped carriageways and footpaths', () => {
+  const lookup = roadIndex(town.roads)
+  assert.equal(kniCars.length, 9)
+  for (const [x, z, a] of kniCars)
+    for (const u of [-2.22, -1, 0, 1, 2.22])
+      for (const v of [-0.903, 0, 0.903]) {
+        const p = x + Math.cos(a) * u - Math.sin(a) * v,
+          q = z + Math.sin(a) * u + Math.cos(a) * v
+        assert.ok(!lookup.blocked(p, q, null, 0.15), [x, z, p, q])
+      }
+})
+
+test('wide desktop walks keep a natural horizontal view and portrait stays usable', () => {
+  for (const [w, h] of [
+    [1680, 855],
+    [1920, 1080],
+    [2560, 1080],
+    [1280, 800],
+  ]) {
+    const lens = (walkLens(w, h) * Math.PI) / 180
+    const across = (2 * Math.atan((Math.tan(lens / 2) * w) / h) * 180) / Math.PI
+    assert.ok(Math.abs(across - 96) < 0.01)
+  }
+  assert.equal(walkLens(390, 844), 73)
+  assert.equal(walkLens(3840, 900), 44)
+})
+
+test('the railing stops on the Solnishko lawn, leaving the turn into the car park clear', () => {
+  const player = walker(town, {}, true)
+  assert.ok(player.start(...shopPoint(20.24, 1.7), 0).error)
+  for (let w = -3; w < 8; w += 0.1) {
+    for (let u = 22.5; u <= 24.9; u += 0.15) {
+      const [x, z] = shopPoint(u, w)
+      assert.equal(player.start(x, z, 0).error, undefined, `Solnishko drive at ${x}, ${z}`)
+    }
+  }
+})
+
+test('vehicle roads remain free of solid objects along their centrelines up to the substation gate', () => {
+  const player = walker(town, {}, true)
+  for (const [id, [line, width]] of town.roads.entries()) {
+    if (width < 2) continue
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = line[i - 1],
+        dx = line[i][0] - a,
+        dz = line[i][1] - b
+      const count = Math.ceil(Math.hypot(dx, dz) / 0.16)
+      for (let j = 0; j <= count; j++) {
+        const x = a + (dx * j) / count,
+          z = b + (dz * j) / count
+        const { error } = player.start(x, z, 0)
+        if (!error || error === 'Choose a spot inside the outlined area') continue
+        if (id === 374 && Math.hypot(x - 377.5, z + 114.5) < 0.75) continue
+        assert.fail(`road ${id} at ${x}, ${z} — ${error}`)
+      }
+    }
+  }
+})
+
+test('strips crossing between nodes get distinct levels without lifting distant lanes', () => {
+  const height = pavementLevels()
+  const junction = [
+    [
+      [-90.1, -2.7],
+      [118.6, 1.7],
+    ],
+    [
+      [33.6, 110.2],
+      [33.9, -100.5],
+    ],
+    [
+      [43.1, 6.2],
+      [28, -4.3],
+    ],
+    [
+      [4, 8],
+      [48, -5],
+    ],
+  ].map((line) => height(line, 4, 0.07))
+  assert.equal(new Set(junction).size, 4)
+  assert.ok(junction.every((y) => Math.abs(y - 0.07) < 0.0061))
+  assert.equal(
+    height(
+      [
+        [435, -25],
+        [441, 90],
+      ],
+      4,
+      0.07,
+    ),
+    0.07,
+  )
+})
+
+import * as THREE from 'three'
+import { channels } from '../src/streams.js'
+import { graniteField } from '../src/granite.js'
+import {
+  marshDepth, marshLevel, marshRing, marshDeck, marshBed, meadowMargin, reedOpening,
+  joinMarsh, fitRailLake, marshTreeHeight, onSandHeaps,
+} from '../src/railMarsh.js'
+import { bankClumps } from '../src/marshAlders.js'
+
+test('the reed bed opens toward the lake between the railways and leaves the crossing clear', () => {
+  const { beds, level } = approaches(town,H)
+  const player = walker(town, {}, true, level)
+  for (const { segments } of beds) {
+    for (const {a,b} of segments) {
+      for (const {x,z} of [a,b]) assert.ok(meadowMargin(x,z)<0, 'reeds on a track')
+    }
+  }
+  for (let k=0; k<43; k++){
+    const x=272-k*.33, z=-111-k
+    assert.ok(meadowMargin(x,z)>2)
+    assert.ok(reedOpening(x,z))
+  }
+  for(const [x,z] of [[256.9,-156.8],[246.6,-166.6],[239.4,-177]]) assert.ok(reedOpening(x,z))
+  for (const [x,z] of [[278.8,-105.2],[268.8,-103.1],[284.1,-112.7],[258.9,-98.3]]) {
+    assert.ok(meadowMargin(x,z)<0)
+    assert.deepEqual(player.start(x,z,0),{x,z})
+  }
+  for(const [x,z] of bankClumps){
+    // Measure the actual bent trail at either landing, including the turn to the siding.
+    for(let i=46;i<=49;i++){
+      const [u,v]=town.route[i-1], [a,b]=town.route[i], dx=a-u, dz=b-v
+      const along=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz)))
+      assert.ok(Math.hypot(x-u-along*dx,z-v-along*dz)>1.15)
+    }
+    assert.ok(marshDepth(x,z)<0,'alder in open water')
+    assert.ok(player.start(x,z,0).error,'unblocked alder trunk')
+  }
+})
+
+test('each railway stair changes height at its own board edge and clears the gravel below', () => {
+  const { paths, level } = approaches(town, H)
+  const { x, z, angle, length, treads } = paths.find((p) => p.bridge)
+  const c = Math.cos(angle),
+    s = Math.sin(angle)
+  let edge = 0
+  for (const t of treads) {
+    assert.ok(Math.abs(edge - t.start) < 1e-6)
+    edge += t.run
+    for (const u of [t.start + 0.005, edge - 0.005]) {
+      for (const w of [-0.47, 0, 0.47]) {
+        const px = x + c * u - s * w,
+          pz = z + s * u + c * w
+        assert.ok(Math.abs(level(px, pz) - t.y) < 0.001)
+      }
+    }
+  }
+  assert.ok(Math.abs(edge - length) < 0.0001)
+  for (let i = 0; i < 6; i++) {
+    const px = x + c * (length + i * 0.19),
+      pz = z + s * (length + i * 0.19),
+      g = H(px, pz)
+    assert.ok(Math.abs((marshBed(px, pz, g)?.y ?? g) - g) < 0.02)
+  }
+})
+
+test('the footbridge Walk view lines up with the step and deck corners in the summer reference', () => {
+  const {
+    walk: [x, z],
+    heading,
+    tilt,
+    walkFov,
+  } = places.find((p) => p.id === 'marsh-bridge')
+  const { paths, level } = approaches(town, H)
+  const b = paths.find((p) => p.bridge)
+  const eye = level(x, z) + 1.77,
+    yaw = (heading * Math.PI) / 180
+  // Paired left and right corners in the 1231 × 911 photo. The final
+  // edge belongs to the deck, just before the west flight drops away.
+  const corners = [
+    [151, 641, 548, 697],
+    [239, 531, 591, 573],
+    [308, 437, 628, 473],
+    [382, 361, 658, 385],
+    [687, 213, 813, 222],
+  ]
+  const errors = []
+  for (const [i, pixels] of corners.entries()) {
+    const tread = b.treads[i === 4 ? 22 : i]
+    const u = tread.start + (i === 4 ? tread.run : 0)
+    for (const w of [-b.width / 2, b.width / 2]) {
+      const dx = b.x + Math.cos(b.angle) * u - Math.sin(b.angle) * w - x
+      const dz = b.z + Math.sin(b.angle) * u + Math.cos(b.angle) * w - z
+      const fwd = dx * Math.sin(yaw) - dz * Math.cos(yaw)
+      const right = dx * Math.cos(yaw) + dz * Math.sin(yaw)
+      const down = eye - tread.y
+      const depth = fwd * Math.cos(tilt) + down * Math.sin(tilt)
+      assert.ok(depth > 0)
+      const scale = 455.5 / (depth * Math.tan((walkFov * Math.PI) / 360))
+      const j = w < 0 ? 0 : 2
+      errors.push(
+        615.5 + right * scale - pixels[j],
+        455.5 + (down * Math.cos(tilt) - fwd * Math.sin(tilt)) * scale - pixels[j + 1],
+      )
+    }
+  }
+  const rms = Math.hypot(...errors) / Math.sqrt(errors.length)
+  assert.ok(rms < 15, `corner error ${rms.toFixed(2)} px per axis`)
+})
+
+test('a single water polygon and submerged floor lead from the railway deck to open water', () => {
+  const heights = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2).slice()
+  fitRailLake(heights, town.lakes)
+  const ground = sampler(heights)
+  const terrain = channels(town, ground, roadIndex(town.roads))
+  const joined = town.lakes.map(joinMarsh).filter((l, i) => l !== town.lakes[i])
+  assert.equal(joined.length, 1)
+  assert.deepEqual(terrain.railLake, joined[0])
+  const [[level, ring, holes]] = joined
+  assert.equal(level, marshLevel)
+  assert.equal(holes.length, 0)
+  const triangles = THREE.ShapeUtils.triangulateShape(ring.map(([x, z]) => new THREE.Vector2(x, -z)), [])
+  assert.equal(triangles.length, ring.length - 2)
+  const player = walker(town, {}, true, (x, z) => terrain.floor(x, z, ground(x, z)))
+  // Include the old dry neck and the former southern tip. Check all the
+  // way to the north bank, including both arms at the north-west bend.
+  for (let z = -108; z > -378; z -= 0.5) {
+    const cuts = []
+    for (const [i, [x, a]] of ring.entries()) {
+      const [u, b] = ring[(i + 1) % ring.length]
+      if (a > z !== b > z) cuts.push(x + (z - a) * (u - x) / (b - a))
+    }
+    cuts.sort((a, b) => a - b)
+    assert.ok(cuts.length >= 2 && cuts.length % 2 === 0)
+    for (let i = 0; i < cuts.length; i += 2) {
+      for (let x = cuts[i] + 0.65; x < cuts[i + 1] - 0.65; x += 0.5) {
+        assert.ok(terrain.treeGround(x, z) < level, 'dry lakebed at ' + [x,z])
+      }
+    }
+    if (z > -240 && z % 2 === 0) assert.ok(player.start((cuts[0] + cuts[1]) / 2, z, 0).error)
+  }
+  for (const [line] of town.rails) {
+    for (let i = 1; i < line.length; i++) {
+      const [x,z] = line[i - 1], [u,v] = line[i]
+      for (let t = 0; t < 1; t += 0.01) {
+        const a = x + (u - x) * t, b = z + (v - z) * t
+        if (a < 155 || a > 325 || b < -420 || b > -95) continue
+        assert.ok(Math.abs(terrain.treeGround(a, b) - H(a, b)) < 0.001)
+      }
+    }
+  }
+})
+
+test('the pale quarry ridge clears the wetland canopy from the middle of the footbridge', () => {
+  const bridge = approaches(town, H).paths.find(p => p.bridge)
+  const eye = bridge.treads[10].y + 1.77
+  const trees = readFileSync('public/geo/trees.bin')
+  const stems = new Uint16Array(trees.buffer, trees.byteOffset, trees.length / 2)
+  for (const [x, z] of [[47, -1092], [67, -1088], [139, -1224]]) {
+    assert.ok(onSandHeaps(x, z, H))
+    const slope = (H(x, z) - eye) / (-104.15 - z)
+    // The photos resolve a ridge about two degrees above eye level.
+    assert.ok(slope > Math.tan(2 * Math.PI / 180))
+    for (let i = 0; i < stems.length; i += 3) {
+      const v = stems[i + 1] / 10 - 2800
+      if (v > -150 || v < z) continue
+      const u = stems[i] / 10 - 2800
+      const t = (v + 104.15) / (z + 104.15)
+      if (Math.abs(u - (273.6 + (x - 273.6) * t)) > 2.5 || reedOpening(u,v) || onSandHeaps(u,v,H)) continue
+      const top = H(u, v) + marshTreeHeight(u, v, (stems[i + 2] & 255) / 10, H)
+      assert.ok(top < eye + slope * (-104.15 - v), 'crown above sand at ' + [u,v])
+    }
+  }
+})
+
+test('the railway lake has a wet bed on both sides of the planked bridge, with dry landings', () => {
+  const terrain = channels(town, H, roadIndex(town.roads))
+  const { paths, level } = approaches(town, H)
+  const bridge = paths.find((p) => p.bridge)
+  const floor = (x, z) => terrain.floor(x, z, level(x, z))
+  const player = walker(town, {}, true, floor)
+  assert.equal(bridge.treads.length, 30)
+  assert.equal(bridge.treads.filter((t) => t.y === bridge.treads[9].y).length, 20)
+  for (const { x, y, z } of bridge.treads) {
+    assert.ok(Math.abs(marshDeck(x, z).side) < 0.001)
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+    assert.equal(floor(x, z), y)
+  }
+  for (const [x, z] of [
+    [273.2, -110],
+    [273.9, -101.6],
+    [274.2, -98.5],
+  ]) {
+    assert.ok(marshDepth(x, z) > 1)
+    assert.ok(marshLevel - floor(x, z) > 0.1)
+    assert.ok(player.start(x, z, 0).error)
+    assert.ok(player.start(x, z).offset)
+  }
+  for (const [x, z] of [town.route[47], town.route[48], [258.9, -98.3], [284.1, -112.7]]) {
+    assert.ok(marshDepth(x, z) < 0)
+    assert.ok(floor(x, z) > marshLevel)
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  }
+  for (const [x, z] of marshRing) assert.ok(Math.abs(marshDepth(x, z)) < 0.003)
+})
+
+test('open stream beds are below the surface and meet the banks, buried drains leave the lane intact', () => {
+  const network = channels(town, H, roadIndex(town.roads))
+  assert.equal(network.lines.length, 59)
+  assert.equal(town.waterways.length, town.streams.length)
+  for (const [i, [, covered]] of town.waterways.entries()) {
+    assert.equal(
+      network.lines.some((r) => r.index === i),
+      !covered,
+    )
+  }
+  const bed = (x, z) => network.floor(x, z, H(x, z))
+  for (const [x, z] of [
+    [344, 2],
+    [344.1, 9.47],
+    [1325, -62],
+    [1438, -56.2],
+  ]) {
+    const s = network.nearest(x, z)
+    assert.ok(s.level - bed(x, z) > 0.16)
+    const [dx, dz] = x < 1300 ? [s.width + 0.89, 0] : [0, s.width + 1.1]
+    assert.ok(Math.min(bed(x + dx, z + dz), bed(x - dx, z - dz)) > s.level)
+  }
+  for (const z of [1, 5, 9, 12]) assert.equal(network.nearest(344, z).level, 9.545)
+  assert.ok(creekFloor(344.1, 9.47, bed(344.1, 9.47)) > 10.25)
+  assert.equal(bed(1449.75, -46.25), H(1449.75, -46.25))
+  assert.equal(network.inside(1449.75, -46.25), false)
+  assert.equal(bed(353, 5), H(353, 5))
+})
+
+test('stone tops agree with ray intersections in the pit and on the forested slope', () => {
+  const world = new THREE.Scene()
+  const field = graniteField(world, town, H, {}, {}, roadIndex(town.roads), [])
+  const ray = new THREE.Raycaster()
+  world.updateMatrixWorld()
+  assert.ok(town.cliffs.length >= 40)
+  for (const [x, z] of [
+    [240, -72],
+    [1176, 920],
+    [740, -1484],
+  ]) {
+    ray.set(new THREE.Vector3(x, 120, z), new THREE.Vector3(0, -1, 0))
+    const [hit] = ray.intersectObjects(world.children)
+    const top = field(x, z, H(x, z))
+    assert.ok(top > H(x, z) + 0.48)
+    assert.ok(Math.abs(hit.point.y - top) < 0.002)
+    assert.ok(field.near(x, z))
+  }
+
+  // Approach the sheer side of a real granite mesh from below.
+  const yaw = (3 * Math.PI) / 8
+  const s = { x: 240 + 4 * Math.sin(yaw), z: -72 + 4 * Math.cos(yaw), yaw }
+  const p = walker(town, s, true, (x, z) => field(x, z, H(x, z)), H)
+  p.step(1.1, 0, -1, false)
+  const below = p.surface(s.x, s.z)
+  p.jump()
+  p.step(0.64, 0, -1, false)
+  p.step(0.84, 0, 0, false)
+  assert.equal(s.jump, 0)
+  assert.ok(p.surface(s.x, s.z) > below + 1.2)
+
+  for (const [road] of town.roads)
+    for (let i = 1; i < road.length; i++) {
+      const [x, z] = road[i - 1],
+        [a, b] = road[i],
+        n = Math.ceil(Math.hypot(x - a, z - b) / 1.5)
+      for (let j = 0; j < n; j++) {
+        const u = x + ((a - x) * j) / n,
+          v = z + ((b - z) * j) / n,
+          h = H(u, v)
+        assert.equal(field(u, v, h), h)
+      }
+    }
+  assert.deepEqual(walker(town, {}, true).start(873, -2170, 0), { x: 873, z: -2170 })
+})
+
+import { bogLake, bogPlan, bogLevel, bogTrunks, southShelf, westShelf } from '../src/volkovskoye.js'
+
+test('Maloye Volkovskoye has an open pool, a walkable peat strip and separate water along the trees', () => {
+  const grid = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
+  const plan = bogPlan(town)
+  assert.equal(plan.water.length, 6)
+  plan.fit(grid)
+  const ground = sampler(grid)
+  const player = walker(town, {}, true, ground)
+  for (const [x, z] of [
+    [1570, -625],
+    [1504, -683],
+    [1639, -608],
+  ]) {
+    assert.ok(plan.shore(x, z) < -2)
+    assert.ok(ground(x, z) < bogLevel)
+    assert.ok(plan.opening(x, z))
+    assert.ok(player.start(x, z, 0).error)
+  }
+  for (const [x, z] of [
+    [1568, -550],
+    [1530, -630],
+    [1616, -613],
+  ]) {
+    assert.ok(plan.peat(x, z) && plan.shore(x, z) > 3)
+    assert.ok(ground(x, z) > bogLevel && ground(x, z) < bogLevel + 0.32)
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  }
+  const place = places.find((p) => p.id === 'volkovskoye')
+  assert.ok(place.render && place.aboutRu)
+  for (const [x, z] of [place.walk, southShelf, westShelf]) {
+    assert.ok(plan.rock(x, z))
+    assert.ok(ground(x, z) > bogLevel + 6)
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  }
+  for (const [x, z] of bogTrunks) assert.ok(player.start(x, z, 0).error)
+  for (const [x, z] of [[1325, -610], [1205, 426], ...town.route]) assert.equal(ground(x, z), H(x, z))
+})
+
+test('the filled pond is walkable and its two neighbours remain water', () => {
+  assert.equal(town.lakes.length, sourceTown.lakes.length - 1)
+  assert.equal(eastMap(town), town)
+  const withoutOldLake = eastMap({ ...sourceTown, lakes: town.lakes })
+  assert.equal(withoutOldLake.roads.length, sourceTown.roads.length + 1)
+  assert.equal(withoutOldLake.lakes, town.lakes)
+  assert.ok(sourceTown.lakes.some(([, ring]) => ring === town.infill))
+  const grid = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
+  eastGrade(grid, town)
+  const surface = sampler(grid)
+  const player = walker(town, {}, true, surface)
+  const place = places.find((p) => p.id === 'granite-field')
+  assert.deepEqual(place.walk, glade)
+  for (const [x, z] of [glade, [1617, 32], [1636, 62], [1654, 60], [1674, 62], [1696, 70], [1713, 76]]) {
+    assert.ok(basinDistance(town.infill, x, z) > 12)
+    assert.ok(surface(x, z) > H(x, z) + 0.4 && surface(x, z) < 14)
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  }
+  for (const [x, z] of [
+    [1704, 11],
+    [1724, -14],
+  ]) {
+    assert.ok(player.start(x, z, 0).error)
+    assert.equal(surface(x, z), H(x, z))
+  }
+  for (const [x, z] of [[1205, 426], [1585, -531], ...town.route]) assert.equal(surface(x, z), H(x, z))
+})
+
+test('the young pine stand occupies a separate dry hollow below a walkable ridge', () => {
+  const grid = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
+  eastGrade(grid, town)
+  const surface = sampler(grid)
+  const player = walker(town, {}, true, surface)
+  const place = places.find((p) => p.id === 'pine-basin')
+  const [x, z] = place.walk
+  assert.ok(pineDistance(x, z) > 4)
+  assert.ok(pineDistance(1834, 335) < 0)
+  assert.equal(basinDistance(town.infill, x, z), -32)
+  assert.equal(pineDistance(...glade), -32)
+  assert.ok(pineDistance(1800, 454) < 0)
+  assert.ok(surface(1686, 452) - surface(x, z) > 20)
+  assert.equal(surface(1686, 452), H(1686, 452))
+  assert.deepEqual(player.start(x, z, 0), { x, z })
+  const roads = { blocked: () => false }
+  for (let a = pineTrail[0][1]; a <= pineTrail.at(-1)[1]; a++) {
+    const b = trailX(a)
+    assert.ok(ridgeOpening(town, roads, b, a))
+    assert.deepEqual(player.start(b, a, 0), { x: b, z: a })
+    assert.ok(Math.abs(surface(b, a) - surface(trailX(a + 1), a + 1)) < 0.7)
+  }
+  for (let a = 438; a <= 466; a++) assert.ok(ridgeOpening(town, roads, 1793 - (466 - a) * 0.116, a))
+})
+
+test('the upper shelf has a view over young woodland without affecting the rest of the forest', () => {
+  const grid = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
+  eastGrade(grid, town)
+  const surface = sampler(grid)
+  const [u, v] = places.find((p) => p.id === 'church').pose
+  for (const [x, z] of [
+    [1560, 420],
+    [1569, 413],
+  ]) {
+    const eye = surface(x, z) + 1.68
+    for (let i = 10; i < 90; i++) {
+      const t = i / 100
+      const a = x + (u - x) * t,
+        b = z + (v - z) * t
+      const top = surface(a, b) + ridgeHeight(a, b, 18, surface)
+      assert.ok(top < eye + (42 - eye) * t, 'tree obscures the dome at ' + [a, b])
+    }
+  }
+  assert.equal(ridgeHeight(1450, 356, 18, surface), 18)
+  assert.equal(ridgeHeight(1740, 156, 18, surface), 18)
+})
+
+test('the church lookout is clear above the woods and the upper track joins a mapped road', () => {
+  const grid = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
+  eastGrade(grid, town)
+  const surface = sampler(grid)
+  const player = walker(town, {}, true, surface)
+  const spot = places.find((p) => p.id === 'church-ridge')
+  const church = places.find((p) => p.id === 'church')
+  const [x, z] = spot.walk
+  assert.deepEqual(spot.walk, ledge)
+  assert.deepEqual(player.start(x, z, 0), { x, z })
+  assert.ok(surface(x, z) > 38 && surface(x, z) < 41)
+  const [u, v] = church.pose
+  assert.ok(Math.hypot(x - u, z - v) > 350)
+  const bearing = 270 + (Math.atan2(z - v, x - u) * 180) / Math.PI
+  assert.ok(Math.abs(spot.heading - bearing) < 4)
+  for (let i = 0; i <= 1; i += 0.005)
+    assert.ok(surface(x + (u - x) * i, z + (v - z) * i) < surface(x, z) + 1.55)
+  for (const [a, b] of eastPines) assert.ok(player.start(a, b, 0).error)
+  const route = town.roads.filter(([line]) => woodlandRoad(line))
+  assert.equal(route.length, 4)
+  assert.ok(
+    sourceTown.roads.some(([line]) =>
+      line.some(([u, v]) => u === ridgeTrack[0][0] && v === ridgeTrack[0][1]),
+    ),
+  )
+  assert.equal(places.find((p) => p.id === 'church-track').walk, turnToRock)
+  assert.equal(Math.hypot(ledge[0] - turnToRock[0], ledge[1] - turnToRock[1]), 16)
+  for (const line of [ridgeTrack, [turnToRock, ledge]]) {
+    const path = journey(line)
+    for (let i = 0; i < path.length; i += 0.5) {
+      const [a, b] = path.at(i)
+      assert.deepEqual(player.start(a, b, 0), { x: a, z: b })
+      assert.ok(
+        Math.abs(surface(...path.at(Math.min(i + 0.5, path.length))) - surface(a, b)) <
+          (line === ridgeTrack ? 0.09 : 0.16),
+      )
+    }
+  }
+  const start = places.find((p) => p.id === 'church-track').walk
+  assert.ok(route.some(([line]) => line.some(([a, b]) => a === start[0] && b === start[1])))
+})
+
+import {
+  churchFloor,
+  churchPoint,
+  memorial,
+  porchStart,
+  treads,
+  stepRise,
+  porchLevel,
+} from '../src/churchPlan.js'
+test('the church columns and apse are solid and the six steps reach the doorway', () => {
+  const player = walker(town, {}, true)
+  for (const [u, w] of [[-11.05, 1.56], [-11.05, -1.56], [-8.56, 0], [11.98, 0.13], memorial]) {
+    const [x, z] = churchPoint(u, w)
+    assert.ok(player.start(x, z, 0).error)
+  }
+  for (let i = 0; i < treads; i++) {
+    const [x, z] = churchPoint(porchStart + 0.125 + i * 0.314, 0)
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+    assert.ok(Math.abs(churchFloor(x, z, H(x, z)) - 26.25 - stepRise * (i + 1)) < 0.001)
+  }
+  const [x, z] = churchPoint(-9.12, 0)
+  assert.deepEqual(player.start(x, z, 0), { x, z })
+  assert.ok(Math.abs(churchFloor(x, z, H(x, z)) - 26.25 - porchLevel) < 0.001)
+})
+
+import { beachClearing, containerPoint, parkingPost, shoreFringe, shoreOpening } from '../src/shoreAccess.js'
+import { highwayTrees } from '../src/kniPlan.js'
+import { cornerPoint, cornerBoundaries, cornerHuts, cornerCars } from '../src/crossroads.js'
+import { clump } from '../src/beachBank.js'
+
+test('the winter court opens between the posts and the net returns without trapping a walker', () => {
+  const [x, z] = town.beach.beachvolleyball[0]
+  const state = { x, z, yaw: 0, season: 3 }
+  const player = walker(town, state, true)
+  player.reset()
+  assert.deepEqual(player.start(x, z, 0), { x, z })
+  for (const s of [-1, 1]) {
+    const post = [x + s * 4.65 * Math.cos(-1.32), z + s * 4.65 * Math.sin(-1.32)]
+    assert.ok(player.start(...post, 0).error)
+  }
+  assert.ok(player.start(...clump, 0).error)
+  assert.ok(player.start(-808, -1511, 0).error)
+  state.season = 1
+  assert.ok(player.start(x, z, 0).error)
+  player.step(0.6, 1, 0, false)
+  assert.ok(state.x > x + 1)
+  player.step(1.1, -1, 0, false)
+  assert.ok(state.x > x)
+  state.season = 3
+  player.step(1.1, -1, 0, false)
+  assert.ok(state.x < x - 1)
+})
+
+test('the Priozerskoye corner has a clear four-way crossing and reachable drives on both sides', () => {
+  const roads = roadIndex(town.roads)
+  const player = walker(town, {}, true)
+  const clear = (x, z) => assert.deepEqual(player.start(x, z, 0), { x, z })
+  for (const [x, z, a, b] of cornerBoundaries) {
+    const n = Math.ceil(Math.hypot(a - x, b - z) * 4)
+    for (let i = 0; i <= n; i++) {
+      const px = x + (a - x) * i / n
+      const pz = z + (b - z) * i / n
+      assert.ok(!roads.blocked(px, pz, null, 0.54), [px, pz])
+      assert.ok(player.start(px, pz, 0).error)
+      assert.ok(!cornerHuts.some(([h]) => h.contains(px, pz, 0.12)))
+    }
+  }
+  for (const [h] of cornerHuts) {
+    assert.ok(player.start(h.x, h.z, 0).error)
+    for (const p of h.ring) assert.ok(!roads.blocked(...p, null, 0.5))
+    for (const [other] of cornerHuts) if (other !== h) assert.ok(!other.overlaps(h, 0.28))
+    for (const [x, z] of cornerCars) assert.ok(!h.contains(x, z, 1.5))
+  }
+  for (let u = -29; u <= 32; u += 0.25) {
+    for (const side of [-1, 0, 1]) clear(...cornerPoint(u, 1.2 - u * 0.014 + side * 1.46))
+  }
+  for (let d = -46; d < 40; d += 0.25) {
+    for (const side of [-1, 0, 1]) clear(...cornerPoint(side * 2.67 + Math.max(0, d * 0.021), d))
+  }
+  for (const d of [-35.4, 32.1])
+    for (let u = 3; u < 12; u += 0.25) clear(...cornerPoint(u, d))
+})
+
+test('the lake opening stays on the downhill side and the highway trees leave the junction clear', () => {
+  assert.ok(shoreOpening(-661, -1404))
+  assert.ok(!shoreOpening(-641, -1420))
+  assert.ok(shoreOpening(-764, -1272))
+  assert.ok(!shoreOpening(-805, -1518))
+  const roads = roadIndex(town.roads)
+  const player = walker(town, {}, true)
+  for (const [x, z] of highwayTrees) {
+    assert.ok(!roads.blocked(x, z, null, 0.95), [x, z])
+    assert.ok(player.start(x, z, 0).error, [x, z])
+  }
+  for (const [x, z] of [[-213.2, -335.5], [-189.3, -296.8], [-650, -1413.9]]) {
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  }
+})
+
+test('Okunovka keeps a continuous turnout, a sloping approach and both gate paths', () => {
+  const loop = town.roads.findIndex(([[[x, z]]]) => x === -814.8 && z === -1589.6)
+  const climb = town.roads.findIndex(([line]) => line.some(([x, z]) => x === -777.7 && z === -1543.5))
+  const { issues } = audit(town, H)
+  for (const id of [loop, climb]) {
+    const [, , , , edge, , rise, , bump] = issues.find(([k]) => k === id)
+    assert.ok(edge <= 0.17 && bump <= 0.06, [id, edge, bump])
+    assert.ok(id === climb ? rise >= 0.17 && rise <= 0.21 : rise <= 0.13, [id, rise])
+  }
+  const lane = journey(town.roads[loop][0])
+  for (let i = 0; i <= lane.length; i++) {
+    const p = lane.at(i)
+    assert.ok(beachClearing(...p), p)
+  }
+  assert.ok(Math.abs(H(-820, -1582) - H(-828, -1582)) < 0.55)
+  const player = walker(town, {}, true)
+  for (const p of [containerPoint(town.beach.waste_disposal[0]), parkingPost(town.beach.parking[0])])
+    assert.ok(player.start(...p, 0).error)
+  assert.ok(beachClearing(...town.beach.parking[0]))
+  assert.ok(beachClearing(...town.beach.entrance[3]))
+  for (const [x, z] of [town.beach.parking[0], town.beach.entrance[0], town.beach.entrance[3]]) {
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  }
+})
+
+test('both eastern gates connect to a descending path below the fence', () => {
+  const player = walker(town, {}, true)
+  for (const i of [1, 2]) {
+    const [x, z] = town.beach.entrance[i]
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  }
+  const path = journey(eastBeachWalk)
+  let y = H(...path.at(0))
+  for (let i = 0; i < path.length; i += 0.25) {
+    const [x, z] = path.at(i)
+    assert.ok(sandTrack(x, z) < 0.01 && shoreOpening(x, z))
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+    const next = H(x, z)
+    assert.ok(next - y < 0.025 && y - next < 0.15, [x, z, next - y])
+    y = next
+  }
+  assert.ok(H(...path.at(0)) - y > 7)
+})
+
+test('the wooded bank opposite Okunovka stays above water and clear of the road', () => {
+  const plants = { trees: [], shrubs: [] }
+  const roads = roadIndex(town.roads)
+  shoreFringe(town, H, roads, plants)
+  assert.ok(plants.trees.length > 100)
+  for (const [x, z] of plants.trees) {
+    assert.ok(H(x, z) > 43.63 && !roads.blocked(x, z, null, 2.2))
+    assert.ok(z > -1483 && z < -1207)
+  }
+})
+
+import { site } from '../src/allotmentPlan.js'
+import {
+  novBuildings,
+  novSheds,
+  workshopRows,
+  yardFences,
+  yardGrade,
+  yardLane,
+  yardTracks,
+} from '../src/novYards.js'
+import { workshops } from '../src/garages.js'
+
+test('Novostroyek outbuildings leave all three lanes and the smaller access tracks clear', () => {
+  assert.equal(novSheds.filter((s) => s.mapped).length, 41)
+  assert.equal(novBuildings.length, 111)
+  const lanes = town.roads.filter(([line]) => yardLane(line))
+  assert.equal(lanes.length, 3)
+  const network = [...town.roads, ...yardTracks],
+    roads = roadIndex(network)
+  const player = walker(town, {}, true)
+  const fences = yardFences(town)
+  assert.ok(fences.length > 25)
+  for (const [i, r] of novBuildings.entries()) {
+    assert.ok(player.start(r.x, r.z, 0).error)
+    for (const other of novBuildings.slice(i + 1)) assert.ok(!r.overlaps(other, 0.8))
+    for (const fence of fences) assert.ok(!r.overlaps(fence, 0.8))
+    for (const [line, width] of network)
+      for (let j = 1; j < line.length; j++) {
+        const [x, z] = line[j - 1],
+          [a, b] = line[j]
+        const len = Math.hypot(a - x, b - z)
+        if (Math.hypot(x - r.x, z - r.z) > len + 30) continue
+        const strip = site((x + a) / 2, (z + b) / 2, len + width, width, Math.atan2(b - z, a - x))
+        assert.ok(!r.overlaps(strip, 0.75), [r.x, r.z, x, z])
+      }
+  }
+  for (const f of fences) {
+    assert.ok(player.start(f.x, f.z, 0).error)
+    for (let u = -f.w / 2; u <= f.w / 2; u += 0.14) assert.ok(!roads.blocked(...f.point(u, 0), null, 1.2))
+  }
+  for (const [line, w] of [...lanes, ...yardTracks])
+    for (let j = 1; j < line.length; j++) {
+      const [x, z] = line[j - 1],
+        dx = line[j][0] - x,
+        dz = line[j][1] - z
+      const len = Math.hypot(dx, dz)
+      for (let a = 0; a <= len; a += 0.5)
+        for (const v of [-0.4 * w, 0, 0.4 * w]) {
+          const X = x + (dx * a - dz * v) / len,
+            Z = z + (dz * a + dx * v) / len
+          assert.deepEqual(player.start(X, Z, 0), { x: X, z: Z })
+        }
+    }
+})
+
+test('every reconstructed garage has an unobstructed apron and meets the terrain at its outer edge', () => {
+  const grid = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
+  eastGrade(grid, town)
+  const H = sampler(grid)
+  const roads = roadIndex([...town.roads, ...yardTracks])
+  const before = grid.slice()
+  yardGrade(grid, H, roads)
+  for (let i = 0; i < grid.length; i++)
+    if (grid[i] !== before[i]) {
+      const x = (i % 1401) * 4 - 2800,
+        z = Math.floor(i / 1401) * 4 - 2800
+      assert.ok(!roads.blocked(x, z, null, 0.46))
+      assert.ok(x > 1200 && x < 1464 && z > 6 && z < 390)
+    }
+  const garages = workshops(H)
+  assert.equal(garages.length, workshopRows.length)
+  assert.equal(
+    garages.reduce((n, row) => n + row.doors.length, 0),
+    25,
+  )
+  const player = walker(town, {}, true, H)
+  for (const { at, uv, doors } of garages)
+    for (const { height, u, width, length, y } of doors) {
+      assert.ok(width >= 2.75)
+      for (const t of [-1.19, 0, 1.19]) {
+        const base = H(...at(u + t, 0))
+        assert.ok(Math.abs(height(t, 0, base) - y) < 0.07)
+        for (let v = 0.5; v <= length; v += 0.2) {
+          const [x, z] = at(u + t, v)
+          assert.deepEqual(player.start(x, z, 0), { x, z })
+          const [U, V] = uv(x, z)
+          assert.ok(Math.abs(U - u - t) < 1e-6 && Math.abs(V - v) < 1e-6)
+        }
+        const level = H(...at(u + t, length))
+        assert.equal(height(t, length, level), level)
+      }
+    }
+})
+
+import { courtPoint, fountain, fountainCars, pots as courtPots, pastFountain } from '../src/fountainPlan.js'
+import { cutThroughs, hatch, spans } from '../src/pioneerGreen.js'
+
+test('the fountain, all five bowls and the parked cars are solid and leave the drives open', () => {
+  const player = walker(town, {}, true, H)
+  for (const [x, z] of [
+    fountain,
+    ...courtPots.map((p) => courtPoint(...p)),
+    ...fountainCars,
+    hatch,
+    ...spans,
+  ])
+    assert.ok(player.start(x, z, 0).error, [x, z])
+  for (const side of [-1, 1]) {
+    for (let v = -12.7; v <= 15.5; v += 0.21) {
+      const [x, z] = courtPoint(3.8 * side, v)
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+    }
+  }
+  const paths = roadIndex([...town.roads, ...cutThroughs.map((line) => [line, 1.19])])
+  for (const [x, z] of [...spans, hatch, ...courtPots.map((p) => courtPoint(...p))])
+    assert.ok(!paths.blocked(x, z, null, 0.58), [x, z])
+  for (const [x, z, a] of fountainCars)
+    for (let u = -2.18; u < 2.21; u += 0.21)
+      for (const d of [-0.86, 0.86])
+        assert.ok(
+          !paths.blocked(
+            x + Math.cos(a) * u - Math.sin(a) * d,
+            z + Math.sin(a) * u + Math.cos(a) * d,
+            null,
+            0.16,
+          ),
+          [x, z],
+        )
+})
+
+test('the path between the planter and the pool is connected at both ends, clear all the way uphill', () => {
+  const [line] = town.roads.find(([[[x, z]]]) => x === 1276.3 && z === -142.4)
+  assert.equal(line.length, 6)
+  assert.deepEqual(line.at(-1), [1256.8, -172.2])
+  const route = [line, 1.35, true, '', false, null]
+  assert.equal(pastFountain(route), route)
+  const player = walker(town, {}, true, H)
+  for (const path of [line, ...cutThroughs]) {
+    for (let i = 1; i < path.length; i++) {
+      const [a, b] = path[i - 1],
+        [c, d] = path[i]
+      for (let j = 0; j <= 60; j++) {
+        const x = a + ((c - a) * j) / 60,
+          z = b + ((d - b) * j) / 60
+        assert.deepEqual(player.start(x, z, 0), { x, z })
+      }
+    }
+  }
+})
+
+test('Pyaterochka doors block a run, slide clear, protect both tracks and reopen from the shop', () => {
+  const [x, z] = market.point(axis, 5.1)
+  const s = { x, z, mode: 'walk', yaw: -market.a }
+  const player = walker(town, s, false)
+  assert.equal(doorAction(s), 'open')
+  player.jump()
+  player.step(1.5, 0, -1, true)
+  assert.ok(shopCoords(s.x, s.z)[1] < doorPlanes[0])
+  assert.ok(useDoor(s))
+  slideDoor(s, 0.05, false)
+  assert.ok(s.doorSlide > 0 && s.doorSlide < 1)
+  player.step(0.1, 0, -1, true)
+  assert.ok(shopCoords(s.x, s.z)[1] < doorPlanes[0])
+  slideDoor(s, 0.7, false)
+  assert.equal(s.doorSlide, 1)
+  player.reset()
+  player.step(1.31, 0, -1, false)
+  assert.ok(inShop(s.x, s.z))
+  assert.equal(doorAction(s), undefined)
+  s.yaw += Math.PI
+  assert.equal(doorAction(s), 'close')
+  useDoor(s)
+  slideDoor(s, 0.1, true)
+  assert.equal(s.doorSlide, 0)
+  player.step(0.6, 0, -1, false)
+  assert.ok(inShop(s.x, s.z))
+  assert.ok(useDoor(s))
+  slideDoor(s, 0.7, true)
+  player.step(1.36, 0, -1, false)
+  assert.ok(shopCoords(s.x, s.z)[1] < -4.2)
+  for (const d of doorPlanes) {
+    ;[s.x, s.z] = market.point(axis, -d)
+    s.doorOpen = false
+    slideDoor(s, 0.05, false)
+    assert.ok(s.doorOpen)
+    assert.equal(useDoor(s), false)
+  }
+  s.mode = 'aerial'
+  assert.equal(useDoor(s), false)
+})
+
+test('Retail fixtures have solid footprints with through routes along both sides of each row', () => {
+  const player = walker(town, { doorSlide: 1, doorOpen: true }, true)
+  function clear(u, d) {
+    const [x, z] = market.point(u, -d)
+    assert.deepEqual(player.start(x, z, 0), { x, z }, [u, d].join(','))
+  }
+  for (const f of fixtures) assert.ok(player.start(...market.point(f.x, -f.d), 0).error, f.kind)
+  for (const u of [
+    0.83,
+    5.62,
+    ...Array.from({ length: 6 }, (_, i) => (shelfX(i) + shelfX(i + 1)) / 2),
+    22.71,
+  ])
+    for (let j = 0; j <= 99; j++) clear(u, 5.13 + j * 0.1)
+  for (let k = 0; k < 205; k++) {
+    clear(2.22 + k * 0.1, 4.55)
+    clear(2.22 + k * 0.1, 14.88)
+  }
+  for (let j = 0; j < 90; j++) clear(axis, -5.1 + 0.1 * j)
+  for (let j = 0; j <= 48; j++) {
+    const u = 0.83 + j * 0.1
+    for (const d of tillRows) clear(u, d - 1)
+    if (u >= axis && u <= 4.95) clear(u, 3.1)
+  }
+  for (let j = 0; j < 18; j++) clear(4.7, 3 + j * 0.1)
+  for (let j = 0; j < 9; j++) clear(0.83 + j * 0.1, 4.07)
+  assert.ok(player.start(...market.point(27, -5), 0).error)
+})
+
+test('the three tills cross the left side and the gate clears the marked entrance in both directions', () => {
+  const tills = fixtures.filter((f) => f.kind === 'checkout')
+  assert.equal(tills.length, 3)
+  for (const [i, f] of tills.entries()) {
+    assert.ok(f.width > 3 * f.depth)
+    assert.ok(Math.abs(f.x - 2.85) < 0.31)
+    assert.ok(Math.abs(f.d - [5.5, 8, 13.3][i]) < 0.69)
+  }
+  const opening = (u, d) => gateOpening(...market.point(u, -d))
+  assert.equal(opening(axis, 0.62), 0)
+  assert.equal(opening(6, 3.1), 0)
+  assert.equal(opening(0, 12), 0)
+  assert.ok(opening(2.25, 3.1) > 0.2 && opening(2.25, 3.1) < 0.8)
+  for (const u of [gate.x - 0.34, gate.x, gate.x + 0.4, gate.x + 1.15]) assert.equal(opening(u, 3.1), 1)
+  const player = walker(town, { doorSlide: 1, doorOpen: true }, true)
+  for (const d of [gate.near, gate.far]) assert.ok(player.start(...market.point(gate.x, -d), 0).error)
+})
+
+import { shedDoor } from '../src/yardDoors.js'
+import { yardRoofs } from '../src/yardRoofs.js'
+
+test('shed fronts use plain metal leaves or vertical boards with chipped lower ends', () => {
+  for (const width of [0.982, 1.97, 2.87]) {
+    for (const timber of [true, false]) {
+      const panels = []
+      const face = (points, colour, uv, indices = [0, 1, 2, 0, 2, 3]) => {
+        assert.equal(uv.length, 2 * points.length)
+        assert.ok(points.flat().every(Number.isFinite))
+        assert.ok(indices.every((index) => index >= 0 && index < points.length))
+        assert.ok(points.every(([x]) => Math.abs(x) <= width * 0.5))
+        const [bl, br, tr, tl] = timber ? [points[0], ...points.slice(2)] : points
+        assert.equal(bl[0], tl[0])
+        assert.equal(br[0], tr[0])
+        assert.ok(tl[1] > 1.8 && bl[1] < 0.2)
+        panels.push(points)
+      }
+      // Only axis-aligned hardware and frames. No exposed diagonal braces.
+      const frame = { local: (...coords) => coords, box: (...args) => assert.equal(args.length, 7) }
+      const batch = timber ? { boards: { face } } : { metal: { face } }
+      shedDoor(frame, batch, width, 1.95, 0x75543a, 12, timber)
+      if (timber) {
+        assert.ok(panels.length >= 6)
+        assert.ok(panels.some(([a, b]) => b[1] - a[1] > 0.1))
+      } else assert.equal(panels.length, width < 1.55 ? 1 : 2)
+    }
+  }
+})
+
+test('corrugated sheets meet at troughs and face up on both slopes of a shed roof', () => {
+  const scene = new THREE.Scene()
+  const roofs = yardRoofs()
+  const v = (x, y, z) => new THREE.Vector3(x, y, z)
+  for (const side of [1, -1]) roofs.cover(v(0, 3, 0), v(3, 3, 0), v(0, 2, 2 * side), 0x898780)
+  roofs.finish(scene, { concrete_wall_004: new THREE.Texture() }, { value: new THREE.Vector3() })
+  const [roof] = scene.children
+  assert.equal(roof.count, 6)
+  const { position } = roof.geometry.attributes
+  for (let i = 0; i <= 96; i += 8) {
+    assert.ok(Math.abs(position.getY(i) - (i % 16 === 0 ? 0 : 0.042)) < 1e-6)
+  }
+  const matrix = new THREE.Matrix4()
+  for (let index = 0; index < roof.count; index++) {
+    roof.getMatrixAt(index, matrix)
+    assert.ok(matrix.determinant() > 0)
+    assert.ok(matrix.elements[5] > 0)
+    const start = v(0, 0, 0).applyMatrix4(matrix)
+    const end = v(1, 0, 1).applyMatrix4(matrix)
+    assert.equal(start.y, 3)
+    assert.equal(end.y, 2)
+    assert.equal(Math.abs(end.z), 2)
+    assert.equal(Math.abs(end.x - start.x), 1)
+  }
+})
+
+import { eastStore, storeFronts, yardPoles, yieldPost } from '../src/eastStores.js'
+
+test('Novostroyek fork has open approaches to each storage bay and solid poles', () => {
+  const player = walker(town, {}, true, H)
+  const rows = town.buildings.filter(([id]) => eastStore(id))
+  assert.equal(rows.length, 9)
+  for (const [id, ring] of rows) {
+    for (const { x, z, angle, width, count } of storeFronts(id, ring)) {
+      const c = Math.cos(angle)
+      const s = Math.sin(angle)
+      for (let j = 0; j < count; j++) {
+        const u = (width * (j + 0.5)) / count
+        for (const v of [0.85, 1.5, 2.15]) {
+          const X = x + c * u - s * v
+          const Z = z + s * u + c * v
+          assert.deepEqual(player.start(X, Z, 0), { x: X, z: Z }, id + ' bay ' + (j + 1))
+        }
+      }
+    }
+  }
+  for (const p of [...yardPoles, yieldPost]) assert.ok(player.start(...p, 0).error)
+})
+
+function roofScene({ height = 3, slope = 0, z = 0.55, yaw = 0, floor = () => 0, lakes = [], canopy = false } = {}) {
+  const s = { x: 0, z, yaw, season: 0 }
+  const p = [[-3, 0], [3, 0], [3, -6], [-3, -6]]
+  const roof = roofField(floor)
+  roof.face(p.map(([x, z]) => [x, height - z * slope, z]), undefined, !canopy)
+  const w = walker({ buildings: canopy ? [] : [[11, p]], lakes }, s, true, floor, floor, [], roof)
+  const feet = () => w.surface(s.x, s.z) + s.jump
+  return { s, w, feet, roof }
+}
+
+test('jump facing a roof, catch it with both hands and stand on its slope without a camera snap', () => {
+  const { s, w, feet } = roofScene({ height: 3.55, slope: 0.32 })
+  assert.ok(w.start(0, -1).offset)
+  w.jump()
+  let last = feet(), caught = false, contacts = 0
+  for (let i = 0; i < 145; i++) {
+    w.step(1 / 120, 0, 0, false, () => contacts++)
+    if (w.climbing && !caught) {
+      caught = true
+      s.yaw = 0.83
+      w.jump()
+    }
+    assert.ok(Math.abs(feet() - last) < 0.08)
+    last = feet()
+  }
+  assert.equal(caught, true)
+  assert.equal(s.yaw, 0.83)
+  assert.equal(contacts, 1)
+  assert.equal(w.onRoof, true)
+  assert.ok(s.z < -0.45 && s.z > -0.6)
+  s.yaw = 0
+  w.step(0.55, 0, -1, false)
+  assert.ok(Math.abs(feet() - (3.55 - s.z * 0.32)) < 0.0001)
+  const takeoff = feet()
+  w.jump()
+  w.step(0.4, 0, 0, false)
+  assert.ok(Math.abs(feet() - takeoff - 1.48) < 0.001 && !w.onRoof)
+  w.step(0.6, 0, 0, false)
+  assert.ok(w.onRoof)
+  w.step(1, 0, 1, false)
+  assert.ok(!w.onRoof && s.z > 0 && feet() > 0)
+  w.step(1, 0, 1, false)
+  assert.equal(feet(), 0)
+  assert.ok(s.z > 3)
+})
+
+test('run into a garage, jump from the wall and walk across, including in winter', () => {
+  for (const fps of [24, 60, 120]) {
+    const { s, w } = roofScene({ height: 2.62, z: 2.5 })
+    s.season = 3
+    w.step(1, 0, -1, true)
+    assert.ok(s.z >= 0.42 && !w.onRoof)
+    w.jump()
+    for (let i = 0; i < fps; i++) w.step(1 / fps, 0, -1, true)
+    assert.ok(w.onRoof && s.z < -1)
+    w.reset()
+    assert.ok(!w.onRoof && !w.climbing)
+  }
+})
+
+test('hands cannot reach a high or distant roof, a roof behind the player, or across water', () => {
+  for (const options of [{ height: 3.8 }, { z: 0.94 }, { yaw: Math.PI },
+    { lakes: [[12, [[-2, 0.1], [2, 0.1], [2, 0.25], [-2, 0.25]], []]] }]) {
+    const { w, feet, s } = roofScene(options)
+    w.jump()
+    w.step(1.4, 0, 0, false)
+    assert.equal(feet(), 0)
+    assert.ok(!w.climbing && !w.onRoof && s.z > 0)
+  }
+})
+
+test('land directly from high ground and from a low roof onto another without a pull-up', () => {
+  const { w, s, roof, feet } = roofScene({ height: 3, floor: (_, z) => z > 0.2 ? 2.2 : 0 })
+  w.jump()
+  w.step(0.24, 0, 0, false)
+  w.step(0.65, 0, -1, false)
+  assert.ok(!w.climbing && w.onRoof && s.z < -1)
+  assert.equal(feet(), 3)
+  roof.face([[3.6, 2.6, 0], [7, 2.6, 0], [7, 2.6, -6], [3.6, 2.6, -6]])
+  w.step(0.51, 1, 0, false)
+  w.jump()
+  w.step(0.95, 1, 0, false)
+  assert.ok(w.onRoof && s.x > 4)
+  assert.equal(feet(), 2.6)
+})
+
+test('a low canopy requires crouching and defers standing until clear of the edge', () => {
+  const { w, s, feet } = roofScene({ height: 1.6, canopy: true })
+  w.step(0.5, 0, -1, false)
+  assert.ok(s.z >= 0)
+  w.step(0.6, 0, -1, false, undefined, true)
+  assert.ok(s.z < -0.8)
+  w.step(0.4, 0, 0, false)
+  assert.equal(eyeHeight(s), 1.1)
+  w.jump()
+  w.step(0.15, 0, 0, false)
+  assert.ok(feet() + eyeHeight(s) < 1.6)
+  w.step(0.8, 0, 0, false)
+  assert.equal(feet(), 0)
+  w.step(1, 0, 1, false)
+  assert.ok(s.z > 0)
+  assert.equal(eyeHeight(s), 1.77)
+})
+
+test('a canopy has head clearance underneath, blocks jumping through, and can be climbed from outside', () => {
+  const { w, s, feet } = roofScene({ canopy: true, height: 2.7, z: 1.2 })
+  w.step(0.85, 0, -1, false)
+  assert.ok(s.z < -1 && feet() === 0)
+  w.jump()
+  w.step(0.29, 0, 0, false)
+  assert.ok(feet() <= 0.84 && !w.climbing)
+  w.step(1, 0, 0, false)
+  assert.equal(feet(), 0)
+  const outside = roofScene({ canopy: true, height: 2.7 })
+  outside.w.jump()
+  outside.w.step(1, 0, 0, false)
+  assert.equal(outside.w.onRoof, true)
+})
+
+
+test('a second pull-up uses the roof underfoot as its takeoff point and cannot be triggered by falling', () => {
+  const { w, roof, feet, s } = roofScene({ height: 2.55 })
+  roof.face([[-3, 5.82, -1.1], [3, 5.82, -1.1], [3, 5.82, -6], [-3, 5.82, -6]])
+  w.jump()
+  w.step(1, 0, 0, false)
+  assert.equal(feet(), 2.55)
+  w.jump()
+  w.step(1.2, 0, 0, false)
+  assert.equal(feet(), 5.82)
+  assert.ok(w.onRoof)
+  w.step(0.29, 0, 1, false)
+  w.step(1, 0, 0, false)
+  assert.ok(s.z > -1.1 && s.z < 0)
+  assert.equal(feet(), 2.55)
+  w.jump()
+  w.step(0.48, 0, 0, false)
+  assert.ok(w.climbing)
+  w.reset()
+  s.z = 2
+  w.step(1, 0, 0, false)
+  assert.ok(!w.climbing && !w.onRoof && s.z === 2 && feet() === 0)
+})
+
+test('a jump cannot carry the player through a thin wall or onto a narrow projecting sliver', () => {
+  const roof = roofField(() => 0)
+  const s = { x: 0, z: 0.7, yaw: 0 }
+  const barrier = [[-3, 0.2], [3, 0.2], [3, 0.1], [-3, 0.1]]
+  roof.face([[-3, 3, 0], [3, 3, 0], [3, 3, -2], [-3, 3, -2]])
+  const w = walker({ buildings: [[11, barrier]], lakes: [] }, s, true, () => 0, undefined, [], roof)
+  w.jump()
+  w.step(1.2, 0, -1, false)
+  assert.ok(!w.onRoof && s.z > 0.61)
+  const ledge = roofScene({ height: 10, z: 1.8 })
+  ledge.roof.face([[-3, 3, 1.3], [3, 3, 1.3], [3, 3, 1.1], [-3, 3, 1.1]])
+  ledge.w.jump()
+  ledge.w.step(1.2, 0, 0, false)
+  assert.equal(ledge.feet(), 0)
+})
+
+
+test('a close running jump catches a projecting eave before the head slips underneath', () => {
+  for (const z of [0.05, 0.25, 0.5, 0.75, 1.5]) {
+    const { w } = roofScene({ height: 3, z, canopy: true })
+    w.jump()
+    w.step(0.47, 0, -1, true)
+    assert.equal(w.climbing, true)
+    w.step(0.64, 0, 0, false)
+    assert.equal(w.onRoof, true)
+  }
+})
+
+
+test('each Pyaterochka product has distinct print artwork, a ticket and a place on a shelf', () => {
+  const { slots } = groceryPrint(() => null)
+  const catalogue = Object.values(range).flatMap(items => Object.keys(items))
+  assert.equal(slots.size, catalogue.length)
+  const used = new Set(Object.values(displays).flatMap(levels => levels.flatMap(([, , list]) => list.split(' '))))
+  assert.deepEqual(used, new Set(catalogue))
+  assert.equal(used.size, 56)
+  const occupied = new Set()
+  for (const { x, y, wrap, ticket } of slots.values()) {
+    assert.ok(x < 1800 || y < 1680, 'last slot reserved for the side print')
+    for (const [u, v, w, h] of [wrap, ticket]) {
+      assert.ok(u > 0 && v > 0 && u + w < 1 && v + h < 2016 / 2048)
+      assert.ok(!occupied.has(u + ',' + v))
+      occupied.add(u + ',' + v)
+    }
+    assert.ok(wrap[1] + wrap[3] < ticket[1])
+  }
+})
+
+test('Pyaterochka packages face the aisle, stay inside the rack and share instanced meshes', () => {
+  const group = new THREE.Group()
+  const tickets = []
+  const parts = {
+    box() {}, cylinder() {}, panel() {},
+    label(map, x, y, d, w, h, nx, nd, uv) { tickets.push(uv) },
+  }
+  const shelves = groceryShelves(group, () => new THREE.Texture(), parts)
+  const length = 7.44 - 0.106
+  for (const [i, type] of ['juice', 'beer', 'sweet', 'snack'].entries())
+    shelves.fill(type, i * 2, 0, i ? -1 : 1, 0, length * [1, 2/3, 1, 1/2][i], 0.48)
+  shelves.finish()
+  assert.ok(group.children.length <= 10)
+  assert.ok(tickets.length > 100)
+  const { slots } = groceryPrint(() => null)
+  const seen = new Set()
+  const matrix = new THREE.Matrix4()
+  for (const mesh of group.children) {
+    assert.ok(mesh.isInstancedMesh)
+    const uv = mesh.geometry.getAttribute('printRect')
+    assert.equal(uv.count, mesh.count)
+    const box = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position)
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix)
+      const world = box.clone().applyMatrix4(matrix)
+      const rack = 2 * Math.round(matrix.elements[12] / 2)
+      assert.ok(world.min.x >= rack - 0.51 && world.max.x <= rack + 0.51, mesh.name)
+      assert.ok(world.min.y > 0.47 && world.max.y < 2.22)
+      assert.ok(world.min.z > -length / 2 - 0.03 && world.max.z < length / 2 + 0.03)
+      seen.add(uv.getX(i) + ',' + uv.getY(i))
+    }
+  }
+  for (const [name, { wrap }] of slots) assert.ok(seen.has(wrap[0] + ',' + wrap[1]), name)
+})
+
+
+import { periods, skies, readConditions, shareConditions } from '../src/conditions.js'
+import { atmosphere, lightScene } from '../src/atmosphere.js'
+import { Color as SkyColor, Vector3 as SkyPosition } from 'three'
+
+test('Walk links round-trip the weather and time independently of the season', () => {
+  const params = new URLSearchParams('season=winter&weather=rain&time=midnight')
+  assert.deepEqual(readConditions(params), { weather: 'rain', timeOfDay: 'daytime' })
+  for (const weather of skies) for (const timeOfDay of periods) {
+    const choice = { weather, timeOfDay }
+    shareConditions(params, choice)
+    assert.deepEqual(readConditions(params), choice)
+    assert.equal(params.get('season'), 'winter')
+    assert.equal(params.has('weather'), false)
+  }
+  shareConditions(params, readConditions(new URLSearchParams('sky=bad&time=invalid')))
+  assert.equal(params.toString(), 'season=winter')
+  assert.equal(readConditions(new URLSearchParams('sky=overcast')).weather, 'overcast')
+})
+
+test('morning and evening reverse the sun direction, mist clears above town and the shop stays dry', () => {
+  const uniforms = atmosphere()
+  const scene = { fog: { color: new SkyColor() } }
+  const sun = { color: new SkyColor() }, ambient = { color: new SkyColor() }
+  const camera = { position: new SkyPosition(0, 1.77, 0) }
+  const cloudy = {}
+  const show = (weather, timeOfDay = 'daytime', view = {}) =>
+    lightScene(uniforms, scene, sun, ambient, cloudy, { weather, timeOfDay, ...view }, camera, () => 0)
+  show('clear', 'morning')
+  assert.ok(uniforms.sunRay.value.x > 0.9)
+  show('clear', 'evening')
+  assert.ok(uniforms.sunRay.value.x < -0.9)
+  show('rain', 'night')
+  assert.equal(uniforms.air.value.z, 1)
+  assert.equal(uniforms.air.value.w, 1)
+  assert.equal(cloudy.value, 1)
+  show('mist')
+  const near = uniforms.air.value.x
+  assert.ok(near > 0.01)
+  for (const r of [75, 230, 715, 882, 2100]) {
+    show('mist', 'evening', { mode: 'aerial', r })
+    const depth = uniforms.air.value.x * r
+    assert.ok(Math.exp(-depth * (0.35 + depth)) > 0.6, 'town visible at orbit focus')
+  }
+  camera.position.y = 500
+  show('mist')
+  assert.ok(uniforms.air.value.x < near / 5)
+  const [x,z] = market.point(axis, -4)
+  assert.ok(inShop(x,z))
+  camera.position.set(x,1.77,z)
+  assert.equal(show('snow'), true)
+  assert.equal(uniforms.air.value.x, 0)
+  camera.position.y = 8
+  assert.equal(show('snow'), false)
+  show('clear')
+  assert.equal(cloudy.value, 0)
+  assert.equal(uniforms.air.value.length(), 0)
+  assert.equal(sun.intensity, 2.72)
+  assert.equal(ambient.intensity, 1.38)
+})
+
+test('night quiets birds, rain is outdoors, and winter alone controls snow contacts', () => {
+  const mix = natureMap(town)
+  const state = { x: 274, z: -102, yaw: 0, season: 1, weather: 'rain', timeOfDay: 'daytime' }
+  const wet = mix(state)
+  assert.ok(wet.rain > 0 && wet.birds > 0)
+  assert.equal(mix({ ...state, timeOfDay: 'night' }).birds, 0)
+  const flakes = mix({ ...state, weather: 'snow' })
+  assert.equal(flakes.snow, 0)
+  assert.equal(flakes.rain, 0)
+  assert.ok(flakes.birds > wet.birds)
+  assert.equal(mix({ ...state, season: 3 }).snow, 1)
+  const [x,z] = market.point(axis, -4)
+  assert.equal(mix({ ...state, x, z }).rain, 0)
+})
+
+
+import { Scene as TestSkyScene } from 'three'
+import { streetLighting } from '../src/streetLighting.js'
+
+test('lane, school and bus stop lamps share the positions used for pavement lighting', () => {
+  const scene = new TestSkyScene()
+  const climate = atmosphere()
+  const lamps = streetLighting(scene, () => 10, climate)
+  assert.equal(lamps.parent, scene)
+  const bulbs = lamps.geometry.getAttribute('position')
+  assert.equal(bulbs.count, 9)
+  assert.equal(climate.streetBulbs.value.length, bulbs.count)
+  assert.ok(climate.streetBulbs.value.some(p => Math.abs(p.x-1595.1)<.05 && Math.abs(p.z+48.82)<.05))
+  climate.streetBulbs.value.forEach((p,i) => {
+    assert.ok(Math.hypot(p.x-bulbs.getX(i),p.y-bulbs.getY(i),p.z-bulbs.getZ(i)) < .001)
+  })
+  assert.ok(climate.streetBulbs.value.every((p) => p.y > 17 && p.y < 19))
+})
+
+import {
+  counters,
+  tentPosts,
+  fairDrive,
+  shopFront,
+  onFairPaving,
+  entranceSteps,
+  pavingHeight,
+} from '../src/fairPlan.js'
+
+test('market stalls leave room for the access drive and a passage between every pair of tables', () => {
+  const { level } = approaches(town, H)
+  const player = walker(town, {}, true, level)
+  const clear = (x, z) => assert.deepEqual(player.start(x, z), { x, z }, 'obstruction at ' + [x, z])
+  clear(1286.97, -100.755)
+  clear(1291.5, -92.68)
+  const [line, w] = town.roads.find(([line]) => fairDrive(line))
+  for (let j = 1; j < line.length; j++) {
+    const [x, z] = line[j - 1],
+      dx = line[j][0] - x,
+      dz = line[j][1] - z,
+      d = Math.hypot(dx, dz)
+    for (let i = 0; i < d; i += 0.2)
+      for (const side of [-1, 0, 1]) {
+        const t = side * (w / 2 - 0.32)
+        clear(x + (dx * i - dz * t) / d, z + (dz * i + dx * t) / d)
+      }
+  }
+  for (const stall of counters) {
+    assert.ok(stall.ring.every(([x, z]) => onFairPaving(x, z)))
+    for (const [u, v] of [[0, 0], ...tentPosts(stall)]) {
+      const [x, z] = stall.point(u, v)
+      assert.notDeepEqual(player.start(x, z), { x, z })
+    }
+    clear(...stall.point(0, 1.12))
+  }
+  for (const x of [1294.28, 1298.58, 1302.44]) for (let z = -88; z < -81; z += 0.12) clear(x, z)
+  for (let x = 1290; x < 1310; x += 0.15) clear(x, -81.88)
+  for (const u of [2.45, 20.26]) {
+    for (let v = 0.52; v < 6.9; v += 0.15) clear(...shopFront.point(u, v))
+  }
+  for (const step of entranceSteps)
+    assert.equal(level(step.x, step.z), Math.max(step.top, H(step.x, step.z) + pavingHeight))
+})
+
+
+import { stopShelter, stopPole, stopPad, townSign, signLegs } from '../src/entrancePlan.js'
+import { blueBooth, press, arcade, seats as shopSeats, doorsAt } from '../src/retailPlan.js'
+import { pavilions, breadDoor } from '../src/fairPlan.js'
+
+test('Rovnoye has a clear platform, three signposts and a walkable opening to the bench', () => {
+  const { level } = approaches(town, H)
+  const player = walker(town, {}, true, level)
+  const blocked = (x, z) => assert.notDeepEqual(player.start(x, z), { x, z })
+  const clear = (x, z) => assert.deepEqual(player.start(x, z), { x, z })
+  blocked(stopPole.x, stopPole.z)
+  for (const u of signLegs) blocked(...townSign.point(u, 0))
+  for (const s of [-1, 1]) {
+    clear(...townSign.point(1.37 * s, 0))
+    blocked(...stopShelter.point(1.88 * s, 0))
+  }
+  blocked(...stopShelter.point(0, -0.31))
+  for (let v = 0.59; v < 3.54; v += 0.19) {
+    const [x, z] = stopShelter.point(0, v)
+    clear(x, z)
+    assert.ok(stopPad.contains(x, z))
+    assert.ok(Math.abs(localFloor(x, z, level(x, z)) - H(x, z) - 0.173) < 0.001)
+  }
+  for (let i = 0; i <= 40; i++) clear(1559.2 - i * 0.0125, -65.2 + i * 0.2225)
+})
+test('Yubileynaya 1 and the facing kiosks share shopfronts, clear paths and stepped entrances', () => {
+  const { level } = approaches(town, H)
+  const player = walker(town, {}, true, level)
+  for (const { x, z } of [...pavilions, press, blueBooth, breadDoor, ...shopSeats]) {
+    assert.notDeepEqual(player.start(x, z), { x, z })
+  }
+  const clear = (x, z) => assert.deepEqual(player.start(x, z), { x, z }, 'obstruction at ' + [x, z])
+  for (const u of doorsAt) {
+    for (let j = 0; j < 5; j++) {
+      const [x, z] = arcade.point(u, 1.432 + j * 0.344)
+      clear(x, z)
+      assert.ok(Math.abs(level(x, z) - (17.024 - 0.15 * j)) < 0.001)
+    }
+    for (let v = 3.45; v < 26; v += 0.13) clear(...arcade.point(u, v))
+  }
+  for (let u = 23.9; u < 44; u += 0.1) clear(...arcade.point(u, 15.37))
+  for (const f of pavilions) clear(...f.point(0, f.d / 2 + 1.53))
+})
+
+
+import { mast as radioTower, footings, blueStop, platform as outboundPad, platformLift,
+  radioHut, brickHouse, workshop, stacks, mastClearing } from '../src/mastPlan.js'
+
+test('The blue shelter has a raised platform, three solid walls and an open street side', () => {
+  const { level } = approaches(town, H)
+  const player = walker(town, {}, true, level)
+  for (const [u, v] of [[0, -.935], [-2.59, 0], [2.59, 0], [0, -.52]]) {
+    const [x, z] = blueStop.point(u, v)
+    assert.notDeepEqual(player.start(x, z), { x, z })
+  }
+  for (const u of [-1.85, 0, 1.85]) {
+    for (let v = .24; v < 4.5; v += .14) {
+      const [x, z] = blueStop.point(u, v)
+      assert.deepEqual(player.start(x, z), { x, z })
+      const rise = outboundPad.contains(x, z) ? platformLift : 0
+      assert.ok(Math.abs(localFloor(x, z, level(x, z)) - H(x, z) - rise) < .001)
+    }
+  }
+})
+
+test('The four mast piers block movement individually and the centre stays walkable', () => {
+  const { level } = approaches(town, H)
+  const player = walker(town, {}, true, level)
+  assert.equal(footings.length, 4)
+  for (const { x, z, ring } of [...footings, radioHut, brickHouse, workshop, ...stacks]) {
+    assert.notDeepEqual(player.start(x, z), { x, z })
+    for (const [a, b] of ring) assert.ok(mastClearing(a, b))
+  }
+  for (let i = -4; i < 4; i += .15) {
+    for (const [x, z] of [radioTower.point(0, i), radioTower.point(i, 0)]) {
+      assert.deepEqual(player.start(x, z), { x, z })
+    }
+  }
+})
+
+
+import { doorX, sill, rise, stair, sunAction, swingSunDoors, useSunDoor } from '../src/sunPlan.js'
+
+function solnishko() {
+  const [x, z] = shopPoint(doorX, 2.6)
+  const s = { mode: 'walk', x, z, yaw: -shopAngle, season: 3 }
+  const player = walker(town, s, true, (x, z) => courtFloor(x, z, H(x, z)))
+  const move = (right, forward) => {
+    const metres = Math.hypot(right, forward)
+    player.step(metres / 3.8, right / metres, -forward / metres, false)
+    player.step(0.55, 0, 0, false)
+  }
+  const here = () => {
+    const [u, w] = shopLocal(s.x, s.z)
+    return [u, -w, player.surface(s.x, s.z)]
+  }
+  const press = (action) => {
+    assert.equal(sunAction(s), action)
+    assert.ok(useSunDoor(s))
+    assert.ok(swingSunDoors(s, 0.63, false))
+  }
+  return { s, player, move, here, press }
+}
+
+test('Solnishko has a separate door, a clear threshold and a safe swing in either direction', () => {
+  const { s, move, here, press } = solnishko()
+  move(0, 3.5)
+  assert.ok(here()[1] < -0.325)
+  s.doorOpen = true
+  s.doorSlide = 1
+  press('open')
+  move(0, 0.65)
+  assert.equal(sunAction(s), undefined)
+  assert.equal(here()[2], sill)
+  move(0, 1.6)
+  s.yaw += Math.PI
+  press('close')
+  assert.equal(s.doorSlide, 1)
+  move(0, 2.45)
+  assert.ok(here()[1] > 0.325)
+  press('open')
+  assert.equal(s.sunOut, true)
+  move(0, 2.8)
+  assert.ok(here()[1] < -2.3)
+})
+
+test('Only the return flight reaches the upper room and walking downstairs restores the ground floor', () => {
+  const { s, move, here, press, player } = solnishko()
+  press('open')
+  move(0, 5)
+  const ground = here()
+  move(-1.3, 0)
+  move(0, 3)
+  assert.ok(here()[1] < stair.start && !s.sunUpper)
+  move(0, -0.8)
+  move(1.3, 0)
+  move(0, 2.8)
+  const midway = here()
+  assert.ok(midway[2] > sill + 0.5 && midway[2] < sill + rise / 2)
+  move(-1.25, 0)
+  assert.ok(here()[0] > stair.divider)
+  move(0.2, 0)
+  move(0, 7.45 - here()[1])
+  assert.equal(here()[2], sill + rise / 2)
+  move(8.63 - here()[0], 0)
+  assert.equal(s.sunUpper, true)
+  move(0, ground[1] - here()[1])
+  move(ground[0] - here()[0], 0)
+  assert.ok(Math.abs(here()[2] - ground[2] - rise) < 0.001)
+  assert.equal(sunAction(s), undefined)
+  player.jump()
+  player.step(0.32, 0, 0, false)
+  assert.ok(s.jump < 0.77)
+  player.step(1, 0, 0, false)
+  move(0, 3)
+  assert.ok(here()[1] < stair.start && s.sunUpper)
+  move(0, -0.77)
+  move(8.63 - here()[0], 0)
+  move(0, 7.45 - here()[1])
+  move(doorX - here()[0], 0)
+  move(0, -10)
+  assert.ok(!s.sunUpper && here()[1] < -2.4 && !s.jump)
+})
+
+test('The counter hatch opens from both sides. The freezer, clerk and glass case stay solid', () => {
+  const { s, move, here, press, player } = solnishko()
+  press('open')
+  move(0, 5)
+  const blocked = (u, d) => Boolean(player.start(...shopPoint(u, -d), 0).error)
+  assert.ok(blocked(4.27, 0.86) && blocked(4.96, 6.25) && blocked(2.85, 5.5))
+  assert.ok(blocked(6.65, 5.4))
+  move(-3.28, 0)
+  move(0, 1.56)
+  press('raise')
+  assert.ok(!blocked(6.65, 5.4))
+  move(0, 1.39)
+  assert.equal(sunAction(s), undefined)
+  move(0, 1.48)
+  s.yaw += Math.PI
+  press('lower')
+  assert.ok(blocked(6.65, 5.4))
+  press('raise')
+  move(0, 2.82)
+  assert.ok(here()[1] < 4.34)
+  assert.equal(s.sunSwing, 1)
+  const mix = natureMap(town)(s)
+  assert.equal(mix.snow + mix.birds + mix.wind, 0)
+})
+

@@ -1,0 +1,439 @@
+Kuznechnoe · Original project code
+https://github.com/skulitom/Kuznechnoe
+
+MIT License
+
+Copyright (c) 2026 skulitom
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Third-party software and asset credits
+
+three
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+lucide
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+@fontsource-variable/onest
+Copyright 2021 The Onest Project Authors (https://github.com/simpals/onest)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+Priozerskoye Shosse photographs by 3dfxVoodoo3, 14 July 2020, via DomoPhoto.
+House 1 (Vulkan) https://xn--d1aqfbaa1ao.xn--p1ai/photo/186300/
+House 11 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186277/
+House 14 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186278/
+House 16 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186279/
+House 17 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186281/
+House 18 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186280/
+
+Priozerskoye Shosse, the railway district and Sadovaya, same photographer and date.
+No. 4 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186301/
+No. 6 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186273/
+No. 6 courtyard https://xn--d1aqfbaa1ao.xn--p1ai/photo/186274/
+No. 5 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186272/
+No. 7 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186275/
+No. 9 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186276/
+Railway houses https://xn--d1aqfbaa1ao.xn--p1ai/photo/186317/
+Sadovaya 3 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186259/
+
+Station district and Gagarina. Photographs by 3dfxVoodoo3 via DomoPhoto, 14 July 2020.
+Privokzalnaya 8 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186286/
+Privokzalnaya 9 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186285/
+Privokzalnaya 7 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186284/
+Privokzalnaya 5 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186283/
+Privokzalnaya 1/51 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186282/
+Privokzalnaya 52 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186258/
+Novostroek 4 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186316/
+Gagarina 1 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186318/
+Gagarina 3 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186319/
+Gagarina 4 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186302/
+Gagarina 5 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186303/
+Gagarina 5A https://xn--d1aqfbaa1ao.xn--p1ai/photo/186304/
+Gagarina 6 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186305/
+Gagarina 7 garden https://xn--d1aqfbaa1ao.xn--p1ai/photo/186306/
+Gagarina 7 entrances https://xn--d1aqfbaa1ao.xn--p1ai/photo/186307/
+Yubileynaya 4 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186263/
+Gagarina 8 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186308/
+
+Yubileynaya Street. Photographs by 3dfxVoodoo3 via DomoPhoto, 14 July 2020.
+Yubileynaya 1 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186260/
+Yubileynaya 5 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186264/
+Yubileynaya 7 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186266/
+Yubileynaya 10 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186269/
+Yubileynaya 11 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186270/
+Yubileynaya 12 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186271/
+
+Molodyozhnaya and Ladozhskaya. Photographs by 3dfxVoodoo3 via DomoPhoto, 14 July 2020.
+Molodyozhnaya 3 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186310/
+Molodyozhnaya 5 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186311/
+Molodyozhnaya 7 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186312/
+Molodyozhnaya 6 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186313/
+Molodyozhnaya 8 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186314/
+Molodyozhnaya 9 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186315/
+Ladozhskaya 5 https://xn--d1aqfbaa1ao.xn--p1ai/photo/186309/
+
+The photographs and the adapted facade artwork are licensed under
+Creative Commons Attribution-ShareAlike 4.0 International.
+https://creativecommons.org/licenses/by-sa/4.0/
+The photos were cropped, combined into textures/brickwork.jpg and
+textures/courtwork.jpg, textures/endwall.jpg, textures/terraces.jpg, textures/schoolwork.jpg and textures/eastwork.jpg, perspective corrected and mapped onto reconstructed brickwork, balconies, signs, shop
+fronts, cabinet doors and window frames. Some elements were repeated or
+used at adjacent addresses to fill areas hidden by trees or other objects.
+The paint on residential entrance doors is sampled from photo 186259,
+recoloured and combined with reconstructed hinges, handles and trim.
+See src/westHomes.js, src/courts.js, src/masonry.js, src/eastHomes.js, src/terraceHomes.js, src/schoolHomes.js and tools/highway_materials.py in the source edition.
+
+Additional roof outlines for the garden lanes on the Okunovka road
+Microsoft Global ML Building Footprints, Russia tile 120121012, release 2026-11-12
+https://github.com/microsoft/GlobalMLBuildingFootprints
+Registered to nearby OpenStreetMap buildings, filtered and reduced to oriented rectangles.
+Distributed with the accompanying CDLA-Permissive-2.0.txt.
+
+Stonemason monument
+The sculpture is a 3D interpretation based on the two road approaches and the public-domain
+photograph by Пётр Иванов, https://commons.wikimedia.org/wiki/File:Кузнечное_Ровное.jpg
+The flags are customised. The monument and supermarket previews are renders.
+Пятёрочка is the store's trade name. The signs are drawn as part of the street reconstruction.
+textures/lemonade.jpg and textures/korochki.jpg are the two product pictures
+provided for this reconstruction. They wrap the Черноголовка bottles and
+Три корочки packets. Packaging artwork and trademarks belong to their
+respective owners. No open licence for this artwork is implied.
+The other shelf graphics and price tags are illustrative. The store photographs
+on Google Maps were used as visual references only.
+
+
+Pionerskaya Street. Photographs by 3dfxVoodoo3 via DomoPhoto, July 2020.
+Original photographs and adapted projections under CC BY-SA 4.0
+https://creativecommons.org/licenses/by-sa/4.0/
+The source photographs are unchanged. Selected wall surfaces have been
+rectified, cropped, tiled and combined with 3D geometry in the viewer.
+textures/pioner10.jpg https://xn--d1aqfbaa1ao.xn--p1ai/photo/186296/
+textures/pioner12.jpg https://xn--d1aqfbaa1ao.xn--p1ai/photo/186297/
+textures/pioner14.jpg https://xn--d1aqfbaa1ao.xn--p1ai/photo/186298/
+textures/pioner13.jpg https://xn--d1aqfbaa1ao.xn--p1ai/photo/186299/
+textures/pioner3.jpg https://xn--d1aqfbaa1ao.xn--p1ai/photo/186290/
+
+Walk ambience
+
+Public domain recordings under CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+audio/birds.mp3   Ambient Bird Sounds by isaiah658
+https://opengameart.org/content/ambient-bird-sounds
+audio/brook.mp3   Park Ambiences by Thimras, river excerpt
+https://opengameart.org/content/park-ambiences
+audio/shore.mp3   Sea and River Wave Sounds by RandomMind, Vistula excerpt
+https://opengameart.org/content/sea-and-river-wave-sounds
+audio/snow.mp3    Footsteps on snow (clean) by xkeril, twelve edited steps
+https://freesound.org/people/xkeril/sounds/611277/
+
+These are edited excerpts. The audio was filtered, levelled and encoded
+as MP3. The water excerpts are crossfaded into loops. The wind and reed layers
+are original synthesized stereo sound. See tools/reeds.py for the reed bed. The soundscape uses recordings from other
+locations to evoke the landscape of Kuznechnoe.
+
+
+peerjs
+Copyright (c) 2015 Michelle Bu and Eric Zhang, http://peerjs.com
+
+(The MIT License)
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+peerjs-js-binarypack
+Copyright (c) 2012 Eric Zhang, http://binaryjs.com
+
+(The MIT License)
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+webrtc-adapter
+Copyright (c) 2014, The WebRTC project authors. All rights reserved.
+Copyright (c) 2018, The adapter.js project authors. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+  * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+  * Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in
+    the documentation and/or other materials provided with the
+    distribution.
+
+  * Neither the name of Google nor the names of its contributors may
+    be used to endorse or promote products derived from this software
+    without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+eventemitter3
+The MIT License (MIT)
+
+Copyright (c) 2014 Arnout Kazemier
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+sdp
+Copyright (c) 2017 Philipp Hancke
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+@msgpack/msgpack
+Copyright 2019 The MessagePack Community.
+
+Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.

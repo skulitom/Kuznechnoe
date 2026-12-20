@@ -1,0 +1,405 @@
+import * as T from 'three'
+import {
+  serviceWagons,
+  express,
+  islandTrain,
+  wirePosts,
+  accessRamp,
+  cabStart,
+  carLength,
+  cars,
+  bearing,
+  board,
+  datum,
+  deck,
+  flights,
+  island,
+  lower,
+  railPoint,
+  seats,
+} from './stationPlan.js'
+import { snowBanks } from './snowBanks.js'
+import { rollingStock } from './rollingStock.js'
+
+export function platform(ctx) {
+  const { frame, apron, rod, cable, plants } = ctx
+  rollingStock(ctx)
+  ballastShadows(ctx)
+  const drifts = []
+  for (const [from, to] of [
+    [4.66, 14.2],
+    [19.42, 56.71],
+  ]) {
+    for (let u = from; u < to; u += 1.93)
+      drifts.push([
+        ...railPoint(u, -2.65),
+        1.69,
+        0.67 + 0.12 * Math.sin(u),
+        bearing,
+        0.35 + 0.086 * Math.cos(u * 0.8),
+      ])
+  }
+  snowBanks(ctx, drifts)
+  function at(u, w, rot = 0) {
+    const [x, z] = railPoint(u, w)
+    return frame(x, datum, z, bearing + rot)
+  }
+  const { box, local } = at(0, 0)
+  const green = 0xe0ded1,
+    iron = 0x4e4b42,
+    stone = 0x8b8271,
+    white = 0xc5bfad
+  const line = (a, b, r = 0.033, colour = green) => rod(local(...a), local(...b), r, colour)
+  function slab(u0, w0, u1, w1, h, col) {
+    const p = [
+      [u0, w0],
+      [u0, w1],
+      [u1, w1],
+      [u1, w0],
+    ]
+    apron.face(
+      p.map(([u, w]) => local(u, h, w)),
+      col,
+      p.flatMap(([u, w]) => [u / 4, w / 4]),
+    )
+  }
+  // Top faces share the weathered concrete and snow shader of the concourse.
+  for (const [a, b, l, r, h] of [
+    [4.33, 57.43, -2.52, 1.9, deck],
+    [61.29, 175.63, -2.06, 1.85, lower],
+    [-19.2, 18.66, 5.7, 7.63, island],
+  ]) {
+    const len = b - a,
+      mid = (b + a) / 2
+    box(mid, h - 0.141, (l + r) / 2, len, 0.268, r - l, stone)
+    slab(a, l, b, r, h, 0xd9cebb)
+    if (h === lower) box(mid, 0.146, 0, len, 0.299, 3.43, 0x827663)
+    else {
+      for (let u = a + 0.65; u < b; u += 4.12) {
+        box(u, (h - 0.21) / 2, (r + l) / 2, 0.367, h - 0.1, r - l - 0.58, 0x757164)
+        box(u, h - 0.28, (r + l) / 2, 0.487, 0.159, r - l - 0.216, stone)
+      }
+      box(mid, h - 0.398, (l + r) / 2, len, 0.298, r - l - 0.98, 0x635e54)
+    }
+    for (const edge of [l, r]) {
+      box(mid, h - 0.048, edge, len, 0.105, 0.092, white)
+      box(mid, h + 0.007, edge === l ? l + 0.123 : r - 0.123, len, 0.014, 0.154, white)
+    }
+    if (h === deck) {
+      for (let u = a; u < b; u += 4.12) {
+        const width = Math.min(4.12, b - u)
+        box(u + width / 2, deck - 0.39, l + 0.062, width - 0.02, 0.52, 0.133, 0xbdbdb2)
+        box(u + width / 2, deck - 0.106, l - 0.012, width - 0.02, 0.184, 0.074, 0xd7d6ca)
+      }
+    }
+    if (h === island) box(mid, h + 0.009, l + 0.425, len, 0.016, 0.079, 0xe3dccc)
+    if (h !== island) box(mid, h + 0.012, r - 0.577, len, 0.018, 0.088, 0xe8dbb8)
+    for (let u = a + 0.6; u < b; u += 2) box(u, h + 0.004, (l + r) / 2, 0.012, 0.008, r - l, 0x726e61)
+  }
+  line([-19.2, 0.395, 5.65], [18.66, 0.395, 5.65], 0.055, 0x2d6289)
+  // Platform-edge watering pipe and numbered distance marker facing the crossing.
+  for (const u of [-9.6, -17.9]) {
+    line([u, 0.14, 0.86], [u, 1.16, 0.86], 0.061, 0x315d8b)
+    line([u, 1.16, 0.86], [u, 1.16, 1.25], 0.051, 0x315d8b)
+    box(u, 0.918, 0.86, 0.275, 0.413, 0.243, 0x335f90)
+    line([u, 0.252, 0.86], [u + 1.16, 0.209, 0.115], 0.032, 0x36648e)
+  }
+  const { base, left, right } = accessRamp
+  const lip = base.u - base.length
+  // The ramp is slightly wider than the edge of the low platform.
+  slab(base.u, left, base.u + accessRamp.landing, -2.06, lower, 0xd9cebb)
+  box(
+    base.u + accessRamp.landing / 2,
+    lower / 2 - 0.006,
+    (left - 2.06) / 2,
+    accessRamp.landing,
+    lower,
+    -2.06 - left,
+    stone,
+  )
+  const r0 = local(base.u, base.lo, left),
+    r1 = local(lip, base.hi, left),
+    r2 = local(lip, base.hi, right),
+    r3 = local(base.u, base.lo, right)
+  apron.face([r0, r1, r2, r3], 0xa39a8b, [0, 0, 1, 0, 1, 0.39, 0, 0.39])
+  ctx.solid.face([local(lip, 0, left), local(base.u, 0, left), r0, r1], 0xbcbbaa)
+  ctx.solid.face([local(base.u, 0, right), local(lip, 0, right), r2, r3], 0xbcbbaa)
+  for (const w of [left, right, 1.45]) {
+    for (let i of [0, 1]) {
+      const u = i ? lip : base.u,
+        y = i ? deck : lower
+      line([u, y - 0.044, w], [u, y + 0.942, w], 0.035)
+      line([u, y + 0.26, w], [u, y + 0.31, w], 0.037, 0x962d2c)
+    }
+    line([base.u, lower + 0.94, w], [lip, deck + 0.94, w], 0.041)
+    if (w === left) line([base.u, lower + 0.48, w], [lip, deck + 0.48, w], 0.024)
+    line([base.u, lower + 0.031, w], [lip, deck + 0.031, w], 0.037)
+  }
+  for (const a of flights) {
+    const f = at(a.u, a.w, a.dir),
+      len = a.length / a.n
+    for (let j = 0; j < a.n; j++) {
+      const top = a.lo + ((a.hi - a.lo) * (j + 1)) / a.n
+      f.box(len * (j + 0.5), top / 2 - 0.003, 0, len, top - 0.006, a.width, 0x9d9588)
+      const pts = [
+        [j * len, -a.width / 2],
+        [j * len, a.width / 2],
+        [(j + 1) * len, a.width / 2],
+        [(j + 1) * len, -a.width / 2],
+      ]
+      apron.face(
+        pts.map(([u, w]) => f.local(u, top, w)),
+        0xe4dac8,
+        pts.flatMap(([u, w]) => [u / 2, w / 2]),
+      )
+      f.box(j * len + 0.022, top - 0.027, 0, 0.064, 0.046, a.width + 0.009, 0xc2b8a4)
+    }
+    if (a.n === 3 || a === base) continue
+    for (const side of a.u === 0 ? [-1] : [-1, 1]) {
+      const z = (a.width / 2 - 0.04) * side
+      for (let t of [0.04, 0.5, 0.96]) {
+        f.box(a.length * t, a.lo + t * (a.hi - a.lo) + 0.46, z, 0.059, 1.17, 0.061, green)
+      }
+      for (const y of [0.45, 1.02]) rod(f.local(0, a.lo + y, z), f.local(a.length, a.hi + y, z), 0.036, green)
+    }
+  }
+  // Sleepers, steel railheads and the separate plank widths leave the flangeways open.
+  for (let u = -25; u <= 8; u += 0.615) {
+    const w = 3.753 + u * 0.0018
+    box(u, 0.17, w, 0.218, 0.06, 2.767, 0x4e4235)
+    for (const side of [-0.76, 0.76]) box(u, 0.213, w + side, 0.185, 0.047, 0.221, 0x6a5340)
+  }
+  for (const w of [2.993, 4.513]) {
+    box(-8.55, 0.232, w - 0.016, 33.1, 0.105, 0.057, 0x563b2a, 0.0018)
+    box(-8.55, 0.288, w - 0.016, 33.1, 0.043, 0.082, 0xa4a5a3, 0.0018)
+  }
+  for (const [a, b] of [
+    [1.45, 2.928],
+    [3.086, 4.405],
+    [4.579, 4.84],
+  ]) {
+    const n = Math.ceil((b - a) / 0.207)
+    for (let i = 0; i < n; i++) {
+      const w = a + ((b - a) * (i + 0.5)) / n
+      box(-1.81, board - 0.061, w, 2.18, 0.122, (b - a) / n - 0.009, [0x997d5c, 0x92795d, 0xa68b66][i % 3])
+      for (const k of [-0.94, 0.94]) box(-1.81 + k, board, w, 0.03, 0.009, 0.03, 0x41392f)
+    }
+  }
+  approachSurface(ctx, local)
+  box(-1.81, 0.158, 1.4, 2.24, 0.306, 0.153, 0xa99f8b)
+  for (const [lo, hi] of [
+    [4.38, 15.17],
+    [18.23, 57.36],
+  ]) {
+    for (let u = lo; u < hi; u += 2.32) {
+      line([u, deck - 0.11, -2.469], [u, deck + 1.01, -2.469], 0.031)
+      line([u, deck + 0.177, -2.469], [u, deck + 0.246, -2.469], 0.033, 0xa63c32)
+    }
+    for (const y of [0.451, 1.009]) line([lo, deck + y, -2.47], [hi, deck + y, -2.47])
+  }
+  // Roof outline 721857925 is a waiting shelter, open to the platform.
+  for (const u of [29.84, 31.45, 33.06]) {
+    for (const w of [-2.35, -1.072]) box(u, deck + 1.22, w, 0.065, 2.45, 0.065, 0x3a4d5b)
+    box(u, deck + 2.46, -1.735, 0.078, 0.157, 1.656, 0x3a4d5b)
+  }
+  box(31.45, deck + 1.31, -2.37, 3.31, 2.13, 0.044, 0x82999f)
+  box(31.45, deck + 2.555, -1.73, 3.67, 0.094, 1.789, 0x45586a)
+  for (let i = 0; i < 6; i++) box(31.45, deck + 2.602, -2.48 + 0.289 * i, 3.67, 0.043, 0.048, 0x4f6972)
+  for (const [u, w] of [...seats, [31.45, -2.019]]) {
+    const y = w > -3 ? deck : 0.105
+    for (const d of [-0.69, 0.69]) box(u + d, y + 0.184, w, 0.139, 0.456, 0.43, iron)
+    for (let j = 0; j < 4; j++) box(u, y + 0.443, w - 0.178 + j * 0.119, 1.92, 0.075, 0.107, 0x724734)
+    if (w > -3) {
+      for (const d of [-0.73, 0.73]) box(u + d, y + 0.67, w - 0.229, 0.053, 0.581, 0.047, iron)
+      for (const h of [0.728, 0.89]) box(u, y + h, w - 0.201, 1.918, 0.128, 0.064, 0x794a31)
+    }
+  }
+  for (const [u, w] of [
+    [24.42, -2.15],
+    [46.4, -7.65],
+    [39.38, -7.59],
+    [35.75, -7.82],
+    [43.4, -7.57],
+    [-4.45, -2.22],
+  ]) {
+    const h = w > -2.5 && u > 0 ? deck : 0.096
+    box(u, h + 0.33, w, 0.414, 0.66, 0.417, 0x697c75)
+    box(u, h + 0.657, w, 0.441, 0.077, 0.444, iron)
+    box(u, h + 0.695, w, 0.371, 0.011, 0.362, 0x221f1a)
+  }
+  for (const [u, w, height, k] of [
+    [48.9, -9.65, 9, 1],
+    [41.54, -9.67, 8.4, 2],
+    [37.15, -10.5, 12, -3],
+    [33.34, -7.19, 9, 0],
+    [3.6, -7.6, 10, 1],
+    [6.9, -8.8, 11.1, 2],
+    [8, -12.2, 12, -2],
+  ]) {
+    plants.trees.push([...railPoint(u, w), height, k])
+  }
+  // Lattice tower just northwest of the crossing and the two dead-end sidings.
+  const tower = at(-3.8, -3.29)
+  for (const s of [-1, 1]) {
+    for (const j of [-1, 1]) {
+      tower.box(s * 0.604, 10.6, j * 0.604, 0.089, 21.21, 0.089, 0x443932)
+      tower.box(s * 0.604, 0.207, j * 0.604, 0.249, 0.398, 0.249, 0x4b463e)
+    }
+    for (let i = 0; i < 12; i++) {
+      const y = 0.32 + i * 1.71
+      tower.box(s * 0.6, y, 0, 0.066, 0.064, 1.238, iron)
+      tower.box(0, y, s * 0.6, 1.238, 0.064, 0.066, iron)
+      for (const k of [-1, 1]) {
+        rod(tower.local(0.59 * k, y, s * 0.6), tower.local(-0.59 * k, y + 1.71, s * 0.6), 0.036, iron)
+        rod(tower.local(s * 0.6, y, 0.59 * k), tower.local(s * 0.6, y + 1.71, -0.59 * k), 0.036, iron)
+      }
+    }
+  }
+  tower.box(0, 20.85, 0, 2.18, 0.154, 2.18, iron)
+  for (const side of [-1, 1]) tower.box(0, 21.27, 0.954 * side, 1.874, 0.43, 0.094, 0x98978d)
+  for (const [u, w] of [
+    [-0.46, -4.73],
+    [-1.03, -10.51],
+  ]) {
+    for (const s of [-0.77, 0.77]) {
+      line([u, 0.22, w + s], [u - 0.53, 1.33, w + s], 0.085, iron)
+      line([u - 1.85, 0.22, w + s], [u - 0.53, 1.33, w + s], 0.085, iron)
+    }
+    box(u - 0.54, 1.27, w, 0.24, 0.29, 2.94, 0x7f4132)
+    for (const s of [-0.861, 0.861]) box(u - 0.68, 1.27, w + s, 0.065, 0.261, 0.61, white)
+  }
+  for (const [i, [u, w]] of wirePosts.entries()) {
+    const wood = 0x4f4238,
+      cap = 0xd9d8c7
+    const paired = i === 2
+    const post = (v, y) => [u + v * (1 - y / 8.96), y, w]
+    for (const v of paired ? [0, -1.43] : [0]) {
+      line(post(v, -0.19), post(v, 8.92), 0.131, wood)
+      line(post(v, 0.04), post(v, 0.987), 0.135, 0x807a70)
+      line(post(v, 0.945), post(v, 1.042), 0.139, 0x993e31)
+    }
+    for (const y of [7.7, 8.67]) {
+      box(u, y, w, 0.117, 0.131, 3.36, wood)
+      for (let s of [-1, 1]) {
+        line([u, y - 0.43, w], [u, y, w + s * 0.61], 0.034, iron)
+        for (let j of [0.46, 0.965, 1.51]) {
+          const z = w + j * s
+          line([u, y, z], [u, y + 0.21, z], 0.038, iron)
+          line([u, y + 0.143, z], [u, y + 0.248, z], 0.055, cap)
+          if (i) {
+            const [a, b] = wirePosts[i - 1]
+            const sag = (t) => local(a + (u - a) * t, y + 0.174 - 1.44 * t * (1 - t), b + j * s + (w - b) * t)
+            for (let k = 0; k < 8; k++) cable(sag(k / 8), sag((k + 1) / 8), 0x433a35)
+          }
+        }
+      }
+    }
+    line([u, 5.41, w], [u, 6.49, w + 0.28], 0.041, iron)
+    line([u, 6.49, w + 0.28], [u, 6.886, w + 0.65], 0.046, iron)
+    line([u, 6.86, w + 0.619], [u, 7.07, w + 0.966], 0.105, cap)
+  }
+}
+
+// Soft occlusion on the ballast below the cars, including in overcast
+// weather and on devices with real-time shadows disabled.
+function ballastShadows({ scene, Batch, surface }) {
+  const shade = surface(128, 256, (g, w, h) => {
+    const grad = g.createLinearGradient(0, 0, w, 0)
+    for (const [x, alpha] of [
+      [0, 0],
+      [0.11, 0.22],
+      [0.24, 0.64],
+      [0.5, 0.79],
+      [0.76, 0.64],
+      [0.89, 0.22],
+      [1, 0],
+    ])
+      grad.addColorStop(x, 'rgba(25,21,18,' + alpha + ')')
+    g.fillStyle = grad
+    g.fillRect(0, 0, w, h)
+    g.globalCompositeOperation = 'destination-in'
+    const ends = g.createLinearGradient(0, 0, 0, h)
+    for (const [y, alpha] of [
+      [0, 0],
+      [0.095, 1],
+      [0.905, 1],
+      [1, 0],
+    ])
+      ends.addColorStop(y, 'rgba(0,0,0,' + alpha + ')')
+    g.fillStyle = ends
+    g.fillRect(0, 0, w, h)
+  })
+  shade.wrapS = shade.wrapT = T.ClampToEdgeWrapping
+  const b = new Batch()
+  function base(u, w, l, d, turn = 0) {
+    b.face(
+      [
+        [-1, -1],
+        [-1, 1],
+        [1, 1],
+        [1, -1],
+      ].map(([i, j]) => {
+        const [x, z] = railPoint(u + (i * l) / 2, w + (j * d) / 2 + ((i * l) / 2) * turn)
+        return [x, datum + 0.208, z]
+      }),
+      0xffffff,
+      [0, 0, 1, 0, 1, 1, 0, 1],
+    )
+  }
+  for (let i = 0; i < cars; i++) base(cabStart + carLength * (i + 0.5), 3.785, carLength + 2, 4.94)
+  base((express.start + express.end) / 2, express.w, express.end - express.start + 1, 4.94)
+  for (const { u, w, length, turn } of islandTrain) base(u, w, length + 1, 4.5, turn)
+  for (const [u, w, t] of serviceWagons) base(u, w, 14.5, 4.4, t)
+  base(-0.3, 6.65, 39, 3.1)
+  base(31, -0.12, 57, 5.52)
+  const m = b.finish(scene, shade)
+  m.material.dispose()
+  m.material = new T.MeshBasicMaterial({
+    map: shade,
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+  })
+}
+
+// Worn unsealed approach in the train photograph. The two fine parallel
+// lines are the joints with the concrete kerb alongside the ballast.
+function approachSurface({ Batch, assets, scene, season }, local) {
+  const batch = new Batch()
+  const area = [
+    [-23, -2.55],
+    [-23, 1.74],
+    [4.33, 1.74],
+    [4.33, -2.55],
+  ]
+  batch.face(
+    area.map(([u, w]) => local(u, 0.105, w)),
+    0xffffff,
+    area.flatMap(([u, w]) => [w / 4.29, u / 6.71]),
+  )
+  const layer = batch.finish(scene, assets.gravel_road)
+  layer.material.onBeforeCompile = (s) => {
+    s.uniforms.season = season
+    s.uniforms.grit = { value: assets.rocky_gravel }
+    s.uniforms.chips = { value: assets.asphalt_02 }
+    s.fragmentShader =
+      'uniform vec3 season;uniform sampler2D grit;uniform sampler2D chips;\n' +
+      s.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+   float dirt=texture2D(map,vMapUv).r;
+   float stones=texture2D(grit,vMapUv*vec2(2.,3.8)).r;
+   float dust=texture2D(chips,vec2(vMapUv.y*1.51,vMapUv.x*1.6)).g;
+   float grain=texture2D(map,vMapUv*6.7).r;
+   float cluster=clamp(.24+.91*stones+.22*dust,.14,.9);
+   vec3 base=vec3(.326,.247,.172)*pow(max(.14,dirt*2.093),4.)*mix(.63+stones,.448+1.751*dust,cluster);
+   float border=smoothstep(.301,.305,vMapUv.x);
+   base=mix(base,vec3(.44,.371,.284)*(.64+dust),border);
+   float joint=abs(fract(vMapUv.y*9.)-.5);
+   base*=1.-border*.41*smoothstep(.485,.5,joint);
+   base*=.37+grain*1.31;
+   diffuseColor.rgb=mix(base,vec3(.73,.77,.79),season.z*.8);
+  `,
+      )
+  }
+}

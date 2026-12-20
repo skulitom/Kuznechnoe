@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+*.pem
+*.key
+dist/
+.cache/
+playwright-report/
+test-results/
+progress.md
+*.zip
+/Kuznechnoe-Friends.html
+__pycache__/

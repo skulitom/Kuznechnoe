@@ -1,0 +1,549 @@
+import { shopId as marketId, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
+import { hatch, spans } from './pioneerGreen.js'
+import { basin, potRings } from './fountainPlan.js'
+import { novBuildings, yardFences } from './novYards.js'
+import { churchBarriers, parishId } from './churchPlan.js'
+import { eastPines } from './eastRidge.js'
+import { bogTrunks, nearBog } from './volkovskoye.js'
+import { bankClumps } from './marshAlders.js'
+import { marshCrossing } from './railMarsh.js'
+import { waterField } from './swimming.js'
+import { kioskId } from './fairPlan.js'
+import { easternObstacles } from './novostroyekPlan.js'
+import { gardens, gardenEdges } from './allotmentPlan.js'
+import { squareObstacles } from './plazas.js'
+import { plotPlan, gardenFences, plotTrees, plotPosts } from './upperPlots.js'
+import { lakeApproach } from './lakeRoad.js'
+import { centralObstacles } from './centralPlan.js'
+import { creekObstacles } from './creekPlan.js'
+import { cornerHuts } from './crossroads.js'
+import { gardenObstacles } from './pondGardens.js'
+import { signalFoot, wirePosts } from './railFootpath.js'
+import { forkPosts } from './pondFork.js'
+import { culvertInlet } from './shoreline.js'
+import { northStand } from './northRoad.js'
+import { hillTrees, gardenLamp } from './lookout.js'
+import { trunks } from './forestPlan.js'
+import { depotObstacles, stationFloor, datum } from './stationPlan.js'
+import { cornerId, yardObstacles } from './stationYard.js'
+import { shopObstacles, shopId } from './shopPlan.js'
+import { sunBlocked, sunFloor, sunCeiling, sunUpper, inSunShop } from './sunPlan.js'
+import { eastObstacles } from './eastLayout.js'
+import { westObstacles } from './westLayout.js'
+import { beachPlan } from './beach.js'
+import { addLandings } from './landings.js'
+import { findGrip, handReach, pullUp } from './roofWalk.js'
+import { clamp } from './landscape.js'
+
+// Leave a scenic margin between the player and the edge of the terrain mesh.
+export const bounds = { west: -1930, east: 2030, north: -2475, south: 1950 }
+function inside(points, x, z) {
+  let odd = false
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [ax, az] = points[i],
+      [bx, bz] = points[j]
+    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) odd = !odd
+  }
+  return odd
+}
+function wallPoint(points, x, z, margin = 0.42) {
+  let closest = null, limit = margin * margin
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [ax, az] = points[i],
+      dx = points[j][0] - ax,
+      dz = points[j][1] - az
+    const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1)
+    const X = ax + dx * t, Z = az + dz * t
+    const dist = (X - x) ** 2 + (Z - z) ** 2
+    if (dist < limit) {
+      closest = { x: X, z: Z }
+      limit = dist
+    }
+  }
+  return closest
+}
+function nearWall(points, x, z, margin) {
+  return !!wallPoint(points, x, z, margin)
+}
+
+// The soles stay on the same surface as the view and collision height lower.
+const crouchDrop = 0.67
+const standingHeight = 1.87
+export function eyeHeight(state) {
+  return 1.77 - Math.max(state.crouch ?? 0, 1.43 * (state.immersion ?? 0)) + state.bob
+}
+
+export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof) {
+  const cell = (v) => Math.floor(v / 64)
+  const grid = new Map()
+  function index(p, { seasonalNet, top } = {}) {
+    const xs = p.map((v) => v[0]),
+      zs = p.map((v) => v[1])
+    const west = Math.min(...xs) - 0.5,
+      east = Math.max(...xs) + 0.5
+    const north = Math.min(...zs) - 0.5,
+      south = Math.max(...zs) + 0.5
+    const shape = { west, east, north, south, p, seasonalNet, top }
+    for (let x = cell(west); x <= cell(east); x++)
+      for (let z = cell(north); z <= cell(south); z++) {
+        const key = x * 256 + z
+        if (!grid.has(key)) grid.set(key, [])
+        grid.get(key).push(shape)
+      }
+  }
+  const hasSun = data.buildings.some(([id]) => id === shopId)
+  const hasMarket = data.buildings.some(([id]) => id === marketId)
+  const hasStation = data.buildings.some(([id]) => id === 138473108)
+  for (const [id, p] of data.buildings) {
+    if (id === parishId) for (const polygon of churchBarriers()) index(polygon)
+    else if (id !== 721857925 && id !== marketId && id !== shopId && id !== kioskId) index(p)
+  }
+  if (hasStation) {
+    for (const lot of plotPlan(data.buildings)) index(lot.returns)
+    for (const item of [...gardens, ...gardenEdges, ...novBuildings, ...yardFences(data)]) index(item.ring)
+    for (const fence of gardenFences) index(fence.ring)
+    for (const [hut] of cornerHuts) index(hut.ring)
+    for (const p of [
+      ...easternObstacles(),
+      ...centralObstacles(),
+      basin,
+      ...potRings,
+      ...creekObstacles(),
+      ...depotObstacles(),
+      ...gardenObstacles(),
+      ...(lakeApproach(data)?.obstacles || []),
+    ])
+      index(p)
+    for (const [x, z] of [hatch, ...spans, signalFoot, ...wirePosts, ...forkPosts, ...bankClumps, ...plotTrees, ...plotPosts]) {
+      const r = x === hatch[0] ? 0.586 : x === signalFoot[0] ? 0.287 : 0.14
+      index([
+        [x - r, z - r],
+        [x + r, z - r],
+        [x + r, z + r],
+        [x - r, z + r],
+      ])
+    }
+  }
+  if (data.roads)
+    for (const [x, z, , r] of northStand(data.roads).trunks)
+      index([
+        [x - r, z - r],
+        [x + r, z - r],
+        [x + r, z + r],
+        [x - r, z + r],
+      ])
+  for (const p of westObstacles(data)) index(p)
+  for (const p of eastObstacles(data)) index(p)
+  if (hasSun) for (const p of shopObstacles()) index(p)
+  addLandings(data, terrain ?? (() => 0), (p, top) => index(p, { top }))
+  for (const { ring, top } of handrails) index(ring, { top })
+  if (data.buildings.some(([id]) => id === cornerId)) for (const p of yardObstacles()) index(p)
+  const beach = beachPlan(data.beach, culvertInlet(data))
+  for (const p of beach.obstacles) index(p)
+  for (const p of beach.nets) index(p, { seasonalNet: true })
+  for (const [k, p] of data.areas || []) {
+    if (k === 12 && p.some(([x, z]) => Math.hypot(x - 374.6, z + 114.5) < 0.5)) index(p)
+  }
+  if (data.buildings.some(([id]) => id === 23155802)) for (const p of squareObstacles()) index(p)
+  const waterAt = waterField(data.lakes)
+
+  // The camera and the movement solver must agree about what is underfoot.
+  let roofY = -Infinity, grip = null
+  function supportSurface(x, z) {
+    return Math.max(baseSurface(x, z), waterAt(x, z)?.level ?? -Infinity)
+  }
+  function surface(x, z) {
+    const base = supportSurface(x, z)
+    return x === s.x && z === s.z ? Math.max(base, roofY) : base
+  }
+  function baseSurface(x, z) {
+    if (hasSun) {
+      const level = sunFloor(x, z, s.sunUpper)
+      if (level != null) return level
+    }
+    let height = floor ? floor(x, z) : hasStation ? stationFloor(x, z, datum) : 0
+    const shapes = grid.get(cell(x) * 256 + cell(z))
+    if (shapes) for (const b of shapes) {
+      if (!b.top || x < b.west || x > b.east || z < b.north || z > b.south) continue
+      // A foot can still catch an edge just past the player's centre.
+      if (inside(b.p, x, z) || nearWall(b.p, x, z, 0.13)) height = Math.max(height, b.top(x, z))
+    }
+    return height
+  }
+
+  function obstacle(x, z, moving = false, clearance = -Infinity, upper = s.sunUpper) {
+    if (hasSun && sunBlocked(x, z, s, upper)) return 'wall'
+    if (hasMarket && shopBlocked(x, z, s)) return 'wall'
+    if (marshCrossing(x, z) === 'rail') return 'wall'
+    if (x > 1572 && x < 1596 && z > 442 && z < 474)
+      for (const [a, b, , r] of eastPines) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
+    if (nearBog(x, z))
+      for (const [a, b, , r] of bogTrunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
+    if (x < bounds.west || x > bounds.east || z < bounds.north || z > bounds.south) return 'edge'
+    if (x > 1105 && x < 1145 && z > 141 && z < 167)
+      for (const [a, b, r] of trunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
+    if (
+      (x - gardenLamp[0]) ** 2 + (z - gardenLamp[1]) ** 2 < 0.4 ** 2 ||
+      (x - 1228.36) ** 2 + (z - 9.03) ** 2 < 0.36 ** 2
+    )
+      return 'wall'
+    if (x > 1061 && x < 1119 && z > -55 && z < -5)
+      for (const [a, b, , r] of hillTrees) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
+    const test = grid.get(cell(x) * 256 + cell(z))
+    if (!test) return
+    for (const b of test) {
+      if (x < b.west || x > b.east || z < b.north || z > b.south) continue
+      if (moving && b.top && floor) continue
+      // A season change can put the player under a newly hung net.
+      // Let them step out, then resume checking the net as usual.
+      if (b.seasonalNet && (s.season === 3 || (moving && nearWall(b.p, s.x, s.z)))) continue
+      const within = inside(b.p, x, z)
+      const edge = within ? null : wallPoint(b.p, x, z)
+      if (!within && !edge) continue
+      if (moving && roof) {
+        // Check the wall itself, even inside the player's collision margin.
+        // An entrance canopy never grants access to the wall behind it.
+        const cap = roof.height(edge?.x ?? x, edge?.z ?? z, true)
+        if (Number.isFinite(cap)) {
+          if (cap <= clearance) continue
+          // After walking off, the player's centre can still be inside
+          // the margin. Let them fall away without catching on the wall.
+          if (edge && !inside(b.p, s.x, s.z) && nearWall(b.p, s.x, s.z) &&
+            (x - s.x) * (x - edge.x) + (z - s.z) * (z - edge.z) >= 0) continue
+        }
+      }
+      return 'wall'
+    }
+  }
+  // Place a marker at the nearest usable point when a click lands on a roof.
+  function start(x, z, max = 25, upper = false, allowWater = false) {
+    const blocked = (a, b) => obstacle(a, b, false, -Infinity, upper) ||
+      (!allowWater && waterAt(a, b) ? 'water' : undefined)
+    const hit = blocked(x, z)
+    if (!hit) return { x, z }
+    if (hit === 'edge') return { error: 'Choose a spot inside the outlined area' }
+    for (let r = 1; r <= max; r += r < 12 ? 1 : 2) {
+      for (let i = 0; i < 32; i++) {
+        const a = (i * Math.PI) / 16,
+          X = x + r * Math.sin(a),
+          Z = z - r * Math.cos(a)
+        if (!blocked(X, Z)) return { x: X, z: Z, offset: r }
+      }
+    }
+    return {
+      error: hit === 'water' ? 'Choose a spot closer to shore' : 'Choose open ground near the building',
+    }
+  }
+
+  // Meet facing one another, a few steps apart. Test the intervening
+  // space as well so the nearest available spot isn't behind a wall.
+  function beside(p) {
+    const upper = p.upper && inSunShop(p.x, p.z)
+    const onTop = p.roof && roof && Math.abs(roof.height(p.x, p.z) - p.y) < 0.25
+    const height = (x, z) =>
+      onTop ? roof.height(x, z) : (sunFloor(x, z, sunUpper(x, z, upper)) ?? supportSurface(x, z))
+    const level = height(p.x, p.z)
+    const insideMarket = inShop(p.x, p.z, true),
+      insideSun = inSunShop(p.x, p.z)
+    for (const radius of [2.65, 1.75, 1.12, 3.5]) {
+      for (let i = 0; i < 24; i++) {
+        const angle = p.yaw + ((i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI) / 12
+        let clear = true,
+          x,
+          z
+        const count = Math.ceil(radius / 0.32)
+        for (let j = 1; j <= count; j++) {
+          x = p.x - (radius * Math.sin(angle) * j) / count
+          z = p.z - (radius * Math.cos(angle) * j) / count
+          const y = height(x, z)
+          if (
+            !Number.isFinite(y) ||
+            Math.abs(y - level) > 1.18 ||
+            obstacle(x, z, !!onTop, onTop ? y + 0.08 : -Infinity, upper) ||
+            inShop(x, z, true) !== insideMarket ||
+            inSunShop(x, z) !== insideSun ||
+            (!onTop && !p.depth && waterAt(x, z)?.depth >= 0.9) ||
+            (!onTop && p.swimming && !(waterAt(x, z)?.depth >= 0.9))
+          ) {
+            clear = false
+            break
+          }
+        }
+        if (clear) return { x, z, upper, roof: !!onTop }
+      }
+    }
+    // Tight corners and narrow ledges may have no unobstructed radial path.
+    for (let r = 1; r < 12; r++)
+      for (let i = 0; i < 16; i++) {
+        const a = p.yaw + (i * Math.PI) / 8,
+          x = p.x - r * Math.sin(a),
+          z = p.z - r * Math.cos(a)
+        if (!obstacle(x, z, false, -Infinity, upper)) return { x, z, upper }
+      }
+    return start(p.x, p.z, 110, upper, true)
+  }
+  function standOnRoof() {
+    const y = roof?.height(s.x, s.z)
+    if (Number.isFinite(y)) roofY = y
+  }
+
+  // Metres and seconds. The free jump peaks at 1.48 m after 0.4 s.
+  // Low props use a short assisted hop. Roof edges use the hands at the apex.
+  const gravity = 18.5, impulse = 7.4, maxReach = 2.05, stepHeight = 0.37
+  let vx = 0, vz = 0, vy = 0, stride = 0, stepOffset = 0
+  let grace = 0, queued = 0, reach = -Infinity
+  let shortHop = false
+  let sampledX, sampledZ, sampledSeason
+  // Start partway through a step so a short tap has a prompt first contact.
+  const startPhase = 0.8
+  let footPhase = startPhase
+
+  function stop() {
+    vx = vz = stepOffset = s.swimPace = s.bob = 0
+    footPhase = startPhase
+    queued = grace = 0
+  }
+  function reset() {
+    stop()
+    s.crouch = s.jump = vy = stride = 0
+    s.swimming = s.wading = s.onIce = false
+    s.waterLevel = null
+    s.immersion = 0
+    sampledX = sampledZ = sampledSeason = undefined
+    s.sunUpper = false
+    roofY = -Infinity
+    grip = null
+    shortHop = false
+    reach = -Infinity
+  }
+  // The lake plane supports movement. Lower the view relative to that plane
+  // so a jump still has a solid landing and a crouch never submerges the eyes.
+  function updateWater(ground, dt = Infinity) {
+    sampledX = s.x
+    sampledZ = s.z
+    sampledSeason = s.season
+    const lake = waterAt(s.x, s.z)
+    const contact = lake && !s.jump && ground <= lake.level + 0.04
+    s.waterLevel = contact ? lake.level : null
+    s.onIce = !!contact && s.season === 3
+    const depth = contact && !s.onIce ? lake.depth : 0
+    s.swimming = depth >= 0.9
+    s.wading = depth > 0 && !s.swimming
+    if (s.swimming) queued = 0
+    s.swimPace = depth * Math.min(1, Math.hypot(vx, vz) / 3)
+    // Ease a landing from above, even if the jump cleared all the shallows.
+    s.immersion = depth + (s.immersion - depth) * (reduced ? 0 : Math.exp(-12 * dt))
+    if (Math.abs(s.immersion - depth) < 0.001) s.immersion = depth
+  }
+  function refreshWater() {
+    if (sampledX === s.x && sampledZ === s.z && sampledSeason === s.season) return false
+    updateWater(surface(s.x, s.z))
+    return true
+  }
+  function launch(feet) {
+    vy = impulse
+    shortHop = false
+    reach = feet + maxReach
+    grace = queued = 0
+  }
+  function jump() {
+    refreshWater()
+    if (grip || s.swimming) return
+    if ((!s.jump && !vy) || grace > 0) launch(surface(s.x, s.z) + s.jump)
+    else if (vy <= 0) queued = 0.15
+  }
+  function canStand(ground) {
+    const feet = ground + s.jump
+    const ceiling = roof?.height(s.x, s.z)
+    if (ceiling > feet && ceiling < feet + standingHeight) return false
+    if (hasSun && sunCeiling(s.x, s.z, s.sunUpper) < feet + 1.89) return false
+    if (hasMarket && s.jump > 0.25 && underLintel()) return false
+    return true
+  }
+  function underLintel() {
+    const p = shopCoords(s.x, s.z)
+    return p && p[0] > 0 && p[0] < 3.25 && doorPlanes.some((d) => Math.abs(p[1] - d) < 0.39)
+  }
+  function step(dt, right, back, run, onFootfall, crouch = false) {
+    const changed = refreshWater()
+    const duck = crouch && !s.swimming
+    if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset &&
+        (reduced || (!s.immersion && !s.swimming && !s.wading)) &&
+        (s.crouch === (duck ? crouchDrop : 0) || (!duck && !canStand(surface(s.x, s.z))))) return changed
+    let ground = surface(s.x, s.z)
+    const norm = Math.max(1, Math.hypot(right, back))
+    const cx = Math.cos(s.yaw),
+      sx = Math.sin(s.yaw)
+    const axisX = (cx * right + sx * back) / norm,
+      axisZ = (-sx * right + cx * back) / norm
+    while (dt > 0) {
+      const t = Math.min(1 / 120, dt)
+      dt -= t
+      grace = Math.max(0, grace - t)
+      queued = Math.max(0, queued - t)
+      const target = crouch && !s.swimming ? crouchDrop : 0
+      const low = target > 0 || s.crouch > 0
+      const landSpeed = low ? 1.85 : run ? 8 : 3.8
+      const speed = landSpeed + ((run ? 2.95 : 1.85) - landSpeed) * s.immersion
+      const targetX = axisX * speed, targetZ = axisZ * speed
+      // Release under a low canopy keeps the player down until there is room.
+      if (s.crouch !== target && (target || canStand(ground))) {
+        s.crouch = reduced ? target : s.crouch + (target - s.crouch) * (1 - Math.exp(-22 * t))
+        if (Math.abs(s.crouch - target) < 0.001) s.crouch = target
+      }
+      const height = standingHeight - s.crouch
+      const feet = ground + s.jump
+      const peak = feet + Math.max(0, vy) ** 2 / (2 * gravity)
+      if (roof && !grip && !(hasSun && inSunShop(s.x, s.z)) && Number.isFinite(reach) && !shortHop && vy <= 3 && vy >= -4.5) {
+        const speed = Math.hypot(targetX, targetZ)
+        const dx = speed ? targetX / speed : -sx, dz = speed ? targetZ / speed : -cx
+        grip = findGrip(roof, s.x, s.z, dx, dz, feet, peak, (x, z, height) =>
+          !obstacle(x, z, true, height) && !waterAt(x, z) && baseSurface(x, z) <= height)
+        if (grip) {
+          stop()
+          vy = 0
+          reach = roofY = -Infinity
+        }
+      }
+      if (grip) {
+        const p = pullUp(grip, t)
+        s.x = p.x
+        s.z = p.z
+        if (p.done) {
+          roofY = grip.top
+          grip = null
+          footPhase = 0
+          onFootfall?.(0, true)
+        }
+        ground = surface(p.x, p.z)
+        s.jump = p.done ? 0 : Math.max(0, p.y - ground)
+        continue
+      }
+      const airborne = s.jump > 0 || vy > 0
+      const blend = 1 - Math.exp(-t * (airborne ? 14 : s.swimming ? 6 : 20))
+      const steer = shortHop && (!run || low) ? 0.5 : 1
+      vx += (targetX * steer - vx) * blend
+      vz += (targetZ * steer - vz) * blend
+      if (Math.abs(vx) < 0.001) vx = 0
+      if (Math.abs(vz) < 0.001) vz = 0
+
+      const allowed = airborne ? 0.015 : stepHeight
+      let next = ground, pull = 0, nextRoof = roofY
+      // Test both axes against the same starting height. Keep sliding
+      // along walls without assisting through a solid.
+      function move(x, z, pushing) {
+        if (obstacle(x, z, true, feet + allowed)) return false
+        const y = roof?.height(x, z) ?? -Infinity
+        if (y > feet + allowed) {
+          if (y < feet + height) return false
+          // On takeoff, stay on the outside of a reachable eave. Otherwise
+          // a running jump can slip underneath before the hands come up.
+          if (vy > 0 && y <= peak + handReach && roof.height(s.x, s.z) <= feet + allowed) return false
+        }
+        const base = supportSurface(x, z)
+        const support = y <= feet + allowed && y > base ? y : -Infinity
+        const top = Math.max(base, support)
+        const rise = top - feet
+        if (rise > allowed) {
+          // Jumping from right against a low seat would otherwise carry
+          // the player well past it. Sprint retains the full jump arc.
+          if (pushing && (!run || low) && vy > 6 && rise > stepHeight && rise < 1.15) {
+            vy = Math.min(vy, Math.sqrt(2 * gravity * (rise + 0.1)))
+            shortHop = true
+          }
+          const remainingRise = vy > 0 ? (vy * vy) / (2 * gravity) : 0
+          if (pushing && top <= reach && rise > remainingRise && rise <= 0.8 && vy <= 3 && vy >= -4.5)
+            pull = Math.max(pull, rise)
+          return false
+        }
+        s.x = x
+        s.z = z
+        if (hasSun && (s.sunUpper || inSunShop(x, z))) s.sunUpper = sunUpper(x, z, s.sunUpper)
+        next = top
+        nextRoof = support
+        return true
+      }
+      if (vx && !move(s.x + vx * t, s.z, vx * targetX > 0)) vx = 0
+      if (vz && !move(s.x, s.z + vz * t, vz * targetZ > 0)) vz = 0
+
+      const drop = ground - next
+      if (!airborne && drop <= stepHeight) {
+        if (Math.abs(drop) > 0.065) stepOffset = clamp(stepOffset + drop, -0.36, 0.36)
+      } else {
+        if (!airborne) grace = 0.12
+        // Keep absolute foot height across an edge. A pull-up replaces
+        // the last part of the arc and stops as soon as input is released.
+        const dy = (vy - gravity * t * 0.5) * t
+        if (pull && pull > dy) {
+          s.jump = Math.max(0, feet + Math.min(pull, 3.4 * t) - next)
+          vy = 0
+        } else {
+          s.jump = Math.max(0, feet + dy - next)
+          vy -= gravity * t
+        }
+      }
+      ground = next
+      roofY = nextRoof
+      // A canopy is walkable above and still leaves a passage underneath.
+      if (roof && s.jump && !Number.isFinite(roofY) && vy > 0) {
+        const ceiling = roof.height(s.x, s.z)
+        if (ceiling > feet && ceiling < ground + s.jump + height) {
+          s.jump = Math.max(0, ceiling - ground - height)
+          vy = 0
+          reach = -Infinity
+        }
+      }
+      if (s.jump && hasSun) {
+        const cap = sunCeiling(s.x, s.z, s.sunUpper) - ground - 1.89 + s.crouch
+        if (s.jump > cap) {
+          s.jump = Math.max(0, cap)
+          vy = Math.min(vy, 0)
+          reach = -Infinity
+        }
+      }
+      if (hasMarket && s.jump > 0.25 + s.crouch && underLintel()) {
+        s.jump = 0.25 + s.crouch
+        vy = Math.min(vy, 0)
+      }
+      updateWater(ground, t)
+      if (!s.jump) {
+        // Blocked velocity components have already been zeroed by move().
+        // Count only distance travelled on the ground, even with head bob off.
+        const pace = Math.hypot(vx, vz)
+        if (s.swimming || s.wading) {
+          footPhase = startPhase
+        } else if (airborne) {
+          footPhase = 0
+          if (vy < -2) onFootfall?.(pace, true)
+        } else if (pace < 0.1) {
+          footPhase = startPhase
+        } else {
+          footPhase += (pace * t) / (1.1 + 0.2 * pace)
+          if (footPhase >= 1) {
+            footPhase -= 1
+            onFootfall?.(pace, false)
+          }
+        }
+        vy = grace = 0
+        reach = -Infinity
+        shortHop = false
+        if (queued) launch(ground)
+      }
+      stepOffset *= Math.exp(-t * 17)
+      if (Math.abs(stepOffset) < 0.001) stepOffset = 0
+      s.bob = stepOffset
+      if (!reduced && !s.jump) {
+        const pace = Math.hypot(vx, vz)
+        stride += t * (s.swimming ? 2.1 + pace * 0.9 : pace * 3.4)
+        s.bob += Math.sin(stride) * (s.swimming ? 0.018 + s.swimPace * 0.016 : Math.min(0.032, pace * 0.007))
+      }
+    }
+    return true
+  }
+  reset()
+  return {
+    start, beside, standOnRoof, reset, jump, step, stop, surface, refreshWater, velocity: () => ({ x: vx, z: vz, up: vy }),
+    get climbing() { return !!grip },
+    get onRoof() { return Number.isFinite(roofY) && !s.jump },
+  }
+}

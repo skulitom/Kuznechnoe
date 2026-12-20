@@ -1,0 +1,188 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import { readFileSync } from 'node:fs'
+import { invitation, inviteText, position, readPosition, walkParty } from '../src/walkParty.js'
+import { walker } from '../src/walk.js'
+import { roofField } from '../src/roofWalk.js'
+import { shopPoint } from '../src/shopPlan.js'
+import { inSunShop, sunUpper } from '../src/sunPlan.js'
+import { eastMap } from '../src/eastRidge.js'
+
+const code = 'K1-' + 'a'.repeat(32) + '-' + 'b'.repeat(32)
+const pose = {
+  x: 155,
+  z: 24,
+  yaw: 0.5,
+  pitch: 0.01,
+  crouch: 0,
+  sunUpper: false,
+  immersion: 0,
+  jump: 0.4,
+  season: 1,
+  weather: 'rain',
+  camera: 'test',
+}
+const player = { surface: () => 10, climbing: false, onRoof: false }
+test('invites keep the Pages subpath and omit local filenames, coordinates and preferences', () => {
+  const url = inviteText('https://example.test/Kuznechnoe/?season=winter#walk=1,2,3', code)
+  assert.equal(url, 'https://example.test/Kuznechnoe/#together=' + code)
+  assert.deepEqual(invitation(url), invitation(code))
+  assert.equal(inviteText('file:///secret/private-copy.html', code), code)
+  assert.ok(
+    !invitation(url + '!') &&
+      !invitation('https://example.test/#walk=1,2,3') &&
+      !invitation(code.substring(5)),
+  )
+})
+test('only validated poses cross the channel', () => {
+  const p = position(pose, player)
+  assert.equal(p.y, 10.4)
+  assert.ok(p.jumping && !('weather' in p) && !('camera' in p) && !('season' in p))
+  assert.deepEqual(readPosition(JSON.stringify({ ...p, unknown: true })), p)
+  for (const bad of [
+    null,
+    123,
+    '{',
+    ''.padEnd(400, 'a'),
+    JSON.stringify({ ...p, x: null }),
+    JSON.stringify({ ...p, z: -3500 }),
+    JSON.stringify({ ...p, upper: 'no' }),
+    JSON.stringify({ ...p, depth: -1 }),
+  ]) {
+    assert.ok(!readPosition(bad))
+  }
+})
+function connection() {
+  const c = new EventEmitter()
+  c.out = []
+  c.send = (data) => c.out.push(data)
+  c.serialization = 'raw'
+  c.open = true
+  c.close = () => {
+    if (c.open) {
+      c.open = false
+      c.emit('close')
+    }
+  }
+  return c
+}
+test('a bad invite or a third guest cannot receive poses or displace the active walker', (t) => {
+  const peer = new EventEmitter()
+  peer.destroy = () => peer.emit('close')
+  const received = []
+  let active, pass
+  const room = walkParty({
+    makePeer: () => peer,
+    sample: () => position(pose, player),
+    receive: (p) => received.push(p),
+    changed: (state, token) => {
+      active = state
+      pass = token
+    },
+  })
+  t.after(() => room.leave())
+  room.start()
+  peer.open = true
+  peer.emit('open')
+  const key = invitation(pass).key
+  function join(secret) {
+    const c = connection()
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + secret)
+    return c
+  }
+  assert.deepEqual(join('wrong').out, ['invalid'])
+  const first = join(key)
+  assert.equal(first.out[0], 'welcome')
+  assert.equal(active, 'connected')
+  const other = join(key)
+  assert.deepEqual(other.out, ['full'])
+  other.emit('data', JSON.stringify(position(pose, player)))
+  assert.equal(received.length, 0)
+  first.emit('data', JSON.stringify(position(pose, player)))
+  assert.equal(received.length, 1)
+  first.emit('data', 'bye')
+  assert.equal(active, 'waiting')
+  const second = join(key)
+  assert.equal(second.out[0], 'welcome')
+  room.leave()
+  assert.equal(active, 'idle')
+  assert.equal(second.out.at(-1), 'bye')
+})
+test('the guest spawns only on the first pose, never on movement or a later update', (t) => {
+  const peer = new EventEmitter(),
+    c = connection()
+  peer.connect = () => c
+  peer.destroy = () => peer.emit('close')
+  const called = []
+  const room = walkParty({
+    makePeer: () => peer,
+    sample: () => position(pose, player),
+    receive: (_, spawn) => called.push(spawn),
+    changed: () => {},
+  })
+  t.after(() => room.leave())
+  room.start(code)
+  peer.emit('open')
+  c.emit('open')
+  assert.deepEqual(c.out, ['join ' + invitation(code).key])
+  c.emit('data', 'welcome')
+  c.emit('data', '{}')
+  assert.equal(c.out.length, 1)
+  for (const x of [155, 180, 360]) c.emit('data', JSON.stringify(position({ ...pose, x }, player)))
+  assert.deepEqual(called, [true, false, false])
+  room.leave()
+  c.emit('data', JSON.stringify(position(pose, player)))
+  assert.equal(called.length, 3)
+})
+test('meet points avoid walls, follow the inviting player and preserve the roof', () => {
+  const wall = [
+    [-0.1, -1],
+    [0.1, -1],
+    [0.1, -0.8],
+    [-0.1, -0.8],
+  ]
+  const g = () => 0
+  const roof = roofField(g)
+  roof.face([
+    [-4, 3, -4],
+    [4, 3, -4],
+    [4, 3, 4],
+    [-4, 3, 4],
+  ])
+  const state = {}
+  const w = walker({ lakes: [], buildings: [[1, wall]] }, state, true, g, g, [], roof)
+  const p = { x: 0, z: 0, y: 0, yaw: 0 }
+  const at = w.beside(p)
+  assert.ok(Math.abs(at.x) > 1)
+  assert.ok(!w.start(at.x, at.z, 0).error)
+  const high = w.beside({ ...p, roof: true, y: 3 })
+  assert.ok(high.roof)
+  Object.assign(state, high)
+  w.standOnRoof()
+  assert.equal(w.surface(state.x, state.z), 3)
+  assert.ok(w.onRoof)
+})
+test('meet on the same shop floor or in the water', () => {
+  const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+  const w = walker(town, {}, true, () => 0)
+  const [x, z] = shopPoint(5, -2.5)
+  const at = w.beside({ x, z, yaw: 0, upper: true })
+  assert.ok(inSunShop(at.x, at.z) && sunUpper(at.x, at.z, at.upper))
+  const lake = [
+    5,
+    [
+      [-25, -25],
+      [25, -25],
+      [25, 25],
+      [-25, 25],
+    ],
+    [],
+  ]
+  const s = {}
+  const swim = walker({ buildings: [], lakes: [lake] }, s, true, () => 5)
+  Object.assign(s, swim.beside({ x: 0, z: 0, yaw: 1, swimming: true, depth: 1 }))
+  swim.refreshWater()
+  assert.equal(s.swimming, true)
+})
