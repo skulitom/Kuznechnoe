@@ -39,7 +39,7 @@ export function neighbourhoodCats(scene, terrain) {
   }
   function action(s, floor) {
     const c = nearby(s)
-    if (!c || stroke || s.jump || s.swimming || s.wading || s.onIce) return
+    if (!c || stroke || s.seat || s.jump || s.swimming || s.wading || s.onIce) return
     const d = distance(s, c)
     if (d > 2 || Math.abs(floor(s.x, s.z) - c.y) > 0.55 || inShop(s.x, s.z, true) || inSunShop(s.x, s.z)) return
     const forward = (s.x - c.x) * Math.sin(s.yaw) + (s.z - c.z) * Math.cos(s.yaw)

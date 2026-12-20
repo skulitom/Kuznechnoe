@@ -1409,15 +1409,24 @@ dialog.gallery {
   box-shadow: 0 3px 18px #03141933;
   touch-action: manipulation;
 }
-#shopDoor.pet {
-  top: 73%;
+#shopDoor.pet, #shopDoor.bench {
+  top: min(73%, calc(100% - 160px));
 }
-#shopDoor.pet span {
+#shopDoor.seated {
+  top: min(82%, calc(100% - 160px));
+}
+#app.locked #shopDoor.seated {
+  top: calc(100% - 64px);
+}
+#app:has(#shopDoor.seated) #jump {
+  display: none;
+}
+#shopDoor.pet span, #shopDoor.bench span {
   display: flex;
   gap: 7px;
   align-items: center;
 }
-#shopDoor.pet svg {
+#shopDoor.pet svg, #shopDoor.bench svg {
   color: var(--sun);
 }
 #shopDoor kbd {

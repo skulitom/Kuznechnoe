@@ -81,7 +81,7 @@ export const platformRadius = 4.56
 export const flags = site(1477.22, -85.16, 5.98, 1.11, 0.811)
 export const benches = [
   site(1477.06, -87.66, 2.41, 0.66, 0.656),
-  site(1481.33, -94.14, 2.41, 0.66, 0.55),
+  site(1481.33, -94.14, 2.41, 0.66, 0.55 + PI),
   site(1483.02, -89.33, 2.41, 0.66, -1.231),
 ]
 export const stairways = [

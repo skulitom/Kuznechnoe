@@ -463,6 +463,37 @@ def step(ms):
     p.evaluate("t=>advanceTime(t)", ms)
 
 
+def sit_down(mobile=False):
+    # Arrive in front of the bench on the north side of the monument.
+    p.evaluate("location.hash='walk=61.12383367,29.88747387,31.513,34,62'")
+    p.wait_for_function("JSON.parse(render_game_to_text()).canSit")
+    prompt = p.locator('#shopDoor.bench')
+    assert ('Сесть' if mobile else 'Sit down') in prompt.inner_text()
+    if mobile:
+        prompt.tap()
+    else:
+        p.keyboard.press('e')
+    step(650)
+    seated = state()
+    assert seated['seated'] and not seated['canSit']
+    assert abs(seated['heading'] - 211.51) < 0.02
+    assert abs(seated['elevation'] + seated['eyeHeight'] - 17.263) < 0.002
+    assert ('Встать' if mobile else 'Stand up') in prompt.inner_text()
+    shot('mobile-seated' if mobile else 'seated')
+    if mobile:
+        prompt.tap()
+    else:
+        p.keyboard.down('q')
+        step(300)
+        p.keyboard.up('q')
+        turned = state()
+        assert turned['seated'] and turned['heading'] != seated['heading']
+        assert (turned['x'], turned['z']) == (seated['x'], seated['z'])
+        p.keyboard.press('Space')
+    step(640)
+    assert not state()['seated'] and state()['eyeHeight'] == 1.77 and not state()['jump']
+
+
 def pet_cat(mobile=False):
     p.evaluate("location.hash='walk=61.12223066,29.88235983,321.612,43,55'")
     p.wait_for_function("JSON.parse(render_game_to_text()).cat?.canPet")
@@ -819,6 +850,7 @@ with sync_playwright() as pw:
         click('#language')
         solnishko()
         pet_cat()
+        sit_down()
         click('[data-mode=aerial]')
         click('[data-i="17"]')
         click("#lookout")
@@ -871,6 +903,7 @@ with sync_playwright() as pw:
         shot('mobile-sunshop')
         solnishko(True)
         pet_cat(True)
+        sit_down(True)
         p.locator('[data-mode=aerial]').tap()
         p.locator('[data-i="17"]').tap()
         assert p.locator('#lookout').is_visible()

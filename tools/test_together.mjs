@@ -35,6 +35,15 @@ test('invites keep the Pages subpath and omit local filenames, coordinates and p
       !invitation(code.substring(5)),
   )
 })
+test('sitting sends the bench direction independently of the look direction', () => {
+  const visitor = position({ ...pose, jump: 0, seat: { yaw: -2.5 } }, player)
+  assert.equal(visitor.seatYaw, -2.5)
+  assert.equal(visitor.yaw, pose.yaw)
+  assert.deepEqual(readPosition(JSON.stringify(visitor)), visitor)
+  for (const bad of [{ seatYaw: '0' }, { seatYaw: 4 }, { swimming: true }, { jumping: true }])
+    assert.equal(readPosition(JSON.stringify({ ...visitor, ...bad })), undefined)
+})
+
 test('only validated poses cross the channel', () => {
   const p = position(pose, player)
   assert.equal(p.y, 10.4)

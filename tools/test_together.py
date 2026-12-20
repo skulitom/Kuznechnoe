@@ -117,6 +117,23 @@ with sync_playwright() as pw:
         shot(guest,'meet')
         guest.click('#meetFriend')
         assert 1.0<dist(state(guest),state(host))<4
+
+        # Approach the same spot. The second walker should sit alongside the first.
+        for page in (host, guest):
+            page.evaluate("location.hash='walk=61.12383367,29.88747387,31.513,34,62'")
+            until(page, "s.canSit")
+        host.keyboard.press('e')
+        until(guest, "Number.isFinite(t.friend?.seatYaw)")
+        guest.wait_for_timeout(450)
+        shot(guest, 'seated-host')
+        guest.locator('#shopDoor.bench').tap()
+        until(host, "Number.isFinite(t.friend?.seatYaw)")
+        assert 0.5 < dist(state(host), state(guest)) < 1
+        host.keyboard.press('Space')
+        until(guest, "t.friend && t.friend.seatYaw===undefined")
+        assert state(guest)['seated']
+        guest.locator('#shopDoor.seated').tap()
+        until(host, "t.friend && t.friend.seatYaw===undefined")
         guest.click('#together')
         guest.click('#leaveWalk')
         until(host,"t.status==='waiting'&&!t.friend")

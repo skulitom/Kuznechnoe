@@ -4,7 +4,14 @@ import { carPlan } from './carPlan.js'
 import { bench, parked } from './eastLayout.js'
 import { bench as officeBench } from './gagarinaCourt.js'
 import { seats as hillSeats } from './hillCourt.js'
-import { seats as kniSeats } from './kniPlan.js'
+import { seats as kniSeats, kniStop, shelterPad } from './kniPlan.js'
+import { stopShelter } from './entrancePlan.js'
+import { blueStop, platformLift } from './mastPlan.js'
+import { club, clubPoint, seats as hallSeats, shelter, shelterFloor } from './plazas.js'
+import { seats as retailSeats } from './retailPlan.js'
+import { field, seats as fieldSeats, schoolId } from './stadiumPlan.js'
+import { cornerId, lot } from './stationYard.js'
+import { yardSeats } from './terracePlan.js'
 import { benches, level, market, palletStacks, yardBins } from './novostroyekPlan.js'
 import { channelTop, ledgeRuns, shopId, shopLocal, shopPoint } from './shopPlan.js'
 import { bearing, datum, deck, railPoint, seats } from './stationPlan.js'
@@ -18,7 +25,14 @@ export function addLandings(data, terrain, add) {
     const c = Math.cos(a), s = Math.sin(a)
     return (X, Z) => (Z - z) * c - (X - x) * s
   }
-  function seat([x, z, a], width, depth, height, back = 0, base = terrain(x, z)) {
+  // Collect the same seats for walking and sitting. Back is signed in
+  // the local depth direction. Zero means you can sit on either side.
+  const rows = []
+  function row([x, z, a], width, y, back = 0, pitch = 0) {
+    rows.push({ x, z, a, width, y, back: Math.sign(back), pitch })
+  }
+  function seat([x, z, a], width, depth, height, back = 0, base = terrain(x, z), options = {}) {
+    row([x, z, a], options.usable ?? width, base + height, options.back ?? back, options.pitch)
     const lateral = across(x, z, a)
     add(site(x, z, width, depth, a).ring, (X, Z) =>
       base + (back && lateral(X, Z) * Math.sign(back) > 0.16 ? Math.abs(back) : height),
@@ -52,19 +66,60 @@ export function addLandings(data, terrain, add) {
   if (ids.has(138473108)) {
     for (const [u, w] of seats)
       seat([...railPoint(u, w), bearing], 1.92, 0.46, 0.481, w > -3 ? -0.954 : 0, datum + (w > -3 ? deck : 0.105))
-    for (const b of benches) seat([b.x, b.z, b.a], b.w, b.d, 0.475, 0.975, level)
+    // Stay between the armrests and start looking up at the carving.
+    for (const b of benches)
+      seat([b.x, b.z, b.a], b.w, b.d, 0.475, 0.975, level, { usable: 1.74, pitch: -0.44 })
   }
   if (ids.has(77045657)) seat(bench, 2.62, 0.581, 0.505, 1.01)
   if (ids.has(60382270)) seat(officeBench, 1.93, 0.59, 0.554, 0.951)
   if (ids.has(58901616)) for (const p of hillSeats) seat(p, 1.87, 0.57, 0.51, 0.946)
   if (ids.has(38615526)) for (const p of kniSeats) seat(p, 2.06, 0.6, 0.546, -0.97)
-  if (!data.beach) return
-  for (const [x, z] of data.beach.bench) seat([x, z, benchAngle(x, z)], 2.04, 0.492, 0.487)
+  // These benches already have obstacles or a floor in their site plans.
+  if (ids.has(138473108)) {
+    row([...railPoint(31.45, -2.019), bearing], 1.92, datum + deck + 0.481, -1)
+    for (const [b, v, width, h] of [
+      [stopShelter, -0.323, 3.27, 0.173 + 0.496],
+      [blueStop, -0.528, 4.89, platformLift + 0.535],
+    ]) row([...b.point(0, v), b.a], width, terrain(b.x, b.z) + h, -1)
+    retailSeats.forEach(({ x, z, a, w }, i) =>
+      row([x, z, a + i * Math.PI], w, terrain(x, z) + 0.562, -1))
+  }
+  if (ids.has(38615526)) {
+    const [x, z, a] = kniStop
+    const p = site(x, z, 0, 0, a).point(0, -0.45)
+    row([...p, a], 3.76, terrain(...p) + shelterPad.rise + 0.465, -1)
+  }
+  if (ids.has(39472082))
+    for (const [x, z, a] of yardSeats) row([x, z, a], 2.04, terrain(x, z) + 0.568, -1)
+  if (ids.has(schoolId))
+    for (const v of fieldSeats)
+      row([...field.point(34.55, v), field.angle + Math.PI / 2], 3.8, field.height + 0.505, -1)
+  if (ids.has(cornerId)) {
+    const p = site(lot.x, lot.z, 0, 0, lot.angle).point(-8.14, lot.depth + 0.93)
+    row([...p, lot.angle], 2.36, terrain(...p) + 0.488)
+  }
+  if (ids.has(23155802)) {
+    const a = club.angle + Math.PI / 2
+    for (const v of hallSeats) {
+      const p = clubPoint(...v)
+      row([...p, a], 1.91, terrain(...p) + 0.548)
+    }
+    const half = (shelter.far - shelter.near) / 2
+    for (const t of [0.5, 1.5])
+      row([...clubPoint(shelter.yard - 0.64, shelter.near + half * t), a], half - 0.32, shelterFloor(terrain) + 0.432)
+  }
+  if (!data.beach) return rows
+  // The backless seats on the north shore look south over the water.
+  for (const [x, z] of data.beach.bench)
+    seat([x, z, benchAngle(x, z)], 2.04, 0.492, 0.487, 0, terrain(x, z), { back: -1 })
   for (const [x, z] of data.beach.picnic_site) {
     const lateral = across(x, z, 0.19)
     const base = terrain(x, z)
-    add(site(x, z, 2.26, 1.96, 0.19).ring, (X, Z) =>
+    const table = site(x, z, 2.26, 1.96, 0.19)
+    for (const side of [-1, 1]) row([...table.point(0, side * 0.81), table.a], 2.25, base + 0.492, side)
+    add(table.ring, (X, Z) =>
       base + (Math.abs(lateral(X, Z)) <= 0.54 ? 0.839 : 0.492),
     )
   }
+  return rows
 }

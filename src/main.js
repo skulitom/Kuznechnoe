@@ -8,6 +8,8 @@ import {
   Map as MapIcon,
   Footprints,
   PawPrint,
+  Armchair,
+  PersonStanding,
   Camera,
   Info,
   Maximize,
@@ -207,7 +209,7 @@ function help() {
     <div class="help">
     <p>${icon(Orbit)}<span><b>Обзор</b> Вращайте и наклоняйте камеру левой кнопкой мыши. Масштаб меняется колёсиком или двумя пальцами.</span></p>
     <p>${icon(Move)}<span><b>Перемещение</b> Перетаскивайте вид правой кнопкой мыши или двумя пальцами. Можно использовать стрелки. Двойной щелчок приближает выбранное место.</span></p>
-    <p>${icon(Footprints)}<span><b>Прогулка</b> Идите с помощью WASD (ЦФЫВ) или стрелок. Для бега удерживайте Shift, для прыжка нажмите пробел. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Для ускорения удерживайте Shift или кнопку «Быстрее» на телефоне. Зимой по льду можно ходить. Чтобы присесть на ходу или на бегу, удерживайте C (С). Ctrl используйте со стрелками. В полноэкранном режиме (F) с захватом мыши браузер может разрешить Ctrl с WASD. Иначе Ctrl+W закрывает вкладку, а Ctrl+Shift+W — окно. Чтобы забраться на уступ, прыгните и продолжайте двигаться к нему. У низкой крыши повернитесь к краю и прыгните. Если дотянетесь, то подтянетесь автоматически. Кнопка с динамиком или клавиша N (Т) включает и выключает звуки природы, в том числе хруст снега под ногами зимой. Щёлкните по сцене, чтобы осматриваться мышью. Esc вернёт курсор. У дверей «Пятёрочки» и «Солнышка» нажмите E (У) или коснитесь кнопки на экране. Так же можно поднять откидную часть прилавка в «Солнышке». На телефоне двигайтесь джойстиком и поворачивайте камеру пальцем.</span></p>
+    <p>${icon(Footprints)}<span><b>Прогулка</b> Идите с помощью WASD (ЦФЫВ) или стрелок. Для бега удерживайте Shift, для прыжка нажмите пробел. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Для ускорения удерживайте Shift или кнопку «Быстрее» на телефоне. Зимой по льду можно ходить. Чтобы присесть на ходу или на бегу, удерживайте C (С). Ctrl используйте со стрелками. В полноэкранном режиме (F) с захватом мыши браузер может разрешить Ctrl с WASD. Иначе Ctrl+W закрывает вкладку, а Ctrl+Shift+W — окно. Чтобы забраться на уступ, прыгните и продолжайте двигаться к нему. У низкой крыши повернитесь к краю и прыгните. Если дотянетесь, то подтянетесь автоматически. Кнопка с динамиком или клавиша N (Т) включает и выключает звуки природы, в том числе хруст снега под ногами зимой. Щёлкните по сцене, чтобы осматриваться мышью. Esc вернёт курсор. У дверей «Пятёрочки» и «Солнышка» нажмите E (У) или коснитесь кнопки на экране. Так же можно поднять откидную часть прилавка в «Солнышке». Чтобы сесть на скамейку, подойдите к ней и нажмите E (У) или коснитесь кнопки «Сесть». Чтобы встать, нажмите E ещё раз, пробел или начните идти. На телефоне двигайтесь джойстиком и поворачивайте камеру пальцем.</span></p>
     <p>${icon(CloudSnow)}<span><b>Погода и освещение</b> В меню справа вверху выберите время года, погоду и время суток. Чтобы земля покрылась снегом, выберите зиму. Для снегопада включите «Снег».</span></p>
     <p>${icon(MapIcon)}<span><b>Старт с карты</b> Нажмите «Выбрать старт», укажите точку на карте и выберите «Идти отсюда». Клавиша M вернёт вас на карту.</span></p>
     <p>${icon(Route)}<span><b>К Окунёвке</b> Следуйте вдоль золотой линии. Выберите остановку или точку на графике высот. Пробел ставит маршрут на паузу. Нажмите «Прогулка», чтобы продолжить пешком.</span></p></div>
@@ -219,7 +221,7 @@ function help() {
     <div class="help">
     <p>${icon(Orbit)}<span><b>Orbit</b> Drag to turn and tilt. Scroll or pinch to zoom.</span></p>
     <p>${icon(Move)}<span><b>Move</b> Right-drag, use two fingers or press the arrow keys. Double-click the ground to move closer.</span></p>
-    <p>${icon(Footprints)}<span><b>Walk</b> Move with WASD or arrows, hold Shift to run and press Space to jump. Walk into a lake to start swimming automatically. Hold Shift or the Faster button on touchscreens to swim faster. In winter you can walk on the ice. Hold C to crouch while walking or running. Ctrl also works with the arrow keys. For Ctrl with WASD, press F and use mouse look in a browser that allows keyboard lock. Otherwise Ctrl+W can close the tab and Ctrl+Shift+W can close the window. To climb a ledge, jump and keep moving toward it. Face a low roof and jump near the edge to pull yourself up automatically if it’s within reach. Press N or use the speaker button to toggle nature sounds, including the crunch of snow underfoot in winter. Click the scene to look with your mouse. Esc releases it. Face the doors at Pyaterochka or Solnishko and press E or tap the prompt. Use the same control for the counter hatch in Solnishko. On touchscreens use the stick and swipe to look.</span></p>
+    <p>${icon(Footprints)}<span><b>Walk</b> Move with WASD or arrows, hold Shift to run and press Space to jump. Walk into a lake to start swimming automatically. Hold Shift or the Faster button on touchscreens to swim faster. In winter you can walk on the ice. Hold C to crouch while walking or running. Ctrl also works with the arrow keys. For Ctrl with WASD, press F and use mouse look in a browser that allows keyboard lock. Otherwise Ctrl+W can close the tab and Ctrl+Shift+W can close the window. To climb a ledge, jump and keep moving toward it. Face a low roof and jump near the edge to pull yourself up automatically if it’s within reach. Press N or use the speaker button to toggle nature sounds, including the crunch of snow underfoot in winter. Click the scene to look with your mouse. Esc releases it. Face the doors at Pyaterochka or Solnishko and press E or tap the prompt. Use the same control for the counter hatch in Solnishko. At a bench, press E or tap Sit down. To get up, press E again, press Space or start walking. On touchscreens use the stick and swipe to look.</span></p>
     <p>${icon(CloudSnow)}<span><b>Weather and light</b> Open the season menu at the top right to choose weather and time of day. Winter covers the ground in snow. Choose Snow for falling flakes in any season.</span></p>
     <p>${icon(MapIcon)}<span><b>Start on the map</b> Choose Pick walk start, tap a spot and select Walk here. Press M to return to the map.</span></p>
     <p>${icon(Route)}<span><b>Okunovka route</b> Follow the gold line, scrub the elevation profile or jump to a stop. Space pauses playback. Select Walk to take over at that point.</span></p></div>
@@ -917,10 +919,17 @@ function switchMode(mode, capture = true) {
 }
 function interact() {
   if (s.mode !== 'walk' || world.cats.petting) return
-  if (useSunDoor(s) || useDoor(s)) dirty = true
+  if (s.seat) {
+    player.toggleSeat()
+    dirty = true
+  } else if (useSunDoor(s) || useDoor(s)) dirty = true
   else if (world.cats.pet(s, player.surface)) {
     el('status').hidden = true
     ambience.purr()
+    dirty = true
+  } else if (player.toggleSeat(friends.other)) {
+    el('status').hidden = true
+    for (const key of ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']) keys.delete(key)
     dirty = true
   }
 }
@@ -928,12 +937,16 @@ function syncDoor() {
   const button = el('shopDoor')
   const action = sunAction(s) || doorAction(s)
   const cat = !action && world?.cats.action(s, player.surface)
-  button.hidden = (!action && !cat) || !!world?.cats.petting
+  const seat = s.seat || (!action && !cat && player?.seatAction(friends?.other))
+  button.hidden = (!action && !cat && !seat) || !!world?.cats.petting
   button.classList.toggle('pet', !!cat)
-  if (cat) {
-    const name = tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
+  button.classList.toggle('bench', !!seat)
+  button.classList.toggle('seated', !!s.seat)
+  if (cat || seat) {
+    const name = cat ? tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
+      : s.seat ? tr('Встать', 'Stand up') : tr('Сесть', 'Sit down')
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(PawPrint, 17) + name
+      button.querySelector('span').innerHTML = icon(cat ? PawPrint : s.seat ? PersonStanding : Armchair, 17) + name
   } else if (action) {
     button.querySelector('span').textContent =
       action === 'raise' ? tr('Поднять прилавок', 'Lift counter hatch') :
@@ -1389,16 +1402,20 @@ function navigate() {
     joy = [0, 0]
     stick.firstChild.style.transform = ''
   }
+  function jumpOrStand() {
+    if (s.seat) interact()
+    else player.jump()
+  }
   el('jump').onpointerdown = (e) => {
     e.preventDefault()
     if (s.swimming) {
       e.currentTarget.setPointerCapture(e.pointerId)
       keys.add('swimFast')
-    } else player.jump()
+    } else jumpOrStand()
   }
   el('jump').onlostpointercapture = () => keys.delete('swimFast')
   el('jump').onclick = (e) => {
-    if (!e.detail) player.jump()
+    if (!e.detail) jumpOrStand()
   }
   el('shopDoor').onclick = interact
   // Preserve the physical controls when the keyboard is set to Cyrillic.
@@ -1460,14 +1477,15 @@ function navigate() {
       return
     }
     if (k === 'e' && s.mode === 'walk' &&
-        (sunAction(s) || shopCoords(s.x, s.z) || world.cats.petting || world.cats.action(s, player.surface))) {
+        (s.seat || sunAction(s) || shopCoords(s.x, s.z) || world.cats.petting ||
+          world.cats.action(s, player.surface) || player.seatAction(friends.other))) {
       e.preventDefault()
       if (!e.repeat) interact()
       return
     }
     if (k === ' ' && s.mode === 'walk') {
       e.preventDefault()
-      if (!e.repeat) player.jump()
+      if (!e.repeat) jumpOrStand()
       return
     }
     if (k === 'h') {
@@ -1666,6 +1684,8 @@ async function start() {
           ? {
               jump: s.jump,
               crouching: s.crouch > 0,
+              seated: !!s.seat,
+              canSit: !world.cats.petting && !!player.seatAction(friends.other),
               swimming: s.swimming,
               wading: s.wading,
               onIce: s.onIce,
@@ -1679,7 +1699,7 @@ async function start() {
               velocity: player.velocity(),
               mouseLocked: document.pointerLockElement === canvas,
               wasdLocked,
-              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold C to crouch with WASD or Ctrl with arrows, Space jump, jump facing a nearby roof to pull up, keep moving into a ledge to climb, E use door or pet a nearby cat, N nature sounds, Esc release, M map',
+              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold C to crouch with WASD or Ctrl with arrows, Space jump, jump facing a nearby roof to pull up, keep moving into a ledge to climb, E sit down or stand up, use a door or pet a nearby cat, N nature sounds, Esc release, M map',
             }
           : {}),
         ...(route ? { routeMetres: route.d, playing: route.playing, onFoot: route.foot } : {}),

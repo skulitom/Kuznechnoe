@@ -27,6 +27,7 @@ export function position(s, player) {
     yaw: round(Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw))),
     pitch: round(s.pitch),
     crouch: round(s.crouch),
+    ...(s.seat && { seatYaw: round(s.seat.yaw) }),
     depth: round(s.immersion),
     upper: !!s.sunUpper,
     roof: player.onRoof,
@@ -53,11 +54,14 @@ export function readPosition(raw) {
     !inside(p.pitch, -1.6, 1.6) ||
     !inside(p.depth, 0, 1.001) ||
     !inside(p.crouch, 0, 0.68) ||
+    (p.seatYaw !== undefined && (!inside(p.seatYaw, -3.142, 3.142) || p.swimming || p.climbing || p.jumping)) ||
     !['upper', 'roof', 'jumping', 'swimming', 'climbing'].every((k) => typeof p[k] === 'boolean')
   )
     return
   const { x, y, z, yaw, pitch, crouch, depth, upper, roof, jumping, swimming, climbing } = p
-  return { x, y, z, yaw, pitch, crouch, depth, upper, roof, jumping, swimming, climbing }
+  const pose = { x, y, z, yaw, pitch, crouch, depth, upper, roof, jumping, swimming, climbing }
+  if (p.seatYaw !== undefined) pose.seatYaw = p.seatYaw
+  return pose
 }
 
 // Only an explicit host or join gesture creates a Peer. A connected pair can

@@ -1,0 +1,56 @@
+const { sin, cos, hypot, abs, min, max, PI } = Math
+const limit = (u, end) => max(-end, min(end, u))
+
+// Project onto the usable seat, so a long bench can be approached at either
+// end and two walkers can sit alongside one another.
+export function findSeat(rows, s, surface, blocked, other) {
+  if (s.mode !== 'walk' || s.target || s.seat || s.jump || s.swimming || s.wading || s.onIce) return
+  let nearest, range = 1.85
+  for (const row of rows) {
+    const dx = s.x - row.x, dz = s.z - row.z
+    if (abs(dx) > 4.5 || abs(dz) > 4.5) continue
+    const c = cos(row.a), t = sin(row.a)
+    const end = row.width / 2 - 0.34
+    const along = dx * c + dz * t, across = dz * c - dx * t
+    let u = limit(along, end)
+    const d = hypot(along - u, across)
+    if (d > range || s.pitch < -0.68) continue
+    // Looking toward the edge of the seat is enough. Directly against it
+    // (or standing on it) the seat can be below the field of view.
+    const toward = dx * sin(s.yaw) + dz * cos(s.yaw)
+    if (d > 0.82 && toward < 0.22 * d) continue
+    const rise = row.y - surface(s.x, s.z)
+    if (rise > 0.96 || rise < -0.64) continue
+    const side = -row.back || (across < 0 ? -1 : 1)
+    const yaw = (side > 0 ? PI : 0) - row.a
+    const point = (v) => ({ x: row.x + u * c - v * t, z: row.z + u * t + v * c })
+    if (other?.seatYaw != null) {
+      const ox = other.x - row.x, oz = other.z - row.z
+      const taken = ox * c + oz * t
+      if (abs(oz * c - ox * t) < 0.38 && abs(taken - u) < 0.7)
+        u = limit(taken + (taken > 0 ? -0.74 : 0.74), end)
+    }
+    const spot = point((row.back ? 0.105 : 0.04) * side)
+    // Check the approach only up to the bench's own collision margin.
+    if (d > 1.1 && blocked(spot.x + (s.x - spot.x) * 0.86 / d, spot.z + (s.z - spot.z) * 0.86 / d)) continue
+    const clear = ({ x, z }) => !blocked(x, z) && abs(row.y - surface(x, z) - 0.47) < 0.55
+    const exit = [point(side * 0.91), point(side * 1.16), { x: s.x, z: s.z }, point(-side * 0.94)].find(clear)
+    if (!exit) continue
+    nearest = { ...spot, y: row.y, yaw: Math.atan2(sin(yaw), cos(yaw)), pitch: row.pitch, exit }
+    range = d
+  }
+  return nearest
+}
+
+// Interpolate in camera space only. The simulation stays on a valid
+// support throughout and changes to mouse look are preserved.
+export function seatView(state, camera, view) {
+  const m = state.seatMotion
+  if (!m) return
+  const k = m.remaining ** 2 * (3 - 2 * m.remaining)
+  const yaw = state.yaw + m.turn * k, pitch = state.pitch + m.tilt * k
+  camera.x += m.dx * k
+  camera.y += m.dy * k
+  camera.z += m.dz * k
+  view.set(camera.x - sin(yaw) * cos(pitch), camera.y - sin(pitch), camera.z - cos(yaw) * cos(pitch))
+}

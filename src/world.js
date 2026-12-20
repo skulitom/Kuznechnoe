@@ -1,4 +1,5 @@
 import { eyeHeight } from './walk.js'
+import { seatView } from './seating.js'
 import { atmosphere, lightScene, outdoorMaterials } from './atmosphere.js'
 import { precipitation } from './precipitation.js'
 import { snowTracks } from './lakeWinter.js'
@@ -261,6 +262,7 @@ export async function createWorld(canvas, data) {
         height - Math.sin(pitch),
         z - Math.cos(yaw) * Math.cos(pitch),
       )
+      seatView(state, camera.position, view)
     } else {
       const height = H(x, z) + (state.lift || 0)
       const X = x + Math.sin(yaw) * Math.cos(pitch) * r,

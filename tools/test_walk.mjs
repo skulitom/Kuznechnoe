@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { captureMouse, mouseLook, walkLens } from '../src/mouseLook.js'
 import {
   centre,
+  benches,
   flags,
   localFloor,
   market,
@@ -136,6 +137,55 @@ import { catPurr, natureMap } from '../src/ambience.js'
 import { cats, neighbourhoodCats } from '../src/cats.js'
 import { atSpillway, culvertInlet } from '../src/shoreline.js'
 import { beachReeds, eastBeachWalk, sandTrack } from '../src/shoreAccess.js'
+
+test('all three stonemason benches face the carving and let the walker get up on the paving', () => {
+  const s = { mode: 'walk', season: 1, pitch: 0.47 }
+  const p = walker(town, s, false, (x, z) => localFloor(x, z, H(x, z)), H)
+  for (const b of benches) {
+    const dx = centre[0] - b.x, dz = centre[1] - b.z
+    assert.ok((dx * Math.sin(b.a) - dz * Math.cos(b.a)) / Math.hypot(dx, dz) > 0.99)
+    for (const exit of ['interact', 'move', 'jump']) {
+      p.reset()
+      const [x, z] = b.point(0, -1.46)
+      Object.assign(s, { x, z, yaw: Math.PI - b.a, pitch: 0.47 })
+      assert.deepEqual(p.start(x, z, 0), { x, z })
+      assert.ok(p.toggleSeat())
+      p.step(0.6, 0, 0, false)
+      assert.ok(s.seat && !s.seatMotion)
+      assert.ok(Math.abs(p.surface(s.x, s.z) + eyeHeight(s) - stoneFloor - 1.285) < 0.001)
+      assert.ok(-dx * Math.sin(s.yaw) - dz * Math.cos(s.yaw) > 3.7)
+      const seat = s.seat
+      s.yaw += 0.37
+      p.step(0.5, 0, 0, false)
+      assert.equal(s.x, seat.x)
+      assert.equal(s.z, seat.z)
+      if (exit === 'interact') p.toggleSeat()
+      if (exit === 'jump') p.jump()
+      if (exit === 'move') p.step(0.05, 0, -1, false)
+      assert.ok(!s.seat && !s.jump)
+      assert.ok(!p.start(s.x, s.z, 0).error)
+    }
+  }
+})
+
+test('a second visitor can sit beside a friend and airborne walkers cannot sit', () => {
+  const b = benches[1]
+  const [x, z] = b.point(0, -1.46)
+  const s = { x, z, mode: 'walk', season: 1, yaw: Math.PI - b.a, pitch: 0.21 }
+  const p = walker(town, s, true, () => stoneFloor, H)
+  s.jump = 0.2
+  assert.equal(p.toggleSeat(), false)
+  s.jump = 0
+  s.yaw += Math.PI
+  assert.equal(p.toggleSeat(), false)
+  s.yaw -= Math.PI
+  const first = p.seatAction()
+  assert.ok(p.toggleSeat({ x: first.x, z: first.z, seatYaw: first.yaw }))
+  assert.ok(Math.hypot(s.x - first.x, s.z - first.z) > 0.5)
+  assert.ok(!s.seatMotion)
+  p.reset()
+  assert.ok(!s.seat && !s.seatMotion)
+})
 
 test('the cats are reachable from the street and petting never moves the walker', () => {
   const scene = new THREE.Scene()

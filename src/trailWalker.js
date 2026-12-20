@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
-// A single visitor in walking coordinates. Their soles are the origin and
-// local -Z is forward, as it is for the first-person camera.
+// The origin is the soles when standing and the plank when seated.
+// Local -Z is forward, as it is for the first-person camera.
 export function trailWalker() {
   const group = (parent) => {
     const node = new T.Group()
@@ -135,7 +135,8 @@ export function trailWalker() {
       return
     }
     shell.color.setHex(guest ? 0xeba331 : 0x278db0)
-    shadow.visible = !p.jumping && !p.climbing && p.depth < 0.03
+    const seated = p.seatYaw != null
+    shadow.visible = !seated && !p.jumping && !p.climbing && p.depth < 0.03
     const pos = root.position
     const snap = !previous || Math.hypot(p.x - pos.x, p.z - pos.z, p.y - pos.y) > 7.5
     const blend = snap || instant ? 1 : 1 - Math.exp(-dt * 16)
@@ -144,7 +145,11 @@ export function trailWalker() {
     pos.x += dx
     pos.z += dz
     pos.y += (p.y - pos.y) * blend
-    yaw += Math.atan2(Math.sin(p.yaw - yaw), Math.cos(p.yaw - yaw)) * blend
+    const facing = p.seatYaw ?? p.yaw
+    yaw += Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw)) * blend
+    // Look around without rotating legs through the backrest.
+    const look = seated ? Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) : 0
+    head.rotation.y += (T.MathUtils.clamp(look, -1.24, 1.24) - head.rotation.y) * blend
     root.rotation.y = yaw
     const distance = snap ? 0 : Math.hypot(dx, dz)
     const speed = distance / Math.max(0.01, dt)
@@ -157,7 +162,12 @@ export function trailWalker() {
     const bend = duck * 1.105
     hips.position.y = 0.929 - 0.46 * duck - 0.945 * immersion + 0.026 * Math.abs(walk)
     chest.position.y = -0.109 * duck
+    chest.position.z = seated ? -0.024 : 0
     chest.rotation.x = -0.54 * duck - 0.065 * pace
+    if (seated) {
+      hips.position.y = 0.1
+      chest.rotation.x = -0.14
+    }
     if (p.swimming) {
       hips.position.y = 0.115
       chest.rotation.x = -1.18
@@ -177,6 +187,14 @@ export function trailWalker() {
         foot.rotation.x = 0.36
         arm.rotation.x = 2.38 + swing * 0.46
         arm.rotation.z = side * (0.85 + Math.cos(phase) * 0.47)
+      }
+      if (seated) {
+        leg.rotation.x = Math.PI / 2
+        shin.rotation.x = -1.45
+        foot.rotation.x = -leg.rotation.x - shin.rotation.x
+        arm.rotation.x = 0.24
+        arm.rotation.z = -side * 0.125
+        fore.rotation.x = 0.84
       }
       if (p.climbing) arm.rotation.x = 2.45
     }

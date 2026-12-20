@@ -33,6 +33,7 @@ import { eastObstacles } from './eastLayout.js'
 import { westObstacles } from './westLayout.js'
 import { beachPlan } from './beach.js'
 import { addLandings } from './landings.js'
+import { findSeat } from './seating.js'
 import { findGrip, handReach, pullUp } from './roofWalk.js'
 import { clamp } from './landscape.js'
 
@@ -71,6 +72,7 @@ function nearWall(points, x, z, margin) {
 const crouchDrop = 0.67
 const standingHeight = 1.87
 export function eyeHeight(state) {
+  if (state.seat) return 0.81
   return 1.77 - Math.max(state.crouch ?? 0, 1.43 * (state.immersion ?? 0)) + state.bob
 }
 
@@ -138,7 +140,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   if (hasSun) for (const p of shopObstacles()) index(p)
   if (data.buildings.some(([id]) => id === schoolId))
     for (const { ring, top } of stadiumObstacles()) index(ring, { top })
-  addLandings(data, terrain ?? (() => 0), (p, top) => index(p, { top }))
+  const seats = addLandings(data, terrain ?? (() => 0), (p, top) => index(p, { top }))
   for (const { ring, top } of handrails) index(ring, { top })
   if (data.buildings.some(([id]) => id === cornerId)) for (const p of yardObstacles()) index(p)
   const beach = beachPlan(data.beach, culvertInlet(data))
@@ -156,6 +158,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     return Math.max(baseSurface(x, z), waterAt(x, z)?.level ?? -Infinity)
   }
   function surface(x, z) {
+    if (s.seat && x === s.x && z === s.z) return s.seat.y
     const base = supportSurface(x, z)
     return x === s.x && z === s.z ? Math.max(base, roofY) : base
   }
@@ -308,6 +311,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   function reset() {
     stop()
+    s.seat = s.seatMotion = null
     s.crouch = s.jump = vy = stride = 0
     s.swimming = s.wading = s.onIce = false
     s.waterLevel = null
@@ -349,7 +353,37 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     reach = feet + maxReach
     grace = queued = 0
   }
+  function seatAction(other) {
+    if (grip || vy || Number.isFinite(roofY)) return
+    return findSeat(seats, s, surface, (x, z) => obstacle(x, z) || waterAt(x, z), other)
+  }
+  function toggleSeat(other) {
+    const seat = s.seat ? null : seatAction(other)
+    if (seat === undefined) return false
+    const { x, z, yaw, pitch } = s
+    const eye = surface(x, z) + eyeHeight(s)
+    const destination = seat || s.seat.exit
+    reset()
+    s.x = destination.x
+    s.z = destination.z
+    if (seat) {
+      s.seat = seat
+      s.yaw = seat.yaw
+      s.pitch = seat.pitch
+    }
+    refreshWater()
+    if (!reduced) {
+      const turn = yaw - s.yaw
+      s.seatMotion = {
+        remaining: 1, dx: x - s.x, dz: z - s.z,
+        dy: eye - surface(s.x, s.z) - eyeHeight(s),
+        turn: Math.atan2(Math.sin(turn), Math.cos(turn)), tilt: pitch - s.pitch,
+      }
+    }
+    return true
+  }
   function jump() {
+    if (s.seat) return toggleSeat()
     refreshWater()
     if (grip || s.swimming) return
     if ((!s.jump && !vy) || grace > 0) launch(surface(s.x, s.z) + s.jump)
@@ -368,7 +402,16 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     return p && p[0] > 0 && p[0] < 3.25 && doorPlanes.some((d) => Math.abs(p[1] - d) < 0.39)
   }
   function step(dt, right, back, run, onFootfall, crouch = false) {
-    const changed = refreshWater()
+    let changed = refreshWater()
+    if (s.seatMotion) {
+      s.seatMotion.remaining -= dt / 0.42
+      if (s.seatMotion.remaining <= 0) s.seatMotion = null
+      changed = true
+    }
+    if (s.seat) {
+      if (Math.hypot(right, back) < 0.1) return changed
+      toggleSeat()
+    }
     const duck = crouch && !s.swimming
     if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset &&
         (reduced || (!s.immersion && !s.swimming && !s.wading)) &&
@@ -545,7 +588,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   reset()
   return {
-    start, beside, standOnRoof, reset, jump, step, stop, surface, refreshWater, velocity: () => ({ x: vx, z: vz, up: vy }),
+    start, beside, standOnRoof, reset, jump, step, stop, surface, refreshWater, seatAction, toggleSeat,
+    velocity: () => ({ x: vx, z: vz, up: vy }),
     get climbing() { return !!grip },
     get onRoof() { return Number.isFinite(roofY) && !s.jump },
   }
