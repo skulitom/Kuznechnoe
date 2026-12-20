@@ -129,17 +129,13 @@ let route = null,
   stripScroll = 0
 const keys = new Set()
 const ctrlHeld = () => keys.has('ctrlLeft') || keys.has('ctrlRight')
-function clearKeys() {
-  keys.clear()
-  window.removeEventListener('beforeunload', confirmWalkExit)
-}
 // Windowed browsers may handle Ctrl+(Shift+)W before the page gets KeyW.
 // Only ask about leaving while the player is holding the crouch modifier.
 function confirmWalkExit(event) {
   if (!ctrlHeld() || modal.open || s.mode !== 'walk') return
   event.preventDefault()
   event.returnValue = true
-  clearKeys()
+  keys.clear()
 }
 
 // Keyboard Lock handles reserved shortcuts only in page-initiated fullscreen.
@@ -147,9 +143,13 @@ function confirmWalkExit(event) {
 let wasdRequest = null
 let wasdLocked = false
 function syncWalkKeyboard() {
+  // Register on entry. A close shortcut may reach Chrome before it learns
+  // about a listener added by the Control keydown handler.
+  const walking = s.mode === 'walk' && !modal.open
+  if (walking) window.addEventListener('beforeunload', confirmWalkExit)
+  else window.removeEventListener('beforeunload', confirmWalkExit)
   if (!navigator.keyboard?.lock) return
-  const active =
-    s.mode === 'walk' && document.fullscreenElement && document.pointerLockElement === canvas && !modal.open
+  const active = walking && document.fullscreenElement && document.pointerLockElement === canvas
   if (!active) {
     if (wasdRequest) navigator.keyboard.unlock()
     if (wasdLocked && s.mode === 'walk' && document.pointerLockElement === canvas && !modal.open)
@@ -187,7 +187,7 @@ function dialog(html, kind = '') {
     a.rel = 'noopener noreferrer'
   }
   el('dismiss').onclick = () => modal.close()
-  clearKeys()
+  keys.clear()
   if (!modal.open) modal.showModal()
   syncWalkKeyboard()
   modal.scrollTop = 0
@@ -629,7 +629,7 @@ function leave() {
   s.orbitFov = null
   selected = null
   flight = null
-  clearKeys()
+  keys.clear()
   s.picking = false
   spot = null
   player.reset()
@@ -1259,7 +1259,7 @@ function navigate() {
     joy = [0, 0]
   function release() {
     look.reset()
-    clearKeys()
+    keys.clear()
     joy = [0, 0]
     player.stop()
     el('joystick').firstChild.style.transform = ''
@@ -1398,10 +1398,8 @@ function navigate() {
     const k = keyName(e)
     if (s.mode === 'walk' && (k === 'ctrlLeft' || k === 'ctrlRight' || (k === 'c' && !e.ctrlKey))) {
       if (e.target.tagName === 'INPUT' || e.repeat) return
-      if (k !== 'c' && !ctrlHeld()) {
-        window.addEventListener('beforeunload', confirmWalkExit)
-        if (!wasdLocked) tell('Hold C to crouch with WASD. Ctrl+W can close this tab.')
-      }
+      if (k !== 'c' && !ctrlHeld() && !wasdLocked)
+        tell('Hold C to crouch with WASD. Ctrl+W can close this tab.')
       keys.add(k)
       return
     }
@@ -1481,10 +1479,7 @@ function navigate() {
       keys.add(k)
     }
   }
-  window.onkeyup = (e) => {
-    keys.delete(keyName(e))
-    if (e.key === 'Control' && !ctrlHeld()) window.removeEventListener('beforeunload', confirmWalkExit)
-  }
+  window.onkeyup = (e) => keys.delete(keyName(e))
   window.onblur = release
   return (dt) => {
     if (route || modal.open) return
