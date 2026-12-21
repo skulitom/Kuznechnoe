@@ -121,6 +121,8 @@ import { sampler } from '../src/landscape.js'
 import { addCrown, plantShrub, plantTree } from '../src/treePlacement.js'
 import { treeShade } from '../src/treeShade.js'
 import { nearbyTrees } from '../src/treeDetail.js'
+import { roadProfiles, gravelWidth } from '../src/roadSurface.js'
+import { streetCovers } from '../src/streets.js'
 import { pathNetwork, trimJunctions, junctionSurface } from '../src/pathJunctions.js'
 import { paving, roadSections, crossSection, pavementLevels } from '../src/paving.js'
 
@@ -3870,6 +3872,54 @@ test('the southern camera lies in the Yubileynaya turn and the shop road retains
   for (const i of [9, 297]) {
     const record = audit(town, H).issues.find(([id]) => id === i)
     assert.ok(record[4] < 0.14 && record[8] < 0.065, JSON.stringify(record))
+  }
+})
+
+test('road profiles apply only to laid strips and keep their width across clipped terrain facets', () => {
+  const profile = roadProfiles()
+  const batch = pavingBatch()
+  const pad = (x, z, w, length) => {
+    const v = length / 8
+    const start = batch.vertices.length / 3
+    paving(batch, [[x,z,0,0], [x,z+w,1,0], [x+length,z+w,1,v], [x+length,z,0,v]],
+      0.07, new THREE.Color(0xaaaaaa), H)
+    return [start, batch.vertices.length / 3, w, v]
+  }
+  const walk = pad(362, -124, gravelWidth(1.35), 33)
+  profile.record(...walk)
+  const apron = pad(1184, 61, 12, 7)
+  const road = pad(412, 103, gravelWidth(4), 61)
+  profile.record(...road)
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(batch.vertices, 3))
+  profile.attach({ geometry })
+  const size = geometry.attributes.roadSize
+  assert.equal(size.count, geometry.attributes.position.count)
+  assert.ok(walk[1] > 4 && road[1] - road[0] > 4)
+  for (let i = 0; i < size.count; i++) {
+    const strip = i < apron[0] ? walk : i < road[0] ? null : road
+    assert.ok(Math.abs(size.getX(i) - (strip?.[2] ?? 0)) < 1e-6)
+    assert.ok(Math.abs(size.getY(i) - (strip?.[3] ?? 0)) < 1e-6)
+  }
+  assert.ok(Math.abs(walk[2] - 1.61) < 1e-6)
+  assert.ok(Math.abs(road[2] - 4.85) < 1e-6)
+})
+
+test('street covers sit on asphalt, with grates along kerbs and clear of the zebras', () => {
+  const lookup = roadIndex(town.roads)
+  const covers = streetCovers(town.roads, lookup)
+  assert.ok(covers.some(c => c.drain) && covers.some(c => !c.drain))
+  for (const { x, z, angle, drain } of covers) {
+    assert.ok(zebras.every(([a, b]) => Math.hypot(a - x, b - z) > 3.5))
+    assert.ok(lookup.street(x, z))
+    const r = drain ? .22 : .47
+    for (const side of [-1, 1]) {
+      assert.ok(lookup.blocked(x - side * r * Math.sin(angle), z + side * r * Math.cos(angle), null, 0))
+    }
+    if (drain) {
+      const clear = [-1,1].some(s => !lookup.blocked(x - .5 * s * Math.sin(angle), z + .5 * s * Math.cos(angle), null, 0))
+      assert.ok(clear)
+    }
   }
 })
 

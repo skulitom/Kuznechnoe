@@ -103,11 +103,11 @@ export function outdoorMaterials(uniforms) {
       const before = mat.onBeforeCompile, key = mat.customProgramCacheKey()
       const windows = mat.userData.homeWindows
       const paving = mat.defines?.CITY_ASPHALT || mat.defines?.YARD
-      const { terrain, pavement, streetObjects, streetLens } = mat.userData
+      const { terrain, pavement, unpaved, streetObjects, streetLens } = mat.userData
       const mapped = pavement || streetObjects
       const photo = windows === 'photo'
       const surface = mat.userData.cabin ? 'cabin' : windows ||
-        (terrain ? 'terrain' : streetObjects ? 'props' : streetLens ? 'lens' : paving ? 'asphalt' : pavement ? 'paths' : 'outdoor')
+        (terrain ? 'terrain' : streetObjects ? 'props' : streetLens ? 'lens' : paving ? 'asphalt' : unpaved ? 'gravel' : pavement ? 'paths' : 'outdoor')
       mat.customProgramCacheKey = () => key + '-weather-' + surface
       mat.onBeforeCompile = function(shader, renderer) {
         before.call(this, shader, renderer)
@@ -140,7 +140,14 @@ export function outdoorMaterials(uniforms) {
             gl_FragColor.rgb += reflectedBeam * max(1. - gl_FragColor.rgb, 0.);
             ${paving ? `
               float sheen=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-              gl_FragColor.rgb = mix(gl_FragColor.rgb,gl_FragColor.rgb*.62+horizon*.37*sheen,air.z*(1.-season.z));
+              float damp = air.z * (1. - season.z);
+              gl_FragColor.rgb = mix(gl_FragColor.rgb,gl_FragColor.rgb*.62+horizon*.37*sheen,damp);
+              #if CITY_ASPHALT
+                // Shallow rainwater collects in hollows in the aggregate.
+                gl_FragColor.rgb = mix(gl_FragColor.rgb, horizon * (.11 + .7*sheen), damp * pools * .68);
+              #endif
+            ` : unpaved ? `
+              gl_FragColor.rgb *= mix(vec3(1.), vec3(.64,.606,.562), air.z * (1. - season.z));
             ` : ''}
             ${streetLens ? `
               gl_FragColor.rgb += vec3(1.65,1.17,.67)*vLamp*smoothstep(.08,.59,air.y);

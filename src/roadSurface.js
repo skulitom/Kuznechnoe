@@ -1,0 +1,135 @@
+import * as T from 'three'
+
+// Surveyed widths are the worn part of the route. Give loose aggregate
+// some extra room outside it, on the same mesh as the road itself.
+export function gravelWidth(width) {
+  return width + (width < 2 ? 0.26 : 0.85)
+}
+
+// A batch can also include individually laid aprons with unrelated UVs.
+// Keep those at zero width. Record one range per strip, then expand it once
+// after clipping so inserted terrain vertices carry identical dimensions.
+export function roadProfiles() {
+  const spans = []
+  function record(first, end, width, repeats) {
+    if (end > first) spans.push({ first, end, width, repeats })
+  }
+  function attach(mesh) {
+    const values = new Float32Array(mesh.geometry.attributes.position.count * 2)
+    for (const { first, end, width, repeats } of spans) {
+      for (let i = first; i < end; i++) {
+        values[2 * i] = width
+        values[2 * i + 1] = repeats
+      }
+    }
+    mesh.geometry.setAttribute('roadSize', new T.BufferAttribute(values, 2))
+    spans.length = 0
+  }
+  return { record, attach }
+}
+
+export function roadVarying(shader) {
+  const varying = 'varying vec2 vRoadSize;\n'
+  shader.vertexShader = 'attribute vec2 roadSize;\n' + varying +
+    shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoadSize=roadSize;')
+  shader.fragmentShader = varying + shader.fragmentShader
+}
+
+// The same world projection as the car parks continues across the middle
+// of the junction. Fade lateral details near the ends of the strip.
+export const asphaltWear = `
+  float width = vRoadSize.x;
+  float grit = texture2D(aggregate, p * 1.49).g - .266;
+  float coarse = texture2D(aggregate, p.yx * .248).r - .37;
+  float fresh = smoothstep(.038, .065, bed + .63 * dustBase + .07 * grain + .06 * grit);
+  float value = clamp(.2 + .32 * sand + .37 * grain + .32 * grit + .19 * coarse, .08, .39);
+  vec3 bitumen = vec3(.984,.977,.964) * value;
+  diffuseColor.rgb = mix(diffuseColor.rgb, bitumen, .34 + .31 * repair);
+  diffuseColor.rgb *= (1.02 - .31 * fresh) * clamp(1. + .8 * bed + .51 * dustBase, .78, 1.24);
+  float roadWear = 0.;
+  if (width > 0.) {
+    vec2 uv = vMapUv;
+    float endFade = smoothstep(.01, .48, min(uv.y, vRoadSize.y - uv.y));
+    float offset = abs(uv.x - .5) * width;
+    float edge = width * .5 - offset;
+    float drift = .043 * sin(2.3 * uv.y) + .06 * sin(.87 * uv.y) + .38 * dustBase;
+    float lane = width > 5.3 ? abs(offset - width * .247 + drift) : offset;
+    float delta = width < 2.6 ? offset : abs(lane - .79 + drift * .51);
+    float polished = 1. - smoothstep(.04, .44 + .12 * (1. - step(2.6,width)), delta + grit * .22);
+    roadWear = polished * endFade;
+    float chip = .26 * grit + .18 * grain + .23 * coarse;
+    float border = edge + chip;
+    if (border < -.038 && endFade > .58) discard;
+    float gutter = (1. - smoothstep(.0, .51, border)) * endFade;
+    float dust = (1. - smoothstep(-.02, .21, border + .32 * sand)) * endFade;
+    diffuseColor.rgb *= 1. - .23 * gutter - roadWear * (.16 + .27 * grain);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.304,.26,.20) * (.92 + 2.3 * grit + 1.7 * grain), dust * .71);
+  }
+`
+
+// One continuous surface, from compacted grit to the loose verge. Narrow
+// paths have a single wandering tread. The wheel spacing stays in metres.
+export const unpavedWear = `
+  vec2 q = courtXY;
+  float grit = texture2D(aggregate, q * 1.18).g - .266;
+  float stone = texture2D(aggregate, q.yx * .44).g - .266;
+  float bank = texture2D(aggregate, q * .132).r - .399;
+  float sand = texture2D(map, q.yx * .173).g - .344;
+  float fine = texture2D(map, q * 1.72).g - .344;
+  float noise = .39 * stone + .48 * grit + .55 * sand;
+  float grain = clamp(.93 + 1.16 * grit + 1.37 * fine + .66 * stone + .8 * sand, .49, 1.53);
+  float width = vRoadSize.x;
+  float roadWear = 0.;
+  if (width > 0.) {
+    bool walk = width < ${gravelWidth(2.5).toFixed(2)};
+    float along = vMapUv.y;
+    float drift = (walk ? .119 : .07) * sin(along * 3.1) + .049 * sin(along * 8.3) + .29 * sand;
+    float offset = abs((vMapUv.x - .5) * width + drift);
+    float spread = walk ? .153 : .33;
+    float edge = width * .5 - offset - spread + noise + .46 * bank + .068 * sin(5.2 * along);
+    if (edge < -.042) discard;
+    float rim = 1. - smoothstep(-.12, walk ? .35 : .63, edge);
+    float tread = walk ? offset : abs(offset - .79);
+    roadWear = (1. - smoothstep(.06, walk ? .41 : .48, tread + .34 * noise))
+      * (.66 + .34 * smoothstep(-.1, .05, bank + .32 * stone));
+    float soilMix = smoothstep(-.16, .19, .58 * bank + .86 * sand + .2 * stone);
+    vec3 loam = mix(vec3(.217,.158,.111), vec3(.35,.297,.232), soilMix);
+    vec3 road = mix(loam, vec3(.487,.394,.299), .74 * roadWear);
+    float loose = smoothstep(.15, .39, grit + .42 * stone) * (1. - .7 * roadWear);
+    road = mix(road, vec3(.59,.54,.445), loose);
+    road = mix(road, vec3(.098,.084,.042), rim * (.61 + .24 * soilMix));
+    diffuseColor.rgb = road * mix(grain, 1., .19 * roadWear) * clamp(1. + .34 * bank, .74, 1.19);
+  } else {
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.31,.262,.209), .4) * grain;
+  }
+`
+
+// A compacted centre and disturbed, stony margins on the smaller hand-laid
+// paths. Keep their local colours and occlusion under the railway bridge.
+export const footWear = `
+  float stones = texture2D(aggregate, courtXY * 1.09).g - .266;
+  float clay = texture2D(aggregate, courtXY.yx * .184).g - .266;
+  float dust = texture2D(map, courtXY * .476).g - .344;
+  float edgeNoise = .26 * stones + .23 * clay + .19 * dust;
+  rim += edgeNoise + .018 * sin(uv.y * 7.1);
+  marks = 1. - smoothstep(.032, .231, x + edgeNoise * .39);
+  float gritPatch = smoothstep(-.078, .094, clay + .52 * dust);
+  diffuseColor.rgb *= mix(vec3(.67,.591,.47), vec3(.96,.945,.91), gritPatch)
+    * clamp(1.04 + 1.25 * stones + .94 * dust, .48, 1.49);
+  diffuseColor.rgb += vec3(.124,.117,.097) * smoothstep(.115,.28,stones + dust) * (1. - .7 * marks);
+`
+
+// The lower strip beneath asphalt is the gravel shoulder. Its texture
+// runs in metres so it does not stretch along a long bend.
+export const shoulderWear = `
+  if (vRoadSize.x > 0.) {
+    float fine = texture2D(aggregate, courtXY * 1.26).g - .266;
+    float grit = texture2D(aggregate, courtXY * .57).g - .266;
+    float sand = texture2D(aggregate, courtXY * .185).g - .266;
+    float side = min(vMapUv.x, 1. - vMapUv.x) * vRoadSize.x;
+    float rim = side + .62 * grit + .51 * fine + .96 * sand - .094;
+    if (rim < 0.) discard;
+    vec3 dust = mix(vec3(.118,.091,.065), vec3(.348,.289,.219), smoothstep(-.07,.09,sand + .52 * grit));
+    diffuseColor.rgb = dust * clamp(.95 + 2.76 * fine + 1.38 * grit, .33, 1.75) * (.64 + .36 * smoothstep(0.,.28,rim));
+  }
+`

@@ -5,8 +5,122 @@ import * as T from 'three'
 import { railPoint, datum, deck, bearing, nameBoards, yardFrames } from './stationPlan.js'
 import { paving } from './paving.js'
 
+// Approximate details on the four town streets. Distances follow each
+// centreline in metres. Signed lateral offsets put inlets by the kerbs.
+const ironwork = new Map([
+  ['Юбилейная улица', [
+    [75, 1.48], [81, 2.58, true], [116, -2.58, true], [146, -1.22],
+    [190, 1.13], [246, -2.58, true], [266, -1.43], [319, 2.58, true],
+    [341, 1.28], [373, -2.58, true], [404, -1.7], [449, 1.03], [488, 2.58, true],
+  ]],
+  ['Пионерская улица', [[27, 1.61], [92, -1.56], [146, .87], [181, -2.55, true], [186, -1.46], [235, 2.55, true]]],
+  ['улица Гагарина', [[26, 1.43], [66, -1.27], [150, 1.62], [196, -1.25], [255, 1.16]]],
+  ['Молодёжная улица', [[21, -.86], [57, -1.64], [72, -2.52, true], [104, 1.42], [156, 1.26], [204, -1.74]]],
+])
+
+export function streetCovers(roads, lookup) {
+  const covers = []
+  for (const [line, width, dirt, name] of roads) {
+    const layout = ironwork.get(name)
+    if (!layout || dirt) continue
+    let distance = 0
+    for (let i = 1; i < line.length; i++) {
+      const [x, z] = line[i - 1]
+      const dx = line[i][0] - x, dz = line[i][1] - z
+      const length = Math.hypot(dx, dz)
+      for (const [at, side, drain = false] of layout) {
+        const s = at - distance
+        if (s < .6 || s > length - .6 || Math.abs(side) + (drain ? .22 : .47) > width / 2) continue
+        const X = x + (dx * s - dz * side) / length
+        const Z = z + (dz * s + dx * side) / length
+        if (!lookup.blocked(X, Z, line, 1.1)) covers.push({ x: X, z: Z, angle: Math.atan2(dz, dx), drain })
+      }
+      distance += length
+    }
+  }
+  return covers
+}
+
+function ironAtlas(c) {
+  // Raised ribs catch a lighter edge above a recessed, darker casting.
+  c.translate(128, 128)
+  function disc(r, color) {
+    c.fillStyle = color
+    c.beginPath()
+    c.arc(0, 0, r, 0, Math.PI * 2)
+    c.fill()
+  }
+  for (const [r, tint] of [[116,'#564d44'], [110,'#1f201d'], [105,'#867767'], [99,'#36312d'],
+    [95,'#191918'], [90,'#8b8172'], [87,'#45403b']]) disc(r, tint)
+  for (let i = 0; i < 32; i++) {
+    c.rotate(Math.PI / 16)
+    c.fillStyle = '#252220'
+    c.fillRect(25, -3, 59, 8)
+    c.fillStyle = '#857d70'
+    c.fillRect(25, -3, 59, 4)
+  }
+  for (const r of [26, 44, 62, 81]) {
+    c.beginPath()
+    c.arc(0, 0, r, 0, Math.PI * 2)
+    c.strokeStyle = '#312c27'
+    c.lineWidth = 7
+    c.stroke()
+    c.strokeStyle = '#938675'
+    c.lineWidth = 3
+    c.stroke()
+  }
+  for (const side of [-1, 1]) {
+    c.fillStyle = '#18181a'
+    c.fillRect(side * 70 - 5, -9, 10, 18)
+  }
+  c.translate(256, 0)
+  for (const [r, tint] of [[121,'#514a40'], [115,'#171614'], [109,'#807466'], [103,'#262521']]) {
+    c.fillStyle = tint
+    c.fillRect(-r, -r, r * 2, r * 2)
+  }
+  for (let i = -95; i <= 95; i += 19) {
+    c.fillStyle = '#716a61'
+    c.fillRect(i - 5, -98, 8, 196)
+    c.fillStyle = '#a59984'
+    c.fillRect(i - 5, -98, 2, 196)
+  }
+  c.fillStyle = '#625c54'
+  c.fillRect(-100, -6, 200, 12)
+}
+
+function streetIron({ scene, roads, roadLookup, H, Batch, surface, assets, season }) {
+  const batch = new Batch()
+  for (const { x, z, angle, drain } of streetCovers(roads, roadLookup)) {
+    const a = Math.cos(angle), b = Math.sin(angle)
+    const points = [[-1,-1], [-1,1], [1,1], [1,-1]].map(([u, v]) => {
+      const i = u * (drain ? .34 : .47), j = v * (drain ? .22 : .47)
+      return [x + a*i - b*j, z + b*i + a*j, (drain ? .75 : .25) + .249*u, .5 + .498*v]
+    })
+    paving(batch, points, .099, new T.Color(0xffffff), H)
+  }
+  const mesh = batch.finish(scene, surface(512, 256, ironAtlas), { alphaTest: .5 })
+  mesh.material.userData.pavement = true
+  mesh.material.onBeforeCompile = s => {
+    s.uniforms.season = season
+    s.uniforms.aggregate = { value: assets.rocky_gravel }
+    s.fragmentShader = 'uniform vec3 season; uniform sampler2D aggregate;\n' +
+      s.fragmentShader.replace('#include <color_fragment>', `
+        #include <color_fragment>
+        vec2 p = vMapUv * vec2(2.,1.);
+        float patina = texture2D(aggregate, p * 2.3).g;
+        diffuseColor.rgb *= .65 + 1.58 * patina;
+        // Snow catches in recesses and wears off the raised ribs first.
+        float crust = patina + .65 * texture2D(aggregate, p * .45).g - .48 * diffuseColor.g;
+        float cover = .13 + .84 * smoothstep(.29,.54,crust);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78,.82,.87), season.z * cover);
+      `)
+  }
+}
+
 // Small street-level details visible around Yubileynaya and Novostroyek.
-export function streetDetails({ scene, H, frame, rod, cable, surface, roads, roadLookup, solid, tops }) {
+export function streetDetails(context) {
+  const { scene, H, frame, rod, cable, surface, roads, roadLookup, solid, tops } = context
+  streetIron(context)
   const makeSign = (width, height, draw) =>
     new T.MeshBasicMaterial({
       map: surface(width, height, draw),

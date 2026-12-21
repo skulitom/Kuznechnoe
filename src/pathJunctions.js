@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { paving } from './paving.js'
 import { roadIndex } from './roads.js'
+import { gravelWidth } from './roadSurface.js'
 
 // Record the actual strips, after local reroutes, width changes and grading.
 // Each half-edge points away from its shared centre. A bend inside one strip
@@ -70,9 +71,9 @@ export function pathNetwork() {
   return { add, junctions }
 }
 
-// Ordinary gravel has a separate strip of loose stone beyond its wheel bed.
+// Include the same loose margins as the adjoining roads.
 function halfWidth({ surface, width }) {
-  return width / 2 + (surface === 'gravel' ? (width < 2 ? 0.13 : 0.425) : 0)
+  return (surface === 'gravel' ? gravelWidth(width) : width) / 2
 }
 
 // Check the newly rounded corners after planting. This preserves the seed
@@ -146,6 +147,7 @@ export function junctionSurface(joins, { scene, H, Batch, assets, season }) {
   })
   patch.renderOrder = -2
   patch.material.userData.pavement = true
+  patch.material.userData.unpaved = true
   patch.material.onBeforeCompile = shader => {
     shader.uniforms.arms = { value: field }
     shader.uniforms.aggregate = { value: assets.rocky_gravel }

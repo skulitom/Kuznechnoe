@@ -61,6 +61,7 @@ import { streetMarket } from './streetMarket.js'
 import { lakeApproach, lakeRoad } from './lakeRoad.js'
 
 import { crossingDetails } from './okunovka.js'
+import { asphaltWear, footWear, gravelWidth, roadProfiles, roadVarying, shoulderWear, unpavedWear } from './roadSurface.js'
 import { pathNetwork, junctionSurface, trimJunctions } from './pathJunctions.js'
 import { paving, roadSections, crossSection, pavementLevels } from './paving.js'
 import { courtRoad, gagarinaCourt } from './gagarinaCourt.js'
@@ -391,11 +392,16 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const paths = pathNetwork()
   // Each strip follows the sampled terrain and shares its UV distance across bends.
   function strip(batch, points, width, dy, color, repeat = 8, offset = 0, step = 4) {
+    const laid = width >= 1 && dy >= 0.034 && dy <= 0.09 && offset === 0
+    const profile = laid && profiles.get(batch)
+    const first = batch.vertices.length / 3
+    const nominal = width
+    if (laid && batch === gravel) width = gravelWidth(width)
     const sections = roadSections(points, Math.abs(offset) + width / 2)
-    if (width >= 1 && dy >= 0.034 && dy <= 0.09 && offset === 0) {
+    if (laid) {
       dy = pavementLevel(points, width, dy)
       const surface = pathTypes.get(batch)
-      if (surface && width <= 9) paths.add(sections, width, dy, surface)
+      if (surface && nominal <= 9) paths.add(sections, nominal, dy, surface)
     }
     let prev,
       s = 0
@@ -445,6 +451,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       }
       s += len
     }
+    if (profile) profile.record(first, batch.vertices.length / 3, width, s / repeat)
   }
   const roseRoad = new Batch(),
     forestLane = new Batch(),
@@ -461,6 +468,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     tracks = new Batch(),
     paint = new Batch()
   const apron = new Batch()
+  const profiles = new Map([asphalt, gravel, roads].map(batch => [batch, roadProfiles()]))
   const pathTypes = new Map([
     [asphalt, 'asphalt'], [stationRoad, 'asphalt'], [gardenLane, 'asphalt'], [northRoad, 'asphalt'],
     [gravel, 'gravel'], [roseRoad, 'red'], [downhill, 'trail'], [turnoff, 'trail'],
@@ -945,20 +953,17 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       strip(stationRoad, line, w + 0.71, 0.087, 0x808080, 7.92)
       continue
     }
-    strip(
-      roads,
-      line,
-      w + (w < 2 ? 0.26 : 0.85),
-      w < 2 ? 0.036 : 0.052,
-      dirt ? 0x877e6e : name === 'Пионерская улица' || name === 'Привокзальная улица' ? 0x837968 : 0xc6bba3,
-    )
-    strip(
-      dirt ? gravel : asphalt,
-      line,
-      w,
-      w < 2 ? 0.055 : w < 5 ? 0.07 : 0.087,
-      dirt ? 0xb0aaa2 : w < 2 ? 0xbeb8ad : 0x808080,
-    )
+    if (!dirt) {
+      strip(
+        roads,
+        line,
+        gravelWidth(w),
+        w < 2 ? 0.036 : 0.052,
+        name === 'Пионерская улица' || name === 'Привокзальная улица' ? 0x837968 : 0xc6bba3,
+      )
+    }
+    strip(dirt ? gravel : asphalt, line, w, w < 2 ? 0.055 : w < 5 ? 0.07 : 0.087,
+      dirt ? 0xb0aaa2 : w < 2 ? 0xbeb8ad : 0x808080)
     if (w >= 7 && !dirt) {
       strip(paint, line, 0.15, 0.118, 0xffffff)
       for (let side of [-1, 1]) strip(roads, line, 0.12, 0.122, 0xeee5cd, 8, side * (w / 2 - 0.27))
@@ -1247,7 +1252,10 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     [sandyPath, assets.gravel_road, 1.12],
   ]) {
     const mesh = batch.finish(scene, texture, flat)
+    const profile = profiles.get(batch)
+    if (profile) profile.attach(mesh)
     mesh.material.userData.pavement = true
+    mesh.material.userData.unpaved = texture === assets.gravel_road && batch !== yard
     mesh.material.defines = {
       CITY_ASPHALT: batch === asphalt || batch === stationRoad || batch === gardenLane ? 1 : 0,
       STATION_ROAD: batch === stationRoad || batch === gardenLane ? 1 : 0,
@@ -1272,6 +1280,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     const coverage = batch === yard ? driveMask(surface) : null
     mesh.material.onBeforeCompile = (s) => {
       courtWinter(s, season, assets)
+      if (profile) roadVarying(s)
       if (coverage) s.uniforms.drive = { value: coverage }
       s.uniforms.season = season
       s.uniforms.factor = { value: brightness }
@@ -1291,6 +1300,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
           float dustBase=texture2D(aggregate,mat2(.101,.057,-.057,.101)*p).g-.266;
           float grain=texture2D(aggregate,p*.51).g-.266;
           float repair=smoothstep(-.045,.069,bed+.54*dustBase+.19*grain);
+          float pools=smoothstep(.068,.099,-bed-.63*dustBase-.18*grain);
           vec3 old=texture2D(map,mat2(.128,.037,-.037,.128)*p).rgb;
           vec3 tarPatch=texture2D(map,mat2(.069,-.206,.206,.069)*p).rgb;
           vec3 surf=mix(old,tarPatch,repair);
@@ -1361,17 +1371,11 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
             diffuseColor.rgb=mix(vec3(.32,.236,.209),vec3(.459,.352,.324),clamp(.13+.35*wheel+.33*chip,0.,1.))*clamp(.37+.52*textureGain+.55*chip,.48,1.41);
           }
         #endif
+        #if CITY_ASPHALT && !STATION_ROAD
+          ${asphaltWear}
+        #endif
         #if GRAVEL
-          float offset=abs(vMapUv.x-.5+sin(vMapUv.y*5.)*.013);
-          float marks=1.-smoothstep(.028,.127,abs(offset-.253+surf.r*.03));
-          vec3 chips=texture2D(map,vMapUv*vec2(3.4,7.1)).rgb;
-          float chipsFine=texture2D(aggregate,courtXY*.91).g;
-          float dirts=texture2D(aggregate,courtXY*.137).r;
-          float fill=smoothstep(.27,.55,dirts+.18*marks);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.39,.325,.274)*(.52+1.53*chipsFine),.41*fill);
-          diffuseColor.rgb*=1.+(chipsFine-.277)*1.42;
-          float shoulder=smoothstep(.336,.517,offset+.095*(chips.r-.39));
-          diffuseColor.rgb*=(.81+.24*marks)*(.52+1.28*chips.g)*mix(vec3(1.),vec3(.66,.63,.54),shoulder);
+          ${unpavedWear}
         #endif
         #if TRAIL
           // Vary the worn width with sand, stones and vegetation. On the
@@ -1389,6 +1393,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
             rim=mix(rim,.32+roots,split);
           #endif
           #if TRAIL==3
+            {
+              ${footWear}
+            }
             float stones=texture2D(aggregate,uv*vec2(1.75,1.91)).g;
             float grit=texture2D(aggregate,uv*vec2(4.72,5.77)).r;
             // Blend the coarser railway ballast out along the trail.
@@ -1460,7 +1467,13 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
         if(season.z>.5){
           float prints=texture2D(aggregate,vMapUv*vec2(4.71,6.21)).r;
           float sand=texture2D(aggregate,vMapUv*.922).b;
-          float track=1.-smoothstep(.03,.115,abs(abs(vMapUv.x-.5)-.217+.18*(prints-.35)));
+          #if (CITY_ASPHALT && !STATION_ROAD) || GRAVEL
+            float track=roadWear;
+          #elif TRAIL==3
+            float track=marks;
+          #else
+            float track=1.-smoothstep(.03,.115,abs(abs(vMapUv.x-.5)-.217+.18*(prints-.35)));
+          #endif
           float snow=smoothstep(.251,.482,prints*.578+surf.g*.328+sand*.273-track*.068);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.895,.926,.975)*(.56+.465*worn),.26+.701*snow);
           #if TRAIL==3
@@ -1530,15 +1543,21 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     }),
     flat,
   )
+  profiles.get(roads).attach(verges)
+  verges.material.userData.pavement = true
+  verges.material.userData.unpaved = true
   verges.material.onBeforeCompile = (s) => {
+    roadVarying(s)
+    s.uniforms.aggregate = { value: assets.rocky_gravel }
     courtWinter(s, season, assets)
     s.uniforms.season = season
     s.fragmentShader =
-      'uniform vec3 season;\n' +
+      'uniform vec3 season;uniform sampler2D aggregate;\n' +
       s.fragmentShader.replace(
         '#include <color_fragment>',
         `
       #include <color_fragment>
+      ${shoulderWear}
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.844,.897,.96)*texture2D(map,vMapUv*2.3).r,season.z*.844);
     `,
       )
@@ -1562,7 +1581,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     }),
     flat,
   )
-  paint.finish(
+  const dashes = paint.finish(
     scene,
     surface(8, 64, (c) => {
       c.fillStyle = '#fffde4'
@@ -1570,6 +1589,19 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     }),
     { ...flat, alphaTest: 0.45 },
   )
+  dashes.material.userData.pavement = true
+  dashes.material.onBeforeCompile = s => {
+    courtWinter(s, season, assets)
+    s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      float abrasion = texture2D(courtGrit, courtXY * 1.65).g;
+      float faded = texture2D(courtGrit, courtXY * .32).r;
+      float margin = abs(vMapUv.x - .5);
+      float coverage = abrasion + .56 * faded - .14 * smoothstep(.26,.5,margin);
+      if (coverage < .285 + .29 * courtWeather.z) discard;
+      diffuseColor.rgb *= clamp(.28 + coverage, .47, 1.);
+    `)
+  }
   const route = new Batch(),
     narrow = new Batch()
   // The path crosses two narrow embankments and the stepped deck
@@ -1728,6 +1760,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const updateStairs = stairwell(scene, surface)
   const updateOffice = stationBuilding({ frame, scene, H, assets, rod, cable, apron: new Batch(), season, plants,surface })
   const plaza = apron.finish(scene, concrete, flat)
+  plaza.material.userData.pavement = true
   plaza.material.onBeforeCompile = (s) => {
     courtWinter(s, season, assets)
     s.uniforms.season = season
@@ -1742,7 +1775,10 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       float grooves=smoothstep(.494,.5,max(joint.x,joint.y));
       float grain=dot(stone,vec3(.35,.55,.1));
       float dust=dot(texture2D(map,vMapUv*4.).rgb,vec3(.35,.55,.1));
-      diffuseColor.rgb*=vec3(.98,.99,1.04)*(.17+grain*.89+dust*.31)*mix(1.,.65,grooves);
+      float pitting=texture2D(courtGrit,courtXY*1.82).g;
+      float age=texture2D(courtGrit,courtXY*.19).r;
+      diffuseColor.rgb*=vec3(.98,.99,1.04)*(.17+grain*.89+dust*.31)*mix(1.,.65,grooves)
+        *clamp(.95+.67*(pitting-.26)+.42*(age-.4),.58,1.34);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.91,.943,.982)*(.64+.67*dust),season.z*.82);
     `,
       )
@@ -1751,6 +1787,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   roadSigns({ scene, H, frame, rod, surface, solid, Batch })
   streetDetails({
     scene,
+    Batch,
+    season,
+    assets,
     H,
     frame,
     rod,

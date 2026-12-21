@@ -1080,6 +1080,9 @@ export function forest(
   }
   for (let i = 0; i < plants.shrubs.length; i += 8) {
     const [x, y, z, h, k, a, b, d] = plants.shrubs.slice(i, i + 8)
+    // Shrub cards pivot to face the camera. Check their spread at the
+    // road edge as well as the stem, leaving high branch sprays alone.
+    if (k < 8 && d >= 0 && roads.blocked(x, z, null, 0.3 + 0.74 * h)) continue
     if (pathDistance(x, z) < 1.86 + h * 0.3) continue
     if (onStadium(x, z, 1.5) || powerClearing(x, z, h * 0.55) || onPowerApron(x, z, h * 0.78)) continue
     if (sandTrack(x,z)<1.32+h*.26 || (h > 1.3 && k < 8 && shoreOpening(x, z)) || onPioneerPaving(x, z, 0.55) || inCourt(x, z, 0.68) || byYard(x, z, 0.68) || beachClearing(x, z, 1.46))
@@ -1327,8 +1330,18 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze) 
             continue
           if (a > -847 && a < -772 && b > -1554 && b < -1507) continue
           if (onEastSite(a, b) || atShop(a, b) || onExercisePad(a, b)) continue
-          if (!inGarden(a, b, 0.61) && !onPlaza(a, b) && !roads.blocked(a, b, line, 1.12))
-            positions.push(a, H(a, b) - 0.06, b, h)
+          if (inGarden(a, b, 0.61) || onPlaza(a, b) || roads.blocked(a, b, line, 1.12)) continue
+          positions.push(a, H(a, b) - 0.06, b, h)
+          // Low tufts reach the worn margins in clumps, with clear runs
+          // between them. Reuse the verge samples to keep the planting seed.
+          if (dirt && w < 5 && Math.sin(a * .97 + b * .68) + Math.cos(b * 1.3 - a * .38) > -.2) {
+            const inset = (w * .5 + .11 + h * .34) * side
+            const X = x + (dx * i - dz * inset) / l
+            const Z = z + (dz * i + dx * inset) / l
+            if (!roads.blocked(X, Z, line, .74) && !onStadium(X, Z, 1) && !onPowerApron(X, Z, .24)
+                && !onForecourt(X, Z) && !beachClearing(X, Z, .2) && !onPioneerPaving(X, Z, .28))
+              positions.push(X, H(X, Z) - .019, Z, .11 + .36 * h)
+          }
         }
       }
     }
