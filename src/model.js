@@ -28,6 +28,7 @@ import { parish } from './church.js'
 import { churchFloor } from './churchPlan.js'
 import { highTrack } from './eastRidge.js'
 import * as T from 'three'
+import { cellKey } from './spatialBatches.js'
 import { laneWorks, onLane } from './lane.js'
 import { hillFixtures } from './lookout.js'
 import { shopId, courtFloor, shopLocal } from './shopPlan.js'
@@ -160,7 +161,7 @@ class Batch {
     if (uv) this.uv.push(...uv)
     for (let i of indices) this.index.push(start + i)
   }
-  finish(scene, map = null, options = {}, cast = false) {
+  finish(scene, map = null, options = {}, cast = false, sharedMaterial = null) {
     const geo = new T.BufferGeometry()
     for (let [k, v, s] of [
       ['position', this.vertices, 3],
@@ -175,7 +176,7 @@ class Batch {
     this.colours = []
     this.uv = []
     this.index = []
-    const material = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, ...options })
+    const material = sharedMaterial ?? new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, ...options })
     const mesh = new T.Mesh(geo, material)
     mesh.castShadow = cast
     mesh.receiveShadow = true
@@ -223,15 +224,28 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     return { local, box, lamp, flood }
   }
   function instances(geo, collection, cast = true) {
-    const mesh = new T.InstancedMesh(geo, new T.MeshLambertMaterial(), collection.length)
-    mesh.material.userData.streetObjects = true
-    for (let [i, [mat, c]] of collection.entries()) {
-      mesh.setMatrixAt(i, mat)
-      mesh.setColorAt(i, new T.Color(c))
+    const material = new T.MeshLambertMaterial()
+    material.userData.streetObjects = true
+    // Keep linked objects together locally. One town-wide bounding sphere
+    // submitted every railing, pole and wall to every camera and shadow pass.
+    const cells = new Map()
+    for (const part of collection) {
+      const e = part[0].elements
+      const key = cellKey(e[12], e[14], 320)
+      if (!cells.has(key)) cells.set(key, [])
+      cells.get(key).push(part)
     }
-    mesh.castShadow = cast
-    mesh.receiveShadow = true
-    scene.add(mesh)
+    const tint = new T.Color()
+    for (const list of cells.values()) {
+      const mesh = new T.InstancedMesh(geo, material, list.length)
+      for (let i = 0; i < list.length; i++) {
+        mesh.setMatrixAt(i, list[i][0])
+        mesh.setColorAt(i, tint.set(list[i][1]))
+      }
+      mesh.castShadow = cast
+      mesh.receiveShadow = true
+      scene.add(mesh)
+    }
   }
 
   function building([id, ring, kind, levels, cladding]) {

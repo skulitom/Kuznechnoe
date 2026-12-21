@@ -27,14 +27,15 @@ import { hillPaths } from './lookout.js'
 import { ridgeDetails } from './ridges.js'
 import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
-import { asset, photoURL } from './assets.js'
+import { asset, binary, photoURL } from './assets.js'
+import { textures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
 import { neighbourhoodCats } from './cats.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
 import { town, mix, dist } from './model.js'
 
-export async function createWorld(canvas, data) {
+export async function createWorld(canvas, townData, progress) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   const gl = renderer.getContext(),
     debug = gl.getExtension('WEBGL_debug_renderer_info')
@@ -42,71 +43,31 @@ export async function createWorld(canvas, data) {
   const small = software || matchMedia('(pointer:coarse)').matches
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(48, 1, 0.5, 6300)
-  const loader = new T.TextureLoader()
-  const binary = async (name) => (await fetch(asset('geo/' + name + '.bin'))).arrayBuffer()
+  const geography = Promise.all([townData, binary('height'), binary('trees'), binary('stonemason')])
+  // TextureLoader returns the texture immediately. Terrain shaders can compile
+  // against those handles while the browser is still downloading the pixels.
+  const manager = new T.LoadingManager()
+  const images = new Promise(resolve => { manager.onLoad = resolve })
+  let failedImage
+  manager.onError = url => { failedImage = url }
+  const loader = new T.TextureLoader(manager)
   const assets = {}
-  const files = [
-    'grass_ground',
-    'gravel_road',
-    'asphalt_02',
-    'rocky_gravel',
-    'aerial_sand',
-    'forrest_ground_01',
-    'concrete_wall_004',
-    'spruces',
-    'foliage',
-    'rock_pitted_mossy',
-    'rock_pitted_mossy_n',
-    'lichen_rock',
-    'lichen_rock_n',
-    'concrete_moss',
-    'brickwork',
-    'courtwork',
-    'eastwork',
-    'terraces',
-    'schoolwork',
-    'endwall',
-    'pioner10',
-    'pioner12',
-    'pioner14',
-    'pioner13',
-    'pioner3',
-  ]
-  const textures = Promise.all(
-    files.map(async (name) => {
-      let tex = await loader.loadAsync(
-        asset('textures/' + name + (name === 'spruces' || name === 'foliage' ? '.png' : '.jpg')),
-      )
-      tex.wrapS = tex.wrapT = T.RepeatWrapping
-      tex.anisotropy = 4
-      assets[name] = tex
-    }),
-  )
-  const [elevation, trees, grass, coast, cover] = await Promise.all([
-    binary('height'),
-    binary('trees'),
-    loader.loadAsync(asset('geo/ground.jpg')),
-    loader.loadAsync(asset('geo/shore.png')),
-    loader.loadAsync(asset('geo/cover.png')),
-    textures,
-    loader.loadAsync(asset('geo/haul.png')).then((t) => {
-      assets.haul = t
-    }),
-    loader.loadAsync(asset('geo/geology.png')).then((t) => {
-      assets.geology = t
-    }),
-    binary('stonemason').then((data) => {
-      assets.stonemason = data
-    }),
-    // A walk link can start inside the market. Decode the two product
-    // maps before the first frame, even when arriving by a direct link.
-    ...['lemonade', 'korochki'].map(async (name) => {
-      assets[name] = await loader.loadAsync(asset('textures/' + name + '.jpg'))
-    }),
-    ...['town', 'station', 'school', 'train'].map(async (name) => {
-      assets[name] = await loader.loadAsync(photoURL(name))
-    }),
-  ])
+  for (const name of textures) {
+    const tex = loader.load(asset(texturePath(name)))
+    tex.wrapS = tex.wrapT = T.RepeatWrapping
+    tex.anisotropy = 4
+    assets[name] = tex
+  }
+  const grass = loader.load(asset(texturePath('ground')))
+  const coast = loader.load(asset('geo/shore.png'))
+  const cover = loader.load(asset('geo/cover.png'))
+  assets.haul = loader.load(asset('geo/haul.png'))
+  assets.geology = loader.load(asset('geo/geology.png'))
+  for (const name of ['lemonade', 'korochki']) assets[name] = loader.load(asset('textures/' + name + '.jpg'))
+  for (const name of ['town', 'station', 'school', 'train']) assets[name] = loader.load(photoURL(name))
+  const [data, elevation, trees, stonemason] = await geography
+  assets.stonemason = stonemason
+  await progress('terrain')
   const raw = new Int16Array(elevation)
   cutExcavation(raw)
   fitRailLake(raw, data.lakes)
@@ -146,7 +107,25 @@ export async function createWorld(canvas, data) {
   const streams = channels(data, H, roads)
   const tracks = snowTracks()
   const shade = treeShade()
-  turf(scene, raw, grass, season, assets, cover, streams, data.infill, tracks, shade)
+  const tile = turf(scene, raw, grass, season, assets, cover, streams, data.infill, tracks, shade)
+  const levels = waterLevels(data.lakes)
+  const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight)
+  const materials = outdoorMaterials(climate)
+  const parallel = renderer.extensions.has('KHR_parallel_shader_compile')
+  // Start the two expensive terrain programs while the CPU builds the town.
+  // All ground tiles share this material, including the seasonal uniforms.
+  if (parallel) {
+    materials.prepare(tile.material)
+    renderer.setRenderTarget(lake.target)
+    renderer.compile(tile, camera, scene)
+    renderer.setRenderTarget(null)
+    renderer.compile(tile, camera, scene)
+    gl.flush()
+  }
+  // The town reads image pixels for building facades, tree crowns and rocky ground.
+  await images
+  if (failedImage) throw new Error('Failed to load ' + failedImage)
+  await progress('town')
   const works = approaches(data, H),
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -196,8 +175,7 @@ export async function createWorld(canvas, data) {
         crossingFloor(x, z, rockFloor(x, z, ridges(x, z, streams.floor(x, z, works.level(x, z))))),
       ),
     )
-  const levels = waterLevels(data.lakes)
-  const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight)
+
   const breeze = { value: 0 }
   const refreshTrees = forest(
     scene,
@@ -221,7 +199,7 @@ export async function createWorld(canvas, data) {
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze)
   const cats = neighbourhoodCats(scene, H)
   const showSnow = snowView(scene, camera, roads, reduced)
-  outdoorMaterials(scene, climate, dome, lamps, cats.materials)
+  materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small)
   let lastLight
   const view = new T.Vector3(),
@@ -310,7 +288,7 @@ export async function createWorld(canvas, data) {
     updateSunShop(camera.position, state)
     updateOffice(camera.position, state)
     updateStairs(camera.position, state)
-    roadside.visible = camera.position.y < 181
+    roadside(camera)
     shade.update(camera.position)
     grassVisibility(camera)
     dryGrass(camera)
@@ -345,9 +323,19 @@ export async function createWorld(canvas, data) {
     lake.refresh()
   }
   resize()
+  // Queue both output colour spaces before the first render. Otherwise
+  // WebGL synchronously waits for each shader in turn, including reflections.
+  await progress('lights')
+  if (parallel) {
+    renderer.setRenderTarget(lake.target)
+    const reflections = renderer.compileAsync(scene, camera)
+    renderer.setRenderTarget(null)
+    await Promise.all([reflections, renderer.compileAsync(scene, camera)])
+  }
   return {
     cats,
     ship,
+    data,
     addVisitor: model => scene.add(model),
     H: floor,
     terrain: H,

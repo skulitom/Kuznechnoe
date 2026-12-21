@@ -3,7 +3,7 @@ import './style.css'
 import { badges, pocket } from './pocket.js'
 import { makePhone } from './phone.js'
 import { together } from './together.js'
-import { asset, photoURL } from './assets.js'
+import { asset, binary, photoURL } from './assets.js'
 import {
   createElement,
   Box,
@@ -1190,7 +1190,7 @@ function dock() {
           places
             .map(
               (p, i) =>
-                `<button class="tile" data-i="${i}" aria-label="${tr('Открыть', 'Visit')} ${nameOf(p)}"><img alt="" src="${photoURL(p.photos[0])}"><b>${labelOf(p)}</b></button>`,
+                `<button class="tile" data-i="${i}" aria-label="${tr('Открыть', 'Visit')} ${nameOf(p)}"><img loading="lazy" decoding="async" alt="" src="${photoURL(p.photos[0])}"><b>${labelOf(p)}</b></button>`,
             )
             .join('') +
           '</div>' +
@@ -1824,14 +1824,35 @@ function navigate() {
   }
 }
 
+function loadingStage(stage) {
+  // Fetch the first strip during shader compilation only on the home view.
+  if (stage === 'lights' && !location.hash) {
+    for (const place of places.slice(0, Math.min(9, Math.ceil(innerWidth / 160)))) {
+      const thumbnail = new Image()
+      thumbnail.fetchPriority = 'low'
+      thumbnail.decoding = 'async'
+      thumbnail.src = photoURL(place.photos[0])
+    }
+  }
+  $('#loading span').textContent = {
+    terrain: tr('Создаём рельеф…', 'Shaping the landscape…'),
+    town: tr('Строим посёлок…', 'Building the town…'),
+    lights: tr('Настраиваем освещение…', 'Preparing the lighting…'),
+  }[stage]
+  // Let the browser paint between the CPU-heavy construction passes.
+  return new Promise(resolve => setTimeout(resolve, 0))
+}
+
 async function start() {
-  data = eastMap(await (await fetch(asset('geo/town.json'))).json())
-  trip = journey(data.route)
+  const townData = fetch(asset('geo/town.json')).then(r => r.json()).then(eastMap)
   if (canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
-    world = await createWorld(canvas, data)
+    world = await createWorld(canvas, townData, loadingStage)
+    data = world.data
     H = world.H
   } else {
-    const grid = new Int16Array(await (await fetch(asset('geo/height.bin'))).arrayBuffer())
+    const [town, height] = await Promise.all([townData, binary('height')])
+    data = town
+    const grid = new Int16Array(height)
     eastGrade(grid, data)
     gradeSquare(grid)
     gradeStadium(grid)
@@ -1839,6 +1860,7 @@ async function start() {
     s.mode = 'map'
     tell('WebGL 2 is unavailable. Showing the interactive map.', 6000)
   }
+  trip = journey(data.route)
   player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof)
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()

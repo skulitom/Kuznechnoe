@@ -80,6 +80,8 @@ The original project code is available under the [MIT License](LICENSE). Third-p
 
 For a manual static build, run `npm run build`. The output uses relative URLs for project subpaths. Serve `dist/` over HTTP. The site requires no API keys, database, or live tile server.
 
+The build converts selected scene textures to WebP at their original dimensions and verifies that the compressed elevation and tree data decode byte for byte. The development server uses the originals. To compare loading times, serve the built site with `npm run preview` and use the same browser, network speed, cache settings and camera position for each run.
+
 ## Map data and assets
 
 - [Play in the snow](https://skulitom.github.io/Kuznechnoe/?season=winter#walk=61.1215267,29.8807422,341.665,53,65). In Winter, look at the snow near your feet and left-click or tap to make a snowball. Aim with the centre dot and click or tap again to throw. Aim a little higher for distance. Snowballs scatter into powder on impact. Your friend can see your throws and tracks in Together. Footprints fade over 20 seconds, even with sound off. Switching away from Winter clears the snow.
@@ -179,7 +181,7 @@ For a manual static build, run `npm run build`. The output uses relative URLs fo
 
 ## Verification and optional data preparation
 
-Run `node --test tools/test_walk.mjs` to check the route, movement, collisions and road height interpolation.
+Run `node --test tools/test_walk.mjs tools/test_together.mjs tools/test_performance.mjs` to check movement, the route, collisions, road height interpolation, shared walks, asset packing and visibility bounds.
 After a build, `node tools/check_audio.mjs` uses FFmpeg to check the audio loops and estimate peak levels along the route in all four seasons.
 
 - Use `python tools/verify_walk.py --nov-yards` for the road from the long garage block near Pyaterochka to the uphill workshops. `--lower-lane` follows the garden road to the church.

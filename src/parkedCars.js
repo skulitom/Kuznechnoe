@@ -1,4 +1,5 @@
 import { yardCars } from './shopPlan.js'
+import { cellKey } from './spatialBatches.js'
 import { carPlan } from './carPlan.js'
 import * as T from 'three'
 import { parked } from './eastLayout.js'
@@ -54,12 +55,14 @@ function parkedTipper({ frame, H, rod, shade }) {
 // the local four-point ground plane, including the sloping apron at No. 7.
 export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets }) {
   parkedTipper({ frame, H, rod, shade })
-  const panels = new Batch(),
-    glazing = new Batch()
+  const lots = new Map()
   const rubber = 0x202126,
     trim = 0x2b2e31,
     chrome = 0x999fa3
   for (const [x, z, angle, paint, type] of parked) {
+    const key = cellKey(x, z, 240)
+    if (!lots.has(key)) lots.set(key, { panels: new Batch(), glazing: new Batch() })
+    const { panels, glazing } = lots.get(key)
     const {
       hatch, offroad, wagon, crossover, suv, van, short, width, roof, wheel, r, sill, deck,
       back, crown, front, hood, stretch, plane,
@@ -595,8 +598,8 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets 
       }`,
       )
   }
-  const glass = glazing.finish(scene, assets.foliage, {}, true)
-  glass.material.onBeforeCompile = (s) => {
+  const glass = new T.MeshLambertMaterial({ map: assets.foliage, vertexColors: true, side: T.DoubleSide })
+  glass.onBeforeCompile = (s) => {
     weather(s, true)
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '').replace(
       '#include <color_fragment>',
@@ -618,14 +621,16 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets 
     `,
     )
   }
-  const mesh = panels.finish(scene, null, {}, true)
-  mesh.material.dispose()
-  mesh.material = new T.MeshPhongMaterial({
+  const paint = new T.MeshPhongMaterial({
     vertexColors: true,
     side: T.DoubleSide,
     shininess: 46,
     specular: 0x383c41,
   })
-  mesh.material.userData.streetObjects = true
-  mesh.material.onBeforeCompile = (s) => weather(s, false)
+  paint.userData.streetObjects = true
+  paint.onBeforeCompile = (s) => weather(s, false)
+  for (const { panels, glazing } of lots.values()) {
+    panels.finish(scene, null, {}, true, paint)
+    glazing.finish(scene, null, {}, true, glass)
+  }
 }

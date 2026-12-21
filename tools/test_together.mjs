@@ -360,3 +360,18 @@ test('meet on the same shop floor or in the water', () => {
   swim.refreshWater()
   assert.equal(s.swimming, true)
 })
+
+test('leaving while the network library is loading cannot open a late connection', async () => {
+  let resolve, calls = 0
+  const party = walkParty({
+    loadPeer: () => new Promise(done => { resolve = done }),
+    changed: () => {},
+  })
+  const start = party.start()
+  assert.ok(party.active)
+  party.leave()
+  resolve(() => { calls++ })
+  await start
+  assert.equal(calls, 0)
+  assert.equal(party.active, false)
+})

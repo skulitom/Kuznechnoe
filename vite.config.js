@@ -7,5 +7,14 @@ export default defineConfig({
     fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.cache/**', '**/progress.md'] },
     watch: { ignored: ['**/.cache/**'] },
   },
-  build: { chunkSizeWarningLimit: 850 },
+  plugins: [{
+    name: 'pack-landscape',
+    apply: 'build',
+    async writeBundle({ dir }) {
+      const { pagesAssets } = await import('./tools/pagesAssets.mjs')
+      await pagesAssets(dir)
+    },
+  }],
+  // Keep the offline editions self-contained while delaying module evaluation.
+  build: { chunkSizeWarningLimit: 850, rolldownOptions: { output: { codeSplitting: false } } },
 })

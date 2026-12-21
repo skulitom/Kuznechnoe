@@ -90,7 +90,7 @@ function readConditionsMessage(text, full) {
 
 // Only an explicit host or join gesture creates a Peer. A connected pair can
 // continue walking while the signalling service is temporarily unreachable.
-export function walkParty({ makePeer, sample, receive, changed, onWave, onThrow, conditions, onConditions }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, changed, onWave, onThrow, conditions, onConditions }) {
   let room = null
   const canSend = (link) => link?.open && (link.dataChannel?.bufferedAmount ?? 0) <= 4096
   function end(reason = 'idle', notify = true) {
@@ -103,7 +103,7 @@ export function walkParty({ makePeer, sample, receive, changed, onWave, onThrow,
     }
     changed(reason, null)
   }
-  function start(code) {
+  async function start(code) {
     end()
     const host = !code
     const pass = invitation(code || 'K1-' + nonce() + '-' + nonce())
@@ -117,9 +117,12 @@ export function walkParty({ makePeer, sample, receive, changed, onWave, onThrow,
     status('connecting')
     let peer
     try {
+      if (!makePeer) makePeer = await loadPeer()
+      if (room !== r) return
       peer = r.peer = makePeer(host ? pass.id : 'guest-' + nonce())
     } catch {
-      return end('offline')
+      if (room === r) end('offline')
+      return
     }
     const active = () => room === r
     function dropped(conn, reason = 'lost') {

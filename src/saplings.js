@@ -9,6 +9,7 @@ function seedling(kind, rand) {
   const points = [],
     colour = [],
     faces = [],
+    distant = [],
     leaf = [],
     uv = []
   const V = (...v) => new T.Vector3(...v)
@@ -37,6 +38,7 @@ function seedling(kind, rand) {
       const u = j + 2 * i,
         v = j + 2 * ((i + 1) % 3)
       faces.push(u, v, u + 1, v, v + 1, u + 1)
+      if (r > 0.002) distant.push(u, v, u + 1, v, v + 1, u + 1)
     }
   }
   function blade(root, tip, width, c) {
@@ -66,6 +68,7 @@ function seedling(kind, rand) {
   function spray(tip, a, t) {
     const c = new T.Color(evergreen ? 0x466434 : rowan ? 0x638333 : 0x597c31)
     c.multiplyScalar((0.62 + 0.68 * rand()) * (0.52 + 0.61 * t))
+    const first = points.length / 3
     for (let i = 0; i < (evergreen ? 10 : 6); i++) {
       const angle = a + i * 2.4 + rand()
       const r = (0.036 + rand() * 0.064) * (rowan ? 1.38 : 1)
@@ -80,6 +83,9 @@ function seedling(kind, rand) {
         )
       blade(tip, end, evergreen ? 0.017 : rowan ? 0.016 : 0.019, c)
     }
+    // At distance, connect the actual leaf tips into a single spray.
+    // These vertices keep the same colour, seasonal masks and silhouette.
+    for (let i = 0; i < 5; i++) distant.push(first, first + 2 + i * 4, first + 6 + i * 4)
   }
   let trunk = V(0, -0.037, 0)
   const count = evergreen ? 6 : 8
@@ -135,13 +141,13 @@ function seedling(kind, rand) {
     geo.setAttribute(key, new T.Float32BufferAttribute(array, size))
   geo.setIndex(faces)
   geo.computeVertexNormals()
-  return geo
+  return { geometry: geo, full: geo.index, far: new T.Uint16BufferAttribute(distant, 1) }
 }
 
 export function saplings(scene, groups, H, season, rand, small, overcast) {
   groundShade(scene, H, groups, overcast)
   for (const [kind, trees] of groups.entries()) {
-    const geometry = seedling(kind, rand)
+    const { geometry, full, far } = seedling(kind, rand)
     const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
     // Hide deciduous leaves in both the colour and shadow passes.
     function seasonal(s, depth) {
@@ -209,6 +215,14 @@ export function saplings(scene, groups, H, season, rand, small, overcast) {
         mesh.setMatrixAt(i, root.matrix)
         mesh.setColorAt(i, new T.Color().setScalar(0.64 + rand() * 0.77))
       }
+      mesh.computeBoundingSphere()
+      // Projected size also accounts for binoculars. Reset the shared index
+      // for every patch and keep the original geometry in the shadow pass.
+      mesh.onBeforeRender = (_, scene, camera) => {
+        const depth = mesh.boundingSphere.distanceToPoint(camera.position)
+        geometry.setIndex(depth > 118 * camera.projectionMatrix.elements[5] ? far : full)
+      }
+      mesh.onBeforeShadow = () => geometry.setIndex(full)
       scene.add(mesh)
     }
   }

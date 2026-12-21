@@ -7,6 +7,7 @@ const mime = {
   mp3: 'audio/mpeg',
   jpg: 'image/jpeg',
   png: 'image/png',
+  webp: 'image/webp',
   woff2: 'font/woff2',
   svg: 'image/svg+xml',
   txt: 'text/plain;charset=utf-8',
@@ -21,6 +22,7 @@ function uri(file) {
 const assets = {}
 for (const folder of ['audio', 'geo', 'photos', 'textures']) {
   for (const name of readdirSync(path.join('dist', folder))) {
+    if (name.endsWith('.delta.bin')) continue
     const key = folder + '/' + name
     assets[key] = uri(key)
   }
@@ -37,7 +39,7 @@ const js = read(script[1], 'utf8').replaceAll('</script', '<\\/script')
 const boot =
   'window.bundledAssets={};for(const [key,value] of Object.entries(' +
   JSON.stringify(assets) +
-  ')){const [head,b64]=value.split(",");window.bundledAssets[key]=URL.createObjectURL(new Blob([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],{type:head.split(":")[1].split(";")[0]}))};'
+  ')){const [head,b64]=value.split(",");window.bundledAssets[key]=URL.createObjectURL(new Blob([Uint8Array.fromBase64?Uint8Array.fromBase64(b64):Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],{type:head.split(":")[1].split(";")[0]}))};'
 const policy =
   "default-src 'none'; img-src blob: data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src blob: wss://0.peerjs.com; base-uri 'none'; form-action 'none'"
 doc = doc

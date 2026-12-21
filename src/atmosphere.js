@@ -94,9 +94,8 @@ const beam = `
 // Grade the outdoor materials in linear space. The landscape uses a mix
 // of custom shaders, unlit sprites and lit meshes. Apply the same optical
 // depth to all three before conversion to the screen colour space.
-export function outdoorMaterials(scene, uniforms, sky, lights, extra = []) {
+export function outdoorMaterials(uniforms) {
   const seen = new Set()
-  const { glows, field } = streetLighting(scene, lights, uniforms)
   function prepare(material) {
     for (const mat of [material].flat()) {
       if (seen.has(mat)) continue
@@ -178,11 +177,15 @@ export function outdoorMaterials(scene, uniforms, sky, lights, extra = []) {
       }
     }
   }
-  scene.traverse((object) => {
-    if (object.material?.userData?.terrain) terrainLight(object.geometry, field)
-    if (object.material && object !== sky && object !== glows) prepare(object.material)
-  })
-  // Models created on approach can register a shared material in advance.
-  prepare(extra)
+  function finish(scene, sky, lights, extra = []) {
+    const { glows, field } = streetLighting(scene, lights, uniforms)
+    scene.traverse((object) => {
+      if (object.material?.userData?.terrain) terrainLight(object.geometry, field)
+      if (object.material && object !== sky && object !== glows) prepare(object.material)
+    })
+    // Models created on approach can register a shared material in advance.
+    prepare(extra)
+  }
+  return { prepare, finish }
 }
 

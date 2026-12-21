@@ -1,4 +1,3 @@
-import { Peer } from 'peerjs'
 import { UsersRound, Check, Copy, Footprints, UserRoundPlus, MapPin, LogOut, Hand, Navigation2 } from 'lucide'
 import { tr } from './language.js'
 import { invitation, inviteText, position, walkParty } from './walkParty.js'
@@ -106,7 +105,11 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     return last
   }
   const party = walkParty({
-    makePeer: (id) => new Peer(id, { secure: true, debug: 0 }),
+    // PeerJS probes WebRTC on import. Keep that work out of solo walks.
+    loadPeer: async () => {
+      const { Peer } = await import('peerjs')
+      return id => new Peer(id, { secure: true, debug: 0 })
+    },
     sample: remember,
     conditions: () => s,
     onConditions,

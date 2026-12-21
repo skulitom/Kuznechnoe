@@ -492,8 +492,12 @@ test('cats and the glove share outdoor light and pick up the ground under the cu
   const light = atmosphere()
   const pets = neighbourhoodCats(scene, H)
   // The world grades its materials before any cat or glove has been drawn.
-  outdoorMaterials(scene, light, null, [], pets.materials)
   const [fur, heart] = pets.materials
+  const materials = outdoorMaterials(light)
+  materials.prepare(fur)
+  const prepared = fur.onBeforeCompile
+  materials.finish(scene, null, [], pets.materials)
+  assert.equal(fur.onBeforeCompile, prepared)
   const icon = { ...THREE.ShaderLib.basic, uniforms: {} }
   heart.onBeforeCompile(icon)
   assert.equal(icon.uniforms.daylight, light.daylight)

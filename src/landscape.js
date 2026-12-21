@@ -38,6 +38,7 @@ import { onRailApproach } from './levelCrossing.js'
 import { onForecourt, railLocal } from './stationPlan.js'
 import { onPlaza } from './plazas.js'
 import * as T from 'three'
+import { billboardTiles } from './spatialBatches.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
 export const rand = (() => {
@@ -515,6 +516,7 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
     `,
       )
   }
+  let firstTile
   for (let row = 0; row < 14; row++)
     for (let col = 0; col < 14; col++) {
       const g = new T.BufferGeometry(),
@@ -566,6 +568,7 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       g.setIndex(near)
       g.computeBoundingSphere()
       const m = new T.Mesh(g, mat)
+      firstTile ??= m
       m.receiveShadow = true
       m.onBeforeRender = (_, scene, camera) => {
         const dist = camera.position.distanceTo(g.boundingSphere.center)
@@ -608,6 +611,7 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
   band.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   band.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   scene.add(new T.Mesh(band, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })))
+  return firstTile
 }
 
 // Fractal cirrus, haze at the horizon and a warm directional glow.
@@ -857,6 +861,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
     }
   }
   return {
+    target: lake.getRenderTarget(),
     tick: (t, state) => {
       u.clock.value = t
       playerLevel = state.mode === 'walk' ? state.waterLevel : null
@@ -1232,9 +1237,6 @@ export function forest(
   mat.map = mat.uniforms.trees.value
   mat.alphaTest = 0.31
   mat.shadowSide = T.DoubleSide
-  const m = new T.Mesh(geom, mat)
-  m.frustumCulled = false
-  scene.add(m)
   // Let the light see the same alpha-tested silhouettes as the main camera.
   const depth = new T.MeshDepthMaterial({
     depthPacking: T.RGBADepthPacking,
@@ -1264,8 +1266,11 @@ export function forest(
     `,
       )
   }
-  m.customDepthMaterial = depth
-  m.castShadow = !small
+  for (const mesh of billboardTiles(geom, mat, 560)) {
+    mesh.customDepthMaterial = depth
+    mesh.castShadow = !small
+    scene.add(mesh)
+  }
   // The camera and the directional light see the same seasonal silhouette.
   let previous = 0
   bareAtlas.value = mat.map
@@ -1427,8 +1432,12 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze) 
         #include <colorspace_fragment>
       }`,
   })
-  const m = new T.Mesh(geom, mat)
-  m.frustumCulled = false
-  scene.add(m)
-  return m
+  // Keep the shader's 140 m cutoff, but avoid submitting all of the
+  // distant road edges and flowers just to reject them on the GPU.
+  const patches = billboardTiles(geom, mat, 160)
+  scene.add(...patches)
+  return (camera) => {
+    for (const patch of patches)
+      patch.visible = season.value.z < 0.5 && patch.geometry.boundingSphere.distanceToPoint(camera.position) <= 140
+  }
 }
