@@ -31,6 +31,7 @@ import { onPionerskaya } from './pionerskaya.js'
 import { onStadium, schoolClearing } from './stadiumPlan.js'
 import { powerClearing } from './substationPlan.js'
 import { inStationYard } from './stationYard.js'
+import { stationClearing } from './stationGardens.js'
 import { onRailApproach } from './levelCrossing.js'
 import { onForecourt } from './stationPlan.js'
 import { onPlaza } from './plazas.js'
@@ -964,6 +965,7 @@ export function forest(
       (x > -372 && x < -341 && z > -437 && z < -402) ||
       onRailApproach(x, z) ||
       inStationYard(x, z) ||
+      stationClearing(x, z) ||
       powerClearing(x, z, Math.min(3.7, h * 0.31)) ||
       onPionerskaya(x, z) ||
       schoolClearing(x, z) ||

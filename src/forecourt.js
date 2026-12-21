@@ -16,6 +16,7 @@ export function forecourt({
   apron,
   footway,
   plants,
+  roadLookup,
   Batch,
   surface,
 }) {
@@ -255,10 +256,10 @@ export function forecourt({
   const facadeMesh = panels.finish(scene, skin, {}, true)
   facadeMesh.material.emissiveMap = skin
   facadeMesh.material.emissive.set(0x28251f)
-  landscape({ site, ground, H, rod, cable, solid, apron, footway, plants, random })
+  landscape({ site, ground, H, rod, cable, solid, apron, footway, plants, random, roadLookup })
 }
 
-function landscape({ site, ground, H, rod, cable, solid, apron, footway, plants, random }) {
+function landscape({ site, ground, H, rod, cable, solid, apron, footway, plants, random, roadLookup }) {
   const pave = (coords, material = apron, col = 0xd4cbbf, dy = 0.099) => {
     paving(
       material,
@@ -324,7 +325,10 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, plants,
   )
   const shrub = (u, w, h) => {
     const [x, z] = railPoint(u, w)
-    plants.shrubs.push(x, H(x, z), z, h, 4 + Math.floor(random() * 4), random(), random(), random())
+    const foliage = [h, 4 + Math.floor(random() * 4), random(), random(), random()]
+    // Break the hedge where the side lanes meet Privokzalnaya.
+    if (u < -46 && roadLookup.blocked(x, z, null, h * 0.94)) return
+    plants.shrubs.push(x, H(x, z), z, ...foliage)
   }
   const tree = (u, w, h, k, paint = false) => {
     plants.trees.push([...railPoint(u, w), h, k])

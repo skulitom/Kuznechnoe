@@ -49,6 +49,8 @@ import { oldHouses } from './pionerskaya.js'
 import { stadium } from './stadium.js'
 import { pondAxes, forkPaving, pondGravel } from './pondFork.js'
 import { cornerId, driveMask, stationYard } from './stationYard.js'
+import { gardenDrive } from './stationGardens.js'
+import { stationPlots, redGable, laneSurface } from './stationPlots.js'
 import { sidingDetails } from './railFootpath.js'
 import { levelCrossing, trackPosition } from './levelCrossing.js'
 import { avenue } from './avenue.js'
@@ -290,6 +292,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       ? pick([0x817971, 0x918d82, 0x666766, 0x7e827f, 0x9b715b])
       : pick([0x913f32, 0x7e5846, 0x696b67, 0x384f55, 0xb6593a, 0x697776, 0x427973])
     if (id === powerGarage) roof = 0xc4cccd
+    if (id === 137880282) roof = 0x953b35
     for (let i = 0; i < ring.length; i++) {
       let p = ring[i],
         q = ring[(i + 1) % ring.length],
@@ -331,7 +334,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       null,
       T.ShapeUtils.triangulateShape(flat, []).flat(),
     )
-    if (!tall && ring.length === 4 && length < 31) {
+    if (id === 137880282) redGable({ frame, H, rod, solid, tops, y: y + 0.24, angle, a, length })
+    else if (!tall && ring.length === 4 && length < 31) {
       const i = ring.indexOf(a),
         c = ring[(i + 2) % 4],
         d = ring[(i + 3) % 4]
@@ -390,8 +394,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
           const [X, Z] = crossSection(normal, k, j === 0 ? 2 : Math.max(0, j - count))
           return [X, H(X, Z) + dy, Z]
         }
-        const left = end(offset - width / 2 + inset),
-          right = end(offset + width / 2)
+        const flare = batch === gardenLane ? Math.max(0, (s + t * len - 38) * 0.31) : 0
+        const left = end(offset - width / 2 + inset - flare),
+          right = end(offset + width / 2 + flare)
         const v = (s + t * len) / repeat
         if (j > count && normal.turn * offset >= width / 2) continue
         if (prev && (exact || j > count)) {
@@ -417,6 +422,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     footway = new Batch(),
     sandyPath = new Batch(),
     stationRoad = new Batch(),
+    gardenLane = new Batch(),
     northRoad = new Batch(),
     asphalt = new Batch(),
     gravel = new Batch(),
@@ -493,6 +499,10 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const busLoop = kniLoop(roadLines)
   if (busLoop) strip(stationRoad, busLoop.line, 4.82, 0.079, 0x918e87, 5.65)
   for (let [line, w, dirt, name, bridge, stairs] of roadLines) {
+    if (gardenDrive(line)) {
+      strip(gardenLane, line, w + 0.49, 0.076, 0x878183, 5.2)
+      continue
+    }
     if (line[0][0] === 1309.7 && line[0][1] === -330.1) {
       // The access to No. 13 blends into pale aggregate at the grass verge.
       strip(stationRoad, line, 4.12, 0.071, 0x897d72, 4.61)
@@ -1005,7 +1015,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     }
   }
   stadium({ scene, H, frame, rod, solid, assets, season, strip, footway, apron, plants, Batch, surface })
-  forecourt({ frame, scene, H, rod, cable, solid, tops, assets, apron, footway, plants, Batch, surface })
+  forecourt({ frame, scene, H, rod, cable, solid, tops, assets, apron, footway, plants, Batch, surface, roadLookup })
   houseOfCulture({ frame, scene, H, assets, season, rod, apron, solid, plants, asphalt, surface, Batch })
   const shopGlass = new Batch()
   const dandelions = streetMarket({ frame, scene, H, rod, tops, asphalt, surface, Batch, glass: shopGlass, plants })
@@ -1155,7 +1165,11 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   forestPond({ H, plants, frame, rod, cable, rocks: pondRocks, roadLookup })
   mastRoad({ frame, H, rod, tops, plants, asphalt, strip, gravel, garageBatches, brick: redWalls, cable })
   const yard = new Batch()
-  stationYard({ garageBatches, frame, H, rod, cable, solid, tops, yard, plants })
+  stationYard({ garageBatches, frame, H, rod, cable, solid, tops, yard, plants, roadLookup })
+  const gardenBoxes = boxes.length, gardenRods = rods.length
+  stationPlots({ frame, H, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
+  instances(new T.BoxGeometry(), boxes.splice(gardenBoxes))
+  instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(gardenRods))
   finishGarages()
   garageBatches.boards.finish(scene, boardMap, {}, true)
   sheets.finish(scene, assets, season)
@@ -1166,6 +1180,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   for (let [batch, texture, brightness] of [
     [asphalt, assets.asphalt_02, 1.45],
     [stationRoad, assets.asphalt_02, 1.36],
+    [gardenLane, assets.asphalt_02, 1.36],
     [northRoad, assets.asphalt_02, 1.31],
     [gravel, assets.gravel_road, 1.34],
     [roseRoad, assets.gravel_road, 1],
@@ -1178,8 +1193,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   ]) {
     const mesh = batch.finish(scene, texture, flat)
     mesh.material.defines = {
-      CITY_ASPHALT: batch === asphalt || batch === stationRoad ? 1 : 0,
-      STATION_ROAD: batch === stationRoad ? 1 : 0,
+      CITY_ASPHALT: batch === asphalt || batch === stationRoad || batch === gardenLane ? 1 : 0,
+      STATION_ROAD: batch === stationRoad || batch === gardenLane ? 1 : 0,
+      GARDEN_LANE: batch === gardenLane ? 1 : 0,
       WOODROAD: batch === northRoad ? 1 : 0,
       RED_GRAVEL: batch === roseRoad ? 1 : 0,
       GRAVEL: batch === gravel ? 1 : 0,
@@ -1279,6 +1295,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
           diffuseColor.rgb*=(.89+.56*dust)*(.83+.59*grit);
           float wet=smoothstep(.682,.75,dust+.19*grit+.034*sin(uv.y*33.));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.168,.149,.127),wet*.58);
+          #if GARDEN_LANE
+            ${laneSurface}
+          #endif
         #endif
         #if RED_GRAVEL
           ${grit}

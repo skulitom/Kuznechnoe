@@ -1151,6 +1151,46 @@ test('the skew siding beyond the junction also carries the road over the rails',
   assert.equal(crossingFloor(545, 849, 0), 0)
 })
 
+import { gardenDrive, gardenPoint as stationPlot, gardenRoofs, gardenFences as stationFences } from '../src/stationGardens.js'
+
+test('walk from the station up the paved garden lane and through to Novostroyek', () => {
+  const [drive, width, dirt] = town.roads.find(([line]) => gardenDrive(line))
+  assert.equal(dirt, false)
+  assert.ok(width > 3 && width < 4)
+  const [street] = town.roads.find(([line]) => line[0][0] === 873.4 && line[0][1] === 1095.7)
+  const [back] = town.roads.find(([line]) => line.some(([x, z]) => x === 795.6 && z === 858))
+  const [path] = town.roads.find(([line]) => line[0][0] === 801.1 && line[0][1] === 764.7)
+  const turn = street.findIndex(([x, z]) => x === drive.at(-1)[0] && z === drive.at(-1)[1])
+  assert.ok(turn > 1)
+  const [x, z] = street[1]
+  const s = { mode: 'walk', season: 1, x, z, yaw: 0, pitch: 0 }
+  const player = walker(town, s, true, H)
+  const start = places.find((p) => p.id === 'railhomes').otherWalk.walk
+  assert.ok(!player.start(...start, 0).error)
+  const route = [...street.slice(2, turn), ...drive.toReversed(), ...back.slice(0, 4).reverse(), ...path.toReversed()]
+  for (const [u, v] of route) {
+    const remaining = () => Math.hypot(s.x - u, s.z - v)
+    for (let i = 0; i < 240 && remaining() > 0.45; i++) {
+      s.yaw = Math.atan2(s.x - u, s.z - v)
+      player.step(0.05, 0, -1, true)
+    }
+    assert.ok(remaining() <= 0.45, `Stopped at ${s.x},${s.z} before ${u},${v}`)
+  }
+})
+
+test('station garden gates are open and sheds, tunnels and wire fences are solid', () => {
+  const player = walker(town, {}, true, H)
+  const streets = roadIndex(town.roads)
+  for (const { xz, ring } of [...gardenRoofs, ...stationFences]) {
+    assert.ok(player.start(...xz, 0).error)
+    for (const [x, z] of ring) assert.ok(!streets.blocked(x, z, null, 0.25))
+  }
+  for (const [u, w] of [[-30, -21], [-51, -74], [-18, -73], [-2, -65], [14, -76],
+    [-8, -111], [12, -108], [101, -89], [120, -89], [166, -90]]) {
+    for (let j = -2; j <= 2; j += 0.25) assert.ok(!player.start(...stationPlot(u, w + j), 0).error)
+  }
+})
+
 import { pondAxes, collar, forkPosts, forkPaving } from '../src/pondFork.js'
 
 test('the climbing track turns between the pole and the concrete collar at the pond fork', () => {

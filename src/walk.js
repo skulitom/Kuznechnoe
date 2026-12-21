@@ -31,6 +31,7 @@ import {
   express, railPoint, railLocal, bearing,
 } from './stationPlan.js'
 import { cornerId, yardObstacles } from './stationYard.js'
+import { gardenRoofs, gardenFences as stationFences } from './stationGardens.js'
 import { shopObstacles, shopId } from './shopPlan.js'
 import { sunBlocked, sunFloor, sunCeiling, sunUpper, inSunShop } from './sunPlan.js'
 import { eastObstacles } from './eastLayout.js'
@@ -148,6 +149,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   const seats = addLandings(data, terrain ?? (() => 0), (p, top) => index(p, { top }))
   for (const { ring, top } of handrails) index(ring, { top })
   if (data.buildings.some(([id]) => id === cornerId)) for (const p of yardObstacles()) index(p)
+  if (data.buildings.some(([id]) => id === 223392936)) {
+    for (const { ring } of gardenRoofs) index(ring)
+    for (const { ring } of stationFences) index(ring)
+  }
   const beach = beachPlan(data.beach, culvertInlet(data))
   for (const p of beach.obstacles) index(p)
   for (const p of beach.nets) index(p, { seasonalNet: true })

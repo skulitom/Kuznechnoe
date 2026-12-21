@@ -1,5 +1,6 @@
 import { bendView, climbView } from './forestPondPlan.js'
 import { turnout } from './ridgeClearings.js'
+import { gardenStart } from './stationGardens.js'
 import { glade, ledge, turnToRock } from './eastRidge.js'
 import {
   Goal,
@@ -337,6 +338,14 @@ export const places = [
     heading: 357.4,
     tilt: -0.11,
     high: 7,
+    otherWalk: {
+      ru: 'Огороды у дома № 52',
+      en: 'Gardens at No. 52',
+      walk: gardenStart,
+      heading: 41,
+      tilt: 0.06109,
+      walkFov: 43,
+    },
     photos: ['railhomes'],
     render: true,
     about:

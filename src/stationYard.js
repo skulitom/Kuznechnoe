@@ -43,7 +43,7 @@ export function yardObstacles() {
   )
 }
 
-export function stationYard({ garageBatches, frame, H, rod, cable, solid, tops, yard, plants }) {
+export function stationYard({ garageBatches, frame, H, rod, cable, solid, tops, yard, plants, roadLookup }) {
   const { local } = frame(lot.x, 0, lot.z, lot.angle)
   const ground = (u, w) => {
     const p = local(u, 0, w)
@@ -184,7 +184,10 @@ export function stationYard({ garageBatches, frame, H, rod, cable, solid, tops, 
       w = 31 - u * 0.115 + rand() * 5
     const p = local(u, ground(u, w), w)
     if (u > 25) continue
-    plants.shrubs.push(p.x, p.y - 0.14, p.z, 1.06 + rand() * 3.14, 5 + (k % 3), rand(), rand(), rand())
+    const height = 1.06 + rand() * 3.14
+    const foliage = [height, 5 + (k % 3), rand(), rand(), rand()]
+    if (!roadLookup.blocked(p.x, p.z, null, height * 0.94))
+      plants.shrubs.push(p.x, p.y - 0.14, p.z, ...foliage)
   }
   for (let i = 0; i < 5200; i++) {
     const u = rand() * 47 - 20,

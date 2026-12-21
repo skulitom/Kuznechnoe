@@ -13,6 +13,7 @@ export function railHomes({
   wall,
   tile,
   tube,
+  pipe,
   entry,
   eaves,
   at,
@@ -351,6 +352,12 @@ export function railHomes({
     box(8.01, 5.05, 0.435, 4.5, 0.038, 0.038, steel)
     box(8.01, 4.026, 0.247, 4.6, 0.159, 0.54, 0xb6b6b3)
   } else {
+    tile(258, rect(1036, 467, 1120, 528), 0, L, 0.56, top, 1.779, 1.42)
+    if (!end) {
+      dish(11.34, 7.34, 1.37)
+      dish(25.03, 3.22, 1.04)
+      pipe(17.8)
+    }
     const n = end ? 2 : 9
     for (let j = 0; j < n; j++)
       for (let i = 0; i < 2; i++) image(8 + (j % 4), (L * (j + 0.5)) / n, 1.13 + i * 3.024, 1.97, 1.61)
