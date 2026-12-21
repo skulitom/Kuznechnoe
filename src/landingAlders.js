@@ -109,6 +109,11 @@ export function landingAlders(scene, season, breeze, H) {
     [11.89, 8.39, 3.26, 1.74, 28],
     [1.39, 6.86, 2.76, 1.36, 26],
     [1.81, 8.28, 2.57, 0.87, 21],
+    // Coppice at the foot of the birch, back from the turn into the cutting.
+    [-0.51, 3.27, 1.76, 0.68, 13],
+    [-1.15, 3.46, 0.91, 0.55, 11],
+    [-1.58, 4.23, 1.32, 0.72, 12],
+    [-1.64, -1.62, 1.17, 0.57, 14],
   ])
     clump(...args)
   const geo = new T.BufferGeometry()

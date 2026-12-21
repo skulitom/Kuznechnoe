@@ -116,6 +116,16 @@ export const meadowShader = `
     float bare=wood*(.19+.79*cover)+shore*.92*cover*(1.-trail);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.106,.087,.06)*(.28+2.3*needles),close*edge*bare);
   }
+  if (rockP.x>274. && rockP.x<281. && rockP.z> -132. && rockP.z< -106.) {
+    vec2 p=rockP.xz;
+    float granite=texture2D(fragments,p*.396).r;
+    float soil=texture2D(floorMap,p*.32).g;
+    float strip=abs(p.x-278.46-.071*(p.y+113.)-.135*sin(1.17*p.y));
+    float berm=(1.-smoothstep(.34,1.5,strip+.75*(granite-.26)))*smoothstep(-131.,-125.,p.y)*(1.-smoothstep(-111.,-107.,p.y));
+    vec3 earth=mix(vec3(.114,.086,.063),vec3(.515,.423,.361),smoothstep(.13,.48,granite));
+    float frost=smoothstep(.34,.49,soil*.58+granite*.63+.11*noise(p*2.4));
+    diffuseColor.rgb=mix(diffuseColor.rgb,earth*(.51+soil),berm*(.87-.73*frost*season.z));
+  }
   if (rockP.x>266. && rockP.x<280. && rockP.z> -108. && rockP.z< -100.) {
     vec2 relative=rockP.xz-vec2(278.8,-105.2);
     vec2 deck=mat2(-.97865,-.20552,.20552,-.97865)*relative;
@@ -137,9 +147,23 @@ export const meadowShader = `
     diffuseColor.rgb=mix(diffuseColor.rgb,mix(roots,frost,season.z),peat*.82);
   }
 `
+// A narrow pile of spoil separates the trackside footpath from
+// the wet bank. Both ends die away before the trail turns across it.
+export function bySpoilBank(x, z) {
+  return x > 274 && x < 281 && z > -132 && z < -106
+}
+function spoilRise(x, z) {
+  if (!bySpoilBank(x, z)) return 0
+  const along = z + 113
+  const crest = 278.46 + 0.071 * along + 0.135 * Math.sin(z * 1.17)
+  const end = ease((-107 - z) / 3.8) * ease((z + 131) / 6)
+  const shoulder = ease((1.4 - Math.abs(x - crest)) / 1.19)
+  return end * shoulder * (0.68 + 0.11 * Math.cos(z * 0.8) + 0.069 * Math.sin(4.3 * x + z * 3.4))
+}
 export function marshBed(x, z, h) {
   const d = marshDepth(x, z)
-  if (d < -1.47) return null
+  const rise = spoilRise(x, z)
+  if (d < -1.47) return rise ? { y: h + rise, wet: 0 } : null
   const rough = 0.053 * Math.sin(1.4 * x + z) * Math.sin(2.24 * z - x)
   const below = (0.26 + 0.14 * Math.sin(z * 0.59 + x * 0.28) + rough) * ease(d / 1.06)
   const rim = marshLevel - Math.min(0.11, d) * 0.63 - below
@@ -148,7 +172,7 @@ export function marshBed(x, z, h) {
   // Its highest part used to hide the final metre of footpath.
   const landing = ease((269.41 - x) / 0.48) * ease((1.78 - Math.abs(z + 103.1)) / 0.52)
   const f = Math.max(ease(-d / 1.47), landing * ease(-d / 0.33))
-  return { y: rim * (1 - f) + h * f, wet: ease((d + 0.83) / 0.94) * (1 - landing) }
+  return { y: rim * (1 - f) + (h + rise) * f, wet: ease((d + 0.83) / 0.94) * (1 - landing) }
 }
 // Follow the irregular southern shore around both landings. Sample the
 // short transition at the same zero crossing as the terrain and walker.

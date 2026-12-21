@@ -10,10 +10,13 @@ export const sidingIds = [129707329, 149430572, 257711253]
 const clamp = (t) => Math.max(0, Math.min(1, t))
 const lerp = (a, b, t) => a + (b - a) * t
 export const signalFoot = [286.64, -130.8]
+// The leaning support is visible both across the deck and looking
+// south between the sidings. Their bearings meet on the bank lip.
+const crossingPole = [289.22, -105.18]
 export const wirePosts = [
   [293, -176],
   [288.74, -127.5],
-  [289.96, -102.4],
+  crossingPole,
   [300, -56],
 ]
 const mainLine = 257711253
@@ -118,7 +121,12 @@ function makeBed(path, ref, H) {
       if (w < -0.88) {
         const lip = 0.118 * clamp((-w - 0.88) / 0.54)
         const bank = p.y - lip - 0.625 * Math.max(0, -w - 1.42)
-        y = lerp(y, Math.max(ground + 0.039, bank), weight)
+        // A short gravel spur carries the mast foundation out from
+        // the upper track. The toe stays clear of the lower sleepers.
+        const reach = clamp((3.4 - Math.abs(z - crossingPole[1])) / 2.6)
+        const shelf = p.y - 0.16 - 1.36 * Math.max(0, -w - 3.42)
+        const shoulder = lerp(bank, Math.max(bank, shelf), reach * reach * (3 - 2 * reach))
+        y = lerp(y, Math.max(ground + 0.039, shoulder), weight)
       } else if (w > 1.42) {
         const shelf = p.y - 0.095 * (w - 1.42) + 0.032 * Math.sin(1.68 * z + w)
         y = lerp(y, Math.max(y, shelf), weight * clamp((8.65 - w) / 4.2))
@@ -203,6 +211,7 @@ export function sidingDetails({
   cable,
   plants,
   level,
+  shoreHeight,
   solid,
   Batch,
   H,
@@ -354,8 +363,8 @@ export function sidingDetails({
     const z = -126 + random() * 15.3,
       x = 278.5 + 0.067 * (z + 113) + (random() - 0.5) * 1.94
     const r = 0.035 + random() ** 2 * 0.38
-    const floor = marshBed(x, z, H(x, z))?.y ?? H(x, z)
-    chip(x, floor - r * 0.12, z, r)
+    const floor = shoreHeight(x, z)
+    chip(x, floor - r * 0.24, z, r)
   }
   // The sheltered flank is lined with tall saplings, leaving a narrow
   // gap on the trail below the rail. Their canopy hides much of the pond.
@@ -417,12 +426,23 @@ export function sidingDetails({
       // Fine sand fills the spaces between stones on the diagonal
       // climb. Leave a broken edge where the sleepers project.
       float sandLine=min(turn, worn*1.44+.52)+.39*(grey-.81)+.93*(vein-.29);
-      float rampDust=(1.-smoothstep(.49,1.56,sandLine))*smoothstep(1.31,1.87,side);
+      float rampDust=(1.-smoothstep(.36,2.11,sandLine))*smoothstep(1.31,1.87,side);
       vec3 fines=vec3(.81,.702,.543)*(.42+.48*dust+.29*patchTone+.17*fleck);
-      rock=mix(rock,fines,rampDust*(.82+.14*smoothstep(.1,.5,grit)));
+      // Light, weathered stone in the foot crossing. The darker
+      // band of oil and rust runs down the middle of the lower track.
+      float crossingArea=(1.-smoothstep(13.,26.,abs(town.y+111.)))*smoothstep(274.,280.,town.x);
+      float centre=(1.-smoothstep(.54,1.09,side))*(1.-highBank);
+      float warm=clamp(.56+.62*(vein-.3)+.33*(patchTone-.31),.17,.94);
+      vec3 gravel=mix(vec3(.456,.491,.518),vec3(.906,.721,.53),warm);
+      gravel*=clamp(.73*fleck+.54*chips+.37*(shade-.75),.16,1.52);
+      rock=mix(rock,gravel,crossingArea*(.72-.3*path)*(1.-.19*centre));
+      // A thin apron of pale fines lies between the exposed lower ties.
+      float lowerBed=(1.-highBank)*(1.-smoothstep(1.57,2.42,side));
+      rock+=crossingArea*lowerBed*vec3(.31,.257,.174)*(.34+.75*fleck);
+      rock=mix(rock,fines,rampDust*(.74+.14*smoothstep(.1,.5,grit)));
       rock*=1.-lip*highBank*.47;
       float gritEdge=1.-smoothstep(.42,1.35,trackside+.48*(vein-.29));
-      rock+=vec3(.204,.15,.123)*gritEdge*fleck;
+      rock=mix(rock,fines*(.95+.32*patchTone),gritEdge*.79);
       float buried=smoothstep(1.78,2.68,side+vein-.29)*(1.-path);
       rock=mix(rock,vec3(.141,.163,.066)*(.4+grey),buried*.37*smoothstep(.3,.47,patchTone));
       float terrace=smoothstep(292.2,293.2,town.x-.102*(town.y+112.))*smoothstep(1.68,3.3,side+shade-.8);
@@ -445,7 +465,7 @@ export function sidingDetails({
     [278.11, -112.37, 9.25, -0.44],
     [277.4, -119.48, 7.2, 0.57],
   ]) {
-    const { local } = frame(x, H(x, z), z, 0)
+    const { local } = frame(x, shoreHeight(x, z), z, 0)
     const leaves = []
     let last = local(0, -0.17, 0)
     for (let i = 1; i <= 15; i++) {
@@ -475,7 +495,7 @@ export function sidingDetails({
     const x = 278.45 + 0.049 * (z + 113) + (random() - 0.5) * 2.17
     if (z < -108.2) {
       const h = 0.16 + random() * 0.25
-      plants.meadow.push(x, H(x, z) - 0.019, z, h)
+      plants.meadow.push(x, shoreHeight(x, z) - 0.031, z, h)
     }
     if (i % 2) continue
     const dx = 291.86 + 0.102 * (z + 112) + 0.0038 * (z + 114) ** 2 - 1.68 - random() * 2.9
@@ -485,7 +505,10 @@ export function sidingDetails({
       for (let j = 0; j < 3; j++) {
         const A = dx + 0.41 * (random() - 0.5),
           B = z + 0.61 * (random() - 0.5)
-        plants.meadow.push(A, level(A, B) - 0.013, B, 0.12 + random() * 0.31)
+        const h = 0.12 + random() * 0.31
+        // The lower half of the shoulder is bare gravel under the mast.
+        const height = level(A, B)
+        if (B < -109.4 || height > 14.4 || B > -100) plants.meadow.push(A, height - 0.024, B, h)
       }
     }
   }
@@ -536,11 +559,18 @@ export function sidingDetails({
     }
   }
   let previous
-  for (const [x, z] of wirePosts) {
+  for (const point of wirePosts) {
+    const [x, z] = point
     // Move the fittings and the endpoints of all three wires
     // with the slight lean of the pole south of the crossing.
     const post = frame(x, level(x, z), z, 1.46)
-    const lean = z === -102.4 ? 0.088 : 0
+    const lean = point === crossingPole ? 0.105 : 0
+    if (point === crossingPole) {
+      // Exposed concrete skirt and the dark lip under the pole shoe.
+      post.box(0, -0.32, 0.06, 1.16, 0.86, 0.99, 0x797063)
+      post.box(0, 0.112, 0.06, 1.21, 0.068, 1.04, 0x928675)
+      post.box(0, 0.149, 0, 0.66, 0.054, 0.68, 0x514841)
+    }
     const local = (u, v, w) => post.local(u + v * lean, v, w)
     const box = (u, v, ...rest) => post.box(u + v * lean, v, ...rest)
     rod(local(0, -0.55, 0), local(0, 8.87, 0), 0.135, 0x675e50)

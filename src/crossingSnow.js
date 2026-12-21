@@ -76,7 +76,12 @@ export function crossingSnow(batch, scene, assets, season, deck) {
         // thinner snow on the main line, outside the two railheads.
         float exposed=smoothstep(.86,1.22,abs(p.x))*(1.-smoothstep(1.29,1.44,abs(p.x)));
         if(town.x<275. && exposed*(.6+.4*dirt)>.57)discard;
-        if(slope*crust>.76-.23*prints)discard;
+        // Wind-scoured face of the upper siding. Leave the crossing
+        // packed white and expose flecks of stone below the mast.
+        float cutting=smoothstep(286.4,288.6,town.x)*(1.-smoothstep(290.7,292.2,town.x));
+        float scour=cutting*(1.-prints)*smoothstep(.38,.82,.69*dirt+.31*banks);
+        if(slope*crust+.39*scour>.76-.23*prints)discard;
+        snow*=1.-.52*scour;
       `
       }
       diffuseColor.rgb=snow;

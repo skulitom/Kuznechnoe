@@ -6,6 +6,7 @@ import {
   marshBox,
   marshLevel,
   marshDepth,
+  bySpoilBank,
   nearMarsh,
   marshBed,
   meadowMargin,
@@ -229,7 +230,7 @@ export function channels(data, H, roads) {
     if (!cells.has(grid(x, z))) return h
     const raw = H(x, z)
     if (h - raw > 0.09) return h
-    if (mouth(x, z) || (z <= -151 && railShore?.contains(x, z))) return treeGround(x, z)
+    if (bySpoilBank(x, z) || mouth(x, z) || (z <= -151 && railShore?.contains(x, z))) return treeGround(x, z)
     return shape(x, z, raw)?.y ?? h
   }
   // Subdivide only cells touching a bank, stream or drainage ditch. The border vertices lie
@@ -293,6 +294,7 @@ export function channels(data, H, roads) {
   // Plant stems at the actual bank surface, including the cut to the
   // culvert. The separate roadside ditch has its own root offsets.
   function shoreHeight(x, z) {
+    if (bySpoilBank(x, z)) return treeGround(x, z)
     const y = H(x, z)
     if (!shore?.contains(x, z)) return y
     if (mouth(x, z)) return floor(x, z, y) - vergeRise(x, z)

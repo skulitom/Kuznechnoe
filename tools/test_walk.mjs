@@ -1426,6 +1426,35 @@ test('the foot crossing has two distinct spur beds and a continuous walk onto th
   }
 })
 
+import { wirePosts as crossingMasts } from '../src/railFootpath.js'
+
+test('the mast on the gravel spur lines up from both the track and the bridge', () => {
+  const { level } = approaches(town, H)
+  const [x, z] = crossingMasts[2]
+  for (const [px, pz, bearing] of [[286.45, -111.46, 156], [274.51, -104.218, 86]]) {
+    const angle = Math.atan2(x - px, pz - z) * 180 / Math.PI
+    assert.ok(Math.abs(angle - bearing) < 2)
+  }
+  assert.ok(level(x, z) > 14.3 && level(x, z) < 14.8)
+  const player = walker(town, {}, true, level)
+  assert.ok(player.start(x, z, 0).error)
+  assert.deepEqual(player.start(289.96, -102.4, 0), { x: 289.96, z: -102.4 })
+})
+
+test('the birch ridge follows the walkable surface and fades before the footpath', () => {
+  const terrain = channels(town, H, roadIndex(town.roads))
+  const { level } = approaches(town, H)
+  for (const [x, z] of [[278.52, -113.26], [278.68, -108.62]]) {
+    const ground = terrain.treeGround(x, z)
+    assert.ok(ground - H(x, z) > (z < -111 ? 0.48 : 0.12))
+    assert.equal(terrain.floor(x, z, level(x, z)), ground)
+    assert.equal(terrain.shoreHeight(x, z), ground)
+  }
+  for (const [x, z] of [[280.22, -106.09], [280.9, -112]]) {
+    assert.equal(terrain.floor(x, z, level(x, z)), H(x, z))
+  }
+})
+
 test('the main rail meets the two deck sightlines and its shoulders support the walker', () => {
   const { beds, level } = approaches(town, H)
   const { segments } = beds.find(b => b.ref === 257711253)
@@ -1434,7 +1463,7 @@ test('the main rail meets the two deck sightlines and its shoulders support the 
   // approach is oblique, the winter view looks along the deck.
   for (const [x, z, heading, pitch, fov, crossingZ, top, bottom] of [
     [279.98, -106.93, 239.7, 23.5, 63.2, -98.34, 0.15, 0.21],
-    [275.88, -104.51, 258, 13, 58, -100.81, 0.38, 0.41],
+    [274.51, -104.218, 258, 13, 58, -100.81, 0.38, 0.42],
   ]) {
     const { a } = segments.find(({a, b}) => a.z <= crossingZ && b.z > crossingZ)
     const dx = a.x + 0.76 * a.nx - x, dz = a.z + 0.76 * a.nz - z
