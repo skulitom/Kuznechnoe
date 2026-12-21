@@ -30,11 +30,10 @@ import { asset, photoURL } from './assets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
 import { neighbourhoodCats } from './cats.js'
-import { easterEggs } from './easterEggs.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
 import { town, mix, dist } from './model.js'
 
-export async function createWorld(canvas, data, found) {
+export async function createWorld(canvas, data) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   const gl = renderer.getContext(),
     debug = gl.getExtension('WEBGL_debug_renderer_info')
@@ -149,7 +148,8 @@ export async function createWorld(canvas, data, found) {
   turf(scene, raw, grass, season, assets, cover, streams, data.infill, tracks, shade)
   const works = approaches(data, H),
     plants = routePlants(data, H, roads)
-  const ridges = ridgeDetails(scene, H, season, assets, plants, roads)
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced)
   const { lamps, trail, thread, wind, beachNet, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updateStairs, stairHeight, rocks, pondRocks, roof } = town(
     scene,
     data,
@@ -219,10 +219,8 @@ export async function createWorld(canvas, data, found) {
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small)
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze)
   const cats = neighbourhoodCats(scene, H)
-  const showEggs = easterEggs(scene, H, found)
   outdoorMaterials(scene, climate, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small)
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   let lastLight
   const view = new T.Vector3(),
     projected = new T.Vector3()
@@ -255,7 +253,6 @@ export async function createWorld(canvas, data, found) {
   let showWave
   function render(state, time, walkSurface = floor) {
     const { x, z, yaw, pitch, r, mode } = state
-    showEggs(state)
     wind(time)
     breeze.value = reduced ? 0 : time
     if (beachNet) beachNet.visible = !season.value.z
@@ -283,6 +280,7 @@ export async function createWorld(canvas, data, found) {
       view.set(x, height, z)
     }
     fov = cats.draw(state, time, camera.position, view, fov, reduced, camera.aspect)
+    fov = ship.draw(state, camera.position, view, fov, camera.aspect)
     const near = mode === 'walk' ? 0.12 : Math.max(0.23, Math.min(4, r * 0.007))
     if (fov !== camera.fov || camera.near !== near) {
       camera.fov = fov
@@ -350,6 +348,7 @@ export async function createWorld(canvas, data, found) {
   resize()
   return {
     cats,
+    ship,
     addVisitor: model => scene.add(model),
     H: floor,
     terrain: H,

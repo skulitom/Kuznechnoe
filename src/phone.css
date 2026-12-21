@@ -72,8 +72,16 @@ dialog.phone::backdrop {
 .screen[data-page='cats'] {
   --highlight: #ffac9b;
 }
-.screen[data-page='eggs'] {
+.screen[data-page='secrets'] {
   --highlight: #d6baff;
+}
+.graniteScene {
+  display: block;
+  width: 100%;
+  border-radius: 16px 16px 0 0;
+}
+.graniteScene + .entry {
+  border-radius: 0 0 16px 16px;
 }
 .lake {
   position: absolute;
@@ -203,7 +211,7 @@ dialog.phone::backdrop {
   --a: #ffae83;
   --b: #ed5260;
 }
-.apps [data-app='eggs'] {
+.apps [data-app='secrets'] {
   --a: #c194ff;
   --b: #7954dc;
 }
@@ -353,6 +361,32 @@ dialog.phone::backdrop {
 }
 .phone h3:first-child {
   margin-top: 5px;
+}
+.palettes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.palettes button {
+  display: grid;
+  justify-items: center;
+  flex: 1;
+  font-size: 11px;
+  color: var(--faint);
+  padding: 5px 2px;
+  gap: 6px;
+}
+.palettes i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: white;
+}
+.palettes [aria-pressed=true] i {
+  outline: 2px solid var(--highlight);
+  outline-offset: 2px;
 }
 .item .entry {
   background: none;

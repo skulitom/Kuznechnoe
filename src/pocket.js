@@ -1,6 +1,5 @@
 import { cats } from './cats.js'
-import { courtPoint } from './fountainPlan.js'
-import { field, goalLine, post } from './stadiumPlan.js'
+import { secrets } from './secrets.js'
 
 // Match the existing stable English IDs. The names used by the petting prompt
 // are in the accusative, whereas the album needs the nominative.
@@ -15,32 +14,14 @@ export const album = {
   Sima: ['Сима', 'На площади у бюста', 'Square by the bust'],
 }
 
-export const eggs = [
-  {
-    id: 'lagoon',
-    name: ['Лагуна', 'Lagoon'],
-    color: '#00bfcb',
-    hint: ['У клумбы к северу от фонтана', 'North side of the fountain garden'],
-    point: courtPoint(0.84, -5.62),
-    lift: 0.077,
-  },
-  {
-    id: 'ember',
-    name: ['Янтарь', 'Amber'],
-    color: '#fa7632',
-    hint: ['Между вокзалом и платформой', 'Between the ticket office and the platform'],
-    point: [798.1, 1082.2],
-    lift: 0.114,
-  },
-  {
-    id: 'lilac',
-    name: ['Сирень', 'Lilac'],
-    color: '#a56ef3',
-    hint: ['За южными воротами школьного стадиона', 'Behind the south goal at the school pitch'],
-    point: field.point(post + 0.48, goalLine + 0.65),
-    lift: 0.044,
-  },
-]
+// Keep the old lake colourways available, including the selected one in a v1 save.
+export const themes = {
+  default: ['Озеро', 'Lake', '#68b5d9'],
+  lagoon: ['Лагуна', 'Lagoon', '#33c7b6'],
+  ember: ['Янтарь', 'Amber', '#f49a57'],
+  lilac: ['Сирень', 'Lilac', '#bb86ee'],
+  signal: ['Сигнал', 'Signal', '#183b68'],
+}
 
 export const badges = {
   steps: ['Первые следы', 'First tracks', 'Пройдите 100 шагов', 'Take 100 steps'],
@@ -48,14 +29,13 @@ export const badges = {
   bench: ['Передышка', 'Taking five', 'Посидите на скамейке', 'Sit on a bench'],
   train: ['Все по местам', 'All aboard', 'Войдите в электричку', 'Board the commuter train'],
   swim: ['Заплыв', 'Making waves', 'Поплавайте в озере', 'Swim in the lake'],
-  find: ['Сюрприз', 'Lucky find', 'Подберите пасхалку', 'Pick up an Easter egg'],
-  eggs: ['Коллекционер', 'Collector', 'Соберите все пасхалки', 'Collect every Easter egg'],
+  secret: ['Первый контакт', 'First contact', 'Раскройте секрет', 'Discover a secret'],
   cats: ['Кошачий круг', 'Cat whisperer', 'Найдите всех кошек', 'Meet every cat'],
 }
 
 const key = 'kuznechnoe.pocket.v1'
 const catIds = cats.map((c) => c.name)
-const eggIds = eggs.map((e) => e.id)
+const secretIds = secrets.map((e) => e.id)
 const known = (values, ids) => new Set(ids.filter((id) => Array.isArray(values) && values.includes(id)))
 
 // Chrome can give the standalone file a fresh localStorage on reload.
@@ -88,11 +68,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const petted = known(data.petted, catIds)
   const seen = known(data.seen, catIds)
   for (const name of petted) seen.add(name)
-  const found = known(data.found, eggIds)
+  const found = known(data.found, secretIds)
   const earned = known(data.earned, Object.keys(badges))
-  const stored = known(data.stored, ['lens', ...found])
+  const stored = known(data.stored, ['lens'])
   let steps = Number.isSafeInteger(data.steps) && data.steps > 0 ? data.steps : 0
-  let wallpaper = found.has(data.wallpaper) ? data.wallpaper : null
+  const availableThemes = () => Object.keys(themes).filter(id => id !== 'signal' || found.has('granite'))
+  let wallpaper = availableThemes().includes(data.wallpaper) ? data.wallpaper : null
 
   function state() {
     return {
@@ -134,21 +115,20 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (pet) unlock('pet')
     if (seen.size === catIds.length) unlock('cats')
   }
-  function collect(id) {
-    if (!eggIds.includes(id) || found.has(id)) return
+  function discover(id) {
+    if (!secretIds.includes(id) || found.has(id)) return
     found.add(id)
-    save()
-    unlock('find')
-    if (found.size === eggs.length) unlock('eggs')
+    if (!earned.has('secret')) unlock('secret')
+    else save()
   }
   function move(id) {
-    if (id !== 'lens' && !found.has(id)) return
+    if (id !== 'lens') return
     if (!stored.delete(id)) stored.add(id)
     save()
   }
   function theme(id) {
-    if (!found.has(id)) return
-    wallpaper = wallpaper === id ? null : id
+    if (!availableThemes().includes(id)) return
+    wallpaper = id === 'default' ? null : id
     save()
   }
   function step() {
@@ -166,7 +146,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     state,
     unlock,
     meet,
-    collect,
+    discover,
+    availableThemes,
     move,
     theme,
     step,
@@ -180,19 +161,4 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return saved
     },
   }
-}
-
-export function eggAction(s, floor, found) {
-  if (s.mode !== 'walk' || s.target || s.seat || s.jump || s.swimming) return
-  return eggs.find(({ id, point: [x, z] }) => {
-    if (found.has(id)) return false
-    const dx = s.x - x,
-      dz = s.z - z
-    const dist = Math.hypot(dx, dz)
-    return (
-      dist < 2.25 &&
-      (dist < 0.45 || dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw) > dist * 0.42) &&
-      Math.abs(floor(s.x, s.z) - floor(x, z)) < 0.65
-    )
-  })
 }

@@ -1,6 +1,7 @@
-// The three collectible shells also unlock colourways for the lake on the home screen.
+// Lake palettes, including the secret night sky.
 export function lakeWallpaper(theme) {
   const [top, horizon, glow, ridge, bank, water, ink] = {
+    signal: ['#080e31', '#407d91', '#6fffea', '#386089', '#153358', '#183957', '#070e25'],
     default: ['#216589', '#96d6da', '#ffe69e', '#5899ac', '#216374', '#4caeba', '#062d39'],
     lagoon: ['#123a69', '#4ce3bc', '#ddfff7', '#3185a0', '#104065', '#269690', '#061e38'],
     ember: ['#8a4155', '#ffb670', '#fff3ba', '#ca6860', '#85405c', '#d87a62', '#321f3a'],
@@ -26,9 +27,14 @@ export function lakeWallpaper(theme) {
       <use href="#pine" transform="translate(70 210) scale(.94)"/>
       <use href="#pine" transform="translate(325 200) scale(1.18)"/></g>
     <path fill="#fff" opacity=".26" d="M82 176q12-5 34-4t30 1l50 3zm169-24 39-4q20-11 44-3l26-4v11zM0 143l70 3 25 3H0z"/>
-    <g stroke="${bank}" fill="none" stroke-width="1.9" stroke-linecap="round">
+    ${theme === 'signal' ? `<g fill="#affffa">
+      ${Array.from({length: 55}, (_, i) => `<circle cx="${i * 113 % 359}" cy="${i * 67 % 128}" r="${0.4 + i % 4 * 0.23}"/>`).join('')}
+      <path opacity=".25" d="M140 216l30-69h20l30 69z"/>
+      <path d="M147 143q31-32 66 0l-16 9h-34z" fill="#091734"/>
+      <ellipse cx="180" cy="145" rx="31" ry="2.3"/>
+    </g>` : `<g stroke="${bank}" fill="none" stroke-width="1.9" stroke-linecap="round">
       <path d="M165 144q6 0 9 5 2-6 8-7m-39 11q5 0 7 3 2-4 6-4m27-17q5-1 7 2 1-4 6-5"/>
-    </g>
+    </g>`}
     <path fill="${ridge}" d="M0 152Q55 168 80 181T178 193Q205 190 247 177T310 169L360 151V215H0Z"/>
     <g fill="${bank}">${line(85, 0, 368, 208, 0.25, 3)}
       <path d="M0 172Q56 173 95 189T235 204L360 182V217H0Z"/>
@@ -54,13 +60,44 @@ export function lakeWallpaper(theme) {
   </svg>`
 }
 
-export function eggIcon(color) {
-  return `<svg viewBox="0 0 48 52" width="38" height="41" aria-hidden="true">
-    <path fill="${color}" d="M24 3C13 3 5 23 5 32a19 17 0 0 0 38 0C43 23 35 3 24 3Z"/>
-    <path d="M10 16q14 5 28 0M6 33q18 6 36 0" fill="none" stroke="#ffd675" stroke-width="3"/>
-    <path d="m7 24 6 5 5-5 6 6 6-6 5 5 6-5" stroke="#fff" stroke-linejoin="round" stroke-width="3" fill="none"/>
-    <path d="M12 38q22 9 29-10-1 17-16 18-9 0-13-8" opacity=".15"/>
-    <path d="m17 12 4-4" stroke="white" stroke-linecap="round" stroke-width="4" opacity=".55"/>
+export function graniteScene(found) {
+  const trees = Array.from({ length: 43 }, (_, i) =>
+    `<use href="#spruce" transform="translate(${i * 8} 117) scale(${0.27 + (i * 17 % 31) * 0.01})"/>`
+  ).join('')
+  return `<svg class="graniteScene" aria-hidden="true" viewBox="0 0 336 158">
+    <defs>
+      <linearGradient id="twilight" x2="0" y2="1">
+        <stop stop-color="#201c47"/><stop offset=".7" stop-color="${found ? '#65dbcf' : '#e1afae'}"/>
+      </linearGradient>
+      <linearGradient id="plume" x2="0" y2="1">
+        <stop stop-color="#70ffff"/><stop offset="1" stop-color="#71ebff" stop-opacity="0"/>
+      </linearGradient>
+      <path id="spruce" d="M0-97l-8 29 5-3-11 23 9-3-15 25 12-4-17 26 22-4v10h6V-8l22 4-17-27 12 5L5-52l9 4-11-23 5 3Z"/>
+    </defs>
+    <path fill="url(#twilight)" d="M0 0h336v158H0z"/>
+    <circle fill="#fff0c6" cx="236" cy="44" r="19"/>
+    <path fill="#fff4cf" d="M102 16l1 5 4 1-4 1-1 5-1-5-4-1 4-1zm109 12 1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>
+    <path fill="#574c82" d="M0 59l70 10 70 31 62-12 104-23 30 13v56H0z"/>
+    <g fill="#30345d">${trees}<path d="M0 108l133 5 203-9v54H0z"/></g>
+    <g fill="#16263e">
+      <use href="#spruce" transform="translate(42 132) scale(1.21)"/><use href="#spruce" x="73" y="127"/>
+      <use href="#spruce" transform="translate(275 127) scale(1.12)"/><use href="#spruce" x="301" y="119"/>
+      <path d="M0 110l175 20 161-24v52H0Z"/>
+    </g>
+    <g transform="translate(168 ${found ? 64 : 128})">
+      <path fill="#25293e" d="M-61 0l9-18 20-12 29-5 31 4 25 12 9 18-12 8-94 1z"/>
+      <path fill="#777393" d="M-57-6l6-11 19-12 29-5 31 4 24 12 8 14-29-13-20 2-24-10-19 1Z"/>
+      <path fill="#444466" d="M-58-3l25-20 17 1-11 6-6 11-15 1zm42-8 13-8 22 5 14-1 23 11-17-3-15 4z"/>
+      ${found ? `<path fill="#0b172c" d="M-55 1H55L32 14H-33Z"/>
+        <path stroke="#89ffff" stroke-width="3" stroke-dasharray="8 3" d="M-48 4H48"/>
+        <path fill="url(#plume)" d="M-28 13h8l8 54h-33zm17 0h22l12 57h-46zm31 0h8l17 54H12z"/>`
+        : '<circle cy="-7" r="4" fill="#141c32" stroke="#ffc36a" stroke-width="1.5"/><circle cy="-7" r="1.6" fill="#ffb75f"/>'}
+    </g>
+    <g fill="#0a172b"><path d="M0 114l135 22 80-2 121-15v39H0z"/>
+      <use href="#spruce" transform="translate(4 146) scale(1.6)"/>
+      <use href="#spruce" transform="translate(333 142) scale(1.47)"/>
+    </g>
+    <path fill="#384263" d="M157 136l22 1-10 5 33 16h-47l5-6-15-10z"/>
   </svg>`
 }
 

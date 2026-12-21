@@ -148,7 +148,10 @@ const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 
 import { catPurr, layers as natureLayers, natureMap } from '../src/ambience.js'
 import { cats, neighbourhoodCats } from '../src/cats.js'
-import { album, eggs, eggAction, pocket } from '../src/pocket.js'
+import { album, pocket } from '../src/pocket.js'
+import { secrets } from '../src/secrets.js'
+import { rockShip } from '../src/rockShip.js'
+import { ridgePoint } from '../src/forestPlan.js'
 import { atSpillway, culvertInlet } from '../src/shoreline.js'
 import { beachReeds, eastBeachWalk, sandTrack } from '../src/shoreAccess.js'
 
@@ -215,31 +218,41 @@ test('phone logs unique sightings, strokes, steps and discoveries, independent o
   bag.meet('Ryzhik', true)
   bag.meet('Ryzhik', true)
   for (let i = 0; i < 103; i++) bag.step()
-  bag.move(eggs[0].id)
-  assert.equal(bag.stored.size, 0)
-  for (const egg of eggs) {
-    bag.collect(egg.id)
-    bag.collect(egg.id)
+  bag.theme('signal')
+  assert.equal(bag.wallpaper, null)
+  for (const secret of secrets) {
+    bag.discover(secret.id)
+    bag.discover(secret.id)
+    bag.move(secret.id)
   }
-  assert.deepEqual(awards, ['cats', 'pet', 'steps', 'find', 'eggs'])
-  bag.theme(eggs[0].id)
-  bag.move(eggs[0].id)
+  assert.equal(bag.stored.size, 0)
+  assert.deepEqual(awards, ['cats', 'pet', 'steps', 'secret'])
+  bag.theme('signal')
   bag.move('lens')
   bag.step()
   const saved = pocket(id => awards.push(id), store)
   assert.equal(saved.steps, 104)
   assert.equal(saved.seen.size, cats.length)
   assert.deepEqual([...saved.petted], ['Ryzhik'])
-  assert.equal(saved.wallpaper, eggs[0].id)
-  assert.ok(saved.stored.has(eggs[0].id) && saved.stored.has('lens'))
-  saved.move(eggs[0].id)
-  assert.equal(saved.stored.size, 1)
-  assert.equal(saved.found.size, eggs.length)
-  saved.theme(eggs[0].id)
+  assert.equal(saved.wallpaper, 'signal')
+  assert.deepEqual([...saved.stored], ['lens'])
+  assert.equal(saved.found.size, secrets.length)
+  saved.theme('default')
   assert.equal(saved.wallpaper, null)
-  saved.collect(eggs[0].id)
+  saved.discover('granite')
   saved.unlock('pet')
-  assert.equal(awards.length, 5)
+  assert.equal(awards.length, 4)
+})
+
+test('old collectibles leave the phone without resetting other progress or claiming the new secret', () => {
+  const data = JSON.stringify({ found: ['lagoon', 'ember', 'lilac'], stored: ['lilac', 'lens'],
+    wallpaper: 'ember', steps: 512, earned: ['find', 'eggs', 'steps'], petted: ['Ryzhik'] })
+  const bag = pocket(undefined, () => ({ getItem: () => data, setItem() {} }))
+  assert.deepEqual(bag.state(), { found: [], stored: ['lens'], wallpaper: 'ember', steps: 512,
+    earned: ['steps'], petted: ['Ryzhik'], seen: ['Ryzhik'] })
+  assert.ok(!bag.availableThemes().includes('signal'))
+  bag.discover('lilac')
+  assert.equal(bag.found.size, 0)
 })
 
 test('missing or corrupted browser storage leaves phone progress usable in memory', () => {
@@ -261,7 +274,7 @@ test('standalone phone can recover a tab save if local storage disappears on rel
   const empty = () => ({ getItem: () => null, setItem() {} })
   const before = pocket(undefined, empty, tab)
   before.meet('Busya', true)
-  before.collect('ember')
+  before.discover('granite')
   before.move('lens')
   before.step()
   const after = pocket(undefined, empty, tab)
@@ -269,20 +282,51 @@ test('standalone phone can recover a tab save if local storage disappears on rel
   assert.equal(after.saved, false)
 })
 
-test('each egg is accessible from open ground and disappears from interaction once collected', () => {
-  const player = walker(town, {}, true, H)
-  const found = new Set()
-  for (const { id, point: [x, z] } of eggs) {
-    const yaw = id === 'lagoon' ? Math.PI : 0
-    const s = { mode: 'walk', x, z: z + 1.66 * Math.cos(yaw), yaw }
-    assert.deepEqual(player.start(s.x, s.z, 0), { x, z: s.z })
-    assert.equal(eggAction(s, H, found)?.id, id)
-    for (const change of [{ yaw: yaw + Math.PI }, { seat: {} }, { jump: 1 }, { mode: 'aerial' }, { z: z + 3 }])
-      assert.equal(eggAction({ ...s, ...change }, H, found), undefined)
-    assert.equal(eggAction(s, (_, Z) => Z === s.z ? 3 : 0, found), undefined)
-    found.add(id)
-    assert.equal(eggAction(s, H, found), undefined)
+test('the hidden switch needs a close view and the rock lifts, waits for clearance and returns intact', () => {
+  const scene = new THREE.Scene()
+  const granite = new THREE.PlaneGeometry(40, 18, 200, 90).rotateX(-Math.PI / 2)
+  const { position, uv } = granite.attributes
+  for (let i = 0; i < position.count; i++) {
+    const u = position.getX(i), v = position.getZ(i)
+    const [x, z] = ridgePoint(u, v)
+    position.setXYZ(i, x, H(x, z) + 0.78, z)
+    uv.setXY(i, u / 5, v / 5)
   }
+  const mesh = new THREE.Mesh(granite)
+  const ship = rockShip(scene, H, mesh, () => 0.78, false)
+  const [x, z] = ridgePoint(-9.4, 3.75)
+  const s = { mode: 'walk', x, z, yaw: 0.32, pitch: 0.45 }
+  const eye = () => H(x, z) + 1.77
+  assert.deepEqual(walker(town, {}, true, H).start(x, z, 0), { x, z })
+  for (const change of [{ mode: 'aerial' }, { jump: 1 }, { seat: {} }, { yaw: 3.46 }, { pitch: -1.1 }, { x: x + 4 }])
+    assert.equal(ship.launch({ ...s, ...change }, eye), false)
+  assert.equal(ship.launch(s, eye), true)
+  assert.equal(ship.launch(s, eye), false)
+  const advance = seconds => { for (let t = 0; t < seconds * 60; t++) ship.step(s, 1 / 60) }
+  advance(4)
+  assert.equal(ship.status().phase, 'hover')
+  assert.ok(ship.status().lift > 5)
+  assert.notEqual(mesh.geometry, granite)
+  assert.equal(ship.surface(-9.4, 0.2, 1), 0)
+  assert.equal(ship.surface(3, 2, 1), 1)
+  const [a, b] = ridgePoint(-9.4, 0.2)
+  Object.assign(s, { x: a, z: b })
+  advance(22)
+  assert.equal(ship.status().phase, 'hover')
+  assert.ok(ship.status().lift > 5)
+  Object.assign(s, { x, z })
+  advance(4)
+  assert.equal(ship.status(), null)
+  assert.equal(mesh.geometry, granite)
+  assert.equal(ship.surface(-9.4, 0.2, 1), 1)
+  assert.equal(ship.launch(s, eye), true)
+  advance(17.5)
+  assert.equal(ship.status().phase, 'landing')
+  ship.step({ ...s, x: a, z: b }, 1 / 60)
+  assert.ok(ship.status().lift > 5)
+  ship.step({ ...s, mode: 'map' }, 0.01)
+  assert.equal(ship.status(), null)
+  assert.equal(mesh.geometry, granite)
 })
 
 test('the cats are reachable from the street and petting never moves the walker', () => {

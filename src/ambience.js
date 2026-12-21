@@ -296,6 +296,30 @@ export function walkAmbience(data, state, notify) {
     src.start(context.currentTime + 0.34)
   }
 
+  // A brief switch click, rising fifth and low motor note on the existing
+  // Walk mix. The same mute and visibility controls apply to the reveal.
+  function liftOff() {
+    if (!active || context.state !== 'running') return
+    for (const [delay, from, to, seconds, level] of [
+      [0, 990, 540, 0.09, 0.045],
+      [0.11, 440, 660, 0.51, 0.027],
+      [0.36, 56, 110, 4.8, 0.083],
+      [0.49, 84, 165, 4.3, 0.051],
+      [1.2, 165, 332, 3.1, 0.023],
+    ]) {
+      const note = context.createOscillator(), gain = context.createGain()
+      const start = context.currentTime + delay
+      note.frequency.setValueAtTime(from, start)
+      note.frequency.exponentialRampToValueAtTime(to, start + seconds * 0.68)
+      gain.gain.setValueAtTime(0, start)
+      gain.gain.linearRampToValueAtTime(level, start + seconds * 0.17)
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + seconds)
+      note.connect(gain).connect(master)
+      note.start(start)
+      note.stop(start + seconds)
+    }
+  }
+
   let footfalls = 0
   function footfall(pace, landing) {
     if (!active || state.season !== 3 || indoors(state.x, state.z) || context.state !== 'running') return
@@ -513,6 +537,7 @@ export function walkAmbience(data, state, notify) {
     update,
     footfall,
     purr,
+    liftOff,
     stopPurr,
     sync,
     toggle,

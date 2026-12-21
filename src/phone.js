@@ -4,7 +4,9 @@ import {
   BatteryFull,
   Trophy,
   Cat,
-  Egg,
+  Orbit,
+  Rocket,
+  Mountain,
   Backpack,
   PawPrint,
   Heart,
@@ -13,7 +15,6 @@ import {
   Archive,
   Waves,
   TrainFront,
-  Medal,
   Binoculars,
   Armchair,
   ChevronLeft,
@@ -21,9 +22,10 @@ import {
   Sparkles,
 } from 'lucide'
 import { cats } from './cats.js'
-import { album, badges, eggs } from './pocket.js'
+import { album, badges, themes } from './pocket.js'
+import { secrets } from './secrets.js'
 import { tr, english } from './language.js'
-import { lakeWallpaper, eggIcon, catPortrait } from './phoneArt.js'
+import { lakeWallpaper, catPortrait, graniteScene } from './phoneArt.js'
 
 const badgeIcons = {
   steps: Footprints,
@@ -32,8 +34,7 @@ const badgeIcons = {
   train: TrainFront,
   swim: Waves,
   bench: Armchair,
-  find: Egg,
-  eggs: Medal,
+  secret: Sparkles,
 }
 
 export function makePhone({ modal, dialog, icon, bag, s, useLens }) {
@@ -73,72 +74,60 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens }) {
       .join('')}</div>
       <div class="tip">${icon(Heart, 15)}${tr('Поглажено', 'Petted')} · ${bag.petted.size} / ${cats.length}</div>`
   }
-  function eggList() {
-    return (
-      eggs
-        .map((e) => {
-          const found = bag.found.has(e.id)
-          return `<div class="entry treasure ${found ? 'earned' : ''}">
-        ${eggIcon(found ? e.color : '#788996')}
-        <div><b>${text(e.name)}</b><small>${text(e.hint)}</small></div>
-        ${found ? icon(Check, 18) : ''}
+  function secretList() {
+    const complete = bag.found.size === secrets.length
+    return secrets.map(secret => {
+      const found = bag.found.has(secret.id)
+      return `${secret.id === 'granite' ? graniteScene(found) : ''}
+      <div class="entry ${found ? 'earned' : ''}">
+        <i>${icon(found ? Rocket : Mountain, 23)}</i>
+        <div><b>${text(found ? secret.name : secret.clue)}</b>
+        <small>${text(found ? secret.story : secret.hint)}</small></div>
       </div>`
-        })
-        .join('') +
-      `<div class="tip">${icon(Sparkles, 17)}${tr(
-        'Подойдите и нажмите E или «Подобрать». Каждое яйцо открывает новые обои для телефона.',
-        'Get close and press E or tap Pick up. Each egg unlocks a new phone wallpaper.',
-      )}</div>`
-    )
+    }).join('') + `<div class="tip">${icon(Sparkles, 17)}${complete ? tr(
+      'Когда камень вернётся на место, нажмите кнопку ещё раз.',
+      'Once the rock settles, press the button again to replay.',
+    ) : tr(
+      'Осмотрите место в режиме прогулки. Нажмите E или коснитесь подсказки.',
+      'Explore in Walk mode. Press E or tap the prompt when you find something unusual.',
+    )}</div>`
   }
-  function inventory(items) {
-    const group = (stored) => {
-      const list = items.filter((id) => bag.stored.has(id) === stored)
-      return (
-        `<h3>${icon(stored ? Archive : Backpack, 17)}
-        ${stored ? tr('Хранилище', 'Storage') : tr('В рюкзаке', 'Backpack')} · ${list.length}</h3>` +
-        (list
-          .map((id) => {
-            const egg = eggs.find((e) => e.id === id)
-            const name = egg ? text(egg.name) : tr('Бинокль', 'Binoculars')
-            const move = stored ? tr('В рюкзак', 'Retrieve') : tr('Отложить', 'Store')
-            const use = egg
-              ? bag.wallpaper === id
-                ? tr('Сбросить обои', 'Reset wallpaper')
-                : tr('На обои', 'Set wallpaper')
-              : s.binoculars
-                ? tr('Убрать', 'Put away')
-                : tr('Смотреть', 'Look through')
-            return `<div class="item">
-            <div class="entry">
-              ${egg ? eggIcon(egg.color) : icon(Binoculars, 36)}
-              <div><b>${name}</b>
-              <small>${egg ? tr('Пасхалка', 'Easter egg') : tr('B · В режиме прогулки', 'B · In Walk mode')}</small></div>
-            </div>
-            <div class="itemActions">
-              ${
-                stored
-                  ? ''
-                  : `<button aria-label="${use} · ${name}" data-use="${id}" ${!egg && s.mode !== 'walk' ? 'disabled' : ''}>
-                ${icon(egg ? Wallpaper : Binoculars, 15)} ${use}</button>`
-              }
-              <button aria-label="${move} · ${name}" data-move="${id}">${icon(stored ? Backpack : Archive, 15)}
-              ${move}</button>
-            </div></div>`
-          })
-          .join('') || `<div class="empty">${tr('Пока пусто', 'Empty')}</div>`)
-      )
-    }
-    return group(false) + group(true)
+  function wallpapers() {
+    return `<h3>${icon(Wallpaper, 17)}${tr('Обои телефона', 'Phone wallpaper')}</h3>
+      <div class="palettes">${bag.availableThemes().map(id => {
+        const active = id === (bag.wallpaper || 'default')
+        return `<button data-theme="${id}" aria-pressed="${active}">
+          <i style="background:${themes[id][2]}">${active ? icon(Check, 16) : ''}</i>
+          ${text(themes[id])}</button>`
+      }).join('')}</div>`
+  }
+  function inventory() {
+    const stored = bag.stored.has('lens')
+    const move = stored ? tr('В рюкзак', 'Retrieve') : tr('Отложить', 'Store')
+    const use = s.binoculars ? tr('Убрать', 'Put away') : tr('Смотреть', 'Look through')
+    const name = tr('Бинокль', 'Binoculars')
+    const lens = `<div class="item">
+      <div class="entry">${icon(Binoculars, 36)}
+        <div><b>${name}</b><small>${tr('B · В режиме прогулки', 'B · In Walk mode')}</small></div>
+      </div>
+      <div class="itemActions">
+        ${stored ? '' : `<button aria-label="${use} · ${name}" data-use="lens" ${s.mode !== 'walk' ? 'disabled' : ''}>
+          ${icon(Binoculars, 15)} ${use}</button>`}
+        <button aria-label="${move} · ${name}" data-move="lens">${icon(stored ? Backpack : Archive, 15)} ${move}</button>
+      </div></div>`
+    return [false, true].map(archive => `
+      <h3>${icon(archive ? Archive : Backpack, 17)}
+        ${archive ? tr('Хранилище', 'Storage') : tr('В рюкзаке', 'Backpack')} · ${Number(archive === stored)}</h3>
+      ${archive === stored ? lens : `<div class="empty">${tr('Пока пусто', 'Empty')}</div>`}`).join('') + wallpapers()
   }
   function render(view, focus) {
     page = view
-    const items = ['lens', ...bag.found]
+
     const apps = {
       achievements: [tr('Достижения', 'Achievements'), Trophy, bag.earned.size, Object.keys(badges).length],
       cats: [tr('Кошки', 'Cats'), Cat, bag.seen.size, cats.length],
-      eggs: [tr('Пасхалки', 'Easter eggs'), Egg, bag.found.size, eggs.length],
-      inventory: [tr('Инвентарь', 'Inventory'), Backpack, items.length - bag.stored.size, eggs.length + 1],
+      secrets: [tr('Секреты', 'Secrets'), Orbit, bag.found.size, secrets.length],
+      inventory: [tr('Инвентарь', 'Inventory'), Backpack, 1 - bag.stored.size, 1],
     }
     const root = modal.querySelector('.screen')
     root.dataset.page = view
@@ -166,11 +155,11 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens }) {
        <div class="phoneList" tabindex="0" aria-label="${title}">
          ${
            view === 'inventory'
-             ? inventory(items)
+             ? inventory()
              : `
            <div class="meter"><progress value="${apps[view][2]}" max="${apps[view][3]}"></progress>
            ${apps[view][2]} / ${apps[view][3]}</div>
-           ${view === 'cats' ? catAlbum() : view === 'eggs' ? eggList() : achievements()}`
+           ${view === 'cats' ? catAlbum() : view === 'secrets' ? secretList() : achievements()}`
          }
        </div>`
     root.innerHTML = `<div class="phoneStatus"><time></time><span></span>${icon(Signal, 15)}${icon(BatteryFull, 19)}</div>
@@ -193,7 +182,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens }) {
     root.onclick = (event) => {
       const b = event.target.closest('button')
       if (!b) return
-      const { app, move, use } = b.dataset
+      const { app, move, use, theme } = b.dataset
       if (app === 'close') return modal.close()
       if (app) {
         render(app, app === 'home' ? `[data-app="${page}"]` : '[data-app="home"]')
@@ -207,9 +196,9 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens }) {
       if (move) {
         if (move === 'lens' && s.binoculars) useLens()
         bag.move(move)
-      } else if (use) bag.theme(use)
+      } else if (theme) bag.theme(theme)
       const scroll = root.querySelector('.phoneList').scrollTop
-      render(page, move ? `[data-move="${move}"]` : `[data-use="${use}"]`)
+      render(page, move ? `[data-move="${move}"]` : `[data-theme="${theme}"]`)
       root.querySelector('.phoneList').scrollTop = scroll
       root.querySelector(':focus')?.scrollIntoView({ block: 'nearest' })
     }

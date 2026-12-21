@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { hillGarden } from './lookout.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { switchClearing } from './rockShip.js'
 import { trackMargin, ruinsPoint, trail, forestTracks, pines } from './forestPlan.js'
 
 // Low branches at eye level matter here, particularly at the sides of
@@ -126,6 +127,7 @@ export function undergrowth(scene, H, season, assets, plants, roads, rand, ridge
       tone = rand(),
       variation = rand()
     h = Math.min(h, (trackMargin(x, z) + 0.23) * 0.93)
+    if (switchClearing(x, z)) h = Math.min(h, 0.24 + hue * 0.19)
     if (h > 0.24) plants.shrubs.push(x, ground(x, z) - 0.067 - h * 0.091, z, h, k, hue, tone, variation)
   }
   for (const [u, v, h, r] of pines) {
@@ -137,7 +139,7 @@ export function undergrowth(scene, H, season, assets, plants, roads, rand, ridge
     [8.6, -7.41, 4.74],
     [10, -7.1, 8.23],
     [-0.42, 7.1, 6.48],
-    [-7.41, 6.44, 5.28],
+    [-5.55, 6.44, 5.28],
     [-13.66, -2.41, 6.52],
   ])
     tree(...ridge(u, v), h, 0.068)
@@ -189,7 +191,10 @@ export function undergrowth(scene, H, season, assets, plants, roads, rand, ridge
     if (trackMargin(x, z) < 1.96) continue
     const near = Math.abs(v) < 6.22 && u > -9 && u < 12
     if (near || rand() < 0.67) bushes(x, z, near ? 0.48 + rand() * 0.89 : 1.24 + rand() * 3.17)
-    else plants.trees.push([x, z, Math.min(trackMargin(x, z) * 2.27, 4.25 + rand() * 7.22), i % 7 ? 2 : 0])
+    else {
+      const height = Math.min(trackMargin(x, z) * 2.27, 4.25 + rand() * 7.22)
+      if (!switchClearing(x, z)) plants.trees.push([x, z, height, i % 7 ? 2 : 0])
+    }
   }
   for (let i = 0; i < 5680; i++) {
     const u = rand() * 35 - 17,

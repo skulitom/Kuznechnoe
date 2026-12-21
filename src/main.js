@@ -1,6 +1,6 @@
 import '@fontsource-variable/onest'
 import './style.css'
-import { badges, eggAction, pocket } from './pocket.js'
+import { badges, pocket } from './pocket.js'
 import { makePhone } from './phone.js'
 import { together } from './together.js'
 import { asset, photoURL } from './assets.js'
@@ -13,7 +13,7 @@ import {
   PawPrint,
   Smartphone,
   TrainFront,
-  Egg,
+  CircleDot,
   Armchair,
   PersonStanding,
   Camera,
@@ -229,7 +229,7 @@ function help() {
     <p>${icon(Move)}<span><b>Перемещение</b> Перетаскивайте вид правой кнопкой мыши или двумя пальцами. Можно использовать стрелки. Двойной щелчок приближает выбранное место.</span></p>
     <p>${icon(Footprints)}<span><b>Прогулка</b> Идите с помощью WASD (ЦФЫВ) или стрелок. Для бега удерживайте Shift, для прыжка нажмите пробел. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Для ускорения удерживайте Shift или кнопку «Быстрее» на телефоне. Зимой по льду можно ходить. Чтобы присесть на ходу или на бегу, удерживайте C (С). Ctrl используйте со стрелками. Чтобы включить или выключить фонарик, нажмите F (А) или коснитесь его значка. В полноэкранном режиме (G) с захватом мыши браузер может разрешить Ctrl с WASD. Иначе Ctrl+W закрывает вкладку, а Ctrl+Shift+W — окно. Чтобы забраться на уступ, прыгните и продолжайте двигаться к нему. У низкой крыши повернитесь к краю и прыгните. Если дотянетесь, то подтянетесь автоматически. Кнопка с динамиком или клавиша N (Т) включает и выключает звуки природы, в том числе хруст снега под ногами зимой. Щёлкните по сцене, чтобы осматриваться мышью. Esc вернёт курсор. У дверей «Пятёрочки» и «Солнышка» нажмите E (У) или коснитесь кнопки на экране. Так же можно поднять откидную часть прилавка в «Солнышке». Чтобы сесть на скамейку или в кресло электрички, посмотрите на свободное место и нажмите E (У) или коснитесь кнопки «Сесть». Чтобы встать, нажмите E ещё раз, пробел или начните идти. На телефоне двигайтесь джойстиком и поворачивайте камеру пальцем.</span></p>
     <p>${icon(Hand)}<span><b>Вместе</b> Нажмите V (М), чтобы помахать рукой. Когда вы гуляете вдвоём, стрелка показывает направление к другу. Коснитесь ладони, чтобы помахать в ответ.</span></p>
-    <p>${icon(Smartphone)}<span><b>Телефон</b> Нажмите Q (Й), чтобы посмотреть достижения, кошек, пасхалки и инвентарь. Для поворота камеры используйте J и L. В режиме прогулки B включает и убирает бинокль.</span></p>
+    <p>${icon(Smartphone)}<span><b>Телефон</b> Нажмите Q (Й), чтобы посмотреть достижения, кошек, секреты и инвентарь. Для поворота камеры используйте J и L. В режиме прогулки B включает и убирает бинокль.</span></p>
     <p>${icon(CloudSnow)}<span><b>Погода и освещение</b> В меню справа вверху выберите время года, погоду и время суток. Чтобы земля покрылась снегом, выберите зиму. Для снегопада включите «Снег».</span></p>
     <p>${icon(MapIcon)}<span><b>Старт с карты</b> Нажмите «Выбрать старт», укажите точку на карте и выберите «Идти отсюда». Клавиша M вернёт вас на карту.</span></p>
     <p>${icon(Route)}<span><b>К Окунёвке</b> Следуйте вдоль золотой линии. Выберите остановку или точку на графике высот. Пробел ставит маршрут на паузу. Нажмите «Прогулка», чтобы продолжить пешком.</span></p></div>
@@ -243,7 +243,7 @@ function help() {
     <p>${icon(Move)}<span><b>Move</b> Right-drag, use two fingers or press the arrow keys. Double-click the ground to move closer.</span></p>
     <p>${icon(Footprints)}<span><b>Walk</b> Move with WASD or arrows, hold Shift to run and press Space to jump. Walk into a lake to start swimming automatically. Hold Shift or the Faster button on touchscreens to swim faster. In winter you can walk on the ice. Hold C to crouch while walking or running. Ctrl also works with the arrow keys. Press F or tap the flashlight to switch it on or off. For Ctrl with WASD, press G and use mouse look in a browser that allows keyboard lock. Otherwise Ctrl+W can close the tab and Ctrl+Shift+W can close the window. To climb a ledge, jump and keep moving toward it. Face a low roof and jump near the edge to pull yourself up automatically if it’s within reach. Press N or use the speaker button to toggle nature sounds, including the crunch of snow underfoot in winter. Click the scene to look with your mouse. Esc releases it. Face the doors at Pyaterochka or Solnishko and press E or tap the prompt. Use the same control for the counter hatch in Solnishko. Face a bench or a blue seat on the commuter train, then press E or tap Sit down. To get up, press E again, press Space or start walking. On touchscreens use the stick and swipe to look.</span></p>
     <p>${icon(Hand)}<span><b>Together</b> Press V to wave. On a shared walk the arrow points toward your friend. Tap the hand to wave back.</span></p>
-    <p>${icon(Smartphone)}<span><b>Phone</b> Press Q for achievements, cats, Easter eggs and inventory. J and L turn the camera. In Walk mode, B raises and lowers the binoculars.</span></p>
+    <p>${icon(Smartphone)}<span><b>Phone</b> Press Q for achievements, cats, secrets and inventory. J and L turn the camera. In Walk mode, B raises and lowers the binoculars.</span></p>
     <p>${icon(CloudSnow)}<span><b>Weather and light</b> Open the season menu at the top right to choose weather and time of day. Winter covers the ground in snow. Choose Snow for falling flakes in any season.</span></p>
     <p>${icon(MapIcon)}<span><b>Start on the map</b> Choose Pick walk start, tap a spot and select Walk here. Press M to return to the map.</span></p>
     <p>${icon(Route)}<span><b>Okunovka route</b> Follow the gold line, scrub the elevation profile or jump to a stop. Space pauses playback. Select Walk to take over at that point.</span></p></div>
@@ -984,6 +984,7 @@ function switchMode(mode, capture = true) {
   sync()
   dock()
 }
+const walkEye = () => player.surface(s.x, s.z) + eyeHeight(s)
 function interact() {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
   if (canReadMap()) return showRailMap()
@@ -997,15 +998,14 @@ function interact() {
     return
   }
   const cat = world.cats.action(s, player.surface)
-  const egg = eggAction(s, player.surface, bag.found)
   if (cat && world.cats.pet(s, player.surface)) {
     el('status').hidden = true
     ambience.purr()
     bag.meet(cat.name, true)
     dirty = true
-  } else if (egg) {
-    tell(tr('В рюкзаке · ', 'In backpack · ') + tr(...egg.name))
-    bag.collect(egg.id)
+  } else if (world.ship.launch(s, walkEye)) {
+    ambience.liftOff()
+    bag.discover('granite')
     dirty = true
   } else if (player.toggleSeat(friends.other)) {
     el('status').hidden = true
@@ -1019,18 +1019,19 @@ function syncDoor() {
   const action = canReadMap() ? 'diagram' : stairDoor.action(s) || ticketAction(s) || sunAction(s) || doorAction(s)
   const cat = !action && world?.cats.action(s, player.surface)
   if (cat && !modal.open) bag.meet(cat.name)
-  const egg = !action && !cat && player && eggAction(s, player.surface, bag.found)
-  const seat = s.seat || (!action && !cat && !egg && player?.seatAction(friends?.other))
-  button.hidden = (!action && !cat && !seat && !egg) || !!world?.cats.petting
+  const secret = !action && !cat && player && world?.ship.action(s, walkEye)
+  const seat = s.seat || (!action && !cat && !secret && player?.seatAction(friends?.other))
+  button.hidden = (!action && !cat && !seat && !secret) || !!world?.cats.petting
   button.classList.toggle('diagram', action === 'diagram')
-  button.classList.toggle('pet', !!cat || !!egg)
+  button.classList.toggle('pet', !!cat || !!secret)
+  button.classList.toggle('switch', !!secret)
   button.classList.toggle('bench', !!seat)
   button.classList.toggle('seated', !!s.seat)
-  if (cat || seat || egg) {
-    const name = egg ? tr('Подобрать', 'Pick up') : cat ? tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
+  if (cat || seat || secret) {
+    const name = secret ? tr('Нажать кнопку', 'Press button') : cat ? tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
       : s.seat ? tr('Встать', 'Stand up') : tr('Сесть', 'Sit down')
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(egg ? Egg : cat ? PawPrint : s.seat ? PersonStanding : Armchair, 17) + name
+      button.querySelector('span').innerHTML = icon(secret ? CircleDot : cat ? PawPrint : s.seat ? PersonStanding : Armchair, 17) + name
   } else if (action) {
     button.querySelector('span').textContent =
       action === 'diagram' ? tr('Посмотреть схему', 'Read rail map') :
@@ -1653,7 +1654,7 @@ function navigate() {
     }
     if (k === 'e' && s.mode === 'walk' &&
         (s.seat || canReadMap() || stairDoor.action(s) || ticketAction(s) || sunAction(s) || shopCoords(s.x, s.z) || world.cats.petting ||
-          world.cats.action(s, player.surface) || eggAction(s, player.surface, bag.found) || player.seatAction(friends.other))) {
+          world.cats.action(s, player.surface) || world.ship.action(s, walkEye) || player.seatAction(friends.other))) {
       e.preventDefault()
       if (!e.repeat) interact()
       return
@@ -1733,7 +1734,7 @@ async function start() {
   data = eastMap(await (await fetch(asset('geo/town.json'))).json())
   trip = journey(data.route)
   if (canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
-    world = await createWorld(canvas, data, bag.found)
+    world = await createWorld(canvas, data)
     H = world.H
   } else {
     const grid = new Int16Array(await (await fetch(asset('geo/height.bin'))).arrayBuffer())
@@ -1779,6 +1780,7 @@ async function start() {
     const time = (simTime += dt * 1000)
     input(dt)
     friends.update(dt)
+    if (world?.ship.step(s, dt)) dirty = true
     const petting = world?.cats.petting
     if (world?.cats.step(s, dt) && (petting || time - lastFrame > (world.software ? 85 : 28))) dirty = true
     if (petting && !world.cats.petting) ambience.stopPurr()
@@ -1851,7 +1853,8 @@ async function start() {
         together: friends.state(),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
         phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,
-          nearbyEgg: eggAction(s, player.surface, bag.found)?.id ?? null },
+          nearbySecret: world?.ship.action(s, walkEye) ? 'granite' : null },
+        rockShip: world?.ship.status(),
         season: seasons[s.season][0],
         overcast: !!s.overcast,
         weather: s.weather,

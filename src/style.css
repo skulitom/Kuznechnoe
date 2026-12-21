@@ -1468,6 +1468,12 @@ dialog.gallery {
 #shopDoor.pet, #shopDoor.bench {
   top: min(73%, calc(100% - 160px));
 }
+/* Leave the switch visible near the bottom of a level view on approach. */
+@media (pointer: fine) and (min-width: 720px) {
+  #shopDoor.switch {
+    left: calc(50% - 175px);
+  }
+}
 #shopDoor.diagram {
   top: max(62%, 100% - 146px);
 }

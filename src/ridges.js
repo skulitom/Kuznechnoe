@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { planCoordinates } from './plazas.js'
 import { undergrowth } from './undergrowth.js'
+import { rockShip } from './rockShip.js'
 import { forestRuins } from './forestRuins.js'
 import { ruinsZone, ruinsLocal, ruinsFloor, trackMargin, ridge, ridgePoint } from './forestPlan.js'
 
@@ -44,7 +45,8 @@ export function inClearing(x, z) {
   return false
 }
 
-export function ridgeDetails(scene, H, season, assets, plants, roads) {
+export function ridgeDetails(scene, H, season, assets, plants, roads, reduced) {
+  let ship
   const { sin, cos } = Math
   // Keep the forest clearing independent of the garden on the hill.
   let seed = 2777965128
@@ -142,6 +144,7 @@ export function ridgeDetails(scene, H, season, assets, plants, roads) {
     const mesh = new T.Mesh(geo, mat)
     mesh.receiveShadow = mesh.castShadow = true
     scene.add(mesh)
+    if (site === ridge) ship = rockShip(scene, H, mesh, rise, reduced)
   }
   function level(x, z, base) {
     if (ruinsZone(x, z)) return ruinsFloor(x, z, base)
@@ -149,11 +152,11 @@ export function ridgeDetails(scene, H, season, assets, plants, roads) {
     for (const s of [hill, ridge]) {
       const [u, v] = planCoordinates(s, x, z)
       if (Math.abs(u) > s.rx || Math.abs(v) > s.rz) continue
-      return s === hill ? Math.max(base, shelf(u, v)) : base + Math.max(0, rise(u, v))
+      return s === hill ? Math.max(base, shelf(u, v)) : base + Math.max(0, ship.surface(u, v, rise(u, v)))
     }
     return base
   }
   forestRuins(scene, H, season, assets, plants, rand)
   undergrowth(scene, H, season, assets, plants, roads, rand, ridgePoint, (x, z) => level(x, z, H(x, z)))
-  return level
+  return { level, ship }
 }
