@@ -140,7 +140,7 @@ const town = eastMap(sourceTown)
 const raw = readFileSync('public/geo/height.bin')
 const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 
-import { catPurr, natureMap } from '../src/ambience.js'
+import { catPurr, layers as natureLayers, natureMap } from '../src/ambience.js'
 import { cats, neighbourhoodCats } from '../src/cats.js'
 import { album, eggs, eggAction, pocket } from '../src/pocket.js'
 import { atSpillway, culvertInlet } from '../src/shoreline.js'
@@ -5006,6 +5006,48 @@ test('morning and evening reverse the sun direction, mist clears above town and 
   assert.equal(uniforms.air.value.length(), 0)
   assert.equal(sun.intensity, 2.72)
   assert.equal(ambient.intensity, 1.38)
+})
+
+test('all sixteen Walk presets have a distinct outdoor mix and stay quiet inside', () => {
+  const mix = natureMap(town)
+  const [x, z] = market.point(axis, -4)
+  const balances = new Set()
+  for (const season of [0, 1, 2, 3]) {
+    for (const timeOfDay of ['morning', 'daytime', 'evening', 'night']) {
+      const state = { season, timeOfDay, yaw: 0, weather: 'clear' }
+      const outside = mix({ ...state, x: 274, z: -102 })
+      const shop = mix({ ...state, x, z })
+      for (const name of natureLayers) {
+        assert.ok(outside[name] >= 0 && outside[name] <= 1, name)
+        assert.equal(shop[name], 0, name)
+      }
+      balances.add(natureLayers.map((name) => outside[name]).join(','))
+      assert.equal(outside.birds > 0, season !== 3 && timeOfDay !== 'night')
+      assert.equal(outside.owl > 0, timeOfDay === 'night')
+      assert.equal(outside.frost > 0, season === 3)
+      assert.equal(outside.leaves > 0, season === 2)
+      assert.equal(outside.crickets > 0, season !== 3)
+      assert.equal(outside.frogs > 0, season < 2)
+    }
+  }
+  assert.equal(balances.size, 16)
+})
+
+test('dawn favours birds and warm evenings bring out crickets and frogs by the reeds', () => {
+  const mix = natureMap(town)
+  const at = (season, timeOfDay, overrides) =>
+    mix({ x: 290, z: -105, yaw: 0, season, timeOfDay, weather: 'clear', ...overrides })
+  const spring = at(0, 'evening')
+  const summer = at(1, 'evening')
+  assert.deepEqual(at(1), at(1, 'daytime'))
+  assert.ok(at(0, 'morning').birds > at(0, 'daytime').birds && at(0, 'daytime').birds > spring.birds)
+  assert.ok(summer.crickets > at(1, 'daytime').crickets && summer.crickets > spring.crickets)
+  assert.ok(spring.frogs > summer.frogs && spring.frogs > at(0, 'daytime').frogs)
+  assert.ok(spring.frogsPan < 0 && Math.abs(spring.frogsPan + at(0, 'evening', { yaw: Math.PI }).frogsPan) < 1e-6)
+  assert.equal(at(0, 'evening', { x: 1094, z: 211 }).frogs, 0)
+  assert.ok(at(1, 'evening', { weather: 'rain' }).crickets < summer.crickets)
+  const flakes = at(0, 'evening', { weather: 'snow' })
+  assert.equal(flakes.frogs + flakes.crickets, 0)
 })
 
 test('night quiets birds, rain is outdoors, and winter alone controls snow contacts', () => {

@@ -66,6 +66,15 @@ function nearest(shapes, x, z, range, filled = false) {
   return { strength: fade(distance, range), dx, dz, distance }
 }
 
+// Clock presets change both the balance and the spacing of calls.
+// The missing clock on older walks and route samples means daytime.
+const periods = {
+  morning: { wind: 0.75, song: 1.14, gap: 1.4, insects: 0.065, frogs: 0.17, leaves: 0.15, frost: 0.19 },
+  daytime: { wind: 1, song: 1, gap: 9, insects: 0.12, frogs: 0.07, leaves: 0.31, frost: 0.12 },
+  evening: { wind: 0.78, song: 0.48, gap: 16, insects: 0.34, frogs: 0.32, leaves: 0.22, frost: 0.25 },
+  night: { wind: 0.57, song: 0, gap: 0, insects: 0.24, frogs: 0.22, leaves: 0.11, frost: 0.29 },
+}
+
 export function natureMap(data) {
   const woods = data.areas.filter(([k]) => k === 1 || k === 2 || k === 9).map(([, p]) => outline(p))
   const pond = outline(marshRing)
@@ -162,21 +171,34 @@ export function natureMap(data) {
     const reeds = Math.max(fringe, bed.strength, 0.72 * bank.strength, rustle)
     const outside = indoors(x, z) ? 0 : 1
     const thaw = season === 3 ? 0 : 1
-    const song = timeOfDay === 'night' ? 0 : timeOfDay === 'evening' ? 0.48 : 1
+    const reedsPan =
+      (pan(bog) * bog.strength +
+        poolPan * poolReeds +
+        pan(bed) * bed.strength +
+        pan(bank) * bank.strength +
+        direction * rustle) *
+      0.27
+    const hour = periods[timeOfDay] ?? periods.daytime
     const rain = weather === 'rain'
+    const snowing = weather === 'snow'
+    const wildlife = rain ? 0.14 : snowing ? 0.32 : overcast ? 0.8 : 1
+    const canopy = 0.43 + trees * 0.57
+    const insects = outside * (snowing ? 0 : wildlife) * [0.21, 1, 0.09, 0][season]
+    const wind = (0.22 + trees * 0.07) * hour.wind + (overcast ? 0.06 : 0)
     return {
       snow: outside * (1 - thaw),
       rain: outside * (rain ? 0.55 : 0),
-      wind: outside * (0.22 + trees * 0.07 + (overcast ? 0.06 : 0) + (thaw ? 0 : 0.05)),
-      birds: outside * [0.39, 0.33, 0.14, 0][season] * (0.43 + trees * 0.57) * song * (rain ? 0.14 : overcast ? 0.8 : 1),
+      wind: outside * wind * (thaw ? 1 : 0.8),
+      birds: outside * [0.39, 0.33, 0.14, 0][season] * canopy * hour.song * wildlife,
+      crickets: insects * hour.insects * (0.28 + 0.72 * Math.max(trees, reeds)),
+      frogs: outside * (snowing ? 0 : 1) * [1, 0.38, 0, 0][season] * hour.frogs * reeds * (rain ? 0.66 : 1),
+      leaves: outside * (season === 2 ? hour.leaves : 0) * canopy * (rain || snowing ? 0.29 : 1),
+      frost: outside * (1 - thaw) * hour.frost * (rain ? 0.38 : 1),
+      owl: outside * (timeOfDay === 'night' ? 0.15 : 0) * canopy * wildlife,
       shore: outside * thaw * Math.max(shore, swimming ? 0.45 : wading ? 0.35 : 0),
       reeds: outside * reeds * [0.21, 0.26, 0.31, 0][season],
-      reedsPan:
-        (pan(bog) * bog.strength + poolPan * poolReeds +
-          pan(bed) * bed.strength +
-          pan(bank) * bank.strength +
-          direction * rustle) *
-        0.27,
+      reedsPan,
+      frogsPan: reedsPan,
       brook: outside * thaw * creek.strength * 0.41,
       shorePan: swimming ? 0 : direction * 0.46,
       brookPan: pan(creek) * 0.68,
@@ -185,7 +207,7 @@ export function natureMap(data) {
 }
 
 const preference = 'kuznechnoe.nature'
-const layers = ['wind', 'birds', 'shore', 'brook', 'reeds', 'rain']
+export const layers = ['wind', 'birds', 'shore', 'brook', 'reeds', 'rain', 'crickets', 'frogs', 'leaves', 'frost', 'owl']
 const sounds = [...layers, 'snow']
 // tools/snow.py packs twelve isolated boot contacts into a single file.
 export const snowSlots = 12, snowSeconds = 0.4, snowMaxGain = 0.55
@@ -300,26 +322,40 @@ export function walkAmbience(data, state, notify) {
     footfalls++
   }
 
-  function playBirds(track) {
+  // Space individual calls in audio time so suspending the tab freezes
+  // the interval too. A muted layer must not keep queuing silent sources.
+  function playCall(name, track) {
+    if (track.call || !active || !mix[name] || !track.buffer) return
+    const owl = name === 'owl'
     const source = context.createBufferSource()
     source.buffer = track.buffer
-    source.playbackRate.value = 0.96 + Math.random() * 0.08
+    const hour = periods[state.timeOfDay] ?? periods.daytime
+    const rate = owl ? 0.87 + Math.random() * 0.21 : 0.96 + Math.random() * 0.08
+    source.playbackRate.value = rate
+    const now = context.currentTime
+    const gap = owl ? 26 + Math.random() * 37 : (0.34 + Math.random()) * hour.gap
+    const start = now + (track.called ? gap : owl ? 1.7 + Math.random() * 2 : 0.18)
+    // Spring dawn is more continuous, while autumn has shorter phrases.
+    const phrase = (state.season === 2 ? 4 : 7) + Math.random() * 6
+    const duration = owl ? track.buffer.duration / rate : phrase
+    const offset = owl ? 0 : Math.random() * Math.max(0, track.buffer.duration - duration * rate)
     const envelope = context.createGain()
     source.connect(envelope).connect(track.gain)
-    const now = context.currentTime
-    const start = now + (track.called ? 3 + Math.random() * 9 : 0.18)
-    const duration = 6 + Math.random() * 7
     envelope.gain.setValueAtTime(0, start)
-    envelope.gain.linearRampToValueAtTime(1, start + 0.65)
-    envelope.gain.setValueAtTime(1, start + duration - 1.1)
+    envelope.gain.linearRampToValueAtTime(1, start + (owl ? 0.13 : 0.65))
+    envelope.gain.setValueAtTime(1, start + duration - 0.86)
     envelope.gain.linearRampToValueAtTime(0, start + duration)
-    source.start(start, Math.random() * Math.max(0, track.buffer.duration - duration * 1.05))
-    source.stop(start + duration)
+    track.call = source
+    track.start = start
+    track.period = state.timeOfDay
     track.called = true
     source.onended = () => {
       envelope.disconnect()
-      playBirds(track)
+      track.call = null
+      playCall(name, track)
     }
+    source.start(start, offset)
+    source.stop(start + duration)
   }
 
   async function load(name) {
@@ -338,8 +374,7 @@ export function walkAmbience(data, state, notify) {
         track.buffer = await context.decodeAudioData(await response.arrayBuffer())
       }
       if (name === 'snow') return
-      if (name === 'birds') playBirds(track)
-      else {
+      if (name !== 'birds' && name !== 'owl') {
         const source = context.createBufferSource()
         source.buffer = track.buffer
         source.loop = true
@@ -360,6 +395,18 @@ export function walkAmbience(data, state, notify) {
     if (name === 'snow') {
       if (!mix.snow) track.gain.gain.setTargetAtTime(0, context.currentTime, 0.012)
       return
+    }
+    if (name === 'birds' || name === 'owl') {
+      if (!mix[name]) {
+        // Allow a sounding phrase to fade. Cancel pending calls so dawn
+        // can start promptly after switching back from a silent night.
+        if (track.called) track.call?.stop(context.currentTime + 1.6)
+        track.called = false
+      } else if (track.call && track.start > context.currentTime && track.period !== state.timeOfDay) {
+        // A gap picked at dusk could otherwise delay the dawn chorus.
+        track.called = false
+        track.call.stop()
+      } else playCall(name, track)
     }
     track.gain.gain.setTargetAtTime(mix[name], context.currentTime, 0.38)
     track.pan?.pan.setTargetAtTime(mix[name + 'Pan'] || 0, context.currentTime, 0.18)

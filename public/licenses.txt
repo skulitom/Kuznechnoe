@@ -297,9 +297,13 @@ audio/snow.mp3    Footsteps on snow (clean) by xkeril, twelve edited steps
 https://freesound.org/people/xkeril/sounds/611277/
 
 These are edited excerpts. The audio was filtered, levelled and encoded
-as MP3. The water excerpts are crossfaded into loops. The wind and reed layers
-are original synthesized stereo sound. See tools/reeds.py for the reed bed. The soundscape uses recordings from other
-locations to evoke the landscape of Kuznechnoe.
+as MP3. The water excerpts are crossfaded into loops. The recordings come
+from other locations and evoke the landscape of Kuznechnoe.
+
+Wind, reeds, rain and the seasonal sounds are original synthesis.
+See tools/reeds.py for the reed bed, src/ambience.js for the rain and
+tools/season_sounds.py for crickets, frogs, rustling leaves, winter gusts
+and owl calls (audio/crickets.mp3, frogs.mp3, leaves.mp3, frost.mp3, owl.mp3).
 
 
 peerjs
