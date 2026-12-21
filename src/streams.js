@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { indexedNormals } from './meshNormals.js'
+import { findPond } from './forestPondPlan.js'
 import { atSpillway, culvertInlet, lakeEdge, ratnoyeEdge } from './shoreline.js'
 import { vergeCells, vergeRise, vergeSubdivisions } from './okunovkaVerge.js'
 import {
@@ -96,6 +97,8 @@ export function channels(data, H, roads) {
     return cells.get(k)
   }
   const shore = ratnoyeEdge(data.lakes, H, register)
+  const pond = findPond(data.lakes ?? [])
+  const pondShore = pond && lakeEdge(pond, H, register)
   const railLake = railwayLake(data.lakes)
   const railShore = railLake && lakeEdge(railLake, H, register, -151)
   const ditchCells = new Set()
@@ -176,7 +179,7 @@ export function channels(data, H, roads) {
       return { y: mix(reed?.y ?? h, coast?.y ?? h, f), wet: mix(reed?.wet ?? 0, coast?.wet ?? 0, f) }
     }
     if (nearMarsh(x, z)) return marshBed(x, z, h)
-    const lake = shore?.sample(x, z, h)
+    const lake = shore?.sample(x, z, h) ?? pondShore?.sample(x, z, h)
     const rise = vergeRise(x, z)
     const s = nearest(x, z)
     // The ditch crosses the outlet at its buried end. Leave enough
@@ -294,7 +297,7 @@ export function channels(data, H, roads) {
   // Plant stems at the actual bank surface, including the cut to the
   // culvert. The separate roadside ditch has its own root offsets.
   function shoreHeight(x, z) {
-    if (bySpoilBank(x, z)) return treeGround(x, z)
+    if (bySpoilBank(x, z) || pondShore?.contains(x, z)) return treeGround(x, z)
     const y = H(x, z)
     if (!shore?.contains(x, z)) return y
     if (mouth(x, z)) return floor(x, z, y) - vergeRise(x, z)

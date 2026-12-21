@@ -15,6 +15,8 @@ import { onShopBay } from './shopApproaches.js'
 import { kniClearing } from './kniPlan.js'
 import { bareTrees } from './bareTrees.js'
 import { forestFloor } from './treeShade.js'
+import { litterMap, fallenLeaves, driftingLeaves } from './forestFloor.js'
+import { boletes } from './boletes.js'
 import { branchAtlas, drawCrowns } from './branchAtlas.js'
 import { nearbyTrees, treeLimits, detailGLSL, breezeGLSL } from './treeDetail.js'
 import { stemPixels, plantTree, plantShrub, treeProjection } from './treePlacement.js'
@@ -106,6 +108,10 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
   ground.anisotropy = 8
   const mat = new T.MeshLambertMaterial({ map: ground })
   mat.userData.terrain = true
+  // Winter courts and granite use the same gravel. Share that sampler
+  // to keep the shadowed terrain within WebGL 2's sixteen texture units.
+  mat.defines = { ...mat.defines, TERRAIN_GRIT: 1 }
+  const litter = litterMap()
   mat.onBeforeCompile = (s) => {
     courtWinter(s, season, assets)
     minerals(s, assets)
@@ -132,6 +138,7 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       rootShade: shade.map,
       shadeCentre: shade.centre,
       floorMap: assets.forrest_ground_01,
+      litterMap: litter,
     }))
       s.uniforms[k] = { value: v }
     s.fragmentShader =
@@ -141,6 +148,7 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       gritShader +
       'varying float bankWet,sandFill; varying vec3 woodland; uniform sampler2D fen,haul,geology,cover,grass,sand,floorMap; uniform vec3 season;\n' +
       forestFloor +
+      fallenLeaves +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -181,11 +189,13 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
         ground*=clamp(.38+1.21*moss+.95*(gravel-.23)+1.09*(litter-.29),.29,1.58);
         diffuseColor.rgb=mix(diffuseColor.rgb,ground,.78*blend);
       }
+      float woods=weights.x;
       // The dirt track beyond the courtyard crosses a mixed stand.
       // Blend the leaf litter out before reaching the paved lane.
       if (town.x>1042. && town.x<1199. && town.y< -109. && town.y> -239.){
         float edge=smoothstep(110.,126.,-town.y)*(1.-smoothstep(208.,239.,-town.y));
         edge*=smoothstep(1042.,1065.,town.x)*(1.-smoothstep(1179.,1199.,town.x));
+        woods=max(woods,edge);
         vec3 peat=texture2D(floorMap,town*.249).rgb;
         float fleck=texture2D(fragments,town*.643).g;
         float clump=texture2D(grass,town*.144).g;
@@ -500,6 +510,11 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
         float rim=smoothstep(.43,.98,-bankWet+.22*(damp-.31));
         vec3 shingle=mix(vec3(.122,.086,.048),vec3(.088,.096,.031),smoothstep(.21,.46,windrow));
         vec3 bank=mix(shingle,vec3(.37,.246,.132),bar)*light*(1.-.48*rim);
+        if(p.x>1940. && p.x<2042. && p.y>150. && p.y<221.){
+          float wet=1.-smoothstep(.012,.175,rockP.y-13.45+.064*(grit-.27));
+          vec3 gravel=vec3(.25,.167,.101)*clamp(.23+grit*2.21+fleck*.41,.31,1.57);
+          bank=mix(bank,gravel,smoothstep(.12,.74,.44+damp-.65*windrow))*(1.-.62*wet);
+        }
         float dust=smoothstep(.046,.34,damp*.47+fleck*.28+.34*bar+.4*rim);
         bank=mix(bank,vec3(.738,.81,.89)*(.8+.6*damp),season.z*dust);
         diffuseColor.rgb=mix(diffuseColor.rgb,bank,smoothstep(.02,.71,-bankWet));
@@ -515,16 +530,11 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
         diffuseColor.rgb=mix(diffuseColor.rgb,wet,fringe*(1.-season.z*.81));
       }
       if(vViewPosition.z<32.){
-        // Let moss, needles and the warmer autumn litter break up the
-        // solid green between the trunks. Keep paths and snow clear.
-        if(weights.x>.01 && season.z<.5 && bankWet<.001){
-          vec3 litter=texture2D(floorMap,m*.247).rgb;
-          float moss=smoothstep(.24,.49,texture2D(grass,m*.107).g+.49*(litter.g-litter.r));
-          vec3 tint=mix(vec3(.76,.44,.24),vec3(.41,.56,.22),moss*(1.-.52*season.y));
-          vec3 bed=tint*litter*litter*(.76+.59*season.y);
-          diffuseColor.rgb=mix(diffuseColor.rgb,bed,weights.x*.58*(1.-smoothstep(15.,32.,length(vViewPosition))));
-        }
         float shade=texture2D(rootShade,(rockP.xz-shadeCentre)/80.+.5).r;
+        woods=max(woods,.89*smoothstep(.04,.59,shade));
+        if(woods>.01 && season.z<.5 && abs(bankWet)<.001){
+          diffuseColor.rgb=forestBed(diffuseColor.rgb,town,woods,shade,length(vViewPosition));
+        }
         diffuseColor.rgb*=1.-.56*shade*(1.-smoothstep(21.,32.,length(vViewPosition)));
       }
       diffuseColor.rgb*=1.+(detail-.5)*.129*(1.-smoothstep(15.,120.,vViewPosition.z));
@@ -1126,7 +1136,7 @@ export function forest(
   const range = small ? 76 : 112
   const limits = treeLimits(geom.attributes, forestCount, planted, range)
   geom.setAttribute('treeLimit', new T.InstancedBufferAttribute(limits, 1))
-  shade.index(geom.attributes.base, geom.attributes.species)
+
   // In late autumn the poplars lose their leaves before some of the
   // smaller garden trees. Use the same silhouettes in the shadow pass.
   const bareAtlas = { value: null }
@@ -1162,6 +1172,12 @@ export function forest(
     detailRadius: { value: small ? 19 : 31 },
   }
   const clear = (x, z) => !roads.blocked(x, z, null, 0.54) && !exposed(x, z)
+  const mushrooms = boletes(scene, shade, geom.attributes.base, forestCount, season, treeGround, clear)
+  const leavesInAir = driftingLeaves(scene, shade, geom.attributes, uniforms)
+  shade.index(geom.attributes.base, geom.attributes.species, stamp => {
+    mushrooms(stamp)
+    leavesInAir()
+  })
   const updateDetail = nearbyTrees(scene, geom, shade, uniforms, branches, foliageGLSL, treeGround, clear, {
     forestCount, range,
   })

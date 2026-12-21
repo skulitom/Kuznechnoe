@@ -12,8 +12,9 @@ export function treeShade() {
   const cells = new Map()
   const nearby = []
   const cell = x => Math.floor(x / 16)
-  let positions
-  function index(base, species) {
+  let positions, undergrowth
+  function index(base, species, stampGround) {
+    undergrowth = stampGround
     positions = base.array
     for (let i = 0; i < base.count; i++) {
       if (species.getX(i) >= 8 || base.getW(i) < 1.8) continue
@@ -59,6 +60,7 @@ export function treeShade() {
       stamp(positions[p], positions[p + 2], Math.min(1.62, 0.16 + positions[p + 3] * 0.078))
     }
     stampPlants?.(stamp)
+    undergrowth?.(stamp)
     map.needsUpdate = true
   }
   return { index, update, map, centre, nearby, collect }

@@ -56,6 +56,32 @@ export const pondPaths = [
 export const pondTrails = roadIndex(pondPaths.map(line => [line, 1.46]))
 export const findPond = lakes => lakes.find(([, ring]) => ring.some(([x, z]) => x === 1955.7 && z === 165.2))
 
+// The survey has just 24 corners. Round the bank between them and break
+// up long straight stretches at the half-metre terrain resolution. Keep
+// the first survey point so the pond remains identifiable after refinement.
+export function pondBanks(lakes) {
+  const pond = findPond(lakes)
+  if (!pond || pond[1].length !== 24) return lakes
+  const [level, ring, holes] = pond
+  const edge = []
+  for (const [i, [x, z]] of ring.entries()) {
+    const [a, b] = ring[(i + 1) % ring.length]
+    const len = Math.hypot(a - x, b - z)
+    const steps = Math.ceil(len / 0.52)
+    for (let j = 0; j < steps; j++) {
+      const u = x + (a - x) * j / steps, v = z + (b - z) * j / steps
+      const ripple = 0.21 * Math.sin(1.92 * u + 1.43 * v) + 0.11 * Math.sin(3.4 * v - 2.78 * u)
+      edge.push([u + (b - z) * ripple / len, v - (a - x) * ripple / len])
+    }
+  }
+  const bank = edge.map(([x, z], i) => {
+    if (!i) return ring[0]
+    const [a, b] = edge.at(i - 1), [c, d] = edge[(i + 1) % edge.length]
+    return [(2 * x + a + c) / 4, (2 * z + b + d) / 4]
+  })
+  return lakes.map(lake => lake === pond ? [level, bank, holes] : lake)
+}
+
 export const pondHuts = [
   // North shore, two small plots facing the pond.
   [1982, 121, 4.4, 3.4, -0.83], [1988, 116, 3.7, 3.2, 0.74],

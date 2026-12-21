@@ -1,0 +1,169 @@
+import * as T from 'three'
+
+// One tile of a few metres. Red holds contact darkening, green holds
+// woody debris and blue holds the leaves so only they turn gold in autumn.
+export function litterMap() {
+  const size = 512
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const g = canvas.getContext('2d')
+  g.fillStyle = '#f00'
+  g.fillRect(0, 0, size, size)
+  g.lineCap = 'round'
+  let seed = 842
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  function scatter(count, span, draw) {
+    for (let i = 0; i < count; i++) {
+      const x = rand() * size, y = rand() * size, a = rand() * 6.28
+      const r = 0.57 + rand() * 0.53, colour = rand()
+      // Wrap over both edges, including the corners.
+      for (let u = x > size - span ? x - size : x; u < size + span; u += size)
+        for (let v = y > size - span ? y - size : y; v < size + span; v += size) {
+          g.setTransform(r, 0, 0, r, u, v)
+          g.rotate(a)
+          draw(colour)
+        }
+    }
+  }
+  function ink(colour, width) {
+    g.strokeStyle = colour
+    g.lineWidth = width
+    g.stroke()
+  }
+  scatter(1150, 21, t => {
+    g.beginPath()
+    g.moveTo(0, 0)
+    g.quadraticCurveTo(5, 1.5, 14, -5 * t)
+    if (t < 0.41) {
+      g.moveTo(0, 0)
+      g.lineTo(11, -3 - 8 * t)
+    }
+    ink('#690000', 2.2)
+    ink(t < 0.5 ? '#80af00' : '#805d00', 0.94)
+  })
+  scatter(24, 61, t => {
+    g.beginPath()
+    g.moveTo(-28, 1)
+    g.lineTo(-7, 5)
+    g.lineTo(9, 3)
+    g.lineTo(33 + t * 15, -3)
+    g.moveTo(9, 3)
+    g.lineTo(24, 6 + t * 7)
+    ink('#470000', 5.2)
+    ink('#844000', 3.5)
+    ink('#b58700', 1.25)
+  })
+  scatter(178, 27, t => {
+    g.beginPath()
+    g.moveTo(-6, 0)
+    g.bezierCurveTo(-10, -8, 4, -6, 12, -1)
+    g.quadraticCurveTo(-2, 11, -6, 0)
+    ink('#530000', 2.3)
+    g.fillStyle = t < 0.26 ? '#820078' : t < 0.65 ? '#9900ba' : '#cf00ee'
+    g.fill()
+    g.beginPath()
+    g.moveTo(-11, 0)
+    g.lineTo(11, -1)
+    for (let x = -4; x < 5; x += 3) {
+      g.moveTo(x + 3, -3.4)
+      g.lineTo(x, -0.5)
+      g.lineTo(x + 3, 2.7)
+    }
+    ink('#fe00ff', 0.72)
+  })
+  const tex = new T.CanvasTexture(canvas)
+  tex.wrapS = tex.wrapT = T.RepeatWrapping
+  tex.anisotropy = 4
+  return tex
+}
+
+export const fallenLeaves = `
+  uniform sampler2D litterMap;
+  vec3 forestBed(vec3 base, vec2 p, float woodland, float shade, float dist) {
+    vec3 floorGrain=texture2D(floorMap,p*.247).rgb;
+    float coverGrain=texture2D(grass,p*.147).g;
+    float moss=smoothstep(.28,.57,coverGrain+.49*(floorGrain.g-floorGrain.r));
+    float autumn=season.y;
+    vec3 soil=mix(vec3(.091,.059,.031),vec3(.071,.142,.031),moss*(1.-.59*autumn));
+    soil*=clamp(.13+1.72*floorGrain.g+.63*coverGrain,.35,1.56);
+    vec3 bed=mix(base,soil,.68);
+    vec3 bits=texture2D(litterMap,p*.41).rgb;
+    float drift=smoothstep(.17,.43,floorGrain.r+.13*shade);
+    float needles=bits.g*(.32+.61*drift);
+    // Use two orientations and different scales so the denser drifts
+    // don't repeat in rows. A few old leaves persist through spring.
+    vec3 other=texture2D(litterMap,mat2(.31,.223,-.223,.31)*p).rgb;
+    float leaves=max(bits.b*drift,other.b*(1.-moss*.79)*autumn);
+    vec3 ochre=mix(vec3(.246,.129,.038),vec3(.63,.283,.042),autumn);
+    ochre*=.49+1.38*floorGrain.g;
+    bed*=1.-(.66+.23*autumn)*(1.-bits.r);
+    bed=mix(bed,vec3(.285,.155,.055),needles);
+    bed=mix(bed,ochre,leaves*(.47+.52*autumn));
+    return mix(base,bed,woodland*(1.-smoothstep(12.,30.,dist)));
+  }
+`
+
+// Start at actual broadleaf crowns. One batch follows the same local grid
+// as the ferns. Derive the phase from the tree so it survives a cell change.
+export function driftingLeaves(scene, shade, { base, species }, { season, treeEye, breeze }) {
+  const geometry = new T.InstancedBufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute([
+    -0.056, 0, 0, -0.026, 0.01, -0.029, 0.009, 0.008, -0.033, 0.061, 0, 0,
+    0.011, 0.009, 0.033, -0.028, 0.011, 0.026, -0.005, -0.006, 0,
+  ], 3))
+  geometry.setIndex([0, 1, 6, 1, 2, 6, 2, 3, 6, 3, 4, 6, 4, 5, 6, 5, 0, 6])
+  const source = new T.InstancedBufferAttribute(new Float32Array(4 * 512), 4)
+  geometry.setAttribute('source', source.setUsage(T.DynamicDrawUsage))
+  const mesh = new T.Mesh(geometry, new T.ShaderMaterial({
+    side: T.DoubleSide,
+    uniforms: { treeEye, breeze },
+    vertexShader: `
+      attribute vec4 source;
+      uniform vec3 treeEye;
+      uniform float breeze;
+      varying vec3 tint;
+      void main(){
+        float seed=fract(dot(source.xz,vec2(.39,1.418))+.5*float(gl_InstanceID%2));
+        float t=fract(seed+breeze*(.7+seed*.44)/source.w);
+        float phase=36.*seed+t*source.w*2.5;
+        vec3 p=source.xyz;
+        p.y+=source.w*(1.-t)+.068*sin(phase*1.89);
+        p.xz+=vec2(1.4*cos(seed*13.)+1.16*t,1.34*sin(seed*13.))+
+              vec2(.48*sin(phase),.37*cos(1.5*phase));
+        float dist=distance(p,treeEye);
+        float size=smoothstep(.0,.1,t)*(1.-smoothstep(.86,1.,t));
+        size*=smoothstep(.48,1.3,dist)*(1.-smoothstep(9.,18.,dist));
+        float c=cos(phase),s=sin(phase);
+        vec3 q=position*size;
+        q.xy=mat2(c,-s,s,c)*q.xy;
+        q.yz=mat2(s,c,-c,s)*q.yz;
+        tint=mix(vec3(.37,.074,.012),vec3(.87,.5,.061),seed)*(.61+abs(s)*.38+position.y*17.);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p+q,1.);
+      }`,
+    fragmentShader: `
+      varying vec3 tint;
+      void main(){
+        gl_FragColor=vec4(tint,1.);
+        #include <colorspace_fragment>
+      }`,
+  }))
+  mesh.visible = mesh.frustumCulled = false
+  mesh.name = 'autumn leaves'
+  scene.add(mesh)
+  return () => {
+    let count = 0
+    if (season.value.y && breeze.value) {
+      for (const i of shade.nearby) {
+        if (species.getX(i) < 4 || base.getW(i) < 4) continue
+        const x = base.getX(i), z = base.getZ(i), height = base.getW(i) * 0.77
+        if (Math.hypot(x - shade.centre.x, z - shade.centre.y) > 33) continue
+        const ground = base.getY(i) + 0.08 + base.getW(i) * 0.04
+        for (let j = 0; j < 2; j++) source.setXYZW(count++, x, ground, z, height)
+        if (count === source.count) break
+      }
+    }
+    geometry.instanceCount = count
+    mesh.visible = count > 0
+    if (mesh.visible) source.needsUpdate = true
+  }
+}

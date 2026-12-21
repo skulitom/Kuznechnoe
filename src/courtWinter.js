@@ -16,7 +16,11 @@ export function courtWinter(shader, season, assets, before = '#include <alphamap
   shader.fragmentShader =
     common +
     `
-    uniform sampler2D courtGrit;
+    #ifdef TERRAIN_GRIT
+      #define courtGrit fragments
+    #else
+      uniform sampler2D courtGrit;
+    #endif
     uniform vec3 courtWeather;
     float band(float a, float b, float s, float x) {
       return smoothstep(a-s,a,x)*(1.-smoothstep(b,b+s,x));

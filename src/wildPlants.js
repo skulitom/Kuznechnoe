@@ -306,15 +306,16 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
   // enough extra roots for the whole camera cell, including its corners.
   const tiles = Math.ceil(Math.max(...groups.map((g) => g.range)) / 16)
   const centre = new T.Vector3(Infinity, Infinity, Infinity)
-  let winter
+  const lastSeason = new T.Vector3(-1, -1, -1)
   return (camera) => {
     eye.copy(camera.position)
     const x = floor(eye.x / 16),
       y = floor(eye.y / 16),
       z = floor(eye.z / 16)
-    if (x === centre.x && y === centre.y && z === centre.z && winter === season.value.z) return
+    if (x === centre.x && y === centre.y && z === centre.z && lastSeason.equals(season.value)) return
     centre.set(x, y, z)
-    winter = season.value.z
+    lastSeason.copy(season.value)
+    const winter = season.value.z
     for (const g of groups) g.roots.length = 0
     for (let a = x - tiles; a <= x + tiles; a++) {
       for (let b = z - tiles; b <= z + tiles; b++) {

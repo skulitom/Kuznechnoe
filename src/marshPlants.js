@@ -6,7 +6,7 @@ import { marshBed, marshDeck, marshDepth, marshLevel, meadowMargin, winterReedHe
 // The pool has a fringe of sedges, stands of upright stems in shallow
 // water, and a few taller reeds with russet heads. Leave irregular
 // windows of open water between them and below the deck.
-export function marshPlants(scene, season, H, plants, roads, streams, gardenPond) {
+export function marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks) {
   let seed = 162
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const position = [],
@@ -319,7 +319,28 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
       for (let d = 0; d < len; d += 0.12) {
         const u = x + (a - x) * d / len, v = z + (b - z) * d / len
         const cover = Math.cos(0.4*u + 0.16*v) + Math.sin(0.24*v)
-        if (cover < -0.46 || Math.hypot(u - 1984, v - 170) < 4) continue
+        const landing = Math.hypot(u - 1984, v - 170)
+        if (landing < 8.5 && landing > 0.86 && random() < 0.51) {
+          const px = u - (b - z) * random() * 1.28 / len
+          const pz = v + (a - x) * random() * 1.28 / len
+          const r = 0.055 + random() ** 3 * 0.26
+          const stone = new T.Matrix4().makeRotationY(random() * 6.28)
+          stone.scale(new T.Vector3(r, r * 0.58, r * 0.81))
+          stone.setPosition(px, streams.treeGround(px, pz) - r * 0.08, pz)
+          rocks.push([stone])
+        }
+        if (landing < 5.5) {
+          // Low sedge roots on both lips of the approach, clear of the path.
+          if (landing < 0.94 || random() < 0.22) continue
+          const reach = random() * 1.48 - 1.15
+          const px = u + (b - z) * reach / len, pz = v - (a - x) * reach / len
+          const y = Math.max(level, streams.treeGround(px, pz)) - 0.043
+          const size = (0.18 + 0.14 * Math.sin(u * 3) + 0.25 * random()) * Math.min(1, landing / 3.2)
+          ink.setHex(random() < 0.38 ? 0x9ea040 : 0x537432)
+          for (let j = 0; j < 12; j++) blade(px, y, pz, size * (0.55 + random()), 0.017, random(), 2.4 * j + d)
+          continue
+        }
+        if (cover < -0.46) continue
         const reach = random() * (1.48 + cover)
         const px = u + (b - z) * reach / len, pz = v - (a - x) * reach / len
         const height = 0.63 + 0.31 * cover + random() * 0.38

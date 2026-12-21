@@ -1,7 +1,7 @@
 import { meadowDistance, outlineDistance, pathDistance, trailX } from './ridgeClearings.js'
 import { byTracks, workshops } from './railPlots.js'
 import { pastStationGardens } from './stationGardens.js'
-import { pastPond } from './forestPondPlan.js'
+import { pastPond, pondBanks } from './forestPondPlan.js'
 import { pastFountain } from './fountainPlan.js'
 import { pastShops } from './shopApproaches.js'
 import { churchOpening, churchGrade } from './churchPlan.js'
@@ -21,6 +21,7 @@ export function eastMap(data) {
     corrected.infill = lake[1]
     corrected.lakes = data.lakes.filter((l) => l !== lake)
   }
+  corrected.lakes = pondBanks(corrected.lakes)
   if (!mapped) corrected.roads = [...data.roads, [ridgeTrack, 3.38, true, '', false, null]]
   corrected.roads = corrected.roads.map(pastFountain).map(pastPond).map(pastStationGardens).map(pastShops)
   return corrected

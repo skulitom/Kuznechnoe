@@ -133,6 +133,9 @@ import { journey } from '../src/world.js'
 import { sampler } from '../src/landscape.js'
 import { addCrown, plantShrub, plantTree } from '../src/treePlacement.js'
 import { treeShade } from '../src/treeShade.js'
+import { boletes } from '../src/boletes.js'
+import { driftingLeaves } from '../src/forestFloor.js'
+import { lilyBeds, waterLilies } from '../src/waterLilies.js'
 import { plantPatches, wildPlants } from '../src/wildPlants.js'
 import { nearbyTrees, treeLimits } from '../src/treeDetail.js'
 import { footpaths, pathLift } from '../src/footpaths.js'
@@ -5508,7 +5511,7 @@ import { channels } from '../src/streams.js'
 import { graniteField } from '../src/granite.js'
 import {
   marshDepth, marshLevel, marshRing, marshDeck, marshBed, meadowMargin, reedOpening, winterReedHeight,
-  joinMarsh, fitRailLake, marshTreeHeight, onSandHeaps,
+  joinMarsh, fitRailLake, marshTreeHeight, onSandHeaps, railwayLake,
 } from '../src/railMarsh.js'
 import { bankClumps } from '../src/marshAlders.js'
 
@@ -7258,6 +7261,83 @@ test('Yubileynaya 1 and the facing kiosks share shopfronts, clear paths and step
 import {
   pondRoad, northTrack, southTrack, pondPaths, pondHuts, pondFences, pondPoles, findPond,
 } from '../src/forestPondPlan.js'
+
+test('summer and autumn mushrooms stay grounded and off the trail as the camera crosses cells', () => {
+  const scene = new THREE.Scene(), shade = treeShade()
+  const base = new THREE.Float32BufferAttribute([1166, 28, 134, 11], 4)
+  const species = new THREE.Float32BufferAttribute([4, 0.3, 0.5, 0.7], 4)
+  const season = { value: new THREE.Vector3() }, breeze = { value: 1 }
+  const camera = new THREE.PerspectiveCamera()
+  const plants = wildPlants(scene, new Map(), season, { value: 0 }, breeze, true, null)
+  const caps = boletes(scene, shade, base, 1, season, H, (x, z) => z > 130)
+  const autumn = driftingLeaves(scene, shade, { base, species }, { season, breeze, treeEye: { value: camera.position } })
+  shade.index(base, species, stamp => {
+    caps(stamp)
+    autumn()
+  })
+  const mushrooms = scene.getObjectByName('boletes'), falling = scene.getObjectByName('autumn leaves')
+  function visit(x) {
+    camera.position.set(x, 30, 133)
+    shade.update(camera.position, plants(camera))
+    const nearby = []
+    for (let i = 0; i < mushrooms.count; i++) {
+      const m = new THREE.Matrix4()
+      mushrooms.getMatrixAt(i, m)
+      const [a, b, c] = m.elements.slice(12, 15)
+      assert.ok(c > 130 && trackMargin(a, c) > 0.29)
+      assert.ok(Math.abs(b - H(a, c)) < 0.002)
+      if (Math.hypot(a - 1166, c - 133) < 10) nearby.push([a, b, c])
+    }
+    return nearby
+  }
+  const group = visit(1167.99)
+  assert.ok(group.length > 0 && !falling.visible)
+  assert.deepEqual(visit(1168.01), group)
+  season.value.y = 1
+  assert.ok(visit(1168.01).length > group.length)
+  assert.ok(falling.visible)
+  for (const muted of [[0, 0, 1], [1, 0, 0]]) {
+    season.value.set(...muted)
+    assert.deepEqual(visit(1168.01), [])
+    assert.ok(!mushrooms.visible && !falling.visible)
+  }
+  season.value.set(0, 0, 0)
+  assert.deepEqual(visit(1168.01), group)
+})
+
+test('pond banks, swimming, floating leaves and winter ice share the same waterline', () => {
+  const pond = findPond(town.lakes), lake = railwayLake(town.lakes)
+  assert.ok(pond[1].length > findPond(sourceTown.lakes)[1].length)
+  const wet = waterField(town.lakes)
+  const plan = channels(town, H, roadIndex(town.roads))
+  assert.equal(wet(1984, 169), null)
+  assert.ok(plan.shoreHeight(1984, 169) > pond[0])
+  for (const area of [pond, lake]) {
+    const pads = lilyBeds(area, area === pond)
+    assert.ok(pads.some(p => p.flower))
+    for (const { x, z, r } of pads) {
+      for (const [dx, dz] of [[0, r], [0, -r], [r, 0], [-r, 0]])
+        assert.equal(wet(x + dx, z + dz)?.level, area[0])
+    }
+  }
+  const scene = new THREE.Scene(), season = { value: new THREE.Vector3() }
+  const show = waterLilies(scene, season, { value: 0 }, pond, lake)
+  show(1166, 133)
+  assert.ok(scene.children.every(m => !m.visible && !m.geometry.index))
+  for (const [x, z, level] of [[1984, 169, pond[0]], [274, -104, lake[0]]]) {
+    season.value.z = 0
+    show(x, z)
+    const active = scene.children.filter(m => m.visible)
+    assert.equal(active.length, 1)
+    const [{ geometry, position }] = active
+    assert.equal(position.y, level)
+    assert.ok(geometry.attributes.position.array.every(Number.isFinite))
+    assert.ok(geometry.index.array.every(i => i < geometry.attributes.position.count))
+    season.value.z = 1
+    show(x, z)
+    assert.ok(scene.children.every(m => !m.visible))
+  }
+})
 
 test('forest pond tracks connect the two marked bends and keep every garden path open', () => {
   const p = walker(town, {}, true, H)

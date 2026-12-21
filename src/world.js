@@ -19,6 +19,7 @@ import { bogPlan } from './volkovskoye.js'
 import { fitRailLake } from './railMarsh.js'
 import { waterLevels } from './swimming.js'
 import { findPond } from './forestPondPlan.js'
+import { waterLilies } from './waterLilies.js'
 import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { graniteField } from './granite.js'
@@ -155,7 +156,7 @@ export async function createWorld(canvas, townData, progress) {
   // Granite variants are seeded in insertion order. Keep the existing banks unchanged.
   rocks.push(...pondRocks)
   const gardenPond = findPond(data.lakes)
-  const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond)
+  const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
   const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks)
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small)
   const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small)
@@ -184,6 +185,7 @@ export async function createWorld(canvas, townData, progress) {
   }
 
   const breeze = { value: 0 }
+  const lilies = waterLilies(scene, season, breeze, gardenPond, streams.railLake)
   walks.trim(plants.shrubs, 8)
   const refreshTrees = forest(
     scene,
@@ -336,7 +338,8 @@ export async function createWorld(canvas, townData, progress) {
     }
     trail.visible = !!at && !at.foot
     thread.visible = !!at && at.foot
-    reeds(time, camera.position.x, camera.position.z)
+    reeds(breeze.value, camera.position.x, camera.position.z)
+    lilies(camera.position.x, camera.position.z)
     lake.tick(time, state)
     renderer.render(scene, camera)
   }

@@ -48,6 +48,8 @@ Try `?season=winter&sky=snow&time=evening#walk=61.122732,29.880367,108,2,70` for
 
 Walk [under the spruces](https://skulitom.github.io/Kuznechnoe/#walk=61.12020004,29.88956022,325,-4,59) or [past the birches in autumn](https://skulitom.github.io/Kuznechnoe/?season=autumn#walk=61.11781289,29.87269252,328,-8,65). Nearby trees have three-dimensional trunks and branches. Distant stands use simpler silhouettes, with a shorter transition distance on touch screens and software renderers.
 
+Look for [mushrooms beside the woodland trail](https://skulitom.github.io/Kuznechnoe/?season=autumn&time=daytime&sky=clear#walk=61.12180643,29.88163667,146,39,64) in summer and autumn. More groups appear in autumn, when leaves drift down from the broadleaf trees. By the [forest pond](https://skulitom.github.io/Kuznechnoe/?season=summer&time=daytime&sky=clear#walk=61.12147438,29.89678048,219,33,46) and railway marsh, lily pads emerge in spring, flower in summer and thin out before the water freezes. These are seasonal scenery. The plant locations and fine details of the pond bank are estimates.
+
 The travel line is a visual reconstruction. It does not establish public access, current conditions or safe crossings. Individual building details, trees, equipment, trains, road widths and seasons are approximations. Satellite surface measurements include roofs and vegetation. Heights and local slopes remain estimates after filtering.
 
 ### Quarry blasts
