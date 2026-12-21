@@ -14,7 +14,7 @@ import { kniClearing } from './kniPlan.js'
 import { bareTrees } from './bareTrees.js'
 import { forestFloor } from './treeShade.js'
 import { branchAtlas, drawCrowns } from './branchAtlas.js'
-import { nearbyTrees, detailGLSL, breezeGLSL } from './treeDetail.js'
+import { nearbyTrees, treeLimits, detailGLSL, breezeGLSL } from './treeDetail.js'
 import { stemPixels, plantTree, plantShrub, treeProjection } from './treePlacement.js'
 import { clearing, onExercisePad } from './centralPlan.js'
 import { inPlots } from './upperPlots.js'
@@ -1093,11 +1093,9 @@ export function forest(
   }
   geom.setAttribute('base', new T.InstancedBufferAttribute(new Float32Array(pos), 4))
   geom.setAttribute('species', new T.InstancedBufferAttribute(new Float32Array(colour), 4))
-  const stems = new Uint8Array(pos.length / 4)
-  stems.fill(1, 0, forestCount)
-  for (const i of planted) stems[i] = 2
-  for (let i = 0; i < stems.length; i++) if (pos[i * 4 + 3] < 3.5) stems[i] = 0
-  geom.setAttribute('rooted', new T.InstancedBufferAttribute(stems, 1))
+  const range = small ? 76 : 112
+  const limits = treeLimits(geom.attributes, forestCount, planted, range)
+  geom.setAttribute('treeLimit', new T.InstancedBufferAttribute(limits, 1))
   shade.index(geom.attributes.base, geom.attributes.species)
   // In late autumn the poplars lose their leaves before some of the
   // smaller garden trees. Use the same silhouettes in the shadow pass.
@@ -1128,9 +1126,15 @@ export function forest(
       return tint;
     }`
   const branches = branchAtlas()
-  const uniforms = { season, overcast, breeze, detailRadius: { value: small ? 19 : 31 } }
+  const uniforms = {
+    season, overcast, breeze,
+    treeEye: { value: new T.Vector3() },
+    detailRadius: { value: small ? 19 : 31 },
+  }
   const clear = (x, z) => !roads.blocked(x, z, null, 0.54) && !exposed(x, z)
-  const updateDetail = nearbyTrees(scene, geom, shade, uniforms, branches, foliageGLSL, treeGround, clear)
+  const updateDetail = nearbyTrees(scene, geom, shade, uniforms, branches, foliageGLSL, treeGround, clear, {
+    forestCount, range,
+  })
   const mat = new T.ShaderMaterial({
     uniforms: { trees: { value: canopy(spruces, leaves, branches) }, bareAtlas, ...uniforms },
     vertexShader: `
@@ -1140,7 +1144,8 @@ export function forest(
       ${treeProjection}
       ${detailGLSL}
       ${breezeGLSL}
-      attribute float rooted;
+      attribute float treeLimit;
+      varying vec3 toEye;
       varying float detail;
       uniform vec3 season;
       varying vec2 tex;varying vec3 tint;varying float haze;varying float leaf; varying float highCrown;
@@ -1151,7 +1156,7 @@ export function forest(
         if((species.x>7.5&&far>430.) ||far>2700. || (far>1520.&&species.w<.36)){
           gl_Position=vec4(2.,2.,2.,1.);return;
         }
-        detail=rooted>.5?treeDetail(far):0.;
+        detail=treeDetail(base.xyz,treeLimit);
         if(detail>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
         highCrown=float(base.x>1057.&&base.x<1117.&&base.z> -56.&&base.z< -6.&&species.x>7.5&&base.y>28.);
         bool bough=species.x>11.5;
@@ -1163,6 +1168,7 @@ export function forest(
           float bend=position.y*base.w*(1.-smoothstep(60.,120.,far));
           point.xz+=vec2(1.,.42)*gust(base.xz)*bend*(species.x>7.5?.028:.011);
         }
+        toEye=cameraPosition-point;
         gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
         // Snow clings unevenly to the tips, especially on the short pines.
         frost=mix(.13,.82,max(0.,species.w))*smoothstep(.8,9.,base.w);
@@ -1174,6 +1180,7 @@ export function forest(
       varying vec2 tex;varying vec3 tint;varying float haze;varying float leaf; varying float highCrown;
       uniform sampler2D trees,bareAtlas; varying float deciduous, frost;
       ${detailGLSL}
+      varying vec3 toEye;
       varying float detail;
       uniform float overcast;
       uniform vec3 season;
@@ -1197,12 +1204,8 @@ export function forest(
           vec2 crown=fract(tex*vec2(4.,3.))-.5;
           if(length(crown*vec2(1.,1.27))>.355+t.g*.23)discard;
         }
-        // A map start can land inside a camera-facing tree. Fade the
-        // closest foliage samples without moving the selected location.
-        if(gl_FragCoord.w>.5){
-          float threshold=treeDither(gl_FragCoord.xy);
-          if(threshold>=smoothstep(.95,2.,1./gl_FragCoord.w))discard;
-        }
+        // Only clear the part of the card brushing the camera.
+        if(gl_FragCoord.w>1. && treeDither(gl_FragCoord.xy)>=smoothstep(.28,.95,length(toEye)))discard;
         float brightness=mix(clamp(.12+t.g*1.95,.18,1.7),clamp(.045+t.g*1.53,.08,1.1),leaf);
         vec3 c=tint*pow(brightness,1.95)*1.72;
         if(tex.y>1.) {

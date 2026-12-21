@@ -19,7 +19,7 @@ export function treeShade() {
       if (species.getX(i) >= 8 || base.getW(i) < 1.8) continue
       const key = 1000 * cell(base.getX(i)) + cell(base.getZ(i))
       if (!cells.has(key)) cells.set(key, [])
-      cells.get(key).push(i * 4)
+      cells.get(key).push(i)
     }
   }
   function stamp(i) {
@@ -35,23 +35,29 @@ export function treeShade() {
       }
     }
   }
+  // Reuse the same cells for the longer tree sightline. The ground texture
+  // still covers just five cells on each axis, regardless of tree distance.
+  function collect(list, radius) {
+    // The eye can be anywhere inside the central cell.
+    const extent = Math.ceil(radius / 16)
+    const a = cell(centre.x), b = cell(centre.y)
+    list.length = 0
+    for (let i = a - extent; i <= a + extent; i++)
+      for (let j = b - extent; j <= b + extent; j++) {
+        const group = cells.get(i * 1000 + j)
+        if (group) for (const id of group) list.push(id)
+      }
+  }
   function update({ x, z }) {
     const a = cell(x), b = cell(z)
     if (centre.x === a * 16 + 8 && centre.y === b * 16 + 8) return
     centre.set(a * 16 + 8, b * 16 + 8)
     pixels.fill(0)
-    nearby.length = 0
-    for (let i = a - 2; i <= a + 2; i++)
-      for (let j = b - 2; j <= b + 2; j++) {
-        const group = cells.get(i * 1000 + j)
-        if (group) for (const at of group) {
-          stamp(at)
-          nearby.push(at / 4)
-        }
-      }
+    collect(nearby, 32)
+    for (const i of nearby) stamp(i * 4)
     map.needsUpdate = true
   }
-  return { index, update, map, centre, nearby }
+  return { index, update, map, centre, nearby, collect }
 }
 
 export const forestFloor = `

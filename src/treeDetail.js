@@ -179,12 +179,29 @@ export function treeShape(type) {
   return finish()
 }
 
-// Farthest possible change is inside the contact map's 32 m margin.
-// Complementary coverage keeps a continuous silhouette during the handoff.
+// One byte per stem, shared by the spatial query and both draw passes.
+// Keep taller trees longer. The fixed seed staggers the change among
+// neighbours without depending on walk direction, frame rate or weather.
+export function treeLimits({ base, species }, forestCount, planted, range) {
+  const limits = new Uint8Array(base.count)
+  function assign(i) {
+    const height = base.getW(i)
+    if (height < 3.5) return
+    const size = T.MathUtils.smoothstep(height, 4, 18)
+    limits[i] = Math.round(range * (0.7 + 0.15 * size + 0.15 * species.getW(i)))
+  }
+  for (let i = 0; i < forestCount; i++) assign(i)
+  for (const i of planted) assign(i)
+  return limits
+}
+
+// The main and reflected views must agree on which trees are present.
 export const detailGLSL = `
+  uniform vec3 treeEye;
   uniform float detailRadius;
-  float treeDetail(float d){
-    return 1.-smoothstep(.65*detailRadius,detailRadius,d);
+  float treeDetail(vec3 foot,float limit){
+    if(limit<=0.)return 0.;
+    return 1.-smoothstep(.66*limit,limit,distance(treeEye,foot));
   }
   float treeDither(vec2 pixel) {
     return fract(52.982*fract(dot(floor(pixel),vec2(.06711056,.00583715))));
@@ -196,29 +213,34 @@ export const breezeGLSL = `
     return .68*sin(breeze*1.39-dot(p,vec2(.36,.18))) + .32*sin(breeze*2.49+p.y*.74-p.x*.41);
   }`
 
-// Reuse the terrain's spatial index. Upload only the stems in the local
-// patch, with no allocations or forest traversal on ordinary walking frames.
-export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageGLSL, ground, clear) {
+// Reuse the terrain's spatial index. Only rebuild the list of potential
+// trees and generate undergrowth when crossing a cell boundary.
+export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageGLSL, ground, clear, { forestCount, range }) {
+  const treeEye = uniforms.treeEye.value
   const mat = new T.ShaderMaterial({
     side: T.DoubleSide,
     uniforms: { ...uniforms, barkMap: { value: barkTexture() }, branches: { value: branches } },
     vertexShader: `
       attribute vec4 base,species;
+      attribute float treeLimit;
       attribute vec3 surface;
       uniform vec3 season;
       varying vec3 st,lightNormal,tint;
       varying float weight,level,bare,kind,frost;
+      varying vec3 toEye;
       ${detailGLSL}
       ${foliageGLSL}
       ${breezeGLSL}
       void main(){
-        weight=treeDetail(length(cameraPosition-base.xyz));
-        if(weight<=0. || (surface.z>2.5 && season.z>.5)){
+        bool fern=surface.z>2.5;
+        // Overlap coverage a little where the two silhouettes differ.
+        weight=fern?1.-smoothstep(.65*detailRadius,detailRadius,distance(treeEye,base.xyz))
+                   :min(1.,treeDetail(base.xyz,treeLimit)*1.25);
+        if(weight<=0. || (fern && season.z>.5)){
           gl_Position=vec4(2.,2.,2.,1.);return;
         }
         kind=species.x;
         float leaf=step(3.5,kind);
-        bool fern=surface.z>2.5;
         float h=fern?base.w:(base.w-.08)/(1.+mix(.032,.041,leaf));
         float a=species.w*6.2831853;
         mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
@@ -239,6 +261,7 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
         tint=treeTint(base,species,leaf,season);
         bare=leafless(base,species,season);
         frost=mix(.13,.82,species.w);
+        toEye=cameraPosition-p;
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }
     `,
@@ -248,13 +271,14 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
       uniform vec3 season;
       varying vec3 st,lightNormal,tint;
       varying float weight,level,bare,kind,frost;
+      varying vec3 toEye;
       ${detailGLSL}
       void main(){
         // Only thin leaves in the immediate path of the eye. A camera
         // start inside a bough should still see past it to the trunk.
         float cover=weight;
-        if(st.z>=0. && gl_FragCoord.w>.71)
-          cover*=smoothstep(.56,1.41,1./gl_FragCoord.w);
+        if(st.z>=0. && gl_FragCoord.w>1.)
+          cover*=smoothstep(.28,.95,length(toEye));
         if(cover<1. && treeDither(gl_FragCoord.xy)>=cover)discard;
         vec3 c;
         if(st.z<0.){
@@ -298,19 +322,31 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
     mesh.frustumCulled = false
     mesh.visible = false
     scene.add(mesh)
-    return { mesh, data: [] }
+    return { mesh, data: [], ids: [], count: 0, changed: false }
   })
-  const { base, species, rooted } = geometry.attributes
-  let version = -1,
-    band = -Infinity
-  return (camera) => {
-    const vertical = Math.round(camera.y / 16) * 16
-    if (version === shade.map.version && band === vertical) return
-    band = vertical
-    version = shade.map.version
-    for (const tree of group) tree.data.length = 0
+  const { base, species, treeLimit } = geometry.attributes
+  function upload({ mesh, data }) {
+    const shape = mesh.geometry
+    mesh.visible = data.length > 0
+    if (!mesh.visible) return
+    let buffer = shape.getAttribute('base')?.data
+    if (!buffer || buffer.array.length < data.length) {
+      if (buffer) shape.dispose()
+      buffer = new T.InstancedInterleavedBuffer(new Float32Array(Math.max(1152, data.length * 2)), 9)
+      buffer.setUsage(T.DynamicDrawUsage)
+      shape.setAttribute('base', new T.InterleavedBufferAttribute(buffer, 4, 0))
+      shape.setAttribute('species', new T.InterleavedBufferAttribute(buffer, 4, 4))
+      shape.setAttribute('treeLimit', new T.InterleavedBufferAttribute(buffer, 1, 8))
+    }
+    buffer.array.set(data)
+    buffer.needsUpdate = true
+    shape.instanceCount = data.length / buffer.stride
+  }
+
+  function undergrowth(band) {
+    group[4].data.length = group[5].data.length = 0
     for (const i of shade.nearby) {
-      if (!rooted.getX(i)) continue
+      if (i >= forestCount || !treeLimit.getX(i)) continue
       // A 16 m cell has an 11.32 m half diagonal. Reject the other corners
       // of the contact patch, especially on phones and in the overhead view.
       const margin = uniforms.detailRadius.value + 11.32
@@ -319,16 +355,13 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
         Math.hypot(base.getX(i) - shade.centre.x, base.getZ(i) - shade.centre.y) > margin
       )
         continue
-      const k = species.getX(i),
-        hue = species.getY(i),
+      const hue = species.getY(i),
         tone = species.getZ(i),
         spin = species.getW(i)
-      const type = k < 3.5 ? (k < 0.5 ? 0 : 1) : k < 5.5 ? 2 : 3
       const x = base.getX(i),
         z = base.getZ(i)
-      group[type].data.push(x, base.getY(i), z, base.getW(i), k, hue, tone, spin)
       // Wild bracken grows in patches away from the planted town trees.
-      if (rooted.getX(i) !== 1 || tone < 0.12) continue
+      if (tone < 0.12) continue
       const count = uniforms.detailRadius.value < 20 ? 6 : 14
       for (let j = 0; j < count * tone + 2; j++) {
         const a = spin * 6.28 + j * 2.4
@@ -340,7 +373,7 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
         const fern = (spin + j * 0.418) % 1 > 0.52
         const light = (spin + j * 0.67) % 1
         const y = ground(u, v)
-        group[fern ? 4 : 5].data.push(u, y, v, fern ? size : size * 0.7, 8, hue, tone, light)
+        group[fern ? 4 : 5].data.push(u, y, v, fern ? size : size * 0.7, 8, hue, tone, light, 0)
         if (!fern && j % 2 === 0 && clear(u + 0.28, v + 0.32)) {
           group[5].data.push(
             u + 0.28,
@@ -351,25 +384,76 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
             hue,
             tone,
             light * 0.84,
+            0,
           )
         }
       }
     }
-    for (const { mesh, data } of group) {
-      const shape = mesh.geometry
-      mesh.visible = data.length > 0
-      if (!mesh.visible) continue
-      let buffer = shape.getAttribute('base')?.data
-      if (!buffer || buffer.array.length < data.length) {
-        if (buffer) shape.dispose()
-        buffer = new T.InstancedInterleavedBuffer(new Float32Array(Math.max(1024, data.length * 2)), 8)
-        buffer.setUsage(T.DynamicDrawUsage)
-        shape.setAttribute('base', new T.InterleavedBufferAttribute(buffer, 4, 0))
-        shape.setAttribute('species', new T.InterleavedBufferAttribute(buffer, 4, 4))
+    upload(group[4])
+    upload(group[5])
+  }
+
+  const candidates = []
+  const forward = new T.Vector3()
+  let version = -1, band = -Infinity
+  return (camera) => {
+    treeEye.copy(camera.position)
+    const vertical = Math.round(treeEye.y / 16) * 16
+    if (version !== shade.map.version || band !== vertical) {
+      version = shade.map.version
+      band = vertical
+      shade.collect(candidates, range)
+      undergrowth(band)
+    }
+
+    // Enclose both the camera and its reflection in a horizontal wedge.
+    // Use the widest edge of the tilted view. If it includes the point
+    // straight up or down, keep all directions.
+    camera.getWorldDirection(forward)
+    const lens = camera.projectionMatrix.elements
+    const front = Math.hypot(forward.x, forward.z) - Math.abs(forward.y) / lens[5]
+    const slope = Math.max(0, front * lens[0])
+    const padding = Math.hypot(1, slope) * 0.8
+    forward.y = 0
+    forward.normalize()
+    for (let t = 0; t < 4; t++) group[t].count = 0
+    for (const i of candidates) {
+      const limit = treeLimit.getX(i)
+      if (!limit) continue
+      const x = base.getX(i), y = base.getY(i), z = base.getZ(i), height = base.getW(i)
+      const dx = x - treeEye.x, dz = z - treeEye.z
+      if (dx * dx + dz * dz + (y - treeEye.y) ** 2 > limit * limit) continue
+      if (slope > 0) {
+        const along = dx * forward.x + dz * forward.z
+        const across = Math.abs(dx * forward.z - dz * forward.x)
+        // Include the whole leaning crown, even if the trunk is offscreen.
+        if (across * slope - along > height * padding) continue
       }
-      buffer.array.set(data)
-      buffer.needsUpdate = true
-      shape.instanceCount = data.length / 8
+      const k = species.getX(i)
+      const type = k < 3.5 ? (k < 0.5 ? 0 : 1) : k < 5.5 ? 2 : 3
+      const tree = group[type]
+      if (tree.ids[tree.count] !== i) {
+        tree.ids[tree.count] = i
+        tree.changed = true
+      }
+      tree.count++
+    }
+
+    // The shader handles movement inside the blend. Avoid streaming the
+    // instance buffer again until the actual set of visible stems changes.
+    for (let t = 0; t < 4; t++) {
+      const tree = group[t]
+      if (!tree.changed && tree.count === tree.ids.length) continue
+      tree.changed = false
+      tree.ids.length = tree.count
+      tree.data.length = 0
+      for (const i of tree.ids) {
+        tree.data.push(
+          base.getX(i), base.getY(i), base.getZ(i), base.getW(i),
+          species.getX(i), species.getY(i), species.getZ(i), species.getW(i), treeLimit.getX(i),
+        )
+      }
+      upload(tree)
     }
   }
 }

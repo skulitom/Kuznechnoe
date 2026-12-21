@@ -337,6 +337,7 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
     mesh.visible = distance < 196
     fringe.visible = Math.hypot(x - 248, z + 257) < 351
     if (pond) pond.visible = Math.hypot(x - 1990, z - 185) < 195
-    alders.visible = distance < 70
+    // Keep the landing's alder clumps in view with the surrounding reed bed.
+    alders.visible = mesh.visible
   }
 }

@@ -294,7 +294,7 @@ export async function createWorld(canvas, townData, progress) {
     grassVisibility(camera)
     dryGrass(camera)
     youngGrass(camera)
-    if (refreshTrees(camera.position)) {
+    if (refreshTrees(camera)) {
       renderer.shadowMap.needsUpdate = true
       lake.refresh()
     }

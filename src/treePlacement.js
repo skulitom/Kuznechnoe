@@ -44,7 +44,16 @@ export const treeProjection = `
     vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
     vec3 up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
     vec3 dir=cameraPosition-base.xyz;
-    float pitch=smoothstep(.3,1.,dir.y/max(.001,length(dir)));
+    float elevation=dir.y/max(.001,length(dir));
+    float pitch=smoothstep(.3,1.,elevation);
+    // Face the eye so turning in place leaves distant crowns still.
+    // Above or directly beneath a branch, use the camera axis as the
+    // horizontal direction becomes undefined. Keep parallel shadow rays.
+    if(projectionMatrix[3][3]==0.){
+      vec2 axis=vec2(dir.z,-dir.x);
+      float align=1.-smoothstep(.3,.9,abs(elevation));
+      right.xz=mix(right.xz,axis/max(.001,length(axis)),align);
+    }
     float pivot=spray?.48:0.;
     vec3 offset=width*(corner.x-root)*right+vec3(0.,corner.y,0.);
     offset+=pitch*(corner.y-pivot)*vec3(up.x,0.,up.z)*.76;

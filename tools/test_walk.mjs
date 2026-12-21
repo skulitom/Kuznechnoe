@@ -127,7 +127,7 @@ import { journey } from '../src/world.js'
 import { sampler } from '../src/landscape.js'
 import { addCrown, plantShrub, plantTree } from '../src/treePlacement.js'
 import { treeShade } from '../src/treeShade.js'
-import { nearbyTrees } from '../src/treeDetail.js'
+import { nearbyTrees, treeLimits } from '../src/treeDetail.js'
 import { footpaths, pathLift } from '../src/footpaths.js'
 import { roadProfiles, gravelWidth } from '../src/roadSurface.js'
 import { streetCovers } from '../src/streets.js'
@@ -3282,15 +3282,21 @@ test('woodland detail is rooted and repeatable across tile, height and road boun
   geometry.setAttribute('base', new THREE.InstancedBufferAttribute(new Float32Array(data), 4))
   const tags = [4, 1, 2, 9].flatMap(kind => [kind, 0.4, 0.7, 0.1])
   geometry.setAttribute('species', new THREE.InstancedBufferAttribute(new Float32Array(tags), 4))
-  geometry.setAttribute('rooted', new THREE.InstancedBufferAttribute(new Uint8Array([1, 2, 0, 0]), 1))
+  const limits = treeLimits(geometry.attributes, 1, [1], 112)
+  geometry.setAttribute('treeLimit', new THREE.InstancedBufferAttribute(limits, 1))
   const shade = treeShade(), scene = new THREE.Scene()
   shade.index(geometry.attributes.base, geometry.attributes.species)
   const ground = (x, z) => 5 + (x + 15) * 0.2 - (z - 7) * 0.4
-  const refresh = nearbyTrees(scene, geometry, shade, { detailRadius: { value: 31 } }, null, '', ground, x => x < -14)
+  const camera = new THREE.PerspectiveCamera()
+  camera.rotation.x = -Math.PI / 2
+  const uniforms = { treeEye: { value: new THREE.Vector3() }, detailRadius: { value: 31 } }
+  const refresh = nearbyTrees(scene, geometry, shade, uniforms, null, '', ground, x => x < -14, {
+    forestCount: 1, range: 112,
+  })
   function draw(x, y) {
-    const eye = { x, y, z: 7 }
-    shade.update(eye)
-    refresh(eye)
+    camera.position.set(x, y, 7)
+    shade.update(camera.position)
+    refresh(camera)
     const instances = []
     for (const { visible, geometry } of scene.children) {
       if (!visible) continue
@@ -3318,6 +3324,55 @@ test('woodland detail is rooted and repeatable across tile, height and road boun
   assert.deepEqual(draw(-0.1, 7), initial)
   assert.deepEqual(draw(200, 7), [])
   assert.deepEqual(draw(0.1, 7), initial)
+})
+
+test('trees stay in view through tile crossings, turns and changes of lens', () => {
+  const geometry = new THREE.InstancedBufferGeometry()
+  // Centre, just beyond the edge, behind, outside the narrow lens, distant and loose leaves.
+  const data = [0, 0, -60, 18, 38, 0, -60, 18, 0, 0, 60, 18, 48, 0, -42, 18, 0, 0, -111, 18, 1, 0, -5, 6]
+  const tags = [1, 0.8, 0.3, 0.7, 1, 0.5].flatMap(seed => [0, 0.3, 0.5, seed])
+  geometry.setAttribute('base', new THREE.InstancedBufferAttribute(new Float32Array(data), 4))
+  geometry.setAttribute('species', new THREE.InstancedBufferAttribute(new Float32Array(tags), 4))
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.12, 6300)
+  for (const range of [76, 112]) {
+    const limits = treeLimits(geometry.attributes, 5, [], range)
+    assert.equal(limits[0], range)
+    assert.ok(limits[1] < limits[0] && limits[1] > 60)
+    assert.equal(limits[5], 0)
+    geometry.setAttribute('treeLimit', new THREE.InstancedBufferAttribute(limits, 1))
+    const shade = treeShade(), scene = new THREE.Scene()
+    shade.index(geometry.attributes.base, geometry.attributes.species)
+    const uniforms = { treeEye: { value: new THREE.Vector3() }, detailRadius: { value: 19 } }
+    const refresh = nearbyTrees(scene, geometry, shade, uniforms, null, '', () => 0, () => false, {
+      forestCount: 5, range,
+    })
+    const pine = scene.children[0]
+    function view(z, yaw = 0, aspect = 1) {
+      camera.position.set(0, 1.7, z)
+      camera.rotation.set(0, yaw, 0)
+      camera.aspect = aspect
+      camera.updateProjectionMatrix()
+      shade.update(camera.position)
+      refresh(camera)
+      const { base, treeLimit } = pine.geometry.attributes
+      return Array.from({ length: pine.visible ? pine.geometry.instanceCount : 0 }, (_, i) =>
+        [base.getX(i), base.getZ(i), treeLimit.getX(i)])
+    }
+    const initial = view(0)
+    assert.ok(initial.some(([x, z, limit]) => x === 0 && z === -60 && limit === range))
+    assert.ok(initial.some(([x]) => x === 38), 'visible branches extend past the screen edge')
+    assert.equal(initial.some(([, z]) => z === -111), range === 112)
+    assert.ok(initial.every(([x, z]) => x < 48 && z < 0))
+    assert.equal(shade.nearby.includes(0), false, 'the ground texture stays small')
+    const buffer = pine.geometry.attributes.base.data, version = buffer.version
+    assert.deepEqual(view(0.01), initial)
+    assert.equal(buffer.version, version, 'unchanged set reuses its buffer')
+    assert.deepEqual(view(0, Math.PI), [[0, 60, limits[2]]])
+    assert.ok(view(0, 0, 2).some(([x]) => x === 48))
+    assert.deepEqual(view(0), initial)
+    for (const z of [-0.01, -15.99, -16.01, -29, -31, -32.01, -41, -48.01, -59])
+      assert.ok(view(z).some(([x, v, limit]) => x === 0 && v === -60 && limit === range))
+  }
 })
 
 test('contact shade stays at the root across tile boundaries and ignores loose leaves', () => {
