@@ -126,6 +126,20 @@
   background: var(--sun);
   border-radius: 50%;
 }
+#sharedConditions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 3px 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--edge);
+  color: #9eead0;
+  font-size: 13px;
+  font-weight: 600;
+}
+#sharedConditions svg {
+  color: inherit;
+}
 #together[data-session='connected']::after {
   background: #73e4ab;
 }

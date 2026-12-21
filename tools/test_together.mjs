@@ -45,7 +45,7 @@ test('sitting sends the bench direction independently of the look direction', ()
     assert.equal(readPosition(JSON.stringify({ ...visitor, ...bad })), undefined)
 })
 
-test('only validated poses cross the channel', () => {
+test('movement updates contain only validated pose fields', () => {
   const p = position(pose, player)
   assert.equal(p.y, 10.4)
   assert.ok(p.jumping && !('weather' in p) && !('camera' in p) && !('season' in p))
@@ -77,6 +77,93 @@ function connection() {
   }
   return c
 }
+test('the host sends only shared conditions before spawning each guest and merges validated edits', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter()
+  peer.destroy = () => peer.emit('close')
+  const sky = { season: 3, weather: 'snow', timeOfDay: 'night' }
+  const changed = []
+  let ticket
+  const party = walkParty({
+    makePeer: () => peer,
+    changed: (_, pass) => { ticket = pass },
+    sample: () => position(pose, player),
+    receive() {},
+    conditions: () => ({ ...sky, camera: 'private', flashlight: true }),
+    onConditions: edit => { changed.push(edit); Object.assign(sky, edit) },
+  })
+  t.after(() => party.leave())
+  party.start()
+  peer.open = true
+  peer.emit('open')
+  const join = () => {
+    const channel = connection()
+    peer.emit('connection', channel)
+    channel.emit('data', 'join ' + invitation(ticket).key)
+    assert.deepEqual(channel.out, ['welcome', 'sky ' + JSON.stringify(sky), JSON.stringify(position(pose, player))])
+    return channel
+  }
+  const c = join()
+  c.emit('data', 'sky {"season":2}')
+  c.emit('data', JSON.stringify(position(pose, player)))
+  for (const bad of ['null', '[]', '{}', '{', '{"weather":"sun"}', '{"season":"1"}', '{"season":4}',
+    '{"timeOfDay":0}', '{"season":2,"x":5}', '{"__proto__":"rain"}']) c.emit('data', 'sky ' + bad)
+  t.mock.timers.tick(80)
+  assert.deepEqual(changed, [])
+  assert.equal(c.out.length, 3)
+  sky.timeOfDay = 'morning'
+  party.changeCondition('timeOfDay', 'morning')
+  c.emit('data', 'sky {"season":0,"weather":"rain"}')
+  t.mock.timers.tick(80)
+  assert.deepEqual(sky, { season: 0, weather: 'rain', timeOfDay: 'morning' })
+  assert.equal(c.out[3], 'sky ' + JSON.stringify(sky))
+  c.emit('data', 'bye')
+  join()
+  c.emit('data', 'sky {"season":1}')
+  assert.equal(changed.length, 1)
+})
+
+test('guests adopt the host sky before spawning and send only local edits, even under backpressure', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter(), c = connection()
+  peer.connect = () => c
+  peer.destroy = () => peer.emit('close')
+  const events = []
+  const party = walkParty({
+    makePeer: () => peer,
+    changed() {},
+    sample: () => position(pose, player),
+    receive: (_, first) => events.push(first ? 'spawn' : 'move'),
+    onConditions: next => events.push(next),
+  })
+  t.after(() => party.leave())
+  party.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome')
+  c.emit('data', 'sky {"weather":"rain"}')
+  const sky = { season: 3, weather: 'mist', timeOfDay: 'night' }
+  c.emit('data', 'sky ' + JSON.stringify(sky))
+  c.dataChannel = { bufferedAmount: 5000 }
+  c.emit('data', JSON.stringify(position(pose, player)))
+  assert.deepEqual(events, [sky, 'spawn'])
+  party.changeCondition('season', 2)
+  party.changeCondition('weather', 'snow')
+  party.changeCondition('weather', 'clear')
+  party.changeCondition('camera', 'private')
+  t.mock.timers.tick(160)
+  assert.equal(c.out.length, 1)
+  c.dataChannel.bufferedAmount = 0
+  t.mock.timers.tick(80)
+  assert.equal(c.out[1], JSON.stringify(position(pose, player)))
+  assert.equal(c.out[2], 'sky {"season":2,"weather":"clear"}')
+  const final = { season: 2, weather: 'clear', timeOfDay: 'morning' }
+  c.emit('data', 'sky ' + JSON.stringify(final))
+  t.mock.timers.tick(160)
+  assert.deepEqual(events, [sky, 'spawn', final])
+  assert.equal(c.out.length, 3)
+})
+
 test('a bad invite or a third guest cannot receive poses or displace the active walker', (t) => {
   const peer = new EventEmitter()
   peer.destroy = () => peer.emit('close')

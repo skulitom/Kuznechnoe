@@ -1,4 +1,5 @@
 import { bounds } from './walk.js'
+import { skies, periods } from './conditions.js'
 
 // One invite, two walkers. The server sees a random routing ID. The second
 // half of the invite is checked over the data channel before sending a pose.
@@ -64,9 +65,30 @@ export function readPosition(raw) {
   return pose
 }
 
+// Guests send just the settings they edited. The host merges them in arrival
+// order and sends a complete snapshot, so concurrent edits to different
+// controls survive and both browsers agree on the final result.
+const settings = new Map([
+  ['season', [0, 1, 2, 3]],
+  ['weather', skies],
+  ['timeOfDay', periods],
+])
+function readConditionsMessage(text, full) {
+  let changes
+  try {
+    changes = JSON.parse(text)
+  } catch {
+    return
+  }
+  if (!changes || typeof changes !== 'object' || Array.isArray(changes)) return
+  const keys = Object.keys(changes)
+  if (!keys.length || (full && keys.length !== settings.size)) return
+  if (keys.every(k => settings.get(k)?.includes(changes[k]))) return changes
+}
+
 // Only an explicit host or join gesture creates a Peer. A connected pair can
 // continue walking while the signalling service is temporarily unreachable.
-export function walkParty({ makePeer, sample, receive, changed, onWave }) {
+export function walkParty({ makePeer, sample, receive, changed, onWave, conditions, onConditions }) {
   let room = null
   const canSend = (link) => link?.open && (link.dataChannel?.bufferedAmount ?? 0) <= 4096
   function end(reason = 'idle', notify = true) {
@@ -144,12 +166,24 @@ export function walkParty({ makePeer, sample, receive, changed, onWave }) {
           r.lastSeen = Date.now()
           r.lastSend = 0
           r.lastPose = null
+          r.sendConditions = host
+          r.edits = null
           status('connected')
           if (host) pump()
           return
         }
         if (conn !== r.link) return
         if (data === 'bye') return dropped(conn, 'ended')
+        if (data.startsWith('sky ')) {
+          // The host sends the initial conditions before the spawn pose, so
+          // the guest's terrain already knows whether lakes are frozen.
+          if (!onConditions || (host && !r.ready)) return
+          const changes = readConditionsMessage(data.slice(4), !host)
+          if (!changes) return
+          onConditions(changes)
+          if (host) r.sendConditions = true
+          return
+        }
         // A gesture is a one-shot event, never part of the saved pose or heartbeat.
         if (data === 'wave') {
           if (r.ready) onWave?.()
@@ -179,6 +213,11 @@ export function walkParty({ makePeer, sample, receive, changed, onWave }) {
         if (now - r.lastSeen > (r.ready ? 35000 : 15000)) return dropped(r.link)
         if (!host && !r.ready) return
         if (!canSend(r.link)) return
+        if (host && r.sendConditions && conditions) {
+          const { season, weather, timeOfDay } = conditions()
+          r.link.send('sky ' + JSON.stringify({ season, weather, timeOfDay }))
+          r.sendConditions = false
+        }
         const pose = sample()
         if (!pose) return
         const message = JSON.stringify(pose)
@@ -186,6 +225,12 @@ export function walkParty({ makePeer, sample, receive, changed, onWave }) {
           r.link.send(message)
           r.lastSend = now
           r.lastPose = message
+        }
+        // Even if the channel was backed up on join, the guest's first pose
+        // must reach the host before any edits.
+        if (!host && r.edits) {
+          r.link.send('sky ' + JSON.stringify(r.edits))
+          r.edits = null
         }
       } else if (r.state === 'connecting' && now - r.started > 24000) return end('offline')
       if (peer.disconnected && !peer.destroyed && now - r.lastTry > 4000) {
@@ -225,6 +270,11 @@ export function walkParty({ makePeer, sample, receive, changed, onWave }) {
   return {
     start,
     leave: () => end(),
+    changeCondition(key, value) {
+      if (!room?.link || (!room.host && !room.ready) || !settings.get(key)?.includes(value)) return
+      if (room.host) room.sendConditions = true
+      else room.edits = { ...room.edits, [key]: value }
+    },
     wave() {
       if (room?.ready && canSend(room.link)) room.link.send('wave')
     },

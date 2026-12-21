@@ -8,7 +8,7 @@ import './together.css'
 
 const el = (id) => document.getElementById(id)
 
-export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, invalidate }) {
+export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, invalidate, onConditions }) {
   let mode = 'idle',
     pass,
     guestCode = '',
@@ -108,6 +108,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   const party = walkParty({
     makePeer: (id) => new Peer(id, { secure: true, debug: 0 }),
     sample: remember,
+    conditions: () => s,
+    onConditions,
     receive(p, first) {
       if (first && !meet(p)) {
         party.leave()
@@ -167,6 +169,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     if (!b) return
     b.hidden = !world
     b.dataset.session = mode
+    el('sharedConditions').hidden = mode !== 'connected'
     b.title = b.ariaLabel = label()
     b.innerHTML = icon(UsersRound, 19) + '<span>' + tr('Вместе', 'Together') + '</span>'
   }
@@ -177,6 +180,10 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     b.setAttribute('aria-haspopup', 'dialog')
     b.onclick = open
     el('tools').prepend(b)
+    const shared = document.createElement('div')
+    shared.id = 'sharedConditions'
+    shared.innerHTML = icon(UsersRound, 16) + tr('Общие настройки для двоих', 'Shared with your friend')
+    el('menu').prepend(shared)
     pointer.parentElement.title = tr('Где друг', 'Direction and distance to your friend')
     updateButton()
   }
@@ -192,8 +199,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     const action = (id, shape, text, style = 'accent') =>
       '<button id="' + id + '" class="pill ' + style + '">' + icon(shape, 17) + text + '</button>'
     const info = tr(
-      'Карта, камера и погода у каждого свои. Друг видит положение, движения и жесты вашего персонажа.',
-      'Each person controls their own map, camera and weather. Only your character’s position, movements and waves are shared.',
+      'У каждого своя карта и камера. Вы видите движения и жесты друг друга. В начале действуют настройки пригласившего. Время года, погоду и время суток может менять любой из вас.',
+      'You each have your own map and camera and can see each other move and wave. You start with the host’s season, weather and time of day. Either of you can change them for both.',
     )
     const notice = tr(
       'Для связи используется PeerJS и WebRTC. Участники могут видеть IP-адреса друг друга. Делитесь приглашением только с тем, кому доверяете.',
@@ -245,8 +252,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         near +
         '</b></div><p>' +
         tr(
-          'Оранжевая стрелка на карте отмечает друга. Во время прогулки нажмите V (М) или кнопку с ладонью, чтобы помахать.',
-          'The orange arrow on your map marks your friend. In Walk, press V or tap the hand to wave.',
+          'Оранжевая стрелка на карте отмечает друга. Нажмите V (М) или коснитесь ладони, чтобы помахать. Любой из вас может менять время года, погоду и время суток для двоих.',
+          'The orange arrow marks your friend on the map. Press V or tap the hand to wave. Either of you can change the season, weather and time of day for both.',
         ) +
         '</p>' +
         '<div class="pairActions">' +
@@ -394,6 +401,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   return {
     mount,
     wave,
+    changeCondition: party.changeCondition,
     remember,
     acceptLink,
     get other() {
