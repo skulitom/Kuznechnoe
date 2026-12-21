@@ -1,4 +1,5 @@
 import { eyeHeight } from './walk.js'
+import { sceneOutput } from './sceneOutput.js'
 import { tremor } from './quarry.js'
 import { seatView } from './seating.js'
 import { atmosphere, lightScene, outdoorMaterials } from './atmosphere.js'
@@ -29,7 +30,7 @@ import { ridgeDetails } from './ridges.js'
 import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { asset, binary, photoURL } from './assets.js'
-import { textures, texturePath } from './sceneAssets.js'
+import { landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
 import { neighbourhoodCats } from './cats.js'
@@ -45,27 +46,34 @@ export async function createWorld(canvas, townData, progress) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(48, 1, 0.5, 6300)
   const geography = Promise.all([townData, binary('height'), binary('trees'), binary('stonemason')])
-  // TextureLoader returns the texture immediately. Terrain shaders can compile
-  // against those handles while the browser is still downloading the pixels.
-  const manager = new T.LoadingManager()
-  const images = new Promise(resolve => { manager.onLoad = resolve })
+  // Start downloads in dependency order. Building projections and canvas
+  // paint need source pixels. Ground and product maps only need handles
+  // until the first frame, so keep loading those while building the town.
   let failedImage
-  manager.onError = url => { failedImage = url }
-  const loader = new T.TextureLoader(manager)
+  function batch() {
+    const manager = new T.LoadingManager()
+    const ready = new Promise(resolve => { manager.onLoad = resolve })
+    manager.onError = url => { failedImage = url }
+    return { loader: new T.TextureLoader(manager), ready }
+  }
+  const townImages = batch(), landscape = batch()
   const assets = {}
-  for (const name of textures) {
+  function texture(name, loader) {
     const tex = loader.load(asset(texturePath(name)))
     tex.wrapS = tex.wrapT = T.RepeatWrapping
     tex.anisotropy = 4
     assets[name] = tex
   }
+  for (const name of ['town', 'station', 'school', 'train']) assets[name] = townImages.loader.load(photoURL(name))
+  for (const name of townTextures) texture(name, townImages.loader)
+  const { loader } = landscape
+  for (const name of landscapeTextures) texture(name, loader)
   const grass = loader.load(asset(texturePath('ground')))
   const coast = loader.load(asset('geo/shore.png'))
   const cover = loader.load(asset('geo/cover.png'))
   assets.haul = loader.load(asset('geo/haul.png'))
   assets.geology = loader.load(asset('geo/geology.png'))
   for (const name of ['lemonade', 'korochki']) assets[name] = loader.load(asset('textures/' + name + '.jpg'))
-  for (const name of ['town', 'station', 'school', 'train']) assets[name] = loader.load(photoURL(name))
   const [data, elevation, trees, stonemason] = await geography
   assets.stonemason = stonemason
   await progress('terrain')
@@ -112,19 +120,17 @@ export async function createWorld(canvas, townData, progress) {
   const levels = waterLevels(data.lakes)
   const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight)
   const materials = outdoorMaterials(climate)
+  const output = sceneOutput(renderer)
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile')
   // Start the two expensive terrain programs while the CPU builds the town.
   // All ground tiles share this material, including the seasonal uniforms.
   if (parallel) {
     materials.prepare(tile.material)
-    renderer.setRenderTarget(lake.target)
-    renderer.compile(tile, camera, scene)
-    renderer.setRenderTarget(null)
+    output.prepare(tile.material)
     renderer.compile(tile, camera, scene)
     gl.flush()
   }
-  // The town reads image pixels for building facades, tree crowns and rocky ground.
-  await images
+  await townImages.ready
   if (failedImage) throw new Error('Failed to load ' + failedImage)
   await progress('town')
   const works = approaches(data, H),
@@ -151,6 +157,8 @@ export async function createWorld(canvas, townData, progress) {
   const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks)
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small)
   const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small)
+  await landscape.ready
+  if (failedImage) throw new Error('Failed to load ' + failedImage)
   const surface = document.createElement('canvas')
   surface.width = surface.height = 1401
   const ctx = surface.getContext('2d')
@@ -201,6 +209,7 @@ export async function createWorld(canvas, townData, progress) {
   const showSnow = snowView(scene, camera, roads, reduced)
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small)
+  output.attach(scene)
   let lastLight
   const view = new T.Vector3(),
     projected = new T.Vector3()
@@ -333,15 +342,9 @@ export async function createWorld(canvas, townData, progress) {
     lake.refresh()
   }
   resize()
-  // Queue both output colour spaces before the first render. Otherwise
-  // WebGL synchronously waits for each shader in turn, including reflections.
+  // Queue the shared programs before the first frame.
   await progress('lights')
-  if (parallel) {
-    renderer.setRenderTarget(lake.target)
-    const reflections = renderer.compileAsync(scene, camera)
-    renderer.setRenderTarget(null)
-    await Promise.all([reflections, renderer.compileAsync(scene, camera)])
-  }
+  if (parallel) await renderer.compileAsync(scene, camera)
   return {
     cats,
     ship,

@@ -30,7 +30,8 @@ import { parish } from './church.js'
 import { churchFloor } from './churchPlan.js'
 import { highTrack } from './eastRidge.js'
 import * as T from 'three'
-import { cellKey } from './spatialBatches.js'
+import { indexedNormals } from './meshNormals.js'
+import { propCells, edgeDetail } from './spatialBatches.js'
 import { laneWorks, onLane } from './lane.js'
 import { hillFixtures } from './lookout.js'
 import { shopId, courtFloor, shopLocal } from './shopPlan.js'
@@ -160,7 +161,10 @@ class Batch {
   face(pts, colour, uv, indices = [0, 1, 2, 0, 2, 3]) {
     this.roof?.face(pts, indices)
     const start = this.vertices.length / 3
-    for (let p of pts) this.vertices.push(...p)
+    for (const p of pts) {
+      if (p.isVector3) this.vertices.push(p.x, p.y, p.z)
+      else this.vertices.push(p[0], p[1], p[2])
+    }
     const col = new T.Color(colour)
     for (let i = 0; i < pts.length; i++) this.colours.push(col.r, col.g, col.b)
     if (uv) this.uv.push(...uv)
@@ -176,7 +180,7 @@ class Batch {
       if (v.length) geo.setAttribute(k, new T.Float32BufferAttribute(v, s))
     }
     geo.setIndex(this.index)
-    geo.computeVertexNormals()
+    indexedNormals(geo)
     this.vertices = []
     this.colours = []
     this.uv = []
@@ -231,22 +235,23 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   function instances(geo, collection, cast = true) {
     const material = new T.MeshLambertMaterial()
     material.userData.streetObjects = true
-    // Keep linked objects together locally. One town-wide bounding sphere
-    // submitted every railing, pole and wall to every camera and shadow pass.
-    const cells = new Map()
-    for (const part of collection) {
-      const e = part[0].elements
-      const key = cellKey(e[12], e[14], 320)
-      if (!cells.has(key)) cells.set(key, [])
-      cells.get(key).push(part)
-    }
     const tint = new T.Color()
-    for (const list of cells.values()) {
+    // The first geometry group contains just the side wall of the cylinder.
+    const sides = geo.type === 'CylinderGeometry' && new T.Uint16BufferAttribute(
+      geo.index.array.subarray(0, geo.groups[0].count), 1,
+    )
+    for (const list of propCells(collection)) {
+      let radius = 0
       const mesh = new T.InstancedMesh(geo, material, list.length)
       for (let i = 0; i < list.length; i++) {
         mesh.setMatrixAt(i, list[i][0])
         mesh.setColorAt(i, tint.set(list[i][1]))
+        if (sides) {
+          const e = list[i][0].elements
+          radius = Math.max(radius, e[0] ** 2 + e[1] ** 2 + e[2] ** 2)
+        }
       }
+      if (sides) edgeDetail(mesh, sides, Math.max(95, Math.sqrt(radius) * 1200))
       mesh.castShadow = cast
       mesh.receiveShadow = true
       scene.add(mesh)

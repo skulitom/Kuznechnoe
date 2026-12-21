@@ -1,11 +1,15 @@
 // Keep original artwork in public/ for the editing tools. Only the built
 // scene uses WebP. The product photos and data masks stay in their native formats.
-export const textures = [
-  'grass_ground', 'gravel_road', 'asphalt_02', 'rocky_gravel', 'aerial_sand',
-  'forrest_ground_01', 'concrete_wall_004', 'spruces', 'foliage',
-  'rock_pitted_mossy', 'rock_pitted_mossy_n', 'lichen_rock', 'concrete_moss',
+// Projections read image dimensions and canvas painters sample these pixels
+// while the town is being built. Other textures can arrive later.
+export const townTextures = [
+  'concrete_wall_004', 'foliage', 'concrete_moss',
   'brickwork', 'courtwork', 'eastwork', 'terraces', 'schoolwork', 'endwall',
   'pioner10', 'pioner12', 'pioner14', 'pioner13', 'pioner3',
+]
+export const landscapeTextures = [
+  'grass_ground', 'gravel_road', 'asphalt_02', 'rocky_gravel', 'aerial_sand',
+  'forrest_ground_01', 'spruces', 'rock_pitted_mossy', 'rock_pitted_mossy_n', 'lichen_rock',
 ]
 
 export function texturePath(name, packed = import.meta.env?.PROD) {

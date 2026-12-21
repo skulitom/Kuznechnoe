@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { indexedNormals } from './meshNormals.js'
 
 // Map a point on a wall to the original photograph. Four measured corners
 // (top left, top right, bottom right, bottom left) determine the homography.
@@ -65,7 +66,7 @@ export function panels(scene, texture) {
       geo.setAttribute('room', new T.BufferAttribute(room, 3))
     }
     geo.setIndex(index)
-    geo.computeVertexNormals()
+    indexedNormals(geo)
     texture.colorSpace = T.SRGBColorSpace
     texture.anisotropy = 8
     const mesh = new T.Mesh(

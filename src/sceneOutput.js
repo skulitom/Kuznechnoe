@@ -1,0 +1,44 @@
+import * as T from 'three'
+
+// Three normally compiles a second program for each material when rendering
+// the same landscape into the linear lake reflection. Keep both passes linear
+// and apply the usual sRGB transfer only on the way to the display.
+export function sceneOutput(renderer) {
+  renderer.outputColorSpace = T.LinearSRGBColorSpace
+  const screen = { value: true }
+  const prepared = new WeakSet()
+  function prepare(material) {
+    if (!material || prepared.has(material)) return
+    prepared.add(material)
+    const before = material.onBeforeCompile
+    const key = material.customProgramCacheKey()
+    material.customProgramCacheKey = () => key + '-scene-output'
+    material.onBeforeCompile = function (shader, renderer) {
+      before.call(this, shader, renderer)
+      shader.uniforms.toScreen = screen
+      shader.fragmentShader = 'uniform bool toScreen;\n' + shader.fragmentShader.replace(
+        '#include <colorspace_fragment>',
+        'if (toScreen) gl_FragColor = sRGBTransferOETF(gl_FragColor);',
+      )
+    }
+  }
+  function added(event) {
+    event.child.traverse(visit)
+  }
+  function visit(object) {
+    if (Array.isArray(object.material)) object.material.forEach(prepare)
+    else prepare(object.material)
+    // Visitors, hands and nearby interior details can be attached after load.
+    if (object.isScene || object.isGroup || object.isCamera || object.children.length) {
+      object.addEventListener('childadded', added)
+    }
+  }
+  return {
+    prepare,
+    attach(scene) {
+      scene.traverse(visit)
+      scene.onBeforeRender = (renderer) => { screen.value = !renderer.getRenderTarget() }
+      scene.onAfterRender = () => { screen.value = true }
+    },
+  }
+}

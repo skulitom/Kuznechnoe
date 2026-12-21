@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { edgeDetail } from './spatialBatches.js'
 
 // Local +X runs along the eave, +Z down the slope. A sheet contains
 // six waves. Share the curved silhouette and the thin exposed cut edges.
@@ -22,6 +23,7 @@ export function fibreCementSheet() {
     const n = i * 2
     if (i) indices.push(n - 2, n - 1, n, n, n - 1, n + 1)
   }
+  const surfaceCount = indices.length
   for (const z of [0, 1]) {
     const start = positions.length / 3
     for (let i = 0; i <= steps; i++) {
@@ -38,6 +40,7 @@ export function fibreCementSheet() {
   }
   const geometry = new T.BufferGeometry()
   geometry.setIndex(indices)
+  geometry.userData.surfaceCount = surfaceCount
   geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
@@ -71,6 +74,7 @@ export function yardRoofs() {
   }
   function finish(scene, assets, season) {
     const geometry = fibreCementSheet()
+    const surface = new T.Uint16BufferAttribute(geometry.index.array.subarray(0, geometry.userData.surfaceCount), 1)
     const material = new T.MeshLambertMaterial({ map: assets.concrete_wall_004, side: T.DoubleSide })
     material.onBeforeCompile = (shader) => {
       shader.uniforms.season = season
@@ -118,6 +122,7 @@ export function yardRoofs() {
         mesh.setMatrixAt(i, matrix)
         mesh.setColorAt(i, color)
       }
+      edgeDetail(mesh, surface, 36)
       mesh.castShadow = true
       mesh.receiveShadow = true
       scene.add(mesh)

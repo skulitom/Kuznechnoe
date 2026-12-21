@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { indexedNormals } from './meshNormals.js'
 import { atSpillway, culvertInlet, lakeEdge, ratnoyeEdge } from './shoreline.js'
 import { vergeCells, vergeRise, vergeSubdivisions } from './okunovkaVerge.js'
 import {
@@ -255,6 +256,7 @@ export function channels(data, H, roads) {
       wet = new Float32Array(count)
     positions.set(g.attributes.position.array)
     uv.set(g.attributes.uv.array)
+    const streamStart = idx.length
     let k = 10201
     for (const [cx, cz] of patch) {
       const n = resolution(cx, cz)
@@ -278,10 +280,8 @@ export function channels(data, H, roads) {
     g.setAttribute('position', new T.BufferAttribute(positions, 3))
     g.setAttribute('uv', new T.BufferAttribute(uv, 2))
     g.setAttribute('wet', new T.BufferAttribute(wet, 1))
-    g.deleteAttribute('normal')
     g.setIndex(idx)
-    g.computeVertexNormals()
-    g.attributes.normal.array.set(normal)
+    indexedNormals(g, normal, streamStart)
     return g.index
   }
   const dry = new T.BufferAttribute(new Float32Array(10201), 1)

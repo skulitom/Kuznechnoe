@@ -1,6 +1,7 @@
 import { onPioneerPaving, hallMeadow } from './pioneerGreen.js'
 import { inCourt } from './fountainPlan.js'
 import { byYard } from './novYards.js'
+import { waterVisibility } from './waterVisibility.js'
 import { snowPrints, winterSand, winterIce } from './lakeWinter.js'
 import { shoreOpening, beachClearing, shoreSurface, sandTrack } from './shoreAccess.js'
 import { meadowDistance, pathDistance, stripDistance } from './ridgeClearings.js'
@@ -52,9 +53,10 @@ export function sampler(d) {
   return (x, z) => {
     let u = clamp((x + 2800) / step, 0, n - 1.00001),
       v = clamp((z + 2800) / step, 0, n - 1.00001)
-    const i = (v | 0) * n + (u | 0)
-    u %= 1
-    v %= 1
+    const col = u | 0, row = v | 0
+    const i = row * n + col
+    u -= col
+    v -= row
     // The same diagonal as PlaneGeometry, including at rail and path vertices.
     return (
       (u + v <= 1
@@ -516,6 +518,8 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
     `,
       )
   }
+  // Most tiles have no infill. Share their zero mask on the CPU and GPU.
+  const blank = new T.BufferAttribute(new Uint8Array(4 * (n + 1) ** 2), 4, true)
   let firstTile
   for (let row = 0; row < 14; row++)
     for (let col = 0; col < 14; col++) {
@@ -552,9 +556,12 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       const grid = g.attributes.position
       // Four local masks in the same four bytes as a single float. Interpolate
       // on the ground mesh so the trails follow the slope without decals.
-      const fill = new Uint8Array(grid.count * 4)
-      const pack = (t) => Math.round(255 * clamp(t, 0, 1))
-      if ((col === 10 || col === 11) && row >= 6 && row <= 8) {
+      const mapped = (col === 10 || col === 11) && row >= 6 && row <= 8
+      const mask = !mapped && grid.count === blank.count ? blank :
+        new T.BufferAttribute(new Uint8Array(grid.count * 4), 4, true)
+      if (mapped) {
+        const fill = mask.array
+        const pack = (t) => Math.round(255 * clamp(t, 0, 1))
         for (let k = 0; k < grid.count; k++) {
           const x = grid.getX(k),
             z = grid.getZ(k)
@@ -564,7 +571,7 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
           fill[4 * k + 3] = pack(1 - pathDistance(x, z) / 6)
         }
       }
-      g.setAttribute('fillDepth', new T.BufferAttribute(fill, 4, true))
+      g.setAttribute('fillDepth', mask)
       g.setIndex(near)
       g.computeBoundingSphere()
       const m = new T.Mesh(g, mat)
@@ -817,15 +824,18 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   u.season = season
   const creek = runningWater(scene, streams, u, mainLevel, noise, overcast)
   lake.frustumCulled = false
+  // Draw after buildings, terrain and trees so hidden water fails the depth test.
+  lake.renderOrder = 90
+  const visibility = waterVisibility()
+  lake.onAfterRender = renderer => visibility.end(renderer.getContext())
   scene.add(lake)
   // Reuse the reflected landscape while only the ripples are animating.
   const before = lake.onBeforeRender
   const last = new T.Matrix4()
   let lastFov = 0, playerLevel = null
   lake.onBeforeRender = function (renderer, scene, camera) {
+    const gl = renderer.getContext()
     if (!last.equals(camera.matrixWorld) || lastFov !== camera.fov) {
-      last.copy(camera.matrixWorld)
-      lastFov = camera.fov
       // Only one reflection pass. Use the nearest featured lake's plane.
       const { x, z } = camera.position
       const nearGardens = Math.hypot(x - 1990, z - 185) < 157
@@ -833,6 +843,12 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
         playerLevel ??
         (nearGardens ? gardenLevel : null) ??
         (Math.hypot(x - 1540, z + 630) < 337 ? bogLevel : creek.level(camera))
+      if (lastFov && !visibility.needsMirror(gl, camera, level != null)) {
+        visibility.begin(gl)
+        return
+      }
+      last.copy(camera.matrixWorld)
+      lastFov = camera.fov
       const dy =
         level !== null
           ? level - mainLevel
@@ -859,6 +875,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       }
       if (dy) u.textureMatrix.value.multiply(new T.Matrix4().makeTranslation(0, 0, -dy))
     }
+    visibility.begin(gl)
   }
   return {
     target: lake.getRenderTarget(),

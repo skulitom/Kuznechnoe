@@ -88,7 +88,7 @@ The original project code is available under the [MIT License](LICENSE). Third-p
 
 For a manual static build, run `npm run build`. The output uses relative URLs for project subpaths. Serve `dist/` over HTTP. The site requires no API keys, database, or live tile server.
 
-The build converts selected scene textures to WebP at their original dimensions and verifies that the compressed elevation and tree data decode byte for byte. The development server uses the originals. To compare loading times, serve the built site with `npm run preview` and use the same browser, network speed, cache settings and camera position for each run.
+The build converts selected scene textures to WebP at their original dimensions and verifies that the compressed elevation and tree data decode byte for byte. Pages uses 320-pixel previews in the places strip and keeps the original photographs for the gallery. The standalone editions use the embedded photos. The development server uses the originals. To compare loading times, serve the built site with `npm run preview` and use the same browser, network speed, cache settings and camera position for each run. Measure until the loading screen disappears. Check walking performance both in town and facing open water, where the renderer draws the reflected landscape.
 
 ## Map data and assets
 

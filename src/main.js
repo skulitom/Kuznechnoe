@@ -3,7 +3,7 @@ import './style.css'
 import { badges, pocket } from './pocket.js'
 import { makePhone } from './phone.js'
 import { together } from './together.js'
-import { asset, binary, photoURL } from './assets.js'
+import { asset, binary, photoURL, previewURL } from './assets.js'
 import {
   createElement,
   Box,
@@ -1200,7 +1200,7 @@ function dock() {
           places
             .map(
               (p, i) =>
-                `<button class="tile" data-i="${i}" aria-label="${tr('Открыть', 'Visit')} ${nameOf(p)}"><img loading="lazy" decoding="async" alt="" src="${photoURL(p.photos[0])}"><b>${labelOf(p)}</b></button>`,
+                `<button class="tile" data-i="${i}" aria-label="${tr('Открыть', 'Visit')} ${nameOf(p)}"><img loading="lazy" decoding="async" alt="" src="${previewURL(p.photos[0])}"><b>${labelOf(p)}</b></button>`,
             )
             .join('') +
           '</div>' +
@@ -1845,15 +1845,6 @@ function navigate() {
 }
 
 function loadingStage(stage) {
-  // Fetch the first strip during shader compilation only on the home view.
-  if (stage === 'lights' && !location.hash) {
-    for (const place of places.slice(0, Math.min(9, Math.ceil(innerWidth / 160)))) {
-      const thumbnail = new Image()
-      thumbnail.fetchPriority = 'low'
-      thumbnail.decoding = 'async'
-      thumbnail.src = photoURL(place.photos[0])
-    }
-  }
   $('#loading span').textContent = {
     terrain: tr('Создаём рельеф…', 'Shaping the landscape…'),
     town: tr('Строим посёлок…', 'Building the town…'),

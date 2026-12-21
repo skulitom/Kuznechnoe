@@ -3,6 +3,8 @@ import { channels, restoreGrid } from './sceneAssets.js'
 // A standalone, offline copy can supply object URLs for the same public assets.
 export const asset = (path) => window.bundledAssets?.[path] || './' + path
 export const photoURL = (id) => asset('photos/' + id + '.jpg')
+export const previewURL = (id) =>
+  import.meta.env?.PROD && !window.bundledAssets ? asset('previews/' + id + '.webp') : photoURL(id)
 
 export async function binary(name) {
   const stem = 'geo/' + name

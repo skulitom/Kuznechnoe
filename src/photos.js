@@ -1,4 +1,5 @@
 import { asset, photoURL } from './assets.js'
+import { sceneOutput } from './sceneOutput.js'
 import * as T from 'three'
 import { english, tr } from './language.js'
 import { credit, photos } from './places.js'
@@ -122,6 +123,7 @@ export function sphereViewer(renderer) {
     camera = new T.PerspectiveCamera(74, 1, 0.1, 5)
   const mesh = new T.Mesh(new T.SphereGeometry(2, 96, 64).scale(-1, 1, 1), new T.MeshBasicMaterial())
   scene.add(mesh)
+  sceneOutput(renderer).attach(scene)
   let pending = 0
   async function load(url) {
     const req = ++pending
