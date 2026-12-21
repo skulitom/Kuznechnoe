@@ -4,7 +4,8 @@ import { catPaths } from './catPaths.js'
 import { pathLift } from './footpaths.js'
 import { inShop } from './marketPlan.js'
 import { inSunShop } from './sunPlan.js'
-import { inStairs } from './stairPlan.js'
+import { inStairs, flatRoom, stairPoint, stairBay, halfWidth, rise } from './stairPlan.js'
+import { flatStep, flatDepth } from './flatPlan.js'
 import { inTicketOffice } from './ticketPlan.js'
 
 // Local metres, height above terrain, resting yaw and the surface
@@ -20,6 +21,14 @@ export const cats = [
   ['Sima', 'Симу', 'smoke', 1112.593, -155.017, 0.103, 2.66, 'paving'], // square
 ].map(([name, ru, coat, x, z, lift, yaw, surface]) => ({ name, ru, coat, x, z, lift, yaw, surface }))
 
+// The indoor cat belongs in the album but never joins the street path graph.
+const [bedX, bedZ] = stairPoint(halfWidth + 5.37, -flatDepth - 5.38)
+const houseCat = {
+  name: 'Nyusha', ru: 'Нюшу', coat: 'black', x: bedX, z: bedZ,
+  y: stairBay.sill + flatStep * rise + 0.5, heading: -stairBay.angle - Math.PI / 2,
+  stride: 0, cycle: 0, rise: 0, surface: 'paving',
+}
+export const albumCats = [...cats, houseCat]
 const duration = 3
 const smooth = (v, a, b) => T.MathUtils.smoothstep(v, a, b)
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
@@ -137,12 +146,18 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
     c.y = terrain(c.x, c.z) + c.lift
     return c
   })
+  const nyusha = { ...houseCat, lighting: catLighting() }
+  nyusha.lighting.material.userData.cabin = true
+  nyusha.lighting.material.emissive.setHex(0x110e0c)
+  const all = [...spots, nyusha]
   const point = new T.Vector3()
   let stroke
   function nearby(s, floor) {
     if (s.mode !== 'walk' || s.target) return
     let closest, range = sight
-    for (const c of spots) {
+    const indoors = s.stairStep === flatStep && flatRoom(s.x, s.z) === 'nyusha'
+    for (const c of all) {
+      if (indoors !== (c === nyusha)) continue
       const d = distance(s, c)
       if (d < range) {
         if (floor) {
@@ -159,6 +174,7 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
   function action(s, floor) {
     if (stroke || s.seat || s.jump || s.swimming || s.wading || s.onIce) return
     const c = nearby(s, floor)
+    if (c === nyusha) return c
     if (c && !inShop(s.x, s.z, true) && !inSunShop(s.x, s.z) && !inTicketOffice(s.x, s.z) && !inStairs(s.x, s.z)) return c
   }
   function pet(s, floor) {
@@ -203,8 +219,9 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
   function draw(s, time, camera, view, fov, reduced, aspect) {
     // Only build models in sight. Animate neighbours before a close-up
     // changes the camera, keeping the petted cat in focus throughout.
-    for (const c of spots) {
-      const visible = s.mode === 'walk' && !s.target && distance(s, c) < sight
+    for (const c of all) {
+      const visible = s.mode === 'walk' && !s.target && distance(s, c) < sight &&
+        (c !== nyusha || (s.stairStep === flatStep && !!flatRoom(s.x, s.z)))
       if (c.root) c.root.visible = visible
       if (c.hand) c.hand.visible = false
       if (visible && stroke?.cat !== c) pose(c, s, time, camera, view, fov, reduced, aspect)
@@ -218,7 +235,7 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
     // Sample across the paws so even the church bank changes slope smoothly.
     const { x, z } = c
     up.set(terrain(x - 0.16, z) - terrain(x + 0.16, z), 0.32, terrain(x, z - 0.16) - terrain(x, z + 0.16))
-    c.root.quaternion.setFromUnitVectors(vertical, up.normalize())
+    if (c !== nyusha) c.root.quaternion.setFromUnitVectors(vertical, up.normalize())
     c.lighting.update(c, s)
     c.root.visible = true
     const d = distance(s, c)
@@ -253,7 +270,7 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
     return T.MathUtils.lerp(fov, Math.max(56, portrait), focus)
   }
   return {
-    materials: spots.flatMap(({ lighting }) => [lighting.material, lighting.heart]),
+    materials: all.flatMap(({ lighting }) => [lighting.material, lighting.heart]),
     locations: () => spots.map(({ name, x, z }) => ({ name, x, z })),
     action, step, pet, status, draw,
     get petting() { return !!stroke },

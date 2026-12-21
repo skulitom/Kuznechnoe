@@ -5,6 +5,7 @@ const cream = 0xfff3db, ink = 0x221b24
 // Base, markings and eyes. The mask is painted in model space, so it
 // follows the head when the cat looks up or leans into a stroke.
 const coats = {
+  black: [0x26242e, 0x1b1a21, 0xebc545],
   ginger: [0xf49a41, 0xa13d17, 0x8fb64b],
   smoke: [0x9397a5, 0x464052, 0xb9db76],
   tuxedo: [0x333442, 0x161821, 0xffbd3e],
@@ -116,7 +117,7 @@ export function catLighting() {
 // The stride clock measures distance along the path in 36 cm cycles.
 // Each paw stays planted for 60% of a cycle, then lifts and swings
 // forward. The hind paw follows the print of the forepaw on its side.
-function leg(root, material, shade, side, front) {
+function leg(root, material, shade, side, front, paws) {
   const limb = group(root)
   const offset = (side > 0 ? 0.5 : 0) + (front ? 0.18 : 0)
   function segment(color, radius, depth) {
@@ -133,12 +134,12 @@ function leg(root, material, shade, side, front) {
     }
   }
   const upper = segment(shade, front ? 0.036 : 0.059, front ? 0.043 : 0.077)
-  const shin = segment(front ? cream : shade, 0.029, 0.031)
-  const heel = front ? null : segment(cream, 0.023, 0.024)
+  const shin = segment(front ? paws : shade, 0.029, 0.031)
+  const heel = front ? null : segment(paws, 0.023, 0.024)
   const toes = sculpt(limb, material)
-  toes.oval(cream, 0, 0.028, 0, 0.036, 0.028, 0.047)
+  toes.oval(paws, 0, 0.028, 0, 0.036, 0.028, 0.047)
   for (let j = -1; j <= 1; j++)
-    toes.oval(cream, j * 0.017, 0.019, 0.03 - j * j * 0.006, 0.016, 0.019, 0.021)
+    toes.oval(paws, j * 0.017, 0.019, 0.03 - j * j * 0.006, 0.016, 0.019, 0.021)
   const paw = toes.finish()
   return (rise, stride, cycle, bob) => {
     const t = (cycle + offset) % 1
@@ -165,12 +166,12 @@ function leg(root, material, shade, side, front) {
 
 // Bend the same rings from a seated curl around the paws to an upright
 // tail with a hooked tip. Integrating the tangent keeps its length fixed.
-function ringedTail(root, material, fur, dark) {
+function ringedTail(root, material, fur, dark, tipColor) {
   const rings = 32, sides = 10
   const geometry = new T.CylinderGeometry(1, 1, 1, sides, rings, true)
   const tail = sculpt(root, material)
   const band = 3 * (sides + 1)
-  tail.add(geometry, (x, y, z, i) => i < band ? cream : Math.floor(i / band) % 2 ? dark : fur)
+  tail.add(geometry, (x, y, z, i) => i < band ? tipColor : Math.floor(i / band) % 2 ? dark : fur)
   const plume = tail.finish().geometry
   const { position, normal } = plume.attributes
   const circle = Array.from({ length: sides + 1 }, (_, j) => {
@@ -178,7 +179,7 @@ function ringedTail(root, material, fur, dark) {
     return [Math.sin(a), Math.cos(a)]
   })
   const cap = sculpt(root, material)
-  cap.oval(cream, 0, 0, 0, 0.025, 0.025, 0.025)
+  cap.oval(tipColor, 0, 0, 0, 0.025, 0.025, 0.025)
   const tip = cap.finish()
   plume.boundingSphere = new T.Sphere(new T.Vector3(0, 0.29, -0.13), 0.74)
   return (rise, time, rub, bob) => {
@@ -229,19 +230,21 @@ export function catModel(root, coat, material) {
   const chest = group(root)
   const bib = sculpt(chest, material)
   bib.oval(shade, 0, 0, 0, 0.099, 0.145, 0.109, 0, 40)
-  bib.oval(cream, 0, 0.012, 0.054, 0.076, 0.106, 0.066)
+  if (coat !== 'black') bib.oval(cream, 0, 0.012, 0.054, 0.076, 0.106, 0.066)
   bib.finish()
+  const paws = coat === 'black' ? fur : cream
   const legs = []
   for (const side of [-1, 1]) {
-    legs.push(leg(root, material, shade, side, true), leg(root, material, shade, side, false))
+    legs.push(leg(root, material, shade, side, true, paws), leg(root, material, shade, side, false, paws))
   }
-  const tail = ringedTail(root, material, fur, dark)
+  const tail = ringedTail(root, material, fur, dark, paws)
 
   const neck = group(root, 0, 0.371, 0.064)
   neck.rotation.order = 'YXZ'
   const head = sculpt(neck, material)
   const face = (x, y, z) => {
     const a = Math.abs(x)
+    if (coat === 'black') return fur
     if (y < -0.042 || (z > 0.046 && a < 0.011 - 0.46 * y)) return cream
     if (!tabby) return coat === 'calico' ? (x > 0 ? dark : 0xe48334) : fur
     if (y > 0.029 && a < 0.066 && Math.sin(235 * (a - 0.3 * y)) > 0.3) return dark
@@ -270,7 +273,7 @@ export function catModel(root, coat, material) {
     gaze.oval(glint, x - 0.004, 0.007, 0.107, 0.0042, 0.0042, 0.002)
     gaze.oval(cream, x + 0.005, -0.005, 0.107, 0.0018, 0.0018, 0.001)
     lids.line(ink, 0.0025, [x - 0.018, 0.006, 0.098], [x, 0.014, 0.099], [x + 0.018, 0.006, 0.098])
-    head.oval(cream, s * 0.019, -0.025, 0.097, 0.032, 0.023, 0.022)
+    head.oval(coat === 'black' ? 0x373440 : cream, s * 0.019, -0.025, 0.097, 0.032, 0.023, 0.022)
     head.line(0x4c3031, 0.0016, [0, -0.023, 0.118], [s * 0.012, -0.033, 0.118], [s * 0.024, -0.03, 0.118])
     for (let i = -1; i <= 1; i++) {
       head.oval(0x65483b, s * (0.031 + i * 0.004), -0.023 + i * 0.006, 0.117, 0.0015, 0.0015, 0.0015)

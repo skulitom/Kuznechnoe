@@ -1,4 +1,4 @@
-import { cats } from './cats.js'
+import { cats, albumCats } from './cats.js'
 import { secrets } from './secrets.js'
 
 // Match the existing stable English IDs. The names used by the petting prompt
@@ -11,6 +11,7 @@ export const album = {
   Barsik: ['Барсик', 'У «Пятёрочки»', 'By Pyaterochka'],
   Persik: ['Персик', 'У перехода на Юбилейной', 'Yubileynaya crossing'],
   Sonya: ['Соня', 'У храма', 'By the church'],
+  Nyusha: ['Нюша', 'В квартире на втором этаже', 'In the second-floor flat'],
   Sima: ['Сима', 'На площади у бюста', 'Square by the bust'],
 }
 
@@ -30,11 +31,11 @@ export const badges = {
   train: ['Все по местам', 'All aboard', 'Войдите в электричку', 'Board the commuter train'],
   swim: ['Заплыв', 'Making waves', 'Поплавайте в озере', 'Swim in the lake'],
   secret: ['Первый контакт', 'First contact', 'Раскройте секрет', 'Discover a secret'],
-  cats: ['Кошачий круг', 'Cat whisperer', 'Найдите всех кошек', 'Meet every cat'],
+  cats: ['Кошачий круг', 'Cat whisperer', 'Найдите всех уличных кошек', 'Meet every outdoor cat'],
 }
 
 const key = 'kuznechnoe.pocket.v1'
-const catIds = cats.map((c) => c.name)
+const catIds = albumCats.map((c) => c.name)
 const secretIds = secrets.map((e) => e.id)
 const known = (values, ids) => new Set(ids.filter((id) => Array.isArray(values) && values.includes(id)))
 
@@ -113,7 +114,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (pet) petted.add(name)
     save()
     if (pet) unlock('pet')
-    if (seen.size === catIds.length) unlock('cats')
+    if (cats.every(c => seen.has(c.name))) unlock('cats')
   }
   function discover(id) {
     if (!secretIds.includes(id) || found.has(id)) return

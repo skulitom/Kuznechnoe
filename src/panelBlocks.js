@@ -7,6 +7,7 @@ export function panelBlocks({
   L,
   doors,
   openBay,
+  rearFlat,
   terrace,
   eaves,
   local,
@@ -241,6 +242,21 @@ export function panelBlocks({
   ]
   function bay(u, w, n) {
     const y = 0.56 + n * pitch
+    // Two bays of the photo skin give way to the recessed windows.
+    if (rearFlat && u < 2 * w && (n === 1 || n === 2)) {
+      if (n === 2) {
+        wall(316, white[0], u, w, 6.97, y + pitch, 0.021, 4, 3, [0.5, 0.52, 0.59, 0.52])
+        box(u + w / 2, 7.45, 0.056, w * 0.619, 0.068, 0.151, 0xbfc1bf)
+      } else {
+        // Only the tiled panel below the sill survives from this storey.
+        const apron = [[1058, 257], [1081, 251], [1081, 353], [1058, 359]]
+        for (let i = 0; i < 5; i++)
+          wall(316, apron, u + i * w / 5, w / 5, y, 5.45, 0.021, 1, 3)
+        box(u + w / 2, 5.427, 0.065, w * 0.85, 0.076, 0.174, 0xbfc1bf)
+        shadow(u + w / 2, 5.377, w * 0.85, 0.31)
+      }
+      return
+    }
     const cell = n % 2
     const k = nov ? 316 : forward && L > 43 ? 306 : 307
     wall(k, (nov ? white : k === 307 ? tealPanels : grey)[cell], u, w, y, y + pitch, 0.021, 4, 3,

@@ -21,7 +21,7 @@ import {
   Wallpaper,
   Sparkles,
 } from 'lucide'
-import { cats } from './cats.js'
+import { albumCats as cats } from './cats.js'
 import { album, badges, themes } from './pocket.js'
 import { secrets } from './secrets.js'
 import { tr, english } from './language.js'

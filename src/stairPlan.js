@@ -1,4 +1,5 @@
 import { swingDoor } from './swingDoor.js'
+import { flatStep, flatDepth, flatEntry, flatHeight, flatBlocked, roomAt, underLintel } from './flatPlan.js'
 
 // Last projecting bay at 4 Novostroyek, centred on outline vertex 34.
 // u runs right, w out into the yard. The first flight is on the right.
@@ -22,19 +23,34 @@ export function stairPoint(u, w) {
 export function stairLocal(x, z) {
   const dx = x - stairBay.x,
     dz = z - stairBay.z
-  if (Math.abs(dx) < 8 && Math.abs(dz) < 6) return [dx * c + dz * sn, dz * c - dx * sn]
+  if (Math.abs(dx) < 16 && Math.abs(dz) < 14) return [dx * c + dz * sn, dz * c - dx * sn]
 }
 export function inStairs(x, z) {
   const p = stairLocal(x, z)
-  return !!p && Math.abs(p[0]) < halfWidth && p[1] <= 0 && p[1] > -back
+  if (!p) return false
+  const [u, w] = p
+  return u >= halfWidth ? !!roomAt(u - halfWidth, -w - flatDepth) :
+    u > -halfWidth && w <= 0 && w > -back
 }
 export const stairDoor = swingDoor(stairEntry, stairLocal, stairBay.angle, 'stair', (s) => !s.stairStep)
+
+export function flatRoom(x, z) {
+  const p = stairLocal(x, z)
+  return p && roomAt(p[0] - halfWidth, -p[1] - flatDepth)
+}
+function doorCoords(x, z) {
+  const p = stairLocal(x, z)
+  if (p) return [p[1] + flatDepth, halfWidth - p[0]]
+}
+export const apartmentDoor = swingDoor(flatEntry, doorCoords, stairBay.angle + Math.PI / 2, 'apartment',
+  s => s.stairStep === flatStep && Math.abs(doorCoords(s.x, s.z)?.[0]) < 0.76)
 
 // Both ends of each flight meet a level landing. Of the vertically stacked
 // treads at this point, stay on the one nearest the last supported step.
 export function stairStep(x, z, previous = 0) {
   if (!inStairs(x, z)) return 0
   const [u, w] = stairLocal(x, z)
+  if (u >= halfWidth) return flatStep
   const i = Math.max(0, Math.min(8, Math.ceil((-w - front) / run)))
   const offset = i === 0 || u > 0 ? i : 16 - i
   const storey = Math.max(
@@ -61,13 +77,25 @@ export function stairCeiling(x, z, step) {
     return stairBay.sill + stairEntry.height
   if (w > 0 && w < 1.68 && Math.abs(u) < 1.89) return stairBay.sill + 2.45
   if (!inStairs(x, z)) return Infinity
+  if (step === flatStep && u > halfWidth - 0.32) {
+    const h = underLintel(u - halfWidth, -w - flatDepth) ? flatEntry.height : flatHeight
+    return stairBay.sill + flatStep * rise + h
+  }
   return stairBay.sill + Math.min(15.28, stairStep(x, z, step) * rise + pitch - 0.37)
 }
 export function stairBlocked(x, z, s, step = s.stairStep || 0) {
   const p = stairLocal(x, z)
   if (!p) return false
   const [u, w] = p
+  if (u >= halfWidth && roomAt(u - halfWidth, -w - flatDepth)) {
+    return step !== flatStep || flatBlocked(u - halfWidth, -w - flatDepth) ||
+      apartmentDoor.blocked(w + flatDepth, halfWidth - u, s)
+  }
   if (w > 1.6 || w < -back || Math.abs(u) > 1.8) return false
+  if (step === flatStep && u < halfWidth) {
+    if (apartmentDoor.blocked(w + flatDepth, halfWidth - u, s)) return true
+    if (u > 0 && Math.abs(w + flatDepth) < flatEntry.width / 2 - 0.28) return false
+  }
   if (!step && stairDoor.blocked(u, w, s)) return true
   if (w > 0.42) return false
   if (w > -0.45 && (step || Math.abs(u - stairEntry.x) > stairEntry.width / 2 - 0.26)) return true

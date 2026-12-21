@@ -2163,7 +2163,11 @@ import {
   inTicketOffice, chairs as waitingChairs, hallLevel,
 } from '../src/ticketPlan.js'
 
-import { stairBay, stairDoor, stairEntry, stairLocal, stairPoint, inStairs, rise as stairRise } from '../src/stairPlan.js'
+import {
+  stairBay, stairDoor, stairEntry, stairLocal, stairPoint, inStairs, rise as stairRise,
+  apartmentDoor, flatRoom, halfWidth, stairCeiling,
+} from '../src/stairPlan.js'
+import { flatStep, flatDepth } from '../src/flatPlan.js'
 
 function stairVisit() {
   const [x, z] = stairPoint(stairEntry.x, 3)
@@ -2238,6 +2242,93 @@ test('nine flights reach floor five and return over the same treads without jump
   }
   assert.ok(move(0, 1, 1.6)[1] > 2)
   assert.equal(s.stairStep, 0)
+})
+
+test('only the right door on landing two opens, and its threshold is safe from either side', () => {
+  const { p, s, move } = stairVisit()
+  const [x, z] = stairPoint(0, -flatDepth)
+  Object.assign(s, { x, z, yaw: -stairBay.angle - Math.PI / 2 })
+  for (const n of [8, 40, 56, 72]) {
+    s.stairStep = n
+    assert.equal(apartmentDoor.action(s), undefined)
+    assert.ok(p.start(...stairPoint(halfWidth + 1.3, -flatDepth), 0, false, false, n).error)
+  }
+  s.stairStep = flatStep
+  assert.ok(move(0, -1, 0.85)[0] < halfWidth - 0.29)
+  const heading = s.yaw
+  assert.ok(apartmentDoor.use(s))
+  assert.equal(s.yaw, heading)
+  apartmentDoor.advance(s, 1, true)
+  assert.ok(move(0, -1, 0.31)[0] > halfWidth)
+  s.yaw += Math.PI
+  assert.equal(apartmentDoor.action(s), undefined)
+  assert.ok(move(0, 1, 0.57)[0] > halfWidth + 1.4)
+  assert.ok(apartmentDoor.use(s))
+  apartmentDoor.advance(s, 1, false)
+  assert.ok(move(0, -1, 0.77)[0] > halfWidth + 0.29)
+  assert.ok(apartmentDoor.use(s))
+  assert.ok(s.apartmentOut)
+  apartmentDoor.advance(s, 1, false)
+  assert.ok(move(0, -1, 0.54)[0] < halfWidth - 0.35)
+})
+
+test('walk the furnished second-floor flat, visit Nyusha and return to the stairs in both seasons', () => {
+  for (const season of [1, 3]) {
+    const { p, s } = stairVisit()
+    const [x, z] = stairPoint(0, -flatDepth)
+    Object.assign(s, { x, z, season, stairStep: flatStep, yaw: -stairBay.angle - Math.PI / 2 })
+    assert.equal(apartmentDoor.action(s), 'open')
+    apartmentDoor.use(s)
+    apartmentDoor.advance(s, 1, false)
+    s.yaw = -stairBay.angle
+    const height = stairBay.sill + flatStep * stairRise
+    function walkTo(u, d, room) {
+      for (let i = 0; i < 240; i++) {
+        const [a, b] = stairLocal(s.x, s.z)
+        const du = u + halfWidth - a, dw = -flatDepth - d - b
+        if (Math.abs(du) < 0.035 && Math.abs(dw) < 0.035) {
+          p.stop()
+          assert.equal(flatRoom(s.x, s.z), room)
+          assert.equal(s.stairStep, flatStep)
+          assert.ok(Math.abs(p.surface(s.x, s.z) - height) < 0.001)
+          return
+        }
+        const horizontal = Math.abs(du) >= 0.035
+        p.step(0.012, horizontal ? Math.sign(du) : 0, horizontal ? 0 : Math.sign(dw), false)
+      }
+      assert.fail(JSON.stringify({ goal: [u, d, room], at: stairLocal(s.x, s.z) }))
+    }
+    walkTo(1.34, 0, 'hall')
+    walkTo(1.34, 0.86, 'living')
+    assert.ok(Math.abs(stairCeiling(s.x, s.z, s.stairStep) - height - 2.1) < 0.001)
+    walkTo(1.34, 4.65, 'living')
+    walkTo(1.84, 5.35, 'living')
+    walkTo(4.37, 5.35, 'nyusha')
+    const pets = neighbourhoodCats(new THREE.Scene(), H)
+    s.yaw -= Math.PI / 2
+    assert.equal(pets.action(s, p.surface)?.name, 'Nyusha')
+    assert.ok(pets.pet(s, p.surface))
+    s.yaw = -stairBay.angle
+    walkTo(4.37, 7.41, 'balcony')
+    assert.ok(p.start(...stairPoint(halfWidth + 4.37, -flatDepth - 8.05), 0, false, false, flatStep).error)
+    walkTo(4.37, 5.35, 'nyusha')
+    walkTo(1.84, 4.65, 'living')
+    walkTo(1.34, 0, 'hall')
+    walkTo(4.27, 2.76, 'cactus')
+    walkTo(4.27, 0, 'hall')
+    walkTo(4.54, -2.31, 'computer')
+    const friend = p.beside({ ...s, y: height })
+    assert.equal(friend.stairStep, flatStep)
+    walkTo(4.54, 0, 'hall')
+    walkTo(2.635, -1.285, 'passage')
+    walkTo(1.23, -1.285, 'toilet')
+    walkTo(2.635, -2.35, 'passage')
+    walkTo(1.28, -2.35, 'bath')
+    walkTo(2.635, -3.9, 'kitchen')
+    walkTo(1.51, -3.9, 'kitchen')
+    walkTo(2.635, 0, 'hall')
+    walkTo(-1.26, 0, undefined)
+  }
 })
 
 function stationPoint(u, w) {

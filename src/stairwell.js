@@ -1,9 +1,12 @@
 import * as T from 'three'
 import { batch } from './shopBatch.js'
 import { stairPaint } from './stairPaint.js'
+import { apartment } from './apartment.js'
+import { flatStep, flatDepth, flatEntry } from './flatPlan.js'
 import {
   stairBay,
   stairDoor,
+  apartmentDoor,
   stairEntry,
   pitch,
   rise,
@@ -351,7 +354,41 @@ function floorCabinet({ box, cylinder, face }, h, headroom) {
   }
 }
 
-// The half-landings face the courtyard. The apartment doors stay closed.
+const flatLevel = flatStep * rise
+const jambs = [flatDepth - flatEntry.width / 2, flatDepth + flatEntry.width / 2]
+
+function movingDoor(hall, map) {
+  // Turn the threshold frame to face the stairwell. The same transform
+  // maps the moving leaf back onto the collision segment in stairPlan.
+  const frame = group(hall, halfWidth, flatLevel, flatDepth)
+  frame.rotation.y = -Math.PI / 2
+  const { width, height } = flatEntry
+  const { box, finish } = kit(frame, map, true)
+  for (const s of [-1, 1]) {
+    box(s * (width / 2 + 0.03), height / 2, 0.04, 0.072, height, 0.23, 0x594234)
+    box(0, 0.025, -0.38 + 0.15 * s, 0.75, 0.006, 0.015, 0xaf996d)
+  }
+  box(0, height + 0.03, 0.04, width + 0.132, 0.075, 0.23, 0x594234)
+  box(0, 0.014, 0.04, width, 0.026, 0.23, 0xaf8560)
+  box(0, 0.009, -0.38, 0.76, 0.021, 0.41, 0x46574e)
+  box(-0.63, 1.34, -0.021, 0.07, 0.11, 0.035, enamel)
+  box(-0.63, 1.34, -0.047, 0.032, 0.041, 0.02, iron)
+  finish()
+  const hinge = group(frame, width / 2)
+  const leaf = kit(hinge, map, true)
+  leaf.box(-width / 2, height / 2, 0, width - 0.012, height - 0.036, 0.063, 0x47362c)
+  for (const s of [-1, 1]) {
+    leaf.face([1792, 1536, 256, 512], -width / 2, height / 2, 0.034 * s, width - 0.027, height - 0.046, 0, s)
+    leaf.box(-0.875, 0.947, 0.045 * s, 0.056, 0.198, 0.02, 0xad8a55)
+    leaf.box(-0.875, 0.99, 0.073 * s, 0.027, 0.03, 0.062, iron)
+    leaf.box(-0.819, 0.99, 0.102 * s, 0.145, 0.028, 0.03, 0xe1b677)
+    leaf.rod([-0.5, 1.51, 0], [-0.5, 1.51, 0.05 * s], 0.021, 0xc8a05b)
+  }
+  leaf.finish()
+  return hinge
+}
+
+// The half-landings face the courtyard.
 function landing(parts, n) {
   const { box, rod, cylinder, face, top } = parts
   const y = n * pitch
@@ -360,15 +397,27 @@ function landing(parts, n) {
   const slab = (a, b, level) => {
     box(0, level - 0.104, (a + b) / 2, width, 0.202, b - a, 0xa59b90)
     top(paving, 0, level, (a + b) / 2, width, b - a)
-    for (const sign of [-1, 1])
-      box(sign * (halfWidth - 0.018), level + 0.059, (a + b) / 2, 0.032, 0.117, b - a, 0x49453e)
+    for (const sign of [-1, 1]) {
+      const runs = sign === 1 && level === flatLevel ? [[a, jambs[0]], [jambs[1], b]] : [[a, b]]
+      for (const [l, r] of runs)
+        box(sign * (halfWidth - 0.018), level + 0.059, (l + r) / 2, 0.032, 0.117, r - l, 0x49453e)
+    }
   }
   slab(0, front, y)
   slab(rear, back, h)
   for (const sign of [-1, 1]) {
     const x = sign * halfWidth
     face(plaster, x, y + pitch / 2, front / 2, front, pitch, -sign, 0)
-    face(plaster, x, h + pitch / 2, (rear + back) / 2, back - rear, pitch, -sign, 0)
+    if (sign === 1 && n === 1) {
+      const strip = (l, r, low) => {
+        const scale = plaster[2] / (back - rear)
+        face([plaster[0] + (back - r) * scale, plaster[1], (r - l) * scale, plaster[3] * (1 - low / pitch)],
+          x, h + (pitch + low) / 2, (l + r) / 2, r - l, pitch - low, -1, 0)
+      }
+      strip(rear, jambs[0], 0)
+      strip(jambs[0], jambs[1], flatEntry.height)
+      strip(jambs[1], back, 0)
+    } else face(plaster, x, h + pitch / 2, (rear + back) / 2, back - rear, pitch, -sign, 0)
     // The top of the green paint follows the rake of each flight.
     const lo = sign > 0 ? y : h,
       hi = sign > 0 ? h : y + pitch
@@ -393,7 +442,15 @@ function landing(parts, n) {
         sign * Math.atan2(hi - lo, rear - front),
       )
     if (n === 0) {
-      box(sign * (halfWidth + 0.067), 7.22, back / 2, 0.124, 16.58, back, 0x8ca999)
+      const fill = (l, r, bottom, top) =>
+        box(sign * (halfWidth + 0.067), (bottom + top) / 2, (l + r) / 2, 0.124, top - bottom, r - l, 0x8ca999)
+      if (sign === -1) fill(0, back, -1.07, 15.51)
+      else {
+        fill(0, jambs[0], -1.07, 15.51)
+        fill(jambs[1], back, -1.07, 15.51)
+        fill(jambs[0], jambs[1], -1.07, flatLevel)
+        fill(jambs[0], jambs[1], flatLevel + flatEntry.height, 15.51)
+      }
     }
   }
   if (!n) box(0, 7.71, back + 0.067, width, 15.836, 0.127, 0x829d8e)
@@ -402,7 +459,7 @@ function landing(parts, n) {
   const sideDoor = rear + 0.895
   flatDoor(parts, -halfWidth, h, sideDoor, 1, (n + 2) % 3)
   flatDoor(parts, -0.704, h, back, 0, n % 3)
-  flatDoor(parts, halfWidth, h, sideDoor, -1, (n + 1) % 3)
+  if (n !== 1) flatDoor(parts, halfWidth, h, sideDoor, -1, (n + 1) % 3)
   face([n * 128, 1856, 128, 128], 0.054, h + 1.61, back - 0.012, 0.258, 0.258)
   // Keep the fittings under the low ceiling at the top of the building.
   const headroom = Math.min(pitch - 0.205, ceiling - h)
@@ -579,9 +636,19 @@ export function stairwell(scene, surface) {
   for (let n = 0; n < 5; n++) landing(inside, n)
   for (let n = 0; n < flights; n++) flight(inside, n)
   inside.finish()
+  const leaf = movingDoor(hall, map)
+  const flat = group(hall, halfWidth, flatLevel, flatDepth)
+  let updateFlat
   return (eye, state) => {
     lamp.value = state.timeOfDay === 'night' ? 1 : state.timeOfDay === 'evening' ? 0.27 : 0
     door.rotation.y = stairDoor.rotation(state)
-    hall.visible = eye.distanceToSquared(root.position) < 130 ** 2
+    const dist = eye.distanceToSquared(root.position)
+    hall.visible = dist < 130 ** 2
+    leaf.rotation.y = apartmentDoor.rotation(state)
+    flat.visible = dist < 48 ** 2
+    if (flat.visible) {
+      updateFlat ??= apartment(flat, surface)
+      updateFlat(state)
+    }
   }
 }

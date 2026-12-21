@@ -68,7 +68,7 @@ import { aboard } from './stationPlan.js'
 import { nearDiagram, readDiagram } from './railDiagram.js'
 import { powerAction, usePowerDoor, advancePowerDoor } from './substationPlan.js'
 import { inShop, doorAction, slideDoor, useDoor } from './marketPlan.js'
-import { inStairs, stairDoor, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
+import { inStairs, stairDoor, apartmentDoor, flatRoom, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
 import { inTicketOffice, ticketAction, useTicketDoor, swingTicketDoor } from './ticketPlan.js'
 import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunUpper, sunStatus } from './sunPlan.js'
 import { createWorld, journey } from './world.js'
@@ -1045,7 +1045,7 @@ function interact() {
     dirty = true
     return
   }
-  if (stairDoor.use(s) || useTicketDoor(s) || useSunDoor(s) || useDoor(s)) {
+  if (stairDoor.use(s) || apartmentDoor.use(s) || useTicketDoor(s) || useSunDoor(s) || useDoor(s)) {
     dirty = true
     return
   }
@@ -1068,7 +1068,7 @@ function interact() {
 }
 function syncDoor() {
   const button = el('shopDoor')
-  const action = canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || ticketAction(s) || sunAction(s) || doorAction(s)
+  const action = canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) || ticketAction(s) || sunAction(s) || doorAction(s)
   const cat = !action && world?.cats.action(s, player.surface)
   if (cat && !modal.open) bag.meet(cat.name)
   const secret = !action && !cat && player && world?.ship.action(s, walkEye)
@@ -1819,6 +1819,7 @@ function navigate() {
       if (swingTicketDoor(s, dt, reduced)) dirty = true
       if (advancePowerDoor(s, dt, reduced)) dirty = true
       if (stairDoor.advance(s, dt, reduced)) dirty = true
+      if (apartmentDoor.advance(s, dt, reduced)) dirty = true
       const swimming = s.swimming
       const fast = keys.has('shift') || keys.has('swimFast')
       const duck = ctrlHeld() || keys.has('c') || (keys.has('touchCrouch') && friends.others.length > 0)
@@ -2025,6 +2026,7 @@ async function start() {
               flip: s.flip,
               crouching: s.crouch > 0,
               trainCar: aboard(x, z)?.number ?? null,
+              apartment: { room: !player.onRoof && flatRoom(x, z) || null, door: s.apartmentSwing || 0, action: apartmentDoor.action(s) || null },
               stairwell: { inside: inStairs(x, z) && !player.onRoof, step: s.stairStep, door: s.stairSwing || 0, action: stairDoor.action(s) || null },
               powerGate: { door: s.powerSwing || 0, action: powerAction(s) || null },
               ticketOffice: { inside: inTicketOffice(x, z), door: s.ticketSwing || 0, action: ticketAction(s) || null },
