@@ -203,7 +203,7 @@ test('map scale fits the available pixels at every zoom and labels avoid control
   assert.equal(layout.pin(24, 225, 145, 34), undefined)
 })
 import { rockShip } from '../src/rockShip.js'
-import { ridgePoint } from '../src/forestPlan.js'
+import { ridgeCaps, ridgePoint } from '../src/forestPlan.js'
 import { atSpillway, culvertInlet } from '../src/shoreline.js'
 import { beachReeds, eastBeachWalk, sandTrack } from '../src/shoreAccess.js'
 
@@ -334,51 +334,56 @@ test('standalone phone can recover a tab save if local storage disappears on rel
   assert.equal(after.saved, false)
 })
 
-test('the hidden switch needs a close view and the rock lifts, waits for clearance and returns intact', () => {
-  const scene = new THREE.Scene()
-  const granite = new THREE.PlaneGeometry(40, 18, 200, 90).rotateX(-Math.PI / 2)
-  const { position, uv } = granite.attributes
-  for (let i = 0; i < position.count; i++) {
-    const u = position.getX(i), v = position.getZ(i)
-    const [x, z] = ridgePoint(u, v)
-    position.setXYZ(i, x, H(x, z) + 0.78, z)
-    uv.setXY(i, u / 5, v / 5)
-  }
-  const mesh = new THREE.Mesh(granite)
-  const ship = rockShip(scene, H, mesh, () => 0.78, false)
+test('the granite mark requires a close, deliberate look and only lights up when pressed', () => {
+  const ship = rockShip(H, () => 0.78, false)
   const [x, z] = ridgePoint(-9.4, 3.75)
-  const s = { mode: 'walk', x, z, yaw: 0.32, pitch: 0.45 }
+  const s = { mode: 'walk', x, z, yaw: 0.32, pitch: 0.54 }
   const eye = () => H(x, z) + 1.77
   assert.deepEqual(walker(town, {}, true, H).start(x, z, 0), { x, z })
-  for (const change of [{ mode: 'aerial' }, { jump: 1 }, { seat: {} }, { yaw: 3.46 }, { pitch: -1.1 }, { x: x + 4 }])
-    assert.equal(ship.launch({ ...s, ...change }, eye), false)
-  assert.equal(ship.launch(s, eye), true)
-  assert.equal(ship.launch(s, eye), false)
-  const advance = seconds => { for (let t = 0; t < seconds * 60; t++) ship.step(s, 1 / 60) }
-  advance(4)
-  assert.equal(ship.status().phase, 'hover')
-  assert.ok(ship.status().lift > 5)
-  assert.notEqual(mesh.geometry, granite)
-  assert.equal(ship.surface(-9.4, 0.2, 1), 0)
-  assert.equal(ship.surface(3, 2, 1), 1)
-  const [a, b] = ridgePoint(-9.4, 0.2)
-  Object.assign(s, { x: a, z: b })
-  advance(22)
-  assert.equal(ship.status().phase, 'hover')
-  assert.ok(ship.status().lift > 5)
-  Object.assign(s, { x, z })
-  advance(4)
+  for (const change of [{ mode: 'aerial' }, { jump: 1 }, { seat: {} }, { binoculars: {} },
+    { yaw: 3.46 }, { pitch: 0 }, { pitch: -1.1 }, { x: x + 4 }]) {
+    assert.equal(ship.activate({ ...s, ...change }, eye), false)
+  }
+  assert.equal(ship.action(s, eye), true)
   assert.equal(ship.status(), null)
-  assert.equal(mesh.geometry, granite)
-  assert.equal(ship.surface(-9.4, 0.2, 1), 1)
-  assert.equal(ship.launch(s, eye), true)
-  advance(17.5)
-  assert.equal(ship.status().phase, 'landing')
-  ship.step({ ...s, x: a, z: b }, 1 / 60)
-  assert.ok(ship.status().lift > 5)
-  ship.step({ ...s, mode: 'map' }, 0.01)
+  assert.equal(ship.activate(s, eye), true)
+  assert.equal(ship.activate(s, eye), false)
+  ship.step(s, 0.5)
+  const wave = ship.status()
+  assert.equal(wave.phase, 'glow')
+  assert.ok(wave.intensity > 0 && wave.radius > 0 && wave.radius < 10)
+  ship.step(s, 2.5)
+  const { radius, intensity } = ship.status()
+  assert.equal(intensity, 1)
+  // The outermost edge of every lobe must be within the illuminated area.
+  for (const [u, v, a, b] of ridgeCaps) {
+    assert.ok(Math.hypot(u + 9.4, v - 2.16) + Math.max(a, b) < radius)
+  }
+  // Standing on the stone must not prolong the effect or displace the walker.
+  const [px, pz] = ridgePoint(-9.4, 0.2)
+  const onRock = Object.freeze({ ...s, x: px, z: pz })
+  ship.step(onRock, 15)
+  assert.ok(ship.status().intensity > 0 && ship.status().intensity < 1)
+  ship.step(onRock, 1.1)
   assert.equal(ship.status(), null)
-  assert.equal(mesh.geometry, granite)
+  assert.equal(ship.action(s, eye), true)
+  assert.equal(ship.step(s, 1), false)
+})
+
+test('reduced motion illuminates the entire ridge together and leaving the walk clears the light', () => {
+  const ship = rockShip(H, () => 0.78, true)
+  const [x, z] = ridgePoint(-9.4, 3.75)
+  const s = { mode: 'walk', x, z, yaw: 0.32, pitch: 0.54 }
+  for (const change of [{ mode: 'map' }, { x: x + 100 }]) {
+    assert.ok(ship.activate(s, () => H(x, z) + 1.77))
+    ship.step(s, 0.1)
+    const { radius } = ship.status()
+    assert.ok(radius > 26)
+    ship.step(s, 2)
+    assert.equal(ship.status().radius, radius)
+    ship.step({ ...s, ...change }, 0.01)
+    assert.equal(ship.status(), null)
+  }
 })
 
 test('the cats are reachable from the street and petting never moves the walker', () => {

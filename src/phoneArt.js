@@ -69,9 +69,10 @@ export function graniteScene(found) {
       <linearGradient id="twilight" x2="0" y2="1">
         <stop stop-color="#201c47"/><stop offset=".7" stop-color="${found ? '#65dbcf' : '#e1afae'}"/>
       </linearGradient>
-      <linearGradient id="plume" x2="0" y2="1">
-        <stop stop-color="#70ffff"/><stop offset="1" stop-color="#71ebff" stop-opacity="0"/>
-      </linearGradient>
+      <radialGradient id="aura">
+        <stop stop-color="#51f8ff" stop-opacity=".68"/><stop offset="1" stop-color="#43d7ff" stop-opacity="0"/>
+      </radialGradient>
+      <path id="ridgeLight" d="M-61 0l9-18 20-12 29-5 31 4 25 12 9 18-12 8-94 1Z M-54-5l18-6 42 3 27-5 23 8"/>
       <path id="spruce" d="M0-97l-8 29 5-3-11 23 9-3-15 25 12-4-17 26 22-4v10h6V-8l22 4-17-27 12 5L5-52l9 4-11-23 5 3Z"/>
     </defs>
     <path fill="url(#twilight)" d="M0 0h336v158H0z"/>
@@ -84,14 +85,19 @@ export function graniteScene(found) {
       <use href="#spruce" transform="translate(275 127) scale(1.12)"/><use href="#spruce" x="301" y="119"/>
       <path d="M0 110l175 20 161-24v52H0Z"/>
     </g>
-    <g transform="translate(168 ${found ? 64 : 128})">
+    <g transform="translate(168 128) scale(1.38 1)">
+      ${found ? '<ellipse cy="-15" rx="89" ry="55" fill="url(#aura)"/>' : ''}
       <path fill="#25293e" d="M-61 0l9-18 20-12 29-5 31 4 25 12 9 18-12 8-94 1z"/>
       <path fill="#777393" d="M-57-6l6-11 19-12 29-5 31 4 24 12 8 14-29-13-20 2-24-10-19 1Z"/>
       <path fill="#444466" d="M-58-3l25-20 17 1-11 6-6 11-15 1zm42-8 13-8 22 5 14-1 23 11-17-3-15 4z"/>
-      ${found ? `<path fill="#0b172c" d="M-55 1H55L32 14H-33Z"/>
-        <path stroke="#89ffff" stroke-width="3" stroke-dasharray="8 3" d="M-48 4H48"/>
-        <path fill="url(#plume)" d="M-28 13h8l8 54h-33zm17 0h22l12 57h-46zm31 0h8l17 54H12z"/>`
-        : '<circle cy="-7" r="4" fill="#141c32" stroke="#ffc36a" stroke-width="1.5"/><circle cy="-7" r="1.6" fill="#ffb75f"/>'}
+      ${found ? `<g stroke="#7ffaff" fill="none" stroke-linejoin="round">
+        <use href="#ridgeLight" stroke-width="8" opacity=".16"/>
+        <use href="#ridgeLight" stroke-width="3.5" opacity=".48"/>
+        <use href="#ridgeLight" stroke="#c6ffff" stroke-width="1.25"/>
+      </g>` : ''}
+      <g transform="translate(-35 -4)" fill="none" stroke="${found ? '#aafaff' : '#47475f'}">
+        <circle r="4"/><path d="M0-2.5V0l2 1.2M0 0l-2 1.2"/>
+      </g>
     </g>
     <g fill="#0a172b"><path d="M0 114l135 22 80-2 121-15v39H0z"/>
       <use href="#spruce" transform="translate(4 146) scale(1.6)"/>

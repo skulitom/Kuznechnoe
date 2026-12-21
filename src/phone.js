@@ -85,8 +85,8 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens }) {
         <small>${text(found ? secret.story : secret.hint)}</small></div>
       </div>`
     }).join('') + `<div class="tip">${icon(Sparkles, 17)}${complete ? tr(
-      'Когда камень вернётся на место, нажмите кнопку ещё раз.',
-      'Once the rock settles, press the button again to replay.',
+      'Когда свечение погаснет, нажмите на знак ещё раз.',
+      'Press the mark again after the glow fades.',
     ) : tr(
       'Осмотрите место в режиме прогулки. Нажмите E или коснитесь подсказки.',
       'Explore in Walk mode. Press E or tap the prompt when you find something unusual.',

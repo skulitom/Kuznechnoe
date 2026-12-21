@@ -1042,8 +1042,8 @@ function interact() {
     ambience.purr()
     bag.meet(cat.name, true)
     dirty = true
-  } else if (world.ship.launch(s, walkEye)) {
-    ambience.liftOff()
+  } else if (world.ship.activate(s, walkEye)) {
+    ambience.rockSignal()
     bag.discover('granite')
     dirty = true
   } else if (player.toggleSeat(friends.other)) {
@@ -1067,7 +1067,7 @@ function syncDoor() {
   button.classList.toggle('bench', !!seat)
   button.classList.toggle('seated', !!s.seat)
   if (cat || seat || secret) {
-    const name = secret ? tr('Нажать кнопку', 'Press button') : cat ? tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
+    const name = secret ? tr('Нажать на знак', 'Press the mark') : cat ? tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
       : s.seat ? tr('Встать', 'Stand up') : tr('Сесть', 'Sit down')
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(secret ? CircleDot : cat ? PawPrint : s.seat ? PersonStanding : Armchair, 17) + name

@@ -9,8 +9,8 @@ export const secrets = [
     ],
     name: ['Каменный звездолёт', 'The granite starship'],
     story: [
-      'Кнопка в скале подняла гранитный корабль над лесной тропой. Теперь доступны обои «Сигнал».',
-      'A hidden switch sent a slab of granite hovering above the forest path. Signal wallpaper unlocked.',
+      'От знака по всей скале пробежал свет. В граните проступили очертания корабля. Теперь доступны обои «Сигнал».',
+      'Light spread from the mark across the ridge, tracing the outline of a starship. Signal wallpaper unlocked.',
     ],
   },
 ]

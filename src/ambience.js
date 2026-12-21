@@ -296,16 +296,14 @@ export function walkAmbience(data, state, notify) {
     src.start(context.currentTime + 0.34)
   }
 
-  // A brief switch click, rising fifth and low motor note on the existing
-  // Walk mix. The same mute and visibility controls apply to the reveal.
-  function liftOff() {
+  // A stone click and a soft chord on the existing Walk mix.
+  function rockSignal() {
     if (!active || context.state !== 'running') return
     for (const [delay, from, to, seconds, level] of [
       [0, 990, 540, 0.09, 0.045],
-      [0.11, 440, 660, 0.51, 0.027],
-      [0.36, 56, 110, 4.8, 0.083],
-      [0.49, 84, 165, 4.3, 0.051],
-      [1.2, 165, 332, 3.1, 0.023],
+      [0.11, 220, 220, 2.7, 0.037],
+      [0.35, 330, 330, 2.2, 0.026],
+      [0.74, 660, 660, 1.7, 0.012],
     ]) {
       const note = context.createOscillator(), gain = context.createGain()
       const start = context.currentTime + delay
@@ -537,7 +535,7 @@ export function walkAmbience(data, state, notify) {
     update,
     footfall,
     purr,
-    liftOff,
+    rockSignal,
     stopPurr,
     sync,
     toggle,

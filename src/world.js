@@ -280,7 +280,6 @@ export async function createWorld(canvas, data) {
       view.set(x, height, z)
     }
     fov = cats.draw(state, time, camera.position, view, fov, reduced, camera.aspect)
-    fov = ship.draw(state, camera.position, view, fov, camera.aspect)
     const near = mode === 'walk' ? 0.12 : Math.max(0.23, Math.min(4, r * 0.007))
     if (fov !== camera.fov || camera.near !== near) {
       camera.fov = fov

@@ -37,7 +37,7 @@ export function inClearing(x, z) {
 }
 
 export function ridgeDetails(scene, H, season, assets, plants, roads, reduced) {
-  let ship
+  const ship = rockShip(H, rise, reduced)
   const { sin, cos } = Math
   // Keep the forest clearing independent of the garden on the hill.
   let seed = 2777965128
@@ -52,15 +52,18 @@ export function ridgeDetails(scene, H, season, assets, plants, roads, reduced) {
     const geo = new T.PlaneGeometry(width, depth, width * rate, depth * rate)
     geo.rotateX(-Math.PI / 2)
     const { position, uv } = geo.attributes
+    const relief = site === ridge ? new Float32Array(position.count) : null
     for (let i = 0; i < position.count; i++) {
       const u = position.getX(i),
         v = position.getZ(i),
         [x, z] = world(site, u, v)
       const y = H(x, z)
       const top = site === hill ? shelf(u, v) : y + rise(u, v)
+      if (relief) relief[i] = top - y
       position.setXYZ(i, x, Math.max(y - 0.45, top), z)
       uv.setXY(i, u / 5, v / 5)
     }
+    if (relief) geo.setAttribute('relief', new T.BufferAttribute(relief, 1))
     geo.computeVertexNormals()
     const tex = site === hill ? 'rock_pitted_mossy' : 'lichen_rock'
     const mat = new T.MeshLambertMaterial({
@@ -133,11 +136,11 @@ export function ridgeDetails(scene, H, season, assets, plants, roads, reduced) {
         diffuseColor.rgb=mix(stone,vec3(.59,.66,.78)*(.69+.46*l),season.z*.93);
       `,
         )
+      if (site === ridge) ship.shade(shader)
     }
     const mesh = new T.Mesh(geo, mat)
     mesh.receiveShadow = mesh.castShadow = true
     scene.add(mesh)
-    if (site === ridge) ship = rockShip(scene, H, mesh, rise, reduced)
   }
   function level(x, z, base) {
     if (ruinsZone(x, z)) return ruinsFloor(x, z, base)
@@ -145,7 +148,7 @@ export function ridgeDetails(scene, H, season, assets, plants, roads, reduced) {
     for (const s of [hill, ridge]) {
       const [u, v] = planCoordinates(s, x, z)
       if (Math.abs(u) > s.rx || Math.abs(v) > s.rz) continue
-      return s === hill ? Math.max(base, shelf(u, v)) : base + Math.max(0, ship.surface(u, v, rise(u, v)))
+      return s === hill ? Math.max(base, shelf(u, v)) : base + Math.max(0, rise(u, v))
     }
     return base
   }
