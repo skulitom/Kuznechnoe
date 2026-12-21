@@ -61,6 +61,7 @@ import { streetMarket } from './streetMarket.js'
 import { lakeApproach, lakeRoad } from './lakeRoad.js'
 
 import { crossingDetails } from './okunovka.js'
+import { pathNetwork, junctionSurface, trimJunctions } from './pathJunctions.js'
 import { paving, roadSections, crossSection, pavementLevels } from './paving.js'
 import { courtRoad, gagarinaCourt } from './gagarinaCourt.js'
 import { houseOfCulture, stationBuilding } from './landmarks.js'
@@ -387,13 +388,18 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   data.buildings.forEach(building)
 
   const pavementLevel = pavementLevels()
+  const paths = pathNetwork()
   // Each strip follows the sampled terrain and shares its UV distance across bends.
   function strip(batch, points, width, dy, color, repeat = 8, offset = 0, step = 4) {
-    if (width >= 1 && dy >= 0.034 && dy <= 0.09 && offset === 0) dy = pavementLevel(points, width, dy)
+    const sections = roadSections(points, Math.abs(offset) + width / 2)
+    if (width >= 1 && dy >= 0.034 && dy <= 0.09 && offset === 0) {
+      dy = pavementLevel(points, width, dy)
+      const surface = pathTypes.get(batch)
+      if (surface && width <= 9) paths.add(sections, width, dy, surface)
+    }
     let prev,
       s = 0
     const col = new T.Color(color)
-    const sections = roadSections(points, Math.abs(offset) + width / 2)
     for (let i = 0; i < sections.length - 1; i++) {
       const a = sections[i],
         b = sections[i + 1],
@@ -455,6 +461,11 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     tracks = new Batch(),
     paint = new Batch()
   const apron = new Batch()
+  const pathTypes = new Map([
+    [asphalt, 'asphalt'], [stationRoad, 'asphalt'], [gardenLane, 'asphalt'], [northRoad, 'asphalt'],
+    [gravel, 'gravel'], [roseRoad, 'red'], [downhill, 'trail'], [turnoff, 'trail'],
+    [forestLane, 'trail'], [footway, 'trail'], [sandyPath, 'trail'],
+  ])
   const axes = pondAxes(data)
   forkPaving({ axes, H, Batch, scene, assets, season })
   const hillside = westStairs(H, frame, rod, apron)
@@ -1215,6 +1226,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   garageBatches.boards.finish(scene, boardMap, {}, true)
   sheets.finish(scene, assets, season)
   forestShoulders({ scene, H: shoreHeight, plants, roads: data.roads, Batch, assets, frame, rod, cable })
+  const joins = paths.junctions()
+  trimJunctions(joins, plants)
+  junctionSurface(joins, { scene, H, Batch, assets, season })
   // Paving already follows the terrain with a physical height offset.
   // A slope bias drags it in front of contact shadows at grazing angles.
   const flat = { polygonOffset: true, polygonOffsetUnits: -1 }

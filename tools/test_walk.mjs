@@ -121,6 +121,7 @@ import { sampler } from '../src/landscape.js'
 import { addCrown, plantShrub, plantTree } from '../src/treePlacement.js'
 import { treeShade } from '../src/treeShade.js'
 import { nearbyTrees } from '../src/treeDetail.js'
+import { pathNetwork, trimJunctions, junctionSurface } from '../src/pathJunctions.js'
 import { paving, roadSections, crossSection, pavementLevels } from '../src/paving.js'
 
 import {
@@ -3870,6 +3871,76 @@ test('the southern camera lies in the Yubileynaya turn and the shop road retains
     const record = audit(town, H).issues.find(([id]) => id === i)
     assert.ok(record[4] < 0.14 && record[8] < 0.065, JSON.stringify(record))
   }
+})
+
+test('five paths share one graded gravel junction at the north end of Zelyonaya', () => {
+  const paths = pathNetwork()
+  const here = ([x, z]) => x === 366 && z === -124.4
+  const surfaces = new Map([
+    [1.35, [2.08, 0.0345, 'trail']],
+    [3.4, [4.24, 0.0715, 'trail']],
+    [3.45, [4.2, 0.0815, 'red']],
+  ])
+  for (const [line, width] of town.roads) {
+    if (!line.some(here)) continue
+    const [w, dy, kind] = surfaces.get(width) ?? [width, 0.0705, 'gravel']
+    paths.add(roadSections(line, w / 2), w, dy, kind)
+  }
+  const joins = paths.junctions().filter(j => here([j.x, j.z]))
+  assert.equal(joins.length, 1)
+  const [node] = joins
+  assert.deepEqual([node.x, node.z, node.height, node.arms.length], [366, -124.4, 0.0815, 5])
+  assert.ok(node.radius > 7 && node.radius < 8, 'cover the acute fork and feather onto both gravel lanes')
+  const [a, b] = node.through
+  assert.ok(a.dx * b.dx + a.dz * b.dz < -0.99)
+  assert.deepEqual([a.surface, b.surface].sort(), ['gravel', 'red'])
+  const plants = {
+    shrubs: [366, 0, -124, 1, 6, 0, 0, 0, 366, 4, -124, 1, 6, 0, 0, -1],
+    grass: [366, 0, -124, 0.5, 366, 0, -118, 0.5],
+  }
+  trimJunctions(joins, plants)
+  assert.deepEqual(plants.shrubs, [366, 4, -124, 1, 6, 0, 0, -1])
+  assert.deepEqual(plants.grass, [366, 0, -118, 0.5])
+})
+
+test('path blending keeps simple bends, loops, asphalt and separate paths intact', () => {
+  const paths = pathNetwork()
+  const add = (line, w = 2, kind = 'trail') => paths.add(roadSections(line, w / 2), w, 0.065, kind)
+  add([[0, 0], [10, 0], [10, 0], [10, 10]])
+  add([[10, 10], [10, 15]])
+  add([[11, 12], [13, 12], [13, 14], [11, 12]])
+  add([[30, 0], [30, 10], [30, 20]], 6, 'asphalt')
+  add([[30, 10], [36, 10]], 1.5, 'asphalt')
+  assert.deepEqual(paths.junctions(), [])
+  add([[10, 0], [15, 0]])
+  add([[30, 10], [22, 10]], 3, 'gravel')
+  const joins = paths.junctions()
+  assert.deepEqual(joins.map(j => j.arms.length), [3, 4])
+  assert.ok(joins.every(j => !j.through), 'no through tyre marks across footpaths or asphalt')
+
+  // All the joins share a single pass and conform to the terrain under
+  // the road. Interpolated UVs should reconstruct the same town coordinates.
+  const batches = []
+  class Batch {
+    constructor() { Object.assign(this, pavingBatch()) }
+    finish(scene, map, options) {
+      assert.equal(options.depthWrite, false)
+      batches.push(this)
+      return { material: { userData: {} } }
+    }
+  }
+  junctionSurface(joins, { H, Batch, assets: {} })
+  assert.equal(batches.length, 1)
+  const [{ vertices, uv, colours }] = batches
+  const seen = new Set()
+  for (let i = 0; i < vertices.length / 3; i++) {
+    const [x, y, z] = vertices.slice(i * 3, i * 3 + 3)
+    const [a, b, row] = colours.slice(i * 3, i * 3 + 3)
+    seen.add(row)
+    assert.ok(Math.hypot(a + uv[i * 2] - x, b + uv[i * 2 + 1] - z) < 1e-6)
+    assert.ok(Math.abs(y - H(x, z) - joins[row].height - 0.004) < 1e-6)
+  }
+  assert.equal(seen.size, 2)
 })
 
 test('the rendered cross sections preserve mapped widths on both sides of bends', () => {
