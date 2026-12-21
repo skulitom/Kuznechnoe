@@ -1,4 +1,5 @@
 import { asset } from './assets.js'
+import { aboard } from './stationPlan.js'
 import { inShop } from './marketPlan.js'
 import { inSunShop } from './sunPlan.js'
 import { marshRing } from './railMarsh.js'
@@ -8,7 +9,7 @@ import { atSpillway, culvertInlet } from './shoreline.js'
 
 const clamp = (x) => Math.max(0, Math.min(1, x))
 // The floor is dry from the outer sliding doors, including the vestibule.
-const indoors = (x, z) => inShop(x, z, true) || inSunShop(x, z)
+const indoors = (x, z) => inShop(x, z, true) || inSunShop(x, z) || !!aboard(x, z)
 function fade(distance, range) {
   const t = clamp(1 - distance / range)
   return t * t * (3 - 2 * t)

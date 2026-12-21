@@ -148,7 +148,7 @@ export async function createWorld(canvas, data) {
   const works = approaches(data, H),
     plants = routePlants(data, H, roads)
   const ridges = ridgeDetails(scene, H, season, assets, plants, roads)
-  const { trail, thread, wind, beachNet, dandelions, updateMarket, updateSunShop, stairHeight, rocks, pondRocks, roof } = town(
+  const { trail, thread, wind, beachNet, dandelions, updateTrain, updateMarket, updateSunShop, stairHeight, rocks, pondRocks, roof } = town(
     scene,
     data,
     H,
@@ -290,6 +290,7 @@ export async function createWorld(canvas, data) {
       lake.refresh()
     }
     weatherFX(state, time, indoors)
+    updateTrain(camera.position, state)
     updateMarket(camera.position, state)
     updateSunShop(camera.position, state)
     roadside.visible = camera.position.y < 181

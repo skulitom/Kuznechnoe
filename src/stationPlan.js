@@ -26,12 +26,97 @@ export const flights = [
   { u: 16.7, w: -6.17, dir: Math.PI / 2, n: 9, length: 3.65, width: 2.92, lo: 0.114, hi: deck },
   { u: -1.81, w: 4.84, dir: Math.PI / 2, n: 3, length: 0.86, width: 1.93, lo: board, hi: island },
 ]
-// The 0384 faces the high platform steps. Keep the blue unit at the
-// lower platform and leave the pedestrian crossing at u = -1.81 clear.
-export const express = { start: 7.5, end: 57.94, w: 3.79 }
+// The red commuter uses the long platform road. The ET2ML stands on
+// the separate island road beyond the end of the locomotive-hauled set.
 export const cabStart = 76.8,
   carLength = 21.05,
   cars = 4
+export const blueW = u => 10 - (u - 4) * 0.00029
+export const blueTurn = -0.00029
+const pitch = 25.22, coachCount = 6
+export const express = { start: 7.5, end: 7.5 + pitch * coachCount, w: 3.79 }
+export const doorway = 1.62
+export const stepRun = 0.258
+export const stepRise = (deck - lower) / 5
+export const stepStart = 1.89
+export const coaches = Array.from({ length: coachCount }, (_, i) => {
+  const first = i === 0, last = i === coachCount - 1
+  const start = express.start + i * pitch, end = start + pitch
+  const lo = start + (first ? 3.66 : 0.21), hi = end - (last ? 3.66 : 0.21)
+  const a = lo + 2.32, b = hi - 2.32
+  const doors = [lo + 1.16, hi - 1.16].map(u => ({
+    u, low: u > 61.29, open: u < 57.43 || u > 61.29,
+  }))
+  // Opposing banks leave a little extra knee room at the middle bay.
+  const bays = first || last ? 8 : 10
+  const rows = Array.from({ length: 2 * bays }, (_, j) => {
+    const dir = j < bays ? 1 : -1
+    const offset = 0.86 + Math.min(j, 2 * bays - 1 - j) * ((b - a) / 2 - 1.67) / (bays - 1)
+    return { u: dir === 1 ? a + offset : b - offset, dir }
+  })
+  return { start, end, first, last, lo, hi, a, b, doors, bays, rows, number: i + 1 }
+})
+function coachAt(u) {
+  return coaches[Math.max(0, Math.min(coaches.length - 1, Math.floor((u - express.start) / pitch)))]
+}
+function nearTrain(x, z) {
+  return x > 773 && x < 871 && z > 1069 && z < 1204
+}
+export function aboard(x, z) {
+  if (!nearTrain(x, z)) return
+  const [u, w] = railLocal(x, z)
+  if (u >= coaches[0].lo && u <= coaches.at(-1).hi && Math.abs(w - express.w) < 1.61)
+    return coachAt(u)
+}
+
+// The aisle is narrower than an outdoor obstacle plus the usual margin.
+// Resolve against the continuous seat banks in the train's own frame.
+export function trainBlocked(x, z) {
+  if (!nearTrain(x, z)) return false
+  const [u, w] = railLocal(x, z)
+  const side = w - express.w, across = Math.abs(side)
+  if (u < express.start - 0.35 || u > express.end + 0.35 || across > 1.84) return false
+  const car = coachAt(u)
+  if (u < coaches[0].lo + 0.25 || u > coaches.at(-1).hi - 0.25) return true
+  if (u < car.lo + 0.19 || u > car.hi - 0.19) return across > 0.43
+  if (side > 1.28) return true
+  if (side < -1.28 && !car.doors.some(d => d.open && Math.abs(u - d.u) < doorway / 2 - 0.17)) return true
+  if (Math.abs(u - car.a) < 0.22 || Math.abs(u - car.b) < 0.22) return across > 0.43
+  return u > car.a + 0.32 && u < car.b - 0.32 && across > 0.34
+}
+
+function trainFloor(u, w) {
+  if (u < coaches[0].lo || u > coaches.at(-1).hi || w < 1.83 || w > 5.42) return
+  const door = coachAt(u).doors.find(d => d.open && Math.abs(u - d.u) <= doorway / 2)
+  if (door?.low) return lower + Math.min(5, Math.max(0, 1 + Math.floor((w - stepStart) / stepRun))) * stepRise
+  if (w >= 2.17 || door) return deck
+}
+
+export function trainSeat(state, other) {
+  const { x, z, yaw } = state
+  const car = aboard(x, z)
+  if (!car || state.mode !== 'walk' || state.jump || state.seat || state.target || state.pitch < -0.55) return
+  const [u, w] = railLocal(x, z)
+  const across = s * Math.sin(yaw) - c * Math.cos(yaw)
+  if (u <= car.a || u >= car.b || Math.abs(across) < 0.37) return
+  const side = Math.sign(across)
+  const aim = u - (c * Math.sin(yaw) + s * Math.cos(yaw)) * 0.68
+  const row = car.rows.reduce((best, r) => Math.abs(aim - r.u) < Math.abs(aim - best.u) ? r : best)
+  if (Math.abs(row.u - u) > 1.21) return
+  const spot = row.u + row.dir * 0.05
+  for (const offset of [1.21, 0.71]) {
+    const [px, pz] = railPoint(spot, express.w + side * offset)
+    if (other?.seatYaw != null && Math.hypot(px - other.x, pz - other.z) < 0.42) continue
+    const [ex, ez] = railPoint(spot, express.w)
+    const yaw = Math.atan2(-row.dir * c, -row.dir * s)
+    // Turn the head toward the view, keeping the avatar facing along the seat.
+    const lookYaw = yaw - row.dir * side * (offset > 1 ? 0.89 : -0.53)
+    return {
+      x: px, z: pz, y: datum + deck + 0.458, yaw, lookYaw,
+      pitch: 0.042, exit: { x: ex, z: ez, yaw },
+    }
+  }
+}
 export const islandTrain = [
   { u: -40.6, w: 9.816, turn: 0.0043, length: 17.6, loco: true },
   ...[-19.15, 6.17, 31.49].map((u) => ({
@@ -61,6 +146,8 @@ export const serviceWagons = [
   [-25.9, -9.7, -0.0324],
 ]
 export function stationSurface(u, w) {
+  const floor = trainFloor(u, w)
+  if (floor != null) return floor
   const { base, left, right } = accessRamp
   if (w >= left && w <= right && u >= base.u - base.length && u <= base.u)
     return base.lo + ((base.u - u) / base.length) * (base.hi - base.lo)
@@ -102,8 +189,8 @@ export function depotObstacles() {
       ),
     )
   }
-  rect(cabStart + (carLength * cars) / 2, 3.8, carLength * cars, 3.46)
-  rect((express.start + express.end) / 2, express.w, express.end - express.start, 3.47)
+  const blueMid = cabStart + (carLength * cars) / 2
+  rect(blueMid, blueW(blueMid), carLength * cars, 3.46, blueTurn)
   for (const { u, w, length, turn } of islandTrain) rect(u, w, length, 3.15, turn)
   for (const [u, w] of wirePosts) rect(u, w, 0.24, 0.23)
   rect(wirePosts[2][0] - 1.43, wirePosts[2][1], 0.24, 0.23)

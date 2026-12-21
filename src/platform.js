@@ -5,6 +5,8 @@ import {
   islandTrain,
   wirePosts,
   accessRamp,
+  blueW,
+  blueTurn,
   cabStart,
   carLength,
   cars,
@@ -23,7 +25,7 @@ import { rollingStock } from './rollingStock.js'
 
 export function platform(ctx) {
   const { frame, apron, rod, cable, plants } = ctx
-  rollingStock(ctx)
+  const updateTrain = rollingStock(ctx)
   ballastShadows(ctx)
   const drifts = []
   for (const [from, to] of [
@@ -298,6 +300,7 @@ export function platform(ctx) {
     line([u, 6.49, w + 0.28], [u, 6.886, w + 0.65], 0.046, iron)
     line([u, 6.86, w + 0.619], [u, 7.07, w + 0.966], 0.105, cap)
   }
+  return updateTrain
 }
 
 // Soft occlusion on the ballast below the cars, including in overcast
@@ -346,7 +349,10 @@ function ballastShadows({ scene, Batch, surface }) {
       [0, 0, 1, 0, 1, 1, 0, 1],
     )
   }
-  for (let i = 0; i < cars; i++) base(cabStart + carLength * (i + 0.5), 3.785, carLength + 2, 4.94)
+  for (let i = 0; i < cars; i++) {
+    const u = cabStart + carLength * (i + 0.5)
+    base(u, blueW(u), carLength + 2, 4.94, blueTurn)
+  }
   base((express.start + express.end) / 2, express.w, express.end - express.start + 1, 4.94)
   for (const { u, w, length, turn } of islandTrain) base(u, w, length + 1, 4.5, turn)
   for (const [u, w, t] of serviceWagons) base(u, w, 14.5, 4.4, t)

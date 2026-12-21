@@ -26,7 +26,10 @@ import { culvertInlet } from './shoreline.js'
 import { northStand } from './northRoad.js'
 import { hillTrees, gardenLamp } from './lookout.js'
 import { trunks } from './forestPlan.js'
-import { depotObstacles, stationFloor, datum } from './stationPlan.js'
+import {
+  aboard, trainBlocked, trainSeat, depotObstacles, stationFloor, datum,
+  express, railPoint, railLocal, bearing,
+} from './stationPlan.js'
 import { cornerId, yardObstacles } from './stationYard.js'
 import { shopObstacles, shopId } from './shopPlan.js'
 import { sunBlocked, sunFloor, sunCeiling, sunUpper, inSunShop } from './sunPlan.js'
@@ -179,6 +182,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
 
   function obstacle(x, z, moving = false, clearance = -Infinity, upper = s.sunUpper) {
+    if (hasStation && trainBlocked(x, z)) return 'wall'
     if (hasSun && sunBlocked(x, z, s, upper)) return 'wall'
     if (hasMarket && shopBlocked(x, z, s)) return 'wall'
     if (marshCrossing(x, z) === 'rail') return 'wall'
@@ -245,6 +249,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // Meet facing one another, a few steps apart. Test the intervening
   // space as well so the nearest available spot isn't behind a wall.
   function beside(p) {
+    if (hasStation && p.seatYaw != null && aboard(p.x, p.z)) {
+      const [u] = railLocal(p.x, p.z)
+      const [x, z] = railPoint(u, express.w)
+      if (!obstacle(x, z)) return { x, z, upper: false, roof: false }
+    }
     const upper = p.upper && inSunShop(p.x, p.z)
     const onTop = p.roof && roof && Math.abs(roof.height(p.x, p.z) - p.y) < 0.25
     const height = (x, z) =>
@@ -356,6 +365,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   function seatAction(other) {
     if (grip || vy || Number.isFinite(roofY)) return
+    if (hasStation && aboard(s.x, s.z)) return trainSeat(s, other)
     return findSeat(seats, s, surface, (x, z) => obstacle(x, z) || waterAt(x, z), other)
   }
   function toggleSeat(other) {
@@ -369,9 +379,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     s.z = destination.z
     if (seat) {
       s.seat = seat
-      s.yaw = seat.yaw
+      s.yaw = seat.lookYaw ?? seat.yaw
       s.pitch = seat.pitch
-    }
+    } else if (destination.yaw != null) s.yaw = destination.yaw
     refreshWater()
     if (!reduced) {
       const turn = yaw - s.yaw
@@ -510,8 +520,22 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         nextRoof = support
         return true
       }
-      if (vx && !move(s.x + vx * t, s.z, vx * targetX > 0)) vx = 0
-      if (vz && !move(s.x, s.z + vz * t, vz * targetZ > 0)) vz = 0
+      if (hasStation && aboard(s.x, s.z)) {
+        // Slide parallel to the carriage rather than snagging on each row
+        // of seats. A nearly straight walk follows the narrow centre aisle.
+        const c = Math.cos(bearing), sn = Math.sin(bearing)
+        let along = c * vx + sn * vz, across = c * vz - sn * vx
+        const offset = railLocal(s.x, s.z)[1] - express.w
+        if (Math.abs(offset) < 0.65 && Math.abs(across) < Math.abs(along) * 0.26)
+          across = -offset * Math.abs(along) * 1.5
+        if (across && !move(s.x - sn * across * t, s.z + c * across * t, false)) across = 0
+        if (along && !move(s.x + c * along * t, s.z + sn * along * t, false)) along = 0
+        vx = c * along - sn * across
+        vz = sn * along + c * across
+      } else {
+        if (vx && !move(s.x + vx * t, s.z, vx * targetX > 0)) vx = 0
+        if (vz && !move(s.x, s.z + vz * t, vz * targetZ > 0)) vz = 0
+      }
 
       const drop = ground - next
       if (!airborne && drop <= stepHeight) {
@@ -539,6 +563,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           vy = 0
           reach = -Infinity
         }
+      }
+      if (s.jump && hasStation && aboard(s.x, s.z) && s.jump > 0.2 + s.crouch) {
+        s.jump = 0.2 + s.crouch
+        vy = Math.min(vy, 0)
       }
       if (s.jump && hasSun) {
         const cap = sunCeiling(s.x, s.z, s.sunUpper) - ground - 1.89 + s.crouch

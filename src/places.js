@@ -66,7 +66,7 @@ export const places = [
     id: 'station',
     shortRu: 'Станция',
     aboutRu:
-      'У южных ступеней стоит электричка на Петербург. Пройдите вдоль платформы мимо деревянной билетной кассы к настилу и островной платформе.',
+      'Войдите в электричку через открытые красные двери. Между вагонами двери раздвигаются сами. Чтобы сесть, посмотрите на синее кресло и нажмите E или «Сесть».',
     name: 'Railway station',
     ru: 'Станция Кузнечное',
     label: 'Railway station',
@@ -78,16 +78,16 @@ export const places = [
     walkFov: 42.34,
     high: 8,
     otherWalk: {
-      ru: 'К электричке',
-      en: 'By the train',
-      walk: [817.15455, 1115.97034],
-      heading: 293,
-      tilt: 0,
-      walkFov: 39,
+      ru: 'У дверей',
+      en: 'At the doors',
+      walk: [797.07902, 1093.72475],
+      heading: 234.7967,
+      tilt: 0.025,
+      walkFov: 65,
     },
-    photos: ['station', 'station-0384', 'station-cash', 'station-island', 'station-winter', 'train'],
+    photos: ['station', 'station-0384', 'station-saloon', 'station-cash', 'station-island', 'station-winter', 'train'],
     about:
-      'The St Petersburg train stands by the south steps. Walk north past the timber ticket office to the plank crossing and the island platform.',
+      'Walk through the open red doors. The doors between cars slide open as you approach. Look at a blue seat and press E or tap Sit down.',
   },
   {
     id: 'town',

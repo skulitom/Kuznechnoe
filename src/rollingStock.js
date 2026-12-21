@@ -1,6 +1,6 @@
 import { passengerTrains } from './passengerTrains.js'
 import { panels, photoPlane } from './projection.js'
-import { bearing, cabStart, cars, carLength, datum, railPoint, serviceWagons } from './stationPlan.js'
+import { bearing, blueW, blueTurn, cabStart, cars, carLength, datum, railPoint, serviceWagons } from './stationPlan.js'
 
 // ET2ML-078. The two ends use the same view of the cab from Никич,
 // CC BY-SA 3.0. Crop tightly to the metalwork and windows, excluding
@@ -73,14 +73,14 @@ export function rollingStock(ctx) {
   }
   for (let i = 0; i < cars; i++) {
     const u = cabStart + (i + 0.5) * carLength,
-      w = 3.767 + 0.00049 * u
+      w = blueW(u)
     const [x, z] = railPoint(u, w),
-      f = frame(x, datum, z, bearing + 0.00049),
+      f = frame(x, datum, z, bearing + blueTurn),
       { local, box } = f
     const first = i === 0,
       last = i === cars - 1
-    if (first) cab(cabStart, 3.767, 1)
-    if (last) cab(cabStart + cars * carLength, w, -1)
+    if (first) cab(cabStart, blueW(cabStart), 1)
+    if (last) cab(cabStart + cars * carLength, blueW(cabStart + cars * carLength), -1)
     const a = first ? -9.04 : -10.32,
       b = last ? 9.04 : 10.32,
       l = b - a,
@@ -138,7 +138,6 @@ export function rollingStock(ctx) {
     }
   }
   face.finish()
-  passengerTrains(ctx, truck)
   for (const [i, [u, w, turn]] of serviceWagons.entries()) {
     const [x, z] = railPoint(u, w),
       f = frame(x, datum, z, bearing + turn),
@@ -161,4 +160,5 @@ export function rollingStock(ctx) {
         box(-4.588, 3.192 - j * 0.096, 1.531 * side, 0.674 - (j % 3) * 0.095, 0.041, 0.021, 0x9a9887)
     }
   }
+  return passengerTrains(ctx, truck)
 }

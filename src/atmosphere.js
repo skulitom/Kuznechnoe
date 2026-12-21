@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { aboard, datum } from './stationPlan.js'
 import { inShop } from './marketPlan.js'
 import { inSunShop, sill } from './sunPlan.js'
 import { streetLighting } from './streetLighting.js'
@@ -44,7 +45,8 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   if (rain) uniforms.daylight.value.multiplyScalar(0.72)
   const { x, y, z } = camera.position
   const above = y - height(x, z)
-  const indoors = (above < 5.6 && inShop(x, z, true)) || (y < sill + 5.6 && inSunShop(x, z))
+  const indoors = (above < 5.6 && inShop(x, z, true)) || (y < sill + 5.6 && inSunShop(x, z)) ||
+    (y < datum + 4.5 && !!aboard(x, z))
   // Limit the optical depth at the orbit target even when the camera is
   // looking almost horizontally across town. Walk keeps the ground fog.
   const orbit = state.mode === 'aerial' && !state.target ? state.r : 0
@@ -71,7 +73,7 @@ export function outdoorMaterials(scene, uniforms, sky, height) {
   scene.traverse((object) => {
     if (!object.material || object === sky || object === lamps) return
     for (const mat of [object.material].flat()) {
-      if (seen.has(mat)) continue
+      if (seen.has(mat) || mat.userData.cabin) continue
       seen.add(mat)
       const before = mat.onBeforeCompile, key = mat.customProgramCacheKey()
       const windows = mat.userData.homeWindows

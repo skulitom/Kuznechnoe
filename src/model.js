@@ -1048,7 +1048,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     data,
     Batch,
   })
-  buildPlatform({ frame, H, scene, assets, apron, rod, cable, solid, plants, Batch, surface, season })
+  const updateTrain = buildPlatform({ frame, H, scene, assets, apron, rod, cable, solid, plants, Batch, surface, season })
   levelCrossing({ data, frame, H, rod, cable, solid, tops, apron, asphalt, roads, gravel, plants })
   for (const [path, width] of yardTracks)
     strip(width > 2 ? downhill : footway, path, width, 0.059, 0xb29c82, 3.48)
@@ -1756,6 +1756,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     wind,
     beachNet,
     dandelions,
+    updateTrain,
     updateMarket,
     updateSunShop,
     rocks,

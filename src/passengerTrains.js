@@ -1,4 +1,5 @@
-import { bearing, datum, railPoint, express, islandTrain } from './stationPlan.js'
+import { commuterInterior } from './commuterInterior.js'
+import { bearing, datum, railPoint, express, coaches, deck, doorway, islandTrain } from './stationPlan.js'
 
 // One printed sheet for the vehicle markings, destination blinds and windows.
 // Draw the graphics locally. The panes on the cab follow its inclined shell.
@@ -206,70 +207,104 @@ export function passengerTrains({ frame, rod, scene, solid, surface, Batch }, tr
     }
     box(-2.94, 4.524, 0, 1.14, 0.176, 1.38, 0x3d4245)
   }
-  function body(f, left, right, local) {
-    const { box, local: p } = f,
-      mid = (left + right) / 2,
-      len = right - left,
-      half = local ? 1.62 : 1.548
-    box(mid, 2.692, 0, len, 2.65, half * 2, grey)
-    box(mid, 1.39, 0, len + 0.016, 0.584, 2 * half + 0.013, skirt)
-    box(mid, 0.977, 0, len * 0.43, 0.588, 2.33, charcoal)
-    const roof = (u, t) => p(u, 4.491 - 0.481 * t * t, t * half)
+  function roof(f, left, right, half, colour) {
+    const p = f.local
+    const top = (u, t) => p(u, 4.491 - 0.481 * t * t, t * half)
     for (let i = -6; i < 6; i++) {
-      const a = i / 6,
-        b = (i + 1) / 6
-      solid.face([roof(left, a), roof(left, b), roof(right, b), roof(right, a)], local ? 0x555b60 : 0x83878b)
-      for (let u of [right, left])
-        solid.face([roof(u, b), roof(u, a), p(u, 4, a * half), p(u, 4, b * half)], skirt)
+      const a = i / 6, b = (i + 1) / 6
+      solid.face([top(left, a), top(left, b), top(right, b), top(right, a)], colour)
+      for (const u of [right, left])
+        solid.face([top(u, b), top(u, a), p(u, 4, a * half), p(u, 4, b * half)], skirt)
     }
-    for (let side of [-1, 1]) {
-      const sign = local ? Math.sign(left + right) : 0
-      const d = sign > 0 ? right - 2.34 : left + 2.34
-      for (let y of [1.816, 1.99, 2.119, 2.245, 3.688, 3.786])
-        box(mid, y, side * (half + 0.012), len, 0.033, 0.032, trim)
-      box(mid, 1.674, side * (half + 0.018), len, 0.078, 0.035, red)
-      if (!local) {
-        for (const offset of [-1, 1])
-          panel(p, side, mid + offset * 7.4, 2.83, half + 0.043, 6.9, 2.32, stripe)
-        panel(p, side, mid, 3.02, half + 0.056, 0.51, 0.635, [1024, 528, 420, 479])
-      } else {
-        box(d, 2.74, side * (half + 0.029), 4.68, 2.549, 0.062, red)
-        for (const y of [1.816, 1.99, 2.119, 2.245, 3.688, 3.786])
-          box(d, y, side * (half + 0.069), 4.68, 0.029, 0.014, 0xc63132)
-        panel(p, side, mid, 2.023, half + 0.054, 0.78, 0.407, stripe)
+  }
+  function islandBody(f, len) {
+    const { box, local: p } = f, half = 1.548
+    box(0, 2.692, 0, len, 2.65, half * 2, grey)
+    box(0, 1.39, 0, len + 0.016, 0.584, 2 * half + 0.013, skirt)
+    box(0, 0.977, 0, len * 0.43, 0.588, 2.33, charcoal)
+    roof(f, -len / 2, len / 2, half, 0x83878b)
+    for (const side of [-1, 1]) {
+      for (const y of [1.816, 1.99, 2.119, 2.245, 3.688, 3.786])
+        box(0, y, side * (half + 0.012), len, 0.033, 0.032, trim)
+      box(0, 1.674, side * (half + 0.018), len, 0.078, 0.035, red)
+      panel(p, side, 0, 3.02, half + 0.056, 0.51, 0.635, [1024, 528, 420, 479])
+      for (const offset of [-1, 1]) {
+        panel(p, side, offset * 7.4, 2.83, half + 0.043, 6.9, 2.32, stripe)
+        const door = offset * (len / 2 - 1.046)
+        box(door, 2.62, side * (half + 0.053), 0.935, 2.448, 0.049, charcoal)
+        box(door, 2.619, side * (half + 0.079), 0.846, 2.394, 0.051, 0x777d7c)
+        box(door, 2.935, side * (half + 0.116), 0.462, 0.86, 0.038, 0x172529)
+        box(door, 1.422, side * (half + 0.081), 0.903, 0.064, 0.183, trim)
+        for (const y of [0.646, 0.891, 1.133]) box(door, y, side * 1.42, 0.81, 0.055, 0.271, 0x6c6c64)
+        for (const k of [-1, 1])
+          rod(p(door + k * 0.439, 0.603, side * 1.49), p(door + k * 0.439, 1.43, side * 1.49), 0.025, trim)
       }
-      for (let j of [-1, 1]) {
-        const door = j > 0 ? right - 1.046 : left + 1.046
-        const width = local ? 1.57 : 0.883
-        box(door, 2.62, side * (half + 0.053), width + 0.052, 2.448, 0.049, charcoal)
-        for (const k of local ? [-1, 1] : [0]) {
-          const x = door + k * 0.392
-          box(x, 2.619, side * (half + 0.079), local ? 0.754 : 0.846, 2.394, 0.051, local ? red : 0x777d7c)
-          box(x, 2.935, side * (half + 0.116), local ? 0.32 : 0.462, 0.86, 0.038, 0x172529)
-        }
-        box(door, 1.422, side * (half + 0.081), width + 0.02, 0.064, 0.183, trim)
-        if (!local) {
-          for (const y of [0.646, 0.891, 1.133]) box(door, y, side * 1.42, 0.81, 0.055, 0.271, 0x6c6c64)
-          for (const k of [-1, 1])
-            rod(p(door + k * 0.439, 0.603, side * 1.49), p(door + k * 0.439, 1.43, side * 1.49), 0.025, trim)
-        }
-      }
-      const count = local ? 10 : 12
-      for (let j = 0; j < count; j++) {
-        const x = mid + (j + 0.5 - count / 2) * ((len - 4.39) / count)
-        panel(
-          p,
-          side,
-          x,
-          2.99,
-          half + 0.084,
-          local ? 1.246 : 1.133,
-          1.038,
-          local ? [1024, 0, 512, 512] : [1536, 0, 512, 512],
-        )
-        box(x, 2.99, side * (half + 0.055), local ? 1.297 : 1.19, 1.092, 0.048, 0x222325)
+      for (let j = 0; j < 12; j++) {
+        const x = (j - 5.5) * ((len - 4.39) / 12)
+        panel(p, side, x, 2.99, half + 0.084, 1.133, 1.038, [1536, 0, 512, 512])
+        box(x, 2.99, side * (half + 0.055), 1.19, 1.092, 0.048, 0x222325)
       }
     }
+  }
+  // Leave real openings in the outer skin. The lining, window seals,
+  // vestibule steps and saloon fittings share these coordinates.
+  function commuter(car) {
+    const { start, end, first, last, lo, hi, a, b, doors, bays } = car
+    const mid = (start + end) / 2, f = at(mid, express.w)
+    const { box, local: p } = at(0, express.w)
+    if (first) cab(at(start, express.w, Math.PI))
+    if (last) cab(at(end, express.w))
+    for (const k of [-1, 1]) truck(f, k * 8.63)
+    f.box(0, 0.977, 0, 10.5, 0.588, 2.33, charcoal)
+    roof(f, lo - mid, hi - mid, 1.62, 0x555b60)
+    const span = (x, y, z, l, h, d, color) => box(x, y + deck, z, l, h, d, color)
+    for (const side of [-1, 1]) {
+      const z = side * 1.585, m = (a + b) / 2
+      span(m, 0.4, z, b - a, 0.8, 0.07, grey)
+      span(m, 2.35, z, b - a, 0.48, 0.07, grey)
+      span(m, -0.17, z, b - a, 0.34, 0.093, skirt)
+      const bay = (b - a) / bays
+      for (let j = 0; j <= bays; j++) {
+        const edge = j === 0 || j === bays
+        span(a + j * bay + (edge ? (j ? -1 : 1) * (bay - 1.51) / 4 : 0),
+          1.455, z, (bay - 1.51) * (edge ? 0.5 : 1), 1.31, 0.07, grey)
+      }
+      for (const y of [0.36, 0.48, 0.59, 0.7, 2.22, 2.34])
+        span(m, y, side * 1.632, b - a, 0.033, 0.032, trim)
+      span(m, 0.244, side * 1.637, b - a, 0.078, 0.035, red)
+      panel(p, side, m, 1.97, 1.661, 0.75, 0.32, stripe)
+      for (const door of doors) {
+        const { u } = door, open = side < 0 && door.open
+        span(u, 2.405, z, 2.32, 0.37, 0.074, red)
+        for (const k of [-1, 1]) {
+          span(u + k * 0.985, 1.11, z, 0.35, 2.22, 0.075, red)
+          span(u + k * 0.796, 1.103, side * 1.603, 0.048, 2.214, 0.138, charcoal)
+          // At the car end only the leading part of the leaf shows outside its pocket.
+          const pocket = open && (k < 0 ? u - lo : hi - u) < 1.2
+          const leaf = u + k * (pocket ? 0.981 : open ? 1.197 : 0.408)
+          span(leaf, 1.096, side * 1.697, pocket ? 0.354 : 0.798, 2.188, 0.074, red)
+          span(leaf, 1.374, side * 1.739, pocket ? 0.208 : 0.455, 0.988, 0.024, 0x212832)
+          span(leaf, 1.374, side * 1.757, pocket ? 0.151 : 0.391, 0.918, 0.016, 0x34414a)
+          if (open) span(u + k * 0.777, 1.118, side * 1.7, 0.045, 2.21, 0.084, charcoal)
+        }
+        if (!open) span(u, 1.1, side * 1.566, doorway, 2.21, 0.052, charcoal)
+        if (!open || !door.low) span(u, -0.17, z, 2.32, 0.34, 0.093, skirt)
+      }
+    }
+    if (!last) {
+      // The rubber bellows surround a clear gangway, including below the sill.
+      for (let i = -3; i <= 3; i++) {
+        const r = i % 2 ? 1.25 : 1.185
+        for (const side of [-1, 1]) span(end + i * 0.06, 1.18, r * side, 0.061, 2.5, 0.073, charcoal)
+        span(end + i * 0.06, 2.522, 0, 0.061, 0.214, r * 2, charcoal)
+      }
+    }
+    if (first || last || car.number === 3) pantograph(at(first ? start + 17.1 : end - 17.1, express.w))
+    const dir = first ? -1 : 1
+    f.box(dir * 7.37, 4.581, 0, 2.217, 0.648, 2.32, skirt)
+    for (const side of [-1, 1])
+      for (let j = 0; j < 7; j++)
+        f.box(dir * 7.37, 4.371 + j * 0.073, side * 1.177, 2.07, 0.039, 0.05, 0x141c22)
   }
   function pantograph({ box, local: p }) {
     box(0, 4.586, 0, 2.18, 0.187, 1.47, skirt)
@@ -282,26 +317,13 @@ export function passengerTrains({ frame, rod, scene, solid, surface, Batch }, tr
     }
     box(0, 6.75, 0, 0.399, 0.1, 1.721, charcoal)
   }
-  const span = (express.end - express.start) / 2
-  for (const dir of [-1, 1]) {
-    const u = dir === 1 ? express.end : express.start
-    const f = at(u - (span * dir) / 2, express.w)
-    cab(at(u, express.w, dir > 0 ? 0 : Math.PI))
-    body(f, -span / 2 + (dir < 0 ? 3.6 : 0.2), span / 2 - (dir > 0 ? 3.6 : 0.2), true)
-    for (const k of [-1, 1]) truck(f, k * 8.63)
-    pantograph(at(u - 17.1 * dir, express.w))
-    f.box(dir * 7.37, 4.581, 0, 2.217, 0.648, 2.32, skirt)
-    for (const side of [-1, 1])
-      for (let j = 0; j < 7; j++)
-        f.box(dir * 7.37, 4.371 + j * 0.073, side * 1.177, 2.07, 0.039, 0.05, 0x141c22)
-  }
-  at((express.start + express.end) / 2, express.w).box(0, 2.68, 0, 0.45, 2.68, 2.625, charcoal)
+  for (const car of coaches) commuter(car)
   for (const { u, w, turn, length, loco } of islandTrain) {
     const f = at(u, w, turn),
       { box, local: p } = f
     for (const s of [-1, 1]) truck(f, s * (length / 2 - 3.45))
     if (!loco) {
-      body(f, -length / 2, length / 2, false)
+      islandBody(f, length)
       box(-length / 2, 2.66, 0, 0.47, 2.88, 2.35, charcoal)
       for (let i = -8; i <= 8; i += 4) box(i, 4.482, 0, 1, 0.118, 0.76, 0x666b6f)
     } else {
@@ -324,4 +346,5 @@ export function passengerTrains({ frame, rod, scene, solid, surface, Batch }, tr
     }
   }
   prints.finish(scene, sheet, { alphaTest: 0.45 })
+  return commuterInterior(scene, surface, Batch)
 }

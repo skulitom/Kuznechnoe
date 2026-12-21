@@ -53,6 +53,11 @@ import {
   flights,
   accessRamp,
   express,
+  coaches,
+  blueW,
+  aboard,
+  trainBlocked,
+  stepRise as coachStep,
   islandTrain,
   stationFloor,
   stationSurface,
@@ -1434,7 +1439,84 @@ test('the south ramp joins both decks alongside the stairs and keeps the crossin
     assert.deepEqual(player.start(x,z,0), {x,z})
   }
 })
-test('the island, boarding shelter and all three platform approaches are open, with solid trains', () => {
+function trainWalker(u, w) {
+  const [x, z] = railPoint(u, w)
+  const s = { x, z, yaw: 0, pitch: 0, mode: 'walk', season: 1 }
+  const p = walker(town, s, true, (x, z) => stationFloor(x, z, H(x, z)), H)
+  p.reset()
+  function go(u, w) {
+    const [tx, tz] = railPoint(u, w)
+    s.yaw = Math.atan2(s.x - tx, s.z - tz)
+    for (let i = 0; i < 550 && Math.hypot(tx - s.x, tz - s.z) > 0.18; i++)
+      p.step(0.04, 0, -1, true)
+    p.stop()
+    assert.ok(Math.hypot(tx - s.x, tz - s.z) < 0.19, 'stuck at ' + railLocal(s.x, s.z) + ' going to ' + [u, w])
+    assert.equal(s.jump, 0)
+  }
+  return { s, p, go }
+}
+
+test('board and leave each open door on both heights of the station platform', () => {
+  const doors = coaches.flatMap(c => c.doors)
+  assert.equal(doors.filter(d => d.open).length, 11)
+  for (const { u, low, open } of doors) {
+    assert.equal(trainBlocked(...railPoint(u, 2.27)), !open)
+    assert.ok(trainBlocked(...railPoint(u, 5.29)))
+    if (!open) continue
+    let last = low ? lower : deck
+    for (let w = 0; w < express.w; w += 0.04) {
+      const next = stationSurface(u, w)
+      assert.ok(next >= last && next - last <= coachStep + 1e-6)
+      last = next
+    }
+    assert.equal(last, deck)
+    const { s, go } = trainWalker(u, 0)
+    go(u, express.w)
+    assert.ok(aboard(s.x, s.z))
+    go(u, 0)
+    assert.ok(!aboard(s.x, s.z))
+  }
+})
+
+test('the full six-car aisle is continuous in both directions with solid sides and cabs', () => {
+  assert.equal(coaches.length, 6)
+  const start = coaches[0].doors[0].u, end = coaches.at(-1).doors[1].u
+  const { go, p, s } = trainWalker(start, express.w)
+  go(end, express.w)
+  go(start, express.w)
+  // A small steering error should not strand a visitor at the next bulkhead.
+  s.yaw = -Math.PI / 2 - bearing + 0.13
+  p.step(18, 0, -1, true)
+  assert.equal(aboard(s.x, s.z)?.number, 6)
+  for (const car of coaches) {
+    const u = (car.a + car.b) / 2
+    for (const offset of [-1.6, -0.7, 0.7, 1.6]) assert.ok(trainBlocked(...railPoint(u, express.w + offset)))
+  }
+  for (const u of [express.start + 1, express.end - 1]) assert.ok(trainBlocked(...railPoint(u, express.w)))
+})
+
+test('train seats face along the car, allow a friend and return to the aisle', () => {
+  for (const car of coaches) for (const side of [-1, 1]) {
+    const row = car.rows[side > 0 ? 3 : car.rows.length - 3]
+    const { p, s } = trainWalker(row.u, express.w)
+    s.yaw = side > 0 ? Math.PI - bearing : -bearing
+    const seat = p.seatAction()
+    const friend = { ...seat, seatYaw: seat.yaw }
+    const meet = p.beside(friend)
+    assert.ok(Math.abs(railLocal(meet.x, meet.z)[1] - express.w) < 0.01)
+    assert.ok(p.toggleSeat(friend))
+    assert.ok(Math.abs(Math.hypot(s.x - seat.x, s.z - seat.z) - 0.5) < 0.01)
+    assert.equal(aboard(s.x, s.z), car)
+    assert.equal(Math.sign(-Math.sin(s.seat.yaw)), row.dir)
+    assert.ok(Math.abs(s.yaw - s.seat.yaw) > 0.4)
+    assert.ok(p.toggleSeat())
+    assert.ok(!s.seat && !trainBlocked(s.x, s.z))
+    assert.equal(s.yaw, seat.yaw)
+    assert.ok(Math.abs(railLocal(s.x, s.z)[1] - express.w) < 0.01)
+  }
+})
+
+test('the island, boarding shelter and platform approaches are open and the other trains are solid', () => {
   const player = walker(town, {}, true)
   for (const [u, w] of [
     [9.6, -55],
@@ -1447,13 +1529,14 @@ test('the island, boarding shelter and all three platform approaches are open, w
     [-1.81, 6.57],
     [0.3, 0.04],
     [60, 0.06],
+    [149, 3.8],
   ]) {
     const [x, z] = railPoint(u, w)
     assert.deepEqual(player.start(x, z, 0), { x, z })
   }
   for (const [u, w] of [
     [8.5, 3.77],
-    [149, 3.8],
+    [149, blueW(149)],
     [-25.8, -9.65],
     [29.5, 10],
     [-3.8, -3.29],
