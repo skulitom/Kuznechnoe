@@ -10,6 +10,7 @@ export function treeShade() {
   map.minFilter = map.magFilter = T.LinearFilter
   const centre = new T.Vector2(Infinity, Infinity)
   const cells = new Map()
+  const nearby = []
   const cell = x => Math.floor(x / 16)
   let positions
   function index(base, species) {
@@ -39,14 +40,18 @@ export function treeShade() {
     if (centre.x === a * 16 + 8 && centre.y === b * 16 + 8) return
     centre.set(a * 16 + 8, b * 16 + 8)
     pixels.fill(0)
+    nearby.length = 0
     for (let i = a - 2; i <= a + 2; i++)
       for (let j = b - 2; j <= b + 2; j++) {
         const group = cells.get(i * 1000 + j)
-        if (group) for (const at of group) stamp(at)
+        if (group) for (const at of group) {
+          stamp(at)
+          nearby.push(at / 4)
+        }
       }
     map.needsUpdate = true
   }
-  return { index, update, map, centre }
+  return { index, update, map, centre, nearby }
 }
 
 export const forestFloor = `

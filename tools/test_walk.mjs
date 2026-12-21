@@ -114,6 +114,7 @@ import { journey } from '../src/world.js'
 import { sampler } from '../src/landscape.js'
 import { addCrown, plantShrub, plantTree } from '../src/treePlacement.js'
 import { treeShade } from '../src/treeShade.js'
+import { nearbyTrees } from '../src/treeDetail.js'
 import { paving, roadSections, crossSection, pavementLevels } from '../src/paving.js'
 
 import {
@@ -2430,6 +2431,54 @@ test('the first opaque trunk pixels penetrate the bank without shortening the tr
       assert.ok(Math.abs(base + size - (ground + height)) < 1e-6)
     }
   }
+})
+
+test('woodland detail is rooted and repeatable across tile, height and road boundaries', () => {
+  const geometry = new THREE.InstancedBufferGeometry()
+  // Wild birch, ornamental spruce, high crown on an existing trunk and a shrub.
+  const data = []
+  plantTree(data, -15, 5, 7, 13, true)
+  plantTree(data, 16, 7, 8, 9, false)
+  data.push(8, 11, 4, 6, 8, 7, 4, 2)
+  geometry.setAttribute('base', new THREE.InstancedBufferAttribute(new Float32Array(data), 4))
+  const tags = [4, 1, 2, 9].flatMap(kind => [kind, 0.4, 0.7, 0.1])
+  geometry.setAttribute('species', new THREE.InstancedBufferAttribute(new Float32Array(tags), 4))
+  geometry.setAttribute('rooted', new THREE.InstancedBufferAttribute(new Uint8Array([1, 2, 0, 0]), 1))
+  const shade = treeShade(), scene = new THREE.Scene()
+  shade.index(geometry.attributes.base, geometry.attributes.species)
+  const ground = (x, z) => 5 + (x + 15) * 0.2 - (z - 7) * 0.4
+  const refresh = nearbyTrees(scene, geometry, shade, { detailRadius: { value: 31 } }, null, '', ground, x => x < -14)
+  function draw(x, y) {
+    const eye = { x, y, z: 7 }
+    shade.update(eye)
+    refresh(eye)
+    const instances = []
+    for (const { visible, geometry } of scene.children) {
+      if (!visible) continue
+      const { base, species, position } = geometry.attributes
+      assert.ok(position.array.every(Number.isFinite))
+      for (let i = 0; i < geometry.instanceCount; i++) {
+        const p = new THREE.Vector4().fromBufferAttribute(base, i)
+        if (species.getX(i) >= 8) {
+          assert.ok(p.x < -14)
+          assert.ok(Math.abs(p.y - ground(p.x, p.z)) < 1e-5)
+        } else {
+          geometry.computeBoundingBox()
+          assert.ok(geometry.boundingBox.min.y < 0 && geometry.boundingBox.max.y >= 1)
+        }
+        instances.push([species.getX(i), ...p.toArray()])
+      }
+    }
+    return instances
+  }
+  const initial = draw(0.1, 7)
+  assert.deepEqual(initial.filter(row => row[0] !== 8).map(row => row[0]).sort(), [1, 4])
+  assert.ok(initial.length > 2)
+  assert.deepEqual(draw(-0.1, 7), initial)
+  assert.deepEqual(draw(-0.1, 180), [])
+  assert.deepEqual(draw(-0.1, 7), initial)
+  assert.deepEqual(draw(200, 7), [])
+  assert.deepEqual(draw(0.1, 7), initial)
 })
 
 test('contact shade stays at the root across tile boundaries and ignores loose leaves', () => {

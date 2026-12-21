@@ -196,6 +196,7 @@ export async function createWorld(canvas, data, found) {
     )
   const levels = waterLevels(data.lakes)
   const lake = water(scene, levels, coast, season, small, streams, overcast, tracks)
+  const breeze = { value: 0 }
   const refreshTrees = forest(
     scene,
     new Uint16Array(trees),
@@ -212,9 +213,10 @@ export async function createWorld(canvas, data, found) {
     (x, z) => ridges(x, z, streams.treeGround(x, z)),
     streams.inside,
     shade,
+    breeze,
   )
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small)
-  const roadside = verges(scene, data, H, season, roads, plants, overcast)
+  const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze)
   const cats = neighbourhoodCats(scene, H)
   const showEggs = easterEggs(scene, H, found)
   outdoorMaterials(scene, climate, dome, H, cats.materials)
@@ -253,6 +255,7 @@ export async function createWorld(canvas, data, found) {
     const { x, z, yaw, pitch, r, mode } = state
     showEggs(state)
     wind(time)
+    breeze.value = reduced ? 0 : time
     if (beachNet) beachNet.visible = !season.value.z
     dandelions.visible = !season.value.y && !season.value.z
     const at = state.target
@@ -301,7 +304,7 @@ export async function createWorld(canvas, data, found) {
     grassVisibility(camera)
     dryGrass(camera)
     youngGrass(camera)
-    if (refreshTrees()) {
+    if (refreshTrees(camera.position)) {
       renderer.shadowMap.needsUpdate = true
       lake.refresh()
     }

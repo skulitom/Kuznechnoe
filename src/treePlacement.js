@@ -50,6 +50,7 @@ export const treeProjection = `
     offset+=pitch*(corner.y-pivot)*vec3(up.x,0.,up.z)*.76;
     float side=bare>.5 && species.z>.5 ? -corner.x : corner.x;
     uv=(vec2(column,2.-floor(kind*.25))+vec2(.5+side,corner.y))*vec2(.25,1./3.);
+    if(species.w<0.)uv.y+=1.;
     if(bough)uv=(vec2(column,2.)+vec2(.5+side,.27+.725*corner.y))*vec2(.25,1./3.);
     return base.xyz+base.w*offset;
   }

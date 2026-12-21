@@ -37,7 +37,9 @@ Open [the local preview](http://127.0.0.1:5177/). A browser with hardware accele
 | Route | Choose a stop, drag the elevation profile, or switch between aerial and ground views. Space pauses and resumes. Choose Walk to take over at the current position. Append `#route=995` to load the ground view paused 995 m from the start. |
 | Display | F toggles fullscreen, H hides the interface, Home returns to the overview. Open the season menu at the top right in 3D or Walk. Each of the four seasons supports clear skies, overcast skies, rain, snow or mist at morning, daytime, evening or night. |
 
-Try `?season=winter&sky=snow&time=evening#walk=61.122732,29.880367,108,2,70` for a snowy evening. The season controls ground cover, ice and footsteps. Weather controls the sky, visibility and falling rain or snow. The time choices use preset lighting and approximate sunrise and sunset directions. The default is a clear summer day. The browser’s reduced-motion setting holds the rain and snow still.
+Try `?season=winter&sky=snow&time=evening#walk=61.122732,29.880367,108,2,70` for a snowy evening. The season controls ground cover, ice and footsteps. Weather controls the sky, visibility and falling rain or snow. The time choices use preset lighting and approximate sunrise and sunset directions. The default is a clear summer day. The browser’s reduced-motion setting holds the rain, snow and foliage still.
+
+Walk [under the spruces](https://skulitom.github.io/Kuznechnoe/#walk=61.12020004,29.88956022,325,-4,59) or [past the birches in autumn](https://skulitom.github.io/Kuznechnoe/?season=autumn#walk=61.11781289,29.87269252,328,-8,65). Nearby trees have three-dimensional trunks and branches. Distant stands use simpler silhouettes, with a shorter transition distance on touch screens and software renderers.
 
 The travel line is a visual reconstruction. It does not establish public access, current conditions or safe crossings. Individual building details, trees, equipment, trains, road widths and seasons are approximations. Satellite surface measurements include roofs and vegetation. Heights and local slopes remain estimates after filtering.
 

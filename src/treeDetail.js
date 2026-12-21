@@ -1,0 +1,375 @@
+import * as T from 'three'
+import { barkTexture } from './branchAtlas.js'
+
+const up = new T.Vector3(0, 1, 0)
+const radial = (angle, distance, rise = 0) =>
+  new T.Vector3(Math.cos(angle) * distance, rise, Math.sin(angle) * distance)
+
+// One reusable tree per habit. Build in units of tree height, with y=0
+// at the soil, so rotating a stand never changes its contact with a slope.
+export function treeShape(type) {
+  const pine = type === 0,
+    spruce = type === 1,
+    birch = type === 2,
+    broad = type >= 2
+  let seed = 12381 + type * 781
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const pos = [],
+    normal = [],
+    uv = [],
+    faces = []
+  function vertex(p, n, u, v, tile) {
+    pos.push(...p)
+    normal.push(...n)
+    uv.push(u, v, tile)
+  }
+  function quad(a, b, c, d) {
+    faces.push(a, b, c, a, c, d)
+  }
+  // Overlap the joints. The bark coordinates continue up the central stem.
+  function wood(a, b, r, s, sides = 4) {
+    const d = b.clone().sub(a).normalize()
+    const across = new T.Vector3(1, 0, 0).applyQuaternion(new T.Quaternion().setFromUnitVectors(up, d))
+    const start = pos.length / 3
+    for (let j = 0; j <= sides; j++) {
+      const n = across.clone().applyAxisAngle(d, (j * 2 * Math.PI) / sides)
+      const rough = 1 + 0.085 * Math.sin((j * 5 * 2 * Math.PI) / sides)
+      vertex(
+        a
+          .clone()
+          .addScaledVector(d, -r * 0.17)
+          .addScaledVector(n, r * rough),
+        n,
+        j / sides,
+        a.y,
+        -1,
+      )
+      vertex(
+        b
+          .clone()
+          .addScaledVector(d, s * 0.17)
+          .addScaledVector(n, s * rough),
+        n,
+        j / sides,
+        b.y,
+        -1,
+      )
+      const k = start + j * 2
+      if (j) quad(k - 2, k, k + 1, k - 1)
+    }
+  }
+  // A pair of folded sprays occupies the fork in world space. Looking up
+  // from beneath the tree reveals the underside instead of a thin edge.
+  function fan(a, b, w, tile, angle) {
+    const axis = b.clone().sub(a).normalize()
+    const right = axis.clone().cross(up)
+    if (right.lengthSq() < 0.00001) right.set(1, 0, 0)
+    right.normalize().applyAxisAngle(axis, angle)
+    const n = right.clone().cross(axis)
+    const start = pos.length / 3
+    for (const x of [-1, 0, 1]) {
+      const p = right.clone().multiplyScalar(x * w)
+      const edge = p.clone().addScaledVector(n, Math.abs(x) * w * 0.33)
+      vertex(a.clone().add(edge), n, (x + 1) * 0.5, 0, tile)
+      vertex(b.clone().add(edge), n, (x + 1) * 0.5, 1, tile)
+    }
+    for (const i of [start, start + 2]) quad(i, i + 2, i + 3, i + 1)
+  }
+  function finish() {
+    const geom = new T.InstancedBufferGeometry()
+    geom.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    geom.setAttribute('normal', new T.Float32BufferAttribute(normal, 3))
+    geom.setAttribute('surface', new T.Float32BufferAttribute(uv, 3))
+    geom.setIndex(faces)
+    return geom
+  }
+  if (type === 5) {
+    // Fine, bowed blades are independently lit, even when viewed edge on.
+    for (let j = 0; j < 26; j++) {
+      const a = j * 2.4,
+        h = 0.39 + random() * 0.61
+      const root = radial(a, 0.21 * random(), -0.12)
+      const right = radial(a + 1.57, 0.012 + 0.013 * random())
+      const bend = root.clone().add(radial(a, 0.21, h * 0.83))
+      const start = pos.length / 3
+      vertex(root.clone().sub(right), up, 0, 0, 4)
+      vertex(root.clone().add(right), up, 1, 0, 4)
+      vertex(bend.clone().sub(right), up, 0, 0.69, 4)
+      vertex(bend.clone().add(right), up, 1, 0.69, 4)
+      vertex(bend.clone().add(radial(a, 0.12 + 0.29 * random(), h * (random() - 0.23) * 0.43)), up, 0.5, 1, 4)
+      quad(start, start + 1, start + 3, start + 2)
+      faces.push(start + 2, start + 3, start + 4)
+    }
+    return finish()
+  }
+  if (type === 4) {
+    for (let i = 0; i < 6; i++) {
+      const a = i * 2.4,
+        h = 0.42 + 0.58 * random()
+      const root = radial(a, random() * 0.18, -0.084)
+      fan(root, root.clone().add(radial(a, h * 0.91, h)), h * 0.66, 3, 0.65 * random())
+    }
+    return finish()
+  }
+  const width = birch ? 0.0105 : broad ? 0.017 : pine ? 0.014 : 0.012
+  const lean = (broad ? 0.037 : 0.014) * (random() - 0.4)
+  const stem = (t) =>
+    new T.Vector3(lean * t + Math.sin(t * 11) * width * 0.39, t, Math.sin(t * 8) * width * 0.42)
+  const radius = (t) => width * (1 - 0.89 * t) * (1 + 0.74 * Math.max(0, 1 - Math.max(0, t) * 26))
+  let prev = -0.035
+  for (const t of [0.007, 0.045, 0.13, 0.23, 0.32, 0.43, 0.56, 0.68, 0.8, 0.91, 0.976]) {
+    wood(stem(prev), stem(t), radius(prev), radius(t), t < 0.43 ? 10 : 6)
+    prev = t
+  }
+  for (let j = 0; j < 6; j++) {
+    const angle = j * 1.047 + random() * 0.51
+    const knee = radial(angle, width * 1.56, 0.002)
+    wood(stem(0.026 + random() * 0.018), knee, width * 0.7, width * 0.45, 6)
+    // Bury the toe on the downhill side, including steep rock banks.
+    wood(knee, radial(angle + 0.21, width * 3.56, -width * 3.41), width * 0.45, 0.0014)
+  }
+  const start = broad ? 0.24 : pine ? 0.4 : 0.16
+  const count = broad ? 17 : pine ? 24 : 40
+  for (let j = 0; j < count; j++) {
+    const t = j / count,
+      h = start + (0.94 - start) * t
+    const theta = j * 2.4 + random() * 0.74
+    const size = broad ? (0.77 + 0.23 * Math.sin(t * 4.6)) * (1 - 0.55 * t * t) : 1 - 0.81 * t
+    const reach = size * (broad ? 0.18 + random() * 0.1 : 0.156 + random() * 0.078)
+    const rise = broad
+      ? Math.min(0.97 - h, 0.142 + random() * 0.138)
+      : pine
+        ? 0.025 + random() * 0.063
+        : 0.057 * t - random() * 0.043
+    const foot = stem(h)
+    const knee = foot
+      .clone()
+      .add(radial(theta - 0.34, reach * 0.39, rise * (broad ? 0.43 : 0.14) - (spruce ? 0.026 : 0)))
+    const tip = foot.clone().add(radial(theta, reach, rise))
+    const r = radius(h) * (broad ? 0.56 : 0.26)
+    wood(foot, knee, r, r * 0.68, 5)
+    wood(knee, tip, r * 0.7, r * 0.16)
+    const tile = birch ? 1 : broad ? 2 : 0
+    const span = (broad ? 0.137 : pine ? 0.117 : 0.093) * size
+    const end = tip
+      .clone()
+      .add(radial(theta, span * (spruce ? 0.68 : 0.26), Math.min(1 - h - rise, span * (spruce ? 0.09 : 0.78))))
+    fan(knee, end, span, tile, random() * 0.72 - 0.36)
+    fan(knee, end, span * 0.96, tile, 1.21 + random() * 0.46)
+    if (spruce) {
+      const tiplet = tip.clone().add(radial(theta + 0.61, span * 0.45, -span * 0.28))
+      fan(foot, tiplet, span * 0.84, tile, -0.93)
+    }
+    if (broad || j % 2 === 1) {
+      const side = knee.clone().add(radial(theta - 1.37, reach * 0.48, rise * 0.38))
+      wood(knee, side, r * 0.48, 0.0004)
+      fan(knee, side.clone().addScaledVector(up, span * (spruce ? -0.52 : 1)), span * 0.88, tile, random() * 2)
+    }
+  }
+  for (let j = 1; j <= (broad ? 3 : 8); j++) {
+    const t = start * ((broad ? 0.53 : 0.27) + j * 0.078)
+    const a = stem(t),
+      angle = 2.34 * j
+    const knot = a.clone().add(radial(angle, 0.012 + 0.014 * random(), random() * 0.013))
+    const b = knot.clone().add(radial(angle + 0.52, 0.006 + 0.009 * random(), random() * 0.016))
+    wood(a, knot, 0.0029, 0.0019)
+    wood(knot, b, 0.0019, 0.00073)
+  }
+  for (let i = 0; i < 3; i++) fan(stem(0.863), stem(1), 0.062, birch ? 1 : broad ? 2 : 0, i * 1.047)
+  return finish()
+}
+
+// Farthest possible change is inside the contact map's 32 m margin.
+// Complementary coverage keeps a continuous silhouette during the handoff.
+export const detailGLSL = `
+  uniform float detailRadius;
+  float treeDetail(float d){
+    return 1.-smoothstep(.65*detailRadius,detailRadius,d);
+  }
+  float treeDither(vec2 pixel) {
+    return fract(52.982*fract(dot(floor(pixel),vec2(.06711056,.00583715))));
+  }`
+
+export const breezeGLSL = `
+  uniform float breeze;
+  float gust(vec2 p){
+    return .68*sin(breeze*1.39-dot(p,vec2(.36,.18))) + .32*sin(breeze*2.49+p.y*.74-p.x*.41);
+  }`
+
+// Reuse the terrain's spatial index. Upload only the stems in the local
+// patch, with no allocations or forest traversal on ordinary walking frames.
+export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageGLSL, ground, clear) {
+  const mat = new T.ShaderMaterial({
+    side: T.DoubleSide,
+    uniforms: { ...uniforms, barkMap: { value: barkTexture() }, branches: { value: branches } },
+    vertexShader: `
+      attribute vec4 base,species;
+      attribute vec3 surface;
+      uniform vec3 season;
+      varying vec3 st,lightNormal,tint;
+      varying float weight,level,bare,kind,frost;
+      ${detailGLSL}
+      ${foliageGLSL}
+      ${breezeGLSL}
+      void main(){
+        weight=treeDetail(length(cameraPosition-base.xyz));
+        if(weight<=0. || (surface.z>2.5 && season.z>.5)){
+          gl_Position=vec4(2.,2.,2.,1.);return;
+        }
+        kind=species.x;
+        float leaf=step(3.5,kind);
+        bool fern=surface.z>2.5;
+        float h=fern?base.w:(base.w-.08)/(1.+mix(.032,.041,leaf));
+        float a=species.w*6.2831853;
+        mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
+        vec3 p=position*h;
+        p.xz=turn*p.xz*mix(.82,1.18,species.y);
+        p+=base.xyz+vec3(0.,base.w-h,0.);
+        level=position.y;
+        if(!fern){
+          // Lean and width vary independently of each crown's rotation.
+          p.xz+=level*h*(species.yz-.5)*.071;
+        }
+        st=surface;
+        if(st.z<0.)st.xy=vec2(st.x,st.y*h*.32)+species.yz;
+        lightNormal=normal;
+        lightNormal.xz=turn*normal.xz;
+        p.xz+=vec2(1.,.42)*h*level*level*.011*gust(base.xz);
+        if(st.z>=0.)p.xz+=vec2(1.,.45)*(fern?h*.087:.018)*st.y*gust(p.xz);
+        tint=treeTint(base,species,leaf,season);
+        bare=leafless(base,species,season);
+        frost=mix(.13,.82,species.w);
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D branches,barkMap;
+      uniform float overcast;
+      uniform vec3 season;
+      varying vec3 st,lightNormal,tint;
+      varying float weight,level,bare,kind,frost;
+      ${detailGLSL}
+      void main(){
+        // Only thin leaves in the immediate path of the eye. A camera
+        // start inside a bough should still see past it to the trunk.
+        float cover=weight;
+        if(st.z>=0. && gl_FragCoord.w>.71)
+          cover*=smoothstep(.56,1.41,1./gl_FragCoord.w);
+        if(cover<1. && treeDither(gl_FragCoord.xy)>=cover)discard;
+        vec3 c;
+        if(st.z<0.){
+          vec2 sampleBark=texture2D(barkMap,st.xy).rg;
+          float grain=sampleBark.r;
+          float crack=texture2D(barkMap,st.xy*vec2(3.,2.41)).r;
+          float rough=.24+grain*1.12+crack*.58;
+          c=kind<3.5?mix(vec3(.107,.069,.045),vec3(.29,.125,.055),smoothstep(.17,.61,level)):vec3(.126,.092,.063);
+          c*=rough;
+          if(kind>3.5 && kind<5.5){
+            float pale=smoothstep(.12,.92,sampleBark.g);
+            c=mix(c*.45,vec3(.73,.705,.64)*(.68+.4*grain+.24*crack),pale*smoothstep(.0,.052,level+.023*(grain-.5))*(1.-smoothstep(.39,.85,level)));
+          }
+          float sun=max(0.,dot(normalize(lightNormal),sunRay));
+          c*=(.45+sun*(1.-overcast)*.89)*(.42+.58*smoothstep(.0,.072,level));
+        }else if(st.z>3.5){
+          c=mix(vec3(.063,.106,.023),vec3(.321,.333,.101),frost)*(.23+st.y*st.y);
+          c=mix(c,vec3(.32,.17,.045)*(.35+st.y),season.y);
+        }else{
+          bool fern=st.z>2.5;
+          vec2 tile=vec2(fern?0.:floor(st.z+.5),fern?0.:1.-bare);
+          vec4 texel=texture2D(branches,(tile+st.xy)/vec2(3.,2.));
+          if(texel.a<(fern?.37:.285))discard;
+          float tone=texel.g/max(.5,texel.a);
+          float sun=abs(dot(lightNormal,sunRay));
+          float radial=(.39+.76*st.y)*(.79+.55*sun*(1.-overcast));
+          c=tint*(.19+1.91*tone*tone)*radial*(.55+.86*level);
+          if(fern)c=mix(vec3(.21,.33,.059),vec3(.52,.23,.048),season.y)*tone*radial*(.36+.64*st.y)*(.56+frost);
+          else if(texel.r>texel.g)c=vec3(.051,.037,.025)*(.49+.59*level);
+          else if(kind<3.5)c=mix(c,vec3(.68,.76,.81),season.z*frost*st.y*smoothstep(.54,.98,tone));
+        }
+        c*=mix(vec3(1.),vec3(.62,.7,.78),overcast);
+        gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+      }
+    `,
+  })
+  const group = Array.from({ length: 6 }, (_, type) => {
+    const shape = treeShape(type)
+    const mesh = new T.Mesh(shape, mat)
+    mesh.frustumCulled = false
+    mesh.visible = false
+    scene.add(mesh)
+    return { mesh, data: [] }
+  })
+  const { base, species, rooted } = geometry.attributes
+  let version = -1,
+    band = -Infinity
+  return (camera) => {
+    const vertical = Math.round(camera.y / 16) * 16
+    if (version === shade.map.version && band === vertical) return
+    band = vertical
+    version = shade.map.version
+    for (const tree of group) tree.data.length = 0
+    for (const i of shade.nearby) {
+      if (!rooted.getX(i)) continue
+      // A 16 m cell has an 11.32 m half diagonal. Reject the other corners
+      // of the contact patch, especially on phones and in the overhead view.
+      const margin = uniforms.detailRadius.value + 11.32
+      if (
+        Math.abs(band - base.getY(i)) > uniforms.detailRadius.value + 9 ||
+        Math.hypot(base.getX(i) - shade.centre.x, base.getZ(i) - shade.centre.y) > margin
+      )
+        continue
+      const k = species.getX(i),
+        hue = species.getY(i),
+        tone = species.getZ(i),
+        spin = species.getW(i)
+      const type = k < 3.5 ? (k < 0.5 ? 0 : 1) : k < 5.5 ? 2 : 3
+      const x = base.getX(i),
+        z = base.getZ(i)
+      group[type].data.push(x, base.getY(i), z, base.getW(i), k, hue, tone, spin)
+      // Wild bracken grows in patches away from the planted town trees.
+      if (rooted.getX(i) !== 1 || tone < 0.12) continue
+      const count = uniforms.detailRadius.value < 20 ? 6 : 14
+      for (let j = 0; j < count * tone + 2; j++) {
+        const a = spin * 6.28 + j * 2.4
+        const radius = 0.51 + j * 0.239
+        const u = x + Math.sin(a) * radius + hue - 0.5
+        const v = z + Math.cos(a) * radius
+        if (!clear(u, v)) continue
+        const size = 0.29 + 0.48 * ((hue + j * 0.39) % 1)
+        const fern = (spin + j * 0.418) % 1 > 0.52
+        const light = (spin + j * 0.67) % 1
+        const y = ground(u, v)
+        group[fern ? 4 : 5].data.push(u, y, v, fern ? size : size * 0.7, 8, hue, tone, light)
+        if (!fern && j % 2 === 0 && clear(u + 0.28, v + 0.32)) {
+          group[5].data.push(
+            u + 0.28,
+            ground(u + 0.28, v + 0.32),
+            v + 0.32,
+            size * 0.51,
+            8,
+            hue,
+            tone,
+            light * 0.84,
+          )
+        }
+      }
+    }
+    for (const { mesh, data } of group) {
+      const shape = mesh.geometry
+      mesh.visible = data.length > 0
+      if (!mesh.visible) continue
+      let buffer = shape.getAttribute('base')?.data
+      if (!buffer || buffer.array.length < data.length) {
+        if (buffer) shape.dispose()
+        buffer = new T.InstancedInterleavedBuffer(new Float32Array(Math.max(1024, data.length * 2)), 8)
+        buffer.setUsage(T.DynamicDrawUsage)
+        shape.setAttribute('base', new T.InterleavedBufferAttribute(buffer, 4, 0))
+        shape.setAttribute('species', new T.InterleavedBufferAttribute(buffer, 4, 4))
+      }
+      buffer.array.set(data)
+      buffer.needsUpdate = true
+      shape.instanceCount = data.length / 8
+    }
+  }
+}
