@@ -228,6 +228,71 @@ test('the cats are reachable from the street and petting never moves the walker'
   }
 })
 
+test('each cat strolls on open ground, pauses and returns to its own spot', () => {
+  const pets = neighbourhoodCats(new THREE.Scene(), H)
+  const player = walker(town, {}, true, H)
+  for (const home of cats) {
+    const s = { mode: 'walk', x: home.x + 6, z: home.z + 3, yaw: 0, pitch: 0.5 }
+    const before = { ...s }
+    let prev = pets.status(s, H), rested = false, back = false
+    for (let i = 0; i < 40 * 30; i++) {
+      pets.step(s, 1 / 30)
+      const cat = pets.status(s, H)
+      assert.equal(cat.name, home.name)
+      assert.ok(Math.hypot(cat.x - prev.x, cat.z - prev.z) < 0.035)
+      assert.equal(cat.y, H(cat.x, cat.z) + home.lift)
+      assert.ok(!player.start(cat.x, cat.z, 0).error, home.name)
+      const d = Math.hypot(cat.x - home.x, cat.z - home.z)
+      assert.ok(d < 3)
+      if (!cat.walking && d > 1) rested = true
+      if (rested && cat.walking && d < 0.12) back = true
+      prev = cat
+    }
+    assert.ok(back, home.name)
+    assert.deepEqual(s, before)
+  }
+})
+
+test('a moving cat can be petted on the spot, then continues its walk', () => {
+  const scene = new THREE.Scene()
+  const pets = neighbourhoodCats(scene, H)
+  const home = cats[0]
+  const s = { mode: 'walk', x: home.x + 0.86, z: home.z + 1.09, yaw: home.yaw, pitch: 0.7 }
+  function advance(frames) {
+    for (let i = 0; i < frames; i++) pets.step(s, 1 / 60)
+    return pets.status(s, H)
+  }
+  const cat = advance(206)
+  assert.ok(cat.walking && cat.canPet && cat.x < home.x - 0.1)
+  pets.draw(s, 3.43, new THREE.Vector3(s.x, cat.y + 1.7, s.z), new THREE.Vector3(), 60, false, 1)
+  assert.deepEqual(scene.children[0].position.toArray(), [cat.x, cat.y, cat.z])
+  assert.ok(pets.pet(s, H))
+  const held = advance(92)
+  assert.ok(held.petting && !held.walking && !held.canPet)
+  assert.deepEqual([held.x, held.z], [cat.x, cat.z])
+  assert.ok(advance(112).canPet)
+  const next = advance(280)
+  assert.ok(next.walking && next.x < cat.x - 0.2)
+  s.mode = 'map'
+  assert.equal(advance(360), null)
+  s.mode = 'walk'
+  assert.deepEqual(pets.status(s, H), next)
+})
+
+test('a cat turns back if a walker is standing in its way', () => {
+  const pets = neighbourhoodCats(new THREE.Scene(), H)
+  const s = { mode: 'walk', x: cats[0].x - 1.37, z: cats[0].z + 0.57, yaw: 0, pitch: 0.5 }
+  let approached = false, retreated = false
+  for (let i = 0; i < 600; i++) {
+    pets.step(s, 1 / 60)
+    const cat = pets.status(s, H)
+    assert.ok(cat.distance > 0.62)
+    if (cat.distance < 0.7 && !cat.walking) approached = true
+    if (approached && cat.distance > 1.2 && cat.walking) retreated = true
+  }
+  assert.ok(retreated)
+})
+
 test('cats and the glove share outdoor light and pick up the ground under the current paws', () => {
   const scene = new THREE.Scene()
   const light = atmosphere()

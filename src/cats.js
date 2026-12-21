@@ -21,8 +21,90 @@ const smooth = (v, a, b) => T.MathUtils.smoothstep(v, a, b)
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 const distance = (s, cat) => Math.hypot(s.x - cat.x, s.z - cat.z)
 
+// Closed walks in metres east and south of each resting spot. Keep to
+// one surface per cat, especially on the narrow paths by the square.
+const walks = {
+  Ryzhik: [[-1.37, 0.57], [-1.95, -0.16], [-1.56, -1.38], [-0.94, -1.57], [-0.55, -0.55]],
+  Busya: [[1.6, 0.53], [2.59, -0.5], [1.16, -1.72], [-0.98, -2.2], [-1.83, -1.45]],
+  Dymok: [[0.85, -1.55], [2.12, -1.8], [2.29, 0.64], [1.36, 1.96], [0.11, 1.32]],
+  Marusya: [[1.63, -0.96], [2.12, 0.02], [0.43, 1.63], [-1.35, 1.72], [-1.82, 0.91]],
+  Barsik: [[-0.19, 0.8], [-0.97, 1.18], [-1.65, 0.04], [-1.85, -1.13], [-1.04, -0.97]],
+  Persik: [[-1.27, -0.14], [-1.56, -0.94], [-0.44, -1.14], [1.77, -0.32], [2.24, 0.77], [1.23, 0.72]],
+  Sonya: [[-1.46, -0.7], [-2.34, 0.65], [-0.82, 1.96], [1.82, 2.18], [2.33, 0.49]],
+  Sima: [[0.85, -1.88], [1.56, -1.72], [1.15, -0.13], [0.18, 1.91], [-0.59, 1.89]],
+}
+
+function roamingCat(home, index) {
+  const path = new T.CatmullRomCurve3([new T.Vector3(),
+    ...walks[home.name].map(([x, z]) => new T.Vector3(x, 0, z))], true)
+  // Refine the arc length table so even the tight turns have an even pace.
+  path.arcLengthDivisions = 600
+  const length = path.getLength()
+  const offset = new T.Vector3()
+  const pace = 0.55 + (index * 0.09) % 0.21
+  let along = 0, direction = 1, remaining = length / 2, stops = 0
+  let rest = 1.8 + (index % 4) * 0.35, close = false
+  const c = { ...home, heading: home.yaw, rise: 0, stride: 0, cycle: 0, move }
+
+  function move(s, dt, petting) {
+    const d = distance(s, c)
+    const facing = d < 0.33 ? s.yaw : Math.atan2(s.x - c.x, s.z - c.z)
+    // Give a new visitor time to pet the cat, then carry on even if
+    // they stand still watching. Don't walk through their feet.
+    if (d < 1.94 && !close) {
+      close = true
+      rest = Math.max(rest, 2.4)
+    } else if (d > 2.6) close = false
+    path.getTangentAt(along / length, offset).multiplyScalar(direction)
+    const towards = (s.x - c.x) * offset.x + (s.z - c.z) * offset.z
+    if (d < 0.68 && towards > 0.02) {
+      direction *= -1
+      offset.negate()
+      remaining = T.MathUtils.euclideanModulo(-remaining, length / 2)
+      if (remaining < 0.2) remaining += length / 2
+      rest = 2.4
+    }
+    rest = petting ? 3.5 : Math.max(0, rest - dt)
+    const tangent = Math.atan2(offset.x, offset.z)
+    // A seated cat can follow a passer-by with just its head. Turn
+    // the shoulders as well when they come around behind the cat.
+    const look = wrap(facing - c.heading)
+    const swivel = look - T.MathUtils.clamp(look, -0.55, 0.55)
+    const turn = rest ? (petting ? look : d < 4 ? swivel : 0) : wrap(tangent - c.heading)
+    const limit = (petting ? 8 : 3.8) * dt
+    const pivot = T.MathUtils.clamp(turn, -limit, limit)
+    c.heading += pivot
+    const wasUp = c.rise > 0
+    c.rise = T.MathUtils.clamp(c.rise + dt * (rest ? -2.8 : 1.8), 0, 1)
+    const speed = pace * smooth(c.rise, 0.55, 1) * (1 - smooth(Math.abs(turn), 0.18, 0.9))
+    const step = rest ? 0 : Math.min(remaining, speed * dt * Math.min(1, Math.sqrt(remaining / 0.14)))
+    const turning = !rest && Math.abs(turn) > 0.25
+    const travel = turning ? Math.max(step, Math.abs(pivot) * 0.14) : step
+    c.cycle = (c.cycle + travel / 0.36) % 1
+    c.stride = T.MathUtils.damp(c.stride, step > 0 ? 1 : turning ? 0.36 : 0, 15, dt)
+    if (step > 0) {
+      along = T.MathUtils.euclideanModulo(along + direction * step, length)
+      path.getPointAt(along / length, offset)
+      c.x = home.x + offset.x
+      c.z = home.z + offset.z
+      remaining -= step
+      if (remaining < 0.001) {
+        remaining = length / 2
+        rest = 3.2 + ((++stops * 3 + index) % 5) * 0.77
+        if (stops % 4 === 0) direction *= -1
+      }
+    }
+    return wasUp || c.rise > 0 || Math.abs(pivot) > 0.001
+  }
+  return c
+}
+
 export function neighbourhoodCats(scene, terrain) {
-  const spots = cats.map(c => ({ ...c, y: terrain(c.x, c.z) + c.lift, facing: c.yaw }))
+  const spots = cats.map((home, i) => {
+    const c = roamingCat(home, i)
+    c.y = terrain(c.x, c.z) + c.lift
+    return c
+  })
   const lighting = catLighting()
   const point = new T.Vector3()
   let stroke, hand
@@ -53,36 +135,43 @@ export function neighbourhoodCats(scene, terrain) {
     return true
   }
   function step(s, dt) {
-    if (!stroke) return false
-    stroke.t += dt
-    if (stroke.t >= duration || s.mode !== 'walk' || s.jump || s.target ||
-        distance(s, stroke) > 0.22 || Math.abs(wrap(s.yaw - stroke.yaw)) > 0.22 ||
-        Math.abs(s.pitch - stroke.pitch) > 0.2) stroke = null
-    return true
+    const active = !!stroke
+    if (stroke) {
+      stroke.t += dt
+      if (stroke.t >= duration || s.mode !== 'walk' || s.jump || s.target ||
+          distance(s, stroke) > 0.22 || Math.abs(wrap(s.yaw - stroke.yaw)) > 0.22 ||
+          Math.abs(s.pitch - stroke.pitch) > 0.2) stroke = null
+    }
+    const c = nearby(s)
+    if (!c) return active
+    const moving = c.move(s, dt, stroke?.cat === c)
+    c.y = terrain(c.x, c.z) + c.lift
+    return active || moving
   }
   function status(s, floor) {
     const c = nearby(s)
     return c ? { name: c.name, coat: c.coat, x: c.x, z: c.z, distance: distance(s, c),
-      canPet: !!action(s, floor), petting: stroke?.cat === c } : null
+      y: c.y, walking: c.stride > 0.1 && !stroke, canPet: !!action(s, floor), petting: stroke?.cat === c } : null
   }
   function place(c) {
     c.root = new T.Group()
-    c.root.position.set(c.x, c.y, c.z)
-    // Follow the local slope under the paws, including the church bank.
-    const h = terrain(c.x, c.z)
-    const up = new T.Vector3(h - terrain(c.x + 0.28, c.z), 0.28, h - terrain(c.x, c.z + 0.28))
-    c.root.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), up.normalize())
     c.body = new T.Group()
     c.root.add(c.body)
     c.animate = catModel(c.body, c.coat, lighting.material)
     scene.add(c.root)
   }
+  const vertical = new T.Vector3(0, 1, 0), up = new T.Vector3()
   function draw(s, time, camera, view, fov, reduced, aspect) {
     const c = nearby(s)
     for (const other of spots) if (other.root) other.root.visible = other === c
     if (hand) hand.visible = false
     if (!c) return fov
     if (!c.root) place(c)
+    c.root.position.set(c.x, c.y, c.z)
+    // Sample across the paws so even the church bank changes slope smoothly.
+    const { x, z } = c
+    up.set(terrain(x - 0.16, z) - terrain(x + 0.16, z), 0.32, terrain(x, z - 0.16) - terrain(x, z + 0.16))
+    c.root.quaternion.setFromUnitVectors(vertical, up.normalize())
     lighting.update(c, s)
     c.root.visible = true
     const d = distance(s, c)
@@ -91,12 +180,13 @@ export function neighbourhoodCats(scene, terrain) {
     const focus = t ? (reduced ? 1 : smooth(t, 0, 0.64) * (1 - smooth(t, 2.42, duration))) : 0
     const rub = t ? smooth(t, 0.48, 0.81) * (1 - smooth(t, 2.14, 2.48)) : 0
     const phase = (t - 0.78) * 8
-    const attention = 1 - smooth(d, 3, 7)
-    const delta = wrap(facing - c.yaw)
-    const turn = T.MathUtils.clamp(delta, -0.62, 0.62) * attention * (1 - focus)
-    c.body.rotation.y = c.yaw + delta * attention - turn
+    const rise = smooth(c.rise, 0, 1)
+    const attention = (1 - smooth(d, 3, 7)) * (1 - focus) * (1 - 0.85 * rise)
+    const turn = T.MathUtils.clamp(wrap(facing - c.heading), -0.62, 0.62) * attention
+    c.body.rotation.y = c.heading + wrap(facing - c.heading) * focus
     const tilt = Math.min(0.53, Math.atan2(camera.y - c.y - 0.39, d))
-    c.animate(time + c.z, turn, tilt * attention * (1 - focus) + 0.19 * focus, rub, phase)
+    c.animate(time, turn, tilt * attention + 0.19 * focus - 0.11 * rise, rub, phase,
+      rise, c.stride * rise, c.cycle)
     if (!t) return fov
 
     // Move only the rendered camera. Walking, jumping or looking away

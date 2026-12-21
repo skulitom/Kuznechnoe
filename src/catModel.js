@@ -61,9 +61,11 @@ function contact(root) {
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(rgba, 4))
   geo.scale(0.32, 0.39, 1).rotateX(-Math.PI / 2).translate(0, 0.009, -0.009)
-  root.add(new T.Mesh(geo, new T.MeshBasicMaterial({
+  const shadow = new T.Mesh(geo, new T.MeshBasicMaterial({
     vertexColors: true, transparent: true, depthWrite: false,
-  })))
+  }))
+  root.add(shadow)
+  return shadow
 }
 
 // Approximate bounce from the surface under each cat in linear RGB.
@@ -111,6 +113,103 @@ export function catLighting() {
   return { material, heart, update }
 }
 
+// The stride clock measures distance along the path in 36 cm cycles.
+// Each paw stays planted for 60% of a cycle, then lifts and swings
+// forward. The hind paw follows the print of the forepaw on its side.
+function leg(root, material, shade, side, front) {
+  const limb = group(root)
+  const offset = (side > 0 ? 0.5 : 0) + (front ? 0.18 : 0)
+  function segment(color, radius, depth) {
+    const shape = sculpt(limb, material)
+    // Sample the fur at the real limb scale before stretching this unit
+    // segment. Otherwise a small calico patch repeats down the leg.
+    const paint = color === shade ? (x, y, z) => shade(x + side * 0.045, y * 0.077, z) : color
+    shape.oval(paint, 0, 0, 0, radius, 1, depth, 0, 24)
+    const mesh = shape.finish()
+    return (y, z, endY, endZ) => {
+      mesh.position.set(0, (y + endY) / 2, (z + endZ) / 2)
+      mesh.rotation.x = Math.atan2(z - endZ, y - endY)
+      mesh.scale.y = Math.hypot(y - endY, z - endZ) / 2 + radius * 0.85
+    }
+  }
+  const upper = segment(shade, front ? 0.036 : 0.059, front ? 0.043 : 0.077)
+  const shin = segment(front ? cream : shade, 0.029, 0.031)
+  const heel = front ? null : segment(cream, 0.023, 0.024)
+  const toes = sculpt(limb, material)
+  toes.oval(cream, 0, 0.028, 0, 0.036, 0.028, 0.047)
+  for (let j = -1; j <= 1; j++)
+    toes.oval(cream, j * 0.017, 0.019, 0.03 - j * j * 0.006, 0.016, 0.019, 0.021)
+  const paw = toes.finish()
+  return (rise, stride, cycle, bob) => {
+    const t = (cycle + offset) % 1
+    const swing = Math.max(0, (t - 0.6) / 0.4)
+    const lift = 0.049 * Math.sin(Math.PI * swing) ** 2 * stride
+    const step = 0.36 * (0.3 - t + swing * swing * (3 - 2 * swing)) * stride
+    const z = (front ? 0.122 + 0.026 * rise : 0.049 - 0.173 * rise) + step
+    paw.position.set(0, lift, z)
+    if (front) {
+      limb.position.x = side * (0.046 + 0.009 * rise)
+      const elbow = 0.091 + 0.012 * rise + step * 0.46 - lift
+      upper(0.252 + bob, 0.083 + rise * 0.045, 0.117 + lift, elbow)
+      shin(0.117 + lift, elbow, 0.035 + lift, z - 0.014)
+    } else {
+      limb.position.x = side * (0.084 - 0.027 * rise)
+      const knee = 0.004 - rise * 0.081 + step * 0.52 + lift
+      const hock = z - 0.067 - lift * 0.4
+      upper(0.153 + rise * 0.097 - bob, -0.075 - 0.063 * rise, 0.07 + rise * 0.078 + lift, knee)
+      shin(0.07 + rise * 0.078 + lift, knee, 0.038 + rise * 0.043 + lift, hock)
+      heel(0.038 + rise * 0.043 + lift, hock, 0.032 + lift, z)
+    }
+  }
+}
+
+// Bend the same rings from a seated curl around the paws to an upright
+// tail with a hooked tip. Integrating the tangent keeps its length fixed.
+function ringedTail(root, material, fur, dark) {
+  const rings = 32, sides = 10
+  const geometry = new T.CylinderGeometry(1, 1, 1, sides, rings, true)
+  const tail = sculpt(root, material)
+  const band = 3 * (sides + 1)
+  tail.add(geometry, (x, y, z, i) => i < band ? cream : Math.floor(i / band) % 2 ? dark : fur)
+  const plume = tail.finish().geometry
+  const { position, normal } = plume.attributes
+  const circle = Array.from({ length: sides + 1 }, (_, j) => {
+    const a = j * Math.PI * 2 / sides
+    return [Math.sin(a), Math.cos(a)]
+  })
+  const cap = sculpt(root, material)
+  cap.oval(cream, 0, 0, 0, 0.025, 0.025, 0.025)
+  const tip = cap.finish()
+  plume.boundingSphere = new T.Sphere(new T.Vector3(0, 0.29, -0.13), 0.74)
+  return (rise, time, rub, bob) => {
+    let x = 0, y = 0.082 + rise * 0.163 - bob, z = -0.156 - rise * 0.091
+    const wave = Math.sin(time * 2.1)
+    for (let i = 0; i <= rings; i++) {
+      const t = i / rings
+      const curl = 1.33 + 2.9 * t + 0.27 * wave * t * t
+      const a = curl * (1 - rise) + rise * (0.22 + 0.38 * Math.sin(time * 2.3 - t * 3))
+      const angle = -0.5 * Math.max(0, 1 - 3 * t) + (0.26 + 0.45 * rub) * t ** 4
+      const e = angle * (1 - rise) + rise * (0.47 + 1.6 * t + 0.21 * wave * t)
+      const sa = Math.sin(a), ca = Math.cos(a), se = Math.sin(e), ce = Math.cos(e)
+      if (i) {
+        x += 0.016 * sa * ce
+        y += 0.016 * se
+        z -= 0.016 * ca * ce
+      }
+      const radius = 0.031 - 0.006 * t
+      for (let j = 0; j <= sides; j++) {
+        const k = (rings - i) * (sides + 1) + j
+        const [u, v] = circle[j]
+        const nx = ca * u - sa * se * v, ny = ce * v, nz = sa * u + ca * se * v
+        normal.setXYZ(k, nx, ny, nz)
+        position.setXYZ(k, x + radius * nx, y + radius * ny, z + radius * nz)
+      }
+    }
+    tip.position.set(x, y, z)
+    position.needsUpdate = normal.needsUpdate = true
+  }
+}
+
 export function catModel(root, coat, material) {
   const [fur, dark, iris] = coats[coat]
   const tabby = coat !== 'tuxedo' && coat !== 'calico'
@@ -122,34 +221,21 @@ export function catModel(root, coat, material) {
     if (tabby && Math.cos(y * 97 + z * 26 - 240 * x * x) > 0.55) return dark
     return fur
   }
-  contact(root)
-  const body = sculpt(root, material)
-  body.oval(shade, 0, 0.157, -0.043, 0.113, 0.157, 0.159, 0, 40)
-  body.oval(shade, 0, 0.259, 0.028, 0.099, 0.145, 0.109, 0, 40)
-  body.oval(cream, 0, 0.271, 0.082, 0.076, 0.106, 0.066)
-  for (const s of [-1, 1]) {
-    body.oval(shade, s * 0.081, 0.105, -0.04, 0.064, 0.101, 0.11, -s * 0.17, 28)
-    body.oval(cream, s * 0.095, 0.025, 0.049, 0.038, 0.028, 0.076)
-    body.oval(shade, s * 0.049, 0.151, 0.093, 0.036, 0.137, 0.041, -s * 0.05, 28)
-    body.oval(cream, s * 0.044, 0.062, 0.1, 0.034, 0.055, 0.041)
-    body.oval(cream, s * 0.044, 0.029, 0.122, 0.04, 0.031, 0.048)
-    for (let j = -1; j <= 1; j++)
-      body.oval(cream, s * 0.044 + j * 0.019, 0.019, 0.153 - j * j * 0.006, 0.017, 0.021, 0.022)
-  }
+  const shadow = contact(root)
+  const belly = group(root)
+  const body = sculpt(belly, material)
+  body.oval(shade, 0, 0, 0, 0.113, 0.157, 0.159, 0, 40)
   body.finish()
-
-  // A curved ringed tail comes around the haunch. Weight movement toward
-  // the free end of the tube so the root never slides off the body.
-  const tail = sculpt(root, material)
-  const curve = new T.CatmullRomCurve3([
-    [0, 0.082, -0.148], [0.105, 0.045, -0.199], [0.19, 0.037, -0.101],
-    [0.183, 0.039, 0.051], [0.145, 0.055, 0.158], [0.072, 0.067, 0.196],
-  ].map(p => new T.Vector3(...p)))
-  tail.add(new T.TubeGeometry(curve, 42, 0.028, 10, false), (x, y, z, i) =>
-    i >= 38 * 11 ? cream : Math.floor(i / 33) % 2 ? dark : fur)
-  tail.oval(cream, 0.072, 0.067, 0.196, 0.028, 0.028, 0.028)
-  const plume = tail.finish()
-  const pos = plume.geometry.attributes.position, rest = pos.array.slice()
+  const chest = group(root)
+  const bib = sculpt(chest, material)
+  bib.oval(shade, 0, 0, 0, 0.099, 0.145, 0.109, 0, 40)
+  bib.oval(cream, 0, 0.012, 0.054, 0.076, 0.106, 0.066)
+  bib.finish()
+  const legs = []
+  for (const side of [-1, 1]) {
+    legs.push(leg(root, material, shade, side, true), leg(root, material, shade, side, false))
+  }
+  const tail = ringedTail(root, material, fur, dark)
 
   const neck = group(root, 0, 0.371, 0.064)
   neck.rotation.order = 'YXZ'
@@ -197,20 +283,25 @@ export function catModel(root, coat, material) {
   gaze.finish()
   const closed = lids.finish()
 
-  return (time, look, tilt, rub, phase) => {
+  return (time, look, tilt, rub, phase, rise, stride, cycle) => {
+    const bob = 0.008 * Math.sin(cycle * 4 * Math.PI) * stride
+    shadow.scale.set(1 - 0.14 * rise, 1, 1 + 0.26 * rise)
+    shadow.material.opacity = 1 - 0.27 * rise
+    belly.position.set(0, 0.157 + 0.079 * rise - bob, -0.043 - 0.014 * rise)
+    belly.scale.set(1 - 0.11 * rise, 1 - 0.36 * rise, 1 + 0.23 * rise)
+    chest.position.set(0, 0.259 - 0.012 * rise + bob, 0.028 + 0.09 * rise)
+    chest.rotation.x = 0.54 * rise
+    chest.scale.y = 1 - 0.14 * rise
+    for (const pose of legs) pose(rise, stride, cycle, bob)
+    tail(rise, time, rub, bob)
     const blink = Math.max(0, 1 - Math.abs(time % 4.3 - 2.5) * 10)
     const shut = Math.max(blink, rub)
     eyes.scale.y = 1 - 0.98 * shut
     closed.visible = shut > 0.73
     eyes.visible = !closed.visible
-    neck.position.y = 0.371 + 0.004 * Math.sin(time * 3) + rub * 0.017
+    neck.position.set(0, 0.371 - 0.042 * rise + bob + 0.004 * Math.sin(time * 3) + rub * 0.017,
+      0.064 + rise * 0.141)
     neck.rotation.set(-tilt - rub * 0.16, look, 0.045 * Math.sin(time * 1.47) + rub * (0.17 + 0.12 * Math.sin(phase)), 'YXZ')
-    const sway = Math.sin(time * 2.1) * 0.05
-    for (let i = 0; i < pos.count; i++) {
-      const k = 3 * i, weight = Math.max(0, (rest[k + 2] + 0.04) / 0.264) ** 2
-      pos.setXYZ(i, rest[k] + weight * sway, rest[k + 1] + weight * (0.013 + 0.036 * rub), rest[k + 2])
-    }
-    pos.needsUpdate = true
   }
 }
 

@@ -1615,10 +1615,9 @@ async function start() {
     const time = (simTime += dt * 1000)
     input(dt)
     friends.update(dt)
-    if (world?.cats.step(s, dt)) {
-      dirty = true
-      if (!world.cats.petting) ambience.stopPurr()
-    }
+    const petting = world?.cats.petting
+    if (world?.cats.step(s, dt) && (petting || time - lastFrame > (world.software ? 85 : 28))) dirty = true
+    if (petting && !world.cats.petting) ambience.stopPurr()
     if (s.mode === 'walk') ambience.update()
     if (flight) {
       flight.start ??= time
