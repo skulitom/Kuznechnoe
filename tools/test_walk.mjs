@@ -1275,7 +1275,7 @@ test('the skew siding beyond the junction also carries the road over the rails',
   assert.equal(crossingFloor(545, 849, 0), 0)
 })
 
-import { gardenDrive, gardenPoint as stationPlot, gardenRoofs, gardenFences as stationFences, playYard, poleBases } from '../src/stationGardens.js'
+import { gardenDrive, gardenPoint as stationPlot, gardenRoofs, gardenFences as stationFences, playYard, poleBases, tipper } from '../src/stationGardens.js'
 
 test('walk from the station up the paved garden lane and through to Novostroyek', () => {
   const [drive, width, dirt] = town.roads.find(([line]) => gardenDrive(line))
@@ -1305,7 +1305,7 @@ test('walk from the station up the paved garden lane and through to Novostroyek'
 test('station garden gates are open and sheds, tunnels and wire fences are solid', () => {
   const player = walker(town, {}, true, H)
   const streets = roadIndex(town.roads)
-  for (const { xz, ring } of [...gardenRoofs, ...stationFences, ...playYard, ...poleBases]) {
+  for (const { xz, ring } of [...gardenRoofs, ...stationFences, ...playYard, ...poleBases, tipper]) {
     assert.ok(player.start(...xz, 0).error)
     for (const [x, z] of ring) assert.ok(!streets.blocked(x, z, null, 0.25))
   }
@@ -1313,6 +1313,36 @@ test('station garden gates are open and sheds, tunnels and wire fences are solid
     [-8, -111], [12, -108], [101, -89], [120, -89], [166, -90]]) {
     for (let j = -2; j <= 2; j += 0.25) assert.ok(!player.start(...stationPlot(u, w + j), 0).error)
   }
+})
+
+test('pass the tipper and walk both sides of the yard between Privokzalnaya 7, 8 and 9', () => {
+  const [lane] = town.roads[341]
+  const [drive] = town.roads[208]
+  const join = ([x, z]) => drive.findIndex(([u, v]) => x === u && z === v)
+  const start = join(lane[0]), end = join(lane.at(-1))
+  assert.ok(start > 0 && end > start)
+  const route = [...lane, ...drive.slice(start, end).reverse()]
+  const player = walker(town, {}, true, H)
+  for (const [i, [x, z]] of route.entries()) {
+    if (!i) continue
+    const [a, b] = route[i - 1]
+    const length = Math.hypot(x - a, z - b)
+    // Check the centre and both walking lines, including inside bends.
+    for (const offset of [0, -0.92, 0.92]) {
+      for (let j = 0; j < length; j += 0.28) {
+        const u = a + ((x - a) * j - (z - b) * offset) / length
+        const v = b + ((z - b) * j + (x - a) * offset) / length
+        assert.ok(!player.start(u, v, 0).error, `Lane blocked at ${u},${v}`)
+      }
+    }
+  }
+  // The footpath from the stairs cuts through the wire fence here.
+  for (let i = 0; i <= 24; i++)
+    assert.ok(!player.start(961.56 + 2.79 * i / 24, 1069.05 + 8.48 * i / 24, 0).error)
+  for (const p of [[978.36, 1097.43], [937.11, 1097.45], [951.17, 1094.09]])
+    assert.ok(player.start(...p, 0).error)
+  for (const p of [[975, 1086.6], [988.2, 1123], [993.6, 1125.47], [959.78, 1078.37], [948.18, 1117.42]])
+    assert.ok(!player.start(...p, 0).error)
 })
 
 test('the shortcut from Zavodskaya to No. 5 stays open past the play yard and garden gates', () => {

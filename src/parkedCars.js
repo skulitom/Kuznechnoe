@@ -2,11 +2,58 @@ import { yardCars } from './shopPlan.js'
 import { carPlan } from './carPlan.js'
 import * as T from 'three'
 import { parked } from './eastLayout.js'
+import { tipper } from './stationGardens.js'
+
+// The orange three-axle truck between the two timber sheds. Axles are
+// placed from the local grade, including the slight fall towards the drive.
+function parkedTipper({ frame, H, rod, shade }) {
+  const { xz: [x, z], angle } = tipper
+  const y = H(x, z)
+  const { local: p, box } = frame(x, y, z, angle)
+  const tyre = 0x272729, steel = 0x39393a, glass = 0x37474c, red = 0xb4391b
+  shade(x, z, 4.46, 1.25, 2.12, angle)
+  box(0, 0.92, 0, 6.94, 0.39, 1.86, steel)
+  for (const u of [-2.54, -1.18, 2.25]) {
+    rod(p(u, 0.5, -1), p(u, 0.5, 1), 0.124, steel)
+    for (const k of [-1, 1]) {
+      const q = p(u, 0, k)
+      const h = H(q.x, q.z) - y + 0.531
+      const hub = (a, b, r, c) => rod(p(u, h, k * a), p(u, h, k * b), r, c)
+      hub(u < 0 ? 0.49 : 0.82, 1.19, 0.545, tyre)
+      hub(1.18, 1.21, 0.324, 0x696561)
+      hub(1.20, 1.24, 0.247, steel)
+      hub(1.23, 1.27, 0.131, 0x7e7d78)
+      shade(q.x, q.z, 0.69, 0.91, 0.36, angle)
+    }
+  }
+  box(2.38, 1.66, 0, 2.16, 1.04, 2.34, red)
+  box(2.36, 2.48, 0, 2.09, 0.71, 2.27, glass)
+  box(2.36, 2.91, 0, 2.23, 0.164, 2.39, 0xd14a23)
+  box(3.47, 0.97, 0, 0.19, 0.27, 2.42, steel)
+  for (let i = 0; i < 5; i++) box(3.47, 1.24 + i * 0.092, 0, 0.062, 0.054, 1.53, tyre)
+  box(3.42, 2.46, 0, 0.049, 0.76, 0.036, steel)
+  box(-1.22, 1.34, 0, 4.52, 0.21, 2.27, 0x6d4436)
+  for (const k of [-1, 1]) {
+    box(3.575, 0.99, k * 0.96, 0.048, 0.164, 0.29, 0xe2d3bc)
+    box(2.27, 1.15, k * 1.08, 1.39, 0.14, 0.34, steel)
+    for (const u of [1.41, 1.96, 3.36]) box(u, 2.49, k * 1.109, 0.105, 0.74, 0.135, red)
+    box(2.71, 1.65, k * 1.181, 1.36, 0.85, 0.035, 0xcb421c)
+    box(2.18, 1.96, k * 1.206, 0.23, 0.064, 0.037, steel)
+    rod(p(3.29, 2.75, k * 1.13), p(3.4, 2.69, k * 1.39), 0.026, steel)
+    box(3.39, 2.48, k * 1.39, 0.088, 0.39, 0.21, tyre)
+    box(-1.24, 1.98, k * 1.127, 4.51, 1.12, 0.11, red)
+    for (let i = 0; i < 6; i++) box(-3.39 + i * 0.871, 1.98, k * 1.19, 0.131, 1.15, 0.1, 0xc94a20)
+    box(-1.24, 2.55, k * 1.13, 4.59, 0.102, 0.19, 0x884630)
+    box(-1.24 + 2.21 * k, 2.01, 0, 0.13, 1.19, 2.28, 0xa33419)
+    box(-3.51, 1.14, 0.92 * k, 0.08, 0.17, 0.28, 0xb52a20)
+  }
+}
 
 // Section lofts for the cars in the July photographs. No number plates
 // or logos from the source pictures. All wheel centres are fitted to
 // the local four-point ground plane, including the sloping apron at No. 7.
 export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets }) {
+  parkedTipper({ frame, H, rod, shade })
   const panels = new Batch(),
     glazing = new Batch()
   const rubber = 0x202126,

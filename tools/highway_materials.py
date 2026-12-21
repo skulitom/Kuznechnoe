@@ -35,7 +35,10 @@ courts = {
 # The station and eastern blocks share a denser four-column atlas.
 # Leave out the foreground vehicles, people, street and lower vegetation.
 east = {
-    186286: [(84,155,1362,645),(83,645,1166,759),(315,759,918,840)],
+    # Follow the sill past the last downstairs window at Privokzalnaya 8.
+    # Stay above the cabinet and the front of the parked car on the right.
+    186286: [(84,155,1362,645),(83,645,1166,759),(1166,645,1221,699),
+             (1221,645,1348,677),(315,759,918,840)],
     186285: [(210,162,1345,748)],
     186284: [(128,192,1322,739)],
     186283: [(66,135,1459,698),(69,698,963,821)],

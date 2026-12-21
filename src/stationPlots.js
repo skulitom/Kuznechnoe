@@ -1,4 +1,4 @@
-import { gardenAngle, gardenPoint, gardenRoofs, gardenFences, playYard, yardPoles } from './stationGardens.js'
+import { gardenAngle, gardenPoint, gardenRoofs, gardenFences, playYard, yardPoles, washingLines } from './stationGardens.js'
 import { shedDoor } from './yardDoors.js'
 
 // Loose aggregate at the junction, islands of older asphalt, and a line of
@@ -115,7 +115,7 @@ function buildings({ frame, H, rod, solid, tops, garageBatches }) {
         (h) => p(k * r, h, d),
         depth,
       )
-      // The long shed has a single ridge parallel to all four doors.
+      // On a row of lockups the ridge runs parallel to the doors.
       const row = site.bays > 1
       const roof = row ? (u, h, v) => p(v, h, -u) : p
       const half = row ? d : r, length = row ? r : d
@@ -172,6 +172,17 @@ function buildings({ frame, H, rod, solid, tops, garageBatches }) {
 }
 
 function wires({ frame, H, rod, cable }) {
+  for (const pair of washingLines) {
+    const [a, b] = pair.map(([x, z]) => {
+      const { local: p } = frame(x, H(x, z), z, 0)
+      rod(p(0, -0.12, 0), p(0, 2.13, 0), 0.04, 0x535954)
+      return p(0, 2.08, 0)
+    })
+    const mid = a.clone().lerp(b, 0.5)
+    mid.y -= 0.12
+    cable(a, mid)
+    cable(mid, b)
+  }
   // Ground each fence post separately along the sloping garden boundary.
   for (const { xz, width, angle, boards } of gardenFences) {
     const { local: p, box } = frame(xz[0], 0, xz[1], angle)
@@ -388,6 +399,12 @@ function grow({ H, plants, roadLookup, strip, gravel }) {
     [958.7, 1048.6, 9.3], [955.5, 1051.9, 7.4], [917.5, 1061, 5.2],
     [946, 1065, 9.2], [950.2, 1077.4, 9.5], [932.1, 1075.3, 8.8],
     [915.4, 1065.2, 4.5], [940, 1076.6, 11.9], [947.9, 1071, 8.4],
+    [920.1, 1117.5, 14], [908.6, 1116.7, 11.7], [914.8, 1110, 7.9],
+    [937.56, 1113.3, 16.4], [938.39, 1117.12, 16.9], [945.85, 1109.79, 6.6],
+    [947.1, 1107.2, 4.72], [954.4, 1124.81, 8.2], [942.12, 1134.26, 2.34],
+    [962.25, 1075.19, 4.9], [972.31, 1066.37, 6.7], [986.65, 1099.75, 14.46],
+    [993.6, 1089.47, 6.29], [1008.2, 1091.7, 12.52], [1008.56, 1121.52, 8.16],
+    [987.4, 1133.01, 5.8], [979.49, 1124.44, 8.12], [969.62, 1125.17, 5.63],
   ]) {
     if (!roadLookup.blocked(x, z, null, 1)) plants.trees.push([x, z, h, Math.floor(rand() * 4)])
   }
@@ -397,6 +414,8 @@ function grow({ H, plants, roadLookup, strip, gravel }) {
     [927, 990, 6, 6], [943, 986, 10, 9], [953, 1004, 7, 9],
     [958, 1020, 6, 8], [957, 1036, 5, 7], [947, 1048, 3, 3],
     [960, 1056, 6, 4], [965, 1067, 6, 4],
+    [976, 1058, 5, 6], [1000.6, 1052.37, 5, 7], [1019, 1083, 5, 7],
+    [1020, 1104, 4, 5], [999, 1147.2, 4, 4], [907.7, 1108.2, 4, 3],
   ]) {
     for (let i = 0; i < count; i++) {
       const a = i * 2.4 + cx
@@ -410,7 +429,31 @@ function grow({ H, plants, roadLookup, strip, gravel }) {
       }
     }
   }
-  plants.trees.push([928.4, 1078, 4.75, -2])
+  plants.trees.push([928.4, 1078, 4.75, -2], [968.15, 1093.82, 17.16, 1])
+  // Worn paths from the turning area between the two sheds, the parked
+  // cars and the little play area. Keep the cut-through to the steps.
+  for (const [line, width] of [
+    [[[962, 1085.1], [969.8, 1083.6], [974.81, 1081.7], [977.26, 1076.22]], 2.68],
+    [[[973.4, 1082.47], [974.64, 1087.62], [979.16, 1092.25], [987.42, 1095.54]], 1.11],
+    [[[972.72, 1093.73], [976.91, 1096.57], [980.6, 1098.67], [983.45, 1102.97]], 2.47],
+    [[[981.8, 1112.52], [986.26, 1114.67], [988.2, 1123], [993.6, 1125.47]], 1.02],
+    [[[987, 1117.82], [990.4, 1115.29], [995.23, 1117.9]], 0.93],
+    [[[944, 1094.7], [950.45, 1093.53], [952.16, 1095.39]], 2.73],
+    [[[941.8, 1100.47], [937.38, 1098.5], [934.1, 1095.78]], 2.87],
+    [[[954.54, 1045.13], [957.3, 1057.46], [961.56, 1069.05], [964.35, 1077.53], [965, 1085.41]], 0.78],
+  ]) strip(gravel, line, width, 0.039, 0x9e8e76, 2.73)
+  // Brambles follow the wire on the uphill side. Leave the gate and
+  // the open ground in front of the tipper clear.
+  for (const [x, z, n, h] of [
+    [957.5, 1075.6, 16, 1.62], [948.5, 1071.76, 10, 1.42], [968.3, 1074.46, 12, 1.57],
+    [968, 1065.27, 13, 1.37], [983.92, 1088.77, 9, 1.23], [995, 1119.32, 7, 1.07],
+    [918.66, 1118.46, 8, 1.43], [914.84, 1116.62, 14, 1.25], [911.75, 1113.13, 16, 2.14],
+  ]) {
+    for (let i = 0; i < n; i++) {
+      const u = x + rand() * 3.69 - 1.85, v = z + rand() * 2.13 - 1.06
+      plants.shrubs.push(u, H(u, v) - 0.15, v, h * (0.4 + 0.72 * rand()), 4 + i % 4, rand(), rand(), rand())
+    }
+  }
   // The grass is worn to the soil along the shortcut. A rough verge
   // softens the straight edge where the concrete comes out of the hill.
   for (let i = 0; i < 3400; i++) {
@@ -502,7 +545,7 @@ function grow({ H, plants, roadLookup, strip, gravel }) {
     )
 }
 
-function playground({ H, frame, rod, solid, strip, gravel }) {
+function playground({ H, frame, rod, solid, strip, gravel }, slideSite, swingSite, hoopSite) {
   const mount = ({ xz, angle }) => {
     const y = H(...xz)
     const { local: p, box } = frame(xz[0], y, xz[1], angle)
@@ -515,7 +558,7 @@ function playground({ H, frame, rod, solid, strip, gravel }) {
   }
   const red = 0x994e37, ochre = 0xd2a03f, steel = 0x645f54
   // Small steel slide with a ladder and a lip that levels out at the foot.
-  const { p, box, ground } = mount(playYard[0])
+  const { p, box, ground } = mount(slideSite)
   box(-1.08, 1.28, 0, 0.65, 0.075, 0.84, ochre)
   for (let i = 0; i < 6; i++) box(-1.77 + i * 0.061, 0.17 + i * 0.182, 0, 0.15, 0.044, 0.73, 0x706a59)
   for (const k of [-0.37, 0.37]) {
@@ -531,7 +574,7 @@ function playground({ H, frame, rod, solid, strip, gravel }) {
     for (const k of [-0.37, 0.37]) rod(p(a, h + 0.035, k), p(b, y + 0.035, k), 0.056, red)
   }
 
-  const swing = mount(playYard[1])
+  const swing = mount(swingSite)
   for (const x of [-1.32, 1.32])
     for (const z of [-0.69, 0.69]) rod(swing.ground(x, z), swing.p(x, 2.23, 0), 0.047, steel)
   swing.box(0, 2.23, 0, 2.84, 0.11, 0.11, red)
@@ -546,7 +589,7 @@ function playground({ H, frame, rod, solid, strip, gravel }) {
     strip(gravel, line, 0.73, 0.027, 0x91775e, 2)
   }
 
-  const hoop = mount(playYard[2])
+  const hoop = mount(hoopSite)
   hoop.box(0, 1.57, 0, 0.12, 3.21, 0.12, steel)
   hoop.box(0, 2.92, 0.1, 1.28, 0.8, 0.094, 0x484443)
   for (const x of [-0.29, 0.29]) hoop.box(x, 2.88, 0.16, 0.034, 0.43, 0.022, 0xd9ccae)
@@ -556,7 +599,8 @@ function playground({ H, frame, rod, solid, strip, gravel }) {
 }
 
 export function stationPlots(context) {
-  playground(context)
+  for (let i = 0; i < playYard.length; i += 3)
+    playground(context, playYard[i], playYard[i + 1], playYard[i + 2])
   buildings(context)
   wires(context)
   grow(context)

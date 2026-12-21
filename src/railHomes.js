@@ -103,7 +103,11 @@ export function railHomes({
     box(u, y + 1.186, depth * 0.5, w + 0.096, 0.071, depth + 0.13, 0x565453)
     for (let i = 0; i < 2; i++) {
       const a = u + ((i - 0.5) * w) / 2
-      box(a, y + 0.596, depth, w * 0.487, 1.149, 0.058, i ? c : 0x546e67)
+      box(a, y + 0.596, depth, w * 0.487, 1.149, 0.058, i ? c : eight ? 0x416b63 : 0x5e5549)
+      const edge = u + (i - 0.5) * (w - 0.093)
+      for (const h of [0.28, 0.96]) box(edge, y + h, depth + 0.045, 0.049, 0.116, 0.043, steel)
+      for (const h of [0.079, 0.139, 0.211])
+        box(a, y + h, depth + 0.034, w * 0.27, 0.018, 0.018, 0x34312a)
       box(u + (i - 0.5) * 0.132, y + 0.716, depth + 0.048, 0.041, 0.19, 0.076, steel)
     }
     shadow(u, 1.48, w + 0.47, 0.5)
@@ -125,40 +129,32 @@ export function railHomes({
   if (seven || eight || nine) {
     if (end) {
       if (!forward && eight) {
+        // One perspective projection from the eaves down past both sills.
+        // The van and cabinets at the foot of the photo stay out of the crop.
         wall(
           286,
           [
-            [650, 194],
-            [1334, 348],
-            [1336, 635],
-            [650, 617],
+            [651, 198],
+            [1337, 348],
+            [1339, 664],
+            [650, 735],
           ],
           0,
           L,
-          2.24,
+          0.73,
           top,
           0.022,
-          14,
-          8,
-        )
-        wall(
-          286,
-          [
-            [650, 617],
-            [1160, 631],
-            [1160, 745],
-            [650, 740],
-          ],
-          0,
-          9.1,
-          0.61,
-          2.24,
-          0.022,
+          16,
           10,
-          3,
         )
-        tile(286, brick, 9.1, L, 0.61, 2.24, 3.8, 2)
-      } else if (!forward && nine) {
+        tile(286, brick, 0, L, 0.53, 0.73, 2.68, 1)
+        // The cabinets sit either side of a short stack of reclaimed brick.
+        for (let row = 0; row < 4; row++) {
+          const y = at(6.09, 0.33) + row * 0.083
+          for (let i = 0; i < 4 - Math.floor(row / 2); i++)
+            box(5.74 + 0.25 * i + 0.07 * row, y + 0.034, 0.27, 0.241, 0.081, 0.38,
+              [0x7f4a37, 0x85422d, 0x985d44, 0x725344][(i + row) % 4], (i - row) * 0.063)
+        }      } else if (!forward && nine) {
         brickTile(0, L)
         wall(
           285,
@@ -196,6 +192,26 @@ export function railHomes({
         for (const u of [0.327 * L, 0.69 * L]) for (let n = 0; n < 2; n++) pane(u, n)
       }
       if (lockerEnd(id, forward)) {
+        if (!seven) {
+          // Paired brick flues at No. 9 and the smaller cluster behind
+          // the dormer at No. 8. These replace the generic ridge vents.
+          const flues = eight
+            ? [[8.16, 2.37, 1.26], [2.6, 8.92, 1.34], [2.6, 11.12, 1.29], [8.16, 20.25, 1.25]]
+            : [[2.77, 2.84, 1.96], [8.37, 2.84, 1.84], [2.11, 16.52, 1.36], [7.61, 22.6, 1.42]]
+          for (const [u, d, h] of flues) {
+            box(u, eaves + h / 2, -d, 0.68, h, 0.75, 0xa79d90)
+            for (let y = h - 0.18; y > 0.33; y -= 0.147)
+              box(u, eaves + y, -d, 0.697, 0.025, 0.769, 0x81796e)
+            box(u, eaves + h, -d, 0.777, 0.117, 0.864, 0x655f59)
+          }
+          const high = eaves + (eight ? 4.57 : 2.46)
+          tube([1.91, eaves, -6.92], [1.91, high, -6.92], 0.024, steel)
+          for (const h of [high - 0.21, high - 0.36])
+            tube([1.61, h, -6.92], [2.21, h, -6.92], 0.015, steel)
+          tube([0, top - 0.28, 0.085], [L - 0.15, top - 0.28, 0.085], 0.015, steel)
+          const riser = eight ? 8.01 : L - 1.14
+          tube([riser, 0.64, 0.074], [riser, top - 0.28, 0.074], 0.019, steel)
+        }
         const colour = eight ? 0x33605a : 0x694e41
         locker(1.78, 2.26, colour)
         locker(L - 1.13, 1.67, colour)
@@ -212,6 +228,7 @@ export function railHomes({
       for (const { u } of doors) {
         entry(u, 20, {
           tent: eight,
+          roof: !nine,
           d: 1.037,
           w: 1.192,
           canopy: eight ? 0x434044 : 0x82584b,
@@ -220,6 +237,7 @@ export function railHomes({
         locker(u + 1.73, 0.842, eight ? 0x386453 : 0x7b5445)
       }
       if (doors.length) {
+        if (eight || nine) pipe(0.31)
         tube([0, 2.93, 0.12], [L, 2.93, 0.12], 0.025)
         for (const { u } of doors) tube([u - 0.81, 2.93, 0.13], [u - 0.81, 0.43, 0.13], 0.028)
       }

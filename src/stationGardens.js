@@ -24,6 +24,18 @@ export function pastStationGardens(road) {
     return [[line[0], [973.1, 1030.6], stationFlight[0]], ...road.slice(1)]
   if (x === 968.8 && z === 1035.6)
     return [[stationFlight[1], [968.54, 1036.2], [968.34, 1038.1], [968.14, 1039.4], ...line.slice(2)], ...road.slice(1)]
+  // Follow the tire tracks around the north end of No. 8. Keep the
+  // junctions shared with the long drive past Nos. 7 and 9.
+  if (x === 945.9 && z === 1085.8 && line.at(-1)[0] === 977.4)
+    return [[line[0], [956, 1084.5], [964.8, 1085.4], [968.1, 1087.2],
+      [972, 1091.9], [976.4, 1103.8], [982.4, 1113.5], [983.7, 1118.2],
+      [982.4, 1128.2], line.at(-1)], 3.49, ...road.slice(2)]
+  const corner = line.findIndex(([u, v]) => u === 945.9 && v === 1085.8)
+  if (corner > 0 && line[corner + 1]?.[0] === 933.8) {
+    const route = line.slice()
+    route.splice(corner + 1, 0, [944.73, 1091.8], [942.37, 1099.24], [938.8, 1105.67])
+    return [route, ...road.slice(1)]
+  }
   if (!gardenDrive(line)) return road
   return [
     [fork, gardenPoint(-0.49, -30), gardenPoint(0.04, -13), gardenPoint(0.24, -7), mouth],
@@ -37,6 +49,7 @@ export function stationClearing(x, z) {
   // The yards uphill of Nos. 5 and 7 are open apart from groups of
   // deciduous trees along the fences. The tall firs start above the plots.
   if (x > 899 && x < 965 && z > 979 && z < 1078 && z > 985 + (x - 940) * 0.65) return true
+  if (x > 939 && x < 1028 && z > 1054 && z < 1151 && z > 1052 + (x - 966) * 0.42) return true
   if (x < 680 || x > 966 || z < 723 || z > 1065) return false
   const u = (x - mouth[0]) * c + (z - mouth[1]) * s
   const w = (z - mouth[1]) * c - (x - mouth[0]) * s
@@ -76,6 +89,7 @@ function yard(x, z, width, depth, angle = 0) {
 }
 
 const toolSheds = yard(939.5, 1062.5, 10.8, 5.2, 1.1)
+const woodStores = yard(981.3, 1081.4, 8.34, 4.46, 1.44)
 const sheds = [
   [-39, -44, 5.4, 4.6, -0.11],
   [-34, -41, 3.6, 5.6, -0.06],
@@ -100,6 +114,19 @@ const sheds = [
   yard(937.7, 1012, 5, 7, -0.42),
   yard(938, 1030.6, 5.7, 5.1, -0.36),
   toolSheds,
+  // Approximate footprints from the winter view across the station yards.
+  // There is an open turning space between the lorry and the tall pine.
+  yard(974.7, 1072.34, 4.67, 5.61, 0.41),
+  woodStores,
+  yard(988.52, 1058.58, 4.83, 4.78, -0.47),
+  yard(999.52, 1064.37, 4.42, 6.3, 1.22),
+  yard(998.97, 1073.8, 4.58, 6.12, 1.22),
+  yard(1009.32, 1082.56, 4.88, 6.36, 1.5),
+  yard(998.57, 1087.77, 4.47, 6.52, 1.64),
+  yard(991.47, 1096.7, 4.78, 7.74, 1.23),
+  yard(993, 1105.2, 5.51, 7.1, 1.37),
+  yard(999.28, 1114.7, 4.8, 7.4, 0.96),
+  yard(1004.48, 1117.76, 4.86, 6.75, 0.96),
 ]
 const tunnels = [
   [-24, -40, 3.4, 8, -0.24],
@@ -109,12 +136,16 @@ const tunnels = [
   [105, -113, 3.6, 7.2],
   [133, -113, 3.4, 12],
   yard(932.1, 1022.5, 3, 5.3, -0.44),
+  yard(991.37, 1079.33, 3, 7.65, -0.29),
+  yard(1013.23, 1097.34, 3.46, 8.42, 0.23),
+  yard(1019.43, 1122.13, 3.2, 9.52, 0.65),
+  yard(1006.87, 1139.99, 3.12, 7.68, 1.12),
 ]
 export const gardenRoofs = [...sheds, ...tunnels].map((p, i) => {
   const tunnel = i >= sheds.length
   const roof = plot(...p)
   const eave = tunnel ? 0.82 : 2.27 + (i % 4) * 0.12
-  const bays = p === toolSheds ? 4 : 1
+  const bays = p === toolSheds ? 4 : p === woodStores ? 3 : 1
   const rise = tunnel ? roof.width / 2 : (bays > 1 ? roof.depth : roof.width) * 0.136
   // The sheds are cut into the bank. Set the sill from the two door-side
   // corners so the uphill wall does not lift it above the approach.
@@ -166,14 +197,41 @@ boundary([[928, 1020], [949.5, 1016.5]])
 boundary([[930.8, 1058.7], [937.4, 1071], [944.9, 1067]])
 boundary([[905, 1084], [887.5, 1093.4], [893, 1101], [910.2, 1091], [907, 1086]])
 
+// The long fence turns at the end shed and breaks at the vehicle entrance.
+boundary([[939.7, 1072.9], [954.8, 1074.06], [961.5, 1073.8]])
+boundary([[964.76, 1073.69], [968.63, 1073.62], [970.4, 1067.5],
+  [984.18, 1056], [992, 1052.33], [1003.6, 1061.08], [1016.9, 1080.1]])
+boundary([[985.6, 1073.17], [989.6, 1085.17], [1003.52, 1083.49], [1004.11, 1071]], true)
+boundary([[994.4, 1070.84], [1003.78, 1069.57]])
+boundary([[995.9, 1092.03], [1005.47, 1091.36], [1018.62, 1090.2], [1015.22, 1106.92]])
+boundary([[1006.6, 1095.55], [1004.46, 1105.48], [1017, 1110.25], [1026, 1119.5],
+  [1016.8, 1134.47], [1001.5, 1128.43], [1005.73, 1122.05]])
+boundary([[1014.1, 1112.28], [1009.3, 1125.56]])
+boundary([[1016.8, 1134.47], [1010.1, 1147.22], [995.76, 1139.67], [998.6, 1133.85]])
+boundary([[992.46, 1131.64], [986.81, 1138.14], [1008.07, 1149.41]], true)
+// Two separate runs behind No. 7 leave the path beside the end wall open.
+boundary([[922.3, 1116.1], [917.6, 1107.75], [910.07, 1111.85],
+  [904.69, 1116.38], [910.15, 1127.4], [917.74, 1120.54]], true)
+boundary([[908.71, 1123.91], [917.86, 1116.29], [915.36, 1112.18]])
+
+// The tipper sits diagonally in the opening, cab towards the drive.
+export const tipper = plot(...yard(974.85, 1080.08, 7.12, 2.43, 2.22))
 export const yardPoles = [
   [892.7, 1080.5, 7.26, 0, 0.78],
   [920.1, 1054.4, 7.14, 0, 0.18],
-  [950.5, 1089, 7.46, 0, -0.62],
+  [945.65, 1099.85, 7.46, 0, -0.62],
+  [931.65, 1135.27, 7.35, 0, 0.24],
 ]
-export const poleBases = yardPoles.map(([x, z]) => plot(...yard(x, z, 0.19, 0.19)))
+export const washingLines = [
+  [[978, 1088.4], [982.2, 1090.21]],
+  [[987.7, 1110.4], [992.1, 1113.16]],
+]
+export const poleBases = [...yardPoles, ...washingLines.flat()].map(([x, z]) => plot(...yard(x, z, 0.19, 0.19)))
 export const playYard = [
   plot(...yard(911.2, 1015.1, 3.75, 0.91, 1.08)),
   plot(...yard(904.6, 1015, 2.78, 1.47, -0.43)),
   plot(...yard(904.8, 1008.6, 0.18, 0.18, -0.43)),
+  plot(...yard(991.26, 1123.24, 3.75, 0.91, 1.17)),
+  plot(...yard(996.62, 1123.38, 2.78, 1.47, -0.45)),
+  plot(...yard(992.21, 1129.28, 0.18, 0.18, -0.45)),
 ]
