@@ -37,7 +37,7 @@ const badgeIcons = {
   secret: Sparkles,
 }
 
-export function makePhone({ modal, dialog, icon, bag, s, useLens }) {
+export function makePhone({ modal, dialog, icon, bag, s, useLens, catLocations }) {
   let page, resumeLook, timer
   const isOpen = () => modal.open && modal.classList.contains('phone')
   const text = (pair) => tr(pair[0], pair[1])
@@ -45,6 +45,15 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens }) {
     const now = new Date()
     const clock = modal.querySelector('time')
     if (clock) clock.textContent = now.toTimeString().slice(0, 5)
+    if (page !== 'cats' || s.mode !== 'walk' || !catLocations) return
+    const compass = tr(['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'], ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'])
+    for (const { name, x, z } of catLocations()) {
+      const dx = x - s.x, dz = z - s.z
+      const metres = Math.hypot(dx, dz)
+      const heading = (Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8
+      const hint = modal.querySelector(`[data-cat="${name}"]`)
+      hint.textContent = metres <= 2 ? tr('Рядом', 'Nearby') : Math.round(metres) + tr(' м · ', ' m · ') + compass[heading]
+    }
   }
   function achievements() {
     return Object.entries(badges)
@@ -67,7 +76,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens }) {
         return `<div class="portrait ${seen ? 'met' : ''}">
         ${catPortrait(seen ? coat : 'unknown')}
         <b>${seen ? tr(ru, name) : tr('Не найден', 'Not found')}</b>
-        <small>${tr(where, place)}</small>
+        <small data-cat="${name}">${tr(where, place)}</small>
         ${pet ? `<span role="img" aria-label="${tr('Поглажен', 'Petted')}">${icon(Heart, 15)}</span>` : ''}
       </div>`
       })

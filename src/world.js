@@ -195,7 +195,7 @@ export async function createWorld(canvas, townData, progress) {
   walks.trim(plants.meadow)
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small)
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, walks)
-  const cats = neighbourhoodCats(scene, H)
+  const cats = neighbourhoodCats(scene, H, roads)
   walks.clear() // Only the packed GPU data is needed after planting.
   const showSnow = snowView(scene, camera, roads, reduced)
   materials.finish(scene, dome, lamps, cats.materials)

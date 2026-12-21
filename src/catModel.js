@@ -82,8 +82,8 @@ const bounce = {
 }
 
 export function catLighting() {
-  // Only the nearest cat is visible. Share one material with the glove,
-  // including when it moves from one cat to another.
+  // Each cat and its petting glove share a material. Two cats in view
+  // can be on different surfaces, at different heights.
   const material = new T.MeshLambertMaterial({ vertexColors: true, color: 0xeeeeee })
   const heart = new T.MeshBasicMaterial({ color: 0xff4767, side: T.DoubleSide })
   const ground = { value: new T.Color() }

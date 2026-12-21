@@ -538,7 +538,10 @@ def sit_down(mobile=False):
 
 
 def pet_cat(mobile=False):
+    # A location change won't bring a roaming cat home. Start a fresh walk.
     p.evaluate("location.hash='walk=61.12223066,29.88235983,321.612,43,55'")
+    p.reload()
+    p.wait_for_selector("#loading", state="detached", timeout=load_timeout)
     p.wait_for_function("JSON.parse(render_game_to_text()).cat?.canPet")
     start = state()
     assert start['cat']['name'] == 'Ryzhik' and not start['shop']['action']
@@ -563,6 +566,21 @@ def pet_cat(mobile=False):
         step(750)
         p.keyboard.up('s')
         assert not state()['cat']['petting'] and not prompt.is_visible()
+
+    step(34000)
+    moved = state()['cats']
+    assert len(moved) == 8
+    for a, b in zip(start['cats'], moved):
+        assert a['name'] == b['name'] and (a['x']-b['x'])**2 + (a['z']-b['z'])**2 > 4**2
+    if mobile:
+        p.locator('#phoneButton').tap()
+        p.locator('[data-app=cats]').tap(timeout=20000)
+    else:
+        key('q')
+        click('[data-app=cats]')
+    assert p.locator('[data-cat]').count() == len(moved)
+    assert (' м · ' if mobile else ' m · ') in p.locator('[data-cat=Ryzhik]').inner_text()
+    key('q')
 
 
 def crouch_while_running():

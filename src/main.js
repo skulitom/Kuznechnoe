@@ -1494,7 +1494,7 @@ function navigate() {
     el('season').setAttribute('aria-expanded', 'false')
     dialog(html, kind)
   }
-  phone = makePhone({ modal, bag, s, icon, useLens, dialog: showPanel })
+  phone = makePhone({ modal, bag, s, icon, useLens, dialog: showPanel, catLocations: world?.cats.locations })
   let resumeMapLook = false
   showRailMap = () => {
     resumeMapLook = document.pointerLockElement === canvas
@@ -2041,6 +2041,7 @@ async function start() {
               nature: ambience.status(),
               snow: snow.status(),
               cat: world.cats.status(s, player.surface),
+              cats: world.cats.locations(),
               shop: sunStatus(s) ?? { inside: inShop(x, z), door: s.doorSlide || 0, action: doorAction(s) || null },
               velocity: player.velocity(),
               mouseLocked: document.pointerLockElement === canvas,

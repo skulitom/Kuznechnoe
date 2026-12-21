@@ -2,7 +2,7 @@
 export function roadIndex(roads) {
   const cell = (x) => Math.floor(x / 24)
   const grid = new Map()
-  for (const [line, width, , name] of roads) {
+  for (const [line, width, dirt, name, , stairs] of roads) {
     for (let i = 1; i < line.length; i++) {
       const [x, z] = line[i - 1],
         [u, v] = line[i],
@@ -10,7 +10,7 @@ export function roadIndex(roads) {
         dz = v - z,
         d2 = dx * dx + dz * dz
       if (!d2) continue
-      const segment = { line, width, name, x, z, dx, dz, d2 }
+      const segment = { line, width, dirt, name, stairs, x, z, dx, dz, d2 }
       const reach = width / 2 + 4
       for (let a = cell(Math.min(x, u) - reach); a <= cell(Math.max(x, u) + reach); a++) {
         for (let b = cell(Math.min(z, v) - reach); b <= cell(Math.max(z, v) + reach); b++) {
@@ -54,5 +54,12 @@ export function roadIndex(roads) {
     }
     return yaw
   }
-  return { blocked, street, direction }
+  function underfoot(x, z) {
+    let widest
+    for (const s of at(x, z) || []) {
+      if ((!widest || s.width > widest.width) && distance(x, z, s) <= 0) widest = s
+    }
+    return widest
+  }
+  return { blocked, street, direction, underfoot }
 }

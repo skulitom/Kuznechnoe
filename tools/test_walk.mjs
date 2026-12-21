@@ -160,6 +160,7 @@ const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 import { catPurr, layers as natureLayers, natureMap } from '../src/ambience.js'
 import { snowPlay, printLife } from '../src/snowPlay.js'
 import { cats, neighbourhoodCats } from '../src/cats.js'
+import { catPaths } from '../src/catPaths.js'
 import { album, pocket } from '../src/pocket.js'
 import { secrets } from '../src/secrets.js'
 import { roadIndex as mapRoads, searchIndex, labelSpace, mapScale } from '../src/mapLayout.js'
@@ -399,11 +400,11 @@ test('reduced motion illuminates the entire ridge together and leaving the walk 
 })
 
 test('the cats are reachable from the street and petting never moves the walker', () => {
-  const scene = new THREE.Scene()
-  const neighbourhood = neighbourhoodCats(scene, H)
   const player = walker(town, {}, true, H)
   assert.equal(new Set(cats.map(c => c.name)).size, cats.length)
   for (const c of cats) {
+    const scene = new THREE.Scene()
+    const neighbourhood = neighbourhoodCats(scene, H)
     assert.deepEqual(player.start(c.x, c.z, 0), { x: c.x, z: c.z })
     const s = { mode: 'walk', x: c.x + 1.39 * Math.sin(c.yaw), z: c.z + 1.39 * Math.cos(c.yaw),
       yaw: c.yaw, pitch: 0.6, jump: 0 }
@@ -421,7 +422,8 @@ test('the cats are reachable from the street and petting never moves the walker'
     const draw = aspect => neighbourhood.draw(s, 1.1, new THREE.Vector3(s.x, H(s.x, s.z) + 1.77, s.z),
       new THREE.Vector3(), 68, false, aspect)
     assert.ok(draw(0.46) > draw(1.6))
-    assert.equal(scene.children.filter(o => o.visible).length, 1)
+    const neighbours = cats.filter(cat => Math.hypot(cat.x - s.x, cat.z - s.z) < 42)
+    assert.equal(scene.children.filter(o => o.visible).length, neighbours.length)
     neighbourhood.step(s, 2)
     assert.ok(neighbourhood.status(s, H).canPet)
     assert.deepEqual(s, before)
@@ -433,29 +435,62 @@ test('the cats are reachable from the street and petting never moves the walker'
   }
 })
 
-test('each cat strolls on open ground, pauses and returns to its own spot', () => {
-  const pets = neighbourhoodCats(new THREE.Scene(), H)
+test('all cat routes stay on walkable ground, including the corners', () => {
   const player = walker(town, {}, true, H)
-  for (const home of cats) {
-    const s = { mode: 'walk', x: home.x + 6, z: home.z + 3, yaw: 0, pitch: 0.5 }
-    const before = { ...s }
-    let prev = pets.status(s, H), rested = false, back = false
-    for (let i = 0; i < 40 * 30; i++) {
-      pets.step(s, 1 / 30)
-      const cat = pets.status(s, H)
-      assert.equal(cat.name, home.name)
-      assert.ok(Math.hypot(cat.x - prev.x, cat.z - prev.z) < 0.035)
-      assert.equal(cat.y, H(cat.x, cat.z) + home.lift)
-      assert.ok(!player.start(cat.x, cat.z, 0).error, home.name)
-      const d = Math.hypot(cat.x - home.x, cat.z - home.z)
-      assert.ok(d < 3)
-      if (!cat.walking && d > 1) rested = true
-      if (rested && cat.walking && d < 0.12) back = true
-      prev = cat
+  const exits = catPaths(cats)
+  for (const { path, length, from, to } of new Set([...exits.values()].flat())) {
+    const samples = Math.ceil(length * 5)
+    for (let i = 0; i <= samples; i++) {
+      const { x, z } = path.getPointAt(i / samples)
+      assert.ok(!player.start(x, z, 0).error, `${from} to ${to} at ${x}, ${z}`)
     }
-    assert.ok(back, home.name)
-    assert.deepEqual(s, before)
   }
+})
+
+test('all eight cats explore offscreen, rest and can be found again away from home', () => {
+  const scene = new THREE.Scene()
+  const pets = neighbourhoodCats(scene, H, roadIndex(town.roads), () => 0.41)
+  const far = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
+  const records = cats.map(() => ({ travel: 0, reach: 0, rest: false }))
+  let last = pets.locations()
+  for (let tick = 0; tick < 3600; tick++) {
+    assert.equal(pets.step(far, 0.1), false)
+    const current = pets.locations()
+    current.forEach(({ x, z, name }, i) => {
+      const delta = Math.hypot(x - last[i].x, z - last[i].z)
+      const away = Math.hypot(x - cats[i].x, z - cats[i].z)
+      assert.ok(delta < 0.13, `${name} jumped ${delta}`)
+      const record = records[i]
+      record.travel += delta
+      record.reach = Math.max(record.reach, away)
+      if (!delta && away > 8) record.rest = true
+    })
+    last = current
+  }
+  assert.equal(scene.children.length, 0)
+  pets.step({ ...far, mode: 'map' }, 1)
+  assert.deepEqual(pets.locations(), last)
+  for (const [i, { travel, reach, rest }] of records.entries()) {
+    const { x, z, name } = last[i]
+    assert.ok(reach > 20 && travel > 100 && rest, name)
+    const visitor = { ...far, x, z }
+    const cat = pets.status(visitor, H)
+    assert.equal(cat.name, name)
+    assert.ok(cat.y >= H(x, z) && cat.y <= H(x, z) + 0.115)
+    assert.ok(pets.pet(visitor, H), name)
+    pets.step({ ...visitor, mode: 'map' }, 0.1)
+  }
+})
+
+test('a roaming cat can choose different streets at the same junction', () => {
+  function walk(choice) {
+    const pets = neighbourhoodCats(new THREE.Scene(), H, undefined, () => choice)
+    const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
+    for (let i = 0; i < 1000; i++) pets.step(s, 0.1)
+    return pets.locations()[0]
+  }
+  const left = walk(0), right = walk(0.99)
+  assert.ok(Math.hypot(left.x - right.x, left.z - right.z) > 30)
 })
 
 test('a moving cat can be petted on the spot, then continues its walk', () => {
@@ -499,27 +534,27 @@ test('a cat turns back if a walker is standing in its way', () => {
 })
 
 test('cats and the glove share outdoor light and pick up the ground under the current paws', () => {
-  const scene = new THREE.Scene()
-  const light = atmosphere()
-  const pets = neighbourhoodCats(scene, H)
-  // The world grades its materials before any cat or glove has been drawn.
-  const [fur, heart] = pets.materials
-  const materials = outdoorMaterials(light)
-  materials.prepare(fur)
-  const prepared = fur.onBeforeCompile
-  materials.finish(scene, null, [], pets.materials)
-  assert.equal(fur.onBeforeCompile, prepared)
-  const icon = { ...THREE.ShaderLib.basic, uniforms: {} }
-  heart.onBeforeCompile(icon)
-  assert.equal(icon.uniforms.daylight, light.daylight)
-  const shader = { ...THREE.ShaderLib.lambert, uniforms: {} }
-  fur.onBeforeCompile(shader)
-  const { daylight, air, catGround, catLevel } = shader.uniforms
-  assert.equal(daylight, light.daylight)
-  assert.equal(air, light.air)
-  assert.match(shader.fragmentShader, /gl_FragColor\.rgb \*= daylight/)
-  assert.match(shader.fragmentShader, /reflectedLight\.indirectDiffuse \*= mix/)
   const visit = (cat, season = 1, weather = 'clear') => {
+    const scene = new THREE.Scene()
+    const light = atmosphere()
+    const pets = neighbourhoodCats(scene, H)
+    // The world grades its materials before any cat or glove has been drawn.
+    const [fur, heart] = pets.materials.slice(cats.indexOf(cat) * 2)
+    const materials = outdoorMaterials(light)
+    materials.prepare(fur)
+    const prepared = fur.onBeforeCompile
+    materials.finish(scene, null, [], pets.materials)
+    assert.equal(fur.onBeforeCompile, prepared)
+    const icon = { ...THREE.ShaderLib.basic, uniforms: {} }
+    heart.onBeforeCompile(icon)
+    assert.equal(icon.uniforms.daylight, light.daylight)
+    const shader = { ...THREE.ShaderLib.lambert, uniforms: {} }
+    fur.onBeforeCompile(shader)
+    const { daylight, air, catGround, catLevel } = shader.uniforms
+    assert.equal(daylight, light.daylight)
+    assert.equal(air, light.air)
+    assert.match(shader.fragmentShader, /gl_FragColor\.rgb \*= daylight/)
+    assert.match(shader.fragmentShader, /reflectedLight\.indirectDiffuse \*= mix/)
     const s = { x: cat.x, z: cat.z + 1.3, mode: 'walk', yaw: 0, pitch: 0.6, season, weather }
     assert.ok(pets.pet(s, H))
     pets.step(s, 1.1)
@@ -527,7 +562,8 @@ test('cats and the glove share outdoor light and pick up the ground under the cu
     let lit = 0
     scene.traverseVisible(o => {
       if (!o.material?.isMeshLambertMaterial) return
-      assert.equal(o.material, fur)
+      assert.ok(pets.materials.includes(o.material))
+      if (o.material !== fur) return
       assert.equal(o.receiveShadow, true)
       lit++
     })
