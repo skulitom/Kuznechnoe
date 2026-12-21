@@ -1,3 +1,43 @@
+// A view across the stepped granite faces from the haul road.
+export function quarryScene() {
+  const pines = (x, count, height) => Array.from({ length: count }, (_, i) =>
+    `<use href="#pitPine" transform="translate(${x + i * 5} ${49 + Math.sin(i * .43) * 3}) scale(${height * (.65 + .3 * Math.cos(i * 13.7))})"/>`,
+  ).join('')
+  return `<svg class="quarryScene" aria-hidden="true" viewBox="0 0 300 145">
+    <defs>
+      <linearGradient id="pitSky" x2="0" y2="1">
+        <stop stop-color="#cb7864"/><stop offset=".47" stop-color="#ffcb80"/>
+      </linearGradient>
+      <path id="pitPine" d="M0-22l-4 11 2-1-4 8 2-1-3 6H7L4-5l2 1-4-8 2 1Z"/>
+    </defs>
+    <path fill="url(#pitSky)" d="M0 0h300v145H0z"/>
+    <circle cx="215" cy="33" r="24" fill="#ffe5a1" opacity=".28"/>
+    <circle cx="215" cy="33" r="17" fill="#fff1bd"/>
+    <path fill="#ffe9bb" opacity=".55" d="M36 19h84l-30 2H40zm104 9h53l-12 2h-35zm85-11h56l-41 2z"/>
+    <path fill="#a96258" d="M0 33l43-5 77 17 44-10 38 7 51-13 47 14v31H0z"/>
+    <g fill="#664453">${pines(0,61,.71)}</g>
+    <path fill="#b57962" d="M0 39l72 5 38 10 71-6 45-4 74 6v95H0z"/>
+    <path fill="#684c55" d="M0 44l59 2 47 11 65-5-9 12-52 6-48-9-62-1zm300 4-78-2-42 9 9 10 51-6 60 7z"/>
+    <path fill="#eaaf7b" d="M0 65l62-3 47 10 41-3 76-8 74 7v5l-77-9-69 8-47 3-51-10-56 3z"/>
+    <path fill="#484155" d="M0 69l42-3 72 10 65-6 71-1 50 12v19H0z"/>
+    <path fill="#bd856c" d="M0 79l104 11 55-6 103-9 38 8v22H0z"/>
+    <path fill="#376678" d="M70 98l147-12 54 6-15 10-142 16z"/>
+    <path stroke="#ffcd86" d="M186 93h36m-50 4h29m-10 3h17"/>
+    <path fill="#303446" d="M0 44l48 10 18 25 52 10 13 19 74-5 28-17 67-18v77H0z"/>
+    <path fill="#d59768" d="M0 99l49 5 86 12 77-1 51-21 37-7v5l-28 7-58 24-91 3L0 114z"/>
+    <g fill="#162b37"><use href="#pitPine" transform="translate(7 99) scale(4)"/>
+      <use href="#pitPine" transform="translate(30 105) scale(2.65)"/>
+      <use href="#pitPine" transform="translate(295 106) scale(3.3)"/>
+      <path d="M0 102l69 14 34 14 104-4 93-30v49H0z"/>
+    </g>
+    <g transform="translate(89 93) rotate(7)">
+      <path fill="#ffb534" d="M0 1h36l-3 5H22l-3 7H5zm25 6h9l5 9H6v-3h18z"/>
+      <path fill="#c06538" d="M4 4h16l-3 6H8z"/><path fill="#253745" d="M27 8h6l2 4h-8z"/>
+      <g fill="#162331" stroke="#573e35" stroke-width="1.6"><circle cx="11" cy="17" r="5"/><circle cx="31" cy="17" r="5"/></g>
+    </g>
+  </svg>`
+}
+
 // Lake palettes, including the secret night sky.
 export function lakeWallpaper(theme) {
   const [top, horizon, glow, ridge, bank, water, ink] = {

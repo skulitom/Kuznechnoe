@@ -475,6 +475,68 @@ test('separate spawn positions and a shoulder boost stay tied to the right playe
   assert.ok(state.flip)
 })
 
+test('a quarry blast is shared once without echo, client coordinates or replay to late joiners', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter()
+  peer.open = true
+  peer.destroy = () => peer.emit('close')
+  let ticket, blasts = 0
+  const host = walkParty({
+    makePeer: () => peer, changed: (_, key) => { ticket = key },
+    sample: () => base, receive() {}, onBlast: () => blasts++,
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  assert.equal(host.schedulesBlasts, true)
+  const join = () => {
+    const c = connection()
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', 'blast')
+    c.emit('data', JSON.stringify(base))
+    return c
+  }
+  const a = join(), b = join()
+  a.emit('data', 'blast 1,2')
+  a.emit('data', 'from 2 blast')
+  assert.equal(blasts, 0)
+  a.emit('data', 'blast')
+  b.emit('data', 'blast')
+  assert.equal(blasts, 1)
+  assert.deepEqual(b.out.filter(m => m.includes('blast')), ['from 1 blast'])
+  assert.ok(!a.out.some(m => m.includes('blast')))
+  const late = join()
+  assert.ok(!late.out.some(m => m.includes('blast')))
+})
+
+test('only the host schedules blasts while guests can receive or request one', t => {
+  const peer = new EventEmitter(), c = connection()
+  peer.connect = () => c
+  peer.destroy = () => peer.emit('close')
+  let blasts = 0
+  const guest = walkParty({
+    makePeer: () => peer, changed() {}, receive() {},
+    sample: () => base, onBlast: () => blasts++,
+  })
+  t.after(() => guest.leave())
+  guest.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  c.emit('data', 'blast')
+  assert.equal(guest.schedulesBlasts, false)
+  assert.equal(blasts, 0)
+  c.emit('data', JSON.stringify(base))
+  c.emit('data', 'from 1 blast')
+  c.emit('data', 'blast')
+  assert.equal(blasts, 1)
+  guest.blast()
+  assert.equal(c.out.at(-1), 'blast')
+  guest.leave()
+  assert.equal(guest.schedulesBlasts, true)
+})
+
 test('waves are one-shot events between paired walkers and cannot spawn or move a guest', (t) => {
   const peer = new EventEmitter(), c = connection()
   peer.connect = () => c

@@ -1,4 +1,5 @@
 import { asset } from './assets.js'
+import { quarrySound } from './quarryAudio.js'
 import { aboard } from './stationPlan.js'
 import { inShop } from './marketPlan.js'
 import { coolerLoop, registerSounds, storeLevel } from './marketAudio.js'
@@ -284,6 +285,26 @@ export function walkAmbience(data, state, notify) {
     // Storage can be disabled for a local file.
   }
 
+  let background, report
+  function blast(event) {
+    if (!active) return false
+    const source = context.createBufferSource()
+    source.buffer = quarrySound(context, event)
+    source.connect(master)
+    const t = context.currentTime
+    // Leave room for the impact without turning down the game permanently.
+    const gain = background.gain
+    gain.cancelScheduledValues(t)
+    gain.setValueAtTime(1, t)
+    gain.linearRampToValueAtTime(0.49, t + event.ground)
+    gain.setValueAtTime(0.49, t + event.air + 0.45)
+    gain.linearRampToValueAtTime(1, t + event.air + 2.5)
+    report = source
+    source.onended = () => { if (report === source) report = null }
+    source.start(t)
+    return true
+  }
+
   let purrBuffer, voice
   function stopPurr() {
     if (!voice) return
@@ -426,8 +447,8 @@ export function walkAmbience(data, state, notify) {
     const gain = context.createGain()
     gain.gain.value = 0
     const pan = context.createStereoPanner?.()
-    if (pan) gain.connect(pan).connect(master)
-    else gain.connect(master)
+    if (pan) gain.connect(pan).connect(background)
+    else gain.connect(background)
     const track = { gain, pan }
     tracks.set(name, track)
     try {
@@ -510,6 +531,12 @@ export function walkAmbience(data, state, notify) {
     if (!wanted) {
       if (active) {
         active = false
+        if (report) {
+          report.stop(context.currentTime + 0.12)
+          report = null
+          background.gain.cancelScheduledValues(context.currentTime)
+          background.gain.value = 1
+        }
         stopPurr()
         tracks.get('snow')?.gain.gain.setTargetAtTime(0, context.currentTime, 0.02)
         for (const [name, track] of tracks) if (track.failed) tracks.delete(name)
@@ -527,6 +554,8 @@ export function walkAmbience(data, state, notify) {
         master = context.createGain()
         master.gain.value = 0
         master.connect(context.destination)
+        background = context.createGain()
+        background.connect(master)
       } catch {
         return
       }
@@ -582,6 +611,7 @@ export function walkAmbience(data, state, notify) {
     snowEffect,
     purr,
     rockSignal,
+    blast,
     buzzer,
     stopPurr,
     sync,

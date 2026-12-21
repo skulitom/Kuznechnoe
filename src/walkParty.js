@@ -1,6 +1,7 @@
 import { bounds } from './walk.js'
 import { skies, periods } from './conditions.js'
 import { partySize } from './partyPlayers.js'
+import { blastCooldown } from './quarry.js'
 
 // One invite per group. The server sees a random routing ID. The second
 // half of the invite is checked over the data channel before sending a pose.
@@ -99,7 +100,7 @@ const guestSlots = Array.from({ length: partySize - 1 }, (_, i) => i + 1)
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, conditions, onConditions }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onBlast, conditions, onConditions }) {
   let room = null
   const canSend = (link) => link.open && (link.dataChannel?.bufferedAmount ?? 0) <= 4096
   function end(reason = 'idle', notify = true) {
@@ -213,6 +214,15 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           source = guestSlots.find(slot => data.startsWith('from ' + slot + ' '))
           if (!source || source === r.slot) return
           data = data.slice(data.indexOf(' ', 5) + 1)
+        }
+        // All listeners compute their own distance and sound. The wire
+        // carries only a one-shot cue, never a position or a phone code.
+        if (data === 'blast') {
+          if (!link.ready || Date.now() < (r.nextBlast ?? 0)) return
+          r.nextBlast = Date.now() + blastCooldown * 1000
+          if (host) broadcast('blast', source)
+          onBlast?.()
+          return
         }
         if (data === 'wave') {
           if (link.ready && Date.now() >= (link.nextWave ?? 0)) {
@@ -343,6 +353,12 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     },
     throwSnowball() {
       if (room?.links.size) broadcast('throw ' + JSON.stringify(sample()))
+    },
+    get schedulesBlasts() { return !room || room.host },
+    blast() {
+      if (!room?.links.size) return
+      room.nextBlast = Date.now() + blastCooldown * 1000
+      broadcast('blast')
     },
     wave: () => broadcast('wave'),
     get slot() { return room?.slot ?? 0 },

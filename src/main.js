@@ -58,7 +58,8 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide'
-import { walkAmbience } from './ambience.js'
+import { walkAmbience, indoors } from './ambience.js'
+import { quarryEvents } from './quarry.js'
 import { snowPlay } from './snowPlay.js'
 import { skies, periods, readConditions, shareConditions } from './conditions.js'
 import { eastMap, eastGrade } from './eastRidge.js'
@@ -130,6 +131,7 @@ const finePointer = () => matchMedia('(pointer:fine)').matches
 let player,
   friends,
   ambience,
+  quarry,
   snow,
   pickError,
   spot = null,
@@ -1494,7 +1496,7 @@ function navigate() {
     el('season').setAttribute('aria-expanded', 'false')
     dialog(html, kind)
   }
-  phone = makePhone({ modal, bag, s, icon, useLens, dialog: showPanel, catLocations: world?.cats.locations })
+  phone = makePhone({ modal, bag, s, icon, useLens, quarry, dialog: showPanel, catLocations: world?.cats.locations })
   let resumeMapLook = false
   showRailMap = () => {
     resumeMapLook = document.pointerLockElement === canvas
@@ -1888,6 +1890,16 @@ async function start() {
         1400,
       )
   })
+  quarry = quarryEvents({
+    state: s,
+    buildings: data.buildings,
+    inside: () => !player.onRoof && indoors(s.x, s.z),
+    play(event) {
+      const audible = ambience.blast(event)
+      if (reduced || !audible) tell(tr('Взрыв в карьере «Ровное»', 'Blast at Rovnoye quarry'), 3000)
+    },
+    send: () => friends.blast(),
+  })
   snow = snowPlay(s, player, ambience.snowEffect)
   chart = atlas(map, data, H)
   guide = mapGuide(places, chart, icon, result => {
@@ -1897,6 +1909,7 @@ async function start() {
   friends = together({
     world, s, player, dialog, modal, icon, tell, startHost, travel, reduced,
     onThrow: snow.receive,
+    onBlast: () => { if (!document.hidden) quarry.trigger(true) },
     onConditions(changes) {
       if (!Object.keys(changes).some(k => s[k] !== changes[k])) return
       Object.assign(s, changes)
@@ -1926,6 +1939,7 @@ async function start() {
     const time = (simTime += dt * 1000)
     input(dt)
     friends.update(dt)
+    if (quarry.step(dt, friends.schedulesBlasts && !modal.open && !document.hidden) && !reduced) dirty = true
     if (snow.step(dt, friends.others) && s.mode === 'walk') dirty = true
     if (world?.ship.step(s, dt)) dirty = true
     const petting = world?.cats.petting
@@ -1969,7 +1983,7 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event)
       if (dirty) {
         syncDoor()
         snowHint()
@@ -2041,6 +2055,7 @@ async function start() {
               onRoof: player.onRoof,
               flashlight: s.flashlight,
               nature: ambience.status(),
+              quarry: { event: quarry.event, cooldown: quarry.cooldown, cameraMotion: !reduced },
               snow: snow.status(),
               cat: world.cats.status(s, player.surface),
               cats: world.cats.locations(),

@@ -1,4 +1,5 @@
 import { eyeHeight } from './walk.js'
+import { tremor } from './quarry.js'
 import { seatView } from './seating.js'
 import { atmosphere, lightScene, outdoorMaterials } from './atmosphere.js'
 import { precipitation } from './precipitation.js'
@@ -230,7 +231,7 @@ export async function createWorld(canvas, townData, progress) {
     }
   }
   let showWave
-  function render(state, time, walkSurface = floor, snow, slot) {
+  function render(state, time, walkSurface = floor, snow, slot, blast) {
     const { x, z, yaw, pitch, r, mode } = state
     wind(time)
     breeze.value = reduced ? 0 : time
@@ -266,6 +267,14 @@ export async function createWorld(canvas, townData, progress) {
       camera.updateProjectionMatrix()
     }
     camera.lookAt(view)
+    if (blast && mode === 'walk' && !reduced) {
+      const motion = tremor(blast)
+      if (motion) {
+        camera.position.y += motion.y
+        camera.rotateX(motion.pitch)
+        camera.rotateZ(motion.roll)
+      }
+    }
     showSnow(state, snow, !state.wave && !state.binoculars && !cats.petting, slot)
     if (state.wave && !showWave) showWave = waveView(camera)
     showWave?.(state.wave)

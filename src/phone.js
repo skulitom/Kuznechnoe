@@ -20,12 +20,19 @@ import {
   ChevronLeft,
   Wallpaper,
   Sparkles,
+  Gamepad2,
+  LockKeyhole,
+  LockKeyholeOpen,
+  AudioLines,
+  Eye,
+  EyeOff,
 } from 'lucide'
 import { albumCats as cats } from './cats.js'
 import { album, badges, themes } from './pocket.js'
 import { secrets } from './secrets.js'
 import { tr, english } from './language.js'
-import { lakeWallpaper, catPortrait, graniteScene } from './phoneArt.js'
+import { lakeWallpaper, catPortrait, graniteScene, quarryScene } from './phoneArt.js'
+import { quarryDistance } from './quarry.js'
 
 const badgeIcons = {
   steps: Footprints,
@@ -37,14 +44,22 @@ const badgeIcons = {
   secret: Sparkles,
 }
 
-export function makePhone({ modal, dialog, icon, bag, s, useLens, catLocations }) {
+export function makePhone({ modal, dialog, icon, bag, s, useLens, catLocations, quarry }) {
   let page, resumeLook, timer
+  let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
   const text = (pair) => tr(pair[0], pair[1])
   const tick = () => {
     const now = new Date()
     const clock = modal.querySelector('time')
     if (clock) clock.textContent = now.toTimeString().slice(0, 5)
+    const fire = modal.querySelector('[data-blast]')
+    if (fire) {
+      fire.disabled = !!quarry.cooldown || s.mode !== 'walk'
+      fire.querySelector('span').textContent = quarry.cooldown
+        ? tr('Подождите ', 'Wait ') + quarry.cooldown + tr(' с', 's')
+        : s.mode === 'walk' ? tr('Вызвать взрыв', 'Trigger blast') : tr('Перейдите в прогулку', 'Switch to Walk')
+    }
     if (page !== 'cats' || s.mode !== 'walk' || !catLocations) return
     const compass = tr(['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'], ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'])
     for (const { name, x, z } of catLocations()) {
@@ -129,6 +144,30 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, catLocations }
         ${archive ? tr('Хранилище', 'Storage') : tr('В рюкзаке', 'Backpack')} · ${Number(archive === stored)}</h3>
       ${archive === stored ? lens : `<div class="empty">${tr('Пока пусто', 'Empty')}</div>`}`).join('') + wallpapers()
   }
+  function cheats() {
+    const km = (quarryDistance(s.x, s.z) / 1000).toLocaleString(english ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 })
+    return `<div class="cheatPanel">${quarryScene()}
+      ${unlocked ? `
+      <div class="cheatHeading"><strong>${tr('Карьер «Ровное»', 'Rovnoye quarry')}</strong>
+        ${s.mode === 'walk' ? `<span>${km}${tr(' км', ' km')}</span>` : ''}</div>
+      <p>${tr('Земля задрожит, а рядом с домами задребезжат стёкла. Взрыв услышат и другие участники прогулки.',
+        'Feel the ground shake and hear the windows rattle near buildings. Friends on this walk hear the blast too.')}</p>
+      <button class="cheatAction" data-blast>${icon(AudioLines, 19)}<span></span></button>
+      <button class="relock" data-relock>${icon(LockKeyhole, 15)}${tr('Заблокировать', 'Lock cheats')}</button>` : `
+      <div class="cheatHeading"><strong>${tr('Введите пароль', 'Enter password')}</strong>${icon(LockKeyhole, 19)}</div>
+      <p>${tr('Доступ к читам сохранится до перезагрузки игры.', 'Cheats stay unlocked until you reload the game.')}</p>
+      <form autocomplete="off">
+        <div class="cheatField">
+          <input type="password" aria-label="${tr('Пароль', 'Password')}" aria-describedby="cheatError"
+            placeholder="${tr('Пароль', 'Password')}" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="32">
+          <button type="button" data-reveal aria-label="${tr('Показать пароль', 'Show password')}" aria-pressed="false">${icon(Eye, 19)}</button>
+        </div>
+        <div role="alert" id="cheatError"></div>
+        <button class="cheatAction" type="submit">${icon(LockKeyholeOpen, 17)}${tr('Разблокировать', 'Unlock')}</button>
+      </form>`}
+    </div>`
+  }
+
   function render(view, focus) {
     page = view
 
@@ -141,7 +180,8 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, catLocations }
     const root = modal.querySelector('.screen')
     root.dataset.page = view
     const home = view === 'home'
-    const title = home ? tr('Кузнечное', 'Kuznechnoe') : apps[view][0]
+    const cheatTitle = tr('Читы', 'Cheats')
+    const title = home ? tr('Кузнечное', 'Kuznechnoe') : view === 'cheats' ? cheatTitle : apps[view][0]
     const steps = bag.steps.toLocaleString(english ? 'en-US' : 'ru-RU')
     const content = home
       ? `
@@ -156,14 +196,17 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, catLocations }
           <span>${count}<small> / ${total}</small></span><b>${name}</b></button>`,
         )
         .join('')}
-      </div>`
+      </div>
+      <button class="cheatApp" data-app="cheats"><i>${icon(Gamepad2, 21)}</i>
+        <b>${cheatTitle}</b>${icon(unlocked ? LockKeyholeOpen : LockKeyhole, 16)}
+      </button>`
       : `<div class="phoneTitle">
          <button data-app="home" aria-label="${tr('Назад', 'Back')}">${icon(ChevronLeft, 22)}</button>
          <h2>${title}</h2>
        </div>
        <div class="phoneList" tabindex="0" aria-label="${title}">
          ${
-           view === 'inventory'
+           view === 'cheats' ? cheats() : view === 'inventory'
              ? inventory()
              : `
            <div class="meter"><progress value="${apps[view][2]}" max="${apps[view][3]}"></progress>
@@ -188,13 +231,52 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, catLocations }
     render('home')
     clearInterval(timer)
     timer = setInterval(tick, 1000)
+    root.onsubmit = (e) => {
+      e.preventDefault()
+      if (page !== 'cheats' || unlocked) return
+      const input = e.target.querySelector('input')
+      if (input.value !== 'QWERTYPOI') {
+        input.setAttribute('aria-invalid', 'true')
+        root.querySelector('#cheatError').textContent = tr('Неверный пароль', 'Incorrect password')
+        input.focus()
+        input.select()
+        return
+      }
+      unlocked = true
+      render('cheats', '[data-app="home"]')
+    }
+    root.oninput = () => {
+      root.querySelector('input')?.removeAttribute('aria-invalid')
+      const error = root.querySelector('#cheatError')
+      if (error) error.textContent = ''
+    }
     root.onclick = (event) => {
       const b = event.target.closest('button')
       if (!b) return
+      if (b.type === 'submit' && b.form) return
+      if (b.hasAttribute('data-reveal')) {
+        const input = root.querySelector('input')
+        const reveal = input.type === 'password'
+        input.type = reveal ? 'text' : 'password'
+        b.setAttribute('aria-pressed', String(reveal))
+        b.innerHTML = icon(reveal ? EyeOff : Eye, 19)
+        input.focus()
+        return
+      }
+      if (b.hasAttribute('data-relock')) {
+        unlocked = false
+        return render('cheats', 'input')
+      }
+      if (b.hasAttribute('data-blast')) {
+        if (unlocked && quarry.trigger()) modal.close()
+        else tick()
+        return
+      }
       const { app, move, use, theme } = b.dataset
       if (app === 'close') return modal.close()
       if (app) {
-        render(app, app === 'home' ? `[data-app="${page}"]` : '[data-app="home"]')
+        const focus = app === 'cheats' && !unlocked ? 'input' : '[data-app="home"]'
+        render(app, app === 'home' ? `[data-app="${page}"]` : focus)
         return
       }
       if (use === 'lens') {

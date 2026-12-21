@@ -269,6 +269,88 @@ test('a second visitor can sit beside a friend and airborne walkers cannot sit',
   assert.ok(!s.seat && !s.seatMotion)
 })
 
+import { blastAt, blastCooldown, quarryEvents, tremor } from '../src/quarry.js'
+import { quarrySound } from '../src/quarryAudio.js'
+
+test('the quarry roll reaches Solnishko before the report, with local glass and no permanent camera offsets', () => {
+  const yard = blastAt(town.buildings, { x: 1193, z: 66.9 })
+  const pit = blastAt(town.buildings, { x: 953, z: -1519 })
+  const far = blastAt(town.buildings, { x: 123, z: 1600 })
+  const inside = blastAt(town.buildings, { x: 1192, z: 60 }, true)
+  assert.ok(pit.strength > yard.strength && yard.strength > far.strength)
+  assert.ok(pit.air < yard.air && yard.air < far.air)
+  assert.ok(yard.ground < yard.air && yard.rattle > 0.4)
+  assert.ok(inside.boom < yard.boom && inside.rattle > yard.rattle)
+  assert.equal(pit.rattle, 0)
+  assert.equal(blastAt([], { x: 1193, z: 66.9 }).rattle, 0)
+  assert.equal(tremor({ ...yard, elapsed: 0 }), null)
+  const peak = tremor({ ...yard, elapsed: yard.ground + 0.05 })
+  assert.ok(Math.abs(peak.pitch) > 0.002)
+  for (let t = pit.ground + 0.01; t < 4; t += 0.01) {
+    const v = tremor({ ...pit, elapsed: t })
+    assert.ok(Math.abs(v.y) < 0.09 && Math.abs(v.pitch) < 0.018 && Math.abs(v.roll) < 0.01)
+    if (t > pit.air + 3) assert.ok(Math.abs(v.y) + Math.abs(v.pitch) + Math.abs(v.roll) < 0.0001)
+  }
+})
+
+test('quarry scheduling counts eligible walks only and a manual or shared blast restarts the interval', () => {
+  const s = { mode: 'map', timeOfDay: 'daytime', x: 1193, z: 67 }
+  const heard = [], sent = []
+  const q = quarryEvents({ state: s, buildings: town.buildings, inside: () => false,
+    play: event => heard.push(event), send: () => sent.push(1), random: () => 0 })
+  q.step(800, true)
+  assert.equal(q.trigger(), false)
+  s.mode = 'walk'
+  q.step(800, false)
+  s.timeOfDay = 'night'
+  q.step(800, true)
+  s.timeOfDay = 'morning'
+  q.step(419, true)
+  assert.equal(heard.length, 0)
+  q.step(1, true)
+  assert.equal(heard.length, 1)
+  assert.equal(q.trigger(), false)
+  q.step(6, true)
+  assert.equal(q.event, null)
+  assert.equal(q.trigger(true), false)
+  q.step(blastCooldown - 6, true)
+  assert.equal(q.trigger(true), true)
+  assert.equal(heard.length, 2)
+  assert.equal(sent.length, 1)
+  s.mode = 'map'
+  q.step(blastCooldown, true)
+  assert.equal(q.event, null)
+  s.mode = 'walk'
+  s.timeOfDay = 'night'
+  assert.ok(q.trigger())
+  assert.equal(sent.length, 2)
+  s.timeOfDay = 'daytime'
+  q.step(10, true)
+  q.step(418, true)
+  assert.equal(heard.length, 3)
+})
+
+test('the stereo quarry sound has a silent lead-in, audible pane chatter and a bounded tail', () => {
+  let seed = 73
+  const random = () => ((seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296)
+  const context = { createBuffer: (count, length, sampleRate) => {
+    const channels = Array.from({ length: count }, () => new Float32Array(length))
+    return { getChannelData: i => channels[i], sampleRate }
+  } }
+  const event = blastAt(town.buildings, { x: 1193, z: 66.9 })
+  const buffer = quarrySound(context, event, random)
+  const l = buffer.getChannelData(0), r = buffer.getChannelData(1)
+  let peak = 0, glass = 0
+  for (let i = 0; i < l.length; i++) {
+    const amplitude = Math.max(Math.abs(l[i]), Math.abs(r[i]))
+    if (i < Math.floor(event.ground * buffer.sampleRate)) assert.equal(amplitude, 0)
+    peak = Math.max(peak, amplitude)
+    glass = Math.max(glass, Math.abs(l[i] - r[i]))
+  }
+  assert.ok(peak > 0.13 && peak < 0.5 && glass > 0.004)
+  assert.equal(Math.abs(l.at(-1)), 0)
+})
+
 test('phone logs unique sightings, strokes, steps and discoveries, independent of inventory moves', () => {
   let data
   const awards = []

@@ -8,7 +8,7 @@ import './together.css'
 
 const el = (id) => document.getElementById(id)
 
-export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, invalidate, onConditions, onThrow }) {
+export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, invalidate, onConditions, onThrow, onBlast }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   const others = []
@@ -136,6 +136,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     conditions: () => s,
     onConditions,
     onThrow,
+    onBlast,
     receive(p, first, slot) {
       if (first && !meet(p)) {
         party.leave()
@@ -431,6 +432,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     mount,
     wave,
     throwSnowball: party.throwSnowball,
+    blast: party.blast,
+    get schedulesBlasts() { return party.schedulesBlasts },
     get slot() { return party.slot },
     changeCondition: party.changeCondition,
     remember,
