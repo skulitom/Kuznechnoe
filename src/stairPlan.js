@@ -1,5 +1,5 @@
 import { swingDoor } from './swingDoor.js'
-import { flatStep, flatDepth, flatEntry, flatHeight, yardWindows, flatBlocked, roomAt, underLintel } from './flatPlan.js'
+import { flatStep, flatDepth, flatEntry, flatHeight, yardWindows, cactusWindow, flatBlocked, roomAt, underLintel } from './flatPlan.js'
 
 // Last projecting bay at 4 Novostroyek, centred on outline vertex 34.
 // u runs right, w out into the yard. The first flight is on the right.
@@ -36,6 +36,21 @@ export function yardOpening({ x, z, angle }, base) {
     const mid = halfWidth + win.x - p[0], level = stairBay.sill + flatStep * rise - base
     return { left: mid - win.width / 2, right: mid + win.width / 2, sill: level + win.sill, head: level + win.head }
   }
+}
+
+// The surveyed end wall is slightly skewed relative to the bedroom.
+// Intersect both jambs with that plane along the flat's x axis.
+export function gableOpening({ x, z, angle, length }, base) {
+  const turn = angle - stairBay.angle + Math.PI / 2
+  if (Math.abs(turn) > 0.02) return
+  const p = stairLocal(x, z)
+  if (!p) return
+  const { d, width, outside, sill, head } = cactusWindow
+  const mid = (flatDepth + d + p[1]) / Math.cos(turn)
+  const radius = width / (2 * Math.cos(turn))
+  if (mid < radius || mid + radius > length || Math.abs(p[0] + mid * Math.sin(turn) - halfWidth - outside) > 0.02) return
+  const level = stairBay.sill + flatStep * rise - base
+  return { left: mid - radius, right: mid + radius, sill: level + sill, head: level + head }
 }
 
 export function inStairs(x, z) {

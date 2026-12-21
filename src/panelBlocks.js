@@ -1,4 +1,5 @@
 import { balconyBays } from './eastLayout.js'
+import { photoPlane } from './projection.js'
 // The 121-LO blocks share a 3 m panel grid. Door recesses follow the
 // actual mapped returns. The apartment side has groups of two and three
 // concrete loggias with a curved soffit below each solid balustrade.
@@ -8,7 +9,7 @@ export function panelBlocks({
   doors,
   openBay,
   rearFlat,
-  courtyard,
+  flatWindow,
   terrace,
   eaves,
   local,
@@ -32,27 +33,34 @@ export function panelBlocks({
   if (L < 1.24) return
   function endPanel() {
     // The near ends are mostly blank with a single column of windows.
-    const x = nov ? 0.626 : 0.617
+    const column = flatWindow ? (flatWindow.left + flatWindow.right) / 2 : L * (nov ? 0.626 : 0.617)
     // The tiled skirt at the channel reaches almost to the sill.
     // Distribute the adjustment over the storeys to retain the roofline.
     const lift = nov ? 0.795 : 0
     if (nov) {
-      wall(
-        316,
-        [
-          [1103, 31],
-          [1424, 173],
-          [1424, 667],
-          [1103, 676],
-        ],
-        0,
-        L,
-        2.88 + lift * 0.86,
-        edge,
-        0.027,
-        12,
-        15,
-      )
+      const corners = [[1103, 31], [1424, 173], [1424, 667], [1103, 676]]
+      const bottom = 2.88 + lift * 0.86
+      if (flatWindow) {
+        // Omit the printed second-storey window. Rescale the tiled margins
+        // to keep the upper windows on the same axis as the real casements.
+        const { left, right, sill, head } = flatWindow
+        const sample = photoPlane(...corners)
+        const xs = [0, left, right, L], ys = [edge, head, sill, bottom]
+        const us = [0, 0.495, 0.69, 1], vs = [0, 0.767, 0.922, 0.982]
+        for (let i = 0; i < 3; i++) {
+          for (let j = 0; j < 3; j++) {
+            if (i === 1 && j === 1) continue
+            const a = us[i], b = us[i + 1], t = vs[j], s = vs[j + 1]
+            wall(316, [sample(a, t), sample(b, t), sample(b, s), sample(a, s)],
+              xs[i], xs[i + 1] - xs[i], ys[j + 1], ys[j], 0.027, [6, 3, 4][i], [12, 2, 1][j])
+          }
+        }
+        for (const u of [left, right])
+          box(u, (sill + head) / 2, -0.055, 0.082, head - sill, 0.202, 0xcac9bd)
+        box(column, head, -0.055, right - left + 0.09, 0.076, 0.2, 0xd6d5ca)
+        box(column, sill, 0.04, right - left + 0.154, 0.069, 0.288, 0xb6b6b2)
+        shadow(column, sill - 0.035, right - left + 0.13, 0.29)
+      } else wall(316, corners, 0, L, bottom, edge, 0.027, 12, 15)
       wall(
         316,
         [
@@ -69,7 +77,7 @@ export function panelBlocks({
         2,
         2,
       )
-      image(2, L * x, 1.33 + lift * 0.96, 1.57, 1.46, 0.071)
+      image(2, column, 1.33 + lift * 0.96, 1.57, 1.46, 0.071)
       // Tile courses around the end wall, vents and the thin roof guard.
       const stone = [0xb49784, 0xc2a790, 0xaa8d78, 0xbba28b]
       box(L / 2, lift - 0.625, 0.043, L, 2.313, 0.091, 0x594d41)
@@ -97,7 +105,8 @@ export function panelBlocks({
           }
         }
       }
-      for (const a of [0.016, 0.482, 0.984]) box(L * a, lift + 7.329, 0.034, 0.049, 13.524, 0.019, 0x91928f)
+      const seam = flatWindow ? flatWindow.left - 0.18 : L * 0.482
+      for (const a of [L * 0.016, seam, L * 0.984]) box(a, lift + 7.329, 0.034, 0.049, 13.524, 0.019, 0x91928f)
       // Upper and lower rails and a short diagonal brace at each post.
       for (let i = 0; i < 8; i++) {
         const a = (L * i) / 8
@@ -194,9 +203,11 @@ export function panelBlocks({
       )
     }
     for (let n = 0; n < 5; n++) {
-      const y = 0.58 + pitch * n + lift * (1 - n / 5)
+      const y = flatWindow && n >= 2
+        ? flatWindow.head + 0.28 + (n - 2) * (edge - 1.3 - flatWindow.head) / 3
+        : 0.58 + pitch * n + lift * (1 - n / 5)
       box(L / 2, y, 0.039, L, 0.045, 0.078, 0x96999b)
-      if (nov && n === 0) box(x * L, y + 0.69, 0.09, 1.66, 0.077, 0.182, 0xc5cbc5)
+      if (nov && n === 0) box(column, y + 0.69, 0.09, 1.66, 0.077, 0.182, 0xc5cbc5)
     }
   }
   const grey = [
@@ -244,8 +255,8 @@ export function panelBlocks({
   // The stairs put the flat half a flight above the printed window grid.
   // Keep all five storeys, fitting the other panels to the real opening.
   function yardPanel(u, w, n) {
-    if (!courtyard || courtyard.left < u || courtyard.right > u + w) return false
-    const { left, right, sill, head } = courtyard
+    if (!flatWindow || flatWindow.left < u || flatWindow.right > u + w) return false
+    const { left, right, sill, head } = flatWindow
     const mid = (left + right) / 2, width = right - left
     // The tiled porch already includes the ground-floor window below the kitchen.
     if (openBay && n === 0) return true
@@ -373,7 +384,7 @@ export function panelBlocks({
       }
       if (openBay) {
         for (const [a, b] of [[0, u - 1.47], [u + 1.47, L]]) {
-          if (courtyard && a > 0) continue
+          if (flatWindow && a > 0) continue
           box((a + b) / 2, y, 0.042, b - a, 0.04, 0.083, 0x939596)
         }
         continue

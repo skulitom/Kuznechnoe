@@ -2,7 +2,7 @@ import * as T from 'three'
 import { batch } from './shopBatch.js'
 import { stairPaint } from './stairPaint.js'
 import { apartment } from './apartment.js'
-import { flatStep, flatDepth, flatEntry, yardWindows } from './flatPlan.js'
+import { flatStep, flatDepth, flatEntry, yardWindows, cactusWindow } from './flatPlan.js'
 import {
   stairBay,
   stairDoor,
@@ -638,7 +638,7 @@ export function stairwell(scene, surface) {
   inside.finish()
   const leaf = movingDoor(hall, map)
   const flat = group(hall, halfWidth, flatLevel, flatDepth)
-  // Back the four openings when the furniture and internal walls are culled.
+  // Back the openings when the furniture and internal walls are culled.
   // This keeps the opposite windows from showing through the entire building.
   const distant = group(root, halfWidth, flatLevel, flatDepth)
   const shades = batch(distant)
@@ -646,6 +646,10 @@ export function stairwell(scene, surface) {
     shades.box(x, (sill + head) / 2, outside + 0.09, width, head - sill, 0.04, 0xffffff)
     shades.box(x - width * 0.12, (sill + head) / 2, outside + 0.05, 0.07, head - sill, 0.04, 0x948c7d)
   }
+  const { outside: endWall, sill, head, d, width, mullion } = cactusWindow
+  shades.box(endWall - 0.11, (sill + head) / 2, d, 0.04, head - sill, width, 0xffffff)
+  for (const u of [d - mullion, d + mullion])
+    shades.box(endWall - 0.068, (sill + head) / 2, u, 0.04, head - sill, 0.07, 0x948c7d)
   shades.box(1.54, 1.62, 8.07, 2.22, 1.52, 0.04, 0xffffff)
   shades.box(4.75, 1.62, 8.07, 2.81, 1.52, 0.04, 0xffffff)
   shades.finish()

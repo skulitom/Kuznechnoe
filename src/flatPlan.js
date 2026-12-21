@@ -27,6 +27,8 @@ export const yardWindows = {
   kitchen: { x: 1.7, width: 1.74, outside: -flatDepth, sill: 0.84, head: 2.34 },
   computer: { x: 4.98, width: 1.6, outside: -4.491, sill: 0.84, head: 2.34 },
 }
+// On the end wall the window runs along d. Keep the sill above the headboard.
+export const cactusWindow = { d: 2.48, width: 1.98, outside: 6.514, sill: 0.95, head: 2.34, mullion: 0.412 }
 export function roomAt(x, d) {
   for (const name in rooms) {
     const [l, a, r, b] = rooms[name]

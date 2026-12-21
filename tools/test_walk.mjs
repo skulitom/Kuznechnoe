@@ -2447,9 +2447,10 @@ import {
 
 import {
   stairBay, stairDoor, stairEntry, stairLocal, stairPoint, inStairs, rise as stairRise,
-  apartmentDoor, flatRoom, halfWidth, stairCeiling, yardOpening,
+  apartmentDoor, flatRoom, halfWidth, stairCeiling, yardOpening, gableOpening,
 } from '../src/stairPlan.js'
-import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows, screen } from '../src/flatPlan.js'
+import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows, cactusWindow, screen } from '../src/flatPlan.js'
+import { panelBlocks } from '../src/panelBlocks.js'
 import { blockedByVisitor, loopOffset, nearTV, picture, tvProjection } from '../src/television.js'
 import { apartment } from '../src/apartment.js'
 
@@ -2612,6 +2613,45 @@ test('the two courtyard panes line up with the stair bay and recessed end panel 
     assert.ok(flatBlocked(win.x, win.outside + 0.2))
     ray.ray.origin.y = 0.4
     assert.ok(ray.intersectObject(group).some(hit => !hit.object.material.transparent))
+  }
+})
+
+test('the cactus bedroom looks through all three panes and the end wall above the bed', () => {
+  const ring = town.buildings.find(([id]) => id === wingId)[1]
+  const upper = upperOutline(ring, town.architecture[wingId].entrances)
+  const base = stairBay.sill - 0.23
+  const sides = elevations(upper.ring, upper.entrances).filter(s => gableOpening(s, base))
+  assert.equal(sides.length, 1)
+  const [side] = sides
+  const flatWindow = gableOpening(side, base)
+  const { left, right, sill, head } = flatWindow
+  const { d, width, outside } = cactusWindow
+  for (const [u, sign] of [[left, -1], [right, 1]]) {
+    const [x, z] = stairLocal(side.x + u * Math.cos(side.angle), side.z + u * Math.sin(side.angle))
+    assert.ok(Math.abs(x - halfWidth - outside) < 0.015)
+    assert.ok(Math.abs(-z - flatDepth - d - sign * width / 2) < 0.001)
+  }
+  // The photographic cladding and projecting panel joints must also leave the view clear.
+  const clear = (a, b, lo, hi) => b <= left + 0.05 || a >= right - 0.05 || hi <= sill + 0.05 || lo >= head - 0.05
+  const skip = () => {}
+  panelBlocks({
+    ...side, L: side.length, id: wingId, eaves: 15.98, forward: true, flatWindow,
+    shadow: skip, tube: skip, image: skip,
+    wall: (_, corners, u, w, a, b) => assert.ok(clear(u, u + w, a, b)),
+    box: (u, y, z, w, h) => assert.ok(clear(u - w / 2, u + w / 2, y - h / 2, y + h / 2)),
+  })
+  const group = new THREE.Group()
+  apartment(group, () => new THREE.Texture())
+  group.updateMatrixWorld()
+  for (const depth of [d - 0.68, 2.261, d + 0.68]) {
+    const eye = stairBay.sill + flatStep * stairRise + 1.62 - base
+    assert.ok(sill < eye && eye < head)
+    const ray = new THREE.Raycaster(new THREE.Vector3(4.75, 1.62, -depth), new THREE.Vector3(1, 0, 0), 0, 2)
+    const hits = ray.intersectObject(group)
+    assert.ok(hits.length && hits.every(hit => hit.object.material.transparent))
+    ray.ray.origin.y = 0.78
+    assert.ok(ray.intersectObject(group).some(hit => !hit.object.material.transparent))
+    assert.ok(flatBlocked(rooms.cactus[2], depth))
   }
 })
 

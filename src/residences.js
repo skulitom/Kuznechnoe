@@ -2,7 +2,7 @@ import { pioneerHomes, pionerEaves } from './pioneerHomes.js'
 import { house23, house23Front } from './house23.js'
 import { bathhouse } from './bathhouse.js'
 import { wingId, upperOutline } from './novostroyekPlan.js'
-import { yardOpening } from './stairPlan.js'
+import { yardOpening, gableOpening } from './stairPlan.js'
 import { brickWing } from './novostroyekWing.js'
 import { schoolRow, schoolRoof } from './schoolHomes.js'
 import { schoolVents } from './stadium.js'
@@ -235,7 +235,7 @@ export function residences({
       }
       // The south stairwell replaces the entire centre panel, including its windows.
       const openBay = id === wingId && doors[0]?.node === 28
-      const courtyard = id === wingId && yardOpening(side, base)
+      const flatWindow = id === wingId && (yardOpening(side, base) || gableOpening(side, base))
       // At the last rear corner of number 4 the second-floor loggia
       // and living room look out through the same openings from both sides.
       const rearFlat = id === wingId && x === 1220.5 && z === 100
@@ -243,21 +243,21 @@ export function residences({
       for (const [l, r] of strips) {
         solid.face(face(l, r, bottom, floor + 0.025), id === house23 ? 0x894733 : 0x85817a)
         const a = repeat * l / L, b = repeat * r / L
-        if (rearFlat || (courtyard && courtyard.left > l && courtyard.right < r)) {
+        if (rearFlat || (flatWindow && flatWindow.left > l && flatWindow.right < r)) {
           const tile = (left, right, lo, hi) => {
             const s = repeat * left / L, t = repeat * right / L
             const y = (lo - floor) / pitch, top = (hi - floor) / pitch
             finish.face(face(left, right, lo, hi), tint, [s, y, t, y, t, top, s, top])
           }
-          const { sill, head } = courtyard || { sill: 5.51, head: 6.91 }
-          const gaps = rearFlat ? [[0.34, 2.99], [3.85, 5.89]] : [[courtyard.left, courtyard.right]]
+          const { sill, head } = flatWindow || { sill: 5.51, head: 6.91 }
+          const gaps = rearFlat ? [[0.34, 2.99], [3.85, 5.89]] : [[flatWindow.left, flatWindow.right]]
           tile(l, r, floor, sill)
           tile(l, r, head, eaves)
           let start = l
           for (const [left, right] of gaps) {
             tile(start, left, sill, head)
             start = right
-            if (courtyard) continue
+            if (flatWindow) continue
             const mid = (left + right) / 2, width = right - left
             for (const end of [left, right]) box(end, 6.21, -0.1, 0.074, 1.44, 0.36, 0xd0cec5)
             for (const h of [sill, head]) box(mid, h, -0.09, width + 0.12, 0.078, 0.43, 0xe2ded6)
@@ -293,7 +293,7 @@ export function residences({
         east.decorate({
           openBay,
           rearFlat,
-          courtyard,
+          flatWindow,
           apron,
           concrete,
           id,

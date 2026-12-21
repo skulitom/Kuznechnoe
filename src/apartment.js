@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { batch } from './shopBatch.js'
-import { flatHeight as H, flatEntry, furniture, walls, openings, rooms, yardWindows } from './flatPlan.js'
+import { flatHeight as H, flatEntry, furniture, walls, openings, rooms, yardWindows, cactusWindow } from './flatPlan.js'
 import { cloth, flatPaint } from './flatPaint.js'
 import { tvCabinet } from './tvCabinet.js'
 
@@ -50,6 +50,8 @@ function lighting(material, lights) {
         else shade*=.8+.2*smoothstep(.0,.25,max(side,ends));
         if(p.y<.04) shade*=texture2D(shadeMap,(vec2(20.,202.)+p.xz*34.)/vec2(256.,512.)).r;
         float reach=leftSide ? max(-p.z-2.9,p.z-4.3) : max(-p.z-1.75,p.z-4.4);
+        if(!leftSide && p.z>1. && p.z<4.)
+          reach=max(reach,p.x-3.45-.72*abs(p.z-${cactusWindow.d}));
         float sky=smoothstep(0.,3.1,reach)*flatDay;
         float glow=.88+.13*cos(2.02*(p.x-1.6))+.06*cos(2.8*p.z);
         vec3 warm=vec3(1.11,.96,.83)*glow;
@@ -90,7 +92,43 @@ function fittings(root, map, lights) {
   return { ...b, oval, face, top, rod, finish }
 }
 
-function shell({ box, face, top, cylinder, oval, panel }) {
+function bedroomWindow(kit, glass) {
+  const { box, panel, cylinder, face } = kit
+  const { d, width, outside, sill, head, mullion } = cactusWindow
+  const x = outside - 0.096, y = (head + sill) / 2, h = head - sill
+  const l = d - width / 2, r = d + width / 2
+  panel(glass, [[x, sill, l], [x, sill, r], [x, head, r], [x, head, l]])
+  // A broad fixed pane between two narrower casements.
+  for (const u of [l + 0.044, d - mullion, d + mullion, r - 0.044])
+    box(x, y, u, 0.103, h, 0.076, enamel)
+  for (const v of [sill + 0.046, head - 0.046])
+    box(x, v, d, 0.108, 0.071, width, enamel)
+  // Line the reveal up to the room face, covering the skew of the outer panel.
+  box(x - 0.08, head - 0.008, d, 0.064, 0.112, width + 0.12, 0xf3ebdd)
+  for (const u of [l, r]) box(x - 0.08, y - 0.01, u, 0.064, h - 0.106, 0.118, 0xf3ebdd)
+  for (const u of [d - mullion, d + mullion]) {
+    box(x - 0.069, y, u, 0.04, 0.045, 0.032, steel)
+    box(x - 0.096, y - 0.043, u, 0.023, 0.126, 0.023, enamel)
+  }
+  box(x - 0.119, sill, d, 0.341, 0.06, width + 0.133, enamel)
+  plant(kit, x - 0.165, sill + 0.03, l + 0.291, 0.36, true)
+  plant(kit, x - 0.165, sill + 0.03, l + 0.493, 0.258, true)
+
+  const rail = rooms.cactus[2] - 0.216
+  cylinder(rail, 2.46, d, 0.019, width + 0.67, brass, half)
+  for (const sign of [-1, 1]) {
+    const u = d + sign * (width / 2 + 0.064)
+    cylinder(rail + 0.083, 2.46, u + sign * 0.189, 0.013, 0.168, brass, 0, half)
+    kit.oval(rail, 2.46, u + sign * 0.271, 0.036, 0.036, 0.046, brass)
+    const tint = 0x91b1a1
+    box(rail, 1.733, u, 0.046, 1.414, 0.32, tint)
+    for (const side of [-1, 1])
+      face('drape', rail + side * 0.025, 1.733, u, 0.32, 1.414, side, 0, tint)
+  }
+}
+
+function shell(kit) {
+  const { box, face, top, cylinder, oval, panel } = kit
   const glass = new T.MeshBasicMaterial({
     color: 0x94b7c4, transparent: true, opacity: 0.085, depthWrite: false, side: T.DoubleSide,
   })
@@ -134,15 +172,19 @@ function shell({ box, face, top, cylinder, oval, panel }) {
     const yard = !vertical && (at === rooms.kitchen[1] ? yardWindows.kitchen :
       at === rooms.computer[1] ? yardWindows.computer : null)
     const rear = !vertical && at === rooms.balcony[3]
-    if (yard || rear) {
-      const { sill, head } = yard || { sill: 0.92, head: 2.34 }
-      const l = yard ? yard.x - yard.width / 2 : a === 0 ? 0.52 : 3.41
-      const r = yard ? yard.x + yard.width / 2 : a === 0 ? 2.56 : 6.08
+    const side = vertical && at === rooms.cactus[2]
+    if (yard || rear || side) {
+      const win = side ? cactusWindow : yard
+      const { sill, head } = win || { sill: 0.92, head: 2.34 }
+      const center = side ? cactusWindow.d : yard?.x
+      const l = win ? center - win.width / 2 : a === 0 ? 0.52 : 3.41
+      const r = win ? center + win.width / 2 : a === 0 ? 2.56 : 6.08
       const y = (sill + head) / 2, height = head - sill, x = (l + r) / 2
       wall(a, b, sill / 2, sill, 0.1, color)
       wall(a, b, (head + H) / 2, H - head, 0.1, color)
       for (const [u, v] of [[a, l], [r, b]]) wall(u, v, y, height, 0.1, color)
-      box(x, sill, at + (yard ? 0.052 : -0.055), r - l + 0.16, 0.06, 0.26, enamel)
+      if (side) bedroomWindow(kit, glass)
+      else box(x, sill, at + (yard ? 0.052 : -0.055), r - l + 0.16, 0.06, 0.26, enamel)
       if (yard) {
         const d = yard.outside + 0.077, split = x - yard.width * 0.12
         panel(glass, [[l, sill, d], [r, sill, d], [r, head, d], [l, head, d]])
@@ -399,17 +441,10 @@ function lounge(kit) {
   box(0.188, 1.637, 3.23, 0.037, 0.84, 1.31, dark)
   box(0.208, 1.637, 3.23, 0.016, 0.793, 1.26, 0xe1b471)
   face('painting', 0.22, 1.637, 3.23, 1.19, 0.71, 1, 0)
-  // A woven wall hanging above the bed, and a small kitchen-style clock.
+  // A woven wall hanging above the bed in Nyusha's room.
   box(6.293, 1.633, 5.26, 0.048, 1.118, 1.821, dark)
   face('rug', 6.266, 1.633, 5.26, 1.786, 1.086, -1, 0, 0xe4bfc0)
-  cylinder(6.28, 1.858, 2.261, 0.226, 0.082, oak, 0, half)
-  cylinder(6.231, 1.858, 2.261, 0.202, 0.022, enamel, 0, half)
-  for (let i = 0; i < 12; i++) {
-    const a = i * Math.PI / 6
-    box(6.214, 1.858 + 0.172 * Math.cos(a), 2.261 + 0.172 * Math.sin(a), 0.01, 0.031, 0.012, dark, 0, a)
-  }
-  kit.rod(6.207, 1.858, 2.261, 0, 0.052, 0.082, 0.009, iron)
-  kit.rod(6.207, 1.858, 2.261, 0, 0.079, -0.127, 0.006, iron)
+  // Cactus stand against the partition.
   box(4.14, 0.77, 3.7, 1.57, 0.072, 0.417, birch)
   for (const x of [3.433, 4.843]) box(x, 0.376, 3.7, 0.066, 0.749, 0.369, oak)
   for (let i = 0; i < 5; i++) plant(kit, 3.547 + i * 0.295, 0.808, 3.7, 0.431 + 0.19 * Math.cos(i * 4) ** 2, true)
