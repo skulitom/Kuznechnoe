@@ -1,3 +1,5 @@
+import { swingDoor } from './swingDoor.js'
+
 // The outline, garage and ends of the long spans are from town.json.
 // The rest is a visual approximation in metres, fitted to the overhead view.
 export const garageId = 2307005
@@ -47,3 +49,86 @@ export const portals = [
   [485.8, -69, 10.4], [520.5, -69, 8], [504, -63.4, 9.8],
   [399, -42.1, 10.4], [410.5, -42.1, 10.4], [443.6, -42.3, 11], [456.4, -42.3, 11],
 ]
+
+// Looking south from the lane, the left end of the garage is the east corner.
+// Local +u goes right towards the garage. +w faces out onto the lane.
+const angle = Math.atan2(2.8, 41) + Math.PI
+const c = Math.cos(angle), sn = Math.sin(angle)
+export const powerEntry = {
+  x: 0, w: 0, width: 1.38, height: 2.3, angle,
+  left: -6.1, right: 2.85, buttonX: -1.075,
+}
+export function powerPoint(u, w) {
+  const along = u - powerEntry.right
+  return [486.4 + c * along - sn * w, -116.9 + sn * along + c * w]
+}
+const [doorX, doorZ] = powerPoint(0, 0)
+function doorCoords(x, z) {
+  const dx = x - doorX, dz = z - doorZ
+  if (Math.abs(dx) > 5 || Math.abs(dz) > 5) return
+  return [dx * c + dz * sn, dz * c - dx * sn]
+}
+export function onPowerApron(x, z, margin = 0) {
+  const p = doorCoords(x, z)
+  return !!p && Math.abs(p[0]) < 1.32 + margin && p[1] < 3.55 + margin && p[1] > -1.8 - margin
+}
+export function underPowerLintel(x, z) {
+  const p = doorCoords(x, z)
+  return !!p && Math.abs(p[0]) < 1 && p[1] < 0.7 && p[1] > -0.35
+}
+
+const gate = swingDoor(powerEntry, doorCoords, angle, 'power')
+export const powerAngle = gate.rotation
+export function powerAction(s) {
+  const action = gate.action(s)
+  return action === 'open' && doorCoords(s.x, s.z)[1] > 0 ? 'buzz' : action
+}
+export const usePowerDoor = gate.use
+export function advancePowerDoor(s, dt, reduced) {
+  if (s.powerOpen) {
+    const p = doorCoords(s.x, s.z)
+    if (!p || Math.hypot(...p) > 3.5) s.powerOpen = false
+  }
+  return gate.advance(s, dt, reduced)
+}
+export function powerDoorBlocked(x, z, state) {
+  const p = doorCoords(x, z)
+  return !!p && gate.blocked(p[0], p[1], state)
+}
+
+// Trim the two concrete runs at the actual wall ends, not at the nearest
+// whole panel. The garage itself fills the rest of the northern edge.
+export function concreteRuns(boundary) {
+  return boundary.map((a, i) => {
+    const b = boundary[(i + 1) % boundary.length]
+    if (b[0] === 486.4) return [a, powerPoint(powerEntry.left, 0)]
+    if (a[0] === 486.4) return [[436.32, -115.82], b]
+    return [a, b]
+  })
+}
+
+export function powerObstacles(data, boundary) {
+  const rings = concreteRuns(boundary)
+  for (const u of [powerEntry.left, powerEntry.right])
+    rings.push([powerPoint(u, 0), powerPoint(Math.sign(u) * powerEntry.width / 2, 0)])
+
+  const pad = (x, z, w, d) => rings.push([
+    [x - w / 2, z - d / 2], [x + w / 2, z - d / 2],
+    [x + w / 2, z + d / 2], [x - w / 2, z + d / 2],
+  ])
+  for (const [x, z] of tanks) pad(x, z, 10.6, 7.4)
+  for (const [x, z, count] of cabinets) pad(x, z, 1.67, count * 1.2 + 0.62)
+  for (const [x, z] of stands) pad(x, z, 4.36, 2.06)
+  const feet = (x, z, span) => {
+    for (const side of [-1, 1]) pad(x + side * span / 2, z, 1.06, 1.32)
+  }
+  for (const portal of portals) feet(...portal)
+  for (const [line, high] of data.lines ?? []) {
+    if (!high) continue
+    for (const [x, z] of [line[0], line.at(-1)]) {
+      if (!powerClearing(x, z)) continue
+      feet(z < -75 ? tanks[0][0] : x, z, 13.1)
+    }
+  }
+  return rings
+}

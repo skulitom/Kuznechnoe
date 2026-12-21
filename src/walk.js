@@ -40,7 +40,7 @@ import { eastObstacles } from './eastLayout.js'
 import { westObstacles } from './westLayout.js'
 import { beachPlan } from './beach.js'
 import { addLandings } from './landings.js'
-import { powerBoundary } from './substationPlan.js'
+import { powerBoundary, powerDoorBlocked, powerObstacles, underPowerLintel } from './substationPlan.js'
 import { findSeat } from './seating.js'
 import { inTicketOffice, ticketBlocked, ticketCeiling, hallLevel, chairs } from './ticketPlan.js'
 import { wingId } from './novostroyekPlan.js'
@@ -172,7 +172,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   for (const p of beach.obstacles) index(p)
   for (const p of beach.nets) index(p, { seasonalNet: true })
   const powerFence = powerBoundary(data)
-  if (powerFence) index(powerFence)
+  if (powerFence) for (const ring of powerObstacles(data, powerFence)) index(ring)
   if (data.buildings.some(([id]) => id === 23155802)) for (const p of squareObstacles()) index(p)
   const waterAt = waterField(data.lakes)
 
@@ -212,6 +212,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (hasStation && (trainBlocked(x, z) || ticketBlocked(x, z, s))) return 'wall'
     if (hasSun && sunBlocked(x, z, s, upper)) return 'wall'
     if (hasMarket && shopBlocked(x, z, s)) return 'wall'
+    if (powerFence && powerDoorBlocked(x, z, s)) return 'wall'
     if (marshCrossing(x, z) === 'rail') return 'wall'
     if (x > 1572 && x < 1596 && z > 442 && z < 474)
       for (const [a, b, , r] of eastPines) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
@@ -463,6 +464,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (hasStation && ticketCeiling(s.x, s.z) < feet + standingHeight) return false
     if (hasSun && sunCeiling(s.x, s.z, s.sunUpper) < feet + 1.89) return false
     if (hasMarket && s.jump > 0.25 && underLintel()) return false
+    if (powerFence && s.jump > 0.32 && underPowerLintel(s.x, s.z)) return false
     return true
   }
   function underLintel() {
@@ -549,6 +551,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       function move(x, z, pushing) {
         if (obstacle(x, z, true, feet + allowed)) return false
         if (hasStation && feet + height > ticketCeiling(x, z)) return false
+        if (powerFence && s.jump > 0.32 + s.crouch && underPowerLintel(x, z)) return false
         if (hasStairs && !Number.isFinite(roofY) && feet + height > stairCeiling(x, z, s.stairStep)) return false
         const y = roof?.height(x, z) ?? -Infinity
         if (y > feet + allowed) {
@@ -648,6 +651,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           vy = Math.min(vy, 0)
           reach = -Infinity
         }
+      }
+      if (powerFence && s.jump > 0.32 + s.crouch && underPowerLintel(s.x, s.z)) {
+        s.jump = 0.32 + s.crouch
+        vy = Math.min(vy, 0)
       }
       if (hasMarket && s.jump > 0.25 + s.crouch && underLintel()) {
         s.jump = 0.25 + s.crouch

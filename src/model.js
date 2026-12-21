@@ -957,7 +957,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const beachNet = lakeBeach({ scene, data, H: shoreHeight, frame, rod, rocks, solid, tops, assets, Batch, plants, roadLookup, season })
   // Cull the fine steelwork as a group when the yard is out of sight.
   const boxStart = boxes.length, rodStart = rods.length
-  const yardPins = substation({ data, scene, H, frame, rod, cable, Batch, assets, season, gravel, surface, plants })
+  const { pins: yardPins, updatePower } = substation({ data, scene, H, frame, rod, cable, Batch, assets, season, gravel, surface, plants }) ?? {}
   if (yardPins) {
     instances(new T.BoxGeometry(), boxes.splice(boxStart))
     instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(rodStart))
@@ -1798,6 +1798,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     updateMarket,
     updateSunShop,
     updateOffice,
+    updatePower,
     updateStairs,
     rocks,
     pondRocks,

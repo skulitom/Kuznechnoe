@@ -1,3 +1,4 @@
+import { onPowerApron } from './substationPlan.js'
 import { site } from './allotmentPlan.js'
 import { marshBridge } from './marshBridge.js'
 import { deckWidth } from './railMarsh.js'
@@ -605,7 +606,7 @@ export function routePlants(data, H, roads) {
     if (gardenMargin(x, z) && z > -89 + 0.56 * (x - 641.6)) continue
     if (x > 592 && x < 645 && z > -110 + (x - 596) * 0.45 && roads.blocked(x, z, null, 2.4)) continue
     if (x > 260 && x < 303 && z > -161 && z < -73 && Math.abs(x - 284.1 - 0.1 * (z + 113)) < 3.34) continue
-    tufts.push(x, y, z, h)
+    if (!onPowerApron(x, z, 0.24)) tufts.push(x, y, z, h)
   }
   const stand = trees.filter(clear)
   stand.push([560.46, -116.97, 13.94, 1], [558.93, -117.21, 12.31, 3], [299.5, -117.38, 9.94, 3])

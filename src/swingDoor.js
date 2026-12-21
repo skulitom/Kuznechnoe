@@ -11,7 +11,7 @@ export function swingDoor(entry, coords, facing, name, active = () => true) {
   function blocked(u, w, s) {
     const dx = u - entry.x,
       dz = w - entry.w
-    if (Math.abs(dx) > 1.6 || Math.abs(dz) > 1.55) return false
+    if (Math.abs(dx) > 1.6 || Math.abs(dz) > entry.width + 0.31) return false
     const angle = rotation(s),
       c = Math.cos(angle),
       sn = Math.sin(angle)
@@ -36,7 +36,8 @@ export function swingDoor(entry, coords, facing, name, active = () => true) {
     const [u, w] = p
     if (Math.abs(u - entry.x) > 1.27 || Math.abs(w - entry.w) > 3.24) return
     if (Math.cos(s.yaw + facing) * (w > entry.w ? 1 : -1) < 0.24) return
-    if (Math.abs(u - entry.x) > 0.78 && Math.abs(w - entry.w) < 1) return
+    const byButton = entry.buttonX != null && Math.abs(u - entry.buttonX) < 0.42
+    if (!byButton && Math.abs(u - entry.x) > 0.78 && Math.abs(w - entry.w) < 1) return
     if (!s[open]) return 'open'
     if (!inSwing(u, w, s[out])) return 'close'
   }

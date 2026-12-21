@@ -66,6 +66,7 @@ import { gradeSquare } from './plazas.js'
 import { gradeStadium, onStadium } from './stadiumPlan.js'
 import { aboard } from './stationPlan.js'
 import { nearDiagram, readDiagram } from './railDiagram.js'
+import { powerAction, usePowerDoor, advancePowerDoor } from './substationPlan.js'
 import { inShop, doorAction, slideDoor, useDoor } from './marketPlan.js'
 import { inStairs, stairDoor, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
 import { inTicketOffice, ticketAction, useTicketDoor, swingTicketDoor } from './ticketPlan.js'
@@ -1038,6 +1039,12 @@ function interact() {
     dirty = true
     return
   }
+  const power = powerAction(s)
+  if (power && usePowerDoor(s)) {
+    if (power === 'buzz') ambience.buzzer()
+    dirty = true
+    return
+  }
   if (stairDoor.use(s) || useTicketDoor(s) || useSunDoor(s) || useDoor(s)) {
     dirty = true
     return
@@ -1061,7 +1068,7 @@ function interact() {
 }
 function syncDoor() {
   const button = el('shopDoor')
-  const action = canReadMap() ? 'diagram' : stairDoor.action(s) || ticketAction(s) || sunAction(s) || doorAction(s)
+  const action = canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || ticketAction(s) || sunAction(s) || doorAction(s)
   const cat = !action && world?.cats.action(s, player.surface)
   if (cat && !modal.open) bag.meet(cat.name)
   const secret = !action && !cat && player && world?.ship.action(s, walkEye)
@@ -1080,6 +1087,7 @@ function syncDoor() {
   } else if (action) {
     button.querySelector('span').textContent =
       action === 'diagram' ? tr('Посмотреть схему', 'Read rail map') :
+      action === 'buzz' ? tr('Нажать звонок', 'Buzz in') :
       action === 'raise' ? tr('Поднять прилавок', 'Lift counter hatch') :
       action === 'lower' ? tr('Опустить прилавок', 'Lower counter hatch') :
       action === 'open' ? tr('Открыть дверь', 'Open door') : tr('Закрыть дверь', 'Close door')
@@ -1802,6 +1810,7 @@ function navigate() {
       if (slideDoor(s, dt, reduced)) dirty = true
       if (swingSunDoors(s, dt, reduced)) dirty = true
       if (swingTicketDoor(s, dt, reduced)) dirty = true
+      if (advancePowerDoor(s, dt, reduced)) dirty = true
       if (stairDoor.advance(s, dt, reduced)) dirty = true
       const swimming = s.swimming
       const fast = keys.has('shift') || keys.has('swimFast')
@@ -2006,6 +2015,7 @@ async function start() {
               crouching: s.crouch > 0,
               trainCar: aboard(x, z)?.number ?? null,
               stairwell: { inside: inStairs(x, z) && !player.onRoof, step: s.stairStep, door: s.stairSwing || 0, action: stairDoor.action(s) || null },
+              powerGate: { door: s.powerSwing || 0, action: powerAction(s) || null },
               ticketOffice: { inside: inTicketOffice(x, z), door: s.ticketSwing || 0, action: ticketAction(s) || null },
               seated: !!s.seat,
               canSit: !world.cats.petting && !canReadMap() && !!player.seatAction(friends.other),

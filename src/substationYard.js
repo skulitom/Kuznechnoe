@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { paving } from './paving.js'
-import { yardDrive, yardSpur, tanks, stands, portals, cabinets, powerClearing } from './substationPlan.js'
+import { yardDrive, yardSpur, tanks, stands, portals, cabinets, powerClearing, powerPoint } from './substationPlan.js'
 
 // A single terrain-following surface keeps the overlapping wheel marks,
 // turning area, paving and worn shoulders at the same level at every zoom.
@@ -42,6 +42,10 @@ function lawn({ scene, H, Batch, assets, season, surface }, boundary) {
         [3.23, '#958879'], [2.45, '#b0a491'], [1.47, '#9a8f7b'], [0.85, '#918465']])
         line(points, width * (points === yardDrive ? 1 : 0.82), col)
     }
+    const footpath = [powerPoint(0, 0), powerPoint(0, -4), [489.4, -108.2], [490.5, -104]]
+    line(footpath, 2.24, '#91795194')
+    line(footpath, 1.72, '#a69985')
+    line(footpath, 1.15, '#b6a68b')
     // Let the lightly used spur disappear into the grass at its far end.
     wash(473, -36, 5.7, 11, '#778b52')
     wash(495, -103, 8, 6, '#b69f7477')

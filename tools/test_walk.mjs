@@ -1741,11 +1741,15 @@ test('the foot crossing start frames the far rail, exposed timber and raised sho
   assert.ok(Math.abs(level(a.x + 3.2 * a.nx, a.z + 3.2 * a.nz) - bank.at(a, 3.2)[1]) < 0.001)
 })
 
-test('the gate meets the driveway and the walker stays outside the perimeter', () => {
-  const player = walker(town, {}, true)
+test('the vehicle gate still blocks the driveway even with the pedestrian door open', () => {
+  const state = { x: 377.5, z: -119.7, yaw: Math.PI, season: 1, mode: 'walk', powerOpen: true, powerSwing: 1 }
+  const player = walker(town, state, true, H)
   assert.deepEqual(player.start(377.5, -119.7, 0), { x: 377.5, z: -119.7 })
   assert.ok(player.start(377.5, -114.5, 0).error)
-  assert.ok(player.start(440, -78, 0).error)
+  player.reset()
+  player.step(1.8, 0, -1, true)
+  assert.ok(state.z < -114.8 && state.z > -115.4)
+  assert.deepEqual(player.start(440, -78, 0), { x: 440, z: -78 })
 })
 
 test('beach path drops to the water with clear access through all four fence openings', () => {
@@ -4258,6 +4262,7 @@ test('the railing stops on the Solnishko lawn, leaving the turn into the car par
 
 import {
   powerBoundary, powerClearing, garageId as powerGarage, yardDrive, yardSpur,
+  powerPoint, powerEntry, powerAction, usePowerDoor, advancePowerDoor,
   tanks, stands, portals, cabinets,
 } from '../src/substationPlan.js'
 
@@ -4270,17 +4275,85 @@ test('the two substation views start outside the fence and its equipment stays i
   }
   for (const [x, z] of [...powerBoundary(town), ...town.buildings.find(([id]) => id === powerGarage)[1]])
     assert.ok(powerClearing(x, z, 0.2))
-  for (const [x, z] of [...stands, ...portals, ...tanks, ...cabinets]) {
+  for (const [x, z] of [...stands, ...tanks, ...cabinets]) {
     assert.ok(powerClearing(x, z))
     assert.ok(player.start(x, z, 0).error)
   }
   const terminals = town.lines.flatMap(([line, high]) =>
     high ? [line[0], line.at(-1)].filter(([x, z]) => powerClearing(x, z)) : [])
   assert.equal(terminals.length, 4)
-  for (const [x, z] of terminals) assert.ok(player.start(x, z, 0).error)
+  // Check the two solid feet of each overhead span instead of its air gap.
+  const incoming = terminals.map(([x, z]) => [z < -75 ? tanks[0][0] : x, z, 13.1])
+  for (const [x, z, span] of [...portals, ...incoming]) {
+    assert.ok(powerClearing(x, z))
+    for (const side of [-1, 1]) assert.ok(player.start(x + side * span / 2, z, 0).error)
+  }
+  assert.ok(!player.start(portals[0][0], portals[0][1], 0).error)
+})
+
+test('the full perimeter stays sealed except for the open pedestrian door', () => {
+  const state = {}
+  const player = walker(town, state, true)
+  const boundary = powerBoundary(town)
+  for (let i = 0; i < boundary.length; i++) {
+    const [x, z] = boundary[i], [a, b] = boundary[(i + 1) % boundary.length]
+    const n = Math.ceil(Math.hypot(x - a, z - b) / 0.08)
+    for (let j = 0; j < n; j++) {
+      const u = x + (a - x) * j / n, w = z + (b - z) * j / n
+      assert.ok(player.start(u, w, 0).error, `fence gap at ${u}, ${w}`)
+    }
+  }
+  Object.assign(state, { powerOpen: true, powerSwing: 1 })
+  assert.ok(!player.start(...powerPoint(0, 0), 0).error)
+  for (const u of [-6.1, -1, -0.5, 0.5, 1, 2.8]) assert.ok(player.start(...powerPoint(u, 0), 0).error)
+  assert.ok(player.start(...yardDrive[0], 0).error)
+})
+
+test('buzz in on foot, keep the swing clear, close behind the walker and reopen from inside', () => {
+  const [x, z] = powerPoint(0, 2.6)
+  const yaw = -powerEntry.angle
+  const s = { x, z, mode: 'walk', season: 1, yaw, pitch: 0.18 }
+  const p = walker(town, s, true, H)
+  p.reset()
+  function walk(seconds) {
+    p.step(seconds, 0, -1, false)
+    p.stop()
+    return s.z - powerPoint(0, 0)[1]
+  }
+  assert.equal(powerAction({ ...s, mode: 'map' }), undefined)
+  assert.equal(powerAction({ ...s, yaw: yaw + Math.PI }), undefined)
+  assert.equal(powerAction({ ...s, z: z - 3 }), undefined)
+  assert.equal(powerAction(s), 'buzz')
+  const [buttonX, buttonZ] = powerPoint(powerEntry.buttonX, 0.46)
+  assert.equal(powerAction({ ...s, x: buttonX, z: buttonZ }), 'buzz')
+  assert.ok(walk(1) < 0)
+  assert.ok(usePowerDoor(s))
+  assert.equal(s.yaw, yaw)
+  assert.equal(s.pitch, 0.18)
+  advancePowerDoor(s, 0.1, false)
+  assert.ok(s.powerSwing > 0 && s.powerSwing < 1)
+  advancePowerDoor(s, 0.5, false)
+  assert.equal(s.powerSwing, 1)
+  assert.ok(walk(0.29) > 0)
+  s.yaw += Math.PI
+  assert.ok(!usePowerDoor(s))
+  s.yaw = yaw
+  assert.ok(walk(1.1) > 3.5)
+  advancePowerDoor(s, 0.6, false)
+  assert.equal(s.powerSwing, 0)
+  s.yaw += Math.PI
+  assert.ok(walk(1.8) > 0)
+  assert.equal(powerAction(s), 'open')
+  assert.ok(usePowerDoor(s))
+  assert.equal(s.powerOut, true)
+  advancePowerDoor(s, 0.01, true)
+  assert.ok(walk(1.24) < -3.5)
+  advancePowerDoor(s, 0.01, true)
+  assert.equal(s.powerSwing, 0)
 })
 
 test('the substation drive meets the mapped gate and clears the transformer pads and truss feet', () => {
+  const player = walker(town, {}, true)
   const [x0, z0] = yardDrive[0]
   assert.ok(town.roads.some(([path]) => path.some(([x, z]) => Math.hypot(x - x0, z - z0) < 0.2)))
   const feet = portals.flatMap(([x, z, span]) => [[x - span / 2, z], [x + span / 2, z]])
@@ -4290,6 +4363,9 @@ test('the substation drive meets the mapped gate and clears the transformer pads
       const count = Math.ceil(Math.hypot(a - x, b - z) * 2)
       for (let j = 0; j <= count; j++) {
         const u = x + (a - x) * j / count, v = z + (b - z) * j / count
+        // The two endpoints are the closed vehicle gate and the garage wall.
+        if (Math.hypot(u - x0, v - z0) > 0.7 && Math.hypot(u - 486.5, v + 105.5) > 0.45)
+          assert.equal(player.start(u, v, 0).error, undefined, `drive blocked at ${u}, ${v}`)
         for (const [tx, tz] of tanks) assert.ok(Math.abs(tx - u) > 7 || Math.abs(tz - v) > 5.5)
         for (const [fx, fz] of feet) assert.ok(Math.hypot(fx - u, fz - v) > 2.3)
       }

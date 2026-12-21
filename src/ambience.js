@@ -298,6 +298,22 @@ export function walkAmbience(data, state, notify) {
     src.start(context.currentTime + 0.34)
   }
 
+  // Brief intercom buzz on the same master channel as the walking sounds.
+  function buzzer() {
+    if (!active) return
+    const oscillator = context.createOscillator(), gain = context.createGain()
+    const t = context.currentTime + 0.03
+    oscillator.type = 'triangle'
+    oscillator.frequency.value = 185
+    gain.gain.setValueAtTime(0, t)
+    gain.gain.linearRampToValueAtTime(0.135, t + 0.018)
+    gain.gain.setValueAtTime(0.135, t + 0.26)
+    gain.gain.linearRampToValueAtTime(0, t + 0.3)
+    oscillator.connect(gain).connect(master)
+    oscillator.start(t)
+    oscillator.stop(t + 0.31)
+  }
+
   // A stone click and a soft chord on the existing Walk mix.
   function rockSignal() {
     if (!active || context.state !== 'running') return
@@ -559,6 +575,7 @@ export function walkAmbience(data, state, notify) {
     snowEffect,
     purr,
     rockSignal,
+    buzzer,
     stopPurr,
     sync,
     toggle,

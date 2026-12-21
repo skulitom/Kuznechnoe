@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { paving } from './paving.js'
-import { garageId, powerBoundary } from './substationPlan.js'
+import { concreteRuns, garageId, powerBoundary } from './substationPlan.js'
+import { powerGate } from './powerGate.js'
 import { switchyard } from './substationYard.js'
 
 // The perimeter, entrance approach, building outline and incoming spans
@@ -75,9 +76,7 @@ export function substation(ctx) {
       b + (high - low) / 3,
     ])
   }
-  for (let i = 0; i < boundary.length; i++) {
-    const [x, z] = boundary[i],
-      [X, Z] = boundary[(i + 1) % boundary.length]
+  for (const [[x, z], [X, Z]] of concreteRuns(boundary)) {
     const dx = X - x,
       dz = Z - z,
       len = Math.hypot(dx, dz),
@@ -88,13 +87,13 @@ export function substation(ctx) {
       const t = (j + 0.5) / n,
         a = x + dx * t,
         b = z + dz * t
-      if (b < -112 && a > 436 && a < 486.4) continue
-      const { box, local } = frame(a, H(a, b), b, ang)
+      const level = H(a, b)
+      const { box, local } = frame(a, level, b, ang)
       const u = width * 0.5
       const gate = a < 381 && b < -113 && Math.abs(dx) > Math.abs(dz)
       box(u, 1.02, 0, 0.24, 2.86, 0.29, gate ? 0x505b53 : 0x979889)
       if (gate) {
-        box(0, 1.03, 0, width, 2.11, 0.073, 0x50635d)
+        box(0, 0.88, 0, width, 2.41, 0.073, 0x50635d)
         for (let k = -u; k < u; k += 0.165) box(k, 1.03, 0.042, 0.039, 2.07, 0.035, 0x647570)
         for (const h of [0.14, 1.91]) box(0, h, 0.066, width, 0.096, 0.058, 0x344342)
         const side = a < 377.5 ? -1 : 1
@@ -106,7 +105,8 @@ export function substation(ctx) {
         }
         continue
       }
-      box(0, 0.25, 0, width, 1.3, 0.17, 0x766e5f)
+      const foot = Math.min(H(a - dx / (2 * n), b - dz / (2 * n)), H(a + dx / (2 * n), b + dz / (2 * n)), level) - level - 0.25
+      box(0, (foot + 0.9) / 2, 0, width, 0.9 - foot, 0.17, 0x766e5f)
       const colour = hues[Math.floor(random() * hues.length)]
       for (const side of [-1, 1]) {
         concretePanel(local, -u, u, 0.17, 2.08, side * 0.087, colour)
@@ -116,7 +116,7 @@ export function substation(ctx) {
       }
       box(0, 2.1, 0, width, 0.1, 0.216, 0xbab5a4)
       box(u, 2.43, 0, 0.3, 0.076, 0.34, 0xbdbdaf)
-      if (b < -106 && j % 4 === 1) {
+      if (b < -106 && (j % 4 === 1 || (x === 436.32 && j === 0))) {
         const s = (2 * random() - 1) * 0.66
         box(s, 1.404, 0.102, 0.491, 0.446, 0.033, 0xd8cdae)
         warning(local, s)
@@ -241,5 +241,5 @@ export function substation(ctx) {
       ctx.plants.shrubs.push(x, H(x, z) - 0.07, z, h, 4 + (i % 4), random(), random(), random())
     }
   }
-  return switchyard(ctx, boundary)
+  return { pins: switchyard(ctx, boundary), updatePower: powerGate(ctx) }
 }

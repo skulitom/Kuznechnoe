@@ -31,7 +31,7 @@ import { courtLawn } from './courtGardens.js'
 import { inClearing } from './ridges.js'
 import { onPionerskaya } from './pionerskaya.js'
 import { onStadium, schoolClearing } from './stadiumPlan.js'
-import { powerClearing } from './substationPlan.js'
+import { powerClearing, onPowerApron } from './substationPlan.js'
 import { inStationYard } from './stationYard.js'
 import { stationClearing } from './stationGardens.js'
 import { onRailApproach } from './levelCrossing.js'
@@ -1081,7 +1081,7 @@ export function forest(
   for (let i = 0; i < plants.shrubs.length; i += 8) {
     const [x, y, z, h, k, a, b, d] = plants.shrubs.slice(i, i + 8)
     if (pathDistance(x, z) < 1.86 + h * 0.3) continue
-    if (onStadium(x, z, 1.5) || powerClearing(x, z, h * 0.55)) continue
+    if (onStadium(x, z, 1.5) || powerClearing(x, z, h * 0.55) || onPowerApron(x, z, h * 0.78)) continue
     if (sandTrack(x,z)<1.32+h*.26 || (h > 1.3 && k < 8 && shoreOpening(x, z)) || onPioneerPaving(x, z, 0.55) || inCourt(x, z, 0.68) || byYard(x, z, 0.68) || beachClearing(x, z, 1.46))
       continue
     if (d < 0 || k >= 8) pos.push(x, y - h * 0.17, z, h * 1.24)
@@ -1315,7 +1315,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze) 
           if (a > 310 && a < 333 && b > 18 && b < 38) continue
           if (a > 254 && a < 300 && b > -152 && b < -80) continue
           if (a > 570 && a < 594 && b > -139 && b < -110) continue
-          if (gardenMargin(a, b)) continue
+          if (gardenMargin(a, b) || onPowerApron(a, b, 0.24)) continue
           if (a > 592 && a < 645 && b > -110 + (a - 596) * 0.45 && roads.blocked(a, b, null, 2.4)) continue
           if (
             onPioneerPaving(a, b, 0.22) ||
