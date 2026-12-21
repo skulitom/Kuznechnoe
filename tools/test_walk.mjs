@@ -2553,6 +2553,36 @@ test('only the right door on landing two opens, and its threshold is safe from e
   assert.ok(move(0, -1, 0.54)[0] < halfWidth - 0.35)
 })
 
+test('leaving the apartment door open from inside keeps the stairs clear in both directions', () => {
+  const { s, move } = stairVisit()
+  function place(u, w, step) {
+    const [x, z] = stairPoint(u, w)
+    Object.assign(s, { x, z, stairStep: step })
+  }
+  place(halfWidth + 1.46, -flatDepth, flatStep)
+  s.yaw = -stairBay.angle + Math.PI / 2
+  assert.ok(apartmentDoor.use(s))
+  apartmentDoor.advance(s, 1, false)
+  assert.ok(s.apartmentOut)
+  assert.ok(move(0, -1, 1.05)[0] < 1)
+  s.yaw = -stairBay.angle
+  for (const u of [0.38, 0.76, 0.93]) {
+    place(u, -2.87, 19)
+    assert.ok(move(0, -1, 1.34)[1] < -5.6)
+    assert.equal(s.stairStep, flatStep)
+    assert.ok(move(0, 1, 1.34)[1] > -3.6)
+    assert.ok(s.stairStep < flatStep)
+  }
+  // Returning to the stairs mid-close must not sweep the player into a rail.
+  place(0, -flatDepth, flatStep)
+  s.yaw -= Math.PI / 2
+  assert.ok(apartmentDoor.use(s))
+  apartmentDoor.advance(s, 0.08, false)
+  place(0.8, -4.1, flatStep - 1)
+  apartmentDoor.advance(s, 0.1, false)
+  assert.ok(s.apartmentOpen)
+})
+
 test('the two courtyard panes line up with the stair bay and recessed end panel on landing 2', () => {
   const ring = town.buildings.find(([id]) => id === wingId)[1]
   const upper = upperOutline(ring, town.architecture[wingId].entrances)

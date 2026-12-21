@@ -2,7 +2,8 @@
 // the balcony. The short return in the outside wall is the courtyard recess.
 export const flatStep = 24
 export const flatDepth = 5.475
-export const flatEntry = { x: 0, w: 0, width: 1, height: 2.1 }
+// Fold the outward swing along the stair wall, leaving room for the handle.
+export const flatEntry = { x: 0, w: 0, width: 1, height: 2.1, outwardAngle: 170 * Math.PI / 180 }
 export const flatHeight = 2.68
 
 // Keep the entrance on its landing. The living room can run right up to the

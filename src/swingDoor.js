@@ -1,12 +1,13 @@
 // A right-hinged door viewed from outside. The local w axis points out.
 // Use the animated segment for collision and keep the swing clear when closing.
-export function swingDoor(entry, coords, facing, name, active = () => true) {
+export function swingDoor(entry, coords, facing, name, active = () => true, nearSwing = active) {
   const open = name + 'Open',
     swing = name + 'Swing',
     out = name + 'Out'
   function rotation(s) {
     const t = s[swing] || 0
-    return (((s[out] ? 1 : -1) * Math.PI) / 2) * t * t * (3 - 2 * t)
+    const angle = s[out] ? entry.outwardAngle ?? Math.PI / 2 : -Math.PI / 2
+    return angle * t * t * (3 - 2 * t)
   }
   function blocked(u, w, s) {
     const dx = u - entry.x,
@@ -23,6 +24,9 @@ export function swingDoor(entry, coords, facing, name, active = () => true) {
   function inSwing(u, w, out) {
     const dz = (w - entry.w) * (out ? 1 : -1)
     const fromHinge = entry.x + entry.width / 2 - u
+    // A leaf that folds back past the jamb also sweeps the hinge side.
+    if (out && entry.outwardAngle > Math.PI / 2 && fromHinge < 0)
+      return dz > -0.36 && Math.hypot(fromHinge, Math.max(0, dz)) < entry.width + 0.36
     return (
       dz > -0.36 &&
       fromHinge > -0.36 &&
@@ -53,7 +57,7 @@ export function swingDoor(entry, coords, facing, name, active = () => true) {
     if (!s[open] && !old) return false
     if (!s[open]) {
       const p = coords(s.x, s.z)
-      if (p && active(s) && inSwing(...p, s[out])) s[open] = true
+      if (p && nearSwing(s) && inSwing(...p, s[out])) s[open] = true
     }
     const target = s[open] ? 1 : 0
     s[swing] = reduced ? target : old + Math.sign(target - old) * Math.min(dt * 2.1, Math.abs(target - old))

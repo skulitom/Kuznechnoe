@@ -55,8 +55,12 @@ function doorCoords(x, z) {
   const p = stairLocal(x, z)
   if (p) return [p[1] + flatDepth, halfWidth - p[0]]
 }
+// The open leaf reaches over the last two treads. Keep its collision and
+// closing guard active there, but only offer the handle on the landing.
+const byFlat = step => step >= flatStep - 2 && step <= flatStep
 export const apartmentDoor = swingDoor(flatEntry, doorCoords, stairBay.angle + Math.PI / 2, 'apartment',
-  s => s.stairStep === flatStep && Math.abs(doorCoords(s.x, s.z)?.[0]) < 0.76)
+  s => s.stairStep === flatStep && Math.abs(doorCoords(s.x, s.z)?.[0]) < 0.76,
+  s => byFlat(s.stairStep))
 
 // Both ends of each flight meet a level landing. Of the vertically stacked
 // treads at this point, stay on the one nearest the last supported step.
@@ -105,10 +109,9 @@ export function stairBlocked(x, z, s, step = s.stairStep || 0) {
       apartmentDoor.blocked(w + flatDepth, halfWidth - u, s)
   }
   if (w > 1.6 || w < -back || Math.abs(u) > 1.8) return false
-  if (step === flatStep && u < halfWidth) {
-    if (apartmentDoor.blocked(w + flatDepth, halfWidth - u, s)) return true
-    if (u > 0 && Math.abs(w + flatDepth) < flatEntry.width / 2 - 0.28) return false
-  }
+  if (byFlat(step) && u < halfWidth && apartmentDoor.blocked(w + flatDepth, halfWidth - u, s)) return true
+  if (step === flatStep && u > 0 && u < halfWidth && Math.abs(w + flatDepth) < flatEntry.width / 2 - 0.28)
+    return false
   if (!step && stairDoor.blocked(u, w, s)) return true
   if (w > 0.42) return false
   if (w > -0.45 && (step || Math.abs(u - stairEntry.x) > stairEntry.width / 2 - 0.26)) return true
