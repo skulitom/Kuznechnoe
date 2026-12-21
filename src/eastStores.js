@@ -7,9 +7,21 @@ import { shedDoor } from './yardDoors.js'
 // doors at the left and the short storage buildings on the right.
 // Bay divisions and details around the blind sides are estimates.
 const groups = new Map([
-  // OSM way, front edge, bay count, end bays
+  // Building ID, front edge, bay count, end bays. Local IDs from placement.py.
+  [-101, [0, 9, 0]],
+  [-102, [0, 5, 0]],
+  [-103, [0, 5, 0]],
+  [-104, [1, 2, 0]],
+  [-105, [2, 12, 0]],
+  [621990888, [2, 3, 0]],
+  [621990892, [2, 31, 0]],
+  [621990893, [2, 4, 0]],
+  [621990894, [3, 29, 0]],
+  [621990895, [1, 3, 0]],
+  [621990896, [2, 10, 0]],
+  [621990897, [2, 2, 0]],
   [621990898, [2, 8, 0]],
-  [621990899, [0, 9, 0]],
+  [621990899, [2, 9, 0]],
   [621990900, [0, 10, 0]],
   [621990901, [0, 13, 4]],
   [621990902, [0, 2, 0]],
@@ -33,6 +45,40 @@ export function storeFronts(id, ring) {
 
 export function storeRow(id, ring, { H, frame, garageBatches, rod, strip, gravel }) {
   const fronts = storeFronts(id, ring)
+  // The long rows climb several metres. Step the roof every few doors
+  // so the downhill end never turns into a two-storey blank wall.
+  const front = fronts[0]
+  const levels = ring.map((q) => H(...q))
+  const stepped = fronts.length === 1 && Math.max(...levels) - Math.min(...levels) > 1.2
+  const bay = front.width / front.count
+  const row = frame(front.x, 0, front.z, front.angle)
+  const point = (u, v) => {
+    const q = row.local(u, 0, v)
+    return [q.x, q.z]
+  }
+  const reach = stepped ? 2.08 : 2.49
+  for (const f of fronts) {
+    const { local } = frame(f.x, 0, f.z, f.angle)
+    const path = [0.02, f.width - 0.02].map((u) => {
+      const p = local(u, 0, reach)
+      return [p.x, p.z]
+    })
+    strip(gravel, path, reach * 2 + 0.02, 0.039, 0x968778, 4.94)
+  }
+  for (let first = 0; first < front.count; ) {
+    const start = first * bay
+    let end = first + 1
+    const ground = H(...point(start, 0))
+    while (end < front.count && (!stepped || Math.abs(H(...point((end + 1) * bay, 0)) - ground) < 0.65)) end++
+    const [x, z] = point(start, 0)
+    const run = { ...front, x, z, width: bay * (end - first), count: end - first }
+    const corners = [start, end * bay].flatMap((u) => [point(u, 0), point(u, -front.depth)])
+    storeSection(id, first, [run, ...fronts.slice(1)], corners, { H, frame, garageBatches, rod })
+    first = end
+  }
+}
+
+function storeSection(id, first, fronts, ring, { H, frame, garageBatches, rod }) {
   const { x, z, angle, width: w, depth: d } = fronts[0]
   const { local, box } = frame(x, 0, z, angle)
   const base = Math.min(...ring.map((q) => H(...q)))
@@ -75,14 +121,14 @@ export function storeRow(id, ring, { H, frame, garageBatches, rod, strip, gravel
       const q = p(u, 0, v)
       return [q.x, q.z]
     }
-    strip(gravel, [point(0.02, 2.49), point(f.width - 0.02, 2.49)], 5, 0.056, 0x968778, 4.94)
+    const seed = Math.abs(id) + first
     for (let i = 0; i < f.count; i++) {
       const u = span * (i + 0.5)
       const ground = Math.max(...[-width / 2, 0, width / 2].map((t) => H(...point(u + t, 0.11))))
       const y = ground + 0.094
-      const colour = id === 621990901 && !side && i === 10 ? 0xa3382d : paint[(id + i * 3) % paint.length]
+      const colour = id === 621990901 && !side && i === 10 ? 0xa3382d : paint[(seed + i * 3) % paint.length]
       const pos = p(u, y, 0)
-      shedDoor(frame(pos.x, pos.y, pos.z, f.angle), garageBatches, width, 2.18, colour, id + i)
+      shedDoor(frame(pos.x, pos.y, pos.z, f.angle), garageBatches, width, 2.18, colour, seed + i)
       trim(u, y - 0.185, 0.131, width + 0.25, 0.37, 0.29, 0x827668)
       trim(u, y + 2.316, 0.058, width + 0.36, 0.099, 0.126, 0x958d80)
       if (i % 2) {
@@ -103,7 +149,7 @@ export function storeRow(id, ring, { H, frame, garageBatches, rod, strip, gravel
 
 export const yieldPost = [1718.9, -68.4]
 export const yardPoles = [
-  [1702.3, -94.4],
+  [1706.3, -93.8],
   [1723.8, -100.7],
   [1732.6, -115.2],
 ]

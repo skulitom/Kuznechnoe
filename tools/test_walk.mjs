@@ -6006,10 +6006,38 @@ test('corrugated sheets meet at troughs and face up on both slopes of a shed roo
 
 import { eastStore, storeFronts, yardPoles, yieldPost } from '../src/eastStores.js'
 
+test('service lanes leave room at the shop and old apartment entrances', () => {
+  const index = roadIndex(town.roads)
+  for (const id of [183583307, 183583313, 585774707]) {
+    const [, ring] = town.buildings.find(([ref]) => ref === id)
+    const wall = journey([...ring, ring[0]])
+    for (let d = 0; d < wall.length; d += 0.25) {
+      assert.ok(!index.blocked(...wall.at(d), null, 1.5), 'verge at ' + id + ' / ' + d)
+    }
+  }
+})
+
+test('the eastern garage lanes join the existing streets and stay walkable', () => {
+  const player = walker(town, {}, true, H)
+  const starts = [[1542.7, -86.3], [1549.4, -126.7], [1490, -107.9], [1667.2, -178.2], [1650.4, -201.7]]
+  for (const [index, [a, b]] of starts.entries()) {
+    const [line] = town.roads.find(([[[x, z]]]) => x === a && z === b)
+    const joins = ([x, z]) => town.roads.some(([other]) =>
+      other !== line && other.some(([u, v]) => x === u && z === v))
+    assert.ok(joins(line[0]))
+    if (index < 2) assert.ok(joins(line.at(-1)))
+    const route = journey(line)
+    for (let d = 0; d < route.length; d += 0.4) {
+      const [x, z] = route.at(d)
+      assert.deepEqual(player.start(x, z, 0), { x, z }, 'lane blocked at ' + [x, z])
+    }
+  }
+})
+
 test('Novostroyek fork has open approaches to each storage bay and solid poles', () => {
   const player = walker(town, {}, true, H)
   const rows = town.buildings.filter(([id]) => eastStore(id))
-  assert.equal(rows.length, 9)
+  assert.equal(rows.length, 21)
   for (const [id, ring] of rows) {
     for (const { x, z, angle, width, count } of storeFronts(id, ring)) {
       const c = Math.cos(angle)

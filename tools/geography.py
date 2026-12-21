@@ -391,6 +391,8 @@ from novostroyek import refine
 refine(features["roads"], elevation)
 from courtyard_roads import correct_courts
 correct_courts(features["roads"])
+from placement import align_town
+align_town(features)
 from geology import surface as geological_surface
 geological_surface(features, elevation, houses, water, cliffs, stones, cache, out)
 from beach_grade import beach_approach, shore_crest, east_paths

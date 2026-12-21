@@ -322,7 +322,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       ? pick([0x817971, 0x918d82, 0x666766, 0x7e827f, 0x9b715b])
       : pick([0x913f32, 0x7e5846, 0x696b67, 0x384f55, 0xb6593a, 0x697776, 0x427973])
     if (id === powerGarage) roof = 0xc4cccd
-    if (id === 137880282) roof = 0x953b35
+    if (id === 137880282 || id === -106) roof = 0x953b35
     for (let i = 0; i < ring.length; i++) {
       let p = ring[i],
         q = ring[(i + 1) % ring.length],

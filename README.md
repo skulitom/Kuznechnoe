@@ -87,6 +87,10 @@ The build converts selected scene textures to WebP at their original dimensions 
 
 ## Map data and assets
 
+Walk through the eastern garages at [Novostroyek](https://skulitom.github.io/Kuznechnoe/#walk=61.1242393,29.8888068,31,-1,59). The long lane leads back to the road at the north end. The two entrances, cross lane and side spurs are estimates based on the spaces between the roofs.
+
+The placement pass compared the OSM layout with overhead views of the [garage rows](https://www.google.com/maps/@61.1248666,29.889486,19z/data=!3m1!1e3), [western works](https://www.google.com/maps/@61.1263474,29.8490518,19z/data=!3m1!1e3), [school neighbourhood](https://www.google.com/maps/@61.1263653,29.8816923,19z/data=!3m1!1e3) and [station](https://www.google.com/maps/@61.11416,29.87510,19z/data=!3m1!1e3). Six additional outlines use the [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints) tile listed in `tools/allotments.py` under [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/). `tools/placement.py` applies separate local offsets in metres and keeps road junctions connected when the map is rebuilt. Roof overhangs, trees, shadows and differences in image dates limit precision. The historical houses on Pionerskaya remain in the game.
+
 - [Play in the snow](https://skulitom.github.io/Kuznechnoe/?season=winter#walk=61.1215267,29.8807422,341.665,53,65). In Winter, look at the snow near your feet and left-click or tap to make a snowball. Aim with the centre dot and click or tap again to throw. Aim a little higher for distance. Snowballs scatter into powder on impact. Your friend can see your throws and tracks in Together. Footprints fade over 20 seconds, even with sound off. Switching away from Winter clears the snow.
 - In winter, [bootsteps on snow](https://freesound.org/people/xkeril/sounds/611277/) by xkeril (CC0) play with outdoor steps and landings. [Twelve variations](tools/snow.py) share one small file. Cadence follows ground movement, including the touch joystick. All outdoor surfaces use the same snow recording. Footsteps stop indoors.
 - [Visit the checkouts at Pyaterochka](https://skulitom.github.io/Kuznechnoe/#walk=61.122901191,29.884414252,288.3046,13,51). Three fictional cashiers staff the lanes. The refrigerated cases hum and each till has its own scanner, keys and bag rustle. These sounds are synthesized locally when you enter.
@@ -190,6 +194,8 @@ The build converts selected scene textures to WebP at their original dimensions 
 - CC0 materials from [Poly Haven](https://polyhaven.com/) and [OpenGameArt](https://opengameart.org/content/high-res-tree-textures). See [software licences](public/licenses.txt) for Three.js, Lucide and Onest.
 
 ## Verification and optional data preparation
+
+Run `python tools/check_placement.py` from the project root to check for overlapping building footprints and roads cutting into them. The check uses the playable street layout and nominal widths of at least 2 m, excluding decorative shoulders, props and narrow paths. Add `--compare` to compare the revised buildings with the pinned Microsoft roof outlines. This downloads the tile on first use. The overlap scores help identify areas to inspect. A single roof detection sometimes spans several garages.
 
 Run `node --test tools/test_walk.mjs tools/test_together.mjs tools/test_performance.mjs` to check movement, the route, collisions, road height interpolation, shared walks, asset packing and visibility bounds.
 After a build, `node tools/check_audio.mjs` uses FFmpeg to check the audio loops and estimate peak levels along the route in all four seasons.

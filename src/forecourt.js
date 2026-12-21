@@ -342,11 +342,11 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
   rect(28.15, -28.04, 61.53, -25.78)
   // Follow the skewed shop wall, with a continuous hard shoulder to the
   // road. Opposite, the hedge opens around a gravel parking bay.
-  rect(-48.69, -58.68, -36.24, -46, apron, 0xa39b91)
-  rect(-36.24, -58.68, -18.09, -57.27, apron, 0xa39889)
-  pave([[-32.7, -64], [-11.6, -64], [-14.5, -72.14], [-27.6, -72.6], [-32.3, -68.39]],
+  rect(-48.69, -60.22, -36.24, -46, apron, 0xa39b91)
+  rect(-36.24, -60.22, -18.09, -57.27, apron, 0xa39889)
+  pave([[-32.7, -65.65], [-11.6, -65.65], [-14.5, -73.74], [-27.6, -74.2], [-32.3, -69.99]],
     gravel, 0xb6aa9a, 0.105)
-  rect(-18.09, -58.62, -8.49, -35.4, footway, 0xb3a99a)
+  rect(-18.09, -60.14, -8.49, -35.4, footway, 0xb3a99a)
   rect(-17.2, -35.4, -8.65, -22.12, footway, 0xb2a291)
   pave(
     [
@@ -360,7 +360,7 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     0.093,
   )
   // A pair of rough granite blocks mark the start of the parking bay.
-  for (const [u, w, r] of [[-33.55, -67.6, 0.86], [-32.78, -68.73, 0.56]]) {
+  for (const [u, w, r] of [[-33.55, -69.2, 0.86], [-32.78, -70.33, 0.56]]) {
     const { local } = site(u, w)
     const rim = (i, top) => {
       const angle = i * tau / 7
@@ -407,7 +407,7 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     [4.9, -71.69, 11, 0],
     [32.79, -82.84, 9.32, -3],
     [47.98, -69.82, 14, -2],
-    [-47.8, -65.61, 14, 1],
+    [-47.8, -67.21, 14, 1],
     [-60.1, -68, 12, 3],
     [-3.6, -82.13, 10, 2],
     [13.14, -95.91, 8.94, 0],
@@ -418,7 +418,7 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     tree(u, -66.78 + random() * 0.62, 5.66 + random() * 2, 2, true)
   for (let j = 0; j < 190; j++) {
     const u = -124 + random() * 125
-    shrub(u, -65.26 - random() * 4.55, 1.08 + random() * 1.47)
+    shrub(u, -66.86 - random() * 4.55, 1.08 + random() * 1.47)
   }
   for (let j = 0; j < 151; j++) {
     const u = -151 + random() * 99.9
@@ -436,7 +436,7 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     for (let i = 0; i < n; i++) shrub(a + random() * (c - a), b + random() * (d - b), 0.65 + random() * 1.73)
   }
   for (const [a, b, c, d, count] of [
-    [-59, -71, 4, -64.6, 2800],
+    [-59, -72.6, 4, -66.2, 2800],
     [4, -66.6, 22, -64.92, 590],
     [-7.44, -57.85, 4.69, -48.43, 1630],
     [12.58, -58.12, 46, -47.71, 2975],
@@ -454,7 +454,7 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
   }
   let prior
   for (const u of [-193, -159, -128, -98, -67, -34.4, -5.3, 18.61, 51.4, 86.24, 120]) {
-    const w = -65.49 - u * 0.0042
+    const w = -65.49 - u * 0.0042 - (u >= -67 && u <= -5 ? 1.6 : 0)
     const { local, box, lamp } = site(u, w)
     rod(local(0, -0.17, 0), local(0, 8.31, 0), 0.14, 0xa5a49b)
     rod(local(0, -0.12, 0), local(0, 1.879, 0), 0.151, 0xe3dfd2)
