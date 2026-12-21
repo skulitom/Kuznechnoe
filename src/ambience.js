@@ -1,6 +1,7 @@
 import { asset } from './assets.js'
 import { aboard } from './stationPlan.js'
 import { inShop } from './marketPlan.js'
+import { coolerLoop, registerSounds, storeLevel } from './marketAudio.js'
 import { inSunShop } from './sunPlan.js'
 import { inStairs } from './stairPlan.js'
 import { inTicketOffice } from './ticketPlan.js'
@@ -136,7 +137,7 @@ export function natureMap(data) {
       if (pipe && p.length && atSpillway(...p[0])) return outline([p[0], [pipe.x, pipe.z]], false)
       return outline(p, false)
     })
-  return ({ x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading }) => {
+  return ({ x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof }) => {
     const trees = nearest(woods, x, z, 30, true).strength
     const lake = nearest(banks, x, z, 40)
     const creek = nearest(streams, x, z, 17)
@@ -171,7 +172,7 @@ export function natureMap(data) {
     }
     const direction = weight ? balance / weight : 0
     const reeds = Math.max(fringe, bed.strength, 0.72 * bank.strength, rustle)
-    const outside = indoors(x, z) ? 0 : 1
+    const outside = !onRoof && indoors(x, z) ? 0 : 1
     const thaw = season === 3 ? 0 : 1
     const reedsPan =
       (pan(bog) * bog.strength +
@@ -212,7 +213,8 @@ export function natureMap(data) {
 
 const preference = 'kuznechnoe.nature'
 export const layers = ['wind', 'birds', 'shore', 'brook', 'reeds', 'rain', 'crickets', 'frogs', 'leaves', 'frost', 'owl']
-const sounds = [...layers, 'snow']
+const ambient = [...layers, 'store']
+const sounds = [...ambient, 'snow']
 // tools/snow.py packs twelve isolated boot contacts into a single file.
 export const snowSlots = 12, snowSeconds = 0.4, snowMaxGain = 0.55
 
@@ -430,7 +432,10 @@ export function walkAmbience(data, state, notify) {
     tracks.set(name, track)
     try {
       if (name === 'rain') track.buffer = rainLoop(context)
-      else {
+      else if (name === 'store') {
+        track.buffer = coolerLoop(context)
+        track.scan = registerSounds(context, gain)
+      } else {
         const response = await fetch(asset('audio/' + name + '.mp3'))
         if (!response.ok) throw new Error(response.statusText)
         track.buffer = await context.decodeAudioData(await response.arrayBuffer())
@@ -449,7 +454,7 @@ export function walkAmbience(data, state, notify) {
       pan?.disconnect()
       // Retry on re-entry, not on every metre of a walk.
       track.failed = true
-      console.warn('Could not play nature sound', name, error)
+      console.warn('Could not play ambient sound', name, error)
     }
   }
 
@@ -474,8 +479,9 @@ export function walkAmbience(data, state, notify) {
     track.pan?.pan.setTargetAtTime(mix[name + 'Pan'] || 0, context.currentTime, 0.18)
   }
 
-  function update() {
+  function update(time, onRoof = false) {
     if (!active) return
+    if (mix?.store && !onRoof) tracks.get('store')?.scan?.(time, state)
     const { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading } = state
     if (
       last &&
@@ -486,11 +492,12 @@ export function walkAmbience(data, state, notify) {
       overcast === last.overcast &&
       weather === last.weather &&
       timeOfDay === last.timeOfDay &&
-      indoors(x, z) === indoors(last.x, last.z)
+      onRoof === last.onRoof && indoors(x, z) === indoors(last.x, last.z)
     )
       return
-    last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading }
-    mix = mixAt(state)
+    last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof }
+    mix = mixAt(last)
+    mix.store = onRoof ? 0 : storeLevel(last)
     for (const name of sounds) {
       const track = tracks.get(name)
       if (track) adjust(name, track)
@@ -589,8 +596,8 @@ export function walkAmbience(data, state, notify) {
       playing:
         active &&
         context?.state === 'running' &&
-        layers.some((name) => mix[name] && tracks.get(name)?.buffer),
-      layers: layers.filter((name) => active && mix[name] > 0 && tracks.get(name)?.buffer),
+        ambient.some((name) => mix[name] && tracks.get(name)?.buffer),
+      layers: ambient.filter((name) => active && mix[name] > 0 && tracks.get(name)?.buffer),
     }),
   }
 }

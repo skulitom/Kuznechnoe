@@ -111,8 +111,11 @@ import {
   gate,
   gateOpening,
   tillRows,
+  scanPhase,
   shelfX,
 } from '../src/marketPlan.js'
+import { checkoutStaff } from '../src/marketStaff.js'
+import { coolerLoop, registerSounds, storeLevel, tillMix } from '../src/marketAudio.js'
 import { groceryShelves } from '../src/marketShelves.js'
 import { groceryPrint } from '../src/marketPrint.js'
 import { displays, range } from '../src/marketRange.js'
@@ -5658,6 +5661,75 @@ test('Retail fixtures have solid footprints with through routes along both sides
   for (let j = 0; j < 18; j++) clear(4.7, 3 + j * 0.1)
   for (let j = 0; j < 9; j++) clear(0.83 + j * 0.1, 4.07)
   assert.ok(player.start(...market.point(27, -5), 0).error)
+})
+
+test('each staffed lane keeps the avatar in the chair and its reach over the counter', () => {
+  const group = new THREE.Group()
+  const staff = checkoutStaff(group, () => new THREE.Texture(), { label() {} })
+  const chairs = fixtures.filter(f => f.kind === 'chair')
+  assert.equal(group.children.length, tillRows.length)
+  for (const [lane, body] of group.children.entries()) {
+    const { x, d, width, depth } = chairs[lane]
+    const [cx, cz] = market.point(x, 1 - tillRows[lane])
+    const eye = { x: cx, z: cz }
+    const pose = (t, at = eye) => {
+      staff(at, t)
+      const bounds = new THREE.Box3().setFromObject(body)
+      assert.ok(bounds.min.x > x - width / 2 && bounds.max.x < x + width / 2)
+      assert.ok(bounds.min.z > -d - depth / 2 && bounds.max.z < -tillRows[lane] + 0.46)
+      assert.ok(bounds.min.y > 0.17 && bounds.max.y > 1.5 && bounds.max.y < 1.9)
+      return bounds.max.z
+    }
+    const rest = pose(null)
+    assert.equal(pose(null, { x: cx + 1, z: cz }), rest, 'reduced motion')
+    const next = 3 - scanPhase(3, lane)
+    assert.ok(pose(next) > rest + 0.01)
+  }
+})
+
+test('Pyaterochka sounds stay inside, follow refrigerated cases and pan with each till', () => {
+  const at = (u, d, turn = 0) => {
+    const [x, z] = market.point(u, -d)
+    return { x, z, yaw: turn - market.a, season: 1 }
+  }
+  const outside = at(axis, doorPlanes[0] - 0.1), lobby = at(axis, -1), shop = at(3.04, 4.5)
+  assert.equal(storeLevel(outside), 0)
+  assert.ok(storeLevel(lobby) > 0 && storeLevel(lobby) < storeLevel(shop))
+  assert.ok(storeLevel(at(6, 15.8)) > storeLevel(shop))
+  assert.ok(storeLevel(at(15, 4.5)) > storeLevel(shop))
+  assert.ok(natureMap(town)({ ...shop, onRoof: true }).wind > 0)
+  for (const [lane, d] of tillRows.entries()) {
+    assert.equal(tillMix(outside, lane).level, 0)
+    assert.ok(tillMix(at(3, d - 1), lane).level > 10 * tillMix(at(20, d), lane).level)
+    assert.ok(tillMix(at(1, d), lane).pan > 0.5)
+    assert.ok(tillMix(at(1, d, Math.PI), lane).pan < -0.5)
+  }
+})
+
+test('checkout chimes fire once per reach for a stationary player without replaying missed scans', () => {
+  const sounds = []
+  const context = {
+    createBuffer(channels, length) {
+      const data = Array.from({ length: channels }, () => new Float32Array(length))
+      return { getChannelData: i => data[i] }
+    },
+    createGain: () => ({ gain: {}, connect() {} }),
+    createBufferSource: () => ({ playbackRate: {}, connect() {}, start() { sounds.push(this.buffer) } }),
+  }
+  const [x, z] = market.point(3, -4.5)
+  const scan = registerSounds(context, {})
+  const tick = time => scan(time, { x, z, yaw: -market.a })
+  for (let frame = 0; frame <= 130; frame++) tick(frame / 10)
+  assert.equal(new Set(sounds).size, 3)
+  tick(40)
+  assert.equal(sounds.length, 3)
+  const fans = coolerLoop(context)
+  for (const samples of [...sounds.map(s => s.getChannelData(0)), fans.getChannelData(0), fans.getChannelData(1)]) {
+    let peak = 0
+    for (const s of samples) peak = Math.max(peak, Math.abs(s))
+    assert.ok(peak > 0.01 && peak < 0.6)
+    assert.ok(Math.abs(samples[0] - samples.at(-1)) < 0.01)
+  }
 })
 
 test('the three tills cross the left side and the gate clears the marked entrance in both directions', () => {

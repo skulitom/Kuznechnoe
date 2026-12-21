@@ -284,7 +284,7 @@ export async function createWorld(canvas, townData, progress) {
     weatherFX(state, time, indoors)
     railway.update(camera.position)
     updateTrain(camera.position, state)
-    updateMarket(camera.position, state)
+    updateMarket(camera.position, state, reduced ? null : time)
     updateSunShop(camera.position, state)
     updateOffice(camera.position, state)
     updatePower?.(state)

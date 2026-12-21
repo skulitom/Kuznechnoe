@@ -166,7 +166,7 @@ export function tillFurniture(parts, surface, atlas, hang) {
   function till({ x, d, width, stock: [n] }) {
     const left = x - width / 2,
       right = x + width / 2
-    const till = x - 0.35
+    const till = x - 0.48
     // A rounded metal tray at the exit, with a rubber belt on the aisle side.
     function rounded(y, h, inset, col) {
       const r = 0.116,
@@ -228,9 +228,17 @@ export function tillFurniture(parts, surface, atlas, hang) {
     box(x + 0.809, 1.079, d, 1.49, 0.018, 0.732, 0x272729)
     for (let i = 1; i < 19; i++) box(x + 0.086 + i * 0.076, 1.089, d, 0.002, 0.002, 0.718, 0x343438)
     box(x + 0.97, 1.114, d, 0.039, 0.047, 0.593, red, 0.12)
-    box(till, 1.086, d, 0.466, 0.032, 0.39, dark)
-    box(till, 1.103, d, 0.359, 0.007, 0.296, 0x531e22)
-    box(till, 1.11, d, 0.32, 0.011, 0.006, 0xe53d38)
+    const scanner = x - 0.091
+    box(scanner, 1.086, d, 0.466, 0.032, 0.39, dark)
+    box(scanner, 1.103, d, 0.359, 0.007, 0.296, 0x531e22)
+    box(scanner, 1.11, d, 0.32, 0.011, 0.006, 0xe53d38)
+    // A packet at the leading edge of the belt and keys under the cashier's hand.
+    box(x + 0.166, 1.165, d + 0.122, 0.14, 0.124, 0.102, 0x945136)
+    label(print, x + 0.166, 1.165, d + 0.069, 0.14, 0.124, 0, -1, item('sweet', n))
+    box(x - 0.26, 1.108, d + 0.28, 0.16, 0.064, 0.161, dark)
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++)
+        box(x - 0.313 + i * 0.036, 1.146, d + 0.224 + j * 0.036, 0.031, 0.011, 0.03, i === 3 ? mint : steel)
     // Facing the cashier, a register and receipt printer. Facing the customer,
     // a card reader with a green LCD, raised number pad and coloured buttons.
     box(till, 1.185, d + 0.229, 0.28, 0.2, 0.225, 0x2d2f36)
@@ -289,11 +297,11 @@ export function tillFurniture(parts, surface, atlas, hang) {
     }
     hang(14 + n, x - 0.23, 2.941, d, 1.24, true)
     // Impulse rack against the inside edge of the belt.
-    for (let j = 0; j < 5; j++) {
+    for (let j = 0; j < 4; j++) {
       const y = 1.15 + j * 0.176
-      box(x + 0.962, y, d + 0.29, 1.04, 0.023, 0.235, steel)
-      for (let k = 0; k < 7; k++) {
-        const u = x + 0.527 + 0.145 * k,
+      box(x + 1.107, y, d + 0.29, 0.75, 0.023, 0.235, steel)
+      for (let k = 0; k < 5; k++) {
+        const u = x + 0.817 + 0.145 * k,
           v = (k + j + n) % 5
         box(u, y + 0.088, d + 0.29, 0.136, 0.151, 0.19, [0xb63c3d, 0x754532, 0xb59768, 0x975780, 0x577742][v])
         for (const dir of [-1, 1]) {

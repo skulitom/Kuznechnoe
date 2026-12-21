@@ -13,6 +13,7 @@ import {
   shelfX,
 } from './marketPlan.js'
 import { printStock } from './marketStock.js'
+import { checkoutStaff } from './marketStaff.js'
 import { entranceGate, tillFurniture } from './marketCheckout.js'
 import { brandedStock } from './marketProducts.js'
 import { groceryShelves } from './marketShelves.js'
@@ -88,8 +89,8 @@ export function installMarket(scene, surface, signs, assets) {
   root.rotation.y = -market.a
   scene.add(root)
   const slide = vestibule(root, signs)
-  let fitted, gate
-  return (eye, state) => {
+  let fitted, gate, staff
+  return (eye, state, time) => {
     const distance = eye.distanceToSquared(root.position)
     root.visible = distance < 650 * 650
     if (!root.visible) return
@@ -100,11 +101,14 @@ export function installMarket(scene, surface, signs, assets) {
       fitted = new T.Group()
       root.add(fitted)
       gate = entranceGate(fitted, batch, surface)
-      salesFloor(fitted, surface, assets)
+      staff = salesFloor(fitted, surface, assets)
     }
     if (fitted) {
       fitted.visible = distance < 55 * 55
-      if (fitted.visible) gate(eye)
+      if (fitted.visible) {
+        gate(eye)
+        staff(eye, time)
+      }
     }
   }
 }
@@ -646,7 +650,9 @@ function salesFloor(parent, surface, assets) {
       }
     } else display(f)
   }
+  const staff = checkoutStaff(parent, surface, parts)
   products.finish()
   shelves.finish()
   finish()
+  return staff
 }

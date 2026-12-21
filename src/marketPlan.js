@@ -72,6 +72,13 @@ fit('baskets', 3.43, 1.33, 0.69, 1.03)
 // The marked doorway view puts the tills across the left side, with
 // customers walking towards the wall and then back along the exit lane.
 export const tillRows = [5.55, 8.36, 12.76]
+// Seconds relative to the nearest scan. Stagger the lanes and use
+// the same clock for the cashier's reach and the sound at the till.
+export function scanPhase(time, lane) {
+  const period = 13.7 + lane * 2.34
+  const offset = time - 2.4 - lane * 5.1
+  return offset - Math.round(offset / period) * period
+}
 export const gate = { x: 3.2, near: 2.23, far: 3.97 }
 export function gateOpening(x, z) {
   const p = shopCoords(x, z)
