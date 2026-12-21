@@ -74,7 +74,7 @@ const periods = {
   morning: { wind: 0.75, song: 1.14, gap: 1.4, insects: 0.065, frogs: 0.17, leaves: 0.15, frost: 0.19 },
   daytime: { wind: 1, song: 1, gap: 9, insects: 0.12, frogs: 0.07, leaves: 0.31, frost: 0.12 },
   evening: { wind: 0.78, song: 0.48, gap: 16, insects: 0.34, frogs: 0.32, leaves: 0.22, frost: 0.25 },
-  night: { wind: 0.57, song: 0, gap: 0, insects: 0.24, frogs: 0.22, leaves: 0.11, frost: 0.29 },
+  night: { wind: 0.57, song: 0, gap: 0, insects: 0.24, frogs: 0.22, leaves: 0.11, frost: 0 },
 }
 
 export function natureMap(data) {
@@ -187,16 +187,18 @@ export function natureMap(data) {
     const canopy = 0.43 + trees * 0.57
     const insects = outside * (snowing ? 0 : wildlife) * [0.21, 1, 0.09, 0][season]
     const wind = (0.22 + trees * 0.07) * hour.wind + (overcast ? 0.06 : 0)
+    // On winter nights keep a light breeze and soften the contrast with each step.
+    const winterNight = season === 3 && timeOfDay === 'night'
     return {
-      snow: outside * (1 - thaw),
+      snow: outside * (1 - thaw) * (winterNight ? 0.45 : 1),
       rain: outside * (rain ? 0.55 : 0),
-      wind: outside * wind * (thaw ? 1 : 0.8),
+      wind: outside * wind * (thaw ? 1 : winterNight ? 0.6 : 0.8),
       birds: outside * [0.39, 0.33, 0.14, 0][season] * canopy * hour.song * wildlife,
       crickets: insects * hour.insects * (0.28 + 0.72 * Math.max(trees, reeds)),
       frogs: outside * (snowing ? 0 : 1) * [1, 0.38, 0, 0][season] * hour.frogs * reeds * (rain ? 0.66 : 1),
       leaves: outside * (season === 2 ? hour.leaves : 0) * canopy * (rain || snowing ? 0.29 : 1),
       frost: outside * (1 - thaw) * hour.frost * (rain ? 0.38 : 1),
-      owl: outside * (timeOfDay === 'night' ? 0.15 : 0) * canopy * wildlife,
+      owl: outside * thaw * (timeOfDay === 'night' ? 0.15 : 0) * canopy * wildlife,
       shore: outside * thaw * Math.max(shore, swimming ? 0.45 : wading ? 0.35 : 0),
       reeds: outside * reeds * [0.21, 0.26, 0.31, 0][season],
       reedsPan,
@@ -332,7 +334,7 @@ export function walkAmbience(data, state, notify) {
     const rate = (landing ? 0.9 : 0.94 + 0.14 * speed) + Math.random() * 0.065
     source.playbackRate.value = rate
     const gain = landing ? snowMaxGain : (0.31 + 0.16 * speed) * (0.92 + Math.random() * 0.08)
-    track.gain.gain.setTargetAtTime(gain, now, 0.005)
+    track.gain.gain.setTargetAtTime(gain * mix.snow, now, 0.005)
     track.pan?.pan.setTargetAtTime(landing ? 0 : footfalls % 2 ? 0.1 : -0.1, now, 0.012)
     // Pick uniformly from every recording except the one that just played.
     const previous = track.slot ?? snowSlots

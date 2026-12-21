@@ -5676,8 +5676,8 @@ test('all sixteen Walk presets have a distinct outdoor mix and stay quiet inside
       }
       balances.add(natureLayers.map((name) => outside[name]).join(','))
       assert.equal(outside.birds > 0, season !== 3 && timeOfDay !== 'night')
-      assert.equal(outside.owl > 0, timeOfDay === 'night')
-      assert.equal(outside.frost > 0, season === 3)
+      assert.equal(outside.owl > 0, timeOfDay === 'night' && season !== 3)
+      assert.equal(outside.frost > 0, season === 3 && timeOfDay !== 'night')
       assert.equal(outside.leaves > 0, season === 2)
       assert.equal(outside.crickets > 0, season !== 3)
       assert.equal(outside.frogs > 0, season < 2)
@@ -5701,6 +5701,19 @@ test('dawn favours birds and warm evenings bring out crickets and frogs by the r
   assert.ok(at(1, 'evening', { weather: 'rain' }).crickets < summer.crickets)
   const flakes = at(0, 'evening', { weather: 'snow' })
   assert.equal(flakes.frogs + flakes.crickets, 0)
+})
+
+test('winter nights keep a gentle breeze and quieter footsteps in every weather', () => {
+  const mix = natureMap(town)
+  for (const weather of ['clear', 'overcast', 'snow', 'mist', 'rain']) {
+    const state = { x: 1094, z: 211, yaw: 0, season: 3, weather, overcast: weather !== 'clear' }
+    const day = mix({ ...state, timeOfDay: 'daytime' })
+    const night = mix({ ...state, timeOfDay: 'night' })
+    assert.ok(night.wind > 0 && night.wind < day.wind)
+    assert.ok(night.snow > 0 && night.snow < day.snow)
+    assert.equal(night.frost + night.owl, 0)
+    assert.equal(night.rain, day.rain)
+  }
 })
 
 test('night quiets birds, rain is outdoors, and winter alone controls snow contacts', () => {
