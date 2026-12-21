@@ -17,7 +17,7 @@ import { gardenHouses, workshops, greenBox } from './railPlots.js'
 import { gardenRoofs } from './stationGardens.js'
 import { gardens } from './allotmentPlan.js'
 import { hillPaths } from './lookout.js'
-import { forestTracks, footprint, isSpur, ridge, ridgeCaps, trunks, ruinsPoint } from './forestPlan.js'
+import { forestTracks, footprint, isSpur, ridge, ridgeCaps, trunks, pitOutline } from './forestPlan.js'
 import { patches as shorePatches } from './shoreAccess.js'
 import { beachPlan } from './beach.js'
 import { bounds } from './walk.js'
@@ -268,7 +268,7 @@ export function atlas(canvas, data, H) {
       for (const { point, w } of yardFences(data))
         stroke([point(-w / 2, 0), point(w / 2, 0)], '#88755f', 0.95 / s)
     if (s > 1) {
-      fill([[-15, -10], [15, -10], [15, 11], [-15, 11]].map(([u, v]) => ruinsPoint(u, v)), '#d3cdbb')
+      fill(pitOutline, '#d3cdbb')
       c.save()
       c.translate(ridge.x, ridge.z)
       c.rotate(ridge.angle)

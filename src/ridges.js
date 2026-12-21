@@ -3,7 +3,7 @@ import { planCoordinates } from './plazas.js'
 import { undergrowth } from './undergrowth.js'
 import { rockShip } from './rockShip.js'
 import { forestRuins } from './forestRuins.js'
-import { ruinsZone, ruinsLocal, ruinsFloor, trackMargin, ridge, ridgeCaps, ridgePoint } from './forestPlan.js'
+import { ruinsZone, ruinsLocal, ruinsFloor, pitEdge, trackMargin, ridge, ridgeCaps, ridgePoint } from './forestPlan.js'
 
 import { hill, shelf } from './lookout.js'
 
@@ -24,7 +24,7 @@ function rise(u, v) {
 export function inClearing(x, z) {
   if (ruinsZone(x, z)) {
     const [u, v] = ruinsLocal(x, z)
-    if (Math.abs(u) < 19 && Math.abs(v) < 14) return true
+    if (pitEdge(u, v) < 3.7) return true
   }
   if (trackMargin(x, z) < 2.04) return true
   if (x > 1062 && x < 1121 && z > -57 && z < -7) return true

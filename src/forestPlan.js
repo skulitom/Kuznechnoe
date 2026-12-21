@@ -1,58 +1,72 @@
 // Local reconstruction in metres. U crosses the main dividing wall and V follows it.
-// Relative spacings are inferred from horizontal concrete caps with an
-// assumed eye height of 1.77 m. The outer bays hidden by trees are estimates.
+// The original projection underestimates the scale. Keep the camera anchor
+// and orientation, enlarging the bays by ~30% with player-wide concrete runs.
 const c = Math.cos((-61 * Math.PI) / 180),
   s = Math.sin((-61 * Math.PI) / 180)
 export const ruinsPoint = (u, v) => [1096 + c * u - s * v, 211 + s * u + c * v]
 export const ruinsLocal = (x, z) => [c * (x - 1096) + s * (z - 211), c * (z - 211) - s * (x - 1096)]
-export const ruinsZone = (x, z) => x > 1067 && x < 1125 && z > 184 && z < 239
-const upright = (u, v, end, w = 0.38) => [u, v, u, end, w]
-const across = (v, u, end, w = 0.38) => [u, v, end, v, w]
+const extent = 35
+export const ruinsZone = (x, z) => Math.abs(x - 1096) < extent && Math.abs(z - 211) < extent
+export const pit = { left: -20.5, right: 19.1, halfDepth: 14.25 }
+export const pitEdge = (u, v) => Math.max(pit.left - u, u - pit.right, Math.abs(v) - pit.halfDepth)
+const blockWidth = 1.16
+export const wallTop = 28.04
+const half = blockWidth / 2
+const upright = (u, v, end) => [u, v, u, end, blockWidth]
+const across = (v, u, end) => [u, v, end, v, blockWidth]
+// Run the longitudinal walls through each junction. Terminate transverse
+// blocks at their faces so there are no overlapping tops or clipped corners.
 export const courses = [
-  upright(0, -10.65, -4.32),
-  upright(0, -2.67, 2.49),
-  upright(0, 4.38, 10.55),
-  across(0, -9.83, 0, 0.145),
-  across(0, 0, 4.1, 0.25),
-  across(0, 4.1, 9.14, 0.6),
-  upright(-4.28, -8.28, -5.22),
-  upright(-4.28, -3.88, 3.07),
-  upright(-4.28, 4.39, 10.55),
-  across(-8.28, -9.85, 0, 0.45),
-  across(-10.47, 0, 7.67, 0.45),
-  across(10.46, -9.85, 4.17, 0.46),
-  upright(4.13, -10.47, -4.53),
-  upright(4.13, -2.84, 0.31),
-  upright(4.13, 1.84, 10.46),
-  across(2.18, 1.06, 4.13, 0.35),
-  across(6.31, 1.79, 4.13, 0.4),
-  across(-1.86, 5.18, 9.28, 0.32),
-  across(3.18, 4.13, 9.28, 0.32),
-  upright(9.28, -10.47, -5.53),
-  upright(9.28, -4.15, 0.28),
-  upright(9.28, 1.91, 10.43),
-  upright(-9.85, -8.28, -5.56),
-  upright(-9.85, -4.06, 10.46),
-  across(-9.19, -15.25, -9.85),
-  across(-9.18, 9.28, 14.14),
-  across(9.13, 9.28, 14.14),
-  upright(-15.24, -9.19, -5.7),
-  upright(-15.24, -4, 1.8),
-  across(1.8, -15.24, -9.85),
-  upright(14.14, -9.18, -2.3),
-  upright(14.14, -0.55, 9.13),
-  across(-2.3, 9.28, 14.14),
-  across(4.33, 9.28, 12.36),
+  upright(0, -13.6 - half, -5.62),
+  upright(0, -3.47, 3.24),
+  upright(0, 5.69, 13.6 + half),
+  across(0, -12.8 + half, -5.56 - half),
+  across(0, -5.56 + half, -half),
+  across(0, half, 5.37 - half),
+  across(0, 5.37 + half, 12.06 - half),
+  upright(-5.56, -10.76 + half, -6.79),
+  upright(-5.56, -5.04, 3.99),
+  upright(-5.56, 5.71, 13.6 - half),
+  across(-10.76, -12.8 + half, -half),
+  across(-13.6, half, 9.97),
+  across(13.6, -12.8 + half, -half),
+  across(13.6, half, 5.37 - half),
+  upright(5.37, -13.6 + half, -5.89),
+  upright(5.37, -3.69, half),
+  upright(5.37, 2.83 - half, 13.6 + half),
+  across(2.83, 1.38, 5.37 - half),
+  across(8.2, 2.33, 5.37 - half),
+  across(-2.42, 6.73, 12.06 - half),
+  across(4.13, 5.37 + half, 12.06 - half),
+  upright(12.06, -11.94 - half, -7.19),
+  upright(12.06, -5.4, 0.36),
+  upright(12.06, 2.48, 13.56),
+  upright(-12.8, -11.94 - half, -7.23),
+  upright(-12.8, -5.28, 13.6 + half),
+  across(-11.94, -19.81 + half, -12.8 - half),
+  across(-11.94, 12.06 + half, 18.38 - half),
+  across(11.87, 12.06 + half, 18.38 - half),
+  upright(-19.81, -11.94 - half, -7.41),
+  upright(-19.81, -5.2, 2.34 + half),
+  across(2.34, -19.81 + half, -12.8 - half),
+  upright(18.38, -11.94 - half, -2.99 + half),
+  upright(18.38, -0.71, 11.87 + half),
+  across(-2.99, 12.06 + half, 18.38 - half),
+  across(5.63, 12.06 + half, 16.07),
 ]
 export const footprint = courses.map(([u, v, a, b, w]) => [[ruinsPoint(u, v), ruinsPoint(a, b)], w])
-export const wallTop = 27.24
+export const pitOutline = [
+  ruinsPoint(pit.left, -pit.halfDepth), ruinsPoint(pit.right, -pit.halfDepth),
+  ruinsPoint(pit.right, pit.halfDepth), ruinsPoint(pit.left, pit.halfDepth),
+]
 export function wallDistance(u, v) {
   let d = Infinity
   for (const [x, z, a, b, w] of courses) {
-    const e = Math.max(x - u, u - a, 0),
-      f = Math.max(z - v, v - b, 0)
-    if (e > d + 0.31 || f > d + 0.31) continue
-    d = Math.min(d, Math.sqrt(e * e + f * f) - w / 2)
+    // Square ends leave the entire opening clear for walking.
+    const dx = Math.max(x - u, u - a) - (x === a ? w / 2 : 0)
+    const dz = Math.max(z - v, v - b) - (z === b ? w / 2 : 0)
+    if (dx >= d || dz >= d) continue
+    d = dx > 0 && dz > 0 ? Math.min(d, Math.sqrt(dx * dx + dz * dz)) : Math.max(dx, dz)
   }
   return d
 }
@@ -65,27 +79,28 @@ const smooth = (low, high, a) => {
 export function cutExcavation(raw) {
   const n = Math.sqrt(raw.length),
     step = 5600 / (n - 1)
-  for (let j = Math.ceil((184 + 2800) / step); j * step < 3039; j++)
-    for (let i = Math.ceil((1067 + 2800) / step); i * step < 3925; i++) {
+  for (let j = Math.ceil((211 - extent + 2800) / step); j * step < 211 + extent + 2800; j++)
+    for (let i = Math.ceil((1096 - extent + 2800) / step); i * step < 1096 + extent + 2800; i++) {
       const [u, v] = ruinsLocal(i * step - 2800, j * step - 2800)
-      if (Math.abs(u) < 19.6 && Math.abs(v) < 14.9) raw[j * n + i] = Math.min(raw[j * n + i], 2618)
+      const edge = pitEdge(u, v)
+      if (edge < 4 && (edge < 2 || trackMargin(...ruinsPoint(u, v)) > 0))
+        raw[j * n + i] = Math.min(raw[j * n + i], 2618)
     }
 }
 export function excavation(u, v, H) {
-  const edge = Math.max(Math.abs(u + 0.5) - 15.1, Math.abs(v) - 10.58)
+  const edge = pitEdge(u, v)
   const noise =
     Math.sin(2.84 * u + v) * 0.009 + Math.sin(3.77 * v - 1.4 * u) * 0.008 + Math.cos(u + v * 0.65) * 0.014
   const floor = 26.453 + noise + 0.004 * u + 0.0016 * v
-  const lip = Math.max(
-    Math.abs(v) - 10.44 + 0.32 * Math.sin(u * 0.89),
-    Math.abs(u + 0.5) - 15.35 + 0.19 * Math.cos(v),
-  )
-  const bank = smooth(-0.36, 2.79, lip)
-  const cut = v < 0 ? smooth(0, 3.46, Math.abs(u - 8.44)) : smooth(0, 3.34, Math.abs(u + 2.55))
+  const lip = edge + 0.22 * Math.sin(u * 0.89) + 0.14 * Math.cos(v)
+  const bank = smooth(-0.3, 2.79, lip)
+  const cut = v < 0 ? smooth(0, 3.46, Math.abs(u - 10.74)) : smooth(0, 3.34, Math.abs(u + 3.32))
   const rim = 0.44 + cut * (0.82 + 0.18 * Math.cos(u * 1.26 + v * 0.3)) + 0.07 * Math.sin(u * 0.69 - v * 1.02)
-  const approach = v < -10 ? 1 - smooth(-0.16, 1.46, trackMargin(...ruinsPoint(u, v))) : 0
-  const surface = floor + bank * (rim * (1 - 0.61 * approach) + 0.066 * Math.sin(u * 2.51 + v * 0.47))
-  const blend = smooth(3.3, 6.33, edge)
+  const surface = floor + bank * (rim + 0.066 * Math.sin(u * 2.51 + v * 0.47))
+  // The spur and the trails follow the coarse terrain. Taper the wider
+  // bank back down to that surface before it can cover their gravel.
+  const approach = edge > 0 ? 1 - smooth(0.34, 1.95, trackMargin(...ruinsPoint(u, v))) : 0
+  const blend = Math.max(smooth(3.3, 6.33, edge), smooth(0, 1.7, edge) * approach)
   return Math.max(H - 0.09, surface + (H - 0.106 - surface) * blend)
 }
 
@@ -118,16 +133,16 @@ export const trail = [
   [1111.37, 173.55],
   [1106.52, 177.35],
   [1097.3, 183.8],
-  [1093.8, 186.37],
-  [1091.53, 191.62],
-  ruinsPoint(8.44, -14.76),
+  ruinsPoint(21.1, -16.45),
+  ruinsPoint(16, -17.15),
+  ruinsPoint(10.74, -18.32),
 ]
 export const branch = [
   spur[1],
   [1077.72, 181.6],
   [1077.91, 188.12],
   [1080.31, 193.61],
-  ruinsPoint(3.7, -15.52),
+  ruinsPoint(5.3, -19.24),
   trail.at(-1),
 ]
 export const forestTracks = [

@@ -74,6 +74,10 @@ import {
 } from '../src/stationPlan.js'
 import {
   cutExcavation,
+  courses,
+  excavation,
+  forestTracks,
+  wallDistance,
   ruinsFloor,
   ruinsPoint,
   ruinsLocal,
@@ -2795,6 +2799,38 @@ test('Solnishko cover runs between both flats under the stairs, embedded in the 
     }
 })
 
+test('the enlarged foundation walls support a full player width above the gravel', () => {
+  const heights = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
+  cutExcavation(heights)
+  const base = sampler(heights)
+  const xs = courses.flatMap(([u, , a]) => [u, a])
+  const zs = courses.flatMap(([, v, , b]) => [v, b])
+  assert.ok(Math.max(...xs) - Math.min(...xs) > 37 && Math.max(...zs) - Math.min(...zs) > 27)
+  for (const [u, v, a, b, width] of courses) {
+    assert.ok(width >= 1 && a - u + b - v >= 1)
+    for (const t of [0.1, 0.5, 0.9]) {
+      const x = u + (a - u) * t, z = v + (b - v) * t
+      const ground = excavation(x, z, base(...ruinsPoint(x, z)))
+      assert.ok(wallTop - ground > 1.4 && wallTop - ground < 1.8, `exposed height at ${x},${z}`)
+      for (const side of [-0.42, 0.42]) {
+        const p = ruinsPoint(x + (a === u ? side : 0), z + (b === v ? side : 0))
+        assert.ok(Math.abs(ruinsFloor(...p, base(...p)) - wallTop) < 0.04)
+      }
+    }
+  }
+  for (const [x, z] of [[0, -4.54], [0, 4.46], [5.37, -4.78], [-5.56, 4.85], [10.74, -13.6]])
+    assert.ok(wallDistance(x, z) > 0.65, 'wide passage between square block ends')
+  for (const [line] of forestTracks) {
+    for (let i = 1; i < line.length; i++) {
+      const [x, z] = line[i - 1], [a, b] = line[i]
+      for (let j = 0; j <= 20; j++) {
+        const p = [x + (a - x) * j / 20, z + (b - z) * j / 20]
+        assert.equal(ruinsFloor(...p, base(...p)), base(...p), 'bank leaves the approach track clear')
+      }
+    }
+  }
+})
+
 test('forest trail, excavation, doorway, jumping and landing', () => {
   const heights = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
   cutExcavation(heights)
@@ -2813,7 +2849,7 @@ test('forest trail, excavation, doorway, jumping and landing', () => {
   }
   for (const [a, b] of [
     [0, -1],
-    [4.13, -1],
+    [5.37, -1],
     [0, 6],
     [-2, 0],
   ]) {
@@ -2826,25 +2862,32 @@ test('forest trail, excavation, doorway, jumping and landing', () => {
   player.jump()
   let last = floor(s.x, s.z),
     onWall = false
-  for (let frame = 0; frame < 115; frame++) {
+  // Climb onto the wider cap, cross it and finish the longer drop.
+  for (let frame = 0; frame < 144; frame++) {
     player.step(1 / 120, 1, 0, false)
     const ground = floor(s.x, s.z),
       feet = ground + s.jump
     assert.ok(Math.abs(feet - last) < 0.08, 'jump height should be continuous across walls')
-    if (ground > 27.21) onWall = true
+    if (Math.abs(ground - wallTop) < 0.04 && !s.jump) onWall = true
     last = feet
   }
-  assert.ok(onWall && local()[0] > 0.46 && s.jump === 0, 'clear and land')
+  assert.ok(onWall && local()[0] > 1.6 && s.jump === 0, 'clear and land')
   ;[s.x, s.z] = ruinsPoint(0, 1.3)
   player.reset()
-  player.step(0.18, 1, 0, false)
-  assert.ok(s.jump > 0.41 && floor(s.x, s.z) < 26.6, 'fall from the top rather than snapping')
+  player.step(0.25, 1, 0, false)
+  assert.ok(s.jump > 1.35 && floor(s.x, s.z) < 26.6, 'fall from the top rather than snapping')
   player.step(0.53, 0, 0, false)
   assert.equal(s.jump, 0)
-  ;[s.x, s.z] = ruinsPoint(-1.4, -3.34)
+  ;[s.x, s.z] = ruinsPoint(-1.4, -4.54)
   player.reset()
   player.step(0.71, 1, 0, false)
   assert.ok(local()[0] > 0.9 && s.jump === 0, 'opening allows level walking')
+  ;[s.x, s.z] = ruinsPoint(0, -3.34)
+  s.yaw = 61 * Math.PI / 180 + Math.PI / 2
+  player.reset()
+  player.jump()
+  player.step(0.88, 1, 0, false)
+  assert.ok(local()[1] < -5.62 && s.jump === 0 && floor(s.x, s.z) > wallTop - 0.04, 'jump across the opening')
 })
 
 test('the granite above Gagarina, tree collisions and the rear strip below Yubileynaya 4', () => {

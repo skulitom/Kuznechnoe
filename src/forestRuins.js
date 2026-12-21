@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { trackMargin, courses, excavation, ruinsPoint, wallDistance, wallTop } from './forestPlan.js'
+import { trackMargin, courses, excavation, pit, pitEdge, ruinsPoint, wallDistance, wallTop } from './forestPlan.js'
 
 // All surfaces use tiled CC0 materials. Vertex channels store distance
 // from a wall, plant cover and the uncovered gravel/sandy soil mixture.
@@ -32,14 +32,14 @@ function material(assets, season, slab) {
     float fine=stone(p*3.9);
     #if SLAB
       float top=vColor.r;
-      float height=vColor.g;
+      float height=vColor.g/1.59;
       float course=vColor.b;
       float sand=grey(texture2D(wall,p*.314).rgb);
       float rain=stone(p*vec2(.184,.036));
       float drip=stone(p*vec2(.494,.061));
       float green=texture2D(moss,p*vec2(.62,.24)).g;
       float spots=clamp(.38+grit*.85+pit*.66+fine*.47,.4,1.42);
-      float seam=1.-smoothstep(.002,.012,abs(height-.64+.019*grit));
+      float seam=1.-smoothstep(.003,.014,abs(vColor.g-.87+.019*grit));
       float dark=1.-smoothstep(.05,.54,.52*height+1.15*rain+.73*drip-2.14*green+.29);
       float dirt=smoothstep(.26,.55,rain*.44+drip*.35+stain*.58);
       float pink=smoothstep(.49,.62,green*.63+grit*.74+rain*.45-.18*height);
@@ -62,7 +62,7 @@ function material(assets, season, slab) {
       vec3 dirt=texture2D(soil,p*.34).rgb;
       vec3 rock=vec3(.51,.472,.431)*clamp(.12+grit*.67+pit*1.45+fine*.82+rough*.23,.09,1.76);
       rock*=clamp(.33+2.32*stone(p*.613)+.7*(bloom-.28),.28,1.44);
-      float scorch=length((p-vec2(-2.15,-6.17))*vec2(1.03,1.43));
+      float scorch=length((p-vec2(-2.8,-8.02))*vec2(1.03,1.43));
       rock*=.21+.79*smoothstep(.36,1.44,scorch+(pit-.29)*2.85);
       rock*=1.-.81*(1.-smoothstep(.202,.31,pit*.63+fine*.37));
       float colony=smoothstep(.57,1.09,mossy+pit*.46+stain*.32-rough*.27);
@@ -84,6 +84,9 @@ function material(assets, season, slab) {
 }
 
 function scatter(u, v, d) {
+  // Preserve the relative positions of the moss patches across the expanded bays.
+  u /= 1.3
+  v /= 1.3
   const local = (x, z, w, r) => Math.exp(-(((u - x) / w) ** 2 + ((v - z) / r) ** 2))
   const g =
     0.076 +
@@ -110,7 +113,7 @@ export function forestRuins(scene, H, season, assets, plants, rand) {
     mesh.receiveShadow = true
     scene.add(mesh)
   }
-  const ground = new T.PlaneGeometry(44, 36, 198, 162).rotateX(-Math.PI / 2)
+  const ground = new T.PlaneGeometry(56, 44, 224, 176).rotateX(-Math.PI / 2)
   const { position, uv } = ground.attributes,
     channels = []
   for (let i = 0; i < position.count; i++) {
@@ -120,12 +123,11 @@ export function forestRuins(scene, H, season, assets, plants, rand) {
     position.setXYZ(i, x, floor(u, v), z)
     uv.setXY(i, u, v)
     const d = wallDistance(u, v)
-    const edge = Math.max(Math.abs(v) - 10.59, Math.abs(u + 0.5) - 15.06)
-    const bank = T.MathUtils.smoothstep(edge, -0.66, 0.95)
-    const wear = v < -10 ? 1 - T.MathUtils.smoothstep(trackMargin(x, z), -0.28, 0.58) : 0
+    const bank = T.MathUtils.smoothstep(pitEdge(u, v), -0.66, 0.95)
+    const wear = bank ? 1 - T.MathUtils.smoothstep(trackMargin(x, z), -0.28, 0.58) : 0
     const cover =
       scatter(u, v, d) * (1 - bank) +
-      bank * (0.26 + 0.13 * Math.sin(u * 1.43 + v) + 0.47 * Number(Math.abs(u) > 10 || Math.abs(v) > 14.9))
+      bank * (0.26 + 0.13 * Math.sin(u * 1.43 + v) + 0.47 * Number(Math.abs(u) > 13 || Math.abs(v) > 19))
     channels.push(Math.min(1, Math.max(0, d)), cover * (1 - wear), bank * (1 - 0.57 * wear))
   }
   ground.setAttribute('color', new T.Float32BufferAttribute(channels, 3))
@@ -135,20 +137,25 @@ export function forestRuins(scene, H, season, assets, plants, rand) {
   const parts = []
   for (const [i, [u, v, a, b, w]] of courses.entries()) {
     const length = a - u + b - v,
-      sections = Math.ceil(length / (2.24 + rand() * 0.83))
+      sections = Math.max(1, Math.min(Math.floor(length / 1.5), Math.ceil(length / (2.54 + rand() * 0.62))))
     const angle = Math.atan2(b - v, a - u) - (61 * Math.PI) / 180
     const start = ruinsPoint(u, v)
     const at = (d) => [start[0] + Math.cos(angle) * d, start[1] + Math.sin(angle) * d]
-    let left = -0.048
+    // Two courses with offset joints, buried below the lowest gravel.
+    // Keep the cap and upper block together, including their chipped ends.
+    let left = 0, lowerLeft = 0
     for (let j = 0; j < sections; j++) {
-      const right = j + 1 === sections ? length + 0.048 : ((j + 1) * length) / sections + rand() * 0.23 - 0.11
-      const y = wallTop - 0.024 * rand() - 0.006 * (i % 2)
-      const [x, z] = at((right + left) * 0.5)
-      for (const cap of [false, true]) {
-        const L = right - left - (cap ? 0.017 : 0.004),
-          width = w + (cap ? 0.052 : 0),
-          height = cap ? 0.146 : 1.34
-        const chunk = new T.BoxGeometry(L, height, width, Math.ceil(L * 6), cap ? 1 : 4, 3)
+      const right = j + 1 === sections ? length : ((j + 1) * length) / sections + rand() * 0.18 - 0.09
+      const lowerRight = j + 1 === sections ? length : right + Math.min(0.74, length / sections - 1.32)
+      const y = wallTop - 0.014 * rand() - 0.004 * (i % 2)
+      for (const [cap, offset, height, from, to] of [
+        [true, 0, 0.15, left, right],
+        [false, 0.13, 0.74, left, right],
+        [false, 0.86, 1.08, lowerLeft, lowerRight],
+      ]) {
+        const [x, z] = at((from + to) / 2)
+        const L = to - from - (cap ? 0.014 : 0.005)
+        const chunk = new T.BoxGeometry(L, height, cap ? w : w - 0.035, Math.ceil(L * 5), cap ? 1 : 3, 4)
         const { position, uv, normal } = chunk.attributes,
           colours = []
         const variant = 0.35 + 0.65 * rand(),
@@ -161,11 +168,11 @@ export function forestRuins(scene, H, season, assets, plants, rand) {
           const chip = Math.sin(271 * p + 316 * h + 193 * r) * 0.5 + 0.5
           if (end) p -= Math.sign(p) * chip ** 4 * (cap ? 0.041 : 0.018)
           if (cap) {
-            r *= 1 - 0.14 * chip ** 3
+            r -= Math.sign(r) * 0.048 * chip ** 3
             h -= chip ** 3 * (end ? 0.058 : 0.026)
           } else if (h > 0) h += 0.014 * chip
           const top = normal.getY(k) > 0.5
-          const depth = (cap ? 0.073 : 0.799) - h
+          const depth = offset + height / 2 - h
           position.setXYZ(k, p, -depth, r)
           uv.setXY(k, phase + (Math.abs(normal.getX(k)) > 0.9 ? r : p), top ? r + phase : depth)
           colours.push(Number(top), depth, variant)
@@ -175,13 +182,14 @@ export function forestRuins(scene, H, season, assets, plants, rand) {
         parts.push(chunk)
       }
       left = right
+      lowerLeft = lowerRight
     }
   }
   add(mergeGeometries(parts), material(assets, season, true))
   debris(scene, season, rand, floor)
   for (let i = 0; i < 4700; i++) {
-    const u = rand() * 31 - 16,
-      v = rand() * 21 - 10.5,
+    const u = pit.left + rand() * (pit.right - pit.left),
+      v = (rand() * 2 - 1) * pit.halfDepth,
       d = wallDistance(u, v)
     if (d < 0.07 || scatter(u, v, d) < 0.53 + rand() * 0.28) continue
     const [x, z] = ruinsPoint(u, v)
@@ -214,18 +222,18 @@ function debris(scene, season, rand, floor) {
   }
   const tints = [0x514440, 0x776658, 0xded6ce, 0x514e45, 0xece4d6, 0xccc8c0, 0x423b3a]
   for (let i = 0; i < 2650; i++) {
-    const u = 24 * rand() - 12,
-      v = rand() * 20 - 10
+    const u = 38 * rand() - 19.7,
+      v = rand() * 27 - 13.5
     chip(u, v, tints[Math.floor(rand() * 7)], 0.014 + 0.049 * rand() ** 4, 0.007)
   }
   for (const [u, v, size, c] of [
-    [-2.12, -6.17, 1, 0x393638],
-    [-1.1, -1.91, 0.52, 0x406b50],
-    [1.1, -4.29, 0.76, 0x504033],
-    [-5.5, 4, 0.51, 0x716150],
-    [0.9, 2, 0.56, 0xd5d1ba],
-    [4.15, -2.71, 0.43, 0xc0b9b2],
-    [-4.21, 3.98, 0.41, 0xd6cdbf],
+    [-2.8, -8.02, 1, 0x393638],
+    [-1.43, -2.48, 0.52, 0x406b50],
+    [1.43, -5.58, 0.76, 0x504033],
+    [-7.15, 5.2, 0.51, 0x716150],
+    [1.17, 2.12, 0.56, 0xd5d1ba],
+    [5.39, -4.08, 0.43, 0xc0b9b2],
+    [-5.47, 5.17, 0.41, 0xd6cdbf],
   ]) {
     for (let i = 0; i < 65; i++) {
       const a = rand() * Math.PI * 2,
@@ -272,13 +280,13 @@ function debris(scene, season, rand, floor) {
   }
   scene.add(rock)
   for (const [u, v, angle] of [
-    [4.13, -0.61, 0],
-    [4.13, -2.24, 0],
-    [-4.28, 0.71, 0],
-    [-4.28, -1.48, 0],
-    [6.3, 0, 1.57],
-    [-2.56, -8.28, 1.57],
-    [0, -7.88, 0],
+    [5.37, -0.79, 0],
+    [5.37, -2.91, 0],
+    [-5.56, 0.92, 0],
+    [-5.56, -1.92, 0],
+    [8.19, 0, 1.57],
+    [-3.33, -10.76, 1.57],
+    [0, -10.24, 0],
   ]) {
     const loop = new T.TorusGeometry(0.058, 0.009, 5, 9, Math.PI)
     loop.rotateY((61 * Math.PI) / 180 + angle + Math.PI / 2).translate(...at(u, v, wallTop - 0.023).toArray())
@@ -286,8 +294,8 @@ function debris(scene, season, rand, floor) {
   }
   scene.add(new T.Mesh(mergeGeometries(stems), new T.MeshLambertMaterial({ color: 0x48352a })))
   for (const [u, v, turn] of [
-    [0, -1.63, 0],
-    [6.93, 0, 1.57],
+    [0, -2.12, 0],
+    [9.01, 0, 1.57],
   ]) {
     // Fragmented brush marks on the caps.
     for (let j = 0; j < 4; j++)

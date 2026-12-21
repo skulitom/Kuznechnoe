@@ -429,12 +429,12 @@ export const places = [
     id: 'ruins',
     shortRu: 'Недострой',
     aboutRu:
-      'Пройдите по узкой бетонной стене или спуститесь на гравий. Через дальний проём справа можно подняться на склон. Фундамент показан в прежнем виде. Тропа к «Солнышку» нанесена приблизительно.',
+      'Пройдите по широким бетонным блокам или спуститесь на гравий. Через дальний проём справа можно подняться на склон. Фундамент показан в прежнем виде. Тропа к «Солнышку» нанесена приблизительно.',
     name: 'Forest ruins',
     ru: 'Недостроенный фундамент',
     label: 'Forest ruins',
     icon: Waypoints,
-    pose: [1096, 211, -0.54, 1.15, 27, 1.52],
+    pose: [1096, 211, -0.54, 1.15, 35, 1.52],
     walk: [1096, 211],
     heading: 295,
     tilt: 0.239,
@@ -442,7 +442,7 @@ export const places = [
     photos: ['ruins'],
     render: true,
     about:
-      'Balance on the narrow concrete walls or drop down to the gravel. The opening on the far right leads up the bank. The walls show an earlier state of the site. The dashed path to the shop is approximate.',
+      'Walk along the broad concrete blocks or drop down to the gravel. The opening on the far right leads up the bank. The walls show an earlier state of the site. The dashed path to the shop is approximate.',
   },
   {
     id: 'hill',
