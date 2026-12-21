@@ -18,6 +18,9 @@
   gap: 6px;
   margin: 0 12px 0 7px;
 }
+#walkFriend.boost > span {
+  color: var(--sun);
+}
 #walkFriend .walkerBadge {
   margin-left: 3px;
   color: #eba331;
@@ -64,12 +67,44 @@
 #wave:enabled:hover svg {
   color: inherit;
 }
+#duoCrouch {
+  display: none;
+}
 @media (pointer: coarse) {
+  #duoCrouch {
+    display: flex;
+    order: -1;
+    flex: 0 0 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #ffffff18;
+    touch-action: none;
+  }
+  #duoCrouch.held {
+    color: var(--ink);
+    background: var(--sun);
+  }
+  #walkFriend {
+    max-width: calc(100vw - 94px);
+  }
+  #walkFriend > span {
+    line-height: 1.2;
+    min-width: 0;
+  }
+  #walkFriend > span svg {
+    flex-shrink: 0;
+  }
   #wave {
     min-height: 44px;
   }
   #wave kbd {
     display: none;
+  }
+}
+/* Keep the longer jump cues clear of the centred walking instructions. */
+@media (min-width: 991px) and (max-width: 1500px) and (min-height: 601px) {
+  #app[data-mode='walk']:not(.locked):has(#walkFriend:not([hidden])) #status {
+    top: calc(max(25px, env(safe-area-inset-top)) + 136px);
   }
 }
 @media (max-width: 990px) {
@@ -88,7 +123,7 @@
     top: 174px;
   }
 }
-@media (max-width: 380px), (max-width: 710px) and (max-height: 600px) {
+@media (max-width: 500px), (max-width: 710px) and (max-height: 600px) {
   #wave span {
     position: absolute;
     width: 1px;

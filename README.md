@@ -56,11 +56,14 @@ The travel line is a visual reconstruction. It does not establish public access,
 2. Send the link privately and keep the original tab open. Your friend opens it and selects **Join walk**. The game looks for a clear spot near your current position.
 3. You start with the host’s season, weather and time of day. Either of you can change these for both players from the season menu. Your maps, cameras and language stay independent. The guest wears amber and the host wears blue. The orange arrow marks your friend on the map. **Together → Meet friend** brings you back together.
 4. Press **V** in Walk or tap the hand to wave. The arrow beside it points toward your friend and shows how far away they are. **Wave back** appears for a few seconds when they wave, even if they’re off screen. You can also press **V** on a solo walk.
-5. **Leave** lets the guest disconnect and use the same invitation again. **End walk** or closing the host tab ends this invitation.
+5. For a shoulder jump, have one player hold **C** or the double down arrow beside the friend icon on a touchscreen. Jump onto them with **Space** and let go of forward as you land. Face away from your target. Press **Space** again as your friend releases **C** to backflip toward it. Closer timing gives more height and distance. Your friend sees the full flip while your own view stays level.
+6. **Leave** lets the guest disconnect and use the same invitation again. **End walk** or closing the host tab ends this invitation.
 
 Сначала у обоих действуют настройки того, кто пригласил друга. Время года, погоду и время суток может менять любой из вас в меню сезона. Карта, камера и язык интерфейса у каждого свои.
 
 На прогулке нажмите **V (М)** или коснитесь ладони, чтобы помахать другу. Стрелка показывает направление и расстояние до него. Когда друг машет, на несколько секунд появляется кнопка **Помахать в ответ**.
+
+Чтобы сделать сальто назад, один игрок зажимает **C (С)** или кнопку с двойной стрелкой вниз рядом со значком друга на сенсорном экране, а второй запрыгивает ему на плечи и отпускает клавишу движения. Встаньте спиной к месту приземления и нажмите **пробел**, когда друг отпускает **C**. Чем точнее вы совпадёте, тем выше и дальше полетите. Друг увидит сальто, а ваша камера останется ровной.
 
 If you are running locally, a localhost link only opens on the host computer. Run `npm run friends` to make a standalone `Kuznechnoe-Friends.html` from the public assets. Give your friend a copy once. In this edition choose **Together → Create invite → Copy code**. Your friend can paste the code or a complete web invite into **Together** in their own copy. Keep the private panorama edition to yourself.
 

@@ -354,6 +354,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   let vx = 0, vz = 0, vy = 0, stride = 0, stepOffset = 0
   let grace = 0, queued = 0, reach = -Infinity
   let shortHop = false
+  // Keep the rider's height in s.jump so headroom, roof edges, camera and
+  // network poses all use the same feet. Only a jump can catch shoulders.
+  let liftAge = -1, earlyJump = 0, takeoffYaw = 0
   let sampledX, sampledZ, sampledSeason
   // Start partway through a step so a short tap has a prompt first contact.
   const startPhase = 0.8
@@ -368,6 +371,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     stop()
     s.seat = s.seatMotion = null
     s.crouch = s.jump = vy = stride = 0
+    s.onShoulders = false
+    s.flip = earlyJump = 0
+    liftAge = -1
     s.swimming = s.wading = s.onIce = false
     s.waterLevel = null
     s.immersion = 0
@@ -403,14 +409,56 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     updateWater(surface(s.x, s.z))
     return true
   }
+  // A pose normally arrives every 80 ms. Allow the jump to arrive first
+  // or follow the lift, with the strongest push right as the legs extend.
+  const anticipation = 0.2
+  function boost(delay) {
+    const strength = 1 - ((delay - 0.04) / (delay < 0.04 ? 0.24 : 0.34)) ** 2
+    earlyJump = 0
+    if (strength < 0.001) return
+    vy += 4.2 * strength
+    const kick = 2.6 + 4.2 * strength
+    vx = Math.sin(takeoffYaw) * kick
+    vz = Math.cos(takeoffYaw) * kick
+    s.flip = 0.001
+  }
   function launch(feet) {
     vy = impulse
     shortHop = false
     reach = feet + maxReach
-    grace = queued = 0
+    grace = queued = earlyJump = 0
+    if (s.onShoulders) {
+      s.onShoulders = false
+      takeoffYaw = s.yaw
+      if (liftAge < 0) earlyJump = anticipation
+      else boost(liftAge)
+    }
+  }
+  function nearBase(friend, ground, radius) {
+    return friend && !friend.jumping && !friend.onShoulders && !friend.climbing &&
+      !friend.swimming && friend.depth < 0.03 && friend.seatYaw == null &&
+      Math.abs(friend.y - ground) <= stepHeight &&
+      Math.hypot(s.x - friend.x, s.z - friend.z) <= radius
+  }
+  function shoulders(friend, feet, ground, t) {
+    const riding = s.onShoulders
+    if (!nearBase(friend, ground, riding ? 0.68 : 0.56)) {
+      s.onShoulders = false
+      return
+    }
+    const low = friend.crouch >= 0.55
+    const top = friend.y + 1.5 - friend.crouch
+    if (!riding) {
+      if (!low || feet < top || ground + s.jump > top) return
+      // Absorb the approach speed so releasing forward won't slide us off.
+      vx = vz = 0
+      s.onShoulders = true
+    }
+    liftAge = low ? -1 : Math.max(0, liftAge + t)
+    s.jump = feet + clamp(top - feet, -6 * t, 6 * t) - ground
   }
   function seatAction(other) {
-    if (grip || vy || Number.isFinite(roofY)) return
+    if (grip || vy || s.onShoulders || Number.isFinite(roofY)) return
     if (hasStation && aboard(s.x, s.z)) return trainSeat(s, other)
     let rows = seats
     if (hasStation && inTicketOffice(s.x, s.z)) {
@@ -453,7 +501,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (s.seat) return toggleSeat()
     refreshWater()
     if (grip || s.swimming) return
-    if ((!s.jump && !vy) || grace > 0) launch(surface(s.x, s.z) + s.jump)
+    if (s.onShoulders || (!s.jump && !vy) || grace > 0) launch(surface(s.x, s.z) + s.jump)
     else if (vy <= 0) queued = 0.15
   }
   function canStand(ground) {
@@ -471,7 +519,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const p = shopCoords(s.x, s.z)
     return p && p[0] > 0 && p[0] < 3.25 && doorPlanes.some((d) => Math.abs(p[1] - d) < 0.39)
   }
-  function step(dt, right, back, run, onFootfall, crouch = false) {
+  function step(dt, right, back, run, onFootfall, crouch = false, friend) {
     let changed = refreshWater()
     if (s.seatMotion) {
       s.seatMotion.remaining -= dt / 0.42
@@ -500,7 +548,16 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const target = crouch && !s.swimming ? crouchDrop : 0
       const low = target > 0 || s.crouch > 0
       const stairs = hasStairs && !Number.isFinite(roofY) && inStairs(s.x, s.z)
-      const landSpeed = low ? 1.85 : stairs ? (run ? 3.8 : 2.35) : run ? 8 : 3.8
+      if (earlyJump) {
+        if (vy <= 0 || shortHop || !nearBase(friend, ground, 0.85)) earlyJump = 0
+        else if (friend.crouch < 0.55) boost(earlyJump - anticipation)
+        else earlyJump = Math.max(0, earlyJump - t)
+      }
+      if (s.flip) {
+        s.flip += t / 0.88
+        if (s.flip >= 1) s.flip = 0
+      }
+      const landSpeed = low || s.onShoulders ? 1.85 : stairs ? (run ? 3.8 : 2.35) : run ? 8 : 3.8
       const speed = landSpeed + ((run ? 2.95 : 1.85) - landSpeed) * s.immersion
       const targetX = axisX * speed, targetZ = axisZ * speed
       // Release under a low canopy keeps the player down until there is room.
@@ -511,7 +568,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const height = standingHeight - s.crouch
       const feet = ground + s.jump
       const peak = feet + Math.max(0, vy) ** 2 / (2 * gravity)
-      if (roof && !grip && !stairs && !(hasSun && inSunShop(s.x, s.z)) && Number.isFinite(reach) && !shortHop && vy <= 3 && vy >= -4.5) {
+      if (roof && !grip && !s.flip && !stairs && !(hasSun && inSunShop(s.x, s.z)) && Number.isFinite(reach) && !shortHop && vy <= 3 && vy >= -4.5) {
         const speed = Math.hypot(targetX, targetZ)
         const dx = speed ? targetX / speed : -sx, dz = speed ? targetZ / speed : -cx
         grip = findGrip(roof, s.x, s.z, dx, dz, feet, peak, (x, z, height) =>
@@ -519,6 +576,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         if (grip) {
           stop()
           vy = 0
+          s.flip = earlyJump = 0
           reach = roofY = -Infinity
         }
       }
@@ -537,8 +595,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         continue
       }
       const airborne = s.jump > 0 || vy > 0
-      const blend = 1 - Math.exp(-t * (airborne ? 14 : s.swimming ? 6 : 20))
-      const steer = shortHop && (!run || low) ? 0.5 : 1
+      // Preserve the backward impulse, with enough air control to steer.
+      const blend = 1 - Math.exp(-t * (s.flip ? 1.3 : airborne ? 14 : s.swimming ? 6 : 20))
+      const steer = s.flip ? 0.4 : shortHop && (!run || low) ? 0.5 : 1
       vx += (targetX * steer - vx) * blend
       vz += (targetZ * steer - vz) * blend
       if (Math.abs(vx) < 0.001) vx = 0
@@ -605,8 +664,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         vx = c * along - sn * across
         vz = sn * along + c * across
       } else {
-        if (vx && !move(s.x + vx * t, s.z, vx * targetX > 0)) vx = 0
-        if (vz && !move(s.x, s.z + vz * t, vz * targetZ > 0)) vz = 0
+        // Keep pressing against a ledge during the rise. move() still
+        // rejects every blocked step until the boots clear its edge.
+        const risingFlip = s.flip && vy > 0
+        if (vx && !move(s.x + vx * t, s.z, vx * targetX > 0) && !risingFlip) vx = 0
+        if (vz && !move(s.x, s.z + vz * t, vz * targetZ > 0) && !risingFlip) vz = 0
       }
 
       const drop = ground - next
@@ -627,8 +689,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
       ground = next
       roofY = nextRoof
+      if (s.onShoulders || (friend && vy < 0 && Number.isFinite(reach)))
+        shoulders(friend, feet, ground, t)
+      const beforeCeiling = s.jump
       // A canopy is walkable above and still leaves a passage underneath.
-      if (roof && s.jump && !Number.isFinite(roofY) && vy > 0) {
+      if (roof && s.jump && !Number.isFinite(roofY) && (vy > 0 || s.onShoulders)) {
         const ceiling = roof.height(s.x, s.z)
         if (ceiling > feet && ceiling < ground + s.jump + height) {
           s.jump = Math.max(0, ceiling - ground - height)
@@ -660,8 +725,18 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         s.jump = 0.25 + s.crouch
         vy = Math.min(vy, 0)
       }
+      if (s.jump < beforeCeiling) {
+        s.onShoulders = false
+        s.flip = earlyJump = 0
+      }
       updateWater(ground, t)
-      if (!s.jump) {
+      if (s.onShoulders) {
+        vy = grace = 0
+        reach = -Infinity
+        shortHop = false
+        if (queued) launch(ground + s.jump)
+      } else if (!s.jump) {
+        s.flip = earlyJump = 0
         // Blocked velocity components have already been zeroed by move().
         // Count only distance travelled on the ground, even with head bob off.
         const pace = Math.hypot(vx, vz)

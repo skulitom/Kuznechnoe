@@ -1652,6 +1652,13 @@ function navigate() {
     joy = [0, 0]
     stick.firstChild.style.transform = ''
   }
+  const crouch = el('duoCrouch')
+  crouch.onpointerdown = (e) => {
+    e.preventDefault()
+    crouch.setPointerCapture(e.pointerId)
+    keys.add('touchCrouch')
+  }
+  crouch.onlostpointercapture = () => keys.delete('touchCrouch')
   function jumpOrStand() {
     if (s.seat) interact()
     else player.jump()
@@ -1814,7 +1821,8 @@ function navigate() {
       if (stairDoor.advance(s, dt, reduced)) dirty = true
       const swimming = s.swimming
       const fast = keys.has('shift') || keys.has('swimFast')
-      if (player.step(dt, x, z, fast, footfall, ctrlHeld() || keys.has('c'))) dirty = true
+      const duck = ctrlHeld() || keys.has('c') || (keys.has('touchCrouch') && !!friends.other)
+      if (player.step(dt, x, z, fast, footfall, duck, friends.other)) dirty = true
       if (!bag.earned.has('train') && aboard(s.x, s.z) && !player.onRoof) bag.unlock('train')
       if (swimming !== s.swimming) {
         syncJump()
@@ -2012,6 +2020,8 @@ async function start() {
         ...(s.mode === 'walk'
           ? {
               jump: s.jump,
+              onShoulders: s.onShoulders,
+              flip: s.flip,
               crouching: s.crouch > 0,
               trainCar: aboard(x, z)?.number ?? null,
               stairwell: { inside: inStairs(x, z) && !player.onRoof, step: s.stairStep, door: s.stairSwing || 0, action: stairDoor.action(s) || null },

@@ -1,4 +1,4 @@
-import { UsersRound, Check, Copy, Footprints, UserRoundPlus, MapPin, LogOut, Hand, Navigation2 } from 'lucide'
+import { UsersRound, Check, Copy, Footprints, UserRoundPlus, MapPin, LogOut, Hand, Navigation2, ChevronsDown } from 'lucide'
 import { tr } from './language.js'
 import { invitation, inviteText, position, walkParty } from './walkParty.js'
 import { trailWalker } from './trailWalker.js'
@@ -29,11 +29,17 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       <path fill="currentColor" d="M6 12a10 10 0 0 1 20 0"/>
       <rect x="5" y="10" width="22" height="4" rx="2" fill="#24384a"/>
       <path d="M14 11h4v2h-4z" fill="#ffe6bd"/>
-    </svg><span>${icon(Navigation2, 16)}<b></b></span>
-    <button id="wave" aria-keyshortcuts="V">${icon(Hand, 19)}<span></span><kbd aria-hidden="true">V</kbd></button>`
+    </svg><span>${icon(Navigation2, 16)}<svg class="acrobat" hidden width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="15" cy="4" r="3"/>
+      <path d="M14 9Q6 8 6 15L13 20L17 13L21 15M14 9L12 14L18 16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg><b></b></span>
+    <button id="wave" aria-keyshortcuts="V">${icon(Hand, 19)}<span></span><kbd aria-hidden="true">V</kbd></button>
+    <button id="duoCrouch">${icon(ChevronsDown, 21)}</button>`
   const pointer = hud.querySelector('span svg')
+  const acrobat = hud.querySelector('.acrobat')
   const meters = hud.querySelector('b')
-  const button = hud.querySelector('button')
+  const button = hud.querySelector('#wave')
+  const crouch = hud.querySelector('#duoCrouch')
   const caption = button.querySelector('span')
   button.onclick = wave
   el('app').append(hud)
@@ -53,10 +59,22 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     const angle = Math.atan2(dx, -dz) + s.yaw
     const turn = 'rotate(' + Math.round(angle * 180 / Math.PI) + 'deg)'
     if (pointer.style.transform !== turn) pointer.style.transform = turn
-    const range = Math.round(Math.hypot(dx, dz, other.y - y)) + tr(' м', ' m')
-    if (meters.textContent !== range) {
-      meters.textContent = range
-      meters.setAttribute('aria-label', tr('До друга ', 'Distance to friend ') + range)
+    const distance = Math.hypot(dx, dz, other.y - y)
+    const cue = s.flip ? tr('Сальто назад!', 'Backflip!')
+      : s.onShoulders ? tr('Прыгай, когда друг встаёт', 'Jump as they stand')
+      : other.onShoulders && s.crouch >= 0.55 && distance < 2 ? tr('Встань для толчка', 'Stand to boost')
+      : other.crouch >= 0.55 && !other.onShoulders && !other.jumping && !other.swimming && !s.jump && distance < 3.5
+        ? tr('Прыгай на плечи', 'Jump onto shoulders') : ''
+    const label = cue || Math.round(distance) + tr(' м', ' m')
+    if (meters.textContent !== label) {
+      hud.classList.toggle('boost', !!cue)
+      meters.textContent = label
+      meters.setAttribute('aria-label', cue || tr('До друга ', 'Distance to friend ') + label)
+    }
+    if (s.flip && !reduced) acrobat.style.transform = 'rotate(' + (-360 * s.flip) + 'deg)'
+    if (pointer.hasAttribute('hidden') !== !!s.flip) {
+      pointer.toggleAttribute('hidden', !!s.flip)
+      acrobat.toggleAttribute('hidden', !s.flip)
     }
     const text = waving ? tr('Машу рукой', 'Waving…')
       : reply ? tr('Помахать в ответ', 'Wave back') : tr('Помахать', 'Wave')
@@ -64,6 +82,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     const disabled = !!(waving || busy())
     if (button.disabled !== disabled) button.disabled = disabled
     hud.classList.toggle('reply', reply > 0)
+    crouch.classList.toggle('held', s.crouch > 0.55)
     if (hud.hidden) {
       hud.classList.toggle('guest', !host)
       hud.hidden = false
@@ -188,6 +207,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     shared.id = 'sharedConditions'
     shared.innerHTML = icon(UsersRound, 16) + tr('Общие настройки для двоих', 'Shared with your friend')
     el('menu').prepend(shared)
+    crouch.title = crouch.ariaLabel = tr('Зажмите, чтобы присесть', 'Hold to crouch')
     pointer.parentElement.title = tr('Где друг', 'Direction and distance to your friend')
     updateButton()
   }
@@ -256,8 +276,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         near +
         '</b></div><p>' +
         tr(
-          'Оранжевая стрелка на карте отмечает друга. Нажмите V (М) или коснитесь ладони, чтобы помахать. Любой из вас может менять время года, погоду и время суток для двоих.',
-          'The orange arrow marks your friend on the map. Press V or tap the hand to wave. Either of you can change the season, weather and time of day for both.',
+          'Оранжевая стрелка на карте отмечает друга. Нажмите V (М) или коснитесь ладони, чтобы помахать. Любой из вас может менять время года, погоду и время суток для двоих. Запрыгните другу на плечи, пока он держит C или кнопку со стрелками вниз. Для сальто назад прыгните ещё раз, когда друг встаёт.',
+          'The orange arrow marks your friend on the map. Press V or tap the hand to wave. Either of you can change the season, weather and time of day for both. Jump onto a friend holding C or the down chevrons on touchscreens. For a backflip, jump again as they stand up.',
         ) +
         '</p>' +
         '<div class="pairActions">' +

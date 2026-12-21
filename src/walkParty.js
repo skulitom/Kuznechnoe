@@ -33,7 +33,9 @@ export function position(s, player) {
     depth: round(s.immersion),
     upper: !!s.sunUpper,
     roof: player.onRoof,
-    jumping: s.jump > 0.03,
+    jumping: !s.onShoulders && s.jump > 0.03,
+    ...(s.onShoulders && { onShoulders: true }),
+    ...(s.flip && s.jump > 0.03 && { flip: round(s.flip) }),
     swimming: !!s.swimming,
     climbing: player.climbing,
   }
@@ -56,6 +58,8 @@ export function readPosition(raw) {
     !inside(p.pitch, -1.6, 1.6) ||
     !inside(p.depth, 0, 1.001) ||
     !inside(p.crouch, 0, 0.68) ||
+    (p.onShoulders !== undefined && (p.onShoulders !== true || p.jumping || p.swimming || p.climbing || p.seatYaw != null)) ||
+    (p.flip !== undefined && (!inside(p.flip, 0, 1) || !p.jumping || p.swimming || p.climbing)) ||
     (p.seatYaw !== undefined && (!inside(p.seatYaw, -3.142, 3.142) || p.swimming || p.climbing || p.jumping)) ||
     !['upper', 'roof', 'jumping', 'swimming', 'climbing'].every((k) => typeof p[k] === 'boolean')
   )
@@ -64,6 +68,8 @@ export function readPosition(raw) {
   const pose = { x, y, z, yaw, pitch, crouch, depth, upper, roof, jumping, swimming, climbing }
   if (p.seatYaw !== undefined) pose.seatYaw = p.seatYaw
   if (p.snowball === true) pose.snowball = true
+  if (p.onShoulders) pose.onShoulders = true
+  if (p.flip) pose.flip = p.flip
   return pose
 }
 

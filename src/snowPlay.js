@@ -14,13 +14,13 @@ function trail(press) {
   return (pose) => {
     const prev = last
     last = pose
-    if (!pose || !prev || pose.jumping || pose.climbing || pose.roof || pose.seatYaw != null) {
+    if (!pose || !prev || pose.jumping || pose.onShoulders || pose.climbing || pose.roof || pose.seatYaw != null) {
       distance = 0
       return
     }
     const dx = pose.x - prev.x, dz = pose.z - prev.z
     const length = Math.hypot(dx, dz)
-    if (length > 1.8 || prev.seatYaw != null || prev.roof || prev.climbing) {
+    if (length > 1.8 || prev.seatYaw != null || prev.roof || prev.onShoulders || prev.climbing) {
       distance = 0
       return
     }

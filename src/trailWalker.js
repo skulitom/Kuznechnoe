@@ -136,6 +136,7 @@ export function trailWalker() {
     pace = 0,
     duck = 0,
     immersion = 0,
+    flip = 0,
     previous = null
   function update(p, dt, guest, camera, instant, wave) {
     if (!p) {
@@ -145,7 +146,7 @@ export function trailWalker() {
     }
     shell.color.setHex(jacketColor(guest))
     const seated = p.seatYaw != null
-    shadow.visible = !seated && !p.jumping && !p.climbing && p.depth < 0.03
+    shadow.visible = !seated && !p.onShoulders && !p.jumping && !p.climbing && p.depth < 0.03
     const pos = root.position
     const snap = !previous || Math.hypot(p.x - pos.x, p.z - pos.z, p.y - pos.y) > 7.5
     const blend = snap || instant ? 1 : 1 - Math.exp(-dt * 16)
@@ -167,12 +168,18 @@ export function trailWalker() {
     immersion += (p.depth - immersion) * blend
     duck += (p.crouch / 0.67 - duck) * blend
     head.rotation.x += (-p.pitch * 0.63 - duck * 0.36 - head.rotation.x) * blend
-    const walk = Math.sin(phase) * pace
+    // Rotate about the hips in the walker's local frame. Positive X
+    // takes the head towards +Z (backwards). Ease through the last packet.
+    if (!p.jumping) flip = 0
+    else flip += ((p.flip ?? (flip ? 1 : 0)) - flip) * blend
+    const tuck = Math.sin(Math.PI * flip) ** 2
+    hips.rotation.x = Math.PI * (1 - Math.cos(Math.PI * flip))
+    const walk = Math.sin(phase) * pace * (1 - tuck)
     const bend = duck * 1.105
     hips.position.y = 0.929 - 0.46 * duck - 0.945 * immersion + 0.026 * Math.abs(walk)
     chest.position.y = -0.109 * duck
     chest.position.z = seated ? -0.024 : 0
-    chest.rotation.x = -0.54 * duck - 0.065 * pace
+    chest.rotation.x = -0.54 * duck - 0.065 * pace - 0.49 * tuck
     if (seated) {
       hips.position.y = 0.1
       chest.rotation.x = -0.14
@@ -184,11 +191,12 @@ export function trailWalker() {
     }
     for (const { side, arm, fore, fist, leg, shin, foot } of limbs) {
       const swing = side * walk
-      leg.rotation.x = bend + swing * 0.62 + (p.jumping ? 0.32 : 0)
-      shin.rotation.x = -bend * 2 - Math.max(0, -swing) * 0.54 - (p.jumping ? 0.65 : 0)
+      leg.rotation.z = p.onShoulders ? side * 0.16 : 0
+      leg.rotation.x = bend + swing * 0.62 + (p.jumping ? 0.32 : 0) + 1.62 * tuck
+      shin.rotation.x = -bend * 2 - Math.max(0, -swing) * 0.54 - (p.jumping ? 0.65 : 0) - 1.53 * tuck
       foot.rotation.x = -leg.rotation.x - shin.rotation.x
-      arm.rotation.x = -swing * 0.57 + duck * 0.98
-      fore.rotation.x = 0.24 + pace * 0.48 + duck * 0.48
+      arm.rotation.x = -swing * 0.57 + duck * 0.98 + 0.81 * tuck
+      fore.rotation.x = 0.24 + pace * 0.48 + duck * 0.48 + 0.82 * tuck
       arm.rotation.z = side * 0.093
       if (p.swimming) {
         leg.rotation.x = -1.26 + swing * 0.27
@@ -226,7 +234,10 @@ export function trailWalker() {
       }
     }
     previous = p
-    root.visible = !camera || Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > 0.55
+    // Don't draw the rider's boots through the supporting player's eyes.
+    root.visible = !camera || (p.onShoulders
+      ? Math.hypot(camera.x - pos.x, camera.z - pos.z) > 0.75
+      : Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > 0.55)
   }
   return { root, update }
 }

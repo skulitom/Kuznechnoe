@@ -63,6 +63,145 @@ test('movement updates contain only validated pose fields', () => {
     assert.ok(!readPosition(bad))
   }
 })
+
+const base = { ...position({ ...pose, jump: 0, crouch: 0.67 }, player), x: 0, y: 0, z: 0 }
+function partners(roof, yaw = 0, buildings = []) {
+  const state = { x: 0, z: 0, yaw, pitch: 0 }
+  const walker1 = walker({ lakes: [], buildings }, state, true, () => 0, undefined, [], roof)
+  const step = (seconds, friend, forward = 0) =>
+    walker1.step(seconds, 0, forward, false, undefined, false, friend)
+  const send = () => readPosition(JSON.stringify(position(state, walker1)))
+  const mount = () => {
+    walker1.jump()
+    step(0.7, base)
+    assert.ok(state.onShoulders)
+    assert.ok(Math.abs(state.jump - 0.83) < 1e-6)
+  }
+  return { state, w: walker1, step, send, mount }
+}
+
+test('a real jump can land on a crouched partner approached from the normal join distance', () => {
+  const { state, w, step, send } = partners()
+  state.z = 2.65
+  w.jump()
+  step(0.7, base, -1)
+  step(0.4, base)
+  const pose = send()
+  assert.ok(pose.onShoulders && !pose.jumping && !pose.roof)
+  assert.equal(pose.y, 0.83)
+  assert.ok(!w.seatAction())
+  step(0.35, { ...base, crouch: 0 })
+  assert.ok(state.onShoulders)
+  assert.equal(send().y, 1.5)
+  step(0.5, base)
+  assert.equal(send().y, 0.83)
+  step(1.3, base, -1)
+  assert.ok(!state.onShoulders && !state.jump)
+})
+
+test('walking over a partner or jumping over an unavailable base never gives a lift', () => {
+  const { state, w, step } = partners()
+  step(1, base)
+  assert.ok(!state.onShoulders && !state.jump)
+  for (const changes of [{ crouch: 0 }, { jumping: true }, { swimming: true }, { depth: 0.4 },
+    { climbing: true }, { seatYaw: 0 }, { onShoulders: true }, { x: 1 }, { y: 1 }]) {
+    w.jump()
+    const friend = { ...base, ...changes }
+    step(0.4, friend)
+    assert.ok(Math.abs(state.jump - 1.48) < 1e-6)
+    step(0.6, friend)
+    assert.ok(!state.jump && !state.onShoulders && !state.flip)
+  }
+})
+
+test('a rider drops smoothly on disconnect or partner movement, with no extra jump', () => {
+  for (const lost of [undefined, { ...base, x: 2 }, { ...base, jumping: true }]) {
+    const { w, state, mount, step } = partners()
+    mount()
+    step(0.05, lost)
+    assert.ok(!state.onShoulders && state.jump > 0.75 && w.velocity().up < 0)
+    w.jump()
+    step(0.4, lost)
+    assert.ok(!state.jump && !state.flip)
+  }
+})
+
+test('timing controls both height and backwards travel, allowing a late network pose', () => {
+  const up = { ...base, crouch: 0 }
+  function flight(offset, yaw = 0) {
+    const { w, state, mount, step, send } = partners(undefined, yaw)
+    mount()
+    if (offset > 0) step(offset, up)
+    w.jump()
+    if (offset < 0) step(-offset, base)
+    let peak = 0, flipped = false
+    for (let i = 0; i < 110; i++) {
+      step(1 / 60, up)
+      peak = Math.max(peak, state.jump)
+      if (i === 14) {
+        const p = send()
+        flipped = !!p.flip
+        if (flipped) assert.ok(p.jumping && !p.onShoulders && p.flip > 0 && p.flip < 0.5)
+        w.jump() // cannot stack a second boost
+      }
+    }
+    assert.ok(!state.onShoulders && !state.jump && !state.flip)
+    assert.equal(state.yaw, yaw)
+    return { peak, flipped, x: state.x, z: state.z }
+  }
+  const just = flight(0.1), late = flight(0.28), miss = flight(0.6)
+  assert.ok(just.flipped && late.flipped && !miss.flipped)
+  assert.ok(just.peak > 4.9 && just.peak > late.peak && late.peak > miss.peak)
+  assert.ok(just.z > 3 && just.z > late.z && late.z > miss.z)
+  assert.ok(Math.abs(miss.peak - 2.98) < 0.001 && miss.z === 0)
+  const early = flight(-0.08, Math.PI / 2)
+  assert.ok(early.flipped && early.x > 2 && Math.abs(early.z) < 0.001)
+  assert.ok(!flight(-0.31).flipped)
+})
+
+test('a ceiling blocks shoulder lifts, and reset clears an active backflip', () => {
+  const roof = roofField(() => 0)
+  const { mount, state, w, step } = partners(roof)
+  mount()
+  roof.face([[-4, 3, -4], [4, 3, -4], [4, 3, 4], [-4, 3, 4]])
+  step(0.13, { ...base, crouch: 0 })
+  assert.ok(!state.onShoulders && state.jump <= 3 - 1.87)
+  step(0.5, base)
+  assert.equal(state.jump, 0)
+  const outside = partners()
+  outside.mount()
+  outside.step(0.1, { ...base, crouch: 0 })
+  outside.w.jump()
+  outside.step(0.2, base)
+  assert.ok(outside.state.flip)
+  outside.w.reset()
+  assert.ok(!outside.state.flip && !outside.state.onShoulders && !outside.state.jump)
+})
+
+test('a backflip can clear a nearby roof but cannot pass through a taller wall', () => {
+  const footprint = [[-6, 2], [6, 2], [6, 9], [-6, 9]]
+  for (const height of [4, 10]) {
+    const roof = roofField(() => 0)
+    roof.face(footprint.map(([x, z]) => [x, height, z]))
+    const { mount, step, w, state } = partners(roof, 0, [[1, footprint]])
+    mount()
+    step(0.1, { ...base, crouch: 0 })
+    w.jump()
+    step(1.7)
+    assert.equal(state.jump, 0)
+    if (height === 4) {
+      assert.ok(w.onRoof && state.z > 2)
+      assert.equal(w.surface(state.x, state.z), height)
+    } else assert.ok(!w.onRoof && state.z < 2)
+  }
+})
+
+test('invalid shoulder and flip states are rejected at the peer boundary', () => {
+  for (const fields of [{ flip: 0.3 }, { flip: 2, jumping: true }, { flip: '0.5', jumping: true },
+    { onShoulders: 1 }, { onShoulders: true, jumping: true }, { onShoulders: true, seatYaw: 0 }])
+    assert.equal(readPosition(JSON.stringify({ ...base, ...fields })), undefined)
+})
+
 function connection() {
   const c = new EventEmitter()
   c.out = []
