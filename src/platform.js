@@ -167,16 +167,7 @@ export function platform(ctx) {
       for (const y of [0.45, 1.02]) rod(f.local(0, a.lo + y, z), f.local(a.length, a.hi + y, z), 0.036, green)
     }
   }
-  // Sleepers, steel railheads and the separate plank widths leave the flangeways open.
-  for (let u = -25; u <= 8; u += 0.615) {
-    const w = 3.753 + u * 0.0018
-    box(u, 0.17, w, 0.218, 0.06, 2.767, 0x4e4235)
-    for (const side of [-0.76, 0.76]) box(u, 0.213, w + side, 0.185, 0.047, 0.221, 0x6a5340)
-  }
-  for (const w of [2.993, 4.513]) {
-    box(-8.55, 0.232, w - 0.016, 33.1, 0.105, 0.057, 0x563b2a, 0.0018)
-    box(-8.55, 0.288, w - 0.016, 33.1, 0.043, 0.082, 0xa4a5a3, 0.0018)
-  }
+  // The continuous track runs through the gaps between the boards.
   for (const [a, b] of [
     [1.45, 2.928],
     [3.086, 4.405],

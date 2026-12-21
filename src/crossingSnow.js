@@ -20,14 +20,37 @@ export const crossingWear = `
 
 // UVs in metres. Across the track or deck, then along its centre line.
 // Thin snow fills the board seams and sleeper gaps, leaving rails exposed.
-export function crossingSnow(batch, scene, assets, season, deck) {
+export function crossingSnow(batch, scene, assets, season, deck, trackGeometry) {
   const mesh = batch.finish(scene, assets.gravel_road)
+  snowMaterial(mesh, season, deck)
+  // Share the ballast vertices. The raised snow in the marsh uses the
+  // hand-graded bank, the other lines get the same depth in the shader.
+  if (trackGeometry) {
+    const outer = mesh.clone()
+    outer.geometry = trackGeometry
+    outer.material = mesh.material.clone()
+    // The shared vertices carry a warm stone tint underneath the snow.
+    outer.material.vertexColors = false
+    outer.material.defines = { OUTER_TRACK: 1 }
+    snowMaterial(outer, season, false)
+    scene.add(outer)
+    return outer
+  }
+}
+
+function snowMaterial(mesh, season, deck) {
+  mesh.material.userData.pavement = true
   mesh.material.customProgramCacheKey = () => 'crossing-snow-' + deck
   mesh.material.onBeforeCompile = (shader) => {
     shader.uniforms.weather = season
     shader.vertexShader =
       'uniform vec3 weather; varying vec2 town;\n' +
-      shader.vertexShader.replace(
+      shader.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        #ifdef OUTER_TRACK
+          transformed.y += mix(.108, .006, smoothstep(1.42, 2.23, abs(uv.x * 2.8)));
+        #endif
+      `).replace(
         '#include <project_vertex>',
         `#include <project_vertex>
        town=position.xz;\n       if(weather.z<.5)gl_Position=vec4(2.,2.,2.,1.);`,
@@ -38,6 +61,9 @@ export function crossingSnow(batch, scene, assets, season, deck) {
         '#include <map_fragment>',
         `
       vec2 p=vMapUv;
+      #ifdef OUTER_TRACK
+        p *= vec2(2.8, .625);
+      #endif
       float grain=texture2D(map,p*1.73).r;
       float gritNoise=texture2D(map,p*.55).b;
       float drift=texture2D(map,p.yx*.29).r;
@@ -67,7 +93,11 @@ export function crossingSnow(batch, scene, assets, season, deck) {
         float slope=smoothstep(1.05,2.56,abs(p.x));
         float crust=smoothstep(.23,.73,rut+.38*(banks-.51));
         snow*=1.-rail*(.34+.3*rut)-.16*rut-.45*crust*slope;
-        ${crossingWear}
+        #ifdef OUTER_TRACK
+          float dist=100., trackside=100.;
+        #else
+          ${crossingWear}
+        #endif
         float prints=1.-smoothstep(.12,.82,min(dist,trackside*1.44)+.42*(banks-.43)+.34*(chips-.52));
         // Cold blue-grey compressed snow and scuffed grit at the ramp.
         float scuff=smoothstep(.43,.87,rut+.23*(chips-.44));
@@ -82,6 +112,10 @@ export function crossingSnow(batch, scene, assets, season, deck) {
         float scour=cutting*(1.-prints)*smoothstep(.38,.82,.69*dirt+.31*banks);
         if(slope*crust+.39*scour>.76-.23*prints)discard;
         snow*=1.-.52*scour;
+        #ifdef OUTER_TRACK
+          float farTrack=smoothstep(62.,99.,length(vViewPosition));
+          snow=mix(snow,vec3(.087,.068,.061),farTrack*(1.-smoothstep(.043,.092,abs(abs(p.x)-.76))));
+        #endif
       `
       }
       diffuseColor.rgb=snow;

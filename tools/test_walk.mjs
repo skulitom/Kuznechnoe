@@ -1634,6 +1634,82 @@ test('the foot crossing has two distinct spur beds and a continuous walk onto th
   }
 })
 
+import { halfBed, trackNetwork, trackRuns } from '../src/railTrack.js'
+
+test('both steel heads and the stone shoulders meet the six ends of the marsh crossing', () => {
+  const { beds } = approaches(town, H)
+  const runs = trackRuns(town.rails, beds, H)
+  const ends = runs.flatMap(({ points }) => [points[0], points.at(-1)])
+  for (const bed of beds) {
+    for (const p of [bed.segments[0].a, bed.segments.at(-1).b]) {
+      const matches = ends.filter(q => Math.hypot(p.x - q.x, p.z - q.z) < 1e-5)
+      assert.equal(matches.length, 1)
+      const [q] = matches
+      assert.deepEqual([q.y, q.nx, q.nz], [p.y, p.nx, p.nz])
+      for (const sign of [-1, 1]) {
+        const [x, y, z] = p.section.at(sign < 0 ? 0 : -1)
+        assert.ok(Math.hypot(x - q.x - sign * halfBed * q.nx, z - q.z - sign * halfBed * q.nz) < 1e-6)
+        assert.ok(Math.abs(y - H(x, z) - .033) < 1e-6)
+      }
+    }
+  }
+  const length = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1])
+  let mapped = 0, rendered = 0
+  for (const [line, platform] of town.rails) {
+    if (!platform) for (let i = 1; i < line.length; i++) mapped += length(line[i-1], line[i])
+  }
+  for (const { segments } of beds) for (const { dx, dz } of segments) rendered += Math.hypot(dx, dz)
+  for (const { points } of runs) {
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i-1], b = points[i]
+      const span = Math.hypot(b.x - a.x, b.z - a.z)
+      const spacing = span / (b.s - a.s)
+      assert.ok(spacing > .55 && spacing < .7)
+      assert.ok(Number.isFinite(b.y) && Math.abs(Math.hypot(b.nx, b.nz) - 1) < 1e-5)
+      rendered += span
+    }
+  }
+  assert.ok(Math.abs(rendered - mapped) < .001)
+})
+
+test('track fittings follow the viewer while walking height stays continuous across cells', () => {
+  class Batch {
+    vertices = []
+    colours = []
+    index = []
+    face(pts) {
+      const i = this.vertices.length / 3
+      this.vertices.push(...pts.flat())
+      this.colours.push(...Array(12).fill(1))
+      this.index.push(i, i+1, i+2, i, i+2, i+3)
+    }
+  }
+  const scene = new THREE.Scene()
+  const rails = [[[[0, 0], [600, 0]], false, true, 1]]
+  const track = trackNetwork({ scene, Batch, assets: {}, rails, beds: [], H: () => 5, stone: new Batch() })
+  let sleepers = 0
+  for (const mesh of scene.children) {
+    sleepers += mesh.geometry.instanceCount
+    assert.equal(mesh.geometry.index, scene.children[0].geometry.index)
+    assert.equal(mesh.geometry.attributes.across.count, mesh.geometry.instanceCount)
+  }
+  assert.equal(sleepers, 960)
+  for (const x of [0, 95.9, 96, 193, 420, 600]) {
+    track.update(new THREE.Vector3(x, 7, 0))
+    const visible = scene.children.filter(m => m.visible)
+    assert.ok(visible.length > 0 && visible.length < scene.children.length)
+    assert.ok(visible.some(m => m.geometry.boundingSphere.containsPoint(new THREE.Vector3(x, 5, 0))))
+  }
+  track.update(new THREE.Vector3(200, 300, 0))
+  assert.ok(scene.children.every(m => !m.visible))
+  for (let x = 0; x <= 600; x += .125) {
+    assert.ok(Math.abs(track.floor(x, 0, 5) - 5.176) < .001)
+    assert.ok(Math.abs(track.floor(x, -.76, 5) - 5.276) < .001)
+    assert.equal(track.floor(x, 0, 5.31), 5.31)
+    assert.equal(track.floor(x, 2.3, 5), 5)
+  }
+})
+
 import { wirePosts as crossingMasts } from '../src/railFootpath.js'
 
 test('the mast on the gravel spur lines up from both the track and the bridge', () => {

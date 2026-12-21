@@ -42,7 +42,7 @@ import { roofField } from './roofWalk.js'
 import { creekWorks, grit, valleyTower } from './creek.js'
 import { westStairs, westRoad } from './westRoad.js'
 import { forecourt } from './forecourt.js'
-import { platformWays, depotBuildings, railLocal, yardFrames, datum } from './stationPlan.js'
+import { platformWays, depotBuildings, railLocal, yardFrames } from './stationPlan.js'
 import { platform as buildPlatform } from './platform.js'
 import { lakeBeach } from './beach.js'
 import { garageId as powerGarage } from './substationPlan.js'
@@ -54,7 +54,7 @@ import { cornerId, driveMask, stationYard } from './stationYard.js'
 import { gardenDrive } from './stationGardens.js'
 import { stationPlots, redGable, laneSurface } from './stationPlots.js'
 import { sidingDetails } from './railFootpath.js'
-import { levelCrossing, trackPosition } from './levelCrossing.js'
+import { levelCrossing } from './levelCrossing.js'
 import { avenue } from './avenue.js'
 import { fairDrive, magnitId, kioskId } from './fairPlan.js'
 import { streetMarket } from './streetMarket.js'
@@ -465,7 +465,6 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     asphalt = new Batch(),
     gravel = new Batch(),
     roads = new Batch(),
-    tracks = new Batch(),
     paint = new Batch()
   const apron = new Batch()
   const profiles = new Map([asphalt, gravel, roads].map(batch => [batch, roadProfiles()]))
@@ -978,7 +977,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     instances(new T.BoxGeometry(), boxes.splice(boxStart))
     instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(rodStart))
   }
-  sidingDetails({
+  const railway = sidingDetails({
+    rails: data.rails,
     beds: works.beds,
     scene,
     assets,
@@ -1000,51 +1000,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       strip(roads, line, 3.8, 0.36, 0xc5beb1)
       continue
     }
-    const bed = works.beds.find((b) => b.ref === ref)
-    for (const portion of bed ? bed.outer : [line]) {
-      strip(tracks, portion, 4.1, 0.15, 0xffffff, 4.8)
-      for (let side of [-1, 1]) strip(roads, portion, 0.122, 0.2, 0xc8bfb4, 8, side * 0.76)
-    }
-    // Profile steel heads, rusted webs and sleeper ends at both crossings.
-    for (let i = 1; i < line.length; i++) {
-      const a = line[i - 1],
-        b = line[i]
-      const len = dist(a, b),
-        ang = atan2(b[1] - a[1], b[0] - a[0])
-      // The freight cars stand on these four sidings. Extrude the steel
-      // section above the ballast only over the level part of the yard.
-      if ([701315599, 701315585, 883068618, 701315580].includes(ref)) {
-        const from = railLocal(...a)[0], to = railLocal(...b)[0]
-        const lo = Math.max(from, ref === 701315599 ? -34 : 0), hi = Math.min(to, 380)
-        if (lo < hi) {
-          const [x, z] = mix(a, b, ((lo + hi) / 2 - from) / (to - from))
-          const { box } = frame(x, datum, z, ang)
-          const width = len * (hi - lo) / (to - from)
-          for (const gauge of [-0.76, 0.76]) {
-            box(0, 0.224, gauge, width, 0.09, 0.06, 0x583c2a)
-            box(0, 0.269, gauge, width, 0.034, 0.088, 0xaaa6a1)
-          }
-        }
-      }
-      const n = Math.ceil(len / 0.635)
-      if (Math.min(a[0], b[0]) > 677 || Math.max(a[0], b[0]) < 236) continue
-      for (let j = 0; j < n; j++) {
-        const [x, z] = mix(a, b, (j + 0.5) / n)
-        const [u, w] = trackPosition(x, z)
-        const atCreek = (ref === 129707329 || ref === 257711253) && Math.hypot(x - 319, z - 29) < 42
-        if (!atCreek && !(Math.abs(u) < 16 && Math.abs(w) > 4.25 && Math.abs(w) < 70)) continue
-        const { box } = frame(x, H(x, z), z, ang)
-        box(0, 0.163, 0, 0.235, 0.062, 2.7, 0x473f37)
-        for (const d of [-0.76, 0.76]) {
-          const ax = x - sin(ang) * d,
-            az = z + cos(ang) * d
-          const h = H(ax, az) - H(x, z)
-          box(0, h + 0.238, d, len / n + 0.014, 0.095, 0.074, 0x54382a)
-          box(0, h + 0.289, d, len / n + 0.014, 0.041, 0.085, 0xb4b0a7)
-          box(0, h + 0.199, d, 0.22, 0.03, 0.264, 0x604533)
-        }
-      }
-    }
+
     if (main) {
       let carry = 0
       for (let i = 1; i < line.length; i++) {
@@ -1562,25 +1518,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     `,
       )
   }
-  tracks.finish(
-    scene,
-    surface(256, 256, (c, w, h) => {
-      c.fillStyle = '#938979'
-      c.fillRect(0, 0, w, h)
-      grain(c, w, h, 24000, 0.29)
-      for (let y = 0; y < 256; y += 32) {
-        c.fillStyle = '#514238'
-        c.fillRect(46, y, 164, 14)
-      }
-      for (let x of [80, 176]) {
-        c.fillStyle = '#47392d'
-        c.fillRect(x - 7, 0, 14, h)
-        c.fillStyle = '#bbb4a4'
-        c.fillRect(x - 4, 0, 7, h)
-      }
-    }),
-    flat,
-  )
+  // Keep the scenery seed after retiring the painted track texture.
+  for (let i = 0; i < 24000 * 5; i++) rand()
   const dashes = paint.finish(
     scene,
     surface(8, 64, (c) => {
@@ -1841,6 +1780,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       ),
     )
   return {
+    railway,
     lamps,
     trail,
     thread,

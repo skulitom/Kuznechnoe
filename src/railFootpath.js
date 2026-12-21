@@ -2,10 +2,11 @@ import * as T from 'three'
 import { marshAlders } from './marshAlders.js'
 import { crossingSnow, crossingWear } from './crossingSnow.js'
 import { marshBed } from './railMarsh.js'
+import { benchHeight, halfBed, steelRail, trackNetwork } from './railTrack.js'
 
 // The two industrial lines and the main railway intersect the trail at
 // different angles. Split the OSM lines exactly where the detailed beds
-// take over from the distant textured strips.
+// meet the standard track sections.
 export const sidingIds = [129707329, 149430572, 257711253]
 const clamp = (t) => Math.max(0, Math.min(1, t))
 const lerp = (a, b, t) => a + (b - a) * t
@@ -91,6 +92,10 @@ function makeBed(path, ref, H) {
       const t = Math.min((p.z + 161) / 56, (-72 - p.z) / 33)
       p.y += 0.8 * t * t * (3 - 2 * t)
     }
+  for (const p of joints) {
+    const blend = clamp(Math.min(p.z + 161, -72 - p.z) / 13)
+    p.y = lerp(benchHeight(p, H), p.y, blend)
+  }
   const segments = joints.slice(1).map((p, i) => {
     const a = joints[i],
       dx = p.x - a.x,
@@ -109,6 +114,12 @@ function makeBed(path, ref, H) {
           ]
         : [-4.62, -4.1, -3.5, -3.04, -2.35, -1.42, -0.88, 0.88, 1.42, 2.35, 3.5]
   function at(p, w) {
+    // Let the wide banks taper into the normal ballast shoulders before
+    // each join. Keep the rail seats and the fitted crossing unchanged.
+    const blend = clamp(Math.min(p.z + 161, -72 - p.z) / 13)
+    const edge = w > 0 ? widths.at(-1) : -widths[0]
+    if (Math.abs(w) > 1.42)
+      w = Math.sign(w) * (1.42 + (Math.abs(w) - 1.42) * lerp((halfBed - 1.42) / (edge - 1.42), 1, blend))
     const x = p.x + w * p.nx,
       z = p.z + w * p.nz,
       ground = H(x, z)
@@ -134,9 +145,13 @@ function makeBed(path, ref, H) {
     }
     if (ref === 129707329 && Math.abs(w) < 1.47)
       y += 0.041 + 0.021 * Math.sin(8.4 * z + 17.5 * w) + 0.009 * Math.cos(1.81 * z - w)
-    return [x, y, z]
+    const join = lerp(p.y, ground + .033, clamp((Math.abs(w) - 1.42) / (halfBed - 1.42)))
+    return [x, Math.max(ground + .029, lerp(join, y, blend)), z]
   }
-  for (const p of joints) p.section = widths.map((w) => at(p, w))
+  for (const p of joints) {
+    p.section = widths.map(w => at(p, w))
+    p.offsets = p.section.map(([x, , z]) => (x - p.x) * p.nx + (z - p.z) * p.nz)
+  }
   return { ref, segments, widths, at, outer: [before, after] }
 }
 
@@ -203,6 +218,7 @@ export function footRails(data, H) {
 }
 
 export function sidingDetails({
+  rails,
   beds,
   scene,
   assets,
@@ -235,32 +251,27 @@ export function sidingDetails({
     const side = (p, w, dy = 0) => [p.x + w * p.nx, p.y + dy, p.z + w * p.nz]
     const snowLine = (p, i) => {
       const [x, y, z] = p.section[i]
-      const w = Math.abs(widths[i])
+      const w = Math.abs(p.offsets[i])
       const depth = 0.117 + 0.019 * Math.sin(3.11 * p.s + x) - (west ? 0.023 : 0)
-      return [x, y + lerp(depth, 0.006, clamp((w - 1.36) / 2.04)), z]
+      const snow = lerp(depth, .006, clamp((w - 1.36) / 2.04))
+      // Match the outer snow vertices across the whole joint, including
+      // the extra subdivisions on the broad slope at the crossing.
+      const fade = clamp(Math.min(p.z + 161, -72 - p.z) / 7)
+      const join = lerp(.108, .006, clamp((w - 1.42) / (halfBed - 1.42)))
+      return [x, y + lerp(join, snow, fade), z]
     }
     for (const { a, b, dx, dz } of segments) {
       const x = (a.x + b.x) * 0.5,
         z = (a.z + b.z) * 0.5,
         y = (a.y + b.y) * 0.5
       for (let j = 1; j < widths.length; j++) {
-        const u = widths[j - 1],
-          v = widths[j]
-        const tint = u < 0 && v > 0 ? 0xccc5ba : 0xd8d1c6
-        snow.face([snowLine(a, j - 1), snowLine(b, j - 1), snowLine(b, j), snowLine(a, j)], 0xffffff, [
-          u,
-          a.s,
-          u,
-          b.s,
-          v,
-          b.s,
-          v,
-          a.s,
-        ])
+        const tint = widths[j-1] < 0 && widths[j] > 0 ? 0xccc5ba : 0xd8d1c6
+        const uv = [a.offsets[j-1], a.s, b.offsets[j-1], b.s, b.offsets[j], b.s, a.offsets[j], a.s]
+        snow.face([snowLine(a, j - 1), snowLine(b, j - 1), snowLine(b, j), snowLine(a, j)], 0xffffff, uv)
         stone.face(
           [a.section[j - 1], b.section[j - 1], b.section[j], a.section[j]],
           tint,
-          [u, a.s, u, b.s, v, b.s, v, a.s].map((k) => k / 2.8),
+          uv.map(k => k / 2.8),
         )
       }
       const { box, local } = frame(x, y, z, Math.atan2(dz, dx))
@@ -298,28 +309,7 @@ export function sidingDetails({
           }
         }
         // Extrude a continuous rail profile to keep joints flush on bends.
-        const profile = [
-          [-0.076, 0.048],
-          [-0.076, 0.075],
-          [-0.013, 0.086],
-          [-0.013, 0.169],
-          [-0.038, 0.178],
-          [-0.038, 0.21],
-          [0.038, 0.21],
-          [0.038, 0.178],
-          [0.013, 0.169],
-          [0.013, 0.086],
-          [0.076, 0.075],
-          [0.076, 0.048],
-        ]
-        for (let i = 1; i < profile.length; i++) {
-          const [u, h] = profile[i - 1],
-            [v, k] = profile[i]
-          solid.face(
-            [side(a, w + u, h), side(a, w + v, k), side(b, w + v, k), side(b, w + u, h)],
-            i === 6 ? 0xd0cec2 : i < 4 || i > 8 ? 0x44352c : 0x674833,
-          )
-        }
+        steelRail(solid, (t, u, h) => side(t ? b : a, w + u, h))
       }
       if (Math.abs(z + 111) < 25)
         for (let i = 0; i < 17; i++) {
@@ -377,9 +367,14 @@ export function sidingDetails({
     plants.shrubs.push(x, ground - 0.14, z, h, 5 + (i % 3), (i * 0.812) % 1, (i * 0.367) % 1, (i * 0.253) % 1)
   }
   sleepers.finish(scene, assets.concrete_wall_004)
-  crossingSnow(snow, scene, assets, season, false)
+  const extension = new Batch()
+  const railway = trackNetwork({ scene, Batch, assets, rails, beds, H, stone: extension })
   const ballast = stone.finish(scene, assets.rocky_gravel)
-  ballast.material.onBeforeCompile = (s) => {
+  const outer = extension.finish(scene, assets.rocky_gravel)
+  const winter = crossingSnow(snow, scene, assets, season, false, outer.geometry)
+  outer.material.defines = { OUTER_TRACK: 1 }
+  outer.material.userData.pavement = ballast.material.userData.pavement = true
+  outer.material.onBeforeCompile = ballast.material.onBeforeCompile = (s) => {
     s.uniforms.season = season
     s.uniforms.sand = { value: assets.gravel_road }
     s.uniforms.verge = { value: assets.grass_ground }
@@ -403,8 +398,16 @@ export function sidingDetails({
       vec3 rock=mix(vec3(.80,.91,1.04),vec3(1.16,1.05,.92),smoothstep(.17,.51,patchTone))*value;
       rock = rock * 1.28 + vec3(.056,.059,.06);
       rock+=vec3(.92,.99,1.07)*.39*smoothstep(.46,.73,grit);
-      ${crossingWear}
+      #ifdef OUTER_TRACK
+        float dist = 100., turn = 100., worn = 100., trackside = 100.;
+      #else
+        ${crossingWear}
+      #endif
       float side=abs(vMapUv.x*2.8);
+      // Break up the toe of the embankment with scattered gravel.
+      #ifdef OUTER_TRACK
+        if (side + .39 * (grit-.29) + .28 * (patchTone-.32) > 2.18) discard;
+      #endif
       vec2 coarseUV=vec2(.87*town.x-.49*town.y,.49*town.x+.87*town.y);
       vec3 stones=texture2D(map,coarseUV*.159).rgb;
       float grey=dot(stones,vec3(.65,1.19,.76));
@@ -422,7 +425,8 @@ export function sidingDetails({
       rock*=granite*mix(fleck, .7+.43*fleck,path*.83);
       rock+=vec3(.21,.19,.17)*smoothstep(1.05,1.31,grey);
       float lip=1.-smoothstep(0.,.45,abs(side-1.37));
-      float highBank=smoothstep(288.8,290.2,town.x-.1*(town.y+111.));
+      float marsh=smoothstep(-161.,-146.,town.y)*(1.-smoothstep(-87.,-72.,town.y))*(1.-smoothstep(304.,314.,town.x));
+      float highBank=marsh*smoothstep(288.8,290.2,town.x-.1*(town.y+111.));
       // Fine sand fills the spaces between stones on the diagonal
       // climb. Leave a broken edge where the sleepers project.
       float sandLine=min(turn, worn*1.44+.52)+.39*(grey-.81)+.93*(vein-.29);
@@ -430,7 +434,7 @@ export function sidingDetails({
       vec3 fines=vec3(.81,.702,.543)*(.42+.48*dust+.29*patchTone+.17*fleck);
       // Light, weathered stone in the foot crossing. The darker
       // band of oil and rust runs down the middle of the lower track.
-      float crossingArea=(1.-smoothstep(13.,26.,abs(town.y+111.)))*smoothstep(274.,280.,town.x);
+      float crossingArea=marsh*(1.-smoothstep(13.,26.,abs(town.y+111.)))*smoothstep(274.,280.,town.x);
       float centre=(1.-smoothstep(.54,1.09,side))*(1.-highBank);
       float warm=clamp(.56+.62*(vein-.3)+.33*(patchTone-.31),.17,.94);
       vec3 gravel=mix(vec3(.456,.491,.518),vec3(.906,.721,.53),warm);
@@ -445,16 +449,29 @@ export function sidingDetails({
       rock=mix(rock,fines*(.95+.32*patchTone),gritEdge*.79);
       float buried=smoothstep(1.78,2.68,side+vein-.29)*(1.-path);
       rock=mix(rock,vec3(.141,.163,.066)*(.4+grey),buried*.37*smoothstep(.3,.47,patchTone));
-      float terrace=smoothstep(292.2,293.2,town.x-.102*(town.y+112.))*smoothstep(1.68,3.3,side+shade-.8);
+      float terrace=marsh*smoothstep(292.2,293.2,town.x-.102*(town.y+112.))*smoothstep(1.68,3.3,side+shade-.8);
       if(terrace>0.){
         vec3 turf=texture2D(verge,town/4.1).rgb*vec3(.58,.65,.47);
         turf=mix(turf,vec3(.58,.31,.092)*(.38+.54*grit),season.y*.7);
         rock=mix(rock,turf,terrace*(1.-path));
       }
-      float joint=abs(fract(vMapUv.y*2.8/.623)-.5);
+      #ifdef OUTER_TRACK
+        float joint=abs(fract(vMapUv.y)-.5);
+      #else
+        float joint=abs(fract(vMapUv.y*2.8/.623)-.5);
+      #endif
       float edge=1.-smoothstep(.06,.33,abs(side-.76));
       rock*=1.-.27*edge-.18*(1.-smoothstep(.18,.41,joint))*(1.-smoothstep(1.35,1.57,side));
       diffuseColor.rgb*=mix(rock,vec3(.72,.76,.8)*(.48+.59*shade),season.z);
+      #ifdef OUTER_TRACK
+        // The distant representation follows the same gauge and tie spacing.
+        float farTrack=smoothstep(62.,99.,length(vViewPosition));
+        float sleeper=(1.-smoothstep(.17,.24,joint))*(1.-smoothstep(1.29,1.36,side));
+        diffuseColor.rgb=mix(diffuseColor.rgb, vec3(.105,.087,.071), farTrack*sleeper*(1.-season.z));
+        float web=abs(side-.76);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.063,.045,.035),farTrack*(1.-smoothstep(.052,.089,web)));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.52,.46),farTrack*(1.-smoothstep(.02,.048,web)));
+      #endif
     `,
       )
   }
@@ -591,5 +608,12 @@ export function sidingDetails({
     const ends = [local(0, 7.46, -2.65), local(0, 5.53, -0.48), local(0, 5.78, 0)]
     if (previous) for (let k = 0; k < 3; k++) cable(previous[k], ends[k], 0x473e38)
     previous = ends
+  }
+  return {
+    floor: railway.floor,
+    update(camera) {
+      railway.update(camera)
+      winter.visible = season.value.z > .5
+    },
   }
 }
