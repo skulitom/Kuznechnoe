@@ -6481,23 +6481,76 @@ test('Pyaterochka packages face the aisle, stay inside the rack and share instan
 })
 
 
-import { periods, skies, readConditions, shareConditions } from '../src/conditions.js'
+import { periods, skies, readConditions, shareConditions, loadPreferences, savePreference } from '../src/conditions.js'
 import { atmosphere, lightScene, outdoorMaterials } from '../src/atmosphere.js'
 import { Color as SkyColor, Vector3 as SkyPosition } from 'three'
 
-test('Walk links round-trip the weather and time independently of the season', () => {
-  const params = new URLSearchParams('season=winter&weather=rain&time=midnight')
-  assert.deepEqual(readConditions(params), { weather: 'rain', timeOfDay: 'daytime' })
-  for (const weather of skies) for (const timeOfDay of periods) {
-    const choice = { weather, timeOfDay }
+test('copied walks reproduce all 80 environments regardless of the recipient’s saved choices', () => {
+  const params = new URLSearchParams('season=winter&weather=rain&time=midnight&lang=ru')
+  assert.deepEqual(readConditions(params), { season: 3, weather: 'rain', timeOfDay: 'daytime' })
+  for (let season = 0; season < 4; season++) for (const weather of skies) for (const timeOfDay of periods) {
+    const choice = { season, weather, timeOfDay }
     shareConditions(params, choice)
-    assert.deepEqual(readConditions(params), choice)
-    assert.equal(params.get('season'), 'winter')
+    assert.deepEqual(readConditions(params, { season: 'winter', weather: 'snow', timeOfDay: 'night' }), choice)
     assert.equal(params.has('weather'), false)
+    assert.equal(params.get('lang'), 'ru')
   }
   shareConditions(params, readConditions(new URLSearchParams('sky=bad&time=invalid')))
-  assert.equal(params.toString(), 'season=winter')
+  assert.equal(params.get('season'), 'summer')
+  assert.equal(params.get('sky'), 'clear')
+  assert.equal(params.get('time'), 'daytime')
   assert.equal(readConditions(new URLSearchParams('sky=overcast')).weather, 'overcast')
+})
+
+function settingsBrowser() {
+  const store = () => {
+    const data = new Map()
+    return { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)) }
+  }
+  const location = new URL('https://example.test/Kuznechnoe/?other=1#walk=1,2,3')
+  const history = { replaceState(_, title, url) { location.href = url.href } }
+  return { localStorage: store(), sessionStorage: store(), location, history }
+}
+
+test('only explicit choices are remembered and editing a shared view survives refresh', () => {
+  const browser = settingsBrowser()
+  const start = { labels: true, season: 1, weather: 'clear', timeOfDay: 'daytime' }
+  assert.deepEqual(loadPreferences(browser), start)
+  const personal = { labels: false, season: 3, weather: 'snow', timeOfDay: 'night' }
+  for (const [key, value] of Object.entries(personal)) savePreference(key, value, browser)
+  assert.equal(browser.location.search, '?other=1')
+  assert.deepEqual(loadPreferences(browser), personal)
+  browser.location.search = '?other=1&weather=rain&time=bogus&season=spring'
+  assert.deepEqual(loadPreferences(browser), { ...personal, weather: 'rain', season: 0 })
+  savePreference('weather', 'mist', browser)
+  assert.equal(browser.location.hash, '#walk=1,2,3')
+  assert.equal(browser.location.searchParams.get('other'), '1')
+  assert.equal(browser.location.searchParams.has('weather'), false)
+  assert.deepEqual(loadPreferences(browser), { ...personal, season: 0, weather: 'mist' })
+  browser.location.search = ''
+  assert.deepEqual(loadPreferences(browser), { ...personal, weather: 'mist' })
+  for (const [key, value] of Object.entries(start)) savePreference(key, value, browser)
+  assert.deepEqual(loadPreferences(browser), start)
+})
+
+test('invalid preferences, disabled storage and standalone tab recovery are safe', () => {
+  const browser = settingsBrowser()
+  for (const k of ['season', 'weather', 'timeOfDay', 'labels']) browser.localStorage.setItem('kuznechnoe.' + k, 'bad')
+  assert.deepEqual(loadPreferences(browser), { labels: true, season: 1, weather: 'clear', timeOfDay: 'daytime' })
+  browser.location.href = 'file:///Friends.html'
+  savePreference('season', 0, browser)
+  savePreference('labels', false, browser)
+  const blocked = { get() { throw new Error('Storage disabled') } }
+  Object.defineProperty(browser, 'localStorage', blocked)
+  assert.equal(loadPreferences(browser).season, 0)
+  assert.equal(loadPreferences(browser).labels, false)
+  Object.defineProperty(browser, 'sessionStorage', blocked)
+  browser.location.href = 'https://example.test/#map'
+  savePreference('timeOfDay', 'morning', browser)
+  assert.equal(loadPreferences(browser).timeOfDay, 'morning')
+  assert.equal(browser.location.hash, '#map')
+  browser.history.replaceState = () => { throw new Error('No history access') }
+  assert.doesNotThrow(() => savePreference('season', 2, browser))
 })
 
 test('morning and evening reverse the sun direction, mist clears above town and the shop stays dry', () => {

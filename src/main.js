@@ -61,7 +61,7 @@ import {
 import { walkAmbience, indoors } from './ambience.js'
 import { quarryEvents } from './quarry.js'
 import { snowPlay } from './snowPlay.js'
-import { skies, periods, readConditions, shareConditions } from './conditions.js'
+import { seasons, skies, periods, loadPreferences, savePreference, shareConditions } from './conditions.js'
 import { eastMap, eastGrade } from './eastRidge.js'
 import { gradeSquare } from './plazas.js'
 import { gradeStadium, onStadium } from './stadiumPlan.js'
@@ -117,15 +117,10 @@ const modes = [
   ['walk', Footprints, 'Walk'],
 ]
 if (local.length) modes.push(['photo', Camera, '360°'])
-const seasons = [
-  ['Spring', Sprout],
-  ['Summer', Sun],
-  ['Autumn', Leaf],
-  ['Winter', Snowflake],
-]
+const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
 const pose = ([x, z, yaw, pitch, r, lift]) => ({ x, z, yaw, pitch, r, lift })
-const s = { ...pose(home()), mode: 'aerial', season: 1, labels: true, flashlight: false }
+const s = { ...pose(home()), ...loadPreferences(), mode: 'aerial', flashlight: false }
 const look = mouseLook(s)
 const finePointer = () => matchMedia('(pointer:fine)').matches
 let player,
@@ -469,7 +464,7 @@ function header() {
   el('tools').innerHTML =
     `<div id="weather"><button class="glass pill" id="season" aria-controls="menu" aria-expanded="false"></button>
     <div hidden class="glass menu" id="menu">
-      ${group(tr('Время года', 'Season'), 'season', [0, 1, 2, 3], seasons.map(v => v[1]), seasons.map(v => t(v[0])))}
+      ${group(tr('Время года', 'Season'), 'season', [0, 1, 2, 3], seasonIcons, seasons.map(t))}
       ${group(tr('Погода', 'Weather'), 'weather', skies, skyIcons, skyNames)}
       ${group(tr('Время суток', 'Time of day'), 'time', periods, dayIcons, dayNames)}
     </div></div>
@@ -537,7 +532,10 @@ function header() {
     dirty = true
   }
   el('labels').setAttribute('aria-pressed', String(s.labels))
-  el('labels').onclick = () => setLabels(!s.labels)
+  el('labels').onclick = () => {
+    setLabels(!s.labels)
+    savePreference('labels', s.labels)
+  }
   el('plus').onclick = () => zoom(1.35)
   el('minus').onclick = () => zoom(0.74)
   const menu = (open) => {
@@ -549,7 +547,7 @@ function header() {
     if (!e.target.closest('#weather')) menu(false)
   }
   showConditions = () => {
-    const [txt, img] = seasons[s.season]
+    const txt = seasons[s.season], img = seasonIcons[s.season]
     const w = skies.indexOf(s.weather), p = periods.indexOf(s.timeOfDay)
     s.overcast = s.weather !== 'clear'
     const description = [t(txt), skyNames[w], dayNames[p]].join(' · ')
@@ -572,6 +570,7 @@ function header() {
     const { season, weather, time } = b.dataset
     const key = weather ? 'weather' : time ? 'timeOfDay' : 'season'
     const value = weather === 'overcast' && s.weather === weather ? 'clear' : weather || time || Number(season)
+    savePreference(key, value)
     if (value !== s[key]) {
       s[key] = value
       showConditions()
@@ -579,12 +578,6 @@ function header() {
     }
     menu(false)
     el('season').focus({ preventScroll: true })
-  }
-  if (!s.weather) {
-    const params = new URLSearchParams(location.search)
-    Object.assign(s, readConditions(params))
-    const requested = seasons.findIndex(([name]) => name.toLowerCase() === params.get('season'))
-    s.season = requested < 0 ? 1 : requested
   }
   showConditions()
 }
@@ -1168,8 +1161,6 @@ function dock() {
       ]
       const offline = location.protocol === 'file:'
       const here = new URL(location.href)
-      if (s.season === 1) here.searchParams.delete('season')
-      else here.searchParams.set('season', seasons[s.season][0].toLowerCase())
       shareConditions(here.searchParams, s)
       const link = offline
         ? values.slice(0, 2).join(', ')
@@ -2012,7 +2003,8 @@ async function start() {
         phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,
           nearbySecret: world?.ship.action(s, walkEye) ? 'granite' : null },
         rockShip: world?.ship.status(),
-        season: seasons[s.season][0],
+        season: seasons[s.season],
+        labels: s.labels,
         overcast: !!s.overcast,
         weather: s.weather,
         timeOfDay: s.timeOfDay,
