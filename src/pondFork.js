@@ -192,6 +192,14 @@ export function pondFixtures({ H, frame, rod, cable, tops, solid }) {
   const anchor = base(toe, -0.45)
   const brace = at(0.08, -0.08, 0)
   rod(anchor, brace, 0.111, 0x453827)
+  // The low crosspiece follows the sloping leg, just above the undergrowth.
+  const joint = anchor.clone().lerp(brace, 0.255)
+  const rail = new T.Vector3(contact.x, joint.y, contact.z)
+  rod(rail, joint, 0.068, 0x6b5c4c)
+  for (const end of [rail, joint]) {
+    rod(end.clone().add(new T.Vector3(0, -0.04, 0)), end.clone().add(new T.Vector3(0, 0.04, 0)), 0.146, 0x342e28)
+    rod(end, end.clone().add(new T.Vector3(0.163, 0, 0.056)), 0.028, 0x8c8175)
+  }
   for (const pos of [foot, toe, next]) {
     const { box } = frame(pos[0], H(...pos), pos[1], 0.16)
     box(0.055, 0.695, 0, 0.194, 1.95, 0.271, 0x827861)
@@ -218,8 +226,15 @@ export function pondFixtures({ H, frame, rod, cable, tops, solid }) {
     }
     const pin = p.clone().add(new T.Vector3(0, 0.19, 0))
     cable(at(0, -0.89, 0), p)
-    cable(base(forkPosts[0], 7.06 + offset * 0.38), pin, 0x322c24)
-    let prev = pin
+    const tie = base(forkPosts[0], 7.06 + offset * 0.38)
+    let prev = tie
+    for (let i = 1; i <= 8; i++) {
+      const t = i / 8
+      const v = tie.clone().lerp(pin, t)
+      v.y -= 0.68 * t * (1 - t)
+      cable(prev, v, 0x322c24)
+      prev = v
+    }
     for (let i = 1; i <= 16; i++) {
       const t = i / 16
       const v = pin.clone().lerp(end, t)
@@ -301,7 +316,7 @@ export function trimPondVerge(plants, data, H) {
     [596.18, -115.17, 8.61, 3],
   ])
     grove.push(t)
-  // Alder and willow conceal the water on the near right bank.
+  // Keep the taller willows in clumps, with glimpses of water between the poles.
   for (let i = 0; i < 49; i++) {
     const x = 557.5 + 17 * rand(),
       z = -122.08 - 1.36 * rand()
@@ -318,6 +333,13 @@ export function trimPondVerge(plants, data, H) {
     if (gap < 0.64 || (!tall && !inMeadow(x, z))) continue
     const h = Math.min(gap * 1.08, tall ? 1.67 + rand() * 2.98 : 0.26 + rand() * 0.57)
     shrubs.push(x, H(x, z) - 0.16, z, h, 4 + (i % 4), rand() * 0.74, rand(), rand())
+  }
+  for (let i = 0; i < shrubs.length; i += 8) {
+    const x = shrubs[i], z = shrubs[i + 2]
+    if (x < 562 || x > 581 || z > -121 || z < -135) continue
+    const gap = Math.min(1, (x - 562) / 4, (581 - x) / 3)
+    const height = 0.76 + 0.33 * Math.cos(x * 1.16 + z * 0.62)
+    shrubs[i + 3] = Math.min(shrubs[i + 3], height + 4 * (1 - gap))
   }
   for (let i = 0; i < 2900; i++) {
     const x = 571 + rand() * 28,

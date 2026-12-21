@@ -98,11 +98,12 @@ export function powerDoorBlocked(x, z, state) {
 
 // Trim the two concrete runs at the actual wall ends, not at the nearest
 // whole panel. The garage itself fills the rest of the northern edge.
+export const garageWest = [436.32, -115.82]
 export function concreteRuns(boundary) {
   return boundary.map((a, i) => {
     const b = boundary[(i + 1) % boundary.length]
     if (b[0] === 486.4) return [a, powerPoint(powerEntry.left, 0)]
-    if (a[0] === 486.4) return [[436.32, -115.82], b]
+    if (a[0] === 486.4) return [garageWest, b]
     return [a, b]
   })
 }

@@ -342,6 +342,7 @@ function gallery(p, i = 0) {
       'power-overhead': tr('Подстанция сверху', 'Substation from above'),
       'power-fence': tr('Ворота подстанции', 'Substation gate'),
       'power-garage': tr('Гараж у пруда', 'Garage by the pond'),
+      'power-wall': tr('Надпись на ограде', 'Graffiti on the concrete wall'),
       'pond-bend': tr('Гранит у поворота', 'Granite at the bend'),
       'pond-ascent': tr('Южный подъём', 'South climb'),
       'pond-plots': tr('Теплицы у пруда', 'Greenhouses by the pond'),

@@ -5414,6 +5414,42 @@ import {
   powerPoint, powerEntry, powerAction, usePowerDoor, advancePowerDoor,
   tanks, stands, portals, cabinets,
 } from '../src/substationPlan.js'
+import { castPanel, wallWire } from '../src/substationWall.js'
+
+test('the recessed concrete field carries one continuous painting across its folds, clear of the rim and back', () => {
+  const field = [], trim = []
+  castPanel(1.47, -0.49, (vertices, indices) => {
+    if (!indices) return trim.push(...vertices)
+    for (let i = 0; i < indices.length; i += 3) {
+      const [[x, y], [u, v], [a, b]] = indices.slice(i, i + 3).map(k => vertices[k])
+      assert.ok((u - x) * (b - y) - (v - y) * (a - x) > 0)
+    }
+    field.push(...vertices)
+  })
+  assert.ok(trim.every(p => p.length === 3))
+  const side = Math.max(...field.map(p => p[0]))
+  const lo = Math.min(...field.map(p => p[1])), hi = Math.max(...field.map(p => p[1]))
+  const rim = Math.max(...trim.map(p => p[2]))
+  assert.ok(side > 1.25 && lo > 0.2 && hi < 2.15)
+  assert.ok(new Set(field.map(p => p[2])).size > 1)
+  for (const [x, y, depth, s, t] of field) {
+    assert.ok(depth > 0 && depth < rim)
+    assert.ok(Math.abs(x - (2 * s - 1) * side) < 1e-8)
+    assert.ok(Math.abs(y - lo - (hi - lo) * t) < 1e-8)
+  }
+})
+
+test('the wire follows the concrete steps and meets at the same pin in both directions', () => {
+  function strand(start, height, left, right) {
+    const points = []
+    wallWire(1.5, (u, h, w) => [start + 1.5 + u, height + h, w], () => {}, (a, b) => points.push(a, b), left, right, true)
+    assert.ok(points.every(([, y]) => y >= height + 2.15))
+    return points
+  }
+  const a = strand(0, 0, 0, 0.4), b = strand(3, 0.4, 0, 0), c = strand(6, 0, 0.4, 0)
+  assert.deepEqual(a.at(-1), b[0])
+  assert.deepEqual(b.at(-1), c[0])
+})
 
 test('the two substation views start outside the fence and its equipment stays inside', () => {
   const player = walker(town, {}, true)

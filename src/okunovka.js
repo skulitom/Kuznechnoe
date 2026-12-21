@@ -291,6 +291,14 @@ export function crossingDetails(options) {
         for (const h of [0.35, 1.2, 3.17, 5.97, 7.63])
           rod(local(0, h, 0), local(0, h + 0.064, 0), 0.136, 0x211c19)
         box(0, beam + 0.087, 0, 0.159, 0.071, 2.24, 0x463732)
+        box(0, top - 0.05, 0, 0.248, 0.037, 0.25, 0x574e46)
+        for (const side of [-1, 1]) {
+          const w = side * 0.49
+          box(0, beam + 0.235, w, 0.037, 0.24, 0.037, 0x403e38)
+          for (const y of [0.24, 0.3, 0.36])
+            rod(local(0, beam + y, w), local(0, beam + y + 0.033, w), 0.074, 0x363229)
+          cable(local(0, beam + 0.38, w), local(0, beam + 0.19, side * 0.83))
+        }
       }
       if (dx === 661.41) {
         lamp([0, 5.19, 0], [0, 5.67, -1.12], 0.71)

@@ -123,7 +123,7 @@ export const places = [
     nearby: 'garden-steps',
     shortRu: 'Подстанция',
     aboutRu:
-      'Слева от гаражных ворот есть калитка. Подойдите и нажмите E или коснитесь кнопки звонка. Внутри дорога огибает два трансформатора. Расположение оборудования примерное.',
+      'Слева от гаражных ворот есть калитка. Подойдите и нажмите E или коснитесь кнопки звонка. У другого конца гаража на бетонной ограде видна надпись красной и чёрной краской. Внутри дорога огибает два трансформатора. Расположение оборудования примерное.',
     name: 'Kuznechnaya substation',
     ru: 'Подстанция «Кузнечная»',
     label: 'Substation',
@@ -142,11 +142,11 @@ export const places = [
       tilt: -0.105,
       walkFov: 58,
     },
-    photos: ['power', 'power-overhead', 'power-fence', 'power-garage'],
+    photos: ['power', 'power-overhead', 'power-fence', 'power-garage', 'power-wall'],
     render: true,
     stop: 'Substation',
     about:
-      'Approach the door left of the garage bays. Press E or tap Buzz in. Inside, a drive curves past two transformers. Equipment positions are estimated from an overhead view.',
+      'Approach the door left of the garage bays. Press E or tap Buzz in. At the far end of the garage, look for red and black graffiti on the concrete wall. Inside, a drive curves past two transformers. Equipment positions are estimated from an overhead view.',
   },
   {
     id: 'rail',

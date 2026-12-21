@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { paving } from './paving.js'
-import { concreteRuns, garageId, powerBoundary } from './substationPlan.js'
+import { concreteRuns, garageId, garageWest, powerBoundary } from './substationPlan.js'
 import { powerGate } from './powerGate.js'
 import { switchyard } from './substationYard.js'
+import { castPanel, wallPaint, wallWire } from './substationWall.js'
 
 // The perimeter, entrance approach, building outline and incoming spans
 // are mapped. The overhead view informs the internal drive and groupings.
@@ -60,11 +61,13 @@ export function substation(ctx) {
   }
   let seed = 780
   const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
-  const hues = [0xafa997, 0xbab3a4, 0xa3a49a, 0xbeb7a6, 0xb7b1a1]
+  const hues = [0xcac6bf, 0xc3c0bb, 0xbebcb9, 0xcecbc5, 0xc6c4bf]
   function concretePanel(local, u0, u1, low, high, w, colour) {
     const a = random() * 2,
       b = random()
-    panelUV.push(0, 0, 1, 0, 1, 1, 0, 1)
+    // Attribute z distinguishes garage plaster (0), framing (-1),
+    // the faceted field (1) and the single painted field (2).
+    panelUV.push(0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0)
     cement.face([local(u0, low, w), local(u1, low, w), local(u1, high, w), local(u0, high, w)], colour, [
       a,
       b,
@@ -83,16 +86,17 @@ export function substation(ctx) {
       ang = Math.atan2(dz, dx)
     const n = Math.ceil(len / 3.08),
       width = len / n
+    const levels = Array.from({ length: n }, (_, j) => H(x + dx * ((j + 0.5) / n), z + dz * ((j + 0.5) / n)))
     for (let j = 0; j < n; j++) {
       const t = (j + 0.5) / n,
         a = x + dx * t,
         b = z + dz * t
-      const level = H(a, b)
+      const level = levels[j]
       const { box, local } = frame(a, level, b, ang)
       const u = width * 0.5
       const gate = a < 381 && b < -113 && Math.abs(dx) > Math.abs(dz)
-      box(u, 1.02, 0, 0.24, 2.86, 0.29, gate ? 0x505b53 : 0x979889)
       if (gate) {
+        box(u, 1.02, 0, 0.24, 2.86, 0.29, 0x505b53)
         box(0, 0.88, 0, width, 2.41, 0.073, 0x50635d)
         for (let k = -u; k < u; k += 0.165) box(k, 1.03, 0.042, 0.039, 2.07, 0.035, 0x647570)
         for (const h of [0.14, 1.91]) box(0, h, 0.066, width, 0.096, 0.058, 0x344342)
@@ -106,18 +110,29 @@ export function substation(ctx) {
         continue
       }
       const foot = Math.min(H(a - dx / (2 * n), b - dz / (2 * n)), H(a + dx / (2 * n), b + dz / (2 * n)), level) - level - 0.25
-      box(0, (foot + 0.9) / 2, 0, width, 0.9 - foot, 0.17, 0x766e5f)
+      const painted = x === garageWest[0] && z === garageWest[1] && j === 0
+      const leftRise = Math.max(0, (levels[j - 1] ?? level) - level)
+      const rightRise = Math.max(0, (levels[j + 1] ?? level) - level)
+      const top = 2.16 + rightRise
+      box(u, (foot + top) / 2, 0, 0.076, top - foot, 0.204, 0x979692)
       const colour = hues[Math.floor(random() * hues.length)]
-      for (const side of [-1, 1]) {
-        concretePanel(local, -u, u, 0.17, 2.08, side * 0.087, colour)
-        if (b < -107) {
-          for (const h of [0.34, 1.9]) box(0, h, 0.103 * side, width, 0.085, 0.057, 0x9f9c90)
-        }
-      }
-      box(0, 2.1, 0, width, 0.1, 0.216, 0xbab5a4)
-      box(u, 2.43, 0, 0.3, 0.076, 0.34, 0xbdbdaf)
-      if (b < -106 && (j % 4 === 1 || (x === 436.32 && j === 0))) {
+      const du = random() * 2, dv = random()
+      const backU = random() * 2, backV = random()
+      castPanel(u, foot, (vertices, indices) => {
+        const uv = []
+        const pts = vertices.map(([v, y, w, s, t]) => {
+          const rear = w < 0
+          uv.push((rear ? backU : du) + (v + w * 0.6) / 3, (rear ? backV : dv) + (y + w * 0.4) / 3)
+          if (s == null) panelUV.push(v / width + 0.5, y / 2.15, -1)
+          else panelUV.push(s, t, painted ? 2 : 1)
+          return local(v, y, w)
+        })
+        cement.face(pts, colour, uv, indices)
+      })
+      wallWire(u, local, box, ctx.cable, leftRise, rightRise, j === 0)
+      if (b < -106 && j % 4 === 1) {
         const s = (2 * random() - 1) * 0.66
+        for (const h of [1.24, 1.56]) box(s, h, 0.06, 0.438, 0.035, 0.052, 0x625d51)
         box(s, 1.404, 0.102, 0.491, 0.446, 0.033, 0xd8cdae)
         warning(local, s)
         for (const u of [-0.217, 0.217])
@@ -199,17 +214,20 @@ export function substation(ctx) {
     }
   }
   lettering.finish(scene)
-  const face = cement.finish(scene, assets.concrete_wall_004, {}, true)
-  face.geometry.setAttribute('panelUV', new T.Float32BufferAttribute(panelUV, 2))
+  const face = cement.finish(scene, assets.concrete_wall_004, { flatShading: true }, true)
+  face.geometry.setAttribute('panelUV', new T.Float32BufferAttribute(panelUV, 3))
+  const paint = wallPaint(ctx.surface)
+  paint.wrapS = paint.wrapT = T.ClampToEdgeWrapping
   face.material.onBeforeCompile = (s) => {
     s.uniforms.season = season
     s.uniforms.wash = { value: assets.concrete_moss }
     s.uniforms.chips = { value: assets.rocky_gravel }
+    s.uniforms.paint = { value: paint }
     s.vertexShader =
-      'attribute vec2 panelUV; varying vec2 panel;\n' +
+      'attribute vec3 panelUV; varying vec3 panel;\n' +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n panel=panelUV;')
     s.fragmentShader =
-      'varying vec2 panel; uniform sampler2D wash,chips; uniform vec3 season;\n' +
+      'varying vec3 panel; uniform sampler2D wash,chips,paint; uniform vec3 season;\n' +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -223,7 +241,30 @@ export function substation(ctx) {
       float cap=smoothstep(.84,.995,panel.y);
       float streak=clamp((.49-run)*1.57,.0,.7)*max(cap*.94,.23+joint*.73);
       vec3 stain=mix(vec3(1.),vec3(.29,.32,.128),foot*clamp(1.12-dirt,0.,1.));
-      diffuseColor.rgb*=stain*clamp(1.19*m*m+.48*dirt+.46*stone,.19,1.3)*(1.-streak-.14*joint);
+      if (panel.z==0.) {
+        diffuseColor.rgb*=stain*clamp(1.19*m*m+.48*dirt+.46*stone,.19,1.3)*(1.-streak-.14*joint);
+      } else {
+        float grit=texture2D(chips,vMapUv*7.).g;
+        float shade=clamp(.52+.69*m+.61*stone+.45*grit,.53,1.34)*(1.-.52*streak-.08*joint);
+        if (panel.z>0.) {
+          // Fine mould seams follow the same diagonals as the casting.
+          vec2 cell=panel.xy*vec2(7.,4.);
+          vec2 edge=.5-abs(fract(cell)-.5);
+          float bevel=edge.x-.66*edge.y;
+          float crease=min(abs(bevel),max(.33-edge.x,.5-edge.y));
+          float aa=max(fwidth(cell.x),fwidth(cell.y));
+          float facet=bevel>0. ? sign(fract(cell.y)-.5) : .27*sign(fract(cell.x)-.5);
+          shade*=1.+.109*facet*(1.-smoothstep(.05,.25,aa));
+          shade*=1.-.32*(1.-smoothstep(.001,.005+aa,crease))*(1.-smoothstep(.003,.028,aa));
+          shade*=1.-.17*smoothstep(.92,1.,panel.y)-.11*(1.-smoothstep(.0,.04,min(panel.x,1.-panel.x)));
+          if (panel.z>1.5) {
+            vec4 ink=texture2D(paint,panel.xy);
+            float coverage=clamp(.69+1.25*grit+.24*run,0.,1.);
+            diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,ink.a*coverage);
+          }
+        }
+        diffuseColor.rgb*=shade*mix(vec3(1.),stain,.48);
+      }
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.67,.69,.72),season.z*.12);
     `,
       )
