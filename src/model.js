@@ -41,7 +41,7 @@ import { roofField } from './roofWalk.js'
 import { creekWorks, grit, valleyTower } from './creek.js'
 import { westStairs, westRoad } from './westRoad.js'
 import { forecourt } from './forecourt.js'
-import { platformWays, depotBuildings } from './stationPlan.js'
+import { platformWays, depotBuildings, railLocal, yardFrames, datum } from './stationPlan.js'
 import { platform as buildPlatform } from './platform.js'
 import { lakeBeach } from './beach.js'
 import { garageId as powerGarage } from './substationPlan.js'
@@ -981,6 +981,21 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
         b = line[i]
       const len = dist(a, b),
         ang = atan2(b[1] - a[1], b[0] - a[0])
+      // The freight cars stand on these four sidings. Extrude the steel
+      // section above the ballast only over the level part of the yard.
+      if ([701315599, 701315585, 883068618, 701315580].includes(ref)) {
+        const from = railLocal(...a)[0], to = railLocal(...b)[0]
+        const lo = Math.max(from, ref === 701315599 ? -34 : 0), hi = Math.min(to, 380)
+        if (lo < hi) {
+          const [x, z] = mix(a, b, ((lo + hi) / 2 - from) / (to - from))
+          const { box } = frame(x, datum, z, ang)
+          const width = len * (hi - lo) / (to - from)
+          for (const gauge of [-0.76, 0.76]) {
+            box(0, 0.224, gauge, width, 0.09, 0.06, 0x583c2a)
+            box(0, 0.269, gauge, width, 0.034, 0.088, 0xaaa6a1)
+          }
+        }
+      }
       const n = Math.ceil(len / 0.635)
       if (Math.min(a[0], b[0]) > 677 || Math.max(a[0], b[0]) < 236) continue
       for (let j = 0; j < n; j++) {
@@ -1010,6 +1025,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
         while (carry < len) {
           const [x, z] = mix(a, b, carry / len)
           if (
+            (ref === 883068618 && railLocal(x, z)[0] < yardFrames.at(-1)[0]) ||
             Math.hypot(x - 594, z - 823) < 57 ||
             roadLookup.blocked(x - sin(ang) * 3.9, z + cos(ang) * 3.9, null, 0.49)
           ) {

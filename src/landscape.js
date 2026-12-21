@@ -35,7 +35,7 @@ import { powerClearing } from './substationPlan.js'
 import { inStationYard } from './stationYard.js'
 import { stationClearing } from './stationGardens.js'
 import { onRailApproach } from './levelCrossing.js'
-import { onForecourt } from './stationPlan.js'
+import { onForecourt, railLocal } from './stationPlan.js'
 import { onPlaza } from './plazas.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
@@ -999,6 +999,23 @@ export function forest(
     ) {
       for (let i = 0; i < 4; i++) rand()
       continue
+    }
+    // Winter views down the sidings show a low deciduous fringe on the bank
+    // and a clear strip between the outermost tracks.
+    if (x > 700 && x < 1060 && z > 1070 && z < 1480) {
+      const [u, w] = railLocal(x, z)
+      if (u > 40 && u < 430 && w > -29 && w < 100) {
+        const fringe = u < 360 && (w < -2 || w > 46)
+        if ((w >= -2 && w <= 46) || (w > 46 && w < 68 && roads.blocked(x, z, null, 1.5)) ||
+            (fringe && (trees[i] * 7 + trees[i + 1]) % 5 < 2)) {
+          for (let j = 0; j < 4; j++) rand()
+          continue
+        }
+        if (fringe) {
+          broad = true
+          h = Math.min(h * 0.7, 9.6)
+        }
+      }
     }
     // Pockets of lighter birch interrupt the mature, darker pine stands.
     // Keep the seed sequence and the skyline caps of the ridge.

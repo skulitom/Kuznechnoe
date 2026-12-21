@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {
   serviceWagons,
+  shunter,
+  yardTowers,
   express,
   islandTrain,
   wirePosts,
@@ -24,7 +26,7 @@ import { snowBanks } from './snowBanks.js'
 import { rollingStock } from './rollingStock.js'
 
 export function platform(ctx) {
-  const { frame, apron, rod, cable, plants } = ctx
+  const { frame, apron, rod, cable, plants, H } = ctx
   const updateTrain = rollingStock(ctx)
   ballastShadows(ctx)
   const drifts = []
@@ -237,28 +239,46 @@ export function platform(ctx) {
     [3.6, -7.6, 10, 1],
     [6.9, -8.8, 11.1, 2],
     [8, -12.2, 12, -2],
+    // Mixed stand in front of the office and the back of the cottages.
+    [88, -17, 15.2, -2], [93, -19, 12.4, 2], [111, -17, 18.5, -1],
+    [125, -20, 13.7, 1], [133, -6, 17.4, -3], [146, -8, 12.1, 3],
+    [174, -10, 10.8, 1], [186, -5, 13.5, -2], [239, -17, 15.5, 3],
+    [232, -34, 18.2, -2], [240, -38, 13.7, 1], [235, -51, 17.2, -1],
+    [249, -43, 17.3, -3], [266, -47, 13.6, 2], [266, -31, 20.4, -2],
+    [302, -40, 16.6, -2], [293, -23, 14.7, 1],
   ]) {
     plants.trees.push([...railPoint(u, w), height, k])
   }
-  // Lattice tower just northwest of the crossing and the two dead-end sidings.
-  const tower = at(-3.8, -3.29)
-  for (const s of [-1, 1]) {
-    for (const j of [-1, 1]) {
-      tower.box(s * 0.604, 10.6, j * 0.604, 0.089, 21.21, 0.089, 0x443932)
-      tower.box(s * 0.604, 0.207, j * 0.604, 0.249, 0.398, 0.249, 0x4b463e)
+  // Lattice floodlight towers at the buffer stops and down the sidings.
+  for (const [u, w] of yardTowers) {
+    const [x, z] = railPoint(u, w)
+    const tower = frame(x, H(x, z), z, bearing)
+    for (const s of [-1, 1]) {
+      for (const j of [-1, 1]) {
+        tower.box(s * 0.604, 10.6, j * 0.604, 0.089, 21.21, 0.089, 0x443932)
+        tower.box(s * 0.604, 0.207, j * 0.604, 0.249, 0.398, 0.249, 0x4b463e)
+      }
+      for (let i = 0; i < 12; i++) {
+        const y = 0.32 + i * 1.71
+        tower.box(s * 0.6, y, 0, 0.066, 0.064, 1.238, iron)
+        tower.box(0, y, s * 0.6, 1.238, 0.064, 0.066, iron)
+        for (const k of [-1, 1]) {
+          rod(tower.local(0.59 * k, y, s * 0.6), tower.local(-0.59 * k, y + 1.71, s * 0.6), 0.036, iron)
+          rod(tower.local(s * 0.6, y, 0.59 * k), tower.local(s * 0.6, y + 1.71, -0.59 * k), 0.036, iron)
+        }
+      }
     }
-    for (let i = 0; i < 12; i++) {
-      const y = 0.32 + i * 1.71
-      tower.box(s * 0.6, y, 0, 0.066, 0.064, 1.238, iron)
-      tower.box(0, y, s * 0.6, 1.238, 0.064, 0.066, iron)
-      for (const k of [-1, 1]) {
-        rod(tower.local(0.59 * k, y, s * 0.6), tower.local(-0.59 * k, y + 1.71, s * 0.6), 0.036, iron)
-        rod(tower.local(s * 0.6, y, 0.59 * k), tower.local(s * 0.6, y + 1.71, -0.59 * k), 0.036, iron)
+    tower.box(0, 20.85, 0, 2.18, 0.154, 2.18, iron)
+    for (const side of [-1, 1]) tower.box(0, 21.27, 0.954 * side, 1.874, 0.43, 0.094, 0x98978d)
+    for (const side of [-1, 1]) {
+      tower.box(0, 21.69, side, 2.26, 0.066, 0.064, iron)
+      for (const du of [-0.93, 0.93]) tower.box(du, 21.23, side, 0.064, 0.96, 0.064, iron)
+      for (const du of [-0.64, 0, 0.64]) {
+        tower.box(du, 21.98, side, 0.54, 0.43, 0.32, iron)
+        tower.box(du, 21.98, 1.17 * side, 0.46, 0.33, 0.048, 0xc7c7ba)
       }
     }
   }
-  tower.box(0, 20.85, 0, 2.18, 0.154, 2.18, iron)
-  for (const side of [-1, 1]) tower.box(0, 21.27, 0.954 * side, 1.874, 0.43, 0.094, 0x98978d)
   for (const [u, w] of [
     [-0.46, -4.73],
     [-1.03, -10.51],
@@ -356,6 +376,7 @@ function ballastShadows({ scene, Batch, surface }) {
   base((express.start + express.end) / 2, express.w, express.end - express.start + 1, 4.94)
   for (const { u, w, length, turn } of islandTrain) base(u, w, length + 1, 4.5, turn)
   for (const [u, w, t] of serviceWagons) base(u, w, 14.5, 4.4, t)
+  base(shunter[0], shunter[1], 17, 4.4, shunter[2])
   base(-0.3, 6.65, 39, 3.1)
   base(31, -0.12, 57, 5.52)
   const m = b.finish(scene, shade)

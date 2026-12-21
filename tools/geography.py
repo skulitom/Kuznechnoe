@@ -492,3 +492,6 @@ Image.fromarray(np.clip(colour * light[:, :, None], 0, 255).astype("uint8")).sav
 Image.fromarray((np.clip(nd.distance_transform_edt(wet), 0, 64) * 3.95).astype("uint8")).save(
     out / "shore.png"
 )
+
+from rail_bay import finish_bay
+finish_bay(out, root, ways)

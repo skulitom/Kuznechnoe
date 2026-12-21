@@ -2,7 +2,7 @@ import { club, clubPoint, planCoordinates, opening } from './plazas.js'
 import { walks } from './retailPlan.js'
 import { cushion, zebras, zebraAngle } from './roadSigns.js'
 import * as T from 'three'
-import { railPoint, datum, deck, bearing, nameBoards } from './stationPlan.js'
+import { railPoint, datum, deck, bearing, nameBoards, yardFrames } from './stationPlan.js'
 import { paving } from './paving.js'
 
 // Small street-level details visible around Yubileynaya and Novostroyek.
@@ -167,13 +167,18 @@ export function streetDetails({ scene, H, frame, rod, cable, surface, roads, roa
     }
   }
   // Catenary frames across the parallel sidings and platform tracks.
-  for (let i = 1; i <= 10; i++) {
-    // Bring the support beyond the island tip, clear of the walking line.
-    const [x, z] = i < 5 ? [584 + i * 30, 830 + i * 42.5] : railPoint(19.92 + (i - 6) * 52, 21.94)
-    const { box, local } = frame(x, i < 5 ? H(x, z) : datum, z, bearing)
-    for (const side of [-16, 24]) box(0, 5, side, 0.246, 12, 0.246, 0x96948c)
-    for (let h of [8.8, 10]) box(0, h, 4, 0.158, 0.092, 40.8, 0x595955)
-    for (let j = -16; j < 24; j += 2) {
+  for (let i = 1; i < 5 + yardFrames.length; i++) {
+    const span = yardFrames[i - 5]
+    const [x, z] = span ? railPoint(span[0], 21.94) : [584 + i * 30, 830 + i * 42.5]
+    const { box, local } = frame(x, span ? datum : H(x, z), z, bearing)
+    const end = span ? span[2] - 21.94 : 24
+    for (const side of [-16, end]) {
+      const p = local(0, 0, side)
+      const foot = H(p.x, p.z) - p.y - 0.34
+      box(0, (11 + foot) / 2, side, 0.246, 11 - foot, 0.246, 0x96948c)
+    }
+    for (let h of [8.8, 10]) box(0, h, (end - 16) / 2, 0.158, 0.092, end + 16.8, 0x595955)
+    for (let j = -16; j < end - 1.05; j += 2) {
       rod(local(0, 8.8, j), local(0, 10, j + 1), 0.058, 0x646463)
       rod(local(0, 10, j + 1), local(0, 8.8, j + 2), 0.058, 0x646463)
     }
@@ -184,7 +189,7 @@ export function streetDetails({ scene, H, frame, rod, cable, surface, roads, roa
       rod(local(0, 6.11, -16), local(0, 7.86, -18.05), 0.05, metal)
       box(0, 10.61, -16.71, 0.087, 0.087, 2.154, metal)
       for (let d = -17.67; d < -16.11; d += 0.392) box(0, 10.77, d, 0.08, 0.258, 0.093, metal)
-      for (let j = -16; j < 24; j += 2) {
+      for (let j = -16; j < end - 1.05; j += 2) {
         rod(local(0, 8.8, j), local(0, 10, j), 0.025, metal)
         rod(local(0, 8.8, j + 1), local(0, 10, j + 1), 0.025, metal)
       }
@@ -192,12 +197,13 @@ export function streetDetails({ scene, H, frame, rod, cable, surface, roads, roa
         const a = local(0, 7.92, w)
         rod(local(0, 8.812, w + 0.54), a, 0.03, metal)
         for (let h of [7.927, 8.016, 8.113]) box(0, h, w, 0.136, 0.066, 0.138, metal)
-        if (i !== 10)
+        if (i - 5 < yardFrames.length - 1)
           for (let j = 0; j < 8; j++) {
             const line = (t) => local(52 * t, 7.835 - 2.874 * t * (1 - t), w)
             cable(line(j / 8), line((j + 1) / 8), metal)
             cable(line(j / 8), local(j * 6.5, 6.796, w), metal)
-            cable(local(j * 6.5, 6.796, w), local((j + 1) * 6.5, 6.796, w), metal)
+            // The mapped through line already has its own contact wire.
+            if (w !== 4.57) cable(local(j * 6.5, 6.796, w), local((j + 1) * 6.5, 6.796, w), metal)
           }
       }
       continue

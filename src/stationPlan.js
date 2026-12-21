@@ -135,16 +135,34 @@ export const wirePosts = [
 ]
 export const nameBoards = [9.4, 51.05]
 export const accessRamp = { base: flights[1], left: -2.49, right: -1.38, landing: 1.37 }
+// Straight portions of OSM 701315585, 883068618 and 701315580 in
+// platform coordinates. The wagons are a winter snapshot. Lengths and
+// colours are inferred where trees obscure the ends of the trains.
+const freightPitch = 13.89
+const along = (u, [a, b, c, d]) => {
+  const slope = (d - b) / (c - a)
+  return [u, b + slope * (u - a), Math.atan(slope)]
+}
+function freightRow(start, count, segments) {
+  return Array.from({ length: count }, (_, i) => {
+    const u = start + freightPitch * i
+    return along(u, segments.find(segment => u < segment[2]))
+  })
+}
+const farSiding = [36.11, 32.08, 344.09, 32.51]
+export const shunter = along(60.5, farSiding)
 export const serviceWagons = [
-  // wagon centres relative to the two buffer stops and main goods line
-  ...Array.from({ length: 7 }, (_, i) => [
-    3 + i * 13.89,
-    15.72 + Math.abs(i * 13.89 - 41) * 0.0015,
-    i < 3 ? -0.0025 : 0.0012,
-  ]),
   [-12, -10.16, -0.0324],
   [-25.9, -9.7, -0.0324],
+  ...freightRow(3, 27, [[-155.2, 16.2, 43.9, 15.67], [43.9, 15.67, 372.2, 16.102]]),
+  ...freightRow(73.5, 22, [[-21.8, 27.09, 135.19, 26.6], [135.19, 26.6, 300.99, 26.82], [300.99, 26.82, 424, 25.38]]),
+  ...freightRow(75.86, 22, [farSiding, [344.09, 32.51, 419.67, 31.37]]),
 ]
+export const yardTowers = [[-3.8, -3.29], [83.6, 6.88], [311, -1.24], [580, 17]]
+// Keep the footpath on the lake side clear as it hugs the last siding.
+export const yardFrames = Array.from({ length: 9 }, (_, i) => [
+  -32.08 + i * 52, 5.94, i === 6 || i === 7 ? 48.6 : 45.94,
+])
 export function stationSurface(u, w) {
   const floor = trainFloor(u, w)
   if (floor != null) return floor
@@ -196,7 +214,12 @@ export function depotObstacles() {
   rect(wirePosts[2][0] - 1.43, wirePosts[2][1], 0.24, 0.23)
   for (const w of [accessRamp.left, accessRamp.right, 1.45]) rect(59.36, w, 3.86, 0.055)
   for (const [u, w, angle] of serviceWagons) rect(u, w, 13.46, 3.14, angle)
-  rect(-3.8, -3.29, 1.25, 1.25)
+  rect(...shunter.slice(0, 2), 16.05, 3.14, shunter[2])
+  for (const [u, w] of yardTowers) rect(u, w, 1.25, 1.25)
+  for (const [u, near, far] of yardFrames) {
+    rect(u, near, 0.26, 0.26)
+    rect(u, far, 0.26, 0.26)
+  }
   rect(31.45, -2.37, 3.36, 0.09)
   rect(31.45, -2.02, 2.87, 0.52)
   rect(-21.27, -55.24, 6.32, 4.75)

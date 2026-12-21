@@ -67,6 +67,10 @@ import {
   board,
   datum,
   platformWays,
+  serviceWagons,
+  shunter,
+  yardTowers,
+  yardFrames,
 } from '../src/stationPlan.js'
 import {
   cutExcavation,
@@ -111,6 +115,7 @@ import { displays, range } from '../src/marketRange.js'
 import { eyeHeight, walker } from '../src/walk.js'
 import { roofField } from '../src/roofWalk.js'
 import { places } from '../src/places.js'
+import { waterField } from '../src/swimming.js'
 import { journey } from '../src/world.js'
 import { sampler } from '../src/landscape.js'
 import { addCrown, plantShrub, plantTree } from '../src/treePlacement.js'
@@ -1813,6 +1818,63 @@ test('both sides of the timber station have four walkable treads and a level for
   }
   const p = places.find(({ id }) => id === 'station')
   assert.equal(stepHeight(...planCoordinates(depot, ...p.walk)), 0.114)
+})
+
+test('freight axles stay over the mapped rails and the lakeside path stays open', () => {
+  const player = walker(town, {}, true, H)
+  const track = new Map(town.rails.map(([line, , , id]) => [id, line]))
+  for (const [u, w, turn] of [...serviceWagons, shunter]) {
+    assert.ok(player.start(...railPoint(u, w), 0).error)
+    const line = track.get(w < 0 ? 701315599 : w < 20 ? 701315585 : w < 30 ? 883068618 : 701315580)
+    const truck = u === shunter[0] ? 4.95 : 4.37
+    for (const end of [-truck, truck]) {
+      for (const d of [end - 1.18, end + 1.18]) {
+        const [x, z] = railPoint(u + d * Math.cos(turn), w + d * Math.sin(turn))
+        const axle = new THREE.Vector3(x, 0, z)
+        const hit = new THREE.Vector3()
+        assert.ok(line.some(([a, b], i) => {
+          if (!i) return false
+          const [c, e] = line[i - 1]
+          const rail = new THREE.Line3(new THREE.Vector3(c, 0, e), new THREE.Vector3(a, 0, b))
+          return rail.closestPointToPoint(axle, true, hit).distanceTo(axle) < 0.1
+        }), `Axle off centre at ${u},${w}`)
+        assert.ok(Math.abs(H(x, z) - datum) < 0.03, `Track bed at ${u},${w}`)
+      }
+    }
+  }
+  for (const [u, ...posts] of [...yardTowers, ...yardFrames]) {
+    for (const w of posts) assert.ok(player.start(...railPoint(u, w), 0).error)
+  }
+  for (const i of [299, 685]) checkStationLane(town.roads[i][0], player, 0.23)
+})
+
+test('Bogatyrsky Bay reaches the station inlet, supports swimming and freezes in winter', () => {
+  const bay = town.lakes.find(([, ring]) => ring.some(([x, z]) => x === 618.8 && z === 1240.8))
+  const wet = waterField([bay])
+  // South of the walking boundary the lake continues into the backdrop.
+  assert.equal(wet(1600, 2490).level, 8)
+  assert.ok(H(1600, 2490) < 8)
+  const inlet = town.streams.find(line => line.at(-1)[0] === 643.5 && line.at(-1)[1] === 1237.2)
+  assert.equal(wet(...inlet.at(-1)).level, 8)
+  assert.ok(Math.abs(H(...inlet.at(-1)) - 8) < 0.25)
+  assert.ok(!town.streams.some(line => line.every(p => wet(...p))))
+  const state = { yaw: 0, season: 1 }
+  const player = walker(town, state, false, H, H)
+  for (const [x, z] of [[705, 1290], [851, 1420], [990, 1600], [1230, 1900]]) {
+    assert.ok(H(x, z) < 8 && wet(x, z).level === 8)
+    Object.assign(state, { x, z, season: 1 })
+    assert.deepEqual(player.start(x, z, 0, false, true), { x, z })
+    player.step(0.1, 0, 0, false)
+    assert.ok(state.swimming && !state.onIce)
+    state.season = 3
+    player.step(0.1, 0, 0, false)
+    assert.ok(!state.swimming && state.onIce)
+  }
+  const trees = readFileSync('public/geo/trees.bin')
+  for (let i = 0; i < trees.length; i += 6) {
+    const x = trees.readUInt16LE(i) / 10 - 2800, z = trees.readUInt16LE(i + 2) / 10 - 2800
+    if (z > 1200) assert.ok(!wet(x, z), `Tree over the bay at ${x},${z}`)
+  }
 })
 
 test('station steps, boarding areas and crossing match the mapped platform centre lines', () => {
@@ -4403,7 +4465,8 @@ test('the railway lake has a wet bed on both sides of the planked bridge, with d
 
 test('open stream beds are below the surface and meet the banks, buried drains leave the lane intact', () => {
   const network = channels(town, H, roadIndex(town.roads))
-  assert.equal(network.lines.length, 59)
+  // The centreline wholly inside Bogatyrsky Bay no longer creates stream banks.
+  assert.equal(network.lines.length, 58)
   assert.equal(town.waterways.length, town.streams.length)
   for (const [i, [, covered]] of town.waterways.entries()) {
     assert.equal(

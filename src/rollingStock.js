@@ -1,6 +1,7 @@
+import { freightYard } from './freightYard.js'
 import { passengerTrains } from './passengerTrains.js'
 import { panels, photoPlane } from './projection.js'
-import { bearing, blueW, blueTurn, cabStart, cars, carLength, datum, railPoint, serviceWagons } from './stationPlan.js'
+import { bearing, blueW, blueTurn, cabStart, cars, carLength, datum, railPoint } from './stationPlan.js'
 
 // ET2ML-078. The two ends use the same view of the cab from Никич,
 // CC BY-SA 3.0. Crop tightly to the metalwork and windows, excluding
@@ -138,27 +139,6 @@ export function rollingStock(ctx) {
     }
   }
   face.finish()
-  for (const [i, [u, w, turn]] of serviceWagons.entries()) {
-    const [x, z] = railPoint(u, w),
-      f = frame(x, datum, z, bearing + turn),
-      { box, local } = f
-    const coat = [0x394a3c, 0x484e39, 0x344c41, 0x443934, 0x4c5241, 0x334437, 0x424136, 0x663e2d, 0x63392b][i]
-    truck(f, -4.37)
-    truck(f, 4.37)
-    box(0, 1.39, 0, 13.46, 0.41, 2.89, 0x322e29)
-    box(0, 1.347, 0, 14, 0.22, 0.458, dark)
-    for (let side of [-1, 1]) {
-      box(0, 2.568, 1.467 * side, 13.464, 2.344, 0.112, coat)
-      for (const y of [1.52, 2.38, 3.74]) box(0, y, 1.52 * side, 13.49, 0.087, 0.109, rust)
-      for (let j = -6.62; j <= 6.64; j += 1.324) box(j, 2.55, 1.555 * side, 0.132, 2.447, 0.144, coat)
-      box(6.63 * side, 2.598, 0, 0.136, 2.358, 3.044, coat)
-      for (const z of [-1.39, 0, 1.39]) box(6.742 * side, 2.572, z, 0.122, 2.395, 0.119, rust)
-      for (let j = 0; j < 4; j++) box(6.762 * side, 1.72 + j * 0.49, 0, 0.14, 0.144, 2.899, coat)
-      rod(local(-6.58, 1.58, 1.53 * side), local(-5.34, 3.67, 1.53 * side), 0.075, rust)
-      rod(local(6.58, 1.58, 1.53 * side), local(5.34, 3.67, 1.53 * side), 0.075, rust)
-      for (let j = 0; j < 5; j++)
-        box(-4.588, 3.192 - j * 0.096, 1.531 * side, 0.674 - (j % 3) * 0.095, 0.041, 0.021, 0x9a9887)
-    }
-  }
+  freightYard(ctx, truck)
   return passengerTrains(ctx, truck)
 }
