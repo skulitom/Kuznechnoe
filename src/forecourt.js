@@ -2,6 +2,8 @@ import * as T from 'three'
 import { bearing, railPoint } from './stationPlan.js'
 import { paving } from './paving.js'
 
+const tau = Math.PI * 2
+
 // August 2013, both directions along Privokzalnaya. Shop locations and
 // orientations follow the mapped outlines. Rear elevations are estimates.
 export function forecourt({
@@ -16,14 +18,14 @@ export function forecourt({
   apron,
   footway,
   plants,
+  gravel,
   roadLookup,
   Batch,
   surface,
 }) {
   let seed = 178027907
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const tau = Math.PI * 2,
-    grey = 0x83817b,
+  const grey = 0x83817b,
     white = 0xe4dfcd,
     metal = 0x575755,
     brown = 0x533e31
@@ -179,18 +181,48 @@ export function forecourt({
   facade(bay, 4.01, 3.42, 3.03, 0xeaddca, true)
   bay.box(0, 3.015, 0, 4.44, 0.199, 3.773, 0x6a5950)
   glass(bay, -0.13, -1.738, 1.786, 1.055, 0.741, -1)
-  // Red shop and its green plank door, with a narrow brick annex to the south.
+  // Privokzalnaya, 2025. The shop has a faded panel on the end that
+  // faces arriving passengers. Retain the plank door from the older view.
   const shop = site(-30.38, -55.06, 11.077, -0.032)
-  facade(shop, 11.87, 5.146, 2.99, 0xb14c48)
-  shop.box(0, 3.034, 0, 12.42, 0.18, 5.91, 0xbfc1b9)
-  shop.box(0, 2.917, -2.97, 12.49, 0.143, 0.097, white)
+  facade(shop, 11.87, 5.146, 2.99, 0x974142)
+  const eave = (u, w, dy = 0) => shop.local(u, 3.261 + w * 0.091 + dy, w)
+  tops.face([eave(-6.18, -3.15), eave(6.18, -3.15), eave(6.18, 2.84), eave(-6.18, 2.84)], 0x887972)
+  for (const s of [-1, 1]) {
+    const u = 5.935 * s
+    solid.face([shop.local(u, 2.99, -2.573), shop.local(u, 2.99, 2.573), eave(u, 2.573), eave(u, -2.573)], 0x803635)
+    rod(eave(s * 6.18, -3.15), eave(s * 6.18, 2.84), 0.055, 0xa79f93)
+    shop.box(u, 1.68, 2.581, 0.095, 3.34, 0.088, 0x723736)
+  }
+  shop.box(0, 3.234, 2.54, 11.84, 0.49, 0.06, 0x803635)
+  shop.box(0, 2.937, -3.139, 12.42, 0.117, 0.09, 0xab9c8f)
   shop.box(0, 2.868, -2.687, 12.24, 0.121, 0.171, brown)
+  for (let i = 0; i < 18; i++) rod(eave(-5.95 + i * 0.7, -3.15), eave(-5.95 + i * 0.7, 2.84), 0.018, 0xa6998a)
+  const shopEnd = site(-36.312, -54.87, 11.077, Math.PI / 2 - 0.032)
+  shopEnd.box(-1.17, 1.17, 0.035, 1.12, 2.34, 0.092, 0x652c30)
+  shopEnd.box(-1.17, 1.14, 0.089, 1.025, 2.268, 0.042, 0xa85554)
+  for (const y of [0.36, 1.84]) shopEnd.box(-1.69, y, 0.119, 0.038, 0.17, 0.035, metal)
+  shopEnd.box(-0.747, 1.08, 0.129, 0.094, 0.078, 0.069, metal)
+  shopEnd.box(-0.42, 2.689, 0.094, 3.16, 0.598, 0.134, 0x7d5433)
+  sign(shopEnd, -0.42, 2.689, 0.17, 3.11, 0.552, '#dbb970', '#7d3928', ['ПРОДУКТЫ'])
+  // Low weathered return against the garage wall, with lapped metal sheets.
+  for (let i = 0; i < 5; i++) {
+    const w = 2.86 + i * 0.61
+    shop.box(-5.747, 0.937, w, 0.071, 2.27, 0.606, i % 2 ? 0x673937 : 0x714341)
+    shop.box(-5.789, 0.937, w + 0.29, 0.061, 2.28, 0.039, 0x523430)
+  }
+  shop.box(-5.74, 2.112, 4.067, 0.32, 0.09, 3.13, 0x948d82)
   shop.box(2.719, 1.249, -2.653, 1.549, 2.465, 0.16, 0x493423)
   shop.box(2.72, 1.189, -2.754, 1.375, 2.346, 0.103, 0x211d1b)
   shop.box(1.418, 1.21, -2.922, 1.322, 2.417, 0.101, 0x1f5649, 0.226)
   for (let i = 0; i < 9; i++)
     shop.box(0.854 + i * 0.142, 1.212, -3.109 + i * 0.032, 0.017, 2.398, 0.023, 0x193e34, 0.226)
   shop.box(1.43, 1.517, -2.996, 0.341, 0.491, 0.028, 0xe1ded3, 0.226)
+  for (let i = 0; i < 9; i++)
+    shop.box(1.432, 1.69 - i * 0.042, -3.015, i % 3 ? 0.21 : 0.26, i ? 0.011 : 0.03, 0.006, i ? metal : 0x884132, 0.226)
+  shop.box(0.886, 1.09, -3.155, 0.033, 0.32, 0.04, 0xa69476)
+  shop.box(2.737, 0.035, -2.967, 1.81, 0.135, 0.712, 0x989085)
+  shop.box(2.724, 2.672, -2.714, 0.68, 0.111, 0.213, metal)
+  shop.box(2.724, 2.62, -2.724, 0.562, 0.077, 0.175, white)
   shop.box(3.838, 0.287, -3.139, 0.467, 0.659, 0.455, 0x635447)
   shop.box(3.838, 0.61, -3.139, 0.525, 0.125, 0.518, 0x27292b)
   shop.box(6.219, 2.487, -1.461, 0.494, 0.668, 0.935, 0xe2e1d3)
@@ -256,10 +288,10 @@ export function forecourt({
   const facadeMesh = panels.finish(scene, skin, {}, true)
   facadeMesh.material.emissiveMap = skin
   facadeMesh.material.emissive.set(0x28251f)
-  landscape({ site, ground, H, rod, cable, solid, apron, footway, plants, random, roadLookup })
+  landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel, plants, random, roadLookup })
 }
 
-function landscape({ site, ground, H, rod, cable, solid, apron, footway, plants, random, roadLookup }) {
+function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel, plants, random, roadLookup }) {
   const pave = (coords, material = apron, col = 0xd4cbbf, dy = 0.099) => {
     paving(
       material,
@@ -308,8 +340,12 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, plants,
   rect(26.1, -7.02, 72.28, -2.58)
   rect(49.51, -12.91, 69.83, -7.02)
   rect(28.15, -28.04, 61.53, -25.78)
-  rect(-48.69, -58.37, -36.24, -46, footway, 0xb0a48e)
-  rect(-36.3, -58.46, -18.09, -57.39, footway, 0xa39884)
+  // Follow the skewed shop wall, with a continuous hard shoulder to the
+  // road. Opposite, the hedge opens around a gravel parking bay.
+  rect(-48.69, -58.68, -36.24, -46, apron, 0xa39b91)
+  rect(-36.24, -58.68, -18.09, -57.27, apron, 0xa39889)
+  pave([[-32.7, -64], [-11.6, -64], [-14.5, -72.14], [-27.6, -72.6], [-32.3, -68.39]],
+    gravel, 0xb6aa9a, 0.105)
   rect(-18.09, -58.62, -8.49, -35.4, footway, 0xb3a99a)
   rect(-17.2, -35.4, -8.65, -22.12, footway, 0xb2a291)
   pave(
@@ -323,11 +359,27 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, plants,
     0xac9c84,
     0.093,
   )
+  // A pair of rough granite blocks mark the start of the parking bay.
+  for (const [u, w, r] of [[-33.55, -67.6, 0.86], [-32.78, -68.73, 0.56]]) {
+    const { local } = site(u, w)
+    const rim = (i, top) => {
+      const angle = i * tau / 7
+      const scale = r * (top ? 0.63 : 1.24) * (1 + 0.14 * Math.sin(i * 4))
+      return local(Math.cos(angle) * scale, top ? r * (0.52 + 0.16 * Math.cos(angle)) : -0.19,
+        Math.sin(angle) * scale * 0.82)
+    }
+    for (let i = 0; i < 7; i++) {
+      const k = (i + 1) % 7
+      solid.face([rim(i, false), rim(i, true), rim(k, true), rim(k, false)], 0x82786f)
+      solid.face([rim(i, true), local(0, r * 0.67, 0), rim(k, true)], 0x988f82, null, [0, 1, 2])
+    }
+  }
   const shrub = (u, w, h) => {
     const [x, z] = railPoint(u, w)
     const foliage = [h, 4 + Math.floor(random() * 4), random(), random(), random()]
     // Break the hedge where the side lanes meet Privokzalnaya.
     if (u < -46 && roadLookup.blocked(x, z, null, h * 0.94)) return
+    if (u > -34.7 && u < -10.2 && w < -63) return
     plants.shrubs.push(x, H(x, z), z, ...foliage)
   }
   const tree = (u, w, h, k, paint = false) => {
@@ -393,8 +445,11 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, plants,
     [-100, -56, -50, -49, 1303],
   ]) {
     for (let j = 0; j < count; j++) {
-      const [x, z] = railPoint(a + (c - a) * random(), b + (d - b) * random())
-      plants.meadow.push(x, H(x, z) - 0.038, z, 0.158 + random() ** 2 * 0.371)
+      const u = a + (c - a) * random(), w = b + (d - b) * random()
+      const h = 0.158 + random() ** 2 * 0.371
+      if (u > -33 && u < -11 && w < -63) continue
+      const [x, z] = railPoint(u, w)
+      plants.meadow.push(x, H(x, z) - 0.038, z, h)
     }
   }
   let prior

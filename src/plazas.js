@@ -1,6 +1,14 @@
 import { retailGround, retailFloor } from './retailPlan.js'
 import { onFairPaving, fairLevel } from './fairPlan.js'
 
+// Yubileynaya 8A. Positive depth runs from the brick frontage to the street.
+export const mail = {
+  id: 17857370,
+  front: [1174.4, -178.9, Math.atan2(8.3, 21.3)],
+  trees: [[-6.7, 19.8], [-11.1, 14.2], [9.9, 16.1], [12.1, 17.1], [9.84, 5.1]],
+  sign: [1161.62, -160.7],
+  stairs: [4.09, 4.83, 3.02, 4.82],
+}
 export const club = {
   x: 1102.54,
   z: -121.26,

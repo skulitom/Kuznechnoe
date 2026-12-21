@@ -136,7 +136,7 @@ export function kniObstacles(at) {
   stop(0, -0.856, 4.76, 0.112)
   for (const side of [-1, 1]) stop(side * 2.34, -0.092, 0.105, 1.67)
   stop(0, -0.45, 3.8, 0.5)
-  stop(-3.67, 0.81, 0.093, 0.093)
+
   at(notice)(0, 0, 2.56, 0.14)
   for (const pos of litterBins) at(pos)(0, 0, 0.47, 0.43)
   gardenSpans((pos, len) => at(pos)(0, 0, len + 0.042, 0.089))
@@ -170,6 +170,13 @@ export const kniTrees = [
   [-198.7, -245.64, 14, 2],
   [-205.3, -245.7, 10, 0],
   [-219.61, -247.98, 12, 2],
+  // Birch and alder on the cut bank behind the shelter.
+  [-56.72, -113.03, 8.3, 1],
+  [-59.75, -115.6, 11.8, 2],
+  [-62.05, -117.56, 8.9, 0],
+  [-63.46, -121.83, 12.3, 1],
+  [-64.13, -113.22, 10.6, 3],
+  [-65.42, -119.8, 9.6, 2],
 ]
 
 export const brickLaneTrees = [

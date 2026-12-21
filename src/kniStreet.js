@@ -2,9 +2,8 @@ import * as T from 'three'
 import { cornerPoint } from './crossroads.js'
 import { highwayTrees, kniTrees, kniStop, notice, seats, litterBins, gardenSpans, shelterPad } from './kniPlan.js'
 
-// The stop's position, furniture and nearby fences are mapped. The steel
-// frame, sheeting, colours and notices are an interpretation of a roadside
-// shelter. The type on the signs is drawn locally.
+// The half screens and open bays follow the 2025 highway view. The small
+// timetable and notices are drawn locally without real service times.
 function stopArtwork(surface) {
   const atlas = surface(1024, 1024, (c, w, h) => {
     let seed = 137
@@ -19,28 +18,11 @@ function stopArtwork(surface) {
       c.fillStyle = colour
       c.fillText(label, x, y)
     }
-    rect('#1d547f', 0, 0, w, 164)
-    c.strokeStyle = '#efeee3'
-    c.lineWidth = 5
-    c.strokeRect(10, 10, 1004, 143)
-    label('КУЗНЕЧНОЕ   КНИ', 512, 116, 101)
-    rect('#204c98', 0, 170, 300, 426)
-    rect('#f6f5ec', 22, 192, 256, 253)
-    rect('#21252a', 50, 260, 200, 92)
-    rect('#21252a', 53, 253, 188, 81)
-    for (let i = 0; i < 5; i++) rect('#f4f4ed', 57 + i * 38, 265, 33, 39)
-    for (const x of [88, 211]) {
-      c.fillStyle = '#21252a'
-      c.beginPath()
-      c.arc(x, 351, 17, 0, Math.PI * 2)
-      c.fill()
-    }
-    // Painted sheet with rain streaks and a dirt line above the lower rail.
     const g = c.createLinearGradient(0, 178, 0, 591)
-    g.addColorStop(0, '#738c95')
-    g.addColorStop(0.22, '#a4babc')
-    g.addColorStop(0.76, '#c7cfc8')
-    g.addColorStop(1, '#797f77')
+    g.addColorStop(0, '#234576')
+    g.addColorStop(0.22, '#376da3')
+    g.addColorStop(0.76, '#305d9c')
+    g.addColorStop(1, '#3f5066')
     rect(g, 310, 170, 714, 425)
     for (let j = 0; j < 1300; j++) {
       const x = 310 + rand() * 714
@@ -80,8 +62,15 @@ function stopArtwork(surface) {
         sheet(0, 0, 96 + rand() * 12, 122 + rand() * 27, '')
         c.restore()
       }
-    rect('#475052', 748, 602, 276, 422)
-    sheet(760, 618, 248, 382, 'АВТОБУС')
+    rect('#e4dfc6', 748, 602, 276, 422)
+    rect('#34588b', 753, 610, 266, 52)
+    label('РАСПИСАНИЕ', 886, 648, 31)
+    for (let i = 0; i < 13; i++) {
+      const y = 682 + i * 23
+      rect('#aaa899', 760, y, 248, 2)
+      for (let j = 0; j < 5; j++) rect('#716c60', 764 + j * 49, y + 7, 21 + rand() * 17, 8)
+    }
+    rect('#34588b', 753, 993, 266, 24)
     // Weathering, including on the enamel signs.
     for (let j = 0; j < 94000; j++) {
       rect(
@@ -160,54 +149,42 @@ export function kniStreet({
       box(u, 0.013, w, 0.225, 0.025, 0.202, oxide)
       for (const k of [-1, 1]) box(u + 0.078 * k, 0.032, w + 0.069, 0.031, 0.033, 0.029, steel)
     }
-  for (const u of [-2.34, -1.17, 0, 1.17, 2.34]) {
-    box(u, 1.21, -0.88, 0.085, 2.42, 0.087, teal)
-    box(u, 0.114, -0.88, 0.154, 0.225, 0.148, trim)
+  const blue = 0x4277a5
+  const up = (w) => 2.48 + 0.083 * w
+  for (const u of [-2.34, 0, 2.34]) {
+    for (const w of [-0.88, 0.72]) {
+      // Hang the timetable from the front beam, leaving the bench approach open.
+      const base = !u && w > 0 ? 1.87 : 0
+      box(u, (up(w) + base) / 2, w, 0.068, up(w) - base, 0.071, blue)
+      if (!base) box(u, 0.116, w, 0.078, 0.232, 0.081, oxide)
+    }
+    rod(local(u, up(-1.14) - 0.05, -1.14), local(u, up(1.12) - 0.05, 1.12), 0.042, blue)
   }
   for (const side of [-1, 1]) {
     const u = side * 2.34
-    box(u, 1.24, 0.72, 0.095, 2.48, 0.095, teal)
-    box(u, 0.114, 0.72, 0.167, 0.225, 0.154, trim)
-    box(u, 2.33, -0.05, 0.08, 0.094, 1.87, teal)
-    box(u, 1.12, -0.076, 0.032, 1.94, 1.52, 0x8a9d9b)
-    const end = frame(x + Math.cos(yaw) * u, y, z + Math.sin(yaw) * u, yaw + Math.PI / 2)
-    for (const k of [-1, 1]) panel(end.local, -0.076, 1.12, k * 0.018, 1.515, 1.94, steelSheet, k)
-    for (const h of [0.155, 1.0, 2.106]) box(u, h, -0.076, 0.07, 0.058, 1.55, teal)
-    rod(local(u, 2.33, -0.8), local(u, 2.49, 1.04), 0.049, teal)
+    const end = frame(...local(u, 0, 0), yaw + Math.PI / 2)
+    panel(end.local, -0.08, 0.93, 0, 1.59, 1.07, steelSheet)
+    panel(local, side * 1.17, 0.93, -0.88, 2.33, 1.07, steelSheet, 1, 0xdddddd)
+    for (const h of [0.39, 1.47]) box(u, h, -0.08, 0.052, 0.042, 1.6, blue)
+    rod(local(u, 2.18, 0.72), local(u - 0.32 * side, up(0.72) - 0.07, 0.72), 0.019, blue)
   }
-  for (const s of [-1, 1]) {
-    for (const k of [-1, 1])
-      panel(local, s * 1.17, 1.16, -0.886 + k * 0.022, 2.33, 2, steelSheet, k, k < 0 ? 0xc3c3c3 : 0xcccccc)
+  for (const h of [0.39, 1.47]) box(0, h, -0.88, 4.74, 0.048, 0.055, blue)
+  for (const [u, v, width] of [[-1.9, 1.31, 0.15], [-1.54, 1.22, 0.09], [-0.62, 1.3, 0.17], [1.8, 1.37, 0.08]])
+    box(u, v, -0.874, width, 0.067, 0.009, 0xc7c3ad)
+  for (const w of [-0.88, -0.08, 0.72]) box(0, up(w) - 0.047, w, 4.97, 0.075, 0.059, oxide)
+  // Folded, weathered sheets. Each crease continues across the underside.
+  const edge = (i, w) => local(-2.625 + i * 0.075, up(w) + (i % 2) * 0.035, w)
+  for (let i = 0; i < 70; i++) {
+    const sheet = [edge(i, -1.18), edge(i, 1.19), edge(i + 1, 1.19), edge(i + 1, -1.18)]
+    tops.face(sheet, i % 12 < 6 ? 0x837162 : 0x74665e)
+    solid.face(sheet.slice().reverse().map((p) => p.clone().setY(p.y - 0.012)), 0x765142)
   }
-  for (const h of [0.18, 1.04, 2.14]) box(0, h, -0.885, 4.75, 0.076, 0.079, teal)
-  for (const u of [-2.18, 2.18])
-    rod(local(u, 1.96, 0.73), local(u - 0.44 * Math.sign(u), 2.439, 0.73), 0.025, teal)
-  const up = (w) => 2.403 + 0.076 * w
-  const roof = (a, b, c, d, dy) => [
-    local(a, up(c) + dy, c),
-    local(a, up(d) + dy, d),
-    local(b, up(d) + dy, d),
-    local(b, up(c) + dy, c),
-  ]
-  tops.face(roof(-2.61, 2.61, -1.16, 1.18, 0.045), 0x768a8c)
-  solid.face(roof(-2.61, 2.61, -1.16, 1.18, 0.031), 0x566865)
-  for (let i = -16; i <= 16; i++) {
-    const a = i * 0.159
-    rod(local(a, up(-1.16) + 0.048, -1.16), local(a, up(1.18) + 0.048, 1.18), 0.019, 0x9aabab)
+  box(0.304, 2.17, 0.727, 0.53, 0.593, 0.039, trim)
+  panel(local, 0.304, 2.17, 0.751, 0.502, 0.566, [751, 604, 1020, 1020])
+  for (const [u, w, h] of [[-3.2, -2.9, 1.4], [-1.7, -3.1, 1.9], [0.8, -3.45, 1.45], [2.95, -3.6, 1.8]]) {
+    const [a, b] = ground(u, w)
+    plants.shrubs.push(a, H(a, b), b, h, 5, 0.3, 0.62, h)
   }
-  for (const end of [1.18, -1.16]) {
-    box(0, up(end) - 0.019, end, 5.24, 0.155, 0.058, teal)
-    box(0, up(end) + 0.056, end, 5.266, 0.028, 0.074, steel)
-  }
-  box(0, 2.449, 1.201, 3.13, 0.523, 0.061, trim)
-  panel(local, 0, 2.449, 1.237, 3.08, 0.49, [3, 3, 1021, 160])
-  box(1.66, 1.546, -0.799, 0.54, 0.756, 0.048, trim)
-  panel(local, 1.66, 1.546, -0.77, 0.49, 0.713, [751, 604, 1020, 1020])
-  // Stop sign stands clear of the passenger opening.
-  rod(local(-3.67, -0.35, 0.81), local(-3.67, 2.275, 0.81), 0.048, steel)
-  box(-3.67, 2.252, 0.81, 0.152, 0.063, 0.111, trim)
-  box(-3.67, 2.73, 0.81, 0.64, 0.91, 0.062, 0x647078)
-  for (const s of [-1, 1]) panel(local, -3.67, 2.73, 0.81 + s * 0.034, 0.631, 0.9, [2, 172, 297, 592], s)
   shade(x, z, 4.16, 0.52, 2.08, yaw)
   function seat([a, b, t], width = 2.02, dy = 0.081) {
     const f = frame(a, H(a, b) + dy, b, t)

@@ -94,13 +94,21 @@ export const places = [
   {
     id: 'town',
     shortRu: 'Центр посёлка',
-    aboutRu: 'Две дорожки ведут от Юбилейной улицы мимо гранитного бюста к ступеням Дома культуры. Отсюда начинается маршрут к Окунёвке.',
+    aboutRu: 'Две дорожки ведут от Юбилейной улицы мимо гранитного бюста к ступеням Дома культуры. Отсюда начинается маршрут к Окунёвке. На другой стороне улицы у дома 8А ищите синюю вывеску почты.',
     name: 'Town centre',
     ru: 'Юбилейная улица',
     label: 'Town centre',
     icon: Building2,
     pose: [1092, -129, 2.755, 0.234, 79, 5],
     walk: [1114.65, -158.95],
+    otherWalk: {
+      ru: 'У почты',
+      en: 'Post office',
+      walk: [1163, -151],
+      heading: 22,
+      tilt: -0.055,
+      walkFov: 42,
+    },
     heading: 221.96,
     portraitHeading: 226,
     walkFov: 42,
@@ -108,7 +116,7 @@ export const places = [
     high: 16,
     photos: ['town'],
     about:
-      'Two paths lead from Yubileynaya Street past the granite bust to the steps of the House of Culture. The route to Okunovka begins here.',
+      'Two paths lead from Yubileynaya Street past the granite bust to the steps of the House of Culture. The route to Okunovka begins here. Across the street, look for the blue post office sign at No. 8A.',
   },
   {
     id: 'power',
@@ -618,7 +626,7 @@ export const places = [
     id: 'kni',
     shortRu: 'Остановка КНИ',
     aboutRu:
-      'Здесь автобус съезжает с Приозерского шоссе в карман остановки. К северо-западу за садовыми калитками начинаются кирпичные дворы и магазин «Вулкан». Вид павильона приблизительный.',
+      'Здесь автобус съезжает с Приозерского шоссе в карман остановки. К северо-западу за садовыми калитками начинаются кирпичные дворы и магазин «Вулкан». За синей стенкой павильона начинается лесистый склон.',
     name: 'KNI bus stop',
     ru: 'Кузнечное, КНИ · Приозерское шоссе',
     label: 'KNI bus stop',
@@ -640,7 +648,7 @@ export const places = [
     photos: ['kni'],
     render: true,
     about:
-      'The bus pulls off Priozerskoye Shosse here. Follow the highway northwest past the garden gates to the brick courtyards and Vulkan. The shelter design is approximate.',
+      'The bus pulls off Priozerskoye Shosse here. Follow the highway northwest past the garden gates to the brick courtyards and Vulkan. The blue shelter backs onto a wooded bank.',
   },
   {
     id: 'volkovskoye',

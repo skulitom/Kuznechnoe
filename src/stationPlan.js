@@ -225,6 +225,7 @@ export function depotObstacles() {
   rect(31.45, -2.37, 3.36, 0.09)
   rect(31.45, -2.02, 2.87, 0.52)
   rect(-21.27, -55.24, 6.32, 4.75)
+  rect(-35.99, -50.81, 0.09, 3.08, -0.032) // metal return beside the grocery
   for (const [u, w] of [
     [-39.36, -54.371],
     [-42.42, -54.79],

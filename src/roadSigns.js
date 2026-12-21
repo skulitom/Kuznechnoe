@@ -1,5 +1,5 @@
 import { FrontSide } from 'three'
-import { club, clubPoint, hallSign, speedSign, cornerSign } from './plazas.js'
+import { club, mail, clubPoint, hallSign, speedSign, cornerSign } from './plazas.js'
 import { warnings } from './schoolLane.js'
 import { yieldPost } from './eastStores.js'
 
@@ -215,6 +215,7 @@ export function roadSigns({ scene, H, frame, rod, surface, solid, Batch }) {
   }
   const p = frame(...cushion).local(1.14, 0, 3.57)
   post([p.x, p.z], cushion[3] + Math.PI / 2, 3.09)(designs.cushion, 2.87, 0.85)
+  post(mail.sign, -0.51, 3.08)(designs.cushion, 2.82, 0.82)
   const junction = post([1465.86, -77.38], 2.63, 3.17)
   junction(designs.priority, 2.95, 1.09)
   junction(designs.junction, 2.035, 0.736)

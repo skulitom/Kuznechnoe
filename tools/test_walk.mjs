@@ -97,7 +97,7 @@ import {
   onPorchPath,
 } from '../src/lane.js'
 import { hill, hillTrees, hillPaths, hillPoint, shelf } from '../src/lookout.js'
-import { depot, planCoordinates } from '../src/plazas.js'
+import { depot, mail, planCoordinates } from '../src/plazas.js'
 import { finlandLine, ladogaLine, carPoster, hallPoster, nearDiagram } from '../src/railDiagram.js'
 import {
   axis,
@@ -1098,6 +1098,22 @@ test('crossings face both approaches, with printed faces clear of the posts and 
   for (const point of zebras) assert.equal(near(point, 5).length, 4)
   assert.equal(near(clubPoint(...cornerSign), 0.2).length, 2)
   assert.equal(near(clubPoint(...speedSign), 0.2).length, 1)
+  assert.equal(near(mail.sign, 0.2).length, 1)
+})
+
+test('the post office approach, crossing paths and grocery frontage stay walkable', () => {
+  const player = walker(town, {}, true)
+  const [x, z, angle] = mail.front
+  const c = Math.cos(angle), s = Math.sin(angle)
+  const point = (u, w) => [x + u * c - w * s, z + u * s + w * c]
+  const clear = ([x, z]) => assert.deepEqual(player.start(x, z, 0), { x, z })
+  for (let w = 1.4; w < 29; w += 0.3) clear(point(0, w))
+  for (let u = -11; u < 13; u += 0.3) clear(point(u, 1.34))
+  for (let u = 0; u < 13; u += 0.3) clear(point(u, 9.58))
+  for (const p of [mail.sign, point(...mail.stairs), ...mail.trees.map(([u, w]) => point(u, w))])
+    assert.ok(player.start(...p, 0).error, p)
+  for (let u = -42; u < -18; u += 0.3) clear(railPoint(u, -59.18))
+  assert.ok(player.start(...railPoint(-35.99, -50.81), 0).error)
 })
 
 test('photographic wall coordinates return to their calibrated corners', () => {

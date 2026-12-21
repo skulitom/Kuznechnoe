@@ -1,3 +1,5 @@
+import { mail } from './plazas.js'
+import { postOffice } from './postOffice.js'
 import { pioneerGreen, hallId } from './pioneerGreen.js'
 import { fountainCourt } from './fountain.js'
 import { yardTracks, yardLane, yardFences } from './novYards.js'
@@ -271,7 +273,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       data.architecture[id] ||
       garageRow(id) ||
       id === 197684472 ||
-      id === hallId ||
+      id === hallId || id === mail.id ||
       id === 1302596858 ||
       id === magnitId || id === kioskId ||
       id === 171778300
@@ -1040,8 +1042,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     }
   }
   stadium({ scene, H, frame, rod, solid, assets, season, strip, footway, apron, plants, Batch, surface })
-  forecourt({ frame, scene, H, rod, cable, solid, tops, assets, apron, footway, plants, Batch, surface, roadLookup })
+  forecourt({ frame, scene, H, rod, cable, solid, tops, assets, apron, footway, gravel, plants, Batch, surface, roadLookup })
   houseOfCulture({ frame, scene, H, assets, season, rod, apron, solid, plants, asphalt, surface, Batch })
+  postOffice({ data, frame, H, scene, rod, solid, tops, walls, plants, asphalt, surface, Batch })
   const shopGlass = new Batch()
   const dandelions = streetMarket({ frame, scene, H, rod, tops, asphalt, surface, Batch, glass: shopGlass, plants })
   gagarinaCourt({ data, H, frame, strip, asphalt, apron, gravel, footway, rod, cable, solid, plants, roadLookup })

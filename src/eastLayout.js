@@ -24,6 +24,7 @@ import { slopeCars } from './novostroyekAscent.js'
 import { yardCars } from './shopPlan.js'
 import { courtParked, officeTrees, officeObstacles } from './gagarinaCourt.js'
 import { elevations } from './frontage.js'
+import { mail } from './plazas.js'
 
 // Fitted from photographs 186284, 186286 and 186302–8. These are
 // approximate positions of garden features, not surveyed tree records.
@@ -39,6 +40,11 @@ export const parked = [
   [987.59, -8.16, 1.78, 0x5d6272, 'car'],
   [970.69, -25.44, -1.134, 0x913027, 'car'],
   ...courtParked,
+  [1177.43, -163.29, -2.72, 0x383f48, 'car'],
+  // Turnout facing the grocery on Privokzalnaya.
+  [815.91, 1005.67, -2.2, 0xe4e2db, 'van'],
+  [820.68, 1008.18, 2.39, 0x383e47, 'car'],
+  [823.45, 1012.11, 2.56, 0x434751, 'wagon'],
   [1008.26, -116.16, 0.436, 0xd0cfc8, 'van'],
   [1006.04, -112.26, 0.349, 0x363844, 'suv'],
   [1002.56, -109.44, 0.384, 0x455068, 'car'],
@@ -163,6 +169,12 @@ export function eastObstacles(data) {
           box(L * 0.782, 0.199, 3.13, 0.398)
       }
     }
+  }
+  if (ids.has(mail.id)) {
+    const box = at(mail.front)
+    box(...mail.stairs)
+    for (const [u, w] of mail.trees) box(u, w, 0.35, 0.35)
+    at(mail.sign)(0, 0, 0.08, 0.08)
   }
   if (ids.has(58901616)) hillObstacles(at)
   if (ids.has(38615526)) kniObstacles(at)
