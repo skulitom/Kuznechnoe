@@ -28,8 +28,8 @@ export function snowTracks() {
   for (const side of [-0.76, 0.76]) {
     ctx.beginPath()
     ctx.moveTo(-808 + side, -1557)
-    ctx.bezierCurveTo(-808 + side, -1548, -814 + side, -1544, -814 + side, -1538)
-    ctx.bezierCurveTo(-814 + side, -1529 - side, -826 - side, -1529 - side, -826 - side, -1537)
+    ctx.bezierCurveTo(-810 + side, -1548, -817 + side, -1543, -819 + side, -1538)
+    ctx.bezierCurveTo(-821 + side, -1533 - side, -826 - side, -1532 - side, -826 - side, -1537)
     ctx.bezierCurveTo(-826 - side, -1544, -827 - side, -1551, -829 - side, -1562)
     ctx.lineWidth = 0.23
     ctx.strokeStyle = '#270000'
@@ -41,6 +41,11 @@ export function snowTracks() {
     ctx.setLineDash([])
   }
   // Alternating boots with an irregular stride and a rim of kicked snow.
+  const boot = (u, v, turn) => {
+    mark(u + 0.035, v - 0.04, 0.18, 0.088, turn, '#004500')
+    mark(u, v, 0.139, 0.056, turn, rand() > 0.6 ? '#ad0000' : '#660000')
+    mark(u - 0.103 * Math.cos(turn), v - 0.103 * Math.sin(turn), 0.05, 0.055, turn, '#650000')
+  }
   for (let n = 0; n < 27; n++) {
     let x = n < 12 ? -806.5 + rand() * 3 : -844 + rand() * 55
     let z = n < 12 ? -1518 + rand() * 2 : -1521 - rand() * 6
@@ -54,9 +59,7 @@ export function snowTracks() {
       const turn = a + side * (0.12 + rand() * 0.24)
       const u = x - side * Math.sin(a) * 0.118
       const v = z + side * Math.cos(a) * 0.118
-      mark(u + 0.035, v - 0.04, 0.18, 0.088, turn, '#004500')
-      mark(u, v, 0.139, 0.056, turn, rand() > 0.6 ? '#ad0000' : '#660000')
-      mark(u - 0.103 * Math.cos(turn), v - 0.103 * Math.sin(turn), 0.05, 0.055, turn, '#650000')
+      boot(u, v, turn)
     }
   }
   // Overlapping skate cuts out from the water's edge.
@@ -74,6 +77,16 @@ export function snowTracks() {
   for (let i = 0; i < 185; i++) {
     const x = -806.7 + (rand() + rand() - 1) * 1.8
     mark(x, -1516.26 + rand() * 0.74, 0.026 + rand() * 0.12, 0.05, rand() * 6, '#350041')
+  }
+  // Tracks fan out from the vehicle gate, passing to the west of the net.
+  for (let j = 0; j < 11; j++) {
+    const start = -807.6 + (rand() - 0.5) * 3
+    const a = 1.97 + rand() * 0.2
+    for (let d = rand(), foot = 1; d < 29; d += 0.47 + rand() * 0.28, foot *= -1) {
+      const x = start + d * Math.cos(a) + 0.28 * Math.sin(d * 0.49 + j)
+      const z = -1556 + d * Math.sin(a)
+      boot(x + foot * 0.104, z + foot * 0.05, a + foot * rand() * 0.32)
+    }
   }
   const map = new T.CanvasTexture(c)
   map.flipY = false

@@ -2304,7 +2304,7 @@ test('the red brick shop and forest bins leave a clear walk through both stairwa
   }
 })
 
-import { benchAngle } from '../src/beach.js'
+import { beachPlan, benchAngle } from '../src/beach.js'
 
 test('Solnishko, Okunovka, a parked car and the station support real landings', () => {
   const floor = (x, z) => stationFloor(x, z, courtFloor(x, z, H(x, z)))
@@ -4528,14 +4528,40 @@ import { highwayTrees } from '../src/kniPlan.js'
 import { cornerPoint, cornerBoundaries, cornerHuts, cornerCars } from '../src/crossroads.js'
 import { clump } from '../src/beachBank.js'
 
+test('the court faces the wide vehicle gate with separate narrow pedestrian entrances', () => {
+  const { nets, fence } = beachPlan(town.beach)
+  const player = walker(town, {}, true)
+  const bearing = ([x, z]) => (Math.atan2(x + 817.99, -z - 1535.86) * 180 / Math.PI + 360) % 360
+  const gate = town.beach.entrance[3]
+  const [far, near] = nets[0].map(bearing)
+  assert.ok(Math.abs(near - bearing(gate) - 10) < 1.5)
+  assert.ok(Math.abs(far - near - 168) < 2)
+  for (const p of town.beach.entrance) {
+    const half = p === gate ? 2.55 : 1.54
+    let ends = 0
+    for (const { start, len, angle } of fence) {
+      const end = [start[0] + len * Math.cos(angle), start[1] + len * Math.sin(angle)]
+      for (const [x, z] of [start, end]) {
+        if (Math.hypot(x - p[0], z - p[1]) > 3) continue
+        ends++
+        assert.ok(Math.abs(Math.hypot(x - p[0], z - p[1]) - half) < 0.01)
+        assert.ok(player.start(x, z, 0).error)
+        const t = 1 - 0.55 / half
+        const a = p[0] + t * (x - p[0]), b = p[1] + t * (z - p[1])
+        assert.deepEqual(player.start(a, b, 0), { x: a, z: b })
+      }
+    }
+    assert.equal(ends, 2)
+  }
+})
+
 test('the winter court opens between the posts and the net returns without trapping a walker', () => {
   const [x, z] = town.beach.beachvolleyball[0]
   const state = { x, z, yaw: 0, season: 3 }
   const player = walker(town, state, true)
   player.reset()
   assert.deepEqual(player.start(x, z, 0), { x, z })
-  for (const s of [-1, 1]) {
-    const post = [x + s * 4.65 * Math.cos(-1.32), z + s * 4.65 * Math.sin(-1.32)]
+  for (const post of [[-819.81, -1531.83], [-814.99, -1539.77]]) {
     assert.ok(player.start(...post, 0).error)
   }
   assert.ok(player.start(...clump, 0).error)
@@ -4583,6 +4609,12 @@ test('the Priozerskoye corner has a clear four-way crossing and reachable drives
 
 test('the lake opening stays on the downhill side and the highway trees leave the junction clear', () => {
   assert.ok(shoreOpening(-661, -1404))
+  for (const u of [-12, 0, 16]) {
+    assert.ok(shoreOpening(...vergePoint(u, 9)))
+    assert.ok(!shoreOpening(...vergePoint(u, 9), true))
+    assert.ok(shoreOpening(...vergePoint(u, 4.9), true))
+    assert.ok(shoreOpening(...vergePoint(u, 19), true))
+  }
   assert.ok(!shoreOpening(-641, -1420))
   assert.ok(shoreOpening(-764, -1272))
   assert.ok(!shoreOpening(-805, -1518))

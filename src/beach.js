@@ -8,7 +8,9 @@ import { culvertInlet } from './shoreline.js'
 // from OSM. Spans, hut turns, colours and tree positions are estimates.
 export const benchAngle = (x, z) => 0.14 * Math.sin(1.83 * x + z)
 const turn = 0.255
-const netAngle = -1.32
+// Looking towards the wide gate from between the posts, the nearer
+// upright is about ten degrees to its right in the winter panorama.
+const netAngle = -1.025
 
 // Tall trunks visible from the open ice to the east. The high crowns
 // leave room to see the water from the trail beneath them.
@@ -59,20 +61,75 @@ export function beachPlan(b, pipe) {
       ].map(([u, v]) => position(p, netAngle, u, v)),
     )
   }
-  const inset = (p) => (b.entrance.some((e) => e[0] === p[0] && e[1] === p[1]) ? 1.54 : 0)
+  const inset = ([x, z]) => {
+    if (!b.entrance.some(([px, pz]) => px === x && pz === z)) return 0
+    return x === -808 && z === -1555.1 ? 2.55 : 1.54
+  }
   for (let i = 1; i < b.fence.length; i++) {
     const a = b.fence[i - 1],
       end = b.fence[i],
       dx = end[0] - a[0],
       dz = end[1] - a[1],
       angle = Math.atan2(dz, dx)
-    const len = Math.hypot(dx, dz) - inset(a) - inset(end)
+    const left = inset(a),
+      right = inset(end)
+    const len = Math.hypot(dx, dz) - left - right
     if (len < 0.1) continue
-    const start = position(a, angle, inset(a), 0)
+    const start = position(a, angle, left, 0)
     rect(position(start, angle, len / 2, 0), angle, len, 0.1)
-    fence.push({ start, len, angle })
+    fence.push({ start, len, angle, leftGate: left > 0, rightGate: right > 0 })
   }
   return { obstacles, fence, nets }
+}
+
+// Faded blue chain link along the parking edge. A tiled diamond weave
+// keeps the forest visible at grazing angles without modelling each wire.
+function beachFence(b, H, frame, rod, scene, Batch) {
+  const tile = document.createElement('canvas')
+  tile.width = tile.height = 64
+  const ctx = tile.getContext('2d')
+  ctx.strokeStyle = '#fff'
+  ctx.lineWidth = 4
+  ctx.moveTo(0, 32)
+  ctx.lineTo(32, 0)
+  ctx.lineTo(64, 32)
+  ctx.lineTo(32, 64)
+  ctx.closePath()
+  ctx.stroke()
+  const wire = new T.CanvasTexture(tile)
+  wire.wrapS = wire.wrapT = T.RepeatWrapping
+  wire.anisotropy = 4
+  const panels = new Batch()
+  const blue = 0x305f77
+  for (const { start, len, angle, leftGate, rightGate } of beachPlan(b).fence) {
+    const n = Math.ceil(len / 2.55)
+    const w = len / n
+    for (let j = 0; j < n; j++) {
+      const [x, z] = position(start, angle, j * w, 0)
+      const [X, Z] = position(start, angle, (j + 1) * w, 0)
+      const y = H(x, z)
+      const dy = H(X, Z) - y
+      const { local, box } = frame(x, y, z, angle)
+      const post = (u, v, gate) => {
+        const r = gate ? 0.124 : 0.078
+        box(u, v + 0.57, 0, r, 1.49, r, blue)
+        box(u, v + 1.33, 0, r + 0.014, 0.036, r + 0.014, 0x577988)
+        if (gate) {
+          box(u, v + 0.04, 0, 0.21, 0.18, 0.23, 0x686866)
+          for (const h of [0.27, 1.08]) box(u, v + h, 0, 0.147, 0.126, 0.167, 0x334c52)
+        }
+      }
+      post(0, 0, j === 0 && leftGate)
+      if (j === n - 1) post(w, dy, rightGate)
+      for (const h of [0.1, 1.24]) rod(local(0, h, 0), local(w, h + dy, 0), 0.032, blue)
+      panels.face(
+        [local(0, 0.1, 0), local(w, dy + 0.1, 0), local(w, dy + 1.24, 0), local(0, 1.24, 0)],
+        0x25556e,
+        [0, 0, w * 11, 0, w * 11, 12, 0, 12],
+      )
+    }
+  }
+  panels.finish(scene, wire, { transparent: true, depthWrite: false })
 }
 
 // An exposed concrete ring in the cut below the road. The survey marks
@@ -138,7 +195,8 @@ export function lakeBeach({
 }) {
   const b = data.beach
   if (!b) return
-  let seed = 186
+  // Keep wood grain and shore planting independent of fence subdivision.
+  let seed = 1125603581
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const wood = new Batch()
   const contact = new Batch()
@@ -204,25 +262,7 @@ export function lakeBeach({
       [u, v, u + scale, v, u + scale, v + 0.87, u, v + 0.87],
     )
   }
-  for (const { start, len, angle } of beachPlan(b).fence) {
-    const n = Math.ceil(len / 2.55),
-      w = len / n
-    for (let j = 0; j < n; j++) {
-      const [x, z] = position(start, angle, j * w, 0),
-        [X, Z] = position(start, angle, (j + 1) * w, 0)
-      const y = H(x, z),
-        dy = H(X, Z) - y
-      const { local, box } = frame(x, y, z, angle)
-      box(0, 0.6, 0, 0.086, 1.52, 0.108, 0x778283)
-      if (j === n - 1) box(w, dy + 0.6, 0, 0.086, 1.52, 0.108, 0x778283)
-      for (const h of [0.22, 1.06]) rod(local(0, h, 0.035), local(w, h + dy, 0.035), 0.034, 0x4a6c7b)
-      const m = Math.ceil(w / 0.126)
-      for (let k = 0; k < m; k++) {
-        const t = (k + 0.5) / m
-        box(t * w, dy * t + 0.642, 0, w / m - 0.019, 1.18, 0.043, random() > 0.47 ? 0x467491 : 0x517d99)
-      }
-    }
-  }
+  beachFence(b, H, frame, rod, scene, Batch)
   for (const [x, z] of b.dressing_room) {
     shadow([x, z], 2.5, 1.85, 0.89, turn)
     const y = H(x, z) + 0.068,
@@ -313,8 +353,15 @@ export function lakeBeach({
   for (const [x, z] of b.beachvolleyball) {
     const { local, box } = frame(x, H(x, z), z, netAngle)
     for (const s of [-1, 1]) {
-      box(s * 4.65, 1.28, 0, 0.118, 3.36, 0.118, 0xb48d38)
-      box(s * 4.65, 2.9, 0, 0.118, 0.097, 0.118, 0xe2c795)
+      const u = s * 4.65
+      const [px, pz] = position([x, z], netAngle, u, 0)
+      const ground = H(px, pz) - H(x, z)
+      shadow([px, pz], 0.44, 0.36, 0.9, netAngle)
+      box(u, 1.28, 0, 0.118, 3.36, 0.118, 0xb48d38)
+      box(u, 2.958, 0, 0.124, 0.028, 0.124, 0xd3b975)
+      box(u, ground + 0.015, 0, 0.175, 0.114, 0.175, 0x635239)
+      for (const h of [0.43, 1.58, 2.55])
+        rod(local(u, h, -0.075), local(u, h, 0.075), 0.017, 0x564636)
     }
     const sag = (u) => 0.115 * (1 - (u / 4.64) ** 2)
     const at = (u, v) => local(u, v - sag(u), 0)

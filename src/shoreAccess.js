@@ -59,12 +59,15 @@ export function eastGap(x, z) {
 // Keep the trunks with high crowns beside the approach. The slope falls
 // away below the road so the lake is visible through them. A second gap
 // exposes the granite apron on the opposite shore.
-export function shoreOpening(x, z) {
+export function shoreOpening(x, z, understory = false) {
   if (eastGap(x, z)) return true
   if (x < -827 || x > -600 || z < -1510 || z > -1215) return false
   const across = 0.75 * (x + 650) - 0.662 * (z + 1414)
   const along = 0.662 * (x + 650) + 0.75 * (z + 1414)
-  if (across < -3 && across > -45 && Math.abs(along + 5) < 27 + 5 * Math.sin(across * 0.63)) return true
+  // Clear the generic forest here. The narrow strip just behind the ditch
+  // has its own mixed saplings, with gaps through to the water below.
+  if (across < -3 && across > -45 && Math.abs(along + 5) < 27 + 5 * Math.sin(across * 0.63))
+    return !understory || across > -6.2 || across < -16
   const dz = z + 1271 - (x + 762) * 0.29
   return ((x + 763) / 24) ** 2 + ((dz - 1.6) / 7.9) ** 2 < 1
 }

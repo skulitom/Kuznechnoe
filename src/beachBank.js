@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { sandTrack, beachReeds } from './shoreAccess.js'
-import { vergeRise } from './okunovkaVerge.js'
+import { vergePoint, vergeRise } from './okunovkaVerge.js'
 
 // The shallow, reedy west lip of the swimming beach. Positions are estimated
 // from the bend in the mapped shore, looking west from the centre of the sand.
@@ -127,7 +127,7 @@ export function beachBank({ H: terrain, frame, rod, shadow, rocks, plants, tops,
   alder(...clump, 8.56, 1.86, 4)
   alder(-842.95, -1513.43, 4.28, 0.99, 3)
   for (let i = 0; i < 24; i++) {
-    const x = -846 + random() * 16
+    const x = -846 + random() * 9.5
     const z = -1511.44 - Math.max(0, -838.7 - x) * 0.31 + random() * 1.22 - 0.34
     alder(x, z, 0.34 + random() ** 1.4 * 1.82, 0.096 + random() * 0.27, 2 + (i % 3))
   }
@@ -155,8 +155,7 @@ export function beachBank({ H: terrain, frame, rod, shadow, rocks, plants, tops,
   for (let i = 0; i < 50; i++) {
     const along = random() * 53 - 31
     const offset = 6.5 + random() * 9.4
-    const x = -650 + 0.662 * along - 0.75 * offset
-    const z = -1414 + 0.75 * along + 0.662 * offset
+    const [x, z] = vergePoint(-along, offset)
     if (H(x, z) < 44.1 || roadLookup.blocked(x, z, null, 2.62)) continue
     if (i % 4 === 0) alder(x, z, 3.8 + random() * 5, 0.51 + random() * 0.89, 2)
     else plants.trees.push([x, z, 4.7 + random() * 6.9, i % 4])
@@ -221,5 +220,40 @@ export function beachBank({ H: terrain, frame, rod, shadow, rocks, plants, tops,
   alder(-781.16, -1518.29, 6.98, 1.48, 3)
   alder(-776.74, -1517.61, 4.83, 1.3, 2)
   alder(-772.22, -1514.32, 3.32, 1.01, 3)
+  // Slender forks screen the ice through the gap between tall trunks.
+  // Unlike spruce, these let the far shore show through in winter.
+  for (const [u, w, h] of [
+    [-7, 8.1, 4.8], [-5, 9.9, 6.7], [0, 10.8, 6.1],
+    [4.2, 8.6, 5.8], [5.2, 9.1, 7.6], [13, 8.3, 4.6],
+  ]) {
+    const [x, z] = vergePoint(u, w)
+    alder(x, z, h, 0.48, 3)
+  }
+  // From the ice, the low crowns carry on behind the eastern pine trunks.
+  // Leave a walkable strip along the worn path and both entrances.
+  for (let j = 0; j < 62; j++) {
+    const x = -790 + random() * 32
+    const z = -1528 + Math.max(0, x + 775) * 0.76 + random() * 11
+    if (H(x, z) < 43.89 || roadLookup.blocked(x, z, null, 1.4) || sandTrack(x, z) < 2.2) continue
+    if (j % 4 === 1) alder(x, z, 2.8 + random() * 2.1, 0.64, 3)
+    else plants.trees.push([x, z, 2.71 + random() * 5.3, -1 - (j % 4), -0.06])
+  }
+  // Brush beside the fence, with a gap at the main entrance.
+  for (const [x, z, h] of [
+    [-815.8, -1556.7, 3.2],
+    [-817.6, -1557.2, 6.1],
+    [-818.2, -1557.1, 2.9],
+    [-803.7, -1553.8, 3.9],
+    [-800.3, -1551.6, 5.3],
+  ]) alder(x, z, h, h * 0.17, 3)
+  // Shoots form a second, broken line in the shallows, east of the log.
+  for (const [x, z, h] of [
+    [-834.65, -1512.56, 0.49],
+    [-833.75, -1511.3, 1.03],
+    [-833.16, -1511.67, 0.69],
+    [-832.61, -1511.8, 1.57],
+    [-831.8, -1511.73, 1.86],
+    [-831.12, -1512.3, 1.26],
+  ]) alder(x, z, h, 0.23, 4)
   twigs.finish(scene)
 }

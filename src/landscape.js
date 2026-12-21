@@ -1020,7 +1020,8 @@ export function forest(
     if (
       (rooted && pathDistance(x, z) < 1.85 + Math.min(1.7, h * 0.24)) ||
       (rooted && (roads.blocked(x, z, null, 0.14) || inChannel(x, z, 0.05))) ||
-      (!lift && shoreOpening(x, z)) ||
+      // Low firs and foliage on existing branches fit beneath the lake view.
+      (!lift && shoreOpening(x, z, !!crowns || h < 2.6)) ||
       (rooted && onSandHeaps(x, z, H)) ||
       powerClearing(x, z, Math.min(3.7, h * 0.31)) ||
       onStadium(x, z, 1.7) ||
