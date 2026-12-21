@@ -1,8 +1,9 @@
 import * as T from 'three'
+import { jacketColor } from './partyPlayers.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 export const waveDuration = 1.9
-export const jacketColor = (guest) => guest ? 0xeba331 : 0x278db0
+
 
 // Both views follow the same lift, two wrist sweeps and release.
 export function wavePose(remaining, reduced) {
@@ -67,8 +68,8 @@ export function waveView(camera) {
   return (pose) => {
     sleeve.visible = !!pose
     if (!pose) return
-    const { lift, swing, guest } = pose
-    jacket.color.setHex(jacketColor(guest))
+    const { lift, swing, slot } = pose
+    jacket.color.setHex(jacketColor(slot))
     // Position in view space so zoom and narrow screens keep the gesture in frame.
     const height = 0.25 / camera.projectionMatrix.elements[5]
     const scale = height * Math.min(2.85, camera.aspect * 3.6)

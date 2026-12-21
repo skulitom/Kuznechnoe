@@ -124,7 +124,7 @@ export function mapGuide(places, chart, icon, invalidate) {
     clear.hidden = true
     root.querySelector('kbd').hidden = false
   }
-  function layout(state, pins, origin, friend, spot) {
+  function layout(state, pins, origin, friends, spot) {
     const w = innerWidth, h = innerHeight
     const small = w <= 760
     const { metres, pixels } = mapScale(chart.view.scale, small ? 69 : 122)
@@ -132,7 +132,7 @@ export function mapGuide(places, chart, icon, invalidate) {
     meter.textContent = metres >= 1000 ? metres / 1000 + tr(' км', ' km') : metres + tr(' м', ' m')
     const blocked = ['header', 'nav', '#controls', '#bottom', '.mapField', 'footer', '#together']
       .map(q => document.querySelector(q)?.getBoundingClientRect()).filter(r => r?.width)
-    for (const p of [origin, friend, spot]) {
+    for (const p of [origin, ...friends, spot]) {
       if (!p) continue
       const [x, y] = chart.point(p.x, p.z)
       blocked.push({ left: x - 35, top: y - 48, right: x + 35, bottom: y + 19 })

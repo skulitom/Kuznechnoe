@@ -230,7 +230,7 @@ export async function createWorld(canvas, townData, progress) {
     }
   }
   let showWave
-  function render(state, time, walkSurface = floor, snow, guest) {
+  function render(state, time, walkSurface = floor, snow, slot) {
     const { x, z, yaw, pitch, r, mode } = state
     wind(time)
     breeze.value = reduced ? 0 : time
@@ -266,7 +266,7 @@ export async function createWorld(canvas, townData, progress) {
       camera.updateProjectionMatrix()
     }
     camera.lookAt(view)
-    showSnow(state, snow, !state.wave && !state.binoculars && !cats.petting, guest)
+    showSnow(state, snow, !state.wave && !state.binoculars && !cats.petting, slot)
     if (state.wave && !showWave) showWave = waveView(camera)
     showWave?.(state.wave)
     // Use physical pixels and the final lens, including binoculars and seated views.

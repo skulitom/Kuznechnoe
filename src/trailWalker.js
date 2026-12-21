@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { jacketColor, openHand } from './wave.js'
+import { openHand } from './wave.js'
+import { jacketColor } from './partyPlayers.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // The origin is the soles when standing and the plank when seated.
@@ -138,13 +139,13 @@ export function trailWalker() {
     immersion = 0,
     flip = 0,
     previous = null
-  function update(p, dt, guest, camera, instant, wave) {
+  function update(p, dt, slot, camera, instant, wave) {
     if (!p) {
       root.visible = false
       previous = null
       return
     }
-    shell.color.setHex(jacketColor(guest))
+    shell.color.setHex(jacketColor(slot))
     const seated = p.seatYaw != null
     shadow.visible = !seated && !p.onShoulders && !p.jumping && !p.climbing && p.depth < 0.03
     const pos = root.position

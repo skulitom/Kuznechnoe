@@ -1,6 +1,6 @@
 # Кузнечное · Kuznechnoe
 
-**[Начать прогулку · Open the 3D walk](https://skulitom.github.io/Kuznechnoe/)** · [Walk together](#walk-together--вдвоём) · [License](#license)
+**[Начать прогулку · Open the 3D walk](https://skulitom.github.io/Kuznechnoe/)** · [Walk together](#walk-together--вместе) · [License](#license)
 
 При первом открытии сайт работает на русском языке. Кнопка **EN** вверху переключает интерфейс на английский. Нажмите **RU**, чтобы вернуться. В режиме «Прогулка» используйте ЦФЫВ или стрелки, Shift для бега и пробел для прыжка. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Удерживайте Shift или кнопку «Быстрее» на телефоне, чтобы плыть быстрее. Зимой по льду можно ходить. Чтобы присесть на ходу или на бегу, удерживайте **C (С)**. Со стрелками можно использовать Ctrl. Включайте и выключайте фонарик клавишей **F (А)** или кнопкой с фонариком. В полноэкранном режиме (G) с захватом мыши игра запрашивает у браузера управление клавишами WASD. Без разрешения Ctrl+W может закрыть вкладку, а Ctrl+Shift+W — окно. Чтобы забраться на уступ, нажмите пробел или «Прыжок» и продолжайте двигаться к уступу. Чтобы залезть на невысокую крышу, встаньте лицом к краю и прыгните рядом с ним. Если до края можно дотянуться, вы автоматически подтянетесь. Нажмите N (Т) или кнопку с динамиком, чтобы выключить или включить звуки природы.
 
@@ -48,28 +48,28 @@ Walk [under the spruces](https://skulitom.github.io/Kuznechnoe/#walk=61.12020004
 
 The travel line is a visual reconstruction. It does not establish public access, current conditions or safe crossings. Individual building details, trees, equipment, trains, road widths and seasons are approximations. Satellite surface measurements include roofs and vegetation. Heights and local slopes remain estimates after filtering.
 
-## Walk together · Вдвоём
+## Walk together · Вместе
 
-На сайте нажмите **Вместе → Пригласить друга → Скопировать ссылку**. Отправьте ссылку другу и оставьте вкладку открытой. Друг нажимает **Присоединиться**. В отдельном файле `Kuznechnoe-Friends.html` вместо ссылки используется код. Для игры на двух компьютерах нужен интернет и по одной копии этого файла.
+Гуляйте компанией до четырёх человек. На сайте нажмите **Вместе → Пригласить друзей → Скопировать ссылку**. Отправьте одну ссылку друзьям и оставьте вкладку открытой. Каждый друг нажимает **Присоединиться**. В отдельном файле `Kuznechnoe-Friends.html` вместо ссылки используется код. Для игры нужен интернет и по одной копии файла на каждом устройстве.
 
-1. On the hosted site choose **Together → Invite a friend → Copy invite link**. With the mouse captured, press Esc to see the controls. On smaller screens look for the two-person icon.
-2. Send the link privately and keep the original tab open. Your friend opens it and selects **Join walk**. The game looks for a clear spot near your current position.
-3. You start with the host’s season, weather and time of day. Either of you can change these for both players from the season menu. Your maps, cameras and language stay independent. The guest wears amber and the host wears blue. The orange arrow marks your friend on the map. **Together → Meet friend** brings you back together.
-4. Press **V** in Walk or tap the hand to wave. The arrow beside it points toward your friend and shows how far away they are. **Wave back** appears for a few seconds when they wave, even if they’re off screen. You can also press **V** on a solo walk.
+1. On the hosted site choose **Together → Invite friends → Copy invite link**. With the mouse captured, press Esc to see the controls. On smaller screens look for the two-person icon.
+2. Send the same link privately to up to three friends. Keep the original tab open. Each friend selects **Join walk** and starts near the host. You can copy the link again from **Together** while there is room.
+3. All four players start with the host’s season, weather and time of day. Anyone can change these for everyone from the season menu. Your maps, cameras and language stay independent. Choose **Together → Meet** beside a player to go to them.
+4. Your jacket and map marker match your number in **Together**. The host wears blue and guests wear amber, pink and green. The numbered arrows show the direction and distance to each friend. Press **V** in Walk or tap the hand to wave to everyone. **Wave back** appears for a few seconds after a wave. You can also press **V** on a solo walk.
 5. For a shoulder jump, have one player hold **C** or the double down arrow beside the friend icon on a touchscreen. Jump onto them with **Space** and let go of forward as you land. Face away from your target. Press **Space** again as your friend releases **C** to backflip toward it. Closer timing gives more height and distance. Your friend sees the full flip while your own view stays level.
-6. **Leave** lets the guest disconnect and use the same invitation again. **End walk** or closing the host tab ends this invitation.
+6. **Leave** frees a place for another friend or a returning guest without interrupting the rest of the group. **End walk** or closing the host tab ends the walk for everyone.
 
-Сначала у обоих действуют настройки того, кто пригласил друга. Время года, погоду и время суток может менять любой из вас в меню сезона. Карта, камера и язык интерфейса у каждого свои.
+У каждого игрока свой номер и цвет куртки. На карте и в режиме прогулки стрелки показывают, где друзья. Нажмите **Вместе → К игроку**, чтобы встретиться. У каждого своя карта, камера и язык интерфейса. Время года, погоду и время суток может менять любой участник для всей группы.
 
-На прогулке нажмите **V (М)** или коснитесь ладони, чтобы помахать другу. Стрелка показывает направление и расстояние до него. Когда друг машет, на несколько секунд появляется кнопка **Помахать в ответ**.
+Нажмите **V (М)** или коснитесь ладони, чтобы помахать всем. Когда кто-то машет, на несколько секунд появляется кнопка **Помахать в ответ**. Если кто-то уходит, на освободившееся место можно войти по той же ссылке.
 
 Чтобы сделать сальто назад, один игрок зажимает **C (С)** или кнопку с двойной стрелкой вниз рядом со значком друга на сенсорном экране, а второй запрыгивает ему на плечи и отпускает клавишу движения. Встаньте спиной к месту приземления и нажмите **пробел**, когда друг отпускает **C**. Чем точнее вы совпадёте, тем выше и дальше полетите. Друг увидит сальто, а ваша камера останется ровной.
 
-If you are running locally, a localhost link only opens on the host computer. Run `npm run friends` to make a standalone `Kuznechnoe-Friends.html` from the public assets. Give your friend a copy once. In this edition choose **Together → Create invite → Copy code**. Your friend can paste the code or a complete web invite into **Together** in their own copy. Keep the private panorama edition to yourself.
+If you are running locally, a localhost link only opens on the host computer. Run `npm run friends` to make a standalone `Kuznechnoe-Friends.html` from the public assets. Give each friend a copy. In this edition choose **Together → Create invite → Copy code**. Each friend can paste the code or a complete web invite into **Together** in their own copy. Keep the private panorama edition to yourself.
 
-Hosting or accepting an invite starts a WebRTC data connection via [PeerJS](https://peerjs.com/client/faq). Browsers may expose network addresses to each other and use the configured connectivity services or a relay. Invite someone you trust. The game sends character position, orientation, movement state, waves, snowball throws and the shared season, weather and time of day. It does not request camera, microphone or location access. Both devices need internet. Restrictive networks may block the connection.
+Hosting or accepting an invite starts a WebRTC data connection via [PeerJS](https://peerjs.com/client/faq). Browsers may expose network addresses to each other and use the configured connectivity services or a relay. Invite only people you trust. The host relays updates between guests. The game sends character position, orientation, movement state, waves, snowball throws and the shared season, weather and time of day. It does not request camera, microphone or location access. All devices need internet. Restrictive networks may block the connection.
 
-Run `node --test tools/test_walk.mjs tools/test_together.mjs` for local checks. The optional online test `python tools/test_together.py` opens two temporary Chrome profiles against the development server and connects them through PeerJS. Pass the standalone HTML path to check the code-based flow instead.
+Run `node --test tools/test_walk.mjs tools/test_together.mjs` for local checks. The optional online test `python tools/test_together.py` opens two temporary Chrome profiles against the development server and connects them through PeerJS. Add `--group` to test four profiles on a machine with enough graphics memory. Pass the standalone HTML path to check the code-based flow instead.
 
 ## License
 

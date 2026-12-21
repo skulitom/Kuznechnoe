@@ -1,11 +1,11 @@
-"""Opt-in online smoke test. Connect only two temporary Chrome profiles to each other."""
+"""Opt-in online smoke test. Connect two temporary Chrome profiles or use --group for four."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import math
 import sys
 from playwright.sync_api import sync_playwright
 
-base = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5177/"
+base = next((arg for arg in sys.argv[1:] if arg != '--group'), "http://127.0.0.1:5177/")
 if base.endswith('.html'):
     base = Path(base).resolve().as_uri()
 standalone = base.startswith('file:')
@@ -59,7 +59,100 @@ def dist(a,b):
     return math.hypot(a['x']-b['x'],a['z']-b['z'])
 
 
+def group_walk():
+    pages = []
+    def count(page, n):
+        until(page, f"t.status==='connected' && t.players?.length==={n-1}")
+        assert len({p['slot'] for p in state(page)['together']['players']}) == n-1
+
+    try:
+        host = open_game(base+'#walk=61.124382,29.88147,90')
+        pages.append(host)
+        host.click('#language')
+        host.click('#together')
+        host.click('#hostWalk')
+        host.wait_for_selector('#inviteLink')
+        link = host.input_value('#inviteLink')
+        host.click('#dismiss')
+        for slot in range(1, 4):
+            page = open_game(base if standalone else link, slot == 3)
+            pages.append(page)
+            if standalone:
+                page.click('#together')
+                page.fill('#invitation', link)
+            page.click('#joinWalk')
+            for member in pages:
+                count(member, len(pages))
+            assert state(page)['together']['slot'] == slot
+            print('Walkers connected', len(pages), flush=True)
+            if slot == 1:
+                host.click('#together')
+                assert host.input_value('#inviteLink') == link
+                host.click('#dismiss')
+        start = [state(p) for p in pages]
+        for i, s in enumerate(start):
+            assert all(dist(s, other) > 0.9 for other in start[:i])
+            for mate in s['together']['players']:
+                assert mate['slot'] != i and dist(mate, start[mate['slot']]) < .03
+        shot(host, 'four-host')
+        shot(pages[3], 'four-mobile')
+        host.click('[data-mode=map]')
+        until(host, "s.mode==='map'")
+        step(pages[1], 's', 440)
+        for p in (host, pages[2], pages[3]):
+            until(p, f"Math.abs(t.players.find(p=>p.slot===1).x-({start[1]['x']}))>.3")
+        shot(host, 'four-map')
+        host.click('[data-mode=walk]')
+        pages[1].keyboard.press('v')
+        for p in (host, pages[2], pages[3]):
+            until(p, 't.friendWaving')
+        pages[2].click('#season')
+        pages[2].click('[data-time=evening]')
+        for p in pages:
+            until(p, "s.timeOfDay==='evening'")
+        print('Movement, map, waves and shared conditions passed', flush=True)
+        pages[3].click('#together')
+        assert pages[3].locator('[data-meet]').count() == 3
+        shot(pages[3], 'four-list')
+        pages[3].click('[data-meet="1"]')
+        assert 1 < dist(state(pages[1]), state(pages[3])) < 4
+        pages[2].click('#together')
+        pages[2].click('#leaveWalk')
+        for p in (host, pages[1], pages[3]):
+            count(p, 3)
+            assert all(mate['slot'] != 2 for mate in state(p)['together']['players'])
+        pages[2].click('#together')
+        pages[2].fill('#invitation', link)
+        pages[2].click('#joinWalk')
+        for p in pages:
+            count(p, 4)
+        host.evaluate('document.exitPointerLock()')
+        until(host, '!s.mouseLocked')
+        host.click('#together')
+        shot(host, 'four-full')
+        host.click('#leaveWalk')
+        for p in pages[1:]:
+            until(p, "t.status!=='connected' && !t.friend")
+        assert not errors, errors
+        print('Meet, departure, rejoin and end passed',flush=True)
+    except Exception:
+        print('errors', errors[:3], flush=True)
+        for i, page in enumerate(pages):
+            if page.is_closed():
+                continue
+            t = state(page)['together']
+            print('status', i, t['status'], len(t.get('players', [])), flush=True)
+            shot(page,'four-failed'+str(i))
+        raise
+    finally:
+        for p in pages:
+            p.context.browser.close()
+
+
 with sync_playwright() as pw:
+    if '--group' in sys.argv:
+        group_walk()
+        sys.exit(0)
     host=open_game(base+'#walk=61.124382,29.88147,90')
     guest=None
     try:
@@ -160,6 +253,8 @@ with sync_playwright() as pw:
         guest.fill('#invitation',link)
         guest.click('#joinWalk')
         until(host,"!!t.friend")
+        host.evaluate('document.exitPointerLock()')
+        until(host, '!s.mouseLocked')
         host.click('#together')
         host.click('#leaveWalk')
         until(guest,"!t.friend&&t.status!=='connected'")

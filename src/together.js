@@ -2,42 +2,28 @@ import { UsersRound, Check, Copy, Footprints, UserRoundPlus, MapPin, LogOut, Han
 import { tr } from './language.js'
 import { invitation, inviteText, position, walkParty } from './walkParty.js'
 import { trailWalker } from './trailWalker.js'
+import { markerColor, partySize } from './partyPlayers.js'
 import { waveDuration, wavePose } from './wave.js'
 import './together.css'
 
 const el = (id) => document.getElementById(id)
 
 export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, invalidate, onConditions, onThrow }) {
-  let mode = 'idle',
-    pass,
-    guestCode = '',
-    host = false,
-    other,
-    last,
-    avatar,
-    moving = 0
-  let waving = 0, incoming = 0, reply = 0
+  let mode = 'idle', pass, guestCode = '', host = false, last
+  let waving = 0, reply = 0
+  const others = []
+  const visitors = new Map()
+  const playerName = slot => tr('Игрок ', 'Player ') + (slot + 1)
+  const number = slot => `<i class="playerNumber" style="--jacket:${markerColor(slot)}">${slot + 1}</i>`
   const hud = document.createElement('div')
   hud.id = 'walkFriend'
   hud.className = 'glass'
   hud.hidden = true
-  hud.innerHTML = `<svg class="walkerBadge" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-      <circle cx="16" cy="16" r="16" fill="#10252f"/>
-      <path fill="currentColor" d="M5 27q11-13 22 0a16 16 0 0 1-22 0"/>
-      <rect x="7" y="8" width="18" height="16" rx="7" fill="#d69c77"/>
-      <path fill="none" stroke="#37262a" stroke-width="1.6" stroke-linecap="round" d="M12 16v1m8-1v1m-6 3q2 1.7 4 0"/>
-      <path fill="currentColor" d="M6 12a10 10 0 0 1 20 0"/>
-      <rect x="5" y="10" width="22" height="4" rx="2" fill="#24384a"/>
-      <path d="M14 11h4v2h-4z" fill="#ffe6bd"/>
-    </svg><span>${icon(Navigation2, 16)}<svg class="acrobat" hidden width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="15" cy="4" r="3"/>
-      <path d="M14 9Q6 8 6 15L13 20L17 13L21 15M14 9L12 14L18 16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg><b></b></span>
+  hud.innerHTML = `<div id="bearings"></div><div class="jumpCue" hidden></div>
     <button id="wave" aria-keyshortcuts="V">${icon(Hand, 19)}<span></span><kbd aria-hidden="true">V</kbd></button>
     <button id="duoCrouch">${icon(ChevronsDown, 21)}</button>`
-  const pointer = hud.querySelector('span svg')
-  const acrobat = hud.querySelector('.acrobat')
-  const meters = hud.querySelector('b')
+  const bearings = hud.querySelector('#bearings')
+  const jumpCue = hud.querySelector('.jumpCue')
   const button = hud.querySelector('#wave')
   const crouch = hud.querySelector('#duoCrouch')
   const caption = button.querySelector('span')
@@ -54,27 +40,48 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     party.wave()
     invalidate()
   }
-  function showFriend(y) {
-    const dx = other.x - s.x, dz = other.z - s.z
-    const angle = Math.atan2(dx, -dz) + s.yaw
-    const turn = 'rotate(' + Math.round(angle * 180 / Math.PI) + 'deg)'
-    if (pointer.style.transform !== turn) pointer.style.transform = turn
-    const distance = Math.hypot(dx, dz, other.y - y)
-    const cue = s.flip ? tr('Сальто назад!', 'Backflip!')
-      : s.onShoulders ? tr('Прыгай, когда друг встаёт', 'Jump as they stand')
-      : other.onShoulders && s.crouch >= 0.55 && distance < 2 ? tr('Встань для толчка', 'Stand to boost')
-      : other.crouch >= 0.55 && !other.onShoulders && !other.jumping && !other.swimming && !s.jump && distance < 3.5
-        ? tr('Прыгай на плечи', 'Jump onto shoulders') : ''
-    const label = cue || Math.round(distance) + tr(' м', ' m')
-    if (meters.textContent !== label) {
-      hud.classList.toggle('boost', !!cue)
-      meters.textContent = label
-      meters.setAttribute('aria-label', cue || tr('До друга ', 'Distance to friend ') + label)
+  function refreshGroup() {
+    bearings.replaceChildren(...others.map(p => visitors.get(p.slot).badge))
+    hud.hidden = !others.length
+    if (showing() && mode === 'connected') open()
+    invalidate()
+  }
+  function visitor(slot) {
+    if (!visitors.has(slot)) {
+      const avatar = trailWalker()
+      world.addVisitor(avatar.root)
+      const badge = document.createElement('div')
+      badge.title = playerName(slot)
+      badge.style.setProperty('--jacket', markerColor(slot))
+      badge.innerHTML = number(slot) + icon(Navigation2, 15) + '<b></b>'
+      visitors.set(slot, { avatar, badge, pointer: badge.querySelector('svg'), metres: badge.querySelector('b'), incoming: 0 })
     }
-    if (s.flip && !reduced) acrobat.style.transform = 'rotate(' + (-360 * s.flip) + 'deg)'
-    if (pointer.hasAttribute('hidden') !== !!s.flip) {
-      pointer.toggleAttribute('hidden', !!s.flip)
-      acrobat.toggleAttribute('hidden', !s.flip)
+    return visitors.get(slot)
+  }
+  function showFriends(y) {
+    let cue = s.flip ? tr('Сальто назад!', 'Backflip!')
+      : s.onShoulders ? tr('Прыгай, когда друг встаёт', 'Jump as they stand') : ''
+    for (const p of others) {
+      const { badge, pointer, metres, incoming } = visitors.get(p.slot)
+      const dx = p.x - s.x, dz = p.z - s.z
+      const angle = Math.atan2(dx, -dz) + s.yaw
+      const turn = 'rotate(' + Math.round(angle * 180 / Math.PI) + 'deg)'
+      if (pointer.style.transform !== turn) pointer.style.transform = turn
+      const distance = Math.hypot(dx, dz, p.y - y)
+      const label = Math.round(distance) + tr(' м', ' m')
+      if (metres.textContent !== label) {
+        metres.textContent = label
+        badge.setAttribute('aria-label', playerName(p.slot) + ' · ' + label)
+      }
+      badge.classList.toggle('waving', incoming > 0)
+      if (!cue && p.onShoulders && s.crouch >= 0.55 && distance < 2)
+        cue = tr('Встань для толчка', 'Stand to boost')
+      if (!cue && p.crouch >= 0.55 && !p.onShoulders && !p.jumping && !p.swimming && !s.jump && distance < 3.5)
+        cue = tr('Прыгай на плечи', 'Jump onto shoulders') + ' · ' + (p.slot + 1)
+    }
+    if (jumpCue.textContent !== cue) {
+      jumpCue.textContent = cue
+      jumpCue.hidden = !cue
     }
     const text = waving ? tr('Машу рукой', 'Waving…')
       : reply ? tr('Помахать в ответ', 'Wave back') : tr('Помахать', 'Wave')
@@ -83,10 +90,6 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     if (button.disabled !== disabled) button.disabled = disabled
     hud.classList.toggle('reply', reply > 0)
     crouch.classList.toggle('held', s.crouch > 0.55)
-    if (hud.hidden) {
-      hud.classList.toggle('guest', !host)
-      hud.hidden = false
-    }
   }
 
   const standalone = location.protocol === 'file:'
@@ -94,23 +97,23 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   const localAddress = /^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)$/.test(location.hostname)
   const showing = () => modal.open && modal.classList.contains('together')
   const label = () => tr('Гулять вместе', 'Walk together')
-  const distance = () => Math.round(Math.hypot(other.x - last.x, other.z - last.z, other.y - last.y))
+
   const errors = () => ({
     invalid: tr('Проверьте ссылку или код приглашения.', 'Check your invitation link or code.'),
     offline: tr(
       'Не удалось установить соединение. Проверьте интернет или попробуйте другую сеть.',
       'Couldn’t connect. Check your internet connection or try another network.',
     ),
-    full: tr('В этой прогулке уже двое.', 'Two people are already on this walk.'),
+    full: tr('В группе уже четверо. Попробуйте снова, когда освободится место.', 'All four spots are taken. Try again when someone leaves.'),
     expired: tr(
       'Приглашение недоступно. Попросите друга создать новое.',
       'This invite is unavailable. Ask your friend to create a new one.',
     ),
     lost: tr('Связь потеряна. Попробуйте подключиться снова.', 'Connection lost. Try joining again.'),
-    ended: tr('Прогулка вдвоём завершена.', 'Your friend ended the walk.'),
+    ended: tr('Ведущий завершил прогулку.', 'The host ended the walk.'),
   })
   function meet(p) {
-    const at = player.beside(p)
+    const at = player.beside(p, others, party.slot)
     if (at.error) {
       tell(at.error)
       return false
@@ -133,26 +136,45 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     conditions: () => s,
     onConditions,
     onThrow,
-    receive(p, first) {
+    receive(p, first, slot) {
       if (first && !meet(p)) {
         party.leave()
         return
       }
-      if (!avatar) {
-        avatar = trailWalker()
-        world.addVisitor(avatar.root)
-      }
-      if (!other || p.snowball !== other.snowball || Object.keys(p).some((k) => p[k] !== other[k])) {
-        moving = 0.64
+      const entry = visitor(slot)
+      const index = others.findIndex(o => o.slot === slot)
+      const old = others[index]
+      const current = { ...p, slot }
+      if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => current[k] !== old[k])) {
+        entry.moving = 0.64
+        if (old) others[index] = current
+        else {
+          others.push(current)
+          others.sort((a, b) => a.slot - b.slot)
+          refreshGroup()
+          if (others.length > 1 && !first) tell(playerName(slot) + tr(' на связи', ' joined'), 2300)
+        }
         invalidate()
       }
-      other = p
     },
-    onWave() {
-      if (incoming || !other || other.swimming || other.climbing) return
-      incoming = waveDuration
+    removed(slot) {
+      const i = others.findIndex(p => p.slot === slot)
+      if (i < 0) return
+      others.splice(i, 1)
+      const entry = visitors.get(slot)
+      entry.avatar.update(null)
+      entry.incoming = 0
+      refreshGroup()
+      if (others.length) tell(playerName(slot) + tr(' вышел', ' left'), 2300)
+    },
+    onWave(slot) {
+      const p = others.find(o => o.slot === slot)
+      if (!p || p.swimming || p.climbing) return
+      const entry = visitors.get(slot)
+      if (entry.incoming) return
+      entry.incoming = waveDuration
       if (!waving) reply = 5
-      tell(tr('Друг машет рукой!', 'Your friend waved!'), 2300)
+      tell(playerName(slot) + tr(' машет рукой!', ' waved!'), 2300)
       invalidate()
     },
     changed(next, code) {
@@ -160,11 +182,14 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       mode = next
       pass = code
       if (mode !== 'connected') {
-        waving = incoming = reply = 0
+        waving = reply = 0
         s.wave = null
         hud.hidden = true
-        other = null
-        avatar?.update(null)
+        others.length = 0
+        for (const entry of visitors.values()) {
+          entry.incoming = 0
+          entry.avatar.update(null)
+        }
         invalidate()
       }
       if (!party.active) last = null
@@ -205,10 +230,10 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     el('tools').prepend(b)
     const shared = document.createElement('div')
     shared.id = 'sharedConditions'
-    shared.innerHTML = icon(UsersRound, 16) + tr('Общие настройки для двоих', 'Shared with your friend')
+    shared.innerHTML = icon(UsersRound, 16) + tr('Общие настройки группы', 'Shared with everyone')
     el('menu').prepend(shared)
     crouch.title = crouch.ariaLabel = tr('Зажмите, чтобы присесть', 'Hold to crouch')
-    pointer.parentElement.title = tr('Где друг', 'Direction and distance to your friend')
+    bearings.title = tr('Направление и расстояние до друзей', 'Direction and distance to friends')
     updateButton()
   }
   function begin(code) {
@@ -223,12 +248,12 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     const action = (id, shape, text, style = 'accent') =>
       '<button id="' + id + '" class="pill ' + style + '">' + icon(shape, 17) + text + '</button>'
     const info = tr(
-      'У каждого своя карта и камера. Вы видите движения и жесты друг друга. В начале действуют настройки пригласившего. Время года, погоду и время суток может менять любой из вас.',
-      'You each have your own map and camera and can see each other move and wave. You start with the host’s season, weather and time of day. Either of you can change them for both.',
+      'До четырёх человек в одной прогулке. У каждого своя карта и камера. Любой может менять время года, погоду и время суток для всей группы.',
+      'Walk together with up to four people. Everyone has their own map and camera. Anyone can change the season, weather and time of day for the group.',
     )
     const notice = tr(
-      'Для связи используется PeerJS и WebRTC. Участники могут видеть IP-адреса друг друга. Делитесь приглашением только с тем, кому доверяете.',
-      'PeerJS and WebRTC connect the two browsers. Players may see each other’s IP address. Invite only someone you trust.',
+      'Для связи используется PeerJS и WebRTC. Участники могут видеть IP-адреса друг друга. Приглашайте только тех, кому доверяете.',
+      'PeerJS and WebRTC connect the group. Players may see each other’s IP addresses. Invite only people you trust.',
     )
     const end = action(
       'leaveWalk',
@@ -265,60 +290,38 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       return
     }
     let content = ''
-    if (mode === 'connected') {
-      const near = other && last ? distance() + tr(' м', ' m') : ''
-      content =
-        '<div class="companion"><i class="' +
-        (host ? 'amber' : 'blue') +
-        '"></i>' +
-        tr('Друг на связи', 'Friend connected') +
-        '<b>' +
-        near +
-        '</b></div><p>' +
-        tr(
-          'Оранжевая стрелка на карте отмечает друга. Нажмите V (М) или коснитесь ладони, чтобы помахать. Любой из вас может менять время года, погоду и время суток для двоих. Запрыгните другу на плечи, пока он держит C или кнопку со стрелками вниз. Для сальто назад прыгните ещё раз, когда друг встаёт.',
-          'The orange arrow marks your friend on the map. Press V or tap the hand to wave. Either of you can change the season, weather and time of day for both. Jump onto a friend holding C or the down chevrons on touchscreens. For a backflip, jump again as they stand up.',
-        ) +
-        '</p>' +
-        '<div class="pairActions">' +
-        action('meetFriend', MapPin, tr('К другу', 'Meet friend')) +
-        end +
-        '</div>'
-    } else if (mode === 'waiting') {
+    if (mode === 'connected' || mode === 'waiting') {
+      const count = others.length + 1
+      const roster = [party.slot, ...others.map(p => p.slot)].sort().map(slot => {
+        const me = slot === party.slot
+        const who = me ? tr('Вы', 'You') : playerName(slot)
+        const role = slot === 0 ? tr('Ведущий', 'Host') : ''
+        const person = others.find(p => p.slot === slot)
+        const near = person && last ? Math.round(Math.hypot(person.x - last.x, person.z - last.z, person.y - last.y)) + tr(' м', ' m') : ''
+        const meetButton = me ? '' : `<button class="pill quiet" data-meet="${slot}" ${person === others[0] ? 'id="meetFriend"' : ''}
+          aria-label="${tr('Встретиться', 'Meet')} · ${who}">${icon(MapPin, 15)}${tr('К игроку', 'Meet')}</button>`
+        return `<div class="companion">${number(slot)}<div>${who}<small>${role}</small></div><b>${near}</b>${meetButton}</div>`
+      }).join('')
+      const copy = standalone ? tr('Скопировать код', 'Copy code') : tr('Скопировать ссылку', 'Copy invite link')
       const hint = standalone
-        ? tr(
-            'Передайте другу файл Kuznechnoe-Friends.html и этот код. В своём файле друг нажимает «Вместе» и вставляет код.',
-            'Send your friend Kuznechnoe-Friends.html and this code. They can open their copy, choose Together and paste the code.',
-          )
+        ? tr('Передайте друзьям файл Kuznechnoe-Friends.html и этот код. Откройте «Вместе» и вставьте код.',
+            'Send your friends Kuznechnoe-Friends.html and this code. Each friend can paste it into Together.')
         : localAddress
-          ? tr(
-              'Это локальная ссылка. На другом устройстве вставьте её в меню «Вместе» в версии для друзей.',
-              'This link opens here only. On another device, paste it into Together in the Friends edition.',
-            )
-          : tr(
-              'Отправьте ссылку другу. Он появится рядом с вами. Не закрывайте эту вкладку.',
-              'Send this link to a friend. They’ll appear beside you. Keep this tab open.',
-            )
-      const copy = standalone
-        ? tr('Скопировать код', 'Copy code')
-        : tr('Скопировать ссылку', 'Copy invite link')
-      content =
-        '<div class="companion"><i class="amber"></i>' +
-        tr('Ждём друга', 'Waiting for a friend') +
-        '</div><p>' +
-        hint +
-        '</p>' +
-        '<input id="inviteLink" aria-label="' +
-        copy +
-        '" readonly><div class="pairActions">' +
-        action('copyInvite', Copy, copy) +
-        end +
-        '</div><small>' +
-        tr(
-          'Можно продолжать прогулку. Приглашение действует, пока вкладка открыта.',
-          'Keep exploring while you wait. Your invitation lasts until you end the walk or close this tab.',
-        ) +
-        '</small>'
+          ? tr('Локальная ссылка. На другом устройстве вставьте её в меню «Вместе» в версии для друзей.',
+              'This link opens here only. On another device, paste it into Together in the Friends edition.')
+          : tr('Отправьте одну ссылку трём друзьям. Не закрывайте эту вкладку.',
+              'Send the same link to up to three friends. Keep this tab open.')
+      const invite = host && count < partySize
+      content = `<div class="partyCount">${mode === 'waiting' ? tr('Ждём друзей', 'Waiting for friends')
+        : count === partySize ? tr('Все в сборе', 'Group full') : tr('На прогулке', 'On this walk')}<b>${count} / ${partySize}</b></div>
+        <div class="partyRoster">${roster}</div>
+        ${invite ? '<p>' + hint + '</p><input id="inviteLink" aria-label="' + copy + '" readonly>' : ''}
+        <div class="pairActions">${invite ? action('copyInvite', Copy, copy) : ''}${end}</div>
+        <small>${mode === 'waiting'
+          ? tr('Можно гулять, пока ждёте друзей. Приглашение действует до конца прогулки.',
+            'Keep exploring while you wait. The invite works until you end the walk.')
+          : tr('Стрелки на карте совпадают с цветом куртки и номером игрока. Нажмите V (М), чтобы помахать всем.',
+            'Map markers match each player’s jacket and number. Press V to wave to everyone.')}</small>`
     } else if (mode === 'connecting') {
       content =
         '<p role="status">' +
@@ -340,7 +343,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
               UserRoundPlus,
               standalone
                 ? tr('Создать приглашение', 'Create invite')
-                : tr('Пригласить друга', 'Invite a friend'),
+                : tr('Пригласить друзей', 'Invite friends'),
             )) +
         '<form id="inviteForm"><label for="invitation">' +
         (guestCode
@@ -394,12 +397,14 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         }
       }
     }
-    if (el('meetFriend'))
-      el('meetFriend').onclick = () => {
-        if (!other) return
+    for (const button of modal.querySelectorAll('[data-meet]')) {
+      button.onclick = () => {
+        const p = others.find(p => p.slot === Number(button.dataset.meet))
+        if (!p) return
         modal.close()
-        meet(other)
+        meet(p)
       }
+    }
     if (el('leaveWalk'))
       el('leaveWalk').onclick = () => {
         party.leave()
@@ -426,42 +431,43 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     mount,
     wave,
     throwSnowball: party.throwSnowball,
-    get guest() { return !!other && !host },
+    get slot() { return party.slot },
     changeCondition: party.changeCondition,
     remember,
     acceptLink,
-    get other() {
-      return other
-    },
+    get others() { return others },
     get saved() {
       return party.active && last
     },
     update(dt) {
       if (waving) {
         waving = s.mode === 'walk' && !busy() ? Math.max(0, waving - dt) : 0
-        s.wave = waving ? { ...wavePose(waving, reduced), guest: !!other && !host } : null
+        s.wave = waving ? { ...wavePose(waving, reduced), slot: party.slot } : null
         invalidate()
       }
-      if (!other) return
-      if (incoming) {
-        incoming = other.swimming || other.climbing ? 0 : Math.max(0, incoming - dt)
-        invalidate()
-      }
+      if (!others.length) return
       reply = Math.max(0, reply - dt)
-      if (s.mode === 'walk' || s.mode === 'aerial') {
-        const camera = s.mode === 'walk' ? { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump } : null
-        if (camera) showFriend(camera.y)
-        avatar.update(other, dt, host, camera, false, wavePose(incoming, reduced))
-        if (moving > 0) invalidate()
-        moving -= dt
+      const camera = s.mode === 'walk' ? { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump } : null
+      for (const p of others) {
+        const entry = visitors.get(p.slot)
+        if (entry.incoming) {
+          entry.incoming = p.swimming || p.climbing ? 0 : Math.max(0, entry.incoming - dt)
+          invalidate()
+        }
+        if (camera || s.mode === 'aerial') {
+          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced))
+          if (entry.moving > 0) invalidate()
+          entry.moving -= dt
+        }
       }
+      if (camera) showFriends(camera.y)
     },
     state: () => ({
       status: mode,
-      ...(party.active ? { host } : {}),
-      ...(other ? { friend: other } : {}),
+      ...(party.active ? { host, slot: party.slot, players: others } : {}),
+      ...(others.length ? { friend: others[0] } : {}),
       ...(waving ? { waving: true } : {}),
-      ...(incoming ? { friendWaving: true } : {}),
+      ...(others.some(p => visitors.get(p.slot).incoming) ? { friendWaving: true } : {}),
     }),
   }
 }

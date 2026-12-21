@@ -1,7 +1,8 @@
 import { bounds } from './walk.js'
 import { skies, periods } from './conditions.js'
+import { partySize } from './partyPlayers.js'
 
-// One invite, two walkers. The server sees a random routing ID. The second
+// One invite per group. The server sees a random routing ID. The second
 // half of the invite is checked over the data channel before sending a pose.
 const ticket = /^K1-([a-f0-9]{32})-([a-f0-9]{32})$/
 const nonce = () =>
@@ -75,7 +76,7 @@ export function readPosition(raw) {
 
 // Guests send just the settings they edited. The host merges them in arrival
 // order and sends a complete snapshot, so concurrent edits to different
-// controls survive and both browsers agree on the final result.
+// controls survive and all browsers agree on the final result.
 const settings = new Map([
   ['season', [0, 1, 2, 3]],
   ['weather', skies],
@@ -94,29 +95,39 @@ function readConditionsMessage(text, full) {
   if (keys.every(k => settings.get(k)?.includes(changes[k]))) return changes
 }
 
-// Only an explicit host or join gesture creates a Peer. A connected pair can
-// continue walking while the signalling service is temporarily unreachable.
-export function walkParty({ makePeer, loadPeer, sample, receive, changed, onWave, onThrow, conditions, onConditions }) {
+const guestSlots = Array.from({ length: partySize - 1 }, (_, i) => i + 1)
+
+// Guests only connect to the host. The host assigns slots, validates each
+// message and relays it to the rest of the group without echoing the sender.
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, conditions, onConditions }) {
   let room = null
-  const canSend = (link) => link?.open && (link.dataChannel?.bufferedAmount ?? 0) <= 4096
+  const canSend = (link) => link.open && (link.dataChannel?.bufferedAmount ?? 0) <= 4096
   function end(reason = 'idle', notify = true) {
     const r = room
     room = null
     if (r) {
       clearInterval(r.timer)
-      if (notify && r.link?.open) r.link.send('bye')
+      if (notify) for (const { conn } of r.links.values()) if (conn.open) conn.send('bye')
       r.peer?.destroy()
     }
     changed(reason, null)
+  }
+  function broadcast(message, source = 0) {
+    if (!room) return
+    for (const link of room.links.values()) {
+      if (link.ready && (!source || link.id !== source) && canSend(link.conn))
+        link.conn.send(source ? 'from ' + source + ' ' + message : message)
+    }
   }
   async function start(code) {
     end()
     const host = !code
     const pass = invitation(code || 'K1-' + nonce() + '-' + nonce())
     if (!pass) return end('invalid')
-    const r = (room = { host, pass, ready: false, started: Date.now(), lastSend: 0, lastTry: 0, lastSeen: 0 })
+    const r = (room = { host, slot: 0, links: new Map(), started: Date.now(), lastTry: 0 })
+    const active = () => room === r
     function status(kind) {
-      if (room !== r) return
+      if (!active() || r.state === kind) return
       r.state = kind
       changed(kind, host ? pass.code : null)
     }
@@ -124,33 +135,32 @@ export function walkParty({ makePeer, loadPeer, sample, receive, changed, onWave
     let peer
     try {
       if (!makePeer) makePeer = await loadPeer()
-      if (room !== r) return
+      if (!active()) return
       peer = r.peer = makePeer(host ? pass.id : 'guest-' + nonce())
     } catch {
-      if (room === r) end('offline')
+      if (active()) end('offline')
       return
     }
-    const active = () => room === r
-    function dropped(conn, reason = 'lost') {
-      if (!active() || conn !== r.link) return
-      r.link = null
-      r.lastPose = null
-      conn.close()
-      if (host) {
+
+    function drop(link, reason = 'lost') {
+      if (!active() || r.links.get(link.id) !== link) return
+      r.links.delete(link.id)
+      link.conn.close()
+      if (!host) return end(reason, false)
+      for (const { conn, sent } of r.links.values()) {
+        // A departure must precede any new occupant reusing this slot.
+        if (sent.delete(link.id) && conn.open) conn.send('left ' + link.id)
+      }
+      removed?.(link.id)
+      if (!r.links.size) {
         r.started = Date.now()
         status(peer.open ? 'waiting' : 'connecting')
-      } else end(reason, false)
+      }
     }
     function attach(conn) {
-      if (!active() || conn.serialization !== 'raw') {
-        conn.close()
-        return
-      }
-      let authenticated = false,
-        rejected = false
-      const timeout = setTimeout(() => {
-        if (!authenticated) conn.close()
-      }, 15000)
+      if (!active() || conn.serialization !== 'raw') return conn.close()
+      let link, rejected = false
+      const timeout = setTimeout(() => conn.close(), 15000)
       function reject(reason) {
         rejected = true
         if (conn.open) conn.send(reason)
@@ -161,108 +171,144 @@ export function walkParty({ makePeer, loadPeer, sample, receive, changed, onWave
         if (!host) conn.send('join ' + pass.key)
       })
       conn.on('data', (data) => {
-        if (!active() || rejected || !conn.open || typeof data !== 'string' || data.length > 340) return
-        if (!authenticated) {
+        if (!active() || rejected || !conn.open || typeof data !== 'string' || data.length > 360) return
+        if (!link) {
+          let id = 0
           if (host) {
             if (data !== 'join ' + pass.key) return reject('invalid')
-            if (r.link) return reject('full')
-            conn.send('welcome')
-          } else if (data !== 'welcome') {
-            return end(data === 'full' ? 'full' : 'invalid', false)
+            id = guestSlots.find(slot => !r.links.has(slot))
+            if (!id) return reject('full')
+            conn.send('welcome ' + id)
+          } else {
+            // A two-player host from an earlier Friends edition uses plain welcome.
+            r.slot = data === 'welcome' ? 1 : guestSlots.find(slot => data === 'welcome ' + slot)
+            if (!r.slot) return end(data === 'full' ? 'full' : 'invalid', false)
           }
-          authenticated = true
           clearTimeout(timeout)
-          r.ready = false
-          r.link = conn
-          r.lastSeen = Date.now()
-          r.lastSend = 0
-          r.lastPose = null
-          r.sendConditions = host
-          r.edits = null
+          link = { id, conn, lastSeen: Date.now(), ready: false, sendConditions: host, sent: new Map() }
+          r.links.set(id, link)
           status('connected')
           if (host) pump()
           return
         }
-        if (conn !== r.link) return
-        if (data === 'bye') return dropped(conn, 'ended')
+        if (r.links.get(link.id) !== link) return
+        if (data === 'bye') return drop(link, 'ended')
         if (data.startsWith('sky ')) {
-          // The host sends the initial conditions before the spawn pose, so
-          // the guest's terrain already knows whether lakes are frozen.
-          if (!onConditions || (host && !r.ready)) return
+          if (!onConditions || (host && !link.ready)) return
           const changes = readConditionsMessage(data.slice(4), !host)
           if (!changes) return
           onConditions(changes)
-          if (host) r.sendConditions = true
+          if (host) for (const recipient of r.links.values()) recipient.sendConditions = true
           return
         }
-        // A gesture is a one-shot event, never part of the saved pose or heartbeat.
+
+        // Only the host can attribute a message to another player.
+        let source = link.id
+        if (!host && data.startsWith('left ')) {
+          const departed = guestSlots.find(slot => data === 'left ' + slot)
+          if (departed && departed !== r.slot) removed?.(departed)
+          return
+        }
+        if (!host && data.startsWith('from ')) {
+          source = guestSlots.find(slot => data.startsWith('from ' + slot + ' '))
+          if (!source || source === r.slot) return
+          data = data.slice(data.indexOf(' ', 5) + 1)
+        }
         if (data === 'wave') {
-          if (r.ready) onWave?.()
+          if (link.ready && Date.now() >= (link.nextWave ?? 0)) {
+            if (host) {
+              link.nextWave = Date.now() + 500
+              broadcast('wave', source)
+            }
+            onWave?.(source)
+          }
           return
         }
         if (data.startsWith('throw ')) {
-          const origin = r.ready && readPosition(data.slice(6))
-          if (origin && Date.now() >= (r.nextThrow ?? 0)) {
-            r.nextThrow = Date.now() + 140
-            onThrow?.(origin)
+          const origin = link.ready && readPosition(data.slice(6))
+          if (origin && Date.now() >= (link.throws?.get(source) ?? 0)) {
+            link.throws ??= new Map()
+            link.throws.set(source, Date.now() + 140)
+            if (host) broadcast('throw ' + JSON.stringify(origin), source)
+            onThrow?.(origin, source)
           }
           return
         }
         const pose = readPosition(data)
         if (!pose) return
-        r.lastSeen = Date.now()
-        const first = !r.ready
-        r.ready = true
-        receive(pose, !host && first)
+        if (!host && source) return receive(pose, false, source)
+        link.lastSeen = Date.now()
+        const first = !link.ready
+        link.ready = true
+        if (host) link.pose = JSON.stringify(pose)
+        receive(pose, !host && first, source)
         if (first && !host) pump()
       })
       function closed() {
         clearTimeout(timeout)
         if (!active()) return
-        if (!host && !authenticated) end('lost', false)
-        else dropped(conn)
+        if (link) drop(link)
+        else if (!host) end('lost', false)
       }
       conn.on('error', closed)
       conn.on('close', closed)
     }
+
+    // Each connection retains its own last snapshot. A slow receiver catches
+    // up with the latest poses without delaying the other two guests.
     function pump() {
       if (!active()) return
       const now = Date.now()
-      if (r.link) {
-        if (now - r.lastSeen > (r.ready ? 35000 : 15000)) return dropped(r.link)
-        if (!host && !r.ready) return
-        if (!canSend(r.link)) return
-        if (host && r.sendConditions && conditions) {
+      let message
+      for (const link of r.links.values()) {
+        if (now - link.lastSeen > (link.ready ? 35000 : 15000)) {
+          drop(link)
+          continue
+        }
+        const { conn, sent } = link
+        if ((!host && !link.ready) || !canSend(conn)) continue
+        if (link.sendConditions && conditions) {
           const { season, weather, timeOfDay } = conditions()
-          r.link.send('sky ' + JSON.stringify({ season, weather, timeOfDay }))
-          r.sendConditions = false
+          conn.send('sky ' + JSON.stringify({ season, weather, timeOfDay }))
+          link.sendConditions = false
         }
-        const pose = sample()
-        if (!pose) return
-        const message = JSON.stringify(pose)
-        if (message !== r.lastPose || now - r.lastSend > 1900) {
-          r.link.send(message)
-          r.lastSend = now
-          r.lastPose = message
+        // Existing guests arrive before the initial host pose so the new
+        // walker can avoid their positions when choosing a spawn.
+        if (host) {
+          for (const { id, pose } of r.links.values()) {
+            if (id === link.id || !pose || sent.get(id) === pose) continue
+            conn.send('from ' + id + ' ' + pose)
+            sent.set(id, pose)
+          }
         }
-        // Even if the channel was backed up on join, the guest's first pose
-        // must reach the host before any edits.
+        if (!message) {
+          const pose = sample()
+          if (!pose) continue
+          message = JSON.stringify(pose)
+        }
+
+        if (message !== link.lastPose || now - link.lastSend > 1900) {
+          conn.send(message)
+          link.lastSend = now
+          link.lastPose = message
+        }
         if (!host && r.edits) {
-          r.link.send('sky ' + JSON.stringify(r.edits))
+          conn.send('sky ' + JSON.stringify(r.edits))
           r.edits = null
         }
-      } else if (r.state === 'connecting' && now - r.started > 24000) return end('offline')
-      if (peer.disconnected && !peer.destroyed && now - r.lastTry > 4000) {
+      }
+      if (!r.links.size && r.state === 'connecting' && now - r.started > 24000) return end('offline')
+      if (active() && peer.disconnected && !peer.destroyed && now - r.lastTry > 4000) {
         r.lastTry = now
         try {
           peer.reconnect()
         } catch {
-          if (!r.link) end('offline')
+          if (!r.links.size) end('offline')
         }
       }
     }
     peer.on('open', () => {
-      if (!active() || r.link) return
+      if (!active() || r.links.size) return
       if (host) status('waiting')
       else if (!r.dialing) {
         r.dialing = true
@@ -272,12 +318,12 @@ export function walkParty({ makePeer, loadPeer, sample, receive, changed, onWave
     peer.on('connection', (conn) => (host ? attach(conn) : conn.close()))
     peer.on('call', (call) => call.close())
     peer.on('error', (err) => {
-      if (!active() || r.link) return
+      if (!active() || r.links.size) return
       if (host && err.type === 'network' && r.state === 'waiting') return
       end(err.type === 'peer-unavailable' ? 'expired' : 'offline')
     })
     peer.on('disconnected', () => {
-      if (!active() || r.link || r.state === 'connecting') return
+      if (!active() || r.links.size || r.state === 'connecting') return
       r.started = Date.now()
       status('connecting')
     })
@@ -290,18 +336,16 @@ export function walkParty({ makePeer, loadPeer, sample, receive, changed, onWave
     start,
     leave: () => end(),
     changeCondition(key, value) {
-      if (!room?.link || (!room.host && !room.ready) || !settings.get(key)?.includes(value)) return
-      if (room.host) room.sendConditions = true
-      else room.edits = { ...room.edits, [key]: value }
+      if (!room?.links.size || !settings.get(key)?.includes(value)) return
+      if (room.host) {
+        for (const link of room.links.values()) link.sendConditions = true
+      } else if (room.links.get(0)?.ready) room.edits = { ...room.edits, [key]: value }
     },
     throwSnowball() {
-      if (room?.ready && canSend(room.link)) room.link.send('throw ' + JSON.stringify(sample()))
+      if (room?.links.size) broadcast('throw ' + JSON.stringify(sample()))
     },
-    wave() {
-      if (room?.ready && canSend(room.link)) room.link.send('wave')
-    },
-    get active() {
-      return !!room
-    },
+    wave: () => broadcast('wave'),
+    get slot() { return room?.slot ?? 0 },
+    get active() { return !!room },
   }
 }

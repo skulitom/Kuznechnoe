@@ -1,4 +1,5 @@
 import { dryStrip, highMeadow, pinePaths } from './ridgeClearings.js'
+import { markerColor } from './partyPlayers.js'
 import { cutThroughs } from './pioneerGreen.js'
 import { mapStadium } from './stadiumSurface.js'
 import { basin, potRings, courtPaving, beds } from './fountainPlan.js'
@@ -106,7 +107,7 @@ export function atlas(canvas, data, H) {
     c.font = '650 ' + size + 'px "Onest Variable", sans-serif'
     return c.measureText(text).width
   }
-  function draw(state, origin, friend, layout) {
+  function draw(state, origin, friends, layout) {
     const d = Math.min(devicePixelRatio, 2),
       s = view.scale
     if (canvas.width !== Math.floor(innerWidth * d) || canvas.height !== Math.floor(innerHeight * d)) {
@@ -473,32 +474,39 @@ export function atlas(canvas, data, H) {
       c.stroke()
       c.restore()
     }
-    if (friend) {
+    // Keep each number legible when the group gathers, with a short line
+    // back to the actual location for markers moved away from a neighbour.
+    const used = origin ? [point(origin.x, origin.z)] : []
+    for (const friend of friends) {
+      const [x, z] = point(friend.x, friend.z)
+      const offsets = [[0, 0], [-31, -21], [31, -21], [0, -46], [0, 37], [-33, 23], [33, 23]]
+      const [dx, dz] = offsets.find(([a, b]) => used.every(([u, v]) => Math.hypot(x + a - u, z + b - v) > 31)) || [0, 0]
+      used.push([x + dx, z + dz])
       c.save()
       c.translate(friend.x, friend.z)
       c.scale(1 / s, 1 / s)
-      const name = tr('Друг', 'Friend')
-      c.font = '650 12px "Onest Variable", sans-serif'
-      const width = c.measureText(name).width + 18
-      c.fillStyle = '#152d30'
+      c.strokeStyle = '#152d30'
+      c.lineWidth = 2
       c.beginPath()
-      c.roundRect(-width / 2, -42, width, 23, 11)
-      c.fill()
-      c.fillStyle = 'white'
-      c.textAlign = 'center'
-      c.fillText(name, 0, -26)
+      c.moveTo(0, 0)
+      c.lineTo(dx, dz)
+      c.stroke()
+      c.translate(dx, dz)
+      c.save()
       c.rotate(-friend.yaw)
       c.beginPath()
-      c.moveTo(0, -14)
-      c.lineTo(10, 9)
-      c.lineTo(0, 6)
-      c.lineTo(-10, 9)
+      c.moveTo(0, -19)
+      c.lineTo(7, -9)
+      c.arc(0, 0, 12, -0.92, Math.PI + 0.92)
       c.closePath()
-      c.fillStyle = '#d86325'
+      c.fillStyle = markerColor(friend.slot)
       c.fill()
-      c.lineWidth = 2
-      c.strokeStyle = 'white'
       c.stroke()
+      c.restore()
+      c.fillStyle = '#152d30'
+      c.font = '750 13px "Onest Variable", sans-serif'
+      c.textAlign = 'center'
+      c.fillText(friend.slot + 1, 0, 5)
       c.restore()
     }
   }

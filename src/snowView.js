@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { maxPrints, printLife, radius } from './snowPlay.js'
-import { jacketColor } from './wave.js'
+import { jacketColor } from './partyPlayers.js'
 
 // One sole, mirrored for the other boot. The bright lip is displaced powder,
 // with a darker toe and heel where the lugs compressed the snow.
@@ -144,11 +144,11 @@ function mitten(camera, snow, material) {
   for (const y of [-0.013, -0.024]) band(y, 0.005, 0.059, 0.06, trim)
   const ball = new T.Mesh(snow, material)
   group.add(ball)
-  return (s, play, visible, guest, reduced) => {
+  return (s, play, visible, slot, reduced) => {
     const follow = visible && !reduced && play.release < 0.23
     group.visible = visible && (s.snowball || follow)
     if (!group.visible) return
-    sleeve.color.setHex(jacketColor(guest))
+    sleeve.color.setHex(jacketColor(slot))
     ball.visible = !!s.snowball
     const reach = s.snowball ? 0 : 1 - play.release / 0.23
     const lift = reduced ? 1 : s.snowball ? T.MathUtils.smoothstep(play.lift, 0, 0.21) : reach
@@ -177,9 +177,9 @@ export function snowView(scene, camera, roads, reduced) {
     group.add(mesh)
   }
   const matrix = new T.Matrix4()
-  return (s, play, visible, guest) => {
+  return (s, play, visible, slot) => {
     group.visible = !!play && s.mode === 'walk' && s.season === 3
-    hold(s, play, group.visible && visible, guest, reduced)
+    hold(s, play, group.visible && visible, slot, reduced)
     if (!group.visible) return
     trail(play)
     balls.count = powder.count = 0

@@ -239,7 +239,7 @@ test('the host sends only shared conditions before spawning each guest and merge
     const channel = connection()
     peer.emit('connection', channel)
     channel.emit('data', 'join ' + invitation(ticket).key)
-    assert.deepEqual(channel.out, ['welcome', 'sky ' + JSON.stringify(sky), JSON.stringify(position(pose, player))])
+    assert.deepEqual(channel.out, ['welcome 1', 'sky ' + JSON.stringify(sky), JSON.stringify(position(pose, player))])
     return channel
   }
   const c = join()
@@ -303,7 +303,7 @@ test('guests adopt the host sky before spawning and send only local edits, even 
   assert.equal(c.out.length, 3)
 })
 
-test('a bad invite or a third guest cannot receive poses or displace the active walker', (t) => {
+test('a bad invite or fifth player cannot receive poses or displace the group', (t) => {
   const peer = new EventEmitter()
   peer.destroy = () => peer.emit('close')
   const received = []
@@ -330,7 +330,10 @@ test('a bad invite or a third guest cannot receive poses or displace the active 
   }
   assert.deepEqual(join('wrong').out, ['invalid'])
   const first = join(key)
-  assert.equal(first.out[0], 'welcome')
+  assert.equal(first.out[0], 'welcome 1')
+  const middle = join(key), third = join(key)
+  assert.equal(middle.out[0], 'welcome 2')
+  assert.equal(third.out[0], 'welcome 3')
   assert.equal(active, 'connected')
   const other = join(key)
   assert.deepEqual(other.out, ['full'])
@@ -338,14 +341,140 @@ test('a bad invite or a third guest cannot receive poses or displace the active 
   assert.equal(received.length, 0)
   first.emit('data', JSON.stringify(position(pose, player)))
   assert.equal(received.length, 1)
+  middle.emit('data', 'bye')
+  assert.equal(active, 'connected')
+  const replacement = join(key)
+  assert.equal(replacement.out[0], 'welcome 2')
   first.emit('data', 'bye')
+  third.close()
+  assert.equal(active, 'connected')
+  replacement.close()
   assert.equal(active, 'waiting')
   const second = join(key)
-  assert.equal(second.out[0], 'welcome')
+  assert.equal(second.out[0], 'welcome 1')
   room.leave()
   assert.equal(active, 'idle')
   assert.equal(second.out.at(-1), 'bye')
 })
+test('a four-player host relays validated snapshots per recipient, including late joins and slot reuse', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter()
+  peer.open = true
+  peer.destroy = () => peer.emit('close')
+  const sky = { season: 3, weather: 'clear', timeOfDay: 'daytime' }
+  const moves = [], left = [], waves = [], throws = []
+  let token
+  const host = walkParty({
+    makePeer: () => peer, changed: (_, code) => { token = code },
+    sample: () => base, conditions: () => sky, onConditions: update => Object.assign(sky, update),
+    receive: (p, first, id) => moves.push([p, first, id]),
+    removed: id => left.push(id), onWave: id => waves.push(id),
+    onThrow: (p, id) => throws.push([p, id]),
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const join = id => {
+    const c = connection()
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(token).key)
+    assert.equal(c.out[0], 'welcome ' + id)
+    assert.equal(c.out[1], 'sky ' + JSON.stringify(sky))
+    assert.equal(c.out.at(-1), JSON.stringify(base))
+    c.emit('data', JSON.stringify({ ...base, x: id, privateField: 'hidden' }))
+    return c
+  }
+  const a = join(1), b = join(2), c = join(3)
+  t.mock.timers.tick(80)
+  const poseOf = id => JSON.stringify({ ...readPosition(JSON.stringify(base)), x: id })
+  const sent = (slot, msg) => 'from ' + slot + ' ' + msg
+  for (const [i, member] of [a, b, c].entries()) {
+    const siblings = [1, 2, 3].filter(id => id !== i + 1)
+    assert.deepEqual(member.out.filter(m => m.startsWith('from ')), siblings.map(id => sent(id, poseOf(id))))
+    member.out.length = 0
+  }
+  assert.deepEqual(moves.map(([, first, id]) => [first, id]), [[false, 1], [false, 2], [false, 3]])
+  a.emit('data', 'from 2 wave')
+  a.emit('data', 'left 3')
+  a.emit('data', 'from 3 ' + poseOf(7))
+  a.emit('data', 'throw {}')
+  a.emit('data', poseOf(99999))
+  assert.equal(moves.length, 3)
+  assert.deepEqual(left, [])
+  assert.deepEqual(throws, [])
+  assert.deepEqual(waves, [])
+  a.emit('data', 'wave')
+  c.emit('data', 'throw ' + poseOf(3))
+  assert.deepEqual(a.out, [sent(3, 'throw ' + poseOf(3))])
+  assert.deepEqual(c.out, [sent(1, 'wave')])
+  assert.deepEqual(b.out, [sent(1, 'wave'), sent(3, 'throw ' + poseOf(3))])
+  assert.deepEqual(waves, [1])
+  assert.equal(throws[0][1], 3)
+  b.dataChannel = { bufferedAmount: 4500 }
+  a.emit('data', 'sky {"weather":"mist"}')
+  c.emit('data', 'sky {"timeOfDay":"evening"}')
+  a.emit('data', poseOf(8))
+  t.mock.timers.tick(80)
+  assert.equal(b.out.length, 2)
+  assert.equal(c.out.at(-1), sent(1, poseOf(8)))
+  a.emit('data', poseOf(9))
+  b.dataChannel.bufferedAmount = 0
+  t.mock.timers.tick(80)
+  assert.equal(b.out.at(-1), sent(1, poseOf(9)))
+  for (const member of [a, b, c])
+    assert.ok(member.out.includes('sky {"season":3,"weather":"mist","timeOfDay":"evening"}'))
+  a.close()
+  assert.deepEqual(left, [1])
+  assert.equal(b.out.at(-1), 'left 1')
+  const returning = join(1)
+  t.mock.timers.tick(80)
+  assert.equal(c.out.at(-1), sent(1, poseOf(1)))
+  host.leave()
+  for (const member of [returning, b, c]) assert.equal(member.out.at(-1), 'bye')
+})
+
+test('a guest spawns by the host once and keeps other guests separate', t => {
+  const peer = new EventEmitter(), c = connection()
+  peer.connect = () => c
+  peer.destroy = () => peer.emit('close')
+  const events = []
+  const group = walkParty({
+    makePeer: () => peer, changed() {}, sample: () => base,
+    receive: (_, first, id) => events.push([first ? 'spawn' : 'move', id]),
+    onWave: id => events.push(['wave', id]), onThrow: (_, id) => events.push(['throw', id]),
+    removed: id => events.push(['left', id]),
+  })
+  t.after(() => group.leave())
+  group.start(code)
+  peer.emit('open')
+  c.emit('open')
+  const p = JSON.stringify(base)
+  for (const msg of ['welcome 3', 'from 1 ' + p, 'from 3 ' + p, 'from 0 ' + p, 'from 2 {}',
+    p, 'from 1 wave', 'from 1 throw ' + p, 'left 1', 'from 1 ' + p, p]) c.emit('data', msg)
+  assert.equal(group.slot, 3)
+  assert.deepEqual(events, [['move', 1], ['spawn', 0], ['wave', 1], ['throw', 1], ['left', 1], ['move', 1], ['move', 0]])
+})
+
+test('separate spawn positions and a shoulder boost stay tied to the right player', () => {
+  const { state, w, step } = partners()
+  const visitors = []
+  for (let slot = 1; slot <= 3; slot++) {
+    const at = w.beside(base, visitors, slot)
+    assert.ok(Math.hypot(at.x, at.z) < 4)
+    for (const p of visitors) assert.ok(Math.hypot(at.x - p.x, at.z - p.z) > 0.94)
+    visitors.push(at)
+  }
+  const standing = { ...base, slot: 1, crouch: 0 }, low = { ...base, slot: 2 }
+  w.jump()
+  step(0.7, [standing, low])
+  assert.ok(state.onShoulders)
+  w.jump()
+  step(0.05, [standing, low])
+  assert.ok(!state.flip)
+  step(0.08, [{ ...low, crouch: 0 }, standing])
+  assert.ok(state.flip)
+})
+
 test('waves are one-shot events between paired walkers and cannot spawn or move a guest', (t) => {
   const peer = new EventEmitter(), c = connection()
   peer.connect = () => c

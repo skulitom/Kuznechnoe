@@ -1,3 +1,5 @@
+import { walkers } from './partyPlayers.js'
+
 const { sin, cos, hypot, abs, min, max, PI } = Math
 const limit = (u, end) => max(-end, min(end, u))
 
@@ -24,11 +26,17 @@ export function findSeat(rows, s, surface, blocked, other) {
     const side = -row.back || (across < 0 ? -1 : 1)
     const yaw = (side > 0 ? PI : 0) - row.a
     const point = (v) => ({ x: row.x + u * c - v * t, z: row.z + u * t + v * c })
-    if (other?.seatYaw != null) {
-      const ox = other.x - row.x, oz = other.z - row.z
-      const taken = ox * c + oz * t
-      if (abs(oz * c - ox * t) < 0.38 && abs(taken - u) < 0.7)
-        u = limit(taken + (taken > 0 ? -0.74 : 0.74), end)
+    const occupied = []
+    for (const p of walkers(other)) {
+      if (p.seatYaw == null) continue
+      const ox = p.x - row.x, oz = p.z - row.z
+      if (abs(oz * c - ox * t) < 0.38) occupied.push(ox * c + oz * t)
+    }
+    if (occupied.length) {
+      const options = [u, ...occupied.flatMap(v => [limit(v - 0.74, end), limit(v + 0.74, end)])]
+      u = options.filter(v => occupied.every(taken => abs(v - taken) >= 0.52))
+        .sort((a, b) => abs(a - along) - abs(b - along))[0]
+      if (u == null) continue
     }
     const spot = point((row.back ? 0.105 : 0.04) * side)
     // Check the approach only up to the bench's own collision margin.

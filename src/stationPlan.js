@@ -1,3 +1,5 @@
+import { seatTaken } from './partyPlayers.js'
+
 // Metres along the platform from the bottom of the northern stair, and
 // across it toward the island. All five OSM platform segments share this frame.
 export const bearing = Math.atan2(141.6, 99.9)
@@ -106,7 +108,7 @@ export function trainSeat(state, other) {
   const spot = row.u + row.dir * 0.05
   for (const offset of [1.21, 0.71]) {
     const [px, pz] = railPoint(spot, express.w + side * offset)
-    if (other?.seatYaw != null && Math.hypot(px - other.x, pz - other.z) < 0.42) continue
+    if (seatTaken(other, px, pz)) continue
     const [ex, ez] = railPoint(spot, express.w)
     const yaw = Math.atan2(-row.dir * c, -row.dir * s)
     // Turn the head toward the view, keeping the avatar facing along the seat.

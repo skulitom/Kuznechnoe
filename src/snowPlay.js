@@ -1,5 +1,6 @@
 import { indoors } from './ambience.js'
 import { eyeHeight } from './walk.js'
+import { walkers, partySize } from './partyPlayers.js'
 
 export const printLife = 20
 export const maxPrints = 256
@@ -50,14 +51,14 @@ export function snowPlay(s, player, sound = () => {}) {
     prints.push({ x, z, yaw: yaw - side * 0.11, side, born: time })
     revision++
   }
-  const localTrail = trail(press), friendTrail = trail(press)
+  const localTrail = trail(press), trails = Array.from({ length: partySize }, () => trail(press))
   function clear() {
     if (prints.length) revision++
     prints.length = balls.length = bursts.length = 0
     picked = thrown = -1
     s.snowball = false
     localTrail(null)
-    friendTrail(null)
+    for (const track of trails) track(null)
   }
   function action() {
     if (s.mode !== 'walk' || s.season !== 3 || s.seat || s.wave || s.binoculars ||
@@ -77,13 +78,13 @@ export function snowPlay(s, player, sound = () => {}) {
       if (h <= ground + 0.04) return 'scoop'
     }
   }
-  function launch(p, remote) {
+  function launch(p, remote, source) {
     if (s.season !== 3 || balls.length >= 10 || p.seatYaw != null || p.swimming || p.climbing || indoors(p.x, p.z)) return
     const horizontal = speed * Math.cos(p.pitch)
     balls.push({
       x: p.x, z: p.z, y: p.y + 1.63 - p.crouch,
       vx: -Math.sin(p.yaw) * horizontal, vy: -Math.sin(p.pitch) * speed,
-      vz: -Math.cos(p.yaw) * horizontal, remote, age: 0,
+      vz: -Math.cos(p.yaw) * horizontal, remote, source, age: 0,
     })
     if (!remote) sound('throw')
     return true
@@ -101,7 +102,7 @@ export function snowPlay(s, player, sound = () => {}) {
     }
     return choice
   }
-  function fly(ball, dt, target) {
+  function fly(ball, dt, targets) {
     // Short substeps avoid tunnelling through narrow walls even at low frame rates.
     while (dt > 0) {
       const h = Math.min(dt, 1 / 180)
@@ -113,8 +114,8 @@ export function snowPlay(s, player, sound = () => {}) {
       ball.vy -= gravity * h
       const { x, y, z } = ball
       const ground = player.surface(x, z)
-      const hit = target && Math.hypot(x - target.x, z - target.z) < 0.38 &&
-        y >= target.y && y < target.y + (target.seatYaw != null ? 1.12 : 1.9 - target.crouch)
+      const hit = targets.some(target => Math.hypot(x - target.x, z - target.z) < 0.38 &&
+        y >= target.y && y < target.y + (target.seatYaw != null ? 1.12 : 1.9 - target.crouch))
       if (hit || y <= ground + radius || player.snowBlocked(x, y - radius, z)) {
         if (bursts.length >= 10) bursts.shift()
         bursts.push({ x, y: Math.max(y, Math.min(y + radius, ground)), z, born: time, hit: !!hit })
@@ -136,7 +137,8 @@ export function snowPlay(s, player, sound = () => {}) {
       x: s.x, z: s.z, yaw: s.yaw, jumping: !!s.jump, crouch: s.crouch,
       seatYaw: s.seat?.yaw, climbing: player.climbing, roof: player.onRoof,
     } : null)
-    friendTrail(other)
+    const friends = walkers(other)
+    trails.forEach((track, slot) => track(friends.find(p => (p.slot ?? 0) === slot)))
     while (prints.length && time - prints[0].born >= printLife) {
       prints.shift()
       revision++
@@ -144,17 +146,19 @@ export function snowPlay(s, player, sound = () => {}) {
     const moving = balls.length || bursts.length || time - picked < 0.28 || time - thrown < 0.28
     while (bursts.length && time - bursts[0].born >= burstLife) bursts.shift()
     for (let i = balls.length - 1; i >= 0; i--) {
-      const target = balls[i].remote ? walking && {
+      const ball = balls[i]
+      const targets = ball.remote ? friends.filter(p => p.slot !== ball.source) : friends
+      if (ball.remote && walking) targets.push({
         x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump, crouch: s.crouch, seatYaw: s.seat?.yaw,
-      } : other
-      if (fly(balls[i], dt, target)) balls.splice(i, 1)
+      })
+      if (fly(ball, dt, targets)) balls.splice(i, 1)
     }
     const fading = prints.length && time - prints[0].born > printLife - 7
     return !!moving || old !== revision || (fading && Math.floor(time * 12) !== Math.floor((time - dt) * 12))
   }
   return {
     prints, balls, bursts, step, action, use, clear, ground: player.snowGround,
-    receive: pose => launch(pose, true),
+    receive: (pose, slot) => launch(pose, true, slot),
     get time() { return time },
     get revision() { return revision },
     get lift() { return time - picked },

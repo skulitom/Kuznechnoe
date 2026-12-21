@@ -1,4 +1,5 @@
 import { schoolId, stadiumObstacles } from './stadiumPlan.js'
+import { seatTaken, walkers } from './partyPlayers.js'
 import { shopId as marketId, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
 import { hatch, spans } from './pioneerGreen.js'
 import { basin, potRings } from './fountainPlan.js'
@@ -280,16 +281,20 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
 
   // Meet facing one another, a few steps apart. Test the intervening
   // space as well so the nearest available spot isn't behind a wall.
-  function beside(p) {
+  function beside(p, others = [], slot = 1) {
+    const free = (x, z) => others.every(o => o === p || Math.hypot(o.x - x, o.z - z) > 0.94)
+    const spread = slot === 2 ? -1 : slot === 3 ? 1 : 0
     if (hasStation && p.seatYaw != null && aboard(p.x, p.z)) {
       const [u] = railLocal(p.x, p.z)
-      const [x, z] = railPoint(u, express.w)
-      if (!obstacle(x, z)) return { x, z, upper: false, roof: false }
+      for (const offset of [spread * 1.2, 0, 1.2, -1.2, 2.4, -2.4]) {
+        const [x, z] = railPoint(u + offset, express.w)
+        if (free(x, z) && aboard(x, z) && !obstacle(x, z)) return { x, z, upper: false, roof: false }
+      }
     }
     const insideOffice = hasStation && inTicketOffice(p.x, p.z)
     if (insideOffice && p.seatYaw != null) {
       const x = p.x - Math.sin(p.seatYaw), z = p.z - Math.cos(p.seatYaw)
-      if (!obstacle(x, z) && inTicketOffice(x, z)) return { x, z, upper: false, roof: false }
+      if (free(x, z) && !obstacle(x, z) && inTicketOffice(x, z)) return { x, z, upper: false, roof: false }
     }
     const upper = p.upper && inSunShop(p.x, p.z)
     const onTop = p.roof && roof && Math.abs(roof.height(p.x, p.z) - p.y) < 0.25
@@ -305,7 +310,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       insideSun = inSunShop(p.x, p.z)
     for (const radius of [2.65, 1.75, 1.12, 3.5]) {
       for (let i = 0; i < 24; i++) {
-        const angle = p.yaw + ((i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI) / 12
+        const angle = p.yaw + spread * Math.PI / 5 + ((i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI) / 12
         let clear = true,
           x,
           z
@@ -329,7 +334,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
             break
           }
         }
-        if (clear) return { x, z, upper, roof: !!onTop, ...(stair && { stairStep: stairStep(x, z, step) }) }
+        if (clear && free(x, z)) return { x, z, upper, roof: !!onTop, ...(stair && { stairStep: stairStep(x, z, step) }) }
       }
     }
     if (stair) return { x: p.x, z: p.z, stairStep: step }
@@ -339,7 +344,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         const a = p.yaw + (i * Math.PI) / 8,
           x = p.x - r * Math.sin(a),
           z = p.z - r * Math.cos(a)
-        if (!obstacle(x, z, false, -Infinity, upper)) return { x, z, upper }
+        if (free(x, z) && !obstacle(x, z, false, -Infinity, upper)) return { x, z, upper }
       }
     return start(p.x, p.z, 110, upper, true)
   }
@@ -356,7 +361,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   let shortHop = false
   // Keep the rider's height in s.jump so headroom, roof edges, camera and
   // network poses all use the same feet. Only a jump can catch shoulders.
-  let liftAge = -1, earlyJump = 0, takeoffYaw = 0
+  let liftAge = -1, earlyJump = 0, takeoffYaw = 0, baseSlot
   let sampledX, sampledZ, sampledSeason
   // Start partway through a step so a short tap has a prompt first contact.
   const startPhase = 0.8
@@ -452,6 +457,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (!low || feet < top || ground + s.jump > top) return
       // Absorb the approach speed so releasing forward won't slide us off.
       vx = vz = 0
+      baseSlot = friend.slot
       s.onShoulders = true
     }
     liftAge = low ? -1 : Math.max(0, liftAge + t)
@@ -467,7 +473,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       rows = chairs.filter(c => {
         const dx = s.x - c.x, dz = s.z - c.z
         return dx * sx + dz * cz > 0.55 * Math.hypot(dx, dz) &&
-          (other?.seatYaw == null || Math.hypot(c.x - other.x, c.z - other.z) > 0.42)
+          !seatTaken(other, c.x, c.z)
       })
     }
     return findSeat(rows, s, surface, (x, z) => obstacle(x, z) || waterAt(x, z), other)
@@ -519,7 +525,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const p = shopCoords(s.x, s.z)
     return p && p[0] > 0 && p[0] < 3.25 && doorPlanes.some((d) => Math.abs(p[1] - d) < 0.39)
   }
-  function step(dt, right, back, run, onFootfall, crouch = false, friend) {
+  function step(dt, right, back, run, onFootfall, crouch = false, others) {
     let changed = refreshWater()
     if (s.seatMotion) {
       s.seatMotion.remaining -= dt / 0.42
@@ -530,6 +536,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (Math.hypot(right, back) < 0.1) return changed
       toggleSeat()
     }
+    const friends = walkers(others)
     const duck = crouch && !s.swimming
     if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset &&
         (reduced || (!s.immersion && !s.swimming && !s.wading)) &&
@@ -549,6 +556,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const low = target > 0 || s.crouch > 0
       const stairs = hasStairs && !Number.isFinite(roofY) && inStairs(s.x, s.z)
       if (earlyJump) {
+        const friend = friends.find(p => p.slot === baseSlot)
         if (vy <= 0 || shortHop || !nearBase(friend, ground, 0.85)) earlyJump = 0
         else if (friend.crouch < 0.55) boost(earlyJump - anticipation)
         else earlyJump = Math.max(0, earlyJump - t)
@@ -689,8 +697,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
       ground = next
       roofY = nextRoof
-      if (s.onShoulders || (friend && vy < 0 && Number.isFinite(reach)))
+      if (s.onShoulders || (friends.length && vy < 0 && Number.isFinite(reach))) {
+        // Stay with the same base even if a second player walks underneath.
+        const friend = s.onShoulders ? friends.find(p => p.slot === baseSlot)
+          : friends.find(p => p.crouch >= 0.55 && nearBase(p, ground, 0.56))
         shoulders(friend, feet, ground, t)
+      }
       const beforeCeiling = s.jump
       // A canopy is walkable above and still leaves a passage underneath.
       if (roof && s.jump && !Number.isFinite(roofY) && (vy > 0 || s.onShoulders)) {
