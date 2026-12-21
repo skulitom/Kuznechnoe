@@ -399,6 +399,8 @@ shore_crest(elevation)
 east_paths(elevation, features)
 from pond_grade import pond_turn
 pond_turn(elevation, features, cache)
+from pine_grade import pine_lane
+pine_lane(elevation)
 print("Height range", elevation.min(), elevation.max())
 np.round(elevation * 100).astype("<i2").tofile(out / "height.bin")
 (out / "town.json").write_text(

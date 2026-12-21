@@ -35,15 +35,30 @@ export const cornerBoundaries = [
 // Ancillary timber buildings below the eaves of No. 24. Retain the
 // mapped main house. The little gables face the lane to the south.
 export const cornerHuts = [
-  [site(...cornerPoint(12.28, 13.42), 5.85, 8.16, Math.PI + angle), 2.54, 1.91, 0x85543b],
-  [site(...cornerPoint(17.48, 12.05), 3.67, 6.81, Math.PI + angle), 2.01, 1.08, 0x874533],
-  [site(...cornerPoint(28.1, 13.14), 5.12, 6.96, Math.PI + angle), 2.61, 1.97, 0x965b37],
+  [site(...cornerPoint(11.4, 17.8), 5.85, 8.16, Math.PI + angle), 2.57, 1.91, 0x998574, 'aerial'],
+  [site(...cornerPoint(12.42, 11.34), 3.67, 3.46, Math.PI + angle), 2.04, 0.96, 0x81513b],
+  [site(...cornerPoint(23.79, 15.49), 6.14, 8.26, Math.PI + angle), 2.78, 2.12, 0x996042],
 ]
+
+// The side entrance at No. 3 projects beyond the mapped rectangle.
+export const dormId = 60770959
+export function dormPorch({ x, z, angle, doors }) {
+  const u = doors[0].u + 1.38, depth = 2.8
+  const plan = site(
+    x + Math.cos(angle) * u - Math.sin(angle) * depth / 2,
+    z + Math.sin(angle) * u + Math.cos(angle) * depth / 2,
+    5.42, depth, angle,
+  )
+  return { u, depth, width: plan.w, ring: plan.ring }
+}
 
 export const cornerCars = [
   [...cornerPoint(22.57, 8.63), angle - 0.08, 0xbdc2bb, 'car'],
-  [...cornerPoint(-17.4, 6.94), angle + 0.071, 0x282f31, '4x4'],
-  [...cornerPoint(-24.6, 6.27), angle + 3.06, 0x44494c, 'hatch'],
-  [...cornerPoint(-25.26, -4.02), angle - 0.038, 0x999f9f, 'car'],
+  [...cornerPoint(-22.6, 5.23), angle + 3.21, 0x282f31, 'car'],
+  [...cornerPoint(-27.6, 5.0), angle - 0.081, 0x465565, 'hatch'],
+  [...cornerPoint(-18.31, -3.85), angle + 0.09, 0x999f9f, 'car'],
+  [...cornerPoint(-43.5, 3.96), angle - 0.11, 0x943130, 'hatch'],
+  [...cornerPoint(-51.3, -4.84), angle - 0.08, 0xc6c7bd, 'car'],
+  [...cornerPoint(48.8, 4.61), angle + 3.166, 0x864237, 'van'],
 ]
 

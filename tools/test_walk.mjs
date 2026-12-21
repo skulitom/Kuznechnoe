@@ -4763,7 +4763,8 @@ test('the church columns and apse are solid and the six steps reach the doorway'
 
 import { beachClearing, containerPoint, parkingPost, shoreFringe, shoreOpening } from '../src/shoreAccess.js'
 import { highwayTrees } from '../src/kniPlan.js'
-import { cornerPoint, cornerBoundaries, cornerHuts, cornerCars } from '../src/crossroads.js'
+import { bankSteps } from '../src/cornerHomes.js'
+import { dormId, dormPorch, cornerPoint, cornerBoundaries, cornerHuts, cornerCars } from '../src/crossroads.js'
 import { clump } from '../src/beachBank.js'
 
 test('the court faces the wide vehicle gate with separate narrow pedestrian entrances', () => {
@@ -4843,6 +4844,39 @@ test('the Priozerskoye corner has a clear four-way crossing and reachable drives
   }
   for (const d of [-35.4, 32.1])
     for (let u = 3; u < 12; u += 0.25) clear(...cornerPoint(u, d))
+})
+
+test('the raised lawn at No. 11 has five walkable steps and a clear approach across the lane', () => {
+  const player = walker(town, {}, true, H)
+  const sides = id => elevations(town.buildings.find(r => r[0] === id)[1], town.architecture[id].entrances)
+  const end = sides(24877938).find(s => s.length < 16 && Math.cos(s.angle) > 0)
+  const { x, z, angle } = end
+  const c = Math.cos(angle), s = Math.sin(angle)
+  const point = (u, w) => [x + u * c - w * s, z + u * s + w * c]
+  const at = (u, w) => H(...point(u, w))
+  const stairs = landings()
+  const heights = []
+  bankSteps(at, (u, w, d, y) => {
+    const [x, z] = point(u, w)
+    stairs.add({ x, z }, angle, 1.74, d, y)
+    assert.equal(stairs.height(x, z, H(x, z)), y)
+    heights.push(y)
+    assert.ok(!player.start(x, z, 0).error)
+  })
+  assert.equal(heights.length, 6)
+  assert.equal(heights.at(-1), heights.at(-2))
+  let last = at(9.49, 5.23)
+  for (const y of heights.slice(0, -1)) {
+    assert.ok(y - last > 0.11 && y - last < 0.19, [last, y])
+    last = y
+  }
+  checkStationLane([point(9.49, 9.4), point(9.49, 1.25), point(-1.6, 1.25)], player, 0.61)
+  const lane = audit(town, H).issues.find(([id]) => id === 252)
+  assert.ok(lane[4] < 0.15 && lane[6] < 0.1 && lane[8] <= 0.05, JSON.stringify(lane))
+  const porch = dormPorch(sides(dormId).find(s => s.length < 16 && s.doors.length))
+  const [[a, b], , [p, q]] = porch.ring
+  assert.ok(player.start((a + p) / 2, (b + q) / 2, 0).error)
+  for (const road of [252, 109, 110, 307]) checkStationLane(town.roads[road][0], player)
 })
 
 test('the lake opening stays on the downhill side and the highway trees leave the junction clear', () => {

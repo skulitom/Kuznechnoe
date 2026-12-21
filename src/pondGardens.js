@@ -66,6 +66,13 @@ export function hut([p, eaves, rise, paint, kind], { H, frame, rod, wood, solid,
   const l = w / 2,
     r = d / 2,
     front = -r - 0.04
+  if (kind === 'aerial') {
+    const top = eaves + rise + 2.24
+    rod(local(0, eaves, front), local(0, top, front), 0.027, 0x4b4e4b)
+    rod(local(-0.69, top - 0.4, front), local(0.69, top - 0.4, front), 0.023, 0x585958)
+    for (const i of [-2, -1, 1, 2])
+      rod(local(i * 0.32, top - 0.8, front), local(i * 0.32, top, front), 0.018, 0x464847)
+  }
   const trim = kind === 'green' ? 0x183b57 : kind === 'hill' ? 0x784731 : 0x564734
   const roof = kind === 'veranda' ? 0x3f4038 : 0x797e79
   box(0, base / 2, 0, w - 0.039, -base, d - 0.039, 0x423b33)

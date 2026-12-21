@@ -110,11 +110,23 @@ export const highwayTrees = [
   [...cornerPoint(-8.31, -37.81), 14.43, 0.22],
   [...cornerPoint(-9.16, -25.43), 13.12, 0.16],
   [...cornerPoint(-7.24, -13.72), 10.81, 0.13],
-  [...cornerPoint(-6.24, -4.17), 13.62, 0.21],
-  [...cornerPoint(-8.34, 7.34), 12.06, 0.18],
+  [...cornerPoint(-6.24, -4.17), 13.62, 0.14, false, false, 3],
+  [...cornerPoint(-8.34, 7.34), 12.06, 0.21, false, false, 2],
   [...cornerPoint(25.28, -5.62), 16.9, 0.29, true],
   [...cornerPoint(5.01, -8.89), 12.1, 0.18],
   [...cornerPoint(4.52, -15.61), 14.26, 0.134],
+  // The lane opens between two low forks and ends in a grove at No. 5.
+  [...cornerPoint(-49.4, 2.87), 14.8, 0.23],
+  [...cornerPoint(-43.5, 10.2), 9.1, 0.165],
+  [...cornerPoint(-49, 9), 9.6, 0.14],
+  [...cornerPoint(-54, 14), 11.4, 0.19],
+  [...cornerPoint(-60, -6), 9, 0.16],
+  [...cornerPoint(-11.6, 9.34), 10.24, 0.15],
+  [...cornerPoint(-38, 5.2), 6.5, 0.105],
+  [...cornerPoint(-48, 4.9), 7.9, 0.13],
+  [...cornerPoint(-10, -5.4), 7, 0.11],
+  [...cornerPoint(-57, 6.1), 7, 0.095],
+  [...cornerPoint(-12.5, -10.2), 9.46, 0.13],
 ]
 
 export function kniObstacles(at) {

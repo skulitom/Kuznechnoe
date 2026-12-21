@@ -422,7 +422,7 @@ export function kniStreet({
   }
   // The limewashed feet are exposed below the bare boughs in winter.
   // Opposite sides of the lane have a tall pine and a pruned fork.
-  for (const [j, [x, z, h, r, pine, pruned]] of highwayTrees.entries()) {
+  for (const [j, [x, z, h, r, pine, pruned, leaders = 1]] of highwayTrees.entries()) {
     const { local } = frame(x, H(x, z), z, 2.39 * j)
     shade(x, z, r * 4.6, 0.59, r * 4.6)
     const foot = local(0, 1.07 + 0.16 * Math.cos(j * 4), 0)
@@ -435,19 +435,42 @@ export function kniStreet({
       rod(toe, local(0, 0.31, 0), r * 0.41, pine ? 0x504339 : 0x9e9884)
     }
     const bark = pine ? 0x875b42 : 0x493e38
+    // Carry the limewash onto the low forks on both sides of the lane.
+    for (let i = 1; i < leaders; i++) {
+      const phi = i * 2.58 + 0.71
+      const at = (radius, y) => local(radius * Math.cos(phi), y, radius * Math.sin(phi))
+      const heel = at(0.29, 1.03), bend = at(0.83, 2.94), limb = at(1.6, h * 0.47)
+      rod(at(0.055, 0.08), heel, r * 0.79, 0xbdbba9)
+      rod(heel, bend, r * 0.77, bark)
+      rod(bend, limb, r * 0.63, bark)
+      for (let j = -2; j <= 2; j++) {
+        const a = phi + j * 0.59
+        const start = bend.clone().lerp(limb, (j + 2) * 0.25)
+        const end = start.clone().add(new T.Vector3(2.1 * Math.cos(a), 1.9, 2.1 * Math.sin(a)))
+        rod(start, end, r * 0.27, bark)
+        for (let k = -2; k <= 2; k++) {
+          const tip = end.clone().add(new T.Vector3(Math.cos(a + k), 0.6 + 0.3 * Math.cos(k), Math.sin(a + k)))
+          rod(end, tip, 0.017, bark)
+          cable(tip, tip.clone().add(new T.Vector3(0.42 * Math.cos(k), 0.43, 0.52 * Math.sin(a))), bark)
+        }
+      }
+    }
+    const crown = local(pruned ? 0.41 : 0.24, h * 0.85, -0.16)
     if (pruned) {
       for (const [y, dx, dz] of [[1.51, -0.33, 0.23], [2.9, 0.76, 0.28], [3.32, -0.53, -0.24]]) {
         const end = local(dx, y + 0.47, dz)
-        rod(local(0.21, y, -0.109), end, 0.152, bark)
+        const level = y + H(x, z)
+        const [low, high] = level < fork.y ? [foot, fork] : [fork, crown]
+        rod(low.clone().lerp(high, (level - low.y) / (high.y - low.y)), end, 0.152, bark)
         rod(end, end.clone().add(new T.Vector3(0, 0.031, 0)), 0.127, 0x866947)
       }
     }
-    rod(fork, local(0.24, h * 0.85, -0.16), r * 0.54, bark)
+    rod(fork, crown, r * (pruned ? 0.83 : 0.54), bark)
     for (let k = 0; k < 9; k++) {
       const a = k * 2.37
-      const t = k / 9
-      const base = fork.clone().lerp(local(0.24, h * 0.85, -0.16), t)
-      const w = (pine ? 3.36 : 2.34) * (1 - t * 0.55)
+      const t = pruned ? 0.36 + k / 15 : k / 9
+      const base = fork.clone().lerp(crown, t)
+      const w = (pine ? 3.36 : pruned ? 1.22 : 2.54) * (1 - t * 0.55)
       const rise = pine ? 0.47 : 2.15
       const end = base.clone().add(new T.Vector3(w * Math.cos(a), rise, w * Math.sin(a)))
       const mid = base.clone().lerp(end, 0.59)
@@ -459,6 +482,13 @@ export function kniStreet({
           const twig = end.clone().add(new T.Vector3(side * Math.cos(a + 1), 1.05, side * Math.sin(a + 1)))
           rod(end, twig, 0.021, bark)
           rod(twig, twig.clone().add(new T.Vector3(side * 0.14, 0.64, 0.15)), 0.012, bark)
+          for (let n = 0; n < 4; n++) {
+            const start = n % 2 ? twig : mid
+            const phi = a + 1.8 * n + side
+            const tip = start.clone().add(new T.Vector3(Math.cos(phi), 0.79 + 0.46 * Math.sin(n + side), Math.sin(phi)))
+            cable(start, tip, bark)
+            cable(tip, tip.clone().add(new T.Vector3(side * 0.34, 0.39, 0.12 * Math.cos(phi))), bark)
+          }
         }
       }
       if (pine) {
@@ -475,6 +505,10 @@ export function kniStreet({
   // Keep the opening at the apartment entrance and the whole lane clear.
   for (const [across, start, end, radius] of [
     [-6.3, -40, -10, 0.89], [-6.45, -9.9, -3.38, 1.15], [-5.8, 9, 35, 1.07],
+    [-7.47, -10.4, -2.61, 1.16], [-8.71, -9.9, -2.74, 1.12], [-10.07, -9.4, -2.86, 1.09],
+    [-11.45, -10.25, -2.74, 1.07], [-12.74, -9, -2.53, 1.02],
+    [-15.56, 7.8, 10.5, 0.74], [-23.6, 8.4, 10.32, 0.78],
+    [-41, 5, 14, 1.73], [-45.3, 8.95, 15, 2.12], [-48.72, 3.78, 11.82, 1.94],
     [5.01, -46, -38, 0.52], [5.03, -32, -9.5, 0.79],
   ]) {
     for (let u = start; u < end; u += 0.43) {
@@ -491,7 +525,14 @@ export function kniStreet({
         const knot = root.clone().lerp(tip, 0.56)
         knot.z += 0.081
         rod(root, knot, 0.016, 0x544137)
-        cable(knot, tip, 0x623f2e)
+        rod(knot, tip, 0.01, 0x523f33)
+        if (across < -6 && u > -12) {
+          const shoot = knot.clone().lerp(tip, 0.37)
+          shoot.x += 0.23 * Math.sin(dir + 1)
+          rod(root, shoot, 0.013, 0x514137)
+          cable(shoot, tip.clone().add(new T.Vector3(-0.12, 0.16, 0.13)), 0x554533)
+          cable(shoot, tip.clone().add(new T.Vector3(0.18, 0.09, -0.05)), 0x634437)
+        }
         cable(knot, tip.clone().add(new T.Vector3(0.177, -0.09, -0.17)), 0x634d3a)
       }
     }
@@ -550,6 +591,24 @@ export function kniStreet({
         if (prev) cable(prev, p, 0x333638)
         prev = p
       }
+    }
+  }
+  // Leads between the gable anchors and the courtyard.
+  for (const [a, d, h, b, e, k, sag] of [
+    [-16.3, -8.1, 6.61, -14, 11.45, 8.48, 0.91],
+    [-17.2, -7.81, 6.53, -14.7, 11.43, 8.51, 1.23],
+    [-30.6, -7.7, 6.1, -26.72, 12.44, 7.61, 0.89],
+    [-26.72, 12.44, 7.61, -72, -6.05, 11.24, 2.13],
+  ]) {
+    const [x, z] = cornerPoint(a, d), [u, v] = cornerPoint(b, e)
+    const from = new T.Vector3(x, H(x, z) + h, z)
+    const to = new T.Vector3(u, H(u, v) + k, v)
+    let prev = from
+    for (let i = 1; i <= 14; i++) {
+      const t = i / 14, p = from.clone().lerp(to, t)
+      p.y -= sag * 4 * t * (1 - t)
+      cable(prev, p, 0x333638)
+      prev = p
     }
   }
   // Seeded ground contact along the façades. Slight irregularity keeps

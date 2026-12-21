@@ -7,6 +7,8 @@ import { schoolRow, schoolRoof } from './schoolHomes.js'
 import { schoolVents } from './stadium.js'
 import { upperHouses } from './upperHouses.js'
 import * as T from 'three'
+import { cornerHome } from './cornerHomes.js'
+import { dormId } from './crossroads.js'
 import { elevations, windowBays, landings } from './frontage.js'
 import { fittings, masonry } from './masonry.js'
 import { oldHouses, panelHouse, longHouse, historicBays, archedBays } from './pionerskaya.js'
@@ -132,7 +134,7 @@ export function residences({
       id !== 60382270 &&
       id !== 223392936 &&
       id !== house23 &&
-      !west.flat.has(id) &&
+      (!west.flat.has(id) || id === 24877938) &&
       (historical || (!panel && !school && sides.length === 4 && (series || levels <= 3)))
     const finish = panel || historical ? concrete : bricks
     const tint = historical
@@ -154,7 +156,7 @@ export function residences({
         : railHip
           ? 0.82
           : pitched
-            ? Number(info['roof:height'] || (series ? 0.85 : 1.75))
+            ? Number(info['roof:height'] || (series || id === 24877938 || id === dormId ? 0.85 : 1.75))
             : 0
     const pitch = school
       ? 3.66
@@ -281,6 +283,8 @@ export function residences({
           solid,
         })
       )
+        continue
+      if (cornerHome({ id, side, box, local, at, terrace, image, shadow, base, rod, steps, solid, bricks }))
         continue
       if (court.decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, solid }))
         continue
@@ -533,6 +537,7 @@ export function residences({
         for (const point of [left, right]) tops.face([point, peak, back], 0x9c493c, null, [0, 1, 2])
       }
       const hip =
+        id === dormId ||
         id === 183583321 ||
         schoolRow.has(id) ||
         railHip ||

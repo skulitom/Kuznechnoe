@@ -229,6 +229,12 @@ export function courts(scene, assets, rod, steps) {
         for (let j = 1; j <= 5; j++) box(a, y + 0.55, (d * j) / 5, 0.029, 0.98, 0.029, metal)
       }
       box(u, y + 1.04, d, w + 0.076, 0.057, 0.068, metal)
+      if (style === 'green') {
+        box(u, y + 0.49, d, w, 0.78, 0.06, n === 2 ? 0x486448 : 0x557459)
+        for (let j = 1; j < 14; j++)
+          box(u - w / 2 + w * j / 14, y + 0.55, d + 0.036, 0.023, 0.96, 0.024, metal)
+        return
+      }
       if (iron) {
         const count = ceil(w / 0.144)
         for (let j = 1; j < count; j++)
@@ -646,7 +652,7 @@ export function courts(scene, assets, rod, steps) {
     }
     for (const [j, { u }] of doors.entries()) {
       entry(u, 0x99877a)
-      if (id === five) box(u, eaves / 2, 0.034, 1.49, eaves - 0.55, 0.029, 0x954a38)
+      if (id === five) box(u, eaves / 2, 0.023, 1.49, eaves - 0.55, 0.022, 0x954a38)
       for (let n = 1; n < levels; n++) windowAt(u, n, (j + n) % 4, 1.15, 1.68, 0.43 + n * 2.97)
       const left = j ? (doors[j - 1].u + u) / 2 : 0,
         right = j === doors.length - 1 ? L : (u + doors[j + 1].u) / 2
@@ -656,7 +662,8 @@ export function courts(scene, assets, rod, steps) {
       ]) {
         const width = finish - start
         const count = width > 6.78 ? 3 : 2
-        const stack = start > u
+        const first = id === five && j === 0
+        const stack = first ? start < u : start > u
         for (let n = 0; n < levels; n++) {
           if (id === six && n)
             for (let k = 0; k < 3; k++)
@@ -671,14 +678,14 @@ export function courts(scene, assets, rod, steps) {
               )
           for (let i = 0; i < count; i++) {
             const a = start + ((i + 0.5) * width) / count
-            const bal = stack && i === (id === five && j === 2 ? count - 1 : Math.floor(count / 2))
+            const bal = stack && i === (first ? 0 : id === five && j === 2 ? count - 1 : Math.floor(count / 2))
             windowAt(a, n, bal ? 8 : (j + i + n) % 8, bal ? 1.91 : 1.33)
             if (bal && n)
               balcony(
                 a,
                 n,
                 2.873,
-                id === five && j === 2
+                first ? 'green' : id === five && j === 2
                   ? ['', 'iron', 'glass', 'mint'][n]
                   : (j * 3 + n) % 4 === 0
                     ? 'cream'

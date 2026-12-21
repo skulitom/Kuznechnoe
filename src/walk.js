@@ -18,7 +18,8 @@ import { plotPlan, gardenFences, plotTrees, plotPosts } from './upperPlots.js'
 import { lakeApproach } from './lakeRoad.js'
 import { centralObstacles } from './centralPlan.js'
 import { creekObstacles } from './creekPlan.js'
-import { cornerHuts } from './crossroads.js'
+import { cornerHuts, dormId, dormPorch } from './crossroads.js'
+import { elevations } from './frontage.js'
 import { gardenObstacles } from './pondGardens.js'
 import { signalFoot, wirePosts } from './railFootpath.js'
 import { forkPosts } from './pondFork.js'
@@ -109,6 +110,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   const hasMarket = data.buildings.some(([id]) => id === marketId)
   const hasStation = data.buildings.some(([id]) => id === 138473108)
   for (const [id, p] of data.buildings) {
+    if (id === dormId) {
+      const end = elevations(p, data.architecture?.[id]?.entrances ?? []).find(s => s.length < 16 && s.doors.length)
+      if (end) index(dormPorch(end).ring)
+    }
     if (id === parishId) for (const polygon of churchBarriers()) index(polygon)
     else if (id === wingId) index(p, { stairWall: true })
     else if (id !== 138473108 && id !== 721857925 && id !== marketId && id !== shopId && id !== kioskId) index(p)
