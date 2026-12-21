@@ -130,7 +130,7 @@ export async function createWorld(canvas, townData, progress) {
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced)
-  const { railway, lamps, trail, thread, wind, beachNet, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updatePower, updateStairs, stairHeight, rocks, pondRocks, roof } = town(
+  const { railway, walks, lamps, trail, thread, wind, beachNet, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updatePower, updateStairs, stairHeight, rocks, pondRocks, roof } = town(
     scene,
     data,
     H,
@@ -173,6 +173,7 @@ export async function createWorld(canvas, townData, progress) {
   }
 
   const breeze = { value: 0 }
+  walks.trim(plants.shrubs, 8)
   const refreshTrees = forest(
     scene,
     new Uint16Array(trees),
@@ -191,9 +192,11 @@ export async function createWorld(canvas, townData, progress) {
     shade,
     breeze,
   )
+  walks.trim(plants.meadow)
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small)
-  const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze)
+  const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, walks)
   const cats = neighbourhoodCats(scene, H)
+  walks.clear() // Only the packed GPU data is needed after planting.
   const showSnow = snowView(scene, camera, roads, reduced)
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small)

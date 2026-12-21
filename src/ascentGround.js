@@ -1,4 +1,4 @@
-import { ascents, forty, north, paths, utilityPoles, treads } from './novostroyekAscent.js'
+import { ascents, forty, north, bankWalks, utilityPoles, treads } from './novostroyekAscent.js'
 import { rear, retaining } from './novostroyekPlan.js'
 import { roadsidePine } from './novostroyekWing.js'
 
@@ -94,31 +94,26 @@ export function ascentGround(ctx) {
   const { H, frame, rod, strip, footway, downhill, apron, plants } = ctx
   stairs(ctx)
   poles(ctx)
-  const path = (line, width, y = 0.044) => strip(footway, line, width, y, 0xb29983, 3.1)
-  path(
-    [
-      [1229.7, -20.1],
-      [1229.5, -14.3],
-      [1225.1, -3],
-      [1223.1, 2.8],
-      [1220.7, 9.4],
-    ],
-    3.17,
-  )
-  path([north.point(north.len - 0.12, 0), [1229.7, -20.1], [1229.54, -18.8]], 3.25, 0.05)
-  for (const [i, line] of paths.entries()) path(line, 1.61, 0.052 + i * 0.006)
-  path(
-    [
-      [1223.1, 2.8],
-      [1216.31, 10.43],
-      [1212.9, 14.7],
-      [1203.4, 32.2],
-      [1196.9, 40.8],
-    ],
-    1.39,
-    0.042,
-  )
-  path([forty.point(1.45, 2.1), [1215.61, 8.01], [1213.78, 6.4], [1208.36, 6.56]], 1.26, 0.046)
+  for (const [line, width] of bankWalks) {
+    strip(footway, line, width, .044, 0xb29983, 3.1)
+    // Small, broken clumps around the shortcuts. Keep clear of the
+    // landings and the bar car park, which has no grassy shoulder.
+    for (let i = 1; i < line.length; i++) {
+      const [x, z] = line[i - 1]
+      const dx = line[i][0] - x, dz = line[i][1] - z
+      const len = Math.hypot(dx, dz)
+      for (const s of [-1, 1]) {
+        for (let t = .11; t < len; t += .19) {
+          if (sin(2.76*t + x) + cos(4.8*t + z*s) < .11) continue
+          const v = s * (.5*width + .18 + .16*sin(37*t + z))
+          const X = x + (dx*t - dz*v)/len, Z = z + (dz*t + dx*v)/len
+          const u = forty.along(X,Z)
+          if (u < -11 || u > 33 || Math.abs(forty.across(X,Z)) < 1 || Z < 7 && X < 1217) continue
+          plants.grass.push(X, H(X,Z) - .021, Z, .092 + .108*sin(21*t + x)**2)
+        }
+      }
+    }
+  }
   // Turnouts keep the mouths of the steps free of parked cars.
   strip(
     downhill,

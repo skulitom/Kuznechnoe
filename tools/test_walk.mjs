@@ -121,6 +121,7 @@ import { sampler } from '../src/landscape.js'
 import { addCrown, plantShrub, plantTree } from '../src/treePlacement.js'
 import { treeShade } from '../src/treeShade.js'
 import { nearbyTrees } from '../src/treeDetail.js'
+import { footpaths, pathLift } from '../src/footpaths.js'
 import { roadProfiles, gravelWidth } from '../src/roadSurface.js'
 import { streetCovers } from '../src/streets.js'
 import { pathNetwork, trimJunctions, junctionSurface } from '../src/pathJunctions.js'
@@ -4029,6 +4030,67 @@ test('five paths share one graded gravel junction at the north end of Zelyonaya'
   assert.deepEqual(plants.grass, [366, 0, -118, 0.5])
 })
 
+test('off-node footpath crossings share one surface and both trails continue over terrain seams', () => {
+  const walks = footpaths()
+  const paths = pathNetwork()
+  for (const line of [[[1, -9], [1, 14]], [[-7, 1], [11, 1]], [[1, 14], [7, 14]]]) {
+    const points = roadSections(line, .6)
+    walks.add(points, 1.2, line[0][0] < 0)
+    paths.add(points, 1.2, pathLift, 'foot')
+  }
+  assert.deepEqual(paths.junctions(), [], 'no extra junction patch at a footpath bend')
+  const batches = []
+  class Batch {
+    constructor() { Object.assign(this, pavingBatch()) }
+    finish(scene, map, options) {
+      assert.equal(options.depthWrite, false)
+      batches.push(this)
+      this.material = { userData: {} }
+      return this
+    }
+  }
+  walks.draw({ H, Batch, assets: {} })
+  assert.equal(batches.length, 1)
+  const [{ vertices, index, colours, material }] = batches
+  const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' }
+  material.onBeforeCompile(shader)
+  const { data, width } = shader.uniforms.links.value.image
+  const cells = new Map()
+  for (let i = 0; i < vertices.length; i += 12) {
+    const x = vertices[i], z = vertices[i + 2]
+    const origin = [x, z].join()
+    assert.ok(!cells.has(origin))
+    const [col, row, count] = colours.slice(i, i + 3)
+    const start = (row * width / 2 + col) * 8
+    cells.set(origin, data.slice(start, start + count * 8))
+    for (let j = i; j < i + 12; j += 3)
+      assert.ok(Math.abs(vertices[j + 1] - H(vertices[j], vertices[j + 2]) - pathLift) < 1e-6)
+  }
+  assert.equal(index.length, 6 * cells.size)
+  const crossing = cells.get('0,0')
+  assert.equal(crossing.length, 16)
+  assert.deepEqual([crossing[6], crossing[14]], [0, 1])
+  for (const z of [-12, -8, -4, 0, 4, 8, 12]) assert.ok(cells.has('0,' + z))
+  for (const x of [-8, -4, 0, 4, 8]) assert.ok(cells.has(x + ',0'))
+})
+
+test('the Forty Steps shortcuts clear grass and low scrub while preserving verges and tree crowns', () => {
+  const walks = footpaths()
+  const grass = [1300, 0, 0, .38]
+  for (const [line, width] of bankWalks) {
+    walks.add(roadSections(line, width / 2), width, false)
+    for (const [i, [x,z]] of line.slice(1).entries())
+      grass.push((x+line[i][0])/2, 0, (z+line[i][1])/2, .41)
+  }
+  walks.trim(grass)
+  assert.deepEqual(grass, [1300, 0, 0, .38])
+  const [x,z] = bankWalks[1][0][3]
+  const crown = [x, 5, z, 2, 8, 0, 0, -1]
+  const shrubs = [x, 0, z, 1, 6, 0, 0, 0, ...crown]
+  walks.trim(shrubs, 8)
+  assert.deepEqual(shrubs, crown)
+})
+
 test('path blending keeps simple bends, loops, asphalt and separate paths intact', () => {
   const paths = pathNetwork()
   const add = (line, w = 2, kind = 'trail') => paths.add(roadSections(line, w / 2), w, 0.065, kind)
@@ -4155,7 +4217,7 @@ function deliveryTerrain() {
   return sampler(grid)
 }
 
-import { ascents, treads as laneTreads, railings as laneRails, paths as bankPaths } from '../src/novostroyekAscent.js'
+import { ascents, treads as laneTreads, railings as laneRails, bankWalks } from '../src/novostroyekAscent.js'
 
 test('both public stairs by Nadezhda have clear concrete treads and solid rails', () => {
   const H = deliveryTerrain()
@@ -4185,7 +4247,7 @@ test('both public stairs by Nadezhda have clear concrete treads and solid rails'
     }
   }
   for (const r of laneRails) assert.ok(player.start(r.x, r.z, 0).error)
-  for (const path of bankPaths) {
+  for (const [path] of bankWalks) {
     for (const [i, a] of path.slice(1).entries()) {
       const b = path[i]
       for (let k = 0; k <= 20; k++) {

@@ -62,6 +62,7 @@ import { lakeApproach, lakeRoad } from './lakeRoad.js'
 
 import { crossingDetails } from './okunovka.js'
 import { asphaltWear, footWear, gravelWidth, roadProfiles, roadVarying, shoulderWear, unpavedWear } from './roadSurface.js'
+import { footpaths, pathLift } from './footpaths.js'
 import { pathNetwork, junctionSurface, trimJunctions } from './pathJunctions.js'
 import { paving, roadSections, crossSection, pavementLevels } from './paving.js'
 import { courtRoad, gagarinaCourt } from './gagarinaCourt.js'
@@ -390,6 +391,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
 
   const pavementLevel = pavementLevels()
   const paths = pathNetwork()
+  const walks = footpaths()
   // Each strip follows the sampled terrain and shares its UV distance across bends.
   function strip(batch, points, width, dy, color, repeat = 8, offset = 0, step = 4) {
     const laid = width >= 1 && dy >= 0.034 && dy <= 0.09 && offset === 0
@@ -398,6 +400,15 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     const nominal = width
     if (laid && batch === gravel) width = gravelWidth(width)
     const sections = roadSections(points, Math.abs(offset) + width / 2)
+    // Leave the specially shaded strips under the rail footbridge and
+    // the wide school yard on their own materials.
+    const foot = batch === footway && nominal <= 3.25 &&
+      !points.some(([x, z]) => Math.abs(x - 274) < 15 && Math.abs(z + 104) < 14)
+    if (!offset && (foot || (laid && batch === gravel && nominal < 2))) {
+      walks.add(sections, nominal, batch === gravel)
+      paths.add(sections, nominal, pathLift, 'foot')
+      return
+    }
     if (laid) {
       dy = pavementLevel(points, width, dy)
       const surface = pathTypes.get(batch)
@@ -1187,6 +1198,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   garageBatches.boards.finish(scene, boardMap, {}, true)
   sheets.finish(scene, assets, season)
   forestShoulders({ scene, H: shoreHeight, plants, roads: data.roads, Batch, assets, frame, rod, cable })
+  walks.draw({ scene, H, Batch, assets, season })
   const joins = paths.junctions()
   trimJunctions(joins, plants)
   junctionSurface(joins, { scene, H, Batch, assets, season })
@@ -1781,6 +1793,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     )
   return {
     railway,
+    walks,
     lamps,
     trail,
     thread,

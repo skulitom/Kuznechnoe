@@ -23,9 +23,11 @@ export const treads = ascents.flatMap(({ point, run, count, low, rise, width, a 
 )
 export const paths = [
   [
-    [-5.6, 0],
-    [-2.7, -0.87],
-    [0.52, -1.67],
+    [-4.6, 0],
+    [-3.05, -0.46],
+    [-1.77, -1.18],
+    [-0.18, -1.87],
+    [1.65, -2.14],
     [5.4, -2.55],
     [8.8, -3.29],
     [12.1, -3.21],
@@ -36,9 +38,11 @@ export const paths = [
     [37.8, -0.15],
   ],
   [
-    [-4.6, 0],
-    [-2, 1.44],
-    [2.2, 1.91],
+    [-3.9, 0],
+    [-2.52, 0.61],
+    [-1.19, 1.54],
+    [0.32, 1.91],
+    [2.2, 1.99],
     [6.8, 2.74],
     [12.3, 3.16],
     [16.6, 2.61],
@@ -48,6 +52,24 @@ export const paths = [
     [37.2, 0.32],
   ],
 ].map((line) => line.map((pt) => forty.point(...pt)))
+
+// The shortcut to the block leaves the right-hand tread below the
+// whitewashed pole. The narrower uphill spur skirts the pole and pine.
+const turn = forty.point(-.03, 3.24)
+const sidePaths = [
+  [paths[1][2], forty.point(-.51, 2.38), turn, [1215.61, 8.01], [1213.78, 6.4], [1208.36, 6.56]],
+  [turn, forty.point(.28, 4.35), forty.point(1.43, 4.83), forty.point(3.75, 5.91),
+    forty.point(5.06, 5.95), [1212.9, 14.7], [1203.4, 32.2], [1196.9, 40.8]],
+]
+
+// The approach and worn tracks are shared by the detailed map and the ground.
+export const bankWalks = [
+  [[north.point(north.len - .12, 0), [1229.7, -20.1], [1229.5, -14.3],
+    [1225.1, -3], [1223.1, 2.8], forty.point(-3.9, 0), forty.point(0, 0)], 2.16],
+  ...paths.map(line => [line, 1.19]),
+  [sidePaths[0], 1.03],
+  [sidePaths[1], .87],
+]
 
 // The original height grid smooths out the descent and the cut into the bank.
 // Keep one shared surface under the concrete, service yard and footpaths.

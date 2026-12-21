@@ -1,0 +1,162 @@
+import * as T from 'three'
+import { courtWinter } from './courtWinter.js'
+
+// Use the terrain's 4 m squares. Each square is drawn once, regardless of
+// how many treads meet in it. Distance to a capped line also covers forks
+// between mapped nodes and the inside of a bend, without stacked ribbons.
+export const pathLift = .0325
+const cell = 4
+const key = (x, z) => x * 65536 + z
+const clamp = t => Math.min(1, Math.max(0, t))
+
+export function footpaths() {
+  const tiles = new Map()
+  function add(points, width, gravel = false) {
+    const r = width * .5
+    // Allow for scattered grit and tufts leaning in from the verge.
+    const reach = r + .65
+    for (let i = 1; i < points.length; i++) {
+      const { x, z } = points[i - 1]
+      const dx = points[i].x - x, dz = points[i].z - z
+      const length2 = dx * dx + dz * dz
+      if (length2 < .0001) continue
+      const part = { x, z, dx, dz, inv: 1 / length2, r, gravel }
+      // Clip the centreline to each expanded row before finding its columns.
+      // This keeps long diagonal trails linear in length.
+      const low = Math.floor((Math.min(z, z + dz) - reach) / cell)
+      const high = Math.floor((Math.max(z, z + dz) + reach) / cell)
+      for (let j = low; j <= high; j++) {
+        const a = dz ? clamp((j * cell - reach - z) / dz) : 0
+        const b = dz ? clamp(((j + 1) * cell + reach - z) / dz) : 1
+        const first = Math.floor((x + Math.min(a * dx, b * dx) - reach) / cell)
+        const last = Math.floor((x + Math.max(a * dx, b * dx) + reach) / cell)
+        for (let k = first; k <= last; k++) {
+          const id = key(k, j)
+          let tile = tiles.get(id)
+          if (!tile) {
+            tile = { x: k * cell, z: j * cell, parts: [] }
+            tiles.set(id, tile)
+          }
+          tile.parts.push(part)
+        }
+      }
+    }
+  }
+
+  // The verge generator runs after the model is built. Filter at the end
+  // so replacement routes also clear tufts seeded alongside the old ways.
+  function trim(rows, stride = 4) {
+    let kept = 0
+    for (let i = 0; i < rows.length; i += stride) {
+      const x = rows[i], z = rows[i + 2]
+      const tile = tiles.get(key(Math.floor(x / cell), Math.floor(z / cell)))
+      const crown = stride === 8 && (rows[i + 4] >= 8 || rows[i + 7] < 0)
+      const margin = Math.min(.57, rows[i + 3] * (stride === 8 ? .7 : .36))
+      if (tile && !crown && tile.parts.some(s => {
+        const u = x - s.x, v = z - s.z
+        const t = clamp((u * s.dx + v * s.dz) * s.inv)
+        return (u - t * s.dx) ** 2 + (v - t * s.dz) ** 2 < (s.r * .82 + margin) ** 2
+      })) continue
+      if (i !== kept) rows.copyWithin(kept, i, i + stride)
+      kept += stride
+    }
+    rows.length = kept
+  }
+
+  function draw({ scene, H, Batch, assets, season }) {
+    if (!tiles.size) return
+    const ground = new Batch()
+    // Two texels per segment, addressed by the start and count on each face.
+    const columns = 512
+    let total = 0
+    for (const tile of tiles.values()) total += tile.parts.length
+    const rows = Math.ceil(total / columns)
+    const data = new Float32Array(columns * rows * 8)
+    let next = 0
+    for (const { x, z, parts } of tiles.values()) {
+      const i = ground.vertices.length / 3
+      for (const [a, b] of [[x,z], [x,z+cell], [x+cell,z], [x+cell,z+cell]]) {
+        ground.vertices.push(a, H(a,b) + pathLift, b)
+        ground.uv.push(a, b)
+        ground.colours.push(next % columns, Math.floor(next / columns), parts.length)
+      }
+      ground.index.push(i, i + 1, i + 2, i + 2, i + 1, i + 3)
+      for (const s of parts)
+        data.set([s.x, s.z, s.dx, s.dz, s.inv, s.r, +s.gravel, 0], next++ * 8)
+    }
+    const field = new T.DataTexture(data, columns * 2, rows, T.RGBAFormat, T.FloatType)
+    field.needsUpdate = true
+    const mesh = ground.finish(scene, assets.gravel_road, {
+      transparent: true, depthWrite: false, side: T.FrontSide,
+    })
+    mesh.renderOrder = -3 // under the flared mouths of vehicle junctions
+    mesh.material.userData.pavement = true
+    mesh.material.userData.unpaved = true
+    mesh.material.onBeforeCompile = s => {
+      courtWinter(s, season, assets)
+      s.uniforms.links = { value: field }
+      s.uniforms.aggregate = { value: assets.rocky_gravel }
+      s.uniforms.season = season
+      s.fragmentShader = 'uniform sampler2D links, aggregate; uniform vec3 season;\n' +
+        s.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', soil)
+    }
+  }
+  return { add, trim, draw, clear: () => tiles.clear() }
+}
+
+// All materials share world-space grain. Use the clearest tread and blend
+// mineral colour across the overlap, including when two trails cross mid-link.
+const soil = `
+  vec2 p = vMapUv;
+  vec2 drift = .047*sin(p.yx*1.13 + .45*p) + .038*sin(p*.63-p.yx*.45);
+  float edge = -10., overlap = -10., wear = 0.;
+  vec2 mineral = vec2(0.);
+  ivec3 tile = ivec3(vColor + .5);
+  int cols = textureSize(links, 0).x / 2;
+  for (int i=0; i<tile.z; i++) {
+    int col = tile.x + i;
+    ivec2 loc = ivec2(2*(col % cols), tile.y + col/cols);
+    vec4 link = texelFetch(links, loc, 0);
+    vec3 size = texelFetch(links, loc + ivec2(1,0), 0).xyz;
+    vec2 v = p + drift - link.xy;
+    float d = length(v - link.zw * clamp(dot(v,link.zw) * size.x, 0., 1.));
+    float rim = size.y - d;
+    overlap = max(overlap, min(rim, edge));
+    edge = max(edge, rim);
+    float amount = smoothstep(-.29, .42, rim);
+    mineral += vec2(size.z, 1.) * amount;
+    wear = max(wear, 1. - smoothstep(.035, size.y * .89, d));
+  }
+  // Ease the inside corner of a fork. Limit the fillet to two arms so
+  // a finely sampled bend cannot inflate the verge.
+  edge += .115 * smoothstep(-.46, .0, overlap - edge);
+  if (edge < -.42) discard;
+  float gravel = mineral.x / max(.001,mineral.y);
+  float grit = texture2D(aggregate, p * 1.12, -.72).g - .266;
+  float stones = texture2D(aggregate, p.yx * .54, -.46).g - .266;
+  float silt = texture2D(map, p.yx * .231).g - .35;
+  float fine = texture2D(map, p * 1.49, -.8).g - .35;
+  // Sample coarse colour separately from the tiny fragments underfoot.
+  float earth = texture2D(aggregate, p * .212, .31).g - .266;
+  float dust = texture2D(map, p * .082, 1.65).g - .35;
+  float scatter = clamp(.31*grit + .42*stones + .48*silt + .23*fine + .59*earth, -.205,.205);
+  float rim = edge + scatter + .036*sin(2.9*p.x+1.4*p.y) + .051*sin(.81*p.x-2.16*p.y);
+  float cover = smoothstep(-.115, .249, rim);
+  if (cover < .002) discard;
+  float centre = smoothstep(.04,.89,wear + .72*silt + .31*stones);
+  float packed = centre * clamp(.74 + 1.26*dust + 1.1*earth,.32,1.);
+  float speck = texture2D(aggregate, p.yx * 1.97, -.6).g - .266;
+  float grain = clamp(.95 + 1.21*grit + 1.1*fine + .82*stones + .6*silt + 1.14*speck, .46,1.57);
+  float tint = smoothstep(-.16,.17,earth + .62*silt + .87*dust);
+  vec3 dirt = mix(vec3(.14,.085,.051),vec3(.289,.196,.132), tint);
+  vec3 soil = mix(dirt, vec3(.338,.292,.24), gravel*.65);
+  soil = mix(soil,vec3(.45,.343,.245),packed*.78);
+  float chip = smoothstep(.13,.32,speck + .58*grit) * (1. - .91*centre);
+  soil = mix(soil, vec3(.51,.466,.392), chip*.79);
+  soil *= mix(grain,1.,.29*packed) * (.84 + .16*smoothstep(.04,.45,rim));
+  soil *= clamp(1. + 1.09*dust + .7*earth,.8,1.21);
+  float traffic = smoothstep(.04, .89, .87*packed + .38*wear + .53*stones);
+  vec3 snow = mix(vec3(.764,.807,.87),vec3(.425,.476,.544),traffic) * (.64+.36*grain);
+  diffuseColor.rgb = mix(soil,snow,season.z * clamp(.935 + .78*scatter - .21*traffic,.54,1.));
+  diffuseColor.a *= cover;
+`

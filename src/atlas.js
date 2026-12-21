@@ -11,7 +11,7 @@ import { highTrack, woodlandRoad, turnToRock, ledge, pineBasin, pineTrail } from
 import { joinMarsh } from './railMarsh.js'
 import { streamWidth } from './streams.js'
 import { market, marketApron, storeShed, serviceApron, docks, centre, stairways, platformRadius, flags } from './novostroyekPlan.js'
-import { paths as bankPaths, ascents } from './novostroyekAscent.js'
+import { bankWalks, replacedLink, ascents } from './novostroyekAscent.js'
 import { pondHuts, pondPaths, pondFences } from './forestPondPlan.js'
 import { gardenHouses, workshops, greenBox } from './railPlots.js'
 import { gardenRoofs } from './stationGardens.js'
@@ -207,6 +207,7 @@ export function atlas(canvas, data, H) {
     }
     for (const [line, w, dirt] of data.roads) {
       if (w < 2 && s < 0.22) continue
+      if (s > .62 && replacedLink(line[0])) continue
       const size = Math.max(w, (w >= 5 ? 3.3 : w >= 4 ? 1.65 : 1.05) / s)
       if (fairDrive(line) && s > .52) continue
       if (isSpur(line)) continue
@@ -333,7 +334,7 @@ export function atlas(canvas, data, H) {
       }
     }
     if (s > 0.62) {
-      for (const path of bankPaths) stroke(path, '#b79c7f', 1.05)
+      for (const [path, width] of bankWalks) stroke(path, '#b79c7f', width)
       for (const { point, len, count, run, width } of ascents) {
         stroke([point(0, 0), point(len, 0)], '#e6e0d4', width)
         if (s > 3)

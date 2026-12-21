@@ -36,8 +36,8 @@ export function pathNetwork() {
     for (const node of nodes.values()) {
       const a = node.arms
       if (a.length < 2 || (a.length === 2 && !node.end)) continue
-      // City asphalt already has a continuous world-space texture.
-      if (a.every(r => r.surface === 'asphalt')) continue
+      // Both of these already have a continuous surface of their own.
+      if (a.every(r => r.surface === 'asphalt') || a.every(r => r.surface === 'foot')) continue
       if (a.length === 2 && a[0].surface === a[1].surface && a[0].width === a[1].width &&
           a[0].dx * a[1].dx + a[0].dz * a[1].dz < -0.995) continue
       // More room for the long taper between two roads that fork gradually.
@@ -50,7 +50,8 @@ export function pathNetwork() {
           const cosine = u.dx * v.dx + u.dz * v.dz
           // Follow one likely through route. Prefer wide, nearly opposite
           // approaches and let the other tracks fade as they turn onto it.
-          if (u.surface !== 'asphalt' && v.surface !== 'asphalt' && cosine < -0.5 &&
+          if (u.surface !== 'asphalt' && v.surface !== 'asphalt' &&
+              u.surface !== 'foot' && v.surface !== 'foot' && cosine < -0.5 &&
               Math.min(u.width, v.width) >= 2.5) {
             const weight = -(u.width + v.width) * cosine
             if (weight > score) {
@@ -109,6 +110,7 @@ const soil = {
   gravel: [0.32, 0.272, 0.222],
   red: [0.29, 0.167, 0.12],
   trail: [0.423, 0.316, 0.207],
+  foot: [0.312, 0.248, 0.185],
   asphalt: [0.218, 0.205, 0.19],
 }
 
@@ -128,7 +130,7 @@ export function junctionSurface(joins, { scene, H, Batch, assets, season }) {
     arms.forEach((arm, j) => {
       const { dx, dz, length, width, surface } = arm
       const hard = surface === 'asphalt'
-      const track = hard ? -1 : width < 2.5 ? 0 : Math.min(0.83, width * 0.205)
+      const track = hard ? -1 : surface === 'foot' || width < 2.5 ? 0 : Math.min(0.83, width * 0.205)
       const at = start + 8 + j * 8
       rows.set([dx, dz, length, halfWidth(arm)], at)
       rows.set([...soil[surface], track], at + 4)

@@ -1289,7 +1289,7 @@ export function forest(
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.
-export function verges(scene, data, H, season, roads, plants, overcast, breeze) {
+export function verges(scene, data, H, season, roads, plants, overcast, breeze, walks) {
   const positions = plants.grass
   for (const [line, w, dirt] of data.roads) {
     for (let j = 1; j < line.length; j++) {
@@ -1346,6 +1346,8 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze) 
       }
     }
   }
+  walks.trim(positions)
+  walks.trim(plants.flowers)
   const c = document.createElement('canvas')
   c.width = 512
   c.height = 512
