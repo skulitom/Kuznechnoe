@@ -663,7 +663,7 @@ export function sky(scene, overcast, season, climate) {
   return dome
 }
 
-export function water(scene, lakes, shore, season, small, streams, overcast, tracks) {
+export function water(scene, lakes, shore, season, small, streams, overcast, tracks, flashlight) {
   const verts = [],
     idx = []
   const beachLevel =
@@ -842,10 +842,14 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       // every frame with camera motion. Restore the saved height exactly.
       const baseY = this.matrixWorld.elements[13]
       this.matrixWorld.elements[13] = baseY + dy
+      // The reflection camera must not project a second, mirrored beam.
+      const enabled = flashlight.value.w
+      flashlight.value.w = 0
       creek.mesh.visible = false
       try {
         before.call(this, renderer, scene, camera)
       } finally {
+        flashlight.value.w = enabled
         creek.mesh.visible = true
         this.matrixWorld.elements[13] = baseY
       }

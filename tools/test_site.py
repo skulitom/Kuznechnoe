@@ -293,6 +293,18 @@ def eastern_places(mobile=False):
             audible = "JSON.parse(render_game_to_text()).nature"
             p.wait_for_function(f"{audible}.playing && {audible}.layers.includes('reeds')", timeout=20000)
             assert 'shore' in state()['nature']['layers']
+            assert not state()['flashlight']
+            if mobile:
+                p.locator('#flashlight').tap()
+            else:
+                p.keyboard.down('f')
+                p.keyboard.down('f')  # auto-repeat must not switch it off
+                p.keyboard.up('f')
+            assert state()['flashlight'] and not p.evaluate('!!document.fullscreenElement')
+            assert p.locator('#flashlight').get_attribute('aria-pressed') == 'true'
+            p.keyboard.press('f')
+            assert not state()['flashlight']
+
             def toggle_sound():
                 if mobile:
                     p.locator('#sound').tap()
@@ -318,6 +330,7 @@ def eastern_places(mobile=False):
             click('[data-mode=aerial]')
         if key == 'marsh-bridge':
             assert state()['mode'] == 'aerial' and not p.locator('#sound').is_visible()
+            assert not p.locator('#flashlight').is_visible()
 
 
 def walk_key(key, metres):
@@ -791,9 +804,9 @@ with sync_playwright() as pw:
             assert current["weather"] == sky and current["timeOfDay"] == period
             assert current["season"] == "Summer"
             assert p.locator('#menu [aria-pressed="true"]').count() == 3
-        key("f")
+        key("f")  # legacy fullscreen shortcut in the aerial view
         p.wait_for_function("!!document.fullscreenElement")
-        key("f")
+        key("g")
         p.wait_for_function("!document.fullscreenElement")
         click("[data-mode=map]")
         click("#pick")

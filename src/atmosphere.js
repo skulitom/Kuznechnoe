@@ -20,6 +20,8 @@ export function atmosphere() {
     zenith: { value: new T.Color() },
     horizon: { value: new T.Color() },
     daylight: { value: new T.Color() },
+    // Drawing buffer centre (pixels), inverse focal length (1/pixel), enabled.
+    flashlight: { value: new T.Vector4(0, 0, 0, 0) },
     // distance extinction, illuminated windows, amount of rain, night
     air: { value: new T.Vector4() },
   }
@@ -64,6 +66,28 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   return indoors
 }
 
+// Reconstruct the point in camera space from perspective depth. This also
+// reaches the custom grass, water and tree shaders without another scene pass.
+// The light and eye share an origin, so the depth test provides occlusion.
+const beam = `
+  uniform vec4 flashlight;
+  vec3 beamLight(vec3 reflectance) {
+    if (flashlight.w == 0. || gl_FragCoord.w < 1./34.) return vec3(0.);
+    vec2 slope = (gl_FragCoord.xy - flashlight.xy) * flashlight.z;
+    float spread = dot(slope, slope);
+    vec3 p = vec3(slope, -1.) / gl_FragCoord.w;
+    float metres2 = dot(p, p);
+    vec3 n = cross(dFdx(p), dFdy(p));
+    float incidence = abs(dot(p,n)) * inversesqrt(max(metres2 * dot(n,n), 1.e-24));
+    // Bright centre, broad feathered spill and a softer grazing angle on paths.
+    float cone = .68 * exp(-17. * spread) + .32 * exp(-3.6 * spread);
+    float power = cone * (.68 + .32 * incidence) * (1. - smoothstep(400.,1156.,metres2));
+    power *= 4.9 / (1. + metres2 * .0065);
+    vec3 bounce = max(reflectance, vec3(0.));
+    return vec3(1., .92, .79) * power * (bounce + .014) / (1. + 4.8 * bounce);
+  }
+`
+
 // Grade the outdoor materials in linear space. The landscape uses a mix
 // of custom shaders, unlit sprites and lit meshes. Apply the same optical
 // depth to all three before conversion to the screen colour space.
@@ -72,7 +96,7 @@ export function outdoorMaterials(scene, uniforms, sky, height, extra = []) {
   const lamps = streetLighting(scene, height, uniforms)
   function prepare(material) {
     for (const mat of [material].flat()) {
-      if (seen.has(mat) || mat.userData.cabin) continue
+      if (seen.has(mat)) continue
       seen.add(mat)
       const before = mat.onBeforeCompile, key = mat.customProgramCacheKey()
       const windows = mat.userData.homeWindows
@@ -80,9 +104,20 @@ export function outdoorMaterials(scene, uniforms, sky, height, extra = []) {
       const ground = paving || mat.userData.terrain
       const photo = windows === 'photo'
       const bulbCount = uniforms.streetBulbs.value.length
-      mat.customProgramCacheKey = () => key + '-weather-' + (windows || (ground ? 'ground' : 'outdoor'))
+      const surface = mat.userData.cabin ? 'cabin' : windows || (ground ? 'ground' : 'outdoor')
+      mat.customProgramCacheKey = () => key + '-weather-' + surface
       mat.onBeforeCompile = function(shader, renderer) {
         before.call(this, shader, renderer)
+        shader.fragmentShader = beam + shader.fragmentShader
+        // The train has its own interior lighting, independent of the sky.
+        if (mat.userData.cabin) {
+          shader.uniforms.flashlight = uniforms.flashlight
+          shader.fragmentShader = shader.fragmentShader.replace('#include <colorspace_fragment>', `
+            gl_FragColor.rgb += beamLight(gl_FragColor.rgb) * max(1. - gl_FragColor.rgb, 0.);
+            #include <colorspace_fragment>
+          `)
+          return
+        }
         Object.assign(shader.uniforms, uniforms)
         if (windows) shader.vertexShader =
           `attribute ${photo ? 'vec3' : 'float'} room; varying vec3 vRoom;\n` +
@@ -92,7 +127,9 @@ export function outdoorMaterials(scene, uniforms, sky, height, extra = []) {
           (ground ? `uniform vec3 streetBulbs[${bulbCount}];\n` : '') +
           'uniform vec4 air; uniform vec3 horizon,daylight,sunRay;\n' +
           shader.fragmentShader.replace('#include <colorspace_fragment>', `
+            vec3 reflectedBeam = beamLight(gl_FragColor.rgb);
             gl_FragColor.rgb *= daylight;
+            gl_FragColor.rgb += reflectedBeam * max(1. - gl_FragColor.rgb, 0.);
             ${paving ? `
               float sheen=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
               gl_FragColor.rgb = mix(gl_FragColor.rgb,gl_FragColor.rgb*.62+horizon*.37*sheen,air.z*(1.-season.z));

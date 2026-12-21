@@ -195,7 +195,7 @@ export async function createWorld(canvas, data, found) {
       ),
     )
   const levels = waterLevels(data.lakes)
-  const lake = water(scene, levels, coast, season, small, streams, overcast, tracks)
+  const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight)
   const breeze = { value: 0 }
   const refreshTrees = forest(
     scene,
@@ -288,6 +288,11 @@ export async function createWorld(canvas, data, found) {
       camera.updateProjectionMatrix()
     }
     camera.lookAt(view)
+    // Use physical pixels and the final lens, including binoculars and seated views.
+    climate.flashlight.value.set(
+      canvas.width / 2, canvas.height / 2, 2 / (canvas.height * camera.projectionMatrix.elements[5]),
+      mode === 'walk' && state.flashlight ? 1 : 0,
+    )
     const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H)
     const lighting = state.timeOfDay + ':' + state.weather
     const changed = lastLight !== lighting

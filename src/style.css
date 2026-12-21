@@ -206,6 +206,7 @@ nav button {
   line-height: 1;
 }
 nav button[aria-pressed='true'],
+#flashlight[aria-pressed='true'],
 .accent {
   background: var(--sun);
   color: var(--ink);
@@ -1265,6 +1266,17 @@ dialog.gallery {
   #jump,
   #joystick {
     bottom: 120px;
+  }
+}
+@media (max-height: 414px) {
+  /* Keep the compass below the friend button and the last row above Jump. */
+  #app[data-mode='walk'] #controls {
+    grid-template-columns: repeat(2, 33px);
+    gap: 5px;
+    top: 48%;
+  }
+  #app[data-mode='walk'] #north {
+    grid-column: 2;
   }
 }
 @media (max-height: 520px) and (pointer: coarse) {

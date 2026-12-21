@@ -9,6 +9,7 @@ import {
   Box,
   Map as MapIcon,
   Footprints,
+  Flashlight,
   PawPrint,
   Smartphone,
   Egg,
@@ -112,7 +113,7 @@ const seasons = [
 ]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
 const pose = ([x, z, yaw, pitch, r, lift]) => ({ x, z, yaw, pitch, r, lift })
-const s = { ...pose(home()), mode: 'aerial', season: 1, labels: true }
+const s = { ...pose(home()), mode: 'aerial', season: 1, labels: true, flashlight: false }
 const look = mouseLook(s)
 const finePointer = () => matchMedia('(pointer:fine)').matches
 let player,
@@ -219,26 +220,26 @@ function help() {
     <div class="help">
     <p>${icon(Orbit)}<span><b>Обзор</b> Вращайте и наклоняйте камеру левой кнопкой мыши. Масштаб меняется колёсиком или двумя пальцами.</span></p>
     <p>${icon(Move)}<span><b>Перемещение</b> Перетаскивайте вид правой кнопкой мыши или двумя пальцами. Можно использовать стрелки. Двойной щелчок приближает выбранное место.</span></p>
-    <p>${icon(Footprints)}<span><b>Прогулка</b> Идите с помощью WASD (ЦФЫВ) или стрелок. Для бега удерживайте Shift, для прыжка нажмите пробел. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Для ускорения удерживайте Shift или кнопку «Быстрее» на телефоне. Зимой по льду можно ходить. Чтобы присесть на ходу или на бегу, удерживайте C (С). Ctrl используйте со стрелками. В полноэкранном режиме (F) с захватом мыши браузер может разрешить Ctrl с WASD. Иначе Ctrl+W закрывает вкладку, а Ctrl+Shift+W — окно. Чтобы забраться на уступ, прыгните и продолжайте двигаться к нему. У низкой крыши повернитесь к краю и прыгните. Если дотянетесь, то подтянетесь автоматически. Кнопка с динамиком или клавиша N (Т) включает и выключает звуки природы, в том числе хруст снега под ногами зимой. Щёлкните по сцене, чтобы осматриваться мышью. Esc вернёт курсор. У дверей «Пятёрочки» и «Солнышка» нажмите E (У) или коснитесь кнопки на экране. Так же можно поднять откидную часть прилавка в «Солнышке». Чтобы сесть на скамейку или в кресло электрички, посмотрите на свободное место и нажмите E (У) или коснитесь кнопки «Сесть». Чтобы встать, нажмите E ещё раз, пробел или начните идти. На телефоне двигайтесь джойстиком и поворачивайте камеру пальцем.</span></p>
+    <p>${icon(Footprints)}<span><b>Прогулка</b> Идите с помощью WASD (ЦФЫВ) или стрелок. Для бега удерживайте Shift, для прыжка нажмите пробел. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Для ускорения удерживайте Shift или кнопку «Быстрее» на телефоне. Зимой по льду можно ходить. Чтобы присесть на ходу или на бегу, удерживайте C (С). Ctrl используйте со стрелками. Чтобы включить или выключить фонарик, нажмите F (А) или коснитесь его значка. В полноэкранном режиме (G) с захватом мыши браузер может разрешить Ctrl с WASD. Иначе Ctrl+W закрывает вкладку, а Ctrl+Shift+W — окно. Чтобы забраться на уступ, прыгните и продолжайте двигаться к нему. У низкой крыши повернитесь к краю и прыгните. Если дотянетесь, то подтянетесь автоматически. Кнопка с динамиком или клавиша N (Т) включает и выключает звуки природы, в том числе хруст снега под ногами зимой. Щёлкните по сцене, чтобы осматриваться мышью. Esc вернёт курсор. У дверей «Пятёрочки» и «Солнышка» нажмите E (У) или коснитесь кнопки на экране. Так же можно поднять откидную часть прилавка в «Солнышке». Чтобы сесть на скамейку или в кресло электрички, посмотрите на свободное место и нажмите E (У) или коснитесь кнопки «Сесть». Чтобы встать, нажмите E ещё раз, пробел или начните идти. На телефоне двигайтесь джойстиком и поворачивайте камеру пальцем.</span></p>
     <p>${icon(Smartphone)}<span><b>Телефон</b> Нажмите Q (Й), чтобы посмотреть достижения, кошек, пасхалки и инвентарь. Для поворота камеры используйте J и L. В режиме прогулки B включает и убирает бинокль.</span></p>
     <p>${icon(CloudSnow)}<span><b>Погода и освещение</b> В меню справа вверху выберите время года, погоду и время суток. Чтобы земля покрылась снегом, выберите зиму. Для снегопада включите «Снег».</span></p>
     <p>${icon(MapIcon)}<span><b>Старт с карты</b> Нажмите «Выбрать старт», укажите точку на карте и выберите «Идти отсюда». Клавиша M вернёт вас на карту.</span></p>
     <p>${icon(Route)}<span><b>К Окунёвке</b> Следуйте вдоль золотой линии. Выберите остановку или точку на графике высот. Пробел ставит маршрут на паузу. Нажмите «Прогулка», чтобы продолжить пешком.</span></p></div>
     <p>Во время прогулки приближайте вид колёсиком. Нажмите Esc и выберите «Панорамы», чтобы посмотреть ближайшие снимки Google по направлению взгляда. У гаражей за улицей Новостроек, в огородах у лесного пруда и в некоторых дворах доступен вид со спутника. В 31 точке кнопка «Фото · 2020» откроет снимок здания.</p>
-    <p>Приблизьте карту, чтобы увидеть названия улиц и рельеф. F — полный экран, H — скрыть управление, Home — вернуться к общему виду.</p>
+    <p>Приблизьте карту, чтобы увидеть названия улиц и рельеф. G — полный экран, H — скрыть управление, Home — вернуться к общему виду.</p>
     <button class="pill accent" id="about">Источники и авторы</button>`,
       `<h2>Exploring Kuznechnoe</h2>
     <p>Look for the gold dome of St George’s Church above the lake. Select a marker or a photograph to fly to that place.</p>
     <div class="help">
     <p>${icon(Orbit)}<span><b>Orbit</b> Drag to turn and tilt. Scroll or pinch to zoom.</span></p>
     <p>${icon(Move)}<span><b>Move</b> Right-drag, use two fingers or press the arrow keys. Double-click the ground to move closer.</span></p>
-    <p>${icon(Footprints)}<span><b>Walk</b> Move with WASD or arrows, hold Shift to run and press Space to jump. Walk into a lake to start swimming automatically. Hold Shift or the Faster button on touchscreens to swim faster. In winter you can walk on the ice. Hold C to crouch while walking or running. Ctrl also works with the arrow keys. For Ctrl with WASD, press F and use mouse look in a browser that allows keyboard lock. Otherwise Ctrl+W can close the tab and Ctrl+Shift+W can close the window. To climb a ledge, jump and keep moving toward it. Face a low roof and jump near the edge to pull yourself up automatically if it’s within reach. Press N or use the speaker button to toggle nature sounds, including the crunch of snow underfoot in winter. Click the scene to look with your mouse. Esc releases it. Face the doors at Pyaterochka or Solnishko and press E or tap the prompt. Use the same control for the counter hatch in Solnishko. Face a bench or a blue seat on the commuter train, then press E or tap Sit down. To get up, press E again, press Space or start walking. On touchscreens use the stick and swipe to look.</span></p>
+    <p>${icon(Footprints)}<span><b>Walk</b> Move with WASD or arrows, hold Shift to run and press Space to jump. Walk into a lake to start swimming automatically. Hold Shift or the Faster button on touchscreens to swim faster. In winter you can walk on the ice. Hold C to crouch while walking or running. Ctrl also works with the arrow keys. Press F or tap the flashlight to switch it on or off. For Ctrl with WASD, press G and use mouse look in a browser that allows keyboard lock. Otherwise Ctrl+W can close the tab and Ctrl+Shift+W can close the window. To climb a ledge, jump and keep moving toward it. Face a low roof and jump near the edge to pull yourself up automatically if it’s within reach. Press N or use the speaker button to toggle nature sounds, including the crunch of snow underfoot in winter. Click the scene to look with your mouse. Esc releases it. Face the doors at Pyaterochka or Solnishko and press E or tap the prompt. Use the same control for the counter hatch in Solnishko. Face a bench or a blue seat on the commuter train, then press E or tap Sit down. To get up, press E again, press Space or start walking. On touchscreens use the stick and swipe to look.</span></p>
     <p>${icon(Smartphone)}<span><b>Phone</b> Press Q for achievements, cats, Easter eggs and inventory. J and L turn the camera. In Walk mode, B raises and lowers the binoculars.</span></p>
     <p>${icon(CloudSnow)}<span><b>Weather and light</b> Open the season menu at the top right to choose weather and time of day. Winter covers the ground in snow. Choose Snow for falling flakes in any season.</span></p>
     <p>${icon(MapIcon)}<span><b>Start on the map</b> Choose Pick walk start, tap a spot and select Walk here. Press M to return to the map.</span></p>
     <p>${icon(Route)}<span><b>Okunovka route</b> Follow the gold line, scrub the elevation profile or jump to a stop. Space pauses playback. Select Walk to take over at that point.</span></p></div>
     <p>In Walk mode, scroll to zoom. Press Esc and select Street View to compare your location and direction with nearby Google imagery, where available. In the garage lanes off Novostroyek, in the gardens west of Gagarina and by the forest pond, near the rink, on Tsentralnaya and in the upper courtyards of Priozerskoye, Satellite map opens the overhead view. At 31 matched viewpoints around town, Photo · 2020 opens a photograph of the same building.</p>
-    <p>On the map, zoom in for street names and slope shading. Press F for fullscreen, H to hide controls or Home to reset.</p>
+    <p>On the map, zoom in for street names and slope shading. Press G for fullscreen, H to hide controls or Home to reset.</p>
     <button class="pill accent" id="about">Sources and credits</button>`,
     ),
   )
@@ -401,6 +402,22 @@ function changeLanguage() {
   el('language').focus({ preventScroll: true })
 }
 
+function flashlightButton() {
+  const button = el('flashlight')
+  button.title = s.flashlight
+    ? tr('Выключить фонарик (F)', 'Turn off flashlight (F)')
+    : tr('Включить фонарик (F)', 'Turn on flashlight (F)')
+  button.setAttribute('aria-pressed', String(s.flashlight))
+}
+
+function toggleFlashlight() {
+  s.flashlight = !s.flashlight
+  flashlightButton()
+  if (document.pointerLockElement === canvas)
+    tell(s.flashlight ? tr('Фонарик включён', 'Flashlight on') : tr('Фонарик выключен', 'Flashlight off'), 950)
+  dirty = true
+}
+
 function soundButton() {
   const button = el('sound')
   const muted = !ambience.enabled
@@ -447,11 +464,15 @@ function header() {
       <path fill="#ff7861" d="M24 13 30 28 24 26 18 28Z"/><path fill="#fff" d="M24 42 30 28 24 26 18 28Z"/></svg></button>
     <div class="glass zoom">${btn('plus', Plus, 'Zoom in', 'round')}${btn('minus', Minus, 'Zoom out', 'round')}</div>
     ${btn('phoneButton', Smartphone, tr('Телефон · Q', 'Phone · Q'))}
+    ${btn('flashlight', Flashlight, tr('Фонарик', 'Flashlight'))}
     ${btn('sound', Volume2, 'Nature sounds')}${btn('reset', House, 'Reset view')}${btn('labels', s.labels ? MapPin : MapPinOff, 'Toggle place markers')}`
   friends.mount()
   el('phoneButton').setAttribute('aria-keyshortcuts', 'Q')
   el('phoneButton').setAttribute('aria-haspopup', 'dialog')
   el('phoneButton').onclick = () => phone.open()
+  el('flashlight').setAttribute('aria-keyshortcuts', 'F')
+  el('flashlight').onclick = toggleFlashlight
+  el('fullscreen').setAttribute('aria-keyshortcuts', 'G')
   el('sound').onclick = ambience.toggle
   el('language').onclick = changeLanguage
   el('elevation')?.remove()
@@ -633,7 +654,8 @@ function sync() {
   syncDoor()
   syncJump()
   el('jump').hidden = el('joystick').hidden = s.mode !== 'walk'
-  el('phoneButton').hidden = s.mode !== 'walk'
+  el('phoneButton').hidden = el('flashlight').hidden = s.mode !== 'walk'
+  flashlightButton()
   el('sound').hidden = s.mode !== 'walk' || !ambience.supported
   ambience.sync()
   soundButton()
@@ -655,6 +677,7 @@ function fly(to) {
 }
 function leave() {
   if (phone?.isOpen()) modal.close()
+  s.flashlight = false
   s.binoculars = null
   el('app').classList.remove('binoculars')
   friends?.remember()
@@ -1557,8 +1580,10 @@ function navigate() {
       else reset()
       return
     }
-    if (k === 'f' && !e.repeat) {
-      el('fullscreen').click()
+    if (k === 'f' || k === 'g') {
+      if (e.repeat || e.target.tagName === 'INPUT') return
+      if (k === 'f' && s.mode === 'walk') toggleFlashlight()
+      else el('fullscreen').click()
       return
     }
     if (k === 'n' && s.mode === 'walk' && ambience.supported) {
@@ -1795,13 +1820,14 @@ async function start() {
               eyeHeight: eyeHeight(s),
               climbing: player.climbing,
               onRoof: player.onRoof,
+              flashlight: s.flashlight,
               nature: ambience.status(),
               cat: world.cats.status(s, player.surface),
               shop: sunStatus(s) ?? { inside: inShop(x, z), door: s.doorSlide || 0, action: doorAction(s) || null },
               velocity: player.velocity(),
               mouseLocked: document.pointerLockElement === canvas,
               wasdLocked,
-              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold C to crouch with WASD or Ctrl with arrows, Space jump, jump facing a nearby roof to pull up, keep moving into a ledge to climb, E sit down or stand up, use a door or pet a nearby cat, N nature sounds, Esc release, M map',
+              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold C to crouch with WASD or Ctrl with arrows, Space jump, jump facing a nearby roof to pull up, keep moving into a ledge to climb, E sit down or stand up, use a door or pet a nearby cat, F flashlight, G fullscreen, N nature sounds, Esc release, M map',
             }
           : {}),
         ...(route ? { routeMetres: route.d, playing: route.playing, onFoot: route.foot } : {}),
