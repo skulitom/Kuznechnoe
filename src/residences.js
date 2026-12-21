@@ -230,8 +230,14 @@ export function residences({
         })
         continue
       }
-      solid.face(face(0, L, bottom, floor + 0.025), id === house23 ? 0x894733 : 0x85817a)
-      finish.face(face(0, L, floor, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
+      // The south stairwell replaces the entire centre panel, including its windows.
+      const openBay = id === wingId && doors[0]?.node === 28
+      const strips = openBay ? [[0, doors[0].u - 1.47], [doors[0].u + 1.47, L]] : [[0, L]]
+      for (const [l, r] of strips) {
+        solid.face(face(l, r, bottom, floor + 0.025), id === house23 ? 0x894733 : 0x85817a)
+        const a = repeat * l / L, b = repeat * r / L
+        finish.face(face(l, r, floor, eaves), tint, [a, 0, b, 0, b, v, a, v])
+      }
       if (school)
         bricks.face(face(0, L, 0.48, pitch + floor, 0.016), 0x904d35, [0, 0, repeat, 0, repeat, 3, 0, 3])
       const over = pitched ? 0.48 : 0.14
@@ -257,6 +263,7 @@ export function residences({
         continue
       if (
         east.decorate({
+          openBay,
           apron,
           concrete,
           id,

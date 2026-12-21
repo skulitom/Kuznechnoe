@@ -374,7 +374,7 @@ export const places = [
     id: 'novostroyek',
     shortRu: 'Сорок ступеней',
     aboutRu:
-      'Сорок ступеней ведут к верхнему проезду у дома № 4. Тропинки огибают лестницу с обеих сторон. В переулке за баром «Надежда» вторая лестница спускается к стоянке.',
+      'Сорок ступеней ведут к верхнему проезду у дома № 4. Тропинки огибают лестницу с обеих сторон. В переулке за баром «Надежда» вторая лестница спускается к стоянке. У «Солнышка» можно зайти в крайний подъезд дома № 4. Ищите синий коврик и надпись «Закрывайте дверь!».',
     name: 'Novostroyek steps',
     ru: 'Улица Новостроек, 4',
     label: 'Forty steps',
@@ -395,7 +395,7 @@ export const places = [
     photos: ['novostroyek', 'novostroyek-climb', 'novostroyek-descent', 'nadezhda-rear'],
     render: true,
     about:
-      'Climb forty steps to the upper drive beside number 4, or take a footpath on either side. From the lane behind Nadezhda bar, a second staircase leads down to the car park.',
+      'Climb forty steps to the upper drive beside number 4, or take a footpath on either side. From the lane behind Nadezhda bar, a second staircase leads down to the car park. Near Solnishko, look for the blue mat at the last entrance of number 4. Press E or tap the door prompt to explore the stairwell.',
   },
   {
     id: 'sunshop',

@@ -1718,6 +1718,83 @@ import {
   inTicketOffice, chairs as waitingChairs, hallLevel,
 } from '../src/ticketPlan.js'
 
+import { stairBay, stairDoor, stairEntry, stairLocal, stairPoint, inStairs, rise as stairRise } from '../src/stairPlan.js'
+
+function stairVisit() {
+  const [x, z] = stairPoint(stairEntry.x, 3)
+  const s = { x, z, yaw: -stairBay.angle, mode: 'walk', season: 1 }
+  const p = walker(town, s, true, H, H)
+  function move(right, back, dt, run = false) {
+    p.step(dt, right, back, run)
+    p.stop()
+    return stairLocal(s.x, s.z)
+  }
+  return { s, p, move }
+}
+
+test('Novostroyek 4 has one moving leaf, a safe threshold and solid adjacent panels', () => {
+  const { p, s, move } = stairVisit()
+  assert.equal(stairDoor.action(s), 'open')
+  assert.ok(move(0, -1, 1, true)[1] > 0.36)
+  assert.ok(stairDoor.use(s))
+  stairDoor.advance(s, 0.05, false)
+  assert.ok(move(0, -1, 0.25)[1] > 0)
+  stairDoor.advance(s, 1, false)
+  assert.ok(move(0, -1, 0.75)[1] < -1.45)
+  s.yaw += Math.PI
+  assert.equal(stairDoor.action(s), 'close')
+  stairDoor.use(s)
+  stairDoor.advance(s, 1, true)
+  assert.ok(move(0, -1, 1)[1] < 0)
+  assert.ok(stairDoor.use(s))
+  assert.ok(s.stairOut)
+  stairDoor.advance(s, 1, true)
+  assert.ok(move(0, -1, 1.2)[1] > 3)
+  for (const u of [-2.3, -0.95, -0.12, 1.39, 3.56]) assert.ok(p.start(...stairPoint(u, -0.15), 0).error)
+  for (const w of [-3, -5, -7, -9]) assert.ok(p.start(...stairPoint(1.9, w), 0).error)
+})
+
+test('nine flights reach floor five and return over the same treads without jumping or crossing rails', () => {
+  const { p, s, move } = stairVisit()
+  stairDoor.use(s)
+  stairDoor.advance(s, 1, true)
+  const walkTo = (axis, goal) => {
+    for (let n = 0; n < 280; n++) {
+      const delta = goal - stairLocal(s.x, s.z)[axis]
+      if (Math.abs(delta) < 0.04) return p.stop()
+      const sign = Math.sign(delta)
+      p.step(0.016, axis ? 0 : sign, axis ? sign : 0, false)
+      assert.ok(!s.jump)
+    }
+    assert.fail(JSON.stringify({ axis, goal, step: s.stairStep, at: stairLocal(s.x, s.z) }))
+  }
+  for (const dir of [1, -1]) {
+    for (let j = 0; j < 9; j++) {
+      const i = dir === 1 ? j : 8 - j
+      walkTo(0, i % 2 ? -0.72 : 0.72)
+      walkTo(1, -3.3)
+      const side = Math.sign(stairLocal(s.x, s.z)[0])
+      assert.ok(side * move(-side, 0, 0.56, true)[0] >= 0.34)
+      walkTo(0, side * 0.72)
+      const level = dir === 1 ? i + 1 : i
+      walkTo(1, level % 2 ? -5.54 : -1.1)
+      assert.equal(s.stairStep, level * 8)
+      assert.ok(Math.abs(p.surface(s.x, s.z) - stairBay.sill - s.stairStep * stairRise) < 0.001)
+      if (level > 0) assert.equal(stairDoor.action(s), undefined)
+      const friend = p.beside({ ...s, y: p.surface(s.x, s.z) })
+      assert.ok(inStairs(friend.x, friend.z))
+      assert.ok(Math.abs(friend.stairStep - s.stairStep) <= 6)
+      if (level === 9) {
+        walkTo(0, -0.71)
+        assert.ok(move(0, 1, 1)[1] < -4.8)
+        walkTo(1, -5.54)
+      }
+    }
+  }
+  assert.ok(move(0, 1, 1.6)[1] > 2)
+  assert.equal(s.stairStep, 0)
+})
+
 function stationPoint(u, w) {
   const c = Math.cos(depot.angle), s = Math.sin(depot.angle)
   return { x: depot.x + c * u - s * w, z: depot.z + s * u + c * w }

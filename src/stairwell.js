@@ -1,0 +1,539 @@
+import * as T from 'three'
+import { batch } from './shopBatch.js'
+import { stairPaint } from './stairPaint.js'
+import {
+  stairBay,
+  stairDoor,
+  stairEntry,
+  pitch,
+  rise,
+  run,
+  front,
+  rear,
+  back,
+  flights,
+  halfWidth,
+} from './stairPlan.js'
+
+const maroon = 0x733d32,
+  iron = 0x252122,
+  enamel = 0xeee2cf,
+  cement = 0x948c81
+const concrete = [768, 1024, 512, 512],
+  paving = [0, 1024, 768, 512],
+  plaster = [1280, 1024, 768, 512]
+const white = [1728, 768, 320, 256]
+const gap = 0.105
+function group(parent, x = 0, y = 0, d = 0) {
+  const g = new T.Group()
+  g.position.set(x, y, -d)
+  parent.add(g)
+  return g
+}
+
+// Broad daylight by the windows, warmer at the wall fittings. The
+// stair stringers and corners get soft contact shading even on mobile.
+function stairLight(material) {
+  material.userData.cabin = true
+  const before = material.onBeforeCompile
+  material.onBeforeCompile = function (shader, renderer) {
+    before.call(this, shader, renderer)
+    shader.vertexShader =
+      'varying vec3 vStair;\n' +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `
+        #ifdef USE_INSTANCING
+          vStair=(instanceMatrix * vec4(transformed,1.)).xyz;
+        #else
+          vStair=transformed;
+        #endif
+        #include <project_vertex>
+      `,
+      )
+    shader.fragmentShader =
+      'varying vec3 vStair;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        float depth = -vStair.z;
+        float side = abs(vStair.x);
+        float sideD = max(0.,1.52-side);
+        float endD = max(0.,min(depth-.14,6.72-depth));
+        float fade = smoothstep(.0,.43,sideD) + smoothstep(.0,.49,endD);
+        float tread = clamp((depth-2.02)/2.56,0.,1.)*1.4475;
+        if(vStair.x<0.) tread = 2.895-tread;
+        float lift = mod(vStair.y-tread+.02,2.895);
+        float shade = .55 + .22*fade;
+        shade *= .6+.4*smoothstep(.0,.39,min(lift,2.895-lift));
+        vec3 fitting=vec3(vStair.x,mod(vStair.y-3.66+1.4475,2.895)-1.4475,6.55-depth);
+        float lamp = 1.2/(1.+2.*dot(fitting,fitting));
+        vec3 light = vec3(.50,.56,.56)+lamp*vec3(1.0,.78,.51);
+        light += vec3(.47,.46,.42)*(1.-smoothstep(.3,4.,depth));
+        outgoingLight *= light * shade;
+        #include <opaque_fragment>
+      `,
+      )
+  }
+}
+
+// Depth d runs into the house. All lettering and textured faces share one map.
+function kit(parent, map, inside = false) {
+  const parts = batch(parent)
+  const { cylinder, panel, label } = parts
+  const paint = new T.MeshBasicMaterial({ map, side: T.DoubleSide, color: inside ? 0xffffff : 0xe1dfde })
+  const uv = ([x, y, w, h]) => [(x + 1) / 2048, (y + 1) / 2048, (w - 2) / 2048, (h - 2) / 2048]
+  function face(region, x, y, d, w, h, nx = 0, nd = -1) {
+    label(paint, x, y, d, w, h, nx, nd, uv(region))
+  }
+  function top(region, x, y, d, w, l) {
+    const a = x - w / 2,
+      b = x + w / 2,
+      c = d - l / 2,
+      e = d + l / 2
+    panel(
+      paint,
+      [
+        [a, y, c],
+        [b, y, c],
+        [b, y, e],
+        [a, y, e],
+      ],
+      uv(region),
+    )
+  }
+  function rod(a, b, r, color) {
+    const [x, y, d] = a,
+      dx = b[0] - x,
+      dy = b[1] - y,
+      dd = b[2] - d
+    const l = Math.hypot(dy, dd)
+    cylinder(
+      x + dx / 2,
+      y + dy / 2,
+      d + dd / 2,
+      r,
+      Math.hypot(dx, l) + 0.005,
+      color,
+      Math.atan2(-dd, dy),
+      -Math.atan2(dx, l),
+    )
+  }
+  function finish() {
+    parts.finish()
+    for (const o of parent.children) {
+      if (!o.material) continue
+      if (inside) stairLight(o.material)
+      else if (o.isInstancedMesh) o.castShadow = true
+    }
+  }
+  return { ...parts, face, top, rod, finish, paintSlope: (pts) => panel(paint, pts, uv(plaster)) }
+}
+
+function metalDoor(parent, map) {
+  const { x, w, width, height } = stairEntry
+  const hinge = group(parent, x + width / 2, 0, -w)
+  const { box, cylinder, face, finish, rod } = kit(hinge, map)
+  box(-width / 2, height / 2, 0, width - 0.008, height - 0.043, 0.078, maroon)
+  face([0, 0, 512, 1024], -width / 2, height / 2, -0.041, width - 0.014, height - 0.05)
+  face([512, 0, 448, 1024], -width / 2, height / 2, 0.041, width - 0.014, height - 0.05, 0, 1)
+  for (const h of [0.32, 1.79]) cylinder(-0.009, h, -0.045, 0.019, 0.13, 0x552f26)
+  for (const side of [-1, 1]) {
+    const u = -width + 0.132
+    box(u, 0.934, side * 0.052, 0.136, 0.102, 0.022, 0x3e3731)
+    for (let j = -2; j <= 2; j++) box(u + j * 0.021, 0.934, side * 0.066, 0.011, 0.071, 0.009, iron)
+    rod([u, 0.795, side * 0.04], [u, 0.795, side * 0.082], 0.04, iron)
+    rod([u, 0.795, side * 0.081], [u, 0.795, side * 0.093], 0.026, 0x736554)
+  }
+  // Push bar on the inside, clear of the jamb and the tiled return.
+  box(-0.615, 1.01, 0.099, 0.54, 0.035, 0.035, 0x918778)
+  for (const u of [-0.87, -0.36]) box(u, 1.01, 0.069, 0.028, 0.046, 0.056, 0x68574a)
+  finish()
+  return hinge
+}
+
+function porch(parts) {
+  const { box, face, top, rod, cylinder } = parts
+  const { x, width, height } = stairEntry
+  const lo = x - width / 2,
+    hi = x + width / 2
+  const wall = (a, b, low, high) => {
+    box((a + b) / 2, (low + high) / 2, 0.055, b - a, high - low, 0.148, maroon)
+    face(
+      [1216 + (a + 1.57) * 265, (2.67 - high) * 274, (b - a) * 265, (high - low) * 274],
+      (a + b) / 2,
+      (low + high) / 2,
+      -0.034,
+      b - a,
+      high - low,
+    )
+  }
+  wall(-1.57, lo, 0, 2.67)
+  wall(hi, 1.57, 0, 2.67)
+  wall(lo, hi, height, 2.67)
+  for (const side of [-1, 1]) {
+    box(x + side * (width / 2 + 0.021), height / 2, 0.015, 0.042, height, 0.257, 0x53332c)
+    box(x + side * (width / 2 + 0.058), height / 2, -0.041, 0.04, height, 0.03, 0x918576)
+    // Pale mosaic facing and relief blocks on the plinth.
+    for (let j = 0; j < 3; j++) {
+      face([768, 1536, 512, 512], side * (2.114 + j * 1.088), 0.32, -0.103, 1.088, 1.14)
+      for (let i = 0; i < 2; i++) {
+        const u = side * (1.842 + j * 1.088 + i * 0.544)
+        for (let k = 0; k < 4; k++) {
+          if ((j === 1 || (j === 0 && i === 1) || (j === 2 && i === 0)) && k !== 3) continue
+          face(white, u, 1.182 + k * 0.58, -0.073, 0.544, 0.58)
+        }
+      }
+    }
+    const cx = side * 3.202
+    for (const dir of [-1, 1]) {
+      for (let j = 0; j < 3; j++) face(white, cx + 0.954 * dir, 1.182 + 0.58 * j, -0.073, 0.268, 0.58)
+      face([640, 1856, 128, 192], cx + 0.407 * dir, 1.76, -0.061, 0.816, 1.65)
+      box(cx + 0.823 * dir, 1.762, -0.079, 0.062, 1.735, 0.113, 0xb9bcb0)
+      box(cx, 1.76 + dir * 0.837, -0.088, 1.688, 0.072, 0.104, 0xb9bcb0)
+    }
+    box(cx, 1.76, -0.088, 0.078, 1.67, 0.097, 0xc1c5b8)
+    if (side > 0) box(cx, 2.09, -0.091, 1.623, 0.057, 0.081, 0xb6ad94)
+    box(cx, 0.904, -0.117, 1.794, 0.064, 0.249, 0xcfc8bb)
+    box(cx, 0.862, -0.073, 3.266, 0.043, 0.093, 0x918376)
+    box(cx, 3.188, -0.026, 3.266, 0.046, 0.151, 0x7a7971)
+  }
+  box(x, height + 0.047, 0.02, width + 0.141, 0.094, 0.206, 0x958c7b)
+  box(x, 0.008, 0, width, 0.026, 0.254, 0x564944)
+  box(-0.019, 1.07, -0.048, 0.317, 2.13, 0.076, 0x532e24)
+  face([960, 0, 256, 1024], -0.019, 1.07, -0.089, 0.31, 2.12)
+  // Narrow locked service door, hasp and lock.
+  box(-0.91, 1.08, -0.045, 0.93, 2.16, 0.105, 0x46302a)
+  box(-0.91, 1.025, -0.112, 0.809, 2.01, 0.085, maroon)
+  face([512, 0, 448, 1024], -0.91, 1.025, -0.157, 0.802, 2.008)
+  for (const h of [0.34, 1.81]) cylinder(-1.316, h, -0.16, 0.019, 0.142, 0x4e312a)
+  box(-0.53, 1.095, -0.186, 0.154, 0.073, 0.058, 0x975245)
+  for (const u of [-0.586, -0.474]) rod([u, 1.095, -0.21], [u, 1.095, -0.22], 0.011, 0xccc2a8)
+  box(-0.516, 1.012, -0.213, 0.087, 0.072, 0.056, iron, 0, 0, 0.28)
+  // Bent gas pipe, wall flange and shutoff.
+  const pipe = 0x787067
+  rod([1.417, 1.207, 0], [1.417, 1.207, -0.185], 0.037, pipe)
+  rod([1.417, 1.207, -0.026], [1.417, 1.207, -0.061], 0.079, 0x9a8873)
+  rod([1.417, 1.207, -0.184], [1.878, 1.207, -0.184], 0.032, pipe)
+  for (let i = 0; i < 6; i++) {
+    const pt = (j) => [
+      1.878 + 0.091 * Math.sin((j * Math.PI) / 12),
+      1.298 - 0.091 * Math.cos((j * Math.PI) / 12),
+      -0.184,
+    ]
+    rod(pt(i), pt(i + 1), 0.033, pipe)
+  }
+  cylinder(1.969, 2.031, -0.184, 0.03, 1.47, pipe)
+  rod([1.969, 2.76, -0.184], [1.969, 2.965, 0], 0.031, pipe)
+  for (const y of [1.61, 1.757, 2.42]) cylinder(1.969, y, -0.184, 0.042, 0.041, 0x4a423c)
+  rod([1.969, 1.735, -0.184], [1.969, 1.735, -0.274], 0.038, 0xa58154)
+  // Cast concrete hood with a lamp underneath and a weathered drip edge.
+  box(0, 2.57, -0.796, 3.8, 0.235, 1.72, 0x777973)
+  face([768, 1024, 512, 107], 0, 2.57, -1.66, 3.79, 0.224)
+  box(0, 2.697, -0.8, 3.85, 0.029, 1.76, 0x59554a)
+  box(0, 2.456, -1.635, 3.84, 0.051, 0.067, 0x544f44)
+  cylinder(-0.15, 2.42, -0.45, 0.091, 0.091, iron)
+  cylinder(-0.15, 2.348, -0.45, 0.072, 0.064, 0xffebbd)
+  box(0, -0.22, 0, 3.12, 0.4, 0.17, 0x524b40)
+  for (const [z, y] of [
+    [1.63, 0],
+    [1.94, -0.11],
+  ]) {
+    box(0, y - 0.058, -z / 2, 3.56, 0.112, z, cement)
+    top(concrete, 0, y, -z / 2, 3.56, z)
+    face([768, 1230, 512, 59], 0, y - 0.057, -z - 0.002, 3.56, 0.105)
+  }
+  box(0, -0.297, -0.97, 3.55, 0.15, 1.936, 0x666051)
+  box(0, -0.29, -1.932, 3.54, 0.157, 0.013, 0x6b6158)
+  box(x, 0.011, -0.412, 0.674, 0.021, 0.458, 0x252321)
+  top([1216, 768, 512, 256], x, 0.023, -0.412, 0.67, 0.45)
+}
+
+function landingWindows(parts) {
+  const { box, face, panel } = parts
+  const pane = new T.MeshBasicMaterial({
+    color: 0x9bb8b6,
+    side: T.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.195,
+  })
+  for (let n = 1; n <= 4; n++) {
+    const base = n * pitch
+    const lower = base + 0.789,
+      upper = base + 2.45
+    const start = n === 1 ? 2.67 : base - pitch + 2.45
+    const strip = (a, b) => {
+      box(0, (a + b) / 2, 0.06, 3.14, b - a, 0.17, maroon)
+      face([1216, 480, 832, Math.min(284, (b - a) * 232)], 0, (a + b) / 2, -0.029, 3.14, b - a)
+      face([1280, 1260, 768, 260], 0, (a + b) / 2, 0.148, 3.04, b - a, 0, 1)
+    }
+    strip(start, lower)
+    if (n === 4) strip(upper, 15.29)
+    const y = (lower + upper) / 2,
+      h = upper - lower
+    for (const i of [-1, 1]) {
+      box(i * 1.438, y, 0.061, 0.274, h, 0.17, maroon)
+      face([1216, 0, 75, 456], i * 1.438, y, -0.029, 0.274, h)
+      box(i * 1.39, y, 0.163, 0.235, h, 0.037, 0x829f91)
+    }
+    for (let j = -2; j <= 2; j++) box(j * 0.646, y, 0.088, 0.064, h, 0.127, enamel)
+    for (const Y of [lower + 0.03, upper - 0.036, upper - 0.389]) box(0, Y, 0.089, 2.65, 0.067, 0.13, enamel)
+    box(0, lower, 0.059, 2.845, 0.067, 0.545, 0xc7bba1)
+    panel(pane, [
+      [-1.29, lower, 0.078],
+      [1.29, lower, 0.078],
+      [1.29, upper, 0.078],
+      [-1.29, upper, 0.078],
+    ])
+  }
+  for (const sign of [-1, 1]) box(sign * 1.535, 8.92, 0.033, 0.079, 12.48, 0.149, 0x8b7063)
+}
+
+// The half-landings face the courtyard. The apartment doors stay closed.
+function landing(parts, n) {
+  const { box, rod, cylinder, face, top } = parts
+  const y = n * pitch
+  const h = y + pitch / 2
+  const width = 2 * halfWidth
+  const slab = (a, b, level) => {
+    box(0, level - 0.104, (a + b) / 2, width, 0.202, b - a, 0xa59b90)
+    top(paving, 0, level, (a + b) / 2, width, b - a)
+    for (const sign of [-1, 1])
+      box(sign * (halfWidth - 0.018), level + 0.059, (a + b) / 2, 0.032, 0.117, b - a, 0x49453e)
+  }
+  slab(0, front, y)
+  slab(rear, back, h)
+  for (const sign of [-1, 1]) {
+    const x = sign * halfWidth
+    face(plaster, x, y + pitch / 2, front / 2, front, pitch, -sign, 0)
+    face(plaster, x, h + pitch / 2, (rear + back) / 2, back - rear, pitch, -sign, 0)
+    // The top of the green paint follows the rake of each flight.
+    const lo = sign > 0 ? y : h,
+      hi = sign > 0 ? h : y + pitch
+    const a = sign > 0 ? front : rear,
+      b = sign > 0 ? rear : front
+    parts.paintSlope([
+      [x, lo, a],
+      [x, hi, b],
+      [x, hi + pitch, b],
+      [x, lo + pitch, a],
+    ])
+    if (sign > 0 || n < 4)
+      box(
+        x - sign * 0.02,
+        (lo + hi) / 2 + 0.049,
+        (front + rear) / 2,
+        0.034,
+        0.166,
+        Math.hypot(rear - front, pitch / 2),
+        0x57584e,
+        0,
+        sign * Math.atan2(hi - lo, rear - front),
+      )
+    if (n === 0) {
+      box(sign * (halfWidth + 0.067), 7.22, back / 2, 0.124, 16.58, back, 0x8ca999)
+    }
+  }
+  if (!n) box(0, 7.71, back + 0.067, width, 15.836, 0.127, 0x829d8e)
+  face(plaster, 0, h + pitch / 2, back, width, pitch)
+  face([n * 128, 1856, 128, 128], 0, h + 1.61, back - 0.012, 0.258, 0.258)
+  // Recessed metal doors, padded inset, peephole and brass lever.
+  for (const sign of [-1, 1]) {
+    const x = 0.814 * sign
+    box(x, h + 1.05, back - 0.07, 1.1, 2.1, 0.136, 0x463630)
+    face(
+      [1280 + 256 * ((n + (sign > 0 ? 1 : 0)) % 3), 1536, 256, 512],
+      x,
+      h + 1.025,
+      back - 0.144,
+      0.963,
+      2.046,
+    )
+    rod([x, h + 1.513, back - 0.142], [x, h + 1.513, back - 0.163], 0.016, 0xc29a5b)
+    const handle = x - 0.36 * sign
+    box(handle, h + 0.929, back - 0.164, 0.047, 0.204, 0.032, 0xa38b55)
+    box(handle + sign * 0.062, h + 0.97, back - 0.211, 0.137, 0.023, 0.039, 0xd9b179)
+    box(handle, h + 0.97, back - 0.191, 0.026, 0.026, 0.071, iron)
+    box(x, h + 0.013, back - 0.441, 0.81, 0.024, 0.46, n % 2 ? 0x413839 : 0x514941)
+    box(sign * 0.18, h + 1.34, back - 0.025, 0.059, 0.108, 0.034, 0xe0ccaa)
+    box(sign * 0.18, h + 1.34, back - 0.048, 0.026, 0.033, 0.015, iron)
+  }
+  // Warm wall lamps and a thin conduit above the landing.
+  box(0, h + 2.215, back - 0.06, 0.485, 0.21, 0.119, 0x5c5a50)
+  box(0, h + 2.215, back - 0.124, 0.445, 0.168, 0.061, 0xffefcb)
+  for (const i of [-1, 1]) box(i * 0.155, h + 2.215, back - 0.163, 0.014, 0.184, 0.031, iron)
+  box(0, h + 2.39, back - 0.029, 0.028, 0.174, 0.041, 0xc3b9a9)
+  if (n) {
+    for (let j = 0; j < 11; j++) {
+      const x = 0.445 + 0.069 * j
+      box(x, y + 0.383, 0.202, 0.06, 0.469, 0.105, 0xcfc6ad)
+      for (const dy of [0.228, 0.55]) box(x, y + dy, 0.253, 0.075, 0.068, 0.062, 0xafa799)
+    }
+    cylinder(1.278, y + 1.45, 0.36, 0.024, pitch, 0xc1bba7)
+    for (const dy of [0.228, 0.55]) rod([1.04, y + dy, 0.25], [1.28, y + dy, 0.36], 0.02, 0xc6beac)
+  }
+}
+
+function flight(parts, n) {
+  const { box, rod, top, face } = parts
+  const sign = n % 2 ? -1 : 1,
+    start = sign > 0 ? front : rear
+  const x = (sign * (halfWidth + gap)) / 2,
+    width = halfWidth - gap
+  const y = (n * pitch) / 2
+  const slope = Math.atan2(rise, run) * sign
+  // A sloping soffit and eight individually walkable concrete treads.
+  box(
+    x,
+    y + 4 * rise - 0.173,
+    (rear + front) / 2,
+    width,
+    0.176,
+    Math.hypot(rear - front, pitch / 2),
+    0xada293,
+    0,
+    slope,
+  )
+  for (let i = 0; i < 8; i++) {
+    const d = start + sign * i * run,
+      h = y + (i + 1) * rise
+    box(x, h - 0.11, d + (sign * run) / 2, width, 0.208, run, 0xb6a89a)
+    top([0, 1536, 768, 192], x, h, d + (sign * run) / 2, width, run * sign)
+    face([0, 1728, 768, 128], x, h - rise / 2, d - sign * 0.002, width, rise, 0, -sign)
+    box(x, h - 0.019, d - sign * 0.007, width + 0.005, 0.031, 0.033, 0xc8bcb0)
+  }
+  // Welded balusters set into the inside stringer. Cream replacement
+  // grips follow the black rails continuously around each turn.
+  const edge = sign * (gap + 0.026)
+  const point = (t, lift = 0) => [edge, y + t * 8 * rise + lift, start + sign * t * 8 * run]
+  rod(point(0, 0.088), point(1, 0.088), 0.021, iron)
+  for (let i = 0; i <= 16; i++) rod(point(i / 16), point(i / 16, 1.02), i % 8 === 0 ? 0.021 : 0.013, iron)
+  const grip = n % 3 === 1 ? 0x322c2b : enamel
+  rod(point(0, 1.02), point(1, 1.02), 0.036, grip)
+  for (const [t, end] of [
+    [0, -1],
+    [1, 1],
+  ]) {
+    const [u, a, d] = point(t, 1.02)
+    if ((n === 0 && t === 0) || (n === flights - 1 && t === 1)) {
+      rod([u, a, d], [u, a - 0.3, d], 0.033, grip)
+      continue
+    }
+    let p = [u, a, d]
+    for (let j = 1; j <= 6; j++) {
+      const theta = (Math.PI * j) / 12
+      const q = [u * Math.cos(theta), a, d + sign * end * 0.128 * Math.sin(theta)]
+      rod(p, q, 0.033, grip)
+      p = q
+    }
+  }
+}
+
+function vestibule(parts) {
+  const { box, face, rod, top } = parts
+  const { x, width, height } = stairEntry
+  const left = x - width / 2,
+    right = x + width / 2
+  for (const [a, b] of [
+    [-halfWidth, left],
+    [right, halfWidth],
+  ]) {
+    face(plaster, (a + b) / 2, 1.35, 0.139, b - a, 2.7, 0, 1)
+    box((a + b) / 2, 0.052, 0.157, b - a, 0.105, 0.039, 0x4c4b40)
+  }
+  box(x, 2.424, 0.084, width, 0.48, 0.144, 0xd6ceb7)
+  // Locked utility cupboard beneath the return flight and closed plinth
+  // below the first landing, so there is no terrain visible inside.
+  box(0, -0.135, (front + back) / 2, halfWidth * 2, 0.27, back - front, cement)
+  top(paving, 0, 0.002, (front + back) / 2, halfWidth * 2, back - front)
+  box(0, 0.662, back / 2 + rear / 2, halfWidth * 2, 1.32, back - rear, 0x5a695f)
+  box(-0.808, 1.31, front + 0.03, 1.42, 2.62, 0.088, 0x729082)
+  box(-0.806, 1.036, front - 0.036, 1.04, 2.072, 0.049, 0x4b322c)
+  face([512, 0, 448, 1024], -0.806, 1.012, front - 0.068, 0.94, 2.018)
+  box(-0.453, 0.981, front - 0.096, 0.071, 0.161, 0.051, iron)
+  box(-0.526, 1.014, front - 0.136, 0.186, 0.027, 0.042, 0xc7af8a)
+  // Infill follows the underside of the first returning flight.
+  parts.paintSlope([
+    [-gap, 0, front],
+    [-gap, 0, rear],
+    [-gap, pitch / 2 - 0.177, rear],
+    [-gap, pitch - 0.177, front],
+  ])
+  box(-0.8, 0.05, front - 0.031, 1.41, 0.106, 0.077, 0x504a43)
+  // Bank of pressed metal mailboxes on the left.
+  box(-1.48, 1.39, 1.1, 0.12, 0.951, 1.253, 0x4f5556)
+  for (let j = 0; j < 5; j++)
+    for (let i = 0; i < 4; i++) {
+      const d = 0.646 + 0.301 * i,
+        h = 1.032 + j * 0.18
+      box(-1.393, h, d, 0.075, 0.171, 0.292, j % 2 ? 0x999f9d : 0xa7aca9)
+      box(-1.35, h + 0.044, d, 0.013, 0.018, 0.226, 0x3c3d39)
+      box(-1.35, h - 0.032, d - 0.057, 0.015, 0.04, 0.094, enamel)
+      rod([-1.35, h - 0.039, d + 0.094], [-1.327, h - 0.039, d + 0.094], 0.014, iron)
+    }
+  box(0, 15.374, back / 2, 3.15, 0.176, back, 0xe6ddc7)
+  // Guard the space over the last return flight at the fifth floor.
+  for (let i = 0; i <= 9; i++) {
+    const x = -0.13 - i * 0.15
+    rod([x, (9 * pitch) / 2, rear], [x, (9 * pitch) / 2 + 1, rear], 0.016, iron)
+  }
+  rod([0.13, (9 * pitch) / 2 + 1, rear], [-1.51, (9 * pitch) / 2 + 1, rear], 0.035, iron)
+}
+
+export function stairwell(scene, surface) {
+  const map = stairPaint(surface)
+  const root = group(scene, stairBay.x, stairBay.sill, -stairBay.z)
+  root.rotation.y = -stairBay.angle
+  const door = metalDoor(root, map)
+  const outside = kit(group(root), map)
+  porch(outside)
+  landingWindows(outside)
+  outside.finish()
+  // A single small pool under the canopy. It reaches the moving leaf
+  // in world space without adding another scene-wide point light.
+  const lamp = { value: 0 }
+  const bulb = new T.Vector3(-0.15, 2.348, 0.45)
+    .applyAxisAngle(new T.Vector3(0, 1, 0), root.rotation.y)
+    .add(root.position)
+  root.traverse((o) => {
+    if (!o.isMesh || o.material.transparent) return
+    const before = o.material.onBeforeCompile
+    o.material.onBeforeCompile = function (shader, renderer) {
+      before.call(this, shader, renderer)
+      shader.uniforms.porchLamp = lamp
+      shader.uniforms.porchBulb = { value: bulb }
+      shader.vertexShader =
+        'varying vec3 toPorch; uniform vec3 porchBulb;\n' +
+        shader.vertexShader.replace(
+          '#include <project_vertex>',
+          `
+          #include <project_vertex>
+          toPorch=(cameraPosition-porchBulb) + mvPosition.xyz*mat3(viewMatrix);
+        `,
+        )
+      shader.fragmentShader =
+        'varying vec3 toPorch; uniform float porchLamp;\n' +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+          float dist2=dot(toPorch,toPorch);
+          float beam=porchLamp*(1.-smoothstep(.03,.12,toPorch.y)) / (1.+dist2*1.15);
+          outgoingLight+=beam*vec3(5.,1.83,.51)*(outgoingLight+.014);
+          #include <opaque_fragment>
+        `,
+        )
+    }
+  })
+  const hall = group(root)
+  const inside = kit(hall, map, true)
+  vestibule(inside)
+  for (let n = 0; n < 5; n++) landing(inside, n)
+  for (let n = 0; n < flights; n++) flight(inside, n)
+  inside.finish()
+  return (eye, state) => {
+    lamp.value = state.timeOfDay === 'night' ? 1 : state.timeOfDay === 'evening' ? 0.27 : 0
+    door.rotation.y = stairDoor.rotation(state)
+    hall.visible = eye.distanceToSquared(root.position) < 130 ** 2
+  }
+}

@@ -62,6 +62,7 @@ import { gradeSquare } from './plazas.js'
 import { gradeStadium, onStadium } from './stadiumPlan.js'
 import { aboard } from './stationPlan.js'
 import { inShop, shopCoords, doorAction, slideDoor, useDoor } from './marketPlan.js'
+import { inStairs, stairDoor, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
 import { inTicketOffice, ticketAction, useTicketDoor, swingTicketDoor } from './ticketPlan.js'
 import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunUpper, sunStatus } from './sunPlan.js'
 import { createWorld, journey } from './world.js'
@@ -803,13 +804,15 @@ function openLocation() {
   }
   if (!world || !location.hash.startsWith('#walk=')) return
   const values = location.hash.slice(6).split(',').map(Number)
-  // An optional sixth value disambiguates the two walkable floors of Solnishko.
+  // The optional sixth field selects Solnishko upstairs or a tread in the stairwell.
   if (values.length < 3 || values.length > 6 || !values.every(Number.isFinite)) return
-  if (values.length === 6 && values[5] !== 2) return
   const [lat, lon, bearing, tilt, angle, floor] = values
   const x = (lon - 29.86) * 53890, z = (61.123 - lat) * 111430
   const upper = floor === 2 && inSunShop(x, z)
-  const position = player.start(x, z, 25, upper, true)
+  const stairs = inStairs(x, z)
+  if (floor != null && floor !== 2 && !(stairs && Number.isInteger(floor) && floor >= 1 && floor <= lastStep + 1)) return
+  const step = stairs ? (floor ?? 1) - 1 : 0
+  const position = player.start(x, z, 25, upper, true, step)
   if (position.error) {
     tell(position.error)
     return
@@ -818,17 +821,17 @@ function openLocation() {
   s.x = position.x
   s.z = position.z
   s.yaw = (-bearing * Math.PI) / 180
-  startWalk(null, false, upper)
+  startWalk(null, false, upper, false, step)
   if (angle != null) {
     s.fov = clamp(angle, 12, 73)
     s.autoLens = false
   }
   if (tilt != null) s.pitch = clamp((tilt * Math.PI) / 180, -1.5, 1.5)
 }
-function travel({ x, z, yaw, pitch, upper, roof }) {
+function travel({ x, z, yaw, pitch, upper, roof, stairStep: step, y }) {
   leave()
   Object.assign(s, { x, z, yaw })
-  startWalk(null, false, upper, roof)
+  startWalk(null, false, upper, roof, step ?? (inStairs(x, z) ? stairFromHeight(x, z, y) : 0))
   if (pitch != null) s.pitch = pitch
 }
 function startHost() {
@@ -846,8 +849,8 @@ function startHost() {
   }
   return s.mode === 'walk'
 }
-function startWalk(p, capture = true, upper = false, roof = false) {
-  const at = roof ? { x: s.x, z: s.z } : player.start(...(p?.walk || [s.x, s.z]), 110, upper, true)
+function startWalk(p, capture = true, upper = false, roof = false, step = 0) {
+  const at = roof ? { x: s.x, z: s.z } : player.start(...(p?.walk || [s.x, s.z]), 110, upper, true, step)
   if (at.error) {
     Object.assign(chart.view, { x: s.x, z: s.z, scale: 0.65 })
     s.mode = 'map'
@@ -857,6 +860,7 @@ function startWalk(p, capture = true, upper = false, roof = false) {
   s.x = at.x
   s.z = at.z
   s.sunUpper = sunUpper(s.x, s.z, upper)
+  s.stairStep = roof ? 0 : stairStep(s.x, s.z, step)
   if (p) {
     s.yaw = atan2(s.x - p.pose[0], s.z - p.pose[1])
     if (p.id === 'station') s.yaw = (-14 * Math.PI) / 180
@@ -980,7 +984,7 @@ function interact() {
     dirty = true
     return
   }
-  if (useTicketDoor(s) || useSunDoor(s) || useDoor(s)) {
+  if (stairDoor.use(s) || useTicketDoor(s) || useSunDoor(s) || useDoor(s)) {
     dirty = true
     return
   }
@@ -1004,7 +1008,7 @@ function interact() {
 }
 function syncDoor() {
   const button = el('shopDoor')
-  const action = ticketAction(s) || sunAction(s) || doorAction(s)
+  const action = stairDoor.action(s) || ticketAction(s) || sunAction(s) || doorAction(s)
   const cat = !action && world?.cats.action(s, player.surface)
   if (cat && !modal.open) bag.meet(cat.name)
   const egg = !action && !cat && player && eggAction(s, player.surface, bag.found)
@@ -1037,7 +1041,10 @@ function updateWalkInfo() {
   if (s.swimming) name.textContent = tr('Плавание', 'Swimming')
   else if (s.wading) name.textContent = tr('Мелководье', 'Wading')
   else if (s.onIce) name.textContent = tr('На льду', 'On the ice')
-  else if (inTicketOffice(s.x, s.z)) name.textContent = tr('Билетная касса', 'Ticket office')
+  else if (inStairs(s.x, s.z) && !player.onRoof) {
+    const floor = Math.floor((s.stairStep + 16) / 16)
+    name.textContent = tr('Новостроек, 4 · ' + floor + ' этаж', '4 Novostroyek · Floor ' + floor)
+  } else if (inTicketOffice(s.x, s.z)) name.textContent = tr('Билетная касса', 'Ticket office')
   else if (inSunShop(s.x, s.z)) {
     name.textContent = s.sunUpper
       ? tr('Солнышко · 2 этаж', 'Solnishko · Upstairs')
@@ -1086,9 +1093,10 @@ function dock() {
       btn('copySpot', Link, location.protocol === 'file:' ? 'Copy coordinates' : 'Copy walk link', 'round')
     updateWalkInfo()
     el('copySpot').onclick = async () => {
+      const precision = inStairs(s.x, s.z) ? 8 : 6
       const values = [
-        (61.123 - s.z / 111430).toFixed(6),
-        (29.86 + s.x / 53890).toFixed(6),
+        (61.123 - s.z / 111430).toFixed(precision),
+        (29.86 + s.x / 53890).toFixed(precision),
         round(((((-s.yaw * 180) / Math.PI) % 360) + 360) % 360),
       ]
       const offline = location.protocol === 'file:'
@@ -1100,7 +1108,7 @@ function dock() {
         ? values.slice(0, 2).join(', ')
         : here.href.split('#')[0] +
           '#walk=' +
-          [...values, ((s.pitch * 180) / Math.PI).toFixed(2), s.fov.toFixed(2), ...(s.sunUpper ? [2] : [])].join(',')
+          [...values, ((s.pitch * 180) / Math.PI).toFixed(2), s.fov.toFixed(2), ...(s.stairStep ? [s.stairStep + 1] : s.sunUpper ? [2] : [])].join(',')
       try {
         await navigator.clipboard.writeText(link)
         tell(offline ? 'Coordinates copied' : 'Walk link copied')
@@ -1598,7 +1606,7 @@ function navigate() {
       return
     }
     if (k === 'e' && s.mode === 'walk' &&
-        (s.seat || ticketAction(s) || sunAction(s) || shopCoords(s.x, s.z) || world.cats.petting ||
+        (s.seat || stairDoor.action(s) || ticketAction(s) || sunAction(s) || shopCoords(s.x, s.z) || world.cats.petting ||
           world.cats.action(s, player.surface) || eggAction(s, player.surface, bag.found) || player.seatAction(friends.other))) {
       e.preventDefault()
       if (!e.repeat) interact()
@@ -1653,6 +1661,7 @@ function navigate() {
       if (slideDoor(s, dt, reduced)) dirty = true
       if (swingSunDoors(s, dt, reduced)) dirty = true
       if (swingTicketDoor(s, dt, reduced)) dirty = true
+      if (stairDoor.advance(s, dt, reduced)) dirty = true
       const swimming = s.swimming
       const fast = keys.has('shift') || keys.has('swimFast')
       if (player.step(dt, x, z, fast, footfall, ctrlHeld() || keys.has('c'))) dirty = true
@@ -1814,6 +1823,7 @@ async function start() {
               jump: s.jump,
               crouching: s.crouch > 0,
               trainCar: aboard(x, z)?.number ?? null,
+              stairwell: { inside: inStairs(x, z) && !player.onRoof, step: s.stairStep, door: s.stairSwing || 0, action: stairDoor.action(s) || null },
               ticketOffice: { inside: inTicketOffice(x, z), door: s.ticketSwing || 0, action: ticketAction(s) || null },
               seated: !!s.seat,
               canSit: !world.cats.petting && !!player.seatAction(friends.other),

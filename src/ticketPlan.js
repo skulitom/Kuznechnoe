@@ -1,5 +1,6 @@
 import { depot, planCoordinates } from './plazas.js'
 import { datum } from './stationPlan.js'
+import { swingDoor } from './swingDoor.js'
 
 // Station coordinates in metres. Positive w faces the platform.
 export const entry = { x: -3.84, w: 4.07, width: 1.18, height: 2.22 }
@@ -50,19 +51,14 @@ export function ticketCeiling(x, z) {
   return Infinity
 }
 
-// Hinge is on the right as seen from the platform. Open away from the
-// visitor. Animation and collision use the same rotated segment.
-export function ticketAngle(s) {
-  const t = s.ticketSwing || 0
-  return (((s.ticketOut ? 1 : -1) * Math.PI) / 2) * t * t * (3 - 2 * t)
-}
+const door = swingDoor(entry, coords, depot.angle, 'ticket')
+export const { rotation: ticketAngle, action: ticketAction, use: useTicketDoor, advance: swingTicketDoor } = door
 export function ticketBlocked(x, z, s) {
   const p = coords(x, z)
   if (!p) return false
   const [u, w] = p
   if (Math.abs(u) > 5.78 || Math.abs(w) > 5.64) return false
-  const dx = u - entry.x,
-    dz = w - entry.w
+  const dx = u - entry.x
   if (Math.abs(w) < 4.37) {
     if (Math.abs(u) > 5.04 || w < -3.54) return true
     if (w > 3.54 && Math.abs(dx) > entry.width / 2 - 0.265) return true
@@ -73,48 +69,5 @@ export function ticketBlocked(x, z, s) {
       if (Math.abs(along) < (count * chairPitch) / 2 + 0.18 && Math.abs(across) < 0.59) return true
     }
   }
-  if (Math.abs(dx) > 1.6 || Math.abs(dz) > 1.55) return false
-  const angle = ticketAngle(s),
-    c = Math.cos(angle),
-    sn = Math.sin(angle)
-  const hinge = entry.width / 2 - dx
-  const along = Math.max(0, Math.min(entry.width, hinge * c + dz * sn))
-  return Math.hypot(hinge - along * c, dz - along * sn) < 0.31
-}
-
-function inSwing(u, w, out) {
-  const dz = (w - entry.w) * (out ? 1 : -1)
-  const fromHinge = entry.x + entry.width / 2 - u
-  return (
-    dz > -0.36 && fromHinge > -0.36 && Math.hypot(Math.max(0, fromHinge), Math.max(0, dz)) < entry.width + 0.36
-  )
-}
-export function ticketAction(s) {
-  if (s.mode !== 'walk' || s.seat) return
-  const p = coords(s.x, s.z)
-  if (!p) return
-  const [u, w] = p
-  if (Math.abs(u - entry.x) > 1.27 || Math.abs(w - entry.w) > 3.24) return
-  if (Math.cos(s.yaw + depot.angle) * (w > entry.w ? 1 : -1) < 0.24) return
-  if (Math.abs(u - entry.x) > 0.78 && Math.abs(w - entry.w) < 1) return
-  if (!s.ticketOpen) return 'open'
-  if (!inSwing(u, w, s.ticketOut)) return 'close'
-}
-export function useTicketDoor(s) {
-  const action = ticketAction(s)
-  if (!action) return false
-  s.ticketOpen = action === 'open'
-  if (s.ticketOpen && !s.ticketSwing) s.ticketOut = coords(s.x, s.z)[1] < entry.w
-  return true
-}
-export function swingTicketDoor(s, dt, reduced) {
-  const old = s.ticketSwing || 0
-  if (!s.ticketOpen && !old) return false
-  if (!s.ticketOpen) {
-    const p = coords(s.x, s.z)
-    if (p && inSwing(...p, s.ticketOut)) s.ticketOpen = true
-  }
-  const target = s.ticketOpen ? 1 : 0
-  s.ticketSwing = reduced ? target : old + Math.sign(target - old) * Math.min(dt * 2.1, Math.abs(target - old))
-  return old !== s.ticketSwing
+  return door.blocked(u, w, s)
 }

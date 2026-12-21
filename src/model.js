@@ -65,6 +65,7 @@ import { houseOfCulture, stationBuilding } from './landmarks.js'
 import { streetDetails } from './streets.js'
 import { roadSigns } from './roadSigns.js'
 import { hangLamp, roadsidePosts } from './lampPosts.js'
+import { stairwell } from './stairwell.js'
 import { residences } from './residences.js'
 import { rand } from './landscape.js'
 
@@ -1677,6 +1678,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   })
   finishBrickwork(redWalls, scene, surface, assets)
   const concrete = assets.concrete_wall_004
+  const updateStairs = stairwell(scene, surface)
   const updateOffice = stationBuilding({ frame, scene, H, assets, rod, cable, apron: new Batch(), season, plants,surface })
   const plaza = apron.finish(scene, concrete, flat)
   plaza.material.onBeforeCompile = (s) => {
@@ -1763,6 +1765,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     updateMarket,
     updateSunShop,
     updateOffice,
+    updateStairs,
     rocks,
     pondRocks,
     roof,

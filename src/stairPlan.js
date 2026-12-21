@@ -1,0 +1,79 @@
+import { swingDoor } from './swingDoor.js'
+
+// Last projecting bay at 4 Novostroyek, centred on outline vertex 34.
+// u runs right, w out into the yard. The first flight is on the right.
+export const stairBay = { x: 1210.7, z: 87.5, angle: Math.atan2(9, -3.6), sill: 26.981 }
+export const stairEntry = { x: 0.72, w: 0.074, width: 1.06, height: 2.16 }
+export const front = 2.02,
+  rear = 4.58,
+  back = 6.72,
+  halfWidth = 1.52
+export const pitch = 2.895,
+  run = (rear - front) / 8,
+  rise = pitch / 16
+export const flights = 9,
+  lastStep = flights * 8
+const c = Math.cos(stairBay.angle),
+  sn = Math.sin(stairBay.angle)
+
+export function stairPoint(u, w) {
+  return [stairBay.x + u * c - w * sn, stairBay.z + u * sn + w * c]
+}
+export function stairLocal(x, z) {
+  const dx = x - stairBay.x,
+    dz = z - stairBay.z
+  if (Math.abs(dx) < 8 && Math.abs(dz) < 6) return [dx * c + dz * sn, dz * c - dx * sn]
+}
+export function inStairs(x, z) {
+  const p = stairLocal(x, z)
+  return !!p && Math.abs(p[0]) < halfWidth && p[1] <= 0 && p[1] > -back
+}
+export const stairDoor = swingDoor(stairEntry, stairLocal, stairBay.angle, 'stair', (s) => !s.stairStep)
+
+// Both ends of each flight meet a level landing. Of the vertically stacked
+// treads at this point, stay on the one nearest the last supported step.
+export function stairStep(x, z, previous = 0) {
+  if (!inStairs(x, z)) return 0
+  const [u, w] = stairLocal(x, z)
+  const i = Math.max(0, Math.min(8, Math.ceil((-w - front) / run)))
+  const offset = i === 0 || u > 0 ? i : 16 - i
+  const storey = Math.max(
+    0,
+    Math.min(Math.floor((lastStep - offset) / 16), Math.round((previous - offset) / 16)),
+  )
+  return storey * 16 + offset
+}
+export function stairFromHeight(x, z, y = stairBay.sill) {
+  return stairStep(x, z, (y - stairBay.sill) / rise)
+}
+export function stairFloor(x, z, previous) {
+  const p = stairLocal(x, z)
+  if (!p) return
+  const [u, w] = p
+  if (w <= 0 && inStairs(x, z)) return stairBay.sill + stairStep(x, z, previous) * rise
+  if (w > 0 && Math.abs(u) <= 1.78 && w <= 1.94) return stairBay.sill - (w > 1.63 ? 0.11 : 0)
+}
+export function stairCeiling(x, z, step) {
+  const p = stairLocal(x, z)
+  if (!p) return Infinity
+  const [u, w] = p
+  if (!step && Math.abs(u - stairEntry.x) < 0.81 && Math.abs(w) < 0.36)
+    return stairBay.sill + stairEntry.height
+  if (w > 0 && w < 1.68 && Math.abs(u) < 1.89) return stairBay.sill + 2.45
+  if (!inStairs(x, z)) return Infinity
+  return stairBay.sill + Math.min(15.28, stairStep(x, z, step) * rise + pitch - 0.37)
+}
+export function stairBlocked(x, z, s, step = s.stairStep || 0) {
+  const p = stairLocal(x, z)
+  if (!p) return false
+  const [u, w] = p
+  if (w > 1.6 || w < -back || Math.abs(u) > 1.8) return false
+  if (!step && stairDoor.blocked(u, w, s)) return true
+  if (w > 0.42) return false
+  if (w > -0.45 && (step || Math.abs(u - stairEntry.x) > stairEntry.width / 2 - 0.26)) return true
+  if (w >= 0) return false
+  if (Math.abs(u) > halfWidth - 0.32 || w < -back + 0.42) return true
+  if (w > -front + 0.25 || w < -rear - 0.25) return false
+  // Guard the well, the ground-floor cupboard and the last landing.
+  return Math.abs(u) < 0.35 || (u < 0 && (step < 4 || step > lastStep - 4))
+}

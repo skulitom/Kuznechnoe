@@ -6,6 +6,8 @@ export function panelBlocks({
   id,
   L,
   doors,
+  openBay,
+  terrace,
   eaves,
   local,
   box,
@@ -248,10 +250,11 @@ export function panelBlocks({
   }
   function stair() {
     const u = doors[0].u
-    const start = entry(u, nov ? 20 : 21, { roof: false, threshold: 0.232 })
-    box(u, start, 0.756, 2.83, 0.18, 1.69, 0x938e89)
-    box(u, start + 0.14, 0.753, 2.98, 0.11, 1.77, nov ? 0x868886 : teal)
-    if (nov) {
+    if (openBay) terrace(u, 0, 3.47, 4.16)
+    const start = openBay ? 0 : entry(u, nov ? 20 : 21, { roof: false, threshold: 0.232 })
+    if (!openBay) box(u, start, 0.756, 2.83, 0.18, 1.69, 0x938e89)
+    if (!openBay) box(u, start + 0.14, 0.753, 2.98, 0.11, 1.77, nov ? 0x868886 : teal)
+    if (nov && !openBay) {
       // Return the maroon ceramic bands around the recessed stair.
       for (const side of [-1, 1]) {
         const x = u + 1.406 * side
@@ -309,6 +312,11 @@ export function panelBlocks({
             3,
           )
         }
+      }
+      if (openBay) {
+        for (const [a, b] of [[0, u - 1.47], [u + 1.47, L]])
+          box((a + b) / 2, y, 0.042, b - a, 0.04, 0.083, 0x939596)
+        continue
       }
       const width = nov ? 2.93 : 2.58
       if (n) {

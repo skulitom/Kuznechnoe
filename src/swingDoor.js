@@ -1,0 +1,62 @@
+// A right-hinged door viewed from outside. The local w axis points out.
+// Use the animated segment for collision and keep the swing clear when closing.
+export function swingDoor(entry, coords, facing, name, active = () => true) {
+  const open = name + 'Open',
+    swing = name + 'Swing',
+    out = name + 'Out'
+  function rotation(s) {
+    const t = s[swing] || 0
+    return (((s[out] ? 1 : -1) * Math.PI) / 2) * t * t * (3 - 2 * t)
+  }
+  function blocked(u, w, s) {
+    const dx = u - entry.x,
+      dz = w - entry.w
+    if (Math.abs(dx) > 1.6 || Math.abs(dz) > 1.55) return false
+    const angle = rotation(s),
+      c = Math.cos(angle),
+      sn = Math.sin(angle)
+    const hinge = entry.width / 2 - dx
+    const along = Math.max(0, Math.min(entry.width, hinge * c + dz * sn))
+    return Math.hypot(hinge - along * c, dz - along * sn) < 0.31
+  }
+
+  function inSwing(u, w, out) {
+    const dz = (w - entry.w) * (out ? 1 : -1)
+    const fromHinge = entry.x + entry.width / 2 - u
+    return (
+      dz > -0.36 &&
+      fromHinge > -0.36 &&
+      Math.hypot(Math.max(0, fromHinge), Math.max(0, dz)) < entry.width + 0.36
+    )
+  }
+  function action(s) {
+    if (s.mode !== 'walk' || s.seat || !active(s)) return
+    const p = coords(s.x, s.z)
+    if (!p) return
+    const [u, w] = p
+    if (Math.abs(u - entry.x) > 1.27 || Math.abs(w - entry.w) > 3.24) return
+    if (Math.cos(s.yaw + facing) * (w > entry.w ? 1 : -1) < 0.24) return
+    if (Math.abs(u - entry.x) > 0.78 && Math.abs(w - entry.w) < 1) return
+    if (!s[open]) return 'open'
+    if (!inSwing(u, w, s[out])) return 'close'
+  }
+  function use(s) {
+    const choice = action(s)
+    if (!choice) return false
+    s[open] = choice === 'open'
+    if (s[open] && !s[swing]) s[out] = coords(s.x, s.z)[1] < entry.w
+    return true
+  }
+  function advance(s, dt, reduced) {
+    const old = s[swing] || 0
+    if (!s[open] && !old) return false
+    if (!s[open]) {
+      const p = coords(s.x, s.z)
+      if (p && active(s) && inSwing(...p, s[out])) s[open] = true
+    }
+    const target = s[open] ? 1 : 0
+    s[swing] = reduced ? target : old + Math.sign(target - old) * Math.min(dt * 2.1, Math.abs(target - old))
+    return old !== s[swing]
+  }
+  return { rotation, blocked, action, use, advance }
+}

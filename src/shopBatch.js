@@ -10,8 +10,8 @@ export function batch(group) {
   function box(x, y, d, w, h, l, color, angle = 0, tilt = 0, roll = 0) {
     cubes.push([x, y, -d, w, h, l, color, angle, tilt, roll])
   }
-  function cylinder(x, y, d, r, h, color) {
-    round.push([x, y, -d, r, h, r, color, 0])
+  function cylinder(x, y, d, r, h, color, tilt = 0, roll = 0) {
+    round.push([x, y, -d, r, h, r, color, 0, tilt, roll])
   }
   function produce(x, y, d, w, h, l, color, tilt = 0, roll = 0) {
     fruit.push([x, y, -d, w, h, l, color, 0, tilt, roll])
