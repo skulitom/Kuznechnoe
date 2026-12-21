@@ -6,6 +6,7 @@ import { forestRuins } from './forestRuins.js'
 import { ruinsZone, ruinsLocal, ruinsFloor, pitEdge, trackMargin, ridge, ridgeCaps, ridgePoint } from './forestPlan.js'
 
 import { hill, shelf } from './lookout.js'
+import { schoolRock } from './schoolRock.js'
 
 function cap(x, z, u, v, a, b, h) {
   const f = 1 - ((x - u) / a) ** 2 - ((z - v) / b) ** 2
@@ -36,7 +37,7 @@ export function inClearing(x, z) {
   return false
 }
 
-export function ridgeDetails(scene, H, season, assets, plants, roads, reduced) {
+export function ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast) {
   const ship = rockShip(H, rise, reduced)
   const { sin, cos } = Math
   // Keep the forest clearing independent of the garden on the hill.
@@ -142,7 +143,9 @@ export function ridgeDetails(scene, H, season, assets, plants, roads, reduced) {
     mesh.receiveShadow = mesh.castShadow = true
     scene.add(mesh)
   }
+  const schoolLevel = schoolRock(scene, H, season, assets, plants, overcast)
   function level(x, z, base) {
+    if (z < -505) return schoolLevel(x, z, base)
     if (ruinsZone(x, z)) return ruinsFloor(x, z, base)
     if (x < 1064 || x > 1154 || z < -47 || z > 180) return base
     for (const s of [hill, ridge]) {

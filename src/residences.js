@@ -5,7 +5,7 @@ import { wingId, upperOutline } from './novostroyekPlan.js'
 import { yardOpening, gableOpening } from './stairPlan.js'
 import { brickWing } from './novostroyekWing.js'
 import { schoolRow, schoolRoof } from './schoolHomes.js'
-import { schoolVents } from './stadium.js'
+import { schoolVents, schoolWing } from './stadium.js'
 import { upperHouses } from './upperHouses.js'
 import * as T from 'three'
 import { cornerHome } from './cornerHomes.js'
@@ -239,6 +239,11 @@ export function residences({
       // At the last rear corner of number 4 the second-floor loggia
       // and living room look out through the same openings from both sides.
       const rearFlat = id === wingId && x === 1220.5 && z === 100
+      if (school && x === 951 && z === -478.1) {
+        solid.face(face(0, L, bottom, floor + .025), 0x85817a)
+        schoolWing({ L, box, face, bricks, image, eaves, floor, pitch })
+        continue
+      }
       const strips = openBay ? [[0, doors[0].u - 1.47], [doors[0].u + 1.47, L]] : [[0, L]]
       for (const [l, r] of strips) {
         solid.face(face(l, r, bottom, floor + 0.025), id === house23 ? 0x894733 : 0x85817a)

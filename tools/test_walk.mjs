@@ -2232,16 +2232,61 @@ import {
   courtPost,
   post,
   school,
+  schoolPines,
+  schoolSnags,
+  sideNet,
   trackWidth,
   trackEnd,
   bend,
 } from '../src/stadiumPlan.js'
+import { schoolRockSurface } from '../src/schoolRock.js'
 
 function schoolSurface() {
   const grid = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2).slice()
   gradeStadium(grid)
   return sampler(grid)
 }
+
+test('the rock above the school has the same walking heights as the rendered granite', () => {
+  const ground = schoolSurface()
+  const { geo, level } = schoolRockSurface(ground)
+  const pos = geo.attributes.position
+  let highest = 0
+  // Sample both halves of the grid cells, including the buried skirts.
+  for (let i = 0; i < geo.index.count; i += 3 * 17) {
+    let x = 0, y = 0, z = 0
+    for (let j = 0; j < 3; j++) {
+      const k = geo.index.getX(i + j)
+      x += pos.getX(k) / 3
+      y += pos.getY(k) / 3
+      z += pos.getZ(k) / 3
+    }
+    const base = ground(x, z)
+    assert.ok(Math.abs(level(x, z, base) - Math.max(base, y)) < .001)
+    highest = Math.max(highest, y - base)
+  }
+  assert.ok(highest > 1.2)
+  const [x, z] = school.point(6, -76)
+  assert.equal(level(x, z, ground(x, z)), ground(x, z))
+})
+
+test('the school rock and pine clearing are reachable on foot past the trees', () => {
+  const ground = schoolSurface()
+  const { level } = schoolRockSurface(ground)
+  const [x, z] = school.point(6, -76)
+  const s = { x, z, yaw: -school.angle, season: 3 }
+  const player = walker(town, s, true, (x, z) => level(x, z, ground(x, z)), ground)
+  const place = places.find(p => p.id === 'school-rock')
+  for (const { walk: [x, z] } of [place, place.otherWalk]) {
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  }
+  for (const [u, v] of [...schoolPines, ...schoolSnags]) {
+    assert.ok(player.start(...school.point(u, v), 0).error)
+  }
+  player.reset()
+  for (let i = 0; i < 500; i++) player.step(1 / 60, 0, -1, true)
+  assert.ok(school.axes(s.x, s.z)[1] < -136)
+})
 
 test('the stadium and basketball court sit flat, with a continuous lap and open paths from the school', () => {
   const level = schoolSurface()
@@ -2250,6 +2295,9 @@ test('the stadium and basketball court sit flat, with a continuous lap and open 
     assert.deepEqual(player.start(x, z, 0), { x, z })
   }
   const extent = trackWidth - bend
+  for (const [a, b] of sideNet.runs)
+    assert.ok(player.start(...field.point(sideNet.u, (a + b) / 2), 0).error)
+  open(field.point(sideNet.u, 0))
   for (const side of [-1, 1]) {
     for (let v = bend - trackEnd; v <= trackEnd - bend; v += 0.5) {
       for (const u of [0, 12, 28, trackWidth - 2, trackWidth]) {

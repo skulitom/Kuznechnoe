@@ -6,6 +6,7 @@ import {
   post,
   goalLine,
   seats,
+  sideNet,
   courtPost,
   yardLinks,
   yardCircle,
@@ -55,6 +56,16 @@ export function stadium(parts) {
         0xea5822,
       )
     }
+  }
+  // The green side fence is visible end-on from the rocks.
+  const { u, height, runs } = sideNet
+  for (const [a, b] of runs) {
+    for (let v = a; v <= b; v += 3)
+      rod(local(u, -.07, v), local(u, height + .09, v), .059, green)
+    for (const y of [.14, height / 2, height])
+      rod(local(u, y, a), local(u, y, b), .029, green)
+    web([local(u, .14, a), local(u, .14, b), local(u, height, b), local(u, height, a)],
+      (b - a) * 9, 31, 0x376356)
   }
   const netTexture = surface(64, 64, (c) => {
     c.fillStyle = 'white'
@@ -180,4 +191,35 @@ export function schoolVents(frame, y) {
       box(x, 1.04, z, 2.69, 0.14, 2.26, 0xc7c8c4)
     }
   }
+}
+
+// The north elevation faces the granite outcrop. The two darker stair
+// towers rise above the roofline either side of the peach classroom bays.
+export function schoolWing({ L, box, face, bricks, image, eaves, floor, pitch }) {
+  const tower = 4.82, brick = 0x755043
+  const skin = (a, b, tint) =>
+    bricks.face(face(a, b, floor, eaves), tint, [0, 0, (b - a) / 5, 0, (b - a) / 5, 10, 0, 10])
+  const window = (u, y, w, h, pane) => {
+    image(pane % 8, u, y, w, h, .1)
+    box(u, y - .025, .093, w + .14, .079, .24, 0xcfc8bb)
+  }
+  skin(0, tower, brick)
+  skin(tower, L - tower, 0xffba85)
+  skin(L - tower, L, brick)
+  for (const mid of [tower / 2, L - tower / 2]) {
+    box(mid, eaves + .8, -2.46, tower, 1.66, 4.92, brick)
+    box(mid, eaves + 1.65, -2.46, tower + .23, .17, 5.15, 0x524848)
+    box(mid, eaves + 1.75, -2.46, tower + .24, .05, 5.16, 0xabaeb0)
+    for (let j = 0; j < 3; j++) {
+      window(mid - .84, 2.27 + pitch * j, .88, .96, 3 + j)
+      window(mid + .8, 1.7 + pitch * j, .86, 2.13, 5 - j)
+    }
+  }
+  for (let j = 0; j < 3; j++) {
+    for (let i = 0; i < 7; i++)
+      window(tower + (L - 2 * tower) * (i + .5) / 7, floor + pitch * j + .89, 1.74, 1.85, 2 * i + j)
+  }
+  for (const u of [tower, L - tower]) box(u, 6, .124, .136, 11.94, .15, 0x635850)
+  box(L / 2, floor + 2 * pitch, .43, L - 2 * tower, .25, 1.04, 0x483f3b)
+  box(L / 2, floor + 2 * pitch + .145, .43, L - 2 * tower, .06, 1.05, 0xb6b5b0)
 }

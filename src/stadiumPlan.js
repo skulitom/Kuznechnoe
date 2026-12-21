@@ -23,6 +23,8 @@ export const goalLine = 44,
   touchLine = 28,
   post = 3.66
 export const seats = [-25, -17, -9, 9, 17, 25]
+// Back of the spectator benches. Leave both paths and the middle aisle open.
+export const sideNet = { u: 36, height: 3.65, runs: [[-42, -3], [3, 30]] }
 export const courtPost = 11.94
 export const yardCircle = school.point(54.8, 26)
 export const yardLinks = [
@@ -51,12 +53,32 @@ export function onStadium(x, z, margin = 0) {
   return Math.abs(u) < 13 + margin && Math.abs(v) < 7.2 + margin
 }
 
+// Above the back drive, looking towards the school with the pitch on
+// the right. The granite lip, tree groups and stumps are estimates from
+// the winter views. Keep a gap between the two stands at the skyline.
+export const schoolPines = [
+  [-4.8, -96, 16, .24], [-8.1, -95, 15, .2], [-11, -100, 13, .19],
+  [15.4, -98, 17, .23], [19, -95, 15, .22], [20, -104, 16, .18],
+  [-1.7, -108, 14, .18], [-6, -112, 17, .24], [12.4, -110, 16, .21],
+  [17, -114, 14, .17], [-12.4, -124, 16, .2], [21, -123, 18, .25],
+  [26, -134, 16, .22], [24, -139, 14, .17], [26, -146, 19, .25],
+]
+export const schoolSnags = [
+  [-16, -134, 8.4, .13], [-12, -146, 10, .14], [-6, -152, 7.4, .1],
+  [3, -157, 13.3, .16], [13, -152, 10.6, .12], [20, -146, 7, .1],
+  [-2, -139, 9.7, .12], [9, -146, 10.5, .125],
+]
+
 // Keep the open school grounds clear of procedural forest. Hand-placed
 // trees in the little garden and planters still use the same terrain.
 export function schoolClearing(x, z) {
-  if (x < 785 || x > 1030 || z < -550 || z > -350) return false
+  if (x < 785 || x > 1030 || z < -640 || z > -350) return false
   if (onStadium(x, z, 6)) return true
   const [u, v] = school.axes(x, z)
+  if (v < -69 && v > -199) {
+    const edge = 33 + 3 * Math.sin(v * .24) + 2 * Math.cos(u * 1.4 + v * .43)
+    if (Math.abs(u - 6) < edge && v > -198 + .019 * (u - 6) ** 2) return true
+  }
   return u > -24 && u < 116 && v < 45 && v > (u < 18 ? -69 : -20)
 }
 
@@ -81,6 +103,7 @@ export function gradeStadium(grid) {
 }
 export function stadiumObstacles() {
   const shapes = []
+  for (const [u, v, , r] of [...schoolPines, ...schoolSnags]) barrier(school, u, v, r * 2, r * 2)
   function barrier(site, u, v, w, d, h) {
     const p = site.point
     shapes.push({
@@ -102,6 +125,7 @@ export function stadiumObstacles() {
     barrier(field, 1.2 + end * 5.2, 55.075, 0.12, 5.07)
   }
   barrier(field, 1.2, 55.05, 0.76, 3.4)
+  for (const [a, b] of sideNet.runs) barrier(field, sideNet.u, (a + b) / 2, .1, b - a, sideNet.height)
   for (const v of seats) barrier(field, 34.55, v, 0.63, 3.8, 0.49)
   return shapes
 }

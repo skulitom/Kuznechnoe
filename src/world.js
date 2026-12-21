@@ -140,7 +140,7 @@ export async function createWorld(canvas, townData, progress) {
   const works = approaches(data, H),
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced)
+  const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast)
   const { railway, walks, lamps, trail, thread, wind, beachNet, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updatePower, updateStairs, stairHeight, rocks, pondRocks, roof } = town(
     scene,
     data,

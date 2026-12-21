@@ -2,6 +2,7 @@ import { bendView, climbView } from './forestPondPlan.js'
 import { turnout } from './ridgeClearings.js'
 import { gardenStart } from './stationGardens.js'
 import { glade, ledge, turnToRock } from './eastRidge.js'
+import { school } from './stadiumPlan.js'
 import {
   Goal,
   Church,
@@ -1129,7 +1130,7 @@ export const places = [
   },
   {
     id: 'stadium',
-    nearby: 'pionerskaya',
+    nearby: 'school-rock',
     shortRu: 'Стадион',
     name: 'School stadium',
     ru: 'Школьный стадион',
@@ -1154,6 +1155,35 @@ export const places = [
     aboutRu:
       'На опушке за школой беговая дорожка огибает футбольное поле. За южными воротами стоят турники. От скамеек у бровки тропа ведёт к баскетбольной площадке и школьному двору.',
     about: 'A running track circles the football pitch at the edge of the woods. Look for the bars behind the south goal, then follow the path past the benches to the basketball court and schoolyard.',
+  },
+  {
+    id: 'school-rock',
+    nearby: 'pionerskaya',
+    shortRu: 'Скала у школы',
+    name: 'Rock above the school',
+    ru: 'Скала около школы',
+    label: 'School rock',
+    icon: Mountain,
+    pose: [...school.point(8, -117), 2.76, .53, 78, 1.9],
+    walk: school.point(8, -117),
+    heading: 202.33,
+    tilt: .05236,
+    walkFov: 44,
+    otherWalk: {
+      ru: 'Сосновая поляна',
+      en: 'Pine clearing',
+      walk: school.point(4, -128),
+      heading: 32.33,
+      tilt: .01745,
+      walkFov: 56,
+    },
+    high: 2,
+    photos: ['school-rock', 'school-ledges', 'school-clearing', 'school-pines'],
+    render: true,
+    aboutRu:
+      'С края скалы за берёзами видна школа, а справа от неё — стадион. Обернитесь и пройдите между гранитными уступами на поляну с пнями и молодыми соснами. Рельеф и расположение деревьев воссозданы приблизительно по зимним снимкам.',
+    about:
+      'Look past the birches to the school and the pitch on its right. Turn around and walk between the granite ledges to a clearing dotted with stumps and young pines. The rocks and tree positions are estimates based on winter photos.',
   },
 ]
 export const photos = {
