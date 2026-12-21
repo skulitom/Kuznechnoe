@@ -53,10 +53,13 @@ export function crossingSnow(batch, scene, assets, season, deck) {
         float centre=abs(p.x+.038*sin(p.y*2.2));
         float worn=1.-smoothstep(.31,.637,centre+.33*(drift-.42));
         vec2 stepUV=vec2(p.x+.123*(mod(floor(p.y/.613),2.)*2.-1.),mod(p.y,.613)-.311);
-        float mark=1.-smoothstep(.43,1.27,length(stepUV*vec2(13.,6.))+grain*.88);
-        float grit=1.-smoothstep(.16,.56,chips*.47+dirt*.53);
-        snow*=1.-worn*(.1+.43*grit+.146*mark);
-        if(centre>.688+.16*drift)discard;
+        stepUV.x+=.043*sin(3.71*p.y)+.018*cos(17.56*p.y);
+        float mark=1.-smoothstep(.41,1.31,length(stepUV*vec2(12.,5.7))+.35*chips);
+        float grit=1.-smoothstep(.12,.55,chips*.53+dirt*.47);
+        float scuff=smoothstep(.55,.8,dirt*.64+banks*.36);
+        snow*=1.-worn*(.081+.56*grit+.167*mark+.14*scuff);
+        snow=mix(snow,vec3(.182,.153,.135),worn*grit*scuff*.6);
+        if(centre>.68+.074*banks+.024*chips)discard;
       `
           : `
         float rail=1.-smoothstep(.018,.264,abs(abs(p.x)-.76));
@@ -69,6 +72,10 @@ export function crossingSnow(batch, scene, assets, season, deck) {
         // Cold blue-grey compressed snow and scuffed grit at the ramp.
         float scuff=smoothstep(.43,.87,rut+.23*(chips-.44));
         snow=mix(snow,vec3(.52,.58,.66)*(.94+.24*chips-.47*scuff),prints*.81);
+        // Patches of the concrete sleeper ends show through the
+        // thinner snow on the main line, outside the two railheads.
+        float exposed=smoothstep(.86,1.22,abs(p.x))*(1.-smoothstep(1.29,1.44,abs(p.x)));
+        if(town.x<275. && exposed*(.6+.4*dirt)>.57)discard;
         if(slope*crust>.76-.23*prints)discard;
       `
       }

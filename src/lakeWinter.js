@@ -116,6 +116,19 @@ export const winterSand = `
 `
 
 export const winterIce = `
+  if(season.z>.5 && p.x>248. && p.x<284. && p.y> -147. && p.y< -89.) {
+    // Scattered straw, windblown powder and the soft shadow of the
+    // bridge on the frozen inlet. Blend out before the open lake.
+    vec2 deck=p-vec2(273.8,-104.15);
+    float shade=abs(dot(deck,vec2(.205,.979)));
+    float drift=noise(p*vec2(1.48,.57)+a*.86);
+    float crust=noise(p*7.52);
+    float stems=noise(vec2(1.8*p.x+4.4*p.y,32.*p.x-13.*p.y)+drift*5.);
+    float bits=smoothstep(.87,.99,stems+.14*(crust-.5));
+    float cover=1.-smoothstep(.53,1.69+.27*drift,shade);
+    vec3 snow=vec3(.62,.675,.727)*(.812+.19*drift+.12*crust-.35*cover-.47*bits);
+    c=mix(c,snow,smoothstep(-147.,-122.,p.y));
+  }
   if(season.z>.5 && okunovka) {
     float bands=noise(p*vec2(.064,.38)+a*1.3);
     float flecks=noise(p*6.8);

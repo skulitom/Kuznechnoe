@@ -64,6 +64,23 @@ function ease(t) {
   t = Math.min(1, Math.max(0, t))
   return t * t * (3 - 2 * t)
 }
+// Fraction of each stem left above the winter marsh. Around the deck
+// the ice is almost bare, then broken clumps merge into taller reeds.
+// Sample once at the root so both edges of a blade fold together.
+export function winterReedHeight(x, z) {
+  if (x < 248 || x > 284 || z < -138 || z > -88) return 0.21 + 0.54 * ease((-z - 110.4) / 4.6)
+  const { side, along } = marshDeck(x, z)
+  const patch =
+    0.41 * Math.sin(1.92 * x + 1.45 * z) +
+    0.28 * Math.cos(3.78 * z - 1.23 * x) +
+    0.17 * Math.sin(7.84 * x - 5.35 * z) +
+    0.14 * Math.cos(12.2 * x + 6.71 * z)
+  // The eastern bank has a longer tongue of open snow.
+  const distance = side + 3.3 * patch - 7 * ease((6.1 - along) / 4.8)
+  const tufts = ease((side - 2.3) / 5.1) * ease((patch + 0.02) / 0.6)
+  const stem = 0.036 + 0.33 * tufts
+  return stem + (0.75 - stem) * ease((distance - 14) / 8.5)
+}
 // Keep the same four margins in the terrain material and plant sampler.
 const west = [262.1, 0.5, 98.3]
 const east = [278.64, 0.098, 112]
@@ -83,6 +100,22 @@ export function reedOpening(x, z) {
   return z < -152 && x > 260 + 0.5 * (z + 98.3) && x < 272 + 0.04 * (z + 165)
 }
 export const meadowShader = `
+  if (season.z>.5 && close>0. && rockP.x>209. && rockP.x<274. && rockP.z> -138. && rockP.z< -68.) {
+    // Thin snow over needle litter on the wooded cut west of the line.
+    vec2 p=rockP.xz;
+    float wood=1.-smoothstep(0.,11.,p.x-243.-.46*(p.y+101.));
+    float edge=1.-smoothstep(16.,31.,abs(p.y+100.));
+    float gravel=texture2D(fragments,p*.34).r;
+    float hummock=texture2D(floorMap,p*.107).g;
+    float needles=texture2D(floorMap,p*.58).g;
+    float gaps=noise(p*1.46)*.47+noise(p*4.7)*.34+noise(p*12.)*.19;
+    float shore=1.-smoothstep(.6,4.1,abs(p.x-266.8)+2.3*(gaps-.5));
+    float trail=1.-smoothstep(.97,2.32,abs(p.y+102.5+.21*(p.x-266.)));
+    float shelter=wood+shore*(1.-trail);
+    float cover=smoothstep(.56,.69,.24*gravel+.24*hummock+.2*needles+.68*gaps+.09*shelter);
+    float bare=wood*(.19+.79*cover)+shore*.92*cover*(1.-trail);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.106,.087,.06)*(.28+2.3*needles),close*edge*bare);
+  }
   if (rockP.x>266. && rockP.x<280. && rockP.z> -108. && rockP.z< -100.) {
     vec2 relative=rockP.xz-vec2(278.8,-105.2);
     vec2 deck=mat2(-.97865,-.20552,.20552,-.97865)*relative;

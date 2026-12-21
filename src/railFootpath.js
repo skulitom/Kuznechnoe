@@ -16,6 +16,7 @@ export const wirePosts = [
   [289.96, -102.4],
   [300, -56],
 ]
+const mainLine = 257711253
 const highSiding = 149430572
 const bankWeight = (z) => clamp((44 - Math.abs(z + 114)) / 18)
 function makeBed(path, ref, H) {
@@ -79,11 +80,19 @@ function makeBed(path, ref, H) {
   // Blend the inferred profile into the terrain beyond the crossing.
   if (ref === highSiding)
     for (const p of joints) p.y = lerp(p.y, Math.max(p.y, 14.71 + 0.006 * (p.z + 115)), bankWeight(p.z))
+  // The main line crosses higher than the sampled marsh floor in
+  // both views along the deck. Keep its mapped curve and feather the
+  // estimated lift back to zero at both joins to the outer railway.
+  if (ref === mainLine)
+    for (const p of joints) {
+      const t = Math.min((p.z + 161) / 56, (-72 - p.z) / 33)
+      p.y += 0.8 * t * t * (3 - 2 * t)
+    }
   const segments = joints.slice(1).map((p, i) => {
     const a = joints[i],
       dx = p.x - a.x,
       dz = p.z - a.z
-    return { a, b: p, dx, dz, d2: dx * dx + dz * dz, upper: ref === highSiding }
+    return { a, b: p, dx, dz, d2: dx * dx + dz * dz, raised: ref !== 129707329 }
   })
   // Precompute sections for both the ballast mesh and the walker's
   // contact surface. A 4 m terrain cell spans most of the steep bank.
@@ -128,8 +137,8 @@ export function footRails(data, H) {
     .filter((t) => sidingIds.includes(t[3]))
     .map(([path, , , ref]) => makeBed(path, ref, H))
   const rows = new Map()
-  // Query the same diagonal as Batch.face. Only the raised shoulder
-  // needs a triangle test beyond the ordinary sleeper contact strip.
+  // Query the same diagonal as Batch.face for the raised shoulders
+  // beyond the ordinary sleeper contact strip.
   const bankRows = new Map()
   function triangle(a, b, c) {
     const u = b[0] - a[0],
@@ -151,7 +160,7 @@ export function footRails(data, H) {
     }
   }
   for (const bed of beds)
-    if (bed.ref === highSiding)
+    if (bed.ref !== 129707329)
       for (const { a, b } of bed.segments)
         for (let j = 1; j < bed.widths.length; j++) {
           triangle(a.section[j - 1], b.section[j - 1], b.section[j])
@@ -168,7 +177,7 @@ export function footRails(data, H) {
     if (x < 218 || x > 310 || z < -161 || z > -72) return y
     let best = 2.65,
       level = y
-    for (const { a, b, dx, dz, d2, upper } of rows.get(Math.floor(z)) || []) {
+    for (const { a, b, dx, dz, d2, raised } of rows.get(Math.floor(z)) || []) {
       const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / d2)
       const d = Math.hypot(x - lerp(a.x, b.x, t), z - lerp(a.z, b.z, t))
       if (d >= best) continue
@@ -176,10 +185,10 @@ export function footRails(data, H) {
       const rail = 0.1 * clamp(1 - Math.abs(d - 0.76) / 0.27)
       // Use the actual face of the raised bed beyond the sleeper ends.
       // A wide ground blend here would let the walker hover over the cut.
-      const contact = upper ? clamp((1.42 - d) / 0.28) : clamp((2.65 - d) / 1.38)
+      const contact = raised ? clamp((1.42 - d) / 0.28) : clamp((2.65 - d) / 1.38)
       level = lerp(y, lerp(a.y, b.y, t) + 0.048 + rail, contact)
     }
-    if (x > 285) for (const height of bankRows.get(Math.floor(z)) || []) level = Math.max(level, height(x, z))
+    for (const height of bankRows.get(Math.floor(z)) || []) level = Math.max(level, height(x, z))
     return Math.max(level, y)
   }
   return { beds, floor }
@@ -213,7 +222,7 @@ export function sidingDetails({
   }
   for (const { segments, ref, widths, at } of beds) {
     const west = ref === 129707329,
-      main = ref === 257711253
+      main = ref === mainLine
     const side = (p, w, dy = 0) => [p.x + w * p.nx, p.y + dy, p.z + w * p.nz]
     const snowLine = (p, i) => {
       const [x, y, z] = p.section[i]
@@ -405,6 +414,12 @@ export function sidingDetails({
       rock+=vec3(.21,.19,.17)*smoothstep(1.05,1.31,grey);
       float lip=1.-smoothstep(0.,.45,abs(side-1.37));
       float highBank=smoothstep(288.8,290.2,town.x-.1*(town.y+111.));
+      // Fine sand fills the spaces between stones on the diagonal
+      // climb. Leave a broken edge where the sleepers project.
+      float sandLine=min(turn, worn*1.44+.52)+.39*(grey-.81)+.93*(vein-.29);
+      float rampDust=(1.-smoothstep(.49,1.56,sandLine))*smoothstep(1.31,1.87,side);
+      vec3 fines=vec3(.81,.702,.543)*(.42+.48*dust+.29*patchTone+.17*fleck);
+      rock=mix(rock,fines,rampDust*(.82+.14*smoothstep(.1,.5,grit)));
       rock*=1.-lip*highBank*.47;
       float gritEdge=1.-smoothstep(.42,1.35,trackside+.48*(vein-.29));
       rock+=vec3(.204,.15,.123)*gritEdge*fleck;

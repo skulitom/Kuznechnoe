@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { bankClumps } from './marshAlders.js'
 import { landingAlders } from './landingAlders.js'
-import { marshBed, marshDeck, marshDepth, marshLevel, meadowMargin } from './railMarsh.js'
+import { marshBed, marshDeck, marshDepth, marshLevel, meadowMargin, winterReedHeight } from './railMarsh.js'
 
 // The pool has a fringe of sedges, stands of upright stems in shallow
 // water, and a few taller reeds with russet heads. Leave irregular
@@ -14,13 +14,14 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
     index = [],
     bend = []
   const ink = new T.Color()
-  function vertex(x, y, z, light, flex) {
+  function vertex(x, y, z, light, flex, drop = 0) {
     position.push(x, y, z)
     colour.push(ink.r * light, ink.g * light, ink.b * light)
-    bend.push(flex)
+    bend.push(flex, drop + 0.071)
   }
   function blade(x, y, z, h, r, spread, angle) {
-    const i = bend.length
+    const i = bend.length / 2
+    const drop = h * (1 - winterReedHeight(x, z))
     const c = Math.cos(angle),
       s = Math.sin(angle),
       tip = h * spread
@@ -29,9 +30,9 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
     const X = x + 0.33 * tip * c,
       Z = z + 0.33 * tip * s,
       Y = y + h * 0.72
-    vertex(X - r * s * 0.61, Y, Z + r * c * 0.61, 0.88, 0.32 * h)
-    vertex(X + r * s * 0.61, Y, Z - r * c * 0.61, 0.71, 0.32 * h)
-    vertex(x + tip * c, y + h * (1 - 0.36 * spread), z + tip * s, 1.36, h)
+    vertex(X - r * s * 0.61, Y, Z + r * c * 0.61, 0.88, 0.32 * h, 0.72 * drop)
+    vertex(X + r * s * 0.61, Y, Z - r * c * 0.61, 0.71, 0.32 * h, 0.72 * drop)
+    vertex(x + tip * c, y + h * (1 - 0.36 * spread), z + tip * s, 1.36, h, drop * (1 - 0.36 * spread))
     index.push(i, i + 1, i + 2, i + 2, i + 1, i + 3, i + 2, i + 3, i + 4)
   }
   function reed(x, y, z, h) {
@@ -39,9 +40,10 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
     const angle = random() * 6.28,
       c = Math.cos(angle),
       s = Math.sin(angle)
+    const drop = h * (1 - winterReedHeight(x, z))
     const head = random() < (z < -107 ? 0.042 : 0.18)
     for (let j = 0; j < 2; j++) {
-      const i = bend.length
+      const i = bend.length / 2
       for (const [t, r] of [
         [0, 0.009],
         [0.86, 0.006],
@@ -58,8 +60,9 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
             z + t * 0.071 * s + (j ? 0 : sign * r),
             0.27 + t * 0.79,
             t * h,
+            t * drop,
           )
-        const a = bend.length - 4
+        const a = bend.length / 2 - 4
         if (a >= i) index.push(a, a + 1, a + 2, a + 2, a + 1, a + 3)
       }
     }
@@ -105,7 +108,8 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
         x,
         y - 0.11,
         z,
-        0.74 + random() * 1.24,
+        // Keep the first handrail visible above the willow on the lake side.
+        (0.74 + random() * 1.24) * (along < 1.7 && side > 0 && side < 3.3 ? 0.42 : 1),
         random() < 0.7 ? 5 : 7,
         random(),
         random(),
@@ -238,7 +242,7 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
     const geometry = new T.BufferGeometry()
     geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3))
     geometry.setAttribute('color', new T.Float32BufferAttribute(colour, 3))
-    geometry.setAttribute('bend', new T.Float32BufferAttribute(bend, 1))
+    geometry.setAttribute('bend', new T.Float32BufferAttribute(bend, 2))
     geometry.setIndex(index)
     position.length = colour.length = bend.length = index.length = 0
     return geometry
@@ -284,20 +288,20 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
     shader.uniforms.breeze = clock
     shader.uniforms.weather = season
     shader.vertexShader =
-      'uniform float breeze; uniform vec3 weather; attribute float bend;\n' +
+      'uniform float breeze; uniform vec3 weather; attribute vec2 bend;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       float gust=sin(position.x*1.51+position.z*.63+1.76*breeze);
-      transformed.xz+=vec2(.031,.016)*gust*bend*(1.-.84*weather.z);
-      // Snow flattens fine sedges. Tall reed stems stay upright.
-      float stand=smoothstep(6.4,11.,-position.z-104.)*.85;
-      transformed.y-=weather.z*(bend*mix(.91,.29,stand)+.064*(1.-stand));
+      transformed.xz+=vec2(.031,.016)*gust*bend.x*(1.-.84*weather.z);
+      // Wind flexes the tips more than the middle. Snow compresses
+      // each vertex by its actual height above the root.
+      transformed.y-=weather.z*bend.y;
       float light=dot(vColor.rgb,vec3(.27,.65,.08));
       vec3 straw=vec3(1.52,1.01,.437)*light;
       vColor.rgb=mix(vColor.rgb,straw,min(1.,weather.y*.806+weather.z));
-      vColor.rgb+=weather.z*smoothstep(.61,1.28,bend)*vec3(.065,.071,.08);
+      vColor.rgb+=weather.z*smoothstep(.61,1.28,bend.x)*vec3(.065,.071,.08);
       `,
       )
   }

@@ -1426,6 +1426,32 @@ test('the foot crossing has two distinct spur beds and a continuous walk onto th
   }
 })
 
+test('the main rail meets the two deck sightlines and its shoulders support the walker', () => {
+  const { beds, level } = approaches(town, H)
+  const { segments } = beds.find(b => b.ref === 257711253)
+  const rad = Math.PI / 180
+  // Fraction down the photograph at the near rail. The summer
+  // approach is oblique, the winter view looks along the deck.
+  for (const [x, z, heading, pitch, fov, crossingZ, top, bottom] of [
+    [279.98, -106.93, 239.7, 23.5, 63.2, -98.34, 0.15, 0.21],
+    [275.88, -104.51, 258, 13, 58, -100.81, 0.38, 0.41],
+  ]) {
+    const { a } = segments.find(({a, b}) => a.z <= crossingZ && b.z > crossingZ)
+    const dx = a.x + 0.76 * a.nx - x, dz = a.z + 0.76 * a.nz - z
+    const depth = dx * Math.sin(heading * rad) - dz * Math.cos(heading * rad)
+    const drop = level(x,z) + 1.77 - a.y - 0.21
+    const row = 0.5 + 0.5 * Math.tan(Math.atan2(drop,depth) - pitch*rad) / Math.tan(fov*rad/2)
+    assert.ok(row > top && row < bottom, 'rail projects at ' + row)
+  }
+  for (const {a,b} of segments) {
+    if (a.z < -110 || a.z > -94) continue
+    for (const i of [3,8]) {
+      const [x,y,z] = a.section[i].map((v,k) => (v+b.section[i+1][k])/2)
+      assert.ok(Math.abs(level(x,z)-y) < 0.018, 'walker and ballast disagree at ' + [x,z])
+    }
+  }
+})
+
 test('the bank follows both rendered triangles across the slope between the sidings', () => {
   const { beds, level } = approaches(town, H)
   const bank = beds.find((b) => b.ref === 149430572)
@@ -4025,10 +4051,19 @@ import * as THREE from 'three'
 import { channels } from '../src/streams.js'
 import { graniteField } from '../src/granite.js'
 import {
-  marshDepth, marshLevel, marshRing, marshDeck, marshBed, meadowMargin, reedOpening,
+  marshDepth, marshLevel, marshRing, marshDeck, marshBed, meadowMargin, reedOpening, winterReedHeight,
   joinMarsh, fitRailLake, marshTreeHeight, onSandHeaps,
 } from '../src/railMarsh.js'
 import { bankClumps } from '../src/marshAlders.js'
+
+test('winter snow covers the near rushes and breaks up the reed bed towards the lake', () => {
+  const sample = (z) => Array.from({length: 100}, (_, i) => winterReedHeight(268 + i / 10, z))
+  for (const z of [-102, -105, -106]) assert.ok(sample(z).every(h => h < 0.09))
+  const middle = sample(-114)
+  assert.ok(middle.filter(h => h < 0.1).length > 40)
+  assert.ok(middle.filter(h => h > 0.25).length > 10)
+  assert.ok(sample(-134).every(h => h > 0.35 && h <= 0.76))
+})
 
 test('the reed bed opens toward the lake between the railways and leaves the crossing clear', () => {
   const { beds, level } = approaches(town,H)

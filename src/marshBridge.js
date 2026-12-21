@@ -107,7 +107,7 @@ export function marshBridge(path, { frame, rod, Batch, scene, assets, season }) 
       [end - 0.038, high - 0.137],
       [path.length + 0.19, steps.at(-1).y - 0.158],
     ]
-    const paint = 0xe5eae2
+    const paint = 0xb4bbb1
     for (let i = 0; i < nodes.length; i++) {
       const [u, y] = nodes[i],
         edge = i === 0 || i === nodes.length - 1

@@ -62,7 +62,7 @@ export function marshAlders({ frame, H, level, rod, cable, plants }) {
         const t = i / 6,
           r = 0.23 + reach * t
         const q = local(Math.sin(a) * r + 0.25 * rand(), height * t, Math.cos(a) * r + 0.24 * rand())
-        rod(p, q, (0.012 + 0.042 * (1 - t)) * Math.min(1, h / 4.6), bark)
+        rod(p, q, (0.01 + 0.034 * (1 - t)) * Math.min(1, h / 4.6), bark)
         p = q
         if (i < 2) continue
         const angle = a + (rand() - 0.5) * 4.86
@@ -78,6 +78,16 @@ export function marshAlders({ frame, H, level, rod, cable, plants }) {
           tip.z += rand() * 0.55 - 0.275
           tip.y += 0.18 + rand() * 0.28
           cable(k === 2 ? p.clone().lerp(end, 0.35) : end, tip, bark)
+          // Fine lateral shoots form the silhouette against the winter sky.
+          // Vary the tips without changing the seeded summer canopy.
+          if (i < 6 && k !== 1) {
+            const theta = angle + (k ? -1.2 : 1.2) + t
+            const fork = tip.clone()
+            fork.x += 0.22 * Math.cos(theta)
+            fork.z += 0.22 * Math.sin(theta)
+            fork.y += 0.09 + 0.07 * Math.cos(2 * a)
+            cable(end.clone().lerp(tip, 0.46), fork, bark)
+          }
         }
         if (i % 2 === 0) {
           const crown = (1.05 + rand() * 0.97) * Math.min(1, height / 3.1)
