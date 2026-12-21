@@ -1,8 +1,11 @@
+import { meadowDistance, outlineDistance, pathDistance, trailX } from './ridgeClearings.js'
 import { pastPond } from './forestPondPlan.js'
 import { pastFountain } from './fountainPlan.js'
 import { churchOpening, churchGrade } from './churchPlan.js'
+export { pineTrail, trailX } from './ridgeClearings.js'
+
 // The dated extract still calls the elongated clearing south of Novostroyek
-// water (way 675332246). Retain its footprint for the dry fill and map.
+// water (way 675332246). Retain its footprint for the dry fill.
 // Two small neighbouring water polygons are independent of the old basin.
 export function eastMap(data) {
   const lake = data.lakes.find(([, p]) =>
@@ -63,8 +66,10 @@ export function basinDistance(p, x, z) {
 // The line of the woods runs from (1739.5,226.3) to (1866.4,388.7)
 // on the NE side. Approximate the other edges at the foot of the slopes.
 export const pineBasin = [
-  [1693, 280],
-  [1726, 269],
+  [1664, 285],
+  [1681, 263],
+  [1719, 255],
+  [1734, 269],
   [1768, 281],
   [1792, 300],
   [1808, 319],
@@ -79,33 +84,13 @@ export const pineBasin = [
   [1740, 381],
   [1733, 363],
   [1702, 343],
-  [1689, 323],
+  [1682, 338],
+  [1669, 319],
 ]
-// Estimated, unpaved approach. Share its centre with the atlas and the
-// vegetation clearance. The track material uses the same curve in GLSL.
-export const trailX = (z) => 1808 + (z - 255) * 0.2 - 0.46 * Math.sin(z * 0.193)
-export const pineTrail = Array.from({ length: 29 }, (_, i) => {
-  const z = 234 + 4 * i
-  return [trailX(z), z]
-})
+
 export function pineDistance(x, z) {
   if (x < 1657 || x > 1892 || z < 237 || z > 470) return -32
   return outlineDistance(pineBasin, x, z)
-}
-
-function outlineDistance(p, x, z) {
-  let near = 32 * 32,
-    inside = false
-  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-    const [a, b] = p[j],
-      [u, v] = p[i],
-      dx = u - a,
-      dz = v - b
-    if (b > z !== v > z && x < a + (dx * (z - b)) / dz) inside = !inside
-    const t = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1)))
-    near = Math.min(near, (a + dx * t - x) ** 2 + (b + dz * t - z) ** 2)
-  }
-  return Math.sqrt(near) * (inside ? 1 : -1)
 }
 
 // The height file has a flat underwater bed. Reconnect it to the bordering
@@ -211,6 +196,7 @@ export function rimGap(x, z) {
 export function ridgeOpening(data, roads, x, z) {
   if (x > 1520 && x < 1880 && z > 220 && z < 650) {
     if (pineDistance(x, z) > -5 || rimGap(x, z)) return true
+    if (meadowDistance(x, z) > -2.5 || pathDistance(x, z) < 3.7) return true
     if (z > 232 && z <= 346 && Math.abs(x - trailX(z)) < 8) return true
     if (Math.hypot((x - 1732) / 92, (z - 429) / 52) < 1) return true
     if (Math.hypot(x - 1564, z - 416) < 16 || Math.hypot(x - 1631, z - 592) < 20) return true

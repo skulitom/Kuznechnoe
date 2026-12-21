@@ -311,6 +311,10 @@ function gallery(p, i = 0) {
     many = p.photos.length > 1,
     caption = {
       school: t('Earlier school building'),
+      'granite-strip': tr('Поляна у двух прудов', 'Clearing by the two ponds'),
+      'pine-rows': tr('Сосны и тропы сверху', 'Pine rows and paths from above'),
+      'pine-fork': tr('Песчаная развилка', 'Sandy fork'),
+      'ridge-meadow': tr('Луг у скалы', 'Ridge meadow'),
       'power-overhead': tr('Подстанция сверху', 'Substation from above'),
       'power-fence': tr('Ворота подстанции', 'Substation gate'),
       'power-garage': tr('Гараж у пруда', 'Garage by the pond'),

@@ -3,6 +3,7 @@ import { inCourt } from './fountainPlan.js'
 import { byYard } from './novYards.js'
 import { snowPrints, winterSand, winterIce } from './lakeWinter.js'
 import { shoreOpening, beachClearing, shoreSurface, sandTrack } from './shoreAccess.js'
+import { meadowDistance, pathDistance, stripDistance } from './ridgeClearings.js'
 import { ridgeHeight, basinDistance, pineDistance } from './eastRidge.js'
 import { gritShader, eastSurface, parishSoil, noise } from './stoneSurface.js'
 import { bogLevel } from './volkovskoye.js'
@@ -102,12 +103,12 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
     courtWinter(s, season, assets)
     minerals(s, assets)
     s.vertexShader =
-      'attribute float wet,fillDepth; varying float bankWet,sandFill;\n' +
+      'attribute float wet; attribute vec4 fillDepth; varying float bankWet,sandFill; varying vec3 woodland;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
-      bankWet=wet; sandFill=fillDepth;
+      bankWet=wet; sandFill=fillDepth.x; woodland=fillDepth.yzw;
       rockP=position;
       rockN=normal;
     `,
@@ -131,7 +132,7 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       '\n' +
       snowPrints +
       gritShader +
-      'varying float bankWet,sandFill; uniform sampler2D fen,haul,geology,cover,grass,sand,floorMap; uniform vec3 season;\n' +
+      'varying float bankWet,sandFill; varying vec3 woodland; uniform sampler2D fen,haul,geology,cover,grass,sand,floorMap; uniform vec3 season;\n' +
       forestFloor +
       s.fragmentShader.replace(
         '#include <map_fragment>',
@@ -535,15 +536,21 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       g.setAttribute('uv', new T.BufferAttribute(uv, 2))
       const near = streams.carve(row, col, g, fine)
       const grid = g.attributes.position
-      const fill = new Float32Array(grid.count)
+      // Four local masks in the same four bytes as a single float. Interpolate
+      // on the ground mesh so the trails follow the slope without decals.
+      const fill = new Uint8Array(grid.count * 4)
+      const pack = (t) => Math.round(255 * clamp(t, 0, 1))
       if ((col === 10 || col === 11) && row >= 6 && row <= 8) {
         for (let k = 0; k < grid.count; k++) {
           const x = grid.getX(k),
             z = grid.getZ(k)
-          fill[k] = clamp((Math.max(basinDistance(infill, x, z), pineDistance(x, z)) + 4) / 9, 0, 1)
+          fill[4 * k] = pack((Math.max(basinDistance(infill, x, z), pineDistance(x, z)) + 4) / 9)
+          fill[4 * k + 1] = pack((stripDistance(x, z) + 5) / 10)
+          fill[4 * k + 2] = pack((meadowDistance(x, z) + 5) / 10)
+          fill[4 * k + 3] = pack(1 - pathDistance(x, z) / 6)
         }
       }
-      g.setAttribute('fillDepth', new T.BufferAttribute(fill, 1))
+      g.setAttribute('fillDepth', new T.BufferAttribute(fill, 4, true))
       g.setIndex(near)
       g.computeBoundingSphere()
       const m = new T.Mesh(g, mat)
@@ -912,9 +919,9 @@ export function forest(
     colour = []
   for (let i = 0; i < trees.length; i += 3) {
     const x = trees[i] / 10 - 2800,
-      z = trees[i + 1] / 10 - 2800,
-      h = (trees[i + 2] & 255) / 10
-    const broad = trees[i + 2] > 255
+      z = trees[i + 1] / 10 - 2800
+    let h = (trees[i + 2] & 255) / 10
+    let broad = trees[i + 2] > 255
     if (small && rand() < (software ? 0.88 : 0.27)) continue
     if (
       hallMeadow(x, z) ||
@@ -971,12 +978,21 @@ export function forest(
       for (let i = 0; i < 4; i++) rand()
       continue
     }
+    // Pockets of lighter birch interrupt the mature, darker pine stands.
+    // Keep the seed sequence and the skyline caps of the ridge.
+    if (x > 1290 && x < 1910 && z > 15 && z < 546) {
+      const stand = Math.sin(x * 0.067 + z * 0.021) + Math.cos(z * 0.093 - x * 0.047) + Math.sin(z * 0.17 + x * 0.1)
+      if (stand > 1.21) broad = true
+      else if (stand < -0.39) broad = false
+      h *= 0.85 - stand * 0.083 + 0.104 * Math.sin(x * 1.9 - z)
+    }
     plantTree(pos, x, treeGround(x, z), z, marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H), broad)
     colour.push((broad ? 4 : 0) + Math.floor(rand() * 4), rand(), rand(), rand())
   }
   for (const [x, z, h, k, lift = 0, crowns] of plants.trees) {
     const rooted = !crowns && k < 4 && lift <= 0.5
     if (
+      (rooted && pathDistance(x, z) < 1.85 + Math.min(1.7, h * 0.24)) ||
       (rooted && (roads.blocked(x, z, null, 0.14) || inChannel(x, z, 0.05))) ||
       (!lift && shoreOpening(x, z)) ||
       (rooted && onSandHeaps(x, z, H)) ||
@@ -1014,6 +1030,7 @@ export function forest(
   }
   for (let i = 0; i < plants.shrubs.length; i += 8) {
     const [x, y, z, h, k, a, b, d] = plants.shrubs.slice(i, i + 8)
+    if (pathDistance(x, z) < 1.86 + h * 0.3) continue
     if (onStadium(x, z, 1.5) || powerClearing(x, z, h * 0.55)) continue
     if (sandTrack(x,z)<1.32+h*.26 || (h > 1.3 && k < 8 && shoreOpening(x, z)) || onPioneerPaving(x, z, 0.55) || inCourt(x, z, 0.68) || byYard(x, z, 0.68) || beachClearing(x, z, 1.46))
       continue
@@ -1064,6 +1081,9 @@ export function forest(
         birch=mix(birch,vec3(.27,.49,.101),season.x*.62);
         birch=mix(birch,mix(vec3(.38,.070,.011),vec3(.71,.37,.038),species.z),season.y);
         tint=mix(pine,birch,leaf)*(.61+species.z*.67);
+        if(base.x>1290. && base.x<1910. && base.z>15. && base.z<546.){
+          tint*=mix(vec3(1.),vec3(.59,.72,.81),smoothstep(4.,13.,base.w));
+        }
         if(base.x>1370.&&base.x<1730.&&base.z> -813.&&base.z< -478.){
           tint*=mix(vec3(1.),vec3(.59,.65,.57),smoothstep(2.,9.,base.w));
         }

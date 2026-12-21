@@ -1,4 +1,5 @@
 import { bendView, climbView } from './forestPondPlan.js'
+import { turnout } from './ridgeClearings.js'
 import { glade, ledge, turnToRock } from './eastRidge.js'
 import {
   Goal,
@@ -666,12 +667,12 @@ export const places = [
     tilt: 0.12217,
     walkFov: 51,
     high: 3,
-    photos: ['granite-field', 'granite-detail'],
+    photos: ['granite-field', 'granite-detail', 'granite-strip'],
     render: true,
     aboutRu:
-      'На месте небольшого водоёма выросли молодые сосны и берёзки. Под ногами поблёскивает розовая гранитная крошка. Границы засыпки восстановлены приблизительно.',
+      'Между соснами и берёзами на месте засыпанного пруда осталась узкая полоса сухой травы. Под ногами поблёскивает розовая гранитная крошка. Границы засыпки восстановлены приблизительно.',
     about:
-      'Young pines and birches have taken root in the pink granite sand of a filled pond. Look down to see the angular grains. The extent of the fill is approximate.',
+      'Young pines and birches enclose a narrow strip of dry grass on the pink granite sand of a filled pond. Look down to see the angular grains. The extent of the fill is approximate.',
   },
   {
     id: 'pine-basin',
@@ -680,18 +681,26 @@ export const places = [
     name: 'Pines below the ridge',
     label: 'Pine hollow',
     icon: Sprout,
-    pose: [1776, 355, 0.43, 0.74, 196, 1],
+    pose: [1733, 303, -2.11, 0.99, 222, 2],
     walk: [1825, 346],
     heading: 220,
     tilt: 0.05236,
     walkFov: 49,
     high: 3,
-    photos: ['pine-basin', 'pine-bank'],
+    otherWalk: {
+      ru: 'У развилки',
+      en: 'At the fork',
+      walk: turnout,
+      heading: 115,
+      tilt: 0.12217,
+      walkFov: 65,
+    },
+    photos: ['pine-basin', 'pine-rows', 'pine-fork', 'pine-bank'],
     render: true,
     aboutRu:
-      'Между молодыми соснами видна розовая гранитная крошка. На юге берёзовый склон поднимается к скалам. Зимой к северному краю поляны ведут следы на снегу.',
+      'Светлые песчаные дорожки расходятся между рядами молодых сосен. Зимой к северному краю поляны ведут следы на снегу. На карте примерные маршруты отмечены пунктиром.',
     about:
-      'Pink granite grit shows between the young pines. The birch slope rises to a rocky ridge to the south. In winter, footprints mark the path into the clearing from the north.',
+      'Pale sandy paths fork between rows of young pines below the rocky ridge. In winter, footprints lead in from the north. Dashed lines on the map show the estimated routes.',
   },
   {
     id: 'church-ridge',
@@ -729,12 +738,20 @@ export const places = [
     tilt: 0.13963,
     walkFov: 56,
     high: 3,
-    photos: ['church-track'],
+    otherWalk: {
+      ru: 'На лугу',
+      en: 'In the meadow',
+      walk: [1612, 483],
+      heading: 188,
+      tilt: 0.08727,
+      walkFov: 60,
+    },
+    photos: ['church-track', 'ridge-meadow'],
     render: true,
     aboutRu:
-      'Поверните направо и пройдите 16 метров на запад. Со скалы за соснами виден купол храма. Пунктиром на карте показан примерный ход дороги.',
+      'Колея пересекает луг. От поворота пройдите 16 метров на запад. Со скалы за соснами виден купол храма. Пунктиром на карте показан примерный ход дороги.',
     about:
-      'Turn right and walk 16 metres west onto the rock to see the church dome above the trees. The dashed line on the map shows the estimated course of the track.',
+      'The ruts cross a meadow on the ridge. Walk 16 metres west from the bend to see the church dome above the trees. The dashed line on the map shows the estimated course of the track.',
   },
   {
     id: 'nov-yards',

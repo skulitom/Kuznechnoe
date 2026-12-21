@@ -132,6 +132,7 @@ import {
   ridgeTrack,
   turnToRock,
 } from '../src/eastRidge.js'
+import { meadowDistance, pathDistance, pinePaths, stripDistance } from '../src/ridgeClearings.js'
 
 const sourceTown = JSON.parse(readFileSync('public/geo/town.json', 'utf8'))
 const town = eastMap(sourceTown)
@@ -3858,6 +3859,47 @@ test('the young pine stand occupies a separate dry hollow below a walkable ridge
     assert.ok(Math.abs(surface(b, a) - surface(trailX(a + 1), a + 1)) < 0.7)
   }
   for (let a = 438; a <= 466; a++) assert.ok(ridgeOpening(town, roads, 1793 - (466 - a) * 0.116, a))
+})
+
+test('the branches meet the bank trail and stay clear and walkable through the young pines', () => {
+  const grid = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
+  eastGrade(grid, town)
+  const surface = sampler(grid)
+  const player = walker(town, {}, true, surface)
+  const roads = { blocked: () => false }
+  const end = pineTrail.at(-1)
+  assert.ok(pathDistance(...end) < 1)
+  const connected = new Set([pinePaths[0][0].join()])
+  for (const path of pinePaths) {
+    assert.ok(connected.has(path[0].join()))
+    for (let i = 1; i < path.length; i++) {
+      const [a, b] = path[i - 1], [u, v] = path[i]
+      connected.add(path[i].join())
+      const steps = Math.ceil(Math.hypot(u - a, v - b) * 2)
+      let last = surface(a, b)
+      for (let j = 0; j <= steps; j++) {
+        const x = a + (u - a) * j / steps, z = b + (v - b) * j / steps
+        assert.ok(pathDistance(x, z) < 1e-6)
+        assert.ok(ridgeOpening(town, roads, x, z))
+        assert.ok(Math.abs(surface(x, z) - last) < 0.31)
+        assert.deepEqual(player.start(x, z, 0), { x, z })
+        last = surface(x, z)
+      }
+    }
+  }
+  assert.ok(connected.has(places.find((p) => p.id === 'pine-basin').otherWalk.walk.join()))
+  assert.ok(pathDistance(1764, 317) > 6)
+})
+
+test('the dry strip only occupies part of the filled pond and the high meadow crosses the ruts', () => {
+  assert.ok(stripDistance(...glade) > 5)
+  assert.ok(basinDistance(town.infill, 1652, 92) > 0 && stripDistance(1652, 92) < 0)
+  assert.ok(meadowDistance(...turnToRock) > 5)
+  assert.ok(meadowDistance(1648, 446) < 0)
+  const [x, z] = places.find((p) => p.id === 'church-track').otherWalk.walk
+  assert.ok(meadowDistance(x, z) > 3)
+  assert.ok(ridgeOpening(town, { blocked: () => false }, x, z))
+  assert.deepEqual(walker(town, {}, true, H).start(x, z, 0), { x, z })
 })
 
 test('the upper shelf has a view over young woodland without affecting the rest of the forest', () => {

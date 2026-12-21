@@ -1,3 +1,4 @@
+import { fork, meadowDistance, outlineDistance, pathDistance, stripDistance } from './ridgeClearings.js'
 import { byYard } from './novYards.js'
 import * as T from 'three'
 import {
@@ -116,7 +117,9 @@ export function eastWood(scene, data, H, assets, plants, roads, season, overcast
       (x > 1584 && Math.abs(z - 460) < 2.4)
     )
       continue
-    if (r > 15) {
+    if (r > 15 && meadowDistance(x, z) > 0) {
+      tuft(x, z, 0.18 + rand() * 0.39, i % 3 === 0)
+    } else if (r > 15) {
       if (rand() < 0.51) birch(x, z, 2 + rand() ** 1.38 * (Math.abs(z - 459) < 6 ? 4 : 9), rand() < 0.43)
       else bush(x, z, 1.5 + rand() * 2.37)
     } else if (r > 8) {
@@ -162,6 +165,7 @@ export function eastWood(scene, data, H, assets, plants, roads, season, overcast
           if (rand() < 0.44) tuft(X, Z, 0.29 + rand() * 0.42)
           if (rand() < 0.09) plants.flowers.push(X, H(X, Z), Z, 0.53 + 0.58 * rand())
           const [A, B] = at(2.85 + rand() * 1.89)
+          if (high && meadowDistance(A, B) > 0 && rand() < 0.92) continue
           if (byYard(A, B, 1) || roads.blocked(A, B, line, 1.3)) continue
           if (rand() < 0.54) bush(A, B, 1.1 + rand() * 1.91)
           if (j % 1.17 < 0.35) young[1].push([A, B, 0.8 + rand() * 0.89])
@@ -170,7 +174,9 @@ export function eastWood(scene, data, H, assets, plants, roads, season, overcast
             if (rand() < 0.29) sprouts.push([X, Z])
             if (j % 5.4 < 0.34) {
               const scale = lowCanopy(A, B) ? 0.32 : 1
-              tree(A, B, scale * (7.8 + rand() * 6.55), scale * (0.083 + rand() * 0.102))
+              const height = scale * (7.8 + rand() * 6.55)
+              if (meadowDistance(A, B) > -8) birch(A, B, height * 0.7)
+              else tree(A, B, height, scale * (0.083 + rand() * 0.102))
             }
           }
         }
@@ -205,7 +211,7 @@ export function eastWood(scene, data, H, assets, plants, roads, season, overcast
     const d = pineDistance(x, z)
     if (d < -6 || roads.blocked(x, z, null, 1)) continue
     const lane = Math.abs(x - trailX(z))
-    if (z < 347 && lane < 1.7) continue
+    if ((z < 347 && lane < 1.7) || pathDistance(x, z) < 1.8) continue
     if (rimGap(x, z) && d < 4) continue
     const fringe = d < 1.5
     const patch = sin(z * 0.32 - x * 0.2) + cos(z * 0.15 + x * 0.45)
@@ -234,7 +240,7 @@ export function eastWood(scene, data, H, assets, plants, roads, season, overcast
   for (let i = 0; i < 2300; i++) {
     const x = 1801 + 44 * rand(),
       z = 330 + 40 * rand()
-    if (Math.abs(x - trailX(z)) < 1.47 && z < 346) continue
+    if ((Math.abs(x - trailX(z)) < 1.47 && z < 346) || pathDistance(x, z) < 1.67) continue
     const clump = sin(x * 0.93 + z * 0.37) + cos(z * 0.57 + x * 0.38)
     if (clump < 0) continue
     const height = 0.13 + rand() * 0.35 + 0.23 * clump
@@ -323,6 +329,95 @@ export function eastWood(scene, data, H, assets, plants, roads, season, overcast
     [1806.2, 261.7, 1.86, 1],
   ])
     young[k].push([x, z, h])
+
+  // The old dry basin is much wider than the strip still open today.
+  // Let mixed woodland reclaim its shoulders without filling either pond.
+  seed = 78905
+  for (let i = 0; i < 8500; i++) {
+    const x = 1549 + 262 * rand(), z = -23 + rand() * 173
+    if (basinDistance(data.infill, x, z) < 0 || roads.blocked(x, z, null, 1.7)) continue
+    const edge = stripDistance(x, z) + 2.7 * sin(x * 0.16 + z * 0.13)
+    if (edge < -2) {
+      if (i % 3 === 0) bush(x, z, 1.3 + 2.2 * rand())
+      else birch(x, z, 3.2 + Math.min(10, -edge * 0.79) * rand(), rand() < 0.64)
+    } else if (hypot(x - 1601, z - 42) > 8 && hypot(x - 1636, z - 62) > 6) {
+      tuft(x, z, 0.18 + 0.38 * rand(), i % 4 !== 0)
+    }
+  }
+
+  // Willow scrub around the two remaining pools. Use their actual shores
+  // and elevations so the vegetation doesn't spill out into open water.
+  const pools = data.lakes.filter(([, ring]) =>
+    ring.some(([x, z]) => Math.abs(x - 1714) < 38 && Math.abs(z) < 35),
+  )
+  for (let i = 0; i < 3700; i++) {
+    const x = 1658 + rand() * 94, z = -36 + rand() * 73
+    if (roads.blocked(x, z, null, 1.6)) continue
+    for (const [level, ring] of pools) {
+      const edge = -outlineDistance(ring, x, z)
+      if (edge < 0.4 || edge > 6.8 || H(x, z) < level - 0.04) continue
+      if (edge < 1.5) tuft(x, z, 0.43 + 0.55 * rand(), true)
+      else if (i % 4 === 0) birch(x, z, 2.4 + 4.9 * rand())
+      else bush(x, z, 0.77 + 2.1 * rand())
+    }
+  }
+
+  // Tussocks in broad swathes on the ridge, with shrubs only at the lip.
+  // Keep the old ruts, rock approaches and sightline to the dome clear.
+  seed = 51235
+  for (let i = 0; i < 8900; i++) {
+    const x = 1563 + 86 * rand(), z = 410 + rand() * 146
+    const d = meadowDistance(x, z)
+    if (d < -6 || roads.blocked(x, z, null, 0.41) || hypot(x - 1584, z - 460) < 9) continue
+    if (x < 1601 && Math.abs(z - 460) < 2.7) continue
+    const swath = sin(x * 0.53 - z * 0.25) + cos(x * 0.24 + z * 0.34)
+    if (d < 2 + 1.8 * swath && i % 3 === 0) {
+      if (d < -1 && i % 2 === 0) birch(x, z, 1.6 + 4.1 * rand())
+      else bush(x, z, 0.46 + 1.34 * rand())
+    } else if (swath + rand() > -0.66) {
+      const h = 0.19 + 0.29 * rand() + 0.1 * Math.max(0, swath)
+      tuft(x, z, h, swath < 0.31)
+      if (swath > -0.3) {
+        tuft(x + 0.19, z - 0.22, h * 0.88, true)
+        tuft(x - 0.23, z + 0.14, h * 1.13, true)
+      }
+      if (swath > 0.8 && i % 6 === 0) plants.flowers.push(x, H(x, z), z, h * 1.56)
+    }
+  }
+
+  // Broken, slightly wandering rows across the hollow, interrupted by
+  // the sandy forks. Use modelled whorls near the junction.
+  seed = 8011
+  for (let row = -23; row <= 23; row++) {
+    const spacing = row * 6.9 + 0.9 * rand()
+    const growth = 0.74 + rand() * 0.47
+    for (let j = -40; j <= 40; j++) {
+      const along = j * 3.42 + rand() * 1.1
+      const across = spacing + sin(along * 0.061 + row * 0.15) + 0.56 * rand()
+      const x = 1760 - 0.68 * along + 0.733 * across
+      const z = 345 + 0.733 * along + 0.68 * across
+      if (pineDistance(x, z) < 1 || pathDistance(x, z) < 2.8 || rand() < 0.16) continue
+      if ((z < 347 && Math.abs(x - trailX(z)) < 3) || hypot(x - 1825, z - 346) < 11) continue
+      const h = growth * (2.6 + rand() * 2.57)
+      if (hypot(x - fork[0], z - fork[1]) < (small ? 13 : 24)) young[0].push([x, z, h])
+      else birch(x, z, h, rand() > 0.055)
+    }
+  }
+  // Ragged verges keep the path legible at eye level.
+  for (let i = 0; i < 13500; i++) {
+    const x = 1673 + 159 * rand(), z = 216 + 196 * rand()
+    const d = pathDistance(x, z)
+    if (d < 1.73 || d > 6 || (z < 347 && Math.abs(x - trailX(z)) < 1.6)) continue
+    if (d > 3.2 && i % 8 === 0) bush(x, z, 0.3 + 0.84 * rand())
+    else {
+      const h = 0.12 + 0.31 * rand()
+      tuft(x, z, h, i % 3 === 0)
+      tuft(x + 0.15, z + 0.19, h * 0.75, true)
+      tuft(x - 0.22, z, h * 1.2, true)
+    }
+  }
+  for (const [i, group] of young.entries())
+    young[i] = group.filter(([x, z, h]) => pathDistance(x, z) > 1.64 + 0.22 * h)
 
   saplings(scene, young, H, season, rand, small, overcast)
   return tussocks(scene, straw, season, overcast, rand, small, true)

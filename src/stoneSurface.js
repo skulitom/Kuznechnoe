@@ -63,7 +63,52 @@ export const eastSurface = `
       float growth=smoothstep(.52,1.54,.31*drift+crusted+.74*grit+.71*(rind-.21));
       fines=mix(fines,vec3(.064,.078,.023)*(.22+1.67*rind+1.31*grit),growth);
    }
+   // Fine granite still shows through near the low mounds. Elsewhere
+   // a dry straw sward and the greener floor of the pine rows cover it.
+   float low=1.-step(200.,p.y);
+   float sparse=1.-smoothstep(6.,19.,min(distance(p,vec2(1601.,42.)),distance(p,vec2(1636.,62.))));
+   float soil=crusted+.52*(grit-.24)+.34*(rind-.19);
+   float cover=smoothstep(.14,.56,soil+.18*(1.-low))*(1.-low*sparse*.91);
+   vec3 moss=mix(vec3(.042,.061,.018),vec3(.134,.167,.052),smoothstep(.23,.71,soil));
+   vec3 straw=mix(vec3(.111,.091,.046),vec3(.288,.211,.104),smoothstep(.18,.74,soil));
+   vec3 turf=mix(moss,straw,low*.83+.17*season.y);
+   float litter=texture2D(floorMap,p*.37).g;
+   float blades=texture2D(grass,p*.236).g;
+   turf*=clamp(-.58+grit+.83*grain+.48*noise(p*8.)+1.38*litter+1.04*blades,.31,1.68);
+   turf*=mix(vec3(1.),vec3(.92,1.25,.85),season.x);
+   fines=mix(fines,turf,cover*(1.-season.z));
+   // Cover the old water tint even under the trees beyond the dry grass.
+   float woods=low*(1.-smoothstep(.08,.83,woodland.x+.36*(soil-.41)));
+   fines=mix(fines,moss*(.18+1.4*litter+.44*blades),woods*(1.-season.z));
    diffuseColor.rgb=mix(diffuseColor.rgb,fines,margin);
+ }
+ if(woodland.y>.001 || woodland.z>.001){
+   vec2 p=rockP.xz;
+   float grit=texture2D(fragments,p*.94).g;
+   float flecks=texture2D(fragments,p*3.234).r;
+   float patchiness=fbm(p*.16);
+   float grain=.44+1.28*grit+.76*flecks+.2*noise(p*17.);
+   if(woodland.y>.001){
+     float edge=smoothstep(.02,.91,woodland.y+.56*(patchiness-.49)+.36*(grit-.24));
+     float tan=smoothstep(.27,.88,patchiness+.16*season.y+.14*noise(.56*p)+.36*(grit-.24));
+     vec3 grassland=mix(vec3(.067,.134,.031),vec3(.209,.177,.072),tan);
+     grassland*=clamp(-.47+1.83*texture2D(grass,p*.36).g+1.41*texture2D(floorMap,p*.54).g+.49*noise(p*9.),.36,1.62);
+     grassland*=mix(vec3(1.),vec3(.93,1.24,.92),season.x);
+     diffuseColor.rgb=mix(diffuseColor.rgb,grassland*grain,edge*(1.-season.z)*.87);
+   }
+   if(woodland.z>.001){
+     // A wider sandy junction. The outlying arms dwindle into the rows.
+     float outskirts=smoothstep(31.,96.,distance(p,vec2(1743.,301.)));
+     float track=woodland.z+.19*(patchiness-.5)+.19*(grit-.24)-.117*outskirts;
+     float chips=texture2D(fragments,p*.257).r;
+     float scuff=.54*noise(p*.84)+.26*noise(4.19*p)+.2*noise(18.72*p);
+     track+=.35*(scuff-.5)+.26*(chips-.22);
+     float ruts=smoothstep(.5,.71,track);
+     vec3 base=mix(vec3(.167,.111,.069),vec3(.398,.298,.231),smoothstep(.49,.94,track));
+     base=mix(base,vec3(.527,.563,.608),season.z);
+     grain*=clamp(-.09+1.52*grit+.74*chips+.82*noise(p*39.)+.36*noise(p*6.71),.34,1.67);
+     diffuseColor.rgb=mix(diffuseColor.rgb,base*grain,ruts*(1.-.45*outskirts));
+   }
  }
  // Scattered ledges break through the snow on the sides of the bowl.
  if(rockP.x>1620. && rockP.x<1880. && rockP.z>300. && rockP.z<500.){

@@ -1,3 +1,4 @@
+import { dryStrip, highMeadow, pinePaths } from './ridgeClearings.js'
 import { cutThroughs } from './pioneerGreen.js'
 import { mapStadium } from './stadiumSurface.js'
 import { basin, potRings, courtPaving, beds } from './fountainPlan.js'
@@ -152,8 +153,9 @@ export function atlas(canvas, data, H) {
       '#dad1bf',
     ]
     for (const [k, p] of data.areas) fill(p, colors[k])
-    if (data.infill) fill(data.infill, '#d7ba9e')
-    fill(pineBasin, '#c6b49c')
+    if (data.infill) fill(dryStrip, '#ddca9e')
+    fill(pineBasin, '#b5c994')
+    fill(highMeadow, '#d9dda3')
     relief ??= hillshade(H)
     c.drawImage(relief, -2800, -2800, 5600, 5600)
     for (const [, p, holes] of data.lakes.map(joinMarsh)) {
@@ -200,6 +202,7 @@ export function atlas(canvas, data, H) {
     }
     if (s > 0.34) {
       c.setLineDash([3.4 / s, 2.3 / s])
+      for (const trail of pinePaths) stroke(trail, '#85613e', Math.max(1.45 / s, 2.2))
       stroke(pineTrail, '#866849', Math.max(1.4 / s, 1.3))
       c.setLineDash([])
     }
