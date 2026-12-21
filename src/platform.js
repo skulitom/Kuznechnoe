@@ -199,6 +199,7 @@ export function platform(ctx) {
   }
   box(31.45, deck + 1.31, -2.37, 3.31, 2.13, 0.044, 0x82999f)
   box(31.45, deck + 2.555, -1.73, 3.67, 0.094, 1.789, 0x45586a)
+  ctx.roof.awning(local, 31.45, deck + 2.625, -1.73, 3.67, 1.789)
   for (let i = 0; i < 6; i++) box(31.45, deck + 2.602, -2.48 + 0.289 * i, 3.67, 0.043, 0.048, 0x4f6972)
   for (const [u, w] of [...seats, [31.45, -2.019]]) {
     const y = w > -3 ? deck : 0.105

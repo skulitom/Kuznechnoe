@@ -126,22 +126,23 @@ export const bars = [
 ]
 export function centralObstacles() {
   const rings = []
-  const rect = (point, x, z, w, d) =>
-    rings.push(
-      [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ].map(([i, j]) => point(x + (i * w) / 2, z + (j * d) / 2)),
-    )
-  for (const { a, b, opening } of boards)
+  const rect = (point, x, z, w, d, surface) => {
+    const ring = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([i, j]) => point(x + (i * w) / 2, z + (j * d) / 2))
+    rings.push({ ring, ...surface })
+  }
+  for (const { a, b, opening, mesh } of boards)
     if (!opening) {
       const [u, v] = a,
         dx = b[0] - u,
         dz = b[1] - v,
         h = Math.hypot(dx, dz)
-      rect((i, j) => rinkPoint(u + (dx * i - dz * j) / h, v + (dx * j + dz * i) / h), h / 2, 0, h, 0.18)
+      const point = (i, j) => rinkPoint(u + (dx * i - dz * j) / h, v + (dx * j + dz * i) / h)
+      rect(point, h / 2, 0, h, 0.18, { top: () => iceLevel + (mesh ? 3.62 : 1.164) })
     }
   for (const sign of [-1, 1]) rect(rinkPoint, 20.51 * sign, 0, 1.04, 1.89)
   for (const path of nurseryFence)
@@ -150,10 +151,11 @@ export function centralObstacles() {
         dx = path[i][0] - x,
         dz = path[i][1] - z,
         len = Math.hypot(dx, dz)
-      rect((u, v) => [x + (u * dx - v * dz) / len, z + (u * dz + v * dx) / len], len / 2, 0, len, 0.083)
+      const point = (u, v) => [x + (u * dx - v * dz) / len, z + (u * dz + v * dx) / len]
+      rect(point, len / 2, 0, len, 0.083, { height: 1.57 })
     }
   for (const [u, v, w, h] of bars) {
-    if (h < 1.9) rect(gymPoint, u + w / 2, v, w, 0.09)
+    if (h < 1.9) rect(gymPoint, u + w / 2, v, w, 0.09, { height: h })
     else for (const a of [u, u + w]) rect(gymPoint, a, v, 0.092, 0.092)
   }
   for (const [x, z, a] of sheds)

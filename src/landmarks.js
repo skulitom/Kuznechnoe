@@ -92,6 +92,7 @@ export function houseOfCulture(site) {
     if (k < 6) box(u + 0.72, 1.16, 0.022, 0.024, 0.38, 0.057, 0xb2afa3)
   }
   box(9.63, 2.87, 0.92, 6.2, 0.18, 2.22, 0xaaa29b)
+  site.roof.awning(local, 9.63, 2.96, 0.92, 6.2, 2.22)
   box(9.63, 2.96, 1.98, 6.3, 0.088, 0.16, 0xa3a09c)
   for (let i = 0; i < 7; i++) box(7.03 + i * 0.868, 2.761, 1.12, 0.087, 0.086, 1.75, 0x635855)
   // Tile the photographed brickwork over the returns at real brick scale.

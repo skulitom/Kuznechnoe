@@ -227,6 +227,7 @@ const rows = [
     [867.24, -33.37],
   ],
 ]
+export const panelHeight = i => 1.174 + (i % 4) * 0.087
 export const gardenEdges = []
 for (const [i, row] of rows.entries()) {
   for (let j = 1; j < row.length; j++) {

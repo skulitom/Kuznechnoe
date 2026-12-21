@@ -123,7 +123,7 @@ export function finishBrickwork(brick, scene, surface, assets) {
   walls.material.emissive.setHex(0x39241a)
 }
 
-export function sunShop({ brick, glass, frame, rod, H, scene, solid, surface, assets, Batch, season, apron }) {
+export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surface, assets, Batch, season, apron }) {
   const [x, z] = shopPoint(0, 0)
   const ground = (u, w) => H(...shopPoint(u, w))
   const base = 28.01
@@ -334,15 +334,12 @@ export function sunShop({ brick, glass, frame, rod, H, scene, solid, surface, as
   }
   // Shallow metal canopy on brackets with a corrugated front edge.
   const cy = (v) => 2.775 - v * 0.161
-  plane(
-    [
-      [8.025, cy(0), 0],
-      [11.815, cy(0), 0],
-      [11.815, cy(1.839), 1.839],
-      [8.025, cy(1.839), 1.839],
-    ],
-    0x66665d,
-  )
+  const canopy = [
+    [8.025, cy(0), 0], [11.815, cy(0), 0],
+    [11.815, cy(1.839), 1.839], [8.025, cy(1.839), 1.839],
+  ]
+  plane(canopy, 0x66665d)
+  tops.roof.face(canopy.map(p => local(...p)), undefined, false, 0.016)
   for (let j = 0; j < 43; j++) {
     const a = 8.043 + j * 0.089
     tube([a, cy(0), 0], [a, cy(1.85), 1.85], 0.016, 0x92928c)

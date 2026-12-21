@@ -33,18 +33,18 @@ export function beachPlan(b, pipe) {
   const nets = [],
     obstacles = [],
     fence = []
-  const rect = (p, ang, w, h) =>
-    obstacles.push(
-      [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ].map(([i, j]) => position(p, ang, (i * w) / 2, (j * h) / 2)),
-    )
+  const rect = (p, ang, w, h, height) => {
+    const ring = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([i, j]) => position(p, ang, (i * w) / 2, (j * h) / 2))
+    obstacles.push({ ring, height })
+  }
   if (!b) return { obstacles, fence, nets }
   if (pipe) rect(position([pipe.x, pipe.z], pipe.dir, 0.42, 0), pipe.dir, 1.28, 2.02)
-  for (const p of b.waste_disposal) rect(containerPoint(p), -0.24, 1.28, 0.94)
+  for (const p of b.waste_disposal) rect(containerPoint(p), -0.24, 1.28, 0.94, 1.16)
   for (const p of b.parking) rect(parkingPost(p), 0, 0.1, 0.1)
   for (const p of b.dressing_room) rect(p, turn, 2.27, 1.59)
   // The seats and table are indexed with their heights in landings.js.
@@ -76,7 +76,7 @@ export function beachPlan(b, pipe) {
     const len = Math.hypot(dx, dz) - left - right
     if (len < 0.1) continue
     const start = position(a, angle, left, 0)
-    rect(position(start, angle, len / 2, 0), angle, len, 0.1)
+    rect(position(start, angle, len / 2, 0), angle, len, 0.1, 1.26)
     fence.push({ start, len, angle, leftGate: left > 0, rightGate: right > 0 })
   }
   return { obstacles, fence, nets }

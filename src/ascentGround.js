@@ -1,5 +1,5 @@
 import { ascents, forty, north, bankWalks, utilityPoles, treads } from './novostroyekAscent.js'
-import { rear, retaining } from './novostroyekPlan.js'
+import { rear, retaining, retainingHeight } from './novostroyekPlan.js'
 import { roadsidePine } from './novostroyekWing.js'
 
 const { sin, cos } = Math
@@ -154,7 +154,7 @@ export function ascentGround(ctx) {
   const { box, local: q } = frame(retaining.x, 0, retaining.z, retaining.a)
   for (let i = 0; i < 5; i++) {
     const v = ((i - 2) * retaining.d) / 5
-    const y = 22.698 - 0.195 * i
+    const y = retainingHeight(i)
     box(0, y - 1.6, v, 0.324, 3.2, retaining.d / 5 - 0.016, 0x89867b)
     box(0, y + 0.024, v, 0.383, 0.077, retaining.d / 5 - 0.016, 0x9b978b)
     apron.face(

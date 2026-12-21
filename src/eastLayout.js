@@ -123,12 +123,12 @@ export function eastObstacles(data) {
     const c = Math.cos(angle),
       s = Math.sin(angle)
     const p = (a, b) => [x + a * c - b * s, z + a * s + b * c]
-    return (u, w, span, depth) => {
+    return (u, w, span, depth, height) => {
       const a = u - span / 2,
         b = u + span / 2,
         l = w - depth / 2,
         r = w + depth / 2
-      shapes.push([p(a, l), p(a, r), p(b, r), p(b, l)])
+      shapes.push({ ring: [p(a, l), p(a, r), p(b, r), p(b, l)], height })
     }
   }
   for (const [id, ring] of data.buildings) {
@@ -190,9 +190,9 @@ export function eastObstacles(data) {
     kiosk(9.522, 1, 0.537, 0.538)
   }
   if (ids.has(39472082)) {
-    for (const seat of yardSeats) at(seat)(0, 0, 2.18, 0.65)
+    for (const seat of yardSeats) at(seat)(0, 0, 2.18, 0.65, 0.568)
     for (const pole of courtPoles) at(pole)(0, 0, 0.213, 0.213)
-    courtEdges((x, z, a, len) => at([x, z, a])(len / 2, 0, len, 0.087))
+    courtEdges((x, z, a, len) => at([x, z, a])(len / 2, 0, len, 0.087, 1.24))
   }
   if (ids.has(75039773)) {
     for (const p of [...laneTrees, ...vergeTrees]) at(p)(0, 0, 0.23, 0.23)
@@ -211,7 +211,7 @@ export function eastObstacles(data) {
           z + Math.sin((i * Math.PI) / 7) * r,
         ]),
       )
-  if (ids.has(138475042)) at(fence)(4.14, 0, 8.28, 0.108)
+  if (ids.has(138475042)) at(fence)(4.14, 0, 8.28, 0.108, 1.36)
   if (ids.has(60382270)) {
     at(pole)(0, 0, 0.199, 0.199)
     officeObstacles(at)

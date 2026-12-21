@@ -107,7 +107,7 @@ export const pondPoles = [
   [1918.8, 270.2], [1917, 310], [1914.8, 352],
 ]
 export const pondObstacles = [
-  ...pondHuts, ...pondFences, ...pondPoles.map(([x, z]) => site(x, z, 0.3, 0.3, 0)),
+  ...pondHuts, ...pondPoles.map(([x, z]) => site(x, z, 0.3, 0.3, 0)),
 ]
 export function pondOpening(x, z) {
   if (x < 1805 || x > 2110 || z < -26 || z > 295) return false

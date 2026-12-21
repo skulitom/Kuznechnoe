@@ -11,6 +11,7 @@ export const wingId = 17857373
 export const wing = site(1261.5, 42.6, 44.64, 17.29, atan2(-41.6, 16.2))
 export const rear = site(...wing.point(wing.w, -36.52), 0, 0, wing.a + PI)
 export const retaining = site(...rear.point(13.54, 4.77), 0.34, 9.54, rear.a)
+export const retainingHeight = i => 22.698 - 0.195 * i
 export const wingDeck = 23.66
 export const wingStairs = { u: 31.79, top: 3.96, w: 2.43, run: 0.33, rise: 0.159, count: 6 }
 // The mapped footway turns at a landing. Climb the bank first,
@@ -242,6 +243,16 @@ function dockFloor(u, v) {
   }
 }
 
+function stairwayLevel(f, t) {
+  let y = level
+  if (t <= f.top) return y
+  for (const end of f.treads) {
+    y -= f.rise
+    if (t <= end) break
+  }
+  return y
+}
+
 export function localFloor(x, z, h) {
   if (x >= 1206 && x < 1235 && z >= -36 && z <= 44) return ascentFloor(x, z, h)
   if (x > 1269 && x < 1291 && z > -5 && z < 23) {
@@ -285,18 +296,36 @@ export function localFloor(x, z, h) {
     const t = dx * cos(f.a) + dz * sin(f.a),
       w = dz * cos(f.a) - dx * sin(f.a)
     if (t < 4 || t > f.length || abs(w) > f.width / 2) continue
-    return level - (t > f.top ? 1 + f.treads.slice(0, -1).filter((v) => v < t).length : 0) * f.rise
+    return stairwayLevel(f, t)
   }
   return h
 }
 export function easternObstacles() {
   const rect = (u, v, w, d) => site(...market.point(u, v), w, d, market.a).ring
+  const bankRail = (u, v, w, d) => ({
+    ring: site(...wing.point(u, v), w, d, wing.a).ring,
+    top: (x, z) => {
+      const along = (x - wing.x) * cos(wing.a) + (z - wing.z) * sin(wing.a)
+      const t = (along - bankStairs.top) / bankStairs.run
+      return t < 0 ? landing + 1.16 : landing + 1 - Math.min(bankStairs.count, t) * bankStairs.rise
+    },
+  })
   const rings = [
-    ...railings.map((r) => r.ring),
-    retaining.ring,
+    ...railings,
+    { ring: retaining.ring, top: (x, z) => {
+      const v = (z - retaining.z) * cos(retaining.a) - (x - retaining.x) * sin(retaining.a)
+      return retainingHeight(Math.max(0, Math.min(4, Math.round(2 + 5 * v / retaining.d)))) + 0.063
+    } },
     ...utilityPoles.map(([x, z]) => site(x, z, 0.22, 0.22, 0).ring),
     ...wingPines.map(([u, v]) => site(...wing.point(u, v), 0.38, 0.38, wing.a).ring),
-    ...wingRails.map(([u, v, w, d]) => site(...wing.point(u, v), w, d, wing.a).ring),
+    ...wingRails.map(([u, v, w, d], i) => ({
+      ring: site(...wing.point(u, v), w, d, wing.a).ring,
+      top: (x, z) => {
+        if (i < 4) return wingDeck + 1.06
+        const out = (z - wing.z) * cos(wing.a) - (x - wing.x) * sin(wing.a) - wingStairs.top
+        return wingDeck + 1 - wingStairs.rise * Math.max(0, Math.min(wingStairs.count, out / wingStairs.run))
+      },
+    })),
     site(...centre, 1.39, 1.45, 0.12).ring,
     site(1479.51, -89.62, 1.875, 0.56, 0.12).ring,
     flags.ring,
@@ -308,24 +337,31 @@ export function easternObstacles() {
     rect(20.86, 1.097, 1.82, 2.091),
     rect(26.63, 1.097, 6.36, 2.091),
     storeShed.ring,
-    ...binFence.map((p) => rect(...p)),
+    ...binFence.map((p) => ({ ring: rect(...p), height: marketLift + 1.896 })),
     rect(...yardPole, 0.23, 0.23),
     rect(24.682, -18.621, 0.633, 0.951),
-    site(...wing.point(39.38, bankStairs.v - 1.49), 12.58, 0.19, wing.a).ring,
-    site(...wing.point(bankStairs.top + 2.45, bankStairs.v + 0.57), 4.9, 0.052, wing.a).ring,
-    site(...wing.point(38.14, bankStairs.v + 1.49), 15.08, 0.19, wing.a).ring,
+    bankRail(39.38, bankStairs.v - 1.49, 12.58, 0.19),
+    bankRail(bankStairs.top + 2.45, bankStairs.v + 0.57, 4.9, 0.052),
+    bankRail(38.14, bankStairs.v + 1.49, 15.08, 0.19),
     site(...wing.point(46.22, -21.46), 0.21, 0.21, wing.a).ring,
   ]
   for (const { wall, mid, width, depth, dir } of docks) {
     const rail = (x, v, w, d) => site(...wall.point(x, v), w, d, wall.a).ring
     const run = dockStairs.run * dockStairs.count
-    rings.push(rail(mid + (dir * run) / 2, depth, width + run, 0.055))
-    rings.push(rail(mid - (dir * width) / 2, depth / 2, 0.069, depth))
+    const top = (x, z) => {
+      const u = (x - wall.x) * cos(wall.a) + (z - wall.z) * sin(wall.a)
+      const t = (dir * (u - mid) - width / 2) / dockStairs.run
+      return shopFloor + 0.99 - Math.max(0, Math.min(dockStairs.count, t)) * dockStairs.rise
+    }
+    rings.push({ ring: rail(mid + (dir * run) / 2, depth, width + run, 0.055), top })
+    rings.push({ ring: rail(mid - (dir * width) / 2, depth / 2, 0.069, depth), top })
   }
-  for (const f of stairways)
-    for (const side of [-1, 1])
-      rings.push(
-        site(...f.point((f.length + 4.24) / 2, side * (f.width / 2 + 0.19)), f.length - 4.24, 0.38, f.a).ring,
-      )
+  for (const f of stairways) {
+    const top = (x, z) => stairwayLevel(f, (x - centre[0]) * cos(f.a) + (z - centre[1]) * sin(f.a)) + 0.251
+    for (const side of [-1, 1]) {
+      const { ring } = site(...f.point((f.length + 4.24) / 2, side * (f.width / 2 + 0.19)), f.length - 4.24, 0.38, f.a)
+      rings.push({ ring, top })
+    }
+  }
   return rings
 }

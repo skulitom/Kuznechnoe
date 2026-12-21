@@ -106,27 +106,27 @@ export function courtFloor(x, z, ground) {
 }
 export function shopObstacles() {
   const result = []
-  function rect(l, r, a, b) {
-    result.push([shopPoint(l, a), shopPoint(l, b), shopPoint(r, b), shopPoint(r, a)])
+  function rect(l, r, a, b, height) {
+    result.push({ height, ring: [shopPoint(l, a), shopPoint(l, b), shopPoint(r, b), shopPoint(r, a)] })
   }
-  for (const u of posts) rect(u - 0.26, u + 0.26, curb - 0.26, curb + 0.26)
+  for (const u of posts) rect(u - 0.26, u + 0.26, curb - 0.26, curb + 0.26, 1.14)
   for (const [[u, w], [a, b]] of shopRails) {
     const k = 0.036 / Math.hypot(a - u, b - w)
     const dx = (w - b) * k,
       dz = (a - u) * k
-    result.push([
+    result.push({ height: 0.83, ring: [
       shopPoint(u + dx, w + dz),
       shopPoint(a + dx, b + dz),
       shopPoint(a - dx, b - dz),
       shopPoint(u - dx, w - dz),
-    ])
+    ] })
   }
-  rect(8.524, 8.59, 0, 1.894)
-  rect(11.25, 11.32, 0, 1.894)
+  rect(8.524, 8.59, 0, 1.894, 0.86)
+  rect(11.25, 11.32, 0, 1.894, 0.86)
   // The concrete lip is a finite step in landings.js.
-  rect(18.36, 18.421, 18.21, 20.696)
-  for (const u of binSpots) rect(u - 0.678, u + 0.678, 48.91, 50.123)
-  rect(17.27, 23.837, 50.219, 50.328)
+  rect(18.36, 18.421, 18.21, 20.696, 0.85)
+  for (const u of binSpots) rect(u - 0.678, u + 0.678, 48.91, 50.123, 1.3)
+  rect(17.27, 23.837, 50.219, 50.328, 1.38)
   for (const [u, w] of [
     ...yardTree,
     [0.83, 5.13],

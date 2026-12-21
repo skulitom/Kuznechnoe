@@ -176,13 +176,13 @@ export function clubPoint(u, w) {
 }
 export function squareObstacles() {
   const rings = []
-  function add(u, w, a, b) {
-    rings.push([
+  function add(u, w, a, b, height) {
+    rings.push({ height, ring: [
       clubPoint(u - a, w - b),
       clubPoint(u + a, w - b),
       clubPoint(u + a, w + b),
       clubPoint(u - a, w + b),
-    ])
+    ] })
   }
   for (const [u, w] of hallBirches) add(u, w, 0.137, 0.137)
   add(...hallSign, 0.058, 0.058)
@@ -195,7 +195,7 @@ export function squareObstacles() {
   for (const w of [near, far]) add((lane + yard) / 2, w, (yard - lane) / 2, 0.06)
   add(yard, (near + far) / 2, 0.055, 0.055)
   for (const [u, w, v, t] of yardFence)
-    add((u + v) / 2, (w + t) / 2, Math.abs(v - u) / 2 + 0.036, Math.abs(t - w) / 2 + 0.036)
+    add((u + v) / 2, (w + t) / 2, Math.abs(v - u) / 2 + 0.036, Math.abs(t - w) / 2 + 0.036, 1.66)
   for (const [u] of stairPlanters) add(u, 11.22, 0.42, 1.43)
   for (const u of [porch.left - 0.28, porch.right + 0.28]) add(u, 2.02, 0.27, 0.68)
   add(-6.82, 6.25, 0.14, 3.56)

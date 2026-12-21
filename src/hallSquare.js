@@ -262,7 +262,7 @@ export function hallSquare(site) {
 
 // Across Yubileynaya the green and blue boards stop short of the roof.
 // Its back faces the lane, with the open side looking into the grounds.
-function playShelter({ H, solid, rod, Batch, surface, scene, plants }, local, box) {
+function playShelter({ H, roof: walkable, solid, rod, Batch, surface, scene, plants }, local, box) {
   // See-through mesh inside the verge. Both runs stop before the side drives.
   const net = new Batch()
   for (const [a, b, c, d] of yardFence) {
@@ -348,7 +348,9 @@ function playShelter({ H, solid, rod, Batch, surface, scene, plants }, local, bo
       line(yard + 0.31, b),
       line(yard + 0.31, a),
     ]
-    solid.face(panel(w0 - 0.22, w1 + 0.22), metal)
+    const sheet = panel(w0 - 0.22, w1 + 0.22)
+    solid.face(sheet, metal)
+    walkable.face(sheet, undefined, true, 0.022)
     for (let t = w0 - 0.19; t < w1 + 0.22; t += 0.237)
       rod(line(lane - 0.32, t), line(yard + 0.32, t), 0.022, metal)
   }

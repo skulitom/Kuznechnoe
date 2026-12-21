@@ -194,27 +194,32 @@ export function stationFloor(x, z, base) {
 }
 export function depotObstacles() {
   const shapes = []
-  function rect(u, w, width, depth, a = 0) {
-    shapes.push(
-      [
-        [-1, -1],
-        [-1, 1],
-        [1, 1],
-        [1, -1],
-      ].map(([i, j]) =>
-        railPoint(
-          u + ((i * width) / 2) * Math.cos(a) - ((j * depth) / 2) * Math.sin(a),
-          w + ((i * width) / 2) * Math.sin(a) + ((j * depth) / 2) * Math.cos(a),
-        ),
+  function rect(u, w, width, depth, a = 0, surface) {
+    const ring = [
+      [-1, -1],
+      [-1, 1],
+      [1, 1],
+      [1, -1],
+    ].map(([i, j]) =>
+      railPoint(
+        u + ((i * width) / 2) * Math.cos(a) - ((j * depth) / 2) * Math.sin(a),
+        w + ((i * width) / 2) * Math.sin(a) + ((j * depth) / 2) * Math.cos(a),
       ),
     )
+    shapes.push({ ring, ...surface })
   }
   const blueMid = cabStart + (carLength * cars) / 2
   rect(blueMid, blueW(blueMid), carLength * cars, 3.46, blueTurn)
   for (const { u, w, length, turn } of islandTrain) rect(u, w, length, 3.15, turn)
   for (const [u, w] of wirePosts) rect(u, w, 0.24, 0.23)
   rect(wirePosts[2][0] - 1.43, wirePosts[2][1], 0.24, 0.23)
-  for (const w of [accessRamp.left, accessRamp.right, 1.45]) rect(59.36, w, 3.86, 0.055)
+  const { base, left, right } = accessRamp
+  const rampRail = (x, z) => {
+    const t = Math.max(0, Math.min(1, (base.u - railLocal(x, z)[0]) / base.length))
+    return datum + lower + (deck - lower) * t + 0.98
+  }
+  for (const w of [left, right, 1.45])
+    rect(base.u - base.length / 2, w, base.length, 0.055, 0, { top: rampRail })
   for (const [u, w, angle] of serviceWagons) rect(u, w, 13.46, 3.14, angle)
   rect(...shunter.slice(0, 2), 16.05, 3.14, shunter[2])
   for (const [u, w] of yardTowers) rect(u, w, 1.25, 1.25)
@@ -222,23 +227,23 @@ export function depotObstacles() {
     rect(u, near, 0.26, 0.26)
     rect(u, far, 0.26, 0.26)
   }
-  rect(31.45, -2.37, 3.36, 0.09)
-  rect(31.45, -2.02, 2.87, 0.52)
+  rect(31.45, -2.37, 3.36, 0.09, 0, { top: () => datum + deck + 2.375 })
+  rect(31.45, -2.02, 2.87, 0.52, 0, { top: () => datum + deck + 0.481 })
   rect(-21.27, -55.24, 6.32, 4.75)
-  rect(-35.99, -50.81, 0.09, 3.08, -0.032) // metal return beside the grocery
+  rect(-35.99, -50.81, 0.09, 3.08, -0.032, { height: 1.96 }) // metal return beside the grocery
   for (const [u, w] of [
     [-39.36, -54.371],
     [-42.42, -54.79],
   ])
     rect(u, w, 4.21, 1.74, -Math.PI / 2 + 0.056)
-  for (const u of [4.65, 6.03, 12.04, 13.48]) rect(u, -55.09, 1.357, 0.946)
-  for (const u of [-17.91, -9.49]) rect(u, -32.883, 0.15, 22.04)
+  for (const u of [4.65, 6.03, 12.04, 13.48]) rect(u, -55.09, 1.357, 0.946, 0, { height: 0.94 })
+  for (const u of [-17.91, -9.49]) rect(u, -32.883, 0.15, 22.04, 0, { height: 1.96 })
   // railing along the back of the platform, broken at the station steps
   for (const [lo, hi] of [
     [4.38, 15.17],
     [18.23, 57.36],
   ])
-    rect((lo + hi) / 2, -2.5, hi - lo, 0.054)
+    rect((lo + hi) / 2, -2.5, hi - lo, 0.054, 0, { top: () => datum + deck + 1.03 })
   return shapes
 }
 export const seats = [

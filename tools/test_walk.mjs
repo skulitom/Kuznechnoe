@@ -1155,6 +1155,102 @@ test('low steps, assisted climbing and solid obstacles use the same rules across
   }
 })
 
+test('walk up to a sloping fence, jump from either side and land beyond it', () => {
+  // Nursery mesh and the lower return rail beside Solnishko.
+  for (const [x, z, a, h] of [
+    [172, -91.85, Math.atan2(-34.3, 39.4), 1.57],
+    [...shopPoint(16, 4.375), shopAngle, 0.83],
+  ]) {
+    const s = {}
+    const w = walker(town, s, true, H)
+    assert.ok(w.start(x, z, 0).error)
+    assert.ok(Math.abs(w.surface(x, z) - H(x, z) - h) < 0.01)
+    for (const side of [-1, 1]) {
+      s.yaw = -a + (side === 1 ? 0 : Math.PI)
+      const dx = -Math.sin(s.yaw), dz = -Math.cos(s.yaw)
+      const along = () => (s.x - x) * dx + (s.z - z) * dz
+      s.x = x - 1.4 * dx
+      s.z = z - 1.4 * dz
+      w.reset()
+      w.step(0.6, 0, -1, false)
+      assert.ok(along() < 0 && along() > -0.5)
+      w.jump()
+      w.step(0.8, 0, -1, side < 0)
+      w.step(0.75, 0, 0, false)
+      assert.ok(along() > 0.6)
+      assert.equal(s.jump, 0)
+      assert.equal(w.surface(s.x, s.z), H(s.x, s.z))
+    }
+  }
+})
+
+test('the platform rail can be climbed from below and jumped from above without snapping', () => {
+  const floor = (x, z) => stationFloor(x, z, datum)
+  for (const side of [-1, 1]) {
+    const [x, z] = railPoint(24, -2.5 + side * 1.7)
+    const s = { x, z, yaw: -bearing + (side < 0 ? Math.PI : 0), season: 3 }
+    const w = walker(town, s, true, floor, () => datum)
+    const distance = () => (railLocal(s.x, s.z)[1] + 2.5) * side
+    w.step(0.65, 0, -1, false)
+    assert.ok(distance() > 0)
+    let last = w.surface(s.x, s.z), peak = last, pulled = false
+    w.jump()
+    for (let i = 0; i < 200; i++) {
+      w.step(1 / 120, 0, i < 113 ? -1 : 0, false)
+      pulled ||= w.climbing
+      const feet = w.surface(s.x, s.z) + s.jump
+      assert.ok(Math.abs(feet - last) < 0.09)
+      peak = Math.max(peak, feet)
+      last = feet
+    }
+    assert.ok(peak >= datum + deck + 1)
+    assert.equal(pulled, side < 0)
+    assert.equal(w.climbing, false)
+    assert.ok(distance() < -0.55)
+    assert.equal(s.jump, 0)
+    assert.equal(last, side < 0 ? datum + deck : datum)
+  }
+})
+
+test('releasing forward lets go of a tall rail before the pull-up completes', () => {
+  const [x, z] = railPoint(24, -3.1)
+  const s = { x, z, yaw: Math.PI - bearing }
+  const w = walker(town, s, true, (x, z) => stationFloor(x, z, datum))
+  w.jump()
+  w.step(0.42, 0, -1, false)
+  assert.ok(w.climbing)
+  w.step(1, 0, 0, false)
+  assert.ok(!w.climbing && railLocal(s.x, s.z)[1] < -2.5)
+  assert.equal(s.jump, 0)
+})
+
+test('a handhold needs enough headroom and must be within reach of the jump', () => {
+  const ring = [[-2, 0], [2, 0], [2, -0.15], [-2, -0.15]]
+  for (const [height, ceiling] of [[4.2, null], [2.6, 4]]) {
+    const roof = roofField(() => 0)
+    if (ceiling) roof.face([[-3, ceiling, 2], [3, ceiling, 2], [3, ceiling, -2], [-3, ceiling, -2]], undefined, false)
+    const s = { x: 0, z: 0.55, yaw: 0 }
+    const w = walker({ buildings: [], lakes: [] }, s, true, () => 0, undefined, [{ ring, top: () => height }], roof)
+    w.jump()
+    w.step(1.8, 0, -1, false)
+    assert.ok(s.z > 0)
+    assert.equal(s.jump, 0)
+  }
+})
+
+test('a short landing fits on a shallow canopy without crossing the wall behind it', () => {
+  const wall = [[-2, -0.82], [2, -0.82], [2, -3], [-2, -3]]
+  const s = { x: 0, z: 0.55, yaw: 0 }
+  const roof = roofField(() => 0)
+  roof.face([[-2, 2.7, 0], [2, 2.7, 0], [2, 2.7, -0.82], [-2, 2.7, -0.82]], undefined, false)
+  const w = walker({ buildings: [[11, wall]], lakes: [] }, s, true, () => 0, undefined, [], roof)
+  w.jump()
+  w.step(1.2, 0, 0, false)
+  assert.ok(w.onRoof && s.z < -0.25 && s.z > -0.4)
+  w.step(0.5, 0, -1, false)
+  assert.ok(s.z >= -0.4)
+})
+
 test('jump timing forgives late takeoffs and early landings without a midair double jump', () => {
   const s = { x: -0.02, z: 0, yaw: 0 }
   const p = walker({ buildings: [], lakes: [] }, s, true, (x) => (x < 0 ? 2 : 0))
@@ -1377,7 +1473,7 @@ test('the garden terrace supports the gable and shrubs stay upright on both bank
   pondGardens({ H, frame, plants, cover, strip() {}, rod() {}, wood: batch, glass: batch, mesh: batch, tops: batch })
   for (let i = 3; i < plants.shrubs.length; i += 8) assert.ok(plants.shrubs[i] > 0 && plants.shrubs[i] < 5)
   const player = walker(town, {}, true, H)
-  for (const ring of gardenObstacles()) {
+  for (const { ring } of gardenObstacles()) {
     const centre = [0, 1].map((i) => ring.reduce((sum, p) => sum + p[i], 0) / ring.length)
     assert.ok(player.start(...centre, 0).error)
   }
@@ -5173,6 +5269,20 @@ test('the full perimeter stays sealed except for the open pedestrian door', () =
   assert.ok(!player.start(...powerPoint(0, 0), 0).error)
   for (const u of [-6.1, -1, -0.5, 0.5, 1, 2.8]) assert.ok(player.start(...powerPoint(u, 0), 0).error)
   assert.ok(player.start(...yardDrive[0], 0).error)
+})
+
+test('jumping toward the closed substation gate and its metal returns cannot skip the buzzer', () => {
+  const s = { yaw: -powerEntry.angle }
+  const w = walker(town, s, true, H)
+  for (const offset of [-3, 0, 1.5]) {
+    const [x, z] = powerPoint(offset, 1.8)
+    Object.assign(s, { x, z })
+    w.reset()
+    w.jump()
+    w.step(1.15, 0, -1, true)
+    assert.ok(s.z < powerPoint(offset, 0)[1])
+    assert.equal(s.jump, 0)
+  }
 })
 
 test('buzz in on foot, keep the swing clear, close behind the walker and reopen from inside', () => {

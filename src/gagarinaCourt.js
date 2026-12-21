@@ -45,7 +45,7 @@ export function officeObstacles(at) {
   at(slide)(0.801, 0, 4.37, 1.22)
   at(frameBars)(0, 0, 2.98, 1.083)
   at(sandpit)(0, 0, 2.26, 1.76)
-  at(fence)(5.89, 0, 11.83, 0.083)
+  at(fence)(5.89, 0, 11.83, 0.083, 0.67)
 }
 
 const begins = (line, x, z) => line[0][0] === x && line[0][1] === z

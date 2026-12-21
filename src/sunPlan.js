@@ -163,10 +163,12 @@ export function sunBlocked(x, z, state, upper) {
     return true
   return !upper && (u - clerk[0]) ** 2 + (d - clerk[1]) ** 2 < 0.57 ** 2
 }
-export function sunCeiling(x, z, upper) {
+export function sunCeiling(x, z, upper, feet = -Infinity) {
   const p = sunCoords(x, z)
   if (!p) return Infinity
   const [u, d] = p
+  // The doorway lintel is below a player standing on the outside canopy.
+  if (d < 0 && feet >= sill + 2.25) return Infinity
   if (!upper && Math.abs(u - doorX) <= 1.35 && d >= -1.9 && d < 0.4) return sill + 2.25
   if (!inSunShop(x, z)) return Infinity
   return sill + (upper || (u > stair.wall && d >= stair.start) ? 5.51 : rise - 0.14)

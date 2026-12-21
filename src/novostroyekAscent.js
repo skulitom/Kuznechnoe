@@ -127,9 +127,10 @@ export function gradeAscents(raw, rear) {
 // Leave the final tread of the long stair clear of the upper drive.
 export const railings = ascents.flatMap((s) => {
   const length = s.len - s.run * (s === forty ? 2 : 1)
-  return [-1, 1].map((side) =>
-    site(...s.point((length + s.run) / 2, side * (s.width / 2 - 0.042)), length, 0.06, s.a),
-  )
+  return [-1, 1].map((side) => ({
+    ...site(...s.point((length + s.run) / 2, side * (s.width / 2 - 0.042)), length, 0.06, s.a),
+    top: (x, z) => s.low + (s.along(x, z) / s.run + 0.5) * s.rise + 0.97,
+  }))
 })
 export const utilityPoles = [
   [...forty.point(1.08, 3.74), 7.45],

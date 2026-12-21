@@ -62,20 +62,26 @@ export function findGrip(roof, x, z, dx, dz, feet, freePeak, clear) {
     const lip = at(distance)
     if (lip <= freePeak + 0.02) continue
     if (lip > handHeight || Math.abs(at(distance - 0.05) - lip) < 0.1) return
-    const end = distance + 0.5
-    const top = at(end)
-    if (Math.abs(top - lip) > 0.55) return
-    for (const side of [-0.16, 0.16]) {
-      if (Math.abs(at(end, side) - top) > 0.22) return
+    // Prefer a full stride. A shallow canopy or an angled approach can
+    // leave less space before a wall, but still enough for both feet.
+    for (const steps of [10, 6]) {
+      const end = distance + steps * 0.05
+      const top = at(end)
+      if (Math.abs(top - lip) > 0.55 ||
+          Math.abs(at(end, -0.16) - top) > 0.22 || Math.abs(at(end, 0.16) - top) > 0.22) continue
+      // Don't climb through intervening walls, over water, or onto a spike.
+      const clearance = Math.max(lip, top) + 0.1
+      let blocked = false
+      for (let j = 1; j <= i + steps; j++) {
+        const d = j * 0.05
+        if (at(d) > clearance || !clear(x + dx * d, z + dz * d, clearance)) {
+          blocked = true
+          break
+        }
+      }
+      if (!blocked) return { x, z, feet, dx: dx * end, dz: dz * end, top, clearance, time: 0,
+        duration: 0.36 + 0.16 * (clearance - feet) }
     }
-    // Don't climb through intervening walls, over water, or onto a spike.
-    const clearance = Math.max(lip, top) + 0.1
-    for (let j = 1; j <= i + 10; j++) {
-      const d = j * 0.05
-      if (at(d) > clearance || !clear(x + dx * d, z + dz * d, clearance)) return
-    }
-    return { x, z, feet, dx: dx * end, dz: dz * end, top, clearance, time: 0,
-      duration: 0.36 + 0.16 * (clearance - feet) }
   }
 }
 

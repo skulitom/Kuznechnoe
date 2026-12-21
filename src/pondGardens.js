@@ -54,7 +54,12 @@ const panels = lines.flatMap((line) =>
   }),
 )
 export function gardenObstacles() {
-  return [gate, ...panels, ...huts.map(([p]) => p), ...greenhouses.map(([p]) => p)].map((p) => p.ring)
+  return [
+    { ring: gate.ring, height: 1.77 },
+    ...panels.map(({ ring }) => ({ ring, height: 1.36 })),
+    ...huts.map(([p]) => p),
+    ...greenhouses.map(([p]) => p),
+  ]
 }
 
 export function hut([p, eaves, rise, paint, kind], { H, frame, rod, wood, solid, cover }) {

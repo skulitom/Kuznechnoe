@@ -57,21 +57,21 @@ export function creekFloor(x, z, ground) {
 
 export function creekObstacles() {
   const rings = []
-  function rect([x, z, t = 0], u, v, w, d) {
-    rings.push(
-      [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ].map(([a, b]) => {
-        const i = u + (a * w) / 2,
-          j = v + (b * d) / 2
-        return [x + Math.cos(t) * i - Math.sin(t) * j, z + Math.sin(t) * i + Math.cos(t) * j]
-      }),
-    )
+  function rect([x, z, t = 0], u, v, w, d, top) {
+    const ring = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([a, b]) => {
+      const i = u + (a * w) / 2,
+        j = v + (b * d) / 2
+      return [x + Math.cos(t) * i - Math.sin(t) * j, z + Math.sin(t) * i + Math.cos(t) * j]
+    })
+    rings.push({ ring, top })
   }
-  rect(span, reach * 0.5, 0.891, reach, 0.054)
+  rect(span, reach * 0.5, 0.891, reach, 0.054, (x, z) =>
+    deckHeight((x - span[0]) * Math.cos(span[2]) + (z - span[1]) * Math.sin(span[2])) + 1.056)
   rect(brace, 0, 0, 0.24, 0.24)
   rect(brace, 3.38, 0, 0.23, 0.24)
   for (const s of [-1, 1]) {

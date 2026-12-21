@@ -1,6 +1,6 @@
 import { novBuildings, novSheds, byYard } from './novYards.js'
 import { pondHuts, pondFences, pondTrails, pondBeds } from './forestPondPlan.js'
-import { gardens, gardenEdges, inGarden, site, pathBounds, plotPaths } from './allotmentPlan.js'
+import { gardens, gardenEdges, panelHeight, inGarden, site, pathBounds, plotPaths } from './allotmentPlan.js'
 import { paving } from './paving.js'
 import { Color } from 'three'
 import { hut, pondGardens } from './pondGardens.js'
@@ -370,7 +370,7 @@ export function allotments({
   for (const { x, z, w, a, i, point } of withPond([...gardenEdges, ...fences], pondFences)) {
     const { local: p, box } = frame(x, 0, z, a),
       n = ceil(w / 2.327),
-      h = 1.174 + (i % 4) * 0.087
+      h = panelHeight(i)
     const height = (u) => H(...point(u, 0))
     const q = (u, y, v = 0) => p(u, height(u) + y, v)
     const timber = i % 4 === 0 || i === 5 || i === 10
