@@ -51,6 +51,7 @@ import {
   ExternalLink,
   RotateCcw,
   Move,
+  Hand,
   Orbit,
   Scan,
   Volume2,
@@ -227,6 +228,7 @@ function help() {
     <p>${icon(Orbit)}<span><b>Обзор</b> Вращайте и наклоняйте камеру левой кнопкой мыши. Масштаб меняется колёсиком или двумя пальцами.</span></p>
     <p>${icon(Move)}<span><b>Перемещение</b> Перетаскивайте вид правой кнопкой мыши или двумя пальцами. Можно использовать стрелки. Двойной щелчок приближает выбранное место.</span></p>
     <p>${icon(Footprints)}<span><b>Прогулка</b> Идите с помощью WASD (ЦФЫВ) или стрелок. Для бега удерживайте Shift, для прыжка нажмите пробел. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Для ускорения удерживайте Shift или кнопку «Быстрее» на телефоне. Зимой по льду можно ходить. Чтобы присесть на ходу или на бегу, удерживайте C (С). Ctrl используйте со стрелками. Чтобы включить или выключить фонарик, нажмите F (А) или коснитесь его значка. В полноэкранном режиме (G) с захватом мыши браузер может разрешить Ctrl с WASD. Иначе Ctrl+W закрывает вкладку, а Ctrl+Shift+W — окно. Чтобы забраться на уступ, прыгните и продолжайте двигаться к нему. У низкой крыши повернитесь к краю и прыгните. Если дотянетесь, то подтянетесь автоматически. Кнопка с динамиком или клавиша N (Т) включает и выключает звуки природы, в том числе хруст снега под ногами зимой. Щёлкните по сцене, чтобы осматриваться мышью. Esc вернёт курсор. У дверей «Пятёрочки» и «Солнышка» нажмите E (У) или коснитесь кнопки на экране. Так же можно поднять откидную часть прилавка в «Солнышке». Чтобы сесть на скамейку или в кресло электрички, посмотрите на свободное место и нажмите E (У) или коснитесь кнопки «Сесть». Чтобы встать, нажмите E ещё раз, пробел или начните идти. На телефоне двигайтесь джойстиком и поворачивайте камеру пальцем.</span></p>
+    <p>${icon(Hand)}<span><b>Вместе</b> Нажмите V (М), чтобы помахать рукой. Когда вы гуляете вдвоём, стрелка показывает направление к другу. Коснитесь ладони, чтобы помахать в ответ.</span></p>
     <p>${icon(Smartphone)}<span><b>Телефон</b> Нажмите Q (Й), чтобы посмотреть достижения, кошек, пасхалки и инвентарь. Для поворота камеры используйте J и L. В режиме прогулки B включает и убирает бинокль.</span></p>
     <p>${icon(CloudSnow)}<span><b>Погода и освещение</b> В меню справа вверху выберите время года, погоду и время суток. Чтобы земля покрылась снегом, выберите зиму. Для снегопада включите «Снег».</span></p>
     <p>${icon(MapIcon)}<span><b>Старт с карты</b> Нажмите «Выбрать старт», укажите точку на карте и выберите «Идти отсюда». Клавиша M вернёт вас на карту.</span></p>
@@ -240,6 +242,7 @@ function help() {
     <p>${icon(Orbit)}<span><b>Orbit</b> Drag to turn and tilt. Scroll or pinch to zoom.</span></p>
     <p>${icon(Move)}<span><b>Move</b> Right-drag, use two fingers or press the arrow keys. Double-click the ground to move closer.</span></p>
     <p>${icon(Footprints)}<span><b>Walk</b> Move with WASD or arrows, hold Shift to run and press Space to jump. Walk into a lake to start swimming automatically. Hold Shift or the Faster button on touchscreens to swim faster. In winter you can walk on the ice. Hold C to crouch while walking or running. Ctrl also works with the arrow keys. Press F or tap the flashlight to switch it on or off. For Ctrl with WASD, press G and use mouse look in a browser that allows keyboard lock. Otherwise Ctrl+W can close the tab and Ctrl+Shift+W can close the window. To climb a ledge, jump and keep moving toward it. Face a low roof and jump near the edge to pull yourself up automatically if it’s within reach. Press N or use the speaker button to toggle nature sounds, including the crunch of snow underfoot in winter. Click the scene to look with your mouse. Esc releases it. Face the doors at Pyaterochka or Solnishko and press E or tap the prompt. Use the same control for the counter hatch in Solnishko. Face a bench or a blue seat on the commuter train, then press E or tap Sit down. To get up, press E again, press Space or start walking. On touchscreens use the stick and swipe to look.</span></p>
+    <p>${icon(Hand)}<span><b>Together</b> Press V to wave. On a shared walk the arrow points toward your friend. Tap the hand to wave back.</span></p>
     <p>${icon(Smartphone)}<span><b>Phone</b> Press Q for achievements, cats, Easter eggs and inventory. J and L turn the camera. In Walk mode, B raises and lowers the binoculars.</span></p>
     <p>${icon(CloudSnow)}<span><b>Weather and light</b> Open the season menu at the top right to choose weather and time of day. Winter covers the ground in snow. Choose Snow for falling flakes in any season.</span></p>
     <p>${icon(MapIcon)}<span><b>Start on the map</b> Choose Pick walk start, tap a spot and select Walk here. Press M to return to the map.</span></p>
@@ -1635,6 +1638,10 @@ function navigate() {
       else el('fullscreen').click()
       return
     }
+    if (k === 'v' && s.mode === 'walk' && e.target.tagName !== 'INPUT') {
+      if (!e.repeat) friends.wave()
+      return
+    }
     if (k === 'n' && s.mode === 'walk' && ambience.supported) {
       if (!e.repeat) ambience.toggle()
       return
@@ -1748,7 +1755,7 @@ async function start() {
   })
   chart = atlas(map, data, H)
   friends = together({
-    world, s, player, dialog, modal, icon, tell, startHost, travel,
+    world, s, player, dialog, modal, icon, tell, startHost, travel, reduced,
     invalidate: () => { dirty = true },
   })
   header()

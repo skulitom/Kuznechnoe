@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { jacketColor, openHand } from './wave.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // The origin is the soles when standing and the plank when seated.
@@ -91,6 +92,9 @@ export function trailWalker() {
   part(head, new T.CylinderGeometry(0.15, 0.15, 0.068, 24), navy, 0, 0.201, -0.019)
   box(head, cream, 0, 0.203, -0.17, 0.046, 0.036, 0.009)
   const limbs = []
+  const hand = openHand()
+  hand.position.y = -0.273
+  hand.visible = false
   for (const side of [-1, 1]) {
     ball(head, skin, side * 0.118, 0.094, -0.011, 0.023, 0.037, 0.025)
     ball(head, 0x312423, side * 0.047, 0.122, -0.143, 0.009, 0.012, 0.006)
@@ -111,7 +115,8 @@ export function trailWalker() {
     limb(arm, null, -0.128, 0.419, 0.09)
     limb(fore, null, -0.117, 0.357, 0.076)
     limb(fore, navy, -0.249, 0.113, 0.056)
-    ball(fore, skin, 0, -0.321, -0.01, 0.053, 0.076, 0.057)
+    const fist = ball(fore, skin, 0, -0.321, -0.01, 0.053, 0.076, 0.057)
+    if (side === 1) fore.add(hand)
     leg.position.x = side * 0.105
     shin.position.y = -0.425
     foot.position.y = -0.395
@@ -120,7 +125,7 @@ export function trailWalker() {
     box(foot, boot, 0, -0.017, -0.044, 0.164, 0.166, 0.277, 0.048)
     box(foot, seam, 0, -0.081, -0.044, 0.166, 0.056, 0.282, 0.021)
     for (let i = 0; i < 3; i++) box(foot, 0xb79c79, 0, 0.028, -0.096 - i * 0.026, 0.096, 0.012, 0.013)
-    limbs.push({ side, arm, fore, leg, shin, foot })
+    limbs.push({ side, arm, fore, fist, leg, shin, foot })
   }
   let yaw = 0,
     phase = 0,
@@ -128,13 +133,13 @@ export function trailWalker() {
     duck = 0,
     immersion = 0,
     previous = null
-  function update(p, dt, guest, camera, instant) {
+  function update(p, dt, guest, camera, instant, wave) {
     if (!p) {
       root.visible = false
       previous = null
       return
     }
-    shell.color.setHex(guest ? 0xeba331 : 0x278db0)
+    shell.color.setHex(jacketColor(guest))
     const seated = p.seatYaw != null
     shadow.visible = !seated && !p.jumping && !p.climbing && p.depth < 0.03
     const pos = root.position
@@ -173,7 +178,7 @@ export function trailWalker() {
       chest.rotation.x = -1.18
       head.rotation.x = 1.03 - p.pitch * 0.26
     }
-    for (const { side, arm, fore, leg, shin, foot } of limbs) {
+    for (const { side, arm, fore, fist, leg, shin, foot } of limbs) {
       const swing = side * walk
       leg.rotation.x = bend + swing * 0.62 + (p.jumping ? 0.32 : 0)
       shin.rotation.x = -bend * 2 - Math.max(0, -swing) * 0.54 - (p.jumping ? 0.65 : 0)
@@ -197,6 +202,19 @@ export function trailWalker() {
         fore.rotation.x = 0.84
       }
       if (p.climbing) arm.rotation.x = 2.45
+      if (side === 1) {
+        // Blend only the waving arm. Walking, crouching and seated poses continue underneath.
+        const lift = wave?.lift ?? 0
+        const swing = wave?.swing ?? 0
+        arm.rotation.y = 0.55 * lift
+        arm.rotation.x += (0.32 * duck - arm.rotation.x) * lift
+        arm.rotation.z += (1.31 - arm.rotation.z) * lift
+        fore.rotation.x *= 1 - lift
+        fore.rotation.z = (1.8 + 0.31 * swing) * lift
+        hand.rotation.set(0, 0.43, Math.PI + 0.17 * swing)
+        hand.visible = lift > 0.16
+        fist.visible = !hand.visible
+      }
     }
     previous = p
     root.visible = !camera || Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > 0.55

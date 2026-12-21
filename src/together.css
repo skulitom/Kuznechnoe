@@ -1,3 +1,113 @@
+#walkFriend {
+  position: absolute;
+  left: var(--gutter);
+  top: calc(max(25px, env(safe-area-inset-top)) + 78px);
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 30px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#app:not([data-mode='walk']) #walkFriend {
+  display: none;
+}
+#walkFriend > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px 0 7px;
+}
+#walkFriend .walkerBadge {
+  margin-left: 3px;
+  color: #eba331;
+}
+#walkFriend.guest .walkerBadge {
+  color: #278db0;
+}
+#walkFriend > span svg {
+  fill: currentColor;
+  color: var(--sun);
+}
+#walkFriend.guest > span svg {
+  color: #67cfef;
+}
+#wave {
+  padding: 0 12px;
+  min-height: 38px;
+  border-radius: inherit;
+  background: #ffffff18;
+  font-size: inherit;
+  touch-action: manipulation;
+}
+#wave svg {
+  color: var(--sun);
+  transform: rotate(-18deg);
+}
+#wave kbd {
+  font: inherit;
+  font-size: 11px;
+  border: 1px solid #ffffff55;
+  border-radius: 5px;
+  padding: 1px 4px;
+}
+#wave:disabled {
+  cursor: default;
+  opacity: 0.87;
+}
+#walkFriend.reply #wave,
+#wave:enabled:hover {
+  background: var(--sun);
+  color: var(--ink);
+}
+#walkFriend.reply #wave svg,
+#wave:enabled:hover svg {
+  color: inherit;
+}
+@media (pointer: coarse) {
+  #wave {
+    min-height: 44px;
+  }
+  #wave kbd {
+    display: none;
+  }
+}
+@media (max-width: 990px) {
+  #walkFriend {
+    top: calc(max(14px, env(safe-area-inset-top)) + 174px);
+  }
+}
+/* Leave the second row to the view switcher on short phones. */
+@media (max-height: 600px) and (min-width: 711px) {
+  #walkFriend {
+    top: 54px;
+  }
+}
+@media (max-width: 710px) and (max-height: 600px) {
+  #walkFriend {
+    top: 174px;
+  }
+}
+@media (max-width: 380px), (max-width: 710px) and (max-height: 600px) {
+  #wave span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-height: 360px) and (min-width: 500px) and (max-width: 710px) {
+  #walkFriend {
+    top: 110px;
+  }
+  #app[data-mode='walk']:has(#walkFriend:not([hidden])) #status {
+    max-width: calc(100vw - 360px);
+  }
+}
+#app.locked #walkFriend {
+  top: max(16px, env(safe-area-inset-top));
+}
 #together {
   position: relative;
   font-weight: 620;

@@ -51,11 +51,14 @@ The travel line is a visual reconstruction. It does not establish public access,
 1. On the hosted site choose **Together → Invite a friend → Copy invite link**. With the mouse captured, press Esc to see the controls. On smaller screens look for the two-person icon.
 2. Send the link privately and keep the original tab open. Your friend opens it and selects **Join walk**. The game looks for a clear spot near your current position.
 3. Your maps, cameras, language, weather and seasons work independently. The guest wears amber and the host wears blue. The orange arrow marks your friend on the map. **Together → Meet friend** brings you back together.
-4. **Leave** lets the guest disconnect and use the same invitation again. **End walk** or closing the host tab ends this invitation.
+4. Press **V** in Walk or tap the hand to wave. The arrow beside it points toward your friend and shows how far away they are. **Wave back** appears for a few seconds when they wave, even if they’re off screen. You can also press **V** on a solo walk.
+5. **Leave** lets the guest disconnect and use the same invitation again. **End walk** or closing the host tab ends this invitation.
+
+На прогулке нажмите **V (М)** или коснитесь ладони, чтобы помахать другу. Стрелка показывает направление и расстояние до него. Когда друг машет, на несколько секунд появляется кнопка **Помахать в ответ**.
 
 If you are running locally, a localhost link only opens on the host computer. Run `npm run friends` to make a standalone `Kuznechnoe-Friends.html` from the public assets. Give your friend a copy once. In this edition choose **Together → Create invite → Copy code**. Your friend can paste the code or a complete web invite into **Together** in their own copy. Keep the private panorama edition to yourself.
 
-Hosting or accepting an invite starts a WebRTC data connection via [PeerJS](https://peerjs.com/client/faq). Browsers may expose network addresses to each other and use the configured connectivity services or a relay. Invite someone you trust. The game sends character position, orientation and movement state. It does not request camera, microphone or location access. Both devices need internet. Restrictive networks may block the connection.
+Hosting or accepting an invite starts a WebRTC data connection via [PeerJS](https://peerjs.com/client/faq). Browsers may expose network addresses to each other and use the configured connectivity services or a relay. Invite someone you trust. The game sends character position, orientation, movement state and waves. It does not request camera, microphone or location access. Both devices need internet. Restrictive networks may block the connection.
 
 Run `node --test tools/test_walk.mjs tools/test_together.mjs` for local checks. The optional online test `python tools/test_together.py` opens two temporary Chrome profiles against the development server and connects them through PeerJS. Pass the standalone HTML path to check the code-based flow instead.
 

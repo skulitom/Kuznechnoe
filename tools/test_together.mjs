@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { invitation, inviteText, position, readPosition, walkParty } from '../src/walkParty.js'
+import { wavePose, waveDuration } from '../src/wave.js'
 import { walker } from '../src/walk.js'
 import { roofField } from '../src/roofWalk.js'
 import { shopPoint } from '../src/shopPlan.js'
@@ -119,6 +120,50 @@ test('a bad invite or a third guest cannot receive poses or displace the active 
   assert.equal(active, 'idle')
   assert.equal(second.out.at(-1), 'bye')
 })
+test('waves are one-shot events between paired walkers and cannot spawn or move a guest', (t) => {
+  const peer = new EventEmitter(), c = connection()
+  peer.connect = () => c
+  peer.destroy = () => peer.emit('close')
+  const events = []
+  const room = walkParty({
+    makePeer: () => peer,
+    changed: () => {},
+    sample: () => position(pose, player),
+    receive: (_, spawn) => events.push(spawn ? 'join' : 'move'),
+    onWave: () => events.push('wave'),
+  })
+  t.after(() => room.leave())
+  room.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome')
+  c.emit('data', 'wave')
+  room.wave()
+  assert.equal(c.out.length, 1)
+  const sample = JSON.stringify(position(pose, player))
+  c.emit('data', sample)
+  c.emit('data', 'wave visitor')
+  c.emit('data', 'wave')
+  c.emit('data', sample)
+  assert.deepEqual(events, ['join', 'wave', 'move'])
+  room.wave()
+  assert.deepEqual(c.out, ['join ' + invitation(code).key, sample, 'wave'])
+  room.leave()
+  room.wave()
+  c.emit('data', 'wave')
+  assert.equal(events.length, 3)
+  assert.equal(c.out.at(-1), 'bye')
+})
+
+test('waves rise, sweep in both directions and return to rest, or hold still with reduced motion', () => {
+  assert.equal(wavePose(waveDuration, false).lift, 0)
+  assert.ok(wavePose(waveDuration - 0.48, false).swing > 0.9)
+  assert.ok(wavePose(waveDuration - 0.79, false).swing < -0.9)
+  assert.deepEqual(wavePose(0.5, true), { lift: 1, swing: 0 })
+  assert.equal(wavePose(0, true), null)
+  assert.equal(wavePose(0, false), null)
+})
+
 test('the guest spawns only on the first pose, never on movement or a later update', (t) => {
   const peer = new EventEmitter(),
     c = connection()

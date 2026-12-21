@@ -28,6 +28,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { asset, photoURL } from './assets.js'
 import * as T from 'three'
+import { waveView } from './wave.js'
 import { neighbourhoodCats } from './cats.js'
 import { easterEggs } from './easterEggs.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
@@ -251,6 +252,7 @@ export async function createWorld(canvas, data, found) {
       }
     }
   }
+  let showWave
   function render(state, time, walkSurface = floor) {
     const { x, z, yaw, pitch, r, mode } = state
     showEggs(state)
@@ -288,6 +290,11 @@ export async function createWorld(canvas, data, found) {
       camera.updateProjectionMatrix()
     }
     camera.lookAt(view)
+    if (state.wave && !showWave) {
+      scene.add(camera)
+      showWave = waveView(camera)
+    }
+    showWave?.(state.wave)
     // Use physical pixels and the final lens, including binoculars and seated views.
     climate.flashlight.value.set(
       canvas.width / 2, canvas.height / 2, 2 / (canvas.height * camera.projectionMatrix.elements[5]),

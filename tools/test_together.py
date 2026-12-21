@@ -70,6 +70,7 @@ with sync_playwright() as pw:
             return [...document.querySelectorAll('#tools button,#brand')].filter(b=>{const r=b.getBoundingClientRect()
               return r.width>0&&r.right>nav.left&&r.left<nav.right&&r.y<nav.bottom&&r.bottom>nav.top}).map(b=>b.id)}""")
             assert not overlap, (width, overlap)
+        assert host.locator('#wave').is_hidden()
         host.click('#together')
         shot(host,'open')
         assert '0.peerjs.com' not in sockets
@@ -97,8 +98,20 @@ with sync_playwright() as pw:
         print('joined at distance',dist(h,g),flush=True)
         shot(host,'host')
         shot(guest,'guest')
+        host.keyboard.press('v')
+        until(guest,"t.friendWaving")
+        guest.wait_for_selector('#walkFriend.reply')
+        shot(guest, 'wave')
+        guest.locator('#wave').tap()
+        until(host,"t.friendWaving")
+        assert dist(state(host),h)<.02 and dist(state(guest),g)<.02
+        for page in (host,guest):
+            page.evaluate('advanceTime(2200)')
+            until(page,"!t.waving&&!t.friendWaving")
+        shot(host,'after-wave')
         host.click('[data-mode=map]')
         until(host,"s.mode==='map'")
+        assert host.locator('#wave').is_hidden()
         step(guest,'a',360)
         until(host,"Math.hypot(t.friend.x-"+str(g['x'])+", t.friend.z-("+str(g['z'])+"))>.32")
         assert state(guest)['mode']=='walk'
@@ -126,6 +139,10 @@ with sync_playwright() as pw:
         until(guest, "Number.isFinite(t.friend?.seatYaw)")
         guest.wait_for_timeout(450)
         shot(guest, 'seated-host')
+        host.keyboard.press('v')
+        until(guest,"t.friendWaving&&Number.isFinite(t.friend?.seatYaw)")
+        assert state(host)['seated']
+        shot(guest, 'seated-wave')
         guest.locator('#shopDoor.bench').tap()
         until(host, "Number.isFinite(t.friend?.seatYaw)")
         assert 0.5 < dist(state(host), state(guest)) < 1
@@ -138,6 +155,7 @@ with sync_playwright() as pw:
         guest.click('#leaveWalk')
         until(host,"t.status==='waiting'&&!t.friend")
         assert state(guest)['together']['status']=='idle'
+        assert guest.locator('#wave').is_hidden() and host.locator('#wave').is_hidden()
         guest.click('#together')
         guest.fill('#invitation',link)
         guest.click('#joinWalk')

@@ -66,8 +66,9 @@ export function readPosition(raw) {
 
 // Only an explicit host or join gesture creates a Peer. A connected pair can
 // continue walking while the signalling service is temporarily unreachable.
-export function walkParty({ makePeer, sample, receive, changed }) {
+export function walkParty({ makePeer, sample, receive, changed, onWave }) {
   let room = null
+  const canSend = (link) => link?.open && (link.dataChannel?.bufferedAmount ?? 0) <= 4096
   function end(reason = 'idle', notify = true) {
     const r = room
     room = null
@@ -149,6 +150,11 @@ export function walkParty({ makePeer, sample, receive, changed }) {
         }
         if (conn !== r.link) return
         if (data === 'bye') return dropped(conn, 'ended')
+        // A gesture is a one-shot event, never part of the saved pose or heartbeat.
+        if (data === 'wave') {
+          if (r.ready) onWave?.()
+          return
+        }
         const pose = readPosition(data)
         if (!pose) return
         r.lastSeen = Date.now()
@@ -172,7 +178,7 @@ export function walkParty({ makePeer, sample, receive, changed }) {
       if (r.link) {
         if (now - r.lastSeen > (r.ready ? 35000 : 15000)) return dropped(r.link)
         if (!host && !r.ready) return
-        if (!r.link.open || r.link.dataChannel?.bufferedAmount > 4096) return
+        if (!canSend(r.link)) return
         const pose = sample()
         if (!pose) return
         const message = JSON.stringify(pose)
@@ -219,6 +225,9 @@ export function walkParty({ makePeer, sample, receive, changed }) {
   return {
     start,
     leave: () => end(),
+    wave() {
+      if (room?.ready && canSend(room.link)) room.link.send('wave')
+    },
     get active() {
       return !!room
     },
