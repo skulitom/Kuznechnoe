@@ -1,20 +1,20 @@
 import * as T from 'three'
-import { catModel, petModel } from './catModel.js'
+import { catLighting, catModel, petModel } from './catModel.js'
 import { inShop } from './marketPlan.js'
 import { inSunShop } from './sunPlan.js'
 
-// Resting places use the same local metres as the walk. The last two
-// numbers are the surface above terrain and the cat's resting yaw.
+// Local metres, height above terrain, resting yaw and the surface
+// that reflects light onto the underside of the coat.
 export const cats = [
-  ['Ryzhik', 'Рыжика', 'ginger', 1204.108, 84.638, 0.084, 0.67], // Solnishko
-  ['Busya', 'Бусю', 'calico', 800.746, 1082.3, 0.114, -0.6], // station
-  ['Dymok', 'Дымка', 'smoke', 1261.729, -165.717, 0.077, -0.7], // fountain
-  ['Marusya', 'Марусю', 'tuxedo', 1294.163, -89.887, 0.068, -2.35], // market
-  ['Barsik', 'Барсика', 'brown', 1318.351, 21.559, 0.076, 2.13], // left of Pyaterochka
-  ['Persik', 'Персика', 'ginger', 1150.116, -150.636, 0, 2.02], // crossing
-  ['Sonya', 'Соню', 'calico', 1201.574, 396.248, 0, 2.9], // church
-  ['Sima', 'Симу', 'smoke', 1112.593, -155.017, 0.103, 2.66], // square
-].map(([name, ru, coat, x, z, lift, yaw]) => ({ name, ru, coat, x, z, lift, yaw }))
+  ['Ryzhik', 'Рыжика', 'ginger', 1204.108, 84.638, 0.084, 0.67, 'gravel'], // Solnishko
+  ['Busya', 'Бусю', 'calico', 800.746, 1082.3, 0.114, -0.6, 'sand'], // station
+  ['Dymok', 'Дымка', 'smoke', 1261.729, -165.717, 0.077, -0.7, 'paving'], // fountain
+  ['Marusya', 'Марусю', 'tuxedo', 1294.163, -89.887, 0.068, -2.35, 'asphalt'], // market
+  ['Barsik', 'Барсика', 'brown', 1318.351, 21.559, 0.076, 2.13, 'asphalt'], // left of Pyaterochka
+  ['Persik', 'Персика', 'ginger', 1150.116, -150.636, 0, 2.02, 'grass'], // crossing
+  ['Sonya', 'Соню', 'calico', 1201.574, 396.248, 0, 2.9, 'grass'], // church
+  ['Sima', 'Симу', 'smoke', 1112.593, -155.017, 0.103, 2.66, 'paving'], // square
+].map(([name, ru, coat, x, z, lift, yaw, surface]) => ({ name, ru, coat, x, z, lift, yaw, surface }))
 
 const duration = 3
 const smooth = (v, a, b) => T.MathUtils.smoothstep(v, a, b)
@@ -23,6 +23,7 @@ const distance = (s, cat) => Math.hypot(s.x - cat.x, s.z - cat.z)
 
 export function neighbourhoodCats(scene, terrain) {
   const spots = cats.map(c => ({ ...c, y: terrain(c.x, c.z) + c.lift, facing: c.yaw }))
+  const lighting = catLighting()
   const point = new T.Vector3()
   let stroke, hand
   function nearby(s) {
@@ -73,7 +74,7 @@ export function neighbourhoodCats(scene, terrain) {
     c.root.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), up.normalize())
     c.body = new T.Group()
     c.root.add(c.body)
-    c.animate = catModel(c.body, c.coat)
+    c.animate = catModel(c.body, c.coat, lighting.material)
     scene.add(c.root)
   }
   function draw(s, time, camera, view, fov, reduced, aspect) {
@@ -82,6 +83,7 @@ export function neighbourhoodCats(scene, terrain) {
     if (hand) hand.visible = false
     if (!c) return fov
     if (!c.root) place(c)
+    lighting.update(c, s)
     c.root.visible = true
     const d = distance(s, c)
     const facing = d < 0.33 ? s.yaw : Math.atan2(s.x - c.x, s.z - c.z)
@@ -101,7 +103,7 @@ export function neighbourhoodCats(scene, terrain) {
     // immediately releases the view without changing position or heading.
     if (!hand) {
       hand = new T.Group()
-      hand.animate = petModel(hand)
+      hand.animate = petModel(hand, lighting.material, lighting.heart)
     }
     if (hand.parent !== c.body) c.body.add(hand)
     hand.visible = true
@@ -113,5 +115,9 @@ export function neighbourhoodCats(scene, terrain) {
     const portrait = 2 * T.MathUtils.radToDeg(Math.atan(0.324 / aspect))
     return T.MathUtils.lerp(fov, Math.max(56, portrait), focus)
   }
-  return { action, step, pet, status, draw, get petting() { return !!stroke } }
+  return {
+    materials: [lighting.material, lighting.heart],
+    action, step, pet, status, draw,
+    get petting() { return !!stroke },
+  }
 }

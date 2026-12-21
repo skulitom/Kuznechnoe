@@ -56,18 +56,63 @@ function contact(root) {
   const p = geo.attributes.position, rgba = []
   for (let i = 0; i < p.count; i++) {
     const r = Math.hypot(p.getX(i), p.getY(i))
-    rgba.push(0.026, 0.012, 0.009, 0.74 * (1 - r * r) ** 3)
+    // Neutral contact darkening cannot brighten blue shadows at night.
+    rgba.push(0, 0, 0, 0.72 * (1 - r * r) ** 2)
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(rgba, 4))
-  geo.scale(0.295, 0.38, 1).rotateX(-Math.PI / 2).translate(0, 0.007, -0.026)
+  geo.scale(0.32, 0.39, 1).rotateX(-Math.PI / 2).translate(0, 0.009, -0.009)
   root.add(new T.Mesh(geo, new T.MeshBasicMaterial({
     vertexColors: true, transparent: true, depthWrite: false,
   })))
 }
 
-export function catModel(root, coat) {
+// Approximate bounce from the surface under each cat in linear RGB.
+// Only the indirect light picks up ground colour. The sun, shadows,
+// weather and time of day come from the same lights as the street.
+const bounce = {
+  gravel: new T.Color(0.81, 0.74, 0.68),
+  sand: new T.Color(1.04, 0.91, 0.75),
+  asphalt: new T.Color(0.62, 0.64, 0.68),
+  paving: new T.Color(0.86, 0.83, 0.8),
+  grass: new T.Color(0.61, 0.78, 0.49),
+  leaves: new T.Color(0.81, 0.65, 0.45),
+  snow: new T.Color(1.24, 1.33, 1.47),
+}
+
+export function catLighting() {
+  // Only the nearest cat is visible. Share one material with the glove,
+  // including when it moves from one cat to another.
+  const material = new T.MeshLambertMaterial({ vertexColors: true, color: 0xeeeeee })
+  const heart = new T.MeshBasicMaterial({ color: 0xff4767, side: T.DoubleSide })
+  const ground = { value: new T.Color() }
+  const level = { value: 0 }
+  material.onBeforeCompile = shader => {
+    shader.uniforms.catGround = ground
+    shader.uniforms.catLevel = level
+    shader.fragmentShader = 'uniform vec3 catGround; uniform float catLevel;\n' +
+      shader.fragmentShader.replace('#include <lights_fragment_end>', `
+        #include <lights_fragment_end>
+        float down = .5 - .5 * (normal * mat3(viewMatrix)).y;
+        float abovePaws = cameraPosition.y - (vViewPosition * mat3(viewMatrix)).y - catLevel;
+        float contact = smoothstep(.012, .19, abovePaws);
+        reflectedLight.indirectDiffuse *= mix(vec3(.95), catGround, down) * (.58 + .42 * contact);
+        // Soft sky reflection at grazing angles keeps dark fur legible.
+        float rim = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.);
+        reflectedLight.indirectDiffuse += vec3(.036) * rim * rim * (1. - down) * contact;
+      `)
+  }
+  function update(cat, state) {
+    level.value = cat.y
+    const autumn = state.season === 2 && cat.surface === 'grass'
+    const surface = state.season === 3 ? 'snow' : autumn ? 'leaves' : cat.surface
+    ground.value.copy(bounce[surface])
+    if (state.weather === 'rain') ground.value.multiplyScalar(0.78)
+  }
+  return { material, heart, update }
+}
+
+export function catModel(root, coat, material) {
   const [fur, dark, iris] = coats[coat]
-  const material = new T.MeshLambertMaterial({ vertexColors: true })
   const tabby = coat !== 'tuxedo' && coat !== 'calico'
   const shade = (x, y, z) => {
     if (coat === 'calico') {
@@ -121,6 +166,8 @@ export function catModel(root, coat) {
   const eyes = group(neck, 0, 0.008, 0)
   const gaze = sculpt(eyes, material)
   const lids = sculpt(neck, material)
+  // Small, bright reflections still go through the outdoor lighting pass.
+  const glint = new T.Color(3, 3, 3)
   for (const s of [-1, 1]) {
     const ear = coat === 'calico' && s < 0 ? 0xe48334 : dark
     // Tapered ears with inset pink folds.
@@ -134,7 +181,7 @@ export function catModel(root, coat) {
     gaze.oval(ink, x, 0, 0.091, 0.025, 0.021, 0.012, s * 0.14)
     gaze.oval(iris, x, -0.001, 0.095, 0.0215, 0.018, 0.01)
     gaze.oval(0x14121b, x - s * 0.002, 0, 0.101, 0.011, 0.018, 0.006)
-    gaze.oval(0xffffff, x - 0.004, 0.007, 0.107, 0.0042, 0.0042, 0.002)
+    gaze.oval(glint, x - 0.004, 0.007, 0.107, 0.0042, 0.0042, 0.002)
     gaze.oval(cream, x + 0.005, -0.005, 0.107, 0.0018, 0.0018, 0.001)
     lids.line(ink, 0.0025, [x - 0.018, 0.006, 0.098], [x, 0.014, 0.099], [x + 0.018, 0.006, 0.098])
     head.oval(cream, s * 0.019, -0.025, 0.097, 0.032, 0.023, 0.022)
@@ -169,9 +216,9 @@ export function catModel(root, coat) {
 
 // A knitted glove and cuff, with the wrist trailing out of frame.
 // The fingertips touch the forehead between the ears.
-export function petModel(root) {
+export function petModel(root, material, heartMaterial) {
   const glove = group(root)
-  const hand = sculpt(glove, new T.MeshLambertMaterial({ vertexColors: true }))
+  const hand = sculpt(glove, material)
   const wool = 0x215367
   hand.oval(wool, 0.051, 0.015, 0, 0.079, 0.039, 0.049, 0.19)
   hand.oval(0x183f51, 0.049, 0.002, 0.039, 0.041, 0.022, 0.022, 0.22)
@@ -190,7 +237,7 @@ export function petModel(root) {
   outline.bezierCurveTo(-1, 0.98, -0.28, 1.14, 0, 0.64)
   outline.bezierCurveTo(0.28, 1.14, 1, 0.98, 1, 0.39)
   outline.bezierCurveTo(1, -0.11, 0.28, -0.61, 0, -0.9)
-  const heart = new T.Mesh(new T.ShapeGeometry(outline), new T.MeshBasicMaterial({ color: 0xff4767, side: T.DoubleSide }))
+  const heart = new T.Mesh(new T.ShapeGeometry(outline), heartMaterial)
   root.add(heart)
   return (rub, phase, progress) => {
     glove.visible = heart.visible = rub > 0

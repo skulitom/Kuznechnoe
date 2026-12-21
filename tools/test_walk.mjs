@@ -228,6 +228,51 @@ test('the cats are reachable from the street and petting never moves the walker'
   }
 })
 
+test('cats and the glove share outdoor light and pick up the ground under the current paws', () => {
+  const scene = new THREE.Scene()
+  const light = atmosphere()
+  const pets = neighbourhoodCats(scene, H)
+  // The world grades its materials before any cat or glove has been drawn.
+  outdoorMaterials(scene, light, null, H, pets.materials)
+  const [fur, heart] = pets.materials
+  const icon = { ...THREE.ShaderLib.basic, uniforms: {} }
+  heart.onBeforeCompile(icon)
+  assert.equal(icon.uniforms.daylight, light.daylight)
+  const shader = { ...THREE.ShaderLib.lambert, uniforms: {} }
+  fur.onBeforeCompile(shader)
+  const { daylight, air, catGround, catLevel } = shader.uniforms
+  assert.equal(daylight, light.daylight)
+  assert.equal(air, light.air)
+  assert.match(shader.fragmentShader, /gl_FragColor\.rgb \*= daylight/)
+  assert.match(shader.fragmentShader, /reflectedLight\.indirectDiffuse \*= mix/)
+  const visit = (cat, season = 1, weather = 'clear') => {
+    const s = { x: cat.x, z: cat.z + 1.3, mode: 'walk', yaw: 0, pitch: 0.6, season, weather }
+    assert.ok(pets.pet(s, H))
+    pets.step(s, 1.1)
+    pets.draw(s, 1.1, new THREE.Vector3(s.x, H(s.x, s.z) + 1.7, s.z), new THREE.Vector3(), 60, false, 1)
+    let lit = 0
+    scene.traverseVisible(o => {
+      if (!o.material?.isMeshLambertMaterial) return
+      assert.equal(o.material, fur)
+      assert.equal(o.receiveShadow, true)
+      lit++
+    })
+    assert.ok(lit >= 5) // body, tail, head, eyelids and glove
+    assert.equal(catLevel.value, H(cat.x, cat.z) + cat.lift)
+    pets.step(s, 3)
+    return catGround.value.clone()
+  }
+  const meadow = cats.find(c => c.surface === 'grass')
+  const grass = visit(meadow)
+  const asphalt = visit(cats.find(c => c.surface === 'asphalt'))
+  const snow = visit(meadow, 3)
+  assert.ok(grass.g > grass.r && grass.g > asphalt.g)
+  assert.ok(snow.b > snow.r && snow.b > grass.b)
+  assert.ok(visit(meadow, 2).r > grass.r)
+  assert.ok(visit(meadow, 1, 'rain').g < grass.g)
+  assert.deepEqual(visit(meadow), grass)
+})
+
 test('the purr has audible pulses and fades to silence at both ends', () => {
   const buffer = catPurr({
     createBuffer(channels, length, rate) {
@@ -4665,7 +4710,7 @@ test('Pyaterochka packages face the aisle, stay inside the rack and share instan
 
 
 import { periods, skies, readConditions, shareConditions } from '../src/conditions.js'
-import { atmosphere, lightScene } from '../src/atmosphere.js'
+import { atmosphere, lightScene, outdoorMaterials } from '../src/atmosphere.js'
 import { Color as SkyColor, Vector3 as SkyPosition } from 'three'
 
 test('Walk links round-trip the weather and time independently of the season', () => {

@@ -67,12 +67,11 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
 // Grade the outdoor materials in linear space. The landscape uses a mix
 // of custom shaders, unlit sprites and lit meshes. Apply the same optical
 // depth to all three before conversion to the screen colour space.
-export function outdoorMaterials(scene, uniforms, sky, height) {
+export function outdoorMaterials(scene, uniforms, sky, height, extra = []) {
   const seen = new Set()
   const lamps = streetLighting(scene, height, uniforms)
-  scene.traverse((object) => {
-    if (!object.material || object === sky || object === lamps) return
-    for (const mat of [object.material].flat()) {
+  function prepare(material) {
+    for (const mat of [material].flat()) {
       if (seen.has(mat) || mat.userData.cabin) continue
       seen.add(mat)
       const before = mat.onBeforeCompile, key = mat.customProgramCacheKey()
@@ -125,6 +124,11 @@ export function outdoorMaterials(scene, uniforms, sky, height) {
           `)
       }
     }
+  }
+  scene.traverse((object) => {
+    if (object.material && object !== sky && object !== lamps) prepare(object.material)
   })
+  // Models created on approach can register a shared material in advance.
+  prepare(extra)
 }
 

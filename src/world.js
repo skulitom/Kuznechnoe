@@ -214,9 +214,9 @@ export async function createWorld(canvas, data) {
   )
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small)
   const roadside = verges(scene, data, H, season, roads, plants, overcast)
-  outdoorMaterials(scene, climate, dome, H)
-  const weatherFX = precipitation(scene, camera, H, small)
   const cats = neighbourhoodCats(scene, H)
+  outdoorMaterials(scene, climate, dome, H, cats.materials)
+  const weatherFX = precipitation(scene, camera, H, small)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   let lastLight
   const view = new T.Vector3(),
