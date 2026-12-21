@@ -1,4 +1,5 @@
 import { meadowDistance, outlineDistance, pathDistance, trailX } from './ridgeClearings.js'
+import { byTracks, workshops } from './railPlots.js'
 import { pastStationGardens } from './stationGardens.js'
 import { pastPond } from './forestPondPlan.js'
 import { pastFountain } from './fountainPlan.js'
@@ -99,6 +100,7 @@ export function pineDistance(x, z) {
 export function eastGrade(raw, data) {
   churchGrade(raw)
   trackGrade(raw)
+  railwayGrade(raw)
   const n = Math.sqrt(raw.length),
     s = 5600 / (n - 1)
   for (let z = -32; z <= 160; z += s)
@@ -230,6 +232,37 @@ export const eastPines = [
   [1594.3, 446.8, 6.38, 0.112],
   [1590.7, 443.7, 8.57, 0.128],
 ]
+
+// Four-metre terrain cells smear the railway cutting into the timber
+// house and carry the crest behind the workshops across the loading doors.
+// Estimate the floor from the lane and the adjoining apron in each case.
+// Blend the two workshops as a single yard, leaving the track bed untouched.
+function railwayGrade(raw) {
+  const n = Math.sqrt(raw.length), step = 5600 / (n - 1)
+  function level(plots, elevation, feather) {
+    const corners = plots.flatMap(site => site.ring)
+    const low = axis => Math.floor((2800 + Math.min(...corners.map(p => p[axis])) - feather - 4) / step)
+    const high = axis => Math.ceil((2800 + Math.max(...corners.map(p => p[axis])) + feather + 4) / step)
+    const maxI = high(0), maxJ = high(1)
+    for (let j = low(1); j <= maxJ; j++) {
+      for (let i = low(0); i <= maxI; i++) {
+        const x = i * step - 2800, z = j * step - 2800
+        let distance = Infinity
+        for (const site of plots) {
+          const c = Math.cos(site.a), s = Math.sin(site.a)
+          const u = Math.abs((x - site.x) * c + (z - site.z) * s) - site.w / 2
+          const v = Math.abs((z - site.z) * c - (x - site.x) * s) - site.d / 2
+          distance = Math.min(distance, Math.hypot(Math.max(0, u), Math.max(0, v)))
+        }
+        const blend = smooth(1 - (distance - 2.7) / feather)
+        const k = j * n + i
+        raw[k] = Math.round(raw[k] + blend * (100 * elevation - raw[k]))
+      }
+    }
+  }
+  level([byTracks[0]], 11.08, 7)
+  level(workshops, 22.76, 15)
+}
 
 // Ease the crossfall where the track climbs the shoulder. Sample centres
 // before changing the shared elevation grid to avoid order-dependent heights.

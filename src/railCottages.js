@@ -1,0 +1,188 @@
+import { gardenHouses, workshops, byTracks, greenBox, spurPole, newPlots } from './railPlots.js'
+import { gardenRoofs, yardPoles } from './stationGardens.js'
+import { shedDoor } from './yardDoors.js'
+
+// Local +v faces the lane. Reset the footing at each plot so the end of
+// the long railway building and the workshops sit down into the slope.
+function foundation(site, { H, frame }) {
+  const heights = site.ring.map(([x, z]) => H(x, z))
+  const y = Math.max(...heights) - 0.09
+  const base = Math.min(...heights) - y - 0.38
+  const f = frame(site.x, y, site.z, site.a)
+  f.box(0, (base + 0.21) / 2, 0, site.w + 0.03, 0.21 - base, site.d + 0.03, 0x736f66)
+  return f
+}
+
+function windowFrame({ box }, u, v, bottom, width, height, paint) {
+  const mid = bottom + height / 2
+  box(u, mid, v + 0.025, width + 0.15, height + 0.14, 0.085, paint)
+  box(u, mid, v + 0.072, width, height, 0.026, 0x364049)
+  box(u, mid, v + 0.096, 0.049, height, 0.03, paint)
+  box(u, mid + height * 0.23, v + 0.097, width, 0.046, 0.031, paint)
+  box(u, bottom - 0.063, v + 0.079, width + 0.24, 0.064, 0.22, paint)
+}
+
+function cottage(context, site, i) {
+  const { solid, rod, frame, garageBatches: batches } = context
+  const { w, d, paint, eave, rise } = site
+  const office = site === byTracks[1]
+  const large = site === byTracks[0]
+  const f = foundation(site, context)
+  const { box, local: p } = f
+  const trim = office || large ? 0xe1ddd1 : [0xcfbc98, 0xc1cfc2, 0xded7bd][i % 3]
+  const roof = office ? (x, y, z) => p(z, y, -x) : p
+  const half = (office ? d : w) / 2
+  const length = (office ? w : d) / 2
+  const sheet = [0x686760, 0x735146, 0x565d60, 0x747578][i % 4]
+  const wall = (a, b, span) => {
+    const u = span / 2.64, v = (eave - 0.19) / 2.6
+    batches.boards.face([a(0.19), b(0.19), b(eave), a(eave)], paint, [0, 0, 0, u, v, u, v, 0])
+  }
+  for (const k of [-1, 1]) {
+    wall(h => p(-w / 2, h, k * d / 2), h => p(w / 2, h, k * d / 2), w)
+    wall(h => p(k * w / 2, h, -d / 2), h => p(k * w / 2, h, d / 2), d)
+    solid.face([roof(-half, eave, k * length), roof(half, eave, k * length),
+      roof(0, eave + rise, k * length)], paint, null, [0, 1, 2])
+    const edge = z => roof(k * (half + 0.23), eave - rise * 0.23 / half, z)
+    const overhang = length + 0.28
+    batches.cover(edge(-overhang), edge(overhang), roof(0, eave + rise, -overhang), sheet)
+    rod(edge(-overhang), edge(overhang), 0.074, 0x51483e)
+    for (const j of [-1, 1]) {
+      rod(edge(j * overhang), roof(0, eave + rise, j * overhang), 0.078, trim)
+      box(k * w / 2, eave / 2, j * d / 2, 0.12, eave, 0.12, office ? trim : 0x594639)
+    }
+  }
+  const side = frame(...p(-w / 2, 0, 0), site.a + Math.PI / 2)
+  const back = frame(...p(0, 0, -d / 2), site.a + Math.PI)
+  const v = d / 2
+  if (office) {
+    for (let n = 0; n < 5; n++) windowFrame(f, -10 + n * 2.36, v, 0.87, 1.19, 1.89, trim)
+    for (const u of [-3.44, 0, 3.44]) windowFrame(side, u, 0, 0.96, 1.09, 1.74, trim)
+    shedDoor(frame(...p(2.8, 0.19, v), site.a), batches, 1.29, 2.31, 0x797e73, i)
+    box(2.8, 2.71, v + 0.43, 1.95, 0.11, 1.15, 0x666866)
+    box(2.8, 0.09, v + 0.51, 1.84, 0.22, 1.11, 0x949488)
+    for (const u of [6.98, 8.1]) box(u, 2.45, v + 0.04, 0.44, 0.33, 0.13, 0x4e5451)
+  } else {
+    box(0, eave + rise * 0.35, v + 0.04, 0.56, 0.64, 0.14, trim)
+    box(0, eave + rise * 0.35, v + 0.12, 0.42, 0.52, 0.04, 0x3a3d39)
+    if (large) {
+      for (const u of [-1.52, 1.52]) windowFrame(f, u, v, 0.97, 1.76, 1.36, trim)
+      shedDoor(frame(...p(-w / 2, 0.2, 2.2), site.a + Math.PI / 2), batches, 1.05, 2.07, paint, i, true)
+    } else {
+      shedDoor(frame(...p(-w * 0.233, 0.21, v), site.a), batches, 0.92, 1.95, paint, i, true)
+      box(-w * 0.233, 0.11, v + 0.26, 1.29, 0.21, 0.62, 0x857d6b)
+      windowFrame(f, w * 0.19, v, 0.93, w * 0.25, 1.16, trim)
+    }
+    windowFrame(side, -d * 0.19, 0, 0.94, 1.02, 1.14, trim)
+  }
+  for (const k of [-1, 1]) windowFrame(back, k * w / 4, v, 0.91, 0.84, 1.19, trim)
+  const chimney = office ? 0.61 : 0.33
+  box(w * 0.14, eave + rise - 0.43, d * 0.22, chimney, 2.46, chimney, 0x775748)
+  box(w * 0.14, eave + rise + 0.82, d * 0.22, chimney + 0.1, 0.1, chimney + 0.1, 0x524942)
+}
+
+function workshop(context, site, i) {
+  const { brick, garageBatches, frame } = context
+  const { box, local: p } = foundation(site, context)
+  const { w, d } = site
+  const h = [7.35, 6.22, 3.31, 4.15][i]
+  const pale = i % 2 === 0
+  const panels = pale ? garageBatches.stone : brick
+  const color = pale ? 0xd7c9af : 0xdcad93
+  const x = w / 2, z = d / 2
+  const wall = (a, b, span) => {
+    const u = span / 4.2, v = h / 3.2
+    panels.face([a(0.19), b(0.19), b(h), a(h)], color, [0, 0, u, 0, u, v, 0, v])
+  }
+  for (const k of [-1, 1]) {
+    wall(y => p(-x, y, k * z), y => p(x, y, k * z), w)
+    wall(y => p(k * x, y, -z), y => p(k * x, y, z), d)
+    if (i < 2) {
+      for (let j = -2; j <= 2; j++) {
+        box(k * x, h - 1.53, d * j / 5, 0.11, 1.3, 3.82, 0xbeb59f)
+        box(k * (x + 0.06), h - 1.53, d * j / 5, 0.051, 1.09, 3.64, 0x475357)
+        for (const r of [-1, 0, 1]) box(k * (x + 0.09), h - 1.53, d * j / 5 + r * 0.91, 0.045, 1.13, 0.056, 0x9e9b8c)
+      }
+      for (let j = 0; j <= 5; j++)
+        box(w * (j / 5 - 0.5), h / 2, k * z, 0.35, h, 0.27, pale ? 0xb5aa96 : 0x905039)
+      box(k * x * 0.6, h + 0.56, z * 0.62, 0.98, 1.44, 1.02, 0x655e53)
+      box(k * x * 0.6, h + 1.28, z * 0.62, 1.29, 0.13, 1.32, 0x484846)
+    }
+  }
+  box(0, h, 0, w + 0.38, 0.24, d + 0.38, 0x535555)
+  garageBatches.cover(p(-x - 0.24, h + 0.14, -z - 0.24), p(x + 0.24, h + 0.14, -z - 0.24),
+    p(-x - 0.24, h + 0.14, z + 0.24), 0x6e706e)
+  for (const u of i < 2 ? [-w / 5, w / 5] : [0]) {
+    shedDoor(frame(...p(u, 0.15, z), site.a), garageBatches, i < 2 ? 4.34 : 2.22, h * 0.73, 0x646863, i)
+    box(u, h * 0.73 + 0.43, z + 0.39, i < 2 ? 4.85 : 2.76, 0.15, 1.02, 0x77786b)
+  }
+}
+
+function feeder(context) {
+  const { H, frame, rod, cable } = context
+  const { box, local: p } = foundation(greenBox, context)
+  box(0, 1.02, 0, 2.05, 1.68, 1.52, 0x4e6965)
+  box(0, 1.89, 0, 2.21, 0.09, 1.64, 0x6b8381)
+  for (const u of [-0.66, 0, 0.66]) {
+    box(u, 1.01, 0.76, 0.62, 1.57, 0.09, 0x70948e)
+    box(u - 0.22, 1, 0.82, 0.046, 0.19, 0.06, 0x363b37)
+    for (const y of [0.37, 0.42, 0.47, 1.6, 1.65]) box(u, y, 0.81, 0.38, 0.024, 0.025, 0x3a5350)
+  }
+  const q = frame(spurPole.x, H(spurPole.x, spurPole.z), spurPole.z, greenBox.a).local
+  rod(q(0, -0.34, 0), q(0, 6.92, 0), 0.11, 0x594b39)
+  rod(q(-0.56, 6.6, 0), q(0.56, 6.6, 0), 0.055, 0x48463d)
+  rod(p(0.74, 1.85, -0.4), p(0.74, 4.69, -0.4), 0.064, 0x4d5852)
+  const [x, z, h] = yardPoles[3]
+  cable([x, H(x, z) + h - 0.5, z], q(0, 6.62, 0))
+  cable(q(0, 6.54, 0), p(0.74, 4.68, -0.4))
+}
+
+function approaches({ strip, gravel }) {
+  // A worn apron along the doors and the two accesses onto Zavodskaya.
+  for (const site of workshops.slice(0, 2)) {
+    const front = site.d / 2
+    strip(gravel, [site.point(-site.w / 2, front + 2.39), site.point(site.w / 2, front + 2.39)],
+      5.12, 0.036, 0x948c7e, 3.1)
+  }
+  for (const [line, width] of [
+    [[[1076.4, 1124.9], [1082.8, 1126.8]], 4.9],
+    [[[1088, 1145], [1093.3, 1143.8], [1107.8, 1155.74], [1111.7, 1156.57]], 4.7],
+    [[[881.03, 1169], [884.36, 1166.8]], 1.47],
+    [[[906.88, 1178.65], [904.87, 1176.5], [901.04, 1175], [897.91, 1170.8]], 1.09],
+  ]) strip(gravel, line, width, 0.041, 0x968371, 2.68, 0, 1.4)
+}
+
+function orchard({ plants, roadLookup, H }) {
+  const exclusions = [...newPlots, ...byTracks]
+  for (const [x, z, n, size] of [
+    [935, 1140, 26, 9], [943, 1141, 17, 11], [912, 1157, 17, 10], [902, 1160, 9, 7],
+    [880, 1153, 13, 9], [888, 1189, 11, 6], [918, 1186, 13, 8], [923, 1174, 18, 10],
+    [946, 1184, 11, 6], [953, 1162, 9, 6], [964, 1196, 10, 7], [978, 1220, 13, 9],
+    [1005, 1172, 10, 6], [1029, 1196, 13, 5], [1046, 1231, 14, 8], [1063, 1168, 10, 12],
+    [929, 1146, 15, 9], [941, 1148, 13, 7], [913, 1161, 8, 9], [894, 1164, 9, 7],
+    [911, 1189, 6, 8], [943, 1190, 12, 6], [956, 1180, 7, 4], [978, 1211, 8, 6],
+    [999, 1178, 9, 5], [1021, 1194, 7, 5], [1047, 1166, 9, 9], [1058, 1153, 11, 12],
+    [1006, 1221, 10, 6], [1036, 1237, 12, 7], [946, 1158, 6, 7], [1078, 1138, 8, 8],
+  ]) {
+    for (let i = 0; i < n * 3; i++) {
+      const r = Math.sqrt(i + 1) * 1.41
+      const X = x + Math.cos(i * 2.4 + x) * r, Z = z + Math.sin(i * 2.4 + x) * r
+      if (roadLookup.blocked(X, Z, null, 1.33) || exclusions.some(s => s.contains(X, Z, 1.7)) ||
+        gardenRoofs.some(s => Math.hypot(X - s.xz[0], Z - s.xz[1]) < 4.4)) continue
+      for (let j = 0; j < 18; j++) {
+        const u = X + Math.cos(2.4 * j) * j * 0.067, v = Z + Math.sin(2.4 * j) * j * 0.067
+        plants.meadow.push(u, H(u, v) - 0.03, v, 0.21 + j % 5 * 0.065)
+      }
+      if (i % 3 === 1) plants.trees.push([X, Z, size * (0.78 + (i % 5) / 7), i % 4])
+      else plants.shrubs.push(X, H(X, Z) - 0.14, Z, 0.94 + i % 6 * 0.21, 4 + i % 4, 0.3, 0.2, 0.7)
+    }
+  }
+}
+
+export function railCottages(context) {
+  for (const [i, site] of [...byTracks, ...gardenHouses].entries()) cottage(context, site, i)
+  for (const [i, site] of workshops.entries()) workshop(context, site, i)
+  feeder(context)
+  approaches(context)
+  orchard(context)
+}

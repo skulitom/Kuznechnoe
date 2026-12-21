@@ -1,4 +1,5 @@
 import { gardenAngle, gardenPoint, gardenRoofs, gardenFences, playYard, yardPoles, washingLines } from './stationGardens.js'
+import { railCottages } from './railCottages.js'
 import { shedDoor } from './yardDoors.js'
 
 // Loose aggregate at the junction, islands of older asphalt, and a line of
@@ -602,6 +603,7 @@ export function stationPlots(context) {
   for (let i = 0; i < playYard.length; i += 3)
     playground(context, playYard[i], playYard[i + 1], playYard[i + 2])
   buildings(context)
+  railCottages(context)
   wires(context)
   grow(context)
 }

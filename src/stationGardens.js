@@ -16,9 +16,23 @@ export function gardenDrive(line) {
 // Shift the narrow stairs half a metre towards the yard, off the road
 // shoulder. Carry both path ends with the treads and round the lower bend.
 export const stationFlight = [[972, 1031.6], [968.4, 1035.2]]
+// South of the wooden house the service lane is parallel to the long
+// building. Its mapped centre was less than a metre from the wall.
+const laneTurn = [892.98, 1177.52]
+const laneEnd = [878.41, 1158.16]
 export function pastStationGardens(road) {
   const [line, , , ...tags] = road
   const [x, z] = line[0]
+  if (x === 923 && z === 1151.8 && line.at(-1)[0] === 876.7)
+    return [[line[0], [918.8, 1158.3], [898.5, 1170.3], [895.68, 1175.06], laneTurn,
+      [890.35, 1176.38], laneEnd], 3.35, ...road.slice(2)]
+  if (x === 890.6 && z === 1180.6)
+    return [[laneTurn, [892.34, 1181.88], [881.4, 1189.1]], ...road.slice(1)]
+  if (x === 876.7 && z === 1159.6) return [[laneEnd, ...line.slice(1)], ...road.slice(1)]
+  if (x === 873.3 && z === 1154.7)
+    return [[line[0], line[1], [873.06, 1148.41]], ...road.slice(1)]
+  if (x === 914.6 && z === 1133.2 && line.at(-1)[0] === 928.3)
+    return [[line[0], [921.6, 1131.5], [926.1, 1128.3], line.at(-1)], ...road.slice(1)]
   if (x === 972.4 && z === 1032) return [stationFlight, ...road.slice(1)]
   if (x === 976 && z === 1030.2 && line.at(-1)[0] === 972.4)
     return [[line[0], [973.1, 1030.6], stationFlight[0]], ...road.slice(1)]
@@ -33,6 +47,7 @@ export function pastStationGardens(road) {
   const corner = line.findIndex(([u, v]) => u === 945.9 && v === 1085.8)
   if (corner > 0 && line[corner + 1]?.[0] === 933.8) {
     const route = line.slice()
+    route.splice(corner + 3, 2, [936.4, 1127.2], [944.3, 1128.3], [953.6, 1129.3])
     route.splice(corner + 1, 0, [944.73, 1091.8], [942.37, 1099.24], [938.8, 1105.67])
     return [route, ...road.slice(1)]
   }
@@ -49,6 +64,8 @@ export function stationClearing(x, z) {
   // The yards uphill of Nos. 5 and 7 are open apart from groups of
   // deciduous trees along the fences. The tall firs start above the plots.
   if (x > 899 && x < 965 && z > 979 && z < 1078 && z > 985 + (x - 940) * 0.65) return true
+  if (x > 860 && x < 1081 && z > 1122 && z < 1257 && z < 1195 + (x - 885) * 1.36) return true
+  if (x > 1065 && x < 1147 && z > 1084 && z < 1169 && z < 1106 + (x - 1065) * 1.24) return true
   if (x > 939 && x < 1028 && z > 1054 && z < 1151 && z > 1052 + (x - 966) * 0.42) return true
   if (x < 680 || x > 966 || z < 723 || z > 1065) return false
   const u = (x - mouth[0]) * c + (z - mouth[1]) * s
@@ -127,6 +144,25 @@ const sheds = [
   yard(993, 1105.2, 5.51, 7.1, 1.37),
   yard(999.28, 1114.7, 4.8, 7.4, 0.96),
   yard(1004.48, 1117.76, 4.86, 6.75, 0.96),
+  // The smaller outbuildings on the south side of the garden lane.
+  // OSM and the registered roof estimates disagree at the drive itself.
+  // Keep the narrow crossings free where the snow tracks pass the sheds.
+  yard(908.6, 1173.8, 2.78, 4.41, 1.26),
+  yard(924.8, 1165.6, 3.5, 4.62, 2.4),
+  yard(932.15, 1174.6, 4.2, 5.08, 2.77),
+  yard(958.8, 1209, 3.87, 3.8, 3.1),
+  yard(978.42, 1191.4, 4.35, 5.54, -0.64),
+  yard(990.5, 1208, 4.1, 4.26, -0.75),
+  yard(987.44, 1212.45, 2.74, 3.55, -0.72),
+  yard(1005.75, 1234.6, 3.12, 4.02, 1.14),
+  yard(1012.12, 1135.88, 3.28, 3.58, -0.65),
+  yard(1033.7, 1155.4, 3.53, 3.04, 2.75),
+  yard(1032.4, 1150.2, 3.44, 3.11, 1.24),
+  yard(1018.55, 1187.94, 3.1, 4.2, 2.48),
+  yard(1037.9, 1184.6, 2.77, 5.84, 1.46),
+  yard(1048.8, 1199.63, 3.25, 5.64, 1.05),
+  yard(1042.1, 1257.4, 3.32, 3.57, 0.95),
+  yard(1040.6, 1119.9, 3, 3.85, 0.8),
 ]
 const tunnels = [
   [-24, -40, 3.4, 8, -0.24],
@@ -140,6 +176,10 @@ const tunnels = [
   yard(1013.23, 1097.34, 3.46, 8.42, 0.23),
   yard(1019.43, 1122.13, 3.2, 9.52, 0.65),
   yard(1006.87, 1139.99, 3.12, 7.68, 1.12),
+  yard(1023.38, 1181.55, 2.53, 4.53, 0.73),
+  yard(1039.4, 1225.3, 2.78, 7, 0.38),
+  yard(1021.8, 1222.54, 2.62, 5.12, -0.63),
+  yard(994.04, 1140.61, 2.19, 3.14, -1.09),
 ]
 export const gardenRoofs = [...sheds, ...tunnels].map((p, i) => {
   const tunnel = i >= sheds.length
@@ -209,6 +249,27 @@ boundary([[1006.6, 1095.55], [1004.46, 1105.48], [1017, 1110.25], [1026, 1119.5]
 boundary([[1014.1, 1112.28], [1009.3, 1125.56]])
 boundary([[1016.8, 1134.47], [1010.1, 1147.22], [995.76, 1139.67], [998.6, 1133.85]])
 boundary([[992.46, 1131.64], [986.81, 1138.14], [1008.07, 1149.41]], true)
+// Gates face the narrow public drive joining Nos. 8 and 9 to the woods.
+boundary([[988.15, 1139.94], [987.62, 1151.6], [997.73, 1162.8],
+  [1010.68, 1154.24], [1017.3, 1148.15], [1016.8, 1134.47]])
+boundary([[1017.3, 1148.15], [1027, 1144.28], [1037.3, 1145.41], [1039.26, 1158.13],
+  [1028.2, 1164.31], [1015.6, 1156.36], [1010.68, 1154.24]], true)
+boundary([[1027, 1144.28], [1025.92, 1157.63], [1021.43, 1159.32]])
+boundary([[1013.2, 1154.47], [1009.75, 1162.43], [1003.7, 1167.62], [994.8, 1161.3]])
+boundary([[982.41, 1167.84], [987.15, 1177.61], [1000.1, 1189.91],
+  [1007.52, 1181.93], [1014.66, 1173.7], [1023.9, 1166.69]], true)
+boundary([[1010.32, 1181.3], [1018.25, 1173.75], [1031.74, 1169.02],
+  [1046.15, 1182.48], [1042.22, 1196.12], [1035.72, 1200], [1028.4, 1200.88]])
+boundary([[1015.46, 1178.41], [1027.98, 1190.53], [1021.32, 1201.66], [1008.47, 1201.8]])
+boundary([[989.27, 1179.48], [1000.42, 1174.61], [1007.52, 1181.93]])
+boundary([[1008.23, 1209.95], [1019.46, 1209.6], [1047.52, 1209.84], [1051, 1224],
+  [1041.1, 1235.9], [1021.24, 1233.3]], true)
+boundary([[1021.24, 1233.3], [1015.82, 1228.6], [1008.8, 1216.91]])
+boundary([[1034.6, 1210.28], [1031.65, 1233.88]])
+boundary([[973.43, 1178.42], [984, 1195.22], [977.5, 1201.2], [966.16, 1191.22]])
+boundary([[937.01, 1174.53], [948.31, 1178.01], [954.05, 1177.56], [957.06, 1191.83]])
+boundary([[940.78, 1160.55], [930.87, 1156.12], [926.08, 1149.84], [930.23, 1144.92]])
+boundary([[911.8, 1151.21], [912, 1158.72], [894.37, 1169.05], [884.73, 1156.33]])
 // Two separate runs behind No. 7 leave the path beside the end wall open.
 boundary([[922.3, 1116.1], [917.6, 1107.75], [910.07, 1111.85],
   [904.69, 1116.38], [910.15, 1127.4], [917.74, 1120.54]], true)
@@ -220,7 +281,12 @@ export const yardPoles = [
   [892.7, 1080.5, 7.26, 0, 0.78],
   [920.1, 1054.4, 7.14, 0, 0.18],
   [945.65, 1099.85, 7.46, 0, -0.62],
-  [931.65, 1135.27, 7.35, 0, 0.24],
+  [927.17, 1135.43, 7.35, 0, 0.24],
+  [930.12, 1151.01, 7.31, 0, 0.2],
+  [950.2, 1168.24, 7.24, 0, -0.58],
+  [973.46, 1166.72, 7.4, 0, -1.47],
+  [990.74, 1189.94, 7.36, 0, -0.64],
+  [1006.05, 1209.15, 7.45, 0, -0.6],
 ]
 export const washingLines = [
   [[978, 1088.4], [982.2, 1090.21]],

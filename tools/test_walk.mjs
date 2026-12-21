@@ -1275,6 +1275,7 @@ test('the skew siding beyond the junction also carries the road over the rails',
   assert.equal(crossingFloor(545, 849, 0), 0)
 })
 
+import { newPlots, byTracks, workshops as railWorkshops } from '../src/railPlots.js'
 import { gardenDrive, gardenPoint as stationPlot, gardenRoofs, gardenFences as stationFences, playYard, poleBases, tipper } from '../src/stationGardens.js'
 
 test('walk from the station up the paved garden lane and through to Novostroyek', () => {
@@ -1315,6 +1316,49 @@ test('station garden gates are open and sheds, tunnels and wire fences are solid
   }
 })
 
+function checkStationLane(route, player, side = 0.92) {
+  for (const [i, [x, z]] of route.entries()) {
+    if (!i) continue
+    const [a, b] = route[i - 1]
+    const length = Math.hypot(x - a, z - b)
+    // Check the centre and both walking lines, including inside bends.
+    for (const offset of [0, -side, side]) {
+      for (let j = 0; j < length; j += 0.28) {
+        const u = a + ((x - a) * j - (z - b) * offset) / length
+        const v = b + ((z - b) * j + (x - a) * offset) / length
+        assert.ok(!player.start(u, v, 0).error, `Lane blocked at ${u},${v}`)
+      }
+    }
+  }
+}
+
+test('the timber house and both workshops have level thresholds above the approach road', () => {
+  const grid = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
+  eastGrade(grid, town)
+  const surface = sampler(grid)
+  for (const plot of [...byTracks, ...railWorkshops]) {
+    const levels = plot.ring.map(p => surface(...p))
+    assert.ok(Math.max(...levels) - Math.min(...levels) < 0.18)
+  }
+  assert.ok(Math.abs(surface(1096, 1117) - surface(1076.4, 1124.9)) < 0.45)
+  assert.equal(surface(889, 1196), H(889, 1196))
+})
+
+test('the railway service lane joins both footpaths and the garden road beyond No. 9', () => {
+  const player = walker(town, {}, true, H)
+  const streets = roadIndex(town.roads)
+  for (const { x, z, ring } of [...newPlots, ...byTracks]) {
+    assert.ok(player.start(x, z, 0).error, `Missing building at ${x},${z}`)
+    for (const [u, v] of ring) assert.ok(!streets.blocked(u, v, null, 0.25), `Road overlap at ${x},${z}`)
+  }
+  const [lane] = town.roads[340]
+  assert.deepEqual(lane.at(-1), town.roads[335][0][0])
+  assert.deepEqual(lane[4], town.roads[336][0][0])
+  for (const i of [335, 336, 339]) checkStationLane(town.roads[i][0], player, 0.23)
+  for (const i of [340, 212, 213, 215, 337]) checkStationLane(town.roads[i][0], player)
+  checkStationLane(town.roads[208][0].slice(-6), player)
+})
+
 test('pass the tipper and walk both sides of the yard between Privokzalnaya 7, 8 and 9', () => {
   const [lane] = town.roads[341]
   const [drive] = town.roads[208]
@@ -1323,19 +1367,7 @@ test('pass the tipper and walk both sides of the yard between Privokzalnaya 7, 8
   assert.ok(start > 0 && end > start)
   const route = [...lane, ...drive.slice(start, end).reverse()]
   const player = walker(town, {}, true, H)
-  for (const [i, [x, z]] of route.entries()) {
-    if (!i) continue
-    const [a, b] = route[i - 1]
-    const length = Math.hypot(x - a, z - b)
-    // Check the centre and both walking lines, including inside bends.
-    for (const offset of [0, -0.92, 0.92]) {
-      for (let j = 0; j < length; j += 0.28) {
-        const u = a + ((x - a) * j - (z - b) * offset) / length
-        const v = b + ((z - b) * j + (x - a) * offset) / length
-        assert.ok(!player.start(u, v, 0).error, `Lane blocked at ${u},${v}`)
-      }
-    }
-  }
+  checkStationLane(route, player)
   // The footpath from the stairs cuts through the wire fence here.
   for (let i = 0; i <= 24; i++)
     assert.ok(!player.start(961.56 + 2.79 * i / 24, 1069.05 + 8.48 * i / 24, 0).error)

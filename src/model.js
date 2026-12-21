@@ -19,6 +19,7 @@ import { forestShoulders, onNorthRoad } from './northRoad.js'
 import { allotments } from './allotments.js'
 import { isGarage, garageLane } from './garages.js'
 import { yardRoofs } from './yardRoofs.js'
+import { timberHouse, railOffice } from './railPlots.js'
 import { transformerHouse, transformerId } from './transformerHouse.js'
 import { courtWinter } from './courtWinter.js'
 import { forestTracks, isSpur } from './forestPlan.js'
@@ -247,6 +248,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       isGarage(id) ||
       id === shopId ||
       id === bathId ||
+      id === timberHouse || id === railOffice ||
       id === transformerId ||
       depotBuildings.has(id) ||
       data.architecture[id] ||
@@ -1176,7 +1178,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const yard = new Batch()
   stationYard({ garageBatches, frame, H, rod, cable, solid, tops, yard, plants, roadLookup })
   const gardenBoxes = boxes.length, gardenRods = rods.length
-  stationPlots({ frame, H, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
+  stationPlots({ frame, H, brick: redWalls, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
   instances(new T.BoxGeometry(), boxes.splice(gardenBoxes))
   instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(gardenRods))
   finishGarages()

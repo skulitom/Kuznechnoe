@@ -254,7 +254,7 @@ The paint on residential entrance doors is sampled from photo 186259,
 recoloured and combined with reconstructed hinges, handles and trim.
 See src/westHomes.js, src/courts.js, src/masonry.js, src/eastHomes.js, src/terraceHomes.js, src/schoolHomes.js and tools/highway_materials.py in the source edition.
 
-Additional roof outlines for the garden lanes on the Okunovka road
+Additional roof outlines along the Okunovka road, Privokzalnaya and Zavodskaya
 Microsoft Global ML Building Footprints, Russia tile 120121012, release 2026-11-12
 https://github.com/microsoft/GlobalMLBuildingFootprints
 Registered to nearby OpenStreetMap buildings, filtered and reduced to oriented rectangles.

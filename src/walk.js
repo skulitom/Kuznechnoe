@@ -31,6 +31,7 @@ import {
   express, railPoint, railLocal, bearing,
 } from './stationPlan.js'
 import { cornerId, yardObstacles } from './stationYard.js'
+import { newPlots } from './railPlots.js'
 import { gardenRoofs, gardenFences as stationFences, playYard, poleBases, tipper } from './stationGardens.js'
 import { shopObstacles, shopId } from './shopPlan.js'
 import { sunBlocked, sunFloor, sunCeiling, sunUpper, inSunShop } from './sunPlan.js'
@@ -155,6 +156,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   for (const { ring, top } of handrails) index(ring, { top })
   if (data.buildings.some(([id]) => id === cornerId)) for (const p of yardObstacles()) index(p)
   if (data.buildings.some(([id]) => id === 223392936)) {
+    for (const { ring } of newPlots) index(ring)
     for (const { ring } of gardenRoofs) index(ring)
     for (const { ring } of stationFences) index(ring)
     for (const { ring } of playYard) index(ring)

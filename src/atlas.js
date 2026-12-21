@@ -13,6 +13,8 @@ import { streamWidth } from './streams.js'
 import { market, marketApron, storeShed, serviceApron, docks, centre, stairways, platformRadius, flags } from './novostroyekPlan.js'
 import { paths as bankPaths, ascents } from './novostroyekAscent.js'
 import { pondHuts, pondPaths, pondFences } from './forestPondPlan.js'
+import { gardenHouses, workshops, greenBox } from './railPlots.js'
+import { gardenRoofs } from './stationGardens.js'
 import { gardens } from './allotmentPlan.js'
 import { hillPaths } from './lookout.js'
 import { forestTracks, footprint, isSpur } from './forestPlan.js'
@@ -336,7 +338,9 @@ export function atlas(canvas, data, H) {
           }
       }
     if (s > 0.66)
-      for (const { ring, tunnel } of [...gardens, ...novSheds, ...pondHuts, storeShed]) {
+      for (const { ring, tunnel } of [
+        ...gardens, ...gardenRoofs, ...gardenHouses, ...workshops, greenBox, ...novSheds, ...pondHuts, storeShed,
+      ]) {
         fill(ring, tunnel ? '#cad4cd' : '#a59081')
         stroke(ring, '#8d8175', 0.55 / s)
       }
