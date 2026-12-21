@@ -183,7 +183,6 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens }) {
   }
   function open() {
     if (modal.open) return
-    bag.flush()
     resumeLook = !!document.pointerLockElement
     if (resumeLook) document.exitPointerLock()
     dialog(`<div class="screen"></div>`, 'phone')

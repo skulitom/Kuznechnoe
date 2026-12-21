@@ -69,9 +69,7 @@ function offlineTab() {
 }
 
 export function pocket(notify = () => {}, storage = () => localStorage, tab = offlineTab()) {
-  let data = {},
-    saved = true,
-    pending = false
+  let data, saved = true
   try {
     data = JSON.parse(storage().getItem(key) ?? 'null')
   } catch {
@@ -108,7 +106,6 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     }
   }
   function save() {
-    pending = false
     const record = JSON.stringify(state())
     try {
       storage().setItem(key, record)
@@ -155,10 +152,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     save()
   }
   function step() {
+    // Browser shutdown can skip pagehide. Persist each actual footfall.
     steps++
-    pending = true
     if (steps === 100) unlock('steps')
-    else if (steps % 20 === 0) save()
+    else save()
   }
   return {
     seen,
@@ -173,9 +170,6 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     move,
     theme,
     step,
-    flush() {
-      if (pending) save()
-    },
     get wallpaper() {
       return wallpaper
     },

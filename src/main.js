@@ -97,10 +97,6 @@ const canvas = el('world'),
   bar = el('bottom'),
   modal = el('dialog')
 const bag = pocket(id => tell(tr('Достижение · ' + badges[id][0], 'Achievement · ' + badges[id][1]), 2500))
-window.addEventListener('pagehide', () => bag.flush())
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) bag.flush()
-})
 let phone
 const modes = [
   ['aerial', Box, '3D view'],
