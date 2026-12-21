@@ -652,6 +652,90 @@ dialog a {
   border-radius: 4px;
   object-fit: cover;
 }
+#app:has(.television[open]) > :not(canvas):not(dialog) {
+  display: none !important;
+}
+dialog.glass.television,
+.television::backdrop {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+dialog.glass.television {
+  width: var(--tv-width);
+  height: var(--tv-height);
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+}
+.television iframe,
+.tvTape {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: black;
+}
+.tvTape {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font: bold clamp(17px, 3vw, 28px) monospace;
+  background: repeating-linear-gradient(#071947, #142753 3px);
+  text-shadow: 2px 1px #6370b9;
+}
+.tvTape small {
+  margin-bottom: 12px;
+  letter-spacing: 2px;
+}
+.tvControls {
+  position: fixed;
+  left: 50%;
+  bottom: clamp(5px, 3vh, 32px);
+  transform: translateX(-50%);
+  border-radius: 28px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.tvControls a,
+.tvControls #dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 0 13px;
+  gap: 7px;
+  height: 39px;
+  font-size: 14px;
+  font-weight: 600;
+  color: white;
+  text-decoration: none;
+}
+.tvControls a:hover {
+  text-decoration: underline;
+}
+.tvControls #dismiss {
+  position: static;
+  width: auto;
+  border-radius: 22px;
+  background: var(--sun);
+  color: var(--ink);
+}
+@media (max-height: 325px) {
+  .tvControls {
+    bottom: 3px;
+    padding: 2px;
+  }
+  .tvControls a,
+  .tvControls #dismiss {
+    height: 32px;
+  }
+}
 dialog.railMap {
   padding: 0;
   width: min(96vw, clamp(280px, calc((94dvh - 52px) * 420 / 644), 560px));
@@ -1497,11 +1581,11 @@ dialog.gallery {
     left: calc(50% - 175px);
   }
 }
-#shopDoor.diagram {
+#shopDoor.inspect {
   top: max(62%, 100% - 146px);
 }
 @media (pointer: coarse) and (max-width: 480px) and (min-height: 521px) {
-  #shopDoor.diagram {
+  #shopDoor.inspect {
     top: calc(100% - 260px);
   }
 }

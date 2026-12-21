@@ -51,7 +51,7 @@ partition(true, 3.22, 1, 8.16, [5.35, 1.08, 1])
 partition(true, 3.245, -5.37, -0.62)
 partition(true, 2.04, -3.16, -0.62, [-2.69, 0.77, -1], [-1.105, 0.81, -1])
 partition(false, 1, 0, 6.37, [1.34, 1.22, 1], [4.27, 1.08, 1])
-partition(false, -0.62, 0, 6.37, [2.64, 1.04, -1, true], [4.54, 1.12, -1, true])
+partition(false, -0.62, 0, 6.37, [2.64, 1.04, -1, true], [4.57, 0.86, -1])
 partition(false, 4, 3.22, 6.37)
 partition(false, 6.8, 3.22, 6.37, [4.37, 1, 1])
 partition(false, 8.16, 0, 3.22)
@@ -70,7 +70,10 @@ export const furniture = {
   cactusBed: [5.2, 1.53, 6.29, 3.54],
   plants: [3.35, 3.49, 4.93, 3.91],
   sofaBed: [3.36, -3.07, 4.09, -1.16],
-  shelves: [5.97, -3.77, 6.3, -1.31],
+  shelves: [5.97, -3.77, 6.3, -1.89],
+  tvStand: [5.35, -1.195, 6.29, -0.71],
+  sideTable: [5.966, -1.845, 6.3, -1.235],
+  laptop: [5.035, -1.115, 5.34, -0.73],
   desk: [3.74, -4.17, 5.54, -3.55],
   chair: [4.36, -3.55, 4.89, -3.05],
   bath: [0.17, -2.31, 1.96, -1.65],
@@ -84,6 +87,15 @@ export const furniture = {
   deskPlant: [3.43, -4.07, 3.72, -3.74],
   table: [2.19, -5.26, 3.17, -4.62],
 }
+// The screen faces the desk, beside the open door on the way into the study.
+export const screen = {
+  x: (furniture.tvStand[0] + furniture.tvStand[2]) / 2,
+  y: 0.947,
+  d: furniture.tvStand[1] + 0.024,
+  width: 0.416,
+  height: 0.312,
+}
+
 function near({ vertical, at, a, b }, x, d) {
   const u = vertical ? d : x
   return Math.abs(at - (vertical ? x : d)) < 0.31 && u > a - 0.28 && u < b + 0.28

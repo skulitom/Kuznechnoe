@@ -252,10 +252,11 @@ export async function createWorld(canvas, townData, progress) {
     dandelions.visible = !season.value.y && !season.value.z
     const at = state.target
     let fov = mode === 'walk' ? (state.fov ?? 73) : (state.orbitFov ?? (innerWidth < 700 ? 62 : 46))
-    if (at) {
-      camera.position.set(...at.from)
-      view.set(...at.to)
-      fov = at.fov || 58
+    const frame = state.tvView || at
+    if (frame) {
+      camera.position.set(...frame.from)
+      view.set(...frame.to)
+      fov = frame.fov || 58
     } else if (mode === 'walk') {
       const height = walkSurface(x, z) + eyeHeight(state) + state.jump
       camera.position.set(x, height, z)

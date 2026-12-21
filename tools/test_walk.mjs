@@ -2446,7 +2446,8 @@ import {
   stairBay, stairDoor, stairEntry, stairLocal, stairPoint, inStairs, rise as stairRise,
   apartmentDoor, flatRoom, halfWidth, stairCeiling, yardOpening,
 } from '../src/stairPlan.js'
-import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows } from '../src/flatPlan.js'
+import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows, screen } from '../src/flatPlan.js'
+import { nearTV, tvView } from '../src/television.js'
 import { apartment } from '../src/apartment.js'
 
 function stairVisit() {
@@ -2595,6 +2596,54 @@ test('the bath rim, kitchen chair and hallway coats have distinct front surfaces
     const [front, behind] = ray.intersectObject(group)
     assert.ok(front && front.distance < 0.8, name)
     assert.ok(!behind || behind.distance - front.distance > 0.001, name)
+  }
+})
+
+test('the computer room TV is reachable past the open door and only from the front', () => {
+  const look = (u, d, heading = 0) => {
+    const [x, z] = stairPoint(halfWidth + u, -flatDepth - d)
+    return { x, z, stairStep: flatStep, mode: 'walk', yaw: -stairBay.angle - heading }
+  }
+  const here = look(5.55, -2.4)
+  assert.ok(nearTV(here))
+  assert.ok(flatBlocked(screen.x, screen.d))
+  assert.ok(!flatBlocked(5.55, -2.4))
+  assert.ok(!nearTV({ ...here, mode: 'map' }))
+  assert.ok(!nearTV({ ...here, stairStep: flatStep + 16 }))
+  assert.ok(!nearTV(look(5.55, -2.4, Math.PI)))
+  assert.ok(!nearTV(look(screen.x, 0.1, Math.PI)))
+  assert.ok(!nearTV(look(4.54, -1.05, 0.97)))
+  assert.ok(nearTV(look(4.54, -1.92, 0.97)))
+  assert.ok(!nearTV(look(4.11, -3.34, 0.61)))
+})
+
+test('watching the TV projects its 4:3 glass exactly underneath the player', () => {
+  // Check the rendered glass as well as the projection. A bookcase or a
+  // cabinet upright in front of it would otherwise show through the player.
+  const flat = new THREE.Group()
+  apartment(flat, () => new THREE.Texture())
+  flat.updateMatrixWorld()
+  for (const sign of [-1, 0, 1]) {
+    const start = new THREE.Vector3(screen.x, screen.y, -screen.d + 0.45)
+    const target = new THREE.Vector3(screen.x + sign * screen.width * 0.48, screen.y, -screen.d)
+    const ray = new THREE.Raycaster(start, target.clone().sub(start).normalize())
+    const [hit] = ray.intersectObject(flat)
+    assert.ok(hit && hit.point.distanceTo(target) < 0.001)
+  }
+  for (const [w, h] of [[1440, 900], [375, 820], [640, 320]]) {
+    const view = tvView(w, h)
+    const camera = new THREE.PerspectiveCamera(view.fov, w / h, 0.12, 1000)
+    camera.position.set(...view.from)
+    camera.lookAt(...view.to)
+    camera.updateMatrixWorld()
+    for (const sign of [-1, 1]) {
+      const [x, z] = stairPoint(halfWidth + screen.x + sign * screen.width / 2, -flatDepth - screen.d)
+      const y = stairBay.sill + flatStep * stairRise + screen.y + sign * screen.height / 2
+      const corner = new THREE.Vector3(x, y, z).project(camera)
+      assert.ok(Math.abs(corner.x * w - sign * view.width) < 0.01)
+      assert.ok(Math.abs(corner.y * h - sign * view.height) < 0.01)
+      assert.ok(view.height >= 200 && view.width <= w && view.height <= h - 100)
+    }
   }
 })
 

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { batch } from './shopBatch.js'
 import { flatHeight as H, flatEntry, furniture, walls, openings, rooms, yardWindows } from './flatPlan.js'
 import { cloth, flatPaint } from './flatPaint.js'
+import { tvCabinet } from './tvCabinet.js'
 
 const enamel = 0xfff7df, brass = 0xd69a45, iron = 0x393334, oak = 0x874528, dark = 0x583126,
   birch = 0xc18851, plaster = 0xefe1bb, steel = 0xa5adae, blue = 0x476b81
@@ -330,7 +331,7 @@ function bookcase({ box, face }, name) {
     if (i === 4) break
     for (let j = 0; j < 2; j++) {
       const start = a + j * (b - a) / 2
-      if (!j && i === 1) {
+      if (name === 'cabinet' && !j && i === 1) {
         // A little CRT television in a gap on the second shelf.
         const z = start + (b - a) / 4
         box(x - 0.07, y + 0.195, z, 0.348, 0.329, 0.451, 0x302f2f)
@@ -628,6 +629,7 @@ export function apartment(root, surface) {
   kitchen(kit)
   lounge(kit)
   study(kit)
+  tvCabinet(kit, surface)
   bathroom(kit)
   kit.finish()
   const tree = new T.Group(), ficus = new T.Group()

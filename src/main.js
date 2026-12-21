@@ -10,6 +10,7 @@ import {
   Map as MapIcon,
   Footprints,
   Flashlight,
+  Power,
   PawPrint,
   Smartphone,
   TrainFront,
@@ -67,6 +68,7 @@ import { gradeSquare } from './plazas.js'
 import { gradeStadium, onStadium } from './stadiumPlan.js'
 import { aboard } from './stationPlan.js'
 import { nearDiagram, readDiagram } from './railDiagram.js'
+import { nearTV, tvView } from './television.js'
 import { powerAction, usePowerDoor, advancePowerDoor } from './substationPlan.js'
 import { inShop, doorAction, slideDoor, useDoor } from './marketPlan.js'
 import { inStairs, stairDoor, apartmentDoor, flatRoom, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
@@ -108,7 +110,9 @@ const canvas = el('world'),
   bar = el('bottom'),
   modal = el('dialog')
 const bag = pocket(id => tell(tr('Достижение · ' + badges[id][0], 'Achievement · ' + badges[id][1]), 2500))
-let phone, showRailMap
+let phone, showRailMap, showTV
+const watchingTV = () => modal.open && modal.classList.contains('television')
+const canUseTV = () => nearTV(s) && !player.onRoof
 const readingRailMap = () => modal.open && modal.classList.contains('railMap')
 const canReadMap = () => nearDiagram(s) && !player.onRoof
 const modes = [
@@ -708,7 +712,7 @@ function fly(to) {
   dirty = true
 }
 function leave() {
-  if (phone?.isOpen() || readingRailMap()) modal.close()
+  if (phone?.isOpen() || readingRailMap() || watchingTV()) modal.close()
   s.flashlight = false
   s.binoculars = null
   el('app').classList.remove('binoculars')
@@ -1028,6 +1032,7 @@ function switchMode(mode, capture = true) {
 const walkEye = () => player.surface(s.x, s.z) + eyeHeight(s)
 function interact() {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
+  if (canUseTV()) return showTV()
   if (canReadMap()) return showRailMap()
   if (s.seat) {
     player.toggleSeat()
@@ -1063,13 +1068,14 @@ function interact() {
 }
 function syncDoor() {
   const button = el('shopDoor')
-  const action = canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) || ticketAction(s) || sunAction(s) || doorAction(s)
+  const action = canUseTV() ? 'tv' : canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) ||
+    ticketAction(s) || sunAction(s) || doorAction(s)
   const cat = !action && world?.cats.action(s, player.surface)
   if (cat && !modal.open) bag.meet(cat.name)
   const secret = !action && !cat && player && world?.ship.action(s, walkEye)
   const seat = s.seat || (!action && !cat && !secret && player?.seatAction(friends?.others))
   button.hidden = (!action && !cat && !seat && !secret) || !!world?.cats.petting
-  button.classList.toggle('diagram', action === 'diagram')
+  button.classList.toggle('inspect', action === 'diagram' || action === 'tv')
   button.classList.toggle('pet', !!cat || !!secret)
   button.classList.toggle('switch', !!secret)
   button.classList.toggle('bench', !!seat)
@@ -1081,6 +1087,7 @@ function syncDoor() {
       button.querySelector('span').innerHTML = icon(secret ? CircleDot : cat ? PawPrint : s.seat ? PersonStanding : Armchair, 17) + name
   } else if (action) {
     button.querySelector('span').textContent =
+      action === 'tv' ? tr('Включить телевизор', 'Turn on TV') :
       action === 'diagram' ? tr('Посмотреть схему', 'Read rail map') :
       action === 'buzz' ? tr('Нажать звонок', 'Buzz in') :
       action === 'raise' ? tr('Поднять прилавок', 'Lift counter hatch') :
@@ -1489,10 +1496,36 @@ function navigate() {
     dialog(html, kind)
   }
   phone = makePhone({ modal, bag, s, icon, useLens, quarry, dialog: showPanel, catLocations: world?.cats.locations })
-  let resumeMapLook = false
+  let resumeLook = false
+  function freeCursor() {
+    resumeLook = document.pointerLockElement === canvas
+    if (resumeLook) document.exitPointerLock()
+  }
+  showTV = () => {
+    freeCursor()
+    const title = 'The House of Tomorrow'
+    const id = 'ir1SmG-LHmU'
+    // File editions have no web origin and keep their offline content policy.
+    const online = !window.bundledAssets && (location.protocol === 'https:' || location.protocol === 'http:')
+    const screen = online
+      ? `<iframe title="${title}" src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&amp;playsinline=1&amp;rel=0"
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen
+          referrerpolicy="strict-origin-when-cross-origin"></iframe>`
+      : `<div class="tvTape"><small>VHS · PAL</small>${title}</div>`
+    const off = tr('Выключить', 'Turn off')
+    showPanel(`${screen}<div class="tvControls glass">
+      <a href="https://www.youtube.com/watch?v=${id}">${tr('На YouTube', 'Open on YouTube')}${icon(ExternalLink, 15)}</a>
+      </div>`, 'television')
+    modal.setAttribute('aria-label', tr('Телевизор', 'Television'))
+    const button = el('dismiss')
+    button.title = off
+    button.setAttribute('aria-label', off)
+    button.innerHTML = icon(Power, 17) + off
+    modal.querySelector('.tvControls').append(button)
+    button.focus({ preventScroll: true })
+  }
   showRailMap = () => {
-    resumeMapLook = document.pointerLockElement === canvas
-    if (resumeMapLook) document.exitPointerLock()
+    freeCursor()
     const title = tr('Схема электрички', 'Commuter rail map')
     showPanel(`<div class="railHeading">${icon(TrainFront, 21)}${title}
       <button id="railZoom" class="round"></button></div>
@@ -1516,8 +1549,12 @@ function navigate() {
   }
   modal.addEventListener('close', () => {
     syncWalkKeyboard()
-    const resume = phone.close() || resumeMapLook
-    resumeMapLook = false
+    if (!modal.open && modal.classList.contains('television')) {
+      modal.replaceChildren() // Unload the player and stop its audio.
+      dirty = true
+    }
+    const resume = phone.close() || resumeLook
+    resumeLook = false
     if (resume && s.mode === 'walk' && !modal.open) lockMouse()
   })
   document.addEventListener('pointerlockchange', () => {
@@ -1686,7 +1723,7 @@ function navigate() {
       }
       return
     }
-    if (k === 'e' && !e.ctrlKey && readingRailMap()) {
+    if (k === 'e' && !e.ctrlKey && (readingRailMap() || watchingTV())) {
       e.preventDefault()
       if (!e.repeat) modal.close()
       return
@@ -1948,7 +1985,7 @@ async function start() {
     const time = simTime
     if (
       dirty ||
-      (!reduced && (s.mode === 'aerial' || s.mode === 'walk') &&
+      (!reduced && !watchingTV() && (s.mode === 'aerial' || s.mode === 'walk') &&
         (s.weather === 'rain' || s.weather === 'snow' ? time - lastFrame > (world?.software ? 85 : 28)
           : world?.software ? s.mode === 'walk' && time - lastFrame > 100 && inShop(s.x, s.z)
             : time - lastFrame > 65))
@@ -1966,7 +2003,12 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event)
+      else if (watchingTV()) {
+        const view = tvView(innerWidth, innerHeight)
+        modal.style.setProperty('--tv-width', view.width + 'px')
+        modal.style.setProperty('--tv-height', view.height + 'px')
+        world.render({ ...s, tvView: view, flashlight: false, wave: 0 }, time * 0.001, player.surface)
+      } else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event)
       if (dirty) {
         const cat = syncDoor()
         snowHint(cat)
@@ -2000,6 +2042,7 @@ async function start() {
         mode: s.mode,
         together: friends.state(),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
+        tv: watchingTV() ? 'on' : canUseTV() ? 'nearby' : null,
         phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,
           nearbySecret: world?.ship.action(s, walkEye) ? 'granite' : null },
         rockShip: world?.ship.status(),
