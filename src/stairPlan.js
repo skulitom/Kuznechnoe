@@ -1,5 +1,5 @@
 import { swingDoor } from './swingDoor.js'
-import { flatStep, flatDepth, flatEntry, flatHeight, flatBlocked, roomAt, underLintel } from './flatPlan.js'
+import { flatStep, flatDepth, flatEntry, flatHeight, yardWindows, flatBlocked, roomAt, underLintel } from './flatPlan.js'
 
 // Last projecting bay at 4 Novostroyek, centred on outline vertex 34.
 // u runs right, w out into the yard. The first flight is on the right.
@@ -25,6 +25,19 @@ export function stairLocal(x, z) {
     dz = z - stairBay.z
   if (Math.abs(dx) < 16 && Math.abs(dz) < 14) return [dx * c + dz * sn, dz * c - dx * sn]
 }
+// Project the two front window reveals onto their different wall planes.
+// The stair landings are half a flight above the decorative panel grid.
+export function yardOpening({ x, z, angle }, base) {
+  if (Math.abs(angle - stairBay.angle) > 0.01) return
+  const p = stairLocal(x, z)
+  if (!p) return
+  for (const win of Object.values(yardWindows)) {
+    if (Math.abs(-p[1] - flatDepth - win.outside) > 0.02) continue
+    const mid = halfWidth + win.x - p[0], level = stairBay.sill + flatStep * rise - base
+    return { left: mid - win.width / 2, right: mid + win.width / 2, sill: level + win.sill, head: level + win.head }
+  }
+}
+
 export function inStairs(x, z) {
   const p = stairLocal(x, z)
   if (!p) return false

@@ -8,6 +8,7 @@ export function panelBlocks({
   doors,
   openBay,
   rearFlat,
+  courtyard,
   terrace,
   eaves,
   local,
@@ -240,7 +241,46 @@ export function panelBlocks({
       [980, 408],
     ],
   ]
+  // The stairs put the flat half a flight above the printed window grid.
+  // Keep all five storeys, fitting the other panels to the real opening.
+  function yardPanel(u, w, n) {
+    if (!courtyard || courtyard.left < u || courtyard.right > u + w) return false
+    const { left, right, sill, head } = courtyard
+    const mid = (left + right) / 2, width = right - left
+    // The tiled porch already includes the ground-floor window below the kitchen.
+    if (openBay && n === 0) return true
+    const lower = openBay ? 0.56 + pitch : sill - 0.95, upper = head + 0.41
+    if (n === 1) {
+      const concrete = [[1058, 257], [1081, 251], [1081, 353], [1058, 359]]
+      for (const [a, b, lo, hi] of [[u, u + w, lower, sill], [u, left, sill, head],
+        [right, u + w, sill, head], [u, u + w, head, upper]]) {
+        const count = Math.ceil((b - a) / 0.64)
+        for (let i = 0; i < count; i++)
+          wall(316, concrete, a + i * (b - a) / count, (b - a) / count, lo, hi, 0.021, 1, 3)
+      }
+      for (const x of [left, right]) box(x, (sill + head) / 2, -0.056, 0.081, head - sill, 0.193, 0xd1d1c6)
+      box(mid, head, -0.052, width + 0.074, 0.07, 0.186, 0xd1d1c6)
+      box(mid, sill, 0.046, width + 0.15, 0.072, 0.311, 0xbabbbb)
+      shadow(mid, sill - 0.028, width + 0.14, 0.31)
+      if (openBay) {
+        box(mid, lower + 0.87, 0.032, w, 0.031, 0.049, 0x909294)
+        box(mid + 0.43, lower + 0.61, 0.051, 0.34, 0.214, 0.056, 0x525454)
+        for (let j = 0; j < 4; j++) box(mid + 0.43, lower + 0.54 + j * 0.045, 0.084, 0.32, 0.018, 0.033, 0x909294)
+      }
+    } else {
+      const step = (0.56 + 5 * pitch - upper) / 3
+      const lo = n === 0 ? lower - pitch : upper + (n - 2) * step
+      const hi = n === 0 ? lower : lo + step
+      if (n === 0) wall(316, [[1103, 665], [1177, 663], [1177, 741], [1103, 746]],
+        u, w, 0.56, lo, 0.024, 3, 2)
+      wall(316, white[n % 2], u, w, lo, hi, 0.021, 4, 3, [0.5, 0.52, 0.59, 0.52])
+      box(mid, lo + (hi - lo) * 0.214, 0.062, w * 0.619, 0.068, 0.151, 0xbfc1bf)
+      box(u + w / 2, hi, 0.032, w, 0.033, 0.06, 0x909294)
+    }
+    return true
+  }
   function bay(u, w, n) {
+    if (yardPanel(u, w, n)) return
     const y = 0.56 + n * pitch
     // Two bays of the photo skin give way to the recessed windows.
     if (rearFlat && u < 2 * w && (n === 1 || n === 2)) {
@@ -290,7 +330,8 @@ export function panelBlocks({
         for (const [s, t] of [
           [0, u - 1.47],
           [u + 1.47, L],
-        ])
+        ]) {
+          if (yardPanel(s, t - s, n)) continue
           wall(
             316,
             [
@@ -307,6 +348,7 @@ export function panelBlocks({
             4,
             3,
           )
+        }
       } else {
         for (const sign of [-1, 1]) {
           const a = sign < 0 ? 0 : u + 1.29,
@@ -330,8 +372,10 @@ export function panelBlocks({
         }
       }
       if (openBay) {
-        for (const [a, b] of [[0, u - 1.47], [u + 1.47, L]])
+        for (const [a, b] of [[0, u - 1.47], [u + 1.47, L]]) {
+          if (courtyard && a > 0) continue
           box((a + b) / 2, y, 0.042, b - a, 0.04, 0.083, 0x939596)
+        }
         continue
       }
       const width = nov ? 2.93 : 2.58

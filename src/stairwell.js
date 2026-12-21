@@ -2,7 +2,7 @@ import * as T from 'three'
 import { batch } from './shopBatch.js'
 import { stairPaint } from './stairPaint.js'
 import { apartment } from './apartment.js'
-import { flatStep, flatDepth, flatEntry } from './flatPlan.js'
+import { flatStep, flatDepth, flatEntry, yardWindows } from './flatPlan.js'
 import {
   stairBay,
   stairDoor,
@@ -638,6 +638,19 @@ export function stairwell(scene, surface) {
   inside.finish()
   const leaf = movingDoor(hall, map)
   const flat = group(hall, halfWidth, flatLevel, flatDepth)
+  // Back the four openings when the furniture and internal walls are culled.
+  // This keeps the opposite windows from showing through the entire building.
+  const distant = group(root, halfWidth, flatLevel, flatDepth)
+  const shades = batch(distant)
+  for (const { x, width, outside, sill, head } of Object.values(yardWindows)) {
+    shades.box(x, (sill + head) / 2, outside + 0.09, width, head - sill, 0.04, 0xffffff)
+    shades.box(x - width * 0.12, (sill + head) / 2, outside + 0.05, 0.07, head - sill, 0.04, 0x948c7d)
+  }
+  shades.box(1.54, 1.62, 8.07, 2.22, 1.52, 0.04, 0xffffff)
+  shades.box(4.75, 1.62, 8.07, 2.81, 1.52, 0.04, 0xffffff)
+  shades.finish()
+  const tint = distant.children[0].material
+  tint.userData.cabin = true
   let updateFlat
   return (eye, state) => {
     lamp.value = state.timeOfDay === 'night' ? 1 : state.timeOfDay === 'evening' ? 0.27 : 0
@@ -646,6 +659,8 @@ export function stairwell(scene, surface) {
     hall.visible = dist < 130 ** 2
     leaf.rotation.y = apartmentDoor.rotation(state)
     flat.visible = dist < 48 ** 2
+    distant.visible = !flat.visible
+    if (distant.visible) tint.color.setHex(state.timeOfDay === 'night' || state.timeOfDay === 'evening' ? 0xffd09a : 0x809399)
     if (flat.visible) {
       updateFlat ??= apartment(flat, surface)
       updateFlat(state)

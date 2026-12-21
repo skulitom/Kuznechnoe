@@ -2347,9 +2347,10 @@ import {
 
 import {
   stairBay, stairDoor, stairEntry, stairLocal, stairPoint, inStairs, rise as stairRise,
-  apartmentDoor, flatRoom, halfWidth, stairCeiling,
+  apartmentDoor, flatRoom, halfWidth, stairCeiling, yardOpening,
 } from '../src/stairPlan.js'
-import { flatStep, flatDepth } from '../src/flatPlan.js'
+import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows } from '../src/flatPlan.js'
+import { apartment } from '../src/apartment.js'
 
 function stairVisit() {
   const [x, z] = stairPoint(stairEntry.x, 3)
@@ -2454,6 +2455,47 @@ test('only the right door on landing two opens, and its threshold is safe from e
   assert.ok(move(0, -1, 0.54)[0] < halfWidth - 0.35)
 })
 
+test('the two courtyard panes line up with the stair bay and recessed end panel on landing 2', () => {
+  const ring = town.buildings.find(([id]) => id === wingId)[1]
+  const upper = upperOutline(ring, town.architecture[wingId].entrances)
+  const base = stairBay.sill
+  const sides = elevations(upper.ring, upper.entrances).filter(side => yardOpening(side, base))
+  assert.equal(sides.length, 2)
+  const group = new THREE.Group()
+  apartment(group, () => new THREE.Texture())
+  group.updateMatrixWorld()
+  for (const side of sides) {
+    const win = side.doors.length ? yardWindows.kitchen : yardWindows.computer
+    const { left, right, sill, head } = yardOpening(side, base)
+    const u = (left + right) / 2
+    const [x, z] = stairPoint(halfWidth + win.x, -flatDepth - win.outside)
+    assert.ok(left > 0 && right < side.length)
+    assert.ok(Math.hypot(x - side.x - u * Math.cos(side.angle), z - side.z - u * Math.sin(side.angle)) < 0.002)
+    const eye = flatStep * stairRise + 1.62
+    assert.ok(sill < eye && eye < head)
+    // Only glass may stand between the player and the courtyard at eye height.
+    const ray = new THREE.Raycaster(new THREE.Vector3(win.x, 1.62, -win.outside - 1.25),
+      new THREE.Vector3(0, 0, 1), 0, 1.3)
+    const hits = ray.intersectObject(group)
+    assert.ok(hits.length && hits.every(hit => hit.object.material.transparent))
+    assert.ok(flatBlocked(win.x, win.outside + 0.2))
+    ray.ray.origin.y = 0.4
+    assert.ok(ray.intersectObject(group).some(hit => !hit.object.material.transparent))
+  }
+})
+
+test('bathroom layout leaves a clear approach to the sink with a full tub on the right', () => {
+  const [left, , right] = rooms.bath
+  const [l, a, r, b] = furniture.bath
+  const [x, d, end, far] = furniture.basin
+  assert.ok(r - l >= 1.7 && b - a >= 0.65 && l > left && r < right)
+  assert.ok(far < a && end < 0.7)
+  const centre = (d + far) / 2
+  for (let u = right + 0.4; u > end + 0.23; u -= 0.025) assert.ok(!flatBlocked(u, centre))
+  assert.ok(flatBlocked((x + end) / 2, centre))
+  assert.ok(flatBlocked((l + r) / 2, (a + b) / 2))
+})
+
 test('walk the furnished second-floor flat, visit Nyusha and return to the stairs in both seasons', () => {
   for (const season of [1, 3]) {
     const { p, s } = stairVisit()
@@ -2481,9 +2523,10 @@ test('walk the furnished second-floor flat, visit Nyusha and return to the stair
       assert.fail(JSON.stringify({ goal: [u, d, room], at: stairLocal(s.x, s.z) }))
     }
     walkTo(1.34, 0, 'hall')
-    walkTo(1.34, 0.86, 'living')
+    walkTo(1.34, 1.1, 'living')
     assert.ok(Math.abs(stairCeiling(s.x, s.z, s.stairStep) - height - 2.1) < 0.001)
     walkTo(1.34, 4.65, 'living')
+    walkTo(1.84, 7.06, 'living')
     walkTo(1.84, 5.35, 'living')
     walkTo(4.37, 5.35, 'nyusha')
     const pets = neighbourhoodCats(new THREE.Scene(), H)
@@ -2501,14 +2544,17 @@ test('walk the furnished second-floor flat, visit Nyusha and return to the stair
     walkTo(4.54, -2.31, 'computer')
     const friend = p.beside({ ...s, y: height })
     assert.equal(friend.stairStep, flatStep)
+    walkTo(5.44, -3.25, 'computer')
+    walkTo(5.44, -2.31, 'computer')
     walkTo(4.54, 0, 'hall')
-    walkTo(2.635, -1.285, 'passage')
-    walkTo(1.23, -1.285, 'toilet')
-    walkTo(2.635, -2.35, 'passage')
-    walkTo(1.28, -2.35, 'bath')
-    walkTo(2.635, -3.9, 'kitchen')
-    walkTo(1.51, -3.9, 'kitchen')
-    walkTo(2.635, 0, 'hall')
+    walkTo(2.665, -1.105, 'passage')
+    walkTo(1.23, -1.105, 'toilet')
+    walkTo(2.665, -2.71, 'passage')
+    walkTo(0.98, -2.71, 'bath')
+    walkTo(2.665, -4.04, 'kitchen')
+    walkTo(1.58, -4.85, 'kitchen')
+    walkTo(1.58, -4.04, 'kitchen')
+    walkTo(2.665, 0, 'hall')
     walkTo(-1.26, 0, undefined)
   }
 })
