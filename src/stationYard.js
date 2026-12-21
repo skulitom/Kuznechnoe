@@ -143,8 +143,7 @@ export function stationYard({ garageBatches, frame, H, rod, cable, solid, tops, 
   pole.box(0, 0.18, 0, 1.28, 0.49, 1.28, 0xb9b4a9)
   pole.box(0, 0.52, 0, 0.87, 0.27, 0.87, 0xccc8b9)
   rod(pole.local(0, 0, 0), pole.local(0, 10.4, 0), 0.132, 0x8e9090)
-  rod(pole.local(0, 10.28, 0), pole.local(2, 10.97, 0), 0.049, 0x616365)
-  pole.box(2.26, 10.94, 0, 0.65, 0.16, 0.25, 0x56585b)
+  pole.lamp([0, 10.28, 0], [2.26, 10.94, 0], 0.9)
   cable(pole.local(0, 7.05, 0), local(14, 17.39, 6.9))
   // Small groups leave the entrances, track bed and both roads clear.
   for (const [u, w, h, k] of [

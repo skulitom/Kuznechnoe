@@ -187,12 +187,11 @@ export function pioneerGreen({
     [-54, -138],
   ]) {
     const [x, z] = courtPoint(u, v)
-    const { local, box } = frame(x, H(x, z), z, 0.36)
+    const { local, lamp } = frame(x, H(x, z), z, 0.36)
     rod(local(0, -0.28, 0), local(0, 7.45, 0), 0.119, 0x77746b)
     for (let i = 0; i < 7; i++)
       rod(local(0, 0.2 * i, 0), local(0, 0.2 * (i + 1), 0), 0.128, i % 2 ? 0x343335 : 0xe7dbcb)
-    rod(local(0, 6.65, 0), local(0, 7.54, 2.55), 0.046, 0x4b494b)
-    box(0, 7.59, 2.51, 0.39, 0.15, 0.87, 0x525050)
+    lamp([0, 6.65, 0], [0, 7.59, 2.51])
   }
   // White kerbs and short, worn dashes stop before the junction.
   const start = [1198.4, -338.6],
@@ -281,8 +280,7 @@ export function pioneerGreen({
     const tip = p.local(0, 7.23, 0)
     rod(p.local(0, -0.24, 0), tip, 0.114, 0x7f7769)
     rod(p.local(0, 0.02, 0), p.local(0, 1.195, 0), 0.123, 0xd6cfc0)
-    rod(p.local(0, 6.52, 0), p.local(0, 7.248, 1.81), 0.041, steel)
-    p.box(0, 7.188, 1.74, 0.28, 0.161, 0.762, 0x464744)
+    p.lamp([0, 6.52, 0], [0, 7.188, 1.74], 0.85)
     if (last) {
       const sag = (j) =>
         last

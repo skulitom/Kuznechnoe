@@ -40,7 +40,7 @@ import { roofField } from './roofWalk.js'
 import { creekWorks, grit, valleyTower } from './creek.js'
 import { westStairs, westRoad } from './westRoad.js'
 import { forecourt } from './forecourt.js'
-import { platformWays, depotBuildings, onForecourt } from './stationPlan.js'
+import { platformWays, depotBuildings } from './stationPlan.js'
 import { platform as buildPlatform } from './platform.js'
 import { lakeBeach } from './beach.js'
 import { garageId as powerGarage } from './substationPlan.js'
@@ -56,7 +56,7 @@ import { levelCrossing, trackPosition } from './levelCrossing.js'
 import { avenue } from './avenue.js'
 import { fairDrive, magnitId, kioskId } from './fairPlan.js'
 import { streetMarket } from './streetMarket.js'
-import { lakeApproach, lakeRoad, inLakeBend } from './lakeRoad.js'
+import { lakeApproach, lakeRoad } from './lakeRoad.js'
 
 import { crossingDetails } from './okunovka.js'
 import { paving, roadSections, crossSection, pavementLevels } from './paving.js'
@@ -64,6 +64,7 @@ import { courtRoad, gagarinaCourt } from './gagarinaCourt.js'
 import { houseOfCulture, stationBuilding } from './landmarks.js'
 import { streetDetails } from './streets.js'
 import { roadSigns } from './roadSigns.js'
+import { hangLamp, roadsidePosts } from './lampPosts.js'
 import { residences } from './residences.js'
 import { rand } from './landscape.js'
 
@@ -183,6 +184,7 @@ class Batch {
 
 export function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H) {
   const boxes = [],
+    lamps = [],
     rods = [],
     rocks = [],
     cables = [],
@@ -212,10 +214,15 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     const local = (u, v, w) => V(x + cos(a) * u - sin(a) * w, y + v, z + sin(a) * u + cos(a) * w)
     const box = (u, v, w, width, height, depth, c, turn = 0) =>
       block(...local(u, v, w), width, height, depth, c, a + turn)
-    return { local, box }
+    const lamp = (from, to, size) => hangLamp(lamps, rod, local(...from), local(...to), size)
+    const flood = (u, v, w, side, size = 1) => {
+      lamps.push({ bulb: local(u, v, w), angle: a + side * Math.PI / 2, size, flood: true })
+    }
+    return { local, box, lamp, flood }
   }
   function instances(geo, collection, cast = true) {
     const mesh = new T.InstancedMesh(geo, new T.MeshLambertMaterial(), collection.length)
+    mesh.material.userData.streetObjects = true
     for (let [i, [mat, c]] of collection.entries()) {
       mesh.setMatrixAt(i, mat)
       mesh.setColorAt(i, new T.Color(c))
@@ -1192,6 +1199,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     [sandyPath, assets.gravel_road, 1.12],
   ]) {
     const mesh = batch.finish(scene, texture, flat)
+    mesh.material.userData.pavement = true
     mesh.material.defines = {
       CITY_ASPHALT: batch === asphalt || batch === stationRoad || batch === gardenLane ? 1 : 0,
       STATION_ROAD: batch === stationRoad || batch === gardenLane ? 1 : 0,
@@ -1614,41 +1622,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       prev = pins
     }
   }
-  // Road details and granite ledges.
-  for (const [line, w] of data.roads) {
-    if (w < 5) continue
-    let carry = 13
-    for (let i = 1; i < line.length; i++) {
-      const a = line[i - 1],
-        b = line[i],
-        len = dist(a, b),
-        ang = atan2(b[1] - a[1], b[0] - a[0])
-      while (carry < len) {
-        let [x, z] = mix(a, b, carry / len)
-        if (
-          x > 0 &&
-          x < 1610 &&
-          z > -500 &&
-          z < 1230 &&
-          !(x > 196 && x < 285 && z > 167 && z < 410) &&
-          !(x > 1294 && x < 1353 && z > -21 && z < 41) &&
-          !(x > 1482 && x < 1610 && z < -52 && z > -100) &&
-          !(x > 1270 && x < 1338 && z > -116 && z < -89) &&
-          !onForecourt(x, z) &&
-          !inLakeBend(x, z) &&
-          Math.hypot(x - 594, z - 823) > 47
-        ) {
-          const { box, local } = frame(x, H(x, z), z, ang)
-          const off = w / 2 + 1.2
-          box(0, 3.5, off, 0.19, 8, 0.19, 0x85867c)
-          rod(local(0, 7.4, off), local(0, 8, off - 2.1), 0.075, steel)
-          box(0, 8, off - 2.2, 0.39, 0.22, 0.9, 0x464846)
-        }
-        carry += 39
-      }
-      carry -= len
-    }
-  }
+  roadsidePosts(scene, data.roads, H, frame, rod, surface)
   // Retain the town's seeded details after replacing the polygon-edge rocks.
   for (const [k, path] of data.areas)
     if (k === 4) for (let i = 0; i < Math.ceil(path.length / 4) * 5; i++) rand()
@@ -1738,9 +1712,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     solid: markings,
     tops,
   })
-  markings.finish(scene, null, flat)
+  markings.finish(scene, null, flat).material.userData.pavement = true
   parish({ scene, frame, rod, cable, tops, H, assets, season, Batch, overcast, plants, roadLookup })
-  solid.finish(scene, null, {}, true)
+  solid.finish(scene, null, {}, true).material.userData.streetObjects = true
   walls.finish(scene, facade(assets.concrete_wall_004.image), {}, true)
   const roofs = tops.finish(scene, null, {}, true)
   roofs.material.onBeforeCompile = (s) => {
@@ -1779,6 +1753,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       ),
     )
   return {
+    lamps,
     trail,
     thread,
     wind,

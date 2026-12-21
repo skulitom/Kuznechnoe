@@ -382,8 +382,7 @@ export function westRoad({
   const stem = frame(lamp.x, H(lamp.x, lamp.z), lamp.z, -0.491)
   rod(stem.local(0, 0, 0), stem.local(0, 5.39, 0), 0.088, 0x878580)
   rod(stem.local(0, 5.36, 0), stem.local(0.12, 8.373, 0), 0.041, 0x564d46)
-  rod(stem.local(0.12, 8.36, 0), stem.local(1.18, 9.4, 0), 0.039, 0x564d46)
-  stem.box(1.465, 9.41, 0, 0.68, 0.121, 0.292, 0x7e7d73)
+  stem.lamp([0.12, 8.36, 0], [1.465, 9.41, 0], 0.82)
   grass(-225, -344, 14, 14, 990)
   // No. 17 and the lane serving the red diamond brickwork.
   pad(

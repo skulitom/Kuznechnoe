@@ -149,7 +149,7 @@ export async function createWorld(canvas, data, found) {
   const works = approaches(data, H),
     plants = routePlants(data, H, roads)
   const ridges = ridgeDetails(scene, H, season, assets, plants, roads)
-  const { trail, thread, wind, beachNet, dandelions, updateTrain, updateMarket, updateSunShop, stairHeight, rocks, pondRocks, roof } = town(
+  const { lamps, trail, thread, wind, beachNet, dandelions, updateTrain, updateMarket, updateSunShop, stairHeight, rocks, pondRocks, roof } = town(
     scene,
     data,
     H,
@@ -219,7 +219,7 @@ export async function createWorld(canvas, data, found) {
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze)
   const cats = neighbourhoodCats(scene, H)
   const showEggs = easterEggs(scene, H, found)
-  outdoorMaterials(scene, climate, dome, H, cats.materials)
+  outdoorMaterials(scene, climate, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   let lastLight

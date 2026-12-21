@@ -400,13 +400,11 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, plants,
   let prior
   for (const u of [-193, -159, -128, -98, -67, -34.4, -5.3, 18.61, 51.4, 86.24, 120]) {
     const w = -65.49 - u * 0.0042
-    const { local, box } = site(u, w)
+    const { local, box, lamp } = site(u, w)
     rod(local(0, -0.17, 0), local(0, 8.31, 0), 0.14, 0xa5a49b)
     rod(local(0, -0.12, 0), local(0, 1.879, 0), 0.151, 0xe3dfd2)
     box(0, 2.156, 0, 0.29, 0.307, 0.288, 0x6a6b61)
-    rod(local(0, 7.846, 0), local(0, 8.736, 1.417), 0.042, 0x74776e)
-    box(0, 8.707, 1.665, 0.235, 0.157, 0.873, 0x888b87)
-    box(0, 8.62, 1.665, 0.204, 0.038, 0.656, 0xe7e3d6)
+    lamp([0, 7.846, 0], [0, 8.707, 1.665], 0.94)
     if (prior) {
       for (const y of [7.18, 7.537, 7.894]) {
         let start = prior(0, y, 0),

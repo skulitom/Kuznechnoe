@@ -209,18 +209,13 @@ export function upperGardens({
 export function roadsideUtility(posts, angle, { frame, H, rod, cable, shade }) {
   const wires = []
   for (const [j, [x, z]] of posts.entries()) {
-    const { box, local } = frame(x, H(x, z), z, j < 2 && posts === plotPosts ? -0.19 : angle)
+    const { box, local, lamp } = frame(x, H(x, z), z, j < 2 && posts === plotPosts ? -0.19 : angle)
     box(0, 3.58, 0, 0.185, 7.81, 0.193, 0x8b8980)
     box(0, 0.37, 0, 0.232, 1.07, 0.249, 0x757368)
     for (const h of [1.65, 5.68, 6.45, 7.24]) box(0, h, 0, 0.22, 0.047, 0.218, 0x524e47)
     box(0, 7.051, 0, 1.496, 0.092, 0.108, 0x524f4a)
     shade(x, z, 0.78, 0.29)
-    if (j % 2 === 0) {
-      rod(local(0, 5.69, 0), local(0.83, 6.31, 0), 0.044, 0x5f6060)
-      rod(local(0, 6.15, 0), local(1.72, 6.49, 0), 0.048, 0x676660)
-      box(1.94, 6.49, 0, 0.71, 0.164, 0.284, 0x7c7f7e)
-      box(1.95, 6.38, 0, 0.614, 0.076, 0.248, 0xd1cebc)
-    }
+    if (j % 2 === 0) lamp([0, 5.69, 0], [1.95, 6.49, 0], 0.82)
     for (const [k, [u, h]] of [
       [-0.592, 7.09],
       [0.58, 7.09],

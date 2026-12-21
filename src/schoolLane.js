@@ -246,14 +246,11 @@ export function schoolLane({
   }
   // The wood poles have limewashed feet and a single bent steel arm.
   for (let i = 0; i < lamps.length; i++) {
-    const { local, box } = site([...lamps[i], 0.36])
+    const { local, box, lamp } = site([...lamps[i], 0.36])
     rod(local(0, -0.22, 0), local(0, 7.69, 0), 0.108, 0x5d5041)
     rod(local(0, -0.16, 0), local(0, 1.075, 0), 0.119, 0xc8c5bd)
     for (const h of [1.17, 5.82, 6.87, 7.43]) box(0, h, 0, 0.25, 0.078, 0.25, 0x393c3b)
-    rod(local(0, 7.29, 0), local(-0.39, 7.93, 0), 0.038, 0x393c3d)
-    rod(local(-0.39, 7.93, 0), local(-1.37, 8.19, 0), 0.04, 0x393c3d)
-    box(-1.52, 8.23, 0, 0.61, 0.116, 0.219, 0x4f5351)
-    box(-1.53, 8.17, 0, 0.48, 0.061, 0.19, 0xc5c6bb)
+    lamp([0, 7.29, 0], [-1.53, 8.23, 0], 0.77)
     if (!i) continue
     const prev = site(lamps[i - 1]).local
     for (const y of [6.87, 7.43]) {

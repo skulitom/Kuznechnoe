@@ -2,7 +2,7 @@ import * as T from 'three'
 import { aboard, datum } from './stationPlan.js'
 import { inShop } from './marketPlan.js'
 import { inSunShop, sill } from './sunPlan.js'
-import { streetLighting } from './streetLighting.js'
+import { streetLighting, terrainLight } from './streetLighting.js'
 
 // Dawn is in the east (+x), evening in the west. Light colours are sRGB,
 // while haze, sky and the remaining ambient light use linear RGB.
@@ -91,9 +91,9 @@ const beam = `
 // Grade the outdoor materials in linear space. The landscape uses a mix
 // of custom shaders, unlit sprites and lit meshes. Apply the same optical
 // depth to all three before conversion to the screen colour space.
-export function outdoorMaterials(scene, uniforms, sky, height, extra = []) {
+export function outdoorMaterials(scene, uniforms, sky, lights, extra = []) {
   const seen = new Set()
-  const lamps = streetLighting(scene, height, uniforms)
+  const { glows, field } = streetLighting(scene, lights, uniforms)
   function prepare(material) {
     for (const mat of [material].flat()) {
       if (seen.has(mat)) continue
@@ -101,10 +101,11 @@ export function outdoorMaterials(scene, uniforms, sky, height, extra = []) {
       const before = mat.onBeforeCompile, key = mat.customProgramCacheKey()
       const windows = mat.userData.homeWindows
       const paving = mat.defines?.CITY_ASPHALT || mat.defines?.YARD
-      const ground = paving || mat.userData.terrain
+      const { terrain, pavement, streetObjects, streetLens } = mat.userData
+      const mapped = pavement || streetObjects
       const photo = windows === 'photo'
-      const bulbCount = uniforms.streetBulbs.value.length
-      const surface = mat.userData.cabin ? 'cabin' : windows || (ground ? 'ground' : 'outdoor')
+      const surface = mat.userData.cabin ? 'cabin' : windows ||
+        (terrain ? 'terrain' : streetObjects ? 'props' : streetLens ? 'lens' : paving ? 'asphalt' : pavement ? 'paths' : 'outdoor')
       mat.customProgramCacheKey = () => key + '-weather-' + surface
       mat.onBeforeCompile = function(shader, renderer) {
         before.call(this, shader, renderer)
@@ -119,12 +120,17 @@ export function outdoorMaterials(scene, uniforms, sky, height, extra = []) {
           return
         }
         Object.assign(shader.uniforms, uniforms)
+        const attribute = terrain ? 'streetLight' : streetLens ? 'lens' : null
+        if (attribute) shader.vertexShader =
+          'attribute float ' + attribute + '; varying float vLamp;\n' +
+          shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp=' + attribute + ';')
         if (windows) shader.vertexShader =
           `attribute ${photo ? 'vec3' : 'float'} room; varying vec3 vRoom;\n` +
           shader.vertexShader.replace('#include <begin_vertex>',
             `#include <begin_vertex>\nvRoom=${photo ? 'room' : 'vec3(0.,0.,room)'};`)
         shader.fragmentShader = (windows ? 'varying vec3 vRoom;\n' : '') +
-          (ground ? `uniform vec3 streetBulbs[${bulbCount}];\n` : '') +
+          (attribute ? 'varying float vLamp;\n' : '') +
+          (mapped ? 'uniform sampler2D streetMap; uniform vec4 streetBox;\n' : '') +
           'uniform vec4 air; uniform vec3 horizon,daylight,sunRay;\n' +
           shader.fragmentShader.replace('#include <colorspace_fragment>', `
             vec3 reflectedBeam = beamLight(gl_FragColor.rgb);
@@ -134,16 +140,23 @@ export function outdoorMaterials(scene, uniforms, sky, height, extra = []) {
               float sheen=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
               gl_FragColor.rgb = mix(gl_FragColor.rgb,gl_FragColor.rgb*.62+horizon*.37*sheen,air.z*(1.-season.z));
             ` : ''}
-            ${ground ? `
-              if(air.y>.1 && vViewPosition.z<200.){
-                vec3 here=cameraPosition-vViewPosition*mat3(viewMatrix);
-                if(here.x>960. && here.x<1250. && here.z<8. && here.z> -363.){
-                  for(int i=0;i<${bulbCount};i++){
-                    vec2 delta=here.xz-streetBulbs[i].xz;
-                    float cone=max(0.,1.-dot(delta,delta)/110.);
-                    gl_FragColor.rgb+=air.y*vec3(1.,.54,.19)*(.038+.63*diffuseColor.g)*cone*cone;
-                  }
-                }
+            ${streetLens ? `
+              gl_FragColor.rgb += vec3(1.65,1.17,.67)*vLamp*smoothstep(.08,.59,air.y);
+            ` : ''}
+            ${terrain || mapped ? `
+              if(air.y>.1 && vViewPosition.z<470.){
+                ${terrain ? 'float energy=vLamp;' : `
+                  vec3 here=cameraPosition-vViewPosition*mat3(viewMatrix);
+                  vec2 field=texture2D(streetMap,(here.xz-streetBox.xy)*streetBox.zw).rg;
+                  float energy=field.r;
+                  ${streetObjects ? `
+                    float drop=field.g*127.5-16.-here.y;
+                    energy*=.68*smoothstep(-.25,1.3,drop)*(1.-smoothstep(13.,22.,drop));
+                  ` : ''}
+                `}
+                float level=energy*smoothstep(.1,1.,air.y)*(1.-smoothstep(300.,470.,vViewPosition.z));
+                vec3 pool=vec3(1.,.59,.27)*(.044+.99*diffuseColor.rgb);
+                gl_FragColor.rgb+=level*pool;
               }
             ` : ''}
             ${windows ? `
@@ -163,7 +176,8 @@ export function outdoorMaterials(scene, uniforms, sky, height, extra = []) {
     }
   }
   scene.traverse((object) => {
-    if (object.material && object !== sky && object !== lamps) prepare(object.material)
+    if (object.material?.userData?.terrain) terrainLight(object.geometry, field)
+    if (object.material && object !== sky && object !== glows) prepare(object.material)
   })
   // Models created on approach can register a shared material in advance.
   prepare(extra)

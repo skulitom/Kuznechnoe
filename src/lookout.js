@@ -282,11 +282,9 @@ export function hillFixtures({ H, V, frame, rod, cable, asphalt, strip, footway,
     }
   }
   const [x, z] = gardenLamp
-  const { box, local } = frame(x, H(x, z), z, 0.37)
+  const { local, lamp } = frame(x, H(x, z), z, 0.37)
   rod(local(0, -0.38, 0), local(0, 5.77, 0), 0.101, 0x8c8175)
-  rod(local(0, 5.48, 0), local(0, 5.95, -0.62), 0.04, steel)
-  box(0, 5.96, -0.71, 0.264, 0.137, 0.576, 0x85837b)
-  box(0, 5.863, -0.75, 0.236, 0.079, 0.4, 0xd2c8b4)
+  lamp([0, 5.48, 0], [0, 5.96, -0.75], 0.65)
   span(local(0, 5.48, 0), V(1228.36, H(1228.36, 9.03) + 4.88, 9.03), 0.68)
   rod(V(1228.36, H(1228.36, 9.03) - 0.32, 9.03), V(1228.36, H(1228.36, 9.03) + 5, 9.03), 0.074, steel)
   for (const [a, b] of [

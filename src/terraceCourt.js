@@ -144,14 +144,10 @@ export function terraceCourt({
   })
   const lights = []
   for (const [x, z] of courtPoles) {
-    const { box, local } = frame(x, H(x, z), z, 0.399)
+    const { lamp, local } = frame(x, H(x, z), z, 0.399)
     rod(local(0, -0.21, 0), local(0, 6.94, 0), 0.079, 0x868984)
     rod(local(0, -0.17, 0), local(0, 1.34, 0), 0.101, 0xa8a79f)
-    for (const k of [-1, 1]) {
-      rod(local(0, 6.55, 0), local(0.814 * k, 7.124, 0), 0.029, 0x898c8b)
-      box(0.893 * k, 7.123, 0, 0.467, 0.137, 0.236, 0x969991)
-      box(0.902 * k, 7.05, 0, 0.38, 0.05, 0.188, 0xe1dac6)
-    }
+    for (const k of [-1, 1]) lamp([0, 6.55, 0], [0.902 * k, 7.123, 0], 0.62)
     lights.push(local(0, 6.84, 0))
   }
   const slack = (a, b) => {

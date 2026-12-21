@@ -280,7 +280,7 @@ export function crossingDetails(options) {
             [545, -123.9],
           ]
     for (const [dx, dz] of line) {
-      const { box, local } = frame(dx, H(dx, dz), dz, dx > 585 ? 0.51 : 0.09)
+      const { box, local, lamp } = frame(dx, H(dx, dz), dz, dx > 585 ? 0.51 : 0.09)
       const top = dx > 620 && dx < 624 ? 9.18 : 8.37
       const beam = top - 1.31
       rod(local(0, -0.32, 0), local(0, top - 0.04, 0), 0.119, 0x382d25)
@@ -292,9 +292,7 @@ export function crossingDetails(options) {
         box(0, beam + 0.087, 0, 0.159, 0.071, 2.24, 0x463732)
       }
       if (dx === 661.41) {
-        rod(local(0, 5.19, 0), local(0, 5.66, -1.04), 0.038, 0x4d4941)
-        box(0, 5.67, -1.12, 0.29, 0.14, 0.59, 0x897f6f)
-        box(0, 5.572, -1.12, 0.246, 0.076, 0.56, 0xd5d4ba)
+        lamp([0, 5.19, 0], [0, 5.67, -1.12], 0.71)
         box(0, 0.81, 0, 0.46, 1.83, 0.46, 0x827b6e)
       }
       box(0, beam, 0, 0.13, 0.134, 1.88, 0x3c332c)

@@ -579,5 +579,6 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets 
     shininess: 46,
     specular: 0x383c41,
   })
+  mesh.material.userData.streetObjects = true
   mesh.material.onBeforeCompile = (s) => weather(s, false)
 }

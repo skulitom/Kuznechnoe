@@ -318,7 +318,7 @@ function utilityPoles({ H, frame, rod, cable }) {
     previous = wires
   }
   // Slim open floodlight mast visible beyond the service yard.
-  const { local, box } = fixed(mast)
+  const { local, box, flood } = fixed(mast)
   for (const side of [-1, 1])
     for (const d of [-1, 1]) {
       const a = (s, h) => local(s * (0.81 - h * 0.019), h, d * (0.81 - h * 0.019))
@@ -336,7 +336,7 @@ function utilityPoles({ H, frame, rod, cable }) {
   box(0, 22, 0, 3.31, 0.28, 2.637, 0x343937)
   for (const side of [-1, 1]) {
     box(0, 22.57, side * 1.22, 3.3, 1.17, 0.152, 0x383b3b)
-    for (let i = -1; i < 2; i++) box(i * 0.93, 22.63, side * 1.321, 0.759, 0.47, 0.105, 0xb8b5a8)
+    for (let i = -1; i < 2; i++) flood(i * 0.93, 22.63, side * 1.356, side, 1.34)
   }
 }
 

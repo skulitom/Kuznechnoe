@@ -313,14 +313,11 @@ export function levelCrossing({
   }
   for (const u of [-10.21, 11.25]) {
     const w = 6.78
-    const { box, local: q } = frame(...local(u, ground(u, w), w), crossing.angle)
+    const { box, local: q, lamp } = frame(...local(u, ground(u, w), w), crossing.angle)
     box(0, 0.31, 0, 1.07, 1.26, 0.95, 0xada797)
     rod(q(0, 0.75, 0), q(0, 10.45, 0), 0.178, 0x89847b)
     box(0, 1.17, 0, 0.36, 0.088, 0.36, 0xb05349)
-    for (const dir of [-1, 1]) {
-      rod(q(0, 4.57, 0), q(0, 5.04, dir * 0.63), 0.038, dark)
-      box(0, 5.06, dir * 0.63, 0.32, 0.107, 0.286, 0x454c52)
-    }
+    for (const dir of [-1, 1]) lamp([0, 4.57, 0], [0, 5.06, dir * 0.65], 0.56)
   }
   cable(local(-10.21, 18.19, 6.78), local(11.25, 18.19, 6.78))
   for (const side of [-1, 1]) {

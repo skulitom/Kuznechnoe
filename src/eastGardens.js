@@ -268,11 +268,10 @@ export function eastGardens({
     shade(bench[0], bench[1], 1.74, 0.41, 0.7, bench[2])
   }
   {
-    const { local } = base(pole)
+    const { local, lamp } = base(pole)
     rod(local(0, -0.218, 0), local(0, 8.281, 0), 0.098, 0x655345)
     rod(local(0, -0.271, 0), local(0, 2.317, 0), 0.108, 0xa79f8f)
-    rod(local(0, 8.04, 0), local(0.524, 8.69, 0.293), 0.049, steel)
-    rod(local(0.524, 8.69, 0.293), local(0.957, 8.644, 0.53), 0.078, 0x8b8782)
+    lamp([0, 8.04, 0], [0.84, 8.67, 0.467], 0.71)
     for (const s of [-1, 1]) {
       const last = local(0, 7.87 + 0.227 * s, 0)
       for (let j = 1; j < 13; j++) {

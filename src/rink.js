@@ -59,6 +59,7 @@ function slab(scene, assets, season, local, Batch, surface, random) {
     )
   }
   const mesh = deck.finish(scene, assets.asphalt_02)
+  mesh.material.userData.pavement = true
   const ice = iceTexture(surface, random)
   mesh.material.onBeforeCompile = (shader) => {
     shader.uniforms.weather = season
@@ -247,12 +248,13 @@ export function hockey({
   )
   let last
   for (const [x, z] of lights) {
-    const { local: q, box } = frame(x, H(x, z), z, angle)
+    const { local: q, box, flood } = frame(x, H(x, z), z, angle)
     rod(q(0, -0.23, 0), q(0, 8.2, 0), 0.097, 0x8b887c)
     box(0, 8.01, 0.25, 1.75, 0.081, 0.075, 0x4d5353)
     for (const k of [-0.52, 0.52]) {
       box(k, 8.27, 0.25, 0.67, 0.42, 0.24, 0x4d5353)
-      box(k, 8.26, 0.373, 0.575, 0.346, 0.023, 0xd9ded4)
+      box(k, 8.484, 0.329, 0.684, 0.025, 0.354, 0x383d40)
+      flood(k, 8.26, 0.424, 1)
       rod(q(k, 8.03, 0.34), q(0, 7.44, 0), 0.029, 0x747971)
     }
     let start = q(0, 7.7, 0)

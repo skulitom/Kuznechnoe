@@ -189,7 +189,7 @@ function buildings({ H, frame, rod, brick, tops, garageBatches, strip, gravel })
 function roadside({ H, frame, rod, cable, plants }) {
   let previous
   for (const [i, [x, z]] of lights.entries()) {
-    const { local: p, box } = frame(x, H(x, z), z, 0.193)
+    const { local: p, box, lamp } = frame(x, H(x, z), z, 0.193)
     const tip = p(i ? 0 : -1.12, 7.17, 0)
     rod(p(0, -0.28, 0), tip, 0.131, 0x8a8276)
     box(i ? 0 : -1.04, 6.705, 0, 0.116, 0.113, 1.35, 0x534c43)
@@ -207,10 +207,7 @@ function roadside({ H, frame, rod, cable, plants }) {
         }
       }
     }
-    if (!i) {
-      rod(tip, p(-1.58, 8.08, 0.04), 0.041, 0x524d42)
-      rod(p(-1.58, 8.08, 0.04), p(-1.86, 8.41, 0.08), 0.073, 0x696863)
-    }
+    if (!i) lamp([-1.12, 7.17, 0], [-1.724, 8.27, 0.064], 0.75)
     previous = (u, y, v) => p(i ? u : u - 1.04, y, v)
   }
   plants.trees.push(...vergeTrees)

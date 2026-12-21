@@ -384,7 +384,7 @@ test('cats and the glove share outdoor light and pick up the ground under the cu
   const light = atmosphere()
   const pets = neighbourhoodCats(scene, H)
   // The world grades its materials before any cat or glove has been drawn.
-  outdoorMaterials(scene, light, null, H, pets.materials)
+  outdoorMaterials(scene, light, null, [], pets.materials)
   const [fur, heart] = pets.materials
   const icon = { ...THREE.ShaderLib.basic, uniforms: {} }
   heart.onBeforeCompile(icon)
@@ -5103,22 +5103,58 @@ test('night quiets birds, rain is outdoors, and winter alone controls snow conta
 })
 
 
-import { Scene as TestSkyScene } from 'three'
-import { streetLighting } from '../src/streetLighting.js'
+import { hangLamp, roadsidePosts } from '../src/lampPosts.js'
+import { streetLighting, terrainLight, lampField } from '../src/streetLighting.js'
 
-test('lane, school and bus stop lamps share the positions used for pavement lighting', () => {
-  const scene = new TestSkyScene()
-  const climate = atmosphere()
-  const lamps = streetLighting(scene, () => 10, climate)
-  assert.equal(lamps.parent, scene)
-  const bulbs = lamps.geometry.getAttribute('position')
-  assert.equal(bulbs.count, 9)
-  assert.equal(climate.streetBulbs.value.length, bulbs.count)
-  assert.ok(climate.streetBulbs.value.some(p => Math.abs(p.x-1595.1)<.05 && Math.abs(p.z+48.82)<.05))
-  climate.streetBulbs.value.forEach((p,i) => {
-    assert.ok(Math.hypot(p.x-bulbs.getX(i),p.y-bulbs.getY(i),p.z-bulbs.getZ(i)) < .001)
+test('every roadside pole has a lens, halo and light on the road, including sloping verges', () => {
+  const lights = [], scene = new THREE.Scene(), climate = atmosphere()
+  const noop = () => {}
+  function frame(x, y, z, angle) {
+    const m = new THREE.Matrix4().makeRotationY(-angle).setPosition(x, y, z)
+    const local = (...p) => new THREE.Vector3(...p).applyMatrix4(m)
+    const lamp = (a, b, size) => hangLamp(lights, noop, local(...a), local(...b), size)
+    return { box: noop, local, lamp }
+  }
+  roadsidePosts(scene, town.roads, H, frame, noop, () => null)
+  const posts = scene.children[0]
+  assert.ok(posts.count >= 230)
+  assert.equal(lights.length, posts.count)
+  const { glows, field } = streetLighting(scene, lights, climate)
+  const heads = scene.children.find((o) => o.material.userData.streetLens)
+  assert.equal(heads.count, lights.length)
+  assert.equal(glows.geometry.attributes.position.count, lights.length)
+  assert.equal(climate.streetMap.value, field.map)
+  const terrain = new THREE.BufferGeometry().setFromPoints(lights.map(({ bulb }) => bulb))
+  terrainLight(terrain, field)
+  const m = new THREE.Matrix4()
+  lights.forEach(({ bulb }, i) => {
+    posts.getMatrixAt(i, m)
+    const foot = new THREE.Vector3().setFromMatrixPosition(m)
+    assert.ok(Math.abs(H(foot.x, foot.z) - foot.y) < .005)
+    assert.ok(Math.abs(foot.y + 7.865 - bulb.y) < .001)
+    heads.getMatrixAt(i, m)
+    assert.ok(new THREE.Vector3(0, -.135, 0).applyMatrix4(m).distanceTo(bulb) < .001)
+    assert.ok(new THREE.Vector3().fromBufferAttribute(glows.geometry.attributes.position, i).distanceTo(bulb) < .001)
+    assert.ok(terrain.attributes.streetLight.getX(i) > .6)
   })
-  assert.ok(climate.streetBulbs.value.every((p) => p.y > 17 && p.y < 19))
+})
+
+test('pavement light covers outlying fixtures, follows the floodlight direction and fades to zero', () => {
+  const bulb = new THREE.Vector3(1595.1, 18.2, -48.82)
+  const lamp = { bulb, angle: 0, size: .75 }
+  const field = lampField([lamp])
+  function sample(field, x, z) {
+    const { data, width } = field.map.image
+    const i = Math.floor(bulb.x + x - field.box.x), j = Math.floor(bulb.z + z - field.box.y)
+    return data[2 * (j * width + i)]
+  }
+  assert.ok(sample(field, 0, 0) > 120)
+  assert.ok(sample(field, 0, 6) > sample(field, 0, 9))
+  assert.equal(sample(field, 0, 25), 0)
+  assert.equal(sample(lampField([lamp, lamp]), 0, 0), 255)
+  const flood = lampField([{ ...lamp, flood: true }])
+  assert.ok(sample(flood, 9, 0) > 90)
+  assert.equal(sample(flood, -9, 0), 0)
 })
 
 import {

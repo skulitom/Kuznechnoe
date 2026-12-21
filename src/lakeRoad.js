@@ -224,12 +224,9 @@ export function lakeRoad(
   }
   let prev
   for (const { x, z, a } of poles) {
-    const { local, box } = frame(x, H(x, z), z, a)
+    const { local, box, lamp } = frame(x, H(x, z), z, a)
     rod(local(0, -0.44, 0), local(0, 7.36, 0), 0.112, 0x726859)
-    rod(local(0, 7.33, 0), local(0, 7.65, 0.21), 0.048, 0x3c413e)
-    rod(local(0, 7.65, 0.21), local(0, 8.61, 2.53), 0.038, 0x464644)
-    rod(local(0, 8.42, 2.13), local(0, 8.72, 2.86), 0.094, 0x3c403c)
-    box(0, 8.53, 2.56, 0.25, 0.081, 0.58, 0xbcb9a7)
+    lamp([0, 7.33, 0], [0, 8.61, 2.56], 0.92)
     box(0, 6.91, 0, 0.137, 0.077, 1.31, 0x444239)
     const pins = [-0.54, 0, 0.54].map((w) => local(0, 7.06, w))
     for (const [k, p] of pins.entries()) {

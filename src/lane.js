@@ -94,14 +94,12 @@ export function laneWorks({ strip, line, frame, H, rod, stationRoad, gravel, foo
   )
   const at = ([x, z, a]) => frame(x, H(x, z), z, a)
   for (const lamp of laneLamps) {
-    const { local, box } = at(lamp)
+    const { local, box, lamp: hang } = at(lamp)
     rod(local(0, -0.3, 0), local(0, 7.25, 0), 0.115, 0x68645d)
     rod(local(0, -0.08, 0), local(0, 1.417, 0), 0.121, 0xc8c2b9)
     box(0, 1.468, 0, 0.224, 0.107, 0.227, 0x4c4642)
     box(0, 6.917, 0, 1.43, 0.078, 0.123, 0x504745)
-    rod(local(0, 6.492, 0), local(0, 7.198, -1.09), 0.047, 0x575653)
-    box(0, 7.192, -1.16, 0.311, 0.186, 0.681, 0xa7a9a3)
-    box(0, 7.087, -1.204, 0.265, 0.071, 0.568, 0xe3e1d6)
+    hang([0, 6.492, 0], [0, 7.146, -1.204], 0.8)
   }
   const { box } = at(laneHatch)
   box(0, -0.27, 0, 1.648, 0.643, 1.293, 0x605748)
