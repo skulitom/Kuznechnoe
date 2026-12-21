@@ -182,7 +182,11 @@ export function undergrowth(scene, H, season, assets, plants, roads, rand, ridge
         : ruinsPoint(sign * (15.5 + rand() * 6.3), rand() * 30 - 15)
     if (trackMargin(x, z) < 1.4 || roads.blocked(x, z, null, 0.7)) continue
     if (i % 4) bushes(x, z, 0.69 + rand() * 3.19)
-    else plants.trees.push([x, z, 3.45 + rand() * 7.41, i % 12 ? 2 : 3])
+    else {
+      const h = 3.45 + rand() * 7.41
+      // The bank in the foundation panorama has a lower, broken tree line.
+      plants.trees.push([x, z, h * (i % 12 ? .62 : .87), i % 12 ? 2 : 3])
+    }
   }
   for (let i = 0; i < 640; i++) {
     const u = rand() * 39 - 19,
@@ -193,7 +197,8 @@ export function undergrowth(scene, H, season, assets, plants, roads, rand, ridge
     if (near || rand() < 0.67) bushes(x, z, near ? 0.48 + rand() * 0.89 : 1.24 + rand() * 3.17)
     else {
       const height = Math.min(trackMargin(x, z) * 2.27, 4.25 + rand() * 7.22)
-      if (!switchClearing(x, z)) plants.trees.push([x, z, height, i % 7 ? 2 : 0])
+      const openEast = u > 5 && Math.abs(v) < 8.4
+      if (!switchClearing(x, z)) plants.trees.push([x, z, height * (openEast ? .51 : .84), i % 7 ? 2 : 0])
     }
   }
   for (let i = 0; i < 5680; i++) {
@@ -206,6 +211,14 @@ export function undergrowth(scene, H, season, assets, plants, roads, rand, ridge
     const top = ground(x, z)
     const h = (Math.abs(v) < 2.94 ? 0.24 : 0.63) * rand() + 0.117
     plants.meadow.push(x, top + 0.005, z, h)
+  }
+  // Keep the roots on the uneven shelf and leave the approach and west cap clear.
+  for (let i = 0; i < 510; i++) {
+    const u = 1.5 + (i * 7.397 % 13.4)
+    const v = 1.85 * Math.sin(19.7 * i) + .8 * Math.sin(5.8 * u)
+    const [x, z] = ridge(u, v)
+    if (ground(x, z) > H(x, z) + .16 && Math.cos(1.6 * u + v) > -.32)
+      plants.meadow.push(x, ground(x, z), z, .12 + .09 * Math.sin(7.3 * i))
   }
   const sprouts = []
   for (const [path, w] of forestTracks) {

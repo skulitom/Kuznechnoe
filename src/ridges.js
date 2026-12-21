@@ -3,7 +3,7 @@ import { planCoordinates } from './plazas.js'
 import { undergrowth } from './undergrowth.js'
 import { rockShip } from './rockShip.js'
 import { forestRuins } from './forestRuins.js'
-import { ruinsZone, ruinsLocal, ruinsFloor, trackMargin, ridge, ridgePoint } from './forestPlan.js'
+import { ruinsZone, ruinsLocal, ruinsFloor, trackMargin, ridge, ridgeCaps, ridgePoint } from './forestPlan.js'
 
 import { hill, shelf } from './lookout.js'
 
@@ -16,24 +16,15 @@ function rise(u, v) {
     0.075 * Math.sin(0.77 * u + 0.91 * v) +
     0.05 * Math.sin(v * 2.8 - u * 0.62) +
     0.025 * Math.cos(3.2 * u + v * 2.4)
-  return (
-    Math.max(
-      cap(u, v, -1, -0.48, 11.7, 3.86, 1.14),
-      cap(u, v, -4.12, -1.64, 3.57, 2.2, 0.94),
-      cap(u, v, 4.38, 1.62, 4.4, 2.13, 0.93),
-      cap(u, v, -9.38, 0.42, 4.03, 2.22, 1.5),
-      cap(u, v, 7.19, 0.24, 6.62, 3.45, 1.24),
-      cap(u, v, 12.31, -0.53, 3.28, 2.73, 1.32),
-    ) +
-    noise -
-    0.21
-  )
+  let top = -Infinity
+  for (const lobe of ridgeCaps) top = Math.max(top, cap(u, v, ...lobe))
+  return top + noise - 0.21
 }
 
 export function inClearing(x, z) {
   if (ruinsZone(x, z)) {
     const [u, v] = ruinsLocal(x, z)
-    if (Math.abs(u) < 17 && Math.abs(v) < 12.4) return true
+    if (Math.abs(u) < 19 && Math.abs(v) < 14) return true
   }
   if (trackMargin(x, z) < 2.04) return true
   if (x > 1062 && x < 1121 && z > -57 && z < -7) return true
@@ -125,7 +116,7 @@ export function ridgeDetails(scene, H, season, assets, plants, roads, reduced) {
           stone*=1.-.59*pit-.27*shade;
         #else
           float fleck=texture2D(moss,vMapUv*2.74).r;
-          float lichen=smoothstep(.357,.637,l+.24*fine+.19*fleck);
+          float lichen=smoothstep(.30,.58,l+.29*fine+.22*fleck);
           float soft=smoothstep(.313,.513,green.g+.14*fleck+.14*fine-.23*l);
           vec3 granite=vec3(1.09,1.01,.994)*pow(l,1.27)*(.6+fine*1.68);
           vec3 gold=mix(vec3(.188,.148,.078),vec3(.504,.42,.121),smoothstep(.28,.48,green.r));
@@ -134,8 +125,10 @@ export function ridgeDetails(scene, H, season, assets, plants, roads, reduced) {
           vec2 m=vMapUv*5.;
           float vein=abs(m.y-.67*sin(m.x*.63)-.28);
           float tuft=1.-smoothstep(.14,.98,vein-.38*cos(m.x*.863)+1.7*(fine-.18));
+          // Broken turf widens towards the two eastern pines.
+          tuft=max(tuft,smoothstep(1.8,8.,m.x)*smoothstep(.19,.53,green.g+.30*fleck-.23*l+.21*(fine-.18)));
           tuft*=smoothstep(-7.9,-5.9,m.x);
-          stone=mix(stone,vec3(.205,.204,.057)*(.41+1.47*fine+fleck),tuft*.85);
+          stone=mix(stone,vec3(.226,.256,.068)*(.41+1.47*fine+fleck),tuft*.85);
         #endif
         diffuseColor.rgb=mix(stone,vec3(.59,.66,.78)*(.69+.46*l),season.z*.93);
       `,

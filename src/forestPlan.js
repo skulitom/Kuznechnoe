@@ -158,6 +158,16 @@ export function ruinsFloor(x, z, base) {
   return Math.max(base, surface, wallDistance(u, v) < 0.076 ? wallTop - 0.016 : base)
 }
 export const ridge = { x: 1124, z: 153, angle: -0.32, rx: 20, rz: 9 }
+// Elliptical lobes of the exposed granite. Shared by the atlas and the walk.
+// Each entry gives the local centre, two radii and height above the bank.
+export const ridgeCaps = [
+  [-1, -0.48, 11.7, 3.86, 1.14],
+  [-4.12, -1.64, 3.57, 2.2, 0.94],
+  [4.38, 1.62, 4.4, 2.13, 0.93],
+  [-9.38, 0.42, 4.03, 2.22, 1.5],
+  [7.19, 0.24, 6.62, 3.45, 1.24],
+  [12.31, -0.53, 3.28, 2.73, 1.32],
+]
 export const pines = [
   [-3.54, 3.53, 13.94, 0.239],
   [-13.14, 6.38, 14.5, 0.245],

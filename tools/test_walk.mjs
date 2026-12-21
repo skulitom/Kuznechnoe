@@ -112,7 +112,7 @@ import {
 import { groceryShelves } from '../src/marketShelves.js'
 import { groceryPrint } from '../src/marketPrint.js'
 import { displays, range } from '../src/marketRange.js'
-import { eyeHeight, walker } from '../src/walk.js'
+import { bounds, eyeHeight, walker } from '../src/walk.js'
 import { roofField } from '../src/roofWalk.js'
 import { places } from '../src/places.js'
 import { waterField } from '../src/swimming.js'
@@ -150,6 +150,58 @@ import { catPurr, layers as natureLayers, natureMap } from '../src/ambience.js'
 import { cats, neighbourhoodCats } from '../src/cats.js'
 import { album, pocket } from '../src/pocket.js'
 import { secrets } from '../src/secrets.js'
+import { roadIndex as mapRoads, searchIndex, labelSpace, mapScale } from '../src/mapLayout.js'
+import { houseNumber } from '../src/mapText.js'
+
+test('map search finds the same destination in either language and excludes remote road fragments', () => {
+  const { streets } = mapRoads(town.roads, bounds)
+  const find = searchIndex(places, streets)
+  assert.equal(find('вокзал')[0].id, 'station')
+  assert.equal(find('station')[0].id, 'station')
+  assert.equal(find('ОКУНЕВКА')[0].id, 'beach')
+  assert.equal(find('Okunevka')[0].id, 'beach')
+  assert.equal(find('Yubile')[0], find('Юбилейная')[0])
+  assert.ok(find('Юбилейная')[0].lines.length)
+  assert.equal(find('Пятерочка')[0].id, 'pyaterochka')
+  assert.deepEqual(find('xyzwoooo'), [])
+  for (const { pose: [x, z], angle } of streets) {
+    assert.ok(x >= bounds.west && x <= bounds.east && z >= bounds.north && z <= bounds.south)
+    assert.ok(Math.abs(angle) <= Math.PI / 2)
+  }
+  const cross = [[[-3000, 0], [-3000, 0], [3000, 0]], 6, false, 'Cross']
+  const outside = [[[3000, 0], [4000, 0]], 6, false, 'Outside']
+  const roads = mapRoads([cross, outside], bounds)
+  assert.equal(roads.streets.length, 1)
+  assert.ok(Math.abs(roads.streets[0].pose[0] - (bounds.west + bounds.east) / 2) < 15)
+})
+
+test('number labels fall on the footprint even when a courtyard occupies its centre', () => {
+  const l = [[0, 0], [60, 0], [60, 9], [10, 9], [10, 37], [0, 37]]
+  const label = houseNumber(l, '3Б')
+  assert.equal(label.number, '3Б')
+  assert.ok(label.x < 10 || label.z < 9)
+  for (const [, ring, , , , number] of town.buildings) {
+    if (!number) continue
+    const { x, z } = houseNumber(ring, number)
+    assert.ok(Number.isFinite(x) && Number.isFinite(z))
+  }
+})
+
+test('map scale fits the available pixels at every zoom and labels avoid controls and each other', () => {
+  for (const s of [.09, .18, .62, 1.85, 3.2, 6]) {
+    for (const w of [69, 122]) {
+      const { metres, pixels } = mapScale(s, w)
+      assert.equal(metres * s, pixels)
+      assert.ok(pixels <= w && pixels >= w * .39)
+    }
+  }
+  const layout = labelSpace(420, 780, [{ left: 0, top: 0, right: 420, bottom: 100 }])
+  assert.equal(layout.pin(205, 60, 114, 34), undefined)
+  assert.equal(layout.pin(170, 140, 144, 34).below, true)
+  assert.equal(layout.reserve(170, 150, 38, 38), false)
+  assert.ok(layout.pin(25, 227, 138, 34).shift > 0)
+  assert.equal(layout.pin(24, 225, 145, 34), undefined)
+})
 import { rockShip } from '../src/rockShip.js'
 import { ridgePoint } from '../src/forestPlan.js'
 import { atSpillway, culvertInlet } from '../src/shoreline.js'

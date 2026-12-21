@@ -17,12 +17,14 @@ import { gardenHouses, workshops, greenBox } from './railPlots.js'
 import { gardenRoofs } from './stationGardens.js'
 import { gardens } from './allotmentPlan.js'
 import { hillPaths } from './lookout.js'
-import { forestTracks, footprint, isSpur } from './forestPlan.js'
+import { forestTracks, footprint, isSpur, ridge, ridgeCaps, trunks, ruinsPoint } from './forestPlan.js'
 import { patches as shorePatches } from './shoreAccess.js'
 import { beachPlan } from './beach.js'
 import { bounds } from './walk.js'
 import { clamp } from './landscape.js'
-import { streetName, tr } from './language.js'
+import { tr } from './language.js'
+import { roadIndex } from './mapLayout.js'
+import { houseNumber, mapText } from './mapText.js'
 function hillshade(H) {
   const sheet = document.createElement('canvas')
   sheet.width = sheet.height = 1400
@@ -45,47 +47,33 @@ function hillshade(H) {
   ctx.putImageData(pixels, 0, 0)
   return sheet
 }
-function roadLabels(roads) {
-  const labels = []
-  for (const [line, width, , name] of roads) {
-    if (width < 4 || !name) continue
-    let length = 0
-    const offsets = [0]
-    for (let i = 1; i < line.length; i++) {
-      length += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1])
-      offsets.push(length)
-    }
-    function sample(d) {
-      const i = offsets.findIndex((v) => v >= d)
-      const a = line[i - 1],
-        b = line[i],
-        t = (d - offsets[i - 1]) / (offsets[i] - offsets[i - 1])
-      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-    }
-    const count = Math.max(1, Math.round(length / 570))
-    for (let j = 0; j < count; j++) {
-      const d = (length * (j + 0.5)) / count
-      const r = Math.min(37, d * 0.65)
-      const [x, z] = sample(d),
-        a = sample(d - r),
-        b = sample(d + r)
-      let angle = Math.atan2(b[1] - a[1], b[0] - a[0])
-      if (Math.cos(angle) < 0) angle += Math.PI
-      labels.push([name, x, z, angle, length / count, width])
-    }
-  }
-  return labels.sort((a, b) => b[5] - a[5] || b[4] - a[4])
-}
 export function atlas(canvas, data, H) {
-  const labels = roadLabels(data.roads)
+  const { runs, streets } = roadIndex(data.roads, bounds)
+  const numbers = data.buildings.filter(b => b[5]).map(b => houseNumber(b[1], b[5])).filter(Boolean)
+  const lakes = data.lakes.map(joinMarsh)
   const shore = beachPlan(data.beach)
   let relief
   const c = canvas.getContext('2d')
-  const view = { x: 175, z: -304, scale: 1 }
+  const view = {}
+  let overview
   function home() {
-    view.x = 175
-    view.z = -302
-    view.scale = Math.max(0.105, Math.min((innerWidth - 100) / 2800, (innerHeight - 265) / 3200))
+    // Frame the beach (z = -1533) and station (z = 1070) between the search bar and dock.
+    const small = innerWidth <= 760
+    const short = innerHeight <= 540
+    const top = short ? (innerWidth <= 710 ? 165 : 124) : small ? 185 : 155
+    const bottom = short ? 89 : small ? 105 : 110
+    view.scale = Math.max(.05, Math.min((innerWidth - 100) / 2290, (innerHeight - top - bottom) / 2604))
+    view.x = small && !short ? 300 : 236
+    view.z = -231.5 - ((top - bottom) / 2 + innerHeight * .02) / view.scale
+    overview = { ...view }
+  }
+  function resize() {
+    // Reframe after device rotation only while looking at the whole map.
+    if (view.x === overview.x && view.z === overview.z && view.scale === overview.scale) home()
+  }
+  function constrain() {
+    view.x = clamp(view.x, -2200, 2200)
+    view.z = clamp(view.z, -2500, 2200)
   }
   home()
   const point = (x, z) => [
@@ -97,15 +85,15 @@ export function atlas(canvas, data, H) {
     view.x + (x - innerWidth / 2) / view.scale,
     view.z + (y - innerHeight * 0.48) / view.scale,
   ]
-  function zoom(s, x = innerWidth / 2, y = innerHeight / 2) {
+  function zoom(s, x = innerWidth / 2, y = innerHeight * .48) {
     const [a, b] = unproject(x, y)
-    view.scale = clamp(view.scale * s, 0.09, 6)
+    view.scale = clamp(view.scale * s, 0.05, 6)
     const [X, Z] = unproject(x, y)
     view.x += a - X
     view.z += b - Z
   }
   const rockAccess = [turnToRock, ledge]
-  const paths = new Map()
+  const paths = new WeakMap()
   function path(line) {
     if (!paths.has(line)) {
       let p = new Path2D()
@@ -114,17 +102,20 @@ export function atlas(canvas, data, H) {
     }
     return paths.get(line)
   }
-  function draw(state, locate, friend) {
+  function textWidth(text, size) {
+    c.font = '650 ' + size + 'px "Onest Variable", sans-serif'
+    return c.measureText(text).width
+  }
+  function draw(state, origin, friend, layout) {
     const d = Math.min(devicePixelRatio, 2),
       s = view.scale
     if (canvas.width !== Math.floor(innerWidth * d) || canvas.height !== Math.floor(innerHeight * d)) {
       canvas.width = innerWidth * d
       canvas.height = innerHeight * d
     }
-    view.x = clamp(view.x, -2200, 2200)
-    view.z = clamp(view.z, -2200, 2200)
+    const { focus } = layout
     c.setTransform(d, 0, 0, d, 0, 0)
-    c.fillStyle = '#d8e4cd'
+    c.fillStyle = '#dce7d6'
     c.fillRect(0, 0, innerWidth, innerHeight)
     c.translate(innerWidth / 2, innerHeight * 0.48)
     c.scale(s, s)
@@ -141,7 +132,7 @@ export function atlas(canvas, data, H) {
     }
     const colors = [
       '',
-      '#a1c19d',
+      '#9dbf9e',
       '#c4d7a9',
       '#c0d9bc',
       '#dbd7c7',
@@ -160,9 +151,9 @@ export function atlas(canvas, data, H) {
     fill(highMeadow, '#d9dda3')
     relief ??= hillshade(H)
     c.drawImage(relief, -2800, -2800, 5600, 5600)
-    for (const [, p, holes] of data.lakes.map(joinMarsh)) {
-      fill(p, '#78b8d2')
-      stroke(p, '#5aaac8', 0.7 / s)
+    for (const [, p, holes] of lakes) {
+      fill(p, '#8dc9dd')
+      stroke(p, '#60a6c1', 0.94 / s)
       for (let hole of holes) fill(hole, '#a3c297')
     }
     for (const [i, p] of data.streams.entries()) {
@@ -208,10 +199,15 @@ export function atlas(canvas, data, H) {
       stroke(pineTrail, '#866849', Math.max(1.4 / s, 1.3))
       c.setLineDash([])
     }
+    // A separate casing pass keeps intersections open.
+    for (const [line, w] of data.roads) {
+      if (w < 4 || isSpur(line) || highTrack(line) || (s > .52 && fairDrive(line))) continue
+      const width = Math.max(w, (w >= 5 ? 3.3 : 1.65) / s)
+      stroke(line, w >= 5 ? '#b9ae92' : '#cdc8b5', width + 1.7 / s)
+    }
     for (const [line, w, dirt] of data.roads) {
       if (w < 2 && s < 0.22) continue
-      let size = Math.max(w, (w >= 5 ? 2.85 : 1.1) / s)
-      if (w >= 5) stroke(line, '#b9af98', size + 1.3 / s)
+      const size = Math.max(w, (w >= 5 ? 3.3 : w >= 4 ? 1.65 : 1.05) / s)
       if (fairDrive(line) && s > .52) continue
       if (isSpur(line)) continue
       if (highTrack(line)) {
@@ -270,6 +266,31 @@ export function atlas(canvas, data, H) {
     if (s > 1.4)
       for (const { point, w } of yardFences(data))
         stroke([point(-w / 2, 0), point(w / 2, 0)], '#88755f', 0.95 / s)
+    if (s > 1) {
+      fill([[-15, -10], [15, -10], [15, 11], [-15, 11]].map(([u, v]) => ruinsPoint(u, v)), '#d3cdbb')
+      c.save()
+      c.translate(ridge.x, ridge.z)
+      c.rotate(ridge.angle)
+      // Use the same rounded outline as the hillside. Secrets stay unmarked.
+      for (const color of ['#8b9183', '#b6b6a8']) {
+        c.fillStyle = color
+        for (const [u, v, a, b] of ridgeCaps) {
+          c.beginPath()
+          c.ellipse(u, v, a, b, 0, 0, Math.PI * 2)
+          c.fill()
+        }
+        c.translate(-.35, -.55)
+      }
+      c.restore()
+      if (s > 2) {
+        c.fillStyle = '#538364'
+        for (const [x, z, r] of trunks) {
+          c.beginPath()
+          c.arc(x, z, 5 * r, 0, Math.PI * 2)
+          c.fill()
+        }
+      }
+    }
     for (const [line, w] of [...forestTracks, ...hillPaths]) {
       if (w < 3 && s < 0.55) continue
       if (w < 2) c.setLineDash([3.4 / s, 2.3 / s])
@@ -349,14 +370,22 @@ export function atlas(canvas, data, H) {
         const l = mid - width / 2, r = mid + width / 2
         fill([wall.point(l, 0), wall.point(l, depth), wall.point(r, depth), wall.point(r, 0)], '#998f83')
       }
-    if (s > 0.18)
-      for (const [id, p] of data.buildings) {
+    if (s > 0.125)
+      for (const [id, p, type] of data.buildings) {
         if (id === kioskId) {
           for (const k of pavilions) fill(k.ring, '#968171')
           continue
         }
-        fill(p, '#b6a798')
-        stroke(p, '#a08f7c', 0.55 / s)
+        const business = type === 'retail' || type === 'commercial'
+        const civic = type === 'train_station' || type === 'school' || type === 'kindergarten' || type === 'church'
+        if (s > .68) {
+          c.save()
+          c.translate(.9, 1.15)
+          fill(p, '#65544342')
+          c.restore()
+        }
+        fill(p, civic ? '#a5bdc8' : business ? '#e4aa82' : '#cbbaaa')
+        if (s > .25) stroke(p, civic ? '#789aa7' : '#a99584', .7 / s)
       }
     for (const [p, high] of data.lines)
       if (high) {
@@ -369,27 +398,41 @@ export function atlas(canvas, data, H) {
     c.setLineDash([1 / s, 13 / s])
     stroke(data.route, '#fff4ca', 1.7 / s)
     c.setLineDash([])
-    if (s > 0.4) {
-      c.textAlign = 'center'
-      c.fillStyle = '#55584c'
-      c.strokeStyle = '#fffef2'
-      c.lineWidth = 3 / s
-      c.font = '500 ' + 12 / s + 'px "Onest Variable",sans-serif'
-      const used = []
-      for (const [name, x, z, a, length] of labels) {
-        const t = streetName(name)
-        const [u, v] = point(x, z)
-        if (u < 0 || v < 0 || u > innerWidth || v > innerHeight || length * s < t.length * 7.5) continue
-        if (used.some(([left, top]) => Math.hypot(u - left, v - top) < 115)) continue
-        used.push([u, v])
-        c.save()
-        c.translate(x, z)
-        c.rotate(a)
-        c.strokeText(t, 0, 0)
-        c.fillText(t, 0, 0)
-        c.restore()
+    if (focus?.lines) {
+      for (const line of focus.lines) stroke(line, '#168cbe99', 7 / s)
+    }
+
+    // Blend the outer edge of the data into the paper beyond the survey.
+    const [left, top] = unproject(0, 0), [right, bottom] = unproject(innerWidth, innerHeight)
+    for (const side of [-1, 1]) {
+      for (const axis of [0, 1]) {
+        if (side * (side > 0 ? (axis ? bottom : right) : (axis ? top : left)) < 2360) continue
+        const edge = axis ? [0, 2360 * side, 0, 2795 * side] : [2360 * side, 0, 2795 * side, 0]
+        const wash = c.createLinearGradient(...edge)
+        wash.addColorStop(0, '#dce7d600')
+        wash.addColorStop(1, '#dce7d6')
+        c.fillStyle = wash
+        c.fillRect(left, top, right - left, bottom - top)
       }
     }
+    if (s < .36) {
+      c.lineWidth = .7 / s
+      c.strokeStyle = '#224c551c'
+      c.beginPath()
+      for (let x = Math.ceil(left / 500) * 500; x < right; x += 500) {
+        c.moveTo(x, top)
+        c.lineTo(x, bottom)
+      }
+      for (let z = Math.ceil(top / 500) * 500; z < bottom; z += 500) {
+        c.moveTo(left, z)
+        c.lineTo(right, z)
+      }
+      c.stroke()
+    }
+    c.save()
+    c.setTransform(d, 0, 0, d, 0, 0)
+    mapText(c, point, s, runs, numbers, layout)
+    c.restore()
     if (state.picking) {
       const { west, east, north, south } = bounds
       c.beginPath()
@@ -403,14 +446,31 @@ export function atlas(canvas, data, H) {
       c.stroke()
       c.setLineDash([])
     }
-    if (locate) {
+    if (origin) {
+      c.save()
+      c.translate(origin.x, origin.z)
+      c.scale(1 / s, 1 / s)
+      c.rotate(-origin.yaw)
+      const beam = c.createRadialGradient(0, 0, 5, 0, 0, 46)
+      beam.addColorStop(0, '#006699bf')
+      beam.addColorStop(1, '#00669900')
       c.beginPath()
-      c.arc(state.x, state.z, 6 / s, 0, Math.PI * 2)
-      c.fillStyle = '#156b83'
+      c.moveTo(0, 0)
+      c.arc(0, 0, 46, -2.2, -.94)
+      c.fillStyle = beam
       c.fill()
-      c.lineWidth = 2 / s
+      c.beginPath()
+      c.moveTo(0, -14)
+      c.lineTo(10, 10)
+      c.lineTo(0, 6)
+      c.lineTo(-10, 10)
+      c.closePath()
+      c.fillStyle = '#056aa0'
+      c.fill()
+      c.lineWidth = 2.5
       c.strokeStyle = 'white'
       c.stroke()
+      c.restore()
     }
     if (friend) {
       c.save()
@@ -441,5 +501,5 @@ export function atlas(canvas, data, H) {
       c.restore()
     }
   }
-  return { point, unproject, view, zoom, home, draw }
+  return { point, unproject, view, zoom, home, resize, draw, constrain, textWidth, streets }
 }

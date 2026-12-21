@@ -97,7 +97,7 @@ const ru = {
   Kuznechnoe: 'Кузнечное',
   Places: 'Места',
 }
-const streetNames = {
+export const streetNames = {
   'Привокзальная улица': 'Privokzalnaya Street',
   'Приозерское шоссе': 'Priozerskoye Shosse',
   'Юбилейная улица': 'Yubileynaya Street',

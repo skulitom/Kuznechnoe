@@ -1,0 +1,234 @@
+/* Paper map. The regular 3D pins keep their dark glass backgrounds. */
+#app[data-mode='map'] #shade {
+  background: linear-gradient(#112e3587, transparent 110px, transparent calc(100% - 110px), #0d282d9c);
+}
+#app[data-mode='map'] .pin {
+  touch-action: none;
+  filter: drop-shadow(0 2px 3px #24382d45);
+}
+#app[data-mode='map'] .pin span {
+  padding: 3px 10px 3px 3px;
+  gap: 6px;
+  background: #fffffb;
+  color: #142e33;
+  border: 1px solid #38554e42;
+  box-shadow: none;
+  backdrop-filter: none;
+  transform: translateX(var(--shift, 0));
+  font-size: 12px;
+}
+#app[data-mode='map'] .pin b {
+  font-weight: 650;
+}
+#app[data-mode='map'] .pin svg {
+  box-sizing: content-box;
+  width: 15px;
+  height: 15px;
+  padding: 6px;
+  color: #fff8dc;
+  background: #24474b;
+  border-radius: 50%;
+}
+#app[data-mode='map'] .pin.dot span {
+  padding: 2px;
+  transform: none;
+}
+#app[data-mode='map'] .pin i {
+  height: 15px;
+  background: #294247;
+}
+#app[data-mode='map'] .pin i::after {
+  width: 6px;
+  height: 6px;
+  left: -4px;
+  border-color: #243e42;
+  box-shadow: 0 0 0 2px #ffffffb5;
+}
+#app[data-mode='map'] .pin.below {
+  flex-direction: column-reverse;
+  transform: translateX(-50%);
+}
+#app[data-mode='map'] .pin.below i::after {
+  top: -5px;
+}
+#app[data-mode='map'] .pin:is(:hover, :focus-visible, .focus) span {
+  background: var(--sun);
+  border-color: #68470d38;
+}
+#mapGuide {
+  position: absolute;
+  top: max(99px, calc(env(safe-area-inset-top) + 76px));
+  left: var(--gutter);
+  width: min(281px, 100% - 80px);
+  z-index: 6;
+  color: var(--ink);
+}
+.mapField, #mapResults {
+  background: #fffefa;
+  box-shadow: 0 2px 5px #19333320, 0 6px 25px #19333317;
+  border: 1px solid #284f4933;
+}
+.mapField {
+  display: flex;
+  align-items: center;
+  border-radius: 25px;
+  padding: 0 12px 0 15px;
+  gap: 9px;
+  height: 44px;
+}
+.mapField:focus-within {
+  box-shadow: 0 0 0 2px #296065, 0 4px 16px #142d3338;
+}
+#mapQuery {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  padding: 0;
+  font-weight: 520;
+  font-size: 14px;
+  background: none;
+  user-select: text;
+}
+#mapQuery::placeholder {
+  color: #516567;
+}
+.mapField kbd {
+  padding: 1px 7px;
+  color: #59706d;
+  background: #eef2ec;
+  border-radius: 5px;
+  font: 13px 'Onest Variable', sans-serif;
+}
+#mapClear {
+  width: 36px;
+  height: 40px;
+  margin-right: -7px;
+  flex-shrink: 0;
+}
+#mapResults {
+  margin-top: 7px;
+  border-radius: 16px;
+  max-height: min(350px, 100dvh - 184px);
+  padding: 7px;
+  font-size: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#mapResults [role=option] {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  gap: 12px;
+  padding: 9px;
+  border-radius: 11px;
+}
+#mapResults [aria-selected=true] {
+  background: #e1f0e9;
+}
+#mapResults [role=option]:hover {
+  background: #fff0c1;
+}
+#mapResults small {
+  display: block;
+  color: #52706e;
+  margin-top: 2px;
+}
+#mapResults svg:last-child {
+  margin-left: auto;
+  opacity: 0;
+}
+#mapResults [aria-selected=true] svg:last-child {
+  opacity: .8;
+}
+#mapScale {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+#mapScale::before {
+  content: '';
+  width: var(--length);
+  height: 5px;
+  box-sizing: border-box;
+  border: solid white;
+  border-width: 0 2px 2px;
+  filter: drop-shadow(0 1px 1px #173436);
+}
+#app[data-mode='map'] #reset {
+  display: none;
+}
+#mapRoute {
+  margin-left: auto;
+  background: var(--glass);
+  color: white;
+}
+#app[data-mode='map'] #status {
+  top: auto;
+  bottom: max(100px, calc(env(safe-area-inset-bottom) + 98px));
+}
+#mapRoute::before {
+  content: '';
+  width: 23px;
+  height: 4px;
+  border-radius: 4px;
+  background: #e67728;
+  box-shadow: 0 0 0 1.5px white;
+}
+@media (max-width: 760px) {
+  #mapGuide {
+    top: max(124px, calc(env(safe-area-inset-top) + 110px));
+    width: min(250px, 100% - 90px);
+  }
+  #mapQuery {
+    font-size: 16px;
+  }
+  #mapResults {
+    max-height: min(310px, 100dvh - 193px);
+    width: min(300px, 100vw - 32px);
+  }
+  .mapField {
+    height: 40px;
+  }
+  .mapField kbd, #mapRoute {
+    display: none;
+  }
+  #app[data-mode='map'] .pin span {
+    font-size: 11px;
+  }
+  #app[data-mode='map'] .pin:not(.dot) svg {
+    width: 14px;
+    height: 14px;
+    padding: 4px;
+  }
+}
+@media (max-width: 420px) {
+  #app[data-mode='map'] #elevation {
+    display: none;
+  }
+  #mapScale {
+    margin-right: auto;
+  }
+}
+@media (max-height: 540px) {
+  #mapGuide {
+    top: 71px;
+  }
+  .mapField {
+    height: 35px;
+  }
+  #mapResults {
+    max-height: calc(100dvh - 135px);
+  }
+}
+@media (max-height: 540px) and (max-width: 710px) {
+  #mapGuide {
+    top: 110px;
+  }
+  #mapResults {
+    max-height: calc(100dvh - 165px);
+  }
+}

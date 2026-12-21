@@ -40,6 +40,7 @@ import {
   House,
   MapPin,
   MapPinOff,
+  LocateFixed,
   Route,
   Play,
   Pause,
@@ -73,6 +74,7 @@ import { clamp, sampler } from './landscape.js'
 import { bounds, eyeHeight, walker } from './walk.js'
 import { captureMouse, mouseLook, walkLens } from './mouseLook.js'
 import { atlas } from './atlas.js'
+import { mapGuide } from './mapGuide.js'
 import { english, toggleLanguage, t, tr, nameOf, labelOf, streetName } from './language.js'
 import { places, credit } from './places.js'
 import { pondPanorama } from './forestPondPlan.js'
@@ -234,7 +236,7 @@ function help() {
     <p>${icon(MapIcon)}<span><b>Старт с карты</b> Нажмите «Выбрать старт», укажите точку на карте и выберите «Идти отсюда». Клавиша M вернёт вас на карту.</span></p>
     <p>${icon(Route)}<span><b>К Окунёвке</b> Следуйте вдоль золотой линии. Выберите остановку или точку на графике высот. Пробел ставит маршрут на паузу. Нажмите «Прогулка», чтобы продолжить пешком.</span></p></div>
     <p>Во время прогулки приближайте вид колёсиком. Нажмите Esc и выберите «Панорамы», чтобы посмотреть ближайшие снимки Google по направлению взгляда. У гаражей за улицей Новостроек, в огородах у лесного пруда и в некоторых дворах доступен вид со спутника. В 31 точке кнопка «Фото · 2020» откроет снимок здания.</p>
-    <p>Приблизьте карту, чтобы увидеть названия улиц и рельеф. G — полный экран, H — скрыть управление, Home — вернуться к общему виду.</p>
+    <p>Клавиша / открывает поиск мест и улиц на карте. Приблизьте карту, чтобы увидеть номера домов. Нажмите M ещё раз, чтобы вернуться к прогулке. G — полный экран, H — скрыть управление, Home — вернуться к общему виду.</p>
     <button class="pill accent" id="about">Источники и авторы</button>`,
       `<h2>Exploring Kuznechnoe</h2>
     <p>Look for the gold dome of St George’s Church above the lake. Select a marker or a photograph to fly to that place.</p>
@@ -248,7 +250,7 @@ function help() {
     <p>${icon(MapIcon)}<span><b>Start on the map</b> Choose Pick walk start, tap a spot and select Walk here. Press M to return to the map.</span></p>
     <p>${icon(Route)}<span><b>Okunovka route</b> Follow the gold line, scrub the elevation profile or jump to a stop. Space pauses playback. Select Walk to take over at that point.</span></p></div>
     <p>In Walk mode, scroll to zoom. Press Esc and select Street View to compare your location and direction with nearby Google imagery, where available. In the garage lanes off Novostroyek, in the gardens west of Gagarina and by the forest pond, near the rink, on Tsentralnaya and in the upper courtyards of Priozerskoye, Satellite map opens the overhead view. At 31 matched viewpoints around town, Photo · 2020 opens a photograph of the same building.</p>
-    <p>On the map, zoom in for street names and slope shading. Press G for fullscreen, H to hide controls or Home to reset.</p>
+    <p>On the map, press / to find a place or street and zoom in for house numbers. Press M again to resume your walk. Press G for fullscreen, H to hide controls or Home to reset.</p>
     <button class="pill accent" id="about">Sources and credits</button>`,
     ),
   )
@@ -439,8 +441,10 @@ function soundButton() {
   button.setAttribute('aria-keyshortcuts', 'N')
 }
 
-let drawPins
+let drawPins, guide, mapOrigin
+let mapFolded = true
 function header() {
+  guide.mount()
   $('nav').innerHTML = modes
     .map(([id, img, text]) => `<button data-mode="${id}">${icon(img, 18)}${t(text)}</button>`)
     .join('')
@@ -472,6 +476,7 @@ function header() {
     <svg width="42" height="42" viewBox="0 0 48 48"><text x="24" y="10" font-weight="700" fill="white" font-size="10" text-anchor="middle">${tr('С', 'N')}</text>
       <path fill="#ff7861" d="M24 13 30 28 24 26 18 28Z"/><path fill="#fff" d="M24 42 30 28 24 26 18 28Z"/></svg></button>
     <div class="glass zoom">${btn('plus', Plus, 'Zoom in', 'round')}${btn('minus', Minus, 'Zoom out', 'round')}</div>
+    ${btn('locate', LocateFixed, tr('Моя позиция', 'My position'))}
     ${btn('phoneButton', Smartphone, tr('Телефон · Q', 'Phone · Q'))}
     ${btn('flashlight', Flashlight, tr('Фонарик', 'Flashlight'))}
     ${btn('sound', Volume2, 'Nature sounds')}${btn('reset', House, 'Reset view')}${btn('labels', s.labels ? MapPin : MapPinOff, 'Toggle place markers')}`
@@ -509,19 +514,25 @@ function header() {
   el('help').onclick = help
   el('credits').onclick = () => dialog(sources())
   el('reset').onclick = reset
+  el('locate').onclick = () => {
+    const p = mapOrigin || friends.saved
+    if (!p) return
+    guide.reset()
+    Object.assign(chart.view, { x: p.x, z: p.z, scale: Math.max(chart.view.scale, .82) })
+    dirty = true
+  }
   el('north').onclick = () => {
-    if (s.mode === 'map') chart.home()
-    else {
+    if (s.mode === 'map') {
+      guide.reset()
+      chart.home()
+    } else {
       s.yaw = 0
       flight = null
     }
     dirty = true
   }
-  el('labels').onclick = () => {
-    s.labels = !s.labels
-    el('labels').innerHTML = icon(s.labels ? MapPin : MapPinOff)
-    dirty = true
-  }
+  el('labels').setAttribute('aria-pressed', String(s.labels))
+  el('labels').onclick = () => setLabels(!s.labels)
   el('plus').onclick = () => zoom(1.35)
   el('minus').onclick = () => zoom(0.74)
   const menu = (open) => {
@@ -568,6 +579,12 @@ function header() {
   }
   showConditions()
 }
+function setLabels(show) {
+  s.labels = show
+  el('labels').setAttribute('aria-pressed', String(show))
+  el('labels').innerHTML = icon(show ? MapPin : MapPinOff)
+  dirty = true
+}
 function pins() {
   const all = places.concat(
     local.map((p, i) => ({
@@ -595,23 +612,20 @@ function pins() {
       const [x, y] = chart.point(spot.x, spot.z)
       Object.assign(el('spawn').style, { left: x + 'px', top: y + 'px' })
     }
+    if (onMap) return guide.layout(s, all, mapOrigin || friends.saved, friends.other, spot)
     if (el('pins').hidden) return
     const used = []
-    if (onMap && friends.other) {
-      const [x, y] = chart.point(friends.other.x, friends.other.z)
-      used.push([x, y, 32])
-    }
     const W = innerWidth,
       H = innerHeight
     for (const p of all) {
       const node = p.node
-      const [x, y, depth] = onMap ? chart.point(...p.pose) : world.point(p.pose[0], p.pose[1], p.high || 1)
+      const [x, y, depth] = world.point(p.pose[0], p.pose[1], p.high || 1)
       const personal = p.number != null
       let show =
         s.labels &&
         s.mode !== 'photo' &&
         !route &&
-        (!selected || onMap) &&
+        !selected &&
         s.mode !== 'walk' &&
         depth < 1 &&
         depth >= 0 &&
@@ -619,16 +633,16 @@ function pins() {
         x < W - 24 &&
         y > (compact() ? 166 : 143) &&
         y < H - (folded ? 74 : 134)
-      if (personal && !onMap && s.r > 560) show = false
+      if (personal && s.r > 560) show = false
       // Keep distant pins off nearby buildings when orbiting at street level.
-      if (!onMap && (s.r < 32 || hypot(p.pose[0] - s.x, p.pose[1] - s.z) > s.r * 5.5)) show = false
+      if (s.r < 32 || hypot(p.pose[0] - s.x, p.pose[1] - s.z) > s.r * 5.5) show = false
       const half = labelOf(p).length * 3.5 + 27
       let dot = personal || x < half + 5 || x > W - half - 5 || (x > W - 100 && y > H * 0.26 && y < H * 0.7)
       for (const [X, Y, r] of used) {
         if (Math.abs(y - Y) < 65 && Math.abs(x - X) < half + r + 8) dot = true
         if (Math.abs(y - Y) < 41 && Math.abs(x - X) < 17 + r) show = false
       }
-      if (dot && !onMap && !personal) show = false
+      if (dot && !personal) show = false
       node.hidden = !show
       if (show) {
         used.push([x, y, dot ? 18 : half])
@@ -658,6 +672,13 @@ function sync() {
     .querySelectorAll('[data-mode]')
     .forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === s.mode))
   map.hidden = s.mode !== 'map'
+  el('mapGuide').hidden = map.hidden || s.picking
+  el('mapScale').hidden = map.hidden
+  if (map.hidden) mapOrigin = null
+  el('locate').hidden = map.hidden || !(mapOrigin || friends.saved)
+  const northLabel = map.hidden ? t('Face north') : tr('Вся карта', 'Map overview')
+  el('north').title = northLabel
+  el('north').setAttribute('aria-label', northLabel)
   canvas.hidden = !map.hidden
   el('weather').hidden = s.mode === 'photo' || s.mode === 'map' || !world
   syncDoor()
@@ -706,6 +727,7 @@ function reset() {
   leave()
   if (!world) {
     chart.home()
+    guide.reset()
     sync()
     dock()
     return
@@ -747,9 +769,13 @@ function pickStart(point) {
 }
 function startBar() {
   const message = t(pickError || 'Select a spot on the map')
+  const origin = mapOrigin || friends.saved
+  const distance = spot && origin ? round(hypot(origin.x - spot.x, origin.z - spot.z)) : null
+  const hint = distance == null ? tr('Нажмите на карту для переноса', 'Select to move pin') :
+    distance + tr(' м по прямой', ' m straight line')
   bar.className = 'walkStart glass'
   bar.innerHTML = `<div aria-live="polite"><b>${spot ? (spot.offset ? tr('Ближайшее свободное место', 'Nearby open ground') : streetName(world.roads.street(spot.x, spot.z)) || tr('Точка старта', 'Starting point')) : message}</b>
-    <small>${spot ? round(H(spot.x, spot.z)) + tr(' м · Нажмите на карту для переноса', ' m elevation · Select to move pin') : tr('Сдвиньте или приблизьте карту', 'Drag to pan or zoom in for precision')}</small></div>
+    <small>${spot ? round(H(spot.x, spot.z)) + tr(' м над ур. моря · ', ' m elevation · ') + hint : tr('Сдвиньте или приблизьте карту', 'Drag to pan or zoom in for precision')}</small></div>
     ${spot ? '<button class="pill accent" id="confirmWalk">' + icon(Footprints, 16) + t('Walk here') + '</button>' : ''}
     ${btn('cancelPick', X, 'Cancel selection', 'round')}`
   if (spot) el('confirmWalk').onclick = () => switchMode('walk')
@@ -794,6 +820,7 @@ function lookout([x, z, height, heading, down, fov]) {
 }
 function openLocation() {
   if (friends.acceptLink()) return
+  if (location.hash === '#map') return switchMode('map')
   const metre = /^#route=(\d+(?:\.\d+)?)$/.exec(location.hash)
   if (world && metre) {
     beginRoute(0, false)
@@ -835,11 +862,16 @@ function openLocation() {
   }
   if (tilt != null) s.pitch = clamp((tilt * Math.PI) / 180, -1.5, 1.5)
 }
-function travel({ x, z, yaw, pitch, upper, roof, stairStep: step, y }) {
+function travel({ x, z, yaw, pitch, upper, roof, stairStep: step, y, fov, autoLens, flashlight }, capture = false) {
   leave()
   Object.assign(s, { x, z, yaw })
-  startWalk(null, false, upper, roof, step ?? (inStairs(x, z) ? stairFromHeight(x, z, y) : 0))
+  startWalk(null, capture, upper, roof, step ?? (inStairs(x, z) ? stairFromHeight(x, z, y) : 0))
   if (pitch != null) s.pitch = pitch
+  if (fov && !autoLens) Object.assign(s, { fov, autoLens: false })
+  if (flashlight) {
+    s.flashlight = true
+    flashlightButton()
+  }
 }
 function startHost() {
   if (s.mode !== 'walk') {
@@ -941,15 +973,22 @@ function switchMode(mode, capture = true) {
     return
   }
   if (mode === 'walk' && prev === 'map' && !chosen) {
-    if (friends.saved && !s.picking) {
-      travel(friends.saved)
+    if ((mapOrigin || friends.saved) && !s.picking) {
+      travel(mapOrigin || friends.saved, capture)
       return
     }
     pickStart([chart.view.x, chart.view.z])
     return
   }
+  const origin = prev === 'walk' && mode === 'map' ? {
+    x: s.x, z: s.z, yaw: s.yaw, pitch: s.pitch,
+    upper: s.sunUpper, roof: player.onRoof, stairStep: s.stairStep,
+    fov: s.binoculars?.fov ?? s.fov, autoLens: s.binoculars?.autoLens ?? s.autoLens, flashlight: s.flashlight,
+  } : null
   leave()
   if (mode === 'map') {
+    mapOrigin = origin
+    guide.reset()
     chart.home()
     s.mode = 'map'
     if (p || prev === 'photo' || hadRoute || prev === 'walk' || s.r < 500)
@@ -1130,13 +1169,16 @@ function dock() {
     }
     return
   }
-  const onMap = s.mode === 'map' && world
-  bar.className = 'places' + (folded ? ' folded' : '')
-  bar.innerHTML = `<div class="dockHead"><button class="pill glass" id="collapse">${icon(Images, 17)} ${t('Places')} ${icon(folded ? ChevronUp : ChevronDown, 14)}</button>
-    ${onMap ? '<button id="pick" class="pill accent">' + icon(Footprints, 17) + tr('Выбрать старт', 'Pick walk start') + '</button>' : world ? '<button id="route" class="pill accent">' + icon(Route, 18) + t('Okunovka route') + '</button>' : ''}
-    <span class="instruction">${s.mode === 'map' ? tr('Тяните для сдвига · Колесо для масштаба', 'Drag to pan · Scroll to zoom') : icon(Orbit, 15) + tr(' Тяните для поворота <em></em> Колесо для масштаба', ' Drag to rotate <em></em> Scroll to zoom')}</span></div>
+  const onMap = s.mode === 'map'
+  const collapsed = onMap ? mapFolded : folded
+  bar.className = 'places' + (collapsed ? ' folded' : '')
+  bar.innerHTML = `<div class="dockHead"><button class="pill glass" id="collapse">${icon(Images, 17)} ${t('Places')} ${icon(collapsed ? ChevronUp : ChevronDown, 14)}</button>
+    ${onMap && world ? '<button id="pick" class="pill accent">' + icon(Footprints, 17) + tr('Выбрать старт', 'Pick walk start') + '</button>' : world ? '<button id="route" class="pill accent">' + icon(Route, 18) + t('Okunovka route') + '</button>' : ''}
+    ${onMap ? (world ? '<button id="mapRoute" class="pill glass">' + t('Okunovka route') + ' · ' +
+      (trip.length / 1000).toLocaleString(english ? 'en' : 'ru', { maximumFractionDigits: 1 }) + tr(' км', ' km') + '</button>' : '') :
+      '<span class="instruction">' + icon(Orbit, 15) + tr(' Тяните для поворота <em></em> Колесо для масштаба', ' Drag to rotate <em></em> Scroll to zoom') + '</span>'}</div>
     ${
-      folded
+      collapsed
         ? ''
         : `<div class="rail">${btn('back', ChevronLeft, 'Previous places')}<div id="strip">` +
           places
@@ -1151,13 +1193,15 @@ function dock() {
     }`
   el('collapse').onclick = () => {
     if (el('strip')) stripScroll = el('strip').scrollLeft
-    folded = !folded
+    if (onMap) mapFolded = !mapFolded
+    else folded = !folded
     dock()
     dirty = true
   }
   if (el('pick')) el('pick').onclick = () => pickStart()
   if (el('route')) el('route').onclick = () => beginRoute()
-  if (!folded) {
+  if (el('mapRoute')) el('mapRoute').onclick = () => beginRoute()
+  if (!collapsed) {
     const strip = el('strip')
     strip.onclick = (e) => {
       const b = e.target.closest('.tile')
@@ -1487,6 +1531,7 @@ function navigate() {
         y: e.clientY,
         startX: e.clientX,
         startY: e.clientY,
+        pin: layer === map && e.target.closest('.pin'),
         tap: e.button === 0 && !e.shiftKey,
       })
       if (fingers.size > 1) for (const f of fingers.values()) f.tap = false
@@ -1503,6 +1548,13 @@ function navigate() {
         before = two ? separation() : 0
       f.x = e.clientX
       f.y = e.clientY
+      if (two && before && s.mode === 'map') {
+        // Only one pointer moved. Zoom at the previous midpoint, then follow its shift.
+        const [a, b] = fingers.values()
+        zoom(separation() / before, (a.x + b.x - dx) / 2, (a.y + b.y - dy) / 2)
+        move(-dx / 2, -dy / 2)
+        return
+      }
       if (two && before) zoom(separation() / before)
       if (s.mode === 'map') move(-dx, -dy)
       else if (s.mode === 'aerial' && (pan || two)) {
@@ -1520,8 +1572,9 @@ function navigate() {
     layer.onpointerup = (e) => {
       const f = fingers.get(e.pointerId)
       fingers.delete(e.pointerId)
-      if (f?.tap && layer === map && world && hypot(e.clientX - f.startX, e.clientY - f.startY) <= 5) {
-        pickStart(chart.unproject(e.clientX, e.clientY))
+      if (f?.tap && layer === map && hypot(e.clientX - f.startX, e.clientY - f.startY) <= 5) {
+        if (f.pin) f.pin.click()
+        else if (world) pickStart(chart.unproject(e.clientX, e.clientY))
       }
     }
     layer.onwheel = (e) => {
@@ -1533,6 +1586,14 @@ function navigate() {
       const p = world.groundAt(e.clientX, e.clientY)
       if (p) fly([...p, s.yaw, s.pitch, Math.max(22, s.r * 0.52), 0])
     }
+  }
+  // Capture map gestures on the canvas even when a finger starts on a moving label.
+  const pins = el('pins')
+  pins.onpointerdown = e => {
+    if (s.mode === 'map' && e.target.closest('.pin')) map.onpointerdown(e)
+  }
+  pins.onwheel = e => {
+    if (s.mode === 'map') map.onwheel(e)
   }
   const stick = el('joystick')
   function joystick(e) {
@@ -1647,9 +1708,15 @@ function navigate() {
       if (!e.repeat) ambience.toggle()
       return
     }
+    if (k === '/' && s.mode === 'map') {
+      e.preventDefault()
+      if (!s.picking) guide.focus()
+      return
+    }
     if (k === 'm' && !e.repeat) {
       document.body.classList.remove('clean')
-      switchMode('map')
+      if (s.mode === 'map' && (mapOrigin || friends.saved) && !s.picking) switchMode('walk')
+      else switchMode('map')
       return
     }
     if (k === 'e' && s.mode === 'walk' &&
@@ -1755,6 +1822,10 @@ async function start() {
       )
   })
   chart = atlas(map, data, H)
+  guide = mapGuide(places, chart, icon, result => {
+    if (result && !result.lines && !s.labels) setLabels(true)
+    dirty = true
+  })
   friends = together({
     world, s, player, dialog, modal, icon, tell, startHost, travel, reduced,
     invalidate: () => { dirty = true },
@@ -1768,6 +1839,7 @@ async function start() {
   openLocation()
   window.onresize = () => {
     world?.resize()
+    if (s.mode === 'map') chart.resize()
     if (s.mode === 'walk') {
       s.walkLens = walkLens(innerWidth, innerHeight)
       if (s.autoLens) s.fov = s.walkLens
@@ -1808,8 +1880,10 @@ async function start() {
         (s.weather === 'rain' || s.weather === 'snow' ? time - lastFrame > (world?.software ? 85 : 28)
           : !world?.software && time - lastFrame > 65))
     ) {
-      if (s.mode === 'map') chart.draw(s, true, friends.other)
-      else if (s.mode === 'photo' && compareModel) {
+      if (s.mode === 'map') {
+        chart.constrain()
+        chart.draw(s, mapOrigin || friends.saved, friends.other, drawPins())
+      } else if (s.mode === 'photo' && compareModel) {
         const p = local[photo]
         const [x, z, heading] = p.match || [p.x, p.z, 270]
         const yaw = s.yaw - (p.yaw || 0) - (heading * Math.PI) / 180
@@ -1822,7 +1896,7 @@ async function start() {
       else world.render(s, time * 0.001, player.surface)
       if (dirty) {
         syncDoor()
-        drawPins()
+        if (s.mode !== 'map') drawPins()
         const at = s.mode === 'map' ? spot || chart.view : s
         if (s.mode === 'walk' && !document.pointerLockElement) {
           updateWalkInfo()
