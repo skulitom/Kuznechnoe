@@ -1,0 +1,470 @@
+#app.binoculars #shade {
+  display: block;
+  background: radial-gradient(ellipse closest-side, transparent 76%, #03142252 113%, #030d19df 148%);
+}
+dialog.glass.phone {
+  --rim: #0c131d;
+  --faint: #aec3cd;
+  position: fixed;
+  width: min(354px, 95vw, max(302px, 54dvh));
+  height: min(695px, 94dvh);
+  max-height: 94dvh;
+  padding: 7px;
+  overflow: hidden;
+  border-radius: 44px;
+  border: 2px solid #65727e;
+  background: var(--rim);
+  box-shadow:
+    0 26px 72px #02142380,
+    0 0 0 2px #162331,
+    inset 0 1px 3px #bcc9d755;
+  user-select: none;
+}
+dialog.phone::backdrop {
+  background: #05162566;
+  backdrop-filter: blur(7px);
+}
+.phone #dismiss,
+.phoneTitle button {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #06203452;
+  border: 1px solid #ffffff30;
+  box-shadow: none;
+}
+.phone #dismiss {
+  top: 49px;
+  right: 25px;
+}
+.phone button:focus-visible {
+  outline-offset: 1px;
+}
+.phone #dismiss:focus-visible {
+  outline-color: #fff9;
+  outline-width: 2px;
+}
+.phone button:enabled:hover {
+  background-color: #ffffff24;
+}
+.phone button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.screen {
+  --highlight: #66e1ce;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  border-radius: 35px;
+  background: linear-gradient(165deg, #254452, #0b1c29 58%);
+}
+.screen[data-page='home'] {
+  background: #092333;
+}
+.screen[data-page='achievements'] {
+  --highlight: #ffca68;
+}
+.screen[data-page='cats'] {
+  --highlight: #ffac9b;
+}
+.screen[data-page='eggs'] {
+  --highlight: #d6baff;
+}
+.lake {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 61%;
+  background:
+    radial-gradient(circle at 69.44% 45.5%, #fff8cf 8.6%, var(--glow) 9%, transparent 30%),
+    linear-gradient(var(--sky), var(--horizon) 52%, var(--glow) 61%);
+  z-index: -2;
+}
+.screen[data-page='home']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(#061a2d3d, transparent 26% 42%, #092333 61%);
+}
+.phoneStatus {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 35px;
+  padding: 1px 22px 0 27px;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.phoneStatus span {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 83px;
+  height: 20px;
+  border-radius: 22px;
+  background: #060c14;
+}
+.phoneStatus span::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: #182638;
+  box-shadow: inset 0 1px 1px #457283;
+  border-radius: 100%;
+  top: 7px;
+  right: 9px;
+}
+.phoneStatus time {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+.phoneIntro {
+  margin: 14px 22px auto;
+  text-shadow: 0 2px 12px #102c4666;
+}
+.phone h2 {
+  font-size: 27px;
+  letter-spacing: -0.8px;
+  line-height: 1.1;
+  margin: 0;
+}
+.phoneIntro span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.apps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  margin: 0 15px;
+  gap: 10px;
+  height: 41%;
+  flex: none;
+}
+.apps button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 1fr auto;
+  padding: 12px;
+  background: linear-gradient(145deg, #ffffff0f, transparent), #ffffff0e;
+  border: 1px solid #ffffff24;
+  border-radius: 20px;
+  text-align: left;
+  gap: 7px;
+}
+.apps button > span {
+  justify-self: end;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.4px;
+}
+.apps button b {
+  grid-column: span 2;
+  letter-spacing: -0.25px;
+  font-size: 14px;
+}
+.apps small {
+  font-size: 13px;
+  font-weight: 500;
+  color: #b8cfdd;
+}
+.apps i,
+.entry i {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+.apps i {
+  background: linear-gradient(150deg, var(--a), var(--b));
+  box-shadow:
+    inset 0 2px 2px #ffffff40,
+    0 4px 10px #02192450;
+}
+.apps [data-app='achievements'] {
+  --a: #ffda67;
+  --b: #eb8d1b;
+}
+.apps [data-app='cats'] {
+  --a: #ffae83;
+  --b: #ed5260;
+}
+.apps [data-app='eggs'] {
+  --a: #c194ff;
+  --b: #7954dc;
+}
+.apps [data-app='inventory'] {
+  --a: #51ddc5;
+  --b: #06889b;
+}
+.gesture {
+  flex: none;
+  height: 30px;
+}
+.gesture::after {
+  content: '';
+  width: 97px;
+  height: 4px;
+  background: #ecf3f9;
+  border-radius: 10px;
+}
+.phoneTitle {
+  display: flex;
+  align-items: center;
+  padding: 5px 16px 10px;
+  gap: 11px;
+}
+.phoneTitle h2 {
+  font-size: 21px;
+}
+.phoneList {
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  padding: 4px 15px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff36 transparent;
+  outline-offset: -2px;
+}
+.meter,
+.tip,
+.entry,
+.phone h3 {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 13px;
+}
+.meter {
+  margin: 4px 3px 15px;
+  color: var(--highlight);
+  font-weight: 700;
+}
+.meter progress {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  border: none;
+  border-radius: 4px;
+  background: #ffffff1c;
+  overflow: hidden;
+  accent-color: var(--highlight);
+}
+.meter progress::-webkit-progress-bar {
+  background: transparent;
+}
+.meter progress::-webkit-progress-value {
+  background: var(--highlight);
+}
+.entry,
+.portrait,
+.item,
+.empty {
+  background: #ffffff0b;
+  border-radius: 16px;
+  padding: 11px;
+  margin-bottom: 7px;
+}
+.entry i {
+  color: #a0b9c9;
+  background: #b2c4d217;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 12px;
+}
+.entry.earned {
+  background: #ffffff15;
+}
+.earned i {
+  color: #283136;
+  background: var(--highlight);
+}
+.earned span,
+.earned > svg:last-child {
+  color: var(--highlight);
+  margin-left: auto;
+}
+.phoneList b {
+  display: block;
+  font-size: 14px;
+  font-weight: 640;
+}
+.phoneList small,
+.tip,
+.empty {
+  display: block;
+  font-size: 12px;
+  color: var(--faint);
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.tip {
+  display: flex;
+  margin: 13px 4px 4px;
+  justify-content: center;
+}
+.tip svg,
+.phone h3,
+.item svg {
+  color: var(--highlight);
+}
+.album {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.portrait {
+  position: relative;
+  text-align: center;
+  margin: 0;
+  padding: 7px 2px 10px;
+}
+.portrait:not(.met) b {
+  color: #b6cbd4;
+  font-size: 12px;
+}
+.portrait span {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  color: #ff8e83;
+}
+.portrait span svg {
+  fill: currentColor;
+}
+.phone h3 {
+  font-weight: 610;
+  margin: 14px 3px 10px;
+}
+.phone h3:first-child {
+  margin-top: 5px;
+}
+.item .entry {
+  background: none;
+  padding: 1px 0 10px;
+  margin: 0;
+}
+.itemActions {
+  display: flex;
+  gap: 6px;
+}
+.itemActions button {
+  border-radius: 11px;
+  padding: 9px 5px;
+  background: #ffffff14;
+  font-size: 12px;
+  gap: 5px;
+  flex: 1;
+}
+.itemActions button[data-use] {
+  flex: 1.36;
+  color: var(--highlight);
+  background: #45dbc322;
+}
+.empty {
+  text-align: center;
+}
+.unsaved {
+  font-size: 11px;
+  text-align: center;
+  margin-top: 4px;
+  color: #ffdb9f;
+}
+@media (max-height: 620px), (max-width: 350px) {
+  .apps button {
+    padding: 8px 10px;
+    border-radius: 16px;
+    gap: 3px;
+  }
+  .apps button b {
+    font-size: 13px;
+  }
+  .apps i {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+  }
+  .apps i svg {
+    width: 21px;
+    height: 21px;
+  }
+  .apps {
+    gap: 7px;
+    margin: 0 12px;
+  }
+  .phoneIntro {
+    margin: 7px 18px auto;
+  }
+  .phone h2 {
+    font-size: 22px;
+  }
+  .phoneTitle h2 {
+    font-size: 19px;
+  }
+  .phoneIntro span {
+    margin-top: 4px;
+  }
+  .gesture {
+    height: 24px;
+  }
+  .phoneList {
+    padding-inline: 10px;
+  }
+}
+@media (max-height: 440px) {
+  .phoneIntro {
+    margin: 3px 19px auto;
+  }
+  .phoneIntro h2 {
+    font-size: 19px;
+  }
+  .phoneStatus {
+    height: 27px;
+  }
+  .phone #dismiss {
+    top: 41px;
+  }
+  .apps {
+    height: auto;
+  }
+  .apps button {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    padding: 6px 9px;
+  }
+  .apps button b {
+    flex: 1 0 100%;
+    font-size: 12px;
+  }
+  .apps i {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+  }
+  .apps i svg {
+    width: 17px;
+    height: 17px;
+  }
+  .apps button > span {
+    font-size: 14px;
+  }
+  .gesture {
+    height: 19px;
+  }
+}

@@ -513,9 +513,9 @@ def sit_down(mobile=False):
     if mobile:
         prompt.tap()
     else:
-        p.keyboard.down('q')
+        p.keyboard.down('j')
         step(300)
-        p.keyboard.up('q')
+        p.keyboard.up('j')
         turned = state()
         assert turned['seated'] and turned['heading'] != seated['heading']
         assert (turned['x'], turned['z']) == (seated['x'], seated['z'])
@@ -759,9 +759,9 @@ with sync_playwright() as pw:
             p.keyboard.up("w")
         step(500)
         contacts = state()['nature']['footfalls']
-        p.keyboard.down("q")
+        p.keyboard.down("j")
         step(360)
-        p.keyboard.up("q")
+        p.keyboard.up("j")
         assert state()['nature']['footfalls'] == contacts
         click("#season")
         click('[data-season="1"]')

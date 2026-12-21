@@ -52,10 +52,10 @@ const ru = {
     'Плывите с помощью джойстика. Для ускорения удерживайте «Быстрее».',
   'Use the stick to move and swipe to look around':
     'Идите с помощью джойстика и осматривайтесь движением пальца',
-  'WASD walk · Shift run · C crouch · Space jump · Esc cursor':
-    'WASD — идти · Shift — бег · C — присесть · Пробел — прыжок · Esc — курсор',
-  'Click to look around · WASD walk · C crouch · Space jump':
-    'Щёлкните для обзора · WASD — идти · C — присесть · Пробел — прыжок',
+  'WASD walk · Shift run · C crouch · Space jump · Esc cursor · Q phone':
+    'WASD — идти · Shift — бег · C — присесть · Пробел — прыжок · Esc — курсор · Q — телефон',
+  'Click to look around · WASD walk · C crouch · Space jump · Q phone':
+    'Щёлкните для обзора · WASD — идти · C — присесть · Пробел — прыжок · Q — телефон',
   'Fullscreen · Ctrl or C to crouch with WASD · Esc for cursor':
     'На весь экран · Ctrl или C — присесть · Esc — курсор',
   'Hold C to crouch with WASD. Ctrl+W can close this tab.':

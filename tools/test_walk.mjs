@@ -141,6 +141,7 @@ const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 
 import { catPurr, natureMap } from '../src/ambience.js'
 import { cats, neighbourhoodCats } from '../src/cats.js'
+import { album, eggs, eggAction, pocket } from '../src/pocket.js'
 import { atSpillway, culvertInlet } from '../src/shoreline.js'
 import { beachReeds, eastBeachWalk, sandTrack } from '../src/shoreAccess.js'
 
@@ -191,6 +192,92 @@ test('a second visitor can sit beside a friend and airborne walkers cannot sit',
   assert.ok(!s.seatMotion)
   p.reset()
   assert.ok(!s.seat && !s.seatMotion)
+})
+
+test('phone logs unique sightings, strokes, steps and discoveries, independent of inventory moves', () => {
+  let data
+  const awards = []
+  const store = () => ({ getItem: () => data, setItem: (_, text) => { data = text } })
+  const bag = pocket(id => awards.push(id), store)
+  for (const cat of cats) {
+    assert.ok(album[cat.name])
+    bag.meet(cat.name)
+    bag.meet(cat.name)
+  }
+  assert.equal(bag.petted.size, 0)
+  bag.meet('Ryzhik', true)
+  bag.meet('Ryzhik', true)
+  for (let i = 0; i < 103; i++) bag.step()
+  bag.move(eggs[0].id)
+  assert.equal(bag.stored.size, 0)
+  for (const egg of eggs) {
+    bag.collect(egg.id)
+    bag.collect(egg.id)
+  }
+  assert.deepEqual(awards, ['cats', 'pet', 'steps', 'find', 'eggs'])
+  bag.theme(eggs[0].id)
+  bag.move(eggs[0].id)
+  bag.move('lens')
+  bag.step()
+  bag.flush()
+  const saved = pocket(id => awards.push(id), store)
+  assert.equal(saved.steps, 104)
+  assert.equal(saved.seen.size, cats.length)
+  assert.deepEqual([...saved.petted], ['Ryzhik'])
+  assert.equal(saved.wallpaper, eggs[0].id)
+  assert.ok(saved.stored.has(eggs[0].id) && saved.stored.has('lens'))
+  saved.move(eggs[0].id)
+  assert.equal(saved.stored.size, 1)
+  assert.equal(saved.found.size, eggs.length)
+  saved.theme(eggs[0].id)
+  assert.equal(saved.wallpaper, null)
+  saved.collect(eggs[0].id)
+  saved.unlock('pet')
+  assert.equal(awards.length, 5)
+})
+
+test('missing or corrupted browser storage leaves phone progress usable in memory', () => {
+  const denied = pocket(undefined, () => { throw new Error('blocked') })
+  denied.meet('Ryzhik', true)
+  assert.equal(denied.saved, false)
+  assert.ok(denied.earned.has('pet') && denied.seen.has('Ryzhik'))
+  for (const raw of ['{', 'null', '{"seen":[123],"stored":["none"],"steps":-7,"wallpaper":"unknown"}']) {
+    const bag = pocket(undefined, () => ({ getItem: () => raw }))
+    assert.equal(bag.steps, 0)
+    assert.equal(bag.seen.size + bag.stored.size, 0)
+    assert.equal(bag.wallpaper, null)
+  }
+})
+
+test('standalone phone can recover a tab save if local storage disappears on reload', () => {
+  let copy
+  const tab = { getItem: () => copy, setItem: (_, text) => { copy = text } }
+  const empty = () => ({ getItem: () => null, setItem() {} })
+  const before = pocket(undefined, empty, tab)
+  before.meet('Busya', true)
+  before.collect('ember')
+  before.move('lens')
+  before.step()
+  before.flush()
+  const after = pocket(undefined, empty, tab)
+  assert.deepEqual(after.state(), before.state())
+  assert.equal(after.saved, false)
+})
+
+test('each egg is accessible from open ground and disappears from interaction once collected', () => {
+  const player = walker(town, {}, true, H)
+  const found = new Set()
+  for (const { id, point: [x, z] } of eggs) {
+    const yaw = id === 'lagoon' ? Math.PI : 0
+    const s = { mode: 'walk', x, z: z + 1.66 * Math.cos(yaw), yaw }
+    assert.deepEqual(player.start(s.x, s.z, 0), { x, z: s.z })
+    assert.equal(eggAction(s, H, found)?.id, id)
+    for (const change of [{ yaw: yaw + Math.PI }, { seat: {} }, { jump: 1 }, { mode: 'aerial' }, { z: z + 3 }])
+      assert.equal(eggAction({ ...s, ...change }, H, found), undefined)
+    assert.equal(eggAction(s, (_, Z) => Z === s.z ? 3 : 0, found), undefined)
+    found.add(id)
+    assert.equal(eggAction(s, H, found), undefined)
+  }
 })
 
 test('the cats are reachable from the street and petting never moves the walker', () => {

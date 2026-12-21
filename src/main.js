@@ -1,5 +1,7 @@
 import '@fontsource-variable/onest'
 import './style.css'
+import { badges, eggAction, pocket } from './pocket.js'
+import { makePhone } from './phone.js'
 import { together } from './together.js'
 import { asset, photoURL } from './assets.js'
 import {
@@ -8,6 +10,8 @@ import {
   Map as MapIcon,
   Footprints,
   PawPrint,
+  Smartphone,
+  Egg,
   Armchair,
   PersonStanding,
   Camera,
@@ -92,6 +96,12 @@ const canvas = el('world'),
   map = el('map'),
   bar = el('bottom'),
   modal = el('dialog')
+const bag = pocket(id => tell(tr('Достижение · ' + badges[id][0], 'Achievement · ' + badges[id][1]), 2500))
+window.addEventListener('pagehide', () => bag.flush())
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) bag.flush()
+})
+let phone
 const modes = [
   ['aerial', Box, '3D view'],
   ['map', MapIcon, 'Map'],
@@ -186,6 +196,8 @@ function tell(text, ms = 3300) {
 }
 function dialog(html, kind = '') {
   modal.className = 'glass ' + kind
+  if (kind === 'phone') modal.setAttribute('aria-label', tr('Телефон', 'Phone'))
+  else modal.removeAttribute('aria-label')
   modal.innerHTML = btn('dismiss', X, 'Close') + html
   for (const a of modal.querySelectorAll('a:not([download])')) {
     a.target = '_blank'
@@ -212,6 +224,7 @@ function help() {
     <p>${icon(Orbit)}<span><b>Обзор</b> Вращайте и наклоняйте камеру левой кнопкой мыши. Масштаб меняется колёсиком или двумя пальцами.</span></p>
     <p>${icon(Move)}<span><b>Перемещение</b> Перетаскивайте вид правой кнопкой мыши или двумя пальцами. Можно использовать стрелки. Двойной щелчок приближает выбранное место.</span></p>
     <p>${icon(Footprints)}<span><b>Прогулка</b> Идите с помощью WASD (ЦФЫВ) или стрелок. Для бега удерживайте Shift, для прыжка нажмите пробел. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Для ускорения удерживайте Shift или кнопку «Быстрее» на телефоне. Зимой по льду можно ходить. Чтобы присесть на ходу или на бегу, удерживайте C (С). Ctrl используйте со стрелками. В полноэкранном режиме (F) с захватом мыши браузер может разрешить Ctrl с WASD. Иначе Ctrl+W закрывает вкладку, а Ctrl+Shift+W — окно. Чтобы забраться на уступ, прыгните и продолжайте двигаться к нему. У низкой крыши повернитесь к краю и прыгните. Если дотянетесь, то подтянетесь автоматически. Кнопка с динамиком или клавиша N (Т) включает и выключает звуки природы, в том числе хруст снега под ногами зимой. Щёлкните по сцене, чтобы осматриваться мышью. Esc вернёт курсор. У дверей «Пятёрочки» и «Солнышка» нажмите E (У) или коснитесь кнопки на экране. Так же можно поднять откидную часть прилавка в «Солнышке». Чтобы сесть на скамейку или в кресло электрички, посмотрите на свободное место и нажмите E (У) или коснитесь кнопки «Сесть». Чтобы встать, нажмите E ещё раз, пробел или начните идти. На телефоне двигайтесь джойстиком и поворачивайте камеру пальцем.</span></p>
+    <p>${icon(Smartphone)}<span><b>Телефон</b> Нажмите Q (Й), чтобы посмотреть достижения, кошек, пасхалки и инвентарь. Для поворота камеры используйте J и L. В режиме прогулки B включает и убирает бинокль.</span></p>
     <p>${icon(CloudSnow)}<span><b>Погода и освещение</b> В меню справа вверху выберите время года, погоду и время суток. Чтобы земля покрылась снегом, выберите зиму. Для снегопада включите «Снег».</span></p>
     <p>${icon(MapIcon)}<span><b>Старт с карты</b> Нажмите «Выбрать старт», укажите точку на карте и выберите «Идти отсюда». Клавиша M вернёт вас на карту.</span></p>
     <p>${icon(Route)}<span><b>К Окунёвке</b> Следуйте вдоль золотой линии. Выберите остановку или точку на графике высот. Пробел ставит маршрут на паузу. Нажмите «Прогулка», чтобы продолжить пешком.</span></p></div>
@@ -224,6 +237,7 @@ function help() {
     <p>${icon(Orbit)}<span><b>Orbit</b> Drag to turn and tilt. Scroll or pinch to zoom.</span></p>
     <p>${icon(Move)}<span><b>Move</b> Right-drag, use two fingers or press the arrow keys. Double-click the ground to move closer.</span></p>
     <p>${icon(Footprints)}<span><b>Walk</b> Move with WASD or arrows, hold Shift to run and press Space to jump. Walk into a lake to start swimming automatically. Hold Shift or the Faster button on touchscreens to swim faster. In winter you can walk on the ice. Hold C to crouch while walking or running. Ctrl also works with the arrow keys. For Ctrl with WASD, press F and use mouse look in a browser that allows keyboard lock. Otherwise Ctrl+W can close the tab and Ctrl+Shift+W can close the window. To climb a ledge, jump and keep moving toward it. Face a low roof and jump near the edge to pull yourself up automatically if it’s within reach. Press N or use the speaker button to toggle nature sounds, including the crunch of snow underfoot in winter. Click the scene to look with your mouse. Esc releases it. Face the doors at Pyaterochka or Solnishko and press E or tap the prompt. Use the same control for the counter hatch in Solnishko. Face a bench or a blue seat on the commuter train, then press E or tap Sit down. To get up, press E again, press Space or start walking. On touchscreens use the stick and swipe to look.</span></p>
+    <p>${icon(Smartphone)}<span><b>Phone</b> Press Q for achievements, cats, Easter eggs and inventory. J and L turn the camera. In Walk mode, B raises and lowers the binoculars.</span></p>
     <p>${icon(CloudSnow)}<span><b>Weather and light</b> Open the season menu at the top right to choose weather and time of day. Winter covers the ground in snow. Choose Snow for falling flakes in any season.</span></p>
     <p>${icon(MapIcon)}<span><b>Start on the map</b> Choose Pick walk start, tap a spot and select Walk here. Press M to return to the map.</span></p>
     <p>${icon(Route)}<span><b>Okunovka route</b> Follow the gold line, scrub the elevation profile or jump to a stop. Space pauses playback. Select Walk to take over at that point.</span></p></div>
@@ -436,8 +450,12 @@ function header() {
     <svg width="42" height="42" viewBox="0 0 48 48"><text x="24" y="10" font-weight="700" fill="white" font-size="10" text-anchor="middle">${tr('С', 'N')}</text>
       <path fill="#ff7861" d="M24 13 30 28 24 26 18 28Z"/><path fill="#fff" d="M24 42 30 28 24 26 18 28Z"/></svg></button>
     <div class="glass zoom">${btn('plus', Plus, 'Zoom in', 'round')}${btn('minus', Minus, 'Zoom out', 'round')}</div>
+    ${btn('phoneButton', Smartphone, tr('Телефон · Q', 'Phone · Q'))}
     ${btn('sound', Volume2, 'Nature sounds')}${btn('reset', House, 'Reset view')}${btn('labels', s.labels ? MapPin : MapPinOff, 'Toggle place markers')}`
   friends.mount()
+  el('phoneButton').setAttribute('aria-keyshortcuts', 'Q')
+  el('phoneButton').setAttribute('aria-haspopup', 'dialog')
+  el('phoneButton').onclick = () => phone.open()
   el('sound').onclick = ambience.toggle
   el('language').onclick = changeLanguage
   el('elevation')?.remove()
@@ -619,6 +637,7 @@ function sync() {
   syncDoor()
   syncJump()
   el('jump').hidden = el('joystick').hidden = s.mode !== 'walk'
+  el('phoneButton').hidden = s.mode !== 'walk'
   el('sound').hidden = s.mode !== 'walk' || !ambience.supported
   ambience.sync()
   soundButton()
@@ -639,6 +658,9 @@ function fly(to) {
   dirty = true
 }
 function leave() {
+  if (phone?.isOpen()) modal.close()
+  s.binoculars = null
+  el('app').classList.remove('binoculars')
   friends?.remember()
   look.reset()
   route = null
@@ -844,8 +866,8 @@ function startWalk(p, capture = true, upper = false, roof = false) {
       : !finePointer()
         ? 'Use the stick to move and swipe to look around'
         : capture
-          ? 'WASD walk · Shift run · C crouch · Space jump · Esc cursor'
-          : 'Click to look around · WASD walk · C crouch · Space jump',
+          ? 'WASD walk · Shift run · C crouch · Space jump · Esc cursor · Q phone'
+          : 'Click to look around · WASD walk · C crouch · Space jump · Q phone',
     4400,
   )
   if (capture) lockMouse()
@@ -936,13 +958,26 @@ function interact() {
   if (s.seat) {
     player.toggleSeat()
     dirty = true
-  } else if (useSunDoor(s) || useDoor(s)) dirty = true
-  else if (world.cats.pet(s, player.surface)) {
+    return
+  }
+  if (useSunDoor(s) || useDoor(s)) {
+    dirty = true
+    return
+  }
+  const cat = world.cats.action(s, player.surface)
+  const egg = eggAction(s, player.surface, bag.found)
+  if (cat && world.cats.pet(s, player.surface)) {
     el('status').hidden = true
     ambience.purr()
+    bag.meet(cat.name, true)
+    dirty = true
+  } else if (egg) {
+    tell(tr('В рюкзаке · ', 'In backpack · ') + tr(...egg.name))
+    bag.collect(egg.id)
     dirty = true
   } else if (player.toggleSeat(friends.other)) {
     el('status').hidden = true
+    if (!aboard(s.x, s.z)) bag.unlock('bench')
     for (const key of ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']) keys.delete(key)
     dirty = true
   }
@@ -951,16 +986,18 @@ function syncDoor() {
   const button = el('shopDoor')
   const action = sunAction(s) || doorAction(s)
   const cat = !action && world?.cats.action(s, player.surface)
-  const seat = s.seat || (!action && !cat && player?.seatAction(friends?.other))
-  button.hidden = (!action && !cat && !seat) || !!world?.cats.petting
-  button.classList.toggle('pet', !!cat)
+  if (cat && !modal.open) bag.meet(cat.name)
+  const egg = !action && !cat && player && eggAction(s, player.surface, bag.found)
+  const seat = s.seat || (!action && !cat && !egg && player?.seatAction(friends?.other))
+  button.hidden = (!action && !cat && !seat && !egg) || !!world?.cats.petting
+  button.classList.toggle('pet', !!cat || !!egg)
   button.classList.toggle('bench', !!seat)
   button.classList.toggle('seated', !!s.seat)
-  if (cat || seat) {
-    const name = cat ? tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
+  if (cat || seat || egg) {
+    const name = egg ? tr('Подобрать', 'Pick up') : cat ? tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
       : s.seat ? tr('Встать', 'Stand up') : tr('Сесть', 'Sit down')
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(cat ? PawPrint : s.seat ? PersonStanding : Armchair, 17) + name
+      button.querySelector('span').innerHTML = icon(egg ? Egg : cat ? PawPrint : s.seat ? PersonStanding : Armchair, 17) + name
   } else if (action) {
     button.querySelector('span').textContent =
       action === 'raise' ? tr('Поднять прилавок', 'Lift counter hatch') :
@@ -1301,6 +1338,23 @@ function move(right, back) {
   flight = null
   dirty = true
 }
+function useLens() {
+  if (s.mode !== 'walk' || bag.stored.has('lens')) return
+  if (s.binoculars) {
+    s.autoLens = s.binoculars.autoLens
+    s.fov = s.autoLens ? s.walkLens : s.binoculars.fov
+    s.binoculars = null
+  } else {
+    s.binoculars = { fov: s.fov, autoLens: s.autoLens }
+    s.autoLens = false
+    s.fov = Math.max(12, s.fov / 3)
+    tell(finePointer() ? tr('Бинокль · B — убрать', 'Binoculars · B to put away')
+      : tr('Убрать бинокль можно в инвентаре', 'Put the binoculars away in Inventory'))
+  }
+  el('app').classList.toggle('binoculars', !!s.binoculars)
+  dirty = true
+}
+
 function navigate() {
   const fingers = new Map()
   let pan = false,
@@ -1314,7 +1368,19 @@ function navigate() {
     fingers.clear()
     dirty = true
   }
-  modal.addEventListener('close', syncWalkKeyboard)
+  phone = makePhone({
+    modal, bag, s, icon, useLens,
+    dialog(html, kind) {
+      release()
+      el('menu').hidden = true
+      el('season').setAttribute('aria-expanded', 'false')
+      dialog(html, kind)
+    },
+  })
+  modal.addEventListener('close', () => {
+    syncWalkKeyboard()
+    if (phone.close() && s.mode === 'walk' && !modal.open) lockMouse()
+  })
   document.addEventListener('pointerlockchange', () => {
     syncWalkKeyboard()
     const locked = document.pointerLockElement === canvas
@@ -1322,19 +1388,19 @@ function navigate() {
     if (locked) {
       fingers.clear()
       document.activeElement?.blur()
-      if (s.mode !== 'walk') document.exitPointerLock()
+      if (s.mode !== 'walk' || modal.open) document.exitPointerLock()
       else if (el('status').textContent.startsWith(tr('Щёлкните для обзора', 'Click to look around')))
         el('status').hidden = true
     } else {
       release()
-      if (s.mode === 'walk') {
+      if (s.mode === 'walk' && !modal.open) {
         document.body.classList.remove('clean')
         tell('Click the scene to look around · M for map')
       }
     }
   })
   document.addEventListener(window.PointerEvent ? 'pointermove' : 'mousemove', (e) => {
-    if (document.pointerLockElement === canvas && s.mode === 'walk' && look.move(e)) dirty = true
+    if (!modal.open && document.pointerLockElement === canvas && s.mode === 'walk' && look.move(e)) dirty = true
   })
   const separation = () => {
     let [a, b] = fingers.values()
@@ -1415,7 +1481,7 @@ function navigate() {
     joystick(e)
   }
   stick.onpointermove = (e) => {
-    if (stick.hasPointerCapture(e.pointerId)) joystick(e)
+    if (!modal.open && stick.hasPointerCapture(e.pointerId)) joystick(e)
   }
   stick.onlostpointercapture = () => {
     joy = [0, 0]
@@ -1438,14 +1504,27 @@ function navigate() {
   }
   el('shopDoor').onclick = interact
   // Preserve the physical controls when the keyboard is set to Cyrillic.
-  const movement = ['arrowup', 'arrowdown', 'arrowright', 'arrowleft', 'w', 's', 'a', 'd', 'shift', 'q', 'e']
+  const movement = ['arrowup', 'arrowdown', 'arrowright', 'arrowleft', 'w', 's', 'a', 'd', 'shift', 'j', 'l', 'e']
   const keyName = (e) => {
     if (e.key === 'Control') return e.code === 'ControlRight' ? 'ctrlRight' : 'ctrlLeft'
     return /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase()
   }
   window.onkeydown = (e) => {
-    if (modal.open || e.altKey || e.metaKey) return
+    if (e.altKey || e.metaKey) return
     const k = keyName(e)
+    if (k === 'q' && !e.ctrlKey && (!modal.open || phone.isOpen()) && e.target.tagName !== 'INPUT') {
+      e.preventDefault()
+      if (!e.repeat) {
+        if (phone.isOpen()) modal.close()
+        else phone.open()
+      }
+      return
+    }
+    if (modal.open) return
+    if (k === 'b' && !e.ctrlKey && s.mode === 'walk') {
+      if (!e.repeat) useLens()
+      return
+    }
     if (s.mode === 'walk' && (k === 'ctrlLeft' || k === 'ctrlRight' || (k === 'c' && !e.ctrlKey))) {
       if (e.target.tagName === 'INPUT' || e.repeat) return
       if (k !== 'c' && !ctrlHeld() && !wasdLocked)
@@ -1497,7 +1576,7 @@ function navigate() {
     }
     if (k === 'e' && s.mode === 'walk' &&
         (s.seat || sunAction(s) || shopCoords(s.x, s.z) || world.cats.petting ||
-          world.cats.action(s, player.surface) || player.seatAction(friends.other))) {
+          world.cats.action(s, player.surface) || eggAction(s, player.surface, bag.found) || player.seatAction(friends.other))) {
       e.preventDefault()
       if (!e.repeat) interact()
       return
@@ -1533,11 +1612,15 @@ function navigate() {
   }
   window.onkeyup = (e) => keys.delete(keyName(e))
   window.onblur = release
+  function footfall(pace, landing) {
+    if (!landing) bag.step()
+    ambience.footfall(pace, landing)
+  }
   return (dt) => {
     if (route || modal.open) return
     let x = +keys.has('d') - keys.has('a') + keys.has('arrowright') - keys.has('arrowleft') + joy[0]
     let z = +keys.has('s') - keys.has('w') + keys.has('arrowdown') - keys.has('arrowup') + joy[1]
-    let turn = +keys.has('q') - keys.has('e')
+    const turn = Number(keys.has('j')) - Number(keys.has('l') || keys.has('e'))
     const speed = dt * (keys.has('shift') ? 3 : 1) * (s.mode === 'map' ? 405 : s.r * 0.56)
     if (turn) {
       s.yaw += turn * dt
@@ -1548,12 +1631,14 @@ function navigate() {
       if (swingSunDoors(s, dt, reduced)) dirty = true
       const swimming = s.swimming
       const fast = keys.has('shift') || keys.has('swimFast')
-      if (player.step(dt, x, z, fast, ambience.footfall, ctrlHeld() || keys.has('c'))) dirty = true
+      if (player.step(dt, x, z, fast, footfall, ctrlHeld() || keys.has('c'))) dirty = true
+      if (!bag.earned.has('train') && aboard(s.x, s.z) && !player.onRoof) bag.unlock('train')
       if (swimming !== s.swimming) {
         syncJump()
         if (s.swimming) tell(swimHint(), 2900)
         else if (el('status').textContent === t(swimHint())) el('status').hidden = true
       }
+      if (s.swimming) bag.unlock('swim')
       return
     }
     if (!x && !z) return
@@ -1569,7 +1654,7 @@ async function start() {
   data = eastMap(await (await fetch(asset('geo/town.json'))).json())
   trip = journey(data.route)
   if (canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
-    world = await createWorld(canvas, data)
+    world = await createWorld(canvas, data, bag.found)
     H = world.H
   } else {
     const grid = new Int16Array(await (await fetch(asset('geo/height.bin'))).arrayBuffer())
@@ -1629,7 +1714,7 @@ async function start() {
       if (f === 1) flight = null
       dirty = true
     }
-    if (route && (dirty || route.playing)) {
+    if (route && !phone.isOpen() && (dirty || route.playing)) {
       routeUpdate(dt)
       dirty = true
     }
@@ -1685,6 +1770,8 @@ async function start() {
       {
         mode: s.mode,
         together: friends.state(),
+        phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,
+          nearbyEgg: eggAction(s, player.surface, bag.found)?.id ?? null },
         season: seasons[s.season][0],
         overcast: !!s.overcast,
         weather: s.weather,

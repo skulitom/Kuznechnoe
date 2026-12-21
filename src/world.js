@@ -29,10 +29,11 @@ import { approaches, routePlants } from './okunovka.js'
 import { asset, photoURL } from './assets.js'
 import * as T from 'three'
 import { neighbourhoodCats } from './cats.js'
+import { easterEggs } from './easterEggs.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
 import { town, mix, dist } from './model.js'
 
-export async function createWorld(canvas, data) {
+export async function createWorld(canvas, data, found) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   const gl = renderer.getContext(),
     debug = gl.getExtension('WEBGL_debug_renderer_info')
@@ -215,6 +216,7 @@ export async function createWorld(canvas, data) {
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small)
   const roadside = verges(scene, data, H, season, roads, plants, overcast)
   const cats = neighbourhoodCats(scene, H)
+  const showEggs = easterEggs(scene, H, found)
   outdoorMaterials(scene, climate, dome, H, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -249,6 +251,7 @@ export async function createWorld(canvas, data) {
   }
   function render(state, time, walkSurface = floor) {
     const { x, z, yaw, pitch, r, mode } = state
+    showEggs(state)
     wind(time)
     if (beachNet) beachNet.visible = !season.value.z
     dandelions.visible = !season.value.y && !season.value.z
