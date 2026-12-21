@@ -469,6 +469,44 @@ dialog.phone::backdrop {
 .item svg {
   color: var(--highlight);
 }
+.catSwitch {
+  display: flex;
+  gap: 3px;
+  background: #08172270;
+  border-radius: 13px;
+  padding: 3px;
+  margin-bottom: 12px;
+}
+.phone .catSwitch button {
+  flex: 1;
+  gap: 6px;
+  padding: 0;
+  min-height: 34px;
+  background: transparent;
+  color: var(--faint);
+  font-size: 13px;
+  border-radius: 10px;
+  border: 0;
+  box-shadow: none;
+}
+.phone .catSwitch button[aria-pressed='true'] {
+  background: #365564;
+  color: white;
+}
+.phone .catSwitch button[aria-pressed='true'] svg {
+  color: var(--highlight);
+}
+.visitCount {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 4px 9px;
+  color: var(--faint);
+  font-size: 13px;
+}
+.visitCount b {
+  color: #8ce7d6;
+}
 .album {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -492,6 +530,47 @@ dialog.phone::backdrop {
 }
 .portrait span svg {
   fill: currentColor;
+}
+.album.visitors {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+.visitors .portrait {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  text-align: left;
+  padding: 9px 11px;
+  gap: 10px;
+  border: 1px solid transparent;
+}
+.visitors .portrait > svg {
+  width: 40px;
+  height: 36px;
+}
+.visitors .portrait span {
+  position: static;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+.visitWhen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 44px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #b6cbd4;
+}
+.visitors .out {
+  order: -1;
+  border-color: #7ae3cf52;
+  background: #64ccb51a;
+}
+.visitors .out small,
+.visitors .out .visitWhen {
+  color: #8ce7d6;
 }
 .phone h3 {
   font-weight: 610;

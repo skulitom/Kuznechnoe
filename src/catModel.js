@@ -11,6 +11,15 @@ const coats = {
   tuxedo: [0x333442, 0x161821, 0xffbd3e],
   calico: [0xfff1d8, 0x392c31, 0x95b061],
   brown: [0xb38159, 0x402b26, 0x9ac78a],
+  silver: [0xe4e4ea, 0x727b94, 0x72d8be],
+  tortie: [0x483237, 0xe58840, 0xffbe42],
+  midnight: [0x3a4054, 0x232432, 0xd9ee76],
+  snow: [0xfffaf0, 0xe1dbd7, 0x69caff],
+  biscuit: [0xe8bc89, 0xb97250, 0x87c498],
+  slate: [0x718496, 0x303848, 0xd8aa49],
+  seal: [0xe9d9c3, 0x49383b, 0x75bcff],
+  honey: [0xffcd66, 0xd76e28, 0xa2c949],
+  magpie: [0xfff6e6, 0x262433, 0x93cdff],
 }
 
 function group(parent, x = 0, y = 0, z = 0) {
@@ -213,8 +222,11 @@ function ringedTail(root, material, fur, dark, tipColor) {
 
 export function catModel(root, coat, material) {
   const [fur, dark, iris] = coats[coat]
-  const tabby = coat !== 'tuxedo' && coat !== 'calico'
+  const tabby = !['tuxedo', 'calico', 'magpie', 'seal', 'snow'].includes(coat)
+  const mottled = (x, y, z) => Math.sin(43 * x + 26 * z) + Math.cos(58 * y - 31 * x) > 0.62
   const shade = (x, y, z) => {
+    if (coat === 'tortie') return mottled(x, y, z) ? dark : fur
+    if (coat === 'magpie' && y > -0.015 + 0.055 * Math.cos(z * 31 + x * 17)) return dark
     if (coat === 'calico') {
       if (x + 0.053 * Math.sin(y * 50 + z * 14) > 0.063) return 0xe48334
       if (x + 0.069 * Math.cos(z * 28 + y * 19) < -0.062) return dark
@@ -237,7 +249,8 @@ export function catModel(root, coat, material) {
   for (const side of [-1, 1]) {
     legs.push(leg(root, material, shade, side, true, paws), leg(root, material, shade, side, false, paws))
   }
-  const tail = ringedTail(root, material, fur, dark, paws)
+  const darkTail = coat === 'seal' || coat === 'magpie'
+  const tail = ringedTail(root, material, darkTail ? dark : fur, dark, darkTail ? dark : paws)
 
   const neck = group(root, 0, 0.371, 0.064)
   neck.rotation.order = 'YXZ'
@@ -245,6 +258,9 @@ export function catModel(root, coat, material) {
   const face = (x, y, z) => {
     const a = Math.abs(x)
     if (coat === 'black') return fur
+    if (coat === 'seal') return a * a + (y + 0.016) ** 2 < 0.007 ? dark : fur
+    if (coat === 'magpie') return y > 0.045 || (x < -0.014 && y > -0.036) ? dark : fur
+    if (coat === 'tortie') return x > 0.013 && mottled(x, y, z) ? dark : fur
     if (y < -0.042 || (z > 0.046 && a < 0.011 - 0.46 * y)) return cream
     if (!tabby) return coat === 'calico' ? (x > 0 ? dark : 0xe48334) : fur
     if (y > 0.029 && a < 0.066 && Math.sin(235 * (a - 0.3 * y)) > 0.3) return dark
@@ -268,7 +284,7 @@ export function catModel(root, coat, material) {
     }
     const x = s * 0.047
     gaze.oval(ink, x, 0, 0.091, 0.025, 0.021, 0.012, s * 0.14)
-    gaze.oval(iris, x, -0.001, 0.095, 0.0215, 0.018, 0.01)
+    gaze.oval(coat === 'magpie' && s < 0 ? 0xf6bb54 : iris, x, -0.001, 0.095, 0.0215, 0.018, 0.01)
     gaze.oval(0x14121b, x - s * 0.002, 0, 0.101, 0.011, 0.018, 0.006)
     gaze.oval(glint, x - 0.004, 0.007, 0.107, 0.0042, 0.0042, 0.002)
     gaze.oval(cream, x + 0.005, -0.005, 0.107, 0.0018, 0.0018, 0.001)

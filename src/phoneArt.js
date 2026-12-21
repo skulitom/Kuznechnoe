@@ -155,9 +155,25 @@ export function catPortrait(coat) {
     brown: ['#bb805a', '#74442d'],
     black: ['#292833', '#1c1c26'],
     tuxedo: ['#44404d', '#272434'],
+    silver: ['#e4e4ea', '#727b94'],
+    tortie: ['#483237', '#e58840'],
+    midnight: ['#444c66', '#232432'],
+    snow: ['#fffbf2', '#ece4db'],
+    biscuit: ['#e8bc89', '#b97250'],
+    slate: ['#8299b0', '#393b50'],
+    seal: ['#e9d9c3', '#49383b'],
+    honey: ['#ffcd66', '#d76e28'],
+    magpie: ['#fff6e6', '#262433'],
     unknown: ['#546c7b', '#506371'],
   }[coat]
-  const eyes = coat === 'tuxedo' || coat === 'black' ? '#ffe78f' : '#251d24'
+  const eyes = ['tuxedo', 'black', 'midnight', 'tortie'].includes(coat) ? '#ffe78f'
+    : coat === 'seal' || coat === 'snow' ? '#549be4' : '#251d24'
+  const mask = {
+    calico: '<path fill="#f4a542" d="M9 26Q14 10 33 11q-1 11-24 15Z"/><path fill="#454453" d="M54 19Q31 4 39 23t15-4"/>',
+    tortie: '<path fill="#e58840" d="M7 32Q7 15 22 12L33 11Q22 24 25 22T11 36ZM42 15q12 1 9 9t-9-9"/>',
+    magpie: '<path fill="#262433" d="M12 17Q32 4 54 19Q64 37 47 39T36 22L26 20Z"/>',
+    seal: '<ellipse cx="32" cy="31" rx="19" ry="16" fill="#49383b"/>',
+  }
   return `<svg width="52" height="46" viewBox="0 0 64 56" aria-hidden="true">
     <path d="M7 29Q3 2 8 3q7 0 15 9a42 42 0 0 1 18 0Q54 1 57 3t0 26C68 60-4 60 7 29Z" fill="${fur}"/>
     ${
@@ -165,13 +181,12 @@ export function catPortrait(coat) {
         ? '<text x="32" y="42" fill="#e2ebef" font-size="27" text-anchor="middle">?</text>'
         : `
     <path d="M11 21 9 8l10 8m34 5 2-13-10 8" fill="#f39a86"/>
-    ${
-      coat === 'calico'
-        ? '<path fill="#f4a542" d="M9 26Q14 10 33 11q-1 11-24 15Z"/><path fill="#454453" d="M54 19Q31 4 39 23t15-4"/>'
-        : `<path d="m20 13 5 10 2-11m1-1 4 12 4-12m2 1 2 11 4-10" fill="${patch}"/>`
-    }
+    ${mask[coat] ?? `<path d="m20 13 5 10 2-11m1-1 4 12 4-12m2 1 2 11 4-10" fill="${patch}"/>`}
     <path d="M20 43Q18 37 25 35l7-6 7 6q7 2 5 8c-4 9-20 9-24 0" fill="${coat === 'black' ? '#494651' : '#fff2dc'}"/>
-    <path stroke="${eyes}" d="M20 29v3m24-3v3" stroke-width="5" stroke-linecap="round"/>
+    <g stroke-width="5" stroke-linecap="round">
+      <path stroke="${coat === 'magpie' ? '#549be4' : eyes}" d="M20 29v3"/>
+      <path stroke="${coat === 'magpie' ? '#f6bb54' : eyes}" d="M44 29v3"/>
+    </g>
     <path fill="none" stroke="#402e2a" stroke-width="1.7" d="M26 40q3 4 6-1 3 5 6 1"/>
     <path d="M28 35h8l-4 5" fill="#e08079"/><path stroke="#fff" d="M14 37 2 35m13 6L3 43m47-6 12-2m-13 6 12 2"/>`
     }

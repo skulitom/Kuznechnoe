@@ -159,7 +159,7 @@ const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 
 import { catPurr, layers as natureLayers, natureMap } from '../src/ambience.js'
 import { snowPlay, printLife } from '../src/snowPlay.js'
-import { cats, neighbourhoodCats } from '../src/cats.js'
+import { cats, visitors, albumCats, neighbourhoodCats } from '../src/cats.js'
 import { catPaths } from '../src/catPaths.js'
 import { album, pocket } from '../src/pocket.js'
 import { secrets } from '../src/secrets.js'
@@ -479,6 +479,84 @@ test('reduced motion illuminates the entire ridge together and leaving the walk 
     ship.step({ ...s, ...change }, 0.01)
     assert.equal(ship.status(), null)
   }
+})
+
+test('visitor locations and pet prompts follow all season, weather and time combinations', () => {
+  const pets = neighbourhoodCats(new THREE.Scene(), H)
+  const regulars = cats.map(c => c.name)
+  assert.equal(new Set(albumCats.map(c => c.name)).size, 18)
+  for (const season of [0, 1, 2, 3]) for (const weather of skies) for (const timeOfDay of periods) {
+    const s = { mode: 'walk', x: 0, z: 0, season, weather, timeOfDay }
+    const expected = [...regulars]
+    if (timeOfDay === 'night') expected.push('Luna', 'Iskra', 'Nochka')
+    if (season === 3) expected.push('Snezhok', 'Plyushka')
+    if (weather === 'rain') expected.push('Kaplya')
+    if (weather === 'mist') expected.push('Tuman')
+    if (timeOfDay === 'morning') expected.push('Luchik')
+    if (timeOfDay === 'night' && weather === 'snow') expected.push('Metel')
+    pets.step(s, 0)
+    assert.deepEqual(pets.locations().map(c => c.name), expected)
+    for (const c of visitors) {
+      const here = { ...s, x: c.x, z: c.z + 1, yaw: 0, pitch: .45 }
+      assert.equal(pets.action(here, H)?.name === c.name, expected.includes(c.name))
+    }
+  }
+})
+
+test('a visiting cat leaves cleanly mid-stroke and can roam and be petted on its next visit', () => {
+  const scene = new THREE.Scene()
+  const pets = neighbourhoodCats(scene, H, roadIndex(town.roads), () => .31)
+  const c = visitors.find(cat => cat.name === 'Metel')
+  const s = { mode: 'walk', x: c.x, z: c.z + 1.2, yaw: 0, pitch: .6, timeOfDay: 'night', season: 3, weather: 'clear' }
+  const draw = () => pets.draw(s, 1, new THREE.Vector3(s.x, H(s.x, s.z) + 1.77, s.z), new THREE.Vector3(), 68, false, 1.6)
+  assert.equal(draw(), 68)
+  assert.equal(scene.children.length, 0)
+  s.weather = 'snow'
+  pets.step(s, .01)
+  assert.ok(pets.pet(s, H))
+  pets.step(s, 1)
+  assert.ok(draw() < 68)
+  const model = scene.children.find(o => o.position.x === c.x && o.position.z === c.z)
+  assert.ok(model.visible)
+  s.timeOfDay = 'morning'
+  pets.step(s, .01)
+  assert.equal(draw(), 68)
+  assert.ok(!model.visible && !pets.petting && !pets.pet(s, H))
+  assert.notEqual(pets.status(s, H)?.name, c.name)
+  s.timeOfDay = 'night'
+  pets.step(s, .01)
+  draw()
+  assert.ok(model.visible && pets.pet(s, H))
+  const far = { ...s, x: 0, z: 0 }
+  for (let i = 0; i < 160; i++) pets.step(far, .1)
+  const at = () => pets.locations().find(o => o.name === c.name)
+  const pos = at()
+  assert.ok(Math.hypot(pos.x - c.x, pos.z - c.z) > 4)
+  pets.step({ ...far, season: 1 }, 0)
+  assert.deepEqual(at(), pos)
+  pets.step({ ...far, weather: 'mist' }, .1)
+  assert.equal(at(), undefined)
+  pets.step(s, .01)
+  assert.deepEqual(at(), { name: c.name, x: c.x, z: c.z })
+})
+
+test('visitor hearts and their achievement survive a reload alongside the original cat collection', () => {
+  let data = JSON.stringify({ seen: cats.map(c => c.name), petted: ['Ryzhik'], earned: ['cats', 'pet'] })
+  const awards = []
+  const store = () => ({ getItem: () => data, setItem: (_, text) => { data = text } })
+  const bag = pocket(id => awards.push(id), store)
+  for (const cat of visitors) {
+    assert.ok(album[cat.name])
+    assert.deepEqual(awards, [])
+    bag.meet(cat.name)
+    bag.meet(cat.name, true)
+  }
+  const saved = pocket(id => awards.push(id), store)
+  saved.meet(visitors[0].name, true)
+  assert.deepEqual(awards, ['visitors'])
+  assert.deepEqual([...saved.petted], ['Ryzhik', ...visitors.map(c => c.name)])
+  assert.ok(saved.earned.has('cats') && saved.earned.has('visitors'))
+  assert.equal(saved.seen.size, 17)
 })
 
 test('the cats are reachable from the street and petting never moves the walker', () => {

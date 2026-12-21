@@ -9,6 +9,12 @@ import {
   Mountain,
   Backpack,
   PawPrint,
+  MoonStar,
+  Snowflake,
+  CloudSnow,
+  CloudRain,
+  CloudFog,
+  Sunrise,
   Heart,
   Footprints,
   Check,
@@ -27,7 +33,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide'
-import { albumCats as cats } from './cats.js'
+import { albumCats as cats, visitors, outNow } from './cats.js'
 import { album, badges, themes } from './pocket.js'
 import { secrets } from './secrets.js'
 import { tr, english } from './language.js'
@@ -38,14 +44,24 @@ const badgeIcons = {
   steps: Footprints,
   pet: Heart,
   cats: PawPrint,
+  visitors: MoonStar,
   train: TrainFront,
   swim: Waves,
   bench: Armchair,
   secret: Sparkles,
 }
 
+const visitClues = {
+  night: ['Ночь', 'Night', MoonStar],
+  winter: ['Зима', 'Winter', Snowflake],
+  rain: ['Дождь', 'Rain', CloudRain],
+  mist: ['Туман', 'Mist', CloudFog],
+  morning: ['Утро', 'Morning', Sunrise],
+  snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
+}
+
 export function makePhone({ modal, dialog, icon, bag, s, useLens, catLocations, quarry }) {
-  let page, resumeLook, timer
+  let page, resumeLook, timer, catTab
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
   const text = (pair) => tr(pair[0], pair[1])
@@ -60,15 +76,32 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, catLocations, 
         ? tr('Подождите ', 'Wait ') + quarry.cooldown + tr(' с', 's')
         : s.mode === 'walk' ? tr('Вызвать взрыв', 'Trigger blast') : tr('Перейдите в прогулку', 'Switch to Walk')
     }
-    if (page !== 'cats' || s.mode !== 'walk' || !catLocations) return
+    if (page !== 'cats') return
     const compass = tr(['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'], ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'])
-    for (const { name, x, z } of catLocations()) {
-      const dx = x - s.x, dz = z - s.z
-      const metres = Math.hypot(dx, dz)
-      const heading = (Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8
-      const hint = modal.querySelector(`[data-cat="${name}"]`)
-      hint.textContent = metres <= 2 ? tr('Рядом', 'Nearby') : Math.round(metres) + tr(' м · ', ' m · ') + compass[heading]
+    const walking = s.mode === 'walk' && catLocations
+    const positions = walking ? catLocations(s) : []
+    let count = 0
+    for (const cat of cats) {
+      const hint = modal.querySelector(`[data-cat="${cat.name}"]`)
+      if (!hint) continue
+      const here = outNow(cat, s)
+      if (cat.when) {
+        hint.closest('.portrait').classList.toggle('out', here)
+        if (here) count++
+      }
+      const spot = positions.find(c => c.name === cat.name)
+      const [, where, place] = album[cat.name]
+      let label = tr(where, place)
+      if (spot) {
+        const dx = spot.x - s.x, dz = spot.z - s.z
+        const metres = Math.hypot(dx, dz)
+        const heading = (Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8
+        label = metres <= 2 ? tr('Рядом', 'Nearby') : Math.round(metres) + tr(' м · ', ' m · ') + compass[heading]
+      }
+      if (hint.textContent !== label) hint.textContent = label
     }
+    const out = modal.querySelector('[data-out]')
+    if (out) out.textContent = count + ' / ' + visitors.length
   }
   function achievements() {
     return Object.entries(badges)
@@ -83,20 +116,28 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, catLocations, 
       .join('')
   }
   function catAlbum() {
-    return `<div class="album">${cats
-      .map(({ name, coat }) => {
-        const seen = bag.seen.has(name),
-          pet = bag.petted.has(name)
-        const [ru, where, place] = album[name]
-        return `<div class="portrait ${seen ? 'met' : ''}">
+    catTab ??= visitors.some(cat => outNow(cat, s)) ? 'visitors' : 'locals'
+    const guests = catTab === 'visitors'
+    const cards = cats.filter(c => !!c.when === guests).map(({ name, coat, when }) => {
+      const seen = bag.seen.has(name)
+      const [ru, where, place] = album[name]
+      const heart = bag.petted.has(name)
+        ? `<span role="img" aria-label="${tr('Поглажен', 'Petted')}">${icon(Heart, 14)}</span>` : ''
+      const clue = when && visitClues[when]
+      return `<div class="portrait ${seen ? 'met' : ''}">
         ${catPortrait(seen ? coat : 'unknown')}
-        <b>${seen ? tr(ru, name) : tr('Не найден', 'Not found')}</b>
-        <small data-cat="${name}">${tr(where, place)}</small>
-        ${pet ? `<span role="img" aria-label="${tr('Поглажен', 'Petted')}">${icon(Heart, 15)}</span>` : ''}
+        <div><b>${seen ? tr(ru, name) : tr('Не найден', 'Not found')}${heart}</b>
+        <small data-cat="${name}">${tr(where, place)}</small></div>
+        ${clue ? `<div class="visitWhen">${icon(clue[2], 16)}${text(clue)}</div>` : ''}
       </div>`
-      })
-      .join('')}</div>
-      <div class="tip">${icon(Heart, 15)}${tr('Поглажено', 'Petted')} · ${bag.petted.size} / ${cats.length}</div>`
+    })
+    return `<div class="catSwitch">
+      <button data-cats="locals" aria-pressed="${!guests}">${icon(PawPrint, 15)}${tr('Местные', 'Locals')}</button>
+      <button data-cats="visitors" aria-pressed="${guests}">${icon(MoonStar, 15)}${tr('Гости', 'Visitors')}</button>
+    </div>
+    ${guests ? `<div class="visitCount">${tr('Сейчас на прогулке', 'Out now')} <b data-out></b></div>` : ''}
+    <div class="album${guests ? ' visitors' : ''}">${cards.join('')}</div>
+    <div class="tip">${icon(Heart, 15)}${tr('Поглажено', 'Petted')} · ${bag.petted.size} / ${cats.length}</div>`
   }
   function secretList() {
     const complete = bag.found.size === secrets.length
@@ -271,6 +312,10 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, catLocations, 
         if (unlocked && quarry.trigger()) modal.close()
         else tick()
         return
+      }
+      if (b.dataset.cats) {
+        catTab = b.dataset.cats
+        return render('cats', `[data-cats="${catTab}"]`)
       }
       const { app, move, use, theme } = b.dataset
       if (app === 'close') return modal.close()

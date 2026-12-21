@@ -1,4 +1,4 @@
-import { cats, albumCats } from './cats.js'
+import { cats, albumCats, visitors } from './cats.js'
 import { secrets } from './secrets.js'
 
 // Match the existing stable English IDs. The names used by the petting prompt
@@ -13,6 +13,15 @@ export const album = {
   Sonya: ['Соня', 'У храма', 'By the church'],
   Nyusha: ['Нюша', 'В квартире на втором этаже', 'In the second-floor flat'],
   Sima: ['Сима', 'На площади у бюста', 'Square by the bust'],
+  Luna: ['Луна', 'У вокзала', 'At the station'],
+  Iskra: ['Искра', 'За «Пятёрочкой»', 'Behind Pyaterochka'],
+  Nochka: ['Ночка', 'В соснах у храма', 'Church pines'],
+  Snezhok: ['Снежок', 'На рынке', 'Market stalls'],
+  Plyushka: ['Плюшка', 'За «Солнышком»', 'Behind Solnishko'],
+  Kaplya: ['Капля', 'У «Сорока ступенек»', 'Forty Steps'],
+  Tuman: ['Туман', 'Над озером у храма', 'Lakeside by the church'],
+  Luchik: ['Лучик', 'На площади у бюста', 'Square by the bust'],
+  Metel: ['Метель', 'На Юбилейной', 'Yubileynaya'],
 }
 
 // Keep the old lake colourways available, including the selected one in a v1 save.
@@ -31,7 +40,8 @@ export const badges = {
   train: ['Все по местам', 'All aboard', 'Войдите в электричку', 'Board the commuter train'],
   swim: ['Заплыв', 'Making waves', 'Поплавайте в озере', 'Swim in the lake'],
   secret: ['Первый контакт', 'First contact', 'Раскройте секрет', 'Discover a secret'],
-  cats: ['Кошачий круг', 'Cat whisperer', 'Найдите всех уличных кошек', 'Meet every outdoor cat'],
+  cats: ['Кошачий круг', 'Cat whisperer', 'Найдите восемь местных уличных кошек', 'Meet the eight local street cats'],
+  visitors: ['В любую погоду', 'Come rain or shine', 'Найдите всех девять кошек-гостей', 'Meet all nine visiting cats'],
 }
 
 const key = 'kuznechnoe.pocket.v1'
@@ -115,6 +125,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     save()
     if (pet) unlock('pet')
     if (cats.every(c => seen.has(c.name))) unlock('cats')
+    if (visitors.every(c => seen.has(c.name))) unlock('visitors')
   }
   function discover(id) {
     if (!secretIds.includes(id) || found.has(id)) return

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { catLighting, catModel, petModel } from './catModel.js'
-import { catPaths } from './catPaths.js'
+import { catPaths, junctions } from './catPaths.js'
 import { pathLift } from './footpaths.js'
 import { inShop } from './marketPlan.js'
 import { inSunShop } from './sunPlan.js'
@@ -21,6 +21,30 @@ export const cats = [
   ['Sima', 'Симу', 'smoke', 1112.593, -155.017, 0.103, 2.66, 'paving'], // square
 ].map(([name, ru, coat, x, z, lift, yaw, surface]) => ({ name, ru, coat, x, z, lift, yaw, surface }))
 
+// Visitors start at junctions on the existing routes. Falling snow and
+// winter ground cover are independent choices in the weather menu.
+export const visitors = [
+  ['Luna', 'Луну', 'silver', 'bus', 0.057, -0.9, 'asphalt', 'night'],
+  ['Iskra', 'Искру', 'tortie', 'lane', 0.073, 2.1, 'gravel', 'night'],
+  ['Nochka', 'Ночку', 'midnight', 'pines', 0.064, 0.4, 'gravel', 'night'],
+  ['Snezhok', 'Снежка', 'snow', 'stalls', 0, 2.7, 'grass', 'winter'],
+  ['Plyushka', 'Плюшку', 'biscuit', 'bend', 0.072, -0.3, 'gravel', 'winter'],
+  ['Kaplya', 'Каплю', 'slate', 'steps', 0, 1.6, 'grass', 'rain'],
+  ['Tuman', 'Тумана', 'seal', 'bank', 0.07, -1.2, 'gravel', 'mist'],
+  ['Luchik', 'Лучика', 'honey', 'square', 0.103, 2.3, 'paving', 'morning'],
+  ['Metel', 'Метель', 'magpie', 'crossing', 0.073, -0.93, 'asphalt', 'snowNight'],
+].map(([name, ru, coat, site, lift, yaw, surface, when]) => {
+  const [x, z] = junctions[site]
+  return { name, ru, coat, site, lift, yaw, surface, when, x, z }
+})
+
+export function outNow({ when }, s) {
+  if (!when) return true
+  if (when === 'snowNight') return s.timeOfDay === 'night' && s.weather === 'snow'
+  if (when === 'winter') return s.season === 3
+  return when === s.timeOfDay || when === s.weather
+}
+
 // The indoor cat belongs in the album but never joins the street path graph.
 const [bedX, bedZ] = stairPoint(halfWidth + 5.37, -flatDepth - 5.38)
 const houseCat = {
@@ -28,7 +52,7 @@ const houseCat = {
   y: stairBay.sill + flatStep * rise + 0.5, heading: -stairBay.angle - Math.PI / 2,
   stride: 0, cycle: 0, rise: 0, surface: 'paving',
 }
-export const albumCats = [...cats, houseCat]
+export const albumCats = [...cats, houseCat, ...visitors]
 const duration = 3
 const smooth = (v, a, b) => T.MathUtils.smoothstep(v, a, b)
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
@@ -40,24 +64,43 @@ const lifts = { sand: 0.092, paving: 0.083, gravel: 0.067, asphalt: 0.082, grass
 function roamingCat(home, index, exits, roads, random) {
   const offset = new T.Vector3()
   const pace = 0.91 + (index * 0.09) % 0.24
-  let link = exits.get(home.name)[0]
-  let direction = link.from === home.name ? 1 : -1
-  let along = direction === 1 ? 0 : link.length
-  let remaining = 14 + index * 1.6
-  let rest = 1.8 + (index % 4) * 0.35, close = false
-  const c = { ...home, heading: home.yaw, rise: 0, stride: 0, cycle: 0, lighting: catLighting(), move }
-  link.busy = true
+  const start = home.site || home.name
+  const c = { ...home, lighting: catLighting(), move, leave }
+  let link, direction, along, remaining, rest, close
+  reset()
+
+  function reset() {
+    Object.assign(c, { x: home.x, z: home.z, surface: home.surface, lift: home.lift,
+      heading: home.yaw, rise: 0, stride: 0, cycle: 0 })
+    remaining = 14 + index * 1.6
+    rest = 1.8 + (index % 4) * 0.35
+    close = false
+  }
+
+  function follow(edge, site) {
+    link = edge
+    link.users++
+    direction = link.from === site ? 1 : -1
+    along = direction === 1 ? 0 : link.length
+  }
+
+  // A visitor can join a street while another cat is on it. Release only
+  // this cat's place when the weather changes, even at a busy junction.
+  function leave() {
+    if (!link) return
+    link.users--
+    link = null
+    reset()
+    return true
+  }
 
   // Prefer an unoccupied path other than the one just taken. A dead end
   // or a busy junction is a good place to sit and then double back.
   function arrive() {
     const site = direction > 0 ? link.to : link.from
-    const choices = exits.get(site).filter(edge => !edge.busy)
-    link.busy = false
-    if (choices.length) link = choices[Math.floor(random() * choices.length)]
-    link.busy = true
-    direction = link.from === site ? 1 : -1
-    along = direction === 1 ? 0 : link.length
+    const choices = exits.get(site).filter(edge => !edge.users)
+    link.users--
+    follow(choices.length ? choices[Math.floor(random() * choices.length)] : link, site)
     if (!choices.length || cats.some(cat => cat.name === site)) {
       rest = 5 + random() * 9
       remaining = 15 + random() * 22
@@ -85,6 +128,10 @@ function roamingCat(home, index, exits, roads, random) {
   }
 
   function move(s, dt, petting, others) {
+    if (!link) {
+      const routes = exits.get(start)
+      follow(routes.find(edge => !edge.users) || routes[0], start)
+    }
     const d = distance(s, c)
     const facing = d < 0.33 ? s.yaw : Math.atan2(s.x - c.x, s.z - c.z)
     // Give a new visitor time to pet the cat, then carry on even if
@@ -141,7 +188,7 @@ function roamingCat(home, index, exits, roads, random) {
 
 export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
   const exits = catPaths(cats)
-  const spots = cats.map((home, i) => {
+  const spots = [...cats, ...visitors].map((home, i) => {
     const c = roamingCat(home, i, exits, roads, random)
     c.y = terrain(c.x, c.z) + c.lift
     return c
@@ -152,12 +199,13 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
   const all = [...spots, nyusha]
   const point = new T.Vector3()
   let stroke
+  const roaming = spots.slice(0, cats.length)
   function nearby(s, floor) {
     if (s.mode !== 'walk' || s.target) return
     let closest, range = sight
     const indoors = s.stairStep === flatStep && flatRoom(s.x, s.z) === 'nyusha'
     for (const c of all) {
-      if (indoors !== (c === nyusha)) continue
+      if (indoors !== (c === nyusha) || !outNow(c, s)) continue
       const d = distance(s, c)
       if (d < range) {
         if (floor) {
@@ -187,14 +235,21 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
     const active = !!stroke
     if (stroke) {
       stroke.t += dt
-      if (stroke.t >= duration || s.mode !== 'walk' || s.jump || s.target ||
+      if (stroke.t >= duration || !outNow(stroke.cat, s) || s.mode !== 'walk' || s.jump || s.target ||
           distance(s, stroke) > 0.22 || Math.abs(wrap(s.yaw - stroke.yaw)) > 0.22 ||
           Math.abs(s.pitch - stroke.pitch) > 0.2) stroke = null
     }
-    if (s.mode !== 'walk' || s.target) return active
     let redraw = active
+    // Release routes before picking new ones. Only cats on this walk
+    // can make a neighbour turn back, even at a shared starting point.
+    roaming.length = 0
     for (const c of spots) {
-      const moving = c.move(s, dt, stroke?.cat === c, spots)
+      if (outNow(c, s)) roaming.push(c)
+      else if (c.leave()) c.y = terrain(c.x, c.z) + c.lift
+    }
+    if (s.mode !== 'walk' || s.target) return active
+    for (const c of roaming) {
+      const moving = c.move(s, dt, stroke?.cat === c, roaming)
       if (moving) {
         c.y = terrain(c.x, c.z) + c.lift
         if (distance(s, c) <= sight + 1) redraw = true
@@ -204,7 +259,7 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
   }
   function status(s, floor) {
     const target = action(s, floor)
-    const c = stroke?.cat || target || nearby(s)
+    const c = stroke && outNow(stroke.cat, s) ? stroke.cat : target || nearby(s)
     return c ? { name: c.name, coat: c.coat, x: c.x, z: c.z, distance: distance(s, c),
       y: c.y, walking: c.stride > 0.1 && !stroke, canPet: !!target, petting: stroke?.cat === c } : null
   }
@@ -220,13 +275,13 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
     // Only build models in sight. Animate neighbours before a close-up
     // changes the camera, keeping the petted cat in focus throughout.
     for (const c of all) {
-      const visible = s.mode === 'walk' && !s.target && distance(s, c) < sight &&
+      const visible = s.mode === 'walk' && !s.target && outNow(c, s) && distance(s, c) < sight &&
         (c !== nyusha || (s.stairStep === flatStep && !!flatRoom(s.x, s.z)))
       if (c.root) c.root.visible = visible
       if (c.hand) c.hand.visible = false
       if (visible && stroke?.cat !== c) pose(c, s, time, camera, view, fov, reduced, aspect)
     }
-    if (!stroke) return fov
+    if (!stroke || !outNow(stroke.cat, s)) return fov
     return pose(stroke.cat, s, time, camera, view, fov, reduced, aspect)
   }
   function pose(c, s, time, camera, view, fov, reduced, aspect) {
@@ -271,7 +326,7 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
   }
   return {
     materials: all.flatMap(({ lighting }) => [lighting.material, lighting.heart]),
-    locations: () => spots.map(({ name, x, z }) => ({ name, x, z })),
+    locations: s => (s ? spots.filter(c => outNow(c, s)) : roaming).map(({ name, x, z }) => ({ name, x, z })),
     action, step, pet, status, draw,
     get petting() { return !!stroke },
   }

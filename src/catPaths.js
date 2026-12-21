@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Walkable links in local metres. The cats can take either direction at a
 // junction. Keep to the verges, courtyards and paths between the buildings.
-const junctions = {
+export const junctions = {
   forecourt: [1203.5, 77],
   bend: [1216.9, 44],
   drive: [1230, -19.8],
@@ -102,7 +102,7 @@ export function catPaths(homes) {
     const path = new T.CatmullRomCurve3(points)
     // Sample per span so cats keep a steady pace even on the long links.
     path.arcLengthDivisions = (points.length - 1) * 16
-    const link = { from, to, path, surface, length: path.getLength() }
+    const link = { from, to, path, surface, length: path.getLength(), users: 0 }
     for (const site of [from, to]) {
       if (!exits.has(site)) exits.set(site, [])
       exits.get(site).push(link)
