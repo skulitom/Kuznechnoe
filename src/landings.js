@@ -12,7 +12,7 @@ import { seats as retailSeats } from './retailPlan.js'
 import { field, seats as fieldSeats, schoolId } from './stadiumPlan.js'
 import { cornerId, lot } from './stationYard.js'
 import { yardSeats } from './terracePlan.js'
-import { benches, level, market, palletStacks, yardBins } from './novostroyekPlan.js'
+import { benches, level, market, marketLift, palletStacks, yardBins } from './novostroyekPlan.js'
 import { channelTop, ledgeRuns, shopId, shopLocal, shopPoint } from './shopPlan.js'
 import { bearing, datum, deck, railPoint, seats } from './stationPlan.js'
 import { eighteen, stumpPosition } from './westLayout.js'
@@ -47,7 +47,7 @@ export function addLandings(data, terrain, add) {
   if (ids.has(197684472)) {
     for (const [u, v, pallets] of [...yardBins, ...palletStacks]) {
       const [x, z] = market.point(u, v)
-      const top = terrain(x, z) + 0.101 + (pallets ? pallets * 0.148 : 1.23)
+      const top = terrain(x, z) + marketLift + (pallets ? pallets * 0.148 : 1.23)
       add(site(x, z, pallets ? 1.19 : 1.34, pallets ? 0.89 : 1.12, market.a).ring, () => top)
     }
   }

@@ -12,7 +12,7 @@ import { fairDrive, fairPaving, counters, kioskId, pavilions } from './fairPlan.
 import { highTrack, woodlandRoad, turnToRock, ledge, pineBasin, pineTrail } from './eastRidge.js'
 import { joinMarsh } from './railMarsh.js'
 import { streamWidth } from './streams.js'
-import { market, marketApron, storeShed, serviceApron, docks, centre, stairways, platformRadius, flags } from './novostroyekPlan.js'
+import { market, marketApron, marketLawns, outsideMarket, storeShed, serviceApron, docks, centre, stairways, platformRadius, flags } from './novostroyekPlan.js'
 import { bankWalks, replacedLink, ascents } from './novostroyekAscent.js'
 import { pondHuts, pondPaths, pondFences } from './forestPondPlan.js'
 import { gardenHouses, workshops, greenBox } from './railPlots.js'
@@ -171,12 +171,11 @@ export function atlas(canvas, data, H) {
       }
     }
     if (s > 0.62) {
-      fill(
-        marketApron.map(([x, z]) => market.point(x, z)),
-        '#ddd6ce',
-      )
-      fill(serviceApron.map(([x, z]) => market.point(x, z)), '#ccc7c0')
       for (const bay of shopBays) fill(bay.ring, bay.asphalt ? '#ddd6ce' : '#e3d7bf')
+      const shopRing = ring => ring.map(([u, v]) => market.point(u, v))
+      fill(shopRing(serviceApron), '#ccc7c0')
+      fill(shopRing(marketApron), '#ddd6ce')
+      for (const lawn of marketLawns) fill(shopRing(lawn), '#99bf83')
       fill(
         [
           [0, 0],
@@ -205,11 +204,14 @@ export function atlas(canvas, data, H) {
     // A separate casing pass keeps intersections open.
     for (const [line, w] of data.roads) {
       if (w < 4 || isSpur(line) || highTrack(line) || (s > .52 && fairDrive(line))) continue
+      if (s > .62 && !outsideMarket(line)) continue
       const width = Math.max(w, (w >= 5 ? 3.3 : 1.65) / s)
       stroke(line, w >= 5 ? '#b9ae92' : '#cdc8b5', width + 1.7 / s)
     }
-    for (const [line, w, dirt] of data.roads) {
+    for (const [route, w, dirt] of data.roads) {
       if (w < 2 && s < 0.22) continue
+      const line = s > .62 ? outsideMarket(route) : route
+      if (!line) continue
       if (s > .62 && replacedLink(line[0])) continue
       const size = Math.max(w, (w >= 5 ? 3.3 : w >= 4 ? 1.65 : 1.05) / s)
       if (fairDrive(line) && s > .52) continue

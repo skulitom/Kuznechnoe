@@ -2,6 +2,10 @@ import * as T from 'three'
 import { paving } from './paving.js'
 import {
   market,
+  marketLift,
+  marketLawns,
+  marketVerge,
+  windowSteps,
   docks,
   dockStairs,
   shopFloor,
@@ -173,7 +177,7 @@ function services({ frame, rod }) {
 // The screen opens toward the truck lane. Keep the gap to the shed clear.
 function storage({ frame, rod, H, tops, panels, solid, cable }) {
   const { box, local: p } = frame(market.x, 0, market.z, market.a)
-  const ground = (u, v) => H(...market.point(u, v)) + 0.101
+  const ground = (u, v) => H(...market.point(u, v)) + marketLift
   function ribs(x, z, w, d, top, rise = 0) {
     const length = Math.hypot(w, d)
     const a = ground(x, z) - 0.08,
@@ -335,27 +339,37 @@ function storage({ frame, rod, H, tops, panels, solid, cable }) {
 // weather and on devices without shadow maps. Match the asphalt facets.
 function yardShade({ Batch, scene, surface, H }) {
   const shade = new Batch()
-  const corners = [
-    [0, -17.82],
-    [0, -31.82],
-    [33, -31.82],
-    [33, -17.82],
-  ]
-  paving(
-    shade,
-    corners.map(([u, v]) => [...market.point(u, v), u / 33, 1 + (v + 17.82) / 14]),
-    0.105,
-    new T.Color(0xffffff),
-    H,
-  )
-  const map = surface(792, 336, (c) => {
-    c.scale(24, 24)
-    c.translate(0, -17.82)
+  // Bake the returns and kerbs into the existing contact shadow texture.
+  // Leave the shop itself uncovered so the mask never crosses the floor.
+  const patch = (left, right, front, back) => {
+    const corners = [[left, front], [left, back], [right, back], [right, front]]
+    paving(shade, corners.map(([u, v]) => [...market.point(u, v), (u + 18) / 51, (v + 32) / 39]),
+      marketLift + .004, new T.Color(0xffffff), H)
+  }
+  patch(0, 33, -market.d, -32)
+  patch(-18, 0, 7, -32)
+  const map = surface(1020, 780, (c) => {
+    c.scale(20, 20)
+    c.translate(18, 7)
     const shadow = (x, d, w, l, t, alpha) => {
       c.fillStyle = 'rgba(24,20,19,' + alpha + ')'
       c.filter = 'blur(' + t + 'px)'
       c.fillRect(x - w / 2, d - l / 2, w, l)
     }
+    for (const edge of [...marketLawns, marketVerge]) {
+      c.beginPath()
+      for (const [u, v] of edge) c.lineTo(u, -v)
+      if (edge !== marketVerge) c.closePath()
+      c.lineWidth = .21
+      c.lineJoin = 'round'
+      c.strokeStyle = 'rgba(40,31,19,.41)'
+      c.filter = 'blur(1.7px)'
+      c.stroke()
+    }
+    const { width, start, top, count, run } = windowSteps
+    const end = top + (count - 1) * run
+    shadow(-width / 2, (start + end) / 2, width, end - start, 3, .48)
+    shadow(0, market.d / 2, .43, market.d, 4, .57)
     shadow(15, 17.85, 30, 0.44, 5, 0.55)
     for (const { side, mid, width, depth } of docks) {
       if (side) continue

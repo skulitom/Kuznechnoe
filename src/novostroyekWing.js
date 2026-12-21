@@ -4,6 +4,7 @@ import {
   wingStairs,
   wingRails,
   wingPines,
+  onServiceApron,
   bankStairs,
   footStairs,
   landing,
@@ -624,7 +625,7 @@ export function wingGround({ H, strip, gravel, apron, plants, rod, frame, roadLo
     const u = 53.78 + 13.2 * (0.5 + 0.5 * sin(i * 1.863)),
       v = -12.1 + 15.79 * cos(i * 1.471)
     const [x, z] = wing.point(u, v)
-    if (roadLookup.blocked(x, z, null, 1.02) || onShopBay(x, z, 0.3)) continue
+    if (roadLookup.blocked(x, z, null, 1.02) || onShopBay(x, z, 0.3) || onServiceApron(x, z, 0.3)) continue
     plants.meadow.push(x, H(x, z) - 0.05, z, 0.357 + 0.186 * cos(i * 8.71))
     if (i % 4 === 1) plants.flowers.push(x, H(x, z) - 0.035, z, 0.46 + 0.15 * cos(i))
   }
@@ -671,7 +672,7 @@ export function wingGround({ H, strip, gravel, apron, plants, rod, frame, roadLo
     const [x, z] = wing.point(u, v)
     if (u > 33 && v > 24) continue
     if (v < 7 || (v > 32 && u < 27) || (u > 28 && v < 9.4)) continue
-    if (roadLookup.blocked(x, z, null, 0.97) || onShopBay(x, z, 0.3)) continue
+    if (roadLookup.blocked(x, z, null, 0.97) || onShopBay(x, z, 0.3) || onServiceApron(x, z, 0.68)) continue
     plants.meadow.push(x, H(x, z) - 0.045, z, 0.278 + 0.137 * sin(i * 1.74))
     if (i % 3 === 0) plants.flowers.push(x, H(x, z) - 0.027, z, 0.289 + 0.117 * cos(i))
     if (i % 5 === 0 && (u < -2 || u > 36 || v < 13) && !(u > 26 && u < 48 && v < 9))

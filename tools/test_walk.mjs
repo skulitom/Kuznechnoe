@@ -8,6 +8,12 @@ import {
   flags,
   localFloor,
   market,
+  marketApron,
+  marketLift,
+  marketLawns,
+  outsideMarket,
+  windowSteps,
+  onServiceApron,
   stairways,
   supermarketCars,
   wingId,
@@ -150,7 +156,7 @@ import {
   ridgeTrack,
   turnToRock,
 } from '../src/eastRidge.js'
-import { meadowDistance, pathDistance, pinePaths, stripDistance } from '../src/ridgeClearings.js'
+import { meadowDistance, outlineDistance, pathDistance, pinePaths, stripDistance } from '../src/ridgeClearings.js'
 
 const sourceTown = JSON.parse(readFileSync('public/geo/town.json', 'utf8'))
 const town = eastMap(sourceTown)
@@ -4660,6 +4666,49 @@ test('the parked rows at Solnishko and Pyaterochka fit the bays and leave the dr
       assert.ok(!roads.blocked(x, z, null, .06), `Parked across a lane at ${x},${z}`)
     }
   }
+})
+
+test('the paths beside Pyaterochka share a paved fork with clearance around both kerbs', () => {
+  const H = deliveryTerrain()
+  const player = walker(town, {}, true, (x, z) => localFloor(x, z, H(x, z)), H)
+  for (const route of [
+    [[-16, -.9], [-7, -.9], [-1, -.9], [-1, 4.8], [1.72, 4.8]],
+    [[-8.35, -.9], [-8.21, -6], [-8, -15.4], [-7.34, -17.76]],
+    [[-6.86, -.9], [-6.02, -3.35], [-2.91, -10.72], [-1.06, -13.67]],
+    [[-1, -.9], [-1, -17.76]],
+  ]) {
+    checkStationLane(route.map(([u, v]) => market.point(u, v)), player, .46)
+    for (let i = 1; i < route.length; i++) {
+      const [a, b] = route[i - 1], [c, d] = route[i]
+      for (let j = 0; j <= 100; j++) {
+        const u = a + (c - a) * j / 100, v = b + (d - b) * j / 100
+        assert.ok(outlineDistance(marketApron, u, v) > 0)
+        for (const ring of marketLawns)
+          assert.ok(outlineDistance(ring, u, v) < -.68, `Kerb too close to walk at ${u},${v}`)
+      }
+    }
+  }
+  for (const id of [649, 791, 792]) assert.equal(outsideMarket(town.roads[id][0]), null)
+  const cross = town.roads[790][0]
+  assert.deepEqual(outsideMarket(cross), cross.slice(2))
+  assert.equal(outsideMarket(town.roads[96][0]), town.roads[96][0])
+})
+
+test('the window steps descend to a clear loading yard and leave the outer ramp at grade', () => {
+  const H = deliveryTerrain()
+  const floor = (u, d) => {
+    const [x, z] = market.point(u, -d)
+    return localFloor(x, z, H(x, z))
+  }
+  const f = windowSteps
+  for (let i = 0; i < f.count; i++) {
+    const depth = f.top + (i - .5) * f.run
+    assert.equal(floor(-1, depth), f.level - i * f.rise)
+    assert.equal(floor(-8, depth), H(...market.point(-8, -depth)) + marketLift)
+  }
+  assert.ok(Math.abs(floor(-1, f.top + f.count * f.run + .01) - (f.level - f.count * f.rise)) < .14)
+  for (const [u, v] of [[-5.09, -19.72], [-4.36, -18.54]])
+    assert.ok(onServiceApron(...market.point(u, v)))
 })
 
 test('both public stairs by Nadezhda have clear concrete treads and solid rails', () => {

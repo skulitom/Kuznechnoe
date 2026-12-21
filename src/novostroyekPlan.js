@@ -1,6 +1,7 @@
 import { onStopIsland, stopObstacles, stopFloor } from './entrancePlan.js'
 import { mastClearing, mastObstacles, platform, platformLift } from './mastPlan.js'
 import { site } from './allotmentPlan.js'
+import { outlineDistance } from './ridgeClearings.js'
 import { gradeAscents, railings, utilityPoles, ascentFloor } from './novostroyekAscent.js'
 const { sin, cos, hypot, abs, atan2, PI } = Math
 
@@ -59,8 +60,18 @@ export const supermarketCars = [
   paint,
   type,
 ])
+// One surface wraps the public entrance, the window wall and the ramp
+// from the gravel pull-in. The diagonal is the space between the two lawns.
+// All outlines are in the shop frame, including the join to the delivery yard.
+export const marketLift = .076
+const yardJoin = [-8.38, -17.83]
+export const marketVerge = [
+  [-17.34, -0.12], [-16.36, 0.04], [-7.37, 0.09],
+  [-6.71, 0.17], [-6.18, 0.43], [-5.86, 0.9], [-5.74, 1.53],
+  [-5.54, 4.88], [-5.41, 5.28], [-5.12, 5.59], [-4.73, 5.71],
+]
 export const marketApron = [
-  [-4.85, 5.71],
+  ...marketVerge,
   [6.45, 6.07],
   [7.24, 11.65],
   [29.86, 11.94],
@@ -69,9 +80,39 @@ export const marketApron = [
   [29.94, -1.72],
   [29.94, 0],
   [0, 0],
-  [0, -7.33],
-  [-2.6, -7.33],
+  [0, -17.83], yardJoin,
+  [-8.84, -17.06], [-9.04, -16.27], [-9.21, -13.44], [-9.36, -6.32],
+  [-9.46, -3.18], [-9.58, -2.64], [-9.88, -2.21], [-10.38, -1.96],
+  [-11.05, -1.89], [-15.95, -1.88], [-16.65, -1.99], [-17.52, -2.32],
+  [-18.25, -0.48],
 ]
+export const marketLawns = [
+  // Narrow end towards the loading bay. Leave a full footway along the windows.
+  [
+    [-2.08, -2.46], [-2.1, -8.75], [-2.15, -9.07], [-2.28, -9.21],
+    [-2.45, -9.18], [-2.59, -8.98], [-4.98, -3.3], [-5.19, -2.66],
+    [-5.18, -2.35], [-5.05, -2.12], [-4.81, -1.99], [-4.47, -1.95],
+    [-2.74, -1.95], [-2.41, -1.98], [-2.19, -2.14],
+  ],
+  // Round the leading tip where the path splits on the way down from the cars.
+  [
+    [-7.22, -4.19], [-7.2, -4.03], [-7.12, -3.9], [-6.99, -3.84],
+    [-6.86, -3.85], [-6.75, -3.95],
+    [-6.63, -4.2], [-3.65, -11.27], [-3.06, -12.48], [-2.48, -13.48],
+    [-2.19, -14.19], [-2.09, -14.92], [-2.09, -16.25], [-2.17, -16.61],
+    [-2.39, -16.84], [-2.78, -16.93], [-5.77, -16.91], [-6.34, -16.75],
+    [-6.75, -16.39], [-6.96, -15.9], [-7.08, -15.12],
+  ],
+]
+
+// The mapped centre lines remain available for walking and route lookup.
+// Only the tail of the cross path continues beyond the parking court.
+export function outsideMarket(line) {
+  const [x, z] = line[0]
+  if (x === 1315.3 && z === 16.9) return line.slice(2)
+  if ((x === 1319.6 && z === 20.7) || (x === 1338.1 && z === -5.7) || (x === 1312.9 && z === -14.9)) return null
+  return line
+}
 
 // Registered to the mapped monument node 4143199282 and the path loop.
 // The paving and the intervening landings are estimated from the two approaches.
@@ -116,16 +157,27 @@ export const shopFloor = 20.203
 // The loading platforms sit at shop level. Each stair descends along its
 // wall, away from the landing. Positive depth is out into the yard.
 export const serviceApron = [
-  [-2.22, -17.8],
-  [32.69, -17.8],
+  yardJoin,
+  [32.69, -17.83],
   [32.69, -21.22],
   [30.07, -21.22],
   [30.07, -30.51],
   [14.16, -30.51],
   [13.67, -27.38],
   [0.56, -26.76],
-  [-4.34, -27.09],
+  [-4.34, -27.09], [-5.53, -26.48], [-6.52, -24.73], [-7.68, -21.61],
 ]
+
+export function onServiceApron(x, z, pad = 0) {
+  const dx = x - market.x, dz = z - market.z
+  const u = dx * cos(market.a) + dz * sin(market.a)
+  const v = dz * cos(market.a) - dx * sin(market.a)
+  return outlineDistance(serviceApron, u, v) >= -pad
+}
+
+// The direct walk by the windows drops three steps to the service yard.
+// Keep the outer path continuous for the sloping approach from the cars.
+export const windowSteps = { width: 1.92, start: 11.84, top: 14.42, level: 19.87, count: 3, run: .39, rise: .158 }
 export const dockStairs = { count: 7, rise: 0.164, run: 0.281 }
 export const docks = [
   { side: true, mid: 12.92, width: 1.97, depth: 1.51, dir: 1 },
@@ -207,12 +259,21 @@ export function localFloor(x, z, h) {
     if (abs(v - g.v) <= g.w / 2 && u >= f.u - f.w / 2 && u < g.top + g.run * g.count)
       return landing - g.rise * Math.max(0, Math.ceil((u - g.top) / g.run))
   }
-  if (x > 1297 && x < 1341 && z > -25 && z < 23) {
+  if (x > 1292 && x < 1341 && z > -25 && z < 33) {
     const u = (x - market.x) * cos(market.a) + (z - market.z) * sin(market.a)
     const v = (z - market.z) * cos(market.a) - (x - market.x) * sin(market.a)
     if (u > -0.07 && u < 4.69 && v > 0 && v < 4.055) return shopFloor
     if (u >= 0 && u <= market.w && v <= 0 && v >= -market.d) return shopFloor + 0.18 * Math.min(1, -v / 2.4)
-    return dockFloor(u, v) ?? h
+    const step = windowSteps
+    if (u >= -step.width && u < 0 && -v >= step.start && -v < step.top + step.count * step.run)
+      return step.level - step.rise * Math.max(0, Math.ceil((-v - step.top) / step.run))
+    const dock = dockFloor(u, v)
+    if (dock !== undefined) return dock
+    if (u < 0 && outlineDistance(marketApron, u, v) > 0) {
+      if (marketLawns.some(ring => outlineDistance(ring, u, v) > 0)) return h
+      return h + marketLift
+    }
+    return v <= -market.d && outlineDistance(serviceApron, u, v) > 0 ? h + marketLift : h
   }
   if (x > 1582 && x < 1596 && platform.contains(x, z)) return h + platformLift
   if (x > 1526) return stopFloor(x, z, h)

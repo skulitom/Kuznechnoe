@@ -11,7 +11,7 @@ import { pondRoad, pondPaths, northTrack, southTrack } from './forestPondPlan.js
 import { mastRoad } from './mastRoad.js'
 import { stonemason } from './stonemason.js'
 import { kniLoop } from './kniPlan.js'
-import { localFloor } from './novostroyekPlan.js'
+import { localFloor, outsideMarket } from './novostroyekPlan.js'
 import { churchApproach } from './churchApproach.js'
 import { wingGround } from './novostroyekWing.js'
 import { ascentGround } from './ascentGround.js'
@@ -561,6 +561,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const busLoop = kniLoop(roadLines)
   if (busLoop) strip(stationRoad, busLoop.line, 4.82, 0.079, 0x918e87, 5.65)
   for (let [line, w, dirt, name, bridge, stairs] of roadLines) {
+    line = outsideMarket(line)
+    if (!line) continue
     if (gardenDrive(line)) {
       strip(gardenLane, line, w + 0.49, 0.076, 0x878183, 5.2)
       continue

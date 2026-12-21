@@ -1,8 +1,11 @@
 import { installMarket } from './marketInterior.js'
 import * as T from 'three'
 import { deliveryYard } from './deliveryYard.js'
-import { market, shopFloor, marketApron, serviceApron, lobby } from './novostroyekPlan.js'
-import { paving } from './paving.js'
+import {
+  market, shopFloor, marketApron, marketLift, marketLawns, marketVerge, windowSteps, serviceApron, lobby,
+} from './novostroyekPlan.js'
+import { paving, roadSections } from './paving.js'
+import { outlineDistance } from './ridgeClearings.js'
 import { shopBays } from './shopApproaches.js'
 
 // A six metre bay has five insulated panels. The pressed folds are too
@@ -158,6 +161,57 @@ function graphics(surface) {
 }
 const { sin, cos, PI } = Math
 
+// A low precast kerb with a worn arris. Both sides meet at the same
+// section on a bend, even where the ground falls away to the yard.
+function lawnKerb(line, apron, H) {
+  const sections = roadSections(line.map(([u, v]) => market.point(u, v)), 0.075)
+  const profile = [[-0.072, -0.015], [-0.072, 0.136], [-0.058, 0.152],
+    [0.058, 0.152], [0.072, 0.136], [0.072, -0.015]]
+  const course = (a, b, t) => profile.map(([offset, lift]) => {
+    const x = a.x + (b.x - a.x) * t + offset * (a.nx + (b.nx - a.nx) * t)
+    const z = a.z + (b.z - a.z) * t + offset * (a.nz + (b.nz - a.nz) * t)
+    return [x, H(x, z) + lift, z]
+  })
+  const cap = edge => apron.face(edge, 0x817c71,
+    profile.flatMap(([offset, lift]) => [.16 + offset, .02 + lift]),
+    [0, 1, 4, 0, 4, 5, 1, 2, 3, 1, 3, 4])
+  let previous = course(sections[0], sections[1], 0)
+  if (line === marketVerge) cap(previous)
+  for (let i = 1; i < sections.length; i++) {
+    const a = sections[i - 1], b = sections[i]
+    const length = Math.hypot(b.x - a.x, b.z - a.z)
+    const count = Math.ceil(length / 1.04)
+    for (let j = 1; j <= count; j++) {
+      const next = course(a, b, j / count)
+      const stone = [0xaaa598, 0xbbb6aa, 0xb4afa3, 0xbcb7ae][(i + j) % 4]
+      const end = length / count * .48
+      for (let k = 0; k < profile.length - 1; k++) {
+        const tint = k === 0 || k === 4 ? 0x817c71 : k === 2 ? stone : 0xc9c3b8
+        apron.face([previous[k], previous[k + 1], next[k + 1], next[k]], tint,
+          [.12, 0, .21, 0, .21, end, .12, end])
+      }
+      previous = next
+    }
+  }
+  if (line === marketVerge) cap(previous)
+}
+
+function plantLawns(plants, H) {
+  // Use the actual kerb outlines as the planting mask. Leave a scuffed
+  // margin for feet, and vary the length of the grass in clumps.
+  for (let i = 0; i < 1950; i++) {
+    const u = -7.24 + 5.2 * ((i * .754877666) % 1)
+    const v = -17 + 15.1 * ((i * .569840291) % 1)
+    if (!marketLawns.some(ring => outlineDistance(ring, u, v) > .18)) continue
+    const [x, z] = market.point(u, v)
+    const y = H(x, z)
+    const h = .175 + .044 * sin(2.63 * u + v) + .048 * cos(v * 2) + .059 * sin(i * 7.52)
+    plants.grass.push(x, y - .025, z, h)
+    if (i % 4 === 1) plants.meadow.push(x, y - .034, z, h + .082)
+    if (i % 15 === 0 && h > .16) plants.flowers.push(x, y - .024, z, h + .054)
+  }
+}
+
 export function pyaterochka({
   scene,
   assets,
@@ -193,12 +247,10 @@ export function pyaterochka({
     trim = 0xd8ddda,
     steel = 0x717773
   const front = (v) => (u, y) => p(u, y, v)
-  const pave = (points, batch, dy, col, project = market.point) => {
-    const path = points.map(([u, v]) => [...project(u, v), u / 6.72, v / 6.72])
-    const idx = T.ShapeUtils.triangulateShape(
-      points.map(([x, y]) => new T.Vector2(x, y)),
-      [],
-    )
+  const pave = (points, batch, dy, col, project = market.point, holes = []) => {
+    const vectors = ring => ring.map(([x, y]) => new T.Vector2(x, y))
+    const idx = T.ShapeUtils.triangulateShape(vectors(points), holes.map(vectors))
+    const path = [points, ...holes].flat().map(([u, v]) => [...project(u, v), u / 6.72, v / 6.72])
     const colour = new T.Color(col)
     for (const tri of idx) paving(batch, tri.map((i) => path[i]), dy, colour, H)
   }
@@ -206,53 +258,54 @@ export function pyaterochka({
   // same height grid as the drives, including the steep return by No. 4.
   const world = (x, z) => [x, z]
   for (const bay of shopBays) pave(bay.ring, bay.asphalt ? asphalt : gravel, bay.lift, bay.tint, world)
-  pave(marketApron, asphalt, 0.076, 0x887e77)
-  pave(serviceApron, asphalt, 0.101, 0x736e6b)
+  pave(marketApron, asphalt, marketLift, 0x827e7b, market.point, marketLawns)
+  for (const lawn of marketLawns) lawnKerb([...lawn, lawn[0]], apron, H)
+  lawnKerb(marketVerge, apron, H)
+  plantLawns(plants, H)
+
+  // A short level landing and worn concrete treads beside the last windows.
+  const stairs = windowSteps
+  for (let i = 0; i < stairs.count; i++) {
+    const start = i === 0 ? stairs.start : stairs.top + (i - 1) * stairs.run
+    const end = stairs.top + i * stairs.run
+    const y = stairs.level - shopFloor - i * stairs.rise
+    const pt = (x, d, lift = 0) => p(x, y + lift, -d)
+    const w = -stairs.width, t = .18 + (end - start) * .45
+    // Join the tread to its riser and return, with no coplanar box lids.
+    if (i === 0) apron.face([pt(0, start), pt(w, start), pt(w, start, -.18), pt(0, start, -.18)],
+      0x88847c, [.08, .18, .93, .18, .93, .28, .08, .28])
+    apron.face([pt(0, start), pt(w, start), pt(w, end), pt(0, end)],
+      0xaba89e, [.08, .18, .93, .18, .93, t, .08, t])
+    apron.face([pt(0, end), pt(w, end), pt(w, end, -.35), pt(0, end, -.35)],
+      0x88847c, [.08, .18, .93, .18, .93, .34, .08, .34])
+    apron.face([pt(w, start), pt(w, end), pt(w, end, -.56), pt(w, start, -.56)],
+      0x817e77, [.18, .21, t, .21, t, .46, .18, .46])
+    box(w / 2, y - .009, -end, stairs.width + .008, .031, .046, 0xb4b0a6)
+  }
+  pave(serviceApron, asphalt, marketLift, 0x736e6b)
   pave(
     [
-      [-3.9, 6.14],
-      [6.4, 6.39],
-      [7.34, 11.44],
-      [-3.94, 11.22],
+      marketVerge.at(-1),
+      [6.45, 6.07],
+      [7.24, 11.65],
+      [-5.23, 11.22],
+      [-5.08, 6.96],
+      [-5.02, 6.16],
     ],
     gravel,
-    0.041,
+    marketLift,
     0x968576,
   )
+
   pave(
     [
-      [-2.2, -17.84],
-      [-2.2, 5.63],
-      [0, 5.63],
-      [0, -17.84],
-    ],
-    asphalt,
-    0.092,
-    0x787775,
-  )
-  pave(
-    [
-      [-7.54, -19.62],
-      [-8.21, -0.74],
-      [-6.37, -0.86],
-      [-6.15, -13.61],
-      [-4.91, -17.15],
-      [-1.86, -17.21],
-      [-1.86, -18.83],
-    ],
-    asphalt,
-    0.068,
-    0x8b8380,
-  )
-  pave(
-    [
-      [29.94, -17.8],
+      [29.94, -17.83],
       [29.94, 7.76],
       [37.81, 6.62],
       [39.71, -4.2],
       [33.06, -6.7],
       [32.69, -8.16],
-      [32.69, -17.8],
+      [32.69, -17.83],
     ],
     asphalt,
     0.061,
@@ -267,34 +320,7 @@ export function pyaterochka({
       strip(apron, [pt(j), pt(j + 0.991)], 0.134, 0.129, 0xbdb4a7, 1.24)
     }
   }
-  // At the window end the path forks round a small grass island.
-  const diagonal = [
-    [-1.46, -12.99],
-    [-2.94, -10.61],
-    [-4.77, -5.41],
-    [-6.9, -0.93],
-  ]
-  strip(
-    asphalt,
-    diagonal.map((q) => market.point(...q)),
-    1.48,
-    0.078,
-    0x827c76,
-  )
-  for (const side of [-1, 1])
-    strip(
-      apron,
-      diagonal.map((q) => market.point(...q)),
-      0.123,
-      0.137,
-      0xbbb5a9,
-      1.42,
-      side * 0.73,
-    )
-  kerb(-2.18, -15.82, -2.18, -1.81)
-  kerb(-6.15, -13.61, -6.37, -1.74)
-  kerb(-6.15, -13.61, -4.91, -17.15)
-  kerb(-4.91, -17.15, -2.18, -17.21)
+
   kerb(3.1, 5.967, 6.45, 6.07)
   kerb(6.45, 6.07, 7.13, 10.46)
   kerb(35.6, 7.27, 38.42, 6.91)
@@ -302,22 +328,15 @@ export function pyaterochka({
   kerb(32.69, -21.22, 30.07, -21.22)
   kerb(30.07, -21.22, 30.07, -30.51)
   kerb(13.67, -27.38, 0.56, -26.76)
-  for (let i = 0; i < 1150; i++) {
-    const near = i < 760
-    const u = near ? 33.19 + 8.38 * (0.5 + 0.5 * sin(i * 23.81)) : -5.98 + 3.37 * (0.5 + 0.5 * sin(i * 11.83))
-    const v = near
-      ? -26.6 + 17.44 * (0.5 + 0.5 * cos(i * 4.94))
-      : -14.26 + 11.51 * (0.5 + 0.5 * cos(i * 6.17))
-    if (
-      (near && Math.abs(v + 11.13 - (u - 31.05) * 0.207) < 1.05) ||
-      (!near && Math.abs(u + 1.56 + (v + 13) * 0.45) < 1.004)
-    )
-      continue
+  for (let i = 0; i < 760; i++) {
+    const u = 33.19 + 8.38 * (0.5 + 0.5 * sin(i * 23.81))
+    const v = -26.6 + 17.44 * (0.5 + 0.5 * cos(i * 4.94))
+    if (Math.abs(v + 11.13 - (u - 31.05) * 0.207) < 1.05) continue
     const [x, z] = market.point(u, v)
     const h = H(x, z)
     plants.meadow.push(x, h - 0.034, z, 0.207 + 0.069 * sin(i * 1.73))
-    if (near && i % 8 === 1) plants.flowers.push(x, h - 0.039, z, 0.201 + 0.051 * sin(i))
-    if (near && i % 17 === 0 && u < 35.81 && v < -12.2)
+    if (i % 8 === 1) plants.flowers.push(x, h - 0.039, z, 0.201 + 0.051 * sin(i))
+    if (i % 17 === 0 && u < 35.81 && v < -12.2)
       plants.shrubs.push(x, h - 0.06, z, 0.49 + 0.16 * cos(i), 6, 0.36, 0.62, 0.49)
   }
   deliveryYard({ frame, rod, H, panels, solid, tops, cable, scene, Batch, surface })

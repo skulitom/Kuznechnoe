@@ -309,6 +309,18 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
         float trackbed=pow(dot(stones,vec3(.57,1.34,.64)),1.85);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.308,.251,.191)*trackbed,.94*spread);
       }
+      // The aerial image bleeds the bright car park into the narrow lawns.
+      // Keep the turf under the supermarket kerbs green through the summer.
+      if (rockP.x > 1290. && rockP.x < 1326. && rockP.z > 0. && rockP.z < 42.) {
+        vec2 q = rockP.xz - vec2(1316.6,16.8);
+        vec2 shop = vec2(dot(q,vec2(.664,-.748)),dot(q,vec2(.748,.664)));
+        float edge = max(abs(shop.x+6.8)-7.3,abs(shop.y+4.8)-12.6);
+        float tuft = texture2D(grass,m*.41).g;
+        float soil = texture2D(floorMap,m*.229).g;
+        vec3 lawnSoil = mix(vec3(.123,.091,.041),vec3(.088,.136,.032),smoothstep(.26,.61,tuft+.31*soil));
+        lawnSoil *= clamp(.12+1.41*tuft+.74*soil,.48,1.42);
+        diffuseColor.rgb = mix(diffuseColor.rgb,lawnSoil,.96*(1.-smoothstep(0.,3.5,edge)));
+      }
       vec2 speck=floor(vMapUv*189000.);
       float detail=fract(52.982*fract(dot(speck,vec2(.06711056,.00583715))));
       float mask=smoothstep(.006,.12,diffuseColor.g-diffuseColor.b);
