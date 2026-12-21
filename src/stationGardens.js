@@ -13,8 +13,17 @@ export const gardenStart = gardenPoint(1.2, -0.3)
 export function gardenDrive(line) {
   return line[0][0] === fork[0] && line[0][1] === fork[1] && line.at(-1)[0] === mouth[0]
 }
+// Shift the narrow stairs half a metre towards the yard, off the road
+// shoulder. Carry both path ends with the treads and round the lower bend.
+export const stationFlight = [[972, 1031.6], [968.4, 1035.2]]
 export function pastStationGardens(road) {
   const [line, , , ...tags] = road
+  const [x, z] = line[0]
+  if (x === 972.4 && z === 1032) return [stationFlight, ...road.slice(1)]
+  if (x === 976 && z === 1030.2 && line.at(-1)[0] === 972.4)
+    return [[line[0], [973.1, 1030.6], stationFlight[0]], ...road.slice(1)]
+  if (x === 968.8 && z === 1035.6)
+    return [[stationFlight[1], [968.54, 1036.2], [968.34, 1038.1], [968.14, 1039.4], ...line.slice(2)], ...road.slice(1)]
   if (!gardenDrive(line)) return road
   return [
     [fork, gardenPoint(-0.49, -30), gardenPoint(0.04, -13), gardenPoint(0.24, -7), mouth],
@@ -25,6 +34,9 @@ export function pastStationGardens(road) {
 }
 
 export function stationClearing(x, z) {
+  // The yards uphill of Nos. 5 and 7 are open apart from groups of
+  // deciduous trees along the fences. The tall firs start above the plots.
+  if (x > 899 && x < 965 && z > 979 && z < 1078 && z > 985 + (x - 940) * 0.65) return true
   if (x < 680 || x > 966 || z < 723 || z > 1065) return false
   const u = (x - mouth[0]) * c + (z - mouth[1]) * s
   const w = (z - mouth[1]) * c - (x - mouth[0]) * s
@@ -55,6 +67,15 @@ function plot(u, w, width, depth, turn = 0) {
   ].map(([a, b]) => point((a * width) / 2, (b * depth) / 2))
   return { xz, angle, width, depth, ring }
 }
+// The lanes at the Zavodskaya end turn away from the axis of No. 52.
+// Work in map coordinates here, using the same frames for all the roofs.
+function yard(x, z, width, depth, angle = 0) {
+  const u = (x - mouth[0]) * c + (z - mouth[1]) * s
+  const w = (z - mouth[1]) * c - (x - mouth[0]) * s
+  return [u, w, width, depth, angle - gardenAngle]
+}
+
+const toolSheds = yard(939.5, 1062.5, 10.8, 5.2, 1.1)
 const sheds = [
   [-39, -44, 5.4, 4.6, -0.11],
   [-34, -41, 3.6, 5.6, -0.06],
@@ -75,8 +96,10 @@ const sheds = [
   [22, -116, 4.3, 5.4],
   [107, -99, 5, 8, 0.06],
   [125, -102, 6.1, 11, -0.08],
-  [162, -96, 5.4, 5.2, 0.03],
-  [180, -99, 6.2, 5, 0.08],
+  yard(933, 1002, 5, 6, -0.48),
+  yard(937.7, 1012, 5, 7, -0.42),
+  yard(938, 1030.6, 5.7, 5.1, -0.36),
+  toolSheds,
 ]
 const tunnels = [
   [-24, -40, 3.4, 8, -0.24],
@@ -85,17 +108,18 @@ const tunnels = [
   [19, -97, 3, 7.7, 0.09],
   [105, -113, 3.6, 7.2],
   [133, -113, 3.4, 12],
-  [170, -96, 3.2, 7.2, 0.08],
+  yard(932.1, 1022.5, 3, 5.3, -0.44),
 ]
 export const gardenRoofs = [...sheds, ...tunnels].map((p, i) => {
   const tunnel = i >= sheds.length
   const roof = plot(...p)
   const eave = tunnel ? 0.82 : 2.27 + (i % 4) * 0.12
-  const rise = tunnel ? roof.width / 2 : roof.width * 0.136
+  const bays = p === toolSheds ? 4 : 1
+  const rise = tunnel ? roof.width / 2 : (bays > 1 ? roof.depth : roof.width) * 0.136
   // The sheds are cut into the bank. Set the sill from the two door-side
   // corners so the uphill wall does not lift it above the approach.
   const level = (H) => Math.max(H(...roof.ring[2]), H(...roof.ring[3])) + 0.03
-  return { ...roof, eave, rise, tunnel, level }
+  return { ...roof, eave, rise, tunnel, level, bays }
 })
 
 export const gardenFences = []
@@ -122,4 +146,34 @@ allotment(-24, -125, 1, -111, -8)
 allotment(7, -124, 27, -108, 12)
 allotment(98, -119, 113, -89, 101)
 allotment(115, -122, 136, -89, 120)
-allotment(158, -116, 188, -90, 166)
+// Approximate fence lines in the February 2021 station panorama.
+// Leave breaks facing the path. The clearing to the west is a play yard.
+function boundary(points, boards = false) {
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = points[i - 1], [x, z] = points[i]
+    const segment = yard((a + x) / 2, (b + z) / 2, Math.hypot(x - a, z - b), 0.085, Math.atan2(z - b, x - a))
+    gardenFences.push({ ...plot(...segment), boards })
+  }
+}
+boundary([[920.3, 1029.3], [916.7, 1020.4], [916.6, 1008.8], [924, 1007], [928.6, 1019.2]])
+boundary([[924.4, 1026], [920.3, 1029.3], [926, 1041.1], [928.4, 1040.1]], true)
+boundary([[930.8, 1039.4], [935, 1038.6], [927.5, 1023.5], [926.8, 1024]])
+boundary([[926.3, 1015.2], [925, 1005], [930, 999], [942, 995], [947, 1008], [953, 1029], [948, 1036]])
+boundary([[948, 1036], [940, 1037.3]], true)
+boundary([[937.6, 1037.7], [937, 1038], [928, 1020], [926.6, 1017.6]])
+boundary([[925.8, 1011], [945.2, 1003.4]])
+boundary([[928, 1020], [949.5, 1016.5]])
+boundary([[930.8, 1058.7], [937.4, 1071], [944.9, 1067]])
+boundary([[905, 1084], [887.5, 1093.4], [893, 1101], [910.2, 1091], [907, 1086]])
+
+export const yardPoles = [
+  [892.7, 1080.5, 7.26, 0, 0.78],
+  [920.1, 1054.4, 7.14, 0, 0.18],
+  [950.5, 1089, 7.46, 0, -0.62],
+]
+export const poleBases = yardPoles.map(([x, z]) => plot(...yard(x, z, 0.19, 0.19)))
+export const playYard = [
+  plot(...yard(911.2, 1015.1, 3.75, 0.91, 1.08)),
+  plot(...yard(904.6, 1015, 2.78, 1.47, -0.43)),
+  plot(...yard(904.8, 1008.6, 0.18, 0.18, -0.43)),
+]

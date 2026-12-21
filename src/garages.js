@@ -1,8 +1,10 @@
 import { workshopRows } from './novYards.js'
 // OpenStreetMap relation 18709847 covers both sides of Priozerskoye Shosse.
-// Each row gives the way, front edge, door colours and roof.
 // Only the footprints and land use are mapped. Finishes and bay counts are estimates.
+// Front edge, door paints, roof and optional apron length in a courtyard.
 const rows = new Map([
+  [1302596904, [3, [0x713e32, 0x998468, 0x585853, 0x773f38], 0x716b62, 4.2]],
+  [1302596905, [5, [0x537a78, 0x715343, 0x695958, 0x964b3d, 0x585d5b], 0x7e7f7a, 4.2]],
   [495530529, [2, [0x805142, 0x657779], 0x827e78]],
   [495530483, [3, [0x596465, 0x697263], 0x656364]],
   [495530494, [2, [0x664a43], 0x534e4a]],
@@ -78,22 +80,26 @@ export function garagePlan({ buildings, roads }, H) {
   const lots = []
   for (const [id, p] of buildings) {
     if (!rows.has(id)) continue
-    const [i, paints, roof] = rows.get(id)
-    const [a, b, d, e] = Array.from({ length: 4 }, (_, k) => p[(i + k) % 4])
-    const reach = min(verge(a), verge(b))
-    const W = distance(a, b),
-      D = (distance(a, e) + distance(b, d)) / 2
+    const [i, paints, roof, yard] = rows.get(id)
+    const a = p[i], b = p[(i + 1) % p.length]
+    const reach = yard ?? min(verge(a), verge(b))
+    const W = distance(a, b)
     const angle = Math.atan2(b[1] - a[1], b[0] - a[0]),
       c = cos(angle),
       s = sin(angle)
     // u runs along the frontage, w is positive out towards the lane.
     const at = (u, w) => [a[0] + u * c - w * s, a[1] + u * s + w * c]
     const uv = (x, z) => [(x - a[0]) * c + (z - a[1]) * s, (z - a[1]) * c - (x - a[0]) * s]
+    // The last bay of the upper station row is shallower at the back.
+    const notch = p.length === 6 ? uv(...p[2]) : null
+    const left = distance(a, p[(i + p.length - 1) % p.length])
+    const D = notch ? left : (left + distance(b, p[(i + 2) % p.length])) / 2
     const doors = makeDoors(H, at, W, paints, reach)
-    lots.push({ id, at, uv, W, D, angle, doors, roof, reach })
+    lots.push({ id, at, uv, W, D, angle, doors, roof, reach, yard, notch })
   }
   function floor(x, z, ground) {
-    if (x < -358 || x > -295 || z < -723 || z > -624) return ground
+    if (!(x >= -358 && x <= -295 && z >= -723 && z <= -624) &&
+        !(x >= 900 && x <= 928 && z >= 980 && z <= 1010)) return ground
     return apronHeight(lots, x, z, ground)
   }
   return { lots, floor }
@@ -217,7 +223,7 @@ export function garageLane({
   })
   let serial = 0
   const extra = workshops(H)
-  for (const { id, at, angle, W, D, doors, roof, reach, nov } of [...lots, ...extra]) {
+  for (const { id, at, angle, W, D, doors, roof, reach, nov, notch } of [...lots, ...extra]) {
     const [x, z] = at(0, 0)
     const { box, local } = frame(x, 0, z, angle)
     const Y = max(...doors.map((d) => d.y)),
@@ -225,12 +231,10 @@ export function garageLane({
     const tint = [0xdcd7cd, 0xe8dfcf, 0xf0efe9, 0xdedbd1][id % 4]
     const level = (w) => top + w * 0.051
     const lip = 0.17
-    for (const [u, v, U, V] of [
-      [0, 0, W, 0],
-      [W, 0, W, -D],
-      [W, -D, 0, -D],
-      [0, -D, 0, 0],
-    ]) {
+    const [back, cut] = notch ?? [W, -D]
+    const wallEdges = [[0, 0, W, 0], [W, 0, W, cut], [back, -D, 0, -D], [0, -D, 0, 0]]
+    if (notch) wallEdges.push([W, cut, back, cut], [back, cut, back, -D])
+    for (const [u, v, U, V] of wallEdges) {
       const len = hypot(U - u, V - v) / 4.68
       const wall = (y, b, h, k) => [local(u, y, v), local(U, b, V), local(U, k, V), local(u, h, v)]
       stone.face(wall(Y - 0.4, Y - 0.4, level(v), level(V)), tint, [
@@ -256,7 +260,8 @@ export function garageLane({
       ])
     }
     const panel = (u, w) => local(u, level(w) + 0.151, w)
-    cover(panel(-lip, lip + 0.134), panel(W + lip, lip + 0.134), panel(-lip, -D - lip), roof)
+    cover(panel(-lip, lip + 0.134), panel(back + lip, lip + 0.134), panel(-lip, -D - lip), roof)
+    if (notch) cover(panel(back + lip, lip + 0.134), panel(W + lip, lip + 0.134), panel(back + lip, cut - lip), roof)
     box(W * 0.5, top + 0.086, lip, W + 0.39, 0.103, 0.067, 0x514e48)
     // Drip gutter in short runs with collars and straps below the waves.
     if (nov && id % 2 === 0) {
@@ -266,7 +271,7 @@ export function garageLane({
         box(t, top + 0.046, 0.155, 0.035, 0.106, 0.049, 0x504742)
       }
     }
-    if (id % 3 !== 1) {
+    if (id % 3 !== 1 && !notch) {
       const u = W - 0.64,
         w = -D + 0.78
       box(u, level(w) + 0.21, w, 0.45, 0.22, 0.46, 0x4d4944)

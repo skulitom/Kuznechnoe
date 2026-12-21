@@ -328,7 +328,7 @@ export const places = [
     id: 'railhomes',
     shortRu: 'У станции',
     aboutRu:
-      'От штакетника у дома № 7 дорога поворачивает направо к двум похожим кирпичным домам. Если идти на запад, выйдете к железной дороге.',
+      'От штакетника у дома № 7 пройдите слева от дома к детской площадке у гаражей. Тропинка вдоль огородов ведёт вверх по лестнице на Заводскую улицу.',
     name: 'Station houses',
     ru: 'Привокзальная улица, 7',
     label: 'Station houses',
@@ -349,7 +349,7 @@ export const places = [
     photos: ['railhomes'],
     render: true,
     about:
-      'Start by the picket fence at number 7. Follow the bend to the right towards the two matching brick houses, or head west to the railway.',
+      'From the picket fence at No. 7, pass to the left of the house and head for the play area by the garages. Follow the path beside the gardens up the steps to Zavodskaya Street.',
   },
   {
     id: 'gagarina',

@@ -253,6 +253,22 @@ export function eastGardens({
       if (j % 8 === 0) box(u, b + 0.671, -0.072, 0.103, 1.573, 0.113, 0x6b6258)
     }
     for (const y of [0.448, 1.08]) box(4.14, y, -0.056, 8.33, 0.097, 0.046, 0x766f60)
+    // Prunings piled against the station-side pickets in photo 186284.
+    for (let i = 0; i < 68; i++) {
+      const x = 6.7 + 2.2 * Math.sin(4.18 * i)
+      const z = 0.91 + 0.53 * Math.cos(1.6 * i)
+      const tip = (u, v, w) => {
+        const p = local(u, 0, w)
+        p.y = H(p.x, p.z) + v
+        return p
+      }
+      const h = 0.11 + 0.5 * (1 - Math.abs(z - 0.91)) * (i % 9) / 8
+      const c = [0x645343, 0x957b59, 0x746554, 0x4c4738][i % 4]
+      const mid = tip(x, h, z)
+      rod(tip(x - 0.94, 0.015, z - 0.22), mid, 0.023, c)
+      rod(mid, tip(x + 0.74, h * 0.72, z + 0.17), 0.017, c)
+      rod(mid, tip(x + 0.41, h + 0.19, z - 0.24), 0.011, c)
+    }
   }
   {
     const { box, local } = base(bench)

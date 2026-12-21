@@ -1,3 +1,4 @@
+import { stationFlight } from './stationGardens.js'
 import { addCrown } from './treePlacement.js'
 import { kniStreet } from './kniStreet.js'
 import { brickLaneTrees, kniStop, shelterPad } from './kniPlan.js'
@@ -38,22 +39,34 @@ export function westStairs(H, frame, rod, stone) {
         [1258.7, -142.6],
         [1181.4, -54],
         [1196.1, 84.8],
+        stationFlight[0],
       ].some(([a, b]) => Math.hypot(x - a, z - b) < 0.14)
     )
       return false
     const [a, b] = line.at(-1),
       len = Math.hypot(a - x, b - z),
       ang = Math.atan2(b - z, a - x)
+    // Deeper first tread and a low pad where the path turns back below
+    // the station bend. The road and the stairs share one terrain cell.
+    const station = x === stationFlight[0][0] && z === stationFlight[0][1]
+    const landing = station ? 0.46 : 0
     const { local, box } = frame(x, 0, z, ang)
-    const start = H(x, z),
-      end = H(a, b)
+    const start = H(x, z) + (station ? 0.074 : 0),
+      end = H(a, b) + (station ? 0.11 : 0)
+    if (station) {
+      const pad = frame(a, 0, b, 0)
+      const top = H(a, b) + 0.06
+      pad.box(0, top - 0.27, 0.44, 1.6, 0.54, 1.31, 0x938f85)
+      steps.add(pad.local(0, 0, 0.44), 0, 1.6, 1.31, top)
+    }
     const n = count || Math.max(2, Math.round(Math.abs(end - start) / 0.145))
-    const span = len / n
+    const run = (len - landing) / n
     const timber = x > 0 && count === 4
     if (timber) w = 1.818
     let last
     for (let i = 0; i < n; i++) {
-      const u = span * (i + 0.5)
+      const span = i ? run : run + landing
+      const u = i * run + (i ? landing : 0) + span / 2
       const top = start + ((end - start) * (i + (end >= start ? 1 : 0))) / n + 0.078
       box(u, top - 0.285, 0, span, 0.49, w, timber ? 0x60574a : 0x898581)
       box(u, top - 0.036, 0, span - 0.018, 0.072, w + 0.031, timber ? 0x917957 : 0xb1aca6)

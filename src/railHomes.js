@@ -186,6 +186,11 @@ export function railHomes({
         dish(L - 1.24, 4.22, 0.822)
         dish(L - 0.43, 4.22, 0.735)
         dish(1.02, 4.45, 1.06)
+        // The pair of vent stacks visible above the hipped end.
+        for (const u of [3.31, 8.86]) {
+          box(u, eaves + 0.93, -2.74, 0.78, 1.94, 0.73, 0xaaa28f)
+          box(u, eaves + 1.94, -2.74, 0.89, 0.12, 0.84, 0x625c55)
+        }
       } else {
         brickTile(0, L)
         for (const u of [0.327 * L, 0.69 * L]) for (let n = 0; n < 2; n++) pane(u, n)
@@ -223,6 +228,18 @@ export function railHomes({
     return
   }
   if (five) {
+    // The two slender aerials in 186283 sit well forward of the ridge.
+    if (L > 36) {
+      for (const u of [6.1, 24.5]) {
+        const high = eaves + (u < 10 ? 3.24 : 2.88)
+        tube([u, eaves, -12.3], [u, high, -12.3], 0.033, steel)
+        tube([u - 0.81, high - 0.15, -12.3], [u + 0.83, high - 0.15, -12.3], 0.026, steel)
+        for (let i = -2; i <= 2; i++) {
+          const x = u + 0.33 * i
+          tube([x, high - 0.15, -12.64], [x, high - 0.15, -11.96], 0.017, 0x777875)
+        }
+      }
+    }
     // The mapped brickwork steps forward at both projecting loggias.
     if (L < 1.4) return
     brickTile(0, L)

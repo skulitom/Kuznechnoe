@@ -1,4 +1,4 @@
-import { gardenAngle, gardenPoint, gardenRoofs, gardenFences } from './stationGardens.js'
+import { gardenAngle, gardenPoint, gardenRoofs, gardenFences, playYard, yardPoles } from './stationGardens.js'
 import { shedDoor } from './yardDoors.js'
 
 // Loose aggregate at the junction, islands of older asphalt, and a line of
@@ -115,11 +115,29 @@ function buildings({ frame, H, rod, solid, tops, garageBatches }) {
         (h) => p(k * r, h, d),
         depth,
       )
-      solid.face([p(-r, eave, d * k), p(r, eave, d * k), p(0, eave + rise, d * k)], wood, null, [0, 1, 2])
-      const eaveEdge = (z) => p(k * (r + 0.19), eave - 0.05, z)
-      garageBatches.cover(eaveEdge(-d - 0.23), eaveEdge(d + 0.23), p(0, eave + rise, -d - 0.23), 0x68655f)
-      box(k * r, eave - 0.06, 0, 0.13, 0.16, depth + 0.47, 0x544c42)
+      // The long shed has a single ridge parallel to all four doors.
+      const row = site.bays > 1
+      const roof = row ? (u, h, v) => p(v, h, -u) : p
+      const half = row ? d : r, length = row ? r : d
+      const end = length * k
+      solid.face([roof(-half, eave, end), roof(half, eave, end), roof(0, eave + rise, end)], wood, null, [0, 1, 2])
+      const edge = (z) => roof(k * (half + 0.19), eave - 0.05, z)
+      garageBatches.cover(edge(-length - 0.23), edge(length + 0.23), roof(0, eave + rise, -length - 0.23), 0x68655f)
+      if (row) box(0, eave - 0.06, k * d, width + 0.47, 0.16, 0.13, 0x544c42)
+      else box(k * r, eave - 0.06, 0, 0.13, 0.16, depth + 0.47, 0x544c42)
       for (const side of [-1, 1]) box(k * r, eave * 0.5, d * side, 0.094, eave, 0.094, 0x51473a)
+    }
+    if (site.bays > 1) {
+      const bay = width / site.bays
+      for (let j = 0; j < site.bays; j++) {
+        const u = (j + 0.5) * bay - r
+        const door = frame(...p(u, 0.11, d), angle)
+        shedDoor(door, garageBatches, bay - 0.39, 2.05, [0xc59956, 0x4c413a, 0x635c57, 0x503e37][j], j, true)
+        const step = door.local(0, 0, 0.23)
+        const rise = Math.max(0.04, step.y - H(step.x, step.z))
+        box(u, 0.11 - rise / 2, d + 0.23, bay - 0.23, rise + 0.035, 0.46, 0x79695a)
+      }
+      continue
     }
     const paint = [0x736254, 0x4c6b63, 0x8d4738, 0x635046, 0x736f60][i % 5]
     shedDoor(
@@ -155,8 +173,15 @@ function buildings({ frame, H, rod, solid, tops, garageBatches }) {
 
 function wires({ frame, H, rod, cable }) {
   // Ground each fence post separately along the sloping garden boundary.
-  for (const { xz, width, angle } of gardenFences) {
-    const { local: p } = frame(xz[0], 0, xz[1], angle)
+  for (const { xz, width, angle, boards } of gardenFences) {
+    const { local: p, box } = frame(xz[0], 0, xz[1], angle)
+    if (boards) {
+      for (let u = 0.097; u < width; u += 0.171) {
+        const x = u - width / 2, q = p(x, 0, 0)
+        const h = 1.28 + 0.075 * Math.sin(7 * u)
+        box(x, H(q.x, q.z) + h / 2, 0.063, 0.143, h, 0.035, u % 1 < 0.28 ? 0x6d5c47 : 0x726753)
+      }
+    }
     const n = Math.ceil(width / 3.1)
     let prev
     for (let j = 0; j <= n; j++) {
@@ -174,46 +199,49 @@ function wires({ frame, H, rod, cable }) {
       prev = q
     }
   }
-  let last
-  for (const [u, w, h, brace] of [
+  const feeders = [
     [-43, -9, 7, 0],
     [-8.9, -28.6, 7.39, 1],
     [-8.7, -42.5, 7.65, 2],
     [-13, -56, 7.08, 2],
     [-10, -86, 7.1, 0],
     [-29, -99, 7.5, 0],
-  ]) {
-    const [x, z] = gardenPoint(u, w),
-      y = H(x, z)
-    const { local: p, box } = frame(x, y, z, gardenAngle)
-    const foot = (offset) => {
-      const q = p(offset, 0, 0)
-      q.y = H(q.x, q.z) - 0.24
-      return q
-    }
-    const pole = brace === 1 ? 0x908a7f : 0x665747
-    rod(foot(brace === 2 ? -1.09 : 0), p(0, h + 0.32, 0), 0.096, pole)
-    if (brace) rod(foot(brace === 2 ? 1.09 : 3.7), p(0, h - 0.61, 0), 0.084, pole)
-    for (const level of [h, h - 0.78]) {
-      box(0, level, 0, 2.48, 0.103, 0.107, 0x4d453a)
-      for (const offset of [-1, -0.49, 0.49, 1]) {
-        box(offset, level + 0.102, 0, 0.059, 0.196, 0.061, 0x4b4b43)
-        box(offset, level + 0.18, 0, 0.104, 0.093, 0.101, 0xb4b6a9)
+  ].map(([u, w, h, brace]) => [...gardenPoint(u, w), h, brace, gardenAngle])
+  // Separate overhead run across the footpath behind No. 5.
+  for (const run of [feeders, yardPoles]) {
+    let last
+    for (const [x, z, h, brace, angle] of run) {
+      const y = H(x, z)
+      const { local: p, box } = frame(x, y, z, angle)
+      const foot = (offset) => {
+        const q = p(offset, 0, 0)
+        q.y = H(q.x, q.z) - 0.24
+        return q
       }
-    }
-    const pins = [-1, -0.49, 0.49, 1].map((v, i) => p(v, h + 0.2 - (i % 2) * 0.78, 0))
-    if (last)
-      for (const [i, pin] of pins.entries()) {
-        let a = last[i]
-        for (let k = 1; k <= 10; k++) {
-          const t = k / 10,
-            b = last[i].clone().lerp(pin, t)
-          b.y -= (2.67 + 0.11 * i) * t * (1 - t)
-          cable(a, b, 0x4d4c46)
-          a = b
+      const pole = brace === 1 ? 0x908a7f : 0x665747
+      rod(foot(brace === 2 ? -1.09 : 0), p(0, h + 0.32, 0), 0.096, pole)
+      if (brace) rod(foot(brace === 2 ? 1.09 : 3.7), p(0, h - 0.61, 0), 0.084, pole)
+      for (const level of [h, h - 0.78]) {
+        box(0, level, 0, 2.48, 0.103, 0.107, 0x4d453a)
+        for (const offset of [-1, -0.49, 0.49, 1]) {
+          box(offset, level + 0.102, 0, 0.059, 0.196, 0.061, 0x4b4b43)
+          box(offset, level + 0.18, 0, 0.104, 0.093, 0.101, 0xb4b6a9)
         }
       }
-    last = pins
+      const pins = [-1, -0.49, 0.49, 1].map((v, i) => p(v, h + 0.2 - (i % 2) * 0.78, 0))
+      if (last)
+        for (const [i, pin] of pins.entries()) {
+          let a = last[i]
+          for (let k = 1; k <= 10; k++) {
+            const t = k / 10,
+              b = last[i].clone().lerp(pin, t)
+            b.y -= (2.67 + 0.11 * i) * t * (1 - t)
+            cable(a, b, 0x4d4c46)
+            a = b
+          }
+        }
+      last = pins
+    }
   }
 }
 
@@ -340,7 +368,6 @@ function grow({ H, plants, roadLookup, strip, gravel }) {
     [10, -122, 7, 9],
     [99, -111, 3, 12],
     [115.9, -119, 4, 27],
-    [160, -113, 14, 10],
   ]) {
     for (let j = 0; j < n; j++) {
       const a = u + 1.15 * j
@@ -349,6 +376,51 @@ function grow({ H, plants, roadLookup, strip, gravel }) {
       if (j % 4 === 3) continue
       for (let k = 0.37; k < l; k += 0.54) shrub(a + 0.085 * rand(), w + k, 0.24 + 0.29 * rand())
     }
+  }
+  // Keep gaps for the shortcut between the garden fences and the row
+  // of store rooms. The trees on its two sides appear bare in winter.
+  for (const [x, z, h] of [
+    [918.7, 1006.8, 8.1], [924.7, 1014.8, 5.8], [922.2, 1030.1, 6.6],
+    [931.2, 1053.4, 11.5], [933.6, 1056.1, 9.7], [929.8, 1056.6, 8.8],
+    [931.6, 1057.2, 10.3], [936.9, 1051.7, 7.9], [945, 1053.2, 8.6],
+    [942.4, 1037.9, 12.2], [945.6, 1037.6, 10.1], [949.1, 1037.7, 9.1],
+    [954, 1031.6, 10.3], [952.2, 1021.6, 8.7], [960.9, 1030.5, 12.5],
+    [958.7, 1048.6, 9.3], [955.5, 1051.9, 7.4], [917.5, 1061, 5.2],
+    [946, 1065, 9.2], [950.2, 1077.4, 9.5], [932.1, 1075.3, 8.8],
+    [915.4, 1065.2, 4.5], [940, 1076.6, 11.9], [947.9, 1071, 8.4],
+  ]) {
+    if (!roadLookup.blocked(x, z, null, 1)) plants.trees.push([x, z, h, Math.floor(rand() * 4)])
+  }
+  // In winter the open woodland above the sheds shows through to
+  // Zavodskaya. Keep the roadside trunks back from the upper landing.
+  for (const [cx, cz, radius, count] of [
+    [927, 990, 6, 6], [943, 986, 10, 9], [953, 1004, 7, 9],
+    [958, 1020, 6, 8], [957, 1036, 5, 7], [947, 1048, 3, 3],
+    [960, 1056, 6, 4], [965, 1067, 6, 4],
+  ]) {
+    for (let i = 0; i < count; i++) {
+      const a = i * 2.4 + cx
+      const r = radius * Math.sqrt((i + 0.5) / count)
+      const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r
+      if (roadLookup.blocked(x, z, null, 1.5)) continue
+      plants.trees.push([x, z, 6.3 + rand() * 8.2, i % 4])
+      for (let j = 0; j < 4; j++) {
+        const u = x + rand() * 2.5 - 1.25, v = z + rand() * 2.5 - 1.25
+        plants.shrubs.push(u, H(u, v) - 0.1, v, 0.75 + rand() * 1.4, 4 + j, rand(), rand(), rand())
+      }
+    }
+  }
+  plants.trees.push([928.4, 1078, 4.75, -2])
+  // The grass is worn to the soil along the shortcut. A rough verge
+  // softens the straight edge where the concrete comes out of the hill.
+  for (let i = 0; i < 3400; i++) {
+    const x = 909 + rand() * 64, z = 1030 + rand() * 25
+    if (roadLookup.blocked(x, z, null, 0.16)) continue
+    const height = 0.16 + rand() * 0.28
+    const y = H(x, z)
+    plants.grass.push(x, y - 0.025, z, height)
+    if (i % 3 === 0) plants.meadow.push(x, y - 0.032, z, height + 0.09)
+    if (i % 31 === 0) plants.flowers.push(x, y, z, height)
   }
   // Self-seeded weeds along the base of each fence and under the eaves.
   // Keep the line of sight to the gate and leave its full width free.
@@ -419,10 +491,6 @@ function grow({ H, plants, roadLookup, strip, gravel }) {
       [120, -89],
       [120, -81],
     ],
-    [
-      [166, -90],
-      [166, -84],
-    ],
   ])
     strip(
       gravel,
@@ -434,7 +502,61 @@ function grow({ H, plants, roadLookup, strip, gravel }) {
     )
 }
 
+function playground({ H, frame, rod, solid, strip, gravel }) {
+  const mount = ({ xz, angle }) => {
+    const y = H(...xz)
+    const { local: p, box } = frame(xz[0], y, xz[1], angle)
+    function ground(x, z) {
+      const a = p(x, 0, z)
+      a.y = H(a.x, a.z) - 0.08
+      return a
+    }
+    return { p, box, ground }
+  }
+  const red = 0x994e37, ochre = 0xd2a03f, steel = 0x645f54
+  // Small steel slide with a ladder and a lip that levels out at the foot.
+  const { p, box, ground } = mount(playYard[0])
+  box(-1.08, 1.28, 0, 0.65, 0.075, 0.84, ochre)
+  for (let i = 0; i < 6; i++) box(-1.77 + i * 0.061, 0.17 + i * 0.182, 0, 0.15, 0.044, 0.73, 0x706a59)
+  for (const k of [-0.37, 0.37]) {
+    rod(ground(-1.85, k), p(-1.23, 1.86, k), 0.039, red)
+    rod(ground(-0.79, k), p(-0.79, 1.86, k), 0.039, red)
+    rod(p(-1.23, 1.86, k), p(-0.79, 1.86, k), 0.037, ochre)
+    rod(ground(1.27, k), p(1.27, 0.3, k), 0.035, red)
+  }
+  const profile = [[-0.76, 1.32], [-0.54, 1.26], [1.19, 0.34], [1.52, 0.24], [1.88, 0.22]]
+  for (let i = 1; i < profile.length; i++) {
+    const [a, h] = profile[i - 1], [b, y] = profile[i]
+    solid.face([p(a,h,-0.37), p(a,h,0.37), p(b,y,0.37), p(b,y,-0.37)], 0xb3b2a9)
+    for (const k of [-0.37, 0.37]) rod(p(a, h + 0.035, k), p(b, y + 0.035, k), 0.056, red)
+  }
+
+  const swing = mount(playYard[1])
+  for (const x of [-1.32, 1.32])
+    for (const z of [-0.69, 0.69]) rod(swing.ground(x, z), swing.p(x, 2.23, 0), 0.047, steel)
+  swing.box(0, 2.23, 0, 2.84, 0.11, 0.11, red)
+  for (const seat of [-0.61, 0.61]) {
+    for (const k of [-0.24, 0.24])
+      rod(swing.p(seat + k, 0.49, 0), swing.p(seat + k, 2.22, 0), 0.016, 0x423e39)
+    swing.box(seat, 0.47, 0, 0.56, 0.075, 0.31, ochre)
+    const line = [-1, 1].map((z) => {
+      const q = swing.p(seat, 0, z)
+      return [q.x, q.z]
+    })
+    strip(gravel, line, 0.73, 0.027, 0x91775e, 2)
+  }
+
+  const hoop = mount(playYard[2])
+  hoop.box(0, 1.57, 0, 0.12, 3.21, 0.12, steel)
+  hoop.box(0, 2.92, 0.1, 1.28, 0.8, 0.094, 0x484443)
+  for (const x of [-0.29, 0.29]) hoop.box(x, 2.88, 0.16, 0.034, 0.43, 0.022, 0xd9ccae)
+  for (const h of [2.67, 3.09]) hoop.box(0, h, 0.16, 0.61, 0.033, 0.022, 0xd9ccae)
+  const rim = (t) => hoop.p(0.216 * Math.sin(t), 2.68, 0.38 + 0.216 * Math.cos(t))
+  for (let i = 0; i < 14; i++) rod(rim(i * Math.PI / 7), rim((i + 1) * Math.PI / 7), 0.018, red)
+}
+
 export function stationPlots(context) {
+  playground(context)
   buildings(context)
   wires(context)
   grow(context)

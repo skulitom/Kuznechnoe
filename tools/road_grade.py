@@ -69,7 +69,13 @@ def fit_roads(level, features, mask, cell):
     # outside rows of the band taper into the unmodified hillside.
     lock = [Polygon(ring, holes) for _, ring, holes in features["lakes"]]
     lock.extend(LineString(p).buffer(3.4) for p, platform, main, _ in features["rails"] if not platform)
-    lock.extend(LineString(p).buffer(4.0) for p, *_, stair in features["roads"] if stair)
+    # The 20 steps by the Zavodskaya bend cross the road mask on a
+    # diagonal. Locking the whole flight to the smoothed DSM pushes its
+    # crest into the carriageway and buries half of the descent.
+    station_steps = next((line for line, *_, stair in features["roads"]
+                          if stair and tuple(line[0]) == (972.4, 1032.0)), None)
+    lock.extend(LineString(p).buffer(4.0) for p, *_, stair in features["roads"]
+                if stair and p is not station_steps)
     weight = 0.195 + 0.18 * np.clip((gap[active] - 8) / 8, 0, 1)
     weight[gap[active] > 18] = 10.0
     residential = {int(k) for k in features["architecture"]}
@@ -169,6 +175,8 @@ def fit_roads(level, features, mask, cell):
     w[elbow] *= 1.7
     aisle = (np.abs(pos[:, 0] - 1093) < 17) & (np.abs(pos[:, 1] + 132) < 8)
     w[aisle] *= 1.28
+    # The inside shoulder at Zavodskaya shares a grid cell with the stairs.
+    w[(np.abs(pos[:, 0] - 976) < 9) & (np.abs(pos[:, 1] - 1030) < 9)] *= 3.2
     cross = diags(w)
     stiffness = csr_matrix(penalty.shape)
     for side in (-1, 1):
@@ -264,6 +272,21 @@ def fit_roads(level, features, mask, cell):
                                      -121.26 + u*np.sin(a) + depth*np.cos(a)]))
         coeff += strength * (at.T @ at)
         rhs += strength * (at.T @ (y - at @ current))
+    if station_steps:
+        # The road is at 25.0–25.5 m in the open 2 m returns. Estimate
+        # roughly 13 cm risers, matching the lower path at its first turn.
+        # Leave room for the concrete slabs above the triangular mesh.
+        # The shallow upper landing shares its east edge with the road.
+        # The lower landing meets the existing fall towards No. 5.
+        for x, z, h in [(969.9, 1040., 22.38), (966., 1042.5, 22.06),
+                        (976., 1030.2, 25.18), (972., 1036., 24.47),
+                        (972., 1032., 25.04), (968., 1032., 23.35),
+                        (968., 1036., 22.13), (968., 1040., 22.30),
+                        (972., 1040., 22.55), (964., 1044., 21.93)]:
+            at = sample(np.array([[x, z]]))
+            coeff += 180 * (at.T @ at)
+            rhs += 180 * (at.T @ (h - at @ current))
+
     shift = spsolve(coeff.tocsc(), rhs)
     for _ in range(2):
         delta = rise @ (current + shift)

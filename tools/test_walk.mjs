@@ -1275,7 +1275,7 @@ test('the skew siding beyond the junction also carries the road over the rails',
   assert.equal(crossingFloor(545, 849, 0), 0)
 })
 
-import { gardenDrive, gardenPoint as stationPlot, gardenRoofs, gardenFences as stationFences } from '../src/stationGardens.js'
+import { gardenDrive, gardenPoint as stationPlot, gardenRoofs, gardenFences as stationFences, playYard, poleBases } from '../src/stationGardens.js'
 
 test('walk from the station up the paved garden lane and through to Novostroyek', () => {
   const [drive, width, dirt] = town.roads.find(([line]) => gardenDrive(line))
@@ -1305,13 +1305,45 @@ test('walk from the station up the paved garden lane and through to Novostroyek'
 test('station garden gates are open and sheds, tunnels and wire fences are solid', () => {
   const player = walker(town, {}, true, H)
   const streets = roadIndex(town.roads)
-  for (const { xz, ring } of [...gardenRoofs, ...stationFences]) {
+  for (const { xz, ring } of [...gardenRoofs, ...stationFences, ...playYard, ...poleBases]) {
     assert.ok(player.start(...xz, 0).error)
     for (const [x, z] of ring) assert.ok(!streets.blocked(x, z, null, 0.25))
   }
   for (const [u, w] of [[-30, -21], [-51, -74], [-18, -73], [-2, -65], [14, -76],
     [-8, -111], [12, -108], [101, -89], [120, -89], [166, -90]]) {
     for (let j = -2; j <= 2; j += 0.25) assert.ok(!player.start(...stationPlot(u, w + j), 0).error)
+  }
+})
+
+test('the shortcut from Zavodskaya to No. 5 stays open past the play yard and garden gates', () => {
+  const player = walker(town, {}, true, H)
+  const bend = audit(town, H).issues.find(([id]) => id === 29)
+  assert.ok(bend[4] <= 0.17, bend)
+  assert.deepEqual(town.roads[332][0].at(-1), town.roads[330][0][0])
+  assert.deepEqual(town.roads[333][0][0], town.roads[330][0].at(-1))
+  for (const idx of [332, 330, 333]) {
+    const [line] = town.roads[idx]
+    for (let j = 1; j < line.length; j++) {
+      const [x, z] = line[j - 1], [a, b] = line[j]
+      const n = Math.ceil(Math.hypot(x - a, z - b) * 4)
+      for (let k = 0; k <= n; k++) {
+        const u = x + (a - x) * k / n, v = z + (b - z) * k / n
+        assert.ok(!player.start(u, v, 0).error, [idx, u, v])
+      }
+    }
+  }
+  const { lots, floor } = garagePlan(town, H)
+  const yards = lots.filter((lot) => lot.yard)
+  assert.equal(yards.length, 2)
+  for (const { at, doors, id } of yards) {
+    assert.equal(doors.length, id === 1302596904 ? 4 : 5)
+    for (const { u, y, length } of doors) {
+      assert.ok(player.start(...at(u, -0.5), 0).error)
+      assert.ok(!player.start(...at(u, 0.6), 0).error)
+      const start = at(u, 0), end = at(u, length)
+      assert.ok(Math.abs(floor(...start, H(...start)) - y) < 0.001)
+      assert.ok(Math.abs(floor(...end, H(...end)) - H(...end)) < 0.001)
+    }
   }
 })
 
@@ -2116,7 +2148,7 @@ test('Priozerskoye courtyards preserve local gradients at the six wall viewpoint
   assert.ok(join > 0)
   assert.deepEqual(road[0].slice(1), town.route.slice(join, join + road[0].length - 1))
 })
-test('the three western and four generic eastern stairs follow their treads without a drop', () => {
+test('the hillside stairs follow their treads without a drop, including the station bend', () => {
   const caps = []
   function frame(x, y, z, angle) {
     function local(u, v, w) {
@@ -2145,13 +2177,30 @@ test('the three western and four generic eastern stairs follow their treads with
       assert.ok(Math.abs(height - prev) < 0.291, [x, z, j, height - prev])
       prev = height
     }
+    if (x === 972 && z === 1031.6) {
+      const flight = caps.slice(-20)
+      for (const [i, tread] of flight.entries()) {
+        if (i) {
+          const riser = flight[i - 1].y - tread.y
+          assert.ok(riser > 0.12 && riser < 0.15, riser)
+        }
+        for (const across of [-0.69, 0, 0.69]) {
+          for (const d of [-0.11, 0.11]) {
+            const u = tread.x + (across - d) / Math.SQRT2
+            const v = tread.z + (across + d) / Math.SQRT2
+            assert.ok(H(u, v) < tread.y, [i, across, d])
+            assert.equal(steps.height(u, v, H(u, v)), tread.y)
+          }
+        }
+      }
+    }
     flights.push(info[0])
   }
   assert.deepEqual(
     flights.sort((a, b) => a - b),
-    [0, 0, 3, 4, 8, 8, 11],
+    [0, 0, 3, 4, 8, 8, 11, 20],
   )
-  assert.equal(caps.length, 40)
+  assert.equal(caps.length, 60)
   for (const { x, y, z } of caps)
     assert.ok(Math.abs(steps.height(x, z, H(x, z)) - y) < 0.016, [x, z, y, H(x, z)])
 })
@@ -2579,7 +2628,7 @@ import { garagePlan } from '../src/garages.js'
 test('all garage doors face accessible ramps that end before the highway', () => {
   const player = walker(town, {}, true)
   const { lots, floor } = garagePlan(town, H)
-  assert.equal(lots.length, 9)
+  assert.equal(lots.filter((lot) => !lot.yard).length, 9)
   const path = town.route,
     width = 6.05
   const edge = (x, z) =>
@@ -2592,7 +2641,7 @@ test('all garage doors face accessible ramps that end before the highway', () =>
         return Math.hypot(x - u - t * dx, z - v - t * dz) - width / 2
       }),
     )
-  for (const { at, doors, id, reach } of lots)
+  for (const { at, doors, id, reach } of lots.filter((lot) => !lot.yard))
     for (const { u, y, length } of doors) {
       assert.ok(reach > 1 && reach < 7, 'Unexpected apron at ' + id)
       assert.ok(Math.abs(edge(...at(u, reach))) < 0.43, 'Apron disconnected from the route at ' + id)
