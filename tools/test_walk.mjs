@@ -899,10 +899,47 @@ import { photoPlane } from '../src/projection.js'
 import { approaches } from '../src/okunovka.js'
 import { pondGardens, gardenPoint, gardenObstacles } from '../src/pondGardens.js'
 import {
-  club, clubPoint, walkingLevel, stairPlanters, pots, hallBirches, hallSign, gradeSquare,
+  club, clubPoint, walkingLevel, stairPlanters, pots, hallBirches, hallSign, cornerSign, speedSign, gradeSquare,
   bustCentre, bollards, squareTrees, shelter, shelterFloor, opening, island as gardenIsland, islandEdge,
 } from '../src/plazas.js'
 import { bustGeometry } from '../src/graniteBust.js'
+import { roadSigns, zebras } from '../src/roadSigns.js'
+
+test('crossings face both approaches, with printed faces clear of the posts and no mirrored speed limit', () => {
+  const panels = [], posts = []
+  const up = new THREE.Vector3(0, 1, 0)
+  const frame = (x, y, z, angle) => ({
+    local: (u, v, w) => new THREE.Vector3(u, v, w).applyAxisAngle(up, -angle).add(new THREE.Vector3(x, y, z)),
+  })
+  class Prints {
+    face(points, colour, uv, indices) {
+      assert.equal(uv.length, points.length * 2)
+      assert.ok(uv.every((n) => n > 0 && n < 1))
+      const centre = points[0]
+      const axis = centre.clone().sub(posts.at(-1)).setY(0)
+      assert.ok(axis.length() > 0.075, 'pole clips through the print')
+      for (let i = 0; i < indices.length; i += 3) {
+        const [a, b, c] = indices.slice(i, i + 3).map((j) => points[j])
+        const normal = THREE.Triangle.getNormal(a, b, c, new THREE.Vector3())
+        assert.ok(normal.dot(axis) > 0.075, 'every triangle faces out from the post')
+      }
+      panels.push(centre)
+    }
+    finish(scene, map, options) { assert.equal(options.side, THREE.FrontSide) }
+  }
+  roadSigns({
+    H, frame, Batch: Prints, surface() {}, solid: { face() {} },
+    rod(a, b) {
+      if (b.y - a.y < 1) return
+      assert.ok(a.y < H(a.x, a.z))
+      posts.push(a)
+    },
+  })
+  const near = ([x, z], r) => panels.filter((p) => Math.hypot(p.x - x, p.z - z) < r)
+  for (const point of zebras) assert.equal(near(point, 5).length, 4)
+  assert.equal(near(clubPoint(...cornerSign), 0.2).length, 2)
+  assert.equal(near(clubPoint(...speedSign), 0.2).length, 1)
+})
 
 test('photographic wall coordinates return to their calibrated corners', () => {
   const corners = [

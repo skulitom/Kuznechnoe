@@ -107,7 +107,7 @@ export const yardPoles = [
   [1723.8, -100.7],
   [1732.6, -115.2],
 ]
-export function eastApron({ H, frame, strip, gravel, rod, cable, solid, plants, roadLookup }) {
+export function eastApron({ H, frame, strip, gravel, rod, cable, plants, roadLookup }) {
   // The tyre tracks divide within one gravel surface. Fit its flared
   // perimeter to the terrain triangles rather than covering the tarmac.
   const verge = new Color(0x9f8e78)
@@ -182,11 +182,7 @@ export function eastApron({ H, frame, strip, gravel, rod, cable, solid, plants, 
     0x9f9079,
     4.8,
   )
-  // Back of the yield sign on the left verge and the power line.
-  const [sx, sz] = yieldPost
-  const { local: p } = frame(sx, H(sx, sz), sz, -0.5)
-  rod(p(0, -0.06, 0), p(0, 2.44, 0), 0.034, 0x787874)
-  solid.face([p(-0.455, 2.54, 0), p(0.455, 2.54, 0), p(0, 1.75, 0)], 0x8c8b82, null, [0, 1, 2])
+  // Power line on the verge.
   let start
   for (const [x, z] of yardPoles) {
     const { local } = frame(x, H(x, z), z, -0.46)

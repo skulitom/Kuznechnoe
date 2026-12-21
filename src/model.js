@@ -63,6 +63,7 @@ import { paving, roadSections, crossSection, pavementLevels } from './paving.js'
 import { courtRoad, gagarinaCourt } from './gagarinaCourt.js'
 import { houseOfCulture, stationBuilding } from './landmarks.js'
 import { streetDetails } from './streets.js'
+import { roadSigns } from './roadSigns.js'
 import { residences } from './residences.js'
 import { rand } from './landscape.js'
 
@@ -1157,7 +1158,6 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     data,
     plants,
     cable,
-    solid,
     roadLookup,
   })
   townEntrance({ frame, H, rod, solid, tops, scene, Batch, surface, plants, asphalt, apron, strip })
@@ -1725,6 +1725,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       )
   }
   const markings = new Batch()
+  roadSigns({ scene, H, frame, rod, surface, solid, Batch })
   streetDetails({
     scene,
     H,

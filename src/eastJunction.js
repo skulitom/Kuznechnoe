@@ -17,12 +17,11 @@ export function eastJunction({
   data,
   plants,
   cable,
-  solid,
   roadLookup,
 }) {
   const doors = [0x885e53, 0x984039, 0x635554, 0x3b807c, 0x686461, 0x855050, 0x644e47]
   const { stone, cover } = garageBatches
-  eastApron({ H, frame, strip, gravel, rod, cable, solid, plants, roadLookup })
+  eastApron({ H, frame, strip, gravel, rod, cable, plants, roadLookup })
   for (const [id, ring] of data.buildings) {
     if (!garageRow(id)) continue
     if (eastStore(id)) {
@@ -130,24 +129,6 @@ export function eastJunction({
       box(0, 0.097, 0, len / n - 0.005, 0.194, 0.174, tint)
     }
   }
-  const roadSign = (x, z, a, priority) => {
-    const { local: p, box } = frame(x, H(x, z), z, a)
-    rod(p(0, -0.145, 0), p(0, 2.93, 0), 0.037, 0x736f69)
-    const diamond = (r, t, col) =>
-      solid.face([p(-r, 2.95, t), p(0, 2.95 + r, t), p(r, 2.95, t), p(0, 2.95 - r, t)], col)
-    diamond(0.545, 0.045, 0x858687)
-    diamond(0.54, 0.07, 0xf7f7ee)
-    diamond(0.502, 0.077, 0x363937)
-    diamond(0.486, 0.082, 0xf7f7ee)
-    diamond(0.395, 0.087, 0xe9b222)
-    if (priority) {
-      box(0, 2.035, 0.073, 0.736, 0.594, 0.042, 0xe1e1d9)
-      box(0, 2.037, 0.106, 0.56, 0.051, 0.013, 0x494a49)
-      box(-0.109, 1.925, 0.115, 0.094, 0.243, 0.028, 0x36383a)
-    }
-  }
-  roadSign(1465.86, -77.38, 2.63, true)
-  roadSign(1476.92, -59.86, 1.1, false)
   let last
   for (const [x, z] of [
     [1439.56, -33.96],
