@@ -161,5 +161,5 @@ export function wallPaint(surface) {
       }
     }
     c.putImageData(image, 0, 0)
-  })
+  }, { willReadFrequently: true })
 }

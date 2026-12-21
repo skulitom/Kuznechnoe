@@ -75,6 +75,10 @@ export function yardRoofs() {
   function finish(scene, assets, season) {
     const geometry = fibreCementSheet()
     const surface = new T.Uint16BufferAttribute(geometry.index.array.subarray(0, geometry.userData.surfaceCount), 1)
+    // At range the ridges are smaller than a pixel. Keep the sheet's
+    // endpoints, UVs, staining and winter coating on the same roof plane.
+    const last = geometry.userData.surfaceCount / 3
+    const flat = new T.Uint16BufferAttribute([0, 1, last, last, 1, last + 1], 1)
     const material = new T.MeshLambertMaterial({ map: assets.concrete_wall_004, side: T.DoubleSide })
     material.onBeforeCompile = (shader) => {
       shader.uniforms.season = season
@@ -122,7 +126,7 @@ export function yardRoofs() {
         mesh.setMatrixAt(i, matrix)
         mesh.setColorAt(i, color)
       }
-      edgeDetail(mesh, surface, 36)
+      edgeDetail(mesh, surface, 36, flat, 105)
       mesh.castShadow = true
       mesh.receiveShadow = true
       scene.add(mesh)

@@ -49,6 +49,9 @@ export async function createWorld(canvas, townData, progress) {
   const small = software || matchMedia('(pointer:coarse)').matches
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(48, 1, 0.5, 6300)
+  // The world frame never moves. Let each animated child update its own
+  // transform without forcing every fixed mesh to multiply by identity.
+  scene.matrixAutoUpdate = false
   const geography = Promise.all([townData, binary('height'), binary('trees'), binary('stonemason')])
   // Start downloads in dependency order. Building projections and canvas
   // paint need source pixels. Ground and product maps only need handles
@@ -309,6 +312,7 @@ export async function createWorld(canvas, townData, progress) {
     }
     weatherFX(state, time, indoors)
     railway.update(camera.position)
+    rockFloor.showRubble(camera.position)
     updateTrain(camera.position, state)
     updateMarket(camera.position, state, reduced ? null : time)
     updateSunShop(camera.position, state)

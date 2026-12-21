@@ -609,6 +609,7 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       g.setIndex(near)
       g.computeBoundingSphere()
       const m = new T.Mesh(g, mat)
+      m.matrixAutoUpdate = false
       firstTile ??= m
       m.receiveShadow = true
       m.onBeforeRender = (_, scene, camera) => {

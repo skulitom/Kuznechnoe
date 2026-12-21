@@ -24,13 +24,67 @@ export function* propCells(parts, span = 320) {
 // Keep the original surfaces and UVs. Tiny cut edges and end caps no
 // longer need triangles in the distance. Use the nearest point of the
 // whole group, including for the reflected camera and binoculars.
-export function edgeDetail(mesh, surface, distance) {
+export function edgeDetail(mesh, surface, distance, distant = surface, far = Infinity) {
   const geo = mesh.geometry, full = geo.index
-  mesh.onBeforeRender = (_, scene, camera) => {
-    const near = mesh.boundingSphere.distanceToPoint(camera.position)
-    geo.setIndex(near > distance * camera.projectionMatrix.elements[5] ? surface : full)
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    const near = mesh.boundingSphere.distanceToPoint(camera.position) / camera.projectionMatrix.elements[5]
+    const scale = Math.max(1, (renderer?.domElement.height ?? 0) / 1080)
+    geo.setIndex(near > far * scale ? distant : near > distance ? surface : full)
   }
   mesh.onBeforeShadow = () => geo.setIndex(full)
+}
+
+// Static, opaque boxes and six-sided rods. Pack larger fittings first so
+// distant cells can submit just a prefix, without rebuilding GPU buffers.
+// Use the largest face, with a lower bound for very long thin railings.
+export function propMesh(geo, material, parts) {
+  const rod = geo.type === 'CylinderGeometry'
+  const bands = new Map()
+  let radius = 0
+  for (const part of parts) {
+    const e = part[0].elements
+    const x = e[0] ** 2 + e[1] ** 2 + e[2] ** 2
+    const y = e[4] ** 2 + e[5] ** 2 + e[6] ** 2
+    const z = e[8] ** 2 + e[9] ** 2 + e[10] ** 2
+    if (rod) radius = Math.max(radius, x)
+    const area = rod ? 2 * Math.sqrt(x * Math.max(4 * x, y)) : Math.sqrt(Math.max(x * y, x * z, y * z))
+    const size = Math.sqrt(Math.max(area, Math.max(x, y, z) / 256))
+    // Round up in quarter octaves. Always keep structural pieces.
+    const band = size > 4 ? Infinity : 2 ** (Math.ceil(Math.log2(Math.max(.0625, size)) * 4) / 4)
+    if (!bands.has(band)) bands.set(band, [])
+    bands.get(band).push(part)
+  }
+  const mesh = new T.InstancedMesh(geo, material, parts.length)
+  mesh.matrixAutoUpdate = false
+  const tint = new T.Color(), sizes = [...bands.keys()].sort((a, b) => b - a)
+  const counts = []
+  let total = 0
+  for (const size of sizes) {
+    for (const [transform, color] of bands.get(size)) {
+      mesh.setMatrixAt(total, transform)
+      mesh.setColorAt(total++, tint.set(color))
+    }
+    counts.push(total)
+  }
+  mesh.computeBoundingSphere()
+  // Cylinder groups start with the side wall. The caps are only needed
+  // close up. Re-select both count and index for every camera and shadow.
+  const full = geo.index
+  const sides = rod && new T.Uint16BufferAttribute(full.array.subarray(0, geo.groups[0].count), 1)
+  const endRange = Math.max(95, Math.sqrt(radius) * 1200)
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    const depth = mesh.boundingSphere.distanceToPoint(camera.position) / camera.projectionMatrix.elements[5]
+    if (rod) geo.setIndex(depth > endRange ? sides : full)
+    const limit = depth < 95 ? 0 : depth / Math.max(850, renderer.domElement.height)
+    let i = 0
+    while (i < sizes.length && sizes[i] >= limit) i++
+    mesh.count = i ? counts[i - 1] : 0
+  }
+  mesh.onBeforeShadow = () => {
+    mesh.count = total
+    if (rod) geo.setIndex(full)
+  }
+  return mesh
 }
 
 // Billboards are positioned in the vertex shader. Three's default bound would
@@ -65,7 +119,9 @@ export function billboardTiles(source, material, span) {
     const bounds = new T.Box3().setFromBufferAttribute(geo.attributes.base)
     geo.boundingSphere = bounds.getBoundingSphere(new T.Sphere())
     geo.boundingSphere.radius += 2 * height
-    meshes.push(new T.Mesh(geo, material))
+    const mesh = new T.Mesh(geo, material)
+    mesh.matrixAutoUpdate = false
+    meshes.push(mesh)
   }
   return meshes
 }

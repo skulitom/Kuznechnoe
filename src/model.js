@@ -31,7 +31,7 @@ import { churchFloor } from './churchPlan.js'
 import { highTrack } from './eastRidge.js'
 import * as T from 'three'
 import { indexedNormals } from './meshNormals.js'
-import { propCells, edgeDetail } from './spatialBatches.js'
+import { propCells, propMesh } from './spatialBatches.js'
 import { laneWorks, onLane } from './lane.js'
 import { hillFixtures } from './lookout.js'
 import { shopId, courtFloor, shopLocal } from './shopPlan.js'
@@ -83,11 +83,11 @@ const V = (x, y, z) => new T.Vector3(x, y, z)
 const pick = (a) => a[Math.floor(rand() * a.length)]
 export const dist = (a, b) => hypot(a[0] - b[0], a[1] - b[1])
 export const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-function surface(width, height, draw) {
+function surface(width, height, draw, options) {
   const cv = document.createElement('canvas')
   cv.width = width
   cv.height = height
-  draw(cv.getContext('2d'), width, height)
+  draw(cv.getContext('2d', options), width, height)
   const map = new T.CanvasTexture(cv)
   map.anisotropy = 8
   map.wrapS = map.wrapT = T.RepeatWrapping
@@ -236,23 +236,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   function instances(geo, collection, cast = true) {
     const material = new T.MeshLambertMaterial()
     material.userData.streetObjects = true
-    const tint = new T.Color()
-    // The first geometry group contains just the side wall of the cylinder.
-    const sides = geo.type === 'CylinderGeometry' && new T.Uint16BufferAttribute(
-      geo.index.array.subarray(0, geo.groups[0].count), 1,
-    )
     for (const list of propCells(collection)) {
-      let radius = 0
-      const mesh = new T.InstancedMesh(geo, material, list.length)
-      for (let i = 0; i < list.length; i++) {
-        mesh.setMatrixAt(i, list[i][0])
-        mesh.setColorAt(i, tint.set(list[i][1]))
-        if (sides) {
-          const e = list[i][0].elements
-          radius = Math.max(radius, e[0] ** 2 + e[1] ** 2 + e[2] ** 2)
-        }
-      }
-      if (sides) edgeDetail(mesh, sides, Math.max(95, Math.sqrt(radius) * 1200))
+      const mesh = propMesh(geo, material, list)
       mesh.castShadow = cast
       mesh.receiveShadow = true
       scene.add(mesh)

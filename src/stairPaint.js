@@ -298,5 +298,5 @@ export function stairPaint(surface) {
       data[j + 2] += n
     }
     g.putImageData(grain, 0, 0)
-  })
+  }, { willReadFrequently: true })
 }

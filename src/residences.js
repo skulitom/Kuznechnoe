@@ -6,6 +6,7 @@ import { yardOpening, gableOpening } from './stairPlan.js'
 import { brickWing } from './novostroyekWing.js'
 import { schoolRow, schoolRoof } from './schoolHomes.js'
 import { schoolVents, schoolWing } from './stadium.js'
+import { propMesh } from './spatialBatches.js'
 import { upperHouses } from './upperHouses.js'
 import * as T from 'three'
 import { cornerHome } from './cornerHomes.js'
@@ -46,12 +47,7 @@ function hardware(scene) {
   }
   function finish() {
     for (const parts of cells.values()) {
-      const mesh = new T.InstancedMesh(unit, material, parts.length)
-      parts.forEach(([mat, color], i) => {
-        mesh.setMatrixAt(i, mat)
-        mesh.setColorAt(i, new T.Color(color))
-      })
-      mesh.computeBoundingSphere()
+      const mesh = propMesh(unit, material, parts)
       mesh.receiveShadow = mesh.castShadow = true
       scene.add(mesh)
     }

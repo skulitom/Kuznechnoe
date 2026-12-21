@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { edgeDetail } from './spatialBatches.js'
 
 // Shared between cut faces, loose blocks and the natural ground. Project
 // in metres so the grain continues around a corner without a UV seam.
@@ -259,22 +260,34 @@ export function graniteField(scene, data, H, season, assets, roads, stones) {
     slab.setPosition(x, H(x, z) - 0.18 * rise, z)
     add(slab)
   }
+  // Each of the eight edges above has two lower triangles, two upper
+  // triangles and a cap. Join the foot directly to the cap at long range.
+  // Only change the draw index. Walking still samples the original faces.
+  const outline = []
+  for (let i = 0; i < 8 * 15; i += 15)
+    outline.push(i, i + 7, i + 2, i + 2, i + 10, i + 11, i + 12, i + 13, i + 14)
+  const distant = new T.Uint16BufferAttribute(outline, 1)
+  const loose = []
   for (const list of [...groups.values(), ...rubble.values()]) {
     const mesh = new T.InstancedMesh(shapes[list[0].shape], mat, list.length)
+    mesh.matrixAutoUpdate = false
     list.forEach(({ matrix, cut, tone }, i) => {
       mesh.setMatrixAt(i, matrix)
       mesh.setColorAt(i, new T.Color(cut, tone, 1))
     })
     const small = list[0].matrix.elements
+    mesh.computeBoundingSphere()
     if (Math.hypot(small[0], small[2]) < 0.59) {
-      mesh.computeBoundingSphere()
+      loose.push(mesh)
       mesh.onBeforeRender = (_, scene, camera) => {
-        mesh.count =
-          camera.position.distanceTo(mesh.boundingSphere.center) < mesh.boundingSphere.radius + 193
-            ? list.length
-            : 0
+        // Loose chips share the same geometry as the larger blocks.
+        mesh.geometry.setIndex(null)
+        mesh.count = mesh.boundingSphere.distanceToPoint(camera.position) < 193 ? mesh.instanceMatrix.count : 0
       }
-    } else mesh.castShadow = true
+    } else {
+      mesh.castShadow = true
+      edgeDetail(mesh, distant, 680)
+    }
     mesh.receiveShadow = true
     scene.add(mesh)
   }
@@ -307,5 +320,13 @@ export function graniteField(scene, data, H, season, assets, roads, stones) {
     return ground
   }
   floor.near = (x, z) => bins.has(key(x, z))
+  // Reject distant debris before Three builds and sorts the render list.
+  // Horizontal distance is shared by the eye and the lake reflection.
+  floor.showRubble = ({ x, z }) => {
+    for (const mesh of loose) {
+      const { center, radius } = mesh.boundingSphere
+      mesh.visible = (center.x - x) ** 2 + (center.z - z) ** 2 < (radius + 193) ** 2
+    }
+  }
   return floor
 }

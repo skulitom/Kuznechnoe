@@ -49,7 +49,7 @@ function redBrick(surface, assets) {
       for (let j = 0; j < 3; j++) im.data[i + j] += v
     }
     g.putImageData(im, 0, 0)
-  })
+  }, { willReadFrequently: true })
 }
 function signArt(surface) {
   return surface(768, 384, (g, W, h) => {

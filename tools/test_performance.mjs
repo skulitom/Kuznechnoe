@@ -4,7 +4,9 @@ import { gunzipSync } from 'node:zlib'
 import * as T from 'three'
 import { packGrid } from './pagesAssets.mjs'
 import { channels, restoreGrid, texturePath } from '../src/sceneAssets.js'
-import { billboardTiles, propCells, edgeDetail } from '../src/spatialBatches.js'
+import { billboardTiles, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
+import { graniteField } from '../src/granite.js'
+import { yardRoofs } from '../src/yardRoofs.js'
 import { indexedNormals } from '../src/meshNormals.js'
 import { sceneOutput } from '../src/sceneOutput.js'
 import { atmosphere, outdoorMaterials } from '../src/atmosphere.js'
@@ -99,6 +101,103 @@ test('prop subdivision preserves every transform and edge detail returns for zoo
   camera.updateProjectionMatrix()
   mesh.onBeforeRender(null, null, camera)
   assert.equal(geo.index, full)
+})
+
+test('a distant prop cell retains spans and colour pairs and restores fittings for zoom, reflections and shadows', () => {
+  const renderer = { domElement: { height: 720 } }
+  const camera = new T.PerspectiveCamera(90)
+  const parts = [
+    [new T.Matrix4().makeScale(.15, .15, .15).setPosition(1, 0, 0), 0xff0000],
+    [new T.Matrix4().makeScale(.01, 24, .01).setPosition(2, 0, 0), 0x00ff00],
+    [new T.Matrix4().makeScale(6, 6, 6).setPosition(3, 0, 0), 0x0000ff],
+  ]
+  const mesh = propMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), parts)
+  const draw = (z, fov) => {
+    camera.position.z = z
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+    mesh.onBeforeRender(renderer, null, camera)
+    return mesh.count
+  }
+  assert.equal(draw(400, 90), 2)
+  assert.equal(draw(400, 20), 3)
+  assert.equal(draw(6000, 90), 1)
+  assert.equal(draw(4, 90), 3)
+  assert.equal(draw(400, 90), 2)
+  renderer.domElement.height = 3600
+  assert.equal(draw(400, 90), 3)
+  renderer.domElement.height = 720
+  assert.equal(draw(6000, 90), 1)
+  mesh.onBeforeShadow()
+  assert.equal(mesh.count, 3)
+  const matrix = new T.Matrix4(), color = new T.Color()
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, matrix)
+    mesh.getColorAt(i, color)
+    assert.equal(color.getHex(), parts[matrix.elements[12] - 1][1])
+  }
+})
+
+test('shared rods restore both caps and small fittings between distant and close batches', () => {
+  const geo = new T.CylinderGeometry(1, 1, 1, 6), full = geo.index
+  const camera = new T.PerspectiveCamera(90), renderer = { domElement: { height: 720 } }
+  const batch = z => propMesh(geo, new T.MeshLambertMaterial(), [
+    [new T.Matrix4().makeScale(.03, 10, .03).setPosition(0, 0, z), 0x555555],
+    [new T.Matrix4().makeScale(.01, .01, .01).setPosition(0, 0, z), 0xffffff],
+  ])
+  const far = batch(-400), near = batch(-10)
+  far.onBeforeRender(renderer, null, camera)
+  assert.equal(far.count, 1)
+  assert.equal(geo.index.count, geo.groups[0].count)
+  near.onBeforeRender(renderer, null, camera)
+  assert.equal(geo.index, full)
+  assert.equal(near.count, 2)
+  far.onBeforeRender(renderer, null, camera)
+  far.onBeforeShadow()
+  assert.equal(far.count, 2)
+  assert.equal(geo.index, full)
+})
+
+test('distant roofs keep all four sheet corners and restore corrugations at higher resolution', () => {
+  const roofs = yardRoofs(), scene = new T.Scene(), camera = new T.PerspectiveCamera(90)
+  roofs.cover(new T.Vector3(), new T.Vector3(3, 0, 0), new T.Vector3(0, -1, 3), 0xffffff)
+  roofs.finish(scene, {}, {})
+  const [mesh] = scene.children, geo = mesh.geometry, full = geo.index
+  mesh.computeBoundingSphere()
+  camera.position.z = 175
+  mesh.onBeforeRender({ domElement: { height: 1080 } }, scene, camera)
+  assert.equal(geo.index.count, 6)
+  const uv = geo.attributes.uv
+  const corners = new Set(Array.from(geo.index.array, i => uv.getX(i) + ',' + uv.getY(i)))
+  assert.deepEqual(corners, new Set(['0,0', '0,1', '1,0', '1,1']))
+  mesh.onBeforeRender({ domElement: { height: 2160 } }, scene, camera)
+  assert.equal(geo.index.count, geo.userData.surfaceCount)
+  mesh.onBeforeShadow()
+  assert.equal(geo.index, full)
+})
+
+test('distant rocks keep a cap and restore full triangles for nearby stones and shadows', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(80)
+  const field = graniteField(scene, { outcrops: [] }, () => 0, {}, {}, { blocked: () => false }, [
+    [new T.Matrix4().makeScale(.35, .35, .35)],
+  ])
+  const chip = scene.children.find(m => !m.castShadow)
+  const slab = scene.children.find(m => m.castShadow && m.geometry === chip.geometry)
+  camera.position.set(5000, 0, 5000)
+  field.showRubble(camera.position)
+  assert.equal(chip.visible, false)
+  slab.onBeforeRender(null, scene, camera)
+  const { index, attributes } = slab.geometry
+  assert.ok(index.count < attributes.position.count)
+  assert.ok(index.array.every(v => v < attributes.position.count))
+  slab.onBeforeShadow()
+  assert.equal(slab.geometry.index, null)
+  slab.onBeforeRender(null, scene, camera)
+  camera.position.copy(chip.boundingSphere.center)
+  field.showRubble(camera.position)
+  chip.onBeforeRender(null, scene, camera)
+  assert.ok(chip.visible && chip.count === 1)
+  assert.equal(chip.geometry.index, null)
 })
 
 test('reflection culling never blocks on the GPU or reuses a hidden view after a large move', () => {
