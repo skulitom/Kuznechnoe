@@ -12,6 +12,7 @@ import {
   Flashlight,
   PawPrint,
   Smartphone,
+  TrainFront,
   Egg,
   Armchair,
   PersonStanding,
@@ -61,6 +62,7 @@ import { eastMap, eastGrade } from './eastRidge.js'
 import { gradeSquare } from './plazas.js'
 import { gradeStadium, onStadium } from './stadiumPlan.js'
 import { aboard } from './stationPlan.js'
+import { nearDiagram, readDiagram } from './railDiagram.js'
 import { inShop, shopCoords, doorAction, slideDoor, useDoor } from './marketPlan.js'
 import { inStairs, stairDoor, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
 import { inTicketOffice, ticketAction, useTicketDoor, swingTicketDoor } from './ticketPlan.js'
@@ -100,7 +102,9 @@ const canvas = el('world'),
   bar = el('bottom'),
   modal = el('dialog')
 const bag = pocket(id => tell(tr('Достижение · ' + badges[id][0], 'Achievement · ' + badges[id][1]), 2500))
-let phone
+let phone, showRailMap
+const readingRailMap = () => modal.open && modal.classList.contains('railMap')
+const canReadMap = () => nearDiagram(s) && !player.onRoof
 const modes = [
   ['aerial', Box, '3D view'],
   ['map', MapIcon, 'Map'],
@@ -678,7 +682,7 @@ function fly(to) {
   dirty = true
 }
 function leave() {
-  if (phone?.isOpen()) modal.close()
+  if (phone?.isOpen() || readingRailMap()) modal.close()
   s.flashlight = false
   s.binoculars = null
   el('app').classList.remove('binoculars')
@@ -978,7 +982,8 @@ function switchMode(mode, capture = true) {
   dock()
 }
 function interact() {
-  if (s.mode !== 'walk' || world.cats.petting) return
+  if (s.mode !== 'walk' || world.cats.petting || modal.open) return
+  if (canReadMap()) return showRailMap()
   if (s.seat) {
     player.toggleSeat()
     dirty = true
@@ -1008,12 +1013,13 @@ function interact() {
 }
 function syncDoor() {
   const button = el('shopDoor')
-  const action = stairDoor.action(s) || ticketAction(s) || sunAction(s) || doorAction(s)
+  const action = canReadMap() ? 'diagram' : stairDoor.action(s) || ticketAction(s) || sunAction(s) || doorAction(s)
   const cat = !action && world?.cats.action(s, player.surface)
   if (cat && !modal.open) bag.meet(cat.name)
   const egg = !action && !cat && player && eggAction(s, player.surface, bag.found)
   const seat = s.seat || (!action && !cat && !egg && player?.seatAction(friends?.other))
   button.hidden = (!action && !cat && !seat && !egg) || !!world?.cats.petting
+  button.classList.toggle('diagram', action === 'diagram')
   button.classList.toggle('pet', !!cat || !!egg)
   button.classList.toggle('bench', !!seat)
   button.classList.toggle('seated', !!s.seat)
@@ -1024,6 +1030,7 @@ function syncDoor() {
       button.querySelector('span').innerHTML = icon(egg ? Egg : cat ? PawPrint : s.seat ? PersonStanding : Armchair, 17) + name
   } else if (action) {
     button.querySelector('span').textContent =
+      action === 'diagram' ? tr('Посмотреть схему', 'Read rail map') :
       action === 'raise' ? tr('Поднять прилавок', 'Lift counter hatch') :
       action === 'lower' ? tr('Опустить прилавок', 'Lower counter hatch') :
       action === 'open' ? tr('Открыть дверь', 'Open door') : tr('Закрыть дверь', 'Close door')
@@ -1180,6 +1187,7 @@ function detail(p) {
     <section><h2>${tr(p.shortRu, p.name)}</h2><small lang="ru">${!english && p.shortRu === p.ru ? (p.id === 'sunshop' ? 'Магазин' : 'Кузнечное') : p.ru}</small><p>${tr(p.aboutRu, p.about)}</p>
     <div class="actions">
     <button id="walkHere" class="accent pill">${icon(Footprints, 16)}${t('Walk here')}</button>
+    ${p.id === 'station' ? `<button class="pill" id="railMapButton">${icon(TrainFront, 16)}${tr('Схема электрички', 'Rail map')}</button>` : ''}
     ${p.otherWalk ? '<button id="otherWalk" class="pill">' + icon(Camera, 16) + tr(p.otherWalk.ru, p.otherWalk.en) + '</button>' : ''}
     ${ref ? `<a class="pill" href="${street(...ref)}" target="_blank" rel="noopener">${t('Street View')} ${icon(ExternalLink, 14)}</a>` : ''}
     ${p.lookout ? '<button class="pill" id="lookout">' + icon(Camera, 16) + tr('Вид из окна', 'Window view') + '</button>' : ''}
@@ -1189,6 +1197,7 @@ function detail(p) {
     </div></section>${btn('close', X, 'Close place', 'round')}`
   el('photo').onclick = () => gallery(p)
   el('walkHere').onclick = () => switchMode('walk')
+  if (p.id === 'station') el('railMapButton').onclick = showRailMap
   if (p.otherWalk) el('otherWalk').onclick = () => {
     leave()
     startWalk({ id: p.id, pose: p.pose, ...p.otherWalk })
@@ -1397,18 +1406,43 @@ function navigate() {
     fingers.clear()
     dirty = true
   }
-  phone = makePhone({
-    modal, bag, s, icon, useLens,
-    dialog(html, kind) {
-      release()
-      el('menu').hidden = true
-      el('season').setAttribute('aria-expanded', 'false')
-      dialog(html, kind)
-    },
-  })
+  function showPanel(html, kind) {
+    release()
+    el('menu').hidden = true
+    el('season').setAttribute('aria-expanded', 'false')
+    dialog(html, kind)
+  }
+  phone = makePhone({ modal, bag, s, icon, useLens, dialog: showPanel })
+  let resumeMapLook = false
+  showRailMap = () => {
+    resumeMapLook = document.pointerLockElement === canvas
+    if (resumeMapLook) document.exitPointerLock()
+    const title = tr('Схема электрички', 'Commuter rail map')
+    showPanel(`<div class="railHeading">${icon(TrainFront, 21)}${title}
+      <button id="railZoom" class="round"></button></div>
+      <div class="railPaper" tabindex="0"><canvas role="img"></canvas></div>`, 'railMap')
+    modal.setAttribute('aria-label', title)
+    const paper = modal.querySelector('.railPaper'), zoom = el('railZoom')
+    readDiagram(paper.firstChild, english)
+    function size(large, x = 0, y = 0) {
+      paper.classList.toggle('enlarged', large)
+      paper.scrollTo(x * paper.scrollWidth - paper.clientWidth / 2, y * paper.scrollHeight - paper.clientHeight / 2)
+      zoom.innerHTML = icon(large ? Minus : Plus)
+      zoom.title = large ? tr('Уменьшить', 'Zoom out') : tr('Увеличить', 'Zoom in')
+      zoom.setAttribute('aria-label', zoom.title)
+      zoom.onclick = () => size(!large)
+    }
+    paper.firstChild.onclick = (e) => {
+      size(!paper.classList.contains('enlarged'), e.offsetX / e.target.clientWidth, e.offsetY / e.target.clientHeight)
+    }
+    size(false)
+    paper.focus({ preventScroll: true })
+  }
   modal.addEventListener('close', () => {
     syncWalkKeyboard()
-    if (phone.close() && s.mode === 'walk' && !modal.open) lockMouse()
+    const resume = phone.close() || resumeMapLook
+    resumeMapLook = false
+    if (resume && s.mode === 'walk' && !modal.open) lockMouse()
   })
   document.addEventListener('pointerlockchange', () => {
     syncWalkKeyboard()
@@ -1549,6 +1583,11 @@ function navigate() {
       }
       return
     }
+    if (k === 'e' && !e.ctrlKey && readingRailMap()) {
+      e.preventDefault()
+      if (!e.repeat) modal.close()
+      return
+    }
     if (modal.open) return
     if (k === 'b' && !e.ctrlKey && s.mode === 'walk') {
       if (!e.repeat) useLens()
@@ -1606,7 +1645,7 @@ function navigate() {
       return
     }
     if (k === 'e' && s.mode === 'walk' &&
-        (s.seat || stairDoor.action(s) || ticketAction(s) || sunAction(s) || shopCoords(s.x, s.z) || world.cats.petting ||
+        (s.seat || canReadMap() || stairDoor.action(s) || ticketAction(s) || sunAction(s) || shopCoords(s.x, s.z) || world.cats.petting ||
           world.cats.action(s, player.surface) || eggAction(s, player.surface, bag.found) || player.seatAction(friends.other))) {
       e.preventDefault()
       if (!e.repeat) interact()
@@ -1803,6 +1842,7 @@ async function start() {
       {
         mode: s.mode,
         together: friends.state(),
+        railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
         phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,
           nearbyEgg: eggAction(s, player.surface, bag.found)?.id ?? null },
         season: seasons[s.season][0],
@@ -1826,7 +1866,7 @@ async function start() {
               stairwell: { inside: inStairs(x, z) && !player.onRoof, step: s.stairStep, door: s.stairSwing || 0, action: stairDoor.action(s) || null },
               ticketOffice: { inside: inTicketOffice(x, z), door: s.ticketSwing || 0, action: ticketAction(s) || null },
               seated: !!s.seat,
-              canSit: !world.cats.petting && !!player.seatAction(friends.other),
+              canSit: !world.cats.petting && !canReadMap() && !!player.seatAction(friends.other),
               swimming: s.swimming,
               wading: s.wading,
               onIce: s.onIce,

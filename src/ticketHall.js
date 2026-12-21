@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { depot } from './plazas.js'
+import { hallPoster, paperAspect, railSheet } from './railDiagram.js'
 import { shopkeeper } from './sunStock.js'
 import { batch } from './shopBatch.js'
 import { entry, hallLevel, ticketAngle, chairRows, chairPitch, booths } from './ticketPlan.js'
@@ -314,6 +315,10 @@ function waitingRoom(parts, print, surface, glass) {
     box(k * 5.211, 1.98, 0, 0.099, 1.294, 1.27, dark)
     print(k * 5.153, 1.98, 0, 1.196, 1.216, [1252, 748, 784, 776], -k, 0)
   }
+  // A framed copy of the commuter map beside the left-hand waiting chairs.
+  const { x, w } = hallPoster
+  box(x - 0.056, 1.935, -w, 0.098, 1.59, 1.5 * paperAspect + 0.09, dark)
+  label(railSheet(surface), x, 1.935, -w, 1.5 * paperAspect, 1.5, 1, 0)
   box(-1.608, 1.83, -3.744, 1.84, 0.876, 0.077, dark)
   print(-1.608, 1.83, -3.694, 1.76, 0.804, [2, 1042, 1233, 490], 0, 1)
 }

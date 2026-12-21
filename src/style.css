@@ -652,6 +652,50 @@ dialog a {
   border-radius: 4px;
   object-fit: cover;
 }
+dialog.railMap {
+  padding: 0;
+  width: min(96vw, clamp(280px, calc((94dvh - 52px) * 420 / 644), 560px));
+  max-width: 96vw;
+  max-height: 94dvh;
+  overflow: hidden;
+  border-radius: 16px;
+}
+.railHeading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 50px;
+  padding: 0 50px 0 16px;
+  font-size: 15px;
+  font-weight: 620;
+}
+.railHeading > svg {
+  color: var(--sun);
+}
+#railZoom {
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+  background: #ffffff20;
+}
+.railPaper {
+  max-height: calc(94dvh - 52px);
+  overflow: auto;
+  background: #fffaf0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.railPaper canvas {
+  position: static;
+  height: auto;
+  width: 100%;
+  cursor: zoom-in;
+  touch-action: pan-x pan-y;
+}
+.railPaper.enlarged canvas {
+  width: max(165%, 560px);
+  cursor: zoom-out;
+}
 dialog.gallery {
   width: fit-content;
   padding: 0;
@@ -1423,6 +1467,14 @@ dialog.gallery {
 }
 #shopDoor.pet, #shopDoor.bench {
   top: min(73%, calc(100% - 160px));
+}
+#shopDoor.diagram {
+  top: max(62%, 100% - 146px);
+}
+@media (pointer: coarse) and (max-width: 480px) and (min-height: 521px) {
+  #shopDoor.diagram {
+    top: calc(100% - 260px);
+  }
 }
 #shopDoor.seated {
   top: min(82%, calc(100% - 160px));

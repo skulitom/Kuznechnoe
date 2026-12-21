@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { carPoster, paperAspect, railSheet } from './railDiagram.js'
 import { bearing, railPoint, railLocal, datum, deck, express, coaches, doorway, stepRun, stepRise, stepStart } from './stationPlan.js'
 import { cabinMaterial, fittings, fixtures, saloonSeats } from './coachFittings.js'
 
@@ -49,26 +50,7 @@ function printSheet(c) {
     c.font = 'bold italic 108px Arial'
     c.fillText('0' + (i + 1), 926, y + 61)
   }
-  c.fillStyle = '#f3f1e8'
-  c.fillRect(0, 688, 488, 336)
-  c.fillStyle = '#b83431'
-  c.fillRect(0, 688, 488, 53)
-  c.fillStyle = '#fff'
-  c.font = 'bold 31px Arial'
-  c.fillText('СХЕМА МАРШРУТА', 244, 717)
-  c.fillStyle = '#275576'
-  c.fillRect(33, 875, 413, 7)
-  for (let i = 0; i < 12; i++) {
-    const x = 38 + i * 37
-    c.fillStyle = '#316c80'
-    c.fillRect(x, 868, 8, 21)
-    c.save()
-    c.translate(x, i % 2 ? 899 : 855)
-    c.rotate(-0.9)
-    c.fillStyle = '#3e4e51'
-    c.fillRect(i % 2 ? -103 : 0, 0, 103, 5)
-    c.restore()
-  }
+  // No-smoking and exit signs occupy the lower right of this sheet.
   c.lineWidth = 19
   c.strokeStyle = '#bb2e2a'
   c.beginPath()
@@ -154,7 +136,7 @@ function coachShell(car, kit, marks, glazing, racks) {
   saloonSeats(kit, car)
 }
 
-function vestibules(car, kit, marks) {
+function vestibules(car, kit, marks, posters) {
   const { box, rod } = kit
   const { lo, hi, a, b, number } = car
   for (const [i, door] of car.doors.entries()) {
@@ -174,7 +156,11 @@ function vestibules(car, kit, marks) {
     box(x, 2.363, 0, 0.158, 0.472, 3.028, enamel)
     box(x, 2.121, 0, 0.184, 0.062, 1.179, blue)
     sign(x - dir * 0.086, 0, 2.356, 1.35, 0.143, 0, (number - 1) * 112 / 1024, 1, ((number - 1) * 112 + 104) / 1024)
-    sign(x - dir * 0.086, 1.029 * dir, 1.564, 0.535, 0.371, 0, 0.672, 0.476, 1)
+    const poster = carPoster(car, dir), height = 0.9, width = height * paperAspect
+    box(x - dir * 0.094, 1.53, poster.w, 0.025, height + 0.04, width + 0.04, blue)
+    const corner = (j, k) => [poster.x, 1.53 + k * height / 2, poster.w + dir * j * width / 2]
+    posters.face([corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, -1)], 0xffffff,
+      [0, 1, 1, 1, 1, 0, 0, 0])
     box(x - dir * 0.102, 1.329, -dir * 0.898, 0.062, 0.125, 0.11, 0xfece30)
     box(x - dir * 0.137, 1.329, -dir * 0.898, 0.015, 0.067, 0.063, 0xbd372d)
     if (cab) {
@@ -233,7 +219,7 @@ export function commuterInterior(scene, surface, Batch) {
   group.name = 'ЭД4М-0384'
   scene.add(group)
   const daylight = { value: 1 }, material = cabinMaterial(daylight)
-  const shapes = fittings(), marks = new Batch(), racks = new Batch(), glass = new Batch()
+  const shapes = fittings(), marks = new Batch(), racks = new Batch(), glass = new Batch(), posters = new Batch()
   // Keep the windows dark at map distances without drawing hundreds of seats.
   const distant = new T.Group()
   distant.position.copy(group.position)
@@ -243,7 +229,7 @@ export function commuterInterior(scene, surface, Batch) {
   const saloons = coaches.map(car => {
     const saloon = new T.Group(), kit = fixtures()
     coachShell(car, kit, marks, glass, racks)
-    vestibules(car, kit, marks)
+    vestibules(car, kit, marks, posters)
     kit.finish(saloon, shapes, material)
     group.add(saloon)
     const shell = new T.Mesh(shapes.box, shade)
@@ -259,6 +245,7 @@ export function commuterInterior(scene, surface, Batch) {
     mesh.material.userData.cabin = true
   }
   print(marks, surface(1024, 1024, printSheet), { alphaTest: 0.5 })
+  print(posters, railSheet(surface))
   print(glass, null, { transparent: true, opacity: 0.128, depthWrite: false })
   print(racks, surface(256, 256, c => {
     c.fillStyle = '#f7f7ef'

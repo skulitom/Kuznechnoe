@@ -90,6 +90,7 @@ import {
 } from '../src/lane.js'
 import { hill, hillTrees, hillPaths, hillPoint, shelf } from '../src/lookout.js'
 import { depot, planCoordinates } from '../src/plazas.js'
+import { finlandLine, ladogaLine, carPoster, hallPoster, nearDiagram } from '../src/railDiagram.js'
 import {
   axis,
   doorAction,
@@ -1902,6 +1903,43 @@ function trainWalker(u, w) {
   }
   return { s, p, go }
 }
+
+test('the photographed Finland Station line and Ladoga branch keep distinct stops in order', () => {
+  assert.equal(finlandLine.length, 36)
+  assert.equal(ladogaLine.length, 15)
+  assert.deepEqual(finlandLine.filter(([name]) => name.endsWith(' км')).map(([name]) => parseInt(name)),
+    [152, 79, 69, 67, 54, 47, 39])
+  assert.equal(finlandLine[0][0], 'Кузнечное')
+  assert.deepEqual(finlandLine.slice(-3).map(([name]) => name), ['Пискаревка', 'Кушелевка', 'Финляндский вокзал'])
+  assert.equal(ladogaLine[0][0], 'Ржевка')
+  assert.equal(ladogaLine.at(-1)[0], 'Ладожское Озеро')
+  for (const lang of [0, 1]) {
+    const labels = [...finlandLine, ...ladogaLine].map(stop => stop[lang])
+    assert.ok(labels.every(Boolean))
+    assert.equal(new Set(labels).size, labels.length)
+  }
+})
+
+test('all twelve carriage maps face the aisle and the hall map faces the waiting room', () => {
+  for (const car of coaches) for (const dir of [-1, 1]) {
+    const poster = carPoster(car, dir)
+    const [px, pz] = railPoint(poster.x, express.w + poster.w)
+    const { s } = trainWalker(poster.x - dir * 1.6, express.w)
+    s.yaw = Math.atan2(s.x - px, s.z - pz)
+    assert.ok(nearDiagram(s))
+    assert.ok(!nearDiagram({ ...s, yaw: s.yaw + Math.PI }))
+    assert.ok(!nearDiagram({ ...s, seat: {} }))
+    // Aim at the same point from behind the wall in the vestibule.
+    const [x, z] = railPoint(poster.x + dir, express.w)
+    assert.ok(!nearDiagram({ ...s, x, z, yaw: Math.atan2(x - px, z - pz) }))
+  }
+  const { s } = officeWalker()
+  Object.assign(s, stationPoint(hallPoster.x + 1.9, hallPoster.w), { yaw: Math.PI / 2 - depot.angle })
+  assert.ok(nearDiagram(s))
+  assert.ok(!nearDiagram({ ...s, mode: 'aerial' }))
+  assert.ok(!nearDiagram({ ...s, pitch: 1 }))
+  assert.ok(!nearDiagram({ ...s, ...stationPoint(0, hallPoster.w) }))
+})
 
 test('board and leave each open door on both heights of the station platform', () => {
   const doors = coaches.flatMap(c => c.doors)
