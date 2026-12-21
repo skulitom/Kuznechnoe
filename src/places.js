@@ -68,7 +68,7 @@ export const places = [
     id: 'station',
     shortRu: 'Станция',
     aboutRu:
-      'Войдите в электричку через открытые красные двери. Между вагонами двери раздвигаются сами. Чтобы сесть, посмотрите на синее кресло и нажмите E или «Сесть».',
+      'Войдите в электричку через открытые красные двери. Между вагонами двери раздвигаются сами. Чтобы сесть, посмотрите на синее кресло и нажмите E или «Сесть». Со стороны платформы нажмите E у двери под вывеской «Билетная касса».',
     name: 'Railway station',
     ru: 'Станция Кузнечное',
     label: 'Railway station',
@@ -89,7 +89,7 @@ export const places = [
     },
     photos: ['station', 'station-0384', 'station-saloon', 'station-cash', 'station-island', 'station-winter', 'train'],
     about:
-      'Walk through the open red doors. The doors between cars slide open as you approach. Look at a blue seat and press E or tap Sit down.',
+      'Walk through the open red doors. The doors between cars slide open as you approach. Look at a blue seat and press E or tap Sit down. On the platform side of the station, press E at the door under «Билетная касса».',
   },
   {
     id: 'town',

@@ -14,12 +14,10 @@ const toyColors = [red, blue, gold, jade, 0xb05289]
 const cartonColors = [0xe4ac53, 0x963536, 0x3e9877, 0xffe4bc]
 const packNames = ['pack', 'choc', 'candy', 'cookie']
 
-function shopkeeper({ produce: oval, box, cylinder }, sign) {
-  const [x, d] = clerk
-  const skin = 0xffc599,
-    hair = 0x613c2d,
-    apron = 0x973443,
-    shirt = 0xf2e9cf
+export function shopkeeper({ produce: oval, box, cylinder }, sign, {
+  position = clerk, skin = 0xffc599, hair = 0x613c2d, apron = 0x973443, shirt = 0xf2e9cf,
+} = {}) {
+  const [x, d] = position
   function curve(u, y, depth, a, b, c, color, lean, turn) {
     oval(x + u, y, d + depth, a, b, c, color, lean, turn)
   }
@@ -44,7 +42,7 @@ function shopkeeper({ produce: oval, box, cylinder }, sign) {
   sign('badge', x + 0.054, 1.281, d - 0.17, 0.138, 0.043)
   curve(0, 1.594, 0, 0.14, 0.176, 0.138, skin)
   curve(0, 1.648, 0.041, 0.16, 0.16, 0.147, hair)
-  curve(0, 1.735, 0.168, 0.103, 0.095, 0.105, 0x543023)
+  curve(0, 1.735, 0.168, 0.103, 0.095, 0.105, hair)
   curve(-0.048, 1.72, -0.085, 0.114, 0.057, 0.064, hair, 0.19, 0.31)
   curve(0.088, 1.703, -0.072, 0.071, 0.06, 0.056, hair, 0.15, -0.53)
   for (const k of [-1, 1]) {

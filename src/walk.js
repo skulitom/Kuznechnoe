@@ -40,6 +40,7 @@ import { beachPlan } from './beach.js'
 import { addLandings } from './landings.js'
 import { powerBoundary } from './substationPlan.js'
 import { findSeat } from './seating.js'
+import { inTicketOffice, ticketBlocked, ticketCeiling, hallLevel, chairs } from './ticketPlan.js'
 import { findGrip, handReach, pullUp } from './roofWalk.js'
 import { clamp } from './landscape.js'
 
@@ -105,7 +106,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   const hasStation = data.buildings.some(([id]) => id === 138473108)
   for (const [id, p] of data.buildings) {
     if (id === parishId) for (const polygon of churchBarriers()) index(polygon)
-    else if (id !== 721857925 && id !== marketId && id !== shopId && id !== kioskId) index(p)
+    else if (id !== 138473108 && id !== 721857925 && id !== marketId && id !== shopId && id !== kioskId) index(p)
   }
   if (hasStation) {
     for (const lot of plotPlan(data.buildings)) index(lot.returns)
@@ -172,6 +173,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     return x === s.x && z === s.z ? Math.max(base, roofY) : base
   }
   function baseSurface(x, z) {
+    if (hasStation && inTicketOffice(x, z)) return hallLevel
     if (hasSun) {
       const level = sunFloor(x, z, s.sunUpper)
       if (level != null) return level
@@ -187,7 +189,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
 
   function obstacle(x, z, moving = false, clearance = -Infinity, upper = s.sunUpper) {
-    if (hasStation && trainBlocked(x, z)) return 'wall'
+    if (hasStation && (trainBlocked(x, z) || ticketBlocked(x, z, s))) return 'wall'
     if (hasSun && sunBlocked(x, z, s, upper)) return 'wall'
     if (hasMarket && shopBlocked(x, z, s)) return 'wall'
     if (marshCrossing(x, z) === 'rail') return 'wall'
@@ -259,6 +261,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const [x, z] = railPoint(u, express.w)
       if (!obstacle(x, z)) return { x, z, upper: false, roof: false }
     }
+    const insideOffice = hasStation && inTicketOffice(p.x, p.z)
+    if (insideOffice && p.seatYaw != null) {
+      const x = p.x - Math.sin(p.seatYaw), z = p.z - Math.cos(p.seatYaw)
+      if (!obstacle(x, z) && inTicketOffice(x, z)) return { x, z, upper: false, roof: false }
+    }
     const upper = p.upper && inSunShop(p.x, p.z)
     const onTop = p.roof && roof && Math.abs(roof.height(p.x, p.z) - p.y) < 0.25
     const height = (x, z) =>
@@ -283,6 +290,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
             obstacle(x, z, !!onTop, onTop ? y + 0.08 : -Infinity, upper) ||
             inShop(x, z, true) !== insideMarket ||
             inSunShop(x, z) !== insideSun ||
+            (hasStation && inTicketOffice(x, z) !== insideOffice) ||
             (!onTop && !p.depth && waterAt(x, z)?.depth >= 0.9) ||
             (!onTop && p.swimming && !(waterAt(x, z)?.depth >= 0.9))
           ) {
@@ -371,7 +379,17 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   function seatAction(other) {
     if (grip || vy || Number.isFinite(roofY)) return
     if (hasStation && aboard(s.x, s.z)) return trainSeat(s, other)
-    return findSeat(seats, s, surface, (x, z) => obstacle(x, z) || waterAt(x, z), other)
+    let rows = seats
+    if (hasStation && inTicketOffice(s.x, s.z)) {
+      // At the corner the adjacent row can be closer than the chair in front.
+      const sx = Math.sin(s.yaw), cz = Math.cos(s.yaw)
+      rows = chairs.filter(c => {
+        const dx = s.x - c.x, dz = s.z - c.z
+        return dx * sx + dz * cz > 0.55 * Math.hypot(dx, dz) &&
+          (other?.seatYaw == null || Math.hypot(c.x - other.x, c.z - other.z) > 0.42)
+      })
+    }
+    return findSeat(rows, s, surface, (x, z) => obstacle(x, z) || waterAt(x, z), other)
   }
   function toggleSeat(other) {
     const seat = s.seat ? null : seatAction(other)
@@ -409,6 +427,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const feet = ground + s.jump
     const ceiling = roof?.height(s.x, s.z)
     if (ceiling > feet && ceiling < feet + standingHeight) return false
+    if (hasStation && ticketCeiling(s.x, s.z) < feet + standingHeight) return false
     if (hasSun && sunCeiling(s.x, s.z, s.sunUpper) < feet + 1.89) return false
     if (hasMarket && s.jump > 0.25 && underLintel()) return false
     return true
@@ -495,6 +514,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       // along walls without assisting through a solid.
       function move(x, z, pushing) {
         if (obstacle(x, z, true, feet + allowed)) return false
+        if (hasStation && feet + height > ticketCeiling(x, z)) return false
         const y = roof?.height(x, z) ?? -Infinity
         if (y > feet + allowed) {
           if (y < feet + height) return false
@@ -573,8 +593,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         s.jump = 0.2 + s.crouch
         vy = Math.min(vy, 0)
       }
-      if (s.jump && hasSun) {
-        const cap = sunCeiling(s.x, s.z, s.sunUpper) - ground - 1.89 + s.crouch
+      if (s.jump && (hasSun || hasStation)) {
+        const cap = Math.min(
+          hasSun ? sunCeiling(s.x, s.z, s.sunUpper) : Infinity,
+          hasStation ? ticketCeiling(s.x, s.z) : Infinity,
+        ) - ground - 1.89 + s.crouch
         if (s.jump > cap) {
           s.jump = Math.max(0, cap)
           vy = Math.min(vy, 0)

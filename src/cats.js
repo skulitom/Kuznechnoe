@@ -2,6 +2,7 @@ import * as T from 'three'
 import { catLighting, catModel, petModel } from './catModel.js'
 import { inShop } from './marketPlan.js'
 import { inSunShop } from './sunPlan.js'
+import { inTicketOffice } from './ticketPlan.js'
 
 // Local metres, height above terrain, resting yaw and the surface
 // that reflects light onto the underside of the coat.
@@ -124,7 +125,7 @@ export function neighbourhoodCats(scene, terrain) {
     const c = nearby(s)
     if (!c || stroke || s.seat || s.jump || s.swimming || s.wading || s.onIce) return
     const d = distance(s, c)
-    if (d > 2 || Math.abs(floor(s.x, s.z) - c.y) > 0.55 || inShop(s.x, s.z, true) || inSunShop(s.x, s.z)) return
+    if (d > 2 || Math.abs(floor(s.x, s.z) - c.y) > 0.55 || inShop(s.x, s.z, true) || inSunShop(s.x, s.z) || inTicketOffice(s.x, s.z)) return
     const forward = (s.x - c.x) * Math.sin(s.yaw) + (s.z - c.z) * Math.cos(s.yaw)
     if (d < 0.33 || (forward > d * 0.45 && s.pitch > -0.29)) return c
   }

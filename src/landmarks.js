@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { photoPlane, panels } from './projection.js'
-import { ticketOffice } from './ticketOffice.js'
+import { ticketOffice, platformWall } from './ticketOffice.js'
 import { hallWing } from './hallWing.js'
 import { hallSquare } from './hallSquare.js'
 import { graniteBust } from './graniteBust.js'
@@ -157,7 +157,9 @@ export function stationBuilding({ frame, scene, H, assets, rod, cable, apron, se
     edge = 0x642e1f,
     paint = 0xcdc8ad,
     iron = 0x56534a
-  box(0, 2.23, 0, 10.89, 4.35, 7.92, timber)
+  let updateOffice
+  box(0, 2.23, -3.94, 10.95, 4.35, 0.13, timber)
+  for (const side of [-1, 1]) box(side * 5.41, 2.23, 0, 0.14, 4.35, 7.98, timber)
   box(0, 0.215, 0, 11.04, 0.37, 8.12, 0x665d50)
   const pave = courtyard(apron, local, H)
   for (const slab of stationPaving) pave(...slab, 0xbcb2a1, 0.114)
@@ -168,7 +170,8 @@ export function stationBuilding({ frame, scene, H, assets, rod, cable, apron, se
   }
   for (const side of [-1, 1]) {
     // The front faces the tracks. Retain the original siding on both sides.
-    photo.add((u, v) => local(side * (u * 11 - 5.5), 4.64 - v * 4.34, 4.02 * side), front, 30, 9)
+    if (side === 1) platformWall(photo, front, local, box)
+    else photo.add((u, v) => local(side * (u * 11 - 5.5), 4.64 - v * 4.34, 4.02 * side), front, 30, 9)
     // The original canopy projects across the wall in the photograph.
     // Fill the part behind the physical canopy with adjacent timber siding.
     const boards = photoPlane([331, 264], [518, 241], [520, 266], [330, 287])
@@ -187,9 +190,10 @@ export function stationBuilding({ frame, scene, H, assets, rod, cable, apron, se
       box(u, 0.32, 4 * side, 0.14, 0.29, 0.145, 0x584540)
       box(u, 2.46, 4 * side, 0.11, 4.2, 0.14, edge)
     }
-    box(0, 1.7, side * 4.053, 11, 0.056, 0.098, edge)
+    if (side < 0) box(0, 1.7, side * 4.053, 11, 0.056, 0.098, edge)
+    else box(2.36, 1.7, 4.053, 6.23, 0.056, 0.098, edge)
     for (let i = 0; i < 73; i++) {
-      if (i >= 8 && i <= 28) continue
+      if (side === 1 ? i <= 30 : i >= 8 && i <= 28) continue
       box((-5.4 + i * 0.15) * side, 1.03, 4.029 * side, 0.012, 1.26, 0.026, 0x6e461e)
     }
     for (const x of [1.65, 3.93]) {
@@ -199,7 +203,7 @@ export function stationBuilding({ frame, scene, H, assets, rod, cable, apron, se
       box(x * side, 2.605, 4.046 * side, 0.045, 1.76, 0.044, paint)
     }
     // Metal awnings slope out above the doors, with timber braces at the ends.
-    function awning(origin, angle, span, depth) {
+    function awning(origin, angle, span, depth, leftOffset = 0) {
       const pt = local(...origin)
       const { box, local: at } = frame(pt.x, pt.y, pt.z, angle)
       const fall = 0.46
@@ -213,7 +217,7 @@ export function stationBuilding({ frame, scene, H, assets, rod, cable, apron, se
       }
       box(0, 3.45, depth, span + 0.08, 0.17, 0.12, edge)
       for (const k of [-1, 1]) {
-        const u = k * (span * 0.5 - 0.37)
+        const u = k * (span * 0.5 - 0.37) - (k < 0 ? leftOffset : 0)
         box(u, 3.44, depth * 0.48, 0.13, 0.16, depth, edge)
         rod(at(u, 2.52, 0.09), at(u, 3.46, depth * 0.82), 0.066, 0x766044)
         box(u, 3.11, 0.065, 0.113, 1.21, 0.133, edge)
@@ -221,12 +225,12 @@ export function stationBuilding({ frame, scene, H, assets, rod, cable, apron, se
       }
     }
     const rot = depot.angle + (side < 0 ? Math.PI : 0)
-    awning([-2.79 * side, 0, 4.06 * side], rot, 5.13, 1.87)
+    awning([-2.79 * side, 0, 4.06 * side], rot, 5.13, 1.87, side === 1 ? 0.24 : 0)
     awning([5.52 * side, 0, 0.38 * side], rot - Math.PI * 0.5, 3.68, 1.61)
     // Wall and door relief covers the handrail baked into the rectified
     // siding behind the actual steps. The rear porch is inferred.
     const frontX = -2.97 * side
-    box(frontX, 1.19, 4.094 * side, 3.96, 1.09, 0.07, 0x76411f)
+    if (side < 0) box(frontX, 1.19, 4.094 * side, 3.96, 1.09, 0.07, 0x76411f)
     // Recessed entrance on the short side. Bring the threshold forward
     // to the landing so there is no strip of exposed plinth at the door.
     box(5.6 * side, 0.582, 0.13 * side, 0.36, 0.204, 2.3, 0x6c4e36)
@@ -249,7 +253,7 @@ export function stationBuilding({ frame, scene, H, assets, rod, cable, apron, se
         0xada484,
       )
     }
-    if (side === 1) ticketOffice({ scene, surface, local, box, rod, plants })
+    if (side === 1) updateOffice = ticketOffice({ scene, surface, local, box, rod, plants })
     else {
       for (let i = -13; i <= 13; i++) box(frontX + i * 0.14, 1.19, 4.132 * side, 0.011, 1.09, 0.014, 0x572913)
       box(frontX, 1.84, 4.14 * side, 1.91, 2.36, 0.112, 0x3f241a)
@@ -346,4 +350,5 @@ export function stationBuilding({ frame, scene, H, assets, rod, cable, apron, se
         '#include <map_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.77,.79),season.z*.95);',
       )
   }
+  return updateOffice
 }

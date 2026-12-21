@@ -1713,6 +1713,102 @@ test('the south ramp joins both decks alongside the stairs and keeps the crossin
     assert.deepEqual(player.start(x,z,0), {x,z})
   }
 })
+import {
+  entry as ticketEntry, ticketAction, useTicketDoor, swingTicketDoor,
+  inTicketOffice, chairs as waitingChairs, hallLevel,
+} from '../src/ticketPlan.js'
+
+function stationPoint(u, w) {
+  const c = Math.cos(depot.angle), s = Math.sin(depot.angle)
+  return { x: depot.x + c * u - s * w, z: depot.z + s * u + c * w }
+}
+
+function officeWalker() {
+  const s = { ...stationPoint(ticketEntry.x, 7), mode: 'walk', yaw: -depot.angle, pitch: 0, season: 1 }
+  const p = walker(town, s, true, (x, z) => stationFloor(x, z, walkingLevel(x, z, H(x, z))), H)
+  p.reset()
+  const walk = (seconds) => {
+    p.step(seconds, 0, -1, false)
+    p.stop()
+    return planCoordinates(depot, s.x, s.z)[1]
+  }
+  return { p, s, walk }
+}
+
+test('walk up the four steps, open the platform door, close it inside and leave again', () => {
+  const { p, s, walk } = officeWalker()
+  assert.equal(ticketAction(s), 'open')
+  assert.ok(walk(1.25) > ticketEntry.w)
+  assert.ok(!inTicketOffice(s.x, s.z))
+  assert.ok(useTicketDoor(s))
+  assert.ok(swingTicketDoor(s, 0.1, false))
+  assert.ok(s.ticketSwing > 0 && s.ticketSwing < 1)
+  assert.ok(walk(0.05) > ticketEntry.w)
+  swingTicketDoor(s, 0.5, false)
+  assert.equal(s.ticketSwing, 1)
+  assert.ok(walk(0.7) < 2.2)
+  assert.ok(inTicketOffice(s.x, s.z))
+  assert.equal(p.surface(s.x, s.z), hallLevel)
+  s.yaw += Math.PI
+  assert.equal(ticketAction(s), 'close')
+  assert.ok(useTicketDoor(s))
+  swingTicketDoor(s, 0.016, true)
+  assert.equal(s.ticketSwing, 0)
+  assert.ok(walk(1.1) < ticketEntry.w)
+  assert.ok(useTicketDoor(s))
+  assert.ok(s.ticketOut)
+  swingTicketDoor(s, 0.016, true)
+  assert.ok(walk(1.2) > 7)
+  assert.ok(!inTicketOffice(s.x, s.z))
+  assert.equal(ticketAction(s), undefined)
+})
+
+test('the office leaf cannot close on a visitor and the booths, service doors and walls stay solid', () => {
+  const { s, p } = officeWalker()
+  useTicketDoor(s)
+  swingTicketDoor(s, 1, false)
+  assert.ok(useTicketDoor(s))
+  swingTicketDoor(s, 0.1, false)
+  Object.assign(s, stationPoint(ticketEntry.x, 4.05))
+  swingTicketDoor(s, 0.5, false)
+  assert.equal(s.ticketSwing, 1)
+  assert.equal(ticketAction(s), undefined)
+  assert.ok(!useTicketDoor(s))
+  p.jump()
+  for (let i = 0; i < 14; i++) {
+    p.step(0.03, 0, 0, false)
+    assert.ok(s.jump <= ticketEntry.height - 1.87)
+  }
+  for (const [u, w] of [[-2.58, 4], [-1.39, 4], [0, -4], [-5.4, 0], [5.4, 0], [1.51, -1.45], [4.05, -2]]) {
+    const { x, z } = stationPoint(u, w)
+    assert.ok(p.start(x, z, 0).error)
+  }
+  for (const u of [1.51, 4.05]) {
+    const { x, z } = stationPoint(u, -0.72)
+    assert.deepEqual(p.start(x, z, 0), { x, z })
+  }
+})
+
+test('each waiting chair supports sitting, an indoor companion spawn and standing back in the aisle', () => {
+  assert.equal(waitingChairs.length, 15)
+  const { s, p } = officeWalker()
+  for (const chair of waitingChairs) {
+    s.yaw = Math.PI - chair.a
+    s.x = chair.x + Math.sin(chair.a)
+    s.z = chair.z - Math.cos(chair.a)
+    assert.ok(p.toggleSeat())
+    assert.ok(Math.hypot(chair.x - s.x, chair.z - s.z) < 0.13, 'Wrong chair at ' + waitingChairs.indexOf(chair) + ', sat at ' + planCoordinates(depot, s.x, s.z))
+    assert.ok(Math.abs(p.surface(s.x, s.z) - hallLevel - 0.462) < 1e-5)
+    const guest = p.beside({ x: s.x, z: s.z, yaw: s.yaw, seatYaw: s.seat.yaw })
+    assert.ok(inTicketOffice(guest.x, guest.z))
+    assert.ok(p.toggleSeat())
+    assert.ok(!s.seat && inTicketOffice(s.x, s.z))
+    assert.deepEqual(p.start(s.x, s.z, 0), { x: s.x, z: s.z })
+  }
+  Object.assign(s, stationPoint(2.55, 4.47), { yaw: -depot.angle })
+  assert.equal(p.seatAction(), undefined)
+})
+
 function trainWalker(u, w) {
   const [x, z] = railPoint(u, w)
   const s = { x, z, yaw: 0, pitch: 0, mode: 'walk', season: 1 }

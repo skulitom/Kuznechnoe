@@ -62,6 +62,7 @@ import { gradeSquare } from './plazas.js'
 import { gradeStadium, onStadium } from './stadiumPlan.js'
 import { aboard } from './stationPlan.js'
 import { inShop, shopCoords, doorAction, slideDoor, useDoor } from './marketPlan.js'
+import { inTicketOffice, ticketAction, useTicketDoor, swingTicketDoor } from './ticketPlan.js'
 import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunUpper, sunStatus } from './sunPlan.js'
 import { createWorld, journey } from './world.js'
 import { clamp, sampler } from './landscape.js'
@@ -979,7 +980,7 @@ function interact() {
     dirty = true
     return
   }
-  if (useSunDoor(s) || useDoor(s)) {
+  if (useTicketDoor(s) || useSunDoor(s) || useDoor(s)) {
     dirty = true
     return
   }
@@ -996,14 +997,14 @@ function interact() {
     dirty = true
   } else if (player.toggleSeat(friends.other)) {
     el('status').hidden = true
-    if (!aboard(s.x, s.z)) bag.unlock('bench')
+    if (!aboard(s.x, s.z) && !inTicketOffice(s.x, s.z)) bag.unlock('bench')
     for (const key of ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']) keys.delete(key)
     dirty = true
   }
 }
 function syncDoor() {
   const button = el('shopDoor')
-  const action = sunAction(s) || doorAction(s)
+  const action = ticketAction(s) || sunAction(s) || doorAction(s)
   const cat = !action && world?.cats.action(s, player.surface)
   if (cat && !modal.open) bag.meet(cat.name)
   const egg = !action && !cat && player && eggAction(s, player.surface, bag.found)
@@ -1036,6 +1037,7 @@ function updateWalkInfo() {
   if (s.swimming) name.textContent = tr('Плавание', 'Swimming')
   else if (s.wading) name.textContent = tr('Мелководье', 'Wading')
   else if (s.onIce) name.textContent = tr('На льду', 'On the ice')
+  else if (inTicketOffice(s.x, s.z)) name.textContent = tr('Билетная касса', 'Ticket office')
   else if (inSunShop(s.x, s.z)) {
     name.textContent = s.sunUpper
       ? tr('Солнышко · 2 этаж', 'Solnishko · Upstairs')
@@ -1596,7 +1598,7 @@ function navigate() {
       return
     }
     if (k === 'e' && s.mode === 'walk' &&
-        (s.seat || sunAction(s) || shopCoords(s.x, s.z) || world.cats.petting ||
+        (s.seat || ticketAction(s) || sunAction(s) || shopCoords(s.x, s.z) || world.cats.petting ||
           world.cats.action(s, player.surface) || eggAction(s, player.surface, bag.found) || player.seatAction(friends.other))) {
       e.preventDefault()
       if (!e.repeat) interact()
@@ -1650,6 +1652,7 @@ function navigate() {
     if (s.mode === 'walk') {
       if (slideDoor(s, dt, reduced)) dirty = true
       if (swingSunDoors(s, dt, reduced)) dirty = true
+      if (swingTicketDoor(s, dt, reduced)) dirty = true
       const swimming = s.swimming
       const fast = keys.has('shift') || keys.has('swimFast')
       if (player.step(dt, x, z, fast, footfall, ctrlHeld() || keys.has('c'))) dirty = true
@@ -1811,6 +1814,7 @@ async function start() {
               jump: s.jump,
               crouching: s.crouch > 0,
               trainCar: aboard(x, z)?.number ?? null,
+              ticketOffice: { inside: inTicketOffice(x, z), door: s.ticketSwing || 0, action: ticketAction(s) || null },
               seated: !!s.seat,
               canSit: !world.cats.petting && !!player.seatAction(friends.other),
               swimming: s.swimming,

@@ -1677,7 +1677,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   })
   finishBrickwork(redWalls, scene, surface, assets)
   const concrete = assets.concrete_wall_004
-  stationBuilding({ frame, scene, H, assets, rod, cable, apron: new Batch(), season, plants,surface })
+  const updateOffice = stationBuilding({ frame, scene, H, assets, rod, cable, apron: new Batch(), season, plants,surface })
   const plaza = apron.finish(scene, concrete, flat)
   plaza.material.onBeforeCompile = (s) => {
     courtWinter(s, season, assets)
@@ -1762,6 +1762,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     updateTrain,
     updateMarket,
     updateSunShop,
+    updateOffice,
     rocks,
     pondRocks,
     roof,
