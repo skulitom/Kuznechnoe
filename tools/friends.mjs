@@ -41,7 +41,7 @@ const boot =
   JSON.stringify(assets) +
   ')){const [head,b64]=value.split(",");window.bundledAssets[key]=URL.createObjectURL(new Blob([Uint8Array.fromBase64?Uint8Array.fromBase64(b64):Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],{type:head.split(":")[1].split(";")[0]}))};'
 const policy =
-  "default-src 'none'; img-src blob: data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src blob: wss://0.peerjs.com; base-uri 'none'; form-action 'none'"
+  "default-src 'none'; img-src blob: data:; media-src blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src blob: wss://0.peerjs.com; base-uri 'none'; form-action 'none'"
 doc = doc
   .replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="' + policy + '">')
   .replace('<title>', '<title>Friends · ')

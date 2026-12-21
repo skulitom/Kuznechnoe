@@ -2450,7 +2450,7 @@ import {
   apartmentDoor, flatRoom, halfWidth, stairCeiling, yardOpening,
 } from '../src/stairPlan.js'
 import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows, screen } from '../src/flatPlan.js'
-import { nearTV, tvView } from '../src/television.js'
+import { blockedByVisitor, loopOffset, nearTV, picture, tvProjection } from '../src/television.js'
 import { apartment } from '../src/apartment.js'
 
 function stairVisit() {
@@ -2650,7 +2650,7 @@ test('the computer room TV is reachable past the open door and only from the fro
   assert.ok(!nearTV(look(4.11, -3.34, 0.61)))
 })
 
-test('watching the TV projects its 4:3 glass exactly underneath the player', () => {
+test('the in-world TV follows the actual walking lens from either side of the cabinet', () => {
   // Check the rendered glass as well as the projection. A bookcase or a
   // cabinet upright in front of it would otherwise show through the player.
   const flat = new THREE.Group()
@@ -2663,21 +2663,69 @@ test('watching the TV projects its 4:3 glass exactly underneath the player', () 
     const [hit] = ray.intersectObject(flat)
     assert.ok(hit && hit.point.distanceTo(target) < 0.001)
   }
-  for (const [w, h] of [[1440, 900], [375, 820], [640, 320]]) {
-    const view = tvView(w, h)
-    const camera = new THREE.PerspectiveCamera(view.fov, w / h, 0.12, 1000)
-    camera.position.set(...view.from)
-    camera.lookAt(...view.to)
-    camera.updateMatrixWorld()
-    for (const sign of [-1, 1]) {
-      const [x, z] = stairPoint(halfWidth + screen.x + sign * screen.width / 2, -flatDepth - screen.d)
-      const y = stairBay.sill + flatStep * stairRise + screen.y + sign * screen.height / 2
-      const corner = new THREE.Vector3(x, y, z).project(camera)
-      assert.ok(Math.abs(corner.x * w - sign * view.width) < 0.01)
-      assert.ok(Math.abs(corner.y * h - sign * view.height) < 0.01)
-      assert.ok(view.height >= 200 && view.width <= w && view.height <= h - 100)
+  for (const [w, h, fov, offset] of [[1440, 900, 73, -0.85], [375, 820, 64, 0.3], [640, 320, 28, 0]]) {
+    const camera = new THREE.PerspectiveCamera(fov, w / h, 0.12, 1000)
+    const point = (u, v, d) => {
+      const [x, z] = stairPoint(halfWidth + screen.x + u, -flatDepth - screen.d + d)
+      return new THREE.Vector3(x, stairBay.sill + flatStep * stairRise + screen.y + v, z)
     }
+    camera.position.copy(point(offset, 0.64, 1.45))
+    camera.lookAt(point(0.12, 0.05, 0))
+    camera.updateMatrixWorld()
+    const projection = tvProjection(camera, w, h)
+    for (const u of [0, 0.5, 1]) for (const v of [0, 0.5, 1]) {
+      const pixel = new THREE.Vector3(640 * u, 480 * v, 0).applyMatrix4(projection)
+      const corner = point((u - 0.5) * screen.width, (0.5 - v) * screen.height, 0).project(camera)
+      assert.ok(Math.abs(pixel.x - (corner.x + 1) * w / 2) < 0.01)
+      assert.ok(Math.abs(pixel.y - (1 - corner.y) * h / 2) < 0.01)
+    }
+    camera.rotateY(Math.PI)
+    camera.updateMatrixWorld()
+    assert.equal(tvProjection(camera, w, h), undefined)
   }
+})
+
+test('a friend crossing the view hides the embedded player until the line of sight clears', () => {
+  const [x, z] = stairPoint(halfWidth + screen.x, -flatDepth - screen.d)
+  const centre = new THREE.Vector3(x, stairBay.sill + flatStep * stairRise + screen.y, z)
+  const camera = new THREE.PerspectiveCamera()
+  camera.position.copy(centre).add(new THREE.Vector3(-2, 0.8, 0))
+  const visitor = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.5, 0.3))
+  visitor.position.lerpVectors(camera.position, centre, 0.5)
+  visitor.updateMatrixWorld()
+  assert.ok(blockedByVisitor(camera, [visitor]))
+  visitor.visible = false
+  assert.ok(!blockedByVisitor(camera, [visitor]))
+  visitor.visible = true
+  visitor.position.z += 0.6
+  visitor.updateMatrixWorld()
+  assert.ok(!blockedByVisitor(camera, [visitor]))
+  visitor.position.lerpVectors(camera.position, centre, 1.4)
+  visitor.updateMatrixWorld()
+  assert.ok(!blockedByVisitor(camera, [visitor]))
+})
+
+test('a local tape fits the TV glass at its original aspect with normal depth testing', () => {
+  for (const [videoWidth, videoHeight] of [[1050, 720], [640, 480], [480, 720]]) {
+    const mesh = picture({ videoWidth, videoHeight })
+    mesh.geometry.computeBoundingBox()
+    const size = mesh.geometry.boundingBox.getSize(new THREE.Vector3())
+    assert.ok(Math.abs(size.x / size.y - videoWidth / videoHeight) < 1e-6)
+    assert.ok(size.x <= screen.width + 1e-6 && size.y <= screen.height + 1e-6)
+    assert.ok(mesh.material.map.isVideoTexture && mesh.material.depthTest)
+    const [x, z] = stairPoint(halfWidth + screen.x, -flatDepth - screen.d)
+    assert.ok(Math.abs(Math.hypot(mesh.position.x - x, mesh.position.z - z) - 0.002) < 1e-6)
+    assert.ok(Math.abs(mesh.position.y - (stairBay.sill + flatStep * stairRise + screen.y)) < 1e-6)
+  }
+})
+
+test('TV clock corrects drift and late joins without seeking across a normal loop seam', () => {
+  assert.equal(loopOffset(17000, 0, 0), undefined)
+  assert.equal(loopOffset(17000, NaN, 0), undefined)
+  assert.equal(loopOffset(17000, 42.5, 16.8), undefined)
+  assert.equal(loopOffset(85100, 42.5, 42.4), undefined)
+  assert.equal(loopOffset(95500, 42.5, 0), 10.5)
+  assert.equal(loopOffset(4000, 42.5, 5.8), 4)
 })
 
 test('bathroom layout leaves a clear approach to the sink with a full tub on the right', () => {

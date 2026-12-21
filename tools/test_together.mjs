@@ -216,6 +216,81 @@ function connection() {
   }
   return c
 }
+test('the host shares only TV time and power, including late arrivals and slow receivers', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
+  const peer = new EventEmitter()
+  peer.destroy = () => peer.emit('close')
+  let pass, elapsed = null
+  const host = walkParty({
+    makePeer: () => peer, sample: () => position(pose, player), receive() {},
+    changed: (_, ticket) => { pass = ticket },
+    tvTime: () => elapsed, onTV: time => { elapsed = time },
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  function join() {
+    const c = connection()
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(pass).key)
+    c.emit('data', 'tv on') // Ignore until the first pose arrives.
+    c.emit('data', JSON.stringify(position(pose, player)))
+    return c
+  }
+  const a = join(), b = join()
+  assert.equal(elapsed, null)
+  assert.ok(a.out.includes('tv off'))
+  for (const message of ['tv 42', 'tv file.mp4', 'from 1 tv on', 'tv https://example.org/']) a.emit('data', message)
+  assert.equal(elapsed, null)
+  b.dataChannel = { bufferedAmount: 9000 }
+  a.emit('data', 'tv on')
+  assert.equal(elapsed, 0)
+  t.mock.timers.tick(80)
+  assert.ok(a.out.includes('tv 0') && !b.out.includes('tv 0'))
+  elapsed = 51482.82
+  const c = join()
+  assert.ok(c.out.includes('tv 51482'))
+  b.dataChannel.bufferedAmount = 0
+  t.mock.timers.tick(80)
+  assert.ok(b.out.includes('tv 51482'))
+  elapsed = 66500
+  t.mock.timers.tick(15100)
+  assert.ok([a, b, c].every(link => link.out.includes('tv 66500')))
+  c.emit('data', 'tv off')
+  t.mock.timers.tick(80)
+  assert.equal(elapsed, null)
+  assert.ok([a, b, c].every(link => link.out.at(-1) === 'tv off'))
+})
+
+test('TV guests trust only host timestamps and coalesce power requests under backpressure', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter(), c = connection(), received = []
+  peer.connect = () => c
+  peer.destroy = () => peer.emit('close')
+  const guest = walkParty({
+    makePeer: () => peer, sample: () => position(pose, player), changed() {}, receive() {},
+    onTV: time => received.push(time),
+  })
+  t.after(() => guest.leave())
+  guest.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  for (const message of ['tv -1', 'tv NaN', 'tv 9999999999999', 'tv on', 'from 1 tv off', 'tv 8220'])
+    c.emit('data', message)
+  c.emit('data', JSON.stringify(position(pose, player)))
+  assert.deepEqual(received, [8220])
+  c.dataChannel = { bufferedAmount: 5000 }
+  guest.switchTV(false)
+  guest.switchTV(true)
+  t.mock.timers.tick(160)
+  c.dataChannel.bufferedAmount = 0
+  t.mock.timers.tick(80)
+  assert.deepEqual(c.out.filter(v => v.startsWith('tv ')), ['tv on'])
+  c.emit('data', 'tv off')
+  assert.deepEqual(received, [8220, null])
+})
+
 test('the host sends only shared conditions before spawning each guest and merges validated edits', t => {
   t.mock.timers.enable({ apis: ['setInterval'] })
   const peer = new EventEmitter()

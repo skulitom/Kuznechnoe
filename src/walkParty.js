@@ -100,7 +100,7 @@ const guestSlots = Array.from({ length: partySize - 1 }, (_, i) => i + 1)
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onBlast, conditions, onConditions }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onBlast, tvTime, onTV, conditions, onConditions }) {
   let room = null
   const canSend = (link) => link.open && (link.dataChannel?.bufferedAmount ?? 0) <= 4096
   function end(reason = 'idle', notify = true) {
@@ -187,6 +187,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           }
           clearTimeout(timeout)
           link = { id, conn, lastSeen: Date.now(), ready: false, sendConditions: host, sent: new Map() }
+          if (host && tvTime) link.sendTV = true
           r.links.set(id, link)
           status('connected')
           if (host) pump()
@@ -200,6 +201,23 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (!changes) return
           onConditions(changes)
           if (host) for (const recipient of r.links.values()) recipient.sendConditions = true
+          return
+        }
+
+        // The host owns the clock. Only a power request can come from a guest.
+        // Snapshots carry elapsed milliseconds, never a URL or a local file.
+        if (data.startsWith('tv ')) {
+          if (!onTV) return
+          if (host) {
+            if (!link.ready || (data !== 'tv on' && data !== 'tv off')) return
+            const now = Date.now()
+            if (now >= (link.nextTV ?? 0)) {
+              link.nextTV = now + 300
+              onTV(data === 'tv on' ? 0 : null)
+              for (const recipient of r.links.values()) recipient.sendTV = true
+            } else link.sendTV = true
+          } else if (data === 'tv off') onTV(null)
+          else if (/^tv \d{1,12}$/.test(data)) onTV(Number(data.slice(3)))
           return
         }
 
@@ -282,6 +300,15 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           conn.send('sky ' + JSON.stringify({ season, weather, timeOfDay }))
           link.sendConditions = false
         }
+        if (host && tvTime && (link.sendTV || now >= link.nextSync)) {
+          const elapsed = tvTime()
+          if (link.sendTV || elapsed !== null) conn.send(elapsed === null ? 'tv off' : 'tv ' + Math.floor(elapsed))
+          link.nextSync = now + 15000
+          link.sendTV = false
+        } else if (!host && r.tvRequest) {
+          conn.send(r.tvRequest)
+          r.tvRequest = null
+        }
         // Existing guests arrive before the initial host pose so the new
         // walker can avoid their positions when choosing a spawn.
         if (host) {
@@ -350,6 +377,12 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (room.host) {
         for (const link of room.links.values()) link.sendConditions = true
       } else if (room.links.get(0)?.ready) room.edits = { ...room.edits, [key]: value }
+    },
+    switchTV(on) {
+      if (!room?.links.size) return
+      if (room.host) {
+        for (const link of room.links.values()) link.sendTV = true
+      } else if (room.links.get(0)?.ready) room.tvRequest = on ? 'tv on' : 'tv off'
     },
     throwSnowball() {
       if (room?.links.size) broadcast('throw ' + JSON.stringify(sample()))

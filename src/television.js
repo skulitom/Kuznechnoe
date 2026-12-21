@@ -1,36 +1,279 @@
-import { flatDepth, flatStep, openings, roomAt, rooms, screen } from './flatPlan.js'
-import { halfWidth, rise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
+import * as T from 'three'
+import { flatDepth, flatStep, openings, rooms, screen } from './flatPlan.js'
+import { flatRoom, halfWidth, rise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
 
 const door = openings.find(o => !o.vertical && o.at === rooms.computer[3] && o.a > rooms.computer[0])
+const clip = 'ir1SmG-LHmU'
+const width = 640, height = 480
+const [x, z] = stairPoint(halfWidth + screen.x, -flatDepth - screen.d)
+const y = stairBay.sill + flatStep * rise + screen.y
+const glass = new T.Matrix4().makeRotationY(-stairBay.angle).setPosition(x, y, z)
+
+export function inStudy(s) {
+  return s.mode === 'walk' && s.stairStep === flatStep && flatRoom(s.x, s.z) === 'computer'
+}
+
+function sight(s) {
+  const p = stairLocal(s.x, s.z)
+  if (!p) return
+  const u = p[0] - halfWidth, d = -p[1] - flatDepth
+  if (d >= screen.d) return
+  const dx = screen.x - u, dd = screen.d - d
+  // The open door blocks the view until you step past it.
+  if (u < door.hinge && d + dd * (door.hinge - u) / dx > door.at - (door.b - door.a)) return
+  return { dx, dd }
+}
 
 export function nearTV(s) {
-  if (s.mode !== 'walk' || s.stairStep !== flatStep || s.seat) return false
-  const p = stairLocal(s.x, s.z)
-  if (!p) return false
-  const x = p[0] - halfWidth, d = -p[1] - flatDepth
-  if (roomAt(x, d) !== 'computer' || d >= screen.d) return false
-  const dx = screen.x - x, dd = screen.d - d
-  // The open door blocks the view until you step past it.
-  if (x < door.hinge && d + dd * (door.hinge - x) / dx > door.at - (door.b - door.a)) return false
+  if (!inStudy(s) || s.seat) return false
+  const line = sight(s)
+  if (!line) return false
+  const { dx, dd } = line
   const distance = Math.hypot(dx, dd), heading = -s.yaw - stairBay.angle
   return distance <= 2.35 && dx * Math.sin(heading) + dd * Math.cos(heading) > distance * 0.68
 }
 
-// Project the glass straight onto the player rectangle. This temporary lens
-// leaves walking position, look direction and multiplayer pose untouched.
-export function tvView(width, height) {
-  // Keep room for the bezel and power controls. The embedded player needs
-  // at least 200 CSS pixels in each direction.
-  const available = Math.min(width * 0.72 * 3 / 4, height * 0.66, height - 140)
-  const pixels = Math.max(201, Math.floor(available / 3) * 3)
-  const distance = 0.45
-  const point = d => {
-    const [x, z] = stairPoint(halfWidth + screen.x, -flatDepth - d)
-    return [x, stairBay.sill + flatStep * rise + screen.y, z]
+// The cross-origin player stays in the DOM. Map its top-left pixel and axes
+// to the actual CRT plane, then apply the walking camera's perspective.
+const pixels = glass.clone().multiply(new T.Matrix4().set(
+  screen.width / width, 0, 0, -screen.width / 2,
+  0, -screen.height / height, 0, screen.height / 2,
+  0, 0, 1, 0,
+  0, 0, 0, 1,
+))
+
+export function tvProjection(camera, w, h) {
+  const m = new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(pixels)
+  const e = m.elements
+  // An edge crossing the camera plane would wrap the iframe across the room.
+  if (e[15] + Math.min(0, width * e[3]) + Math.min(0, height * e[7]) <= camera.near) return
+  // Convert clip space to CSS pixels. Preserve perspective division but
+  // flatten depth so the page's stacking order still applies.
+  for (const i of [0, 4, 12]) {
+    e[i] = (e[i] + e[i + 3]) * w / 2
+    e[i + 1] = (e[i + 3] - e[i + 1]) * h / 2
+    e[i + 2] = 0
   }
+  e[8] = e[9] = e[11] = 0
+  e[10] = 1
+  return m
+}
+
+// Fit the whole image inside the curved glass, retaining the source aspect.
+// The unlit glass remains visible at the edges of a letterboxed picture.
+export function picture(video) {
+  const aspect = video.videoWidth / video.videoHeight
+  const w = Math.min(screen.width, screen.height * aspect)
+  const h = Math.min(screen.height, screen.width / aspect)
+  const face = new T.Shape(), r = Math.min(0.021, w / 4, h / 4)
+  const a = w / 2, b = h / 2
+  face.moveTo(-a + r, -b)
+  face.lineTo(a - r, -b).quadraticCurveTo(a, -b, a, -b + r)
+  face.lineTo(a, b - r).quadraticCurveTo(a, b, a - r, b)
+  face.lineTo(-a + r, b).quadraticCurveTo(-a, b, -a, b - r)
+  face.lineTo(-a, -b + r).quadraticCurveTo(-a, -b, -a + r, -b)
+  const geometry = new T.ShapeGeometry(face, 5)
+  const { position, uv } = geometry.attributes
+  for (let i = 0; i < position.count; i++)
+    uv.setXY(i, position.getX(i) / w + 0.5, position.getY(i) / h + 0.5)
+  const map = new T.VideoTexture(video)
+  map.colorSpace = T.SRGBColorSpace
+  const mesh = new T.Mesh(geometry, new T.MeshBasicMaterial({ map, toneMapped: false, fog: false }))
+  mesh.applyMatrix4(glass)
+  mesh.translateZ(0.002)
+  return mesh
+}
+
+// Load the official API only when the embedded channel is actually in view.
+// Standalone editions never contact YouTube.
+let api
+function youtube() {
+  if (window.YT?.Player) return Promise.resolve(window.YT)
+  return api ??= new Promise(resolve => {
+    const script = document.createElement('script')
+    window.onYouTubeIframeAPIReady = () => resolve(window.YT)
+    script.src = 'https://www.youtube.com/iframe_api'
+    script.onerror = () => {
+      api = null
+      resolve(null) // The embed can still loop without clock correction.
+    }
+    document.head.append(script)
+  })
+}
+
+export function loopOffset(elapsed, duration, current) {
+  if (!(duration > 0 && Number.isFinite(duration))) return
+  const target = (elapsed / 1000) % duration
+  const gap = Math.abs(current - target)
+  // A frame on either side of the loop seam is already in sync.
+  if (Math.min(gap, duration - gap) > 0.75) return target
+}
+
+// The browser player has no WebGL depth buffer. Test the same view ray
+// against the animated visitors before putting it on the glass.
+export function blockedByVisitor(camera, visitors) {
+  const direction = new T.Vector3(x, y, z).sub(camera.position)
+  const distance = direction.length()
+  const ray = new T.Raycaster(camera.position, direction.normalize(), camera.near, distance)
+  return visitors.some(model => model.visible && ray.intersectObject(model).some(hit => hit.object.visible))
+}
+
+export function television(scene, camera) {
+  let started = null, frame, player, channel, video, tube, fileURL, presented
+  let nextCheck = 0, lastVolume
+  let source = window.bundledAssets?.['local/tape.mp4'] || (window.localViews?.length && './local/tape.mp4')
+  const online = !window.bundledAssets && /^https?:$/.test(location.protocol)
+  const elapsed = () => started === null ? null : Math.max(0, performance.now() - started)
+
+  function unload() {
+    channel?.destroy()
+    frame?.remove()
+    player = channel = frame = null
+    lastVolume = undefined
+    if (!video) return
+    video.onerror = video.onloadeddata = null
+    video.pause()
+    if (tube) {
+      tube.removeFromParent()
+      tube.material.map.dispose()
+      tube.material.dispose()
+      tube.geometry.dispose()
+      tube = null
+    }
+    video.removeAttribute('src')
+    video.load()
+    video = null
+    if (fileURL) URL.revokeObjectURL(fileURL)
+    fileURL = null
+  }
+
+  function power(ms) {
+    if (ms !== null && started === null) nextCheck = 0
+    started = ms === null ? null : performance.now() - ms
+    if (started === null) unload()
+  }
+
+  // Correct startup delay, stalls and accumulated loop drift. Don't seek
+  // during buffering, or a slow connection could get stuck reloading.
+  function align() {
+    if (started === null || performance.now() < nextCheck) return
+    if (player?.getPlayerState() === 1) {
+      const at = loopOffset(elapsed(), player.getDuration(), player.getCurrentTime())
+      if (at !== undefined) player.seekTo(at, true)
+    } else if (video?.readyState >= 2 && !video.seeking) {
+      const at = loopOffset(elapsed(), video.duration, video.currentTime)
+      if (at !== undefined) video.currentTime = at
+    } else return
+    nextCheck = performance.now() + 3000
+  }
+
+  function tune() {
+    const embed = frame = document.createElement('iframe')
+    embed.title = 'The House of Tomorrow'
+    embed.className = 'tvScreen'
+    embed.width = width
+    embed.height = height
+    embed.allow = 'autoplay; encrypted-media'
+    embed.referrerPolicy = 'strict-origin-when-cross-origin'
+    embed.tabIndex = -1
+    // YouTube requires a single-item playlist to repeat one clip.
+    embed.src = 'https://www.youtube-nocookie.com/embed/' + clip +
+      '?playsinline=1&controls=0&fs=0&disablekb=1&iv_load_policy=3&rel=0&loop=1&playlist=' + clip +
+      '&autoplay=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin)
+    document.body.append(embed)
+    youtube().then(YT => {
+      if (!YT || frame !== embed) return
+      channel = new YT.Player(embed, {
+        host: 'https://www.youtube-nocookie.com',
+        events: {
+          onReady({ target }) {
+            if (frame !== embed) return
+            player = target
+            if (embed.hidden) player.pauseVideo()
+            nextCheck = 0
+          },
+          onAutoplayBlocked({ target }) {
+            if (frame !== embed || target.isMuted()) return
+            target.mute()
+            target.playVideo()
+          },
+        },
+      })
+    })
+  }
+
+  function playTape(failed) {
+    const tape = video = document.createElement('video')
+    tape.playsInline = tape.loop = true
+    tape.onloadeddata = () => {
+      if (tape !== video || tube) return
+      if (!tape.videoWidth) return fail()
+      tube = picture(tape)
+      presented = -1
+      nextCheck = 0
+      scene.add(tube)
+    }
+    function fail() {
+      if (video !== tape) return
+      source = null
+      unload()
+      failed()
+    }
+    tape.onerror = fail
+    if (typeof source !== 'string') fileURL = URL.createObjectURL(source)
+    tape.src = fileURL || source
+    tape.play().catch(fail)
+  }
+
+  // Keep the shared clock running while away, but release the decoder and
+  // audio outside the study. Returning viewers join the current loop.
+  function update(s, muted, failed) {
+    if (started === null) return
+    if (!inStudy(s) || document.hidden) {
+      if (video || frame) unload()
+      return
+    }
+    if (!frame && !video && source) playTape(failed)
+    const distance = Math.hypot(s.x - x, s.z - z)
+    const volume = muted ? 0 : Math.round(55 / (1 + 0.24 * distance * distance))
+    if (video) video.volume = volume / 100
+    if (player && lastVolume !== volume) {
+      player.setVolume(volume)
+      lastVolume = volume
+    }
+    align()
+  }
+
+  function project(s, visitors) {
+    if (tube) presented = tube.material.map.version
+    if (started === null || source || !online || !inStudy(s) || document.hidden) return
+    const projection = sight(s) && tvProjection(camera, innerWidth, innerHeight)
+    const centre = projection && new T.Vector3(width / 2, height / 2, 0).applyMatrix4(projection)
+    const visible = centre && centre.x >= 0 && centre.x <= innerWidth && centre.y >= 0 && centre.y <= innerHeight
+    const blocked = !centre || (visitors.length && blockedByVisitor(camera, visitors))
+    if (!frame) {
+      if (!visible || blocked) return
+      tune()
+    }
+    if (!blocked) frame.style.transform = 'matrix3d(' + projection.elements.join(',') + ')'
+    if (!frame.hidden && blocked) {
+      frame.hidden = true
+      player?.pauseVideo()
+    } else if (frame.hidden && visible && !blocked) {
+      frame.hidden = false
+      nextCheck = 0
+      player?.playVideo()
+    }
+  }
+
   return {
-    from: point(screen.d - distance), to: point(screen.d),
-    width: pixels * 4 / 3, height: pixels,
-    fov: 360 / Math.PI * Math.atan(height * screen.height / (2 * pixels * distance)),
+    power, project, update, unload,
+    insert(file) { unload(); source = file },
+    get elapsed() { return elapsed() },
+    get on() { return started !== null },
+    get needsTape() { return !source && !online },
+    get needsFrame() {
+      return !!tube && (!video.requestVideoFrameCallback || tube.material.map.version !== presented)
+    },
   }
 }

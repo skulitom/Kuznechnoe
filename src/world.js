@@ -2,6 +2,7 @@ import { eyeHeight } from './walk.js'
 import { sceneOutput } from './sceneOutput.js'
 import { tremor } from './quarry.js'
 import { seatView } from './seating.js'
+import { television } from './television.js'
 import { atmosphere, lightScene, outdoorMaterials } from './atmosphere.js'
 import { precipitation } from './precipitation.js'
 import { snowTracks } from './lakeWinter.js'
@@ -245,6 +246,7 @@ export async function createWorld(canvas, townData, progress) {
       }
     }
   }
+  const tv = television(scene, camera), visitors = []
   let showWave
   function render(state, time, walkSurface = floor, snow, slot, blast) {
     const { x, z, yaw, pitch, r, mode } = state
@@ -254,11 +256,10 @@ export async function createWorld(canvas, townData, progress) {
     dandelions.visible = !season.value.y && !season.value.z
     const at = state.target
     let fov = mode === 'walk' ? (state.fov ?? 73) : (state.orbitFov ?? (innerWidth < 700 ? 62 : 46))
-    const frame = state.tvView || at
-    if (frame) {
-      camera.position.set(...frame.from)
-      view.set(...frame.to)
-      fov = frame.fov || 58
+    if (at) {
+      camera.position.set(...at.from)
+      view.set(...at.to)
+      fov = at.fov || 58
     } else if (mode === 'walk') {
       const height = walkSurface(x, z) + eyeHeight(state) + state.jump
       camera.position.set(x, height, z)
@@ -342,6 +343,7 @@ export async function createWorld(canvas, townData, progress) {
     lilies(camera.position.x, camera.position.z)
     lake.tick(time, state)
     renderer.render(scene, camera)
+    tv.project(state, visitors)
   }
   function resize() {
     renderer.setPixelRatio(software ? 0.55 : Math.min(devicePixelRatio, small ? 1.6 : 1.75))
@@ -356,9 +358,13 @@ export async function createWorld(canvas, townData, progress) {
   if (parallel) await renderer.compileAsync(scene, camera)
   return {
     cats,
+    tv,
     ship,
     data,
-    addVisitor: model => scene.add(model),
+    addVisitor(model) {
+      visitors.push(model)
+      scene.add(model)
+    },
     H: floor,
     terrain: H,
     handrails: works.handrails,
