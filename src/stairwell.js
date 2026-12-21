@@ -24,6 +24,7 @@ const concrete = [768, 1024, 512, 512],
   plaster = [1280, 1024, 768, 512]
 const white = [1728, 768, 320, 256]
 const gap = 0.105
+const ceiling = 15.286
 function group(parent, x = 0, y = 0, d = 0) {
   const g = new T.Group()
   g.position.set(x, y, -d)
@@ -290,6 +291,66 @@ function landingWindows(parts) {
   for (const sign of [-1, 1]) box(sign * 1.535, 8.92, 0.033, 0.079, 12.48, 0.149, 0x8b7063)
 }
 
+// Fit each closed flat door to its wall. u runs across the leaf as seen
+// from the landing and out measures its projection into the corridor.
+function flatDoor({ box, rod, face }, x, floor, d, nx, finish) {
+  const nd = nx ? 0 : -1
+  const at = (u, y, out) => [x - nd * u + nx * out, floor + y, d + nx * u + nd * out]
+  const block = (u, y, out, w, h, depth, color) =>
+    box(...at(u, y, out), nx ? depth : w, h, nx ? w : depth, color)
+  const hand = nx === 1 ? -1 : 1
+
+  block(0, 1.046, 0.052, 1.06, 2.092, 0.11, 0x352925)
+  face([1280 + finish * 256, 1536, 256, 512], ...at(0, 1.026, 0.111), 0.932, 2.016, nx, nd)
+  for (const side of [-1, 1])
+    block(0.501 * side, 1.04, 0.111, 0.05, 2.08, 0.034, 0x584039)
+  block(0, 2.071, 0.115, 1.066, 0.054, 0.036, 0x584039)
+  block(0, 0.015, 0.092, 0.95, 0.028, 0.103, 0x857165)
+  rod(at(0, 1.513, 0.11), at(0, 1.513, 0.125), 0.021, 0xc29a5b)
+  rod(at(0, 1.513, 0.124), at(0, 1.513, 0.13), 0.012, iron)
+  block(hand * 0.36, 0.929, 0.123, 0.047, 0.204, 0.019, 0xa38b55)
+  block(hand * 0.36, 0.97, 0.152, 0.026, 0.026, 0.064, iron)
+  block(hand * 0.303, 0.97, 0.183, 0.14, 0.023, 0.031, 0xd9b179)
+  block(hand * 0.36, 0.88, 0.136, 0.012, 0.025, 0.01, iron)
+  block(hand * 0.62, 1.34, 0.023, 0.064, 0.11, 0.036, 0xe0ccaa)
+  block(hand * 0.62, 1.34, 0.046, 0.027, 0.035, 0.016, iron)
+  block(0, 0.01, 0.382, 0.765, 0.02, 0.418, 0x342e2b)
+  block(0, 0.022, 0.382, 0.718, 0.008, 0.371, [0x866249, 0x614246, 0x515b54][finish])
+  for (const sign of [-1, 1]) {
+    for (const offset of [0.131, 0.156])
+      block(0, 0.027, 0.382 + sign * offset, 0.714, 0.003, 0.013, finish === 1 ? 0xbb9366 : 0x352e28)
+  }
+}
+
+function floorCabinet({ box, cylinder, face }, h, headroom) {
+  const x = 0.775
+  // Painted steel case, three glazed meter ports and a locked lower panel.
+  const plate = (u, y, out, w, height, depth, color) =>
+    box(x + u, h + y, back - out, w, height, depth, color)
+  plate(0, 1.328, 0.055, 1.055, 1.255, 0.116, 0x59656a)
+  plate(0, 1.332, 0.111, 1.028, 1.228, 0.03, 0xb1bcc0)
+  plate(0, 1.332, 0.129, 0.971, 1.174, 0.01, 0x303737)
+  plate(0, 1.668, 0.139, 0.955, 0.485, 0.019, 0x96a6ad)
+  plate(0, 1.083, 0.139, 0.955, 0.647, 0.019, 0x8b9ca5)
+  for (let i = 0; i < 3; i++) {
+    const u = (i - 1) * 0.297
+    plate(u, 1.637, 0.155, 0.237, 0.183, 0.019, 0x474d4c)
+    face([88 * i, 1984, 88, 64], x + u, h + 1.637, back - 0.169, 0.212, 0.155)
+  }
+  face([328, 1984, 164, 64], x, h + 1.82, back - 0.153, 0.26, 0.10)
+  face([264, 1984, 64, 64], x, h + 1.132, back - 0.153, 0.182, 0.182)
+  for (const sign of [-1, 1]) {
+    face([492, 1984, 148, 64], x + sign * 0.243, h + 0.893, back - 0.153, 0.292, 0.127)
+    plate(-0.484, 1.083 + sign * 0.204, 0.155, 0.027, 0.095, 0.03, 0x606d72)
+  }
+  plate(0.407, 1.086, 0.159, 0.044, 0.057, 0.025, 0x454b4c)
+  plate(0.407, 1.086, 0.175, 0.024, 0.01, 0.014, 0xb3b4ab)
+  for (const u of [0.25, 0.318]) {
+    cylinder(x + u, h + headroom / 2, back - 0.054, 0.026, headroom, 0x939791)
+    for (const y of [0.48, 2.19]) plate(u, y, 0.047, 0.065, 0.029, 0.08, 0x6f7373)
+  }
+}
+
 // The half-landings face the courtyard. The apartment doors stay closed.
 function landing(parts, n) {
   const { box, rod, cylinder, face, top } = parts
@@ -337,33 +398,20 @@ function landing(parts, n) {
   }
   if (!n) box(0, 7.71, back + 0.067, width, 15.836, 0.127, 0x829d8e)
   face(plaster, 0, h + pitch / 2, back, width, pitch)
-  face([n * 128, 1856, 128, 128], 0, h + 1.61, back - 0.012, 0.258, 0.258)
-  // Recessed metal doors, padded inset, peephole and brass lever.
-  for (const sign of [-1, 1]) {
-    const x = 0.814 * sign
-    box(x, h + 1.05, back - 0.07, 1.1, 2.1, 0.136, 0x463630)
-    face(
-      [1280 + 256 * ((n + (sign > 0 ? 1 : 0)) % 3), 1536, 256, 512],
-      x,
-      h + 1.025,
-      back - 0.144,
-      0.963,
-      2.046,
-    )
-    rod([x, h + 1.513, back - 0.142], [x, h + 1.513, back - 0.163], 0.016, 0xc29a5b)
-    const handle = x - 0.36 * sign
-    box(handle, h + 0.929, back - 0.164, 0.047, 0.204, 0.032, 0xa38b55)
-    box(handle + sign * 0.062, h + 0.97, back - 0.211, 0.137, 0.023, 0.039, 0xd9b179)
-    box(handle, h + 0.97, back - 0.191, 0.026, 0.026, 0.071, iron)
-    box(x, h + 0.013, back - 0.441, 0.81, 0.024, 0.46, n % 2 ? 0x413839 : 0x514941)
-    box(sign * 0.18, h + 1.34, back - 0.025, 0.059, 0.108, 0.034, 0xe0ccaa)
-    box(sign * 0.18, h + 1.34, back - 0.048, 0.026, 0.033, 0.015, iron)
-  }
-  // Warm wall lamps and a thin conduit above the landing.
-  box(0, h + 2.215, back - 0.06, 0.485, 0.21, 0.119, 0x5c5a50)
-  box(0, h + 2.215, back - 0.124, 0.445, 0.168, 0.061, 0xffefcb)
-  for (const i of [-1, 1]) box(i * 0.155, h + 2.215, back - 0.163, 0.014, 0.184, 0.031, iron)
-  box(0, h + 2.39, back - 0.029, 0.028, 0.174, 0.041, 0xc3b9a9)
+  // Looking in from the stairs, one flat on each side and one straight ahead.
+  const sideDoor = rear + 0.895
+  flatDoor(parts, -halfWidth, h, sideDoor, 1, (n + 2) % 3)
+  flatDoor(parts, -0.704, h, back, 0, n % 3)
+  flatDoor(parts, halfWidth, h, sideDoor, -1, (n + 1) % 3)
+  face([n * 128, 1856, 128, 128], 0.054, h + 1.61, back - 0.012, 0.258, 0.258)
+  // Keep the fittings under the low ceiling at the top of the building.
+  const headroom = Math.min(pitch - 0.205, ceiling - h)
+  floorCabinet(parts, h, headroom)
+  const lamp = Math.min(2.28, headroom - 0.127)
+  box(0.054, h + lamp, back - 0.06, 0.38, 0.19, 0.119, 0x5c5a50)
+  box(0.054, h + lamp, back - 0.124, 0.35, 0.15, 0.061, 0xffefcb)
+  for (const i of [-1, 1]) box(0.054 + i * 0.126, h + lamp, back - 0.163, 0.014, 0.172, 0.031, iron)
+  box(0.054, h + (lamp + headroom) / 2, back - 0.029, 0.028, headroom - lamp, 0.041, 0xc3b9a9)
   if (n) {
     for (let j = 0; j < 11; j++) {
       const x = 0.445 + 0.069 * j
@@ -461,18 +509,18 @@ function vestibule(parts) {
     [-gap, pitch - 0.177, front],
   ])
   box(-0.8, 0.05, front - 0.031, 1.41, 0.106, 0.077, 0x504a43)
-  // Bank of pressed metal mailboxes on the left.
-  box(-1.48, 1.39, 1.1, 0.12, 0.951, 1.253, 0x4f5556)
+  // One row of three mailboxes for each residential landing.
+  box(-1.48, 1.39, 1.1, 0.12, 0.951, 0.95, 0x4f5556)
   for (let j = 0; j < 5; j++)
-    for (let i = 0; i < 4; i++) {
-      const d = 0.646 + 0.301 * i,
+    for (let i = 0; i < 3; i++) {
+      const d = 1.1 + 0.301 * (i - 1),
         h = 1.032 + j * 0.18
       box(-1.393, h, d, 0.075, 0.171, 0.292, j % 2 ? 0x999f9d : 0xa7aca9)
       box(-1.35, h + 0.044, d, 0.013, 0.018, 0.226, 0x3c3d39)
       box(-1.35, h - 0.032, d - 0.057, 0.015, 0.04, 0.094, enamel)
       rod([-1.35, h - 0.039, d + 0.094], [-1.327, h - 0.039, d + 0.094], 0.014, iron)
     }
-  box(0, 15.374, back / 2, 3.15, 0.176, back, 0xe6ddc7)
+  box(0, ceiling + 0.088, back / 2, 3.15, 0.176, back, 0xe6ddc7)
   // Guard the space over the last return flight at the fifth floor.
   for (let i = 0; i <= 9; i++) {
     const x = -0.13 - i * 0.15

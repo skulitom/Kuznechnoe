@@ -194,11 +194,26 @@ export function stairPaint(surface) {
     })
     for (let i = 0; i < 3; i++)
       cell(1280 + i * 256, 1536, 256, 512, ['#89583c', '#563537', '#605855'][i], (a, b) => {
-        for (const y of [24, 321]) {
-          const size = y === 24 ? 261 : 144
-          rect(25, y, 206, size, '#1b15105d')
-          rect(28, y + 3, 200, size - 6, '#e7cc973c')
-          rect(36, y + 11, 184, size - 22, ['#784930', '#573535', '#524b49'][i])
+        // Three finishes help distinguish the doors as you turn on the landing.
+        if (i === 2) {
+          for (let y = 36; y < 490; y += 55) {
+            rect(11, y, a - 22, 4, '#241e1a99')
+            rect(11, y + 4, a - 22, 2, '#b3a18a88')
+          }
+        } else {
+          for (const y of [24, 321]) {
+            const size = y === 24 ? 261 : 144
+            rect(25, y, 206, size, '#1b15105d')
+            rect(28, y + 3, 200, size - 6, '#e7cc973c')
+            rect(36, y + 11, 184, size - 22, i ? '#573535' : '#784930')
+          }
+          if (!i) {
+            for (let x = 1; x < a; x += 2) {
+              const y = (x * 173) % b
+              rect(x, y, 1, 157, '#341b0e24')
+              rect(x, (y + 157) % b, 1, 162, '#f7c47114')
+            }
+          }
         }
         worn(a, b, 780)
       })
@@ -219,6 +234,60 @@ export function stairPaint(surface) {
         rect(a - j, 0, 1, b, 'rgba(201,207,209,' + (0.18 + 0.16 * Math.cos(j * 0.42)) + ')')
       }
       shade(a, b, false, 0.48)
+    })
+    // The strip below the floor numbers holds the small electrical fittings.
+    for (let i = 0; i < 3; i++)
+      cell(88 * i, 1984, 88, 64, '#202424', (a, b) => {
+        rect(6, 5, 76, 53, '#101415')
+        rect(11, 9, 66, 44, '#dddac6')
+        rect(17, 14, 54, 15, '#242426')
+        rect(62, 14, 9, 15, '#94382f')
+        g.fillStyle = '#ffffe3'
+        g.font = 'bold 12px monospace'
+        g.textAlign = 'center'
+        g.fillText(['036427', '071892', '046381'][i], 44, 26)
+        g.fillStyle = '#30302a'
+        g.font = 'bold 8px Arial'
+        g.fillText('кВт·ч', 44, 38)
+        rect(16, 42, 56, 5, '#504d48')
+        rect(22 + i * 14, 42, 7, 5, '#a73d2e')
+        g.fillStyle = '#c6e1f539'
+        g.beginPath()
+        g.moveTo(4, 3)
+        g.lineTo(55, 3)
+        g.lineTo(23, 60)
+        g.lineTo(4, 60)
+        g.fill()
+        shade(a, b, false, 0.65)
+      })
+    cell(264, 1984, 64, 64, '#dddaca', () => {
+      g.fillStyle = '#eebd25'
+      g.strokeStyle = '#191a17'
+      g.lineWidth = 3
+      g.lineJoin = 'round'
+      g.beginPath()
+      g.moveTo(32, 5)
+      g.lineTo(60, 56)
+      g.lineTo(4, 56)
+      g.closePath()
+      g.fill()
+      g.stroke()
+      g.fillStyle = '#181915'
+      g.fill(new Path2D('M35 16 L24 37 L32 35 L29 46 L26 43 L29 51 L36 44 L32 46 L40 29 L31 32 L39 18 Z'))
+    })
+    cell(328, 1984, 164, 64, '#343e42', (a, b) => {
+      rect(4, 4, a - 8, b - 8, '#e5dfcb')
+      rect(6, 6, a - 12, b - 12, '#343e42')
+      g.font = 'bold 19px Arial'
+      g.textAlign = 'center'
+      g.fillStyle = '#f2eeda'
+      g.fillText('ЭЛЕКТРОЩИТ', a / 2, 39)
+    })
+    cell(492, 1984, 148, 64, '#87989e', (a) => {
+      for (let j = 0; j < 5; j++) {
+        rect(6, 6 + j * 11, a - 12, 2, '#b2bfc1')
+        rect(6, 9 + j * 11, a - 12, 5, '#394246')
+      }
     })
     const grain = g.getImageData(0, 0, w, h),
       data = grain.data
