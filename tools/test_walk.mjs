@@ -133,6 +133,7 @@ import { journey } from '../src/world.js'
 import { sampler } from '../src/landscape.js'
 import { addCrown, plantShrub, plantTree } from '../src/treePlacement.js'
 import { treeShade } from '../src/treeShade.js'
+import { plantPatches, wildPlants } from '../src/wildPlants.js'
 import { nearbyTrees, treeLimits } from '../src/treeDetail.js'
 import { footpaths, pathLift } from '../src/footpaths.js'
 import { roadProfiles, gravelWidth } from '../src/roadSurface.js'
@@ -3498,6 +3499,74 @@ test('the first opaque trunk pixels penetrate the bank without shortening the tr
       assert.ok(Math.abs(base + size - (ground + height)) < 1e-6)
     }
   }
+})
+
+test('wild plants reuse clear ground and leave treads, roads, the trail and water open', () => {
+  const walks = footpaths()
+  walks.add([{ x: -40, z: 7 }, { x: 40, z: 7 }], 2)
+  const roads = roadIndex([[[[-40, -4], [40, -4]], 4]])
+  const wet = (x, z) => x > 18 && z < 15
+  const grass = [], meadow = []
+  for (let i = 0; i < 6400; i++) {
+    const x = (i % 80) - 40, z = Math.floor(i / 80) * .35 - 14
+    grass.push(x, 10, z, i % 3 ? .63 : .18)
+    meadow.push(1164 + x * .21, 20, 132 + z * .22, .58)
+  }
+  const patches = plantPatches({ grass, meadow }, roads, walks, wet)
+  assert.deepEqual(patches, plantPatches({ grass, meadow }, roads, walks, wet))
+  const kinds = new Set()
+  for (const rows of patches.values()) {
+    for (let i = 0; i < rows.length; i += 5) {
+      const [x, y, z, h, type] = rows.subarray(i, i + 5)
+      assert.ok(!wet(x, z) && !roads.blocked(x, z, null, .1))
+      assert.ok(Math.abs(z - 7) > .82)
+      assert.ok(trackMargin(x, z) > .1)
+      assert.ok(Math.abs(y - (x < 100 ? 10.042 : 20.006)) < .00001)
+      assert.ok(h > 0)
+      kinds.add(type)
+    }
+  }
+  assert.equal(kinds.size, 7)
+  assert.equal(plantPatches({ grass: [0, 0, 0, -.5], meadow: [] }, roads, walks, wet).size, 0)
+})
+
+test('walking past a cell edge keeps plant roots fixed and snow clears only soft growth and its shade', () => {
+  const plants = { grass: [], meadow: [] }
+  for (let i = 0; i < 3600; i++)
+    plants.grass.push(i % 60 - 15, 1, Math.floor(i / 60) - 30, i % 5 ? .66 : .16)
+  const scene = new THREE.Scene(), shade = treeShade()
+  const patches = plantPatches(plants, roadIndex([]), footpaths(), () => false)
+  const season = { value: new THREE.Vector3() }
+  const camera = new THREE.PerspectiveCamera()
+  const stream = wildPlants(scene, patches, season, { value: 0 }, { value: 0 }, true, null)
+  function visit(x, y = 1) {
+    camera.position.set(x, y, 0)
+    shade.update(camera.position, stream(camera))
+    const nearby = []
+    for (const { name, geometry: geo, visible } of scene.children) {
+      if (!visible) continue
+      assert.ok(geo.attributes.position.array.every(Number.isFinite))
+      assert.ok(geo.index.array.every(n => n < geo.attributes.position.count))
+      const { root } = geo.attributes
+      for (let i = 0; i < geo.instanceCount; i++) {
+        const p = new THREE.Vector4().fromBufferAttribute(root, i)
+        if (Math.hypot(p.x - 16, p.z) < 12) nearby.push([name, ...p.toArray()])
+      }
+    }
+    return nearby
+  }
+  const summer = visit(15.99)
+  assert.equal(new Set(summer.map(row => row[0])).size, 7)
+  assert.equal(stream(camera), undefined, 'stationary camera should reuse all buffers')
+  assert.deepEqual(visit(16.01), summer)
+  const green = shade.map.image.data.slice()
+  season.value.z = 1
+  const winter = visit(16.01)
+  assert.deepEqual(winter, summer.filter(([kind]) => ['pine', 'brush'].includes(kind)))
+  assert.ok(shade.map.image.data.some((v, i) => v < green[i]))
+  assert.deepEqual(visit(16, 200), [])
+  season.value.z = 0
+  assert.deepEqual(visit(16), summer)
 })
 
 test('woodland detail is rooted and repeatable across tile, height and road boundaries', () => {

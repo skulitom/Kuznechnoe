@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { frond } from './plantAtlas.js'
 import { hillGarden } from './lookout.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { switchClearing } from './rockShip.js'
@@ -262,45 +263,64 @@ export function undergrowth(scene, H, season, assets, plants, roads, rand, ridge
     [9.7, -1.01],
   ])
     sprouts.push(ruinsPoint(u, v))
+  // Widen the narrow strip of verge into irregular stands below the
+  // understorey. Keep the original seed for the ferns and the hill garden.
+  let seed = 7684
+  const sample = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  for (const [line, width] of forestTracks) {
+    for (let j = 1; j < line.length; j++) {
+      const [x, z] = line[j - 1], [u, v] = line[j]
+      const length = Math.hypot(u - x, v - z)
+      for (let i = 0; i < length * 32; i++) {
+        const t = sample(), r = (width * .5 + .52 + sample() * 3.6) * (i % 2 ? 1 : -1)
+        const X = x + (u - x) * t - (v - z) * r / length
+        const Z = z + (v - z) * t + (u - x) * r / length
+        const vigour = Math.sin(X * .68 + Z * .91) + cos(Z * 1.69 - X * .4)
+        if (Z < 116 || vigour < -.95 || trackMargin(X, Z) < .48 ||
+            roads.blocked(X, Z, null, .54) || switchClearing(X, Z)) continue
+        const y = ground(X, Z)
+        if (y - H(X, Z) < .12) plants.meadow.push(X, y, Z, .13 + sample() * (.44 + .17 * vigour))
+      }
+    }
+  }
   ferns(scene, sprouts, season, rand, ground)
   hillGarden(H, ground, plants, roads, tree)
   finish()
 }
 
 export function ferns(scene, sprouts, season, rand, ground) {
-  const blade = new T.PlaneGeometry(0.233, 1, 1, 7)
+  const sheet = document.createElement('canvas')
+  sheet.width = sheet.height = 256
+  const ctx = sheet.getContext('2d')
+  ctx.lineCap = 'round'
+  frond(ctx)
+  const map = new T.CanvasTexture(sheet)
+  map.colorSpace = T.SRGBColorSpace
+  const blade = new T.PlaneGeometry(.32, 1, 1, 7)
   const { position } = blade.attributes
   for (let i = 0; i < position.count; i++) {
-    const t = position.getY(i) + 0.5
-    position.setXYZ(i, position.getX(i), t * (1.32 - t), t * t * 0.67)
+    const t = position.getY(i) + .5
+    position.setXYZ(i, position.getX(i), t * (1.28 - t), t ** 1.62 * .74)
   }
   blade.computeVertexNormals()
-  const material = new T.MeshLambertMaterial({ side: T.DoubleSide })
+  const material = new T.MeshLambertMaterial({ map, alphaTest: .31, side: T.DoubleSide })
   material.onBeforeCompile = (s) => {
     s.uniforms.season = season
-    s.vertexShader = 'varying vec2 vLeaf;\n' + s.vertexShader.replace('#include <uv_vertex>', 'vLeaf=uv;')
-    s.fragmentShader =
-      'varying vec2 vLeaf; uniform vec3 season;\n' +
-      s.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-   vec2 p=vLeaf;
-   float x=abs(p.x-.5)*2.;
-   float width=sqrt(max(0.,1.-pow(abs(p.y*1.98-.8),2.)));
-   float l=fract(16.*p.y-1.63*x);
-   if(season.z>.5 || (x>.031 && (x>width || abs(l-.5)>.432-.32*x)))discard;
-   vec3 stem=mix(vec3(.061,.177,.026),vec3(.343,.219,.055),season.y);
-   diffuseColor.rgb=stem*(.36+p.y*.88+.217*l+.17*x);
-  `,
-      )
+    s.fragmentShader = 'uniform vec3 season;\n' + s.fragmentShader.replace(
+      '#include <map_fragment>', `
+        #include <map_fragment>
+        if (season.z > .5) discard;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.42,.65,.19)*diffuseColor.g, season.y);
+        diffuseColor.rgb *= .44+.68*vMapUv.y;
+      `)
   }
   const leaves = new T.InstancedMesh(blade, material, sprouts.length * 6)
   const transform = new T.Object3D()
   for (const [i, [x, z]] of sprouts.entries()) {
-    const h = 0.47 + rand() * 0.91
+    const h = .42 + rand() * .62
     transform.position.set(x, ground(x, z) - 0.045, z)
     for (let j = 0; j < 6; j++) {
-      transform.rotation.set(rand() * 0.62 - 0.64, 1.0472 * j + rand() * 0.71, 0, 'YXZ')
+      transform.rotation.set(rand() * .62 - .48, 1.0472 * j + rand() * .71, 0, 'YXZ')
       transform.scale.setScalar((0.66 + rand() * 0.52) * h)
       transform.updateMatrix()
       leaves.setMatrixAt(i * 6 + j, transform.matrix)

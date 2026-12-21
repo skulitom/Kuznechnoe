@@ -22,16 +22,16 @@ export function treeShade() {
       cells.get(key).push(i)
     }
   }
-  function stamp(i) {
-    const r = density * Math.min(1.62, 0.16 + positions[i + 3] * 0.078)
-    const u = (positions[i] - centre.x) * density + (n - 1) * 0.5
-    const v = (positions[i + 2] - centre.y) * density + (n - 1) * 0.5
+  function stamp(x, z, radius, strength = 1) {
+    const r = density * radius
+    const u = (x - centre.x) * density + (n - 1) * 0.5
+    const v = (z - centre.y) * density + (n - 1) * 0.5
     for (let j = Math.max(0, Math.ceil(v - r)); j <= Math.min(n - 1, v + r); j++) {
       for (let k = Math.max(0, Math.ceil(u - r)); k <= Math.min(n - 1, u + r); k++) {
         const q = ((j - v) ** 2 + (k - u) ** 2) / (r * r)
         if (q >= 1) continue
         const dst = j * n + k
-        pixels[dst] = Math.max(pixels[dst], 255 * (1 - q) ** 3)
+        pixels[dst] = Math.max(pixels[dst], 255 * strength * (1 - q) ** 3)
       }
     }
   }
@@ -48,13 +48,17 @@ export function treeShade() {
         if (group) for (const id of group) list.push(id)
       }
   }
-  function update({ x, z }) {
+  function update({ x, z }, stampPlants) {
     const a = cell(x), b = cell(z)
-    if (centre.x === a * 16 + 8 && centre.y === b * 16 + 8) return
+    if (!stampPlants && centre.x === a * 16 + 8 && centre.y === b * 16 + 8) return
     centre.set(a * 16 + 8, b * 16 + 8)
     pixels.fill(0)
     collect(nearby, 32)
-    for (const i of nearby) stamp(i * 4)
+    for (const i of nearby) {
+      const p = i * 4
+      stamp(positions[p], positions[p + 2], Math.min(1.62, 0.16 + positions[p + 3] * 0.078))
+    }
+    stampPlants?.(stamp)
     map.needsUpdate = true
   }
   return { index, update, map, centre, nearby, collect }

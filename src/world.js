@@ -24,6 +24,7 @@ import { channels, banks } from './streams.js'
 import { graniteField } from './granite.js'
 import { cutExcavation } from './forestPlan.js'
 import { meadow } from './meadow.js'
+import { plantPatches, wildPlants } from './wildPlants.js'
 import { stationFloor } from './stationPlan.js'
 import { crossingFloor } from './levelCrossing.js'
 import { hillPaths } from './lookout.js'
@@ -205,6 +206,8 @@ export async function createWorld(canvas, townData, progress) {
   walks.trim(plants.meadow)
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small)
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, walks)
+  const patches = plantPatches(plants, roads, walks, streams.inside)
+  const wild = wildPlants(scene, patches, season, overcast, breeze, small)
   const cats = neighbourhoodCats(scene, H, roads)
   walks.clear() // Only the packed GPU data is needed after planting.
   const showSnow = snowView(scene, camera, roads, reduced)
@@ -309,7 +312,8 @@ export async function createWorld(canvas, townData, progress) {
     updatePower?.(state)
     updateStairs(camera.position, state)
     roadside(camera)
-    shade.update(camera.position)
+    const stampPlants = wild(camera)
+    shade.update(camera.position, stampPlants)
     grassVisibility(camera)
     dryGrass(camera)
     youngGrass(camera)

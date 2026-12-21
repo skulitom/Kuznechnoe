@@ -1,0 +1,262 @@
+import * as T from 'three'
+
+// Sprays grow from the bottom centre. Leave a gutter for filtered edges.
+export const tile = {
+  mat: 0,
+  pink: 1,
+  white: 2,
+  divided: 3,
+  cream: 4,
+  grass: 5,
+  fern: 6,
+  herb: 7,
+  birch: 8,
+  willow: 9,
+  needles: 10,
+  candle: 11,
+  bareBirch: 12,
+  bareWillow: 13,
+  leaves: 14,
+  spent: 15,
+}
+
+const { sin, cos, PI } = Math
+function stroke(g, colour, width, x, y, u, v) {
+  g.strokeStyle = colour
+  g.lineWidth = width
+  g.beginPath()
+  g.moveTo(x, y)
+  g.lineTo(u, v)
+  g.stroke()
+}
+
+function oval(g, colour, x, y, w, h, a = 0) {
+  g.fillStyle = colour
+  g.beginPath()
+  g.ellipse(x, y, w, h, a, 0, 2 * PI)
+  g.fill()
+}
+
+// The same lobed frond is used in the shade beneath mature trees.
+export function frond(g) {
+  stroke(g, '#bfd97a', 2.7, 128, 254, 128, 8)
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 17; i++) {
+      const t = (i + 0.28 * side) / 17
+      const len = 100 * (1 - t ** 1.5) ** 0.72 * (0.85 + 0.12 * sin(9 * t) + 0.07 * sin(i * 23))
+      g.save()
+      g.translate(128, 211 - t * 201)
+      g.rotate(side * (1.32 - 0.68 * t))
+      const width = 5.47 - 2.94 * t
+      for (let j = 0; j < 11; j++) {
+        const u = j / 11
+        const shade = 37 + 12 * t + 5 * sin(i * 13 + j)
+        oval(g, 'hsl(124 31% ' + shade + '%)', 0, -u * len, width * (1 - 0.76 * u), len * 0.091)
+      }
+      stroke(g, '#a9c670', 1.35, 0, 0, 0, -len * 0.92)
+      g.restore()
+    }
+  }
+}
+
+export function plantAtlas() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1024
+  const g = canvas.getContext('2d')
+  let seed = 1483
+  const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  g.lineCap = 'round'
+  function paint(id, draw) {
+    g.save()
+    g.translate((id % 4) * 256, Math.floor(id / 4) * 256)
+    g.beginPath()
+    g.rect(3, 3, 250, 250)
+    g.clip()
+    draw()
+    g.restore()
+  }
+  function clover(x, y, r) {
+    g.save()
+    g.translate(x, y)
+    g.rotate(rand() * 6.28)
+    for (let j = 0; j < 3; j++) {
+      g.rotate(2.094)
+      const l = r * (0.8 + rand() * 0.2)
+      oval(g, '#142d1ab5', 0.5, -l + 1, l * 0.82, l * 1.06)
+      oval(g, 'hsl(' + (96 + 43 * rand()) + ' 35% ' + (27 + 18 * rand()) + '%)', 0, -l, l * 0.77, l)
+      for (const side of [-1, 1]) stroke(g, '#d6f6ad60', l * 0.14, 0, -l * 1.28, side * l * 0.6, -0.92 * l)
+      stroke(g, '#e5efb94b', 0.72, 0, 0, 0, -l * 1.84)
+    }
+    g.restore()
+  }
+  paint(tile.mat, () => {
+    for (let j = 0; j < 93; j++) {
+      const r = 94 * Math.sqrt(rand()),
+        a = rand() * 6.28
+      const x = 128 + r * cos(a),
+        y = 128 + r * sin(a)
+      stroke(g, '#597d32', 1.6, x, y, (x + 128) * 0.5, (y + 128) * 0.5)
+      clover(x, y, 8 + rand() * 10)
+    }
+  })
+  // Keep the same stems under budding, flowering and spent clover.
+  const clump = Array.from({ length: 9 }, (_, j) => [38 + j * 22, 32 + rand() * 104, 93 + rand() * 70])
+  for (const id of [tile.pink, tile.white, tile.leaves, tile.spent])
+    paint(id, () => {
+      for (const [i, [x, y, foot]] of clump.entries()) {
+        stroke(g, '#799148', 2, foot, 255, x, y)
+        for (const f of [0.32, 0.64, 1]) clover(foot + (x - foot) * f, 255 + (y - 255) * f, 10 + 5 * rand())
+        if (i % 4 !== 1 || id === tile.leaves) continue
+        const hues =
+          id === tile.spent
+            ? ['#71483a', '#b0855b', '#d3af78']
+            : id === tile.white
+              ? ['#b1a889', '#f2eacc', '#fffef3']
+              : ['#973359', '#de6597', '#ffbdd6']
+        for (let k = 0; k < 52; k++) {
+          const a = 2.4 * k,
+            r = Math.sqrt(k / 52)
+          oval(
+            g,
+            hues[Math.max(0, Math.min(2, Math.round(1 - r * sin(a) + 0.41 * cos(7 * k))))],
+            x + 11 * r * cos(a),
+            y - 9 + 13 * r * sin(a),
+            2.6,
+            4,
+            r * cos(a),
+          )
+        }
+      }
+    })
+  // Long, deeply divided leaves around a reddish central rib.
+  function divided(x, y, scale, angle) {
+    g.save()
+    g.translate(x, y)
+    g.rotate(angle)
+    g.scale(scale, scale)
+    for (let j = 0; j < 6; j++) {
+      const t = j / 6
+      for (const s of [-1, 1]) {
+        const len = 120 * (1 - t * 0.83)
+        const a = s * (1.05 - t * 0.55)
+        const base = -36 - t * 193 + s * 2
+        const dx = sin(a) * len,
+          dy = -cos(a) * len
+        oval(g, j % 2 ? '#548050' : '#659265', dx * 0.5, base + dy * 0.5, 7.7 - t * 5, len * 0.53, a)
+        for (const f of [0.31, 0.58]) oval(g, '#638d5e', dx * f, base + dy * f - 10, 5, len * 0.21, a * 0.37)
+        stroke(g, '#9bb785', 1.6, 0, base, dx, base + dy)
+      }
+    }
+    stroke(g, '#a8bc8a', 3, 0, 0, 0, -232)
+    oval(g, '#7c9f62', 0, -210, 6, 39)
+    g.restore()
+  }
+  paint(tile.divided, () => divided(128, 254, 1, 0))
+  paint(tile.herb, () => {
+    stroke(g, '#6d3e3e', 4, 128, 254, 128, 31)
+    for (let j = 0; j < 12; j++)
+      divided(128, 241 - 17 * j, 0.39 - 0.023 * j, (j % 2 ? 1 : -1) * (1.35 - 0.094 * j))
+  })
+  paint(tile.fern, () => frond(g))
+  for (const id of [tile.cream, tile.grass])
+    paint(id, () => {
+      const grass = id === tile.grass
+      for (let j = 0; j < (grass ? 36 : 8); j++) {
+        const x = 38 + 178 * rand(),
+          y = 41 + rand() ** 1.5 * 128
+        const foot = 90 + rand() * 76
+        g.strokeStyle = grass ? (j % 2 ? '#78944a' : '#617939') : '#809142'
+        g.lineWidth = 1.3 + rand()
+        g.beginPath()
+        g.moveTo(foot, 254)
+        g.quadraticCurveTo(foot, 166, x, y)
+        g.stroke()
+        if (grass && j % 6) {
+          oval(g, g.strokeStyle, x + (x - foot) * 0.13, y - 12, 1.9, 20, (x - foot) * 0.009)
+          continue
+        }
+        for (let k = 0; k < 11; k++) {
+          const u = x + (rand() - 0.5) * (grass ? 14 : 42)
+          const v = y - k * (grass ? 3.2 : 1.94)
+          stroke(g, '#afab66', 1.1, x, y + 2, u, v)
+          if (grass) oval(g, k % 3 ? '#a09868' : '#d4ca99', u, v, 1.7, 4, 0.26)
+          else
+            for (let f = 0; f < 5; f++)
+              oval(g, f % 2 ? '#ddd486' : '#fff6c5', u + rand() * 9, v + rand() * 6, 2.1, 2.1)
+        }
+      }
+    })
+  // Alternating pointed birch and oval willow leaves with a folded margin.
+  function leaf(x, y, angle, l, birch) {
+    g.save()
+    g.translate(x, y)
+    g.rotate(angle)
+    const w = (birch ? 0.38 : 0.26) * l
+    const light = 28 + rand() * 19,
+      hue = birch ? 85 : 110
+    for (const side of [-1, 1]) {
+      g.beginPath()
+      g.moveTo(0, 0)
+      for (let k = 1; k <= 26; k++) {
+        const t = k / 26
+        const width = birch ? Math.pow(sin(PI * t), 0.65) * (1.5 - t) : sin(PI * t) ** 0.7
+        g.lineTo(side * width * w * (k % 2 ? 1 : 0.91), -t * l)
+      }
+      g.fillStyle = 'hsl(' + hue + ' 47% ' + (light + side * 4) + '%)'
+      g.fill()
+      for (const t of [0.16, 0.32, 0.48, 0.64])
+        stroke(g, '#d0eaaa70', 0.85, 0, -t * l, w * side * (1.13 - t), -(t + 0.21) * l)
+    }
+    stroke(g, '#d7e9a995', 1.25, 0, 0, 0, -l)
+    g.restore()
+  }
+  for (const birch of [true, false]) {
+    const leaves = []
+    const id = birch ? tile.birch : tile.willow
+    paint(id, () => {
+      stroke(g, '#634839', 4, 128, 254, 128, 52)
+      for (let j = 0; j < 6; j++) {
+        const s = j % 2 ? -1 : 1
+        const dx = s * (68 - 6 * j),
+          y = 221 - j * 27
+        stroke(g, '#665645', 2, 128, y, 128 + dx, y - 63)
+        for (let k = 1; k <= 5; k++) {
+          const a = s * (k % 2 ? 1.27 : -0.38) + rand() * 0.72
+          leaves.push([128 + (dx * k) / 5, y - k * 12.6, a, 27 + rand() * 24, birch])
+        }
+      }
+    })
+    paint(id + 4, () => g.drawImage(canvas, (id % 4) * 256, 512, 256, 256, 0, 0, 256, 256))
+    paint(id, () => {
+      for (const args of leaves) leaf(...args)
+    })
+  }
+  for (const id of [tile.needles, tile.candle])
+    paint(id, () => {
+      const tips =
+        id === tile.needles
+          ? [
+              [128, 245, 48, 104],
+              [128, 212, 202, 77],
+              [128, 254, 132, 38],
+            ]
+          : [[128, 254, 128, 46]]
+      for (const [x, y, u, v] of tips) {
+        stroke(g, '#805334', 5, x, y, u, v)
+        for (let j = 0; j < 181; j++) {
+          const t = 0.12 + rand() * 0.88,
+            a = x + t * (u - x),
+            b = y + t * (v - y)
+          const angle = Math.atan2(u - x, y - v) + (rand() - 0.5) * 2.6
+          const len = (19 + rand() * 32) * (1 - 0.38 * t)
+          const c = 'hsl(' + (117 - 36 * t) + ' 34% ' + (17 + 14 * t + rand() * 22) + '%)'
+          stroke(g, c, 1.1 + rand(), a, b, a + sin(angle) * len, b - cos(angle) * len)
+        }
+        stroke(g, '#c2ac66', 3, u, v, u + (u - x) * 0.1, v - 24)
+      }
+    })
+  const texture = new T.CanvasTexture(canvas)
+  texture.premultiplyAlpha = true
+  texture.anisotropy = 2
+  return texture
+}

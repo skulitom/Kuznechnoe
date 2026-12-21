@@ -103,11 +103,20 @@ export function treeShape(type) {
     return finish()
   }
   if (type === 4) {
-    for (let i = 0; i < 6; i++) {
-      const a = i * 2.4,
-        h = 0.42 + 0.58 * random()
-      const root = radial(a, random() * 0.18, -0.084)
-      fan(root, root.clone().add(radial(a, h * 0.91, h)), h * 0.66, 3, 0.65 * random())
+    // Unfurl from one crown, from upright young blades to arching outer ones.
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4, reach = .29 + i * .076
+      const right = radial(a + 1.57, .132 + .074 * random(), .048 * (random() - .5))
+      const normal = radial(a, -.52, .85)
+      const height = .83 + random() * .36
+      for (let k = 0; k <= 4; k++) {
+        const t = k / 4
+        const p = radial(a, reach * t ** 1.63, -.065 + t * (1.34 - t * reach) * height)
+        const n = pos.length / 3
+        vertex(p.clone().sub(right), normal, 0, t, 3)
+        vertex(p.clone().add(right), normal, 1, t, 3)
+        if (k) quad(n - 2, n - 1, n + 1, n)
+      }
     }
     return finish()
   }
@@ -306,7 +315,7 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
           float sun=abs(dot(lightNormal,sunRay));
           float radial=(.39+.76*st.y)*(.79+.55*sun*(1.-overcast));
           c=tint*(.19+1.91*tone*tone)*radial*(.55+.86*level);
-          if(fern)c=mix(vec3(.21,.33,.059),vec3(.52,.23,.048),season.y)*tone*radial*(.36+.64*st.y)*(.56+frost);
+          if(fern)c=mix(vec3(.093,.29,.117),vec3(.52,.23,.048),season.y)*tone*radial*(.62+.55*st.y)*(.73+frost);
           else if(texel.r>texel.g)c=vec3(.051,.037,.025)*(.49+.59*level);
           else if(kind<3.5)c=mix(c,vec3(.68,.76,.81),season.z*frost*st.y*smoothstep(.54,.98,tone));
         }

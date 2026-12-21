@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { frond } from './plantAtlas.js'
 
 // Each square starts at the branch collar (bottom centre). Draw dormant
 // twigs separately so winter keeps the very same forks behind the leaves.
@@ -91,30 +92,10 @@ export function branchAtlas() {
     for (const leaf of leaves) blade(...leaf)
     g.restore()
   }
-  // Ground ferns. Pinnae shorten towards the tip of each frond.
   g.save()
   g.translate(0, 512)
-  for (let j = 0; j < 5; j++) {
-    const theta = (j - 2) * 0.245 + rand() * 0.087
-    const l = 230 + rand() * 218 - Math.abs(theta) * 200
-    const light = 110 + rand() * 95
-    let x = 256,
-      y = 510
-    for (let i = 1; i <= 23; i++) {
-      const t = i / 23,
-        a = theta * (0.23 + 3.1 * t)
-      const u = x + (Math.sin(a) * l) / 23,
-        v = y - (Math.cos(a) * l) / 23
-      stroke(x, y, u, v, 3.7 - 3 * t, '#00a800')
-      if (i > 4)
-        for (const side of [-1, 1]) {
-          const length = 48 * Math.pow(Math.sin((t - 0.13) * 3.6), 0.68)
-          blade(u, v, a + side * (1.2 - t * 0.5), length, 3.1 + length * 0.107, light * (0.7 + t * 0.39))
-        }
-      x = u
-      y = v
-    }
-  }
+  g.scale(2, 2)
+  frond(g)
   g.restore()
   const texture = new T.CanvasTexture(sheet)
   texture.anisotropy = 2
