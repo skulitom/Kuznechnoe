@@ -1,6 +1,7 @@
 import { dryStrip, highMeadow, pinePaths } from './ridgeClearings.js'
 import { markerColor } from './partyPlayers.js'
 import { cutThroughs } from './pioneerGreen.js'
+import { shopBays, shopWalks } from './shopApproaches.js'
 import { mapStadium } from './stadiumSurface.js'
 import { basin, potRings, courtPaving, beds } from './fountainPlan.js'
 import { yardLane, yardTracks, yardFences, novSheds, workshopRows } from './novYards.js'
@@ -175,6 +176,7 @@ export function atlas(canvas, data, H) {
         '#ddd6ce',
       )
       fill(serviceApron.map(([x, z]) => market.point(x, z)), '#ccc7c0')
+      for (const bay of shopBays) fill(bay.ring, bay.asphalt ? '#ddd6ce' : '#e3d7bf')
       fill(
         [
           [0, 0],
@@ -228,6 +230,7 @@ export function atlas(canvas, data, H) {
         for (const { point, w } of pondFences) stroke([point(-w / 2, 0), point(w / 2, 0)], '#928a73', 0.8 / s)
       }
       for (const path of cutThroughs) stroke(path, '#f6e3bf', 1.03)
+      for (const [path, width] of shopWalks) stroke(path, '#f6e3bf', width)
       for (const ring of stopBay) fill(ring, '#fffef2')
       fill(stopPad.ring, '#d4cfc6')
       fill(stopShelter.ring, '#457761')

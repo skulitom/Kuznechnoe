@@ -8,6 +8,7 @@ import { snowTracks } from './lakeWinter.js'
 import { snowView } from './snowView.js'
 import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
+import { shopWalks } from './shopApproaches.js'
 import { eastWood } from './eastWood.js'
 import { eastGrade, ridgeOpening, woodlandRoad } from './eastRidge.js'
 import { gradeServiceYard } from './novostroyekPlan.js'
@@ -110,7 +111,7 @@ export async function createWorld(canvas, townData, progress) {
   const overcast = { value: 0 }
   const climate = atmosphere()
   const dome = sky(scene, overcast, season, climate)
-  const roads = roadIndex([...data.roads, ...hillPaths, ...yardTracks])
+  const roads = roadIndex([...data.roads, ...hillPaths, ...yardTracks, ...shopWalks])
   yardGrade(raw, H, roads)
   const easternTracks = roadIndex(data.roads.filter(([line]) => woodlandRoad(line)))
   const streams = channels(data, H, roads)

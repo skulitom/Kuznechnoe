@@ -22,6 +22,7 @@ import { laneCars, laneLamps, laneHatch, laneTrees, vergeTrees } from './lane.js
 import { supermarketCars } from './novostroyekPlan.js'
 import { slopeCars } from './novostroyekAscent.js'
 import { yardCars } from './shopPlan.js'
+import { approachCars, approachTrees } from './shopApproaches.js'
 import { courtParked, officeTrees, officeObstacles } from './gagarinaCourt.js'
 import { elevations } from './frontage.js'
 import { mail } from './plazas.js'
@@ -50,6 +51,7 @@ export const parked = [
   [1002.56, -109.44, 0.384, 0x455068, 'car'],
   ...yardCars,
   ...supermarketCars,
+  ...approachCars,
   ...slopeCars,
   ...plotCars,
   ...hillCars,
@@ -89,6 +91,7 @@ export const eastTrees = [
   [1146.1, -56.4, 6.2, 1, 0.67],
   [1154.2, -68.7, 5.72, 2, 0.36],
   ...officeTrees,
+  ...approachTrees,
 ]
 export const rings = [
   [960.25, 1089.15, 0.69, 0.24],

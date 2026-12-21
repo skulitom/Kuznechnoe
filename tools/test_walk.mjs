@@ -4544,6 +4544,45 @@ function deliveryTerrain() {
 }
 
 import { ascents, treads as laneTreads, railings as laneRails, bankWalks } from '../src/novostroyekAscent.js'
+import { approachCars, approachTrees, onShopBay, shopWalks } from '../src/shopApproaches.js'
+
+test('both shop approaches keep the stairs, paths and cross streets connected', () => {
+  const H = deliveryTerrain()
+  const player = walker(town, {}, true, (x, z) => localFloor(x, z, H(x, z)), H)
+  const road = i => town.roads[i][0]
+  for (const i of [95, 96, 203, 235, 326, 410, 794]) {
+    assert.deepEqual(road(i)[0], sourceTown.roads[i][0][0])
+    checkStationLane(road(i), player, 0.65)
+  }
+  // From the top of the 40 steps around the grocery, then both ways
+  // past the supermarket to the through road, including the side loop.
+  for (const [from, index, to] of [
+    [203, 1, 785], [203, 0, 326], [235, 0, 297], [235, 2, 794],
+    [794, -1, 96], [96, 0, 95], [95, -1, 410], [410, 0, 297],
+  ]) assert.ok(road(to).some(([x, z]) => x === road(from).at(index)[0] && z === road(from).at(index)[1]))
+  assert.equal(town.roads[410][2], false)
+  for (const [line] of shopWalks) checkStationLane(line, player, 0.23)
+})
+
+test('the parked rows at Solnishko and Pyaterochka fit the bays and leave the drives open', () => {
+  const roads = roadIndex([...town.roads, ...shopWalks, ...bankWalks])
+  const H = deliveryTerrain()
+  const player = walker(town, {}, true, H, H)
+  for (const [x, z] of approachTrees) {
+    assert.ok(!roads.blocked(x, z, null, .8) && !onShopBay(x, z, .5))
+    assert.ok(player.start(x, z, 0).error)
+  }
+  const body = ([x, z, a, , type]) => site(x, z, type === 'hatch' ? 3.9 : 4.55, 1.88, a)
+  for (const car of approachCars) {
+    const bay = body(car)
+    assert.ok(player.start(bay.x, bay.z, 0).error)
+    assert.ok(!parked.some(other => other !== car && bay.overlaps(body(other), .22)))
+    for (const [x, z] of bay.ring) {
+      assert.ok(onShopBay(x, z), `Vehicle off the parking surface at ${x},${z}`)
+      assert.ok(!roads.blocked(x, z, null, .06), `Parked across a lane at ${x},${z}`)
+    }
+  }
+})
 
 test('both public stairs by Nadezhda have clear concrete treads and solid rails', () => {
   const H = deliveryTerrain()

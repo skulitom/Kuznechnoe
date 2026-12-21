@@ -3,6 +3,7 @@ import { byTracks, workshops } from './railPlots.js'
 import { pastStationGardens } from './stationGardens.js'
 import { pastPond } from './forestPondPlan.js'
 import { pastFountain } from './fountainPlan.js'
+import { pastShops } from './shopApproaches.js'
 import { churchOpening, churchGrade } from './churchPlan.js'
 export { pineTrail, trailX } from './ridgeClearings.js'
 
@@ -21,7 +22,7 @@ export function eastMap(data) {
     corrected.lakes = data.lakes.filter((l) => l !== lake)
   }
   if (!mapped) corrected.roads = [...data.roads, [ridgeTrack, 3.38, true, '', false, null]]
-  corrected.roads = corrected.roads.map(pastFountain).map(pastPond).map(pastStationGardens)
+  corrected.roads = corrected.roads.map(pastFountain).map(pastPond).map(pastStationGardens).map(pastShops)
   return corrected
 }
 

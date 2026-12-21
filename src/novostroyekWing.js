@@ -8,6 +8,7 @@ import {
   footStairs,
   landing,
 } from './novostroyekPlan.js'
+import { onShopBay } from './shopApproaches.js'
 
 const { sin, cos, PI } = Math
 const chalk = 0xe7e5de
@@ -551,7 +552,7 @@ export function roadsidePine({ H, frame, rod, plants }, x, z, h, u) {
   }
 }
 
-export function wingGround({ H, strip, gravel, downhill, apron, plants, rod, frame, roadLookup, cable }) {
+export function wingGround({ H, strip, gravel, apron, plants, rod, frame, roadLookup, cable }) {
   const lane = (points, w, h, colour, batch = gravel) =>
     strip(
       batch,
@@ -561,44 +562,8 @@ export function wingGround({ H, strip, gravel, downhill, apron, plants, rod, fra
       colour,
       5.1,
     )
-  lane(
-    [
-      [-4.5, 40.1],
-      [-4.5, 27.7],
-      [-1.4, 16.4],
-      [-0.4, 10.4],
-      [2.9, 5.4],
-      [7, 3.9],
-      [18.6, 3.73],
-    ],
-    7.7,
-    0.09,
-    0xac9080,
-    downhill,
-  )
-  lane(
-    [
-      [-3, 31.4],
-      [4.31, 33.51],
-      [10.72, 35.12],
-      [16.7, 37.6],
-    ],
-    9.51,
-    0.059,
-    0x9f8778,
-    downhill,
-  )
-  lane(
-    [
-      [-3.1, 29.31],
-      [-0.65, 37.49],
-      [0.3, 42.1],
-    ],
-    13.41,
-    0.081,
-    0xb49686,
-    downhill,
-  )
+  // The turning loop now follows the same centreline as the map.
+  // Only the hard standing immediately beneath the basement stays here.
   lane(
     [
       [0.61, 1.67],
@@ -659,23 +624,11 @@ export function wingGround({ H, strip, gravel, downhill, apron, plants, rod, fra
     const u = 53.78 + 13.2 * (0.5 + 0.5 * sin(i * 1.863)),
       v = -12.1 + 15.79 * cos(i * 1.471)
     const [x, z] = wing.point(u, v)
-    if (roadLookup.blocked(x, z, null, 1.02)) continue
+    if (roadLookup.blocked(x, z, null, 1.02) || onShopBay(x, z, 0.3)) continue
     plants.meadow.push(x, H(x, z) - 0.05, z, 0.357 + 0.186 * cos(i * 8.71))
     if (i % 4 === 1) plants.flowers.push(x, H(x, z) - 0.035, z, 0.46 + 0.15 * cos(i))
   }
-  // Gravel on the verge and the short curved kerb at the shop.
-  lane(
-    [
-      [-0.61, 16.4],
-      [6.2, 19.12],
-      [23.32, 29.12],
-      [25.72, 31.91],
-    ],
-    3.1,
-    0.078,
-    0x898583,
-    downhill,
-  )
+  // Short curved kerb at the shop.
   const border = [
     [8.46, 41.92],
     [11.79, 40.57],
@@ -717,7 +670,8 @@ export function wingGround({ H, strip, gravel, downhill, apron, plants, rod, fra
       v = 21.4 + 16.2 * sin(i * 0.35)
     const [x, z] = wing.point(u, v)
     if (u > 33 && v > 24) continue
-    if (roadLookup.blocked(x, z, null, 0.97) || v < 7 || (v > 32 && u < 27) || (u > 28 && v < 9.4)) continue
+    if (v < 7 || (v > 32 && u < 27) || (u > 28 && v < 9.4)) continue
+    if (roadLookup.blocked(x, z, null, 0.97) || onShopBay(x, z, 0.3)) continue
     plants.meadow.push(x, H(x, z) - 0.045, z, 0.278 + 0.137 * sin(i * 1.74))
     if (i % 3 === 0) plants.flowers.push(x, H(x, z) - 0.027, z, 0.289 + 0.117 * cos(i))
     if (i % 5 === 0 && (u < -2 || u > 36 || v < 13) && !(u > 26 && u < 48 && v < 9))

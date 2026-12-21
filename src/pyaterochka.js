@@ -3,6 +3,7 @@ import * as T from 'three'
 import { deliveryYard } from './deliveryYard.js'
 import { market, shopFloor, marketApron, serviceApron, lobby } from './novostroyekPlan.js'
 import { paving } from './paving.js'
+import { shopBays } from './shopApproaches.js'
 
 // A six metre bay has five insulated panels. The pressed folds are too
 // fine for individual boxes at street distance. Bake them into a mipmapped
@@ -192,24 +193,19 @@ export function pyaterochka({
     trim = 0xd8ddda,
     steel = 0x717773
   const front = (v) => (u, y) => p(u, y, v)
-  const pave = (points, batch, dy, col) => {
-    const path = points.map(([u, v]) => {
-      const [x, z] = market.point(u, v)
-      return [x, z, u / 6.72, v / 6.72]
-    })
+  const pave = (points, batch, dy, col, project = market.point) => {
+    const path = points.map(([u, v]) => [...project(u, v), u / 6.72, v / 6.72])
     const idx = T.ShapeUtils.triangulateShape(
       points.map(([x, y]) => new T.Vector2(x, y)),
       [],
     )
-    for (const tri of idx)
-      paving(
-        batch,
-        tri.map((i) => path[i]),
-        dy,
-        new T.Color(col),
-        H,
-      )
+    const colour = new T.Color(col)
+    for (const tri of idx) paving(batch, tri.map((i) => path[i]), dy, colour, H)
   }
+  // These pull-ins are already in world metres. Clip their edges to the
+  // same height grid as the drives, including the steep return by No. 4.
+  const world = (x, z) => [x, z]
+  for (const bay of shopBays) pave(bay.ring, bay.asphalt ? asphalt : gravel, bay.lift, bay.tint, world)
   pave(marketApron, asphalt, 0.076, 0x887e77)
   pave(serviceApron, asphalt, 0.101, 0x736e6b)
   pave(

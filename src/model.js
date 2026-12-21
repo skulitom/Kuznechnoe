@@ -38,6 +38,7 @@ import { shopId, courtFloor, shopLocal } from './shopPlan.js'
 import { bathId, onBathSteps } from './bathPlan.js'
 import { sunShop, finishBrickwork } from './sunShop.js'
 import { shopYard } from './shopYard.js'
+import { shopWalks, shopVerges } from './shopApproaches.js'
 import { nursery } from './central.js'
 import { centralFloor } from './centralPlan.js'
 import { creekFloor } from './creekPlan.js'
@@ -618,15 +619,6 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       } else strip(downhill, line, w + 0.86, 0.071, 0xc0b4a4, 4.9)
       continue
     }
-    if (line[0][0] === 1271.7 && line[0][1] === 26.7) continue // replaced by wingGround
-    if (line[0][0] === 1288.3 && line[0][1] === -24 && dirt) {
-      strip(downhill, line, 5.72, 0.07, 0xbca18d, 5.2)
-      continue
-    }
-    if (line[0][0] === 1299.9 && line[0][1] === 62.7 && dirt) {
-      strip(downhill, line, w + 1.77, 0.067, 0xb09585, 5.21)
-      continue
-    }
     if (replacedLink(line[0])) continue
     if (stairs && line[0][0] === 1284.5 && line[0][1] === -0.8) continue // two flights at No 4
     if (name === 'улица Новостроек' && line[0][0] === 1534.8) {
@@ -705,8 +697,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     if (courtRoad(line, w, { strip, asphalt, stationRoad, footway, gravel, roads, apron, H })) continue
     // The service drive turns into the gravel apron behind Solnishko.
     // Avoid a second road, shoulder and footway crossing the same pad.
-    if (w === 4 && line[0][0] === 1238.7 && line[0][1] === 9.1) {
-      strip(downhill, line.slice(0, -1), 4.89, 0.071, 0x9c948e, 4.28)
+    if (line[0][0] === 1238.7 && line[0][1] === 9.1) {
+      strip(gravel, line.slice(0, -1), w, 0.071, 0x9c948e, 4.28)
       continue
     }
     if (
@@ -1158,6 +1150,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     season,
   })
 
+  for (const [line, width] of shopWalks) strip(footway, line, width, 0.044, 0xb29983, 3.1)
   const updateMarket = pyaterochka({
     scene,
     assets,
@@ -1176,7 +1169,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     plants,
   })
   churchApproach({ H, strip, roseRoad, rocks, scene, season, Batch })
-  wingGround({ H, strip, gravel, downhill, apron, plants, rod, frame, roadLookup, cable })
+  shopVerges({ H, plants, roadLookup })
+  wingGround({ H, strip, gravel, apron, plants, rod, frame, roadLookup, cable })
   ascentGround({H,strip,gravel,downhill,apron,footway,plants,rod,frame,cable,roadLookup})
   eastJunction({
     garageBatches,

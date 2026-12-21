@@ -11,6 +11,7 @@ import { bogLevel } from './volkovskoye.js'
 import { runningWater } from './streams.js'
 import { minerals } from './granite.js'
 import { onEastSite } from './novostroyekPlan.js'
+import { onShopBay } from './shopApproaches.js'
 import { kniClearing } from './kniPlan.js'
 import { bareTrees } from './bareTrees.js'
 import { forestFloor } from './treeShade.js'
@@ -979,7 +980,7 @@ export function forest(
       (x > 1064 && x < 1235 && z > -80 && z < -10 && roads.blocked(x, z, null, 1.3)) ||
       (inLakeBend(x, z) &&
         (roads.blocked(x, z, null, Math.max(4, h * 0.44)) || (x > 942 && z > 420 && z < 467 && x < 1010))) ||
-      onEastSite(x, z) ||
+      onEastSite(x, z) || onShopBay(x, z, 1.65) ||
       (x > 1293 && x < 1537 && z > -124 && z < 75 && roads.blocked(x, z, null, h * 0.36)) ||
       inGarden(x, z, 2.32) ||
       pondOpening(x, z) ||
@@ -1341,7 +1342,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
           if (gardenMargin(a, b) || onPowerApron(a, b, 0.24)) continue
           if (a > 592 && a < 645 && b > -110 + (a - 596) * 0.45 && roads.blocked(a, b, null, 2.4)) continue
           if (
-            onPioneerPaving(a, b, 0.22) ||
+            onPioneerPaving(a, b, 0.22) || onShopBay(a, b, 0.32) ||
             onStadium(a, b, 1.3) ||
             inCourt(a, b, 0.16) ||
             byYard(a, b, 0.16) ||
@@ -1359,7 +1360,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
             const X = x + (dx * i - dz * inset) / l
             const Z = z + (dz * i + dx * inset) / l
             if (!roads.blocked(X, Z, line, .74) && !onStadium(X, Z, 1) && !onPowerApron(X, Z, .24)
-                && !onForecourt(X, Z) && !beachClearing(X, Z, .2) && !onPioneerPaving(X, Z, .28))
+                && !onForecourt(X, Z) && !beachClearing(X, Z, .2) && !onPioneerPaving(X, Z, .28) && !onShopBay(X, Z, .16))
               positions.push(X, H(X, Z) - .019, Z, .11 + .36 * h)
           }
         }
