@@ -95,6 +95,7 @@ export function trailWalker() {
   const hand = openHand()
   hand.position.y = -0.273
   hand.visible = false
+  let snowball
   for (const side of [-1, 1]) {
     ball(head, skin, side * 0.118, 0.094, -0.011, 0.023, 0.037, 0.025)
     ball(head, 0x312423, side * 0.047, 0.122, -0.143, 0.009, 0.012, 0.006)
@@ -116,7 +117,10 @@ export function trailWalker() {
     limb(fore, null, -0.117, 0.357, 0.076)
     limb(fore, navy, -0.249, 0.113, 0.056)
     const fist = ball(fore, skin, 0, -0.321, -0.01, 0.053, 0.076, 0.057)
-    if (side === 1) fore.add(hand)
+    if (side === 1) {
+      fore.add(hand)
+      snowball = ball(fore, 0xeef6ff, 0, -0.345, -0.088, 0.079, 0.079, 0.079)
+    }
     leg.position.x = side * 0.105
     shin.position.y = -0.425
     foot.position.y = -0.395
@@ -204,6 +208,11 @@ export function trailWalker() {
       if (p.climbing) arm.rotation.x = 2.45
       if (side === 1) {
         // Blend only the waving arm. Walking, crouching and seated poses continue underneath.
+        snowball.visible = !!p.snowball && !wave && !p.climbing && !p.swimming
+        if (snowball.visible) {
+          arm.rotation.x = 0.36
+          fore.rotation.x = 1.55
+        }
         const lift = wave?.lift ?? 0
         const swing = wave?.swing ?? 0
         arm.rotation.y = 0.55 * lift

@@ -691,6 +691,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   reset()
   return {
     start, beside, standOnRoof, reset, jump, step, stop, surface, refreshWater, seatAction, toggleSeat,
+    // Snow follows the terrain and frozen water, excluding raised furniture and roofs.
+    snowGround: (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? -Infinity),
+    snowBlocked: (x, y, z) => !!obstacle(x, z, true, y) || y <= (roof?.height(x, z, true) ?? -Infinity),
     velocity: () => ({ x: vx, z: vz, up: vy }),
     get climbing() { return !!grip },
     get onRoof() { return Number.isFinite(roofY) && !s.jump },

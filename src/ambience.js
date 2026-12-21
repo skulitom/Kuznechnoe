@@ -11,7 +11,7 @@ import { atSpillway, culvertInlet } from './shoreline.js'
 
 const clamp = (x) => Math.max(0, Math.min(1, x))
 // The floor is dry from the outer sliding doors, including the vestibule.
-const indoors = (x, z) => inShop(x, z, true) || inSunShop(x, z) || inTicketOffice(x, z) || inStairs(x, z) || !!aboard(x, z)
+export const indoors = (x, z) => inShop(x, z, true) || inSunShop(x, z) || inTicketOffice(x, z) || inStairs(x, z) || !!aboard(x, z)
 function fade(distance, range) {
   const t = clamp(1 - distance / range)
   return t * t * (3 - 2 * t)
@@ -320,6 +320,26 @@ export function walkAmbience(data, state, notify) {
     }
   }
 
+  // A short, softened scrape for packing, a swish on release and a distant thump.
+  // Use a separate gain so playing with snow never interrupts a walking contact.
+  function snowEffect(kind, distance = 0) {
+    const buffer = tracks.get('snow')?.buffer
+    if (!active || !buffer || !mix.snow || distance > 25) return
+    const src = context.createBufferSource(), volume = context.createGain()
+    const filter = context.createBiquadFilter()
+    const hit = kind === 'hit', toss = kind === 'throw'
+    filter.frequency.value = hit ? 1100 : toss ? 3500 : 2100
+    src.buffer = buffer
+    src.playbackRate.value = hit ? 0.83 : toss ? 1.45 : 0.94
+    const t = context.currentTime
+    const level = (hit ? 0.27 : toss ? 0.086 : 0.18) * mix.snow / (1 + distance * 0.14)
+    volume.gain.setValueAtTime(0, t)
+    volume.gain.linearRampToValueAtTime(level, t + (hit ? 0.008 : 0.046))
+    volume.gain.linearRampToValueAtTime(0, t + (toss ? 0.16 : 0.31))
+    src.connect(filter).connect(volume).connect(master)
+    src.start(t, (hit ? 4 : toss ? 8 : 1) * snowSeconds, snowSeconds)
+  }
+
   let footfalls = 0
   function footfall(pace, landing) {
     if (!active || state.season !== 3 || indoors(state.x, state.z) || context.state !== 'running') return
@@ -536,6 +556,7 @@ export function walkAmbience(data, state, notify) {
   return {
     update,
     footfall,
+    snowEffect,
     purr,
     rockSignal,
     stopPurr,

@@ -3,6 +3,7 @@ import { seatView } from './seating.js'
 import { atmosphere, lightScene, outdoorMaterials } from './atmosphere.js'
 import { precipitation } from './precipitation.js'
 import { snowTracks } from './lakeWinter.js'
+import { snowView } from './snowView.js'
 import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
 import { eastWood } from './eastWood.js'
@@ -219,6 +220,7 @@ export async function createWorld(canvas, data) {
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small)
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze)
   const cats = neighbourhoodCats(scene, H)
+  const showSnow = snowView(scene, camera, roads, reduced)
   outdoorMaterials(scene, climate, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small)
   let lastLight
@@ -251,7 +253,7 @@ export async function createWorld(canvas, data) {
     }
   }
   let showWave
-  function render(state, time, walkSurface = floor) {
+  function render(state, time, walkSurface = floor, snow, guest) {
     const { x, z, yaw, pitch, r, mode } = state
     wind(time)
     breeze.value = reduced ? 0 : time
@@ -287,10 +289,8 @@ export async function createWorld(canvas, data) {
       camera.updateProjectionMatrix()
     }
     camera.lookAt(view)
-    if (state.wave && !showWave) {
-      scene.add(camera)
-      showWave = waveView(camera)
-    }
+    showSnow(state, snow, !state.wave && !state.binoculars && !cats.petting, guest)
+    if (state.wave && !showWave) showWave = waveView(camera)
     showWave?.(state.wave)
     // Use physical pixels and the final lens, including binoculars and seated views.
     climate.flashlight.value.set(

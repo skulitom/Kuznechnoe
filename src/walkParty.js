@@ -29,6 +29,7 @@ export function position(s, player) {
     pitch: round(s.pitch),
     crouch: round(s.crouch),
     ...(s.seat && { seatYaw: round(s.seat.yaw) }),
+    ...(s.snowball && { snowball: true }),
     depth: round(s.immersion),
     upper: !!s.sunUpper,
     roof: player.onRoof,
@@ -62,6 +63,7 @@ export function readPosition(raw) {
   const { x, y, z, yaw, pitch, crouch, depth, upper, roof, jumping, swimming, climbing } = p
   const pose = { x, y, z, yaw, pitch, crouch, depth, upper, roof, jumping, swimming, climbing }
   if (p.seatYaw !== undefined) pose.seatYaw = p.seatYaw
+  if (p.snowball === true) pose.snowball = true
   return pose
 }
 
@@ -88,7 +90,7 @@ function readConditionsMessage(text, full) {
 
 // Only an explicit host or join gesture creates a Peer. A connected pair can
 // continue walking while the signalling service is temporarily unreachable.
-export function walkParty({ makePeer, sample, receive, changed, onWave, conditions, onConditions }) {
+export function walkParty({ makePeer, sample, receive, changed, onWave, onThrow, conditions, onConditions }) {
   let room = null
   const canSend = (link) => link?.open && (link.dataChannel?.bufferedAmount ?? 0) <= 4096
   function end(reason = 'idle', notify = true) {
@@ -189,6 +191,14 @@ export function walkParty({ makePeer, sample, receive, changed, onWave, conditio
           if (r.ready) onWave?.()
           return
         }
+        if (data.startsWith('throw ')) {
+          const origin = r.ready && readPosition(data.slice(6))
+          if (origin && Date.now() >= (r.nextThrow ?? 0)) {
+            r.nextThrow = Date.now() + 140
+            onThrow?.(origin)
+          }
+          return
+        }
         const pose = readPosition(data)
         if (!pose) return
         r.lastSeen = Date.now()
@@ -274,6 +284,9 @@ export function walkParty({ makePeer, sample, receive, changed, onWave, conditio
       if (!room?.link || (!room.host && !room.ready) || !settings.get(key)?.includes(value)) return
       if (room.host) room.sendConditions = true
       else room.edits = { ...room.edits, [key]: value }
+    },
+    throwSnowball() {
+      if (room?.ready && canSend(room.link)) room.link.send('throw ' + JSON.stringify(sample()))
     },
     wave() {
       if (room?.ready && canSend(room.link)) room.link.send('wave')

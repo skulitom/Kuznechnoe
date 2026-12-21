@@ -1184,7 +1184,8 @@ dialog.gallery {
 .picking #map {
   cursor: crosshair;
 }
-#app.locked #aim {
+#app.locked #aim,
+#app[data-mode='walk'] #aim[data-snow] {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -1195,6 +1196,28 @@ dialog.gallery {
   background: white;
   box-shadow: 0 0 3px 1px #0415119e;
   pointer-events: none;
+}
+#app[data-mode='walk'] #aim[data-snow]::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 3px #14233099, inset 0 0 3px #14233099;
+}
+#app[data-mode='walk'] #aim[data-snow]::after {
+  content: attr(data-snow);
+  position: absolute;
+  top: 21px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 10px;
+  white-space: nowrap;
+  color: #fff;
+  background: #0e222cd9;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 600;
 }
 #jump,
 #joystick {

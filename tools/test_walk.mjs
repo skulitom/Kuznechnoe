@@ -147,6 +147,7 @@ const raw = readFileSync('public/geo/height.bin')
 const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 
 import { catPurr, layers as natureLayers, natureMap } from '../src/ambience.js'
+import { snowPlay, printLife } from '../src/snowPlay.js'
 import { cats, neighbourhoodCats } from '../src/cats.js'
 import { album, pocket } from '../src/pocket.js'
 import { secrets } from '../src/secrets.js'
@@ -5701,6 +5702,82 @@ test('dawn favours birds and warm evenings bring out crickets and frogs by the r
   assert.ok(at(1, 'evening', { weather: 'rain' }).crickets < summer.crickets)
   const flakes = at(0, 'evening', { weather: 'snow' })
   assert.equal(flakes.frogs + flakes.crickets, 0)
+})
+
+function winterWalk() {
+  const s = { mode: 'walk', season: 3, x: 0, z: 0, yaw: 0, pitch: 0 }
+  const player = walker({ buildings: [], lakes: [] }, s, true, () => 10)
+  const snow = snowPlay(s, player)
+  snow.step(0)
+  return { s, snow, player }
+}
+
+test('winter trails alternate, skip airborne travel and teleports, and fade for both walkers', () => {
+  const { s, snow } = winterWalk()
+  const friend = { x: 6, z: 0, yaw: 0, crouch: 0 }
+  snow.step(0.1, friend)
+  for (let i = 0; i < 17; i++) {
+    s.z -= 0.1
+    snow.step(0.03, friend)
+  }
+  assert.equal(snow.prints.length, 2)
+  assert.ok(snow.prints[0].x < 0 && snow.prints[1].x > 0)
+  s.jump = 1
+  s.z -= 1.3
+  snow.step(0.2, friend)
+  assert.equal(snow.prints.length, 2)
+  s.jump = 0
+  snow.step(0.15, { ...friend, z: -1 })
+  assert.equal(snow.prints.length, 5)
+  s.x += 50
+  snow.step(0.01)
+  assert.equal(snow.prints.length, 5)
+  snow.step(printLife)
+  assert.equal(snow.prints.length, 0)
+})
+
+test('scooping requires accessible snow and clicking again throws a gravity-driven ball', () => {
+  const { s, snow, player } = winterWalk()
+  assert.equal(snow.use(), undefined)
+  s.pitch = 0.93
+  s.jump = 0.7
+  assert.equal(snow.use(), undefined)
+  s.jump = 0
+  player.snowBlocked = (x, y, z) => z < -0.5
+  assert.equal(snow.use(), undefined)
+  player.snowBlocked = () => false
+  assert.equal(snow.use(), 'scoop')
+  s.pitch = 0
+  assert.equal(snow.use(), 'throw')
+  assert.equal(s.snowball, false)
+  snow.step(0.3)
+  assert.equal(snow.balls.length, 1)
+  assert.ok(snow.balls[0].y < 11.3 && snow.balls[0].z < -5)
+  snow.step(0.4)
+  assert.equal(snow.balls.length, 0)
+  assert.equal(snow.bursts.length, 1)
+  snow.step(0.5)
+  assert.equal(snow.bursts.length, 0)
+  s.pitch = 1
+  assert.equal(snow.use(), 'scoop')
+  s.season = 1
+  snow.step(0.1)
+  assert.ok(!s.snowball && !snow.use())
+})
+
+test('snowballs burst on walls and friends without changing their position', () => {
+  const { s, snow, player } = winterWalk()
+  const friend = { x: 0, y: 10, z: -3, yaw: Math.PI, pitch: 0, crouch: 0 }
+  const before = { ...s }
+  snow.receive(friend)
+  snow.step(0.25)
+  assert.ok(snow.status().hit)
+  assert.deepEqual(s, before)
+  player.snowBlocked = (x, y, z) => z >= -1.5
+  snow.receive(friend)
+  snow.step(0.2)
+  assert.equal(snow.balls.length, 0)
+  assert.ok(snow.bursts.at(-1).z < -1.3 && !snow.bursts.at(-1).hit)
 })
 
 test('winter nights keep a gentle breeze and quieter footsteps in every weather', () => {

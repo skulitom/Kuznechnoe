@@ -242,6 +242,39 @@ test('waves are one-shot events between paired walkers and cannot spawn or move 
   assert.equal(c.out.at(-1), 'bye')
 })
 
+test('held snowballs follow the pose, throws use a validated one-shot origin after pairing', t => {
+  const peer = new EventEmitter(), c = connection()
+  peer.connect = () => c
+  peer.destroy = () => peer.emit('close')
+  const origin = position({ ...pose, jump: 0 }, player)
+  const held = position({ ...pose, jump: 0, snowball: true }, player)
+  const received = [], thrown = []
+  const room = walkParty({
+    makePeer: () => peer, changed() {}, sample: () => origin,
+    receive: p => received.push(p), onThrow: p => thrown.push(p),
+  })
+  t.after(() => room.leave())
+  room.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome')
+  const message = 'throw ' + JSON.stringify(origin)
+  c.emit('data', message)
+  room.throwSnowball()
+  assert.equal(c.out.length, 1)
+  assert.equal(thrown.length, 0)
+  c.emit('data', JSON.stringify(held))
+  assert.deepEqual(received, [held])
+  c.emit('data', 'throw {}')
+  c.emit('data', 'throw ' + JSON.stringify({ ...origin, x: 50000 }))
+  assert.equal(thrown.length, 0)
+  c.emit('data', message)
+  assert.deepEqual(thrown, [origin])
+  assert.equal(received.length, 1)
+  room.throwSnowball()
+  assert.equal(c.out.at(-1), message)
+})
+
 test('waves rise, sweep in both directions and return to rest, or hold still with reduced motion', () => {
   assert.equal(wavePose(waveDuration, false).lift, 0)
   assert.ok(wavePose(waveDuration - 0.48, false).swing > 0.9)
