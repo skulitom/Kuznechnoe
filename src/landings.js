@@ -6,6 +6,7 @@ import { bench as officeBench } from './gagarinaCourt.js'
 import { seats as hillSeats } from './hillCourt.js'
 import { seats as kniSeats, kniStop, shelterPad } from './kniPlan.js'
 import { stopShelter } from './entrancePlan.js'
+import { centreStop, centreLift } from './centrePlan.js'
 import { blueStop, platformLift } from './mastPlan.js'
 import { club, clubPoint, seats as hallSeats, shelter, shelterFloor } from './plazas.js'
 import { seats as retailSeats } from './retailPlan.js'
@@ -79,6 +80,7 @@ export function addLandings(data, terrain, add) {
     row([...railPoint(31.45, -2.019), bearing], 1.92, datum + deck + 0.481, -1)
     for (const [b, v, width, h] of [
       [stopShelter, -0.323, 3.27, 0.173 + 0.496],
+      [centreStop, -0.323, 3.27, centreLift + 0.496],
       [blueStop, -0.528, 4.89, platformLift + 0.535],
     ]) row([...b.point(0, v), b.a], width, terrain(b.x, b.z) + h, -1)
     retailSeats.forEach(({ x, z, a, w }, i) =>

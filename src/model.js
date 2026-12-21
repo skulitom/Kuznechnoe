@@ -1131,6 +1131,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   })
   for (const path of pondPaths) strip(footway, path, 1.69, 0.039, 0xad987e, 2.34)
   const boardMap = allotments({
+    asphalt,
     garageBatches,
     fences: yardFences(data),
     turnoff,

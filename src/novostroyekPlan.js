@@ -1,4 +1,5 @@
 import { onStopIsland, stopObstacles, stopFloor } from './entrancePlan.js'
+import { centrePad, centreLift } from './centrePlan.js'
 import { mastClearing, mastObstacles, platform, platformLift } from './mastPlan.js'
 import { site } from './allotmentPlan.js'
 import { outlineDistance } from './ridgeClearings.js'
@@ -254,6 +255,7 @@ function stairwayLevel(f, t) {
 }
 
 export function localFloor(x, z, h) {
+  if (centrePad.contains(x, z)) return h + centreLift
   if (x >= 1206 && x < 1235 && z >= -36 && z <= 44) return ascentFloor(x, z, h)
   if (x > 1269 && x < 1291 && z > -5 && z < 23) {
     const u = (x - wing.x) * cos(wing.a) + (z - wing.z) * sin(wing.a)

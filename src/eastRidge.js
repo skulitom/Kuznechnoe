@@ -5,6 +5,7 @@ import { pastPond, pondBanks } from './forestPondPlan.js'
 import { pastFountain } from './fountainPlan.js'
 import { pastShops } from './shopApproaches.js'
 import { churchOpening, churchGrade } from './churchPlan.js'
+import { centreGrade, centreMeadow } from './centrePlan.js'
 export { pineTrail, trailX } from './ridgeClearings.js'
 
 // The dated extract still calls the elongated clearing south of Novostroyek
@@ -101,6 +102,7 @@ export function pineDistance(x, z) {
 // grades. The low bank, granite crowns and exact levels are reconstructed.
 export function eastGrade(raw, data) {
   churchGrade(raw)
+  centreGrade(raw)
   trackGrade(raw)
   railwayGrade(raw)
   const n = Math.sqrt(raw.length),
@@ -207,7 +209,7 @@ export function ridgeOpening(data, roads, x, z) {
     if (Math.hypot(x - 1564, z - 416) < 16 || Math.hypot(x - 1631, z - 592) < 20) return true
   }
   if (lowCanopy(x, z)) return true
-  if (churchOpening(x, z)) return true
+  if (churchOpening(x, z) || centreMeadow(x, z)) return true
   if (
     x > 1540 &&
     x < 1624 &&

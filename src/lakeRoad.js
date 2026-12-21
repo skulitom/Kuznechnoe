@@ -1,3 +1,5 @@
+import { gardenPoles, onCentreBay, vergePole } from './centrePlan.js'
+
 // The western shore of Lake Kuznechnoe. Use the paired road and pavement
 // polylines to keep their surfaces and intersections together through the S.
 const { cos, sin, hypot, atan2 } = Math
@@ -69,6 +71,12 @@ export function lakeApproach(data) {
   const route = split(road, [1033.9, 370.8], [868, 724.1])
   const shoulder = split(walk, [871.6, 712], [1020.5, 377.2])
   const line = curve(route.line)
+  // Join the two road materials on the straight above the stop. Cutting
+  // through the turn leaves a triangular gap in the pavement and paint.
+  const approach = route.ends[0][0]
+  const join = approach.at(-3).map((v, i) => (v + approach.at(-2)[i]) / 2)
+  const lead = [join, approach.at(-2)]
+  route.ends[0][0] = [...approach.slice(0, -2), join]
   const path = curve(shoulder.line.slice().reverse())
   const way = segments(line),
     side = segments(path)
@@ -90,7 +98,7 @@ export function lakeApproach(data) {
   const blocks = Array.from({ length: 5 }, (_, i) => at(234.22 + i * 1.79, 5.72))
   const obstacles = [
     ...blocks.map((p) => rect(p, 0.9, 0.263)),
-    ...poles.map((p) => rect(p, 0.127, 0.127)),
+    ...[vergePole, ...poles].map((p) => rect(p, 0.127, 0.127)),
     rect({ x: greenHouse[0], z: greenHouse[1], a: 0.13 }, 3.76, 2.93),
   ]
   function height(x, z, ground) {
@@ -109,6 +117,7 @@ export function lakeApproach(data) {
   }
   return {
     line,
+    lead,
     path,
     side,
     way,
@@ -143,13 +152,17 @@ export function lakeRoad(
     assets,
   },
 ) {
-  const { line, walks, poles, blocks, at } = plan
+  const { walks, poles, blocks, at } = plan
+  const line = [...plan.lead, ...plan.line]
   let seed = 29158
   const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
   strip(gravel, line, 3.85, 0.059, 0x9e8b79, 4.4, -3.37)
   strip(stationRoad, line, 7.91, 0.085, 0x82817e, 7.77)
   for (const sign of [-1, 1]) strip(roads, line, 0.098, 0.118, 0xbeb8ab, 6, 3.47 * sign)
-  strip(roads, line, 0.105, 0.119, 0xbcb4a1)
+  const bend = plan.lead.length + plan.way.findIndex(segment => segment.d > 57)
+  // Paired solid lines on the approach to the bend beside the stop.
+  for (const side of [-1, 1]) strip(roads, line.slice(0, bend + 1), 0.109, 0.119, 0xd7d2c5, 6, 0.122 * side)
+  strip(roads, line.slice(bend), 0.105, 0.119, 0xbcb4a1)
   const grit = new Batch()
   for (const stretch of walks) {
     strip(grit, stretch, 1.84, 0.194, 0x979384, 1.79)
@@ -222,8 +235,18 @@ export function lakeRoad(
     box(0, 0.77, 0, 1.76, 0.02, 0.194, 0xd9dad2)
     box(0, 0.045, 0, 1.77, 0.096, 0.66, 0x969589)
   }
+  function span(from, to) {
+    let last = from
+    for (let m = 1; m <= 10; m++) {
+      const t = m / 10, q = from.clone().lerp(to, t)
+      q.y -= t * (1 - t) * 2.31
+      cable(last, q, 0x423931)
+      last = q
+    }
+  }
   let prev
-  for (const { x, z, a } of poles) {
+  for (const pole of [vergePole, ...poles]) {
+    const { x, z, a } = pole
     const { local, box, lamp } = frame(x, H(x, z), z, a)
     rod(local(0, -0.44, 0), local(0, 7.36, 0), 0.112, 0x726859)
     lamp([0, 7.33, 0], [0, 8.61, 2.56], 0.92)
@@ -231,14 +254,17 @@ export function lakeRoad(
     const pins = [-0.54, 0, 0.54].map((w) => local(0, 7.06, w))
     for (const [k, p] of pins.entries()) {
       rod(p, local(0, 6.89, (k - 1) * 0.54), 0.062, 0x342e2d)
-      if (!prev) continue
-      let last = prev[k]
-      for (let m = 1; m <= 10; m++) {
-        const t = m / 10,
-          q = prev[k].clone().lerp(p, t)
-        q.y -= t * (1 - t) * 2.31
-        cable(last, q, 0x423931)
-        last = q
+      if (prev) span(prev[k], p)
+    }
+    if (pole === poles[0]) {
+      let from = pins[0]
+      for (const [x, z] of gardenPoles) {
+        const q = frame(x, H(x, z), z, 0).local
+        rod(q(0, -0.28, 0), q(0, 6.7, 0), 0.094, 0x695d4b)
+        rod(q(0, 6.49, 0), q(-0.17, 6.49, 0), 0.054, 0x393730)
+        const pin = q(-0.17, 6.49, 0)
+        span(from, pin)
+        from = pin
       }
     }
     prev = pins
@@ -310,21 +336,20 @@ export function lakeRoad(
     if (roadLookup.blocked(x, z, null, 0.39)) continue
     const y = H(x, z)
     if (y < 12.58 || hypot(x - greenHouse[0], z - greenHouse[1]) < 5.1) continue
-    plants.meadow.push(x, y, z, 0.22 + random() * 0.71)
+    const grassHeight = 0.22 + random() * 0.71
+    if (!onCentreBay(x, z, 0.32)) plants.meadow.push(x, y, z, grassHeight)
     if (q < 0 && d < 135 && d > 33) continue
-    if (i % 3 === 0 && w > 6.2)
-      plants.shrubs.push(
-        x,
-        y - 0.25,
-        z,
-        Math.min((w - (q > 0 ? 5.59 : 4.92)) * 0.873, 0.87 + random() * 4.36),
-        4 + (i % 4),
-        random() * 0.55,
-        random() * 0.72,
-        random(),
-      )
-    if (i % 31 === 0 && w > 10.65 && Math.abs(d - 156) > 19)
-      plants.trees.push([x, z, 5.42 + random() * 6.32, i % 4])
+    // Sample as before so clearing this shoulder doesn't replant the far bend.
+    const open = q < 0 && d <= 33
+    if (i % 3 === 0 && w > 6.2) {
+      const height = Math.min((w - (q > 0 ? 5.59 : 4.92)) * 0.873, 0.87 + random() * 4.36)
+      const hue = random() * 0.55, tone = random() * 0.72, variation = random()
+      if (!open) plants.shrubs.push(x, y - 0.25, z, height, 4 + (i % 4), hue, tone, variation)
+    }
+    if (i % 31 === 0 && w > 10.65 && Math.abs(d - 156) > 19) {
+      const height = 5.42 + random() * 6.32
+      if (!open) plants.trees.push([x, z, height, i % 4])
+    }
     if (q > 0 && w < 9.27 && (d < 94 || (d > 220 && d < 278)) && i % 4 === 1)
       rocks(x, z, 0.19 + random() * 0.73)
   }

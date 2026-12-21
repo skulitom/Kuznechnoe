@@ -7306,6 +7306,48 @@ import { stopShelter, stopPole, stopPad, townSign, signLegs } from '../src/entra
 import { blueBooth, press, arcade, seats as shopSeats, doorsAt } from '../src/retailPlan.js'
 import { pavilions, breadDoor } from '../src/fairPlan.js'
 
+import {
+  centreStop, centrePad, centreLift, centrePole, centreBin, centreRoofs, centreFences, onCentreBay,
+} from '../src/centrePlan.js'
+
+test('Kuznechnoe Centre has a clear path across the platform and a usable seat facing the road', () => {
+  const grid = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
+  eastGrade(grid, town)
+  const terrain = sampler(grid)
+  const floor = (x, z) => localFloor(x, z, terrain(x, z))
+  const [x, z] = centreStop.point(0, 0.85)
+  const s = { mode: 'walk', x, z, season: 1, yaw: -centreStop.a, pitch: 0.15 }
+  const player = walker(town, s, true, floor, terrain)
+  for (const { x, z } of [centrePole, centreBin, ...centreRoofs, ...centreFences])
+    assert.notDeepEqual(player.start(x, z, 0), { x, z })
+  for (let u = -7; u <= 7; u += 0.2) {
+    const [a, b] = centreStop.point(u, 2.55)
+    assert.deepEqual(player.start(a, b, 0), { x: a, z: b })
+    assert.ok(centrePad.contains(a, b) && onCentreBay(a, b))
+    assert.ok(Math.abs(floor(a, b) - terrain(a, b) - centreLift) < 0.001)
+  }
+  assert.ok(player.toggleSeat())
+  const [roadX, roadZ] = centreStop.point(0, 11)
+  assert.ok((s.x - roadX) * Math.sin(s.yaw) + (s.z - roadZ) * Math.cos(s.yaw) > 10)
+  assert.ok(player.toggleSeat())
+  assert.deepEqual(player.start(s.x, s.z, 0), { x: s.x, z: s.z })
+})
+
+test('both meadow tracks lead through open gates and the garden fences clear the roofs', () => {
+  const player = walker(town, {}, true, H)
+  const place = places.find(p => p.id === 'centre-stop')
+  const clear = (x, z) => assert.deepEqual(player.start(x, z, 0), { x, z }, 'blocked at ' + [x, z])
+  clear(...place.walk)
+  clear(...place.otherWalk.walk)
+  for (const p of centreRoofs) {
+    assert.ok(centreFences.every(fence => !fence.overlaps(p, 0.1)))
+    assert.ok(centreRoofs.every(other => other === p || !other.overlaps(p, 0.1)))
+  }
+  const [x, z] = place.walk
+  for (let u = 0; u < 43; u += 0.15) clear(x + u, z + 0.58 * u + 0.6 * Math.sin(u * 0.18))
+  for (let v = 0; v < 31; v += 0.15) clear(x + 0.326 * v - Math.sin(v * 0.21), z + v)
+})
+
 test('Rovnoye has a clear platform, three signposts and a walkable opening to the bench', () => {
   const { level } = approaches(town, H)
   const player = walker(town, {}, true, level)

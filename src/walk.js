@@ -22,6 +22,8 @@ import { creekObstacles } from './creekPlan.js'
 import { cornerHuts, dormId, dormPorch } from './crossroads.js'
 import { elevations } from './frontage.js'
 import { gardenObstacles } from './pondGardens.js'
+import { shelterObstacles } from './entrancePlan.js'
+import { centreRoofs, centreFences, centreStop, centrePole, centreBin, gardenPoles } from './centrePlan.js'
 import { signalFoot, wirePosts } from './railFootpath.js'
 import { forkPosts } from './pondFork.js'
 import { culvertInlet } from './shoreline.js'
@@ -129,6 +131,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     for (const { ring, i } of [...gardenEdges, ...pondFences, ...yardFences(data)]) index({ ring, height: panelHeight(i) })
     for (const { ring, wire, height } of gardenFences) index({ ring, height: height ?? (wire ? 1.026 : 1.18) })
     for (const [hut] of cornerHuts) index(hut.ring)
+    for (const { ring } of centreRoofs) index(ring)
+    for (const { ring } of centreFences) index({ ring, height: 1.05 })
+    for (const ring of shelterObstacles(centreStop, centrePole)) index(ring)
+    index({ ring: centreBin.ring, height: 0.76 })
     for (const p of [
       ...easternObstacles(),
       ...centralObstacles(),
@@ -140,7 +146,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       ...(lakeApproach(data)?.obstacles || []),
     ])
       index(p)
-    for (const [x, z] of [hatch, ...spans, signalFoot, ...wirePosts, ...forkPosts, ...bankClumps, ...plotTrees, ...plotPosts]) {
+    for (const [x, z] of [hatch, ...spans, signalFoot, ...wirePosts, ...forkPosts, ...bankClumps, ...plotTrees, ...plotPosts, ...gardenPoles]) {
       const r = x === hatch[0] ? 0.586 : x === signalFoot[0] ? 0.287 : 0.14
       index([
         [x - r, z - r],

@@ -4,6 +4,7 @@ import { gardens, gardenEdges, panelHeight, inGarden, site, pathBounds, plotPath
 import { paving } from './paving.js'
 import { Color } from 'three'
 import { hut, pondGardens } from './pondGardens.js'
+import { centreGardens } from './centreGardens.js'
 import { cornerHuts } from './crossroads.js'
 import { shedDoor } from './yardDoors.js'
 
@@ -64,6 +65,7 @@ function boards(surface, random, grain) {
 }
 
 export function allotments({
+  asphalt,
   garageBatches,
   fences,
   strip,
@@ -654,6 +656,9 @@ export function allotments({
   }
   for (const spec of cornerHuts) hut(spec, { H, frame, rod, wood, solid, cover })
   pondGardens({ frame, H, rod, solid, tops, wood, glass, mesh, strip, turnoff, plants, cover })
+  centreGardens({
+    frame, H, rod, solid, tops, wood, glass, mesh, plants, cover, scene, Batch, surface, asphalt, roadLookup, season,
+  })
   const chain = surface(256, 256, (c, w, h) => {
     c.strokeStyle = '#ddd8ca'
     c.lineWidth = 1.9

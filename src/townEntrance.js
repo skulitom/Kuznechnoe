@@ -276,9 +276,12 @@ function ironwork({ frame, H, rod, solid, plants }) {
 }
 
 // Lightweight green shelter, shallow arched roof and inset bench at Ровное.
-function shelter({ frame, rod, H, solid, tops, Batch, scene, surface }) {
-  const { x, z, a } = stopShelter
-  const { local: p, box } = frame(x, H(x, z) + 0.173, z, a)
+export function shelter(
+  { frame, rod, H, solid, tops, Batch, scene, surface },
+  hut = stopShelter, pole = stopPole, lift = 0.173, name = 'Ровное', poleLift = lift,
+) {
+  const { x, z, a } = hut
+  const { local: p, box } = frame(x, H(x, z) + lift, z, a)
   const green = 0x296448,
     trim = 0x294d40
   for (const u of [-1.88, 1.88]) {
@@ -304,12 +307,15 @@ function shelter({ frame, rod, H, solid, tops, Batch, scene, surface }) {
   }
   for (const v of [-0.967, 1.104]) box(0, 2.306, v, 4.062, 0.105, 0.065, trim)
   // Blue 5.16 stop marker and the paper timetable inside the shelter.
-  const { local: q, box: b } = frame(stopPole.x, H(stopPole.x, stopPole.z) + 0.173, stopPole.z, stopPole.a)
+  const { local: q, box: b } = frame(pole.x, H(pole.x, pole.z) + poleLift, pole.z, pole.a)
   const metal = 0x868884
   rod(q(0, -0.14, 0), q(0, 3.096, 0), 0.036, metal)
   b(0, 0.036, 0, 0.18, 0.073, 0.18, 0x66615a)
   b(0, 2.805, 0.038, 0.711, 1.01, 0.043, metal)
-  for (const y of [2.5, 3.094]) b(0, y, 0.009, 0.5, 0.053, 0.037, 0x525751)
+  for (const y of [2.5, 3.094]) {
+    b(0, y, 0.009, 0.63, 0.069, 0.037, 0x6b716e)
+    for (const u of [-0.26, 0.26]) b(u, y, -0.014, 0.024, 0.024, 0.019, 0x404546)
+  }
   const plate = new Batch()
   const tex = surface(512, 720, (c) => {
     c.fillStyle = '#f5f4ee'
@@ -331,7 +337,7 @@ function shelter({ frame, rod, H, solid, tops, Batch, scene, surface }) {
     for (let i = 0; i < 6; i++) c.fillRect(91 + 56 * i, 184, 45, i === 5 ? 114 : 68)
     c.textAlign = 'center'
     c.font = 'bold 64px Arial'
-    c.fillText('Ровное', 256, 594)
+    c.fillText(name, 256, 594, 442)
   })
   plate.face(
     [q(-0.35, 2.31, 0.064), q(0.35, 2.31, 0.064), q(0.35, 3.3, 0.064), q(-0.35, 3.3, 0.064)],

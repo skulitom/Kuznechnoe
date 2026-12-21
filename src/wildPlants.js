@@ -3,6 +3,7 @@ import { plantAtlas, tile } from './plantAtlas.js'
 import { breezeGLSL, detailGLSL } from './treeDetail.js'
 import { trackMargin } from './forestPlan.js'
 import { switchClearing } from './rockShip.js'
+import { centreMeadow } from './centrePlan.js'
 
 const { cos, sin, floor, PI } = Math
 const kinds = ['clover', 'grass', 'cream', 'mugwort', 'fern', 'brush', 'pine']
@@ -154,7 +155,8 @@ export function plantPatches(plants, roads, walks, wet) {
       const u = seed * 31.17 - floor(seed * 31.17)
       const margin = trackMargin(x, z)
       const stand = floor(x / 3) * 2048 + floor(z / 3)
-      const wild = t < 0.18 && h > 0.42 && margin > 1 && !wood.has(stand) && !roads.blocked(x, z, null, 1.15)
+      const wild = t < 0.18 && h > 0.42 && margin > 1 && !wood.has(stand) &&
+        !centreMeadow(x, z) && !roads.blocked(x, z, null, 1.15)
       let kind, size
       if (wild) {
         kind = u < 0.42 ? 'pine' : 'brush'

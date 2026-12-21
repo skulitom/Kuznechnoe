@@ -24,6 +24,7 @@ import { clearing, onExercisePad } from './centralPlan.js'
 import { inPlots } from './upperPlots.js'
 import { courtWinter } from './courtWinter.js'
 import { inLakeBend } from './lakeRoad.js'
+import { onCentreBay } from './centrePlan.js'
 import { pondOpening, findPond } from './forestPondPlan.js'
 import { inGarden } from './allotmentPlan.js'
 import { vergeSurface } from './okunovkaVerge.js'
@@ -163,6 +164,16 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       float close=1.-smoothstep(55.,360.,vViewPosition.z);
       diffuseColor.rgb*=mix(vec3(1.),pow(grain,vec3(1.83)),.54+.46*close);
       vec2 town=m-vec2(2800.);
+      // The pair of mown tracks below the bus stop near St George's.
+      vec2 stopBank=vec2(town.x,-town.y)-vec2(1041.4,380.7);
+      if(stopBank.x> -16. && stopBank.x<55. && stopBank.y> -6. && stopBank.y<39.){
+        float d=min(abs(stopBank.y-stopBank.x*.58-sin(stopBank.x*.18)*.6),abs(stopBank.x-stopBank.y*.326+sin(stopBank.y*.21)));
+        float field=smoothstep(-5.,2.,dot(stopBank,vec2(.76,.64)))*(1.-smoothstep(23.,38.,stopBank.y))*
+          (1.-smoothstep(33.,53.,stopBank.x))*smoothstep(-16.,-7.,stopBank.x);
+        float cut=1.-smoothstep(.55,1.45,d+.44*(grassGrain.r-.57));
+        vec3 tint=mix(vec3(.33,.307,.085),vec3(.105,.235,.041),cut);
+        diffuseColor.rgb=mix(diffuseColor.rgb,tint*clamp(grassGrain*1.55,.39,1.44),field*(.6+.27*cut));
+      }
       // Damp grass on the banks below the transmission lines.
       if(town.x>329. && town.x<440. && town.y> -123. && town.y<64.){
         float east=town.x+.34*town.y;
@@ -1000,6 +1011,7 @@ export function forest(
       (x < -300 && x > -853 && z < -576 && z > -1596 && roads.blocked(x, z, null, Math.min(4, h * 0.32))) ||
       (x > 145 && x < 223 && z > 0 && z < 145 && roads.blocked(x, z, null, 1.5)) ||
       (x > 1064 && x < 1235 && z > -80 && z < -10 && roads.blocked(x, z, null, 1.3)) ||
+      onCentreBay(x, z, 2) ||
       (inLakeBend(x, z) &&
         (roads.blocked(x, z, null, Math.max(4, h * 0.44)) || (x > 942 && z > 420 && z < 467 && x < 1010))) ||
       onEastSite(x, z) || onShopBay(x, z, 1.65) ||
@@ -1080,6 +1092,7 @@ export function forest(
   for (const [x, z, h, k, lift = 0, crowns] of plants.trees) {
     const rooted = !crowns && k < 4 && lift <= 0.5
     if (
+      onCentreBay(x, z, 2) ||
       (rooted && pathDistance(x, z) < 1.85 + Math.min(1.7, h * 0.24)) ||
       (rooted && (roads.blocked(x, z, null, 0.14) || inChannel(x, z, 0.05))) ||
       // Low firs and foliage on existing branches fit beneath the lake view.
@@ -1122,6 +1135,7 @@ export function forest(
     const [x, y, z, h, k, a, b, d] = plants.shrubs.slice(i, i + 8)
     // Shrub cards pivot to face the camera. Check their spread at the
     // road edge as well as the stem, leaving high branch sprays alone.
+    if (onCentreBay(x, z, h * 0.7)) continue
     if (k < 8 && d >= 0 && roads.blocked(x, z, null, 0.3 + 0.74 * h)) continue
     if (pathDistance(x, z) < 1.86 + h * 0.3) continue
     if (onStadium(x, z, 1.5) || powerClearing(x, z, h * 0.55) || onPowerApron(x, z, h * 0.78)) continue
@@ -1370,7 +1384,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
           if (gardenMargin(a, b) || onPowerApron(a, b, 0.24)) continue
           if (a > 592 && a < 645 && b > -110 + (a - 596) * 0.45 && roads.blocked(a, b, null, 2.4)) continue
           if (
-            onPioneerPaving(a, b, 0.22) || onShopBay(a, b, 0.32) ||
+            onPioneerPaving(a, b, 0.22) || onShopBay(a, b, 0.32) || onCentreBay(a, b, 0.55) ||
             onStadium(a, b, 1.3) ||
             inCourt(a, b, 0.16) ||
             byYard(a, b, 0.16) ||

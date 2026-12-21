@@ -623,6 +623,35 @@ export const places = [
       'Press E or tap Open door at the green entrance. Turn right for the automatic gate. Look behind the fruit for Tri Korochki croutons and Chernogolovka sodas on the first two shelf ends. The layout is estimated from photos and local recollections.',
   },
   {
+    id: 'centre-stop',
+    nearby: 'church',
+    shortRu: 'Кузнечное, центр',
+    ru: 'Остановка «Кузнечное, центр»',
+    name: 'Kuznechnoe, Centre',
+    label: 'Centre bus stop',
+    icon: BusFront,
+    pose: [1042.6, 377.8, -2.20, 0.225, 19, 2.3],
+    walk: [1041.4, 380.7],
+    heading: 125,
+    tilt: -3 * Math.PI / 180,
+    walkFov: 56,
+    high: 3,
+    otherWalk: {
+      ru: 'У дороги',
+      en: 'Along the road',
+      walk: [1043.58, 379.93],
+      heading: 214,
+      tilt: -2 * Math.PI / 180,
+      walkFov: 74,
+    },
+    photos: ['centre-stop', 'centre-road'],
+    render: true,
+    aboutRu:
+      'За остановкой тропинка спускается к теплицам. Слева над соснами виден купол храма Георгия Победоносца, справа открывается вид на озеро. Расположение грядок и оград примерное.',
+    about:
+      'Follow the grass track behind the shelter down to the glasshouses. Look left for the gold dome of St George’s above the pines and right for the lake. The garden beds and fences are approximate.',
+  },
+  {
     id: 'kni',
     shortRu: 'Остановка КНИ',
     aboutRu:

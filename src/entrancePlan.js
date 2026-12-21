@@ -30,14 +30,19 @@ export const stopBay = stopKerb.slice(1, 4).map(([x, z], i) => {
     [east, north],
   ]
 })
-export function stopObstacles() {
-  const rect = (u, v, w, d) => site(...stopShelter.point(u, v), w, d, stopShelter.a).ring
+export function shelterObstacles(hut, pole) {
+  const rect = (u, v, w, d) => site(...hut.point(u, v), w, d, hut.a).ring
   return [
     rect(0, -0.765, 3.84, 0.09),
     rect(-1.88, 0, 0.09, 1.61),
     rect(1.88, 0, 0.09, 1.61),
     rect(0, -0.32, 3.29, 0.47),
-    stopPole.ring,
+    pole.ring,
+  ]
+}
+export function stopObstacles() {
+  return [
+    ...shelterObstacles(stopShelter, stopPole),
     ...signLegs.map((u) => site(...townSign.point(u, 0), 0.132, 0.132, townSign.a).ring),
   ]
 }
