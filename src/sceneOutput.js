@@ -3,13 +3,15 @@ import * as T from 'three'
 // Three normally compiles a second program for each material when rendering
 // the same landscape into the linear lake reflection. Keep both passes linear
 // and apply the usual sRGB transfer only on the way to the display.
-export function sceneOutput(renderer) {
+export function sceneOutput(renderer, prepareCabin) {
   renderer.outputColorSpace = T.LinearSRGBColorSpace
   const screen = { value: true }
   const prepared = new WeakSet()
   function prepare(material) {
     if (!material || prepared.has(material)) return
     prepared.add(material)
+    // Rooms furnished on approach missed the initial flashlight pass.
+    if (material.userData.cabin) prepareCabin?.(material)
     const before = material.onBeforeCompile
     const key = material.customProgramCacheKey()
     material.customProgramCacheKey = () => key + '-scene-output'

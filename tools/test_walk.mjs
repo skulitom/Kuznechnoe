@@ -2581,6 +2581,23 @@ test('the two courtyard panes line up with the stair bay and recessed end panel 
   }
 })
 
+test('the bath rim, kitchen chair and hallway coats have distinct front surfaces', () => {
+  const group = new THREE.Group()
+  apartment(group, () => new THREE.Texture())
+  group.updateMatrixWorld()
+  // Sight lines through the spots where overlapping fronts used to alternate.
+  for (const [name, from, direction] of [
+    ['bath trim', [1.12, 0.524, 2.65], [0, 0, -1]],
+    ['chair rail', [2.476, 0.746, 3.83], [0, 0, 1]],
+    ['coats', [5.46, 1.076, -0.376], [1, 0, 0]],
+  ]) {
+    const ray = new THREE.Raycaster(new THREE.Vector3(...from), new THREE.Vector3(...direction))
+    const [front, behind] = ray.intersectObject(group)
+    assert.ok(front && front.distance < 0.8, name)
+    assert.ok(!behind || behind.distance - front.distance > 0.001, name)
+  }
+})
+
 test('bathroom layout leaves a clear approach to the sink with a full tub on the right', () => {
   const [left, , right] = rooms.bath
   const [l, a, r, b] = furniture.bath

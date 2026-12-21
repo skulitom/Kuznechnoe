@@ -122,7 +122,7 @@ export async function createWorld(canvas, townData, progress) {
   const levels = waterLevels(data.lakes)
   const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight)
   const materials = outdoorMaterials(climate)
-  const output = sceneOutput(renderer)
+  const output = sceneOutput(renderer, materials.prepare)
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile')
   // Start the two expensive terrain programs while the CPU builds the town.
   // All ground tiles share this material, including the seasonal uniforms.

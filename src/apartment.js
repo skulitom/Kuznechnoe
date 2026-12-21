@@ -60,12 +60,17 @@ function lighting(material, lights) {
 }
 
 function fittings(root, map, lights) {
-  const b = batch(root)
+  // The live scene captures the shader and its cache key on childadded.
+  // Finish the room lighting first, so a nearby shop can't share this program.
+  const fixtures = new T.Group()
+  const b = batch(fixtures)
   const { box, cylinder, produce: oval, panel, label } = b
   const paint = new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide })
   const uv = key => {
     const [x, y, w, h] = cloth[key]
-    return [x + 0.002, y + 0.002, w - 0.004, h - 0.004]
+    // Leave a gutter for the neighbouring patterns at oblique viewing angles.
+    const inset = 6 / 1024
+    return [x + inset, y + inset, w - 2 * inset, h - 2 * inset]
   }
   const face = (key, x, y, d, w, h, nx, nd, tint) => label(paint, x, y, d, w, h, nx, nd, uv(key), tint)
   const top = (key, x, y, d, w, l, tint) => {
@@ -78,7 +83,8 @@ function fittings(root, map, lights) {
   }
   function finish() {
     b.finish()
-    for (const mesh of root.children) if (mesh.material) lighting(mesh.material, lights)
+    for (const mesh of fixtures.children) lighting(mesh.material, lights)
+    root.add(fixtures)
   }
   return { ...b, oval, face, top, rod, finish }
 }
@@ -106,7 +112,7 @@ function shell({ box, face, top, cylinder, oval, panel }) {
       oval(u, H - drop - 0.035, d, 0.157, 0.084, 0.157, 0xfffada)
     }
   }
-  for (const { vertical, at, a, b } of walls) {
+  for (const { vertical, at, a, b, hinge } of [...walls, ...openings]) {
     let color = plaster
     if (vertical && at === 0) color = 0xc9d9c7
     if (vertical && at === rooms.hall[2]) color = a < 0 ? 0xf0d397 : 0xbcd0ce
@@ -116,6 +122,13 @@ function shell({ box, face, top, cylinder, oval, panel }) {
       const m = (low + high) / 2, l = high - low
       if (vertical) box(inner ? 0.088 : at, y, m, inner ? t + 0.023 : t, h, l, c)
       else box(m, y, at, l, h, t, c)
+    }
+    // Fit the lintel flush with the plaster and continue the ceiling trim.
+    const inset = 0.004
+    if (hinge != null) {
+      wall(a, b, (head + H) / 2, H - head, 0.1, color)
+      wall(a - inset, b + inset, H - 0.032, 0.061, 0.132, enamel)
+      continue
     }
     const yard = !vertical && (at === rooms.kitchen[1] ? yardWindows.kitchen :
       at === rooms.computer[1] ? yardWindows.computer : null)
@@ -143,23 +156,20 @@ function shell({ box, face, top, cylinder, oval, panel }) {
         for (const h of [0.201, 0.671]) cylinder(x, h, at + 0.115, 0.026, 1.24, steel, 0, half)
       }
     } else wall(a, b, H / 2, H, 0.1, color)
-    wall(a, b, 0.052, 0.102, 0.144, oak)
-    wall(a, b, H - 0.032, 0.061, 0.132, enamel)
+    // Terminate inside the jambs, clear of the plaster end caps.
+    wall(a + 0.008, b - 0.008, 0.052, 0.102, 0.144, oak)
+    wall(a + inset, b - inset, H - 0.032, 0.061, 0.132, enamel)
   }
 
   for (const { vertical, at, a, b, swing, hinge } of openings) {
+    if (vertical && at === 0) continue // The stairwell supplies the moving door and frame.
     const w = b - a, middle = (a + b) / 2
     const bar = (u, y, v, width, h, depth, c) => vertical
       ? box(at + v, y, u, depth, h, width, c)
       : box(u, y, at + v, width, h, depth, c)
-    if (vertical && at === 0) {
-      bar(middle, (head + H) / 2, 0.103, w, H - head, 0.092, plaster)
-      continue
-    }
-    bar(middle, (head + H) / 2, 0.006, w, H - head, 0.098, plaster)
     for (const u of [a, b]) bar(u, head / 2, 0, 0.067, head, 0.162, 0x975432)
     bar(middle, head, 0, w + 0.08, 0.073, 0.17, oak)
-    bar(middle, 0.009, 0, w, 0.018, 0.107, brass)
+    bar(middle, 0.009, 0, w - 0.067, 0.018, 0.107, brass)
     if (!swing) continue
     const v = swing * w / 2
     const light = at < 0 || at === rooms.bath[2] || at === rooms.balcony[1]
@@ -231,7 +241,7 @@ function kitchen({ box, face, cylinder, oval, rod, top }) {
     board(0.375, d, 0.584, 0.418)
     board(0.77, d, 0.177, 0.418)
   }
-  box(0.392, 0.892, -3.655, 0.59, 0.056, 0.85, 0xd5b17c)
+  box(0.392, 0.892, -3.655, 0.59, 0.056, 0.86, 0xd5b17c)
   face('tiles', 0.159, 1.251, -3.66, 0.885, 0.7, 1, 0)
   face('tiles', 0.71, 1.2, -3.229, 1.17, 0.729, 0, -1)
   box(0.28, 1.95, -3.94, 0.28, 0.742, 1.435, dark)
@@ -277,7 +287,7 @@ function kitchen({ box, face, cylinder, oval, rod, top }) {
   for (let i = 0; i < 3; i++) {
     const x = 0.839 + i * 0.142
     box(x, 1.499, -3.268, 0.128, 0.514, 0.057, [0xad3346, 0xe1ab48, blue][i])
-    box(x, 1.332, -3.299, 0.128, 0.03, 0.009, enamel)
+    box(x, 1.332, -3.299, 0.12, 0.03, 0.009, enamel)
     oval(x, 1.774, -3.28, 0.022, 0.021, 0.032, brass)
   }
 
@@ -300,18 +310,18 @@ function kitchen({ box, face, cylinder, oval, rod, top }) {
     box(u, 0.455, -4.397, 0.036, 0.915, 0.04, oak)
     box(u, 0.225, -4.733, 0.036, 0.448, 0.04, oak)
   }
-  for (const y of [0.74, 0.873]) box(2.63, y, -4.396, 0.355, 0.061, 0.038, birch)
+  for (const y of [0.74, 0.873]) box(2.63, y, -4.397, 0.284, 0.061, 0.032, birch)
 }
 
 function bookcase({ box, face }, name) {
   const [l, a, r, b] = furniture[name]
   const d = (a + b) / 2, w = r - l, x = (l + r) / 2
-  box(r - 0.02, 1.14, d, 0.037, 2.26, b - a, dark)
+  box(r - 0.02, 1.14, d, 0.037, 2.26, b - a - 0.046, dark)
   box(x, 0.32, d, w, 0.582, b - a, dark)
   for (let k = 0; k < 3; k++) {
     const u = a + (k + 0.5) * (b - a) / 3
     face('cherry', l - 0.005, 0.332, u, (b - a) / 3 - 0.023, 0.527, -1, 0)
-    box(l - 0.022, 0.477, u, 0.034, 0.025, 0.16, brass)
+    box(l - 0.022, 0.477, u, 0.048, 0.025, 0.16, brass)
   }
   for (const z of [a, d, b]) box(x, 1.45, z, w, 1.66, 0.046, oak)
   for (let i = 0; i <= 4; i++) {
@@ -415,7 +425,7 @@ function lounge(kit) {
   for (let i = 0; i < 3; i++) plant(kit, 3.81 + i * 0.27, 0.95, 8.105, 0.43, true)
   // Mirror, shelf and coats opposite the front door.
   box(6.115, 0.247, 0.16, 0.394, 0.461, 1.322, dark)
-  box(6.213, 1.331, 0.16, 0.128, 1.764, 1.322, oak)
+  box(6.213, 1.331, 0.16, 0.128, 1.764, 1.302, oak)
   box(6.115, 1.344, -0.154, 0.054, 1.502, 0.504, brass)
   box(6.085, 1.346, -0.154, 0.018, 1.437, 0.45, 0xb7c9c9)
   box(6.102, 2.141, 0.16, 0.429, 0.067, 1.366, birch)
@@ -424,7 +434,7 @@ function lounge(kit) {
     cylinder(6.051, 1.916, d, 0.019, 0.246, brass, 0, half)
     const color = [blue, 0xc58b40, 0x765345][i]
     oval(6.011, 1.802, d, 0.105, 0.124, 0.151, color)
-    box(6.002, 1.364, d, 0.157, 0.791, 0.224, color)
+    box(6.002, 1.364, d, 0.157, 0.791, 0.198, color)
     box(5.913, 1.402, d, 0.018, 0.852, 0.014, dark)
     for (const side of [-1, 1]) oval(5.929, 1.507, d + side * 0.103, 0.067, 0.347, 0.054, color, side * 0.091)
   }
@@ -503,7 +513,7 @@ function bathroom({ box, cylinder, oval, rod, face, panel }) {
   // The door faces -x, so the long side of the bath is on the +d wall.
   for (const sign of [-1, 1]) {
     box(tx, 0.279, td + sign * 0.305, 1.74, 0.504, 0.019, 0xf0eee5)
-    box(tx, 0.536, td + sign * 0.305, 1.74, 0.036, 0.019, 0x9faeaa)
+    box(tx, 0.536, td + sign * 0.305, 1.75, 0.036, 0.03, 0x9faeaa)
     box(tx + sign * 0.866, 0.29, td, 0.019, 0.52, 0.624, 0xe4e5da)
   }
   bowl(tx, td, [

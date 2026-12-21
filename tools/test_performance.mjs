@@ -7,6 +7,9 @@ import { channels, restoreGrid, texturePath } from '../src/sceneAssets.js'
 import { billboardTiles, propCells, edgeDetail } from '../src/spatialBatches.js'
 import { indexedNormals } from '../src/meshNormals.js'
 import { sceneOutput } from '../src/sceneOutput.js'
+import { atmosphere, outdoorMaterials } from '../src/atmosphere.js'
+import { apartment } from '../src/apartment.js'
+import { batch } from '../src/shopBatch.js'
 import { waterVisibility } from '../src/waterVisibility.js'
 
 test('Pages restores signed heights and interleaved tree data byte for byte', () => {
@@ -153,4 +156,33 @@ test('late visitors and shared materials use the same display transfer only on s
   assert.equal(shader.uniforms.toScreen.value, false)
   scene.onAfterRender()
   assert.equal(shader.uniforms.toScreen.value, true)
+})
+
+test('the flat keeps its own lighting when a shop has already loaded', () => {
+  const scene = new T.Scene(), shop = new T.Group(), flat = new T.Group()
+  const climate = atmosphere(), renderer = {}
+  scene.add(shop, flat)
+  sceneOutput(renderer, outdoorMaterials(climate).prepare).attach(scene)
+  const stock = batch(shop)
+  stock.box(0, 0, 0, 1, 1, 1, 0xffffff)
+  stock.finish()
+  const shopKey = shop.children[0].material.customProgramCacheKey()
+  const update = apartment(flat, () => new T.Texture())
+  update({ season: 0, timeOfDay: 'daytime' })
+  update({ season: 3, timeOfDay: 'night' })
+  const shaders = []
+  flat.traverse(({ material }) => {
+    if (!material) return
+    assert.notEqual(material.customProgramCacheKey(), shopKey)
+    const shader = { ...T.ShaderLib.basic, uniforms: {} }
+    material.onBeforeCompile(shader, renderer)
+    assert.match(shader.fragmentShader, /varying vec3 vFlat/)
+    assert.match(shader.fragmentShader, /if \(toScreen\)/)
+    assert.equal(shader.uniforms.flashlight, climate.flashlight)
+    assert.equal(shader.uniforms.flatDay.value, 0)
+    shaders.push(shader)
+  })
+  assert.ok(shaders.length)
+  update({ season: 0, timeOfDay: 'daytime' })
+  for (const shader of shaders) assert.equal(shader.uniforms.flatDay.value, 1)
 })
