@@ -43,6 +43,7 @@ import { forecourt } from './forecourt.js'
 import { platformWays, depotBuildings, onForecourt } from './stationPlan.js'
 import { platform as buildPlatform } from './platform.js'
 import { lakeBeach } from './beach.js'
+import { garageId as powerGarage } from './substationPlan.js'
 import { substation } from './substation.js'
 import { oldHouses } from './pionerskaya.js'
 import { stadium } from './stadium.js'
@@ -281,13 +282,14 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     let color = tall
       ? pick([0xf9eee0, 0xffecd1, 0xe2e0d0, 0xf6ebdd, 0xe9d7b3, 0xe7e5d8])
       : pick([0xf3e2b5, 0xb79068, 0xc19c71, 0xd9dee0, 0xefefde, 0xa2bbb3])
-    if (id === 2307005) color = 0xb3ac96
+    if (id === powerGarage) color = 0xb3ac96
     if (kind === 'school' || cladding === 'brick') color = 0xfffaf1
     if (id === 137880282 || id === 223392936) color = 0xedba72
     if (id === 139743556) color = 0xefe7c9
-    const roof = tall
+    let roof = tall
       ? pick([0x817971, 0x918d82, 0x666766, 0x7e827f, 0x9b715b])
       : pick([0x913f32, 0x7e5846, 0x696b67, 0x384f55, 0xb6593a, 0x697776, 0x427973])
+    if (id === powerGarage) roof = 0xc4cccd
     for (let i = 0; i < ring.length; i++) {
       let p = ring[i],
         q = ring[(i + 1) % ring.length],
@@ -918,7 +920,13 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   }
   creekWorks({ frame, rod, apron, H, scene, assets, Batch, season })
   const beachNet = lakeBeach({ scene, data, H: shoreHeight, frame, rod, rocks, solid, tops, assets, Batch, plants, roadLookup, season })
-  substation({ data, scene, H, frame, rod, cable, Batch, assets, season, gravel })
+  // Cull the fine steelwork as a group when the yard is out of sight.
+  const boxStart = boxes.length, rodStart = rods.length
+  const yardPins = substation({ data, scene, H, frame, rod, cable, Batch, assets, season, gravel, surface, plants })
+  if (yardPins) {
+    instances(new T.BoxGeometry(), boxes.splice(boxStart))
+    instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(rodStart))
+  }
   sidingDetails({
     beds: works.beds,
     scene,
@@ -1557,7 +1565,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
         b = line[i + 1] || line[i]
       const angle = atan2(b[1] - a[1], b[0] - a[0]),
         y = H(x, z)
-      const localPins = high && valleyTower({ x, z, angle, H, frame, rod })
+      const localPins = high && (yardPins?.get(line[i]) || valleyTower({ x, z, angle, H, frame, rod }))
       // The long span across the lake clears the sand ridge from the
       // footbridge. Estimate three extra lattice bays on its two supports.
       const rise = (x === 58 && z === -610) || (x === 284 && z === -288.8) ? 12 : 0

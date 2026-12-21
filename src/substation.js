@@ -1,13 +1,13 @@
 import * as T from 'three'
 import { paving } from './paving.js'
+import { garageId, powerBoundary } from './substationPlan.js'
+import { switchyard } from './substationYard.js'
 
-// The yard boundary, driveway, building outline and incoming line nodes
-// are mapped. Building finishes, bay spacing, height and outdoor plant
-// are an interpretation. No interior survey is available.
-export function substation({ data, H, scene, frame, rod, cable, Batch, assets, season, gravel }) {
-  const boundary = data.areas.find(
-    ([k, p]) => k === 12 && p.some(([x, z]) => Math.hypot(x - 374.6, z + 114.5) < 0.5),
-  )?.[1]
+// The perimeter, entrance approach, building outline and incoming spans
+// are mapped. The overhead view informs the internal drive and groupings.
+export function substation(ctx) {
+  const { data, H, scene, frame, rod, Batch, assets, season, gravel } = ctx
+  const boundary = powerBoundary(data)
   if (!boundary) return
   const cement = new Batch()
   const lettering = new Batch()
@@ -91,12 +91,19 @@ export function substation({ data, H, scene, frame, rod, cable, Batch, assets, s
       if (b < -112 && a > 436 && a < 486.4) continue
       const { box, local } = frame(a, H(a, b), b, ang)
       const u = width * 0.5
-      const gate = a < 381 && b < -113
+      const gate = a < 381 && b < -113 && Math.abs(dx) > Math.abs(dz)
       box(u, 1.02, 0, 0.24, 2.86, 0.29, gate ? 0x505b53 : 0x979889)
       if (gate) {
         box(0, 1.03, 0, width, 2.11, 0.073, 0x50635d)
         for (let k = -u; k < u; k += 0.165) box(k, 1.03, 0.042, 0.039, 2.07, 0.035, 0x647570)
         for (const h of [0.14, 1.91]) box(0, h, 0.066, width, 0.096, 0.058, 0x344342)
+        const side = a < 377.5 ? -1 : 1
+        box(side * (u - 0.17), 1.07, 0.094, 0.065, 0.35, 0.09, 0x252f2c)
+        for (const h of [0.42, 1.71]) box(-side * (u - 0.24), h, 0.079, 0.45, 0.084, 0.092, 0x283534)
+        if (side < 0) {
+          box(0.26, 1.4, 0.091, 0.53, 0.45, 0.046, 0xe1ddc7)
+          warning(local, 0.26)
+        }
         continue
       }
       box(0, 0.25, 0, width, 1.3, 0.17, 0x766e5f)
@@ -109,7 +116,7 @@ export function substation({ data, H, scene, frame, rod, cable, Batch, assets, s
       }
       box(0, 2.1, 0, width, 0.1, 0.216, 0xbab5a4)
       box(u, 2.43, 0, 0.3, 0.076, 0.34, 0xbdbdaf)
-      if (b < -106 && j % 2) {
+      if (b < -106 && j % 4 === 1) {
         const s = (2 * random() - 1) * 0.66
         box(s, 1.404, 0.102, 0.491, 0.446, 0.033, 0xd8cdae)
         warning(local, s)
@@ -120,9 +127,42 @@ export function substation({ data, H, scene, frame, rod, cable, Batch, assets, s
   }
   // Fit each bay sill to the lane. A single floor plane makes doors float
   // over the downhill end where the road steps down to the pond.
-  const garage = data.buildings.find(([ref]) => ref === 2307005)
+  const garage = data.buildings.find(([ref]) => ref === garageId)
   if (garage) {
     const roof = Math.max(...garage[1].map((p) => H(...p))) + 4.45
+    // Standing seams on the two wings follow the setback in the footprint.
+    const metal = frame(436.3, roof, -116.7, -0.004)
+    for (let j = 0; j < 50; j++) {
+      const x = j + 0.45, depth = x < 18.58 ? 7.69 : 14.47
+      metal.box(x, 0.263, depth * 0.5, 0.052, 0.076, depth, 0x98a5ac)
+    }
+    for (const [u, length, depth] of [[9.31, 18.62, 7.78], [34.38, 31.59, 14.46]]) {
+      metal.box(u, 0.21, depth, length, 0.218, 0.22, 0x9ba6aa)
+      const count = Math.round(length / 4)
+      for (let i = 0; i < count; i++) {
+        const x = u + ((i + 0.5) / count - 0.5) * length
+        metal.box(x, -1.77, depth + 0.096, 2.37, 1.45, 0.11, 0x5a6866)
+        for (const k of [-1, 0, 1])
+          metal.box(x + k * 0.75, -1.77, depth + 0.167, 0.68, 1.28, 0.05, 0x293f45)
+        metal.box(x, -2.51, depth + 0.145, 2.52, 0.102, 0.26, 0xdadacd)
+      }
+    }
+    for (const [u, depth, side] of [[0, 7.78, -1], [50.1, 14.46, 1]]) {
+      const face = u + side * 0.092
+      metal.box(face, -0.07, depth * 0.5, 0.21, 0.43, depth, 0x899799)
+      for (const z of [1.54, depth - 1.54]) {
+        metal.box(face, -1.32, z, 0.13, 0.83, 1.43, 0x474e4c)
+        for (let j = 0; j < 6; j++)
+          metal.box(face + side * 0.071, -1.65 + j * 0.13, z, 0.08, 0.064, 1.37, 0xa5ada7)
+      }
+      metal.box(face, -2.1, 0.37, 0.16, 4.26, 0.16, 0x656c69)
+    }
+    metal.box(25.06, 0.24, -0.095, 50.31, 0.175, 0.3, 0xc4caca)
+    for (const x of [8, 31.6, 43.7]) {
+      const z = x < 18.58 ? 4.46 : 9.8
+      rod(metal.local(x, 0.23, z), metal.local(x, 1.16, z), 0.22, 0x6b7375)
+      metal.box(x, 1.19, z, 0.67, 0.08, 0.67, 0x565a58)
+    }
     for (let i = -3; i <= 3; i++) {
       const x = 461.36 + i * 7.08,
         z = -116.866 - i * 0.02832
@@ -147,6 +187,8 @@ export function substation({ data, H, scene, frame, rod, cable, Batch, assets, s
       box(0, -0.012, -0.207, 4.74, 0.13, 0.91, 0x60665e)
       box(0, -0.106, -0.48, 4.68, 0.079, 0.41, 0x343f3a)
       box(2.97, (low - y) * 0.5, -0.173, 0.089, h + 0.94, 0.082, 0x717771)
+      box(-2.64, 0.1, -0.167, 0.53, 0.25, 0.25, 0x43474a)
+      box(-2.64, 0.038, -0.254, 0.474, 0.133, 0.178, 0xe5dfce)
       const apron = [
         [x - 2.37, z, 0, 0],
         [x + 2.37, z, 1, 0],
@@ -186,41 +228,18 @@ export function substation({ data, H, scene, frame, rod, cable, Batch, assets, s
     `,
       )
   }
-  // Alternate open framework with larger housings. Leave sightlines
-  // through the rows from the public road.
-  const steel = 0x717571
-  for (let i = 0; i < 8; i++) {
-    for (const z of [-87, -64, -43]) {
-      const x = 389 + i * 18
-      const { box, local } = frame(x, H(x, z), z, 0)
-      const heavy = (i === 2 || i === 5) && z !== -43
-      box(0, 0.12, 0, 10, 0.28, heavy ? 7 : 4, 0xa6a69c)
-      if (heavy) {
-        box(0, 2, 0, 5, 3.6, 3.5, 0x6e827b)
-        for (const s of [-1, 1]) {
-          for (let n = -2; n <= 2; n += 0.45) box(n, 2, s * 1.84, 0.2, 2.8, 0.3, 0x434d48)
-          rod(local(-2.56, 4.77, s * 1.36), local(2.56, 4.77, s * 1.36), 0.32, 0x65776f)
-        }
-      } else {
-        for (const s of [-1, 1]) box(s * 2, 1.41, 0, 0.26, 2.7, 0.31, steel)
-        box(0, 2.87, 0, 5.6, 0.22, 0.37, steel)
-      }
-      const h = z === -43 ? 8.1 : 10.24
-      for (const s of [-1, 1]) {
-        for (const v of [-0.28, 0.28]) box(s * 5, h / 2, v, 0.132, h, 0.128, steel)
-        for (let j = 0; j < h - 0.91; j += 1.01)
-          rod(local(s * 5, j, -0.28), local(s * 5, j + 1, 0.28), 0.041, steel)
-        rod(local(s * 5, h - 2, 0), local(s * 3, h, 0), 0.078, steel)
-      }
-      for (const d of [-1, 0, 1]) {
-        box(d * 1.72, 4.22, 0, 0.24, 2.43, 0.24, 0x4c453d)
-        for (let y = heavy ? 4.07 : 3.16; y < 5.46; y += 0.29)
-          box(d * 1.72, y, 0, 0.48, 0.105, 0.48, 0x57473b)
-        cable(local(d * 1.72, 5.44, 0), local(d * 2.5, h, 0))
-        if (z !== -43) cable(local(d * 2.5, h, 0), local(d * 2.5, z === -87 ? h : 8.1, z === -87 ? 23 : 21))
-      }
-      for (const side of [-1, 1]) box(0, h + 0.34 * side, 0, 10.45, 0.116, 0.57, steel)
-      for (let j = -5; j < 5; j++) rod(local(j, h - 0.34, 0), local(j + 1, h + 0.34, 0), 0.047, steel)
+  // Scrub follows the banks of the two ponds, leaving gaps along the
+  // causeway. Use a local seed so a change here won't move other trees.
+  for (const [x0, z0, dx, dz] of [
+    [538.4, -106, 0.35, 15], [539.3, -85, 0.5, 26], [539.8, -55, 0, 24],
+    [494, -126, 15, 0], [519, -126, 9, 0], [541, -126, 14, 0],
+    [544, -115.4, 12, 0], [384, -25, 22, 0], [509, -27, 25, 0],
+  ]) {
+    for (let i = 0; i < Math.hypot(dx, dz) * 1.45; i++) {
+      const t = random(), x = x0 + t * dx + random() - 0.5, z = z0 + t * dz + random() - 0.5
+      const h = 0.45 + random() * (dz ? 2.2 : 0.97)
+      ctx.plants.shrubs.push(x, H(x, z) - 0.07, z, h, 4 + (i % 4), random(), random(), random())
     }
   }
+  return switchyard(ctx, boundary)
 }

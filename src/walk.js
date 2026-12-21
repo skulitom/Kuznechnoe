@@ -37,6 +37,7 @@ import { eastObstacles } from './eastLayout.js'
 import { westObstacles } from './westLayout.js'
 import { beachPlan } from './beach.js'
 import { addLandings } from './landings.js'
+import { powerBoundary } from './substationPlan.js'
 import { findSeat } from './seating.js'
 import { findGrip, handReach, pullUp } from './roofWalk.js'
 import { clamp } from './landscape.js'
@@ -150,9 +151,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   const beach = beachPlan(data.beach, culvertInlet(data))
   for (const p of beach.obstacles) index(p)
   for (const p of beach.nets) index(p, { seasonalNet: true })
-  for (const [k, p] of data.areas || []) {
-    if (k === 12 && p.some(([x, z]) => Math.hypot(x - 374.6, z + 114.5) < 0.5)) index(p)
-  }
+  const powerFence = powerBoundary(data)
+  if (powerFence) index(powerFence)
   if (data.buildings.some(([id]) => id === 23155802)) for (const p of squareObstacles()) index(p)
   const waterAt = waterField(data.lakes)
 

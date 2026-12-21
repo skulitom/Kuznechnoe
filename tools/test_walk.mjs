@@ -3389,6 +3389,47 @@ test('the railing stops on the Solnishko lawn, leaving the turn into the car par
   }
 })
 
+import {
+  powerBoundary, powerClearing, garageId as powerGarage, yardDrive, yardSpur,
+  tanks, stands, portals, cabinets,
+} from '../src/substationPlan.js'
+
+test('the two substation views start outside the fence and its equipment stays inside', () => {
+  const player = walker(town, {}, true)
+  const place = places.find(p => p.id === 'power')
+  for (const [x, z] of [place.walk, place.otherWalk.walk]) {
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+    assert.equal(powerClearing(x, z, 3.7), false)
+  }
+  for (const [x, z] of [...powerBoundary(town), ...town.buildings.find(([id]) => id === powerGarage)[1]])
+    assert.ok(powerClearing(x, z, 0.2))
+  for (const [x, z] of [...stands, ...portals, ...tanks, ...cabinets]) {
+    assert.ok(powerClearing(x, z))
+    assert.ok(player.start(x, z, 0).error)
+  }
+  const terminals = town.lines.flatMap(([line, high]) =>
+    high ? [line[0], line.at(-1)].filter(([x, z]) => powerClearing(x, z)) : [])
+  assert.equal(terminals.length, 4)
+  for (const [x, z] of terminals) assert.ok(player.start(x, z, 0).error)
+})
+
+test('the substation drive meets the mapped gate and clears the transformer pads and truss feet', () => {
+  const [x0, z0] = yardDrive[0]
+  assert.ok(town.roads.some(([path]) => path.some(([x, z]) => Math.hypot(x - x0, z - z0) < 0.2)))
+  const feet = portals.flatMap(([x, z, span]) => [[x - span / 2, z], [x + span / 2, z]])
+  for (const line of [yardDrive, yardSpur]) {
+    for (let i = 1; i < line.length; i++) {
+      const [x, z] = line[i - 1], [a, b] = line[i]
+      const count = Math.ceil(Math.hypot(a - x, b - z) * 2)
+      for (let j = 0; j <= count; j++) {
+        const u = x + (a - x) * j / count, v = z + (b - z) * j / count
+        for (const [tx, tz] of tanks) assert.ok(Math.abs(tx - u) > 7 || Math.abs(tz - v) > 5.5)
+        for (const [fx, fz] of feet) assert.ok(Math.hypot(fx - u, fz - v) > 2.3)
+      }
+    }
+  }
+})
+
 test('vehicle roads remain free of solid objects along their centrelines up to the substation gate', () => {
   const player = walker(town, {}, true)
   for (const [id, [line, width]] of town.roads.entries()) {
