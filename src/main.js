@@ -65,7 +65,7 @@ import { gradeSquare } from './plazas.js'
 import { gradeStadium, onStadium } from './stadiumPlan.js'
 import { aboard } from './stationPlan.js'
 import { nearDiagram, readDiagram } from './railDiagram.js'
-import { inShop, shopCoords, doorAction, slideDoor, useDoor } from './marketPlan.js'
+import { inShop, doorAction, slideDoor, useDoor } from './marketPlan.js'
 import { inStairs, stairDoor, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
 import { inTicketOffice, ticketAction, useTicketDoor, swingTicketDoor } from './ticketPlan.js'
 import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunUpper, sunStatus } from './sunPlan.js'
@@ -1635,7 +1635,7 @@ function navigate() {
   }
   el('shopDoor').onclick = interact
   // Preserve the physical controls when the keyboard is set to Cyrillic.
-  const movement = ['arrowup', 'arrowdown', 'arrowright', 'arrowleft', 'w', 's', 'a', 'd', 'shift', 'j', 'l', 'e']
+  const movement = ['arrowup', 'arrowdown', 'arrowright', 'arrowleft', 'w', 's', 'a', 'd', 'shift', 'j', 'l']
   const keyName = (e) => {
     if (e.key === 'Control') return e.code === 'ControlRight' ? 'ctrlRight' : 'ctrlLeft'
     return /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase()
@@ -1669,7 +1669,7 @@ function navigate() {
       return
     }
     // Only claim walking controls while crouching. Leave other browser shortcuts alone.
-    if (e.ctrlKey && !(s.mode === 'walk' && ctrlHeld() && (movement.includes(k) || k === ' '))) return
+    if (e.ctrlKey && !(s.mode === 'walk' && ctrlHeld() && (movement.includes(k) || k === ' ' || k === 'e'))) return
     if (k === ' ' && e.target.closest?.('#menu')) return
     if (k === 'escape') {
       if (!el('menu').hidden) {
@@ -1722,9 +1722,7 @@ function navigate() {
       else switchMode('map')
       return
     }
-    if (k === 'e' && s.mode === 'walk' &&
-        (s.seat || canReadMap() || stairDoor.action(s) || ticketAction(s) || sunAction(s) || shopCoords(s.x, s.z) || world.cats.petting ||
-          world.cats.action(s, player.surface) || world.ship.action(s, walkEye) || player.seatAction(friends.other))) {
+    if (k === 'e' && s.mode === 'walk' && e.target.tagName !== 'INPUT') {
       e.preventDefault()
       if (!e.repeat) interact()
       return
@@ -1768,7 +1766,7 @@ function navigate() {
     if (route || modal.open) return
     let x = +keys.has('d') - keys.has('a') + keys.has('arrowright') - keys.has('arrowleft') + joy[0]
     let z = +keys.has('s') - keys.has('w') + keys.has('arrowdown') - keys.has('arrowup') + joy[1]
-    const turn = Number(keys.has('j')) - Number(keys.has('l') || keys.has('e'))
+    const turn = Number(keys.has('j')) - Number(keys.has('l'))
     const speed = dt * (keys.has('shift') ? 3 : 1) * (s.mode === 'map' ? 405 : s.r * 0.56)
     if (turn) {
       s.yaw += turn * dt

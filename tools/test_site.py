@@ -631,6 +631,14 @@ with sync_playwright() as pw:
         start = state()
         shot("walk")
         assert not start["crouching"] and start["eyeHeight"] == 1.77
+        # Holding the interaction key away from a target must never steer the camera.
+        p.keyboard.down("KeyE")
+        step(300)
+        p.keyboard.down("KeyE")  # auto-repeat
+        step(300)
+        p.keyboard.up("KeyE")
+        after_interact = state()
+        assert all(after_interact[k] == start[k] for k in ("heading", "pitchDown"))
         for button in ("ControlLeft", "ControlRight", "c"):
             p.keyboard.down(button)
             step(400)
