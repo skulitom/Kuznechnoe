@@ -40,6 +40,7 @@ import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { graniteField } from './granite.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
+import { ridgeCulling } from './ridgeCulling.js'
 import { frameBudget, inSlices } from './frameBudget.js'
 import { cutExcavation } from './forestPlan.js'
 import { meadow } from './meadow.js'
@@ -318,6 +319,7 @@ export async function createWorld(canvas, townData, progress) {
   const limitHaze = hazeCells(scene)
   output.attach(scene, skipEmpty)
   renderer.setOpaqueSort(drawOrder(renderer))
+  ridgeCulling(scene, camera, sun, streams.ridgeGrid(raw))
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const view = new T.Vector3(),
     projected = new T.Vector3()

@@ -12,7 +12,13 @@ function inView({ min, max }, { planes }) {
   }
   return true
 }
+
+// Includes the padding for shader-driven movement that geometry.boundingBox
+// alone misses (in particular, wind and the full height of a tree card).
+const bounds = new WeakMap()
+export const batchBox = mesh => bounds.get(mesh)
 export function cullByBox(mesh, box) {
+  bounds.set(mesh, box)
   mesh.intersectsFrustum = function (frustum) {
     const e = this.matrixWorld.elements
     const fixed = e[12] === 0 && e[14] === 0 && e[13] === 0 && e[0] === 1 && e[5] === 1 && e[10] === 1
@@ -26,6 +32,7 @@ export function boundInstances(mesh) {
   mesh.matrixAutoUpdate = false
   mesh.computeBoundingSphere()
   mesh.computeBoundingBox()
+  bounds.set(mesh, mesh.boundingBox)
   mesh.intersectsFrustum = function (frustum) {
     return frustum.intersectsSphere(this.boundingSphere) && frustum.intersectsBox(this.boundingBox)
   }
