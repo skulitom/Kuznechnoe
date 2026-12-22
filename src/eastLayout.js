@@ -19,7 +19,7 @@ import { schoolCars, schoolTrees, warnings, lamps, tyreBed, shed } from './schoo
 import { hillCars, hillObstacles } from './hillCourt.js'
 import { plotCars } from './upperPlots.js'
 import { laneCars, laneLamps, laneHatch, laneTrees, vergeTrees } from './lane.js'
-import { bankTrees } from './gagarinaFork.js'
+import { bankTrees, forkBalconies } from './gagarinaFork.js'
 import { supermarketCars } from './novostroyekPlan.js'
 import { slopeCars } from './novostroyekAscent.js'
 import { yardCars } from './shopPlan.js'
@@ -174,7 +174,10 @@ export function eastObstacles(data) {
       if ((id === 175525466 || id === 69713250) && forward && L > 43)
         for (const j of balconyBays) box(((j + 0.5) * L) / 16, 0.65, L / 16, 1.3)
       if ((id === 40810480 || id === 77045657) && L > 1.1 && !doors.length) {
-        if (id === 40810480 && !forward && L > 9 && L < 11 && x > 1010) box(1.956, 0.162, 3.17, 0.324)
+        const stacks = forkBalconies(id, x, z)
+        if (stacks) {
+          for (const { u, width, first } of stacks) if (!first) box(u, .199, width, .398)
+        } else if (id === 40810480 && !forward && L > 9 && L < 11 && x > 1010) box(1.956, 0.162, 3.17, 0.324)
         else if (L > 14) {
           const n = Math.round(L / 3.16)
           for (let j = 3; j < n; j += 6) box(((j + 0.5) * L) / n, 0.199, 2.94, 0.398)

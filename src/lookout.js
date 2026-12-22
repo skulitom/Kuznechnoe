@@ -1,5 +1,5 @@
 import { onPorchPath, vergeTrees } from './lane.js'
-import { bankPath, bankTrees } from './gagarinaFork.js'
+import { bankPath, bankTrees, gablePath } from './gagarinaFork.js'
 
 // Local axes run down the rock towards Gagarina and across its crown.
 // Dimensions below the 4 m terrain resolution are visual estimates.
@@ -147,10 +147,10 @@ export function hillGarden(H, ground, plants, roads, tree) {
   // understorey visible behind the roadway.
   for (const [x, z, h, k] of [
     [1047, -47, 7.2, 2],
-    [1043, -39, 8, 0],
-    [1044, -43, 8.2, 1],
+    [1043, -39, 3.8, 0],
+    [1044, -43, 4.6, 1],
     [1042, -34, 9, 0],
-    [1039, -46, 6.3, 1],
+    [1039, -46, 2.8, 1],
     [1045, -53, 4.7, 1],
     [1041, -54, 3.5, 1],
     [1049, -51, 4.3, 1],
@@ -175,8 +175,8 @@ export function hillGarden(H, ground, plants, roads, tree) {
     clump(x, z, h * 0.32, 2.92, 8)
   }
   for (const [x, z, h, r, n] of [
-    [1049, -44, 3, 5, 27],
-    [1048, -51, 2.37, 3, 15],
+    [1049, -44, 2.1, 5, 27],
+    [1048, -51, 1.57, 3, 15],
     [1108, -44, 1.76, 3, 14],
     [1115, -40, 3.3, 2, 15],
     [1121, -46, 3.6, 2.33, 18],
@@ -214,25 +214,7 @@ export function hillGarden(H, ground, plants, roads, tree) {
 // Worn shortcuts at the junction, approximate between mapped drives.
 export const hillPaths = [
   [bankPath, .82],
-  [
-    [
-      [1064.1, -75.2],
-      [1059.8, -75.9],
-      [1051.5, -75.9],
-      [1044.2, -76.4],
-      [1034.9, -79],
-      [1031.2, -80.7],
-    ],
-    1.06,
-  ],
-  [
-    [
-      [1051.5, -75.9],
-      [1047.4, -80.1],
-      [1046.6, -84.8],
-    ],
-    0.95,
-  ],
+  [gablePath, .82],
   [
     [
       [1120.2, -30.4],

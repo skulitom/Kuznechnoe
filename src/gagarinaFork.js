@@ -8,7 +8,29 @@ export const bankPath = [
   [1080.3, -58.74], [1086.1, -59.55], [1090.2, -61.93], [1093.6, -66.99],
 ]
 
-const shortcut = roadIndex([[bankPath, 1.14]])
+// The single diagonal visible beyond the asphalt leads around the north
+// end of No. 5. Use the same line for the map, the path and its planting.
+export const gablePath = [
+  [1064.18, -75.16], [1061.33, -75.08], [1056.45, -74.62], [1049.6, -73.51],
+  [1041.7, -71.2], [1032.25, -67.82], [1024.26, -66.25], [1019.55, -64.51], [1013.99, -60.84],
+]
+const shortcut = roadIndex([[bankPath, 1.14], [gablePath, 1.14]])
+
+// The two wings of Gagarina 5 are offset by one gable. In the 2025
+// view looking southwest the inner return is blank too. Only the two
+// central stacks of the long frontage project at ground level.
+const fiveFront = [
+  { u: 4.68, width: 3.04, first: 1 },
+  { u: 13.77, width: 5.82, first: 0 },
+  { u: 19.76, width: 5.82, first: 0 },
+  { u: 28.65, width: 3.04, first: 1 },
+]
+export function forkBalconies(id, x, z) {
+  if (id !== 77045657) return null
+  if (Math.hypot(x - 1030.1, z + 24) < .15) return []
+  if (Math.hypot(x - 1020.4, z + 27.7) < .15) return fiveFront
+  return null
+}
 
 // Keep the toes of the pines visible and let the birches frame the grey
 // end walls. Positions and trunk sizes between the roads are estimates.
@@ -49,12 +71,14 @@ export function forkGarden({ plants, petals, H, roadLookup }) {
   for (const [x0, z0, rx, rz, count] of [
     [1076, -67, 8.4, 5.6, 2050], [1088, -61, 12.5, 5.5, 1960],
     [1056, -65, 7.4, 6.1, 1340], [1045, -50, 6.7, 7.5, 830],
+    [1042, -64.1, 9.2, 5.3, 1720], [1049, -70, 7.6, 3.9, 1030],
+    [1054, -77.5, 5.6, 2.3, 750],
   ]) {
     for (let i = 0; i < count; i++) {
       const a = rand() * Math.PI * 2, r = Math.sqrt(rand())
       const x = x0 + rx * Math.cos(a) * r, z = z0 + rz * Math.sin(a) * r
       // The apron rounds off the tip beyond the mapped road widths.
-      if (z < -70.93 || (z < -67 && x < 1070 && x > 1062) || roadLookup.blocked(x, z, null, .72)) continue
+      if ((z < -70.93 && x > 1061) || (z < -67 && x < 1070 && x > 1062) || roadLookup.blocked(x, z, null, .72)) continue
       const patch = Math.sin(x * .93 + z * .59) + Math.cos(z * 1.84 - x * .54)
       const y = H(x, z)
       if (shortcut.blocked(x, z, null, .27)) continue
@@ -106,16 +130,27 @@ export const forkWear = `
     float gritFork=texture2D(aggregate,p*1.35).g-.266;
     float silt=clamp(.29+.51*grain+.37*sand+.19*gritFork+.37*dustBase,.13,.42);
     vec3 tarmac=vec3(1.03,.982,.94)*silt;
-    float band=abs(fork.y-13.9+.17*fork.x+2.4*dustBase+.38*grain);
-    float chips=smoothstep(-.043,.085,.75*grain+.63*dustBase+.44*gritFork);
-    float repairBand=(1.-smoothstep(.19,1.41,band))*(.38+.62*chips);
-    repairBand+=.6*smoothstep(.094,.176,bed+.57*dustBase+.44*grain);
+    // A broken repair crosses both wheel tracks partway up Gagarina.
+    // Align it with the local road normal and roughen its two edges.
+    vec2 lane=mat2(.935,-.354,.354,.935)*(fork-vec2(-2.93,14.38));
+    float band=abs(lane.y+.086*lane.x+.17*sin(lane.x*3.2)+.98*dustBase+.38*grain);
+    float chips=smoothstep(-.067,.085,.75*grain+.63*dustBase+.54*gritFork);
+    float repairBand=(1.-smoothstep(.095,.6,band+.53*grain+.32*gritFork))*(.51+.49*chips);
+    repairBand+=.37*smoothstep(.094,.176,bed+.57*dustBase+.44*grain);
+    vec2 wear=lane+vec2(.23*grain+.119*sin(8.*lane.y),.48*dustBase+.16*sin(7.*lane.x));
+    float pits=length((wear+vec2(1.32,1.11))*vec2(3.5,1.2));
+    pits=min(pits,length((wear-vec2(.73,-.46))*vec2(1.72,2.7)));
+    pits=min(pits,length((wear-vec2(1.13,-2.22))*vec2(4.7,2.2)));
+    pits+=1.7*grain+gritFork+.28*sin(13.*lane.x+5.*lane.y);
+    float pothole=(1.-smoothstep(.43,1.23,pits))*(.24+.76*chips);
+    float lip=1.-smoothstep(.03,.23,abs(pits-.81));
     vec2 seam=fork+vec2(.27*dustBase+.1*grain,.45*bed+.053*gritFork);
     float split=min(abs(seam.y-3.51-.29*seam.x),abs(seam.x-7.68+.52*seam.y));
     float crack=(1.-smoothstep(.005,.03+fwidth(split),split))*smoothstep(-.09,.07,dustBase+.38*grain);
     float repairEdge=length((fork-vec2(11.4,4.8))*vec2(1.9,3.3))+.8*dustBase+grain;
     float wornPatch=1.-smoothstep(.68,1.,repairEdge);
-    tarmac*=1.-.46*repairBand-.49*crack-.38*wornPatch;
+    tarmac*=max(.17,1.-.72*repairBand-.59*crack-.46*wornPatch-.52*pothole);
+    tarmac+=vec3(.14,.131,.123)*lip*(.4+chips);
     tarmac+=.054*(1.-smoothstep(.76,1.07,repairEdge+gritFork))*(1.-wornPatch);
     diffuseColor.rgb=mix(diffuseColor.rgb,tarmac,.9*fade);
   }

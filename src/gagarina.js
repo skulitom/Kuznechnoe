@@ -1,3 +1,5 @@
+import { forkBalconies } from './gagarinaFork.js'
+
 // Gagarina. House numbers and staircase spacing follow the map. Visible
 // balcony finishes are taken from the July 2020 photographs. The reverse
 // elevation of each building is inferred where the photographer could not see it.
@@ -607,6 +609,43 @@ export function gagarina(
   }
   // Series 85. The two doorways of a staircase bay are very near its
   // returns. The shorter kitchen windows alternate with broad living rooms.
+  if (five) {
+    const start = local(0, 0, 0)
+    const stacks = forkBalconies(id, start.x, start.z)
+    if (stacks) {
+      if (!stacks.length) return
+      for (let n = 0; n < 5; n++) {
+        for (const u of [1.45, 7.51, 9.72, 23.72, 25.88, 31.9]) pane(u, n, (n + Math.floor(u)) % 3)
+        if (!n) for (const u of [4.68, 28.65]) pane(u, 0, 3)
+      }
+      // Wide pairs of enclosed loggias, flanked by narrower balconies
+      // with a mix of solid skirts, railings and enclosed upper floors.
+      const finishes = [
+        [0xb1afa4, 0x795448, 0xaca79f, 0x99bca7, 0xd1d2cb],
+        [0x8c7561, 0x694a39, 0xb87643, 0xe1ded5, 0x9b4b32],
+      ]
+      for (const [j, { u, width, first }] of stacks.entries()) {
+        if (first) {
+          for (let n = first; n < 5; n++) {
+            pane(u, n, 3)
+            balcony(u, n, (j ? [0, 1, 0, 1, 4] : [0, 1, 4, 0, 4])[n], width)
+          }
+          continue
+        }
+        loggia(u, width, j)
+        for (let n = 0; n < 5; n++) {
+          const y = .586 + n * 2.945
+          const paint = finishes[j - 1][n]
+          box(u, y + .598, .383, width - .09, 1.038, .034, paint)
+          for (let k = 1; k < 6; k++) {
+            box(u, y + .08 + .17 * k, .404, width - .11, .021, .015, paint)
+            box(u + (k / 6 - .5) * width, y + 1.965, .39, .051, 1.68, .047, 0xcccac1)
+          }
+        }
+      }
+      return
+    }
+  }
   if (five && end && forward && L > 10) {
     pipe(L - 0.305)
     return

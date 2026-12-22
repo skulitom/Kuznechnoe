@@ -102,7 +102,7 @@ import {
   onLane,
   onPorchPath,
 } from '../src/lane.js'
-import { bankPath, bankTrees, gradeBank, forkGarden } from '../src/gagarinaFork.js'
+import { bankPath, gablePath, bankTrees, gradeBank, forkGarden, forkBalconies } from '../src/gagarinaFork.js'
 import { hill, hillTrees, hillPaths, hillPoint, shelf } from '../src/lookout.js'
 import { depot, mail, planCoordinates } from '../src/plazas.js'
 import { finlandLine, ladogaLine, carPoster, hallPoster, nearDiagram } from '../src/railDiagram.js'
@@ -4188,12 +4188,13 @@ test('Gagarina fork retains street levels and a continuous shortcut below the gr
   const player = walker(town, {}, true, floor)
   const roads = roadIndex(town.roads)
   assert.ok(floor(1082, -45) > H(1082, -45) + 1)
-  for (const [x, z] of [...bankTrees, ...laneLamps.slice(0, 2)]) {
+  for (const [x, z] of [...bankTrees, ...laneLamps.slice(0, 3)]) {
     assert.ok(!roads.blocked(x, z, null, .35), 'road clearance at ' + [x, z])
     assert.ok(player.start(x, z, 0).error, 'solid tree or lamp at ' + [x, z])
   }
   assert.ok(hillPaths.some(([path]) => path === bankPath))
-  for (const path of [bankPath, [[1069.447, -76.775], [1066.3, -69.3], [1064.1, -43.7]]]) {
+  assert.ok(hillPaths.some(([path]) => path === gablePath))
+  for (const path of [bankPath, gablePath, [[1069.447, -76.775], [1066.3, -69.3], [1064.1, -43.7]]]) {
     for (let i = 1; i < path.length; i++) {
       const [a, b] = path[i - 1], [u, v] = path[i]
       const steps = Math.ceil(Math.hypot(u - a, v - b) / .2)
@@ -4206,11 +4207,26 @@ test('Gagarina fork retains street levels and a continuous shortcut below the gr
   }
   const plants = { meadow: [] }
   forkGarden({ plants, petals: { face() {} }, H: floor, roadLookup: roads })
-  const clear = roadIndex([...town.roads, [bankPath, 1.14]])
+  const clear = roadIndex([...town.roads, [bankPath, 1.14], [gablePath, 1.14]])
   assert.ok(plants.meadow.length > 0)
   for (let i = 0; i < plants.meadow.length; i += 4) {
     assert.ok(!clear.blocked(plants.meadow[i], plants.meadow[i + 2], null, .25))
   }
+})
+
+test('Gagarina 5 has a blank return and only its wide loggias reach the grass', () => {
+  const id = 77045657
+  const sides = elevations(town.buildings.find(b => b[0] === id)[1], town.architecture[id].entrances)
+  const player = walker(town, {}, true)
+  const point = ({ x, z, angle }, u) =>
+    [x + u * Math.cos(angle) - .53 * Math.sin(angle), z + u * Math.sin(angle) + .53 * Math.cos(angle)]
+  const [wall, front] = sides.filter(s => forkBalconies(id, s.x, s.z))
+  assert.deepEqual(forkBalconies(id, wall.x, wall.z), [])
+  const bays = forkBalconies(id, front.x, front.z)
+  assert.equal(bays.length, 4)
+  for (const [x, z] of [point(wall, wall.length * .78), point(front, 4.68), point(front, 28.65)])
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+  for (const u of [13.77, 19.76]) assert.ok(player.start(...point(front, u), 0).error)
 })
 
 test('the Yubileynaya drive joins the surrounding lanes and all six entrances stay open', () => {

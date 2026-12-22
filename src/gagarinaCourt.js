@@ -283,24 +283,6 @@ export function gagarinaCourt({
     0.055,
     0xb4a99b,
   )
-  // A worn diagonal across the grassy triangle to the end wall of 5.
-  strip(
-    footway,
-    [
-      [1065.79, -78.28],
-      [1058.67, -77.54],
-      [1048.7, -74.24],
-      [1038.39, -70.75],
-      [1032.25, -67.82],
-      [1024.26, -66.25],
-      [1019.55, -64.51],
-      [1013.99, -60.84],
-    ],
-    1.78,
-    0.053,
-    0xc9ae8e,
-    2.36,
-  )
   // The edge of the blacktop is visible across the flat parking pad
   // (1302596846). The trail to 4 takes off north of this turnout.
   patch(
@@ -508,7 +490,6 @@ export function gagarinaCourt({
         px = x + (a - x) * v + 7 * (rnd() - 0.5),
         pz = z + (b - z) * v + 7 * (rnd() - 0.5)
       if (roadLookup.blocked(px, pz, null, 0.36)) continue
-      if (x === 1042 && Math.abs(pz + 74.24 + 0.34 * (px - 1048.7)) < 1) continue
       plants.meadow.push(px, H(px, pz) - 0.027, pz, 0.097 + 0.269 * rnd())
     }
   }

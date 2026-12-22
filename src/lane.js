@@ -24,7 +24,11 @@ export const laneCars = [
   [69.78, 14.08, 1.465, 0x29252b, 'hatch'],
   [82.21, 11.97, 3.12, 0x584745, 'suv'],
 ].map(([a, b, ang, ...rest]) => [...lanePoint(a, b), laneAngle + ang, ...rest])
-const forkLamps = [[1077.56, -68.91, laneAngle], [1095.66, -62.08, laneAngle]]
+const forkLamps = [
+  [1056.2, -78.48, .327],
+  [1077.56, -68.91, laneAngle],
+  [1095.66, -62.08, laneAngle],
+]
 export const laneLamps = [
   ...forkLamps,
   ...[-6.28, 38.51, 70.52, 96.42].map((u) => [...lanePoint(u, 6.63), laneAngle]),

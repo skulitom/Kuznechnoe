@@ -184,15 +184,16 @@ export function* roadLampSites(roads) {
           !(x > 1270 && x < 1338 && z > -116 && z < -89) &&
           !onForecourt(x, z) &&
           !inLakeBend(x, z) &&
+          // The post at the Gagarina fork belongs to the wired hill drive.
+          !(x > 1061 && x < 1064 && z > -62 && z < -58) &&
           Math.hypot(x - 594, z - 823) > 47
         ) {
           // Put the lamp stems behind the raised footway and outside the bus bay.
           const off = w / 2 + (w === 7.5 && x > 1028 && x < 1240 && z > 150 && z < 368
             ? (x > 1057 && x < 1080 ? 10.5 : 2.9) : 1.2)
-          // Leave the stockpiles and the Gagarina shortcut clear.
+          // Leave the stockpiles clear.
           let step = 0
           if (x > 514 && x < 520 && z > 550 && z < 559) step = 6
-          if (x > 1061 && x < 1064 && z > -62 && z < -58) step = 9
           const foot = [x - Math.sin(ang) * off + Math.cos(ang) * step, z + Math.cos(ang) * off + Math.sin(ang) * step, ang]
           // The fire engines need a clear apron, so light it from across the road.
           yield onFireStation(...foot.slice(0, 2), 1.6)
