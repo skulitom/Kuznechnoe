@@ -72,6 +72,13 @@ def click(selector):
     p.locator(selector).click(timeout=5000)
 
 
+def setting(id, tap=False):
+    """Use a row of the menu in the corner, opening it first if needed."""
+    if not p.locator('#settingsMenu').is_visible():
+        p.locator('#settings').tap() if tap else click('#settings')
+    p.locator('#' + id).tap() if tap else click('#' + id)
+
+
 def place(id):
     return f'[data-place="{id}"]'
 
@@ -313,7 +320,10 @@ def eastern_places(mobile=False):
 
             def toggle_sound():
                 if mobile:
-                    p.locator('#sound').tap()
+                    # The switch leaves the menu open, so close it again.
+                    setting('sound', True)
+                    p.locator('#settings').tap()
+                    assert not p.locator('#settingsMenu').is_visible()
                 else:
                     p.keyboard.press('n')
             toggle_sound()
@@ -335,8 +345,7 @@ def eastern_places(mobile=False):
             expect(False)
             click('[data-mode=aerial]')
         if key == 'marsh-bridge':
-            assert state()['mode'] == 'aerial' and not p.locator('#sound').is_visible()
-            assert not p.locator('#flashlight').is_visible()
+            assert state()['mode'] == 'aerial' and not p.locator('#flashlight').is_visible()
 
 
 def walk_key(key, metres):
@@ -690,21 +699,35 @@ with sync_playwright() as pw:
         assert p.locator("[data-mode=photo]").count() == 0
         assert p.locator('html').get_attribute('lang') == 'ru'
         assert p.locator(place('sunshop')).inner_text() == 'Солнышко'
-        assert p.locator('#language').inner_text() == 'EN'
+        assert not p.locator('#reset').is_visible() and not p.locator('#status').is_visible()
         shot("aerial")
-        click('#help')
-        assert 'Прогулка по Кузнечному' in p.locator('#dialog').inner_text()
-        click('#about')
+        click('#settings')
+        assert p.locator('#language').inner_text() == 'English'
+        shot('menu')
+        key('Escape')
+        assert not p.locator('#settingsMenu').is_visible() and state()['mode'] == 'aerial'
+        setting('help')
+        assert p.locator('#dialog h2').inner_text() == 'Управление'
+        assert not p.locator('#settingsMenu').is_visible()
+        shot('controls')
+        click('#dismiss')
+        key('F1')
+        assert p.locator('#dialog h2').inner_text() == 'Управление'
+        key('Escape')
+        assert not p.locator('#dialog').is_visible()
+        setting('credits')
         assert 'Географические данные' in p.locator('#dialog').inner_text()
         click('#dismiss')
-        click('#language')
+        setting('language')
         assert p.locator('html').get_attribute('lang') == 'en'
         assert p.locator(place('sunshop')).inner_text() == 'Solnishko'
-        assert p.locator('#language').inner_text() == 'RU'
+        assert p.locator('#language').text_content().strip() == 'Русский'
         shot('english')
         click("[data-mode=walk]")
         expect(True)
         assert not p.locator("#strip").count()
+        # The first walk explains the keys once.
+        assert 'WASD' in p.locator('#status').inner_text()
         start = state()
         shot("walk")
         assert not start["crouching"] and start["eyeHeight"] == 1.77
@@ -768,6 +791,8 @@ with sync_playwright() as pw:
         expect(False)
         p.mouse.click(600, 390)
         expect(True)
+        # Coming back to the walk doesn't explain the keys again.
+        assert not p.locator('#status:visible', has_text='Shift run').count()
         key("m")
         expect(False)
         assert state()["mode"] == "map"
@@ -780,9 +805,9 @@ with sync_playwright() as pw:
         p.mouse.click(619, 400)
         assert state()["start"]
         before = state()
-        click('#language')
+        setting('language')
         assert state() == before and p.locator('#confirmWalk').inner_text() == 'Идти отсюда'
-        click('#language')
+        setting('language')
         shot("picked")
         p.mouse.click(542, 352)
         marker = state()["start"]
@@ -801,16 +826,24 @@ with sync_playwright() as pw:
         click("#north")
         assert state()["scale"] < close_up
         click("[data-mode=aerial]")
+        # This lands on the overview. The way back appears once you leave it.
+        assert not p.locator("#reset").is_visible()
+        p.mouse.move(900, 420)
+        p.mouse.down()
+        p.mouse.move(600, 420, steps=8)
+        p.mouse.up()
+        step(20)
         moved = state()
         click("#reset")
         step(20)
         home = state()
         assert home["mode"] == "aerial" and (home["x"], home["z"]) == (1095, 125), (moved, home)
+        assert not p.locator("#reset").is_visible()
         click(place('church'))
         click("#photo")
         assert p.locator("#dialog").is_visible()
         click("#dismiss")
-        click("#all")
+        click("#close")
         click("#route")
         click('[data-stop="1"]')
         click("#perspective")
@@ -818,9 +851,9 @@ with sync_playwright() as pw:
         click('[data-stop="2"]')
         shot("rail")
         before = state()
-        click('#language')
+        setting('language')
         assert state() == before and 'Лесная дорога' in p.locator('.stops').inner_text()
-        click('#language')
+        setting('language')
         click('[data-stop="3"]')
         p.wait_for_function("Math.abs(JSON.parse(render_game_to_text()).x+375.9)<.1")
         click('[data-stop="4"]')
@@ -877,6 +910,8 @@ with sync_playwright() as pw:
         step(360)
         p.keyboard.up("j")
         assert state()['nature']['footfalls'] == contacts
+        # Walking on puts the menu away.
+        assert not p.locator('#menu').is_visible()
         click("#season")
         click('[data-season="1"]')
         swimming()
@@ -886,25 +921,24 @@ with sync_playwright() as pw:
         click("#season")
         click("#overcast")
         assert state()["overcast"] and state()["season"] == "Summer"
+        # The menu stays open while you try things out.
         for i in [0, 2, 3, 1]:
-            click("#season")
             click('[data-season="' + str(i) + '"]')
             assert state()["season"] == ["Spring", "Summer", "Autumn", "Winter"][i]
             if i == 3:
                 shot("winter")
         assert state()["overcast"]
-        click("#season")
         click("#overcast")
         assert not state()["overcast"]
         for sky, period in [("rain", "night"), ("thunderstorm", "evening"), ("snow", "morning"), ("mist", "evening"), ("clear", "daytime")]:
-            click("#season")
             click(f'[data-weather="{sky}"]')
-            click("#season")
             click(f'[data-time="{period}"]')
             current = state()
             assert current["weather"] == sky and current["timeOfDay"] == period
             assert current["season"] == "Summer"
             assert p.locator('#menu [aria-pressed="true"]').count() == 4
+        key("Escape")
+        assert not p.locator('#menu').is_visible() and state()["mode"] == "aerial"
         key("f")  # legacy fullscreen shortcut in the aerial view
         p.wait_for_function("!!document.fullscreenElement")
         key("g")
@@ -929,7 +963,7 @@ with sync_playwright() as pw:
                             && document.querySelector('#compare')?.href.includes('heading=232')""")
         assert "Gagarina" in p.locator("#address").inner_text()
         before = state()
-        click('#language')
+        setting('language')
         p.wait_for_function("document.querySelector('#address').textContent.includes('Гагарина')")
         # Sound buffers can finish decoding between these two frames.
         # Check the saved mute preference along with the full Walk pose.
@@ -941,7 +975,7 @@ with sync_playwright() as pw:
         for a, b in zip(before.pop("cats"), after.pop("cats"), strict=True):
             assert a["name"] == b["name"] and (a["x"]-b["x"])**2 + (a["z"]-b["z"])**2 < 2**2, (a, b)
         assert after == before, {k: (before.get(k), v) for k, v in after.items() if v != before.get(k)}
-        click('#language')
+        setting('language')
         assert "heading=232" in p.locator("#compare").get_attribute("href")
         shot("gagarin")
         for id, heading, link in [
@@ -1010,9 +1044,9 @@ with sync_playwright() as pw:
         click("[data-mode=aerial]")
         click(place('sunshop'))
         assert p.locator('.detail h2').inner_text()=='Solnishko'
-        click('#language')
+        setting('language')
         assert p.locator('.detail h2').inner_text()=='Солнышко'
-        click('#language')
+        setting('language')
         solnishko()
         pet_cat()
         sit_down()
@@ -1027,9 +1061,9 @@ with sync_playwright() as pw:
         p.wait_for_selector('#walkHere')
         assert p.locator('.detail h2').inner_text() == 'Lake Maloye Volkovskoye'
         shot("volkovskoye")
-        click('#language')
+        setting('language')
         assert p.locator('.detail h2').inner_text() == 'Малое Волковское'
-        click('#language')
+        setting('language')
         click('#walkHere')
         expect(True)
         assert state()['mode']=='walk' and abs(state()['x']-1585)<.02 and abs(state()['z']+531)<.02
@@ -1042,7 +1076,7 @@ with sync_playwright() as pw:
         assert state()['season']=='Winter' and state()['overcast']
         assert state()['mode']=='aerial' and abs(state()['heading']-307.4)<.05
         assert p.locator('html').get_attribute('lang') == 'en'
-        click('#language')
+        setting('language')
         assert p.locator('#season span').inner_text() == 'Зима' and state()['overcast']
         shot("winter-window")
         p.evaluate("location.hash='walk=61.1222122,29.8823901,310.8,5.4,57.2'")
@@ -1061,9 +1095,9 @@ with sync_playwright() as pw:
         p.close()
         p = open_view(mobile=True)
         shot("mobile")
-        p.locator('#language').tap()
+        setting('language', True)
         assert p.locator('[data-mode=walk]').inner_text()=='Walk'
-        p.locator('#language').tap()
+        setting('language', True)
         assert p.locator('[data-mode=walk]').inner_text()=='Прогулка'
         p.locator(place('sunshop')).tap()
         shot('mobile-sunshop')

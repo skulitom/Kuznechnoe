@@ -1,0 +1,83 @@
+import { Footprints, Box, Map as MapIcon, Sparkles, Hand, ChevronDown } from 'lucide'
+import { tr } from './language.js'
+
+// One glance per row. Anything that depends on a place or an item is explained
+// there, on the prompt itself.
+const keys = (list) => list.split(' ').map((k) => `<kbd>${k}</kbd>`).join('')
+const rows = (list) =>
+  `<dl>${list.map(([how, what]) => `<div><dt>${how}</dt><dd>${what}</dd></div>`).join('')}</dl>`
+
+export function controlSheet({ icon, touch, mode }) {
+  const click = tr('ЛКМ', 'Click'), wheel = tr('Колесо', 'Wheel'), space = tr('Пробел', 'Space')
+  const walk = touch
+    ? [
+        [tr('Джойстик', 'Stick'), tr('идти', 'walk')],
+        [tr('Провести пальцем', 'Swipe'), tr('осмотреться', 'look around')],
+        [tr('Коснуться', 'Tap'), tr('действие предмета в руке', 'use the item in hand')],
+        [tr('Два пальца', 'Pinch'), tr('приблизить', 'zoom')],
+        [tr('Прыжок', 'Jump'), tr('и вперёд, чтобы забраться', 'and move forward to climb')],
+      ]
+    : [
+        [keys('W A S D'), tr('идти', 'walk')],
+        [keys('Shift'), tr('бежать, плыть быстрее', 'run, swim faster')],
+        [keys(space), tr('прыгнуть, забраться', 'jump, climb')],
+        [keys('C'), tr('присесть', 'crouch')],
+        [keys('E'), tr('открыть, взять, сесть, погладить', 'open, take, sit, pet')],
+        [keys(click), tr('действие предмета в руке', 'use the item in hand')],
+        [keys('1') + '–' + keys('0'), tr('достать предмет', 'take out an item')],
+        [keys(wheel), tr('приблизить', 'zoom')],
+        [keys('Q'), tr('телефон', 'phone')],
+        [keys('M'), tr('карта и обратно', 'map and back')],
+        [keys('F'), tr('фонарик', 'flashlight')],
+        [keys('V'), tr('помахать', 'wave')],
+        [keys('N'), tr('звук', 'sound')],
+        [keys('G'), tr('полный экран', 'fullscreen')],
+        [keys('H'), tr('скрыть интерфейс', 'hide the interface')],
+        [keys('Esc'), tr('курсор', 'free the cursor')],
+      ]
+  const view = touch
+    ? [
+        [tr('Один палец', 'One finger'), tr('повернуть', 'turn')],
+        [tr('Два пальца', 'Two fingers'), tr('сдвинуть, приблизить', 'move, zoom')],
+        [tr('Метка или фото', 'Marker or photo'), tr('перейти к месту', 'go to a place')],
+      ]
+    : [
+        [tr('Тянуть', 'Drag'), tr('повернуть', 'turn')],
+        [tr('Правая кнопка', 'Right-drag'), tr('сдвинуть', 'move')],
+        [tr('Двойной щелчок', 'Double-click'), tr('подлететь ближе', 'fly closer')],
+        [keys('Home'), tr('общий вид', 'overview')],
+      ]
+  const chart = [
+    [touch ? tr('Коснуться', 'Tap') : tr('Щёлкнуть', 'Click'), tr('начать прогулку оттуда', 'start a walk there')],
+    ...(touch ? [] : [[keys('/'), tr('найти место или улицу', 'find a place or street')]]),
+  ]
+  const items = touch
+    ? []
+    : [
+        [keys('B'), tr('бинокль', 'binoculars')],
+        [keys('Y'), tr('бенгальский огонь', 'sparkler')],
+        [keys('X'), tr('ракета', 'rocket')],
+        [keys('R'), tr('поставить и поджечь ракету, толщина краски', 'plant and light a rocket, paint width')],
+        [keys('Z'), tr('положить ракету другу', 'leave a rocket for a friend')],
+        [keys('T'), tr('своё видео у телевизора', 'your own video at the TV')],
+        [keys('J') + keys('L'), tr('повернуть камеру', 'turn the camera')],
+      ]
+  const ideas = [
+    tr('Зайдите в озеро, чтобы поплыть. Зимой по льду можно ходить.', 'Walk into a lake to swim. In winter you can cross the ice.'),
+    tr('Ракеты, огни и петарды бесплатно лежат на втором этаже «Солнышка».', 'Rockets, sparklers and firecrackers are free upstairs at Solnishko.'),
+    tr('Зимой посмотрите на снег у ног и слепите снежок.', 'In winter, look at the snow by your feet to make a snowball.'),
+    tr('Летом на опушках растёт земляника, на лужайках — одуванчики, у сараев — лопух.', 'In summer look for strawberries at wood edges, dandelions on lawns and burdock by the sheds.'),
+    tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
+    tr('Кошки, секреты и подсказки к ним — в телефоне.', 'Cats, secrets and their clues are in your phone.'),
+    tr('В меню погоды есть «Новый год» с ёлкой и салютом.', 'The season menu has a New Year event with a tree and fireworks.'),
+    tr('Кнопка «Вместе» приглашает на прогулку до трёх друзей.', 'Together invites up to three friends on your walk.'),
+  ]
+  const part = (shape, title, body) => `<section><h3>${icon(shape, 18)}${title}</h3>${body}</section>`
+  const overview = part(Box, tr('Вид сверху', '3D view'), rows(view)) + part(MapIcon, tr('Карта', 'Map'), rows(chart)) +
+    (items.length ? part(Hand, tr('Предметы', 'Items'), rows(items)) : '')
+  const walking = part(Footprints, tr('Прогулка', 'Walk'), rows(walk))
+  return `<h2>${tr('Управление', 'Controls')}</h2>
+    <div class="sheet">${(mode === 'walk' ? [walking, overview] : [overview, walking]).map((half) => `<div>${half}</div>`).join('')}</div>
+    <details><summary>${icon(Sparkles, 18)}${tr('Чем заняться', 'Things to try')}${icon(ChevronDown, 16)}</summary>
+      <ul>${ideas.map((i) => `<li>${i}</li>`).join('')}</ul></details>`
+}

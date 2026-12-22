@@ -670,6 +670,14 @@ dialog.phone::backdrop {
 .empty {
   text-align: center;
 }
+/* Shortcut keys mean nothing on a touchscreen. */
+@media not (pointer: fine) {
+  .phone .slotHint,
+  .phone [data-slot],
+  .phone .hotkey {
+    display: none;
+  }
+}
 .unsaved {
   font-size: 11px;
   text-align: center;

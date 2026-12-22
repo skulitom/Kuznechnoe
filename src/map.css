@@ -158,9 +158,6 @@
   border-width: 0 2px 2px;
   filter: drop-shadow(0 1px 1px #173436);
 }
-#app[data-mode='map'] #reset {
-  display: none;
-}
 #mapRoute {
   margin-left: auto;
   background: var(--glass);
@@ -180,7 +177,7 @@
 }
 @media (max-width: 760px) {
   #mapGuide {
-    top: max(124px, calc(env(safe-area-inset-top) + 110px));
+    top: calc(max(14px, env(safe-area-inset-top)) + 50px);
     width: min(250px, 100% - 90px);
   }
   #mapQuery {
@@ -224,11 +221,8 @@
     max-height: calc(100dvh - 135px);
   }
 }
-@media (max-height: 540px) and (max-width: 710px) {
-  #mapGuide {
-    top: 110px;
-  }
-  #mapResults {
-    max-height: calc(100dvh - 165px);
+@media (pointer: coarse) {
+  .mapField kbd {
+    display: none;
   }
 }

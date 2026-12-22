@@ -162,8 +162,8 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       'Когда свечение погаснет, нажмите на знак ещё раз.',
       'Press the mark again after the glow fades.',
     ) : tr(
-      'Осмотрите место в режиме прогулки. Нажмите E или коснитесь подсказки.',
-      'Explore in Walk mode. Press E or tap the prompt when you find something unusual.',
+      'Осмотрите место на прогулке. Рядом с находкой появится подсказка.',
+      'Explore on foot. A prompt appears when you reach something unusual.',
     )}</div>`
   }
   function wallpapers() {
@@ -202,7 +202,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       </div>
       <div class="itemActions">
         ${stored ? '' : `<button data-hold="lens" ${disabled}>${s.lens ? putAway : hold}</button>
-          <button aria-label="${use} · ${name}" data-use="lens" ${disabled}>${use} · B</button>`}
+          <button aria-label="${use} · ${name}" data-use="lens" ${disabled}>${use}<span class="hotkey"> · B</span></button>`}
         <button aria-label="${move} · ${name}" data-move="lens">${icon(stored ? Backpack : Archive, 15)} ${move}</button>
       </div></div>`
     const archived = bag.stored.has('rockets')
@@ -214,7 +214,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         ${shortcut('sparklers')}
       </div>
       <div class="itemActions">
-        ${storedSparks ? '' : `<button data-rocket="sparkler" ${disabled}>${s.sparkTime ? tr('Потушить', 'Put out') : s.sparkler ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')} · Y</button>`}
+        ${storedSparks ? '' : `<button data-rocket="sparkler" ${disabled}>${s.sparkTime ? tr('Потушить', 'Put out') : s.sparkler ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')}<span class="hotkey"> · Y</span></button>`}
         ${!bag.sparklers || s.sparkTime ? '' : `<button data-move="sparklers">${icon(storedSparks ? Backpack : Archive, 15)} ${storedSparks ? retrieve : tr('Отложить', 'Store')}</button>`}
       </div>
     </div>`
@@ -226,12 +226,12 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         ${shortcut('rockets')}
       </div>
       <div class="itemActions">
-        ${(archived || !bag.rockets) && !aimed ? '' : `<button data-rocket="hold" ${disabled}>${aimed ? tr('Забрать', 'Retrieve') : s.rocket ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')} · X</button>`}
+        ${(archived || !bag.rockets) && !aimed ? '' : `<button data-rocket="hold" ${disabled}>${aimed ? tr('Забрать', 'Retrieve') : s.rocket ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')}<span class="hotkey"> · X</span></button>`}
         ${!bag.rockets ? '' : `<button data-move="rockets">${icon(archived ? Backpack : Archive, 15)} ${archived ? retrieve : tr('Отложить', 'Store')}</button>`}
       </div>
       ${(archived || !bag.rockets) && !aimed ? '' : `<div class="itemActions">
-        <button data-rocket="drop" ${!bag.rockets || archived ? 'disabled' : disabled}>${tr('Положить', 'Drop one')} · Z</button>
-        <button data-rocket="launch" ${disabled}>${aimed ? tr('Поджечь', 'Light fuse') : tr('Установить', 'Plant')} · R</button>
+        <button data-rocket="drop" ${!bag.rockets || archived ? 'disabled' : disabled}>${tr('Положить', 'Drop one')}<span class="hotkey"> · Z</span></button>
+        <button data-rocket="launch" ${disabled}>${aimed ? tr('Поджечь', 'Light fuse') : tr('Установить', 'Plant')}<span class="hotkey"> · R</span></button>
       </div>`}
       ${planted ? `<div class="itemActions"><button data-rocket="collect" ${disabled}>${tr('Собрать все установленные', 'Collect all planted')} · ${planted}</button></div>` : ''}
     </div>`
