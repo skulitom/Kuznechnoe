@@ -22,14 +22,24 @@ export function roadIndex(roads) {
     }
   }
   const at = (x, z) => grid.get(cell(x) * 1000 + cell(z))
-  function distance(x, z, s) {
+  function distanceSquared(x, z, s) {
     const X = x - s.x,
       Z = z - s.z
     const t = Math.max(0, Math.min(1, (X * s.dx + Z * s.dz) / s.d2))
-    return Math.hypot(X - t * s.dx, Z - t * s.dz) - s.width / 2
+    return (X - t * s.dx) ** 2 + (Z - t * s.dz) ** 2
+  }
+  function distance(x, z, s) {
+    return Math.sqrt(distanceSquared(x, z, s)) - s.width / 2
   }
   function blocked(x, z, ignore, margin = 0.6) {
-    return at(x, z)?.some((s) => s.line !== ignore && distance(x, z, s) < margin)
+    const segments = at(x, z)
+    if (!segments) return
+    for (const s of segments) {
+      if (s.line === ignore) continue
+      const reach = s.width / 2 + margin
+      if (reach > 0 && distanceSquared(x, z, s) < reach * reach) return true
+    }
+    return false
   }
   function street(x, z) {
     let best = 3,

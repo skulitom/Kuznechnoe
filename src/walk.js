@@ -30,6 +30,7 @@ import { cornerObstacles, cornerShops } from './tsentralnayaPlan.js'
 import { hallId, pineRoadObstacles } from './pineRoadPlan.js'
 import { shelterObstacles } from './entrancePlan.js'
 import { railStop, stopSign, returnSign, litterBin, railSigns, plotScreens, porch as bendPorch } from './railBendPlan.js'
+import { vergeRail, spanFeet } from './crossingYard.js'
 import { centreRoofs, centreFences, centrePlatforms, crossingPosts, waysideCross, gardenPoles } from './centrePlan.js'
 import { signalFoot, wirePosts } from './railFootpath.js'
 import { forkPosts } from './pondFork.js'
@@ -135,6 +136,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   const underRoof = (x, z) => shops.some(shop => shop.inside(x, z))
   const shopCeiling = (x, z, feet) => shops.reduce((low, shop) => Math.min(low, shop.ceiling(x, z, feet)), Infinity)
   for (const [id, p] of data.buildings) {
+    if (id === 883918073) {
+      for (const post of spanFeet) index(post.ring)
+      index({ ring: vergeRail.ring, height: .66 })
+    }
     if (id === dormId) {
       const end = elevations(p, data.architecture?.[id]?.entrances ?? []).find(s => s.length < 16 && s.doors.length)
       if (end) index(dormPorch(end).ring)

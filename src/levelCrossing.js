@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { crossingPortal } from './crossingYard.js'
 import { paving } from './paving.js'
 
 // Four shared road/rail nodes. Positive u runs towards the village, w south
@@ -222,30 +223,19 @@ export function levelCrossing({
   }
   // First portal north of the road. The station-side frames start beyond
   // the crossing hut. The four wires pass over the road uninterrupted.
-  const north = frame(...local(-1.2, ground(-1.2, -50), -50), crossing.angle + 0.086)
-  for (const x of [-11.3, 11.3]) {
-    north.box(x, 0.25, 0, 0.94, 1.06, 0.94, 0xbdb8a9)
-    north.box(x, 5.38, 0, 0.29, 10.28, 0.29, 0x635c51)
-  }
-  for (const v of [9.73, 10.46]) north.box(0, v, 0, 23, 0.09, 0.124, dark)
-  for (let j = 0; j < 40; j++) {
-    const x = j * 0.565 - 11.3
-    rod(
-      north.local(x, 9.73 + 0.73 * (j % 2), 0),
-      north.local(x + 0.565, 10.46 - 0.73 * (j % 2), 0),
-      0.037,
-      dark,
-    )
-  }
+  const north = crossingPortal({ frame, rod, H }, nodes)
   for (const [u] of nodes) {
     for (const dy of [0, 1.08]) {
+      const start = north(u, 6.86, 0), end = local(u, ground(0, 0) + 6.86, 0)
       let prev
       for (let j = -10; j <= 10; j++) {
         const w = j * 5
-        const p = local(u + Math.abs(w) * 0.046, ground(0, 0) + 6.86 + dy * (1 + 0.8 * (j / 10) ** 2), w)
+        const contact = j < 0 ? end.clone().lerp(start, -j / 10) : local(u + w * .046, end.y, w)
+        const p = contact.clone()
+        p.y += dy * (1 + .56 * (j / 10) ** 2)
         if (prev) cable(prev, p, 0x302b25)
         prev = p
-        if (dy && j % 2 === 0) cable(p, local(u + Math.abs(w) * 0.046, ground(0, 0) + 6.86, w), 0x3b3833)
+        if (dy && j % 2 === 0) cable(p, contact, 0x3b3833)
       }
     }
   }
@@ -342,7 +332,7 @@ export function levelCrossing({
       const u = side * (14.6 + 8.95 * Math.abs(Math.sin(k * 43.71)))
       const w = -84 + k * 1.46
       const p = local(u, 0, w)
-      if (Math.abs(w) < 6 || (u < 0 && w < 24 && w > -36)) continue
+      if (Math.abs(w) < 6 || (u < 0 && w < 24)) continue
       plants.shrubs.push(p.x, ground(u, w) - 0.14, p.z, 1.15 + Math.sin(k) ** 2 * 2.89, 5, 0.32, 0.51, 0.36)
     }
 }

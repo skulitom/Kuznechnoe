@@ -130,6 +130,14 @@ export const unpavedWear = `
       roadWear = mix(roadWear, rolling, area);
       diffuseColor.rgb = mix(diffuseColor.rgb, stoneBed, area);
     }
+    // The broad hollow on the gravel loop just before the crossing.
+    // Follow the road surface so the muddy lip stays flush with the ruts.
+    if (town.x > 548. && town.x < 560. && town.y > 780. && town.y < 798.) {
+      vec2 d = vec2((vMapUv.x-.5)*width + .34, town.y-789.2);
+      float rim = length(d * vec2(.66,.19)) + .63*bank + .35*noise - .22*air.z;
+      diffuseColor.rgb *= .54 + .46*smoothstep(.64,1.36,rim);
+      laneWater = (1.-smoothstep(.72,.81,rim))*(.73+.27*air.z)*(1.-season.z);
+    }
   } else {
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.31,.262,.209), .4) * grain;
     // Station yard, 2025. Two sets of tyre arcs turn off Privokzalnaya.
