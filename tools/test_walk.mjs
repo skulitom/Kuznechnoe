@@ -174,6 +174,7 @@ import { forks } from '../src/lightning.js'
 import { snowPlay, printLife, sparkLife, markLife, maxMarks } from '../src/snowPlay.js'
 import { cats, visitors, albumCats, neighbourhoodCats } from '../src/cats.js'
 import { catPaths } from '../src/catPaths.js'
+import { catModel, strideLength } from '../src/catModel.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from '../src/pocket.js'
 import { secrets } from '../src/secrets.js'
 import { roadIndex as mapRoads, searchIndex, labelSpace, mapScale } from '../src/mapLayout.js'
@@ -695,6 +696,54 @@ test('a roaming cat can choose different streets at the same junction', () => {
   }
   const left = walk(0), right = walk(0.99)
   assert.ok(Math.hypot(left.x - right.x, left.z - right.z) > 30)
+})
+
+test('each cat paw plants once per stride, holds its ground and clears the other paws', () => {
+  const body = new THREE.Group()
+  const pose = catModel(body, 'ginger', new THREE.MeshLambertMaterial())
+  const paws = ['hindRight', 'foreRight', 'hindLeft', 'foreLeft'].map(name => body.getObjectByName(name))
+  const landings = []
+  let previous = []
+  for (let i = 0; i <= 100; i++) {
+    const cycle = i / 100
+    body.position.z = strideLength * cycle
+    pose(cycle / 2, 0, 0, 0, 0, 1, 1, cycle)
+    const feet = paws.map(p => p.getWorldPosition(new THREE.Vector3()))
+    assert.ok(feet.filter(p => p.y < 1e-8).length >= 2)
+    for (const [j, foot] of feet.entries()) {
+      assert.ok(foot.y >= 0 && foot.y <= 0.045)
+      if (i && foot.y < 1e-8) {
+        if (previous[j].y >= 1e-8) landings.push(paws[j].name)
+        else assert.ok(foot.distanceTo(previous[j]) < 1e-6)
+      }
+      if (j % 2) assert.ok(foot.distanceTo(feet[j - 1]) > 0.095)
+    }
+    previous = feet
+  }
+  assert.deepEqual(landings, ['foreRight', 'hindLeft', 'foreLeft', 'hindRight'])
+})
+
+test('a nearby cat eases into its first bend at a similar pace across frame rates', () => {
+  const walk = fps => {
+    const pets = neighbourhoodCats(new THREE.Scene(), H, undefined, () => 0.41)
+    const s = { mode: 'walk', x: 1203.37, z: 88.55, yaw: 0, pitch: 0.45 }
+    let last = cats[0], previousSpeed = 0
+    for (let frame = 0; frame < 5 * fps; frame++) {
+      pets.step(s, 1 / fps)
+      const cat = pets.status(s, H)
+      const speed = fps * Math.hypot(cat.x - last.x, cat.z - last.z)
+      assert.ok(speed < 0.95 && Math.abs(speed - previousSpeed) < 0.2)
+      if (speed > 0.4) assert.ok(pets.closeMotion)
+      previousSpeed = speed
+      last = cat
+    }
+    assert.ok(last.x < cats[0].x - 1.4)
+    pets.step({ ...s, yaw: Math.PI }, 1 / fps)
+    assert.equal(pets.closeMotion, false)
+    return last
+  }
+  const low = walk(30), high = walk(120)
+  assert.ok(Math.hypot(high.x - low.x, high.z - low.z) < 0.075)
 })
 
 test('a moving cat can be petted on the spot, then continues its walk', () => {

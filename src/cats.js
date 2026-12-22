@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { raining } from './conditions.js'
-import { catLighting, catModel, petModel } from './catModel.js'
+import { catLighting, catModel, petModel, strideLength, turnRadius } from './catModel.js'
 import { catPaths, junctions } from './catPaths.js'
 import { pathLift } from './footpaths.js'
 import { inShop } from './marketPlan.js'
@@ -65,15 +65,17 @@ const lifts = { sand: 0.092, paving: 0.083, gravel: 0.067, asphalt: 0.082, grass
 
 function roamingCat(home, index, exits, roads, random) {
   const offset = new T.Vector3()
-  const pace = 0.91 + (index * 0.09) % 0.24
+  const pace = 0.76 + (index * 0.07) % 0.18
+  const phase = index * 2.4
   const start = home.site || home.name
   const c = { ...home, lighting: catLighting(), move, leave }
-  let link, direction, along, remaining, rest, close
+  let link, direction, along, remaining, rest, close, speed, yawRate
   reset()
 
   function reset() {
     Object.assign(c, { x: home.x, z: home.z, surface: home.surface, lift: home.lift,
-      heading: home.yaw, rise: 0, stride: 0, cycle: 0 })
+      heading: home.yaw, rise: 0, stride: 0, cycle: 0, forward: 0, bend: 0, gaze: 0 })
+    speed = yawRate = 0
     remaining = 14 + index * 1.6
     rest = 1.8 + (index % 4) * 0.35
     close = false
@@ -144,32 +146,62 @@ function roamingCat(home, index, exits, roads, random) {
     } else if (d > 2.6) close = false
     link.path.getTangentAt(along / link.length, offset).multiplyScalar(direction)
     const aheadOfCat = o => (o.x - c.x) * offset.x + (o.z - c.z) * offset.z > 0.02
-    if ((d < 0.68 && aheadOfCat(s)) ||
+    const blocked = aheadOfCat(s)
+    if ((d < 0.68 && blocked) ||
         others.some(o => o !== c && distance(c, o) < 0.75 && aheadOfCat(o))) {
       direction *= -1
       offset.negate()
+      speed = 0
       remaining = 10 + random() * 15
       rest = 2.4
     }
     rest = petting ? 3.5 : Math.max(0, rest - dt)
     const tangent = Math.atan2(offset.x, offset.z)
-    // A seated cat can follow a passer-by with just its head. Turn
-    // the shoulders as well when they come around behind the cat.
-    const look = wrap(facing - c.heading)
-    const swivel = look - T.MathUtils.clamp(look, -0.55, 0.55)
-    const turn = rest ? (petting ? look : d < 4 ? swivel : 0) : wrap(tangent - c.heading)
-    const limit = (petting ? 8 : 3.8) * dt
-    const pivot = T.MathUtils.clamp(turn, -limit, limit)
-    c.heading += pivot
-    const wasUp = c.rise > 0
-    c.rise = T.MathUtils.clamp(c.rise + dt * (rest ? -2.8 : 1.8), 0, 1)
-    const speed = (d < 2 ? 0.67 : pace) * smooth(c.rise, 0.55, 1) * (1 - smooth(Math.abs(turn), 0.18, 0.9))
     const ahead = direction === 1 ? link.length - along : along
-    const step = rest ? 0 : Math.min(ahead, remaining, speed * dt * Math.min(1, Math.sqrt(remaining / 0.14)))
-    const turning = !rest && Math.abs(turn) > 0.25
-    const travel = turning ? Math.max(step, Math.abs(pivot) * 0.14) : step
-    c.cycle = (c.cycle + travel / 0.36) % 1
-    c.stride = T.MathUtils.damp(c.stride, step > 0 ? 1 : turning ? 0.36 : 0, 15, dt)
+    // Look into a bend before the shoulders reach it. Only the eyes and
+    // head follow a passer-by while seated, unless they start petting us.
+    const look = wrap(facing - c.heading)
+    let curve = 0
+    if (!rest && ahead > 0) {
+      const preview = along + direction * Math.min(0.32, ahead)
+      link.path.getTangentAt(preview / link.length, offset).multiplyScalar(direction)
+      curve = wrap(Math.atan2(offset.x, offset.z) - tangent)
+    }
+    const turn = rest ? (petting ? look : 0) : wrap(tangent + curve * 0.28 - c.heading)
+    const wasUp = c.rise > 0
+    const stopping = rest && (speed < 0.08 || petting)
+    c.rise = T.MathUtils.clamp(c.rise + dt * (stopping ? -2.3 : 1.95), 0, 1)
+    const rate = petting ? 8 : 3.7 * smooth(c.rise, 0.05, 0.61)
+    yawRate = T.MathUtils.damp(yawRate, T.MathUtils.clamp(turn * 7, -rate, rate), 14, dt)
+    const pivot = Math.sign(yawRate) * Math.min(Math.abs(yawRate * dt), Math.abs(turn))
+    c.heading += pivot
+    const watch = T.MathUtils.clamp(look, -0.62, 0.62) * (1 - smooth(d, 3, 7)) *
+      (1 - smooth(Math.abs(look), 1.65, 2.8))
+    const lead = T.MathUtils.clamp(turn + curve * 0.53, -0.56, 0.56)
+    const gaze = rest ? watch : 0.17 * watch + 0.83 * lead
+    const glancing = Math.abs(c.gaze - gaze) > 0.002
+    c.gaze = T.MathUtils.damp(c.gaze, gaze, 9, dt)
+
+    // Ease up from a sit, slow before a corner or a planned stop and
+    // take a gentler pace near a visitor. Never coast into a petting pose.
+    const cruise = T.MathUtils.lerp(0.61, pace, smooth(d, 1.5, 3.4))
+    const rhythm = 1 + 0.055 * Math.sin(1.37 * along + phase)
+    const room = Math.min(remaining, ahead + 0.01, blocked ? Math.max(0, d - 0.63) : Infinity)
+    const target = rest ? 0 : Math.min(Math.sqrt(4 * room),
+      cruise * rhythm * smooth(c.rise, 0.34, 0.95) * (1 - smooth(Math.abs(turn), 0.24, 1.04)))
+    speed = petting ? 0 : T.MathUtils.damp(speed, target, rest ? 12 : 8, dt)
+    if (rest && speed < 0.025) speed = 0
+    const step = Math.min(ahead, remaining, speed * dt)
+    // Rotation also costs steps. The paws follow shorter arcs while
+    // turning in place, with different reaches on the inside and outside.
+    const arc = rest ? 0 : pivot * turnRadius
+    const travel = Math.hypot(step, arc)
+    if (travel > 0) {
+      c.cycle = (c.cycle + travel / strideLength) % 1
+      c.forward = T.MathUtils.damp(c.forward, step / travel, 16, dt)
+      c.bend = T.MathUtils.damp(c.bend, arc / travel, 16, dt)
+    }
+    c.stride = T.MathUtils.damp(c.stride, smooth(travel, 0, dt * 0.42), 13, dt)
     if (step > 0) {
       along += direction * step
       link.path.getPointAt(along / link.length, offset)
@@ -183,7 +215,7 @@ function roamingCat(home, index, exits, roads, random) {
       }
     }
     if (ahead - step < 0.001 && !rest) arrive()
-    return wasUp || c.rise > 0 || Math.abs(pivot) > 0.001
+    return wasUp || c.rise > 0 || glancing || Math.abs(pivot) > 0.001
   }
   return c
 }
@@ -200,7 +232,7 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
   nyusha.lighting.material.emissive.setHex(0x110e0c)
   const all = [...spots, nyusha]
   const point = new T.Vector3()
-  let stroke
+  let stroke, closeMotion = false
   const roaming = spots.slice(0, cats.length)
   function nearby(s, floor) {
     if (s.mode !== 'walk' || s.target) return
@@ -242,6 +274,7 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
           Math.abs(s.pitch - stroke.pitch) > 0.2) stroke = null
     }
     let redraw = active
+    closeMotion = false
     // Release routes before picking new ones. Only cats on this walk
     // can make a neighbour turn back, even at a shared starting point.
     roaming.length = 0
@@ -254,7 +287,10 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
       const moving = c.move(s, dt, stroke?.cat === c, roaming)
       if (moving) {
         c.y = terrain(c.x, c.z) + c.lift
-        if (distance(s, c) <= sight + 1) redraw = true
+        const range = distance(s, c)
+        if (range <= sight + 1) redraw = true
+        if (range < 8 && (s.x - c.x) * Math.sin(s.yaw) + (s.z - c.z) * Math.cos(s.yaw) > -0.5)
+          closeMotion = true
       }
     }
     return redraw
@@ -303,11 +339,12 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
     const phase = (t - 0.78) * 8
     const rise = smooth(c.rise, 0, 1)
     const attention = (1 - smooth(d, 3, 7)) * (1 - focus) * (1 - 0.85 * rise)
-    const turn = T.MathUtils.clamp(wrap(facing - c.heading), -0.62, 0.62) * attention
+    const turn = c === nyusha ? T.MathUtils.clamp(wrap(facing - c.heading), -0.62, 0.62) * attention
+      : c.gaze * (1 - focus)
     c.body.rotation.y = c.heading + wrap(facing - c.heading) * focus
     const tilt = Math.min(0.53, Math.atan2(camera.y - c.y - 0.39, d))
     c.animate(time, turn, tilt * attention + 0.19 * focus - 0.11 * rise, rub, phase,
-      rise, c.stride * rise, c.cycle)
+      rise, c.stride * rise, c.cycle, c.forward, c.bend)
     if (!t) return fov
 
     // Move only the rendered camera. Walking, jumping or looking away
@@ -331,5 +368,6 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
     locations: s => (s ? spots.filter(c => outNow(c, s)) : roaming).map(({ name, x, z }) => ({ name, x, z })),
     action, step, pet, status, draw,
     get petting() { return !!stroke },
+    get closeMotion() { return closeMotion },
   }
 }

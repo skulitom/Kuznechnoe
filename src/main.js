@@ -2184,7 +2184,12 @@ async function start() {
     if (snow.step(dt, friends.others) && s.mode === 'walk') dirty = true
     if (world?.ship.step(s, dt)) dirty = true
     const petting = world?.cats.petting
-    if (world?.cats.step(s, dt) && (petting || time - lastFrame > (world.software ? 85 : 28))) dirty = true
+    if (world?.cats.step(s, dt)) {
+      // Resolve individual footfalls up close. Keep distant cats and
+      // software rendering on the lower refresh budget.
+      if (petting || (world.cats.closeMotion && !world.software) || time - lastFrame > (world.software ? 85 : 28))
+        dirty = true
+    }
     if (petting && !world.cats.petting) ambience.stopPurr()
     if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof)
     if (world?.tv.on) world.tv.update(s, !ambience.enabled, tapeFailed)

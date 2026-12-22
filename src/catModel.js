@@ -124,12 +124,15 @@ export function catLighting() {
   return { material, heart, update }
 }
 
-// The stride clock measures distance along the path in 36 cm cycles.
-// Each paw stays planted for 60% of a cycle, then lifts and swings
-// forward. The hind paw follows the print of the forepaw on its side.
+// Metres per full four-beat walk. A hind paw lands just before the
+// forepaw on its side steps away, close to its previous footprint.
+export const strideLength = 0.39, turnRadius = 0.21
+const vertical = new T.Vector3(0, 1, 0)
 function leg(root, material, shade, side, front, paws) {
   const limb = group(root)
-  const offset = (side > 0 ? 0.5 : 0) + (front ? 0.18 : 0)
+  const offset = (side > 0 ? 0.5 : 0) + (front ? 0.8 : 0)
+  const anchor = new T.Vector3(), planted = new T.Vector3()
+  let last = -1
   function segment(color, radius, depth) {
     const shape = sculpt(limb, material)
     // Sample the fur at the real limb scale before stretching this unit
@@ -137,10 +140,12 @@ function leg(root, material, shade, side, front, paws) {
     const paint = color === shade ? (x, y, z) => shade(x + side * 0.045, y * 0.077, z) : color
     shape.oval(paint, 0, 0, 0, radius, 1, depth, 0, 24)
     const mesh = shape.finish()
-    return (y, z, endY, endZ) => {
-      mesh.position.set(0, (y + endY) / 2, (z + endZ) / 2)
-      mesh.rotation.x = Math.atan2(z - endZ, y - endY)
-      mesh.scale.y = Math.hypot(y - endY, z - endZ) / 2 + radius * 0.85
+    const axis = new T.Vector3()
+    return (x, y, z, endX, endY, endZ) => {
+      mesh.position.set((x + endX) / 2, (y + endY) / 2, (z + endZ) / 2)
+      axis.set(x - endX, y - endY, z - endZ)
+      mesh.scale.y = axis.length() / 2 + radius * 0.85
+      mesh.quaternion.setFromUnitVectors(vertical, axis.normalize())
     }
   }
   const upper = segment(shade, front ? 0.036 : 0.059, front ? 0.043 : 0.077)
@@ -151,26 +156,53 @@ function leg(root, material, shade, side, front, paws) {
   for (let j = -1; j <= 1; j++)
     toes.oval(paws, j * 0.017, 0.019, 0.03 - j * j * 0.006, 0.016, 0.019, 0.021)
   const paw = toes.finish()
-  return (rise, stride, cycle, bob) => {
+  paw.name = (front ? 'fore' : 'hind') + (side > 0 ? 'Left' : 'Right')
+  return (rise, stride, cycle, bob, hips, shoulders, forward, bend, inverse) => {
     const t = (cycle + offset) % 1
-    const swing = Math.max(0, (t - 0.6) / 0.4)
-    const lift = 0.049 * Math.sin(Math.PI * swing) ** 2 * stride
-    const step = 0.36 * (0.3 - t + swing * swing * (3 - 2 * swing)) * stride
-    const z = (front ? 0.122 + 0.026 * rise : 0.049 - 0.173 * rise) + step
-    paw.position.set(0, lift, z)
-    if (front) {
-      limb.position.x = side * (0.046 + 0.009 * rise)
-      const elbow = 0.091 + 0.012 * rise + step * 0.46 - lift
-      upper(0.252 + bob, 0.083 + rise * 0.045, 0.117 + lift, elbow)
-      shin(0.117 + lift, elbow, 0.035 + lift, z - 0.014)
-    } else {
-      limb.position.x = side * (0.084 - 0.027 * rise)
-      const knee = 0.004 - rise * 0.081 + step * 0.52 + lift
-      const hock = z - 0.067 - lift * 0.4
-      upper(0.153 + rise * 0.097 - bob, -0.075 - 0.063 * rise, 0.07 + rise * 0.078 + lift, knee)
-      shin(0.07 + rise * 0.078 + lift, knee, 0.038 + rise * 0.043 + lift, hock)
-      heel(0.038 + rise * 0.043 + lift, hock, 0.032 + lift, z)
-    }
+    const swing = Math.max(0, (t - 0.58) / 0.42)
+    const arc = Math.sin(Math.PI * swing) ** 2 * stride
+    const lift = (front ? 0.044 : 0.038) * arc
+    const step = strideLength * (0.29 - t + swing * swing * (3 - 2 * swing)) * stride
+    const baseX = side * (front ? 0.046 : 0.084 - 0.018 * rise)
+    const baseZ = front ? 0.122 + 0.03 * rise : 0.049 - 0.181 * rise
+    const angle = bend * step / turnRadius
+    let x = baseX * Math.cos(angle) + baseZ * Math.sin(angle) + side * arc * (front ? 0.006 : 0.016)
+    let z = baseZ * Math.cos(angle) - baseX * Math.sin(angle) + step * forward
+
+    // Hold a supporting paw in world space even as the spine turns.
+    // Release it at lift-off, when settling down, or after a large gap
+    // between visible poses (for example, returning from the map).
+    if (stride > 0.05 && swing < 0.24) {
+      if (last < 0 || t < last) anchor.set(x, 0, z).applyMatrix4(root.matrixWorld)
+      planted.copy(anchor).applyMatrix4(inverse)
+      const lock = T.MathUtils.smoothstep(stride, 0.05, 0.78) *
+        (1 - T.MathUtils.smoothstep(swing, 0, 0.24)) *
+        (1 - T.MathUtils.smoothstep(Math.hypot(planted.x - x, planted.z - z), 0.04, 0.09))
+      x += (planted.x - x) * lock
+      z += (planted.z - z) * lock
+      last = t
+    } else last = -1
+    paw.position.set(x, lift, z)
+    paw.rotation.x = 0.24 * arc * Math.cos(Math.PI * swing)
+    paw.rotation.y = angle
+
+    // Solve the elbow backwards and the knee forwards. The rear hock
+    // folds under the thigh as the paw clears the ground.
+    const topX = front ? side * 0.055 + shoulders : side * 0.064 + hips
+    const topY = front ? 0.252 + bob : 0.153 + rise * 0.097 - bob
+    const topZ = (front ? 0.083 + rise * 0.045 : -0.075 - 0.063 * rise) + 0.18 * (z - baseZ)
+    const endY = lift + (front ? 0.035 : 0.038 + rise * 0.043)
+    const endZ = z - (front ? 0.014 : 0.067 + lift * 0.4)
+    const dy = topY - endY, dz = topZ - endZ
+    const length = Math.hypot(dy, dz)
+    const bone = front ? 0.125 : 0.117
+    const fold = (front ? -1 : 1) * Math.sqrt(Math.max(0.0004, bone * bone - length * length / 4)) / length
+    const midY = T.MathUtils.lerp(front ? 0.117 : 0.07, endY + dy * 0.5 - dz * fold, rise)
+    const midZ = T.MathUtils.lerp(front ? 0.091 : 0.004, endZ + dz * 0.5 + dy * fold, rise)
+    const midX = (topX + x) / 2
+    upper(topX, topY, topZ, midX, midY, midZ)
+    shin(midX, midY, midZ, x, endY, endZ)
+    if (heel) heel(x, endY, endZ, x, 0.032 + lift, z)
   }
 }
 
@@ -192,13 +224,13 @@ function ringedTail(root, material, fur, dark, tipColor) {
   cap.oval(tipColor, 0, 0, 0, 0.025, 0.025, 0.025)
   const tip = cap.finish()
   plume.boundingSphere = new T.Sphere(new T.Vector3(0, 0.29, -0.13), 0.74)
-  return (rise, time, rub, bob) => {
-    let x = 0, y = 0.082 + rise * 0.163 - bob, z = -0.156 - rise * 0.091
+  return (rise, time, rub, bob, sway, curve) => {
+    let x = sway, y = 0.082 + rise * 0.163 - bob, z = -0.156 - rise * 0.091
     const wave = Math.sin(time * 2.1)
     for (let i = 0; i <= rings; i++) {
       const t = i / rings
       const curl = 1.33 + 2.9 * t + 0.27 * wave * t * t
-      const a = curl * (1 - rise) + rise * (0.22 + 0.38 * Math.sin(time * 2.3 - t * 3))
+      const a = curl * (1 - rise) + rise * (0.15 + 0.33 * Math.sin(time * 1.9 - t * 3) - curve * (0.55 + t))
       const angle = -0.5 * Math.max(0, 1 - 3 * t) + (0.26 + 0.45 * rub) * t ** 4
       const e = angle * (1 - rise) + rise * (0.47 + 1.6 * t + 0.21 * wave * t)
       const sa = Math.sin(a), ca = Math.cos(a), se = Math.sin(e), ce = Math.cos(e)
@@ -303,24 +335,37 @@ export function catModel(root, coat, material) {
   gaze.finish()
   const closed = lids.finish()
 
-  return (time, look, tilt, rub, phase, rise, stride, cycle) => {
-    const bob = 0.008 * Math.sin(cycle * 4 * Math.PI) * stride
+  const inverse = new T.Matrix4()
+  return (time, look, tilt, rub, phase, rise, stride, cycle, forward = 1, bend = 0) => {
+    const beat = cycle * 2 * Math.PI
+    const bob = 0.005 * Math.sin(beat * 2) * stride
+    // The pelvis and shoulders shift over the supporting paws in turn.
+    const hips = -0.009 * Math.sin(beat) * stride
+    const shoulders = 0.008 * Math.cos(beat + 0.31) * stride
+    const lean = bend * stride
+    if (stride > 0.05) {
+      root.updateWorldMatrix(true, false)
+      inverse.copy(root.matrixWorld).invert()
+    }
     shadow.scale.set(1 - 0.14 * rise, 1, 1 + 0.26 * rise)
     shadow.material.opacity = 1 - 0.27 * rise
-    belly.position.set(0, 0.157 + 0.079 * rise - bob, -0.043 - 0.014 * rise)
+    belly.position.set(hips, 0.157 + 0.079 * rise - bob, -0.043 - 0.014 * rise)
+    belly.rotation.y = -0.08 * lean - hips * 3
     belly.scale.set(1 - 0.11 * rise, 1 - 0.36 * rise, 1 + 0.23 * rise)
-    chest.position.set(0, 0.259 - 0.012 * rise + bob, 0.028 + 0.09 * rise)
+    chest.position.set(shoulders, 0.259 - 0.012 * rise + bob, 0.028 + 0.09 * rise)
+    chest.rotation.y = 0.11 * lean + shoulders * 4
     chest.rotation.x = 0.54 * rise
     chest.scale.y = 1 - 0.14 * rise
-    for (const pose of legs) pose(rise, stride, cycle, bob)
-    tail(rise, time, rub, bob)
+    for (const pose of legs) pose(rise, stride, cycle, bob, hips, shoulders, forward, bend, inverse)
+    tail(rise, time, rub, bob, hips, lean)
     const blink = Math.max(0, 1 - Math.abs(time % 4.3 - 2.5) * 10)
     const shut = Math.max(blink, rub)
     eyes.scale.y = 1 - 0.98 * shut
     closed.visible = shut > 0.73
     eyes.visible = !closed.visible
-    neck.position.set(0, 0.371 - 0.042 * rise + bob + 0.004 * Math.sin(time * 3) + rub * 0.017,
-      0.064 + rise * 0.141)
+    neck.position.set(shoulders * 0.5 + lean * 0.024,
+      0.371 - 0.047 * rise + bob * 0.46 + 0.004 * Math.sin(time * 3) + rub * 0.017,
+      0.064 + rise * 0.141 + stride * 0.008)
     neck.rotation.set(-tilt - rub * 0.16, look, 0.045 * Math.sin(time * 1.47) + rub * (0.17 + 0.12 * Math.sin(phase)), 'YXZ')
   }
 }
