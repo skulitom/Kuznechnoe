@@ -15,7 +15,18 @@ export const gablePath = [
   [1064.98, -71.36], [1061.4, -71.1], [1056.36, -70.74], [1049.51, -70.15],
   [1041.7, -69.17], [1032.25, -67.82], [1024.26, -66.25], [1019.55, -64.51], [1013.99, -60.84],
 ]
-const shortcut = roadIndex([[bankPath, 1.14], [gablePath, 1.14]])
+// Use the actual rounded asphalt edge for the planting clearance too.
+// The centreline widths miss the corner where the two roads flare.
+export const forkRim = [
+  [1075.55, -71.42],
+  [1072.97, -71.69],
+  [1071.98, -71.64],
+  [1070.65, -70.93],
+  [1069.95, -70.19],
+  [1069.27, -68.81],
+  [1068.27, -66.98],
+]
+const shortcut = roadIndex([[bankPath, 1.14], [gablePath, 1.14], [forkRim, .64]])
 
 // The two wings of Gagarina 5 are offset by one gable. In the 2025
 // view looking southwest the inner return is blank too. Only the two

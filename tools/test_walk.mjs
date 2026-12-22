@@ -104,7 +104,7 @@ import {
   onLane,
   onPorchPath,
 } from '../src/lane.js'
-import { bankPath, gablePath, bankTrees, gradeBank, forkGarden, forkBalconies } from '../src/gagarinaFork.js'
+import { bankPath, gablePath, bankTrees, gradeBank, forkGarden, forkBalconies, forkRim } from '../src/gagarinaFork.js'
 import { hill, hillTrees, hillPaths, hillPoint, shelf } from '../src/lookout.js'
 import { depot, mail, planCoordinates } from '../src/plazas.js'
 import { finlandLine, ladogaLine, carPoster, hallPoster, nearDiagram } from '../src/railDiagram.js'
@@ -4283,7 +4283,7 @@ test('Gagarina fork retains street levels and a continuous shortcut below the gr
   }
   const plants = { meadow: [], shrubs: [] }
   forkGarden({ plants, petals: { face() {} }, H: floor, roadLookup: roads })
-  const clear = roadIndex([...town.roads, [bankPath, 1.14], [gablePath, 1.14]])
+  const clear = roadIndex([...town.roads, [bankPath, 1.14], [gablePath, 1.14], [forkRim, .64]])
   assert.ok(plants.shrubs.length > 0)
   for (let i = 0; i < plants.shrubs.length; i += 8) {
     const [x, y, z, h] = plants.shrubs.slice(i, i + 4)

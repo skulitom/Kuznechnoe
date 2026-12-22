@@ -1,6 +1,7 @@
 import { Color } from 'three'
 import { paving } from './paving.js'
 import { elevations } from './frontage.js'
+import { forkRim } from './gagarinaFork.js'
 
 // The mapped triangle is bounded by ways 60382273 and 1302596845
 // and the drive to 5A. The play equipment is estimated from overhead.
@@ -221,13 +222,7 @@ export function gagarinaCourt({
     [
       [1066.56, -81.82],
       [1079.58, -75.28],
-      [1075.55, -71.42],
-      [1072.97, -71.69],
-      [1071.98, -71.64],
-      [1070.65, -70.93],
-      [1069.95, -70.19],
-      [1069.27, -68.81],
-      [1068.27, -66.98],
+      ...forkRim,
       [1063.07, -70.28],
     ],
     [
