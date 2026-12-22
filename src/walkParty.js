@@ -27,7 +27,8 @@ export function invitation(text) {
 export function inviteText(base, code) {
   const url = new URL(base)
   if (!['https:', 'http:'].includes(url.protocol)) return code
-  url.search = ''
+  // Friends start in the language of whoever invites them, and can switch.
+  url.search = url.searchParams.get('lang') === 'en' ? 'lang=en' : ''
   url.username = url.password = ''
   url.hash = 'together=' + code
   return url.href
@@ -147,7 +148,7 @@ const settings = new Map([
   ['timeOfDay', periods],
   ['event', events],
 ])
-function readConditionsMessage(text, full) {
+export function readConditionsMessage(text, full) {
   let changes
   try {
     changes = JSON.parse(text)
@@ -162,6 +163,8 @@ function readConditionsMessage(text, full) {
 }
 
 const guestSlots = Array.from({ length: partySize - 1 }, (_, i) => i + 1)
+// How long to keep trying an invite after a refresh or a dropped connection.
+const patience = 90000
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
@@ -233,12 +236,13 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       }
     })
   }
-  function end(reason = 'idle', notify = true) {
+  function end(reason = 'idle', farewell = 'bye') {
     const r = room
     room = null
     if (r) {
       clearInterval(r.timer)
-      if (notify) for (const { conn } of r.links.values()) if (conn.open) conn.send('bye')
+      clearTimeout(r.wait)
+      if (farewell) for (const { conn } of r.links.values()) if (conn.open) conn.send(farewell)
       r.peer?.destroy()
     }
     changed(reason, null)
@@ -250,12 +254,15 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         link.conn.send(source ? 'from ' + source + ' ' + message : message)
     }
   }
-  async function start(code) {
+  // Pass the session a refresh interrupted to carry on with it.
+  async function start(code, before) {
     end()
-    const host = !code
+    const host = before ? before.host : !code
     const pass = invitation(code || 'K1-' + nonce() + '-' + nonce())
     if (!pass) return end('invalid')
-    const r = (room = { host, slot: 0, links: new Map(), started: Date.now(), lastTry: 0 })
+    const r = (room = { host, code: pass.code, slot: before?.slot ?? 0, me: before?.me ?? nonce(), links: new Map(), lastTry: 0, tries: 0,
+      // Somebody who had not joined yet still needs a place beside the host.
+      back: !!before && (host || before.slot > 0), until: before ? Date.now() + patience : 0 })
     r.items = host ? local : new Map()
     r.flying = []
     const active = () => room === r
@@ -264,22 +271,31 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       r.state = kind
       changed(kind, host ? pass.code : null)
     }
-    status('connecting')
-    let peer
-    try {
-      if (!makePeer) makePeer = await loadPeer()
-      if (!active()) return
-      peer = r.peer = makePeer(host ? pass.id : 'guest-' + nonce())
-    } catch {
-      if (active()) end('offline')
-      return
+    status(before ? 'returning' : 'connecting')
+    // Give up, unless this walk was already under way. Then try again shortly.
+    function fail(reason) {
+      if (Date.now() > r.until) return end(r.why || reason, false)
+      const { peer } = r
+      r.peer = r.conn = null
+      r.links.clear()
+      peer?.destroy()
+      status('returning')
+      clearTimeout(r.wait)
+      r.wait = setTimeout(connect, Math.min(5000, 1200 + 600 * r.tries++))
     }
 
     function drop(link, reason = 'lost') {
       if (!active() || r.links.get(link.id) !== link) return
       r.links.delete(link.id)
-      link.conn.close()
-      if (!host) return end(reason, false)
+      // Leave time for the last word to arrive.
+      if (reason === 'replaced') setTimeout(() => link.conn.close(), 200)
+      else link.conn.close()
+      if (!host) {
+        if (reason === 'ended') return end(reason, false)
+        // The host is refreshing the page, or the network is gone for a moment.
+        Object.assign(r, { back: true, until: Date.now() + patience, tries: 0, why: reason === 'wait' ? 'ended' : 'lost', items: new Map(), flying: [], placing: false })
+        return fail(reason)
+      }
       for (const { conn, sent, standing } of r.links.values()) {
         for (const topic of ['planted', 'worn']) standing.delete(topic + link.id)
         // A departure must precede any new occupant reusing this slot.
@@ -288,7 +304,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       removed?.(link.id)
       if (!r.links.size) {
         r.started = Date.now()
-        status(peer.open ? 'waiting' : 'connecting')
+        status(r.peer.open ? 'waiting' : 'connecting')
       }
     }
     function relay(recipient, id, pose) {
@@ -296,9 +312,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       recipient.conn.send('from ' + id + ' ' + pose)
       recipient.sent.set(id, pose)
     }
-    function attach(conn) {
+    function attach(conn, peer) {
       if (!active() || conn.serialization !== 'raw') return conn.close()
       let link, rejected = false
+      const live = () => active() && r.peer === peer && (host || r.conn === conn)
       const timeout = setTimeout(() => conn.close(), 15000)
       function reject(reason) {
         rejected = true
@@ -306,25 +323,34 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         setTimeout(() => conn.close(), 200)
       }
       conn.on('open', () => {
-        if (!active()) return conn.close()
+        if (!live()) return conn.close()
         if (!host) conn.send('join ' + pass.key)
       })
       conn.on('data', (data) => {
-        if (!active() || rejected || !conn.open || typeof data !== 'string' || data.length > 440) return
+        if (!live() || rejected || !conn.open || typeof data !== 'string' || data.length > 440) return
         if (!link) {
           let id = 0
           if (host) {
             if (data !== 'join ' + pass.key) return reject('invalid')
-            id = guestSlots.find(slot => !r.links.has(slot))
+            // Somebody coming back takes over from their old connection, which
+            // may not have been noticed to be gone, and keeps their number.
+            const { me, slot } = conn.metadata ?? {}
+            const old = typeof me === 'string' && me.length === 32 && [...r.links.values()].find(l => l.me === me)
+            if (old) {
+              if (old.conn.open) old.conn.send('bye')
+              drop(old, 'replaced')
+            }
+            id = [old?.id, slot, ...guestSlots].find(n => guestSlots.includes(n) && !r.links.has(n))
             if (!id) return reject('full')
             conn.send('welcome ' + id)
           } else {
             // A two-player host from an earlier Friends edition uses plain welcome.
-            r.slot = data === 'welcome' ? 1 : guestSlots.find(slot => data === 'welcome ' + slot)
-            if (!r.slot) return end(data === 'full' ? 'full' : 'invalid', false)
+            const slot = data === 'welcome' ? 1 : guestSlots.find(slot => data === 'welcome ' + slot)
+            if (!slot) return end(data === 'full' ? 'full' : 'invalid', false)
+            Object.assign(r, { slot, until: 0, why: null })
           }
           clearTimeout(timeout)
-          link = { id, conn, lastSeen: Date.now(), ready: false, sendConditions: host && !!conditions, sent: new Map(), standing: new Map() }
+          link = { id, conn, me: conn.metadata?.me, lastSeen: Date.now(), ready: false, sendConditions: host && !!conditions, sent: new Map(), standing: new Map() }
           if (host && tvTime) link.sendTV = true
           r.links.set(id, link)
           status('connected')
@@ -333,6 +359,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         }
         if (r.links.get(link.id) !== link) return
         if (data === 'bye') return drop(link, 'ended')
+        if (!host && data === 'wait') return drop(link, 'wait')
         // Ground items use a reliable ordered channel. Only the host
         // removes an ID, so simultaneous pickups have a single winner.
         if (host && link.ready && data.startsWith('drop ')) {
@@ -596,14 +623,14 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           // They find everything lying still, and a sparkler partly burnt.
           for (const [id, item] of local) conn.send('item ' + id + ' ' + writeItem(item.k ? { ...item, legs: null, ...(item.k === 'sparklers' && { r: Math.max(0, item.r - (item.age ?? 0)) }) } : item))
         }
-        receive(pose, !host && first, source)
+        receive(pose, !host && first && !r.back, source)
         if (first && !host) pump()
       })
       function closed() {
         clearTimeout(timeout)
-        if (!active()) return
+        if (!live()) return
         if (link) drop(link)
-        else if (!host) end('lost', false)
+        else if (!host) fail('lost')
       }
       conn.on('error', closed)
       conn.on('close', closed)
@@ -612,7 +639,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     // Each connection retains its own last snapshot. A slow receiver catches
     // up with the latest poses without delaying the other two guests.
     function pump(paintLimit = 0) {
-      if (!active() || !r.links.size) return
+      if (!active()) return
       const now = Date.now()
       let message
       // Rockets left standing are sent when they change, and to late joiners.
@@ -669,46 +696,77 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         }
         // Late joiners get the older strokes first, a few packets at a time.
         for (let i = 0; i < paintLimit && link.ready && nextPaint && canSend(conn); i++) {
-          const strokes = nextPaint(link, !host)
+          // A host who refreshed the page gets everybody’s paint back.
+          const strokes = nextPaint(link, !host && !r.back)
           if (!strokes) break
           conn.send('paint ' + strokes)
         }
         // The host needs our first pose before it can accept edits.
         if (!host) sendSky(r, link)
       }
-      if (!r.links.size && r.state === 'connecting' && now - r.started > 24000) return end('offline')
-      if (active() && peer.disconnected && !peer.destroyed && now - r.lastTry > 4000) {
+      const { peer } = r
+      if (!active() || !peer) return
+      if (!r.links.size && ['connecting', 'returning'].includes(r.state) && now - r.started > 24000) return fail('offline')
+      if (r.state === 'returning' && now > r.until) return fail('expired')
+      // The host may not be back yet, and nobody says so. Knock until they answer.
+      if (r.state === 'returning' && r.conn && peer.open && now - r.started > 2000 && !r.conn.peerConnection?.remoteDescription) dial(peer)
+      if (peer.disconnected && !peer.destroyed && now - r.lastTry > 4000) {
         r.lastTry = now
         try {
           peer.reconnect()
         } catch {
-          if (!r.links.size) end('offline')
+          if (!r.links.size) fail('offline')
         }
       }
     }
-    peer.on('open', () => {
-      if (!active() || r.links.size) return
-      if (host) status('waiting')
-      else if (!r.dialing) {
-        r.dialing = true
-        attach(peer.connect(pass.id, { serialization: 'raw', reliable: true }))
-      }
-    })
-    peer.on('connection', (conn) => (host ? attach(conn) : conn.close()))
-    peer.on('call', (call) => call.close())
-    peer.on('error', (err) => {
-      if (!active() || r.links.size) return
-      if (host && err.type === 'network' && r.state === 'waiting') return
-      end(err.type === 'peer-unavailable' ? 'expired' : 'offline')
-    })
-    peer.on('disconnected', () => {
-      if (!active() || r.links.size || r.state === 'connecting') return
+    function dial(peer) {
+      const old = r.conn
       r.started = Date.now()
-      status('connecting')
-    })
-    peer.on('close', () => {
-      if (active()) end('lost', false)
-    })
+      // Says who is coming back. The invite itself is checked afterwards.
+      r.conn = peer.connect(pass.id, { serialization: 'raw', reliable: true, metadata: { me: r.me, slot: r.slot } })
+      old?.close()
+      attach(r.conn, peer)
+    }
+    async function connect() {
+      let peer
+      try {
+        if (!makePeer) makePeer = await loadPeer()
+        if (!active()) return
+        r.started = Date.now()
+        peer = r.peer = makePeer(host ? pass.id : 'guest-' + nonce())
+      } catch {
+        if (active()) fail('offline')
+        return
+      }
+      const live = () => active() && r.peer === peer
+      peer.on('open', () => {
+        if (!live() || r.links.size) return
+        if (host) {
+          r.until = 0
+          status('waiting')
+        } else if (!r.conn) dial(peer)
+      })
+      peer.on('connection', (conn) => (host && live() ? attach(conn, peer) : conn.close()))
+      peer.on('call', (call) => call.close())
+      peer.on('error', (err) => {
+        if (!live() || r.links.size) return
+        if (host && err.type === 'network' && r.state === 'waiting') return
+        if (err.type === 'peer-unavailable' && r.state === 'returning') return
+        fail(err.type === 'peer-unavailable' ? 'expired' : 'offline')
+      })
+      peer.on('disconnected', () => {
+        if (!live() || r.links.size || ['connecting', 'returning'].includes(r.state)) return
+        r.started = Date.now()
+        r.until = r.started + patience
+        status('connecting')
+      })
+      peer.on('close', () => {
+        if (!live()) return
+        const [link] = r.links.values()
+        if (link && !host) drop(link)
+        else fail('lost')
+      })
+    }
     // 25 Hz while moving. Still players only send the existing heartbeat.
     // Spread the existing three paint packets per 80 ms over two ticks.
     // Handshakes can flush poses without advancing the paint queue.
@@ -718,10 +776,15 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       paintBatch = 3 - paintBatch
       pump(paintBatch)
     }, 40)
+    await connect()
   }
   return {
     start,
     leave: () => end(),
+    // The page is closing. It may only be a refresh, so the group waits for
+    // the host a little while.
+    pause: () => end('idle', room?.host ? 'wait' : 'bye'),
+    get session() { return room && { code: room.code, host: room.host, slot: room.slot, me: room.me } },
     // The first step or turn after a pause, and discrete actions during a
     // run, can go out before drawing. Cap the extra sends at one per tick.
     moved(action = false) {
