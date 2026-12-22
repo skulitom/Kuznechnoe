@@ -14,6 +14,7 @@ import { onEastSite } from './novostroyekPlan.js'
 import { onShopBay } from './shopApproaches.js'
 import { kniClearing } from './kniPlan.js'
 import { bareTrees } from './bareTrees.js'
+import { inSlices } from './frameBudget.js'
 import { forestFloor } from './treeShade.js'
 import { litterMap, fallenLeaves, driftingLeaves } from './forestFloor.js'
 import { trackMargin } from './forestPlan.js'
@@ -865,10 +866,10 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   // Reuse the reflected landscape while only the ripples are animating.
   const before = lake.onBeforeRender
   const last = new T.Matrix4()
-  let lastFov = 0, playerLevel = null
+  let lastFov = 0, playerLevel = null, relight = false
   lake.onBeforeRender = function (renderer, scene, camera) {
     const gl = renderer.getContext()
-    if (!last.equals(camera.matrixWorld) || lastFov !== camera.fov) {
+    if (relight || !last.equals(camera.matrixWorld) || lastFov !== camera.fov) {
       // Only one reflection pass. Use the nearest featured lake's plane.
       const { x, z } = camera.position
       const nearGardens = Math.hypot(x - 1990, z - 185) < 157
@@ -876,10 +877,14 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
         playerLevel ??
         (nearGardens ? gardenLevel : null) ??
         (Math.hypot(x - 1540, z + 630) < 337 ? bogLevel : creek.level(camera))
-      if (lastFov && !visibility.needsMirror(gl, camera, level != null)) {
+      // Record the camera even on a forced redraw. A later change of sky
+      // can then use the visibility query from this exact view.
+      const visible = visibility.needsMirror(gl, camera, level != null)
+      if (lastFov && !visible) {
         visibility.begin(gl)
         return
       }
+      relight = false
       last.copy(camera.matrixWorld)
       lastFov = camera.fov
       const dy =
@@ -918,6 +923,11 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       const wet = playerLevel != null && !state.onIce
       u.swimmer.value.set(state.x, state.z, wet ? state.immersion : 0, state.swimPace ?? 0)
     },
+    // Lighting changes need a new mirror only if water can be seen.
+    // A resize or a change of geometry can also expose hidden water.
+    relight: () => {
+      relight = true
+    },
     refresh: () => {
       lastFov = 0
     },
@@ -944,8 +954,7 @@ function canopy(spruces, leaves, crowns = null) {
     const width = i === 2 ? 244 : 386
     ctx.drawImage(spruces, x, 0, w, 1024, i * 512 + 256 - (stem / w) * width, 0, width, 510)
   }
-  if (!crowns) bareTrees(ctx)
-  else
+  if (crowns)
     for (let i = 0; i < 4; i++) {
       ctx.save()
       ctx.translate(i * 512, 512)
@@ -1350,15 +1359,32 @@ export function forest(
   // The camera and the directional light see the same seasonal silhouette.
   let previous = 0
   bareAtlas.value = mat.map
-  return (camera) => {
+  // Start drawing the leafless atlas only when the menu is opened. A
+  // fast selection or a co-op change can finish the very same iterator.
+  function* winterTrees() {
+    const texture = canopy(spruces, leaves)
+    yield* bareTrees(texture.image.getContext('2d'))
+    bareAtlas.value = texture
+  }
+  const winter = winterTrees()
+  let preparing = false
+  function prepareSeasons() {
+    if (preparing || bareAtlas.value !== mat.map) return
+    preparing = true
+    inSlices(winter)
+  }
+  function refreshTrees(camera) {
     updateDetail(camera)
     const next = season.value.z > 0.5 ? 2 : season.value.y > 0.5 ? 1 : 0
     if (next === previous) return false
     previous = next
     mat.alphaToCoverage = next !== 0
-    if (next && bareAtlas.value === mat.map) bareAtlas.value = canopy(spruces, leaves)
+    if (next && bareAtlas.value === mat.map) {
+      while (!winter.next().done) { /* finish before rendering either pass */ }
+    }
     return true
   }
+  return { refreshTrees, prepareSeasons }
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.

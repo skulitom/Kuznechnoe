@@ -566,6 +566,7 @@ function header() {
   const menu = (open) => {
     el('menu').hidden = !open
     el('season').setAttribute('aria-expanded', open)
+    if (open) world?.prepareSeasons()
   }
   el('season').onclick = () => menu(el('menu').hidden)
   document.onpointerdown = (e) => {
@@ -586,9 +587,8 @@ function header() {
       const { season, weather, time, event } = b.dataset
       b.setAttribute('aria-pressed', +season === s.season || weather === s.weather || time === s.timeOfDay || event === s.event)
     }
-    if (s.season !== 3) snow?.clear()
+    if (s.season !== 3 && world?.season.value.z) snow?.clear()
     world?.season.value.set(+(s.season === 0), +(s.season === 2), +(s.season === 3))
-    world?.refresh()
     dirty = true
   }
   el('menu').onclick = (e) => {

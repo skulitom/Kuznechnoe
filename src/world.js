@@ -7,7 +7,7 @@ import { droppedRockets } from './rocketModel.js'
 import { tremor } from './quarry.js'
 import { seatView } from './seating.js'
 import { television } from './television.js'
-import { atmosphere, lightScene, outdoorMaterials } from './atmosphere.js'
+import { atmosphere, lightScene, outdoorMaterials, skyUpdates } from './atmosphere.js'
 import { precipitation } from './precipitation.js'
 import { snowTracks } from './lakeWinter.js'
 import { snowView } from './snowView.js'
@@ -48,6 +48,26 @@ import { waveView } from './wave.js'
 import { neighbourhoodCats } from './cats.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
 import { town, mix, dist } from './model.js'
+
+// The colour pass doesn't compile the depth programs. A different sun
+// angle can bring entire stands of young trees into the shadow map for
+// the first time. Queue one example of each before the first render.
+function compileShadows(renderer, scene, sun, ambient) {
+  // Three draws depth without the scene fog, using the same lights.
+  const pass = new T.Scene()
+  pass.add(sun.clone(false), ambient.clone(false))
+  pass.add(new T.Mesh(new T.BoxGeometry(), new T.MeshDepthMaterial({ side: T.BackSide })))
+  const seen = new Set()
+  scene.traverse(mesh => {
+    const depth = mesh.customDepthMaterial
+    if (!mesh.castShadow || !depth || seen.has(depth)) return
+    seen.add(depth)
+    const sample = mesh.clone(false)
+    sample.material = depth
+    pass.add(sample)
+  })
+  renderer.compile(pass, sun.shadow.camera)
+}
 
 export async function createWorld(canvas, townData, progress) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
@@ -202,7 +222,7 @@ export async function createWorld(canvas, townData, progress) {
 
   const lilies = waterLilies(scene, season, breeze, gardenPond, streams.railLake)
   walks.trim(plants.shrubs, 8)
-  const refreshTrees = forest(
+  const { refreshTrees, prepareSeasons } = forest(
     scene,
     new Uint16Array(trees),
     streams.shoreHeight,
@@ -236,7 +256,7 @@ export async function createWorld(canvas, townData, progress) {
   const showLightning = lightningView(scene, climate.lightning)
   cullCells(scene)
   output.attach(scene)
-  let lastLight
+  const updateSky = skyUpdates(lake, renderer.shadowMap)
   const view = new T.Vector3(),
     projected = new T.Vector3()
   const raycaster = new T.Raycaster()
@@ -337,18 +357,10 @@ export async function createWorld(canvas, townData, progress) {
       canvas.width / 2, canvas.height / 2, 2 / (canvas.height * camera.projectionMatrix.elements[5]),
       mode === 'walk' && state.flashlight ? 1 : 0,
     )
-    const lastFlash = climate.lightning.value.w
     const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H, reduced ? 0 : time)
     showLightning(state.weather === 'thunderstorm' ? state.lightning : null)
-    // Refresh a stationary reflection as the flash rises and fades.
-    if (Math.round(lastFlash * 3) !== Math.round(climate.lightning.value.w * 3)) lake.refresh()
     showNewYear(state, time)
-    const lighting = state.timeOfDay + ':' + state.weather + ':' + state.event
-    const changed = lastLight !== lighting
-    if (changed) {
-      lastLight = lighting
-      lake.refresh()
-    }
+    const sunMoved = updateSky(state, climate.lightning.value.w)
     weatherFX(state, time, indoors)
     railway.update(camera.position)
     rockFloor.showRubble(camera.position)
@@ -364,13 +376,10 @@ export async function createWorld(canvas, townData, progress) {
     grassVisibility(camera)
     dryGrass(camera)
     youngGrass(camera)
-    if (refreshTrees(camera)) {
-      renderer.shadowMap.needsUpdate = true
-      lake.refresh()
-    }
+    if (refreshTrees(camera)) renderer.shadowMap.needsUpdate = true
     const span = r > 520 ? 1040 : r > 175 ? 480 : 205
     if (
-      changed ||
+      sunMoved ||
       Math.hypot(sun.target.position.x - x, sun.target.position.z - z) > span * 0.36 ||
       span !== sun.shadow.camera.right
     ) {
@@ -398,7 +407,10 @@ export async function createWorld(canvas, townData, progress) {
   resize()
   // Queue the shared programs before the first frame.
   await progress('lights')
-  if (parallel) await renderer.compileAsync(scene, camera)
+  if (parallel) {
+    if (!small) compileShadows(renderer, scene, sun, ambient)
+    await renderer.compileAsync(scene, camera)
+  }
   return {
     cats,
     tv,
@@ -420,7 +432,7 @@ export async function createWorld(canvas, townData, progress) {
     groundAt,
     renderer,
     season,
-    refresh: lake.refresh,
+    prepareSeasons,
   }
 }
 

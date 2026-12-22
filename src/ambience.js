@@ -1,4 +1,5 @@
 import { asset } from './assets.js'
+import { inSlices } from './frameBudget.js'
 import { raining } from './conditions.js'
 import { quarrySound } from './quarryAudio.js'
 import { aboard } from './stationPlan.js'
@@ -224,27 +225,35 @@ export const snowSlots = 12, snowSeconds = 0.4, snowMaxGain = 0.55
 // Low, diffuse patter with scattered close drops in each channel. Generate
 // once on the first rainy walk so this also works in the offline edition.
 export function rainLoop(context) {
+  return inSlices(rainSamples(context))
+}
+
+function* rainSamples(context) {
   const rate = 24000
+  const decay = Float32Array.from({ length: 660 }, (_, j) => Math.exp(-j / 116))
   const buffer = context.createBuffer(2, rate * 11, rate)
   for (let ch = 0; ch < 2; ch++) {
     const samples = buffer.getChannelData(ch)
     let broad = 0, soft = 0
     for (let i = 0; i < samples.length; i++) {
+      if (i % 16384 === 0) yield
       broad += (Math.random() * 2 - 1 - broad) * 0.48
       soft += (broad - soft) * 0.083
       samples[i] = 0.054 * (broad + soft)
     }
     for (let i = 0; i < 1600; i++) {
-      const first = Math.floor(Math.random() * (samples.length - 660))
+      if (i % 32 === 0) yield
+      const first = Math.floor(Math.random() * (samples.length - decay.length))
       const tone = 0.25 + Math.random() * 1.32
       const volume = 0.009 + Math.random() ** 4 * 0.073
-      for (let j = 0; j < 660; j++) {
+      for (let j = 0; j < decay.length; j++) {
         const drop = Math.sin(tone * j * (1 + j * 0.00057)) + Math.random() - 0.5
-        samples[first + j] += volume * drop * Math.exp(-j / 116)
+        samples[first + j] += volume * drop * decay[j]
       }
     }
     // Leave headroom for two simultaneous snow contacts and wind.
     for (let i = 0; i < samples.length; i++) {
+      if (i % 16384 === 0) yield
       const fade = Math.min(1, i / 90, (samples.length - 1 - i) / 90)
       samples[i] = 0.12 * Math.tanh(samples[i] / 0.12) * fade
     }
@@ -592,7 +601,7 @@ export function walkAmbience(data, state, notify) {
     tracks.set(name, track)
     try {
       if (name === 'rain') {
-        track.buffer = rainLoop(context)
+        track.buffer = await rainLoop(context)
         track.filter = context.createBiquadFilter()
         track.filter.type = 'lowpass'
         track.filter.Q.value = -3

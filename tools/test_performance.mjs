@@ -9,14 +9,15 @@ import { graniteField } from '../src/granite.js'
 import { yardRoofs } from '../src/yardRoofs.js'
 import { indexedNormals } from '../src/meshNormals.js'
 import { sceneOutput } from '../src/sceneOutput.js'
-import { atmosphere, outdoorMaterials } from '../src/atmosphere.js'
+import { atmosphere, outdoorMaterials, skyUpdates } from '../src/atmosphere.js'
 import { apartment } from '../src/apartment.js'
 import { batch } from '../src/shopBatch.js'
 import { waterVisibility } from '../src/waterVisibility.js'
 import { coarseIndex, cullCells, distantDetail } from '../src/cellMeshes.js'
 import { meadow, meadowPlots } from '../src/meadow.js'
 import { housing, plainHousing } from '../src/lampPosts.js'
-import { frameBudget } from '../src/frameBudget.js'
+import { frameBudget, inSlices } from '../src/frameBudget.js'
+import { bareTrees } from '../src/bareTrees.js'
 
 test('Pages restores signed heights and interleaved tree data byte for byte', () => {
   for (const [words, stride] of [
@@ -202,6 +203,52 @@ test('distant rocks keep a cap and restore full triangles for nearby stones and 
   chip.onBeforeRender(null, scene, camera)
   assert.ok(chip.visible && chip.count === 1)
   assert.equal(chip.geometry.index, null)
+})
+
+test('weather and lightning reuse shadow depths and retain water visibility results', () => {
+  const shadow = { needsUpdate: false }, calls = []
+  const update = skyUpdates({ refresh: () => calls.push('full'), relight: () => calls.push('light') }, shadow)
+  const state = { timeOfDay: 'daytime', weather: 'clear', event: 'none', season: 1 }
+  assert.ok(update(state, 0))
+  assert.deepEqual(calls.splice(0), ['full'])
+  shadow.needsUpdate = false
+  for (const weather of ['rain', 'snow', 'mist', 'overcast', 'clear', 'thunderstorm']) {
+    state.weather = weather
+    assert.equal(update(state, 0), false)
+    assert.equal(update(state, 0), false)
+    assert.deepEqual(calls.splice(0), ['light'])
+  }
+  for (const flash of [1, .95, .4, 0]) assert.equal(update(state, flash), false)
+  assert.deepEqual(calls.splice(0), ['light', 'light', 'light'])
+  assert.equal(shadow.needsUpdate, false)
+  state.timeOfDay = 'night'
+  assert.ok(update(state, 0))
+  state.season = 3
+  update(state, 0)
+  state.event = 'new-year'
+  update(state, 0)
+  assert.ok(shadow.needsUpdate)
+  assert.deepEqual(calls, ['light', 'full', 'full'])
+})
+
+test('an immediate winter selection finishes all eight tree cells once, even during menu preparation', async () => {
+  let cells = 0, painting = false
+  const ctx = {
+    save() { assert.equal(painting, false); painting = true },
+    restore() { assert.ok(painting); painting = false; cells++ },
+    translate() {}, beginPath() {}, rect() {}, clip() {}, scale() {}, moveTo() {}, lineTo() {}, stroke() {},
+  }
+  const atlas = bareTrees(ctx)
+  const prepared = inSlices(atlas)
+  assert.equal(painting, false)
+  assert.equal(cells, 0)
+  assert.equal(atlas.next().done, false)
+  assert.ok(cells < 8)
+  for (const _ of atlas) { /* the walk needs the rest now */ }
+  assert.equal(cells, 8)
+  await prepared
+  assert.equal(cells, 8)
+  assert.equal(painting, false)
 })
 
 test('reflection culling never blocks on the GPU or reuses a hidden view after a large move', () => {

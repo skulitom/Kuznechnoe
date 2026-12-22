@@ -1,7 +1,7 @@
 // Leafless birches, darker deciduous trees and low shrub thickets for the
 // second and third rows of the tree atlas. Keep the root at the same spot
 // as the summer trunk. A separate seed avoids changing the forest layout.
-export function bareTrees(g) {
+export function* bareTrees(g) {
   let seed = 5891
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const between = (a, b) => a + random() * (b - a)
@@ -111,7 +111,9 @@ export function bareTrees(g) {
     g.clip()
     g.scale(Math.min(246 / width, scrub ? 1.79 : 1.34), 500 / height)
     g.lineCap = 'round'
+    let drawn = 0
     for (const [[x, y], [u, v], r, c] of lines) {
+      if (++drawn % 1536 === 0) yield
       g.lineWidth = r
       g.strokeStyle = c
       g.beginPath()
@@ -120,5 +122,6 @@ export function bareTrees(g) {
       g.stroke()
     }
     g.restore()
+    yield
   }
 }

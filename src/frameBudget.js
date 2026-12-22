@@ -1,3 +1,16 @@
+// Start after the current frame's work. Allow input and drawing between
+// short batches, including in offline browsers without the Scheduler API.
+export async function inSlices(steps) {
+  while (true) {
+    await (globalThis.scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0)))
+    const end = performance.now() + 3
+    do {
+      const step = steps.next()
+      if (step.done) return step.value
+    } while (performance.now() < end)
+  }
+}
+
 // Lower the drawing resolution on a graphics chip that cannot keep up, and
 // raise it again when there is room. Only an unbroken run of drawn animation
 // frames says anything about speed. A still view is redrawn less often.

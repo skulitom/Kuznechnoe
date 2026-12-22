@@ -32,6 +32,26 @@ export function atmosphere() {
   }
 }
 
+// Clouds and rain affect light intensity but leave the shadow depths
+// unchanged. A new tree canopy or new decorations can also reveal water.
+export function skyUpdates(lake, shadowMap) {
+  let hour, sky, season, event, flash
+  return (state, brightness) => {
+    const sunMoved = hour !== state.timeOfDay
+    const decorations = event !== state.event
+    const level = Math.round(brightness * 3)
+    if (decorations) shadowMap.needsUpdate = true
+    if (decorations || season !== state.season) lake.refresh()
+    else if (sunMoved || sky !== state.weather || flash !== level) lake.relight()
+    hour = state.timeOfDay
+    sky = state.weather
+    season = state.season
+    event = state.event
+    flash = level
+    return sunMoved
+  }
+}
+
 export function lightScene(uniforms, scene, sun, ambient, overcast, state, camera, height, time = 0) {
   const { timeOfDay = 'daytime', weather = 'clear' } = state
   const hour = hours[timeOfDay]

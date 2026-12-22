@@ -55,12 +55,17 @@ const sounds = layers.filter((name) => name !== 'rain').map((name) => {
   return { name, peak }
 })
 
-const shower = rainLoop({
-  createBuffer(channels, frames) {
+let allocated = false
+const pendingShower = rainLoop({
+  createBuffer(channels, frames, rate) {
+    allocated = true
+    assert.deepEqual([channels, frames, rate], [2, 11 * 24000, 24000])
     const data = Array.from({ length: channels }, () => new Float32Array(frames))
     return { getChannelData: (ch) => data[ch] }
   },
 })
+assert.equal(allocated, false, 'rain generation must leave the first wet frame free')
+const shower = await pendingShower
 for (let ch = 0; ch < 2; ch++) {
   const a = shower.getChannelData(ch)
   assert.equal(Math.abs(a[0]) + Math.abs(a.at(-1)), 0)
