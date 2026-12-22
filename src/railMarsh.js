@@ -68,18 +68,26 @@ function ease(t) {
 // the ice is almost bare, then broken clumps merge into taller reeds.
 // Sample once at the root so both edges of a blade fold together.
 export function winterReedHeight(x, z) {
-  if (x < 248 || x > 284 || z < -138 || z > -88) return 0.21 + 0.54 * ease((-z - 110.4) / 4.6)
-  const { side, along } = marshDeck(x, z)
+  if (x < 226 || x > 284 || z < -172 || z > -88) return 0.21 + 0.54 * ease((-z - 110.4) / 4.6)
+  const { side } = marshDeck(x, z)
   const patch =
     0.41 * Math.sin(1.92 * x + 1.45 * z) +
     0.28 * Math.cos(3.78 * z - 1.23 * x) +
     0.17 * Math.sin(7.84 * x - 5.35 * z) +
     0.14 * Math.cos(12.2 * x + 6.71 * z)
-  // The eastern bank has a longer tongue of open snow.
-  const distance = side + 3.3 * patch - 7 * ease((6.1 - along) / 4.8)
-  const tufts = ease((side - 2.3) / 5.1) * ease((patch + 0.02) / 0.6)
-  const stem = 0.036 + 0.33 * tufts
-  return stem + (0.75 - stem) * ease((distance - 14) / 8.5)
+  // Looking north in January 2017, the standing straw curves away
+  // towards the west bank. The ice opens out on its right. Leave a
+  // narrow strip of snow between the near tussocks and the left alders.
+  const north = -z - 104
+  const axis = 274.1 - .455 * north + .77 * Math.sin(.25 * north)
+  const width = 3.2 + 2.1 * ease((north - 12) / 24)
+  const edge = width - Math.abs(x - axis) + 1.4 * patch
+  const core = ease((edge + .8) / 2.6) * ease((side + 6 * patch - 15) / 16)
+  const fringe = ease((edge + 2.6) / 3.5) * ease((side - 2.5) / 5)
+  const tufts = fringe * ease((patch + .06) / .58)
+  const broken = .036 + .34 * tufts
+  const height = broken + (.48 + .29 * patch - broken) * core
+  return height + (.75 - height) * ease((north - 53) / 15)
 }
 // Keep the same four margins in the terrain material and plant sampler.
 const west = [262.1, 0.5, 98.3]

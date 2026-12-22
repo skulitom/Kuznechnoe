@@ -42,6 +42,8 @@ import { frameBudget } from './frameBudget.js'
 import { cutExcavation } from './forestPlan.js'
 import { meadow } from './meadow.js'
 import { plantPatches, wildPlants } from './wildPlants.js'
+import { clearPatches, wildSpots } from './foragePlan.js'
+import { forageView } from './forageView.js'
 import { stationFloor } from './stationPlan.js'
 import { crossingFloor } from './levelCrossing.js'
 import { hillPaths } from './lookout.js'
@@ -258,11 +260,20 @@ export async function createWorld(canvas, townData, progress) {
     shade,
     breeze,
   )
-  walks.trim(plants.meadow)
+  // Keep the tufts off the paths and out of the strawberries.
+  const cleared = {
+    trim(rows, stride) {
+      walks.trim(rows, stride)
+      clearPatches(rows, stride)
+    },
+  }
+  cleared.trim(plants.meadow)
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
-  const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, walks)
-  const patches = plantPatches(plants, roads, walks, streams.inside)
+  const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, cleared)
+  const patches = plantPatches(plants, roads, cleared, streams.inside)
   const wild = wildPlants(scene, patches, season, overcast, breeze, small)
+  const forage = wildSpots((x, z) => !roads.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && Math.abs(floor(x, z) - H(x, z)) < .4)
+  const showForage = forageView(scene, camera, forage, floor, season, breeze, small)
   const cats = neighbourhoodCats(scene, H, roads)
   walks.clear() // Only the packed GPU data is needed after planting.
   const spray = sprayView(scene, camera, H, partySize - 1)
@@ -307,7 +318,7 @@ export async function createWorld(canvas, townData, progress) {
     }
   }
   const tv = television(scene, camera), visitors = []
-  let showWave
+  let showWave, stampWild
   const sharpest = () => Math.min(devicePixelRatio, small ? 1.6 : 1.75)
   const budget = frameBudget(sharpest())
   let tick = 0, drawnTick = 0
@@ -315,7 +326,7 @@ export async function createWorld(canvas, townData, progress) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, drops, others, crackers) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, drops, others, crackers, gathered, drifting) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -399,8 +410,12 @@ export async function createWorld(canvas, townData, progress) {
     updatePower?.(state)
     updateStairs(camera.position, state)
     roadside(camera)
-    const stampPlants = wild(camera)
-    shade.update(camera.position, stampPlants)
+    const changed = wild(camera), stampForage = showForage.draw(gathered, drifting)
+    stampWild = changed ?? stampWild
+    shade.update(camera.position, (changed || stampForage) && (press => {
+      stampWild?.(press)
+      showForage.stamp(press)
+    }))
     grassVisibility(camera)
     dryGrass(camera)
     youngGrass(camera)
@@ -446,6 +461,7 @@ export async function createWorld(canvas, townData, progress) {
     tv,
     ship,
     spray,
+    forage,
     surfaces: surfaces(scene),
     data,
     addVisitor(model) {

@@ -3,6 +3,7 @@ import { eyeHeight } from './walk.js'
 import { walkers, partySize } from './partyPlayers.js'
 import { isCan } from './sprayPlan.js'
 import { isCracker } from './crackerPlan.js'
+import { isFind } from './foragePlan.js'
 
 export const printLife = 20
 export const maxPrints = 256
@@ -95,6 +96,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false) {
     s.snowball = item === 'snowball'
     s.can = isCan(item) ? item : null
     s.cracker = isCracker(item) ? item : null
+    s.finds = isFind(item) ? item : null
     thrown = -1
     picked = time
   }
@@ -121,7 +123,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false) {
     for (const track of trails) track(null)
   }
   function action() {
-    if (s.mode !== 'walk' || s.season !== 3 || s.seat || s.wave || s.binoculars || s.lens || s.rocket || s.sparkler || s.can || s.cracker ||
+    if (s.mode !== 'walk' || s.season !== 3 || s.seat || s.wave || s.binoculars || s.lens || s.rocket || s.sparkler || s.can || s.cracker || s.finds ||
         s.swimming || player.climbing || indoors(s.x, s.z)) return
     if (s.snowball) return 'throw'
     if (!s.jump && !player.onRoof && snowTarget(s)) return 'scoop'

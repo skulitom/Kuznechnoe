@@ -1,5 +1,6 @@
 import { onStopIsland, stopObstacles, stopFloor } from './entrancePlan.js'
 import { centrePad, centreLift, forestPad } from './centrePlan.js'
+import { bendLift } from './railBendPlan.js'
 import { mastClearing, mastObstacles, platform, platformLift } from './mastPlan.js'
 import { site } from './allotmentPlan.js'
 import { outlineDistance } from './ridgeClearings.js'
@@ -255,6 +256,7 @@ function stairwayLevel(f, t) {
 }
 
 export function localFloor(x, z, h) {
+  if (z > 746 && z < 776 && x > 694 && x < 819) return h + bendLift(x, z)
   if (centrePad.contains(x, z) || forestPad.contains(x, z)) return h + centreLift
   if (x >= 1206 && x < 1235 && z >= -36 && z <= 44) return ascentFloor(x, z, h)
   if (x > 1269 && x < 1291 && z > -5 && z < 23) {

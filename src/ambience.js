@@ -19,9 +19,10 @@ import { rattleBeat } from './sprayPlan.js'
 import { crackerVoice } from './crackerSound.js'
 import { fade, nearest, outline } from './nearby.js'
 import { footing } from './footing.js'
-import { stepSound, stepLevel, splashes, wetStep, takes as stepTakes } from './stepAudio.js'
+import { footVolume, stepSound, stepLevel, splashes, wetStep, takes as stepTakes } from './stepAudio.js'
 import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
+import { forageSound, forageLevel } from './forageSound.js'
 import { waterWatch, waterSound, waterGain, waterTakes } from './waterAudio.js'
 import { hums, humMap, humLoop } from './townHums.js'
 import { callWatch, callSound } from './farCalls.js'
@@ -184,7 +185,7 @@ const sounds = [...ambient, 'snow']
 // Moved by the same gusts, so the trees and the wind rise together.
 export const windy = new Set(['wind', 'leaves', 'reeds', 'frost'])
 // tools/snow.py packs twelve isolated boot contacts into a single file.
-export const snowSlots = 12, snowSeconds = 0.4, snowMaxGain = 0.55
+export const snowSlots = 12, snowSeconds = 0.4, snowMaxGain = 0.55 * footVolume
 
 // Low, diffuse patter with scattered close drops in each channel. Generate
 // once on the first rainy walk so this also works in the offline edition.
@@ -519,6 +520,16 @@ export function walkAmbience(data, state, notify) {
     playing.add(source)
     source.onended = () => playing.delete(source)
   }
+  // Picking, eating, and burs that fly and cling.
+  function forage(kind, { x, z }) {
+    if (!active || state.mode !== 'walk') return
+    const dx = x - state.x, dz = z - state.z, distance = Math.hypot(dx, dz), level = forageLevel(kind, distance)
+    if (level < .002) return
+    stage.play(stage.sound('forage' + kind, () => forageSound(context, kind)), {
+      level, rate: .92 + .16 * Math.random(),
+      pan: distance < .5 ? 0 : .6 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance),
+    })
+  }
   function playOnce(buffer, delay = 0) {
     if (!buffer) return
     const source = context.createBufferSource()
@@ -673,7 +684,7 @@ export function walkAmbience(data, state, notify) {
     const speed = clamp(pace / 8)
     const rate = (landing ? 0.9 : 0.94 + 0.14 * speed) + Math.random() * 0.065
     source.playbackRate.value = rate
-    const gain = landing ? snowMaxGain : (0.31 + 0.16 * speed) * (0.92 + Math.random() * 0.08)
+    const gain = landing ? snowMaxGain : footVolume * (0.31 + 0.16 * speed) * (0.92 + Math.random() * 0.08)
     track.gain.gain.setTargetAtTime(gain * mix.snow, now, 0.005)
     track.pan?.pan.setTargetAtTime(landing ? 0 : footfalls % 2 ? 0.1 : -0.1, now, 0.012)
     // Pick uniformly from every recording except the one that just played.
@@ -975,6 +986,7 @@ export function walkAmbience(data, state, notify) {
     capClick,
     firework,
     cracker,
+    forage,
     thunder,
     purr,
     rockSignal,

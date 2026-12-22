@@ -97,6 +97,42 @@ export function marshAlders({ frame, H, level, rod, cable, plants }) {
     }
     plants.trees.push([x, z, h, 1, 0, leaves])
   }
+  // On the south side the low, arching brush reaches over the pool.
+  // Anchor each fan at the foot of a standing alder. The opening
+  // between the two banks runs almost all the way to the end of the ice.
+  for (const [x, z, reach, drift] of [
+    [268.3, -96.14, 5.15, -.75], [270.78, -92.3, 3.64, 1.9],
+    [273.03, -90.4, 2.39, 1.37], [276.61, -90.51, -1.43, .64],
+    [279.02, -94.82, -2.54, 1.62], [279.8, -97.44, -2, .45],
+  ]) {
+    const y = marshBed(x, z, H(x, z))?.y ?? level(x, z)
+    const { local } = frame(x, y, z, 0)
+    for (let i = 0; i < 9; i++) {
+      const dx = reach * (.32 + rand() * .68)
+      const dz = drift + 4 * (rand() - .5)
+      const lift = .16 + rand() * 1.18
+      const bark = i % 2 ? 0x4e4337 : 0x372f2b
+      let p = local(0, -.12, 0)
+      for (let j = 1; j <= 6; j++) {
+        const t = j / 6
+        const q = local(dx * t, lift * t + .26 * Math.sin(t * 3.9), dz * t + rand() * .18)
+        if (j < 4) rod(p, q, .027 - .004 * j, bark)
+        else cable(p, q, bark)
+        for (const sign of [-1, 1]) {
+          const twig = q.clone()
+          twig.x += dx * (.04 + rand() * .17)
+          twig.y += rand() * .76 - .18
+          twig.z += sign * (.09 + rand() * .43)
+          cable(p, twig, bark)
+          const bud = twig.clone()
+          bud.y += rand() * .29
+          bud.x += .24 * sign
+          cable(p.clone().lerp(twig, .56), bud, bark)
+        }
+        p = q
+      }
+    }
+  }
   // Fallen birches just below the spoil ridge.
   for (const [x, z, reach, offset] of [
     [278.06, -113.86, 2.57, 1.96],

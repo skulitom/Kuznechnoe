@@ -9,13 +9,21 @@ import './together.css'
 
 const el = (id) => document.getElementById(id)
 
-export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onPickup, onSpark, onTV }) {
+export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onBur, onStick, onBlow, onPickup, onSpark, onTV }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   const others = []
   const visitors = new Map()
   // The rockets each friend has left standing, by player.
   const standing = new Map()
+  // Burs on each friend's clothes, and those just thrown that they have not
+  // answered for yet.
+  const clothes = new Map()
+  let hopes = []
+  function dress(slot) {
+    visitor(slot).avatar.wear([...clothes.get(slot) ?? [], ...hopes.filter(h => h.slot === slot).map(h => h.bur)])
+    invalidate()
+  }
   const catchSpark = sparkCatcher()
   const playerName = slot => tr('Игрок ', 'Player ') + (slot + 1)
   const number = slot => `<i class="playerNumber" style="--jacket:${markerColor(slot)}">${slot + 1}</i>`
@@ -156,6 +164,21 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       invalidate()
     },
     onCracker,
+    worn: () => s.worn ?? [],
+    onWorn(burs, slot) {
+      clothes.set(slot, burs)
+      hopes = hopes.filter(h => h.slot !== slot)
+      dress(slot)
+    },
+    onBur,
+    onBlow,
+    onStick({ bur, seed }, slot) {
+      const p = others.find(o => o.slot === slot)
+      if (!p || s.mode !== 'walk' || Math.hypot(p.x - s.x, p.z - s.z) > 18) return
+      onStick(bur, seed)
+      tell(playerName(slot) + tr(' · репей прицепился к вам!', '’s bur is stuck to you!'), 2400)
+      invalidate()
+    },
     onPickup,
     onItems: invalidate,
     onBlast,
@@ -173,7 +196,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const current = { ...p, slot, planted: standing.get(slot) }
       if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => current[k] !== old[k])) {
         entry.moving = 0.64
-        if (old && ((p.lens && !old.lens) || (p.rocket && !old.rocket) || (p.sparkler && !old.sparkler) || (p.snowball && !old.snowball) || (p.can && p.can !== old.can) || (p.cracker && p.cracker !== old.cracker))) {
+        if (old && ((p.lens && !old.lens) || (p.rocket && !old.rocket) || (p.sparkler && !old.sparkler) || (p.snowball && !old.snowball) || (p.can && p.can !== old.can) || (p.cracker && p.cracker !== old.cracker) || (p.finds && p.finds !== old.finds))) {
           entry.incoming = 0
           if (!reduced) entry.pickup = .3
         }
@@ -189,6 +212,9 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     },
     removed(slot) {
       standing.delete(slot)
+      clothes.delete(slot)
+      hopes = hopes.filter(h => h.slot !== slot)
+      visitors.get(slot)?.avatar.wear()
       const i = others.findIndex(p => p.slot === slot)
       if (i < 0) return
       others.splice(i, 1)
@@ -218,7 +244,10 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         hud.hidden = true
         others.length = 0
         standing.clear()
+        clothes.clear()
+        hopes = []
         for (const entry of visitors.values()) {
+          entry.avatar.wear()
           entry.incoming = 0
           entry.avatar.update(null)
         }
@@ -469,6 +498,23 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     throwSnowball: party.throwSnowball,
     launchRocket: party.launchRocket,
     throwCracker: party.throwCracker,
+    throwBur: party.throwBur,
+    blowSeeds: party.blowSeeds,
+    fluff: (slot, hit) => visitors.get(slot)?.avatar.fluff(hit),
+    nameOf: playerName,
+    // Show a bur on the friend at once. Their own list settles it.
+    stickBur(slot, bur, seed) {
+      const hope = { slot, bur }
+      hopes.push(hope)
+      dress(slot)
+      setTimeout(() => {
+        if (!hopes.includes(hope)) return
+        hopes = hopes.filter(h => h !== hope)
+        dress(slot)
+      }, 2500)
+      party.stickBur(slot, bur, seed)
+    },
+    touch: (slot, point) => visitors.get(slot)?.avatar.touch(point),
     dropRocket: party.dropRocket,
     pickRocket: party.pickRocket,
     get drops() { return party.drops },

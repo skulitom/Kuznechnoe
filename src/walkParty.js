@@ -7,6 +7,9 @@ import { readRocket, readDrop, readPlanted, writePlanted, withinReach } from './
 import { canIds, sprayReach } from './sprayPlan.js'
 import { crackerIds } from './crackerPlan.js'
 import { readCracker } from './crackers.js'
+import { eatTime, readBur, readStick, readWorn, writeStick, writeWorn } from './forage.js'
+import { findIds } from './foragePlan.js'
+import { blowTime, puffs, readBlow } from './dandelion.js'
 
 // One invite per group. The server sees a random routing ID. The second
 // half of the invite is checked over the data channel before sending a pose.
@@ -42,6 +45,8 @@ export function position(s, player) {
     ...(s.sparkler && { sparkTime: round(s.sparkTime || 0), ...(s.reaching && { stroke: s.stroke }) }),
     ...(s.can && { can: canIds.indexOf(s.can), ...(s.spraying && { spray: round(s.spraying) }) }),
     ...(s.cracker && { cracker: crackerIds.indexOf(s.cracker), ...(s.crackerLit > 0 && { lit: true }) }),
+    ...(s.finds && { finds: findIds.indexOf(s.finds), ...(s.burDry && { dry: true }), ...(s.eating < eatTime && { eating: true }),
+      ...(s.finds === 'clocks' && { fluff: s.fluff, ...(s.blowing < blowTime && { blowing: true }) }) }),
     depth: round(s.immersion),
     upper: !!s.sunUpper,
     roof: player.onRoof,
@@ -94,6 +99,12 @@ export function readPosition(raw) {
   } else if (Number.isInteger(p.cracker) && crackerIds[p.cracker]) {
     pose.cracker = crackerIds[p.cracker]
     if (p.lit === true) pose.lit = true
+  } else if (Number.isInteger(p.finds) && findIds[p.finds]) {
+    pose.finds = findIds[p.finds]
+    if (p.dry === true) pose.dry = true
+    if (p.eating === true) pose.eating = true
+    if (Number.isInteger(p.fluff) && p.fluff >= 0 && p.fluff <= puffs) pose.fluff = p.fluff
+    if (p.blowing === true) pose.blowing = true
   } else if (inside(p.sparkTime, 0, sparkLife)) {
     pose.sparkler = true
     pose.sparkTime = p.sparkTime
@@ -134,7 +145,7 @@ const guestSlots = Array.from({ length: partySize - 1 }, (_, i) => i + 1)
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, onPickup, onItems, tvTime, onTV, conditions, onConditions }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onItems, tvTime, onTV, conditions, onConditions }) {
   let room = null
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
@@ -210,7 +221,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       link.conn.close()
       if (!host) return end(reason, false)
       for (const { conn, sent, standing } of r.links.values()) {
-        standing.delete(link.id)
+        for (const topic of ['planted', 'worn']) standing.delete(topic + link.id)
         // A departure must precede any new occupant reusing this slot.
         if (sent.delete(link.id) && conn.open) conn.send('left ' + link.id)
       }
@@ -383,6 +394,49 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           onPlanted?.(points, source)
           return
         }
+        // Burs on a player's own clothes, kept in the same way.
+        if (data.startsWith('worn ')) {
+          const burs = link.ready && readWorn(data.slice(5))
+          if (!burs) return
+          if (host) link.worn = writeWorn(burs)
+          onWorn?.(burs, source)
+          return
+        }
+        if (data.startsWith('bur ')) {
+          const shot = link.ready && readBur(data.slice(4))
+          if (!shot) return
+          const now = Date.now()
+          link.burs ??= new Map()
+          const previous = link.burs.get(source)
+          if (previous && (now < previous.next || previous.seed === shot.seed)) return
+          link.burs.set(source, { next: now + 150, seed: shot.seed })
+          if (host) broadcast('bur ' + JSON.stringify(shot), source, true)
+          onBur?.(shot, source)
+          return
+        }
+        if (data.startsWith('blow ')) {
+          const shot = link.ready && readBlow(data.slice(5))
+          if (!shot) return
+          const now = Date.now()
+          link.blows ??= new Map()
+          if (now < (link.blows.get(source) ?? 0)) return
+          link.blows.set(source, now + 600)
+          if (host) broadcast('blow ' + JSON.stringify(shot), source, true)
+          onBlow?.(shot, source)
+          return
+        }
+        // The thrower names whoever the bur caught on.
+        if (data.startsWith('stick ')) {
+          const hit = link.ready && readStick(data.slice(6))
+          if (!hit || hit.to === source) return
+          const now = Date.now()
+          link.sticks ??= new Map()
+          if (now < (link.sticks.get(source) ?? 0)) return
+          link.sticks.set(source, now + 150)
+          if (host) broadcast('stick ' + data.slice(6), source, true)
+          if (hit.to === r.slot) onStick?.(hit, source)
+          return
+        }
         if (data.startsWith('cracker ')) {
           const shot = link.ready && readCracker(data.slice(8))
           if (!shot) return
@@ -447,10 +501,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       let message
       // Rockets left standing are sent when they change, and to late joiners.
       const own = writePlanted(planted?.() ?? [])
-      function stand(link, id, list) {
-        if (!list || (link.standing.get(id) ?? '[]') === list) return
-        link.conn.send((id === r.slot ? '' : 'from ' + id + ' ') + 'planted ' + list)
-        link.standing.set(id, list)
+      const clothes = writeWorn(worn?.() ?? [])
+      function stand(link, id, list, topic) {
+        if (!list || (link.standing.get(topic + id) ?? '[]') === list) return
+        link.conn.send((id === r.slot ? '' : 'from ' + id + ' ') + topic + ' ' + list)
+        link.standing.set(topic + id, list)
       }
       for (const link of r.links.values()) {
         if (now - link.lastSeen > (link.ready ? 35000 : 15000)) {
@@ -476,14 +531,17 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         // Existing guests arrive before the initial host pose so the new
         // walker can avoid their positions when choosing a spawn.
         if (host) {
-          for (const { id, pose, planted } of r.links.values()) {
+          for (const { id, pose, planted, worn } of r.links.values()) {
             if (id === link.id || !pose) continue
             if (sent.get(id) !== pose) {
               conn.send('from ' + id + ' ' + pose)
               sent.set(id, pose)
             }
             // A new guest ignores these until the host's own pose has arrived.
-            if (link.ready) stand(link, id, planted)
+            if (link.ready) {
+              stand(link, id, planted, 'planted')
+              stand(link, id, worn, 'worn')
+            }
           }
         }
         if (!message) {
@@ -497,7 +555,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           link.lastSend = now
           link.lastPose = message
         }
-        if (link.ready) stand(link, r.slot, own)
+        if (link.ready) {
+          stand(link, r.slot, own, 'planted')
+          stand(link, r.slot, clothes, 'worn')
+        }
         // Late joiners get the older strokes first, a few packets at a time.
         for (let i = 0; i < 3 && link.ready && nextPaint && canSend(conn); i++) {
           const strokes = nextPaint(link, !host)
@@ -567,6 +628,15 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     },
     throwCracker(shot) {
       if (room?.links.size) broadcast('cracker ' + JSON.stringify(shot), 0, true)
+    },
+    throwBur(shot) {
+      if (room?.links.size) broadcast('bur ' + JSON.stringify(shot), 0, true)
+    },
+    blowSeeds(shot) {
+      if (room?.links.size) broadcast('blow ' + JSON.stringify(shot), 0, true)
+    },
+    stickBur(to, bur, seed) {
+      if (room?.links.size) broadcast('stick ' + writeStick(to, bur, seed), 0, true)
     },
     get drops() { return room?.items ?? local },
     dropRocket(point) {

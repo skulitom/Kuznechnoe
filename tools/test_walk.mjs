@@ -104,7 +104,7 @@ import {
   onLane,
   onPorchPath,
 } from '../src/lane.js'
-import { bankPath, gablePath, bankTrees, gradeBank, forkGarden, forkBalconies, forkRim } from '../src/gagarinaFork.js'
+import { bankPath, climb, gablePath, bankTrees, gradeBank, forkGarden, forkBalconies, forkRim } from '../src/gagarinaFork.js'
 import { hill, hillTrees, hillPaths, hillPoint, shelf } from '../src/lookout.js'
 import { depot, mail, planCoordinates } from '../src/plazas.js'
 import { finlandLine, ladogaLine, carPoster, hallPoster, nearDiagram } from '../src/railDiagram.js'
@@ -447,7 +447,8 @@ test('inventory slots are stable across stock changes, exchange numbers and surv
   for (const bad of [['nothing', '9'], ['lens', '10'], ['lens', 1], ['__proto__', '3']]) bag.assignSlot(...bad)
   const after = pocket(undefined, storage)
   assert.equal(after.slotFor('rockets'), '0')
-  assert.deepEqual(Array.from('01234', after.itemAt), ['rockets', 'sparklers', undefined, 'lens', 'snowball'])
+  // Berries and burs start on 0, so they changed places with the rockets.
+  assert.deepEqual(Array.from('01234', after.itemAt), ['rockets', 'sparklers', 'finds', 'lens', 'snowball'])
   assert.ok(after.stored.has('rockets') && after.rockets === 4)
   data = JSON.stringify({ ...after.state(), slots: { ...after.state().slots, rockets: '3' } })
   assert.deepEqual(Array.from('1234', pocket(undefined, storage).itemAt), first)
@@ -4270,7 +4271,7 @@ test('Gagarina fork retains street levels and a continuous shortcut below the gr
   assert.ok(!roadIndex([[gablePath, 1.14]]).blocked(...laneLamps[0].slice(0, 2), null, .5))
   assert.ok(hillPaths.some(([path]) => path === bankPath))
   assert.ok(hillPaths.some(([path]) => path === gablePath))
-  for (const path of [bankPath, gablePath, [[1069.447, -76.775], [1066.3, -69.3], [1064.1, -43.7]]]) {
+  for (const path of [bankPath, gablePath, [[1069.447, -76.775], ...climb]]) {
     for (let i = 1; i < path.length; i++) {
       const [a, b] = path[i - 1], [u, v] = path[i]
       const steps = Math.ceil(Math.hypot(u - a, v - b) / .2)
@@ -4283,7 +4284,7 @@ test('Gagarina fork retains street levels and a continuous shortcut below the gr
   }
   const plants = { meadow: [], shrubs: [] }
   forkGarden({ plants, petals: { face() {} }, H: floor, roadLookup: roads })
-  const clear = roadIndex([...town.roads, [bankPath, 1.14], [gablePath, 1.14], [forkRim, .64]])
+  const clear = roadIndex([...town.roads, [bankPath, 1.14], [gablePath, 1.14], [forkRim, .64], [climb, 1.35]])
   assert.ok(plants.shrubs.length > 0)
   for (let i = 0; i < plants.shrubs.length; i += 8) {
     const [x, y, z, h] = plants.shrubs.slice(i, i + 4)
@@ -6430,12 +6431,19 @@ import {
 import { bankClumps } from '../src/marshAlders.js'
 
 test('winter snow covers the near rushes and breaks up the reed bed towards the lake', () => {
-  const sample = (z) => Array.from({length: 100}, (_, i) => winterReedHeight(268 + i / 10, z))
+  const sample = (z, x = 268) => Array.from({length: 100}, (_, i) => winterReedHeight(x + i / 10, z))
   for (const z of [-102, -105, -106]) assert.ok(sample(z).every(h => h < 0.09))
   const middle = sample(-114)
   assert.ok(middle.filter(h => h < 0.1).length > 40)
   assert.ok(middle.filter(h => h > 0.25).length > 10)
-  assert.ok(sample(-134).every(h => h > 0.35 && h <= 0.76))
+  // From the bridge the band bends west. Keeping the same x here as
+  // at the landing used to require a wall of straw across the open ice.
+  for (const [z, x] of [[-134, 256], [-150, 249]]) {
+    const standing = sample(z, x)
+    assert.ok(standing.filter(h => h > .35).length > 55)
+    assert.ok(standing.every(h => h >= 0 && h <= .77))
+    assert.ok(sample(z).filter(h => h < .1).length > 90)
+  }
 })
 
 test('the reed bed opens toward the lake between the railways and leaves the crossing clear', () => {
@@ -8589,6 +8597,51 @@ test('the wayside cross is on the right of the garden turn uphill from the churc
   const shore = lakeApproach(town)
   const floor = (a, b) => localFloor(a, b, shore.height(a, b, H(a, b)))
   checkStationLane(lane.slice(0, 2), walker(town, {}, true, floor, H), 1.5)
+})
+
+import { roadLampSites } from '../src/lampPosts.js'
+import {
+  railStop, railSigns, railZebra, stopSign, returnSign, litterBin, plotScreens,
+  porch as bendPorch, platformHeight, zebraHeight, bendLift, onBendPaving,
+} from '../src/railBendPlan.js'
+
+test('Novostroyek station stops have a clear route and a level crossing between dropped kerbs', () => {
+  const [x, z] = railStop.point(0, .85)
+  const s = { mode: 'walk', x, z, season: 1, yaw: -railStop.a, pitch: .15 }
+  const floor = (x, z) => localFloor(x, z, H(x, z))
+  const player = walker(town, s, true, floor, H)
+  checkStationLane([
+    [695.8, 764.4], [704.8, 759.5], [709.4, 756.8], [716.8, 753.8], [721.1, 752.2],
+    [725.4, 751.2], [731, 750.45], [735.4, 749.6], [740, 749.2], [744, 749.1],
+    [757.4, 749.2], [757.3, 758.7], [770.7, 760.5], [782, 764.45], [792, 765], [800, 764.35],
+  ], player, .52)
+  for (const u of [-1.57, 0, 1.57]) {
+    for (let v = -5.32; v <= 5.32; v += .08) {
+      const [a, b] = railZebra.point(u, v)
+      assert.ok(Math.abs(floor(a, b) - H(a, b) - zebraHeight) < .001, 'kerb at ' + [a, b])
+      assert.deepEqual(player.start(a, b, 0), { x: a, z: b })
+    }
+  }
+  for (const p of [railStop, stopSign, returnSign, litterBin]) assert.equal(bendLift(p.x, p.z), platformHeight)
+  for (const p of [stopSign, returnSign, litterBin, ...railSigns, ...plotScreens, bendPorch])
+    assert.ok(player.start(p.x, p.z, 0).error, 'missing obstacle at ' + [p.x, p.z])
+  assert.equal(bendLift(739.9, 749), 0)
+  assert.equal(bendLift(787, 762.45), 0)
+  assert.ok(onBendPaving(787, 762.45, 0))
+  assert.ok(player.toggleSeat())
+  const [a, b] = railStop.point(0, 10.9)
+  assert.ok((s.x - a) * Math.sin(s.yaw) + (s.z - b) * Math.cos(s.yaw) > 10)
+  assert.ok(player.toggleSeat())
+})
+
+test('lamps leave both station bus platforms and their bays clear', () => {
+  let count = 0, near = 0
+  for (const [x, z] of roadLampSites(town.roads)) {
+    assert.ok(++count < 1000, 'lamp placement must advance along the road')
+    if (x > 695 && x < 820 && z > 745 && z < 776) near++
+    assert.ok(!onBendPaving(x, z, .09), 'lamp in the stop at ' + [x, z])
+  }
+  assert.ok(near >= 3)
 })
 
 test('the forest-side shelter opens to the pavement and its bench faces the road', () => {

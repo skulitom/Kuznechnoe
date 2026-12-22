@@ -195,9 +195,15 @@ export function* roadLampSites(roads) {
           let step = 0
           if (x > 514 && x < 520 && z > 550 && z < 559) step = 6
           const foot = [x - Math.sin(ang) * off + Math.cos(ang) * step, z + Math.cos(ang) * off + Math.sin(ang) * step, ang]
-          // The fire engines need a clear apron, so light it from across the road.
-          yield onFireStation(...foot.slice(0, 2), 1.6)
-            ? [x + Math.sin(ang) * off, z - Math.cos(ang) * off, ang + Math.PI] : foot
+          // Keep the two stop platforms and the path to the station clear.
+          if (w === 7.5 && x > 695 && x < 825 && z > 737 && z < 776) {
+            const setback = x > 774 && x < 809 ? 10.17 : 6.68
+            yield [x + Math.sin(ang) * setback, z - Math.cos(ang) * setback, ang + Math.PI]
+          } else {
+            // The fire engines need a clear apron, so light it from across the road.
+            yield onFireStation(...foot.slice(0, 2), 1.6)
+              ? [x + Math.sin(ang) * off, z - Math.cos(ang) * off, ang + Math.PI] : foot
+          }
         }
         carry += 39
       }

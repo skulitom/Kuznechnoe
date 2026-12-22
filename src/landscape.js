@@ -1,4 +1,5 @@
 import { inRailClearing, onRailApron } from './zelyonaya.js'
+import { bendClearing, onBendPaving } from './railBendPlan.js'
 import { onPioneerPaving, hallMeadow } from './pioneerGreen.js'
 import { inCourt } from './fountainPlan.js'
 import { byYard } from './novYards.js'
@@ -1062,7 +1063,7 @@ export function forest(
     let broad = trees[i + 2] > 255
     if (small && rand() < (software ? 0.88 : 0.27)) continue
     if (
-      inRailClearing(x, z) ||
+      inRailClearing(x, z) || bendClearing(x, z) ||
       hallMeadow(x, z) ||
       onPioneerPaving(x, z, 2.3) ||
       inCourt(x, z, 2.49) ||
@@ -1164,7 +1165,7 @@ export function forest(
   for (const [x, z, h, k, lift = 0, crowns] of plants.trees) {
     const rooted = !crowns && k < 4 && lift <= 0.5
     if (
-      onCentreBay(x, z, 2) ||
+      onCentreBay(x, z, 2) || onBendPaving(x, z, 1) ||
       (rooted && pathDistance(x, z) < 1.85 + Math.min(1.7, h * 0.24)) ||
       (rooted && (roads.blocked(x, z, null, 0.14) || inChannel(x, z, 0.05))) ||
       // Low firs and foliage on existing branches fit beneath the lake view.
@@ -1208,7 +1209,7 @@ export function forest(
     // Shrub cards pivot to face the camera. Check their spread at the
     // road edge as well as the stem, leaving high branch sprays alone.
     if (onRailApron(x, z, h * 0.4)) continue
-    if (onCentreBay(x, z, h * 0.7)) continue
+    if (onCentreBay(x, z, h * 0.7) || onBendPaving(x, z, h * .7)) continue
     if (k < 8 && d >= 0 && (onHospital(x, z, 0.1 + h * 0.3) || onFireStation(x, z, 0.1 + h * 0.3) || stationGrounds(x, z))) continue
     if (k < 8 && d >= 0 && (onRestHouse(x, z, h * 0.1) || onLawn(x, z) || onCorner(x, z, h * 0.15) || onPineRoad(x, z, h * 0.15))) continue
     if (k < 8 && d >= 0 && roads.blocked(x, z, null, 0.3 + 0.74 * h)) continue
@@ -1260,7 +1261,7 @@ export function forest(
     treeEye: { value: new T.Vector3() },
     detailRadius: { value: small ? 19 : 31 },
   }
-  const clear = (x, z) => !roads.blocked(x, z, null, 0.54) && !exposed(x, z) && trackMargin(x, z) > .38
+  const clear = (x, z) => !roads.blocked(x, z, null, 0.54) && !onBendPaving(x, z, .58) && !exposed(x, z) && trackMargin(x, z) > .38
   const mushrooms = boletes(scene, shade, geom.attributes.base, forestCount, season, treeGround, clear)
   const leavesInAir = driftingLeaves(scene, shade, geom.attributes, uniforms)
   shade.index(geom.attributes.base, geom.attributes.species, stamp => {
@@ -1293,7 +1294,7 @@ export function forest(
         }
         detail=treeDetail(base.xyz,treeLimit);
         if(detail>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
-        highCrown=float(base.x>1057.&&base.x<1117.&&base.z> -56.&&base.z< -6.&&species.x>7.5&&base.y>28.);
+        highCrown=float(base.x>1057.&&base.x<1117.&&base.z> -50.&&base.z< -6.&&species.x>7.5&&base.y>28.);
         bool bough=species.x>11.5;
         leaf=bough?0.:step(3.5,species.x);
         if(bough)highCrown=-1.;
@@ -1477,7 +1478,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
           if (onRailApron(a, b, 0.14) || onYardDrive(a, b) || gardenMargin(a, b) || onPowerApron(a, b, 0.24)) continue
           if (a > 592 && a < 645 && b > -110 + (a - 596) * 0.45 && roads.blocked(a, b, null, 2.4)) continue
           if (
-            onPioneerPaving(a, b, 0.22) || onShopBay(a, b, 0.32) || onCentreBay(a, b, 0.55) ||
+            onPioneerPaving(a, b, 0.22) || onShopBay(a, b, 0.32) || onCentreBay(a, b, 0.55) || onBendPaving(a, b, .38) ||
             onHospital(a, b, 0.2) || onRestHouse(a, b, 0.15) || onCorner(a, b, 0.15) || onPineRoad(a, b, 0.1) || onFireStation(a, b, 0.2) || stationGrounds(a, b) ||
             onStadium(a, b, 1.3) ||
             inCourt(a, b, 0.16) ||
@@ -1497,7 +1498,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
             const Z = z + (dz * i + dx * inset) / l
             if (!roads.blocked(X, Z, line, .74) && !onStadium(X, Z, 1) && !onPowerApron(X, Z, .24)
                 && !onForecourt(X, Z) && !beachClearing(X, Z, .2) && !onPioneerPaving(X, Z, .28)
-                && !onShopBay(X, Z, .16) && !onCentreBay(X, Z, .18) && !inGrocer(X, Z))
+                && !onShopBay(X, Z, .16) && !onCentreBay(X, Z, .18) && !onBendPaving(X, Z, .18) && !inGrocer(X, Z))
               positions.push(X, H(X, Z) - .019, Z, .11 + .36 * h)
           }
         }

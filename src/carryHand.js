@@ -7,6 +7,9 @@ import { jacketColor } from './partyPlayers.js'
 import { rattleBeat } from './sprayPlan.js'
 import { crackerKinds, strikeTime, throwTime } from './crackerPlan.js'
 import { crackerModel, prop } from './crackerModel.js'
+import { berryGeometry, berrySize, burModel, clockModel, looseMaterial } from './forageModel.js'
+import { eatTime, throwTime as tossTime } from './forage.js'
+import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
 
 const wool = new T.MeshLambertMaterial({ color: 0x334b64 })
 const trim = new T.MeshLambertMaterial({ color: 0xffbf54 })
@@ -187,6 +190,36 @@ export function binocularHand() {
   return carryHand(false, optics.clone())
 }
 
+// Berries or burs lying in the palm. A full hand shows a small heap.
+const heap = {
+  berries: [[0, -.034, .012], [.03, -.035, -.012], [-.028, -.035, -.008], [.006, -.036, -.038], [.03, -.033, .03], [-.022, -.034, .036],
+    [.012, -.01, -.008], [-.014, -.011, .016], [.02, -.01, .018]],
+  burs: [[.018, -.026, .016], [-.026, -.026, .012], [.002, -.026, -.03], [-.002, .012, .002], [.042, -.012, -.022]],
+}
+export function findsHand(kind) {
+  if (kind === 'clocks') {
+    const clock = clockModel(), hand = carryHand('pinch', clock)
+    hand.userData.show = clock.userData.show
+    return hand
+  }
+  const pile = new T.Group()
+  const models = heap[kind].map(([x, y, z], i) => {
+    const model = kind === 'burs' ? burModel(false) : new T.Mesh(berryGeometry(), looseMaterial())
+    if (kind === 'berries') model.scale.setScalar(berrySize)
+    model.position.set(x, y, z)
+    model.rotation.set(1.1 + i * 1.7, i * 2.4, .7 * i)
+    pile.add(model)
+    return model
+  })
+  const dried = burModel(true).geometry, fresh = models[0].geometry
+  const hand = carryHand(false, pile)
+  hand.userData.show = (count, dry) => models.forEach((model, i) => {
+    model.visible = i < count
+    if (kind === 'burs') model.geometry = dry ? dried : fresh
+  })
+  return hand
+}
+
 export function carryView(camera, ball) {
   const tip = new T.Vector3()
   const sleeve = new T.MeshLambertMaterial()
@@ -207,6 +240,24 @@ export function carryView(camera, ball) {
   }
   const arm = forearm(group)
   arm.rotation.set(-.82, 0, .48)
+  // Burs that friends have thrown show on the sleeve.
+  const caught = []
+  function sleeves(worn = []) {
+    const places = [[.35, -.13], [-.35, -.235], [.95, -.27], [-.05, -.34]]
+    while (caught.length < Math.min(worn.length, places.length)) {
+      const [a, y] = places[caught.length], model = burModel(false), r = .062 - .09 * (y + .1)
+      model.position.set(Math.sin(a) * r, y, Math.cos(a) * r)
+      model.rotation.set(1.3, 0, -a)
+      model.userData.kinds = [model.geometry, burModel(true).geometry]
+      arm.add(model)
+      caught.push(model)
+    }
+    caught.forEach((model, i) => {
+      const bur = worn[worn.length - 1 - i]
+      model.visible = !!bur
+      if (bur) model.geometry = model.userData.kinds[bur.dry ? 1 : 0]
+    })
+  }
 
   // The other hand brings the box to strike on, or a lighter for the fuse.
   const other = new T.Group(), helpers = {}, bangers = {}
@@ -232,13 +283,13 @@ export function carryView(camera, ball) {
     return helpers[kind]
   }
   let fist, palm, wand, spark, binoculars
-  const tins = new Map()
+  const tins = new Map(), gathered = {}
   return (s, play, visible, slot, reduced) => {
-    const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker
+    const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds
     camera.userData.nozzle = null
-    const follow = !reduced && !cracker && play?.release < .23
+    const follow = !reduced && !cracker && !finds && play?.release < .23
     other.visible = false
-    group.visible = visible && (rocket || sparkler || can || !!cracker || !!s.lens || !!s.snowball || follow)
+    group.visible = visible && (rocket || sparkler || can || !!cracker || !!finds || !!s.lens || !!s.snowball || follow)
     if (!group.visible) return
     if (rocket && !fist) {
       fist = carryHand(true)
@@ -259,7 +310,10 @@ export function carryView(camera, ball) {
     }
     if (cracker && !bangers[cracker]) group.add(bangers[cracker] = crackerHand(cracker))
     for (const id in bangers) bangers[id].visible = id === cracker
-    if (!rocket && !sparkler && !can && !cracker && !s.lens && !palm) {
+    if (finds && !gathered[finds]) group.add(gathered[finds] = findsHand(finds))
+    for (const id in gathered) gathered[id].visible = id === finds
+    sleeves(s.worn)
+    if (!rocket && !sparkler && !can && !cracker && !finds && !s.lens && !palm) {
       palm = carryHand(false, ball)
       group.add(palm)
     }
@@ -267,12 +321,12 @@ export function carryView(camera, ball) {
     if (wand) wand.visible = sparkler
     if (binoculars) binoculars.visible = !!s.lens
     for (const [id, tin] of tins) tin.visible = s.can === id
-    if (palm) palm.visible = !rocket && !sparkler && !can && !cracker && !s.lens
+    if (palm) palm.visible = !rocket && !sparkler && !can && !cracker && !finds && !s.lens
     ball.visible = !!s.snowball
     sleeve.color.setHex(jacketColor(slot))
     if (rocket || sparkler) arm.position.set(.039, -.023, .05)
     else if (can) arm.position.set(.068, -.052, .058)
-    else if (cracker) arm.position.set(...(cracker === 'owls' ? [.039, -.023, .05] : [.072, -.088, .026]))
+    else if (cracker || finds === 'clocks') arm.position.set(...(cracker === 'owls' ? [.039, -.023, .05] : [.072, -.088, .026]))
     else arm.position.set(.033, -.081, .052)
 
     // Bring the new item up from below the frame, briefly towards the
@@ -342,6 +396,32 @@ export function carryView(camera, ball) {
         whole.userData.flame.visible = since > .07 && since < .42
         whole.userData.flame.scale.y = .044 + .006 * Math.sin(since * 70)
       }
+    } else if (finds === 'clocks') {
+      const ease = T.MathUtils.smoothstep, age = s.blowing ?? blowTime, blowing = reduced ? blowTime : age
+      // Up to the lips, a long breath that shakes it, and down again.
+      const raise = ease(blowing, 0, breathAt) * (1 - ease(blowing, breathAt + breathFor + .1, blowTime - .08))
+      const shake = blowing > breathAt && blowing < breathAt + breathFor + .08 ? Math.sin(blowing * 95) * .5 + Math.sin(blowing * 61) * .5 : 0
+      const mix = (a, b) => a + (b - a) * raise, size = Math.min(2.9, camera.aspect * 3.2)
+      gathered.clocks.userData.show(fluffLeft(s.fluff ?? 0, age), s.clocks)
+      // The bare stalk drops out of sight and the next clock comes up.
+      if (!s.fluff && blowing < blowTime) lift *= 1 - ease(blowing, blowTime - .3, blowTime)
+      group.scale.setScalar(h * size)
+      group.position.set(h * mix(camera.aspect * (.5 - .04 * narrow), .1), h * mix(-.74 + .17 * narrow, -.66), -.43 + .03 * raise)
+      group.rotation.set(-.1 - .12 * raise + .012 * shake, 0, mix(.13, .05) + .01 * shake)
+      arm.rotation.set(-.8, 0, .46)
+    } else if (finds) {
+      const ease = T.MathUtils.smoothstep
+      const eating = reduced ? 1 : (s.eating ?? eatTime) / eatTime, thrown = reduced ? 1 : s.burThrow ?? tossTime
+      // Up to the mouth, a bite, and back down.
+      const bite = ease(eating, 0, .36) * (1 - ease(eating, .56, 1))
+      const swing = thrown < .3 ? Math.sin(Math.PI * thrown / .3) : 0
+      const chew = eating > .5 && eating < 1 ? .012 * Math.sin(eating * 38) : 0
+      gathered[finds].userData.show(finds === 'burs' ? s.burs : s.berries, s.burDry)
+      arm.rotation.set(-.82 - .2 * bite, 0, .48 - .3 * bite)
+      const x = camera.aspect * (.56 - .06 * narrow), y = -.53 + .16 * narrow
+      group.scale.setScalar(h * Math.min(2.65, camera.aspect * 3.4))
+      group.position.set(h * (x * (1 - bite) + .02 * bite - .34 * swing), h * (y - .22 * bite + .34 * swing + chew), -.43 + .06 * bite - .17 * swing)
+      group.rotation.set(.16 + .5 * bite - .4 * swing, 0, .06 + .2 * bite - .2 * swing)
     } else {
       arm.rotation.set(-.82, 0, .48)
       const rest = rocket ? .79 + .22 * narrow : .91 + .16 * narrow

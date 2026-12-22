@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { openHand } from './wave.js'
-import { binocularHand, carryHand, crackerHand, sprayHand } from './carryHand.js'
+import { binocularHand, carryHand, crackerHand, findsHand, sprayHand } from './carryHand.js'
+import { burModel, seedModel } from './forageModel.js'
+import { fluffLeft } from './dandelion.js'
 import { crackerKinds } from './crackerPlan.js'
 import { sparklerModel } from './sparklerView.js'
 import { jacketColor } from './partyPlayers.js'
@@ -101,7 +103,7 @@ export function trailWalker(reduced = false) {
   hand.position.y = -0.273
   hand.visible = false
   let snowball, rocket, wand, spark, binoculars, burnt = 0
-  const bangers = {}
+  const bangers = {}, gathered = {}
   const tins = new Map()
   for (const side of [-1, 1]) {
     ball(head, skin, side * 0.118, 0.094, -0.011, 0.023, 0.037, 0.025)
@@ -135,6 +137,75 @@ export function trailWalker(reduced = false) {
     for (let i = 0; i < 3; i++) box(foot, 0xb79c79, 0, 0.028, -0.096 - i * 0.026, 0.096, 0.012, 0.013)
     limbs.push({ side, arm, fore, fist, leg, shin, foot })
   }
+  // Clothes that burs cling to, in the order they are named to friends. Each
+  // is an upright rounded post in the frame of the joint that moves it.
+  const [left, right] = limbs
+  const cloth = [
+    { node: chest, box: [.202, .02, .62, -.156, .3] }, { node: hips, low: -.06, high: .08, r: .19 },
+    { node: head, low: .1, high: .22, r: .142 },
+    ...[left, right].flatMap(l => [{ node: l.arm, low: -.27, high: .02, r: .09 }, { node: l.fore, low: -.25, high: -.02, r: .078 }]),
+    ...[left, right].flatMap(l => [{ node: l.leg, low: -.4, high: -.02, r: .102 }, { node: l.shin, low: -.34, high: -.04, r: .088 }]),
+  ]
+  const at = new T.Vector3(), out = new T.Vector3(), upward = new T.Vector3(0, 1, 0), clinging = []
+  // The nearest point of the clothes, if a bur has reached them.
+  function touch(p, margin = .035) {
+    if (!root.visible) return
+    root.updateWorldMatrix(true, true)
+    let best, least = margin
+    cloth.forEach(({ node, box, low, high, r }, part) => {
+      node.worldToLocal(at.set(p.x, p.y, p.z))
+      let gap
+      if (box) {
+        const [w, bottom, top, front, back] = box, { x, y, z } = at
+        at.set(T.MathUtils.clamp(x, -w, w), T.MathUtils.clamp(y, bottom, top), T.MathUtils.clamp(z, front, back))
+        gap = Math.hypot(x - at.x, y - at.y, z - at.z)
+        if (!gap) {
+          // Already inside: come out through the closest side.
+          const sides = [w - Math.abs(x), z - front, back - z], i = sides.indexOf(Math.min(...sides))
+          gap = -sides[i]
+          if (i) at.z = i === 1 ? front : back
+          else at.x = Math.sign(x) * w
+        }
+      } else {
+        const y = T.MathUtils.clamp(at.y, low, high), d = Math.hypot(at.x, at.y - y, at.z)
+        gap = d - r
+        at.set(at.x / d * r, y + (at.y - y) / d * r, at.z / d * r)
+      }
+      if (gap >= least) return
+      least = gap
+      best = { part, x: at.x, y: at.y, z: at.z }
+    })
+    return best
+  }
+  function wear(burs = []) {
+    for (const model of clinging.splice(0)) model.removeFromParent()
+    for (const { part, x, y, z, dry } of burs) {
+      const model = burModel(dry)
+      model.position.set(x, y, z)
+      // They hang on by their side, with the purple tuft outward and up. A
+      // little larger than life, so that a friend can spot them.
+      out.set(x, 0, part ? z : Math.abs(x) > .19 ? 0 : z)
+      if (out.lengthSq()) out.normalize()
+      out.y = .75 + .35 * Math.sin(97 * x + 61 * y)
+      out.x += .3 * Math.sin(83 * y + 47 * z)
+      model.quaternion.setFromUnitVectors(upward, out.normalize())
+      model.scale.multiplyScalar(1.4)
+      cloth[part].node.add(model)
+      clinging.push(model)
+    }
+  }
+  // Dandelion seeds that floated into them. They blow away again by themselves.
+  const downy = []
+  function fluff({ part, x, y, z }) {
+    if (downy.length >= 18) downy.shift().model.removeFromParent()
+    const model = seedModel()
+    model.position.set(x, y, z)
+    out.set(x * 3, 1, z * 3).normalize()
+    model.quaternion.setFromUnitVectors(upward, out)
+    cloth[part].node.add(model)
+    downy.push({ model, left: 7 + 6 * Math.random() })
+  }
+  let puffed = 0
   let yaw = 0,
     phase = 0,
     pace = 0,
@@ -149,6 +220,11 @@ export function trailWalker(reduced = false) {
       return
     }
     shell.color.setHex(jacketColor(slot))
+    for (let i = downy.length - 1; i >= 0; i--) {
+      if ((downy[i].left -= dt) > 0) continue
+      downy[i].model.removeFromParent()
+      downy.splice(i, 1)
+    }
     const seated = p.seatYaw != null
     shadow.visible = !seated && !p.onShoulders && !p.jumping && !p.climbing && p.depth < 0.03
     const pos = root.position
@@ -202,7 +278,7 @@ export function trailWalker(reduced = false) {
       chest.rotation.x = -1.18
       head.rotation.x = 1.03 - p.pitch * 0.26
     }
-    const carrying = !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker) && !wave && !p.climbing && !p.swimming
+    const carrying = !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds) && !wave && !p.climbing && !p.swimming
     for (const { side, arm, fore, fist, leg, shin, foot } of limbs) {
       const swing = side * walk
       leg.rotation.z = p.onShoulders ? side * 0.16 : 0
@@ -267,6 +343,16 @@ export function trailWalker(reduced = false) {
             hand.position.set(-.035, -.338, -.023)
             fore.add(hand)
           }
+          if (p.finds && !gathered[p.finds]) {
+            const palm = gathered[p.finds] = findsHand(p.finds)
+            if (p.finds === 'clocks') palm.position.set(-.035, -.338, -.023)
+            else palm.position.set(-.03, -.337, -.081)
+            palm.rotation.x = p.finds === 'clocks' ? -1.5 : -1.64
+            fore.add(palm)
+          }
+          puffed = p.blowing ? puffed + dt : 0
+          if (p.finds === 'clocks') gathered.clocks.userData.show(fluffLeft(p.fluff ?? 2, p.blowing ? puffed : undefined))
+          else if (p.finds) gathered[p.finds].userData.show(4, p.dry)
           if (p.snowball && !snowball) {
             const snow = ball(fore, 0xeef6ff, 0, 0, 0, .079, .079, .079)
             snowball = carryHand(false, snow)
@@ -279,6 +365,11 @@ export function trailWalker(reduced = false) {
           // Reaching brings the burning tip across onto the line of sight.
           arm.rotation.z = p.reaching ? -.2 : .17
           fore.rotation.x = (p.reaching ? .35 : p.rocket ? 1.16 : 1.3) - chest.rotation.x - .98 * reachDown
+          if (p.eating || p.blowing) {
+            arm.rotation.x += .5
+            arm.rotation.z = -.34
+            fore.rotation.x += .74
+          }
           // Keep the tin upright however the arm is bent.
           if (p.can) tins.get(p.can).rotation.x = -arm.rotation.x - fore.rotation.x - chest.rotation.x
           if (p.cracker) {
@@ -299,6 +390,7 @@ export function trailWalker(reduced = false) {
         if (snowball) snowball.visible = carrying && !!p.snowball
         for (const [id, tin] of tins) tin.visible = carrying && p.can === id
         for (const id in bangers) bangers[id].visible = carrying && p.cracker === id
+        for (const id in gathered) gathered[id].visible = carrying && p.finds === id
         const lift = wave?.lift ?? 0
         const swing = wave?.swing ?? 0
         arm.rotation.y = 0.55 * lift
@@ -317,5 +409,5 @@ export function trailWalker(reduced = false) {
       ? Math.hypot(camera.x - pos.x, camera.z - pos.z) > 0.75
       : Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > 0.55)
   }
-  return { root, update }
+  return { root, update, touch, wear, fluff }
 }

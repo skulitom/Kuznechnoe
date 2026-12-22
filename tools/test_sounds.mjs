@@ -132,10 +132,40 @@ test('dry ground sounds dry, with its weight in the middle and no splash on top'
     }, 0)
     return 10 * Math.log10(energy([360, 720]) / energy([2830, 5600, 11000]))
   }
-  for (const name of ['asphalt', 'concrete', 'tile', 'boards', 'carriage', 'wood', 'metal', 'earth', 'stone'])
+  for (const name of ['concrete', 'tile', 'boards', 'carriage', 'wood', 'metal', 'stone', 'sand'])
     for (let take = 0; take < takes; take++) assert.ok(dryness(stepSound(context, name, take)) > 3, name)
+  // Fine grit and crumbs of dry earth crackle, so these may be brighter. Both
+  // were chosen by ear.
+  for (const name of ['asphalt', 'earth'])
+    for (let take = 0; take < takes; take++) assert.ok(dryness(stepSound(context, name, take)) > -3, name)
   for (let take = 0; take < 3; take++) assert.ok(dryness(wetStep(context, take)) < -8)
   assert.ok(splashes('asphalt') && !splashes('boards'))
+})
+
+test('soft ground gives way gently, and hard floors knock once without ringing', () => {
+  const shape = (name, take) => {
+    const buffer = stepSound(context, name, take), wave = buffer.getChannelData(0), ms = buffer.sampleRate / 1000
+    const level = Array.from({ length: Math.floor(wave.length / ms / 2) }, (_, i) =>
+      Math.hypot(...wave.subarray(Math.round(i * 2 * ms), Math.round((i + 1) * 2 * ms))))
+    const top = Math.max(...level), from = i => Math.max(...level.slice(i / 2))
+    // How well the 60 ms after the peak match themselves a moment later.
+    const peak = Math.round(level.indexOf(top) * 2 * ms), after = wave.subarray(peak, peak + 60 * ms)
+    const all = after.reduce((sum, v) => sum + v * v, 0)
+    let ringing = 0
+    for (let lag = 20; lag < 320; lag++) {
+      let same = 0
+      for (let i = lag; i < after.length; i++) same += after[i] * after[i - lag]
+      ringing = Math.max(ringing, same / all)
+    }
+    return { rise: 2 * (level.findIndex(v => v > 0.7 * top) - level.findIndex(v => v > 0.1 * top)), second: 20 * Math.log10(from(80) / top), ringing }
+  }
+  const mean = (name, key) => Array.from({ length: takes }, (_, take) => shape(name, take)[key]).reduce((a, b) => a + b) / takes
+  for (const name of ['asphalt', 'grass', 'sand', 'leaves']) assert.ok(mean(name, 'rise') > 8, name + ' lands with a click')
+  for (const name of ['concrete', 'tile', 'boards', 'carriage', 'wood', 'metal'])
+    for (let take = 0; take < takes; take++) assert.ok(shape(name, take).second < -8, name + ' taps twice')
+  for (const name of ['asphalt', 'concrete', 'tile', 'boards', 'wood']) assert.ok(mean(name, 'ringing') < 0.4, name + ' rings like a drum')
+  for (const name of ['asphalt', 'concrete', 'grass', 'sand', 'boards']) assert.ok(stepLevel(name, 3.8) < 0.7 * stepLevel('gravel', 3.8), name + ' is too loud')
+  for (const name of surfaces) assert.ok(stepLevel(name, 3.8) < 0.07, name + ' is too loud')
 })
 
 test('doors, windows, water and small handling sounds are clean and distinct', () => {
