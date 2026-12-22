@@ -33,6 +33,7 @@ export function eastMap(data) {
 }
 
 export const ledge = [1584, 460]
+const brow = 37.2
 export const glade = [1601, 42]
 // Reconstructed connection to the mapped service road. The location of
 // the turnoff by the rock is approximate. Keep it separate in the atlas.
@@ -168,17 +169,18 @@ export function eastGrade(raw, data) {
       const ax = x - 1584,
         az = z - 460
       const radius = Math.hypot(ax * 0.8, az)
+      // The survey, trees included, reaches 36.5 m here, so the bare crest is only a little higher.
       const crest =
-        39.42 -
+        brow -
         0.023 * ax * ax -
         0.012 * az * az -
         0.048 * Math.max(0, -ax - 4) ** 2 +
         0.28 * Math.sin(0.36 * az + 0.2 * ax) +
-        1.39 * mound(x, z, 1592, 448, 8, 5)
+        0.5 * mound(x, z, 1592, 448, 8, 5)
       raw[i] = Math.round(Math.max(raw[i], 100 * (crest - 2.4 * smooth((radius - 10) / 8))))
       // Preserve the drop in front and a smoother walk up from the ruts.
       if (ax > 0 && ax < 16) {
-        const rise = 39.42 - 3.57 * (0.72 * smooth(ax / 16) + (0.28 * ax) / 16)
+        const rise = brow - 1.35 * (0.72 * smooth(ax / 16) + (0.28 * ax) / 16)
         raw[i] = Math.round(raw[i] + smooth(1 - Math.abs(az) / 7) * (rise * 100 - raw[i]))
       }
     }
@@ -209,7 +211,7 @@ export function ridgeHeight(x, z, h, H) {
   const lateral = Math.abs(z - (460 - 34 * t))
   const blend = smooth((32 + 49 * t - lateral) / 23) * smooth((x - 1216) / 21)
   if (!blend) return h
-  const cap = 39.71 + 0.437 * t - H(x, z) + 1.12 * Math.sin(0.47 * x + z * 0.93)
+  const cap = 37.5 + 2.65 * t - H(x, z) + 1.12 * Math.sin(0.47 * x + z * 0.93)
   return h + (Math.min(h, Math.max(1.9, cap)) - h) * blend
 }
 
@@ -251,10 +253,10 @@ export function ridgeOpening(data, roads, x, z) {
 
 // Solitary trees large enough to block the player on the ledge.
 export const eastPines = [
-  [1576.4, 461.4, 4.75, 0.073],
-  [1575.1, 455.2, 5.5, 0.086],
+  [1578.4, 463.4, 4.75, 0.073],
+  [1578.1, 454.8, 5.5, 0.086],
   [1577.7, 451.6, 6.84, 0.092],
-  [1573.25, 462.6, 6.1, 0.109],
+  [1570.6, 463.6, 6.1, 0.109],
   [1579.3, 470.6, 8.7, 0.105],
   [1580, 472.9, 6.7, 0.1],
   [1583.4, 449.7, 6.03, 0.098],

@@ -218,7 +218,7 @@ export function cragMeshes(scene, plan, season, assets) {
     const ring = (p, u) => rows(p).forEach((d, j) => {
       const x = p.x + p.tx * u + p.nx * d, z = p.z + p.tz * u + p.nz * d
       group.vertices.push(x, plan.brow(p, d) - (j === 5 ? 0.16 : 0), z)
-      group.shade.push(p.cut, Math.max(0, -d - 0.6) / 4.2)
+      group.shade.push(p.cut, (Math.max(0, -d - 0.6) / 4.2) * (p.bald ? 0.2 : 1))
     })
     ring(prior ?? c, prior ? 0 : -c.half)
     ring(c, 0)

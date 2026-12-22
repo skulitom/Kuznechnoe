@@ -766,15 +766,15 @@ export const places = [
     walk: ledge,
     heading: 272,
     portraitHeading: 275,
-    tilt: 0.34907,
+    tilt: 0.22689,
     walkFov: 51,
     high: 3,
     photos: ['church-ridge', 'distant-dome'],
     render: true,
     aboutRu:
-      'На западе над лесом виден купол храма Георгия Победоносца. Позади, в 16 метрах от скалы, проходит лесная дорога. Точка съёмки определена приблизительно.',
+      'На западе над лесом виден купол храма Георгия Победоносца. Скала обрывается к низине гранитными уступами, на голых плитах растут вереск и сосны. Позади, в 16 метрах, проходит лесная дорога. Точка съёмки и рисунок уступов определены приблизительно.',
     about:
-      'Look west between the pines for the dome of St George’s. The woodland track runs 16 metres behind you. The viewpoint is approximate.',
+      'Look west between the pines for the dome of St George’s. The rock breaks off in granite steps towards the hollow, with heather and pines on the bare slabs. The woodland track runs 16 metres behind you. The viewpoint and the shape of the steps are approximate.',
   },
   {
     id: 'church-track',

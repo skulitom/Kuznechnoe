@@ -310,7 +310,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (hasMarket && shopBlocked(x, z, s)) return 'wall'
     if (powerFence && powerDoorBlocked(x, z, s)) return 'wall'
     if (marshCrossing(x, z) === 'rail') return 'wall'
-    if (x > 1572 && x < 1596 && z > 442 && z < 474)
+    if (x > 1570 && x < 1596 && z > 442 && z < 474)
       for (const [a, b, , r] of eastPines) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
     if (nearBog(x, z))
       for (const [a, b, , r] of bogTrunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'

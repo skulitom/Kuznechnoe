@@ -64,6 +64,8 @@ import { skipStill } from './stillScene.js'
 import { foodPhotos } from './foodModel.js'
 import { ledgeBlocks, schoolSite } from './schoolLedges.js'
 import { heath } from './heath.js'
+import { browSite, scarpFaces } from './churchScarp.js'
+import { outcrop } from './outcrop.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
 import { town, mix, dist } from './model.js'
 
@@ -220,12 +222,15 @@ export async function createWorld(canvas, townData, progress) {
   rocks.push(...pondRocks)
   const gardenPond = findPond(data.lakes)
   const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
-  const crags = cragPlan(data.crags, H, roads.blocked)
+  const crags = cragPlan([...(data.crags ?? []), ...scarpFaces(H)], H, roads.blocked)
   const cliffs = cragMeshes(scene, crags, season, assets)
+  const cliffTop = (x, z) => crags.level(x, z, H(x, z))
+  const churchBrow = outcrop(scene, browSite, cliffTop, season, assets)
+  const cragLevel = (x, z, ground) => churchBrow(x, z, crags.level(x, z, ground))
   const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks()])
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)
-  const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze)
+  const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze, (x, z) => cragLevel(x, z, H(x, z)))
   await landscape.ready()
   await progress.stage('forest')
   const surface = document.createElement('canvas')
@@ -249,7 +254,7 @@ export async function createWorld(canvas, townData, progress) {
   }
   function floor(x, z) {
     const ground = streams.floor(x, z, works.level(x, z))
-    const rock = rockFloor(x, z, crags.level(x, z, ridges(x, z, ground)))
+    const rock = rockFloor(x, z, cragLevel(x, z, ridges(x, z, ground)))
     const track = railway.floor(x, z, crossingFloor(x, z, rock))
     return stationFloor(x, z, stairHeight(x, z, track))
   }
@@ -269,7 +274,7 @@ export async function createWorld(canvas, townData, progress) {
     plants,
     overcast,
     exposed,
-    (x, z) => crags.level(x, z, ridges(x, z, streams.treeGround(x, z))),
+    (x, z) => cragLevel(x, z, ridges(x, z, streams.treeGround(x, z))),
     streams.inside,
     shade,
     breeze,
@@ -284,7 +289,7 @@ export async function createWorld(canvas, townData, progress) {
   cleared.trim(plants.meadow)
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, cleared)
-  plants.heath = heath([hillRock, schoolSite], ridges, H)
+  plants.heath = [...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop)]
   const patches = plantPatches(plants, roads, cleared, streams.inside)
   const wild = wildPlants(scene, patches, season, overcast, breeze, small)
   const forage = wildSpots((x, z) => !roads.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && Math.abs(floor(x, z) - H(x, z)) < .4)
