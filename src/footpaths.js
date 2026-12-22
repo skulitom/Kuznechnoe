@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { courtWinter } from './courtWinter.js'
+import { litterMap } from './forestFloor.js'
 
 // Use the terrain's 4 m squares. Each square is drawn once, regardless of
 // how many treads meet in it. Distance to a capped line also covers forks
@@ -9,8 +10,11 @@ const cell = 4
 const key = (x, z) => x * 65536 + z
 const clamp = t => Math.min(1, Math.max(0, t))
 
-export function footpaths() {
+// `wooded` tells where a path runs under trees.
+export function footpaths(wooded) {
   const tiles = new Map()
+  // The share of a link that lies in a wood, so that the edge of a wood is not a hard line.
+  const woods = (x, z, dx, dz) => [0, .25, .5, .75, 1].filter(t => wooded?.(x + t * dx, z + t * dz)).length / 5
   function add(points, width, gravel = false) {
     const r = width * .5
     // Allow for scattered grit and tufts leaning in from the verge.
@@ -20,7 +24,7 @@ export function footpaths() {
       const dx = points[i].x - x, dz = points[i].z - z
       const length2 = dx * dx + dz * dz
       if (length2 < .0001) continue
-      const part = { x, z, dx, dz, inv: 1 / length2, r, gravel }
+      const part = { x, z, dx, dz, inv: 1 / length2, r, gravel, wood: woods(x, z, dx, dz) }
       // Clip the centreline to each expanded row before finding its columns.
       // This keeps long diagonal trails linear in length.
       const low = Math.floor((Math.min(z, z + dz) - reach) / cell)
@@ -82,7 +86,7 @@ export function footpaths() {
       }
       ground.index.push(i, i + 1, i + 2, i + 2, i + 1, i + 3)
       for (const s of parts)
-        data.set([s.x, s.z, s.dx, s.dz, s.inv, s.r, +s.gravel, 0], next++ * 8)
+        data.set([s.x, s.z, s.dx, s.dz, s.inv, s.r, +s.gravel, s.wood], next++ * 8)
     }
     const field = new T.DataTexture(data, columns * 2, rows, T.RGBAFormat, T.FloatType)
     field.needsUpdate = true
@@ -96,8 +100,9 @@ export function footpaths() {
       courtWinter(s, season, assets)
       s.uniforms.links = { value: field }
       s.uniforms.aggregate = { value: assets.rocky_gravel }
+      s.uniforms.litter = { value: wooded ? litterMap() : null }
       s.uniforms.season = season
-      s.fragmentShader = 'uniform sampler2D links, aggregate; uniform vec3 season;\n' +
+      s.fragmentShader = 'uniform sampler2D links, aggregate, litter; uniform vec3 season;\n' +
         s.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', soil)
     }
   }
@@ -109,7 +114,7 @@ export function footpaths() {
 const soil = `
   vec2 p = vMapUv;
   vec2 drift = .047*sin(p.yx*1.13 + .45*p) + .038*sin(p*.63-p.yx*.45);
-  float edge = -10., overlap = -10., wear = 0.;
+  float edge = -10., overlap = -10., wear = 0., wood = 0.;
   vec2 mineral = vec2(0.);
   ivec3 tile = ivec3(vColor + .5);
   int cols = textureSize(links, 0).x / 2;
@@ -117,7 +122,7 @@ const soil = `
     int col = tile.x + i;
     ivec2 loc = ivec2(2*(col % cols), tile.y + col/cols);
     vec4 link = texelFetch(links, loc, 0);
-    vec3 size = texelFetch(links, loc + ivec2(1,0), 0).xyz;
+    vec4 size = texelFetch(links, loc + ivec2(1,0), 0);
     vec2 v = p + drift - link.xy;
     float d = length(v - link.zw * clamp(dot(v,link.zw) * size.x, 0., 1.));
     float rim = size.y - d;
@@ -125,6 +130,7 @@ const soil = `
     edge = max(edge, rim);
     float amount = smoothstep(-.29, .42, rim);
     mineral += vec2(size.z, 1.) * amount;
+    wood += size.w * amount;
     wear = max(wear, 1. - smoothstep(.035, size.y * .89, d));
   }
   // Ease the inside corner of a fork. Limit the fillet to two arms so
@@ -132,6 +138,7 @@ const soil = `
   edge += .115 * smoothstep(-.46, .0, overlap - edge);
   if (edge < -.42) discard;
   float gravel = mineral.x / max(.001,mineral.y);
+  wood /= max(.001,mineral.y);
   float grit = texture2D(aggregate, p * 1.12, -.72).g - .266;
   float stones = texture2D(aggregate, p.yx * .54, -.46).g - .266;
   float silt = texture2D(map, p.yx * .231).g - .35;
@@ -166,7 +173,19 @@ const soil = `
     soil = mix(soil, mix(verge, sand, tread), fade);
     cover *= mix(1., smoothstep(-.14,.34,rim+.24*stones),fade*(1.-season.z));
   }
-  float chip = smoothstep(.13,.32,speck + .58*grit) * (1. - .91*centre);
+  // Under trees the tread is dark humus with needles and old leaves, kicked aside in the
+  // middle. The same tile lies on the forest floor on both sides.
+  if (wood > .01 && season.z < .5) {
+    vec3 bits = texture2D(litter, p * .41).rgb;
+    float lies = 1. - .7*packed;
+    vec3 humus = mix(vec3(.077,.05,.031), vec3(.168,.112,.072), tint);
+    humus = mix(humus, vec3(.236,.17,.118), packed*.72);
+    humus *= 1. - .62*(1.-bits.r)*lies;
+    humus = mix(humus, vec3(.285,.155,.055), bits.g*.75*lies);
+    humus = mix(humus, mix(vec3(.21,.115,.04),vec3(.56,.255,.04),season.y), bits.b*lies*(.4+.5*season.y));
+    soil = mix(soil, humus, wood*(1.-.5*gravel));
+  }
+  float chip = smoothstep(.13,.32,speck + .58*grit) * (1. - .91*centre) * (1. - .8*wood);
   soil = mix(soil, vec3(.51,.466,.392), chip*.79);
   soil *= mix(grain,1.,.29*packed) * (.84 + .16*smoothstep(.04,.45,rim));
   soil *= clamp(1. + 1.09*dust + .7*earth,.8,1.21);

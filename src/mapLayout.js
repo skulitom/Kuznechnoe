@@ -1,4 +1,5 @@
 import { streetNames } from './language.js'
+import { oldWest, westward } from './hikePlan.js'
 
 // Coordinates are metres in the same east / south frame as the walker.
 export function mapScale(scale, width) {
@@ -32,7 +33,7 @@ export function roadIndex(roads, bounds) {
     let start = 0
     for (let i = 0; i <= count; i++) {
       const [x, z] = sample(length * (i + .5) / count)
-      if (i < count && x >= bounds.west && x <= bounds.east && z >= bounds.north && z <= bounds.south) continue
+      if (i < count && x >= bounds.west && x <= bounds.east && z >= bounds.north && z <= bounds.south && (x >= oldWest || westward(x, z))) continue
       const span = length * (i - start) / count
       if (span > 0) {
         if (!streets.has(name)) streets.set(name, { ru: name, name: streetNames[name] || name, lines: [], length: 0 })

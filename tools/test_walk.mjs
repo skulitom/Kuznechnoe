@@ -134,6 +134,7 @@ import { groceryShelves } from '../src/marketShelves.js'
 import { groceryPrint } from '../src/marketPrint.js'
 import { displays, range } from '../src/marketRange.js'
 import { bounds, eyeHeight, walker } from '../src/walk.js'
+import { oldWest, westward } from '../src/hikePlan.js'
 import { roofField } from '../src/roofWalk.js'
 import { places } from '../src/places.js'
 import { waterField } from '../src/swimming.js'
@@ -201,14 +202,14 @@ test('map search finds the same destination in either language and excludes remo
   assert.equal(find('Пятерочка')[0].id, 'pyaterochka')
   assert.deepEqual(find('xyzwoooo'), [])
   for (const { pose: [x, z], angle } of streets) {
-    assert.ok(x >= bounds.west && x <= bounds.east && z >= bounds.north && z <= bounds.south)
+    assert.ok(x >= bounds.west && x <= bounds.east && z >= bounds.north && z <= bounds.south && (x >= oldWest || westward(x, z)))
     assert.ok(Math.abs(angle) <= Math.PI / 2)
   }
   const cross = [[[-3000, 0], [-3000, 0], [3000, 0]], 6, false, 'Cross']
   const outside = [[[3000, 0], [4000, 0]], 6, false, 'Outside']
   const roads = mapRoads([cross, outside], bounds)
   assert.equal(roads.streets.length, 1)
-  assert.ok(Math.abs(roads.streets[0].pose[0] - (bounds.west + bounds.east) / 2) < 15)
+  assert.ok(Math.abs(roads.streets[0].pose[0] - (oldWest + bounds.east) / 2) < 15)
 })
 
 test('number labels fall on the footprint even when a courtyard occupies its centre', () => {
@@ -4041,8 +4042,9 @@ test('the upper highway climbs without following the wooded banks across the roa
 
 test('street cross-sections follow the carriageway without copying the heights of the verges', () => {
   const { length, edgeCount, abrupt, steep } = audit(town, H)
-  // Paved streets only. The forest road test measures the unpaved lanes under the hill.
-  assert.ok(length > 27900, length)
+  // Paved streets only. The forest road test measures the unpaved lanes under the hill, and the
+  // quarry roads are crushed stone.
+  assert.ok(length > 24300, length)
   assert.ok(edgeCount / length < 0.002, edgeCount)
   assert.ok(abrupt / length < 0.003, abrupt)
   assert.ok(steep / length < 0.034, steep)
