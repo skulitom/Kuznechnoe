@@ -1,5 +1,6 @@
 import { meadowDistance, outlineDistance, pathDistance, trailX } from './ridgeClearings.js'
 import { byTracks, workshops } from './railPlots.js'
+import { pastCrossingYard } from './crossingYard.js'
 import { gradeBank } from './gagarinaFork.js'
 import { pastStationGardens } from './stationGardens.js'
 import { pastPond, pondBanks } from './forestPondPlan.js'
@@ -28,7 +29,7 @@ export function eastMap(data) {
   corrected.lakes = pondBanks(corrected.lakes)
   if (!mapped) corrected.roads = [...data.roads, [ridgeTrack, 3.38, true, '', false, null]]
   corrected.roads = corrected.roads.map(pastFountain).map(pastPond).map(pastStationGardens).map(pastShops)
-    .map(pastFireStation).map(pastYard)
+    .map(pastFireStation).map(pastYard).map(pastCrossingYard)
   return corrected
 }
 

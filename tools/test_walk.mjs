@@ -8790,6 +8790,28 @@ test('the wayside cross is on the right of the garden turn uphill from the churc
 })
 
 import { roadLampSites } from '../src/lampPosts.js'
+import { crossingBuildings, vergeRail, spanFeet } from '../src/crossingYard.js'
+
+test('Priozerskoye loop keeps both gravel entrances and the trackside lane clear', () => {
+  const [line, width, dirt] = town.roads.find(([[[x, z]]]) => x === 509.2 && z === 764.7)
+  assert.equal(width, 4)
+  assert.ok(dirt)
+  const player = walker(town, {}, true, H)
+  checkStationLane(line, player, .72)
+  for (const [key, lot] of crossingBuildings) {
+    const [, ring] = town.buildings.find(([id]) => id === key)
+    for (const [x, z] of lot.ring)
+      assert.ok(ring.some(([a, b]) => Math.hypot(a - x, b - z) < .06), 'corner of ' + key)
+    assert.ok(player.start(lot.x, lot.z, 0).error)
+  }
+  for (const { x, z } of [vergeRail, ...spanFeet])
+    assert.ok(player.start(x, z, 0).error, 'missing obstacle at ' + [x, z])
+  const streets = roadIndex(town.roads)
+  const lamps = [...roadLampSites(town.roads)].filter(([x, z]) => x > 500 && x < 550 && z > 750 && z < 797)
+  assert.equal(lamps.length, 2)
+  for (const [x, z] of lamps) assert.ok(!streets.blocked(x, z, null, .55))
+})
+
 import {
   railStop, railSigns, railZebra, stopSign, returnSign, litterBin, plotScreens,
   porch as bendPorch, platformHeight, zebraHeight, bendLift, onBendPaving,
