@@ -18,6 +18,7 @@ import { entranceGate, tillFurniture } from './marketCheckout.js'
 import { brandedStock } from './marketProducts.js'
 import { groceryShelves } from './marketShelves.js'
 import { prepareClassics } from './classicPrint.js'
+import { loaf } from './loaves.js'
 
 const white = 0xf4f4ed,
   charcoal = 0x37383a,
@@ -486,28 +487,6 @@ function salesFloor(parent, surface, assets) {
     const box = (u, ...rest) => parts.box(2 * x - u, ...rest)
     const produce = (u, ...rest) => parts.produce(2 * x - u, ...rest)
     const loaves = ['nareznoy', 'borodinsky', 'kirpich', 'darnitsky', 'bublik']
-    // Tin loaves with a domed crust, long loaves with slashes, and rings.
-    function loaf(kind, u, y, z) {
-      const tone = new T.Color(1, 1, 1).multiplyScalar(0.88 + roll() * 0.22)
-      const shade = (color) => new T.Color(color).multiply(tone)
-      if (kind === 'nareznoy') {
-        const crust = shade(0xd98f3c)
-        produce(u, y + 0.085, z, 0.17, 0.062, 0.077, crust)
-        for (let i = -1; i <= 2; i++) box(u + i * 0.055, y + 0.141 - 0.005 * i * i, z, 0.017, 0.011, 0.07, 0xf6cd87)
-      } else if (kind === 'bublik') {
-        for (let i = 0; i < 8; i++) {
-          const a = (i * Math.PI) / 4
-          produce(u + 0.08, y + 0.088 + 0.052 * Math.cos(a), z + 0.052 * Math.sin(a), 0.025, 0.03, 0.03, shade(i % 2 ? 0xc87a2c : 0xd48a38))
-        }
-      } else {
-        const [side, top] = { borodinsky: [0x4a2a17, 0x33190c], darnitsky: [0x96602f, 0x7b461c], kirpich: [0xe0a350, 0xbd6f25] }[kind]
-        box(u, y + 0.055, z, 0.24, 0.11, 0.132, shade(side))
-        produce(u, y + 0.108, z, 0.126, 0.04, 0.071, shade(top))
-        if (kind === 'borodinsky')
-          for (let i = 0; i < 6; i++)
-            box(u + 0.09 - 0.035 * (i % 3), y + (i % 3 ? 0.147 : 0.138), z + (i > 2 ? 0.02 : -0.018), 0.008, 0.005, 0.007, 0xc9a56b)
-      }
-    }
     box(x, 1.19, d, 0.785, 2.18, l, 0x805535)
     for (let j = 0; j < 5; j++) {
       const y = 0.398 + j * 0.383
@@ -517,7 +496,7 @@ function salesFloor(parent, surface, assets) {
       for (let k = 0; k < 35; k++) {
         const z = d + l * ((k + 0.5) / 35 - 0.5)
         const kind = loaves[(Math.floor(k / 5) + j * 2) % 5]
-        loaf(kind, x + 0.3, y + 0.076, z)
+        loaf({ box, produce }, kind, x + 0.3, y + 0.076, z, 0.88 + roll() * 0.22)
         if (k % 5 === 2) shelves.classics.ticket(kind, x - 0.524, y + 0.06, z, 0.197, 0.067, -1, 0)
       }
       for (let i = 0; i <= 7; i++)

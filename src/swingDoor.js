@@ -12,7 +12,7 @@ export function swingDoor(entry, coords, facing, name, active = () => true, near
   function blocked(u, w, s) {
     const dx = u - entry.x,
       dz = w - entry.w
-    if (Math.abs(dx) > 1.6 || Math.abs(dz) > entry.width + 0.31) return false
+    if (Math.abs(dx) > entry.width * 1.5 + 0.31 || Math.abs(dz) > entry.width + 0.31) return false
     const angle = rotation(s),
       c = Math.cos(angle),
       sn = Math.sin(angle)

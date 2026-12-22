@@ -5,6 +5,7 @@ import { inShop } from './marketPlan.js'
 import { inSunShop, sill } from './sunPlan.js'
 import { inStairs, stairBay } from './stairPlan.js'
 import { inTicketOffice } from './ticketPlan.js'
+import { inGrocer, onGrocerRoof } from './grocerPlan.js'
 import { streetLighting, terrainLight } from './streetLighting.js'
 
 // Dawn is in the east (+x), evening in the west. Light colours are sRGB,
@@ -74,7 +75,7 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   const above = y - height(x, z)
   const indoors = (above < 5.6 && inShop(x, z, true)) || (y < sill + 5.6 && inSunShop(x, z)) ||
     (y < stairBay.sill + 15.5 && inStairs(x, z)) ||
-    (y < datum + 4.5 && (inTicketOffice(x, z) || !!aboard(x, z)))
+    (y < datum + 4.5 && (inTicketOffice(x, z) || !!aboard(x, z))) || (!onGrocerRoof(y) && inGrocer(x, z))
   uniforms.stormTime.value = storm ? time : -1
   const bolt = storm && state.lightning
   const flash = bolt ? bolt.strength : 0

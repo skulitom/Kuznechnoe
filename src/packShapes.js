@@ -2,7 +2,7 @@ import * as T from 'three'
 import { meshGrid } from './marketProducts.js'
 
 // Package shapes one unit high, wide and deep, standing on y=0 with the front
-// towards +z. Both shops scale them to the real sizes.
+// towards +z. The shops scale them to the real sizes.
 export function wrappedBox() {
   const g = new T.BoxGeometry().translate(0, 0.5, 0)
   const { position, normal, uv } = g.attributes

@@ -265,6 +265,31 @@ export function fitCounter(parts, sign, glass, upper) {
       box(5.43 + i * 0.05, 1.245, 5.369 + k * 0.045, 0.041, 0.026, 0.038, i === 6 ? red : ink)
 }
 
+// Four wire baskets across and two deep in an open-topped freezer. The
+// packets lie face up with their feet towards the customer.
+export function iceBaskets({ box }, classics, { x, d, w }) {
+  const pitch = (w - 0.13) / 4, floor = 0.822
+  for (let i = 0; i < 4; i++) {
+    const u = x + (i - 1.5) * pitch
+    if (i) box(u - pitch / 2, 0.872, d, 0.014, 0.1, 0.9, white)
+    for (const [k, keys] of iceCream.entries()) {
+      const key = keys[i], tub = key === 'fruktovoe'
+      const { size: [a, b, c] } = classics.slots.get(key).pack
+      const deep = tub ? c : b
+      const across = Math.floor((pitch - 0.03) / (a + 0.006)), rows = Math.floor(0.45 / (deep + 0.004))
+      for (let m = 0; m < across * rows; m++) {
+        if ((m * 7 + i * 5 + k * 3) % 19 === 4) continue
+        const z = d + (k ? -0.225 : 0.225) + (Math.floor(m / across) - (rows - 1) / 2) * 0.45 / rows
+        const layer = tub ? 0 : Math.max(0, Math.floor(0.1 / c) - 1)
+        for (let n = 0; n <= layer; n++)
+          classics.place(key, u + (m % across - (across - 1) / 2) * (pitch - 0.03) / across, floor + n * c, z,
+            Math.PI + ((m * 5 + n * 3) % 7 - 3) * 0.02, { flat: !tub })
+      }
+    }
+  }
+  box(x, 0.872, d, w - 0.1, 0.1, 0.014, white)
+}
+
 function chest(parts, sign, glass, upper, classics) {
   const { box, panel } = parts
   const [left, right, front, back] = freezer
@@ -293,28 +318,7 @@ function chest(parts, sign, glass, upper, classics) {
     return
   }
   for (const z of [front, back]) box(x, 0.875, z, w, 0.151, 0.055, blue)
-  // Four wire baskets across and two deep. The packets lie face up with
-  // their feet towards the customer.
-  const pitch = (w - 0.13) / 4, floor = 0.822
-  for (let i = 0; i < 4; i++) {
-    const u = x + (i - 1.5) * pitch
-    if (i) box(u - pitch / 2, 0.872, d, 0.014, 0.1, 0.9, white)
-    for (const [k, keys] of iceCream.entries()) {
-      const key = keys[i], tub = key === 'fruktovoe'
-      const { size: [a, b, c] } = classics.slots.get(key).pack
-      const deep = tub ? c : b
-      const across = Math.floor((pitch - 0.03) / (a + 0.006)), rows = Math.floor(0.45 / (deep + 0.004))
-      for (let m = 0; m < across * rows; m++) {
-        if ((m * 7 + i * 5 + k * 3) % 19 === 4) continue
-        const z = d + (k ? -0.225 : 0.225) + (Math.floor(m / across) - (rows - 1) / 2) * 0.45 / rows
-        const layer = tub ? 0 : Math.max(0, Math.floor(0.1 / c) - 1)
-        for (let n = 0; n <= layer; n++)
-          classics.place(key, u + (m % across - (across - 1) / 2) * (pitch - 0.03) / across, floor + n * c, z,
-            Math.PI + ((m * 5 + n * 3) % 7 - 3) * 0.02, { flat: !tub })
-      }
-    }
-  }
-  box(x, 0.872, d, w - 0.1, 0.1, 0.014, white)
+  iceBaskets(parts, classics, { x, d, w })
   for (const end of [left + 0.074, x, right - 0.074]) box(end, 0.95, d, 0.041, 0.035, 0.937, white)
   panel(glass, [
     [left, 0.948, front],

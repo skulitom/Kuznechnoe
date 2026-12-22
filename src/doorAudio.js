@@ -9,6 +9,7 @@ export const leaves = [
   { kind: 'shop', open: 'sunOpen', at: 'sunSwing' },
   { kind: 'flap', open: 'sunHatch', at: 'sunLift' },
   { kind: 'timber', open: 'ticketOpen', at: 'ticketSwing' },
+  { kind: 'timber', open: 'grocerOpen', at: 'grocerSwing' },
   { kind: 'gate', open: 'powerOpen', at: 'powerSwing' },
   { kind: 'steel', open: 'stairOpen', at: 'stairSwing' },
   { kind: 'flat', open: 'apartmentOpen', at: 'apartmentSwing' },
@@ -20,7 +21,7 @@ export function doorWatch() {
   let last
   return state => {
     const now = new Map()
-    for (const { kind, open, at } of leaves) now.set(kind, { kind, open: !!state[open], at: state[at] || 0 })
+    for (const { kind, open, at } of leaves) now.set(at, { kind, open: !!state[open], at: state[at] || 0 })
     for (const name in state.windows)
       now.set('window ' + name, { kind: 'window', open: state.windows[name].open, at: state.windows[name].swing })
     const events = []

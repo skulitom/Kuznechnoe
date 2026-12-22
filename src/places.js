@@ -73,7 +73,7 @@ export const places = [
     id: 'station',
     shortRu: 'Станция',
     aboutRu:
-      'Войдите в электричку через открытые красные двери. У дверей в конце салона висит схема. Нажмите E у схемы, чтобы рассмотреть её, или у синего кресла, чтобы сесть. Со стороны платформы нажмите E у двери под вывеской «Билетная касса».',
+      'Войдите в электричку через открытые красные двери. У дверей в конце салона висит схема. Нажмите E у схемы, чтобы рассмотреть её, или у синего кресла, чтобы сесть. Со стороны платформы нажмите E у двери под вывеской «Билетная касса». На Привокзальной, в бордовом магазине «Продукты», открыта зелёная дверь: внутри хлеб, колбаса, соки в конусах и мороженое.',
     name: 'Railway station',
     ru: 'Станция Кузнечное',
     label: 'Railway station',
@@ -94,7 +94,7 @@ export const places = [
     },
     photos: ['station', 'station-0384', 'station-saloon', 'station-cash', 'station-island', 'station-winter', 'train'],
     about:
-      'Walk through the open red doors. Press E or tap the prompt to read the map beside the sliding doors or sit in a blue seat. On the platform side of the station, press E at the door under «Билетная касса».',
+      'Walk through the open red doors. Press E or tap the prompt to read the map beside the sliding doors or sit in a blue seat. On the platform side of the station, press E at the door under «Билетная касса». On Privokzalnaya, the green door of the maroon «Продукты» grocery stands open. Inside are bread, sausage, juice in glass cones and ice cream.',
   },
   {
     id: 'town',

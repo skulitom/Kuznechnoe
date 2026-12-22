@@ -115,7 +115,7 @@ export function prepareClassics(surface) {
   if (made.steps && !made.started) inSlices(made.steps)
   made.started = true
 }
-// Both shops use the same sheet. A link that opens inside a shop draws all
+// All the shops use the same sheet. A link that opens inside a shop draws all
 // that is left of it at once.
 export function classicPrint(surface) {
   const made = sheet(surface)

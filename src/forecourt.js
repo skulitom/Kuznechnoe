@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { bearing, railPoint, yardPanels, yardCars } from './stationPlan.js'
 import { paving } from './paving.js'
+import { entry, lot, shell, sill } from './grocerPlan.js'
+import { grocer } from './grocer.js'
 
 const tau = Math.PI * 2
 
@@ -69,26 +71,44 @@ export function forecourt({
     g.globalAlpha = 0.32
     g.drawImage(assets.concrete_wall_004.image, 0, 0, W, h)
   })
-  function facade(f, l, d, h, col, brick = false) {
+  // A building that people can enter has a doorway [left, right, top] in the
+  // side facing -w, and four thin walls in place of one solid block.
+  function facade(f, l, d, h, col, brick = false, doorway) {
     const { box, local } = f
-    box(0, -0.415, 0, l + 0.094, 1.4, d + 0.094, 0x7c7366)
-    box(0, h / 2, 0, l - 0.03, h, d - 0.03, col)
+    function walls(y, height, extra, tint) {
+      const L = l + extra, D = d + extra, t = 0.17
+      if (!doorway) return box(0, y, 0, L, height, D, tint)
+      const [left, right] = doorway
+      for (const s of [-1, 1]) box((s * (L - t)) / 2, y, 0, t, height, D, tint)
+      box(0, y, (D - t) / 2, L - 2 * t, height, t, tint)
+      for (const [a, b] of [[t - L / 2, left], [right, L / 2 - t]]) box((a + b) / 2, y, (t - D) / 2, b - a, height, t, tint)
+    }
+    walls(-0.415, 1.4, 0.094, 0x7c7366)
+    walls(h / 2, h, -0.03, col)
+    if (doorway) {
+      const [left, right, top] = doorway
+      box((left + right) / 2, (top + h) / 2, 0.1 - d / 2, right - left, h - top, 0.17, col)
+    }
     for (const side of [-1, 1]) {
-      function panel(len, point) {
+      function panel(len, point, gap) {
         const rows = brick ? 2.56 : 5
-        for (let y = 0.272; y < h; y += rows) {
-          const top = Math.min(y + rows, h),
+        const pieces = gap ? [[-len / 2, gap[0], 0], [...gap], [gap[1], len / 2, 0]] : [[-len / 2, len / 2, 0]]
+        for (const [from, to, foot] of pieces) for (let y = 0.272; y < h; y += rows) {
+          const top = Math.min(y + rows, h), bottom = Math.max(y, foot),
             v = brick ? 1 : 0.5
+          if (bottom >= top) continue
           const a = v - 0.001,
-            b = v - 0.001 - ((top - y) / rows) * 0.498
+            b = v - 0.001 - ((top - bottom) / rows) * 0.498
+          const s = (from + len / 2) / 4.16, t = (to + len / 2) / 4.16
           panels.face(
-            [point(-len / 2, top), point(len / 2, top), point(len / 2, y), point(-len / 2, y)],
+            [point(from, top), point(to, top), point(to, bottom), point(from, bottom)],
             col,
-            [0, a, len / 4.16, a, len / 4.16, b, 0, b],
+            [s, a, t, a, t, b, s, b],
           )
         }
       }
-      panel(l, (x, y) => local(x * side, y, (d / 2) * side))
+      const gap = side < 0 && doorway && [-doorway[1], -doorway[0], doorway[2]]
+      panel(l, (x, y) => local(x * side, y, (d / 2) * side), gap)
       panel(d, (x, y) => local((l / 2) * side, y, -x * side))
       box((side * l) / 2, h / 2, d / 2, 0.075, h, 0.075, white)
       box((side * l) / 2, h / 2, -d / 2, 0.075, h, 0.075, white)
@@ -184,8 +204,9 @@ export function forecourt({
   glass(bay, -0.13, -1.738, 1.786, 1.055, 0.741, -1)
   // Privokzalnaya, 2025. The shop has a faded panel on the end that
   // faces arriving passengers. Retain the plank door from the older view.
-  const shop = site(-30.38, -55.06, 11.077, -0.032)
-  facade(shop, 11.87, 5.146, 2.99, 0x974142)
+  const shop = site(lot.u, lot.w, lot.level, lot.turn)
+  const across = shell.width / 2 - entry.x, half = entry.width / 2 + 0.1
+  facade(shop, shell.width, shell.depth, 2.99, 0x974142, false, [across - half, across + half, sill + entry.height + 0.09])
   const eave = (u, w, dy = 0) => shop.local(u, 3.261 + w * 0.091 + dy, w)
   tops.face([eave(-6.18, -3.15), eave(6.18, -3.15), eave(6.18, 2.84), eave(-6.18, 2.84)], 0x887972)
   for (const s of [-1, 1]) {
@@ -212,18 +233,10 @@ export function forecourt({
     shop.box(-5.789, 0.937, w + 0.29, 0.061, 2.28, 0.039, 0x523430)
   }
   shop.box(-5.74, 2.112, 4.067, 0.32, 0.09, 3.13, 0x948d82)
-  shop.box(2.719, 1.249, -2.653, 1.549, 2.465, 0.16, 0x493423)
-  shop.box(2.72, 1.189, -2.754, 1.375, 2.346, 0.103, 0x211d1b)
-  shop.box(1.418, 1.21, -2.922, 1.322, 2.417, 0.101, 0x1f5649, 0.226)
-  for (let i = 0; i < 9; i++)
-    shop.box(0.854 + i * 0.142, 1.212, -3.109 + i * 0.032, 0.017, 2.398, 0.023, 0x193e34, 0.226)
-  shop.box(1.43, 1.517, -2.996, 0.341, 0.491, 0.028, 0xe1ded3, 0.226)
-  for (let i = 0; i < 9; i++)
-    shop.box(1.432, 1.69 - i * 0.042, -3.015, i % 3 ? 0.21 : 0.26, i ? 0.011 : 0.03, 0.006, i ? metal : 0x884132, 0.226)
-  shop.box(0.886, 1.09, -3.155, 0.033, 0.32, 0.04, 0xa69476)
+  const updateGrocer = grocer({ shop, scene, surface, Batch })
   shop.box(2.737, 0.035, -2.967, 1.81, 0.135, 0.712, 0x989085)
-  shop.box(2.724, 2.672, -2.714, 0.68, 0.111, 0.213, metal)
-  shop.box(2.724, 2.62, -2.724, 0.562, 0.077, 0.175, white)
+  shop.box(2.724, 2.68, -2.62, 0.17, 0.17, 0.1, metal)
+  shop.lamp([2.724, 2.67, -2.8], [2.724, 2.7, -2.99], 0.4)
   shop.box(3.838, 0.287, -3.139, 0.467, 0.659, 0.455, 0x635447)
   shop.box(3.838, 0.61, -3.139, 0.525, 0.125, 0.518, 0x27292b)
   shop.box(6.219, 2.487, -1.461, 0.494, 0.668, 0.935, 0xe2e1d3)
@@ -311,7 +324,10 @@ export function forecourt({
   const facadeMesh = panels.finish(scene, skin, {}, true)
   facadeMesh.material.emissiveMap = skin
   facadeMesh.material.emissive.set(0x28251f)
+  // The lamp over the shop door lights the wall around it.
+  facadeMesh.material.userData.streetObjects = true
   landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel, gravelProfile, plants, random, roadLookup })
+  return updateGrocer
 }
 
 // Nine mapped corners define a nearly circular, flat-roofed building.

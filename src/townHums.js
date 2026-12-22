@@ -9,6 +9,7 @@ import { flatDepth, flatStep, roomAt } from './flatPlan.js'
 import { halfWidth, inStairs, stairLocal } from './stairPlan.js'
 import { freezer, sunCoords, inSunShop } from './sunPlan.js'
 import { inTicketOffice } from './ticketPlan.js'
+import { chest, cooler, grocerCoords, inGrocer } from './grocerPlan.js'
 import { aboard } from './stationPlan.js'
 
 // Steady sounds that belong to one place: machines, clocks and dripping
@@ -25,6 +26,10 @@ function inFlat({ x, z, stairStep }) {
   const at = [p[0] - halfWidth, -p[1] - flatDepth]
   return roomAt(...at) && { at, room: roomAt(...at) }
 }
+
+// How far a visitor is from a cabinet on the floor plan.
+const reach = ([u, d], { left, right, front, back }) =>
+  Math.hypot(Math.max(left - u, 0, u - right), Math.max(front - d, 0, d - back))
 
 export function humMap(data) {
   const walls = data.buildings.map(([, p]) => outline(p))
@@ -68,9 +73,12 @@ export function humMap(data) {
         (flat.room === room ? 0.15 : 0.07) / (1 + (Math.hypot(u - a, d - b) / 3.4) ** 2)))
     } else if (under && inTicketOffice(x, z)) mix.clock = 0.13
     else if (under && inSunShop(x, z)) {
-      const [u, d] = sunCoords(x, z), [left, right, front, back] = freezer
-      const away = Math.hypot(Math.max(left - u, 0, u - right), Math.max(front - d, 0, d - back))
+      const [left, right, front, back] = freezer
+      const away = reach(sunCoords(x, z), { left, right, front, back })
       mix.fridge = (s.sunUpper ? 0.045 : 0.21) / (1 + (away / 3) ** 2)
+    } else if (under && inGrocer(x, z)) {
+      const at = grocerCoords(x, z)
+      mix.fridge = 0.21 / (1 + (Math.min(reach(at, chest), reach(at, cooler)) / 3) ** 2)
     } else if (under && aboard(x, z)) mix.carriage = 0.2
 
     if (wet) {
@@ -79,6 +87,7 @@ export function humMap(data) {
       else if (under && inStairs(x, z)) mix.sill = 0.09
       else if (under && aboard(x, z)) mix.sill = 0.2
       else if (under && inTicketOffice(x, z)) mix.sill = 0.07
+      else if (under && inGrocer(x, z)) mix.sill = 0.13
     }
     // Eaves run in the rain. On a mild spring day the last of the snow drips.
     const thaw = season === 0 && !damp && (timeOfDay == null || timeOfDay === 'daytime' || timeOfDay === 'morning')

@@ -185,7 +185,7 @@ export function classicStock(parent, surface, { label }, name) {
 
   // Fill one shelf from left to right, with two to four facings of each
   // product, a price card under each group and a few gaps from the day's sales.
-  function row({ keys, x, y, d, nx, nd, length, front, room, gain, deep = 2 }) {
+  function row({ keys, x, y, d, nx, nd, length, front, room, gain = 0.95, deep = 2 }) {
     const angle = Math.atan2(nx, -nd)
     const short = length < 1
     const groups = []

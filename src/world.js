@@ -183,7 +183,7 @@ export async function createWorld(canvas, townData, progress) {
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updatePower, updateStairs, stairHeight, rocks, pondRocks, roof } = town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updatePower, updateStairs, stairHeight, rocks, pondRocks, roof } = town(
     scene,
     data,
     H,
@@ -387,6 +387,7 @@ export async function createWorld(canvas, townData, progress) {
     updateMarket(camera.position, state, reduced ? null : time)
     updateSunShop(camera.position, state)
     updateOffice(camera.position, state)
+    updateGrocer(camera.position, state)
     updatePower?.(state)
     updateStairs(camera.position, state)
     roadside(camera)

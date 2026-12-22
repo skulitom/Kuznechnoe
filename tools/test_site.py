@@ -457,6 +457,48 @@ def solnishko(mobile=False):
     print('Solnishko counter, both flights and exit', 'touch' if mobile else 'keyboard', flush=True)
 
 
+def grocery(mobile=False):
+    # The maroon shop by the station. Its green door stands open at first.
+    prefix = 'mobile-' if mobile else ''
+    def shop():
+        return state()['grocery']
+    def door():
+        if mobile:
+            p.locator('#shopDoor').tap()
+        else:
+            p.keyboard.press('e')
+        step(900)
+    p.evaluate("location.hash='walk=61.11395299,29.87504886,233,0,66'")
+    p.wait_for_function("(s=>s.mode==='walk'&&Math.abs(s.heading-233)<.01)(JSON.parse(render_game_to_text()))")
+    assert shop() == {'inside': False, 'door': 1, 'action': 'close'}, shop()
+    road = state()['elevation']
+    walk_key('w', 5.3)
+    assert shop()['inside'] and .15 < state()['elevation'] - road < .35, state()
+    assert p.locator('#address').inner_text() in ('Продукты у станции', 'Station grocery')
+    shot(prefix + 'grocery')
+    start = state()
+    walk_key('d', 5.4)
+    # The counter and the red door at the far end stop everyone.
+    assert shop()['inside'] and ((state()['x']-start['x'])**2 + (state()['z']-start['z'])**2)**.5 > 5
+    walk_key('w', 4)
+    shot(prefix + 'grocery-counter')
+    walk_key('d', 9)
+    assert shop()['inside'], state()
+    p.evaluate("location.hash='walk=61.11395299,29.87504886,233.01,0,66'")
+    p.wait_for_function("Math.abs(JSON.parse(render_game_to_text()).heading-233.01)<.005")
+    door()
+    assert shop()['door'] == 0
+    walk_key('w', 5.3)
+    assert not shop()['inside'] and shop()['action'] == 'open', shop()
+    door()
+    assert shop()['door'] == 1
+    walk_key('w', 3)
+    assert shop()['inside'], state()
+    walk_key('s', 5)
+    assert not shop()['inside'], state()
+    print('Through the green door of the station grocery', 'touch' if mobile else 'keyboard', flush=True)
+
+
 def shopping(mobile=False):
     import math
     angle = math.atan2(-22.4, 19.9)
@@ -974,6 +1016,7 @@ with sync_playwright() as pw:
         solnishko()
         pet_cat()
         sit_down()
+        grocery()
         click('[data-mode=aerial]')
         click(place('sunshop'))
         click("#lookout")
@@ -1027,6 +1070,7 @@ with sync_playwright() as pw:
         solnishko(True)
         pet_cat(True)
         sit_down(True)
+        grocery(True)
         p.locator('[data-mode=aerial]').tap()
         p.locator(place('sunshop')).tap()
         assert p.locator('#lookout').is_visible()
