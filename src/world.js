@@ -4,6 +4,7 @@ import { fireworkView } from './fireworkView.js'
 import { newYear } from './newYear.js'
 import { lightningView } from './lightning.js'
 import { droppedRockets } from './rocketModel.js'
+import { crackerView } from './crackerView.js'
 import { sprayView } from './sprayView.js'
 import { surfaces } from './surfaces.js'
 import { partySize } from './partyPlayers.js'
@@ -263,6 +264,7 @@ export async function createWorld(canvas, townData, progress) {
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
   const showDrops = droppedRockets(scene)
+  const showCrackers = crackerView(scene, reduced)
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small)
   const showLightning = lightningView(scene, climate.lightning)
@@ -307,7 +309,7 @@ export async function createWorld(canvas, townData, progress) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, drops, others) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, drops, others, crackers) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -356,8 +358,9 @@ export async function createWorld(canvas, townData, progress) {
         camera.rotateZ(motion.roll)
       }
     }
-    const kick = mode === 'walk' && !reduced && snow?.kick()
-    if (kick) {
+    for (const shaken of [snow, crackers]) {
+      const kick = mode === 'walk' && !reduced && shaken?.kick()
+      if (!kick) continue
       camera.rotateX(kick.pitch)
       camera.rotateZ(kick.roll)
     }
@@ -365,6 +368,7 @@ export async function createWorld(canvas, townData, progress) {
     spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
     showDrops(drops)
+    showCrackers(crackers, state)
     if (state.wave && !showWave) showWave = waveView(camera)
     showWave?.(state.wave)
     // Use physical pixels and the final lens, including binoculars and seated views.

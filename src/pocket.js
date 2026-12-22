@@ -1,6 +1,7 @@
 import { cats, albumCats, visitors } from './cats.js'
 import { secrets } from './secrets.js'
 import { canIds, isCan } from './sprayPlan.js'
+import { crackerIds, isCracker } from './crackerPlan.js'
 
 // Match the existing stable English IDs. The names used by the petting prompt
 // are in the accusative, whereas the album needs the nominative.
@@ -47,7 +48,7 @@ export const badges = {
 
 // Stable shortcuts survive empty stacks, storage moves and seasonal changes.
 export const slotKeys = '1234567890'
-const defaults = { lens: '1', rockets: '2', sparklers: '3', snowball: '4' }
+const defaults = { lens: '1', rockets: '2', sparklers: '3', snowball: '4', petards: '8', owls: '9' }
 const kept = Object.keys(defaults)
 // Spray cans turn up on a walk and are gone after a reload. They take the
 // next shortcuts, and never appear in a save.
@@ -56,6 +57,7 @@ const items = Object.keys(defaults)
 
 export function heldItem(s) {
   if (s.can) return s.can
+  if (s.cracker) return s.cracker
   if (s.lens) return 'lens'
   if (s.rocket) return 'rockets'
   if (s.sparkler) return 'sparklers'
@@ -116,13 +118,19 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     slots[id] = digit
     save()
   }
-  if (data.slots && kept.every(id => typeof data.slots[id] === 'string' && /^[0-9]$/.test(data.slots[id])) &&
-      new Set(kept.map(id => data.slots[id])).size === kept.length) {
-    for (const id of kept) slots[id] = data.slots[id]
-    canIds.forEach((id, i) => {
-      const taken = [...kept, ...canIds.slice(0, i)].map(other => slots[other])
+  // Saves from before the firecrackers have no numbers for them. They and the
+  // cans fit in around the numbers that were chosen.
+  const chosen = data.slots ? kept.filter(id => !isCracker(id) || data.slots[id] !== undefined) : []
+  if (chosen.length && chosen.every(id => typeof data.slots[id] === 'string' && /^[0-9]$/.test(data.slots[id])) &&
+      new Set(chosen.map(id => data.slots[id])).size === chosen.length) {
+    for (const id of chosen) slots[id] = data.slots[id]
+    const placed = [...chosen]
+    for (const id of [...crackerIds, ...canIds]) {
+      if (placed.includes(id)) continue
+      const taken = placed.map(other => slots[other])
       slots[id] = [defaults[id], ...'5678901234'].find(digit => !taken.includes(digit))
-    })
+      placed.push(id)
+    }
   }
   // Old saves also recorded cats when the prompt appeared. Only hearts count now.
   const petted = known(data.petted, catIds)
@@ -133,7 +141,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   if (!complete(visitors)) earned.delete('visitors')
   let rockets = Number.isSafeInteger(data.rockets) && data.rockets > 0 ? data.rockets : 0
   let sparklers = Number.isSafeInteger(data.sparklers) && data.sparklers > 0 ? data.sparklers : 0
-  const stored = known(data.stored, ['lens', ...(rockets ? ['rockets'] : []), ...(sparklers ? ['sparklers'] : [])])
+  const crackers = Object.fromEntries(crackerIds.map(id => [id, Number.isSafeInteger(data[id]) && data[id] > 0 ? data[id] : 0]))
+  const stored = known(data.stored, ['lens', ...(rockets ? ['rockets'] : []), ...(sparklers ? ['sparklers'] : []),
+    ...crackerIds.filter(id => crackers[id])])
   let steps = Number.isSafeInteger(data.steps) && data.steps > 0 ? data.steps : 0
   const availableThemes = () => Object.keys(themes).filter(id => id !== 'signal' || found.has('granite'))
   let wallpaper = availableThemes().includes(data.wallpaper) ? data.wallpaper : null
@@ -149,6 +159,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(kept.some(id => slots[id] !== defaults[id]) && { slots: Object.fromEntries(kept.map(id => [id, slots[id]])) }),
       ...(rockets && { rockets }),
       ...(sparklers && { sparklers }),
+      ...Object.fromEntries(crackerIds.filter(id => crackers[id]).map(id => [id, crackers[id]])),
       wallpaper,
     }
   }
@@ -188,7 +199,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     else save()
   }
   function move(id) {
-    if (id !== 'lens' && !(id === 'rockets' && rockets) && !(id === 'sparklers' && sparklers)) return
+    if (id !== 'lens' && !(id === 'rockets' && rockets) && !(id === 'sparklers' && sparklers) && !crackers[id]) return
     if (!stored.delete(id)) stored.add(id)
     save()
   }
@@ -223,6 +234,19 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     useSparkler() {
       if (!sparklers || stored.has('sparklers')) return false
       sparklers--
+      save()
+      return true
+    },
+    crackers: id => crackers[id] ?? 0,
+    takeCrackers(id, count) {
+      if (!isCracker(id) || !Number.isSafeInteger(count) || count < 1) return
+      crackers[id] = Math.min(Number.MAX_SAFE_INTEGER, crackers[id] + count)
+      stored.delete(id)
+      save()
+    },
+    useCracker(id) {
+      if (!crackers[id] || stored.has(id)) return false
+      crackers[id]--
       save()
       return true
     },

@@ -1,10 +1,12 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { rocketModel } from './rocketModel.js'
-import { sparklerModel } from './sparklerView.js'
+import { embers, sparklerModel } from './sparklerView.js'
 import { canModel, nozzle } from './sprayTin.js'
 import { jacketColor } from './partyPlayers.js'
 import { rattleBeat } from './sprayPlan.js'
+import { crackerKinds, strikeTime, throwTime } from './crackerPlan.js'
+import { crackerModel, prop } from './crackerModel.js'
 
 const wool = new T.MeshLambertMaterial({ color: 0x334b64 })
 const trim = new T.MeshLambertMaterial({ color: 0xffbf54 })
@@ -37,6 +39,23 @@ function glove(shape) {
     }
     finger(.0165, wrap(-34, .0, .06), wrap(-68, .008, .053), wrap(-104, .01, .05), wrap(-138, .008, .049))
     finger(.0128, [.058, .026, .004], [.05, .068, -.006], [.03, .1, -.004], [.006, .108, .001])
+  } else if (shape === 'pinch') {
+    // Finger and thumb hold something no thicker than a pencil.
+    oval(.056, -.055, .006, .026, .046, .034)
+    finger(.0125, [.054, -.024, -.012], [.037, .008, -.028], [.013, .005, -.023], [.001, -.012, -.0165])
+    finger(.0145, [.047, -.052, .03], [.031, -.03, .037], [.013, -.017, .027], [.001, -.014, .0175])
+    for (let i = 0; i < 3; i++) {
+      const y = -.042 - .021 * i, x = .004 * i
+      finger(.0132 - .0008 * i, [.058, y, -.01], [.038 + x, y + .003, -.03 + .004 * i], [.016 + x, y - .002, -.021 + .003 * i], [.021 + x, y - .005, 0])
+    }
+  } else if (shape === 'box') {
+    // Four fingers behind a pocket box, the thumb across its lower corner.
+    oval(.048, -.032, -.002, .021, .046, .034)
+    for (let i = 0; i < 4; i++) {
+      const y = .014 - .0225 * i
+      finger(.0125, [.05, y, -.008], [.036, y, -.033], [.004, y + .001, -.0345], [-.022 - .003 * (i % 2), y, -.033])
+    }
+    finger(.0155, [.046, -.05, .022], [.04, -.03, .036], [.024, -.016, .038], [.008, -.008, .0365])
   } else if (shape) {
     oval(.035, 0, 0, .028, .055, .049)
     oval(.034, -.01, .035, .034, .043, .042)
@@ -74,6 +93,47 @@ export function sprayHand(id) {
   const can = canModel(id, false, .42)
   can.position.y = canGrip
   return carryHand('can', can)
+}
+
+// The little ones are pinched like a match, the big one fills the fist.
+const crackerGrip = { petards: .004, owls: .047 }
+export function crackerHand(kind) {
+  const model = crackerModel(kind), sparks = embers()
+  model.position.y = crackerGrip[kind]
+  if (kind === 'petards') model.scale.setScalar(1.22)
+  sparks.group.scale.setScalar(kind === 'owls' ? .5 : .42)
+  model.add(sparks.group)
+  const hand = carryHand(kind === 'owls' || 'pinch', model)
+  // `left` is the time to the bang in seconds, or 0 before it is lit.
+  hand.userData.show = (left, reduced, there = true) => {
+    const { fuse } = crackerKinds[kind]
+    model.visible = there
+    sparks.group.visible = there && left > 0
+    sparks.group.position.copy(model.userData.burn(left > 0 ? 1 - left / fuse : 0))
+    if (left > 0) sparks.update(fuse - left, reduced)
+  }
+  return hand
+}
+
+function flame() {
+  const c = document.createElement('canvas')
+  c.width = 32
+  c.height = 64
+  const g = c.getContext('2d')
+  for (const [r, colour] of [[14, '#ff7a1a55'], [10, '#ffb52eaa'], [6, '#fff3c4']]) {
+    g.fillStyle = colour
+    g.beginPath()
+    g.moveTo(16, 60 - 4 * r)
+    g.quadraticCurveTo(16 + r * 1.3, 50, 16, 60)
+    g.quadraticCurveTo(16 - r * 1.3, 50, 16, 60 - 4 * r)
+    g.fill()
+  }
+  const map = new T.CanvasTexture(c)
+  map.colorSpace = T.SRGBColorSpace
+  const sprite = new T.Sprite(new T.SpriteMaterial({ map, depthWrite: false, blending: T.AdditiveBlending }))
+  sprite.scale.set(.022, .044, 1)
+  sprite.position.y = .077
+  return sprite
 }
 
 // The palm cradles the right barrel. Bake both barrels, the hinge and
@@ -131,27 +191,54 @@ export function carryView(camera, ball) {
   const tip = new T.Vector3()
   const sleeve = new T.MeshLambertMaterial()
   const group = new T.Group()
-  const arm = new T.Group()
-  group.add(arm)
   camera.add(group)
-  function band(y, length, top, bottom, material) {
-    const mesh = new T.Mesh(new T.CylinderGeometry(top, bottom, length, 24), material)
-    mesh.position.y = y
-    arm.add(mesh)
+  function forearm(parent) {
+    const arm = new T.Group()
+    for (const [y, length, top, bottom, material] of [
+      [-.18, .27, .057, .084, sleeve], [-.49, .352, .084, .098, sleeve], [-.019, .067, .044, .057, wool],
+      [-.015, .006, .052, .053, trim], [-.028, .004, .054, .055, trim],
+    ]) {
+      const mesh = new T.Mesh(new T.CylinderGeometry(top, bottom, length, 24), material)
+      mesh.position.y = y
+      arm.add(mesh)
+    }
+    parent.add(arm)
+    return arm
   }
-  band(-.18, .27, .057, .084, sleeve)
-  band(-.49, .352, .084, .098, sleeve)
-  band(-.019, .067, .044, .057, wool)
-  band(-.015, .006, .052, .053, trim)
-  band(-.028, .004, .054, .055, trim)
+  const arm = forearm(group)
   arm.rotation.set(-.82, 0, .48)
+
+  // The other hand brings the box to strike on, or a lighter for the fuse.
+  const other = new T.Group(), helpers = {}, bangers = {}
+  other.visible = false
+  camera.add(other)
+  function helper(kind) {
+    if (!helpers[kind]) {
+      if (!other.children.length) {
+        const arm = forearm(other)
+        arm.position.set(-.058, -.075, .03)
+        arm.rotation.set(-.86, 0, -.42)
+      }
+      const hand = carryHand(kind === 'owls' || 'box', new T.Group()), item = prop(kind === 'owls' ? 'lighter' : 'box')
+      hand.scale.x = -1
+      item.position.y = kind === 'owls' ? .03 : .021
+      const whole = new T.Group()
+      whole.add(hand, item)
+      if (kind === 'owls') item.add(whole.userData.flame = flame())
+      other.add(whole)
+      helpers[kind] = whole
+    }
+    for (const id in helpers) helpers[id].visible = id === kind
+    return helpers[kind]
+  }
   let fist, palm, wand, spark, binoculars
   const tins = new Map()
   return (s, play, visible, slot, reduced) => {
-    const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can
+    const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker
     camera.userData.nozzle = null
-    const follow = !reduced && play?.release < .23
-    group.visible = visible && (rocket || sparkler || can || !!s.lens || !!s.snowball || follow)
+    const follow = !reduced && !cracker && play?.release < .23
+    other.visible = false
+    group.visible = visible && (rocket || sparkler || can || !!cracker || !!s.lens || !!s.snowball || follow)
     if (!group.visible) return
     if (rocket && !fist) {
       fist = carryHand(true)
@@ -170,7 +257,9 @@ export function carryView(camera, ball) {
       tins.set(s.can, sprayHand(s.can))
       group.add(tins.get(s.can))
     }
-    if (!rocket && !sparkler && !can && !s.lens && !palm) {
+    if (cracker && !bangers[cracker]) group.add(bangers[cracker] = crackerHand(cracker))
+    for (const id in bangers) bangers[id].visible = id === cracker
+    if (!rocket && !sparkler && !can && !cracker && !s.lens && !palm) {
       palm = carryHand(false, ball)
       group.add(palm)
     }
@@ -178,19 +267,20 @@ export function carryView(camera, ball) {
     if (wand) wand.visible = sparkler
     if (binoculars) binoculars.visible = !!s.lens
     for (const [id, tin] of tins) tin.visible = s.can === id
-    if (palm) palm.visible = !rocket && !sparkler && !can && !s.lens
+    if (palm) palm.visible = !rocket && !sparkler && !can && !cracker && !s.lens
     ball.visible = !!s.snowball
     sleeve.color.setHex(jacketColor(slot))
     if (rocket || sparkler) arm.position.set(.039, -.023, .05)
     else if (can) arm.position.set(.068, -.052, .058)
+    else if (cracker) arm.position.set(...(cracker === 'owls' ? [.039, -.023, .05] : [.072, -.088, .026]))
     else arm.position.set(.033, -.081, .052)
 
     // Bring the new item up from below the frame, briefly towards the
     // centre of view, then settle the wrist back into the carrying pose.
     const reach = follow && !s.snowball ? 1 - play.release / .23 : 0
     const age = reduced || s.reaching || follow ? 1 : play.lift
-    const lift = T.MathUtils.smoothstep(age, 0, .24)
-    const present = lift * (1 - T.MathUtils.smoothstep(age, .15, .36))
+    let lift = T.MathUtils.smoothstep(age, 0, .24)
+    const present = cracker ? 0 : lift * (1 - T.MathUtils.smoothstep(age, .15, .36))
     // Keep the grip just above the Jump button on portrait displays.
     const h = .43 / camera.projectionMatrix.elements[5]
     const narrow = 1 - T.MathUtils.smoothstep(camera.aspect, .52, .94)
@@ -222,6 +312,36 @@ export function carryView(camera, ball) {
       group.position.y += h * .055 * shake * beat
       group.rotation.set(.1 - .16 * extend + .12 * shake * beat, .16 + .12 * extend, .13 - .05 * extend + .07 * shake * beat)
       arm.rotation.set(-.78 - .1 * extend, 0, .5 - .08 * extend)
+    } else if (cracker) {
+      const ease = T.MathUtils.smoothstep
+      const owl = cracker === 'owls', left = s.crackerLit || 0
+      const lit = left > 0, since = lit ? reduced ? 1 : crackerKinds[cracker].fuse - left : -1
+      const thrown = reduced ? 1 : s.crackerThrow ?? 1
+      // Reach across, strike or light it, then hold it well away.
+      const meet = lit ? ease(since, 0, .15) * (1 - ease(since, .25, .52)) : 0
+      const swipe = ease(since, .15, .25)
+      const swing = thrown < .3 ? Math.sin(Math.PI * thrown / .3) : 0
+      const size = Math.min(owl ? 2.35 : 2.8, camera.aspect * 3.1), wide = Math.min(1, camera.aspect)
+      group.scale.setScalar(h * size)
+      bangers[cracker].userData.show(since > .19 ? left : 0, reduced, thrown > .32)
+      const mix = (a, b, f) => a + (b - a) * f
+      const x = mix(camera.aspect * (.53 - .03 * narrow) - (lit ? .04 : 0), owl ? .16 : .1, meet) - swing * .3
+      const y = mix(-.56 + .15 * narrow + (lit ? .05 : 0), owl ? -.56 : -.6 + .2 * swipe, meet) + swing * .3
+      group.position.set(h * x, h * y, -.43 - .16 * swing)
+      group.rotation.set(-.12 - .34 * swing, 0, mix(.2, owl ? .38 : .92, meet) - .2 * swing)
+      arm.rotation.set(-.8, 0, .46)
+      if (thrown < throwTime) lift = thrown < .3 ? 1 - ease(thrown, .18, .3) : ease(thrown, .34, throwTime)
+      // The other hand waits low, and comes up only to strike.
+      const up = reduced ? 0 : meet, whole = helper(cracker)
+      const away = lit ? ease(since, .25, .52) : thrown < throwTime ? 1 - ease(thrown, .2, throwTime) : 0
+      other.visible = up > 0 || (!owl && !narrow && away < 1)
+      other.scale.setScalar(h * size)
+      other.position.set(h * mix(-.62 * wide, owl ? -.16 : -.085, up), h * (mix(-1.02 - .5 * away, owl ? -.6 : -.5, up) - .4 * (1 - lift) * (1 - away)), -.43)
+      other.rotation.set(-.1, 0, mix(.12, owl ? -.42 : .06, up))
+      if (whole.userData.flame) {
+        whole.userData.flame.visible = since > .07 && since < .42
+        whole.userData.flame.scale.y = .044 + .006 * Math.sin(since * 70)
+      }
     } else {
       arm.rotation.set(-.82, 0, .48)
       const rest = rocket ? .79 + .22 * narrow : .91 + .16 * narrow

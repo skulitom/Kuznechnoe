@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { openHand } from './wave.js'
-import { binocularHand, carryHand, sprayHand } from './carryHand.js'
+import { binocularHand, carryHand, crackerHand, sprayHand } from './carryHand.js'
+import { crackerKinds } from './crackerPlan.js'
 import { sparklerModel } from './sparklerView.js'
 import { jacketColor } from './partyPlayers.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -99,7 +100,8 @@ export function trailWalker(reduced = false) {
   const hand = openHand()
   hand.position.y = -0.273
   hand.visible = false
-  let snowball, rocket, wand, spark, binoculars
+  let snowball, rocket, wand, spark, binoculars, burnt = 0
+  const bangers = {}
   const tins = new Map()
   for (const side of [-1, 1]) {
     ball(head, skin, side * 0.118, 0.094, -0.011, 0.023, 0.037, 0.025)
@@ -200,7 +202,7 @@ export function trailWalker(reduced = false) {
       chest.rotation.x = -1.18
       head.rotation.x = 1.03 - p.pitch * 0.26
     }
-    const carrying = !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can) && !wave && !p.climbing && !p.swimming
+    const carrying = !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker) && !wave && !p.climbing && !p.swimming
     for (const { side, arm, fore, fist, leg, shin, foot } of limbs) {
       const swing = side * walk
       leg.rotation.z = p.onShoulders ? side * 0.16 : 0
@@ -260,6 +262,11 @@ export function trailWalker(reduced = false) {
             tins.set(p.can, tin)
             fore.add(tin)
           }
+          if (p.cracker && !bangers[p.cracker]) {
+            const hand = bangers[p.cracker] = crackerHand(p.cracker)
+            hand.position.set(-.035, -.338, -.023)
+            fore.add(hand)
+          }
           if (p.snowball && !snowball) {
             const snow = ball(fore, 0xeef6ff, 0, 0, 0, .079, .079, .079)
             snowball = carryHand(false, snow)
@@ -274,6 +281,13 @@ export function trailWalker(reduced = false) {
           fore.rotation.x = (p.reaching ? .35 : p.rocket ? 1.16 : 1.3) - chest.rotation.x - .98 * reachDown
           // Keep the tin upright however the arm is bent.
           if (p.can) tins.get(p.can).rotation.x = -arm.rotation.x - fore.rotation.x - chest.rotation.x
+          if (p.cracker) {
+            // Held up and away from the coat once it is burning.
+            burnt = p.lit ? burnt + dt : 0
+            if (p.lit) arm.rotation.x += .5
+            bangers[p.cracker].rotation.x = -1.5
+            bangers[p.cracker].userData.show(p.lit ? Math.max(.1, crackerKinds[p.cracker].fuse - burnt) : 0, reduced)
+          }
           if (p.sparkler) {
             wand.rotation.x = p.reaching ? -2.83 - .32 * p.pitch : -1.68
             spark.update(p.sparkTime, reduced)
@@ -284,6 +298,7 @@ export function trailWalker(reduced = false) {
         if (wand) wand.visible = carrying && !!p.sparkler
         if (snowball) snowball.visible = carrying && !!p.snowball
         for (const [id, tin] of tins) tin.visible = carrying && p.can === id
+        for (const id in bangers) bangers[id].visible = carrying && p.cracker === id
         const lift = wave?.lift ?? 0
         const swing = wave?.swing ?? 0
         arm.rotation.y = 0.55 * lift

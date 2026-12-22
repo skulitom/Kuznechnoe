@@ -1,3 +1,5 @@
+import { owlFront, petardFront } from './crackerArt.js'
+
 // Artwork shared by the fascia boards, price cards and product wrappers.
 export function shopPrint(surface) {
   const crops = {}
@@ -110,6 +112,8 @@ export function shopPrint(surface) {
     print('fire', '#39205f', '#fff192', 'Фейерверки', 'САЛЮТЫ   •   РАКЕТЫ', 'spark')
     print('rockets', '#322052', '#ffe79a', 'РАКЕТЫ × 6', '', 'spark')
     print('sparklers', '#094954', '#fff0b2', 'БЕНГАЛЬСКИЕ', 'ОГНИ × 6', 'spark')
+    print('petards', '#f5b92c', '#a3221a', 'ПЕТАРДЫ', '«ДЯТЕЛ» × 20')
+    print('owls', '#17151d', '#ffe9f2', 'ФИЛИН × 4', 'БОЛЬШИЕ ПЕТАРДЫ')
     print('door', '#f5eed4', '#842920', 'ОТКРЫТО')
     print('exit', '#267558', '#f9fff2', 'ВЫХОД')
     print('badge', '#fff2c6', '#892431', 'Солнышко', '', 'sun')
@@ -144,6 +148,11 @@ export function shopPrint(surface) {
       print('sky' + i, bg, '#fff4a0', title, '', 'spark', true)
     for (const [i, bg] of ['#145c9d', '#bd3131', '#339b95', '#84325a'].entries())
       print('ice' + i, bg, '#ffffff', i % 2 ? 'Эскимо' : 'Пломбир', '', 'ice')
+    // The bottom of the sheet has room for two box fronts.
+    for (const [id, draw, x, w, h] of [['petardBox', petardFront, 8, 338, 496], ['owlBox', owlFront, 360, 661, 496]]) {
+      draw(g, x, 1544, w, h)
+      crops[id] = [(x + 1) / 2048, 1545 / 2048, (w - 2) / 2048, (h - 2) / 2048]
+    }
   })
   return (parts) => {
     const sign = (id, x, y, d, w, h, nx = 0, nd = -1) => parts.label(map, x, y, d, w, h, nx, nd, crops[id])

@@ -269,6 +269,12 @@ export function cast({ data, count }, x, y, z, dx, dy, dz, far) {
     nx: data[hit + 18] * side, ny: data[hit + 19] * side, nz: data[hit + 20] * side }
 }
 
+// Height of the ground as it is drawn, close to a point on the simplified one.
+export function drawnGround(surfaces, x, y, z) {
+  if (!surfaces.ready) return
+  return cast(surfaces.collect(x - .1, y - .4, z - .1, x + .1, y + .5, z + .1), x, y + .45, z, 0, -1, 0, .8)?.y
+}
+
 // Press a square stamp onto the faces around a point and trim it to their
 // edges. It follows bricks, corrugation and boulders and never hangs off.
 // Calls corner(x, y, z, nx, ny, nz, u, v) three times for each triangle.

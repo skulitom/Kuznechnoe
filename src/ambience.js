@@ -14,6 +14,7 @@ import { bogLake } from './volkovskoye.js'
 import { beachReeds } from './shoreAccess.js'
 import { atSpillway, culvertInlet } from './shoreline.js'
 import { rattleBeat } from './sprayPlan.js'
+import { crackerVoice } from './crackerSound.js'
 
 const clamp = (x) => Math.max(0, Math.min(1, x))
 // The floor is dry from the outer sliding doors, including the vestibule.
@@ -475,7 +476,7 @@ export function walkAmbience(data, state, notify) {
   const fireBuffers = {}, playing = new Set()
   let sparkSound
   function syncSparkler() {
-    if (!!sparkSound === !!state.sparkTime) return
+    if (!!sparkSound === !!(state.sparkTime || state.crackerLit)) return
     if (sparkSound) {
       sparkSound.gain.gain.setTargetAtTime(0, context.currentTime, .015)
       sparkSound.src.stop(context.currentTime + .08)
@@ -550,6 +551,14 @@ export function walkAmbience(data, state, notify) {
     playing.add(src)
     src.onended = () => playing.delete(src)
     src.start()
+  }
+  let bangs
+  function cracker(kind, point) {
+    if (!active || state.mode !== 'walk') return
+    const source = (bangs ??= crackerVoice(context, master))(kind, point, state, indoors(state.x, state.z))
+    if (!source) return
+    playing.add(source)
+    source.onended = () => playing.delete(source)
   }
   function playOnce(buffer, delay = 0) {
     if (!buffer) return
@@ -911,6 +920,7 @@ export function walkAmbience(data, state, notify) {
     rattle,
     capClick,
     firework,
+    cracker,
     thunder,
     purr,
     rockSignal,

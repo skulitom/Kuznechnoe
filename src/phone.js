@@ -33,11 +33,14 @@ import {
   Eye,
   EyeOff,
   SprayCan,
+  PartyPopper,
+  Bomb,
 } from 'lucide'
 import { albumCats as cats, visitors, outNow } from './cats.js'
 import { album, badges, heldItem, slotKeys, themes } from './pocket.js'
 import { secrets } from './secrets.js'
 import { cans } from './sprayPlan.js'
+import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { tr, english } from './language.js'
 import { lakeWallpaper, catPortrait, graniteScene, quarryScene } from './phoneArt.js'
 import { quarryDistance } from './quarry.js'
@@ -180,7 +183,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
     const putAway = tr('Убрать', 'Put away'), hold = tr('Взять', 'Hold')
     const labels = { lens: name, rockets: tr('Ракеты', 'Firework rockets'),
       sparklers: tr('Бенгальские огни', 'Sparklers'), snowball: tr('Снежок', 'Snowball'),
-      ...Object.fromEntries(cans.map(c => [c.id, text(c.name)])) }
+      ...Object.fromEntries([...cans.map(c => [c.id, text(c.name)]), ...crackerIds.map(id => [id, text(crackerKinds[id].name)])]) }
     function shortcut(id) {
       const key = bag.slotFor(id)
       const title = tr('Клавиша', 'Shortcut') + ' · ' + labels[id]
@@ -242,7 +245,21 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       </div>
       <div class="itemActions"><button data-hold="${id}" ${disabled}>${s.can === id ? putAway : hold}</button></div>
     </div>`
-    const cards = { ...Object.fromEntries(cans.map(c => [c.id, bag.cans.has(c.id) && spray(c)])), lens, rockets: (bag.rockets || s.planted) && rockets,
+    const banger = id => {
+      const away = bag.stored.has(id)
+      return `<div class="item">
+      <div class="entry">${icon(id === 'owls' ? Bomb : PartyPopper, 36)}
+        <div><b>${labels[id]} × ${bag.crackers(id)}</b>
+        <small>${id === 'owls' ? tr('Подожгите фитиль и бросьте', 'Light the fuse, then throw') : tr('Чиркните о коробок и бросьте', 'Strike on the box, then throw')}</small></div>
+        ${shortcut(id)}
+      </div>
+      <div class="itemActions">
+        ${away ? '' : `<button data-hold="${id}" ${disabled}>${s.cracker === id ? putAway : hold}</button>`}
+        <button data-move="${id}">${icon(away ? Backpack : Archive, 15)} ${away ? retrieve : tr('Отложить', 'Store')}</button>
+      </div>
+    </div>`
+    }
+    const cards = { ...Object.fromEntries(crackerIds.map(id => [id, bag.crackers(id) && banger(id)])), ...Object.fromEntries(cans.map(c => [c.id, bag.cans.has(c.id) && spray(c)])), lens, rockets: (bag.rockets || s.planted) && rockets,
       sparklers: (bag.sparklers || s.sparkler) && sparklers, snowball: s.hasSnowball && snowball }
     return `<small class="slotHint">${tr('Цифра берёт предмет или убирает его. Нажмите на номер, чтобы сменить клавишу.',
       'Press a number to hold or put away an item. Select its number to change the key.')}</small>` + [false, true].map(archive => {
@@ -280,7 +297,8 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
   function render(view, focus) {
     page = view
 
-    const itemTypes = 1 + Number(!!(bag.rockets || s.planted)) + Number(!!(bag.sparklers || s.sparkler)) + Number(!!s.hasSnowball) + bag.cans.size
+    const itemTypes = 1 + Number(!!(bag.rockets || s.planted)) + Number(!!(bag.sparklers || s.sparkler)) + Number(!!s.hasSnowball) + bag.cans.size +
+      crackerIds.filter(id => bag.crackers(id)).length
     const apps = {
       achievements: [tr('Достижения', 'Achievements'), Trophy, bag.earned.size, Object.keys(badges).length],
       cats: [tr('Кошки', 'Cats'), Cat, bag.seen.size, cats.length],

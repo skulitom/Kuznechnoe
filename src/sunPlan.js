@@ -9,6 +9,10 @@ export const rise = 2.86
 export const stair = { wall: 7.82, divider: 9.42, start: 3.43, end: 6.59, count: 9 }
 export const counter = { front: 4.89, back: 5.83, left: 6.04, right: 7.26 }
 export const rocketStand = { x: 4.79, d: 5.11, pack: 6 }
+export const crackerStand = { x: 3.87, d: 5.11 }
+// The four trays from left to right, and where one ends and the next begins.
+const trays = [['petards', crackerStand.x], ['owls', (crackerStand.x + rocketStand.x) / 2], ['rockets', rocketStand.x + .001], ['sparklers', Infinity]]
+export const sunPacks = trays.map(([id]) => id)
 export const freezer = [3.02, 5.55, 0.34, 1.31]
 export const clerk = [4.96, 6.25]
 const width = 12,
@@ -46,16 +50,16 @@ export function sunAction(s) {
   if (!p) return
   const [u, d] = p
   const front = Math.cos(s.yaw + shopAngle)
-  if (s.sunUpper && u > 3.35 && u < stair.wall && d > 2.32 && d < 7.7) {
+  if (s.sunUpper && u > 2.6 && u < stair.wall && d > 2.32 && d < 7.7) {
     // Serve the whole upstairs till, including the aisle by the fireworks shelf.
-    const dx = Math.max(rocketStand.x, Math.min(6.65, u)) - u
+    const dx = Math.max(crackerStand.x, Math.min(6.65, u)) - u
     const dd = (d > counter.back ? 7.88 : rocketStand.d) - d
     const side = -Math.sin(s.yaw + shopAngle)
     if (dd * front + dx * side > .38 * Math.hypot(dx, dd)) {
-      // Project the view onto the divider between the two trays. Keep
-      // the whole counter usable when approached from the side aisle.
+      // Project the view onto the line of trays. Keep the whole counter
+      // usable when approached from the side aisle.
       const across = Math.abs(front) > .1 ? u + (rocketStand.d - d) * side / front : u
-      return across > rocketStand.x + .001 ? 'sparklers' : 'rockets'
+      return trays.find(([, end]) => across <= end)[0]
     }
   }
   if (
@@ -95,7 +99,7 @@ export function sunStatus(s) {
 }
 export function useSunDoor(s) {
   const action = sunAction(s)
-  if (!action || action === 'rockets' || action === 'sparklers') return false
+  if (!action || sunPacks.includes(action)) return false
   if (action === 'raise' || action === 'lower') s.sunHatch = action === 'raise'
   else {
     s.sunOpen = action === 'open'

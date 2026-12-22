@@ -1,4 +1,4 @@
-import { clerk, counter, freezer, rocketStand } from './sunPlan.js'
+import { clerk, counter, crackerStand, freezer, rocketStand } from './sunPlan.js'
 
 const oak = 0xaf693c,
   wood = 0x72452e,
@@ -111,6 +111,46 @@ function rings({ cylinder, produce: oval }, x, y, d) {
   oval(x, y + 0.301, d, 0.052, 0.052, 0.052, red)
 }
 
+// Two open trays to the left of the rockets: boxes of little woodpeckers
+// with their heads showing, and fat owls standing on their ends.
+function firecrackers({ box, cylinder }, sign) {
+  const { x, d } = crackerStand
+  // They stand on the glass case, a little higher than the wooden counter.
+  const top = .087
+  for (const side of [-1, 1]) {
+    const u = x + side * .224, small = side < 0
+    box(u, 1.096 + top, d, .428, .16, .30, small ? 0xb8751c : 0x1c1924)
+    box(u, 1.176 + top, d, .434, .014, .31, small ? 0x167f7a : 0xec1f78)
+    sign(small ? 'petards' : 'owls', u, 1.095 + top, d - .152, .422, .14)
+  }
+  const left = x - .224
+  for (let i = 0; i < 3; i++) {
+    const u = left + (i - 1) * .137, y = 1.284 + top
+    box(u, y, d + .07, .124, .2, .07, 0xf5b92c)
+    sign('petardBox', u, y, d + .034, .124, .2)
+    box(u, y - .032, d + .034, .128, .006, .072, 0x167f7a)
+  }
+  // An opened box lies in front, two rows deep.
+  box(left, 1.205 + top, d - .07, .25, .045, .1, 0x8a5a1c)
+  for (let i = 0; i < 12; i++) for (let k = 0; k < 2; k++) {
+    const u = left + (i - 5.5) * .0195, row = d - .092 + k * .044
+    cylinder(u, 1.236 + top, row, .0074, .05, 0x9c4038)
+    cylinder(u, 1.264 + top, row, .0082, .013, 0xf2c433)
+  }
+  const right = x + .224
+  for (const k of [-1, 1]) {
+    box(right + k * .104, 1.262 + top, d + .082, .196, .15, .044, 0x17151d)
+    sign('owlBox', right + k * .104, 1.262 + top, d + .059, .194, .148)
+  }
+  for (let i = 0; i < 4; i++) {
+    const u = right + (i - 1.5) * .096, row = d - .06 + .018 * (i % 2)
+    cylinder(u, 1.238 + top, row, .0225, .12, 0x1d1a24)
+    cylinder(u, 1.196 + top, row, .0232, .008, gold)
+    cylinder(u, 1.3 + top, row, .0235, .016, 0xec1f78)
+    cylinder(u + .003, 1.325 + top, row, .0045, .042, 0x3f9a3a, 0, -.16)
+  }
+}
+
 export function fitCounter(parts, sign, glass, upper) {
   const { box, label, cylinder, panel } = parts
   const front = counter.front,
@@ -192,6 +232,7 @@ export function fitCounter(parts, sign, glass, upper) {
       cylinder(v, 1.348, row, .005, .116, steel)
       cylinder(v, tip + .095, row, .011, .19, 0x857a6d)
     }
+    firecrackers(parts, sign)
   } else {
     shopkeeper(parts, sign)
     // Small scale and weighing pan beside the till.

@@ -182,7 +182,8 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
       if (pressed || s.spraying) release()
       return false
     }
-    const wanted = s.can || waiting.some(close) ||
+    // A firecracker also has to land on the ground you see.
+    const wanted = s.can || s.cracker || waiting.some(close) ||
       cans.some(c => !found.has(c.id) && hypot(c.spot[0] - s.x, c.spot[1] - s.z) < 30)
     let changed = false
     if (wanted) {
