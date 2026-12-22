@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
-import { invitation, inviteText, position, readPosition, walkParty } from '../src/walkParty.js'
+import { invitation, inviteText, poseActions, position, readPosition, walkParty } from '../src/walkParty.js'
 import { wavePose, waveDuration } from '../src/wave.js'
 import { trailWalker } from '../src/trailWalker.js'
 import { walker } from '../src/walk.js'
@@ -11,7 +11,7 @@ import { shopPoint } from '../src/shopPlan.js'
 import { inSunShop, sunUpper } from '../src/sunPlan.js'
 import { eastMap } from '../src/eastRidge.js'
 import { snowPlay, sparkLife } from '../src/snowPlay.js'
-import { pocket } from '../src/pocket.js'
+import { heldItem, pocket } from '../src/pocket.js'
 import { canShare, catchTime, sparkCatcher } from '../src/sparkShare.js'
 
 const code = 'K1-' + 'a'.repeat(32) + '-' + 'b'.repeat(32)
@@ -461,6 +461,34 @@ test('the first step and a shared sky change reach ready links before the next t
   slow.dataChannel.bufferedAmount = 0
   t.mock.timers.tick(40)
   assert.deepEqual(slow.out, [rain, JSON.stringify(mine)])
+})
+
+test('shoulder jump timing and using an item are urgent, ordinary animation frames are not', () => {
+  const changed = poseActions()
+  const state = { ...pose, jump: 0 }
+  const step = edit => {
+    Object.assign(state, edit)
+    return changed(state, player, heldItem(state))
+  }
+  assert.ok(step({}))
+  assert.ok(!step({ x: 156, crouch: .48 }))
+  assert.ok(step({ crouch: .5499 })) // 0.55 on the wire
+  assert.ok(!step({ crouch: .67 }))
+  assert.ok(step({ crouch: .5 }))
+  assert.ok(step({ onShoulders: true, jump: .85 }))
+  assert.ok(!step({ jump: 1.1 }))
+  assert.ok(step({ onShoulders: false, jump: 1.6 }))
+  assert.ok(!step({ jump: 1.8 }))
+  assert.ok(step({ jump: 0, sparkler: true }))
+  assert.ok(step({ sparkTime: 12 }))
+  assert.ok(!step({ sparkTime: 11.9 }))
+  assert.ok(step({ reaching: true, stroke: 2 }))
+  assert.ok(!step({ sparkTime: 11.8 }))
+  assert.ok(step({ reaching: false }))
+  assert.ok(step({ sparkler: false, can: 'red' }))
+  assert.ok(step({ spraying: 3 }))
+  assert.ok(!step({ spraying: 2.5 }))
+  assert.ok(step({ spraying: 0 }))
 })
 
 test('a mid-run action goes out early once, then the newest pose catches up even on a busy link', t => {

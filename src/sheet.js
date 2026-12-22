@@ -8,6 +8,11 @@
 // edge jagged in a worker. List it in paintWorker.js.
 export const away = (surface, ...tag) => (width, height, draw, options) => surface(width, height, draw, { ...options, away: tag })
 
+// A spare canvas for a painter, on the page or in a worker.
+export const spare = (width, height) => typeof document === 'undefined'
+  ? new OffscreenCanvas(width, height)
+  : Object.assign(document.createElement('canvas'), { width, height })
+
 // Pictures packed in rows on one square sheet, tallest first, with a gap so
 // that neighbours never bleed into each other.
 export function pack(sizes, size) {

@@ -37,7 +37,7 @@ function warmUp() {
   g.getImageData(0, 0, 1, 1)
 }
 
-async function work({ data: [id, name, args] }) {
+async function picture(name, args) {
   let canvas
   // The painter runs just as it does on the page. Draw only the sheet asked for.
   painters[name]((width, height, draw, options) => {
@@ -47,9 +47,20 @@ async function work({ data: [id, name, args] }) {
     }
     return {}
   }, ...args)
-  const bitmap = canvas && await createImageBitmap(canvas, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
-  postMessage([id, bitmap], bitmap ? [bitmap] : [])
+  return createImageBitmap(canvas, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
 }
+
+async function work({ data: [id, name, args] }) {
+  try {
+    const bitmap = await picture(name, args)
+    postMessage([id, bitmap], [bitmap])
+  } catch (error) {
+    // Without a picture the page paints this one itself, instead of waiting.
+    console.warn(name, error)
+    postMessage([id])
+  }
+}
+
 if (typeof WorkerGlobalScope !== 'undefined') {
   onmessage = work
   setTimeout(() => {

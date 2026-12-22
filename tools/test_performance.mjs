@@ -8,6 +8,8 @@ import { billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDet
 import { ridgeCulling, ridgeHorizon } from '../src/ridgeCulling.js'
 import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
 import { drawOrder } from '../src/drawOrder.js'
+import { drawEverything } from '../src/warmUp.js'
+import { saplings } from '../src/saplings.js'
 import { graniteField, rubbleSize } from '../src/granite.js'
 import { yardRoofs } from '../src/yardRoofs.js'
 import { indexedNormals } from '../src/meshNormals.js'
@@ -602,7 +604,7 @@ test('reflection culling never blocks on the GPU or reuses a hidden view after a
   const draw = (stream = false) => {
     camera.updateMatrixWorld()
     const reflect = visibility.needsMirror(gl, camera, stream)
-    visibility.begin(gl)
+    visibility.begin(gl, camera)
     visibility.end(gl)
     return reflect
   }
@@ -616,6 +618,12 @@ test('reflection culling never blocks on the GPU or reuses a hidden view after a
   for (let i = 0; i < 40; i++) {
     camera.rotation.y += 0.08
     camera.position.x += 0.2
+    assert.equal(draw(), false)
+  }
+  // Still behind the hill after walking 10 metres and turning 40 degrees.
+  for (let i = 1; i <= 20; i++) {
+    camera.position.x += .5
+    camera.rotation.y += .035
     assert.equal(draw(), false)
   }
   // Water that turns up is seen on the next frame, and so is its loss.
@@ -635,6 +643,9 @@ test('reflection culling never blocks on the GPU or reuses a hidden view after a
   ready = Infinity
   assert.equal(draw(), false)
   camera.rotation.y += 0.4
+  assert.ok(draw())
+  assert.equal(draw(), false)
+  camera.fov = 35
   assert.ok(draw())
   assert.equal(issued, ended)
 })
@@ -725,6 +736,72 @@ test('splitting a town-wide surface keeps every face, its order and its buffers'
   ground.material = new T.MeshBasicMaterial()
   for (const part of parts) assert.equal(part.material, ground.material)
   assert.ok(ground.children.every(part => part.castShadow))
+})
+
+test('dense saplings keep their roots and shared detail while groups behind the eye can be skipped', () => {
+  const scene = new T.Scene()
+  const roots = Array.from({ length: 256 }, (_, i) => [2 + 4 * (i % 16), 2 + 4 * (i >> 4), 1])
+  saplings(scene, [roots], () => 3, {}, () => .5, false, {})
+  const plants = scene.children.filter(o => o.isInstancedMesh)
+  assert.ok(plants.length > 1)
+  const camera = new T.PerspectiveCamera(75, 1, .1, 1000)
+  camera.position.set(31, 4, 31)
+  camera.updateMatrixWorld()
+  const view = new T.Frustum().setFromProjectionMatrix(
+    new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+  const visible = plants.filter(p => p.intersectsFrustum(view))
+  assert.ok(visible.length && visible.length < plants.length)
+  const matrix = new T.Matrix4(), actual = []
+  camera.position.z = 155
+  const full = plants[0].geometry.index
+  for (const patch of plants) {
+    for (let i = 0; i < patch.count; i++) {
+      patch.getMatrixAt(i, matrix)
+      actual.push([matrix.elements[12], matrix.elements[14]])
+    }
+    patch.onBeforeRender(null, scene, camera)
+    assert.equal(patch.geometry.index, full, 'no premature change at the far edge')
+    assert.ok(patch.castShadow && patch.receiveShadow)
+  }
+  assert.deepEqual(actual.sort(), roots.map(([x, z]) => [x, z]).sort())
+})
+
+test('one-pixel warm-up samples instances and restores colour and shadow draws even on failure', () => {
+  const scene = new T.Scene()
+  const leaves = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry())
+  leaves.instanceCount = 3500
+  const grass = new T.Mesh(leaves)
+  grass.visible = false
+  leaves.setDrawRange(3, 300)
+  const trunk = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), 800)
+  const shadow = () => { trunk.count = 800 }
+  const main = () => { trunk.count = 400 }
+  trunk.onBeforeShadow = shadow
+  trunk.onBeforeRender = main
+  scene.add(grass, trunk)
+  const renderer = {
+    shadowMap: {},
+    setScissor() {},
+    setScissorTest(value) { this.scissor = value },
+    render() {
+      trunk.onBeforeShadow()
+      assert.equal(trunk.count, 1)
+      trunk.onBeforeRender()
+      assert.equal(trunk.count, 1)
+      assert.equal(trunk.geometry.drawRange.count, Infinity, 'draw all material groups')
+      assert.equal(leaves.instanceCount, 1)
+      assert.deepEqual(leaves.drawRange, { start: 3, count: 3 })
+      assert.ok(grass.visible && !grass.frustumCulled)
+      throw Error('interrupted')
+    },
+  }
+  assert.throws(() => drawEverything(renderer, scene, new T.Camera()), /interrupted/)
+  assert.equal(trunk.count, 800)
+  assert.equal(trunk.onBeforeRender, main)
+  assert.equal(trunk.onBeforeShadow, shadow)
+  assert.equal(leaves.instanceCount, 3500)
+  assert.deepEqual(leaves.drawRange, { start: 3, count: 300 })
+  assert.ok(!grass.visible && grass.frustumCulled && !renderer.scissor && renderer.shadowMap.needsUpdate)
 })
 
 test('ridge occlusion needs continuous high ground across the full batch, in every direction', () => {

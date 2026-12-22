@@ -51,8 +51,11 @@ export function paintShop(hire = newWorker, hands = 2) {
       workers[count % workers.length].postMessage([count, name, args])
       return true
     },
-    async done() {
+    // The page takes over from a worker that has gone quiet.
+    async done(limit = 10000) {
+      const late = setTimeout(close, limit)
       if (asked.size) await new Promise(resolve => waiting.push(resolve))
+      clearTimeout(late)
       close()
     },
   }

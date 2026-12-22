@@ -35,7 +35,7 @@ export function reuseReflection(last, camera, age) {
 export function waterVisibility() {
   const free = [], asked = []
   let active = null, made = 0, visible = true, ignore = 0
-  let x, y, z, yawX, yawY, yawZ
+  let x, y, z, yawX, yawY, yawZ, fov, aspect
   return {
     needsMirror(gl, camera, nearWater) {
       while (asked.length && gl.getQueryParameter(asked[0], gl.QUERY_RESULT_AVAILABLE)) {
@@ -46,9 +46,12 @@ export function waterVisibility() {
       }
       const m = camera.matrixWorld.elements
       const still = (m[12] - x) ** 2 + (m[13] - y) ** 2 + (m[14] - z) ** 2 <= 9 &&
-        m[8] * yawX + m[9] * yawY + m[10] * yawZ >= 0.95
+        m[8] * yawX + m[9] * yawY + m[10] * yawZ >= 0.95 &&
+        Math.abs(camera.fov - fov) < 5 && camera.aspect === aspect
       x = m[12]; y = m[13]; z = m[14]
       yawX = m[8]; yawY = m[9]; yawZ = m[10]
+      fov = camera.fov
+      aspect = camera.aspect
       if (!still) {
         visible = true
         // These answers are about the view before the jump.

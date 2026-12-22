@@ -1293,6 +1293,11 @@ export function forest(
       vec3 tint=mix(pine,birch,leaf)*(.61+species.z*.67);
       if(base.x>1290. && base.x<1910. && base.z>15. && base.z<546.){
         tint*=mix(vec3(1.),vec3(.59,.72,.81),smoothstep(4.,13.,base.w));
+        // Light passes between the whorls of the young pines. Carry that
+        // lighter colour into the distant crowns against the snow.
+        if(base.x>1660. && base.z>250. && base.z<440. && leaf<.5){
+          tint+=vec3(.13,.14,.055)*(1.-smoothstep(1.5,3.8,base.w))*(.35+.65*season.z);
+        }
       }
       if(base.x>1370.&&base.x<1730.&&base.z> -813.&&base.z< -478.){
         tint*=mix(vec3(1.),vec3(.59,.65,.57),smoothstep(2.,9.,base.w));

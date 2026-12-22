@@ -6,9 +6,14 @@ import { paintShop } from '../src/paintShop.js'
 import { painters } from '../src/paintWorker.js'
 import { granite, leafMat, numbers, planterPaint } from '../src/fountainPaint.js'
 import { pictures } from '../src/pictures.js'
+import { trails, yard } from '../src/milkaPlan.js'
 
 // A canvas that accepts everything.
-const canvas = new Proxy(function () {}, { get: () => canvas, set: () => true, apply: () => canvas })
+const canvas = new Proxy(function () {}, {
+  get: (target, key) => key === Symbol.toPrimitive ? () => 0 : canvas,
+  set: () => true,
+  apply: () => canvas,
+})
 const turn = () => new Promise(resolve => setImmediate(resolve))
 
 test('every painter that may work away from the page is known to the worker', () => {
@@ -24,15 +29,25 @@ test('every painter that may work away from the page is known to the worker', ()
   assert.deepEqual([...marked].sort(), Object.keys(painters).sort())
 })
 
-test('a painter asks for the same sheet on the page and in the worker', () => {
-  // These need nothing but the surface, as in most calls from the town.
-  for (const name of ['wallPaint', 'stairPaint', 'groceryPrint', 'shopPrint', 'pharmacyPrint', 'driveMask', 'hallFloor', 'floorShade', 'yardShadows', 'stopArtwork']) {
-    const tags = []
+test('every painter draws its own sheet without a page', t => {
+  // A worker has these, and no document.
+  globalThis.Path2D ??= class {}
+  globalThis.OffscreenCanvas = class { getContext() { return canvas } }
+  t.after(() => { delete globalThis.OffscreenCanvas })
+  assert.equal(typeof document, 'undefined')
+  const room = { left: 0, front: 0, width: 5, depth: 4 }
+  const args = { granite: [7], planterPaint: [7], sandMap: [yard, trails], grocerFloorPrint: [room, { door: 1, joint: 2, aisle: 3 }] }
+  for (const name in painters) {
+    let drawn = 0
     painters[name]((width, height, draw, options) => {
-      if (options?.away) tags.push([options.away[0], width > 0 && height > 0])
+      if (options?.away?.[0] !== name) return {}
+      assert.ok(width > 0 && height > 0, name)
+      assert.deepEqual(options.away.slice(1), args[name] ?? [], name + ' has to send all that it needs')
+      draw(canvas, width, height)
+      drawn++
       return {}
-    })
-    assert.deepEqual(tags, [[name, true]], name)
+    }, ...args[name] ?? [])
+    assert.equal(drawn, 1, name)
   }
 })
 
@@ -121,6 +136,14 @@ test('building waits for warm workers, though never for long', async () => {
   assert.ok(performance.now() - begun < 2000)
   await work.done()
   await slow.done()
+})
+
+test('a worker that never answers does not hold up the town', async () => {
+  const { work, workers } = shop(), map = new T.Texture()
+  work.order(map, ['a'], () => 'by hand')
+  await work.done(20)
+  assert.equal(map.image, 'by hand')
+  assert.ok(workers.every(w => w.gone))
 })
 
 // Stand-ins for the browser: every file is `sizes[url]` megapixels.

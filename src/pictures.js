@@ -150,11 +150,14 @@ export function pictures(most = 0, watch = file => file) {
   }
 
   // Call once the materials have chosen the colour space and filters.
-  async function upload(renderer) {
+  async function upload(renderer, limit = 10000) {
+    // Decode on the page after all if the worker has gone quiet.
+    const late = setTimeout(() => helper?.close(), limit)
     while (queue.length) {
       const picture = queue.shift(), bitmap = await picture.bitmap
       if (bitmap) send(renderer, picture, bitmap)
     }
+    clearTimeout(late)
     helper?.close()
     // A material may have changed its mind since. Then send the picture again.
     for (const { texture, chosen } of sent.splice(0)) if (settings(texture) !== chosen) texture.needsUpdate = true
