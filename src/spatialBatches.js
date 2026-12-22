@@ -10,6 +10,17 @@ export function cullByBox(mesh, box) {
   }
 }
 
+// Static, world-space stands and stone fields often run along a diagonal.
+// Their instanced sphere and box can each reject corners the other includes.
+export function boundInstances(mesh) {
+  mesh.matrixAutoUpdate = false
+  mesh.computeBoundingSphere()
+  mesh.computeBoundingBox()
+  mesh.intersectsFrustum = function (frustum) {
+    return frustum.intersectsSphere(this.boundingSphere) && frustum.intersectsBox(this.boundingBox)
+  }
+}
+
 // Enclose the camera and its reflection in a horizontal wedge. Use the
 // widest edge of the tilted view. A view that includes straight up or
 // down needs all directions, as does an orthographic camera.
@@ -137,10 +148,12 @@ export function propMesh(geo, material, parts) {
   return mesh
 }
 
+export const forestRange = { shrubs: 430, mid: 1520, far: 2700 }
+
 // Billboards are positioned in the vertex shader. Three's default bound would
 // enclose only the unit quad at the origin. Use the real bases and leave room
 // for the tallest crown to turn, lean and sway, including in the shadow pass.
-export function billboardTiles(source, material, span) {
+export function billboardTiles(source, material, span, forest = false) {
   const { base } = source.attributes
   const cells = new Map()
   for (let i = 0; i < base.count; i++) {
@@ -149,7 +162,22 @@ export function billboardTiles(source, material, span) {
     cells.get(key).push(i)
   }
   const meshes = []
-  for (const list of cells.values()) {
+  for (const indices of cells.values()) {
+    // The forest shader already clips individual trees. Put the longest
+    // ranges first so a whole band can be skipped without a buffer upload.
+    let list = indices, farCount, trees
+    if (forest) {
+      const { species } = source.attributes
+      const far = [], mid = [], shrubs = []
+      for (const i of indices) {
+        if (species.getX(i) > 7.5) shrubs.push(i)
+        else if (species.getW(i) < .36) mid.push(i)
+        else far.push(i)
+      }
+      farCount = far.length
+      trees = farCount + mid.length
+      list = far.concat(mid, shrubs)
+    }
     const geo = new T.InstancedBufferGeometry()
     geo.setIndex(source.index)
     for (const [key, attr] of Object.entries(source.attributes)) {
@@ -170,6 +198,16 @@ export function billboardTiles(source, material, span) {
     geo.boundingSphere = bounds.getBoundingSphere(new T.Sphere())
     geo.boundingSphere.radius += 2 * height
     const mesh = new T.Mesh(geo, material)
+    if (forest) {
+      // Test the closest possible base, including on the mirrored pass.
+      // The sun has no range cutoff and must see the entire patch.
+      const bases = bounds.clone(), all = list.length
+      mesh.onBeforeRender = (_, scene, camera) => {
+        const d = bases.distanceToPoint(camera.position) - 1 // leave a metre for float rounding
+        geo.instanceCount = d > forestRange.far ? 0 : d > forestRange.mid ? farCount : d > forestRange.shrubs ? trees : all
+      }
+      mesh.onBeforeShadow = () => { geo.instanceCount = all }
+    }
     cullByBox(mesh, bounds.expandByScalar(2 * height))
     mesh.matrixAutoUpdate = false
     meshes.push(mesh)

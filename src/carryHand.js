@@ -13,7 +13,7 @@ import { eatTime, throwTime as tossTime } from './forage.js'
 import { flingTime } from './tossPlan.js'
 import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
 import { foodModel } from './foodModel.js'
-import { food, mealPose, mealTime } from './foodPlan.js'
+import { food, mealPose, mealTime, remains } from './foodPlan.js'
 
 const wool = new T.MeshLambertMaterial({ color: 0x334b64 })
 const trim = new T.MeshLambertMaterial({ color: 0xffbf54 })
@@ -342,10 +342,19 @@ export function foodHand(id) {
   return hand
 }
 
+// Camera motion forces an update down the entire hierarchy, even for
+// stowed items. These branches are purely visual and always inherit a
+// fresh camera transform on the frame they come back into view.
+class HandGroup extends T.Group {
+  updateMatrixWorld(force) {
+    if (this.visible) super.updateMatrixWorld(force)
+  }
+}
+
 export function carryView(camera, ball) {
   const tip = new T.Vector3()
   const sleeve = new T.MeshLambertMaterial()
-  const group = new T.Group()
+  const group = new HandGroup()
   camera.add(group)
   function forearm(parent) {
     const arm = new T.Group()
@@ -382,7 +391,7 @@ export function carryView(camera, ball) {
   }
 
   // The other hand brings the box to strike on, or a lighter for the fuse.
-  const other = new T.Group(), helpers = {}, bangers = {}
+  const other = new HandGroup(), helpers = {}, bangers = {}
   other.visible = false
   camera.add(other)
   function helper(kind) {
@@ -485,8 +494,8 @@ export function carryView(camera, ball) {
       helper(id)
     }
     for (const id of findOrder) make.finds(id)
-    // Between them these four use every material that food is made of.
-    for (const id of ['mishka', 'buratino', 'smetana', 'kruzhka']) make.meal(id)
+    // Between them these five use every material that food is made of.
+    for (const id of ['mishka', 'buratino', 'smetana', 'kruzhka', 'dushes']) make.meal(id)
   }
   function draw(s, play, visible, slot, reduced) {
     const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds, meal = s.food
@@ -595,7 +604,7 @@ export function carryView(camera, ball) {
       const eating = age < mealTime[way], now = reduced || !eating ? Infinity : age, jaw = eating ? .008 * Math.sin(15 * age) : 0
       const { raise, tug, chew, dip, carry, away, piece: held, reach, twist, open } = mealPose(way, now, s.mealRound)
       const size = h * Math.min(2.45, camera.aspect * 3.1), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect)
-      show(s.foodLeft, eating && open)
+      show(way === 'drink' ? remains(s.foodLeft, age) : s.foodLeft, eating && open)
       // The empty bottle or packet goes down before the next one comes up.
       if (!s.foodLeft && eating && !reduced) lift *= 1 - T.MathUtils.smoothstep(age, mealTime[way] - .34, mealTime[way])
       group.scale.setScalar(size)

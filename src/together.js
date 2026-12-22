@@ -2,6 +2,7 @@ import { UsersRound, Check, Copy, Footprints, UserRoundPlus, MapPin, LogOut, Han
 import { tr } from './language.js'
 import { invitation, inviteText, position, walkParty } from './walkParty.js'
 import { trailWalker } from './trailWalker.js'
+import { heldItem } from './pocket.js'
 import { markerColor, partySize } from './partyPlayers.js'
 import { waveDuration, wavePose } from './wave.js'
 import { canShare, sparkCatcher } from './sparkShare.js'
@@ -13,6 +14,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   const others = []
+  let yaw, pitch, hand, airborne, seat
   const visitors = new Map()
   // The rockets each friend has left standing, by player.
   const standing = new Map()
@@ -200,6 +202,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const old = others[index]
       const current = { ...p, slot, planted: standing.get(slot) }
       if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => current[k] !== old[k])) {
+        // Keep arrival time local. A first step after a pause gets the whole frame.
+        entry.receivedAt = entry.moving > 0 ? performance.now() : null
         entry.moving = 0.64
         if (old && ((p.lens && !old.lens) || (p.rocket && !old.rocket) || (p.sparkler && !old.sparkler) || (p.snowball && !old.snowball) || (p.can && p.can !== old.can) || (p.cracker && p.cracker !== old.cracker) || (p.finds && p.finds !== old.finds) || (p.food && p.food !== old.food))) {
           entry.incoming = 0
@@ -544,6 +548,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     remember,
     acceptLink,
     get others() { return others },
+    get waving() { return others.some(p => visitors.get(p.slot).incoming > 0) },
     // An unlit sparkler in a friend's hand that this player can light.
     get sparkTarget() {
       if (!s.sparkTime || !others.some(p => p.sparkTime === 0)) return
@@ -560,6 +565,19 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         invalidate()
       }
       if (!others.length) return
+      if (s.mode === 'walk') {
+        // Looking around doesn't move the feet. Also get jumps and item
+        // changes out promptly when already walking, once per simulation frame.
+        const item = s.finds || s.food || heldItem(s)
+        const jumping = !s.onShoulders && s.jump > .03
+        const action = item !== hand || jumping !== airborne || seat !== s.seat
+        if (action || s.yaw !== yaw || s.pitch !== pitch) party.moved(action)
+        yaw = s.yaw
+        pitch = s.pitch
+        hand = item
+        airborne = jumping
+        seat = s.seat
+      }
       reply = Math.max(0, reply - dt)
       const lighter = catchSpark(s.sparkler && !s.sparkTime && !s.wave ? remember() : null, others, dt)
       if (lighter) onSpark()
@@ -572,7 +590,9 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         }
         if (camera || s.mode === 'aerial') {
           if (entry.pickup) entry.pickup = Math.max(0, entry.pickup - dt)
-          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced), entry.pickup, points.arm(p.slot))
+          const age = entry.receivedAt == null ? Infinity : (performance.now() - entry.receivedAt) / 1000
+          entry.receivedAt = null
+          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced), entry.pickup, points.arm(p.slot), age)
           if (entry.moving > 0 || p.sparkTime || p.lit) invalidate()
           entry.moving -= dt
         }

@@ -31,9 +31,35 @@ import {
   Eye,
   EyeOff,
   ShoppingBasket,
+  Building,
+  LifeBuoy,
+  ThermometerSnowflake,
+  Cherry,
+  Utensils,
+  CloudLightning,
+  TreePine,
+  Medal,
+  MountainSnow,
+  Route,
+  Construction,
+  Church,
+  RadioTower,
+  Fish,
+  Trees,
+  Pickaxe,
+  MapPinned,
+  UsersRound,
+  Hand,
+  Sofa,
+  ChevronsUp,
+  RotateCcw,
+  Flame,
+  Link,
+  PartyPopper,
 } from 'lucide'
 import { albumCats as cats, visitors, outNow } from './cats.js'
-import { album, badges, slotKey, slotKeys, themes } from './pocket.js'
+import { badges, chapters } from './badges.js'
+import { album, slotKey, slotKeys, themes } from './pocket.js'
 import { carried } from './items.js'
 import { secrets } from './secrets.js'
 import { tr, english } from './language.js'
@@ -49,6 +75,34 @@ const badgeIcons = {
   swim: Waves,
   bench: Armchair,
   secret: Sparkles,
+  roof: Building,
+  farSwim: LifeBuoy,
+  ice: ThermometerSnowflake,
+  berries: Cherry,
+  snacks: Utensils,
+  storm: CloudLightning,
+  newYear: TreePine,
+  farSteps: Medal,
+  summit: Mountain,
+  hills: MountainSnow,
+  sunrise: Sunrise,
+  trek: Route,
+  ruins: Construction,
+  overlook: Church,
+  mast: RadioTower,
+  pond: Fish,
+  bog: Trees,
+  quarry: Pickaxe,
+  places: MapPinned,
+  together: UsersRound,
+  waves: Hand,
+  sideBySide: Sofa,
+  shoulders: ChevronsUp,
+  flip: RotateCcw,
+  snowball: Snowflake,
+  spark: Flame,
+  roped: Link,
+  four: PartyPopper,
 }
 
 const visitClues = {
@@ -65,6 +119,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
   const text = (pair) => tr(pair[0], pair[1])
+  const amount = n => n.toLocaleString(english ? 'en-US' : 'ru-RU')
   const tick = () => {
     const now = new Date()
     const clock = modal.querySelector('time')
@@ -104,16 +159,19 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
     if (out) out.textContent = count + ' / ' + visitors.length
   }
   function achievements() {
-    return Object.entries(badges)
-      .map(([id, words]) => {
-        const done = bag.earned.has(id)
-        return `<div class="entry ${done ? 'earned' : ''}">
+    const entry = id => {
+      const words = badges[id], done = bag.earned.has(id), count = !done && bag.progress(id)
+      return `<div class="entry ${done ? 'earned' : ''}" data-badge="${id}">
         <i>${icon(badgeIcons[id], 22)}</i>
-        <div><b>${text(words)}</b><small>${tr(words[2], words[3])}</small></div>
-        ${done ? `<span aria-label="${tr('Получено', 'Unlocked')}" role="img">${icon(Check, 18)}</span>` : ''}
+        <div><b>${text(words)}</b><small>${tr(words[2], words[3])}</small>
+        ${count?.[0] ? `<progress value="${count[0]}" max="${count[1]}" aria-label="${count[0]} / ${count[1]}"></progress>` : ''}</div>
+        ${done ? `<span aria-label="${tr('Получено', 'Unlocked')}" role="img">${icon(Check, 18)}</span>`
+          : count?.[0] ? `<em aria-hidden="true">${amount(count[0])}<small>/ ${amount(count[1])}</small></em>` : ''}
       </div>`
-      })
-      .join('')
+    }
+    return chapters.map(({ name, note, ids }) => `<h3 class="chapter">${text(name)}
+      <span>${ids.filter(id => bag.earned.has(id)).length} / ${ids.length}</span></h3>
+      ${note ? `<p class="chapterNote">${text(note)}</p>` : ''}${ids.map(entry).join('')}`).join('')
   }
   function catAlbum() {
     catTab ??= visitors.some(cat => outNow(cat, s)) ? 'visitors' : 'locals'
@@ -262,7 +320,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
     const home = view === 'home'
     const cheatTitle = tr('Читы', 'Cheats')
     const title = home ? tr('Кузнечное', 'Kuznechnoe') : view === 'cheats' ? cheatTitle : view === 'wallpaper' ? tr('Обои', 'Wallpaper') : apps[view][0]
-    const steps = bag.steps.toLocaleString(english ? 'en-US' : 'ru-RU')
+    const steps = amount(bag.steps)
     const content = home
       ? `
       ${lakeWallpaper(bag.wallpaper)}

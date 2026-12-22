@@ -8452,6 +8452,7 @@ test('scooping requires accessible snow and clicking again throws a gravity-driv
   snow.step(0.4)
   assert.equal(snow.balls.length, 0)
   assert.equal(snow.bursts.length, 1)
+  assert.ok(snow.bursts[0].mine)
   snow.step(0.5)
   assert.equal(snow.bursts.length, 0)
   s.pitch = 1
@@ -8500,6 +8501,7 @@ test('the first walker shields those behind, including in a relayed throw with a
   snow.step(.5, [behind, thrower, first])
   assert.equal(snow.bursts.length, 1)
   assert.equal(snow.bursts[0].target, 1)
+  assert.ok(snow.bursts[0].hit && !snow.bursts[0].mine)
   assert.ok(snow.bursts[0].z < -4)
   assert.equal(snow.kick(), null)
   assert.ok(!snow.status().hitYou)

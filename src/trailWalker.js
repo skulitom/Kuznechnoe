@@ -285,7 +285,7 @@ export function trailWalker(reduced = false) {
   // the lips, so the hand comes closer as it gets shorter.
   const carried = pose([0, 0, 0], [0, 0, 0]), lifted = pose([0, 0, 0], [0, 0, 0]), mealPoses = { low: carried, high: lifted, flat: carried }
   const wristNow = new T.Vector3(), snack = new T.Vector3(), sip = new T.Vector3()
-  let clock = 0, round = 0, meal = mealPose('bite', Infinity), morsel
+  let clock = 0, round = 0, poured = 0, meal = mealPose('bite', Infinity), morsel
   function holdFood(hand, lying) {
     const { kind, way, lips } = hand.userData, side = kind !== 'wrap', plate = kind === 'plate'
     carried.place.set(side ? .15 : .19, lying ? .24 : side ? .335 : .31, -.37)
@@ -342,6 +342,7 @@ export function trailWalker(reduced = false) {
     reachFor(limb, wristNow, aside.set(.5 + .5 * far, -.8, .3 + .4 * far))
   }
   let puffed = 0
+  const follow = new T.Vector3()
   let yaw = 0,
     phase = 0,
     pace = 0,
@@ -378,7 +379,14 @@ export function trailWalker(reduced = false) {
     fore.quaternion.slerpQuaternions(atRest[1], stretched[1], lift)
     return lift > .16
   }
-  function update(p, dt, slot, camera, instant, wave, pickup = 0, aim = null) {
+  // Critically damped tracking of the latest 25 Hz sample. Integrate two
+  // cascaded 20 ms filters together, without predicting through a wall.
+  function track(target, dt) {
+    const t = dt * 50, decay = Math.exp(-t)
+    root.position.multiplyScalar(decay).addScaledVector(follow, t * decay).addScaledVector(target, 1 - (1 + t) * decay)
+    follow.lerp(target, 1 - decay)
+  }
+  function update(p, dt, slot, camera, instant, wave, pickup = 0, aim = null, age = Infinity) {
     if (!p) {
       root.visible = false
       previous = null
@@ -394,12 +402,20 @@ export function trailWalker(reduced = false) {
     shadow.visible = !seated && !p.onShoulders && !p.jumping && !p.climbing && p.depth < 0.03
     const pos = root.position
     const snap = !previous || Math.hypot(p.x - pos.x, p.z - pos.z, p.y - pos.y) > 7.5
-    const blend = snap || instant ? 1 : 1 - Math.exp(-dt * 16)
-    const dx = (p.x - pos.x) * blend,
-      dz = (p.z - pos.z) * blend
-    pos.x += dx
-    pos.z += dz
-    pos.y += (p.y - pos.y) * blend
+    const x = pos.x, z = pos.z
+    if (snap || instant) {
+      pos.copy(p)
+      follow.copy(p)
+    } else {
+      // At 30 fps, assigning every packet to a frame boundary makes a
+      // steady run pulse. Split the pre-arrival time between samples so
+      // even a packet just before drawing gets half a frame of response.
+      const prior = Math.max(0, dt - age) * .5
+      if (prior) track(previous, prior)
+      track(p, dt - prior)
+    }
+    const dx = pos.x - x, dz = pos.z - z
+    const blend = snap || instant ? 1 : 1 - Math.exp(-dt * 22)
     const facing = p.seatYaw ?? p.yaw
     yaw += Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw)) * blend
     // Look around without rotating legs through the backrest.
@@ -532,7 +548,12 @@ export function trailWalker(reduced = false) {
             fore.add(palm)
           }
           if (p.food && !meals[p.food]) fore.add(meals[p.food] = foodHand(p.food))
-          if (p.food) meals[p.food].userData.show(p.left, p.eating && meal.open)
+          if (p.food) {
+            // A gulp takes a moment, and a new bottle is full at once.
+            if (p.food !== previous?.food || p.left > poured || reduced) poured = p.left
+            else poured += (p.left - poured) * (1 - Math.exp(-7 * dt))
+            meals[p.food].userData.show(food(p.food).way === 'drink' ? poured : p.left, p.eating && meal.open)
+          }
           puffed = p.blowing ? puffed + dt : 0
           if (p.finds === 'clocks') gathered.clocks.userData.show(fluffLeft(p.fluff ?? 2, p.blowing ? puffed : undefined))
           else if (p.finds) gathered[p.finds].userData.show(p.finds === 'blueberries' ? 11 : 4, p.dry)
