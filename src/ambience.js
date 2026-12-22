@@ -38,9 +38,9 @@ export const indoors = (x, z) => roomAround(x, z) !== null
 // Clock presets change both the balance and the spacing of calls.
 // The missing clock on older walks and route samples means daytime.
 const periods = {
-  morning: { wind: 0.75, song: 1.14, gap: 1.4, insects: 0.065, frogs: 0.17, leaves: 0.15, frost: 0.19 },
+  morning: { wind: 0.75, song: 1.14, gap: 1.4, insects: 0.065, frogs: 0.17, leaves: 0.15, frost: 0.13 },
   daytime: { wind: 1, song: 1, gap: 9, insects: 0.12, frogs: 0.07, leaves: 0.31, frost: 0.12 },
-  evening: { wind: 0.78, song: 0.48, gap: 16, insects: 0.34, frogs: 0.32, leaves: 0.22, frost: 0.25 },
+  evening: { wind: 0.78, song: 0.48, gap: 16, insects: 0.34, frogs: 0.32, leaves: 0.22, frost: 0.14 },
   night: { wind: 0.57, song: 0, gap: 0, insects: 0.24, frogs: 0.22, leaves: 0.11, frost: 0 },
 }
 
