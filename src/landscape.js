@@ -568,6 +568,14 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       if(vViewPosition.z<32.){
         float shade=texture2D(rootShade,(rockP.xz-shadeCentre)/80.+.5).r;
         woods=max(woods,.89*smoothstep(.04,.59,shade));
+        // The map calls strips of ground under these crowns grass. The ground picture is
+        // dark there, so lay needles and leaves over it as in the woods on either side.
+        if(town.x>1540. && town.x<1940. && town.y< -150. && town.y> -560.){
+          float tone=dot(texture2D(map,vMapUv).rgb,vec3(.33));
+          float canopy=(1.-smoothstep(.026,.07,tone))*(1.-sandFill)*(1.-max(weights.y,weights.z));
+          woods=max(woods,.9*canopy);
+          diffuseColor.rgb=max(diffuseColor.rgb,vec3(.03,.026,.014)*canopy*(1.-season.z));
+        }
         if(woods>.01 && season.z<.5 && abs(bankWet)<.001){
           diffuseColor.rgb=forestBed(diffuseColor.rgb,town,woods,shade,length(vViewPosition));
         }

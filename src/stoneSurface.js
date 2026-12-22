@@ -139,8 +139,8 @@ export const eastSurface = `
       float chips=texture2D(fracture,p*.27).g;
       float breaks=fbm(p*.24)+.27*noise(p*11.)+.64*(chips-.35);
       float bare=smoothstep(.39,.71,breaks);
-      vec3 grey=mix(vec3(.041,.048,.037),vec3(.211,.163,.142),chips);
-      grey*=.21+1.33*chips+.51*noise(p*.92);
+      vec3 grey=mix(vec3(.066,.072,.042),vec3(.224,.19,.165),chips);
+      grey*=.5+1.1*chips+.36*noise(p*.92);
       float frost=season.z*smoothstep(.44,.76,noise(p*1.14)+.21*noise(p*14.));
       diffuseColor.rgb=mix(diffuseColor.rgb,grey,edge*cut*bare*(1.-frost*.74));
     }

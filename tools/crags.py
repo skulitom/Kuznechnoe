@@ -8,9 +8,11 @@ src/crags.js builds the jointed granite over the step.
 Only faces at least 3.5 m high are kept. Embankments, spoil heaps and places already
 matched to photographs are left alone. Run from the project root after relief.py.
 Changes public/geo/height.bin, geology.png and the crags and outcrops in town.json.
+With --window x z X Z it cuts nothing and only updates the bare rock inside that box.
 """
 import json
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -122,6 +124,32 @@ def cut_steps(height, lines, still):
     height.flat[where] += (new - height.flat[where]) * mix
 
 
+def window(bounds, town, height, cache, out):
+    """After relief.py corrects one place, read its bare rock and outcrops again there only."""
+    from geology import surface
+
+    west, north, east, south = bounds
+    inside = lambda x, z: west <= x <= east and north <= z <= south
+    pools = [Polygon(l[1]).buffer(0) for l in town["lakes"] if len(l[1]) > 2]
+    houses = [Polygon(b[1]).buffer(0) for b in town["buildings"]]
+    before = town["outcrops"]
+    # The stored lines are flat lists in decimetres.
+    fresh = {**town, "crags": [(c[0], (np.array(c[1:], float) / 10).reshape(-1, 4)) for c in town["crags"]]}
+    with tempfile.TemporaryDirectory() as folder:
+        surface(fresh, height.copy(), houses, pools, town["cliffs"], [o[:2] for o in before if o[4] == 2], cache, Path(folder), lift=False)
+        new = np.asarray(Image.open(Path(folder) / "geology.png"), float)
+    old = np.asarray(Image.open(out / "geology.png"), float)
+    x = np.arange(1401) * step - extent
+    side = lambda v, a, b: ramp(np.minimum(v - a, b - v) / 24)
+    mix = (side(x, north, south)[:, None] * side(x, west, east)[None, :])[:, :, None]
+    Image.fromarray(np.rint(old + (new - old) * mix).astype("uint8")).save(out / "geology.png")
+    kept = [o for o in before if not inside(*o[:2]) or o[4] == 2]
+    added = [o for o in fresh["outcrops"] if inside(*o[:2]) and o[4] != 2]
+    town["outcrops"] = kept + added
+    (out / "town.json").write_text(json.dumps(town, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
+    print(f"{len(before) - len(kept)} rock groups here became {len(added)}")
+
+
 if __name__ == "__main__":
     from geology import surface
     from relief import matched
@@ -131,6 +159,9 @@ if __name__ == "__main__":
     out = Path("public/geo")
     height = np.fromfile(out / "height.bin", "<i2").reshape(1401, 1401) / 100
     town = json.loads((out / "town.json").read_text(encoding="utf8"))
+    if "--window" in sys.argv:
+        window([float(a) for a in sys.argv[sys.argv.index("--window") + 1 :][:4]], town, height, cache, out)
+        sys.exit()
     rock = np.asarray(Image.open(out / "geology.png"), float) / 255
     distance = lambda shapes: nd.distance_transform_edt(~mask(shapes)) * step
 
