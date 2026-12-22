@@ -20,7 +20,7 @@ export const apart = 300
 const centre = [1114.65, -158.95], shore = [-823, -1540]
 const swimGoal = 300, strollGoal = 100, blastRange = 600
 // Look four times a second. Anything farther than a sprint could take you in
-// that time was a trip over the map, not a walk.
+// that time was a trip over the map, not a walk, and shows on the next frame.
 const every = .25, leap = 12
 
 const round = v => Math.round(v * 10) / 10
@@ -64,9 +64,9 @@ export function outings({ s, player, bag, data, friends, snow, quarry }) {
 
   // Where this walk began and where it is now. It goes on after a refresh, but
   // the map, a link or a jump to a friend starts another one.
+  const gone = () => bag.walk ? hypot(s.x - bag.walk.at[0], s.z - bag.walk.at[1]) : Infinity
   function track() {
-    const { x, z } = s, walk = bag.walk
-    const moved = walk ? hypot(x - walk.at[0], z - walk.at[1]) : Infinity
+    const { x, z } = s, walk = bag.walk, moved = gone()
     if (moved > leap) {
       bag.walk = { from: [round(x), round(z)], at: [round(x), round(z)], via: [] }
       return 0
@@ -127,7 +127,8 @@ export function outings({ s, player, bag, data, friends, snow, quarry }) {
   return {
     step(dt) {
       now += dt
-      if (s.mode !== 'walk' || (clock += dt) < every) return
+      if (s.mode !== 'walk') return
+      if ((clock += dt) < every && gone() <= leap) return
       clock = 0
       const moved = track()
       explore(moved)

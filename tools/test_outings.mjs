@@ -169,6 +169,13 @@ test('the walk to Okunovka survives a refresh and starts over after a trip over 
     assert.equal(trip([0, 0], {}, JSON.stringify({ walk, hills: [[1], 'x', [2, 3]], visited: ['nowhere', 'lake'], tasted: 4 })).bag.hills.length, 1)
 })
 
+test('a trip over the map starts another walk on the very next frame', () => {
+  const t = trip([1114, -158])
+  Object.assign(t.s, { x: 300, z: 40 })
+  t.out.step(.016)
+  assert.deepEqual(t.bag.walk, { from: [300, 40], at: [300, 40], via: [] })
+})
+
 test('places on the map add up only on foot, and each one once', () => {
   const t = trip([0, 0])
   const far = places.filter(p => places.every(q => q === p || [q.walk, q.otherWalk?.walk].filter(Boolean).every(w => Math.hypot(w[0] - p.walk[0], w[1] - p.walk[1]) > 60)))
