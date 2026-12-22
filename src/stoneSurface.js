@@ -57,7 +57,8 @@ export const eastSurface = `
       float fleck=smoothstep(.45,.69,noise(p*43.)*.68+grit*.53+.27*noise(p*17.));
       float earth=smoothstep(.21,.61,grain+.28*crusted);
       vec3 dust=mix(vec3(.074,.045,.036),vec3(.617,.598,.569),fleck);
-      fines=mix(fines,dust,(1.-smoothstep(4.,19.,reach))*(.29+.56*earth));
+      // The thin crust between the saplings still shows scattered grit.
+      fines=mix(fines,dust,(1.-smoothstep(4.,19.,reach))*(.13+.34*earth));
    }
    if(p.y>200. && season.z<.5){
       float drift=sin(p.x*.93+p.y*.37)+cos(p.y*.57+p.x*.38);

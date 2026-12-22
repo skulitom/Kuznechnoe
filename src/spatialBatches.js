@@ -82,10 +82,10 @@ export function* propCells(parts, span = 320) {
 // Keep the original surfaces and UVs. Tiny cut edges and end caps no
 // longer need triangles in the distance. Use the nearest point of the
 // whole group, including for the reflected camera and binoculars.
-export function edgeDetail(mesh, surface, distance, distant = surface, far = Infinity) {
+export function edgeDetail(mesh, surface, distance, distant = surface, far = Infinity, stand) {
   const geo = mesh.geometry, full = geo.index
   mesh.onBeforeRender = (renderer, scene, camera) => {
-    const near = mesh.boundingSphere.distanceToPoint(camera.position) / camera.projectionMatrix.elements[5]
+    const near = (stand ?? mesh.boundingSphere).distanceToPoint(camera.position) / camera.projectionMatrix.elements[5]
     const scale = Math.max(1, (renderer?.domElement.height ?? 0) / 1080)
     geo.setIndex(near > far * scale ? distant : near > distance ? surface : full)
   }
