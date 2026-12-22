@@ -8,6 +8,7 @@ import { inSunShop } from './sunPlan.js'
 import { inStairs, flatRoom, stairPoint, stairBay, halfWidth, rise } from './stairPlan.js'
 import { flatStep, flatDepth } from './flatPlan.js'
 import { inTicketOffice } from './ticketPlan.js'
+import { inClothes } from './clothesPlan.js'
 import { inGrocer } from './grocerPlan.js'
 
 // Local metres, height above terrain, resting yaw and the surface
@@ -259,7 +260,7 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
     if (stroke || s.seat || s.jump || s.swimming || s.wading || s.onIce) return
     const c = nearby(s, floor)
     if (c === nyusha) return c
-    if (c && !inShop(s.x, s.z, true) && !inSunShop(s.x, s.z) && !inTicketOffice(s.x, s.z) && !inGrocer(s.x, s.z) && !inStairs(s.x, s.z)) return c
+    if (c && !inShop(s.x, s.z, true) && !inSunShop(s.x, s.z) && !inTicketOffice(s.x, s.z) && !inGrocer(s.x, s.z) && !inClothes(s.x, s.z) && !inStairs(s.x, s.z)) return c
   }
   function pet(s, floor) {
     const cat = action(s, floor)

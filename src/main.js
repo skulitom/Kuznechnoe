@@ -86,6 +86,7 @@ import { powerAction, usePowerDoor, advancePowerDoor } from './substationPlan.js
 import { inShop, doorAction, slideDoor, useDoor } from './marketPlan.js'
 import { inStairs, stairDoor, apartmentDoor, flatRoom, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
 import { advanceWindows, windowAction } from './casements.js'
+import { clothesDoor, inClothes } from './clothesPlan.js'
 import { inGrocer, grocerDoor, openAllDay } from './grocerPlan.js'
 import { inTicketOffice, ticketAction, useTicketDoor, swingTicketDoor } from './ticketPlan.js'
 import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunUpper, sunStatus, sunPacks, rocketStand } from './sunPlan.js'
@@ -1267,7 +1268,7 @@ function interact() {
     dirty = true
     return
   }
-  if (stairDoor.use(s) || apartmentDoor.use(s) || player.openWindow() || useTicketDoor(s) || grocerDoor.use(s) || useSunDoor(s) || useDoor(s)) {
+  if (stairDoor.use(s) || apartmentDoor.use(s) || player.openWindow() || useTicketDoor(s) || grocerDoor.use(s) || clothesDoor.use(s) || useSunDoor(s) || useDoor(s)) {
     dirty = true
     return
   }
@@ -1302,7 +1303,7 @@ function syncDoor() {
   }
   const button = el('shopDoor')
   const action = pickupTarget() ? 'pickup' : spray?.target() ? 'can' : canUseTV() ? 'tv' : canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) ||
-    windowAction(s) || ticketAction(s) || grocerDoor.action(s) || sunAction(s) || doorAction(s)
+    windowAction(s) || ticketAction(s) || grocerDoor.action(s) || clothesDoor.action(s) || sunAction(s) || doorAction(s)
   const cat = !action && world?.cats.action(s, player.surface)
   const secret = !action && !cat && player && world?.ship.action(s, walkEye)
   const seat = s.seat || (!action && !cat && !secret && player?.seatAction(friends?.others))
@@ -1359,6 +1360,7 @@ function updateWalkInfo() {
     name.textContent = tr('Новостроек, 4 · ' + floor + ' этаж', '4 Novostroyek · Floor ' + floor)
   } else if (inTicketOffice(s.x, s.z)) name.textContent = tr('Билетная касса', 'Ticket office')
   else if (inGrocer(s.x, s.z) && !player.onRoof) name.textContent = tr('Продукты у станции', 'Station grocery')
+  else if (inClothes(s.x, s.z) && !player.onRoof) name.textContent = tr('Одежда +', 'Odezhda + clothes shop')
   else if (inSunShop(s.x, s.z)) {
     name.textContent = s.sunUpper
       ? tr('Солнышко · 2 этаж', 'Solnishko · Upstairs')
@@ -2189,6 +2191,7 @@ function navigate() {
       if (swingSunDoors(s, dt, reduced)) dirty = true
       if (swingTicketDoor(s, dt, reduced)) dirty = true
       if (grocerDoor.advance(s, dt, reduced)) dirty = true
+      if (clothesDoor.advance(s, dt, reduced)) dirty = true
       if (advancePowerDoor(s, dt, reduced)) dirty = true
       if (stairDoor.advance(s, dt, reduced)) dirty = true
       if (apartmentDoor.advance(s, dt, reduced)) dirty = true
@@ -2458,6 +2461,7 @@ async function start() {
               powerGate: { door: s.powerSwing || 0, action: powerAction(s) || null },
               ticketOffice: { inside: inTicketOffice(x, z), door: s.ticketSwing || 0, action: ticketAction(s) || null },
               grocery: { inside: inGrocer(x, z) && !player.onRoof, door: s.grocerSwing || 0, action: grocerDoor.action(s) || null },
+              clothesShop: { inside: inClothes(x, z) && !player.onRoof, door: s.clothesSwing || 0, action: clothesDoor.action(s) || null },
               seated: !!s.seat,
               lying: !!s.seat?.lying,
               canSit: !world.cats.petting && !canReadMap() && !!player.seatAction(friends.others),

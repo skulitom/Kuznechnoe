@@ -1769,7 +1769,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const wind = stonemason({ scene, frame, H, rod, assets, season, plants, solid, Batch, apron, surface })
   avenue({ roads: data.roads, lookup: roadLookup, H, plants, rod, frame, solid })
   crossingDetails({ solid, plants, paths: works.paths, handrails: works.handrails, frame, rod, cable, H, tops, season, assets, scene, Batch })
-  const residentialHeight = residences({
+  const { height: residentialHeight, updateClothes } = residences({
     redWalls,
     season,
     data,
@@ -1883,6 +1883,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     updateSunShop,
     updateOffice,
     updateGrocer,
+    updateClothes,
     updatePower,
     updateStairs,
     rocks,

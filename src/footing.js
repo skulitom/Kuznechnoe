@@ -7,6 +7,7 @@ import { shopLocal, landingSteps } from './shopPlan.js'
 import { inShop } from './marketPlan.js'
 import { inSunShop } from './sunPlan.js'
 import { inTicketOffice } from './ticketPlan.js'
+import { inClothes } from './clothesPlan.js'
 import { inGrocer } from './grocerPlan.js'
 import { inStairs, flatRoom } from './stairPlan.js'
 import { flatStep } from './flatPlan.js'
@@ -73,7 +74,7 @@ function covers({ points, west, east, north, south }, x, z) {
 export function flooring(s) {
   const { x, z } = s
   if (aboard(x, z)) return 'carriage'
-  if (inShop(x, z, true) || inTicketOffice(x, z) || inGrocer(x, z)) return 'tile'
+  if (inShop(x, z, true) || inTicketOffice(x, z) || inGrocer(x, z) || inClothes(x, z)) return 'tile'
   if (inSunShop(x, z)) return 'boards'
   if (!inStairs(x, z)) return
   const room = s.stairStep === flatStep && flatRoom(x, z)

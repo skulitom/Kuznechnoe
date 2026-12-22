@@ -1,10 +1,10 @@
 import * as T from 'three'
-import { doorstep, entry, grocerAngle, grocerDoor, shell, sill } from './grocerPlan.js'
+import { chest, counter, entry, grocerAngle, grocerDoor, shell, sill } from './grocerPlan.js'
 import { batch } from './shopBatch.js'
 import { prepareClassics } from './classicPrint.js'
 import { classicStock } from './classicShelves.js'
 import { grocerFloorPrint, grocerPrint } from './grocerPrint.js'
-import { backShelves, bread, chestOfIce, deli, dairy, farEnd, room, serving, streetSide, sweets } from './grocerStock.js'
+import { backShelves, bread, freezer, deli, farEnd, fridges, redChest, room, serving, streetSide, sweets } from './grocerStock.js'
 
 const green = 0x1f5649, rib = 0x193e34, timber = 0x493423, steel = 0xa69476
 
@@ -64,8 +64,9 @@ function plankDoor(root, surface, Batch) {
   return hinge
 }
 
-// The street door of the station grocery and the shop behind it. No picture
-// of the inside is known, so the layout is that of a small counter shop.
+// The street door of the station grocery and the shop behind it. The aisle,
+// the fridges, freezers, deli case and counter follow a customer's photo; the
+// shelves behind the seller and the far end are guesses.
 export function grocer({ shop, scene, surface, Batch }) {
   const root = new T.Group()
   root.position.copy(shop.local(shell.width / 2, sill, -shell.depth / 2))
@@ -105,10 +106,12 @@ function furnish(group, surface) {
   const glass = new T.MeshBasicMaterial({
     color: 0xc4e2e2, transparent: true, opacity: 0.13, side: T.DoubleSide, depthWrite: false,
   })
-  const floor = grocerFloorPrint(surface, shell.width - 2 * shell.wall, shell.depth - 2 * shell.wall, [0.33, 0.58])
+  const { wall } = shell
+  const floor = grocerFloorPrint(surface, { left: wall, front: wall, width: shell.width - 2 * wall, depth: shell.depth - 2 * wall },
+    { door: entry.x, joint: chest.right - 0.04, aisle: counter.front })
   const kit = { ...parts, print, classics, glass }
   room(kit, floor)
-  for (const fit of [backShelves, bread, deli, serving, sweets, dairy, chestOfIce, streetSide, farEnd]) fit(kit)
+  for (const fit of [backShelves, bread, fridges, deli, redChest, freezer, serving, sweets, streetSide, farEnd]) fit(kit)
   classics.finish()
   parts.finish()
 }

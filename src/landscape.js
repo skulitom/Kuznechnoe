@@ -25,6 +25,7 @@ import { fireweed } from './plantAtlas.js'
 import { nearbyTrees, treeLimits, detailGLSL, breezeGLSL } from './treeDetail.js'
 import { stemPixels, plantTree, plantShrub, treeProjection } from './treePlacement.js'
 import { clearing, onExercisePad } from './centralPlan.js'
+import { inGrocer } from './grocerPlan.js'
 import { inPlots } from './upperPlots.js'
 import { courtWinter } from './courtWinter.js'
 import { inLakeBend } from './lakeRoad.js'
@@ -1485,7 +1486,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
           )
             continue
           if (a > -847 && a < -772 && b > -1554 && b < -1507) continue
-          if (onEastSite(a, b) || atShop(a, b) || onExercisePad(a, b)) continue
+          if (onEastSite(a, b) || atShop(a, b) || onExercisePad(a, b) || inGrocer(a, b)) continue
           if (inGarden(a, b, 0.61) || onPlaza(a, b) || roads.blocked(a, b, line, 1.12)) continue
           positions.push(a, H(a, b) - 0.06, b, h)
           // Low tufts reach the worn margins in clumps, with clear runs
@@ -1496,7 +1497,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
             const Z = z + (dz * i + dx * inset) / l
             if (!roads.blocked(X, Z, line, .74) && !onStadium(X, Z, 1) && !onPowerApron(X, Z, .24)
                 && !onForecourt(X, Z) && !beachClearing(X, Z, .2) && !onPioneerPaving(X, Z, .28)
-                && !onShopBay(X, Z, .16) && !onCentreBay(X, Z, .18))
+                && !onShopBay(X, Z, .16) && !onCentreBay(X, Z, .18) && !inGrocer(X, Z))
               positions.push(X, H(X, Z) - .019, Z, .11 + .36 * h)
           }
         }

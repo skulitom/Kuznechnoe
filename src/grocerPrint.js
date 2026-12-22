@@ -3,11 +3,13 @@
 const size = 2048
 export const crops = {
   tins: [0, 0, 1000, 125], tea: [0, 130, 1000, 125], cereal: [0, 260, 1000, 125], bread: [0, 390, 1000, 125],
-  dairy: [1024, 0, 1000, 125], deli: [1024, 130, 1000, 125], ice: [1024, 260, 1000, 250],
+  ice: [1024, 0, 1000, 388],
   icePoster: [0, 560, 500, 700], juicePoster: [512, 560, 500, 700], corner: [1024, 560, 500, 700], calendar: [1536, 560, 500, 700],
   dial: [0, 1280, 400, 400], clock: [410, 1280, 300, 300], till: [720, 1280, 300, 90], badge: [720, 1380, 300, 94],
   shut: [1030, 1280, 460, 300], lemonade: [1500, 1280, 400, 120], tomato: [1500, 1410, 160, 80], apple: [1665, 1410, 160, 80],
-  birch: [1830, 1410, 160, 80], board: [0, 1700, 500, 340], sugar: [520, 1700, 300, 300], flour: [830, 1700, 300, 300], white: [2006, 2006, 36, 36],
+  birch: [1830, 1410, 160, 80], board: [0, 1700, 500, 340], sugar: [520, 1700, 300, 300], flour: [830, 1700, 300, 300],
+  pies: [1500, 1500, 160, 80], chebureki: [1665, 1500, 160, 80], buns: [1830, 1500, 160, 80], kvass: [1500, 1590, 330, 100],
+  coal: [1140, 1700, 240, 340], screen: [1390, 1700, 320, 250], prices: [1720, 1700, 270, 190], tape: [1390, 1960, 600, 40], white: [2006, 2006, 36, 36],
 }
 
 export function grocerPrint(surface, parts) {
@@ -58,7 +60,6 @@ export function grocerPrint(surface, parts) {
     for (const [id, words, color] of [
       ['tins', 'Консервы', '#8c2f28'], ['tea', 'Чай  ·  Кофе  ·  Сладости', '#8c2f28'],
       ['cereal', 'Бакалея', '#8c2f28'], ['bread', 'Хлеб', '#8c2f28'],
-      ['dairy', 'Молоко  ·  Напитки', '#235d86'], ['deli', 'Колбаса  ·  Сыр  ·  Рыба', '#235d86'],
     ]) at(id, (w, h) => {
       rect(0, 0, w, h, color)
       rect(0, 0, w, 9, '#ffffff24')
@@ -69,15 +70,25 @@ export function grocerPrint(surface, parts) {
       text(words, w / 2 + 3, h / 2 + 5, 'italic bold 78px Georgia', '#00000055', w - 90)
       text(words, w / 2, h / 2 + 2, 'italic bold 78px Georgia', '#fff2d2', w - 90)
     })
+    // The red chest, with a cream wave and a wafer cone.
     at('ice', (w, h) => {
-      const sky = g.createLinearGradient(0, 0, 0, h)
-      sky.addColorStop(0, '#1d6fa8')
-      sky.addColorStop(1, '#7cc4e4')
-      rect(0, 0, w, h, sky)
-      for (let i = 0; i < 15; i++) shape(i % 2 ? '#ffffff' : '#e4f4fb', [i * 74 - 36, 0], [i * 74 + 36, 0], [i * 74, 34 + (i * 37) % 41])
-      for (let i = 0; i < 34; i++) disc((i * 173) % w, 60 + (i * 97) % (h - 70), 2 + i % 4, '#ffffffb8')
-      text('Мороженое', w / 2 + 5, h / 2 + 24, 'italic bold 158px Georgia', '#0f3f68', w - 60)
-      text('Мороженое', w / 2, h / 2 + 18, 'italic bold 158px Georgia', '#ffffff', w - 60)
+      rect(0, 0, w, h, '#b3302a')
+      const wave = (y, color) => {
+        g.fillStyle = color
+        g.beginPath()
+        g.moveTo(0, y + 60)
+        g.bezierCurveTo(w * 0.3, y - 90, w * 0.55, y + 130, w, y - 40)
+        g.lineTo(w, y + 6)
+        g.bezierCurveTo(w * 0.55, y + 170, w * 0.3, y - 50, 0, y + 92)
+        g.fill()
+      }
+      wave(286, '#f3dfb6')
+      wave(326, '#d9564a')
+      shape('#d99a4a', [820, 158], [916, 158], [868, 330])
+      for (let i = 0; i < 4; i++) line('#a86a28', 3, [828 + i * 25, 162], [858 + i * 7, 296])
+      for (const [x, y, r] of [[838, 134, 38], [898, 134, 38], [868, 88, 42]]) disc(x, y, r, '#fff8e6')
+      text('Мороженое', 400, 158, 'italic bold 138px Georgia', '#7d1c19', 720)
+      text('Мороженое', 396, 152, 'italic bold 138px Georgia', '#fff3d6', 720)
     })
 
     const paper = (w, h, color) => {
@@ -234,6 +245,52 @@ export function grocerPrint(surface, parts) {
       text(words, w / 2, 96, '900 74px Arial', color, w - 20)
       text('50 кг', w / 2, 176, 'bold 50px Arial', color, w - 20)
     })
+    for (const [id, words, price] of [['pies', 'Пирожки', 35], ['chebureki', 'Чебуреки', 70], ['buns', 'Булочки', 28]]) at(id, (w, h) => {
+      rect(0, 0, w, h, '#fffbe9')
+      rect(0, 0, w, 7, '#d8a62c')
+      text(words, w / 2, 29, 'bold 25px Arial', '#2c3338', w - 14)
+      text(price + ' ₽', w / 2, 59, 'bold 29px Arial', '#b2372c', w - 14)
+    })
+    at('kvass', (w, h) => {
+      rect(0, 0, w, h, '#e3b23c')
+      rect(8, 8, w - 16, h - 16, '#7b4218')
+      text('Квас', w / 2, h / 2 + 3, 'italic bold 66px Georgia', '#ffe9ad', w - 40)
+    })
+    at('coal', (w, h) => {
+      rect(0, 0, w, h, '#b7966b')
+      for (let i = 0; i < 90; i++) disc((i * 97) % w, (i * 61) % h, 1 + i % 3, i % 2 ? '#8f714a66' : '#d3b78c66')
+      rect(0, 0, w, 26, '#8e7049')
+      text('УГОЛЬ', w / 2, 112, '900 60px Arial', '#2c2119', w - 24)
+      text('берёзовый', w / 2, 158, 'italic bold 31px Georgia', '#2c2119', w - 30)
+      for (let i = 0; i < 22; i++) disc(24 + (i * 47) % 194, 230 + (i * 31) % 96, 15 + i % 9, i % 3 ? '#2a221c' : '#4b3d31', 11 + i % 6, i)
+    })
+    // The camera over the counter, on a tube that has seen better days.
+    at('screen', (w, h) => {
+      const tube = g.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, 210)
+      tube.addColorStop(0, '#eef4f6')
+      tube.addColorStop(1, '#8ea2ac')
+      rect(0, 0, w, h, tube)
+      shape('#5c7078', [90, 72], [214, 66], [306, h], [22, h])
+      shape('#c8d6d9', [138, 74], [176, 72], [236, h], [112, h])
+      rect(0, 86, 74, 96, '#465962')
+      for (let i = 0; i < 4; i++) rect(216 + i * 24, 58, 18, 82, i % 2 ? '#dfe8ea' : '#657a83')
+      disc(158, 112, 12, '#2f3f47')
+      disc(158, 152, 19, '#3a4b54', 31)
+      for (let y = 0; y < h; y += 5) rect(0, y, w, 1.6, '#1d2a3024')
+      text('КАМЕРА 1', 14, 24, 'bold 20px Courier New', '#ffffff', 150, 'left')
+    })
+    at('prices', (w, h) => {
+      rect(0, 0, w, h, '#fbf9f0')
+      for (let i = 0; i < 9; i++) {
+        rect(18, 22 + i * 18, 120 + (i * 41) % 58, 5, '#4b5158')
+        rect(212, 22 + i * 18, 38, 5, i % 3 ? '#4b5158' : '#b2372c')
+      }
+    })
+    // Warning tape wound round the posts of the sweet cabinet.
+    at('tape', (w, h) => {
+      rect(0, 0, w, h, '#f0cf2e')
+      for (let i = -1; i < 16; i++) shape('#22221f', [i * 40, h], [i * 40 + 20, h], [i * 40 + 44, 0], [i * 40 + 24, 0])
+    })
     at('white', (w, h) => rect(0, 0, w, h, '#ffffff'))
   })
   const uv = ([x, y, w, h]) => [x / size, y / size, w / size, h / size]
@@ -243,35 +300,59 @@ export function grocerPrint(surface, parts) {
   const bare = uv([2014, 2014, 20, 20])
   print.sheet = (rows, color, shade) => parts.sheet(map, rows, { uv: bare, color, closed: true, shade })
   print.glow = (pts, color) => parts.panel(map, pts, bare, color)
+  // Warning tape stood on end, from the foot of a post to its top.
+  print.tape = pts => {
+    const [u, v, w, h] = uv(crops.tape), n = 4
+    const at = (k, i) => pts[k].map((a, j) => a + (pts[3 - k][j] - a) * i / n)
+    for (let i = 0; i < n; i++) parts.sheet(map, [[at(0, i), at(0, i + 1)], [at(1, i), at(1, i + 1)]], { uv: [u, v, w / 2, h] })
+  }
   return print
 }
 
-// Small ceramic tiles, terracotta and cream, worn along the counter.
-export function grocerFloorPrint(surface, width, depth, worn) {
+// Beige lino printed with octagons and little squares, as in the photograph.
+// It has worn through to the primer inside the door, and yellow tape marks
+// the joint in front of the counter.
+export function grocerFloorPrint(surface, { left, front, width, depth }, { door, joint, aisle }) {
   const scale = 128
   return surface(Math.round(width * scale), Math.round(depth * scale), (g, W, H) => {
     let seed = 57
     const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
-    g.fillStyle = '#5f4a3d'
+    const X = x => (x - left) * scale, Y = d => (d - front) * scale
+    g.fillStyle = '#ab9680'
     g.fillRect(0, 0, W, H)
-    const n = 25.6
+    const n = 21, cut = 6
     for (let j = 0; j * n < H; j++) for (let i = 0; i * n < W; i++) {
-      const edge = i < 2 || j < 2 || (i + 3) * n > W || (j + 3) * n > H
-      const tone = random() * 9
-      g.fillStyle = edge ? `hsl(14 32% ${31 + tone}%)` : (i + j) % 2 ? `hsl(38 33% ${66 + tone}%)` : `hsl(16 37% ${43 + tone}%)`
-      g.fillRect(i * n + 1, j * n + 1, n - 1.6, n - 1.6)
+      const x = i * n, y = j * n, tone = random() * 7
+      g.fillStyle = `hsl(29 22% ${58 + tone}%)`
+      g.beginPath()
+      for (const [a, b] of [[cut, 0], [n - cut, 0], [n, cut], [n, n - cut], [n - cut, n], [cut, n], [0, n - cut], [0, cut]]) g.lineTo(x + a, y + b)
+      g.closePath()
+      g.fill()
+      g.strokeStyle = '#75614f8c'
+      g.lineWidth = 1.3
+      g.stroke()
     }
     for (let i = 0; i < 9000; i++) {
-      g.fillStyle = i % 2 ? '#2c1b1226' : '#fff6e030'
+      g.fillStyle = i % 2 ? '#2c1b1220' : '#fff6e028'
       g.fillRect(random() * W, random() * H, 1 + random() * 3, 1 + random() * 2)
     }
-    // Where everyone stands to be served, and a soft shadow by the fittings.
     g.filter = 'blur(26px)'
-    g.fillStyle = '#e9dcc02e'
-    g.fillRect(W * 0.12, H * worn[0], W * 0.7, H * (worn[1] - worn[0]))
-    g.fillStyle = '#1b100a8c'
-    g.fillRect(0, H * worn[1], W, H)
+    // Dirt gathers along the fittings; the middle of the aisle is trodden pale.
+    g.fillStyle = '#efe0c43a'
+    g.fillRect(X(2.6), Y(0.7), X(9.6) - X(2.6), 110)
+    g.fillStyle = '#2a1a1070'
+    g.fillRect(0, Y(aisle) - 12, X(9.6), H)
+    g.fillRect(0, 0, X(2.5), H)
     g.fillRect(0, -40, W, 46)
     g.filter = 'none'
+    for (let i = 0; i < 78; i++) {
+      const x = X(door - 0.62) + i * 2.1, ragged = 24 * random()
+      g.fillStyle = `hsl(43 34% ${79 + random() * 7}%)`
+      if (i % 13 !== 5) g.fillRect(x, Y(0.78) + ragged, 2.4, 116 - ragged - 26 * random())
+    }
+    g.fillStyle = '#e8d43a'
+    g.fillRect(X(joint) - 4, Y(0.24), 7, Y(aisle) - Y(0.24))
+    g.fillStyle = '#26251f'
+    for (let i = 0; i < 8; i++) if (i % 5 !== 3) g.fillRect(X(joint) - 4, Y(0.28) + i * 12, 7, 6)
   })
 }
