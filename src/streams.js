@@ -22,7 +22,13 @@ const cell = (x) => Math.floor((x + 2800) / 4)
 const key = (x, z) => x + z * 1400
 const grid = (x, z) => key(cell(x), cell(z))
 const pool = (x, z) => Math.abs(x - 344.1) < 4.1 && z > -5 && z < 16
-export const streamWidth = (kind) => (kind === 'river' ? 3.7 : kind === 'ditch' ? 0.65 : 1.11)
+// Half-width at the water line, also used for the map stroke.
+export function streamWidth(kind) {
+  if (kind === 'river') return 3.7
+  if (kind === 'ditch') return 0.65
+  if (kind === 'drain') return 0.4
+  return 1.11
+}
 
 // Keep mapped mouths and culvert ends fixed. Round only the last few
 // metres of each bend so the channel cannot wander across a nearby lane.

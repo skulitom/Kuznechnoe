@@ -6905,7 +6905,8 @@ test('the railway lake has a wet bed on both sides of the planked bridge, with d
 test('open stream beds are below the surface and meet the banks, buried drains leave the lane intact', () => {
   const network = channels(town, H, roadIndex(town.roads))
   // The centreline wholly inside Bogatyrsky Bay no longer creates stream banks.
-  assert.equal(network.lines.length, 58)
+  // The open seasonal drain opposite Tsentralnaya 6 adds a short reach.
+  assert.equal(network.lines.length, 59)
   assert.equal(town.waterways.length, town.streams.length)
   for (const [i, [, covered]] of town.waterways.entries()) {
     assert.equal(

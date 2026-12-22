@@ -35,8 +35,14 @@ gardens = '--gardens' in sys.argv
 monument = '--monument' in sys.argv
 wing = '--novostroyek' in sys.argv
 kni = '--kni' in sys.argv
-local_walk = next((name for name in ('bar-steps','deliveries','mast','rovnoye','retail','marsh-bridge','pond-fork','fountain','nov-yards','beach-access','beach-east','church-track','granite-field','church-ridge','lower-lane','church') if '--'+name in sys.argv), None)
-if local_walk == 'bar-steps':
+local_walk = next((name for name in ('hotel','bar-steps','deliveries','mast','rovnoye','retail','marsh-bridge','pond-fork','fountain','nov-yards','beach-access','beach-east','church-track','granite-field','church-ridge','lower-lane','church') if '--'+name in sys.argv), None)
+if local_walk == 'hotel':
+    # Follow the drain past the gable, turn onto the highway and walk up to the hotel.
+    points=[(16.81,-211.6),(30.9,-195),(33.2,-192),(52.7,-166.3),(69.2,-144.5),
+            (45.3,-127.4),(30.5,-122.6),(19.9,-126),(9.8,-124.1),(-12.2,-115.38)]
+    drive=[(-1.42,-120.04),(-3.94,-123.14),(-14.68,-136.32)]
+    points += drive + [(-13.51,-137.27)] + drive[::-1] + [points[-1],(-27.86,-109.17),(-36.6,-118.23)]
+elif local_walk == 'bar-steps':
     # Climb from the lower court to the upper driveway and retrace each tread.
     points=[(1233.46,-36.18)]
     def flight(x,z,dx,dz,count):
@@ -597,6 +603,10 @@ with sync_playwright() as pw:
     assert len(records)==len(points)-1 and not errors,errors
     if local_walk:
         levels = [r['elevation'] for r in records]
+        if local_walk == 'hotel':
+            print('Hotel approach, landing and return',levels[9:16])
+            assert abs(levels[12]-26.17)<.02,levels
+            assert all(abs(a-b)<.025 for a,b in zip(levels[9:12],levels[15:12:-1])),levels
         if local_walk == 'bar-steps':
             for first, count, rise in [(0,16,.154), (first_long,40,.15)]:
                 outbound=levels[first:first+count]

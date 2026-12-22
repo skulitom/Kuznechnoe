@@ -7,6 +7,7 @@ import { slate, slateRun, slateWidth } from './fireStation.js'
 import { windowPanes } from './everest.js'
 import { entry as groceryEntry } from './gastronomPlan.js'
 import {
+  hotel, hotelPath, hotelStep, hotelTrees, serviceHouse, serviceTrees, vergePost,
   annex, attic, beds, cornerShops, cornerTrees, crates, drive, everest, everestDoor, everestRoof, everestWindows, fieldWall, fruitTrees,
   greenhouses, grocery, groceryDoor, groceryWindows, kerbBlocks, manholes, onCorner, outside, pavingLift, poles,
   porches, slabs, veranda, woodpile, workshop, workshopCanopy, workshopDoor, workshopRoof, workshopWindows, yard,
@@ -17,6 +18,7 @@ const recess = 0.11
 
 const size = 1024
 const tiles = {
+  aqua: [0, 726, 402, 298],
   plaster: [0, 0, 512, 384], concrete: [520, 0, 504, 80], blocked: [520, 88, 160, 130], steel: [690, 88, 104, 220], leaf: [802, 88, 104, 220],
   stained: [914, 88, 110, 220], siding: [520, 226, 160, 158], boards: [690, 316, 216, 68], mosaic: [0, 392, 1024, 56],
   wide: [0, 456, 250, 262], old: [258, 456, 250, 262], narrow: [516, 456, 140, 262], shop: [664, 456, 250, 190], attic: [922, 456, 100, 132],
@@ -211,11 +213,37 @@ function artwork(surface) {
         rect(x + a, y + b + n - 1, m, 1, '#7d582a80')
       }
     }
+    {
+      // Peeling aqua limewash over the ochre render. This space in the
+      // existing atlas sits below the window frames.
+      const tile = tiles.aqua, [x, y, w, h] = tile
+      fill(tile, '#a7d1cf')
+      wear(tile, 130, ['#5178771e', '#e4e6cc39', '#6081871e'], 37, 25)
+      wear(tile, 180, ['#61665425', '#5178772a'], 3, 29)
+      c.save()
+      c.beginPath()
+      c.rect(...tile)
+      c.clip()
+      for (let i = 0; i < 90; i++) {
+        const a = x + random() * w, b = y + random() * h
+        const scale = i < 16 ? 14 : 4
+        for (let j = 0; j < 19; j++) {
+          const X = a + scale * (random() - 0.5) * 2.2, Y = b + scale * (random() - 0.5) * 1.8
+          const r = (0.06 + random() ** 2 * 0.62) * scale
+          blot(X, Y - 1, r, r * 1.35, '#62695a75', 0)
+          blot(X, Y, r, r * 1.35, j % 3 ? '#c1a581de' : '#d4ba92db', 0)
+        }
+      }
+      const wash = c.createLinearGradient(0, y, 0, y + h)
+      for (const [u, col] of [[0, '#30474468'], [0.14, '#51706a00'], [0.77, '#45382f00'], [1, '#473a3194']]) wash.addColorStop(u, col)
+      rect(...tile, wash)
+      c.restore()
+    }
   })
 }
 
 export function tsentralnaya({
-  data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, surface, season, Batch,
+  data, frame, H, roadLookup, scene, rod, cable, solid, tops, plants, petals, asphalt, surface, season, Batch,
 }) {
   if (!data.buildings.some(([id]) => cornerShops.has(id))) return
   const brick = new Batch(), sheets = new Batch(), art = new Batch(), panes = new Batch(), rooms = []
@@ -594,6 +622,170 @@ export function tsentralnaya({
   }
 
   grounds({ frame, H, rod, cable, solid, plants, petals, asphalt, art, random, pick, crate, sign })
+
+  // Clumps along the edge of the wood give way to short grass nearest
+  // the road. Keep the access strip and both streets free of saplings.
+  function verge(place, trees, patches) {
+    plants.trees.push(...trees)
+    for (const [X, Z, rx, rz, size] of patches) {
+      const n = Math.ceil(5 * rx * rz)
+      for (let i = 0; i < n; i++) {
+        const a = random() * 2 * PI, r = Math.sqrt(random())
+        const px = X + rx * cos(a) * r, pz = Z + rz * sin(a) * r
+        const [u, w] = place.from(px, pz)
+        const h = size * (1.15 - 0.6 * r) * (0.65 + 0.6 * random())
+        if (u > -0.6 && u < place.length + 0.6 && w > -place.depth - 0.6 && w < 0.65) continue
+        if (place === hotel && outside(hotelPath, px, pz) < 0.38) continue
+        if (place === hotel && u > 16 && u < 20 && w > 0 && w < 1.6) continue
+        if (roadLookup.blocked(px, pz, null, 0.18)) continue
+        const y = H(px, pz)
+        plants.meadow.push(px, y - 0.025, pz, 0.13 + random() * 0.24)
+        if (i % 4 === 0 && !roadLookup.blocked(px, pz, null, h * 0.44))
+          plants.shrubs.push(px, y - 0.07, pz, h, 5 + i % 3, 0.61, 0.72, 0.54)
+      }
+    }
+  }
+
+  // Priozerskoye 12. The overhead view shows a long roof and
+  // light porch facing the highway. Window spacing behind the trees and
+  // the two rear elevations are estimates. Use the street's existing
+  // batches so the new buildings share its glass lighting and roof snow.
+  function lodging(masonry, colour, windows) {
+    const [front, end, back, far] = sides(hotel)
+    const { depth: d, eaves, ridge, length, lap } = hotel
+    for (const f of [end, far]) {
+      brick.face([f.local(0, eaves, 0), f.local(d, eaves, 0), f.local(d / 2, ridge - 0.05, 0)],
+        masonry, bond([0, eaves, d, eaves, d / 2, ridge - 0.05]), [0, 1, 2])
+      const vent = eaves + (ridge - eaves) * 0.34
+      sign(f, d / 2 - 0.36, d / 2 + 0.36, vent - 0.28, vent + 0.28, tiles.fan)
+    }
+    for (const [f, span, openings] of [[front, length, windows[0]], [end, d, windows[1]], [back, length, windows[2]], [far, d, windows[3]]]) {
+      bricks(0x8a837e)(f, 0, span, -2.48, 0.22)
+      wall(f, 0, span, 0.22, eaves, openings, bricks(masonry))
+      for (const hole of openings) {
+        if (hole[2] < 0.5) sign(f, ...hole, tiles.leaf, -recess, 0x866653)
+        else glass(f, hole, tiles.old)
+      }
+      f.box(span / 2, eaves - 0.16, 0.045, span + 0.13, 0.22, 0.13, colour)
+      if (f === front || f === back) {
+        for (const x of [0.43, span - 0.43]) {
+          const point = f.local(x, 0, 0.127), y = H(point.x, point.z) - point.y + 0.24
+          rod(f.local(x, eaves - 0.15, lap), f.local(x, eaves - 0.48, 0.127), 0.052, colour)
+          rod(f.local(x, eaves - 0.48, 0.127), f.local(x, y, 0.127), 0.054, colour)
+          rod(f.local(x, y, 0.127), f.local(x, y - 0.12, 0.29), 0.054, colour)
+        }
+      }
+    }
+    gabled(end, { ...hotel, width: d }, (_, u, v, t) => shingle(1.15 + 0.13 * t + 0.12 * v, 0.03))
+    return front
+  }
+  if (data.buildings.some(([id]) => id === hotel.id)) {
+    const row = list => list.map(x => [x - 0.77, x + 0.77, 1.06, 2.82])
+    const wing = [2.32, 5.28, 8.24, 11.2, 14.16]
+    const door = [17.19, 18.92, hotelStep.top, 2.67]
+    const front = lodging(new T.Color(1.27, 0.77, 0.55), 0xe8d5b9, [
+      [...row(wing), door, ...row(wing.map(x => x + 19.31))],
+      row([3.35, 10.72]), row([...wing, 17.12, 20.08, 23.04, 26, 28.96, 31.92, 34.88]), row([3.35, 10.72]),
+    ])
+    step(front, hotelStep)
+    paving(asphalt, hotelPath.map(([x, z]) => [x, z, x / 4, z / 4]), pavingLift, new T.Color(0xa69e91), H)
+    verge(hotel, hotelTrees, [
+      [-35, -132, 7, 6, 1.3], [-28.2, -127.1, 6.8, 4.2, 1.24], [-25, -121.7, 4.5, 4.9, 1.53],
+      [-15.5, -106.4, 5.6, 4.4, 2.18], [-18.2, -108, 5.3, 3.5, 1.64], [-7.5, -111.2, 7.8, 5, 1.75], [4.3, -116.1, 8.5, 5, 1.88],
+      [11, -118.5, 5, 3.4, 1.45], [16.9, -133.2, 6, 4.6, 1.6], [-21, -114.3, 4, 3, 1.97], [-10.4, -121.5, 2.8, 3, 2.06],
+      [-19, -119.1, 5.8, 4.2, 1.68], [-12.5, -122.8, 6.9, 4.7, 1.17], [-32.8, -143.2, 8.1, 8, 1.11],
+      [-22.3, -138.3, 6.1, 4, 0.74], [-23.5, -152.8, 5.7, 5.2, 1.2],
+    ])
+    const { box, local } = front
+    for (const u of [16.62, 19.49]) {
+      rod(local(u, 2.22, 0.03), local(u, 2.95, 1.48), 0.042, 0x563d34)
+      box(u, 1.11, 0.93, 0.054, 0.055, 1.48, 0x66463c)
+      for (const w of [0.26, 1.6]) rod(local(u, 0.29, w), local(u, 1.11, w), 0.031, 0x66463c)
+    }
+    box(18.055, 2.92, 0.98, 3.66, 0.13, 2.03, 0x66584b)
+    box(18.055, 2.82, 0.48, 0.43, 0.086, 0.17, 0xffebcc)
+    tops.roof.awning(local, 18.055, 2.985, 0.98, 3.66, 2.03)
+    for (const k of [-1, 1]) {
+      const cap = (side, w) => local(18.055 + side * 1.87, side ? 2.99 : 3.55, w)
+      tops.face([cap(0, 0), cap(k, 0), cap(k, 2.05), cap(0, 2.05)], 0xc1c3bd)
+      solid.face([cap(0, 2.05), cap(k, 2.05), local(18.055, 2.99, 2.05)], 0xe6d8c8, null, [0, 1, 2])
+    }
+    const [x, z] = vergePost, pole = frame(x, H(x, z), z, hotel.a)
+    pole.box(0, 4.06, 0, 0.24, 8.46, 0.23, 0xa69b85)
+    pole.box(0, 3.32, 0, 0.266, 0.042, 0.266, 0x8a4932)
+    sign(pole, -0.092, 0.076, 2.66, 2.91, tiles.notice, 0.121)
+    for (const k of [-1, 1]) rod(pole.local(k * 0.1, 3.3, 0.1), pole.local(k * 0.19, 3.44, 0.14), 0.018, 0x873829)
+    cable(pole.local(0, 8.17, 0), local(1.02, 3.62, 0.36))
+  }
+  if (data.buildings.some(([id]) => id === serviceHouse.id)) {
+    verge(serviceHouse, serviceTrees, [
+      [15.8, -200.1, 5.2, 7, 2.2], [21.4, -192.6, 7.7, 5.4, 2.47], [16.2, -185.7, 5.4, 6.9, 1.83],
+      [11.3, -204.4, 2.8, 4.6, 1.4], [27.4, -200.6, 2.9, 3.4, 0.56],
+      [23, -217, 4.8, 4.6, 1.21], [26.3, -212.8, 5, 5.1, 1.93], [30.1, -209.3, 4, 5, 1.56],
+      [34.4, -211, 5.1, 4.2, 0.94], [31.8, -202.7, 1.7, 2, 1.2],
+    ])
+    const { length: L, depth: D, eaves, ridge } = serviceHouse
+    const [street, south, back, north] = sides(serviceHouse)
+    // The pale gable faces the main street. The short lane runs alongside
+    // the unbroken southeast wall. The service door at the back is inferred.
+    const grille = [3.11, 5.29, 1.17, 2.59]
+    const vent = [3.57, 4.73, 0.16, 0.59]
+    const door = [2.38, 3.97, 0.16, 2.34]
+    const skin = (f, l, r, low, high) => {
+      const width = f === street || f === back ? L : D
+      art.face(quad(f, l, r, low, high), 0xffffff, part(tiles.aqua, l / width, r / width,
+        (eaves - high) / (eaves + 0.32), (eaves - low) / (eaves + 0.32)))
+    }
+    // Split the front vertically to recess both openings in the same bay.
+    wall(street, 0, L, -0.32, 0.8, [vent], skin, 0x6b6755)
+    wall(street, 0, L, 0.8, eaves, [grille], skin, 0x817661)
+    wall(back, 0, L, -0.32, eaves, [door], skin)
+    sign(back, ...door, tiles.steel, -recess, 0x58746f)
+    skin(south, 0, D, -0.32, eaves)
+    const light = [2.23, 3.55, 1.4, 2.49]
+    wall(north, 0, D, -0.32, eaves, [light], skin)
+    sign(north, ...light, tiles.old, -recess, 0x7d827b)
+    for (const [l, r, lo, hi] of [grille, vent]) {
+      const dark = 0x6c5845
+      street.box((l + r) / 2, (lo + hi) / 2, -0.134, r - l, hi - lo, 0.05, 0x403f3a)
+      for (const y of [lo + 0.07, hi - 0.07, lo + (hi - lo) * 0.65])
+        street.box((l + r) / 2, y, -0.073, r - l, 0.051, 0.044, 0x6c5439)
+      for (const u of [l + 0.14, (l + r) / 2, r - 0.14])
+        street.box(u, (lo + hi) / 2, -0.082, 0.057, hi - lo, 0.045, 0x76583d)
+      const n = round((r - l) / 0.145)
+      for (let i = 1; i < n; i++) street.box(l + i * (r - l) / n, (lo + hi) / 2, -0.017, 0.019, hi - lo, 0.026, dark)
+    }
+    for (const f of [street, back]) {
+      const half = L / 2, rise = ridge - eaves
+      for (let i = 0; i < 38; i++) {
+        const u = i * L / 38, v = (i + 1) * L / 38
+        const at = x => f.local(x, eaves + (rise - 0.04) * (1 - abs(x / half - 1)), 0.015)
+        solid.face([f.local(u, eaves, 0), f.local(v, eaves, 0), at(v), at(u)],
+          pick([0x72aea9, 0x89bab0, 0x83aea7, 0x9bbeb0]))
+        if (i > 0) rod(f.local(u, eaves, 0.012), at(u), 0.008, 0x537573)
+      }
+      f.box(half, eaves - 0.02, 0.056, L, 0.068, 0.11, 0x4f6762)
+    }
+    gabled(street, { ...serviceHouse, width: L, length: D }, (_, u, v, t) => shingle(1.13 + 0.19 * t))
+    // Old flecks of blue paint at the lane end, just visible in 2019.
+    for (let i = 0; i < 45; i++) {
+      const x = 0.46 + i * 0.056, y = 0.92 + 0.23 * sin(i * 0.65) + 0.2 * random()
+      const w = 0.04 + random() * 0.06
+      solid.face(quad(south, x, x + w, y - random() * 0.15, y + 0.09, 0.008 + i % 2 * 0.001),
+        pick([0x567d82, 0x69878a, 0x669396, 0x448185, 0x78a7af]))
+    }
+    const p = (u, y) => street.local(u, y, 0.092)
+    for (const y of [2.92, 3, 3.12]) {
+      cable(p(-0.04, y - 0.07), p(3, y - 0.12))
+      cable(p(3, y - 0.12), p(6.32, y + 0.01))
+    }
+    rod(p(5.87, 0.6), p(5.87, 3.03), 0.022, 0x545047)
+    rod(p(4.62, 0.6), p(5.87, 0.6), 0.022, 0x545047)
+    for (const u of [0.58, 5.7]) {
+      street.box(u, 3.19, 0.081, 0.22, 0.17, 0.13, 0x454642)
+      cable(p(u, 3.19), p(u - 0.22, 2.9))
+    }
+  }
 
   const atlas = artwork(surface)
   for (const [batch, map, name] of [[brick, silicate(surface), 'brick'], [art, atlas, 'details']]) {

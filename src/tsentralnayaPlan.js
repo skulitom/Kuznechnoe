@@ -21,6 +21,49 @@ const site = (id, x, z, dx, dz, length, depth, base) => {
     from: (X, Z) => [(X - x) * c + (Z - z) * s, (Z - z) * c - (X - x) * s],
   }
 }
+
+// The two small clearings on either side of the birches. OSM outlines,
+// 2019 and 2025 panoramas and the overhead view. The trees hide most windows.
+export const hotel = {
+  ...site(171779336, -24.3, -151.7, 22.8, 28, 36.11, 14.07, 25.88),
+  eaves: 3.78, ridge: 6.45, lap: 0.43, gable: 0.34,
+}
+export const serviceHouse = {
+  ...site(1304723655, 31.7, -204.6, 4.1, 4.8, 6.27, 5.77, 22.45),
+  eaves: 3.08, ridge: 4.68, lap: 0.28, gable: 0.29,
+}
+export const hotelPath = [[16.5, 1.5], [37.6, 1.5], [37.2, 3.08], [16.5, 3.08]].map(([u, w]) => hotel.at(u, w))
+export const hotelStep = { place: hotel, left: 16.44, right: 19.67, top: 0.29, out: 1.68, tread: 0.32 }
+
+// Tree centres estimated from the bearings across the verge. Low, open
+// birches by the road, with the dark conifers closer to the building.
+export const hotelTrees = [
+  [-36.7, -126.6, 13.6, 1], [-35.4, -125.6, 10.3, 0], [-34.1, -124.2, 14.7, 1],
+  [-32.4, -122.3, 12.9, 0], [-31.7, -121.1, 10.8, 0], [-32.1, -126.4, 8.9, 1],
+  [-30.5, -125.6, 9.2, 1], [-28.9, -123, 7.2, 2], [-26.3, -119.5, 10.2, 3],
+  [-40.1, -133.1, 10.9, 0], [-34.6, -131.3, 11, -2], [-33.4, -137.9, 15.3, 1],
+  [-30.2, -133.1, 10.7, 3], [-26.1, -131.9, 7.8, 1], [-25.3, -125.4, 14.5, -3],
+  [-24.4, -121.1, 9.9, 1], [-21.5, -116.3, 8.4, 2], [-24.8, -116.9, 10, 3], [-23.5, -114.1, 9.3, 1], [-22.9, -114.7, 10.5, 0], [-21.2, -118.5, 8.1, 2],
+  [-20.8, -122.3, 13.3, -2], [-16.3, -123.6, 11.9, -3], [-13.3, -119.9, 10.6, 0],
+  [-10.9, -124.4, 10.2, 2], [-6.4, -123.3, 12.7, -2], [-9.2, -119.4, 10.4, 3], [-8.9, -121.8, 9.4, 0],
+  // Opposite side of the two-track lane, west of the rink.
+  [-16.6, -109.1, 11.8, 1], [-15.2, -107.7, 9.6, 2], [-11.2, -111.2, 13.3, -3],
+  [-8, -112.9, 10, 0], [-4.3, -113.6, 12, 2], [-0.8, -115.2, 10.4, 3],
+  [2.9, -117.1, 14, -1], [5.9, -118.6, 11, 1], [11.8, -119.4, 9.6, 3],
+  [14, -120.3, 12, 3], [13.5, -130.3, 10, 0], [19.5, -131.3, 9.2, 1],
+  [-31.5, -145.1, 12.7, -1], [-25.6, -144.7, 9.4, 2], [-26, -150.1, 12.2, 1],
+]
+export const serviceTrees = [
+  // Young alders and overgrown gardens beyond the ditch.
+  [15.9, -202.1, 6.1, 2], [14.5, -197.6, 7.3, 1], [12.2, -196.2, 6.8, 3],
+  [22.8, -194.3, 5.2, 2], [17.6, -191.3, 7.1, 2], [20.9, -188.8, 6.3, 3],
+  [9.4, -205.1, 4.4, 3], [21.6, -178.9, 10.3, 0], [15.6, -169.8, 9.3, 1],
+  [22.6, -216.4, 10.5, 3], [23.2, -218.6, 8.4, 2], [25.8, -212.1, 12.1, 0],
+  [26.4, -211.7, 8.4, 1], [29.5, -209.5, 9, 3], [28.6, -217.4, 11.5, 2],
+  [33.1, -211.7, 10.8, 1], [32, -201.9, 7.2, 1], [38.9, -207.6, 9.3, 3],
+]
+export const vergePost = [-35.3, -124.6]
+
 // The mapped outline has a step in the southwest wall of the workshop. The
 // photographs and the satellite view show a plain rectangle.
 export const workshop = {
@@ -241,6 +284,10 @@ const step = ({ place, left, right, out, top, tread = 0 }, x, z) => {
   return place.base + (w > out ? top / 2 : top)
 }
 export function cornerFloor(x, z, ground) {
+  if (x > -17 && x < 0 && z > -140 && z < -119) {
+    const apron = !outside(hotelPath, x, z)
+    return Math.max(ground + (apron ? pavingLift : 0), step(hotelStep, x, z) ?? ground)
+  }
   if (x < -70 || x > -13 || z < -266 || z > -222) return ground
   for (const porch of porches) {
     const level = step(porch, x, z)
@@ -256,6 +303,13 @@ const block = (x, z, width, depth, a = 0) => {
     return [x + c * u - s * w, z + s * u + c * w]
   })
 }
+export function vergeObstacles(id) {
+  const trees = id === hotel.id ? hotelTrees : id === serviceHouse.id ? serviceTrees : []
+  const rings = trees.filter(([, , h]) => h > 8).map(([x, z]) => block(x, z, 0.26, 0.26))
+  if (id === hotel.id) rings.push(block(...vergePost, 0.22, 0.22))
+  return rings
+}
+
 export function cornerObstacles() {
   return [
     // Both shops can be walked into and answer for their own walls.

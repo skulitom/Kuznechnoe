@@ -5,10 +5,13 @@ import { audit } from './check_grades.mjs'
 import { parked as cars } from '../src/eastLayout.js'
 import { eastMap } from '../src/eastRidge.js'
 import { sampler } from '../src/landscape.js'
+import { roadIndex } from '../src/roads.js'
+import { channels } from '../src/streams.js'
 import { roadLampSites } from '../src/lampPosts.js'
 import { places } from '../src/places.js'
 import { walker } from '../src/walk.js'
 import {
+  hotel, hotelPath, hotelStep, hotelTrees, serviceHouse, serviceTrees, vergePost,
   annex, attic, beds, cornerCars, cornerFloor, cornerPlot, cornerShops, cornerTrees, crates, drive, everest, everestDoor, everestWindows,
   fruitTrees, gradeTsentralnaya, greenhouses, grocery, groceryDoor, groceryWindows, muddyTrack, onCorner, outside, outsideYard,
   pavingLift, poles, porches, porchTrack, veranda, workshop, workshopDoor, workshopWindows, yard, yardLevel,
@@ -224,5 +227,50 @@ test('the lanes around the two houses stay level from side to side', () => {
     const row = old.get(id)
     if (row && row[4] === across && row[6] === grade && row[8] === bump) continue
     assert.ok(across <= 0.2 && grade < 0.16 && bump <= 0.07, `${id} ${name}: ${across} at ${where}, ${grade}, ${bump}`)
+  }
+})
+
+test('No. 12 and the turquoise gable sit on their mapped walls and leave the lanes open', () => {
+  const roads = roadIndex(town.roads)
+  const player = walker(town, {}, true, floor, H)
+  for (const place of [hotel, serviceHouse]) {
+    const [, ring] = town.buildings.find(([id]) => id === place.id)
+    for (const u of [0, place.length]) for (const w of [0, -place.depth]) {
+      const [x, z] = place.at(u, w)
+      assert.ok(ring.some(([X, Z]) => Math.hypot(x - X, z - Z) < 0.12))
+    }
+    assert.ok(player.start(...place.at(place.length / 2, -place.depth / 2), 0).error)
+  }
+  for (const [x, z, h = 9] of [...hotelTrees, ...serviceTrees, vergePost]) {
+    assert.ok(!roads.blocked(x, z, null, 0.5), `verge at ${x},${z}`)
+    assert.ok(outside(hotelPath, x, z) > 0.45)
+    if (h > 8) assert.ok(player.start(x, z, 0).error)
+  }
+  const entrance = hotel.at(18, 0.74)
+  const level = follow([[-27.86, -109.17], [-12.2, -115.38], hotel.at(39, 2.25),
+    hotel.at(35, 2.25), hotel.at(18, 2.25), entrance])
+  assert.equal(level, hotel.base + hotelStep.top)
+  follow([[15.7, -215.1], [30.9, -195], [33.2, -192], [52.7, -166.3]])
+})
+
+test('the spring drain ends before the crossing and leaves both road edges level', () => {
+  const roads = roadIndex(town.roads), water = channels(town, H, roads)
+  const drain = water.lines.find(l => town.waterways[l.index][0] === 'drain' && l.pts[0].x === 14.8)
+  assert.ok(drain.seasonal)
+  for (const { x, z, y, w } of drain.pts) {
+    assert.ok(w > 0.25 && w < 0.55)
+    assert.ok(!roads.blocked(x, z, null, w + 0.7))
+    assert.ok(water.floor(x, z, H(x, z)) < y - 0.12)
+  }
+  for (const [a, b] of [[[15.7, -215.1], [33.2, -192]], [[33.2, -192], [28, -188.3]]]) {
+    const dx = b[0] - a[0], dz = b[1] - a[1]
+    for (let i = 0; i <= 32; i++) {
+      const x = a[0] + dx * i / 32, z = a[1] + dz * i / 32
+      for (const side of [-1, 0, 1]) {
+        const f = side * (dx < 0 ? 0.72 : 2.29) / Math.hypot(dx, dz)
+        const X = x - dz * f, Z = z + dx * f
+        assert.equal(water.floor(X, Z, H(X, Z)), H(X, Z))
+      }
+    }
   }
 })

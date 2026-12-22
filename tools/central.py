@@ -5,7 +5,16 @@ from shapely import distance, line_locate_point, points
 from shapely.geometry import box, LineString
 
 
+# Open drain on the southwest verge opposite the turquoise gable. Wet in
+# the spring 2025 view. Stop short of both the junction and the footpath.
+verge_ditch = [[14.8, -209.1], [17.2, -206.2], [21.4, -200.66], [24.6, -196.4], [27.87, -192.1]]
+
+
 def align_central(features):
+    if verge_ditch not in features["streams"]:
+        features["streams"].append(verge_ditch)
+        features["waterways"].append(["drain", False, True])
+
     # The residential street turns into the narrower transverse lane at
     # the forest path. Round the turn, preserving one common node for all
     # three ways. Sparse GPS traces don't justify moving the whole road.

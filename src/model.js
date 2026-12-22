@@ -83,7 +83,7 @@ import { everestRoom } from './everest.js'
 import { gastronomRoom } from './gastronom.js'
 import { pineRoadside } from './pineRoad.js'
 import { beside, hallId as gymId, lane as gymLane, layby, path as gymPath } from './pineRoadPlan.js'
-import { cornerFloor, cornerShops, everestId, groceryId, muddyTrack, outsideYard, porchTrack } from './tsentralnayaPlan.js'
+import { cornerFloor, cornerShops, everestId, groceryId, hotel, serviceHouse, muddyTrack, outsideYard, porchTrack } from './tsentralnayaPlan.js'
 import { streetMarket } from './streetMarket.js'
 import { lakeApproach, lakeRoad } from './lakeRoad.js'
 
@@ -312,7 +312,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       id === magnitId || id === kioskId ||
       id === 171778300 || id === 799400803 || id === bendHouseId || crossingBuildings.has(id) ||
       id === hospitalId || id === hospitalYardId || id === restHouseId || id === fireStationId ||
-      cornerShops.has(id) || id === gymId ||
+      cornerShops.has(id) || id === hotel.id || id === serviceHouse.id || id === gymId ||
       id === milkaId || id === milkaBarn
     ) {
       // Keep the original seed sequence for unrelated scenery and trees.
@@ -795,6 +795,19 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       continue
     }
     if (w < 2 && onBathSteps(line[0])) continue
+    if (name === 'Центральная улица' && line[0][0] === 69.2) {
+      strip(stationRoad, line, w - 0.18, 0.076, 0x999897, 5.8)
+      continue
+    }
+    if (dirt && line[0][0] === -27.86 && line[1]?.[0] === 9.8) {
+      // The narrow drive at No. 12 starts as two wheel tracks. They
+      // meet at the wider patch beside the footpath to the rink.
+      const start = line.slice(0, 3)
+      strip(gravel, [line[0], [-21.65, -111.63]], 3.32, 0.065, 0xb0aaa2, 4)
+      for (const side of [-0.77, 0.77]) strip(footway, start, 1.1, 0.061, 0xb0a392, 3.1, side)
+      strip(gravel, line.slice(2), 3.14, 0.07, 0xb0aaa2, 4)
+      continue
+    }
     if (line[0][0] === -37.7 && line.at(-1)[0] === -66.8) {
       // Two ruts in the grass lead past the shop to the gardens.
       for (const side of [-0.72, 0.72]) strip(footway, line, 0.66, 0.05, 0xa3967e, 3.1, side)
@@ -1188,7 +1201,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   restHouse({ data, frame, H, scene, rod, solid, tops, plants, petals, asphalt, surface, season, Batch })
   const updateMilka = milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plants, cover: garageBatches.cover, boulder, surface, season, Batch })
   fireStation({ data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, paint, surface, season, Batch })
-  tsentralnaya({ data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, surface, season, Batch })
+  tsentralnaya({ data, frame, H, roadLookup, scene, rod, cable, solid, tops, plants, petals, asphalt, surface, season, Batch })
   const yardRooms = [[everestId, everestRoom], [groceryId, gastronomRoom]].filter(([shop]) => data.buildings.some(([id]) => id === shop)).map(([, open]) => open({ scene, frame, surface, Batch }))
   pineRoadside({ data, frame, H, scene, rod, solid, tops, plants, petals, surface, season, Batch })
   if (data.buildings.some(([id]) => cornerShops.has(id))) {

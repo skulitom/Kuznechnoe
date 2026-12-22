@@ -32,10 +32,10 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 
 | Street | Generic at start | Generic now | Status | References and years | Estimated |
 | --- | --- | --- | --- | --- | --- |
-| Priozerskoye Shosse (Приозерское шоссе) | 15 | 12 | open | [2019 fork](https://yandex.com/maps/?l=stv%2Csta&ll=29.869505%2C61.116111&panorama%5Bdirection%5D=64%2C-0.65&panorama%5Bfull%5D=true&panorama%5Bid%5D=1251920360_612088887_23_1567607689&panorama%5Bpoint%5D=29.869505%2C61.116111&z=18), [2025 crossing approach](https://yandex.com/maps/?l=stv%2Csta&ll=29.870273%2C61.115858&panorama%5Bdirection%5D=337%2C-1.745&panorama%5Bfull%5D=true&panorama%5Bpoint%5D=29.870273%2C61.115858&z=18) | Gravel loop, cottage with the older grey roof, low workshop and blue-trimmed cabin on mapped footprints. Heights, hidden openings, scrub, rail frame and size of the wet hollow estimated. |
+| Priozerskoye Shosse (Приозерское шоссе) | 15 | 11 | open | [2019 and 2025 views at No. 12](#priozerskoye-12-and-tsentralnaya),  [2019 fork](https://yandex.com/maps/?l=stv%2Csta&ll=29.869505%2C61.116111&panorama%5Bdirection%5D=64%2C-0.65&panorama%5Bfull%5D=true&panorama%5Bid%5D=1251920360_612088887_23_1567607689&panorama%5Bpoint%5D=29.869505%2C61.116111&z=18), [2025 crossing approach](https://yandex.com/maps/?l=stv%2Csta&ll=29.870273%2C61.115858&panorama%5Bdirection%5D=337%2C-1.745&panorama%5Bfull%5D=true&panorama%5Bpoint%5D=29.870273%2C61.115858&z=18) | Window spacing, rear of No. 12 and path to the steps estimated. Gravel loop, cottage with the older grey roof, low workshop and blue-trimmed cabin on mapped footprints. Heights, hidden openings, scrub, rail frame and size of the wet hollow estimated. |
 | Novostroyek (улица Новостроек) | 2 | 1 | open | Yandex 2025 [station approach](https://yandex.com/maps/?ll=29.873177%2C61.116163&panorama%5Bpoint%5D=29.873177%2C61.116163&panorama%5Bdirection%5D=291%2C0&z=18) and [crossing](https://yandex.com/maps/?ll=29.874870%2C61.116215&panorama%5Bpoint%5D=29.874870%2C61.116215&panorama%5Bdirection%5D=310%2C0&z=18). OSM stops 257421029 and 6102486969 and crossing 6102486968. | Width of lay-by, shelter and porch details, gable finishes on 883918070, plot fence and shrub positions estimated. The neighbouring house is screened by trees. |
 | Zaozyornaya (Заозёрная улица) | 13 | 11 | open | [Milka farm, visitors’ photos](https://yandex.com/maps/org/milka/239793139255/gallery/) for No. 1 | At the farm: positions on the hill, wall heights, the sign and menu, and the whole look of 703808643 on the slope. |
-| Tsentralnaya (Центральная улица) | 10 | 10 | open | | |
+| Tsentralnaya (Центральная улица) | 10 | 9 | open | [2019 and 2025 views opposite the drain](#priozerskoye-12-and-tsentralnaya) | Window bars, worn paint and timber gable from the older view. Height, rear door, drain width and vegetation estimated. |
 | Privokzalnaya (Привокзальная улица) | 3 | 0 | open | [February 2021 panorama](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=61.113331,29.8767983&heading=303&pitch=-19&fov=24), [office and former toilets](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=61.113331,29.8767983&heading=206&pitch=-25&fov=21), [2025 yard entrance](https://yandex.com/maps/?ll=29.8747654%2C61.1141559&panorama%5Bpoint%5D=29.8747654%2C61.1141559&panorama%5Bdirection%5D=230%2C0&panorama%5Bfull%5D=true&z=18) | Roof heights, brick store doors and fence offsets estimated. The [former toilets](https://www.openstreetmap.org/way/138473111) and [steps](https://www.openstreetmap.org/way/138473106) are partly obscured by trees. Openings, treads and porch details are estimates. The gate is partly open for walking. |
 | Shkolnaya (Школьная улица) | 5 | 5 | open | | |
 | Zelyonaya (Зелёная улица) | 6 | 6 | open | | |
@@ -60,10 +60,10 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 
 OpenStreetMap way numbers. Remove a number when the house gets its own model.
 
-- Priozerskoye Shosse: 132125849, 132125883, 171773605, 171779336, 171779339, 171779342, 171779346, 492646543, 492646544, 492646547, 492646549, 883918069, 883918072, 883918073, 1010803497
+- Priozerskoye Shosse: 132125849, 132125883, 171773605, 171779339, 171779342, 171779346, 492646543, 492646544, 492646547, 492646549, 883918069
 - Novostroyek: 799400807
 - Zaozyornaya: 1966310, 492646545, 554671573, 554671575, 554671576, 661962231, 759253346, 759253347, 759253348, 759253349, 800847221
-- Tsentralnaya: 1304723655, 1496495716, 1496495717, 1496495718, 1496495719, 1496495720, 1496495721, 1496495722, 1496495723, 1496495724
+- Tsentralnaya: 1496495716, 1496495717, 1496495718, 1496495719, 1496495720, 1496495721, 1496495722, 1496495723, 1496495724
 - Shkolnaya: 170599751, 448415756, 448415757, 448873397, 448873398
 - Zelyonaya: 171778296, 800847226, 800847228, 883918064, 883918067, 883918068
 - Yubileynaya: 183583309, 291576677, 291576678, 1096724029, 1302596860
@@ -81,3 +81,19 @@ OpenStreetMap way numbers. Remove a number when the house gets its own model.
 Measured in summer daytime at 1080p. Compare draw calls, triangles and frame time with `5a8b465`, and the size of the built site for load time.
 
 `town`, `station`, `hill`, `granite-field`, `pine-basin`, `school-rock`, `quarry`, `okunovka-road`, `radio-mast` and `pine-road`, each at its **Walk here** position.
+
+## Priozerskoye 12 and Tsentralnaya
+
+| View | Reference | Game |
+| --- | --- | --- |
+| No. 12 from the highway | [2019 panorama](https://yandex.com/maps/?ll=29.859565%2C61.123940&panorama%5Bdirection%5D=18%2C0&panorama%5Bfull%5D=true&panorama%5Bid%5D=1251861068_611992343_23_1567608211&panorama%5Bpoint%5D=29.859565%2C61.123940&z=18) | [Walk here](https://skulitom.github.io/Kuznechnoe/?season=summer#walk=61.123940,29.859565,18,0,74) |
+| Birches and the porch | [2025 panorama](https://yandex.com/maps/?ll=29.859320%2C61.124061&panorama%5Bdirection%5D=49%2C-1&panorama%5Bfull%5D=true&panorama%5Bpoint%5D=29.859320%2C61.124061&z=18) | [Walk here](https://skulitom.github.io/Kuznechnoe/?season=summer#walk=61.124061,29.859320,49,1,74) |
+| The turquoise gable | [2019 panorama](https://yandex.com/maps/?ll=29.860572%2C61.124720&panorama%5Bdirection%5D=337%2C-2&panorama%5Bfull%5D=true&panorama%5Bid%5D=1251867073_611982726_23_1567608036&panorama%5Bpoint%5D=29.860572%2C61.124720&z=18) | [Walk here](https://skulitom.github.io/Kuznechnoe/?season=summer#walk=61.124720,29.860572,337,2,74) |
+| Drain and dirt lane | [2025 panorama](https://yandex.com/maps/?ll=29.860611%2C61.124708&panorama%5Bdirection%5D=337%2C-2&panorama%5Bfull%5D=true&panorama%5Bpoint%5D=29.860611%2C61.124708&z=18) | [Walk here](https://skulitom.github.io/Kuznechnoe/?season=summer#walk=61.124708,29.860611,337,2,74) |
+| From the workshop | [2025 panorama](https://yandex.com/maps/?ll=29.860312%2C61.124899&panorama%5Bdirection%5D=83%2C-2&panorama%5Bfull%5D=true&panorama%5Bpoint%5D=29.860312%2C61.124899&z=18) | [Walk here](https://skulitom.github.io/Kuznechnoe/?season=summer#walk=61.124899,29.860312,83,2,74) |
+
+No. 12 follows [way 171779336](https://www.openstreetmap.org/way/171779336). The [overhead view](https://www.google.com/maps/@61.124275,29.859827,20z/data=!3m1!1e3) places the entrance in the middle of the long wall. The older view shows grey roofing, a peach wall and a pair of worn tracks. The 2025 view shows a redder roof. The trees obscure much of the facade.
+
+The [smaller building](https://www.openstreetmap.org/way/1304723655) has a boarded gable facing Tsentralnaya. In 2019 the paint below the side eaves was already peeling. The 2025 view shows water in the drain across the street. Its ends at the lane and footpath are estimates.
+
+The links use the panorama pins and bearings with an approximate field of view for a wide screen. The walker stands lower than the camera. The 2019 and 2025 pins along the road differ by several metres. The far side of both buildings and winter ground cover still need photographic checks.
