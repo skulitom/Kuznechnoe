@@ -605,6 +605,36 @@ dialog.phone::backdrop {
   outline: 2px solid var(--highlight);
   outline-offset: 2px;
 }
+.phoneList .slotHint {
+  margin: 3px 4px 12px;
+}
+.item [data-slot] {
+  margin-left: auto;
+  flex: 0 0 48px;
+  width: 48px;
+  min-width: 0;
+  height: 35px;
+  padding-left: 8px;
+  color: var(--highlight);
+  font: inherit;
+  font-weight: 700;
+  font-size: 15px;
+  border: 1px solid #ffffff38;
+  border-radius: 10px;
+  background: #0c1e2d;
+  cursor: pointer;
+}
+.item [data-slot].equipped {
+  color: #09212b;
+  background: var(--highlight);
+}
+.item [data-slot] option {
+  color: white;
+  background: #0c1e2d;
+}
+.item .entry > svg {
+  flex: none;
+}
 .item .entry {
   background: none;
   padding: 1px 0 10px;

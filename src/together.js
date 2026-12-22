@@ -159,7 +159,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const current = { ...p, slot }
       if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => current[k] !== old[k])) {
         entry.moving = 0.64
-        if (old && ((p.rocket && !old.rocket) || (p.sparkler && !old.sparkler) || (p.snowball && !old.snowball))) {
+        if (old && ((p.lens && !old.lens) || (p.rocket && !old.rocket) || (p.sparkler && !old.sparkler) || (p.snowball && !old.snowball))) {
           entry.incoming = 0
           if (!reduced) entry.pickup = .3
         }

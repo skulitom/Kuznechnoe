@@ -70,6 +70,7 @@ export function snowPlay(s, player, sound = () => {}) {
   // item of the same kind. Only the explicit use actions consume stock.
   function takeInHand(item) {
     if (item !== 'sparkler') stowSparkler()
+    s.lens = item === 'lens'
     s.rocket = item === 'rocket'
     s.sparkler = item === 'sparkler'
     s.snowball = item === 'snowball'
@@ -92,12 +93,12 @@ export function snowPlay(s, player, sound = () => {}) {
     markRevision++
     if (s.snowball) picked = -1
     thrown = -1
-    s.snowball = false
+    s.hasSnowball = s.snowball = false
     localTrail(null)
     for (const track of trails) track(null)
   }
   function action() {
-    if (s.mode !== 'walk' || s.season !== 3 || s.seat || s.wave || s.binoculars || s.rocket || s.sparkler ||
+    if (s.mode !== 'walk' || s.season !== 3 || s.seat || s.wave || s.binoculars || s.lens || s.rocket || s.sparkler ||
         s.swimming || player.climbing || indoors(s.x, s.z)) return
     if (s.snowball) return 'throw'
     if (!s.jump && !player.onRoof && snowTarget(s)) return 'scoop'
@@ -160,11 +161,12 @@ export function snowPlay(s, player, sound = () => {}) {
   function use() {
     const choice = action()
     if (choice === 'scoop') {
+      s.hasSnowball = true
       takeInHand('snowball')
       sound('scoop')
     } else if (choice === 'throw') {
       if (!launch({ ...s, y: player.surface(s.x, s.z) + s.jump }, false)) return
-      s.snowball = false
+      s.hasSnowball = s.snowball = false
       thrown = time
     }
     return choice
@@ -203,7 +205,7 @@ export function snowPlay(s, player, sound = () => {}) {
     const lifting = time - picked < .36
     time += dt
     if (s.season !== 3) {
-      if (s.snowball || balls.length || prints.length || bursts.length || marks.length) clear()
+      if (s.hasSnowball || s.snowball || balls.length || prints.length || bursts.length || marks.length) clear()
       return burning || lifting
     }
     const old = revision, oldMarks = markRevision
@@ -253,7 +255,7 @@ export function snowPlay(s, player, sound = () => {}) {
     get release() { return time - thrown },
     get climbing() { return player.climbing },
     status: () => ({
-      footprints: prints.length, held: !!s.snowball, action: action() ?? null,
+      footprints: prints.length, held: !!s.snowball, available: !!s.hasSnowball, action: action() ?? null,
       marks: marks.length, drawing: tips.has('local'), lastMark: marks.at(-1),
       flying: balls.map(({ x, y, z, remote }) => ({ x, y, z, remote })),
       bursts: bursts.length, hit: bursts.some(b => b.hit),

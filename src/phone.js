@@ -34,7 +34,7 @@ import {
   EyeOff,
 } from 'lucide'
 import { albumCats as cats, visitors, outNow } from './cats.js'
-import { album, badges, themes } from './pocket.js'
+import { album, badges, heldItem, slotKeys, themes } from './pocket.js'
 import { secrets } from './secrets.js'
 import { tr, english } from './language.js'
 import { lakeWallpaper, catPortrait, graniteScene, quarryScene } from './phoneArt.js'
@@ -60,7 +60,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, bag, s, useLens, putInHand, rocketAction, catLocations, quarry }) {
+export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, rocketAction, catLocations, quarry }) {
   let page, resumeLook, timer, catTab
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
@@ -168,26 +168,40 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, putInHand, roc
   }
   function inventory() {
     const stored = bag.stored.has('lens')
-    const move = stored ? tr('В рюкзак', 'Retrieve') : tr('Отложить', 'Store')
+    const disabled = s.mode === 'walk' ? '' : 'disabled'
+    const retrieve = s.mode === 'walk' ? tr('Взять в руку', 'Take in hand') : tr('В рюкзак', 'Retrieve')
+    const move = stored ? retrieve : tr('Отложить', 'Store')
     const use = s.binoculars ? tr('Убрать', 'Put away') : tr('Смотреть', 'Look through')
     const name = tr('Бинокль', 'Binoculars')
+    const putAway = tr('Убрать', 'Put away'), hold = tr('Взять', 'Hold')
+    const labels = { lens: name, rockets: tr('Ракеты', 'Firework rockets'),
+      sparklers: tr('Бенгальские огни', 'Sparklers'), snowball: tr('Снежок', 'Snowball') }
+    function shortcut(id) {
+      const key = bag.slotFor(id)
+      const title = tr('Клавиша', 'Shortcut') + ' · ' + labels[id]
+      return `<select data-slot="${id}" aria-label="${title}" title="${title}" class="${heldItem(s) === id ? 'equipped' : ''}">
+        ${Array.from(slotKeys, k => {
+          const other = bag.itemAt(k)
+          return `<option value="${k}" ${key === k ? 'selected' : ''}>${k}${other && other !== id ? ' ↔ ' + labels[other] : ''}</option>`
+        }).join('')}</select>`
+    }
     const lens = `<div class="item">
       <div class="entry">${icon(Binoculars, 36)}
-        <div><b>${name}</b><small>${tr('B · В режиме прогулки', 'B · In Walk mode')}</small></div>
+        <div><b>${name}</b><small>${tr('Коснитесь для приближения', 'Tap to zoom when held')}</small></div>
+        ${shortcut('lens')}
       </div>
       <div class="itemActions">
-        ${stored ? '' : `<button aria-label="${use} · ${name}" data-use="lens" ${s.mode !== 'walk' ? 'disabled' : ''}>
-          ${icon(Binoculars, 15)} ${use}</button>`}
+        ${stored ? '' : `<button data-hold="lens" ${disabled}>${s.lens ? putAway : hold}</button>
+          <button aria-label="${use} · ${name}" data-use="lens" ${disabled}>${use} · B</button>`}
         <button aria-label="${move} · ${name}" data-move="lens">${icon(stored ? Backpack : Archive, 15)} ${move}</button>
       </div></div>`
     const archived = bag.stored.has('rockets')
     const storedSparks = bag.stored.has('sparklers')
-    const disabled = s.mode === 'walk' ? '' : 'disabled'
-    const retrieve = s.mode === 'walk' ? tr('Взять в руку', 'Take in hand') : tr('В рюкзак', 'Retrieve')
     const sparklers = `<div class="item">
       <div class="entry">${icon(Sparkles, 36)}
-        <div><b>${tr('Бенгальские огни', 'Sparklers')} × ${bag.sparklers}</b>
+        <div><b>${labels.sparklers} × ${bag.sparklers}</b>
         <small>${tr('Зажгите касанием и удерживайте, чтобы рисовать на снегу', 'Tap to light, hold to draw on snow')}</small></div>
+        ${shortcut('sparklers')}
       </div>
       <div class="itemActions">
         ${storedSparks ? '' : `<button data-rocket="sparkler" ${disabled}>${s.sparkTime ? tr('Потушить', 'Put out') : s.sparkler ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')} · Y</button>`}
@@ -196,8 +210,9 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, putInHand, roc
     </div>`
     const rockets = `<div class="item">
       <div class="entry">${icon(Rocket, 36)}
-        <div><b>${tr('Ракеты', 'Firework rockets')} × ${bag.rockets}</b>
+        <div><b>${labels.rockets} × ${bag.rockets}</b>
         <small>${tr('Солнышко · 2 этаж', 'Solnishko · Upstairs')}</small></div>
+        ${shortcut('rockets')}
       </div>
       <div class="itemActions">
         ${archived && !s.planted ? '' : `<button data-rocket="hold" ${disabled}>${s.planted ? tr('Забрать', 'Retrieve') : s.rocket ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')} · X</button>`}
@@ -208,11 +223,18 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, putInHand, roc
         <button data-rocket="launch" ${disabled}>${s.planted ? tr('Поджечь', 'Light fuse') : tr('Установить', 'Plant')} · R</button>
       </div>`}
     </div>`
-    return [false, true].map(archive => {
-      const items = []
-      if ((bag.sparklers || s.sparkler) && storedSparks === archive) items.push(sparklers)
-      if ((bag.rockets || s.planted) && archived === archive) items.push(rockets)
-      if (stored === archive) items.push(lens)
+    const snowball = `<div class="item">
+      <div class="entry">${icon(Snowflake, 36)}
+        <div><b>${labels.snowball}</b><small>${tr('Растает после зимы', 'Melts after winter')}</small></div>
+        ${shortcut('snowball')}
+      </div>
+      <div class="itemActions"><button data-hold="snowball" ${disabled}>${s.snowball ? putAway : hold}</button></div>
+    </div>`
+    const cards = { lens, rockets: (bag.rockets || s.planted) && rockets,
+      sparklers: (bag.sparklers || s.sparkler) && sparklers, snowball: s.hasSnowball && snowball }
+    return `<small class="slotHint">${tr('Цифра берёт предмет или убирает его. Нажмите на номер, чтобы сменить клавишу.',
+      'Press a number to hold or put away an item. Select its number to change the key.')}</small>` + [false, true].map(archive => {
+      const items = Array.from(slotKeys, bag.itemAt).filter(id => cards[id] && bag.stored.has(id) === archive).map(id => cards[id])
       return `<h3>${icon(archive ? Archive : Backpack, 17)}
         ${archive ? tr('Хранилище', 'Storage') : tr('В рюкзаке', 'Backpack')} · ${items.length}</h3>
         ${items.join('') || `<div class="empty">${tr('Пока пусто', 'Empty')}</div>`}`
@@ -245,7 +267,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, putInHand, roc
   function render(view, focus) {
     page = view
 
-    const itemTypes = 1 + Number(!!(bag.rockets || s.planted)) + Number(!!(bag.sparklers || s.sparkler))
+    const itemTypes = 1 + Number(!!(bag.rockets || s.planted)) + Number(!!(bag.sparklers || s.sparkler)) + Number(!!s.hasSnowball)
     const apps = {
       achievements: [tr('Достижения', 'Achievements'), Trophy, bag.earned.size, Object.keys(badges).length],
       cats: [tr('Кошки', 'Cats'), Cat, bag.seen.size, cats.length],
@@ -325,6 +347,13 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, putInHand, roc
       const error = root.querySelector('#cheatError')
       if (error) error.textContent = ''
     }
+    root.onchange = ({ target }) => {
+      if (!target.dataset.slot) return
+      const id = target.dataset.slot
+      bag.assignSlot(id, target.value)
+      render('inventory', `[data-slot="${id}"]`)
+      root.querySelector(':focus')?.scrollIntoView({ block: 'nearest' })
+    }
     root.onclick = (event) => {
       const b = event.target.closest('button')
       if (!b) return
@@ -358,6 +387,10 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, putInHand, roc
         render(app, app === 'home' ? `[data-app="${page}"]` : focus)
         return
       }
+      if (b.dataset.hold) {
+        modal.close()
+        return toggleItem(b.dataset.hold)
+      }
       if (use === 'lens') {
         useLens()
         modal.close()
@@ -368,14 +401,11 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, putInHand, roc
         return rocketAction(b.dataset.rocket)
       }
       if (move) {
-        if (s.mode === 'walk' && bag.stored.has(move) && (move === 'rockets' || move === 'sparklers')) {
-          bag.move(move)
+        if (s.mode === 'walk' && bag.stored.has(move) && (move !== 'rockets' || bag.rockets)) {
           modal.close()
-          return putInHand(move === 'rockets' ? 'rocket' : 'sparkler')
+          return toggleItem(move)
         }
-        if (move === 'lens' && s.binoculars) useLens()
-        if (move === 'rockets') s.rocket = false
-        if (move === 'sparklers') s.sparkler = false
+        if (heldItem(s) === move) toggleItem(move)
         bag.move(move)
       } else if (theme) bag.theme(theme)
       const scroll = root.querySelector('.phoneList').scrollTop

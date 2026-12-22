@@ -33,6 +33,7 @@ export function position(s, player) {
     pitch: round(s.pitch),
     crouch: round(s.crouch),
     ...(s.seat && { seatYaw: round(s.seat.yaw) }),
+    ...(s.lens && { lens: true }),
     ...(s.snowball && { snowball: true }),
     ...(s.rocket && { rocket: true }),
     ...(s.sparkler && { sparkTime: round(s.sparkTime || 0), ...(s.reaching && { stroke: s.stroke }) }),
@@ -74,7 +75,8 @@ export function readPosition(raw) {
   const { x, y, z, yaw, pitch, crouch, depth, upper, roof, jumping, swimming, climbing } = p
   const pose = { x, y, z, yaw, pitch, crouch, depth, upper, roof, jumping, swimming, climbing }
   if (p.seatYaw !== undefined) pose.seatYaw = p.seatYaw
-  if (p.snowball === true) pose.snowball = true
+  if (p.lens === true) pose.lens = true
+  else if (p.snowball === true) pose.snowball = true
   else if (p.rocket === true) pose.rocket = true
   else if (inside(p.sparkTime, 0, sparkLife)) {
     pose.sparkler = true

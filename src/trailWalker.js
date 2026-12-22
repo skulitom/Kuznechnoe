@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { openHand } from './wave.js'
-import { carryHand } from './carryHand.js'
+import { binocularHand, carryHand } from './carryHand.js'
 import { sparklerModel } from './sparklerView.js'
 import { jacketColor } from './partyPlayers.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -98,7 +98,7 @@ export function trailWalker(reduced = false) {
   const hand = openHand()
   hand.position.y = -0.273
   hand.visible = false
-  let snowball, rocket, wand, spark
+  let snowball, rocket, wand, spark, binoculars
   for (const side of [-1, 1]) {
     ball(head, skin, side * 0.118, 0.094, -0.011, 0.023, 0.037, 0.025)
     ball(head, 0x312423, side * 0.047, 0.122, -0.143, 0.009, 0.012, 0.006)
@@ -189,7 +189,7 @@ export function trailWalker(reduced = false) {
       chest.rotation.x = -1.18
       head.rotation.x = 1.03 - p.pitch * 0.26
     }
-    const carrying = !!(p.rocket || p.snowball || p.sparkler) && !wave && !p.climbing && !p.swimming
+    const carrying = !!(p.lens || p.rocket || p.snowball || p.sparkler) && !wave && !p.climbing && !p.swimming
     for (const { side, arm, fore, fist, leg, shin, foot } of limbs) {
       const swing = side * walk
       leg.rotation.z = p.onShoulders ? side * 0.16 : 0
@@ -218,6 +218,12 @@ export function trailWalker(reduced = false) {
       if (side === -1) fist.material = material(carrying ? navy : skin)
       if (side === 1) {
         if (carrying) {
+          if (p.lens && !binoculars) {
+            binoculars = binocularHand()
+            binoculars.position.set(-.03, -.36, -.081)
+            binoculars.rotation.x = -1.64
+            fore.add(binoculars)
+          }
           if (p.rocket && !rocket) {
             rocket = carryHand(true)
             rocket.position.set(-.035, -.338, -.023)
@@ -246,6 +252,7 @@ export function trailWalker(reduced = false) {
             spark.update(p.sparkTime, reduced)
           }
         }
+        if (binoculars) binoculars.visible = carrying && !!p.lens
         if (rocket) rocket.visible = carrying && !!p.rocket
         if (wand) wand.visible = carrying && !!p.sparkler
         if (snowball) snowball.visible = carrying && !!p.snowball

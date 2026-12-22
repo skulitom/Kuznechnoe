@@ -51,6 +51,57 @@ export function carryHand(rocket, item) {
   return hand
 }
 
+// The palm cradles the right barrel. Bake both barrels, the hinge and
+// the ribbed focusing wheel into a single mesh shared by all walkers.
+let optics
+export function binocularHand() {
+  if (!optics) {
+    const parts = []
+    const rubber = 0x202835, body = 0x455d59, steel = 0x93a9a7, brass = 0xd4a250
+    function part(geo, color, x, y, z) {
+      geo.translate(x, y, z)
+      const colors = new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3)
+      const c = new T.Color(color)
+      for (let i = 0; i < colors.count; i++) colors.setXYZ(i, c.r, c.g, c.b)
+      parts.push(geo.setAttribute('color', colors))
+    }
+    function barrel(x, z, length, r, color, end = r) {
+      part(new T.CylinderGeometry(end, r, length, 32).rotateX(Math.PI / 2), color, x, 0, z)
+    }
+    for (const x of [0, -.157]) {
+      const eye = x === 0 ? -.025 : x + .025
+      barrel(x, -.083, .074, .071, body, .058)
+      barrel(x, -.114, .022, .074, rubber)
+      barrel(x, -.126, .003, .06, 0x226077)
+      barrel(x, -.095, .004, .068, brass)
+      barrel(x, -.035, .027, .058, rubber, .064)
+      barrel(x, .01, .068, .067, body, .062)
+      barrel(x, .042, .016, .065, rubber)
+      barrel(x, .052, .01, .061, body, .055)
+      barrel(eye, .069, .03, .036, rubber)
+      barrel(eye, .075, .005, .037, brass)
+      barrel(eye, .088, .017, .04, rubber)
+      barrel(eye, .097, .003, .032, steel)
+      barrel(eye, .099, .003, .029, 0x101a27)
+      barrel(eye, .101, .002, .024, 0x27678b)
+      barrel(eye, .103, .003, .020, 0x123256)
+      part(new T.SphereGeometry(1, 12, 6).scale(.009, .004, .002).rotateZ(.55),
+        0x9de0ee, eye - .009, .012, .105)
+    }
+    part(new T.BoxGeometry(.14, .027, .096), body, -.0785, 0, -.021)
+    barrel(-.0785, -.008, .135, .019, rubber)
+    barrel(-.0785, .032, .046, .031, 0x131e28)
+    barrel(-.0785, .061, .006, .015, steel)
+    for (let i = 0; i < 24; i++) {
+      const angle = i * Math.PI / 12
+      part(new T.BoxGeometry(.004, .004, .04).rotateZ(angle), 0x44515a,
+        -.0785 + .031 * Math.cos(angle), .031 * Math.sin(angle), .032)
+    }
+    optics = new T.Mesh(mergeGeometries(parts), new T.MeshLambertMaterial({ vertexColors: true }))
+  }
+  return carryHand(false, optics.clone())
+}
+
 export function carryView(camera, ball) {
   const sleeve = new T.MeshLambertMaterial()
   const group = new T.Group()
@@ -68,11 +119,11 @@ export function carryView(camera, ball) {
   band(-.015, .006, .052, .053, trim)
   band(-.028, .004, .054, .055, trim)
   arm.rotation.set(-.82, 0, .48)
-  let fist, palm, wand, spark
+  let fist, palm, wand, spark, binoculars
   return (s, play, visible, slot, reduced) => {
     const rocket = !!s.rocket, sparkler = !!s.sparkler
     const follow = !reduced && play?.release < .23
-    group.visible = visible && (rocket || sparkler || !!s.snowball || follow)
+    group.visible = visible && (rocket || sparkler || !!s.lens || !!s.snowball || follow)
     if (!group.visible) return
     if (rocket && !fist) {
       fist = carryHand(true)
@@ -83,13 +134,18 @@ export function carryView(camera, ball) {
       wand = carryHand(true, spark.stick)
       group.add(wand)
     }
-    if (!rocket && !sparkler && !palm) {
+    if (s.lens && !binoculars) {
+      binoculars = binocularHand()
+      group.add(binoculars)
+    }
+    if (!rocket && !sparkler && !s.lens && !palm) {
       palm = carryHand(false, ball)
       group.add(palm)
     }
     if (fist) fist.visible = rocket
     if (wand) wand.visible = sparkler
-    if (palm) palm.visible = !rocket && !sparkler
+    if (binoculars) binoculars.visible = !!s.lens
+    if (palm) palm.visible = !rocket && !sparkler && !s.lens
     ball.visible = !!s.snowball
     sleeve.color.setHex(jacketColor(slot))
     if (rocket || sparkler) arm.position.set(.039, -.023, .05)
@@ -104,7 +160,12 @@ export function carryView(camera, ball) {
     // Keep the grip just above the Jump button on portrait displays.
     const h = .43 / camera.projectionMatrix.elements[5]
     const narrow = 1 - T.MathUtils.smoothstep(camera.aspect, .52, .94)
-    if (sparkler) {
+    if (s.lens) {
+      arm.rotation.set(-.63, .12, .5)
+      group.scale.setScalar(h * Math.min(3.25, camera.aspect * 3.55))
+      group.position.set(h * camera.aspect * (.61 - .14 * narrow), h * (-.47 + .13 * narrow), -.43)
+      group.rotation.set(-.76, -.1, .15)
+    } else if (sparkler) {
       const extend = reduced ? Number(!!s.reaching) : s.sparkReach || 0
       const scale = Math.min(2.18, camera.aspect * 2.83)
       group.scale.setScalar(h * scale)

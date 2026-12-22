@@ -44,6 +44,26 @@ export const badges = {
   visitors: ['В любую погоду', 'Come rain or shine', 'Найдите всех девять кошек-гостей', 'Meet all nine visiting cats'],
 }
 
+// Stable shortcuts survive empty stacks, storage moves and seasonal changes.
+export const slotKeys = '1234567890'
+const defaults = { lens: '1', rockets: '2', sparklers: '3', snowball: '4' }
+const items = Object.keys(defaults)
+
+export function heldItem(s) {
+  if (s.lens) return 'lens'
+  if (s.rocket) return 'rockets'
+  if (s.sparkler) return 'sparklers'
+  if (s.snowball) return 'snowball'
+}
+
+export function slotKey(e) {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.target?.isContentEditable ||
+    ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target?.tagName)) return
+  // Physical number row still works while holding Shift to run.
+  if (/^Digit[0-9]$/.test(e.code)) return e.code.at(-1)
+  if (/^[0-9]$/.test(e.key)) return e.key
+}
+
 const key = 'kuznechnoe.pocket.v1'
 const catIds = albumCats.map((c) => c.name)
 const secretIds = secrets.map((e) => e.id)
@@ -76,6 +96,19 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     }
   }
   data ||= {}
+  const slots = { ...defaults }
+  const itemAt = digit => items.find(id => slots[id] === digit)
+  function assignSlot(id, digit) {
+    if (!items.includes(id) || typeof digit !== 'string' || !/^[0-9]$/.test(digit) || digit === slots[id]) return
+    const other = itemAt(digit)
+    if (other) slots[other] = slots[id]
+    slots[id] = digit
+    save()
+  }
+  if (data.slots && items.every(id => typeof data.slots[id] === 'string' && /^[0-9]$/.test(data.slots[id])) &&
+      new Set(items.map(id => data.slots[id])).size === items.length) {
+    for (const id of items) slots[id] = data.slots[id]
+  }
   const petted = known(data.petted, catIds)
   const seen = known(data.seen, catIds)
   for (const name of petted) seen.add(name)
@@ -96,6 +129,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       found: [...found],
       earned: [...earned],
       stored: [...stored],
+      ...(items.some(id => slots[id] !== defaults[id]) && { slots: { ...slots } }),
       ...(rockets && { rockets }),
       ...(sparklers && { sparklers }),
       wallpaper,
@@ -159,6 +193,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     found,
     earned,
     stored,
+    slotFor: id => slots[id],
+    itemAt,
+    assignSlot,
     get sparklers() { return sparklers },
     takeSparklers(count) {
       if (!Number.isSafeInteger(count) || count < 1) return

@@ -174,7 +174,7 @@ import { forks } from '../src/lightning.js'
 import { snowPlay, printLife, sparkLife, markLife, maxMarks } from '../src/snowPlay.js'
 import { cats, visitors, albumCats, neighbourhoodCats } from '../src/cats.js'
 import { catPaths } from '../src/catPaths.js'
-import { album, pocket } from '../src/pocket.js'
+import { album, heldItem, pocket, slotKey, slotKeys } from '../src/pocket.js'
 import { secrets } from '../src/secrets.js'
 import { roadIndex as mapRoads, searchIndex, labelSpace, mapScale } from '../src/mapLayout.js'
 import { houseNumber } from '../src/mapText.js'
@@ -362,6 +362,37 @@ test('the stereo quarry sound has a silent lead-in, audible pane chatter and a b
   }
   assert.ok(peak > 0.13 && peak < 0.5 && glass > 0.004)
   assert.equal(Math.abs(l.at(-1)), 0)
+})
+
+test('number keys cover all ten slots while leaving browser shortcuts and form input alone', () => {
+  for (const key of slotKeys) {
+    assert.equal(slotKey({ code: 'Digit' + key, key: '!', shiftKey: true }), key)
+    assert.equal(slotKey({ code: 'Numpad' + key, key }), key)
+  }
+  for (const extra of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }, { isComposing: true },
+    { target: { tagName: 'INPUT' } }, { target: { tagName: 'SELECT' } }, { target: { isContentEditable: true } }])
+    assert.equal(slotKey({ code: 'Digit2', key: '2', ...extra }), undefined)
+  assert.equal(slotKey({ code: 'Numpad1', key: 'End' }), undefined)
+})
+
+test('inventory slots are stable across stock changes, exchange numbers and survive a reload', () => {
+  let data = JSON.stringify({ rockets: 4 })
+  const storage = () => ({ getItem: () => data, setItem: (_, value) => { data = value } })
+  const bag = pocket(undefined, storage)
+  const first = ['lens', 'rockets', 'sparklers', 'snowball']
+  assert.deepEqual(Array.from('1234', bag.itemAt), first)
+  bag.assignSlot('rockets', '0')
+  bag.assignSlot('lens', '3')
+  bag.move('rockets')
+  bag.takeSparklers(1)
+  bag.useSparkler()
+  for (const bad of [['nothing', '9'], ['lens', '10'], ['lens', 1], ['__proto__', '3']]) bag.assignSlot(...bad)
+  const after = pocket(undefined, storage)
+  assert.equal(after.slotFor('rockets'), '0')
+  assert.deepEqual(Array.from('01234', after.itemAt), ['rockets', 'sparklers', undefined, 'lens', 'snowball'])
+  assert.ok(after.stored.has('rockets') && after.rockets === 4)
+  data = JSON.stringify({ ...after.state(), slots: { ...after.state().slots, rockets: '3' } })
+  assert.deepEqual(Array.from('1234', pocket(undefined, storage).itemAt), first)
 })
 
 test('phone logs unique sightings, strokes, steps and discoveries, independent of inventory moves', () => {
@@ -7359,6 +7390,28 @@ function winterWalk() {
   snow.step(0)
   return { s, snow, player }
 }
+
+test('a snowball can be set aside until thrown or winter ends and binoculars never throw it', () => {
+  const { s, snow } = winterWalk()
+  s.pitch = .93
+  assert.equal(snow.use(), 'scoop')
+  snow.takeInHand('lens')
+  assert.ok(s.hasSnowball && !s.snowball)
+  assert.equal(heldItem(s), 'lens')
+  assert.equal(snow.use(), undefined)
+  snow.takeInHand(null)
+  assert.ok(!heldItem(s) && s.hasSnowball)
+  snow.takeInHand('snowball')
+  assert.equal(heldItem(s), 'snowball')
+  assert.equal(snow.use(), 'throw')
+  assert.ok(!s.hasSnowball && !heldItem(s))
+  assert.equal(snow.use(), 'scoop')
+  snow.takeInHand('rocket')
+  s.season = 1
+  snow.step(.1)
+  assert.equal(heldItem(s), 'rockets')
+  assert.equal(s.hasSnowball, false)
+})
 
 test('every pickup replaces the held item and replays the lift, including outside winter', () => {
   const { s, snow } = winterWalk()

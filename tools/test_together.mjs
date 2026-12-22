@@ -45,6 +45,16 @@ test('sitting sends the bench direction independently of the look direction', ()
     assert.equal(readPosition(JSON.stringify({ ...visitor, ...bad })), undefined)
 })
 
+test('other players see binoculars in hand without receiving private slot assignments', () => {
+  const p = position({ ...pose, lens: true, slots: { lens: '0' } }, player)
+  assert.equal(p.lens, true)
+  assert.equal(p.slots, undefined)
+  const read = fields => readPosition(JSON.stringify({ ...p, ...fields }))
+  assert.equal(read({}).lens, true)
+  assert.ok(!read({ lens: 'yes' }).lens)
+  assert.ok(!read({ rocket: true, snowball: true, sparkTime: 0 }).rocket)
+})
+
 test('movement updates contain only validated pose fields', () => {
   const p = position(pose, player)
   assert.equal(p.y, 10.4)
