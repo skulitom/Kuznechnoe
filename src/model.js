@@ -1542,6 +1542,15 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
               packedSnow*=.94+.25*streak-.235*polish-.154*cut*(.41+prints*1.26);
               packedSnow=mix(packedSnow,slush,.83*roughBank);
               packedWeight=.78;
+              // At Okunovka the plough leaves a ridge of churned snow
+              // outside the wheel tracks, with thin streaks of road grit.
+              vec2 bend=vec2(1184.7,60.9)+mat2(.93356,.35843,-.35843,.93356)*courtXY-vec2(-650.,-1413.9);
+              float descent=1.-smoothstep(36.,98.,length(bend));
+              float ploughed=smoothstep(.328,.457,wheels+.021*wear+.043*(gritLine-.35));
+              float fines=smoothstep(.23,.53,scratches+.14*wear+.39*(prints-.41));
+              vec3 ploughSnow=vec3(.815,.842,.89)*(.67+.57*prints+.32*gritLine-.44*fines);
+              packedSnow=mix(packedSnow,ploughSnow,.87*descent*ploughed);
+              packedWeight+=descent*.16*ploughed;
             #endif
             #if STATION_ROAD
               // courtXY is a rotation about the centre of the market courtyard.

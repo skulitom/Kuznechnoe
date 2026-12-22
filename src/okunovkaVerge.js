@@ -74,7 +74,10 @@ function heightOffset(x, z) {
         (0.374 + 0.044 * Math.sin(0.47 * u)) * arc(w - 4.97 - edge, 1.17) +
         (0.42 + 0.071 * Math.cos(u * 0.77)) * arc(w - 7.02 - edge, 2.77) * fade((w - 5.18 - edge) / 1.3)
       : 0.295 * arc(w + 4.47 + edge, 1.24) - 0.124 * arc(w + 6.14, 1.38)
-  return blend * margin * (profile + rough * fade((10.3 - Math.abs(w)) * 0.43))
+  // At the winter viewpoints the near bank masks the bottom of the
+  // ice. Lift the root shelf locally, leaving the ditch and culvert alone.
+  const shelf = w > 0 ? arc(u - 2, 22) * fade((w - 5.24) / 1.87) * fade((10.3 - w) / 2.12) : 0
+  return blend * margin * (profile + .48 * shelf + rough * fade((10.3 - Math.abs(w)) * 0.43))
 }
 
 // Only refine the terrain cells that intersect the two banks.
@@ -125,11 +128,16 @@ export const vergeSurface = `
       float drift=.76*noise(vec2(along*.31,lateral*1.79))+.24*noise(q*6.24);
       float scour=(debris-.5)*.346+(drift-.5)*.173;
       float rootsEdge=smoothstep(5.28,7.42,d);
-      float bare=smoothstep(.547,.654,bark*.43+duff*.43+grit*.37+.018*rim-.072*channel+scour+.019*rootsEdge);
+      // Break through the snow in patches of litter, with speckled edges
+      // that soften outside walking distance.
+      float needles=texture2D(floorMap,q*2.68).g;
+      float trace=noise(vec2(along*3.6,lateral*6.2)+debris);
+      float bare=smoothstep(.592,.722,bark*.34+duff*.39+grit*.41+.145*needles-.054*rim-.056*channel+scour
+        +.027*rootsEdge+.17*(trace-.5));
       vec3 crust=mix(vec3(.24,.25,.264),vec3(.77,.806,.845),snowdrift+channel*.12);
       crust*=.74+.49*grit;
-      vec3 winter=mix(crust,earth*.14,bare*.99);
-      winter*=.89-.34*rootsEdge+.18*drift;
+      vec3 winter=mix(crust,earth*.115,bare*.99);
+      winter*=.87-.19*rootsEdge+.26*drift;
       winter*=1.-.19*channel;
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(earth,winter,season.z),band*.96);
     }

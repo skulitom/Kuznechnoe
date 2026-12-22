@@ -64,12 +64,18 @@ export function northStand(roads) {
     const [u, w] = vergeCoord(x, z)
     if ((u > 26 && u < 95 && w > 10.65) || hypot(x + 689.3, z + 1443.7) < 3.7) trunks.splice(j, 1)
   }
+  // The large pines bracketing the thinner, forked stems are common to
+  // both 2017 views. Keep their planned positions in the collision set.
+  for (const [u, w, height, radius] of [
+    [2.61, 9.34, 14.2, .096], [3.91, 8.03, 16.38, .122], [5.79, 9.74, 17.04, .19],
+  ]) trunks.push([...vergePoint(u, w), height, radius])
   return { trunks, verges }
 }
 
 export function forestShoulders({ scene, H: base, plants, roads, Batch, assets, frame, rod, cable }) {
   const H = (x, z) => base(x, z) + vergeRise(x, z)
   const { trunks, verges } = northStand(roads)
+  const delta = frame(0, 0, 0, 0).local
   const random = generator(9062)
   const shrub = (x, y, z, h, k) =>
     plants.shrubs.push(x, y, z, h, k, random() * 0.53, random() * 0.64, random())
@@ -102,6 +108,7 @@ export function forestShoulders({ scene, H: base, plants, roads, Batch, assets, 
     const stem = (t) => [x + leanX * t, y + h * t, z + leanZ * t]
     const [u, w] = vergeCoord(x, z)
     const byLake = u > -41 && u < 92 && Math.abs(w) < 22
+    const highCrown = byLake && w > 0 && Math.abs(u) < 22
     function branch(a, b, r0, r1, n, color) {
       const [u, v, w] = a,
         dx = b[0] - u,
@@ -150,13 +157,18 @@ export function forestShoulders({ scene, H: base, plants, roads, Batch, assets, 
       branch(a, b, r * (living ? 0.24 : 0.162), 0.013, 4, 0x705140)
       if (living) {
         const scale = 2.46 + random() * 1.97
-        shrub(b[0], b[1] - 0.24 * scale, b[2], scale, 8 + (i % 4))
+        // Dry lower branches at the lake. Keep the same three random
+        // draws as a leafy spray so trees along the rest of the road stay put.
+        if (highCrown && t < .54 + .087 * sin(x + z)) {
+          const end = delta(...b)
+          cable(end, end.clone().add(delta(.35 * random(), .12 + .23 * random(), .51 * random() - .25)), 0x4e4032)
+        } else shrub(b[0], b[1] - 0.24 * scale, b[2], scale, 8 + (i % 4))
       }
     }
     shrub(x + leanX, y + 0.893 * h, z + leanZ, 3.61, 8)
   }
   shoreUnderstory({ plants, H, frame, rod, cable, lookup: roadIndex(roads) })
-  ditchPlants(H, plants, rod, frame)
+  ditchPlants(H, plants, cable, frame)
   for (const batch of tiles.values()) {
     const mesh = batch.finish(scene, assets.concrete_moss, {}, true)
     mesh.material.onBeforeCompile = (s) => {
@@ -196,25 +208,34 @@ function shoreUnderstory({ plants, H, frame, rod, cable, lookup }) {
     if (Math.abs(u) < 4 && w > 0 && w < 9) continue
     stems.push([u, w, h])
   }
-  for (const [u, w, h] of stems) {
+  // The shore slopes away rapidly beyond the rim. Use tall, narrow
+  // forked stems on that lower ground, with foliage only at their tips.
+  stems.push([1.18, 5.58, 5.32], [2.17, 5.72, 1.44])
+  for (const [u, w] of [
+    [-7.29, 11.4], [-5.31, 9.48], [-4.07, 10.6], [-3.46, 9.37],
+    [-2.89, 12.37], [-1.34, 10.6], [-.8, 9.38], [.64, 13.5], [1.51, 11.86], [2.22, 12.5],
+    [4.83, 13.21], [6.87, 12.94], [9.05, 10.25], [12.83, 9.5],
+  ]) stems.push([u, w, 9.6 + 2.36 * sin(u * 5), true])
+  for (const [u, w, h, slender] of stems) {
     const [x, z] = vergePoint(u, w)
     if (lookup.blocked(x, z, null, 0.76) || H(x, z) < 43.84) continue
     const { local } = frame(x, H(x, z), z, 0)
     const crowns = []
-    const trunks = h < 3.2 ? 4 : 2
+    const trunks = w < 6 ? 1 : h < 3.2 ? 4 : 2
+    const brush = w > 0 && Math.abs(u) < 22
     for (let n = 0; n < trunks; n++) {
       const a = n * 2.55 + rand() * 1.1
-      const lean = (0.054 + 0.12 * rand()) * h
+      const lean = (0.054 + 0.12 * rand()) * h * (slender ? .6 : 1)
       const reach = h * (1 - 0.16 * n)
       const color = rand() < 0.26 ? 0x685f51 : rand() < 0.4 ? 0x4f4638 : 0x38332f
       let base = local(0.08 * n, -0.156, 0.03 * n)
       for (let i = 1; i <= 5; i++) {
         const t = i * 0.2
         const tip = local(t * lean * sin(a) + 0.1 * rand(), reach * t, t * lean * cos(a) + 0.1 * rand())
-        const radius = (0.002 + 0.007 * h) * (1.1 - 0.76 * t)
+        const radius = (0.002 + (slender ? .0036 : .007) * h) * (1.1 - .76 * t)
         if (radius > 0.01) rod(base, tip, radius, color)
         else cable(base, tip, color)
-        if (i > 1) {
+        if (i > 1 || (slender && i === 1)) {
           for (let b = 0; b < 2; b++) {
             const angle = a + i * 2.44 + b * 2.63
             const width = 0.08 + (1.46 - t) * (0.059 + 0.096 * rand()) * h
@@ -222,6 +243,14 @@ function shoreUnderstory({ plants, H, frame, rod, cable, lookup }) {
               .clone()
               .add(delta(width * sin(angle), width * (0.31 + 0.89 * rand()), width * cos(angle)))
             cable(tip, end, color)
+            if (brush) {
+              // Fine side shoots hang below the crowns when the leaves fall.
+              const side = angle + 1.32
+              const joint = end.clone().add(delta(.27 * sin(side), .29 + .18 * sin(a), .27 * cos(side)))
+              cable(end, joint, color)
+              cable(joint, joint.clone().add(delta(.21 * sin(angle), .34, .22 * cos(angle))), color)
+              cable(joint, joint.clone().add(delta(.36 * sin(side), .16, .21 * cos(side))), color)
+            }
             for (let k = 0; k < 3; k++) {
               const spur = end
                 .clone()
@@ -229,7 +258,7 @@ function shoreUnderstory({ plants, H, frame, rod, cable, lookup }) {
               cable(k === 2 ? end : tip.clone().lerp(end, 0.54 + k * 0.22), spur, color)
             }
           }
-          if (i >= 3) {
+          if (i >= (slender ? 4 : 3)) {
             const size = Math.min(h * 0.58, 1.17 + 0.85 * rand())
             crowns.push([tip.x, tip.y - 0.43 * size, tip.z, size])
           }
@@ -238,6 +267,21 @@ function shoreUnderstory({ plants, H, frame, rod, cable, lookup }) {
       }
     }
     plants.trees.push([x, z, h, 2, 0, crowns])
+  }
+  // Short, spreading spruce tips break up the silhouettes at the ice.
+  // Keep their bases on the downhill side of the bank, clear of the lane.
+  const spray = generator(32542)
+  for (const [u, w, h] of [
+    [-4.1, 9.6, 1.31], [-1.09, 8.27, 1.48], [.67, 9.3, 1.91],
+    [2.34, 6.37, .59], [5.02, 9.3, 1.37], [6.03, 8.95, 1.82], [11.4, 8.15, 1.66],
+  ]) {
+    const [x, z] = vergePoint(u, w)
+    const y = H(x, z)
+    for (let i = 0; i < 3; i++) {
+      const size = h * (.69 - .12 * i)
+      plants.shrubs.push(x + .11 * sin(u + i), y + h * (.055 + i * .26), z, size,
+        8 + Math.floor(spray() * 4), .24, .32, spray())
+    }
   }
   // Scattered, short firs on the grassy rim. Leave the view to the lake
   // below the canopy, and a denser second row on the inland side.
@@ -253,7 +297,7 @@ function shoreUnderstory({ plants, H, frame, rod, cable, lookup }) {
 
 // Low spruces and coarse stubble rooted on the sides of the hollow.
 // Keep them out of the road, where the grader clears a wide shoulder.
-function ditchPlants(H, plants, rod, frame) {
+function ditchPlants(H, plants, cable, frame) {
   const random = generator(71301)
   for (let j = 0; j < 1830; j++) {
     const u = random() * 99 - 31
@@ -269,12 +313,15 @@ function ditchPlants(H, plants, rod, frame) {
       if (random() < 0.13)
         plants.shrubs.push(x, y - 0.085, z, 0.26 + random() * 0.49, 5, random(), random(), random())
     }
-    if (Math.abs(u) < 24 && random() < 0.175) {
+    if (Math.abs(u) < 24 && random() < 0.26) {
       const { local } = frame(x, y, z, 0)
       for (let s = 0; s < 3; s++) {
         const t = s * 2.13 + random()
-        const h = 0.09 + random() * 0.19
-        rod(local(0, -0.066, 0), local(sin(t) * 0.107, h, cos(t) * 0.107), 0.005, 0x675840)
+        const h = 0.09 + random() * 0.26
+        const dx = sin(t) * .14, dz = cos(t) * .14
+        const mid = local(dx * .47, h * .63, dz * .47)
+        cable(local(0, -.065, 0), mid, 0x514634)
+        cable(mid, local(dx, h, dz), 0x615440)
       }
     }
   }

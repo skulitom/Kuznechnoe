@@ -20,7 +20,7 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 | Church ridge | open | | |
 | Pine basin | open | | |
 | Ho Chi Minh trail and forest paths | open | | |
-| Okunovka woods | open | | |
+| Okunovka woods | open | Two January 2017 panoramas at the descent to the lake | Matched by roadside trees and ditch because the pins differ. The shared viewpoint, bank profile and tree positions are approximate. |
 | Skyline of hills from town | open | | |
 | Lake shore and beach | open | | |
 | Ponds | open | | |
