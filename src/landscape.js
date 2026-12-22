@@ -16,8 +16,10 @@ import { kniClearing } from './kniPlan.js'
 import { bareTrees } from './bareTrees.js'
 import { forestFloor } from './treeShade.js'
 import { litterMap, fallenLeaves, driftingLeaves } from './forestFloor.js'
+import { trackMargin } from './forestPlan.js'
 import { boletes } from './boletes.js'
 import { branchAtlas, drawCrowns } from './branchAtlas.js'
+import { fireweed } from './plantAtlas.js'
 import { nearbyTrees, treeLimits, detailGLSL, breezeGLSL } from './treeDetail.js'
 import { stemPixels, plantTree, plantShrub, treeProjection } from './treePlacement.js'
 import { clearing, onExercisePad } from './centralPlan.js'
@@ -1182,7 +1184,7 @@ export function forest(
     treeEye: { value: new T.Vector3() },
     detailRadius: { value: small ? 19 : 31 },
   }
-  const clear = (x, z) => !roads.blocked(x, z, null, 0.54) && !exposed(x, z)
+  const clear = (x, z) => !roads.blocked(x, z, null, 0.54) && !exposed(x, z) && trackMargin(x, z) > .38
   const mushrooms = boletes(scene, shade, geom.attributes.base, forestCount, season, treeGround, clear)
   const leavesInAir = driftingLeaves(scene, shade, geom.attributes, uniforms)
   shade.index(geom.attributes.base, geom.attributes.species, stamp => {
@@ -1412,7 +1414,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
   walks.trim(plants.flowers)
   const c = document.createElement('canvas')
   c.width = 512
-  c.height = 512
+  c.height = 1024
   const g = c.getContext('2d')
   for (let i = 0; i < 650; i++) {
     const x = rand() * 512,
@@ -1430,7 +1432,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
     }
   }
   // Branched flower heads need a recognisable silhouette at eye level.
-  // The lower half of the atlas holds a separate clump of umbels.
+  // The second strip of the atlas holds a separate clump of umbels.
   g.save()
   g.translate(0, 256)
   let seed = 94881
@@ -1463,6 +1465,10 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
     }
   }
   g.restore()
+  g.save()
+  g.translate(0, 512)
+  fireweed(g, prng)
+  g.restore()
   // A negative height selects the flower texture without another draw.
   for (let j = 0; j < plants.flowers.length; j += 4) {
     const [x, y, z, h] = plants.flowers.slice(j, j + 4)
@@ -1477,20 +1483,27 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
     vertexShader: `
       ${breezeGLSL}
       attribute vec4 base;varying vec2 v;varying float brightness;
+      uniform vec3 season;
       void main(){
         float d=length(cameraPosition-base.xyz);
         if(d>140.){gl_Position=vec4(2.,2.,2.,1.);return;}
-        float h=abs(base.w)*(1.-smoothstep(75.,140.,d));
+        // Let tall summer growth flower in drifts. Keep the same anchors
+        // as the cleared verges and fall back to grass in cooler months.
+        float drift=sin(base.x*.47+base.z*.32)+cos(base.z*.81-base.x*.23);
+        bool flower=base.w<0.;
+        bool spire=abs(base.w)>.45 && season.x+season.y<.5 && drift>(flower?.12:1.52);
+        float h=abs(base.w)*(1.-smoothstep(75.,140.,d))*(spire?1.42:1.);
         vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
         float blade=6.28*fract(base.z*13.87+base.x*1.345);
         vec3 axis=vec3(sin(blade),0.,cos(blade));
         axis*=dot(axis,right)<0.?-1.:1.;
         float nearby=1.-smoothstep(6.,19.,d);
         right=mix(right,axis,.8*nearby);
-        float reach=base.w<0.?.56:mix(1.02,.64,nearby);
+        float reach=spire?.4:flower?.56:mix(1.02,.64,nearby);
         vec3 p=base.xyz+right*position.x*h*reach+vec3(0.,(position.y-.18)*h,0.);
         p.xz+=vec2(.13,.055)*position.y*h*gust(base.xz);
-        v=vec2(position.x*.5+.5,position.y*.48+.01+step(0.,base.w)*.5);
+        float flip=spire && fract(blade*1.37)<.5?-1.:1.;
+        v=vec2(position.x*.5*flip+.5,spire?.004+.492*position.y:.505+.24*position.y+(flower?0.:.25));
         brightness=.4+.64*fract(base.x*5.)+.56*position.y;
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
@@ -1501,10 +1514,12 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
         float side=smoothstep(.0,.18,min(v.x,1.-v.x));
         float blade=fract(sin(floor(v.x*317.))*1357.43);
         float fringe=mix(.28+.34*blade,1.,side);
-        if(t.a*fringe<.42||season.z>.5||fract(2.*v.y)<.095*blade|| (v.y<.5&&season.y>.5))discard;
+        bool spire=v.y<.5;
+        if(t.a*fringe<(spire?.31:.42)||season.z>.5||(!spire && fract(4.*v.y)<.095*blade)||
+          (v.y<.75&&season.y>.5))discard;
         vec3 rgb=t.rgb*t.rgb*brightness*vec3(.55,.74,.45)*mix(vec3(1.),vec3(.66,.61,.74),overcast);
-        if(v.y<.5)rgb=t.rgb*t.rgb*.83;
-        else rgb=mix(vec3(.08,.106,.032),rgb,.62+.29*fract(v.y*2.));
+        if(v.y<.75)rgb=t.rgb*t.rgb*mix(vec3(.91),vec3(.58,.64,.7),overcast)*(spire?min(1.,brightness):1.);
+        else rgb=mix(vec3(.08,.106,.032),rgb,.62+.29*fract(v.y*4.));
         gl_FragColor=vec4(rgb*mix(vec3(1.),vec3(1.58,.86,.61),season.y),1.);
         #include <colorspace_fragment>
       }`,

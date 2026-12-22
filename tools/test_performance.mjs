@@ -14,7 +14,7 @@ import { apartment } from '../src/apartment.js'
 import { batch } from '../src/shopBatch.js'
 import { waterVisibility } from '../src/waterVisibility.js'
 import { coarseIndex, cullCells, distantDetail } from '../src/cellMeshes.js'
-import { meadowPlots } from '../src/meadow.js'
+import { meadow, meadowPlots } from '../src/meadow.js'
 import { housing, plainHousing } from '../src/lampPosts.js'
 import { frameBudget } from '../src/frameBudget.js'
 
@@ -367,6 +367,30 @@ test('grass plots hold every root and stay smaller than the visible range', () =
       const values = plot.filter((_, i) => i % 4 === axis)
       assert.ok(Math.max(...values) - Math.min(...values) < 33)
     }
+})
+
+test('meadow plots share the breeze and skip distant or snow-covered grass', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera()
+  const season = { value: new T.Vector3() }, breeze = { value: 0 }
+  const update = meadow(scene, [0, 0, 0, .2, 205, 1, 0, .4], season, { value: 0 }, false, breeze)
+  update(camera)
+  assert.equal(scene.children.length, 1)
+  const first = scene.children[0]
+  breeze.value = 2
+  camera.position.x = 205
+  update(camera)
+  assert.equal(first.visible, false)
+  assert.equal(scene.children.length, 2)
+  const second = scene.children[1]
+  assert.equal(second.material.uniforms.breeze, breeze)
+  assert.ok(second.visible)
+  season.value.z = 1
+  update(camera)
+  assert.ok(scene.children.every(mesh => !mesh.visible))
+  season.value.z = 0
+  camera.position.x = 0
+  update(camera)
+  assert.deepEqual(scene.children.filter(mesh => mesh.visible), [first])
 })
 
 test('distant lamp heads keep the outline and use far fewer faces', () => {

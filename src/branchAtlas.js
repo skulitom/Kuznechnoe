@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { frond } from './plantAtlas.js'
+import { bilberry, frond } from './plantAtlas.js'
 
 // Each square starts at the branch collar (bottom centre). Draw dormant
 // twigs separately so winter keeps the very same forks behind the leaves.
@@ -94,8 +94,11 @@ export function branchAtlas() {
   }
   g.save()
   g.translate(0, 512)
-  g.scale(2, 2)
+  // Split the ground layer in two without growing the crown atlas.
+  g.scale(1, 2)
   frond(g)
+  g.translate(256, 0)
+  bilberry(g, rand)
   g.restore()
   const texture = new T.CanvasTexture(sheet)
   texture.anisotropy = 2

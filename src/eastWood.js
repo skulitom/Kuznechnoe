@@ -17,7 +17,7 @@ import { woodland, ferns } from './undergrowth.js'
 import { pineSprays, tussocks } from './bogForest.js'
 import { saplings } from './saplings.js'
 
-export function eastWood(scene, data, H, assets, plants, roads, season, overcast, small) {
+export function eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze) {
   let seed = 675332246
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const { sin, cos, hypot } = Math
@@ -385,6 +385,21 @@ export function eastWood(scene, data, H, assets, plants, roads, season, overcast
     }
   }
 
+  // An uneven lower layer joins the taller tufts across the open field.
+  // Keep the wheel tracks and the viewing knoll open on its western side.
+  seed = 44038
+  for (let z = 416; z < 551; z += .65) {
+    for (let x = 1570; x < 1641; x += .65) {
+      const u = x + rand() * .82, v = z + rand() * .82
+      if (meadowDistance(u, v) < .2 || (u < 1601 && Math.abs(v - 460) < 3) ||
+          hypot(u - 1584, v - 460) < 9 || roads.blocked(u, v, null, .78)) continue
+      const wave = sin(u * .57 - v * .31) + cos(v * .47 + u * .19)
+      if (wave + rand() < -1.63) continue
+      tuft(u, v, .34 + .34 * rand() + .082 * wave, true)
+      if (wave > .86 && rand() < .18) plants.flowers.push(u, H(u, v), v, .64 + rand() * .48)
+    }
+  }
+
   // Broken, slightly wandering rows across the hollow, interrupted by
   // the sandy forks. Use modelled whorls near the junction.
   seed = 8011
@@ -420,5 +435,5 @@ export function eastWood(scene, data, H, assets, plants, roads, season, overcast
     young[i] = group.filter(([x, z, h]) => pathDistance(x, z) > 1.64 + 0.22 * h)
 
   saplings(scene, young, H, season, rand, small, overcast)
-  return tussocks(scene, straw, season, overcast, rand, small, true)
+  return tussocks(scene, straw, season, overcast, rand, small, breeze, true)
 }

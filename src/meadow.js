@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { breezeGLSL } from './treeDetail.js'
 
 // Short bent blades at walking distance. The shader hides them beyond 68 m,
 // so keep the plots small enough that few hidden blades are ever submitted.
@@ -12,11 +13,12 @@ export function meadowPlots(points) {
   }
   return [...groups.values()]
 }
-export function meadow(scene, points, season, overcast, small) {
+export function meadow(scene, points, season, overcast, small, breeze) {
   const mat = new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { season, overcast },
+    uniforms: { season, overcast, breeze },
     vertexShader: `
+      ${breezeGLSL}
       attribute vec4 root;
       attribute vec2 lateral;
       attribute float tone;
@@ -30,15 +32,19 @@ export function meadow(scene, points, season, overcast, small) {
         mat2 axis=mat2(cos(rot),-sin(rot),sin(rot),cos(rot));
         float t=position.y;
         float reach=1.-smoothstep(30.,68.,range);
-        float scale=.52+.84*root.w;
+        float scale=.68+.85*root.w;
+        float swath=.5+.25*sin(dot(root.xz,vec2(.63,.47)))+.25*cos(dot(root.xz,vec2(.41,-.83)));
+        float wind=gust(root.xz);
         float bladeWidth=1.+.86*smoothstep(5.,27.,range);
         vec3 p=root.xyz;
         p.xz+=axis*(position.xz*scale+lateral*bladeWidth);
-        p.y+=t*root.w*reach-.062;
-        vec3 green=mix(vec3(.059,.103,.026),vec3(.207,.253,.064),.64*tone+.36*seed);
-        green=mix(green,vec3(.27,.17,.043),season.y*.75);
-        green=mix(green,vec3(.184,.282,.052),season.x*.48);
-        tint=green*(.38+.67*t+.29*tone);
+        float height=reach*(root.w*(.93+.31*swath)+.045);
+        p.y+=t*height-.044;
+        p.xz+=vec2(.23,.10)*wind*t*t*height;
+        vec3 green=mix(vec3(.054,.115,.026),vec3(.31,.33,.082),.44*tone+.18*seed+.38*swath);
+        green=mix(green,vec3(.32,.18,.052),season.y*.73);
+        green=mix(green,vec3(.184,.312,.055),season.x*.48);
+        tint=green*(.31+.89*t+.24*tone+.08*wind*t);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `

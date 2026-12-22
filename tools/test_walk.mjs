@@ -4088,7 +4088,8 @@ test('woodland detail is rooted and repeatable across tile, height and road boun
   const ground = (x, z) => 5 + (x + 15) * 0.2 - (z - 7) * 0.4
   const camera = new THREE.PerspectiveCamera()
   camera.rotation.x = -Math.PI / 2
-  const uniforms = { treeEye: { value: new THREE.Vector3() }, detailRadius: { value: 31 } }
+  const season = { value: new THREE.Vector3() }
+  const uniforms = { treeEye: { value: new THREE.Vector3() }, detailRadius: { value: 31 }, season }
   const refresh = nearbyTrees(scene, geometry, shade, uniforms, null, '', ground, x => x < -14, {
     forestCount: 1, range: 112,
   })
@@ -4118,6 +4119,12 @@ test('woodland detail is rooted and repeatable across tile, height and road boun
   const initial = draw(0.1, 7)
   assert.deepEqual(initial.filter(row => row[0] !== 8).map(row => row[0]).sort(), [1, 4])
   assert.ok(initial.length > 2)
+  const berryPatch = scene.children.find(({ geometry }) => geometry.attributes.surface.getZ(0) === 5)
+  assert.ok(berryPatch.visible && berryPatch.geometry.instanceCount > 0)
+  assert.deepEqual(draw(-0.1, 7), initial)
+  season.value.z = 1
+  assert.deepEqual(draw(-0.1, 7), initial.filter(row => row[0] !== 8))
+  season.value.z = 0
   assert.deepEqual(draw(-0.1, 7), initial)
   assert.deepEqual(draw(-0.1, 180), [])
   assert.deepEqual(draw(-0.1, 7), initial)

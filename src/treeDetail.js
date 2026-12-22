@@ -83,13 +83,23 @@ export function treeShape(type) {
     geom.setIndex(faces)
     return geom
   }
+  if (type === 6) {
+    // Low outward fans overlap to form hummocks along the floor.
+    for (let i = 0; i < 7; i++) {
+      const a = i * 2.4
+      const reach = .48 + .123 * i
+      fan(radial(a, .06, -.14), radial(a, reach, .97 - .094 * i + random() * .14),
+        .47 + random() * .19, 5, .62 * Math.sin(i * 5))
+    }
+    return finish()
+  }
   if (type === 5) {
     // Fine, bowed blades are independently lit, even when viewed edge on.
-    for (let j = 0; j < 26; j++) {
+    for (let j = 0; j < 18; j++) {
       const a = j * 2.4,
         h = 0.39 + random() * 0.61
       const root = radial(a, 0.21 * random(), -0.12)
-      const right = radial(a + 1.57, 0.012 + 0.013 * random())
+      const right = radial(a + 1.57, 0.009 + 0.011 * random())
       const bend = root.clone().add(radial(a, 0.21, h * 0.83))
       const start = pos.length / 3
       vertex(root.clone().sub(right), up, 0, 0, 4)
@@ -105,13 +115,13 @@ export function treeShape(type) {
   if (type === 4) {
     // Unfurl from one crown, from upright young blades to arching outer ones.
     for (let i = 0; i < 9; i++) {
-      const a = i * 2.4, reach = .29 + i * .076
-      const right = radial(a + 1.57, .132 + .074 * random(), .048 * (random() - .5))
+      const a = i * 2.4, reach = .38 + i * .114
+      const right = radial(a + 1.57, .156 + .103 * random(), .089 * (random() - .5))
       const normal = radial(a, -.52, .85)
       const height = .83 + random() * .36
-      for (let k = 0; k <= 4; k++) {
-        const t = k / 4
-        const p = radial(a, reach * t ** 1.63, -.065 + t * (1.34 - t * reach) * height)
+      for (let k = 0; k <= 3; k++) {
+        const t = k / 3
+        const p = radial(a, reach * t ** 1.47, -.081 + t * (1.52 - t * reach) * height)
         const n = pos.length / 3
         vertex(p.clone().sub(right), normal, 0, t, 3)
         vertex(p.clone().add(right), normal, 1, t, 3)
@@ -255,6 +265,10 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
         mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
         vec3 p=position*h;
         p.xz=turn*p.xz*mix(.82,1.18,species.y);
+        if(surface.z>4.5){
+          p.xz*=1.09;
+          p.y*=.63+.47*species.z;
+        }
         p+=base.xyz+vec3(0.,base.w-h,0.);
         level=position.y;
         if(!fern){
@@ -303,19 +317,34 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
           }
           float sun=max(0.,dot(normalize(lightNormal),sunRay));
           c*=(.45+sun*(1.-overcast)*.89)*(.42+.58*smoothstep(.0,.072,level));
+        }else if(st.z>4.5){
+          vec4 texel=texture2D(branches,vec2(.5+st.x*.5,st.y)/vec2(3.,2.));
+          if(texel.a<.32)discard;
+          vec3 leaf=texel.rgb/max(.46,texel.a);
+          bool berry=leaf.b>leaf.g;
+          if(berry && season.x>.5)discard;
+          c=leaf*leaf;
+          if(!berry){
+            c*=mix(vec3(.73,.8,.66),vec3(.98,1.14,.72),season.x);
+            c=mix(c,vec3(.58+.96*frost,.31+.48*frost,.116)*c.g,season.y);
+          }
+          c*=(.11+.68*st.y)*(.41+.57*frost+.22*abs(dot(lightNormal,sunRay))*(1.-overcast));
         }else if(st.z>3.5){
           c=mix(vec3(.063,.106,.023),vec3(.321,.333,.101),frost)*(.23+st.y*st.y);
           c=mix(c,vec3(.32,.17,.045)*(.35+st.y),season.y);
         }else{
           bool fern=st.z>2.5;
           vec2 tile=vec2(fern?0.:floor(st.z+.5),fern?0.:1.-bare);
-          vec4 texel=texture2D(branches,(tile+st.xy)/vec2(3.,2.));
+          vec4 texel=texture2D(branches,(tile+vec2(fern?.5*st.x:st.x,st.y))/vec2(3.,2.));
           if(texel.a<(fern?.37:.285))discard;
           float tone=texel.g/max(.5,texel.a);
           float sun=abs(dot(lightNormal,sunRay));
           float radial=(.39+.76*st.y)*(.79+.55*sun*(1.-overcast));
           c=tint*(.19+1.91*tone*tone)*radial*(.55+.86*level);
-          if(fern)c=mix(vec3(.093,.29,.117),vec3(.52,.23,.048),season.y)*tone*radial*(.62+.55*st.y)*(.73+frost);
+          if(fern){
+            vec3 fernTint=mix(vec3(.044,.142,.062),vec3(.163,.286,.061),frost);
+            c=mix(fernTint,vec3(.43,.197,.041),season.y)*tone*radial*(.65+.81*st.y);
+          }
           else if(texel.r>texel.g)c=vec3(.051,.037,.025)*(.49+.59*level);
           else if(kind<3.5)c=mix(c,vec3(.68,.76,.81),season.z*frost*st.y*smoothstep(.54,.98,tone));
         }
@@ -325,7 +354,7 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
       }
     `,
   })
-  const group = Array.from({ length: 6 }, (_, type) => {
+  const group = Array.from({ length: 7 }, (_, type) => {
     const shape = treeShape(type)
     const mesh = new T.Mesh(shape, mat)
     mesh.frustumCulled = false
@@ -352,18 +381,21 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
     shape.instanceCount = data.length / buffer.stride
   }
 
+  const stands = []
   function undergrowth(band) {
-    group[4].data.length = group[5].data.length = 0
-    for (const i of shade.nearby) {
+    // Include trees up to six metres beyond the fade, since a shoot
+    // can enter the visible cell before its parent tree does.
+    const range = uniforms.detailRadius.value
+    shade.collect(stands, range + 6)
+    function inReach(x, z, distance) {
+      const dx = Math.max(0, Math.abs(x - shade.centre.x) - 8)
+      const dz = Math.max(0, Math.abs(z - shade.centre.y) - 8)
+      return dx * dx + dz * dz <= distance * distance
+    }
+    group[4].data.length = group[5].data.length = group[6].data.length = 0
+    for (const i of stands) {
       if (i >= forestCount || !treeLimit.getX(i)) continue
-      // A 16 m cell has an 11.32 m half diagonal. Reject the other corners
-      // of the contact patch, especially on phones and in the overhead view.
-      const margin = uniforms.detailRadius.value + 11.32
-      if (
-        Math.abs(band - base.getY(i)) > uniforms.detailRadius.value + 9 ||
-        Math.hypot(base.getX(i) - shade.centre.x, base.getZ(i) - shade.centre.y) > margin
-      )
-        continue
+      if (Math.abs(band - base.getY(i)) > range + 9 || !inReach(base.getX(i), base.getZ(i), range + 6)) continue
       const hue = species.getY(i),
         tone = species.getZ(i),
         spin = species.getW(i)
@@ -371,48 +403,59 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
         z = base.getZ(i)
       // Wild bracken grows in patches away from the planted town trees.
       if (tone < 0.12) continue
-      const count = uniforms.detailRadius.value < 20 ? 6 : 14
+      const count = range < 20 ? 6 : 14
       for (let j = 0; j < count * tone + 2; j++) {
         const a = spin * 6.28 + j * 2.4
         const radius = 0.51 + j * 0.239
         const u = x + Math.sin(a) * radius + hue - 0.5
         const v = z + Math.cos(a) * radius
-        if (!clear(u, v)) continue
+        if (!inReach(u, v, range + 1.1) || !clear(u, v)) continue
         const size = 0.29 + 0.48 * ((hue + j * 0.39) % 1)
-        const fern = (spin + j * 0.418) % 1 > 0.52
+        const glade = Math.sin(u * .59 + v * .38) + Math.cos(v * .73 - u * .42)
+        const fern = (spin + j * 0.418) % 1 > 0.61 + glade * .13
         const light = (spin + j * 0.67) % 1
         const y = ground(u, v)
         group[fern ? 4 : 5].data.push(u, y, v, fern ? size : size * 0.7, 8, hue, tone, light, 0)
-        if (!fern && j % 2 === 0 && clear(u + 0.28, v + 0.32)) {
-          group[5].data.push(
-            u + 0.28,
-            ground(u + 0.28, v + 0.32),
-            v + 0.32,
-            size * 0.51,
-            8,
-            hue,
-            tone,
-            light * 0.84,
-            0,
-          )
+        // Repeat a few small offshoots in drifts. Sample the slope under
+        // each individual crown and leave the low spots between stands open.
+        const shoots = glade > .95 ? 4 : glade > -.25 ? 2 : fern ? 1 : 0
+        for (let k = 0; k < shoots; k++) {
+          const angle = a + k * 2.4
+          const r = .25 + .18 * k + .23 * light
+          const X = u + Math.cos(angle) * r, Z = v + Math.sin(angle) * r
+          if (!inReach(X, Z, range) || !clear(X, Z)) continue
+          const turn = (light + k * .421) % 1
+          const bracken = fern && k === 0
+          const h = bracken ? size * .67 : .17 + .16 * turn + .068 * glade
+          group[bracken ? 4 : 6].data.push(X, ground(X, Z), Z, h, 8, light, tone, turn, 0)
         }
       }
     }
-    upload(group[4])
-    upload(group[5])
+    // The soil samples this contact map later in the same frame.
+    for (let i = 4; i < group.length; i++) {
+      const { data } = group[i]
+      for (let j = 0; j < data.length; j += 9) {
+        const x = data[j], z = data[j + 2]
+        shade.stamp(x, z, .17 + data[j + 3] * (i === 6 ? 1.34 : .68), i === 5 ? .51 : .85)
+      }
+      upload(group[i])
+    }
   }
 
   const candidates = []
   const forward = new T.Vector3()
-  let version = -1, band = -Infinity
+  let version = -1, band = -Infinity, frozen
   return (camera) => {
     treeEye.copy(camera.position)
     const vertical = Math.round(treeEye.y / 16) * 16
-    if (version !== shade.map.version || band !== vertical) {
+    const winter = uniforms.season?.value.z > .5
+    if (version !== shade.map.version || band !== vertical || frozen !== winter) {
+      frozen = winter
       version = shade.map.version
       band = vertical
       shade.collect(candidates, range)
-      undergrowth(band)
+      if (winter) group[4].mesh.visible = group[5].mesh.visible = group[6].mesh.visible = false
+      else undergrowth(band)
     }
 
     // Enclose both the camera and its reflection in a horizontal wedge.

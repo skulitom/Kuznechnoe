@@ -37,12 +37,72 @@ function oval(g, colour, x, y, w, h, a = 0) {
   g.fill()
 }
 
+// Tall fireweed at a meadow edge. A flower spike opens from the bottom
+// upwards, leaving pale filaments and dark buds above the open petals.
+export function fireweed(g, rand) {
+  for (let i = 0; i < 6; i++) {
+    const x = 45 + 79 * i + rand() * 19
+    const bottom = 174 + rand() * 164
+    const y = [121, 60, 146, 18, 82, 129][i] + rand() * 32
+    const lean = (x - bottom) / (506 - y)
+    const stem = t => x - lean * t
+    stroke(g, '#795038', 3.1, bottom, 506, x, y)
+    for (let j = 0; j < 17; j++) {
+      const t = 108 + j * (365 - y) / 17
+      const side = j % 2 ? 1 : -1
+      const length = (19 + 27 * rand()) * (.61 + j / 22)
+      oval(g, j % 3 ? '#607e33' : '#90a84c', stem(t) + side * length * .7, y + t - length * .55,
+        length, 3 + 2 * rand(), -side * (.42 + .5 * rand()))
+    }
+    for (let j = 0; j < 18; j++) {
+      const t = 6 * j
+      const a = stem(t) + (j % 2 ? 1 : -1) * (3 + j * .76) * (.34 + .65 * rand())
+      const b = y + t + rand() * 4
+      stroke(g, '#c74c77', 1.95, stem(t + 9), y + t + 9, a, b)
+      if (j < 5) oval(g, '#b94c74', a, b, 2, 4, lean)
+      else {
+        const colour = ['#e04592', '#f681b5', '#ac296f', '#f3a3ca'][Math.floor(rand() * 4)]
+        for (let k = 0; k < 4; k++) {
+          const angle = j + k * PI / 2
+          oval(g, colour, a + 3.5 * cos(angle), b + 3.5 * sin(angle), 4, 2.9, angle)
+        }
+        oval(g, '#fff3d2', a, b, 1.65, 1.7)
+      }
+    }
+  }
+}
+
+// A branching bilberry spray. The berry colour is kept separate from
+// the leaves so the shader can leave just foliage in spring.
+export function bilberry(g, rand) {
+  for (let j = -2; j <= 2; j++) {
+    const x = 125 + 42 * j + 13 * rand(), y = 19 + 47 * rand() + 13 * j * j
+    const dx = (x - 128) / 9, dy = (y - 253) / 9
+    stroke(g, '#747037', 3.2, 128, 253, x, y)
+    for (let i = 1; i <= 9; i++) {
+      const u = 128 + dx * i, v = 253 + dy * i
+      const side = i % 2 ? 1 : -1
+      const a = side * (.35 + .94 * rand()) + .17 * j
+      const w = 11 + rand() * 7
+      const p = u + sin(a) * w, q = v - cos(a) * w
+      const green = ['#4d782c', '#789e40', '#a4b951', '#568441'][Math.floor(rand() * 4)]
+      oval(g, green, p, q, w * .56, w, a)
+      stroke(g, '#b4ca77', 1.26, u, v, p + sin(a) * w * .72, q - cos(a) * w * .72)
+      if (i > 3 && rand() < .24) {
+        stroke(g, '#748532', 1.9, u, v, u - side * 9, v + 6)
+        oval(g, '#29375e', u - side * 9, v + 10, 6.7, 6.9)
+        oval(g, '#8c9cc5', u - side * 9 - 2, v + 7, 2.3, 1.55)
+      }
+    }
+  }
+}
+
 // The same lobed frond is used in the shade beneath mature trees.
 export function frond(g) {
   stroke(g, '#bfd97a', 2.7, 128, 254, 128, 8)
   for (const side of [-1, 1]) {
     for (let i = 0; i < 17; i++) {
-      const t = (i + 0.28 * side) / 17
+      const t = Math.max(0, (i + 0.28 * side) / 17)
       const len = 100 * (1 - t ** 1.5) ** 0.72 * (0.85 + 0.12 * sin(9 * t) + 0.07 * sin(i * 23))
       g.save()
       g.translate(128, 211 - t * 201)

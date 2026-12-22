@@ -170,8 +170,9 @@ export async function createWorld(canvas, townData, progress) {
   const gardenPond = findPond(data.lakes)
   const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
   const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks)
-  const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small)
-  const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small)
+  const breeze = { value: 0 }
+  const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)
+  const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze)
   await landscape.ready
   if (failedImage) throw new Error('Failed to load ' + failedImage)
   const surface = document.createElement('canvas')
@@ -198,7 +199,6 @@ export async function createWorld(canvas, townData, progress) {
     return stationFloor(x, z, stairHeight(x, z, track))
   }
 
-  const breeze = { value: 0 }
   const lilies = waterLilies(scene, season, breeze, gardenPond, streams.railLake)
   walks.trim(plants.shrubs, 8)
   const refreshTrees = forest(
@@ -220,7 +220,7 @@ export async function createWorld(canvas, townData, progress) {
     breeze,
   )
   walks.trim(plants.meadow)
-  const grassVisibility = meadow(scene, plants.meadow, season, overcast, small)
+  const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, walks)
   const patches = plantPatches(plants, roads, walks, streams.inside)
   const wild = wildPlants(scene, patches, season, overcast, breeze, small)

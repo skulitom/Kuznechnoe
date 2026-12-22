@@ -1,11 +1,12 @@
 import * as T from 'three'
+import { breezeGLSL } from './treeDetail.js'
 import { woodland, ferns } from './undergrowth.js'
 
 import { bogTrunks, southShelf, westShelf } from './volkovskoye.js'
 
 // The open bog, rock pavement and regrowth have very different densities.
 // Seed independently so changes here don't move trees elsewhere in town.
-export function bogForest(scene, H, bog, assets, season, overcast, plants, roads, small) {
+export function bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze) {
   let seed = 52254038
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const { tree, wood, finish } = woodland(scene, H, assets, plants, rand)
@@ -239,35 +240,41 @@ export function bogForest(scene, H, bog, assets, season, overcast, plants, roads
     else bush(x, z, 1.57 + rand() * 3.47)
   }
   ferns(scene, sprouts, season, rand, H)
-  return tussocks(scene, sedge, season, overcast, rand, small)
+  return tussocks(scene, sedge, season, overcast, rand, small, breeze)
 }
 
 // Each clump has bent leaves and a few stalks carrying seed. Two crossed
 // fans hold their volume when viewed obliquely from the rocks.
-export function tussocks(scene, roots, season, overcast, rand, small, winterStems = false) {
+export function tussocks(scene, roots, season, overcast, rand, small, breeze, winterStems = false) {
   const canvas = document.createElement('canvas')
   canvas.width = 512
   canvas.height = 320
   const ctx = canvas.getContext('2d')
-  for (let i = 0; i < 154; i++) {
-    const k = rand() * 2 - 1,
-      seed = i % 24 === 0
-    const start = 254 + k * 84
-    const tip = 248 + k * 172 + rand() * 86 - 43
-    const level = seed ? 19 + rand() * 56 : 48 + 113 * rand() + k * k * 70
-    const shade = 100 + Math.floor(rand() * 155)
-    ctx.strokeStyle = 'rgb(' + [shade, shade, shade].join(',') + ')'
-    ctx.lineWidth = 0.68 + rand() * 2.2
+  // Leave air between the blades, even around the base. The red channel
+  // distinguishes the warm oat-like sprays from the surrounding greens.
+  for (let i = 0; i < 103; i++) {
+    const k = rand() * 2 - 1
+    const seed = i % 31 === 0
+    const start = 256 + k * 151
+    const tip = 256 + k * 189 + rand() * 94 - 47
+    const level = seed ? 36 + rand() * 55 : 69 + 131 * rand() + k * k * 37
+    const bend = start + k * 22 + rand() * 63 - 32
+    const shade = 122 + Math.floor(rand() * 130)
+    const width = seed ? 1.18 : .89 + rand() * 2.35
+    ctx.fillStyle = 'rgb(' + [shade, shade, shade].join(',') + ')'
     ctx.beginPath()
-    ctx.moveTo(start, 320)
-    ctx.quadraticCurveTo(start + k * 48 + rand() * 44 - 22, level * 0.62, tip, level)
-    ctx.stroke()
+    ctx.moveTo(start - width, 320)
+    ctx.quadraticCurveTo(bend - width * .65, level + 24, tip, level)
+    ctx.quadraticCurveTo(bend + width * .65, level + 24, start + width, 320)
+    ctx.fill()
     if (seed) {
-      ctx.beginPath()
-      ctx.moveTo(tip, level)
-      ctx.lineWidth = 3.2
-      ctx.lineTo(tip + 4, level - 16)
-      ctx.stroke()
+      ctx.fillStyle = '#ffb763'
+      for (let j = 0; j < 9; j++) {
+        const side = j % 2 ? 1 : -1
+        ctx.beginPath()
+        ctx.ellipse(tip + j * k + side * 1.35, level - 3 * j, 1.1, 5, .36 * side + k * .2, 0, 6.29)
+        ctx.fill()
+      }
     }
   }
   const map = new T.CanvasTexture(canvas)
@@ -288,8 +295,9 @@ export function tussocks(scene, roots, season, overcast, rand, small, winterStem
     .getBoundingSphere(new T.Sphere())
   const material = new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { tuft: { value: map }, season, overcast },
+    uniforms: { tuft: { value: map }, season, overcast, breeze },
     vertexShader: `
+      ${breezeGLSL}
       attribute vec4 root;
       varying vec2 tex;
       varying float thin;
@@ -301,21 +309,24 @@ export function tussocks(scene, roots, season, overcast, rand, small, winterStem
         float k=fract(dot(root.xz,vec2(15.293,63.07)));
         float a=k*6.28;
         thin=root.w<0. && root.z>200. && root.x>1500.?1.:0.;
-        float h=abs(root.w)*(1.-smoothstep(97.,155.,d))*(root.w<0.?.93:.77);
+        float green=step(0.,root.w);
+        float swath=.5+.25*sin(root.x*.54-root.z*.31)+.25*cos(root.z*.53+root.x*.18);
+        float h=abs(root.w)*(1.-smoothstep(97.,155.,d))*mix(.93,1.08+.24*swath,green);
         h*=mix(1.,.72+.23*k,thin);
         float t=position.y;
+        float wave=gust(root.xz);
         vec3 p=root.xyz;
-        p.xz+=mat2(cos(a),-sin(a),sin(a),cos(a))*position.xz*h*(.92+.87*smoothstep(9.,60.,d));
-        p.x+=t*t*(k-.35)*h*.62;
-        p.y+=(t-.19-.09*season.z)*h;
+        p.xz+=mat2(cos(a),-sin(a),sin(a),cos(a))*position.xz*h*(1.02+.43*smoothstep(9.,60.,d));
+        p.xz+=t*h*(vec2(k-.37,.18-k*.42)*.51+vec2(.22,.095)*wave);
+        p.y+=(t-.17-.11*season.z)*h;
         tex=vec2(.5+.5*(position.x+position.z),t);
-        vec3 stalk=mix(vec3(.062,.085,.006),vec3(.225,.193,.028),k);
+        vec3 stalk=mix(vec3(.063,.164,.031),vec3(.402,.361,.086),.52*k+.48*swath);
         if(root.w<0.)stalk=mix(vec3(.092,.053,.024),vec3(.372,.236,.089),k);
         if(thin>.5)stalk=mix(vec3(.047,.093,.012),vec3(.21,.253,.025),k);
-        colour=stalk*(.08+1.17*t)*mix(vec3(1.),vec3(1.35,.71,.61),season.y);
-        colour=mix(colour,vec3(.066,.079,.019)*(.37+.62*t),.64*smoothstep(17.,89.,d));
-        colour=mix(colour,vec3(.118,.263,.043)*(.3+t),season.x*.46);
-        colour=mix(colour,vec3(.161,.105,.069)*(.46+.79*k+t*.58),season.z);
+        stalk=mix(stalk,vec3(.143,.285,.047),season.x*.63);
+        stalk*=mix(vec3(1.),vec3(1.38,.78,.65),season.y);
+        stalk=mix(stalk,vec3(.161,.105,.069)*(.85+.68*k),season.z);
+        colour=stalk*(.18+1.07*t+.17*wave*t);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `
@@ -327,10 +338,15 @@ export function tussocks(scene, roots, season, overcast, rand, small, winterStem
       uniform float overcast;
       void main(){
         vec4 t=texture2D(tuft,tex);
-        // Let the snow show through the thin, dry blades even in mip levels.
+        // Break up the solid silhouettes that filtered alpha would leave at a distance.
         float grain=fract(52.982*fract(dot(floor(tex*vec2(239.,61.)),vec2(.06711,.00584))));
-        if(t.a<.22+max(thin*.81,season.z)*(.17+.52*grain))discard;
-        gl_FragColor=vec4(colour*(.15+1.37*t.r)*mix(vec3(1.),vec3(.65,.74,.83),overcast),1.);
+        float fringe=smoothstep(.12,.49,abs(tex.x-.5));
+        float split=fract(floor(tex.x*114.)*.618034);
+        float base=1.-smoothstep(.18,.49,tex.y);
+        if(t.a<.17+.38*grain+.55*fringe+.72*base*split+max(thin,season.z)*.18)discard;
+        vec3 grass=colour*(.42+1.02*t.g);
+        grass+=vec3(.155,.102,.035)*smoothstep(.055,.23,t.r-t.g)*(1.-season.z)*(1.-season.x);
+        gl_FragColor=vec4(grass*mix(vec3(1.),vec3(.65,.74,.83),overcast),1.);
         #include <colorspace_fragment>
       }`,
   })

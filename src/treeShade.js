@@ -63,7 +63,7 @@ export function treeShade() {
     undergrowth?.(stamp)
     map.needsUpdate = true
   }
-  return { index, update, map, centre, nearby, collect }
+  return { index, update, map, centre, nearby, collect, stamp }
 }
 
 export const forestFloor = `
