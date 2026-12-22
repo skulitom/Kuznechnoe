@@ -1,18 +1,32 @@
 // Optional release check. Decode what Pages will serve and measure headroom
 // along the Walk route. Run with node tools/check_audio.mjs after npm run build.
 import { strict as assert } from 'node:assert'
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { eastBeachWalk, beachReeds } from '../src/shoreAccess.js'
 import { pondAxes } from '../src/pondFork.js'
-import { natureMap, layers, snowSlots, snowSeconds, snowMaxGain, rainLoop } from '../src/ambience.js'
+import { natureMap, layers, windy, snowSlots, snowSeconds, snowMaxGain, rainLoop } from '../src/ambience.js'
 import { eastMap } from '../src/eastRidge.js'
 import { skies } from '../src/conditions.js'
+import { hums, humLoop, humMap } from '../src/townHums.js'
+import { splashes, stepLevel, stepSound, surfaces, takes, wetStep } from '../src/stepAudio.js'
+import { doorGain, doorKinds, doorSound } from '../src/doorAudio.js'
+import { callKinds, callSound, callWatch } from '../src/farCalls.js'
+import { footing } from '../src/footing.js'
+import { gust } from '../src/soundStage.js'
+import { dice, limited, limitRange } from '../src/synth.js'
 
 const town = eastMap(JSON.parse(readFileSync('dist/geo/town.json')))
-const mix = natureMap(town)
+const mix = natureMap(town), humsAt = humMap(town), underfoot = footing(town)
+const seasons = isMainThread ? [] : [workerData.season]
 const rate = 32000
 const decibels = (value) => (20 * Math.log10(value)).toFixed(1)
+let measured = workerData
+if (isMainThread) measured = await decodeAll()
+const { snowPeak, sounds, landings, doorPeak, callPeak } = measured
+
+async function decodeAll() {
 function decode(name, channels) {
   const raw = execFileSync(
     'ffmpeg',
@@ -73,10 +87,67 @@ for (let ch = 0; ch < 2; ch++) {
   assert.ok(a.every((v) => Math.abs(v) <= 0.120001))
 }
 sounds.push({ name: 'rain', peak: 0.120001 })
+const loops = { createBuffer(channels, frames) {
+  const data = Array.from({ length: channels }, () => new Float32Array(frames))
+  return { getChannelData: (ch) => data[ch] }
+} }
+const peakOf = async buffer => (await buffer).getChannelData(0).reduce((most, v) => Math.max(most, Math.abs(v)), 0)
+const loudest = async list => Math.max(...await Promise.all(list))
+for (const name of hums) sounds.push({ name, peak: await peakOf(humLoop(loops, name)) })
+// Every step varies in level by up to 8%, and rain adds a splash that starts
+// with it. Contacts are at least 240 ms apart, so only the tail of one can
+// lie under the next. At the slowest playback rate that tail starts 208 ms in.
+const waves = make => Promise.all(Array.from({ length: takes }, async (_, take) => (await make(take)).getChannelData(0)))
+const wetSteps = await waves(take => wetStep(loops, take % 3))
+const landings = {}
+for (const name of surfaces) {
+  const level = stepLevel(name, 0, true) * 1.08
+  const steps = await waves(take => stepSound(loops, name, take))
+  const contact = splash => {
+    let peak = 0, tail = 0
+    for (const [take, step] of steps.entries()) {
+      const over = splash ? wetSteps[take] : [], rate = 32000
+      for (let i = 0; i < Math.max(step.length, over.length); i++) {
+        const size = Math.abs((step[i] ?? 0) + (over[i] ?? 0) * .75)
+        peak = Math.max(peak, size)
+        if (i > .208 * rate) tail = Math.max(tail, size)
+      }
+    }
+    return { peak: level * peak, both: level * (peak + tail) }
+  }
+  landings[name] = { dry: contact(false), wet: contact(splashes(name)) }
+  assert.ok(landings[name].dry.peak <= snowPeak * snowMaxGain * 1.02, `Landing on ${name} is louder than on snow`)
+}
+const doorPeak = await loudest(doorKinds.flatMap(kind => ['open', 'close', 'shut'].map(async move => doorGain(kind) * await peakOf(doorSound(loops, kind, move)))))
+// Follow the distant calls for five minutes in many places and conditions.
+const callPeaks = Object.fromEntries(await Promise.all(callKinds.map(async kind => [kind, await peakOf(callSound(loops, kind, 0))])))
+let callPeak = 0, called = 0
+const listen = callWatch(town, dice(77))
+let clock = 0
+for (let i = 0; i < town.route.length; i += Math.ceil(town.route.length / 12)) for (const season of [0, 1, 2, 3])
+  for (const weather of ['clear', 'snow']) for (const timeOfDay of ['morning', 'daytime', 'evening', 'night']) {
+    const [x, z] = town.route[i]
+    clock += 100
+    for (let t = 0; t < 300; t += .5) for (const { kind, level } of listen(clock += .5, { x, z, yaw: 0, season, weather, timeOfDay })) {
+      callPeak = Math.max(callPeak, level * callPeaks[kind])
+      called++
+    }
+  }
+assert.ok(called > 500, `Only ${called} calls`)
+return { snowPeak, sounds, landings, doorPeak, callPeak }
+}
+
+// The strongest gust lifts everything that the wind moves.
+const strongest = storm => {
+  let most = 0
+  for (let t = 0; t < 900; t += 0.25) most = Math.max(most, gust(t, storm))
+  return most
+}
+const calm = strongest(false), stormy = strongest(true)
 
 // For stereo inputs a panner keeps one channel and adds a fraction of
 // the other. Bound the peak even if the loudest samples coincide in time.
-let max = 0,
+let max = 0, bedMax = 0,
   count = 0
 const heard = new Set()
 // Include the places where several stereo layers are loud at once.
@@ -103,7 +174,8 @@ for (const path of paths)
       const t = j / Math.max(steps, 1)
       const x = u + (a - u) * t,
         z = v + (b - v) * t
-      for (const season of [0, 1, 2, 3]) {
+      for (const season of seasons) {
+        const ground = underfoot({ x, z, season })
         for (const weather of skies) {
           for (const timeOfDay of ['morning', 'daytime', 'evening', 'night']) {
             const gains = mix({
@@ -111,24 +183,49 @@ for (const path of paths)
               overcast: weather !== 'clear',
               yaw: Math.atan2(u - a, v - b),
             })
-            // The longest sample lasts 445 ms. The 240 ms minimum gap
+            Object.assign(gains, humsAt({ x, z, season, weather, timeOfDay, yaw: Math.atan2(u - a, v - b) }, false, gains.outside))
+            // The longest snow sample lasts 445 ms. The 240 ms minimum gap
             // permits at most two overlapping contacts, even on landing.
-            let bound = gains.snow * 2 * snowPeak * snowMaxGain
-            if (weather === 'thunderstorm') bound += .16 * .9
+            const wet = weather === 'rain' || weather === 'thunderstorm'
+            const contact = season === 3 ? gains.snow * 2 * snowPeak * snowMaxGain : landings[ground][wet ? 'wet' : 'dry'].both
+            const thunder = weather === 'thunderstorm' ? .16 * .9 : 0
+            let bed = 0
             for (const { name, peak } of sounds) {
               const pan = gains[name + 'Pan'] ?? 0
               assert.ok(gains[name] >= 0 && Math.abs(pan) <= 1)
-              bound += peak * gains[name] * (1 + Math.abs(Math.sin((Math.PI * pan) / 2)))
+              const lift = !windy.has(name) ? 1 : weather === 'thunderstorm' ? stormy : calm
+              bed += peak * gains[name] * lift * (1 + Math.abs(Math.sin((Math.PI * pan) / 2)))
               if (gains[name] > 0) heard.add(name)
             }
-            max = Math.max(max, bound)
+            bedMax = Math.max(bedMax, bed)
+            max = Math.max(max, bed + contact + thunder + doorPeak + callPeak)
             count++
           }
         }
       }
     }
   }
-assert.deepEqual(heard, new Set(layers))
-assert.ok(max < 1 && max > 0, `Potential clipping at ${max}`)
-console.log(count, 'mixes checked with a peak bound of', decibels(max), 'dBFS.')
-console.log('Audible along the route', [...heard].join(', '))
+if (!isMainThread) parentPort.postMessage({ max, bedMax, count, heard })
+else {
+  await Promise.all([0, 1, 2, 3].map(season => new Promise((resolve, reject) => {
+    const worker = new Worker(new URL(import.meta.url), { workerData: { season, ...measured } })
+    worker.on('error', reject)
+    worker.on('message', part => {
+      max = Math.max(max, part.max)
+      bedMax = Math.max(bedMax, part.bedMax)
+      count += part.count
+      for (const name of part.heard) heard.add(name)
+      resolve()
+    })
+  })))
+  for (const name of [...layers, 'transformer', 'corona', 'eaves']) assert.ok(heard.has(name), name + ' is never heard on the route')
+  // The limiter must leave the steady background as it is, even in the
+  // moment when every loop peaks at once. It rounds off the sum of two
+  // landings, thunder, a door and a nearby call on top of that, which has to
+  // stay on its curve. Nothing may be cut flat.
+  assert.ok(bedMax > 0 && limited(bedMax) > bedMax * 0.99, `The background alone reaches ${bedMax}`)
+  assert.ok(max < limitRange, `Potential clipping at ${max}`)
+  console.log('Loudest landing', decibels(Math.max(...Object.values(landings).map(step => step.dry.peak))), 'dBFS, door', decibels(doorPeak), ', call', decibels(callPeak))
+  console.log(count, 'mixes checked. Background peaks at', decibels(bedMax), 'dBFS at most. Everything at once reaches', decibels(max), ', or', decibels(limited(max)), 'after the limiter.')
+  console.log('Audible along the route', [...heard].join(', '))
+}

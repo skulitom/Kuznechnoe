@@ -895,6 +895,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     },
     snowBlocked: (x, y, z) => !!obstacle(x, z, true, y) || y <= (roof?.height(x, z, true) ?? -Infinity),
     velocity: () => ({ x: vx, z: vz, up: vy }),
+    // How far the floor stands above the bare ground, and whether that is a
+    // separate step or block. Footsteps use it to tell paving from grass.
+    stand(x = s.x, z = s.z) {
+      const level = baseSurface(x, z)
+      return { raised: level - (terrain?.(x, z) ?? level), block: landingHeight(x, z) >= level - 0.001 }
+    },
     waterAt,
     get climbing() { return !!grip || pulling },
     get onRoof() { return Number.isFinite(roofY) && !s.jump },

@@ -814,17 +814,22 @@ with sync_playwright() as pw:
             assert abs(view[field]-walk[field]) < .01,(field,view,walk)
         key("Escape")
         expect(False)
-        # Footfalls use actual displacement and start only after the winter
-        # recording has decoded. A stationary turn must not make a step.
-        assert state()['nature']['footfalls'] == 0
+        # Footfalls use actual displacement. Dry ground has its own steps, and
+        # winter ones start once the recording has decoded. A stationary turn
+        # must not make a step.
+        def walk_until_heard():
+            heard = state()['nature']['footfalls']
+            p.keyboard.down("w")
+            try:
+                p.wait_for_function("n => JSON.parse(render_game_to_text()).nature.footfalls >= n", arg=heard + 2, timeout=20000)
+            finally:
+                p.keyboard.up("w")
+            step(500)
+            return state()['nature']['underfoot']
+        assert walk_until_heard() not in (None, 'snow')
         click("#season")
         click('[data-season="3"]')
-        p.keyboard.down("w")
-        try:
-            p.wait_for_function("JSON.parse(render_game_to_text()).nature.footfalls >= 2", timeout=20000)
-        finally:
-            p.keyboard.up("w")
-        step(500)
+        assert walk_until_heard() == 'snow'
         contacts = state()['nature']['footfalls']
         p.keyboard.down("j")
         step(360)

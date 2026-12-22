@@ -15,65 +15,20 @@ import { beachReeds } from './shoreAccess.js'
 import { atSpillway, culvertInlet } from './shoreline.js'
 import { rattleBeat } from './sprayPlan.js'
 import { crackerVoice } from './crackerSound.js'
+import { fade, nearest, outline } from './nearby.js'
+import { footing } from './footing.js'
+import { stepSound, stepLevel, splashes, wetStep, takes as stepTakes } from './stepAudio.js'
+import { doorWatch, doorSound, doorGain } from './doorAudio.js'
+import { handWatch, handSound, handGain } from './handAudio.js'
+import { waterWatch, waterSound, waterGain, waterTakes } from './waterAudio.js'
+import { hums, humMap, humLoop } from './townHums.js'
+import { callWatch, callSound } from './farCalls.js'
+import { gust, limiter, soundStage } from './soundStage.js'
+import { dice, finish, path, swell, voice } from './synth.js'
 
 const clamp = (x) => Math.max(0, Math.min(1, x))
 // The floor is dry from the outer sliding doors, including the vestibule.
 export const indoors = (x, z) => inShop(x, z, true) || inSunShop(x, z) || inTicketOffice(x, z) || inStairs(x, z) || !!aboard(x, z)
-function fade(distance, range) {
-  const t = clamp(1 - distance / range)
-  return t * t * (3 - 2 * t)
-}
-
-function outline(points, closed = true) {
-  const xs = points.map(([x]) => x),
-    zs = points.map(([, z]) => z)
-  return {
-    points,
-    closed,
-    west: Math.min(...xs),
-    east: Math.max(...xs),
-    north: Math.min(...zs),
-    south: Math.max(...zs),
-  }
-}
-
-// Query the nearest point on the mapped bank, including bends and island
-// beaches. An open stream has no segment joining its mouth to its source.
-function nearest(shapes, x, z, range, filled = false) {
-  let dx = 0,
-    dz = 0,
-    best = range * range
-  for (const shape of shapes) {
-    if (
-      x < shape.west - range ||
-      x > shape.east + range ||
-      z < shape.north - range ||
-      z > shape.south + range
-    )
-      continue
-    const p = shape.points
-    let inside = false
-    for (let i = shape.closed ? 0 : 1; i < p.length; i++) {
-      const [a, b] = p[i ? i - 1 : p.length - 1],
-        [c, d] = p[i]
-      const u = c - a,
-        v = d - b
-      if (filled && b > z !== d > z && x < a + ((z - b) * u) / v) inside = !inside
-      const t = clamp(((x - a) * u + (z - b) * v) / (u * u + v * v || 1))
-      const X = a + t * u - x,
-        Z = b + t * v - z
-      const dist = X * X + Z * Z
-      if (dist < best) {
-        best = dist
-        dx = X
-        dz = Z
-      }
-    }
-    if (inside) return { strength: 1 }
-  }
-  const distance = Math.sqrt(best)
-  return { strength: fade(distance, range), dx, dz, distance }
-}
 
 // Clock presets change both the balance and the spacing of calls.
 // The missing clock on older walks and route samples means daytime.
@@ -201,6 +156,7 @@ export function natureMap(data) {
     return {
       snow: (inside ? 0 : 1) * (1 - thaw) * (winterNight ? 0.45 : storm ? .74 : 1),
       sheltered: !outside,
+      outside,
       rain: (inside ? .43 + .5 * air : 1) * (storm ? .77 : rain ? .55 : 0),
       wind: outside * wind * (thaw ? 1 : winterNight ? 0.6 : 0.8) * (storm ? 1.19 : 1),
       birds: outside * [0.39, 0.33, 0.14, 0][season] * canopy * hour.song * wildlife,
@@ -222,8 +178,10 @@ export function natureMap(data) {
 
 const preference = 'kuznechnoe.nature'
 export const layers = ['wind', 'birds', 'shore', 'brook', 'reeds', 'rain', 'crickets', 'frogs', 'leaves', 'frost', 'owl']
-const ambient = [...layers, 'store']
+const ambient = [...layers, ...hums, 'store']
 const sounds = [...ambient, 'snow']
+// Moved by the same gusts, so the trees and the wind rise together.
+export const windy = new Set(['wind', 'leaves', 'reeds', 'frost'])
 // tools/snow.py packs twelve isolated boot contacts into a single file.
 export const snowSlots = 12, snowSeconds = 0.4, snowMaxGain = 0.55
 
@@ -306,6 +264,19 @@ export function catPurr(context) {
     samples[i] = gain * (0.032 * Math.sin(phase * 3) + pulse *
       (0.054 * Math.sin(phase * 5) + 0.024 * Math.sin(phase * 9) + 0.11 * air))
   }
+  return buffer
+}
+
+// A cat says hello with a short rolled trill before it settles to purr.
+export function catTrill(context, take = 0) {
+  const rate = 24000, buffer = context.createBuffer(1, rate * .42, rate)
+  const wave = buffer.getChannelData(0), random = dice(1701 + take * 104729)
+  const rise = 1 + .1 * take
+  for (const _ of voice(wave, rate, random, {
+    at: .01, length: .36, count: 10, breath: .12, rough: .7, growl: 27, level: swell(.14, .4),
+    pitch: path([0, 330 * rise], [.45, 480 * rise], [1, 610 * rise]), formants: [[850, 320, 1], [1900, 500, .5], [3100, 700, .2]],
+  }));
+  finish(wave, rate, .075, .002, .04)
   return buffer
 }
 
@@ -425,9 +396,9 @@ export function capSound(context, valve) {
 
 export function walkAmbience(data, state, notify) {
   const Context = window.AudioContext || window.webkitAudioContext
-  const mixAt = natureMap(data)
+  const mixAt = natureMap(data), humsAt = humMap(data)
   const tracks = new Map()
-  let context, master, mix, pauseTimer, last
+  let context, master, breeze, stage, ground, mix, pauseTimer, last
   let muted = false,
     active = false,
     away = false,
@@ -604,9 +575,12 @@ export function walkAmbience(data, state, notify) {
     voice.gain.setTargetAtTime(0, context.currentTime, 0.024)
     voice = null
   }
+  let greetings = 0
   function purr() {
     if (!active) return
     stopPurr()
+    const take = greetings++ % 3
+    stage.play(stage.sound('trill' + take, () => catTrill(context, take)), { level: 1, delay: .05 })
     const src = context.createBufferSource()
     src.buffer = purrBuffer ??= catPurr(context)
     voice = context.createGain()
@@ -672,11 +646,40 @@ export function walkAmbience(data, state, notify) {
     src.start(t, (hit ? 4 : toss ? 8 : 1) * snowSeconds, snowSeconds)
   }
 
-  let footfalls = 0
-  function footfall(pace, landing) {
-    if (!active || state.season !== 3 || indoors(state.x, state.z) || context.state !== 'running') return
+  let footfalls = 0, underfoot = null, nextStep = 0, stepTake = 0
+  // Echo from the space around the feet.
+  const echoes = { concrete: ['stairs', .5], tile: ['hall', .3], carriage: ['hall', .18], boards: ['hall', .14] }
+  function dryStep(surface, pace, landing) {
+    const now = context.currentTime
+    // Don't stack footsteps after a long frame or a simulated time jump.
+    if (now < nextStep) return
+    nextStep = now + .24
+    const make = take => [surface + take, () => stepSound(context, surface, take)]
+    stepTake = (stepTake + 1 + Math.floor(Math.random() * (stepTakes - 1))) % stepTakes
+    const buffer = stage.sound(...make(stepTake))
+    const inside = !last?.onRoof && indoors(state.x, state.z)
+    const [room, echo] = inside ? echoes[surface] ?? [] : []
+    const level = stepLevel(surface, pace, landing, state.crouch > .3) * (.88 + .2 * Math.random())
+    const step = {
+      level, room, echo, rate: (landing ? .87 : .95) + .1 * Math.random(),
+      pan: landing ? 0 : footfalls % 2 ? .09 : -.09,
+    }
+    stage.play(buffer, step)
+    if (!inside && raining(state.weather) && splashes(surface)) {
+      const take = stepTake % 3
+      stage.play(stage.sound('wet' + take, () => wetStep(context, take)), { ...step, level: level * .75 })
+    }
+    if (surface !== underfoot) stage.stock(Array.from({ length: stepTakes }, (_, take) => make(take)))
+    underfoot = surface
+    footfalls++
+  }
+  function footfall(pace, landing, stand) {
+    if (!active || context.state !== 'running') return
+    const roof = !!last?.onRoof
+    if (state.season !== 3 || (!roof && indoors(state.x, state.z))) return dryStep(ground(state, roof, stand), pace, landing)
     const track = tracks.get('snow')
     if (!track?.buffer) return
+    underfoot = 'snow'
     const now = context.currentTime
     // Don't stack footsteps after a long frame or a simulated time jump.
     if (now < track.nextContact) return
@@ -739,9 +742,9 @@ export function walkAmbience(data, state, notify) {
   async function load(name) {
     const gain = context.createGain()
     gain.gain.value = 0
-    const pan = context.createStereoPanner?.()
-    if (pan) gain.connect(pan).connect(master)
-    else gain.connect(master)
+    const pan = context.createStereoPanner?.(), output = windy.has(name) ? breeze : master
+    if (pan) gain.connect(pan).connect(output)
+    else gain.connect(output)
     const track = { gain, pan }
     tracks.set(name, track)
     try {
@@ -751,6 +754,8 @@ export function walkAmbience(data, state, notify) {
         track.filter.type = 'lowpass'
         track.filter.Q.value = -3
         track.filter.connect(gain)
+      } else if (hums.includes(name)) {
+        track.buffer = await humLoop(context, name)
       } else if (name === 'store') {
         track.buffer = coolerLoop(context)
         track.scan = registerSounds(context, gain)
@@ -801,10 +806,63 @@ export function walkAmbience(data, state, notify) {
     track.pan?.pan.setTargetAtTime(mix[name + 'Pan'] || 0, context.currentTime, 0.18)
   }
 
+  // Follow what the walker does and what goes on around them. These events
+  // come from the state that is drawn, so nothing sounds without a cause.
+  let doors, hands, waters, farther, lastCall = null, called = 0, breathing = 0
+  function liven(time, onRoof) {
+    const stairs = !onRoof && inStairs(state.x, state.z)
+    for (const { kind, move } of doors(state)) {
+      const room = kind === 'steel' || kind === 'flat' ? 'stairs' : kind === 'window' || kind === 'gate' ? undefined : 'hall'
+      stage.play(stage.sound(kind + move, () => doorSound(context, kind, move)),
+        { level: doorGain(kind), rate: .97 + .06 * Math.random(), room, echo: room ? room === 'stairs' ? stairs ? .4 : .2 : .16 : 0 })
+    }
+    for (const { kind, level } of hands(state))
+      stage.play(stage.sound(kind, () => handSound(context, kind)), { level: level * handGain(kind), rate: .96 + .08 * Math.random() })
+    for (const { kind, level } of waters(state)) {
+      const take = Math.floor(Math.random() * waterTakes)
+      stage.play(stage.sound(kind + take, () => waterSound(context, kind, take)),
+        { level: level * waterGain(kind), rate: .93 + .14 * Math.random(), pan: kind === 'splash' ? 0 : .3 * (Math.random() - .5) })
+    }
+    if (time == null) return
+    const now = context.currentTime
+    if (now > breathing) {
+      breathing = now + .5
+      breeze.gain.setTargetAtTime(gust(time, state.weather === 'thunderstorm'), now, .8)
+    }
+    for (const event of farther(time, state)) call(event)
+  }
+  // Walls keep out the small birds and dull the rest. Shops drown them out.
+  const near = new Set(['tit', 'bullfinch', 'mosquito', 'swift'])
+  async function call({ kind, times, level, pan, dull, echo, passing, rate }) {
+    const inside = !mix || mix.outside < 1
+    let through = 1
+    if (inside) {
+      if (inShop(state.x, state.z, true) || inSunShop(state.x, state.z)) return
+      through = Math.max(mix?.outside ?? 0, near.has(kind) ? 0 : .2)
+      if (!through) return
+    }
+    const tone = inside ? Math.min(dull, 420 + 9000 * (mix?.outside ?? 0)) : dull
+    const drift = passing ? (Math.random() < .5 ? -1 : 1) * (kind === 'train' ? .25 : .7) : 0
+    lastCall = kind
+    called++
+    try {
+      const takes = [...new Set(times.map(t => t.take))]
+      const ready = new Map(await Promise.all(takes.map(async take =>
+        [take, await stage.sound('call' + kind + take, () => callSound(context, kind, take))])))
+      if (!active) return
+      for (const { delay, take, level: own } of times) stage.play(ready.get(take), {
+        level: level * own * through, delay, rate, dull: tone, room: 'open', echo, pan: pan - drift, to: pan + drift,
+      })
+    } catch (error) {
+      console.warn('Could not play a distant sound', kind, error)
+    }
+  }
+
   function update(time, onRoof = false) {
     if (!active) return
     syncSparkler()
     syncSpray()
+    liven(time, onRoof)
     if (mix?.store && !onRoof) tracks.get('store')?.scan?.(time, state)
     const { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading } = state
     const air = onRoof ? 0 : airing(state)
@@ -822,6 +880,7 @@ export function walkAmbience(data, state, notify) {
       return
     last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof, air }
     mix = mixAt(last)
+    Object.assign(mix, humsAt({ ...last, stairStep: state.stairStep, sunUpper: state.sunUpper }, onRoof, mix.outside))
     if (weather !== 'thunderstorm') stopThunder()
     else if (rumble) muffle(rumble, mix.sheltered)
     if (shot) muffle(shot, mix.sheltered)
@@ -839,6 +898,7 @@ export function walkAmbience(data, state, notify) {
       if (active) {
         active = false
         stopThunder()
+        stage.stop()
         sparkSound?.src.stop(context.currentTime + .09)
         sparkSound = null
         hiss?.src.stop(context.currentTime + .09)
@@ -863,7 +923,11 @@ export function walkAmbience(data, state, notify) {
         context = new Context()
         master = context.createGain()
         master.gain.value = 0
-        master.connect(context.destination)
+        master.connect(limiter(context))
+        breeze = context.createGain()
+        breeze.connect(master)
+        stage = soundStage(context, master)
+        ground = footing(data)
       } catch {
         return
       }
@@ -872,6 +936,11 @@ export function walkAmbience(data, state, notify) {
     context.resume().catch(() => {})
     active = true
     last = null
+    // Start afresh, so a door used while muted does not slam on return.
+    doors = doorWatch()
+    hands = handWatch()
+    waters = waterWatch()
+    farther ??= callWatch(data)
     update()
     master.gain.setTargetAtTime(1, context.currentTime, 0.16)
   }
@@ -938,6 +1007,9 @@ export function walkAmbience(data, state, notify) {
       muted,
       ...(active && mix?.rain && { rain: mix.rain, sheltered: mix.sheltered, thunder: !!rumble }),
       footfalls,
+      underfoot,
+      calls: called,
+      lastCall,
       playing:
         active &&
         context?.state === 'running' &&

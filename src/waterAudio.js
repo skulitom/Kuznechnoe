@@ -1,0 +1,80 @@
+import { dice, draw, finish, puff } from './synth.js'
+import { bubbles } from './stepAudio.js'
+
+const rate = 32000
+export const waterTakes = 4
+
+// Follow the walker through the water. Distances give each wading step and
+// swimming stroke, so nothing sounds while standing still or after a jump
+// across the map.
+export function waterWatch() {
+  let last, travelled = 0
+  return state => {
+    const { x, z, swimming = false, wading = false, jump = 0 } = state
+    const wet = swimming || wading, before = last
+    last = { x, z, swimming, wading, wet, jump, frozen: state.season === 3 }
+    if (!before || last.frozen || before.frozen) return []
+    const moved = Math.hypot(x - before.x, z - before.z)
+    if (moved > 3) {
+      travelled = 0
+      return []
+    }
+    const events = []
+    const depth = Math.min(1, state.immersion ?? 0)
+    // A jump lands in the water once, when the feet stop falling.
+    if (wet && before.jump > 0.02 && jump <= 0.02) {
+      events.push({ kind: 'splash', level: swimming ? 1 : 0.62 })
+      travelled = 0
+    } else if (swimming && before.wading) events.push({ kind: 'stroke', level: 0.8 })
+    else if (before.wet && !wet) {
+      events.push({ kind: 'drain', level: 0.7 })
+      travelled = 0
+    }
+    if (!wet || jump > 0.02) return events
+    travelled += moved
+    const stride = swimming ? 1.35 : 0.72
+    if (travelled >= stride) {
+      travelled -= stride
+      events.push({ kind: swimming ? 'stroke' : 'wade', level: swimming ? 0.8 : 0.5 + 0.5 * depth })
+    }
+    return events
+  }
+}
+
+const recipes = {
+  // A leg pushing through the shallows, then the water closing behind it.
+  wade: { gain: 0.15, seconds: 0.72, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.09, decay: 10, length: 0.5, hertz: 760, q: 0.5, level: 0.9, rough: 0.35 })
+    puff(w, rate, r, { at: 0.1, attack: 0.08, decay: 12, length: 0.42, hertz: 2300, q: 0.5, level: 0.42, rough: 0.6 })
+    bubbles(w, rate, r, { at: 0.12, length: 0.42, count: 20, low: 420, high: 1900, level: 0.2 })
+  } },
+  // Two hands part the water. Drops fall from them on the way back.
+  stroke: { gain: 0.14, seconds: 1.25, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.24, decay: 5, length: 0.95, hertz: 520, q: 0.5, level: 1, rough: 0.25 })
+    puff(w, rate, r, { at: 0.12, attack: 0.2, decay: 7, length: 0.75, hertz: 1700, q: 0.5, level: 0.36, rough: 0.5 })
+    bubbles(w, rate, r, { at: 0.36, length: 0.75, count: 26, low: 520, high: 2700, level: 0.17 })
+  } },
+  splash: { gain: 0.3, seconds: 1.8, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.006, decay: 22, length: 0.3, hertz: 210, q: 0.6, level: 1.5 })
+    puff(w, rate, r, { at: 0, attack: 0.012, decay: 6.5, length: 0.9, hertz: 1250, q: 0.4, level: 1, rough: 0.3 })
+    puff(w, rate, r, { at: 0.03, attack: 0.08, decay: 4.2, length: 1.3, hertz: 3600, q: 0.4, level: 0.5, rough: 0.6 })
+    bubbles(w, rate, r, { at: 0.1, length: 0.8, count: 34, low: 190, high: 900, level: 0.3 })
+    bubbles(w, rate, r, { at: 0.34, length: 1.3, count: 60, low: 800, high: 3400, level: 0.14 })
+  } },
+  drain: { gain: 0.09, seconds: 1.15, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.05, decay: 6, length: 0.7, hertz: 1900, q: 0.5, level: 0.45, rough: 0.7 })
+    bubbles(w, rate, r, { at: 0.04, length: 1, count: 38, low: 800, high: 3100, level: 0.24 })
+  } },
+}
+
+export const waterKinds = Object.keys(recipes)
+export const waterGain = kind => recipes[kind].gain
+export function waterSound(context, kind, take) {
+  const { seconds, paint } = recipes[kind]
+  const random = dice(9001 + waterKinds.indexOf(kind) * 7919 + take * 104729)
+  for (let i = 0; i < 8; i++) random()
+  return draw(context, seconds, rate, wave => {
+    paint(wave, random)
+    finish(wave, rate, 0.8, 0.002, 0.05)
+  })
+}

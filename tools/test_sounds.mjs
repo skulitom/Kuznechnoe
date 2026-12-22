@@ -1,0 +1,357 @@
+// Checks for the synthesized sounds and the rules that decide when they play.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { eastMap } from '../src/eastRidge.js'
+import { places } from '../src/places.js'
+import { walker } from '../src/walk.js'
+import { market } from '../src/novostroyekPlan.js'
+import { courtFloor, shopPoint } from '../src/shopPlan.js'
+import { depot } from '../src/plazas.js'
+import { express, railPoint } from '../src/stationPlan.js'
+import { halfWidth, stairDoor, stairEntry, stairPoint, stairBay } from '../src/stairPlan.js'
+import { flatDepth, flatStep, rooms } from '../src/flatPlan.js'
+import { tanks } from '../src/substationPlan.js'
+import { catTrill, layers, natureMap, windy } from '../src/ambience.js'
+import { footing } from '../src/footing.js'
+import { stepLevel, stepSound, surfaces, takes, wetStep } from '../src/stepAudio.js'
+import { doorKinds, doorSound, doorWatch, leaves } from '../src/doorAudio.js'
+import { handKinds, handSound, handWatch } from '../src/handAudio.js'
+import { waterKinds, waterSound, waterTakes, waterWatch } from '../src/waterAudio.js'
+import { humLoop, humMap, hums } from '../src/townHums.js'
+import { callKinds, calls, callSites, callSound, callWatch, hearing } from '../src/farCalls.js'
+import { gust } from '../src/soundStage.js'
+import { limitCurve, limited, limitKnee, limitRange, space } from '../src/synth.js'
+
+const town = eastMap(JSON.parse(readFileSync('public/geo/town.json')))
+const context = {
+  sampleRate: 48000,
+  createBuffer(channels, length, rate) {
+    const data = Array.from({ length: channels }, () => new Float32Array(length))
+    return { length, duration: length / rate, sampleRate: rate, getChannelData: c => data[c] }
+  },
+}
+const sampled = buffer => {
+  const wave = buffer.getChannelData(0)
+  let peak = 0, sum = 0, most = 0
+  const span = Math.round(buffer.sampleRate * 0.05)
+  for (let i = 0; i < wave.length; i++) {
+    assert.ok(Number.isFinite(wave[i]))
+    peak = Math.max(peak, Math.abs(wave[i]))
+    sum += wave[i] ** 2 - (i >= span ? wave[i - span] ** 2 : 0)
+    most = Math.max(most, sum)
+  }
+  return { wave, peak, loud: Math.sqrt(most / span) }
+}
+const lottery = seed => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+const inRoom = name => {
+  const [l, a, r, b] = rooms[name]
+  const [x, z] = stairPoint(halfWidth + (l + r) / 2, -flatDepth - (a + b) / 2)
+  return { x, z, stairStep: flatStep }
+}
+
+test('footsteps match the ground that is drawn, indoors and out', () => {
+  const under = footing(town)
+  const at = (x, z, more) => under({ x, z, season: 1, ...more })
+  const place = id => places.find(p => p.id === id).walk
+  assert.equal(at(...place('town')), 'asphalt')
+  assert.equal(at(...place('power')), 'gravel')
+  assert.equal(at(...place('rail')), 'ballast')
+  assert.equal(at(...place('beach')), 'sand')
+  assert.equal(at(...place('quarry')), 'stone')
+  assert.equal(at(...place('ruins')), 'litter')
+  assert.equal(at(...place('ruins'), { season: 2 }), 'leaves')
+  assert.equal(at(782, 997), 'gravel') // service yard at the station
+  assert.equal(at(273.8, -104.15), 'wood')
+  assert.equal(at(344, 9.5), 'wood')
+  assert.equal(at(...railPoint(30, 0)), 'asphalt')
+  assert.equal(at(...railPoint(20, express.w)), 'carriage')
+  assert.equal(at(...market.point(2, -8)), 'tile')
+  assert.equal(at(...shopPoint(6, -4)), 'boards')
+  assert.equal(at(depot.x, depot.z), 'tile')
+  assert.equal(at(...stairPoint(0.7, -1), { stairStep: 0 }), 'concrete')
+  for (const room of ['bath', 'toilet', 'kitchen']) assert.equal(under({ season: 1, ...inRoom(room) }), 'tile')
+  for (const room of ['hall', 'living', 'nyusha']) assert.equal(under({ season: 1, ...inRoom(room) }), 'boards')
+  assert.equal(under({ x: 0, z: 0, season: 1 }, true), 'metal')
+  // Every place on the map has a recipe for its ground.
+  for (const season of [0, 1, 2]) for (const { walk } of places) if (walk) assert.ok(surfaces.includes(at(...walk, { season })))
+})
+
+test('steps, slabs and yards sound paved, while earth banks do not', () => {
+  const under = footing(town), level = 27.2
+  const s = { season: 1, yaw: 0 }
+  const player = walker(town, s, true, (x, z) => courtFloor(x, z, level), () => level)
+  const at = (x, z) => under({ x, z, season: 1 }, false, player.stand(x, z))
+  const [x, z] = shopPoint(9.9, 0.6)
+  assert.ok(player.stand(x, z).raised > 0.3)
+  assert.equal(at(x, z), 'concrete')
+  for (const [u, w] of [[9.9, 2.6], [3, 7], [22, 14], [-5, -4], [14, 38]]) assert.equal(at(...shopPoint(u, w)), 'gravel')
+  const lawn = [1105, -41]
+  assert.equal(under({ x: lawn[0], z: lawn[1], season: 1 }), 'grass')
+  const on = (x, z, stand) => under({ x, z, season: 1 }, false, stand)
+  assert.equal(on(...lawn, { raised: 0.06 }), 'asphalt')
+  assert.equal(on(...lawn, { raised: 0.4 }), 'concrete')
+  assert.equal(on(...lawn, { raised: 0.4, block: true }), 'concrete')
+  // Gravel between the blocks of the ruins.
+  assert.equal(on(1093, 227, { raised: 0.2 }), 'gravel')
+  assert.equal(on(1093, 227, { raised: 1.2, block: true }), 'concrete')
+  // The bank of the pond road is shaped earth, whatever its height.
+  assert.equal(on(226, -347, { raised: 0.5 }), on(226, -347, {}))
+  // Mapped flights of stairs, whether or not they rise above the ground.
+  const flight = town.roads.find(([, width, , , , stairs]) => stairs && width < 2)
+  const [[a, b], [c, d]] = flight[0]
+  assert.equal(on((a + c) / 2, (b + d) / 2, {}), 'concrete')
+})
+
+test('every step is short, silent at both ends and as loud as its other takes', () => {
+  for (const name of surfaces) {
+    const heard = []
+    for (let take = 0; take < takes; take++) {
+      const buffer = stepSound(context, name, take), { wave, peak, loud } = sampled(buffer)
+      assert.ok(buffer.duration <= 0.5 && peak > 0.2 && peak < 1, name)
+      assert.ok(Math.abs(wave[0]) < 1e-6 && Math.abs(wave.at(-1)) < 1e-6, name)
+      heard.push(loud)
+    }
+    assert.ok(Math.max(...heard) < 1.35 * Math.min(...heard), `${name} varies too much`)
+    assert.notDeepEqual(stepSound(context, name, 0).getChannelData(0), stepSound(context, name, 1).getChannelData(0))
+    assert.deepEqual(stepSound(context, name, 2).getChannelData(0), stepSound(context, name, 2).getChannelData(0))
+    const walk = stepLevel(name, 3.8, false)
+    assert.ok(stepLevel(name, 8, false) > walk && stepLevel(name, 1.8, false, true) < 0.5 * walk)
+    assert.ok(stepLevel(name, 0, true) > walk && stepLevel(name, 0, true) < 0.6)
+  }
+  for (let take = 0; take < 3; take++) assert.ok(sampled(wetStep(context, take)).peak < 1)
+})
+
+test('doors, windows, water and small handling sounds are clean and distinct', () => {
+  const all = [
+    ...doorKinds.flatMap(kind => ['open', 'close', 'shut'].map(move => doorSound(context, kind, move))),
+    ...waterKinds.flatMap(kind => Array.from({ length: waterTakes }, (_, take) => waterSound(context, kind, take))),
+    ...handKinds.map(kind => handSound(context, kind)),
+    ...[0, 1, 2].map(take => catTrill(context, take)),
+  ]
+  for (const buffer of all) {
+    const { wave, peak } = sampled(buffer)
+    assert.ok(peak > 0.05 && peak < 1)
+    assert.ok(Math.abs(wave[0]) < 1e-6 && Math.abs(wave.at(-1)) < 1e-6)
+  }
+  assert.deepEqual(new Set(doorKinds), new Set([...leaves.map(l => l.kind), 'window']))
+})
+
+test('a door sounds as it opens, turns back and meets its frame, but not when a walk begins', () => {
+  const [x, z] = stairPoint(stairEntry.x, 1.6)
+  const s = { mode: 'walk', x, z, yaw: -stairBay.angle, stairStep: 0 }
+  const watch = doorWatch(), heard = []
+  const run = seconds => {
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      stairDoor.advance(s, 1 / 60, false)
+      for (const { kind, move } of watch(s)) heard.push(kind + ' ' + move)
+    }
+  }
+  run(0.2)
+  assert.deepEqual(heard, [])
+  assert.ok(stairDoor.use(s))
+  run(1)
+  assert.deepEqual(heard, ['steel open'])
+  // Step clear of the leaf before closing it.
+  ;[s.x, s.z] = stairPoint(stairEntry.x, 2.6)
+  assert.ok(stairDoor.use(s))
+  run(1)
+  assert.deepEqual(heard, ['steel open', 'steel close', 'steel shut'])
+
+  // An open door in a saved walk is already there. Windows arrive later on.
+  const late = doorWatch(), open = { doorOpen: true, doorSlide: 1 }
+  assert.deepEqual(late(open), [])
+  open.windows = { kitchen: { open: true, swing: 0 } }
+  assert.deepEqual(late(open), [{ kind: 'window', move: 'open' }])
+  assert.deepEqual(late(open), [])
+  // With reduced motion a door is open or closed at once.
+  open.doorOpen = false
+  open.doorSlide = 0
+  assert.deepEqual(late(open), [{ kind: 'slider', move: 'shut' }])
+})
+
+test('the switch and the seats sound once for each change', () => {
+  const watch = handWatch(), s = { x: 0, z: 0 }
+  assert.deepEqual(watch(s), [])
+  s.flashlight = true
+  assert.deepEqual(watch(s).map(e => e.kind), ['switch'])
+  assert.deepEqual(watch(s), [])
+  s.seat = {}
+  assert.deepEqual(watch(s).map(e => e.kind), ['bench'])
+  s.seat = null
+  assert.deepEqual(watch(s).map(e => e.kind), ['bench'])
+  s.seat = { lying: true }
+  assert.deepEqual(watch(s).map(e => e.kind), ['bed'])
+})
+
+test('water answers wading, strokes and a jump, and stays quiet otherwise', () => {
+  const lakes = [[0, [[-40, -40], [40, -40], [40, 40], [-40, 40]], []]]
+  const swim = (s, seconds, drive) => {
+    const w = walker({ buildings: [], lakes }, s, false), watch = waterWatch(), heard = []
+    w.reset()
+    watch(s)
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      drive(w, t)
+      heard.push(...watch(s).map(e => e.kind))
+    }
+    return heard
+  }
+  const west = { yaw: Math.PI / 2, season: 1 }
+  const entering = swim({ ...west, x: 41, z: 0 }, 6, w => w.step(1 / 60, 0, -1, false))
+  assert.ok(entering.includes('wade') && entering.includes('stroke') && !entering.includes('splash'))
+  assert.ok(entering.indexOf('wade') < entering.indexOf('stroke'))
+  assert.deepEqual(swim({ ...west, x: 0, z: 0 }, 3, w => w.step(1 / 60, 0, 0, false)), [])
+  assert.deepEqual(swim({ ...west, season: 3, x: 41, z: 0 }, 5, w => w.step(1 / 60, 0, -1, false)), [])
+  const jump = swim({ ...west, x: 41.5, z: 0 }, 2, (w, t) => {
+    if (!t) w.jump()
+    w.step(1 / 60, 0, -1, true)
+  })
+  assert.equal(jump.filter(kind => kind === 'splash').length, 1)
+  // Travelling across the map is not a stroke.
+  const watch = waterWatch(), s = { x: 0, z: 0, swimming: true, season: 1 }
+  watch(s)
+  assert.deepEqual(watch({ ...s, x: 900 }), [])
+})
+
+test('hums stay with their machines, clocks tick indoors and rain finds the sills and eaves', () => {
+  const at = humMap(town)
+  const day = { yaw: 0, season: 1, weather: 'clear', timeOfDay: 'daytime' }
+  const [tx, tz] = tanks[0]
+  const close = at({ ...day, x: tx, z: tz + 7 })
+  assert.ok(close.transformer > 0.2 && close.transformer > 3 * at({ ...day, x: tx, z: tz + 45 }).transformer)
+  assert.equal(at({ ...day, x: tx, z: tz + 80 }).transformer, 0)
+  // Turning round swaps the ears.
+  const side = { ...day, x: tx - 14, z: tz }
+  assert.ok(at(side).transformerPan > 0.2)
+  assert.ok(Math.abs(at(side).transformerPan + at({ ...side, yaw: Math.PI }).transformerPan) < 1e-6)
+
+  const kitchen = at({ ...day, ...inRoom('kitchen') }, false, 0), hall = at({ ...day, ...inRoom('hall') }, false, 0)
+  assert.ok(kitchen.fridge > 2 * hall.fridge && hall.clock > kitchen.clock && hall.clock > 0.02)
+  assert.ok(at({ ...day, ...inRoom('living') }, false, 0).clock > 2 * kitchen.clock)
+  assert.ok(at({ ...day, x: depot.x, z: depot.z }, false, 0).clock > 0.1)
+  const [cx, cz] = railPoint(20, express.w)
+  assert.ok(at({ ...day, x: cx, z: cz }, false, 0).carriage > 0.1)
+  assert.equal(at({ ...day, x: cx, z: cz }, true).carriage, 0)
+
+  assert.equal(kitchen.sill, 0)
+  assert.ok(at({ ...day, weather: 'rain', ...inRoom('kitchen') }, false, 0).sill > 0.1)
+  const [wx, wz] = places.find(p => p.id === 'uppercourt').walk
+  let eaves = 0, thaw = 0
+  for (let x = wx - 40; x < wx + 40; x += 2) for (let z = wz - 40; z < wz + 40; z += 2) {
+    eaves = Math.max(eaves, at({ ...day, x, z, weather: 'rain' }).eaves)
+    thaw = Math.max(thaw, at({ ...day, x, z, season: 0 }).eaves)
+    assert.equal(at({ ...day, x, z }).eaves, 0)
+    assert.equal(at({ ...day, x, z, season: 0, timeOfDay: 'night' }).eaves, 0)
+  }
+  assert.ok(eaves > 0.15 && thaw > 0.1 && thaw < eaves)
+  for (const name of hums) for (const mix of [close, kitchen, hall]) assert.ok(mix[name] >= 0 && mix[name] <= 0.35)
+})
+
+test('the steady loops join without a click', async () => {
+  for (const name of hums) {
+    const { wave, peak, loud } = sampled(await humLoop(context, name))
+    assert.ok(peak > 0.02 && peak < 0.75 && loud > 0.002, name)
+    let usual = 0
+    for (let i = 1; i < wave.length; i++) usual = Math.max(usual, Math.abs(wave[i] - wave[i - 1]))
+    assert.ok(Math.abs(wave[0] - wave.at(-1)) <= usual, `${name} jumps at the join`)
+  }
+})
+
+test('distant calls keep to their season, hour, weather and place', () => {
+  const heard = (x, z, setting, seconds = 1500, seed = 11) => {
+    const watch = callWatch(town, lottery(seed)), events = []
+    const s = { x, z, yaw: 0, season: 1, weather: 'clear', timeOfDay: 'daytime', ...setting }
+    for (let t = 0; t < seconds; t += 0.1) for (const e of watch(t, s)) events.push({ ...e, t })
+    return events
+  }
+  const kinds = events => new Set(events.map(e => e.kind))
+  const wood = [1094, 211], lake = [-823, -1520]
+  const spring = kinds(heard(...wood, { season: 0, timeOfDay: 'morning' }))
+  for (const kind of ['cuckoo', 'woodpecker', 'cock', 'dog', 'train', 'bell']) assert.ok(spring.has(kind), kind)
+  const winter = kinds(heard(...wood, { season: 3 }))
+  assert.ok(winter.has('bullfinch') && winter.has('tit') && !winter.has('cuckoo') && !winter.has('swift') && !winter.has('gull'))
+  const night = kinds(heard(...wood, { timeOfDay: 'night' }))
+  assert.ok(night.has('train') && !night.has('cock') && !night.has('crow') && !night.has('bell'))
+  const rain = kinds(heard(...wood, { season: 0, weather: 'rain' }))
+  assert.ok(!rain.has('cuckoo') && !rain.has('woodpecker') && rain.has('train'))
+  assert.ok(kinds(heard(...lake, {})).has('gull') && !kinds(heard(...wood, {})).has('gull'))
+  assert.ok(kinds(heard(...lake, { season: 3 })).has('ice') && !kinds(heard(...lake, {})).has('ice'))
+  assert.ok(!kinds(heard(...wood, { season: 3 })).has('ice'))
+
+  for (const setting of [{ season: 0, timeOfDay: 'morning' }, { season: 1 }, { season: 2, timeOfDay: 'evening' }, { season: 3 }]) {
+    const events = heard(...wood, setting)
+    // Company, but never a crowd, and something within the first minute.
+    assert.ok(events.length / 25 > 1.5 && events.length / 25 < 10)
+    assert.ok(events[0].t < 60)
+    for (const e of events) {
+      assert.ok(e.level > 0 && e.level <= calls[e.kind].gain && Math.abs(e.pan) <= 0.8)
+      assert.ok(e.times.length >= 1 && e.times.length <= 12)
+      if (e.kind === 'train') assert.ok(e.distance >= 900 && e.dull < 1500)
+    }
+  }
+})
+
+test('calls come from their own direction, fade with distance and never pile up after a pause', () => {
+  const s = { x: 0, z: 0, yaw: 0 }
+  assert.ok(hearing('dog', [100, 0], s).pan > 0.7 && hearing('dog', [-100, 0], s).pan < -0.7)
+  assert.ok(Math.abs(hearing('dog', [100, 0], s).pan + hearing('dog', [100, 0], { ...s, yaw: Math.PI }).pan) < 1e-9)
+  for (const kind of callKinds) {
+    const near = hearing(kind, [calls[kind].range * 0.1, 0], s), far = hearing(kind, [calls[kind].range * 0.7, 0], s)
+    assert.ok(near.level > far.level && near.dull >= far.dull && near.echo <= far.echo)
+    assert.equal(hearing(kind, [calls[kind].range, 0], s).level, 0)
+  }
+  const watch = callWatch(town, lottery(3)), at = { ...s, x: 1094, z: 211, season: 1, weather: 'clear', timeOfDay: 'morning' }
+  for (let t = 0; t < 30; t += 0.1) watch(t, at)
+  assert.deepEqual(watch(4000, at), [])
+  assert.deepEqual(watch(4000.1, at), [])
+  assert.ok(callSites(town).line.length > 15 && callSites(town).yards.length > 30)
+})
+
+test('each call opens and closes on silence', async () => {
+  for (const kind of callKinds) for (let take = 0; take < calls[kind].takes; take++) {
+    const { wave, peak } = sampled(await callSound(context, kind, take))
+    assert.ok(peak > 0.8 && peak < 0.91, kind)
+    assert.ok(Math.abs(wave[0]) < 1e-6 && Math.abs(wave.at(-1)) < 1e-6, kind)
+  }
+})
+
+test('the limiter leaves ordinary levels alone and never clips', () => {
+  for (const x of [0, 0.1, -0.5, limitKnee]) assert.equal(limited(x), x)
+  const curve = limitCurve()
+  for (let i = 1; i < curve.length; i++) assert.ok(curve[i] >= curve[i - 1])
+  assert.ok(curve.at(-1) < 1 && curve.at(-1) > 0.99 && curve[0] === -curve.at(-1))
+  assert.equal(curve[(curve.length - 1) / 2], 0)
+  // Smooth across the knee, so there is no edge to hear.
+  const slope = x => (limited(x + 1e-4) - limited(x - 1e-4)) / 2e-4
+  assert.ok(Math.abs(slope(limitKnee - 0.01) - slope(limitKnee + 0.01)) < 0.01)
+  assert.equal(limitRange, 2)
+})
+
+test('gusts rise and fall gently, harder in a storm, and move only the wind and what it stirs', () => {
+  for (const storm of [false, true]) {
+    let low = 9, high = 0, last = gust(0, storm)
+    for (let t = 0; t < 900; t += 0.25) {
+      const now = gust(t, storm)
+      assert.ok(Math.abs(now - last) < 0.12)
+      low = Math.min(low, now)
+      high = Math.max(high, now)
+      last = now
+    }
+    assert.ok(low > 0.6 && high < 1.25 && high - low > 0.25)
+  }
+  for (const name of windy) assert.ok(layers.includes(name))
+  assert.ok(!windy.has('shore') && !windy.has('birds'))
+  // Outdoor calls need to know how much of the outside is heard.
+  const mix = natureMap(town), s = { yaw: 0, season: 1, weather: 'clear', timeOfDay: 'daytime' }
+  assert.equal(mix({ ...s, x: 1094, z: 211 }).outside, 1)
+  assert.equal(mix({ ...s, ...inRoom('kitchen') }).outside, 0)
+  assert.equal(mix({ ...s, ...inRoom('kitchen'), air: 0.6 }).outside, 0.6)
+})
+
+test('rooms answer briefly and the open air answers late', () => {
+  const small = space(context, { seconds: 0.5, decay: 11, taps: [0.007, 0.013], dull: 4200, seed: 1 })
+  const { wave, peak } = sampled(small)
+  assert.ok(peak > 0 && Math.abs(wave.at(-1)) < 1e-6)
+  const energy = (from, to) => wave.slice(from * 48000, to * 48000).reduce((sum, v) => sum + v * v, 0)
+  assert.ok(energy(0, 0.1) > 20 * energy(0.3, 0.4))
+})
