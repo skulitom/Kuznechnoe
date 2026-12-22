@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { breezeGLSL } from './treeDetail.js'
+import { viewSlope } from './spatialBatches.js'
 
 // Short bent blades at walking distance. The shader hides them beyond 68 m,
 // so keep the plots small enough that few hidden blades are ever submitted.
@@ -93,13 +94,14 @@ export function meadow(scene, points, season, overcast, small, breeze) {
   const shape = new T.Uint16BufferAttribute(index, 1)
   const plots = meadowPlots(points).map((roots) => {
     const root = new T.InstancedBufferAttribute(new Float32Array(roots), 4)
-    const sphere = new T.Box3().setFromBufferAttribute(root).expandByScalar(1).getBoundingSphere(new T.Sphere())
+    const sphere = new T.Box3().setFromBufferAttribute(root).expandByScalar(1.3).getBoundingSphere(new T.Sphere())
     return { root, sphere, mesh: null }
   })
   function plant(item) {
     const geo = new T.InstancedBufferGeometry()
     for (const [name, attribute] of Object.entries(blades)) geo.setAttribute(name, attribute)
-    geo.setAttribute('root', item.root)
+    const visible = new T.InstancedBufferAttribute(new Float32Array(item.root.array.length), 4)
+    geo.setAttribute('root', visible.setUsage(T.DynamicDrawUsage))
     geo.setIndex(shape)
     geo.boundingSphere = item.sphere
     item.mesh = new T.Mesh(geo, mat)
@@ -109,12 +111,51 @@ export function meadow(scene, points, season, overcast, small, breeze) {
   // The first plot registers the shared material with the lighting. The
   // others only take up graphics memory once somebody walks near them.
   if (plots.length) plant(plots[0])
+  const forward = new T.Vector3(), lastEye = new T.Vector3(), lastDirection = new T.Vector3()
+  let lastSlope, lastGrowing
   return (camera) => {
     const growing = season.value.z < 0.5
+    const slope = viewSlope(camera, forward)
+    const eye = camera.position
+    if (lastGrowing === growing && (!growing ||
+        (lastSlope === slope && lastEye.equals(eye) && lastDirection.equals(forward)))) return
+    lastGrowing = growing
+    lastEye.copy(eye)
+    lastDirection.copy(forward)
+    lastSlope = slope
+    const padding = Math.hypot(1, slope)
+    function outside(x, z, radius) {
+      const along = x * forward.x + z * forward.z
+      const across = Math.abs(x * forward.z - z * forward.x)
+      return slope > 0 && across * slope - along > radius * padding
+    }
     for (const item of plots) {
-      const near = growing && item.sphere.distanceToPoint(camera.position) < 69
-      if (near && !item.mesh) plant(item)
-      else if (item.mesh) item.mesh.visible = near
+      const { center, radius } = item.sphere
+      const x = center.x - eye.x, z = center.z - eye.z
+      if (!growing || center.distanceToSquared(eye) > (69 + radius) ** 2 || outside(x, z, radius)) {
+        if (item.mesh) item.mesh.visible = false
+        continue
+      }
+      if (!item.mesh) plant(item)
+      // A plot can straddle a view edge or the shader's fade limit. Pack
+      // just the visible roots, allowing for the entire tuft in the wind.
+      // Reusing the prefix avoids uploading a new buffer for small turns.
+      const geo = item.mesh.geometry, roots = item.root.array
+      const visible = geo.attributes.root, packed = visible.array
+      let n = 0, changed = false
+      for (let i = 0; i < roots.length; i += 4) {
+        const dx = roots[i] - eye.x, dz = roots[i + 2] - eye.z
+        if (dx * dx + dz * dz > 69 * 69 || outside(dx, dz, 1.3)) continue
+        if (packed[n] !== roots[i] || packed[n + 1] !== roots[i + 1] ||
+            packed[n + 2] !== roots[i + 2] || packed[n + 3] !== roots[i + 3]) {
+          visible.setXYZW(n / 4, roots[i], roots[i + 1], roots[i + 2], roots[i + 3])
+          changed = true
+        }
+        n += 4
+      }
+      if (changed) visible.needsUpdate = true
+      geo.instanceCount = n / 4
+      item.mesh.visible = n > 0
     }
   }
 }

@@ -1,0 +1,152 @@
+#belt {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 5px;
+  border-radius: 18px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 8px);
+  transition: opacity 0.2s, transform 0.2s, visibility 0s 0.2s;
+}
+#belt.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition: opacity 0.12s, transform 0.12s;
+}
+#app.locked #belt {
+  bottom: 10px;
+}
+/* The street name and the bar take turns in the same place. */
+#app:has(#belt.show) #bottom.walkInfo {
+  visibility: hidden;
+}
+#app.binoculars #belt {
+  display: none;
+}
+#belt button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 48px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 13px;
+  background: #ffffff0f;
+}
+#belt button[aria-pressed='true'] {
+  background: var(--sun);
+  color: var(--ink);
+}
+#belt button > svg {
+  margin-top: 3px;
+}
+#belt b {
+  font-size: 13px;
+  font-weight: 660;
+  white-space: nowrap;
+}
+#belt button[style] > svg,
+#bagButton[data-look] > svg {
+  color: color-mix(in srgb, var(--paint, currentColor) 78%, white);
+}
+#belt button[aria-pressed='true'][style] > svg {
+  color: color-mix(in srgb, var(--paint) 62%, black);
+}
+#belt kbd {
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  border: 0;
+  background: none;
+  font: 700 10px/1 'Onest Variable', sans-serif;
+  opacity: 0.75;
+}
+#belt span {
+  position: absolute;
+  right: 5px;
+  bottom: 3px;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+#belt button[aria-pressed='true']:has(b) span {
+  position: static;
+  font-size: 13px;
+}
+#belt em {
+  position: absolute;
+  top: -11px;
+  right: -3px;
+  padding: 2px 6px;
+  border-radius: 9px;
+  background: #66e1ce;
+  color: #0c2527;
+  font: 750 11px/1.2 'Onest Variable', sans-serif;
+  animation: gain 0.3s ease-out;
+}
+@keyframes gain {
+  from {
+    transform: translateY(9px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #belt,
+  #belt.show {
+    transition: none;
+  }
+}
+#bagButton[data-look]:not([data-look='bag']) {
+  background: var(--sun);
+  color: var(--ink);
+}
+#bagButton[data-look]:not([data-look='bag']) > svg {
+  color: color-mix(in srgb, var(--paint, currentColor) 62%, black);
+}
+@media (pointer: fine) {
+  #bagButton {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  #belt {
+    bottom: 34px;
+  }
+  #belt kbd {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (max-width: 520px) {
+  #belt b {
+    display: none;
+  }
+  #belt button[aria-pressed='true'] span {
+    position: absolute !important;
+    font-size: 11px !important;
+  }
+  #belt button {
+    min-width: 44px;
+    padding: 0 9px;
+  }
+}
+@media (max-height: 520px) and (pointer: coarse) {
+  #belt {
+    bottom: 22px;
+    max-width: calc(100vw - 250px);
+  }
+}

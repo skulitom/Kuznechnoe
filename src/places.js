@@ -24,6 +24,7 @@ import {
   Warehouse,
   Sprout,
   Dumbbell,
+  Coffee,
 } from 'lucide'
 
 export const places = [
@@ -73,7 +74,7 @@ export const places = [
     id: 'station',
     shortRu: 'Станция',
     aboutRu:
-      'Войдите в электричку через открытые красные двери. У дверей в конце салона висит схема. Нажмите E у схемы, чтобы рассмотреть её, или у синего кресла, чтобы сесть. Со стороны платформы нажмите E у двери под вывеской «Билетная касса». На Привокзальной, в бордовом магазине «Продукты», открыта зелёная дверь: внутри хлеб, колбаса, пирожки, квас, соки в конусах и мороженое.',
+      'Войдите в электричку через открытые красные двери: в конце салона висит схема, а на синие кресла можно сесть. В здание станции ведёт дверь со стороны платформы, под вывеской «Билетная касса». На Привокзальной открыт бордовый магазин «Продукты»: хлеб, колбаса, пирожки, квас, соки в конусах и мороженое.',
     name: 'Railway station',
     ru: 'Станция Кузнечное',
     label: 'Railway station',
@@ -94,12 +95,12 @@ export const places = [
     },
     photos: ['station', 'station-0384', 'station-saloon', 'station-cash', 'station-island', 'station-winter', 'train'],
     about:
-      'Walk through the open red doors. Press E or tap the prompt to read the map beside the sliding doors or sit in a blue seat. On the platform side of the station, press E at the door under «Билетная касса». On Privokzalnaya, the green door of the maroon «Продукты» grocery stands open. Inside are bread, sausage, pies, kvass, juice in glass cones and ice cream.',
+      'Board the train through its open red doors: there is a map beside the sliding doors, and you can sit in the blue seats. The way into the station is on the platform side, under «Билетная касса». On Privokzalnaya the maroon «Продукты» grocery is open for bread, sausage, pies, kvass, juice in glass cones and ice cream.',
   },
   {
     id: 'town',
     shortRu: 'Центр посёлка',
-    aboutRu: 'Две дорожки ведут от Юбилейной улицы мимо гранитного бюста к ступеням Дома культуры. Отсюда начинается маршрут к Окунёвке. На другой стороне улицы у дома 8А ищите синюю вывеску почты. В доме № 3 поднимитесь по ступеням под козырёк: там магазин «Одежда +».',
+    aboutRu: 'Две дорожки ведут от Юбилейной улицы мимо гранитного бюста к ступеням Дома культуры. Отсюда начинается маршрут к Окунёвке. На другой стороне улицы у дома 8А ищите синюю вывеску почты. В доме № 3 поднимитесь по ступеням под козырёк: там магазин «Одежда +», а в дальнем конце дома под таким же козырьком — аптека. В доме № 5 открыт детский магазин «Умка-2».',
     name: 'Town centre',
     ru: 'Юбилейная улица',
     label: 'Town centre',
@@ -121,14 +122,14 @@ export const places = [
     high: 16,
     photos: ['town'],
     about:
-      'Two paths lead from Yubileynaya Street past the granite bust to the steps of the House of Culture. The route to Okunovka begins here. Across the street, look for the blue post office sign at No. 8A. At Yubileynaya 3, climb the tiled steps under the canopy to visit the «Одежда +» clothes shop.',
+      'Two paths lead from Yubileynaya Street past the granite bust to the steps of the House of Culture. The route to Okunovka begins here. Across the street, look for the blue post office sign at No. 8A. At Yubileynaya 3, climb the tiled steps under the canopy to visit the «Одежда +» clothes shop. The pharmacy is under another canopy at the far end of the same block, and the «Умка-2» children’s shop is open at No. 5.',
   },
   {
     id: 'power',
     nearby: 'garden-steps',
     shortRu: 'Подстанция',
     aboutRu:
-      'Слева от гаражных ворот есть калитка. Подойдите и нажмите E или коснитесь кнопки звонка. У другого конца гаража на бетонной ограде видна надпись красной и чёрной краской. Внутри дорога огибает два трансформатора. Расположение оборудования примерное.',
+      'Слева от гаражных ворот есть калитка со звонком. У другого конца гаража на бетонной ограде видна надпись красной и чёрной краской. Внутри дорога огибает два трансформатора. Расположение оборудования примерное.',
     name: 'Kuznechnaya substation',
     ru: 'Подстанция «Кузнечная»',
     label: 'Substation',
@@ -151,7 +152,7 @@ export const places = [
     render: true,
     stop: 'Substation',
     about:
-      'Approach the door left of the garage bays. Press E or tap Buzz in. At the far end of the garage, look for red and black graffiti on the concrete wall. Inside, a drive curves past two transformers. Equipment positions are estimated from an overhead view.',
+      'There is a door with a buzzer left of the garage bays. At the far end of the garage, look for red and black graffiti on the concrete wall. Inside, a drive curves past two transformers. Equipment positions are estimated from an overhead view.',
   },
   {
     id: 'rail',
@@ -408,13 +409,13 @@ export const places = [
     photos: ['novostroyek', 'novostroyek-climb', 'novostroyek-descent', 'nadezhda-rear'],
     render: true,
     about:
-      'Climb forty steps to the upper drive beside number 4, or take a footpath on either side. From the lane behind Nadezhda bar, a second staircase leads down to the car park. Near Solnishko, look for the blue mat at the last entrance of number 4. Press E or tap the door prompt to explore the stairwell. On the landing marked 2, try the door on your right.',
+      'Climb forty steps to the upper drive beside number 4, or take a footpath on either side. From the lane behind Nadezhda bar, a second staircase leads down to the car park. Near Solnishko, look for the blue mat at the last entrance of number 4. The door behind it leads to a stairwell. On the landing marked 2, try the door on your right.',
   },
   {
     id: 'sunshop',
     shortRu: 'Солнышко',
     aboutRu:
-      'Нажмите E (У) у входа или коснитесь кнопки двери. Слева продают выпечку, у окна стоит ларь с мороженым. Поднимитесь по лестнице к игрушкам. Посмотрите на ракеты слева или огни справа и нажмите E, чтобы взять предмет в руку. В наборе по 6 штук бесплатно. Y (Н) — огонь, X (Ч) — ракета. Удерживайте ЛКМ, чтобы рисовать на снегу. На улице нажмите ЛКМ, чтобы установить ракету, и ещё раз, чтобы поджечь фитиль.',
+      'Слева от входа продают выпечку, у окна стоит ларь с мороженым. Наверху игрушки, а у кассы бесплатно лежат ракеты и бенгальские огни, по 6 штук. Огнём можно рисовать на снегу, а ракету — установить на улице и поджечь.',
     name: 'Solnishko',
     ru: 'Солнышко',
     label: 'Solnishko',
@@ -436,7 +437,7 @@ export const places = [
     photos: ['sunshop', 'sun-entrancehall', 'sun-counter', 'sun-ice', 'sun-toycounter', 'sun-bear'],
     render: true,
     about:
-      'Press E or tap the prompt at the door. The pastry counter is on the left, with ice cream by the window. Upstairs by the till, aim at the rockets on the left or sparklers on the right and press E. You hold what you pick and get six of each for free. Press Y for a sparkler and hold left click to draw on snow. Press X for a rocket. Outside, click once to plant it and again to light the fuse.',
+      'The pastry counter is on the left, with ice cream by the window. Toys are upstairs, and by the till there are six rockets and six sparklers to take for free. Draw on snow with a sparkler, or plant a rocket outside and light its fuse.',
   },
   {
     id: 'ruins',
@@ -600,7 +601,7 @@ export const places = [
     nearby: 'street-market',
     shortRu: 'Пятёрочка',
     aboutRu:
-      'У зелёных дверей нажмите E (У) или коснитесь кнопки на экране. Поверните направо к турникету. Он откроется сам. За фруктами на первых двух стеллажах стоят «Три корочки» и лимонады «Черноголовка». Дальше ищите сгущёнку, шпроты, «Алёнку», молоко в треугольниках и пломбир в вафельном стаканчике. Планировка воссоздана по фотографиям и воспоминаниям.',
+      'Войдите в зелёные двери и поверните направо к турникету. Он откроется сам. За фруктами на первых двух стеллажах стоят «Три корочки» и лимонады «Черноголовка». Дальше ищите сгущёнку, шпроты, «Алёнку», молоко в треугольниках и пломбир в вафельном стаканчике. Планировка воссоздана по фотографиям и воспоминаниям.',
     name: 'Pyaterochka',
     ru: 'Пятёрочка · улица Новостроек, 1',
     label: 'Pyaterochka',
@@ -625,7 +626,7 @@ export const places = [
     ],
     render: true,
     about:
-      'Press E or tap Open door at the green entrance. Turn right for the automatic gate. Look behind the fruit for Tri Korochki croutons and Chernogolovka sodas on the first two shelf ends. Further in are condensed milk, sprats, Alyonka chocolate, milk in paper pyramids and ice cream in wafer cups. The layout is estimated from photos and local recollections.',
+      'Go in through the green doors and turn right for the automatic gate. Look behind the fruit for Tri Korochki croutons and Chernogolovka sodas on the first two shelf ends. Further in are condensed milk, sprats, Alyonka chocolate, milk in paper pyramids and ice cream in wafer cups. The layout is estimated from photos and local recollections.',
   },
   {
     id: 'centre-stop',
@@ -1328,6 +1329,34 @@ export const places = [
     render: true,
     about:
       'A whitewashed brick building with a gym inside. One end has three floors of rooms and the other has the tall gym windows. A new gabion wall stands across the road, and an empty house with dark windows hides behind the trees. From here the highway runs on through the pines.',
+  },
+  {
+    id: 'milka',
+    shortRu: 'Хутор Milka',
+    aboutRu:
+      'Тёмно-красный дом с ломаной крышей у леса. Внутри кафе и маленький музей старой Карелии: находки в песке, костюмы, самовар и печатные машинки. Веранда открыта, а тропинки за двором поднимаются к землянке, каменному лабиринту и шатрам.',
+    name: 'Milka farm café',
+    ru: 'Заозёрная улица, 1',
+    label: 'Milka farm',
+    icon: Coffee,
+    pose: [244, 804, 0.9, 0.42, 74, 2],
+    walk: [258.7, 776],
+    heading: 214,
+    tilt: 0.02,
+    walkFov: 60,
+    otherWalk: {
+      ru: 'Тропа на холм',
+      en: 'The path uphill',
+      walk: [241.8, 802.2],
+      heading: 214,
+      tilt: -0.03,
+      walkFov: 72,
+    },
+    high: 9,
+    photos: ['milka'],
+    render: true,
+    about:
+      'A dark red house with a gambrel roof at the edge of the woods. Inside is a café with a small museum of old Karelia: finds laid out in sand, costumes, a samovar and typewriters. The veranda is open, and paths behind the yard climb to a turf dugout, a stone labyrinth and two tents.',
   },
 ]
 export const photos = {

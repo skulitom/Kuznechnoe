@@ -105,7 +105,10 @@ import {
   onPorchPath,
 } from '../src/lane.js'
 import { bankPath, climb, gablePath, bankTrees, gradeBank, forkGarden, forkBalconies, forkRim } from '../src/gagarinaFork.js'
-import { hill, hillTrees, hillPaths, hillPoint, shelf } from '../src/lookout.js'
+import { hill, hillTrees, hillPaths, hillPoint, hillRock, shelf, bankRock } from '../src/lookout.js'
+import { outcropSurface } from '../src/outcrop.js'
+import { jointed, rockBack } from '../src/outcropPlan.js'
+import { findPlaces, sharePlaces, withPlaces } from '../src/groundPlaces.js'
 import { depot, mail, planCoordinates } from '../src/plazas.js'
 import { finlandLine, ladogaLine, carPoster, hallPoster, nearDiagram } from '../src/railDiagram.js'
 import {
@@ -441,7 +444,6 @@ test('inventory slots are stable across stock changes, exchange numbers and surv
   assert.deepEqual(Array.from('1234', bag.itemAt), first)
   bag.assignSlot('rockets', '0')
   bag.assignSlot('lens', '3')
-  bag.move('rockets')
   bag.takeSparklers(1)
   bag.useSparkler()
   for (const bad of [['nothing', '9'], ['lens', '10'], ['lens', 1], ['__proto__', '3']]) bag.assignSlot(...bad)
@@ -449,12 +451,12 @@ test('inventory slots are stable across stock changes, exchange numbers and surv
   assert.equal(after.slotFor('rockets'), '0')
   // Berries and burs start on 0, so they changed places with the rockets.
   assert.deepEqual(Array.from('01234', after.itemAt), ['rockets', 'sparklers', 'finds', 'lens', 'snowball'])
-  assert.ok(after.stored.has('rockets') && after.rockets === 4)
+  assert.equal(after.rockets, 4)
   data = JSON.stringify({ ...after.state(), slots: { ...after.state().slots, rockets: '3' } })
   assert.deepEqual(Array.from('1234', pocket(undefined, storage).itemAt), first)
 })
 
-test('phone logs each petted cat once, independent of steps, discoveries and inventory moves', () => {
+test('phone logs each petted cat once, independent of steps and discoveries', () => {
   let data
   const awards = []
   const store = () => ({ getItem: () => data, setItem: (_, text) => { data = text } })
@@ -473,12 +475,9 @@ test('phone logs each petted cat once, independent of steps, discoveries and inv
   for (const secret of secrets) {
     bag.discover(secret.id)
     bag.discover(secret.id)
-    bag.move(secret.id)
   }
-  assert.equal(bag.stored.size, 0)
   assert.deepEqual(awards, ['pet', 'cats', 'steps', 'secret'])
   bag.theme('signal')
-  bag.move('lens')
   bag.step()
   const saved = pocket(id => awards.push(id), store)
   assert.equal(saved.steps, 104)
@@ -486,7 +485,6 @@ test('phone logs each petted cat once, independent of steps, discoveries and inv
   assert.deepEqual([...saved.petted], cats.map(c => c.name))
   assert.deepEqual(saved.state().seen, saved.state().petted)
   assert.equal(saved.wallpaper, 'signal')
-  assert.deepEqual([...saved.stored], ['lens'])
   assert.equal(saved.found.size, secrets.length)
   saved.theme('default')
   assert.equal(saved.wallpaper, null)
@@ -499,7 +497,7 @@ test('old collectibles leave the phone without resetting other progress or claim
   const data = JSON.stringify({ found: ['lagoon', 'ember', 'lilac'], stored: ['lilac', 'lens'],
     wallpaper: 'ember', steps: 512, earned: ['find', 'eggs', 'steps'], petted: ['Ryzhik'] })
   const bag = pocket(undefined, () => ({ getItem: () => data, setItem() {} }))
-  assert.deepEqual(bag.state(), { found: [], stored: ['lens'], wallpaper: 'ember', steps: 512,
+  assert.deepEqual(bag.state(), { found: [], wallpaper: 'ember', steps: 512,
     earned: ['steps'], petted: ['Ryzhik'], seen: ['Ryzhik'] })
   assert.ok(!bag.availableThemes().includes('signal'))
   bag.discover('lilac')
@@ -514,7 +512,7 @@ test('missing or corrupted browser storage leaves phone progress usable in memor
   for (const raw of ['{', 'null', '{"seen":[123],"stored":["none"],"steps":-7,"wallpaper":"unknown"}']) {
     const bag = pocket(undefined, () => ({ getItem: () => raw }))
     assert.equal(bag.steps, 0)
-    assert.equal(bag.seen.size + bag.stored.size, 0)
+    assert.equal(bag.seen.size, 0)
     assert.equal(bag.wallpaper, null)
   }
 })
@@ -526,7 +524,6 @@ test('standalone phone can recover a tab save if local storage disappears on rel
   const before = pocket(undefined, empty, tab)
   before.petCat('Busya')
   before.discover('granite')
-  before.move('lens')
   before.step()
   const after = pocket(undefined, empty, tab)
   assert.deepEqual(after.state(), before.state())
@@ -2389,7 +2386,9 @@ test('the mast on the gravel spur lines up from both the track and the bridge', 
     const angle = Math.atan2(x - px, pz - z) * 180 / Math.PI
     assert.ok(Math.abs(angle - bearing) < 2)
   }
-  assert.ok(level(x, z) > 14.3 && level(x, z) < 14.8)
+  // The mast foot sits just below the upper bench on a gravel spur.
+  const shoulder = level(...town.route[45]) - level(x, z)
+  assert.ok(shoulder > .1 && shoulder < .23)
   const player = walker(town, {}, true, level)
   assert.ok(player.start(x, z, 0).error)
   assert.deepEqual(player.start(289.96, -102.4, 0), { x: 289.96, z: -102.4 })
@@ -2405,7 +2404,23 @@ test('the birch ridge follows the walkable surface and fades before the footpath
     assert.equal(terrain.shoreHeight(x, z), ground)
   }
   for (const [x, z] of [[280.22, -106.09], [280.9, -112]]) {
-    assert.equal(terrain.floor(x, z, level(x, z)), H(x, z))
+    assert.equal(terrain.treeGround(x, z), H(x, z))
+    assert.equal(terrain.floor(x, z, H(x, z)), H(x, z))
+    assert.equal(terrain.floor(x, z, level(x, z)), level(x, z))
+  }
+  assert.equal(level(280.22, -106.09), H(280.22, -106.09))
+  assert.ok(level(280.9, -112) > H(280.9, -112) + .15)
+  // Cross the join from spoil to gravel, including the thin edge of
+  // the shoulder where the two rendered surfaces nearly coincide.
+  for (const z of [-109, -111, -112, -116, -119]) {
+    let previous
+    for (let i = 0; i <= 90; i++) {
+      const x = 279.1 + .02 * i
+      const y = terrain.floor(x, z, level(x, z))
+      assert.equal(y, Math.max(terrain.treeGround(x, z), level(x, z)))
+      if (i) assert.ok(Math.abs(y - previous) < .04, 'step at ' + [x, z])
+      previous = y
+    }
   }
 })
 
@@ -2451,6 +2466,46 @@ test('the bank follows both rendered triangles across the slope between the sidi
   }
   assert.ok(samples > 500)
 })
+// Intersect the view centreline with the actual rail heads, including
+// the curve at the approach to the bridge. Angles are positive down.
+function railDepression(bed, offset, bearing, x, z, eye) {
+  const a = (bearing * Math.PI) / 180
+  const forwardX = Math.sin(a),
+    forwardZ = -Math.cos(a)
+  for (const { a: p, b: q } of bed.segments) {
+    const X = p.x + offset * p.nx - x,
+      Z = p.z + offset * p.nz - z
+    const dx = q.x - p.x + offset * (q.nx - p.nx),
+      dz = q.z - p.z + offset * (q.nz - p.nz)
+    const d = (X * dz - Z * dx) / (forwardX * dz - forwardZ * dx)
+    const t = (forwardZ * d - Z) / dz
+    if (d > 0 && t >= 0 && t <= 1)
+      return (Math.atan2(eye - p.y - (q.y - p.y) * t - 0.21, d) * 180) / Math.PI
+  }
+  assert.fail('missing rail in view')
+}
+
+test('the crossing climbs off the marsh and keeps the two siding grades smooth', () => {
+  const { beds, level } = approaches(town, H)
+  const [x, z] = [274.51, -104.218]
+  const eye = level(x, z) + 1.77
+  // The winter sightline at 65 degrees shows one dark stripe per
+  // track. From the old sunken approach both lower rails were distinct.
+  const dips = []
+  for (const id of [129707329, 149430572]) {
+    const { segments } = beds.find(b => b.ref === id)
+    for (const { a, b } of segments) {
+      assert.ok(Math.abs(b.y - a.y) < .04 * (b.z - a.z))
+      for (const w of [-.85, .85])
+        assert.ok(H(a.x + w * a.nx, a.z + w * a.nz) < a.y)
+    }
+    dips.push(railDepression({ segments }, -.76, 65, x, z, eye))
+  }
+  assert.ok(dips[0] > 0 && dips[0] < 2)
+  assert.ok(dips[1] < -3 && dips[0] - dips[1] < 6)
+  assert.ok(level(...town.route[46]) - level(...town.route[47]) > 1.8)
+})
+
 test('the foot crossing start frames the far rail, exposed timber and raised shoulder', () => {
   const { beds, level } = approaches(town, H)
   const { walk, heading, tilt, walkFov } = places.find((p) => p.id === 'rail')
@@ -2458,25 +2513,8 @@ test('the foot crossing start frames the far rail, exposed timber and raised sho
   const eye = level(x, z) + 1.77
   const player = walker(town, {}, true, level)
   assert.deepEqual(player.start(x, z, 0), { x, z })
-  // Intersect the view centreline with the actual rail heads, including
-  // the curve at the approach to the bridge. Angles are positive down.
   const bank = beds.find((b) => b.ref === 149430572)
-  function depression(bed, offset, bearing) {
-    const a = (bearing * Math.PI) / 180
-    const forwardX = Math.sin(a),
-      forwardZ = -Math.cos(a)
-    for (const { a: p, b: q } of bed.segments) {
-      const X = p.x + offset * p.nx - x,
-        Z = p.z + offset * p.nz - z
-      const dx = q.x - p.x + offset * (q.nx - p.nx),
-        dz = q.z - p.z + offset * (q.nz - p.nz)
-      const d = (X * dz - Z * dx) / (forwardX * dz - forwardZ * dx)
-      const t = (forwardZ * d - Z) / dz
-      if (d > 0 && t >= 0 && t <= 1)
-        return (Math.atan2(eye - p.y - (q.y - p.y) * t - 0.21, d) * 180) / Math.PI
-    }
-    assert.fail('missing rail in view')
-  }
+  const depression = (bed, offset, bearing) => railDepression(bed, offset, bearing, x, z, eye)
   const west = beds.find((b) => b.ref === 129707329)
   const far = depression(west, -0.76, heading)
   assert.ok(far > 23 && far < 29)
@@ -4250,6 +4288,78 @@ test('the granite above Gagarina, tree collisions and the rear strip below Yubil
   }
   assert.equal(s.jump, 0)
   assert.ok(s.x > hill.x + 3)
+})
+
+test('every tile of ground keeps the shader details of the places on it', () => {
+  const glsl = `
+    float d=0.; // if(rockP.x>1. && rockP.x<2.){ only a comment }
+    if(rockP.x>10. && rockP.x<30. && rockP.z> -20. && rockP.z<20.){ if(d>.5){ d=1.; } }
+    if(season.z<.5 && town.x>-90.5 && town.x< -60. && town.y>0. && town.y<8.){ d=2.; }
+    if(rockP.x>5. || d>1.){ d=3.; }
+    if(rockP.x>70. && abs(d-5.)<2.){ d=4.; } else { d=5.; }
+    if(rockP.x>40. && rockP.y<3.){ d=6.; }
+    if(d<7.){ d=7.; }`
+  const places = findPlaces(glsl)
+  assert.deepEqual(places.map((p) => p.box), [[10, 30, -20, 20], [-90.5, -60, -8, 0], [40, Infinity, -Infinity, Infinity]])
+  // The texture coordinates behind `town` start at the south-west corner of the ground.
+  const ground = readFileSync(new URL('../src/landscape.js', import.meta.url), 'utf8')
+  assert.ok(ground.includes('uv[k * 2 + 1] = 1 - z / (dim - 1)') && ground.includes('vec2 town=m-vec2(2800.);'))
+  const none = withPlaces(glsl, new Set())
+  for (const kept of ['only a comment', 'd=3.', 'd=4.', 'd=5.', 'd=7.']) assert.ok(none.includes(kept), kept)
+  for (const cut of ['d=1.', 'd=2.', 'd=6.']) assert.ok(!none.includes(cut), cut)
+  assert.equal(withPlaces(glsl, new Set([0, 1, 2])), glsl)
+  const tiles = []
+  for (let x = -100; x < 100; x += 25) for (let z = -100; z < 100; z += 25) tiles.push([x, x + 25, z, z + 25])
+  for (const most of [1, 2, 4]) {
+    const { programs, uses } = sharePlaces(places, tiles, most)
+    assert.ok(programs.length <= most)
+    tiles.forEach(([west, east, north, south], i) => places.forEach(({ box }, k) => {
+      if (box[0] < east && box[1] > west && box[2] < south && box[3] > north) assert.ok(programs[uses[i]].has(k))
+    }))
+  }
+})
+
+test('the rock above Gagarina runs down the bank in jointed sheets and can be walked from toe to crest', () => {
+  const grid = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2).slice()
+  gradeBank(grid)
+  const ground = sampler(grid)
+  const { geo, level, sparse } = outcropSurface(hillRock, ground)
+  const floor = (x, z) => level(x, z, ground(x, z))
+  // The toe, its west edge and the slope in the 2019 and 2025 street views from the fork.
+  for (const [x, z] of [[1076.4, -54.6], [1078.2, -51.5], [1081.2, -45], [1085.6, -38], [1089, -31]])
+    assert.ok(floor(x, z) > ground(x, z) + 0.12 && floor(x, z) < ground(x, z) + 1.1, `${x}, ${z}`)
+  for (const [x, z] of [[1073, -55], [1074.6, -49], [1078, -40], [1076, -59.2]]) assert.equal(floor(x, z), ground(x, z))
+  // Clear of the worn path along its foot and of the blocks beside it.
+  for (const [x, z] of bankPath) assert.equal(floor(x, z), ground(x, z))
+  // Walking height and triangles agree, and the distant faces use the same corners.
+  const { position, lay } = geo.attributes
+  for (let i = 0; i < position.count; i += 97)
+    if (lay.getX(i) > 0.1) assert.ok(Math.abs(floor(position.getX(i), position.getZ(i)) - position.getY(i)) < 0.02)
+  assert.ok(geo.index.count < 190000 && sparse.count < geo.index.count / 9)
+  assert.ok(Math.max(...sparse.array) < position.count)
+  // Steps and cracks, not a smooth lump: some neighbouring corners differ by a ledge.
+  let steps = 0
+  for (let u = -3; u < 9; u += 0.1) for (let v = -4; v < 4; v += 0.5) if (Math.abs(shelf(u + 0.1, v) - shelf(u, v)) > 0.09) steps++
+  assert.ok(steps > 60, String(steps))
+  const s = { x: 1076.2, z: -57.6, yaw: 0 }
+  const player = walker(town, s, true, floor)
+  let top = 0
+  for (const [x, z] of [[1078.4, -51.2], [1081.3, -45], [1085.6, -37.8], [1088.6, -31]]) {
+    for (let i = 0; i < 260 && Math.hypot(s.x - x, s.z - z) > 0.7; i++) {
+      s.yaw = Math.atan2(s.x - x, s.z - z)
+      if (i % 60 === 59) player.jump()
+      player.step(1 / 30, 0, -1, false)
+    }
+    assert.ok(Math.hypot(s.x - x, s.z - z) < 0.8, `reach ${x}, ${z} from ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`)
+    top = Math.max(top, floor(s.x, s.z))
+  }
+  assert.ok(top > ground(1076.2, -57.6) + 5)
+  // The general shapes: a back sinks below the turf at its rim, and blocks lie in sheets.
+  const back = rockBack([[0, 0, 3, 1], [0, 12, 2, 0.5]])
+  assert.ok(back(0, 3) > 0.7 && back(0, 11) > 0.3 && back(4.5, 5) < 0 && back(0, -2.4) < 0)
+  const dome = (x) => 0.1 * x
+  const smooth = jointed(dome), at = (x) => smooth(x, 1, 1)
+  assert.ok(Math.abs(smooth(3, 1, 0) - 0.3) < 1e-9 && Math.abs(at(8) - 0.8) < 0.45)
 })
 
 test('Gagarina fork retains street levels and a continuous shortcut below the granite', () => {
@@ -9067,16 +9177,13 @@ test('the upstairs counter offers repeatable six-packs, and storage survives a r
   bag.takeRockets(rocketStand.pack)
   bag.takeRockets(rocketStand.pack)
   assert.equal(bag.rockets, 12)
-  bag.move('rockets')
+  // Older saves could lock items away in Storage. They are simply yours again.
+  saved = JSON.stringify({ ...JSON.parse(saved), stored: ['rockets', 'lens'] })
   const reloaded = pocket(undefined, storage)
-  assert.ok(!reloaded.useRocket())
-  reloaded.move('rockets')
   assert.ok(reloaded.useRocket())
+  assert.ok(!('stored' in reloaded.state()))
   assert.equal(pocket(undefined, storage).rockets, 11)
   reloaded.takeSparklers(rocketStand.pack)
-  reloaded.move('sparklers')
-  assert.ok(!pocket(undefined, storage).useSparkler())
-  reloaded.move('sparklers')
   assert.ok(reloaded.useSparkler())
   assert.equal(pocket(undefined, storage).sparklers, 5)
 })

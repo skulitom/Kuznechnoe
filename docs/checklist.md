@@ -13,9 +13,9 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 
 | Area | Status | References and years | Estimated |
 | --- | --- | --- | --- |
-| Granite hill | open | | |
-| Granite field | open | | |
-| Quarry and its faces | open | | |
+| Granite hill | done | [August 2019 and spring 2025 street views](https://yandex.com/maps/?ll=29.879845%2C61.123689&panorama%5Bdirection%5D=162%2C4&panorama%5Bfull%5D=true&panorama%5Bpoint%5D=29.879845%2C61.123689&z=18) from the Gagarina fork: the bare back of rock, its mossy toe, the blocks, the aspen and the two pines. Heights from the survey. | The part of the rock behind the bushes, the slabs and cracks on the crest, pine roots |
+| Granite field | done | OpenStreetMap outline of the old pond, and a resident’s memory of it being filled in. No dated photo found. | Everything inside the outline: height of the fill, sand, grass, young trees and tipped blocks |
+| Quarry and its faces | done | Quarry photo uploaded in January 2008, boulders by Ladoga in April 2015, old workings in July 2019. Faces, terraces and the 41 mapped cliffs from the survey and OpenStreetMap. | Joints, block sizes, fallen blocks, rust and lime streaks |
 | School rock | open | | |
 | Church ridge | open | | |
 | Pine basin | open | | |
@@ -24,7 +24,7 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 | Skyline of hills from town | open | | |
 | Lake shore and beach | open | Seven January 2017 views from the sand, volleyball court and west shore. Summer changing rooms and fence follow OpenStreetMap. | Winter hut triangulated approximately from the posts and ice. Alder clumps, treeline, ice marks and rock sizes estimated. |
 | Ponds | open | July 2015 views from the garden steps and the fork on the Okunovka route | Willow height, gravel margins, gate offset, lower handrail and downhill pole position |
-| Creek and marsh | open | January 2017 panorama from the railway footbridge looking north towards the lake and south between the tracks. Summer views from the crossing in July 2015. | Winter reed height, position of the open ice and spread of the brush estimated. The two eastern rails still appear farther apart vertically than in winter. |
+| Creek and marsh | open | January 2017 panorama from the railway footbridge towards the lake, channel and both rail banks. July 2015 views at the crossing. ArcticDEM v4.1 places the lower siding about 2.6–3 m above the water. | Estimated reed height, ice margins, brush and siding profiles. At 65° from the deck the vertical gap between the near rails decreased from about 10° to 5.8°. The winter panorama shows about 3°. The summer view back to the steps is slightly steeper. |
 
 ## Streets and station
 
@@ -34,14 +34,14 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 | --- | --- | --- | --- | --- | --- |
 | Priozerskoye Shosse (Приозерское шоссе) | 15 | 15 | open | | |
 | Novostroyek (улица Новостроек) | 2 | 1 | open | Yandex 2025 [station approach](https://yandex.com/maps/?ll=29.873177%2C61.116163&panorama%5Bpoint%5D=29.873177%2C61.116163&panorama%5Bdirection%5D=291%2C0&z=18) and [crossing](https://yandex.com/maps/?ll=29.874870%2C61.116215&panorama%5Bpoint%5D=29.874870%2C61.116215&panorama%5Bdirection%5D=310%2C0&z=18). OSM stops 257421029 and 6102486969 and crossing 6102486968. | Width of lay-by, shelter and porch details, gable finishes on 883918070, plot fence and shrub positions estimated. The neighbouring house is screened by trees. |
-| Zaozyornaya (Заозёрная улица) | 13 | 13 | open | | |
+| Zaozyornaya (Заозёрная улица) | 13 | 11 | open | [Milka farm, visitors’ photos](https://yandex.com/maps/org/milka/239793139255/gallery/) for No. 1 | At the farm: positions on the hill, wall heights, the sign and menu, and the whole look of 703808643 on the slope. |
 | Tsentralnaya (Центральная улица) | 10 | 10 | open | | |
 | Privokzalnaya (Привокзальная улица) | 3 | 1 | open | [February 2021 panorama](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=61.113331,29.8767983&heading=303&pitch=-19&fov=24), [2025 yard entrance](https://yandex.com/maps/?ll=29.8747654%2C61.1141559&panorama%5Bpoint%5D=29.8747654%2C61.1141559&panorama%5Bdirection%5D=230%2C0&panorama%5Bfull%5D=true&z=18) | Roof heights, brick store doors and fence offsets estimated. The gate is partly open for walking. |
 | Shkolnaya (Школьная улица) | 5 | 5 | open | | |
 | Zelyonaya (Зелёная улица) | 6 | 6 | open | | |
 | Yubileynaya (Юбилейная улица) | 5 | 5 | open | | |
 | Pionerskaya (Пионерская улица) | 1 | 1 | open | | |
-| Gagarina (улица Гагарина) | 0 | 0 | open | [Yandex panorama, 2025](https://yandex.com/maps/?ll=29.879845%2C61.123689&panorama%5Bpoint%5D=29.879845%2C61.123689&panorama%5Bdirection%5D=167.231279%2C1.187273&z=18) looking south and southwest at the fork below the flats and the offset wings of No. 5 | Granite, the curve of the uphill path between mapped endpoints, slender trees above the stones, planting, lamps, worn gravel shoulders, asphalt repairs and balcony finishes are estimated. Camera height differs from Walk. Temporary excavation omitted. |
+| Gagarina (улица Гагарина) | 0 | 0 | open | [Yandex panorama, 2025](https://yandex.com/maps/?ll=29.879845%2C61.123689&panorama%5Bpoint%5D=29.879845%2C61.123689&panorama%5Bdirection%5D=167.231279%2C1.187273&z=18) looking south and southwest at the fork below the flats and the offset wings of No. 5 | Checked the pale sand shortcuts, road repairs and high pine crowns above the granite from both bearings. Path widths, the uphill bend, rock shapes, planting, lamps, gravel shoulders, repairs and balcony finishes are estimates. Camera height differs from Walk. Temporary excavation omitted. |
 | Zavodskaya (Заводская улица) | 1 | 1 | open | | |
 | Ladozhskaya (Ладожская улица) | 2 | 2 | open | | |
 | Molodyozhnaya (Молодёжная улица) | 1 | 1 | open | | |
@@ -62,7 +62,7 @@ OpenStreetMap way numbers. Remove a number when the house gets its own model.
 
 - Priozerskoye Shosse: 132125849, 132125883, 171773605, 171779336, 171779339, 171779342, 171779346, 492646543, 492646544, 492646547, 492646549, 883918069, 883918072, 883918073, 1010803497
 - Novostroyek: 799400807
-- Zaozyornaya: 1966310, 203157711, 492646545, 554671573, 554671575, 554671576, 661962231, 703808643, 759253346, 759253347, 759253348, 759253349, 800847221
+- Zaozyornaya: 1966310, 492646545, 554671573, 554671575, 554671576, 661962231, 759253346, 759253347, 759253348, 759253349, 800847221
 - Tsentralnaya: 1304723655, 1496495716, 1496495717, 1496495718, 1496495719, 1496495720, 1496495721, 1496495722, 1496495723, 1496495724
 - Privokzalnaya: 138473111
 - Shkolnaya: 170599751, 448415756, 448415757, 448873397, 448873398

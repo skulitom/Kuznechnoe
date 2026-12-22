@@ -48,7 +48,7 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
   if (!data.buildings.some(([id]) => id === milkaId)) return
   const house = frame(corner[0], ground, corner[1], angle), { local, box } = house
   const at = (x, y, d) => local(x, y, -d)
-  const woodwork = new Batch(), rubble = new Batch(), prints = new Batch(), blooms = new Batch(), beam = carpenter(woodwork)
+  const woodwork = new Batch(), rubble = new Batch(), prints = new Batch(), blooms = new Batch(), drift = new Batch(), beam = carpenter(woodwork)
   let seed = 811
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const spot = (x, z, a = 0, y = H(x, z)) => frame(x, y, z, a)
@@ -309,14 +309,17 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
     {
       const { x, z, r, high, facing } = dugout, base = H(x, z), a0 = facing - PI / 2, n = 22, rings = [0.16, 0.42, 0.66, 0.85, 1]
       const lift = (t, a) => high * (1 - t ** 1.55) * (1 + 0.07 * sin(a * 3 + t * 5)) + 0.05 * sin(a * 7)
-      const p = (t, a) => { const X = x + r * t * cos(a), Z = z + r * t * sin(a); return V(X, t === 1 ? H(X, Z) - 0.05 : max(H(X, Z) - 0.02, base + lift(t, a)), Z) }
+      // The turf rises over the lintel where the mouth is.
+      const mouth = H(x + r * cos(a0), z + r * sin(a0)) + 1.56, ahead = (a, by) => abs((a - a0 + 3 * PI) % (2 * PI) - PI) < by
+      const p = (t, a) => { const X = x + r * t * cos(a), Z = z + r * t * sin(a); return V(X, t === 1 ? H(X, Z) - 0.05 : max(H(X, Z) - 0.02, base + lift(t, a), ahead(a, 0.39) && t < 0.9 ? mouth : 0), Z) }
       const [cx, cy, cw, ch] = crops.turf, uv = v => [(cx + 2 + (cw - 4) * ((v.x - x) / (2 * r) + 0.5)) / size, 1 - (cy + 2 + (ch - 4) * ((v.z - z) / (2 * r) + 0.5)) / size]
       for (let i = 0; i < n; i++) {
-        const a = i * 2 * PI / n, b = (i + 1) * 2 * PI / n, front = abs(((a + b) / 2 - a0 + 3 * PI) % (2 * PI) - PI) < 0.24
+        const a = i * 2 * PI / n, b = (i + 1) * 2 * PI / n, front = ahead((a + b) / 2, 0.24)
         for (let j = 1; j < rings.length; j++) {
-          if (front && j > 2) continue
+          if (front && j > 3) continue
           const quad = [p(rings[j], a), p(rings[j], b), p(rings[j - 1], b), p(rings[j - 1], a)]
           prints.face(quad, j === 4 ? 0xcfd6b0 : 0xffffff, quad.flatMap(uv))
+          drift.face(quad.map((v, k) => v.clone().setY(v.y + (j === 4 && k < 2 ? 0 : 0.07))), 0xeef3f6, null, [0, 2, 1, 0, 3, 2])
         }
       }
       // The timbered mouth: leaning birch slabs, a sod lintel, and the dark.
@@ -340,9 +343,9 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
       const hides = [[240.6, 806.6, 0.52, 0.34, 0.42, 0.3, 'fur'], [242.6, 808.2, 0.46, 0.3, 0.38, -0.4, 'hide'], [239.2, 805.4, 0.4, 0.27, 0.34, 1.1, 'fur']]
       for (const [X, Z, w, h, l, a, id] of hides) {
         boulder(X, Z, w * 0.85, h * 0.86, a, 0x8d8a84)
-        const q = (i, j) => { const u = i / 3 * (w + 0.2), v = j / 3 * (l + 0.2), px = X + u * cos(a) - v * sin(a), pz = Z + u * sin(a) + v * cos(a), k = hypot(i, j) / 3.4; return V(px, H(px, pz) + max(0.035, h * 1.02 * Math.sqrt(max(0, 1 - k * k)) + 0.035), pz) }
+        const q = (i, j) => { const u = i / 3 * (w + 0.2), v = j / 3 * (l + 0.2), px = X + u * cos(a) - v * sin(a), pz = Z + u * sin(a) + v * cos(a), k = hypot(i, j) / 3; return V(px, H(px, pz) + max(0.035, h * 1.02 * Math.sqrt(max(0, 1 - k * k)) + 0.035), pz) }
         const [hx, hy, hw, hh] = crops[id], t = (i, j) => [(hx + 2 + (hw - 4) * (i + 3) / 6) / size, 1 - (hy + 2 + (hh - 4) * (j + 3) / 6) / size]
-        for (let i = -3; i < 3; i++) for (let j = -3; j < 3; j++) if (hypot(i + 0.5, j + 0.5) < 3.3) prints.face([q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1)], 0xffffff, [...t(i, j), ...t(i + 1, j), ...t(i + 1, j + 1), ...t(i, j + 1)])
+        for (let i = -3; i < 3; i++) for (let j = -3; j < 3; j++) prints.face([q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1)], 0xffffff, [...t(i, j), ...t(i + 1, j), ...t(i + 1, j + 1), ...t(i, j + 1)])
       }
       for (const [X, Z, w, h, c] of [[239.3, 803.7, 0.34, 0.24, 0x9b958c], [241.6, 805.2, 0.26, 0.17, 0x8a847b], [236.3, 805.9, 0.5, 0.36, 0x948d86], [238.8, 798.4, 0.62, 0.4, 0xa39a90], [237.4, 800.6, 0.8, 0.32, 0x989289], [238.4, 795.8, 0.44, 0.3, 0x8d867d], [236.2, 798.6, 0.5, 0.36, 0xa59b92]]) boulder(X, Z, w, h, X * 3, c)
       const bowl = V(241.5, H(241.5, 806.9), 806.9)
@@ -500,6 +503,8 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
   for (const [parts, map] of [[woodwork, timber(surface)], [rubble, stones(surface)], [prints, atlas]]) parts.finish(scene, map, {}, true).material.userData.streetObjects = true
   const flowers = blooms.finish(scene, atlas, { alphaTest: 0.42 }, true)
   flowers.material.userData.streetObjects = true
+  const snow = drift.finish(scene)
+  snow.material.userData.streetObjects = true
 
   // The room. Its walls are drawn as someone comes near.
   const glass = shopGlass(), shell = { left: 0, right: wide, front: 0, back: long }
@@ -524,6 +529,7 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
   return (eye, state) => {
     for (const [door, hinge] of leaves) hinge.rotation.y = door.rotation(state)
     flowers.visible = season.value.z < 0.5
+    snow.visible = !flowers.visible
     update(eye, state)
   }
 }

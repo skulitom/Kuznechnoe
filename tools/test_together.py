@@ -70,6 +70,7 @@ def group_walk():
     try:
         host = open_game(base+'#walk=61.124382,29.88147,90')
         pages.append(host)
+        host.click('#settings')
         host.click('#language')
         host.click('#together')
         host.click('#hostWalk')
@@ -158,6 +159,7 @@ with sync_playwright() as pw:
     host=open_game(base+'#walk=61.124382,29.88147,90')
     guest=None
     try:
+        host.click('#settings')
         host.click('#language')
         for width in (768, 900, 1024, 1200, 1240, 1280, 1440, 1120):
             host.set_viewport_size({'width':width,'height':695})

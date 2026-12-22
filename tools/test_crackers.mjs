@@ -46,7 +46,7 @@ test('the till offers both firecrackers beside the rockets and sparklers', () =>
   assert.deepEqual(order, sunPacks)
 })
 
-test('packs keep their count, number keys and storage between visits', () => {
+test('packs keep their count and number keys between visits', () => {
   const saved = new Map()
   const storage = () => ({ getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k) })
   const bag = pocket(undefined, storage)
@@ -57,12 +57,9 @@ test('packs keep their count, number keys and storage between visits', () => {
   bag.takeCrackers('owls', 4)
   bag.takeCrackers('owls', -3)
   assert.ok(bag.useCracker('petards'))
-  bag.move('owls')
-  assert.equal(bag.useCracker('owls'), false, 'one in Storage stays there')
   const again = pocket(undefined, storage)
   assert.equal(again.crackers('petards'), 19)
   assert.equal(again.crackers('owls'), 4)
-  assert.ok(again.stored.has('owls') && !again.stored.has('petards'))
   assert.equal(heldItem({ cracker: 'owls' }), 'owls')
   assert.ok(isCracker('owls') && !isCracker('rockets') && !isCracker('toString'))
 })

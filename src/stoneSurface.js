@@ -31,12 +31,13 @@ export const eastSurface = `
    float crusted=fbm(p*.13);
    float old=1.-smoothstep(2.,9.,distance(p,vec2(1636.,62.))+.79*noise(p*8.));
    float damp=smoothstep(.56,.816,crusted+.53*(rind-.22)+.32*(grit-.24)+.23*old);
-   vec3 fines=mix(vec3(.224,.155,.145),vec3(.088,.094,.046),damp);
+   vec3 fines=mix(vec3(.302,.232,.203),vec3(.088,.094,.046),damp);
    fines*=clamp(.03+1.51*grit+1.25*grain+.91*mica,.29,1.57);
    fines*=.63+.61*noise(p*7.6)+.27*noise(p*27.5);
    fines*=.51+.88*noise(p*54.)+.16*noise(p*23.);
-   if(reach<13.){
-     float particles=(1.-smoothstep(.004,.029,length(fwidth(p))))*(1.-smoothstep(9.,13.,reach));
+   if(reach<27.){
+     // The grains blur into the plain colour well before they are too small to draw.
+     float particles=(1.-smoothstep(.004,.029,length(fwidth(p))))*(1.-smoothstep(5.,27.,reach));
      if(particles>.01){
        vec2 local=p-vec2(1636.,62.);
        float gritSize=noise(local*.37);

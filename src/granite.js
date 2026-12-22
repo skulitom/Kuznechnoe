@@ -91,6 +91,8 @@ export const weathering = `
     float zone=texture2D(crust,p.xz*.011+p.y*.004).g;
     float kind=.42*fract(hue*13.7)+2.6*(zone-.35)+.7*(cloud-.35)+mix(.6,.4,cut);
     rock*=mix(vec3(1.2,.87,.77),mix(vec3(1.01,.98,.95),vec3(.76,.78,.8),smoothstep(.5,.82,kind)),smoothstep(.1,.45,kind));
+    // Long exposed rock pales to a pinkish grey, as on the bank above Gagarina.
+    rock=mix(mix(vec3(1.05,.995,.955)*dot(rock,vec3(.3,.55,.15)),rock,.62)*1.3,rock,cut);
     // Hairline cracks wander across the blocks.
     float trace=abs(planeMix(crust,p*.23+.4,w).r-.36);
     rock*=1.-.5*(1.-smoothstep(.002,.012,trace))*(1.-smoothstep(12.,60.,dist));

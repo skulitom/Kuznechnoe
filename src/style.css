@@ -215,24 +215,6 @@ nav button[aria-pressed='true'],
 #tools {
   gap: 10px;
 }
-#launchRocket {
-  position: relative;
-  color: var(--sun);
-}
-#launchRocket::after {
-  content: attr(data-count);
-  position: absolute;
-  bottom: -3px;
-  right: -6px;
-  padding: 0 4px;
-  min-width: 16px;
-  border-radius: 9px;
-  font-size: 10px;
-  font-weight: 750;
-  line-height: 16px;
-  background: var(--sun);
-  color: #102125;
-}
 .round,
 .pill,
 #north {
@@ -246,7 +228,7 @@ nav button[aria-pressed='true'],
 .pill {
   padding: 0 17px;
 }
-#weather {
+.dropdown {
   position: relative;
 }
 #season {
@@ -256,6 +238,55 @@ nav button[aria-pressed='true'],
 #season svg:first-child,
 .menu svg {
   color: var(--sun);
+}
+#settingsMenu {
+  width: min(264px, calc(100vw - 24px));
+  padding: 8px;
+}
+#settingsMenu button {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  gap: 12px;
+  border-radius: 13px;
+}
+#settingsMenu span {
+  margin-right: auto;
+}
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 23px;
+  height: 23px;
+  padding: 0 6px;
+  border: 1px solid #ffffff3d;
+  border-radius: 6px;
+  font: 600 12px 'Onest Variable', sans-serif;
+  color: #dbe6e6;
+}
+.switch {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 20px;
+  background: #ffffff2e;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+[aria-checked='true'] .switch {
+  background: var(--sun);
+}
+[aria-checked='true'] .switch::after {
+  transform: translateX(14px);
+  background: var(--ink);
 }
 .menu {
   position: absolute;
@@ -345,7 +376,7 @@ nav button[aria-pressed='true'],
   font-weight: 480;
   color: #b6d4d0;
 }
-header:has(#season[aria-expanded='true']) {
+header:has(.dropdown > [aria-expanded='true']) {
   z-index: 8;
 }
 #controls {
@@ -354,8 +385,7 @@ header:has(#season[aria-expanded='true']) {
   gap: 12px;
   position: absolute;
   right: var(--gutter);
-  top: 46%;
-  transform: translateY(-50%);
+  top: clamp(96px, 31%, 270px);
 }
 #north {
   width: 56px;
@@ -559,12 +589,6 @@ footer {
 footer a {
   text-decoration: none;
 }
-footer button {
-  font-size: inherit;
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
 #elevation {
   display: flex;
   align-items: center;
@@ -576,7 +600,7 @@ footer button {
 #elevation svg {
   color: var(--sun);
 }
-#elevation[hidden] + a {
+#elevation[hidden] ~ a {
   margin-left: auto;
 }
 #bottom.glass {
@@ -691,14 +715,89 @@ dialog p {
 dialog a {
   color: #ffdc93;
 }
-.help p,
 .copyright {
   display: flex;
   gap: 11px;
   align-items: center;
 }
-.help svg {
+dialog.controls {
+  width: min(95vw, 690px);
+}
+.sheet {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 34px;
+  margin-bottom: 20px;
+}
+.controls h3,
+.controls summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+  font-weight: 620;
+}
+.controls h3 {
+  margin: 20px 0 6px;
+}
+.controls h3 svg,
+.controls summary svg:first-child {
   color: var(--sun);
+}
+.controls dl {
+  margin: 0;
+}
+.controls dl > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 31px;
+  font-size: 13px;
+}
+.controls dt {
+  display: flex;
+  flex: 0 0 104px;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+}
+.controls dd {
+  margin: 0;
+  color: #cbdad9;
+  line-height: 1.35;
+}
+.controls details {
+  border-top: 1px solid var(--edge);
+}
+.controls summary {
+  min-height: 48px;
+  cursor: pointer;
+  list-style: none;
+}
+.controls summary::-webkit-details-marker {
+  display: none;
+}
+.controls summary svg:last-child {
+  margin-left: auto;
+  transition: transform 0.18s;
+}
+.controls [open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.controls ul {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  color: #cbdad9;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.controls li + li {
+  margin-top: 5px;
+}
+@media (max-width: 560px) {
+  .sheet {
+    grid-template-columns: 1fr;
+  }
 }
 .copyright {
   font-size: 12px;
@@ -719,7 +818,6 @@ dialog a {
 }
 @media (pointer: fine) {
   #app.locked #shopDoor.watching {
-    top: calc(100% - 68px);
     opacity: 0.68;
   }
   #app.locked:has(#shopDoor.watching) #aim {
@@ -1029,6 +1127,26 @@ dialog.gallery {
     padding: 0 12px;
     font-size: 12px;
   }
+  /* Walking and the map get the whole screen, with one row of buttons. */
+  #app:is([data-mode='walk'], [data-mode='map']) #brand {
+    display: none;
+  }
+  #app:is([data-mode='walk'], [data-mode='map']) header {
+    justify-content: flex-end;
+  }
+  #app:is([data-mode='walk'], [data-mode='map']) nav {
+    top: 0;
+    left: 0;
+    transform: none;
+    padding: 3px;
+  }
+  #app:is([data-mode='walk'], [data-mode='map']) nav button {
+    height: 33px;
+    padding: 0 11px;
+  }
+  #app:is([data-mode='walk'], [data-mode='map']) nav button:not([aria-pressed='true']) span {
+    display: none;
+  }
   .round,
   #season,
   .zoom .round {
@@ -1122,9 +1240,6 @@ dialog.gallery {
     padding: 0 9px;
     font-size: 11px;
   }
-  .actions #all {
-    display: none;
-  }
   .routeTop {
     gap: 7px;
     flex-wrap: wrap;
@@ -1180,8 +1295,11 @@ dialog.gallery {
     font-size: 11px;
   }
   #status {
-    top: 126px;
-    font-size: 12px;
+    top: calc(max(14px, env(safe-area-inset-top)) + 92px);
+    font-size: 13px;
+  }
+  #app:is([data-mode='walk'], [data-mode='map']) #status {
+    top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   }
   #joystick {
     bottom: 206px;
@@ -1203,8 +1321,8 @@ dialog.gallery {
     font-size: 18px;
   }
   #controls {
-    gap: 3px;
-    top: 45%;
+    gap: 4px;
+    top: 66px;
   }
   #controls .round,
   #north {
@@ -1248,8 +1366,18 @@ dialog.gallery {
 #app[data-mode='walk'] .zoom,
 .locked header,
 .locked #controls,
+.locked footer,
 .locked #shade {
   display: none;
+}
+#app.locked #status {
+  top: 34px;
+}
+/* Pinching does this on a touchscreen. */
+@media (pointer: coarse) {
+  .zoom {
+    display: none;
+  }
 }
 #app[data-mode='walk'] #shade {
   background: linear-gradient(#061725ad, transparent 17%, transparent 90%, #122b2fb8);
@@ -1292,6 +1420,9 @@ dialog.gallery {
   border-radius: 14px;
   font-size: 12px;
   font-weight: 600;
+}
+#app[data-mode='walk'] #aim[data-snow='']::after {
+  display: none;
 }
 /* With a can in hand the ring shows the width of the line. */
 #app[data-mode='walk'] #aim.ring[data-snow]::before,
@@ -1455,17 +1586,6 @@ dialog.gallery {
     bottom: 196px;
   }
 }
-@media (max-height: 414px) {
-  /* Keep the compass below the friend button and the last row above Jump. */
-  #app[data-mode='walk'] #controls {
-    grid-template-columns: repeat(2, 33px);
-    gap: 5px;
-    top: 48%;
-  }
-  #app[data-mode='walk'] #north {
-    grid-column: 2;
-  }
-}
 @media (max-height: 520px) and (pointer: coarse) {
   #jump,
   #joystick {
@@ -1483,6 +1603,30 @@ dialog.gallery {
 #geo {
   user-select: text;
 }
+#geo:empty {
+  display: none;
+}
+#where {
+  display: block;
+  text-align: left;
+}
+@media (pointer: coarse) {
+  #bottom.walkInfo {
+    padding: 0;
+    gap: 0;
+    background: var(--glass);
+  }
+  .walkInfo #where {
+    min-height: 40px;
+    padding: 0 17px;
+  }
+  .walkInfo:not(.open) > :not(#where) {
+    display: none;
+  }
+  .walkInfo.open {
+    padding-right: 8px;
+  }
+}
 #copySpot {
   width: 35px;
   height: 35px;
@@ -1493,10 +1637,6 @@ dialog.gallery {
   max-width: 96vw;
 }
 @media (max-width: 405px) {
-  .walkInfo {
-    padding: 9px 8px 9px 12px;
-    gap: 5px;
-  }
   .walkInfo b {
     font-size: 12px;
   }
@@ -1523,15 +1663,10 @@ dialog.gallery {
   background: var(--sun);
 }
 
-#language {
-  font-size: 13px;
-  letter-spacing: 0.03em;
-  font-weight: 700;
-}
 #brand small {
   white-space: nowrap;
 }
-@media (min-width: 981px) and (max-width: 1110px) {
+@media (min-width: 981px) and (max-width: 1080px) {
   #season span,
   #season svg:last-child {
     display: none;
@@ -1555,17 +1690,9 @@ dialog.gallery {
     height: 39px;
   }
 }
-@media (max-width: 380px) {
-  #fullscreen {
-    display: none;
-  }
-}
 @media (max-width: 760px) {
   #tools {
     gap: 6px;
-  }
-  #language {
-    font-size: 12px;
   }
   .choices button {
     font-size: clamp(10px, 2.8vw, 12px);
@@ -1581,7 +1708,8 @@ dialog.gallery {
   }
 }
 @media (max-width: 364px) {
-  #brand img {
+  #brand img,
+  #app:is([data-mode='walk'], [data-mode='map']) nav span {
     display: none;
   }
   nav button {
@@ -1592,28 +1720,30 @@ dialog.gallery {
   }
 }
 @media (max-height: 600px) and (max-width: 710px) {
-  nav {
+  #app:not([data-mode='walk'], [data-mode='map']) nav {
     top: 48px;
   }
 }
 
+/* Every prompt appears in the same spot, above the location bar. */
 #shopDoor {
   position: absolute;
   z-index: 4;
   left: 50%;
-  top: 63%;
+  bottom: 112px;
   transform: translateX(-50%);
-  min-height: 46px;
-  padding: 8px 16px 8px 9px;
-  gap: 10px;
+  min-height: 42px;
+  height: auto;
+  padding: 6px 15px 6px 8px;
+  gap: 9px;
   white-space: nowrap;
   background: #102125eb;
-  border: 1px solid #ffffff52;
+  border: 1px solid #ffffff40;
   box-shadow: 0 3px 18px #03141933;
   touch-action: manipulation;
 }
-#shopDoor.pet, #shopDoor.bench {
-  top: min(73%, calc(100% - 160px));
+#app.locked #shopDoor {
+  bottom: 72px;
 }
 /* Leave the switch visible near the bottom of a level view on approach. */
 @media (pointer: fine) and (min-width: 720px) {
@@ -1621,24 +1751,16 @@ dialog.gallery {
     left: calc(50% - 175px);
   }
 }
-#shopDoor.inspect {
-  top: max(62%, 100% - 146px);
-}
-#shopDoor.rocket, #shopDoor.gather {
-  top: min(77%, calc(100% - 114px));
-  border-radius: 24px;
-}
-@media (pointer: coarse) and (max-width: 480px) and (min-height: 521px) {
-  #shopDoor.rocket, #shopDoor.gather { top: calc(100% - 231px) }
-  #shopDoor.inspect {
-    top: calc(100% - 260px);
+@media (pointer: coarse) {
+  #shopDoor {
+    bottom: 96px;
   }
 }
-#shopDoor.seated {
-  top: min(82%, calc(100% - 160px));
-}
-#app.locked #shopDoor.seated {
-  top: calc(100% - 64px);
+/* Clear of the stick and Jump on an upright phone. */
+@media (pointer: coarse) and (max-width: 520px) {
+  #shopDoor {
+    bottom: 238px;
+  }
 }
 #app:has(#shopDoor.seated) #jump {
   display: none;
@@ -1656,10 +1778,12 @@ dialog.gallery {
   place-items: center;
   width: 27px;
   height: 27px;
+  padding: 0;
+  border: 0;
   background: var(--sun);
   color: #142229;
   border-radius: 7px;
-  font: 750 15px Onest, sans-serif;
+  font: 750 15px 'Onest Variable', sans-serif;
 }
 @media (pointer: coarse) {
   #shopDoor kbd { display: none }

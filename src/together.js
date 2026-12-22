@@ -381,8 +381,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         <small>${mode === 'waiting'
           ? tr('Можно гулять, пока ждёте друзей. Приглашение действует до конца прогулки.',
             'Keep exploring while you wait. The invite works until you end the walk.')
-          : tr('Стрелки на карте совпадают с цветом куртки и номером игрока. Нажмите V (М), чтобы помахать всем.',
-            'Map markers match each player’s jacket and number. Press V to wave to everyone.')}</small>`
+          : tr('Стрелки на карте совпадают с цветом куртки и номером игрока.',
+            'Map markers match each player’s jacket and number.')}</small>`
     } else if (mode === 'connecting') {
       content =
         '<p role="status">' +

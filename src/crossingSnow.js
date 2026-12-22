@@ -102,10 +102,13 @@ function snowMaterial(mesh, season, deck) {
         // Cold blue-grey compressed snow and scuffed grit at the ramp.
         float scuff=smoothstep(.43,.87,rut+.23*(chips-.44));
         snow=mix(snow,vec3(.52,.58,.66)*(.94+.24*chips-.47*scuff),prints*.81);
-        // Patches of the concrete sleeper ends show through the
-        // thinner snow on the main line, outside the two railheads.
+        // The windward sleeper tips break through the snow facing
+        // the bridge. Leave an unbroken, scuffed path between them.
         float exposed=smoothstep(.86,1.22,abs(p.x))*(1.-smoothstep(1.29,1.44,abs(p.x)));
         if(town.x<275. && exposed*(.6+.4*dirt)>.57)discard;
+        #ifndef OUTER_TRACK
+          if(town.x>278. && p.x<0. && exposed*(.84+.3*dirt-.29*prints)>.54)discard;
+        #endif
         // Wind-scoured face of the upper siding. Leave the crossing
         // packed white and expose flecks of stone below the mast.
         float cutting=smoothstep(286.4,288.6,town.x)*(1.-smoothstep(290.7,292.2,town.x));

@@ -233,8 +233,14 @@ export function channels(data, H, roads) {
   function floor(x, z, h) {
     if (!cells.has(grid(x, z))) return h
     const raw = H(x, z)
+    // Gravel overlaps the foot of the birch ridge. Follow the higher
+    // face all the way to the edge, even below the usual 9 cm cutoff.
+    if (bySpoilBank(x, z)) {
+      const bank = treeGround(x, z)
+      return h > raw ? Math.max(bank, h) : bank
+    }
     if (h - raw > 0.09) return h
-    if (bySpoilBank(x, z) || mouth(x, z) || (z <= -151 && railShore?.contains(x, z))) return treeGround(x, z)
+    if (mouth(x, z) || (z <= -151 && railShore?.contains(x, z))) return treeGround(x, z)
     return shape(x, z, raw)?.y ?? h
   }
   // Subdivide only cells touching a bank, stream or drainage ditch. The border vertices lie

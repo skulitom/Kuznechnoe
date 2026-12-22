@@ -939,7 +939,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       // Turn through the last metre so the gravel meets the stair
       // squarely, rather than ending on a diagonal under one stringer.
       if (Math.hypot(line.at(-1)[0] - 278.8, line.at(-1)[1] + 105.2) < 0.1) {
-        const mouth = [...line.slice(0, -1), [280.22, -106.09], [279.51, -105.37], [278.68, -105.175]]
+        // The worn trail over both sidings is already in the ballast
+        // material. Stop the separate footway below the first sleeper.
+        const mouth = [[282.4, -110.29], [280.22, -106.09], [279.51, -105.37], [278.68, -105.175]]
         strip(footway, mouth, 2.12, 0.043, 0x98958c, 2.68)
       } else if (line[0][0] === 268.8 && line[0][1] === -103.1) {
         const exit = [[268.98, -103.14], [267.7, -102.87], [264.85, -101.26], ...line.slice(1)]

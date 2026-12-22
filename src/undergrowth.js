@@ -5,6 +5,21 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { switchClearing } from './rockShip.js'
 import { trackMargin, ruinsPoint, trail, forestTracks, pines } from './forestPlan.js'
 
+export function barkFinish(assets) {
+    const material = new T.MeshLambertMaterial({ map: assets.rocky_gravel, vertexColors: true })
+    material.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+     vec3 grain=texture2D(map,vMapUv).rgb;
+     float cracks=texture2D(map,vMapUv*vec2(3.51,1.48)).g;
+     diffuseColor.rgb*=vec3(1.18,1.39,1.58)*clamp(-.29+2.91*grain.g+2.39*cracks,.16,1.94);
+  `,
+      )
+    }
+  return material
+}
+
 // Low branches at eye level matter here, particularly at the sides of
 // the trail. Build the nearest trunks, knots, stubs and exposed roots in 3D.
 export function woodland(scene, H, assets, plants, rand, ground = H) {
@@ -102,18 +117,7 @@ export function woodland(scene, H, assets, plants, rand, ground = H) {
     }
   }
   function finish() {
-    const material = new T.MeshLambertMaterial({ map: assets.rocky_gravel, vertexColors: true })
-    material.onBeforeCompile = (s) => {
-      s.fragmentShader = s.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-     vec3 grain=texture2D(map,vMapUv).rgb;
-     float cracks=texture2D(map,vMapUv*vec2(3.51,1.48)).g;
-     diffuseColor.rgb*=vec3(1.18,1.39,1.58)*clamp(-.29+2.91*grain.g+2.39*cracks,.16,1.94);
-  `,
-      )
-    }
-    const mesh = new T.Mesh(mergeGeometries(bark), material)
+    const mesh = new T.Mesh(mergeGeometries(bark), barkFinish(assets))
     mesh.receiveShadow = mesh.castShadow = true
     scene.add(mesh)
   }
@@ -284,8 +288,9 @@ export function undergrowth(scene, H, season, assets, plants, roads, rand, ridge
     }
   }
   ferns(scene, sprouts, season, rand, ground)
-  hillGarden(H, ground, plants, roads, tree)
+  const needles = hillGarden(H, ground, plants, roads, tree)
   finish()
+  return needles
 }
 
 export function ferns(scene, sprouts, season, rand, ground) {

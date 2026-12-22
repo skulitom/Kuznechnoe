@@ -30,16 +30,18 @@ export function shareConditions(params, { season, weather, timeOfDay, event = 'n
 const prefix = 'kuznechnoe.'
 const fields = { season: 'season', weather: 'sky', timeOfDay: 'time', event: 'event' }
 
+export function readPreference(key, browser = window) {
+  try {
+    const value = browser.localStorage.getItem(prefix + key)
+    if (value !== null) return value
+  } catch { /* Storage may be blocked. */ }
+  try {
+    return browser.sessionStorage.getItem(prefix + key)
+  } catch { return null }
+}
+
 export function loadPreferences(browser = window) {
-  const read = key => {
-    try {
-      const value = browser.localStorage.getItem(prefix + key)
-      if (value !== null) return value
-    } catch { /* Storage may be blocked. */ }
-    try {
-      return browser.sessionStorage.getItem(prefix + key)
-    } catch { return null }
-  }
+  const read = key => readPreference(key, browser)
   const saved = Object.fromEntries(Object.keys(fields).map(key => [key, read(key)]))
   return {
     ...readConditions(new URLSearchParams(browser.location.search), saved),

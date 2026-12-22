@@ -36,7 +36,8 @@ const deck = { wall: 'back', ...veranda }
 export const steps = [
   { wall: 'back', left: -0.35, right: 0.05, near: 0.5, far: 2.36, top: 0.14 },
   { wall: 'back', left: -7.3, right: -wide, near: 1.05, far: 2.36, top: 0.14 },
-  { wall: 'right', left: 4.4, right: 5.6, near: 0, far: 0.62, top: 0.16 },
+  { wall: 'right', left: 4.4, right: 5.6, near: 0, far: 0.6, top: 0.1 },
+  { wall: 'right', left: 4.2, right: 5.8, near: 0.6, far: 1.12, top: -0.13 },
 ]
 export const rails = [{ wall: 'back', from: [-wide + 0.06, 2.32], to: [-0.41, 2.32] }]
 export const stools = [[-3.45, 1.86], [-2.7, 1.86], [-1.95, 1.86]]
@@ -88,7 +89,7 @@ export const tents = {
 export const labyrinth = { x: 247, z: 815.2, r: 3.7 }
 export const board = { x: 250.6, z: 782.4, angle: -0.46, wide: 1.9 }
 export const roadSign = { x: 259.6, z: 794, angle: -Math.PI / 2, wide: 1.1 }
-export const logs = { x: 241.6, z: 804.6, long: 3.4, deep: 0.8, angle: 1.35 }
+export const logs = { x: 244.8, z: 805.2, long: 3.4, deep: 0.8, angle: 1.35 }
 export const barn = 703808643
 
 // The sandy yard between the road, the yard door and the veranda.
@@ -155,12 +156,8 @@ export function gradeMilka(raw) {
     const level = ground - 0.03 + 0.34 * Math.max(0, away - 3)
     raw[place(x, z)] = Math.round(100 * Math.min(survey(x, z), level))
   }
-  for (const { x: X, z: Z, level } of [hut, dome]) {
-    for (let z = start(Z - 12); z <= Z + 12; z += grid) for (let x = start(X - 12); x <= X + 12; x += grid) {
-      const t = Math.max(0, Math.min(1, 1 - (Math.hypot(x - X, z - Z) - 5) / 5)), k = place(x, z)
-      raw[k] = Math.round(raw[k] + (100 * (level - 0.25) - raw[k]) * t * t * (3 - 2 * t))
-    }
-  }
+  for (const { x: X, z: Z, level } of [hut, dome]) for (let z = start(Z - 5); z <= Z + 5; z += grid) for (let x = start(X - 5); x <= X + 5; x += grid)
+    raw[place(x, z)] = Math.round(100 * (level - 0.12))
 }
 
 const spot = (x, d) => milka.point(x, d)

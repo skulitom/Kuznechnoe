@@ -60,9 +60,10 @@ export const bankTrees = [
   [1061.97, -47, 10.4, .15],
   [1059.8, -40.3, 9.22, .113],
   [1055.64, -56.77, 8.12, .127],
-  [1081.96, -54.79, 12.42, .165, false, true],
-  [1085.9, -52.73, 13.16, .12, false, true],
-  [1093.25, -53.48, 11.72, .13, false, true],
+  [1079.3, -55.7, 14.2, .17, false, true],
+  [1081.96, -54.79, 14.42, .165, false, true],
+  [1085.9, -52.73, 15.16, .12, false, true],
+  [1093.25, -53.48, 13.72, .13, false, true],
   [1095.54, -55.45, 10.31, .11],
   [1090.36, -55.54, 13.58, .104],
 ]
@@ -115,7 +116,7 @@ export function forkGarden({ plants, petals, H, roadLookup }) {
   for (const [cx, cz, rx, rz, size] of [
     [1059.1, -65.8, 1.2, 2.7, .53], [1056.2, -62.3, 2.4, 2.9, .88],
     [1052.6, -64.6, 2.7, 1.6, .97], [1047.7, -61.1, 2.1, 1.7, .82],
-    [1053.4, -75.3, 1.7, 2.1, .54], [1076.8, -56.1, 1.8, 1.3, .51],
+    [1053.4, -75.3, 1.7, 2.1, .54], [1080.7, -56, 1.5, 1.2, .6],
     [1085.2, -55.8, 3.3, 1.5, 1.29], [1093.3, -57.6, 2.6, 3.3, 1.44],
     [1071.6, -49.5, 1.6, 2.8, .87], [1065.7, -43.6, 1.2, 3.2, 1.15],
   ]) {
@@ -156,24 +157,14 @@ export const forkMargin = `
       vec3 grit=mix(vec3(.179,.144,.105),vec3(.411,.366,.313),smoothstep(-.11,.12,wash+chip+.34*fine));
       grit*=clamp(1.+1.73*fine+1.09*chip,.54,1.42);
       grit=mix(grit,vec3(.39,.326,.269)*(1.+.88*fine+1.63*chip),west*.79);
-      #ifdef TRAIL
-      #if TRAIL==3
-        // The footpaths have pale, compacted centres and green, broken edges.
-        float rim=abs(vMapUv.x-.5)+.31*fine+.4*chip;
-        vec3 pack=vec3(.462,.423,.387)*clamp(1.+1.52*fine+2.*chip+.81*wash,.51,1.47);
-        vec3 dust=mix(pack,vec3(.216,.192,.108),smoothstep(.24,.47,rim));
-        diffuseColor.rgb=mix(diffuseColor.rgb,dust,.91*fade);
-      #endif
-      #endif
       diffuseColor.rgb=mix(diffuseColor.rgb,grit,weight*fade*.81);
     }
   }
 `
 
-// Reuse the terrain's stone and grass maps. The face breaks through the
-// turf in sloping bands with lichen and patches of thin soil between them.
+// Reuse the terrain's grass and litter maps on the bank and the lawn below it.
 export const bankSurface = `
-  if (rockP.x > 1030. && rockP.x < 1117. && rockP.z > -78. && rockP.z < -31.) {
+  if (rockP.x > 1030. && rockP.x < 1117. && rockP.z > -78. && rockP.z < -28.) {
     vec2 q=rockP.xz-vec2(1079.,-49.);
     float clump=texture2D(grass,q*.29).g;
     float moss=texture2D(crust,q*.154).g;
@@ -196,20 +187,12 @@ export const bankSurface = `
     float dirt=1.-smoothstep(.28,1.12,toe+1.73*(clump-.32)+.64*(grit-.27));
     vec3 soil=vec3(.26,.19,.133)*clamp(.11+2.64*moss+.85*grit,.44,1.4);
     diffuseColor.rgb=mix(diffuseColor.rgb,soil,dirt*(1.-season.z)*smoothstep(-29.,-28.,q.y));
-    vec2 cut=vec2(q.x+.45*q.y,q.y-.45*q.x);
-    float lip=length((cut-vec2(.1,2.5))*vec2(.15,.074));
-    lip=min(lip,length((cut-vec2(6.,-1.2))*vec2(.125,.26)));
-    if(lip<1.43){
-      float chips=texture2D(fracture,cut*.21).g;
-      float fissure=abs(sin(cut.x*1.42+.49*cut.y+.63*chips));
-      float edge=lip+.58*(moss-.29)+.41*(grit-.28)+.21*(chips-.4);
-      float rock=1.-smoothstep(.44,1.02,edge+.14*fissure);
-      vec3 stone=mix(vec3(.073,.062,.058),vec3(.315,.27,.25),smoothstep(.14,.59,chips));
-      stone*=clamp(.17+1.98*grit+.96*moss,.37,1.49)*(.61+.39*smoothstep(.015,.18,fissure));
-      float lichen=smoothstep(.39,.56,moss+.052*fissure+.15*lip);
-      stone=mix(stone,lawn*.55,lichen*.77);
-      diffuseColor.rgb=mix(diffuseColor.rgb,stone,rock*(1.-season.z*smoothstep(.17,.37,grit)));
-    }
+    // Thin turf with moss, cones and last year's leaves around the rock in outcrop.js.
+    float thin=1.-smoothstep(.55,1.,length((q-vec2(4.,3.))*vec2(.052,.071)));
+    float leaf=smoothstep(.2,.42,grit+.5*(moss-.3));
+    vec3 cover=mix(vec3(.092,.117,.03),vec3(.176,.15,.055),smoothstep(.2,.48,moss+.3*(clump-.3)));
+    cover=mix(cover,vec3(.17,.108,.062),leaf*.5)*clamp(.24+1.25*clump+1.5*grit,.42,1.6);
+    diffuseColor.rgb=mix(diffuseColor.rgb,cover,thin*.85*(1.-season.z));
   }
 `
 
@@ -220,8 +203,8 @@ export const forkWear = `
   if(dot(fork,fork)<1681.){
     float fade=1.-smoothstep(19.,41.,length(fork));
     float gritFork=texture2D(aggregate,p*1.35).g-.266;
-    float silt=clamp(.29+.51*grain+.37*sand+.19*gritFork+.37*dustBase,.13,.42);
-    vec3 tarmac=vec3(1.03,.982,.94)*silt;
+    float silt=clamp(.325+.47*grain+.35*sand+.16*gritFork+.39*dustBase,.14,.49);
+    vec3 tarmac=vec3(1.015,.978,.962)*silt;
     // A broken repair crosses both wheel tracks partway up Gagarina.
     // Align it with the local road normal and roughen its two edges.
     vec2 lane=mat2(.935,-.354,.354,.935)*(fork-vec2(-2.93,14.38));
@@ -254,7 +237,7 @@ export const forkWear = `
     float crack=(1.-smoothstep(.005,.03+fwidth(split),split))*smoothstep(-.09,.07,dustBase+.38*grain);
     float repairEdge=length((fork-vec2(11.4,4.8))*vec2(1.9,3.3))+.8*dustBase+grain;
     float wornPatch=1.-smoothstep(.68,1.,repairEdge);
-    tarmac*=max(.14,1.-.59*repairBand-.77*crack-.57*wornPatch-.81*pothole);
+    tarmac*=max(.26,1.-.43*repairBand-.61*crack-.52*wornPatch-.68*pothole);
     tarmac+=vec3(.14,.131,.123)*lip*(.4+chips);
     tarmac+=.054*(1.-smoothstep(.76,1.07,repairEdge+gritFork))*(1.-wornPatch);
     diffuseColor.rgb=mix(diffuseColor.rgb,tarmac,.9*fade);

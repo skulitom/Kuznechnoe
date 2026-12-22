@@ -32,13 +32,12 @@ const ru = {
   Autumn: 'Осень',
   Winter: 'Зима',
   Overcast: 'Пасмурно',
-  'Toggle fullscreen': 'На весь экран',
-  'How to explore': 'Как управлять',
+  Menu: 'Меню',
+  Fullscreen: 'Полный экран',
   'Face north': 'На север',
   'Zoom in': 'Приблизить',
   'Zoom out': 'Отдалить',
   'Reset view': 'К общему виду',
-  'Toggle place markers': 'Показать или скрыть метки',
   'Fullscreen is unavailable in this browser.': 'Этот браузер не поддерживает полноэкранный режим.',
   'Choose a spot inside the outlined area': 'Выберите точку внутри контура',
   'Choose a spot closer to shore': 'Выберите точку ближе к берегу',
@@ -48,15 +47,12 @@ const ru = {
   'Click the scene to retry mouse capture, or drag to look around.':
     'Щёлкните ещё раз для захвата мыши или зажмите кнопку и перемещайте мышь.',
   'WASD swim · Shift swim faster': 'WASD — плыть · Shift — плыть быстрее',
-  'Use the stick to swim and hold Faster to speed up':
-    'Плывите с помощью джойстика. Для ускорения удерживайте «Быстрее».',
-  'Use the stick to move and swipe to look around':
-    'Идите с помощью джойстика и осматривайтесь движением пальца',
-  'WASD walk · Shift run · C crouch · Space jump · Esc cursor · Q phone':
-    'WASD — идти · Shift — бег · C — присесть · Пробел — прыжок · Esc — курсор · Q — телефон',
-  'Click to look around · WASD walk · C crouch · Space jump · Q phone':
-    'Щёлкните для обзора · WASD — идти · C — присесть · Пробел — прыжок · Q — телефон',
-  'Fullscreen · Ctrl or C to crouch with WASD · Esc for cursor':
+  'Stick to swim · hold Faster to speed up': 'Джойстик — плыть · «Быстрее» — ускориться',
+  'Stick to walk · swipe to look': 'Джойстик — идти · палец — смотреть',
+  'WASD walk · Shift run · Space jump · Esc menu':
+    'WASD — идти · Shift — бежать · Пробел — прыжок · Esc — меню',
+  'Click the view to look around': 'Щёлкните, чтобы осмотреться',
+  'Fullscreen · Ctrl or C to crouch · Esc for cursor':
     'На весь экран · Ctrl или C — присесть · Esc — курсор',
   'Hold C to crouch with WASD. Ctrl+W can close this tab.':
     'С WASD удерживайте C, чтобы присесть. Ctrl+W может закрыть вкладку.',
@@ -87,7 +83,6 @@ const ru = {
   'Forest road': 'Лесная дорога',
   'Lake road': 'Спуск к озеру',
   Beach: 'Пляж',
-  'Click the scene to look around · M for map': 'Щёлкните для обзора · M — карта',
   'WebGL 2 is unavailable. Showing the interactive map.': 'WebGL 2 недоступен. Открыта интерактивная карта.',
   'Street View': 'Панорамы',
   'Satellite map': 'Со спутника',

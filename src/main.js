@@ -12,14 +12,17 @@ import {
   Flashlight,
   PawPrint,
   Smartphone,
-  Rocket,
+  Backpack,
   TrainFront,
   CircleDot,
   Armchair,
   BedSingle,
   PersonStanding,
   Camera,
-  Info,
+  Keyboard,
+  Languages,
+  Menu as MenuIcon,
+  Copyright,
   Maximize,
   Minimize,
   Sun,
@@ -56,12 +59,8 @@ import {
   Link,
   ExternalLink,
   RotateCcw,
-  Move,
-  Hand,
   Orbit,
   Scan,
-  SprayCan,
-  PartyPopper,
   Cherry,
   Grape,
   Flower,
@@ -82,7 +81,7 @@ import { cropAt, findOrder, isFind, mouthful } from './foragePlan.js'
 import { blowTime, dandelionPlay } from './dandelion.js'
 import { staffClothes } from './staffPlan.js'
 import { crackerKinds, isCracker } from './crackerPlan.js'
-import { seasons, skies, periods, events, raining, loadPreferences, savePreference, shareConditions } from './conditions.js'
+import { seasons, skies, periods, events, raining, loadPreferences, readPreference, savePreference, shareConditions } from './conditions.js'
 import { eastMap, eastGrade } from './eastRidge.js'
 import { gradeSquare, treeVisit } from './plazas.js'
 import { gradeStadium, onStadium } from './stadiumPlan.js'
@@ -107,6 +106,9 @@ import { english, toggleLanguage, t, tr, nameOf, labelOf, streetName } from './l
 import { places, credit } from './places.js'
 import { pondPanorama } from './forestPondPlan.js'
 import { sources, sphereViewer } from './photos.js'
+import { controlSheet } from './controls.js'
+import { learn, learned } from './hints.js'
+import { makeBelt } from './belt.js'
 
 const $ = (q) => document.querySelector(q)
 const el = (id) => document.getElementById(id)
@@ -147,6 +149,7 @@ const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
 const pose = ([x, z, yaw, pitch, r, lift]) => ({ x, z, yaw, pitch, r, lift })
 const s = { ...pose(home()), ...loadPreferences(), mode: 'aerial', flashlight: false, ...openAllDay, ...standingOpen }
+s.folded = readPreference('folded') === 'true'
 const look = mouseLook(s)
 const finePointer = () => matchMedia('(pointer:fine)').matches
 let player,
@@ -170,7 +173,7 @@ let player,
   viewer,
   selected = null,
   flight,
-  folded = false,
+  folded = s.folded,
   dirty = true,
   photo = 0,
   compareModel = false,
@@ -205,8 +208,6 @@ function syncWalkKeyboard() {
   const active = walking && document.fullscreenElement && document.pointerLockElement === canvas
   if (!active) {
     if (wasdRequest) navigator.keyboard.unlock()
-    if (wasdLocked && s.mode === 'walk' && document.pointerLockElement === canvas && !modal.open)
-      tell('Hold C to crouch with WASD. Ctrl+W can close this tab.')
     wasdRequest = null
     wasdLocked = false
     return
@@ -218,21 +219,29 @@ function syncWalkKeyboard() {
     () => {
       if (wasdRequest !== request) return
       wasdLocked = true
-      tell('Fullscreen · Ctrl or C to crouch with WASD · Esc for cursor')
+      hint('fullscreen', 'Fullscreen · Ctrl or C to crouch · Esc for cursor')
     },
     () => {
-      if (wasdRequest === request) tell('Hold C to crouch with WASD. Ctrl+W can close this tab.')
+      if (wasdRequest === request) hint('ctrl', 'Hold C to crouch with WASD. Ctrl+W can close this tab.')
     },
   )
 }
 
+const belt = makeBelt({ root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, openBag: () => phone.open('inventory') })
 function tell(text, ms = 3300) {
   clearTimeout(toastTimer)
   el('status').textContent = t(text)
   el('status').hidden = false
   toastTimer = setTimeout(() => (el('status').hidden = true), ms)
 }
+// A tip worth showing only until the player knows it.
+function hint(id, text, ms, times = 1) {
+  if (learned(id, times)) return
+  learn(id)
+  tell(text, ms)
+}
 function dialog(html, kind = '') {
+  belt.hide()
   modal.className = 'glass ' + kind
   if (kind === 'phone') modal.setAttribute('aria-label', tr('Телефон', 'Phone'))
   else modal.removeAttribute('aria-label')
@@ -254,49 +263,8 @@ modal.onclick = (e) => {
   }
 }
 function help() {
-  dialog(
-    tr(
-      `<h2>Прогулка по Кузнечному</h2>
-    <p>Найдите золотой купол храма над озером. Нажмите на метку или фотографию, чтобы перенестись к выбранному месту.</p>
-    <div class="help">
-    <p>${icon(Orbit)}<span><b>Обзор</b> Вращайте и наклоняйте камеру левой кнопкой мыши. Масштаб меняется колёсиком или двумя пальцами.</span></p>
-    <p>${icon(Move)}<span><b>Перемещение</b> Перетаскивайте вид правой кнопкой мыши или двумя пальцами. Можно использовать стрелки. Двойной щелчок приближает выбранное место.</span></p>
-    <p>${icon(Footprints)}<span><b>Прогулка</b> Идите с помощью WASD (ЦФЫВ) или стрелок. Для бега удерживайте Shift, для прыжка нажмите пробел. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Для ускорения удерживайте Shift или кнопку «Быстрее» на телефоне. Зимой по льду можно ходить. Чтобы присесть на ходу или на бегу, удерживайте C (С). Ctrl используйте со стрелками. Чтобы включить или выключить фонарик, нажмите F (А) или коснитесь его значка. В полноэкранном режиме (G) с захватом мыши браузер может разрешить Ctrl с WASD. Иначе Ctrl+W закрывает вкладку, а Ctrl+Shift+W — окно. Чтобы перелезть через забор или забраться на уступ, прыгните и продолжайте идти вперёд. У низкой крыши повернитесь к краю и прыгните. Если дотянетесь, то подтянетесь автоматически. Кнопка с динамиком или клавиша N (Т) включает и выключает звуки игры, в том числе шаги, двери, дальние голоса птиц и шум касс в «Пятёрочке». Щёлкните по сцене, чтобы осматриваться мышью. Esc вернёт курсор. У дверей «Пятёрочки» и «Солнышка» нажмите E (У) или коснитесь кнопки на экране. Так же можно поднять откидную часть прилавка в «Солнышке». Чтобы сесть на скамейку или в кресло электрички, посмотрите на свободное место и нажмите E (У) или коснитесь кнопки «Сесть». Чтобы встать, нажмите E ещё раз, пробел или начните идти. В квартире на втором этаже дома 4 на улице Новостроек так же можно сесть на диван, прилечь на кровать и открыть окно. На телефоне двигайтесь джойстиком и поворачивайте камеру пальцем.</span></p>
-    <p>${icon(Hand)}<span><b>Вместе</b> Нажмите V (М), чтобы помахать рукой. В одной прогулке может быть до четырёх человек. Цвет стрелки совпадает с курткой игрока. У каждого своя карта и камера, а время года, погода, время суток и события общие.</span></p>
-    <p>${icon(Rocket)}<span><b>Бенгальские огни и ракеты</b> На втором этаже «Солнышка» посмотрите на ракеты слева или огни справа и нажмите E (У). Выбранный предмет окажется в руке. В наборе по 6 штук бесплатно. Y (Н) — взять бенгальский огонь или убрать. ЛКМ зажигает его. Удерживайте ЛКМ и водите по снегу, чтобы рисовать. Поднесите горящий огонь к незажжённому огню друга, и он тоже загорится. X (Ч) — взять или убрать ракету. На улице нажмите ЛКМ или R (К), чтобы поставить ракету. Отвернитесь и поставьте рядом ещё, до 12 штук. Чтобы поджечь фитиль, посмотрите на ракету вблизи и нажмите ещё раз. X (Ч) забирает ракету, на которую вы смотрите. Z (Я) — положить ракету для друзей. Подобрать может любой клавишей E. Предметы также доступны в инвентаре телефона.</span></p>
-    <p>${icon(PartyPopper)}<span><b>Петарды</b> Там же, слева от ракет, лежат петарды. Маленькие «Дятлы» зажигают о коробок, у больших «Филинов» есть фитиль. Возьмите пачку клавишей E (У) и выйдите на улицу. Нажмите ЛКМ или коснитесь экрана, чтобы зажечь, и ещё раз, чтобы бросить. Долго в руке не держите. В озере они хлопают под водой. Клавиши 8 и 9 берут и убирают петарды.</span></p>
-    <p>${icon(Cherry)}<span><b>Ягоды, репьи и одуванчики</b> Летом поспевают ягоды: земляника на солнечных опушках, черника под соснами, малина у лесных дорожек. Посмотрите на куст и нажмите E (У), чтобы сорвать, затем щёлкните левой кнопкой или коснитесь экрана, чтобы съесть. У дорог и сараев растёт лопух. С лета до зимы с него можно оторвать репьи и бросить их так же. Они цепляются к одежде друзей и к вашей, если пройти сквозь лопух. Нажмите E (У), чтобы снять их. На лужайках растут одуванчики: весной почти все жёлтые, летом белые. Сорвите белый и щёлкните левой кнопкой или коснитесь экрана, чтобы подуть туда, куда смотрите, или на друга. Клавиша 0 достаёт находки по очереди.</span></p>
-    <p>${icon(SprayCan)}<span><b>Краска</b> В посёлке спрятаны три баллончика, под цвет того, что рядом. Подойдите вплотную и нажмите E (У). Удерживайте ЛКМ или палец на экране и ведите взглядом по стене или земле. Колесо мыши, R (К) или круглая кнопка на экране меняют толщину линии. Краска и найденные баллончики остаются до перезагрузки страницы.</span></p>
-    <p>${icon(Smartphone)}<span><b>Телефон</b> Нажмите Q (Й), чтобы посмотреть достижения, кошек, секреты и инвентарь. Чтобы добавить кошку в альбом, погладьте её клавишей E (У) или нажмите на лапку. В разделе «Кошки → Гости» указано, когда и в какую погоду искать каждую кошку. Для поворота камеры используйте J и L. В режиме прогулки клавиши 1–9 и 0 берут и убирают предметы. Номера можно менять в инвентаре. ЛКМ — посмотреть в бинокль или опустить его, B — быстрый просмотр.</span></p>
-    <p>${icon(CloudSnow)}<span><b>Погода и освещение</b> В меню справа вверху выберите время года, погоду и время суток. В грозу после вспышки молнии слышен гром. В помещении и дождь, и гром звучат тише. Чтобы земля покрылась снегом, выберите зиму. Для снегопада включите «Снег». Следы на снегу постепенно исчезают. Посмотрите на снег у ног и нажмите левую кнопку мыши или коснитесь экрана, чтобы слепить снежок. Прицельтесь и нажмите ещё раз, чтобы бросить. При попадании в другого игрока снежок разлетается, а у игрока слегка вздрагивает камера. При уменьшении движения в настройках системы камера остаётся неподвижной.</span></p>
-    <p>${icon(TreePine)}<span><b>События</b> В меню погоды выберите «Новый год», затем «К ёлке у Дома культуры». Вечером и ночью над площадью видны салюты.</span></p>
-    <p>${icon(MapIcon)}<span><b>Старт с карты</b> Нажмите «Выбрать старт», укажите точку на карте и выберите «Идти отсюда». Клавиша M вернёт вас на карту.</span></p>
-    <p>${icon(Route)}<span><b>К Окунёвке</b> Следуйте вдоль золотой линии. Выберите остановку или точку на графике высот. Пробел ставит маршрут на паузу. Нажмите «Прогулка», чтобы продолжить пешком.</span></p></div>
-    <p>Во время прогулки приближайте вид колёсиком. Нажмите Esc и выберите «Панорамы», чтобы посмотреть ближайшие снимки Google по направлению взгляда. У гаражей за улицей Новостроек, в огородах у лесного пруда и в некоторых дворах доступен вид со спутника. В 31 точке кнопка «Фото · 2020» откроет снимок здания.</p>
-    <p>Клавиша / открывает поиск мест и улиц на карте. Приблизьте карту, чтобы увидеть номера домов. Нажмите M ещё раз, чтобы вернуться к прогулке. G — полный экран, H — скрыть управление, Home — вернуться к общему виду.</p>
-    <button class="pill accent" id="about">Источники и авторы</button>`,
-      `<h2>Exploring Kuznechnoe</h2>
-    <p>Look for the gold dome of St George’s Church above the lake. Select a marker or a photograph to fly to that place.</p>
-    <div class="help">
-    <p>${icon(Orbit)}<span><b>Orbit</b> Drag to turn and tilt. Scroll or pinch to zoom.</span></p>
-    <p>${icon(Move)}<span><b>Move</b> Right-drag, use two fingers or press the arrow keys. Double-click the ground to move closer.</span></p>
-    <p>${icon(Footprints)}<span><b>Walk</b> Move with WASD or arrows, hold Shift to run and press Space to jump. Walk into a lake to start swimming automatically. Hold Shift or the Faster button on touchscreens to swim faster. In winter you can walk on the ice. Hold C to crouch while walking or running. Ctrl also works with the arrow keys. Press F or tap the flashlight to switch it on or off. For Ctrl with WASD, press G and use mouse look in a browser that allows keyboard lock. Otherwise Ctrl+W can close the tab and Ctrl+Shift+W can close the window. To get over a fence or onto a ledge, jump and keep moving toward it. Face a low roof and jump near the edge to pull yourself up automatically if it’s within reach. Press N or use the speaker button to toggle game sounds, including footsteps, doors, distant calls and the tills at Pyaterochka. Click the scene to look with your mouse. Esc releases it. Face the doors at Pyaterochka or Solnishko and press E or tap the prompt. Use the same control for the counter hatch in Solnishko. Face a bench or a blue seat on the commuter train, then press E or tap Sit down. To get up, press E again, press Space or start walking. In the second-floor flat at 4 Novostroyek you can also sit on the couches, lie on the beds and open the windows. On touchscreens use the stick and swipe to look.</span></p>
-    <p>${icon(Hand)}<span><b>Together</b> Press V to wave. Up to four people can walk together. Each arrow matches a player’s jacket. Maps and cameras are independent. Anyone can change the season, weather, time of day and event for everyone.</span></p>
-    <p>${icon(Rocket)}<span><b>Sparklers and rockets</b> At the upstairs till in Solnishko, aim at the rockets on the left or sparklers on the right and press E. You hold what you pick and get six of each for free. Y holds or puts away a sparkler. Left-click to light it, then hold and aim at nearby snow to draw. Hold it to a friend’s unlit sparkler to light theirs. X holds or puts away a rocket. Outside, left-click or press R to plant it. Turn aside to plant more, up to 12. To light a fuse, look at a rocket up close and press again. X takes back the one you’re looking at. Z drops a rocket for anyone to pick up with E. You can also use your phone’s Inventory.</span></p>
-    <p>${icon(PartyPopper)}<span><b>Firecrackers</b> The same till has firecrackers to the left of the rockets. Little Woodpeckers strike on their own box, and big Eagle Owls have a fuse. Press E to take a pack and go outside. Left-click or tap once to light one and again to throw it. Don’t hold on to it for long. In a lake they go off under water. Keys 8 and 9 hold them or put them away.</span></p>
-    <p>${icon(Cherry)}<span><b>Berries, burs and dandelions</b> Berries ripen in summer: wild strawberries at sunny wood edges, blueberries under the pines and raspberries along forest paths. Look at a plant and press E to pick, then left-click or tap to eat. Burdock grows by lanes and sheds. From summer to winter press E to pull off its burs, then throw them the same way. They stick to friends’ clothes, and to yours if you walk through the plants. Press E to pull them off again. Dandelions grow on lawns, mostly yellow in spring and white in summer. Pick a white one, then left-click or tap to blow its seeds where you look, or at a friend. Key 0 takes out what you gathered, one kind after another.</span></p>
-    <p>${icon(SprayCan)}<span><b>Spray paint</b> Three cans are hidden around town, each the colour of whatever is beside it. Get close and press E to pick one up. Hold the left mouse button or a finger on the screen and look along a wall or the ground to paint. Turn the mouse wheel, press R or tap the round button for a thin, medium or wide line. The paint and the cans you found last until you reload the page.</span></p>
-    <p>${icon(Smartphone)}<span><b>Phone</b> Press Q for achievements, cats, secrets and inventory. Press E or tap the paw to pet a cat and add it to your album. Check Cats → Visitors for the time, season or weather each visitor needs. J and L turn the camera. In Walk mode, press 1–9 or 0 to hold or put away an item. Change its number in Inventory. With binoculars in hand, click to look through them or lower them. B toggles zoom directly.</span></p>
-    <p>${icon(CloudSnow)}<span><b>Weather and light</b> Open the season menu at the top right to choose weather and time of day. In a thunderstorm, listen for the rumble after each flash. Rain and thunder sound softer indoors. Winter covers the ground in snow. Choose Snow for falling flakes in any season. In winter your boot prints fade away. Look at the snow near your feet and left-click or tap to make a snowball. Aim and click or tap again to throw. Snowballs burst on other players. Only the player hit feels a brief camera shake, which reduced motion disables.</span></p>
-    <p>${icon(TreePine)}<span><b>Events</b> In the weather menu choose New Year, then Visit the town Christmas tree. Watch the fireworks from the square in the evening or at night.</span></p>
-    <p>${icon(MapIcon)}<span><b>Start on the map</b> Choose Pick walk start, tap a spot and select Walk here. Press M to return to the map.</span></p>
-    <p>${icon(Route)}<span><b>Okunovka route</b> Follow the gold line, scrub the elevation profile or jump to a stop. Space pauses playback. Select Walk to take over at that point.</span></p></div>
-    <p>In Walk mode, scroll to zoom. Press Esc and select Street View to compare your location and direction with nearby Google imagery, where available. In the garage lanes off Novostroyek, in the gardens west of Gagarina and by the forest pond, near the rink, on Tsentralnaya and in the upper courtyards of Priozerskoye, Satellite map opens the overhead view. At 31 matched viewpoints around town, Photo · 2020 opens a photograph of the same building.</p>
-    <p>On the map, press / to find a place or street and zoom in for house numbers. Press M again to resume your walk. Press G for fullscreen, H to hide controls or Home to reset.</p>
-    <button class="pill accent" id="about">Sources and credits</button>`,
-    ),
-  )
-  el('about').onclick = () => dialog(sources())
+  closeMenus()
+  dialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode }), 'controls')
 }
 const satellite = (coords) =>
   'https://www.google.com/maps/@?api=1&map_action=map&center=' + coords + '&zoom=19&basemap=satellite'
@@ -434,7 +402,6 @@ function pageLanguage() {
   map.setAttribute('aria-label', tr('Карта Кузнечного', 'Map of Kuznechnoe'))
   syncDoor()
   syncJump()
-  el('credits').textContent = tr('Источники', 'Credits')
   $('footer a').textContent = tr('© Участники OpenStreetMap', '© OpenStreetMap contributors')
   if (el('loading')) {
     $('#loading b').textContent = t('Kuznechnoe')
@@ -456,7 +423,7 @@ function changeLanguage() {
   else if (selected) detail(selected)
   else dock()
   sync()
-  el('language').focus({ preventScroll: true })
+  el('settings').focus({ preventScroll: true })
 }
 
 function flashlightButton() {
@@ -470,29 +437,38 @@ function flashlightButton() {
 function toggleFlashlight() {
   s.flashlight = !s.flashlight
   flashlightButton()
-  if (document.pointerLockElement === canvas)
-    tell(s.flashlight ? tr('Фонарик включён', 'Flashlight on') : tr('Фонарик выключен', 'Flashlight off'), 950)
+  // The beam is hard to see by day.
+  if (s.flashlight && document.pointerLockElement === canvas && (s.timeOfDay === 'morning' || s.timeOfDay === 'daytime'))
+    tell(tr('Фонарик включён', 'Flashlight on'), 950)
   dirty = true
 }
 
 function soundButton() {
   const button = el('sound')
   const muted = !ambience.enabled
-  button.innerHTML = icon(muted ? VolumeX : Volume2)
-  button.title = muted
-    ? tr('Включить звуки игры (N)', 'Enable game sounds (N)')
-    : tr('Выключить звуки игры (N)', 'Mute game sounds (N)')
-  button.setAttribute('aria-label', tr('Звуки игры', 'Game sounds'))
-  button.setAttribute('aria-pressed', String(!muted))
-  button.setAttribute('aria-keyshortcuts', 'N')
+  button.querySelector('svg').outerHTML = icon(muted ? VolumeX : Volume2)
+  button.setAttribute('aria-checked', String(!muted))
 }
 
 let drawPins, guide, mapOrigin, showConditions
 let mapFolded = true
+// The season menu and the general one. Only one is open at a time.
+const menus = { season: 'menu', settings: 'settingsMenu' }
+function openMenu(id) {
+  for (const [button, panel] of Object.entries(menus)) {
+    el(panel).hidden = button !== id
+    el(button).setAttribute('aria-expanded', String(button === id))
+  }
+  if (id === 'season') world?.prepareSeasons()
+}
+const menuOpen = () => Object.keys(menus).find((id) => el(menus[id]) && !el(menus[id]).hidden)
+const closeMenus = () => {
+  if (menuOpen()) openMenu()
+}
 function header() {
   guide.mount()
   $('nav').innerHTML = modes
-    .map(([id, img, text]) => `<button data-mode="${id}">${icon(img, 18)}${t(text)}</button>`)
+    .map(([id, img, text]) => `<button data-mode="${id}" title="${t(text)}" aria-label="${t(text)}">${icon(img, 18)}<span>${t(text)}</span></button>`)
     .join('')
   $('nav').onclick = (e) => {
     const m = e.target.closest('button')?.dataset.mode
@@ -508,8 +484,12 @@ function header() {
     `<div role="group" aria-label="${heading}"><b>${heading}</b><div class="choices">${values.map((v, i) =>
       `<button ${v === 'overcast' ? 'id="overcast"' : ''} data-${attr}="${v}">${icon(icons[i], 21)}${labels[i]}</button>`
     ).join('')}</div></div>`
+  const key = (k) => (finePointer() ? `<kbd aria-hidden="true">${k}</kbd>` : '')
+  const row = (id, shape, label, end = '', attrs = '') =>
+    `<button id="${id}" ${attrs}>${icon(shape)}<span>${label}</span>${end}</button>`
+  const toggle = (id, shape, label, end = '') => row(id, shape, label, end + '<i class="switch"></i>', 'role="switch"')
   el('tools').innerHTML =
-    `<div id="weather"><button class="glass pill" id="season" aria-controls="menu" aria-expanded="false"></button>
+    `<div id="weather" class="dropdown"><button class="glass pill" id="season" aria-controls="menu" aria-expanded="false"></button>
     <div hidden class="glass menu" id="menu">
       ${group(tr('Время года', 'Season'), 'season', [0, 1, 2, 3], seasonIcons, seasons.map(t))}
       ${group(tr('Погода', 'Weather'), 'weather', skies, skyIcons, skyNames)}
@@ -518,28 +498,34 @@ function header() {
       <button id="visitTree" hidden>${icon(MapPin, 19)}<span>${tr('К ёлке у Дома культуры', 'Visit the town Christmas tree')}
         <small>${tr('Салюты вечером и ночью', 'Fireworks in the evening and at night')}</small></span>${icon(ChevronRight, 17)}</button>
     </div></div>
-    <button class="round glass" id="language" lang="${tr('en', 'ru')}" title="${tr('English', 'Русский')}" aria-label="${tr('English', 'Русский')}">${tr('EN', 'RU')}</button>` +
-    btn('fullscreen', document.fullscreenElement ? Minimize : Maximize, 'Toggle fullscreen') +
-    btn('help', Info, 'How to explore')
+    <div class="dropdown"><button class="round glass" id="settings" aria-controls="settingsMenu" aria-expanded="false" title="${t('Menu')}" aria-label="${t('Menu')}">${icon(MenuIcon)}</button>
+    <div hidden class="glass menu" id="settingsMenu">
+      ${row('help', Keyboard, tr('Управление', 'Controls'), key('F1'), 'aria-keyshortcuts="F1"')}
+      ${toggle('sound', Volume2, tr('Звуки', 'Sounds'), key('N'))}
+      ${toggle('labels', MapPin, tr('Названия мест', 'Place names'))}
+      ${row('fullscreen', document.fullscreenElement ? Minimize : Maximize, t('Fullscreen'), key('G'), 'aria-keyshortcuts="G"')}
+      ${row('language', Languages, tr('English', 'Русский'), '', `lang="${tr('en', 'ru')}"`)}
+      ${row('credits', Copyright, tr('Источники', 'Credits'))}
+    </div></div>`
   el('controls').innerHTML = `
     <button class="glass" id="north" aria-label="${t('Face north')}" title="${t('Face north')}">
     <svg width="42" height="42" viewBox="0 0 48 48"><text x="24" y="10" font-weight="700" fill="white" font-size="10" text-anchor="middle">${tr('С', 'N')}</text>
       <path fill="#ff7861" d="M24 13 30 28 24 26 18 28Z"/><path fill="#fff" d="M24 42 30 28 24 26 18 28Z"/></svg></button>
     <div class="glass zoom">${btn('plus', Plus, 'Zoom in', 'round')}${btn('minus', Minus, 'Zoom out', 'round')}</div>
+    ${btn('reset', House, 'Reset view')}
     ${btn('locate', LocateFixed, tr('Моя позиция', 'My position'))}
     ${btn('phoneButton', Smartphone, tr('Телефон · Q', 'Phone · Q'))}
-    ${btn('launchRocket', Rocket, tr('Установить ракету · R', 'Plant a rocket · R'))}
-    ${btn('flashlight', Flashlight, tr('Фонарик', 'Flashlight'))}
-    ${btn('sound', Volume2, 'Game sounds')}${btn('reset', House, 'Reset view')}${btn('labels', s.labels ? MapPin : MapPinOff, 'Toggle place markers')}`
+    ${btn('bagButton', Backpack, tr('Предметы', 'Items'))}
+    ${btn('flashlight', Flashlight, tr('Фонарик', 'Flashlight'))}`
   friends.mount()
   el('phoneButton').setAttribute('aria-keyshortcuts', 'Q')
   el('phoneButton').setAttribute('aria-haspopup', 'dialog')
   el('phoneButton').onclick = () => phone.open()
-  el('launchRocket').setAttribute('aria-keyshortcuts', 'R')
-  el('launchRocket').onclick = () => rocketAction('launch')
+  el('bagButton').setAttribute('aria-controls', 'belt')
+  el('bagButton').onclick = () => belt.toggle()
   el('flashlight').setAttribute('aria-keyshortcuts', 'F')
   el('flashlight').onclick = toggleFlashlight
-  el('fullscreen').setAttribute('aria-keyshortcuts', 'G')
+  el('sound').setAttribute('aria-keyshortcuts', 'N')
   el('sound').onclick = ambience.toggle
   el('language').onclick = changeLanguage
   el('elevation')?.remove()
@@ -552,6 +538,7 @@ function header() {
         '<span></span></span>',
     )
   el('fullscreen').onclick = async () => {
+    closeMenus()
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
@@ -561,11 +548,14 @@ function header() {
   }
   if (!document.fullscreenEnabled) el('fullscreen').hidden = true
   document.onfullscreenchange = () => {
-    el('fullscreen').innerHTML = icon(document.fullscreenElement ? Minimize : Maximize)
+    el('fullscreen').querySelector('svg').outerHTML = icon(document.fullscreenElement ? Minimize : Maximize)
     syncWalkKeyboard()
   }
   el('help').onclick = help
-  el('credits').onclick = () => dialog(sources())
+  el('credits').onclick = () => {
+    closeMenus()
+    dialog(sources())
+  }
   el('reset').onclick = reset
   el('locate').onclick = () => {
     const p = mapOrigin || friends.saved
@@ -584,21 +574,17 @@ function header() {
     }
     dirty = true
   }
-  el('labels').setAttribute('aria-pressed', String(s.labels))
+  setLabels(s.labels)
   el('labels').onclick = () => {
     setLabels(!s.labels)
     savePreference('labels', s.labels)
   }
   el('plus').onclick = () => zoom(1.35)
   el('minus').onclick = () => zoom(0.74)
-  const menu = (open) => {
-    el('menu').hidden = !open
-    el('season').setAttribute('aria-expanded', open)
-    if (open) world?.prepareSeasons()
-  }
-  el('season').onclick = () => menu(el('menu').hidden)
+  for (const id in menus) el(id).onclick = () => openMenu(menuOpen() === id ? null : id)
   document.onpointerdown = (e) => {
-    if (!e.target.closest('#weather')) menu(false)
+    if (e.target !== canvas) wantLock = false
+    if (!e.target.closest('.dropdown')) closeMenus()
   }
   showConditions = () => {
     const txt = seasons[s.season], img = seasonIcons[s.season]
@@ -623,7 +609,7 @@ function header() {
     const b = e.target.closest('button')
     if (!b) return
     if (b.id === 'visitTree') {
-      menu(false)
+      closeMenus()
       travel(treeVisit(friends.slot))
       return
     }
@@ -636,19 +622,14 @@ function header() {
       showConditions()
       friends.changeCondition(key, value)
     }
-    if (event === 'new-year' && world) {
-      el('visitTree').scrollIntoView({ block: 'nearest' })
-      return
-    }
-    menu(false)
-    el('season').focus({ preventScroll: true })
+    if (event === 'new-year' && world) el('visitTree').scrollIntoView({ block: 'nearest' })
   }
   showConditions()
 }
 function setLabels(show) {
   s.labels = show
-  el('labels').setAttribute('aria-pressed', String(show))
-  el('labels').innerHTML = icon(show ? MapPin : MapPinOff)
+  el('labels').setAttribute('aria-checked', String(show))
+  el('labels').querySelector('svg').outerHTML = icon(show ? MapPin : MapPinOff)
   dirty = true
 }
 function pins() {
@@ -703,9 +684,10 @@ function pins() {
       // Keep distant pins off nearby buildings when orbiting at street level.
       if (s.r < 32 || hypot(p.pose[0] - s.x, p.pose[1] - s.z) > s.r * 5.5) show = false
       const half = labelOf(p).length * 3.5 + 27
+      const [wide, tall] = s.r > 420 ? [46, 104] : [8, 65]
       let dot = personal || x < half + 5 || x > W - half - 5 || (x > W - 100 && y > H * 0.26 && y < H * 0.7)
       for (const [X, Y, r] of used) {
-        if (Math.abs(y - Y) < 65 && Math.abs(x - X) < half + r + 8) dot = true
+        if (Math.abs(y - Y) < tall && Math.abs(x - X) < half + r + wide) dot = true
         if (Math.abs(y - Y) < 41 && Math.abs(x - X) < 17 + r) show = false
       }
       if (dot && !personal) show = false
@@ -719,8 +701,14 @@ function pins() {
     }
   }
 }
+function walkHint() {
+  return finePointer() ? 'WASD walk · Shift run · Space jump · Esc menu' : 'Stick to walk · swipe to look'
+}
+function dropHint(text) {
+  if (el('status').textContent === t(text)) el('status').hidden = true
+}
 function swimHint() {
-  return finePointer() ? 'WASD swim · Shift swim faster' : 'Use the stick to swim and hold Faster to speed up'
+  return finePointer() ? 'WASD swim · Shift swim faster' : 'Stick to swim · hold Faster to speed up'
 }
 function syncJump() {
   const button = el('jump')
@@ -751,17 +739,25 @@ function sync() {
   syncJump()
   el('jump').hidden = el('joystick').hidden = s.mode !== 'walk'
   syncNozzle()
-  el('phoneButton').hidden = el('flashlight').hidden = s.mode !== 'walk'
+  el('phoneButton').hidden = el('bagButton').hidden = el('flashlight').hidden = s.mode !== 'walk'
   flashlightButton()
-  el('sound').hidden = s.mode !== 'walk' || !ambience.supported
+  el('sound').hidden = !ambience.supported
   ambience.sync()
   soundButton()
   el('controls').hidden = !!route
-  el('labels').hidden = !!s.picking || s.mode === 'photo' || s.mode === 'walk' || !!selected
+  el('labels').hidden = !!s.picking || s.mode === 'photo' || s.mode === 'walk'
   el('north').hidden = s.mode === 'photo'
   el('elevation').hidden = s.mode === 'photo' || s.picking
+  syncReset()
   el('pins').hidden = !!s.picking || s.mode === 'photo' || s.mode === 'walk' || !!route
   dirty = true
+}
+// Offer the way back only once there is somewhere to come back from.
+function syncReset() {
+  const [x, z, yaw, pitch, r] = home()
+  const settled = hypot(s.x - x, s.z - z) < 60 && Math.abs(s.r / r - 1) < 0.25 &&
+    cos(s.yaw - yaw) > 0.9 && Math.abs(s.pitch - pitch) < 0.3
+  el('reset').hidden = s.mode !== 'aerial' || !!route || settled
 }
 function fly(to) {
   const from = { ...s }
@@ -803,7 +799,7 @@ function reset() {
   }
   const aerial = s.mode === 'aerial'
   s.mode = 'aerial'
-  folded = false
+  folded = s.folded
   stripScroll = 0
   if (aerial) fly(home())
   else Object.assign(s, pose(home()))
@@ -854,12 +850,16 @@ function startBar() {
     dock()
   }
 }
-function lockMouse() {
+let wantLock = false, lockWorks = false
+function lockMouse(tries = 5) {
   if (!finePointer() || document.pointerLockElement === canvas) return
+  wantLock = true
   look.reset()
   captureMouse(canvas).catch(() => {
-    if (s.mode === 'walk' && !document.pointerLockElement)
-      tell('Click the scene to retry mouse capture, or drag to look around.')
+    if (!wantLock || s.mode !== 'walk' || modal.open || document.pointerLockElement) return
+    // Chrome refuses a new capture for about a second after Esc. Wait it out.
+    if (tries) setTimeout(() => wantLock && s.mode === 'walk' && !modal.open && lockMouse(tries - 1), 320)
+    else tell('Click the scene to retry mouse capture, or drag to look around.')
   })
 }
 // Keep the orbit target in front of the window so zoom and rotate remain available.
@@ -992,16 +992,8 @@ function startWalk(p, capture = true, upper = false, roof = false, step = 0) {
   s.lift = 0
   sync()
   dock()
-  tell(
-    s.swimming
-      ? swimHint()
-      : !finePointer()
-        ? 'Use the stick to move and swipe to look around'
-        : capture
-          ? 'WASD walk · Shift run · C crouch · Space jump · Esc cursor · Q phone'
-          : 'Click to look around · WASD walk · C crouch · Space jump · Q phone',
-    4400,
-  )
+  // Stays until the first few steps, then never returns.
+  if (!learned('walk')) tell(walkHint(), 12000)
   if (capture) lockMouse()
 }
 function switchMode(mode, capture = true) {
@@ -1115,6 +1107,11 @@ function putInHand(item) {
   syncNozzle()
   dirty = true
 }
+// Take something out, or put it away, and show what else there is.
+function take(item, gained) {
+  putInHand(item)
+  belt.show(item ? 2400 : 1500, gained)
+}
 function letGo() {
   snow?.releaseSparkler()
   spray?.release()
@@ -1122,8 +1119,8 @@ function letGo() {
 function toggleItem(id) {
   if (world.cats.petting) return
   if (id === 'finds') return nextFind()
-  if (isFind(id)) return putInHand(s.finds === id ? null : id)
-  if (heldItem(s) === id) return putInHand(null)
+  if (isFind(id)) return take(s.finds === id ? null : id)
+  if (heldItem(s) === id) return take(null)
   if (isCan(id)) return holdCan(id)
   if (id === 'snowball' && !s.hasSnowball)
     return tell(tr('Зимой слепите снежок, глядя на снег', 'Look down at snow in winter to make a snowball'), 2100)
@@ -1133,20 +1130,19 @@ function toggleItem(id) {
     return tell(tr('Бесплатный набор на втором этаже «Солнышка»', 'Free pack upstairs at Solnishko'), 2000)
   if (isCracker(id) && !bag.crackers(id))
     return tell(tr('Петарды на втором этаже «Солнышка»', 'Free firecrackers upstairs at Solnishko'), 2000)
-  if (bag.stored.has(id)) bag.move(id)
-  putInHand(id === 'rockets' ? 'rocket' : id === 'sparklers' ? 'sparkler' : id)
+  take(id === 'rockets' ? 'rocket' : id === 'sparklers' ? 'sparkler' : id)
 }
 function holdCan(id) {
-  putInHand(id)
+  take(id)
   ambience.rattle()
-  tell(tr(...cans.find(c => c.id === id).name) + (finePointer() ? tr(' · Зажмите ЛКМ · Колесо меняет толщину', ' · Hold LMB to paint · Wheel for line width')
-    : tr(' · Удерживайте палец на экране', ' · Touch and hold to paint')), 3400)
+  if (finePointer()) hint('nozzle', tr('Колесо мыши меняет толщину линии', 'Turn the wheel to change the line width'), 3000)
 }
 // Swap the cap for a thinner or wider line.
 function changeNozzle(by) {
   if (!s.can || modal.open || !spray.change(by)) return
   ambience.capClick()
-  tell(tr(...nozzles[spray.nozzle].name), 1100)
+  // The ring around the crosshair shows the width wherever there is a surface.
+  if (!spray.aim()?.holds) tell(tr(...nozzles[spray.nozzle].name), 1100)
   syncNozzle()
   dirty = true
 }
@@ -1163,8 +1159,8 @@ function syncNozzle() {
 // Berries first, then burs and dandelions, then an empty hand.
 function nextFind() {
   const order = findOrder.filter(id => s[id])
-  if (order.length) return putInHand(order[order.indexOf(s.finds) + 1] ?? null)
-  if (s.finds) return putInHand(null)
+  if (order.length) return take(order[order.indexOf(s.finds) + 1] ?? null)
+  if (s.finds) return take(null)
   tell(cropAt('strawberry', s.season) ? tr('Ягоды поспели: земляника на опушках, черника под соснами, малина у лесных дорожек', 'Berries are ripe: strawberries at wood edges, blueberries under the pines, raspberries along the paths')
     : cropAt('burdock', s.season) ? tr('У дорог и сараев стоит сухой лопух с репьями', 'Dry burdock with burs stands by the lanes and sheds')
       : tr('На лужайках уже есть белые одуванчики. Ягоды и репьи поспеют летом', 'A few dandelions on the lawns are ready to blow. Berries and burs come in summer'), 3000)
@@ -1180,54 +1176,34 @@ function gather() {
   if (!result) return
   dirty = true
   if (result === 'full') return tell(tr('Полная горсть', 'Your hand is full'), 1300)
-  const first = s.finds !== result
-  if (first) putInHand(result)
-  const [name, action] = {
-    berries: [tr('Земляника × ', 'Strawberries × '), tr('съесть', 'to eat')],
-    blueberries: [tr('Черника × ', 'Blueberries × '), tr('съесть', 'to eat')],
-    raspberries: [tr('Малина × ', 'Raspberries × '), tr('съесть', 'to eat')],
-    burs: [tr('Репьи × ', 'Burs × '), tr('бросить', 'to throw')],
-    clocks: [tr('Одуванчики × ', 'Dandelions × '), tr('подуть', 'to blow')],
-  }[result]
-  const how = finePointer() ? tr(' · ЛКМ — ', ' · LMB ') : tr(' · Коснитесь, чтобы ', ' · Tap ')
-  tell(name + s[result] + (first ? how + action : ''), first ? 2400 : 1300)
+  if (s.finds !== result) putInHand(result)
+  belt.show()
 }
 function takeOffBurs() {
   const count = wild.pullOff()
   if (!count) return
-  putInHand('burs')
-  tell(tr('Репьи сняты · Теперь их можно бросить', 'Burs off · Now you can throw them'), 2200)
+  take('burs', { burs: count })
 }
 function takePack(kind) {
   if (isCracker(kind)) {
-    const { name, pack } = crackerKinds[kind]
+    const { pack } = crackerKinds[kind]
     bag.takeCrackers(kind, pack)
-    putInHand(kind)
-    return tell(tr(...name) + ' · +' + pack, 2600)
+    return take(kind, { [kind]: pack })
   }
-  bag.takeRockets(rocketStand.pack)
-  bag.takeSparklers(rocketStand.pack)
-  const rocket = kind === 'rockets'
-  putInHand(rocket ? 'rocket' : 'sparkler')
-  const held = rocket ? tr('Ракета в руке', 'Rocket in hand') : tr('Бенгальский огонь в руке', 'Sparkler in hand')
-  tell(held + tr(' · +6 ракет и +6 огней', ' · +6 rockets & +6 sparklers'), 2600)
+  const { pack } = rocketStand
+  bag.takeRockets(pack)
+  bag.takeSparklers(pack)
+  take(kind === 'rockets' ? 'rocket' : 'sparkler', { rockets: pack, sparklers: pack })
 }
 function pickUpRocket() {
   bag.takeRockets(1)
-  putInHand('rocket')
-  tell(tr('Ракета в руке', 'Rocket in hand'), 1500)
+  take('rocket', { rockets: 1 })
 }
 function rocketAction(action) {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
   if (action === 'sparkler') {
-    if (s.sparkler) snow.stowSparkler()
-    else {
-      if (!bag.sparklers) return tell(tr('Бенгальские огни на втором этаже «Солнышка»', 'Free sparklers upstairs at Solnishko'))
-      if (bag.stored.has('sparklers')) return tell(tr('Верните огни в рюкзак', 'Retrieve sparklers from Storage'))
-      putInHand('sparkler')
-    }
-    dirty = true
-    return
+    if (!s.sparkler && !bag.sparklers) return tell(tr('Бенгальские огни на втором этаже «Солнышка»', 'Free sparklers upstairs at Solnishko'))
+    return take(s.sparkler ? null : 'sparkler')
   }
   if (action === 'collect') {
     const count = s.planted.length
@@ -1235,45 +1211,36 @@ function rocketAction(action) {
     s.planted = []
     bag.takeRockets(count)
     dirty = true
-    return tell(tr('Ракеты собраны · +', 'Rockets collected · +') + count, 1800)
+    return belt.show(2400, { rockets: count })
   }
   const planted = action === 'hold' && fireworkShow.target()
   if (planted) {
     fireworkShow.take(planted)
     return pickUpRocket()
   }
-  if (action !== 'launch') {
-    if (!bag.rockets) return tell(action === 'hold' && s.planted.length ? farRocket() : tr('Ракеты бесплатно на втором этаже «Солнышка»', 'Free rockets upstairs at Solnishko'))
-    if (bag.stored.has('rockets')) return tell(tr('Верните ракеты в рюкзак', 'Retrieve your rockets from Storage'))
-  }
-  if (action === 'hold') {
-    if (s.rocket) s.rocket = false
-    else putInHand('rocket')
-    dirty = true
-    return
-  }
+  if (action !== 'launch' && !bag.rockets)
+    return tell(action === 'hold' && s.planted.length ? farRocket() : tr('Ракеты бесплатно на втором этаже «Солнышка»', 'Free rockets upstairs at Solnishko'))
+  if (action === 'hold') return take(s.rocket ? null : 'rocket')
   if (action === 'drop') {
     const point = !s.swimming && !s.jump && !s.seat && !player.climbing && player.dropPoint()
     if (!point) return tell(tr('Нужно свободное место перед вами', 'Stand on clear ground with space ahead'))
     if (!friends.dropRocket(point)) return tell(tr('Сейчас положить ракету не удалось', 'Couldn’t drop a rocket right now'))
     bag.useRocket()
-    tell(tr('Ракета на земле · Поднять может любой', 'Rocket dropped · Anyone can pick it up'), 1600)
+    hint('drop', tr('Ракета на земле · Поднять может любой', 'Rocket dropped · Anyone can pick it up'), 1800)
   } else {
     const result = fireworkShow.launch()
     if (result === 'inside') return tell(tr('Для запуска выйдите на улицу', 'Go outside to launch a rocket'))
     if (result === 'ground') return tell(tr('Встаньте на землю', 'Stand on solid ground'))
     if (result === 'blocked') return tell(tr('Нужно свободное место перед вами', 'Find clear space ahead'))
     if (result === 'empty') return tell(tr('Ракеты бесплатно на втором этаже «Солнышка»', 'Free rockets upstairs at Solnishko'))
-    if (result === 'stored') return tell(tr('Верните ракеты в рюкзак', 'Retrieve your rockets from Storage'))
     if (result === 'enough') return tell(tr(`Уже стоят ${maxPlanted} ракет · Подожгите их`, `${maxPlanted} rockets are standing · Time to light them`), 2400)
     if (result === 'closer') return tell(farRocket())
     if (!result) return
     // Keep the next one ready, so several can go up in a row.
-    const more = bag.rockets > 0 && !bag.stored.has('rockets')
+    const more = bag.rockets > 0
     putInHand(more && (s.rocket || result === 'planted') ? 'rocket' : null)
-    if (result === 'lit') return tell(tr('Фитиль горит · Смотрите вверх! ↑', 'Fuse lit · Look up! ↑'), 2100)
-    if (s.planted.length > 1) return tell(tr('Установлено ракет: ', 'Rockets standing: ') + s.planted.length, 1600)
-    if (more) tell(tr('Отвернитесь, чтобы поставить ещё одну', 'Turn aside to plant another'), 2100)
+    if (result === 'lit') return hint('fuse', tr('Фитиль горит · Смотрите вверх! ↑', 'Fuse lit · Look up! ↑'), 2100, 2)
+    if (more) hint('plant', tr('Отвернитесь, чтобы поставить ещё одну', 'Turn aside to plant another'), 2100, 2)
     return
   }
   s.rocket = false
@@ -1342,16 +1309,10 @@ function interact() {
   } else takeOffBurs()
 }
 function syncDoor() {
-  const quick = el('launchRocket')
+  const quick = el('bagButton')
   if (quick) {
-    const aimed = fireworkShow.target(), ready = bag.rockets > 0 && !bag.stored.has('rockets')
-    quick.hidden = s.mode !== 'walk' || (!s.planted.length && !ready)
-    const count = aimed || !ready ? 'R' : String(bag.rockets)
-    if (!quick.hidden && quick.dataset.count !== count) {
-      quick.dataset.count = count
-      quick.title = count === 'R' ? tr('Поджечь фитиль · R', 'Light fuse · R') : tr('Установить ракету · R', 'Plant a rocket · R')
-      quick.setAttribute('aria-label', quick.title)
-    }
+    belt.button(quick)
+    belt.sync()
   }
   const button = el('shopDoor')
   const action = pickupTarget() ? 'pickup' : spray?.target() ? 'can' : canUseTV() ? 'tv' : canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) ||
@@ -1409,7 +1370,7 @@ function syncDoor() {
 function updateWalkInfo() {
   const lat = (61.123 - s.z / 111430).toFixed(6),
     lon = (29.86 + s.x / 53890).toFixed(6)
-  el('geo').textContent = lat + tr('° С, ', '° N, ') + lon + tr('° В', '° E')
+  el('copySpot').title = t(location.protocol === 'file:' ? 'Copy coordinates' : 'Copy walk link') + ' · ' + lat + tr('° С, ', '° N, ') + lon + tr('° В', '° E')
   const address = world.roads.street(s.x, s.z)
   const car = aboard(s.x, s.z)
   const atStadium = onStadium(s.x, s.z, 5)
@@ -1463,14 +1424,18 @@ function updateWalkInfo() {
 function dock() {
   if (s.mode === 'walk') {
     bar.className = 'walkInfo glass'
+    // On a touchscreen the bar is a small label. Tap it for the two links.
+    const tag = finePointer() ? 'div' : 'button'
     bar.innerHTML =
-      '<div><b id="address"></b><small id="geo"></small></div><a class="pill" target="_blank" rel="noopener" id="compare">' +
+      `<${tag} id="where"${finePointer() ? '' : ' aria-expanded="false"'}><b id="address"></b><small id="geo">${finePointer() ? t('Click the view to look around') : ''}</small></${tag}><a class="pill" target="_blank" rel="noopener" id="compare">` +
       t('Street View') +
       ' ' +
       icon(ExternalLink, 14) +
       '</a>' +
       btn('copySpot', Link, location.protocol === 'file:' ? 'Copy coordinates' : 'Copy walk link', 'round')
     updateWalkInfo()
+    if (!finePointer()) el('where').onclick = () =>
+      el('where').setAttribute('aria-expanded', String(bar.classList.toggle('open')))
     el('copySpot').onclick = async () => {
       const precision = inStairs(s.x, s.z) ? 8 : 6
       const values = [
@@ -1488,7 +1453,7 @@ function dock() {
           [...values, ((s.pitch * 180) / Math.PI).toFixed(2), s.fov.toFixed(2), ...(s.stairStep ? [s.stairStep + 1] : s.sunUpper ? [2] : [])].join(',')
       try {
         await navigator.clipboard.writeText(link)
-        tell(offline ? 'Coordinates copied' : 'Walk link copied')
+        tell(offline ? 'Coordinates copied' : 'Walk link copied', 1800)
       } catch {
         el('geo').textContent = values.slice(0, 2).join(', ')
         tell('Select the coordinates below to copy them.')
@@ -1503,7 +1468,7 @@ function dock() {
     ${onMap && world ? '<button id="pick" class="pill accent">' + icon(Footprints, 17) + tr('Выбрать старт', 'Pick walk start') + '</button>' : world ? '<button id="route" class="pill accent">' + icon(Route, 18) + t('Okunovka route') + '</button>' : ''}
     ${onMap ? (world ? '<button id="mapRoute" class="pill glass">' + t('Okunovka route') + ' · ' +
       (trip.length / 1000).toLocaleString(english ? 'en' : 'ru', { maximumFractionDigits: 1 }) + tr(' км', ' km') + '</button>' : '') :
-      '<span class="instruction">' + icon(Orbit, 15) + tr(' Тяните для поворота <em></em> Колесо для масштаба', ' Drag to rotate <em></em> Scroll to zoom') + '</span>'}</div>
+      learned('orbit') ? '' : '<span class="instruction">' + icon(Orbit, 15) + tr(' Тяните для поворота <em></em> Колесо для масштаба', ' Drag to rotate <em></em> Scroll to zoom') + '</span>'}</div>
     ${
       collapsed
         ? ''
@@ -1521,7 +1486,10 @@ function dock() {
   el('collapse').onclick = () => {
     if (el('strip')) stripScroll = el('strip').scrollLeft
     if (onMap) mapFolded = !mapFolded
-    else folded = !folded
+    else {
+      folded = !folded
+      savePreference('folded', s.folded = folded)
+    }
     dock()
     dirty = true
   }
@@ -1559,7 +1527,7 @@ function detail(p) {
   bar.className = 'detail glass'
   bar.innerHTML = `<button id="photo" aria-label="${tr('Увеличить фото', 'Enlarge photo')} · ${nameOf(p)}">
     <img src="${photoURL(p.photos[0])}" alt="${nameOf(p)}">${icon(Scan, 17)}</button>
-    <section><h2>${tr(p.shortRu, p.name)}</h2><small lang="ru">${!english && p.shortRu === p.ru ? (p.id === 'sunshop' ? 'Магазин' : 'Кузнечное') : p.ru}</small><p>${tr(p.aboutRu, p.about)}</p>
+    <section><h2>${tr(p.shortRu, p.name)}</h2>${!english && p.shortRu === p.ru ? '' : `<small lang="ru">${p.ru}</small>`}<p>${tr(p.aboutRu, p.about)}</p>
     <div class="actions">
     <button id="walkHere" class="accent pill">${icon(Footprints, 16)}${t('Walk here')}</button>
     ${p.id === 'station' ? `<button class="pill" id="railMapButton">${icon(TrainFront, 16)}${tr('Схема электрички', 'Rail map')}</button>` : ''}
@@ -1568,7 +1536,6 @@ function detail(p) {
     ${p.lookout ? '<button class="pill" id="lookout">' + icon(Camera, 16) + tr('Вид из окна', 'Window view') + '</button>' : ''}
     ${p.stop ? '<button class="pill" id="join">' + icon(Route, 15) + tr('Маршрут', 'Route') + '</button>' : ''}
     ${nearby ? '<button id="nearby" class="pill">' + icon(nearby.icon, 16) + labelOf(nearby) + '</button>' : ''}
-    <button id="all" class="pill">${icon(Images, 16)} ${t('Places')}</button>
     </div></section>${btn('close', X, 'Close place', 'round')}`
   el('photo').onclick = () => gallery(p)
   el('walkHere').onclick = () => switchMode('walk')
@@ -1584,7 +1551,6 @@ function detail(p) {
   }
   if (nearby) el('nearby').onclick = () => visit(nearby)
   if (p.lookout) el('lookout').onclick = () => lookout(p.lookout)
-  el('all').onclick = reset
   if (el('join'))
     el('join').onclick = () => beginRoute(trip.stops.find(({ label }) => label === p.stop).d, false)
 }
@@ -1738,6 +1704,11 @@ function zoom(factor, x, y) {
   } else s.r = clamp(s.r / factor, 12, 1940)
   dirty = true
 }
+function learnOrbit() {
+  if (learned('orbit')) return
+  learn('orbit')
+  document.querySelector('.instruction')?.remove()
+}
 function move(right, back) {
   if (s.mode === 'map') {
     chart.view.x += right / chart.view.scale
@@ -1758,7 +1729,7 @@ function lowerLens() {
   el('app').classList.remove('binoculars')
 }
 function useLens(keepHeld = false) {
-  if (s.mode !== 'walk' || bag.stored.has('lens')) return
+  if (s.mode !== 'walk') return
   if (s.binoculars) {
     lowerLens()
     if (!keepHeld) s.lens = false
@@ -1768,14 +1739,17 @@ function useLens(keepHeld = false) {
     s.autoLens = false
     s.fov = Math.max(12, s.fov / 3)
     el('app').classList.add('binoculars')
-    tell(finePointer() ? tr('ЛКМ — опустить · B — убрать', 'LMB to lower · B to put away')
+    hint('lens', finePointer() ? tr('ЛКМ — опустить · B — убрать', 'LMB to lower · B to put away')
       : tr('Коснитесь, чтобы опустить бинокль', 'Tap to lower binoculars'))
   }
   dirty = true
 }
 
+// The tip under the crosshair right now, if it names something to do.
+let cue = null
 function primaryAction() {
   if (s.mode !== 'walk' || modal.open || world.cats.petting) return
+  if (cue) learn(cue)
   if (s.lens) return useLens(true)
   if (s.can) {
     if (spray.press()) dirty = true
@@ -1800,41 +1774,51 @@ function primaryAction() {
 
 function itemHint(cat) {
   const aim = el('aim')
-  let hint, ring = 0
-  if (s.mode === 'walk' && !cat && !world.cats.petting && !modal.open && !s.wave && !s.binoculars) {
-    const control = finePointer() ? tr('ЛКМ', 'LMB') : tr('Коснитесь', 'Tap')
-    if (s.lens) hint = control + tr(' · Смотреть в бинокль', ' · Look through binoculars')
+  // Plain text always shows. A pair is a tip and the name it is learned under.
+  let tip, ring = 0
+  // While the cursor is free, a click only takes the mouse back.
+  const paused = lockWorks && document.pointerLockElement !== canvas
+  if (s.mode === 'walk' && !paused && !cat && !world.cats.petting && !modal.open && !s.wave && !s.binoculars) {
+    const press = finePointer() ? tr('ЛКМ · ', 'LMB · ') : tr('Коснитесь · ', 'Tap · ')
+    const hold = finePointer() ? tr('Зажмите ЛКМ · ', 'Hold LMB · ') : tr('Удерживайте · ', 'Hold · ')
+    const inside = indoors(s.x, s.z)
+    if (s.lens) tip = [press + tr('Смотреть в бинокль', 'Look through binoculars'), 'use.lens']
     else if (s.can) {
       const hit = spray.aim()
       // The ring is as wide as the line would be on that surface.
       if (hit?.holds) ring = Math.max(4, spray.spread(hit) * innerHeight / 2 / Math.tan(s.fov * Math.PI / 360))
-      if (!s.spraying && hit?.holds) hint = (finePointer() ? tr('Зажмите ЛКМ', 'Hold LMB') : tr('Удерживайте', 'Hold')) + tr(' · Рисовать', ' · Paint')
-      else if (s.spraying && !hit) hint = tr('Подойдите ближе', 'Step closer')
+      if (!s.spraying && hit?.holds) tip = [hold + tr('Рисовать', 'Paint'), 'use.can']
+      else if (s.spraying && !hit) tip = tr('Подойдите ближе', 'Step closer')
     }
     else if (s.cracker) {
       const kind = crackerKinds[s.cracker]
       // Nag a little once it has been held for a while.
-      if (s.crackerLit) hint = control + (kind.fuse - s.crackerLit > kind.hold * .55 ? tr(' · Бросайте скорее!', ' · Throw it now!') : tr(' · Бросить', ' · Throw'))
-      else if (indoors(s.x, s.z) && !player.onRoof) hint = tr('Зажигать на улице', 'Use outside')
-      else if (bag.crackers(s.cracker)) hint = control + (s.cracker === 'owls' ? tr(' · Поджечь фитиль', ' · Light fuse') : tr(' · Чиркнуть о коробок', ' · Strike on the box'))
+      if (s.crackerLit) tip = kind.fuse - s.crackerLit > kind.hold * .55 ? press + tr('Бросайте скорее!', 'Throw it now!') : [press + tr('Бросить', 'Throw'), 'use.throw']
+      else if (inside && !player.onRoof) tip = tr('Зажигать на улице', 'Use outside')
+      else if (bag.crackers(s.cracker)) tip = [press + (s.cracker === 'owls' ? tr('Поджечь фитиль', 'Light fuse') : tr('Чиркнуть о коробок', 'Strike on the box')), 'use.' + s.cracker]
     }
-    else if (s.finds) hint = control + (s.finds === 'blueberries' ? tr(' · Съесть чернику', ' · Eat blueberries') : mouthful[s.finds] ? tr(' · Съесть ягоду', ' · Eat a berry') : s.finds === 'burs' ? tr(' · Бросить репей', ' · Throw a bur') : tr(' · Подуть', ' · Blow'))
+    else if (s.finds) tip = [press + (s.finds === 'blueberries' ? tr('Съесть чернику', 'Eat blueberries') : mouthful[s.finds] ? tr('Съесть ягоду', 'Eat a berry') : s.finds === 'burs' ? tr('Бросить репей', 'Throw a bur') : tr('Подуть', 'Blow')), 'use.' + s.finds]
     else if (s.sparkler) {
-      if (!s.sparkTime) hint = control + tr(' · Зажечь огонь', ' · Light sparkler')
-      else if (!s.reaching) hint = (finePointer() ? tr('Зажмите ЛКМ', 'Hold LMB') : tr('Удерживайте', 'Hold')) +
-        (friends.sparkTarget ? tr(' · Зажечь огонь друга', ' · Light friend’s sparkler')
-          : s.season === 3 ? tr(' · Рисовать на снегу', ' · Draw on snow') : tr(' · Вытянуть руку', ' · Hold out'))
-    } else if (!s.snowball && fireworkShow.target()) {
-      hint = control + tr(' · Поджечь фитиль', ' · Light fuse')
-    } else if (s.rocket) hint = indoors(s.x, s.z) ? tr('Запуск на улице', 'Use outside') : control + tr(' · Установить ракету', ' · Plant rocket')
+      if (!s.sparkTime) tip = [press + tr('Зажечь огонь', 'Light sparkler'), 'use.sparkler']
+      else if (!s.reaching) tip = friends.sparkTarget ? hold + tr('Зажечь огонь друга', 'Light friend’s sparkler')
+        : s.season === 3 ? [hold + tr('Рисовать на снегу', 'Draw on snow'), 'use.draw'] : [hold + tr('Вытянуть руку', 'Hold out'), 'use.reach']
+    } else if (!s.snowball && fireworkShow.target()) tip = [press + tr('Поджечь фитиль', 'Light fuse'), 'use.fuse']
+    else if (s.rocket) tip = inside ? tr('Запуск на улице', 'Use outside') : [press + tr('Установить ракету', 'Plant rocket'), 'use.rocket']
     else if (s.season === 3) {
       const action = snow.action()
-      if (action) hint = control + ' · ' + (action === 'scoop' ? tr('Слепить снежок', 'Make snowball') : tr('Бросить', 'Throw'))
+      if (action) tip = [press + (action === 'scoop' ? tr('Слепить снежок', 'Make snowball') : tr('Бросить', 'Throw')), 'use.' + action]
     }
   }
-  if (!hint) {
-    if (aim.dataset.snow) delete aim.dataset.snow
-  } else if (aim.dataset.snow !== hint) aim.dataset.snow = hint
+  let text = tip
+  cue = null
+  if (Array.isArray(tip)) {
+    [text, cue] = tip
+    // One prompt at a time: anything on the E button comes first.
+    if (learned(cue, 3) || !el('shopDoor').hidden) text = ''
+  }
+  if (tip == null) {
+    if (aim.dataset.snow != null) delete aim.dataset.snow
+  } else if (aim.dataset.snow !== text) aim.dataset.snow = text
   aim.classList.toggle('ring', !!ring)
   if (ring) aim.style.setProperty('--ring', ring.toFixed(1) + 'px')
 }
@@ -1857,12 +1841,11 @@ function navigate() {
   }
   function showPanel(html, kind) {
     release()
-    el('menu').hidden = true
-    el('season').setAttribute('aria-expanded', 'false')
+    closeMenus()
     dialog(html, kind)
   }
   phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, rocketAction, aimedRocket: () => fireworkShow.target(), quarry, dialog: showPanel, catLocations: world?.cats.locations })
-  let resumeLook = false
+  let resumeLook = false, strolled = 0
   function freeCursor() {
     resumeLook = document.pointerLockElement === canvas
     if (resumeLook) document.exitPointerLock()
@@ -1914,7 +1897,11 @@ function navigate() {
     syncWalkKeyboard()
     const resume = phone.close() || resumeLook
     resumeLook = false
-    if (resume && s.mode === 'walk' && !modal.open) lockMouse()
+    if (s.mode !== 'walk' || modal.open) return
+    // Focus goes back to the button that opened the panel, where Space would
+    // open it again instead of jumping.
+    setTimeout(() => modal.open || document.activeElement?.blur())
+    if (resume) lockMouse()
   })
   document.addEventListener('pointerlockchange', () => {
     syncWalkKeyboard()
@@ -1923,15 +1910,11 @@ function navigate() {
     if (locked) {
       fingers.clear()
       document.activeElement?.blur()
+      lockWorks = dirty = true
       if (s.mode !== 'walk' || modal.open) document.exitPointerLock()
-      else if (el('status').textContent.startsWith(tr('Щёлкните для обзора', 'Click to look around')))
-        el('status').hidden = true
     } else {
       release()
-      if (s.mode === 'walk' && !modal.open) {
-        document.body.classList.remove('clean')
-        tell('Click the scene to look around · M for map')
-      }
+      if (s.mode === 'walk' && !modal.open) document.body.classList.remove('clean')
     }
   })
   document.addEventListener(window.PointerEvent ? 'pointermove' : 'mousemove', (e) => {
@@ -1965,6 +1948,8 @@ function navigate() {
       if (route) return
       flight = null
       const mouse = e.pointerType === 'mouse' && finePointer()
+      // The click that takes the mouse back should not also use an item.
+      if (s.mode === 'walk' && mouse && e.button === 0 && lockWorks && document.pointerLockElement !== canvas) return lockMouse()
       const spark = layer === canvas && s.mode === 'walk' && (s.sparkler || s.can) && e.button === 0
       if (spark) {
         sparkPointer = e.pointerId
@@ -2012,6 +1997,7 @@ function navigate() {
         move(-dx * k, (-dy * k) / Math.max(0.28, sin(s.pitch)))
       } else if (!two) {
         const orbit = s.mode === 'aerial'
+        if (orbit) learnOrbit()
         const k = s.mode === 'photo' ? fov * 0.000052 : 0.0048
         s.yaw += (orbit ? -dx : dx) * k
         s.pitch = clamp(s.pitch + (orbit ? dy : -dy) * k, orbit ? 0.09 : -1.33, orbit ? 1.38 : 1.18)
@@ -2105,11 +2091,12 @@ function navigate() {
   window.onkeydown = (e) => {
     if (e.altKey || e.metaKey) return
     const k = keyName(e)
-    if (k === 'q' && !e.ctrlKey && (!modal.open || phone.isOpen()) && e.target.tagName !== 'INPUT') {
+    // Q is the phone. I goes straight to the inventory on it.
+    if ((k === 'q' || k === 'i') && !e.ctrlKey && (!modal.open || phone.isOpen()) && e.target.tagName !== 'INPUT') {
       e.preventDefault()
       if (!e.repeat) {
-        if (phone.isOpen()) modal.close()
-        else phone.open()
+        if (phone.isOpen() && (k === 'q' || phone.page === 'inventory')) modal.close()
+        else phone.open(k === 'i' ? 'inventory' : 'home')
       }
       return
     }
@@ -2118,13 +2105,23 @@ function navigate() {
       if (!e.repeat) modal.close()
       return
     }
-    if (modal.open) return
+    if (modal.open) {
+      if (phone.isOpen()) phone.number(e)
+      if (modal.classList.contains('gallery') && (k === 'arrowleft' || k === 'arrowright'))
+        el(k === 'arrowleft' ? 'previous' : 'next')?.click()
+      return
+    }
+    if (k === 'f1') {
+      e.preventDefault()
+      if (!e.repeat) help()
+      return
+    }
     const digit = s.mode === 'walk' && !route && slotKey(e)
     if (digit) {
       e.preventDefault()
       if (e.repeat) return
       const id = bag.itemAt(digit)
-      if (!id) return tell(digit + tr(' · Пусто · Q — инвентарь', ' · Empty slot · Q for Inventory'), 1400)
+      if (!id) return tell(digit + tr(' · Пусто · I — инвентарь', ' · Empty slot · I for Inventory'), 1400)
       toggleItem(id)
       return
     }
@@ -2146,17 +2143,19 @@ function navigate() {
     if (s.mode === 'walk' && (k === 'ctrlLeft' || k === 'ctrlRight' || (k === 'c' && !e.ctrlKey))) {
       if (e.target.tagName === 'INPUT' || e.repeat) return
       if (k !== 'c' && !ctrlHeld() && !wasdLocked)
-        tell('Hold C to crouch with WASD. Ctrl+W can close this tab.')
+        hint('ctrl', 'Hold C to crouch with WASD. Ctrl+W can close this tab.')
       keys.add(k)
       return
     }
     // Only claim walking controls while crouching. Leave other browser shortcuts alone.
     if (e.ctrlKey && !(s.mode === 'walk' && ctrlHeld() && (movement.includes(k) || k === ' ' || k === 'e'))) return
-    if (k === ' ' && e.target.closest?.('#menu')) return
+    if (k === ' ' && e.target.closest?.('.menu')) return
     if (k === 'escape') {
-      if (!el('menu').hidden) {
-        el('season').click()
-        el('season').focus({ preventScroll: true })
+      wantLock = false
+      const open = menuOpen()
+      if (open) {
+        closeMenus()
+        el(open).focus({ preventScroll: true })
         return
       }
       if (s.picking) {
@@ -2175,8 +2174,11 @@ function navigate() {
         document.body.classList.remove('clean')
         return
       }
+      // Step back once: out of a card, back from the map, off the route.
       if (document.body.classList.contains('clean')) document.body.classList.remove('clean')
-      else reset()
+      else if (selected) el('close').click()
+      else if (s.mode === 'map' && mapOrigin) switchMode('walk', false)
+      else if (route || s.mode !== 'aerial') reset()
       return
     }
     if (k === 'f' || k === 'g') {
@@ -2236,6 +2238,10 @@ function navigate() {
     if (movement.includes(k)) {
       e.preventDefault()
       keys.add(k)
+      if (s.mode === 'walk' && menuOpen()) {
+        closeMenus()
+        document.activeElement?.blur()
+      }
     }
   }
   window.onkeyup = (e) => keys.delete(keyName(e))
@@ -2268,11 +2274,15 @@ function navigate() {
       const fast = keys.has('shift') || keys.has('swimFast')
       const duck = ctrlHeld() || keys.has('c') || (keys.has('touchCrouch') && friends.others.length > 0)
       if (player.step(dt, x, z, fast, footfall, duck, friends.others)) dirty = true
+      if ((x || z) && !learned('walk') && (strolled += dt) > 1.6) {
+        learn('walk')
+        dropHint(walkHint())
+      }
       if (!bag.earned.has('train') && aboard(s.x, s.z) && !player.onRoof) bag.unlock('train')
       if (swimming !== s.swimming) {
         syncJump()
-        if (s.swimming) tell(swimHint(), 2900)
-        else if (el('status').textContent === t(swimHint())) el('status').hidden = true
+        if (s.swimming) hint('swim', swimHint(), 2900)
+        else dropHint(swimHint())
       }
       if (s.swimming) bag.unlock('swim')
       return
@@ -2317,7 +2327,7 @@ async function start() {
   player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof)
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
-    if (muted !== undefined)
+    if (muted !== undefined && !menuOpen())
       tell(
         muted ? tr('Звуки игры выключены', 'Game sounds off') : tr('Звуки игры включены', 'Game sounds on'),
         1400,
@@ -2482,6 +2492,7 @@ async function start() {
         const cat = syncDoor()
         itemHint(cat)
         if (s.mode !== 'map') drawPins()
+        syncReset()
         const at = s.mode === 'map' ? spot || chart.view : s
         if (s.mode === 'walk' && !document.pointerLockElement) {
           updateWalkInfo()
@@ -2591,6 +2602,9 @@ async function start() {
   elapsed = simTime
   frame(elapsed)
   el('loading').remove()
+  // Prepare bare branches in short batches after the first playable frame.
+  // The menu also kicks this off on browsers without idle callbacks.
+  window.requestIdleCallback?.(() => world?.prepareSeasons())
 }
 start().catch((e) => {
   console.error(e)

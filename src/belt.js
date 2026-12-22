@@ -1,0 +1,74 @@
+import './belt.css'
+import { Backpack, Ellipsis } from 'lucide'
+import { carried } from './items.js'
+import { tr } from './language.js'
+
+// The things you carry, along the bottom of a walk. It comes up when something
+// changes and goes away by itself, so nothing covers the view for long.
+export function makeBelt({ root, s, bag, icon, touch, pick, openBag }) {
+  let timer, drawn, opened = false, gains = {}
+  const visible = () => root.classList.contains('show')
+  function hide() {
+    clearTimeout(timer)
+    root.classList.remove('show')
+    opened = false
+    gains = {}
+    drawn = ''
+  }
+  function draw() {
+    const items = carried(s, bag).filter(i => i.count !== 0 || i.held)
+    const look = JSON.stringify([items.map(i => [i.id, i.key, i.count, i.held, i.name]), gains])
+    if (look === drawn) return
+    drawn = look
+    root.setAttribute('aria-label', tr('Предметы', 'Items'))
+    root.innerHTML = items.map(({ id, key, shape, name, colour, count, held }) =>
+      `<button data-item="${id}" aria-pressed="${held}" title="${name}" aria-label="${name}${count === null ? '' : ', ' + count}"
+        ${touch() ? '' : `aria-keyshortcuts="${key}"`} ${colour ? `style="--paint:${colour}"` : ''}>
+        <kbd>${key}</kbd>${icon(shape, 22)}${held ? `<b>${name}</b>` : ''}
+        ${count === null ? '' : `<span>${count}</span>`}${gains[id] ? `<em>+${gains[id]}</em>` : ''}</button>`).join('') +
+      (touch() ? `<button data-bag aria-label="${tr('Открыть инвентарь', 'Open inventory')}">${icon(Ellipsis, 20)}</button>` : '')
+  }
+  function show(ms = 2400, gained = {}) {
+    if (s.mode !== 'walk') return
+    gains = visible() ? { ...gains, ...gained } : gained
+    draw()
+    root.classList.add('show')
+    opened = false
+    clearTimeout(timer)
+    timer = setTimeout(hide, ms)
+  }
+  root.onclick = (e) => {
+    const b = e.target.closest('button')
+    if (!b) return
+    // Space should jump again, not press this button.
+    b.blur()
+    if (b.dataset.item) pick(b.dataset.item)
+    else {
+      hide()
+      openBag()
+    }
+  }
+  return {
+    show,
+    hide,
+    // It may already be up because something changed. The first tap keeps it there.
+    toggle() {
+      if (opened) return hide()
+      show(6000)
+      opened = visible()
+    },
+    sync() {
+      if (!visible()) return
+      if (s.mode === 'walk') draw()
+      else hide()
+    },
+    // The button on a touchscreen shows what is in your hand.
+    button(b) {
+      const held = carried(s, bag).find(i => i.held), look = held ? held.id : 'bag'
+      if (b.dataset.look === look) return
+      b.dataset.look = look
+      b.innerHTML = icon(held?.shape ?? Backpack)
+      b.style.setProperty('--paint', held?.colour ?? '')
+    },
+  }
+}

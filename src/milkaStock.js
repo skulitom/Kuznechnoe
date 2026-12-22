@@ -327,7 +327,7 @@ function southWall(kit, S) {
     for (const x of [l - 0.05, r + 0.05]) S.box(x, shut.top / 2, 0.02, 0.1, shut.top, 0.045, white)
     S.box(mid, shut.top + 0.055, 0.02, long + 0.2, 0.11, 0.045, white)
     S.rod(mid, 1.5, 0.024, 0.165, 0.022, 0x24211f, PI / 2)
-    S.rod(mid, 1.5, 0.027, 0.13, 0.024, bright(1.35, 1.4, 1.42), PI / 2)
+    S.rod(mid, 1.5, 0.027, 0.13, 0.024, bright(0.4, 0.44, 0.46), PI / 2)
     for (const y of [0.35, 1.0]) S.box(mid, y, 0.024, long - 0.22, 0.012, 0.01, 0x24211f)
     S.box(l + 0.09, 1.02, 0.05, 0.12, 0.02, 0.02, 0x8d8468)
   }

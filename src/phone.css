@@ -63,8 +63,16 @@ dialog.phone::backdrop {
   border-radius: 35px;
   background: linear-gradient(165deg, #254452, #0b1c29 58%);
 }
-.screen[data-page='home'] {
+.screen:is([data-page='home'], [data-page='wallpaper']) {
   background: #092333;
+}
+.screen[data-page='wallpaper'] .phoneList {
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 26px;
+}
+.screen[data-page='wallpaper'] .palettes {
+  flex: 1;
 }
 .screen[data-page='achievements'] {
   --highlight: #ffca68;
@@ -93,7 +101,7 @@ dialog.phone::backdrop {
     linear-gradient(var(--sky), var(--horizon) 52%, var(--glow) 61%);
   z-index: -2;
 }
-.screen[data-page='home']::before {
+.screen:is([data-page='home'], [data-page='wallpaper'])::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -152,6 +160,12 @@ dialog.phone::backdrop {
   margin-top: 8px;
   font-size: 13px;
   font-weight: 600;
+}
+.phoneIntro span button {
+  width: 34px;
+  height: 34px;
+  margin: -9px 0 -9px 3px;
+  border-radius: 50%;
 }
 .apps {
   display: grid;
@@ -606,31 +620,98 @@ dialog.phone::backdrop {
   outline-offset: 2px;
 }
 .phoneList .slotHint {
-  margin: 3px 4px 12px;
+  margin: 13px 4px 4px;
+  text-align: center;
 }
-.item [data-slot] {
-  margin-left: auto;
-  flex: 0 0 48px;
-  width: 48px;
+.slots {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin: 2px 0 12px;
+}
+.slots.loose {
+  grid-template-columns: repeat(4, 1fr);
+}
+.slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  max-height: 76px;
+  width: 100%;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: #ffffff14;
+}
+div.slot {
+  background: #ffffff06;
+  border: 1px dashed #ffffff1c;
+}
+.slot u {
+  display: grid;
+  text-decoration: none;
+}
+.slot u[style] {
+  color: color-mix(in srgb, var(--paint) 78%, white);
+}
+/* Several gathered kinds under one number. */
+.slot i {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  width: 36px;
+  margin-top: 9px;
+}
+.phone .slot[aria-pressed='true'] {
+  border-color: var(--highlight);
+  background: #45dbc322;
+}
+.slot kbd {
+  position: absolute;
+  top: 6px;
+  left: 7px;
   min-width: 0;
-  height: 35px;
-  padding-left: 8px;
-  color: var(--highlight);
-  font: inherit;
-  font-weight: 700;
-  font-size: 15px;
-  border: 1px solid #ffffff38;
-  border-radius: 10px;
-  background: #0c1e2d;
-  cursor: pointer;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  font: 700 11px/1 'Onest Variable', sans-serif;
 }
-.item [data-slot].equipped {
-  color: #09212b;
+.slot span {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1;
+}
+/* A dot marks what is in your hand. */
+.slot.held::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sun);
+}
+.slot.dragging {
+  z-index: 3;
+  cursor: grabbing;
+  box-shadow: 0 8px 22px #02142399;
+}
+.slot.over {
+  outline: 2px solid var(--highlight);
+}
+.item .take {
   background: var(--highlight);
+  color: #102125;
 }
-.item [data-slot] option {
-  color: white;
-  background: #0c1e2d;
+.phone .item .take:enabled:hover {
+  background: #8bebdc;
 }
 .item .entry > svg {
   flex: none;
@@ -645,14 +726,8 @@ dialog.phone::backdrop {
 }
 .itemActions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-}
-.itemActions + .itemActions {
-  margin-top: 6px;
-}
-.itemActions [data-rocket='launch'] {
-  background: var(--highlight);
-  color: #102125;
 }
 .itemActions button {
   border-radius: 11px;
@@ -662,13 +737,15 @@ dialog.phone::backdrop {
   gap: 5px;
   flex: 1;
 }
-.itemActions button[data-use] {
-  flex: 1.36;
-  color: var(--highlight);
-  background: #45dbc322;
-}
 .empty {
   text-align: center;
+}
+/* Shortcut keys mean nothing on a touchscreen. */
+@media not (pointer: fine) {
+  .slot kbd,
+  .phone .hotkey {
+    display: none;
+  }
 }
 .unsaved {
   font-size: 11px;

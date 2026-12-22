@@ -46,7 +46,7 @@ export const badges = {
   visitors: ['В любую погоду', 'Come rain or shine', 'Погладьте всех 9 кошек-гостей', 'Pet all nine visiting cats'],
 }
 
-// Stable shortcuts survive empty stacks, storage moves and seasonal changes.
+// Stable shortcuts survive empty stacks and seasonal changes.
 export const slotKeys = '1234567890'
 const defaults = { lens: '1', rockets: '2', sparklers: '3', snowball: '4', petards: '8', owls: '9' }
 const kept = Object.keys(defaults)
@@ -145,8 +145,6 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let rockets = Number.isSafeInteger(data.rockets) && data.rockets > 0 ? data.rockets : 0
   let sparklers = Number.isSafeInteger(data.sparklers) && data.sparklers > 0 ? data.sparklers : 0
   const crackers = Object.fromEntries(crackerIds.map(id => [id, Number.isSafeInteger(data[id]) && data[id] > 0 ? data[id] : 0]))
-  const stored = known(data.stored, ['lens', ...(rockets ? ['rockets'] : []), ...(sparklers ? ['sparklers'] : []),
-    ...crackerIds.filter(id => crackers[id])])
   let steps = Number.isSafeInteger(data.steps) && data.steps > 0 ? data.steps : 0
   const availableThemes = () => Object.keys(themes).filter(id => id !== 'signal' || found.has('granite'))
   let wallpaper = availableThemes().includes(data.wallpaper) ? data.wallpaper : null
@@ -158,7 +156,6 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       petted: [...petted],
       found: [...found],
       earned: [...earned],
-      stored: [...stored],
       ...(kept.some(id => slots[id] !== defaults[id]) && { slots: Object.fromEntries(kept.map(id => [id, slots[id]])) }),
       ...(rockets && { rockets }),
       ...(sparklers && { sparklers }),
@@ -201,11 +198,6 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!earned.has('secret')) unlock('secret')
     else save()
   }
-  function move(id) {
-    if (id !== 'lens' && !(id === 'rockets' && rockets) && !(id === 'sparklers' && sparklers) && !crackers[id]) return
-    if (!stored.delete(id)) stored.add(id)
-    save()
-  }
   function theme(id) {
     if (!availableThemes().includes(id)) return
     wallpaper = id === 'default' ? null : id
@@ -222,7 +214,6 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     petted,
     found,
     earned,
-    stored,
     cans,
     slotFor: id => slots[id],
     itemAt,
@@ -231,11 +222,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     takeSparklers(count) {
       if (!Number.isSafeInteger(count) || count < 1) return
       sparklers = Math.min(Number.MAX_SAFE_INTEGER, sparklers + count)
-      stored.delete('sparklers')
       save()
     },
     useSparkler() {
-      if (!sparklers || stored.has('sparklers')) return false
+      if (!sparklers) return false
       sparklers--
       save()
       return true
@@ -244,11 +234,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     takeCrackers(id, count) {
       if (!isCracker(id) || !Number.isSafeInteger(count) || count < 1) return
       crackers[id] = Math.min(Number.MAX_SAFE_INTEGER, crackers[id] + count)
-      stored.delete(id)
       save()
     },
     useCracker(id) {
-      if (!crackers[id] || stored.has(id)) return false
+      if (!crackers[id]) return false
       crackers[id]--
       save()
       return true
@@ -257,11 +246,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     takeRockets(count) {
       if (!Number.isSafeInteger(count) || count < 1) return
       rockets = Math.min(Number.MAX_SAFE_INTEGER, rockets + count)
-      stored.delete('rockets')
       save()
     },
     useRocket() {
-      if (!rockets || stored.has('rockets')) return false
+      if (!rockets) return false
       rockets--
       save()
       return true
@@ -271,7 +259,6 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     petCat,
     discover,
     availableThemes,
-    move,
     theme,
     step,
     get wallpaper() {

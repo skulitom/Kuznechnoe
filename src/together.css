@@ -142,20 +142,13 @@
     top: calc(max(25px, env(safe-area-inset-top)) + 136px);
   }
 }
-@media (max-width: 990px) {
+@media (max-width: 990px), (max-height: 600px) {
   #walkFriend {
-    top: calc(max(14px, env(safe-area-inset-top)) + 174px);
+    top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   }
-}
-/* Leave the second row to the view switcher on short phones. */
-@media (max-height: 600px) and (min-width: 711px) {
-  #walkFriend {
-    top: 54px;
-  }
-}
-@media (max-width: 710px) and (max-height: 600px) {
-  #walkFriend {
-    top: 174px;
+  /* Messages wait below the friends. */
+  #app[data-mode='walk']:has(#walkFriend:not([hidden])) #status {
+    top: calc(max(14px, env(safe-area-inset-top)) + 152px);
   }
 }
 @media (max-width: 500px), (max-width: 710px) and (max-height: 600px) {
@@ -165,14 +158,6 @@
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-  }
-}
-@media (max-height: 360px) and (min-width: 500px) and (max-width: 710px) {
-  #walkFriend {
-    top: 110px;
-  }
-  #app[data-mode='walk']:has(#walkFriend:not([hidden])) #status {
-    max-width: calc(100vw - 360px);
   }
 }
 #app.locked #walkFriend {
@@ -326,7 +311,7 @@ dialog.together {
   width: 100%;
   color: #14272b;
 }
-@media (max-width: 1399px) {
+@media (max-width: 1180px) {
   #together span {
     display: none;
   }
@@ -341,38 +326,8 @@ dialog.together {
     height: 39px;
   }
 }
-@media (max-width: 1110px) and (min-width: 761px) {
-  #tools #together {
-    position: absolute;
-    right: 0;
-    top: 52px;
-  }
-}
 @media (max-width: 500px) {
-  #tools #together {
-    position: absolute;
-    right: 0;
-    top: 55px;
-    height: 41px;
-    width: 41px;
-  }
   dialog.together {
     padding: 22px;
-  }
-}
-@media (max-width: 435px) {
-  #tools #together {
-    top: 108px;
-    right: 0;
-  }
-  #app #status {
-    max-width: calc(100vw - 135px);
-  }
-}
-@media (max-height: 600px) {
-  #tools #together {
-    position: absolute;
-    right: 0;
-    top: 45px;
   }
 }

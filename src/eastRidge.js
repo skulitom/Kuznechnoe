@@ -72,6 +72,26 @@ export function basinDistance(p, x, z) {
   return outlineDistance(p, x, z)
 }
 
+// Waste blocks tipped with the granite sand, in groups along the old banks. Quarry waste
+// filled the pond, so a few pieces should show, but their places and sizes are estimates.
+export function fillBlocks(data) {
+  if (!data.infill) return []
+  let seed = 5881
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const blocks = []
+  for (const [x, z, count, size] of [
+    [1594, 33, 6, 0.5], [1609, 55, 9, 0.74], [1631, 44, 5, 0.42], [1628, 71, 8, 0.86], [1655, 58, 6, 0.55],
+    [1662, 84, 9, 0.8], [1690, 78, 6, 0.62], [1702, 104, 7, 0.9], [1580, 26, 6, 0.68], [1735, 96, 5, 0.7],
+  ])
+    for (let i = 0; i < count; i++) {
+      const a = 6.28 * rand(), d = 0.4 + 4.6 * rand() ** 1.5, u = x + Math.cos(a) * d, v = z + Math.sin(a) * d
+      const r = size * (i ? 0.22 + 0.6 * rand() : 1.1)
+      const block = { x: u, z: v, r, spin: 6.28 * rand(), flat: 0.4 + 0.4 * rand(), deep: 0.6 + 0.35 * rand(), cut: 0.35 }
+      if (basinDistance(data.infill, u, v) > 0 && Math.hypot(u - glade[0], v - glade[1]) > 2.6) blocks.push(block)
+    }
+  return blocks
+}
+
 // The line of the woods runs from (1739.5,226.3) to (1866.4,388.7)
 // on the NE side. Approximate the other edges at the foot of the slopes.
 export const pineBasin = [

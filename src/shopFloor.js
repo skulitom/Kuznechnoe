@@ -88,10 +88,12 @@ export function shopFloor({
     if (door) return level + door.entry.height
     return inRoom(...p) ? level + (typeof height === 'function' ? height(...p) : height) : Infinity
   }
-  // This part of a larger block answers for its own walls.
+  // This part of a larger block answers for its own walls. A house of its
+  // own may have doors on any side.
+  const round = freestanding ? 0.6 : skin
   function beside(x, z) {
     const p = coords(x, z)
-    return !!p && p[0] > shell.left - skin && p[0] < shell.right + skin && p[1] > shell.front - 0.6 && p[1] < shell.back + skin
+    return !!p && p[0] > shell.left - round && p[0] < shell.right + round && p[1] > shell.front - 0.6 && p[1] < shell.back + round
   }
   function blocked(x, z, state) {
     const p = coords(x, z)

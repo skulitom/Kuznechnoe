@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { places } from '../src/places.js'
+import { controlSheet } from '../src/controls.js'
+
+const store = new Map([['kuznechnoe.hints.v1', '{"walk":1,"fuse":1}']])
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) },
+})
+const { learn, learned } = await import('../src/hints.js')
+
+test('a tip stops once it is learned and is remembered on the next visit', () => {
+  assert(learned('walk') && learned('fuse') && !learned('fuse', 2) && !learned('swim'))
+  learn('swim')
+  learn('fuse')
+  assert(learned('swim') && learned('fuse', 2))
+  assert.deepEqual(JSON.parse(store.get('kuznechnoe.hints.v1')), { walk: 1, fuse: 2, swim: 1 })
+})
+
+test('phones never hear about keys', () => {
+  const icon = () => ''
+  for (const mode of ['aerial', 'walk']) {
+    assert(!controlSheet({ icon, touch: true, mode }).includes('<kbd>'))
+    assert(controlSheet({ icon, touch: false, mode }).includes('<kbd>'))
+  }
+  // Place notes are shared by phones and computers. The prompt on the spot names the key.
+  for (const place of places)
+    for (const note of [place.about, place.aboutRu])
+      assert(!/(press|\u043d\u0430\u0436\u043c\u0438\u0442\u0435) [A-Z\u0415]\b|left.click|\u041b\u041a\u041c/i.test(note || ''), place.id)
+})
