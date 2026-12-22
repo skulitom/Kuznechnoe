@@ -108,6 +108,7 @@ import { bankPath, climb, gablePath, bankTrees, gradeBank, forkGarden, forkBalco
 import { hill, hillTrees, hillPaths, hillPoint, hillRock, shelf, bankRock } from '../src/lookout.js'
 import { outcropSurface } from '../src/outcrop.js'
 import { jointed, rockBack } from '../src/outcropPlan.js'
+import { findPlaces, sharePlaces, withPlaces } from '../src/groundPlaces.js'
 import { depot, mail, planCoordinates } from '../src/plazas.js'
 import { finlandLine, ladogaLine, carPoster, hallPoster, nearDiagram } from '../src/railDiagram.js'
 import {
@@ -4293,6 +4294,35 @@ test('the granite above Gagarina, tree collisions and the rear strip below Yubil
   }
   assert.equal(s.jump, 0)
   assert.ok(s.x > hill.x + 3)
+})
+
+test('every tile of ground keeps the shader details of the places on it', () => {
+  const glsl = `
+    float d=0.; // if(rockP.x>1. && rockP.x<2.){ only a comment }
+    if(rockP.x>10. && rockP.x<30. && rockP.z> -20. && rockP.z<20.){ if(d>.5){ d=1.; } }
+    if(season.z<.5 && town.x>-90.5 && town.x< -60. && town.y>0. && town.y<8.){ d=2.; }
+    if(rockP.x>5. || d>1.){ d=3.; }
+    if(rockP.x>70. && abs(d-5.)<2.){ d=4.; } else { d=5.; }
+    if(rockP.x>40. && rockP.y<3.){ d=6.; }
+    if(d<7.){ d=7.; }`
+  const places = findPlaces(glsl)
+  assert.deepEqual(places.map((p) => p.box), [[10, 30, -20, 20], [-90.5, -60, -8, 0], [40, Infinity, -Infinity, Infinity]])
+  // The texture coordinates behind `town` start at the south-west corner of the ground.
+  const ground = readFileSync(new URL('../src/landscape.js', import.meta.url), 'utf8')
+  assert.ok(ground.includes('uv[k * 2 + 1] = 1 - z / (dim - 1)') && ground.includes('vec2 town=m-vec2(2800.);'))
+  const none = withPlaces(glsl, new Set())
+  for (const kept of ['only a comment', 'd=3.', 'd=4.', 'd=5.', 'd=7.']) assert.ok(none.includes(kept), kept)
+  for (const cut of ['d=1.', 'd=2.', 'd=6.']) assert.ok(!none.includes(cut), cut)
+  assert.equal(withPlaces(glsl, new Set([0, 1, 2])), glsl)
+  const tiles = []
+  for (let x = -100; x < 100; x += 25) for (let z = -100; z < 100; z += 25) tiles.push([x, x + 25, z, z + 25])
+  for (const most of [1, 2, 4]) {
+    const { programs, uses } = sharePlaces(places, tiles, most)
+    assert.ok(programs.length <= most)
+    tiles.forEach(([west, east, north, south], i) => places.forEach(({ box }, k) => {
+      if (box[0] < east && box[1] > west && box[2] < south && box[3] > north) assert.ok(programs[uses[i]].has(k))
+    }))
+  }
 })
 
 test('the rock above Gagarina runs down the bank in jointed sheets and can be walked from toe to crest', () => {

@@ -13,12 +13,19 @@ const hash = (i, j) => {
 // steps between flat-lying sheets where `amount` is 1 and keeps the smooth surface at 0.
 export function jointed(dome, { angle = 0.3, wide = 1.5, long = 2.5, sheet = 0.22, uneven = 0.07, seam = 0.07 } = {}) {
   const c = cos(angle), s = sin(angle), rim = 0.09
-  const tread = (i, j, shift, x, z, smooth) => {
-    const a = (i + 0.5) * wide, b = (j + 0.5 - shift) * long
-    const middle = dome(a * c - b * s, a * s + b * c)
-    // Lay the block on the nearest sheet, tilted a little less than the dome.
-    const level = (floor(middle / sheet + 0.6 * hash(i, j)) + 0.4) * sheet
-    return level + max(-0.35, min(0.35, smooth - middle)) * 0.5 + uneven * (hash(j, i + 31) - 0.5)
+  // Every sample on a block shares its middle, so look the block up after the first one.
+  const blocks = new Map()
+  const tread = (i, j, shift, smooth) => {
+    const key = i * 4096 + j
+    let block = blocks.get(key)
+    if (!block) {
+      const a = (i + 0.5) * wide, b = (j + 0.5 - shift) * long
+      const middle = dome(a * c - b * s, a * s + b * c)
+      // Lay the block on the nearest sheet, tilted a little less than the dome.
+      const level = (floor(middle / sheet + 0.6 * hash(i, j)) + 0.4) * sheet
+      blocks.set(key, (block = [middle, level, uneven * (hash(j, i + 31) - 0.5)]))
+    }
+    return block[1] + max(-0.35, min(0.35, smooth - block[0])) * 0.5 + block[2]
   }
   return (x, z, amount = 1) => {
     const smooth = dome(x, z)
@@ -33,9 +40,9 @@ export function jointed(dome, { angle = 0.3, wide = 1.5, long = 2.5, sheet = 0.2
       const shift = hash(k, 7), b = along / long + shift, j = floor(b), t = b - j
       const near = min(t, 1 - t) * long
       if (k === i) crack = max(crack, hash(k * 3, j + (t > 0.5 ? 1 : 0)) > 0.25 ? exp(-near / 0.07) : 0)
-      const here = tread(k, j, shift, x, z, smooth)
+      const here = tread(k, j, shift, smooth)
       if (near > rim) return here
-      const next = tread(k, t < 0.5 ? j - 1 : j + 1, shift, x, z, smooth)
+      const next = tread(k, t < 0.5 ? j - 1 : j + 1, shift, smooth)
       return here + (next - here) * (0.5 - 0.5 * ease(near / rim))
     }
     let y = row(i)

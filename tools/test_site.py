@@ -44,6 +44,7 @@ def open_view(mobile=False, fallback=False):
     if url == base:
         page.route("**/*", static)
     ignore_real_mouse(page)
+    page.add_init_script("window.checkShaders = true")
     if fallback:
         page.add_init_script(
             """const ctx=HTMLCanvasElement.prototype.getContext

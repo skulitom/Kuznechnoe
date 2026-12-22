@@ -17,14 +17,24 @@ export function outcropSurface({ box, angle = 0, step = 0.125, top, moss = () =>
     return [x0 + c * u - s * v, z0 + s * u + c * v]
   }
   const height = new Float32Array(cols * rows).fill(-1e3), relief = new Float32Array(cols * rows).fill(-1)
+  const sample = (i, j) => {
+    const [x, z] = place(i, j), k = j * cols + i
+    if (x < west || x > east || z < north || z > south) return -1e3
+    const ground = H(x, z), y = top(x, z, ground)
+    relief[k] = y - ground
+    height[k] = Math.max(y, ground - 0.3)
+    return relief[k]
+  }
+  // Try every fourth point first, then fill in only where rock is close to the surface.
+  const wideCols = (cols - 1) / 4 + 1, wideRows = (rows - 1) / 4 + 1, near = new Uint8Array(wideCols * wideRows)
+  for (let j = 0; j < wideRows; j++)
+    for (let i = 0; i < wideCols; i++)
+      if (sample(i * 4, j * 4) > -0.8)
+        for (let b = Math.max(0, j - 1); b <= Math.min(wideRows - 1, j + 1); b++)
+          for (let a = Math.max(0, i - 1); a <= Math.min(wideCols - 1, i + 1); a++) near[b * wideCols + a] = 1
   for (let j = 0; j < rows; j++)
-    for (let i = 0; i < cols; i++) {
-      const [x, z] = place(i, j)
-      if (x < west || x > east || z < north || z > south) continue
-      const ground = H(x, z), y = top(x, z, ground), k = j * cols + i
-      relief[k] = y - ground
-      height[k] = Math.max(y, ground - 0.3)
-    }
+    for (let i = 0; i < cols; i++)
+      if ((i % 4 || j % 4) && near[Math.round(j / 4) * wideCols + Math.round(i / 4)]) sample(i, j)
   const shown = (k, n) => {
     for (const a of [k, k + n, k + n * cols, k + n * cols + n]) if (height[a] < -500) return false
     for (let b = 0; b <= n; b++) for (let a = 0; a <= n; a++) if (relief[k + a + b * cols] > -0.12) return true

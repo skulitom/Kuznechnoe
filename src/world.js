@@ -83,6 +83,9 @@ function compileShadows(renderer, scene, sun, ambient) {
 
 export async function createWorld(canvas, townData, progress) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  // Reading the error logs of two hundred programs back from the graphics card holds up the
+  // first frame. The site test asks for them, so a broken shader still fails before release.
+  renderer.debug.checkShaderErrors = !import.meta.env?.PROD || !!window.checkShaders
   const gl = renderer.getContext(),
     debug = gl.getExtension('WEBGL_debug_renderer_info')
   const software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
@@ -168,18 +171,19 @@ export async function createWorld(canvas, townData, progress) {
   const streams = channels(data, H, roads)
   const tracks = snowTracks()
   const shade = treeShade()
-  const tile = turf(scene, raw, grass, season, assets, cover, streams, data.infill, tracks, shade)
+  const tiles = turf(scene, raw, grass, season, assets, cover, streams, data.infill, tracks, shade)
   const levels = waterLevels(data.lakes)
   const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight)
   const materials = outdoorMaterials(climate)
   const output = sceneOutput(renderer, materials.prepare)
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile')
-  // Start the two expensive terrain programs while the CPU builds the town.
-  // All ground tiles share this material, including the seasonal uniforms.
+  // Start the expensive terrain programs while the CPU builds the town.
   if (parallel) {
-    materials.prepare(tile.material)
-    output.prepare(tile.material)
-    renderer.compile(tile, camera, scene)
+    for (const tile of tiles) {
+      materials.prepare(tile.material)
+      output.prepare(tile.material)
+      renderer.compile(tile, camera, scene)
+    }
     gl.flush()
   }
   await townImages.ready
