@@ -441,7 +441,6 @@ test('inventory slots are stable across stock changes, exchange numbers and surv
   assert.deepEqual(Array.from('1234', bag.itemAt), first)
   bag.assignSlot('rockets', '0')
   bag.assignSlot('lens', '3')
-  bag.move('rockets')
   bag.takeSparklers(1)
   bag.useSparkler()
   for (const bad of [['nothing', '9'], ['lens', '10'], ['lens', 1], ['__proto__', '3']]) bag.assignSlot(...bad)
@@ -449,12 +448,12 @@ test('inventory slots are stable across stock changes, exchange numbers and surv
   assert.equal(after.slotFor('rockets'), '0')
   // Berries and burs start on 0, so they changed places with the rockets.
   assert.deepEqual(Array.from('01234', after.itemAt), ['rockets', 'sparklers', 'finds', 'lens', 'snowball'])
-  assert.ok(after.stored.has('rockets') && after.rockets === 4)
+  assert.equal(after.rockets, 4)
   data = JSON.stringify({ ...after.state(), slots: { ...after.state().slots, rockets: '3' } })
   assert.deepEqual(Array.from('1234', pocket(undefined, storage).itemAt), first)
 })
 
-test('phone logs each petted cat once, independent of steps, discoveries and inventory moves', () => {
+test('phone logs each petted cat once, independent of steps and discoveries', () => {
   let data
   const awards = []
   const store = () => ({ getItem: () => data, setItem: (_, text) => { data = text } })
@@ -473,12 +472,9 @@ test('phone logs each petted cat once, independent of steps, discoveries and inv
   for (const secret of secrets) {
     bag.discover(secret.id)
     bag.discover(secret.id)
-    bag.move(secret.id)
   }
-  assert.equal(bag.stored.size, 0)
   assert.deepEqual(awards, ['pet', 'cats', 'steps', 'secret'])
   bag.theme('signal')
-  bag.move('lens')
   bag.step()
   const saved = pocket(id => awards.push(id), store)
   assert.equal(saved.steps, 104)
@@ -486,7 +482,6 @@ test('phone logs each petted cat once, independent of steps, discoveries and inv
   assert.deepEqual([...saved.petted], cats.map(c => c.name))
   assert.deepEqual(saved.state().seen, saved.state().petted)
   assert.equal(saved.wallpaper, 'signal')
-  assert.deepEqual([...saved.stored], ['lens'])
   assert.equal(saved.found.size, secrets.length)
   saved.theme('default')
   assert.equal(saved.wallpaper, null)
@@ -499,7 +494,7 @@ test('old collectibles leave the phone without resetting other progress or claim
   const data = JSON.stringify({ found: ['lagoon', 'ember', 'lilac'], stored: ['lilac', 'lens'],
     wallpaper: 'ember', steps: 512, earned: ['find', 'eggs', 'steps'], petted: ['Ryzhik'] })
   const bag = pocket(undefined, () => ({ getItem: () => data, setItem() {} }))
-  assert.deepEqual(bag.state(), { found: [], stored: ['lens'], wallpaper: 'ember', steps: 512,
+  assert.deepEqual(bag.state(), { found: [], wallpaper: 'ember', steps: 512,
     earned: ['steps'], petted: ['Ryzhik'], seen: ['Ryzhik'] })
   assert.ok(!bag.availableThemes().includes('signal'))
   bag.discover('lilac')
@@ -514,7 +509,7 @@ test('missing or corrupted browser storage leaves phone progress usable in memor
   for (const raw of ['{', 'null', '{"seen":[123],"stored":["none"],"steps":-7,"wallpaper":"unknown"}']) {
     const bag = pocket(undefined, () => ({ getItem: () => raw }))
     assert.equal(bag.steps, 0)
-    assert.equal(bag.seen.size + bag.stored.size, 0)
+    assert.equal(bag.seen.size, 0)
     assert.equal(bag.wallpaper, null)
   }
 })
@@ -526,7 +521,6 @@ test('standalone phone can recover a tab save if local storage disappears on rel
   const before = pocket(undefined, empty, tab)
   before.petCat('Busya')
   before.discover('granite')
-  before.move('lens')
   before.step()
   const after = pocket(undefined, empty, tab)
   assert.deepEqual(after.state(), before.state())
@@ -9108,16 +9102,13 @@ test('the upstairs counter offers repeatable six-packs, and storage survives a r
   bag.takeRockets(rocketStand.pack)
   bag.takeRockets(rocketStand.pack)
   assert.equal(bag.rockets, 12)
-  bag.move('rockets')
+  // Older saves could lock items away in Storage. They are simply yours again.
+  saved = JSON.stringify({ ...JSON.parse(saved), stored: ['rockets', 'lens'] })
   const reloaded = pocket(undefined, storage)
-  assert.ok(!reloaded.useRocket())
-  reloaded.move('rockets')
   assert.ok(reloaded.useRocket())
+  assert.ok(!('stored' in reloaded.state()))
   assert.equal(pocket(undefined, storage).rockets, 11)
   reloaded.takeSparklers(rocketStand.pack)
-  reloaded.move('sparklers')
-  assert.ok(!pocket(undefined, storage).useSparkler())
-  reloaded.move('sparklers')
   assert.ok(reloaded.useSparkler())
   assert.equal(pocket(undefined, storage).sparklers, 5)
 })
