@@ -1761,7 +1761,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   for (let k = 0; k < 14; k++) rand()
   const wind = stonemason({ scene, frame, H, rod, assets, season, plants, solid, Batch, apron, surface })
   avenue({ roads: data.roads, lookup: roadLookup, H, plants, rod, frame, solid })
-  crossingDetails({ solid, paths: works.paths, handrails: works.handrails, frame, rod, cable, H, tops, season, assets, scene, Batch })
+  crossingDetails({ solid, plants, paths: works.paths, handrails: works.handrails, frame, rod, cable, H, tops, season, assets, scene, Batch })
   const residentialHeight = residences({
     redWalls,
     season,

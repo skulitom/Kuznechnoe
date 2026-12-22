@@ -5,7 +5,7 @@ import { deckWidth } from './railMarsh.js'
 import { inGarden } from './allotmentPlan.js'
 import { gardenMargin, gardenPoint } from './pondGardens.js'
 import { footRails } from './railFootpath.js'
-import { collar, forkPosts, pondAxes, pondFixtures, trimPondVerge } from './pondFork.js'
+import { collar, forkPosts, pondAxes, pondFixtures, pondWillows, trimPondVerge } from './pondFork.js'
 import { planCoordinates, walkingLevel } from './plazas.js'
 
 // Geometry and collision height share a set of treads. The mapped alignment
@@ -149,6 +149,8 @@ function gardenRails(paths) {
     for (const side of [-1, 1]) {
       let previous
       for (const [i, { x, y, z, run }] of treads.entries()) {
+        // The lower flight runs out onto an open grass bank above the fork.
+        if (x < 605) break
         const end = i === treads.length - 1
         if (!landing && !end && i % 4) continue
         const u = i === 0 ? -run / 2 : end ? run / 2 : 0
@@ -248,7 +250,8 @@ export function crossingDetails(options) {
     const point = (p, height) => frame(p.x, height, p.z, angle).local(0, 0, 0)
     const left = point(a, a.top), right = point(b, b.top)
     rod(left, right, 0.029, steel)
-    rod(point(a, a.top - 0.49), point(b, b.top - 0.49), 0.022, steel)
+    if (a.x > 635 || cross) rod(point(a, a.top - 0.49), point(b, b.top - 0.49), 0.022, steel)
+    else rod(point(a, a.y + 0.12), right, 0.018, steel)
     if (!cross) rod(point(a, a.y - 0.18), point(b, b.y - 0.18), 0.055, 0x4b3b30)
     const side = left.clone().set(a.z - b.z, 0, b.x - a.x).normalize()
     const edge = (p, d) => {
@@ -261,6 +264,7 @@ export function crossingDetails(options) {
   }
   finishSlabs(slabs, options)
   pondFixtures(options)
+  pondWillows(options)
   // Wires on short roadside poles follow the descent to the pond.
   for (const side of [-1, 1]) {
     let last
@@ -269,7 +273,7 @@ export function crossingDetails(options) {
         ? [
             [684, -48],
             [661.41, -69.36],
-            gardenPoint(-19.1, 4.97),
+            gardenPoint(-16.32, 6.29),
             [566, -113.8],
             [541, -114.9],
           ]
@@ -282,7 +286,7 @@ export function crossingDetails(options) {
           ]
     for (const [dx, dz] of line) {
       const { box, local, lamp } = frame(dx, H(dx, dz), dz, dx > 585 ? 0.51 : 0.09)
-      const top = dx > 620 && dx < 624 ? 9.18 : 8.37
+      const top = dx > 620 && dx < 625 && side < 0 ? 9.18 : 8.37
       const beam = top - 1.31
       rod(local(0, -0.32, 0), local(0, top - 0.04, 0), 0.119, 0x382d25)
       for (const h of [0.29, 0.96, beam - 0.09, beam + 0.11, top - 0.43])

@@ -40,7 +40,8 @@ const greenhouses = [
   [plot(7.15, 11.94, 2.27, 4.51, 0.84), true],
   [plot(3.38, 17.14, 2.43, 5.3, 0.14), false],
 ]
-const gate = plot(0.84, 6.44, 1.02, 0.093, 0.03)
+const gateU = 1.62
+const gate = plot(gateU, 6.44, 1.02, 0.093, 0.03)
 const lines = [
   [gate.point(-0.51, 0), gardenPoint(-4.98, 5.77), gardenPoint(-13.55, 6.21), gardenPoint(-18.6, 7.91)],
   [gate.point(0.51, 0), gardenPoint(3.08, 6.19), gardenPoint(12.87, 8.39), gardenPoint(21.12, 10.23)],
@@ -204,7 +205,7 @@ function greenhouse([p, arch], { H, frame, rod, glass, wood }) {
 
 function gardenFence({ frame, H, rod, mesh, tops, wood }) {
   const { local, box } = frame(gate.x, H(gate.x, gate.z), gate.z, gate.a)
-  const rust = 0x5f4331
+  const rust = 0x403b32
   for (const sign of [-1, 1]) {
     const side = sign * 0.506
     box(side, 0.778, 0, 0.077, 1.97, 0.094, rust)
@@ -217,7 +218,7 @@ function gardenFence({ frame, H, rod, mesh, tops, wood }) {
   )
   wood.face(
     [local(-0.49, 0.024, 0), local(0.49, 0.024, 0), local(0.49, 1.73, 0), local(-0.49, 1.73, 0)],
-    0x513425,
+    0x282823,
     [0, 0, 0.56, 0, 0.56, 1, 0, 1],
   )
   box(0.449, 0.86, -0.04, 0.053, 1.57, 0.042, 0x483a2f)
@@ -257,18 +258,12 @@ export function pondGardens(options) {
   const { frame, rod, strip, turnoff, H, plants } = options
   let seed = 61
   const rand = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
+  // The side track runs uphill beside the mesh. Only a worn foot
+  // passage crosses the grassy verge from the landing to the gate.
   strip(
     turnoff,
-    [gardenPoint(1.61, 0.43), gardenPoint(1.66, 2.32), gardenPoint(1.46, 5.98)],
-    3.66,
-    0.066,
-    0xc9c2b9,
-    16.14,
-  )
-  strip(
-    turnoff,
-    [gardenPoint(2.12, 1.86), gardenPoint(4.73, 2.35), gardenPoint(9.34, 3.55), gardenPoint(15.32, 4.76)],
-    4.26,
+    [gardenPoint(2.48, 0.81), gardenPoint(5.26, 2.31), gardenPoint(9.34, 3.55), gardenPoint(15.32, 4.76)],
+    2.72,
     0.063,
     0xbcae9a,
     8.61,
@@ -279,8 +274,8 @@ export function pondGardens(options) {
   // Kitchen garden. The patchy dark back of the mesh has boards of
   // different lengths, then a row of bare whips and raised beds.
   for (let i = 0; i < 37; i++) {
-    const [x, z] = gardenPoint(0.14 - 0.16 * i, 6.64 - 0.017 * i)
-    const height = 0.91 + rand() * 0.46
+    const [x, z] = gardenPoint(-0.28 - 0.16 * i, 8.23 - 0.017 * i)
+    const height = 0.63 + rand() * 0.34
     frame(x, H(x, z), z, axis).box(0, height / 2, 0, 0.144, height, 0.048, i % 2 ? 0x463829 : 0x62503c)
   }
   for (let i = 0; i < 4; i++) {
@@ -339,5 +334,20 @@ export function pondGardens(options) {
         for (const t of [-0.22, 0.22]) rod(local(0, 0, 0), local(t, h * 0.71, rand() * 0.34), 0.012, 0x544637)
       }
     }
+  }
+  for (let i = 0; i < 168; i++) {
+    const w = 2.42 + rand() * 3.54
+    const u = 0.45 + rand() * Math.min(4.95, (w - 1.21) * 1.33)
+    const [x, z] = gardenPoint(u, w)
+    const path = Math.abs(u - gateU) < 0.39
+    plants.meadow.push(x, H(x, z) - 0.026, z, path ? 0.074 : 0.14 + rand() * 0.28)
+  }
+  // Young growth in the kitchen gardens breaks up the line of gables.
+  for (let i = 0; i < 75; i++) {
+    const u = -9.2 + 21 * rand(), w = 8.15 + rand() * 8.18
+    const [x, z] = gardenPoint(u, w)
+    if (crowded(x, z) || (u < -1.1 && u > -4.93 && w < 14.8)) continue
+    const h = u > 4.85 ? 0.77 + rand() * 1.36 : 2.29 + rand() * 2.4
+    plants.shrubs.push(x, H(x, z) - 0.08, z, h, 4 + i % 4, rand() * 0.51, rand() * 0.53, rand())
   }
 }

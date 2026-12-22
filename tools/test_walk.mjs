@@ -2154,7 +2154,7 @@ test('the shortcut from Zavodskaya to No. 5 stays open past the play yard and ga
   }
 })
 
-import { pondAxes, collar, forkPosts, forkPaving } from '../src/pondFork.js'
+import { pondAxes, collar, forkPosts, forkPaving, pondWillows } from '../src/pondFork.js'
 
 test('the climbing track turns between the pole and the concrete collar at the pond fork', () => {
   const { spur, branch, through, end } = pondAxes(town)
@@ -2185,6 +2185,31 @@ test('the climbing track turns between the pole and the concrete collar at the p
       previous = height
       for (const side of [-0.64, 0.64]) assert.ok(!player.start(a + side, b, 0)?.error)
     }
+  }
+})
+
+test('the summer willow crowns screen the pond but leave both roads clear at the fork', () => {
+  const roads = roadIndex(town.roads)
+  const plants = { shrubs: [] }
+  function rod(a, b) {
+    for (const p of [a, b]) assert.ok(!roads.blocked(p.x, p.z, null, 0.32))
+  }
+  pondWillows({ H, plants, rod })
+  const [x, z] = places.find(p => p.id === 'pond-fork').walk
+  const eye = approaches(town, H).level(x, z) + 1.77
+  // Along the waterline to the right of the road, each ray should meet
+  // leafy growth above eye level. Negative variation drops it in winter.
+  for (let angle = 282; angle <= 305; angle += 2) {
+    const a = angle * Math.PI / 180
+    let screen = false
+    for (let i = 0; i < plants.shrubs.length; i += 8) {
+      const [u, y, w, h, , , , variation] = plants.shrubs.slice(i, i + 8)
+      const across = (u - x) * Math.cos(a) + (w - z) * Math.sin(a)
+      const ahead = (u - x) * Math.sin(a) - (w - z) * Math.cos(a)
+      if (ahead > 0 && ahead < 24 && Math.abs(across) < h * 0.45 && y + h > eye + 0.45 && variation < 0)
+        screen = true
+    }
+    assert.ok(screen, 'missing willow cover at ' + angle)
   }
 })
 

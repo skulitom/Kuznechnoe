@@ -23,7 +23,7 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 | Okunovka woods | open | Two January 2017 panoramas at the descent to the lake | Matched by roadside trees and ditch because the pins differ. The shared viewpoint, bank profile and tree positions are approximate. |
 | Skyline of hills from town | open | | |
 | Lake shore and beach | open | | |
-| Ponds | open | | |
+| Ponds | open | July 2015 views from the garden steps and the fork on the Okunovka route | Willow height, gravel margins, gate offset, lower handrail and downhill pole position |
 | Creek and marsh | open | | |
 
 ## Streets and station

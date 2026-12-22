@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { paving } from './paving.js'
+import { addCrown } from './treePlacement.js'
 
 // The pond road runs west to east, the two ruts leave it towards the north.
 // A common pair of signed distances lets both roads and their verge share a
@@ -110,7 +111,7 @@ export function pondGravel(s, assets, part) {
       // The two pale ruts fan out over a triangle of crushed pink stone.
       float mouth=1.-smoothstep(.1,4.5,d);
       float flare=1.-smoothstep(1.4,8.7,abs(q.x-1.45));
-      float rim=road-1.61-flare*(lanes.x<0.?1.17:.55);
+      float rim=road-1.77-flare*(lanes.x<0.?1.14:.52);
       float apron=max(branch-1.49-mouth*1.39,-d-.46);
       float shoulder=min(rim,apron)+scuff;
       if(shoulder>.23 && coverage>.98)discard;
@@ -120,7 +121,7 @@ export function pondGravel(s, assets, part) {
       float mottling=.78*(grit-.27)+.48*(pieces-.37)+.95*(fleck-.32)+.87*(patchiness-.27);
       float spread=.91*grassClumps(q*vec2(2.8,1.92))+.66*grassClumps(q*8.3)+.32*grassClumps(q*25.7);
       spread*=1.-smoothstep(.04,.22,fwidth(d));
-      float trace=clamp(tyre+.74*scuff+.46*mottling+.62*spread,0.,1.);
+      float trace=clamp(tyre+.74*scuff+.46*mottling+.62*spread+.08*smoothstep(2.,7.,d),0.,1.);
       float arm=1.-smoothstep(1.86,3.67,branch);
       float green=smoothstep(.27,.41,trace)*smoothstep(-.8,2.58,d+1.45*spread)*arm;
       green=max(green,smoothstep(.14,.57,mottling)*smoothstep(-1.51,.54,d)*arm*.82);
@@ -142,9 +143,16 @@ export function pondGravel(s, assets, part) {
       gravel*=vec3(1.18,1.087,.946)*mix(coarse*coarse,coarse,compact);
       gravel*=1.-.23*bare*path;
       gravel+=smoothstep(.36,.58,ballast)*.28;
-      gravel=mix(gravel,gravel*vec3(.58,.53,.38),smoothstep(.97,1.98,road)*.72*(1.-arm));
+      // Pale stone dust between the gardens and the causeway, with
+      // coarser exposed chips at the worn edges and in the ruts.
+      float powder=(1.-path)*smoothstep(-.18,.63,1.72-road-.56*scuff);
+      vec3 fines=vec3(.53,.462,.383)*(.38+.74*soil+.46*dust+.39*patchiness+.32*grit);
+      gravel=mix(gravel,fines,.62*powder);
+      gravel*=1.-.26*smoothstep(1.32,1.98,road)*(1.-arm);
       vec3 leaves=texture2D(laneGrass,q/3.8).rgb*vec3(.43,.66,.248)*clamp(.47+1.84*fleck,.64,1.36);
       vec3 turf=mix(leaves,vec3(.164,.087,.034)*(.52+1.87*grit),.63*season.y);
+      turf*=1.-.42*green;
+      turf+=vec3(.019,.04,.009)*fleck*green;
       float tufts=smoothstep(.15,.84,mask+1.52*(grit-.27)+1.44*(patchiness-.27)+.38*(pieces-.41));
       vec3 color=mix(gravel,turf*clamp(warm,.64,1.31),.93*max(tufts,green*.82));
       float wheel=mix(rut,1.-green,path);
@@ -167,6 +175,41 @@ export const forkPosts = [
   [581.06, -129.95],
   [577.44, -155.18],
 ]
+// Willow stools sit below the causeway. Branches fan along the bank
+// so the crowns screen the pond without reaching into the wheel tracks.
+export function pondWillows({ H, rod, plants }) {
+  for (const [x, z, height] of [
+    [563.3, -122.76, 4.89],
+    [566.42, -122.82, 6.61],
+    [569.8, -123.05, 5.38],
+    [572.81, -123.68, 5.14],
+    [575.1, -124.45, 4.78],
+    [578.2, -126.9, 5.25],
+    [579.82, -106.1, 5.66],
+  ]) {
+    const foot = new T.Vector3(x, H(x, z) - 0.24, z)
+    for (let i = 0; i < 5; i++) {
+      const span = i - 2
+      const t = x * 3.74 + i * 2.38
+      const tip = foot.clone().add(new T.Vector3(
+        span * 0.76 + 0.23 * Math.sin(t),
+        height * (0.72 - 0.06 * Math.abs(span)) + 0.31 * Math.cos(t),
+        Math.sin(t) * 0.61,
+      ))
+      const bend = foot.clone().lerp(tip, 0.47)
+      bend.x += 0.27 * Math.sin(2.8 * t)
+      rod(foot, bend, 0.042, 0x4a4134)
+      rod(bend, tip, 0.026, 0x514537)
+      rod(bend, tip.clone().add(new T.Vector3(0.75 * Math.sin(t), -0.23, 0.41)), 0.014, 0x574c3d)
+      for (const sign of [-1, 1]) {
+        const twig = new T.Vector3(sign * 0.43 + 0.3 * Math.sin(t), 0.66 + 0.3 * Math.cos(t + sign), sign * 0.33)
+        rod(tip, tip.clone().add(twig), 0.009, 0x473d31)
+      }
+      addCrown(plants, tip.x, tip.y - 1.3, tip.z, height * 0.57, 4 + (i % 4), 0.32, 0.41, i * 0.19)
+    }
+  }
+}
+
 export function pondFixtures({ H, frame, rod, cable, tops, solid }) {
   const [x, z] = collar
   const { local } = frame(x, H(x, z), z, 0)
@@ -303,10 +346,9 @@ export function trimPondVerge(plants, data, H) {
     flowers = clear(plants.flowers)
   let seed = 78531
   const rand = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
-  // Willow and young birch on the outside of the bend. The inner verge
-  // is much shorter at the pole. Taller pines rise beyond the two ruts.
+  // Clear the mouth of the turn, with taller pines rising beyond the ruts.
   for (const t of [
-    [566.29, -116.44, 12.75, 1],
+    [564.35, -116.28, 10.88, 3],
     [575.63, -112.7, 7.75, 2],
     [587.63, -129.5, 8.53, 1],
     [578.56, -143.93, 13.38, -2],
@@ -329,17 +371,25 @@ export function trimPondVerge(plants, data, H) {
     if (nearFork(x, z)) continue
     const gap = edge(x, z)
     const close = x > 583 && z < -123
+    const lowBank = x > 584 && x < 591 && z > -125.8 && z < -117
     const tall = close || (x > 592 && z < -114) || (x < 577 && z < -121)
     if (gap < 0.64 || (!tall && !inMeadow(x, z))) continue
-    const h = Math.min(gap * 1.08, tall ? 1.67 + rand() * 2.98 : 0.26 + rand() * 0.57)
+    const height = lowBank ? 0.48 + rand() * 0.82 : tall ? 1.67 + rand() * 2.98 : 0.26 + rand() * 0.57
+    const h = Math.min(gap * 1.08, height)
     shrubs.push(x, H(x, z) - 0.16, z, h, 4 + (i % 4), rand() * 0.74, rand(), rand())
   }
-  for (let i = 0; i < shrubs.length; i += 8) {
-    const x = shrubs[i], z = shrubs[i + 2]
-    if (x < 562 || x > 581 || z > -121 || z < -135) continue
-    const gap = Math.min(1, (x - 562) / 4, (581 - x) / 3)
-    const height = 0.76 + 0.33 * Math.cos(x * 1.16 + z * 0.62)
-    shrubs[i + 3] = Math.min(shrubs[i + 3], height + 4 * (1 - gap))
+  // The July view has a continuous willow screen behind the pole. Follow
+  // the dry lip of each pond, leaving the meadow and the fork itself low.
+  function bank(x, z, height, i) {
+    const gap = edge(x, z)
+    const h = Math.min(height, (gap - 0.5) * 1.28)
+    if (h < 0.6) return
+    shrubs.push(x, H(x, z) - 0.09, z, h, 4 + (i % 4), rand() * 0.58, rand() * 0.53, rand())
+  }
+  for (let i = 0; i < 44; i++) {
+    bank(561 + i * 0.32, -122.66 - rand() * 0.38, 2.3 + rand(), i)
+    bank(575.1 + rand() * 2.75, -123.43 - i * 0.3, 3.8 + rand() * 1.52, i)
+    bank(578.48 + rand() * 2.35, -113.12 + i * 0.36, 2.55 + rand() * 1.93, i)
   }
   for (let i = 0; i < 2900; i++) {
     const x = 571 + rand() * 28,
@@ -354,7 +404,7 @@ export function trimPondVerge(plants, data, H) {
     const y = H(x, z)
     if (i % 3) meadow.push(x, y - 0.018, z, h)
     else grass.push(x, y - 0.035, z, h)
-    if (i % 19 === 0 && gap > 1.41 && ((x < 581 && z < -125) || (x > 585 && z < -120)))
+    if (i % 37 === 0 && gap > 1.41 && z < -130)
       flowers.push(x, y, z, 0.71 * h)
   }
   return { trees: grove, shrubs, grass, meadow, flowers }
