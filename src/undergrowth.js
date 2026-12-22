@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { frond } from './plantAtlas.js'
 import { hillGarden } from './lookout.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { switchClearing } from './rockShip.js'
 import { trackMargin, ruinsPoint, trail, forestTracks, pines } from './forestPlan.js'
 
@@ -20,32 +19,72 @@ export function barkFinish(assets) {
   return material
 }
 
+// Emit the two rings of every tapered branch into the same buffers. This
+// avoids allocating, transforming and merging a geometry per twig. Keep
+// the duplicated seam through the bark so the UVs wrap as on a cylinder.
+function branchGeometry(branches, count) {
+  const positions = new Float32Array(count * 3), normals = new Float32Array(count * 3)
+  const colours = new Float32Array(count * 3), uv = new Float32Array(count * 2)
+  const Index = count > 65535 ? Uint32Array : Uint16Array
+  const indices = new Index(3 * (count - 2 * branches.length))
+  const up = new T.Vector3(0, 1, 0), axis = new T.Vector3(), radial = new T.Vector3()
+  const rotation = new T.Quaternion(), normal = new T.Vector3(), colour = new T.Color()
+  let i = 0, j = 0
+  for (const { a, b, r, t, k, sides } of branches) {
+    axis.subVectors(b, a)
+    const length = axis.length()
+    rotation.setFromUnitVectors(up, axis.normalize())
+    colour.set(k)
+    for (let s = 0; s <= sides; s++) {
+      const u = s / sides, angle = 2 * Math.PI * u
+      radial.set(Math.sin(angle), 0, Math.cos(angle)).applyQuaternion(rotation)
+      normal.copy(radial).addScaledVector(axis, (r - t) / length).normalize()
+      for (let end = 0; end <= 1; end++, i++) {
+        const p = end ? a : b, radius = end ? r : t
+        positions[i * 3] = p.x + radius * radial.x
+        positions[i * 3 + 1] = p.y + radius * radial.y
+        positions[i * 3 + 2] = p.z + radius * radial.z
+        normal.toArray(normals, i * 3)
+        colour.toArray(colours, i * 3)
+        uv[i * 2] = u * Math.max(.35, 5 * r)
+        uv[i * 2 + 1] = end ? 0 : length * .42
+      }
+      if (s) {
+        indices[j++] = i - 4
+        indices[j++] = i - 3
+        indices[j++] = i - 2
+        indices[j++] = i - 3
+        indices[j++] = i - 1
+        indices[j++] = i - 2
+      }
+    }
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.BufferAttribute(positions, 3))
+  geo.setAttribute('normal', new T.BufferAttribute(normals, 3))
+  geo.setAttribute('color', new T.BufferAttribute(colours, 3))
+  geo.setAttribute('uv', new T.BufferAttribute(uv, 2))
+  geo.setIndex(new T.BufferAttribute(indices, 1))
+  return geo
+}
+
 // Low branches at eye level matter here, particularly at the sides of
 // the trail. Build the nearest trunks, knots, stubs and exposed roots in 3D.
 export function woodland(scene, H, assets, plants, rand, ground = H) {
   const bark = []
+  let count = 0
   const { sin, cos } = Math
   const up = new T.Vector3(0, 1, 0)
   function wood(a, b, r, t, k) {
-    const dir = b.clone().sub(a),
-      length = dir.length()
-    const geo = new T.CylinderGeometry(t, r, length, r > 0.12 ? 12 : 6, 1, true)
-    const { uv, position } = geo.attributes
-    const colours = [],
-      colour = new T.Color(k)
-    for (let i = 0; i < position.count; i++) {
-      uv.setXY(i, uv.getX(i) * Math.max(0.35, 5 * r), uv.getY(i) * length * 0.42)
-      colours.push(...colour.toArray())
-    }
-    geo.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
-    geo.applyQuaternion(new T.Quaternion().setFromUnitVectors(up, dir.normalize()))
-    const mid = a.clone().lerp(b, 0.5)
-    geo.translate(mid.x, mid.y, mid.z)
-    bark.push(geo)
+    if (a.equals(b)) return
+    const sides = r > .12 ? 12 : Math.max(r, t) < .032 ? 4 : 6
+    bark.push({ a: a.clone(), b: b.clone(), r, t, k, sides })
+    count += 2 * (sides + 1)
   }
-  function tree(x, z, h, r, pine = false, needles = false) {
+  function tree(x, z, h, r, pine = false, needles = false, trunk) {
     const base = ground(x, z)
     let center = new T.Vector3(x, base - 0.183, z)
+    trunk?.push(center)
     const shade = pine ? 0x696255 : 0x786f5e
     const leaves = []
     for (let j = 0; j < 5; j++) {
@@ -78,6 +117,7 @@ export function woodland(scene, H, assets, plants, rand, ground = H) {
         needles && pine ? new T.Color(0x4f4237).lerp(new T.Color(0xa06444), Math.min(1, i * 0.194)) : colour,
       )
       center = next
+      trunk?.push(center)
       if (pine && i >= 2 && i <= 6) {
         const a = i * 2.13 + 1.21,
           d = i === 4 ? 1.74 : 1.2
@@ -117,9 +157,10 @@ export function woodland(scene, H, assets, plants, rand, ground = H) {
     }
   }
   function finish() {
-    const mesh = new T.Mesh(mergeGeometries(bark), barkFinish(assets))
+    const mesh = new T.Mesh(branchGeometry(bark, count), barkFinish(assets))
     mesh.receiveShadow = mesh.castShadow = true
     scene.add(mesh)
+    return mesh
   }
   return { tree, wood, finish }
 }

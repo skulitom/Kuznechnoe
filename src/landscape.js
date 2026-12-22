@@ -49,7 +49,7 @@ import { courtLawn } from './courtGardens.js'
 import { bankSurface, forkMargin } from './gagarinaFork.js'
 import { inClearing } from './ridges.js'
 import { onPionerskaya } from './pionerskaya.js'
-import { onStadium, schoolClearing } from './stadiumPlan.js'
+import { onStadium, schoolClearing, schoolRegrowth } from './stadiumPlan.js'
 import { powerClearing, onPowerApron } from './substationPlan.js'
 import { inStationYard } from './stationYard.js'
 import { stationClearing } from './stationGardens.js'
@@ -1182,6 +1182,7 @@ export function forest(
       else if (stand < -0.39) broad = false
       h *= 0.85 - stand * 0.083 + 0.104 * Math.sin(x * 1.9 - z)
     }
+    h = schoolRegrowth(x, z, h)
     plantTree(pos, x, treeGround(x, z), z, marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H), broad)
     colour.push((broad ? 4 : 0) + Math.floor(rand() * 4), rand(), rand(), rand())
   }

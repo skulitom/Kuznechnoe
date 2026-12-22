@@ -108,13 +108,13 @@ function outcropMaterial(season, assets) {
       .replace('#include <color_fragment>', `
       vec3 n=normalize(rockN);
       float dist=vViewPosition.z;
-      vec3 stone=granite(rockP,n,.18,season.z,dist);
+      vec3 stone=granite(rockP,n,.18,0.,dist);
       vec3 w=n*n; w*=w; w/=max(.001,w.x+w.y+w.z);
       float wander=planeMix(fragments,rockP*.7,w).g;
       float cloud=planeMix(crust,rockP*.13,w).g, fine=planeMix(fragments,rockP*2.1,w).g;
       float hollow=smoothstep(.012,.09,rockLay.y+.05*(wander-.3));
       float low=1.-smoothstep(.03,.34,rockLay.x+.4*(wander-.3));
-      stone=weathered(stone,.22,rockP,n,.2,rockP.x*.7-rockP.z*.7,hollow,low,season,dist);
+      stone=weathered(stone,.22,rockP,n,.2,rockP.x*.7-rockP.z*.7,hollow,low,vec3(season.xy,0.),dist);
       // The ice left the tops bare and pale. Sheltered sides carry thick cushions,
       // dry and mustard-coloured in the sun, with needles caught at their edges.
       stone*=1.+.22*smoothstep(.7,.97,n.y);
@@ -128,9 +128,16 @@ function outcropMaterial(season, assets) {
       cushion=mix(cushion,vec3(.079,.112,.026),season.y*.55+.2*hollow)*(.4+1.35*fine+.9*wander);
       float litter=smoothstep(.42,.6,wander+.4*(cloud-.34))*smoothstep(.3,.6,growth);
       cushion=mix(cushion,vec3(.19,.116,.068)*(.5+1.7*fine),litter*.55);
-      float drift=season.z*smoothstep(.45,.8,n.y+.5*(wander-.3));
-      stone=mix(stone,cushion,moss*(1.-drift));
+      stone=mix(stone,cushion,moss);
       stone*=.76+.24*smoothstep(-.02,.2,rockLay.x+.2*(wander-.3));
+      // Snow blankets the moss too. On steep faces it collects on
+      // broken edges and in pockets, with wet seams visible underneath.
+      if(season.z>0.){
+        float drift=smoothstep(.48,.66,n.y+.21*hollow+.14*low+1.6*(wander-.27)+1.18*(cloud-.32)+.61*(fine-.28));
+        vec3 snow=vec3(.71,.79,.91)*(.81+.19*cloud+.12*wander+.09*n.y);
+        vec3 damp=stone*vec3(.24,.29,.36);
+        stone=mix(stone,mix(damp,snow,drift),season.z);
+      }
       diffuseColor.rgb=stone;
     `)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${bumped('n')}`)

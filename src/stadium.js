@@ -185,10 +185,12 @@ export function schoolVents(frame, y) {
     for (let i = 0; i < n; i++) {
       const x = u + i * dx,
         z = v + i * dz
-      box(x, 0.13, z, 2.9, 0.28, 2.3, 0x696e71)
-      box(x, 0.55, z, 2.32, 0.62, 1.87, 0xb1b0a2)
-      box(x, 0.84, z, 2.15, 0.26, 1.74, 0x41494a)
-      box(x, 1.04, z, 2.69, 0.14, 2.26, 0xc7c8c4)
+      // From the rock the three low cowls barely clear the parapet.
+      const scale = u < 22 ? .55 : 1
+      box(x, 0.13 * scale, z, 2.9 * scale, 0.28 * scale, 2.3 * scale, 0x696e71)
+      box(x, 0.55 * scale, z, 2.32 * scale, 0.62 * scale, 1.87 * scale, 0xb1b0a2)
+      box(x, 0.84 * scale, z, 2.15 * scale, 0.26 * scale, 1.74 * scale, 0x41494a)
+      box(x, 1.04 * scale, z, 2.69 * scale, 0.14 * scale, 2.26 * scale, 0xc7c8c4)
     }
   }
 }
@@ -206,6 +208,8 @@ export function schoolWing({ L, box, face, bricks, image, eaves, floor, pitch })
   skin(0, tower, brick)
   skin(tower, L - tower, 0xffba85)
   skin(L - tower, L, brick)
+  box(L / 2, eaves + .21, -.08, L - 2 * tower, .51, .22, 0x825249)
+  box(L / 2, eaves + .49, -.08, L - 2 * tower, .066, .34, 0x4d4340)
   for (const mid of [tower / 2, L - tower / 2]) {
     box(mid, eaves + .8, -2.46, tower, 1.66, 4.92, brick)
     box(mid, eaves + 1.65, -2.46, tower + .23, .17, 5.15, 0x524848)
