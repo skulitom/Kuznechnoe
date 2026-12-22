@@ -44,6 +44,7 @@ function oval(g, colour, x, y, w, h, a = 0) {
 // Tall fireweed at a meadow edge. A flower spike opens from the bottom
 // upwards, leaving pale filaments and dark buds above the open petals.
 export function fireweed(g, rand) {
+  const heads = []
   for (let i = 0; i < 6; i++) {
     const x = 45 + 79 * i + rand() * 19
     const bottom = 174 + rand() * 164
@@ -71,9 +72,11 @@ export function fireweed(g, rand) {
           oval(g, colour, a + 3.5 * cos(angle), b + 3.5 * sin(angle), 4, 2.9, angle)
         }
         oval(g, '#fff3d2', a, b, 1.65, 1.7)
+        if (j % 4 === 3) heads.push([a, b])
       }
     }
   }
+  return heads
 }
 
 // A branching bilberry spray for the undergrowth, only leaves and twigs.
@@ -128,6 +131,9 @@ export function plantAtlas() {
   let seed = 1483
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   g.lineCap = 'round'
+  // Where the flowers are in each picture: across from -1 to 1, and up from 0 to 1.
+  const heads = {}
+  const flower = (id, x, y) => (heads[id] ??= []).push([x / 128 - 1, 1 - y / 256])
   function paint(id, draw) {
     g.save()
     g.translate((id % 4) * 256, Math.floor(id / 4) * 256)
@@ -169,6 +175,7 @@ export function plantAtlas() {
         stroke(g, '#799148', 2, foot, 255, x, y)
         for (const f of [0.32, 0.64, 1]) clover(foot + (x - foot) * f, 255 + (y - 255) * f, 10 + 5 * rand())
         if (i % 4 !== 1 || id === tile.leaves) continue
+        flower(id, x, y - 16)
         const hues =
           id === tile.spent
             ? ['#71483a', '#b0855b', '#d3af78']
@@ -237,6 +244,7 @@ export function plantAtlas() {
           oval(g, g.strokeStyle, x + (x - foot) * 0.13, y - 12, 1.9, 20, (x - foot) * 0.009)
           continue
         }
+        if (!grass) flower(id, x, y - 16)
         for (let k = 0; k < 11; k++) {
           const u = x + (rand() - 0.5) * (grass ? 14 : 42)
           const v = y - k * (grass ? 3.2 : 1.94)
@@ -322,6 +330,7 @@ export function plantAtlas() {
     for (let i = 0; i < 15; i++) {
       const foot = 88 + 80 * rand(), x = 18 + 15.6 * i + 10 * rand(), y = 16 + 92 * rand()
       const at = (t) => [foot + (x - foot) * t ** 1.4, 254 + (y - 254) * t]
+      flower(tile.heather, x, y)
       for (let k = 0; k < 6; k++) stroke(g, '#6b4a35', 3 - 0.3 * k, ...at(k / 6), ...at((k + 1) / 6))
       for (let k = 0; k < 46; k++) {
         const t = 0.16 + 0.84 * (k / 46), [u, v] = at(t), side = k % 2 ? 1 : -1, bloom = t > 0.52 + 0.1 * rand()
@@ -363,5 +372,6 @@ export function plantAtlas() {
   const texture = new T.CanvasTexture(canvas)
   texture.premultiplyAlpha = true
   texture.anisotropy = 2
+  texture.userData.heads = heads
   return texture
 }

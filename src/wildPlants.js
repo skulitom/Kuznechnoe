@@ -9,15 +9,18 @@ import { switchClearing } from './rockShip.js'
 import { centreMeadow } from './centrePlan.js'
 
 const { cos, sin, floor, PI } = Math
-const kinds = ['clover', 'grass', 'cream', 'mugwort', 'fern', 'brush', 'pine', 'heath', 'lichen']
+export const kinds = ['clover', 'grass', 'cream', 'mugwort', 'fern', 'brush', 'pine', 'heath', 'lichen']
 const up = new T.Vector3(0, 1, 0)
 const radial = (a, r, y) => new T.Vector3(cos(a) * r, y, sin(a) * r)
 
+const flowering = new Set([tile.pink, tile.white, tile.cream, tile.heather])
+
 // In metres relative to the plant's scale. Nothing turns to face the eye.
-function plantShape(kind) {
+export function plantShape(kind) {
   const positions = [],
     surface = [],
-    indices = []
+    indices = [],
+    blooms = []
   const root = new T.Vector3(0, -0.052, 0)
   function vertex(p, u, v, id) {
     positions.push(...p)
@@ -29,6 +32,7 @@ function plantShape(kind) {
     const across = axis.clone().cross(up)
     if (across.lengthSq() < 0.0001) across.set(1, 0, 0)
     across.normalize().applyAxisAngle(axis, roll)
+    if (flowering.has(id)) blooms.push({ a, b, across, width, id })
     const segments = arch ? 3 : 1
     for (let i = 0; i <= segments; i++) {
       const t = i / segments
@@ -140,6 +144,7 @@ function plantShape(kind) {
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   geo.setAttribute('surface', new T.Float32BufferAttribute(surface, 3))
   geo.setIndex(indices)
+  geo.userData.blooms = blooms
   return geo
 }
 
