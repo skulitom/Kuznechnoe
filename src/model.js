@@ -86,7 +86,7 @@ import { footpaths, pathLift } from './footpaths.js'
 import { pathNetwork, junctionSurface, trimJunctions } from './pathJunctions.js'
 import { paving, roadSections, crossSection, pavementLevels } from './paving.js'
 import { courtRoad, gagarinaCourt } from './gagarinaCourt.js'
-import { gagarinaRoad, gagarinaStreet } from './gagarinaStreet.js'
+import { gagarinaRoad, gagarinaStreet, turnLawn } from './gagarinaStreet.js'
 import { houseOfCulture, stationBuilding } from './landmarks.js'
 import { streetDetails } from './streets.js'
 import { roadSigns } from './roadSigns.js'
@@ -513,7 +513,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     footway,
     boulder,
   })
-  gagarinaStreet({ lines: data.roads, H, V, frame, rod, solid, boulder, strip, roads, plants, roadLookup })
+  gagarinaStreet({ lines: data.roads, H, V, frame, rod, cable, solid, apron, boulder, strip, roads, plants, roadLookup })
   for (const [line, w] of forestTracks) {
     const road = w > 2
     strip(
@@ -1108,6 +1108,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   })
   const petals = new Batch()
   forkGarden({ plants, petals, H, roadLookup })
+  turnLawn({ plants, petals, H, roadLookup })
   houseOfCulture({
     frame, scene, H, roof, assets, season, rod, apron, solid, plants, asphalt, surface, Batch,
     gravel, strip, footway, roadLookup, petals,

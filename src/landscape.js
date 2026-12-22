@@ -56,6 +56,7 @@ import { stationClearing } from './stationGardens.js'
 import { onRailApproach } from './levelCrossing.js'
 import { onForecourt, onYardDrive, railLocal } from './stationPlan.js'
 import { onPlaza } from './plazas.js'
+import { onTurnLawn } from './gagarinaPlan.js'
 import * as T from 'three'
 import { billboardTiles, cullByBox } from './spatialBatches.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
@@ -1125,6 +1126,7 @@ export function forest(
       courtLawn(x, z) ||
       onForecourt(x, z) ||
       onPlaza(x, z) ||
+      onTurnLawn(x, z) ||
       (x > -128 && x < -59 && z > -263 && z < -173) ||
       (x > -198 && x < -145 && z > -246 && z < -179) ||
       (x > -256 && x < -201 && z > -377 && z < -327) ||

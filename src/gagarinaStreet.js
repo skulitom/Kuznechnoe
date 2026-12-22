@@ -1,5 +1,6 @@
 import { avenueTree } from './avenue.js'
-import { gagarina, lowerWidth, half, forkIndex, streetLine, streetPoint, maples, flowerBed } from './gagarinaPlan.js'
+import { dandelion } from './treePlacement.js'
+import { gagarina, lowerWidth, half, forkIndex, streetLine, streetPoint, maples, flowerBed, bracedPole, farPole, oldSlab, turnTrees } from './gagarinaPlan.js'
 
 // The road itself. Beside No. 7 a kerb holds back the lawn. Across from it the maples in front
 // of the hall stand in bare earth. Above the fork there are no kerbs, only worn dirt shoulders.
@@ -52,11 +53,14 @@ export function driveKerb(line) {
   return points
 }
 
-export function gagarinaStreet({ lines, H, V, frame, rod, solid, boulder, strip, roads, plants, roadLookup }) {
+export function gagarinaStreet({ lines, H, V, frame, rod, cable, solid, apron, boulder, strip, roads, plants, roadLookup }) {
   const line = streetLine(lines)
   if (!line) return
   let seed = 61712019
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+
+  // Tops go with the paving, which gathers snow. Its concrete is mapped in metres.
+  const cover = (points, colour, indices) => apron.face(points, colour, points.flatMap(({ x, z }) => [x / 4.6, z / 4.6]), indices)
 
   // Metre stones that follow the slope, with a lighter worn top. Some have settled.
   let laid = 0
@@ -70,7 +74,7 @@ export function gagarinaStreet({ lines, H, V, frame, rod, solid, boulder, strip,
         return V(a + side * u, H(a, b) + h, b + side * v)
       }
       const side = [0x98948a, 0x8f8b81, 0xa19c91][laid++ % 3]
-      solid.face([at(0, 1, top), at(1, 1, top), at(1, -1, top), at(0, -1, top)], 0xb0aca1)
+      cover([at(0, 1, top), at(1, 1, top), at(1, -1, top), at(0, -1, top)], 0xd2cec4)
       solid.face([at(0, 1, -.06), at(1, 1, -.06), at(1, 1, top), at(0, 1, top)], side)
       solid.face([at(1, -1, -.06), at(0, -1, -.06), at(0, -1, top), at(1, -1, top)], side)
     }
@@ -81,6 +85,7 @@ export function gagarinaStreet({ lines, H, V, frame, rod, solid, boulder, strip,
     avenueTree(frame(x, H(x, v), v, angle).local, rand, rod, plants)
   }
   for (const [i, tree] of birches.entries()) plants.trees.push([...tree, i % 2])
+  plants.trees.push(...turnTrees)
   // The broad dark lime beside the balconies of No. 5.
   plants.trees.push([1037.6, -53.6, 13.4, 3])
 
@@ -100,13 +105,33 @@ export function gagarinaStreet({ lines, H, V, frame, rod, solid, boulder, strip,
     clump(...streetPoint(line, z, off).slice(0, 2), h, 7, 2.1)
 
   for (const [z, off, w, h, turn] of stones) boulder(...streetPoint(line, z, off).slice(0, 2), w, h, turn, 0xa59f98)
-  // A broken concrete slab has slid down the grass below the first maple.
-  {
-    const [x, z] = [1055.6, -23.8], c = Math.cos(.62), t = Math.sin(.62)
-    const at = (u, v, h) => { const a = x + u * c - v * t, b = z + u * t + v * c; return V(a, H(a, b) + h, b) }
-    const rim = [[-.62, -.3], [.5, -.33], [.66, .12], [.3, .34], [-.6, .3]]
-    solid.face(rim.map(([u, v]) => at(u, v, .13)), 0xa9a69b, null, [0, 2, 1, 0, 3, 2, 0, 4, 3])
-    rim.forEach((p, i) => { const q = rim[(i + 1) % 5]; solid.face([at(...p, -.08), at(...q, -.08), at(...q, .13), at(...p, .13)], 0x87847a) })
+  // Broken concrete that lies along the ground: its outline, thickness, top and sides.
+  const slab = ([x, z], turn, rim, h, top, side) => {
+    const c = Math.cos(turn), t = Math.sin(turn)
+    const at = ([u, v], y) => { const a = x + u * c - v * t, b = z + u * t + v * c; return V(a, H(a, b) + y, b) }
+    cover(rim.map((p) => at(p, h)), top, rim.slice(2).flatMap((_, i) => [0, i + 2, i + 1]))
+    rim.forEach((p, i) => { const q = rim[(i + 1) % rim.length]; solid.face([at(p, -.08), at(q, -.08), at(q, h), at(p, h)], side) })
+  }
+  slab([1055.6, -23.8], .62, [[-.62, -.3], [.5, -.33], [.66, .12], [.3, .34], [-.6, .3]], .13, 0xa9a69b, 0x87847a)
+  // At the turn the edges of an old foundation still show around a patch of moss.
+  slab(oldSlab, 1.12, [[-2.1, -.66], [-.7, -.95], [1.3, -.86], [2.2, -.5], [2.05, .62], [.4, .92], [-1.5, .84]], .1, 0x9d998e, 0x7c786e)
+  slab(oldSlab, 1.12, [[-1.5, -.42], [.2, -.7], [1.62, -.4], [1.5, .4], [.1, .66], [-1.2, .5]], .13, 0x7c7436, 0x6a632f)
+
+  // The leaning brace and the wires of the wooden pole at the turn.
+  const wood = 0x8d8672
+  const foot = ([x, z], y) => V(x, H(x, z) + y, z)
+  const [stem, brace] = bracedPole, apex = foot(stem, 8.3), far = foot(farPole, 8.4)
+  rod(foot(stem, -.4), foot(stem, 8.7), .115, wood)
+  rod(foot(brace, -.4), foot(stem, 7.8), .108, 0x968f7b)
+  rod(foot(farPole, -.4), foot(farPole, 8.8), .11, 0x7b7466)
+  for (const [from, to, sag] of [[apex, far, .8], [apex, foot([1016.9, 6.25], 5.7), .5]]) {
+    let p = from
+    for (let i = 1; i <= 10; i++) {
+      const q = from.clone().lerp(to, i / 10)
+      q.y -= 4 * sag * (i / 10) * (1 - i / 10)
+      cable(p, q, 0x34312e)
+      p = q
+    }
   }
 
   // Field stones round the flower bed on the hall lawn. The square's garden plants it.
@@ -131,5 +156,19 @@ export function gagarinaStreet({ lines, H, V, frame, rod, solid, boulder, strip,
       points.push(streetPoint(line, z + wander * s + wave, off + 4.6 * s).slice(0, 2))
     }
     strip(roads, points, .03, .1125, 0x4c4742)
+  }
+}
+
+// Long grass and dandelions around the pole and the old foundation at the turn.
+export function turnLawn({ plants, petals, H, roadLookup }) {
+  let seed = 5191
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  for (let i = 0; i < 1500; i++) {
+    // Thick around the pole, thinning out towards the kerbless edges.
+    const a = rand() * Math.PI * 2, r = 1.5 * rand() ** .8, x = 1020.4 + 9.2 * r * Math.cos(a), z = 25.2 + 6.6 * r * Math.sin(a)
+    if (roadLookup.blocked(x, z, null, .5) || Math.hypot(x - oldSlab[0], z - oldSlab[1]) < 1.25) continue
+    const y = H(x, z), patch = Math.sin(x * 1.1 + z * .7) + Math.cos(z * 1.6 - x * .5)
+    plants.meadow.push(x, y, z, .12 + .1 * rand() + .03 * patch)
+    if (patch + rand() > .9) dandelion(petals, x, y, z, i, .8 + .4 * rand(), -1.2)
   }
 }

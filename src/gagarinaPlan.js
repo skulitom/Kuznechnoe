@@ -33,4 +33,11 @@ export const mownLawn = (x, z) => x > 1045 && x < 1101 && z > -176 && z < -96
 export const lamps = [[1076.3, -144.9, true], [1050.9, -47.2, false], [1037.4, -5.4, false]]
 export const flowerBed = [1083.9, -162.8, 1.65]
 export const humpSigns = [[1079.9, -158.3, .37], [1069.8, -161.3, .37 + Math.PI]]
+// The braced pole and old foundation on the lawn at the turn, from the spring 2025 view.
+export const bracedPole = [[1018.5, 27.1], [1019.9, 28.6]]
+export const farPole = [1014.3, 52.2]
+export const oldSlab = [1022.8, 24.3]
+// The birch and maple behind the pole stand in for the survey's trees among them.
+export const turnTrees = [[1010.6, 29.1, 16.6, 0], [1011.9, 32, 17.2, 2]]
+export const onTurnLawn = (x, z) => ((x - 1019.5) / 8.5) ** 2 + ((z - 26) / 6) ** 2 < 1
 export const childrenSign = [1069, -130.5, .365]

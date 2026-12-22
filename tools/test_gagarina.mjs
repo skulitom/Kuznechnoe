@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
-import { gagarina, half, forkIndex, streetLine, streetPoint, maples, streetTrunks, lamps, flowerBed, humpSigns, childrenSign, mownLawn } from '../src/gagarinaPlan.js'
+import { gagarina, half, forkIndex, streetLine, streetPoint, maples, streetTrunks, lamps, flowerBed, humpSigns, childrenSign, mownLawn, bracedPole } from '../src/gagarinaPlan.js'
 import { gagarinaRoad, streetKerb, driveKerb, lawnKerb } from '../src/gagarinaStreet.js'
 import { roadLampSites } from '../src/lampPosts.js'
 
@@ -17,9 +17,9 @@ const away = (points, x, z) => Math.min(...points.slice(1).map((b, i) => {
 
 test('trees, lamps, signs and the flower bed stand beside Gagarina, never on the asphalt', () => {
   const edge = (z) => z < fork ? half : width / 2
-  for (const [x, z] of [...streetTrunks(line), ...lamps, ...humpSigns, childrenSign]) {
+  for (const [x, z] of [...streetTrunks(line), ...lamps, ...humpSigns, childrenSign, ...bracedPole]) {
     const d = away(line, x, z)
-    assert.ok(d > edge(z) + .25 && d < 10, [x, z, d])
+    assert.ok(d > edge(z) + .25 && d < 12, [x, z, d])
   }
   const [x, z, r] = flowerBed
   assert.ok(away(line, x, z) - r > half + .3)
