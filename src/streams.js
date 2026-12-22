@@ -331,7 +331,17 @@ export function channels(data, H, roads) {
     if (mouth(x, z)) return floor(x, z, y) - vergeRise(x, z)
     return shore.sample(x, z, y)?.y ?? y
   }
-  return { nearest, lines, floor, carve, inside, shoreHeight, treeGround, railLake }
+  // A subdivided bank may dip below the survey between two samples.
+  // Exclude its four corners from the grid used for ridge occlusion.
+  function ridgeGrid(heights) {
+    const grid = heights.slice()
+    for (const patch of tiles.values()) for (const [x, z] of patch) {
+      const i = x + z * 1401
+      grid[i] = grid[i + 1] = grid[i + 1401] = grid[i + 1402] = -32768
+    }
+    return grid
+  }
+  return { nearest, lines, floor, carve, inside, shoreHeight, treeGround, railLake, ridgeGrid }
 }
 
 // Keep banks passable. Set small clumps of sedges and angular washed

@@ -16,6 +16,7 @@ import { umka } from '../src/umkaPlan.js'
 import { milka } from '../src/milkaPlan.js'
 import { everestShop } from '../src/everestPlan.js'
 import { gastronom } from '../src/gastronomPlan.js'
+import { volcano } from '../src/volcanoPlan.js'
 import { rise, sill, sunFloor } from '../src/sunPlan.js'
 import { shopPosition } from '../src/marketPlan.js'
 import { fireworks } from '../src/fireworks.js'
@@ -53,7 +54,7 @@ test('every shop is a room with a floor and a ceiling, and the street is not', (
   const { p } = visit([1300, 40])
   for (const [name, [x, z], floor] of [
     ['grocer', grocerPoint(5.6, 1.1), grocerLevel], ['clothes', clothesPoint(3.1, 2.2), clothesLevel],
-    ['pharmacy', pharmacy.point(4, 2.4), pharmacy.level], ['umka', umka.point(1.7, 3), umka.level], ['milka', milka.point(4.2, 6.5), milka.level], ['everest', everestShop.point(5.85, 7), everestShop.level], ['gastronom', gastronom.point(6.1, 2.7), gastronom.level], ['market', shopPosition(8.1, 13)],
+    ['pharmacy', pharmacy.point(4, 2.4), pharmacy.level], ['umka', umka.point(1.7, 3), umka.level], ['milka', milka.point(4.2, 6.5), milka.level], ['everest', everestShop.point(5.85, 7), everestShop.level], ['gastronom', gastronom.point(6.1, 2.7), gastronom.level], ['volcano', volcano.point(7.4, 2.7), volcano.level], ['volcano', volcano.point(2, 5.4), volcano.level], ['market', shopPosition(8.1, 13)],
   ]) {
     const level = floor ?? p.surface(x, z), room = p.room(x, level + 1.2, z)
     assert.equal(room.name, name)

@@ -4,7 +4,8 @@ import { gunzipSync } from 'node:zlib'
 import * as T from 'three'
 import { packGrid } from './pagesAssets.mjs'
 import { channels, restoreGrid, texturePath } from '../src/sceneAssets.js'
-import { billboardTiles, boundInstances, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
+import { billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
+import { ridgeCulling, ridgeHorizon } from '../src/ridgeCulling.js'
 import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
 import { drawOrder } from '../src/drawOrder.js'
 import { graniteField, rubbleSize } from '../src/granite.js'
@@ -724,6 +725,61 @@ test('splitting a town-wide surface keeps every face, its order and its buffers'
   ground.material = new T.MeshBasicMaterial()
   for (const part of parts) assert.equal(part.material, ground.material)
   assert.ok(ground.children.every(part => part.castShadow))
+})
+
+test('ridge occlusion needs continuous high ground across the full batch, in every direction', () => {
+  const heights = new Int16Array(201 ** 2)
+  const box = (x, y, z, size = 8) => new T.Box3().setFromCenterAndSize(
+    new T.Vector3(x, y, z), new T.Vector3(size, 2, size))
+  for (const sign of [-1, 1]) for (const alongX of [false, true]) {
+    const row = (i, j) => (100 + sign * i) * (alongX ? 1 : 201) + (100 + j) * (alongX ? 201 : 1)
+    const tile = (d, h, w, offset = 0) => alongX ? box(sign * d, h, offset, w) : box(offset, h, sign * d, w)
+    heights.fill(0)
+    for (let j = -8; j <= 8; j++) heights[row(16, j)] = 700
+    const horizon = ridgeHorizon(heights)
+    const eye = new T.Vector3(0, 2, 0)
+    assert.ok(horizon.update(eye))
+    assert.ok(horizon.hidden(tile(310, 10)))
+    assert.ok(!horizon.hidden(tile(310, 30)), 'the roof clears the ridge')
+    assert.ok(!horizon.hidden(tile(310, 3, 100, 100)), 'a corner extends beyond the ridge')
+    assert.ok(!horizon.hidden(tile(40, 2)), 'the near side must remain visible')
+    assert.ok(!horizon.update(new T.Vector3(.95, 2.25, -.95)))
+    assert.ok(horizon.update(new T.Vector3(0, 9, 0)))
+    assert.ok(!horizon.hidden(tile(310, 10)), 'climbing above the skyline restores the view')
+    heights[row(16, 0)] = -32768
+    horizon.update(eye)
+    assert.ok(!horizon.hidden(tile(310, 10)), 'a cut through the ridge breaks occlusion')
+  }
+})
+
+test('only the walking camera skips batches behind hills, including during shadow refresh', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .12, 6300)
+  const sun = new T.DirectionalLight(), heights = new Int16Array(201 ** 2)
+  heights.fill(1000, 84 * 201, 85 * 201)
+  camera.position.y = 2
+  const mesh = new T.Mesh(new T.BoxGeometry(10, 4, 10).translate(0, 6, -300))
+  mesh.geometry.computeBoundingBox()
+  mesh.matrixAutoUpdate = false
+  cullByBox(mesh, mesh.geometry.boundingBox)
+  scene.add(mesh)
+  const frustum = new T.Frustum().setFromProjectionMatrix(camera.projectionMatrix)
+  sun.shadow.getFrustum().copy(frustum)
+  let target = null
+  const update = ridgeCulling(scene, { getRenderTarget: () => target }, sun, heights)
+  const drawn = () => mesh.intersectsFrustum(frustum)
+  assert.ok(drawn())
+  update(camera.position)
+  assert.ok(!drawn())
+  assert.ok(mesh.intersectsFrustum(sun.shadow.getFrustum()))
+  target = {}
+  assert.ok(drawn())
+  target = null
+  assert.ok(!drawn())
+  mesh.matrixWorld.makeTranslation(0, 50, 0)
+  assert.ok(drawn())
+  mesh.matrixWorld.identity()
+  update(null)
+  assert.ok(drawn())
 })
 
 test('mist skips fully obscured cells but keeps the view corners, terrain and moving objects', () => {

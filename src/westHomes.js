@@ -1,4 +1,5 @@
 import { panels, photoPlane, photoWall } from './projection.js'
+import { pierced } from './shopKit.js'
 
 // Priozerskoye Shosse, July 2020. The atlas, UV layouts and adaptations of
 // 3dfxVoodoo3's images are CC BY-SA 4.0. See public/licenses.txt for source pages.
@@ -141,7 +142,7 @@ const windows = [
 ]
 export function westHomes(scene, assets, rod, steps) {
   const panels3d = panels(scene, assets.brickwork)
-  function decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves }) {
+  function decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, gaps = [] }) {
     if (!flat.has(id)) return false
     const short = L < 16
     const right = Math.cos(angle) > 0
@@ -387,36 +388,33 @@ export function westHomes(scene, assets, rod, steps) {
 
     if (id === vulkan) {
       if (short && !right) {
-        wall(
-          3,
-          [
-            [130, 278],
-            [624, 23],
-            [633, 888],
-            [124, 883],
-          ],
-          0,
-          L,
-          0.03,
-          eaves,
-          0.018,
-          16,
-          16,
+        // The photograph, with the doorway cut out of it. Brickwork from
+        // `shift` metres to the right covers whatever stands in front of the
+        // wall in the picture: the posts, the post box and the open door.
+        const picture = photoPlane([130, 278], [624, 23], [633, 888], [124, 883]), foot = 0.03
+        const photo = (l, r, lo, hi, shift = 0, w = 0.018) => panels3d.add(
+          (s, t) => local(l + (r - l) * s, hi - (hi - lo) * t, w),
+          (s, t) => {
+            const [x, y] = picture((l + shift + (r - l) * s) / L, (eaves - hi + (hi - lo) * t) / (eaves - foot))
+            return [x + 1536, y + 960]
+          },
+          Math.ceil((r - l) / 0.8), Math.ceil((hi - lo) / 0.8),
         )
+        pierced(0, L, foot, eaves, gaps, photo)
+        for (const [l, r, lo, hi, shift] of [
+          [1.96, 2.32, foot, 0.8, 0.75], [1.96, 2.32, 3.36, 3.92, 0.75], [1.24, 2.8, 3.88, 4.46, 8.06],
+          [3.72, 4.3, 1.18, 1.92, -0.86], [4.3, 5, 1.18, 1.92, -1.46], [4.82, 5.16, foot, 0.62, -0.5],
+          [gaps[0]?.right ?? 7.7, 8.76, foot, 2.18, 0.96], [6.86, 7.3, 2.24, 2.44, 1.2],
+        ]) photo(l, r, lo, hi, shift, 0.022)
         terrace(L / 2, 0, L, 4.34)
-        landing(6.3, 6.29, 1.9, 0.104)
-        // The entry sits under a thin concrete canopy, with a blue postbox
-        // to its left. The corner advertising panels are part of the wall.
+        // The entry sits under a thin concrete canopy. What hangs under it
+        // belongs to volcano.js.
         box(5.97, 3.91, 1.24, 6.42, 0.163, 2.61, 0xb9a78f)
         box(5.97, 3.91, 2.51, 6.54, 0.19, 0.11, 0x827461)
         for (const u of [3.15, 8.66]) {
           pipe(u, -0.44, u, 3.87, 2.26, 0.057, 0x533b32)
           box(u, 3.79, 2.26, 0.24, 0.071, 0.24, 0x574640)
         }
-        box(4.345, 1.374, 0.168, 0.762, 0.479, 0.32, 0x203d6e)
-        wall(3, rect(253, 777, 279, 799), 3.967, 0.75, 1.143, 1.6, 0.334)
-        box(7.748, 1.058, 0.059, 1.788, 2.06, 0.102, 0x423c32)
-        wall(3, rect(362, 736, 427, 880), 6.91, 1.706, 0.112, 2.067, 0.121)
         pipe(6.92, 7.15, 6.92, 7.38)
         rod(local(6.92, 7.38, 0.08), local(6.92, 7.82, 0.92), 0.038, steel)
         box(6.92, 7.82, 1.076, 0.26, 0.125, 0.68, 0xe8e4d8)

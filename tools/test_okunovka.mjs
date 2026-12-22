@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { eastMap, eastGrade } from '../src/eastRidge.js'
 import { sampler } from '../src/landscape.js'
 import { northStand } from '../src/northRoad.js'
-import { vergeCoord } from '../src/okunovkaVerge.js'
+import { vergeCoord, vergePoint } from '../src/okunovkaVerge.js'
 import { roadIndex } from '../src/roads.js'
 import { channels } from '../src/streams.js'
 
@@ -16,6 +16,17 @@ test('the Okunovka road overlooks the ice through high pines above the drainage 
   const H = sampler(grid)
   const roads = roadIndex(town.roads)
   const ground = channels(town, H, roads)
+
+  // The finely cut ditch can't act as a solid ridge at survey height.
+  // Mark all four corners without changing the terrain the player uses.
+  const [cx, cz] = vergePoint(0, 6).map(v => Math.floor((v + 2800) / 4))
+  const masked = ground.ridgeGrid(grid)
+  for (const delta of [0, 1, 1401, 1402]) {
+    const i = cz * 1401 + cx + delta
+    assert.equal(masked[i], -32768)
+    assert.notEqual(grid[i], -32768)
+  }
+  assert.equal(masked[0], grid[0])
 
   // Looking across the road shoulder at the lake in January 2017, the
   // near bank meets the ice about two thirds of the way down the view.

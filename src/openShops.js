@@ -4,10 +4,11 @@ import { umka } from './umkaPlan.js'
 import { milka } from './milkaPlan.js'
 import { everestShop } from './everestPlan.js'
 import { gastronom } from './gastronomPlan.js'
+import { volcano } from './volcanoPlan.js'
 
 // Rooms that share one plan of walls, doors and floors. The walker, the
 // sounds and the light all ask this list, so a new shop only adds itself.
-export const openShops = [clothes, pharmacy, umka, milka, everestShop, gastronom]
+export const openShops = [clothes, pharmacy, umka, milka, everestShop, gastronom, volcano]
 export const shopAt = (x, z) => openShops.find(shop => shop.inside(x, z))
 
 const doors = openShops.flatMap(shop => shop.doors)
