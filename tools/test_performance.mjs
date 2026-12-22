@@ -491,6 +491,85 @@ test('hidden groups take turns, and stand where they were moved to once they are
   assert.deepEqual(shops.map(s => s.x()), [7, 7, 7], 'and all of them when asked')
 })
 
+test('a hidden part of a group in view waits, and is in place as soon as it is shown', () => {
+  const scene = new T.Scene(), shop = new T.Group(), shelf = new T.Group(), ware = new T.Mesh()
+  scene.matrixAutoUpdate = false
+  skipStill(scene)
+  shelf.visible = false
+  shelf.add(ware)
+  shop.add(shelf)
+  scene.add(shop)
+  scene.updateMatrixWorld()
+  shop.position.x = 4
+  ware.position.x = 1
+  scene.updateMatrixWorld()
+  shelf.visible = true
+  scene.updateMatrixWorld()
+  assert.equal(ware.matrixWorld.elements[12], 5)
+  shelf.visible = false
+  scene.updateMatrixWorld()
+  shop.position.x = 8
+  for (let i = 0; i < 33; i++) scene.updateMatrixWorld()
+  assert.equal(ware.matrixWorld.elements[12], 9, 'whoever asks where it is gets an answer that is half a second old at most')
+})
+
+test('a mesh at rest is asked in turns, and in every frame once it has moved', () => {
+  const scene = new T.Scene(), gate = new T.Mesh(), lamp = new T.PointLight(), sky = new T.Mesh(), hidden = new T.Mesh()
+  scene.matrixAutoUpdate = false
+  sky.frustumCulled = hidden.visible = false
+  skipStill(scene)
+  scene.add(gate, lamp, sky, hidden)
+  const x = o => o.matrixWorld.elements[12]
+  for (let i = 0; i < 200; i++) scene.updateMatrixWorld()
+  for (const o of scene.children) o.position.x = 3
+  scene.updateMatrixWorld()
+  assert.deepEqual([lamp, sky, hidden].map(x), [3, 3, 3])
+  for (let i = 0; i < 7; i++) scene.updateMatrixWorld()
+  assert.equal(x(gate), 3)
+  for (let i = 0; i < 200; i++) scene.updateMatrixWorld()
+  gate.position.x = 6
+  scene.updateMatrixWorld()
+  assert.equal(x(gate), 6)
+  // Something fixed that is flagged is never made to wait.
+  const wall = new T.Mesh()
+  wall.matrixAutoUpdate = false
+  scene.add(wall)
+  for (let i = 0; i < 200; i++) scene.updateMatrixWorld()
+  wall.matrix.setPosition(2, 0, 0)
+  wall.matrixWorldNeedsUpdate = true
+  scene.updateMatrixWorld()
+  assert.equal(x(wall), 2)
+})
+
+test('packed boxes give the same answer as three for any view, also for a box that was moved', () => {
+  let seed = 5
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const camera = new T.PerspectiveCamera(60, 1.6, .1, 400), frustum = new T.Frustum(), view = new T.Matrix4()
+  // More of them than the table has room for at first.
+  const meshes = Array.from({ length: 2300 }, () => {
+    const mesh = new T.Mesh(), low = new T.Vector3(600 * rand() - 300, 40 * rand() - 20, 600 * rand() - 300)
+    const box = new T.Box3(low, low.clone().add(new T.Vector3(60 * rand(), 20 * rand(), 60 * rand())))
+    if (rand() < .1) mesh.matrixWorld.makeTranslation(90 * rand(), 0, 90 * rand())
+    cullByBox(mesh, box)
+    return { mesh, box }
+  })
+  let shown = 0
+  for (let i = 0; i < 12; i++) {
+    camera.position.set(200 * rand() - 100, 10 * rand(), 200 * rand() - 100)
+    camera.rotation.set(rand() - .5, 6.28 * rand(), 0, 'YXZ')
+    camera.far = 100 + 100 * i
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    for (const { mesh, box } of meshes) {
+      const seen = frustum.intersectsBox(box.clone().applyMatrix4(mesh.matrixWorld))
+      shown += seen
+      assert.equal(mesh.intersectsFrustum(frustum), seen)
+    }
+  }
+  assert.ok(shown > 1000)
+})
+
 test('of the things carried by the camera, the shown ones follow it', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(), cup = new T.Group(), rim = new T.Mesh()
   const others = [new T.Group(), new T.Group(), new T.Group()]
@@ -577,10 +656,22 @@ test('plain stones cast the shadows and full shapes stand only around the walker
   assert.equal(chip.visible, true)
   assert.equal(near(), 1)
   // The chip has no detailed copy, so its plain shape must not step aside for the walker.
-  const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: 'void main() {}' }
-  chip.material.onBeforeCompile(shader)
-  const [, least] = shader.vertexShader.match(/if\(reach>=([\d.]+)&&distance\(/)
-  assert.equal(+least, rubbleSize)
+  const compiled = (mesh) => {
+    const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: 'void main() {}' }
+    mesh.material.onBeforeCompile(shader)
+    return shader
+  }
+  const steps = /distance\(instanceMatrix\[3\]\.xz,zone\.xy\)<zone\.z/, far = /^#define FAR$/m
+  assert.doesNotMatch(compiled(chip).vertexShader, steps)
+  // Nor may it lose the fine grain that is left out of stones farther off.
+  assert.doesNotMatch(compiled(chip).fragmentShader, far)
+  for (const mesh of field.close) assert.doesNotMatch(compiled(mesh).fragmentShader, far)
+  for (const mesh of stones) {
+    const { vertexShader, fragmentShader } = compiled(mesh)
+    assert.match(vertexShader, steps)
+    assert.match(fragmentShader, far)
+    assert.ok(mesh.geometry.index, 'neighbouring triangles share their corners')
+  }
   assert.ok(.35 < rubbleSize && rubbleSize < 1)
   field.showRubble(new T.Vector3(-1500, 0, 20))
   assert.equal(near(), 1)
