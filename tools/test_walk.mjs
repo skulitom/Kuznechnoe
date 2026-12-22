@@ -2407,7 +2407,23 @@ test('the birch ridge follows the walkable surface and fades before the footpath
     assert.equal(terrain.shoreHeight(x, z), ground)
   }
   for (const [x, z] of [[280.22, -106.09], [280.9, -112]]) {
-    assert.equal(terrain.floor(x, z, level(x, z)), H(x, z))
+    assert.equal(terrain.treeGround(x, z), H(x, z))
+    assert.equal(terrain.floor(x, z, H(x, z)), H(x, z))
+    assert.equal(terrain.floor(x, z, level(x, z)), level(x, z))
+  }
+  assert.equal(level(280.22, -106.09), H(280.22, -106.09))
+  assert.ok(level(280.9, -112) > H(280.9, -112) + .15)
+  // Cross the join from spoil to gravel, including the thin edge of
+  // the shoulder where the two rendered surfaces nearly coincide.
+  for (const z of [-109, -111, -112, -116, -119]) {
+    let previous
+    for (let i = 0; i <= 90; i++) {
+      const x = 279.1 + .02 * i
+      const y = terrain.floor(x, z, level(x, z))
+      assert.equal(y, Math.max(terrain.treeGround(x, z), level(x, z)))
+      if (i) assert.ok(Math.abs(y - previous) < .04, 'step at ' + [x, z])
+      previous = y
+    }
   }
 })
 

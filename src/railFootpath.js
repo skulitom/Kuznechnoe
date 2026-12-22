@@ -148,7 +148,10 @@ function makeBed(path, ref, H) {
       if (w < -0.88) {
         const shoulder = p.y - 0.13 * clamp((-w - .88) / .54) - 0.53 * Math.max(0, -w - 1.42)
         const toe = clamp((w + 4.24) / 1.74)
+        // Bury the outer edge in the terrain instead of leaving a
+        // vertical lip at the transition from the birch bank.
         y = lerp(y, Math.max(ground + .039, shoulder), bankWeight(z) * toe)
+        y = lerp(ground - .012, y, clamp(w + 4.24))
       } else if (w > 2) {
         // Tuck the last row of stone under the toe of the upper bed.
         y = lerp(y, ground + .015 - .14 * Math.max(0, w - 3), clamp((w - 2) / .55))
