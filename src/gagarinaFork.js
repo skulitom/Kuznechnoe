@@ -1,4 +1,5 @@
 import { roadIndex } from './roads.js'
+import { forkLamps } from './lane.js'
 import { dandelion } from './treePlacement.js'
 
 // Looking south from 61.123689, 29.879845. The thin strip across the
@@ -11,8 +12,8 @@ export const bankPath = [
 // The single diagonal visible beyond the asphalt leads around the north
 // end of No. 5. Use the same line for the map, the path and its planting.
 export const gablePath = [
-  [1064.18, -75.16], [1061.33, -75.08], [1056.45, -74.62], [1049.6, -73.51],
-  [1041.7, -71.2], [1032.25, -67.82], [1024.26, -66.25], [1019.55, -64.51], [1013.99, -60.84],
+  [1064.98, -71.36], [1061.4, -71.1], [1056.36, -70.74], [1049.51, -70.15],
+  [1041.7, -69.17], [1032.25, -67.82], [1024.26, -66.25], [1019.55, -64.51], [1013.99, -60.84],
 ]
 const shortcut = roadIndex([[bankPath, 1.14], [gablePath, 1.14]])
 
@@ -72,7 +73,7 @@ export function forkGarden({ plants, petals, H, roadLookup }) {
     [1076, -67, 8.4, 5.6, 2050], [1088, -61, 12.5, 5.5, 1960],
     [1056, -65, 7.4, 6.1, 1340], [1045, -50, 6.7, 7.5, 830],
     [1042, -64.1, 9.2, 5.3, 1720], [1049, -70, 7.6, 3.9, 1030],
-    [1054, -77.5, 5.6, 2.3, 750],
+    [1054, -77.5, 5.6, 2.3, 750], [1058.8, -75.46, 4.3, 2.63, 450],
   ]) {
     for (let i = 0; i < count; i++) {
       const a = rand() * Math.PI * 2, r = Math.sqrt(rand())
@@ -82,9 +83,10 @@ export function forkGarden({ plants, petals, H, roadLookup }) {
       const patch = Math.sin(x * .93 + z * .59) + Math.cos(z * 1.84 - x * .54)
       const y = H(x, z)
       if (shortcut.blocked(x, z, null, .27)) continue
-      const h = .047 + rand() * .032 + .006 * patch
+      if (forkLamps.some(([u, v]) => (x - u) ** 2 + (z - v) ** 2 < .54)) continue
+      const h = .075 + rand() * .054 + .023 * patch
       plants.meadow.push(x, y, z, h)
-      if (patch + rand() * 1.45 > .82) {
+      if (patch + rand() * 1.45 > .69) {
         dandelion(petals, x, y, z, i, .92 + rand() * .41, -1.36)
         if (i % 3) dandelion(petals, x + .106, y, z - .07, i + 2, .92 + rand() * .21)
       }
@@ -100,10 +102,18 @@ export const bankSurface = `
     float clump=texture2D(grass,q*.29).g;
     float moss=texture2D(crust,q*.154).g;
     float grit=texture2D(fragments,q*.78).g;
-    float meadow=1.-smoothstep(.66,1.,length((q+vec2(7.,11.))*vec2(.024,.057)));
+    float meadow=1.-smoothstep(.66,1.,length((q+vec2(8.,12.))*vec2(.024,.057)));
+    meadow*=smoothstep(-29.,-25.,q.y);
     vec3 lawn=mix(vec3(.068,.119,.021),vec3(.183,.267,.036),smoothstep(.14,.5,moss+.32*clump));
     lawn*=clamp(.21+clump*2.28+grit*.65,.45,1.53)*mix(vec3(1.),vec3(1.16,.79,.65),season.y);
-    diffuseColor.rgb=mix(diffuseColor.rgb,lawn,meadow*.69*(1.-season.z));
+    diffuseColor.rgb=mix(diffuseColor.rgb,lawn,meadow*.86*(1.-season.z));
+    // Bare soil around the wired poles, broken up by patches of turf.
+    vec2 west=rockP.xz-vec2(${forkLamps[0].slice(0, 2).join(',')});
+    vec2 east=rockP.xz-vec2(${forkLamps[1].slice(0, 2).join(',')});
+    float toe=min(length(west*vec2(.6,.84)),length(east*vec2(.81,1.15)));
+    float dirt=1.-smoothstep(.28,1.12,toe+1.73*(clump-.32)+.64*(grit-.27));
+    vec3 soil=vec3(.26,.19,.133)*clamp(.11+2.64*moss+.85*grit,.44,1.4);
+    diffuseColor.rgb=mix(diffuseColor.rgb,soil,dirt*(1.-season.z)*smoothstep(-29.,-28.,q.y));
     vec2 cut=vec2(q.x+.45*q.y,q.y-.45*q.x);
     float lip=length((cut-vec2(.1,2.5))*vec2(.15,.074));
     lip=min(lip,length((cut-vec2(6.,-1.2))*vec2(.125,.26)));
@@ -133,6 +143,10 @@ export const forkWear = `
     // A broken repair crosses both wheel tracks partway up Gagarina.
     // Align it with the local road normal and roughen its two edges.
     vec2 lane=mat2(.935,-.354,.354,.935)*(fork-vec2(-2.93,14.38));
+    // Sand swept across the crown and the worn edges leading into both paths.
+    float shoulder=smoothstep(1.57,2.89,abs(lane.x)+1.67*grain+1.24*bed);
+    float junction=1.-smoothstep(9.,17.,abs(lane.y));
+    tarmac*=1.+junction*(.03+.19*shoulder+.54*bed+.25*grain);
     float band=abs(lane.y+.086*lane.x+.17*sin(lane.x*3.2)+.98*dustBase+.38*grain);
     float chips=smoothstep(-.067,.085,.75*grain+.63*dustBase+.54*gritFork);
     float repairBand=(1.-smoothstep(.095,.6,band+.53*grain+.32*gritFork))*(.51+.49*chips);

@@ -24,8 +24,9 @@ export const laneCars = [
   [69.78, 14.08, 1.465, 0x29252b, 'hatch'],
   [82.21, 11.97, 3.12, 0x584745, 'suv'],
 ].map(([a, b, ang, ...rest]) => [...lanePoint(a, b), laneAngle + ang, ...rest])
-const forkLamps = [
-  [1056.2, -78.48, .327],
+export const forkLamps = [
+  // The west post stands on the small triangle between the two shortcuts.
+  [1062.23, -75.39, .327],
   [1077.56, -68.91, laneAngle],
   [1095.66, -62.08, laneAngle],
 ]

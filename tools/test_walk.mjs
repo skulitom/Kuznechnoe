@@ -4259,6 +4259,12 @@ test('Gagarina fork retains street levels and a continuous shortcut below the gr
     assert.ok(!roads.blocked(x, z, null, .35), 'road clearance at ' + [x, z])
     assert.ok(player.start(x, z, 0).error, 'solid tree or lamp at ' + [x, z])
   }
+  // Relative bearings in the wide 218° view. The path meets the asphalt
+  // near the centre and passes to the left of the wired post.
+  const heading = ([x, z]) => 180 - Math.atan2(x - 1069.447, z + 76.775) * 180 / Math.PI
+  assert.ok(Math.abs(heading(gablePath[0]) - 219) < 4)
+  assert.ok(Math.abs(heading(laneLamps[0]) - 259) < 3)
+  assert.ok(!roadIndex([[gablePath, 1.14]]).blocked(...laneLamps[0].slice(0, 2), null, .5))
   assert.ok(hillPaths.some(([path]) => path === bankPath))
   assert.ok(hillPaths.some(([path]) => path === gablePath))
   for (const path of [bankPath, gablePath, [[1069.447, -76.775], [1066.3, -69.3], [1064.1, -43.7]]]) {

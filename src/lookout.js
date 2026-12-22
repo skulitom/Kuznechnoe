@@ -230,7 +230,8 @@ export const hillPaths = [
 export const gardenLamp = [1207.54, 10.73]
 
 export function hillFixtures({ H, V, frame, rod, cable, strip, footway, boulder }) {
-  for (const [line, w] of hillPaths) strip(footway, line, w + 0.32, 0.043, 0xb19f8c, 2.9)
+  for (const [line, w] of hillPaths)
+    strip(footway, line, w + 0.32, 0.043, line === gablePath ? 0xe9decc : 0xb19f8c, 2.9)
   // The flared asphalt at the turn is laid once by gagarinaCourt.
   const steel = 0x555151
   function span(a, b, sag) {
