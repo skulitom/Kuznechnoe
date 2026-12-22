@@ -1,0 +1,73 @@
+import { heldItem } from './pocket.js'
+
+export const pointLife = 3, armTime = 2.2
+const closing = .5 // seconds for the circle to close on the spot
+const skyward = 400 // metres to a circle in the open sky
+const ready = .12 // seconds from one point to the next
+
+function smoothstep(v, a, b) {
+  const t = Math.max(0, Math.min(1, (v - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+
+// The arm goes up quickly, stays while others look round, and comes down.
+export function pointPose(age, reduced) {
+  if (!(age >= 0 && age < armTime)) return 0
+  return reduced ? 1 : smoothstep(age, 0, .2) * (1 - smoothstep(age, armTime - .4, armTime))
+}
+// The circle in units of its final radius, and how clearly it shows.
+export function circlePose(age, reduced) {
+  if (!(age >= 0 && age < pointLife)) return null
+  const left = reduced ? 0 : 1 - Math.min(1, age / closing)
+  return { radius: 1 + 3.2 * left ** 3, opacity: (reduced ? 1 : smoothstep(age, 0, .1)) * (1 - smoothstep(age, pointLife - .6, pointLife)) }
+}
+
+const round = n => Math.round(n * 100) / 100
+export const writePoint = ({ x, y, z }) => [x, y, z].map(round).join(' ')
+export function readPoint(text) {
+  const parts = /^(-?\d{1,5}(?:\.\d{1,2})?) (-?\d{1,4}(?:\.\d{1,2})?) (-?\d{1,5}(?:\.\d{1,2})?)$/.exec(text)
+  if (!parts) return
+  const [x, y, z] = parts.slice(1).map(Number)
+  if (Math.abs(x) <= 12000 && Math.abs(z) <= 12000 && y >= -200 && y <= 5000) return { x, y, z }
+}
+
+// Everyone has one circle at a time. Pointing again moves it.
+export function pointPlay({ s, player, sight, busy = () => false, send = () => {}, reduced = false }) {
+  const marks = new Map(), me = 'me'
+  const mark = (who, at) => marks.set(who, { ...at, who, age: 0, checked: 0, behind: false })
+  // `aim` is a spot on the screen, or nothing for the middle of the view.
+  function point(aim) {
+    if (s.mode !== 'walk' || !sight || marks.get(me)?.age < ready) return false
+    const { from, way, distance } = sight(aim)
+    let far = Number.isFinite(distance) ? distance : skyward
+    const at = () => ({ x: from.x + way.x * far, y: from.y + way.y * far, z: from.z + way.z * far })
+    // The bed shows through the water, but it is the lake you point at.
+    const bed = at(), level = player.waterAt(bed.x, bed.z)?.level
+    if (level > bed.y && from.y > level) far *= (from.y - level) / (from.y - bed.y)
+    const spot = readPoint(writePoint(at()))
+    if (!spot) return false
+    mark(me, spot)
+    send(spot)
+    return true
+  }
+  function step(dt) {
+    if (!marks.size) return false
+    for (const [who, m] of marks) if ((m.age += dt) >= pointLife) marks.delete(who)
+    return true
+  }
+  return {
+    point, step,
+    receive: (at, slot) => { mark(slot, at) },
+    forget: slot => { marks.delete(slot) },
+    clear: () => marks.clear(),
+    get marks() { return [...marks.values()] },
+    // Where an arm points and how far it is raised.
+    arm(who = me) {
+      const m = marks.get(who), lift = m ? pointPose(m.age, reduced) : 0
+      return lift ? { x: m.x, y: m.y, z: m.z, lift } : null
+    },
+    // Your own arm, unless the hand has found something else to do.
+    get hand() { return heldItem(s) || s.wave || s.binoculars || busy() ? null : this.arm() },
+    status: () => ({ marks: [...marks.values()].map(({ who, x, y, z, behind }) => ({ who, x, y, z, ...(behind && { behind }) })) }),
+  }
+}

@@ -1,5 +1,6 @@
 """Playwright smoke and interaction tests. Pass a local URL or run against dist/ under a Pages subpath."""
 import json
+import math
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
@@ -715,6 +716,48 @@ def inventory(mobile=False):
     print('Item bar and inventory', 'touch' if mobile else 'keyboard and mouse', flush=True)
 
 
+def point_at(mobile=False):
+    """An empty hand points at whatever is under the click or the finger."""
+    marks = lambda: state()['pointing']['marks']
+    p.evaluate("location.hash='walk=61.12383367,29.88747387,31.513,34,62'")
+    p.wait_for_function("JSON.parse(render_game_to_text()).canSit")
+    size = p.viewport_size
+    def press(x, y):
+        if mobile:
+            p.touchscreen.tap(size['width'] * x, size['height'] * y)
+        else:
+            p.mouse.click(size['width'] * .5, size['height'] * .5)
+    if not mobile and not p.evaluate('!!document.pointerLockElement'):
+        press(.5, .5)
+        expect(True)
+        p.wait_for_timeout(300)
+        assert not marks()
+    press(.5, .5)
+    at, here = marks()[0], state()
+    # The bench is within reach, in front of the ground behind it.
+    assert .5 < math.hypot(at['x'] - here['x'], at['z'] - here['z']) < 3, (at, here)
+    p.wait_for_timeout(160)
+    shot('pointing-mobile' if mobile else 'pointing')
+    if mobile:
+        press(.2, .3)
+        other = marks()[0]
+        assert math.hypot(at['x'] - other['x'], at['z'] - other['z']) > .3, (at, other)
+    step(3100)
+    assert not marks()
+    # A drag only looks around, and something in hand is used instead.
+    if not mobile:
+        key('KeyF')
+        key('KeyF')
+        p.evaluate("location.hash='walk=61.12383367,29.88747387,31.513,-60,62'")
+        p.wait_for_timeout(200)
+        press(.5, .5)
+        assert marks()[0]['y'] > 40, marks()
+        step(3100)
+        key('Escape')
+        expect(False)
+    print('Pointing', 'touch' if mobile else 'mouse', flush=True)
+
+
 def back_and_refresh(mobile=False):
     """The browser's Back closes what is open, and a refresh keeps the walk."""
     def press(selector):
@@ -1271,6 +1314,7 @@ with sync_playwright() as pw:
         }""")
         assert state()['z'] > 74.5, state()
         back_and_refresh()
+        point_at()
         p.close()
         p = open_view(mobile=True)
         shot("mobile")
@@ -1319,6 +1363,8 @@ with sync_playwright() as pw:
         shot("mobile-walk")
         swimming(True)
         back_and_refresh(True)
+        p.locator('[data-mode=walk]').tap()
+        point_at(True)
         p.close()
         p = open_view(fallback=True)
         assert state()["mode"] == "map" and not p.locator("#pick").count()

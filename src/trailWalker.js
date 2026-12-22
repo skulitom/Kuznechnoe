@@ -103,6 +103,8 @@ export function trailWalker(reduced = false) {
   const hand = openHand()
   hand.position.y = -0.273
   hand.visible = false
+  // Made when somebody first points.
+  let finger
   let snowball, rocket, wand, spark, binoculars, burnt = 0
   const bangers = {}, gathered = {}, meals = {}
   const tins = new Map()
@@ -347,7 +349,36 @@ export function trailWalker(reduced = false) {
     immersion = 0,
     flip = 0,
     previous = null
-  function update(p, dt, slot, camera, instant, wave, pickup = 0) {
+  // Stretch the right arm out towards a spot in the world. It can't reach
+  // round behind the back.
+  const spot = new T.Vector3(), above = new T.Vector3(), across2 = new T.Vector3(), wristJoin = new T.Vector3()
+  const atRest = [new T.Quaternion(), new T.Quaternion()], stretched = [new T.Quaternion(), new T.Quaternion()]
+  const thumbUp = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), .62)
+  function pointAt(limb, { x, y, z, lift }) {
+    const { arm, fore } = limb
+    chest.updateWorldMatrix(true, false)
+    // Swimmers lean over, so judge what is behind by the way they face.
+    root.worldToLocal(spot.set(x, y, z)).y -= 1.4
+    lift *= 1 - T.MathUtils.smoothstep(spot.z / spot.length(), .35, .75)
+    if (lift < .01) return false
+    chest.worldToLocal(spot.set(x, y, z)).sub(arm.position).normalize()
+    if (!finger) fore.add(finger = openHand(false, true))
+    atRest[0].copy(arm.quaternion)
+    atRest[1].copy(fore.quaternion)
+    reachFor(limb, target.copy(spot).multiplyScalar(.575).add(arm.position), aside.set(.35, -1, .25))
+    // The back of the hand is up, or towards the face with the arm overhead.
+    above.set(0, 1, 0)
+    if (Math.abs(spot.y) > .97) above.set(0, 0, spot.y)
+    above.addScaledVector(spot, -spot.dot(above)).normalize()
+    want.setFromRotationMatrix(basis.makeBasis(across2.crossVectors(spot, above), spot, above)).multiply(thumbUp)
+    attach(limb, finger, want, wristJoin)
+    stretched[0].copy(arm.quaternion)
+    stretched[1].copy(fore.quaternion)
+    arm.quaternion.slerpQuaternions(atRest[0], stretched[0], lift)
+    fore.quaternion.slerpQuaternions(atRest[1], stretched[1], lift)
+    return lift > .16
+  }
+  function update(p, dt, slot, camera, instant, wave, pickup = 0, aim = null) {
     if (!p) {
       root.visible = false
       previous = null
@@ -565,6 +596,9 @@ export function trailWalker(reduced = false) {
         fist.visible = !hand.visible && !carrying
       }
     }
+    const pointing = !!aim && !wave && !carrying && !p.climbing && pointAt(limbs[1], aim)
+    if (finger) finger.visible = pointing
+    if (pointing) limbs[1].fist.visible = false
     previous = p
     // Don't draw the rider's boots through the supporting player's eyes.
     root.visible = !camera || (p.onShoulders

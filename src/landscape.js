@@ -994,6 +994,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   }
   return {
     target: lake.getRenderTarget(),
+    mirrors: [lake, creek.mesh],
     tick: (t, state) => {
       u.clock.value = t
       walking = state.mode === 'walk' && !state.target
