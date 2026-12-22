@@ -4958,6 +4958,19 @@ test('branches and twigs stay attached to their own patch of woodland', () => {
   marshAlders({ H, level: H, plants, frame, rod: short, cable: short })
 })
 import { roadIndex } from '../src/roads.js'
+test('road clearance keeps the open edge, end caps and ignored route', () => {
+  const lane = [[0, 0], [10, 0]]
+  const crossing = [[8, -6], [8, 6]]
+  const roads = roadIndex([[lane, 4], [crossing, 2]])
+  assert.equal(roads.blocked(1, 2, null, 0), false)
+  assert.equal(roads.blocked(1, 2, null, .01), true)
+  assert.equal(roads.blocked(-1.5, 1.5, null, 0), false)
+  assert.equal(roads.blocked(-1.5, 1.5, null, .2), true)
+  assert.equal(roads.blocked(1, 0, null, -3), false)
+  assert.equal(roads.blocked(1, 0, lane), false)
+  assert.equal(roads.blocked(8, 0, lane), true)
+})
+
 test('the corrected forest bends join their side tracks and leave room for the walk', () => {
   const stems = northStand(town.roads).trunks,
     lookup = roadIndex(town.roads)

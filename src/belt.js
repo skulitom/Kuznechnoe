@@ -1,6 +1,7 @@
 import './belt.css'
 import { Backpack, Ellipsis } from 'lucide'
 import { carried } from './items.js'
+import { heldItem } from './pocket.js'
 import { tr } from './language.js'
 
 // The things you carry, along the bottom of a walk. It comes up when something
@@ -70,8 +71,12 @@ export function makeBelt({ root, s, bag, icon, touch, pick, openBag }) {
     },
     // The button on a touchscreen shows what is in your hand.
     button(b) {
-      const held = carried(s, bag).find(i => i.held), look = held ? held.id : 'bag'
+      // This runs on every step. Only assemble the inventory when the
+      // picture changes. Food and wild finds share a number key.
+      const slot = heldItem(s)
+      const look = (slot === 'finds' ? s.food || s.finds : slot) || 'bag'
       if (b.dataset.look === look) return
+      const held = slot && carried(s, bag).find(i => i.held)
       b.dataset.look = look
       b.innerHTML = icon(held?.shape ?? Backpack)
       b.style.setProperty('--paint', held?.colour ?? '')

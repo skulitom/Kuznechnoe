@@ -766,7 +766,7 @@ function syncReset() {
   const [x, z, yaw, pitch, r] = home()
   const settled = hypot(s.x - x, s.z - z) < 60 && Math.abs(s.r / r - 1) < 0.25 &&
     cos(s.yaw - yaw) > 0.9 && Math.abs(s.pitch - pitch) < 0.3
-  el('reset').hidden = s.mode !== 'aerial' || !!route || settled
+  el('reset').toggleAttribute('hidden', s.mode !== 'aerial' || !!route || settled)
 }
 function fly(to) {
   const from = { ...s }
@@ -1255,7 +1255,7 @@ function throwIt() {
 }
 function syncThrow() {
   const button = el('throw'), force = tosses?.charging ? .06 + .94 * tosses.force : 0
-  button.hidden = s.mode !== 'walk' || !tosses?.inHand()
+  button.toggleAttribute('hidden', s.mode !== 'walk' || !tosses?.inHand())
   for (const ring of [button, el('aim')]) {
     ring.classList.toggle('power', force > 0)
     ring.style.setProperty('--force', force.toFixed(3))
@@ -1361,7 +1361,8 @@ function syncDoor() {
     belt.sync()
   }
   const button = el('shopDoor')
-  const action = pickupTarget() ? 'pickup' : spray?.target() ? 'can' : canUseTV() ? 'tv' : canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) ||
+  const pickup = pickupTarget()
+  const action = pickup ? 'pickup' : spray?.target() ? 'can' : canUseTV() ? 'tv' : canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) ||
     windowAction(s) || ticketAction(s) || grocerDoor.action(s) || shopDoors.action(s) || sunAction(s) || doorAction(s)
   const cat = !action && world?.cats.action(s, player.surface)
   const secret = !action && !cat && player && world?.ship.action(s, walkEye)
@@ -1369,7 +1370,7 @@ function syncDoor() {
   const ware = !s.seat && !action && !cat && !secret && !plant && meals?.target()?.ware
   const seat = s.seat || (!action && !cat && !secret && !plant && !ware && player?.seatAction(friends?.others))
   const burs = !action && !cat && !secret && !plant && !ware && !seat && s.mode === 'walk' && !s.binoculars && s.worn?.length
-  button.hidden = (!action && !cat && !seat && !secret && !plant && !ware && !burs) || !!world?.cats.petting
+  button.toggleAttribute('hidden', (!action && !cat && !seat && !secret && !plant && !ware && !burs) || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
   button.classList.toggle('gather', !!plant || !!burs)
@@ -1406,12 +1407,12 @@ function syncDoor() {
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(secret ? CircleDot : cat ? PawPrint : s.seat ? PersonStanding : seat.lying ? BedSingle : Armchair, 17) + name
   } else if (action) {
-    button.querySelector('span').textContent =
+    const name =
       action === 'rockets' ? tr('Взять ракету', 'Take rocket') :
       action === 'sparklers' ? tr('Взять бенгальский огонь', 'Take sparkler') :
       action === 'petards' ? tr('Взять петарды «Дятел»', 'Take Woodpecker firecrackers') :
       action === 'owls' ? tr('Взять петарды «Филин»', 'Take Eagle Owl bangers') :
-      action === 'pickup' ? tr('Поднять ', 'Pick up ') + tr(...askFor(friends.drops.get(pickupTarget()).k)) :
+      action === 'pickup' ? tr('Поднять ', 'Pick up ') + tr(...askFor(friends.drops.get(pickup).k)) :
       action === 'can' ? tr('Взять баллончик', 'Take spray can') :
       action === 'tv' ? world.tv.needsTape ? tr('Вставить кассету', 'Insert tape')
         : world.tv.on ? tr('Выключить телевизор', 'Turn off TV') : tr('Включить телевизор', 'Turn on TV') :
@@ -1422,39 +1423,45 @@ function syncDoor() {
       action === 'openWindow' ? tr('Открыть окно', 'Open window') :
       action === 'closeWindow' ? tr('Закрыть окно', 'Close window') :
       action === 'open' ? tr('Открыть дверь', 'Open door') : tr('Закрыть дверь', 'Close door')
+    const label = button.querySelector('span')
+    if (label.textContent !== name) label.textContent = name
   }
   return cat
 }
 function updateWalkInfo() {
   const lat = (61.123 - s.z / 111430).toFixed(6),
     lon = (29.86 + s.x / 53890).toFixed(6)
-  el('copySpot').title = t(location.protocol === 'file:' ? 'Copy coordinates' : 'Copy walk link') + ' · ' + lat + tr('° С, ', '° N, ') + lon + tr('° В', '° E')
+  const copy = el('copySpot')
+  const title = t(location.protocol === 'file:' ? 'Copy coordinates' : 'Copy walk link') + ' · ' + lat + tr('° С, ', '° N, ') + lon + tr('° В', '° E')
+  if (copy.title !== title) copy.title = title
   const address = world.roads.street(s.x, s.z)
   const car = aboard(s.x, s.z)
   const atStadium = onStadium(s.x, s.z, 5)
   const atPond = s.x > 1955 && s.x < 2110 && s.z > 91 && s.z < 291
-  const name = el('address')
-  if (s.swimming) name.textContent = tr('Плавание', 'Swimming')
-  else if (s.wading) name.textContent = tr('Мелководье', 'Wading')
-  else if (s.onIce) name.textContent = tr('На льду', 'On the ice')
+  let name
+  if (s.swimming) name = tr('Плавание', 'Swimming')
+  else if (s.wading) name = tr('Мелководье', 'Wading')
+  else if (s.onIce) name = tr('На льду', 'On the ice')
   else if (inStairs(s.x, s.z) && !player.onRoof) {
     const floor = Math.floor((s.stairStep + 16) / 16)
-    name.textContent = tr('Новостроек, 4 · ' + floor + ' этаж', '4 Novostroyek · Floor ' + floor)
-  } else if (inTicketOffice(s.x, s.z)) name.textContent = tr('Билетная касса', 'Ticket office')
-  else if (inGrocer(s.x, s.z) && !player.onRoof) name.textContent = tr('Продукты у станции', 'Station grocery')
-  else if (shopAt(s.x, s.z) && !player.onRoof) name.textContent = tr(...shopAt(s.x, s.z).title)
+    name = tr('Новостроек, 4 · ' + floor + ' этаж', '4 Novostroyek · Floor ' + floor)
+  } else if (inTicketOffice(s.x, s.z)) name = tr('Билетная касса', 'Ticket office')
+  else if (inGrocer(s.x, s.z) && !player.onRoof) name = tr('Продукты у станции', 'Station grocery')
+  else if (shopAt(s.x, s.z) && !player.onRoof) name = tr(...shopAt(s.x, s.z).title)
   else if (inSunShop(s.x, s.z)) {
-    name.textContent = s.sunUpper
+    name = s.sunUpper
       ? tr('Солнышко · 2 этаж', 'Solnishko · Upstairs')
       : tr('Солнышко · 1 этаж', 'Solnishko · Ground floor')
-  } else if (inShop(s.x, s.z)) name.textContent = tr('Пятёрочка', 'Pyaterochka')
-  else if (car) name.textContent = tr('Электричка · Вагон ', 'Train · Car ') + car.number
-  else if (atPond) name.textContent = tr('Лесной пруд', 'Forest pond')
-  else if (atStadium) name.textContent = tr('Школьный стадион', 'School stadium')
+  } else if (inShop(s.x, s.z)) name = tr('Пятёрочка', 'Pyaterochka')
+  else if (car) name = tr('Электричка · Вагон ', 'Train · Car ') + car.number
+  else if (atPond) name = tr('Лесной пруд', 'Forest pond')
+  else if (atStadium) name = tr('Школьный стадион', 'School stadium')
   else if (s.x > 1289 && s.x < 1307 && s.z > -93 && s.z < -80)
-    name.textContent = tr('Рынок на Юбилейной', 'Yubileynaya market')
-  else if (Math.hypot(s.x + 56.7, s.z + 118.1) < 10.6) name.textContent = streetName('Кузнечное, КНИ')
-  else name.textContent = streetName(address) || t('Kuznechnoe')
+    name = tr('Рынок на Юбилейной', 'Yubileynaya market')
+  else if (Math.hypot(s.x + 56.7, s.z + 118.1) < 10.6) name = streetName('Кузнечное, КНИ')
+  else name = streetName(address) || t('Kuznechnoe')
+  const addressLabel = el('address')
+  if (addressLabel.textContent !== name) addressLabel.textContent = name
   const link = el('compare')
   const bearing = round(((((-s.yaw * 180) / Math.PI) % 360) + 360) % 360)
   const ref = streetPhotos.find(
@@ -1472,12 +1479,14 @@ function updateWalkInfo() {
     (s.x > -381 && s.x < -192 && s.z > -570 && s.z < -242) ||
     (s.x >= -192 && s.x < -18 && s.z < -89 && s.z > -292) ||
     (s.z < -308 && s.z > -493 && Math.abs(s.x - 0.74 * s.z - 173) < 26)
-  link.firstChild.nodeValue = t(ref ? 'Photo · 2020' : overhead ? 'Satellite map' : 'Street View') + ' '
-  link.href = ref
+  const label = t(ref ? 'Photo · 2020' : overhead ? 'Satellite map' : 'Street View') + ' '
+  if (link.firstChild.nodeValue !== label) link.firstChild.nodeValue = label
+  const href = ref
     ? 'https://xn--d1aqfbaa1ao.xn--p1ai/photo/' + ref[3] + '/'
     : overhead
       ? satellite(lat + ',' + lon)
       : street(lat + ',' + lon, bearing, s.pitch, pondPanorama(s.x, s.z))
+  if (link.getAttribute('href') !== href) link.href = href
 }
 function dock() {
   if (s.mode === 'walk') {
@@ -2589,7 +2598,8 @@ async function start() {
           updateWalkInfo()
         }
         const altitude = s.mode === 'walk' ? player.surface(s.x, s.z) + s.jump : H(at.x, at.z)
-        $('#elevation span').textContent = round(altitude) + tr(' м', ' m')
+        const elevation = $('#elevation span'), metres = round(altitude) + tr(' м', ' m')
+        if (elevation.textContent !== metres) elevation.textContent = metres
         $('#north svg').style.transform = 'rotate(' + (s.mode === 'map' ? 0 : s.yaw) + 'rad)'
       }
       lastFrame = time
