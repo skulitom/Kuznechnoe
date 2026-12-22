@@ -66,7 +66,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { asset, binary, photoURL } from './assets.js'
 import { pictures } from './pictures.js'
-import { drawLater, nearestFirst, programsReady, surfacesOf } from './warmUp.js'
+import { drawLater, nearestFirst, prepareFacades, programsReady, surfacesOf } from './warmUp.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
@@ -240,6 +240,7 @@ export async function createWorld(canvas, townData, progress) {
     overcast,
     streams.shoreHeight,
   )
+  if (!small) prepareFacades(renderer, scene)
   // Most programs are known by now. Let them compile during the planting.
   if (parallel) {
     scene.traverse(object => {

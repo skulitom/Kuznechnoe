@@ -407,7 +407,7 @@ test('the shops are fitted on the approach, inside their walls, and light enough
 })
 
 test('prints never run off their sheet or over one another', () => {
-  for (const { crops, size } of [pharmacyPrints, umkaPrints, milkaPrints, everestPrints, gastronomPrints, volcanoPrints, { crops: volcanoPrints.outCrops, size: volcanoPrints.outSize }]) {
+  for (const { crops, size } of [pharmacyPrints, umkaPrints, { crops: umkaPrints.outCrops, size: umkaPrints.outSize }, milkaPrints, everestPrints, gastronomPrints, volcanoPrints, { crops: volcanoPrints.outCrops, size: volcanoPrints.outSize }]) {
     const boxes = Object.entries(crops)
     for (const [id, [x, y, w, h]] of boxes) {
       assert.ok(x >= 0 && y >= 0 && x + w <= size && y + h <= size, id)

@@ -24,7 +24,8 @@ import { housing, plainHousing } from '../src/lampPosts.js'
 import { frameBudget, inSlices } from '../src/frameBudget.js'
 import { bareTrees } from '../src/bareTrees.js'
 import { woodland } from '../src/undergrowth.js'
-import { drawLater, drawPart, nearestFirst, portions, surfacesOf } from '../src/warmUp.js'
+import { paintLater } from '../src/latePaint.js'
+import { drawLater, drawPart, nearestFirst, portions, prepareFacades, surfacesOf } from '../src/warmUp.js'
 
 test('batched timber keeps tapered branches, bark seams and outward faces', () => {
   const scene = new T.Scene()
@@ -1295,6 +1296,31 @@ test('the town behind you and its rooms are sent in small portions after the fir
   assert.deepEqual(look(), before)
   assert.equal(target, null)
   assert.ok(renderer.shadowMap.needsUpdate && scene.matrixWorldAutoUpdate)
+})
+
+test('street sheets are sent once before a turn without starting any deferred room painting', () => {
+  const scene = new T.Scene(), sent = []
+  const sheet = (width = 1024, nodeName = 'CANVAS') => {
+    const map = new T.Texture({ width, height: 1024, nodeName })
+    map.needsUpdate = true
+    return map
+  }
+  const wall = sheet(), sign = sheet(512), room = sheet()
+  let painted = false
+  paintLater(room, (function* () { painted = true })())
+  const shared = new T.MeshLambertMaterial({ map: wall })
+  const building = new T.Group()
+  scene.add(building)
+  building.add(new T.Mesh(undefined, shared), new T.Mesh(undefined, [
+    shared, new T.MeshLambertMaterial({ map: wall, emissiveMap: sign }),
+    new T.MeshLambertMaterial({ map: sheet(64), emissiveMap: room }),
+    new T.MeshLambertMaterial({ map: sheet(2048, 'IMG') }),
+  ]))
+  prepareFacades({ initTexture: map => sent.push(map) }, scene)
+  assert.deepEqual(sent, [wall, sign])
+  assert.equal(painted, false)
+  assert.equal(room.image.width, 1024)
+  assert.equal(painted, true)
 })
 
 test('the warm-up budget separates texture uploads even when a group fits in a single draw', async () => {

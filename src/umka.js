@@ -2,7 +2,7 @@ import * as T from 'three'
 import { batch } from './shopBatch.js'
 import { doorBlocks, leafGroup, scrollRail, shopGlass, shopInside } from './shopKit.js'
 import { along, bench, entry, fixed, landing, opening, rails, room, sill, treads, umka, windows } from './umkaPlan.js'
-import { crops, size, umkaFloor, umkaPrint } from './umkaPrint.js'
+import { outCrops as crops, outSize as size, umkaFloor, umkaPrint, umkaSigns } from './umkaPrint.js'
 import { fitOut } from './umkaStock.js'
 
 const white = 0xf2f3f0, iron = 0x26231f, stone = 0xcdc9bd, rough = 0x8d867a
@@ -157,7 +157,7 @@ export function umkaShop(ctx) {
 
   const glass = shopGlass()
   const { root, update, furnish: rest } = shopInside(ctx, umka, 0x6a6048, group => furnish(group, surface, glass))
-  signs({ Batch, root, print: umkaPrint(surface) })
+  signs({ Batch, root, print: umkaSigns(surface) })
   {
     // The narrow leaf stays shut, with the hours inside its glass.
     const still = leafGroup(root, { x: fixed.right, w: fixed.w }), { parts, pane } = leaf(Batch, fixed.right - fixed.left - 0.006, -1)

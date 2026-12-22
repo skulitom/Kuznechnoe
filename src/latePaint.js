@@ -16,6 +16,9 @@ export function paintLater(texture, strokes) {
   })
 }
 
+// Inspect the source before reading .image, which would finish it immediately.
+export const pendingPaint = texture => unfinished.has(texture.source)
+
 // What is left to paint, for all pictures or for the materials of one object.
 export const unpainted = () => [...unfinished.values()]
 export function strokesOf({ material }) {

@@ -25,13 +25,19 @@ export const games = { лото: ['#c9453a', '#ffe9b8'], конструктор:
 export const cloths = ['#f4d3d8', '#d9e6f2', '#f8edc7', '#cfe3cd', '#8fb7d9', '#c94b4b', '#5d8f6b', '#e7c7e2', '#f2a65a', '#3f4f7a', '#ffffff', '#e9dcc4']
 export const letters = ['У', 'М', 'К', 'А', 'Б', 'Ё', 'Ж', 'Я']
 
-const sizes = { sign: [560, 480], address: [250, 90], hours: [150, 210], frieze: [640, 110], ball: [128, 96], hoop0: [128, 128], hoop1: [128, 128], hoop2: [128, 128], ice: [300, 110], sew: [330, 64], kids: [330, 64], badge: [150, 47], price: [44, 24],
-  buttons0: [100, 130], buttons1: [100, 130], buttons2: [100, 130], pattern0: [130, 180], pattern1: [130, 180], growth: [100, 640], rug: [256, 256], scrap: [60, 80], face: [64, 64], matryoshka: [96, 150] }
+// Only the three prints on the gable are visible from the street. Keep
+// the garments and cloth on their own sheet until the shop is furnished.
+export const outSize = 576
+export const outCrops = pack({ sign: [560, 480], address: [250, 90], scrap: [60, 80] }, outSize)
+export const umkaSigns = surface => paint(surface, outSize, outCrops, (t, id, w, h) => drawings[id](t, w, h))
+
+const sizes = { hours: [150, 210], frieze: [640, 110], ball: [128, 96], hoop0: [128, 128], hoop1: [128, 128], hoop2: [128, 128], ice: [300, 110], sew: [330, 64], kids: [330, 64], badge: [150, 47], price: [44, 24],
+  buttons0: [100, 130], buttons1: [100, 130], buttons2: [100, 130], pattern0: [130, 180], pattern1: [130, 180], growth: [100, 640], rug: [256, 256], face: [64, 64], matryoshka: [96, 150] }
 for (const id of Object.keys(garments)) sizes[id] = [200, 250]
 for (const id of Object.keys(games)) sizes[id] = [180, 120]
 cloths.forEach((_, i) => { sizes['cloth' + i] = [128, 128] })
 letters.forEach((_, i) => { sizes['letter' + i] = [48, 48] })
-export const size = 2048
+export const size = 1824
 export const crops = pack(sizes, size)
 
 // The shop's own white bear cub, with a red scarf.
@@ -224,9 +230,8 @@ for (const k of [0, 1]) drawings['pattern' + k] = (t, w, h) => {
   t.g.setLineDash([])
   t.line(['#c2514a', '#4a7fa5'][k], 2, [65, 50], [65, 160])
 }
-let sheet
 export function umkaPrint(surface, parts) {
-  sheet ??= paint(surface, size, crops, (t, id, w, h) => {
+  const sheet = paint(surface, size, crops, (t, id, w, h) => {
     if (garments[id]) garment(t, garments[id], w, h)
     else if (games[id]) {
       const [back, ink] = games[id], n = Object.keys(games).indexOf(id)
@@ -250,7 +255,7 @@ export function umkaPrint(surface, parts) {
       t.text(letters[n], w / 2, h / 2 + 2, 'bold 34px Arial', ['#d8443c', '#2f75b8', '#c98a12', '#3f8a53'][n % 4])
     } else drawings[id](t, w, h)
   })
-  return parts ? printer(parts, sheet, crops, size) : sheet
+  return printer(parts, sheet, crops, size)
 }
 
 // Warm board-patterned linoleum, worn paler where people walk.

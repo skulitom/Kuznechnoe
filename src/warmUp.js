@@ -1,6 +1,6 @@
 import { Object3D, Vector3, WebGLRenderTarget } from 'three'
 import { inSlices } from './frameBudget.js'
-import { strokesOf, unpainted } from './latePaint.js'
+import { pendingPaint, strokesOf, unpainted } from './latePaint.js'
 
 const plain = Object3D.prototype
 
@@ -15,6 +15,30 @@ const pause = () => new Promise(resolve => setTimeout(resolve, 10))
 function look(program) {
   program.getUniforms()
   program.getAttributes()
+}
+
+// A turn opens several streets at once. Get their large painted sheets to
+// the GPU while the forest is being built. Leave the room painters asleep
+// and let pictures.js handle images that are still decoding.
+export function prepareFacades(renderer, scene) {
+  const seen = new Set()
+  function upload(map) {
+    if (!map?.version || seen.has(map) || pendingPaint(map)) return
+    seen.add(map)
+    const image = map.image
+    if (image?.nodeName === 'CANVAS' && image.width * image.height >= 512 * 1024)
+      renderer.initTexture(map)
+  }
+  function visit(material) {
+    if (!material || seen.has(material)) return
+    seen.add(material)
+    upload(material.map)
+    upload(material.emissiveMap)
+  }
+  scene.traverse(({ material }) => {
+    if (Array.isArray(material)) material.forEach(visit)
+    else visit(material)
+  })
 }
 
 // A surface is sent to the graphics card when it first comes into view, and
