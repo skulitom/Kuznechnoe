@@ -42,6 +42,15 @@ def open_view(mobile=False, fallback=False):
     )
     if url == base:
         page.route("**/*", static)
+    # Raw pointer lock reads the physical mouse even in headless Chrome, so
+    # anyone using this computer would turn the camera. Refuse it, and the
+    # game falls back to normal lock, which only sees Playwright's mouse.
+    page.add_init_script(
+        """const lock=Element.prototype.requestPointerLock
+    Element.prototype.requestPointerLock=function(options){
+      if(options?.unadjustedMovement)return Promise.reject(new DOMException('No raw input in tests','NotSupportedError'))
+      return lock.call(this,options)}"""
+    )
     if fallback:
         page.add_init_script(
             """const ctx=HTMLCanvasElement.prototype.getContext
@@ -68,6 +77,10 @@ def state():
 
 def click(selector):
     p.locator(selector).click(timeout=5000)
+
+
+def place(id):
+    return f'[data-place="{id}"]'
 
 
 def expect(lock):
@@ -104,7 +117,7 @@ def eastern_places(mobile=False):
         p.wait_for_function("name=>document.querySelector('.detail h2')?.textContent===name",arg=ru if mobile else en,timeout=5000)
         p.locator('#photo img').evaluate('img=>img.decode()')
         if key == 'stadium':
-            for title in (['Школа', ru] if mobile else ['Kuznechnoe school', en]):
+            for title in (['Скала у школы', 'Школа', ru] if mobile else ['Rock above the school', 'Kuznechnoe school', en]):
                 click('#nearby')
                 assert p.locator('.detail h2').inner_text() == title
             assert p.locator('#otherWalk').inner_text() == ('У школы' if mobile else 'Schoolyard')
@@ -578,8 +591,19 @@ def pet_cat(mobile=False):
     else:
         key('q')
         click('[data-app=cats]')
-    assert p.locator('[data-cat]').count() == len(moved)
+    def album():
+        return p.locator('[data-cat]').evaluate_all('cards => cards.map(c => c.dataset.cat)')
+    # Nyusha stays indoors, so she is in the album but not among the roaming cats.
+    locals = album()
+    assert sorted(locals) == sorted([c['name'] for c in moved] + ['Nyusha']), locals
     assert (' м · ' if mobile else ' m · ') in p.locator('[data-cat=Ryzhik]').inner_text()
+    if mobile:
+        p.locator('[data-cats=visitors]').tap()
+    else:
+        click('[data-cats=visitors]')
+    guests = album()
+    assert len(guests) == 9 and not set(guests) & set(locals), guests
+    assert p.locator('[data-out]').inner_text() == '0 / 9'  # a clear summer day
     key('q')
 
 
@@ -630,7 +654,7 @@ with sync_playwright() as pw:
         assert state()["mode"] == "aerial"
         assert p.locator("[data-mode=photo]").count() == 0
         assert p.locator('html').get_attribute('lang') == 'ru'
-        assert p.locator('[data-i="17"]').inner_text() == 'Солнышко'
+        assert p.locator(place('sunshop')).inner_text() == 'Солнышко'
         assert p.locator('#language').inner_text() == 'EN'
         shot("aerial")
         click('#help')
@@ -640,7 +664,7 @@ with sync_playwright() as pw:
         click('#dismiss')
         click('#language')
         assert p.locator('html').get_attribute('lang') == 'en'
-        assert p.locator('[data-i="17"]').inner_text() == 'Solnishko'
+        assert p.locator(place('sunshop')).inner_text() == 'Solnishko'
         assert p.locator('#language').inner_text() == 'RU'
         shot('english')
         click("[data-mode=walk]")
@@ -735,8 +759,19 @@ with sync_playwright() as pw:
         click("#pick")
         key("Escape")
         assert not state()["picking"]
+        # The map swaps the 3D reset button for its own overview button.
+        assert state()["mode"] == "map" and not p.locator("#reset").is_visible()
+        assert p.locator("#north").get_attribute("aria-label") == "Map overview"
+        close_up = state()["scale"]
+        click("#north")
+        assert state()["scale"] < close_up
+        click("[data-mode=aerial]")
+        moved = state()
         click("#reset")
-        click('[data-i="0"]')
+        step(20)
+        home = state()
+        assert home["mode"] == "aerial" and (home["x"], home["z"]) == (1095, 125), (moved, home)
+        click(place('church'))
         click("#photo")
         assert p.locator("#dialog").is_visible()
         click("#dismiss")
@@ -766,8 +801,8 @@ with sync_playwright() as pw:
         assert state()["routeMetres"] < 40
         click("#end")
         # The place cards and route bar share the same destinations.
-        for index, x, z in ((4,464.3,-120.7),(5,284.1,-112.7),(6,-829.9,-1534.5)):
-            click(f'[data-i="{index}"]')
+        for id, x, z in (('power',464.3,-120.7),('rail',284.1,-112.7),('beach',-829.9,-1534.5)):
+            click(place(id))
             click("#join")
             p.wait_for_function("""p=>{
                 const s=JSON.parse(render_game_to_text())
@@ -839,8 +874,8 @@ with sync_playwright() as pw:
         p.mouse.click(20, 220)
         assert state()["start"] is None
         click("#cancelPick")
-        click("#reset")
-        click('[data-i="6"]')
+        click("[data-mode=aerial]")
+        click(place('beach'))
         click("#walkHere")
         expect(True)
         shot("beach-start")
@@ -860,15 +895,40 @@ with sync_playwright() as pw:
         # Check the saved mute preference along with the full Walk pose.
         after = state()
         assert after.pop("nature")["muted"] == before.pop("nature")["muted"]
-        assert after == before
+        # The cats keep strolling between the frames, but none may jump back home.
+        # "cat" only repeats whichever of them is within sight.
+        before.pop("cat"), after.pop("cat")
+        for a, b in zip(before.pop("cats"), after.pop("cats"), strict=True):
+            assert a["name"] == b["name"] and (a["x"]-b["x"])**2 + (a["z"]-b["z"])**2 < 2**2, (a, b)
+        assert after == before, {k: (before.get(k), v) for k, v in after.items() if v != before.get(k)}
         click('#language')
         assert "heading=232" in p.locator("#compare").get_attribute("href")
         shot("gagarin")
-        for index, heading, pitch, name in [(10, 292, "8.0", "yubileynaya"), (11, 309, "5.7", "school"), (12, 167, "186300", "vulkan"), (13, 8.3, "186280", "courts"), (14, 357.4, "186284", "railhomes"), (15, 337.1, "186306", "gagarina"), (16, 201, "4.4", "novostroyek"), (17, 310.8, "-4.3", "sunshop"), (18, 295, "-13.7", "ruins"), (19, 86, "-4.9", "hill"), (20, 279.63, "-3.8", "creek"), (21, 53.6, "basemap=satellite", "rink"), (22, 60.1, "186271", "terraces"), (23, 64.3, "186312", "molodyozhnaya"), (24, 292, "1.4", "bathhouse"), (25, 1.7, "186281", "uppercourt"), (7, 103, "10.7", "stone"), (26, 311.62, "-1.2", "pyaterochka"), (27, 237, "basemap=satellite", "kni")]:
+        for id, heading, link in [
+            ("yubileynaya", 292, "pitch=8.0"),
+            ("pionerskaya", 309, "pitch=5.7"),
+            ("vulkan", 167, "/photo/186300/"),
+            ("highway", 8.3, "/photo/186280/"),
+            ("railhomes", 357.4, "/photo/186284/"),
+            ("gagarina", 337.1, "/photo/186306/"),
+            ("novostroyek", 201, "pitch=4.4"),
+            ("sunshop", 310.8, "pitch=-4.3"),
+            ("ruins", 295, "pitch=-13.7"),
+            ("hill", 86, "pitch=-4.9"),
+            ("creek", 279.63, "pitch=-3.8"),
+            ("rink", 53.6, "basemap=satellite"),
+            ("terraces", 60.1, "/photo/186271/"),
+            ("molodyozhnaya", 64.3, "/photo/186312/"),
+            ("bathhouse", 292, "pitch=1.4"),
+            ("uppercourt", 1.7, "/photo/186281/"),
+            ("stone", 103, "pitch=10.7"),
+            ("pyaterochka", 311.62, "pitch=-1.2"),
+            ("kni", 237, "basemap=satellite"),
+        ]:
             click("[data-mode=aerial]")
-            click(f'[data-i="{index}"]')
-            shot(name+"-detail")
-            if index == 11:
+            click(place(id))
+            shot(id+"-detail")
+            if id == "pionerskaya":
                 click("#photo")
                 click("#next")
                 assert "Earlier school building" in p.locator("#dialog").inner_text()
@@ -876,21 +936,17 @@ with sync_playwright() as pw:
             click("#walkHere")
             expect(True)
             assert abs(state()["heading"] - heading) < .2 and not p.locator("#strip").count()
-            if name == 'pyaterochka':
+            if id == 'pyaterochka':
                 shopping()
-            if name in ("kni","vulkan","courts"): 
-                assert abs(state()["verticalFov"] - {"kni":45,"vulkan":40.17,"courts":42.62}[name]) < .01
-            if name == "uppercourt":
-                assert abs(state()["verticalFov"] - 42.55) < .01
-            if name == "molodyozhnaya":
-                assert abs(state()["verticalFov"] - 35.94) < .01
-            if name == "terraces":
-                assert abs(state()["verticalFov"] - 44.9) < .01
+            lens = {"kni": 45, "vulkan": 40.17, "highway": 42.62, "uppercourt": 42.55,
+                    "molodyozhnaya": 35.94, "terraces": 44.9}.get(id)
+            if lens:
+                assert abs(state()["verticalFov"] - lens) < .01
             key("Escape")
             expect(False)
             p.wait_for_function("f=>document.querySelector('#compare').href.includes(f)",
-                                arg=pitch if index in (21,27) else f"heading={round(heading)}&pitch={pitch}&fov=" if index < 12 or 16 <= index <= 20 or name in ("bathhouse","pyaterochka") else f"/photo/{pitch}/")
-            shot(name+"-walk")
+                                arg=f"heading={round(heading)}&{link}&fov=" if link.startswith("pitch") else link)
+            shot(id+"-walk")
         p.evaluate("location.hash='view=novostroyek'")
         p.wait_for_selector('#otherWalk')
         assert p.locator('#otherWalk').inner_text() == 'By the bar'
@@ -912,7 +968,7 @@ with sync_playwright() as pw:
         key('Escape')
         expect(False)
         click("[data-mode=aerial]")
-        click('[data-i="17"]')
+        click(place('sunshop'))
         assert p.locator('.detail h2').inner_text()=='Solnishko'
         click('#language')
         assert p.locator('.detail h2').inner_text()=='Солнышко'
@@ -921,7 +977,7 @@ with sync_playwright() as pw:
         pet_cat()
         sit_down()
         click('[data-mode=aerial]')
-        click('[data-i="17"]')
+        click(place('sunshop'))
         click("#lookout")
         assert state()['mode']=='aerial' and abs(state()['heading']-307.4)<.05
         shot("window")
@@ -968,13 +1024,13 @@ with sync_playwright() as pw:
         assert p.locator('[data-mode=walk]').inner_text()=='Walk'
         p.locator('#language').tap()
         assert p.locator('[data-mode=walk]').inner_text()=='Прогулка'
-        p.locator('[data-i="17"]').tap()
+        p.locator(place('sunshop')).tap()
         shot('mobile-sunshop')
         solnishko(True)
         pet_cat(True)
         sit_down(True)
         p.locator('[data-mode=aerial]').tap()
-        p.locator('[data-i="17"]').tap()
+        p.locator(place('sunshop')).tap()
         assert p.locator('#lookout').is_visible()
         p.locator('#lookout').tap()
         assert 320 < state()['heading'] < 322 and p.locator('.pin:visible').count()==0
@@ -1009,7 +1065,10 @@ with sync_playwright() as pw:
         p.close()
         p = open_view(fallback=True)
         assert state()["mode"] == "map" and not p.locator("#pick").count()
-        click('[data-i="1"]')
+        # The map starts with the place strip folded.
+        assert not p.locator("#strip").count()
+        click("#collapse")
+        click(place('lake'))
         assert p.locator("#dialog").is_visible()
     finally:
         print("errors", errors[:10], flush=True)

@@ -1338,8 +1338,8 @@ function dock() {
         : `<div class="rail">${btn('back', ChevronLeft, 'Previous places')}<div id="strip">` +
           places
             .map(
-              (p, i) =>
-                `<button class="tile" data-i="${i}" aria-label="${tr('Открыть', 'Visit')} ${nameOf(p)}"><img loading="lazy" decoding="async" alt="" src="${previewURL(p.photos[0])}"><b>${labelOf(p)}</b></button>`,
+              (p) =>
+                `<button class="tile" data-place="${p.id}" aria-label="${tr('Открыть', 'Visit')} ${nameOf(p)}"><img loading="lazy" decoding="async" alt="" src="${previewURL(p.photos[0])}"><b>${labelOf(p)}</b></button>`,
             )
             .join('') +
           '</div>' +
@@ -1360,7 +1360,7 @@ function dock() {
     const strip = el('strip')
     strip.onclick = (e) => {
       const b = e.target.closest('.tile')
-      if (b) visit(places[b.dataset.i])
+      if (b) visit(places.find((p) => p.id === b.dataset.place))
     }
     strip.onwheel = (e) => {
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
