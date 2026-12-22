@@ -4,7 +4,7 @@ import { gunzipSync } from 'node:zlib'
 import * as T from 'three'
 import { packGrid } from './pagesAssets.mjs'
 import { channels, restoreGrid, texturePath } from '../src/sceneAssets.js'
-import { billboardTiles, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
+import { billboardTiles, boundInstances, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
 import { skipStill } from '../src/stillScene.js'
 import { graniteField, rubbleSize } from '../src/granite.js'
 import { yardRoofs } from '../src/yardRoofs.js'
@@ -96,6 +96,44 @@ test('culling keeps billboard attributes aligned and includes the tips of crowns
     }
   }
   assert.deepEqual(seen.sort(), [0, 1, 2, 3])
+})
+
+test('forest batches keep all nearby trees, crop distant bands and restore them for shadows', () => {
+  const source = new T.InstancedBufferGeometry()
+  const attr = values => new T.InstancedBufferAttribute(new Float32Array(values), 4)
+  source.setAttribute('base', attr([10, 0, 0, 2, 20, 0, 0, 8, 30, 0, 0, 5]))
+  source.setAttribute('species', attr([8, 0, 0, .9, 3, 0, 0, .6, 1, 0, 0, .1]))
+  const [mesh] = billboardTiles(source, new T.ShaderMaterial(), 560, true)
+  const { geometry } = mesh
+  function draw(x) {
+    mesh.onBeforeRender(null, null, { position: new T.Vector3(x, 0, 0) })
+    return geometry.instanceCount
+  }
+  assert.equal(draw(460), 3) // distance to closest edge, not to centre
+  assert.equal(draw(500), 2)
+  assert.equal(draw(1600), 1)
+  assert.equal(geometry.attributes.base.getX(0), 20)
+  assert.equal(geometry.attributes.species.getX(0), 3)
+  assert.equal(draw(2800), 0)
+  mesh.onBeforeShadow()
+  assert.equal(geometry.instanceCount, 3)
+  assert.equal(draw(500), 2)
+  assert.equal(draw(15), 3)
+})
+
+test('a long narrow stand outside the lens is rejected even if its sphere covers the eye', () => {
+  const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), 2)
+  mesh.setMatrixAt(0, new T.Matrix4().makeTranslation(-20, 0, 10))
+  mesh.setMatrixAt(1, new T.Matrix4().makeTranslation(20, 0, 10))
+  boundInstances(mesh)
+  const camera = new T.PerspectiveCamera(65, 1, .1, 100)
+  const frustum = new T.Frustum().setFromProjectionMatrix(camera.projectionMatrix)
+  assert.ok(frustum.intersectsSphere(mesh.boundingSphere))
+  assert.ok(!mesh.intersectsFrustum(frustum))
+  camera.lookAt(20, 0, 10)
+  camera.updateMatrixWorld()
+  frustum.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+  assert.ok(mesh.intersectsFrustum(frustum))
 })
 
 test('packed normals match Three on shared vertices and preserve the original stream rim', () => {

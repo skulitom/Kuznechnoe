@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { boundInstances } from './spatialBatches.js'
 
 // Shared between cut faces, loose blocks and the natural ground. Project
 // in metres so the grain continues around a corner without a UV seam.
@@ -188,8 +189,12 @@ const variants = 'attribute vec3 position1,position2,position3,normal1,normal2,n
 
 function together(shapes) {
   const geo = new T.BufferGeometry()
+  geo.boundingBox = new T.Box3()
   shapes.forEach(({ far }, i) => {
     for (const name of ['position', 'normal']) geo.setAttribute(name + (i || ''), far.attributes[name])
+    // The shader selects one of four position attributes per stone.
+    far.computeBoundingBox()
+    geo.boundingBox.union(far.boundingBox)
   })
   const reach = Math.max(...shapes.map(({ far }) => {
     far.computeBoundingSphere()
@@ -397,12 +402,11 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     // Largest first, so that a distant group can leave out stones too small to see.
     if (!small) list.sort((a, b) => b.r - a.r)
     const mesh = new T.InstancedMesh(plainShapes, plain, list.length)
-    mesh.matrixAutoUpdate = false
     list.forEach(({ matrix, cut, tone, shape }, i) => {
       mesh.setMatrixAt(i, matrix)
       mesh.setColorAt(i, new T.Color(cut, tone, shape))
     })
-    mesh.computeBoundingSphere()
+    boundInstances(mesh)
     if (small) loose.push(mesh)
     else {
       mesh.castShadow = true

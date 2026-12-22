@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { edgeDetail } from './spatialBatches.js'
+import { boundInstances, edgeDetail } from './spatialBatches.js'
 
 // Young trees are narrow enough to see through. Each model has a tapered
 // trunk, distinct branch tips and folded leaves or a whorl of needles.
@@ -222,7 +222,7 @@ export function saplings(scene, groups, H, season, rand, small, overcast) {
         mesh.setMatrixAt(i, root.matrix)
         mesh.setColorAt(i, new T.Color().setScalar(0.64 + rand() * 0.77))
       }
-      mesh.computeBoundingSphere()
+      boundInstances(mesh)
       edgeDetail(mesh, far, 118, outline, 245)
       scene.add(mesh)
     }

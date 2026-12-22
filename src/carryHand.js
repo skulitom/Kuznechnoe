@@ -342,10 +342,19 @@ export function foodHand(id) {
   return hand
 }
 
+// Camera motion forces an update down the entire hierarchy, even for
+// stowed items. These branches are purely visual and always inherit a
+// fresh camera transform on the frame they come back into view.
+class HandGroup extends T.Group {
+  updateMatrixWorld(force) {
+    if (this.visible) super.updateMatrixWorld(force)
+  }
+}
+
 export function carryView(camera, ball) {
   const tip = new T.Vector3()
   const sleeve = new T.MeshLambertMaterial()
-  const group = new T.Group()
+  const group = new HandGroup()
   camera.add(group)
   function forearm(parent) {
     const arm = new T.Group()
@@ -382,7 +391,7 @@ export function carryView(camera, ball) {
   }
 
   // The other hand brings the box to strike on, or a lighter for the fuse.
-  const other = new T.Group(), helpers = {}, bangers = {}
+  const other = new HandGroup(), helpers = {}, bangers = {}
   other.visible = false
   camera.add(other)
   function helper(kind) {

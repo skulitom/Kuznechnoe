@@ -179,7 +179,7 @@ export async function createWorld(canvas, townData, progress) {
   const shade = treeShade()
   const tiles = turf(scene, raw, grass, season, assets, cover, streams, data.infill, tracks, shade)
   const levels = waterLevels(data.lakes)
-  const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight)
+  const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight, camera)
   const materials = outdoorMaterials(climate)
   const output = sceneOutput(renderer, materials.prepare)
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile')

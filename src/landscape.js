@@ -59,7 +59,7 @@ import { onForecourt, onYardDrive, railLocal } from './stationPlan.js'
 import { onPlaza } from './plazas.js'
 import { onTurnLawn } from './gagarinaPlan.js'
 import * as T from 'three'
-import { billboardTiles, cullByBox } from './spatialBatches.js'
+import { billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
 export const rand = (() => {
@@ -771,7 +771,7 @@ export function sky(scene, overcast, season, climate) {
   return dome
 }
 
-export function water(scene, lakes, shore, season, small, streams, overcast, tracks, flashlight) {
+export function water(scene, lakes, shore, season, small, streams, overcast, tracks, flashlight, camera) {
   const verts = [],
     idx = []
   const beachLevel =
@@ -912,6 +912,10 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
     textureHeight: small ? 384 : 512,
     multisample: 0,
   })
+  // Reflector clones its source camera on first use. Cache that camera before
+  // attaching the hands, or the clone copies every prop and serializes the
+  // textures referenced by their userData. Each reflection updates the lens.
+  lake.getReflectionCamera(camera)
   lake.rotation.x = -Math.PI / 2
   lake.position.y = mainLevel
   const u = lake.material.uniforms
@@ -1319,7 +1323,7 @@ export function forest(
       void main(){
         vec3 d=cameraPosition-base.xyz;
         float far=length(d);
-        if((species.x>7.5&&far>430.) ||far>2700. || (far>1520.&&species.w<.36)){
+        if((species.x>7.5&&far>${forestRange.shrubs}.) || far>${forestRange.far}. || (far>${forestRange.mid}.&&species.w<.36)){
           gl_Position=vec4(2.,2.,2.,1.);return;
         }
         detail=treeDetail(base.xyz,treeLimit);
@@ -1437,7 +1441,7 @@ export function forest(
     `,
       )
   }
-  for (const mesh of billboardTiles(geom, mat, 560)) {
+  for (const mesh of billboardTiles(geom, mat, 560, true)) {
     mesh.customDepthMaterial = depth
     mesh.castShadow = !small
     scene.add(mesh)
