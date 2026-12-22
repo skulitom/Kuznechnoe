@@ -45,7 +45,7 @@ function leaf(root, Batch, s) {
 export function everestRoom({ scene, frame, surface, Batch }) {
   const { local } = frame(house.x, house.base, house.z, house.a), glass = shopGlass()
   const holes = everestWindows.map(([l, r, lo, hi]) => [(l + r) / 2, (lo + hi) / 2 - sill, r - l, hi - lo])
-  const { root, update } = shopInside({ scene, local, angle: house.a }, { along: 0, sill, room, doors: everestShop.doors }, 0x3f4442, group => furnish(group, surface, glass),
+  const { root, update, furnish: rest } = shopInside({ scene, local, angle: house.a }, { along: 0, sill, room, doors: everestShop.doors }, 0x3f4442, group => furnish(group, surface, glass),
     [[(opening.left + opening.right) / 2, opening.top / 2, opening.right - opening.left, opening.top], ...holes].map(([x, y, w, h]) => [x, y, -0.2, w, h, 0]))
   for (const [x, y, w, h] of holes) {
     const pane = new T.Mesh(new T.PlaneGeometry(w, h), glass)
@@ -54,14 +54,14 @@ export function everestRoom({ scene, frame, surface, Batch }) {
   }
   const leaves = [1, -1].map(s => [s, leaf(root, Batch, s)]), [door] = everestShop.doors
   let expected
-  return (eye, state) => {
+  return Object.assign((eye, state) => {
     for (const [s, hinge] of leaves) hinge.rotation.y = s * door.rotation(state)
     if (!expected && state.mode === 'walk' && eye.distanceToSquared(root.position) < 90 ** 2) {
       expected = true
       prepareClassics(surface)
     }
     update(eye, state)
-  }
+  }, { furnish: rest })
 }
 
 function furnish(group, surface, glass) {

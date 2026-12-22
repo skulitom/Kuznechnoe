@@ -1926,7 +1926,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     updatePower,
     updateStairs,
     // Rooms that can be furnished in advance. Each step returns what it added.
-    rooms: [...[updateStairs, updateMarket, updateSunShop, updateGrocer].map(update => update.furnish), ...fronts, ...updateMilka ? [updateMilka.furnish] : []],
+    rooms: [...[updateStairs, updateMarket, updateSunShop, updateGrocer].map(update => update.furnish), ...fronts, ...[updateMilka, updateEverest].filter(Boolean).map(update => update.furnish)],
     paintFlat: updateStairs.paint,
     rocks,
     pondRocks,
