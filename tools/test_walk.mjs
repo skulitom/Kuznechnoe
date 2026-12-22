@@ -831,6 +831,34 @@ test('a nearby cat eases into its first bend at a similar pace across frame rate
   assert.ok(Math.hypot(high.x - low.x, high.z - low.z) < 0.075)
 })
 
+test('preloaded cats skip hidden poses and refresh on the first frame back', () => {
+  const scene = new THREE.Scene()
+  scene.matrixAutoUpdate = false
+  const pets = neighbourhoodCats(scene, H)
+  const [cat] = pets.furnish(), body = cat.children[0]
+  const home = cats[0]
+  const s = { mode: 'walk', x: home.x + 1, z: home.z + 1, yaw: home.yaw, pitch: 0.7 }
+  function draw() {
+    pets.draw(s, 0, new THREE.Vector3(s.x, 2, s.z), new THREE.Vector3(), 60, false, 1)
+    scene.updateMatrixWorld()
+  }
+  draw()
+  assert.ok(cat.visible)
+  const before = body.matrixWorld.clone()
+  s.x += 1000
+  draw()
+  assert.ok(!cat.visible)
+  cat.position.x += 2
+  draw()
+  assert.ok(body.matrixWorld.equals(before))
+  scene.updateMatrixWorld(true)
+  assert.ok(!body.matrixWorld.equals(before))
+  s.x -= 1000
+  draw()
+  assert.ok(cat.visible)
+  assert.ok(body.matrixWorld.equals(before))
+})
+
 test('a moving cat can be petted on the spot, then continues its walk', () => {
   const scene = new THREE.Scene()
   const pets = neighbourhoodCats(scene, H)
