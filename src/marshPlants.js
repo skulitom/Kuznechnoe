@@ -35,8 +35,11 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
     vertex(x + tip * c, y + h * (1 - 0.36 * spread), z + tip * s, 1.36, h, drop * (1 - 0.36 * spread))
     index.push(i, i + 1, i + 2, i + 2, i + 1, i + 3, i + 2, i + 3, i + 4)
   }
+  // Only cattails need the shoulder and collar of a seed head. Most
+  // stalks in the winter strip are thin and taper all the way up.
+  const stalk = [[0, .009], [1.04, .002]]
+  const cattail = [stalk[0], [.86, .006], [.861, .011], [1, .011], stalk[1]]
   function reed(x, y, z, h) {
-    ink.setHex(0x65763d)
     const angle = random() * 6.28,
       c = Math.cos(angle),
       s = Math.sin(angle)
@@ -44,13 +47,7 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
     const head = random() < (z < -107 ? 0.042 : 0.18)
     for (let j = 0; j < 2; j++) {
       const i = bend.length / 2
-      for (const [t, r] of [
-        [0, 0.009],
-        [0.86, 0.006],
-        [0.861, 0.011],
-        [1, 0.011],
-        [1.04, 0.002],
-      ]) {
+      for (const [t, r] of head ? cattail : stalk) {
         if (head && t > 0.86) ink.setHex(0x713f22)
         else ink.setHex(0x6e8038)
         for (const sign of [-1, 1])
@@ -298,6 +295,12 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
       // Wind flexes the tips more than the middle. Snow compresses
       // each vertex by its actual height above the root.
       transformed.y-=weather.z*bend.y;
+      // Compressed stalks splay out over the snow. Neighbouring stems
+      // lean together, with the tips bent farther than the lower stem.
+      if(weather.z>0. && position.z> -163. && position.z< -107. && position.x>235. && position.x<279.){
+        vec2 lean=sin(position.xz*vec2(7.,9.)+position.zx*vec2(3.,-5.));
+        transformed.xz+=weather.z*.21*min(bend.x,1.4)*bend.y*lean;
+      }
       float light=dot(vColor.rgb,vec3(.27,.65,.08));
       vec3 straw=vec3(1.52,1.01,.437)*light;
       vColor.rgb=mix(vColor.rgb,straw,min(1.,weather.y*.806+weather.z));

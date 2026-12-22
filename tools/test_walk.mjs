@@ -6431,12 +6431,19 @@ import {
 import { bankClumps } from '../src/marshAlders.js'
 
 test('winter snow covers the near rushes and breaks up the reed bed towards the lake', () => {
-  const sample = (z) => Array.from({length: 100}, (_, i) => winterReedHeight(268 + i / 10, z))
+  const sample = (z, x = 268) => Array.from({length: 100}, (_, i) => winterReedHeight(x + i / 10, z))
   for (const z of [-102, -105, -106]) assert.ok(sample(z).every(h => h < 0.09))
   const middle = sample(-114)
   assert.ok(middle.filter(h => h < 0.1).length > 40)
   assert.ok(middle.filter(h => h > 0.25).length > 10)
-  assert.ok(sample(-134).every(h => h > 0.35 && h <= 0.76))
+  // From the bridge the band bends west. Keeping the same x here as
+  // at the landing used to require a wall of straw across the open ice.
+  for (const [z, x] of [[-134, 256], [-150, 249]]) {
+    const standing = sample(z, x)
+    assert.ok(standing.filter(h => h > .35).length > 55)
+    assert.ok(standing.every(h => h >= 0 && h <= .77))
+    assert.ok(sample(z).filter(h => h < .1).length > 90)
+  }
 })
 
 test('the reed bed opens toward the lake between the railways and leaves the crossing clear', () => {
