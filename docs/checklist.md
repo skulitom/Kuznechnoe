@@ -24,7 +24,7 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 | Skyline of hills from town | open | | |
 | Lake shore and beach | open | Seven January 2017 views from the sand, volleyball court and west shore. Summer changing rooms and fence follow OpenStreetMap. | Winter hut triangulated approximately from the posts and ice. Alder clumps, treeline, ice marks and rock sizes estimated. |
 | Ponds | open | July 2015 views from the garden steps and the fork on the Okunovka route | Willow height, gravel margins, gate offset, lower handrail and downhill pole position |
-| Creek and marsh | open | January 2017 panorama from the railway footbridge looking north towards the lake and south between the tracks. Summer views from the crossing in July 2015. | Winter reed height, position of the open ice and spread of the brush estimated. The two eastern rails still appear farther apart vertically than in winter. |
+| Creek and marsh | open | January 2017 panorama from the railway footbridge towards the lake, channel and both rail banks. July 2015 views at the crossing. ArcticDEM v4.1 places the lower siding about 2.6–3 m above the water. | Estimated reed height, ice margins, brush and siding profiles. At 65° from the deck the vertical gap between the near rails decreased from about 10° to 5.8°. The winter panorama shows about 3°. The summer view back to the steps is slightly steeper. |
 
 ## Streets and station
 

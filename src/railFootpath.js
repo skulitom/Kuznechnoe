@@ -67,46 +67,45 @@ function makeBed(path, ref, H) {
     const len = Math.hypot(b.x - a.x, b.z - a.z)
     p.nx = (b.z - a.z) / len
     p.nz = (a.x - b.x) / len
-    // Both railheads share a level cross-section. Account for sloping
-    // triangles at both rail seats. On the lower bench the very
-    // ends of the sleepers can be buried in the side of the bank.
-    p.y = 0.128 + Math.max(p.h, ...[-0.85, 0.85].map((w) => H(p.x + p.nx * w, p.z + p.nz * w) - 0.082))
   }
-  // Limit short kinks at triangle boundaries. Do not lower the ballast
-  // below the rail seats where the embankment rises beside them.
-  const source = joints.map((p) => p.y)
-  for (const [i, p] of joints.entries()) {
-    const neighbours = source.slice(Math.max(i - 6, 0), i + 7)
-    const mean = neighbours.reduce((v, h) => v + h, 0) / neighbours.length
-    p.y = Math.max(p.y - 0.008, mean)
-  }
-  // From the foot of the bank, the upper rail is just above eye height.
-  // Blend the inferred profile into the terrain beyond the crossing.
-  if (ref === highSiding)
-    for (const p of joints) p.y = lerp(p.y, Math.max(p.y, 14.71 + 0.006 * (p.z + 115)), bankWeight(p.z))
-  // The main line crosses higher than the sampled marsh floor in
-  // both views along the deck. Keep its mapped curve and feather the
-  // estimated lift back to zero at both joins to the outer railway.
-  if (ref === mainLine)
-    for (const p of joints) {
+  if (ref === mainLine) {
+    // Limit short kinks at triangle boundaries. Both rails clear the
+    // higher seat, even on a cross slope near the marsh.
+    const source = joints.map(p => 0.128 + Math.max(p.h,
+      ...[-0.85, 0.85].map(w => H(p.x + p.nx * w, p.z + p.nz * w) - 0.082)))
+    for (const [i, p] of joints.entries()) {
+      const neighbours = source.slice(Math.max(i - 6, 0), i + 7)
+      const mean = neighbours.reduce((v, h) => v + h, 0) / neighbours.length
+      // The main line crosses higher than the sampled marsh floor in
+      // both views along the deck. Feather the lift back to both joins.
       const t = Math.min((p.z + 161) / 56, (-72 - p.z) / 33)
-      p.y += 0.8 * t * t * (3 - 2 * t)
+      const y = Math.max(source[i] - 0.008, mean) + 0.8 * t * t * (3 - 2 * t)
+      const blend = clamp(Math.min(p.z + 161, -72 - p.z) / 13)
+      p.y = lerp(benchHeight(p, H), y, blend)
     }
-  for (const p of joints) {
-    const blend = clamp(Math.min(p.z + 161, -72 - p.z) / 13)
-    p.y = lerp(benchHeight(p, H), p.y, blend)
+  } else {
+    // The two sidings rise together above the marsh (terrain.siding_crest).
+    // Keep the 1.69 m step seen from the lower line in summer. Ease into
+    // the outer grade over 12 m instead of following each terrain triangle.
+    const grade = z => (ref === highSiding ? 16.39 : 14.7) + 0.006 * (z + 115)
+    const ease = d => d < 0 ? 0 : d < 12 ? d * d / 24 : d - 6
+    const first = joints[0], last = joints.at(-1)
+    const north = (benchHeight(first, H) - grade(first.z)) / ease(-121 - first.z)
+    const south = (benchHeight(last, H) - grade(last.z)) / ease(last.z + 106)
+    for (const p of joints)
+      p.y = grade(p.z) + north * ease(-121 - p.z) + south * ease(p.z + 106)
   }
   const segments = joints.slice(1).map((p, i) => {
     const a = joints[i],
       dx = p.x - a.x,
       dz = p.z - a.z
-    return { a, b: p, dx, dz, d2: dx * dx + dz * dz, raised: ref !== 129707329 }
+    return { a, b: p, dx, dz, d2: dx * dx + dz * dz }
   })
   // Precompute sections for both the ballast mesh and the walker's
   // contact surface. A 4 m terrain cell spans most of the steep bank.
   const widths =
     ref === 129707329
-      ? [-4.24, -2.5, -1.42, -0.88, 0.88, 1.42, 2.34, 4.71]
+      ? [-4.24, -3.25, -2.5, -1.87, -1.42, -0.88, 0.88, 1.42, 2.05, 2.55, 3.06, 3.63]
       : ref === highSiding
         ? [
             -4.62, -4.1, -3.5, -3.04, -2.35, -1.65, -1.42, -1.16, -0.88, 0.88, 1.42, 2.25, 3.2, 4.45, 6.4,
@@ -143,10 +142,21 @@ function makeBed(path, ref, H) {
         y = lerp(y, Math.max(y, shelf), weight * clamp((8.65 - w) / 4.2))
       }
     }
-    if (ref === 129707329 && Math.abs(w) < 1.47)
-      y += 0.041 + 0.021 * Math.sin(8.4 * z + 17.5 * w) + 0.009 * Math.cos(1.81 * z - w)
+    if (ref === 129707329) {
+      // The narrow landing beside the sleepers rolls into the west
+      // slope where the trail turns down to the footbridge.
+      if (w < -0.88) {
+        const shoulder = p.y - 0.13 * clamp((-w - .88) / .54) - 0.53 * Math.max(0, -w - 1.42)
+        const toe = clamp((w + 4.24) / 1.74)
+        y = lerp(y, Math.max(ground + .039, shoulder), bankWeight(z) * toe)
+      } else if (w > 2) {
+        // Tuck the last row of stone under the toe of the upper bed.
+        y = lerp(y, ground + .015 - .14 * Math.max(0, w - 3), clamp((w - 2) / .55))
+      } else if (w < 1.47)
+        y += 0.041 + 0.021 * Math.sin(8.4 * z + 17.5 * w) + 0.009 * Math.cos(1.81 * z - w)
+    }
     const join = lerp(p.y, ground + .033, clamp((Math.abs(w) - 1.42) / (halfBed - 1.42)))
-    return [x, Math.max(ground + .029, lerp(join, y, blend)), z]
+    return [x, lerp(Math.max(ground + .029, join), y, blend), z]
   }
   for (const p of joints) {
     p.section = widths.map(w => at(p, w))
@@ -183,12 +193,11 @@ export function footRails(data, H) {
     }
   }
   for (const bed of beds)
-    if (bed.ref !== 129707329)
-      for (const { a, b } of bed.segments)
-        for (let j = 1; j < bed.widths.length; j++) {
-          triangle(a.section[j - 1], b.section[j - 1], b.section[j])
-          triangle(a.section[j - 1], b.section[j], a.section[j])
-        }
+    for (const { a, b } of bed.segments)
+      for (let j = 1; j < bed.widths.length; j++) {
+        triangle(a.section[j - 1], b.section[j - 1], b.section[j])
+        triangle(a.section[j - 1], b.section[j], a.section[j])
+      }
   for (const bed of beds)
     for (const s of bed.segments) {
       for (let j = Math.floor(s.a.z - 3); j <= s.b.z + 3; j++) {
@@ -200,7 +209,7 @@ export function footRails(data, H) {
     if (x < 218 || x > 310 || z < -161 || z > -72) return y
     let best = 2.65,
       level = y
-    for (const { a, b, dx, dz, d2, raised } of rows.get(Math.floor(z)) || []) {
+    for (const { a, b, dx, dz, d2 } of rows.get(Math.floor(z)) || []) {
       const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / d2)
       const d = Math.hypot(x - lerp(a.x, b.x, t), z - lerp(a.z, b.z, t))
       if (d >= best) continue
@@ -208,7 +217,7 @@ export function footRails(data, H) {
       const rail = 0.1 * clamp(1 - Math.abs(d - 0.76) / 0.27)
       // Use the actual face of the raised bed beyond the sleeper ends.
       // A wide ground blend here would let the walker hover over the cut.
-      const contact = raised ? clamp((1.42 - d) / 0.28) : clamp((2.65 - d) / 1.38)
+      const contact = clamp((1.42 - d) / 0.28)
       level = lerp(y, lerp(a.y, b.y, t) + 0.048 + rail, contact)
     }
     for (const height of bankRows.get(Math.floor(z)) || []) level = Math.max(level, height(x, z))
@@ -525,7 +534,7 @@ export function sidingDetails({
         const h = 0.12 + random() * 0.31
         // The lower half of the shoulder is bare gravel under the mast.
         const height = level(A, B)
-        if (B < -109.4 || height > 14.4 || B > -100) plants.meadow.push(A, height - 0.024, B, h)
+        if (B < -109.4 || height > 16.08 || B > -100) plants.meadow.push(A, height - 0.024, B, h)
       }
     }
   }
