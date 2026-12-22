@@ -352,7 +352,7 @@ export function trailWalker(reduced = false) {
           }
           puffed = p.blowing ? puffed + dt : 0
           if (p.finds === 'clocks') gathered.clocks.userData.show(fluffLeft(p.fluff ?? 2, p.blowing ? puffed : undefined))
-          else if (p.finds) gathered[p.finds].userData.show(4, p.dry)
+          else if (p.finds) gathered[p.finds].userData.show(p.finds === 'blueberries' ? 11 : 4, p.dry)
           if (p.snowball && !snowball) {
             const snow = ball(fore, 0xeef6ff, 0, 0, 0, .079, .079, .079)
             snowball = carryHand(false, snow)

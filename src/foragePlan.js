@@ -1,4 +1,4 @@
-// Wild strawberries, burdock and dandelions gone to seed. They grow where the
+// Wild berries, burdock and dandelions gone to seed. They grow where the
 // ground was checked to be open, on the same spots for everyone, whatever their device draws around it.
 const { sin, cos, sqrt, floor, PI } = Math
 
@@ -70,24 +70,76 @@ export const dandelionPatches = [
   [1889.4, 927.7], [1896.3, -1313], [1898.7, 518.7], [1899.6, -1257.5],
 ]
 
+// On the needles under the pines, along the forest trails.
+export const blueberryPatches = [
+  [-1424.6, -173.3], [-1291.5, 1594], [-1128.5, 1286.5], [-1109, -752.3], [-1049.3, 1305.2], [-968, 1192.2],
+  [-932.5, 1215.4], [-922.2, 1123.9], [-881.9, 1053.3], [-850.2, 1146.9], [-784.8, 1107.9], [-735.3, 1107.1],
+  [-664.2, 1636], [-647.4, 1122.6], [-565.1, 1206], [-501.2, 1558.5], [-488.1, 1267], [-441.5, 1584.3],
+  [-429.7, 1526.8], [-421.2, 1630.9], [-419.7, 1325.3], [-414.6, 1673.5], [-386, 1352.9], [-377.7, 1710.9],
+  [-365.1, 1775], [-364.4, -1729], [-351.8, 1455.5], [-327.1, -1661.3], [-323.4, 1391.2], [-307.6, -1619.8],
+  [-297.7, 1779.7], [-278.5, 1421.2], [-269.8, -1498.4], [-262, 16.7], [-254.5, -39.3], [-233.4, -1455.7],
+  [-214.1, 526.1], [-212.6, -1116.3], [-203.1, -13], [-199.3, 1411.2], [-189.7, -1411.4], [-171.4, 559.3],
+  [-161.7, 707.8], [-152.6, 622.8], [-151.7, 512], [-146.6, 1275.1], [-141.9, 1340.3], [-136.6, 583.7],
+  [-131.5, 1232.8], [-124.8, -1365.6], [-120.1, 1420.7], [-111.8, 165.2], [-107, 462.9], [-107, 526.6],
+  [-104.6, 668.8], [-101.9, 1300.8], [-94.7, -791.5], [-87.2, 1027.4], [-85.9, 842.7], [-76.5, 927],
+  [-75.6, -419.7], [-75.5, 1143.1], [-56.3, 1205.7], [-55, 1253.8], [-54.1, 444.4], [-52.6, 165.2],
+  [-45.6, 894.2], [-15.7, 835.4], [-6.6, 1235.1], [-4, -990.5], [-2, 595.5], [25.1, 443.2], [29.4, -918.7],
+  [32.3, 1196.6], [36.9, 876.6], [39.8, 624.9], [63.1, -800.6], [69.8, 88.5], [70.4, 974.1], [82.4, 662.1],
+  [95.4, 496.2], [99.5, 1390.6], [105.9, 1147.1], [109.7, 1443.3], [117.6, 89.6], [129.6, 1193.5],
+  [139.1, 1680.7], [142.6, 1606.9], [145.8, 124.1], [148.7, 1520.4], [154.5, 1764.6], [184, 1821.3],
+  [246.9, 733.2], [357, 1083.1], [422.2, 415.1], [471.5, -258.1], [520.8, -275.3], [538.7, -406.5],
+  [539.7, 1147.2], [554.7, -310.9], [592.3, -279.9], [600.6, -403.5], [628.5, -450.5], [666, -491.7],
+  [685.6, 462.7], [716.1, -549.8], [768.1, -588.5], [777.6, -810.9], [789.1, 511.8], [792.7, -667.6],
+  [838.8, 380.6], [854.5, 151.2], [863, 101.2], [863.9, -797.9], [913.6, 141.4], [946.6, 1398.5],
+  [1020.4, 190.4], [1051.6, 300.9], [1068.5, 100.5], [1130.3, 83.3], [1348.8, -577.5], [1590, 307.8],
+]
+
+// Thickets at the edge of lanes and clearings.
+export const raspberryPatches = [
+  [-1442.8, 580.2], [-1343.2, -1972.7], [-1321.4, 1665.2], [-1293.5, -1939.4],
+  [-1165.6, -290.1], [-1105.2, -1389.5], [-1099.7, -1885.4], [-1001, -47.9], [-878.7, -1998.9],
+  [-851.8, -956.8], [-849.7, -1889.2], [-738.3, -64.7], [-666.5, -893.4], [-664.1, 198.9], [-655.9, -824.8],
+  [-620.3, -586.6], [-561.2, -362.4], [-533.9, 339.6], [-532.3, 51.5], [-491.9, -1948.2], [-485.6, 428.1],
+  [-462.1, -1894.5], [-358.8, 1802.6], [-346.2, -1687.5], [-336.9, -294.2], [-307.5, 920.2], [-295.6, 178.6],
+  [-236.3, -1021.8], [-197.6, -973.8], [-187.1, -178.9], [-169, -868.2], [-139.9, 1069.9], [-132.9, -796.9],
+  [-99, 36.9], [-55.6, 182], [-52.5, -560.4], [-51.6, -386.6], [-44.9, -1308.9], [-38, -36.1], [10.2, -257.3],
+  [47.1, 128.3], [51.1, -207.6], [57.3, 403.8], [98.9, -10.2], [107.6, -226.3], [127.9, 165.4], [156.8, 250],
+  [192.9, 990.4], [199.1, 1161], [199.2, 1852.1], [210.8, 1101.5], [229.5, 488.9], [236.6, 37.3],
+  [258.7, 548.8], [269.4, 628.2], [318.6, 508.1], [419.7, 120.5], [432.2, 1212.5],
+  [466.1, -127.8], [473.3, 85.4], [529.9, 540.8], [535.6, 1910.2], [546.2, 185.3], [614, 312.3],
+  [619.2, -493.4], [642.4, 97.6], [704.9, -135.1], [723.8, -1129.8], [803.9, 1200.6], [814.2, -81.8],
+  [829.6, -1053.2], [845.4, -145.3], [855.4, 490.4], [885.5, 1119], [911.2, -77], [960.6, 1234.5],
+  [1072.8, 1324.8], [1077.8, -305.1], [1141.9, -288.2], [1233.4, -437], [1239.4, -529.6], [1241.4, 490.9],
+  [1263.4, -137], [1267.1, -50.4], [1292, -1375.5], [1301.5, -484.1], [1318, -307.2], [1319.5, -723.1],
+  [1322.9, -406.8], [1349.9, -39], [1501.3, -346.2], [1511.5, -161.1], [1654.7, -204.3], [1703.2, -1088.3],
+  [1725.3, -1528.9], [1765.2, -38.4], [1792.8, -1119.8], [1824.2, -1411.6], [2001.8, 1034.6],
+]
+
 export const headCount = 12
 // Fruit in one plant and what one pick takes from it, as bits of a mask.
 export const crops = {
   strawberry: { most: 4, bunch: 1, reach: 2.5, regrow: 200 },
   burdock: { most: headCount, bunch: 3, reach: 2.4, regrow: 260 },
   dandelion: { most: 3, bunch: 1, reach: 2.5, regrow: 150 },
+  blueberry: { most: 9, bunch: 3, least: 2, reach: 2.5, regrow: 200 },
+  raspberry: { most: 9, bunch: 1, least: 4, reach: 2.4, regrow: 200 },
 }
-// What each plant gives, and how much of it fits in one hand.
-export const finds = { strawberry: 'berries', burdock: 'burs', dandelion: 'clocks' }
+// What each plant gives, and how much of it fits in one hand. Friends are told
+// the place in this list, so new finds go at the end.
+export const finds = { strawberry: 'berries', burdock: 'burs', dandelion: 'clocks', blueberry: 'blueberries', raspberry: 'raspberries' }
 export const findIds = Object.values(finds)
+// The order in which they come out of the backpack: berries first.
+export const findOrder = ['berries', 'blueberries', 'raspberries', 'burs', 'clocks']
 export const isFind = id => findIds.includes(id)
-export const handful = { berries: 12, burs: 12, clocks: 5 }
+export const handful = { berries: 12, burs: 12, clocks: 5, blueberries: 18, raspberries: 12 }
+// How many go into the mouth at once.
+export const mouthful = { berries: 1, blueberries: 3, raspberries: 1 }
 
-// s.season runs from spring (0) to winter (3). The strawberries flower in
+// s.season runs from spring (0) to winter (3). All the berries flower in
 // spring and ripen in summer. Burs are green in summer. Then they dry out on
 // the stalk and hang there until the new leaves come. Dandelions are mostly
 // yellow in spring, with a few white clocks, and all white in summer.
-export const cropAt = (kind, season) => kind === 'strawberry' ? season === 1 : kind === 'dandelion' ? season < 2 : season > 0
+export const cropAt = (kind, season) => kind === 'dandelion' ? season < 2 : kind === 'burdock' ? season > 0 : season === 1
 export const ripe = (p, season) => !cropAt(p.kind, season) ? 0 : p.kind === 'dandelion' && season === 0 ? p.crop & 1 : p.crop
 export const dryBurs = season => season !== 1
 
@@ -96,24 +148,34 @@ const hash = (x, z, k) => {
   return v - floor(v)
 }
 
+// The fewest plants in a patch and how many more there may be, how far they
+// spread, and their smallest size and how much larger they may be.
+const beds = {
+  strawberry: [strawberryPatches, 9, 5, .84, .88, .42],
+  burdock: [burdockStands, 1, 2.6],
+  dandelion: [dandelionPatches, 7, 6, 1.15, .88, .42],
+  blueberry: [blueberryPatches, 9, 6, 1.24, .84, .44],
+  raspberry: [raspberryPatches, 5, 4, 1.05, .84, .3],
+}
+
 // Every plant of a patch, always in the same order.
 export function wildSpots(clear = () => true) {
   const plants = []
-  for (const [kind, patches] of [['strawberry', strawberryPatches], ['burdock', burdockStands], ['dandelion', dandelionPatches]]) {
-    const wild = kind === 'strawberry', gold = kind === 'dandelion'
+  for (const [kind, [patches, fewest, more, spread, small, taller]] of Object.entries(beds)) {
+    const { most, bunch, least = 1 } = crops[kind]
     patches.forEach(([x, z], patch) => {
-      const count = wild ? 9 + floor(5 * hash(x, z, 1)) : gold ? 7 + floor(6 * hash(x, z, 1)) : 1 + floor(2.6 * hash(x, z, 1))
+      const count = fewest + floor(more * hash(x, z, 1))
       const turn = 2 * PI * hash(x, z, 2)
       for (let i = 0; i < count; i++) {
         const a = turn + i * 2.4 + .5 * hash(x, z, 10 + i)
-        const r = wild || gold ? (gold ? 1.15 : .84) * sqrt((i + .35) / count) : i ? .82 + .22 * hash(x, z, 30 + i) : 0
+        const r = spread ? spread * sqrt((i + .35) / count) : i ? .82 + .22 * hash(x, z, 30 + i) : 0
         const px = x + cos(a) * r, pz = z + sin(a) * r
         const seed = hash(px, pz, 3)
         if (!clear(px, pz, kind)) continue
         plants.push({
           kind, patch, x: px, z: pz, seed, yaw: 2 * PI * hash(px, pz, 4),
-          size: wild || gold ? .88 + .42 * hash(px, pz, 5) : (i ? .74 : .92) + .24 * hash(px, pz, 5),
-          crop: (1 << (kind === 'burdock' ? headCount : 1 + floor(crops[kind].most * hash(px, pz, 6)))) - 1,
+          size: spread ? small + taller * hash(px, pz, 5) : (i ? .74 : .92) + .24 * hash(px, pz, 5),
+          crop: (1 << (kind === 'burdock' ? headCount : bunch * (least + floor((most / bunch - least + 1) * hash(px, pz, 6))))) - 1,
         })
       }
     })
@@ -124,7 +186,7 @@ export function wildSpots(clear = () => true) {
 // Tall grass would hide the low ones. Rows start with x, y, z and a height.
 export function clearPatches(rows, stride = 4) {
   const cells = new Map(), key = (x, z) => floor(x / 4) * 8192 + floor(z / 4)
-  for (const [list, r, low] of [[strawberryPatches, 1.15, .15], [burdockStands, .5, .22], [dandelionPatches, 1.4, .2]])
+  for (const [list, r, low] of [[strawberryPatches, 1.15, .15], [burdockStands, .5, .22], [dandelionPatches, 1.4, .2], [blueberryPatches, 1.5, .15], [raspberryPatches, 1.25, .3]])
     for (const [x, z] of list)
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
         const k = key(x + 4 * i, z + 4 * j)

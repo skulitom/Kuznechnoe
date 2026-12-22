@@ -2,13 +2,16 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { headCount } from './foragePlan.js'
 
-const { sin, cos, PI, sqrt, min, max, round } = Math
+const { sin, cos, PI, sqrt, min, max, round, floor } = Math
 const up = new T.Vector3(0, 1, 0)
 
 // The two leaves share a sheet with a white corner for everything plain.
-const sheet = 512
-const regions = { burdock: [4, 4, 320, 400], leaflet: [336, 4, 168, 212], dandelion: [336, 224, 100, 186] }
-const plain = [.84, .12]
+const sheet = [1024, 512]
+const regions = {
+  burdock: [4, 4, 320, 400], leaflet: [336, 4, 168, 212], dandelion: [336, 224, 100, 186],
+  raspberry: [520, 4, 220, 320], blueberry: [752, 4, 150, 236],
+}
+const plain = [.445, .12]
 export const part = { leaf: 0, stem: 1, fruit: 2, cup: 3, flower: 4, stalk: 5, tuft: 6, frond: 7, clock: 8 }
 
 function seeded(seed) {
@@ -66,7 +69,7 @@ function blade(g, [x, y, w, h], half, fill, edge, vein, veins, seed) {
 
 function leafSheet() {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = sheet
+  ;[canvas.width, canvas.height] = sheet
   const g = canvas.getContext('2d')
   // Broad, heart-shaped and wavy along the edge.
   blade(g, regions.burdock, t => {
@@ -85,6 +88,18 @@ function leafSheet() {
     const tooth = (t * 6.4) % 1, body = sin(PI * min(1, .1 + t * .86)) ** .7
     return [max(0, t > .985 ? 0 : body * (.3 + .62 * t) * (t > .8 ? 1 - .75 * (t - .8) : .34 + .66 * (1 - tooth))), t]
   }, ['#8fa455', '#4f8433', '#5c9239', '#6fa345'], '#3d6d29', 'rgba(222,226,176,.75)', [], 53)
+  // A raspberry leaflet: pleated between the veins and drawn out to a point.
+  blade(g, regions.raspberry, t => {
+    const tooth = (t * 15) % 1, body = sin(PI * t ** .74) ** .86
+    return [max(0, body * (.97 - .11 * tooth) * min(1, .3 + t * 3.2)), t]
+  }, ['#4f8636', '#5c953d', '#69a146', '#78ac50'], '#3f7029', 'rgba(30,66,20,.5)',
+  Array.from({ length: 9 }, (_, i) => [.05 + .095 * i, .2 + .09 * i, .96 - .06 * i, .32]), 131)
+  // Blueberry leaves are small and thin, with the finest of teeth.
+  blade(g, regions.blueberry, t => {
+    const tooth = (t * 24) % 1, body = sin(PI * t ** .92) ** .72
+    return [max(0, body * (.96 - .045 * tooth)), t]
+  }, ['#7fae48', '#74a944', '#83b64f', '#97c25c'], '#5d8a36', 'rgba(222,236,164,.55)',
+  Array.from({ length: 5 }, (_, i) => [.1 + .15 * i, .27 + .15 * i, .86 - .08 * i, .4]), 173)
   g.fillStyle = '#fff'
   g.fillRect(400, 420, 112, 92)
   const map = new T.CanvasTexture(canvas)
@@ -137,7 +152,7 @@ function builder() {
         const p = base.clone().addScaledVector(out, reach * cos(pitch)).addScaledVector(side, s * width / 2)
         p.y += lift + fold * Math.abs(s) * width / 2 + wave * width * sin(t * 13 + s * 2.6) * Math.abs(s) + roll * s * width / 2
         const n = up.clone().addScaledVector(out, .35 * (droop * 2 * t - sin(pitch))).addScaledVector(side, -.55 * fold * Math.sign(s) - .5 * roll).normalize()
-        vertex(p, n, (x + (s + 1) / 2 * w) / sheet, 1 - (y + (1 - t) * h) / sheet, hex, id, k)
+        vertex(p, n, (x + (s + 1) / 2 * w) / sheet[0], 1 - (y + (1 - t) * h) / sheet[1], hex, id, k)
         if (i && j) {
           const q = position.length / 3 - 1, d = across + 1
           index.push(q - d - 1, q - d, q, q - d - 1, q, q - 1)
@@ -226,6 +241,63 @@ export function berryGeometry(fine = true) {
   return berries[fine] = mergeGeometries([...tag(parts, part.fruit), ...tag(cup, part.cup)])
 }
 
+const tagged = (g, id) => {
+  const flat = g.index ? g.toNonIndexed() : g
+  flat.deleteAttribute('uv')
+  return flat.setAttribute('part', new T.Float32BufferAttribute(new Float32Array(flat.attributes.position.count).fill(id), 1))
+}
+// Flat pointed leaves around a middle, as [distance, height] from base to tip.
+function star(count, wide, from, to, hue, id, turn = 0) {
+  return Array.from({ length: count }, (_, i) => {
+    const a = turn + 2 * PI * i / count, c = cos(a), s = sin(a), g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute([
+      c * from[0] - s * wide, from[1], s * from[0] + c * wide, c * from[0] + s * wide, from[1], s * from[0] - c * wide, c * to[0], to[1], s * to[0]], 3))
+    g.setAttribute('normal', new T.Float32BufferAttribute([c * .4, 1, s * .4, c * .4, 1, s * .4, c * .4, 1, s * .4], 3))
+    return tagged(painted(g, () => hue), id)
+  })
+}
+
+// A blueberry is one unit across, dusted with bloom, with a small crown at -Y.
+const blues = {}
+export function blueberryGeometry(fine = true) {
+  if (blues[fine]) return blues[fine]
+  const skin = painted(new T.IcosahedronGeometry(.5, fine ? 4 : 1).scale(1, .92, 1), (x, y, z) => {
+    if (y < -.4) return y < -.44 ? 0x161b38 : 0x28325f
+    return blend(0x2b3a82, 0x93a7e8, .4 + .75 * y + .26 * sin(x * 7 + z * 4) * cos(z * 6 - y * 5))
+  })
+  const crown = fine ? star(5, .07, [.16, -.445], [.25, -.5], 0x4a578c, part.fruit) : []
+  return blues[fine] = mergeGeometries([tagged(skin, part.fruit), ...crown])
+}
+
+// Raspberries are built from their drupelets. On the cane one hangs from its
+// sepals and sits on a pale core. The core stays behind, so a picked berry is hollow.
+const rasps = {}
+export function raspberryGeometry(fine = true, ripe = true) {
+  const key = `${fine}${ripe}`
+  if (rasps[key]) return rasps[key]
+  const parts = [], rows = fine ? 7 : 4, id = ripe ? part.fruit : part.tuft
+  const bead = new T.IcosahedronGeometry(1, fine ? 2 : 0), [dark, light] = ripe ? [0xb01235, 0xf0506e] : [0x9fae5c, 0xe3c9a0]
+  let n = 0
+  for (let i = 0; i < rows; i++) {
+    const t = i / (rows - 1), y = .36 - .84 * t, r = .4 * sqrt(max(.02, 1 - (.12 + .84 * t) ** 2.4)), size = fine ? .105 : .19
+    const count = max(1, round(2 * PI * r / (size * 1.72)))
+    for (let j = 0; j < count; j++) {
+      const a = 2 * PI * (j + .5 * (i % 2)) / count, g = bead.clone().scale(size, size, size)
+      const tone = .5 + .5 * sin(++n * 12.9)
+      g.translate(cos(a) * r, y, sin(a) * r)
+      parts.push(tagged(painted(g, (x, h) => blend(dark, light, .26 * tone + .34 + 1.9 * (h - y))), id))
+    }
+  }
+  if (fine) {
+    // Looking into the hollow.
+    parts.push(tagged(painted(new T.LatheGeometry([[.32, .37], [.24, .2], [.1, -.08], [0, -.14]].map(p => new T.Vector2(...p)), 14), (x, y) => blend(0x4e0618, 0xb01c3c, (y + .1) * 1.7)), id))
+  } else if (ripe) {
+    parts.push(tagged(painted(new T.ConeGeometry(.17, .5, 5).rotateX(PI).translate(0, .16, 0), () => 0xefe6bd), part.cup))
+    parts.push(...star(5, .11, [.06, .44], [.52, .52], 0x9dbb74, part.cup, .3))
+  } else parts.push(...star(5, .11, [.06, .44], [.5, .36], 0x8fb063, part.tuft, .3))
+  return rasps[key] = mergeGeometries(parts)
+}
+
 // The round head of burdock: overlapping hooked scales, and in summer a tuft
 // of purple flowers with pale tips on top. About one unit across.
 const burs = new Map()
@@ -289,7 +361,7 @@ export function burGeometry(dry = false, fine = true) {
 
 // Drawn sizes in metres. Berries and burs are a little larger than life, so
 // that they can be made out from eye level.
-export const berrySize = .031, burSize = .056
+export const berrySize = .031, burSize = .056, blueSize = .026, raspSize = .034
 
 export function strawberryGeometry() {
   const b = builder(), rand = seeded(5177), v = (r, y, a) => new T.Vector3(sin(a) * r, y, cos(a) * r)
@@ -329,6 +401,84 @@ export function strawberryGeometry() {
     petals.setAttribute('normal', new T.Float32BufferAttribute(n, 3))
     petals.setAttribute('color', new T.Float32BufferAttribute(hue, 3))
     b.add(petals, eye, face, .0195, part.flower, k)
+  }
+  return b.geometry()
+}
+
+// Five petals round a yellow middle, facing +Y.
+function blossom() {
+  const middle = tagged(painted(new T.ConeGeometry(.3, .24, 6).translate(0, .14, 0), () => 0xd9cf7a), part.flower)
+  return mergeGeometries([...star(5, .3, [.3, .06], [1, .16], 0xfbfaf0, part.flower), middle])
+}
+
+// A low bush of thin green twigs. The berries hang singly under the outer leaves.
+export function blueberryBush(fine = true) {
+  const b = builder(), rand = seeded(7321), v = (r, y, a) => new T.Vector3(sin(a) * r, y, cos(a) * r)
+  const berry = blueberryGeometry(false), root = new T.Vector3(0, -.03, 0), tips = []
+  const greens = [0xffffff, 0xd6e6bc, 0xb9d69c, 0xe9f2cd, 0xf3d9b2]
+  const leaf = (at, a, pitch, size) => b.leaf(at, a, pitch, size, size * .64, { region: 'blueberry', droop: .2, fold: .35, across: 2, along: 1, hex: greens[floor(5 * rand() ** 1.4)] })
+  for (let i = 0; i < 10; i++) {
+    const a = i * 2.4 + .5 * rand(), reach = .03 + .115 * sqrt(i / 9) + .02 * rand(), h = .3 - .12 * (i / 9) + .03 * rand()
+    const knee = v(reach * .5, h * .5, a), top = v(reach, h, a)
+    b.tube([root, knee, top], [.0032, .0018], [0x77693f, 0x8fae4e], part.stem, 0, 3)
+    for (let j = 0; j < 3; j++) {
+      const from = knee.clone().lerp(top, .1 + .42 * j), t = a + (j - 1) * 1.15 + .3 * rand()
+      const end = from.clone().add(v(.058 - .008 * j, .04 + .035 * rand(), t))
+      if (fine) b.tube([from, end], [.0016, .0011], 0x8fae4e, part.stem, 0, 3)
+      tips.push([end, t])
+      const leaves = fine ? 8 : 5
+      for (let k = 0; k < leaves; k++) {
+        const f = (k + .6) / leaves, side = k % 2 ? 1 : -1
+        leaf(from.clone().lerp(end, f), t + side * (1.15 - .7 * f) + .3 * rand(), .75 - .7 * rand(), (fine ? .031 : .042) * (.8 + .4 * rand()))
+      }
+    }
+  }
+  // Three to a pinch, on the sunny outside of the bush.
+  const outer = tips.sort((p, q) => q[0].y + q[0].length() - p[0].y - p[0].length()).filter((_, i) => i % 2).slice(0, 9)
+  outer.sort((p, q) => p[1] % (2 * PI) - q[1] % (2 * PI)).forEach(([tip, a], k) => {
+    const hang = tip.clone().add(v(.017, -.006, a + .4)), axis = v(-.6, .8, a)
+    if (fine) b.tube([tip, hang], [.0009, .0009], 0x9bb05a, part.stalk, k, 3)
+    b.add(berry, hang.addScaledVector(axis.clone().normalize(), -.45 * blueSize), axis, blueSize * (.9 + .24 * rand()), part.fruit, k)
+    if (fine) b.add(tagged(painted(new T.SphereGeometry(.5, 6, 4), () => 0xe9a7a0), part.flower), hang, axis, .011, part.flower, k)
+  })
+  return b.geometry()
+}
+
+// Two or three arching canes. Last year's wood stands through the winter.
+export function raspberryCanes(fine = true) {
+  const b = builder(), rand = seeded(3389), v = (r, y, a) => new T.Vector3(sin(a) * r, y, cos(a) * r)
+  const dot = (hue, id) => tagged(painted(new T.IcosahedronGeometry(.45, 0).scale(1, 1.1, 1), (x, y) => blend(hue, 0xffffff, .12 + .3 * y)), id)
+  const berry = fine ? raspberryGeometry(false) : dot(0xd42a50, part.fruit), green = fine ? raspberryGeometry(false, false) : dot(0xc3bb80, part.tuft), flower = blossom()
+  const across = fine ? 2 : 1, along = fine ? 3 : 1
+  const spray = (at, a, pitch, size, id = part.leaf) => {
+    const arm = at.clone().add(v(.05 * size * 10 * cos(pitch), .05 * size * 10 * sin(pitch), a))
+    if (fine) b.tube([at, arm], [.0018, .0013], 0xa3b56c, id, 0, 3)
+    for (const s of fine ? [-1, 0, 1] : [0, -1, 1]) {
+      const l = size * (s ? .82 : 1.06)
+      b.leaf(arm, a + s * 1.12, pitch - .38, l, l * .7, { region: 'raspberry', droop: .3, fold: .24, wave: .03, roll: .14 * s, id, across, along })
+    }
+  }
+  for (let c = 0; c < 3; c++) {
+    const a = .6 + c * 2.1, h = [1.24, 1.08, .92][c], lean = [.2, .27, .33][c]
+    const line = new T.CatmullRomCurve3([v(.03, -.05, a), v(.05, h * .42, a), v(.05 + lean * .42, h * .82, a), v(.07 + lean, h, a), v(.12 + lean * 1.42, h * .965, a)])
+    b.tube(line.getPoints(fine ? 5 : 3), [.0068, .0024], [0x8d6644, 0x9a9456], part.stem, 0, fine ? 5 : 3)
+    const leaves = fine ? 12 : 9
+    for (let i = 0; i < leaves; i++) {
+      const f = .3 + .68 * i / (leaves - 1)
+      spray(line.getPoint(f), a + (i % 2 ? 1 : -1) * (1.5 - .75 * f) + .5 * (rand() - .5), .35 - .3 * rand(), (fine ? .118 : .14) * (1.12 - .42 * f))
+    }
+    // The fruit hangs from short side shoots along the upper half.
+    for (let i = 0; i < 5; i++) {
+      const f = .56 + .095 * i, from = line.getPoint(f), t = a + (i % 2 ? 1 : -1) * (1.25 + .3 * rand())
+      const bend = from.clone().add(v(.075, .035, t)), end = from.clone().add(v(.115 + .02 * rand(), -.012, t))
+      b.tube([from, bend, end], [.0017, .0011], 0xa8b56a, part.stalk, 0, 3)
+      const axis = v(-.22, 1, t), at = end.clone().addScaledVector(axis.clone().normalize(), -.46 * raspSize)
+      // Every fifth is still green, and stays on the cane.
+      const k = 3 * (i > 2 ? i - 1 : i) + c
+      if (i === 2 || i === 4) b.add(green, at, axis, raspSize * .74, part.tuft)
+      else b.add(berry, at, axis, raspSize * (.94 + .14 * rand()), part.fruit, k)
+      if (fine) b.add(flower, end, v(.4, 1, t), .0135, part.flower)
+    }
   }
   return b.geometry()
 }
@@ -571,7 +721,21 @@ export function plantMaterial(season, breeze) {
         bool left = mod(floor(trait.x / exp2(part.y) + .001), 2.) > .5;
         vec3 root = instanceMatrix[3].xyz;
         float grow = 1. - smoothstep(.82, 1., distance(cameraPosition, root) / trait.z);
-        if (kind > 1.5) {
+        if (kind > 3.5) {
+          // Bare canes are all that is left in winter.
+          if (season.z > .5 && id != 1.) grow = 0.;
+          if (id == 0.) grow *= 1. - .14 * season.x;
+          if (id == 2.) grow *= summer > .5 && left ? 1. : 0.;
+          if (id == 3. || id == 6.) grow *= summer > .5 ? 1. : 0.;
+          if (id == 4.) grow *= season.x;
+          transformed.xz += vec2(1., .42) * .024 * transformed.y * transformed.y *
+            sin(forageBreeze * 1.6 - dot(root.xz, vec2(.36, .18)) + trait.y * 5.);
+        } else if (kind > 2.5) {
+          if (season.z > .5) grow = 0.;
+          if (id == 2.) grow *= summer > .5 && left ? 1. : 0.;
+          if (id == 4.) grow *= season.x;
+          transformed.xz += vec2(.6, .25) * .035 * transformed.y * sin(forageBreeze * 1.7 + root.x * 3. + trait.y * 6.);
+        } else if (kind > 1.5) {
           bool white = summer > .5 || (season.x > .5 && part.y < .5);
           if (season.z > .5) grow = 0.;
           if (id > .5 && (!left || season.y > .5)) grow = 0.;
@@ -609,11 +773,17 @@ export function plantMaterial(season, breeze) {
           if (id == 0. || id == 7.) {
             c *= .82 + .3 * tone;
             c = mix(c, c * vec3(1.12, 1.16, .8), season.x);
-            vec3 old = burdock > .5 ? mix(vec3(1.5, .98, .42), vec3(1.05, .7, .38), tone) : mix(vec3(2.3, .5, .22), vec3(1.9, .98, .28), smoothstep(.55, .95, tone));
-            c = mix(c, old * bright, season.y * (vForage.z < .5 ? .9 : vForage.z < 1.5 ? .86 : .55));
+            vec3 old = vForage.z > 3.5 ? mix(vec3(1.75, 1.3, .36), vec3(1.7, .74, .3), smoothstep(.5, .95, tone))
+              : vForage.z > 2.5 ? mix(vec3(2.2, .42, .24), vec3(1.7, .8, .24), smoothstep(.6, 1., tone)) : burdock > .5 ? mix(vec3(1.5, .98, .42), vec3(1.05, .7, .38), tone) : mix(vec3(2.3, .5, .22), vec3(1.9, .98, .28), smoothstep(.55, .95, tone));
+            c = mix(c, old * bright, season.y * (vForage.z < .5 || vForage.z > 2.5 ? .9 : vForage.z < 1.5 ? .86 : .55));
+            // Raspberry leaves are felted white underneath.
+            if (vForage.z > 3.5 && gl_FrontFacing) c = mix(c, vec3(.5, .56, .44) * (.6 + bright), .62);
           } else if (vForage.z < .5 && (id == 2. || id == 4.)) {
             // Small and bright, so they catch the eye even in the shade.
             c *= 1.3;
+          } else if (vForage.z > 2.5) {
+            // Berries and flowers stay easy to spot in the shade.
+            c *= id == 1. || id == 5. ? 1. : id == 2. ? (vForage.z > 3.5 ? 1.5 : 1.3) : 1.25;
           } else if (vForage.z > 1.5) {
             c *= id == 8. ? 2.1 : id == 4. ? 1.2 : 1.;
           } else if (vForage.z > .5) {

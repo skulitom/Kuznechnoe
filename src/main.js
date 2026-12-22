@@ -63,6 +63,7 @@ import {
   SprayCan,
   PartyPopper,
   Cherry,
+  Grape,
   Flower,
   Volume2,
   VolumeX,
@@ -77,7 +78,7 @@ import { fireworks, maxPlanted, nearbyRocket } from './fireworks.js'
 import { drawnGround } from './surfaces.js'
 import { crackerPlay } from './crackers.js'
 import { eatTime, foragePlay, throwTime } from './forage.js'
-import { cropAt, findIds, isFind } from './foragePlan.js'
+import { cropAt, findOrder, isFind, mouthful } from './foragePlan.js'
 import { blowTime, dandelionPlay } from './dandelion.js'
 import { staffClothes } from './staffPlan.js'
 import { crackerKinds, isCracker } from './crackerPlan.js'
@@ -264,7 +265,7 @@ function help() {
     <p>${icon(Hand)}<span><b>Вместе</b> Нажмите V (М), чтобы помахать рукой. В одной прогулке может быть до четырёх человек. Цвет стрелки совпадает с курткой игрока. У каждого своя карта и камера, а время года, погода, время суток и события общие.</span></p>
     <p>${icon(Rocket)}<span><b>Бенгальские огни и ракеты</b> На втором этаже «Солнышка» посмотрите на ракеты слева или огни справа и нажмите E (У). Выбранный предмет окажется в руке. В наборе по 6 штук бесплатно. Y (Н) — взять бенгальский огонь или убрать. ЛКМ зажигает его. Удерживайте ЛКМ и водите по снегу, чтобы рисовать. Поднесите горящий огонь к незажжённому огню друга, и он тоже загорится. X (Ч) — взять или убрать ракету. На улице нажмите ЛКМ или R (К), чтобы поставить ракету. Отвернитесь и поставьте рядом ещё, до 12 штук. Чтобы поджечь фитиль, посмотрите на ракету вблизи и нажмите ещё раз. X (Ч) забирает ракету, на которую вы смотрите. Z (Я) — положить ракету для друзей. Подобрать может любой клавишей E. Предметы также доступны в инвентаре телефона.</span></p>
     <p>${icon(PartyPopper)}<span><b>Петарды</b> Там же, слева от ракет, лежат петарды. Маленькие «Дятлы» зажигают о коробок, у больших «Филинов» есть фитиль. Возьмите пачку клавишей E (У) и выйдите на улицу. Нажмите ЛКМ или коснитесь экрана, чтобы зажечь, и ещё раз, чтобы бросить. Долго в руке не держите. В озере они хлопают под водой. Клавиши 8 и 9 берут и убирают петарды.</span></p>
-    <p>${icon(Cherry)}<span><b>Земляника, репьи и одуванчики</b> Летом на солнечных опушках поспевает земляника. Посмотрите на кустик и нажмите E (У), чтобы сорвать ягоду, затем щёлкните левой кнопкой или коснитесь экрана, чтобы съесть. У дорог и сараев растёт лопух. С лета до зимы с него можно оторвать репьи и бросить их так же. Они цепляются к одежде друзей и к вашей, если пройти сквозь лопух. Нажмите E (У), чтобы снять их. На лужайках растут одуванчики: весной почти все жёлтые, летом белые. Сорвите белый и щёлкните левой кнопкой или коснитесь экрана, чтобы подуть туда, куда смотрите, или на друга. Клавиша 0 достаёт находки по очереди.</span></p>
+    <p>${icon(Cherry)}<span><b>Ягоды, репьи и одуванчики</b> Летом поспевают ягоды: земляника на солнечных опушках, черника под соснами, малина у лесных дорожек. Посмотрите на куст и нажмите E (У), чтобы сорвать, затем щёлкните левой кнопкой или коснитесь экрана, чтобы съесть. У дорог и сараев растёт лопух. С лета до зимы с него можно оторвать репьи и бросить их так же. Они цепляются к одежде друзей и к вашей, если пройти сквозь лопух. Нажмите E (У), чтобы снять их. На лужайках растут одуванчики: весной почти все жёлтые, летом белые. Сорвите белый и щёлкните левой кнопкой или коснитесь экрана, чтобы подуть туда, куда смотрите, или на друга. Клавиша 0 достаёт находки по очереди.</span></p>
     <p>${icon(SprayCan)}<span><b>Краска</b> В посёлке спрятаны три баллончика, под цвет того, что рядом. Подойдите вплотную и нажмите E (У). Удерживайте ЛКМ или палец на экране и ведите взглядом по стене или земле. Колесо мыши, R (К) или круглая кнопка на экране меняют толщину линии. Краска и найденные баллончики остаются до перезагрузки страницы.</span></p>
     <p>${icon(Smartphone)}<span><b>Телефон</b> Нажмите Q (Й), чтобы посмотреть достижения, кошек, секреты и инвентарь. Чтобы добавить кошку в альбом, погладьте её клавишей E (У) или нажмите на лапку. В разделе «Кошки → Гости» указано, когда и в какую погоду искать каждую кошку. Для поворота камеры используйте J и L. В режиме прогулки клавиши 1–9 и 0 берут и убирают предметы. Номера можно менять в инвентаре. ЛКМ — посмотреть в бинокль или опустить его, B — быстрый просмотр.</span></p>
     <p>${icon(CloudSnow)}<span><b>Погода и освещение</b> В меню справа вверху выберите время года, погоду и время суток. В грозу после вспышки молнии слышен гром. В помещении и дождь, и гром звучат тише. Чтобы земля покрылась снегом, выберите зиму. Для снегопада включите «Снег». Следы на снегу постепенно исчезают. Посмотрите на снег у ног и нажмите левую кнопку мыши или коснитесь экрана, чтобы слепить снежок. Прицельтесь и нажмите ещё раз, чтобы бросить. При попадании в другого игрока снежок разлетается, а у игрока слегка вздрагивает камера. При уменьшении движения в настройках системы камера остаётся неподвижной.</span></p>
@@ -283,7 +284,7 @@ function help() {
     <p>${icon(Hand)}<span><b>Together</b> Press V to wave. Up to four people can walk together. Each arrow matches a player’s jacket. Maps and cameras are independent. Anyone can change the season, weather, time of day and event for everyone.</span></p>
     <p>${icon(Rocket)}<span><b>Sparklers and rockets</b> At the upstairs till in Solnishko, aim at the rockets on the left or sparklers on the right and press E. You hold what you pick and get six of each for free. Y holds or puts away a sparkler. Left-click to light it, then hold and aim at nearby snow to draw. Hold it to a friend’s unlit sparkler to light theirs. X holds or puts away a rocket. Outside, left-click or press R to plant it. Turn aside to plant more, up to 12. To light a fuse, look at a rocket up close and press again. X takes back the one you’re looking at. Z drops a rocket for anyone to pick up with E. You can also use your phone’s Inventory.</span></p>
     <p>${icon(PartyPopper)}<span><b>Firecrackers</b> The same till has firecrackers to the left of the rockets. Little Woodpeckers strike on their own box, and big Eagle Owls have a fuse. Press E to take a pack and go outside. Left-click or tap once to light one and again to throw it. Don’t hold on to it for long. In a lake they go off under water. Keys 8 and 9 hold them or put them away.</span></p>
-    <p>${icon(Cherry)}<span><b>Berries, burs and dandelions</b> In summer wild strawberries ripen at sunny wood edges. Look at a plant and press E to pick one, then left-click or tap to eat it. Burdock grows by lanes and sheds. From summer to winter press E to pull off its burs, then throw them the same way. They stick to friends’ clothes, and to yours if you walk through the plants. Press E to pull them off again. Dandelions grow on lawns, mostly yellow in spring and white in summer. Pick a white one, then left-click or tap to blow its seeds where you look, or at a friend. Key 0 takes out what you gathered, one kind after another.</span></p>
+    <p>${icon(Cherry)}<span><b>Berries, burs and dandelions</b> Berries ripen in summer: wild strawberries at sunny wood edges, blueberries under the pines and raspberries along forest paths. Look at a plant and press E to pick, then left-click or tap to eat. Burdock grows by lanes and sheds. From summer to winter press E to pull off its burs, then throw them the same way. They stick to friends’ clothes, and to yours if you walk through the plants. Press E to pull them off again. Dandelions grow on lawns, mostly yellow in spring and white in summer. Pick a white one, then left-click or tap to blow its seeds where you look, or at a friend. Key 0 takes out what you gathered, one kind after another.</span></p>
     <p>${icon(SprayCan)}<span><b>Spray paint</b> Three cans are hidden around town, each the colour of whatever is beside it. Get close and press E to pick one up. Hold the left mouse button or a finger on the screen and look along a wall or the ground to paint. Turn the mouse wheel, press R or tap the round button for a thin, medium or wide line. The paint and the cans you found last until you reload the page.</span></p>
     <p>${icon(Smartphone)}<span><b>Phone</b> Press Q for achievements, cats, secrets and inventory. Press E or tap the paw to pet a cat and add it to your album. Check Cats → Visitors for the time, season or weather each visitor needs. J and L turn the camera. In Walk mode, press 1–9 or 0 to hold or put away an item. Change its number in Inventory. With binoculars in hand, click to look through them or lower them. B toggles zoom directly.</span></p>
     <p>${icon(CloudSnow)}<span><b>Weather and light</b> Open the season menu at the top right to choose weather and time of day. In a thunderstorm, listen for the rumble after each flash. Rain and thunder sound softer indoors. Winter covers the ground in snow. Choose Snow for falling flakes in any season. In winter your boot prints fade away. Look at the snow near your feet and left-click or tap to make a snowball. Aim and click or tap again to throw. Snowballs burst on other players. Only the player hit feels a brief camera shake, which reduced motion disables.</span></p>
@@ -1161,14 +1162,19 @@ function syncNozzle() {
 }
 // Berries first, then burs and dandelions, then an empty hand.
 function nextFind() {
-  const order = findIds.filter(id => s[id])
+  const order = findOrder.filter(id => s[id])
   if (order.length) return putInHand(order[order.indexOf(s.finds) + 1] ?? null)
   if (s.finds) return putInHand(null)
-  tell(cropAt('strawberry', s.season) ? tr('Земляника растёт на солнечных опушках, лопух — у дорог и сараев', 'Look for strawberries at sunny wood edges and burdock by lanes and sheds')
+  tell(cropAt('strawberry', s.season) ? tr('Ягоды поспели: земляника на опушках, черника под соснами, малина у лесных дорожек', 'Berries are ripe: strawberries at wood edges, blueberries under the pines, raspberries along the paths')
     : cropAt('burdock', s.season) ? tr('У дорог и сараев стоит сухой лопух с репьями', 'Dry burdock with burs stands by the lanes and sheds')
-      : tr('На лужайках уже есть белые одуванчики. Земляника и репьи поспеют летом', 'A few dandelions on the lawns are ready to blow. Strawberries and burs come in summer'), 3000)
+      : tr('На лужайках уже есть белые одуванчики. Ягоды и репьи поспеют летом', 'A few dandelions on the lawns are ready to blow. Berries and burs come in summer'), 3000)
 }
-let tasted = false
+const tasted = new Set()
+const flavours = {
+  berries: ['Душистая! Как в детстве', 'Sweet! Just like summers at grandma’s'],
+  blueberries: ['Язык теперь фиолетовый!', 'Now your tongue is purple!'],
+  raspberries: ['Сладкая! Набрать бы на варенье', 'So sweet! Pick enough and grandma will make jam'],
+}
 function gather() {
   const plant = wild.target(), result = wild.pick(plant)
   if (!result) return
@@ -1178,6 +1184,8 @@ function gather() {
   if (first) putInHand(result)
   const [name, action] = {
     berries: [tr('Земляника × ', 'Strawberries × '), tr('съесть', 'to eat')],
+    blueberries: [tr('Черника × ', 'Blueberries × '), tr('съесть', 'to eat')],
+    raspberries: [tr('Малина × ', 'Raspberries × '), tr('съесть', 'to eat')],
     burs: [tr('Репьи × ', 'Burs × '), tr('бросить', 'to throw')],
     clocks: [tr('Одуванчики × ', 'Dandelions × '), tr('подуть', 'to blow')],
   }[result]
@@ -1365,10 +1373,13 @@ function syncDoor() {
   button.classList.toggle('bench', !!seat)
   button.classList.toggle('seated', !!s.seat)
   if (plant || burs) {
-    const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : plant.kind === 'strawberry' ? tr('Сорвать землянику', 'Pick a strawberry')
-      : plant.kind === 'dandelion' ? tr('Сорвать одуванчик', 'Pick a dandelion') : tr('Оторвать репьи', 'Pull off burs')
+    const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : {
+      strawberry: tr('Сорвать землянику', 'Pick a strawberry'), blueberry: tr('Собрать чернику', 'Pick blueberries'),
+      raspberry: tr('Сорвать малину', 'Pick a raspberry'), dandelion: tr('Сорвать одуванчик', 'Pick a dandelion'),
+      burdock: tr('Оторвать репьи', 'Pull off burs'),
+    }[plant.kind]
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, dandelion: Flower }[plant?.kind] ?? Leaf, 17) + name
+      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, blueberry: Grape, dandelion: Flower }[plant?.kind] ?? Leaf, 17) + name
   } else if (cat || seat || secret) {
     const name = secret ? tr('Нажать на знак', 'Press the mark') : cat ? tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
       : s.seat ? s.seat.lying ? tr('Встать', 'Get up') : tr('Встать', 'Stand up')
@@ -1807,7 +1818,7 @@ function itemHint(cat) {
       else if (indoors(s.x, s.z) && !player.onRoof) hint = tr('Зажигать на улице', 'Use outside')
       else if (bag.crackers(s.cracker)) hint = control + (s.cracker === 'owls' ? tr(' · Поджечь фитиль', ' · Light fuse') : tr(' · Чиркнуть о коробок', ' · Strike on the box'))
     }
-    else if (s.finds) hint = control + (s.finds === 'berries' ? tr(' · Съесть ягоду', ' · Eat a berry') : s.finds === 'burs' ? tr(' · Бросить репей', ' · Throw a bur') : tr(' · Подуть', ' · Blow'))
+    else if (s.finds) hint = control + (s.finds === 'blueberries' ? tr(' · Съесть чернику', ' · Eat blueberries') : mouthful[s.finds] ? tr(' · Съесть ягоду', ' · Eat a berry') : s.finds === 'burs' ? tr(' · Бросить репей', ' · Throw a bur') : tr(' · Подуть', ' · Blow'))
     else if (s.sparkler) {
       if (!s.sparkTime) hint = control + tr(' · Зажечь огонь', ' · Light sparkler')
       else if (!s.reaching) hint = (finePointer() ? tr('Зажмите ЛКМ', 'Hold LMB') : tr('Удерживайте', 'Hold')) +
@@ -2405,12 +2416,12 @@ async function start() {
     if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (fireworkShow.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (petards.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    const berries = s.berries
+    const food = mouthful[s.finds] && s.finds, stock = s[food]
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (fluff.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if (s.berries < berries && !tasted) {
-      tasted = true
-      tell(tr('Душистая! Как в детстве', 'Sweet! Just like summers at grandma’s'), 2400)
+    if (s[food] < stock && !tasted.has(food)) {
+      tasted.add(food)
+      tell(tr(...flavours[food]), 2400)
     }
     // An empty hand closes once the last berry, bur or dandelion has gone.
     if (s.finds && !s[s.finds] && !(s.eating < eatTime) && !(s.burThrow < throwTime) && !(s.blowing < blowTime)) putInHand(null)
