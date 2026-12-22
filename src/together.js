@@ -535,6 +535,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     remember,
     acceptLink,
     get others() { return others },
+    get waving() { return others.some(p => visitors.get(p.slot).incoming > 0) },
     // An unlit sparkler in a friend's hand that this player can light.
     get sparkTarget() {
       if (!s.sparkTime || !others.some(p => p.sparkTime === 0)) return

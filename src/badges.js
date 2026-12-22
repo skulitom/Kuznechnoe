@@ -1,0 +1,55 @@
+// Achievements: name, then what to do for it. IDs are kept in saves, so they
+// never change. 'find' and 'eggs' belonged to retired ones.
+export const badges = {
+  pet: ['Мур-мур', 'Purrfect', 'Погладьте кошку', 'Pet a cat'],
+  cats: ['Кошачий круг', 'Cat whisperer', 'Погладьте всех 8 местных уличных кошек', 'Pet all eight local street cats'],
+  visitors: ['В любую погоду', 'Come rain or shine', 'Погладьте всех 9 кошек-гостей', 'Pet all nine visiting cats'],
+  secret: ['Первый контакт', 'First contact', 'Раскройте секрет', 'Discover a secret'],
+
+  steps: ['Первые следы', 'First tracks', 'Пройдите 100 шагов', 'Take 100 steps'],
+  bench: ['Передышка', 'Taking five', 'Посидите на скамейке', 'Sit on a bench'],
+  train: ['Все по местам', 'All aboard', 'Войдите в электричку', 'Board the commuter train'],
+  roof: ['Вид с крыши', 'Rooftop view', 'Заберитесь на крышу', 'Climb onto a roof'],
+  swim: ['Заплыв', 'Making waves', 'Поплавайте в озере', 'Swim in the lake'],
+  farSwim: ['Дальний заплыв', 'The long swim', 'Проплывите 300 м, не выходя на берег', 'Swim 300 m without coming ashore'],
+  ice: ['По тонкому льду', 'On thin ice', 'Зимой выйдите на лёд', 'Walk out onto the ice in winter'],
+  berries: ['Лесное лукошко', 'Berry picker', 'Попробуйте землянику, чернику и малину', 'Taste wild strawberries, blueberries and raspberries'],
+  snacks: ['Дегустатор', 'Local flavours', 'Попробуйте 10 разных продуктов из магазинов', 'Try 10 different things from the shops'],
+  storm: ['Гроза над озером', 'Storm watcher', 'Побывайте на пляже Окунёвки в грозу', 'Stand on Okunovka Beach in a thunderstorm'],
+  newYear: ['С Новым годом!', 'Happy New Year!', 'Подойдите к новогодней ёлке у Дома культуры', 'Visit the New Year tree at the House of Culture'],
+  farSteps: ['Десять тысяч', 'Ten thousand', 'Пройдите 10 000 шагов', 'Take 10,000 steps'],
+
+  summit: ['Выше всех', 'Top of the world', 'Поднимитесь на самую высокую гору, 70 м. Она стоит у шоссе на Окунёвку', 'Climb the highest hill, 70 m. It rises beside the road to Okunovka'],
+  hills: ['Три вершины', 'Three summits', 'Поднимитесь выше 60 м на трёх холмах вдали друг от друга', 'Climb above 60 m on three hills, far apart from one another'],
+  sunrise: ['Утро на высоте', 'Morning from the top', 'Встретьте утро на холме выше 60 м', 'See the morning from a hill above 60 m'],
+  trek: ['Через весь посёлок', 'The whole way', 'Пройдите пешком от центра посёлка до пляжа Окунёвки или обратно', 'Walk from the town centre to Okunovka Beach, or back'],
+  ruins: ['Недострой', 'Unfinished business', 'Спуститесь в котлован среди леса', 'Climb down into the foundations in the forest'],
+  overlook: ['Золотой купол', 'The golden dome', 'Найдите в лесу гранитный уступ с видом на храм', 'Find the granite ledge in the woods that looks out at the church'],
+  mast: ['На связи', 'Full signal', 'Подойдите к подножию вышки связи', 'Reach the foot of the radio tower'],
+  pond: ['Тихий пруд', 'Still water', 'Дойдите до лесного пруда к востоку от вышки', 'Reach the forest pond east of the radio tower'],
+  bog: ['За болотом', 'Beyond the bog', 'Выйдите к берегу Малого Волковского озера', 'Reach the shore of Lake Maloye Volkovskoye'],
+  quarry: ['Первый ряд', 'Front row', 'Застаньте взрыв в карьере «Ровное» ближе чем в 600 м', 'Be within 600 m of a blast at Rovnoye quarry'],
+  places: ['Знаю каждый угол', 'Know every corner', 'Придите в 25 мест, отмеченных на карте', 'Walk to 25 places marked on the map'],
+
+  together: ['Рука об руку', 'Side by side', 'Пройдите рядом с другом 100 м', 'Walk 100 m next to a friend'],
+  waves: ['Привет!', 'Hello there', 'Помашите друг другу', 'Wave to a friend and get a wave back'],
+  sideBySide: ['Место рядом', 'Room for one more', 'Посидите рядом с другом', 'Sit down next to a friend'],
+  shoulders: ['На плечах', 'Piggyback', 'Встаньте другу на плечи или поднимите его на своих', 'Stand on a friend’s shoulders, or carry a friend on yours'],
+  flip: ['Сальто вдвоём', 'Double act', 'Сделайте сальто с плеч друга', 'Backflip off a friend’s shoulders'],
+  snowball: ['Снежный бой', 'Snowball fight', 'Попадите в друга снежком', 'Hit a friend with a snowball'],
+  spark: ['Поделиться огоньком', 'Pass the flame', 'Зажгите один бенгальский огонь от другого', 'Light one sparkler from another with a friend'],
+  roped: ['В одной связке', 'Roped together', 'Поднимитесь с другом на самую высокую гору', 'Climb the highest hill with a friend'],
+  four: ['Все в сборе', 'Full house', 'Соберитесь на прогулке вчетвером', 'Get four people on one walk'],
+}
+
+// The phone lists them in these chapters.
+export const chapters = [
+  { name: ['Прогулка', 'Out and about'], ids: ['steps', 'bench', 'train', 'roof', 'swim', 'farSwim', 'ice', 'berries', 'snacks', 'storm', 'newYear', 'farSteps'] },
+  { name: ['Походы', 'Hikes'], note: ['Засчитываются, если прийти пешком', 'These count when you arrive on foot'],
+    ids: ['summit', 'hills', 'sunrise', 'trek', 'ruins', 'overlook', 'mast', 'pond', 'bog', 'quarry', 'places'] },
+  { name: ['Вместе', 'Together'], ids: ['together', 'waves', 'sideBySide', 'shoulders', 'flip', 'snowball', 'spark', 'roped', 'four'] },
+  { name: ['Кошки и секреты', 'Cats and secrets'], ids: ['pet', 'cats', 'visitors', 'secret'] },
+]
+
+// How many it takes for those that count something.
+export const goals = { steps: 100, farSteps: 10000, berries: 3, snacks: 10, hills: 3, places: 25, cats: 8, visitors: 9 }

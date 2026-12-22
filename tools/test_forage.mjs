@@ -97,7 +97,8 @@ test('each plant has its season', () => {
 })
 
 test('berries are picked one at a time, eaten, and grow back', () => {
-  const { s, play, heard, run } = gatherer({ plants: [berry] })
+  const tasted = []
+  const { s, play, heard, run } = gatherer({ plants: [berry], tasted: id => tasted.push(id) })
   lookAt(s, berry, 7.1)
   for (let i = 1; i <= 3; i++) {
     assert.equal(play.pick(), 'berries')
@@ -112,6 +113,7 @@ test('berries are picked one at a time, eaten, and grow back', () => {
   run(eatTime + .1)
   assert.equal(s.berries, 2)
   assert.deepEqual(heard, ['pluck', 'pluck', 'pluck', 'munch'])
+  assert.deepEqual(tasted, ['berries'])
   run(crops.strawberry.regrow)
   assert.equal(play.target(), undefined, 'not while someone stands beside it')
   s.x = 30

@@ -1,6 +1,8 @@
 import '@fontsource-variable/onest'
 import './style.css'
-import { badges, heldItem, pocket, slotKey, slotKeys } from './pocket.js'
+import { badges } from './badges.js'
+import { heldItem, pocket, slotKey, slotKeys } from './pocket.js'
+import { outings } from './outings.js'
 import { makePhone } from './phone.js'
 import { together } from './together.js'
 import { asset, binary, photoURL, previewURL } from './assets.js'
@@ -143,7 +145,19 @@ const canvas = el('world'),
   map = el('map'),
   bar = el('bottom'),
   modal = el('dialog')
-const bag = pocket(id => tell(tr('Достижение · ' + badges[id][0], 'Achievement · ' + badges[id][1]), 2500))
+const bag = pocket(award)
+// One hilltop can earn several at once. Show them one after another.
+const awards = []
+function award(id) {
+  if (id) awards.push(id)
+  if (id && awards.length > 1) return
+  const [ru, en] = badges[awards[0]]
+  tell(tr('Достижение · ' + ru, 'Achievement · ' + en), 2500)
+  setTimeout(() => {
+    awards.shift()
+    if (awards.length) award()
+  }, 2600)
+}
 let phone, showRailMap, chooseTape
 const canUseTV = () => nearTV(s) && !player.onRoof
 const readingRailMap = () => modal.open && modal.classList.contains('railMap')
@@ -176,6 +190,7 @@ let player,
   wild,
   meals,
   fluff,
+  outing,
   pickError,
   spot = null,
   world,
@@ -2352,6 +2367,7 @@ function navigate() {
         syncJump()
       }
       if (s.swimming) bag.unlock('swim')
+      outing.step(dt)
       return
     }
     if (!x && !z) return
@@ -2427,9 +2443,9 @@ async function start() {
   wild = foragePlay({ s, player, blow: fluff.blow, plants: world?.forage ?? [], clothes: staffClothes(),
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point),
     sound: ambience.forage, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
-    leave: thing => friends.toss({ ...thing, legs: null }),
+    leave: thing => friends.toss({ ...thing, legs: null }), tasted: bag.taste,
     drawn: groundSeen })
-  meals = foodPlay({ s, player, bag, inside: indoors, hold: putInHand, sound: ambience.forage })
+  meals = foodPlay({ s, player, bag, inside: indoors, hold: putInHand, sound: ambience.forage, tasted: bag.taste })
   tosses = tossPlay({ s, player, bag, rooms, hold: putInHand, stop: () => meals.release(),
     drops: () => friends.drops, send: thing => friends.toss(thing), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
     crack: petards.hurl, prick: wild.toss,
@@ -2463,7 +2479,9 @@ async function start() {
     },
     onSpark() {
       dirty = true
-      return snow.igniteSparkler(bag)
+      const lit = snow.igniteSparkler(bag)
+      if (lit) bag.unlock('spark')
+      return lit
     },
     onTV: setTV,
     onBlast: () => { if (!document.hidden) quarry.trigger(true) },
@@ -2475,6 +2493,7 @@ async function start() {
     },
     invalidate: () => { dirty = true },
   })
+  outing = outings({ s, player, bag, data, friends, snow, quarry })
   header()
   drawPins = pins()
   const input = navigate()
@@ -2624,6 +2643,7 @@ async function start() {
         toss: tosses.status(),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
         tv: world?.tv.on ? 'on' : canUseTV() ? 'nearby' : null,
+        outing: outing.status(),
         phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,
           held: heldItem(s) ?? null, shortcuts: Array.from(slotKeys, bag.itemAt),
           nearbySecret: world?.ship.action(s, walkEye) ? 'granite' : null },

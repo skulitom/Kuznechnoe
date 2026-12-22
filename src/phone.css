@@ -417,6 +417,13 @@ dialog.phone::backdrop {
 .meter progress {
   flex: 1;
   min-width: 0;
+}
+.entry progress {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+}
+.phoneList progress {
   height: 6px;
   border: none;
   border-radius: 4px;
@@ -424,11 +431,22 @@ dialog.phone::backdrop {
   overflow: hidden;
   accent-color: var(--highlight);
 }
-.meter progress::-webkit-progress-bar {
+.phoneList progress::-webkit-progress-bar {
   background: transparent;
 }
-.meter progress::-webkit-progress-value {
+.phoneList progress::-webkit-progress-value {
   background: var(--highlight);
+}
+.entry > div {
+  flex: 1;
+  min-width: 0;
+}
+.entry em {
+  font-style: normal;
+  font-weight: 640;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--highlight);
 }
 .entry,
 .portrait,
@@ -592,6 +610,21 @@ dialog.phone::backdrop {
 }
 .phone h3:first-child {
   margin-top: 5px;
+}
+.phone .chapter {
+  justify-content: space-between;
+  margin-top: 22px;
+}
+.phone .meter + .chapter {
+  margin-top: 5px;
+}
+.chapter span {
+  color: var(--faint);
+}
+.chapterNote {
+  margin: -5px 3px 10px;
+  font-size: 12px;
+  color: var(--faint);
 }
 .palettes {
   display: flex;

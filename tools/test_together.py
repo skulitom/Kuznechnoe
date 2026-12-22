@@ -205,6 +205,8 @@ with sync_playwright() as pw:
         for page in (host,guest):
             page.evaluate('advanceTime(2200)')
             until(page,"!t.waving&&!t.friendWaving")
+        for page in (host,guest):
+            until(page,"s.phone.earned.includes('waves')")
         shot(host,'after-wave')
         host.click('[data-mode=map]')
         until(host,"s.mode==='map'")
@@ -243,6 +245,8 @@ with sync_playwright() as pw:
         guest.locator('#shopDoor.bench').tap()
         until(host, "Number.isFinite(t.friend?.seatYaw)")
         assert 0.5 < dist(state(host), state(guest)) < 1
+        for page in (host, guest):
+            until(page, "s.phone.earned.includes('sideBySide')")
         host.keyboard.press('Space')
         until(guest, "t.friend && t.friend.seatYaw===undefined")
         assert state(guest)['seated']

@@ -62,7 +62,7 @@ const heart = p => p.kind === 'burdock'
         : { low: p.y + .06, high: p.y + .16 * p.size, wide: .3 }
 
 export function foragePlay({ s, player, plants, clothes = [], friends = () => [], touch = () => {}, drawn,
-  sound = () => {}, send = () => {}, stick = () => {}, leave, blow = () => {}, onStuck = () => {}, onCaught = () => {}, random = Math.random }) {
+  sound = () => {}, send = () => {}, stick = () => {}, leave, blow = () => {}, onStuck = () => {}, onCaught = () => {}, tasted = () => {}, random = Math.random }) {
   const picked = new Map(), loose = [], brushed = new Set()
   let time = 0, revision = 0, near = [], from = { x: Infinity, z: 0 }, season = s.season, stuck = 0, eaten = 0, food
   s.worn ??= []
@@ -310,6 +310,7 @@ export function foragePlay({ s, player, plants, clothes = [], friends = () => []
         s[food] = max(0, s[food] - mouthful[food])
         eaten++
         sound('munch', s)
+        tasted(food)
       }
     }
     if (s.burThrow < throwTime) {

@@ -3,6 +3,9 @@ import { secrets } from './secrets.js'
 import { canIds, isCan } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
 import { count, food, foodIds, roomFor } from './foodPlan.js'
+import { mouthful } from './foragePlan.js'
+import { places } from './places.js'
+import { badges, goals } from './badges.js'
 
 // Match the existing stable English IDs. The names used by the petting prompt
 // are in the accusative, whereas the album needs the nominative.
@@ -34,17 +37,6 @@ export const themes = {
   ember: ['Янтарь', 'Amber', '#f49a57'],
   lilac: ['Сирень', 'Lilac', '#bb86ee'],
   signal: ['Сигнал', 'Signal', '#183b68'],
-}
-
-export const badges = {
-  steps: ['Первые следы', 'First tracks', 'Пройдите 100 шагов', 'Take 100 steps'],
-  pet: ['Мур-мур', 'Purrfect', 'Погладьте кошку', 'Pet a cat'],
-  bench: ['Передышка', 'Taking five', 'Посидите на скамейке', 'Sit on a bench'],
-  train: ['Все по местам', 'All aboard', 'Войдите в электричку', 'Board the commuter train'],
-  swim: ['Заплыв', 'Making waves', 'Поплавайте в озере', 'Swim in the lake'],
-  secret: ['Первый контакт', 'First contact', 'Раскройте секрет', 'Discover a secret'],
-  cats: ['Кошачий круг', 'Cat whisperer', 'Погладьте всех 8 местных уличных кошек', 'Pet all eight local street cats'],
-  visitors: ['В любую погоду', 'Come rain or shine', 'Погладьте всех 9 кошек-гостей', 'Pet all nine visiting cats'],
 }
 
 // Stable shortcuts survive empty stacks and seasonal changes.
@@ -80,6 +72,9 @@ export function slotKey(e) {
 const key = 'kuznechnoe.pocket.v1'
 const catIds = albumCats.map((c) => c.name)
 const secretIds = secrets.map((e) => e.id)
+const berryIds = Object.keys(mouthful)
+const placeIds = places.map(p => p.id)
+const point = at => Array.isArray(at) && at.length === 2 && at.every(v => Number.isFinite(v) && Math.abs(v) < 5000)
 const known = (values, ids) => new Set(ids.filter((id) => Array.isArray(values) && values.includes(id)))
 
 // Chrome can give the standalone file a fresh localStorage on reload.
@@ -152,6 +147,17 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const meals = new Map(foodIds.filter(id => Number.isSafeInteger(data.food?.[id]) && data.food[id] > 0)
     .map(id => [id, Math.min(data.food[id], roomFor * food(id).portions)]))
   let steps = Number.isSafeInteger(data.steps) && data.steps > 0 ? data.steps : 0
+  const visited = known(data.visited, placeIds), tasted = known(data.tasted, [...berryIds, ...foodIds])
+  const hills = Array.isArray(data.hills) ? data.hills.filter(point).slice(0, goals.hills) : []
+  // The walk under way: where it began, where it is and what it has passed.
+  let walk = point(data.walk?.from) && point(data.walk.at)
+    ? { from: data.walk.from, at: data.walk.at, via: ['centre', 'shore'].filter(id => Array.isArray(data.walk.via) && data.walk.via.includes(id)) } : null
+  const berries = () => berryIds.filter(id => tasted.has(id)).length
+  const tally = {
+    steps: () => steps, farSteps: () => steps, hills: () => hills.length, places: () => visited.size,
+    berries, snacks: () => tasted.size - berries(),
+    cats: () => cats.filter(c => petted.has(c.name)).length, visitors: () => visitors.filter(c => petted.has(c.name)).length,
+  }
   const availableThemes = () => Object.keys(themes).filter(id => id !== 'signal' || found.has('granite'))
   let wallpaper = availableThemes().includes(data.wallpaper) ? data.wallpaper : null
 
@@ -167,6 +173,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(sparklers && { sparklers }),
       ...Object.fromEntries(crackerIds.filter(id => crackers[id]).map(id => [id, crackers[id]])),
       ...(meals.size && { food: Object.fromEntries(meals) }),
+      ...(visited.size && { visited: [...visited] }),
+      ...(tasted.size && { tasted: [...tasted] }),
+      ...(hills.length && { hills }),
+      ...(walk && { walk }),
       wallpaper,
     }
   }
@@ -205,6 +215,27 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!earned.has('secret')) unlock('secret')
     else save()
   }
+  // Adds up what a badge counts. The last one also earns it.
+  function reach(...ids) {
+    const won = ids.filter(id => !earned.has(id) && tally[id]() >= goals[id])
+    if (won.length) won.forEach(unlock)
+    else save()
+  }
+  function visit(id) {
+    if (!placeIds.includes(id) || visited.has(id)) return
+    visited.add(id)
+    reach('places')
+  }
+  function climb(x, z) {
+    if (hills.length >= goals.hills) return
+    hills.push([x, z])
+    reach('hills')
+  }
+  function taste(id) {
+    if (tasted.has(id) || (!berryIds.includes(id) && !foodIds.includes(id))) return
+    tasted.add(id)
+    reach('berries', 'snacks')
+  }
   function theme(id) {
     if (!availableThemes().includes(id)) return
     wallpaper = id === 'default' ? null : id
@@ -213,8 +244,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function step() {
     // Browser shutdown can skip pagehide. Persist each actual footfall.
     steps++
-    if (steps === 100) unlock('steps')
-    else save()
+    reach('steps', 'farSteps')
   }
   return {
     seen: petted,
@@ -284,6 +314,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     unlock,
     petCat,
     discover,
+    visited,
+    hills,
+    visit,
+    climb,
+    taste,
+    get walk() { return walk },
+    // Written down with the next footstep.
+    set walk(next) { walk = next },
+    progress: id => tally[id] && [Math.min(goals[id], tally[id]()), goals[id]],
     availableThemes,
     theme,
     step,
