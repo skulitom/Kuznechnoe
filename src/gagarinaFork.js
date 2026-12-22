@@ -74,6 +74,7 @@ export function forkGarden({ plants, petals, H, roadLookup }) {
     [1056, -65, 7.4, 6.1, 1340], [1045, -50, 6.7, 7.5, 830],
     [1042, -64.1, 9.2, 5.3, 1720], [1049, -70, 7.6, 3.9, 1030],
     [1054, -77.5, 5.6, 2.3, 750], [1058.8, -75.46, 4.3, 2.63, 450],
+    [1058.9, -64.2, 3.5, 6.1, 720], [1072.5, -64.4, 4.5, 4.3, 570],
   ]) {
     for (let i = 0; i < count; i++) {
       const a = rand() * Math.PI * 2, r = Math.sqrt(rand())
@@ -84,7 +85,7 @@ export function forkGarden({ plants, petals, H, roadLookup }) {
       const y = H(x, z)
       if (shortcut.blocked(x, z, null, .27)) continue
       if (forkLamps.some(([u, v]) => (x - u) ** 2 + (z - v) ** 2 < .54)) continue
-      const h = .075 + rand() * .054 + .023 * patch
+      const h = .093 + rand() * .085 + .027 * patch
       plants.meadow.push(x, y, z, h)
       if (patch + rand() * 1.45 > .69) {
         dandelion(petals, x, y, z, i, .92 + rand() * .41, -1.36)
@@ -92,7 +93,56 @@ export function forkGarden({ plants, petals, H, roadLookup }) {
       }
     }
   }
+  // Low thickets on both sides of the diagonal path and at the foot
+  // of the rock. Keep the lawn closest to the corner open.
+  for (const [cx, cz, rx, rz, size] of [
+    [1059.1, -65.8, 1.2, 2.7, .88], [1056.2, -62.3, 2.4, 2.9, 1.32],
+    [1052.6, -64.6, 2.7, 1.6, .97], [1047.7, -61.1, 2.1, 1.7, .82],
+    [1053.4, -75.3, 1.7, 2.1, .54], [1076.8, -56.1, 1.8, 1.3, .79],
+    [1085.2, -55.8, 3.3, 1.5, 1.29], [1093.3, -57.6, 2.6, 3.3, 1.44],
+    [1071.6, -49.5, 1.6, 2.8, .87], [1065.7, -43.6, 1.2, 3.2, 1.15],
+  ]) {
+    for (let i = 0; i < 21; i++) {
+      const a = rand() * 6.28, r = Math.sqrt(rand())
+      const x = cx + Math.sin(a) * r * rx, z = cz + Math.cos(a) * r * rz
+      const h = size * (.43 + .48 * rand() + .35 * (1 - r))
+      if (roadLookup.blocked(x, z, null, h + .44) || shortcut.blocked(x, z, null, h + .22)) continue
+      plants.shrubs.push(x, H(x, z) - .038, z, h, 4 + i % 4, rand(), rand() * .78, rand())
+    }
+  }
 }
+
+// Match the sand washed across the asphalt, gravel strips, paths and
+// lawn in one coordinate system. Origin at the bend by No. 5 (1066.3, -69.3).
+export const forkMargin = `
+  {
+    vec2 p=mat2(.93356,.35843,-.35843,.93356)*courtXY+vec2(118.4,130.2);
+    if(dot(p,p)<841. && season.z<.5){
+      float road=dot(p,vec2(.937,.349));
+      float along=dot(p,vec2(-.349,.937));
+      float street=abs(road-.246*min(0.,p.y))-2.9;
+      float drive=p.x>0.?dot(p-vec2(6.5,-5.8),vec2(-.36,.933))-2.65
+        :dot(p-vec2(1.,-9.2),vec2(-.313,.95))-2.;
+      float gap=min(street,drive);
+      float fan=1.-smoothstep(1.6,4.1,length((p-vec2(4.9,-1.6))*vec2(.84,1.2)));
+      float west=1.-smoothstep(.25,1.44,abs(p.y+2.18+.089*p.x));
+      west*=smoothstep(-22.,-14.,p.x)*(1.-smoothstep(-2.,-.6,p.x));
+      float toe=1.-smoothstep(.24,2.41,abs(along-8.8));
+      float fine=texture2D(courtGrit,p*1.27).g-.266;
+      float chip=texture2D(courtGrit,p*.336).g-.266;
+      float wash=texture2D(courtGrit,p.yx*.104).g-.266;
+      float breakup=.95*fine+1.46*chip+2.3*wash+.091*sin(4.5*along);
+      float edge=abs(gap-.15+breakup)-.23*toe-.37*west-.28*fan;
+      float weight=1.-smoothstep(.014,.68,edge+.52*chip);
+      weight=max(weight,.74*west*(1.-smoothstep(.37,1.05,1.-west+breakup)));
+      float fade=(1.-smoothstep(17.,29.,length(p)))*smoothstep(-7.5,-3.,p.y);
+      vec3 grit=mix(vec3(.179,.144,.105),vec3(.411,.366,.313),smoothstep(-.11,.12,wash+chip+.34*fine));
+      grit*=clamp(1.+1.73*fine+1.09*chip,.54,1.42);
+      grit=mix(grit,vec3(.39,.326,.269)*(1.+.88*fine+1.63*chip),west*.79);
+      diffuseColor.rgb=mix(diffuseColor.rgb,grit,weight*fade*.81);
+    }
+  }
+`
 
 // Reuse the terrain's stone and grass maps. The face breaks through the
 // turf in sloping bands with lichen and patches of thin soil between them.
@@ -105,7 +155,9 @@ export const bankSurface = `
     float meadow=1.-smoothstep(.66,1.,length((q+vec2(8.,12.))*vec2(.024,.057)));
     meadow*=smoothstep(-29.,-25.,q.y);
     vec3 lawn=mix(vec3(.068,.119,.021),vec3(.183,.267,.036),smoothstep(.14,.5,moss+.32*clump));
-    lawn*=clamp(.21+clump*2.28+grit*.65,.45,1.53)*mix(vec3(1.),vec3(1.16,.79,.65),season.y);
+    float tuft=texture2D(grass,q.yx*.118).g;
+    lawn*=clamp(.07+clump*2.28+grit*.65,.38,1.53)*mix(vec3(1.),vec3(1.16,.79,.65),season.y);
+    lawn*=mix(vec3(.48,.74,.54),vec3(1.18,1.3,.94),smoothstep(.14,.55,tuft+.22*clump));
     diffuseColor.rgb=mix(diffuseColor.rgb,lawn,meadow*.86*(1.-season.z));
     // Bare soil around the wired poles, broken up by patches of turf.
     vec2 west=rockP.xz-vec2(${forkLamps[0].slice(0, 2).join(',')});
@@ -147,6 +199,13 @@ export const forkWear = `
     float shoulder=smoothstep(1.57,2.89,abs(lane.x)+1.67*grain+1.24*bed);
     float junction=1.-smoothstep(9.,17.,abs(lane.y));
     tarmac*=1.+junction*(.03+.19*shoulder+.54*bed+.25*grain);
+    // Long dusty strips have darker worn tracks and a few short splits.
+    vec2 axle=lane+vec2(.053*sin(1.43*lane.y)+.47*bed+.23*dustBase,0.);
+    float track=abs(abs(abs(axle.x)-1.32)-.74);
+    float rub=(1.-smoothstep(.03,.36,track+.69*grain))*smoothstep(-.12,.12,bed+grain+.53*dustBase);
+    float seamLine=abs(axle.x-.47+.093*sin(2.3*lane.y)+.057*sin(8.*lane.y)+.63*dustBase);
+    float splitLine=(1.-smoothstep(.006,.039,seamLine))*smoothstep(-.035,.069,bed+grain);
+    tarmac*=1.-junction*(.23*rub+.52*splitLine);
     float band=abs(lane.y+.086*lane.x+.17*sin(lane.x*3.2)+.98*dustBase+.38*grain);
     float chips=smoothstep(-.067,.085,.75*grain+.63*dustBase+.54*gritFork);
     float repairBand=(1.-smoothstep(.095,.6,band+.53*grain+.32*gritFork))*(.51+.49*chips);
@@ -156,14 +215,16 @@ export const forkWear = `
     pits=min(pits,length((wear-vec2(.73,-.46))*vec2(1.72,2.7)));
     pits=min(pits,length((wear-vec2(1.13,-2.22))*vec2(4.7,2.2)));
     pits+=1.7*grain+gritFork+.28*sin(13.*lane.x+5.*lane.y);
-    float pothole=(1.-smoothstep(.43,1.23,pits))*(.24+.76*chips);
+    pits=min(pits,length((wear-vec2(-.58,-4.33))*vec2(2.82,3.74))+2.2*gritFork+grain);
+    pits=min(pits,length((wear-vec2(1.91,-3.51))*vec2(3.2,4.2))+2.*gritFork+.64*grain);
+    float pothole=(1.-smoothstep(.43,1.23,pits))*(.43+.57*chips);
     float lip=1.-smoothstep(.03,.23,abs(pits-.81));
     vec2 seam=fork+vec2(.27*dustBase+.1*grain,.45*bed+.053*gritFork);
     float split=min(abs(seam.y-3.51-.29*seam.x),abs(seam.x-7.68+.52*seam.y));
     float crack=(1.-smoothstep(.005,.03+fwidth(split),split))*smoothstep(-.09,.07,dustBase+.38*grain);
     float repairEdge=length((fork-vec2(11.4,4.8))*vec2(1.9,3.3))+.8*dustBase+grain;
     float wornPatch=1.-smoothstep(.68,1.,repairEdge);
-    tarmac*=max(.17,1.-.72*repairBand-.59*crack-.46*wornPatch-.52*pothole);
+    tarmac*=max(.14,1.-.59*repairBand-.77*crack-.57*wornPatch-.81*pothole);
     tarmac+=vec3(.14,.131,.123)*lip*(.4+chips);
     tarmac+=.054*(1.-smoothstep(.76,1.07,repairEdge+gritFork))*(1.-wornPatch);
     diffuseColor.rgb=mix(diffuseColor.rgb,tarmac,.9*fade);

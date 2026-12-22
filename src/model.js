@@ -35,7 +35,7 @@ import { indexedNormals } from './meshNormals.js'
 import { propCells, propMesh } from './spatialBatches.js'
 import { laneWorks, onLane } from './lane.js'
 import { hillFixtures } from './lookout.js'
-import { forkGarden, forkWear } from './gagarinaFork.js'
+import { forkGarden, forkMargin, forkWear } from './gagarinaFork.js'
 import { shopId, courtFloor, shopLocal } from './shopPlan.js'
 import { bathId, onBathSteps } from './bathPlan.js'
 import { sunShop, finishBrickwork } from './sunShop.js'
@@ -1497,6 +1497,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.207,.185,.162)*(.41+grain*1.54)*chips,joinYard*.78);
           #endif
         #endif
+        #if CITY_ASPHALT || TRAIL==3
+          ${forkMargin}
+        #endif
         if(season.z>.5){
           float prints=texture2D(aggregate,vMapUv*vec2(4.71,6.21)).r;
           float sand=texture2D(aggregate,vMapUv*.922).b;
@@ -1600,6 +1603,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
         `
       #include <color_fragment>
       ${shoulderWear}
+      ${forkMargin}
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.844,.897,.96)*texture2D(map,vMapUv*2.3).r,season.z*.844);
     `,
       )

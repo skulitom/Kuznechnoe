@@ -42,7 +42,7 @@ import { gardenMargin } from './pondGardens.js'
 import { atShop } from './shopPlan.js'
 import { onEastLawn } from './eastGardens.js'
 import { courtLawn } from './courtGardens.js'
-import { bankSurface } from './gagarinaFork.js'
+import { bankSurface, forkMargin } from './gagarinaFork.js'
 import { inClearing } from './ridges.js'
 import { onPionerskaya } from './pionerskaya.js'
 import { onStadium, schoolClearing } from './stadiumPlan.js'
@@ -480,6 +480,7 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       }
       ${eastSurface}
       ${bankSurface}
+      ${forkMargin}
       ${parishSoil}
       ${shoreSurface}
       ${winterSand}

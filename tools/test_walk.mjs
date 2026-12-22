@@ -4281,9 +4281,15 @@ test('Gagarina fork retains street levels and a continuous shortcut below the gr
       }
     }
   }
-  const plants = { meadow: [] }
+  const plants = { meadow: [], shrubs: [] }
   forkGarden({ plants, petals: { face() {} }, H: floor, roadLookup: roads })
   const clear = roadIndex([...town.roads, [bankPath, 1.14], [gablePath, 1.14]])
+  assert.ok(plants.shrubs.length > 0)
+  for (let i = 0; i < plants.shrubs.length; i += 8) {
+    const [x, y, z, h] = plants.shrubs.slice(i, i + 4)
+    assert.ok(Math.abs(y - floor(x, z)) < .04)
+    assert.ok(!clear.blocked(x, z, null, h + .21))
+  }
   assert.ok(plants.meadow.length > 0)
   for (let i = 0; i < plants.meadow.length; i += 4) {
     assert.ok(!clear.blocked(plants.meadow[i], plants.meadow[i + 2], null, .25))
