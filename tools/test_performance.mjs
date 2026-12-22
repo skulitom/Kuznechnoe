@@ -25,6 +25,7 @@ import { housing, plainHousing } from '../src/lampPosts.js'
 import { frameBudget, inSlices } from '../src/frameBudget.js'
 import { bareTrees } from '../src/bareTrees.js'
 import { woodland } from '../src/undergrowth.js'
+import { drawLater, nearestFirst, portions, surfacesOf } from '../src/warmUp.js'
 
 test('batched timber keeps tapered branches, bark seams and outward faces', () => {
   const scene = new T.Scene()
@@ -1085,4 +1086,66 @@ test('resolution falls only for a slow graphics chip and recovers with room to s
   for (let i = 0; i < 3000; i++) still.frame(false, i * 66)
   assert.equal(still.ratio, 1)
   assert.equal(still.fit(2), 2)
+})
+
+test('the town behind you and its rooms are sent in small portions after the first view, without showing any of it', async () => {
+  const mesh = (name, points = 30, x = 0) => {
+    const geometry = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(3 * points), 3))
+    geometry.computeBoundingSphere()
+    const it = Object.assign(new T.Mesh(geometry), { name })
+    it.position.x = x
+    return it
+  }
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(), sun = new T.DirectionalLight()
+  const street = mesh('street', 30, 90), snow = mesh('snow', 30, -20), lake = mesh('lake'), house = new T.Group(), wall = mesh('wall', 30, 40)
+  const room = new T.Group(), cupboard = new T.Group(), hand = mesh('hand'), porch = mesh('porch')
+  snow.visible = room.visible = cupboard.visible = false
+  cupboard.add(mesh('cup'), mesh('plate'))
+  room.add(...Array.from({ length: 50 }, (_, i) => mesh('box ' + i)), mesh('bread', 15000), mesh('shelf', 15000), cupboard)
+  room.children[3].layers.disable(0)
+  wall.add(porch)
+  house.add(wall, room)
+  camera.add(hand)
+  scene.add(sun, street, snow, lake, house, camera)
+  scene.updateMatrixWorld()
+  const look = () => { const rows = []; scene.traverse(o => rows.push([o.name, o.visible, o.layers.mask, o.frustumCulled, o.children.length, o.parent?.uuid, Object.keys(o).length])); return rows }
+  const before = look(), pictures = []
+  let target = null
+  const renderer = {
+    shadowMap: { needsUpdate: true },
+    getRenderTarget: () => target, setRenderTarget(to) { target = to },
+    render(scene, camera) {
+      const seen = []
+      const visit = o => {
+        if (!o.visible) return
+        if (o.layers.test(camera.layers) && (o.isMesh || o.isLight)) seen.push(o.isLight ? 'sun' : o.name)
+        o.children.forEach(visit)
+      }
+      visit(scene)
+      pictures.push({ seen, target, shadows: this.shadowMap.needsUpdate, still: !scene.matrixWorldAutoUpdate })
+    },
+  }
+  // One program needs a little longer. Every look at a program counts as a millisecond.
+  let clock = 0, frames = 0, wait = 3
+  const program = slow => ({ isReady: () => !slow || --wait < 0, getUniforms() { assert.ok(!slow || wait < 0); clock++ }, getAttributes() {} })
+  const removed = mesh('gone'), known = new Set([lake])
+  const inside = surfacesOf([room, camera], known), outside = nearestFirst(surfacesOf([scene], known), { x: 0, z: 0 })
+  assert.deepEqual(outside.map(o => o.name), ['snow', 'wall', 'porch', 'street'])
+  assert.equal(portions(inside).length, 6)
+  await drawLater(renderer, scene, camera, [
+    { surfaces: () => [...outside, removed] },
+    { programs: [program(), program(true), ...Array.from({ length: 10 }, () => program())], surfaces: () => inside },
+  ], async () => { frames++ }, () => clock)
+  assert.equal(pictures.length, 7)
+  assert.ok(frames >= pictures.length + 4, String(frames))
+  const names = pictures.flatMap(({ seen }) => seen.filter(name => name !== 'sun'))
+  assert.deepEqual(names, ['snow', 'wall', 'porch', 'street', ...Array.from({ length: 50 }, (_, i) => 'box ' + i), 'bread', 'shelf', 'cup', 'plate', 'hand'])
+  for (const { seen, target, shadows, still } of pictures) {
+    assert.equal(seen[0], 'sun', 'the programs depend on the lights')
+    assert.ok(target?.isRenderTarget && target.width === 1 && !shadows && still)
+    assert.ok(seen.length <= 25)
+  }
+  assert.deepEqual(look(), before)
+  assert.equal(target, null)
+  assert.ok(renderer.shadowMap.needsUpdate && scene.matrixWorldAutoUpdate)
 })

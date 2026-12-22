@@ -35,7 +35,7 @@ const floors = { hall: 0x8d8171, foyer: 0x8d8171, passage: 0x8d8171, toilet: 0xf
 // Keep the warm ceiling lights local to the apartment. Vary skylight at the
 // windows and give the jambs, ceilings and furniture a soft contact shadow.
 function floorShade(surface) {
-  return surface(256, 512, g => {
+  return surface(256, 512, function* (g) {
     g.fillStyle = 'white'
     g.fillRect(0, 0, 256, 512)
     for (const blur of [6, 2]) {
@@ -51,6 +51,7 @@ function floorShade(surface) {
     const { sin, abs, min, max, PI } = Math
     let seed = 89
     for (let i = 1; i < pixels.data.length; i += 4) {
+      if (i % 16384 === 1) yield
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       pixels.data[i] = seed >>> 24
       const u = (((i >> 2) % 256) * PI) / 128, v = ((i >> 10) * PI) / 128

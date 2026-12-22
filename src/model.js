@@ -102,6 +102,7 @@ import { hangLamp, roadsidePosts } from './lampPosts.js'
 import { stairwell } from './stairwell.js'
 import { residences } from './residences.js'
 import { rand } from './landscape.js'
+import { paintLater } from './latePaint.js'
 
 const { sin, cos, PI, hypot, atan2 } = Math
 const V = (x, y, z) => new T.Vector3(x, y, z)
@@ -114,8 +115,9 @@ function surface(width, height, draw, options) {
   cv.height = height
   // Paint in memory. A canvas on the GPU puts the painting off until the
   // texture is needed, and then the page waits for all of it.
-  draw(cv.getContext('2d', { willReadFrequently: true, ...options }), width, height)
+  const strokes = draw(cv.getContext('2d', { willReadFrequently: true, ...options }), width, height)
   const map = new T.CanvasTexture(cv)
+  if (strokes?.next) paintLater(map, strokes)
   map.anisotropy = 8
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.colorSpace = T.SRGBColorSpace

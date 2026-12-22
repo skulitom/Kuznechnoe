@@ -1,58 +1,134 @@
-import { Object3D } from 'three'
+import { Object3D, WebGLRenderTarget } from 'three'
+import { inSlices } from './frameBudget.js'
+import { strokesOf, unpainted } from './latePaint.js'
 
 const plain = Object3D.prototype
 
 // Programs are compiled side by side in the background. Asking for a result
 // too early holds up the page, so wait until every one of them is finished.
-export async function programsReady(renderer) {
-  let left = renderer.info.programs
-  while ((left = left.filter(program => !program.isReady())).length)
-    await new Promise(resolve => setTimeout(resolve, 10))
-  for (const program of renderer.info.programs) {
-    program.getUniforms()
-    program.getAttributes()
-  }
+export async function programsReady(programs) {
+  let left = programs
+  while ((left = left.filter(program => !program.isReady())).length) await pause()
+  programs.forEach(look)
+}
+const pause = () => new Promise(resolve => setTimeout(resolve, 10))
+function look(program) {
+  program.getUniforms()
+  program.getAttributes()
 }
 
 // A surface is sent to the graphics card when it first comes into view, and
-// the walk stops while that happens. Draw everything once behind the loading
-// screen instead, including rooms and seasonal things that are still hidden.
-// One pixel is enough.
-export function drawEverything(renderer, scene, camera) {
-  const restore = []
-  function set(object, key, value) {
-    const own = Object.hasOwn(object, key), before = object[key]
-    object[key] = value
-    restore.push(() => { if (own) object[key] = before; else delete object[key] })
+// the walk stops while that happens. Doing it for the whole town at once would
+// hold up the loading screen. The first view brings its own surfaces, so send
+// the rest during the first moments of the walk, a small portion in each
+// frame: draw them into a picture of one pixel, with the rooms and seasonal
+// things that are still hidden. Each stage waits for its own programs, and
+// its pictures are painted first.
+export async function drawLater(renderer, scene, camera, stages, frame = () => new Promise(requestAnimationFrame), now = () => performance.now()) {
+  const dot = new WebGLRenderTarget(1, 1)
+  await frame()
+  let began = now()
+  const rest = async () => {
+    if (now() - began < 3) return
+    await frame()
+    began = now()
   }
-  function prepare(object) {
-    if (!object.visible) set(object, 'visible', true)
-    if (object.frustumCulled) set(object, 'frustumCulled', false)
-    // Select the close-up buffers once. Don't let the sun reset the counts
-    // again between preparation and the first colour pass.
+  for (const { programs = [], surfaces, pictures } of stages) {
+    if (pictures) for (const strokes of unpainted()) await inSlices(strokes)
+    for (const program of programs) {
+      while (!program.isReady()) {
+        await pause()
+        began = -Infinity
+      }
+      await rest()
+      look(program)
+    }
+    for (const part of portions(surfaces())) {
+      for (const strokes of part.flatMap(strokesOf)) await inSlices(strokes)
+      await frame()
+      drawPart(renderer, scene, camera, part.filter(object => within(scene, object)), dot)
+    }
+  }
+  dot.dispose()
+}
+
+// Everything with a shape in these objects, except what is in `known`, which then holds it too.
+export function surfacesOf(roots, known = new Set()) {
+  const found = []
+  for (const root of roots) root.traverse(object => {
+    if (!object.geometry?.attributes.position || known.has(object)) return
+    known.add(object)
+    found.push(object)
+  })
+  return found
+}
+
+// The closest first, because the walk may turn around at once.
+export function nearestFirst(surfaces, { x, z }) {
+  const gap = object => {
+    const sphere = object.boundingSphere ?? object.geometry.boundingSphere
+    if (!sphere) return 0
+    const { center, radius } = sphere, m = object.matrixWorld.elements
+    return Math.hypot(m[0] * center.x + m[8] * center.z + m[12] - x, m[2] * center.x + m[10] * center.z + m[14] - z) - radius
+  }
+  return surfaces.map(object => [gap(object), object]).sort((a, b) => a[0] - b[0]).map(([, object]) => object)
+}
+
+// What is sent to the graphics card together.
+export function portions(surfaces, most = 24, points = 12000) {
+  const parts = []
+  let count = Infinity
+  for (const object of surfaces) {
+    const size = object.geometry.attributes.position.count
+    if (count + size > points || parts.at(-1).length >= most) {
+      parts.push([])
+      count = 0
+    }
+    parts.at(-1).push(object)
+    count += size
+  }
+  return parts
+}
+
+function within(scene, object) {
+  while (object && object !== scene) object = object.parent
+  return !!object
+}
+
+// Show the renderer nothing but these objects for one drawing, then put
+// everything back. The lights stay, because the programs depend on their number.
+export function drawPart(renderer, scene, camera, part, target) {
+  const undo = [], before = renderer.getRenderTarget()
+  const set = (object, key, value) => {
+    const own = Object.hasOwn(object, key), old = object[key]
+    object[key] = value
+    undo.push(() => { if (own) object[key] = old; else delete object[key] })
+  }
+  for (const object of part) {
+    // Send the full shape, not the shorter list of faces for a distant view.
     if (object.onBeforeShadow !== plain.onBeforeShadow) {
       object.onBeforeShadow()
-      set(object, 'onBeforeShadow', plain.onBeforeShadow)
       set(object, 'onBeforeRender', plain.onBeforeRender)
     }
-    // Scissoring limits fragments, but still transforms every vertex.
-    // Three uploads the entire buffer even for one triangle of one copy.
-    // Leave grouped geometry alone so every material gets a turn.
-    const g = object.geometry
-    if (!g) return
+    // Three sends the entire buffer even for one triangle of one copy, so
+    // don't draw the others. Grouped shapes need every material's turn.
+    const shape = object.geometry
     if (object.isInstancedMesh && object.count > 1) set(object, 'count', 1)
-    if (g.isInstancedBufferGeometry && g.instanceCount > 1) set(g, 'instanceCount', 1)
-    if (object.isMesh && !g.groups.length && g.drawRange.count > 3) set(g.drawRange, 'count', 3)
+    if (shape.isInstancedBufferGeometry && shape.instanceCount > 1) set(shape, 'instanceCount', 1)
+    if (object.isMesh && !shape.groups.length && shape.drawRange.count > 3) set(shape.drawRange, 'count', 3)
+    set(object, 'visible', true)
+    set(object, 'frustumCulled', false)
+    set(object.layers, 'mask', camera.layers.mask)
+    if (object.children.length) set(object, 'children', [])
   }
+  set(scene, 'children', [...scene.children.filter(({ isLight }) => isLight), ...part])
+  set(scene, 'matrixWorldAutoUpdate', false)
+  set(renderer.shadowMap, 'needsUpdate', false)
   try {
-    scene.traverse(prepare)
-    renderer.setScissor(0, 0, 1, 1)
-    renderer.setScissorTest(true)
-    renderer.shadowMap.needsUpdate = true
+    renderer.setRenderTarget(target)
     renderer.render(scene, camera)
   } finally {
-    renderer.setScissorTest(false)
-    for (const undo of restore.reverse()) undo()
-    renderer.shadowMap.needsUpdate = true
+    renderer.setRenderTarget(before)
+    for (const back of undo.reverse()) back()
   }
 }

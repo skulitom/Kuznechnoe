@@ -59,7 +59,8 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { asset, binary, photoURL } from './assets.js'
 import { pictures } from './pictures.js'
-import { drawEverything, programsReady } from './warmUp.js'
+import { drawLater, nearestFirst, programsReady, surfacesOf } from './warmUp.js'
+import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
 import { landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
@@ -512,6 +513,7 @@ export async function createWorld(canvas, townData, progress) {
   // Painting that can wait for the pauses in a walk. Anything that is needed
   // sooner gets finished on the spot.
   async function prepare() {
+    if (small) for (const strokes of unpainted()) await inSlices(strokes)
     if (!small) for (const sheet of await inSlices(paintFlat()) ?? []) renderer.initTexture(sheet)
     prepareSeasons()
   }
@@ -538,18 +540,30 @@ export async function createWorld(canvas, townData, progress) {
   // on, any of this would stop the walk for as long as it takes. A phone has
   // less memory, so there each thing waits until it is needed. Do it all in one
   // go: a pause here lasts until the graphics card has caught up.
-  const later = [...rooms, cats.furnish, showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, hands]
-  if (!small) for (const furnish of later) {
+  const later = []
+  if (!small) for (const furnish of [...rooms, cats.furnish, showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, hands]) {
     const added = [furnish()].flat()
-    if (parallel) for (const object of added) renderer.compile(object, camera, scene)
+    if (parallel) for (const root of added) {
+      const known = new Set(renderer.info.programs)
+      renderer.compile(root, camera, scene)
+      later.push({ root, programs: renderer.info.programs.filter(program => !known.has(program)) })
+    }
     gl.flush()
   }
   await progress.stage('lights')
   if (!small) await images.upload(renderer)
-  if (parallel) await programsReady(renderer)
+  if (parallel) {
+    const hidden = new Set(later.flatMap(({ programs }) => programs))
+    await programsReady(renderer.info.programs.filter(program => !hidden.has(program)))
+  }
   if (!small) {
-    drawEverything(renderer, scene, camera)
-    lake.refresh()
+    // A mirror would draw the lake shore once more.
+    const known = new Set(lake.mirrors)
+    const indoors = later.map(({ root, programs }) => {
+      const found = surfacesOf([root], known)
+      return { programs, pictures: true, surfaces: () => found }
+    })
+    drawLater(renderer, scene, camera, [{ surfaces: () => nearestFirst(surfacesOf([scene], known), camera.position) }, ...indoors])
   }
   return {
     cats,
