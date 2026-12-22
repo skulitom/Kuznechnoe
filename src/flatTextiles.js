@@ -3,14 +3,9 @@ const regions = {
   flowers: [0, 0, 512, 1024],
   runner: [512, 0, 1024, 192],
   kilim: [512, 192, 512, 512],
-  cover: [1024, 192, 512, 512],
   mosaicRug: [1536, 0, 512, 512],
   crochet: [512, 704, 512, 320],
-  tapestry: [1024, 704, 256, 320],
-  puppy: [1280, 704, 256, 160],
-  kitten: [1280, 864, 256, 160],
   voile: [1536, 512, 256, 512],
-  spire: [1792, 512, 192, 256],
   geometry: [1792, 768, 128, 176],
   algebra: [1920, 768, 128, 176],
   digits: [1792, 944, 192, 80],
@@ -133,17 +128,6 @@ export function textiles(surface) {
         blossom(256, 256, 134, 8, '#492c21', '#87563f')
         blossom(256, 256, 89, 12, '#633c2a', '#efd6b0')
       })
-      cell('cover', '#9e4b2e', (w, h) => {
-        edge(w, h, '#f1d9af')
-        for (let i = 0; i < 7; i++)
-          for (let j = 0; j < 7; j++) {
-            const x = 53 + i * 68,
-              y = 53 + j * 68
-            blossom(x, y, 36, 8, '#492b23', '#f4d7ae')
-            blossom(x, y, 20, 5, '#6b3621', '#be7854')
-            dot(x + 34, y + 34, 8, '#fbddaf')
-          }
-      })
       cell('mosaicRug', '#a16450', (w, h) => {
         const colors = ['#ae7962', '#823d2d', '#c69177', '#b6735d', '#864939', '#7b5144', '#bd8671', '#934839']
         g.translate(w / 2, h / 2)
@@ -177,28 +161,6 @@ export function textiles(surface) {
             dot(x + 26, y, 5, '#c08c6a', 3, 0.8)
           }
       })
-      cell('tapestry', '#cbac8d', () => {
-        for (let j = 0; j < 9; j++)
-          for (let i = 0; i < 7; i++) blossom(i * 44 + (j % 2) * 22, j * 42, 12, 5, '#795743', '#c39a72')
-      })
-      for (const cat of [false, true])
-        cell(cat ? 'kitten' : 'puppy', cat ? '#576554' : '#815036', () => {
-          for (let i = 0; i < 65; i++) dot(rand() * 256, rand() * 160, rand() * 22, '#d9b5873a')
-          for (const x of cat ? [128] : [74, 179]) {
-            const c = cat ? '#ad6736' : '#e4c291'
-            if (cat) {
-              for (const s of [-1, 1]) dot(x + 31 * s, 45, 16, c, 36, s * 0.46)
-            } else for (const s of [-1, 1]) dot(x + 41 * s, 86, 15, '#ae784e', 36, -s * 0.35)
-            dot(x, 86, 46, c, 43)
-            if (cat) for (const i of [-1, 0, 1]) dot(x + i * 18, 56, 4, '#492c1c', 14, i * 0.35)
-            for (const s of [-1, 1]) {
-              dot(x + 19 * s, 83, 6, '#251e19')
-              dot(x + 19 * s - 2, 81, 1.6, '#ffffff')
-              dot(x + 8 * s, 107, 15, '#f9deb3', 14)
-            }
-            dot(x, 99, cat ? 6 : 10, '#372625', 6)
-          }
-        })
       cell('voile', '#ffffff4c', (w, h) => {
         for (let i = 0; i < w; i++) rect(i, 0, 1, h, 'rgba(246,250,255,' + (0.105 + 0.084 * Math.sin(i * 0.26)) + ')')
         for (let y = 0; y < h; y += 6) rect(0, y, w, 1, '#ffffff18')
@@ -207,26 +169,6 @@ export function textiles(surface) {
           for (const y of [12, 45, h - 43, h - 13]) blossom(x, y, 27, 9, '#ffffff9a', '#ffffff34')
           for (let i = 1; i < 6; i++) blossom(x + (i % 2) * 23, 28 + i * 76, 10, 6, '#ffffff50', '#ffffff20')
         }
-      })
-      cell('spire', '#a3adbb', () => {
-        for (let k = 0; k < 130; k++) dot(rand() * 192, rand() * 142, 11, '#fff2cf38', 5)
-        rect(0, 190, 192, 66, '#797a53')
-        rect(47, 136, 112, 69, '#bc8c55')
-        for (const [x, y, r] of [
-          [58, 109, 10],
-          [110, 141, 33],
-          [145, 114, 17],
-        ]) {
-          rect(x - r, y, 2 * r, 76, '#e0b87c')
-          dot(x, y, r, '#4a4943', r * 0.87)
-          rect(x - 2, y - r - 16, 4, 19, '#aa763b')
-          dot(x, y - r - 14, 4, '#f6da93')
-          for (let i = -1; i <= 1; i++) rect(x + i * r * 0.6 - 2, y + r + 10, 4, 14, '#674a39')
-        }
-        stroke('M58 25 L58 103 M49 37 H67', '#695544', 2.5)
-        for (let i = 0; i < 300; i++)
-          dot(rand() * 192, 177 + rand() * 52, rand() * 13, rand() > 0.5 ? '#49533799' : '#94885289', 6)
-        stroke('M0 247 Q100 249 169 216', '#d2bf9e', 15)
       })
       for (const [key, text] of [
         ['algebra', 'АЛГЕБРА'],

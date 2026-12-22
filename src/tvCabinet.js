@@ -84,103 +84,56 @@ function artwork(surface) {
     g.fillStyle = '#83ebc4'
     g.font = 'bold 52px monospace'
     g.fillText('0:00:00', 890, 749)
-    // Cabinet nameplate, flower still life and a small floral transfer.
+    // Cabinet nameplate.
     fill(762, 802, 256, 52, '#232327')
     g.font = 'bold 38px Georgia'
     g.fillStyle = '#eee9e2'
     g.fillText('SONY', 890, 829)
-    function dab(x, y, w, h, angle, color) {
-      g.fillStyle = color
-      g.beginPath()
-      g.ellipse(x, y, w, h, angle, 0, Math.PI * 2)
-      g.fill()
-    }
-    fill(760, 861, 123, 161, '#a59c74')
-    fill(760, 970, 123, 52, '#736146')
-    dab(829, 993, 55, 17, 0.11, '#dccda4')
-    dab(811, 965, 20, 25, 0, '#853e17')
-    dab(818, 964, 14, 22, 0.2, '#583216')
-    dab(812, 946, 22, 6, 0, '#392316')
-    for (let i = 0; i < 95; i++) {
-      const angle = i * 2.4, r = 48 * Math.sqrt(i / 95)
-      const u = 817 + r * Math.sin(angle), v = 906 + 0.74 * r * Math.cos(angle)
-      dab(u, v, 4, 11, angle, i % 2 ? '#4f6635' : '#334a31')
-      if (i % 3) dab(u, v, 6, 5, angle, ['#e6c991', '#f5e2af', '#46558a', '#af4834'][i % 4])
-    }
-    fill(892, 861, 130, 160, '#fffbec')
-    for (let i = 0; i < 4; i++) {
-      const u = 914 + i % 2 * 58, v = 888 + i * 34
-      for (let j = 0; j < 7; j++) {
-        const a = j * 0.9
-        dab(u + 14 * Math.cos(a), v + 14 * Math.sin(a), 11, 5, a, '#39212c')
-      }
-      dab(950, v, 19, 6, i % 2 ? 0.68 : -0.68, '#482633')
-    }
   })
 }
 
 const walnut = 0x522c21, black = 0x1d1b20, cream = 0xf1e6d5
 const half = Math.PI / 2
 
-function cabinetTop({ box, rod, cylinder, oval, label }, map, x, y, d) {
-  // Potted branches in a patterned ceramic planter.
-  cylinder(x, y + 0.01, d, 0.113, 0.018, cream)
-  cylinder(x, y + 0.099, d, 0.092, 0.161, cream)
-  cylinder(x, y + 0.181, d, 0.084, 0.008, walnut)
-  for (let i = -2; i <= 2; i++) {
-    const a = i * Math.PI / 5
-    label(map, x + 0.09 * Math.sin(a), y + 0.1, d - 0.09 * Math.cos(a), 0.055, 0.153,
-      Math.sin(a), -Math.cos(a), uv(896, 866, 122, 150))
+// From left to right: a fibre-optic lamp, a tall red vase, bottles, and a
+// big goblet of pine cones. A small grey rabbit sits at the end.
+function cabinetTop({ rod, oval, lathe, box }, x, y, d) {
+  const u = x - 0.3
+  lathe(u, y, d, [[0.03, 0.09], [0.068, 0.05], [0.086, 0.012], [0.086, 0]], black)
+  for (let i = 0; i < 90; i++) {
+    const a = i * 2.4, q = Math.sqrt((i + 0.5) / 90), fall = 0.17 * q
+    const tip = [0.21 * q * Math.cos(a), 0.31 - fall * q, 0.13 * q * Math.sin(a)]
+    const mid = [tip[0] * 0.5, 0.25 - fall * 0.3, tip[2] * 0.5]
+    rod(u, y + 0.08, d, mid[0], mid[1] - 0.08, mid[2], 0.0011, 0xe6e8ea)
+    rod(u + mid[0], y + mid[1], d + mid[2], tip[0] - mid[0], tip[1] - mid[1], tip[2] - mid[2], 0.0011, 0xf4f5f5)
+    if (i % 3 === 0) oval(u + tip[0], y + tip[1], d + tip[2], 0.0032, 0.0032, 0.0032, 0xffffff)
   }
-  for (let i = 0; i < 13; i++) {
-    const dx = Math.cos(2.4 * i) * 0.27, dd = Math.sin(2.4 * i) * 0.138
-    const dy = 0.37 + 0.27 * Math.sin(i * 7) ** 2
-    rod(x + dx * 0.13, y + 0.18, d + dd * 0.13, dx, dy, dd, 0.002, 0x55562d)
-    for (let k = 0; k < 6; k++) {
-      const t = 1 - k * 0.049, sign = k % 2 ? 1 : -1
-      oval(x + dx * (t + 0.13) + sign * 0.023, y + 0.18 + dy * t, d + dd * (t + 0.13),
-        0.035, 0.011, 0.018, k % 3 ? 0x35592c : 0x697c39, i, sign * 0.6)
-    }
+  lathe(x - 0.075, y, d + 0.05, [[0.052, 0.235], [0.062, 0.23], [0.05, 0.19], [0.066, 0.14], [0.04, 0.03], [0.05, 0]], 0xb3202b)
+  lathe(x - 0.075, y + 0.232, d + 0.05, [[0.05, 0], [0, 0]], 0x3b0f14)
+  lathe(x + 0.025, y, d - 0.03, [[0.012, 0.125], [0.013, 0.1], [0.027, 0.09], [0.03, 0]], cream, { segments: 14 })
+  lathe(x + 0.025, y, d - 0.03, [[0.0305, 0.066], [0.0305, 0.03]], 0x28497f, { segments: 14 })
+  lathe(x + 0.095, y, d + 0.02, [[0.012, 0.2], [0.02, 0.19], [0.026, 0.165], [0.026, 0]], black, { segments: 14 })
+  lathe(x + 0.095, y, d + 0.02, [[0.0265, 0.14], [0.0265, 0.03]], 0x8e979c, { segments: 14 })
+  const g = x + 0.235
+  lathe(g, y, d, [[0.008, 0.075], [0.009, 0.03], [0.055, 0.004], [0.058, 0]], 0xd5e0e2, { glass: true })
+  lathe(g, y + 0.075, d, [[0.064, 0.185], [0.082, 0.12], [0.084, 0.085], [0.056, 0.025], [0.008, 0]], 0xd5e0e2, { glass: true, segments: 26 })
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.4, q = i ? 0.036 : 0
+    for (let k = 0; k < 3; k++) oval(g + q * Math.cos(a), y + 0.115 + 0.022 * (i % 3) + k * 0.009, d + q * Math.sin(a), 0.021 - k * 0.005, 0.009, 0.021 - k * 0.005, k % 2 ? 0x7a5231 : 0x4c3020)
   }
-  const rabbit = x - 0.35
-  oval(rabbit, y + 0.073, d, 0.052, 0.079, 0.046, 0xa5a9ad)
-  oval(rabbit, y + 0.162, d, 0.051, 0.046, 0.049, 0xa5a9ad)
-  oval(rabbit, y + 0.155, d - 0.048, 0.016, 0.009, 0.008, black)
+  const rabbit = x + 0.37
+  oval(rabbit, y + 0.05, d + 0.03, 0.036, 0.055, 0.032, 0xa5a9ad)
+  oval(rabbit, y + 0.113, d + 0.03, 0.035, 0.032, 0.034, 0xa5a9ad)
+  oval(rabbit, y + 0.108, d - 0.003, 0.011, 0.006, 0.006, black)
   for (const s of [-1, 1]) {
-    oval(rabbit + s * 0.022, y + 0.227, d, 0.014, 0.042, 0.013, cream, 0, -s * 0.25)
-    oval(rabbit + s * 0.017, y + 0.177, d - 0.044, 0.006, 0.007, 0.005, black)
-    oval(rabbit + s * 0.028, y + 0.021, d - 0.022, 0.025, 0.018, 0.038, cream)
-    box(x - 0.186, y + 0.012, d + s * 0.035, 0.159, 0.022, 0.044, black, s * 0.09)
+    oval(rabbit + s * 0.015, y + 0.158, d + 0.03, 0.01, 0.029, 0.009, cream, 0, -s * 0.25)
+    oval(rabbit + s * 0.012, y + 0.123, d, 0.004, 0.005, 0.004, black)
+    oval(rabbit + s * 0.02, y + 0.015, d + 0.015, 0.017, 0.013, 0.026, cream)
   }
-  cylinder(x + 0.233, y + 0.013, d - 0.07, 0.091, 0.021, cream)
-  for (let k = 0; k < 8; k++)
-    box(x + 0.233 + 0.052 * Math.cos(k), y + 0.035 + k * 0.002, d - 0.07 + 0.049 * Math.sin(k),
-      0.043, 0.024, 0.02, [0xb71639, 0x259dd6, cream][k % 3], k)
+  box(x + 0.15, y + 0.005, d - 0.1, 0.1, 0.01, 0.04, 0x25262a, 0.3)
 }
 
-function studyCorner({ box, rod, cylinder, label, face, top }, map) {
-  const [l, a, r, b] = furniture.sideTable
-  const x = (l + r) / 2, d = (a + b) / 2
-  for (const u of [l + 0.032, r - 0.032])
-    for (const v of [a + 0.032, b - 0.032]) box(u, 0.303, v, 0.023, 0.606, 0.023, black)
-  box(x, 0.618, d, r - l, 0.03, b - a, cream)
-  box(r - 0.021, 0.858, d + 0.04, 0.027, 0.451, 0.356, walnut)
-  label(map, r - 0.037, 0.858, d + 0.04, 0.323, 0.417, -1, 0, uv(763, 864, 117, 155))
-  for (let i = 0; i < 2; i++) {
-    const u = x - 0.108 + i * 0.104
-    cylinder(u, 0.655, d - 0.067, 0.039, 0.044, black)
-    rod(u, 0.662, d - 0.055, 0.08, 0, -0.109, 0.012, black)
-    cylinder(u + 0.08, 0.656, d - 0.164, 0.033, 0.044, black)
-    rod(u + 0.08, 0.638, d - 0.164, -0.061, 0, -0.082, 0.003, black)
-    rod(u + 0.019, 0.638, d - 0.246, -0.051, 0, 0, 0.003, black)
-  }
-  const cloth = 0x989192
-  box(l + 0.097, 0.64, b - 0.13, 0.217, 0.015, 0.182, cloth)
-  box(l - 0.005, 0.559, b - 0.13, 0.013, 0.151, 0.182, cloth)
-  for (const offset of [0.072, 0.083, 0.182]) {
-    box(l + 0.097, 0.649, b - offset, 0.217, 0.003, 0.004, cream)
-    box(l - 0.013, 0.566, b - offset, 0.003, 0.164, 0.004, cream)
-  }
+function studyCorner({ box, rod, cylinder, face }) {
   const [start, front, end, back] = furniture.laptop
   const seat = (start + end) / 2, mid = (front + back) / 2
   for (const u of [start + 0.024, end - 0.024])
@@ -196,7 +149,6 @@ function studyCorner({ box, rod, cylinder, label, face, top }, map) {
   cylinder(seat, 1.03, -0.715, 0.022, 0.049, black, half)
   rod(seat, 1.03, -0.737, -0.14, -0.21, -0.008, 0.004, black)
   rod(seat - 0.14, 0.82, -0.745, 0, -0.349, -0.125, 0.004, black)
-  top('rug', 4.992, 0.014, -2.046, 1.747, 1.764, 0xe58c7a)
 }
 
 function remotes(kit, x, y, d) {
@@ -227,8 +179,8 @@ export function tvCabinet(kit, surface) {
   const middle = (front + back) / 2
   const map = artwork(surface)
   const print = (u, v, depth, w, h, rect) => label(map, u, v, depth, w, h, 0, -1, rect)
-  studyCorner(kit, map)
-  cabinetTop(kit, map, x + 0.034, 1.252, middle)
+  studyCorner(kit)
+  cabinetTop(kit, x, 1.252, middle)
 
   // The upper cabinet is open to the wall. Its two side towers are shallower
   // than the bowed shelves under the set.

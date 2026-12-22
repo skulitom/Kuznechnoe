@@ -2,7 +2,8 @@ import * as T from 'three'
 
 // Local y is measured from the floor and d increases towards the back wall.
 // Batch fixtures, merchandise and printed faces without individual draw calls.
-export function batch(group) {
+// Rooms seen from close by ask for rounder cylinders and spheres.
+export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
   const cubes = [],
     round = [],
     fruit = [],
@@ -30,6 +31,35 @@ export function batch(group) {
     f.uv.push(u, 1 - v - h, u + w, 1 - v - h, u + w, 1 - v, u, 1 - v)
     f.indices.push(k, k + 1, k + 2, k, k + 2, k + 3)
   }
+  // A curved surface through a grid of points, shaded smoothly from its own
+  // slope. Seen from its front, rows run down and columns run to the right.
+  // The print follows the length of the cloth. Given a size in metres it
+  // repeats, turning back on itself so that the repeats always meet.
+  function sheet(map, rows, { uv = [0, 0, 1, 1], color = 0xffffff, closed = false, shade, size, swap } = {}) {
+    if (!faces.has(map)) faces.set(map, { p: [], uv: [], colors: [], indices: [] })
+    const f = faces.get(map), k = f.p.length / 3, n = rows[0].length, last = rows.length - 1
+    const tint = new T.Color(color), across = new T.Vector3(), down = new T.Vector3()
+    const step = (v, [a, b, c], [x, y, d]) => v.set(x - a, y - b, c - d)
+    const along = points => {
+      let total = 0
+      const at = points.map((q, i) => (total += i && Math.hypot(...q.map((v, j) => v - points[i - 1][j]))))
+      return size ? at.map(v => 1 - Math.abs(1 - (v / size) % 2)) : at.map((v, i) => (total ? v / total : i / (at.length - 1)))
+    }
+    const us = along(rows[rows.length >> 1]), vs = along(rows.map(row => row[n >> 1]))
+    rows.forEach((row, i) => row.forEach(([x, y, d], j) => {
+      step(across, row[j ? j - 1 : closed ? n - 2 : 0], row[j < n - 1 ? j + 1 : closed ? 1 : j])
+      step(down, rows[Math.max(0, i - 1)][j], rows[Math.min(last, i + 1)][j])
+      down.cross(across).normalize()
+      const lum = (0.79 + 0.21 * down.y + 0.12 * down.x + 0.08 * down.z) * (shade ? shade(i, j) : 1)
+      f.p.push(x, y, -d)
+      f.uv.push(uv[0] + uv[2] * (swap ? vs[i] : us[j]), 1 - uv[1] - uv[3] * (swap ? us[j] : vs[i]))
+      f.colors.push(tint.r * lum, tint.g * lum, tint.b * lum)
+      if (i < last && j < n - 1) {
+        const a = k + i * n + j
+        f.indices.push(a, a + n, a + n + 1, a, a + n + 1, a + 1)
+      }
+    }))
+  }
   // The outward normal is (nx, nd) in shop coordinates.
   function label(map, x, y, d, w, h, nx, nd, uv, color) {
     const pt = (u, v) => [x - u * nd, y + v, d + u * nx]
@@ -38,8 +68,8 @@ export function batch(group) {
   function finish() {
     for (const [list, geo] of [
       [cubes, () => new T.BoxGeometry()],
-      [round, () => new T.CylinderGeometry(1, 1, 1, 10)],
-      [fruit, () => new T.SphereGeometry(1, 9, 7)],
+      [round, () => new T.CylinderGeometry(1, 1, 1, sides)],
+      [fruit, () => new T.SphereGeometry(1, ...ball)],
     ]) {
       if (!list.length) continue
       const g = geo()
@@ -96,5 +126,5 @@ export function batch(group) {
       group.add(new T.Mesh(g, mat))
     }
   }
-  return { box, cylinder, produce, panel, label, finish }
+  return { box, cylinder, produce, panel, sheet, label, finish }
 }

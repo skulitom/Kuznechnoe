@@ -2803,6 +2803,8 @@ import {
   apartmentDoor, flatRoom, halfWidth, stairCeiling, yardOpening, gableOpening,
 } from '../src/stairPlan.js'
 import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows, cactusWindow, casements, screen } from '../src/flatPlan.js'
+import { cells } from '../src/flatFabrics.js'
+import { batch } from '../src/shopBatch.js'
 import { panelBlocks } from '../src/panelBlocks.js'
 import { blockedByVisitor, loopOffset, nearTV, picture, tvProjection } from '../src/television.js'
 import { apartment } from '../src/apartment.js'
@@ -3078,6 +3080,7 @@ test('the couches seat a walker and both beds let one lie down, within the room 
     ['sofa', 0.8, 5.3, -Math.PI / 2],
     ['returnSeat', 1.4, 6.9, -1.3],
     ['sofaBed', 4.6, -1.8, -Math.PI / 2],
+    ['studyChair', 5.1, -1.9, Math.PI / 2],
     ['catBed', 4.8, 5, Math.PI / 2, true],
     ['cactusBed', 5.2, 2.6, 0, true],
   ]) {
@@ -3137,7 +3140,7 @@ test('every window in the flat opens and closes from inside, moving the walker o
     ['kitchen', 1.3, -4.9, Math.PI],
     ['kitchen', 1.7, -4.6, Math.PI],
     ['computer', 5.3, -3.2, Math.PI + 0.4],
-    ['cactus', 5.6, 2.2, Math.PI / 2],
+    ['cactus', 5.4, 2.5, Math.PI / 2],
     ['living', 1.5, 7.4, -0.3],
     ['balcony', 4.7, 7.6, 0],
     ['balcony', 4.4, 7.3, 0.3],
@@ -3265,13 +3268,13 @@ test('the computer room TV is reachable past the open door and only from the fro
     const [x, z] = stairPoint(halfWidth + u, -flatDepth - d)
     return { x, z, stairStep: flatStep, mode: 'walk', yaw: -stairBay.angle - heading }
   }
-  const here = look(5.55, -2.4)
+  const here = look(5.2, -2)
   assert.ok(nearTV(here))
   assert.ok(flatBlocked(screen.x, screen.d))
-  assert.ok(!flatBlocked(5.55, -2.4))
+  assert.ok(!flatBlocked(5.2, -2))
   assert.ok(!nearTV({ ...here, mode: 'map' }))
   assert.ok(!nearTV({ ...here, stairStep: flatStep + 16 }))
-  assert.ok(!nearTV(look(5.55, -2.4, Math.PI)))
+  assert.ok(!nearTV(look(5.2, -2, Math.PI)))
   assert.ok(!nearTV(look(screen.x, 0.1, Math.PI)))
   assert.ok(!nearTV(look(4.54, -1.05, 0.97)))
   assert.ok(nearTV(look(4.54, -1.92, 0.97)))
@@ -3385,8 +3388,34 @@ test('the living room wraps behind the stairwell without changing floors or the 
   assert.ok(move(0, 1, 1)[1] < -flatDepth - rooms.living[1])
 })
 
+test('every cloth, rug and picture in the flat has its own space on the pattern sheet', () => {
+  const patterns = Object.entries(cells)
+  for (const [i, [key, [x, y, w, h]]] of patterns.entries()) {
+    assert.ok(x >= 0 && y >= 0 && x + w <= 2048 && y + h <= 2048, key)
+    for (const [other, [a, b, c, e]] of patterns.slice(i + 1))
+      assert.ok(x + w <= a || a + c <= x || y + h <= b || b + e <= y, key + ' over ' + other)
+  }
+})
+
+test('printed cloth keeps its scale around bends and repeats without a seam', () => {
+  const group = new THREE.Group(), cloth = new THREE.MeshBasicMaterial()
+  const { sheet, finish } = batch(group)
+  // Two metres of cloth hang over an edge, with uneven spacing between rows.
+  const rows = [[0, 1], [0.1, 1], [0.8, 1], [1, 1], [1, 0.7], [1, 0]].map(([d, y]) => [[0, y, d], [0.4, y, d]])
+  sheet(cloth, rows, { size: 0.8 })
+  finish()
+  const uv = group.children[0].geometry.getAttribute('uv')
+  const down = [0, 0.1, 0.8, 1, 1.3, 2]
+  for (const [i, length] of down.entries()) {
+    const turns = (length / 0.8) % 2
+    assert.ok(Math.abs(1 - uv.getY(i * 2) - (turns > 1 ? 2 - turns : turns)) < 1e-6)
+    assert.ok(Math.abs(uv.getX(i * 2 + 1) - 0.5) < 1e-6)
+  }
+})
+
 test('flat furniture leaves a path past the coat rack, lounge and bedroom chairs', () => {
-  for (const key of ['coatRack', 'stool', 'writing', 'sofa', 'coffee', 'console', 'chest', 'bedroomTV', 'bagChair', 'plants']) {
+  for (const key of ['coatRack', 'stool', 'writing', 'sofa', 'coffee', 'console', 'chest', 'bedroomTV', 'bagChair',
+    'corner', 'heater', 'catTree', 'worktable', 'studyChair', 'bench', 'table']) {
     const [l, a, r, b] = furniture[key]
     assert.ok(flatBlocked((l + r) / 2, (a + b) / 2), key)
   }
@@ -3455,8 +3484,8 @@ test('walk the furnished second-floor flat, visit Nyusha and return to the stair
     walkTo(4.54, -2.31, 'computer')
     const friend = p.beside({ ...s, y: height })
     assert.equal(friend.stairStep, flatStep)
-    walkTo(5.44, -3.25, 'computer')
-    walkTo(5.44, -2.31, 'computer')
+    walkTo(5.2, -3.25, 'computer')
+    walkTo(5.2, -2.31, 'computer')
     walkTo(4.54, 0, 'hall')
     walkTo(2.665, -1.105, 'passage')
     walkTo(1.23, -1.105, 'toilet')

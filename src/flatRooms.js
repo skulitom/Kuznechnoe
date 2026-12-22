@@ -1,16 +1,17 @@
-import { prints } from './flatTextiles.js'
+import { cells } from './flatFabrics.js'
 import { furniture } from './flatPlan.js'
 
-const walnut = 0x653828,
-  oak = 0x995735,
-  honey = 0xbc804c,
+const walnut = 0x4c2f22,
+  dark = 0x3a231a,
+  oak = 0x8a5936,
+  honey = 0xb9804a,
   bronze = 0xc19358,
   milk = 0xfffcf5,
   pearl = 0xe6e3dd,
   nickel = 0x96999b,
   ink = 0x28232a
 const half = Math.PI / 2
-const bindings = [0xa63e35, 0x517870, 0xe3c393, 0x494456, 0x957554, 0xe4dbbb, 0x8c5639]
+const bindings = [0x8a3a30, 0x4d6a5c, 0xd8c096, 0x3f4256, 0x8a7356, 0xe4dcc4, 0x7a4d33, 0x5d7186, 0xb9a27c, 0x2f4a4b]
 
 function slippers({ oval }, x, d, c) {
   for (const side of [-1, 1]) {
@@ -21,45 +22,48 @@ function slippers({ oval }, x, d, c) {
     oval(x + 0.042, 0.078, z, 0.055, 0.012, 0.042, ink)
   }
 }
+function framed({ box, face }, key, x, y, d, h, nx, nd, frame = oak) {
+  const [, , a, b] = cells[key], w = (h * a) / b
+  box(x, y, d, nx ? 0.028 : w + 0.046, h + 0.046, nx ? w + 0.046 : 0.028, frame)
+  face(key, x + nx * 0.016, y, d + nd * 0.016, w, h, nx, nd)
+}
 
 export function entrance(kit) {
-  const { box, rod, cylinder, oval, face, top } = kit
+  const { box, rod, cylinder, oval, face, top, lathe, pad } = kit
   top('runner', 3.095, 0.014, 0.166, 5.81, 1.075)
-  box(0.51, 0.021, 0.025, 0.72, 0.011, 1.01, 0x564538)
-  slippers(kit, 0.528, 0.317, 0x414e6a)
-  box(0.436, 0.458, 1.109, 0.412, 0.081, 0.358, 0x9ba7ac)
-  for (const x of [0.28, 0.59])
-    for (const d of [0.981, 1.235]) {
-      cylinder(x, 0.226, d, 0.023, 0.412, walnut)
-      for (const y of [0.074, 0.342, 0.39]) oval(x, y, d, 0.032, 0.047, 0.032, walnut)
-    }
+  box(0.51, 0.021, 0.025, 0.72, 0.011, 1.01, 0x51473e)
+  slippers(kit, 0.528, 0.317, 0x2f3a55)
+  // Blue padded stool on four turned legs.
+  box(0.436, 0.43, 1.109, 0.4, 0.05, 0.346, walnut)
+  pad('quilting', 0.436, 0.462, 1.109, 0.414, 0.36, 0.045, { skirt: 0.035, tint: 0xb9e0f5 })
+  for (const x of [0.275, 0.597])
+    for (const d of [0.973, 1.245])
+      lathe(x, 0.01, d, [[0.024, 0.41], [0.03, 0.38], [0.018, 0.35], [0.032, 0.31], [0.017, 0.27], [0.026, 0.18], [0.016, 0.09], [0.029, 0.06], [0.017, 0]], dark, { segments: 10 })
   slippers(kit, 0.436, 1.108, pearl)
-  oval(0.422, 0.538, 1.089, 0.042, 0.042, 0.042, 0xff681b)
+  oval(0.422, 0.546, 1.089, 0.04, 0.04, 0.04, 0xf2641d)
   // Surface cable, switch, chime, key clock and pegs.
   box(0.166, 1.306, 0.83, 0.026, 2.58, 0.032, pearl)
   box(0.181, 1.44, 0.675, 0.037, 0.092, 0.092, pearl)
   box(0.201, 1.44, 0.675, 0.015, 0.073, 0.068, milk)
-  box(0.179, 2.283, 0.657, 0.048, 0.184, 0.102, honey)
-  cylinder(0.213, 2.242, 0.657, 0.046, 0.035, 0x8abc88, 0, half)
+  box(0.179, 2.283, 0.657, 0.048, 0.184, 0.102, 0xcf9560)
+  cylinder(0.213, 2.242, 0.657, 0.046, 0.035, 0x7da97a, 0, half)
   box(0.176, 2.429, 0.657, 0.032, 0.07, 0.105, pearl)
-  oval(0.211, 2.435, 0.66, 0.075, 0.062, 0.064, 0xfffdda)
-  box(0.79, 2.353, -0.532, 0.174, 0.282, 0.035, oak)
-  cylinder(0.79, 2.426, -0.504, 0.092, 0.041, honey, half)
-  cylinder(0.79, 2.426, -0.48, 0.07, 0.011, pearl, half)
-  rod(0.79, 2.426, -0.471, 0.032, 0.012, 0, 0.004, ink)
-  rod(0.79, 2.426, -0.471, -0.007, 0.049, 0, 0.004, ink)
-  for (const x of [0.763, 0.82]) {
-    cylinder(x, 2.186, -0.492, 0.008, 0.097, nickel)
-    box(x, 2.139, -0.492, 0.026, 0.016, 0.011, bronze)
+  oval(0.211, 2.435, 0.66, 0.062, 0.062, 0.062, 0xfffdda)
+  box(0.79, 1.74, -0.532, 0.15, 0.27, 0.03, honey)
+  oval(0.79, 1.885, -0.532, 0.075, 0.04, 0.016, honey)
+  face('dial', 0.79, 1.79, -0.514, 0.112, 0.112, 0, 1)
+  for (const x of [0.755, 0.79, 0.825]) {
+    rod(x, 1.62, -0.51, 0, 0, 0.03, 0.005, bronze)
+    box(x, 1.565, -0.487, 0.02, 0.085, 0.008, nickel, 0, 0, x - 0.79)
   }
   // Open hall tree. Coats and shelves run along the wall opposite the lounge.
-  box(1.553, 2.256, -0.529, 0.929, 0.454, 0.056, walnut)
-  for (const y of [0.075, 0.289, 0.48, 2.04, 2.443]) box(1.553, y, -0.423, 0.94, 0.042, 0.294, oak)
-  for (const x of [1.103, 1.692, 2.006]) box(x, 1.243, -0.422, 0.043, 2.411, 0.286, walnut)
+  box(1.553, 2.256, -0.529, 0.929, 0.454, 0.056, dark)
+  for (const y of [0.075, 0.289, 0.48, 2.04, 2.443]) box(1.553, y, -0.423, 0.94, 0.036, 0.294, 0x6a402a)
+  for (const x of [1.103, 1.692, 2.006]) box(x, 1.243, -0.422, 0.038, 2.411, 0.286, walnut)
   for (const [i, x] of [1.26, 1.535].entries()) {
-    box(x, 1.25, -0.526, 0.109, 1.518, 0.055, oak)
+    box(x, 1.25, -0.526, 0.109, 1.518, 0.055, 0x6a402a)
     rod(x, 1.9, -0.49, 0, 0.025, 0.13, 0.009, bronze)
-    const c = [0x222634, 0x66573c][i]
+    const c = [0x1d2232, 0x5b5138][i]
     const short = i === 0
     const end = short ? 0.93 : 0.58
     const mid = (end + 1.737) / 2
@@ -67,7 +71,7 @@ export function entrance(kit) {
     for (let k = 0; k < 8; k++) oval(x, end + 0.073 + (k * (1.67 - end)) / 7, -0.37, 0.128, 0.096, 0.069, c)
     for (const s of [-1, 1]) oval(x + s * 0.107, 1.405, -0.371, 0.045, 0.332, 0.081, c, 0, s * 0.102)
     oval(x, 1.721, -0.401, 0.11, 0.098, 0.096, c)
-    oval(x, 1.812, -0.414, 0.091, 0.119, 0.108, short ? 0xd0baa3 : c)
+    oval(x, 1.812, -0.414, 0.091, 0.119, 0.108, short ? 0xd0baa3 : 0xa08a68)
     box(x, mid, -0.293, 0.009, 1.737 - end, 0.009, nickel)
   }
   for (const [y, x, c] of [
@@ -90,12 +94,12 @@ export function entrance(kit) {
     [0.304, 0.48],
     [0.679, 0.22],
   ]) {
-    face('cherry', 1.849, y, -0.265, 0.264, h, 0, 1)
+    face('walnut', 1.849, y, -0.265, 0.264, h, 0, 1, 0xffeedd)
     box(1.849, y + 0.038, -0.245, 0.134, 0.016, 0.02, bronze)
   }
   box(1.849, 1.531, -0.529, 0.27, 0.949, 0.025, 0x94a09d)
-  for (const y of [1.046, 0.801]) box(1.849, y, -0.424, 0.291, 0.031, 0.306, oak)
-  for (let i = 0; i < 4; i++) cylinder(1.75 + i * 0.062, 1.114, -0.439, 0.02, 0.099, i % 2 ? 0x593326 : milk)
+  for (const y of [1.046, 0.801]) box(1.849, y, -0.424, 0.291, 0.031, 0.306, 0x6a402a)
+  for (let i = 0; i < 4; i++) lathe(1.75 + i * 0.062, 1.062, -0.439, [[0.009, 0.13], [0.01, 0.1], [0.022, 0.08], [0.022, 0]], i % 2 ? 0x593326 : milk, { segments: 10 })
 
   // End cupboard, built-in side locker and a folded clothes airer.
   box(6.158, 1.27, 0.187, 0.308, 2.534, 1.466, 0xe3dbc8)
@@ -112,10 +116,9 @@ export function entrance(kit) {
     box(3.391, y - 0.049, -0.512, 0.036, 0.034, 0.039, nickel)
   }
   for (const x of [3.231, 4.075]) box(x, 1.313, -0.512, 0.036, 2.59, 0.051, milk)
-  for (const x of [2.508, 3.062]) {
-    box(x, 1.55, 1.39, 0.357, 0.465, 0.029, honey)
-    face(x < 3 ? 'painting' : 'spire', x, 1.55, 1.369, 0.316, 0.423, 0, -1)
-  }
+  // Two small pictures on the way to the bedroom.
+  framed(kit, 'thistle', 3.36, 1.62, 0.932, 0.25, 0, -1, honey)
+  framed(kit, 'berries', 3.59, 1.67, 0.932, 0.19, 0, -1, oak)
   for (const [d, c] of [
     [0.743, nickel],
     [0.795, 0x272a46],
@@ -126,302 +129,534 @@ export function entrance(kit) {
   }
 }
 
-function chair({ box }, name, across, fabric, facing = 1) {
-  const [l, a, r, b] = furniture[name],
-    x = (l + r) / 2,
-    d = (a + b) / 2
-  const at = (u, v, y, w, h, t, c) =>
-    across ? box(x + u, y, d + v, w, h, t, c) : box(x - v, y, d + u * facing, t, h, w, c)
-  for (const s of [-1, 1]) for (const t of [-1, 1]) at(s * 0.174, t * 0.162, 0.214, 0.034, 0.421, 0.035, oak)
-  at(0, 0, 0.407, 0.438, 0.056, 0.405, oak)
-  at(0, 0, 0.462, 0.41, 0.067, 0.389, fabric)
-  for (let i = -2; i <= 2; i++) at(-0.184, i * 0.086, 0.674, 0.021, 0.487, 0.028, oak)
-  at(-0.184, 0, 0.922, 0.036, 0.08, 0.46, oak)
+// Bentwood chair with a curved top rail. `faces` is where a sitter looks.
+export function chair({ box, rod, pad, cushion }, name, faces, { seat = 'patches', loose, padded, wood = oak } = {}) {
+  const [l, a, r, b] = furniture[name], x = (l + r) / 2, d = (a + b) / 2
+  const [fx, fd] = { x: [1, 0], '-x': [-1, 0], d: [0, 1], '-d': [0, -1] }[faces]
+  const at = (f, s) => [x + f * fx - s * fd, d + f * fd + s * fx]
+  const span = (f, s, y, F, S, Y, w) => {
+    const [u, v] = at(f, s), [U, V] = at(F, S)
+    rod(u, y, v, U - u, Y - y, V - v, w, wood)
+  }
+  for (const s of [-1, 1]) {
+    span(0.185, 0.18 * s, 0, 0.165, 0.165 * s, 0.42, 0.017)
+    span(-0.2, 0.18 * s, 0, -0.17, 0.165 * s, 0.44, 0.017)
+    span(-0.17, 0.165 * s, 0.42, -0.205, 0.175 * s, 0.86, 0.016)
+  }
+  box(x, 0.42, d, 0.39, 0.045, 0.38, wood)
+  pad(seat, x, 0.442, d, 0.41, 0.4, 0.034, { skirt: 0.02, turn: !!fx })
+  if (loose) pad(loose, x + 0.01 * fx, 0.478, d + 0.01 * fd, 0.4, 0.4, 0.05, { skirt: 0.012, turn: !!fx, wrinkle: 0.003 })
+  if (padded) {
+    const [u, v] = at(-0.18, 0)
+    cushion(padded, u, 0.78, v, 0.4, 0.34, 0.07, fx, fd, { lean: 0.1 })
+    return
+  }
+  const bow = s => -0.205 - 0.028 * (1 - (s / 0.2) ** 2)
+  for (let i = -2; i <= 2; i++) span(-0.172, i * 0.055, 0.44, bow(i * 0.075), i * 0.075, 0.87, 0.0085)
+  for (let i = 0; i < 8; i++) {
+    const s = -0.2 + i * 0.05, t = s + 0.05
+    for (const y of [0.855, 0.875, 0.895, 0.915]) span(bow(s), s, y, bow(t), t, y, 0.013)
+  }
 }
 
-function deskLamp({ cylinder, rod, oval }, x, y, d, color, side = 1) {
-  cylinder(x, y + 0.014, d, 0.088, 0.025, ink)
-  oval(x, y + 0.033, d, 0.087, 0.019, 0.087, color)
-  rod(x, y + 0.04, d, 0.055 * side, 0.232, 0, 0.009, nickel)
-  rod(x + 0.055 * side, y + 0.272, d, -0.135 * side, 0.054, 0.016, 0.011, nickel)
-  oval(x - 0.081 * side, y + 0.303, d + 0.017, 0.07, 0.085, 0.067, color, 0, -side * 0.26)
-  cylinder(x - 0.091 * side, y + 0.25, d + 0.017, 0.068, 0.016, nickel, 0, -side * 0.26)
+// A row of assorted books along x or d, all facing the same way.
+export function books({ box, face }, x, y, d, length, high, nx, nd, seed = 0, deep = 0.17) {
+  let u = 0
+  for (let i = seed; u < length - 0.02; i++) {
+    const w = Math.min(length - u, 0.019 + 0.026 * Math.sin(i * 2.71) ** 2), h = high * (0.72 + 0.26 * Math.sin(i * 1.37) ** 2)
+    const back = 0.012 * Math.sin(i * 4.1) ** 2, c = bindings[(i * 7 + Math.floor(i / 6)) % bindings.length]
+    const a = x + (nx ? 0 : u + w / 2) - nx * (back + deep / 2), z = d + (nx ? u + w / 2 : 0) - nd * (back + deep / 2)
+    box(a, y + h / 2, z, nx ? deep : w - 0.001, h, nx ? w - 0.001 : deep, c)
+    // A third of the spines carry a printed title, the rest plain bands.
+    const u1 = a + nx * (deep / 2), z1 = z + nd * (deep / 2)
+    if ((i * 5) % 3 === 0) face('volume' + (Math.floor(i / 3) % 6), u1 + nx * 0.002, y + h / 2, z1 + nd * 0.002, w - 0.002, h, nx, nd, c)
+    else for (const t of i % 2 ? [0.84, 0.79, 0.2] : [0.72, 0.62])
+      box(u1, y + h * t, z1, nx ? 0.003 : w - 0.004, t === 0.72 ? h * 0.012 : 0.004, nx ? w - 0.004 : 0.003, c === 0xe4dcc4 || c === 0xd8c096 ? 0x7a4d33 : 0xd3b47c)
+    u += w
+  }
+}
+
+export function pictureLamp({ lathe, rod, cylinder, oval }, x, y, d, color, reach) {
+  lathe(x, y, d, [[0.012, 0.03], [0.07, 0.026], [0.088, 0.008], [0.088, 0]], color)
+  rod(x, y + 0.02, d, 0.02 * reach, 0.25, 0, 0.008, nickel)
+  rod(x + 0.02 * reach, y + 0.27, d, -0.1 * reach, 0.05, 0, 0.008, nickel)
+  // The shade hangs open towards the work below it.
+  lathe(x - 0.085 * reach, y + 0.22, d, [[0.006, 0.17], [0.032, 0.16], [0.056, 0.12], [0.07, 0.06], [0.074, 0.012]], color)
+  lathe(x - 0.085 * reach, y + 0.22, d, [[0.075, 0.016], [0.077, 0], [0.066, -0.002]], nickel)
+  oval(x - 0.085 * reach, y + 0.232, d, 0.05, 0.03, 0.05, 0xfff6c8)
+  cylinder(x, y + 0.034, d, 0.01, 0.012, ink)
 }
 
 function homework(kit) {
-  const { box, top, rod } = kit
+  const { box, top, rod, face, lathe } = kit
   const x = 2.806,
     d = 3.868
-  box(x, 0.753, d, 0.66, 0.065, 1.24, honey)
-  box(x, 0.688, d, 0.559, 0.093, 1.146, oak)
-  for (const u of [2.552, 3.056]) for (const z of [3.344, 4.392]) box(u, 0.326, z, 0.057, 0.634, 0.057, oak)
-  chair(kit, 'spindle', true, 0x555360)
-  chair(kit, 'sideChair', false, 0x7f6551)
-  deskLamp(kit, 3.006, 0.788, 4.269, 0x40bace)
-  for (let i = 0; i < 10; i++)
+  box(x, 0.753, d, 0.66, 0.026, 1.24, 0xc48a50)
+  box(x, 0.726, d, 0.652, 0.02, 1.232, 0xa86c3a)
+  box(x, 0.67, d, 0.559, 0.09, 1.146, 0x9a6236)
+  for (const u of [2.542, 3.066]) for (const z of [3.334, 4.402])
+    lathe(u, 0, z, [[0.046, 0.63], [0.044, 0.5], [0.03, 0]], 0x9a6236, { segments: 4 })
+  chair(kit, 'spindle', 'x', { seat: 'patches', loose: 'quilting' })
+  chair(kit, 'sideChair', '-d', { seat: 'patches', loose: 'gingham' })
+  pictureLamp(kit, 3.02, 0.767, 4.33, 0x2fa9c4, 1)
+  for (let i = 0; i < 12; i++)
     box(
       2.75 + 0.022 * Math.sin(i),
-      0.791 + i * 0.005,
-      4 + 0.023 * Math.cos(i),
+      0.769 + i * 0.005,
+      3.99 + 0.023 * Math.cos(i),
       0.315,
       0.004,
       0.22,
-      i % 3 ? milk : pearl,
+      i % 5 === 3 ? 0x5aa6d6 : i % 3 ? milk : pearl,
       0.16 * Math.sin(2 * i),
     )
-  for (let i = 0; i < 10; i++) box(2.726 + 0.015 * i, 0.839, 4, 0.002, 0.002, 0.145, 0xb9bdc6)
-  rod(2.674, 0.793, 3.821, 0.147, 0, 0.023, 0.006, 0x24835e)
+  for (let i = 0; i < 10; i++) box(2.65 + 0.018 * i, 0.829, 3.99, 0.002, 0.002, 0.145, 0xb9bdc6)
+  rod(2.674, 0.775, 3.821, 0.147, 0, 0.023, 0.006, 0x24835e)
   for (const [z, name, y] of [
-    [3.684, 'geometry', 0.788],
-    [3.438, 'algebra', 0.819],
+    [3.684, 'geometry', 0.767],
+    [3.438, 'algebra', 0.798],
   ]) {
-    if (y > 0.8) box(2.764, 0.802, z, 0.293, 0.029, 0.204, 0x66437b)
+    if (y > 0.78) box(2.764, 0.781, z, 0.293, 0.029, 0.204, 0x66437b)
     box(2.764, y + 0.011, z, 0.285, 0.021, 0.19, pearl)
     top(name, 2.764, y + 0.024, z, 0.291, 0.198)
   }
-  box(3.022, 0.83, 3.775, 0.162, 0.083, 0.209, 0x4aa339)
-  for (let i = 0; i < 9; i++) box(2.938, 0.827, 3.689 + i * 0.021, 0.008, 0.054, 0.012, 0x225622)
-  for (let i = 0; i < 5; i++) box(3.024, 0.874, 3.7 + i * 0.035, 0.122, 0.019, 0.017, bindings[i], 0, 0, i * 0.09)
-  box(3.152, 1.021, 4.364, 0.03, 0.089, 0.233, milk)
-  rod(3.128, 1.021, 4.32, -0.156, -0.236, 0.031, 0.005, ink)
+  box(3.022, 0.809, 3.775, 0.162, 0.083, 0.209, 0x4aa339)
+  for (let i = 0; i < 9; i++) box(2.938, 0.806, 3.689 + i * 0.021, 0.008, 0.054, 0.012, 0x225622)
+  for (let i = 0; i < 5; i++) box(3.024, 0.853, 3.7 + i * 0.035, 0.122, 0.019, 0.017, [0x2c5bb0, milk, 0x2f7fc1, 0xd9b04a, ink][i], 0, 0, i * 0.09)
+  // Triple socket for the lamp, and the brown clock above the desk.
+  box(3.156, 1.021, 4.52, 0.03, 0.074, 0.233, milk)
+  for (const s of [-1, 0, 1]) box(3.139, 1.021, 4.52 + s * 0.072, 0.006, 0.05, 0.05, pearl)
+  rod(3.128, 1.021, 4.52, -0.05, -0.236, -0.13, 0.005, ink)
+  kit.cylinder(3.152, 2.0, 3.36, 0.158, 0.035, 0x6d3a22, 0, half)
+  face('dial', 3.132, 2.0, 3.36, 0.264, 0.264, -1, 0)
 }
 
-function glassware({ box, oval, cylinder, face, label, glass }) {
-  const x = 2.608
-  box(x, 1.14, 1.558, 1.047, 2.23, 0.04, walnut)
-  for (const u of [2.102, 2.604, 3.109]) box(u, 1.15, 1.731, 0.043, 2.26, 0.388, oak)
-  for (const y of [0.504, 0.891, 1.26, 1.648, 1.98, 2.25]) box(x, y, 1.73, 1.057, 0.03, 0.402, oak)
-  for (const u of [2.351, 2.86]) {
-    for (const [y, h] of [
-      [0.278, 0.426],
-      [2.116, 0.252],
-    ]) {
-      box(u, y, 1.731, 0.459, h, 0.368, walnut)
-      face('cherry', u, y, 1.92, 0.454, h, 0, 1)
-    }
-    label(glass, u, 1.072, 1.921, 0.449, 1.094, 0, 1)
-    for (const y of [0.548, 0.914, 1.289])
-      for (let j = 0; j < 4; j++) {
-        const a = u - 0.16 + j * 0.105,
-          h = 0.075 + (j % 3) * 0.025
-        cylinder(a, y, 1.783, 0.042, 0.012, 0xa4adac)
-        cylinder(a, y + h / 2, 1.783, 0.006, h, 0xcfdfdd)
-        oval(a, y + h + 0.062, 1.783, 0.049, 0.074, 0.049, j % 2 ? 0xb7ccd0 : 0xafa298)
-        cylinder(a, y + h + 0.114, 1.783, 0.041, 0.009, 0xede5da)
+// Two storeys of glassware behind a sliding pane.
+function crystal({ lathe }, x, y, d, n, across, seed) {
+  for (let i = 0; i < n; i++) {
+    const k = i + seed, tall = 0.1 + 0.055 * Math.sin(k * 2.3) ** 2, r = 0.026 + 0.012 * Math.cos(k * 1.7) ** 2
+    const px = x + (across ? i * 0.078 : 0.022 * (i % 2)), pd = d + (across ? 0.022 * (i % 2) : i * 0.078)
+    lathe(px, y, pd, k % 3
+      ? [[r, tall + 0.05], [r * 1.12, tall + 0.02], [r * 0.7, tall - 0.028], [0.005, tall - 0.04], [0.005, 0.01], [r * 0.95, 0.003], [r * 0.95, 0]]
+      : [[r * 0.8, tall], [r * 1.2, tall * 0.6], [r * 0.7, 0.004]], 0xdcebee, { glass: true, segments: 12 })
+  }
+}
+
+// The unit by the doorway: books towards the tree, glass towards the door.
+function bookUnit(kit) {
+  const { box, oval, cylinder, face, label, block, lathe, glass, rod, top } = kit
+  const [l, a, r, b] = furniture.cabinet, split = 2.6
+  const mid = (a + b) / 2, deep = b - a
+  box((l + r) / 2, 1.18, a + 0.012, r - l, 2.3, 0.022, dark)
+  for (const [i, x] of [l + 0.012, split, r - 0.012].entries()) block('walnut', x, 1.16, mid, 0.024, 2.32, deep, { shift: i })
+  const bay = (from, to, heights) => {
+    for (const y of heights) block('walnut', (from + to) / 2, y, mid - 0.01, to - from, 0.022, deep - 0.03, { shift: y })
+  }
+  bay(l, split, [0.56, 1.42, 1.86, 2.31])
+  bay(split, r, [0.56, 0.9, 1.2, 1.52, 1.86, 2.31])
+  for (const [from, to] of [[l, split], [split, r]]) {
+    const w = (to - from) / 2 - 0.004
+    for (const s of [-1, 1]) {
+      const x = (from + to) / 2 + s * (w / 2 + 0.001)
+      for (const [y, h] of [[2.085, 0.42], [0.29, 0.5]]) {
+        block('walnut', x, y, b - 0.012, w, h, 0.02, { shift: x + y, tint: 0xfff1e6, upright: true })
+        oval(x - s * (w / 2 - 0.03), y - (y > 1 ? 0.15 : -0.17), b + 0.008, 0.01, 0.01, 0.012, bronze)
       }
+    }
   }
-  // Small toy lamb, nutcracker and the green LED clock by the doorway.
-  for (const x of [2.245, 2.36]) cylinder(x, 1.698, 1.808, 0.017, 0.068, walnut)
-  oval(2.303, 1.754, 1.78, 0.098, 0.103, 0.083, milk)
-  oval(2.303, 1.815, 1.85, 0.073, 0.079, 0.045, 0xc4a178)
+  const front = b - 0.05
+  for (const [i, y] of [0.911, 1.211, 1.531].entries()) books(kit, split + 0.03, y, front, i === 1 ? 0.36 : 0.49, [0.25, 0.24, 0.27][i], 0, 1, i * 29 + 5)
+  // Family frames, a carved box and small keepsakes in front of the books.
+  const print = (x, y, w, h, c, angle = 0) => {
+    box(x, y + h / 2, front + 0.022, w, h, 0.012, oak, angle, -0.12)
+    box(x, y + h / 2, front + 0.0295, w - 0.024, h - 0.024, 0.004, c, angle, -0.12)
+  }
+  print(2.7, 1.531, 0.075, 0.13, 0xb7b0a4)
+  print(2.86, 1.531, 0.11, 0.15, 0x6d675f)
+  lathe(2.99, 1.531, front + 0.03, [[0.022, 0.06], [0.036, 0.04], [0.036, 0.014], [0.024, 0]], 0x9fc3cf, { segments: 14 })
+  box(3.045, 1.24, front - 0.03, 0.12, 0.06, 0.11, 0x9a6236)
+  box(3.045, 1.273, front - 0.03, 0.126, 0.012, 0.116, 0xb9804a)
+  for (let i = 0; i < 4; i++) box(3.045, 1.293 + i * 0.024, front - 0.05, 0.13, 0.022, 0.15, bindings[(i * 3 + 2) % 10], 0.05 * i)
+  cylinder(2.68, 1.252, front + 0.028, 0.02, 0.078, milk)
+  cylinder(2.68, 1.298, front + 0.028, 0.021, 0.014, 0xf3f3ee)
+  box(2.84, 0.945, front + 0.024, 0.13, 0.065, 0.06, 0xe5cfa8)
+  top('lace', 2.86, 0.573, mid + 0.02, 0.42, 0.24, 0xffe2cf)
+  lathe(2.72, 0.572, mid, [[0.008, 0.13], [0.011, 0.1], [0.03, 0.07], [0.036, 0.015], [0.045, 0]], 0xc9ccd0, { segments: 14 })
+  for (const x of [2.84, 2.96, 3.05]) lathe(x, 0.575, mid + 0.03, [[0.042, 0], [0.042, 0.004], [0.006, 0.016], [0.005, 0.09], [0.03, 0.115], [0.041, 0.16], [0.033, 0.2]].reverse(), 0xdcebee, { glass: true, segments: 14 })
+
+  // A toy lamb and a chocolate bear live on the shelf by the door.
+  for (const x of [2.255, 2.355]) for (const z of [mid + 0.02, mid + 0.09]) lathe(x, 1.432, z, [[0.02, 0.09], [0.021, 0.03], [0.026, 0.028], [0.025, 0]], z > mid + 0.05 ? 0xf6f2e8 : 0xe9e2d2, { segments: 10 })
+  for (let i = 0; i < 16; i++) oval(2.305 + 0.062 * Math.cos(i * 2.4), 1.56 + 0.05 * Math.sin(i * 1.9), mid + 0.05 + 0.045 * Math.sin(i * 2.4), 0.038, 0.036, 0.036, 0xf8f4ea)
+  oval(2.305, 1.625, mid + 0.115, 0.05, 0.056, 0.05, 0xf8f4ea)
+  oval(2.305, 1.607, mid + 0.152, 0.036, 0.038, 0.028, 0xb9956c)
   for (const s of [-1, 1]) {
-    oval(2.303 + 0.021 * s, 1.828, 1.894, 0.007, 0.01, 0.006, ink)
-    oval(2.303 + 0.068 * s, 1.869, 1.852, 0.039, 0.022, 0.02, milk)
+    oval(2.305 + 0.017 * s, 1.632, mid + 0.166, 0.006, 0.008, 0.005, ink)
+    oval(2.305 + 0.062 * s, 1.638, mid + 0.1, 0.031, 0.014, 0.017, 0xb9956c, 0, -s * 0.4)
   }
-  cylinder(2.853, 1.741, 1.743, 0.057, 0.15, 0xae332a)
-  oval(2.853, 1.846, 1.743, 0.048, 0.051, 0.046, 0xffd6b2)
-  cylinder(2.853, 1.919, 1.743, 0.052, 0.083, ink)
-  box(2.306, 0.571, 1.925, 0.196, 0.084, 0.072, ink)
-  face('digits', 2.306, 0.571, 1.965, 0.171, 0.069, 0, 1)
+  for (const [y, r] of [[1.468, 0.034], [1.524, 0.026]]) oval(2.47, y, mid + 0.09, r, r * 1.1, r, 0x7c4524)
+  for (const s of [-1, 1]) oval(2.47 + s * 0.02, 1.55, mid + 0.09, 0.01, 0.01, 0.008, 0x7c4524)
+  for (let i = 0; i < 6; i++) box(2.17, 1.444 + i * 0.024, mid, 0.11, 0.022, 0.18, bindings[(i * 3) % 10], 0.03 * i)
+
+  // Crystal on glass shelves, a nutcracker and the green clock.
+  box((l + split) / 2, 0.99, a + 0.026, split - l - 0.03, 0.82, 0.006, 0x8f8a80)
+  label(glass, (l + split) / 2, 1.0, mid - 0.02, split - l - 0.03, 0.006, 0, 1)
+  box((l + split) / 2, 0.995, mid - 0.01, split - l - 0.03, 0.008, deep - 0.08, 0xa9c0bd)
+  crystal(kit, l + 0.07, 0.572, mid + 0.02, 5, true, 0)
+  crystal(kit, l + 0.06, 1, mid - 0.06, 6, true, 3)
+  crystal(kit, l + 0.08, 1, mid + 0.05, 5, true, 8)
+  cylinder(2.41, 0.635, mid + 0.11, 0.02, 0.066, 0xe9e5dc)
+  cylinder(2.41, 0.705, mid + 0.11, 0.025, 0.075, 0xb02c2a)
+  oval(2.41, 0.763, mid + 0.11, 0.021, 0.024, 0.021, 0xf0c7a4)
+  cylinder(2.41, 0.797, mid + 0.11, 0.023, 0.034, 0xb02c2a)
+  oval(2.41, 0.745, mid + 0.129, 0.013, 0.018, 0.008, milk)
+  for (const s of [0, 1]) label(glass, l + 0.14 + s * 0.24, 0.99, b - 0.02 + s * 0.012, 0.26, 0.83, 0, 1)
+  box(2.2, 0.611, b - 0.055, 0.19, 0.076, 0.055, ink)
+  face('digits', 2.2, 0.611, b - 0.0255, 0.168, 0.062, 0, 1)
+  rod(l - 0.006, 0.62, b - 0.08, 0, 0.9, -0.06, 0.004, ink)
+}
+
+// The long unit between the armchair and the corner sofa.
+function wallUnit(kit) {
+  const { box, block, oval, lathe, label, glass, rod } = kit
+  const [l, a, r, b] = furniture.wallUnit, split = (a + b) / 2, mid = (l + r) / 2
+  box(l + 0.012, 1.18, split, 0.022, 2.3, b - a, dark)
+  for (const [i, d] of [a + 0.012, split, b - 0.012].entries()) block('walnut', mid, 1.16, d, r - l, 2.32, 0.024, { shift: i })
+  for (const [i, y] of [0.5, 0.96, 1.42, 1.86, 2.31].entries())
+    for (const s of [0, 1]) if (!(s === 0 && y === 0.96)) block('walnut', mid - 0.01, y, a + (b - a) * (0.25 + 0.5 * s), r - l - 0.02, 0.024, (b - a) / 2 - 0.02, { shift: i + s })
+  for (let i = 0; i < 4; i++) {
+    const w = (b - a) / 4, d = a + w * (i + 0.5), s = i % 2 ? -1 : 1
+    for (const [y, h] of [[2.085, 0.42], [0.255, 0.46]]) {
+      block('walnut', r - 0.01, y, d, 0.022, h, w - 0.006, { shift: i + y, tint: 0xffe9db, upright: true })
+      oval(r + 0.01, y - (y > 1 ? 0.16 : -0.15), d + s * (w / 2 - 0.035), 0.013, 0.012, 0.012, bronze)
+    }
+  }
+  const front = r - 0.04
+  books(kit, front, 1.432, a + 0.03, 0.4, 0.3, 1, 0, 61)
+  books(kit, front, 1.432, split + 0.03, 0.79, 0.29, 1, 0, 90)
+  books(kit, front, 0.972, split + 0.03, 0.79, 0.3, 1, 0, 140)
+  books(kit, front, 0.512, split + 0.03, 0.5, 0.3, 1, 0, 190)
+  // Branch coral, a painted vase and a seashell dish.
+  for (let i = 0; i < 26; i++) {
+    const t = i * 2.4, q = 0.035 + 0.05 * Math.sin(i * 1.3) ** 2
+    rod(front - 0.06, 1.44, a + 0.56, q * Math.cos(t), 0.08 + 0.075 * Math.cos(i * 0.9) ** 2, 1.4 * q * Math.sin(t), 0.011, 0xe9dcc3)
+  }
+  lathe(front - 0.05, 1.432, split - 0.1, [[0.019, 0.16], [0.014, 0.14], [0.03, 0.1], [0.036, 0.06], [0.02, 0]], 0x9a4a26, { segments: 14 })
+  oval(front - 0.05, 1.555, split - 0.1, 0.021, 0.024, 0.021, 0xe3b873)
+  // Glass display with a green edge.
+  box(l + 0.028, 0.96, (a + split) / 2, 0.006, 0.88, split - a - 0.03, 0x9b9285)
+  box(mid, 0.955, (a + split) / 2, r - l - 0.09, 0.008, split - a - 0.03, 0xa9c0bd)
+  crystal(kit, mid - 0.08, 0.96, a + 0.09, 9, false, 2)
+  crystal(kit, mid + 0.05, 0.96, a + 0.12, 8, false, 5)
+  crystal(kit, mid, 0.512, a + 0.1, 9, false, 11)
+  for (const s of [0, 1]) {
+    const w = (split - a) / 2
+    label(glass, r - 0.03 + s * 0.012, 0.96, a + w * (s + 0.5), w + 0.02, 0.87, 1, 0)
+    box(r - 0.028 + s * 0.012, 0.96, a + w * (s + 0.5) + (s ? -1 : 1) * (w / 2 + 0.008), 0.006, 0.87, 0.006, 0x7fae9f)
+  }
+}
+
+// Low armchair in dark honeycomb cloth, under a fringed throw.
+export function armchair(kit, name, way) {
+  const { box, block, bolster, pad, print, sheet, rod } = kit
+  const [l, a, r, b] = furniture[name], d = (a + b) / 2, len = b - a, back = way > 0 ? l : r
+  const at = f => back + way * f, deep = r - l
+  const between = (f, F) => [(at(f) + at(F)) / 2, Math.abs(F - f)]
+  const [seat, w] = between(0.1, deep - 0.02)
+  box(seat, 0.12, d, w - 0.05, 0.05, len - 0.06, oak)
+  block('hex', seat, 0.27, d, w, 0.27, len - 0.24)
+  pad('hex', seat, 0.4, d, w + 0.01, len - 0.25, 0.075, { turn: true })
+  const [spine, thick] = between(0.03, 0.21)
+  block('hex', spine, 0.55, d, thick, 0.75, len - 0.1, { shift: 1 })
+  bolster('hex', [spine, a + 0.05], [spine, b - 0.05], 0.925, thick / 2 + 0.004)
+  for (const s of [-1, 1]) {
+    const z = d + s * (len / 2 - 0.066), [arm, reach] = between(0.08, deep)
+    block('hex', arm, 0.36, z, reach, 0.42, 0.125, { shift: s + 2 })
+    bolster('hex', [at(0.08), z], [at(deep), z], 0.57, 0.066, { flat: 0.8 })
+    for (const f of [0.12, deep - 0.08]) box(at(f), 0.05, z, 0.05, 0.1, 0.05, oak)
+  }
+  // The throw runs over the back, across the seat and off its front edge.
+  const path = [[0.03, 0.8], [0.04, 0.96], [0.12, 1.035], [0.2, 0.985], [0.236, 0.85], [0.262, 0.62], [0.3, 0.505], [0.42, 0.489], [0.6, 0.487], [deep - 0.06, 0.482], [deep - 0.005, 0.44], [deep + 0.012, 0.3]]
+  const wide = len - 0.27, [cloth, uv] = print('throw'), n = 10
+  sheet(cloth, path.map(([f, y], i) => Array.from({ length: n + 1 }, (_, j) =>
+    [at(f), y + 0.006 * Math.sin(j * 1.7 + i), d + way * wide * (0.5 - j / n)])), { uv })
+  for (let i = 0; i < 26; i++) rod(at(deep + 0.013), 0.302, d - wide / 2 + (i * wide) / 25, way * 0.006, -0.06, 0.004 * Math.sin(i * 3), 0.003, 0xe3d2b4)
+}
+
+function cornerSofa(kit) {
+  const { box, block, bolster, cushion, pad, oval } = kit
+  const [l, a, r, b] = furniture.sofa, [, , end] = furniture.returnSeat
+  const depth = r - l, mid = (l + r) / 2, long = b - a, w = end - l
+  // Plinth and seats of both arms of the corner.
+  block('sprigs', mid, 0.21, (a + b) / 2, depth - 0.01, 0.34, long - 0.02, { tint: 0xc9ac90 })
+  block('sprigs', (r + end) / 2, 0.21, 7.24, end - r, 0.34, 0.8, { tint: 0xc9ac90, shift: 1 })
+  pad('sprigs', mid + 0.06, 0.37, a + 1.23, depth - 0.12, 2.26, 0.12, { skirt: 0.05, turn: true, size: 0.9 })
+  pad('sprigs', (r + end) / 2, 0.37, 7.18, end - r, 0.68, 0.12, { skirt: 0.05, size: 0.9 })
+  // Buttoned backs under a thick roll, turning through the corner.
+  for (let i = 0; i < 3; i++) cushion('sprigs', l + 0.15, 0.71, a + 0.42 + i * 0.63, 0.65, 0.53, 0.2, 1, 0, { lean: 0.1 })
+  for (let i = 0; i < 2; i++) cushion('sprigs', 0.13 + i * 0.6, 0.71, 7.5, 0.62, 0.53, 0.2, 0, -1, { lean: 0.1 })
+  bolster('sprigs', [l + 0.085, a + 0.06], [l + 0.085, b - 0.02], 0.985, 0.083)
+  bolster('sprigs', [l + 0.03, b - 0.075], [end - 0.02, b - 0.075], 0.985, 0.08)
+  block('sprigs', l + 0.05, 0.62, (a + b) / 2, 0.09, 0.64, long - 0.04, { shift: 2 })
+  block('sprigs', (l + end) / 2, 0.62, b - 0.03, w - 0.02, 0.64, 0.06, { shift: 3 })
+  for (let i = 0; i < 9; i++) for (const y of [0.63, 0.8]) oval(l + 0.262 - (y - 0.63) * 0.1, y, a + 0.24 + i * 0.21, 0.008, 0.013, 0.013, 0x8e6b4f)
+  for (let i = 0; i < 5; i++) for (const y of [0.63, 0.8]) oval(-0.08 + i * 0.24, y, 7.388 + (y - 0.63) * 0.1, 0.013, 0.013, 0.008, 0x8e6b4f)
+  block('sprigs', mid, 0.36, a + 0.075, depth - 0.02, 0.42, 0.13, { shift: 4 })
+  bolster('sprigs', [l + 0.02, a + 0.078], [r - 0.005, a + 0.078], 0.6, 0.082)
+  block('sprigs', end - 0.05, 0.36, 7.24, 0.09, 0.36, 0.76, { shift: 5, tint: 0xf2e2d2 })
+  // Blue blanket over the seat and a feather-print pillow in the corner.
+  pad('swans', mid + 0.07, 0.492, 6.03, depth - 0.1, 1.22, 0.022, { skirt: 0.2, turn: true, wrinkle: 0.003, tint: 0xc9d3dc })
+  cushion('feathers', 0.0, 0.66, 7.19, 0.5, 0.34, 0.15, 0.6, -0.8, { lean: 0.32 })
+  box(0.62, 0.509, 7.03, 0.05, 0.022, 0.17, ink, 0.6)
 }
 
 function sittingArea(kit, plant) {
-  const { box, rod, face, top, oval, cylinder } = kit
-  const c = 0xc5a786,
-    edge = 0xaa8662
-  for (const name of ['armchair', 'sofa', 'returnSeat']) {
-    const [l, a, r, b] = furniture[name],
-      x = (l + r) / 2,
-      d = (a + b) / 2,
-      w = r - l,
-      len = b - a
-    box(x, 0.233, d, w - 0.021, 0.343, len - 0.015, edge)
-    box(x, 0.412, d, w, 0.143, len, c)
-    top('tapestry', x, 0.486, d, w - 0.005, len - 0.005)
-    const end = name === 'returnSeat'
-    if (!end) {
-      box(l + 0.096, 0.701, d, 0.185, 0.547, len, c)
-      face('tapestry', l + 0.192, 0.714, d, len, 0.504, 1, 0)
-      for (let i = 0; i < len / 0.16; i++)
-        for (const h of [0.654, 0.845]) oval(l + 0.192, h, a + 0.069 + i * 0.16, 0.009, 0.018, 0.017, edge)
-      cylinder(l + 0.093, 0.978, d, 0.093, len, c, half)
-      for (const z of name === 'sofa' ? [a + 0.076] : [a + 0.074, b - 0.074]) {
-        box(x, 0.537, z, w - 0.016, 0.419, 0.144, edge)
-        cylinder(x, 0.751, z, 0.074, w, c, 0, half)
-      }
-    }
-    if (name !== 'armchair') {
-      box(x, 0.708, 7.556, w, 0.56, 0.174, c)
-      face('tapestry', x, 0.718, 7.466, w - 0.002, 0.478, 0, -1)
-      cylinder(x, 0.981, 7.556, 0.087, w, c, 0, half)
-    }
+  const { box, rod, oval, cylinder, lathe, board, cushion } = kit
+  armchair(kit, 'armchair', 1)
+  cushion('hex', -0.24, 0.66, 2.98, 0.42, 0.42, 0.16, 0.95, -0.3, { lean: 0.35, tint: 0xffd29a })
+  cornerSofa(kit)
+  // Oval tea table on two uprights, with magazines on the lower deck.
+  const tx = 0.864, td = 6.155
+  for (const [y, rx, rd] of [[0.05, 0.25, 0.34], [0.33, 0.2, 0.28], [0.6, 0.274, 0.365]]) {
+    board(tx, y, td, rx, rd, 0.03, 0x55321f)
+    box(tx, y + 0.002, td, 0.3, 0.031, 0.3, 0x55321f)
   }
-  box(-0.095, 0.497, 6.053, 0.609, 0.025, 1.217, 0x90bde7)
-  top('quilt', -0.093, 0.513, 6.05, 0.607, 1.214, 0x91cfff)
-  box(0.23, 0.391, 6.053, 0.021, 0.254, 1.208, 0x81a6c9)
-  box(-0.055, 0.666, 7.222, 0.472, 0.361, 0.152, 0x3d3737, 0, -0.093)
-  face('kitten', -0.055, 0.668, 7.126, 0.449, 0.32, 0, -1)
-  box(1, 0.507, 7.093, 0.069, 0.034, 0.179, ink, 0.21)
-  // Elliptical tea trolley with a shelf, remote and glass.
-  for (const y of [0.126, 0.36, 0.601]) {
-    oval(0.864, y, 6.148, 0.274, 0.035, 0.368, walnut)
-    if (y < 0.5)
-      for (let i = 0; i < 3; i++) box(0.87, y + 0.049 + 0.033 * i, 6.135, 0.219, 0.029, 0.228, bindings[i], 0.12 * i)
+  for (const s of [-1, 1]) box(tx, 0.325, td + s * 0.2, 0.2, 0.54, 0.022, walnut)
+  for (let i = 0; i < 5; i++) box(tx, 0.078 + 0.024 * i, td - 0.01, 0.19, 0.022, 0.26, bindings[i * 2], 0.05 * i)
+  for (let i = 0; i < 3; i++) box(tx, 0.359 + 0.02 * i, td, 0.17, 0.018, 0.22, bindings[i * 3 + 1], 0.1 * i)
+  box(tx - 0.03, 0.619, td + 0.06, 0.24, 0.004, 0.27, 0xd8d65a, 0.12)
+  lathe(tx + 0.1, 0.616, td + 0.09, [[0.036, 0.12], [0.031, 0]], 0xdcebee, { glass: true })
+  box(tx - 0.03, 0.642, td + 0.03, 0.06, 0.03, 0.1, ink, 0.5)
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 8; i++) rod(tx + 0.05 + s * 0.03 + 0.024 * Math.cos(i * 0.785), 0.623, td - 0.13 + 0.02 * Math.sin(i * 0.785), -0.018 * Math.sin(i * 0.785), 0, 0.016 * Math.cos(i * 0.785), 0.002, 0x4a3a30)
   }
-  for (const s of [-1, 1]) cylinder(0.863, 0.311, 6.15 + s * 0.265, 0.033, 0.556, oak)
-  box(0.866, 0.639, 6.234, 0.226, 0.004, 0.244, 0xbec767)
-  cylinder(0.955, 0.697, 6.181, 0.039, 0.117, 0xb1ae9a)
-  box(0.829, 0.657, 6.192, 0.063, 0.026, 0.169, ink, -0.22)
-  // Flat television across from the corner sofa, above a low media unit.
-  box(3.124, 1.476, 6.572, 0.063, 0.728, 1.284, ink)
-  box(3.089, 1.48, 6.572, 0.012, 0.676, 1.243, 0x21232a)
-  box(3.075, 1.131, 6.071, 0.005, 0.006, 0.012, 0xec5142)
-  rod(3.125, 1.123, 6.467, 0, -0.529, 0.094, 0.006, ink)
-  for (const y of [0.113, 0.717]) {
-    box(2.964, y, 6.51, 0.351, 0.048, 1.088, walnut)
-    oval(2.943, y, 6.511, 0.227, 0.034, 0.542, walnut)
+  // Oil-filled radiator in front of the window.
+  const [l, a, r, b] = furniture.heater
+  const hd = (a + b) / 2
+  for (let i = 0; i < 9; i++) {
+    const x = l + 0.09 + i * ((r - l - 0.13) / 8)
+    box(x, 0.36, hd, 0.026, 0.5, b - a - 0.02, 0xf4f1e8)
+    oval(x, 0.61, hd, 0.013, 0.028, (b - a) / 2 - 0.01, 0xf4f1e8)
   }
-  for (const z of [5.992, 6.251, 6.758, 7.024]) box(2.967, 0.411, z, 0.336, 0.58, 0.032, oak)
-  for (let i = 0; i < 5; i++) {
-    box(2.979, 0.215, 6.021 + 0.039 * i, 0.246, 0.151, 0.034, bindings[i])
-    box(2.956, 0.43 + 0.051 * i, 6.514, 0.329, 0.044, 0.419, i % 2 ? ink : 0x594f46)
+  for (const y of [0.17, 0.55]) cylinder((l + r) / 2, y, hd, 0.026, r - l - 0.06, pearl, 0, half)
+  box(l + 0.03, 0.42, hd, 0.05, 0.38, 0.12, 0xf4f1e8)
+  cylinder(l - 0.002, 0.5, hd, 0.026, 0.022, ink, 0, half)
+  for (const x of [l + 0.09, r - 0.06]) box(x, 0.075, hd, 0.03, 0.03, b - a + 0.02, 0x4d4a48)
+  // Wide television on the wall, above a bow-fronted cabinet.
+  box(3.14, 1.476, 6.572, 0.045, 0.728, 1.284, ink)
+  box(3.114, 1.48, 6.572, 0.012, 0.7, 1.262, 0x17191f)
+  box(3.106, 1.131, 6.071, 0.005, 0.006, 0.012, 0xec5142)
+  rod(3.14, 1.123, 6.467, 0, -0.4, 0.094, 0.006, ink)
+  const cx = 2.965, cd = 6.51
+  for (const [y, k] of [[0.06, 1], [0.7, 1.04]]) {
+    box(3.05, y, cd, 0.18, 0.03, 1.09, walnut)
+    board(cx, y, cd, 0.232 * k, 0.53 * k, 0.03, walnut)
   }
-  plant(kit, 2.969, 0.751, 6.893, 0.325)
-  oval(2.929, 0.837, 6.327, 0.061, 0.096, 0.078, 0x6696b2)
-  for (const s of [-1, 1]) rod(2.974, 0.752, 6.339, 0, 0.165, 0.078 * s, 0.01, bronze)
-  // Ceiling light with three shallow opal shades.
-  cylinder(1.25, 2.571, 4.67, 0.022, 0.215, bronze)
-  cylinder(1.25, 2.61, 4.67, 0.106, 0.064, oak)
+  box(3.128, 0.38, cd, 0.02, 0.62, 1.05, dark)
+  for (const z of [6.02, 6.3, 6.73, 7.0]) box(2.99, 0.38, z, z > 6.1 && z < 6.9 ? 0.34 : 0.27, 0.61, 0.022, walnut)
+  for (const y of [0.3, 0.51]) box(2.97, y, cd, 0.33, 0.016, 0.42, walnut)
+  for (const z of [6.16, 6.865]) box(3, 0.41, z, 0.24, 0.016, 0.25, walnut)
+  books(kit, 2.86, 0.077, 6.335, 0.36, 0.2, -1, 0, 210, 0.13)
+  box(2.96, 0.345, cd, 0.27, 0.06, 0.37, 0x1b1c20)
+  box(2.96, 0.549, cd, 0.27, 0.05, 0.37, 0x35363b)
+  books(kit, 2.92, 0.077, 6.05, 0.22, 0.24, -1, 0, 230, 0.13)
+  for (let i = 0; i < 5; i++) box(2.95, 0.432 + i * 0.024, 6.16, 0.17, 0.022, 0.2, [0xe8e6e0, 0x3d6ea8, 0xb23a35, 0xe8e6e0, 0x4d4a55][i], 0.05 * i)
+  for (let i = 0; i < 3; i++) oval(2.92, 0.12 + 0.1 * i, 6.865, 0.045 - 0.008 * i, 0.06, 0.05 - 0.008 * i, 0xf1eee6)
+  plant(kit, 2.955, 0.715, 6.88, 0.27)
+  lathe(2.94, 0.716, 6.69, [[0.008, 0.13], [0.02, 0.11], [0.012, 0.08], [0.026, 0.03], [0.022, 0]], 0xc9a25a, { segments: 12 })
+  cylinder(2.95, 0.812, 6.45, 0.075, 0.012, 0x4f97b8, 0, half)
+  cylinder(2.943, 0.812, 6.45, 0.052, 0.012, 0xd6e6ea, 0, half)
+  box(2.96, 0.728, 6.45, 0.05, 0.024, 0.09, walnut)
+  oval(2.93, 0.782, 6.27, 0.036, 0.055, 0.032, 0xf0ede4)
+  oval(2.93, 0.85, 6.27, 0.027, 0.028, 0.026, 0x2b2623)
+  oval(2.905, 0.862, 6.262, 0.02, 0.018, 0.018, 0xb9342c)
+  // Three opal bells on a turned stem.
+  const lx = 1.25, ld = 4.67
+  lathe(lx, 2.47, ld, [[0.05, 0.21], [0.055, 0.19], [0.02, 0.16], [0.016, 0.09], [0.035, 0.05], [0.022, 0], [0, -0.03]], 0x5a3a26)
   for (let j = 0; j < 3; j++) {
-    const x = 0.274 * Math.cos(j * 2.094),
-      z = 0.274 * Math.sin(j * 2.094)
-    rod(1.25, 2.483, 4.67, x, 0.049, z, 0.018, bronze)
-    cylinder(1.25 + x, 2.473, 4.67 + z, 0.036, 0.112, bronze)
-    oval(1.25 + x, 2.392, 4.67 + z, 0.142, 0.077, 0.142, milk)
-    oval(1.25 + x, 2.339, 4.67 + z, 0.074, 0.062, 0.074, 0xfff8b7)
+    const c = Math.cos(j * 2.094 + 0.4), s = Math.sin(j * 2.094 + 0.4), x = lx + 0.3 * c, z = ld + 0.3 * s
+    rod(lx, 2.52, ld, 0.17 * c, 0.055, 0.17 * s, 0.013, 0xd9c7a4)
+    rod(lx + 0.17 * c, 2.575, ld + 0.17 * s, 0.13 * c, -0.045, 0.13 * s, 0.013, 0xd9c7a4)
+    lathe(x, 2.4, z, [[0.026, 0.13], [0.032, 0.1], [0.075, 0.088], [0.1, 0.06], [0.098, 0.05], [0.133, 0.034], [0.148, 0.006], [0.146, -0.012], [0.118, -0.012]], 0xfffaf0, { segments: 24 })
+    oval(x, 2.405, z, 0.05, 0.045, 0.05, 0xfff6c4)
   }
 }
 
 export function livingRoom(kit, plant) {
-  const { box, face, top } = kit
-  top('flowers', 1.234, 0.012, 4.818, 3.482, 5.351)
-  glassware(kit)
+  kit.top('flowers', 1.234, 0.012, 4.818, 3.482, 5.351)
+  bookUnit(kit)
   homework(kit)
   sittingArea(kit, plant)
-  box(-0.405, 1.097, 4.28, 0.362, 2.14, 1.671, walnut)
-  for (const y of [0.302, 2.016]) for (const d of [3.854, 4.702]) face('cherry', -0.218, y, d, 0.816, 0.317, 1, 0)
-  for (const y of [0.565, 0.977, 1.389, 1.797]) box(-0.379, y, 4.279, 0.417, 0.039, 1.72, oak)
-  for (let j = 0; j < 3; j++)
-    for (let i = 0; i < 23; i++) {
-      const h = 0.22 + 0.078 * Math.sin(i * 3.73 + j) ** 2
-      box(-0.21, 0.587 + j * 0.412 + h / 2, 3.525 + i * 0.068, 0.053, h, 0.062, bindings[(i + 3 * j) % 7])
-    }
-  box(-0.175, 1.12, 4.298, 0.019, 0.842, 1.017, bronze)
-  face('painting', -0.162, 1.12, 4.298, 0.96, 0.781, 1, 0)
+  wallUnit(kit)
 }
 
 // A fitted blanket with a softly rounded drop, a free hem and a raised
-// pillow end. Use the same UVs around the edge so the design rolls over it.
-function blanket(kit, name, motif, across) {
+// pillow end. The print rolls over the edge with the cloth.
+function blanket({ print, sheet }, name, motif, across) {
   const [l, a, r, b] = furniture[name]
   const width = across ? b - a : r - l,
     length = across ? r - l : b - a
   const at = (u, v, y) => (across ? [l + v, y, a + u] : [l + u, y, b - v])
   const strip = [
-    [-0.017, 0.303, 0],
-    [-0.02, 0.435, 0.072],
-    [0.009, 0.487, 0.114],
-    [0.078, 0.51, 0.155],
-    [width * 0.45, 0.504, 0.45],
-    [width - 0.075, 0.504, 0.815],
-    [width - 0.017, 0.48, 0.874],
-    [width + 0.005, 0.43, 0.917],
-    [width + 0.012, 0.259, 1],
+    [-0.017, 0.24],
+    [-0.024, 0.33],
+    [-0.02, 0.43],
+    [0.009, 0.487],
+    [0.078, 0.513],
+    [width * 0.3, 0.52],
+    [width * 0.6, 0.52],
+    [width - 0.075, 0.513],
+    [width - 0.017, 0.485],
+    [width + 0.005, 0.43],
+    [width + 0.012, 0.259],
   ]
+  const n = 26
   const edge = (i, j) => {
-    const [u, y] = strip[i]
-    const v = (j * length) / 20
-    const wave = Math.sin(j * 1.73 + i) * 0.008 + Math.cos(j * 0.842) * 0.011
-    return at(u + (i === 0 || i === 8 ? wave : 0), v, y + wave + Math.max(0, 0.11 - v * 0.31))
+    const [u, y] = strip[i], v = -0.012 + (j * (length + 0.024)) / n, hem = i < 2 || i === 10
+    const wave = 0.004 * Math.sin(j * 1.73 + i) + 0.005 * Math.cos(j * 0.842)
+    const fold = hem ? 0.011 * Math.sin(j * 1.3) : 0
+    // The cloth also turns down over the open end of the mattress.
+    const drop = j === 0 || j === n ? 0.05 : 0
+    return at(u - (i < 2 ? 1 : -1) * Math.abs(fold), v, y + wave - drop + Math.max(0, 0.085 - v * 0.26))
   }
-  const [x, y, w, h] = prints[motif]
-  for (let j = 0; j < 20; j++)
-    for (let i = 0; i < strip.length - 1; i++) {
-      const u = strip[i][2],
-        v = strip[i + 1][2]
-      kit.panel(
-        kit.fabric,
-        [edge(i, j + 1), edge(i + 1, j + 1), edge(i + 1, j), edge(i, j)],
-        [x + u * w, y + (j * h) / 20, w * (v - u), h / 20],
-      )
-    }
+  const [cloth, [x, y, w, h]] = print(motif), last = strip.length - 1
+  // Columns run to the right of someone standing at the open side.
+  const rows = strip.map((_, k) => Array.from({ length: n + 1 }, (_, j) => edge(last - k, across ? j : n - j)))
+  sheet(cloth, rows, { uv: [x, y, w, h] })
+}
+
+function nyushaRoom(kit) {
+  const { box, top, oval, cylinder, rod, cushion, drape, lathe, block } = kit
+  // Bed opposite the doorway from the lounge. Keep Nyusha's sleeping
+  // place clear and the balcony accessible between chair and bed.
+  top('persian', 4.823, 0.014, 5.405, 2.789, 2.442)
+  box(5.743, 0.22, 5.36, 1.04, 0.36, 1.97, 0x6d3226)
+  box(5.743, 0.42, 5.36, 1.02, 0.09, 1.95, pearl)
+  blanket(kit, 'catBed', 'crochet', false)
+  cushion('crochet', 5.72, 0.61, 6.08, 0.7, 0.46, 0.2, 0, -1, { lean: 1.42, tint: 0xfff6ea, plump: 2 })
+  cushion('crochet', 5.76, 0.79, 6.24, 0.62, 0.4, 0.17, 0, -1, { lean: 0.42, tint: 0xf3dcc0, plump: 2 })
+  cushion('patches', 6.2, 0.72, 4.86, 0.4, 0.36, 0.13, -1, 0, { lean: 0.25 })
+
+  // Small television on a walnut cabinet, with the iron beside it.
+  const [l, a, r, b] = furniture.bedroomTV, x = (l + r) / 2, d = (a + b) / 2
+  block('walnut', x, 0.39, d, r - l, 0.46, b - a, { tint: 0xfff1e6 })
+  for (const u of [l + 0.05, r - 0.05]) for (const z of [a + 0.07, b - 0.07]) rod(u, 0, z, 0, 0.17, 0, 0.017, dark)
+  box(x, 0.632, d, r - l + 0.02, 0.026, b - a + 0.02, 0x5f3b28)
+  for (const s of [-1, 1]) {
+    const z = d + s * 0.175
+    box(r + 0.005, 0.39, z, 0.012, 0.42, 0.335, 0x5a3725)
+    for (const v of [-0.17, 0.17]) box(r + 0.013, 0.39 + v, z, 0.009, 0.014, 0.28, 0x8b5333)
+    for (const v of [-0.13, 0.13]) box(r + 0.013, 0.39, z + v, 0.009, 0.34, 0.014, 0x8b5333)
+    oval(r + 0.019, 0.5, d + s * 0.028, 0.009, 0.011, 0.011, bronze)
+  }
+  box(3.553, 0.656, 6.25, 0.16, 0.018, 0.25, ink)
+  box(3.535, 0.695, 6.25, 0.04, 0.08, 0.06, ink)
+  box(3.523, 0.9, 6.25, 0.034, 0.345, 0.57, ink)
+  box(3.542, 0.906, 6.25, 0.006, 0.312, 0.545, 0x1a2028)
+  oval(3.6, 0.664, 6.6, 0.12, 0.02, 0.05, 0xb6c9cf)
+  oval(3.58, 0.7, 6.6, 0.095, 0.034, 0.044, milk)
+  rod(3.5, 0.72, 6.6, 0.03, 0.05, 0, 0.012, 0x7ea9b2)
+  rod(3.53, 0.77, 6.6, 0.1, 0, 0, 0.014, milk)
+  rod(3.63, 0.77, 6.6, 0.03, -0.05, 0, 0.012, milk)
+  for (let i = 0; i < 22; i++) {
+    const q = i * 0.42
+    rod(3.6 + 0.045 * Math.cos(q), 0.652 + i * 0.0022, 6.5 + 0.035 * Math.sin(q), -0.02 * Math.sin(q), 0.002, 0.015 * Math.cos(q), 0.005, i % 2 ? 0xe7e3da : 0x8d8a86)
+  }
+  chair(kit, 'bagChair', '-d', { seat: 'patches' })
+  // A grey rucksack hangs from the chair back by its loop.
+  const bx = 3.932, bd = 6.72
+  oval(bx, 0.6, bd, 0.135, 0.2, 0.07, 0x7a7c78)
+  box(bx, 0.56, bd, 0.245, 0.27, 0.12, 0x7a7c78)
+  oval(bx, 0.52, bd + 0.05, 0.105, 0.115, 0.045, 0x6c6e6b)
+  box(bx, 0.6, bd + 0.094, 0.17, 0.008, 0.006, 0x3e403f)
+  for (const s of [-1, 1]) {
+    rod(bx + 0.07 * s, 0.77, bd, 0.02 * s, 0.14, -0.05, 0.014, 0x5f6160)
+    rod(bx + 0.09 * s, 0.48, bd - 0.03, 0.03 * s, -0.24, 0.01, 0.006, 0x5f6160)
+  }
+  cylinder(3.63, 2.46, 6.704, 0.013, 0.78, ink, 0, half)
+  drape('tulips', [3.29, 6.69], [3.87, 6.69], 2.44, 0.05, { folds: 5, depth: 0.026 })
+  lathe(3.88, 2.46, 6.704, [[0, 0.03], [0.026, 0.015], [0.026, -0.015], [0, -0.03]], ink, { segments: 10 })
+}
+
+function cactusRoom(kit, plant) {
+  const { box, top, oval, cylinder, rod, cushion, lathe, board, block, ficus } = kit
+  // Rust and cream textile, two small animal cushions and a walnut chest.
+  top('persian', 4.889, 0.013, 2.3, 2.6, 2.1, 0xd9bba8)
+  box(5.227, 0.22, 3.481, 1.96, 0.36, 0.8, 0x5a3524)
+  box(5.227, 0.42, 3.481, 1.93, 0.09, 0.79, pearl)
+  for (const [x, h] of [[4.225, 0.62], [6.25, 0.58]]) block('walnut', x, h / 2 + 0.04, 3.49, 0.028, h, 0.84)
+  blanket(kit, 'cactusBed', 'coverlet', true)
+  cushion('tabby', 4.42, 0.76, 3.66, 0.42, 0.42, 0.13, 0.75, -0.66, { lean: 0.42, roll: 0.08 })
+  cushion('pups', 5.16, 0.73, 3.8, 0.44, 0.42, 0.13, 0, -1, { lean: 0.22, roll: -0.14 })
+
+  const [l, a, r, b] = furniture.chest, x = (l + r) / 2, d = (a + b) / 2 + 0.01
+  block('walnut', x, 0.42, d, r - l - 0.03, 0.82, b - a - 0.05)
+  block('walnut', x, 0.848, d - 0.005, r - l, 0.026, b - a, { tint: 0xffe3cb })
+  for (let j = 0; j < 4; j++) {
+    const y = 0.135 + j * 0.197
+    block('walnut', x, y, a + 0.012, r - l - 0.04, 0.188, 0.02, { shift: j, tint: 0xffeadb })
+    cylinder(x, y + 0.03, a - 0.028, 0.006, 0.55, 0xc6c9cb, 0, half)
+    for (const s of [-1, 1]) oval(x + 0.275 * s, y + 0.03, a - 0.02, 0.018, 0.018, 0.022, 0xd3b27c)
+  }
+  // Ring lamp, and a doll in a gold gown with small golden horns.
+  lathe(3.95, 0.862, 3.69, [[0.012, 0.04], [0.05, 0.036], [0.07, 0.016], [0.07, 0]], milk)
+  for (let i = 0; i < 7; i++) {
+    const p = i / 7, q = (i + 1) / 7, f = t => [0.07 * Math.sin(t * 1.5) * t, 0.03 + 0.24 * Math.sin(t * 1.5)]
+    const [u, v] = f(p), [U, V] = f(q)
+    rod(3.95 + u, 0.862 + v, 3.69, U - u, V - v, 0, 0.008, milk)
+  }
+  lathe(4.05, 1.118, 3.69, [[0.024, 0.012], [0.06, 0.012], [0.068, 0], [0.06, -0.01], [0.024, -0.01]], milk)
+  lathe(3.67, 0.862, 3.7, [[0.008, 0.29], [0.02, 0.282], [0.026, 0.25], [0.016, 0.215], [0.042, 0.17], [0.03, 0.15], [0.024, 0.09], [0.036, 0.04], [0.075, 0]], 0xe2c374, { segments: 16 })
+  oval(3.67, 1.176, 3.7, 0.026, 0.032, 0.026, 0xf3cfae)
+  oval(3.67, 1.18, 3.712, 0.032, 0.04, 0.026, 0x41241a)
+  for (const s of [-1, 1]) {
+    rod(3.67 + 0.022 * s, 1.17, 3.712, 0.012 * s, -0.15, 0.004, 0.012, 0x41241a)
+    rod(3.67 + 0.024 * s, 1.1, 3.695, 0.026 * s, -0.1, -0.01, 0.005, 0xf3cfae)
+    rod(3.67 + 0.012 * s, 1.21, 3.7, 0.024 * s, 0.018, 0, 0.0055, 0xd6a94c)
+    rod(3.67 + 0.036 * s, 1.228, 3.7, 0.006 * s, 0.022, 0, 0.0045, 0xd6a94c)
+    oval(3.67 + 0.009 * s, 1.18, 3.675, 0.003, 0.004, 0.002, ink)
+  }
+  framed(kit, 'cathedral', 4.18, 1.74, 3.934, 0.55, 0, -1, 0x6b472f)
+  for (const [u, y] of [[3.4, 1.47], [3.5, 0.98]]) {
+    box(u, y, 3.94, 0.082, 0.082, 0.02, pearl)
+    box(u, y, 3.928, 0.05, 0.05, 0.012, milk)
+  }
+
+  // Cat tree under the window: a carpeted house, two posts and platforms.
+  const cx = 5.95, cd = 2.56, plush = 0x9c9791
+  box(cx, 0.17, cd, 0.38, 0.33, 0.4, plush)
+  board(cx - 0.192, 0.16, cd, 0.004, 0.1, 0.2, 0x211e1d)
+  box(cx, 0.345, cd, 0.4, 0.03, 0.42, 0xaaa59e)
+  for (const [z, x, y, r, g] of [[cd - 0.05, cx, 0.93, 0.19, 0xc7ccd4], [cd + 0.1, cx - 0.05, 0.64, 0.15, 0xaaa59e]]) {
+    lathe(x, 0.36, z, [[0.042, y - 0.36], [0.042, 0]], 0xb58a5c)
+    for (let i = 0; i < (y - 0.38) / 0.03; i++) lathe(x, 0.37 + i * 0.03, z, [[0.0425, 0.012], [0.046, 0.007], [0.0425, 0]], 0xa37748, { segments: 14 })
+    lathe(x, y, z, [[0, 0.05], [r - 0.03, 0.048], [r, 0.028], [r, 0.008], [r - 0.02, 0]], g, { segments: 26 })
+  }
+  oval(cx - 0.12, 0.7, cd + 0.08, 0.034, 0.015, 0.02, 0x7d7a78)
+  rod(cx - 0.09, 0.698, cd + 0.09, 0.05, 0.002, 0.03, 0.003, 0x7d7a78)
+  box(cx + 0.02, 0.695, cd + 0.14, 0.02, 0.012, 0.11, honey, 0.7)
+  for (const [i, c] of [0xd2352b, 0xe8a03a, 0xd2352b].entries()) rod(cx - 0.12 + i * 0.04, 0.374, cd - 0.14, 0.05, 0.004, 0.04, 0.009, c)
+
+  // Dark table along the wall, with two of the old chairs pulled up.
+  const [tl, ta, tr, tb] = furniture.worktable, tx = (tl + tr) / 2, td = (ta + tb) / 2
+  block('walnut', tx, 0.742, td, tr - tl, 0.034, tb - ta, { tint: 0xb79a8a })
+  for (const u of [tl + 0.02, tr - 0.02]) block('walnut', u, 0.363, td, 0.026, 0.724, tb - ta - 0.05, { tint: 0xb79a8a })
+  block('walnut', tx, 0.6, ta + 0.05, tr - tl - 0.06, 0.24, 0.02, { tint: 0xa58878 })
+  chair(kit, 'deskChair', '-d', { seat: 'patches', loose: 'gingham' })
+  chair(kit, 'spareChair', '-d', { seat: 'patches' })
+  books(kit, 5.42, 0.76, 1.33, 0.3, 0.24, 0, 1, 260)
+  lathe(5.88, 0.76, 1.3, [[0.036, 0.09], [0.033, 0]], 0x4f7f97, { segments: 14 })
+  for (let i = 0; i < 5; i++) rod(5.88 + 0.01 * Math.cos(i * 2), 0.77, 1.3 + 0.01 * Math.sin(i * 2), 0.02 * Math.cos(i * 1.3), 0.13, 0.02 * Math.sin(i * 1.3), 0.004, [0xd2352b, 0x2c5bb0, 0xe2b33c, 0x24835e, ink][i])
+
+  // The ficus by the window stands on a bracket at the foot of the bed.
+  box(6.17, 0.8, 3.76, 0.26, 0.024, 0.26, oak)
+  rod(6.29, 0.6, 3.76, -0.16, 0.18, 0, 0.012, oak)
+  lathe(6.17, 0.812, 3.77, [[0.088, 0.17], [0.098, 0.165], [0.1, 0.14], [0.068, 0]], 0x9d5a36)
+  board(6.17, 0.965, 3.77, 0.084, 0.084, 0.01, 0x35261c)
+  ficus(6.17, 0.97, 3.77, 1.35, 0.42, { count: 84, from: 0.18, lean: [-0.26, -0.06], limits: [[5.35, 6.28], [3.46, 3.9]] })
+  for (const [i, u] of [1.62, 1.8, 2.02, 2.24, 2.5].entries()) plant(kit, 6.262, 0.985, u, [0.3, 0.24, 0.34, 0.27, 0.3][i], true)
 }
 
 export function bedrooms(kit, plant) {
-  const { box, face, top, oval, cylinder, rod } = kit
-  // Bed opposite the doorway from the lounge. Keep Nyusha's sleeping
-  // place clear and the balcony accessible between chair and bed.
-  top('kilim', 4.823, 0.014, 5.405, 2.789, 2.442)
-  box(5.743, 0.239, 5.36, 1.055, 0.401, 1.983, oak)
-  box(5.743, 0.443, 5.36, 1.054, 0.085, 1.978, pearl)
-  blanket(kit, 'catBed', 'crochet', false)
-  for (let i = 0; i < 2; i++) {
-    oval(5.735, 0.593 + 0.112 * i, 6.139, 0.45, 0.087, 0.204, i ? milk : 0xd5b88d)
-    for (let j = 0; j < 4; j++)
-      box(6.207, 0.625 + 0.093 * i, 4.771 + j * 0.113, 0.11, 0.092, 0.107, (i + j) % 2 ? walnut : honey)
-  }
-  box(3.511, 0.384, 6.363, 0.438, 0.49, 0.717, walnut)
-  for (const u of [3.364, 3.657]) for (const z of [6.083, 6.631]) cylinder(u, 0.089, z, 0.024, 0.153, walnut)
-  box(3.52, 0.642, 6.361, 0.46, 0.032, 0.744, oak)
-  face('cherry', 3.735, 0.379, 6.355, 0.651, 0.428, 1, 0)
-  box(3.553, 0.683, 6.273, 0.151, 0.033, 0.235, ink)
-  box(3.545, 0.723, 6.273, 0.058, 0.1, 0.065, ink)
-  box(3.529, 0.899, 6.273, 0.04, 0.325, 0.54, ink)
-  box(3.554, 0.899, 6.273, 0.012, 0.298, 0.508, 0x202730)
-  box(3.558, 0.694, 6.574, 0.179, 0.064, 0.108, pearl)
-  cylinder(3.554, 0.744, 6.574, 0.023, 0.153, milk, half)
-  for (const s of [-1, 1]) oval(3.56, 0.742, 6.574 + s * 0.073, 0.042, 0.039, 0.038, milk)
-  for (let i = 0; i < 12; i++) cylinder(3.64, 0.663, 6.642 - i * 0.008, 0.013, 0.005, pearl, half)
-  chair(kit, 'bagChair', false, 0x8c633a, -1)
-  box(3.932, 0.56, 6.533, 0.238, 0.289, 0.127, 0x625e51)
-  for (const u of [3.856, 4.01]) rod(u, 0.699, 6.535, 0, 0.258, 0.095, 0.013, 0x877664)
-  cylinder(3.566, 2.46, 6.704, 0.016, 0.554, ink, 0, half)
-  for (let i = 0; i < 9; i++) {
-    const u = 3.34 + i * 0.056
-    box(u, 1.227, 6.709, 0.056, 2.367, 0.053, walnut)
-    face('drape', u, 1.227, 6.677, 0.056, 2.367, 0, -1, i % 2 ? 0x927062 : 0x755444)
-  }
-  // Rust and cream textile, two small animal cushions and a walnut chest.
-  top('kilim', 4.889, 0.013, 2.539, 2.393, 2.446, 0xdfbba3)
-  box(5.217, 0.244, 3.481, 1.949, 0.404, 0.814, oak)
-  box(5.217, 0.447, 3.481, 1.952, 0.074, 0.818, pearl)
-  blanket(kit, 'cactusBed', 'cover', true)
-  for (const [key, u, z, w, h] of [
-    ['kitten', 4.51, 3.8, 0.48, 0.341],
-    ['puppy', 5.203, 3.81, 0.398, 0.311],
-  ]) {
-    box(u, 0.663, z, w, 0.318, 0.115, 0x8c503a)
-    face(key, u, 0.669, z - 0.061, w, h, 0, -1)
-  }
-  box(3.742, 0.426, 3.7, 0.765, 0.829, 0.424, walnut)
-  box(3.742, 0.85, 3.681, 0.807, 0.043, 0.476, oak)
-  for (let j = 0; j < 4; j++) {
-    const y = 0.144 + j * 0.195
-    box(3.742, y, 3.479, 0.745, 0.183, 0.03, 0x774431)
-    cylinder(3.742, y + 0.011, 3.434, 0.008, 0.432, nickel, 0, half)
-    for (const s of [-1, 1]) oval(3.742 + 0.219 * s, y + 0.011, 3.447, 0.015, 0.016, 0.037, bronze)
-  }
-  cylinder(3.927, 0.887, 3.681, 0.068, 0.033, milk)
-  rod(3.927, 0.899, 3.681, 0.01, 0.204, 0, 0.01, milk)
-  oval(3.957, 1.107, 3.675, 0.06, 0.018, 0.05, milk, 0, -0.22)
-  oval(3.628, 0.972, 3.668, 0.068, 0.105, 0.052, 0xfbe0ae)
-  oval(3.628, 1.116, 3.668, 0.044, 0.055, 0.041, walnut)
-  oval(3.628, 1.113, 3.644, 0.034, 0.041, 0.031, 0xf1c298)
-  for (const s of [-1, 1]) rod(3.628, 1.156, 3.668, 0.054 * s, 0.049, 0, 0.009, bronze)
-  box(4.197, 1.718, 3.923, 0.402, 0.586, 0.036, walnut)
-  face('spire', 4.197, 1.718, 3.9, 0.367, 0.55, 0, -1)
-  box(3.505, 1.182, 3.917, 0.075, 0.074, 0.032, pearl)
-  box(6.098, 0.691, 2.18, 0.312, 0.045, 1.432, honey)
-  for (const z of [1.559, 2.831]) box(6.103, 0.334, z, 0.26, 0.676, 0.067, oak)
-  for (let i = 0; i < 5; i++) plant(kit, 6.068, 0.716, 1.593 + i * 0.281, 0.394 + 0.061 * (i % 3), true)
+  nyushaRoom(kit)
+  cactusRoom(kit, plant)
 }

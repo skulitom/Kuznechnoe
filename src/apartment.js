@@ -1,16 +1,22 @@
 import * as T from 'three'
 import { batch } from './shopBatch.js'
-import { flatHeight as H, flatEntry, furniture, walls, openings, rooms, yardWindows, cactusWindow } from './flatPlan.js'
+import { flatHeight as H, flatEntry, furniture, walls, openings, rooms, roomAt, yardWindows, cactusWindow } from './flatPlan.js'
+import { fabrics, weaves } from './flatFabrics.js'
+import { kitchen } from './flatKitchen.js'
 import { cloth, flatPaint } from './flatPaint.js'
-import { entrance, livingRoom, bedrooms } from './flatRooms.js'
+import { armchair, bedrooms, books, chair, entrance, livingRoom } from './flatRooms.js'
+import { softShapes } from './flatSoft.js'
+import { study } from './flatStudy.js'
 import { prints, textiles } from './flatTextiles.js'
 import { tvCabinet } from './tvCabinet.js'
 import { flatWindows, pane, rearWindow } from './flatWindows.js'
 
-const enamel = 0xfff7df, brass = 0xd69a45, iron = 0x393334, oak = 0x874528, dark = 0x583126,
+const enamel = 0xfff7df, brass = 0xd69a45, iron = 0x393334, skirting = 0xb27c4c, dark = 0x583126,
   birch = 0xc18851, plaster = 0xefe1bb, steel = 0xa5adae, blue = 0x476b81
 const half = Math.PI / 2
-const palette = [0x813131, 0x52796d, 0xecc281, 0x395272, 0x927464, 0xe6ddc2, 0xac6c39]
+// Wallpaper by room. Both sides of a partition keep their own colour.
+const papers = { hall: 0xe5d8bf, passage: 0xe5d8bf, living: 0xc9d9c7, cactus: 0xf2ddd6, nyusha: 0xcfe0d3,
+  computer: 0xf3e0b0, kitchen: 0xe9e4b6 }
 
 // Keep the warm ceiling lights local to the apartment. Vary skylight at the
 // windows and give the jambs, ceilings and furniture a soft contact shadow.
@@ -25,12 +31,18 @@ function floorShade(surface) {
         g.fillRect(30 + l * 34, 310 - b * 34, (r - l) * 34, (b - a) * 34)
     }
     // Keep a second, tileable field for the mottled wallpaper in the green
-    // channel. Only the red channel is used for the floor contact shadow.
+    // channel, and drifting marble veins for the hall in the blue one. Only
+    // the red channel is used for the floor contact shadow.
     const pixels = g.getImageData(0, 0, 256, 512)
+    const { sin, abs, min, PI } = Math
     let seed = 89
     for (let i = 1; i < pixels.data.length; i += 4) {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       pixels.data[i] = seed >>> 24
+      const u = (((i >> 2) % 256) * PI) / 128, v = ((i >> 10) * PI) / 256
+      const drift = sin(2 * u + 1.7 * sin(3 * v) + 0.9 * sin(5 * u - 2 * v))
+      const vein = 1 - min(1, abs(sin(u + 2.3 * sin(2 * v + u) + 0.8 * sin(7 * v - 3 * u))) / 0.16)
+      pixels.data[i + 1] = 128 + 44 * drift + 34 * sin(4 * v - 3 * u + 2 * drift) - 48 * vein
     }
     g.putImageData(pixels, 0, 0)
   })
@@ -75,6 +87,11 @@ function lighting(material, lights) {
           float grain=texture2D(shadeMap,wallUV*.74).g;
           float fleck=texture2D(shadeMap,wallUV*.117).g;
           shade*=.962+.10*(grain-.35)+.075*(fleck-.35);
+          // Marbled paper in the hall, pressed swirls in the bedrooms.
+          float vein=texture2D(shadeMap,wallUV*vec2(.62,.9)).b-.5;
+          float swirl=texture2D(shadeMap,wallUV*vec2(2.3,3.1)).b-.5;
+          bool hallway=p.z>-.62 && p.z<front;
+          shade*=1.+(hallway ? .34*vein+.1*swirl : !leftSide && p.z>front ? .15*swirl : .06*swirl);
         }
         float reach=leftSide ? max(-p.z-2.9,p.z-4.3) : max(-p.z-1.75,p.z-4.4);
         if(!leftSide && p.z>1. && p.z<4.)
@@ -92,16 +109,18 @@ function lighting(material, lights) {
   }
 }
 
-function fittings(root, map, lights, textileMap) {
+function fittings(root, { map, textile, weave }, lights, detail) {
   // The live scene captures the shader and its cache key on childadded.
   // Finish the room lighting first, so a nearby shop can't share this program.
   const fixtures = new T.Group()
-  const b = batch(fixtures)
-  const { box, cylinder, produce: oval, panel, label } = b
+  const b = batch(fixtures, detail)
+  const { cylinder, produce: oval, panel, sheet, label } = b
   const paint = new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide })
-  const fabric = new T.MeshBasicMaterial({ map: textileMap, vertexColors: true, side: T.DoubleSide })
-  const ink = key => prints[key] ? fabric : paint
+  const fabric = new T.MeshBasicMaterial({ map: textile, vertexColors: true, side: T.DoubleSide })
+  const woven = new T.MeshBasicMaterial({ map: weave, vertexColors: true, side: T.DoubleSide, alphaTest: 0.5 })
+  const ink = key => weaves[key] ? woven : prints[key] ? fabric : paint
   const uv = key => {
+    if (weaves[key]) return weaves[key]
     if (prints[key]) return prints[key]
     const [x, y, w, h] = cloth[key]
     // Leave a gutter for the neighbouring patterns at oblique viewing angles.
@@ -122,7 +141,8 @@ function fittings(root, map, lights, textileMap) {
     for (const mesh of fixtures.children) lighting(mesh.material, lights)
     root.add(fixtures)
   }
-  return { ...b, oval, face, top, rod, finish, fabric }
+  const print = key => [ink(key), uv(key)]
+  return { ...b, ...softShapes({ sheet, print, rod, oval }), oval, face, top, rod, print, finish, fabric }
 }
 
 function bedroomWindow(kit, glass) {
@@ -144,25 +164,27 @@ function bedroomWindow(kit, glass) {
   box(x - 0.069, y, d - mullion, 0.04, 0.045, 0.032, steel)
   box(x - 0.096, y - 0.043, d - mullion, 0.023, 0.126, 0.023, enamel)
   box(x - 0.119, sill, d, 0.341, 0.06, width + 0.133, enamel)
-  plant(kit, x - 0.165, sill + 0.03, l + 0.291, 0.36, true)
-  plant(kit, x - 0.165, sill + 0.03, l + 0.493, 0.258, true)
 
   const rail = rooms.cactus[2] - 0.216
   cylinder(rail, 2.46, d, 0.019, width + 0.67, brass, half)
   for (const sign of [-1, 1]) {
-    const u = d + sign * (width / 2 + 0.064)
-    cylinder(rail + 0.083, 2.46, u + sign * 0.189, 0.013, 0.168, brass, 0, half)
-    kit.oval(rail, 2.46, u + sign * 0.271, 0.036, 0.036, 0.046, brass)
-    const tint = 0x91b1a1
-    box(rail, 1.733, u, 0.046, 1.414, 0.32, tint)
-    for (const side of [-1, 1])
-      face('drape', rail + side * 0.025, 1.733, u, 0.32, 1.414, side, 0, tint)
+    const u = d + sign * (width / 2 + 0.253)
+    cylinder(rail + 0.083, 2.46, u, 0.013, 0.168, brass, 0, half)
+    kit.oval(rail, 2.46, u + sign * 0.082, 0.036, 0.036, 0.046, brass)
   }
+  // Gold floral drapes stand clear of the sash. A short frill hides the
+  // rings, and the net with its woven key pattern is drawn to one side.
+  kit.drape('damask', [rail, r - 0.075], [rail, r + 0.27], 2.44, 1.03, { folds: 4, depth: 0.024 })
+  kit.drape('damask', [rail, l - 0.27], [rail, l + 0.03], 2.44, 0.8, { folds: 4, depth: 0.024 })
+  const net = kit.sheer
+  kit.drape('greek', [rail + 0.05, l - 0.2], [rail + 0.05, l + 0.4], 2.44, 1.02, { folds: 6, depth: 0.018, map: net })
+  kit.drape('greek', [rail - 0.045, l - 0.25], [rail - 0.045, r + 0.25], 2.47, 2.29, { folds: 22, depth: 0.012, map: net, flare: 0 })
 }
 
 function shell(kit) {
   const { box, face, top, cylinder, oval, panel } = kit
   const glass = kit.glass = pane()
+  kit.sheer = new T.MeshBasicMaterial({ map: kit.weave, vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide })
   const head = flatEntry.height
   const [loungeLeft, loungeFront] = rooms.living
   // x = 0 is the painted face on the stairs. Bury the ends of the
@@ -195,12 +217,30 @@ function shell(kit) {
   }
   for (const { vertical, at, a: start, b, hinge } of [...walls, ...openings]) {
     const a = !vertical && start === 0 ? lining : start
-    let color = plaster
-    if (vertical && at === loungeLeft) color = 0xc9d9c7
-    if (vertical && at === rooms.hall[2]) color = 0xf1dfbd
-    if (vertical && at === 3.22) color = 0xc9d9cb
-    if (!vertical && at > 3) color = at === 4 ? 0xf5e4dd : 0xd1e0d4
     const inner = vertical && at === 0
+    // Paper each face of the partition with the colour of its own room.
+    const papered = (low, high, y, h, t) => {
+      const cuts = [...new Set(Object.values(rooms).flatMap(q => (vertical ? [q[1], q[3]] : [q[0], q[2]])))]
+        .filter(v => v > low + 0.03 && v < high - 0.03).sort((u, v) => u - v)
+      for (const side of inner ? [1] : [-1, 1]) {
+        let from = low, last
+        for (const to of [...cuts, high]) {
+          const u = (from + to) / 2, v = at + side * 0.12
+          const color = papers[vertical ? roomAt(v, u) : roomAt(u, v)] ?? plaster
+          const next = cuts.find(q => q > to - 1e-9 && q > to)
+          const beyond = to === high ? undefined : (to + (next ?? high)) / 2
+          const following = beyond === undefined ? undefined : papers[vertical ? roomAt(v, beyond) : roomAt(beyond, v)] ?? plaster
+          if (last === undefined) last = from
+          from = to
+          if (following === color) continue
+          const m = (last + to) / 2, l = to - last
+          last = undefined
+          if (inner) box(lining, y, m, t + 0.023, h, l, color)
+          else if (vertical) box(at + (side * t) / 4, y, m, t / 2, h, l, color)
+          else box(m, y, at + (side * t) / 4, l, h, t / 2, color)
+        }
+      }
+    }
     // Butt the two runs at the projecting foyer corner. Continue the
     // hallway plaster, skirting and cornice around the short return.
     const corner = rooms.foyer[2], turn = rooms.hall[3]
@@ -208,9 +248,10 @@ function shell(kit) {
       if (!vertical && at === turn && a === corner) low = corner - t / 2
       if (vertical && at === corner && a === turn) {
         const end = turn + t / 2
-        box(at, y, (end + loungeFront) / 2, t, h, loungeFront - end, c === color ? plaster : c)
+        box(at, y, (end + loungeFront) / 2, t, h, loungeFront - end, c ?? papers.hall)
         low = loungeFront
       }
+      if (c === undefined) return papered(low, high, y, h, t)
       const m = (low + high) / 2,
         l = high - low
       if (vertical) box(inner ? lining : at, y, m, inner ? t + 0.023 : t, h, l, c)
@@ -219,7 +260,7 @@ function shell(kit) {
     // Fit the lintel flush with the plaster and continue the ceiling trim.
     const inset = 0.004
     if (hinge != null) {
-      wall(a, b, (head + H) / 2, H - head, 0.1, color)
+      wall(a, b, (head + H) / 2, H - head, 0.1)
       wall(a - inset, b + inset, H - 0.032, 0.061, 0.132, enamel)
       continue
     }
@@ -237,15 +278,15 @@ function shell(kit) {
       const y = (sill + head) / 2,
         height = head - sill,
         x = (l + r) / 2
-      wall(a, b, sill / 2, sill, 0.1, color)
-      wall(a, b, (head + H) / 2, H - head, 0.1, color)
+      wall(a, b, sill / 2, sill, 0.1)
+      wall(a, b, (head + H) / 2, H - head, 0.1)
       for (const [u, v] of [
         [a, l],
         [r, b],
       ])
-        wall(u, v, y, height, 0.1, color)
+        wall(u, v, y, height, 0.1)
       if (side) bedroomWindow(kit, glass)
-      else box(x, sill, at + (yard ? 0.052 : -0.055), r - l + 0.16, 0.06, 0.26, enamel)
+      else box(x, sill, at + (yard ? 0.01 : -0.04), r - l + 0.16, 0.06, 0.18, enamel)
       if (rear) rearWindow(kit, glass, a === loungeLeft ? 'living' : 'balcony')
       if (yard) {
         const d = yard.outside + 0.077,
@@ -258,14 +299,16 @@ function shell(kit) {
           [split, head, d],
         ])
         for (const u of [l + 0.056, split, r - 0.056]) box(u, y, d, 0.074, height, 0.092, 0xeeeae0)
-        for (const h of [sill + 0.052, head - 0.052]) box(x, h, d, yard.width - 0.064, 0.064, 0.097, enamel)
+        for (const [h, tall] of [[sill + 0.052, 0.064], [head - 0.042, 0.084]]) box(x, h, d, yard.width - 0.064, tall, 0.097, enamel)
+        // Paint the soffit lighter than its angle would, like the frame below.
+        box(x, head - 0.006, at, r - l, 0.012, 0.112, new T.Color(0xf4efe4).multiplyScalar(1.6))
         // Low cast-iron radiator under the sill.
         for (let i = -6; i <= 6; i++) box(x + i * 0.084, 0.443, at + 0.112, 0.067, 0.549, 0.108, 0xede6d6)
         for (const h of [0.201, 0.671]) cylinder(x, h, at + 0.115, 0.026, 1.24, steel, 0, half)
       }
-    } else wall(a, b, H / 2, H, 0.1, color)
+    } else wall(a, b, H / 2, H, 0.1)
     // Terminate inside the jambs, clear of the plaster end caps.
-    wall(a + 0.008, b - 0.008, 0.052, 0.102, 0.144, oak)
+    wall(a + 0.008, b - 0.008, 0.043, 0.084, 0.144, skirting)
     wall(a + inset, b - inset, H - 0.032, 0.061, 0.132, enamel)
   }
 
@@ -286,14 +329,21 @@ function shell(kit) {
     const v = (leaf.swing * w) / 2
     // Keep the leaf clear of the brass threshold and adjacent rugs.
     piece(0, 1.036, v, 0.045, 2.022, w - 0.024, 0xefece5)
+    const glazed = at === rooms.kitchen[3]
+    for (const s of [-1, 1]) for (const [low, high] of [[0.2, 0.82], [1.02, 1.9]]) {
+      const reach = w - 0.25
+      if (glazed && low > 1) piece(s * 0.0235, 1.46, v, 0.003, high - low, reach, 0x6f8288)
+      for (const y of [low, high]) piece(s * 0.025, y, v, 0.009, 0.022, reach + 0.022, glazed ? 0xfaf8f2 : 0xdad6cb)
+      for (const q of [-1, 1]) piece(s * 0.025, (low + high) / 2, v + (q * reach) / 2, 0.009, high - low, 0.022, glazed ? 0xfaf8f2 : 0xdad6cb)
+    }
+    if (glazed) face('coral', leaf.hinge - 0.027, 1.48, leaf.at + v, w - 0.28, 0.84, -1, 0)
     for (const s of [-1, 1]) {
       piece(s * 0.024, 0.966, 1.76 * v, 0.007, 0.141, 0.044, steel)
       piece(s * 0.047, 0.968, 1.76 * v, 0.078, 0.038, 0.042, iron)
       piece(s * 0.086, 0.968, 1.65 * v, 0.027, 0.03, 0.145, steel)
     }
   }
-  top('rug', 1.49, 0.014, -4.39, 1.37, 1.58)
-  top('mosaicRug', 4.815, 0.012, -2.487, 2.915, 3.49)
+  top('mosaicRug', 4.815, 0.012, -2.487, 2.915, 3.49, 0xa3b3b0)
   kit.veils = []
   const sheer = new T.MeshBasicMaterial({
     map: kit.fabric.map,
@@ -301,219 +351,73 @@ function shell(kit) {
     depthWrite: false,
     side: T.DoubleSide,
   })
-  for (const [x, d, w, c] of [
-    [1.54, 7.94, 2.56, 0xb8946c],
-    [4.98, -4.239, 2.255, 0x965e4d],
-    [1.7, -5.21, 2.06, 0xe2b354],
+  // Tan panels in the lounge, rust velvet in the study and the printed
+  // yellow curtains of the kitchen. Each is [cloth, folds, from, to, hem].
+  for (const [x, d, w, panels] of [
+    [1.54, 7.94, 3, [['drape', 7, 0.02, 0.69, 0.05, 0xd2a669], ['drape', 7, 2.4, 3.08, 0.05, 0xd2a669]]],
+    [4.98, -4.239, 2.5, [['brocade', 6, 3.72, 4.27, 0.045], ['brocade', 6, 5.7, 6.24, 0.045]]],
+    [1.7, -5.175, 2.06, [['suns', 2, 0.76, 0.935, 0.05], ['suns', 6, 2.16, 2.72, 0.05]]],
   ]) {
     const front = d < 0 ? 1 : -1
-    const long = x !== 1.7
-    const h = long ? 2.378 : 1.54,
-      y = 2.422 - h / 2
-    cylinder(x, 2.46, d, 0.018, w + 0.184, iron, 0, half)
-    if (long) {
-      kit.label(sheer, x + w * 0.193, 1.62, d - front * 0.068, w * 0.385, 1.569, 0, front, prints.voile)
-      kit.veils.push({ name: front < 0 ? 'living' : 'computer', map: sheer.map, x: x - w * 0.193, y: 1.62,
-        d: d - front * 0.068, w: w * 0.385, h: 1.569, front, uv: prints.voile })
-      for (let i = 0; i < 22; i++) cylinder(x - w * 0.473 + i * w * 0.045, 2.422, d, 0.009, 0.071, iron)
+    cylinder(x, 2.46, d, 0.018, w + 0.1, iron, 0, half)
+    for (const s of [-1, 1]) oval(x + s * (w / 2 + 0.06), 2.46, d, 0.034, 0.03, 0.03, iron)
+    if (x !== 1.7) {
+      const net = d < 0 ? 2.255 : 2.56
+      kit.label(sheer, x + net * 0.193, 1.62, d - front * 0.068, net * 0.385, 1.569, 0, front, prints.voile)
+      kit.veils.push({ name: front < 0 ? 'living' : 'computer', map: sheer.map, x: x - net * 0.193, y: 1.62,
+        d: d - front * 0.068, w: net * 0.385, h: 1.569, front, uv: prints.voile })
     }
-    for (const sign of [-1, 1]) {
-      const width = long ? 0.431 : 0.283
-      const centre = x + ((w - width) / 2) * sign
-      for (let i = 0; i < 10; i++) {
-        const z = d + 0.027 * Math.sin(i * 2.5)
-        const u = centre + (width * (i - 4.5)) / 10
-        const tint = new T.Color(c).multiplyScalar(0.84 + 0.29 * Math.sin(i * 2.5))
-        box(u, y, z, width * 0.105, h, 0.066, tint)
-        face('drape', u, y, z + front * 0.035, width * 0.102, h, 0, front, tint)
-      }
+    for (const [key, folds, from, to, hem, tint] of panels) {
+      // Run the cloth so that its face looks into the room.
+      const [u, v] = front > 0 ? [to, from] : [from, to]
+      const width = Math.abs(to - from)
+      kit.drape(key, [u, d], [v, d], 2.43, hem, { folds, depth: 0.032, tint, part: key === 'suns' ? [0, Math.min(1, width * 1.7)] : [0, 1] })
+      for (let i = 0; i <= folds; i++) cylinder(from + (width * i) / folds, 2.445, d, 0.024, 0.009, iron, 0, half)
     }
   }
 }
 
-
-// The refrigerator, laundry and washing-up area form one continuous run.
-// Cabinet fronts face across the room, the cooker turns the corner.
-function kitchen({ box, face, cylinder, oval, rod, top }) {
-  box(0.39, 0.934, -4.958, 0.562, 1.85, 0.572, 0xc1bbaa)
-  for (const [y, h] of [[0.303, 0.543], [1.211, 1.235]]) {
-    box(0.686, y, -4.958, 0.05, h, 0.564, enamel)
-    box(0.736, y, -4.73, 0.041, 0.196, 0.028, steel)
-  }
-  for (let i = 0; i < 23; i++) {
-    const y = 1.743 - Math.floor(i / 4) * 0.174 - 0.03 * Math.sin(i)
-    const d = -5.153 + i % 4 * 0.128 + 0.014 * Math.sin(i * 5)
-    if (!(i % 3)) oval(0.724, y, d, 0.016, 0.045, 0.043, palette[i % 7])
-    else {
-      box(0.72, y, d, 0.019, 0.117, 0.096, palette[i % 7], 0, Math.sin(i) / 8)
-      box(0.731, y + 0.009, d, 0.005, 0.064, 0.075, palette[(i + 2) % 7])
-      box(0.731, y - 0.037, d, 0.005, 0.01, 0.071, enamel)
-    }
-  }
-  box(0.38, 0.458, -4.37, 0.57, 0.857, 0.565, enamel)
-  for (const [x, r, c] of [[0.68, 0.217, steel], [0.701, 0.19, 0xe7dfcd], [0.718, 0.157, iron], [0.73, 0.128, 0x516265]])
-    cylinder(x, 0.399, -4.37, r, 0.027, c, 0, half)
-  box(0.673, 0.794, -4.491, 0.03, 0.073, 0.22, 0xadc0ba)
-  for (const d of [-4.283, -4.166]) cylinder(0.691, 0.79, d, 0.046, 0.046, enamel, 0, half)
-  box(0.324, 1.39, -4.37, 0.421, 0.309, 0.548, enamel)
-  box(0.543, 1.387, -4.433, 0.021, 0.243, 0.354, 0x2d2c29)
-  box(0.559, 1.387, -4.433, 0.019, 0.185, 0.286, 0x454545)
-  box(0.546, 1.477, -4.175, 0.023, 0.057, 0.089, 0x505954)
-  for (let i = 0; i < 9; i++)
-    box(0.548, 1.408 - i % 3 * 0.041, -4.204 + Math.floor(i / 3) * 0.033, 0.02, 0.026, 0.023, steel)
-
-  const board = (y, d, h, w, x = 0.653) => {
-    box(x, y, d, 0.04, h, w, 0x713718)
-    face('cherry', x + 0.022, y, d, w - 0.023, h - 0.024, 1, 0)
-    box(x + 0.026, y, d, 0.014, h * 0.78, w * 0.74, 0x783814)
-    face('cherry', x + 0.035, y, d, w * 0.7, h * 0.73, 1, 0)
-    box(x + 0.06, y + 0.32 * h, d, 0.043, 0.022, w * 0.39, brass)
-  }
-  box(0.37, 0.469, -3.655, 0.535, 0.81, 0.85, dark)
-  for (const d of [-3.868, -3.44]) {
-    board(0.375, d, 0.584, 0.418)
-    board(0.77, d, 0.177, 0.418)
-  }
-  box(0.392, 0.892, -3.655, 0.59, 0.056, 0.86, 0xd5b17c)
-  face('tiles', 0.159, 1.251, -3.66, 0.885, 0.7, 1, 0)
-  face('tiles', 0.71, 1.2, -3.229, 1.17, 0.729, 0, -1)
-  box(0.28, 1.95, -3.94, 0.28, 0.742, 1.435, dark)
-  for (const d of [-4.48, -3.4]) board(1.946, d, 0.736, 0.345, 0.428)
-  for (const d of [-4.123, -3.762]) {
-    box(0.432, 1.95, d, 0.019, 0.686, 0.344, 0x3f392e)
-    for (const y of [1.605, 1.91, 2.29])
-      box(0.461, y, d, 0.078, 0.028, 0.345, oak)
-    for (const z of [d - 0.154, d + 0.154]) box(0.475, 1.95, z, 0.034, 0.736, 0.031, oak)
-    box(0.51, 1.706, d + (d < -3.96 ? 0.11 : -0.11), 0.023, 0.122, 0.018, brass)
-    for (let i = 0; i < 6; i++) oval(0.445, 1.634 + 0.026 * i, d, 0.03, 0.016, 0.121, 0xebe1c8)
-    for (const z of [d - 0.063, d + 0.063]) {
-      box(0.455, 2.049, z, 0.049, 0.221, 0.099, 0xae9774)
-      box(0.46, 2.166, z, 0.055, 0.028, 0.1, brass)
-    }
-  }
-  box(0.466, 0.925, -3.565, 0.368, 0.02, 0.398, steel)
-  box(0.47, 0.937, -3.565, 0.319, 0.007, 0.339, 0x66665a)
-  cylinder(0.258, 1.033, -3.56, 0.019, 0.226, steel)
-  rod(0.258, 1.15, -3.56, 0.169, -0.026, 0, 0.018, steel)
-  cylinder(0.428, 1.1, -3.56, 0.019, 0.063, steel)
-  cylinder(0.241, 1.314, -3.867, 0.116, 0.06, steel, 0, half)
-  cylinder(0.276, 1.314, -3.867, 0.093, 0.015, iron, 0, half)
-  box(0.23, 1.477, -3.867, 0.025, 0.128, 0.031, iron)
-  oval(0.461, 1.031, -3.957, 0.107, 0.125, 0.099, enamel)
-  rod(0.46, 1.042, -3.89, 0, 0.064, 0.095, 0.034, enamel)
-  cylinder(0.462, 1.164, -3.96, 0.055, 0.023, dark)
-  oval(0.444, 0.937, -4.374, 0.175, 0.049, 0.16, 0xd59b49)
-  for (let i = 0; i < 6; i++)
-    oval(0.407 + 0.075 * Math.cos(i * 2), 0.984 + i % 2 * 0.061, -4.37 + 0.094 * Math.sin(i * 2), 0.055, 0.053, 0.057, i % 2 ? 0xf98512 : 0xa8b849)
-
-  box(0.962, 0.47, -3.526, 0.539, 0.862, 0.534, enamel)
-  box(0.962, 0.915, -3.529, 0.566, 0.056, 0.567, 0xfffbed)
-  for (const x of [0.842, 1.087])
-    for (const d of [-3.41, -3.65]) cylinder(x, 0.953, d, 0.101, 0.025, iron)
-  for (let j = 0; j < 4; j++) cylinder(0.777 + j * 0.122, 0.801, -3.82, 0.034, 0.057, 0xe0d5bd, half)
-  box(0.962, 0.44, -3.802, 0.444, 0.324, 0.032, iron)
-  box(0.962, 0.44, -3.825, 0.387, 0.276, 0.021, 0x514944)
-  box(0.962, 0.665, -3.851, 0.474, 0.049, 0.084, enamel)
-  cylinder(0.856, 1.026, -3.445, 0.134, 0.134, iron)
-  cylinder(0.856, 1.098, -3.445, 0.141, 0.021, steel)
-  box(1.078, 1.064, -3.445, 0.23, 0.034, 0.042, iron)
-  for (let i = 0; i < 3; i++) {
-    const x = 0.839 + i * 0.142
-    box(x, 1.499, -3.268, 0.128, 0.514, 0.057, [0xad3346, 0xe1ab48, blue][i])
-    box(x, 1.332, -3.299, 0.12, 0.03, 0.009, enamel)
-    oval(x, 1.774, -3.28, 0.022, 0.021, 0.032, brass)
-  }
-
-  // Breakfast table, tea service and a tucked-in spindle chair.
-  const x = 2.68, d = -4.94
-  box(x, 0.747, d, 0.975, 0.055, 0.641, birch)
-  top('lace', x, 0.778, d, 0.973, 0.639, 0xffdfbb)
-  for (const i of [-1, 1])
-    for (const j of [-1, 1]) box(x + i * 0.411, 0.357, d + j * 0.265, 0.054, 0.718, 0.054, oak)
-  for (const u of [2.38, 3]) {
-    cylinder(u, 0.797, d, 0.118, 0.026, enamel)
-    cylinder(u, 0.863, d, 0.055, 0.119, 0x76a2b6)
-    cylinder(u, 0.925, d, 0.045, 0.006, dark)
-  }
-  oval(x, 0.89, d, 0.12, 0.11, 0.12, enamel)
-  cylinder(x, 1.001, d, 0.064, 0.022, blue)
-  rod(x, 0.876, d, 0.17, 0.086, 0, 0.031, enamel)
-  box(2.63, 0.445, -4.572, 0.383, 0.056, 0.384, oak)
-  for (const u of [2.47, 2.79]) {
-    box(u, 0.455, -4.397, 0.036, 0.915, 0.04, oak)
-    box(u, 0.225, -4.733, 0.036, 0.448, 0.04, oak)
-  }
-  for (const y of [0.74, 0.873]) box(2.63, y, -4.397, 0.284, 0.061, 0.032, birch)
-}
-
-function bookcase({ box, face, label, glass }) {
-  const [l, a, r, b] = furniture.shelves
-  const bay = (b - a) / 2
-  const d = (a + b) / 2,
-    w = r - l,
-    x = (l + r) / 2
-  const bindings = [0x815554, 0x536b62, 0xd1b589, 0x524b4c, 0x937055, 0xede2c8, 0xc69c70, 0x36596a]
-  box(r - 0.017, 1.133, d, 0.032, 2.253, b - a - 0.014, 0x42291f)
-  box(x, 0.246, d, w, 0.456, b - a, dark)
-  for (const z of [a, d, b]) box(x + 0.014, 1.36, z, w - 0.04, 1.79, 0.031, oak)
-  for (const j of [0, 1]) {
-    const start = a + (j * (b - a)) / 2,
-      mid = start + (b - a) / 4
-    face('cherry', l - 0.005, 0.25, mid, (b - a) / 2 - 0.021, 0.411, -1, 0, 0xc49980)
-    for (const y of [0.52, 0.81, 1.1, 1.39, 1.68, 1.97, 2.26]) {
-      box(x, y, mid, w - 0.018, 0.031, bay - 0.027, oak)
-      if (y > 2.25) break
-      const row = Math.round((y - 0.52) / 0.29)
-      let u = start + 0.025
-      for (let k = 0; u < start + bay - 0.076; k++) {
-        const i = k + row * 43 + j * 13
-        if (row === 0 && k === 0) {
-          for (let q = 0; q < 4; q++)
-            box(x - 0.026, y + 0.041 + q * 0.046, u + 0.114, 0.183, 0.041, 0.229, bindings[(q + i) % 8], q * 0.045)
-          u += 0.242
-          continue
-        }
-        const h = 0.177 + 0.071 * Math.sin(i * 1.378) ** 2
-        const width = 0.023 + 0.036 * Math.cos(i * 3.72) ** 2
-        const front = l + 0.049 + 0.026 * Math.sin(i * 1.78)
-        const color = bindings[(i * 5 + Math.floor(i / 7)) % 8]
-        box(front + 0.093, y + 0.016 + h / 2, u + width / 2, 0.186, h, width - 0.0015, color)
-        face('volume' + (i % 6), front - 0.002, y + 0.016 + h / 2, u + width / 2, width - 0.0018, h, -1, 0, color)
-        u += width
-      }
-    }
-    // Two overlapping sliding panes with a fine light-catching edge.
-    for (const z of [mid - bay * 0.23, mid + bay * 0.23]) {
-      label(glass, l + 0.006, 1.531, z, bay * 0.48, 1.406, -1, 0)
-      box(l + 0.003, 1.531, z + bay * 0.226, 0.005, 1.398, 0.003, 0x9eaaaa)
-    }
-  }
-  // Portfolio leaning beside the bookcase, and a small dark carrying case.
-  box(6.137, 0.197, -4.035, 0.163, 0.389, 0.423, iron)
-  box(6.138, 0.413, -4.035, 0.035, 0.073, 0.164, dark)
-  box(6.023, 0.239, -4.034, 0.025, 0.481, 0.419, oak)
-  face('painting', 6.005, 0.239, -4.034, 0.393, 0.459, -1, 0)
-}
-
-function plant({ cylinder, oval, rod }, x, y, d, size, cactus = false) {
-  const r = size * (cactus ? 0.19 : 0.124)
-  const soil = y + r * 1.7
-  cylinder(x, y + r * 0.84, d, r, r * 1.67, cactus ? 0xb05d3b : enamel)
-  cylinder(x, soil, d, r * 1.13, r * 0.27, cactus ? 0xe79558 : 0xe2cca6)
-  cylinder(x, soil + r * 0.14, d, r * 0.91, 0.01, dark)
+function plant({ lathe, board, oval, rod }, x, y, d, size, cactus = false) {
+  const r = size * (cactus ? 0.17 : 0.13)
+  const soil = y + r * 1.55
+  const clay = cactus ? 0xb8643e : enamel
+  lathe(x, y, d, [[r * 0.92, r * 1.62], [r * 1.14, r * 1.7], [r * 1.14, r * 1.35], [r, r * 1.33], [r * 0.74, 0]], clay, { segments: 16 })
+  board(x, soil, d, r * 0.95, r * 0.95, 0.006, dark, 14)
   if (cactus) {
-    oval(x, soil + r * 1.25, d, r * 0.67, r * 1.6, r * 0.67, 0x4a8051)
-    for (const side of [-1, 1])
-      oval(x + side * r * 0.79, soil + r, d, r * 0.34, r, r * 0.37, 0x729142, 0, -side * 0.47)
-    oval(x, soil + 2.84 * r, d, 0.031, 0.027, 0.032, 0xdf5283)
+    // Ribbed columns, or a round spiny ball for every other pot.
+    const k = Math.round((x + d) * 50) % 3
+    if (k) {
+      const h = r * (k === 1 ? 3.6 : 2.7)
+      lathe(x, soil, d, [[0, h], [r * 0.36, h * 0.95], [r * 0.56, h * 0.75], [r * 0.6, h * 0.4], [r * 0.48, 0]], 0x4a7d4c, { segments: 14 })
+      for (let i = 0; i < 9; i++) {
+        const a = i * 0.698
+        rod(x + r * 0.58 * Math.cos(a), soil, d + r * 0.58 * Math.sin(a), 0, h * 0.86, 0, r * 0.09, 0x6b9a58)
+      }
+      for (const side of [-1, 1]) oval(x + side * r * 0.78, soil + r * (1.1 + side * 0.3), d, r * 0.3, r * 0.75, r * 0.3, 0x5d8d50, 0, -side * 0.4)
+    } else {
+      oval(x, soil + r * 0.75, d, r * 0.86, r * 0.84, r * 0.86, 0x5d8a55)
+      for (let i = 0; i < 26; i++) {
+        const a = i * 2.4, q = Math.sqrt(i / 26) * 0.94, h = Math.sqrt(1 - q * q)
+        oval(x + r * 0.87 * q * Math.cos(a), soil + r * (0.75 + 0.85 * h), d + r * 0.87 * q * Math.sin(a), r * 0.05, r * 0.05, r * 0.05, 0xf2ecd2)
+      }
+      for (let i = 0; i < 5; i++) oval(x + r * 0.16 * Math.cos(i * 1.26), soil + r * 1.68, d + r * 0.16 * Math.sin(i * 1.26), r * 0.13, r * 0.08, r * 0.13, 0xe0678f)
+    }
     return
   }
-  rod(x, soil, d, 0, size * 0.78, 0, 0.011, 0x4f6732)
-  for (let i = 0; i < 17; i++) {
-    const dx = Math.cos(i * 2.4) * size * 0.157, dd = Math.sin(i * 2.4) * size * 0.157
-    const h = soil + size * (0.18 + i * 0.037)
-    rod(x, h, d, dx, 0.048, dd, 0.004, 0x567a39)
-    oval(x + dx, h + 0.05, d + dd, 0.093 * size, 0.026 * size, 0.072 * size, i % 2 ? 0x497136 : 0x73953e, dd * 3, dx * 3)
+  // Arching stems with pairs of broad leaves.
+  const greens = [0x497136, 0x73953e, 0x3c6430, 0x5d8439]
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.4, lean = size * (0.1 + 0.05 * (i % 3)), h = size * (0.62 + 0.09 * ((i * 5) % 4))
+    let [u, v, w] = [x, soil, d]
+    for (let k = 1; k <= 5; k++) {
+      const t = k / 5, U = x + lean * t * t * Math.cos(a) * 2, V = soil + h * (1.25 * t - 0.25 * t * t), W = d + lean * t * t * Math.sin(a) * 2
+      rod(u, v, w, U - u, V - v, W - w, 0.0045, 0x567a39)
+      if (k > 1) for (const s of [-1, 1]) {
+        const b = a + s * 1.1, q = size * 0.062
+        oval(U + q * Math.cos(b), V + 0.01, W + q * Math.sin(b), size * 0.078, size * 0.014, size * 0.036, greens[(i + k) % 4], -0.35 * Math.sin(b), 0.35 * Math.cos(b))
+      }
+      ;[u, v, w] = [U, V, W]
+    }
   }
 }
 
@@ -522,86 +426,9 @@ function lounge(kit) {
   livingRoom(kit, plant)
   bedrooms(kit, plant)
   plant(kit, 5.75, 0, 7.58, 1.15)
-  plant(kit, 3.574, 0, -3.91, 1.21)
   // Leave the middle of the balcony sill clear for the window that opens.
   for (let i = 0; i < 3; i++) plant(kit, 3.66 + i * 0.22, 0.95, 8.02, 0.43, true)
 }
-
-function study(kit) {
-  const { box, cylinder, rod, oval } = kit
-  bookcase(kit)
-  box(3.729, 0.236, -2.115, 0.695, 0.345, 1.875, dark)
-  box(3.729, 0.422, -2.115, 0.728, 0.172, 1.906, 0xc2a28a)
-  box(3.461, 0.692, -2.115, 0.184, 0.537, 1.905, 0xb99372)
-  cylinder(3.461, 0.958, -2.115, 0.092, 1.905, 0xc3a484, half)
-  for (const z of [-2.984, -1.247]) {
-    box(3.734, 0.528, z, 0.727, 0.427, 0.158, 0xb89983)
-    cylinder(3.734, 0.739, z, 0.079, 0.728, 0xc4a489, 0, half)
-  }
-  for (let i = 0; i < 3; i++) {
-    const c = i % 2 ? enamel : 0x926746
-    box(3.793, 0.547 + i * 0.077, -2.611, 0.485, 0.076, 0.532, c)
-    cylinder(4.034, 0.547 + i * 0.077, -2.611, 0.04, 0.531, c, half)
-  }
-  kit.top('kilim', 3.793, 0.742, -2.611, 0.481, 0.532)
-  box(4.64, 0.758, -3.86, 1.8, 0.067, 0.634, dark)
-  for (const x of [3.861, 5.42]) box(x, 0.367, -3.864, 0.064, 0.735, 0.58, dark)
-  for (let i = 0; i < 3; i++) {
-    const y = 0.178 + i * 0.212
-    box(5.22, y, -3.873, 0.377, 0.195, 0.573, 0x71412d)
-    box(5.22, y, -3.571, 0.142, 0.019, 0.03, brass)
-  }
-  box(4.641, 1.129, -3.987, 0.555, 0.353, 0.05, 0x191b1d)
-  box(4.641, 1.136, -3.955, 0.523, 0.319, 0.018, 0x272932)
-  box(4.641, 1.136, -3.941, 0.486, 0.31, 0.006, 0x1d2429)
-  cylinder(4.641, 0.875, -3.99, 0.04, 0.182, iron)
-  cylinder(4.641, 0.807, -3.99, 0.123, 0.031, iron)
-  box(4.631, 0.817, -3.711, 0.451, 0.041, 0.156, 0xd9d6c9)
-  for (let j = 0; j < 4; j++)
-    for (let i = 0; i < 14; i++) box(4.44 + i * 0.029, 0.843, -3.764 + 0.03 * j, 0.025, 0.01, 0.023, steel)
-  oval(5.006, 0.816, -3.679, 0.043, 0.028, 0.066, iron)
-  for (const u of [4.257, 5.021]) {
-    box(u, 0.954, -3.971, 0.136, 0.321, 0.171, dark)
-    for (const y of [0.892, 1.031]) cylinder(u, y, -3.874, 0.049, 0.026, iron, half)
-  }
-  box(3.977, 0.892, -3.863, 0.33, 0.188, 0.366, 0xd4caba)
-  box(3.977, 0.868, -3.677, 0.294, 0.051, 0.017, iron)
-  box(3.977, 0.855, -3.604, 0.247, 0.009, 0.155, enamel)
-  cylinder(4.037, 1, -3.818, 0.057, 0.023, steel)
-  rod(4.037, 1, -3.818, -0.024, 0.284, -0.097, 0.011, iron)
-  rod(4.013, 1.284, -3.915, 0.149, 0.048, 0.081, 0.012, iron)
-  oval(4.162, 1.289, -3.834, 0.078, 0.081, 0.084, steel, 0, 0.23)
-  cylinder(4.18, 1.237, -3.834, 0.082, 0.019, steel, 0, 0.23)
-  box(4.975, 0.824, -3.882, 0.102, 0.065, 0.097, 0x9e7642)
-  for (let i = 0; i < 3; i++) {
-    const dx = 0.177 * Math.cos(i * 4),
-      dy = 0.787 + 0.218 * i,
-      dz = 0.13 * Math.sin(i)
-    rod(3.574, 0.36, -3.894, dx, dy, dz, 0.007, 0x665c38)
-    for (let k = 0; k < 6; k++) {
-      const t = 0.69 + k * 0.061
-      oval(
-        3.574 + t * dx + (k % 2 ? 0.036 : -0.036),
-        0.36 + t * dy,
-        -3.894 + t * dz,
-        0.052,
-        0.018,
-        0.028,
-        0x5e7337,
-        0,
-        k % 2 ? 0.46 : -0.46,
-      )
-    }
-  }
-  cylinder(3.412, 1.329, -4.161, 0.022, 2.658, enamel)
-  cylinder(4.611, 0.234, -3.451, 0.052, 0.444, iron)
-  for (let i = 0; i < 5; i++)
-    rod(4.611, 0.102, -3.451, 0.303 * Math.cos(i * 1.257), -0.059, 0.303 * Math.sin(i * 1.257), 0.025, iron)
-  oval(4.611, 0.475, -3.439, 0.277, 0.082, 0.263, 0x29272a)
-  box(4.611, 0.738, -3.242, 0.14, 0.523, 0.044, iron)
-  oval(4.611, 0.932, -3.228, 0.258, 0.322, 0.077, 0x272629)
-}
-
 
 function bathroom({ box, cylinder, oval, rod, face, panel }) {
   for (const [l, a, r, b] of [rooms.bath, rooms.toilet]) {
@@ -708,58 +535,112 @@ function bathroom({ box, cylinder, oval, rod, face, panel }) {
   box(0.935, 0.616, -0.814, 0.124, 0.183, 0.005, enamel)
 }
 
-// A little fir with layered branches, coloured lights and a Ded Moroz
-// figurine. All ornaments share the same three draw calls as the tree.
+// A fir with layered branches, clear bulbs on a white cord, glass balls and
+// a tall Ded Moroz. It stands between the desk and the bookcase in winter.
 function winter(kit) {
-  const { box, cylinder, rod, oval } = kit
-  const x = 2.52, d = 7.521
-  cylinder(x, 1.015, d, 0.039, 2.03, dark)
-  const lights = [0xf52838, 0xffbe4f, 0x2bdb90, 0x7196ff, 0xe0a1ff].map(c => new T.Color(c).multiplyScalar(3))
-  for (let i = 0; i < 12; i++) {
-    const y = 0.36 + i * 0.141, size = 0.573 - i * 0.039
-    for (let k = 0; k < 11; k++) {
-      const angle = i * 1.381 + k * 2 * Math.PI / 11
-      const du = Math.sin(angle) * size, dv = Math.cos(angle) * size
-      rod(x, y + 0.135, d, du, -0.161, dv, 0.043 + size * 0.062, k % 2 ? 0x184233 : 0x113328)
-      oval(x + du * 0.56, y + 0.068, d + dv * 0.56, size * 0.43, 0.15, size * 0.43, k % 3 ? 0x103625 : 0x205139)
-      if (k % 3 === 0) {
-        const r = (i + k) % 3 ? 0.028 : 0.058
-        oval(x + du, y - 0.048, d + dv, r, r * 1.12, r, lights[(k * 2 + i) % lights.length])
-      }
+  const { cylinder, rod, oval, lathe, sheet, print, face } = kit
+  const [l, a, r, b] = furniture.corner, x = (l + r) / 2 + 0.05, d = (a + b) / 2 + 0.03
+  const { sin, cos, PI, hypot } = Math
+  const [needles, uv] = print('bough')
+  const glow = c => new T.Color(c).multiplyScalar(2.4)
+  const u = x - 0.37, z = d - 0.37 // Ded Moroz, in front of the lower branches.
+  cylinder(x, 1.0, d, 0.03, 1.98, dark)
+  lathe(x, 0, d, [[0.05, 0.1], [0.2, 0.07], [0.22, 0]], 0x8f2a2a)
+  lathe(x, 0.32, d, [[0.01, 1.62], [0.1, 1.2], [0.24, 0.3], [0.2, 0.02], [0, 0]], 0x0d2618, { segments: 12 })
+  // Tiers of drooping boughs, each folded a little along its twig.
+  const tiers = 15, reach = t => 0.5 - 0.41 * t
+  for (let i = 0; i < tiers; i++) {
+    const t = i / (tiers - 1), y = 0.4 + t * 1.5, size = reach(t), n = Math.round(12 - 6 * t)
+    for (let k = 0; k < n; k++) {
+      const angle = i * 1.1 + (k * 2 * PI) / n + 0.12 * sin(i * 7 + k * 3)
+      const c = cos(angle), s = sin(angle), long = size * (0.92 + 0.13 * sin(k * 5 + i)), wide = 0.13 + size * 0.42
+      const point = (p, q) => [
+        x + c * long * p - s * wide * q * (0.55 + 0.45 * p), y + 0.1 - 0.21 * long * p - 0.12 * p * p - 0.05 * Math.abs(q) * wide * 4 * p,
+        d + s * long * p + c * wide * q * (0.55 + 0.45 * p),
+      ]
+      sheet(needles, [0.5, 0, -0.5].map(q => [0.04, 0.4, 0.75, 1.06].map(p => point(p, q))), {
+        uv, color: [0xffffff, 0xd8e6d4, 0xeef6ea][(i + k) % 3], shade: (_, q) => 0.62 + 0.15 * q,
+      })
     }
   }
-  for (let i = 0; i < 5; i++) {
-    const a = i * 2 * Math.PI / 5
-    box(x + Math.sin(a) * 0.064, 2.108 + Math.cos(a) * 0.064, d, 0.065, 0.179, 0.055, lights[0], 0, 0, -a)
+  const free = (X, Y, D, q) => Y > 0.85 || hypot(X - u, D - z) > 0.17 + q
+  const balls = [0xc62331, 0xd9a13a, 0x2f69b0, 0xc62331, 0xd9dde2, 0x7d3a86]
+  for (let i = 0; i < 46; i++) {
+    const t = (i + 0.5) / 46, angle = i * 2.4, size = reach(t) * 0.98, q = 0.024 + 0.011 * (i % 3)
+    const X = x + size * cos(angle), Y = 0.3 + t * 1.45, D = d + size * sin(angle)
+    if (!free(X, Y, D, q)) continue
+    oval(X, Y, D, q, q, q, balls[i % 6])
+    cylinder(X, Y + q, D, 0.007, 0.014, 0xe3c987)
   }
-  oval(x, 2.108, d - 0.034, 0.065, 0.065, 0.034, lights[1])
-  const u = x - 0.185, z = d - 0.43, red = 0xb6232b
-  cylinder(u, 0.018, z, 0.195, 0.03, enamel)
-  oval(u, 0.278, z, 0.158, 0.292, 0.139, enamel)
-  oval(u, 0.61, z, 0.109, 0.121, 0.104, 0xeab88e)
-  oval(u, 0.521, z - 0.076, 0.1, 0.121, 0.068, enamel)
-  cylinder(u, 0.725, z, 0.098, 0.094, red)
-  cylinder(u, 0.689, z, 0.124, 0.04, enamel)
+  // Clear bulbs in white holders wind down from the star.
+  for (let i = 0; i <= 64; i++) {
+    const t = i / 64, angle = t * 40, size = reach(1 - t) * 1.02, X = x + size * sin(angle), Y = 1.86 - t * 1.5, D = d + size * cos(angle)
+    if (!free(X, Y, D, 0.02)) continue
+    rod(X, Y, D, 0, 0.035, 0, 0.006, 0xf4f1e6)
+    oval(X, Y - 0.008, D, 0.011, 0.018, 0.011, glow([0xfff0c4, 0xfff0c4, 0xffd27a][i % 3]))
+  }
+  // A small clock among the branches. The star faces into the room.
+  const way = [-0.74, -0.67], side = [0.67, -0.74]
+  const at = (f, s) => [x + way[0] * f + side[0] * s, d + way[1] * f + side[1] * s]
+  const [cx, cd] = at(0.37, -0.06)
+  oval(cx, 1.05, cd, 0.03, 0.058, 0.03, 0xc79636)
+  face('dial', cx + way[0] * 0.031, 1.05, cd + way[1] * 0.031, 0.115, 0.115, ...way)
+  const top = 2.09
+  const star = Array.from({ length: 11 }, (_, i) => {
+    const q = i % 2 ? 0.052 : 0.125, p = (i * PI) / 5
+    return [x + side[0] * q * sin(p), top + q * cos(p), d + side[1] * q * sin(p)]
+  })
+  for (const f of [0.03, -0.03]) {
+    const heart = [x + way[0] * f, top, d + way[1] * f]
+    sheet(kit.glaze, [star, star.map(() => heart)], { color: glow(0xc9202c), shade: (_, j) => (j % 2 ? 0.62 : 1) })
+  }
+  oval(x + way[0] * 0.03, top, d + way[1] * 0.03, 0.02, 0.02, 0.02, glow(0xffc968))
+
+  // White coat, long beard and a red hat, with a sack at his side.
+  const red = 0xb3242c, wool = 0xfbf8ef, snow = 0xffffff
+  const by = (f, s) => [u + way[0] * f + side[0] * s, z + way[1] * f + side[1] * s]
+  const dab = (f, s, y, rx, ry, c) => { const [X, D] = by(f, s); oval(X, y, D, rx, ry, rx, c) }
+  lathe(u, 0, z, [[0.075, 0.5], [0.1, 0.44], [0.13, 0.25], [0.155, 0.05], [0.155, 0]], wool)
+  for (let i = 0; i < 14; i++) oval(u + 0.15 * cos(i * 0.449), 0.032, z + 0.15 * sin(i * 0.449), 0.034, 0.032, 0.034, snow)
+  for (let i = 0; i < 6; i++) dab(0.148 - 0.013 * i, 0, 0.09 + i * 0.07, 0.022, 0.036, snow)
+  dab(0, 0, 0.585, 0.08, 0.088, 0xeab88e)
+  for (const [y, f, w, h] of [[0.53, 0.05, 0.062, 0.06], [0.46, 0.07, 0.056, 0.08], [0.39, 0.09, 0.036, 0.065]]) dab(f, 0, y, w, h, snow)
   for (const s of [-1, 1]) {
-    oval(u + s * 0.037, 0.632, z - 0.098, 0.01, 0.01, 0.01, iron)
-    oval(u + s * 0.14, 0.405, z, 0.053, 0.132, 0.065, enamel, 0, s * 0.38)
+    dab(0.072, s * 0.028, 0.548, 0.024, 0.013, snow)
+    dab(0.072, s * 0.03, 0.606, 0.008, 0.009, iron)
+    dab(0.07, s * 0.032, 0.625, 0.014, 0.006, snow)
+    const [X, D] = by(0.01, s * 0.09), [U, V] = by(0.07, s * 0.125)
+    rod(X, 0.44, D, U - X, -0.15, V - D, 0.034, wool)
+    oval(U, 0.275, V, 0.033, 0.033, 0.033, red)
   }
-  oval(u + 0.163, 0.187, z - 0.063, 0.083, 0.13, 0.088, red)
+  dab(0.084, 0, 0.583, 0.014, 0.013, 0xd98c72)
+  lathe(u, 0.61, z, [[0, 0.13], [0.045, 0.12], [0.078, 0.07], [0.086, 0.02]], red)
+  for (let i = 0; i < 12; i++) oval(u + 0.083 * cos(i * 0.524), 0.636, z + 0.083 * sin(i * 0.524), 0.026, 0.024, 0.026, snow)
+  const [sx, sd] = by(-0.02, 0.2)
+  lathe(sx, 0, sd, [[0.012, 0.3], [0.036, 0.27], [0.022, 0.24], [0.08, 0.17], [0.09, 0.08], [0.07, 0]], red)
+}
+
+function cornerFicus(kit) {
+  const [l, a, r, b] = furniture.corner, x = (l + r) / 2, d = (a + b) / 2
+  kit.lathe(x, 0, d, [[0.18, 0.33], [0.195, 0.32], [0.195, 0.28], [0.13, 0]], 0xa4603c)
+  kit.board(x, 0.3, d, 0.176, 0.176, 0.01, dark)
+  kit.ficus(x, 0.3, d, 1.75, 0.48, { count: 170, from: 0.2, limits: [[2.16, 3.12], [2.08, 3.12]] })
 }
 
 export function apartment(root, surface) {
   const lights = { flatDay: { value: 1 }, shadeMap: { value: floorShade(surface) } }
   lights.shadeMap.value.wrapS = lights.shadeMap.value.wrapT = T.RepeatWrapping
-  const map = flatPaint(surface)
-  const kit = fittings(root, map, lights, textiles(surface))
+  const maps = { map: flatPaint(surface), textile: textiles(surface), weave: fabrics(surface) }
+  const kit = fittings(root, maps, lights, { sides: 12, ball: [10, 7] })
+  Object.assign(kit, { weave: maps.weave, chair })
   shell(kit)
   kitchen(kit)
   lounge(kit)
-  study(kit)
+  study(kit, { books, armchair })
   tvCabinet(kit, surface)
   bathroom(kit)
   kit.finish()
-  const showWindows = flatWindows(root, group => fittings(group, map, lights, kit.fabric.map), kit.veils)
+  const showWindows = flatWindows(root, group => fittings(group, maps, lights), kit.veils)
   const tree = new T.Group(), ficus = new T.Group()
   root.add(tree, ficus)
   return state => {
@@ -767,9 +648,9 @@ export function apartment(root, surface) {
     ficus.visible = !tree.visible
     const corner = tree.visible ? tree : ficus
     if (!corner.children.length) {
-      const plants = fittings(corner, map, lights, kit.fabric.map)
+      const plants = fittings(corner, maps, lights)
       if (tree.visible) winter(plants)
-      else plant(plants, 2.52, 0, 7.521, 1.42)
+      else cornerFicus(plants)
       plants.finish()
     }
     showWindows(state)

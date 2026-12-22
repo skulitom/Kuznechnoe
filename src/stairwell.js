@@ -382,26 +382,22 @@ function movingDoor(hall, map) {
     else {
       // The warm timber lining, raised mouldings and locks travel with
       // the steel leaf. The frame and outward sweep stay on the landing.
-      leaf.box(-0.5, 1.05, 0.036, 0.965, 2.055, 0.009, 0x985734)
-      for (const side of [-1, 1]) {
-        for (const [lo, hi] of [
-          [0.143, 0.596],
-          [0.829, 1.722],
-        ])
-          leaf.box(-0.5 + side * 0.312, (lo + hi) / 2, 0.049, 0.027, hi - lo, 0.023, 0x713d26)
-      }
-      leaf.box(-0.5, 0.143, 0.049, 0.646, 0.031, 0.024, 0x864626)
-      for (const [y, rise] of [
-        [1.722, 0.134],
-        [0.829, -0.096],
-        [0.596, 0.073],
-      ]) {
-        const point = (i) => [-0.812 + 0.052 * i, y + rise * Math.sin((i * Math.PI) / 12) ** 2, 0.052]
-        for (let i = 0; i < 12; i++) leaf.rod(point(i), point(i + 1), 0.016, 0xbc7545)
+      leaf.box(-0.5, 1.05, 0.036, 0.965, 2.055, 0.009, 0x7c4527)
+      // A tall panel with an arched head, a bowl at its foot and stepped
+      // corners, above a smaller one with its corners cut off.
+      const l = -0.79, r = -0.21, step = 0.055, curve = (from, to, y, lift) => Array.from({ length: 11 }, (_, i) =>
+        [from + ((to - from) * i) / 10, y + lift * Math.sin((i * Math.PI) / 10)])
+      const tall = [[l, 0.93], [l, 1.68], [l + step, 1.68], ...curve(l + step, r - step, 1.735, 0.13), [r - step, 1.68], [r, 1.68], [r, 0.93],
+        [r - step, 0.93], ...curve(r - step, l + step, 0.875, -0.09), [l + step, 0.93], [l, 0.93]]
+      const short = [[l, 0.22], [l, 0.58], [l + step, 0.64], [r - step, 0.64], [r, 0.58], [r, 0.22], [r - step, 0.16], [l + step, 0.16], [l, 0.22]]
+      for (const outline of [tall, short]) for (const [inset, size, color] of [[0, 0.015, 0x5c2f1a], [0.028, 0.008, 0xb06a3c]]) {
+        const mid = outline === tall ? 1.3 : 0.4
+        const at = ([x, y]) => [x + inset * Math.sign(-0.5 - x), y + inset * Math.sign(mid - y), 0.047]
+        for (let i = 1; i < outline.length; i++) leaf.rod(at(outline[i - 1]), at(outline[i]), size, color)
       }
       leaf.box(-0.875, 1.149, 0.056, 0.051, 0.093, 0.024, iron)
       leaf.cylinder(-0.875, 1.149, 0.072, 0.014, 0.017, 0x958675, Math.PI / 2)
-      leaf.box(-0.5, 1.51, 0.048, 0.046, 0.048, 0.018, iron)
+      leaf.cylinder(-0.5, 1.51, 0.044, 0.024, 0.012, 0x6d5430, Math.PI / 2)
     }
     leaf.box(-0.875, 0.947, 0.045 * s, 0.056, 0.198, 0.02, 0xad8a55)
     leaf.box(-0.875, 0.99, 0.073 * s, 0.027, 0.03, 0.062, iron)

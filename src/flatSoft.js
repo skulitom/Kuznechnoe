@@ -1,0 +1,126 @@
+import * as T from 'three'
+
+const { sin, cos, PI, abs, hypot, min, max } = Math
+
+// Turned, stuffed and hanging shapes shared by the rooms of the flat. Each
+// one is a smooth sheet in the same coordinates as the boxes around it.
+export function softShapes({ sheet, print, rod, oval }) {
+  const glaze = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
+  const clear = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, opacity: 0.32, depthWrite: false })
+
+  // Spin a profile of [radius, height] pairs, listed from the top down.
+  function lathe(x, y, d, profile, color, { glass, stretch = 1, segments = 20 } = {}) {
+    sheet(glass ? clear : glaze, profile.map(([r, h]) => Array.from({ length: segments + 1 }, (_, i) => {
+      const a = (i * 2 * PI) / segments
+      return [x + r * sin(a), y + h, d - r * stretch * cos(a)]
+    })), { color, closed: true })
+  }
+  // An oval board: tops of tables, shelves, stands and stools.
+  const board = (x, y, d, rx, rd, h, color, segments = 28) =>
+    lathe(x, y, d, [[0, h / 2], [rx - 0.004, h / 2], [rx, h / 2 - 0.004], [rx, -h / 2], [0, -h / 2]], color, { stretch: rd / rx, segments })
+
+  // A stuffed cushion facing (nx, nd), leaning back from its lower edge.
+  function cushion(key, x, y, d, w, h, thick, nx, nd, { lean = 0, roll = 0, back, tint = 0xffffff, plump = 4 } = {}) {
+    const n = 10, c = cos(lean), s = sin(lean)
+    const point = (i, j, face) => {
+      const u = (2 * j) / n - 1, v = 1 - (2 * i) / n
+      const bulge = ((1 - abs(u) ** plump) * (1 - abs(v) ** plump)) ** 0.6 * thick / 2
+      // Plump pillows also draw their corners in.
+      const pinch = 1 - 0.05 * (1 - abs(u * v)), round = plump < 4 ? 0.13 : 0.03
+      const a = (u * (1 - round * v ** 4) * pinch * w) / 2, b = (v * (1 - round * u ** 4) * pinch * h) / 2
+      const p = a * cos(roll) - b * sin(roll), q = a * sin(roll) + b * cos(roll)
+      const out = face * bulge * c - q * s
+      return [x - p * nd + out * nx, y + q * c + face * bulge * s, d + p * nx + out * nd]
+    }
+    for (const face of [1, -1]) {
+      const [map, uv] = key ? print(face > 0 || !back ? key : back) : [glaze, [0, 0, 1, 1]]
+      const rows = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => point(i, face > 0 ? j : n - j, face)))
+      const soft = q => 1 - abs((2 * q) / n - 1) ** 3
+      sheet(map, rows, { uv, color: tint, shade: (i, j) => 0.74 + 0.3 * (soft(i) * soft(j)) ** 0.5 })
+    }
+  }
+
+  // A padded top, softly rounded over all four edges. `skirt` hangs below.
+  function pad(key, x, y, d, w, l, rise, { skirt = 0, tint = 0xffffff, turn = false, wrinkle = 0, size } = {}) {
+    const [map, uv] = print(key)
+    const line = (n, size) => {
+      const list = Array.from({ length: n + 1 }, (_, i) => [size * (i / n - 0.5), 0])
+      return skirt ? [[-size / 2 - 0.012, skirt], ...list, [size / 2 + 0.012, skirt]] : list
+    }
+    const us = line(12, turn ? l : w), vs = line(12, turn ? w : l)
+    const swell = (t, size) => (1 - min(1, abs((2 * t) / size)) ** 6) ** 0.5
+    sheet(map, vs.map(([v, q], i) => us.map(([u, r], j) => {
+      const h = y + rise * swell(u, turn ? l : w) * swell(v, turn ? w : l) - max(q, r) + wrinkle * (sin(i * 2.3 + j * 1.1) + cos(j * 1.9 - i))
+      // Row 0 is the far edge for someone looking along +d.
+      return turn ? [x - v, h, d - u] : [x + u, h, d - v]
+    })), { uv, color: tint, size })
+  }
+  // A printed block, keeping the scale of the cloth or grain on every side.
+  // Wood grain always runs along the longer side of each face.
+  function block(key, x, y, d, w, h, l, { size = 0.9, tint = 0xffffff, shift = 0, upright = false } = {}) {
+    const [map, uv] = print(key), start = ((shift * 0.37) % 1 + 1) % 1
+    const side = ([a, b, c], [p, q, s], [u, v, t], wide, tall) => {
+      // Break the face where the pattern turns around.
+      const stops = n => [...Array.from({ length: Math.ceil(n / size - 1e-6) }, (_, i) => i * size), n]
+      const rows = stops(tall).map(g => stops(wide).map(f => [a + p * f + u * g, b + q * f + v * g, c + s * f + t * g]))
+      const swap = key === 'walnut' && wide > tall && !upright
+      const cut = size > 0.6 && max(wide, tall) < size * 0.6 ? start * 0.4 : 0
+      sheet(map, rows, { uv: [uv[0] + uv[2] * cut, uv[1], uv[2] * (1 - cut), uv[3]], color: tint, size, swap })
+    }
+    const [a, b, c, e] = [x - w / 2, x + w / 2, d - l / 2, d + l / 2], t = y + h / 2, down = [0, -1, 0]
+    side([b, t, c], [0, 0, 1], down, l, h)
+    side([a, t, e], [0, 0, -1], down, l, h)
+    side([b, t, e], [-1, 0, 0], down, w, h)
+    side([a, t, c], [1, 0, 0], down, w, h)
+    side([a, t, e], [1, 0, 0], [0, 0, -1], w, l)
+  }
+  // A round bolster between two points, closed at both ends.
+  function bolster(key, [x, d], [X, D], y, r, { tint = 0xffffff, flat = 1, size = 0.9 } = {}) {
+    const [map, uv] = print(key)
+    const length = hypot(X - x, D - d), ax = (X - x) / length, ad = (D - d) / length
+    const ring = (q, k) => Array.from({ length: 17 }, (_, j) => {
+      const a = (j / 16) * 2 * PI
+      return [x + ax * length * q + ad * r * k * sin(a), y + r * k * flat * cos(a), d + ad * length * q - ax * r * k * sin(a)]
+    })
+    const n = Math.ceil((length / size) * 4)
+    const middle = Array.from({ length: n - 1 }, (_, i) => ring((i + 1) / n, 1))
+    sheet(map, [ring(0, 0.02), ring(0, 0.9), ring(0.012, 1), ...middle, ring(0.988, 1), ring(1, 0.9), ring(1, 0.02)], { uv, color: tint, closed: true, size })
+  }
+
+  // Gathered cloth from one end of a rail to the other, seen from the room.
+  function drape(key, [x, d], [X, D], top, bottom, { folds = 6, depth = 0.034, part = [0, 1], tint = 0xffffff, map, flare = 0.04 } = {}) {
+    const [cloth, [u, v, w, h]] = print(key)
+    const length = hypot(X - x, D - d), ax = (X - x) / length, ad = (D - d) / length
+    const n = folds * 8, levels = [0, 0.03, 0.35, 0.7, 1]
+    const wave = (j, t) => sin((j / 8) * 2 * PI + 0.8 * sin(j * 0.21) + t * 0.3)
+    const rows = levels.map(t => Array.from({ length: n + 1 }, (_, j) => {
+      const q = j / n, swing = depth * (0.55 + 0.45 * t) * wave(j, t)
+      const run = length * (q + (q - 0.5) * flare * t)
+      // The front of a rail running along +x faces the smaller depths.
+      return [x + ax * run + ad * swing, top + (bottom - top) * t, d + ad * run - ax * swing]
+    }))
+    sheet(map || cloth, rows, { uv: [u + part[0] * w, v, (part[1] - part[0]) * w, h], color: tint,
+      shade: (i, j) => 0.86 + 0.17 * wave(j, levels[i]) })
+  }
+
+  // A climbing or weeping ficus with small pointed leaves.
+  function ficus(x, y, d, height, spread, { from = 0.25, count = 90, lean = [0, 0], limits } = {}) {
+    let seed = 31
+    const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+    const greens = [0x2f5a26, 0x3f6d2c, 0x4f7f35, 0x27491f]
+    const trunk = 5
+    for (let i = 0; i < trunk; i++)
+      rod(x + (lean[0] * i) / trunk + 0.012 * sin(i * 2), y + (height * i) / trunk, d + (lean[1] * i) / trunk,
+        lean[0] / trunk, height / trunk, lean[1] / trunk, 0.012 - i * 0.0013, 0x7d6142)
+    const clamp = (v, k) => (limits ? min(limits[k][1], max(limits[k][0], v)) : v)
+    for (let i = 0; i < count; i++) {
+      const t = from + (1 - from) * ((i + rand()) / count), a = i * 2.4 + rand(), r = spread * (0.25 + 0.75 * rand()) * (1.15 - 0.45 * t)
+      const bx = x + lean[0] * t, bd = d + lean[1] * t
+      const px = clamp(bx + r * cos(a), 0), pd = clamp(bd + r * sin(a), 1), py = y + height * t - r * 0.3
+      if (i % 4 === 0) rod(bx, py + r * 0.24, bd, px - bx, -r * 0.24, pd - bd, 0.003, 0x6b6a3a)
+      oval(px, py, pd, 0.034, 0.009, 0.017, greens[i % 4], 0.4 * sin(i), 0.7 * cos(i * 1.7))
+      oval(px + 0.03 * sin(a), py - 0.045, pd + 0.03 * cos(a), 0.012, 0.034, 0.018, greens[(i + 1) % 4], 0.4 * cos(i), 0.3)
+    }
+  }
+  return { lathe, board, cushion, pad, block, bolster, drape, ficus, glaze }
+}

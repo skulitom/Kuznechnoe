@@ -280,8 +280,9 @@ export function residences({
             start = right
             if (flatWindow) continue
             const mid = (left + right) / 2, width = right - left
-            for (const end of [left, right]) box(end, 6.21, -0.1, 0.074, 1.44, 0.36, 0xd0cec5)
-            for (const h of [sill, head]) box(mid, h, -0.09, width + 0.12, 0.078, 0.43, 0xe2ded6)
+            // Stop at the plaster. The curtains hang close behind these frames.
+            for (const end of [left, right]) box(end, 6.21, -0.005, 0.074, 1.44, 0.17, 0xd0cec5)
+            for (const h of [sill, head]) box(mid, h, 0.0175, width + 0.12, 0.078, 0.215, 0xe2ded6)
             for (const i of [-1, 1]) box(mid + width * i / 6, 6.21, 0, 0.045, 1.41, 0.061, 0xe2ded6)
           }
           tile(start, r, sill, head)

@@ -3,9 +3,6 @@ export const cloth = {
   oak: [0, 0, 0.5, 0.5],
   cherry: [0.5, 0, 0.25, 0.5],
   drape: [0.75, 0, 0.25, 0.5],
-  rug: [0, 0.5, 0.5, 0.5],
-  tiles: [0.5, 0.5, 0.25, 0.25],
-  quilt: [0.75, 0.5, 0.25, 0.25],
   painting: [0.5, 0.75, 0.25, 0.25],
   lace: [0.75, 0.75, 0.25, 0.125],
   porcelain: [0.75, 0.875, 0.125, 0.125],
@@ -60,40 +57,6 @@ export function flatPaint(surface) {
       for (let j = 0; j < 10; j++)
         bloom(789 + i * 43, 18 + j * 51 + i % 2 * 19, 14, '#ffefce81', 5)
 
-    const edge = (t, c) => fill(t, 512 + t, 512 - 2 * t, 512 - 2 * t, c)
-    for (const [t, c] of [[0, '#572f21'], [5, '#e4bc79'], [9, '#663427'], [33, '#edc379'],
-      [37, '#452a22'], [41, '#aa6539'], [46, '#d0995f']]) edge(t, c)
-    for (let i = 0; i < 24; i++)
-      for (const t of [21, 491]) {
-        bloom(21 + i * 20.4, 512 + t, 10, '#e4b972')
-        bloom(t, 533 + i * 20.4, 10, '#e4b972')
-      }
-    for (let i = 0; i < 5; i++)
-      for (let j = 0; j < 5; j++) {
-        const x = 92 + i * 82, y = 604 + j * 82
-        bloom(x, y, 35, '#7a412a', 6)
-        bloom(x, y, 27, '#ebba74', 6)
-        bloom(x, y, 14, '#622f26', 6)
-      }
-    bloom(256, 768, 124, '#603128', 12)
-    bloom(256, 768, 102, '#b97742', 12)
-    bloom(256, 768, 80, '#ebc488', 12)
-    bloom(256, 768, 48, '#754029')
-    fill(512, 512, 256, 256, '#ede2bc')
-    for (let j = 0; j < 4; j++)
-      for (let i = 0; i < 4; i++) {
-        const x = 513 + i * 64, y = 513 + j * 64
-        fill(x, y, 62, 62, 'hsl(82 37% ' + (23 + rand() * 12) + '%)')
-        fill(x + 1, y + 1, 60, 2, '#c5c79670')
-        fill(x + 2, y + 3, 2, 55, '#c5c79642')
-      }
-    fill(768, 512, 256, 256, '#486e83')
-    for (let i = 0; i < 8; i++)
-      for (let j = 0; j < 8; j++) {
-        const x = 768 + i * 32, y = 512 + j * 32
-        if ((i + j) % 2) fill(x, y, 32, 32, '#294660')
-        bloom(x + 16, y + 16, 14, (i + j) % 2 ? '#f8cc75' : '#e9e1b1', 4)
-      }
     const sky = g.createLinearGradient(0, 768, 0, 1024)
     sky.addColorStop(0, '#60889b')
     sky.addColorStop(0.52, '#ffe1ac')
