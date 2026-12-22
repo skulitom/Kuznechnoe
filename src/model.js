@@ -21,7 +21,7 @@ import { forestShoulders, onNorthRoad } from './northRoad.js'
 import { allotments } from './allotments.js'
 import { isGarage, garageLane } from './garages.js'
 import { yardRoofs } from './yardRoofs.js'
-import { timberHouse, railOffice } from './railPlots.js'
+import { timberHouse, railOffice, formerToiletsId } from './railPlots.js'
 import { transformerHouse, transformerId } from './transformerHouse.js'
 import { courtWinter } from './courtWinter.js'
 import { forestTracks, isSpur } from './forestPlan.js'
@@ -275,7 +275,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       isGarage(id) ||
       id === shopId ||
       id === bathId ||
-      id === timberHouse || id === railOffice ||
+      id === timberHouse || id === railOffice || id === formerToiletsId ||
       id === transformerId ||
       depotBuildings.has(id) ||
       data.architecture[id] ||
@@ -638,6 +638,10 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       continue
     }
     if (replacedLink(line[0])) continue
+    if (stairs && line[0][0] === 873.3 && line[0][1] === 1154.7) {
+      strip(gravel, line.slice(0, 2), w, .041, 0x968371, 2.68, 0, 1.4)
+      continue // the flight after the turn belongs to the station outbuilding
+    }
     if (stairs && line[0][0] === 1284.5 && line[0][1] === -0.8) continue // two flights at No 4
     if (name === 'улица Новостроек' && line[0][0] === 1534.8) {
       // The weathered centre stripe continues through the forecourt bend.

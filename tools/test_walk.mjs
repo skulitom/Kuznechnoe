@@ -2031,8 +2031,23 @@ test('the skew siding beyond the junction also carries the road over the rails',
   assert.equal(crossingFloor(545, 849, 0), 0)
 })
 
-import { newPlots, byTracks, workshops as railWorkshops } from '../src/railPlots.js'
+import { newPlots, byTracks, workshops as railWorkshops, formerToilets, formerToiletsId, stationRails, stationSteps } from '../src/railPlots.js'
 import { gardenDrive, gardenPoint as stationPlot, gardenRoofs, gardenFences as stationFences, playYard, poleBases, tipper } from '../src/stationGardens.js'
+
+test('Privokzalnaya path passes the station steps and turns between both handrails', () => {
+  const footprint = town.buildings.find(([id]) => id === formerToiletsId)[1]
+  for (const [x, z] of footprint)
+    assert.ok(formerToilets.ring.some(([u, v]) => Math.hypot(u - x, v - z) < .09))
+  const floor = (x, z) => stationFloor(x, z, H(x, z))
+  const player = walker(town, {}, true, floor, H)
+  assert.ok(player.start(formerToilets.x, formerToilets.z, 0).error)
+  for (const { x, z } of stationRails) assert.ok(player.start(x, z, 0).error)
+  const [line] = town.roads.find(([line]) => line[0][0] === 873.3 && line[0][1] === 1154.7)
+  checkStationLane([[876.7, 1159.6], line[0], line[1], [854.2, 1120.8]], player, .38)
+  checkStationLane([line[1], formerToilets.point(.5, 3.4)], player, .2)
+  for (const step of stationSteps) assert.equal(floor(step.x, step.z), datum + step.rise)
+  assert.ok(Math.abs(floor(...line[1]) - datum) < .02)
+})
 
 test('walk from the station up the paved garden lane and through to Novostroyek', () => {
   const [drive, width, dirt] = town.roads.find(([line]) => gardenDrive(line))

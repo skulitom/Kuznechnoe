@@ -42,7 +42,7 @@ import {
   express, railPoint, railLocal, bearing,
 } from './stationPlan.js'
 import { cornerId, yardObstacles } from './stationYard.js'
-import { newPlots } from './railPlots.js'
+import { newPlots, formerToiletsId, stationRails } from './railPlots.js'
 import { gardenRoofs, gardenFences as stationFences, playYard, poleBases, tipper } from './stationGardens.js'
 import { shopObstacles, shopId } from './shopPlan.js'
 import { sunBlocked, sunFloor, sunCeiling, sunUpper, inSunShop, sill as sunSill, rise as sunRise } from './sunPlan.js'
@@ -200,6 +200,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     for (const barrier of stadiumObstacles()) index(barrier)
   const seats = addLandings(data, terrain ?? (() => 0), (ring, top, winter) => index({ ring, top, winter }))
   for (const rail of handrails) index(rail)
+  if (data.buildings.some(([id]) => id === formerToiletsId)) {
+    for (const { ring } of stationRails) index({ ring, height: .96 })
+  }
   if (data.buildings.some(([id]) => id === cornerId)) for (const p of yardObstacles()) index(p)
   if (data.buildings.some(([id]) => id === hospitalId)) for (const item of hospitalObstacles()) index(item)
   if (data.buildings.some(([id]) => id === restHouseId)) for (const item of restHouseObstacles()) index(item)
