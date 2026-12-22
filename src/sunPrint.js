@@ -1,4 +1,5 @@
 import { owlFront, petardFront } from './crackerArt.js'
+import { cards } from './classicRange.js'
 
 // Artwork shared by the fascia boards, price cards and product wrappers.
 export function shopPrint(surface) {
@@ -110,8 +111,8 @@ export function shopPrint(surface) {
     print('hatch', '#753830', '#fff3d1', 'ПОДНЯТЬ  ↑')
     print('freezer', '#146294', '#fffefe', 'Пельмени')
     print('ginger', '#d99849', '#6e2d20', 'Пряники', 'ТУЛЬСКИЕ')
-    print('labels', '#fff1cd', '#5f4332', '85 ₽')
-    print('sale', '#ffd64c', '#953223', '59 ₽')
+    print('nareznoy', '#fff1cd', '#5f4332', cards.nareznoy[2] + ' ₽')
+    print('darnitsky', '#ffd64c', '#953223', cards.darnitsky[2] + ' ₽')
     print('toyPrice', '#fff3cd', '#5f4332', '350 ₽')
     print('way', '#287357', '#fffbea', '←   ВЫХОД')
     print('cake', '#fff2da', '#b23527', 'Ватрушка   45 ₽')

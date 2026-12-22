@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { meshGrid } from './marketProducts.js'
+import { putAway } from './putAway.js'
 
 // Package shapes one unit high, wide and deep, standing on y=0 with the front
 // towards +z. The shops scale them to the real sizes.
@@ -104,10 +105,11 @@ function finishMaterial(map, side) {
 // print sheet, gloss and tint, and `span` places a label on its package so the
 // shading runs over the whole height.
 export function packages(parent, name, map, side = new T.Vector4()) {
-  const batches = new Map()
+  const batches = new Map(), meshes = new Map()
+  // Each part answers with its place in the batch, to be found again later.
   function add(shape, item) {
     if (!batches.has(shape)) batches.set(shape, [])
-    batches.get(shape).push(item)
+    return [shape, batches.get(shape).push(item) - 1]
   }
   function finish(shapes, bare) {
     const material = finishMaterial(map, side), unprinted = [0, 0, 0, 0]
@@ -132,7 +134,8 @@ export function packages(parent, name, map, side = new T.Vector4()) {
         mesh.setColorAt(i, tint.set(v.tint ?? 0xffffff).multiplyScalar(v.gain))
       })
       parent.add(mesh)
+      meshes.set(shape, mesh)
     }
   }
-  return { add, finish }
+  return { add, finish, hide: putAway(meshes) }
 }

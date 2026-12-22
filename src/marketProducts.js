@@ -1,14 +1,17 @@
 import * as T from 'three'
+import { putAway } from './putAway.js'
+import { stall } from './wares.js'
 
 // Texture coordinates refer to the two product pictures supplied for the shop.
 // The four flavours share one photograph. Project each onto its own profile,
 // including the red cap, neck, shoulder, waist, label and five moulded feet.
-const bottles = [
+export const bottles = [
   ['Дюшес', 155, 20, 957],
   ['Байкал', 431, 25, 951],
   ['Тархун', 702, 29, 951],
   ['Буратино', 974, 17, 945],
 ]
+export const sodaIds = ['dushes', 'baikal', 'tarhun', 'chernoburatino']
 const profile = [
   [0, 0],
   [0, 0.22],
@@ -61,7 +64,7 @@ export function meshGrid(n, m, point) {
   geo.setAttribute('color', new T.Float32BufferAttribute(lit, 3))
   return geo
 }
-function bottleShape([, cx, top, base], detailed) {
+export function bottleShape([, cx, top, base], detailed) {
   const contour = detailed ? profile : shelfProfile
   return meshGrid(detailed ? 16 : 8, contour.length - 1, (u, v, j) => {
     const [t, r] = contour[j]
@@ -87,7 +90,7 @@ function bottleShape([, cx, top, base], detailed) {
     ]
   })
 }
-function snackShape(art) {
+export function snackShape(art) {
   // A pillow pack tapers at the seals, with a little slack along each fold.
   return meshGrid(art ? 10 : 14, art ? 6 : 10, (u, t) => {
     const a = (u - 0.5) * Math.PI * 2
@@ -119,7 +122,7 @@ export function brandedStock(group, atlas, assets) {
   const soda = material(assets.lemonade),
     snack = material(assets.korochki)
   const printed = new T.MeshBasicMaterial({ map: atlas.print, vertexColors: true, side: T.DoubleSide })
-  const variants = new Map()
+  const variants = new Map(), meshes = new Map(), hide = putAway(meshes), shop = stall(group)
   function place(drink, flavour, detailed, x, y, d, nx, nd, turn, brightness) {
     const key = drink ? bottles[flavour][0] + (detailed ? ' · detail' : '') : 'snack-' + flavour
     if (!variants.has(key)) {
@@ -137,12 +140,14 @@ export function brandedStock(group, atlas, assets) {
         list: [],
       })
     }
-    variants.get(key).list.push([x, y, d, Math.atan2(nx, -nd) + turn, brightness])
+    const part = [key, variants.get(key).list.push([x, y, d, Math.atan2(nx, -nd) + turn, brightness]) - 1]
+    shop.offer(drink ? sodaIds[flavour] : flavour === 1 ? 'korochki' : 'snack-' + flavour, x, y, d, drink ? [0.1, 0.326, 0.1] : [0.17, 0.18, 0.075],
+      { angle: Math.atan2(nx, -nd), take: gone => hide([part], gone) })
   }
   function finish() {
     const m = new T.Object3D(),
       tint = new T.Color()
-    variants.forEach(({ geo, mat, name, list }) => {
+    variants.forEach(({ geo, mat, name, list }, key) => {
       const inst = new T.InstancedMesh(geo, mat, list.length)
       inst.name = name
       list.forEach(([x, y, d, angle, gain], j) => {
@@ -153,6 +158,7 @@ export function brandedStock(group, atlas, assets) {
         inst.setColorAt(j, tint.setScalar(gain))
       })
       group.add(inst)
+      meshes.set(key, inst)
     })
   }
   return { place, finish }

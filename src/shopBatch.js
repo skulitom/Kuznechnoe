@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { putAway } from './putAway.js'
 
 // Local y is measured from the floor and d increases towards the back wall.
 // Batch fixtures, merchandise and printed faces without individual draw calls.
@@ -7,7 +8,12 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
   const cubes = [],
     round = [],
     fruit = [],
-    faces = new Map()
+    faces = new Map(),
+    meshes = new Map()
+  // The pieces laid since a mark belong together, such as one loaf.
+  const mark = () => [cubes.length, round.length, fruit.length]
+  const since = from => [cubes, round, fruit].flatMap((list, k) =>
+    Array.from({ length: list.length - from[k] }, (_, i) => [k, from[k] + i]))
   function box(x, y, d, w, h, l, color, angle = 0, tilt = 0, roll = 0) {
     cubes.push([x, y, -d, w, h, l, color, angle, tilt, roll])
   }
@@ -113,6 +119,7 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
         inst.setColorAt(i, tint.set(color))
       })
       group.add(inst)
+      meshes.set([cubes, round, fruit].indexOf(list), inst)
     }
     for (const [map, f] of faces) {
       const g = new T.BufferGeometry()
@@ -126,5 +133,5 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
       group.add(new T.Mesh(g, mat))
     }
   }
-  return { box, cylinder, produce, panel, sheet, label, finish }
+  return { box, cylinder, produce, panel, sheet, label, finish, mark, since, hide: putAway(meshes) }
 }

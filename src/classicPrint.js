@@ -56,7 +56,7 @@ function ticket(c, [name, second, price], offer) {
   c.fillText('₽', 142, 40)
 }
 
-function face(c, key, family, w, h) {
+export function face(c, key, family, w, h) {
   c.scale(w / 200, w / 200)
   art[family](pen(c, 200 * h / w))[key]()
 }

@@ -8006,7 +8006,7 @@ test('Pyaterochka packages face the aisle, stay inside the rack and share instan
   const group = new THREE.Group()
   const tickets = []
   const parts = {
-    box() {}, cylinder() {}, panel() {},
+    box() {}, cylinder() {}, panel() {}, mark: () => 0, since: () => [], hide() {},
     label(map, x, y, d, w, h, nx, nd, uv) { tickets.push(uv) },
   }
   const shelves = groceryShelves(group, () => new THREE.Texture(), parts)

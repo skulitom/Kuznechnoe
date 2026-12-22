@@ -3,6 +3,7 @@ import { chest, counter, entry, grocerAngle, grocerDoor, shell, sill } from './g
 import { batch } from './shopBatch.js'
 import { prepareClassics } from './classicPrint.js'
 import { classicStock } from './classicShelves.js'
+import { stall } from './wares.js'
 import { grocerFloorPrint, grocerPrint } from './grocerPrint.js'
 import { backShelves, bread, freezer, deli, farEnd, fridges, redChest, room, serving, streetSide, sweets } from './grocerStock.js'
 
@@ -102,14 +103,14 @@ export function grocer({ shop, scene, surface, Batch }) {
 
 function furnish(group, surface) {
   const parts = batch(group, { sides: 16 }), print = grocerPrint(surface, parts)
-  const classics = classicStock(group, surface, parts, 'У станции')
+  const shop = stall(group, 3.6), classics = classicStock(group, surface, parts, 'У станции')
   const glass = new T.MeshBasicMaterial({
     color: 0xc4e2e2, transparent: true, opacity: 0.13, side: T.DoubleSide, depthWrite: false,
   })
   const { wall } = shell
   const floor = grocerFloorPrint(surface, { left: wall, front: wall, width: shell.width - 2 * wall, depth: shell.depth - 2 * wall },
     { door: entry.x, joint: chest.right - 0.04, aisle: counter.front })
-  const kit = { ...parts, print, classics, glass }
+  const kit = { ...parts, print, classics, glass, shop }
   room(kit, floor)
   for (const fit of [backShelves, bread, fridges, deli, redChest, freezer, serving, sweets, streetSide, farEnd]) fit(kit)
   classics.finish()

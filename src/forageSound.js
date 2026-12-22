@@ -38,6 +38,43 @@ const recipes = {
     puff(w, rate, r, { at: 0.002, attack: 0.004, decay: 42, length: 0.12, hertz: 320, q: 0.6, level: 1 })
     grains(w, rate, r, { at: 0.012, length: 0.09, count: 46, low: 1900, high: 6000, level: 0.34, decay: 1000 })
   } },
+  // Two swallows from a bottle.
+  sip: { level: 0.1, reach: 5, seconds: 0.86, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.05, decay: 13, length: 0.24, hertz: 1500, q: 0.8, level: 0.3, rough: 0.5 })
+    for (const [at, level] of [[0.2, 1], [0.56, 0.8]]) {
+      strike(w, rate, r, { at, level: level * 0.7, soft: 0.012, modes: [[205, 1, 30], [312, 0.6, 38], [470, 0.25, 55]] })
+      puff(w, rate, r, { at: at + 0.02, attack: 0.02, decay: 26, length: 0.14, hertz: 520, q: 1.2, level: level * 0.5, rough: 0.4 })
+      strike(w, rate, r, { at: at + 0.085, level: level * 0.35, soft: 0.01, modes: [[290, 1, 44], [430, 0.5, 58]] })
+    }
+  } },
+  // Something dry breaks between the teeth.
+  crunch: { level: 0.1, reach: 7, seconds: 0.66, paint(w, r) {
+    for (const [at, level] of [[0.01, 1], [0.2, 0.6], [0.38, 0.42]]) {
+      grains(w, rate, r, { at, length: 0.085, count: 42, low: 900, high: 4600, level: level * 0.62, decay: 700 })
+      puff(w, rate, r, { at, attack: 0.006, decay: 40, length: 0.11, hertz: 1500, q: 0.6, level: level * 0.5, rough: 0.8 })
+    }
+  } },
+  // Paper and foil, folded back.
+  wrapper: { level: 0.07, reach: 7, seconds: 0.5, paint(w, r) {
+    grains(w, rate, r, { at: 0, length: 0.2, count: 90, low: 1700, high: 7000, level: 0.4, decay: 900 })
+    grains(w, rate, r, { at: 0.2, length: 0.2, count: 70, low: 1500, high: 6200, level: 0.32, decay: 900 })
+    puff(w, rate, r, { at: 0.02, attack: 0.1, decay: 12, length: 0.4, hertz: 3600, q: 0.5, level: 0.3, rough: 0.85 })
+  } },
+  uncap: { level: 0.06, reach: 6, seconds: 0.26, paint(w, r) {
+    strike(w, rate, r, { at: 0.01, level: 0.6, modes: [[780, 1, 90], [1650, 0.5, 140]] })
+    puff(w, rate, r, { at: 0.02, attack: 0.01, decay: 26, length: 0.18, hertz: 1500, q: 0.7, level: 0.5, rough: 0.6 })
+  } },
+  // The cap gives and the bubbles rush up.
+  fizz: { level: 0.08, reach: 7, seconds: 0.95, paint(w, r) {
+    strike(w, rate, r, { at: 0.01, level: 0.5, modes: [[1250, 1, 120], [2700, 0.5, 190]] })
+    puff(w, rate, r, { at: 0.015, attack: 0.02, decay: 7, length: 0.7, hertz: 5200, q: 0.5, level: 0.8, rough: 0.5 })
+    grains(w, rate, r, { at: 0.1, length: 0.7, count: 130, low: 3000, high: 8500, level: 0.16, decay: 1200 })
+  } },
+  // A few coins put down on the counter.
+  coins: { level: 0.06, reach: 7, seconds: 0.55, paint(w, r) {
+    for (const [at, level, pitch] of [[0.01, 1, 1], [0.09, 0.7, 1.13], [0.21, 0.5, 0.94]])
+      strike(w, rate, r, { at, level: level * 0.5, modes: [[3150 * pitch, 1, 34], [5230 * pitch, 0.6, 46], [7400 * pitch, 0.3, 62], [900, 0.3, 160]] })
+  } },
   patter: { level: 0.05, reach: 10, seconds: 0.2, paint(w, r) {
     grains(w, rate, r, { at: 0.002, length: 0.09, count: 13, low: 900, high: 3800, level: 0.8, decay: 620, bias: 1.6 })
     puff(w, rate, r, { at: 0, attack: 0.003, decay: 48, length: 0.1, hertz: 700, q: 0.6, level: 0.4, rough: 0.4 })
