@@ -326,7 +326,7 @@ export async function createWorld(canvas, townData, progress) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, drops, others, crackers, gathered) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, drops, others, crackers, gathered, drifting) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -409,7 +409,7 @@ export async function createWorld(canvas, townData, progress) {
     updatePower?.(state)
     updateStairs(camera.position, state)
     roadside(camera)
-    const changed = wild(camera), stampForage = showForage.draw(gathered)
+    const changed = wild(camera), stampForage = showForage.draw(gathered, drifting)
     stampWild = changed ?? stampWild
     shade.update(camera.position, (changed || stampForage) && (press => {
       stampWild?.(press)

@@ -1,10 +1,12 @@
-// Wild strawberries, burdock, and burs that stick to clothes.
+// Wild strawberries, burdock and dandelions: picking, eating, throwing, blowing.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { EventEmitter } from 'node:events'
 import * as T from 'three'
-import { burdockStands, clearPatches, crops, cropAt, dryBurs, handful, isFind, strawberryPatches, wildSpots } from '../src/foragePlan.js'
+import { burdockStands, clearPatches, crops, cropAt, dandelionPatches, dryBurs, handful, isFind, ripe, strawberryPatches, wildSpots } from '../src/foragePlan.js'
+import { blowTime, breathAt, breathFor, dandelionPlay, fluffLeft, inPuff, maxSeeds, puffs, readBlow } from '../src/dandelion.js'
+import { clockModel } from '../src/forageModel.js'
 import { bodyParts, eatTime, foragePlay, looseLife, maxWorn, readBur, readStick, readWorn, throwTime, wornLife, writeStick, writeWorn } from '../src/forage.js'
 import { forageView } from '../src/forageView.js'
 import { forageLevel, forageSound, forageSounds } from '../src/forageSound.js'
@@ -22,6 +24,7 @@ import { bounds } from '../src/walk.js'
 const none = () => null
 const berry = { kind: 'strawberry', x: 0, z: -1.2, y: 7, size: 1, seed: .4, yaw: 0, crop: 0b111 }
 const bush = { kind: 'burdock', x: 0, z: -1.6, y: 7, size: 1, seed: .4, yaw: 0, crop: (1 << crops.burdock.most) - 1 }
+const clock = { kind: 'dandelion', x: 0, z: -1.2, y: 7, size: 1, seed: .4, yaw: 0, crop: 0b111 }
 function gatherer({ season = 1, plants = [berry, bush], wall = () => false, lake = none, chance = .9, ...more } = {}) {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: .9, crouch: 0, jump: 0, bob: 0, season }
   const player = { surface: () => 7, snowBlocked: wall, waterAt: lake, velocity: () => ({ x: 0, z: 0 }), climbing: false }
@@ -46,7 +49,7 @@ const lookAt = (s, p, y) => {
 test('every patch grows on open ground that can be reached', () => {
   const under = footing(eastMap(JSON.parse(readFileSync('public/geo/town.json'))))
   const plants = wildSpots()
-  assert.ok(strawberryPatches.length > 60 && burdockStands.length > 50)
+  assert.ok(strawberryPatches.length > 60 && burdockStands.length > 50 && dandelionPatches.length > 100)
   assert.deepEqual(plants, wildSpots(), 'the same for everyone')
   const hard = new Map()
   for (const p of plants) {
@@ -56,7 +59,7 @@ test('every patch grows on open ground that can be reached', () => {
     if (!['grass', 'litter', 'earth'].includes(ground)) hard.set(ground, [...hard.get(ground) ?? [], [p.kind, Math.round(p.x), Math.round(p.z)]])
   }
   assert.deepEqual([...hard], [])
-  for (const [list, gap] of [[strawberryPatches, 8], [burdockStands, 8]])
+  for (const [list, gap] of [[strawberryPatches, 8], [burdockStands, 8], [dandelionPatches, 30]])
     list.forEach(([x, z], i) => list.slice(i + 1).forEach(([a, b]) => assert.ok(Math.hypot(x - a, z - b) > gap, `${x} ${z}`)))
   assert.ok(wildSpots((x, z, kind) => kind === 'burdock').every(p => p.kind === 'burdock'))
 })
@@ -70,6 +73,9 @@ test('tall grass makes way for a patch and the rest stays', () => {
 test('each plant has its season', () => {
   assert.deepEqual([0, 1, 2, 3].map(n => cropAt('strawberry', n)), [false, true, false, false])
   assert.deepEqual([0, 1, 2, 3].map(n => cropAt('burdock', n)), [false, true, true, true])
+  assert.deepEqual([0, 1, 2, 3].map(n => cropAt('dandelion', n)), [true, true, false, false])
+  // Only the first head of a plant has gone to seed in spring.
+  assert.deepEqual([0, 1, 2, 3].map(n => ripe(clock, n)), [1, 0b111, 0, 0])
   assert.deepEqual([1, 2, 3].map(dryBurs), [false, true, true])
   for (const season of [0, 1, 2, 3]) {
     const { s, play } = gatherer({ season })
@@ -109,12 +115,12 @@ test('a handful is the most you carry, and it stays in the season it came from',
   const { s, play } = gatherer()
   lookAt(s, bush, 8)
   for (let i = 0; i < 4; i++) assert.equal(play.pick(), 'burs')
-  assert.equal(s.burs, handful)
+  assert.equal(s.burs, handful.burs)
   assert.equal(play.target(), undefined)
   lookAt(s, berry, 7.1)
-  s.berries = handful
+  s.berries = handful.berries
   assert.equal(play.pick(), 'full')
-  assert.equal(s.berries, handful)
+  assert.equal(s.berries, handful.berries)
   assert.equal(s.burDry, false)
   s.season = 2
   s.burs = 0
@@ -269,6 +275,150 @@ test('a handful goes in the hand like any other item', () => {
   assert.ok(!heldItem(s))
 })
 
+function blower({ lake = none, wall = () => false, ...more } = {}) {
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, bob: 0, season: 1, finds: 'clocks', clocks: 2, weather: 'clear' }
+  const player = { surface: () => 7, snowBlocked: wall, waterAt: lake, climbing: false }
+  const heard = [], sent = [], clung = [], dusted = []
+  const play = dandelionPlay({ s, player, random: () => .37, sound: kind => heard.push(kind), send: shot => sent.push(shot),
+    cling: (slot, hit) => clung.push([slot, hit]), onDusted: slot => dusted.push(slot), ...more })
+  const run = seconds => { for (let t = 0; t < seconds - 1e-9; t += 1 / 60) play.step(1 / 60) }
+  return { s, player, play, heard, sent, clung, dusted, run }
+}
+const middle = seeds => ['x', 'y', 'z'].map(k => seeds.reduce((a, b) => a + b[k], 0) / seeds.length)
+
+test('dandelions are picked, and two puffs strip one clock', () => {
+  const picker = gatherer({ plants: [clock], blow: () => 'puff' })
+  lookAt(picker.s, clock, 7.25)
+  for (let i = 0; i < 3; i++) assert.equal(picker.play.pick(), 'clocks')
+  assert.equal(picker.play.pick(), undefined)
+  assert.equal(picker.s.clocks, 3)
+  picker.s.finds = 'clocks'
+  assert.equal(picker.play.use(), 'puff')
+  const spring = gatherer({ season: 0, plants: [clock] })
+  lookAt(spring.s, clock, 7.25)
+  assert.equal(spring.play.pick(), 'clocks')
+  assert.equal(spring.play.pick(), undefined, 'the others are still yellow')
+
+  const { s, play, sent, heard, run } = blower()
+  assert.ok(play.blow())
+  assert.equal(play.blow(), undefined, 'one breath at a time')
+  assert.equal(play.seeds.length, 0)
+  run(breathAt + .02)
+  assert.equal(play.seeds.length, inPuff[puffs])
+  assert.ok(readBlow(JSON.stringify(sent[0])))
+  run(blowTime)
+  assert.equal(s.clocks, 2)
+  assert.equal(s.fluff, 1)
+  assert.ok(play.blow())
+  run(blowTime + .1)
+  assert.equal(s.clocks, 1)
+  assert.equal(s.fluff, puffs, 'the next one is whole')
+  assert.deepEqual(heard, ['breath', 'breath'])
+  assert.equal(sent.length, 2)
+  s.finds = null
+  assert.equal(play.blow(), undefined)
+  // Put away before the breath: nothing leaves.
+  s.finds = 'clocks'
+  play.blow()
+  s.finds = null
+  run(1)
+  assert.equal(sent.length, 2)
+})
+
+test('the head empties while the breath lasts', () => {
+  const clock = clockModel()
+  let last = 2
+  for (const [left, age] of [[2, undefined], [1, 0], [1, breathAt], [1, breathAt + breathFor / 2], [1, blowTime], [0, breathAt + breathFor / 2], [0, blowTime - .01]]) {
+    const f = fluffLeft(left, age)
+    assert.ok(f >= 0 && f <= 1 && f <= last, `${left} ${age} ${f}`)
+    last = f
+    clock.userData.show(f, 3)
+  }
+  assert.equal(last, 0)
+})
+
+test('seeds go where the player looks, then ride the wind and come down', () => {
+  for (const [yaw, pitch] of [[0, 0], [1.2, -.4], [-2.5, .3]]) {
+    const { s, play, run } = blower()
+    Object.assign(s, { yaw, pitch })
+    play.blow()
+    run(breathAt + 1)
+    const [x, y, z] = middle(play.seeds), far = Math.hypot(x, y - 8.7, z)
+    assert.ok(far > 1 && far < 5, `${far}`)
+    const c = Math.cos(pitch), along = (-Math.sin(yaw) * c * x - Math.sin(pitch) * (y - 8.7) - Math.cos(yaw) * c * z) / far
+    assert.ok(along > .85, `${yaw} ${pitch}: ${along}`)
+    run(12)
+    assert.ok(middle(play.seeds)[0] > x + 2, 'carried off by the wind')
+    run(20)
+    assert.equal(play.seeds.length, 0)
+  }
+  // No wind in a room, and walls keep them in.
+  const room = blower({ inside: () => true, wall: (x, y, z) => z < -2 })
+  room.play.blow()
+  room.run(8)
+  assert.ok(room.play.seeds.length)
+  assert.ok(room.play.seeds.every(b => b.z >= -2.05 && Math.abs(b.x) < 2.5 && b.y >= 7), JSON.stringify(middle(room.play.seeds)))
+  const rain = blower(), dry = blower()
+  rain.s.weather = 'rain'
+  for (const b of [rain, dry]) { b.play.blow(); b.run(5) }
+  assert.ok(middle(rain.play.seeds)[1] < middle(dry.play.seeds)[1] - .4, 'rain knocks them down')
+  const lake = blower({ lake: () => ({ level: 7.5 }) })
+  lake.s.weather = 'rain'
+  lake.play.blow()
+  lake.run(9)
+  assert.ok(lake.play.seeds.every(b => b.y >= 7.5))
+  // Many players blowing at once stay within the drawn number.
+  for (let i = 0; i < 12; i++) lake.play.receive({ x: 0, y: 9, z: 0, yaw: i, pitch: 0, n: 2, seed: i, at: 0 }, 1)
+  assert.ok(lake.play.seeds.length <= maxSeeds)
+})
+
+test('fluff catches on a friend, and the friend is told once', t => {
+  canvas(t)
+  const avatar = trailWalker(true), scene = new T.Scene()
+  scene.add(avatar.root)
+  const friend = { slot: 1, x: 0, z: -1.9, y: 7, yaw: Math.PI, pitch: 0, crouch: 0, depth: 0 }
+  avatar.update(friend, 1 / 60, 1, { x: 0, z: 0, y: 7 }, true)
+  const giver = blower({ friends: () => [friend], touch: (_, p) => avatar.touch(p) })
+  giver.s.pitch = .12
+  giver.play.blow()
+  giver.run(4)
+  assert.ok(giver.clung.length > 3, `${giver.clung.length}`)
+  assert.ok(giver.clung.every(([slot, hit]) => slot === 1 && hit.part >= 0 && hit.part < bodyParts))
+  assert.deepEqual(giver.dusted, [])
+  const count = () => { let n = 0; avatar.root.traverse(o => { n += o.isMesh ? 1 : 0 }); return n }
+  const bare = count()
+  for (let i = 0; i < 30; i++) avatar.fluff(giver.clung[i % giver.clung.length][1])
+  assert.ok(count() > bare && count() <= bare + 18)
+  for (let i = 0; i < 20; i++) avatar.update(friend, 1, 1, { x: 0, z: 0, y: 7 }, true)
+  assert.equal(count(), bare, 'it blows away again')
+  // The same puff from the other side.
+  const taker = blower()
+  Object.assign(taker.s, { x: friend.x, z: friend.z, yaw: Math.PI, finds: null })
+  taker.play.receive(giver.sent[0], 0)
+  taker.run(4)
+  assert.deepEqual(taker.dusted, [0])
+  taker.run(5)
+  const aside = blower()
+  Object.assign(aside.s, { x: 1.4, z: -1.2, finds: null })
+  aside.play.receive(giver.sent[0], 0)
+  aside.run(9)
+  assert.deepEqual(aside.dusted, [], 'it was not meant for someone at the side')
+  const eye = [taker.s.x, 8.7, taker.s.z]
+  assert.ok(taker.play.seeds.every(b => Math.hypot(b.x - eye[0], b.y - eye[1], b.z - eye[2]) > .08), 'none in the eye')
+})
+
+test('messages about dandelions are checked', () => {
+  const shot = { x: 100, y: 8, z: 0, yaw: 1, pitch: .2, n: 2, seed: 9, at: 1000 }
+  assert.deepEqual(readBlow(JSON.stringify(shot)), shot)
+  for (const bad of [{ x: 1e9 }, { y: null }, { pitch: 9 }, { n: 0 }, { n: 3 }, { n: 1.5 }, { seed: -1 }, { at: 'now' }]) assert.equal(readBlow(JSON.stringify({ ...shot, ...bad })), undefined, JSON.stringify(bad))
+  for (const bad of ['', 'null', '[]', 'nonsense']) assert.equal(readBlow(bad), undefined)
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, immersion: 0, season: 1, finds: 'clocks', clocks: 1, fluff: 1, blowing: .3 }
+  const player = { surface: () => 7, climbing: false, onRoof: false }
+  const seen = readPosition(JSON.stringify(position(s, player)))
+  assert.deepEqual([seen.finds, seen.fluff, seen.blowing], ['clocks', 1, true])
+  assert.equal(readPosition(JSON.stringify({ ...position(s, player), fluff: 9 })).fluff, undefined)
+})
+
 test('messages about burs are checked', () => {
   const shot = { x: 100, y: 8, z: 0, vx: 0, vy: 3, vz: -9, dry: 1, seed: 9, at: 1000 }
   assert.deepEqual(readBur(JSON.stringify(shot)), shot)
@@ -294,10 +444,10 @@ test('the host passes burs on, and late joiners see who is wearing them', async 
   t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: 1000 })
   const peer = Object.assign(new EventEmitter(), { open: true, destroyed: false, destroy() {} })
   let token
-  const own = [], throws = [], hits = [], dressed = []
+  const own = [], throws = [], hits = [], dressed = [], blows = []
   const base = { x: 100, y: 7, z: 0, yaw: 0, pitch: 0, crouch: 0, depth: 0, upper: false, roof: false, jumping: false, swimming: false, climbing: false }
   const party = walkParty({ makePeer: () => peer, sample: () => base, receive() {}, worn: () => own,
-    changed: (_, code) => { token = code ?? token }, onBur: (shot, slot) => throws.push([shot, slot]),
+    changed: (_, code) => { token = code ?? token }, onBur: (shot, slot) => throws.push([shot, slot]), onBlow: (shot, slot) => blows.push([shot, slot]),
     onStick: (hit, slot) => hits.push([hit.bur.part, slot]), onWorn: (burs, slot) => dressed.push([slot, burs.length]) })
   await party.start()
   peer.emit('open')
@@ -319,6 +469,11 @@ test('the host passes burs on, and late joiners see who is wearing them', async 
   assert.deepEqual(throws, [[shot, 1]])
   assert.ok(b.out.includes('from 1 bur ' + JSON.stringify(shot)))
   assert.ok(!a.out.some(m => m.includes('bur ')))
+  const blow = { x: 100, y: 8, z: 0, yaw: 1, pitch: .2, n: 2, seed: 9, at: 1000 }
+  a.emit('data', 'blow ' + JSON.stringify(blow))
+  a.emit('data', 'blow ' + JSON.stringify(blow))
+  assert.deepEqual(blows, [[blow, 1]])
+  assert.equal(b.out.filter(m => m === 'from 1 blow ' + JSON.stringify(blow)).length, 1)
   // Only the player who was hit is told that it stuck to them.
   a.emit('data', 'stick 0 9 [3,1,1,1,0]')
   assert.deepEqual(hits, [[3, 1]])
@@ -360,7 +515,7 @@ test('the drawn plants stay within their buffers in every season', t => {
     camera.updateMatrixWorld()
     play.receive({ x: p.x, y: 8, z: p.z, vx: 0, vy: 0, vz: 0, dry: season % 2, seed: most, at: 0 })
     run(.1)
-    view.draw(play)
+    view.draw(play, [{ x: p.x, y: 8, z: p.z, lean: { x: 0, y: 1, z: 0 }, yaw: 1, left: 1, wait: 0 }])
     scene.traverse(o => {
       if (!o.isInstancedMesh) return
       assert.ok(o.count <= o.instanceMatrix.count, 'within its buffer')

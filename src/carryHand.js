@@ -7,8 +7,9 @@ import { jacketColor } from './partyPlayers.js'
 import { rattleBeat } from './sprayPlan.js'
 import { crackerKinds, strikeTime, throwTime } from './crackerPlan.js'
 import { crackerModel, prop } from './crackerModel.js'
-import { berryGeometry, berrySize, burModel, looseMaterial } from './forageModel.js'
+import { berryGeometry, berrySize, burModel, clockModel, looseMaterial } from './forageModel.js'
 import { eatTime, throwTime as tossTime } from './forage.js'
+import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
 
 const wool = new T.MeshLambertMaterial({ color: 0x334b64 })
 const trim = new T.MeshLambertMaterial({ color: 0xffbf54 })
@@ -196,6 +197,11 @@ const heap = {
   burs: [[.018, -.026, .016], [-.026, -.026, .012], [.002, -.026, -.03], [-.002, .012, .002], [.042, -.012, -.022]],
 }
 export function findsHand(kind) {
+  if (kind === 'clocks') {
+    const clock = clockModel(), hand = carryHand('pinch', clock)
+    hand.userData.show = clock.userData.show
+    return hand
+  }
   const pile = new T.Group()
   const models = heap[kind].map(([x, y, z], i) => {
     const model = kind === 'burs' ? burModel(false) : new T.Mesh(berryGeometry(), looseMaterial())
@@ -320,7 +326,7 @@ export function carryView(camera, ball) {
     sleeve.color.setHex(jacketColor(slot))
     if (rocket || sparkler) arm.position.set(.039, -.023, .05)
     else if (can) arm.position.set(.068, -.052, .058)
-    else if (cracker) arm.position.set(...(cracker === 'owls' ? [.039, -.023, .05] : [.072, -.088, .026]))
+    else if (cracker || finds === 'clocks') arm.position.set(...(cracker === 'owls' ? [.039, -.023, .05] : [.072, -.088, .026]))
     else arm.position.set(.033, -.081, .052)
 
     // Bring the new item up from below the frame, briefly towards the
@@ -390,6 +396,19 @@ export function carryView(camera, ball) {
         whole.userData.flame.visible = since > .07 && since < .42
         whole.userData.flame.scale.y = .044 + .006 * Math.sin(since * 70)
       }
+    } else if (finds === 'clocks') {
+      const ease = T.MathUtils.smoothstep, age = s.blowing ?? blowTime, blowing = reduced ? blowTime : age
+      // Up to the lips, a long breath that shakes it, and down again.
+      const raise = ease(blowing, 0, breathAt) * (1 - ease(blowing, breathAt + breathFor + .1, blowTime - .08))
+      const shake = blowing > breathAt && blowing < breathAt + breathFor + .08 ? Math.sin(blowing * 95) * .5 + Math.sin(blowing * 61) * .5 : 0
+      const mix = (a, b) => a + (b - a) * raise, size = Math.min(2.9, camera.aspect * 3.2)
+      gathered.clocks.userData.show(fluffLeft(s.fluff ?? 0, age), s.clocks)
+      // The bare stalk drops out of sight and the next clock comes up.
+      if (!s.fluff && blowing < blowTime) lift *= 1 - ease(blowing, blowTime - .3, blowTime)
+      group.scale.setScalar(h * size)
+      group.position.set(h * mix(camera.aspect * (.5 - .04 * narrow), .1), h * mix(-.74 + .17 * narrow, -.66), -.43 + .03 * raise)
+      group.rotation.set(-.1 - .12 * raise + .012 * shake, 0, mix(.13, .05) + .01 * shake)
+      arm.rotation.set(-.8, 0, .46)
     } else if (finds) {
       const ease = T.MathUtils.smoothstep
       const eating = reduced ? 1 : (s.eating ?? eatTime) / eatTime, thrown = reduced ? 1 : s.burThrow ?? tossTime

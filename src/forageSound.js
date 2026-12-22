@@ -24,6 +24,12 @@ const recipes = {
       strike(w, rate, r, { at: at + 0.008, level: level * 0.24, soft: 0.004, modes: [[190, 1, 38], [330, 0.5, 52]] })
     }
   } },
+  // A long breath out through pursed lips.
+  breath: { level: 0.13, reach: 7, seconds: 0.95, paint(w, r) {
+    puff(w, rate, r, { at: 0.24, attack: 0.09, decay: 5, length: 0.62, hertz: 1050, q: 0.55, level: 1, rough: 0.35 })
+    puff(w, rate, r, { at: 0.26, attack: 0.12, decay: 6.5, length: 0.55, hertz: 3300, q: 0.5, level: 0.32, rough: 0.5 })
+    puff(w, rate, r, { at: 0.24, attack: 0.05, decay: 8, length: 0.4, hertz: 420, q: 0.7, level: 0.4, rough: 0.25 })
+  } },
   toss: { level: 0.05, reach: 8, seconds: 0.24, paint(w, r) {
     puff(w, rate, r, { at: 0, attack: 0.07, decay: 24, length: 0.22, hertz: 1250, q: 0.6, level: 1 })
   } },

@@ -2,14 +2,14 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { headCount } from './foragePlan.js'
 
-const { sin, cos, PI, sqrt, min, max } = Math
+const { sin, cos, PI, sqrt, min, max, round } = Math
 const up = new T.Vector3(0, 1, 0)
 
 // The two leaves share a sheet with a white corner for everything plain.
 const sheet = 512
-const regions = { burdock: [4, 4, 320, 400], leaflet: [336, 4, 168, 212] }
+const regions = { burdock: [4, 4, 320, 400], leaflet: [336, 4, 168, 212], dandelion: [336, 224, 100, 186] }
 const plain = [.84, .12]
-export const part = { leaf: 0, stem: 1, fruit: 2, cup: 3, flower: 4, stalk: 5, tuft: 6, frond: 7 }
+export const part = { leaf: 0, stem: 1, fruit: 2, cup: 3, flower: 4, stalk: 5, tuft: 6, frond: 7, clock: 8 }
 
 function seeded(seed) {
   let n = seed >>> 0
@@ -80,6 +80,11 @@ function leafSheet() {
     return [max(0, body * (.98 - .13 * tooth) * min(1, .35 + t * 2.4)), t]
   }, ['#4d8a33', '#58993a', '#69a944', '#7db552'], '#3c7029', 'rgba(24,62,16,.4)',
   Array.from({ length: 8 }, (_, i) => [.08 + .1 * i, .24 + .092 * i, .9 - .05 * i, .35]), 97)
+  // A dandelion leaf: narrow at the foot, with teeth that point back to it.
+  blade(g, regions.dandelion, t => {
+    const tooth = (t * 6.4) % 1, body = sin(PI * min(1, .1 + t * .86)) ** .7
+    return [max(0, t > .985 ? 0 : body * (.3 + .62 * t) * (t > .8 ? 1 - .75 * (t - .8) : .34 + .66 * (1 - tooth))), t]
+  }, ['#8fa455', '#4f8433', '#5c9239', '#6fa345'], '#3d6d29', 'rgba(222,226,176,.75)', [], 53)
   g.fillStyle = '#fff'
   g.fillRect(400, 420, 112, 92)
   const map = new T.CanvasTexture(canvas)
@@ -328,6 +333,190 @@ export function strawberryGeometry() {
   return b.geometry()
 }
 
+// One seed under its parachute, standing on the point of the seed. In units of
+// the whole clock, whose seeds are all like this one.
+const flying = new Map()
+export function seedGeometry(rays = 13, wide = .015) {
+  const key = `${rays} ${wide}`
+  if (flying.has(key)) return flying.get(key)
+  const position = [], normal = [], color = [], c = new T.Color()
+  const face = (points, n, hues) => points.forEach((p, i) => {
+    position.push(...p)
+    normal.push(...n)
+    c.set(hues[i])
+    color.push(c.r, c.g, c.b)
+  })
+  const seed = 0x7b5a38, beak = 0xd6d6bd, silk = 0xffffff, root = 0xe4e6da
+  for (const [x, z] of [[1, 0], [0, 1]]) {
+    face([[-.004 * x, 0, -.004 * z], [.016 * x, .06, .016 * z], [-.016 * x, .06, -.016 * z]], [z, .4, x], [seed, seed, seed])
+    face([[.016 * x, .06, .016 * z], [0, .12, 0], [-.016 * x, .06, -.016 * z]], [z, .4, x], [seed, seed, seed])
+    face([[-.006 * x, .1, -.006 * z], [.006 * x, .1, .006 * z], [0, .37, 0]], [z, .6, x], [beak, beak, beak])
+  }
+  for (let i = 0; i < rays; i++) {
+    const a = 2 * PI * i / rays, r = .155 + .016 * (i % 2), y = .435 - .014 * (i % 3), x = cos(a), z = sin(a)
+    const w = wide / 2
+    face([[-z * w, .355, x * w], [z * w, .355, -x * w], [x * r, y, z * r]], [x * .35, 1, z * .35], [root, root, silk])
+    // Fine side hairs make the tips look soft.
+    const m = r * .62, h = .355 + (y - .355) * .5
+    face([[x * m, h, z * m], [x * m - z * w * .7, h, z * m + x * w * .7], [x * r * .96 - z * .03, y + .008, z * r * .96 + x * .03]], [x * .35, 1, z * .35], [silk, silk, silk])
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(position, 3))
+  g.setAttribute('normal', new T.Float32BufferAttribute(normal, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(color, 3))
+  flying.set(key, g)
+  return g
+}
+
+// Where the seeds sit on the head, evenly spread all round.
+export const seat = .075
+export function seedSeats(count) {
+  return Array.from({ length: count }, (_, i) => {
+    const y = 1 - 2 * (i + .5) / count, r = sqrt(1 - y * y), a = i * 2.39996
+    return new T.Vector3(cos(a) * r, y, sin(a) * r)
+  }).filter(d => d.y > -.93)
+}
+
+// What is left after a good puff: a pale knob over the folded bracts.
+let bare
+export function bareGeometry() {
+  if (bare) return bare
+  const knob = painted(new T.IcosahedronGeometry(.082, 2).scale(1, .8, 1), (x, y, z, i) => i % 5 ? 0xf0eedb : 0xb8b196)
+  const bracts = []
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2 * PI / 9, x = cos(a), z = sin(a), g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute([x * .05 - z * .022, -.04, z * .05 + x * .022, x * .05 + z * .022, -.04, z * .05 - x * .022, x * .1, -.17, z * .1], 3))
+    g.setAttribute('normal', new T.Float32BufferAttribute([x, .3, z, x, .3, z, x, .3, z], 3))
+    bracts.push(painted(g, () => 0x7f9a4c))
+  }
+  return bare = mergeGeometries([knob.index ? knob.toNonIndexed() : knob, ...bracts])
+}
+
+// A whole clock, about one unit across. The far one is a woolly ball.
+const clocks = {}
+export const clockSize = .084
+export function clockGeometry(fine = true) {
+  if (clocks[fine]) return clocks[fine]
+  const parts = [bareGeometry()], turn = new T.Quaternion(), matrix = new T.Matrix4(), one = new T.Vector3(1, 1, 1)
+  if (fine) {
+    const seed = seedGeometry(9, .027)
+    for (const d of seedSeats(66))
+      parts.push(seed.clone().applyMatrix4(matrix.compose(d.clone().multiplyScalar(seat), turn.setFromUnitVectors(up, d), one)))
+  } else {
+    parts.push(painted(new T.IcosahedronGeometry(.36, 1).toNonIndexed(), (x, y) => blend(0xd2d5c8, 0xf6f7f2, .5 + y)))
+    const position = [], normal = []
+    for (const d of seedSeats(40)) {
+      const side = d.clone().cross(Math.abs(d.y) > .9 ? new T.Vector3(1, 0, 0) : up).normalize(), other = d.clone().cross(side)
+      for (let i = 0; i < 3; i++) {
+        const a = 2 * PI * i / 3, out = side.clone().multiplyScalar(cos(a)).addScaledVector(other, sin(a))
+        const across = d.clone().cross(out), foot = d.clone().multiplyScalar(.33)
+        for (const p of [foot.clone().addScaledVector(across, .03), foot.clone().addScaledVector(across, -.03), d.clone().multiplyScalar(.47).addScaledVector(out, .13)]) {
+          position.push(p.x, p.y, p.z)
+          normal.push(d.x, d.y + .4, d.z)
+        }
+      }
+    }
+    const spikes = new T.BufferGeometry()
+    spikes.setAttribute('position', new T.Float32BufferAttribute(position, 3))
+    spikes.setAttribute('normal', new T.Float32BufferAttribute(normal, 3))
+    parts.push(painted(spikes, () => 0xffffff))
+  }
+  for (const g of parts) g.deleteAttribute('uv')
+  return clocks[fine] = mergeGeometries(parts)
+}
+
+function goldGeometry() {
+  const position = [], normal = [], color = [], c = new T.Color()
+  for (let i = 0; i < 40; i++) {
+    const f = sqrt((i + .5) / 40), a = i * 2.39996, x = cos(a), z = sin(a), r = .5 * f, w = .06
+    const hues = i < 12 ? [0xd79a17, 0xd79a17, 0xf0bd2c] : [0xe0a91c, 0xe0a91c, 0xf8d543]
+    const y = .3 - .2 * f * f
+    ;[[x * r * .3 - z * w, .05, z * r * .3 + x * w], [x * r * .3 + z * w, .05, z * r * .3 - x * w], [x * r + .03 * z, y, z * r - .03 * x]].forEach((p, j) => {
+      position.push(...p)
+      normal.push(x * .3, 1, z * .3)
+      c.set(hues[j])
+      color.push(c.r, c.g, c.b)
+    })
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(position, 3))
+  g.setAttribute('normal', new T.Float32BufferAttribute(normal, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(color, 3))
+  return g
+}
+
+export function dandelionGeometry(fine = true) {
+  const b = builder(), rand = seeded(6221), v = (r, y, a) => new T.Vector3(sin(a) * r, y, cos(a) * r)
+  const root = new T.Vector3(0, -.03, 0), gold = goldGeometry()
+  // A flat rosette of toothed leaves.
+  for (let i = 0; i < (fine ? 8 : 6); i++) {
+    const a = i * 2.4 + .4 * rand(), size = .19 - .05 * rand()
+    b.leaf(v(.012, .006, a), a, .52 - .3 * rand(), size, size * .36, { region: 'dandelion', droop: .32, fold: .3, wave: .06, across: 2, along: fine ? 5 : 3 })
+  }
+  for (let k = 0; k < 3; k++) {
+    const a = .5 + k * 2.2, r = .035 + .035 * k, h = .295 - .045 * k, top = v(r, h, a), axis = v(.22, 1, a).normalize()
+    b.tube([root, v(r * .3, h * .55, a), top], [.0034, .0026], [0xa39a68, 0xb4c678], part.stalk, k, fine ? 5 : 3)
+    b.add(clockGeometry(fine), top, axis, clockSize, part.clock, k)
+    b.add(gold, top, axis, .046, part.flower, k)
+  }
+  return b.geometry()
+}
+
+// The clock in the hand. Its seeds are separate, and leave from the far side.
+export function clockModel(count = 118) {
+  const model = new T.Group(), hold = .165
+  const stem = (x, z, h) => {
+    const b = builder()
+    b.tube([new T.Vector3(0, -.075, 0), new T.Vector3(x * .3, h * .5, z * .3), new T.Vector3(x, h, z)], [.0036, .0028], [0xa9b468, 0xc6d487], part.stalk, 0, 7)
+    const mesh = new T.Mesh(b.geometry(), looseMaterial())
+    mesh.geometry.deleteAttribute('uv')
+    return mesh
+  }
+  const head = new T.Group(), knob = new T.Mesh(bareGeometry(), looseMaterial())
+  head.position.y = hold
+  head.scale.setScalar(clockSize)
+  const seats = seedSeats(count).map((d, i) => ({ d, order: .8 * d.y - .6 * d.x - .35 * d.z + .6 * sin(i * 12.9) })).sort((a, b) => a.order - b.order)
+  const seeds = new T.InstancedMesh(seedGeometry(11, .013), looseMaterial(), seats.length)
+  const matrix = new T.Matrix4(), turn = new T.Quaternion(), one = new T.Vector3(1, 1, 1)
+  seats.forEach(({ d }, i) => seeds.setMatrixAt(i, matrix.compose(d.clone().multiplyScalar(seat), turn.setFromUnitVectors(up, d), one)))
+  seeds.frustumCulled = false
+  head.add(knob, seeds)
+  model.add(stem(0, 0, hold), head)
+  // The rest of the bunch.
+  const spare = [[.052, .018, .118, -.42], [-.047, .02, .126, .36]].map(([x, z, h, lean]) => {
+    const other = new T.Group(), clock = new T.Mesh(clockGeometry(true), looseMaterial())
+    clock.position.set(x, h, z)
+    clock.rotation.z = lean
+    clock.scale.setScalar(clockSize * .94)
+    other.add(stem(x, z, h), clock)
+    model.add(other)
+    return other
+  })
+  model.userData.head = head
+  model.userData.show = (left, bunch = 1) => {
+    seeds.count = round(seats.length * left)
+    seeds.visible = seeds.count > 0
+    spare.forEach((other, i) => { other.visible = bunch > i + 1 })
+  }
+  model.userData.show(1)
+  return model
+}
+// Silk in the light: brighter than anything matt.
+let silken
+export function silkMaterial() {
+  if (!silken) {
+    silken = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+    silken.color.setScalar(1.7)
+    silken.userData.unpainted = true
+  }
+  return silken
+}
+export function seedModel() {
+  const mesh = new T.Mesh(seedGeometry(13, .026), silkMaterial())
+  mesh.scale.setScalar(clockSize * 1.5)
+  return mesh
+}
+
 export function burdockGeometry(fine = true) {
   const b = builder(), rand = seeded(9043), v = (r, y, a) => new T.Vector3(sin(a) * r, y, cos(a) * r)
   const root = new T.Vector3(0, -.05, 0)
@@ -378,11 +567,17 @@ export function plantMaterial(season, breeze) {
     ` + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       {
-        float id = part.x, burdock = trait.w, summer = 1. - season.x - season.y - season.z;
+        float id = part.x, kind = trait.w, summer = 1. - season.x - season.y - season.z;
         bool left = mod(floor(trait.x / exp2(part.y) + .001), 2.) > .5;
         vec3 root = instanceMatrix[3].xyz;
         float grow = 1. - smoothstep(.82, 1., distance(cameraPosition, root) / trait.z);
-        if (burdock > .5) {
+        if (kind > 1.5) {
+          bool white = summer > .5 || (season.x > .5 && part.y < .5);
+          if (season.z > .5) grow = 0.;
+          if (id > .5 && (!left || season.y > .5)) grow = 0.;
+          if ((id == 8. && !white) || (id == 4. && white)) grow = 0.;
+          transformed.xz += vec2(1., .42) * .32 * transformed.y * transformed.y * sin(forageBreeze * 1.9 - dot(root.xz, vec2(.36, .18)) + trait.y * 5.);
+        } else if (kind > .5) {
           bool stands = season.x < .5;
           if (id < .5) {
             // The leaves go limp in autumn and rot away under the snow.
@@ -401,7 +596,7 @@ export function plantMaterial(season, breeze) {
           transformed.xz += vec2(.6, .25) * .05 * transformed.y * sin(forageBreeze * 1.7 + root.x * 3. + trait.y * 6.);
         }
         transformed = grow > 0. ? transformed * mix(.35, 1., grow) : vec3(0., -.05, 0.);
-        vForage = vec3(id, trait.y, burdock);
+        vForage = vec3(id, trait.y, kind);
       }
     `)
     shader.fragmentShader = 'uniform vec3 season;\nvarying vec3 vForage;\n' + shader.fragmentShader
@@ -409,16 +604,18 @@ export function plantMaterial(season, breeze) {
       .replace('#include <color_fragment>', `
         #include <color_fragment>
         {
-          float id = floor(vForage.x + .5), tone = vForage.y, bright = dot(diffuseColor.rgb, vec3(.3, .59, .11));
+          float id = floor(vForage.x + .5), tone = vForage.y, burdock = 1. - step(.5, abs(vForage.z - 1.)), bright = dot(diffuseColor.rgb, vec3(.3, .59, .11));
           vec3 c = diffuseColor.rgb;
           if (id == 0. || id == 7.) {
             c *= .82 + .3 * tone;
             c = mix(c, c * vec3(1.12, 1.16, .8), season.x);
-            vec3 old = vForage.z > .5 ? mix(vec3(1.5, .98, .42), vec3(1.05, .7, .38), tone) : mix(vec3(2.3, .5, .22), vec3(1.9, .98, .28), smoothstep(.55, .95, tone));
-            c = mix(c, old * bright, season.y * (vForage.z > .5 ? .86 : .9));
+            vec3 old = burdock > .5 ? mix(vec3(1.5, .98, .42), vec3(1.05, .7, .38), tone) : mix(vec3(2.3, .5, .22), vec3(1.9, .98, .28), smoothstep(.55, .95, tone));
+            c = mix(c, old * bright, season.y * (vForage.z < .5 ? .9 : vForage.z < 1.5 ? .86 : .55));
           } else if (vForage.z < .5 && (id == 2. || id == 4.)) {
             // Small and bright, so they catch the eye even in the shade.
             c *= 1.3;
+          } else if (vForage.z > 1.5) {
+            c *= id == 8. ? 2.1 : id == 4. ? 1.2 : 1.;
           } else if (vForage.z > .5) {
             c = mix(c, vec3(1.25, .86, .53) * (bright * .8 + .03), min(1., season.y + season.z) * .94);
           }

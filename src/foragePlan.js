@@ -1,5 +1,5 @@
-// Wild strawberries and burdock. Both grow where the ground was checked to be
-// open, on the same spots for everyone, whatever their device draws around it.
+// Wild strawberries, burdock and dandelions gone to seed. They grow where the
+// ground was checked to be open, on the same spots for everyone, whatever their device draws around it.
 const { sin, cos, sqrt, floor, PI } = Math
 
 // Sunny edges of the woods, beside the paths.
@@ -40,20 +40,55 @@ export const burdockStands = [
   [1366.3, -97.7], [1598.3, 474.8], [1646.9, -195.6], [1934.7, 47.2],
 ]
 
+// Sunny lawns and verges.
+export const dandelionPatches = [
+  [-1470.2, -230.3], [-1250.3, 445.2], [-1205.4, -1890.3], [-1203.1, -1850.1], [-1163.8, -1850.2],
+  [-1135.8, -1869.8], [-973.5, -102.3], [-906.5, -1891.8], [-857.5, -1869.9], [-811.4, -1862.3],
+  [-806, -1223.9], [-697.4, -1156.5], [-670.9, 718.4], [-602.3, 747], [-543, 339.4], [-536.9, 774.2],
+  [-519.8, 1899.3], [-510.6, 796.6], [-470.9, 431.9], [-436.1, -1833.4], [-434.6, 432.1], [-427.8, 839.6],
+  [-389.8, -1769.2], [-388, 866.4], [-371.1, 419.1], [-370.2, -955.7], [-336.4, -240.6], [-331.4, 913.6],
+  [-309.5, -399.3], [-275.9, -309.4], [-270.8, 954.5], [-266.9, -379.3], [-257.3, -265.9], [-246.6, -418.7],
+  [-240.5, -308.4], [-184.1, -237.8], [-142.2, -237.3], [-119.8, -344.4], [-108.7, -727.8], [-65.2, 61.7],
+  [-54.7, -229.1], [-52.9, -580.6], [-39.4, -175.9], [-30.3, -530.6], [-7.7, -340.7], [2.8, -251.9], [17.9, 34],
+  [25.4, 139.9], [27.2, -850.5], [49.1, -115.7], [66.5, -285.7], [66.9, -154.8], [117.8, 3.5], [152.9, 382.5],
+  [172.2, 72.7], [180.7, 248.2], [214.7, 125.2], [216.9, 322.4], [243.1, 53.8], [264.3, 106.4], [309.6, 832.9],
+  [333.2, 479.8], [346.3, 12.5], [353.9, -32.5], [383.6, 14.5], [415.4, 110], [523.3, 141.6], [552.6, 646.5],
+  [558.3, 779.9], [565.4, 845.9], [568.2, 516.6], [572.3, 227.2], [632.6, 794.2], [698, 47.2], [744.9, 28.2],
+  [761.9, 900.9], [796.3, 886.7], [807.4, 954.7], [827.5, 906.8], [833.8, -97.2], [843.1, -135.9],
+  [850.9, 941.8], [865.3, 1075.2], [874.8, -20.2], [875.3, 1004.9], [881.1, 1295.8], [891.5, 665.5],
+  [896.4, 622.4], [900, -434.9], [900.7, 1058.9], [907, 1136], [908.9, -17.4], [952.5, -191.5], [953.5, -405.5],
+  [953.6, 826.3], [955.1, -151.8], [962.7, 429.1], [992.6, -265.8], [1005, -28.9], [1007.8, -202.6],
+  [1012, 398.5], [1013.1, 1241.9], [1014.5, -323.5], [1029.8, -133.8], [1035.2, -285.3], [1040.6, -66],
+  [1042.5, 1303.2], [1050.7, -199.1], [1066.4, 40.5], [1070.1, 1214.2], [1071.3, -376], [1077.8, -323.8],
+  [1085.9, -149.4], [1104.6, -364.1], [1118.8, -237.9], [1129.2, -137], [1154.2, 47.4], [1158.5, -311.4],
+  [1160.4, -358.4], [1190.6, -383.5], [1195.1, -347.4], [1202.3, -277], [1205.2, -147.2], [1212.4, 490.7],
+  [1238.2, -414.8], [1239.8, -460.6], [1239.9, -13.6], [1252.3, -235.8], [1254.3, -312], [1287.8, -361.2],
+  [1290.6, -567.2], [1300.4, 10.2], [1304.9, -327.2], [1309.5, -187.5], [1319.7, -220.5], [1332.2, -20.1],
+  [1346.8, -146.3], [1351.8, 640], [1351.8, -89.3], [1370.6, -173.1], [1443.2, 701.4], [1494.2, -71.2],
+  [1566.7, -66.7], [1580.8, -1867.8], [1686.5, -1549], [1747.9, -1525.8], [1762.3, -56.2], [1839.7, -1465.6],
+  [1850.2, -1395.1], [1857.8, -80.1], [1866, -1212.5], [1868.6, -1492.5], [1878.2, 3], [1887.5, 805.7],
+  [1889.4, 927.7], [1896.3, -1313], [1898.7, 518.7], [1899.6, -1257.5],
+]
+
 export const headCount = 12
 // Fruit in one plant and what one pick takes from it, as bits of a mask.
 export const crops = {
   strawberry: { most: 4, bunch: 1, reach: 2.5, regrow: 200 },
   burdock: { most: headCount, bunch: 3, reach: 2.4, regrow: 260 },
+  dandelion: { most: 3, bunch: 1, reach: 2.5, regrow: 150 },
 }
-export const findIds = ['berries', 'burs']
+// What each plant gives, and how much of it fits in one hand.
+export const finds = { strawberry: 'berries', burdock: 'burs', dandelion: 'clocks' }
+export const findIds = Object.values(finds)
 export const isFind = id => findIds.includes(id)
-export const handful = 12
+export const handful = { berries: 12, burs: 12, clocks: 5 }
 
 // s.season runs from spring (0) to winter (3). The strawberries flower in
 // spring and ripen in summer. Burs are green in summer. Then they dry out on
-// the stalk and hang there until the new leaves come.
-export const cropAt = (kind, season) => kind === 'strawberry' ? season === 1 : season > 0
+// the stalk and hang there until the new leaves come. Dandelions are mostly
+// yellow in spring, with a few white clocks, and all white in summer.
+export const cropAt = (kind, season) => kind === 'strawberry' ? season === 1 : kind === 'dandelion' ? season < 2 : season > 0
+export const ripe = (p, season) => !cropAt(p.kind, season) ? 0 : p.kind === 'dandelion' && season === 0 ? p.crop & 1 : p.crop
 export const dryBurs = season => season !== 1
 
 const hash = (x, z, k) => {
@@ -64,21 +99,21 @@ const hash = (x, z, k) => {
 // Every plant of a patch, always in the same order.
 export function wildSpots(clear = () => true) {
   const plants = []
-  for (const [kind, patches] of [['strawberry', strawberryPatches], ['burdock', burdockStands]]) {
-    const wild = kind === 'strawberry'
+  for (const [kind, patches] of [['strawberry', strawberryPatches], ['burdock', burdockStands], ['dandelion', dandelionPatches]]) {
+    const wild = kind === 'strawberry', gold = kind === 'dandelion'
     patches.forEach(([x, z], patch) => {
-      const count = wild ? 9 + floor(5 * hash(x, z, 1)) : 1 + floor(2.6 * hash(x, z, 1))
+      const count = wild ? 9 + floor(5 * hash(x, z, 1)) : gold ? 7 + floor(6 * hash(x, z, 1)) : 1 + floor(2.6 * hash(x, z, 1))
       const turn = 2 * PI * hash(x, z, 2)
       for (let i = 0; i < count; i++) {
         const a = turn + i * 2.4 + .5 * hash(x, z, 10 + i)
-        const r = wild ? .84 * sqrt((i + .35) / count) : i ? .82 + .22 * hash(x, z, 30 + i) : 0
+        const r = wild || gold ? (gold ? 1.15 : .84) * sqrt((i + .35) / count) : i ? .82 + .22 * hash(x, z, 30 + i) : 0
         const px = x + cos(a) * r, pz = z + sin(a) * r
         const seed = hash(px, pz, 3)
         if (!clear(px, pz, kind)) continue
         plants.push({
           kind, patch, x: px, z: pz, seed, yaw: 2 * PI * hash(px, pz, 4),
-          size: wild ? .88 + .42 * hash(px, pz, 5) : (i ? .74 : .92) + .24 * hash(px, pz, 5),
-          crop: (1 << (wild ? 1 + floor(crops.strawberry.most * hash(px, pz, 6)) : headCount)) - 1,
+          size: wild || gold ? .88 + .42 * hash(px, pz, 5) : (i ? .74 : .92) + .24 * hash(px, pz, 5),
+          crop: (1 << (kind === 'burdock' ? headCount : 1 + floor(crops[kind].most * hash(px, pz, 6)))) - 1,
         })
       }
     })
@@ -86,10 +121,10 @@ export function wildSpots(clear = () => true) {
   return plants
 }
 
-// Tall grass would hide the berries. Rows start with x, y, z and a height.
+// Tall grass would hide the low ones. Rows start with x, y, z and a height.
 export function clearPatches(rows, stride = 4) {
   const cells = new Map(), key = (x, z) => floor(x / 4) * 8192 + floor(z / 4)
-  for (const [list, r, low] of [[strawberryPatches, 1.15, .15], [burdockStands, .5, .22]])
+  for (const [list, r, low] of [[strawberryPatches, 1.15, .15], [burdockStands, .5, .22], [dandelionPatches, 1.4, .2]])
     for (const [x, z] of list)
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
         const k = key(x + 4 * i, z + 4 * j)

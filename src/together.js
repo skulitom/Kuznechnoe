@@ -9,7 +9,7 @@ import './together.css'
 
 const el = (id) => document.getElementById(id)
 
-export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onBur, onStick, onPickup, onSpark, onTV }) {
+export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onBur, onStick, onBlow, onPickup, onSpark, onTV }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   const others = []
@@ -171,6 +171,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       dress(slot)
     },
     onBur,
+    onBlow,
     onStick({ bur, seed }, slot) {
       const p = others.find(o => o.slot === slot)
       if (!p || s.mode !== 'walk' || Math.hypot(p.x - s.x, p.z - s.z) > 18) return
@@ -498,6 +499,9 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     launchRocket: party.launchRocket,
     throwCracker: party.throwCracker,
     throwBur: party.throwBur,
+    blowSeeds: party.blowSeeds,
+    fluff: (slot, hit) => visitors.get(slot)?.avatar.fluff(hit),
+    nameOf: playerName,
     // Show a bur on the friend at once. Their own list settles it.
     stickBur(slot, bur, seed) {
       const hope = { slot, bur }

@@ -9,6 +9,7 @@ import { crackerIds } from './crackerPlan.js'
 import { readCracker } from './crackers.js'
 import { eatTime, readBur, readStick, readWorn, writeStick, writeWorn } from './forage.js'
 import { findIds } from './foragePlan.js'
+import { blowTime, puffs, readBlow } from './dandelion.js'
 
 // One invite per group. The server sees a random routing ID. The second
 // half of the invite is checked over the data channel before sending a pose.
@@ -44,7 +45,8 @@ export function position(s, player) {
     ...(s.sparkler && { sparkTime: round(s.sparkTime || 0), ...(s.reaching && { stroke: s.stroke }) }),
     ...(s.can && { can: canIds.indexOf(s.can), ...(s.spraying && { spray: round(s.spraying) }) }),
     ...(s.cracker && { cracker: crackerIds.indexOf(s.cracker), ...(s.crackerLit > 0 && { lit: true }) }),
-    ...(s.finds && { finds: findIds.indexOf(s.finds), ...(s.burDry && { dry: true }), ...(s.eating < eatTime && { eating: true }) }),
+    ...(s.finds && { finds: findIds.indexOf(s.finds), ...(s.burDry && { dry: true }), ...(s.eating < eatTime && { eating: true }),
+      ...(s.finds === 'clocks' && { fluff: s.fluff, ...(s.blowing < blowTime && { blowing: true }) }) }),
     depth: round(s.immersion),
     upper: !!s.sunUpper,
     roof: player.onRoof,
@@ -101,6 +103,8 @@ export function readPosition(raw) {
     pose.finds = findIds[p.finds]
     if (p.dry === true) pose.dry = true
     if (p.eating === true) pose.eating = true
+    if (Number.isInteger(p.fluff) && p.fluff >= 0 && p.fluff <= puffs) pose.fluff = p.fluff
+    if (p.blowing === true) pose.blowing = true
   } else if (inside(p.sparkTime, 0, sparkLife)) {
     pose.sparkler = true
     pose.sparkTime = p.sparkTime
@@ -141,7 +145,7 @@ const guestSlots = Array.from({ length: partySize - 1 }, (_, i) => i + 1)
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onPickup, onItems, tvTime, onTV, conditions, onConditions }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onItems, tvTime, onTV, conditions, onConditions }) {
   let room = null
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
@@ -410,6 +414,17 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           onBur?.(shot, source)
           return
         }
+        if (data.startsWith('blow ')) {
+          const shot = link.ready && readBlow(data.slice(5))
+          if (!shot) return
+          const now = Date.now()
+          link.blows ??= new Map()
+          if (now < (link.blows.get(source) ?? 0)) return
+          link.blows.set(source, now + 600)
+          if (host) broadcast('blow ' + JSON.stringify(shot), source, true)
+          onBlow?.(shot, source)
+          return
+        }
         // The thrower names whoever the bur caught on.
         if (data.startsWith('stick ')) {
           const hit = link.ready && readStick(data.slice(6))
@@ -616,6 +631,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     },
     throwBur(shot) {
       if (room?.links.size) broadcast('bur ' + JSON.stringify(shot), 0, true)
+    },
+    blowSeeds(shot) {
+      if (room?.links.size) broadcast('blow ' + JSON.stringify(shot), 0, true)
     },
     stickBur(to, bur, seed) {
       if (room?.links.size) broadcast('stick ' + writeStick(to, bur, seed), 0, true)

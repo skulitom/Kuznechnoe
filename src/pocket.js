@@ -53,7 +53,7 @@ const kept = Object.keys(defaults)
 // Spray cans turn up on a walk and are gone after a reload. They take the
 // next shortcuts, and never appear in a save.
 canIds.forEach((id, i) => { defaults[id] = slotKeys[4 + i] })
-// A handful of berries or burs is not worth saving either.
+// A handful of berries, burs or dandelions is not worth saving either.
 defaults.finds = '0'
 const items = Object.keys(defaults)
 

@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { openHand } from './wave.js'
 import { binocularHand, carryHand, crackerHand, findsHand, sprayHand } from './carryHand.js'
-import { burModel } from './forageModel.js'
+import { burModel, seedModel } from './forageModel.js'
+import { fluffLeft } from './dandelion.js'
 import { crackerKinds } from './crackerPlan.js'
 import { sparklerModel } from './sparklerView.js'
 import { jacketColor } from './partyPlayers.js'
@@ -193,6 +194,18 @@ export function trailWalker(reduced = false) {
       clinging.push(model)
     }
   }
+  // Dandelion seeds that floated into them. They blow away again by themselves.
+  const downy = []
+  function fluff({ part, x, y, z }) {
+    if (downy.length >= 18) downy.shift().model.removeFromParent()
+    const model = seedModel()
+    model.position.set(x, y, z)
+    out.set(x * 3, 1, z * 3).normalize()
+    model.quaternion.setFromUnitVectors(upward, out)
+    cloth[part].node.add(model)
+    downy.push({ model, left: 7 + 6 * Math.random() })
+  }
+  let puffed = 0
   let yaw = 0,
     phase = 0,
     pace = 0,
@@ -207,6 +220,11 @@ export function trailWalker(reduced = false) {
       return
     }
     shell.color.setHex(jacketColor(slot))
+    for (let i = downy.length - 1; i >= 0; i--) {
+      if ((downy[i].left -= dt) > 0) continue
+      downy[i].model.removeFromParent()
+      downy.splice(i, 1)
+    }
     const seated = p.seatYaw != null
     shadow.visible = !seated && !p.onShoulders && !p.jumping && !p.climbing && p.depth < 0.03
     const pos = root.position
@@ -327,11 +345,14 @@ export function trailWalker(reduced = false) {
           }
           if (p.finds && !gathered[p.finds]) {
             const palm = gathered[p.finds] = findsHand(p.finds)
-            palm.position.set(-.03, -.337, -.081)
-            palm.rotation.x = -1.64
+            if (p.finds === 'clocks') palm.position.set(-.035, -.338, -.023)
+            else palm.position.set(-.03, -.337, -.081)
+            palm.rotation.x = p.finds === 'clocks' ? -1.5 : -1.64
             fore.add(palm)
           }
-          if (p.finds) gathered[p.finds].userData.show(4, p.dry)
+          puffed = p.blowing ? puffed + dt : 0
+          if (p.finds === 'clocks') gathered.clocks.userData.show(fluffLeft(p.fluff ?? 2, p.blowing ? puffed : undefined))
+          else if (p.finds) gathered[p.finds].userData.show(4, p.dry)
           if (p.snowball && !snowball) {
             const snow = ball(fore, 0xeef6ff, 0, 0, 0, .079, .079, .079)
             snowball = carryHand(false, snow)
@@ -344,7 +365,7 @@ export function trailWalker(reduced = false) {
           // Reaching brings the burning tip across onto the line of sight.
           arm.rotation.z = p.reaching ? -.2 : .17
           fore.rotation.x = (p.reaching ? .35 : p.rocket ? 1.16 : 1.3) - chest.rotation.x - .98 * reachDown
-          if (p.eating) {
+          if (p.eating || p.blowing) {
             arm.rotation.x += .5
             arm.rotation.z = -.34
             fore.rotation.x += .74
@@ -388,5 +409,5 @@ export function trailWalker(reduced = false) {
       ? Math.hypot(camera.x - pos.x, camera.z - pos.z) > 0.75
       : Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > 0.55)
   }
-  return { root, update, touch, wear }
+  return { root, update, touch, wear, fluff }
 }
