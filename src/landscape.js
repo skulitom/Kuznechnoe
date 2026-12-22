@@ -1256,8 +1256,9 @@ export function forest(
   // smaller garden trees. Use the same silhouettes in the shadow pass.
   const bareAtlas = { value: null }
   const defoliation = `float leafless(vec4 base,vec4 species,vec3 season){
-    if(species.x<3.5||species.x>11.5||species.w<0.)return 0.;
+    if(species.x<3.5||species.x>11.5)return 0.;
     if(season.z>.5)return 1.;
+    if(species.w<0.)return 0.;
     bool centre=base.x>1160.&&base.x<1340.&&base.z< -120.&&base.z> -386.;
     float chance=species.x<7.5?(centre?.69:.26):(centre?.41:.14);
     return season.y>.5&&fract(species.y*8.3+species.z*3.3)<chance?1.:0.;
@@ -1313,7 +1314,6 @@ export function forest(
       void main(){
         vec3 d=cameraPosition-base.xyz;
         float far=length(d);
-        if(season.z>.5 && species.w<0.){gl_Position=vec4(2.,2.,2.,1.);return;}
         if((species.x>7.5&&far>430.) ||far>2700. || (far>1520.&&species.w<.36)){
           gl_Position=vec4(2.,2.,2.,1.);return;
         }
@@ -1427,7 +1427,6 @@ export function forest(
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
-      if(season.z>.5 && species.w<0.){gl_Position=vec4(2.,2.,2.,1.);return;}
       deciduous=leafless(base,species,season);
       vec3 transformed=treeVertex(base,species,position.xy,deciduous,vMapUv);
     `,

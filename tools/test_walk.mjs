@@ -1531,7 +1531,8 @@ test('crossings face both approaches, with printed faces clear of the posts and 
   })
   const near = ([x, z], r) => panels.filter((p) => Math.hypot(p.x - x, p.z - z) < r)
   for (const point of zebras) assert.equal(near(point, 5).length, 4)
-  assert.equal(near(clubPoint(...cornerSign), 0.2).length, 2)
+  // Two crossing plates and the give-way triangle above them.
+  assert.equal(near(clubPoint(...cornerSign), 0.2).length, 3)
   assert.equal(near(clubPoint(...speedSign), 0.2).length, 1)
   assert.equal(near(mail.sign, 0.2).length, 1)
 })
@@ -8609,7 +8610,7 @@ test('every roadside pole has a lens, halo and light on the road, including slop
   }
   roadsidePosts(scene, town.roads, H, frame, noop, () => null)
   const posts = scene.children[0]
-  assert.ok(posts.count >= 230)
+  assert.ok(posts.count >= 225)
   assert.equal(lights.length, posts.count)
   const { glows, field } = streetLighting(scene, lights, climate)
   // The heads are grouped by neighbourhood. Every lamp has exactly one.

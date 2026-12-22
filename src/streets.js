@@ -1,4 +1,4 @@
-import { club, clubPoint, planCoordinates, opening } from './plazas.js'
+import { club, planCoordinates, opening } from './plazas.js'
 import { walks } from './retailPlan.js'
 import { cushion, zebras, zebraAngle } from './roadSigns.js'
 import * as T from 'three'
@@ -228,23 +228,6 @@ export function streetDetails(context) {
       [u, v] = main[i]
     if (u < 981.4) continue // Wider, unmarked turning bay at the bathhouse.
     kerb(x, z, Math.atan2(v - z, u - x), width / 2 + 0.14, Math.hypot(v - z, u - x))
-  }
-  // At Gagarina, the zebra runs across the side street.
-  for (let i = 0; i < 7; i++) {
-    const u = 35.43 + i * 0.81
-    const quad = [
-      [u, 39.3],
-      [u, 42.45],
-      [u + 0.368, 42.45],
-      [u + 0.368, 39.3],
-    ]
-    paving(
-      solid,
-      quad.map((q) => [...clubPoint(...q), 0, 0]),
-      0.113,
-      new T.Color(0xa7a297),
-      H,
-    )
   }
   for (const [x, z] of zebras) {
     const { local } = frame(x, 0, z, zebraAngle)

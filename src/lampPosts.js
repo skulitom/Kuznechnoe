@@ -4,6 +4,7 @@ import { inLakeBend } from './lakeRoad.js'
 import { cellKey, edgeDetail } from './spatialBatches.js'
 import { onFireStation } from './fireStationPlan.js'
 import { onLane } from './lane.js'
+import { gagarina, lamps as gagarinaLamps, streetPoint } from './gagarinaPlan.js'
 
 // The pole, outreach and reflector all use the same site-local frame. The
 // lighting pass receives the world position under the glass, including on
@@ -163,8 +164,10 @@ function concrete(c, w, h) {
 
 // Roadside lights at 39 m centres, excluding the separately modelled stretches.
 export function* roadLampSites(roads) {
-  for (const [line, w] of roads) {
+  for (const [line, w, , name] of roads) {
     if (w < 5 || onLane(line)) continue // The hill drive has its own row of lamps.
+    const photographed = name === gagarina ? gagarinaLamps : []
+    for (const [x, z, across] of photographed) yield [x, z, streetPoint(line, z)[2] + (across ? Math.PI : 0)]
     let carry = 13
     for (let i = 1; i < line.length; i++) {
       const a = line[i - 1],
@@ -184,8 +187,7 @@ export function* roadLampSites(roads) {
           !(x > 1270 && x < 1338 && z > -116 && z < -89) &&
           !onForecourt(x, z) &&
           !inLakeBend(x, z) &&
-          // The post at the Gagarina fork belongs to the wired hill drive.
-          !(x > 1061 && x < 1064 && z > -62 && z < -58) &&
+          !(photographed.length && z < 29) &&
           Math.hypot(x - 594, z - 823) > 47
         ) {
           // Put the lamp stems behind the raised footway and outside the bus bay.

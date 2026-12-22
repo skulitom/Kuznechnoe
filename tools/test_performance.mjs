@@ -6,7 +6,7 @@ import { packGrid } from './pagesAssets.mjs'
 import { channels, restoreGrid, texturePath } from '../src/sceneAssets.js'
 import { billboardTiles, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
 import { skipStill } from '../src/stillScene.js'
-import { graniteField } from '../src/granite.js'
+import { graniteField, rubbleSize } from '../src/granite.js'
 import { yardRoofs } from '../src/yardRoofs.js'
 import { indexedNormals } from '../src/meshNormals.js'
 import { sceneOutput } from '../src/sceneOutput.js'
@@ -285,6 +285,12 @@ test('plain stones cast the shadows and full shapes stand only around the walker
   field.showRubble(new T.Vector3(4, 0, 4))
   assert.equal(chip.visible, true)
   assert.equal(near(), 1)
+  // The chip has no detailed copy, so its plain shape must not step aside for the walker.
+  const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: 'void main() {}' }
+  chip.material.onBeforeCompile(shader)
+  const [, least] = shader.vertexShader.match(/if\(reach>=([\d.]+)&&distance\(/)
+  assert.equal(+least, rubbleSize)
+  assert.ok(.35 < rubbleSize && rubbleSize < 1)
   field.showRubble(new T.Vector3(-1500, 0, 20))
   assert.equal(near(), 1)
   assert.equal(chip.visible, false)

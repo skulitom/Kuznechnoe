@@ -86,6 +86,7 @@ import { footpaths, pathLift } from './footpaths.js'
 import { pathNetwork, junctionSurface, trimJunctions } from './pathJunctions.js'
 import { paving, roadSections, crossSection, pavementLevels } from './paving.js'
 import { courtRoad, gagarinaCourt } from './gagarinaCourt.js'
+import { gagarinaRoad, gagarinaStreet } from './gagarinaStreet.js'
 import { houseOfCulture, stationBuilding } from './landmarks.js'
 import { streetDetails } from './streets.js'
 import { roadSigns } from './roadSigns.js'
@@ -496,6 +497,11 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const axes = pondAxes(data)
   forkPaving({ axes, H, Batch, scene, assets, season })
   const hillside = westStairs(H, frame, rod, apron)
+  const boulder = (x, z, w, h, a, tint) =>
+    rocks.push([
+      new T.Matrix4().compose(V(x, H(x, z), z), rotation.setFromAxisAngle(up, a), V(w, h, w * 0.77)),
+      tint,
+    ])
   hillFixtures({
     H,
     plants,
@@ -505,13 +511,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     cable,
     strip,
     footway,
-    boulder(x, z, w, h, a, tint) {
-      rocks.push([
-        new T.Matrix4().compose(V(x, H(x, z), z), rotation.setFromAxisAngle(up, a), V(w, h, w * 0.77)),
-        tint,
-      ])
-    },
+    boulder,
   })
+  gagarinaStreet({ lines: data.roads, H, V, frame, rod, solid, boulder, strip, roads, plants, roadLookup })
   for (const [line, w] of forestTracks) {
     const road = w > 2
     strip(
@@ -724,6 +726,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       for(let k=-3;k<=3;k++)strip(roads,[[1557.57,-60.81+k*1.08],[1560.69,-60.65+k*1.08]],.54,.128,0xe3dfd5,5)
       continue
     }
+    if (gagarinaRoad(line, name, w, { strip, asphalt, roads })) continue
     if (courtRoad(line, w, { strip, asphalt, stationRoad, footway, gravel, roads, apron, H })) continue
     // The service drive turns into the gravel apron behind Solnishko.
     // Avoid a second road, shoulder and footway crossing the same pad.

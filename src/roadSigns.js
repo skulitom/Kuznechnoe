@@ -1,5 +1,6 @@
 import { FrontSide } from 'three'
 import { club, mail, clubPoint, hallSign, speedSign, cornerSign } from './plazas.js'
+import { humpSigns, childrenSign } from './gagarinaPlan.js'
 import { warnings } from './schoolLane.js'
 import { yieldPost } from './eastStores.js'
 import { crossingPosts } from './centrePlan.js'
@@ -227,6 +228,14 @@ export function roadSigns({ scene, H, frame, rod, surface, solid, Batch }) {
     post([x, z], a, 3.28)(designs.brightCrossing, 2.965, 0.982, 0, true)
   // The Gagarina crossing runs across the side street.
   post(clubPoint(...cornerSign), club.angle + Math.PI, 3.17)(designs.brightCrossing, 2.88, 1.08, 0, true)
+  // Above it, Gagarina gives way to Yubileynaya.
+  post(clubPoint(...cornerSign), club.angle, 4.08)(designs.yield, 3.77, 0.83)
+  for (const [x, z, a] of humpSigns) post([x, z], a, 3.02)(designs.cushion, 2.71, 0.72)
+  {
+    const mount = post(childrenSign, childrenSign[2], 4.44)
+    mount(designs.children, 3.3, 0.9)
+    mount(designs.advance, 4.13, 0.76)
+  }
   post(clubPoint(...speedSign), club.angle - Math.PI / 2, 3.14)(designs.forty, 2.88, 0.82)
   post(clubPoint(...hallSign), 0.366, 2.96, 0.043)(designs.children, 2.653, 0.944, -0.043)
   for (const [i, point] of warnings.entries()) {

@@ -17,8 +17,8 @@ export function dandelion(petals, x, h, z, j, scale = 1, tilt = 1) {
   )
 }
 
-// Leaf clusters must shed their leaves in winter, without growing a second
-// bare trunk. Keep the seeded variation draw even for these attached leaves.
+// Leaf clusters shed their leaves in winter and keep their twigs, without growing
+// a second bare trunk. Keep the seeded variation draw even for these attached leaves.
 export function addCrown(plants, x, y, z, h, kind, hue, shade, variation) {
   plants.shrubs.push(x, y, z, h, kind, hue, shade, -1 - variation)
 }
@@ -48,7 +48,10 @@ export const treeProjection = `
     float kind=species.x;
     float column=mod(kind,4.);
     bool bough=kind>11.5;
-    bool spray=species.w<0. || bough;
+    bool twigs=species.w<0. && bare>.5;
+    bool spray=(species.w<0. && !twigs) || bough;
+    // In winter an attached crown shows the boughs of a leafless tree, cut off at its fork.
+    if(twigs){column=2.+mod(kind,2.);corner.y=mix(.21,1.,corner.y);}
     float width=.68+.04*float(kind>3.5&&!bough)+species.y*.16+.74*step(7.5,kind);
     float root=0.;
     if(kind>3.5 && kind<7.5 && bare<.5){
@@ -73,7 +76,7 @@ export const treeProjection = `
     offset+=pitch*(corner.y-pivot)*vec3(up.x,0.,up.z)*.76;
     float side=bare>.5 && species.z>.5 ? -corner.x : corner.x;
     uv=(vec2(column,2.-floor(kind*.25))+vec2(.5+side,corner.y))*vec2(.25,1./3.);
-    if(species.w<0.)uv.y+=1.;
+    if(species.w<0.&&!twigs)uv.y+=1.;
     if(bough)uv=(vec2(column,2.)+vec2(.5+side,.27+.725*corner.y))*vec2(.25,1./3.);
     return base.xyz+base.w*offset;
   }
