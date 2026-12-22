@@ -21,6 +21,7 @@ import { gradeSquare } from './plazas.js'
 import { gradeStadium } from './stadiumPlan.js'
 import { gradeHospital, onHospital } from './hospitalPlan.js'
 import { onRestHouse } from './restHousePlan.js'
+import { gradeFireStation, onFireStation, fireStationPlot } from './fireStationPlan.js'
 import { bogForest } from './bogForest.js'
 import { bogPlan } from './volkovskoye.js'
 import { fitRailLake } from './railMarsh.js'
@@ -122,6 +123,7 @@ export async function createWorld(canvas, townData, progress) {
   gradeStadium(raw)
   gradeServiceYard(raw)
   gradeHospital(raw)
+  gradeFireStation(raw)
   assets.bog = new T.DataTexture(bog.mask, bog.size, bog.size)
   assets.bog.magFilter = T.LinearFilter
   assets.bog.minFilter = T.LinearMipmapLinearFilter
@@ -207,6 +209,7 @@ export async function createWorld(canvas, townData, progress) {
     return (
       ridgeOpening(data, easternTracks, x, z) ||
       onHospital(x, z, 1.3) || onRestHouse(x, z, 0.4) ||
+      onFireStation(x, z, 1.3) || fireStationPlot(x, z) ||
       bog.opening(x, z) ||
       streams.inside(x, z, 1.05) ||
       mask[i + 1] > 58 ||

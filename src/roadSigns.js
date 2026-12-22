@@ -4,6 +4,7 @@ import { warnings } from './schoolLane.js'
 import { yieldPost } from './eastStores.js'
 import { crossingPosts } from './centrePlan.js'
 import { truckWarning, blueMarker } from './mastPlan.js'
+import { front as station, stationPoint, yieldSign } from './fireStationPlan.js'
 
 // The paving and its signs share a centre and a road bearing.
 export const zebras = [
@@ -244,6 +245,10 @@ export function roadSigns({ scene, H, frame, rod, surface, solid, Batch }) {
   post([1476.92, -59.86], 1.1, 3.17)(designs.priority, 2.95, 1.09)
   // The gravel approach sees the red triangle. The highway sees its back.
   post(yieldPost, Math.PI - 0.5, 2.44)(designs.yield, 2.145, 0.91)
+  // Sadovaya gives way to Pionerskaya beside the fire station.
+  const lane = post(stationPoint(...yieldSign), station.a + Math.PI, 3.32)
+  lane(designs.yield, 2.98, 0.9)
+  lane(designs.junction, 2.2, 0.72)
   post(truckWarning, 1.81, 3.1, 0.032)(designs.trucks, 2.76, 1.38, -0.04)
   post(blueMarker, 1.93, 2.84)(designs.verge, 2.67, 0.48, 0.051)
 

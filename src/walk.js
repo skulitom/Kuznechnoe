@@ -24,6 +24,7 @@ import { elevations } from './frontage.js'
 import { gardenObstacles } from './pondGardens.js'
 import { hospitalId, hospitalObstacles } from './hospitalPlan.js'
 import { restHouseId, restHouseObstacles } from './restHousePlan.js'
+import { fireStationId, fireStationObstacles } from './fireStationPlan.js'
 import { shelterObstacles } from './entrancePlan.js'
 import { centreRoofs, centreFences, centrePlatforms, crossingPosts, waysideCross, gardenPoles } from './centrePlan.js'
 import { signalFoot, wirePosts } from './railFootpath.js'
@@ -180,6 +181,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   if (data.buildings.some(([id]) => id === cornerId)) for (const p of yardObstacles()) index(p)
   if (data.buildings.some(([id]) => id === hospitalId)) for (const item of hospitalObstacles()) index(item)
   if (data.buildings.some(([id]) => id === restHouseId)) for (const item of restHouseObstacles()) index(item)
+  if (data.buildings.some(([id]) => id === fireStationId)) for (const item of fireStationObstacles()) index(item)
   if (data.buildings.some(([id]) => id === 223392936)) {
     for (const { ring } of newPlots) index(ring)
     for (const { ring } of gardenRoofs) index(ring)

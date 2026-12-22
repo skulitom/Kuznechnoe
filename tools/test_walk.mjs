@@ -4696,8 +4696,13 @@ import {
   smallBooth,
 } from '../src/terracePlan.js'
 
+import { gradeFireStation } from '../src/fireStationPlan.js'
+
 test('Yubileynaya upper entrances and parking court retain separate levels and gentle drives', () => {
-  const result = audit(town, H).issues
+  // The first street runs past the fire station, whose grading levels it.
+  const grid = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2).slice()
+  gradeFireStation(grid)
+  const result = audit(town, sampler(grid)).issues
   for (const id of [137, 139, 140, 198, 752, 764]) {
     const row = result.find(([i]) => i === id)
     assert.ok(row[4] <= 0.18 && row[6] < 0.09 && row[8] <= 0.05, JSON.stringify(row))

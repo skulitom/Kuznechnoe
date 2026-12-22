@@ -2,6 +2,7 @@ import * as T from 'three'
 import { onForecourt } from './stationPlan.js'
 import { inLakeBend } from './lakeRoad.js'
 import { cellKey, edgeDetail } from './spatialBatches.js'
+import { onFireStation } from './fireStationPlan.js'
 
 // The pole, outreach and reflector all use the same site-local frame. The
 // lighting pass receives the world position under the glass, including on
@@ -160,7 +161,7 @@ function concrete(c, w, h) {
 }
 
 // Roadside lights at 39 m centres, excluding the separately modelled stretches.
-function* roadLampSites(roads) {
+export function* roadLampSites(roads) {
   for (const [line, w] of roads) {
     if (w < 5) continue
     let carry = 13
@@ -187,7 +188,10 @@ function* roadLampSites(roads) {
           // Put the lamp stems behind the raised footway and outside the bus bay.
           const off = w / 2 + (w === 7.5 && x > 1028 && x < 1240 && z > 150 && z < 368
             ? (x > 1057 && x < 1080 ? 10.5 : 2.9) : 1.2)
-          yield [x - Math.sin(ang) * off, z + Math.cos(ang) * off, ang]
+          const foot = [x - Math.sin(ang) * off, z + Math.cos(ang) * off, ang]
+          // The fire engines need a clear apron, so light it from across the road.
+          yield onFireStation(...foot.slice(0, 2), 1.6)
+            ? [x + Math.sin(ang) * off, z - Math.cos(ang) * off, ang + Math.PI] : foot
         }
         carry += 39
       }

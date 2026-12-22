@@ -65,6 +65,8 @@ import { hospital } from './hospital.js'
 import { hospitalId, hospitalYardId, hospitalFloor } from './hospitalPlan.js'
 import { restHouse } from './restHouse.js'
 import { restHouseId, restHouseFloor } from './restHousePlan.js'
+import { fireStation } from './fireStation.js'
+import { fireStationId, fireStationFloor } from './fireStationPlan.js'
 import { streetMarket } from './streetMarket.js'
 import { lakeApproach, lakeRoad } from './lakeRoad.js'
 
@@ -273,7 +275,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       id === 1302596858 ||
       id === magnitId || id === kioskId ||
       id === 171778300 ||
-      id === hospitalId || id === hospitalYardId || id === restHouseId
+      id === hospitalId || id === hospitalYardId || id === restHouseId || id === fireStationId
     ) {
       // Keep the original seed sequence for unrelated scenery and trees.
       rand()
@@ -562,6 +564,14 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       continue
     }
     if (fairDrive(line)) continue // inside the continuous paved forecourt
+    if (line[0][0] === 1249.8 && line[0][1] === -147.8) {
+      // Between the side street and Pionerskaya, Sadovaya is packed red earth.
+      const turn = line.findIndex(([x, z]) => x === 1278 && z === -227.9)
+      strip(roads, line.slice(0, turn + 1), gravelWidth(w), 0.052, 0xc6bba3)
+      strip(asphalt, line.slice(0, turn + 1), w, 0.07, 0x808080)
+      strip(downhill, line.slice(turn), w + 1.3, 0.075, 0xb5a095, 4.6)
+      continue
+    }
     if (line[0][0] === 1077.4 && line[0][1] === 318) {
       strip(roseRoad, line, 4.42, 0.064, 0xc7a693, 4.25)
       continue
@@ -1067,6 +1077,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   if (transformer) transformerHouse(transformer[1], { garageBatches, H, frame, rod, solid, scene, Batch, surface, apron })
   hospital({ data, frame, H, scene, rod, cable, solid, tops, plants, asphalt, surface, season, Batch })
   restHouse({ data, frame, H, scene, rod, solid, tops, plants, petals, asphalt, surface, season, Batch })
+  fireStation({ data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, paint, surface, season, Batch })
   westRoad({
     garageBatches,
     tops,
@@ -1819,6 +1830,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     rocks,
     pondRocks,
     roof,
-    stairHeight: (x, z, h) => churchFloor(x, z, localFloor(x, z, stairHeight(x, z, restHouseFloor(x, z, hospitalFloor(x, z, h))))),
+    stairHeight: (x, z, h) =>
+      churchFloor(x, z, localFloor(x, z, stairHeight(x, z, hospitalFloor(x, z, restHouseFloor(x, z, fireStationFloor(x, z, h)))))),
   }
 }

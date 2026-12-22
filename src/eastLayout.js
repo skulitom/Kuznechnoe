@@ -24,6 +24,7 @@ import { slopeCars } from './novostroyekAscent.js'
 import { yardCars } from './shopPlan.js'
 import { approachCars, approachTrees } from './shopApproaches.js'
 import { courtParked, officeTrees, officeObstacles } from './gagarinaCourt.js'
+import { stationCars } from './fireStationPlan.js'
 import { elevations } from './frontage.js'
 import { mail } from './plazas.js'
 import { visitorCar } from './restHousePlan.js'
@@ -64,6 +65,7 @@ export const parked = [
   ...kniCars,
   ...fountainCars,
   ...fairCars,
+  ...stationCars,
   retailCar,
   [951.17, 1094.09, 1.04, 0x383c42, 'suv'],
   [937.11, 1097.45, -0.716, 0x96221b, 'hatch'],

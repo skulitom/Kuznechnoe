@@ -13,6 +13,7 @@ import {
   School,
   Hospital,
   BedDouble,
+  Flame,
   Store,
   UtilityPole,
   RadioTower,
@@ -1242,6 +1243,34 @@ export const places = [
     render: true,
     about:
       'A drive climbs from Privokzalnaya through the birches to the brick house where locomotive crews rest between shifts. Four windows light the stairs in the projecting tower, with the entrance on its right. Walk around the left end to see the blue gable.',
+  },
+  {
+    id: 'fire-station',
+    shortRu: 'Пожарная часть',
+    aboutRu:
+      'С Пионерской видны белые кирпичные стены, оранжевый фронтон и двое серо-голубых ворот. Обойдите здание справа: на боковой стене — выцветшая пожарная роспись, дальше дворик с цветами и служебный вход. С Садовой сюда поднимаются по старым бетонным ступеням.',
+    name: 'Fire station No. 144',
+    ru: 'Садовая улица, 1',
+    label: 'Fire station',
+    icon: Flame,
+    pose: [1310, -258, 3.62, 0.46, 52, 20],
+    walk: [1313.4, -277.6],
+    heading: 205,
+    tilt: -0.05,
+    walkFov: 62,
+    otherWalk: {
+      ru: 'Двор и роспись',
+      en: 'Yard and mural',
+      walk: [1294.4, -248.8],
+      heading: 92,
+      tilt: -0.05,
+      walkFov: 70,
+    },
+    high: 11,
+    photos: ['fire-station'],
+    render: true,
+    about:
+      'From Pionerskaya you see white brick walls, an orange gable and two pairs of grey-blue doors. Walk round to the right for the faded fire safety mural and a small yard with flower beds and the staff door. From Sadovaya, old concrete steps climb to the same yard.',
   },
 ]
 export const photos = {

@@ -4,6 +4,7 @@ import { pastStationGardens } from './stationGardens.js'
 import { pastPond, pondBanks } from './forestPondPlan.js'
 import { pastFountain } from './fountainPlan.js'
 import { pastShops } from './shopApproaches.js'
+import { pastFireStation } from './fireStationPlan.js'
 import { churchOpening, churchGrade } from './churchPlan.js'
 import { atGardenTurn, centreGrade, centreMeadow } from './centrePlan.js'
 export { pineTrail, trailX } from './ridgeClearings.js'
@@ -25,6 +26,7 @@ export function eastMap(data) {
   corrected.lakes = pondBanks(corrected.lakes)
   if (!mapped) corrected.roads = [...data.roads, [ridgeTrack, 3.38, true, '', false, null]]
   corrected.roads = corrected.roads.map(pastFountain).map(pastPond).map(pastStationGardens).map(pastShops)
+    .map(pastFireStation)
   return corrected
 }
 
