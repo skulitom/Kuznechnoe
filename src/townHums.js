@@ -1,4 +1,4 @@
-import { bandpass, dice, seamless, strike, tau } from './synth.js'
+import { bandpass, dice, impact, seamless, tau } from './synth.js'
 import { bubbles } from './stepAudio.js'
 import { fade, nearest, outline } from './nearby.js'
 import { inSlices } from './frameBudget.js'
@@ -137,10 +137,13 @@ const loops = {
   ], [[150, 0.5, 0.05], [720, 0.5, 0.012]]),
   *clock(random) {
     const wave = new Float32Array(2 * rate)
-    for (const [at, pitch, level] of [[0.02, 1, 0.3], [1.02, 0.9, 0.25]]) {
+    // The escapement drops on one side, then on the other, inside a thin case.
+    for (const [at, level, balance] of [
+      [0.02, 0.42, [-44, -32, -19, -10, -8, -5, -6, -14]], [1.02, 0.35, [-44, -31, -16, -8, -7, -6, -8, -17]],
+    ]) {
       yield
-      strike(wave, rate, random, { at, level, modes: [[2150 * pitch, 1, 210], [3480 * pitch, 0.6, 290], [610 * pitch, 0.5, 95]] })
-      strike(wave, rate, random, { at: at + 0.031, level: level * 0.3, modes: [[2600 * pitch, 1, 260], [820 * pitch, 0.5, 130]] })
+      impact(wave, rate, random, { at, level, balance, decay: 75 })
+      impact(wave, rate, random, { at: at + 0.024 + 0.008 * random(), level: level * 0.35, balance, decay: 90 })
     }
     return wave
   },
@@ -150,12 +153,13 @@ const loops = {
   ], [[210, 0.5, 0.12], [900, 0.4, 0.05], [2600, 0.6, 0.009]]),
   *sill(random) {
     const wave = new Float32Array(9 * rate)
-    for (let i = 0; i < 165; i++) {
+    // Drops on thin tin. The sheet is nailed down, so it knocks and does not ring.
+    for (let i = 0; i < 230; i++) {
       if (i % 6 === 0) yield
-      const heavy = random() < 0.16, pitch = (heavy ? 330 : 620) * (1 + 0.9 * random())
-      strike(wave, rate, random, {
-        at: 0.02 + 8.7 * random(), soft: 0.0006, level: (heavy ? 0.2 : 0.12) * (0.2 + 0.8 * random() ** 2),
-        modes: [[pitch, 1, heavy ? 34 : 58], [pitch * 2.32, 0.6, 85], [pitch * 4.1, 0.3, 150]],
+      const heavy = random() < 0.16, lean = 5 * (random() - 0.5)
+      impact(wave, rate, random, {
+        at: 0.02 + 8.7 * random(), level: (heavy ? 0.34 : 0.2) * (0.12 + 0.88 * random() ** 3), decay: heavy ? 42 : 70, tilt: 0.4,
+        balance: (heavy ? [-26, -14, -6, -4, -7, -12, -17, -24] : [-38, -24, -12, -6, -5, -8, -12, -19]).map((v, b) => v + lean * (b - 4) / 3),
       })
     }
     return wave
@@ -168,10 +172,10 @@ const loops = {
       const pitch = 640 + 1500 * random()
       for (let at = every * random(); at < 8.8; at += every * (0.86 + 0.28 * random())) {
         yield
-        if (pool) bubbles(wave, rate, random, { at, length: 0.004, count: 1, low: pitch * 0.94, high: pitch * 1.06, level: level * 1.6 })
-        strike(wave, rate, random, {
-          at, level: level * (pool ? 0.35 : 0.9), modes: [[pitch * 1.4, 1, 190], [pitch * 2.9, 0.6, 280], [pitch * 0.37, 0.4, 120]],
+        impact(wave, rate, random, {
+          at, level: level * (pool ? 0.48 : 1.45), decay: 80, balance: [-40, -28, -16, -9, -6, -5, -8, -14],
         })
+        if (pool) bubbles(wave, rate, random, { at: at + 0.012, length: 0.02, count: 3, low: pitch * 0.8, high: pitch * 1.3, level: level * 1.1 })
       }
     }
     return wave

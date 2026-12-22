@@ -1,134 +1,128 @@
-import { creak, dice, draw, even, grains, puff, strike } from './synth.js'
+import { balance, bandpass, dice, draw, even, puff, tau } from './synth.js'
 
 const rate = 32000
 export const takes = 6
 
-// Every step is a heel, a roll of the foot and a push from the toes. The
-// ground decides what each of them stirs up. Levels are relative to walking
-// on snow, which is a recording. Every take has the same loudness before `gain`.
-const thud = (w, r, at, level, hertz = 92) => strike(w, rate, r, {
-  at, level, soft: 0.004, modes: [[hertz, 1, 42], [hertz * 1.9, 0.36, 66]],
-})
+// A sole on the ground is all noise. The heel lands and the foot rolls down,
+// the toes push off, and whatever lies loose underneath gives way in many
+// small dry cracks. The ground decides how hard, how loose and how bright.
+//   octaves  the balance from 40 Hz to 16 kHz, in decibels
+//   hard     how fast the first contact dies away, per second
+//   settle   level and decay of the shoe and ground coming to rest
+//   toe      level of the push at the end of the step
+//   loose    small cracks per step, and how long each one lasts
+//   drag     brushing between the heel and the toes
+//   body     hollow floors answer at [hertz, sharpness, level]
 const grounds = {
-  asphalt: { gain: 0.18, seconds: 0.3, paint(w, r, toe) {
-    thud(w, r, 0.004, 0.5, 108)
-    puff(w, rate, r, { at: 0.004, attack: 0.002, decay: 120, length: 0.06, hertz: 1900, level: 1.5 })
-    puff(w, rate, r, { at: 0.03, attack: 0.03, decay: 30, length: 0.2, hertz: 3300, level: 0.42, rough: 0.8 })
-    puff(w, rate, r, { at: toe, attack: 0.012, decay: 55, length: 0.1, hertz: 2700, level: 0.72, rough: 0.7 })
-    grains(w, rate, r, { at: 0.01, length: toe, count: 5, low: 2300, high: 5600, level: 0.13, decay: 600 })
-  } },
-  concrete: { gain: 0.2, seconds: 0.3, paint(w, r, toe) {
-    thud(w, r, 0.004, 0.6, 121)
-    strike(w, rate, r, { at: 0.004, level: 0.3, modes: [[690, 1, 150], [1430, 0.7, 210], [2350, 0.4, 290]] })
-    puff(w, rate, r, { at: 0.004, attack: 0.002, decay: 140, length: 0.05, hertz: 2300, level: 1.2 })
-    puff(w, rate, r, { at: toe, attack: 0.01, decay: 60, length: 0.1, hertz: 2900, level: 0.64, rough: 0.6 })
-  } },
-  tile: { gain: 0.142, seconds: 0.26, paint(w, r, toe) {
-    thud(w, r, 0.004, 0.4, 134)
-    strike(w, rate, r, { at: 0.004, level: 0.42, modes: [[1180, 1, 170], [2260, 0.6, 240], [3480, 0.24, 330]] })
-    puff(w, rate, r, { at: 0.004, attack: 0.0015, decay: 170, length: 0.04, hertz: 2800, level: 1 })
-    strike(w, rate, r, { at: toe, level: 0.13, modes: [[1390, 1, 210], [2620, 0.5, 300]] })
-    puff(w, rate, r, { at: toe, attack: 0.008, decay: 80, length: 0.08, hertz: 3100, level: 0.34 })
-  } },
+  asphalt: { gain: 0.2, octaves: [-15, -10, -4, -5, -9, -13, -17, -27],
+    hard: 420, settle: [0.2, 48], toe: 0.4, loose: [26, 1500], drag: 0.05 },
+  concrete: { gain: 0.18, octaves: [-13, -8, -3, -5, -12, -18, -23, -34],
+    hard: 460, settle: [0.18, 42], toe: 0.36, loose: [7, 1600], drag: 0.03 },
+  tile: { gain: 0.125, octaves: [-17, -11, -5, -4, -8, -13, -19, -29],
+    hard: 640, settle: [0.12, 55], toe: 0.32, loose: [3, 1900], drag: 0.02 },
   // Slippers on parquet at home, soft soles on the shop floor.
-  boards: { gain: 0.142, seconds: 0.36, paint(w, r, toe, take) {
-    strike(w, rate, r, { at: 0.004, level: 0.7, soft: 0.005, modes: [[88, 1, 36], [171, 0.7, 48], [302, 0.3, 70]] })
-    puff(w, rate, r, { at: 0.006, attack: 0.012, decay: 46, length: 0.13, hertz: 640, level: 0.7 })
-    puff(w, rate, r, { at: toe, attack: 0.02, decay: 48, length: 0.12, hertz: 980, level: 0.4 })
-    if (take === 2 || take === 5)
-      creak(w, rate, r, { at: 0.07, length: 0.2, from: 74, to: 46, hertz: [430, 890, 1390], level: 0.11 })
-  } },
-  carriage: { gain: 0.18, seconds: 0.36, paint(w, r, toe) {
-    strike(w, rate, r, { at: 0.004, level: 0.7, soft: 0.003, modes: [[71, 1, 21], [143, 0.8, 28], [262, 0.5, 38], [517, 0.2, 60]] })
-    puff(w, rate, r, { at: 0.004, attack: 0.004, decay: 80, length: 0.08, hertz: 1100, level: 0.7 })
-    strike(w, rate, r, { at: toe, level: 0.2, soft: 0.004, modes: [[137, 1, 34], [281, 0.6, 46]] })
-  } },
-  wood: { gain: 0.24, seconds: 0.42, paint(w, r, toe, take) {
-    const board = 0.9 + 0.045 * take
-    strike(w, rate, r, { at: 0.004, level: 0.8, soft: 0.002, modes: [
-      [112 * board, 1, 24], [203 * board, 0.85, 33], [356 * board, 0.55, 46], [612 * board, 0.3, 72], [1080 * board, 0.12, 120],
-    ] })
-    puff(w, rate, r, { at: 0.004, attack: 0.002, decay: 110, length: 0.06, hertz: 1500, level: 0.7 })
-    strike(w, rate, r, { at: toe, level: 0.26, soft: 0.003, modes: [[197 * board, 1, 38], [340 * board, 0.6, 52]] })
-    puff(w, rate, r, { at: toe, attack: 0.012, decay: 60, length: 0.1, hertz: 1900, level: 0.24, rough: 0.6 })
-    if (take % 3 === 1)
-      creak(w, rate, r, { at: 0.09, length: 0.25, from: 58, to: 92, hertz: [510, 1040, 1720], level: 0.13 })
-  } },
-  metal: { gain: 0.215, seconds: 0.5, paint(w, r, toe, take) {
-    const sheet = 0.88 + 0.05 * take
-    strike(w, rate, r, { at: 0.004, level: 0.6, soft: 0.002, modes: [
-      [93 * sheet, 1, 16], [217 * sheet, 0.8, 19], [389 * sheet, 0.5, 24], [743 * sheet, 0.3, 34], [1310 * sheet, 0.15, 52],
-    ] })
-    puff(w, rate, r, { at: 0.004, attack: 0.002, decay: 100, length: 0.07, hertz: 2100, level: 0.6 })
-    strike(w, rate, r, { at: toe, level: 0.22, soft: 0.004, modes: [[241 * sheet, 1, 23], [431 * sheet, 0.5, 31]] })
-  } },
-  gravel: { gain: 0.25, seconds: 0.36, paint(w, r, toe) {
-    thud(w, r, 0.006, 0.4, 88)
-    puff(w, rate, r, { at: 0.004, attack: 0.012, decay: 26, length: 0.28, hertz: 1450, level: 0.8, rough: 1 })
-    grains(w, rate, r, { at: 0.004, length: 0.1, count: 26, low: 1300, high: 5200, level: 0.36, decay: 520, bias: 1.4 })
-    grains(w, rate, r, { at: toe, length: 0.13, count: 20, low: 1700, high: 6400, level: 0.27, decay: 620, bias: 1.2 })
-  } },
+  boards: { gain: 0.1, octaves: [-9, -5, -4, -8, -16, -23, -31, -42],
+    hard: 210, settle: [0.24, 50], toe: 0.3, loose: [0, 900], drag: 0.03, body: [[168, 3, 0.8], [317, 3.5, 0.6]] },
+  carriage: { gain: 0.13, octaves: [-8, -5, -4, -7, -14, -20, -28, -38],
+    hard: 300, settle: [0.26, 38], toe: 0.36, loose: [2, 1300], drag: 0.03, body: [[143, 4, 0.9], [262, 4, 0.6]] },
+  wood: { gain: 0.15, octaves: [-11, -7, -3, -6, -13, -19, -26, -37],
+    hard: 380, settle: [0.2, 44], toe: 0.36, loose: [4, 1400], drag: 0.03, body: [[203, 4, 0.8], [348, 4.5, 0.9], [590, 5, 0.4]] },
+  metal: { gain: 0.14, octaves: [-11, -7, -5, -5, -9, -13, -19, -28],
+    hard: 420, settle: [0.2, 30], toe: 0.34, loose: [3, 1500], drag: 0.03, body: [[217, 7, 0.8], [471, 8, 0.8], [905, 8, 0.4]] },
+  gravel: { gain: 0.21, octaves: [-22, -16, -10, -5, -4, -8, -12, -20],
+    hard: 260, settle: [0.2, 30], toe: 0.62, loose: [150, 620], drag: 0.07 },
   // Loose granite between the sleepers shifts and clacks.
-  ballast: { gain: 0.215, seconds: 0.44, paint(w, r, toe) {
-    thud(w, r, 0.006, 0.36, 98)
-    grains(w, rate, r, { at: 0.004, length: 0.12, count: 13, low: 780, high: 2900, level: 0.62, decay: 260, bias: 1.3 })
-    grains(w, rate, r, { at: toe, length: 0.2, count: 12, low: 950, high: 3600, level: 0.45, decay: 310 })
-    puff(w, rate, r, { at: 0.01, attack: 0.02, decay: 21, length: 0.32, hertz: 1100, level: 0.42, rough: 1 })
-  } },
-  earth: { gain: 0.18, seconds: 0.32, paint(w, r, toe) {
-    thud(w, r, 0.005, 0.8, 81)
-    puff(w, rate, r, { at: 0.004, attack: 0.01, decay: 48, length: 0.12, hertz: 720, level: 0.7 })
-    puff(w, rate, r, { at: toe, attack: 0.02, decay: 42, length: 0.14, hertz: 1700, level: 0.46, rough: 0.9 })
-    grains(w, rate, r, { at: 0.012, length: 0.18, count: 8, low: 1500, high: 4300, level: 0.13, decay: 640 })
-  } },
-  sand: { gain: 0.17, seconds: 0.4, paint(w, r, toe) {
-    thud(w, r, 0.008, 0.3, 74)
-    puff(w, rate, r, { at: 0.004, attack: 0.045, decay: 22, length: 0.3, hertz: 1050, q: 0.5, level: 0.8, rough: 0.3 })
-    puff(w, rate, r, { at: toe, attack: 0.05, decay: 24, length: 0.26, hertz: 2100, q: 0.5, level: 0.5, rough: 0.35 })
-  } },
-  stone: { gain: 0.17, seconds: 0.26, paint(w, r, toe) {
-    thud(w, r, 0.004, 0.36, 128)
-    strike(w, rate, r, { at: 0.004, level: 0.22, modes: [[930, 1, 230], [1870, 0.8, 300], [3120, 0.5, 380]] })
-    puff(w, rate, r, { at: 0.004, attack: 0.0015, decay: 150, length: 0.05, hertz: 2500, level: 1.1 })
-    puff(w, rate, r, { at: toe, attack: 0.018, decay: 44, length: 0.12, hertz: 4100, level: 0.6, rough: 1 })
-  } },
-  grass: { gain: 0.15, seconds: 0.4, paint(w, r, toe) {
-    thud(w, r, 0.008, 0.36, 76)
-    puff(w, rate, r, { at: 0, attack: 0.055, decay: 19, length: 0.3, hertz: 2500, q: 0.5, level: 0.7, rough: 0.55 })
-    puff(w, rate, r, { at: toe, attack: 0.04, decay: 25, length: 0.24, hertz: 4000, q: 0.6, level: 0.54, rough: 0.7 })
-    grains(w, rate, r, { at: 0.03, length: 0.24, count: 12, low: 2600, high: 7000, level: 0.07, decay: 800 })
-  } },
+  ballast: { gain: 0.2, octaves: [-19, -13, -8, -4, -4, -9, -14, -23],
+    hard: 280, settle: [0.2, 26], toe: 0.7, loose: [58, 330], drag: 0.05 },
+  earth: { gain: 0.125, octaves: [-13, -8, -4, -5, -10, -15, -20, -28],
+    hard: 230, settle: [0.26, 46], toe: 0.42, loose: [34, 1000], drag: 0.06 },
+  sand: { gain: 0.15, octaves: [-16, -11, -6, -5, -7, -11, -15, -21],
+    hard: 90, settle: [0.3, 32], toe: 0.6, loose: [210, 1500], drag: 0.13 },
+  stone: { gain: 0.15, octaves: [-15, -9, -4, -4, -9, -14, -19, -29],
+    hard: 560, settle: [0.15, 50], toe: 0.42, loose: [18, 1700], drag: 0.05 },
+  grass: { gain: 0.165, octaves: [-19, -14, -9, -6, -6, -8, -11, -17],
+    hard: 120, settle: [0.28, 34], toe: 0.6, loose: [90, 1300], drag: 0.15 },
   // Needles and moss give way softly, and now and then a twig snaps.
-  litter: { gain: 0.175, seconds: 0.42, paint(w, r, toe, take) {
-    thud(w, r, 0.008, 0.66, 72)
-    puff(w, rate, r, { at: 0, attack: 0.04, decay: 22, length: 0.28, hertz: 1500, q: 0.5, level: 0.6, rough: 0.7 })
-    puff(w, rate, r, { at: toe, attack: 0.03, decay: 27, length: 0.22, hertz: 2700, q: 0.6, level: 0.42, rough: 0.9 })
-    grains(w, rate, r, { at: 0.02, length: 0.27, count: 15, low: 1700, high: 5200, level: 0.14, decay: 560 })
-    if (take === 3) strike(w, rate, r, { at: 0.07, level: 0.5, modes: [[1270, 1, 170], [2480, 0.8, 230], [4100, 0.4, 320]] })
-  } },
-  leaves: { gain: 0.21, seconds: 0.5, paint(w, r, toe) {
-    thud(w, r, 0.008, 0.36, 74)
-    puff(w, rate, r, { at: 0, attack: 0.05, decay: 13, length: 0.4, hertz: 3700, q: 0.45, level: 0.7, rough: 1 })
-    grains(w, rate, r, { at: 0.004, length: 0.2, count: 46, low: 2100, high: 8200, level: 0.29, decay: 680, bias: 1.2 })
-    grains(w, rate, r, { at: toe, length: 0.26, count: 40, low: 2500, high: 9000, level: 0.24, decay: 740 })
-  } },
-  bog: { gain: 0.2, seconds: 0.48, paint(w, r, toe) {
-    thud(w, r, 0.01, 0.56, 69)
-    puff(w, rate, r, { at: 0, attack: 0.04, decay: 21, length: 0.3, hertz: 820, q: 0.8, level: 0.7, rough: 0.6 })
-    bubbles(w, rate, r, { at: toe, length: 0.24, count: 9, low: 330, high: 1250, level: 0.36 })
-  } },
+  litter: { gain: 0.145, octaves: [-15, -10, -5, -5, -8, -11, -15, -22],
+    hard: 140, settle: [0.3, 36], toe: 0.55, loose: [95, 1000], drag: 0.1, twig: true },
+  leaves: { gain: 0.215, octaves: [-21, -16, -11, -7, -6, -6, -9, -14],
+    hard: 130, settle: [0.26, 24], toe: 0.75, loose: [260, 900], drag: 0.12 },
+  bog: { gain: 0.17, octaves: [-16, -10, -4, -4, -9, -15, -22, -32],
+    hard: 90, settle: [0.36, 26], toe: 0.6, loose: [20, 420], drag: 0.12, water: true },
 }
 
-// Drops and trapped air rise in pitch as they close.
+// The first contact is over in a few milliseconds. The rest comes to rest
+// slowly and much more quietly.
+function contact(wave, random, at, level, hard, [rest, slow]) {
+  const first = Math.round(at * rate)
+  for (let i = first; i < wave.length; i++) {
+    const t = (i - first) / rate, fall = (1 - rest) * Math.exp(-hard * t) + rest * Math.exp(-slow * t)
+    if (fall < 0.001) break
+    wave[i] += level * Math.min(1, t / 0.0004) * fall * (2 * random() - 1)
+  }
+}
+// Loose ground cracks most as the weight comes on and again under the toes.
+// A few cracks are strong and most are faint.
+function crumble(wave, random, at, toe, push, [count, decay]) {
+  for (let i = 0; i < count; i++) {
+    const late = random() < 0.35 + 0.3 * push
+    const first = Math.round((late ? toe : at) * rate - Math.log(1 - 0.98 * random()) * (late ? 0.034 : 0.026) * rate)
+    const fall = Math.exp(-decay * (0.7 + 1.1 * random()) / rate)
+    let envelope = Math.min(1, 0.05 * (1 - random()) ** -0.75) * (late ? push : 1) * (random() < 0.5 ? -1 : 1)
+    for (let j = first; j < wave.length && Math.abs(envelope) > 0.001; j++) {
+      wave[j] += envelope * (0.4 + 1.2 * random() - (j - first) % 2)
+      envelope *= fall
+    }
+  }
+}
+function brush(wave, random, at, end, level) {
+  const first = Math.round(at * rate), size = Math.round((end - at) * rate)
+  let catching = 1, next = 0
+  for (let j = 0; j < size && first + j < wave.length; j++) {
+    if (j >= next) {
+      next = j + rate * (0.002 + 0.007 * random())
+      catching = 0.25 + 1.5 * random() ** 2
+    }
+    wave[first + j] += level * catching * Math.sin(Math.PI * j / size) ** 2 * (2 * random() - 1)
+  }
+}
+function paint(wave, random, take, { octaves, hard, settle, toe, loose, drag, body, twig, water }) {
+  // The edge of the heel, the flat of the sole a moment later, then the toes.
+  const flat = 0.007 + 0.011 * random(), push = 0.115 + 0.045 * random()
+  contact(wave, random, 0.003, 0.75 + 0.25 * random(), hard, settle)
+  contact(wave, random, 0.003 + flat, 0.45 + 0.3 * random(), hard * 0.8, settle)
+  contact(wave, random, push, toe * (0.75 + 0.4 * random()), hard * 0.6, settle)
+  crumble(wave, random, 0.004, push, toe, loose)
+  brush(wave, random, 0.015, push + 0.09, drag)
+  if (twig && take === 3) for (const late of [0, 0.009, 0.031]) contact(wave, random, 0.06 + late, 0.7 - 12 * late, 900, [0.03, 120])
+  if (body) {
+    const dry = wave.slice()
+    for (const [hertz, sharpness, level] of body) {
+      const ring = bandpass(hertz * (0.94 + 0.12 * random()), sharpness, rate)
+      for (let i = 0; i < wave.length; i++) wave[i] += 5 * level * ring(dry[i])
+    }
+  }
+  balance(wave, rate, octaves.map(level => level + 3 * (random() - 0.5)))
+  if (water) {
+    let peak = 0
+    for (const v of wave) peak = Math.max(peak, Math.abs(v))
+    bubbles(wave, rate, random, { at: push, length: 0.16, count: 5, low: 300, high: 900, level: 0.16 * peak })
+  }
+}
+
+// Trapped air rings for a moment as it reaches the surface. Small bubbles are
+// high and short. Most are faint, or the water would sound like a flute.
 export function bubbles(wave, rate, random, { at, length, count, low, high, level }) {
   for (let i = 0; i < count; i++) {
-    const first = Math.round((at + length * random()) * rate), seconds = 0.018 + 0.05 * random()
-    const from = low * (high / low) ** random(), sweep = 0.4 + 0.9 * random(), gain = level * (0.2 + 0.8 * random() ** 2)
+    const first = Math.round((at + length * random()) * rate)
+    const from = low * (high / low) ** random(), sweep = 0.05 + 0.22 * random() ** 2
+    const fall = from * (0.05 + 0.05 * random()), gain = level * (0.12 + 0.88 * random() ** 4)
     let phase = 0
-    for (let j = 0; j < seconds * rate && first + j < wave.length; j++) {
-      const p = j / (seconds * rate)
-      phase += 2 * Math.PI * from * (1 + sweep * p) / rate
-      wave[first + j] += gain * Math.min(1, p * 12) * (1 - p) ** 2 * Math.sin(phase)
+    for (let j = 0; first + j < wave.length; j++) {
+      const t = j / rate, ring = Math.exp(-fall * t)
+      if (ring < 0.004) break
+      phase += tau * from * (1 + sweep * Math.min(1, t * fall / 3)) / rate
+      wave[first + j] += gain * Math.min(1, t * from / 1.5) * ring * Math.sin(phase)
     }
   }
 }
@@ -136,13 +130,14 @@ export function bubbles(wave, rate, random, { at, length, count, low, high, leve
 export const surfaces = Object.keys(grounds)
 export const stepGain = name => grounds[name].gain
 export function stepSound(context, name, take) {
-  const { seconds, paint } = grounds[name]
   const random = dice(1 + surfaces.indexOf(name) * 7919 + take * 104729)
   // Warm up the generator. Close seeds start with close numbers.
   for (let i = 0; i < 8; i++) random()
-  return draw(context, seconds, rate, wave => {
-    paint(wave, random, 0.105 + 0.03 * random(), take)
+  return draw(context, 0.42, rate, wave => {
+    paint(wave, random, take, grounds[name])
     even(wave, rate, 0.14)
+    // Take the edge off a single sharp click, and keep the weight of the step.
+    for (let i = 0; i < wave.length; i++) wave[i] = 0.75 * Math.tanh(wave[i] / 0.75)
   })
 }
 

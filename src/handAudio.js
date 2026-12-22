@@ -1,6 +1,6 @@
 import { aboard } from './stationPlan.js'
 import { inStairs } from './stairPlan.js'
-import { creak, dice, draw, finish, puff, strike } from './synth.js'
+import { dice, draw, finish, impact, puff } from './synth.js'
 
 const rate = 32000
 
@@ -21,23 +21,21 @@ export function handWatch() {
 }
 
 const recipes = {
-  switch: { gain: 0.06, seconds: 0.07, paint(w, r) {
-    for (const [at, level] of [[0.002, 1], [0.016, 0.45]])
-      strike(w, rate, r, { at, level, modes: [[2350, 1, 330], [3900, 0.6, 420], [980, 0.4, 260]] })
+  switch: { gain: 0.045, seconds: 0.07, paint(w, r) {
+    for (const [at, level] of [[0.002, 0.5], [0.009, 1], [0.031, 0.25]])
+      impact(w, rate, r, { at, level, balance: [-40, -30, -18, -11, -9, -6, -4, -8], decay: 90 })
   } },
-  bench: { gain: 0.07, seconds: 0.5, paint(w, r) {
-    strike(w, rate, r, { at: 0.03, level: 0.5, soft: 0.006, modes: [[126, 1, 30], [243, 0.5, 42]] })
-    puff(w, rate, r, { at: 0, attack: 0.05, decay: 14, length: 0.3, hertz: 1500, q: 0.5, level: 0.4, rough: 0.5 })
-    creak(w, rate, r, { at: 0.1, length: 0.28, from: 66, to: 41, hertz: [520, 1080, 1690], level: 0.1 })
+  bench: { gain: 0.055, seconds: 0.45, paint(w, r) {
+    impact(w, rate, r, { at: 0.05, level: 0.5, balance: [-12, -6, -4, -7, -13, -19, -26, -36], decay: 34 })
+    puff(w, rate, r, { at: 0, attack: 0.07, decay: 12, length: 0.36, hertz: 1100, q: 0.5, level: 0.7, rough: 0.5 })
   } },
   couch: { gain: 0.06, seconds: 0.6, paint(w, r) {
-    puff(w, rate, r, { at: 0, attack: 0.09, decay: 9, length: 0.5, hertz: 520, q: 0.5, level: 1, rough: 0.4 })
-    puff(w, rate, r, { at: 0.08, attack: 0.08, decay: 11, length: 0.4, hertz: 2200, q: 0.5, level: 0.24, rough: 0.7 })
+    puff(w, rate, r, { at: 0, attack: 0.09, decay: 9, length: 0.5, hertz: 420, q: 0.5, level: 1, rough: 0.4 })
+    puff(w, rate, r, { at: 0.08, attack: 0.08, decay: 11, length: 0.4, hertz: 1700, q: 0.5, level: 0.24, rough: 0.7 })
   } },
-  bed: { gain: 0.07, seconds: 0.95, paint(w, r) {
-    puff(w, rate, r, { at: 0, attack: 0.14, decay: 6, length: 0.8, hertz: 620, q: 0.5, level: 0.9, rough: 0.5 })
-    creak(w, rate, r, { at: 0.12, length: 0.32, from: 52, to: 88, hertz: [640, 1230, 2140], level: 0.12 })
-    strike(w, rate, r, { at: 0.3, level: 0.1, modes: [[310, 1, 9], [466, 0.7, 11], [702, 0.5, 14]] })
+  bed: { gain: 0.065, seconds: 0.95, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.14, decay: 6, length: 0.8, hertz: 480, q: 0.5, level: 0.9, rough: 0.5 })
+    puff(w, rate, r, { at: 0.2, attack: 0.16, decay: 8, length: 0.6, hertz: 1500, q: 0.5, level: 0.3, rough: 0.7 })
   } },
 }
 export const handKinds = Object.keys(recipes)

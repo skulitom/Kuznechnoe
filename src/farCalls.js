@@ -1,4 +1,4 @@
-import { bandpass, dice, finish, grains, path, puff, strike, swell, tau, voice } from './synth.js'
+import { balance, bandpass, dice, finish, impact, path, strike, swell, tau, voice } from './synth.js'
 import { clamp, fade, nearest, outline } from './nearby.js'
 import { inSlices } from './frameBudget.js'
 import { raining } from './conditions.js'
@@ -69,37 +69,39 @@ function overWater({ lakes }, x, z, reach, random) {
 }
 
 // gap: seconds between calls. ref: metres at which the level has halved.
-// Calls that repeat list how many times, and how far apart in seconds.
+// Calls that repeat list how many times, and how far apart in seconds. Takes
+// come in groups of `each`, one group for every animal. It calls again in its
+// own voice, but never twice in quite the same way.
 export const calls = {
   dog: {
-    gain: 0.3, ref: 95, range: 720, takes: 3, repeat: [2, 6], every: [0.42, 1.1],
+    gain: 0.24, ref: 95, range: 720, takes: 12, each: 4, repeat: [2, 7], every: [0.36, 1.3],
     gap: s => s.timeOfDay === 'night' ? 95 : s.timeOfDay === 'evening' ? 60 : 85,
     when: s => s.weather !== 'thunderstorm',
-    site: ({ yards }, s, random) => pick(yards, s.x, s.z, 40, 700, random),
+    site: ({ yards }, s, random) => pick(yards, s.x, s.z, 110, 700, random),
   },
   cock: {
-    gain: 0.24, ref: 120, range: 700, takes: 2, repeat: [1, 2], every: [4.5, 9],
+    gain: 0.17, ref: 120, range: 800, takes: 4, each: 2, repeat: [1, 2], every: [4.5, 9],
     gap: s => s.timeOfDay === 'morning' ? 34 : 210,
     when: s => bright.has(s.timeOfDay) && !raining(s.weather),
-    site: ({ yards }, s, random) => pick(yards, s.x, s.z, 60, 680, random),
+    site: ({ yards }, s, random) => pick(yards, s.x, s.z, 190, 780, random),
   },
   cuckoo: {
-    gain: 0.2, ref: 130, range: 640, takes: 1, repeat: [4, 12], every: [1.16, 1.24], steady: true,
+    gain: 0.2, ref: 130, range: 640, takes: 3, repeat: [4, 12], every: [1.16, 1.24], steady: true,
     gap: s => s.timeOfDay === 'morning' ? 42 : 70,
     when: s => s.season < 2 && s.timeOfDay !== 'night' && !raining(s.weather) && s.weather !== 'snow',
     site: (sites, s, random) => inWoods(sites, s.x, s.z, 90, 420, random),
   },
   woodpecker: {
-    gain: 0.23, ref: 80, range: 380, takes: 3, repeat: [1, 3], every: [3.5, 8],
+    gain: 0.34, ref: 80, range: 380, takes: 3, repeat: [1, 3], every: [3.5, 8],
     gap: s => s.season === 0 ? 38 : 80,
     when: s => s.season !== 2 && bright.has(s.timeOfDay) && !raining(s.weather),
     site: (sites, s, random) => inWoods(sites, s.x, s.z, 35, 240, random),
   },
   crow: {
-    gain: 0.21, ref: 80, range: 420, takes: 3, repeat: [2, 4], every: [0.55, 0.85],
+    gain: 0.18, ref: 80, range: 460, takes: 8, each: 4, repeat: [2, 5], every: [0.5, 1.1],
     gap: s => s.season === 1 ? 110 : 46,
     when: s => s.timeOfDay !== 'night' && !raining(s.weather),
-    site: (_, s, random) => around(s.x, s.z, 45, 300, random),
+    site: (_, s, random) => around(s.x, s.z, 80, 340, random),
   },
   tit: {
     gain: 0.1, ref: 38, range: 150, takes: 2, repeat: [1, 3], every: [1.6, 3.4],
@@ -114,7 +116,7 @@ export const calls = {
     site: (_, s, random) => around(s.x, s.z, 10, 55, random),
   },
   gull: {
-    gain: 0.2, ref: 95, range: 460, takes: 3, repeat: [2, 6], every: [0.4, 0.8],
+    gain: 0.17, ref: 95, range: 460, takes: 8, each: 4, repeat: [2, 6], every: [0.42, 0.95],
     gap: () => 34,
     when: s => s.season !== 3 && s.timeOfDay !== 'night' && s.weather !== 'thunderstorm',
     site: (sites, s, random) => overWater(sites, s.x, s.z, 170, random),
@@ -124,15 +126,6 @@ export const calls = {
     gap: s => s.timeOfDay === 'evening' ? 24 : 40,
     when: s => s.season === 1 && s.timeOfDay !== 'night' && !raining(s.weather),
     site: ({ flats }, s, random) => pick(flats, s.x, s.z, 0, 170, random),
-  },
-  mosquito: {
-    gain: 0.035, ref: 9, range: 40, takes: 2, repeat: [1, 1], every: [1, 1], passing: true,
-    gap: () => 55,
-    when: s => s.season === 1 && (s.timeOfDay === 'evening' || s.timeOfDay === 'night') &&
-      !raining(s.weather) && !s.swimming,
-    site: ({ woods, lakes }, s, random) =>
-      (nearest(woods, s.x, s.z, 12, true).strength || nearest(lakes, s.x, s.z, 30, true).strength) &&
-      around(s.x, s.z, 0.6, 2, random) || undefined,
   },
   bell: {
     gain: 0.3, ref: 210, range: 1500, takes: 1, repeat: [5, 9], every: [2.3, 2.3], steady: true,
@@ -148,7 +141,7 @@ export const calls = {
     site: ({ line }, s, random) => pick(line, s.x, s.z, 900, 2600, random),
   },
   ice: {
-    gain: 0.27, ref: 120, range: 520, takes: 4, repeat: [1, 3], every: [0.8, 4],
+    gain: 0.42, ref: 120, range: 520, takes: 4, repeat: [1, 3], every: [0.8, 4],
     gap: s => s.timeOfDay === 'night' || s.timeOfDay === 'evening' ? 26 : 44,
     when: s => s.season === 3 && !raining(s.weather),
     site: (sites, s, random) => overWater(sites, s.x, s.z, 130, random),
@@ -198,12 +191,12 @@ export function callWatch(data, random = Math.random) {
       const heard = hearing(kind, site, s)
       if (heard.level < 0.004) continue
       const count = Math.round(between(random, ...call.repeat)), times = []
-      let delay = 0, take = Math.floor(random() * call.takes)
+      const each = call.each ?? call.takes, one = Math.floor(random() * call.takes / each) * each
+      let delay = 0, take = Math.floor(random() * each)
       for (let i = 0; i < count; i++) {
-        times.push({ delay, take, level: call.steady ? 1 : between(random, 0.7, 1) })
+        times.push({ delay, take: one + take, level: call.steady ? 1 : between(random, 0.7, 1) })
         delay += between(random, ...call.every)
-        // The same dog barks again. Other callers vary between takes.
-        if (kind !== 'dog') take = (take + 1) % call.takes
+        if (each > 1) take = (take + 1 + Math.floor(random() * (each - 1))) % each
       }
       events.push({ kind, site, ...heard, times, passing: !!call.passing, rate: call.steady ? 1 : between(random, 0.94, 1.07) })
     }
@@ -214,52 +207,67 @@ export function callWatch(data, random = Math.random) {
 const rate = 24000
 const takes = {
   *dog(w, r, take) {
-    // A yard dog, a big one on a chain and a small one behind a fence.
-    const size = [1, 0.66, 1.55][take]
+    // A yard dog, a big one on a chain and a small one behind a fence. Each
+    // bark opens with a rasp and finds its pitch a moment later.
+    const size = [1, 0.7, 1.35][take >> 2], length = (0.17 + 0.06 * r()) / size ** 0.4
+    const top = 545 * size * (0.94 + 0.12 * r()), f = size ** 0.45
+    const loud = path([0, 0], [0.1, 0.35], [0.28, 0.95], [0.42, 1], [0.58, 0.55], [0.78, 0.18], [1, 0])
     yield* voice(w, rate, r, {
-      at: 0.004, length: 0.2 / size ** 0.4, count: 14, level: swell(0.07, 0.55), breath: 0.32, rough: 0.35, growl: 74,
-      pitch: path([0, 340 * size], [0.2, 610 * size], [1, 270 * size]),
-      formants: [[780 * size ** 0.4, 260, 1], [1650 * size ** 0.4, 420, 0.7], [2900, 700, 0.25]],
+      at: 0.004, length, count: 12, level: loud, breath: 0.16, rough: 0.34 + 0.12 * r(),
+      pitch: path([0, top * 0.72], [0.3, top * 0.96], [0.5, top], [1, top * 0.8]), mouth: path([0, 0.8], [0.35, 1.12], [1, 0.78]),
+      formants: [[640 * f, 210, 1], [1330 * f, 320, 0.5], [2500 * f, 600, 0.16]],
     })
+    yield* voice(w, rate, r, {
+      at: 0.002, length: length * 0.4, count: 8, level: swell(0.2, 0.7), breath: 0.5, rough: 0.9,
+      pitch: () => top * 0.5, formants: [[850 * f, 420, 0.5], [1700 * f, 700, 0.3]],
+    })
+    balance(w, rate, [-44, -36, -10 - 5 * (size - 1), -2, -7, -17, -28, -42])
   },
   *cock(w, r, take) {
-    const size = 1 + 0.12 * take
+    const size = 1 + 0.13 * (take >> 1)
     let at = 0.01
-    for (const [length, from, top, to, level] of [[0.17, 520, 610, 560, 0.55], [0.15, 640, 720, 690, 0.7], [0.3, 760, 910, 850, 0.9], [1.05, 800, 930, 520, 1]]) {
-      const loud = swell(0.12, 0.3)
+    for (const [length, from, top, to, level] of [[0.15, 430, 560, 500, 0.4], [0.13, 560, 700, 660, 0.6], [0.27, 690, 890, 830, 0.9], [0.8 + 0.3 * r(), 790, 900, 470, 1]]) {
+      const loud = swell(0.16, 0.45), tune = size * (0.97 + 0.06 * r())
       yield* voice(w, rate, r, {
-        at, length, count: 9, level: p => level * loud(p), breath: 0.12, rough: 0.2, growl: 92,
-        pitch: path([0, from * size], [0.25, top * size], [0.7, (top + to) / 2 * size], [1, to * size]),
-        formants: [[1150, 420, 1], [2300, 600, 0.8], [3700, 800, 0.35]],
+        at, length: length * (0.9 + 0.2 * r()), count: 9, level: p => level * loud(p), breath: 0.17, rough: 0.3,
+        pitch: path([0, from * tune], [0.22, top * tune], [0.6, (top * 0.6 + to * 0.4) * tune], [1, to * tune]),
+        mouth: path([0, 0.8], [0.3, 1.08], [1, 0.8]), formants: [[1250, 460, 1], [2350, 620, 0.7], [3600, 800, 0.2]],
       })
-      at += length + 0.045
+      at += length + 0.03 + 0.04 * r()
     }
+    balance(w, rate, [-52, -46, -32, -9, -4, -5, -14, -30])
   },
   *cuckoo(w, r) {
-    for (const [at, length, hertz, level] of [[0.01, 0.17, 668, 1], [0.35, 0.27, 548, 0.86]])
+    const tune = 0.99 + 0.02 * r()
+    for (const [at, length, hertz, level] of [[0.01, 0.16, 668, 0.86], [0.34, 0.25, 548, 1]])
       yield* voice(w, rate, r, {
-        at, length, count: 3, breath: 0.03, level: p => level * swell(0.2, 0.45)(p),
-        pitch: path([0, hertz * 0.96], [0.2, hertz], [1, hertz * 0.975]), formants: [[600, 260, 1]],
+        at: at + 0.02 * r(), length, count: 3, breath: 0.05, rough: 0.03, level: p => level * swell(0.32, 0.6)(p),
+        pitch: path([0, hertz * 0.93 * tune], [0.3, hertz * tune], [1, hertz * 0.955 * tune]), formants: [[600, 200, 1]],
       })
   },
   *woodpecker(w, r, take) {
-    const log = [1, 0.78, 1.24][take], count = 13 + 3 * take
+    // A dead trunk is dry and hollow. It knocks, and does not ring.
+    const count = 12 + 4 * take, lean = 2.5 * (take - 1)
     let at = 0.01
     for (let i = 0; i < count; i++) {
       yield
-      strike(w, rate, r, {
-        at, level: 0.9 * Math.min(1, 0.5 + i / 5) * (1 - 0.55 * i / count), soft: 0.0005,
-        modes: [[610 * log, 1, 88], [1130 * log, 0.8, 120], [1980 * log, 0.4, 190], [3100 * log, 0.15, 260]],
+      impact(w, rate, r, {
+        at, level: (0.85 + 0.3 * r()) * Math.min(1, 0.45 + i / 5) * (1 - 0.6 * i / count), decay: 46, tilt: 0.7,
+        balance: [-34, -20, -7 + lean, -2, -5 - lean, -12, -20, -32],
       })
-      at += 0.053 - 0.0009 * i
+      at += (0.053 - 0.0009 * i) * (0.96 + 0.08 * r())
     }
   },
   *crow(w, r, take) {
+    // One hoarse and low, one younger. The voice sits far above its own pitch.
+    const young = take >> 2, low = young ? 545 : 305, tune = 0.96 + 0.08 * r()
     yield* voice(w, rate, r, {
-      at: 0.005, length: [0.34, 0.42, 0.28][take], count: 18, breath: 0.6, rough: 0.75, growl: 68 + 9 * take, level: swell(0.16, 0.4),
-      pitch: path([0, 420 + 25 * take], [0.3, 505 + 25 * take], [1, 375]),
-      formants: [[1250, 330, 1], [1900, 480, 0.6], [3100, 800, 0.28]],
+      at: 0.005, length: (young ? 0.21 : 0.29) * (0.88 + 0.3 * r()), count: 14, breath: 0.26, rough: 0.42,
+      level: path([0, 0], [0.14, 0.85], [0.3, 1], [0.62, 0.72], [1, 0]),
+      pitch: path([0, low * 1.02 * tune], [0.35, low * tune], [1, low * 0.85 * tune]), mouth: path([0, 0.84], [0.45, 1.12], [1, 0.86]),
+      formants: [[1480, 300, 1], [2150, 480, 0.42], [3300, 800, 0.13]],
     })
+    balance(w, rate, [-52, -44, -32, -17, -2, -6, -16, -31])
   },
   *tit(w, r, take) {
     // The saw-sharpening song of the great tit, or its shorter winter call.
@@ -277,12 +285,14 @@ const takes = {
     })
   },
   *gull(w, r, take) {
-    const long = [0.36, 0.26, 0.52][take]
+    // Its second overtone is louder than the note itself.
+    const far = 1 - 0.1 * (take >> 2), tune = far * (0.96 + 0.08 * r())
     yield* voice(w, rate, r, {
-      at: 0.005, length: long, count: 9, breath: 0.1, rough: 0.25, growl: 110, level: swell(0.12, 0.5),
-      pitch: path([0, 830], [0.22, 1280 + 70 * take], [0.55, 1160], [1, 760]),
-      formants: [[1500, 480, 1], [2700, 650, 0.7], [4200, 900, 0.3]],
+      at: 0.005, length: 0.23 + 0.13 * r(), count: 6, breath: 0.07, rough: 0.13, level: path([0, 0], [0.16, 0.6], [0.35, 1], [0.7, 0.85], [1, 0]),
+      pitch: path([0, 1010 * tune], [0.3, 1390 * tune], [0.62, 1420 * tune], [1, 1030 * tune]), mouth: path([0, 0.8], [0.4, 1.05], [1, 0.82]),
+      formants: [[2650, 600, 1], [1400, 380, 0.55], [4300, 900, 0.16]],
     })
+    balance(w, rate, [-52, -44, -38, -27, -7, -2, -13, -32])
   },
   *swift(w, r, take) {
     // Two or three birds racing past the roofs together.
@@ -299,17 +309,6 @@ const takes = {
       }
     }
   },
-  *mosquito(w, r, take) {
-    let phase = 0, wander = 0
-    for (let i = 0; i < w.length; i++) {
-      if (i % 4096 === 0) yield
-      const p = i / w.length
-      wander += 0.0009 * (r() * 2 - 1 - wander)
-      phase += (560 + 45 * take + 60 * Math.cos(Math.PI * p) + 900 * wander) / rate
-      const level = Math.exp(-(((p - 0.5) / 0.19) ** 2))
-      w[i] = level * (Math.sin(tau * phase) + 0.6 * Math.sin(2 * tau * phase) + 0.42 * Math.sin(3 * tau * phase) + 0.2 * Math.sin(5 * tau * phase))
-    }
-  },
   *bell(w, r) {
     // A medium church bell. The hum outlasts the clang of the clapper.
     for (const [ratio, level, decay] of [
@@ -318,7 +317,7 @@ const takes = {
       yield
       strike(w, rate, r, { at: 0.004, level, soft: 0.002, modes: [[392 * ratio, 1, decay], [392 * ratio * 1.0021, 0.4, decay]] })
     }
-    puff(w, rate, r, { at: 0.004, attack: 0.001, decay: 90, length: 0.05, hertz: 2600, level: 0.9 })
+    impact(w, rate, r, { at: 0.004, level: 0.5, balance: [-40, -28, -16, -9, -6, -5, -9, -18], decay: 26 })
   },
   *train(w, r, take) {
     // Two long notes on the horn, then wagons over the joints in the rails.
@@ -338,46 +337,37 @@ const takes = {
     const wagon = 0.86
     for (let t = 0; t < length - 0.8; t += wagon * (0.985 + 0.03 * r())) {
       yield
-      for (const [late, level] of [[0, 1], [0.105, 0.85], [0.31, 0.95], [0.415, 0.8]]) strike(w, rate, r, {
-        at: start + t + late, level: 0.4 * level * shape(t / length) * (0.8 + 0.4 * r()), soft: 0.006,
-        modes: [[118, 1, 26], [231, 0.7, 38], [487, 0.25, 60]],
+      for (const [late, level] of [[0, 1], [0.105, 0.85], [0.31, 0.95], [0.415, 0.8]]) impact(w, rate, r, {
+        at: start + t + late, level: 0.75 * level * shape(t / length) * (0.7 + 0.6 * r()), decay: 21, tilt: 0.6,
+        balance: [-7, -4, -5, -10, -17, -26, -36, -50],
       })
     }
   },
   *ice(w, r, take) {
-    // A crack runs through the sheet. High notes travel faster in ice, so it
-    // arrives as a falling chirp. Slower strains boom and groan.
-    if (take < 3) {
-      const top = [3300, 2300, 4300][take], end = [190, 130, 260][take]
-      for (const [at, level] of [[0.01, 1], [0.21 + 0.09 * take, 0.4], [0.52, 0.18]]) {
-        let phase = 0
-        for (let i = 0; i < 0.62 * rate; i++) {
-          if (i % 4096 === 0) yield
-          const t = i / rate
-          phase += (end + (top - end) / (1 + t * 34) ** 1.7) / rate
-          w[Math.round(at * rate) + i] += level * Math.min(1, t * 900) * Math.exp(-8.5 * t) * Math.sin(tau * phase)
-        }
-      }
-      puff(w, rate, r, { at: 0.01, attack: 0.001, decay: 130, length: 0.05, hertz: 3000, level: 0.5 })
+    // The sheet settles with a deep boom that rolls off along the lake. Some
+    // cracks also run past, and their high notes reach the shore first.
+    const boom = [-3, -4, -9, -16, -25, -34, -44, -56]
+    for (const [at, level] of [[0.02, 1], [0.11 + 0.12 * r(), 0.5], [0.38 + 0.2 * r(), 0.34], [0.8 + 0.3 * r(), 0.16]]) {
+      yield
+      impact(w, rate, r, { at, level: level * (take === 3 ? 1.3 : 0.8), balance: boom, decay: 5.5, tilt: 0.7 })
     }
-    yield
-    const deep = take === 3 ? 1 : 0.4
-    strike(w, rate, r, { at: 0.02, level: deep, soft: 0.02, modes: [[63, 1, 3.2], [97, 0.7, 4.4], [151, 0.4, 7]] })
-    if (take === 3) {
-      let phase = 0
-      for (let i = 0; i < 1.7 * rate; i++) {
-        if (i % 4096 === 0) yield
+    if (take === 3) return
+    impact(w, rate, r, { at: 0.012, level: 0.4, balance: [-34, -24, -14, -7, -5, -7, -11, -18], decay: 24 })
+    const top = [1500, 1150, 1900][take], end = [150, 120, 190][take]
+    for (const [at, level] of [[0.014, 0.12], [0.029, 0.09], [0.05, 0.05]]) {
+      yield
+      let phase = r()
+      for (let i = 0; i < 0.4 * rate; i++) {
         const t = i / rate
-        phase += (92 + 46 * Math.sin(2.7 * t) + 13 * Math.sin(17 * t)) / rate
-        w[Math.round(0.3 * rate) + i] += 0.5 * Math.sin(Math.PI * t / 1.7) ** 2 * (Math.sin(tau * phase) + 0.5 * Math.sin(2 * tau * phase))
+        phase += (end + (top - end) / (1 + t * 40) ** 1.7) * (1 + 0.05 * (r() - 0.5)) / rate
+        w[Math.round(at * rate) + i] += level * Math.min(1, t * 400) * Math.exp(-13 * t) * Math.sin(tau * phase)
       }
-      grains(w, rate, r, { at: 0.02, length: 0.5, count: 12, low: 900, high: 3800, level: 0.25, decay: 300, bias: 2 })
     }
   },
 }
 const seconds = {
-  dog: 0.3, cock: 1.95, cuckoo: 0.68, woodpecker: 0.95, crow: 0.46, tit: 1.35, bullfinch: 0.33, gull: 0.56,
-  swift: 1.4, mosquito: 1.9, bell: 6.5, train: 27, ice: 2.4,
+  dog: 0.34, cock: 2.1, cuckoo: 0.68, woodpecker: 0.95, crow: 0.42, tit: 1.35, bullfinch: 0.33, gull: 0.4,
+  swift: 1.4, bell: 6.5, train: 27, ice: 2.4,
 }
 
 export function callSound(context, kind, take) {

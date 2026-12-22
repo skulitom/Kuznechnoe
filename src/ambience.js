@@ -24,7 +24,6 @@ import { waterWatch, waterSound, waterGain, waterTakes } from './waterAudio.js'
 import { hums, humMap, humLoop } from './townHums.js'
 import { callWatch, callSound } from './farCalls.js'
 import { gust, limiter, soundStage } from './soundStage.js'
-import { dice, finish, path, swell, voice } from './synth.js'
 
 const clamp = (x) => Math.max(0, Math.min(1, x))
 // The floor is dry from the outer sliding doors, including the vestibule.
@@ -264,19 +263,6 @@ export function catPurr(context) {
     samples[i] = gain * (0.032 * Math.sin(phase * 3) + pulse *
       (0.054 * Math.sin(phase * 5) + 0.024 * Math.sin(phase * 9) + 0.11 * air))
   }
-  return buffer
-}
-
-// A cat says hello with a short rolled trill before it settles to purr.
-export function catTrill(context, take = 0) {
-  const rate = 24000, buffer = context.createBuffer(1, rate * .42, rate)
-  const wave = buffer.getChannelData(0), random = dice(1701 + take * 104729)
-  const rise = 1 + .1 * take
-  for (const _ of voice(wave, rate, random, {
-    at: .01, length: .36, count: 10, breath: .12, rough: .7, growl: 27, level: swell(.14, .4),
-    pitch: path([0, 330 * rise], [.45, 480 * rise], [1, 610 * rise]), formants: [[850, 320, 1], [1900, 500, .5], [3100, 700, .2]],
-  }));
-  finish(wave, rate, .075, .002, .04)
   return buffer
 }
 
@@ -575,12 +561,9 @@ export function walkAmbience(data, state, notify) {
     voice.gain.setTargetAtTime(0, context.currentTime, 0.024)
     voice = null
   }
-  let greetings = 0
   function purr() {
     if (!active) return
     stopPurr()
-    const take = greetings++ % 3
-    stage.play(stage.sound('trill' + take, () => catTrill(context, take)), { level: 1, delay: .05 })
     const src = context.createBufferSource()
     src.buffer = purrBuffer ??= catPurr(context)
     voice = context.createGain()
@@ -832,7 +815,7 @@ export function walkAmbience(data, state, notify) {
     for (const event of farther(time, state)) call(event)
   }
   // Walls keep out the small birds and dull the rest. Shops drown them out.
-  const near = new Set(['tit', 'bullfinch', 'mosquito', 'swift'])
+  const near = new Set(['tit', 'bullfinch', 'swift'])
   async function call({ kind, times, level, pan, dull, echo, passing, rate }) {
     const inside = !mix || mix.outside < 1
     let through = 1

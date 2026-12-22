@@ -12,16 +12,16 @@ import { express, railPoint } from '../src/stationPlan.js'
 import { halfWidth, stairDoor, stairEntry, stairPoint, stairBay } from '../src/stairPlan.js'
 import { flatDepth, flatStep, rooms } from '../src/flatPlan.js'
 import { tanks } from '../src/substationPlan.js'
-import { catTrill, layers, natureMap, windy } from '../src/ambience.js'
+import { layers, natureMap, windy } from '../src/ambience.js'
 import { footing } from '../src/footing.js'
-import { stepLevel, stepSound, surfaces, takes, wetStep } from '../src/stepAudio.js'
+import { splashes, stepLevel, stepSound, surfaces, takes, wetStep } from '../src/stepAudio.js'
 import { doorKinds, doorSound, doorWatch, leaves } from '../src/doorAudio.js'
 import { handKinds, handSound, handWatch } from '../src/handAudio.js'
 import { waterKinds, waterSound, waterTakes, waterWatch } from '../src/waterAudio.js'
 import { humLoop, humMap, hums } from '../src/townHums.js'
 import { callKinds, calls, callSites, callSound, callWatch, hearing } from '../src/farCalls.js'
 import { gust } from '../src/soundStage.js'
-import { limitCurve, limited, limitKnee, limitRange, space } from '../src/synth.js'
+import { bandpass, limitCurve, limited, limitKnee, limitRange, space } from '../src/synth.js'
 
 const town = eastMap(JSON.parse(readFileSync('public/geo/town.json')))
 const context = {
@@ -122,12 +122,27 @@ test('every step is short, silent at both ends and as loud as its other takes', 
   for (let take = 0; take < 3; take++) assert.ok(sampled(wetStep(context, take)).peak < 1)
 })
 
+test('dry ground sounds dry, with its weight in the middle and no splash on top', () => {
+  // Decibels between 250 and 1400 Hz over those above 2 kHz.
+  const dryness = buffer => {
+    const wave = buffer.getChannelData(0), rate = buffer.sampleRate
+    const energy = centres => centres.reduce((sum, hertz) => {
+      const band = bandpass(hertz, 1.4, rate)
+      return sum + wave.reduce((all, v) => all + band(v) ** 2, 0)
+    }, 0)
+    return 10 * Math.log10(energy([360, 720]) / energy([2830, 5600, 11000]))
+  }
+  for (const name of ['asphalt', 'concrete', 'tile', 'boards', 'carriage', 'wood', 'metal', 'earth', 'stone'])
+    for (let take = 0; take < takes; take++) assert.ok(dryness(stepSound(context, name, take)) > 3, name)
+  for (let take = 0; take < 3; take++) assert.ok(dryness(wetStep(context, take)) < -8)
+  assert.ok(splashes('asphalt') && !splashes('boards'))
+})
+
 test('doors, windows, water and small handling sounds are clean and distinct', () => {
   const all = [
     ...doorKinds.flatMap(kind => ['open', 'close', 'shut'].map(move => doorSound(context, kind, move))),
     ...waterKinds.flatMap(kind => Array.from({ length: waterTakes }, (_, take) => waterSound(context, kind, take))),
     ...handKinds.map(kind => handSound(context, kind)),
-    ...[0, 1, 2].map(take => catTrill(context, take)),
   ]
   for (const buffer of all) {
     const { wave, peak } = sampled(buffer)
@@ -305,6 +320,22 @@ test('calls come from their own direction, fade with distance and never pile up 
   assert.deepEqual(watch(4000, at), [])
   assert.deepEqual(watch(4000.1, at), [])
   assert.ok(callSites(town).line.length > 15 && callSites(town).yards.length > 30)
+})
+
+test('an animal calls again in its own voice, but never the same way twice running', () => {
+  const watch = callWatch(town, lottery(5)), s = { x: 1094, z: 211, yaw: 0, season: 1, weather: 'clear', timeOfDay: 'morning' }
+  let barks = 0
+  for (let t = 0; t < 4000; t += 0.1) for (const { kind, times } of watch(t, s)) {
+    const { each, takes } = calls[kind]
+    for (const [i, { take }] of times.entries()) {
+      assert.ok(take >= 0 && take < takes)
+      if (!i || !each) continue
+      assert.equal(Math.floor(take / each), Math.floor(times[0].take / each))
+      assert.notEqual(take, times[i - 1].take)
+      barks += kind === 'dog'
+    }
+  }
+  assert.ok(barks > 20)
 })
 
 test('each call opens and closes on silence', async () => {

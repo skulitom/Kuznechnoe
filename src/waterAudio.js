@@ -46,24 +46,24 @@ const recipes = {
   wade: { gain: 0.15, seconds: 0.72, paint(w, r) {
     puff(w, rate, r, { at: 0, attack: 0.09, decay: 10, length: 0.5, hertz: 760, q: 0.5, level: 0.9, rough: 0.35 })
     puff(w, rate, r, { at: 0.1, attack: 0.08, decay: 12, length: 0.42, hertz: 2300, q: 0.5, level: 0.42, rough: 0.6 })
-    bubbles(w, rate, r, { at: 0.12, length: 0.42, count: 20, low: 420, high: 1900, level: 0.2 })
+    bubbles(w, rate, r, { at: 0.12, length: 0.42, count: 34, low: 420, high: 2600, level: 0.13 })
   } },
   // Two hands part the water. Drops fall from them on the way back.
   stroke: { gain: 0.14, seconds: 1.25, paint(w, r) {
     puff(w, rate, r, { at: 0, attack: 0.24, decay: 5, length: 0.95, hertz: 520, q: 0.5, level: 1, rough: 0.25 })
     puff(w, rate, r, { at: 0.12, attack: 0.2, decay: 7, length: 0.75, hertz: 1700, q: 0.5, level: 0.36, rough: 0.5 })
-    bubbles(w, rate, r, { at: 0.36, length: 0.75, count: 26, low: 520, high: 2700, level: 0.17 })
+    bubbles(w, rate, r, { at: 0.36, length: 0.75, count: 40, low: 520, high: 3200, level: 0.11 })
   } },
   splash: { gain: 0.3, seconds: 1.8, paint(w, r) {
     puff(w, rate, r, { at: 0, attack: 0.006, decay: 22, length: 0.3, hertz: 210, q: 0.6, level: 1.5 })
     puff(w, rate, r, { at: 0, attack: 0.012, decay: 6.5, length: 0.9, hertz: 1250, q: 0.4, level: 1, rough: 0.3 })
     puff(w, rate, r, { at: 0.03, attack: 0.08, decay: 4.2, length: 1.3, hertz: 3600, q: 0.4, level: 0.5, rough: 0.6 })
-    bubbles(w, rate, r, { at: 0.1, length: 0.8, count: 34, low: 190, high: 900, level: 0.3 })
-    bubbles(w, rate, r, { at: 0.34, length: 1.3, count: 60, low: 800, high: 3400, level: 0.14 })
+    bubbles(w, rate, r, { at: 0.1, length: 0.8, count: 46, low: 240, high: 1300, level: 0.17 })
+    bubbles(w, rate, r, { at: 0.34, length: 1.3, count: 90, low: 800, high: 4200, level: 0.1 })
   } },
   drain: { gain: 0.09, seconds: 1.15, paint(w, r) {
-    puff(w, rate, r, { at: 0, attack: 0.05, decay: 6, length: 0.7, hertz: 1900, q: 0.5, level: 0.45, rough: 0.7 })
-    bubbles(w, rate, r, { at: 0.04, length: 1, count: 38, low: 800, high: 3100, level: 0.24 })
+    puff(w, rate, r, { at: 0, attack: 0.05, decay: 6, length: 0.7, hertz: 1900, q: 0.5, level: 0.7, rough: 0.8 })
+    bubbles(w, rate, r, { at: 0.04, length: 1, count: 54, low: 800, high: 3800, level: 0.17 })
   } },
 }
 

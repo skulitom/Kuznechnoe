@@ -64,73 +64,120 @@ export function strike(wave, rate, random, { at, modes, level, soft = 0.0008 }) 
   }
 }
 
-// Many tiny impacts, as in gravel, dry leaves or spilling water.
+// Many tiny impacts, as in gravel, dry leaves or spilling water. Each is a
+// scrap of noise. A pure tone this short would sound like a drop of water.
 export function grains(wave, rate, random, { at, length, count, low, high, level, decay, bias = 1 }) {
   for (let i = 0; i < count; i++) {
-    const start = at + length * random() ** bias
-    const hertz = low * (high / low) ** random()
-    const gain = level * (0.15 + 0.85 * random() ** 3)
-    const w = tau * hertz / rate, fall = Math.exp(-decay * (0.6 + 0.8 * random()) / rate)
-    const first = Math.round(start * rate)
-    let envelope = gain
-    for (let j = first; j < wave.length && envelope > gain * 0.002; j++) {
-      wave[j] += envelope * Math.min(1, (j - first) / 6) * (Math.sin(w * (j - first)) + 0.7 * (random() - 0.5))
+    const first = Math.round((at + length * random() ** bias) * rate)
+    const body = bandpass(low * (high / low) ** random(), 0.8, rate)
+    const fall = Math.exp(-decay * (0.8 + 0.9 * random()) / rate)
+    let envelope = level * (0.15 + 0.85 * random() ** 3) * 1.8
+    const end = envelope * 0.002
+    for (let j = first; j < wave.length && envelope > end; j++) {
+      wave[j] += body(envelope * (2 * random() - 1))
       envelope *= fall
     }
   }
 }
 
-// A sticking hinge or board. Each slip rings the wood or metal around it.
-export function creak(wave, rate, random, { at, length, from, to, hertz, level, q = 9 }) {
+// Set the balance of a sound directly: its level in decibels in each octave
+// from 40 Hz to 16 kHz. Recorded steps on dry ground are strongest between
+// 250 and 1000 Hz. Too much below that booms and too much above it splashes.
+export const octaves = [71, 180, 360, 720, 1440, 2830, 5600, 11000]
+export function balance(wave, rate, levels) {
+  const source = wave.slice()
+  wave.fill(0)
+  for (const [b, hertz] of octaves.entries()) {
+    const once = bandpass(hertz, 1.4, rate), twice = bandpass(hertz, 1.4, rate)
+    const band = new Float32Array(wave.length)
+    let sum = 0
+    for (let i = 0; i < wave.length; i++) sum += (band[i] = twice(once(source[i]))) ** 2
+    if (!sum) continue
+    const gain = 10 ** (levels[b] / 20) / Math.sqrt(sum)
+    for (let i = 0; i < wave.length; i++) wave[i] += gain * band[i]
+  }
+  return wave
+}
+
+// Two things meeting. Contact shakes every pitch at once, and the high ones
+// die first, so a bright knock leaves a dull tail. The balance is in decibels
+// for each octave, and decay is that of the lowest notes, per second.
+const spread = 1.1
+export function impact(wave, rate, random, { at, level, balance, decay, tilt = 0.5 }) {
+  const first = Math.round(at * rate)
+  for (const [b, hertz] of octaves.entries()) {
+    const body = bandpass(hertz, spread, rate), slow = decay * (hertz / 180) ** tilt
+    // Even out how much noise each octave lets through.
+    const gain = level * 10 ** (balance[b] / 20) / Math.sqrt(Math.PI * hertz / spread / rate / 3)
+    const quick = Math.exp(-5 * slow / rate), rest = Math.exp(-slow / rate)
+    let knock = 0.72 * gain, tail = 0.28 * gain
+    for (let j = first; j < wave.length && tail > 0.0015 * level; j++) {
+      wave[j] += body((knock + tail) * (random() * 2 - 1))
+      knock *= quick
+      tail *= rest
+    }
+  }
+}
+
+// A dry hinge or board sticks and slips. The slips are uneven, some fail to
+// come at all, and each one is a tiny scrape that the wood or metal colours.
+export function creak(wave, rate, random, { at, length, from, to, hertz, level, q = 5 }) {
   const first = Math.round(at * rate), count = Math.min(wave.length - first, Math.round(length * rate))
-  const bodies = hertz.map(h => bandpass(h, q, rate))
-  let phase = 0, wander = 0, target = 0
+  const bodies = hertz.map(h => bandpass(h * (0.93 + 0.14 * random()), q, rate))
+  let phase = 0, pace = 1, scrape = 0
   for (let j = 0; j < count; j++) {
     const p = j / count
-    if (j % 700 === 0) target = random() - 0.5
-    wander += 0.0015 * (target - wander)
-    phase += (from + (to - from) * p) * (1 + 0.7 * wander) / rate
-    let kick = 0
+    phase += (from + (to - from) * p) * pace / rate
     if (phase >= 1) {
       phase -= 1
-      kick = 0.6 + 0.8 * random()
+      pace = Math.max(0.45, Math.min(1.8, pace + 0.7 * (random() - 0.5)))
+      scrape = random() < 0.2 ? 0 : 0.3 + random() ** 2
     }
+    scrape *= 0.985
     let sum = 0
-    for (const body of bodies) sum += body(kick * q)
+    const push = (scrape + 0.03) * (random() * 2 - 1)
+    for (const body of bodies) sum += body(push * q)
     wave[first + j] += level * Math.sin(Math.PI * p) ** 0.7 * sum
   }
 }
 
 // A throat: a buzzing source whose overtones are shaped by a few resonances.
-export function* voice(wave, rate, random, { at, length, pitch, level, formants, count = 12, rough = 0, growl = 60, breath = 0 }) {
+// No two cycles of a real one are alike. Rough throats skip and double them,
+// breath rushes past in time with them, and the mouth moves as it calls.
+export function* voice(wave, rate, random, { at, length, pitch, level, formants, count = 12, rough = 0, breath = 0, mouth = () => 1 }) {
   const first = Math.round(at * rate), size = Math.min(wave.length - first, Math.round(length * rate))
   const gains = new Float32Array(count + 1)
   const air = formants.map(([hertz, width]) => bandpass(hertz, hertz / width, rate))
-  let phase = random(), wander = 0, target = 0, noise = 0
+  let phase = random(), wander = 0, target = 0, slip = 1, weight = 1, odd = false
   for (let i = 0; i < size; i++) {
     const p = i / size
     if (i % 2048 === 0) yield
     if (i % 240 === 0) target = random() - 0.5
     wander += 0.008 * (target - wander)
-    const hertz = pitch(p) * (1 + 0.035 * wander)
+    const hertz = pitch(p) * (1 + 0.05 * wander) * slip
     if (i % 48 === 0) {
+      const open = mouth(p)
       for (let k = 1; k <= count; k++) {
         const f = k * hertz
-        let sum = 0.05
-        for (const [centre, width, gain] of formants) sum += gain / (1 + ((f - centre) / width) ** 2)
+        let sum = 0.03
+        for (const [centre, width, gain] of formants) sum += gain / (1 + ((f - centre * open) / width) ** 2)
         gains[k] = f < rate * 0.45 ? sum / k ** 0.6 : 0
       }
     }
     phase += hertz / rate
+    if (phase >= 1) {
+      phase -= 1
+      odd = !odd
+      slip = 1 + (0.012 + 0.07 * rough) * (random() * 2 - 1)
+      weight = 1 - rough * (0.75 * random() + (odd ? 0.25 : 0))
+    }
     let v = 0
     for (let k = 1; k <= count; k++) if (gains[k]) v += gains[k] * Math.sin(tau * phase * k)
+    v *= weight
     if (breath) {
-      const white = random() * 2 - 1
-      noise = 0
-      for (const filter of air) noise += filter(white)
-      v += breath * 4 * noise
+      const white = (random() * 2 - 1) * (0.5 + phase)
+      for (const filter of air) v += breath * 4 * filter(white)
     }
-    if (rough) v *= 1 - rough * (0.5 + 0.5 * Math.sin(tau * growl * i / rate + 5 * wander))
     wave[first + i] += level(p) * v
   }
 }
