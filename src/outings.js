@@ -45,7 +45,8 @@ export function hikes(data) {
   const pools = lakes.filter(bogLake).filter(([, ring]) => ring.length > 40).map(([, ring]) => bank(ring, 9))
   return [
     { id: 'summit', gap: circle(summit, 8), away: 100 },
-    { id: 'ruins', gap: (x, z) => pitEdge(...ruinsLocal(x, z)), away: 15 },
+    // Walls line the edge of the pit and can hold you up right there.
+    { id: 'ruins', gap: (x, z) => pitEdge(...ruinsLocal(x, z)) - .5, away: 15 },
     { id: 'overlook', gap: circle(ledge, 5), away: 10 },
     { id: 'mast', gap: circle([mast.x, mast.z], 13), away: 25 },
     ...(pond ? [{ id: 'pond', gap: bank(pond[1], 9), away: 25 }] : []),

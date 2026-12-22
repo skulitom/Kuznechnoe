@@ -8,6 +8,7 @@ import { places } from '../src/places.js'
 import { firX, firZ } from '../src/plazas.js'
 import { foodIds } from '../src/foodPlan.js'
 import { eastMap } from '../src/eastRidge.js'
+import { cutExcavation, ruinsFloor } from '../src/forestPlan.js'
 import { sampler } from '../src/landscape.js'
 import { bounds, walker } from '../src/walk.js'
 
@@ -81,6 +82,22 @@ test('each hike can be finished on foot from the nearest road or track', () => {
       }
     }
     assert.ok(gap(s.x, s.z) <= 0, `${id} stops ${gap(s.x, s.z).toFixed(1)} m short at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`)
+  }
+})
+
+test('the forest pit counts from whichever side you come down into it', () => {
+  const heights = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
+  cutExcavation(heights)
+  const base = sampler(heights), floor = (x, z) => ruinsFloor(x, z, base(x, z)), { gap } = spot('ruins')
+  for (let side = 0; side < 24; side++) {
+    const a = side * Math.PI / 12
+    const s = { mode: 'walk', x: 1096 + 45 * Math.sin(a), z: 211 - 45 * Math.cos(a), yaw: -a + Math.PI, pitch: 0, season: 1 }
+    const p = walker(town, s, true, floor, base)
+    p.reset()
+    assert.ok(gap(s.x, s.z) >= 15)
+    for (let t = 0; t < 12 && gap(s.x, s.z) > 0; t += .05) p.step(.05, 0, -1, true)
+    assert.ok(gap(s.x, s.z) <= 0, `side ${side} stops ${gap(s.x, s.z).toFixed(2)} m short`)
+    assert.ok(floor(s.x, s.z) < 27.3, 'down on the gravel')
   }
 })
 
