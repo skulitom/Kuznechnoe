@@ -1,6 +1,13 @@
 import * as T from 'three'
+import { cullByBox } from './spatialBatches.js'
 
 const plain = T.Object3D.prototype
+
+function sequence(length) {
+  const ids = new Uint32Array(length)
+  for (let i = 0; i < length; i++) ids[i] = i
+  return ids
+}
 
 // Order the faces so each leaf covers a compact piece of ground. Faces keep
 // their original order inside a leaf, including thin decals over a surface.
@@ -16,7 +23,7 @@ export function faceCells(position, index, stride = 3, limit = 24000, span = 220
     x[i] = sx / stride
     z[i] = sz / stride
   }
-  const cells = [], stack = [Uint32Array.from({ length: faces }, (_, i) => i)]
+  const cells = [], stack = [sequence(faces)]
   while (stack.length) {
     const list = stack.pop()
     let west = Infinity, east = -Infinity, north = Infinity, south = -Infinity
@@ -59,7 +66,7 @@ function bounds({ array, itemSize }, part) {
     if (z < z0) z0 = z
     if (z > z1) z1 = z
   }
-  return new T.Box3(new T.Vector3(x0, y0, z0), new T.Vector3(x1, y1, z1)).getBoundingSphere(new T.Sphere())
+  return new T.Box3(new T.Vector3(x0, y0, z0), new T.Vector3(x1, y1, z1))
 }
 
 function eligible(mesh) {
@@ -84,6 +91,7 @@ function attach(mesh, piece) {
   child.matrixAutoUpdate = false
   child.matrixWorldNeedsUpdate = true
   mesh.add(child)
+  return child
 }
 
 // Many surfaces of one material span the whole town. Share their vertex
@@ -104,18 +112,21 @@ export function cullCells(scene, least = 18000, reach = 110) {
     // A road and its snow layer use one set of faces. Divide both or neither.
     if (count / stride < least || !meshes.every(eligible)) continue
     if (!geometry.boundingSphere) geometry.computeBoundingSphere()
-    if (!(geometry.boundingSphere.radius > reach)) continue
-    const index = geometry.index?.array ?? Uint32Array.from({ length: count }, (_, i) => i)
-    const cells = faceCells(position, index, stride)
+    const span = geometry.userData.cellSpan
+    if (!span && !(geometry.boundingSphere.radius > reach)) continue
+    const index = geometry.index?.array ?? sequence(count)
+    const cells = faceCells(position, index, stride, undefined, span)
     if (cells.length < 2) continue
     const pack = position.count > 65535 ? T.Uint32BufferAttribute : T.Uint16BufferAttribute
     cells.forEach((part, i) => {
       const piece = i ? new T.BufferGeometry() : geometry
       if (i) for (const [name, value] of Object.entries(geometry.attributes)) piece.setAttribute(name, value)
       piece.setIndex(new pack(part, 1))
-      piece.boundingSphere = bounds(position, part)
-      piece.boundingBox = null
-      if (i) for (const owner of meshes) attach(owner, piece)
+      piece.boundingBox = bounds(position, part)
+      piece.boundingSphere = piece.boundingBox.getBoundingSphere(new T.Sphere())
+      // Leave room for raised winter surfaces and decals.
+      const box = piece.boundingBox.clone().expandByScalar(0.5)
+      for (const owner of meshes) cullByBox(i ? attach(owner, piece) : owner, box)
     })
     split += cells.length
   }
@@ -259,7 +270,7 @@ export function distantDetail(mesh, size = 0.12) {
   const { geometry } = mesh
   // Several copies of one carving share both lists.
   const lists = geometry.userData.lists ??= {
-    every: geometry.index ?? new T.Uint32BufferAttribute(Uint32Array.from({ length: geometry.attributes.position.count }, (_, i) => i), 1),
+    every: geometry.index ?? new T.BufferAttribute(sequence(geometry.attributes.position.count), 1),
   }
   const { every } = lists
   let steps = null

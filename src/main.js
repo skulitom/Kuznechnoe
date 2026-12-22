@@ -2602,6 +2602,9 @@ async function start() {
   elapsed = simTime
   frame(elapsed)
   el('loading').remove()
+  // Prepare bare branches in short batches after the first playable frame.
+  // The menu also kicks this off on browsers without idle callbacks.
+  window.requestIdleCallback?.(() => world?.prepareSeasons())
 }
 start().catch((e) => {
   console.error(e)

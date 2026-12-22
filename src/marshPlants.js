@@ -245,6 +245,9 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
     return geometry
   }
   const geometry = finish()
+  // The dense stand at the footbridge is small in metres but contains
+  // hundreds of thousands of faces. Skip the parts behind the camera.
+  geometry.userData.cellSpan = 15
 
   // Follow the mapped waterline all the way around the lake. Most reed
   // beds peter out before the open water. A few reach several metres in.

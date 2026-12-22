@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { cellKey } from './spatialBatches.js'
+import { cellKey, cullByBox } from './spatialBatches.js'
 import { platformWays, railLocal } from './stationPlan.js'
 import { trackPosition, spur } from './levelCrossing.js'
 
@@ -212,9 +212,11 @@ function detailCells(scene, Batch, assets, cells) {
     geo.setAttribute('across', new T.InterleavedBufferAttribute(data, 4, 6))
     geo.setAttribute('tie', new T.InterleavedBufferAttribute(data, 1, 10))
     geo.instanceCount = data.count
-    const bounds = new T.Box3().setFromBufferAttribute(geo.attributes.jointA).expandByScalar(2)
+    const bounds = new T.Box3().setFromBufferAttribute(geo.attributes.jointA)
+      .union(new T.Box3().setFromBufferAttribute(geo.attributes.jointB)).expandByScalar(2)
     geo.boundingSphere = bounds.getBoundingSphere(new T.Sphere())
     const mesh = new T.Mesh(geo, material)
+    cullByBox(mesh, bounds)
     mesh.receiveShadow = true
     scene.add(mesh)
     tiles.push({ mesh, bounds })
@@ -245,7 +247,9 @@ export function trackNetwork({ scene, Batch, assets, rails, beds, H, stone }) {
             [u,a.s, u,p.s, v,p.s, v,a.s])
         }
         const x = (a.x + p.x) * .5, z = (a.z + p.z) * .5
-        const key = cellKey(x, z, 96)
+        // At the station a single cell spans several parallel tracks.
+        // Keep the invisible fittings past the 102 m fade off the GPU.
+        const key = cellKey(x, z, 32)
         if (!cells.has(key)) cells.set(key, [])
         const tile = cells.get(key)
         const ties = p.s - a.s

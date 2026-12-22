@@ -145,6 +145,26 @@ test('a distant prop cell retains spans and colour pairs and restores fittings f
   }
 })
 
+test('street batches use tight extents in each camera, including transformed parents', () => {
+  const camera = new T.PerspectiveCamera(70, 1, .1, 500)
+  const frustum = new T.Frustum().setFromProjectionMatrix(camera.projectionMatrix)
+  const mesh = propMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), [
+    [new T.Matrix4().makeScale(180, .2, .2).setPosition(0, 0, 4), 0xffffff],
+  ])
+  const parent = new T.Group()
+  parent.add(mesh)
+  parent.updateMatrixWorld()
+  assert.ok(frustum.intersectsSphere(mesh.boundingSphere), 'old bound extends in front of camera')
+  assert.equal(mesh.intersectsFrustum(frustum), false)
+  parent.rotation.y = Math.PI / 2
+  parent.updateMatrixWorld()
+  assert.equal(mesh.intersectsFrustum(frustum), true, 'rotated end comes into view')
+  parent.rotation.y = 0
+  parent.position.z = -10
+  parent.updateMatrixWorld()
+  assert.equal(mesh.intersectsFrustum(frustum), true)
+})
+
 test('thin rows of props keep the ends of long spans but drop distant fittings', () => {
   const camera = new T.PerspectiveCamera(90)
   const renderer = { domElement: { height: 720 } }
@@ -593,6 +613,30 @@ test('meadow plots share the breeze and skip distant or snow-covered grass', () 
   camera.position.x = 0
   update(camera)
   assert.deepEqual(scene.children.filter(mesh => mesh.visible), [first])
+})
+
+test('meadow keeps swaying edges, pitched views and the same roots on a return turn', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(90, 1)
+  const roots = [0, 0, -12, .4, 13, 0, -12, .4, 24, 0, -12, .4, 0, 0, 9, .4, 0, 0, -70, .4]
+  const update = meadow(scene, roots, { value: new T.Vector3() }, { value: 0 }, false, { value: 0 })
+  function shown() {
+    update(camera)
+    return scene.children.filter(mesh => mesh.visible).flatMap(({ geometry: g }) =>
+      Array.from({ length: g.instanceCount }, (_, i) => [g.attributes.root.getX(i), g.attributes.root.getZ(i)]))
+  }
+  const front = [[0, -12], [13, -12]]
+  assert.deepEqual(shown(), front)
+  const attr = scene.children[0].geometry.attributes.root, revision = attr.version
+  assert.deepEqual(shown(), front)
+  assert.equal(attr.version, revision, 'no upload when still')
+  camera.rotation.y = Math.PI
+  assert.deepEqual(shown(), [[0, 9]])
+  camera.rotation.set(-Math.PI / 2, 0, 0)
+  assert.deepEqual(shown(), [...front, [24, -12], [0, 9]])
+  camera.rotation.x = 0
+  assert.deepEqual(shown(), front)
+  camera.position.z = -4
+  assert.deepEqual(shown(), [[0, -12], [0, -70]])
 })
 
 test('distant lamp heads keep the outline and use far fewer faces', () => {
