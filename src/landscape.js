@@ -32,6 +32,7 @@ import { onCentreBay } from './centrePlan.js'
 import { onHospital } from './hospitalPlan.js'
 import { onLawn, onRestHouse, restGrove } from './restHousePlan.js'
 import { onFireStation, stationGrounds } from './fireStationPlan.js'
+import { cornerPlot, onCorner } from './tsentralnayaPlan.js'
 import { pondOpening, findPond } from './forestPondPlan.js'
 import { inGarden } from './allotmentPlan.js'
 import { vergeSurface } from './okunovkaVerge.js'
@@ -1060,6 +1061,7 @@ export function forest(
       (x > 190 && x < 306 && z > 171 && z < 396 && roads.blocked(x, z, null, 3.12)) ||
       clearing(x, z) ||
       kniClearing(x, z) ||
+      cornerPlot(x, z) ||
       (x > -290 && x < 30 && z < -41 && z > -306 && roads.blocked(x, z, null, Math.min(4, h * 0.34))) ||
       (x > -204 && x < 19 && z < -231 && z > -506 && roads.blocked(x, z, null, 2.82)) ||
       (z > -288 && z < -236 && Math.abs(x - 0.724 * z - 184.3) < 8) ||
@@ -1180,7 +1182,7 @@ export function forest(
     if (onRailApron(x, z, h * 0.4)) continue
     if (onCentreBay(x, z, h * 0.7)) continue
     if (k < 8 && d >= 0 && (onHospital(x, z, 0.1 + h * 0.3) || onFireStation(x, z, 0.1 + h * 0.3) || stationGrounds(x, z))) continue
-    if (k < 8 && d >= 0 && (onRestHouse(x, z, h * 0.1) || onLawn(x, z))) continue
+    if (k < 8 && d >= 0 && (onRestHouse(x, z, h * 0.1) || onLawn(x, z) || onCorner(x, z, h * 0.15))) continue
     if (k < 8 && d >= 0 && roads.blocked(x, z, null, 0.3 + 0.74 * h)) continue
     if (pathDistance(x, z) < 1.86 + h * 0.3) continue
     if (onStadium(x, z, 1.5) || powerClearing(x, z, h * 0.55) || onPowerApron(x, z, h * 0.78)) continue
@@ -1447,7 +1449,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
           if (a > 592 && a < 645 && b > -110 + (a - 596) * 0.45 && roads.blocked(a, b, null, 2.4)) continue
           if (
             onPioneerPaving(a, b, 0.22) || onShopBay(a, b, 0.32) || onCentreBay(a, b, 0.55) ||
-            onHospital(a, b, 0.2) || onRestHouse(a, b, 0.15) || onFireStation(a, b, 0.2) || stationGrounds(a, b) ||
+            onHospital(a, b, 0.2) || onRestHouse(a, b, 0.15) || onCorner(a, b, 0.15) || onFireStation(a, b, 0.2) || stationGrounds(a, b) ||
             onStadium(a, b, 1.3) ||
             inCourt(a, b, 0.16) ||
             byYard(a, b, 0.16) ||

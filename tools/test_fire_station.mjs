@@ -208,8 +208,7 @@ test('planting, lamps and cars leave the drives and working doors clear', () => 
 })
 
 test('both fire station viewpoints stand on the paving and face the building', () => {
-  const place = places.at(-1)
-  assert.equal(place.id, 'fire-station')
+  const place = places.find(({ id }) => id === 'fire-station')
   const player = walker(town, {}, true, floor, H)
   for (const { walk, heading } of [place, place.otherWalk]) {
     assert.deepEqual(player.start(...walk, 0), { x: walk[0], z: walk[1] })

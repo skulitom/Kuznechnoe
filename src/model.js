@@ -68,6 +68,8 @@ import { restHouse } from './restHouse.js'
 import { restHouseId, restHouseFloor } from './restHousePlan.js'
 import { fireStation } from './fireStation.js'
 import { fireStationId, fireStationFloor } from './fireStationPlan.js'
+import { tsentralnaya } from './tsentralnaya.js'
+import { cornerFloor, cornerShops, muddyTrack, outsideYard, porchTrack } from './tsentralnayaPlan.js'
 import { streetMarket } from './streetMarket.js'
 import { lakeApproach, lakeRoad } from './lakeRoad.js'
 
@@ -276,7 +278,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       id === 1302596858 ||
       id === magnitId || id === kioskId ||
       id === 171778300 || id === 799400803 ||
-      id === hospitalId || id === hospitalYardId || id === restHouseId || id === fireStationId
+      id === hospitalId || id === hospitalYardId || id === restHouseId || id === fireStationId ||
+      cornerShops.has(id)
     ) {
       // Keep the original seed sequence for unrelated scenery and trees.
       rand()
@@ -555,6 +558,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   for (let [line, w, dirt, name, bridge, stairs] of roadLines) {
     line = outsideMarket(line)
     if (!line) continue
+    line = outsideYard(line)
     if (gardenDrive(line)) {
       strip(gardenLane, line, w + 0.49, 0.076, 0x878183, 5.2)
       continue
@@ -743,6 +747,11 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       continue
     }
     if (w < 2 && onBathSteps(line[0])) continue
+    if (line[0][0] === -37.7 && line.at(-1)[0] === -66.8) {
+      // Two ruts in the grass lead past the shop to the gardens.
+      for (const side of [-0.72, 0.72]) strip(footway, line, 0.66, 0.05, 0xa3967e, 3.1, side)
+      continue
+    }
     if (!dirt && w > 6 && onNorthRoad(line[0])) continue
     if (isSpur(line)) continue
     if (yardLane(line)) {
@@ -1079,6 +1088,11 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   hospital({ data, frame, H, scene, rod, cable, solid, tops, plants, asphalt, surface, season, Batch })
   restHouse({ data, frame, H, scene, rod, solid, tops, plants, petals, asphalt, surface, season, Batch })
   fireStation({ data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, paint, surface, season, Batch })
+  tsentralnaya({ data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, surface, season, Batch })
+  if (data.buildings.some(([id]) => cornerShops.has(id))) {
+    strip(downhill, muddyTrack, 3.2, 0.066, 0xa3917f, 4.4)
+    strip(downhill, porchTrack, 3.1, 0.066, 0xa89a88, 4.4)
+  }
   westRoad({
     garageBatches,
     tops,
@@ -1833,6 +1847,6 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     pondRocks,
     roof,
     stairHeight: (x, z, h) =>
-      churchFloor(x, z, localFloor(x, z, stairHeight(x, z, hospitalFloor(x, z, restHouseFloor(x, z, fireStationFloor(x, z, h)))))),
+      churchFloor(x, z, localFloor(x, z, stairHeight(x, z, hospitalFloor(x, z, restHouseFloor(x, z, fireStationFloor(x, z, cornerFloor(x, z, h))))))),
   }
 }

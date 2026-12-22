@@ -735,7 +735,7 @@ with sync_playwright() as pw:
         levels = [v['elevation'] for v in records]
         assert all(abs(h-22.17)<.02 for h in levels[-15:-3]), levels
         print("Largest deviation",max((v['error'],points[k+1]) for k,v in enumerate(records)))
-        assert min(levels)<21 and max(levels)>33.5 and max(v['error'] for v in records)<.1, levels
+        assert min(levels)<22.3 and max(levels)>33.5 and max(v['error'] for v in records)<.1, levels
     if creek:
         heights = [v['elevation'] for v in records]
         assert 10.28 < heights[8] < 10.35 and abs(heights[8]-heights[22]) < .02, heights

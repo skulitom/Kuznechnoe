@@ -1272,6 +1272,34 @@ export const places = [
     about:
       'From Pionerskaya you see white brick walls, an orange gable and two pairs of grey-blue doors. Walk round to the right for the faded fire safety mural and a small yard with flower beds and the staff door. From Sadovaya, old concrete steps climb to the same yard.',
   },
+  {
+    id: 'tsentralnaya',
+    shortRu: 'Дворик на Центральной',
+    aboutRu:
+      'Во дворе между домами 14 и 16 стоят два магазина: кирпичный 3А и «Эверест» под шиферной крышей. С боковой улицы видно длинное здание из светлого кирпича с деревянной верандой, поленницей и садом с теплицами.',
+    name: 'Tsentralnaya shops',
+    ru: 'Центральная улица, 1–3А',
+    label: 'Tsentralnaya shops',
+    icon: Store,
+    pose: [-36, -238, 2.5, 0.5, 66, 23],
+    walk: [-9.5, -196.4],
+    heading: 303,
+    tilt: 0.05,
+    walkFov: 66,
+    otherWalk: {
+      ru: 'Двор и магазины',
+      en: 'Yard and shops',
+      walk: [-49, -235],
+      heading: 348,
+      tilt: 0.02,
+      walkFov: 80,
+    },
+    high: 10,
+    photos: ['tsentralnaya'],
+    render: true,
+    about:
+      'Two small shops share the yard between Nos. 14 and 16: No. 3А in cream brick, and Everest under a long slate roof. From the side street you see a pale brick building with a timber porch, a woodpile and a garden with greenhouses.',
+  },
 ]
 export const photos = {
   church: ['Kuznechnoye_Church_007_2936.jpg', 'Ludvig14', 'by-sa/4.0'],

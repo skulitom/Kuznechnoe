@@ -26,7 +26,10 @@ const part = ([x, y, w, h], a = 0, b = 1, top = 0, low = 1) => corners([
 ])
 
 // Three metres of pale silicate brick, twelve stretchers by forty courses.
-const course = 3
+export const silicateTile = 3
+let pale
+// Shared by every wall of this brick, so the town keeps a single texture.
+export const silicate = surface => pale ??= brickwork(surface)
 function brickwork(surface) {
   return surface(1024, 1024, (c, w, h) => {
     const { random, rect, blot } = painter(c, 1974)
@@ -174,7 +177,7 @@ export function restHouse({
   const back = wallFrame(L, -D, PI)
   const ends = [wallFrame(0, -D, PI / 2), wallFrame(L, 0, -PI / 2)]
   const quad = ({ local }, l, r, lo, hi, w = 0) => [local(l, lo, w), local(r, lo, w), local(r, hi, w), local(l, hi, w)]
-  const masonry = (side, l, r, lo, hi) => brick.face(quad(side, l, r, lo, hi), 0xffffff, corners([l, r, lo, hi].map(v => v / course)))
+  const masonry = (side, l, r, lo, hi) => brick.face(quad(side, l, r, lo, hi), 0xffffff, corners([l, r, lo, hi].map(v => v / silicateTile)))
   const paint = (side, l, r, lo, hi) => {
     const from = side === main ? tower.right : 0
     art.face(quad(side, l, r, lo, hi), 0xffffff, part(tiles.paint, (l - from) / 4.4, (r - from) / 4.4, 1 - hi / 3.5, 1 - lo / 3.5))
@@ -447,7 +450,7 @@ export function restHouse({
     plants.trees.push([x, z, h, i % 3 === 2 ? 3 : 1])
   }
 
-  brick.finish(scene, brickwork(surface), {}, true).name = 'rest house brick'
+  brick.finish(scene, silicate(surface), {}, true).name = 'rest house brick'
   const atlas = artwork(surface)
   art.finish(scene, atlas).name = 'rest house details'
   const roof = sheets.finish(scene, tiling(surface), {}, true)

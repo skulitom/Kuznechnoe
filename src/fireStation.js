@@ -75,8 +75,11 @@ function brickwork(surface) {
 }
 
 // Wavy asbestos cement sheets, seven waves by one sheet up the slope.
-const slateWidth = 1.13, slateRun = 1.75
-function slate(surface) {
+export const slateWidth = 1.13, slateRun = 1.75
+let wavy
+// Shared by every slate roof of this kind.
+export const slate = surface => wavy ??= slateTile(surface)
+function slateTile(surface) {
   return surface(512, 512, (c, w, h) => {
     const { random, rect, blot } = painter(c, 77)
     rect(0, 0, w, h, '#92908f')
