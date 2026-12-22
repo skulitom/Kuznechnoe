@@ -6,11 +6,12 @@ import { tr } from './language.js'
 // The things you carry, along the bottom of a walk. It comes up when something
 // changes and goes away by itself, so nothing covers the view for long.
 export function makeBelt({ root, s, bag, icon, touch, pick, openBag }) {
-  let timer, drawn, gains = {}
+  let timer, drawn, opened = false, gains = {}
   const visible = () => root.classList.contains('show')
   function hide() {
     clearTimeout(timer)
     root.classList.remove('show')
+    opened = false
     gains = {}
     drawn = ''
   }
@@ -32,6 +33,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, openBag }) {
     gains = visible() ? { ...gains, ...gained } : gained
     draw()
     root.classList.add('show')
+    opened = false
     clearTimeout(timer)
     timer = setTimeout(hide, ms)
   }
@@ -49,7 +51,12 @@ export function makeBelt({ root, s, bag, icon, touch, pick, openBag }) {
   return {
     show,
     hide,
-    toggle: () => visible() ? hide() : show(6000),
+    // It may already be up because something changed. The first tap keeps it there.
+    toggle() {
+      if (opened) return hide()
+      show(6000)
+      opened = visible()
+    },
     sync() {
       if (!visible()) return
       if (s.mode === 'walk') draw()
