@@ -58,6 +58,7 @@ import * as T from 'three'
 import { waveView } from './wave.js'
 import { neighbourhoodCats } from './cats.js'
 import { skipStill } from './stillScene.js'
+import { foodPhotos } from './foodModel.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
 import { town, mix, dist } from './model.js'
 
@@ -125,6 +126,7 @@ export async function createWorld(canvas, townData, progress) {
   assets.haul = loader.load(asset('geo/haul.png'))
   assets.geology = loader.load(asset('geo/geology.png'))
   for (const name of ['lemonade', 'korochki']) assets[name] = loader.load(asset('textures/' + name + '.jpg'))
+  foodPhotos(assets)
   const [data, elevation, trees, stonemason] = await geography
   assets.stonemason = stonemason
   await progress('terrain')

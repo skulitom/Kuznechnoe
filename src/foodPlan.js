@@ -1,0 +1,197 @@
+import { cards, classics } from './classicRange.js'
+import { range } from './marketRange.js'
+
+// Everything in the shops that can be eaten or drunk on the spot. Flour, tins
+// that need an opener, raw dumplings, soap and beer stay on the shelves.
+//
+// Each line is an id, the Russian and English names, how it goes down and in
+// how many goes. Friends are sent the number of the line, so new goods are
+// only ever added at the end.
+const menu = `
+alenka | шоколад «Алёнка» | Alyonka chocolate | bite 4
+babaev | шоколад «Бабаевский» | Babaevsky dark chocolate | bite 4
+vdohnov | шоколад «Вдохновение» | Inspiration hazelnut chocolate | bite 4
+mishka | конфеты «Мишка косолапый» | Clumsy Bear sweets | bag 6
+shapochka | конфеты «Красная Шапочка» | Red Riding Hood sweets | bag 6
+belochka | конфеты «Белочка» | Squirrel hazelnut sweets | bag 6
+karakum | конфеты «Кара-Кум» | Kara-Kum sweets | bag 6
+korovka | конфеты «Коровка» | Korovka milk fudge | bag 6
+klyuchik | ирис «Золотой ключик» | Golden Key toffee | bag 6
+barbaris | карамель «Барбарис» | Barberry drops | bag 6
+sushki | сушки «Малютка» | sushki, little dry bagels | bag 6
+ptichka | «Птичье молоко» | Bird’s Milk sweets | bag 6
+zefir | бело-розовый зефир | pink and white zefir | bag 6
+pryanik | тульский пряник | Tula gingerbread | bite 4
+limon | лимонные дольки | lemon jelly slices | bag 6
+halva | подсолнечная халва/подсолнечную халву | sunflower halva | bite 4
+gematogen | гематоген | hematogen bar | bite 3
+buratino | лимонад «Буратино» | Buratino lemonade | drink 4
+kremsoda | крем-сода/крем-соду | cream soda | drink 4
+sayany | лимонад «Саяны» | Sayany lemonade | drink 4
+pepsi | пепси-кола/пепси-колу | Pepsi in a glass bottle | drink 4
+borjomi | вода «Боржоми»/воду «Боржоми» | Borjomi water | drink 4
+ess4 | вода «Ессентуки № 4»/воду «Ессентуки № 4» | Essentuki No. 4 water | drink 4
+ess17 | вода «Ессентуки № 17»/воду «Ессентуки № 17» | Essentuki No. 17 water | drink 4
+narzan | вода «Нарзан»/воду «Нарзан» | Narzan water | drink 4
+polustrovo | вода «Полюстрово»/воду «Полюстрово» | Polustrovo iron water | drink 6
+istochnik | вода «Святой источник»/воду «Святой источник» | Holy Spring water | drink 6
+nikola | квас «Никола» | Nikola kvass | drink 6
+ochakovo | квас «Очаковский» | Ochakovsky kvass | drink 6
+treugolnik | молоко в треугольнике | milk in a paper pyramid | drink 3
+steklo | молоко в бутылке | bottled milk | drink 4
+kefirchik | кефир в бутылке | bottled kefir | drink 4
+prosto | молоко «Простоквашино» | Prostokvashino milk | drink 5
+domik | молоко «Домик в деревне» | Village House milk | drink 5
+petmol | молоко «Петмол» | Petmol milk | drink 5
+piskar | молоко «Пискарёвское» | Piskaryovskoye milk | drink 5
+finkefir | кефир в мягком пакете | kefir in a soft pack | drink 4
+ryazhenka | ряженка/ряженку | ryazhenka, baked sour milk | drink 4
+snezhok | сладкий «Снежок» | Snezhok sweet sour milk | drink 4
+smetana | сметана/сметану | sour cream | drink 3
+tvorog | творог | tvorog curd | bite 4
+massa | творожная масса с изюмом/творожную массу с изюмом | sweet curd with raisins | bite 4
+chudo | клубничный йогурт «Чудо» | Chudo strawberry yogurt | drink 3
+rastishka | творожок «Растишка» | Rastishka pear curd | drink 3
+syrok | глазированный сырок | chocolate curd bar | bite 3
+aleksandrov | сырок в тёмном шоколаде | dark chocolate curd bar | bite 3
+druzhba | сырок «Дружба» | Druzhba soft cheese | bite 3
+volna | сырок «Волна» | Volna soft cheese | bite 3
+yantar | плавленый сыр «Янтарь» | Yantar cheese spread | drink 3
+viola | плавленый сыр «Виола» | Viola cheese spread | drink 3
+rossiysky | сыр «Российский» | Rossiysky cheese | bite 4
+gollandsky | сыр «Голландский» | Gollandsky cheese | bite 4
+kosichka | копчёный сыр «Косичка» | smoked string cheese | bag 6
+doktor | докторская колбаса/докторскую колбасу | Doktorskaya sausage | bite 5
+lyubit | любительская колбаса/любительскую колбасу | Lyubitelskaya sausage | bite 5
+molochnaya | молочная колбаса/молочную колбасу | milk sausage | bite 5
+servelat | сервелат | cervelat sausage | bite 5
+krab | крабовые палочки | crab sticks | bag 6
+sgush | сгущёнка/сгущёнку | sweet condensed milk | drink 4
+varenka | варёная сгущёнка/варёную сгущёнку | caramel condensed milk | drink 4
+kakao | какао со сгущёнкой | cocoa condensed milk | drink 4
+lasunka | пломбир «Ласунка» | Lasunka ice cream | bite 4
+vafli | пломбир на вафлях | ice cream between wafers | bite 4
+sovcup | советский пломбир | Soviet ice cream cup | bite 4
+stakan | пломбир в стаканчике | ice cream in a wafer cup | bite 4
+leningrad | мороженое «Ленинградское» | Leningradskoye ice cream | bite 4
+lakomka | мороженое «Лакомка» | Lakomka chocolate ice cream | bite 4
+kopeek | мороженое «48 копеек» | 48 Kopeks ice cream | bite 4
+fruktovoe | фруктовое мороженое | fruit ice in a paper cup | bite 4
+kirieshki | сухарики «Кириешки» | Kirieshki croutons | bag 6
+kartofel | «Московский картофель» | Moscow potato straws | bag 6
+palochki | кукурузные палочки | sweet corn puffs | bag 6
+semechki | семечки | sunflower seeds | bag 6
+borodinsky | бородинский хлеб | Borodinsky rye bread | bite 5
+darnitsky | дарницкий хлеб | Darnitsky bread | bite 5
+nareznoy | нарезной батон | white baton loaf | bite 5
+kirpich | белый хлеб | white tin loaf | bite 5
+bublik | бублик с маком | poppy seed bublik | bite 4
+semerenko | зелёное яблоко | green apple | bite 4
+aport | красное яблоко | red apple | bite 4
+mandarin | мандарин | mandarin | bite 3
+lemon | лимон | lemon | bite 3
+tomato | помидор | tomato | bite 3
+cucumber | огурец | cucumber | bite 3
+vatrushka | ватрушка/ватрушку | vatrushka curd bun | bite 4 | 45
+bulochka | булочка/булочку | sweet bun | bite 4 | 39
+pirozhok | пирожок | little pie | bite 3 | 42
+sloyka | слойка/слойку | puff pastry | bite 4 | 55
+cheburek | чебурек | cheburek | bite 4 | 70
+kruzhka | кружка холодного кваса/кружку холодного кваса | mug of cold kvass | drink 4 | 35
+soktomat | стакан томатного сока | glass of tomato juice | drink 3 | 30
+sokyabloko | стакан яблочного сока | glass of apple juice | drink 3 | 30
+sokbereza | стакан берёзового сока | glass of birch sap | drink 3 | 25
+dushes | лимонад «Дюшес» | Duchesse pear lemonade | drink 5 | 89
+baikal | напиток «Байкал» | Baikal herb soda | drink 5 | 89
+tarhun | лимонад «Тархун» | Tarkhun tarragon soda | drink 5 | 89
+chernoburatino | лимонад «Буратино» | Buratino lemonade | drink 5 | 89
+korochki | сухарики «Три корочки» | Three Crusts croutons | bag 6 | 34
+snack-0 | чипсы | potato crisps | bag 6 | 34
+snack-2 | сухарики с чесноком | garlic croutons | bag 6 | 34
+snack-3 | сухарики с сыром | cheese croutons | bag 6 | 34
+snack-4 | сухарики со сметаной и луком | sour cream and onion croutons | bag 6 | 34
+juice-mix | сок «Мой», мультифрукт | Moy mixed fruit juice | drink 5
+juice-apple | сок «Мой», яблоко | Moy apple juice | drink 5
+juice-cherry | сок «Мой», вишня и яблоко | Moy cherry and apple juice | drink 5
+juice-pear | сок Global Village, груша | Global Village pear juice | drink 5
+juice-orange | сок Global Village, апельсин | Global Village orange juice | drink 5
+juice-passion | сок Global Village, мультифрукт | Global Village mixed fruit juice | drink 5
+juice-tomato | сок «Красная цена», томат | Red Price tomato juice | drink 5
+juice-redApple | сок «Красная цена», яблоко | Red Price apple juice | drink 5
+juice-multi | сок «Красная цена», мультифрукт | Red Price mixed fruit juice | drink 5
+juice-good | сок «Добрый», витамин | Dobry vitamin juice | drink 5
+juice-mango | сок «Добрый», манго | Dobry mango juice | drink 5
+juice-garden | сок «Любимый», яблоко | Lyubimy apple juice | drink 5
+juice-tropic | сок «Любимый», тропический | Lyubimy tropical juice | drink 5
+juice-berry | сок «Любимый», земляника | Lyubimy strawberry juice | drink 5
+juice-kuban | сок «Дары Кубани», яблоко | Gifts of Kuban apple juice | drink 5
+juice-kubanRed | сок «Дары Кубани», вишня | Gifts of Kuban cherry juice | drink 5
+juice-mors | морс из лесных ягод | mors, wild berry drink | drink 5
+juice-village | сок Global Village, яблоко | Global Village apple juice | drink 5
+juice-favorite | сок «Любимый», 100% яблоко | Lyubimy pure apple juice | drink 5
+chips-classic | чипсы Lay’s, классические | Lay’s classic crisps | bag 6
+chips-crab | чипсы Lay’s, краб | Lay’s crab crisps | bag 6
+chips-onion | чипсы Lay’s, сметана и лук | Lay’s sour cream and onion crisps | bag 6
+chips-cheese | чипсы Lay’s, сыр | Lay’s cheese crisps | bag 6
+chips-salt | чипсы Lay’s, морская соль | Lay’s sea salt crisps | bag 6
+chips-bbq | чипсы Lay’s, барбекю | Lay’s barbecue crisps | bag 6
+chips-lime | чипсы Lay’s, лайм | Lay’s lime crisps | bag 6
+sweets-pie | печенье Choco Pie | Choco Pie | bag 6
+sweets-banana | банановое печенье Choco Pie | banana Choco Pie | bag 6
+sweets-cocoa | тёмное печенье Choco Pie | dark Choco Pie | bag 6
+sweets-oreo | печенье OREO | OREO biscuits | bag 6
+sweets-oreoMilk | OREO с двойной начинкой | double cream OREO | bag 6
+sweets-jubilee | печенье «Юбилейное» | Jubilee biscuits | bag 6
+sweets-vanilla | печенье «Топлёное молоко» | baked milk biscuits | bag 6
+sweets-tea | печенье «К чаю» | tea biscuits | bag 6
+sweets-wafers | вафли «Яшкино» | Yashkino wafers | bag 6
+sweets-chocolate | шоколадное печенье «Яшкино» | Yashkino chocolate biscuits | bag 6
+hanging-peanuts | арахис «Ореховая роща» | Nut Grove peanuts | bag 6
+hanging-toast | сухарики «Воронцовские» | Vorontsovskie croutons | bag 6
+hanging-garlic | «Воронцовские» с чесноком | Vorontsovskie garlic croutons | bag 6
+hanging-cheesePuff | сырные шарики | cheese puffs | bag 6`
+
+// A shelf card gives the price of a kilo. One apple is a good deal less.
+const each = { semerenko: 18, aport: 16, mandarin: 12, lemon: 17, tomato: 24, cucumber: 13 }
+const priced = new Map([
+  ...Object.values(classics).flatMap(items => Object.entries(items).map(([id, item]) => [id, item[2]])),
+  ...Object.entries(range).flatMap(([family, items]) => Object.entries(items).map(([id, item]) => [family + '-' + id, item[3]])),
+  ...Object.entries(cards).map(([id, item]) => [id, item[2]]), ...Object.entries(each),
+])
+
+const capital = text => text.replace(/^[«]?\p{L}/u, first => first.toUpperCase())
+const foods = new Map(menu.trim().split('\n').map(line => {
+  const [id, russian, english, meal, price] = line.split(' | '), [name, accusative = name] = russian.split('/'), [way, portions] = meal.split(' ')
+  return [id, { id, name: [capital(name), capital(english)], ask: [accusative, english], way, portions: +portions, price: +(price ?? priced.get(id)) }]
+}))
+
+export const foodIds = [...foods.keys()]
+export const isFood = id => foods.has(id)
+export const food = id => foods.get(id)
+
+// How long one go takes, and when the food leaves the pack or the lips.
+export const mealTime = { drink: 1.9, bite: 1.05, bag: 1.25 }
+export const swallow = { drink: 1.05, bite: .42, bag: .3 }
+// As much as fits in one shopping bag.
+export const roomFor = 24
+
+// Portions of one kind are kept as a single number. The last of them are in
+// the one that is open.
+export const count = (id, portions) => Math.ceil(portions / foods.get(id).portions)
+export const left = (id, portions) => portions && (portions - 1) % foods.get(id).portions + 1
+
+// Where the hands are, some time into one go. `raise` brings food to the lips
+// and back. From a packet the other hand takes a piece at `dip`, carries it to
+// the mouth and goes down again.
+const ease = (v, a, b) => {
+  const f = Math.max(0, Math.min(1, (v - a) / (b - a)))
+  return f * f * (3 - 2 * f)
+}
+export function mealPose(way, age) {
+  if (way === 'drink') return { raise: ease(age, 0, .45) * (1 - ease(age, 1.36, mealTime.drink)) }
+  if (way === 'bite') return { raise: ease(age, 0, .36) * (1 - ease(age, .54, mealTime.bite)) }
+  return {
+    raise: ease(age, 0, .2) * (1 - ease(age, .95, mealTime.bag)), dip: ease(age, 0, .24), carry: ease(age, .32, .7),
+    away: ease(age, .8, mealTime.bag), piece: age > .26 && age < .76,
+  }
+}

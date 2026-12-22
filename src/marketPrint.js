@@ -76,7 +76,8 @@ function ticket(c, brand, flavour, price, offer) {
   c.fillText('₽', 185, 54)
 }
 
-function wrapper(c, family, key, brand, flavour, color, fruit) {
+// The front of one package, 200 by 260 units.
+export function wrapper(c, family, key, brand, flavour, color, fruit) {
   let seed = 31
   const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647
   function gradient(x, y, X, Y, ...colors) {

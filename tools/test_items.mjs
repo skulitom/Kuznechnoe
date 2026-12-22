@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { carried } from '../src/items.js'
+import { foodIds } from '../src/foodPlan.js'
+import { carried, foodItem } from '../src/items.js'
 import { canIds } from '../src/sprayPlan.js'
 import { crackerIds } from '../src/crackerPlan.js'
 import { findOrder } from '../src/foragePlan.js'
@@ -25,6 +26,21 @@ test('each gathered kind is its own item under one number, and only one thing is
   const list = carried(s, bag)
   assert.deepEqual(list.map(i => [i.id, i.slot, i.key]), [['lens', 'lens', '1'], ['blueberries', 'finds', '0'], ['burs', 'finds', '0']])
   assert.deepEqual(list.filter(i => i.held).map(i => i.id), ['burs'])
+})
+
+test('shopping follows what was gathered, and an open pack says how much is left', () => {
+  const bag = bare(), s = { planted: [], berries: 2, food: 'steklo' }
+  for (const id of ['alenka', 'steklo', 'steklo', 'chips-crab']) bag.buyFood(id)
+  bag.eatFood('steklo')
+  const list = carried(s, bag).slice(1)
+  assert.deepEqual(list.map(i => [i.id, i.slot, i.key, i.count, i.held]),
+    [['berries', 'finds', '0', 2, false], ['alenka', 'finds', '0', null, false], ['steklo', 'finds', '0', 2, true], ['chips-crab', 'finds', '0', null, false]])
+  assert.match(list[2].use, /3 .* 4/)
+  assert.ok(!/\d/.test(list[1].use), 'nothing to say about a whole one')
+  for (const id of foodIds) {
+    const { shape, use, colour, name } = foodItem(id, bag)
+    assert.ok(shape && use && colour && name, id)
+  }
 })
 
 test('a burning last sparkler and planted rockets still show', () => {

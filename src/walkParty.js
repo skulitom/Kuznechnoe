@@ -7,6 +7,7 @@ import { readRocket, readDrop, readPlanted, writePlanted, withinReach } from './
 import { canIds, sprayReach } from './sprayPlan.js'
 import { crackerIds } from './crackerPlan.js'
 import { readCracker } from './crackers.js'
+import { food, foodIds, mealTime } from './foodPlan.js'
 import { eatTime, readBur, readStick, readWorn, writeStick, writeWorn } from './forage.js'
 import { findIds } from './foragePlan.js'
 import { blowTime, puffs, readBlow } from './dandelion.js'
@@ -47,6 +48,7 @@ export function position(s, player) {
     ...(s.cracker && { cracker: crackerIds.indexOf(s.cracker), ...(s.crackerLit > 0 && { lit: true }) }),
     ...(s.finds && { finds: findIds.indexOf(s.finds), ...(s.burDry && { dry: true }), ...(s.eating < eatTime && { eating: true }),
       ...(s.finds === 'clocks' && { fluff: s.fluff, ...(s.blowing < blowTime && { blowing: true }) }) }),
+    ...(s.food && { food: foodIds.indexOf(s.food), left: s.foodLeft, ...(s.mealAge < mealTime[food(s.food).way] && { eating: true }) }),
     depth: round(s.immersion),
     upper: !!s.sunUpper,
     roof: player.onRoof,
@@ -108,6 +110,10 @@ export function readPosition(raw) {
     if (p.eating === true) pose.eating = true
     if (Number.isInteger(p.fluff) && p.fluff >= 0 && p.fluff <= puffs) pose.fluff = p.fluff
     if (p.blowing === true) pose.blowing = true
+  } else if (Number.isInteger(p.food) && foodIds[p.food] && Number.isInteger(p.left) && inside(p.left, 0, food(foodIds[p.food]).portions)) {
+    pose.food = foodIds[p.food]
+    pose.left = p.left
+    if (p.eating === true) pose.eating = true
   } else if (inside(p.sparkTime, 0, sparkLife)) {
     pose.sparkler = true
     pose.sparkTime = p.sparkTime

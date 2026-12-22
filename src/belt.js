@@ -4,7 +4,9 @@ import { carried } from './items.js'
 import { tr } from './language.js'
 
 // The things you carry, along the bottom of a walk. It comes up when something
-// changes and goes away by itself, so nothing covers the view for long.
+// changes and goes away by itself, so nothing covers the view for long. A whole
+// shopping bag would, so only some of it is shown.
+const mostFood = 4
 export function makeBelt({ root, s, bag, icon, touch, pick, openBag }) {
   let timer, drawn, opened = false, gains = {}
   const visible = () => root.classList.contains('show')
@@ -16,8 +18,12 @@ export function makeBelt({ root, s, bag, icon, touch, pick, openBag }) {
     drawn = ''
   }
   function draw() {
-    const items = carried(s, bag).filter(i => i.count !== 0 || i.held)
-    const look = JSON.stringify([items.map(i => [i.id, i.key, i.count, i.held, i.name]), gains])
+    const all = carried(s, bag).filter(i => i.count !== 0 || i.held)
+    // What is in the hand, then the latest shopping.
+    const fresh = Object.keys(gains), rank = i => i.held ? fresh.length : fresh.indexOf(i.id)
+    const shopping = all.filter(i => i.food).sort((a, b) => rank(b) - rank(a)).slice(0, mostFood)
+    const items = all.filter(i => !i.food || shopping.includes(i)), more = all.length - items.length
+    const look = JSON.stringify([items.map(i => [i.id, i.key, i.count, i.held, i.name]), more, gains])
     if (look === drawn) return
     drawn = look
     root.setAttribute('aria-label', tr('Предметы', 'Items'))
@@ -26,7 +32,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, openBag }) {
         ${touch() ? '' : `aria-keyshortcuts="${key}"`} ${colour ? `style="--paint:${colour}"` : ''}>
         <kbd>${key}</kbd>${icon(shape, 22)}${held ? `<b>${name}</b>` : ''}
         ${count === null ? '' : `<span>${count}</span>`}${gains[id] ? `<em>+${gains[id]}</em>` : ''}</button>`).join('') +
-      (touch() ? `<button data-bag aria-label="${tr('Открыть инвентарь', 'Open inventory')}">${icon(Ellipsis, 20)}</button>` : '')
+      (touch() || more ? `<button data-bag aria-label="${tr('Открыть инвентарь', 'Open inventory')}">${more ? '+' + more : icon(Ellipsis, 20)}</button>` : '')
   }
   function show(ms = 2400, gained = {}) {
     if (s.mode !== 'walk') return

@@ -62,6 +62,7 @@ import {
   Orbit,
   Scan,
   Cherry,
+  ShoppingBasket,
   Grape,
   Flower,
   Volume2,
@@ -77,6 +78,8 @@ import { fireworks, maxPlanted, nearbyRocket } from './fireworks.js'
 import { drawnGround } from './surfaces.js'
 import { crackerPlay } from './crackers.js'
 import { eatTime, foragePlay, throwTime } from './forage.js'
+import { foodPlay } from './foodPlay.js'
+import { food, isFood } from './foodPlan.js'
 import { cropAt, findOrder, isFind, mouthful } from './foragePlan.js'
 import { blowTime, dandelionPlay } from './dandelion.js'
 import { staffClothes } from './staffPlan.js'
@@ -162,6 +165,7 @@ let player,
   fireworkShow,
   petards,
   wild,
+  meals,
   fluff,
   pickError,
   spot = null,
@@ -1104,6 +1108,7 @@ function putInHand(item) {
   if (s.binoculars) lowerLens()
   friends.stopWave()
   snow.takeInHand(item)
+  meals?.held()
   syncNozzle()
   dirty = true
 }
@@ -1120,6 +1125,7 @@ function toggleItem(id) {
   if (world.cats.petting) return
   if (id === 'finds') return nextFind()
   if (isFind(id)) return take(s.finds === id ? null : id)
+  if (isFood(id)) return take(s.food === id ? null : id)
   if (heldItem(s) === id) return take(null)
   if (isCan(id)) return holdCan(id)
   if (id === 'snowball' && !s.hasSnowball)
@@ -1156,16 +1162,49 @@ function syncNozzle() {
   button.setAttribute('aria-label', tr('Толщина линии: ', 'Line width: ') + button.title.toLowerCase())
   button.style.setProperty('--paint', '#' + cans.find(c => c.id === s.can).paint.toString(16).padStart(6, '0'))
 }
-// Berries first, then burs and dandelions, then an empty hand.
+// Berries first, then burs and dandelions, then food from the shops, then an
+// empty hand.
 function nextFind() {
-  const order = findOrder.filter(id => s[id])
-  if (order.length) return take(order[order.indexOf(s.finds) + 1] ?? null)
-  if (s.finds) return take(null)
+  const order = [...findOrder.filter(id => s[id]), ...bag.foods()], now = s.finds ?? s.food
+  if (order.length) return take(order[order.indexOf(now) + 1] ?? null)
+  if (now) return take(null)
+  if (indoors(s.x, s.z) && (inShop(s.x, s.z) || inGrocer(s.x, s.z) || inSunShop(s.x, s.z)))
+    return tell(tr('Посмотрите на товар на полке, чтобы купить', 'Look at something on a shelf to buy it'), 2400)
   tell(cropAt('strawberry', s.season) ? tr('Ягоды поспели: земляника на опушках, черника под соснами, малина у лесных дорожек', 'Berries are ripe: strawberries at wood edges, blueberries under the pines, raspberries along the paths')
     : cropAt('burdock', s.season) ? tr('У дорог и сараев стоит сухой лопух с репьями', 'Dry burdock with burs stands by the lanes and sheds')
       : tr('На лужайках уже есть белые одуванчики. Ягоды и репьи поспеют летом', 'A few dandelions on the lawns are ready to blow. Berries and burs come in summer'), 3000)
 }
 const tasted = new Set()
+const tastes = {
+  buratino: ['Газировка в нос! Как на дне рождения', 'Bubbles up the nose! Just like a birthday'],
+  tarhun: ['Зелёный, как и положено', 'Green, just as it should be'],
+  treugolnik: ['Главное — не сжимать пакет', 'The trick is not to squeeze the carton'],
+  kruzhka: ['Холодный, прямо из бочки!', 'Cold, straight from the barrel!'],
+  alenka: ['Та самая, с того же фантика', 'The very one, in the same old wrapper'],
+  korovka: ['Тянется и тает', 'Chewy outside, melting inside'],
+  gematogen: ['Полезный! Так говорили в аптеке', 'Good for you! So the chemist always said'],
+  semechki: ['Не остановиться', 'Impossible to stop'],
+  lemon: ['Ой, кисло!', 'Oh, that’s sour!'],
+  borodinsky: ['Пахнет кориандром', 'It smells of coriander'],
+  nareznoy: ['Горбушка — самое вкусное', 'The crust is the best part'],
+  pirozhok: ['С капустой! Почти как у бабушки', 'Cabbage! Almost as good as grandma’s'],
+  cheburek: ['Осторожно, сок!', 'Careful, it’s juicy!'],
+  stakan: ['Пломбир, как в детстве', 'Ice cream just like in childhood'],
+  lasunka: ['Пломбир, как в детстве', 'Ice cream just like in childhood'],
+  kopeek: ['Пломбир, как в детстве', 'Ice cream just like in childhood'],
+}
+function firstTaste(id) {
+  if (!tastes[id] || tasted.has(id)) return
+  tasted.add(id)
+  tell(tr(...tastes[id]), 2400)
+}
+function shop() {
+  const result = meals.buy()
+  if (!result) return
+  dirty = true
+  if (result === 'full') return tell(tr('Сумка полная · Сначала съешьте что-нибудь', 'Your bag is full · Eat something first'), 2200)
+  belt.show(2400, { [result]: 1 })
+}
 const flavours = {
   berries: ['Душистая! Как в детстве', 'Sweet! Just like summers at grandma’s'],
   blueberries: ['Язык теперь фиолетовый!', 'Now your tongue is purple!'],
@@ -1301,6 +1340,7 @@ function interact() {
     bag.discover('granite')
     dirty = true
   } else if (wild.target()) gather()
+  else if (meals.target()) shop()
   else if (player.toggleSeat(friends.others)) {
     el('status').hidden = true
     if (!aboard(s.x, s.z) && !inTicketOffice(s.x, s.z) && !inStairs(s.x, s.z)) bag.unlock('bench')
@@ -1320,12 +1360,14 @@ function syncDoor() {
   const cat = !action && world?.cats.action(s, player.surface)
   const secret = !action && !cat && player && world?.ship.action(s, walkEye)
   const plant = !s.seat && !action && !cat && !secret && wild?.target()
-  const seat = s.seat || (!action && !cat && !secret && !plant && player?.seatAction(friends?.others))
-  const burs = !action && !cat && !secret && !plant && !seat && s.mode === 'walk' && !s.binoculars && s.worn?.length
-  button.hidden = (!action && !cat && !seat && !secret && !plant && !burs) || !!world?.cats.petting
+  const ware = !s.seat && !action && !cat && !secret && !plant && meals?.target()?.ware
+  const seat = s.seat || (!action && !cat && !secret && !plant && !ware && player?.seatAction(friends?.others))
+  const burs = !action && !cat && !secret && !plant && !ware && !seat && s.mode === 'walk' && !s.binoculars && s.worn?.length
+  button.hidden = (!action && !cat && !seat && !secret && !plant && !ware && !burs) || !!world?.cats.petting
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
   button.classList.toggle('gather', !!plant || !!burs)
+  button.classList.toggle('buy', !!ware)
   button.classList.toggle('watching', action === 'tv' && world.tv.on)
   if (action === 'tv') button.title = tr('T · Выбрать видео на устройстве', 'T · Choose a video on this device')
   else button.removeAttribute('title')
@@ -1333,6 +1375,7 @@ function syncDoor() {
   button.classList.toggle('switch', !!secret)
   button.classList.toggle('bench', !!seat)
   button.classList.toggle('seated', !!s.seat)
+  if (!ware) delete button.dataset.ware
   if (plant || burs) {
     const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : {
       strawberry: tr('Сорвать землянику', 'Pick a strawberry'), blueberry: tr('Собрать чернику', 'Pick blueberries'),
@@ -1341,6 +1384,15 @@ function syncDoor() {
     }[plant.kind]
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, blueberry: Grape, dandelion: Flower }[plant?.kind] ?? Leaf, 17) + name
+  } else if (ware) {
+    const name = tr('Купить ', 'Buy ') + tr(...food(ware.id).ask), price = ware.price + ' ₽'
+    if (button.dataset.ware !== ware.id + price) {
+      const label = button.querySelector('span'), tag = document.createElement('b')
+      label.innerHTML = icon(ShoppingBasket, 17)
+      tag.textContent = price
+      label.append(name + ' ', tag)
+      button.dataset.ware = ware.id + price
+    }
   } else if (cat || seat || secret) {
     const name = secret ? tr('Нажать на знак', 'Press the mark') : cat ? tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
       : s.seat ? s.seat.lying ? tr('Встать', 'Get up') : tr('Встать', 'Stand up')
@@ -1760,6 +1812,10 @@ function primaryAction() {
     if (wild.use()) dirty = true
     return
   }
+  if (s.food) {
+    if (meals.use()) dirty = true
+    return
+  }
   if (s.sparkler) {
     if (snow.lightSparkler(bag)) dirty = true
     return
@@ -1798,6 +1854,10 @@ function itemHint(cat) {
       else if (bag.crackers(s.cracker)) tip = [press + (s.cracker === 'owls' ? tr('Поджечь фитиль', 'Light fuse') : tr('Чиркнуть о коробок', 'Strike on the box')), 'use.' + s.cracker]
     }
     else if (s.finds) tip = [press + (s.finds === 'blueberries' ? tr('Съесть чернику', 'Eat blueberries') : mouthful[s.finds] ? tr('Съесть ягоду', 'Eat a berry') : s.finds === 'burs' ? tr('Бросить репей', 'Throw a bur') : tr('Подуть', 'Blow')), 'use.' + s.finds]
+    else if (s.food) {
+      const { way } = food(s.food)
+      tip = [press + (way === 'drink' ? tr('Пить', 'Drink') : way === 'bite' ? tr('Откусить', 'Take a bite') : tr('Есть', 'Eat')), 'use.' + way]
+    }
     else if (s.sparkler) {
       if (!s.sparkTime) tip = [press + tr('Зажечь огонь', 'Light sparkler'), 'use.sparkler']
       else if (!s.reaching) tip = friends.sparkTarget ? hold + tr('Зажечь огонь друга', 'Light friend’s sparkler')
@@ -2370,6 +2430,7 @@ async function start() {
     onStuck: () => tell(tr('Прицепился!', 'It stuck!'), 1200),
     onCaught: () => tell(tr('Репей прицепился к одежде', 'A bur caught on your clothes'), 2000),
     drawn: groundSeen })
+  meals = foodPlay({ s, player, bag, inside: indoors, hold: putInHand, sound: ambience.forage, tasted: firstTaste })
   chart = atlas(map, data, H)
   guide = mapGuide(places, chart, icon, result => {
     if (result && !result.lines && !s.labels) setLabels(true)
@@ -2426,12 +2487,13 @@ async function start() {
     if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (fireworkShow.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (petards.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    const food = mouthful[s.finds] && s.finds, stock = s[food]
+    const berry = mouthful[s.finds] && s.finds, stock = s[berry]
+    if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (fluff.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if (s[food] < stock && !tasted.has(food)) {
-      tasted.add(food)
-      tell(tr(...flavours[food]), 2400)
+    if (s[berry] < stock && !tasted.has(berry)) {
+      tasted.add(berry)
+      tell(tr(...flavours[berry]), 2400)
     }
     // An empty hand closes once the last berry, bur or dandelion has gone.
     if (s.finds && !s[s.finds] && !(s.eating < eatTime) && !(s.burThrow < throwTime) && !(s.blowing < blowTime)) putInHand(null)
@@ -2529,6 +2591,7 @@ async function start() {
         crackers: { ...Object.fromEntries(Object.keys(crackerKinds).map(id => [id, bag.crackers(id)])), ...petards.status() },
         spray: spray?.status(),
         forage: { ...wild.status(), ...fluff.status() },
+        food: meals.status(),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
         tv: world?.tv.on ? 'on' : canUseTV() ? 'nearby' : null,
         phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,

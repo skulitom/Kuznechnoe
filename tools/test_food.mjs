@@ -1,0 +1,298 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { cards, classics } from '../src/classicRange.js'
+import { carryView } from '../src/carryHand.js'
+import { foodModel } from '../src/foodModel.js'
+import { count, food, foodIds, isFood, left, mealPose, mealTime, roomFor, swallow } from '../src/foodPlan.js'
+import { foodPlay } from '../src/foodPlay.js'
+import { forageSounds } from '../src/forageSound.js'
+import { grocer } from '../src/grocer.js'
+import { grocerAngle, grocerBlocked, grocerLevel, grocerPoint, inGrocer, lot, openAllDay, shell } from '../src/grocerPlan.js'
+import { installMarket } from '../src/marketInterior.js'
+import { inShop, shopBlocked } from '../src/marketPlan.js'
+import { heldItem, pocket } from '../src/pocket.js'
+import { snowPlay } from '../src/snowPlay.js'
+import { inSunShop, sunBlocked } from '../src/sunPlan.js'
+import { installSunShop } from '../src/sunInterior.js'
+import { trailWalker } from '../src/trailWalker.js'
+import { position, readPosition } from '../src/walkParty.js'
+import { aimedWare, allStalls, restock, takeWare } from '../src/wares.js'
+
+const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
+globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
+globalThis.Path2D ??= class { rect() {} }
+
+const surface = () => new T.Texture(), all = { mode: 'walk', sunSwing: 0, sunLift: 0, ...openAllDay }
+class Batch {
+  p = []
+  face(points, colour, uv, order = [0, 1, 2, 0, 2, 3]) { for (const i of order) this.p.push(...points[i]) }
+  finish(parent) {
+    const mesh = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(this.p, 3)), new T.MeshBasicMaterial())
+    parent.add(mesh)
+    return mesh
+  }
+}
+// Build a shop and find its register among the ones that were there before.
+function open(build) {
+  const known = allStalls(), scene = new T.Scene(), update = build(scene), at = scene.children[0].position.clone()
+  update(at, { x: at.x, z: at.z, ...all }, 0)
+  scene.updateMatrixWorld(true)
+  return { scene, stalls: allStalls().filter(shop => !known.includes(shop)) }
+}
+const middle = grocerPoint(shell.width / 2, shell.depth / 2), a = grocerAngle - Math.PI
+const local = (u, y, w) => new T.Vector3(middle[0] + Math.cos(a) * u - Math.sin(a) * w, lot.level + y, middle[1] + Math.sin(a) * u + Math.cos(a) * w)
+const shops = {
+  market: { ...open(scene => installMarket(scene, surface, new T.Texture(), { lemonade: new T.Texture(), korochki: new T.Texture() })), inside: inShop, blocked: (x, z) => shopBlocked(x, z, all) },
+  sun: { ...open(scene => installSunShop(scene, surface)), inside: inSunShop, blocked: (x, z) => sunBlocked(x, z, all, false) },
+  grocer: { ...open(scene => grocer({ shop: { local, box() {} }, scene, surface, Batch })), inside: inGrocer, blocked: (x, z) => grocerBlocked(x, z, all) },
+}
+const world = (shop, g) => new T.Vector3(g.x, g.y, g.z).applyMatrix4(shop.parent.matrixWorld)
+
+test('the menu holds only what can be eaten on the spot', () => {
+  assert.equal(new Set(foodIds).size, foodIds.length)
+  for (const id of foodIds) {
+    const { name, ask, way, portions, price } = food(id)
+    assert.ok(name.every(Boolean) && ask.every(Boolean) && mealTime[way] > swallow[way], id)
+    assert.ok(portions >= 3 && portions <= 6 && price > 5 && price < 700, `${id}: ${portions} for ${price}`)
+  }
+  for (const id of ['muka', 'maslo', 'rockets', 'lens', 'berries', 'petards', undefined, null]) assert.ok(!isFood(id), String(id))
+  for (const id of ['borodinsky', 'nareznoy', 'bublik']) assert.equal(food(id).price, cards[id][2])
+  assert.equal(food('alenka').price, Object.values(classics).find(range => range.alenka).alenka[2])
+  // Bites are counted as one number, with the last of them in the open one.
+  assert.deepEqual([[4, 1, 4], [5, 2, 1], [8, 2, 4], [1, 1, 1], [0, 0, 0]].map(([n]) => [n, count('alenka', n), left('alenka', n)]),
+    [[4, 1, 4], [5, 2, 1], [8, 2, 4], [1, 1, 1], [0, 0, 0]])
+})
+
+test('everything on the menu is within reach of a shopper', () => {
+  const sold = new Set()
+  for (const [name, { stalls, inside, blocked }] of Object.entries(shops)) {
+    const offered = new Map(), found = new Set()
+    for (const shop of stalls) for (const g of shop.goods) if (g.id) offered.set(g.id, [...offered.get(g.id) ?? [], [shop, g]])
+    for (const [id, list] of offered) {
+      search: for (const [shop, g] of list) {
+        const p = world(shop, g), floor = new T.Vector3().setFromMatrixPosition(shop.parent.matrixWorld).y
+        for (let far = .6; far < 4; far += .2) for (let turn = 0; turn < 24; turn++) {
+          const x = p.x + far * Math.sin(turn * Math.PI / 12), z = p.z + far * Math.cos(turn * Math.PI / 12), y = floor + 1.77
+          if (!inside(x, z) || blocked(x, z)) continue
+          const aim = aimedWare({ x, y, z }, Math.atan2(x - p.x, z - p.z), Math.atan2(y - p.y, Math.hypot(x - p.x, z - p.z)))
+          if (aim?.ware.id !== id) continue
+          found.add(id)
+          break search
+        }
+      }
+    }
+    assert.deepEqual([...offered.keys()].filter(id => !found.has(id)), [], `${name}: out of reach`)
+    for (const id of found) sold.add(id)
+  }
+  assert.deepEqual(foodIds.filter(id => !sold.has(id)), [])
+})
+
+test('a bought pack leaves the shelf and is back after the shopper has gone', () => {
+  for (const [name, { stalls }] of Object.entries(shops)) {
+    const [shop] = stalls, at = new T.Vector3().setFromMatrixPosition(shop.parent.matrixWorld)
+    const ware = shop.goods.find(g => g.id && g.take)
+    const drawn = () => {
+      const sizes = []
+      shop.parent.traverse(o => { if (o.isInstancedMesh) sizes.push(...o.instanceMatrix.array.filter((v, i) => i % 16 < 12)) })
+      return sizes.reduce((n, v) => n + (v !== 0), 0)
+    }
+    const full = drawn()
+    takeWare({ ware, shop })
+    assert.ok(ware.gone && drawn() < full, `${name}: it is still drawn`)
+    takeWare({ ware, shop })
+    restock({ x: at.x + 20, z: at.z })
+    assert.ok(ware.gone, 'not while they are nearby')
+    restock({ x: at.x + 60, z: at.z })
+    assert.ok(!ware.gone && drawn() === full, `${name}: the shelf is full again`)
+  }
+})
+
+const memory = (text = null) => ({ getItem: () => text, setItem(_, value) { text = value }, get text() { return text } })
+function shopper(id, saved = memory()) {
+  const bag = pocket(() => {}, () => saved, null), s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, season: 1 }
+  const player = { surface: () => 0, climbing: false, onRoof: false, snowGround: () => 0 }
+  const snow = snowPlay(s, player, () => {}, true), heard = [], tasted = [], shelf = { goods: [], parent: new T.Group() }
+  let ware = { id, price: food(id).price }
+  const meals = foodPlay({
+    s, player, bag, inside: () => s.x < 10, sound: kind => heard.push(kind), tasted: kind => tasted.push(kind),
+    aim: () => ware && { ware, shop: shelf },
+    hold(item) {
+      snow.takeInHand(item)
+      meals.held()
+    },
+  })
+  const run = time => { for (let t = 0; t < time - 1e-9; t += .05) meals.step(.05) }
+  return { s, bag, player, snow, meals, heard, tasted, run, saved, look: next => { ware = next && { id: next, price: food(next).price } } }
+}
+
+test('buy it, open it and finish it in as many goes as it has', () => {
+  for (const id of ['buratino', 'alenka', 'mishka', 'semerenko', 'kruzhka']) {
+    const { s, bag, meals, heard, tasted, run } = shopper(id), { way, portions } = food(id)
+    assert.equal(meals.use(), undefined, 'nothing in hand yet')
+    assert.equal(meals.buy(), id)
+    assert.equal(s.food, id)
+    assert.equal(heldItem(s), 'finds')
+    assert.equal(s.foodLeft, portions)
+    for (let go = 1; go <= portions; go++) {
+      assert.ok(meals.use())
+      assert.ok(!meals.use(), 'one at a time')
+      run(swallow[way] - .1)
+      assert.equal(bag.portions(id), portions - go + 1, 'not swallowed yet')
+      run(.2)
+      assert.equal(bag.portions(id), portions - go)
+      assert.equal(s.foodLeft, portions - go)
+      run(mealTime[way])
+    }
+    assert.equal(s.food, null, 'an empty hand')
+    assert.equal(tasted.length, portions)
+    assert.deepEqual([...new Set(heard)].filter(kind => !forageSounds.includes(kind)), [], 'every sound exists')
+    assert.ok(heard.length > portions)
+  }
+})
+
+test('the next one is taken out by itself, and changing hands stops a sip', () => {
+  const { s, bag, meals, snow, run } = shopper('steklo')
+  meals.buy()
+  meals.buy()
+  assert.equal(bag.amount('steklo'), 2)
+  for (let i = 0; i < 4; i++) {
+    meals.use()
+    run(2)
+  }
+  assert.equal(s.food, 'steklo')
+  assert.equal(s.foodLeft, 4)
+  assert.equal(bag.amount('steklo'), 1)
+  meals.use()
+  run(.3)
+  snow.takeInHand('lens')
+  meals.held()
+  run(3)
+  assert.equal(bag.portions('steklo'), 4, 'the milk was put away before it was drunk')
+})
+
+test('a shopping bag has a bottom, and shops only sell indoors', () => {
+  const { s, bag, player, meals, look } = shopper('alenka')
+  for (let i = 0; i < roomFor; i++) assert.equal(meals.buy(), 'alenka')
+  assert.equal(meals.buy(), 'full')
+  assert.equal(bag.amount('alenka'), roomFor)
+  look(null)
+  assert.equal(meals.buy(), undefined)
+  look('lemon')
+  for (const change of [{ x: 50 }, { mode: 'map' }, { swimming: true }, { wave: 1 }, { seat: {} }]) {
+    const before = { ...s }
+    Object.assign(s, change)
+    assert.equal(meals.target(), undefined, JSON.stringify(change))
+    for (const key of Object.keys(change)) s[key] = before[key]
+  }
+  assert.ok(meals.target())
+  player.onRoof = true
+  assert.equal(meals.target(), undefined)
+})
+
+test('shopping is still there after a reload, and a bad save does no harm', () => {
+  const { meals, look, run, saved } = shopper('prosto')
+  meals.buy()
+  meals.use()
+  run(2)
+  look('nareznoy')
+  meals.buy()
+  const again = pocket(() => {}, () => memory(saved.text), null)
+  assert.deepEqual(again.foods().map(id => [id, again.portions(id)]).sort(), [['nareznoy', 5], ['prosto', 4]])
+  assert.equal(again.buyFood('muka'), undefined)
+  assert.equal(again.eatFood('alenka'), false)
+  const odd = pocket(() => {}, () => memory(JSON.stringify({ food: { alenka: -2, prosto: 1.5, nareznoy: 1e9, rockets: 4, bublik: '3' } })), null)
+  assert.deepEqual(odd.foods().map(id => [id, odd.amount(id)]), [['nareznoy', roomFor]])
+  for (const food of [[], 'x', 7, null]) assert.deepEqual(pocket(() => {}, () => memory(JSON.stringify({ food })), null).foods(), [])
+})
+
+test('friends are told what is eaten and how much is left', () => {
+  const { s, player, meals, run } = shopper('chips-crab')
+  meals.buy()
+  Object.assign(s, { x: 1320, z: 2, immersion: 0 })
+  const send = () => readPosition(JSON.stringify(position(s, player)))
+  assert.deepEqual((({ food, left, eating }) => ({ food, left, eating }))(send()), { food: 'chips-crab', left: 6, eating: undefined })
+  meals.use()
+  run(.5)
+  assert.ok(send().eating && send().left === 5)
+  const raw = position(s, player)
+  assert.ok(JSON.stringify(raw).length < 420)
+  for (const bad of [{ food: -1 }, { food: foodIds.length }, { food: 1.5 }, { left: 7 }, { left: -1 }, { left: 'x' }])
+    assert.equal(readPosition(JSON.stringify({ ...raw, ...bad })).food, undefined, JSON.stringify(bad))
+})
+
+test('hands move to the mouth and back in one go', () => {
+  for (const way of Object.keys(mealTime)) {
+    for (const age of [0, mealTime[way], Infinity]) assert.ok(mealPose(way, age).raise < 1e-9, `${way} at ${age}`)
+    if (way !== 'bag') assert.equal(mealPose(way, swallow[way]).raise, 1, 'it is at the lips when it is swallowed')
+  }
+  assert.ok(mealPose('bag', .5).piece && !mealPose('bag', 0).piece && !mealPose('bag', 1).piece)
+})
+
+const foreArm = .3, spot = (node, x = 0, y = 0, z = 0) => node.localToWorld(new T.Vector3(x, y, z))
+function friend(pose, avatar = trailWalker(true)) {
+  for (let i = 0; i < 3; i++) avatar.update({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, depth: 0, ...pose }, .1, 1, null, true)
+  avatar.root.updateWorldMatrix(true, true)
+  const fores = [], held = []
+  let head
+  avatar.root.traverse(o => {
+    if (o.position.y === -.299) fores.push(o)
+    if (o.userData.wrist && o.visible) held.push(o)
+    if (o.isGroup && o.position.y === .64) head = o
+  })
+  const [, right] = fores.sort((a, b) => a.parent.position.x - b.parent.position.x)
+  assert.equal(held.length, 1)
+  return { avatar, right, held: held[0], head }
+}
+
+test('every food opens, shrinks and reaches the lips', () => {
+  const avatar = trailWalker(true)
+  for (const id of foodIds) {
+    const { way, portions } = food(id), model = foodModel(id)
+    const size = () => {
+      const box = new T.Box3()
+      model.group.updateMatrixWorld(true)
+      model.group.traverseVisible(o => { if (o.isMesh) box.expandByObject(o, true) })
+      return box.getSize(new T.Vector3())
+    }
+    model.show(portions, false)
+    const whole = size()
+    assert.ok(Math.max(whole.x, whole.y, whole.z) > .035 && Math.max(whole.x, whole.y, whole.z) < .4, `${id}: ${whole.toArray()}`)
+    if (way === 'bite') {
+      model.show(1, true)
+      const last = size(), before = model.lips.clone()
+      model.show(portions, true)
+      const full = size()
+      assert.ok(last.x * last.y * last.z < full.x * full.y * full.z * .97, `${id} gets smaller`)
+      assert.ok(before.distanceTo(model.lips) > .02, `${id}: the bite moves towards the hand`)
+    }
+    for (const eating of [false, true]) {
+      const { held, right, head } = friend({ food: id, left: Math.max(1, portions - 1), ...(eating && { eating }) }, avatar)
+      // The glove stays on the end of the arm.
+      assert.ok(spot(held, ...held.userData.wrist.toArray()).distanceTo(spot(right, 0, -foreArm, 0)) < .012, id)
+      assert.ok(right.rotation.x > 0 && right.rotation.x < 2.75, id)
+      const gap = spot(held, ...held.userData.lips.toArray()).distanceTo(spot(head, 0, .045, -.145))
+      if (eating && way !== 'bag') assert.ok(gap < .03, `${id}: ${gap} from the lips`)
+      else assert.ok(gap > .15, `${id}: ${gap}`)
+    }
+  }
+})
+
+test('your own arm comes from the lower right whatever you hold', () => {
+  for (const [w, h] of [[1280, 720], [390, 760]]) {
+    const camera = new T.PerspectiveCamera(60, w / h, .02, 50), view = carryView(camera, new T.Mesh(new T.BufferGeometry()))
+    for (const id of ['buratino', 'smetana', 'alenka', 'nareznoy', 'pirozhok', 'semerenko', 'mishka', 'limon']) for (const mealAge of [Infinity, .4]) {
+      view({ mode: 'walk', food: id, foodLeft: 3, mealAge }, { lift: 1, release: 9 }, true, 1, false)
+      camera.updateMatrixWorld(true)
+      const group = camera.children[0], arm = group.children[0], held = group.children.filter(o => o.userData.wrist && o.visible)
+      assert.equal(held.length, 1)
+      const wrist = spot(held[0], ...held[0].userData.wrist.toArray())
+      assert.ok(wrist.distanceTo(spot(arm)) < 1e-6)
+      const elbow = spot(arm, 0, -.5, 0)
+      assert.ok(elbow.x > wrist.x && elbow.y < wrist.y, id)
+      if (mealAge < 1) continue
+      const seen = spot(held[0]).project(camera)
+      assert.ok(Math.abs(seen.x) < .95 && Math.abs(seen.y) < .95, id)
+    }
+  }
+})
