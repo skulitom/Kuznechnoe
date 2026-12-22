@@ -161,6 +161,23 @@ def group_walk():
             until(p, f"Math.abs(t.players.find(p=>p.slot===1).x-({start[1]['x']}))>.3")
         shot(host, 'four-map')
         host.click('[data-mode=walk]')
+        # A moving guest offers their shoulders and stands up again. Check
+        # both directions of the threshold on the host and both other guests.
+        mover = pages[1]
+        mover.keyboard.down('w')
+        try:
+            mover.keyboard.down('c')
+            mover.evaluate('advanceTime(200)')
+            for p in (host, pages[2], pages[3]):
+                until(p, 't.players.find(p=>p.slot===1).crouch>=.55')
+            mover.keyboard.up('c')
+            mover.evaluate('advanceTime(200)')
+            for p in (host, pages[2], pages[3]):
+                until(p, 't.players.find(p=>p.slot===1).crouch<.55')
+        finally:
+            mover.keyboard.up('c')
+            mover.keyboard.up('w')
+        print('All three partners saw the crouch and release', flush=True)
         pages[1].keyboard.press('v')
         for p in (host, pages[2], pages[3]):
             until(p, 't.friendWaving')
