@@ -1,5 +1,7 @@
 // Wild berries, burdock and dandelions gone to seed. They grow where the
 // ground was checked to be open, on the same spots for everyone, whatever their device draws around it.
+import { haunts } from './snakePlan.js'
+
 const { sin, cos, sqrt, floor, PI } = Math
 
 // Sunny edges of the woods, beside the paths.
@@ -184,10 +186,10 @@ export function wildSpots(clear = () => true) {
   return plants
 }
 
-// Tall grass would hide the low ones. Rows start with x, y, z and a height.
+// Tall grass would hide the low ones, and the snakes. Rows start with x, y, z and a height.
 export function clearPatches(rows, stride = 4) {
   const cells = new Map(), key = (x, z) => floor(x / 4) * 8192 + floor(z / 4)
-  for (const [list, r, low] of [[strawberryPatches, 1.15, .15], [burdockStands, .5, .22], [dandelionPatches, 1.4, .2], [blueberryPatches, 1.5, .15], [raspberryPatches, 1.25, .3]])
+  for (const [list, r, low] of [[strawberryPatches, 1.15, .15], [burdockStands, .5, .22], [dandelionPatches, 1.4, .2], [blueberryPatches, 1.5, .15], [raspberryPatches, 1.25, .3], [haunts, .7, .1]])
     for (const [x, z] of list)
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
         const k = key(x + 4 * i, z + 4 * j)
