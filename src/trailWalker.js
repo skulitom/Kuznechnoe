@@ -379,7 +379,14 @@ export function trailWalker(reduced = false) {
     fore.quaternion.slerpQuaternions(atRest[1], stretched[1], lift)
     return lift > .16
   }
-  function update(p, dt, slot, camera, instant, wave, pickup = 0, aim = null) {
+  // Critically damped tracking of the latest 25 Hz sample. Integrate two
+  // cascaded 20 ms filters together, without predicting through a wall.
+  function track(target, dt) {
+    const t = dt * 50, decay = Math.exp(-t)
+    root.position.multiplyScalar(decay).addScaledVector(follow, t * decay).addScaledVector(target, 1 - (1 + t) * decay)
+    follow.lerp(target, 1 - decay)
+  }
+  function update(p, dt, slot, camera, instant, wave, pickup = 0, aim = null, age = Infinity) {
     if (!p) {
       root.visible = false
       previous = null
@@ -396,16 +403,16 @@ export function trailWalker(reduced = false) {
     const pos = root.position
     const snap = !previous || Math.hypot(p.x - pos.x, p.z - pos.z, p.y - pos.y) > 7.5
     const x = pos.x, z = pos.z
-    // Critically damped tracking of the latest 25 Hz sample. Two cascaded
-    // 20 ms filters smooth the steps without predicting through a wall.
-    // Integrate both together so a slow frame follows the same curve.
     if (snap || instant) {
       pos.copy(p)
       follow.copy(p)
     } else {
-      const t = dt * 50, decay = Math.exp(-t)
-      pos.multiplyScalar(decay).addScaledVector(follow, t * decay).addScaledVector(p, 1 - (1 + t) * decay)
-      follow.lerp(p, 1 - decay)
+      // At 30 fps, assigning every packet to a frame boundary makes a
+      // steady run pulse. Split the pre-arrival time between samples so
+      // even a packet just before drawing gets half a frame of response.
+      const prior = Math.max(0, dt - age) * .5
+      if (prior) track(previous, prior)
+      track(p, dt - prior)
     }
     const dx = pos.x - x, dz = pos.z - z
     const blend = snap || instant ? 1 : 1 - Math.exp(-dt * 22)

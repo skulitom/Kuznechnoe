@@ -202,6 +202,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const old = others[index]
       const current = { ...p, slot, planted: standing.get(slot) }
       if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => current[k] !== old[k])) {
+        // Keep arrival time local. A first step after a pause gets the whole frame.
+        entry.receivedAt = entry.moving > 0 ? performance.now() : null
         entry.moving = 0.64
         if (old && ((p.lens && !old.lens) || (p.rocket && !old.rocket) || (p.sparkler && !old.sparkler) || (p.snowball && !old.snowball) || (p.can && p.can !== old.can) || (p.cracker && p.cracker !== old.cracker) || (p.finds && p.finds !== old.finds) || (p.food && p.food !== old.food))) {
           entry.incoming = 0
@@ -588,7 +590,9 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         }
         if (camera || s.mode === 'aerial') {
           if (entry.pickup) entry.pickup = Math.max(0, entry.pickup - dt)
-          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced), entry.pickup, points.arm(p.slot))
+          const age = entry.receivedAt == null ? Infinity : (performance.now() - entry.receivedAt) / 1000
+          entry.receivedAt = null
+          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced), entry.pickup, points.arm(p.slot), age)
           if (entry.moving > 0 || p.sparkTime || p.lit) invalidate()
           entry.moving -= dt
         }

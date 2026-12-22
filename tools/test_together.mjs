@@ -520,6 +520,25 @@ test('remote feet settle within 10% in two pose intervals without overshooting o
     return x
   }
   assert.ok(Math.abs(run(1) - run(8)) < 1e-10)
+
+  // A constant 4 m/s walk sampled at 25 Hz must also look steady when
+  // packets and frames are out of phase. Discard the first second of startup.
+  for (const fps of [30, 60, 120]) {
+    const walker = trailWalker()
+    let lastX = 0, error = 0, lag = 0
+    for (let i = 0; i <= 3 * fps; i++) {
+      const time = i / fps, packet = Math.floor(i * 25 / fps) / 25
+      walker.update({ ...base, x: 4 * packet }, 1 / fps, 1, null, false, null, 0, null, time - packet)
+      const x = walker.root.position.x
+      if (time > 1) {
+        error += ((x - lastX) * fps - 4) ** 2
+        lag += time - x / 4
+      }
+      lastX = x
+    }
+    assert.ok(Math.sqrt(error / (2 * fps)) < .55, `uneven pace at ${fps} fps`)
+    assert.ok(lag / (2 * fps) < .06, `late at ${fps} fps`)
+  }
 })
 
 test('guest menu changes merge before the next tick and never leak into a later room', async t => {
