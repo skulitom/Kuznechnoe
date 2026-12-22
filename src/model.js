@@ -1136,9 +1136,6 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   if (transformer) transformerHouse(transformer[1], { garageBatches, H, frame, rod, solid, scene, Batch, surface, apron })
   hospital({ data, frame, H, scene, rod, cable, solid, tops, plants, asphalt, surface, season, Batch })
   restHouse({ data, frame, H, scene, rod, solid, tops, plants, petals, asphalt, surface, season, Batch })
-  const boulder = (x, z, w, h, a, tint) => rocks.push([
-    new T.Matrix4().compose(V(x, H(x, z), z), rotation.setFromAxisAngle(up, a), V(w, h, w * 0.77)), tint,
-  ])
   const updateMilka = milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plants, cover: garageBatches.cover, boulder, surface, season, Batch })
   fireStation({ data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, paint, surface, season, Batch })
   tsentralnaya({ data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, surface, season, Batch })
