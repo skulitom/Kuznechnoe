@@ -33,13 +33,20 @@ function hillshade(H) {
   sheet.width = sheet.height = 1400
   const ctx = sheet.getContext('2d')
   const pixels = ctx.createImageData(1400, 1400)
+  // Neighbouring pixels share their samples. Read each height once, since the
+  // walking surface is slow enough to freeze the first map opening.
+  const heights = (row) => Float64Array.from({ length: 1402 }, (_, i) => H(i * 4 - 2802, row * 4 - 2798))
+  let north,
+    here = heights(-1),
+    south = heights(0)
   // Directional relief, lit from the northwest. The map shares the walking grid.
-  for (let row = 0; row < 1400; row++)
+  for (let row = 0; row < 1400; row++) {
+    north = here
+    here = south
+    south = heights(row + 1)
     for (let col = 0; col < 1400; col++) {
-      const x = col * 4 - 2798,
-        z = row * 4 - 2798
-      const dx = (H(x + 4, z) - H(x - 4, z)) / 8,
-        dz = (H(x, z + 4) - H(x, z - 4)) / 8
+      const dx = (here[col + 2] - here[col]) / 8,
+        dz = (south[col + 1] - north[col + 1]) / 8
       const i = (row * 1400 + col) * 4
       const s = clamp((dx + dz) * 0.8, -0.52, 0.52)
       pixels.data[i] = s > 0 ? 255 : 20
@@ -47,6 +54,7 @@ function hillshade(H) {
       pixels.data[i + 2] = s > 0 ? 224 : 63
       pixels.data[i + 3] = Math.abs(s) * 137
     }
+  }
   ctx.putImageData(pixels, 0, 0)
   return sheet
 }
