@@ -380,12 +380,12 @@ const drinks = {
   borjomi: [0x2f8a68, 0x1b6b4c, .72], ess4: [0x2f7548, 0x1c5a34, .74], ess17: [0x2f7548, 0x1c5a34, .74], narzan: [0x34794f, 0x1f5f3b, .74],
   polustrovo: [0xc3dbe2, 0xa9cdd8, .5], istochnik: [0xbad9ea, 0x9ccbe4, .5], nikola: [0xcdb79a, 0x4a220d, .95], ochakovo: [0xcdb79a, 0x522710, .95],
   steklo: [0xdde7e5, 0xfaf8ee, 1, .9], kefirchik: [0xdde7e5, 0xf6f5e6, 1, 1],
-  dushes: [, 0xd9b765, .8], baikal: [, 0x3a1a0c, .95], tarhun: [, 0x3f9a3a, .85], chernoburatino: [, 0xd99a2b, .82],
+  dushes: [, 0xcc9a50, .96], baikal: [, 0x1c0c07, 1], tarhun: [, 0x1fa414, .96], chernoburatino: [, 0xcd9a52, .96],
   kruzhka: [0xdcebe9, 0x662a09, .96], soktomat: [0xdcebe9, 0xb5331c, 1, .5], sokyabloko: [0xdcebe9, 0xd9a03a, .86], sokbereza: [0xdcebe9, 0xdfe8dc, .5],
 }
 // The mitten keeps clear of glass, or it would show on the inside.
 const roomy = .005
-const fullTo = { glass: .865, pet: .9, milk: .9, soda: .86 }
+const fullTo = { glass: .865, pet: .9, milk: .9, soda: .774 }
 function drinkFor(id, shape, [w, h]) {
   const [, color, opacity, film] = drinks[id], outline = shape === 'soda' ? sodaOutline.map(([y, r]) => [y * h, r]) : outlines[shape].map(([y, r]) => [y * h, r * w])
   return drinkIn(shape, { outline, brim: shape === 'soda' ? h * .95 : h, full: h * fullTo[shape], color, opacity, film })
@@ -444,7 +444,7 @@ export function foodModel(id) {
       packed.add(seen.group)
       if (shape === 'soda') {
         // The label, the cap and the lemonade are one photograph.
-        if (skin.map) skin = seen.photograph(skin.map, [h * .144, h * .438, h * .78, h * .932])
+        if (skin.map) skin = seen.photograph(skin.map, [h * .144, h * .438, h * .774, h * .932])
       } else packed.add(seen.glass(drinks[id][0]))
     }
     const paper = glued ? paperLabel(shape) : pack.label, whole = mesh(packed, paper, skin)
