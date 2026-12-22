@@ -1,106 +1,25 @@
 // Drapes, rugs, covers, tiles and pictures for the flat, after its own rooms.
 // Everything is drawn here, in one atlas, on the first visit. No photographs.
+import { pack, pens, regions, tau } from './flatOrnament.js'
+
 const sizes = {
-  suns: [512, 640], persian: [512, 512], brocade: [320, 480], tulips: [320, 480],
-  damask: [320, 480], greek: [512, 480], coverlet: [640, 448], throw: [256, 384], walnut: [256, 384],
-  leaves: [512, 352], cathedral: [224, 320], arch: [160, 288], hex: [256, 256], patches: [256, 256],
-  autumn: [320, 256], sprigs: [256, 256], tabby: [256, 256], pups: [256, 256], wash: [160, 224],
+  suns: [448, 576], brocade: [448, 576], damask: [384, 576], greek: [384, 640], frill: [1024, 128], walnut: [256, 384],
+  leaves: [640, 448], cathedral: [280, 400], arch: [160, 288], hex: [256, 256], patches: [256, 256],
+  autumn: [320, 256], sprigs: [256, 256], tabby: [256, 256], pups: [256, 256], wash: [220, 308],
   thistle: [160, 224], coral: [128, 224], greens: [192, 192], aqua: [128, 192], poppet: [96, 192],
-  roses: [96, 192], swans: [256, 192], nasturtiums: [256, 176], feathers: [256, 160], dial: [160, 160],
+  roses: [96, 192], swans: [256, 192], nasturtiums: [384, 264], feathers: [256, 160], dial: [160, 160],
   berries: [112, 144], pines: [176, 128], lane: [176, 128], gingham: [128, 128], quilting: [128, 128],
-  motif: [32, 64], bough: [256, 160],
+  motif: [32, 64], bough: [384, 256],
 }
-const side = 2048
-// Fill shelves from the tallest cell down.
-function pack() {
-  const cells = {}, shelves = []
-  let next = 0
-  for (const [key, [w, h]] of Object.entries(sizes).sort((a, b) => b[1][1] - a[1][1])) {
-    let row = shelves.find(r => r.x + w <= side)
-    if (!row) {
-      shelves.push(row = { x: 0, y: next })
-      next += h
-    }
-    cells[key] = [row.x, row.y, w, h]
-    row.x += w
-  }
-  return cells
-}
-export const cells = pack()
-export const weaves = Object.fromEntries(Object.entries(cells).map(([key, [x, y, w, h]]) =>
-  [key, [(x + 3) / side, (y + 3) / side, (w - 6) / side, (h - 6) / side]]))
+const width = 2048, height = 1536
+export const cells = pack(sizes, width, height)
+export const weaves = regions(cells, width, height)
 
 const { sin, cos, PI, floor } = Math
-const tau = PI * 2
 
 export function fabrics(surface) {
-  return surface(side, side, g => {
-    let seed = 2016
-    const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
-    const pick = list => list[floor(rand() * list.length)]
-    const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h) }
-    const dot = (x, y, r, c, ry = r, angle = 0) => {
-      g.fillStyle = c
-      g.beginPath()
-      g.ellipse(x, y, r, ry, angle, 0, tau)
-      g.fill()
-    }
-    const line = (path, c, width) => {
-      g.strokeStyle = c
-      g.lineWidth = width
-      g.stroke(new Path2D(path))
-    }
-    const poly = (points, c, edge, width = 1) => {
-      g.beginPath()
-      points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)))
-      g.closePath()
-      if (c) { g.fillStyle = c; g.fill() }
-      if (edge) { g.strokeStyle = edge; g.lineWidth = width; g.stroke() }
-    }
-    const at = (x, y, angle, scale, draw) => {
-      g.save()
-      g.translate(x, y)
-      g.rotate(angle)
-      g.scale(scale, scale)
-      draw()
-      g.restore()
-    }
-    const flower = (x, y, r, n, c, heart, turn = 0) => {
-      for (let i = 0; i < n; i++) {
-        const a = turn + i * tau / n
-        dot(x + cos(a) * r * 0.56, y + sin(a) * r * 0.56, r * 0.48, c, r * 1.25 / n + 1, a)
-      }
-      dot(x, y, r * 0.25, heart)
-    }
-    const leaf = (x, y, r, angle, c, vein) => at(x, y, angle, r, () => {
-      g.fillStyle = c
-      g.beginPath()
-      g.moveTo(-1, 0)
-      g.quadraticCurveTo(-0.1, -0.72, 1, 0)
-      g.quadraticCurveTo(-0.1, 0.72, -1, 0)
-      g.fill()
-      if (vein) line('M-1 0 L.8 0 M-.3 0 L.2 -.3 M-.3 0 L.2 .3', vein, 0.07)
-    })
-    // Paint strokes for the canvases on the walls.
-    const dab = (x, y, w, h, list, n, size = 7) => {
-      for (let i = 0; i < n; i++) dot(x + rand() * w, y + rand() * h, size * (0.5 + rand()), pick(list), size * (0.2 + 0.4 * rand()), rand() * 3)
-    }
-    // Cloth folds and wood both take a fine directional thread.
-    const thread = (w, h, across, strength) => {
-      for (let i = 0; i < (across ? h : w); i += 2)
-        rect(across ? 0 : i, across ? i : 0, across ? w : 1, across ? 1 : h, i % 4 ? 'rgba(0,0,0,' + strength + ')' : 'rgba(255,255,255,' + strength + ')')
-    }
-    const cell = (key, base, draw) => {
-      const [x, y, w, h] = cells[key]
-      g.save()
-      g.beginPath()
-      g.rect(x, y, w, h)
-      g.clip()
-      g.translate(x, y)
-      rect(0, 0, w, h, base)
-      draw(w, h)
-      g.restore()
-    }
+  return surface(width, height, g => {
+    const { rand, pick, rect, dot, line, poly, flower, leaf, ribbon, acanthus, maple, dab, brushed, thread, cell } = pens(g, cells, 2016)
 
     // Yellow kitchen curtains with squares, discs and little triangles.
     cell('suns', '#f3e3a0', (w, h) => {
@@ -123,62 +42,65 @@ export function fabrics(surface) {
           }
         }
       thread(w, h, false, 0.025)
-    })
+    }, [512, 640])
 
-    // Rust velvet in the study, brown tulips in Nyusha's room and a pale
-    // gold brocade by the cat tree. They share a loose climbing repeat.
-    const climbing = (key, base, inks, n, draw) => cell(key, base, (w, h) => {
-      for (let i = 0; i < n; i++)
-        for (let j = -1; j < n * 1.6; j++) {
-          const step = w / n, x = (i + 0.5) * step, y = (j + (i % 2) * 0.5) * step * 1.02
-          draw(x, y, step, inks, i + j)
+    // Rust damask in the study: tone on tone vines with curling leaves.
+    cell('brocade', '#8b4129', (w, h) => {
+      const soft = '#a85f45', pale = '#bb7657', step = w / 4
+      for (let i = 0; i < 900; i++) leaf(rand() * w, rand() * h, 7 + rand() * 9, 1.5 + 0.9 * sin(i), pick(['#7a3422', '#9b523a', '#73301f', '#a45c42']))
+      for (let i = -1; i < 5; i++) {
+        const run = t => [(i + 0.5) * step + 24 * sin(t * tau * 2 + i * 2), h * t]
+        ribbon(run, () => 4, soft, 60)
+        for (let j = 0; j < 9; j++) {
+          const [x, y] = run((j + (i % 2 ? 0.5 : 0)) / 9), f = j % 2 ? 1 : -1
+          acanthus(x + f * 36, y + 4, 33, f > 0 ? 0.4 : 2.7, j % 2, j % 3 ? soft : pale)
+          leaf(x - f * 30, y + 22, 17, f > 0 ? 2.5 : 0.6, soft)
+          leaf(x - f * 42, y + 2, 13, f > 0 ? 3.3 : -0.2, pale)
+          if (j % 3 === 1) { flower(x - f * 44, y - 24, 17, 7, pale, '#8b4129', j); flower(x - f * 44, y - 24, 8, 5, soft, pale, j) }
+          leaf(x + f * 66, y + 38, 10, j, soft)
         }
-      thread(w, h, false, 0.04)
-    })
-    climbing('brocade', '#8d3f26', ['#c98262', '#b7694a'], 4, (x, y, s, [ink, soft], k) => {
-      flower(x, y, s * 0.34, 6, ink, '#8d3f26', k)
-      flower(x, y, s * 0.17, 5, '#8d3f2699', ink, k)
-      for (let i = 0; i < 7; i++) leaf(x + s * 0.42 * cos(i * 0.9 + k), y + s * 0.44 * sin(i * 0.9 + k), s * 0.15, i * 0.9 + k + 0.9, soft)
-      line('M' + (x - s * 0.5) + ' ' + (y + s * 0.5) + ' q' + s * 0.3 + ' ' + -s * 0.1 + ' ' + s * 0.5 + ' ' + -s * 0.42, soft, 2.5)
-    })
-    climbing('tulips', '#93796b', ['#4c3340', '#5d4348'], 4, (x, y, s, [ink, soft], k) => {
-      line('M' + x + ' ' + y + ' q' + (k % 2 ? 26 : -26) + ' ' + s * 0.5 + ' 3 ' + s, soft, 2.6)
-      at(x, y, (k % 3 - 1) * 0.4, s * 0.3, () => {
-        g.fillStyle = ink
-        g.beginPath()
-        g.moveTo(0, 0.7)
-        g.bezierCurveTo(-1.1, 0.5, -0.8, -0.5, -0.62, -0.9)
-        g.quadraticCurveTo(-0.3, -0.5, 0, -1)
-        g.quadraticCurveTo(0.3, -0.5, 0.62, -0.9)
-        g.bezierCurveTo(0.8, -0.5, 1.1, 0.5, 0, 0.7)
-        g.fill()
-        line('M0 .6 Q-.3 0 0 -.9 M0 .6 Q.4 .1 .3 -.6', '#93796b', 0.07)
-      })
-      leaf(x + s * 0.3, y + s * 0.47, s * 0.27, -0.9, soft)
-      leaf(x - s * 0.22, y + s * 0.62, s * 0.24, -2.3, ink)
-    })
-    climbing('damask', '#d9cba4', ['#9b7a40', '#b89a60'], 4, (x, y, s, [ink, soft], k) => {
-      for (let i = 0; i < 3; i++) dot(x, y, s * (0.24 - i * 0.07), i % 2 ? '#d9cba4' : ink)
-      flower(x, y, s * 0.31, 9, soft, ink, k)
-      flower(x, y, s * 0.17, 6, '#e7dcbd', ink, k)
-      line('M' + (x + s * 0.2) + ' ' + (y + s * 0.2) + ' q' + s * 0.36 + ' 6 ' + s * 0.3 + ' ' + s * 0.5, ink, 2)
-      for (let i = 0; i < 6; i++) leaf(x + s * (0.24 + i * 0.05), y + s * (0.24 + i * 0.1), s * 0.09, i % 2 ? 0.2 : 2, soft)
-    })
-    // Net curtain with a Greek key woven into two bands.
-    {
-      const [x, y, w, h] = cells.greek
+      }
+      thread(w, h, false, 0.06)
+    }, [448, 640])
+    // The cactus room: small bronze flowers climbing over oatmeal cloth.
+    cell('damask', '#cfc19c', (w, h) => {
+      const inks = ['#86673c', '#6c5230', '#a08455'], step = w / 5
+      for (let i = -1; i < 6; i++) {
+        const run = t => [(i + 0.5) * step + 20 * sin(t * tau * 2.5 + i * 1.9), h * t]
+        ribbon(run, () => 2.4, inks[0], 70)
+        for (let j = 0; j < 15; j++) {
+          const [x, y] = run((j + (i % 2 ? 0.5 : 0)) / 15), f = j % 2 ? 1 : -1
+          line('M' + x + ' ' + y + ' q' + f * 16 + ' -4 ' + f * 25 + ' 13', inks[1], 1.7)
+          if (j % 3) for (let k = 0; k < 4; k++) leaf(x + f * (9 + k * 8), y + (k % 2 ? 12 : -8) + k * 2, 8.5, f > 0 ? (k % 2 ? 0.9 : -0.7) : (k % 2 ? 2.2 : -2.4), inks[k % 3])
+          else {
+            flower(x + f * 27, y + 13, 15, 6, inks[0], '#efe4c4', j)
+            flower(x + f * 27, y + 13, 8.5, 5, '#e2d3ab', inks[1], j)
+            leaf(x + f * 11, y + 15, 8, 1.2, inks[2])
+          }
+          acanthus(x - f * 20, y + 7, 12, f > 0 ? 2.6 : 0.5, j % 2, inks[(j + 1) % 3])
+        }
+      }
+      thread(w, h, false, 0.05)
+    }, [448, 640])
+    // Tulle with a woven Greek key: two bands low on the long net and one on
+    // the gathered frill above it.
+    const tulle = (key, wide, tall, bands) => {
+      const [x, y, w, h] = cells[key]
       g.clearRect(x, y, w, h)
       g.save()
       g.translate(x, y)
-      for (let i = 0; i < w; i++) rect(i, 0, 1, h, 'rgba(255,252,246,' + (0.3 + 0.1 * sin(i * 0.24)) + ')')
-      for (const top of [26, h - 98]) {
-        rect(0, top, w, 5, '#cf9a72b0')
-        rect(0, top + 47, w, 5, '#cf9a72b0')
-        for (let i = 0; i < w; i += 44)
-          line('M' + (i + 3) + ' ' + (top + 40) + ' v-28 h32 v20 h-17 v-9 h7', '#c78d63d0', 5)
+      g.scale(w / wide, h / tall)
+      for (let i = 0; i < wide; i++) rect(i, 0, 1, tall, 'rgba(255,252,247,' + (0.35 + 0.08 * sin(i * tau * 24 / wide)) + ')')
+      for (const top of bands) {
+        rect(0, top - 8, wide, 66, '#ffffff38')
+        for (const v of [0, 46]) rect(0, top + v, wide, 5, '#cf9670d0')
+        for (let i = 0; i < wide; i += 64) line('M' + i + ' ' + (top + 38) + ' h15 v-27 h38 v19 h-20 v-9 h9 M' + (i + 53) + ' ' + (top + 11) + ' v27 h11', '#c78a62e0', 5)
       }
+      rect(0, tall - 12, wide, 12, '#ffffff80')
       g.restore()
     }
+    tulle('greek', 512, 1440, [960, 1290])
+    tulle('frill', 2048, 280, [150])
 
     cell('walnut', '#5e3a27', (w, h) => {
       for (let i = 0; i < 420; i++) {
@@ -200,124 +122,36 @@ export function fabrics(surface) {
       for (const [x, y, a, b] of [[0, h - 4, w, 4], [w - 4, 0, 4, h]]) rect(x, y, a, b, '#3c150888')
     })
 
-    // Fawn and brown carpet of scrolls and small bouquets.
-    cell('persian', '#c0a273', (w, h) => {
-      const frame = (t, c) => { g.strokeStyle = c[0]; g.lineWidth = c[1]; g.strokeRect(t, t, w - 2 * t, h - 2 * t) }
-      const scroll = (x, y, s, turn) => at(x, y, turn, s, () => {
-        line('M-1 .3 C-.7 -.7 .3 -.8 .5 -.1 C.6 .4 0 .5 0 .1 M.5 -.1 C.8 .5 1.1 .3 1.2 -.2', '#5b371f', 0.13)
-        for (const [a, b, r] of [[-0.8, 0.1, 0.4], [-0.3, -0.55, 0], [0.45, -0.45, 1], [1.1, 0.1, 2]]) leaf(a, b, 0.25, r, '#7c4f2c')
-      })
-      for (let i = 0; i < 7; i++)
-        for (let j = 0; j < 7; j++) {
-          const x = 76 + i * 60, y = 76 + j * 60
-          if ((i + j) % 2) scroll(x, y, 26, (i * 3 + j) * PI / 4)
-          else {
-            for (let k = 0; k < 5; k++) leaf(x + 17 * cos(k * 1.26), y + 17 * sin(k * 1.26), 9, k * 1.26, '#6b4526')
-            flower(x, y, 15, 6, (i * j) % 3 ? '#e6d3a6' : '#8f4a2c', '#5b371f')
-          }
+    // Kitchen mat: maple leaves on a flecked brown ground, along both sides
+    // of a plain panel with clipped corners.
+    cell('leaves', '#76552f', (w, h) => {
+      for (let i = 0; i < 5200; i++) rect(rand() * w, rand() * h, 1.6, 4 + rand() * 13, pick(['#c69d6340', '#3c251638', '#a87e4a3c', '#54371f40']))
+      const dark = '#21140d'
+      for (const s of [-1, 1]) {
+        const run = t => [w * t, h / 2 + s * (h * 0.3 + 15 * sin(t * tau * 2 + s))]
+        ribbon(run, () => 5, dark, 50)
+        for (let i = 0; i < 11; i++) {
+          const [x, y] = run((i + 0.5) / 11), q = i % 2 ? 1 : -1, r = i % 3 ? 33 : 43
+          maple(x, y + q * 20, r, q * (1 + 0.5 * sin(i * 2.3)) + (i % 4 ? 0 : 0.6), i % 3 ? '#a3793f' : '#c9a468', dark, dark)
+          maple(x + 29, y - q * 22, 19, -q * 1.3 + i, '#8b6233', dark, dark)
+          for (let k = 0; k < 3; k++) dot(x - 24 + k * 6, y - q * (28 + k * 3), 4, k % 2 ? '#c9a468' : dark)
         }
-      rect(0, 0, w, 46, '#6d4427')
-      rect(0, h - 46, w, 46, '#6d4427')
-      rect(0, 0, 46, h, '#6d4427')
-      rect(w - 46, 0, 46, h, '#6d4427')
-      for (let i = 0; i < 15; i++)
-        for (const [x, y] of [[23 + i * 33.3, 23], [23 + i * 33.3, h - 23], [23, 23 + i * 33.3], [w - 23, 23 + i * 33.3]]) {
-          flower(x, y, 13, 5, i % 2 ? '#d6b983' : '#ac7744', '#3f2414')
-          leaf(x + 13, y + 8, 7, 0.8, '#d6b983')
-        }
-      for (const [t, c] of [[3, ['#3f2414', 6]], [8, ['#d6b983', 2]], [42, ['#d6b983', 3]], [47, ['#3f2414', 4]]]) frame(t, c)
-      thread(w, h, true, 0.03)
-    })
-    cell('leaves', '#8c6c44', (w, h) => {
-      for (let i = 0; i < 90; i++) rect(0, i * 4, w, 1, i % 3 ? '#5a3f2333' : '#d4b27a44')
-      for (let i = 0; i < 260; i++) rect(rand() * w, rand() * h, 1.5, 8 + rand() * 20, '#d4b27a55')
-      for (let i = 0; i < 9; i++) {
-        const x = 30 + i * 57, y = h * 0.55 + sin(i * 1.9) * 68
-        line('M' + (x - 34) + ' ' + (y + 30) + ' q30 -44 72 -26', '#2c1c12', 5)
-        for (let k = 0; k < 7; k++) {
-          const a = k * 0.9 + i
-          leaf(x + 25 * cos(a), y + 25 * sin(a), 25, a, '#2c1c12')
-          leaf(x + 25 * cos(a), y + 25 * sin(a), 19, a, k % 3 ? '#a9824f' : '#5f4427', '#2c1c12')
-        }
-        dot(x, y, 8, '#2c1c12')
       }
-      for (const t of [4, 14]) { g.strokeStyle = '#4c331d'; g.lineWidth = 5; g.strokeRect(t, t, w - 2 * t, h - 2 * t) }
-    })
-    // Rust bedspread with a black border, cream scrolls and white blossom.
-    cell('coverlet', '#8c3d1f', (w, h) => {
-      const swirl = (x, y, s, turn, c) => at(x, y, turn, s, () => {
-        g.fillStyle = c
-        g.beginPath()
-        g.moveTo(-1, 0.3)
-        g.bezierCurveTo(-0.8, -0.9, 0.6, -0.9, 0.9, -0.1)
-        g.bezierCurveTo(1, 0.5, 0.2, 0.6, 0.2, 0.1)
-        g.bezierCurveTo(0.4, 0.3, 0.7, 0.1, 0.5, -0.2)
-        g.bezierCurveTo(0.1, -0.6, -0.5, -0.3, -1, 0.3)
-        g.fill()
-      })
-      for (let i = 0; i < 190; i++) {
-        const x = 80 + rand() * (w - 160), y = 70 + rand() * (h - 140)
-        if (i % 3) flower(x, y, 6, 5, pick(['#f1e2c6', '#e6b787', '#2c1a21']), '#8c3d1f', i)
-        else leaf(x, y, 9, rand() * 6, pick(['#e6b787', '#2c1a21', '#f1e2c6']))
+      for (const [t, c, l] of [[0, dark, 7], [0, '#c9a468', 3], [13, '#a3793f', 2]]) {
+        const a = w * 0.2 + t, b = w * 0.8 - t, y = h * 0.36 + t, Y = h * 0.64 - t, k = 30
+        poly([[a + k, y], [b - k, y], [b, y + k], [b, Y - k], [b - k, Y], [a + k, Y], [a, Y - k], [a, y + k]], null, c, l)
       }
-      // A lobed black border closes in at the corners.
-      g.fillStyle = '#23151a'
-      g.beginPath()
-      g.rect(0, 0, w, h)
-      const n = 80
-      for (let i = 0; i <= n; i++) {
-        const a = -i * tau / n
-        const c = cos(a), s = sin(a), k = 1 / Math.pow(Math.abs(c) ** 5 + Math.abs(s) ** 5, 0.2)
-        const r = k * (0.79 + 0.045 * cos(a * 12))
-        const x = w / 2 + c * r * w / 2, y = h / 2 + s * r * h / 2
-        if (i) g.lineTo(x, y)
-        else g.moveTo(x, y)
-      }
-      g.fill('evenodd')
-      for (let i = 0; i < 28; i++) {
-        const a = i * tau / 28, c = cos(a), s = sin(a), k = 1 / Math.pow(Math.abs(c) ** 5 + Math.abs(s) ** 5, 0.2)
-        const point = q => [w / 2 + c * k * q * w / 2, h / 2 + s * k * q * h / 2]
-        swirl(...point(0.8), 27, a + (i % 2 ? 1.2 : -1.5), i % 2 ? '#f3e9da' : '#dca473')
-        flower(...point(0.9), i % 2 ? 17 : 13, 7, i % 3 ? '#f3e9da' : '#c78050', '#8c3d1f', i)
-        leaf(...point(0.95), 11, a, '#a98a5c')
-        if (i % 2) flower(...point(0.71), 10, 5, '#e6b787', '#f3e9da', i)
-      }
-      for (const [r, c] of [[78, '#23151a'], [70, '#f3e9da'], [59, '#8c3d1f']]) flower(w / 2, h / 2, r, 8, c, c)
-      for (let i = 0; i < 8; i++) swirl(w / 2 + 70 * cos(i * PI / 4), h / 2 + 62 * sin(i * PI / 4), 24, i * PI / 4 + 1, i % 2 ? '#f3e9da' : '#e6b787')
-      flower(w / 2, h / 2, 34, 9, '#f3e9da', '#23151a')
-      for (const [t, c, l] of [[3, '#6d2d16', 8], [15, '#d8a673', 9], [22, '#6d2d16', 3]]) { g.strokeStyle = c; g.lineWidth = l; g.strokeRect(t, t, w - 2 * t, h - 2 * t) }
-      for (let x = 12; x < w; x += 14) for (const y of [12, h - 18]) rect(x, y, 7, 6, '#6d2d16')
-      for (let y = 12; y < h; y += 14) for (const x of [12, w - 18]) rect(x, y, 6, 7, '#6d2d16')
+      for (const [t, c, l] of [[5, '#352012', 11], [15, '#b48b52', 2.5], [21, '#352012', 3]]) { g.strokeStyle = c; g.lineWidth = l; g.strokeRect(t, t, w - 2 * t, h - 2 * t) }
     })
-    cell('throw', '#d9c3a0', (w, h) => {
-      for (let j = 0; j < 9; j++)
-        for (let i = 0; i < 5; i++) {
-          const x = i * 58 + (j % 2) * 29, y = j * 47 + 10
-          if ((i + j) % 3 === 1) {
-            at(x, y, i, 1, () => {
-              for (const s of [-1, 1]) line('M0 ' + s * 4 + ' q' + s * 12 + ' ' + s * 2 + ' ' + s * 15 + ' ' + s * 15 + ' M0 0 q' + s * 14 + ' -8 ' + s * 18 + ' 2', '#2b1c1c', 4)
-              dot(0, 0, 4, '#6e3422')
-            })
-          } else {
-            flower(x, y, 20, 9, '#3b2320', '#6e3422')
-            flower(x, y, 14, 9, '#74402b', '#d9c3a0')
-            dot(x, y, 5, '#e9d8b8')
-            dot(x, y, 2.4, '#3b2320')
-          }
-          leaf(x + 27, y + 22, 7, 0.8, '#74402b')
-        }
-      thread(w, h, true, 0.04)
-    })
-    cell('hex', '#2b2623', (w, h) => {
-      const r = 10.7, sx = r * 1.732
-      for (let j = -1; j < h / (r * 1.5) + 1; j++)
-        for (let i = -1; i < w / sx + 1; i++) {
-          const x = (i + (j % 2) * 0.5) * sx, y = j * r * 1.5
-          const ring = q => Array.from({ length: 6 }, (_, k) => [x + q * sin(k * PI / 3), y + q * cos(k * PI / 3)])
-          poly(ring(r * 0.86), '#7d7163')
-          poly(ring(r * 0.62), '#3a322d')
-          poly(ring(r * 0.28), '#5a4f45')
-        }
+    // Rounded scales on the armchairs, light around the rim.
+    cell('hex', '#26211e', (w, h) => {
+      const sx = w / 14, sy = h / 16
+      for (let j = -1; j <= 16; j++) for (let i = -1; i <= 14; i++) {
+        const x = (i + (j % 2 ? 0.5 : 0)) * sx, y = j * sy
+        dot(x, y, sx * 0.47, '#8d8171', sy * 0.62)
+        dot(x, y + 1, sx * 0.375, '#453c35', sy * 0.49)
+        dot(x, y + 2.4, sx * 0.25, '#2f2824', sy * 0.32)
+      }
     })
     cell('patches', '#6b4327', (w, h) => {
       for (let i = 0; i < 16; i++) {
@@ -339,14 +173,17 @@ export function fabrics(surface) {
         if (i % 9 === 0) flower(x, y, 15, 6, '#f1dcb9', '#a4552d')
       }
     })
-    cell('sprigs', '#c9b296', (w, h) => {
-      for (let j = 0; j < 9; j++)
-        for (let i = 0; i < 7; i++) {
-          const x = i * 38 + (j % 2) * 19 + 8, y = j * 29 + 12
-          line('M' + (x - 9) + ' ' + (y + 5) + ' q8 -12 18 -5', '#8b6a50', 1.4)
-          for (const s of [-1, 1]) leaf(x + 6 * s, y + 3 * s, 5, 0.6 * s, '#93714f')
-          flower(x, y - 2, 5.4, 5, i % 2 ? '#7b4c3d' : '#e5d3bb', '#a5806a')
-        }
+    // Sofa: worn beige plush with a faint brown posy.
+    cell('sprigs', '#bfa88e', (w, h) => {
+      for (let i = 0; i < 2600; i++) rect(rand() * w, rand() * h, 1.4, 3, i % 2 ? '#fff0da24' : '#5a40301e')
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 6; i++) {
+        const x = i * w / 6 + (j % 2) * w / 12 + 10, y = j * h / 8 + 14, f = (i + j) % 2 ? 1 : -1
+        line('M' + (x - 11 * f) + ' ' + (y + 8) + ' q' + 8 * f + ' -15 ' + 21 * f + ' -9 M' + x + ' ' + y + ' q' + 2 * f + ' 8 ' + 9 * f + ' 9', '#a58b74', 1.1)
+        for (const [u, v, a] of [[-9, 4, 1], [8, -8, -0.4], [9, 7, 0.5], [3, 9, 1.4]]) leaf(x + u * f, y + v, 4.6, a * f, '#a88d76')
+        flower(x, y - 2, 6, 6, '#a07f6d', '#d8c6ae', i)
+        flower(x, y - 2, 3.4, 5, '#b49483', '#80624f', i)
+        flower(x + 12 * f, y - 10, 3.4, 5, '#d3bfa6', '#a07f6d', j)
+      }
       thread(w, h, true, 0.03)
     })
 
@@ -482,70 +319,129 @@ export function fabrics(surface) {
 
     // One fir bough with its tip to the right, cut out around the needles.
     cell('bough', '#0000', (w, h) => {
-      const greens = ['#1d4a2c', '#2a6239', '#163a24', '#3b7a48', '#4c8b55']
+      const greens = ['#17402a', '#1f5033', '#12331f', '#2b6540', '#3a7a4e']
       const twig = (x, y, X, Y, spread) => {
-        const n = Math.ceil(Math.hypot(X - x, Y - y) / 2.2), a = Math.atan2(Y - y, X - x)
-        line('M' + x + ' ' + y + ' L' + X + ' ' + Y, '#4a3a22', 3.4)
+        const n = Math.ceil(Math.hypot(X - x, Y - y) / 1.7), a = Math.atan2(Y - y, X - x)
+        line('M' + x + ' ' + y + ' L' + X + ' ' + Y, '#3a3320', 4)
         for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
-          const t = i / n, q = spread * (1.1 - 0.55 * t) * (0.8 + 0.4 * rand()), b = a + s * (0.62 + 0.3 * rand())
+          const t = i / n, q = spread * (1.05 - 0.35 * t) * (0.7 + 0.5 * rand()), b = a + s * (0.45 + 0.75 * rand())
           const u = x + (X - x) * t, v = y + (Y - y) * t
-          line('M' + u + ' ' + v + ' L' + (u + q * cos(b)) + ' ' + (v + q * sin(b)), pick(greens), 2.6)
+          line('M' + u + ' ' + v + ' L' + (u + q * cos(b)) + ' ' + (v + q * sin(b)), pick(greens), 2.7)
         }
-        for (let i = 0; i < 7; i++) line('M' + X + ' ' + Y + ' l' + spread * 0.62 * cos(a + (i - 3) * 0.2) + ' ' + spread * 0.62 * sin(a + (i - 3) * 0.2), pick(greens), 2.6)
+        for (let i = 0; i < 13; i++) line('M' + X + ' ' + Y + ' l' + spread * 0.8 * cos(a + (i - 6) * 0.17) + ' ' + spread * 0.8 * sin(a + (i - 6) * 0.17), pick(greens), 2.7)
       }
-      for (const [t, s, q] of [[0.12, 1, 74], [0.2, -1, 78], [0.36, 1, 70], [0.44, -1, 68], [0.6, 1, 48], [0.67, -1, 44]])
-        twig(w * t, h / 2, w * t + q * 0.86, h / 2 + s * q * 0.74, 15)
-      twig(4, h / 2, w - 20, h / 2, 17)
+      for (const [t, s, q] of [[0.06, 1, 98], [0.13, -1, 108], [0.27, 1, 112], [0.35, -1, 108], [0.48, 1, 92], [0.55, -1, 84], [0.67, 1, 60], [0.73, -1, 52]])
+        twig(w * t, h / 2, w * t + q * 0.88, h / 2 + s * q * 0.78, 23)
+      twig(4, h / 2, w - 28, h / 2, 26)
     })
 
-    // The pictures.
-    cell('cathedral', '#9aa0ac', (w, h) => {
-      dab(0, 0, w, 200, ['#b9bcc6', '#858b9b', '#cfcbca', '#a3a2b2', '#d8d2cc'], 260, 15)
-      const body = (x, y, a, b, c, dark) => { rect(x, y, a, b, c); rect(x + a * 0.66, y, a * 0.34, b, dark) }
-      body(44, 176, 60, 82, '#d3a468', '#a97544')
-      body(58, 146, 34, 34, '#dcb273', '#a97544')
-      dot(75, 146, 18, '#7d8b98', 15)
-      body(66, 112, 18, 24, '#d8a23f', '#a5701f')
-      poly([[69, 112], [75, 12], [81, 112]], '#d9a02f', '#8b5d1b', 1)
-      dot(75, 12, 3, '#c98f28')
-      body(112, 178, 84, 88, '#dcb27b', '#b5814f')
-      rect(106, 170, 96, 9, '#ecc995')
-      dot(154, 170, 40, '#4a4f5a', 34)
-      dot(142, 160, 13, '#6f7683', 20, 0.3)
-      rect(108, 170, 92, 8, '#e2bd86')
-      body(146, 112, 16, 26, '#d0b184', '#8c6b46')
-      dot(154, 110, 9, '#4a4f5a', 11)
-      dot(154, 96, 4, '#d9a02f', 5)
-      line('M154 92 V72 M148 79 H160', '#a5701f', 2)
-      for (const [x, y] of [[54, 196], [54, 224], [126, 204], [176, 204]]) rect(x, y, 8, 20, '#6e4a30')
-      dot(154, 240, 13, '#6e4a30', 24)
-      dab(0, 226, w, 60, ['#3d5232', '#55703d', '#2c3d2b', '#7f8c4c'], 230, 11)
-      dab(0, 130, 40, 120, ['#33492f', '#4c6638', '#25362a'], 80, 11)
-      dab(190, 150, 40, 120, ['#47602f', '#758243', '#2f4229'], 80, 11)
-      dab(0, 282, w, 40, ['#a99a7c', '#c4b391', '#6e7a45', '#8a7d62'], 90, 11)
-    })
-    cell('nasturtiums', '#23264a', (w, h) => {
-      dab(0, 0, w, h, ['#2f3563', '#1a1c38', '#3a3f70', '#232648'], 170, 17)
-      dab(24, 128, 220, 46, ['#cdd3dc', '#9aa6bb', '#f0efe8', '#8492ad'], 130, 13)
-      rect(134, 88, 24, 52, '#aab7b2')
-      rect(137, 90, 6, 48, '#e4ece6')
-      for (let i = 0; i < 46; i++) dot(64 + rand() * 150, 18 + rand() * 74, 8 + rand() * 6, pick(['#5d8a3a', '#86a944', '#3f6832']), 7 + rand() * 5)
-      for (let i = 0; i < 17; i++) flower(48 + rand() * 180, 16 + rand() * 86, 9 + rand() * 4, 5, pick(['#e87b1f', '#f3a02c', '#d9541d']), '#7d2413', i)
-      for (let i = 0; i < 9; i++) leaf(196 + 21 * cos(i * 0.7), 32 + 21 * sin(i * 0.7), 14, i * 0.7, '#a9cbe6')
-      for (const [x, y, r, c] of [[52, 112, 13, '#b8442a'], [76, 106, 13, '#c8562c'], [90, 130, 17, '#7a2620']]) dot(x, y, r, c)
-      dab(74, 122, 34, 16, ['#d2553a', '#8f2c25'], 20, 6)
-      dot(196, 132, 22, '#eab02c', 7, 0.15)
-    })
-    cell('wash', '#fbf8f0', (w) => {
-      for (let i = 0; i < 60; i++) {
-        const y = 22 + rand() * 172, half = 46 * Math.sqrt(1 - ((y - 104) / 98) ** 2)
-        dot(w / 2 + (rand() * 2 - 1) * half, y, 9 + rand() * 13, pick(['#5f77973c', '#7d9a7440', '#3f526f38', '#a9b98f46', '#b7a99236']), 5 + rand() * 13, rand() * 3)
+    // The pictures. Each sketch is painted over in its own colours.
+    const cloud = (w, h, list, n, size) => { for (let i = 0; i < n; i++) dot(rand() * w, rand() * h, size * (0.6 + rand()), pick(list), size * 0.4, 0.3 * sin(i)) }
+    const foliage = (x, y, w, h, list, n, size = 7) => { for (let i = 0; i < n; i++) dot(x + rand() * w, y + rand() * h, size * (0.4 + 0.8 * rand()), pick(list), size * (0.3 + 0.5 * rand()), rand() * 3) }
+    cell('cathedral', '#a9adb9', (w, h) => {
+      cloud(w, 210, ['#c3c4cb', '#8f95a5', '#d9d3cd', '#a7a8b8', '#b6bccb', '#e2dad0'], 130, 24)
+      const body = (x, y, a, b, light, dark) => {
+        const wash = g.createLinearGradient(x, 0, x + a, 0)
+        wash.addColorStop(0, light)
+        wash.addColorStop(0.55, light)
+        wash.addColorStop(1, dark)
+        rect(x, y, a, b, wash)
       }
-      for (const s of [-1, 1]) for (let i = 0; i < 6; i++) leaf(w / 2 + s * (20 + rand() * 22), 40 + i * 25, 17, s * (0.5 + rand()), '#4a5f8050')
-      line('M80 66 q-9 16 -3 26 q4 5 9 1', '#59657d66', 2.4)
-    })
+      const dome = (x, y, rx, ry) => {
+        const wash = g.createLinearGradient(x - rx, 0, x + rx, 0)
+        for (const [t, c] of [[0, '#7c8390'], [0.3, '#666c79'], [1, '#30343e']]) wash.addColorStop(t, c)
+        g.beginPath()
+        g.ellipse(x, y, rx, ry, 0, PI, tau)
+        g.fillStyle = wash
+        g.fill()
+      }
+      // Bell tower with its gilded needle, on the left.
+      body(38, 186, 74, 80, '#d8ab70', '#a37546')
+      body(50, 150, 48, 40, '#dfb679', '#a37546')
+      body(58, 122, 32, 32, '#d8a964', '#97683b')
+      dome(74, 124, 15, 13)
+      body(68, 92, 12, 22, '#d9a641', '#8d5f1f')
+      poly([[69, 92], [73.4, 10], [74.6, 10], [79, 92]], '#d3992e')
+      line('M74 11 V3 M71 6 H77', '#a06f1f', 1.4)
+      // Cathedral with a broad dark dome and a lantern.
+      body(108, 188, 96, 84, '#e0b782', '#b18152')
+      rect(102, 182, 108, 8, '#ecca9a')
+      body(124, 158, 62, 26, '#dbb07a', '#a97a4d')
+      dome(155, 160, 35, 33)
+      body(147, 106, 16, 24, '#d9bd8f', '#8f6e48')
+      dome(155, 107, 9, 10)
+      line('M155 97 V80 M150 86 H160', '#b27d25', 1.8)
+      for (const x of [46, 62, 78, 94]) rect(x, 206, 7, 24, '#7b5638')
+      for (const x of [116, 132, 172, 188]) rect(x, 206, 8, 26, '#7b5638')
+      for (const x of [132, 144, 156, 168]) rect(x, 163, 5, 14, '#6b4a32')
+      rect(146, 214, 18, 52, '#5f412c')
+      // Park trees close in from both sides over a pale path.
+      rect(0, 262, w, 60, '#6c7c43')
+      foliage(0, 232, w, 48, ['#3f5733', '#5b7440', '#2f432c', '#83924f', '#6d8145'], 170, 11)
+      foliage(-8, 138, 44, 130, ['#34492f', '#4d6739', '#26382a', '#647c43'], 120, 12)
+      foliage(192, 150, 46, 120, ['#47602f', '#768544', '#2f4229', '#8d9550'], 110, 12)
+      poly([[92, h], [130, 272], [152, 272], [206, h]], '#c9b994')
+      foliage(0, 292, w, 34, ['#93a05c', '#5f7440', '#c2b27e'], 60, 8)
+      brushed('cathedral')
+    }, [224, 320])
+    cell('nasturtiums', '#262a50', (w, h) => {
+      cloud(w, h, ['#31386a', '#1b1d3b', '#3d4478', '#242a4e', '#50578c'], 90, 24)
+      // White cloth in folds, a dish of tomatoes and a pear.
+      for (let i = 0; i < 46; i++) dot(20 + rand() * 224, 132 + rand() * 44, 15, pick(['#d9dee6', '#aab5c8', '#f3f2ec', '#8793ae', '#c3cbd8']), 5, 0.6 * sin(i * 2.1))
+      for (const [x, y, r, c] of [[50, 118, 13, '#a83c25'], [76, 108, 13, '#c2532c'], [64, 126, 12, '#8d2b20']]) {
+        dot(x, y, r, c)
+        dot(x - 3, y - 4, r * 0.45, '#ea8a58')
+      }
+      dot(98, 146, 30, '#8f2f2c', 9)
+      for (let i = 0; i < 8; i++) dot(78 + i * 6, 139 + 3 * sin(i * 2), 6.5, i % 2 ? '#c84433' : '#a02b26')
+      dot(196, 138, 22, '#e5ac31', 7, 0.15)
+      // Glass jar with stems, round leaves and orange blooms.
+      rect(133, 88, 26, 56, '#8fa5a4')
+      for (let i = 0; i < 7; i++) line('M' + (137 + i * 3) + ' 138 q' + (i - 3) * 2 + ' -34 ' + (i - 3) * 7 + ' -58', i % 2 ? '#4d7434' : '#7c9a4b', 2)
+      rect(136, 90, 4, 50, '#e6efea')
+      for (let i = 0; i < 38; i++) {
+        const x = 70 + rand() * 142, y = 24 + rand() * 72
+        dot(x, y, 9 + rand() * 5, pick(['#54803a', '#7ea245', '#3b6331', '#98b256']), 8 + rand() * 4)
+        dot(x, y, 2.4, '#c9d58c')
+      }
+      for (let i = 0; i < 19; i++) {
+        const x = 46 + rand() * 186, y = 14 + rand() * 88, c = pick(['#e27a1f', '#f0a02d', '#d2531f', '#ee8c25'])
+        for (let k = 0; k < 5; k++) dot(x + 6 * cos(k * 1.257 + i), y + 6 * sin(k * 1.257 + i), 6, c, 4.4, k * 1.257 + i)
+        dot(x, y, 2.8, '#7a2514')
+      }
+      for (let i = 0; i < 11; i++) leaf(202 + 19 * cos(i * 0.571), 30 + 19 * sin(i * 0.571), 14, i * 0.571, i % 2 ? '#b6d2e8' : '#8cb2d6')
+      dot(202, 30, 5, '#dfe7c0')
+      brushed('nasturtiums', [[10, 4.6], [5.5, 2.8], [3.4, 1.8]])
+    }, [256, 176])
+    // Loose watercolour: wet pools of grey, green and blue inside an oval.
+    cell('wash', '#fbf8f0', w => {
+      const pool = (x, y, r, c, edge) => {
+        const points = Array.from({ length: 12 }, (_, i) => [x + r * (0.7 + 0.5 * rand()) * cos(i * tau / 12), y + r * (0.55 + 0.5 * rand()) * sin(i * tau / 12)])
+        const path = new Path2D()
+        points.forEach(([a, b], i) => {
+          const [u, v] = points[(i + 1) % 12]
+          if (i) path.quadraticCurveTo(a, b, (a + u) / 2, (b + v) / 2)
+          else path.moveTo((a + u) / 2, (b + v) / 2)
+        })
+        path.closePath()
+        g.fillStyle = c
+        g.fill(path)
+        if (edge) { g.strokeStyle = edge; g.lineWidth = 0.8; g.stroke(path) }
+      }
+      for (let i = 0; i < 84; i++) {
+        const a = i * 2.4, q = Math.sqrt(rand()), hollow = i % 5 ? 1 : 0.4
+        pool(w / 2 + 44 * q * hollow * cos(a), 108 + 86 * q * sin(a), 8 + 15 * rand(), pick(['#6d82993a', '#7f9a7640', '#4b597640', '#a4b48a3c', '#c3b59f34', '#5d6b5a3c', '#8d9ab036']), i % 3 ? '' : '#4b597630')
+      }
+      // Dark wet leaves pull out of the pools, with a few lost pencil lines.
+      for (let i = 0; i < 46; i++) {
+        const f = i % 2 ? 1 : -1, y = 26 + i * 3.6, x = w / 2 + f * (16 + 30 * sin(i * 0.9) ** 2), a = (f > 0 ? -0.9 : -2.2) + 1.5 * (rand() - 0.5)
+        leaf(x, y, 7 + rand() * 11, a, pick(['#3d4a6270', '#4d674e78', '#5b6a8060', '#7d9468a0', '#2f3a4a66']))
+        if (i % 4 === 0) leaf(x + 5 * f, y + 7, 5 + rand() * 6, a + 0.6, '#2c364488')
+      }
+      line('M80 64 q-9 16 -3 27 q4 6 10 1 M66 84 q6 -5 11 -1 M91 80 q6 -4 10 0', '#4e566b70', 1.8)
+    }, [160, 224])
     cell('thistle', '#8f9390', (w, h) => {
-      dab(0, 0, w, h, ['#a6aaa2', '#7c827f', '#93926f', '#6d7478'], 120, 15)
+      cloud(w, h, ['#a6aaa2', '#7c827f', '#93926f', '#6d7478'], 70, 20)
       dab(0, 170, w, 54, ['#d6cda9', '#bdb28a', '#8d8661'], 70, 13)
       dot(66, 160, 24, '#a5673a', 30)
       dot(58, 152, 9, '#c98e58', 15)
@@ -554,21 +450,25 @@ export function fabrics(surface) {
       for (const [x, y] of [[22, 34], [52, 20], [98, 24], [132, 44], [138, 96]]) { dot(x, y, 9, '#6b2a4d'); dot(x, y + 6, 6, '#51663c') }
       dot(112, 190, 34, '#e6e2d0', 10)
       dab(94, 172, 34, 14, ['#c0672c', '#5f2f20', '#e0a23f'], 16, 7)
+      brushed('thistle', [[8, 3.6], [4.5, 2.2]])
     })
     cell('pines', '#a8b9bd', (w, h) => {
-      dab(0, 0, w, 60, ['#c6cfca', '#96a9b2', '#dbdad0'], 70, 12)
+      cloud(w, 60, ['#c6cfca', '#96a9b2', '#dbdad0'], 40, 16)
       for (let i = 0; i < 26; i++) { const x = i * 7.2, t = 26 + rand() * 30; poly([[x - 9, 100], [x, t], [x + 9, 100]], pick(['#2f4a30', '#3f6038', '#27402b'])) }
       dab(0, 88, w, 42, ['#6f8a3f', '#8ea552', '#4c6b34', '#a9b466'], 110, 9)
+      brushed('pines', [[7, 3], [4, 2]])
     })
     cell('lane', '#8b9a5b', (w, h) => {
       dab(0, 0, w, h, ['#9aa85c', '#6c7f3e', '#c1b768', '#546b38', '#b28f45'], 210, 12)
       poly([[62, h], [84, 62], [94, 62], [136, h]], '#c9b88c')
       for (const [x, t] of [[24, 9], [50, 6], [122, 6], [148, 9]]) { rect(x, 0, t, 104, '#e8e4d3'); for (let i = 0; i < 9; i++) rect(x, rand() * 100, t * 0.6, 3, '#3b392f') }
+      brushed('lane', [[6, 2.6], [3.6, 1.7]])
     })
     cell('berries', '#2c3038', (w, h) => {
       dab(0, 0, w, h, ['#3d4a3a', '#252a33', '#51603f'], 70, 12)
       for (let i = 0; i < 9; i++) leaf(16 + rand() * 80, 18 + rand() * 100, 16, rand() * 6, pick(['#6f8f43', '#94a856', '#4d6b35']), '#33442a')
       for (let i = 0; i < 28; i++) { const x = 34 + rand() * 46, y = 44 + rand() * 74; dot(x, y, 4.4, '#c2212f'); dot(x - 1.2, y - 1.4, 1.3, '#ff9a92') }
+      brushed('berries', [[4, 2]])
     })
     // A child's paper face with ginger hair and a green bow.
     cell('poppet', '#e8ddc0', () => {
@@ -601,5 +501,5 @@ export function fabrics(surface) {
       for (const [a, r, t] of [[tau * (12.8 / 12), 34, 5], [tau * (50 / 60), 53, 3.4]]) line('M' + c + ' ' + c + ' L' + (c + r * sin(a)) + ' ' + (c - r * cos(a)), '#25211e', t)
       dot(c, c, 4.5, '#25211e')
     })
-  })
+  }, { willReadFrequently: true })
 }

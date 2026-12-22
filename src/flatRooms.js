@@ -29,8 +29,8 @@ function framed({ box, face }, key, x, y, d, h, nx, nd, frame = oak) {
 }
 
 export function entrance(kit) {
-  const { box, rod, cylinder, oval, face, top, lathe, pad } = kit
-  top('runner', 3.095, 0.014, 0.166, 5.81, 1.075)
+  const { box, rod, cylinder, oval, face, mat, lathe, pad } = kit
+  mat('runner', 3.095, 0.014, 0.166, 5.81, 1.075, 0xd8d2cc)
   box(0.51, 0.021, 0.025, 0.72, 0.011, 1.01, 0x51473e)
   slippers(kit, 0.528, 0.317, 0x2f3a55)
   // Blue padded stool on four turned legs.
@@ -159,19 +159,25 @@ export function chair({ box, rod, pad, cushion }, name, faces, { seat = 'patches
   }
 }
 
-// A row of assorted books along x or d, all facing the same way.
+// Rows of books along x or d, all facing the same way. Short runs share a
+// binding and a size, as the volumes of a set do.
+const spines = [0xe6dfcc, 0x33425f, 0xcabd9b, 0x5f7f8c, 0x6f2b2c, 0xefe9da, 0x2f554c, 0xb7a47d, 0x4b3a33, 0x9fb0b4, 0x8a4a34,
+  0xd8d2c2, 0x25303f, 0x7d8f6c, 0xa23c37, 0xe9e1c6, 0x54616b]
+const pale = new Set([0xe6dfcc, 0xcabd9b, 0xefe9da, 0xd8d2c2, 0xe9e1c6, 0xb7a47d])
 export function books({ box, face }, x, y, d, length, high, nx, nd, seed = 0, deep = 0.17) {
   let u = 0
-  for (let i = seed; u < length - 0.02; i++) {
-    const w = Math.min(length - u, 0.019 + 0.026 * Math.sin(i * 2.71) ** 2), h = high * (0.72 + 0.26 * Math.sin(i * 1.37) ** 2)
-    const back = 0.012 * Math.sin(i * 4.1) ** 2, c = bindings[(i * 7 + Math.floor(i / 6)) % bindings.length]
+  for (let i = seed; u < length - 0.012; i++) {
+    const set = Math.floor(i * 0.42), odd = i % 7 === 3
+    const k = odd ? i * 5 : set * 7
+    const w = Math.min(length - u, 0.015 + 0.022 * Math.sin(k * 2.71 + 1) ** 2), h = high * (0.7 + 0.28 * Math.sin(k * 1.37) ** 2)
+    const back = 0.012 * Math.sin(i * 4.1) ** 2, c = spines[k % spines.length], light = pale.has(c)
     const a = x + (nx ? 0 : u + w / 2) - nx * (back + deep / 2), z = d + (nx ? u + w / 2 : 0) - nd * (back + deep / 2)
     box(a, y + h / 2, z, nx ? deep : w - 0.001, h, nx ? w - 0.001 : deep, c)
-    // A third of the spines carry a printed title, the rest plain bands.
+    // Some pale spines carry small lettering, the rest plain gilt bands.
     const u1 = a + nx * (deep / 2), z1 = z + nd * (deep / 2)
-    if ((i * 5) % 3 === 0) face('volume' + (Math.floor(i / 3) % 6), u1 + nx * 0.002, y + h / 2, z1 + nd * 0.002, w - 0.002, h, nx, nd, c)
-    else for (const t of i % 2 ? [0.84, 0.79, 0.2] : [0.72, 0.62])
-      box(u1, y + h * t, z1, nx ? 0.003 : w - 0.004, t === 0.72 ? h * 0.012 : 0.004, nx ? w - 0.004 : 0.003, c === 0xe4dcc4 || c === 0xd8c096 ? 0x7a4d33 : 0xd3b47c)
+    if (light && i % 2) face('volume' + (set % 6), u1 + nx * 0.002, y + h / 2, z1 + nd * 0.002, w - 0.002, h, nx, nd, c)
+    else for (const t of [[0.84, 0.8, 0.18], [0.72, 0.62], [0.88], [0.8, 0.3]][k % 4])
+      box(u1, y + h * t, z1, nx ? 0.003 : w - 0.004, t === 0.72 ? h * 0.03 : 0.003, nx ? w - 0.004 : 0.003, light ? [0x8a5a3c, 0x54616b, 0x7d3a34][k % 3] : 0xc9ab74)
     u += w
   }
 }
@@ -482,7 +488,7 @@ function sittingArea(kit, plant) {
 }
 
 export function livingRoom(kit, plant) {
-  kit.top('flowers', 1.234, 0.012, 4.818, 3.482, 5.351)
+  kit.mat('carpet', 1.234, 0.012, 4.818, 3.482, 5.351, 0xe8e0d6)
   bookUnit(kit)
   homework(kit)
   sittingArea(kit, plant)
@@ -525,10 +531,10 @@ function blanket({ print, sheet }, name, motif, across) {
 }
 
 function nyushaRoom(kit) {
-  const { box, top, oval, cylinder, rod, cushion, drape, lathe, block } = kit
+  const { box, mat, oval, cylinder, rod, cushion, drape, lathe, block } = kit
   // Bed opposite the doorway from the lounge. Keep Nyusha's sleeping
   // place clear and the balcony accessible between chair and bed.
-  top('persian', 4.823, 0.014, 5.405, 2.789, 2.442)
+  mat('persian', 4.823, 0.014, 5.405, 2.789, 2.442, 0xcfc6bc)
   box(5.743, 0.22, 5.36, 1.04, 0.36, 1.97, 0x6d3226)
   box(5.743, 0.42, 5.36, 1.02, 0.09, 1.95, pearl)
   blanket(kit, 'catBed', 'crochet', false)
@@ -578,9 +584,9 @@ function nyushaRoom(kit) {
 }
 
 function cactusRoom(kit, plant) {
-  const { box, top, oval, cylinder, rod, cushion, lathe, board, block, ficus } = kit
+  const { box, mat, oval, cylinder, rod, cushion, lathe, board, block, ficus } = kit
   // Rust and cream textile, two small animal cushions and a walnut chest.
-  top('persian', 4.889, 0.013, 2.3, 2.6, 2.1, 0xd9bba8)
+  mat('persian', 4.889, 0.013, 2.3, 2.6, 2.1, 0xc4a898)
   box(5.227, 0.22, 3.481, 1.96, 0.36, 0.8, 0x5a3524)
   box(5.227, 0.42, 3.481, 1.93, 0.09, 0.79, pearl)
   for (const [x, h] of [[4.225, 0.62], [6.25, 0.58]]) block('walnut', x, h / 2 + 0.04, 3.49, 0.028, h, 0.84)

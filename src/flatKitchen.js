@@ -124,7 +124,7 @@ function counter(kit) {
   for (const [d, grip] of [[-4.48, 1], [-3.4, -1]]) door(0.431, 1.946, d, 0.736, 0.352, grip, false)
   for (const d of [-4.123, -3.762]) {
     const inner = d < -3.96 ? 1 : -1
-    box(0.422, 1.95, d, 0.006, 0.69, 0.344, 0xa9875c)
+    box(0.422, 1.95, d, 0.006, 0.69, 0.344, 0xbdb4a4)
     // Plates, tumblers and tins stand right behind the panes.
     for (let i = 0; i < 6; i++) lathe(0.462, 1.628 + 0.012 * i, d + inner * 0.05, [[0.032, 0.008], [0.02, 0]], i % 3 ? 0xe9e5da : 0xb9c7cc, { segments: 12 })
     for (let i = 0; i < 4; i++) {

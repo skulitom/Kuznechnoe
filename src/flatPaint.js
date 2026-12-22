@@ -50,12 +50,9 @@ export function flatPaint(surface) {
       g.stroke()
     }
     for (let i = 0; i < 256; i++) {
-      const q = 0.76 + 0.18 * Math.sin(i * 0.193) + 0.06 * Math.cos(i * 0.37)
+      const q = 0.86 + 0.1 * Math.sin(i * 0.193) + 0.04 * Math.cos(i * 0.37)
       fill(768 + i, 0, 1, 512, 'rgb(' + [255 * q, 225 * q, 201 * q] + ')')
     }
-    for (let i = 0; i < 6; i++)
-      for (let j = 0; j < 10; j++)
-        bloom(789 + i * 43, 18 + j * 51 + i % 2 * 19, 14, '#ffefce81', 5)
 
     const sky = g.createLinearGradient(0, 768, 0, 1024)
     sky.addColorStop(0, '#60889b')

@@ -2842,6 +2842,7 @@ import {
 } from '../src/stairPlan.js'
 import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows, cactusWindow, casements, screen } from '../src/flatPlan.js'
 import { cells } from '../src/flatFabrics.js'
+import { textileCells } from '../src/flatTextiles.js'
 import { batch } from '../src/shopBatch.js'
 import { panelBlocks } from '../src/panelBlocks.js'
 import { blockedByVisitor, loopOffset, nearTV, picture, tvProjection } from '../src/television.js'
@@ -3427,11 +3428,13 @@ test('the living room wraps behind the stairwell without changing floors or the 
 })
 
 test('every cloth, rug and picture in the flat has its own space on the pattern sheet', () => {
-  const patterns = Object.entries(cells)
-  for (const [i, [key, [x, y, w, h]]] of patterns.entries()) {
-    assert.ok(x >= 0 && y >= 0 && x + w <= 2048 && y + h <= 2048, key)
-    for (const [other, [a, b, c, e]] of patterns.slice(i + 1))
-      assert.ok(x + w <= a || a + c <= x || y + h <= b || b + e <= y, key + ' over ' + other)
+  for (const [sheet, height] of [[cells, 1536], [textileCells, 2048]]) {
+    const patterns = Object.entries(sheet)
+    for (const [i, [key, [x, y, w, h]]] of patterns.entries()) {
+      assert.ok(x >= 0 && y >= 0 && x + w <= 2048 && y + h <= height, key)
+      for (const [other, [a, b, c, e]] of patterns.slice(i + 1))
+        assert.ok(x + w <= a || a + c <= x || y + h <= b || b + e <= y, key + ' over ' + other)
+    }
   }
 })
 

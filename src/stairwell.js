@@ -365,10 +365,10 @@ function movingDoor(hall, map) {
   const { width, height } = flatEntry
   const { box, finish } = kit(frame, map, true)
   for (const s of [-1, 1]) {
-    box(s * (width / 2 + 0.03), height / 2, 0.04, 0.072, height, 0.23, 0x594234)
+    box(s * (width / 2 + 0.03), height / 2, 0.04, 0.072, height, 0.23, 0x5f3826)
     box(0, 0.025, -0.38 + 0.15 * s, 0.75, 0.006, 0.015, 0xaf996d)
   }
-  box(0, height + 0.03, 0.04, width + 0.132, 0.075, 0.23, 0x594234)
+  box(0, height + 0.03, 0.04, width + 0.132, 0.075, 0.23, 0x5f3826)
   box(0, 0.014, 0.04, width, 0.026, 0.23, 0xaf8560)
   box(0, 0.009, -0.38, 0.76, 0.021, 0.41, 0x46574e)
   box(-0.63, 1.34, -0.021, 0.07, 0.11, 0.035, enamel)
@@ -376,33 +376,38 @@ function movingDoor(hall, map) {
   finish()
   const hinge = group(frame, width / 2)
   const leaf = kit(hinge, map, true)
-  leaf.box(-width / 2, height / 2, 0, width - 0.012, height - 0.036, 0.063, 0x47362c)
+  leaf.box(-width / 2, height / 2, 0, width - 0.012, height - 0.036, 0.063, 0x5a3323)
   for (const s of [-1, 1]) {
     if (s < 0) leaf.face([1792, 1536, 256, 512], -width / 2, height / 2, -0.034, width - 0.027, height - 0.046, 0, -1)
     else {
       // The warm timber lining, raised mouldings and locks travel with
       // the steel leaf. The frame and outward sweep stay on the landing.
-      leaf.box(-0.5, 1.05, 0.036, 0.965, 2.055, 0.009, 0x7c4527)
-      // A tall panel with an arched head, a bowl at its foot and stepped
-      // corners, above a smaller one with its corners cut off.
-      const l = -0.79, r = -0.21, step = 0.055, curve = (from, to, y, lift) => Array.from({ length: 11 }, (_, i) =>
-        [from + ((to - from) * i) / 10, y + lift * Math.sin((i * Math.PI) / 10)])
-      const tall = [[l, 0.93], [l, 1.68], [l + step, 1.68], ...curve(l + step, r - step, 1.735, 0.13), [r - step, 1.68], [r, 1.68], [r, 0.93],
-        [r - step, 0.93], ...curve(r - step, l + step, 0.875, -0.09), [l + step, 0.93], [l, 0.93]]
-      const short = [[l, 0.22], [l, 0.58], [l + step, 0.64], [r - step, 0.64], [r, 0.58], [r, 0.22], [r - step, 0.16], [l + step, 0.16], [l, 0.22]]
-      for (const outline of [tall, short]) for (const [inset, size, color] of [[0, 0.015, 0x5c2f1a], [0.028, 0.008, 0xb06a3c]]) {
-        const mid = outline === tall ? 1.3 : 0.4
-        const at = ([x, y]) => [x + inset * Math.sign(-0.5 - x), y + inset * Math.sign(mid - y), 0.047]
+      leaf.box(-0.5, 1.05, 0.036, 0.965, 2.055, 0.009, 0x86492f)
+      // A tall panel with an arched head, a bowl at its foot and scooped
+      // corners. The lower panel dips along its top to follow the bowl.
+      const l = -0.8, r = -0.2, q = 0.062, m = -0.5
+      const bend = (from, to, y, lift, n = 12) => Array.from({ length: n + 1 }, (_, i) => {
+        const x = from + ((to - from) * i) / n, half = Math.abs(to - from) / 2, R = (half * half + lift * lift) / (2 * Math.abs(lift))
+        return [x, y + Math.sign(lift) * (Math.sqrt(R * R - (x - m) ** 2) - (R - Math.abs(lift)))]
+      })
+      const scoop = (x, y, a) => Array.from({ length: 5 }, (_, i) => [x + q * Math.cos(a + (i * Math.PI) / 8), y + q * Math.sin(a + (i * Math.PI) / 8)])
+      const { PI } = Math
+      const tall = [[l, 0.985], [l, 1.7 - q], ...scoop(l, 1.7, 1.5 * PI), ...bend(l + q, r - q, 1.7, 0.14), ...scoop(r, 1.7, PI), [r, 0.985],
+        ...scoop(r, 0.985 - q, PI / 2), ...bend(r - q, l + q, 0.985 - q, -0.1), ...scoop(l, 0.985 - q, 0), [l, 0.985]]
+      const short = [[l, 0.2], [l, 0.76 - q], ...scoop(l, 0.76, 1.5 * PI), ...bend(l + q, r - q, 0.76, -0.075), ...scoop(r, 0.76, PI), [r, 0.2], [l, 0.2]]
+      for (const outline of [tall, short]) for (const [inset, size, color] of [[0, 0.013, 0x5c2f1e], [0.013, 0.012, 0xa05e3e], [0.036, 0.007, 0x693723]]) {
+        const middle = outline === tall ? 1.33 : 0.44
+        const at = ([x, y]) => [m + (x - m) * (1 - inset / 0.3), middle + (y - middle) * (1 - inset / (outline === tall ? 0.48 : 0.26)), 0.044]
         for (let i = 1; i < outline.length; i++) leaf.rod(at(outline[i - 1]), at(outline[i]), size, color)
       }
       leaf.box(-0.875, 1.149, 0.056, 0.051, 0.093, 0.024, iron)
       leaf.cylinder(-0.875, 1.149, 0.072, 0.014, 0.017, 0x958675, Math.PI / 2)
-      leaf.cylinder(-0.5, 1.51, 0.044, 0.024, 0.012, 0x6d5430, Math.PI / 2)
+      leaf.box(-0.5, 1.51, 0.046, 0.034, 0.034, 0.012, 0x33291f)
     }
-    leaf.box(-0.875, 0.947, 0.045 * s, 0.056, 0.198, 0.02, 0xad8a55)
+    leaf.box(-0.875, 0.947, 0.045 * s, 0.056, 0.23, 0.02, s < 0 ? 0xad8a55 : 0x39302d)
     leaf.box(-0.875, 0.99, 0.073 * s, 0.027, 0.03, 0.062, iron)
-    leaf.box(-0.819, 0.99, 0.102 * s, 0.145, 0.028, 0.03, 0xe1b677)
-    leaf.rod([-0.5, 1.51, 0], [-0.5, 1.51, 0.05 * s], 0.021, 0xc8a05b)
+    leaf.box(-0.819, 0.99, 0.102 * s, 0.145, 0.028, 0.03, s < 0 ? 0xe1b677 : 0x4a413d)
+    leaf.rod([-0.5, 1.51, 0], [-0.5, 1.51, 0.053 * s], s < 0 ? 0.021 : 0.011, s < 0 ? 0xc8a05b : 0x6f747a)
   }
   leaf.finish()
   return hinge

@@ -18,6 +18,18 @@ const half = Math.PI / 2
 const papers = { hall: 0xe5d8bf, passage: 0xe5d8bf, living: 0xc9d9c7, cactus: 0xf2ddd6, nyusha: 0xcfe0d3,
   computer: 0xf3e0b0, kitchen: 0xe9e4b6 }
 
+// Papers by relief, as the shader sees their hue: green and blue over red.
+// The batch shades box faces a touch warm, which takes 2.5% off the blue.
+const hues = Object.fromEntries(Object.entries({ 1: ['hall'], 2: ['nyusha'], 3: ['cactus'], 4: ['living', 'computer', 'kitchen'] })
+  .map(([kind, names]) => [kind, names.map(name => {
+    const { r, g, b } = new T.Color(papers[name])
+    return `vec2(${(g / r).toFixed(4)},${(0.975 * b / r).toFixed(4)})`
+  })]))
+
+// Linoleum by room, under the rugs. The study has patterned flagstones.
+const floors = { hall: 0x8d8171, foyer: 0x8d8171, passage: 0x8d8171, living: 0xb89f8a, cactus: 0xb8a07e,
+  nyusha: 0xab9079, kitchen: 0xa06a45 }
+
 // Keep the warm ceiling lights local to the apartment. Vary skylight at the
 // windows and give the jambs, ceilings and furniture a soft contact shadow.
 function floorShade(surface) {
@@ -31,18 +43,19 @@ function floorShade(surface) {
         g.fillRect(30 + l * 34, 310 - b * 34, (r - l) * 34, (b - a) * 34)
     }
     // Keep a second, tileable field for the mottled wallpaper in the green
-    // channel, and drifting marble veins for the hall in the blue one. Only
+    // channel, and small pearly flakes for the hall in the blue one. Only
     // the red channel is used for the floor contact shadow.
     const pixels = g.getImageData(0, 0, 256, 512)
-    const { sin, abs, min, PI } = Math
+    const { sin, abs, min, max, PI } = Math
     let seed = 89
     for (let i = 1; i < pixels.data.length; i += 4) {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       pixels.data[i] = seed >>> 24
-      const u = (((i >> 2) % 256) * PI) / 128, v = ((i >> 10) * PI) / 256
-      const drift = sin(2 * u + 1.7 * sin(3 * v) + 0.9 * sin(5 * u - 2 * v))
-      const vein = 1 - min(1, abs(sin(u + 2.3 * sin(2 * v + u) + 0.8 * sin(7 * v - 3 * u))) / 0.16)
-      pixels.data[i + 1] = 128 + 44 * drift + 34 * sin(4 * v - 3 * u + 2 * drift) - 48 * vein
+      const u = (((i >> 2) % 256) * PI) / 128, v = ((i >> 10) * PI) / 128
+      const curl = sin(11 * u + 2.3 * sin(9 * v + 1.7 * sin(5 * u)) + 1.4 * sin(7 * u - 8 * v))
+      const flake = sin(10 * u + 2 * sin(8 * v)) * sin(11 * v + 2.1 * sin(9 * u + sin(4 * v)))
+      const rim = 1 - min(1, abs(flake - 0.16) / 0.13)
+      pixels.data[i + 1] = 118 + 62 * min(1, max(0, flake * 3 - 0.4)) + 26 * curl - 34 * rim
     }
     g.putImageData(pixels, 0, 0)
   })
@@ -82,17 +95,27 @@ function lighting(material, lights) {
         if(p.y<.04 || p.y>${H}-.04) shade=.72+.28*smoothstep(.0,.38,min(side,ends));
         else shade*=.8+.2*smoothstep(.0,.25,max(side,ends));
         if(p.y<.04) shade*=texture2D(shadeMap,(vec2(30.,202.)+p.xz*34.)/vec2(256.,512.)).r;
-        if(p.y>.12 && p.y<2.61 && min(side,ends)<.16) {
+        #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
+        // Raised wallpapers, told apart by the hue of the paper: pearly flakes
+        // in the hall, combed swirls in Nyusha's room, a woven grid by the
+        // cacti and a faint relief elsewhere. Painted wood stays smooth.
+        vec2 hue=vColor.gb/max(vColor.r,.001);
+        float relief=${Object.entries(hues).map(([kind, list]) => list.map(q => `distance(hue,${q})<.012`).join(' || ') + ` ? ${kind}.`).join(' : ')} : 0.;
+        if(relief>0. && p.y>.12 && p.y<2.61) {
           vec2 wallUV=vec2(p.x+p.z,p.y*.5);
-          float grain=texture2D(shadeMap,wallUV*.74).g;
-          float fleck=texture2D(shadeMap,wallUV*.117).g;
-          shade*=.962+.10*(grain-.35)+.075*(fleck-.35);
-          // Marbled paper in the hall, pressed swirls in the bedrooms.
-          float vein=texture2D(shadeMap,wallUV*vec2(.62,.9)).b-.5;
-          float swirl=texture2D(shadeMap,wallUV*vec2(2.3,3.1)).b-.5;
-          bool hallway=p.z>-.62 && p.z<front;
-          shade*=1.+(hallway ? .34*vein+.1*swirl : !leftSide && p.z>front ? .15*swirl : .06*swirl);
+          shade*=.985+.05*(texture2D(shadeMap,wallUV*.74).g-.35);
+          if(relief==3.) {
+            vec2 mesh=vec2(p.x+p.z,p.y)*46.;
+            vec2 line=abs(fract(mesh)-.5);
+            float fade=1.-smoothstep(.2,.6,max(fwidth(mesh.x),fwidth(mesh.y)));
+            shade*=1.+fade*(.085*smoothstep(.32,.5,max(line.x,line.y))-.03);
+          } else {
+            vec2 fine=relief==2. ? vec2(1.5,.8) : vec2(1.3);
+            float depth=relief==1. ? .3 : relief==2. ? .27 : .07;
+            shade*=1.+depth*(texture2D(shadeMap,wallUV*fine).b-.5);
+          }
         }
+        #endif
         float reach=leftSide ? max(-p.z-2.9,p.z-4.3) : max(-p.z-1.75,p.z-4.4);
         if(!leftSide && p.z>1. && p.z<4.)
           reach=max(reach,p.x-3.45-.72*abs(p.z-${cactusWindow.d}));
@@ -132,6 +155,11 @@ function fittings(root, { map, textile, weave }, lights, detail) {
     const a = x - w / 2, c = x + w / 2, s = d - l / 2, t = d + l / 2
     panel(ink(key), [[a, y, s], [c, y, s], [c, y, t], [a, y, t]], uv(key), tint)
   }
+  // Rugs and floor coverings, evenly lit. A floor repeats at its own scale.
+  function mat(key, x, y, d, w, l, tint, size) {
+    const stops = n => (size ? [...Array.from({ length: Math.ceil(n / size - 1e-6) }, (_, i) => i * size), n] : [0, n])
+    sheet(ink(key), stops(l).map(v => stops(w).map(u => [x - w / 2 + u, y, d + l / 2 - v])), { uv: uv(key), color: tint, size })
+  }
   function rod(x, y, d, dx, dy, dd, r, color) {
     cylinder(x + dx / 2, y + dy / 2, d + dd / 2, r, Math.hypot(dx, dy, dd), color,
       Math.atan2(-dd, dy), -Math.atan2(dx, Math.hypot(dy, dd)))
@@ -142,7 +170,7 @@ function fittings(root, { map, textile, weave }, lights, detail) {
     root.add(fixtures)
   }
   const print = key => [ink(key), uv(key)]
-  return { ...b, ...softShapes({ sheet, print, rod, oval }), oval, face, top, rod, print, finish, fabric }
+  return { ...b, ...softShapes({ sheet, print, rod, oval }), oval, face, top, mat, rod, print, finish, fabric }
 }
 
 function bedroomWindow(kit, glass) {
@@ -163,7 +191,7 @@ function bedroomWindow(kit, glass) {
   for (const u of [l, r]) box(x - 0.08, y - 0.01, u, 0.064, h - 0.106, 0.118, 0xf3ebdd)
   box(x - 0.069, y, d - mullion, 0.04, 0.045, 0.032, steel)
   box(x - 0.096, y - 0.043, d - mullion, 0.023, 0.126, 0.023, enamel)
-  box(x - 0.119, sill, d, 0.341, 0.06, width + 0.133, enamel)
+  box(x - 0.096, sill, d, 0.295, 0.06, width + 0.133, enamel)
 
   const rail = rooms.cactus[2] - 0.216
   cylinder(rail, 2.46, d, 0.019, width + 0.67, brass, half)
@@ -172,13 +200,13 @@ function bedroomWindow(kit, glass) {
     cylinder(rail + 0.083, 2.46, u, 0.013, 0.168, brass, 0, half)
     kit.oval(rail, 2.46, u + sign * 0.082, 0.036, 0.036, 0.046, brass)
   }
-  // Gold floral drapes stand clear of the sash. A short frill hides the
-  // rings, and the net with its woven key pattern is drawn to one side.
-  kit.drape('damask', [rail, r - 0.075], [rail, r + 0.27], 2.44, 1.03, { folds: 4, depth: 0.024 })
-  kit.drape('damask', [rail, l - 0.27], [rail, l + 0.03], 2.44, 0.8, { folds: 4, depth: 0.024 })
+  // Flowered drapes stand clear of the sash. Behind them a frill covers the
+  // rings, and the long net hangs past the sill beside the opening casement.
+  kit.drape('damask', [rail - 0.05, r - 0.075], [rail - 0.05, r + 0.27], 2.44, 1.03, { folds: 5, depth: 0.024 })
+  kit.drape('damask', [rail - 0.05, l - 0.27], [rail - 0.05, l + 0.05], 2.44, 0.8, { folds: 5, depth: 0.024 })
   const net = kit.sheer
-  kit.drape('greek', [rail + 0.05, l - 0.2], [rail + 0.05, l + 0.4], 2.44, 1.02, { folds: 6, depth: 0.018, map: net })
-  kit.drape('greek', [rail - 0.045, l - 0.25], [rail - 0.045, r + 0.25], 2.47, 2.29, { folds: 22, depth: 0.012, map: net, flare: 0 })
+  kit.drape('greek', [rail, l + 0.09], [rail, l + 0.72], 2.43, 0.3, { folds: 9, depth: 0.011, map: net })
+  kit.drape('frill', [rail - 0.02, l - 0.06], [rail - 0.02, r + 0.06], 2.47, 2.265, { folds: 26, depth: 0.009, map: net, flare: 0 })
 }
 
 function shell(kit) {
@@ -205,7 +233,9 @@ function shell(kit) {
       d = (a + b) / 2
     const wet = name === 'bath' || name === 'toilet'
     const left = l === 0 ? lining : l
-    top(wet ? 'mosaic' : 'oak', (left + r) / 2, 0, d, r - left, b - a, name === 'balcony' ? 0xd7c7b9 : 0xfff4ed)
+    if (wet || name === 'balcony') top(wet ? 'mosaic' : 'oak', (left + r) / 2, 0, d, r - left, b - a, wet ? 0xfff4ed : 0xd7c7b9)
+    else if (name === 'computer') kit.mat('stones', x, 0, d, r - l, b - a, 0xd9cfc6)
+    else kit.mat('lino', (left + r) / 2, 0, d, r - left, b - a, floors[name], 1.3)
     if (name === 'balcony' || name === 'living' || name === 'foyer') continue
     const lamps = name === 'hall' ? [1.5, 4.6] : [x]
     for (const u of lamps) {
@@ -320,7 +350,7 @@ function shell(kit) {
       vertical ? box(at + v, y, u, depth, h, width, c) : box(u, y, at + v, width, h, depth, c)
     for (const u of [a, b]) bar(u, head / 2, 0, 0.067, head, 0.162, 0xf5f2ed)
     bar(middle, head, 0, w + 0.08, 0.073, 0.178, 0xf5f2ed)
-    bar(middle, 0.009, 0, w - 0.067, 0.018, 0.107, brass)
+    bar(middle, 0.009, 0, w - 0.067, 0.018, 0.107, 0x86613f)
     if (!leaf) continue
     const piece = (u, y, v, width, h, depth, c) =>
       leaf.vertical
@@ -329,12 +359,12 @@ function shell(kit) {
     const v = (leaf.swing * w) / 2
     // Keep the leaf clear of the brass threshold and adjacent rugs.
     piece(0, 1.036, v, 0.045, 2.022, w - 0.024, 0xefece5)
-    const glazed = at === rooms.kitchen[3]
-    for (const s of [-1, 1]) for (const [low, high] of [[0.2, 0.82], [1.02, 1.9]]) {
-      const reach = w - 0.25
-      if (glazed && low > 1) piece(s * 0.0235, 1.46, v, 0.003, high - low, reach, 0x6f8288)
-      for (const y of [low, high]) piece(s * 0.025, y, v, 0.009, 0.022, reach + 0.022, glazed ? 0xfaf8f2 : 0xdad6cb)
-      for (const q of [-1, 1]) piece(s * 0.025, (low + high) / 2, v + (q * reach) / 2, 0.009, high - low, 0.022, glazed ? 0xfaf8f2 : 0xdad6cb)
+    // Plain gloss leaves. Only the kitchen door has a glazed upper half.
+    const glazed = at === rooms.kitchen[3], reach = w - 0.25
+    if (glazed) for (const s of [-1, 1]) {
+      piece(s * 0.0235, 1.46, v, 0.003, 0.88, reach, 0x6f8288)
+      for (const y of [1.02, 1.9]) piece(s * 0.025, y, v, 0.009, 0.022, reach + 0.022, 0xfaf8f2)
+      for (const q of [-1, 1]) piece(s * 0.025, 1.46, v + (q * reach) / 2, 0.009, 0.88, 0.022, 0xfaf8f2)
     }
     if (glazed) face('coral', leaf.hinge - 0.027, 1.48, leaf.at + v, w - 0.28, 0.84, -1, 0)
     for (const s of [-1, 1]) {
@@ -343,7 +373,6 @@ function shell(kit) {
       piece(s * 0.086, 0.968, 1.65 * v, 0.027, 0.03, 0.145, steel)
     }
   }
-  top('mosaicRug', 4.815, 0.012, -2.487, 2.915, 3.49, 0xa3b3b0)
   kit.veils = []
   const sheer = new T.MeshBasicMaterial({
     map: kit.fabric.map,
@@ -351,10 +380,10 @@ function shell(kit) {
     depthWrite: false,
     side: T.DoubleSide,
   })
-  // Tan panels in the lounge, rust velvet in the study and the printed
+  // Bronze panels in the lounge, rust damask in the study and the printed
   // yellow curtains of the kitchen. Each is [cloth, folds, from, to, hem].
   for (const [x, d, w, panels] of [
-    [1.54, 7.94, 3, [['drape', 7, 0.02, 0.69, 0.05, 0xd2a669], ['drape', 7, 2.4, 3.08, 0.05, 0xd2a669]]],
+    [1.54, 7.94, 3, [['drape', 7, 0.02, 0.69, 0.05, 0x9f8468], ['drape', 7, 2.4, 3.08, 0.05, 0x9f8468]]],
     [4.98, -4.239, 2.5, [['brocade', 6, 3.72, 4.27, 0.045], ['brocade', 6, 5.7, 6.24, 0.045]]],
     [1.7, -5.175, 2.06, [['suns', 2, 0.76, 0.935, 0.05], ['suns', 6, 2.16, 2.72, 0.05]]],
   ]) {
@@ -362,10 +391,11 @@ function shell(kit) {
     cylinder(x, 2.46, d, 0.018, w + 0.1, iron, 0, half)
     for (const s of [-1, 1]) oval(x + s * (w / 2 + 0.06), 2.46, d, 0.034, 0.03, 0.03, iron)
     if (x !== 1.7) {
-      const net = d < 0 ? 2.255 : 2.56
-      kit.label(sheer, x + net * 0.193, 1.62, d - front * 0.068, net * 0.385, 1.569, 0, front, prints.voile)
-      kit.veils.push({ name: front < 0 ? 'living' : 'computer', map: sheer.map, x: x - net * 0.193, y: 1.62,
-        d: d - front * 0.068, w: net * 0.385, h: 1.569, front, uv: prints.voile })
+      // Plain tulle: to the floor in the lounge, to the desk in the study.
+      const net = d < 0 ? 2.255 : 2.56, low = d < 0 ? 0.835 : 0.07, h = 2.405 - low, y = low + h / 2
+      kit.label(sheer, x + net * 0.193, y, d - front * 0.068, net * 0.385, h, 0, front, prints.voile)
+      kit.veils.push({ name: front < 0 ? 'living' : 'computer', map: sheer.map, x: x - net * 0.193, y,
+        d: d - front * 0.068, w: net * 0.385, h, front, uv: prints.voile })
     }
     for (const [key, folds, from, to, hem, tint] of panels) {
       // Run the cloth so that its face looks into the room.
@@ -535,89 +565,103 @@ function bathroom({ box, cylinder, oval, rod, face, panel }) {
   box(0.935, 0.616, -0.814, 0.124, 0.183, 0.005, enamel)
 }
 
-// A fir with layered branches, clear bulbs on a white cord, glass balls and
-// a tall Ded Moroz. It stands between the desk and the bookcase in winter.
+// A fir with loose tiers of boughs, glass balls, clear bulbs and a silver
+// topper. Ded Moroz stands in front, between the desk and the bookcase.
 function winter(kit) {
   const { cylinder, rod, oval, lathe, sheet, print, face } = kit
   const [l, a, r, b] = furniture.corner, x = (l + r) / 2 + 0.05, d = (a + b) / 2 + 0.03
   const { sin, cos, PI, hypot } = Math
   const [needles, uv] = print('bough')
   const glow = c => new T.Color(c).multiplyScalar(2.4)
-  const u = x - 0.37, z = d - 0.37 // Ded Moroz, in front of the lower branches.
-  cylinder(x, 1.0, d, 0.03, 1.98, dark)
+  const u = x - 0.37, z = d - 0.37
+  cylinder(x, 0.76, d, 0.022, 1.5, dark)
   lathe(x, 0, d, [[0.05, 0.1], [0.2, 0.07], [0.22, 0]], 0x8f2a2a)
-  lathe(x, 0.32, d, [[0.01, 1.62], [0.1, 1.2], [0.24, 0.3], [0.2, 0.02], [0, 0]], 0x0d2618, { segments: 12 })
-  // Tiers of drooping boughs, each folded a little along its twig.
-  const tiers = 15, reach = t => 0.5 - 0.41 * t
+  lathe(x, 0.3, d, [[0.006, 1.3], [0.045, 0.98], [0.15, 0.24], [0.12, 0.02], [0, 0]], 0x0d2316, { segments: 12 })
+  // Height and spread from the lowest tier to the tip.
+  const tier = t => [0.36 + 1.24 * t, 0.44 * (1 - t) ** 0.85 + 0.1]
+  const tiers = 12
   for (let i = 0; i < tiers; i++) {
-    const t = i / (tiers - 1), y = 0.4 + t * 1.5, size = reach(t), n = Math.round(12 - 6 * t)
+    const [y, size] = tier(i / (tiers - 1)), n = Math.round(12 - 0.55 * i)
     for (let k = 0; k < n; k++) {
-      const angle = i * 1.1 + (k * 2 * PI) / n + 0.12 * sin(i * 7 + k * 3)
-      const c = cos(angle), s = sin(angle), long = size * (0.92 + 0.13 * sin(k * 5 + i)), wide = 0.13 + size * 0.42
+      const angle = i * 1.1 + (k * 2 * PI) / n + 0.2 * sin(i * 7 + k * 3)
+      const c = cos(angle), s = sin(angle), long = size * (0.9 + 0.2 * sin(k * 5 + i * 3)), wide = 0.12 + size * 0.45
+      const lift = 0.035 * sin(k * 3.1 + i * 2)
       const point = (p, q) => [
-        x + c * long * p - s * wide * q * (0.55 + 0.45 * p), y + 0.1 - 0.21 * long * p - 0.12 * p * p - 0.05 * Math.abs(q) * wide * 4 * p,
+        x + c * long * p - s * wide * q * (0.55 + 0.45 * p), y + 0.1 + lift - 0.3 * long * p - 0.1 * p * p + 0.05 * p ** 4 - 0.05 * Math.abs(q) * wide * 4 * p,
         d + s * long * p + c * wide * q * (0.55 + 0.45 * p),
       ]
       sheet(needles, [0.5, 0, -0.5].map(q => [0.04, 0.4, 0.75, 1.06].map(p => point(p, q))), {
-        uv, color: [0xffffff, 0xd8e6d4, 0xeef6ea][(i + k) % 3], shade: (_, q) => 0.62 + 0.15 * q,
+        uv, color: [0xe4efe0, 0xc2d3bf, 0xd4e2cf][(i + k) % 3], shade: (_, q) => 0.5 + 0.17 * q,
       })
     }
   }
-  const free = (X, Y, D, q) => Y > 0.85 || hypot(X - u, D - z) > 0.17 + q
-  const balls = [0xc62331, 0xd9a13a, 0x2f69b0, 0xc62331, 0xd9dde2, 0x7d3a86]
-  for (let i = 0; i < 46; i++) {
-    const t = (i + 0.5) / 46, angle = i * 2.4, size = reach(t) * 0.98, q = 0.024 + 0.011 * (i % 3)
-    const X = x + size * cos(angle), Y = 0.3 + t * 1.45, D = d + size * sin(angle)
+  const free = (X, Y, D, q) => Y > 0.8 || hypot(X - u, D - z) > 0.17 + q
+  const balls = [0xd3a03c, 0xd3d6da, 0xb8262f, 0xf0ede4, 0xc03c7c, 0x9a6230, 0xd3d6da]
+  for (let i = 0; i < 30; i++) {
+    const t = ((i + 0.5) / 30) ** 1.15 * 0.93, angle = i * 2.4, [y, size] = tier(t), q = 0.023 + 0.009 * (i % 3)
+    const X = x + size * 0.93 * cos(angle), Y = y - 0.04 - 0.16 * size, D = d + size * 0.93 * sin(angle)
     if (!free(X, Y, D, q)) continue
-    oval(X, Y, D, q, q, q, balls[i % 6])
-    cylinder(X, Y + q, D, 0.007, 0.014, 0xe3c987)
+    oval(X, Y, D, q, q * (i % 5 === 4 ? 1.35 : 1), q, balls[i % 7])
+    cylinder(X, Y + q, D, 0.006, 0.014, 0xe3c987)
   }
   // Clear bulbs in white holders wind down from the star.
-  for (let i = 0; i <= 64; i++) {
-    const t = i / 64, angle = t * 40, size = reach(1 - t) * 1.02, X = x + size * sin(angle), Y = 1.86 - t * 1.5, D = d + size * cos(angle)
+  for (let i = 0; i <= 44; i++) {
+    const t = i / 44, angle = t * 31, [y, size] = tier(0.96 - 0.94 * t), X = x + size * sin(angle), Y = y - 0.02 - 0.24 * size, D = d + size * cos(angle)
     if (!free(X, Y, D, 0.02)) continue
-    rod(X, Y, D, 0, 0.035, 0, 0.006, 0xf4f1e6)
-    oval(X, Y - 0.008, D, 0.011, 0.018, 0.011, glow([0xfff0c4, 0xfff0c4, 0xffd27a][i % 3]))
+    rod(X, Y, D, 0, 0.03, 0, 0.005, 0xf4f1e6)
+    oval(X, Y - 0.01, D, 0.01, 0.018, 0.01, glow([0xfff0c4, 0xfff0c4, 0xffd27a][i % 3]))
   }
-  // A small clock among the branches. The star faces into the room.
+  // Red star facing the room, a gilt clock below it and silver rain on top.
   const way = [-0.74, -0.67], side = [0.67, -0.74]
   const at = (f, s) => [x + way[0] * f + side[0] * s, d + way[1] * f + side[1] * s]
-  const [cx, cd] = at(0.37, -0.06)
-  oval(cx, 1.05, cd, 0.03, 0.058, 0.03, 0xc79636)
-  face('dial', cx + way[0] * 0.031, 1.05, cd + way[1] * 0.031, 0.115, 0.115, ...way)
-  const top = 2.09
+  const [cx, cd] = at(0.19, 0)
+  oval(cx, 1.3, cd, 0.028, 0.05, 0.028, 0xc79636)
+  face('dial', cx + way[0] * 0.029, 1.3, cd + way[1] * 0.029, 0.085, 0.085, ...way)
+  const top = 1.64, [sx0, sd0] = at(0.07, 0)
   const star = Array.from({ length: 11 }, (_, i) => {
-    const q = i % 2 ? 0.052 : 0.125, p = (i * PI) / 5
-    return [x + side[0] * q * sin(p), top + q * cos(p), d + side[1] * q * sin(p)]
+    const q = i % 2 ? 0.05 : 0.12, p = (i * PI) / 5
+    return [sx0 + side[0] * q * sin(p), top + q * cos(p), sd0 + side[1] * q * sin(p)]
   })
   for (const f of [0.03, -0.03]) {
-    const heart = [x + way[0] * f, top, d + way[1] * f]
+    const heart = [sx0 + way[0] * f, top, sd0 + way[1] * f]
     sheet(kit.glaze, [star, star.map(() => heart)], { color: glow(0xc9202c), shade: (_, j) => (j % 2 ? 0.62 : 1) })
   }
-  oval(x + way[0] * 0.03, top, d + way[1] * 0.03, 0.02, 0.02, 0.02, glow(0xffc968))
+  lathe(x, 1.58, d, [[0.012, 0.27], [0.034, 0.22], [0.026, 0.16], [0.056, 0.09], [0.06, 0.03], [0.03, 0]], 0x8f959c, { segments: 9 })
+  for (let i = 0; i < 90; i++) {
+    // Strips of tinsel start on the topper, stand off it and curl down.
+    const p = i * 2.4, t = i / 90, y = 1.86 - 0.22 * t, q = 0.02 + 0.045 * t, c = cos(p), s = sin(p), out = 0.03 + 0.022 * sin(i * 1.7)
+    const tone = [0xf4f7f9, 0xb9bfc6, 0xdde2e7][i % 3], bend = 0.03 * sin(i * 2.9)
+    const mid = [out * c - bend * s, 0.012 + 0.012 * sin(i), out * s + bend * c]
+    rod(x + q * c, y, d + q * s, ...mid, 0.0017, tone)
+    rod(x + q * c + mid[0], y + mid[1], d + q * s + mid[2], 0.3 * mid[0], -0.045 - 0.02 * sin(i * 1.1), 0.3 * mid[2], 0.0017, tone)
+  }
 
-  // White coat, long beard and a red hat, with a sack at his side.
+  // White coat and shawl, long beard and a round red cap, a silver sheaf in
+  // his arm, a staff, and a sack at his side.
   const red = 0xb3242c, wool = 0xfbf8ef, snow = 0xffffff
   const by = (f, s) => [u + way[0] * f + side[0] * s, z + way[1] * f + side[1] * s]
   const dab = (f, s, y, rx, ry, c) => { const [X, D] = by(f, s); oval(X, y, D, rx, ry, rx, c) }
-  lathe(u, 0, z, [[0.075, 0.5], [0.1, 0.44], [0.13, 0.25], [0.155, 0.05], [0.155, 0]], wool)
-  for (let i = 0; i < 14; i++) oval(u + 0.15 * cos(i * 0.449), 0.032, z + 0.15 * sin(i * 0.449), 0.034, 0.032, 0.034, snow)
-  for (let i = 0; i < 6; i++) dab(0.148 - 0.013 * i, 0, 0.09 + i * 0.07, 0.022, 0.036, snow)
-  dab(0, 0, 0.585, 0.08, 0.088, 0xeab88e)
-  for (const [y, f, w, h] of [[0.53, 0.05, 0.062, 0.06], [0.46, 0.07, 0.056, 0.08], [0.39, 0.09, 0.036, 0.065]]) dab(f, 0, y, w, h, snow)
+  const stick = (f, s, y, F, S, Y, w, c) => { const [X, D] = by(f, s), [U, V] = by(F, S); rod(X, y, D, U - X, Y - y, V - D, w, c) }
+  lathe(u, 0, z, [[0.07, 0.52], [0.115, 0.46], [0.128, 0.36], [0.135, 0.22], [0.155, 0.05], [0.155, 0]], wool)
+  lathe(u, 0, z, [[0.14, 0.066], [0.172, 0.052], [0.178, 0.028], [0.165, 0.004]], snow)
+  dab(0, 0, 0.585, 0.077, 0.086, 0xeab88e)
+  for (const [y, f, w, h] of [[0.53, 0.05, 0.06, 0.06], [0.455, 0.075, 0.056, 0.085], [0.38, 0.1, 0.037, 0.07]]) dab(f, 0, y, w, h, snow)
   for (const s of [-1, 1]) {
+    // Hair falls onto the shawl at either side of the face.
+    for (const [y, q, w, h] of [[0.6, 0.074, 0.03, 0.06], [0.53, 0.088, 0.04, 0.062], [0.46, 0.1, 0.05, 0.06]]) dab(0.012, s * q, y, w, h, wool)
     dab(0.072, s * 0.028, 0.548, 0.024, 0.013, snow)
-    dab(0.072, s * 0.03, 0.606, 0.008, 0.009, iron)
-    dab(0.07, s * 0.032, 0.625, 0.014, 0.006, snow)
-    const [X, D] = by(0.01, s * 0.09), [U, V] = by(0.07, s * 0.125)
-    rod(X, 0.44, D, U - X, -0.15, V - D, 0.034, wool)
-    oval(U, 0.275, V, 0.033, 0.033, 0.033, red)
+    dab(0.072, s * 0.03, 0.602, 0.008, 0.009, iron)
+    dab(0.07, s * 0.032, 0.622, 0.014, 0.006, snow)
+    stick(0.01, s * 0.11, 0.43, 0.085, s * 0.12, 0.285, 0.034, wool)
+    dab(0.092, s * 0.122, 0.275, 0.032, 0.034, snow)
   }
-  dab(0.084, 0, 0.583, 0.014, 0.013, 0xd98c72)
-  lathe(u, 0.61, z, [[0, 0.13], [0.045, 0.12], [0.078, 0.07], [0.086, 0.02]], red)
-  for (let i = 0; i < 12; i++) oval(u + 0.083 * cos(i * 0.524), 0.636, z + 0.083 * sin(i * 0.524), 0.026, 0.024, 0.026, snow)
-  const [sx, sd] = by(-0.02, 0.2)
-  lathe(sx, 0, sd, [[0.012, 0.3], [0.036, 0.27], [0.022, 0.24], [0.08, 0.17], [0.09, 0.08], [0.07, 0]], red)
+  dab(0.084, 0, 0.58, 0.014, 0.013, 0xd98c72)
+  lathe(u, 0.612, z, [[0, 0.1], [0.045, 0.097], [0.074, 0.076], [0.084, 0.03]], red)
+  lathe(u, 0.61, z, [[0.078, 0.066], [0.099, 0.052], [0.103, 0.028], [0.096, 0.006], [0.07, 0]], snow)
+  for (let i = 0; i < 16; i++) stick(0.125, 0.1, 0.27, 0.13 + 0.016 * sin(i * 2), -0.05 - 0.013 * i, 0.44 - 0.006 * i, 0.0024, i % 3 ? 0xc3c7d2 : 0xeef0f6)
+  stick(0.14, 0.17, 0.0, 0.1, 0.125, 0.42, 0.009, 0xf3efe2)
+  const [sx, sd] = by(0.09, -0.16)
+  lathe(sx, 0.05, sd, [[0.012, 0.25], [0.034, 0.225], [0.02, 0.2], [0.066, 0.13], [0.074, 0.06], [0.05, 0]], red)
 }
 
 function cornerFicus(kit) {
