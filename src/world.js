@@ -62,7 +62,7 @@ import { landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
 import { neighbourhoodCats } from './cats.js'
-import { skipStill } from './stillScene.js'
+import { skipHidden, skipStill } from './stillScene.js'
 import { foodPhotos } from './foodModel.js'
 import { flow } from './liquid.js'
 import { ledgeBlocks, schoolSite } from './schoolLedges.js'
@@ -108,6 +108,7 @@ export async function createWorld(canvas, townData, progress) {
   // transform without forcing every fixed mesh to multiply by identity.
   scene.matrixAutoUpdate = false
   skipStill(scene)
+  skipHidden(camera)
   const geography = Promise.all([townData, binary('height'), binary('trees'), binary('stonemason')].map(progress.fetching))
   // Start downloads in dependency order. Building projections and canvas
   // paint need source pixels. Ground and product maps only need handles

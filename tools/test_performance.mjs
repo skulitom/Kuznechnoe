@@ -5,7 +5,7 @@ import * as T from 'three'
 import { packGrid } from './pagesAssets.mjs'
 import { channels, restoreGrid, texturePath } from '../src/sceneAssets.js'
 import { billboardTiles, boundInstances, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
-import { skipStill } from '../src/stillScene.js'
+import { skipHidden, skipStill } from '../src/stillScene.js'
 import { graniteField, rubbleSize } from '../src/granite.js'
 import { yardRoofs } from '../src/yardRoofs.js'
 import { indexedNormals } from '../src/meshNormals.js'
@@ -310,6 +310,95 @@ test('fixed scenery is passed over each frame while moving, nested and flagged o
   scene.updateMatrixWorld()
   assert.equal(fixed.matrixWorld.elements[12], 9)
   assert.equal(visits, 1)
+})
+
+test('a movable object is only recomputed on the frames it moves in', () => {
+  const scene = new T.Scene(), post = new T.Mesh(), gull = new T.Mesh(), late = new T.Mesh()
+  scene.matrixAutoUpdate = false
+  skipStill(scene)
+  scene.add(post, gull)
+  let count = 0
+  const compose = post.updateMatrix
+  for (const mesh of [post, gull]) mesh.updateMatrix = function () { count++; compose.call(this) }
+  post.position.x = 4
+  scene.updateMatrixWorld()
+  assert.equal(count, 2)
+  scene.updateMatrixWorld()
+  assert.equal(count, 2)
+  gull.position.y = 9
+  scene.updateMatrixWorld()
+  assert.equal(count, 3)
+  assert.equal(gull.matrixWorld.elements[13], 9)
+  gull.rotation.y = Math.PI
+  scene.updateMatrixWorld()
+  assert.ok(Math.abs(gull.matrixWorld.elements[0] + 1) < 1e-9)
+  gull.scale.z = 2
+  scene.updateMatrixWorld()
+  assert.ok(Math.abs(gull.matrixWorld.elements[10] + 2) < 1e-9)
+  // Taking one away and adding another shifts the list, and nothing is missed.
+  scene.remove(post)
+  scene.add(late)
+  late.position.x = 7
+  gull.position.y = 3
+  scene.updateMatrixWorld()
+  assert.equal(late.matrixWorld.elements[12], 7)
+  assert.equal(gull.matrixWorld.elements[13], 3)
+})
+
+test('hidden groups take turns, and stand where they were moved to once they are shown', () => {
+  const scene = new T.Scene(), fixed = new T.Mesh()
+  scene.matrixAutoUpdate = false
+  skipStill(scene)
+  const shops = [1, 2, 3].map(i => {
+    const shop = new T.Group(), shelf = new T.Group(), ware = new T.Mesh()
+    shelf.add(ware)
+    shop.add(shelf)
+    shop.position.x = i * 10
+    shop.visible = false
+    scene.add(shop)
+    return { shop, x: () => ware.matrixWorld.elements[12], shelf }
+  })
+  fixed.matrixAutoUpdate = false
+  shops[2].shelf.add(fixed)
+  scene.updateMatrixWorld()
+  assert.deepEqual(shops.map(s => s.x()), [10, 20, 30], 'all are visited at first, for whoever asks where they are')
+  for (const { shop } of shops) shop.position.x += 5
+  scene.updateMatrixWorld()
+  assert.equal(shops.filter(s => s.x() % 10 === 5).length, 1, 'then one a frame')
+  scene.updateMatrixWorld()
+  scene.updateMatrixWorld()
+  assert.deepEqual(shops.map(s => s.x()), [15, 25, 35])
+  shops[2].shop.position.x = 90
+  shops[2].shop.visible = true
+  scene.updateMatrixWorld()
+  assert.equal(shops[2].x(), 90)
+  assert.equal(fixed.matrixWorld.elements[12], 90)
+  for (const { shop } of shops) shop.position.x = 7
+  scene.updateMatrixWorld(true)
+  assert.deepEqual(shops.map(s => s.x()), [7, 7, 7], 'and all of them when asked')
+})
+
+test('of the things carried by the camera, the shown ones follow it', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(), cup = new T.Group(), rim = new T.Mesh()
+  const others = [new T.Group(), new T.Group(), new T.Group()]
+  scene.matrixAutoUpdate = false
+  skipStill(scene)
+  skipHidden(camera)
+  cup.add(rim)
+  cup.position.z = -1
+  for (const other of others) other.visible = false
+  camera.add(cup, ...others)
+  scene.add(camera)
+  camera.position.x = 3
+  scene.updateMatrixWorld()
+  assert.deepEqual([rim.matrixWorld.elements[12], rim.matrixWorld.elements[14]], [3, -1])
+  assert.equal(others.filter(o => o.matrixWorld.elements[12] === 3).length, 1)
+  assert.equal(camera.matrixWorldInverse.elements[12], -3)
+  assert.deepEqual(camera.children, [cup, ...others])
+  camera.position.x = 4
+  for (const other of others) other.visible = true
+  scene.updateMatrixWorld()
+  assert.deepEqual(others.map(o => o.matrixWorld.elements[12]), [4, 4, 4])
 })
 
 test('a distant group of stones leaves out the ones under a pixel wide, never from the shadows', () => {
