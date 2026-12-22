@@ -125,6 +125,10 @@ export function outings({ s, player, bag, data, friends, snow, quarry }) {
   }
 
   return {
+    // Told at once when the map or a link sets the walker down somewhere.
+    land() {
+      if (gone() > leap) track()
+    },
     step(dt) {
       now += dt
       if (s.mode !== 'walk') return

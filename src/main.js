@@ -417,6 +417,14 @@ function gallery(p, i = 0) {
 function pageLanguage() {
   document.documentElement.lang = english ? 'en' : 'ru'
   document.title = tr('Кузнечное · Прогулка в 3D', 'Kuznechnoe · 3D explorer')
+  // Search engines list one page per language, not one per walk or season.
+  let main = $('link[rel=canonical]')
+  if (!main) {
+    main = document.createElement('link')
+    main.rel = 'canonical'
+    document.head.append(main)
+  }
+  main.href = $(`link[hreflang=${english ? 'en' : 'ru'}]`).href
   $('meta[name=description]').content = tr(
     'Исследуйте Кузнечное в 3D. Пройдите от станции по лесной дороге к пляжу Окунёвки.',
     'Explore Kuznechnoe in 3D, from the railway station to the forest road and Okunovka Beach.',
@@ -478,7 +486,12 @@ function soundButton() {
   button.setAttribute('aria-checked', String(!muted))
 }
 
-let drawPins, guide, mapOrigin, showConditions
+let drawPins, guide, showConditions
+// Where you were walking. It stays yours while you look at the map, a place or
+// the 3D view, until you start walking again. The map can also lie over a walk,
+// and then Back returns to it.
+let stood = null, overWalk = false
+const walkSpot = () => stood || friends?.saved
 let mapFolded = true
 // The season menu and the general one. Only one is open at a time.
 const menus = { season: 'menu', settings: 'settingsMenu' }
@@ -586,7 +599,7 @@ function header() {
   }
   el('reset').onclick = reset
   el('locate').onclick = () => {
-    const p = mapOrigin || friends.saved
+    const p = walkSpot()
     if (!p) return
     guide.reset()
     Object.assign(chart.view, { x: p.x, z: p.z, scale: Math.max(chart.view.scale, .82) })
@@ -687,7 +700,7 @@ function pins() {
       const [x, y] = chart.point(spot.x, spot.z)
       Object.assign(el('spawn').style, { left: x + 'px', top: y + 'px' })
     }
-    if (onMap) return guide.layout(s, all, mapOrigin || friends.saved, friends.others, spot)
+    if (onMap) return guide.layout(s, all, walkSpot(), friends.others, spot, selected)
     if (el('pins').hidden) return
     const used = []
     const W = innerWidth,
@@ -754,8 +767,8 @@ function sync() {
   map.hidden = s.mode !== 'map'
   el('mapGuide').hidden = map.hidden || s.picking
   el('mapScale').hidden = map.hidden
-  if (map.hidden) mapOrigin = null
-  el('locate').hidden = map.hidden || !(mapOrigin || friends.saved)
+  if (map.hidden) overWalk = false
+  el('locate').hidden = map.hidden || !walkSpot()
   const northLabel = map.hidden ? t('Face north') : tr('Вся карта', 'Map overview')
   el('north').title = northLabel
   el('north').setAttribute('aria-label', northLabel)
@@ -784,6 +797,9 @@ function syncReset() {
   const settled = hypot(s.x - x, s.z - z) < 60 && Math.abs(s.r / r - 1) < 0.25 &&
     cos(s.yaw - yaw) > 0.9 && Math.abs(s.pitch - pitch) < 0.3
   el('reset').toggleAttribute('hidden', s.mode !== 'aerial' || !!route || settled)
+  // Walk goes back to your own spot, so a view of somewhere else offers this.
+  const mine = walkSpot()
+  el('walkView')?.toggleAttribute('hidden', !mine || s.r > 500 || hypot(mine.x - s.x, mine.z - s.z) < 60)
 }
 function fly(to) {
   const from = { ...s }
@@ -795,6 +811,7 @@ function fly(to) {
   dirty = true
 }
 function leave() {
+  if (s.mode === 'walk') stood = standing()
   if (phone?.isOpen() || readingRailMap()) modal.close()
   world?.tv.unload()
   s.flashlight = false
@@ -844,11 +861,24 @@ function visit(p, { showCard = false } = {}) {
     startWalk(p)
     return
   }
+  // On the map a place opens where it is, and your walk waits underneath.
+  if (s.mode === 'map' && !showCard) {
+    sync()
+    detail(p)
+    chart.reveal(p.pose[0], p.pose[1], el('mapGuide').getBoundingClientRect().bottom, bar.getBoundingClientRect().top)
+    return
+  }
   if (s.mode !== 'aerial') Object.assign(s, pose(home()))
   s.mode = 'aerial'
   fly(p.pose)
   sync()
   detail(p)
+}
+// Start from a place, or from the middle of the 3D view.
+function walkFrom(p) {
+  leave()
+  if (p) Object.assign(s, { x: p.pose[0], z: p.pose[1] })
+  startWalk(p)
 }
 function pickStart(point) {
   const where = point ? player.start(...point, 25, false, true) : null
@@ -860,7 +890,7 @@ function pickStart(point) {
 }
 function startBar() {
   const message = t(pickError || 'Select a spot on the map')
-  const origin = mapOrigin || friends.saved
+  const origin = walkSpot()
   const distance = spot && origin ? round(hypot(origin.x - spot.x, origin.z - spot.z)) : null
   const hint = distance == null ? tr('Нажмите на карту для переноса', 'Select to move pin') :
     distance + tr(' м по прямой', ' m straight line')
@@ -970,7 +1000,7 @@ function travel({ x, z, yaw, pitch, upper, roof, stairStep: step, y, fov, autoLe
 }
 function startHost() {
   if (s.mode !== 'walk') {
-    if (s.mode === 'map' && !spot) {
+    if (s.mode === 'map' && !spot && !selected && !walkSpot()) {
       const at = player.start(chart.view.x, chart.view.z, 110, false, true)
       if (at.error) {
         modal.close()
@@ -1006,6 +1036,8 @@ function startWalk(p, capture = true, upper = false, roof = false, step = 0) {
     if (heading != null) s.yaw = (-heading * Math.PI) / 180
   }
   s.mode = 'walk'
+  stood = null
+  outing?.land()
   if (roof) player.standOnRoof()
   player.refreshWater()
   // A photo stop can open on its measured lens. Leave a wider field on
@@ -1031,7 +1063,8 @@ const standing = () => ({
 // What Back would step out of, from the view up to the window on top of it.
 const stepsIn = () => [
   s.mode !== 'aerial' || route || selected || s.orbitFov,
-  s.mode === 'map' && mapOrigin,
+  overWalk,
+  s.mode === 'map' && selected,
   s.picking,
   menuOpen(),
   modal.open,
@@ -1042,7 +1075,7 @@ function stepBack() {
   if (s.picking) el('cancelPick').click()
   else if (s.mode === 'walk') switchMode('aerial')
   else if (selected) el('close').click()
-  else if (s.mode === 'map' && mapOrigin) switchMode('walk', false)
+  else if (overWalk) switchMode('walk', false)
   else reset()
 }
 function switchMode(mode, capture = true) {
@@ -1056,6 +1089,11 @@ function switchMode(mode, capture = true) {
   }
   if (mode === s.mode && !route && !selected) {
     if (mode === 'walk') lockMouse()
+    return
+  }
+  // The card is all that lies over the map.
+  if (mode === 'map' && s.mode === 'map' && selected) {
+    el('close').click()
     return
   }
   const prev = s.mode,
@@ -1082,18 +1120,21 @@ function switchMode(mode, capture = true) {
     s.pitch = clamp(pitch, -1.5, 1.5)
     return
   }
-  if (mode === 'walk' && prev === 'map' && !chosen) {
-    if ((mapOrigin || friends.saved) && !s.picking) {
-      travel(mapOrigin || friends.saved, capture)
-      return
-    }
+  if (mode === 'walk' && !chosen && !s.picking && walkSpot()) {
+    travel(walkSpot(), capture)
+    return
+  }
+  if (mode === 'walk' && prev === 'map' && !chosen && !p) {
     pickStart([chart.view.x, chart.view.z])
     return
   }
-  const origin = prev === 'walk' && mode === 'map' ? standing() : null
+  if (mode === 'aerial' && prev === 'map' && p) {
+    visit(p, { showCard: true })
+    return
+  }
   leave()
   if (mode === 'map') {
-    mapOrigin = origin
+    overWalk = prev === 'walk'
     guide.reset()
     chart.home()
     s.mode = 'map'
@@ -1102,8 +1143,7 @@ function switchMode(mode, capture = true) {
   } else if (mode === 'walk') {
     const fallback = prev === 'aerial' && s.r > 500 && !hadRoute
     if (prev === 'map') {
-      s.x = chosen.x
-      s.z = chosen.z
+      [s.x, s.z] = chosen ? [chosen.x, chosen.z] : p.pose
       s.yaw = world.roads.direction(s.x, s.z, s.yaw)
     }
     if (fallback && !p) {
@@ -1549,7 +1589,7 @@ function dock() {
   const collapsed = onMap ? mapFolded : folded
   bar.className = 'places' + (collapsed ? ' folded' : '')
   bar.innerHTML = `<div class="dockHead"><button class="pill glass" id="collapse">${icon(Images, 17)} ${t('Places')} ${icon(collapsed ? ChevronUp : ChevronDown, 14)}</button>
-    ${onMap && world ? '<button id="pick" class="pill accent">' + icon(Footprints, 17) + tr('Выбрать старт', 'Pick walk start') + '</button>' : world ? '<button id="route" class="pill accent">' + icon(Route, 18) + t('Okunovka route') + '</button>' : ''}
+    ${onMap && world ? '<button id="pick" class="pill accent">' + icon(Footprints, 17) + tr('Выбрать старт', 'Pick walk start') + '</button>' : world ? '<button id="route" class="pill accent">' + icon(Route, 18) + t('Okunovka route') + '</button><button hidden id="walkView" class="pill glass">' + icon(Footprints, 17) + t('Walk here') + '</button>' : ''}
     ${onMap ? (world ? '<button id="mapRoute" class="pill glass">' + t('Okunovka route') + ' · ' +
       (trip.length / 1000).toLocaleString(english ? 'en' : 'ru', { maximumFractionDigits: 1 }) + tr(' км', ' km') + '</button>' : '') :
       learned('orbit') ? '' : '<span class="instruction">' + icon(Orbit, 15) + tr(' Тяните для поворота <em></em> Колесо для масштаба', ' Drag to rotate <em></em> Scroll to zoom') + '</span>'}</div>
@@ -1579,6 +1619,10 @@ function dock() {
   }
   if (el('pick')) el('pick').onclick = () => pickStart()
   if (el('route')) el('route').onclick = () => beginRoute()
+  if (el('walkView')) {
+    el('walkView').onclick = () => walkFrom()
+    syncReset()
+  }
   if (el('mapRoute')) el('mapRoute').onclick = () => beginRoute()
   if (!collapsed) {
     const strip = el('strip')
@@ -1622,7 +1666,7 @@ function detail(p) {
     ${nearby ? '<button id="nearby" class="pill">' + icon(nearby.icon, 16) + labelOf(nearby) + '</button>' : ''}
     </div></section>${btn('close', X, 'Close place', 'round')}`
   el('photo').onclick = () => gallery(p)
-  el('walkHere').onclick = () => switchMode('walk')
+  el('walkHere').onclick = () => walkFrom(p)
   if (p.id === 'station') el('railMapButton').onclick = showRailMap
   if (p.otherWalk) el('otherWalk').onclick = () => {
     leave()
@@ -2316,7 +2360,7 @@ function navigate() {
     }
     if (k === 'm' && !e.repeat) {
       document.body.classList.remove('clean')
-      if (s.mode === 'map' && (mapOrigin || friends.saved) && !s.picking) switchMode('walk')
+      if (s.mode === 'map' && walkSpot() && !s.picking) switchMode('walk')
       else switchMode('map')
       return
     }
@@ -2491,6 +2535,7 @@ async function start() {
   chart = atlas(map, data, H)
   guide = mapGuide(places, chart, icon, result => {
     if (result && !result.lines && !s.labels) setLabels(true)
+    if (result && selected) el('close').click()
     dirty = true
   })
   points = pointPlay({ s, player, reduced, sight: world?.sight,
@@ -2538,6 +2583,7 @@ async function start() {
   const place = world && lastPlace()
   if (place) travel(place)
   else openLocation()
+  friends.resume()
   const back = backButton({
     open: stepsIn,
     close() {
@@ -2549,7 +2595,7 @@ async function start() {
   // Right after the tap or key that opened something. On a slow phone, Back
   // can come before the next frame.
   for (const type of ['click', 'keydown']) window.addEventListener(type, back.sync)
-  const remember = () => keepPlace(s.mode === 'walk' ? standing() : s.mode === 'map' && mapOrigin)
+  const remember = () => keepPlace(s.mode === 'walk' ? standing() : overWalk && stood)
   window.addEventListener('pagehide', remember)
   document.addEventListener('visibilitychange', () => document.hidden && remember())
   window.onresize = () => {
@@ -2593,6 +2639,8 @@ async function start() {
         dirty = true
     }
     if (petting && !world.cats.petting) ambience.stopPurr()
+    if (world?.snakes.step(s, dt, friends.others)) dirty = true
+    if (world?.snakes.noticed) bag.unlock('snake')
     if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof)
     if (world?.tv.on) world.tv.update(s, !ambience.enabled, tapeFailed)
     if (flight) {
@@ -2622,7 +2670,7 @@ async function start() {
     ) {
       if (s.mode === 'map') {
         chart.constrain()
-        chart.draw(s, mapOrigin || friends.saved, friends.others, drawPins())
+        chart.draw(s, walkSpot(), friends.others, drawPins())
       } else if (s.mode === 'photo' && compareModel) {
         const p = local[photo]
         const [x, z, heading] = p.match || [p.x, p.z, 270]
@@ -2733,6 +2781,7 @@ async function start() {
               snow: snow.status(),
               cat: world.cats.status(s, player.surface),
               cats: world.cats.locations(s),
+              snakes: world.snakes.status(s),
               shop: sunStatus(s) ?? { inside: inShop(x, z), door: s.doorSlide || 0, action: doorAction(s) || null },
               velocity: player.velocity(),
               mouseLocked: document.pointerLockElement === canvas,

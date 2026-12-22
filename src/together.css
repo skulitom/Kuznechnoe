@@ -170,7 +170,7 @@
 #together svg {
   color: var(--sun);
 }
-#together:is([data-session='waiting'], [data-session='connecting'], [data-session='connected'])::after {
+#together:is([data-session='waiting'], [data-session='connecting'], [data-session='returning'], [data-session='connected'])::after {
   content: '';
   position: absolute;
   width: 10px;

@@ -124,7 +124,7 @@ export function mapGuide(places, chart, icon, invalidate) {
     clear.hidden = true
     root.querySelector('kbd').hidden = false
   }
-  function layout(state, pins, origin, friends, spot) {
+  function layout(state, pins, origin, friends, spot, open) {
     const w = innerWidth, h = innerHeight
     const small = w <= 760
     const { metres, pixels } = mapScale(chart.view.scale, small ? 69 : 122)
@@ -138,7 +138,7 @@ export function mapGuide(places, chart, icon, invalidate) {
       blocked.push({ left: x - 35, top: y - 48, right: x + 35, bottom: y + 19 })
     }
     const space = labelSpace(w, h, blocked)
-    const focus = selected
+    const focus = open || selected
     let streetLabel
     if (focus?.lines) {
       const [u, v] = chart.point(...focus.pose)
@@ -153,7 +153,7 @@ export function mapGuide(places, chart, icon, invalidate) {
       for (const p of markers) {
         const n = p.node
         n.hidden = true
-        if (!state.labels) continue
+        if (!state.labels && p !== open) continue
         const [x, y] = chart.point(...p.pose)
         if (x < 10 || y < 10 || x > w - 10 || y > h - 10) continue
         const width = chart.textWidth(n.title, small ? 11 : 12) + (small ? 47 : 53)

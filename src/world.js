@@ -33,7 +33,7 @@ import { gradePineRoad, onPineRoad } from './pineRoadPlan.js'
 import { bogForest } from './bogForest.js'
 import { bogPlan } from './volkovskoye.js'
 import { fitRailLake } from './railMarsh.js'
-import { waterLevels } from './swimming.js'
+import { waterField, waterLevels } from './swimming.js'
 import { findPond } from './forestPondPlan.js'
 import { waterLilies } from './waterLilies.js'
 import { marshPlants } from './marshPlants.js'
@@ -47,6 +47,8 @@ import { meadow } from './meadow.js'
 import { plantPatches, wildPlants } from './wildPlants.js'
 import { clearPatches, wildSpots } from './foragePlan.js'
 import { forageView } from './forageView.js'
+import { grassSnakes } from './snakes.js'
+import { snakeView } from './snakeView.js'
 import { stationFloor } from './stationPlan.js'
 import { crossingFloor } from './levelCrossing.js'
 import { hillPaths, hillRock } from './lookout.js'
@@ -312,6 +314,22 @@ export async function createWorld(canvas, townData, progress) {
   const wild = wildPlants(scene, patches, season, overcast, breeze, small)
   const forage = wildSpots((x, z) => !roads.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && Math.abs(floor(x, z) - H(x, z)) < .4)
   const showForage = forageView(scene, camera, forage, floor, season, breeze, small)
+  const lakeAt = waterField(data.lakes)
+  const snakes = grassSnakes({
+    ground: floor,
+    open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1),
+    // Tufts, ferns and bushes a snake could reach.
+    covers(x, z) {
+      const near = []
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+        const rows = patches.get((Math.floor(x / 16) + i) * 1000 + Math.floor(z / 16) + j) ?? []
+        for (let k = 0; k < rows.length; k += 5)
+          if (Math.hypot(rows[k] - x, rows[k + 2] - z) < 5) near.push([rows[k], rows[k + 2]])
+      }
+      return near
+    },
+  })
+  const showSnakes = snakeView(scene)
   const cats = neighbourhoodCats(scene, H, roads)
   walks.clear() // Only the packed GPU data is needed after planting.
   const spray = sprayView(scene, camera, H, partySize - 1)
@@ -470,6 +488,7 @@ export async function createWorld(canvas, townData, progress) {
       stampWild?.(press)
       showForage.stamp(press)
     }))
+    showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
     grassVisibility(camera)
     dryGrass(camera)
     youngGrass(camera)
@@ -543,6 +562,7 @@ export async function createWorld(canvas, townData, progress) {
   }
   return {
     cats,
+    snakes,
     tv,
     ship,
     spray,

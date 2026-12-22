@@ -1,20 +1,39 @@
-// A refresh, or a phone that dropped the tab to save memory, puts you back
-// where you were walking. A new visit or a link starts afresh.
-const key = 'kuznechnoe.place'
+import { invitation, readConditionsMessage, readPosition } from './walkParty.js'
 
-export function keepPlace(place, browser = window) {
+// A refresh, or a phone that dropped the tab to save memory, puts you back
+// where you were walking, together with whoever you were walking with. A new
+// visit or a link starts afresh.
+const placeKey = 'kuznechnoe.place', groupKey = 'kuznechnoe.group'
+
+function keep(key, value, browser) {
   try {
-    if (place) browser.sessionStorage.setItem(key, JSON.stringify(place))
+    if (value) browser.sessionStorage.setItem(key, JSON.stringify(value))
     else browser.sessionStorage.removeItem(key)
   } catch { /* Storage may be blocked. */ }
 }
-
-export function lastPlace(browser = window) {
-  const arrival = browser.performance.getEntriesByType('navigation')[0]?.type
-  if (!browser.document.wasDiscarded && arrival !== 'reload' && arrival !== 'back_forward') return null
+function read(key, browser) {
   try {
-    const place = JSON.parse(browser.sessionStorage.getItem(key))
-    const { x, z, yaw, pitch, fov } = place
-    return [x, z, yaw, pitch, fov].every(Number.isFinite) ? place : null
+    return JSON.parse(browser.sessionStorage.getItem(key)) || null
   } catch { return null }
+}
+function returned(browser) {
+  const arrival = browser.performance.getEntriesByType('navigation')[0]?.type
+  return browser.document.wasDiscarded || arrival === 'reload' || arrival === 'back_forward'
+}
+
+export const keepPlace = (place, browser = window) => keep(placeKey, place, browser)
+export function lastPlace(browser = window) {
+  const place = returned(browser) && read(placeKey, browser)
+  return place && ['x', 'z', 'yaw', 'pitch', 'fov'].every(k => Number.isFinite(place[k])) ? place : null
+}
+
+export const keepGroup = (group, browser = window) => keep(groupKey, group, browser)
+// Read it once. A copy of the tab must not turn up as the same walker.
+export function lastGroup(browser = window, back = returned(browser)) {
+  const group = read(groupKey, browser)
+  keepGroup(null, browser)
+  if (!back || !group) return null
+  const { code, host, slot, me, at, sky } = group
+  if (typeof code !== 'string' || !invitation(code) || typeof host !== 'boolean' || !Number.isInteger(slot) || !/^[a-f0-9]{32}$/.test(me)) return null
+  return { code, host, slot, me, at: readPosition(JSON.stringify(at)), sky: readConditionsMessage(JSON.stringify(sky) ?? '', true) }
 }

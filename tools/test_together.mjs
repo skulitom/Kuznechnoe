@@ -33,6 +33,10 @@ test('invites keep the Pages subpath and omit local filenames, coordinates and p
   const url = inviteText('https://example.test/Kuznechnoe/?season=winter#walk=1,2,3', code)
   assert.equal(url, 'https://example.test/Kuznechnoe/#together=' + code)
   assert.deepEqual(invitation(url), invitation(code))
+  const english = inviteText('https://example.test/Kuznechnoe/?season=winter&lang=en#walk=1,2,3', code)
+  assert.equal(english, 'https://example.test/Kuznechnoe/?lang=en#together=' + code)
+  assert.deepEqual(invitation(english), invitation(code))
+  assert.equal(inviteText('https://example.test/Kuznechnoe/?lang=xx', code), url)
   assert.equal(inviteText('file:///secret/private-copy.html', code), code)
   assert.ok(
     !invitation(url + '!') &&
