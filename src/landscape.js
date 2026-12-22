@@ -1,6 +1,7 @@
 import { findPlaces, sharePlaces, withPlaces } from './groundPlaces.js'
 import { inRailClearing, onRailApron } from './zelyonaya.js'
 import { bendClearing, onBendPaving } from './railBendPlan.js'
+import { inCrossingYard } from './crossingYard.js'
 import { onPioneerPaving, hallMeadow } from './pioneerGreen.js'
 import { inCourt } from './fountainPlan.js'
 import { byYard } from './novYards.js'
@@ -993,6 +994,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   }
   return {
     target: lake.getRenderTarget(),
+    mirrors: [lake, creek.mesh],
     tick: (t, state) => {
       u.clock.value = t
       walking = state.mode === 'walk' && !state.target
@@ -1089,7 +1091,7 @@ export function forest(
     let broad = trees[i + 2] > 255
     if (small && rand() < (software ? 0.88 : 0.27)) continue
     if (
-      inRailClearing(x, z) || bendClearing(x, z) ||
+      inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) ||
       hallMeadow(x, z) ||
       onPioneerPaving(x, z, 2.3) ||
       inCourt(x, z, 2.49) ||

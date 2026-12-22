@@ -56,6 +56,8 @@ import { approaches, routePlants } from './okunovka.js'
 import { asset, binary, photoURL } from './assets.js'
 import { pictures } from './pictures.js'
 import { drawEverything, programsReady } from './warmUp.js'
+import { sightline } from './sightline.js'
+import { pointView } from './pointView.js'
 import { landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
@@ -338,7 +340,14 @@ export async function createWorld(canvas, townData, progress) {
     }
   }
   const tv = television(scene, camera), visitors = []
-  let showWave, stampWild
+  let showWave, showPoints, stampWild
+  const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
+  // What is seen at a spot on the screen, or in the middle of the view.
+  function sight(at) {
+    const from = camera.position.clone()
+    const way = new T.Vector3(at ? at.x / innerWidth * 2 - 1 : 0, at ? 1 - at.y / innerHeight * 2 : 0, .5).unproject(camera).sub(from).normalize()
+    return { from, way, distance: distance(from, way.clone().add(from)) }
+  }
   const sharpest = () => Math.min(devicePixelRatio, small ? 1.6 : 1.75)
   const budget = frameBudget(sharpest())
   let tick = 0, drawnTick = 0
@@ -346,7 +355,7 @@ export async function createWorld(canvas, townData, progress) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -408,6 +417,9 @@ export async function createWorld(canvas, townData, progress) {
     showCrackers(crackers, state)
     if (state.wave) showWave ??= waveView(camera)
     showWave?.(state.wave)
+    const marks = points?.marks ?? []
+    if (marks.length) showPoints ??= pointView(scene, camera, distance, reduced)
+    showPoints?.draw(marks, slot, innerHeight, mode === 'walk' ? points?.hand : null, time)
     // Use physical pixels and the final lens, including binoculars and seated views.
     climate.flashlight.value.set(
       canvas.width / 2, canvas.height / 2, 2 / (canvas.height * camera.projectionMatrix.elements[5]),
@@ -460,6 +472,7 @@ export async function createWorld(canvas, townData, progress) {
     // The sun still sees the full shadow frustum, even on a misty day.
     limitHaze(camera, mode === 'walk' && !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) ? climate.air.value.x : 0)
     renderer.render(scene, camera)
+    showPoints?.look(marks)
     tv.project(state, visitors)
   }
   // Painting that can wait for the pauses in a walk. Anything that is needed
@@ -470,7 +483,8 @@ export async function createWorld(canvas, townData, progress) {
   }
   function hands() {
     showWave ??= waveView(camera)
-    return [showSnow.furnish(), camera]
+    showPoints ??= pointView(scene, camera, distance, reduced)
+    return [showSnow.furnish(), camera, showPoints.group]
   }
   function resize() {
     renderer.setPixelRatio(software ? 0.55 : budget.fit(sharpest()))
@@ -527,6 +541,7 @@ export async function createWorld(canvas, townData, progress) {
     render,
     point,
     groundAt,
+    sight,
     renderer,
     season,
     prepareSeasons,

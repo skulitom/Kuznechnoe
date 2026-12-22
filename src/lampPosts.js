@@ -196,6 +196,8 @@ export function* roadLampSites(roads) {
           // Leave the stockpiles clear.
           let step = 0
           if (x > 514 && x < 520 && z > 550 && z < 559) step = 6
+          // The two lamps sit just before the turn-ins to the rail yard.
+          if (name === 'Приозерское шоссе' && x > 508 && x < 544 && z > 763 && z < 802) step = 10.5
           const foot = [x - Math.sin(ang) * off + Math.cos(ang) * step, z + Math.cos(ang) * off + Math.sin(ang) * step, ang]
           // Keep the two stop platforms and the path to the station clear.
           if (w === 7.5 && x > 695 && x < 825 && z > 737 && z < 776) {

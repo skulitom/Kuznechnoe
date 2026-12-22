@@ -184,6 +184,7 @@ import { catModel, strideLength } from '../src/catModel.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from '../src/pocket.js'
 import { secrets } from '../src/secrets.js'
 import { roadIndex as mapRoads, searchIndex, labelSpace, mapScale } from '../src/mapLayout.js'
+import { greenRails, stumpPosition } from '../src/westLayout.js'
 import { houseNumber } from '../src/mapText.js'
 
 test('map search finds the same destination in either language and excludes remote road fragments', () => {
@@ -4957,6 +4958,19 @@ test('branches and twigs stay attached to their own patch of woodland', () => {
   marshAlders({ H, level: H, plants, frame, rod: short, cable: short })
 })
 import { roadIndex } from '../src/roads.js'
+test('road clearance keeps the open edge, end caps and ignored route', () => {
+  const lane = [[0, 0], [10, 0]]
+  const crossing = [[8, -6], [8, 6]]
+  const roads = roadIndex([[lane, 4], [crossing, 2]])
+  assert.equal(roads.blocked(1, 2, null, 0), false)
+  assert.equal(roads.blocked(1, 2, null, .01), true)
+  assert.equal(roads.blocked(-1.5, 1.5, null, 0), false)
+  assert.equal(roads.blocked(-1.5, 1.5, null, .2), true)
+  assert.equal(roads.blocked(1, 0, null, -3), false)
+  assert.equal(roads.blocked(1, 0, lane), false)
+  assert.equal(roads.blocked(8, 0, lane), true)
+})
+
 test('the corrected forest bends join their side tracks and leave room for the walk', () => {
   const stems = northStand(town.roads).trunks,
     lookup = roadIndex(town.roads)
@@ -8791,6 +8805,28 @@ test('the wayside cross is on the right of the garden turn uphill from the churc
 })
 
 import { roadLampSites } from '../src/lampPosts.js'
+import { crossingBuildings, vergeRail, spanFeet } from '../src/crossingYard.js'
+
+test('Priozerskoye loop keeps both gravel entrances and the trackside lane clear', () => {
+  const [line, width, dirt] = town.roads.find(([[[x, z]]]) => x === 509.2 && z === 764.7)
+  assert.equal(width, 4)
+  assert.ok(dirt)
+  const player = walker(town, {}, true, H)
+  checkStationLane(line, player, .72)
+  for (const [key, lot] of crossingBuildings) {
+    const [, ring] = town.buildings.find(([id]) => id === key)
+    for (const [x, z] of lot.ring)
+      assert.ok(ring.some(([a, b]) => Math.hypot(a - x, b - z) < .06), 'corner of ' + key)
+    assert.ok(player.start(lot.x, lot.z, 0).error)
+  }
+  for (const { x, z } of [vergeRail, ...spanFeet])
+    assert.ok(player.start(x, z, 0).error, 'missing obstacle at ' + [x, z])
+  const streets = roadIndex(town.roads)
+  const lamps = [...roadLampSites(town.roads)].filter(([x, z]) => x > 500 && x < 550 && z > 750 && z < 797)
+  assert.equal(lamps.length, 2)
+  for (const [x, z] of lamps) assert.ok(!streets.blocked(x, z, null, .55))
+})
+
 import {
   railStop, railSigns, railZebra, stopSign, returnSign, litterBin, plotScreens,
   porch as bendPorch, platformHeight, zebraHeight, bendLift, onBendPaving,
@@ -9370,4 +9406,23 @@ test('a drop stops before a closed shop door and pickup respects facing and floo
   assert.equal(nearbyThing(items, distant, player), undefined)
   const [x, z] = shopPoint(doorX, 1.9)
   assert.equal(nearbyThing(items, { ...pose, x, z, yaw: s.yaw + Math.PI }, player), undefined)
+})
+
+test('the green rails and stump on Privokzalnaya stand clear of every mapped path', () => {
+  const gap = (x, z) =>
+    Math.min(
+      ...town.roads.flatMap(([line, width]) =>
+        line.slice(1).map(([u, v], i) => {
+          const [a, b] = line[i], X = u - a, Z = v - b
+          const t = Math.max(0, Math.min(1, ((x - a) * X + (z - b) * Z) / (X * X + Z * Z || 1)))
+          return Math.hypot(x - a - t * X, z - b - t * Z) - width / 2
+        }),
+      ),
+    )
+  for (const [x, z, a, b] of greenRails)
+    for (let i = 0; i <= 20; i++) {
+      const p = [x + ((a - x) * i) / 20, z + ((b - z) * i) / 20]
+      assert.ok(gap(...p) > 0.3, `rail at ${p.map((v) => v.toFixed(2))} is ${gap(...p).toFixed(2)} m from a path`)
+    }
+  assert.ok(gap(...stumpPosition) > 0.3)
 })

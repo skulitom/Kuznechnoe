@@ -208,6 +208,34 @@ with sync_playwright() as pw:
         for page in (host,guest):
             until(page,"s.phone.earned.includes('waves')")
         shot(host,'after-wave')
+
+        # An empty hand points: a click for one, a tap on the spot for the other.
+        def same_spot(page, friend, slot):
+            until(page, "s.pointing.marks.some(m=>m.who==='me')")
+            until(friend, f"s.pointing.marks.some(m=>m.who==={slot})")
+            mine = next(m for m in state(page)['pointing']['marks'] if m['who']=='me')
+            theirs = next(m for m in state(friend)['pointing']['marks'] if m['who']==slot)
+            assert all(abs(mine[k]-theirs[k]) < .001 for k in 'xyz'), (mine, theirs)
+            return mine
+        if not state(host)['mouseLocked']:
+            host.mouse.click(560, 347)
+            until(host, 's.mouseLocked')
+        host.mouse.click(560, 347)
+        same_spot(host, guest, 0)
+        shot(guest, 'pointing-host')
+        guest.touchscreen.tap(120, 300)
+        left = same_spot(guest, host, 1)
+        shot(host, 'pointing-guest')
+        guest.wait_for_timeout(200)
+        guest.touchscreen.tap(270, 300)
+        guest.wait_for_timeout(200)
+        assert dist(same_spot(guest, host, 1), left) > .05
+        for page in (host, guest):
+            page.evaluate('advanceTime(3200)')
+            until(page, '!s.pointing.marks.length')
+        host.evaluate('document.exitPointerLock()')
+        until(host, '!s.mouseLocked')
+        print('Pointing passed', flush=True)
         host.click('[data-mode=map]')
         until(host,"s.mode==='map'")
         assert host.locator('#wave').is_hidden()

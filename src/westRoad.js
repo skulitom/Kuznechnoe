@@ -19,7 +19,7 @@ import { courtGardens } from './courtGardens.js'
 import * as T from 'three'
 import { paving } from './paving.js'
 import { panels } from './projection.js'
-import { pinePosition, stumpPosition } from './westLayout.js'
+import { greenRails, pinePosition, stumpPosition } from './westLayout.js'
 import { landings } from './frontage.js'
 
 // Pedestrian links above the highway and on the eastern terraces.
@@ -345,10 +345,7 @@ export function westRoad({
     rod(post(0, 0.166), post(1, 0.839), 0.021, mint)
     rod(post(0.5, 0.51), post(0.5, 0.833), 0.021, mint)
   }
-  guard(-112.72, -234.63, -111, -233.07)
-  guard(-111, -233.07, -109.49, -234.47)
-  guard(-106.35, -231.44, -105, -232.7)
-  guard(-91.2, -205.85, -89.58, -207.58)
+  for (const rail of greenRails) guard(...rail)
   const stump = frame(stumpPosition[0], H(...stumpPosition), stumpPosition[1], 0)
   bark(stump.local, 0.315, 1.04, true)
   rod(stump.local(0, -0.15, 0), stump.local(0.085, 1.036, -0.036), 0.224, 0x726250)
