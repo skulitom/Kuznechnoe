@@ -680,7 +680,7 @@ export function stairwell(scene, surface) {
   shades.finish()
   const tint = distant.children[0].material
   tint.userData.cabin = true
-  let updateFlat
+  let updateFlat, painting = false
   function furnish() {
     if (updateFlat) return flat
     updateFlat = apartment(flat, surface)
@@ -694,19 +694,23 @@ export function stairwell(scene, surface) {
     const dist = eye.distanceToSquared(root.position)
     hall.visible = dist < 130 ** 2
     leaf.rotation.y = apartmentDoor.rotation(state)
-    flat.visible = dist < 48 ** 2
+    // The plain windows stay a little longer while the fabrics are being painted.
+    flat.visible = dist < (painting ? 20 : 48) ** 2
     distant.visible = !flat.visible
     if (distant.visible) tint.color.setHex(state.timeOfDay === 'night' || state.timeOfDay === 'evening' ? 0xffd09a : 0x809399)
     if (flat.visible) {
       furnish()
-      // Finish whatever is still unpainted before anybody sees it.
+      // Finish whatever is still unpainted before anybody comes in.
       for (const _ of updateFlat.painting);
       updateFlat(state)
     }
   }
   function* paint() {
     furnish()
-    return yield* updateFlat.painting
+    painting = true
+    const sheets = yield* updateFlat.painting
+    painting = false
+    return sheets
   }
   return Object.assign(update, { furnish, paint })
 }

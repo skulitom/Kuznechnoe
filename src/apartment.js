@@ -688,8 +688,8 @@ export function apartment(root, surface) {
   const showWindows = flatWindows(root, group => fittings(group, maps, lights), kit.veils)
   const tree = new T.Group(), ficus = new T.Group()
   root.add(tree, ficus)
-  // The two sheets take over a second to paint, so that is left until there
-  // is time. Returns the textures to send again.
+  // The two sheets are slow to paint, so that is left until there is time.
+  // Returns the textures to send again.
   function* paint() {
     for (const { map, steps } of [cloth, covers]) {
       if (steps) yield* steps
