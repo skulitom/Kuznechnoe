@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { edgeDetail } from './spatialBatches.js'
+import { boundInstances, edgeDetail } from './spatialBatches.js'
 
 // Local +X runs along the eave, +Z down the slope. A sheet contains
 // six waves. Share the curved silhouette and the thin exposed cut edges.
@@ -126,7 +126,10 @@ export function yardRoofs() {
         mesh.setMatrixAt(i, matrix)
         mesh.setColorAt(i, color)
       }
-      edgeDetail(mesh, surface, 36, flat, 105)
+      // A long row of sheds can wrap the camera in its bounding sphere
+      // even when the whole row is across the yard or behind the player.
+      boundInstances(mesh)
+      edgeDetail(mesh, surface, 36, flat, 105, mesh.boundingBox)
       mesh.castShadow = true
       mesh.receiveShadow = true
       scene.add(mesh)

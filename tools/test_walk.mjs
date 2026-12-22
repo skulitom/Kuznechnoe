@@ -4878,6 +4878,41 @@ test('woodland detail is rooted and repeatable across tile, height and road boun
   assert.deepEqual(draw(0.1, 7), initial)
 })
 
+test('a turn filters the bracken without regenerating the patch or changing ground shade', () => {
+  const geometry = new THREE.InstancedBufferGeometry()
+  const base = new THREE.InstancedBufferAttribute(new Float32Array([0, 0, -12, 8, 0, 0, 12, 8]), 4)
+  const species = new THREE.InstancedBufferAttribute(new Float32Array([4, .6, .8, .3, 4, .4, .7, .4]), 4)
+  geometry.setAttribute('base', base)
+  geometry.setAttribute('species', species)
+  geometry.setAttribute('treeLimit', new THREE.InstancedBufferAttribute(new Uint8Array([112, 112]), 1))
+  const scene = new THREE.Scene(), shade = treeShade(), camera = new THREE.PerspectiveCamera(72)
+  shade.index(base, species)
+  const uniforms = { treeEye: { value: new THREE.Vector3() }, detailRadius: { value: 31 } }
+  let samples = 0
+  const refresh = nearbyTrees(scene, geometry, shade, uniforms, null, '', () => { samples++; return 0 }, () => true,
+    { forestCount: 2, range: 112 })
+  function view(angle) {
+    camera.rotation.y = angle
+    shade.update(camera.position)
+    refresh(camera)
+    const roots = []
+    for (const mesh of scene.children) {
+      if (!mesh.visible) continue
+      const { base, species } = mesh.geometry.attributes
+      if (species.getX(0) !== 8) continue
+      for (let i = 0; i < mesh.geometry.instanceCount; i++) roots.push(base.getZ(i))
+    }
+    assert.ok(roots.length > 0)
+    return roots
+  }
+  const north = view(0), count = samples, shadeBefore = shade.map.image.data.slice()
+  assert.ok(north.every(z => z < 0))
+  assert.ok(view(Math.PI).every(z => z > 0))
+  assert.deepEqual(view(0), north)
+  assert.equal(samples, count)
+  assert.deepEqual(shade.map.image.data, shadeBefore)
+})
+
 test('trees stay in view through tile crossings, turns and changes of lens', () => {
   const geometry = new THREE.InstancedBufferGeometry()
   // Centre, just beyond the edge, behind, outside the narrow lens, distant and loose leaves.
