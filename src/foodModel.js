@@ -7,7 +7,7 @@ import { range } from './marketRange.js'
 import { sizes } from './marketShelves.js'
 import { wrapper } from './marketPrint.js'
 import { bottleShape, bottles, snackShape, sodaIds, sodaOutline } from './marketProducts.js'
-import { food } from './foodPlan.js'
+import { food, glasses } from './foodPlan.js'
 import { drinkIn, late } from './liquid.js'
 
 // Food as it is held: the same printed packs as on the shelves at their real
@@ -382,6 +382,7 @@ const drinks = {
   steklo: [0xdde7e5, 0xfaf8ee, 1, .9], kefirchik: [0xdde7e5, 0xf6f5e6, 1, 1],
   dushes: [, 0xcc9a50, .96], baikal: [, 0x1c0c07, 1], tarhun: [, 0x1fa414, .96], chernoburatino: [, 0xcd9a52, .96],
   kruzhka: [0xdcebe9, 0x662a09, .96], soktomat: [0xdcebe9, 0xb5331c, 1, .5], sokyabloko: [0xdcebe9, 0xd9a03a, .86], sokbereza: [0xdcebe9, 0xdfe8dc, .5],
+  gazirovka: [0xdcebe9, 0xe07f4e, .74],
 }
 // The mitten keeps clear of glass, or it would show on the inside.
 const roomy = .005
@@ -411,7 +412,7 @@ function glassware(id) {
 // hand how to close round it, and `lips` is the point that goes to the mouth.
 export function foodModel(id) {
   const { way, portions } = food(id), group = new T.Group()
-  if (['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza'].includes(id)) {
+  if (glasses.has(id)) {
     const { group: glass, show, size: [w, h, d], grip } = glassware(id)
     group.add(glass)
     return { group, hold: ['wrap', w / 2 + roomy, d / 2 + roomy, 2], lips: new T.Vector3(0, h - grip, 0), show: left => show(left / portions) }

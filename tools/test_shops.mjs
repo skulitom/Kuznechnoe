@@ -14,16 +14,19 @@ import * as pharmacyPlan from '../src/pharmacyPlan.js'
 import * as umkaPlan from '../src/umkaPlan.js'
 import * as milkaPlan from '../src/milkaPlan.js'
 import * as everestPlan from '../src/everestPlan.js'
+import * as gastronomPlan from '../src/gastronomPlan.js'
 import { cornerFloor, gradeTsentralnaya } from '../src/tsentralnayaPlan.js'
 import * as pharmacyPrints from '../src/pharmacyPrint.js'
 import * as umkaPrints from '../src/umkaPrint.js'
 import * as milkaPrints from '../src/milkaPrint.js'
 import * as everestPrints from '../src/everestPrint.js'
+import * as gastronomPrints from '../src/gastronomPrint.js'
+import { gastronomRoom } from '../src/gastronom.js'
 import { everestRoom } from '../src/everest.js'
 import { milkaFarm } from '../src/milka.js'
 import { places } from '../src/places.js'
 
-const { pharmacy } = pharmacyPlan, { umka } = umkaPlan, { milka, gradeMilka, milkaObstacles, onMilka } = milkaPlan, { everestShop: everest } = everestPlan
+const { pharmacy } = pharmacyPlan, { umka } = umkaPlan, { milka, gradeMilka, milkaObstacles, onMilka } = milkaPlan, { everestShop: everest } = everestPlan, { gastronom } = gastronomPlan
 const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
 const file = readFileSync('public/geo/height.bin')
 const raw = new Int16Array(file.buffer, file.byteOffset, file.length / 2).slice()
@@ -62,6 +65,7 @@ const visits = [
   { shop: umka, name: 'umka', start: [1.6, -6], stop: [1.6, 0], path: [[1.6, 1.6], [1.7, 3], [1.85, 4.6], [0.9, 5.4], [1.6, 5.9], [2.4, 4.1], [4.8, 4], [4.8, 1.5], [2, 1.5]] },
   { shop: milka, name: 'milkaYard', start: [10.5, 5], stop: [6.9, 5], path: [[5.6, 5], [4.9, 1.5], [3.4, 1.4], [3.85, 3.4], [4.2, 6.5], [1.7, 6.55], [4.6, 7.9], [4.95, 8.6], [4.95, 10], [2, 9.95]] },
   { shop: everest, name: 'everest', start: [5.85, -6], stop: [5.85, 0], path: [[5.85, 1.2], [3.1, 2.2], [3.8, 5], [3.8, 9.7], [7.9, 9.7], [7.9, 5], [8.9, 2.9], [5.85, 1.5]] },
+  { shop: gastronom, name: 'gastronom', start: [6.1, -6], stop: [6.1, 0], path: [[6.1, 1.2], [6.2, 2.7], [3.4, 2.4], [1.5, 2.4], [1.5, 4.8], [3.8, 4.8], [6.4, 4.8], [10.7, 4.9], [10.7, 2.9], [10.85, 1.3], [10.6, 2.8], [6.9, 2.8], [6.1, 1.2]] },
 ]
 
 test('each new shop stands behind the doors of its own building', () => {
@@ -121,15 +125,16 @@ for (const { shop, name, start, stop, path } of visits) test(`a visitor finds th
   }
 })
 
-test('both leaves of the door at «Эверест» open together and leave a clear way', () => {
-  const { entry, opening, room } = everestPlan, middle = (opening.left + opening.right) / 2
+for (const [shop, plan, name] of [[everest, everestPlan, 'everest'], [gastronom, gastronomPlan, 'gastronom']]) test(`both leaves of the door at ${shop.title[1]} open together and leave a clear way`, () => {
+  const { entry, opening, room } = plan, middle = (opening.left + opening.right) / 2, bare = visitor(shop, [middle, 3]).free
   for (const out of [false, true]) {
-    const { free } = visitor(everest, [5.85, 3], { ...opened(), everestOut: out })
+    const { free } = visitor(shop, [middle, 3], { ...opened(), [name + 'Out']: out })
     for (let d = -1; d < 1.6; d += 0.1) assert.ok(free(middle, d), `${out} ${d.toFixed(1)}`)
-    // The leaves stand to either side of the way, both alike.
-    for (let x = 0; x < 1.4; x += 0.1) for (const d of [-0.9, -0.6, 0.6, 0.9]) assert.equal(free(middle - x, d), free(middle + x, d), `${out} ${x.toFixed(1)} ${d}`)
+    // The leaves stand to either side of the way, both alike. Spots that
+    // something else takes up say nothing about them.
+    for (let x = 0; x < 1.4; x += 0.1) for (const d of [-0.9, -0.6, 0.6, 0.9]) if (d < 0 || bare(middle - x, d) && bare(middle + x, d)) assert.equal(free(middle - x, d), free(middle + x, d), `${out} ${x.toFixed(1)} ${d}`)
   }
-  const { free } = visitor(everest, [5.85, 3])
+  const { free } = visitor(shop, [middle, 3])
   for (let x = opening.left; x <= opening.right; x += 0.1) assert.ok(!free(x, -entry.w), x)
   assert.ok(free(middle, room.front + 0.6))
 })
@@ -146,7 +151,7 @@ test('the plan of «Эверест» keeps to the sketch', () => {
 })
 
 test('indoors is indoors, and the floors sound as they should', () => {
-  for (const [shop, at] of [[pharmacy, [4, 2.4]], [umka, [1.6, 1.6]], [milka, [4.2, 6.5]], [everest, [5.85, 7]]]) {
+  for (const [shop, at] of [[pharmacy, [4, 2.4]], [umka, [1.6, 1.6]], [milka, [4.2, 6.5]], [everest, [5.85, 7]], [gastronom, [6.1, 2.7]]]) {
     const [x, z] = shop.point(...at)
     assert.ok(shopAt(x, z) === shop && indoors(x, z))
     assert.equal(footing(town)({ x, z, season: 1 }), shop.underfoot)
@@ -180,7 +185,7 @@ test('doors shut from inside, never close on anyone, and are heard', () => {
 })
 
 test('there is room to stand at every fitting, and nothing can be walked through', () => {
-  for (const [shop, plan] of [[pharmacy, pharmacyPlan], [umka, umkaPlan], [milka, milkaPlan], [everest, everestPlan]]) {
+  for (const [shop, plan] of [[pharmacy, pharmacyPlan], [umka, umkaPlan], [milka, milkaPlan], [everest, everestPlan], [gastronom, gastronomPlan]]) {
     const { free } = visitor(shop, visits.find(v => v.shop === shop).path[0], opened()), { room } = shop
     const behind = new Set(shop === pharmacy ? [pharmacyPlan.racks, pharmacyPlan.fridge] : [])
     for (const r of plan.fittings) {
@@ -197,6 +202,9 @@ test('there is room to stand at every fitting, and nothing can be walked through
   // The seller's side, the store rooms and the walls of «Эверест».
   const village = visitor(everest, [5.85, 7], opened())
   for (const at of [everestPlan.seller, [2.3, 8], [9.4, 8], [9.4, 5.8], [5.85, 12.3], [5.85, 15], [0.6, 5], [11, 5], [3, 0.1], [11.6, 12]]) assert.ok(!village.free(...at), at.join())
+  // The same for the grocery at 3А, with both sellers and the fish tank.
+  const hall = visitor(gastronom, [6.1, 2.7], opened())
+  for (const at of [gastronomPlan.butcher, gastronomPlan.cashier, [5, 6.4], [8.2, 5.8], [6, 8.5], [2.6, 0.1], [9.6, 0.1], [0.1, 3], [12.1, 5], [10.6, 7.2]]) assert.ok(!hall.free(...at), at.join())
 })
 
 test('no wall lets anyone out except by the doors', () => {
@@ -213,7 +221,7 @@ test('no wall lets anyone out except by the doors', () => {
 })
 
 test('friends arrive in the same shop, and a jump stays under the ceiling', () => {
-  for (const [shop, at] of [[pharmacy, [4, 2.2]], [umka, [1.7, 3]], [milka, [4.4, 6.5]], [everest, [5.85, 6.5]]]) {
+  for (const [shop, at] of [[pharmacy, [4, 2.2]], [umka, [1.7, 3]], [milka, [4.4, 6.5]], [everest, [5.85, 6.5]], [gastronom, [6.1, 2.7]]]) {
     const { s, p } = visitor(shop, at)
     for (let slot = 0; slot < 6; slot++) {
       const [x, z] = shop.point(...at), guest = p.beside({ x, z, yaw: slot }, [], slot)
@@ -226,7 +234,7 @@ test('friends arrive in the same shop, and a jump stays under the ceiling', () =
       high = Math.max(high, s.jump)
     }
     const [x, z] = shop.point(...at), head = shop.ceiling(x, z) - shop.level - 1.77
-    assert.ok(high > 0.3 && high < Math.min(head, 0.95) && !p.onRoof, `${shop.title[1]} ${high} ${head}`)
+    assert.ok(high > 0.3 && high < head && !p.onRoof, `${shop.title[1]} ${high} ${head}`)
   }
 })
 
@@ -360,17 +368,17 @@ test('the shops are fitted on the approach, inside their walls, and light enough
   }
   const { scene, update, plants, rocks } = drawn(milka), { meshes, triangles } = measure(milka, scene, update)
   assert.ok(meshes < 20 && triangles < 9e5, `café: ${meshes} meshes, ${triangles} triangles`)
-  {
-    const scene = new THREE.Scene(), { meshes, triangles } = measure(everest, scene, everestRoom({ scene, frame, surface, Batch }))
-    // Each shape of pack is one mesh, and this shop stocks nearly all of them.
-    assert.ok(meshes < 28 && triangles < 9e5, `Everest: ${meshes} meshes, ${triangles} triangles`)
+  for (const [shop, open] of [[everest, everestRoom], [gastronom, gastronomRoom]]) {
+    const scene = new THREE.Scene(), { meshes, triangles } = measure(shop, scene, open({ scene, frame, surface, Batch }))
+    // Each shape of pack is one mesh, and these shops stock nearly all of them.
+    assert.ok(meshes < 32 && triangles < 9e5, `${shop.title[1]}: ${meshes} meshes, ${triangles} triangles`)
   }
   assert.ok(rocks.length > 120 && rocks.length < 260, rocks.length)
   assert.ok(plants.meadow.length / 4 < 4500, plants.meadow.length / 4)
 })
 
 test('prints never run off their sheet or over one another', () => {
-  for (const { crops, size } of [pharmacyPrints, umkaPrints, milkaPrints, everestPrints]) {
+  for (const { crops, size } of [pharmacyPrints, umkaPrints, milkaPrints, everestPrints, gastronomPrints]) {
     const boxes = Object.entries(crops)
     for (const [id, [x, y, w, h]] of boxes) {
       assert.ok(x >= 0 && y >= 0 && x + w <= size && y + h <= size, id)

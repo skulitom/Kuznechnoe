@@ -167,8 +167,8 @@ test('visitors reach both shops from either entrance and the workshop porch', ()
 test('walls, greenhouses, trunks and poles stop walkers', () => {
   const player = walker(town, {}, true, floor, H)
   for (const shop of shops) {
-    // «Эверест» can be entered, so only its walls are solid.
-    const spots = shop === everest ? [[0.1, -6], [shop.length - 0.1, -6], [2, -0.1], [shop.length / 2, 0.1 - shop.depth]] : [[shop.length / 2, -shop.depth / 2]]
+    // Both groceries can be entered, so only their walls are solid.
+    const spots = shop !== workshop ? [[0.1, -6], [shop.length - 0.1, -6], [2, -0.1], [shop.length / 2, 0.1 - shop.depth]] : [[shop.length / 2, -shop.depth / 2]]
     for (const at of spots) assert.ok(player.start(...shop.at(...at), 0).error, `${shop.id} ${at}`)
   }
   assert.ok(player.start(...workshop.at(workshop.length + 4.5, -11), 0).error, 'veranda')

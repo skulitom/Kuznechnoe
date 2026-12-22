@@ -14,13 +14,14 @@ export function stall(parent, arm = 2.3) {
   const shop = {
     goods, walls, parent, arm,
     // The middle of the base, the size and the turn. Whatever isn't for sale
-    // still hides what is behind it. `take` puts the pack away or back.
-    offer(id, x, y, d, [w, h, l], { angle = 0, open = false, behind = false, price, take, arm: reach = shop.arm } = {}) {
+    // still hides what is behind it. `take` puts the pack away or back, and
+    // `refill` is how many seconds a machine needs to serve another.
+    offer(id, x, y, d, [w, h, l], { angle = 0, open = false, behind = false, price, take, refill, arm: reach = shop.arm } = {}) {
       const sold = isFood(id)
       if (!sold && behind) return
       goods.push({
         id: sold ? id : null, price: sold ? price ?? food(id).price : 0, x, y: y + h / 2, z: -d,
-        w: w / 2, h: h / 2, l: l / 2, sin: sin(angle), cos: cos(angle), open, take, reach, gone: false,
+        w: w / 2, h: h / 2, l: l / 2, sin: sin(angle), cos: cos(angle), open, take, refill, reach, gone: false,
       })
     },
     // Counters and backs of shelves that nobody can see through.
@@ -100,8 +101,13 @@ export function aimedWare(from, yaw, pitch, slack = .035) {
 export function takeWare({ ware, shop }) {
   if (ware.gone || !ware.take) return
   ware.gone = true
-  shop.taken = true
   ware.take(true)
+  if (ware.refill) setTimeout(back, ware.refill * 1000, ware)
+  else shop.taken = true
+}
+function back(ware) {
+  ware.gone = false
+  ware.take(false)
 }
 // The shelves are filled again once nobody is looking.
 export function restock({ x, z }) {
@@ -109,10 +115,7 @@ export function restock({ x, z }) {
     if (!shop.taken) continue
     const at = shop.parent.matrixWorld.elements
     if (hypot(at[12] - x, at[14] - z) < 45) continue
-    for (const ware of shop.goods) if (ware.gone) {
-      ware.gone = false
-      ware.take(false)
-    }
+    for (const ware of shop.goods) if (ware.gone && !ware.refill) back(ware)
     shop.taken = false
   }
 }

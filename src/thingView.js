@@ -3,7 +3,7 @@ import { binocularModel } from './carryHand.js'
 import { canModel } from './sprayTin.js'
 import { crackerModel } from './crackerModel.js'
 import { foodModel } from './foodModel.js'
-import { food, isFood } from './foodPlan.js'
+import { food, glasses, isFood } from './foodPlan.js'
 import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, looseMaterial, raspberryGeometry, raspSize } from './forageModel.js'
 import { fluffLeft } from './dandelion.js'
 import { rocketModel } from './rocketModel.js'
@@ -14,7 +14,6 @@ import { isCracker } from './crackerPlan.js'
 import { thick } from './toss.js'
 import { along } from './tossPlan.js'
 
-const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza'])
 const berry = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize] }
 function model({ k, n, r }) {
   if (isFood(k)) {
