@@ -32,7 +32,7 @@ export function bangKick(age, power, reduced) {
   return { pitch: .024 * fade * sin(47 * age), roll: .011 * fade * sin(31 * age + .6) }
 }
 
-export function crackerPlay({ s, player, bag, rooms, sound = () => {}, send = () => {}, spent = () => {}, drawn, reduced }) {
+export function crackerPlay({ s, player, bag, rooms, sound = () => {}, send = () => {}, spent = () => {}, force = () => 0, drawn, reduced }) {
   const live = [], blasts = []
   let time = 0, bangs = 0
   let lit = null, queued = false, hand = null, jolt = null
@@ -80,6 +80,10 @@ export function crackerPlay({ s, player, bag, rooms, sound = () => {}, send = ()
     s.crackerLit = crackerKinds[kind].fuse
     noise(kind === 'owls' ? 'lighter' : 'strike', hand)
     return 'lit'
+  }
+  // Let go of a burning one, gently or with all your strength.
+  function hurl(effort) {
+    if (lit) toss(pose(), effort)
   }
   function receive(shot) {
     if (live.length >= maxLive) live.shift()
@@ -239,7 +243,7 @@ export function crackerPlay({ s, player, bag, rooms, sound = () => {}, send = ()
         s.crackerLit -= dt
         const age = fuse - s.crackerLit
         if (age >= strikeTime && queued) toss(hand)
-        else if (age >= hold) toss(hand, .62)
+        else if (age >= hold) toss(hand, max(.62, .36 + 1.2 * force()))
       }
     }
     if (s.crackerThrow < throwTime) {
@@ -259,7 +263,7 @@ export function crackerPlay({ s, player, bag, rooms, sound = () => {}, send = ()
     return moving
   }
   return {
-    use, step, receive, live, blasts,
+    use, step, receive, live, blasts, hurl,
     ground: player.surface, room, below: rooms?.below,
     get time() { return time },
     kick: () => jolt && s.mode === 'walk' ? bangKick(time - jolt.time, jolt.power, reduced) : null,

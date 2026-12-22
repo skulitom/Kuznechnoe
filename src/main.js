@@ -74,14 +74,16 @@ import { thunderstorm } from './thunderstorm.js'
 import { snowPlay } from './snowPlay.js'
 import { sprayPaint } from './spray.js'
 import { cans, isCan, nozzles } from './sprayPlan.js'
-import { fireworks, nearbyRocket } from './fireworks.js'
+import { fireworks, nearbyThing } from './fireworks.js'
+import { tossPlay } from './toss.js'
+import { along, askFor } from './tossPlan.js'
 import { drawnGround } from './surfaces.js'
 import { drawnRooms } from './rooms.js'
 import { crackerPlay } from './crackers.js'
 import { eatTime, foragePlay, throwTime } from './forage.js'
 import { foodPlay } from './foodPlay.js'
 import { food, isFood } from './foodPlan.js'
-import { findOrder, isFind } from './foragePlan.js'
+import { findOrder, isFind, mouthful } from './foragePlan.js'
 import { blowTime, dandelionPlay } from './dandelion.js'
 import { staffClothes } from './staffPlan.js'
 import { crackerKinds, isCracker } from './crackerPlan.js'
@@ -165,6 +167,9 @@ let player,
   spray,
   fireworkShow,
   petards,
+  tosses,
+  // Keep eating berries while the button is down.
+  nibbling = false,
   wild,
   meals,
   fluff,
@@ -714,6 +719,7 @@ function syncJump() {
   button.textContent = s.swimming ? tr('Быстрее', 'Faster') : tr('Прыжок', 'Jump')
   button.classList.toggle('swim', !!s.swimming)
   if (!s.swimming) keys.delete('swimFast')
+  el('throw').textContent = tr('Бросить', 'Throw')
 }
 function sync() {
   syncWalkKeyboard()
@@ -1097,13 +1103,15 @@ function tapeFailed() {
 }
 const walkEye = () => player.surface(s.x, s.z) + eyeHeight(s)
 function pickupTarget() {
-  return friends && nearbyRocket(friends.drops, s, player)
+  return friends && nearbyThing(friends.drops, s, player)
 }
 function putInHand(item) {
   if (s.binoculars) lowerLens()
   friends.stopWave()
   snow.takeInHand(item)
   meals?.held()
+  tosses?.changed()
+  nibbling = false
   syncNozzle()
   dirty = true
 }
@@ -1113,6 +1121,8 @@ function take(item, gained) {
   belt.show(item ? 2400 : 1500, gained)
 }
 function letGo() {
+  nibbling = false
+  meals?.release()
   snow?.releaseSparkler()
   spray?.release()
 }
@@ -1124,7 +1134,7 @@ function toggleItem(id) {
   if (heldItem(s) === id) return take(null)
   if (isCan(id)) return holdCan(id)
   // Nothing left of that. The bar shows what there is.
-  if (id === 'snowball' ? !s.hasSnowball : isCracker(id) ? !bag.crackers(id) : id !== 'lens' && !bag[id]) return belt.show()
+  if (id === 'snowball' ? !s.hasSnowball : isCracker(id) ? !bag.crackers(id) : !bag[id === 'lens' ? 'lenses' : id]) return belt.show()
   take(id === 'rockets' ? 'rocket' : id === 'sparklers' ? 'sparkler' : id)
 }
 function holdCan(id) {
@@ -1195,6 +1205,39 @@ function pickUpRocket() {
   bag.takeRockets(1)
   take('rocket', { rockets: 1 })
 }
+// Something thrown or put down is in the bag now, whoever it came from.
+function pickedUp(thing) {
+  const { item, gained, burning } = tosses.collect(thing)
+  if (isCan(item)) holdCan(item)
+  else take(item, gained)
+  if (burning) s.sparkTime = burning
+}
+function pickUp(id) {
+  if (tosses.refuses(friends.drops.get(id))) return refuse()
+  friends.pickUp(id)
+}
+const canThrow = () => s.mode === 'walk' && !modal.open && !world.cats.petting
+// Draw the arm back. A painted line or a stroke of light ends first.
+function windUp() {
+  if (!canThrow()) return
+  letGo()
+  tosses.press()
+  dirty = true
+}
+function throwIt() {
+  const result = tosses.release()
+  if (!result) return
+  dirty = true
+  if (result === 'full') refuse()
+}
+function syncThrow() {
+  const button = el('throw'), force = tosses?.charging ? .06 + .94 * tosses.force : 0
+  button.hidden = s.mode !== 'walk' || !tosses?.inHand()
+  for (const ring of [button, el('aim')]) {
+    ring.classList.toggle('power', force > 0)
+    ring.style.setProperty('--force', force.toFixed(3))
+  }
+}
 function rocketAction(action) {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
   if (action === 'sparkler') {
@@ -1240,10 +1283,11 @@ function refuse() {
 function interact() {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
   const id = pickupTarget()
-  if (id) return friends.pickRocket(id)
+  if (id) return pickUp(id)
   const can = spray.target()
   if (can) {
     spray.take(can)
+    bag.cans.add(can)
     return holdCan(can)
   }
   const offer = sunAction(s)
@@ -1344,7 +1388,7 @@ function syncDoor() {
       action === 'sparklers' ? tr('Взять бенгальский огонь', 'Take sparkler') :
       action === 'petards' ? tr('Взять петарды «Дятел»', 'Take Woodpecker firecrackers') :
       action === 'owls' ? tr('Взять петарды «Филин»', 'Take Eagle Owl bangers') :
-      action === 'pickup' ? tr('Поднять ракету', 'Pick up rocket') :
+      action === 'pickup' ? tr('Поднять ', 'Pick up ') + tr(...askFor(friends.drops.get(pickupTarget()).k)) :
       action === 'can' ? tr('Взять баллончик', 'Take spray can') :
       action === 'tv' ? world.tv.needsTape ? tr('Вставить кассету', 'Insert tape')
         : world.tv.on ? tr('Выключить телевизор', 'Turn off TV') : tr('Включить телевизор', 'Turn on TV') :
@@ -1721,6 +1765,7 @@ function lowerLens() {
 }
 function useLens(keepHeld = false) {
   if (s.mode !== 'walk') return
+  if (!s.binoculars && !bag.lenses) return belt.show()
   if (s.binoculars) {
     lowerLens()
     if (!keepHeld) s.lens = false
@@ -1735,7 +1780,8 @@ function useLens(keepHeld = false) {
 }
 
 function primaryAction() {
-  if (s.mode !== 'walk' || modal.open || world.cats.petting) return
+  if (!canThrow() || s.fling < Infinity) return
+  if (tosses.charging) return tosses.cancel()
   if (s.lens) return useLens(true)
   if (s.can) {
     if (spray.press()) dirty = true
@@ -1746,11 +1792,12 @@ function primaryAction() {
     return
   }
   if (s.finds) {
+    nibbling = !!mouthful[s.finds]
     if (wild.use()) dirty = true
     return
   }
   if (s.food) {
-    if (meals.use()) dirty = true
+    if (meals.press()) dirty = true
     return
   }
   if (s.sparkler) {
@@ -1787,6 +1834,7 @@ function navigate() {
   function release() {
     sparkPointer = undefined
     letGo()
+    tosses?.cancel()
     look.reset()
     keys.clear()
     joy = [0, 0]
@@ -1898,6 +1946,34 @@ function navigate() {
     turned = 0
   }
   el('nozzle').onclick = () => changeNozzle()
+  // A second mouse button makes no pointer events of its own while the first
+  // is down, so the throw listens to the mouse.
+  canvas.onmousedown = (e) => {
+    if (route || s.mode !== 'walk' || !finePointer()) return
+    if (e.button === 2) {
+      if (lockWorks && document.pointerLockElement !== canvas) return lockMouse()
+      windUp()
+    } else if (e.button === 0 && tosses.charging) tosses.cancel()
+  }
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 2) throwIt()
+    else if (e.button === 0 && finePointer()) letGo()
+  }, true)
+  const hurl = el('throw')
+  hurl.onpointerdown = (e) => {
+    e.preventDefault()
+    hurl.setPointerCapture(e.pointerId)
+    windUp()
+  }
+  hurl.onpointerup = throwIt
+  hurl.onpointercancel = () => tosses.cancel()
+  hurl.oncontextmenu = (e) => e.preventDefault()
+  // From a keyboard it is a gentle toss.
+  hurl.onclick = (e) => {
+    if (e.detail) return
+    windUp()
+    throwIt()
+  }
   for (const layer of [canvas, map]) {
     layer.oncontextmenu = (e) => e.preventDefault()
     layer.onpointerdown = (e) => {
@@ -1906,6 +1982,7 @@ function navigate() {
       const mouse = e.pointerType === 'mouse' && finePointer()
       // The click that takes the mouse back should not also use an item.
       if (s.mode === 'walk' && mouse && e.button === 0 && lockWorks && document.pointerLockElement !== canvas) return lockMouse()
+      if (e.button === 2 && document.pointerLockElement === canvas) return
       const spark = layer === canvas && s.mode === 'walk' && (s.sparkler || s.can) && e.button === 0
       if (spark) {
         sparkPointer = e.pointerId
@@ -1916,8 +1993,17 @@ function navigate() {
         if (document.pointerLockElement === canvas) return
         lockMouse()
       } else layer.setPointerCapture(e.pointerId)
+      // A finger held still keeps eating. Moving it only looks around.
+      const chews = layer === canvas && s.mode === 'walk' && !mouse && (s.food || mouthful[s.finds])
       fingers.set(e.pointerId, {
         spark,
+        chews: chews && setTimeout(() => {
+          const f = fingers.get(e.pointerId)
+          if (!f?.tap) return
+          f.spark = true
+          sparkPointer = e.pointerId
+          primaryAction()
+        }, 340),
         x: e.clientX,
         y: e.clientY,
         startX: e.clientX,
@@ -1965,7 +2051,11 @@ function navigate() {
       const f = fingers.get(e.pointerId)
       fingers.delete(e.pointerId)
       if (!f?.tap || hypot(e.clientX - f.startX, e.clientY - f.startY) > 5) return
-      if (layer === canvas && !f.spark && (e.pointerType !== 'mouse' || !finePointer())) primaryAction()
+      clearTimeout(f.chews)
+      if (layer === canvas && !f.spark && (e.pointerType !== 'mouse' || !finePointer())) {
+        primaryAction()
+        letGo()
+      }
       if (layer === map) {
         if (f.pin) f.pin.click()
         else if (world) pickStart(chart.unproject(e.clientX, e.clientY))
@@ -2309,16 +2399,16 @@ async function start() {
   const rooms = world && drawnRooms(world.surfaces)
   snow = snowPlay(s, player, ambience.snowEffect, reduced, rooms)
   if (world) spray = sprayPaint({
-    s, player, view: world.spray, surfaces: world.surfaces, found: bag.cans,
+    s, player, view: world.spray, surfaces: world.surfaces, found: new Set(),
     blocked: () => modal.open || !!world.cats.petting,
     // Anything thrown indoors has to land on the shelves and counters you see.
-    needed: () => petards.live.length > 0 || snow.balls.length > 0 || friends.others.some(p => p.cracker) ||
+    needed: () => petards.live.length > 0 || snow.balls.length > 0 || tosses.needed || friends.others.some(p => p.cracker) ||
       (s.snowball && indoors(s.x, s.z)),
   })
   fireworkShow = fireworks({ s, player, bag, inside: indoors,
     sound: ambience.firework, send: shot => friends.launchRocket(shot) })
   const groundSeen = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? drawnGround(world.surfaces, x, y, z) : undefined
-  petards = crackerPlay({ s, player, bag, rooms, reduced, spent: () => take(null),
+  petards = crackerPlay({ s, player, bag, rooms, reduced, spent: () => take(null), force: () => tosses?.force ?? 0,
     sound: ambience.cracker, send: shot => friends.throwCracker(shot),
     drawn: groundSeen })
   fluff = dandelionPlay({ s, player, inside: indoors,
@@ -2327,8 +2417,18 @@ async function start() {
   wild = foragePlay({ s, player, blow: fluff.blow, plants: world?.forage ?? [], clothes: staffClothes(),
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point),
     sound: ambience.forage, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
+    leave: thing => friends.toss({ ...thing, legs: null }),
     drawn: groundSeen })
   meals = foodPlay({ s, player, bag, inside: indoors, hold: putInHand, sound: ambience.forage })
+  tosses = tossPlay({ s, player, bag, rooms, hold: putInHand, stop: () => meals.release(),
+    drops: () => friends.drops, send: thing => friends.toss(thing), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
+    crack: petards.hurl, prick: wild.toss,
+    lob(speed) {
+      if (snow.use(speed) !== 'throw') return false
+      friends.throwSnowball(speed)
+      return true
+    },
+    friends: () => friends.others, sound: ambience.forage, drawn: groundSeen })
   chart = atlas(map, data, H)
   guide = mapGuide(places, chart, icon, result => {
     if (result && !result.lines && !s.labels) setLabels(true)
@@ -2344,7 +2444,13 @@ async function start() {
     onBur: (shot, slot) => { if (!document.hidden) wild.receive(shot, slot) },
     onStick: (bur, seed) => wild.wear(bur, seed),
     onBlow: (shot, slot) => { if (!document.hidden) fluff.receive(shot, slot) },
-    onPickup: pickUpRocket,
+    onPickup: pickedUp,
+    // There was no room for it there.
+    onReturn: pickedUp,
+    onThing(thing) {
+      if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
+      if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
+    },
     onSpark() {
       dirty = true
       return snow.igniteSparkler(bag)
@@ -2385,11 +2491,13 @@ async function start() {
     if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (fireworkShow.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (petards.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    if (nibbling && mouthful[s.finds] && wild.use()) dirty = true
+    if (tosses.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (fluff.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     // An empty hand closes once the last berry, bur or dandelion has gone.
-    if (s.finds && !s[s.finds] && !(s.eating < eatTime) && !(s.burThrow < throwTime) && !(s.blowing < blowTime)) putInHand(null)
+    if (s.finds && !s[s.finds] && !(s.eating < eatTime) && !(s.burThrow < throwTime) && !(s.blowing < blowTime) && !(s.fling < Infinity)) putInHand(null)
     if (quarry.step(dt, schedule && !modal.open) && !reduced) dirty = true
     if (snow.step(dt, friends.others) && s.mode === 'walk') dirty = true
     if (spray?.step(dt)) dirty = true
@@ -2442,10 +2550,11 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals)
       if (dirty) {
         const cat = syncDoor()
         syncAim(cat)
+        syncThrow()
         if (s.mode !== 'map') drawPins()
         syncReset()
         const at = s.mode === 'map' ? spot || chart.view : s
@@ -2479,12 +2588,13 @@ async function start() {
         fireworks: { rockets: bag.rockets, held: !!s.rocket, pickup: pickupTarget() || null,
           sparklers: bag.sparklers, sparkler: !!s.sparkler, burning: s.sparkTime || 0, reaching: !!s.reaching,
           planted: s.planted, aimed: s.planted.indexOf(fireworkShow.target()),
-          drops: Array.from(friends.drops, ([id, point]) => ({ id, ...point })),
+          drops: Array.from(friends.drops).filter(([, item]) => !item.k).map(([id, point]) => ({ id, ...point })),
           active: fireworkShow.shells.map(({ seed, age, peak }) => ({ seed, age, peak })) },
         crackers: { ...Object.fromEntries(Object.keys(crackerKinds).map(id => [id, bag.crackers(id)])), ...petards.status() },
         spray: spray?.status(),
         forage: { ...wild.status(), ...fluff.status() },
         food: meals.status(),
+        toss: tosses.status(),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
         tv: world?.tv.on ? 'on' : canUseTV() ? 'nearby' : null,
         phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,

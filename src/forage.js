@@ -62,7 +62,7 @@ const heart = p => p.kind === 'burdock'
         : { low: p.y + .06, high: p.y + .16 * p.size, wide: .3 }
 
 export function foragePlay({ s, player, plants, clothes = [], friends = () => [], touch = () => {}, drawn,
-  sound = () => {}, send = () => {}, stick = () => {}, blow = () => {}, onStuck = () => {}, onCaught = () => {}, random = Math.random }) {
+  sound = () => {}, send = () => {}, stick = () => {}, leave, blow = () => {}, onStuck = () => {}, onCaught = () => {}, random = Math.random }) {
   const picked = new Map(), loose = [], brushed = new Set()
   let time = 0, revision = 0, near = [], from = { x: Infinity, z: 0 }, season = s.season, stuck = 0, eaten = 0, food
   s.worn ??= []
@@ -126,7 +126,7 @@ export function foragePlay({ s, player, plants, clothes = [], friends = () => []
     s.eating = 0
     return true
   }
-  function toss() {
+  function toss(effort = 1) {
     if (s.finds !== 'burs' || !s.burs || s.burThrow < throwTime * .55 || busy() || s.seat?.lying) return
     const e = eye(), pitch = e.pitch - .12 * cos(e.pitch) ** 2, run = player.velocity()
     let x = e.x - sin(e.yaw) * .4 + cos(e.yaw) * .16, z = e.z - cos(e.yaw) * .4 - sin(e.yaw) * .16
@@ -134,7 +134,7 @@ export function foragePlay({ s, player, plants, clothes = [], friends = () => []
     if (player.snowBlocked(x, y, z)) ({ x, z } = e)
     // Start beside the eye, but fly to where the player is looking.
     const aim = 5.5, cp = cos(pitch), tx = e.x - sin(e.yaw) * cp * aim - x, ty = e.y - sin(pitch) * aim - y, tz = e.z - cos(e.yaw) * cp * aim - z
-    const f = burThrow / hypot(tx, ty, tz)
+    const f = burThrow * effort / hypot(tx, ty, tz)
     const shot = {
       x: trim(x), y: trim(y), z: trim(z), vx: trim(tx * f + .6 * run.x), vy: trim(ty * f), vz: trim(tz * f + .6 * run.z),
       dry: s.burDry ? 1 : 0, seed: floor(random() * 0x100000000), at: Date.now(),
@@ -244,6 +244,8 @@ export function foragePlay({ s, player, plants, clothes = [], friends = () => []
     b.rest = true
     settle(b)
     if (b.age > .06) sound('patter', b)
+    // One that missed lies there for anyone to pick up.
+    if (b.own && leave?.({ k: 'burs', r: b.dry ? 1 : 0, x: b.x, y: roof ? y : ground - .02, z: b.z, a: b.yaw % 6.28, s: b.seed })) b.gone = true
   }
   function advance(b, dt) {
     b.age += dt
@@ -347,7 +349,13 @@ export function foragePlay({ s, player, plants, clothes = [], friends = () => []
     return moving || s.worn.length !== count
   }
   return {
-    target, pick, use, step, receive, wear, pullOff, taken, loose,
+    target, pick, use, toss, step, receive, wear, pullOff, taken, loose,
+    // A bur has become something on the ground. This can come from inside a
+    // step, so the list keeps its order until the next one.
+    settled(seed) {
+      const bur = loose.find(b => b.seed === seed)
+      if (bur) bur.gone = true
+    },
     get revision() { return revision },
     status: () => {
       const p = target(), closest = plants.reduce((a, q) => {

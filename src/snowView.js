@@ -100,6 +100,11 @@ function footsteps(scene, roads) {
   }
 }
 
+let packed
+export function snowballModel() {
+  packed ??= { geometry: packedSnow(), material: new T.MeshLambertMaterial({ vertexColors: true }) }
+  return new T.Mesh(packed.geometry, packed.material)
+}
 function packedSnow() {
   const geometry = new T.IcosahedronGeometry(radius, 10)
   const p = geometry.attributes.position
@@ -121,9 +126,8 @@ export function snowView(scene, camera, roads, reduced) {
   scene.add(group, camera)
   const trail = footsteps(group, roads)
   let writing
-  const geometry = packedSnow()
-  const material = new T.MeshLambertMaterial({ vertexColors: true })
-  const hold = carryView(camera, new T.Mesh(geometry, material))
+  const ball = snowballModel(), { geometry, material } = ball
+  const hold = carryView(camera, ball)
   const balls = new T.InstancedMesh(geometry, material, 10)
   const powder = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshLambertMaterial({ color: 0xe3efff }), 240)
   for (const mesh of [balls, powder]) {

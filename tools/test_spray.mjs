@@ -524,3 +524,52 @@ test('the host passes paint on and brings late joiners up to date, a few packets
   for (let i = 0; i < 1000; i++) a.emit('data', 'paint f' + i + ',flood')
   assert.ok(log.size < 300)
 })
+
+test('a lit room stops things but takes no paint, and its doors can swing', () => {
+  const scene = new T.Scene(), shop = new T.Group(), door = new T.Group(), plain = new T.MeshBasicMaterial()
+  shop.position.set(100, 5, -40)
+  shop.rotation.y = .4
+  scene.add(shop)
+  const counter = new T.Mesh(new T.BoxGeometry(2, 1, .8, 3, 2, 2), plain)
+  counter.position.set(0, .5, 0)
+  // Every jar is a sphere on the counter, and counts as its box.
+  const jars = new T.InstancedMesh(new T.SphereGeometry(.1, 16, 12), plain, 2)
+  jars.setMatrixAt(0, new T.Matrix4().makeTranslation(.5, 1.1, 0))
+  jars.setMatrixAt(1, new T.Matrix4().makeScale(-1, 1, 1).setPosition(-.5, 1.1, 0))
+  const leaf = new T.Mesh(new T.BoxGeometry(1, 1.6, .05), plain)
+  leaf.position.x = .5
+  door.position.set(0, 1, 2)
+  door.add(leaf)
+  shop.add(counter, jars, door)
+  // A dropped loaf is no shelf.
+  const loaf = new T.Group()
+  loaf.userData.loose = true
+  loaf.add(new T.Mesh(new T.BoxGeometry(.3, .2, .3), new T.MeshLambertMaterial()))
+  loaf.position.set(0, 1.1, 0)
+  shop.add(loaf)
+  scene.updateMatrixWorld(true)
+  const index = surfaces(scene), at = new T.Vector3()
+  while (!index.prepare(50));
+  const down = (x, z) => {
+    at.set(x, 2, z).applyMatrix4(shop.matrixWorld)
+    return cast(index.collect(at.x - .3, at.y - 2, at.z - .3, at.x + .3, at.y, at.z + .3), at.x, at.y, at.z, 0, -1, 0, 2)
+  }
+  assert.ok(Math.abs(down(0, .1).y - 6) < 1e-4 && down(0, .1).ny > .99 && !down(0, .1).holds)
+  for (const x of [.5, -.5]) for (const z of [0, .08]) assert.ok(Math.abs(down(x, z).y - 6.2) < 1e-4, `jar at ${x}`)
+  assert.equal(down(3, 0), undefined)
+  // All six sides of a jar face outwards.
+  for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) for (const x of [.5, -.5]) {
+    at.set(x, 1.1, 0).applyMatrix4(shop.matrixWorld)
+    const ray = new T.Vector3(...d).applyQuaternion(shop.quaternion), from = at.clone().addScaledVector(ray, -.3)
+    const hit = cast(index.collect(at.x - .4, at.y - .4, at.z - .4, at.x + .4, at.y + .4, at.z + .4), ...from, ...ray, .4)
+    assert.ok(d[1] === 1 || Math.abs(hit.distance - .2) < 1e-4, `${d} ${hit?.distance}`)
+  }
+  assert.ok(Math.abs(down(.6, 2).y - 6.8) < 1e-4)
+  door.rotation.y = Math.PI / 2
+  scene.updateMatrixWorld(true)
+  assert.equal(down(.6, 2), undefined)
+  index.refresh()
+  while (!index.prepare(50));
+  assert.equal(down(.6, 2), undefined)
+  assert.ok(Math.abs(down(0, 1.4).y - 6.8) < 1e-4, 'the door is where it stands now')
+})

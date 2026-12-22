@@ -976,6 +976,13 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const top = roof?.height(x, z, true) ?? -Infinity
       return !!obstacle(x, z, true, y) || (y <= top && y > top - 0.6)
     },
+    // The same walls for things that can also land on a roof.
+    wallAt(x, y, z) {
+      if (hasStairs && throughWindow(x, y, z, s)) return false
+      const inside = room(x, y, z)
+      return !!obstacle(x, z, true, y, inside?.upper, inside?.step)
+    },
+    roofTop: (x, z) => roof?.height(x, z, true) ?? -Infinity,
     velocity: () => ({ x: vx, z: vz, up: vy }),
     // How far the floor stands above the bare ground, and whether that is a
     // separate step or block. Footsteps use it to tell paving from grass.

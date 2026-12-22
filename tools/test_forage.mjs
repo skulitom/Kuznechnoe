@@ -612,3 +612,28 @@ test('the small sounds are clean and stay close to where they happen', () => {
   }
   assert.ok(throwTime < 1)
 })
+
+test('a bur that missed can be picked up, and the ones around it stay', () => {
+  const left = [], game = gatherer({
+    // The shared walk answers at once, from inside the step.
+    leave(thing) {
+      left.push(thing)
+      game.play.settled(thing.s)
+      return true
+    },
+  })
+  const { s, play, run } = game
+  const other = seed => play.receive({ x: 3, y: 8, z: 3 + seed, vx: 0, vy: 0, vz: 0, dry: 0, seed, at: 0 })
+  Object.assign(s, { finds: 'burs', burs: 1, pitch: .3 })
+  play.use()
+  other(1)
+  other(2)
+  run(4)
+  assert.equal(left.length, 1)
+  assert.equal(left[0].k, 'burs')
+  assert.deepEqual(play.loose.map(b => b.seed), [1, 2])
+  // A friend's own bur follows a moment later.
+  play.settled(1)
+  run(.1)
+  assert.deepEqual(play.loose.map(b => b.seed), [2])
+})

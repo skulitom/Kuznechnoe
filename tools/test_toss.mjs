@@ -1,0 +1,388 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { cans } from '../src/sprayPlan.js'
+import { crackerIds } from '../src/crackerPlan.js'
+import { findIds } from '../src/foragePlan.js'
+import { food, foodIds, roomFor } from '../src/foodPlan.js'
+import { foodPlay } from '../src/foodPlay.js'
+import { nearbyThing } from '../src/fireworks.js'
+import { pocket } from '../src/pocket.js'
+import { snowPlay } from '../src/snowPlay.js'
+import { flight, thick, tossPlay } from '../src/toss.js'
+import { along, askFor, flingTime, fullTime, isThing, knocks, power, readThing, speedOf, tapTime, things, writeThing } from '../src/tossPlan.js'
+
+const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
+globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
+globalThis.Path2D ??= class { rect() {} }
+const { thingModel, thingView } = await import('../src/thingView.js')
+
+const open = { surface: () => 0, wallAt: () => false, roofTop: () => -Infinity }
+const from = (speed, up = .3, y = 1.6) => ({ x: 0, y, z: 0, vx: 0, vy: speed * Math.sin(up), vz: -speed * Math.cos(up) })
+const far = end => Math.hypot(end.x, end.z)
+
+function thrower(state = {}, ground = open, random = () => .37) {
+  const lying = new Map(), bag = pocket(() => {}, () => ({ getItem: () => null, setItem() {} }), null)
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, bob: 0, season: 1, ...state }
+  const player = { climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), waterAt: () => {}, snowGround: () => 0, ...ground }
+  const snow = snowPlay(s, player), heard = []
+  let meals, id = 0, full = false
+  const hold = item => {
+    snow.takeInHand(item)
+    meals.held()
+    toss.changed()
+  }
+  meals = foodPlay({ s, player, bag, inside: () => false, hold })
+  for (const find of findIds) s[find] = 0
+  s.fluff = 2
+  const toss = tossPlay({
+    s, player, bag, hold, stop: () => meals.release(), drops: () => lying,
+    send(item) {
+      if (full) return false
+      const thing = readThing(writeThing(item))
+      assert.ok(thing, writeThing(item))
+      lying.set(++id, thing)
+      return true
+    },
+    remove: id => lying.delete(id), sound: kind => heard.push(kind), random,
+  })
+  hold(null)
+  const run = time => { for (let t = 0; t < time - 1e-9; t += 1 / 60) { toss.step(1 / 60); meals.step(1 / 60) } }
+  const go = held => {
+    toss.press()
+    run(held)
+    return toss.release()
+  }
+  return { s, bag, player, snow, meals, toss, lying, heard, hold, run, go, fill: () => { full = true } }
+}
+
+test('a quick click is a gentle toss and holding on throws farther', () => {
+  assert.equal(power(0), 0)
+  assert.equal(power(tapTime), 0)
+  assert.equal(power(fullTime), 1)
+  assert.equal(power(9), 1)
+  const landed = [.05, .4, .7, 1.2, 4].map(held => {
+    const { bag, hold, go, run, lying } = thrower()
+    bag.takeRockets(1)
+    hold('rocket')
+    assert.equal(go(held), 'rockets')
+    run(5)
+    return far(lying.get(1))
+  })
+  assert.ok(landed[0] > 1.4 && landed[0] < 3.6, `gentle: ${landed[0]}`)
+  for (let i = 1; i < 4; i++) assert.ok(landed[i] > landed[i - 1] + 1.5, landed.join())
+  assert.ok(landed[3] > 11 && landed[3] < 24, `full: ${landed[3]}`)
+  assert.ok(Math.abs(landed[4] - landed[3]) < .01, 'it does not grow for ever')
+})
+
+test('a handful of gentle tosses spreads out, and a hard throw still goes where you look', () => {
+  let turn = 0
+  const { bag, hold, go, run, lying } = thrower({}, open, () => (turn = (turn + .618034) % 1))
+  bag.takeRockets(16)
+  hold('rocket')
+  for (let i = 0; i < 16; i++) {
+    assert.equal(go(i < 8 ? .05 : 2), 'rockets')
+    run(4)
+  }
+  const all = [...lying.values()], near = all.slice(0, 8), hard = all.slice(8)
+  for (const a of near) for (const b of near) assert.ok(a === b || Math.hypot(a.x - b.x, a.z - b.z) > .015, 'not on the same spot')
+  assert.ok(Math.max(...near.map(a => Math.max(...near.map(b => Math.hypot(a.x - b.x, a.z - b.z))))) > .25)
+  for (const { x, z } of hard) assert.ok(Math.abs(Math.atan2(x - .17, -z)) < .02, `aim ${x} ${z}`)
+})
+
+test('nothing leaves the hand before the button is let go', () => {
+  const { bag, hold, toss, lying, run, s } = thrower()
+  bag.buyFood('alenka')
+  hold('alenka')
+  toss.press()
+  run(2)
+  assert.equal(lying.size, 0)
+  assert.ok(toss.charging && s.pull > .9)
+  toss.cancel()
+  assert.equal(toss.release(), undefined)
+  run(.5)
+  assert.equal(lying.size, 0)
+  assert.equal(s.pull, 0)
+  // Seated, swimming or looking through binoculars.
+  for (const change of [{ swimming: true }, { wave: 1 }, { mode: 'map' }, { binoculars: {} }]) {
+    Object.assign(s, change)
+    toss.press()
+    run(.3)
+    assert.equal(toss.release(), undefined, JSON.stringify(change))
+    for (const key of Object.keys(change)) s[key] = key === 'mode' ? 'walk' : null
+  }
+  assert.equal(bag.amount('alenka'), 1)
+})
+
+test('everything that fits in a hand can be thrown and picked up again', () => {
+  const hands = [
+    ['rockets', 'rocket', t => t.bag.takeRockets(2), t => t.bag.rockets],
+    ['sparklers', 'sparkler', t => t.bag.takeSparklers(2), t => t.bag.sparklers],
+    ['lens', 'lens', () => {}, t => t.bag.lenses],
+    ['snowball', 'snowball', t => { t.s.season = 3; t.s.hasSnowball = true }, t => +t.s.hasSnowball],
+    ...crackerIds.map(id => [id, id, t => t.bag.takeCrackers(id, 2), t => t.bag.crackers(id)]),
+    ...cans.map(({ id }) => [id, id, t => t.bag.cans.add(id), t => +t.bag.cans.has(id)]),
+    ...findIds.map(id => [id, id, t => { t.s[id] = 2 }, t => t.s[id]]),
+    ...foodIds.map(id => [id, id, t => t.bag.buyFood(id), t => t.bag.portions(id)]),
+  ]
+  for (const [kind, item, give, count] of hands) {
+    const t = thrower()
+    give(t)
+    t.hold(item)
+    const before = count(t)
+    assert.equal(t.go(.05), kind)
+    const thing = t.lying.get(1)
+    assert.equal(thing.k, kind)
+    assert.ok(count(t) < before, `${kind} left the bag`)
+    t.run(flingTime + .1)
+    assert.equal(t.s.fling, Infinity)
+    t.run(6)
+    assert.ok(thing.age > thing.time)
+    assert.ok(!t.toss.refuses(thing), kind)
+    const got = t.toss.collect(thing)
+    assert.equal(got.item, item)
+    assert.equal(count(t), before, `${kind} is back`)
+    assert.ok(askFor(kind).length === 2)
+  }
+})
+
+test('half a chocolate bar stays half a bar, and the next one comes to hand', () => {
+  const { s, bag, hold, go, run, lying, toss } = thrower(), { portions } = food('alenka')
+  bag.buyFood('alenka')
+  bag.buyFood('alenka')
+  bag.eatFood('alenka', 3)
+  hold('alenka')
+  assert.equal(go(.05), 'alenka')
+  assert.equal(lying.get(1).r, portions - 3)
+  run(1)
+  assert.equal(s.food, 'alenka')
+  assert.equal(s.foodLeft, portions)
+  toss.collect(lying.get(1))
+  assert.equal(bag.portions('alenka'), 2 * portions - 3)
+  // The last one leaves an empty hand.
+  const last = thrower()
+  last.bag.buyFood('limon')
+  last.hold('limon')
+  last.go(.05)
+  last.run(1)
+  assert.equal(last.s.food, null)
+})
+
+test('a bite is swallowed before the rest is thrown', () => {
+  const { bag, hold, meals, toss, run, lying } = thrower()
+  bag.buyFood('pirozhok')
+  hold('pirozhok')
+  meals.press()
+  run(.1)
+  toss.press()
+  assert.equal(toss.release(), undefined)
+  assert.equal(lying.size, 0)
+  run(4)
+  assert.equal(lying.size, 1)
+  assert.equal(lying.get(1).r, food('pirozhok').portions - 1)
+})
+
+test('with no room for it the thing stays in the hand', () => {
+  const { s, bag, hold, go, fill } = thrower()
+  bag.takeRockets(1)
+  hold('rocket')
+  fill()
+  assert.equal(go(.05), 'full')
+  assert.equal(bag.rockets, 1)
+  assert.ok(s.rocket && s.fling === Infinity)
+})
+
+test('a burning sparkler goes on burning where it falls and then is gone', () => {
+  const { s, bag, hold, snow, go, run, lying, toss } = thrower()
+  bag.takeSparklers(1)
+  hold('sparkler')
+  assert.ok(snow.lightSparkler(bag))
+  s.sparkTime = 5
+  assert.equal(go(.05), 'sparklers')
+  assert.ok(!s.sparkTime)
+  assert.equal(lying.get(1).r, 5)
+  run(3)
+  const caught = toss.collect(lying.get(1))
+  assert.ok(caught.burning > 1.5 && caught.burning < 2.2)
+  assert.equal(bag.sparklers, 0)
+  run(3)
+  assert.equal(lying.size, 0)
+})
+
+test('it bounces off walls, stays out of them and slides off a roof', () => {
+  const fence = { ...open, wallAt: (x, y, z) => z < -4 && z > -4.3 && y < 2.4 }
+  const hit = flight(from(12), fence)
+  assert.ok(hit.z > -4, `in front of the fence: ${hit.z}`)
+  assert.ok(flight(from(12, 1.1), fence).z < -4.3, 'or over it')
+  for (let i = 0; i < 200; i++) {
+    const a = i * 2.4, end = flight({ x: 0, y: 1.6, z: 0, vx: Math.cos(a) * (3 + i % 11), vy: i % 7, vz: Math.sin(a) * (3 + i % 11) },
+      { ...open, wallAt: (x, y, z) => Math.max(Math.abs(x), Math.abs(z)) > 3 })
+    assert.ok(Math.max(Math.abs(end.x), Math.abs(end.z)) <= 3.01, `throw ${i} stays in the room`)
+    assert.ok(Math.abs(end.y) < 1e-6)
+  }
+  const roof = (x, z) => z < -3 && z > -9 && Math.abs(x) < 5 ? 3 + .7 * (3 - Math.abs(z + 6)) : -Infinity
+  const slid = flight(from(8, 1), { ...open, roofTop: roof })
+  assert.ok(Math.abs(slid.y) < 1e-6 && (slid.z >= -3 || slid.z <= -9), JSON.stringify([slid.y, slid.z]))
+  const flat = flight(from(8, 1), { ...open, roofTop: (x, z) => z < -3 && z > -9 ? 3 : -Infinity })
+  assert.ok(Math.abs(flat.y - 3) < 1e-6, 'a flat roof keeps it')
+  const lake = flight(from(9), { ...open, waterAt: (x, z) => z < -3 ? { level: 0, depth: 2 } : undefined })
+  assert.ok(lake.floats)
+  assert.ok(!flight(from(9), { ...open, snow: true, waterAt: () => ({ level: 0, depth: 2 }) }).floats, 'ice holds it')
+  const friend = flight(from(10, .1), { ...open, bodies: [{ x: 0, y: 0, z: -3 }] })
+  assert.ok(friend.struck && friend.z > -3, 'it drops at their feet')
+  const room = flight(from(9, 1.3), { ...open, room: () => ({ floor: 0, ceiling: 2.5 }) })
+  let top = 0
+  const at = {}
+  const seen = readThing(writeThing({ ...room, k: 'lens', a: 0, s: 1 }))
+  for (let t = 0; t < seen.time; t += .02) top = Math.max(top, along(seen, t, at).y)
+  assert.ok(top < 2.75, `under the ceiling: ${top}`)
+})
+
+// A hall 6 by 8 metres with a counter a metre high, and nothing but its faces.
+const hall = { floor: 0, ceiling: 2.6 }
+const boxes = [[-3, 3, 0, 2.6, -6, 2, true], [-1, 1, 0, 1, -3.4, -2.6]]
+const indoors = {
+  ...open,
+  wallAt: (x, y, z) => Math.abs(x) > 3 || z < -6 || z > 2 || (Math.abs(x) < 1.2 && z > -3.6 && z < -2.4),
+  room: (x, y, z) => Math.abs(x) <= 3 && z >= -6 && z <= 2 && y > -.3 && y < 3 ? hall : undefined,
+  touch(_, x, y, z, dx, dy, dz, far) {
+    let near = null
+    for (const [x0, x1, y0, y1, z0, z1, outer] of boxes)
+      for (const [axis, at, n] of [[0, x0, -1], [0, x1, 1], [1, y0, -1], [1, y1, 1], [2, z0, -1], [2, z1, 1]]) {
+        const p = [x, y, z], d = [dx, dy, dz], side = outer ? -n : n, t = (at - p[axis]) / d[axis]
+        if (d[axis] * side >= 0 || !(t > .02 && t < (near?.distance ?? far))) continue
+        const hit = p.map((v, i) => v + d[i] * t)
+        if ([[x0, x1], [y0, y1], [z0, z1]].some(([a, b], i) => i !== axis && (hit[i] < a || hit[i] > b))) continue
+        near = { distance: t, x: hit[0], y: hit[1], z: hit[2], nx: axis === 0 ? side : 0, ny: axis === 1 ? side : 0, nz: axis === 2 ? side : 0 }
+      }
+    return near
+  },
+}
+test('indoors it lands on the counter you see and stays in the room', () => {
+  const at = {}
+  let onTop = 0
+  for (const z of [0, -1.4]) for (let speed = 1.5; speed < 14; speed += .5) for (const up of [-.5, 0, .3, .9]) for (const vx of [0, 1.7, -3]) {
+    const end = flight({ ...from(speed, up), z, vx }, indoors), thing = readThing(writeThing({ ...end, k: 'lens', a: 0, s: 1 }))
+    assert.ok(thing, `${speed} ${up} ${vx}`)
+    assert.ok(Math.abs(end.x) < 3 && end.z > -6 && end.z < 2, `${speed} ${up} ${vx} left the room: ${end.x} ${end.z}`)
+    const counter = Math.abs(end.x) <= 1.02 && end.z >= -3.42 && end.z <= -2.58
+    assert.ok(Math.abs(end.y - (counter ? 1 : 0)) < .02, `${speed} ${up} ${vx} rests at ${end.y}, ${end.x} ${end.z}`)
+    onTop += counter
+    for (let t = 0; t < thing.time; t += .02) {
+      along(thing, t, at)
+      assert.ok(at.y > -.03 && at.y < 2.65 && Math.abs(at.x) < 3.05 && at.z > -6.05, `${speed} ${up} ${vx} at ${t}: ${at.x} ${at.y} ${at.z}`)
+    }
+  }
+  assert.ok(onTop > 8, `${onTop} on the counter`)
+  // A gentle toss from in front of it stays there.
+  for (const up of [-.2, 0, .2]) assert.ok(Math.abs(flight({ ...from(speedOf(0), up), z: -1.85 }, indoors).y - 1) < .02, `${up}`)
+  // Some floors are not among the measured faces, but the earth below them is.
+  const hollow = { ...indoors, touch: (...ray) => {
+    const hit = indoors.touch(...ray)
+    return hit?.y === 0 && hit.ny ? { ...hit, y: -.19 } : hit
+  } }
+  for (let speed = 1.5; speed < 12; speed += .5) assert.ok(flight(from(speed), hollow).y > -.02, `${speed} fell through the floor`)
+  // Before the room is measured, the counter is a wall.
+  const early = flight(from(5, .3), { ...indoors, touch: () => {} })
+  assert.ok(early.z > -2.6 && Math.abs(early.y) < .02)
+})
+
+test('a hand reaches a high shelf but not the floor above', () => {
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, jump: 0 }
+  const reach = y => nearbyThing(new Map([[1, { x: 0, y, z: -1, k: 'lens' }]]), s, open)
+  for (const y of [-.8, 0, 1, 1.6]) assert.equal(reach(y), 1, `${y}`)
+  for (const y of [-1.2, 1.9, 3.2]) assert.equal(reach(y), undefined, `${y}`)
+})
+
+test('it rests on the ground you see', () => {
+  let ready = false
+  const lying = new Map([[1, { ...readThing(JSON.stringify({ x: 3, y: 0, z: 0, k: 'lens', a: 0, s: 1 })) }]])
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, bob: 0, season: 1 }
+  let asked = 0
+  const toss = tossPlay({ s, player: { ...open, velocity: () => ({ x: 0, z: 0 }), waterAt() {} }, bag: {}, hold() {}, drops: () => lying, send: () => true,
+    rooms: { get ready() { return ready } }, drawn: () => { asked++; return .08 } })
+  toss.step(.1)
+  assert.equal(asked, 0, 'not measured yet')
+  ready = true
+  for (let i = 0; i < 60; i++) toss.step(1 / 60)
+  assert.equal(asked, 1)
+  assert.equal(lying.get(1).lift, .08)
+  assert.ok(!toss.step(.1), 'and then nothing moves')
+})
+
+test('everyone sees one unbroken path that ends at rest', () => {
+  const step = (x, z) => z < -5 ? .6 : 0, at = {}
+  for (let i = 0; i < 150; i++) {
+    const a = i * .37, speed = speedOf(i % 10 / 9)
+    const end = flight({ x: 0, y: 1.6, z: 0, vx: Math.cos(a) * speed, vy: (i % 5) - 1, vz: Math.sin(a) * speed },
+      { ...open, surface: step, wallAt: (x, y, z) => Math.abs(x) > 7 && y < 2, roofTop: (x, z) => z > 4 && z < 9 ? 2.6 - .3 * (z - 4) : -Infinity })
+    const text = writeThing({ ...end, k: 'steklo', r: 4, a: 1, s: 999999, by: 3 }), thing = readThing(text)
+    assert.ok(thing, text)
+    assert.ok(text.length + 'item 1234567890 '.length <= 440, `${text.length}`)
+    let last = { ...along(thing, 0, at) }
+    assert.ok(Math.hypot(last.x, last.y - 1.6, last.z) < .15)
+    for (let t = 0; t <= thing.time + .1; t += 1 / 120) {
+      along(thing, t, at)
+      assert.ok(Math.hypot(at.x - last.x, at.y - last.y, at.z - last.z) < .34, `throw ${i} jumps at ${t}`)
+      assert.ok(Math.abs(at.z + 5) < .06 || at.y > step(at.x, at.z) - .03, `throw ${i} under the ground at ${t}`)
+      last = { ...at }
+    }
+    assert.deepEqual([at.x, at.y, at.z, at.rest], [thing.x, thing.y, thing.z, 0])
+    for (const { at: time, hard } of knocks(thing)) assert.ok(time <= thing.time + 1e-6 && hard <= 1)
+  }
+})
+
+test('messages about things are checked', () => {
+  const good = { x: 10, y: 1, z: 20, k: 'alenka', r: 3, a: 1, s: 5, legs: [[1, 1, 1, 2, 3, 4, .5], [0, 0, .3, .4, .2]] }
+  assert.ok(readThing(JSON.stringify(good)))
+  for (const bad of [{ k: 'rocket launcher' }, { k: 'constructor' }, { k: undefined }, { r: 0 }, { r: 99 }, { r: 1.5 }, { r: undefined }, { x: 1e9 }, { z: null }, { y: 'x' },
+    { a: 70 }, { n: 0 }, { n: 4 }, { s: -1 }, { s: 1.5 }, { by: 12 }, { legs: 'x' }, { legs: [[1, 2]] }, { legs: [[0, 0, 0, 0, 0, 0, -1]] }, { legs: [[0, 0, 0, 0, 0, 0, 50]] },
+    { legs: [[900, 0, 0, 0, 0, 0, 1]] }, { legs: [[0, 0, 0, 1, 7]] }, { legs: Array(9).fill([0, 0, 0, 0, 0, 0, 0]) }])
+    assert.equal(readThing(JSON.stringify({ ...good, ...bad })), undefined, JSON.stringify(bad))
+  for (const text of ['', 'null', '3', '[]', '{']) assert.equal(readThing(text), undefined)
+  for (const id of [...things, ...foodIds]) assert.ok(isThing(id))
+})
+
+test('only what has come to rest within reach can be picked up', () => {
+  const player = { surface: () => 0 }, s = { mode: 'walk', x: 0, z: 0, yaw: 0, jump: 0 }
+  const items = new Map([[4, { k: 'lens', x: 0, y: 0, z: -1.5, age: .3, time: .9 }]])
+  assert.equal(nearbyThing(items, s, player), undefined, 'still flying')
+  items.get(4).age = 1
+  assert.equal(nearbyThing(items, s, player), 4)
+  assert.equal(nearbyThing(new Map([[-6, items.get(4)]]), s, player), undefined, 'the host has not numbered it')
+  s.swimming = true
+  assert.equal(nearbyThing(items, s, player), undefined)
+  items.get(4).w = 1
+  assert.equal(nearbyThing(items, s, player), 4, 'a swimmer reaches what floats')
+})
+
+test('a full hand or bag leaves it on the ground', () => {
+  const { s, bag, toss } = thrower()
+  for (let i = 0; i < roomFor; i++) bag.buyFood('alenka')
+  assert.equal(toss.refuses({ k: 'pirozhok', r: 3 }), 'bag')
+  assert.ok(!toss.refuses({ k: 'rockets' }))
+  s.berries = 99
+  assert.equal(toss.refuses({ k: 'berries' }), 'hand')
+  const [{ id }] = cans
+  bag.cans.add(id)
+  assert.equal(toss.refuses({ k: id }), 'can')
+  s.hasSnowball = true
+  assert.equal(toss.refuses({ k: 'snowball' }), 'snowball')
+})
+
+test('every model lies on the ground', () => {
+  for (const k of [...things, ...foodIds]) {
+    const r = foodIds.includes(k) ? food(k).portions : k === 'clocks' ? 2 : k === 'burs' ? 1 : k === 'sparklers' ? 0 : undefined
+    const items = new Map([[1, { k, r, n: 1, x: 5, y: 2, z: 5, a: .7, s: 12, age: 9, time: 0, touch: 0 }]]), scene = new T.Scene()
+    thingView(scene, false)(items, null, 0)
+    const [mesh] = scene.children, box = new T.Box3()
+    mesh.updateMatrixWorld(true)
+    mesh.traverseVisible(o => { if (o.isMesh && !o.isInstancedMesh) box.expandByObject(o, true) })
+    assert.ok(Math.abs(box.min.y - 2) < .012, `${k} touches the ground: ${box.min.y - 2}`)
+    const size = box.getSize(new T.Vector3())
+    assert.ok(size.y < .25 && Math.max(size.x, size.z) < .75, `${k}: ${size.toArray()}`)
+    assert.ok(Math.hypot((box.min.x + box.max.x) / 2 - 5, (box.min.z + box.max.z) / 2 - 5) < .05, `${k} is where it says`)
+    assert.ok(thingModel({ k, r, n: 1 }).userData.half < .13, k)
+  }
+  assert.equal(thick, .05)
+})

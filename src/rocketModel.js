@@ -47,25 +47,3 @@ export function rocketModel() {
   }
   return new T.Mesh(geometry, material)
 }
-
-export function droppedRockets(scene) {
-  const objects = new Map()
-  return items => {
-    for (const [id, mesh] of objects) {
-      if (items?.has(id)) continue
-      scene.remove(mesh)
-      objects.delete(id)
-    }
-    if (!items?.size) return
-    for (const [id, p] of items) {
-      let mesh = objects.get(id)
-      if (!mesh) {
-        mesh = rocketModel()
-        mesh.rotation.z = .12 * Math.sin(id * 3.7)
-        objects.set(id, mesh)
-        scene.add(mesh)
-      }
-      mesh.position.set(p.x, p.y + .185, p.z)
-    }
-  }
-}

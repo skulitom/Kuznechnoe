@@ -1387,6 +1387,7 @@ dialog.gallery {
   cursor: crosshair;
 }
 #app.locked #aim,
+#app[data-mode='walk'] #aim.power,
 #app[data-mode='walk'] #aim[data-ready] {
   position: absolute;
   left: 50%;
@@ -1455,6 +1456,39 @@ dialog.gallery {
 #jump.swim {
   font-size: 13px;
 }
+#throw {
+  position: absolute;
+  right: calc(var(--gutter) + 74px);
+  bottom: calc(max(60px, env(safe-area-inset-bottom)) + 4px);
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  font-size: 12px;
+  touch-action: none;
+}
+#throw[hidden] {
+  display: none;
+}
+/* How hard the throw will be, filling up while the button is held. */
+#aim i,
+#throw::after {
+  display: none;
+  position: absolute;
+  inset: -13px;
+  border-radius: 50%;
+  background: conic-gradient(var(--sun) calc(var(--force, 0) * 1turn), #ffffff4d 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  pointer-events: none;
+}
+#throw::after {
+  content: '';
+  inset: -5px;
+}
+#app #aim.power i,
+#throw.power::after {
+  display: block;
+}
 #jump {
   right: var(--gutter);
   width: 66px;
@@ -1464,6 +1498,7 @@ dialog.gallery {
 @media (pointer: fine) {
   #jump,
   #nozzle,
+  #throw,
   #joystick {
     display: none;
   }
@@ -1565,6 +1600,9 @@ dialog.gallery {
   #nozzle {
     bottom: 196px;
   }
+  #throw {
+    bottom: 124px;
+  }
 }
 @media (max-height: 520px) and (pointer: coarse) {
   #jump,
@@ -1572,8 +1610,12 @@ dialog.gallery {
     bottom: 40px;
   }
   #nozzle {
-    right: calc(var(--gutter) + 78px);
-    bottom: 49px;
+    right: calc(var(--gutter) + 81px);
+    bottom: 110px;
+  }
+  #throw {
+    right: calc(var(--gutter) + 76px);
+    bottom: 44px;
   }
   #bottom.walkInfo {
     bottom: 25px;

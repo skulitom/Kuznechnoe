@@ -79,6 +79,24 @@ const recipes = {
     grains(w, rate, r, { at: 0.002, length: 0.09, count: 13, low: 900, high: 3800, level: 0.8, decay: 620, bias: 1.6 })
     puff(w, rate, r, { at: 0, attack: 0.003, decay: 48, length: 0.1, hertz: 700, q: 0.6, level: 0.4, rough: 0.4 })
   } },
+  // Something soft drops on the ground.
+  plop: { level: 0.09, reach: 14, seconds: 0.26, paint(w, r) {
+    puff(w, rate, r, { at: 0.001, attack: 0.004, decay: 34, length: 0.15, hertz: 210, q: 0.7, level: 1, rough: 0.3 })
+    puff(w, rate, r, { at: 0.004, attack: 0.006, decay: 46, length: 0.12, hertz: 1300, q: 0.5, level: 0.22, rough: 0.8 })
+    strike(w, rate, r, { at: 0.002, level: 0.4, soft: 0.006, modes: [[120, 1, 34], [205, 0.5, 48]] })
+  } },
+  // A bottle, a jar or a tin knocks once and settles.
+  clunk: { level: 0.08, reach: 16, seconds: 0.34, paint(w, r) {
+    strike(w, rate, r, { at: 0.001, level: 0.55, soft: 0.002, modes: [[410, 1, 52], [930, 0.5, 70], [1720, 0.24, 96]] })
+    strike(w, rate, r, { at: 0.115, level: 0.2, soft: 0.002, modes: [[440, 1, 60], [980, 0.45, 84]] })
+    puff(w, rate, r, { at: 0, attack: 0.004, decay: 42, length: 0.12, hertz: 260, q: 0.7, level: 0.6, rough: 0.3 })
+  } },
+  // Into the lake, with a few drops falling back.
+  splash: { level: 0.12, reach: 24, seconds: 0.62, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.012, decay: 11, length: 0.42, hertz: 900, q: 0.5, level: 0.8, rough: 0.6 })
+    puff(w, rate, r, { at: 0.02, attack: 0.03, decay: 14, length: 0.35, hertz: 330, q: 0.9, level: 0.7, rough: 0.35 })
+    grains(w, rate, r, { at: 0.12, length: 0.4, count: 26, low: 800, high: 2600, level: 0.35, decay: 260 })
+  } },
 }
 export const forageSounds = Object.keys(recipes)
 

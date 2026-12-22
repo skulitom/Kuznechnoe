@@ -179,23 +179,24 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
   }
   function launch(p, remote, source) {
     if (s.season !== 3 || balls.length >= 10 || p.swimming || p.climbing) return
-    const horizontal = speed * Math.cos(p.pitch)
+    const fast = p.speed ?? speed, horizontal = fast * Math.cos(p.pitch)
     balls.push({
       x: p.x, z: p.z, y: p.y + (p.seat || p.seatYaw != null ? .7 : 1.63 - p.crouch),
-      vx: -Math.sin(p.yaw) * horizontal, vy: -Math.sin(p.pitch) * speed,
+      vx: -Math.sin(p.yaw) * horizontal, vy: -Math.sin(p.pitch) * fast, fast,
       vz: -Math.cos(p.yaw) * horizontal, remote, source, age: 0,
     })
     if (!remote) sound('throw')
     return true
   }
-  function use() {
+  // `fast` is for a throw with the arm drawn back.
+  function use(fast) {
     const choice = action()
     if (choice === 'scoop') {
       s.hasSnowball = true
       takeInHand('snowball')
       sound('scoop')
     } else if (choice === 'throw') {
-      if (!launch({ ...s, y: player.surface(s.x, s.z) + s.jump }, false)) return
+      if (!launch({ ...s, y: player.surface(s.x, s.z) + s.jump, speed: fast }, false)) return
       s.hasSnowball = s.snowball = false
       thrown = time
     }
@@ -244,8 +245,8 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
         const burst = { x, y: Math.max(y, Math.min(y + radius, ground)), z, born: time, hit: !!hit }
         if (hit) {
           burst.target = hit.slot
-          burst.outX = -ball.vx / speed
-          burst.outZ = -ball.vz / speed
+          burst.outX = -ball.vx / ball.fast
+          burst.outZ = -ball.vz / ball.fast
           if (hit.slot === 'local') {
             const side = ball.vx * Math.cos(s.yaw) - ball.vz * Math.sin(s.yaw)
             struck = { time, side: side < 0 ? -1 : 1 }

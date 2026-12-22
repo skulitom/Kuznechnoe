@@ -3,7 +3,7 @@ import { sceneOutput } from './sceneOutput.js'
 import { fireworkView } from './fireworkView.js'
 import { newYear } from './newYear.js'
 import { lightningView } from './lightning.js'
-import { droppedRockets } from './rocketModel.js'
+import { thingView } from './thingView.js'
 import { crackerView } from './crackerView.js'
 import { sprayView } from './sprayView.js'
 import { surfaces } from './surfaces.js'
@@ -299,7 +299,7 @@ export async function createWorld(canvas, townData, progress) {
   const showSnow = snowView(scene, camera, roads, reduced)
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
-  const showDrops = droppedRockets(scene)
+  const showThings = thingView(scene, reduced)
   const showCrackers = crackerView(scene, reduced)
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small)
@@ -345,7 +345,7 @@ export async function createWorld(canvas, townData, progress) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, drops, others, crackers, gathered, drifting) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -394,7 +394,7 @@ export async function createWorld(canvas, townData, progress) {
         camera.rotateZ(motion.roll)
       }
     }
-    for (const shaken of [snow, crackers]) {
+    for (const shaken of [snow, crackers, meals]) {
       const kick = mode === 'walk' && !reduced && shaken?.kick()
       if (!kick) continue
       camera.rotateX(kick.pitch)
@@ -403,7 +403,7 @@ export async function createWorld(canvas, townData, progress) {
     showSnow(state, snow, !state.wave && !state.binoculars && !cats.petting, slot)
     spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
-    showDrops(drops)
+    showThings(things, mode === 'walk' ? camera.position : null, time)
     showCrackers(crackers, state)
     if (state.wave) showWave ??= waveView(camera)
     showWave?.(state.wave)

@@ -524,9 +524,9 @@ export function walkAmbience(data, state, notify) {
     source.onended = () => playing.delete(source)
   }
   // Picking, eating, and burs that fly and cling.
-  function forage(kind, { x, z }) {
+  function forage(kind, { x, z }, loud = 1) {
     if (!active || state.mode !== 'walk') return
-    const dx = x - state.x, dz = z - state.z, distance = Math.hypot(dx, dz), level = forageLevel(kind, distance)
+    const dx = x - state.x, dz = z - state.z, distance = Math.hypot(dx, dz), level = (.4 + .6 * loud) * forageLevel(kind, distance)
     if (level < .002) return
     stage.play(stage.sound('forage' + kind, () => forageSound(context, kind)), {
       level, rate: .92 + .16 * Math.random(),

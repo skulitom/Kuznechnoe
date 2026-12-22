@@ -6,7 +6,7 @@ import { carryView } from '../src/carryHand.js'
 import { everestRoom } from '../src/everest.js'
 import { everestShop } from '../src/everestPlan.js'
 import { foodModel } from '../src/foodModel.js'
-import { count, food, foodIds, isFood, left, mealPose, mealTime, roomFor, swallow } from '../src/foodPlan.js'
+import { again, count, food, foodIds, isFood, left, mealPose, mealTime, openTime, roomFor, sealed, swallow } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { forageSounds } from '../src/forageSound.js'
 import { grocer } from '../src/grocer.js'
@@ -141,6 +141,11 @@ test('buy it, open it and finish it in as many goes as it has', () => {
     for (let go = 1; go <= portions; go++) {
       assert.ok(meals.use())
       assert.ok(!meals.use(), 'one at a time')
+      // A wrapped pack is opened before the first bite.
+      if (go === 1 && sealed(id, portions)) {
+        assert.ok(s.mealAge < 0)
+        run(openTime)
+      }
       run(swallow[way] - .1)
       assert.equal(bag.portions(id), portions - go + 1, 'not swallowed yet')
       run(.2)
@@ -162,7 +167,7 @@ test('the next one is taken out by itself, and changing hands stops a sip', () =
   assert.equal(bag.amount('steklo'), 2)
   for (let i = 0; i < 4; i++) {
     meals.use()
-    run(2)
+    run(openTime + 2)
   }
   assert.equal(s.food, 'steklo')
   assert.equal(s.foodLeft, 4)
@@ -216,13 +221,44 @@ test('friends are told what is eaten and how much is left', () => {
   Object.assign(s, { x: 1320, z: 2, immersion: 0 })
   const send = () => readPosition(JSON.stringify(position(s, player)))
   assert.deepEqual((({ food, left, eating }) => ({ food, left, eating }))(send()), { food: 'chips-crab', left: 6, eating: undefined })
-  meals.use()
-  run(.5)
-  assert.ok(send().eating && send().left === 5)
+  meals.press()
+  run(openTime + .5)
+  assert.ok(send().eating && send().more && send().left === 5)
+  meals.release()
+  assert.ok(send().eating && !send().more)
   const raw = position(s, player)
   assert.ok(JSON.stringify(raw).length < 420)
   for (const bad of [{ food: -1 }, { food: foodIds.length }, { food: 1.5 }, { left: 7 }, { left: -1 }, { left: 'x' }])
     assert.equal(readPosition(JSON.stringify({ ...raw, ...bad })).food, undefined, JSON.stringify(bad))
+})
+
+test('holding on eats to the last bite and then opens the next one', () => {
+  const { s, bag, meals, run } = shopper('pirozhok')
+  meals.buy()
+  meals.buy()
+  const { portions } = food('pirozhok')
+  assert.ok(meals.press())
+  run(openTime + swallow.bite + (portions - 1) * (again.bite.at - again.bite.to) + .1)
+  assert.equal(bag.amount('pirozhok'), 1, 'without lowering the hand between bites')
+  run(8)
+  assert.equal(bag.amount('pirozhok'), 0)
+  assert.equal(s.food, null)
+  // A single press is a single bite.
+  meals.buy()
+  meals.press()
+  meals.release()
+  run(8)
+  assert.equal(s.foodLeft, portions - 1)
+  // Taking something else in hand forgets the button.
+  meals.press()
+  meals.held()
+  run(8)
+  assert.equal(s.foodLeft, portions - 1)
+  for (const way of Object.keys(again)) {
+    const { at, to } = again[way]
+    assert.ok(at > swallow[way] && to < swallow[way], 'each turn swallows once')
+    for (const part of ['raise', 'carry', 'away']) assert.ok(Math.abs(mealPose(way, at, 0)[part] - mealPose(way, to, 1)[part]) < .02, `${way} ${part} joins up`)
+  }
 })
 
 test('hands move to the mouth and back in one go', () => {
@@ -293,7 +329,7 @@ test('your own arm comes from the lower right whatever you hold', () => {
       const wrist = spot(held[0], ...held[0].userData.wrist.toArray())
       assert.ok(wrist.distanceTo(spot(arm)) < 1e-6)
       const elbow = spot(arm, 0, -.5, 0)
-      assert.ok(elbow.x > wrist.x && elbow.y < wrist.y, id)
+      assert.ok(elbow.x > wrist.x && elbow.y < wrist.y, `${id} ${mealAge} ${elbow.toArray()} ${wrist.toArray()}`)
       if (mealAge < 1) continue
       const seen = spot(held[0]).project(camera)
       assert.ok(Math.abs(seen.x) < .95 && Math.abs(seen.y) < .95, id)

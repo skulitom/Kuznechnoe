@@ -502,7 +502,7 @@ export function foodModel(id) {
   }
   const crossed = across ? 0 : offset[0]
   return {
-    group, hold, lips, show(left, open) {
+    group, hold, lips, crumb: crumbly[id], show(left, open) {
       const eaten = max(0, portions - left), out = open || !pack, now = out && stage(eaten)
       for (const made of stages.values()) made.visible = made === now
       if (whole) whole.visible = !out || id === 'fruktovoe'
@@ -512,6 +512,12 @@ export function foodModel(id) {
       else lips.set(crossed, offset[1] + end, 0)
     },
   }
+}
+// What falls off a bite of something baked, or a glaze.
+const crumbly = {
+  borodinsky: 0x6a4a30, darnitsky: 0xb08e63, kirpich: 0xf0d9a4, nareznoy: 0xf3d79c, bublik: 0xe9bf74, vatrushka: 0xe9b768, bulochka: 0xecc67e, pirozhok: 0xe2ad62,
+  sloyka: 0xf1cd84, cheburek: 0xe0a94f, pryanik: 0xb87a45, vafli: 0xe2b673, leningrad: 0x4a2516, lakomka: 0x4a2516, stakan: 0xd39a50, sovcup: 0xd39a50, lasunka: 0xd39a50,
+  halva: 0xdcc694, alenka: 0x7d4627, babaev: 0x3a1d12, vdohnov: 0x5a2f1b, syrok: 0x3a1d12, aleksandrov: 0x2b130c,
 }
 const familyMeat = new Set(['doktor', 'lyubit', 'molochnaya', 'servelat'])
 const speckle2 = id => (y, z) => {

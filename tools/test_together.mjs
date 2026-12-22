@@ -1073,7 +1073,7 @@ test('four walkers share rocket bursts and ground items with a single winner per
   assert.equal(late.out.at(-1), 'item 1 ' + JSON.stringify(point))
   b.emit('data', 'take 1')
   a.emit('data', 'take 1')
-  host.pickRocket(1)
+  host.pickUp(1)
   assert.equal(host.drops.size, 0)
   assert.equal(collected, 0)
   for (const c of [a, b, late]) assert.deepEqual(c.out.filter(m => m.startsWith('taken ')), ['taken 1 2'])
@@ -1082,10 +1082,97 @@ test('four walkers share rocket bursts and ground items with a single winner per
   assert.equal(host.drops.size, 0)
   a.emit('data', 'drop ' + JSON.stringify(point))
   assert.deepEqual(host.drops.get(2), point)
-  host.pickRocket(2)
+  host.pickUp(2)
   assert.equal(collected, 1)
   host.launchRocket(shot)
   for (const c of [a, b, late]) assert.equal(c.out.at(-1), message)
+})
+
+const thrown = { x: 0, y: 0, z: -1, k: 'alenka', r: 3, a: 1, s: 77, legs: [[0, 1.6, 1, 0, 1, -1, .7]] }
+test('a thrown thing flies for everybody and goes to whoever picks it up first', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter(), got = [], seen = []
+  peer.open = true
+  peer.destroy = () => peer.emit('close')
+  let ticket
+  const host = walkParty({
+    makePeer: () => peer, changed: (_, key) => { ticket = key }, sample: () => base, receive() {},
+    onPickup: item => got.push(item), onItems: item => item && seen.push(item),
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const join = () => {
+    const c = connection()
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', JSON.stringify(base))
+    return c
+  }
+  const a = join(), b = join(), items = c => c.out.filter(m => m.startsWith('item ')).map(m => JSON.parse(m.replace(/^item \d+ /, '')))
+  // Nobody can throw in another player's name.
+  a.emit('data', 'toss ' + JSON.stringify({ ...thrown, by: 3 }))
+  for (const c of [a, b]) assert.deepEqual(items(c), [{ ...thrown, by: 1 }])
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0].time, .7)
+  assert.deepEqual(items(join()), [{ ...thrown, legs: undefined, by: 1 }].map(i => JSON.parse(JSON.stringify(i))), 'it lies still for a latecomer')
+  b.emit('data', 'take 1')
+  a.emit('data', 'take 1')
+  host.pickUp(1)
+  assert.deepEqual(a.out.filter(m => m.startsWith('taken ')), ['taken 1 2'])
+  assert.equal(got.length, 0)
+  // The host throws and takes back.
+  assert.ok(host.toss({ ...thrown, s: 78 }))
+  host.pickUp(2)
+  assert.equal(got[0].k, 'alenka')
+  assert.equal(got[0].r, 3)
+  // From too far away, or nonsense.
+  for (const bad of [{ x: 200 }, { k: 'tank' }, { legs: [[0, 0]] }]) {
+    a.emit('data', 'toss ' + JSON.stringify({ ...thrown, ...bad }))
+    assert.equal(a.out.at(-1), 'back')
+  }
+  for (let i = 0; i < 30; i++) a.emit('data', 'toss ' + JSON.stringify({ ...thrown, s: 100 + i }))
+  assert.ok(host.drops.size <= 9, 'nobody can throw thirty at once')
+  // The ground has room for the newest food, and keeps the rockets.
+  host.dropRocket({ x: 0, y: 0, z: 0 })
+  for (let i = 0; i < 200; i++) assert.ok(host.toss({ ...thrown, s: 200 + i }))
+  assert.equal(host.drops.size, 80)
+  assert.equal([...host.drops.values()].filter(i => !i.k).length, 1)
+  host.clear([...host.drops.keys()].at(-1))
+  assert.equal(host.drops.size, 79)
+})
+
+test('a guest sees their own throw at once and gets it back if it was refused', t => {
+  const peer = new EventEmitter(), c = connection(), returned = []
+  peer.connect = () => c
+  peer.destroy = () => peer.emit('close')
+  const guest = walkParty({ makePeer: () => peer, changed() {}, receive() {}, sample: () => base, onReturn: item => returned.push(item) })
+  t.after(() => guest.leave())
+  guest.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  c.emit('data', JSON.stringify(base))
+  assert.ok(guest.toss(thrown))
+  assert.equal(c.out.at(-1), 'toss ' + JSON.stringify(thrown))
+  const [[id, mine]] = guest.drops
+  assert.ok(id < 0)
+  mine.age = .4
+  c.emit('data', 'item 5 ' + JSON.stringify({ ...thrown, by: 2 }))
+  assert.deepEqual([...guest.drops.keys()], [5])
+  assert.equal(guest.drops.get(5), mine, 'the flight goes on')
+  assert.ok(guest.toss({ ...thrown, s: 78 }))
+  // Another player's comes in between.
+  c.emit('data', 'item 6 ' + JSON.stringify({ ...thrown, by: 1 }))
+  assert.equal(guest.drops.size, 3)
+  c.emit('data', 'back')
+  assert.deepEqual([...guest.drops.keys()], [5, 6])
+  assert.equal(returned[0].s, 78)
+  c.emit('data', 'back')
+  assert.equal(returned.length, 1)
+  c.emit('data', 'item 7 ' + JSON.stringify({ ...thrown, k: 'tank' }))
+  assert.equal(guest.drops.size, 2)
+  assert.ok(!guest.toss({ ...thrown, r: 99 }))
 })
 
 test('a guest sees simultaneous host and town rockets without replaying duplicate launches', t => {
@@ -1128,7 +1215,7 @@ test('a guest exchanges items without overwriting solo drops or duplicating a pi
   assert.equal(c.out.at(-1), 'drop ' + JSON.stringify(point))
   c.emit('data', 'item 6 ' + JSON.stringify(point))
   c.emit('data', 'placed')
-  guest.pickRocket(6)
+  guest.pickUp(6)
   assert.equal(c.out.at(-1), 'take 6')
   c.emit('data', 'taken 6 2')
   c.emit('data', 'taken 6 2')

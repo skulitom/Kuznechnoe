@@ -641,11 +641,34 @@ def inventory(mobile=False):
         p.locator('.slot[data-item=rockets]').dblclick()
     step(300)
     assert held() == 'rockets' and not p.locator('#dialog').is_visible()
+    # Toss one away from the till and pick it up again.
+    p.evaluate("location.hash='walk=61.12246520,29.88209237,201.0032,12,60,2'")
+    step(200)
+    if mobile:
+        use('#throw')
+    else:
+        p.mouse.click(640, 300)
+        p.wait_for_function('document.pointerLockElement')
+        step(300)
+        p.mouse.down(button='right')
+        step(60)
+        assert state()['toss']['charging']
+        p.mouse.up(button='right')
+    step(3500)
+    [thing] = state()['toss']['lying']
+    assert thing['k'] == 'rockets' and not thing['flying'] and state()['fireworks']['rockets'] == 5, thing
+    p.evaluate("([x, z]) => location.hash = `walk=${61.123 - z / 111430},${29.86 + x / 53890},201,40,60,2`", [thing['x'], thing['z']])
+    p.wait_for_selector('#shopDoor.rocket')
+    assert ('Поднять ракету' if mobile else 'Pick up rocket') in p.inner_text('#shopDoor')
+    use('#shopDoor') if mobile else key('e')
+    step(300)
+    assert held() == 'rockets' and not state()['toss']['lying'] and state()['fireworks']['rockets'] == 6
     if mobile:
         use('#bagButton')
         use('#belt [data-item=rockets]')
     else:
         key('2')
+        p.evaluate('document.exitPointerLock()')
     assert held() is None
     # Using things says nothing. A firecracker works here, a rocket does not.
     def quiet():

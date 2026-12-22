@@ -1,0 +1,112 @@
+import { bounds } from './walk.js'
+import { canIds, isCan } from './sprayPlan.js'
+import { crackerIds, isCracker } from './crackerPlan.js'
+import { findIds, isFind } from './foragePlan.js'
+import { food, isFood } from './foodPlan.js'
+import { puffs } from './dandelion.js'
+import { sparkLife } from './snowPlay.js'
+
+// Whatever is in the hand can be thrown. A quick click is a gentle toss to a
+// friend, and holding on puts more into it.
+export const tapTime = .17, fullTime = 1.15
+export const flingTime = .3
+export const power = held => Math.max(0, Math.min(1, (held - tapTime) / (fullTime - tapTime)))
+export const speedOf = force => 2.9 + 11.1 * force
+// Sweets are lobbed, and a hard throw goes nearly where you look.
+export const loft = force => .07 + .33 * (1 - force) ** 2
+
+const plain = ['rockets', 'sparklers', 'lens', 'snowball']
+export const isThing = id => plain.includes(id) || isCracker(id) || isCan(id) || isFind(id) || isFood(id)
+export const things = [...plain, ...crackerIds, ...canIds, ...findIds]
+// What may be left of it: portions of food, puffs of a dandelion, whether a
+// bur is dry, or the seconds a sparkler still burns.
+const most = id => isFood(id) ? food(id).portions : id === 'clocks' ? puffs : id === 'burs' ? 1 : id === 'sparklers' ? sparkLife : 0
+
+// The words after "pick up".
+const names = {
+  rockets: ['ракету', 'rocket'], sparklers: ['бенгальский огонь', 'sparkler'], lens: ['бинокль', 'binoculars'], snowball: ['снежок', 'snowball'],
+  petards: ['петарду', 'firecracker'], owls: ['петарду «Филин»', 'Eagle Owl banger'],
+  berries: ['землянику', 'strawberry'], blueberries: ['чернику', 'blueberries'], raspberries: ['малину', 'raspberry'],
+  burs: ['репей', 'bur'], clocks: ['одуванчик', 'dandelion'],
+}
+export const askFor = id => isFood(id) ? food(id).ask : isCan(id) ? ['баллончик', 'spray can'] : names[id] ?? names.rockets
+
+const trim = n => Math.round(n * 100) / 100
+const maxLegs = 8, longest = 9
+
+// Something lying about: where it rests, and how it got there. A leg of seven
+// numbers is an arc, with a place, a velocity and a time. One of five is a
+// slide, with a place, a time and the share of its speed that is left at the
+// end. Places are measured from where it comes to rest.
+export function writeThing(thing) {
+  const text = write(thing, 100)
+  // Fits in one message however often it bounced.
+  return text.length < 410 ? text : write(thing, 10)
+}
+function write({ x, y, z, k, n, r, a, s, w, by, legs }, fine) {
+  return JSON.stringify({
+    x: trim(x), y: trim(y), z: trim(z), k, ...(n > 1 && { n }), ...(r !== undefined && { r: trim(r) }), a: trim(a ?? 0), s, ...(w && { w: 1 }), ...(by !== undefined && { by }),
+    ...(legs?.length && { legs: legs.map(leg => leg.map((v, i) => i === (leg.length === 7 ? 6 : 3) ? Math.round(v * 1000) / 1000 : Math.round(v * fine) / fine)) }),
+  })
+}
+export function readThing(raw) {
+  let p
+  try { p = JSON.parse(raw) } catch { return }
+  if (!p || typeof p !== 'object') return
+  const { x, y, z, k, n = 1, r, a = 0, s, w, by, legs = [] } = p, inside = (v, low, high) => Number.isFinite(v) && v >= low && v <= high
+  if (!isThing(k) || !inside(x, bounds.west, bounds.east) || !inside(z, bounds.north, bounds.south) || !inside(y, -50, 300) || !inside(a, -7, 7) ||
+      !Number.isInteger(n) || !inside(n, 1, 3) || !Number.isSafeInteger(s) || s < 0 || (by !== undefined && !inside(by, 0, 9)) ||
+      !Array.isArray(legs) || legs.length > maxLegs) return
+  const rest = most(k), whole = k !== 'sparklers'
+  if (rest ? !inside(r, isFood(k) ? 1 : 0, rest) || (whole && !Number.isInteger(r)) : r !== undefined) return
+  let time = 0
+  for (const leg of legs) {
+    if (!Array.isArray(leg) || ![5, 7].includes(leg.length) || !leg.every(v => inside(v, -60, 60))) return
+    const t = leg.length === 7 ? leg[6] : leg[3]
+    if (t < 0 || (leg.length === 5 && !inside(leg[4], -1, 1))) return
+    time += t
+  }
+  if (time > longest) return
+  return { x, y, z, k, n, ...(r !== undefined && { r }), a, s, ...(w && { w: 1 }), ...(by !== undefined && { by }), ...(legs.length && { legs }), time,
+    // The moment it first touches something.
+    touch: legs.length > 1 && legs[0].length === 7 ? legs[0][6] : time }
+}
+
+// Where it is some time after leaving the hand, and how far it still has to
+// turn before it lies still.
+export function along(thing, age, out) {
+  const { x, y, z, legs, time } = thing
+  out.rest = 0
+  if (!legs || age >= time) return Object.assign(out, { x, y, z })
+  let i = 0, t = age
+  const spanOf = leg => leg.length === 7 ? leg[6] : leg[3]
+  while (i < legs.length - 1 && t > spanOf(legs[i])) t -= spanOf(legs[i++])
+  const leg = legs[i], [a, b, c] = leg, span = spanOf(leg)
+  if (leg.length === 7) {
+    out.x = x + a + leg[3] * t
+    out.y = y + b + leg[4] * t - 4.905 * t * t
+    out.z = z + c + leg[5] * t
+  } else {
+    const next = legs[i + 1] ?? [0, 0, 0], e = leg[4], f = span ? t / span : 1
+    const g = e < 0 ? f * f : (2 * f + (e - 1) * f * f) / (1 + e)
+    out.x = x + a + (next[0] - a) * g
+    out.y = y + b + (next[1] - b) * g
+    out.z = z + c + (next[2] - c) * g
+  }
+  // It tumbles in the air and turns over a little as it slides.
+  for (let j = i; j < legs.length; j++) {
+    const part = j === i ? spanOf(legs[j]) - t : spanOf(legs[j])
+    out.rest += part * (legs[j].length === 7 ? j ? .7 : 1 : .12)
+  }
+  return out
+}
+// When it touches something, for the sounds.
+export function knocks({ legs }) {
+  if (!legs) return []
+  let t = 0
+  return legs.map((leg, i) => {
+    t += leg.length === 7 ? leg[6] : leg[3]
+    const drop = leg.length === 7 ? Math.hypot(leg[3], leg[4] - 9.81 * leg[6], leg[5]) : 0
+    return { at: t, hard: Math.min(1, drop / 9), last: i === legs.length - 1 }
+  }).filter(knock => knock.hard > .12)
+}
