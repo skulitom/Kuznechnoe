@@ -62,6 +62,7 @@ import {
   Scan,
   SprayCan,
   PartyPopper,
+  Cherry,
   Volume2,
   VolumeX,
 } from 'lucide'
@@ -74,6 +75,9 @@ import { cans, isCan, nozzles } from './sprayPlan.js'
 import { fireworks, maxPlanted, nearbyRocket } from './fireworks.js'
 import { drawnGround } from './surfaces.js'
 import { crackerPlay } from './crackers.js'
+import { eatTime, foragePlay, throwTime } from './forage.js'
+import { cropAt, handful, isFind } from './foragePlan.js'
+import { staffClothes } from './staffPlan.js'
 import { crackerKinds, isCracker } from './crackerPlan.js'
 import { seasons, skies, periods, events, raining, loadPreferences, savePreference, shareConditions } from './conditions.js'
 import { eastMap, eastGrade } from './eastRidge.js'
@@ -150,6 +154,7 @@ let player,
   spray,
   fireworkShow,
   petards,
+  wild,
   pickError,
   spot = null,
   world,
@@ -255,6 +260,7 @@ function help() {
     <p>${icon(Hand)}<span><b>Вместе</b> Нажмите V (М), чтобы помахать рукой. В одной прогулке может быть до четырёх человек. Цвет стрелки совпадает с курткой игрока. У каждого своя карта и камера, а время года, погода, время суток и события общие.</span></p>
     <p>${icon(Rocket)}<span><b>Бенгальские огни и ракеты</b> На втором этаже «Солнышка» посмотрите на ракеты слева или огни справа и нажмите E (У). Выбранный предмет окажется в руке. В наборе по 6 штук бесплатно. Y (Н) — взять бенгальский огонь или убрать. ЛКМ зажигает его. Удерживайте ЛКМ и водите по снегу, чтобы рисовать. Поднесите горящий огонь к незажжённому огню друга, и он тоже загорится. X (Ч) — взять или убрать ракету. На улице нажмите ЛКМ или R (К), чтобы поставить ракету. Отвернитесь и поставьте рядом ещё, до 12 штук. Чтобы поджечь фитиль, посмотрите на ракету вблизи и нажмите ещё раз. X (Ч) забирает ракету, на которую вы смотрите. Z (Я) — положить ракету для друзей. Подобрать может любой клавишей E. Предметы также доступны в инвентаре телефона.</span></p>
     <p>${icon(PartyPopper)}<span><b>Петарды</b> Там же, слева от ракет, лежат петарды. Маленькие «Дятлы» зажигают о коробок, у больших «Филинов» есть фитиль. Возьмите пачку клавишей E (У) и выйдите на улицу. Нажмите ЛКМ или коснитесь экрана, чтобы зажечь, и ещё раз, чтобы бросить. Долго в руке не держите. В озере они хлопают под водой. Клавиши 8 и 9 берут и убирают петарды.</span></p>
+    <p>${icon(Cherry)}<span><b>Земляника и репьи</b> Летом на солнечных опушках поспевает земляника. Посмотрите на кустик и нажмите E (У), чтобы сорвать ягоду, затем щёлкните левой кнопкой или коснитесь экрана, чтобы съесть. У дорог и сараев растёт лопух. С лета до зимы с него можно оторвать репьи и бросить их так же. Они цепляются к одежде друзей и к вашей, если пройти сквозь лопух. Нажмите E (У), чтобы снять их. Клавиша 0 достаёт ягоды и репьи.</span></p>
     <p>${icon(SprayCan)}<span><b>Краска</b> В посёлке спрятаны три баллончика, под цвет того, что рядом. Подойдите вплотную и нажмите E (У). Удерживайте ЛКМ или палец на экране и ведите взглядом по стене или земле. Колесо мыши, R (К) или круглая кнопка на экране меняют толщину линии. Краска и найденные баллончики остаются до перезагрузки страницы.</span></p>
     <p>${icon(Smartphone)}<span><b>Телефон</b> Нажмите Q (Й), чтобы посмотреть достижения, кошек, секреты и инвентарь. Чтобы добавить кошку в альбом, погладьте её клавишей E (У) или нажмите на лапку. В разделе «Кошки → Гости» указано, когда и в какую погоду искать каждую кошку. Для поворота камеры используйте J и L. В режиме прогулки клавиши 1–9 и 0 берут и убирают предметы. Номера можно менять в инвентаре. ЛКМ — посмотреть в бинокль или опустить его, B — быстрый просмотр.</span></p>
     <p>${icon(CloudSnow)}<span><b>Погода и освещение</b> В меню справа вверху выберите время года, погоду и время суток. В грозу после вспышки молнии слышен гром. В помещении и дождь, и гром звучат тише. Чтобы земля покрылась снегом, выберите зиму. Для снегопада включите «Снег». Следы на снегу постепенно исчезают. Посмотрите на снег у ног и нажмите левую кнопку мыши или коснитесь экрана, чтобы слепить снежок. Прицельтесь и нажмите ещё раз, чтобы бросить. При попадании в другого игрока снежок разлетается, а у игрока слегка вздрагивает камера. При уменьшении движения в настройках системы камера остаётся неподвижной.</span></p>
@@ -273,6 +279,7 @@ function help() {
     <p>${icon(Hand)}<span><b>Together</b> Press V to wave. Up to four people can walk together. Each arrow matches a player’s jacket. Maps and cameras are independent. Anyone can change the season, weather, time of day and event for everyone.</span></p>
     <p>${icon(Rocket)}<span><b>Sparklers and rockets</b> At the upstairs till in Solnishko, aim at the rockets on the left or sparklers on the right and press E. You hold what you pick and get six of each for free. Y holds or puts away a sparkler. Left-click to light it, then hold and aim at nearby snow to draw. Hold it to a friend’s unlit sparkler to light theirs. X holds or puts away a rocket. Outside, left-click or press R to plant it. Turn aside to plant more, up to 12. To light a fuse, look at a rocket up close and press again. X takes back the one you’re looking at. Z drops a rocket for anyone to pick up with E. You can also use your phone’s Inventory.</span></p>
     <p>${icon(PartyPopper)}<span><b>Firecrackers</b> The same till has firecrackers to the left of the rockets. Little Woodpeckers strike on their own box, and big Eagle Owls have a fuse. Press E to take a pack and go outside. Left-click or tap once to light one and again to throw it. Don’t hold on to it for long. In a lake they go off under water. Keys 8 and 9 hold them or put them away.</span></p>
+    <p>${icon(Cherry)}<span><b>Berries and burs</b> In summer wild strawberries ripen at sunny wood edges. Look at a plant and press E to pick one, then left-click or tap to eat it. Burdock grows by lanes and sheds. From summer to winter press E to pull off its burs, then throw them the same way. They stick to friends’ clothes, and to yours if you walk through the plants. Press E to pull them off again. Key 0 holds your berries or burs.</span></p>
     <p>${icon(SprayCan)}<span><b>Spray paint</b> Three cans are hidden around town, each the colour of whatever is beside it. Get close and press E to pick one up. Hold the left mouse button or a finger on the screen and look along a wall or the ground to paint. Turn the mouse wheel, press R or tap the round button for a thin, medium or wide line. The paint and the cans you found last until you reload the page.</span></p>
     <p>${icon(Smartphone)}<span><b>Phone</b> Press Q for achievements, cats, secrets and inventory. Press E or tap the paw to pet a cat and add it to your album. Check Cats → Visitors for the time, season or weather each visitor needs. J and L turn the camera. In Walk mode, press 1–9 or 0 to hold or put away an item. Change its number in Inventory. With binoculars in hand, click to look through them or lower them. B toggles zoom directly.</span></p>
     <p>${icon(CloudSnow)}<span><b>Weather and light</b> Open the season menu at the top right to choose weather and time of day. In a thunderstorm, listen for the rumble after each flash. Rain and thunder sound softer indoors. Winter covers the ground in snow. Choose Snow for falling flakes in any season. In winter your boot prints fade away. Look at the snow near your feet and left-click or tap to make a snowball. Aim and click or tap again to throw. Snowballs burst on other players. Only the player hit feels a brief camera shake, which reduced motion disables.</span></p>
@@ -1109,6 +1116,8 @@ function letGo() {
 }
 function toggleItem(id) {
   if (world.cats.petting) return
+  if (id === 'finds') return nextFind()
+  if (isFind(id)) return putInHand(s.finds === id ? null : id)
   if (heldItem(s) === id) return putInHand(null)
   if (isCan(id)) return holdCan(id)
   if (id === 'snowball' && !s.hasSnowball)
@@ -1145,6 +1154,33 @@ function syncNozzle() {
   button.title = tr(...nozzles[nozzle].name)
   button.setAttribute('aria-label', tr('Толщина линии: ', 'Line width: ') + button.title.toLowerCase())
   button.style.setProperty('--paint', '#' + cans.find(c => c.id === s.can).paint.toString(16).padStart(6, '0'))
+}
+// Berries first, then burs, then an empty hand.
+function nextFind() {
+  const order = ['berries', 'burs'].filter(id => s[id])
+  if (order.length) return putInHand(order[order.indexOf(s.finds) + 1] ?? null)
+  if (s.finds) return putInHand(null)
+  tell(cropAt('strawberry', s.season) ? tr('Земляника растёт на солнечных опушках, лопух — у дорог и сараев', 'Look for strawberries at sunny wood edges and burdock by lanes and sheds')
+    : cropAt('burdock', s.season) ? tr('У дорог и сараев стоит сухой лопух с репьями', 'Dry burdock with burs stands by the lanes and sheds')
+      : tr('Земляника поспеет летом, репьи тоже', 'Strawberries and burs come in summer'), 3000)
+}
+let tasted = false
+function gather() {
+  const plant = wild.target(), result = wild.pick(plant)
+  if (!result) return
+  dirty = true
+  if (result === 'full') return tell(tr('Полная горсть', 'Your hand is full'), 1300)
+  const first = s.finds !== result
+  if (first) putInHand(result)
+  const count = result === 'berries' ? tr('Земляника × ', 'Strawberries × ') + s.berries : tr('Репьи × ', 'Burs × ') + s.burs
+  tell(count + (!first ? '' : result === 'berries' ? finePointer() ? tr(' · ЛКМ — съесть', ' · LMB to eat') : tr(' · Коснитесь, чтобы съесть', ' · Tap to eat')
+    : finePointer() ? tr(' · ЛКМ — бросить', ' · LMB to throw') : tr(' · Коснитесь, чтобы бросить', ' · Tap to throw')), first ? 2400 : 1300)
+}
+function takeOffBurs() {
+  const count = wild.pullOff()
+  if (!count) return
+  putInHand('burs')
+  tell(tr('Репьи сняты · Теперь их можно бросить', 'Burs off · Now you can throw them'), 2200)
 }
 function takePack(kind) {
   if (isCracker(kind)) {
@@ -1281,12 +1317,13 @@ function interact() {
     ambience.rockSignal()
     bag.discover('granite')
     dirty = true
-  } else if (player.toggleSeat(friends.others)) {
+  } else if (wild.target()) gather()
+  else if (player.toggleSeat(friends.others)) {
     el('status').hidden = true
     if (!aboard(s.x, s.z) && !inTicketOffice(s.x, s.z) && !inStairs(s.x, s.z)) bag.unlock('bench')
     for (const key of ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']) keys.delete(key)
     dirty = true
-  }
+  } else takeOffBurs()
 }
 function syncDoor() {
   const quick = el('launchRocket')
@@ -1305,10 +1342,13 @@ function syncDoor() {
     windowAction(s) || ticketAction(s) || grocerDoor.action(s) || sunAction(s) || doorAction(s)
   const cat = !action && world?.cats.action(s, player.surface)
   const secret = !action && !cat && player && world?.ship.action(s, walkEye)
-  const seat = s.seat || (!action && !cat && !secret && player?.seatAction(friends?.others))
-  button.hidden = (!action && !cat && !seat && !secret) || !!world?.cats.petting
+  const plant = !s.seat && !action && !cat && !secret && wild?.target()
+  const seat = s.seat || (!action && !cat && !secret && !plant && player?.seatAction(friends?.others))
+  const burs = !action && !cat && !secret && !plant && !seat && s.mode === 'walk' && !s.binoculars && s.worn?.length
+  button.hidden = (!action && !cat && !seat && !secret && !plant && !burs) || !!world?.cats.petting
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
+  button.classList.toggle('gather', !!plant || !!burs)
   button.classList.toggle('watching', action === 'tv' && world.tv.on)
   if (action === 'tv') button.title = tr('T · Выбрать видео на устройстве', 'T · Choose a video on this device')
   else button.removeAttribute('title')
@@ -1316,7 +1356,11 @@ function syncDoor() {
   button.classList.toggle('switch', !!secret)
   button.classList.toggle('bench', !!seat)
   button.classList.toggle('seated', !!s.seat)
-  if (cat || seat || secret) {
+  if (plant || burs) {
+    const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : plant.kind === 'strawberry' ? tr('Сорвать землянику', 'Pick a strawberry') : tr('Оторвать репьи', 'Pull off burs')
+    if (button.querySelector('span').textContent !== name)
+      button.querySelector('span').innerHTML = icon(plant?.kind === 'strawberry' ? Cherry : Leaf, 17) + name
+  } else if (cat || seat || secret) {
     const name = secret ? tr('Нажать на знак', 'Press the mark') : cat ? tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
       : s.seat ? s.seat.lying ? tr('Встать', 'Get up') : tr('Встать', 'Stand up')
         : seat.lying ? tr('Прилечь', 'Lie down') : tr('Сесть', 'Sit down')
@@ -1717,6 +1761,10 @@ function primaryAction() {
     return
   }
   if (s.cracker) return crackerAction()
+  if (s.finds) {
+    if (wild.use()) dirty = true
+    return
+  }
   if (s.sparkler) {
     if (snow.lightSparkler(bag)) dirty = true
     return
@@ -1749,6 +1797,7 @@ function itemHint(cat) {
       else if (indoors(s.x, s.z) && !player.onRoof) hint = tr('Зажигать на улице', 'Use outside')
       else if (bag.crackers(s.cracker)) hint = control + (s.cracker === 'owls' ? tr(' · Поджечь фитиль', ' · Light fuse') : tr(' · Чиркнуть о коробок', ' · Strike on the box'))
     }
+    else if (s.finds) hint = control + (s.finds === 'berries' ? tr(' · Съесть ягоду', ' · Eat a berry') : tr(' · Бросить репей', ' · Throw a bur'))
     else if (s.sparkler) {
       if (!s.sparkTime) hint = control + tr(' · Зажечь огонь', ' · Light sparkler')
       else if (!s.reaching) hint = (finePointer() ? tr('Зажмите ЛКМ', 'Hold LMB') : tr('Удерживайте', 'Hold')) +
@@ -2275,9 +2324,16 @@ async function start() {
   })
   fireworkShow = fireworks({ s, player, bag, inside: indoors,
     sound: ambience.firework, send: shot => friends.launchRocket(shot) })
+  const groundSeen = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? drawnGround(world.surfaces, x, y, z) : undefined
   petards = crackerPlay({ s, player, bag, inside: indoors, reduced, spent: lastCracker,
     sound: ambience.cracker, send: shot => friends.throwCracker(shot),
-    drawn: (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? drawnGround(world.surfaces, x, y, z) : undefined })
+    drawn: groundSeen })
+  wild = foragePlay({ s, player, plants: world?.forage ?? [], clothes: staffClothes(),
+    friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point),
+    sound: ambience.forage, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
+    onStuck: () => tell(tr('Прицепился!', 'It stuck!'), 1200),
+    onCaught: () => tell(tr('Репей прицепился к одежде', 'A bur caught on your clothes'), 2000),
+    drawn: groundSeen })
   chart = atlas(map, data, H)
   guide = mapGuide(places, chart, icon, result => {
     if (result && !result.lines && !s.labels) setLabels(true)
@@ -2290,6 +2346,8 @@ async function start() {
     nextPaint: (link, own) => spray?.next(link, own),
     onRocket: shot => { if (!document.hidden) fireworkShow.receive(shot) },
     onCracker: shot => { if (!document.hidden) petards.receive(shot) },
+    onBur: (shot, slot) => { if (!document.hidden) wild.receive(shot, slot) },
+    onStick: (bur, seed) => wild.wear(bur, seed),
     onPickup: pickUpRocket,
     onSpark() {
       dirty = true
@@ -2331,6 +2389,14 @@ async function start() {
     if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (fireworkShow.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (petards.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    const berries = s.berries
+    if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    if (s.berries < berries && !tasted) {
+      tasted = true
+      tell(tr('Душистая! Как в детстве', 'Sweet! Just like summers at grandma’s'), 2400)
+    }
+    // An empty hand closes once the last berry or bur has gone.
+    if (s.finds && !s[s.finds] && !(s.eating < eatTime) && !(s.burThrow < throwTime)) putInHand(null)
     if (quarry.step(dt, schedule && !modal.open) && !reduced) dirty = true
     if (snow.step(dt, friends.others) && s.mode === 'walk') dirty = true
     if (spray?.step(dt)) dirty = true
@@ -2383,7 +2449,7 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild)
       if (dirty) {
         const cat = syncDoor()
         itemHint(cat)
@@ -2423,6 +2489,7 @@ async function start() {
           active: fireworkShow.shells.map(({ seed, age, peak }) => ({ seed, age, peak })) },
         crackers: { ...Object.fromEntries(Object.keys(crackerKinds).map(id => [id, bag.crackers(id)])), ...petards.status() },
         spray: spray?.status(),
+        forage: wild.status(),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
         tv: world?.tv.on ? 'on' : canUseTV() ? 'nearby' : null,
         phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,

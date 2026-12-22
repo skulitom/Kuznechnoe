@@ -18,6 +18,7 @@ export function shopCoords(x, z) {
     dz = z - market.z
   return [dx * c + dz * s, dx * s - dz * c]
 }
+export const shopPosition = (u, d) => [market.x + u * c + d * s, market.z + u * s - d * c]
 export function inShop(x, z, includeLobby = false) {
   const p = shopCoords(x, z)
   if (!p) return false

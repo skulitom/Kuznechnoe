@@ -53,11 +53,14 @@ const kept = Object.keys(defaults)
 // Spray cans turn up on a walk and are gone after a reload. They take the
 // next shortcuts, and never appear in a save.
 canIds.forEach((id, i) => { defaults[id] = slotKeys[4 + i] })
+// A handful of berries or burs is not worth saving either.
+defaults.finds = '0'
 const items = Object.keys(defaults)
 
 export function heldItem(s) {
   if (s.can) return s.can
   if (s.cracker) return s.cracker
+  if (s.finds) return 'finds'
   if (s.lens) return 'lens'
   if (s.rocket) return 'rockets'
   if (s.sparkler) return 'sparklers'
@@ -125,7 +128,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       new Set(chosen.map(id => data.slots[id])).size === chosen.length) {
     for (const id of chosen) slots[id] = data.slots[id]
     const placed = [...chosen]
-    for (const id of [...crackerIds, ...canIds]) {
+    for (const id of [...crackerIds, ...canIds, 'finds']) {
       if (placed.includes(id)) continue
       const taken = placed.map(other => slots[other])
       slots[id] = [defaults[id], ...'5678901234'].find(digit => !taken.includes(digit))

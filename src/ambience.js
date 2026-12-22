@@ -21,6 +21,7 @@ import { footing } from './footing.js'
 import { stepSound, stepLevel, splashes, wetStep, takes as stepTakes } from './stepAudio.js'
 import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
+import { forageSound, forageLevel } from './forageSound.js'
 import { waterWatch, waterSound, waterGain, waterTakes } from './waterAudio.js'
 import { hums, humMap, humLoop } from './townHums.js'
 import { callWatch, callSound } from './farCalls.js'
@@ -518,6 +519,16 @@ export function walkAmbience(data, state, notify) {
     playing.add(source)
     source.onended = () => playing.delete(source)
   }
+  // Picking, eating, and burs that fly and cling.
+  function forage(kind, { x, z }) {
+    if (!active || state.mode !== 'walk') return
+    const dx = x - state.x, dz = z - state.z, distance = Math.hypot(dx, dz), level = forageLevel(kind, distance)
+    if (level < .002) return
+    stage.play(stage.sound('forage' + kind, () => forageSound(context, kind)), {
+      level, rate: .92 + .16 * Math.random(),
+      pan: distance < .5 ? 0 : .6 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance),
+    })
+  }
   function playOnce(buffer, delay = 0) {
     if (!buffer) return
     const source = context.createBufferSource()
@@ -974,6 +985,7 @@ export function walkAmbience(data, state, notify) {
     capClick,
     firework,
     cracker,
+    forage,
     thunder,
     purr,
     rockSignal,

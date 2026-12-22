@@ -447,7 +447,8 @@ test('inventory slots are stable across stock changes, exchange numbers and surv
   for (const bad of [['nothing', '9'], ['lens', '10'], ['lens', 1], ['__proto__', '3']]) bag.assignSlot(...bad)
   const after = pocket(undefined, storage)
   assert.equal(after.slotFor('rockets'), '0')
-  assert.deepEqual(Array.from('01234', after.itemAt), ['rockets', 'sparklers', undefined, 'lens', 'snowball'])
+  // Berries and burs start on 0, so they changed places with the rockets.
+  assert.deepEqual(Array.from('01234', after.itemAt), ['rockets', 'sparklers', 'finds', 'lens', 'snowball'])
   assert.ok(after.stored.has('rockets') && after.rockets === 4)
   data = JSON.stringify({ ...after.state(), slots: { ...after.state().slots, rockets: '3' } })
   assert.deepEqual(Array.from('1234', pocket(undefined, storage).itemAt), first)

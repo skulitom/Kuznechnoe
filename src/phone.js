@@ -35,12 +35,14 @@ import {
   SprayCan,
   PartyPopper,
   Bomb,
+  Cherry,
 } from 'lucide'
 import { albumCats as cats, visitors, outNow } from './cats.js'
 import { album, badges, heldItem, slotKeys, themes } from './pocket.js'
 import { secrets } from './secrets.js'
 import { cans } from './sprayPlan.js'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
+import { findIds } from './foragePlan.js'
 import { tr, english } from './language.js'
 import { lakeWallpaper, catPortrait, graniteScene, quarryScene } from './phoneArt.js'
 import { quarryDistance } from './quarry.js'
@@ -182,7 +184,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
     const name = tr('Бинокль', 'Binoculars')
     const putAway = tr('Убрать', 'Put away'), hold = tr('Взять', 'Hold')
     const labels = { lens: name, rockets: tr('Ракеты', 'Firework rockets'),
-      sparklers: tr('Бенгальские огни', 'Sparklers'), snowball: tr('Снежок', 'Snowball'),
+      sparklers: tr('Бенгальские огни', 'Sparklers'), snowball: tr('Снежок', 'Snowball'), finds: tr('Находки', 'Gathered'),
       ...Object.fromEntries([...cans.map(c => [c.id, text(c.name)]), ...crackerIds.map(id => [id, text(crackerKinds[id].name)])]) }
     function shortcut(id) {
       const key = bag.slotFor(id)
@@ -247,6 +249,18 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       </div>
       <div class="itemActions"><button data-hold="${id}" ${disabled}>${s.can === id ? putAway : hold}</button></div>
     </div>`
+    const amounts = { berries: s.berries || 0, burs: s.burs || 0 }
+    const findNames = { berries: tr('Земляника', 'Wild strawberries'), burs: tr('Репьи', 'Burs') }
+    const finds = `<div class="item">
+      <div class="entry">${icon(Cherry, 36)}
+        <div><b>${findIds.filter(id => amounts[id]).map(id => `${findNames[id]} × ${amounts[id]}`).join('<br>')}</b>
+        <small>${amounts.berries ? amounts.burs ? tr('Ягоды съешьте, репьи бросьте', 'Eat the berries, throw the burs') : tr('Коснитесь, чтобы съесть', 'Tap to eat one')
+          : tr('Бросьте в друга, и репей прицепится', 'Throw one at a friend and it sticks')}</small></div>
+        ${shortcut('finds')}
+      </div>
+      <div class="itemActions">${findIds.filter(id => amounts[id]).map(id =>
+        `<button data-hold="${id}" ${disabled}>${s.finds === id ? putAway : hold}${amounts.berries && amounts.burs ? ' · ' + findNames[id] : ''}</button>`).join('')}</div>
+    </div>`
     const banger = id => {
       const away = bag.stored.has(id)
       return `<div class="item">
@@ -262,7 +276,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
     </div>`
     }
     const cards = { ...Object.fromEntries(crackerIds.map(id => [id, bag.crackers(id) && banger(id)])), ...Object.fromEntries(cans.map(c => [c.id, bag.cans.has(c.id) && spray(c)])), lens, rockets: (bag.rockets || planted) && rockets,
-      sparklers: (bag.sparklers || s.sparkler) && sparklers, snowball: s.hasSnowball && snowball }
+      sparklers: (bag.sparklers || s.sparkler) && sparklers, snowball: s.hasSnowball && snowball, finds: (amounts.berries || amounts.burs) && finds }
     return `<small class="slotHint">${tr('Цифра берёт предмет или убирает его. Нажмите на номер, чтобы сменить клавишу.',
       'Press a number to hold or put away an item. Select its number to change the key.')}</small>` + [false, true].map(archive => {
       const items = Array.from(slotKeys, bag.itemAt).filter(id => cards[id] && bag.stored.has(id) === archive).map(id => cards[id])
@@ -300,7 +314,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
     page = view
 
     const itemTypes = 1 + Number(!!(bag.rockets || s.planted.length)) + Number(!!(bag.sparklers || s.sparkler)) + Number(!!s.hasSnowball) + bag.cans.size +
-      crackerIds.filter(id => bag.crackers(id)).length
+      crackerIds.filter(id => bag.crackers(id)).length + Number(!!(s.berries || s.burs))
     const apps = {
       achievements: [tr('Достижения', 'Achievements'), Trophy, bag.earned.size, Object.keys(badges).length],
       cats: [tr('Кошки', 'Cats'), Cat, bag.seen.size, cats.length],
