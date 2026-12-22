@@ -12,6 +12,7 @@ const { PI, sin, cos, max, floor } = Math
 const lit = (color, k = 1.3) => new T.Color(color).multiplyScalar(k)
 const plaster = lit(0xf4efe2, 1.28), paint = lit(0xa9cdd0, 1.26), band = 0x4f8a9c, trim = lit(0xf6f3ea, 1.2)
 const pine = 0xdcb071, oak = 0xb98148, dark = 0x6f4a30, blue = 0x2f6f9f, white = lit(0xf7f7f2, 1.2), steel = 0xb4b8b6, ink = 0x2b2f35
+const pale = lit(0x5f9cc4, 1.15)
 const long = room.back - room.front, wide = room.right - room.left
 
 // Each bay of the wall shelves, lowest shelf first, read from left to right.
@@ -250,12 +251,12 @@ function beachEnd(kit) {
 }
 
 // A glass case on a painted base. v runs from the seller to the customer.
-function showcase({ classics, glass, shop }, w, l, r, rows, { base = 0.46, top = 0.98, shelves = [0.5, 0.75] } = {}) {
-  const t = (l + r) / 2, long = r - l, deep = counter
+export function showcase({ classics, glass, shop }, w, l, r, rows, { base = 0.46, top = 0.98, shelves = [0.5, 0.75], deep = counter, coat = blue, inset = pale } = {}) {
+  const t = (l + r) / 2, long = r - l
   w.box(t, 0.06, deep / 2 - 0.02, long, 0.12, deep - 0.1, ink)
-  w.box(t, (0.12 + base) / 2, deep / 2, long, base - 0.12, deep, blue)
+  w.box(t, (0.12 + base) / 2, deep / 2, long, base - 0.12, deep, coat)
   const n = max(1, Math.round(long / 0.78))
-  for (let i = 0; i < n; i++) w.box(l + (i + 0.5) * long / n, (0.12 + base) / 2, deep + 0.006, long / n - 0.09, base - 0.2, 0.016, lit(0x5f9cc4, 1.15))
+  for (let i = 0; i < n; i++) w.box(l + (i + 0.5) * long / n, (0.12 + base) / 2, deep + 0.006, long / n - 0.09, base - 0.2, 0.016, inset)
   w.box(t, base + 0.012, deep / 2, long, 0.026, deep, white)
   w.box(t, (base + top) / 2, 0.012, long, top - base, 0.02, white)
   const [x, , d] = w.at(t, 0, deep / 2), along = w.nx ? [deep, base, long] : [long, base, deep]
@@ -277,13 +278,13 @@ function showcase({ classics, glass, shop }, w, l, r, rows, { base = 0.46, top =
 }
 
 // A plain wooden top on the same base, to serve over.
-function board(kit, w, l, r) {
-  const t = (l + r) / 2, long = r - l, n = max(1, Math.round(long / 0.78)), [x, , d] = w.at(t, 0, counter / 2)
-  w.box(t, 0.06, counter / 2 - 0.02, long, 0.12, counter - 0.1, ink)
-  w.box(t, 0.53, counter / 2, long, 0.82, counter, blue)
-  for (let i = 0; i < n; i++) w.box(l + (i + 0.5) * long / n, 0.53, counter + 0.006, long / n - 0.09, 0.68, 0.016, lit(0x5f9cc4, 1.15))
-  w.box(t, 0.96, counter / 2, long + 0.02, 0.04, counter + 0.05, pine)
-  kit.shop.wall(x, 0.49, d, ...(w.nx ? [counter, 0.98, long] : [long, 0.98, counter]))
+export function board(kit, w, l, r, { deep = counter, coat = blue, inset = pale, top = pine } = {}) {
+  const t = (l + r) / 2, long = r - l, n = max(1, Math.round(long / 0.78)), [x, , d] = w.at(t, 0, deep / 2)
+  w.box(t, 0.06, deep / 2 - 0.02, long, 0.12, deep - 0.1, ink)
+  w.box(t, 0.53, deep / 2, long, 0.82, deep, coat)
+  for (let i = 0; i < n; i++) w.box(l + (i + 0.5) * long / n, 0.53, deep + 0.006, long / n - 0.09, 0.68, 0.016, inset)
+  w.box(t, 0.96, deep / 2, long + 0.02, 0.04, deep + 0.05, top)
+  kit.shop.wall(x, 0.49, d, ...(w.nx ? [deep, 0.98, long] : [long, 0.98, deep]))
 }
 
 const pies = ['vatrushka', 'bulochka', 'pirozhok', 'sloyka']
@@ -303,27 +304,30 @@ function pieCase(kit, w, l, r) {
   w.box(t, top, 0.23, r - l + 0.02, 0.014, 0.36, 0xd7e4e4)
 }
 
-function deskThings({ box, cylinder, produce, print }) {
-  const top = 0.98, d = wings.back.front + 0.3
-  // Scales with a dial on both sides, and a pan on each arm.
-  const s = 5.98
+// Scales with a dial on both sides, and a pan on each arm.
+export function scales({ box, cylinder, print }, s, top, d) {
   box(s, top + 0.07, d, 0.5, 0.11, 0.26, 0xe3e7e4)
   for (const k of [-1, 1]) { cylinder(s + k * 0.17, top + 0.14, d, 0.013, 0.05, steel); cylinder(s + k * 0.17, top + 0.168, d, 0.115, 0.012, 0xdde1e1) }
   box(s, top + 0.27, d, 0.07, 0.32, 0.09, 0xe3e7e4)
   box(s, top + 0.46, d, 0.25, 0.19, 0.05, 0xe3e7e4)
   print('dial', s, top + 0.465, d - 0.028, 0.23, 0.17)
   print('dial', s, top + 0.465, d + 0.028, 0.23, 0.17, 0, 1)
-  // The till, and a saucer for change.
-  const t = 6.96
+}
+// The till. Its sum is turned to the customer.
+export function register({ box, print }, t, top, d) {
   box(t, top + 0.075, d + 0.04, 0.38, 0.15, 0.38, 0xd8d3c2)
   box(t, top + 0.175, d - 0.01, 0.34, 0.07, 0.22, 0xc7c1ae, 0, -0.2)
   box(t, top + 0.27, d - 0.14, 0.27, 0.12, 0.06, 0x4c5054)
   print('till', t, top + 0.272, d - 0.172, 0.24, 0.072)
   for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) box(t - 0.13 + i * 0.045, top + 0.215 + k * 0.008, d - 0.04 + k * 0.04, 0.034, 0.018, 0.03, i > 4 ? 0xb5302a : 0xf4f2ea)
-  cylinder(6.5, top + 0.008, d - 0.12, 0.072, 0.014, 0x8fb7c0)
-  for (let i = 0; i < 4; i++) cylinder(6.475 + 0.03 * (i % 2), top + 0.018, d - 0.135 + 0.03 * (i >> 1), 0.013, 0.004, i % 2 ? 0xd2b15d : steel)
-  // A wooden abacus, still in use.
-  const u = 6.5, v = d + 0.12
+}
+// A saucer for change.
+export function saucer({ cylinder }, x, top, d) {
+  cylinder(x, top + 0.008, d, 0.072, 0.014, 0x8fb7c0)
+  for (let i = 0; i < 4; i++) cylinder(x - 0.025 + 0.03 * (i % 2), top + 0.018, d - 0.015 + 0.03 * (i >> 1), 0.013, 0.004, i % 2 ? 0xd2b15d : steel)
+}
+// A wooden abacus, still in use.
+export function abacus({ box, produce }, u, top, v) {
   box(u, top + 0.012, v, 0.25, 0.018, 0.2, dark)
   for (const k of [-1, 1]) { box(u + k * 0.125, top + 0.022, v, 0.016, 0.034, 0.22, oak); box(u, top + 0.022, v + k * 0.105, 0.25, 0.034, 0.014, oak) }
   for (let i = 0; i < 5; i++) for (let k = 0; k < 10; k++) produce(u - 0.104 + k * 0.018 + (k > 2 + (i * 3) % 6 ? 0.04 : 0), top + 0.036, v - 0.08 + i * 0.04, 0.0085, 0.013, 0.013, k === 4 || k === 5 ? ink : 0xb8743a)
@@ -472,7 +476,11 @@ export function fitOut(kit, floorMap) {
   board(kit, north, from + 2.3, to - 1.36)
   showcase(kit, north, to - 1.36, to - counter, ['zefir limon ptichka', 'vdohnov alenka babaev'])
   board(kit, north, to - counter, to)
-  deskThings(kit)
+  const desk = wings.back.front + 0.3
+  scales(kit, 5.98, 0.98, desk)
+  register(kit, 6.96, 0.98, desk)
+  saucer(kit, 6.5, 0.98, desk - 0.12)
+  abacus(kit, 6.5, 0.98, desk + 0.12)
   shopkeeper(kit, print, { position: seller, hair: 0x8a5a3a, apron: 0x2f6f9f, shirt: 0xf3efe4, skin: 0xf6c4a2 })
   iceCream(kit)
   customers(kit)

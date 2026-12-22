@@ -40,6 +40,7 @@ const tastes = {
   tarhun: ['Зелёный, как и положено', 'Green, just as it should be'],
   treugolnik: ['Главное — не сжимать пакет', 'The trick is not to squeeze the carton'],
   kruzhka: ['Холодный, прямо из бочки!', 'Cold, straight from the barrel!'],
+  gazirovka: ['С двойным сиропом!', 'With a double shot of syrup!'],
   alenka: ['Та самая, с того же фантика', 'The very one, in the same old wrapper'],
   korovka: ['Тянется и тает', 'Chewy outside, melting inside'],
   gematogen: ['Полезный! Так говорили в аптеке', 'Good for you! So the chemist always said'],

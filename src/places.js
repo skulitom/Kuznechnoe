@@ -1278,7 +1278,7 @@ export const places = [
     id: 'tsentralnaya',
     shortRu: 'Дворик на Центральной',
     aboutRu:
-      'Во дворе между домами 14 и 16 стоят два магазина: кирпичный 3А и «Эверест» под шиферной крышей. В «Эверест» можно зайти: внутри продукты, мороженое и всё для пляжа. С боковой улицы видно длинное здание из светлого кирпича с деревянной верандой, поленницей и садом с теплицами.',
+      'Во дворе между домами 14 и 16 стоят два магазина: кирпичный 3А и «Эверест» под шиферной крышей. Зайти можно в оба: в «Эвересте» продукты, мороженое и всё для пляжа, а в 3А зал самообслуживания с мозаикой, живыми карпами и газировкой из автомата. С боковой улицы видно длинное здание из светлого кирпича с деревянной верандой, поленницей и садом с теплицами.',
     name: 'Tsentralnaya shops',
     ru: 'Центральная улица, 1–3А',
     label: 'Tsentralnaya shops',
@@ -1300,7 +1300,7 @@ export const places = [
     photos: ['tsentralnaya'],
     render: true,
     about:
-      'Two small shops share the yard between Nos. 14 and 16: No. 3А in cream brick, and Everest under a long slate roof. Go into Everest for groceries, ice cream and things for the beach. From the side street you see a pale brick building with a timber porch, a woodpile and a garden with greenhouses.',
+      'Two small shops share the yard between Nos. 14 and 16: No. 3А in cream brick, and Everest under a long slate roof. Both are open: Everest sells groceries, ice cream and things for the beach, and No. 3А is a self-service grocery with a mosaic, live carp and soda water machines. From the side street you see a pale brick building with a timber porch, a woodpile and a garden with greenhouses.',
   },
   {
     id: 'pine-road',

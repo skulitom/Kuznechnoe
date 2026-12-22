@@ -7,7 +7,7 @@ import { range } from './marketRange.js'
 import { sizes } from './marketShelves.js'
 import { wrapper } from './marketPrint.js'
 import { bottleShape, bottles, snackShape, sodaIds } from './marketProducts.js'
-import { food } from './foodPlan.js'
+import { food, glasses } from './foodPlan.js'
 
 // Food as it is held: the same printed packs as on the shelves at their real
 // size, opened, sipped and bitten. The origin is in the grip. Models share
@@ -378,7 +378,7 @@ const flat = new Set(['vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek']
 const holds = { glass: .4, pet: .33, milk: .36, tin: .5, tub: .45, gable: .42, block: .42, pillow: .42, pyramid: .3, soda: .42 }
 
 function glassware(id) {
-  const [color, full, mug] = { kruzhka: [0x6b3210, 1, true], soktomat: [0xb5331c, 1], sokyabloko: [0xd9a03a, .92], sokbereza: [0xe6ecdc, .6] }[id]
+  const [color, full, mug] = { kruzhka: [0x6b3210, 1, true], soktomat: [0xb5331c, 1], sokyabloko: [0xd9a03a, .92], sokbereza: [0xe6ecdc, .6], gazirovka: [0xe58a5e, .72] }[id]
   const r = mug ? .041 : .034, h = mug ? .125 : .115, group = new T.Group()
   const fill = new T.Mesh(new T.CylinderGeometry(r * .9, r * .82, 1, 28).translate(0, .5, 0), liquid(color, full)), head = mug && new T.Mesh(new T.CylinderGeometry(r * .9, r * .9, .012, 28), liquid(0xf3e6c8, 1))
   const wall = new T.Mesh(new T.LatheGeometry([[.001, r * .8], [.004, r * .92], [h, r], [h + .001, r - .002], [h, r - .003], [.012, r * .86]].map(([y, a]) => new T.Vector2(a, y)), 28), liquid(0xdcebe9, .3))
@@ -403,7 +403,7 @@ function glassware(id) {
 // hand how to close round it, and `lips` is the point that goes to the mouth.
 export function foodModel(id) {
   const { way, portions } = food(id), group = new T.Group()
-  if (['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza'].includes(id)) {
+  if (glasses.has(id)) {
     const { group: glass, show, size: [w, h, d], grip } = glassware(id)
     group.add(glass)
     return { group, hold: ['wrap', w / 2, d / 2, 2], lips: new T.Vector3(0, h - grip, 0), show: left => show(left / portions) }

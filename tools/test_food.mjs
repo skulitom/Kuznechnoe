@@ -5,6 +5,8 @@ import { cards, classics } from '../src/classicRange.js'
 import { carryView } from '../src/carryHand.js'
 import { everestRoom } from '../src/everest.js'
 import { everestShop } from '../src/everestPlan.js'
+import { gastronomRoom } from '../src/gastronom.js'
+import { gastronom } from '../src/gastronomPlan.js'
 import { foodModel } from '../src/foodModel.js'
 import { again, count, food, foodIds, isFood, left, mealPose, mealTime, openTime, roomFor, sealed, swallow } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
@@ -25,7 +27,7 @@ const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addC
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
 globalThis.Path2D ??= class { rect() {} }
 
-const surface = () => new T.Texture(), all = { mode: 'walk', sunSwing: 0, sunLift: 0, everestSwing: 0, ...openAllDay }
+const surface = () => new T.Texture(), all = { mode: 'walk', sunSwing: 0, sunLift: 0, everestSwing: 0, gastronomSwing: 0, ...openAllDay }
 class Batch {
   p = []
   face(points, colour, uv, order = [0, 1, 2, 0, 2, 3]) { for (const i of order) this.p.push(...points[i]) }
@@ -49,9 +51,25 @@ const shops = {
   market: { ...open(scene => installMarket(scene, surface, new T.Texture(), { lemonade: new T.Texture(), korochki: new T.Texture() })), inside: inShop, blocked: (x, z) => shopBlocked(x, z, all) },
   sun: { ...open(scene => installSunShop(scene, surface)), inside: inSunShop, blocked: (x, z) => sunBlocked(x, z, all, false) },
   everest: { ...open(scene => everestRoom({ scene, frame, surface, Batch })), inside: everestShop.inside, blocked: (x, z) => everestShop.blocked(x, z, all) },
+  gastronom: { ...open(scene => gastronomRoom({ scene, frame, surface, Batch })), inside: gastronom.inside, blocked: (x, z) => gastronom.blocked(x, z, all) },
   grocer: { ...open(scene => grocer({ shop: { local, box() {} }, scene, surface, Batch })), inside: inGrocer, blocked: (x, z) => grocerBlocked(x, z, all) },
 }
 const world = (shop, g) => new T.Vector3(g.x, g.y, g.z).applyMatrix4(shop.parent.matrixWorld)
+
+test('a soda machine pours another glass after a short wait', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const [shop] = shops.gastronom.stalls, machines = shop.goods.filter(g => g.refill)
+  assert.deepEqual(machines.map(g => g.id), ['gazirovka', 'gazirovka'])
+  for (const ware of machines) {
+    takeWare({ ware, shop })
+    assert.ok(ware.gone)
+    t.mock.timers.tick(ware.refill * 1000 - 1)
+    assert.ok(ware.gone, 'it takes its time')
+    t.mock.timers.tick(1)
+    assert.ok(!ware.gone)
+  }
+  assert.ok(!shop.taken, 'nothing is missing from the shelves')
+})
 
 test('the menu holds only what can be eaten on the spot', () => {
   assert.equal(new Set(foodIds).size, foodIds.length)
