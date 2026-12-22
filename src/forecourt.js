@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { bearing, railPoint } from './stationPlan.js'
+import { bearing, railPoint, yardPanels, yardCars } from './stationPlan.js'
 import { paving } from './paving.js'
 
 const tau = Math.PI * 2
@@ -19,6 +19,7 @@ export function forecourt({
   footway,
   plants,
   gravel,
+  gravelProfile,
   roadLookup,
   Batch,
   surface,
@@ -285,17 +286,64 @@ export function forecourt({
   facade(wc, 6.056, 3.371, 2.83, 0xcecbc2)
   wc.box(0, 2.859, 0, 6.46, 0.198, 3.89, 0x545a5b)
   for (const x of [-1.45, 1.45]) entrance(wc, x, 1.72, 0.091, 0x565f67, 0x495763)
+  // Low brick service building south of the ticket office. The winter
+  // view shows the sloping fascia through the trees, with a dark opening.
+  const store = site(81.78, -21.46, 10.12, -0.005)
+  facade(store, 6, 8.36, 3.13, 0xbcb9a6, true)
+  const lean = x => 3.44 + x * 0.08
+  for (const x of [-3.06, 3.06]) {
+    const h = lean(x) - 3.08
+    store.box(x, 3.08 + h / 2, 0, 0.14, h, 9.14, 0x645e55)
+  }
+  for (const side of [-1, 1]) {
+    const a = side * 4.58
+    solid.face([store.local(-3.28, 3.07, a), store.local(3.28, 3.07, a),
+      store.local(3.28, lean(3.28), a), store.local(-3.28, lean(-3.28), a)], 0x555655)
+    rod(store.local(-3.39, lean(-3.39), a), store.local(3.39, lean(3.39), a), 0.069, metal)
+    store.box(0, 1.28, side * 4.2, 2.78, 2.57, 0.093, 0x484b48)
+    for (const j of [-1, 1]) {
+      store.box(j * 0.67, 1.27, side * 4.267, 1.3, 2.46, 0.048, 0x50615b)
+      store.box(j * 0.12, 1.11, side * 4.31, 0.047, 0.21, 0.052, metal)
+    }
+  }
+  tops.face([[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j]) => store.local(3.35*i, lean(3.35*i), 4.58*j)), 0x787976)
+  roundServiceHouse({ site, rod, panels, tops, solid })
   const facadeMesh = panels.finish(scene, skin, {}, true)
   facadeMesh.material.emissiveMap = skin
   facadeMesh.material.emissive.set(0x28251f)
-  landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel, plants, random, roadLookup })
+  landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel, gravelProfile, plants, random, roadLookup })
 }
 
-function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel, plants, random, roadLookup }) {
+// Nine mapped corners define a nearly circular, flat-roofed building.
+// The vent and blue-grey door are visible from above the road in 2021.
+function roundServiceHouse({ site, rod, panels, tops, solid }) {
+  const { local, box } = site(-53.08, -33.95, 10.12)
+  const rim = (i, r, y) => local(r * Math.cos(i * tau / 36), y, r * Math.sin(i * tau / 36))
+  for (let i = 0; i < 36; i++) {
+    const a = i / 7.2, b = (i + 1) / 7.2
+    const band = (r, low, high) => [rim(i, r, high), rim(i + 1, r, high), rim(i + 1, r, low), rim(i, r, low)]
+    solid.face(band(3.24, -0.25, 0.45), 0x766f64)
+    panels.face(band(3.19, 0.44, 2.97), 0xe5e4d4, [a, 0.999, b, 0.999, b, 0.506, a, 0.506])
+    solid.face(band(3.34, 2.91, 3.09), 0x535557)
+    tops.face([rim(i, 3.34, 3.09), rim(i + 1, 3.34, 3.09), local(0, 3.21, 0)], 0x828383, null, [0, 1, 2])
+  }
+  const door = site(-53.08, -33.95, 10.12, 1.05)
+  door.box(0, 1.15, -3.12, 1.45, 2.34, 0.28, 0x4f5c58)
+  door.box(0, 1.14, -3.275, 1.28, 2.16, 0.052, 0x627d80)
+  door.box(0.47, 1.06, -3.342, 0.053, 0.228, 0.07, 0x403e37)
+  for (let j = 0; j < 5; j++) door.box(0, 1.71 + j * 0.072, -3.31, 0.83, 0.041, 0.047, 0x374344)
+  box(0, 3.77, 0, 0.79, 1.29, 0.79, 0x454c49)
+  for (let j = 0; j < 6; j++) box(0, 4.02 + 0.092 * j, 0, 1.06, 0.048, 1.06, 0x6b7373)
+  box(0, 4.59, 0, 1.26, 0.13, 1.26, 0x526665)
+  rod(local(-0.76, 3.13, 0), local(-0.76, 4.75, 0), 0.059, 0x343531)
+}
+
+function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel, gravelProfile, plants, random, roadLookup }) {
+  const repeat = 4.72
   const pave = (coords, material = apron, col = 0xd4cbbf, dy = 0.099) => {
     paving(
       material,
-      coords.map(([u, w]) => [...railPoint(u, w), u / 4.72, w / 4.72]),
+      coords.map(([u, w]) => [...railPoint(u, w), u / repeat, w / repeat]),
       dy,
       new T.Color(col),
       H,
@@ -342,7 +390,36 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
   rect(28.15, -28.04, 61.53, -25.78)
   // Follow the skewed shop wall, with a continuous hard shoulder to the
   // road. Opposite, the hedge opens around a gravel parking bay.
-  rect(-48.69, -60.22, -36.24, -46, apron, 0xa39b91)
+  // On this apron UVs hold the station coordinates. Pass their scale
+  // to the gravel shader so the tyre tracks line up with the gate.
+  const start = gravel.vertices.length / 3
+  pave([[-60.2, -60.22], [-57.6, -46.7], [-54.38, -39.75], [-42, -39.75],
+    [-36.24, -46], [-36.24, -60.22]], gravel, 0xa2988c, 0.105)
+  gravelProfile.record(start, gravel.vertices.length / 3, 0, repeat)
+  for (const [u, w, v, z, tint, gate] of yardPanels) {
+    const length = Math.hypot(v - u, z - w)
+    const fence = site(u, w, ground((u + v) / 2, (w + z) / 2), Math.atan2(z - w, v - u))
+    const count = gate ? 1 : Math.ceil(length / 2)
+    const span = length / count
+    for (let i = 0; i <= count; i++) {
+      const at = i * span
+      if (!gate) fence.box(at, 0.99, 0, 0.132, 2.55, 0.136, 0x515354)
+      if (i === count) break
+      const mid = at + span / 2
+      fence.box(mid, gate ? 1.16 : 0.99, 0, span - 0.021, gate ? 2.02 : 2.34, 0.07, tint)
+      fence.box(mid, 2.175, 0, span, 0.049, 0.106, 0x555655)
+      for (let j = 0.11; j < span; j += 0.215)
+        fence.box(at + j, gate ? 1.16 : 0.99, 0, 0.047, gate ? 2.01 : 2.33, 0.11, tint)
+      if (gate) {
+        const inside = Math.sign(v - u)
+        fence.box(mid, 0.23, 0, span - 0.02, 0.13, 0.13, 0x51342e)
+        fence.box(span - 0.043, 1.16, 0, 0.08, 2.03, 0.128, 0x633632)
+        fence.box(span - 0.17, 1.13, -inside * 0.07, 0.044, 0.29, 0.085, 0x575755)
+        rod(fence.local(0.08, 0.3, inside * 0.064),
+          fence.local(span - 0.08, 2.125, inside * 0.064), 0.038, 0x693c36)
+      }
+    }
+  }
   rect(-36.24, -60.22, -18.09, -57.27, apron, 0xa39889)
   pave([[-32.7, -65.65], [-11.6, -65.65], [-14.5, -73.74], [-27.6, -74.2], [-32.3, -69.99]],
     gravel, 0xb6aa9a, 0.105)
@@ -378,7 +455,7 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     const [x, z] = railPoint(u, w)
     const foliage = [h, 4 + Math.floor(random() * 4), random(), random(), random()]
     // Break the hedge where the side lanes meet Privokzalnaya.
-    if (u < -46 && roadLookup.blocked(x, z, null, h * 0.94)) return
+    if (u < -46 && ((u > -62 && w > -61) || roadLookup.blocked(x, z, null, h * 0.94))) return
     if (u > -34.7 && u < -10.2 && w < -63) return
     plants.shrubs.push(x, H(x, z), z, ...foliage)
   }
@@ -391,6 +468,8 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     }
   }
   for (const [u, w, h, k] of [
+    [-60.1, -45.3, 9.82, 0], [-58.87, -42.6, 8.44, 2],
+    [-47.8, -36.67, 8.41, 0],
     [-5.1, -53.34, 12, 1],
     [0.54, -49.12, 8.35, 3],
     [17.04, -50.92, 10, 0],
@@ -447,7 +526,7 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     for (let j = 0; j < count; j++) {
       const u = a + (c - a) * random(), w = b + (d - b) * random()
       const h = 0.158 + random() ** 2 * 0.371
-      if (u > -33 && u < -11 && w < -63) continue
+      if ((u > -33 && u < -11 && w < -63) || (u > -60 && u < -50 && w > -61)) continue
       const [x, z] = railPoint(u, w)
       plants.meadow.push(x, H(x, z) - 0.038, z, h)
     }
@@ -505,12 +584,37 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
       f.box(0, 0.937, -0.912, 0.164, 2.198, 0.083, 0x494139)
     }
   }
-  // Two normal parking bays beside the shop, under the northern gable.
-  for (const [u, w, color] of [
-    [-39.36, -54.371, 0xadaeae],
-    [-42.42, -54.79, 0x31435c],
-  ]) {
-    const { local, box } = site(u, w, null, -Math.PI / 2 + 0.056)
+  // Tufts along the garage wall and on the splayed gravel margins.
+  for (let i = 0; i < 430; i++) {
+    const t = random(), v = random()
+    const u = i < 250 ? -36.54 - t * 5.2 : -58.24 + 3.36 * t - v
+    const w = i < 250 ? -48.95 + 6.1 * t + v * 1.74 : -46.68 + t * 7
+    const [x, z] = railPoint(u, w)
+    plants.meadow.push(x, H(x,z) + .025, z, .15 + .21 * random())
+  }
+  // Whitewashed brick below a dark plank gable and a rusty double door.
+  const garageEnd = site(-34.05, -47.37, 11.072, Math.PI / 2 - 0.022)
+  for (let i = -17; i <= 17; i++) {
+    const h = 1.84 * (1 - Math.abs(i) / 18)
+    garageEnd.box(i * 0.209, 3.11 + h / 2, 0.045, 0.206, h, 0.057, i % 3 ? 0x565451 : 0x484845)
+  }
+  garageEnd.box(0, 4.11, 0.082, 0.553, 0.318, 0.062, 0x99603f)
+  const lockup = site(-36.1, -50.775, 10.88, Math.PI / 2 - 0.032)
+  lockup.box(0, 0.94, -1.11, 3.08, 2.27, 2.17, 0x794a39)
+  lockup.box(0, 2.118, -1.11, 3.25, 0.107, 2.51, 0x57514b)
+  for (let i = 0; i < 13; i++)
+    lockup.box(1.55, 0.95, -0.09 - i * 0.164, 0.038, 2.19, 0.06, i % 3 ? 0x674233 : 0x7f4e33)
+  for (const s of [-1, 1]) {
+    lockup.box(s * 0.7, 0.96, 0, 1.377, 2.07, 0.118, 0x72483b)
+    for (const y of [0.32, 1.61]) lockup.box(s * 1.25, y, 0.088, 0.218, 0.095, 0.057, 0x45332a)
+    for (let i = 0; i < 7; i++) {
+      const h = 0.39 + 0.267 * Math.sin(i * 1.73 + s)
+      lockup.box(s * (0.14 + i * 0.161), 1.43 - h * 0.5, 0.062, 0.136, h, 0.008, 0x606362)
+    }
+    lockup.box(s * 0.141, 1.01, 0.084, 0.048, 0.24, 0.074, 0x514a40)
+  }
+  for (const [u, w, color, angle] of yardCars) {
+    const { local, box } = site(u, w, ground(u, w) + 0.085, angle)
     box(0, 0.491, 0, 4.181, 0.573, 1.733, color)
     box(-0.291, 0.85, 0, 2.851, 0.282, 1.679, color)
     box(-0.28, 1.116, 0, 2.541, 0.511, 1.53, 0x34444a)
@@ -520,7 +624,7 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
         rod(local(k * 1.294, 0.329, s * 0.692), local(k * 1.294, 0.329, s * 0.909), 0.329, 0x262626)
         rod(local(k * 1.294, 0.329, s * 0.911), local(k * 1.294, 0.329, s * 0.921), 0.214, 0x838588)
         box(k * 2.11, 0.596, s * 0.527, 0.046, 0.194, 0.441, k > 0 ? 0xe2dbc5 : 0xa33323)
-        box(k * 2.116, 0.343, 0, 0.074, 0.189, 1.741, 0x383839)
+        if (s > 0) box(k * 2.116, 0.343, 0, 0.074, 0.189, 1.741, 0x383839)
       }
       for (const k of [-1.508, -0.095, 0.967]) box(k, 1.139, 0.769 * s, 0.079, 0.518, 0.068, color)
       solid.face(
@@ -532,16 +636,19 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
         ],
         0x3b4b51,
       )
-      solid.face(
-        [
-          local(0.94, 1.396, -0.766),
-          local(0.94, 1.396, 0.766),
-          local(1.469, 0.774, 0.84),
-          local(1.469, 0.774, -0.84),
-        ],
-        0x415155,
-      )
       rod(local(0.94, 1.393, s * 0.772), local(1.469, 0.774, 0.84 * s), 0.046, color)
+      box(1.146, 0.981, s * 0.91, 0.136, 0.108, 0.199, color)
     }
+    solid.face(
+      [
+        local(0.94, 1.396, -0.766),
+        local(0.94, 1.396, 0.766),
+        local(1.469, 0.774, 0.84),
+        local(1.469, 0.774, -0.84),
+      ],
+      0x415155,
+    )
+    box(2.108, 0.568, 0, 0.065, 0.226, 0.67, 0x272829)
+    box(2.156, 0.355, 0, 0.024, 0.118, 0.516, 0xdedcd6)
   }
 }

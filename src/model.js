@@ -1075,7 +1075,10 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     }
   }
   stadium({ scene, H, frame, rod, solid, assets, season, strip, footway, apron, plants, Batch, surface })
-  forecourt({ frame, scene, H, rod, cable, solid, tops, assets, apron, footway, gravel, plants, Batch, surface, roadLookup })
+  forecourt({
+    frame, scene, H, rod, cable, solid, tops, assets, apron, footway, gravel, plants,
+    Batch, surface, roadLookup, gravelProfile: profiles.get(gravel),
+  })
   const petals = new Batch()
   forkGarden({ plants, petals, H, roadLookup })
   houseOfCulture({

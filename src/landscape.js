@@ -50,7 +50,7 @@ import { powerClearing, onPowerApron } from './substationPlan.js'
 import { inStationYard } from './stationYard.js'
 import { stationClearing } from './stationGardens.js'
 import { onRailApproach } from './levelCrossing.js'
-import { onForecourt, railLocal } from './stationPlan.js'
+import { onForecourt, onYardDrive, railLocal } from './stationPlan.js'
 import { onPlaza } from './plazas.js'
 import * as T from 'three'
 import { billboardTiles } from './spatialBatches.js'
@@ -1453,7 +1453,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
           if (a > 310 && a < 333 && b > 18 && b < 38) continue
           if (a > 254 && a < 300 && b > -152 && b < -80) continue
           if (a > 570 && a < 594 && b > -139 && b < -110) continue
-          if (onRailApron(a, b, 0.14) || gardenMargin(a, b) || onPowerApron(a, b, 0.24)) continue
+          if (onRailApron(a, b, 0.14) || onYardDrive(a, b) || gardenMargin(a, b) || onPowerApron(a, b, 0.24)) continue
           if (a > 592 && a < 645 && b > -110 + (a - 596) * 0.45 && roads.blocked(a, b, null, 2.4)) continue
           if (
             onPioneerPaving(a, b, 0.22) || onShopBay(a, b, 0.32) || onCentreBay(a, b, 0.55) ||

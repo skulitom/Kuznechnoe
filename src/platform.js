@@ -231,6 +231,15 @@ export function platform(ctx) {
     [3.6, -7.6, 10, 1],
     [6.9, -8.8, 11.1, 2],
     [8, -12.2, 12, -2],
+    // The July 2013 platform view has a nearly continuous broadleaf
+    // edge. Leave the passage below the steps and the wire posts clear.
+    [56.4, -8.6, 11.7, 1], [62.9, -10.2, 9.7, 0], [69.6, -8.1, 12.6, 3],
+    [75.4, -8.9, 11.4, 2], [84.1, -9.4, 10.6, 1], [90.8, -7.5, 9.8, 0],
+    [99.1, -8.3, 12.5, 2], [109.5, -9.2, 10.2, 3], [120.2, -7.5, 9.1, 0],
+    // Dark spruce groups flank the approach opposite the brick store.
+    [68.3, -52.3, 17.4, -2], [71.6, -53.1, 14.9, -1], [76.1, -50.2, 16.2, -2],
+    [89.4, -51.3, 18.9, -3], [93.6, -53.8, 14.7, -2], [98.1, -50.4, 17.8, -1],
+    [74.6, -33.5, 11.2, 2], [89.3, -29.4, 13.7, 1], [95.1, -38.2, 11.9, 3],
     // Mixed stand in front of the office and the back of the cottages.
     [88, -17, 15.2, -2], [93, -19, 12.4, 2], [111, -17, 18.5, -1],
     [125, -20, 13.7, 1], [133, -6, 17.4, -3], [146, -8, 12.1, 3],
@@ -289,8 +298,7 @@ export function platform(ctx) {
     const post = (v, y) => [u + v * (1 - y / 8.96), y, w]
     for (const v of paired ? [0, -1.43] : [0]) {
       line(post(v, -0.19), post(v, 8.92), 0.131, wood)
-      line(post(v, 0.04), post(v, 0.987), 0.135, 0x807a70)
-      line(post(v, 0.945), post(v, 1.042), 0.139, 0x993e31)
+      line(post(v, 0.04), post(v, 1.34), 0.135, 0xd8d7cc)
     }
     for (const y of [7.7, 8.67]) {
       box(u, y, w, 0.117, 0.131, 3.36, wood)
@@ -311,6 +319,8 @@ export function platform(ctx) {
     line([u, 5.41, w], [u, 6.49, w + 0.28], 0.041, iron)
     line([u, 6.49, w + 0.28], [u, 6.886, w + 0.65], 0.046, iron)
     line([u, 6.86, w + 0.619], [u, 7.07, w + 0.966], 0.105, cap)
+    line([u, 6.97, w + 0.81], [u, 7.33, w + 1.59], 0.09, cap)
+    for (const y of [5.38, 6.35]) line([u, y, w], [u, y + 0.06, w], 0.147, iron)
   }
   return updateTrain
 }

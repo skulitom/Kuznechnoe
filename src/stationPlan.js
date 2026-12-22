@@ -14,6 +14,7 @@ export function railLocal(x, z) {
 export const platformWays = new Set([106170762, 114641074, 178027728, 178027731, 1010803495])
 export const depotBuildings = new Set([
   721857925, 138473109, 178027907, 585774707, 585774708, 460742177, 1302596894,
+  1010803492, 1010803496,
 ])
 export const datum = 10.12 // fitted track bed in height.bin, metres
 export const deck = 1.43,
@@ -192,6 +193,18 @@ export function stationFloor(x, z, base) {
   const h = stationSurface(...railLocal(x, z))
   return h ? datum + h : base
 }
+// Northern service yard. The drive meets the fence at u = -44.45.
+// Keep its painted gates and the narrow returns in the collision plan.
+export const yardPanels = [
+  [-34.13, -43.82, -42.38, -39.92, 0x969a9c],
+  [-42.38, -39.92, -43.53, -38.14, 0x843d39, true],
+  [-46.62, -39.92, -45.47, -38.14, 0x843d39, true],
+  [-46.62, -39.92, -57.9, -39.92, 0x95999a],
+  [-57.9, -39.92, -57.9, -47.4, 0x338069],
+]
+export const yardCars = [
+  [-52.47, -45.25, 0xe1e1d9, -1.86],
+]
 export function depotObstacles() {
   const shapes = []
   function rect(u, w, width, depth, a = 0, surface) {
@@ -230,12 +243,11 @@ export function depotObstacles() {
   rect(31.45, -2.37, 3.36, 0.09, 0, { top: () => datum + deck + 2.375 })
   rect(31.45, -2.02, 2.87, 0.52, 0, { top: () => datum + deck + 0.481 })
   rect(-21.27, -55.24, 6.32, 4.75)
-  rect(-35.99, -50.81, 0.09, 3.08, -0.032, { height: 1.96 }) // metal return beside the grocery
-  for (const [u, w] of [
-    [-39.36, -54.371],
-    [-42.42, -54.79],
-  ])
-    rect(u, w, 4.21, 1.74, -Math.PI / 2 + 0.056)
+  rect(-35, -50.81, 2.2, 3.08, -0.032, { height: 2.18 }) // lock-up beside the grocery
+  for (const [u, w, , angle] of yardCars) rect(u, w, 4.21, 1.74, angle)
+  for (const [u, w, v, z] of yardPanels) {
+    rect((u + v) / 2, (w + z) / 2, Math.hypot(v - u, z - w), 0.11, Math.atan2(z - w, v - u), { height: 2.18 })
+  }
   for (const u of [4.65, 6.03, 12.04, 13.48]) rect(u, -55.09, 1.357, 0.946, 0, { height: 0.94 })
   for (const u of [-17.91, -9.49]) rect(u, -32.883, 0.15, 22.04, 0, { height: 1.96 })
   // railing along the back of the platform, broken at the station steps
@@ -255,8 +267,15 @@ export const seats = [
   [35.7, -6.02],
 ]
 
+export function onYardDrive(x, z) {
+  if (x < 764 || x > 808 || z < 979 || z > 1018) return false
+  const [u, w] = railLocal(x, z)
+  return u >= -60.2 && u <= -36.24 && w >= -60.22 && w <= -40
+}
 export function onForecourt(x, z) {
   if (x < 667 || x > 936 || z < 885 || z > 1161) return false
   const [u, w] = railLocal(x, z)
-  return (u >= -50 && u <= 72 && w >= -99 && w <= 0) || (u < -50 && u >= -128 && w >= -70 && w <= -51)
+  return (u >= -50 && u <= 72 && w >= -99 && w <= 0) ||
+    (u < -50 && u >= -128 && w >= -70 && w <= -51) ||
+    (u >= -61 && u < -50 && w >= -51 && w <= -23)
 }

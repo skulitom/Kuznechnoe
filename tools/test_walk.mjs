@@ -54,6 +54,8 @@ import {
 import { audit } from './check_grades.mjs'
 import {
   railPoint,
+  yardCars as stationYardCars,
+  yardPanels,
   railLocal,
   bearing,
   flights,
@@ -1563,6 +1565,17 @@ test('the post office approach, crossing paths and grocery frontage stay walkabl
     assert.ok(player.start(...p, 0).error, p)
   for (let u = -42; u < -18; u += 0.3) clear(railPoint(u, -59.18))
   assert.ok(player.start(...railPoint(-35.99, -50.81), 0).error)
+})
+
+test('the station service drive clears both red gate leaves while vehicles and fences block entry', () => {
+  const player = walker(town, {}, true, H)
+  for (const u of [-44.82, -44.4, -44.02])
+    for (let w = -56; w <= -32; w += 0.15)
+      assert.ok(!player.start(...railPoint(u, w), 0).error, `drive at ${u}, ${w}`)
+  for (const [u, w, v, z] of yardPanels)
+    assert.ok(player.start(...railPoint((u + v) / 2, (w + z) / 2), 0).error)
+  for (const [u, w] of [...stationYardCars, [-53.08, -33.95], [81.78, -21.46]])
+    assert.ok(player.start(...railPoint(u, w), 0).error, `obstacle at ${u}, ${w}`)
 })
 
 test('photographic wall coordinates return to their calibrated corners', () => {

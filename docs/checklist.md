@@ -36,7 +36,7 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 | Novostroyek (улица Новостроек) | 2 | 2 | open | | |
 | Zaozyornaya (Заозёрная улица) | 13 | 13 | open | | |
 | Tsentralnaya (Центральная улица) | 10 | 10 | open | | |
-| Privokzalnaya (Привокзальная улица) | 3 | 3 | open | | |
+| Privokzalnaya (Привокзальная улица) | 3 | 1 | open | [February 2021 panorama](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=61.113331,29.8767983&heading=303&pitch=-19&fov=24), [2025 yard entrance](https://yandex.com/maps/?ll=29.8747654%2C61.1141559&panorama%5Bpoint%5D=29.8747654%2C61.1141559&panorama%5Bdirection%5D=230%2C0&panorama%5Bfull%5D=true&z=18) | Roof heights, brick store doors and fence offsets estimated. The gate is partly open for walking. |
 | Shkolnaya (Школьная улица) | 5 | 5 | open | | |
 | Zelyonaya (Зелёная улица) | 6 | 6 | open | | |
 | Yubileynaya (Юбилейная улица) | 5 | 5 | open | | |
@@ -54,7 +54,7 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 | Lesnaya (Лесная улица) | 1 | 1 | open | | |
 | Beryozovaya (Берёзовая улица) | 1 | 1 | open | | |
 | Klenovaya (Кленовая улица) | 0 | 0 | open | | |
-| Railway station | 0 | 0 | open | | |
+| Railway station | 0 | 0 | open | [July 2013 platform](https://railwayz.info/photolines/photo/42642), [July 2013 station sign](https://railwayz.info/photolines/photo/42643) | Tree spacing, pole finishes and lamp dimensions estimated. |
 
 ### Generic houses at the start
 
@@ -64,7 +64,7 @@ OpenStreetMap way numbers. Remove a number when the house gets its own model.
 - Novostroyek: 799400807, 883918070
 - Zaozyornaya: 1966310, 203157711, 492646545, 554671573, 554671575, 554671576, 661962231, 703808643, 759253346, 759253347, 759253348, 759253349, 800847221
 - Tsentralnaya: 1304723655, 1496495716, 1496495717, 1496495718, 1496495719, 1496495720, 1496495721, 1496495722, 1496495723, 1496495724
-- Privokzalnaya: 138473111, 1010803492, 1010803496
+- Privokzalnaya: 138473111
 - Shkolnaya: 170599751, 448415756, 448415757, 448873397, 448873398
 - Zelyonaya: 171778296, 800847226, 800847228, 883918064, 883918067, 883918068
 - Yubileynaya: 183583309, 291576677, 291576678, 1096724029, 1302596860

@@ -132,6 +132,28 @@ export const unpavedWear = `
     }
   } else {
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.31,.262,.209), .4) * grain;
+    // Station yard, 2025. Two sets of tyre arcs turn off Privokzalnaya.
+    // The centre of the gate is (-44.5, -39.92) in platform coordinates.
+    if (vRoadSize.y > 0.) {
+      vec2 bay = vMapUv * vRoadSize.y;
+      vec2 d = bay + vec2(44.5,39.92);
+      float approach = d.x + .016*d.y*d.y + .085*sin(.57*d.y);
+      float turn = length(d - vec2(10.4,-.6)) - 10.4;
+      float mark = min(abs(abs(approach)-.78),abs(abs(turn)-.84));
+      float crossing = length(d + vec2(15.5,1.)) - 15.5;
+      float arc = abs(abs(crossing)-.78);
+      float edge = smoothstep(-60.25,-58.2,bay.y) * (1.-smoothstep(-41.,-39.8,bay.y));
+      float tread = 1.-smoothstep(.045,.22,mark+.36*noise);
+      float scuff = 1.-smoothstep(.057,.26,arc+.4*noise);
+      float rut = 1.-smoothstep(.04,.16,abs(mark-.48)+.28*noise);
+      roadWear = edge * clamp((.74*tread+.55*scuff+.27*rut)*(.74+1.8*bank+stone),0.,1.);
+      float pools = min(length((bay+vec2(48.9,50.3))*vec2(.64,1.3)),
+        min(length((bay+vec2(51.5,55.2))*vec2(1.03,1.56)),length((bay+vec2(44.9,44.2))*vec2(.88,1.2))));
+      float lip = pools + 1.18*bank + .55*noise - .41*air.z;
+      laneWater = (1.-smoothstep(.7,.82,lip))*(.44+.5*air.z)*(1.-season.z);
+      diffuseColor.rgb *= clamp(1. + .78*bank + .51*sand - .48*roadWear,.49,1.25);
+      diffuseColor.rgb *= .55+.45*smoothstep(.87,1.44,lip);
+    }
   }
 `
 
