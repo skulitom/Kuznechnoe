@@ -22,8 +22,8 @@ function look(program) {
 // hold up the loading screen. The first view brings its own surfaces, so send
 // the rest during the first moments of the walk, a small portion in each
 // frame: draw them into a picture of one pixel, with the rooms and seasonal
-// things that are still hidden. Each stage waits for its own programs, and
-// its pictures are painted first.
+// things that are still hidden. A stage of `rooms` has its pictures painted and
+// its programs compiled first.
 export async function drawLater(renderer, scene, camera, stages, frame = () => new Promise(requestAnimationFrame), now = () => performance.now()) {
   const dot = new WebGLRenderTarget(1, 1)
   await frame()
@@ -33,24 +33,34 @@ export async function drawLater(renderer, scene, camera, stages, frame = () => n
     await frame()
     began = now()
   }
-  for (const { programs = [], surfaces, pictures } of stages) {
-    if (pictures) for (const strokes of unpainted()) await inSlices(strokes)
-    for (const program of programs) {
-      while (!program.isReady()) {
-        await pause()
-        began = -Infinity
-      }
-      await rest()
-      look(program)
-    }
+  for (const { rooms, surfaces } of stages) {
+    if (rooms) for (const strokes of unpainted()) await inSlices(strokes)
     for (const part of portions(surfaces())) {
       for (const strokes of part.flatMap(strokesOf)) await inSlices(strokes)
+      if (rooms) {
+        const known = new Set(renderer.info.programs)
+        for (const object of part) {
+          await rest()
+          renderer.compile(alone(object), camera, scene)
+        }
+        for (const program of renderer.info.programs.filter(program => !known.has(program))) {
+          while (!program.isReady()) {
+            await pause()
+            began = -Infinity
+          }
+          await rest()
+          look(program)
+        }
+      }
       await frame()
       drawPart(renderer, scene, camera, part.filter(object => within(scene, object)), dot)
     }
   }
   dot.dispose()
 }
+
+// The compiler goes through all that hangs on an object. Show it only the object.
+const alone = object => ({ traverse: see => see(object), traverseVisible() {} })
 
 // Everything with a shape in these objects, except what is in `known`, which then holds it too.
 export function surfacesOf(roots, known = new Set()) {

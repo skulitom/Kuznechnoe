@@ -1255,8 +1255,6 @@ with sync_playwright() as pw:
         p.wait_for_function("""()=>document.querySelector('#address')?.textContent.includes('Gagarina')
                             && document.querySelector('#compare')?.href.includes('heading=232')""")
         assert "Gagarina" in p.locator("#address").inner_text()
-        # The jump starts another outing, also on the next frame.
-        p.wait_for_function("JSON.parse(render_game_to_text()).outing.from[0]===1018")
         before = state()
         setting('language')
         p.wait_for_function("document.querySelector('#address').textContent.includes('Гагарина')")

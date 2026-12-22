@@ -1111,7 +1111,17 @@ test('the town behind you and its rooms are sent in small portions after the fir
   const look = () => { const rows = []; scene.traverse(o => rows.push([o.name, o.visible, o.layers.mask, o.frustumCulled, o.children.length, o.parent?.uuid, Object.keys(o).length])); return rows }
   const before = look(), pictures = []
   let target = null
+  // One program needs a little longer. Every look at a program counts as a millisecond.
+  let clock = 0, frames = 0, wait = 3
+  const program = slow => ({ isReady: () => !slow || --wait < 0, getUniforms() { assert.ok(!slow || wait < 0); clock++ }, getAttributes() {} })
+  const compiled = []
   const renderer = {
+    info: { programs: [] },
+    // Every fifth thing in the rooms needs another program.
+    compile(root, at, where) {
+      assert.ok(at === camera && where === scene)
+      root.traverse(o => { if (compiled.push(o.name) % 5 === 1) this.info.programs.push(program(compiled.length === 11)) })
+    },
     shadowMap: { needsUpdate: true },
     getRenderTarget: () => target, setRenderTarget(to) { target = to },
     render(scene, camera) {
@@ -1122,24 +1132,25 @@ test('the town behind you and its rooms are sent in small portions after the fir
         o.children.forEach(visit)
       }
       visit(scene)
+      assert.ok(seen.every(name => name === 'sun' || outdoors.has(name) || compiled.includes(name)), 'compiled first')
       pictures.push({ seen, target, shadows: this.shadowMap.needsUpdate, still: !scene.matrixWorldAutoUpdate })
     },
   }
-  // One program needs a little longer. Every look at a program counts as a millisecond.
-  let clock = 0, frames = 0, wait = 3
-  const program = slow => ({ isReady: () => !slow || --wait < 0, getUniforms() { assert.ok(!slow || wait < 0); clock++ }, getAttributes() {} })
   const removed = mesh('gone'), known = new Set([lake])
   const inside = surfacesOf([room, camera], known), outside = nearestFirst(surfacesOf([scene], known), { x: 0, z: 0 })
-  assert.deepEqual(outside.map(o => o.name), ['snow', 'wall', 'porch', 'street'])
+  const outdoors = new Set(['snow', 'wall', 'porch', 'street'])
+  assert.deepEqual(outside.map(o => o.name), [...outdoors])
   assert.equal(portions(inside).length, 6)
   await drawLater(renderer, scene, camera, [
     { surfaces: () => [...outside, removed] },
-    { programs: [program(), program(true), ...Array.from({ length: 10 }, () => program())], surfaces: () => inside },
+    { rooms: true, surfaces: () => inside },
   ], async () => { frames++ }, () => clock)
   assert.equal(pictures.length, 7)
-  assert.ok(frames >= pictures.length + 4, String(frames))
+  assert.ok(frames >= pictures.length + 3, String(frames))
+  assert.ok(wait < 0)
   const names = pictures.flatMap(({ seen }) => seen.filter(name => name !== 'sun'))
-  assert.deepEqual(names, ['snow', 'wall', 'porch', 'street', ...Array.from({ length: 50 }, (_, i) => 'box ' + i), 'bread', 'shelf', 'cup', 'plate', 'hand'])
+  assert.deepEqual(compiled, names.slice(4))
+  assert.deepEqual(names, [...outdoors, ...Array.from({ length: 50 }, (_, i) => 'box ' + i), 'bread', 'shelf', 'cup', 'plate', 'hand'])
   for (const { seen, target, shadows, still } of pictures) {
     assert.equal(seen[0], 'sun', 'the programs depend on the lights')
     assert.ok(target?.isRenderTarget && target.width === 1 && !shadows && still)

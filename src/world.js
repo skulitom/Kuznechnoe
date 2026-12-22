@@ -541,27 +541,17 @@ export async function createWorld(canvas, townData, progress) {
   // less memory, so there each thing waits until it is needed. Do it all in one
   // go: a pause here lasts until the graphics card has caught up.
   const later = []
-  if (!small) for (const furnish of [...rooms, cats.furnish, showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, hands]) {
-    const added = [furnish()].flat()
-    if (parallel) for (const root of added) {
-      const known = new Set(renderer.info.programs)
-      renderer.compile(root, camera, scene)
-      later.push({ root, programs: renderer.info.programs.filter(program => !known.has(program)) })
-    }
-    gl.flush()
-  }
+  if (!small) for (const furnish of [...rooms, cats.furnish, showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, hands])
+    later.push(...[furnish()].flat())
   await progress.stage('lights')
   if (!small) await images.upload(renderer)
-  if (parallel) {
-    const hidden = new Set(later.flatMap(({ programs }) => programs))
-    await programsReady(renderer.info.programs.filter(program => !hidden.has(program)))
-  }
+  if (parallel) await programsReady(renderer.info.programs)
   if (!small) {
     // A mirror would draw the lake shore once more.
     const known = new Set(lake.mirrors)
-    const indoors = later.map(({ root, programs }) => {
+    const indoors = later.map(root => {
       const found = surfacesOf([root], known)
-      return { programs, pictures: true, surfaces: () => found }
+      return { rooms: true, surfaces: () => found }
     })
     drawLater(renderer, scene, camera, [{ surfaces: () => nearestFirst(surfacesOf([scene], known), camera.position) }, ...indoors])
   }
