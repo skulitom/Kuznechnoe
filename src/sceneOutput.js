@@ -13,6 +13,10 @@ export function sceneOutput(renderer, prepareLate) {
     // Rooms furnished on approach and food out of the bag missed the first pass
     // for the flashlight and the light of the hour.
     if (material.userData.cabin || material.userData.late) prepareLate?.(material)
+    // Three draws the back and the front of anything see-through apart, and works out its
+    // program twice a frame to do so. A thin sheet, such as a fence, a sign or a painted
+    // line, has nothing behind its front to sort. A glass or a bottle in the hand does.
+    if (material.transparent && !material.userData.late && material.side === T.DoubleSide && (!material.depthWrite || material.alphaTest)) material.forceSinglePass = true
     const before = material.onBeforeCompile
     const key = material.customProgramCacheKey()
     material.customProgramCacheKey = () => key + '-scene-output'

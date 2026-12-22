@@ -3,10 +3,20 @@ import * as T from 'three'
 // A sphere around a long street or flat ground tile can cover a lot of
 // empty sky. Keep the sphere for sorting / LOD, but let each pass test
 // the actual extents. Most batches are already in world coordinates.
-const identity = new T.Matrix4(), worldBox = new T.Box3()
+// This runs for every batch in every pass, so it is written out in plain numbers.
+const worldBox = new T.Box3()
+function inView({ min, max }, { planes }) {
+  for (let i = 0; i < 6; i++) {
+    const { normal: n, constant } = planes[i]
+    if (n.x * (n.x > 0 ? max.x : min.x) + n.y * (n.y > 0 ? max.y : min.y) + n.z * (n.z > 0 ? max.z : min.z) + constant < 0) return false
+  }
+  return true
+}
 export function cullByBox(mesh, box) {
   mesh.intersectsFrustum = function (frustum) {
-    return frustum.intersectsBox(this.matrixWorld.equals(identity) ? box : worldBox.copy(box).applyMatrix4(this.matrixWorld))
+    const e = this.matrixWorld.elements
+    const fixed = e[12] === 0 && e[14] === 0 && e[13] === 0 && e[0] === 1 && e[5] === 1 && e[10] === 1
+    return inView(fixed ? box : worldBox.copy(box).applyMatrix4(this.matrixWorld), frustum)
   }
 }
 

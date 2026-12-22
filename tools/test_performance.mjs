@@ -212,6 +212,19 @@ test('a distant prop cell retains spans and colour pairs and restores fittings f
   }
 })
 
+test('thin see-through sheets are drawn once, closed shapes back to front', () => {
+  const { prepare } = sceneOutput({})
+  const once = options => {
+    const material = new T.MeshBasicMaterial({ transparent: true, side: T.DoubleSide, ...options })
+    prepare(material)
+    return material.forceSinglePass
+  }
+  assert.equal(once({ depthWrite: false }), true, 'a fence or a painted line')
+  assert.equal(once({ alphaTest: .25 }), true, 'a sign')
+  assert.equal(once({}), false, 'a jar')
+  assert.equal(once({ depthWrite: false, side: T.FrontSide }), false)
+})
+
 test('street batches use tight extents in each camera, including transformed parents', () => {
   const camera = new T.PerspectiveCamera(70, 1, .1, 500)
   const frustum = new T.Frustum().setFromProjectionMatrix(camera.projectionMatrix)
