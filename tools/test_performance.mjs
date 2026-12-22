@@ -558,7 +558,7 @@ test('an immediate winter selection finishes all eight tree cells once, even dur
   assert.equal(painting, false)
 })
 
-test('water reuses short steps only until the next turn, climb, zoom or refresh', () => {
+test('water reuses short steps and small turns only until the next climb, zoom or refresh', () => {
   const camera = new T.PerspectiveCamera(70)
   const last = camera.matrixWorld.clone()
   function step(x, y = 0, angle = 0, age = 0.017) {
@@ -570,7 +570,12 @@ test('water reuses short steps only until the next turn, climb, zoom or refresh'
   assert.equal(step(0.15), true)
   assert.equal(step(0.4), false)
   assert.equal(step(0.05, 0.1), false)
-  assert.equal(step(0.05, 0, 0.01), false)
+  // The reflection is drawn wider than the view, so a slight turn still fits in it.
+  assert.equal(step(0.05, 0, 0.06), true)
+  assert.equal(step(0.05, 0, -0.06), true)
+  camera.rotation.x = 0.12
+  assert.equal(step(0.05), false)
+  camera.rotation.x = 0
   assert.equal(step(0.05, 0, 0, 0.08), false)
   camera.fov = 15
   camera.updateProjectionMatrix()
@@ -578,17 +583,18 @@ test('water reuses short steps only until the next turn, climb, zoom or refresh'
 })
 
 test('reflection culling never blocks on the GPU or reuses a hidden view after a large move', () => {
-  const visibility = waterVisibility()
+  let visibility = waterVisibility()
   const camera = new T.PerspectiveCamera(70)
-  let ready = false, visible = false, issued = 0, ended = 0
+  // `ready` is how many answers have come back.
+  let ready = 0, visible = false, issued = 0, ended = 0
   const gl = {
     QUERY_RESULT_AVAILABLE: 1, QUERY_RESULT: 2,
     createQuery: () => ({}),
     beginQuery: () => issued++,
     endQuery: () => ended++,
     getQueryParameter(query, mode) {
-      if (mode === 1) return ready
-      assert.ok(ready)
+      if (mode === 1) return ready > 0
+      assert.ok(ready-- > 0)
       return visible
     },
   }
@@ -599,20 +605,35 @@ test('reflection culling never blocks on the GPU or reuses a hidden view after a
     visibility.end(gl)
     return reflect
   }
-  assert.ok(draw())
-  assert.ok(draw())
-  assert.equal(issued, 1)
-  ready = true
+  // A graphics card that has not answered yet is asked four times at most.
+  for (let i = 0; i < 9; i++) assert.ok(draw())
+  assert.equal(issued, 4)
+  ready = Infinity
   assert.equal(draw(), false)
   assert.ok(draw(true))
-  camera.position.x = 6
-  assert.ok(draw())
-  assert.equal(draw(), false)
-  camera.rotation.y = 0.4
-  assert.ok(draw())
-  camera.fov = 35
-  assert.ok(draw())
+  // Looking around where there is no water never draws the landscape twice.
+  for (let i = 0; i < 40; i++) {
+    camera.rotation.y += 0.08
+    camera.position.x += 0.2
+    assert.equal(draw(), false)
+  }
+  // Water that turns up is seen on the next frame, and so is its loss.
   visible = true
+  draw()
+  assert.ok(draw())
+  visible = false
+  draw()
+  assert.equal(draw(), false)
+  // Answers about the view before a jump say nothing about the new one.
+  ready = 0
+  draw()
+  camera.position.x += 6
+  assert.ok(draw())
+  ready = 2
+  assert.ok(draw())
+  ready = Infinity
+  assert.equal(draw(), false)
+  camera.rotation.y += 0.4
   assert.ok(draw())
   assert.equal(issued, ended)
 })

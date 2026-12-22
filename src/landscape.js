@@ -5,7 +5,7 @@ import { inCrossingYard } from './crossingYard.js'
 import { onPioneerPaving, hallMeadow } from './pioneerGreen.js'
 import { inCourt } from './fountainPlan.js'
 import { byYard } from './novYards.js'
-import { waterVisibility, reuseReflection } from './waterVisibility.js'
+import { waterVisibility, reuseReflection, spareView } from './waterVisibility.js'
 import { snowPrints, winterSand, winterIce } from './lakeWinter.js'
 import { shoreOpening, beachClearing, shoreSurface, sandTrack } from './shoreAccess.js'
 import { meadowDistance, pathDistance, stripDistance } from './ridgeClearings.js'
@@ -915,8 +915,8 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   }
   const lake = new Reflector(geo, {
     shader,
-    textureWidth: small ? 384 : 768,
-    textureHeight: small ? 384 : 512,
+    textureWidth: (small ? 384 : 768) * spareView,
+    textureHeight: (small ? 384 : 512) * spareView,
     multisample: 0,
   })
   // Reflector clones its source camera on first use. Cache that camera before
@@ -992,9 +992,14 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       const enabled = flashlight.value.w
       flashlight.value.w = 0
       creek.mesh.visible = false
+      const lens = camera.projectionMatrix.elements, across = lens[0], up = lens[5]
+      lens[0] /= spareView
+      lens[5] /= spareView
       try {
         before.call(this, renderer, scene, camera)
       } finally {
+        lens[0] = across
+        lens[5] = up
         flashlight.value.w = enabled
         creek.mesh.visible = true
         this.matrixWorld.elements[13] = baseY
