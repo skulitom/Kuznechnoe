@@ -46,7 +46,8 @@ test('every painter draws its own sheet without a page', t => {
       if (options?.away?.[0] !== name) return {}
       assert.ok(width > 0 && height > 0, name)
       assert.deepEqual(options.away.slice(1), args[name] ?? [], name + ' has to send all that it needs')
-      draw(canvas, width, height)
+      const strokes = draw(canvas, width, height)
+      if (strokes?.next) for (const _ of strokes);
       drawn++
       return {}
     }, ...args[name] ?? [])
@@ -86,7 +87,7 @@ test('painting workers share the sheets and hand over finished pictures', async 
   const painted = []
   const maps = ['a', 'b', 'c'].map(name => {
     const map = new T.Texture()
-    assert.equal(work.order(map, [name, 1, 2], () => { painted.push(name); return { name } }), true)
+    assert.equal(work.order(map, [name, 1, 2], () => { painted.push(name); map.image = { name } }), true)
     assert.equal(map.version, 0, 'an unfinished texture must not be uploaded')
     return map
   })
@@ -110,8 +111,8 @@ test('painting workers share the sheets and hand over finished pictures', async 
 test('the page paints everything itself when a worker fails or is not allowed', async () => {
   const { work, workers } = shop()
   const map = new T.Texture(), other = new T.Texture()
-  work.order(map, ['a'], () => 'by hand')
-  work.order(other, ['b'], () => 'by hand')
+  work.order(map, ['a'], () => { map.image = 'by hand'; map.needsUpdate = true })
+  work.order(other, ['b'], () => { other.image = 'by hand'; other.needsUpdate = true })
   // One painter came back without a picture.
   const [worker] = workers.filter(w => w.sent[0][1] === 'a')
   worker.onmessage({ data: [worker.sent[0][0]] })
@@ -145,7 +146,7 @@ test('building waits for warm workers, though never for long', async () => {
 
 test('a worker that never answers does not hold up the town', async () => {
   const { work, workers } = shop(), map = new T.Texture()
-  work.order(map, ['a'], () => 'by hand')
+  work.order(map, ['a'], () => { map.image = 'by hand'; map.needsUpdate = true })
   await work.done(20)
   assert.equal(map.image, 'by hand')
   assert.ok(workers.every(w => w.gone))

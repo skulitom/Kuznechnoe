@@ -43,7 +43,8 @@ async function picture(name, args) {
   painters[name]((width, height, draw, options) => {
     if (options?.away?.[0] === name) {
       canvas = new OffscreenCanvas(width, height)
-      draw(canvas.getContext('2d', { willReadFrequently: true }), width, height)
+      const strokes = draw(canvas.getContext('2d', { willReadFrequently: true }), width, height)
+      if (strokes?.next) for (const _ of strokes);
     }
     return {}
   }, ...args)

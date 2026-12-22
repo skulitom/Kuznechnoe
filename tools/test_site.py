@@ -1267,6 +1267,8 @@ with sync_playwright() as pw:
         before.pop("cat"), after.pop("cat")
         for a, b in zip(before.pop("cats"), after.pop("cats"), strict=True):
             assert a["name"] == b["name"] and (a["x"]-b["x"])**2 + (a["z"]-b["z"])**2 < 2**2, (a, b)
+        # Butterflies and bees fly on as well, but the switch must not clear the air.
+        assert before.pop("insects")["kinds"] and after.pop("insects")["kinds"]
         assert after == before, {k: (before.get(k), v) for k, v in after.items() if v != before.get(k)}
         setting('language')
         assert "heading=232" in p.locator("#compare").get_attribute("href")

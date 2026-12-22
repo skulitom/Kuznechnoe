@@ -2,7 +2,7 @@ import { furniture } from './flatPlan.js'
 import { away } from './sheet.js'
 
 export function floorShade(surface) {
-  return away(surface, 'floorShade')(256, 512, g => {
+  return away(surface, 'floorShade')(256, 512, function* (g) {
     g.fillStyle = 'white'
     g.fillRect(0, 0, 256, 512)
     for (const blur of [6, 2]) {
@@ -18,6 +18,7 @@ export function floorShade(surface) {
     const { sin, abs, min, max, PI } = Math
     let seed = 89
     for (let i = 1; i < pixels.data.length; i += 4) {
+      if (i % 16384 === 1) yield
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       pixels.data[i] = seed >>> 24
       const u = (((i >> 2) % 256) * PI) / 128, v = ((i >> 10) * PI) / 128

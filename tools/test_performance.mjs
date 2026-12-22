@@ -8,7 +8,6 @@ import { billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDet
 import { ridgeCulling, ridgeHorizon } from '../src/ridgeCulling.js'
 import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
 import { drawOrder } from '../src/drawOrder.js'
-import { drawEverything } from '../src/warmUp.js'
 import { saplings } from '../src/saplings.js'
 import { graniteField, rubbleSize } from '../src/granite.js'
 import { yardRoofs } from '../src/yardRoofs.js'
@@ -25,6 +24,7 @@ import { housing, plainHousing } from '../src/lampPosts.js'
 import { frameBudget, inSlices } from '../src/frameBudget.js'
 import { bareTrees } from '../src/bareTrees.js'
 import { woodland } from '../src/undergrowth.js'
+import { drawLater, drawPart, nearestFirst, portions, surfacesOf } from '../src/warmUp.js'
 
 test('batched timber keeps tapered branches, bark seams and outward faces', () => {
   const scene = new T.Scene()
@@ -780,10 +780,11 @@ test('one-pixel warm-up samples instances and restores colour and shadow draws e
   trunk.onBeforeRender = main
   scene.add(grass, trunk)
   const renderer = {
-    shadowMap: {},
-    setScissor() {},
-    setScissorTest(value) { this.scissor = value },
+    shadowMap: { needsUpdate: true },
+    getRenderTarget: () => null,
+    setRenderTarget(value) { this.target = value },
     render() {
+      assert.ok(!this.shadowMap.needsUpdate)
       trunk.onBeforeShadow()
       assert.equal(trunk.count, 1)
       trunk.onBeforeRender()
@@ -795,13 +796,13 @@ test('one-pixel warm-up samples instances and restores colour and shadow draws e
       throw Error('interrupted')
     },
   }
-  assert.throws(() => drawEverything(renderer, scene, new T.Camera()), /interrupted/)
+  assert.throws(() => drawPart(renderer, scene, new T.Camera(), [grass, trunk], new T.WebGLRenderTarget(1, 1)), /interrupted/)
   assert.equal(trunk.count, 800)
   assert.equal(trunk.onBeforeRender, main)
   assert.equal(trunk.onBeforeShadow, shadow)
   assert.equal(leaves.instanceCount, 3500)
   assert.deepEqual(leaves.drawRange, { start: 3, count: 300 })
-  assert.ok(!grass.visible && grass.frustumCulled && !renderer.scissor && renderer.shadowMap.needsUpdate)
+  assert.ok(!grass.visible && grass.frustumCulled && !renderer.target && renderer.shadowMap.needsUpdate)
 })
 
 test('ridge occlusion needs continuous high ground across the full batch, in every direction', () => {
@@ -1105,4 +1106,77 @@ test('resolution falls only for a slow graphics chip and recovers with room to s
   for (let i = 0; i < 3000; i++) still.frame(false, i * 66)
   assert.equal(still.ratio, 1)
   assert.equal(still.fit(2), 2)
+})
+
+test('the town behind you and its rooms are sent in small portions after the first view, without showing any of it', async () => {
+  const mesh = (name, points = 30, x = 0) => {
+    const geometry = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(3 * points), 3))
+    geometry.computeBoundingSphere()
+    const it = Object.assign(new T.Mesh(geometry), { name })
+    it.position.x = x
+    return it
+  }
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(), sun = new T.DirectionalLight()
+  const street = mesh('street', 30, 90), snow = mesh('snow', 30, -20), lake = mesh('lake'), house = new T.Group(), wall = mesh('wall', 30, 40)
+  const room = new T.Group(), cupboard = new T.Group(), hand = mesh('hand'), porch = mesh('porch')
+  snow.visible = room.visible = cupboard.visible = false
+  cupboard.add(mesh('cup'), mesh('plate'))
+  room.add(...Array.from({ length: 50 }, (_, i) => mesh('box ' + i)), mesh('bread', 15000), mesh('shelf', 15000), cupboard)
+  room.children[3].layers.disable(0)
+  wall.add(porch)
+  house.add(wall, room)
+  camera.add(hand)
+  scene.add(sun, street, snow, lake, house, camera)
+  scene.updateMatrixWorld()
+  const look = () => { const rows = []; scene.traverse(o => rows.push([o.name, o.visible, o.layers.mask, o.frustumCulled, o.children.length, o.parent?.uuid, Object.keys(o).length])); return rows }
+  const before = look(), pictures = []
+  let target = null
+  // One program needs a little longer. Every look at a program counts as a millisecond.
+  let clock = 0, frames = 0, wait = 3
+  const program = slow => ({ isReady: () => !slow || --wait < 0, getUniforms() { assert.ok(!slow || wait < 0); clock++ }, getAttributes() {} })
+  const compiled = []
+  const renderer = {
+    info: { programs: [] },
+    // Every fifth thing in the rooms needs another program.
+    compile(root, at, where) {
+      assert.ok(at === camera && where === scene)
+      root.traverse(o => { if (compiled.push(o.name) % 5 === 1) this.info.programs.push(program(compiled.length === 11)) })
+    },
+    shadowMap: { needsUpdate: true },
+    getRenderTarget: () => target, setRenderTarget(to) { target = to },
+    render(scene, camera) {
+      const seen = []
+      const visit = o => {
+        if (!o.visible) return
+        if (o.layers.test(camera.layers) && (o.isMesh || o.isLight)) seen.push(o.isLight ? 'sun' : o.name)
+        o.children.forEach(visit)
+      }
+      visit(scene)
+      assert.ok(seen.every(name => name === 'sun' || outdoors.has(name) || compiled.includes(name)), 'compiled first')
+      pictures.push({ seen, target, shadows: this.shadowMap.needsUpdate, still: !scene.matrixWorldAutoUpdate })
+    },
+  }
+  const removed = mesh('gone'), known = new Set([lake])
+  const inside = surfacesOf([room, camera], known), outside = nearestFirst(surfacesOf([scene], known), { x: 0, z: 0 })
+  const outdoors = new Set(['snow', 'wall', 'porch', 'street'])
+  assert.deepEqual(outside.map(o => o.name), [...outdoors])
+  assert.equal(portions(inside).length, 6)
+  await drawLater(renderer, scene, camera, [
+    { surfaces: () => [...outside, removed] },
+    { rooms: true, surfaces: () => inside },
+  ], async () => { frames++ }, () => clock)
+  assert.equal(pictures.length, 7)
+  assert.ok(frames >= pictures.length + 3, String(frames))
+  assert.ok(wait < 0)
+  const names = pictures.flatMap(({ seen }) => seen.filter(name => name !== 'sun'))
+  assert.deepEqual(compiled, names.slice(4))
+  assert.deepEqual(names, [...outdoors, ...Array.from({ length: 50 }, (_, i) => 'box ' + i), 'bread', 'shelf', 'cup', 'plate', 'hand'])
+  for (const { seen, target, shadows, still } of pictures) {
+    assert.equal(seen[0], 'sun', 'the programs depend on the lights')
+    assert.ok(target?.isRenderTarget && target.width === 1 && !shadows && still)
+    assert.ok(seen.length <= 25)
+  }
+  assert.deepEqual(look(), before)
+  assert.equal(target, null)
+  assert.ok(renderer.shadowMap.needsUpdate && scene.matrixWorldAutoUpdate)
 })

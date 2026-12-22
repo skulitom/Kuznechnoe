@@ -48,6 +48,10 @@ import { plantPatches, wildPlants } from './wildPlants.js'
 import { clearPatches, wildSpots } from './foragePlan.js'
 import { forageView } from './forageView.js'
 import { grassSnakes } from './snakes.js'
+import { betweenHouses, flowerHeads } from './flowerHeads.js'
+import { insects as smallWings } from './insects.js'
+import { insectView } from './insectView.js'
+import { plantAtlas } from './plantAtlas.js'
 import { snakeView } from './snakeView.js'
 import { stationFloor } from './stationPlan.js'
 import { crossingFloor } from './levelCrossing.js'
@@ -59,7 +63,8 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { asset, binary, photoURL } from './assets.js'
 import { pictures } from './pictures.js'
-import { drawEverything, programsReady } from './warmUp.js'
+import { drawLater, nearestFirst, programsReady, surfacesOf } from './warmUp.js'
+import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
 import { landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
@@ -311,7 +316,8 @@ export async function createWorld(canvas, townData, progress) {
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, cleared)
   plants.heath = [...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop)]
   const patches = plantPatches(plants, roads, cleared, streams.inside)
-  const wild = wildPlants(scene, patches, season, overcast, breeze, small)
+  const atlas = plantAtlas()
+  const wild = wildPlants(scene, patches, season, overcast, breeze, small, atlas)
   const forage = wildSpots((x, z) => !roads.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && Math.abs(floor(x, z) - H(x, z)) < .4)
   const showForage = forageView(scene, camera, forage, floor, season, breeze, small)
   const lakeAt = waterField(data.lakes)
@@ -330,6 +336,12 @@ export async function createWorld(canvas, townData, progress) {
     },
   })
   const showSnakes = snakeView(scene)
+  const insects = smallWings({
+    heads: flowerHeads({ patches, painted: atlas.userData.heads, cards: plants.flowers, drawn: plants.flowerHeads, wild: forage, ground: floor,
+      open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1) }),
+    ground: floor, clear: betweenHouses(data.buildings), breeze, reduced,
+  })
+  const showInsects = insectView(scene)
   const cats = neighbourhoodCats(scene, H, roads)
   walks.clear() // Only the packed GPU data is needed after planting.
   const spray = sprayView(scene, camera, H, partySize - 1)
@@ -489,6 +501,7 @@ export async function createWorld(canvas, townData, progress) {
       showForage.stamp(press)
     }))
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
+    showInsects(mode === 'walk' && !at ? insects.list : [], camera.position)
     grassVisibility(camera)
     dryGrass(camera)
     youngGrass(camera)
@@ -520,6 +533,7 @@ export async function createWorld(canvas, townData, progress) {
   // Painting that can wait for the pauses in a walk. Anything that is needed
   // sooner gets finished on the spot.
   async function prepare() {
+    if (small) for (const strokes of unpainted()) await inSlices(strokes)
     if (!small) for (const sheet of await inSlices(paintFlat()) ?? []) renderer.initTexture(sheet)
     prepareSeasons()
   }
@@ -546,23 +560,26 @@ export async function createWorld(canvas, townData, progress) {
   // on, any of this would stop the walk for as long as it takes. A phone has
   // less memory, so there each thing waits until it is needed. Do it all in one
   // go: a pause here lasts until the graphics card has caught up.
-  const later = [...rooms, cats.furnish, showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, hands]
-  if (!small) for (const furnish of later) {
-    const added = [furnish()].flat()
-    if (parallel) for (const object of added) renderer.compile(object, camera, scene)
-    gl.flush()
-  }
+  const later = []
+  if (!small) for (const furnish of [...rooms, cats.furnish, showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, hands])
+    later.push(...[furnish()].flat())
   await progress.stage('lights')
   if (!small) await images.upload(renderer)
   await painting?.done()
-  if (parallel) await programsReady(renderer)
+  if (parallel) await programsReady(renderer.info.programs)
   if (!small) {
-    drawEverything(renderer, scene, camera)
-    lake.refresh()
+    // A mirror would draw the lake shore once more.
+    const known = new Set(lake.mirrors)
+    const indoors = later.map(root => {
+      const found = surfacesOf([root], known)
+      return { rooms: true, surfaces: () => found }
+    })
+    drawLater(renderer, scene, camera, [{ surfaces: () => nearestFirst(surfacesOf([scene], known), camera.position) }, ...indoors])
   }
   return {
     cats,
     snakes,
+    insects,
     tv,
     ship,
     spray,

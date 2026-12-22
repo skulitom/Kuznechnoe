@@ -1291,6 +1291,8 @@ export function forest(
       birch=mix(birch,vec3(.27,.49,.101),season.x*.62);
       birch=mix(birch,mix(vec3(.38,.070,.011),vec3(.71,.37,.038),species.z),season.y);
       vec3 tint=mix(pine,birch,leaf)*(.61+species.z*.67);
+      // Barberry and the like, planted for their red leaves.
+      if(species.z>1.5) tint=mix(vec3(.105,.019,.017),vec3(.21,.047,.029),species.y);
       if(base.x>1290. && base.x<1910. && base.z>15. && base.z<546.){
         tint*=mix(vec3(1.),vec3(.59,.72,.81),smoothstep(4.,13.,base.w));
         // Light passes between the whorls of the young pines. Carry that
@@ -1582,12 +1584,15 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
   // The second strip of the atlas holds a separate clump of umbels.
   g.save()
   g.translate(0, 256)
+  // Where butterflies and bees find the flowers on these cards.
+  const umbels = []
   let seed = 94881
   const prng = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
   for (let j = 0; j < 11; j++) {
     const x = 70 + prng() * 362,
       y = 21 + prng() * 99,
       root = 166 + prng() * 170
+    umbels.push([x / 256 - 1, (.245 - (y - 8) / 1024) / .24])
     g.strokeStyle = '#65774f'
     g.lineWidth = 2.13
     g.beginPath()
@@ -1614,7 +1619,8 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
   g.restore()
   g.save()
   g.translate(0, 512)
-  fireweed(g, prng)
+  const spires = fireweed(g, prng).map(([x, y]) => [x / 256 - 1, (.496 - y / 1024) / .492])
+  plants.flowerHeads = { umbels, spires }
   g.restore()
   // A negative height selects the flower texture without another draw.
   for (let j = 0; j < plants.flowers.length; j += 4) {

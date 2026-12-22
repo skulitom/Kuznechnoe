@@ -6582,7 +6582,7 @@ test('the substation drive meets the mapped gate and clears the transformer pads
   }
 })
 
-test('vehicle roads remain free of solid objects along their centrelines up to the substation gate', () => {
+test('vehicle roads remain free of solid objects along their centrelines up to the substation and school gates', () => {
   const player = walker(town, {}, true)
   for (const [id, [line, width]] of town.roads.entries()) {
     if (width < 2) continue
@@ -6597,6 +6597,8 @@ test('vehicle roads remain free of solid objects along their centrelines up to t
         const { error } = player.start(x, z, 0)
         if (!error || error === 'Choose a spot inside the outlined area') continue
         if (id === 374 && Math.hypot(x - 377.5, z + 114.5) < 0.75) continue
+        // The school's drive meets the shut leaf by its post. Walkers use the gap beside it.
+        if (id === 770 && Math.hypot(x - schoolGate[1][0], z - schoolGate[1][1]) < 0.75) continue
         assert.fail(`road ${id} at ${x}, ${z} — ${error}`)
       }
     }
@@ -9284,6 +9286,7 @@ test('The counter hatch opens from both sides. The freezer, clerk and glass case
 })
 
 import { fireworks, nearbyThing, readDrop, readRocket, ascent, lifetime, fuseTime } from '../src/fireworks.js'
+import { gate as schoolGate } from '../src/schoolFrontPlan.js'
 
 test('aiming at either half of the free pack selects what goes straight into your hand', () => {
   for (const u of [4.1, 5, 5.8]) {

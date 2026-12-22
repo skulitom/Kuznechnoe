@@ -13,10 +13,12 @@ export function paintShop(hire = newWorker, hands = 2) {
     if (!order) return
     asked.delete(id)
     const { texture, paint } = order
-    texture.image = bitmap ?? paint()
-    // The rows of a finished picture arrive in the order the graphics card wants.
-    texture.flipY = !bitmap
-    texture.needsUpdate = true
+    if (bitmap) {
+      texture.image = bitmap
+      // Its rows are already in the order the graphics card wants.
+      texture.flipY = false
+      texture.needsUpdate = true
+    } else paint()
     if (!asked.size) for (const resolve of waiting.splice(0)) resolve()
   }
   // Whatever the workers have not delivered gets painted on the page.

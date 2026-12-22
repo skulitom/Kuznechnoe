@@ -76,6 +76,8 @@ export const parked = [
   retailCar,
   [951.17, 1094.09, 1.04, 0x383c42, 'suv'],
   [937.11, 1097.45, -0.716, 0x96221b, 'hatch'],
+  // By the school gate, in the view of May 2025.
+  [1040.15, -402.65, -2.73, 0x4b5a63, 'hatch'],
   [978.36, 1097.43, 0.45, 0x2c3034, 'car'],
   [983.21, 1101.81, 0.48, 0x625e56, 'wagon'],
 ]
