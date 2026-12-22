@@ -201,7 +201,8 @@ function trackMaterial(assets) {
 
 function detailCells(scene, Batch, assets, cells) {
   const template = trackSection(Batch), material = trackMaterial(assets)
-  const tiles = []
+  const tiles = [], near = new T.Group()
+  scene.add(near)
   for (const values of cells.values()) {
     const geo = new T.InstancedBufferGeometry()
     geo.setIndex(template.index)
@@ -218,12 +219,15 @@ function detailCells(scene, Batch, assets, cells) {
     const mesh = new T.Mesh(geo, material)
     cullByBox(mesh, bounds)
     mesh.receiveShadow = true
-    scene.add(mesh)
+    mesh.matrixAutoUpdate = false
+    near.add(mesh)
     tiles.push({ mesh, bounds, data })
   }
   // Beyond the visible fittings the same sleepers and steel are shaded
   // directly on the stone. At the station even one cell can contain a
   // thousand sleepers. Skip the hidden ones without splitting draw calls.
+  // Whole cells out of range leave the scene, so that hundreds of them cost nothing
+  // each frame. The first stays for its shader to be ready before anyone gets there.
   const forward = new T.Vector3(), lastDirection = new T.Vector3(), lastEye = new T.Vector3()
   let lastSlope
   return (eye, camera) => {
@@ -236,7 +240,9 @@ function detailCells(scene, Batch, assets, cells) {
     for (const tile of tiles) {
       const { mesh, bounds, data } = tile
       const { center, radius } = mesh.geometry.boundingSphere
-      if (bounds.distanceToPoint(eye) >= 105 ||
+      const far = bounds.distanceToPoint(eye) >= 105
+      if (tile !== tiles[0] && far === (mesh.parent === near)) far ? near.remove(mesh) : near.add(mesh)
+      if (far ||
           outsideView(center.x - eye.x, center.z - eye.z, forward, slope, radius * padding)) {
         mesh.visible = false
         continue

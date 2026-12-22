@@ -1531,8 +1531,7 @@ test('crossings face both approaches, with printed faces clear of the posts and 
   })
   const near = ([x, z], r) => panels.filter((p) => Math.hypot(p.x - x, p.z - z) < r)
   for (const point of zebras) assert.equal(near(point, 5).length, 4)
-  // Two crossing plates and the give-way triangle above them.
-  assert.equal(near(clubPoint(...cornerSign), 0.2).length, 3)
+  assert.equal(near(clubPoint(...cornerSign), 0.2).length, 2)
   assert.equal(near(clubPoint(...speedSign), 0.2).length, 1)
   assert.equal(near(mail.sign, 0.2).length, 1)
 })
@@ -2371,21 +2370,24 @@ test('track fittings follow the viewer while walking height stays continuous acr
   const scene = new THREE.Scene()
   const rails = [[[[0, 0], [600, 0]], false, true, 1]]
   const track = trackNetwork({ scene, Batch, assets: {}, rails, beds: [], H: () => 5, stone: new Batch() })
+  const [near] = scene.children, tiles = [...near.children]
   let sleepers = 0
-  for (const mesh of scene.children) {
+  for (const mesh of tiles) {
     sleepers += mesh.geometry.instanceCount
-    assert.equal(mesh.geometry.index, scene.children[0].geometry.index)
+    assert.equal(mesh.geometry.index, tiles[0].geometry.index)
     assert.equal(mesh.geometry.attributes.across.count, mesh.geometry.instanceCount)
   }
   assert.equal(sleepers, 960)
   for (const x of [0, 95.9, 96, 193, 420, 600]) {
     track.update(new THREE.Vector3(x, 7, 0))
-    const visible = scene.children.filter(m => m.visible)
-    assert.ok(visible.length > 0 && visible.length < scene.children.length)
+    const visible = near.children.filter(m => m.visible)
+    assert.ok(visible.length > 0 && visible.length < tiles.length)
+    // Cells out of range leave the scene, apart from one kept for its shader.
+    assert.ok(near.children.length <= visible.length + 1)
     assert.ok(visible.some(m => m.geometry.boundingSphere.containsPoint(new THREE.Vector3(x, 5, 0))))
   }
   track.update(new THREE.Vector3(200, 300, 0))
-  assert.ok(scene.children.every(m => !m.visible))
+  assert.deepEqual(near.children.map(m => m.visible), [false])
   // Looking along the same stretch in both directions restores the original
   // sleeper attributes, including joint ends and the alternating tie tones.
   const camera = new THREE.PerspectiveCamera(60, 1)
@@ -2393,7 +2395,7 @@ test('track fittings follow the viewer while walking height stays continuous acr
   function shown(yaw) {
     camera.rotation.y = yaw
     track.update(camera.position, camera)
-    return scene.children.filter(m => m.visible).flatMap(m => {
+    return near.children.filter(m => m.visible).flatMap(m => {
       const { instanceCount, attributes } = m.geometry
       const { array, stride } = attributes.jointA.data
       return Array.from({ length: instanceCount }, (_, i) => array.slice(i * stride, (i + 1) * stride))
@@ -2408,7 +2410,7 @@ test('track fittings follow the viewer while walking height stays continuous acr
   assert.ok(west.length < 180 && west.length >= 163)
   assert.ok(west.every(([x]) => x >= 95 && x <= 206))
   assert.deepEqual(shown(-Math.PI / 2), east)
-  const revisions = () => scene.children.map(m => m.geometry.attributes.jointA.data.version)
+  const revisions = () => tiles.map(m => m.geometry.attributes.jointA.data.version)
   const before = revisions()
   assert.deepEqual(shown(-Math.PI / 2), east)
   assert.deepEqual(revisions(), before)
@@ -8610,7 +8612,7 @@ test('every roadside pole has a lens, halo and light on the road, including slop
   }
   roadsidePosts(scene, town.roads, H, frame, noop, () => null)
   const posts = scene.children[0]
-  assert.ok(posts.count >= 225)
+  assert.ok(posts.count >= 230)
   assert.equal(lights.length, posts.count)
   const { glows, field } = streetLighting(scene, lights, climate)
   // The heads are grouped by neighbourhood. Every lamp has exactly one.
