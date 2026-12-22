@@ -408,6 +408,7 @@ np.round(elevation * 100).astype("<i2").tofile(out / "height.bin")
 (out / "town.json").write_text(
     json.dumps(features, separators=(",", ":"), ensure_ascii=False), encoding="utf8"
 )
+print("Now run tools/canopy.py to correct the wooded ground beside the highway")
 
 # Store terrain colour and lighting independently of season. Tree positions are
 # deterministic samples of mapped land cover, excluding transport and buildings.

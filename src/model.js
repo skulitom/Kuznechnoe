@@ -69,6 +69,8 @@ import { restHouseId, restHouseFloor } from './restHousePlan.js'
 import { fireStation } from './fireStation.js'
 import { fireStationId, fireStationFloor } from './fireStationPlan.js'
 import { tsentralnaya } from './tsentralnaya.js'
+import { pineRoadside } from './pineRoad.js'
+import { beside, hallId as gymId, lane as gymLane, layby, path as gymPath } from './pineRoadPlan.js'
 import { cornerFloor, cornerShops, muddyTrack, outsideYard, porchTrack } from './tsentralnayaPlan.js'
 import { streetMarket } from './streetMarket.js'
 import { lakeApproach, lakeRoad } from './lakeRoad.js'
@@ -279,7 +281,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       id === magnitId || id === kioskId ||
       id === 171778300 || id === 799400803 ||
       id === hospitalId || id === hospitalYardId || id === restHouseId || id === fireStationId ||
-      cornerShops.has(id)
+      cornerShops.has(id) || id === gymId
     ) {
       // Keep the original seed sequence for unrelated scenery and trees.
       rand()
@@ -804,15 +806,21 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       const a = line.findIndex(([x, z]) => x === 263.7 && z === 434)
       const b = line.findIndex(([x, z]) => x === 184.7 && z === 146.8)
       strip(northRoad, line.slice(a, b + 1), w + 0.87, 0.088, 0x999594, 7.2)
-      strip(paint, line.slice(a, b + 1), 0.096, 0.098, 0x9a927f)
-      const bend = line.findIndex(([x, z]) => x === 30.9 && z === -21.17)
-      if (bend > 0)
-        strip(stationRoad, [...line.slice(bend), [-46.02, -127.605]], w + 0.93, 0.086, 0x898786, 7.78)
-      for (const half of [line.slice(0, a + 1), line.slice(b, bend > 0 ? bend + 1 : undefined)]) {
-        strip(roads, half, w + 0.85, 0.052, 0xc6bba3)
-        strip(asphalt, half, w, 0.087, 0x808080)
-        strip(paint, half, 0.15, 0.118, 0xffffff)
-        for (const side of [-1, 1]) strip(roads, half, 0.12, 0.122, 0xeee5cd, 8, side * (w / 2 - 0.27))
+      // The faded centre line ends on the hill at (236, 214).
+      const crest = line.findIndex(([x, z]) => x === 236.48 && z === 214.07)
+      strip(paint, line.slice(a, crest + 1), 0.096, 0.098, 0x9a927f)
+      const south = line.slice(0, a + 1)
+      strip(roads, south, w + 0.85, 0.052, 0xc6bba3)
+      strip(asphalt, south, w, 0.087, 0x808080)
+      strip(paint, south, 0.15, 0.118, 0xffffff)
+      for (const side of [-1, 1]) strip(roads, south, 0.12, 0.122, 0xeee5cd, 8, side * (w / 2 - 0.27))
+      // In the 2025 panoramas the rest has no paint. Six metres of worn asphalt
+      // run between wide shoulders of reddish dirt.
+      const lane = line.findIndex(([x, z]) => x === -10.36 && z === -83.6)
+      if (lane > 0) {
+        strip(roads, line.slice(b), w + 2.2, 0.052, 0xb7a08c)
+        strip(stationRoad, line.slice(b, lane + 1), w - 1.1, 0.086, 0x8d8a87, 7.78)
+        strip(stationRoad, [...line.slice(lane), [-46.02, -127.605]], w + 0.93, 0.084, 0x898786, 7.78)
       }
       continue
     }
@@ -1099,7 +1107,11 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   restHouse({ data, frame, H, scene, rod, solid, tops, plants, petals, asphalt, surface, season, Batch })
   fireStation({ data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, paint, surface, season, Batch })
   tsentralnaya({ data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, surface, season, Batch })
+  pineRoadside({ data, frame, H, scene, rod, solid, tops, plants, petals, surface, season, Batch })
   if (data.buildings.some(([id]) => cornerShops.has(id))) {
+    strip(roads, [layby.from, 18, 32, layby.to].map(s => beside(s, layby.offset)), layby.width, 0.045, 0xb7a08c)
+    strip(asphalt, gymLane, 4, 0.06, 0x9b9893)
+    strip(gravel, gymPath, 1.4, 0.05, 0xb9a694, 4)
     strip(downhill, muddyTrack, 3.2, 0.066, 0xa3917f, 4.4)
     strip(downhill, porchTrack, 3.1, 0.066, 0xa89a88, 4.4)
   }

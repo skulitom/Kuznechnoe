@@ -37,7 +37,14 @@ def sections(roads, radius):
     return np.vstack(xy), np.vstack(across), lengths
 
 
-def fit_roads(level, features, mask, cell):
+# Centre, direction, half length, half depth and height before canopy.py runs.
+apron_seats = [
+    (-56.7, -118.1, .80, 3.4, 1.5, 29.19),
+    (-142.8, -251.6, .012, 7.6, .95, 29.45),
+]
+
+
+def fit_roads(level, features, mask, cell, seats=apron_seats):
     n = len(level)
     radius = cell * (n - 1) / 2
     pos, normal, lengths = sections(features["roads"], radius)
@@ -248,10 +255,7 @@ def fit_roads(level, features, mask, cell):
     # The bus stop and noticeboard sit on the far edge of two aprons.
     # Sample the seats as well as the road, so the bank cannot run through
     # their feet. The target is an interpolation from the adjoining lane.
-    for x0, z0, angle, half, depth, y in [
-        (-56.7, -118.1, .80, 3.4, 1.5, 29.19),
-        (-142.8, -251.6, .012, 7.6, .95, 29.45),
-    ]:
+    for x0, z0, angle, half, depth, y in seats:
         u, v = np.mgrid[-half:half:15j, -depth:depth:4j].reshape(2,-1)
         edge = sample(np.column_stack((x0 + u*np.cos(angle) - v*np.sin(angle),
                                        z0 + u*np.sin(angle) + v*np.cos(angle))))

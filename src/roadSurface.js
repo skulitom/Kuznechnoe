@@ -161,6 +161,10 @@ export const shoulderWear = `
     float rim = side + .62 * grit + .51 * fine + .96 * sand - .094;
     if (rim < 0.) discard;
     vec3 dust = mix(vec3(.118,.091,.065), vec3(.348,.289,.219), smoothstep(-.07,.09,sand + .52 * grit));
-    diffuseColor.rgb = dust * clamp(.95 + 2.76 * fine + 1.38 * grit, .33, 1.75) * (.64 + .36 * smoothstep(0.,.28,rim));
+    vec3 loose = dust * clamp(.95 + 2.76 * fine + 1.38 * grit, .33, 1.75);
+    // Traffic packs a wide shoulder into smooth reddish dirt.
+    float packed = smoothstep(8.9, 9.3, vRoadSize.x) * smoothstep(.02, .6, rim);
+    vec3 soil = mix(vec3(.29,.2,.142), vec3(.47,.36,.272), smoothstep(-.16,.15,sand + .2 * grit));
+    diffuseColor.rgb = mix(loose, soil * clamp(1. + .72 * fine + .5 * grit, .6, 1.4), packed) * (.64 + .36 * smoothstep(0.,.28,rim));
   }
 `

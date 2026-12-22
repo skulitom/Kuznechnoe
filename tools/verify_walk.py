@@ -653,7 +653,8 @@ with sync_playwright() as pw:
         print(local_walk, len(records), 'legs', min(levels), 'to', max(levels), 'm')
     if kni:
         h = [r['elevation'] for r in records]
-        assert max(h[:4]) - h[11] > 4.2 and abs(h[pad]-29.378)<.015,h[:16]
+        # Street panoramas show the highway level from No. 10 to the shelter.
+        assert max(h[:pad]) - min(h[:pad]) < .8 and abs(h[pad]-26.9)<.25,h[:16]
         assert 4.1 < h[ridge]-h[ridge+2] < 5.4, h[ridge:ridge+4]
         assert all(abs(h[ridge+i]-h[ridge+6-i])<.055 for i in range(3))
         print("KNI loop, garden gates, Vulkan, dormitory drive and return",h[pad],h[ridge])

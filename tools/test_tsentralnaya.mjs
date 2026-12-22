@@ -127,7 +127,10 @@ test('grading stays on this corner and keeps the streets smooth', () => {
     }
   // The panoramas show the houses, the yard and Tsentralnaya almost level.
   const drop = ground => (ground(-55, -193) + ground(-96, -232)) / 2 - (ground(-49, -245) + ground(-22, -254)) / 2
-  assert.ok(drop(H) < drop(before) - 1 && drop(H) < 3.8, `${drop(before)} -> ${drop(H)}`)
+  assert.ok(drop(H) > 1 && drop(H) < 2.9, `${drop(H)}`)
+  // Cameras along the side street see the workshop eaves from these heights.
+  for (const [x, z, below] of [[-26, -180.9, 0.3], [1, -203, 1.4], [15.7, -215.1, 1.7]])
+    assert.ok(Math.abs(workshop.base - H(x, z) - below) < 0.5, `${x},${z} ${workshop.base - H(x, z)}`)
 })
 
 test('service roads stop at the yard and the drive clears shop 3А', () => {

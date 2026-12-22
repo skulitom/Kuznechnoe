@@ -23,6 +23,7 @@ import {
   Landmark,
   Warehouse,
   Sprout,
+  Dumbbell,
 } from 'lucide'
 
 export const places = [
@@ -1299,6 +1300,34 @@ export const places = [
     render: true,
     about:
       'Two small shops share the yard between Nos. 14 and 16: No. 3А in cream brick, and Everest under a long slate roof. From the side street you see a pale brick building with a timber porch, a woodpile and a garden with greenhouses.',
+  },
+  {
+    id: 'pine-road',
+    shortRu: 'Приозерское, 10',
+    aboutRu:
+      'Белёное кирпичное здание с тренажёрным залом: с одного конца три этажа комнат, с другого — высокие окна зала. Напротив новая стенка из габионов, а за деревьями стоит пустой дом с тёмными окнами. Дальше шоссе уходит в сосны.',
+    name: 'Priozerskoye, 10',
+    ru: 'Приозерское шоссе, 10',
+    label: 'Priozerskoye, 10',
+    icon: Dumbbell,
+    pose: [44, -68, 2.4, 0.72, 100, 4],
+    walk: [35.6, -16.6],
+    heading: 336,
+    tilt: 0.06,
+    walkFov: 60,
+    otherWalk: {
+      ru: 'Пустой дом',
+      en: 'Empty house',
+      walk: [51.4, -62.1],
+      heading: 293,
+      tilt: 0.03,
+      walkFov: 72,
+    },
+    high: 9,
+    photos: ['pine-road'],
+    render: true,
+    about:
+      'A whitewashed brick building with a gym inside. One end has three floors of rooms and the other has the tall gym windows. A new gabion wall stands across the road, and an empty house with dark windows hides behind the trees. From here the highway runs on through the pines.',
   },
 ]
 export const photos = {

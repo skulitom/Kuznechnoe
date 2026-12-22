@@ -4674,7 +4674,9 @@ test('Tsentralnaya retains its dip and has a continuous upper grade and connecte
   const player = walker(town, {}, true)
   const path = journey(line)
   assert.ok(path.length > 434 && path.length < 438)
-  assert.ok(H(15.7, -215.1) > 20.3 && H(15.7, -215.1) < 21.1)
+  // The workshop's eaves at No. 1 place the crossing 1.7 m below its wall foot.
+  assert.ok(Math.abs(H(15.7, -215.1) - 22.5) < 0.35)
+  assert.ok(H(-19.6, -261.4) - H(15.7, -215.1) > 0.8)
   assert.ok(H(-151.4, -437.1) > 31.7 && H(-151.4, -437.1) < 32.6)
   assert.ok(H(-175.7, -467.4) > 33 && H(-175.7, -467.4) < 33.8)
   const branches = town.roads.filter(([[p]]) => p[0] === line.at(-1)[0] && p[1] === line.at(-1)[1])
@@ -4761,7 +4763,7 @@ test('the bank drops between the field and the houses and clears their foundatio
     const heights = ring.map((p) => H(...p))
     assert.ok(Math.max(...heights) - Math.min(...heights) < 1.6)
   }
-  assert.ok(H(40, -52.7) - H(...gymPoint(0, 0)) > 8)
+  assert.ok(H(40, -52.7) - H(...gymPoint(0, 0)) > 2.8)
 })
 
 import {
@@ -5705,7 +5707,10 @@ test('the KNI bus loop rejoins the highway, preserving the climb and easing both
   const west = journey(town.roads[109][0])
   const rise = H(...west.at(west.length)) - H(...west.at(west.length - 47))
   assert.ok(rise > 4.5 && rise < 5.1, rise)
-  assert.ok(H(10.83, -50.6) - H(-52.2, -122.4) > 5.55)
+  // The survey had crowns here instead of the road. Opposite views from (30, -25)
+  // and (92, 55) show no crest, and the hill at (218, 190) does stand above both.
+  assert.ok(Math.abs(H(10.83, -50.6) - H(-52.2, -122.4)) < 1)
+  assert.ok(Math.abs(H(10.83, -50.6) - H(76.4, 43.4)) < 1.2)
   for (const id of [223392942, 223392965, 60770959]) {
     const h = town.buildings.find(([n]) => n === id)[1].map((p) => H(...p))
     assert.ok(Math.max(...h) - Math.min(...h) < 0.48, [id, h])

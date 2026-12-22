@@ -33,6 +33,7 @@ import { onHospital } from './hospitalPlan.js'
 import { onLawn, onRestHouse, restGrove } from './restHousePlan.js'
 import { onFireStation, stationGrounds } from './fireStationPlan.js'
 import { cornerPlot, onCorner } from './tsentralnayaPlan.js'
+import { onPineRoad } from './pineRoadPlan.js'
 import { pondOpening, findPond } from './forestPondPlan.js'
 import { inGarden } from './allotmentPlan.js'
 import { vergeSurface } from './okunovkaVerge.js'
@@ -270,7 +271,10 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       // Replace the baked-in roof colour beneath the roadside gardens.
       west=max(west,1.-smoothstep(.73,1.,length((town-vec2(178.,-55.))/vec2(77.,112.))));
       west=max(west,1.-smoothstep(.73,1.,length((town-vec2(-315.,381.))/vec2(72.,113.))));
-      west=max(west,1.-smoothstep(.69,1.,length((town-vec2(61.,177.))/vec2(42.,40.))));
+      west=max(west,1.-smoothstep(.69,1.,length((town-vec2(46.,178.))/vec2(66.,50.))));
+      // The verges of the highway from the bus stop to the southern hill.
+      vec2 shosse=vec2(dot(town-vec2(66.,-30.),vec2(.62,-.78)),dot(town-vec2(66.,-30.),vec2(.78,.62))-7.);
+      west=max(west,(1.-smoothstep(24.,40.,abs(shosse.y-5.)))*(1.-smoothstep(215.,245.,abs(shosse.x-10.))));
       west=max(west,1.-smoothstep(.67,1.,length((town-vec2(1258.,242.))/vec2(47.,48.))));
       west=max(west,1.-smoothstep(.73,1.,length((town-vec2(950.,73.))/vec2(141.,125.))));
       west=max(west,1.-smoothstep(.71,1.,length((town-vec2(1135.,6.))/vec2(130.,181.))));
@@ -1061,7 +1065,7 @@ export function forest(
       (x > 190 && x < 306 && z > 171 && z < 396 && roads.blocked(x, z, null, 3.12)) ||
       clearing(x, z) ||
       kniClearing(x, z) ||
-      cornerPlot(x, z) ||
+      cornerPlot(x, z) || onPineRoad(x, z, 1.2) ||
       (x > -290 && x < 30 && z < -41 && z > -306 && roads.blocked(x, z, null, Math.min(4, h * 0.34))) ||
       (x > -204 && x < 19 && z < -231 && z > -506 && roads.blocked(x, z, null, 2.82)) ||
       (z > -288 && z < -236 && Math.abs(x - 0.724 * z - 184.3) < 8) ||
@@ -1182,7 +1186,7 @@ export function forest(
     if (onRailApron(x, z, h * 0.4)) continue
     if (onCentreBay(x, z, h * 0.7)) continue
     if (k < 8 && d >= 0 && (onHospital(x, z, 0.1 + h * 0.3) || onFireStation(x, z, 0.1 + h * 0.3) || stationGrounds(x, z))) continue
-    if (k < 8 && d >= 0 && (onRestHouse(x, z, h * 0.1) || onLawn(x, z) || onCorner(x, z, h * 0.15))) continue
+    if (k < 8 && d >= 0 && (onRestHouse(x, z, h * 0.1) || onLawn(x, z) || onCorner(x, z, h * 0.15) || onPineRoad(x, z, h * 0.15))) continue
     if (k < 8 && d >= 0 && roads.blocked(x, z, null, 0.3 + 0.74 * h)) continue
     if (pathDistance(x, z) < 1.86 + h * 0.3) continue
     if (onStadium(x, z, 1.5) || powerClearing(x, z, h * 0.55) || onPowerApron(x, z, h * 0.78)) continue
@@ -1449,7 +1453,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
           if (a > 592 && a < 645 && b > -110 + (a - 596) * 0.45 && roads.blocked(a, b, null, 2.4)) continue
           if (
             onPioneerPaving(a, b, 0.22) || onShopBay(a, b, 0.32) || onCentreBay(a, b, 0.55) ||
-            onHospital(a, b, 0.2) || onRestHouse(a, b, 0.15) || onCorner(a, b, 0.15) || onFireStation(a, b, 0.2) || stationGrounds(a, b) ||
+            onHospital(a, b, 0.2) || onRestHouse(a, b, 0.15) || onCorner(a, b, 0.15) || onPineRoad(a, b, 0.1) || onFireStation(a, b, 0.2) || stationGrounds(a, b) ||
             onStadium(a, b, 1.3) ||
             inCourt(a, b, 0.16) ||
             byYard(a, b, 0.16) ||

@@ -203,30 +203,9 @@ const driveLevel = (x, z) => {
   return mix(yardLevel(-35.5, -249), 23.72, t)
 }
 
-// The elevation model has the highway, No. 14 and No. 16 some five metres above
-// Tsentralnaya. In the panoramas they are almost level with the yard. Changing
-// the highway would move half of the town, so take over a metre off the
-// terrace under the two houses and let the yard and the workshop rise to meet it.
-const highway = [[-65.37, -148.45], [0.604, 0.797]]
-const terrace = 1.3
-// The same photographs put the crossing only a little below the workshop, so
-// fill about a metre of the hollow that the survey has there.
-// The lanes past Everest and between the houses climb evenly to the terrace.
-// Each has its upper end with its level, then the place where it meets the yard.
-const lanes = [[[-90, -255.1, 28.5], [-64.6, -251.35]], [[-79, -212.7, 27.6], [-58.85, -232.15]]]
-const crossing = [6, -213, 58, 1.05]
-function lowered(x, z, h) {
-  const [[X, Z], [c, s]] = highway
-  const out = (x - X) * s - (z - Z) * c, run = -(x - X) * c - (z - Z) * s
-  // The side street and the footpaths between the two houses need a longer ramp
-  // than the grass bank in front of them. So does the path down to the crossing.
-  const ramp = 9 + 17 * Math.max(ease((20 - run) / 14), ease((run - 44) / 6) * ease((62 - run) / 6)) + 3 * ease((run - 58) / 8)
-  const path = ease((out - 48) / 10)
-  // The drive in front of No. 16 runs right beside the highway, so that end
-  // cannot drop as far without tilting it.
-  return (terrace - 0.6 * ease((run - 46) / 16)) * ease((out - 5) / ramp) * ease((run + 24 + 12 * path) / (14 + 14 * path)) * ease((92 - run) / 12) *
-    ease((86 - out) / 30) * ease((h - 24.4) / 2)
-}
+// The lanes past Everest and between the houses climb evenly from the yard. Each
+// has its upper end with its level, then the place where it meets the yard.
+const lanes = [[[-90, -255.1, 26.9], [-64.6, -251.35]], [[-79, -212.7, 26.45], [-58.85, -232.15]]]
 export function gradeTsentralnaya(raw) {
   const n = Math.sqrt(raw.length), grid = 5600 / (n - 1), survey = sampler(raw.slice())
   const main = [[33.2, -192], [15.7, -215.1], [-7.5, -245.1], [-19.6, -261.4], [-37.7, -286.9], [-60, -318.4]]
@@ -234,7 +213,6 @@ export function gradeTsentralnaya(raw) {
     for (let x = -128; x <= 76; x += grid) {
       const k = Math.round(((z + 2800) * n + x + 2800) / grid)
       let h = survey(x, z)
-      h += crossing[3] * ease(1 - Math.hypot(x - crossing[0], z - crossing[1]) / crossing[2]) - lowered(x, z, h)
       // Leave the paved width of Tsentralnaya where the survey has it.
       const free = ease((toLine(main, x, z) - 3.4) / 4)
       const set = (level, weight) => { h += (level - h) * weight * free }
