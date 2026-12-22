@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { cellKey, cullByBox } from './spatialBatches.js'
+import { cellKey, cullByBox, outsideView, viewSlope } from './spatialBatches.js'
 import { platformWays, railLocal } from './stationPlan.js'
 import { trackPosition, spur } from './levelCrossing.js'
 
@@ -206,7 +206,7 @@ function detailCells(scene, Batch, assets, cells) {
     const geo = new T.InstancedBufferGeometry()
     geo.setIndex(template.index)
     for (const [name, attr] of Object.entries(template.attributes)) geo.setAttribute(name, attr)
-    const data = new T.InstancedInterleavedBuffer(new Float32Array(values), 11)
+    const data = new T.InstancedInterleavedBuffer(new Float32Array(values), 11).setUsage(T.DynamicDrawUsage)
     geo.setAttribute('jointA', new T.InterleavedBufferAttribute(data, 3, 0))
     geo.setAttribute('jointB', new T.InterleavedBufferAttribute(data, 3, 3))
     geo.setAttribute('across', new T.InterleavedBufferAttribute(data, 4, 6))
@@ -219,12 +219,46 @@ function detailCells(scene, Batch, assets, cells) {
     cullByBox(mesh, bounds)
     mesh.receiveShadow = true
     scene.add(mesh)
-    tiles.push({ mesh, bounds })
+    tiles.push({ mesh, bounds, data })
   }
   // Beyond the visible fittings the same sleepers and steel are shaded
-  // directly on the stone. Hide only whole cells outside the blend.
-  return camera => {
-    for (const { mesh, bounds } of tiles) mesh.visible = bounds.distanceToPoint(camera) < 105
+  // directly on the stone. At the station even one cell can contain a
+  // thousand sleepers. Skip the hidden ones without splitting draw calls.
+  const forward = new T.Vector3(), lastDirection = new T.Vector3(), lastEye = new T.Vector3()
+  let lastSlope
+  return (eye, camera) => {
+    const slope = camera ? viewSlope(camera, forward) : 0
+    if (slope === lastSlope && forward.equals(lastDirection) && eye.equals(lastEye)) return
+    lastSlope = slope
+    lastDirection.copy(forward)
+    lastEye.copy(eye)
+    const padding = Math.hypot(1, slope)
+    for (const tile of tiles) {
+      const { mesh, bounds, data } = tile
+      const { center, radius } = mesh.geometry.boundingSphere
+      if (bounds.distanceToPoint(eye) >= 105 ||
+          outsideView(center.x - eye.x, center.z - eye.z, forward, slope, radius * padding)) {
+        mesh.visible = false
+        continue
+      }
+      const source = tile.original ??= data.array.slice()
+      let n = 0, changed = false
+      for (let i = 0; i < source.length; i += data.stride) {
+        const dx = source[i] - eye.x, dz = source[i + 2] - eye.z
+        // The joint pitch is 0.625 m and each tie projects 1.34 m
+        // either side. Include both ends through the entire 102 m fade.
+        if (dx * dx + dz * dz > 105 ** 2 || outsideView(dx, dz, forward, slope, 3 * padding)) continue
+        for (let j = 0; j < data.stride; j++, n++) {
+          if (data.array[n] !== source[i + j]) {
+            data.array[n] = source[i + j]
+            changed = true
+          }
+        }
+      }
+      if (changed) data.needsUpdate = true
+      mesh.geometry.instanceCount = n / data.stride
+      mesh.visible = n > 0
+    }
   }
 }
 

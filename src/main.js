@@ -2229,7 +2229,10 @@ function navigate() {
       const swimming = s.swimming
       const fast = keys.has('shift') || keys.has('swimFast')
       const duck = ctrlHeld() || keys.has('c') || (keys.has('touchCrouch') && friends.others.length > 0)
-      if (player.step(dt, x, z, fast, footfall, duck, friends.others)) dirty = true
+      if (player.step(dt, x, z, fast, footfall, duck, friends.others)) {
+        dirty = true
+        friends.moved()
+      }
       if ((x || z) && !learned('walk') && (strolled += dt) > 1.6) {
         learn('walk')
         dropHint(walkHint())

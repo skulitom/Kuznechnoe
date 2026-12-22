@@ -2369,6 +2369,34 @@ test('track fittings follow the viewer while walking height stays continuous acr
   }
   track.update(new THREE.Vector3(200, 300, 0))
   assert.ok(scene.children.every(m => !m.visible))
+  // Looking along the same stretch in both directions restores the original
+  // sleeper attributes, including joint ends and the alternating tie tones.
+  const camera = new THREE.PerspectiveCamera(60, 1)
+  camera.position.set(200, 7, 0)
+  function shown(yaw) {
+    camera.rotation.y = yaw
+    track.update(camera.position, camera)
+    return scene.children.filter(m => m.visible).flatMap(m => {
+      const { instanceCount, attributes } = m.geometry
+      const { array, stride } = attributes.jointA.data
+      return Array.from({ length: instanceCount }, (_, i) => array.slice(i * stride, (i + 1) * stride))
+    })
+  }
+  const east = shown(-Math.PI / 2)
+  assert.ok(east.length < 180 && east.length >= 163)
+  // Three metres normal to either side of the 60° cone extends six
+  // metres behind the eye along the track centreline.
+  assert.ok(east.every(([x]) => x >= 194 && x <= 305))
+  const west = shown(Math.PI / 2)
+  assert.ok(west.length < 180 && west.length >= 163)
+  assert.ok(west.every(([x]) => x >= 95 && x <= 206))
+  assert.deepEqual(shown(-Math.PI / 2), east)
+  const revisions = () => scene.children.map(m => m.geometry.attributes.jointA.data.version)
+  const before = revisions()
+  assert.deepEqual(shown(-Math.PI / 2), east)
+  assert.deepEqual(revisions(), before)
+  camera.rotation.x = -Math.PI / 2
+  assert.ok(shown(0).length > 320)
   for (let x = 0; x <= 600; x += .125) {
     assert.ok(Math.abs(track.floor(x, 0, 5) - 5.176) < .001)
     assert.ok(Math.abs(track.floor(x, -.76, 5) - 5.276) < .001)

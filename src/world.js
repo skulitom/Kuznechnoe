@@ -406,7 +406,7 @@ export async function createWorld(canvas, townData, progress) {
     showNewYear(state, time)
     const sunMoved = updateSky(state, climate.lightning.value.w)
     weatherFX(state, time, indoors)
-    railway.update(camera.position)
+    railway.update(camera.position, camera)
     rockFloor.showRubble(camera.position)
     cliffs.focus(camera.position)
     updateTrain(camera.position, state)

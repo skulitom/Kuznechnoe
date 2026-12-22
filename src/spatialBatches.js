@@ -22,6 +22,14 @@ export function viewSlope(camera, forward) {
   return camera.isPerspectiveCamera ? Math.max(0, front * lens[0]) : 0
 }
 
+// Test both side planes with clearance for the full width of an object.
+// A zero slope deliberately disables rejection for steep overhead views.
+export function outsideView(x, z, forward, slope, clearance) {
+  const along = x * forward.x + z * forward.z
+  const across = Math.abs(x * forward.z - z * forward.x)
+  return slope > 0 && across * slope - along > clearance
+}
+
 // World coordinates in this survey span less than 60 cells per axis.
 export function cellKey(x, z, span) {
   return Math.floor(x / span) * 1000 + Math.floor(z / span)

@@ -639,6 +639,44 @@ test('meadow keeps swaying edges, pitched views and the same roots on a return t
   assert.deepEqual(shown(), [[0, -12], [0, -70]])
 })
 
+test('distant grass keeps every tip and returns to full bends on zoom', () => {
+  for (const small of [false, true]) {
+    const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1)
+    const update = meadow(scene, [1, 0, -28, .4, 1, 0, -48, .4, 1, 0, -52, .4],
+      { value: new T.Vector3() }, { value: 0 }, small, { value: 0 })
+    update(camera)
+    const visible = () => scene.children.filter(m => m.visible).map(m => m.geometry)
+    const [near, far] = visible()
+    assert.deepEqual(visible().map(g => g.instanceCount), [1, 2])
+    assert.equal(near.index.count, 3 * far.index.count)
+    assert.equal(far.index.count, 3 * (small ? 12 : 19))
+    for (let i = 0; i < far.index.count; i += 3) {
+      const base = i / 3 * 5
+      assert.deepEqual([...far.index.array.slice(i, i + 3)], [base, base + 1, base + 4])
+      const { position, straighten, lateral } = near.attributes
+      for (const j of [0, 1]) {
+        const mid = base + j + 2
+        for (const [axis, offset] of [['getX', 'getX'], ['getZ', 'getY']]) {
+          const projected = .4 * position[axis](base + j) + .6 * position[axis](base + 4)
+          assert.ok(Math.abs(position[axis](mid) + straighten[offset](mid) - projected) < 1e-6)
+          const width = k => lateral[offset](k) * (1 + straighten.getZ(k))
+          assert.ok(Math.abs(width(mid) - .4 * width(base + j)) < 1e-6)
+        }
+        assert.ok(Math.abs(position.getY(mid) ** 2 + straighten.getW(mid) - .6 * position.getY(base + 4) ** 2) < 1e-6)
+      }
+    }
+    camera.zoom = 3
+    camera.updateProjectionMatrix()
+    update(camera)
+    assert.deepEqual(visible().map(g => g.instanceCount), [1, 2])
+    assert.ok(visible().every(g => g.index === near.index))
+    camera.zoom = 1
+    camera.updateProjectionMatrix()
+    update(camera)
+    assert.equal(visible()[1], far)
+  }
+})
+
 test('distant lamp heads keep the outline and use far fewer faces', () => {
   const geometry = housing(), p = geometry.attributes.position
   const extent = index => {
