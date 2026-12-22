@@ -30,7 +30,10 @@ import { gust, limiter, soundStage } from './soundStage.js'
 
 const clamp = (x) => Math.max(0, Math.min(1, x))
 // The floor is dry from the outer sliding doors, including the vestibule.
-export const indoors = (x, z) => inShop(x, z, true) || inSunShop(x, z) || inTicketOffice(x, z) || inGrocer(x, z) || inClothes(x, z) || inStairs(x, z) || !!aboard(x, z)
+// The names are those the walker gives to the room around something thrown.
+export const roomAround = (x, z) => inShop(x, z, true) ? 'market' : inSunShop(x, z) ? 'sun' : inTicketOffice(x, z) ? 'hall' : inGrocer(x, z) ? 'grocer' :
+  inClothes(x, z) ? 'clothes' : inStairs(x, z) ? 'stairs' : aboard(x, z) ? 'train' : null
+export const indoors = (x, z) => roomAround(x, z) !== null
 
 // Clock presets change both the balance and the spacing of calls.
 // The missing clock on older walks and route samples means daytime.
@@ -515,7 +518,7 @@ export function walkAmbience(data, state, notify) {
   let bangs
   function cracker(kind, point) {
     if (!active || state.mode !== 'walk') return
-    const source = (bangs ??= crackerVoice(context, master))(kind, point, state, indoors(state.x, state.z))
+    const source = (bangs ??= crackerVoice(context, master))(kind, point, state, last?.onRoof ? null : roomAround(state.x, state.z))
     if (!source) return
     playing.add(source)
     source.onended = () => playing.delete(source)

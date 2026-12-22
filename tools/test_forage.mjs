@@ -184,11 +184,11 @@ test('everything gathered has a place in the hand and in the backpack', t => {
   }
 })
 
-test('a handful is the most you carry, and it stays in the season it came from', () => {
+test('you can carry a lot, and it stays in the season it came from', () => {
   const { s, play } = gatherer()
   lookAt(s, bush, 8)
   for (let i = 0; i < 4; i++) assert.equal(play.pick(), 'burs')
-  assert.equal(s.burs, handful.burs)
+  assert.equal(s.burs, crops.burdock.most)
   assert.equal(play.target(), undefined)
   lookAt(s, berry, 7.1)
   s.berries = handful.berries

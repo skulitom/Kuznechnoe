@@ -171,8 +171,32 @@ export function crackerView(scene, reduced) {
     scraps.setMatrixAt(index, matrix)
     return settled
   }
+  // Indoors the paper drops onto whatever is below it: a counter, the shelf
+  // under that, or the floor.
+  function settleInside(b, play) {
+    const { size } = crackerKinds[b.kind], owl = b.kind === 'owls', rand = seeded(b.seed), base = b.y - size
+    const reach = owl ? 2.1 : .95, from = b.y + .06
+    const drawn = play.below?.(b.x, from, b.z, reach + .1, from - b.floor + .3)
+    const height = (x, z) => {
+      const at = play.room(x, b.y, z)
+      return at && (drawn?.(x, z) ?? at.floor)
+    }
+    if (!b.high) {
+      // Keep the smudge on top of a narrow shelf.
+      let r = (owl ? .46 : .16) * (.85 + .3 * rand())
+      const level = r => [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([i, k]) => Math.abs((height(b.x + .6 * i * r, b.z + .6 * k * r) ?? -99) - base) < .04)
+      while (r > .07 && !level(r)) r *= .75
+      matrix.compose(spot.set(b.x, base + .006, b.z), turn.identity(), scale.set(r, 1, r))
+      soot.setMatrixAt(marks++ % maxSoot, matrix)
+      soot.count = min(marks, maxSoot)
+      soot.instanceMatrix.needsUpdate = true
+    }
+    b.low = base - b.floor < .25
+    scatter(b, rand, reach, height)
+  }
   // What is left behind: paper on the snow around a dark smudge.
-  function settle(b, ground) {
+  function settle(b, ground, play) {
+    if (b.room) return settleInside(b, play)
     const { size } = crackerKinds[b.kind], owl = b.kind === 'owls', rand = seeded(b.seed)
     const below = ground(b.x, b.z), base = b.y - size
     // On a roof, keep the paper level with the bang.
@@ -188,12 +212,17 @@ export function crackerView(scene, reduced) {
       soot.count = min(marks, maxSoot)
       soot.instanceMatrix.needsUpdate = true
     }
-    const colour = new T.Color(), tones = papers[b.kind]
+    scatter(b, rand, owl ? 2.5 : .95, height)
+  }
+  function scatter(b, rand, reach, height) {
+    const owl = b.kind === 'owls', colour = new T.Color(), tones = papers[b.kind]
     for (let i = 0; i < (owl ? 58 : 18); i++) {
-      const a = rand() * 2 * PI, r = (owl ? 2.5 : .95) * rand() ** .9
-      const dx = cos(a) * r + (owl ? .3 : .12) * wind[0], dz = sin(a) * r
-      const land = height(b.x + dx, b.z + dz) + .005 + .004 * rand()
-      const rise = (owl ? 1.7 : .62) * (.3 + rand()), fall = .95 + .5 * rand()
+      const a = rand() * 2 * PI, r = reach * rand() ** .9
+      let dx = cos(a) * r + (b.room ? 0 : (owl ? .3 : .12) * wind[0]), dz = sin(a) * r, below = height(b.x + dx, b.z + dz)
+      // Walls keep it in the room.
+      for (let j = 0; j < 3 && below === undefined; j++) below = height(b.x + (dx *= .5), b.z + (dz *= .5))
+      const land = (below ?? b.floor) + .005 + .004 * rand()
+      const rise = min((owl ? 1.7 : .62) * (.3 + rand()), b.room ? b.ceiling - b.y - .1 : Infinity), fall = .95 + .5 * rand()
       const long = (owl ? .021 : .014) * (1 + 1.5 * rand())
       const scrap = {
         x: b.x, y: b.y + .02, z: b.z, dx, dz, rise, land, fall, spin: rand() * 6.3,
@@ -290,7 +319,7 @@ export function crackerView(scene, reduced) {
       const f = (1 - t / flash) ** 1.4
       light(b.x, b.y + .1, b.z, owl ? 1.9 : .62, gold, .85 * f * dark)
       light(b.x, b.y + .06, b.z, owl ? .72 : .26, hot, 1.5 * f)
-      if (!b.high) brighten(b, owl ? 4.2 : 1.5, (owl ? .62 : .42) * f * dark)
+      if (!b.high && (!b.room || b.low)) brighten(b, owl ? b.room ? 2.4 : 4.2 : 1.5, (owl ? .62 : .42) * f * dark)
     }
     const spark = owl ? .62 : .3
     if (t < spark) for (let i = 0; i < (reduced ? 8 : owl ? 72 : 24); i++) {
@@ -304,7 +333,8 @@ export function crackerView(scene, reduced) {
           (owl ? .021 : .013) * (1 - j * .11), u < .07 ? hot : u < .2 ? gold : ember, 1.3 * (1 - u / life) * (1 - j * .13))
       }
     }
-    const life = smokeLife[b.kind], puffs = owl ? 34 : 13, k = owl ? .72 : .3
+    // Thinner in a room, where it would fill the whole view.
+    const life = smokeLife[b.kind], puffs = owl ? 34 : 13, k = owl ? .72 : .3, dense = b.room ? .42 : .74
     for (let i = 0; i < puffs; i++) {
       const a = rand() * 2 * PI, e = rand(), slow = .7 + .6 * rand(), grey = .34 + .2 * rand(), seed = rand(), last = life * (.62 + .38 * rand())
       if (t > last) continue
@@ -312,8 +342,10 @@ export function crackerView(scene, reduced) {
       const climb = k * (.2 + 1.35 * e) * (1 - exp(-4 * t)) + (owl ? .34 : .22) * slow * t
       const size = k * (.34 + (.62 + .5 * rand()) * (1 - exp(-1.7 * t)))
       const warm = max(0, 1 - t / (owl ? .2 : .1))
-      disc(b.x + cos(a) * out + wind[0] * t * slow, b.y + .06 + climb, b.z + sin(a) * out + wind[1] * t * slow, size,
-        [grey + warm * .6, grey * 1.02 + warm * .24, grey * 1.08], .74 * (1 - t / last) ** 1.25 * min(1, t * 40 + .2), seed)
+      // Under a ceiling it gathers instead of blowing away.
+      const drift = b.room ? 0 : t * slow, top = b.room ? b.ceiling - .1 : Infinity
+      disc(b.x + cos(a) * out + wind[0] * drift, min(top, b.y + .06 + climb), b.z + sin(a) * out + wind[1] * drift, size,
+        [grey + warm * .6, grey * 1.02 + warm * .24, grey * 1.08], dense * (1 - t / last) ** 1.25 * min(1, t * 40 + .2), seed)
     }
     if (b.snow && !b.high) {
       const last = owl ? .95 : .5
@@ -384,7 +416,7 @@ export function crackerView(scene, reduced) {
     for (const b of blasts) {
       if (!seen.has(b)) {
         seen.add(b)
-        if (!b.wet) settle(b, ground)
+        if (!b.wet) settle(b, ground, play)
       }
       bang(b, time - b.born, dark)
     }

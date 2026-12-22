@@ -7,6 +7,7 @@ import { crackerView } from '../src/crackerView.js'
 import { crackerLevel, crackerNoise, crackerSounds } from '../src/crackerSound.js'
 import { heldItem, pocket } from '../src/pocket.js'
 import { snowPlay } from '../src/snowPlay.js'
+import { drawnRooms } from '../src/rooms.js'
 import { drawnGround, surfaces } from '../src/surfaces.js'
 import { position, readPosition } from '../src/walkParty.js'
 import { bounds } from '../src/walk.js'
@@ -14,14 +15,14 @@ import { crackerStand, rocketStand, sunAction, sunPacks } from '../src/sunPlan.j
 import { shopPoint } from '../src/shopPlan.js'
 
 const none = () => null
-function thrower({ season = 3, wall = () => false, lake = () => null, roof = () => false, reduced, drawn } = {}) {
+function thrower({ season = 3, wall = () => false, lake = () => null, rooms, reduced, drawn } = {}) {
   const bag = pocket(undefined, none)
   const s = { mode: 'walk', x: 100, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, bob: 0, season, crackerLit: 0, crackerThrow: Infinity }
   const player = {
     surface: () => 7, snowBlocked: wall, waterAt: lake, velocity: () => ({ x: 0, z: 0 }), climbing: false, onRoof: false,
   }
   const heard = [], sent = [], spent = []
-  const play = crackerPlay({ s, player, bag, inside: roof, reduced, drawn,
+  const play = crackerPlay({ s, player, bag, rooms, reduced, drawn,
     sound: (kind, at) => heard.push([kind, { ...at }]), send: shot => sent.push(shot), spent: kind => spent.push(kind) })
   const run = seconds => { for (let t = 0; t < seconds - 1e-9; t += 1 / 60) play.step(1 / 60) }
   const hold = (kind, count = 5) => {
@@ -122,14 +123,6 @@ test('one held too long slips away in time, and every way of putting it down let
     assert.equal(game.sent.length, 1, name)
     assert.ok(Math.hypot(game.sent[0].x - 100, game.sent[0].z) < 1, name + ' drops it where it was lit')
   }
-  let roofed = false
-  const shop = thrower({ roof: () => roofed })
-  shop.hold('owls')
-  roofed = true
-  assert.equal(shop.play.use(), 'inside')
-  assert.equal(shop.bag.crackers('owls'), 5)
-  shop.player.onRoof = true
-  assert.equal(shop.play.use(), 'lit', 'standing on the roof is outside')
 })
 
 test('the last one from a pack leaves the hand after the throw', () => {
@@ -163,6 +156,14 @@ test('walls send it back, roofs hold it and lakes swallow it', () => {
   roof.play.use()
   roof.run(3)
   assert.ok(roof.play.live[0].rest && roof.play.live[0].y > 8.1)
+  const porch = thrower({ season: 1, wall: (x, y, z) => y > 9.4 && y < 10 })
+  porch.s.pitch = -1.2
+  porch.hold('petards')
+  porch.play.use()
+  porch.run(.4)
+  porch.play.use()
+  porch.run(3)
+  assert.ok(porch.play.live[0].rest && porch.play.live[0].y < 7.1, 'a canopy overhead sends it back down')
   const pond = (x, z) => z < -3 ? { level: 6.9, depth: 1 } : null
   for (const [kind, wet] of [['petards', 'plunk'], ['owls', 'depth']]) {
     const lake = thrower({ season: 1, lake: pond })
@@ -182,6 +183,64 @@ test('walls send it back, roofs hold it and lakes swallow it', () => {
   ice.play.use()
   ice.run(5)
   assert.equal(ice.sounds().at(-1), 'pop', 'a frozen lake is solid')
+})
+
+// A shop with a deep counter along the back wall, and a ceiling.
+function shop(options) {
+  const scene = new T.Scene(), skin = new T.MeshLambertMaterial()
+  const box = (w, h, d, x, y, z) => scene.add(new T.Mesh(new T.BoxGeometry(w, h, d).translate(x, y, z), skin))
+  box(8, .2, 8, 100, 6.9, -2)
+  box(8, .2, 8, 100, 9.8, -2)
+  box(8, 3, .2, 100, 8.4, -4.1)
+  box(8, 1, 2.1, 100, 7.5, -2.95)
+  scene.updateMatrixWorld()
+  const index = surfaces(scene)
+  while (!index.prepare(20));
+  const game = thrower({ rooms: drawnRooms(index), wall: (x, y, z) => z < -3.9, ...options })
+  game.player.room = (x, y, z) => Math.abs(x - 100) < 4 && z < 2 && z > -4 ? { name: 'shop', floor: 7, ceiling: 9.7 } : undefined
+  return game
+}
+function throwOne(game, kind, pitch) {
+  game.s.pitch = pitch
+  game.hold(kind)
+  assert.equal(game.play.use(), 'lit')
+  game.run(.4)
+  game.play.use()
+}
+
+test('indoors it lands on the counter you see and stays between the walls and the ceiling', () => {
+  for (const kind of ['petards', 'owls']) {
+    const game = shop()
+    throwOne(game, kind, 0)
+    const seen = []
+    for (let i = 0; i < 600 && !game.play.blasts.length; i++) {
+      game.play.step(1 / 60)
+      if (game.play.live[0]) seen.push({ ...game.play.live[0] })
+    }
+    for (const p of seen) assert.ok(p.y > 7 && p.y < 9.7 && p.z > -4, kind)
+    const [b] = game.play.blasts
+    assert.ok(Math.abs(b.y - 8 - crackerKinds[kind].size) < .02, kind + ' lies on the counter at ' + b.y)
+    assert.equal(b.room, 'shop')
+    assert.ok(!b.snow && b.floor === 7 && b.ceiling === 9.7, 'no snow is thrown up in a shop')
+    assert.equal(game.heard.at(-1)[1].room, 'shop')
+  }
+  for (const pitch of [-1.4, -.6, 0, 1.2]) {
+    const game = shop()
+    throwOne(game, 'owls', pitch)
+    for (let i = 0; i < 600 && !game.play.blasts.length; i++) {
+      game.play.step(1 / 60)
+      for (const p of game.play.live) assert.ok(p.y > 7 && p.y < 9.7 && p.z > -4, 'thrown at ' + pitch)
+    }
+    assert.equal(game.play.blasts.length, 1)
+  }
+})
+
+test('it still works indoors before the shelves are measured', () => {
+  const game = shop({ rooms: { ready: false, touch: () => {}, below: () => {} } })
+  throwOne(game, 'petards', 0)
+  game.run(1.6)
+  const [p] = game.play.live
+  assert.ok(p.y >= 7 && p.y < 7.1 && p.z > -4)
 })
 
 test('it rests on the ground you see, even if that is measured late', () => {
@@ -236,7 +295,7 @@ test('the view shakes briefly close by and never with reduced motion', () => {
 })
 
 test('every sound starts cleanly, ends in silence and stays below full scale', () => {
-  assert.deepEqual([...crackerSounds].sort(), ['boom', 'depth', 'drop', 'lighter', 'plunk', 'pop', 'strike', 'toss'])
+  assert.deepEqual([...crackerSounds].sort(), ['boom', 'boomInside', 'depth', 'drop', 'lighter', 'plunk', 'pop', 'popInside', 'strike', 'toss'])
   for (const kind of crackerSounds) {
     const noise = crackerNoise(kind)
     const wave = noise.samples ?? noise

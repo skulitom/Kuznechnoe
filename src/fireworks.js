@@ -125,11 +125,13 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
     const lit = target()
     if (!lit && !spare()) return s.planted.length ? 'closer' : 'empty'
     if (inside(s.x, s.z) && !player.onRoof) return 'inside'
-    if (s.swimming || player.climbing || s.seat || s.jump > 0 || s.onShoulders || player.onRoof) return 'ground'
+    if (s.swimming || player.climbing || s.onShoulders) return 'ground'
     if (!lit) {
       if (s.planted.length >= maxPlanted) return 'enough'
-      const p = player.dropPoint()
-      if (!p || inside(p.x, p.z) || Math.hypot(p.x - s.x, p.z - s.z) < .55 || crowded(p)) return 'blocked'
+      // Straight ahead, or a little to one side of whatever is there.
+      const p = [0, .35, -.35, .7, -.7].map(turn => player.dropPoint(turn)).find(p => p &&
+        (player.onRoof || !inside(p.x, p.z)) && Math.hypot(p.x - s.x, p.z - s.z) >= .55 && !crowded(p))
+      if (!p) return 'blocked'
       if (!bag.useRocket()) return
       s.planted = [...s.planted, p]
       return 'planted'

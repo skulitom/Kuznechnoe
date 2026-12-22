@@ -31,7 +31,6 @@ const recipes = {
   plunk: [.8, (t, n) => .8 * sin(2 * PI * (66 * t + 2.2 * (1 - exp(-t * 20)))) * exp(-t * 15) + .9 * n.deep * exp(-t * 12) + .3 * n.low * (t > .06 ? exp(-(t - .06) * 7) : 0)],
   depth: [1.7, (t, n) => 1.1 * sin(2 * PI * (36 * t + 2.6 * (1 - exp(-t * 14)))) * exp(-t * 6) + 1.2 * n.deep * exp(-t * 6) + .5 * n.low * (t > .12 ? exp(-(t - .12) * 3.4) : 0)],
 }
-export const crackerSounds = Object.keys(recipes)
 
 export function crackerNoise(kind) {
   const [seconds, recipe, echoes = []] = recipes[kind]
@@ -63,6 +62,11 @@ export function crackerNoise(kind) {
   return wave
 }
 
+// Between four walls the echoes come back at once and run together.
+const tight = [[.009, .4], [.017, .36], [.028, .31], [.041, .26], [.059, .21], [.083, .16], [.117, .11], [.163, .07]]
+for (const kind of ['pop', 'boom']) recipes[kind + 'Inside'] = [recipes[kind][0] * .7, recipes[kind][1], tight]
+export const crackerSounds = Object.keys(recipes)
+
 // Loudness close by, and the distance at which a sound has faded away.
 const levels = {
   strike: [.2, 14], lighter: [.17, 12], toss: [.1, 10], drop: [.16, 22],
@@ -75,22 +79,24 @@ export function crackerLevel(kind, distance) {
 
 export function crackerVoice(context, master) {
   const buffers = {}
-  return (kind, point, s, indoors) => {
-    const dx = point.x - s.x, dz = point.z - s.z, distance = hypot(dx, dz)
-    const level = crackerLevel(kind, distance) * (indoors ? .42 : 1)
+  // `here` names the room you are in. A wall in between muffles the bang.
+  return (kind, point, s, here) => {
+    const dx = point.x - s.x, dz = point.z - s.z, distance = hypot(dx, dz, point.up ?? 0)
+    const muffled = (here ?? null) !== (point.room ?? null), echo = point.room && recipes[kind + 'Inside'] ? kind + 'Inside' : kind
+    const level = crackerLevel(kind, distance) * (muffled ? .42 : 1)
     if (level < .004) return
-    if (!buffers[kind]) {
-      const wave = crackerNoise(kind)
-      buffers[kind] = context.createBuffer(1, wave.length, rate)
-      buffers[kind].getChannelData(0).set(wave)
+    if (!buffers[echo]) {
+      const wave = crackerNoise(echo)
+      buffers[echo] = context.createBuffer(1, wave.length, rate)
+      buffers[echo].getChannelData(0).set(wave)
     }
     const source = context.createBufferSource(), volume = context.createGain(), tone = context.createBiquadFilter()
-    source.buffer = buffers[kind]
+    source.buffer = buffers[echo]
     source.playbackRate.value = .94 + .12 * Math.random()
     volume.gain.value = level
     // Air and walls take the edge off a distant bang.
     tone.type = 'lowpass'
-    tone.frequency.value = (indoors ? 900 : 15000) / (1 + distance / 70)
+    tone.frequency.value = (muffled ? 900 : 15000) / (1 + distance / 70)
     const pan = context.createStereoPanner?.()
     if (pan) {
       pan.pan.value = .8 * (dx * Math.cos(s.yaw) - dz * sin(s.yaw)) / max(2, distance)

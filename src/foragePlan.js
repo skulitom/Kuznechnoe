@@ -131,7 +131,8 @@ export const findIds = Object.values(finds)
 // The order in which they come out of the backpack: berries first.
 export const findOrder = ['berries', 'blueberries', 'raspberries', 'burs', 'clocks']
 export const isFind = id => findIds.includes(id)
-export const handful = { berries: 12, burs: 12, clocks: 5, blueberries: 18, raspberries: 12 }
+// Far more than the hand shows, so nobody has to stop picking.
+export const handful = { berries: 99, burs: 99, clocks: 99, blueberries: 99, raspberries: 99 }
 // How many go into the mouth at once.
 export const mouthful = { berries: 1, blueberries: 3, raspberries: 1 }
 

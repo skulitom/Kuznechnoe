@@ -497,6 +497,15 @@ export function carryView(camera, ball) {
         h * (-1.44 + rest * (follow ? reach : 1) + .29 * reach), -.43 - .09 * reach)
       group.rotation.set(-.55 * reach, 0, rocket ? .22 - .08 * narrow : .06)
     }
+    // It cannot be used here: a short shake, or just a dip with less motion.
+    const no = play?.refusal ?? 1
+    if (no < 1) {
+      group.position.y -= h * .07 * Math.sin(Math.PI * no)
+      if (!reduced) {
+        group.position.x += h * .05 * Math.sin(no * Math.PI * 5) * (1 - no)
+        group.rotation.z += .1 * Math.sin(no * Math.PI * 5) * (1 - no)
+      }
+    }
     group.position.x -= h * camera.aspect * (.12 * (1 - lift) + .065 * present)
     group.position.y += h * (.09 * present - .59 * (1 - lift))
     group.rotation.x -= .36 * (1 - lift)
