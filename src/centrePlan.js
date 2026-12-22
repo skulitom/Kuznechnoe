@@ -32,13 +32,16 @@ export const centrePlatforms = [
   { stop: forestStop, pad: forestPad, pole: forestPole, bin: forestBin, apron: forestBay },
 ]
 
-// OSM crossing 12051526651. The cross itself is estimated from the
-// view into the church lane, on the grass between the two paths.
+// OSM pedestrian crossing 12051526651 by the church entrance.
 export const centreCrossing = site(1087, 309.6, 3.6, 7.5, -0.698)
 const across = centreCrossing.point
 export const crossingPosts = [-1, 1].map(side =>
   site(...across(-side * 2.75, side * 4.08), 0.09, 0.09, centreCrossing.a + side * Math.PI / 2))
-export const waysideCross = site(1081.45, 329.01, 1.57, 1.17, 2.84)
+// The roofed cross stands at the next lake-side turn uphill, where the
+// small lane bends left into the gardens. Estimate its setback from the photo.
+const gardenTurn = [1150, 261.7]
+export const atGardenTurn = ([x, z]) => x === gardenTurn[0] && z === gardenTurn[1]
+export const waysideCross = site(gardenTurn[0] + 0.64, gardenTurn[1] + 8.95, 1.57, 1.17, 2.97)
 const churchMouth = site(1082.45, 321.91, 7.8, 8.05, 0.658)
 
 // The paths meet the openings in the platform kerbs. Lower the outer
@@ -107,10 +110,10 @@ export function centreWalkLift(x, z, pad = 0) {
 const c = Math.cos(a), s = Math.sin(a)
 export function onCentreBay(x, z, pad = 0) {
   if (x < 1015 || x > 1241 || z < 145 || z > 400) return false
-  if (centreWalkLift(x, z, pad)) return true
+  if (centreWalkLift(x, z, pad) || waysideCross.contains(x, z, pad)) return true
   if (x > 1100) return false
-  if (forestPad.contains(x, z, pad) || waysideCross.contains(x, z, pad) ||
-      churchMouth.contains(x, z, pad) || centreCrossing.contains(x, z, pad + 1.7)) return true
+  if (forestPad.contains(x, z, pad) || churchMouth.contains(x, z, pad) ||
+      centreCrossing.contains(x, z, pad + 1.7)) return true
   if (z < 350) {
     const u = (x - forestStop.x) * Math.cos(forestStop.a) + (z - forestStop.z) * Math.sin(forestStop.a)
     const v = (z - forestStop.z) * Math.cos(forestStop.a) - (x - forestStop.x) * Math.sin(forestStop.a)

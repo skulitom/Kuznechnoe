@@ -157,6 +157,7 @@ import {
   ledge,
   eastPines,
   woodlandRoad,
+  bendRoad,
   ridgeTrack,
   turnToRock,
 } from '../src/eastRidge.js'
@@ -7523,6 +7524,20 @@ test('the church pavements link both stops and the crossing with clear, graded w
   }
   for (const { x, z } of [waysideCross, ...crossingPosts, forestPole, forestBin])
     assert.notDeepEqual(player.start(x, z, 0), { x, z })
+})
+
+test('the wayside cross is on the right of the garden turn uphill from the church lane', () => {
+  const [lane, width] = town.roads.find(([line]) => bendRoad(line))
+  const [[x, z], [X, Z]] = lane
+  const dx = X - x, dz = Z - z
+  for (const [a, b] of waysideCross.ring) {
+    const right = ((b - z) * dx - (a - x) * dz) / Math.hypot(dx, dz)
+    assert.ok(right > width / 2 + 1 && Math.hypot(a - x, b - z) < 12)
+    assert.ok(onCentreBay(a, b, 0.1))
+  }
+  const shore = lakeApproach(town)
+  const floor = (a, b) => localFloor(a, b, shore.height(a, b, H(a, b)))
+  checkStationLane(lane.slice(0, 2), walker(town, {}, true, floor, H), 1.5)
 })
 
 test('the forest-side shelter opens to the pavement and its bench faces the road', () => {

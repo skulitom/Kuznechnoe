@@ -5,7 +5,7 @@ import { pastPond, pondBanks } from './forestPondPlan.js'
 import { pastFountain } from './fountainPlan.js'
 import { pastShops } from './shopApproaches.js'
 import { churchOpening, churchGrade } from './churchPlan.js'
-import { centreGrade, centreMeadow } from './centrePlan.js'
+import { atGardenTurn, centreGrade, centreMeadow } from './centrePlan.js'
 export { pineTrail, trailX } from './ridgeClearings.js'
 
 // The dated extract still calls the elongated clearing south of Novostroyek
@@ -57,7 +57,7 @@ export const ridgeTrack = [
   [1557, 391.7],
 ]
 export const highTrack = (line) => line[0][0] === 1593.5 && line[0][1] === 656.2
-export const bendRoad = (p) => p[0][0] === 1150 && p[0][1] === 261.7
+export const bendRoad = (p) => atGardenTurn(p[0])
 export const gardenRoad = (p) => p[0][0] === 1312.3 && p[0][1] === 427.2
 export const woodlandRoad = (p) =>
   highTrack(p) || bendRoad(p) || gardenRoad(p) || (p[0][0] === 1241.3 && p[0][1] === 151)

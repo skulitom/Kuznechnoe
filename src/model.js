@@ -29,6 +29,7 @@ import { noise as forestNoise } from './stoneSurface.js'
 import { parish } from './church.js'
 import { churchFloor } from './churchPlan.js'
 import { highTrack } from './eastRidge.js'
+import { atGardenTurn } from './centrePlan.js'
 import * as T from 'three'
 import { indexedNormals } from './meshNormals.js'
 import { propCells, propMesh } from './spatialBatches.js'
@@ -619,7 +620,15 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       strip(stationRoad, east, w + 0.82, 0.09, 0x979494, 7.52)
       strip(roads, rest, w + 0.85, 0.052, 0xc6bba3)
       strip(asphalt, rest, w, 0.087, 0x808080)
-      for (const side of [-1, 1]) strip(roads, rest, 0.12, 0.122, 0xeee5cd, 8, side * (w / 2 - 0.27))
+      const edge = w / 2 - 0.27
+      strip(roads, rest, 0.12, 0.122, 0xeee5cd, 8, edge)
+      // Leave the gravel entrance next to the wayside cross clear of paint.
+      const i = rest.findIndex(atGardenTurn)
+      if (i > 0 && i < rest.length - 1) {
+        const end = p => mix(rest[i], p, 4.3 / dist(rest[i], p))
+        strip(roads, [...rest.slice(0, i), end(rest[i - 1])], 0.12, 0.122, 0xeee5cd, 8, -edge)
+        strip(roads, [end(rest[i + 1]), ...rest.slice(i + 1)], 0.12, 0.122, 0xeee5cd, 8, -edge)
+      } else strip(roads, rest, 0.12, 0.122, 0xeee5cd, 8, -edge)
       strip(roads, east, 0.105, 0.102, 0xc3bfb1, 6.5)
       strip(paint, rest, 0.15, 0.118, 0xffffff)
       // Fan the two minor roads into the curved pavement.

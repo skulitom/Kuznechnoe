@@ -74,8 +74,15 @@ function roadsideCross({ H, frame, rod, solid, tops, plants }) {
   rod(p(0, 3.036, 0.111), p(0, 3.036, 0.116), 0.049, 0xe2b959)
   rod(p(0, 3.03, 0.116), p(0, 3.03, 0.12), 0.031, 0x75503c)
   box(0, 2.964, 0.116, 0.086, 0.046, 0.011, 0x464660)
+  // The verge drops towards the allotments. Sink each picket into the
+  // local slope while keeping the tops level with the rails.
+  function picket(u, v, top, width, depth, colour) {
+    const q = p(u, 0, v)
+    const foot = H(q.x, q.z) - base - 0.045
+    box(u, (top + foot) / 2, v, width, top - foot, depth, colour)
+  }
   for (const side of [-1, 1]) {
-    for (const end of [-1, 1]) box(side * w/2, 0.48, end * d/2, 0.073, 1.37, 0.073, 0x947956)
+    for (const end of [-1, 1]) picket(side * w/2, end * d/2, 1.165, 0.073, 0.073, 0x947956)
     for (const y of [0.28, 0.864]) {
       box(0, y, side * (d/2 - 0.046), w, 0.054, 0.047, 0x837153)
       box(side * (w/2 - 0.046), y, 0, 0.047, 0.054, d, 0x837153)
@@ -83,8 +90,8 @@ function roadsideCross({ H, frame, rod, solid, tops, plants }) {
     for (let i = -4; i <= 4; i++) {
       const top = 1.03 + 0.023 * Math.cos(2 * i + side)
       const colour = [0xa38c66, 0x8c7856, 0xa18b71][(i + 4) % 3]
-      box(i * 0.155, (top + 0.106) / 2, side * d/2, 0.074, top - 0.106, 0.039, colour)
-      if (Math.abs(i) < 4) box(side * w/2, (top + 0.106) / 2, i * 0.148, 0.039, top - 0.106, 0.074, colour)
+      picket(i * 0.155, side * d/2, top, 0.074, 0.039, colour)
+      if (Math.abs(i) < 4) picket(side * w/2, i * 0.148, top, 0.039, 0.074, colour)
     }
   }
   // Low growth around the enclosure, deliberately clear of the footway.
