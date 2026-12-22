@@ -75,8 +75,8 @@ export function outlineDistance(p, x, z) {
   let near = 32 * 32,
     inside = false
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-    const [a, b] = p[j],
-      [u, v] = p[i],
+    const a = p[j][0], b = p[j][1],
+      u = p[i][0], v = p[i][1],
       dx = u - a,
       dz = v - b
     if (b > z !== v > z && x < a + (dx * (z - b)) / dz) inside = !inside

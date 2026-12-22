@@ -215,24 +215,6 @@ nav button[aria-pressed='true'],
 #tools {
   gap: 10px;
 }
-#launchRocket {
-  position: relative;
-  color: var(--sun);
-}
-#launchRocket::after {
-  content: attr(data-count);
-  position: absolute;
-  bottom: -3px;
-  right: -6px;
-  padding: 0 4px;
-  min-width: 16px;
-  border-radius: 9px;
-  font-size: 10px;
-  font-weight: 750;
-  line-height: 16px;
-  background: var(--sun);
-  color: #102125;
-}
 .round,
 .pill,
 #north {

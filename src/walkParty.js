@@ -234,6 +234,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         status(peer.open ? 'waiting' : 'connecting')
       }
     }
+    function relay(recipient, id, pose) {
+      if (recipient.sent.get(id) === pose) return
+      recipient.conn.send('from ' + id + ' ' + pose)
+      recipient.sent.set(id, pose)
+    }
     function attach(conn) {
       if (!active() || conn.serialization !== 'raw') return conn.close()
       let link, rejected = false
@@ -262,7 +267,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             if (!r.slot) return end(data === 'full' ? 'full' : 'invalid', false)
           }
           clearTimeout(timeout)
-          link = { id, conn, lastSeen: Date.now(), ready: false, sendConditions: host, sent: new Map(), standing: new Map() }
+          link = { id, conn, lastSeen: Date.now(), ready: false, sendConditions: host && !!conditions, sent: new Map(), standing: new Map() }
           if (host && tvTime) link.sendTV = true
           r.links.set(id, link)
           status('connected')
@@ -479,7 +484,19 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         link.lastSeen = Date.now()
         const first = !link.ready
         link.ready = true
-        if (host) link.pose = JSON.stringify(pose)
+        if (host) {
+          link.pose = JSON.stringify(pose)
+          // A guest has already waited for its own movement tick. Forward
+          // the first change in this interval without waiting a second time.
+          // Bursts, slow receivers and pending sky changes go through pump.
+          if (!link.forwarded) {
+            link.forwarded = true
+            for (const other of r.links.values()) {
+              if (other !== link && other.ready && !other.sendConditions && canSend(other.conn))
+                relay(other, link.id, link.pose)
+            }
+          }
+        }
         if (first && host) {
           for (const [id, point] of local) conn.send('item ' + id + ' ' + JSON.stringify(point))
         }
@@ -498,8 +515,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
 
     // Each connection retains its own last snapshot. A slow receiver catches
     // up with the latest poses without delaying the other two guests.
-    function pump() {
-      if (!active()) return
+    function pump(paintLimit = 0) {
+      if (!active() || !r.links.size) return
       const now = Date.now()
       let message
       // Rockets left standing are sent when they change, and to late joiners.
@@ -511,11 +528,12 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         link.standing.set(topic + id, list)
       }
       for (const link of r.links.values()) {
+        link.forwarded = false
         if (now - link.lastSeen > (link.ready ? 35000 : 15000)) {
           drop(link)
           continue
         }
-        const { conn, sent } = link
+        const { conn } = link
         if ((!host && !link.ready) || !canSend(conn)) continue
         if (link.sendConditions && conditions) {
           const { season, weather, timeOfDay, event } = conditions()
@@ -536,10 +554,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (host) {
           for (const { id, pose, planted, worn } of r.links.values()) {
             if (id === link.id || !pose) continue
-            if (sent.get(id) !== pose) {
-              conn.send('from ' + id + ' ' + pose)
-              sent.set(id, pose)
-            }
+            relay(link, id, pose)
             // A new guest ignores these until the host's own pose has arrived.
             if (link.ready) {
               stand(link, id, planted, 'planted')
@@ -563,7 +578,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           stand(link, r.slot, clothes, 'worn')
         }
         // Late joiners get the older strokes first, a few packets at a time.
-        for (let i = 0; i < 3 && link.ready && nextPaint && canSend(conn); i++) {
+        for (let i = 0; i < paintLimit && link.ready && nextPaint && canSend(conn); i++) {
           const strokes = nextPaint(link, !host)
           if (!strokes) break
           conn.send('paint ' + strokes)
@@ -606,7 +621,14 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     peer.on('close', () => {
       if (active()) end('lost', false)
     })
-    r.timer = setInterval(pump, 80)
+    // 25 Hz while moving. Still players only send the existing heartbeat.
+    // Spread the existing three paint packets per 80 ms over two ticks.
+    // Handshakes can flush poses without advancing the paint queue.
+    let paintBatch = 1
+    r.timer = setInterval(() => {
+      paintBatch = 3 - paintBatch
+      pump(paintBatch)
+    }, 40)
   }
   return {
     start,

@@ -595,6 +595,61 @@ def sit_down(mobile=False):
     assert not state()['seated'] and state()['eyeHeight'] == 1.77 and not state()['jump']
 
 
+def inventory(mobile=False):
+    # Take a pack upstairs at Solnishko, then switch between what you carry.
+    def bar():
+        return p.locator('#belt.show [data-item]').evaluate_all('all => all.map(b => b.dataset.item)')
+    def held():
+        return state()['phone']['held']
+    def use(selector):
+        p.locator(selector).tap() if mobile else click(selector)
+    p.evaluate("location.hash='walk=61.12246520,29.88209237,21.0032,12,60,2'")
+    p.wait_for_function("['rockets','sparklers'].includes(JSON.parse(render_game_to_text()).shop.action)")
+    assert not bar()
+    use('#shopDoor')
+    step(300)
+    assert bar() == ['lens', 'rockets', 'sparklers'] and held() in ('rockets', 'sparklers'), (bar(), held())
+    assert p.locator('#belt em').all_inner_texts() == ['+6', '+6']
+    shot('mobile-bar' if mobile else 'bar')
+    p.wait_for_selector('#belt.show', state='detached')
+    if mobile:
+        use('#bagButton')
+        use('#belt [data-item=lens]')
+        assert held() == 'lens'
+        use('#belt [data-item=lens]')
+        assert held() is None
+        use('#belt [data-bag]')
+    else:
+        for k, item in (('1', 'lens'), ('3', 'sparklers'), ('2', 'rockets'), ('2', None)):
+            key(k)
+            assert held() == item, (k, held())
+        key('i')
+    assert state()['phone']['page'] == 'inventory' and not bar()
+    use('.slot[data-item=rockets]')
+    shot('mobile-inventory' if mobile else 'inventory')
+    if mobile:
+        assert p.locator('.slot').count() == 3
+        use('.take')
+    else:
+        slot = p.locator('.slot[data-item=rockets]')
+        slot.drag_to(p.locator('.slot[data-key="7"]'), steps=6)
+        assert slot.get_attribute('data-key') == '7'
+        # A number swaps with whatever had it.
+        key('1')
+        assert slot.get_attribute('data-key') == '1' and p.locator('.slot[data-item=lens]').get_attribute('data-key') == '7'
+        key('2')
+        p.locator('.slot[data-item=rockets]').dblclick()
+    step(300)
+    assert held() == 'rockets' and not p.locator('#dialog').is_visible()
+    if mobile:
+        use('#bagButton')
+        use('#belt [data-item=rockets]')
+    else:
+        key('2')
+    assert held() is None
+    print('Item bar and inventory', 'touch' if mobile else 'keyboard and mouse', flush=True)
+
+
 def pet_cat(mobile=False):
     # A location change won't bring a roaming cat home. Start a fresh walk.
     p.evaluate("location.hash='walk=61.12223066,29.88235983,321.612,43,55'")
@@ -1052,6 +1107,7 @@ with sync_playwright() as pw:
         pet_cat()
         sit_down()
         grocery()
+        inventory()
         click('[data-mode=aerial]')
         click(place('sunshop'))
         click("#lookout")
@@ -1106,6 +1162,7 @@ with sync_playwright() as pw:
         pet_cat(True)
         sit_down(True)
         grocery(True)
+        inventory(True)
         p.locator('[data-mode=aerial]').tap()
         p.locator(place('sunshop')).tap()
         assert p.locator('#lookout').is_visible()

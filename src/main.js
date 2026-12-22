@@ -12,7 +12,7 @@ import {
   Flashlight,
   PawPrint,
   Smartphone,
-  Rocket,
+  Backpack,
   TrainFront,
   CircleDot,
   Armchair,
@@ -108,6 +108,7 @@ import { pondPanorama } from './forestPondPlan.js'
 import { sources, sphereViewer } from './photos.js'
 import { controlSheet } from './controls.js'
 import { learn, learned } from './hints.js'
+import { makeBelt } from './belt.js'
 
 const $ = (q) => document.querySelector(q)
 const el = (id) => document.getElementById(id)
@@ -226,6 +227,7 @@ function syncWalkKeyboard() {
   )
 }
 
+const belt = makeBelt({ root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, openBag: () => phone.open('inventory') })
 function tell(text, ms = 3300) {
   clearTimeout(toastTimer)
   el('status').textContent = t(text)
@@ -239,6 +241,7 @@ function hint(id, text, ms, times = 1) {
   tell(text, ms)
 }
 function dialog(html, kind = '') {
+  belt.hide()
   modal.className = 'glass ' + kind
   if (kind === 'phone') modal.setAttribute('aria-label', tr('Телефон', 'Phone'))
   else modal.removeAttribute('aria-label')
@@ -512,14 +515,14 @@ function header() {
     ${btn('reset', House, 'Reset view')}
     ${btn('locate', LocateFixed, tr('Моя позиция', 'My position'))}
     ${btn('phoneButton', Smartphone, tr('Телефон · Q', 'Phone · Q'))}
-    ${btn('launchRocket', Rocket, tr('Установить ракету · R', 'Plant a rocket · R'))}
+    ${btn('bagButton', Backpack, tr('Предметы', 'Items'))}
     ${btn('flashlight', Flashlight, tr('Фонарик', 'Flashlight'))}`
   friends.mount()
   el('phoneButton').setAttribute('aria-keyshortcuts', 'Q')
   el('phoneButton').setAttribute('aria-haspopup', 'dialog')
   el('phoneButton').onclick = () => phone.open()
-  el('launchRocket').setAttribute('aria-keyshortcuts', 'R')
-  el('launchRocket').onclick = () => rocketAction('launch')
+  el('bagButton').setAttribute('aria-controls', 'belt')
+  el('bagButton').onclick = () => belt.toggle()
   el('flashlight').setAttribute('aria-keyshortcuts', 'F')
   el('flashlight').onclick = toggleFlashlight
   el('sound').setAttribute('aria-keyshortcuts', 'N')
@@ -736,7 +739,7 @@ function sync() {
   syncJump()
   el('jump').hidden = el('joystick').hidden = s.mode !== 'walk'
   syncNozzle()
-  el('phoneButton').hidden = el('flashlight').hidden = s.mode !== 'walk'
+  el('phoneButton').hidden = el('bagButton').hidden = el('flashlight').hidden = s.mode !== 'walk'
   flashlightButton()
   el('sound').hidden = !ambience.supported
   ambience.sync()
@@ -1104,6 +1107,11 @@ function putInHand(item) {
   syncNozzle()
   dirty = true
 }
+// Take something out, or put it away, and show what else there is.
+function take(item, gained) {
+  putInHand(item)
+  belt.show(item ? 2400 : 1500, gained)
+}
 function letGo() {
   snow?.releaseSparkler()
   spray?.release()
@@ -1111,8 +1119,8 @@ function letGo() {
 function toggleItem(id) {
   if (world.cats.petting) return
   if (id === 'finds') return nextFind()
-  if (isFind(id)) return putInHand(s.finds === id ? null : id)
-  if (heldItem(s) === id) return putInHand(null)
+  if (isFind(id)) return take(s.finds === id ? null : id)
+  if (heldItem(s) === id) return take(null)
   if (isCan(id)) return holdCan(id)
   if (id === 'snowball' && !s.hasSnowball)
     return tell(tr('Зимой слепите снежок, глядя на снег', 'Look down at snow in winter to make a snowball'), 2100)
@@ -1122,11 +1130,10 @@ function toggleItem(id) {
     return tell(tr('Бесплатный набор на втором этаже «Солнышка»', 'Free pack upstairs at Solnishko'), 2000)
   if (isCracker(id) && !bag.crackers(id))
     return tell(tr('Петарды на втором этаже «Солнышка»', 'Free firecrackers upstairs at Solnishko'), 2000)
-  if (bag.stored.has(id)) bag.move(id)
-  putInHand(id === 'rockets' ? 'rocket' : id === 'sparklers' ? 'sparkler' : id)
+  take(id === 'rockets' ? 'rocket' : id === 'sparklers' ? 'sparkler' : id)
 }
 function holdCan(id) {
-  putInHand(id)
+  take(id)
   ambience.rattle()
   if (finePointer()) hint('nozzle', tr('Колесо мыши меняет толщину линии', 'Turn the wheel to change the line width'), 3000)
 }
@@ -1152,8 +1159,8 @@ function syncNozzle() {
 // Berries first, then burs and dandelions, then an empty hand.
 function nextFind() {
   const order = findOrder.filter(id => s[id])
-  if (order.length) return putInHand(order[order.indexOf(s.finds) + 1] ?? null)
-  if (s.finds) return putInHand(null)
+  if (order.length) return take(order[order.indexOf(s.finds) + 1] ?? null)
+  if (s.finds) return take(null)
   tell(cropAt('strawberry', s.season) ? tr('Ягоды поспели: земляника на опушках, черника под соснами, малина у лесных дорожек', 'Berries are ripe: strawberries at wood edges, blueberries under the pines, raspberries along the paths')
     : cropAt('burdock', s.season) ? tr('У дорог и сараев стоит сухой лопух с репьями', 'Dry burdock with burs stands by the lanes and sheds')
       : tr('На лужайках уже есть белые одуванчики. Ягоды и репьи поспеют летом', 'A few dandelions on the lawns are ready to blow. Berries and burs come in summer'), 3000)
@@ -1170,39 +1177,33 @@ function gather() {
   dirty = true
   if (result === 'full') return tell(tr('Полная горсть', 'Your hand is full'), 1300)
   if (s.finds !== result) putInHand(result)
+  belt.show()
 }
 function takeOffBurs() {
   const count = wild.pullOff()
   if (!count) return
-  putInHand('burs')
+  take('burs', { burs: count })
 }
 function takePack(kind) {
   if (isCracker(kind)) {
-    const { name, pack } = crackerKinds[kind]
+    const { pack } = crackerKinds[kind]
     bag.takeCrackers(kind, pack)
-    putInHand(kind)
-    return tell(tr(...name) + ' · +' + pack, 1800)
+    return take(kind, { [kind]: pack })
   }
-  bag.takeRockets(rocketStand.pack)
-  bag.takeSparklers(rocketStand.pack)
-  putInHand(kind === 'rockets' ? 'rocket' : 'sparkler')
-  tell(tr('+6 ракет и +6 огней', '+6 rockets & +6 sparklers'), 1800)
+  const { pack } = rocketStand
+  bag.takeRockets(pack)
+  bag.takeSparklers(pack)
+  take(kind === 'rockets' ? 'rocket' : 'sparkler', { rockets: pack, sparklers: pack })
 }
 function pickUpRocket() {
   bag.takeRockets(1)
-  putInHand('rocket')
+  take('rocket', { rockets: 1 })
 }
 function rocketAction(action) {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
   if (action === 'sparkler') {
-    if (s.sparkler) snow.stowSparkler()
-    else {
-      if (!bag.sparklers) return tell(tr('Бенгальские огни на втором этаже «Солнышка»', 'Free sparklers upstairs at Solnishko'))
-      if (bag.stored.has('sparklers')) return tell(tr('Верните огни в рюкзак', 'Retrieve sparklers from Storage'))
-      putInHand('sparkler')
-    }
-    dirty = true
-    return
+    if (!s.sparkler && !bag.sparklers) return tell(tr('Бенгальские огни на втором этаже «Солнышка»', 'Free sparklers upstairs at Solnishko'))
+    return take(s.sparkler ? null : 'sparkler')
   }
   if (action === 'collect') {
     const count = s.planted.length
@@ -1210,23 +1211,16 @@ function rocketAction(action) {
     s.planted = []
     bag.takeRockets(count)
     dirty = true
-    return tell(tr('Ракеты собраны · +', 'Rockets collected · +') + count, 1800)
+    return belt.show(2400, { rockets: count })
   }
   const planted = action === 'hold' && fireworkShow.target()
   if (planted) {
     fireworkShow.take(planted)
     return pickUpRocket()
   }
-  if (action !== 'launch') {
-    if (!bag.rockets) return tell(action === 'hold' && s.planted.length ? farRocket() : tr('Ракеты бесплатно на втором этаже «Солнышка»', 'Free rockets upstairs at Solnishko'))
-    if (bag.stored.has('rockets')) return tell(tr('Верните ракеты в рюкзак', 'Retrieve your rockets from Storage'))
-  }
-  if (action === 'hold') {
-    if (s.rocket) s.rocket = false
-    else putInHand('rocket')
-    dirty = true
-    return
-  }
+  if (action !== 'launch' && !bag.rockets)
+    return tell(action === 'hold' && s.planted.length ? farRocket() : tr('Ракеты бесплатно на втором этаже «Солнышка»', 'Free rockets upstairs at Solnishko'))
+  if (action === 'hold') return take(s.rocket ? null : 'rocket')
   if (action === 'drop') {
     const point = !s.swimming && !s.jump && !s.seat && !player.climbing && player.dropPoint()
     if (!point) return tell(tr('Нужно свободное место перед вами', 'Stand on clear ground with space ahead'))
@@ -1239,12 +1233,11 @@ function rocketAction(action) {
     if (result === 'ground') return tell(tr('Встаньте на землю', 'Stand on solid ground'))
     if (result === 'blocked') return tell(tr('Нужно свободное место перед вами', 'Find clear space ahead'))
     if (result === 'empty') return tell(tr('Ракеты бесплатно на втором этаже «Солнышка»', 'Free rockets upstairs at Solnishko'))
-    if (result === 'stored') return tell(tr('Верните ракеты в рюкзак', 'Retrieve your rockets from Storage'))
     if (result === 'enough') return tell(tr(`Уже стоят ${maxPlanted} ракет · Подожгите их`, `${maxPlanted} rockets are standing · Time to light them`), 2400)
     if (result === 'closer') return tell(farRocket())
     if (!result) return
     // Keep the next one ready, so several can go up in a row.
-    const more = bag.rockets > 0 && !bag.stored.has('rockets')
+    const more = bag.rockets > 0
     putInHand(more && (s.rocket || result === 'planted') ? 'rocket' : null)
     if (result === 'lit') return hint('fuse', tr('Фитиль горит · Смотрите вверх! ↑', 'Fuse lit · Look up! ↑'), 2100, 2)
     if (more) hint('plant', tr('Отвернитесь, чтобы поставить ещё одну', 'Turn aside to plant another'), 2100, 2)
@@ -1273,8 +1266,7 @@ function interact() {
   const can = spray.target()
   if (can) {
     spray.take(can)
-    holdCan(can)
-    return tell(tr(...cans.find(c => c.id === can).name), 2200)
+    return holdCan(can)
   }
   const offer = sunAction(s)
   if (sunPacks.includes(offer)) return takePack(offer)
@@ -1317,16 +1309,10 @@ function interact() {
   } else takeOffBurs()
 }
 function syncDoor() {
-  const quick = el('launchRocket')
+  const quick = el('bagButton')
   if (quick) {
-    const aimed = fireworkShow.target(), ready = bag.rockets > 0 && !bag.stored.has('rockets')
-    quick.hidden = s.mode !== 'walk' || finePointer() || (!s.planted.length && !ready)
-    const count = aimed || !ready ? 'R' : String(bag.rockets)
-    if (!quick.hidden && quick.dataset.count !== count) {
-      quick.dataset.count = count
-      quick.title = count === 'R' ? tr('Поджечь фитиль · R', 'Light fuse · R') : tr('Установить ракету · R', 'Plant a rocket · R')
-      quick.setAttribute('aria-label', quick.title)
-    }
+    belt.button(quick)
+    belt.sync()
   }
   const button = el('shopDoor')
   const action = pickupTarget() ? 'pickup' : spray?.target() ? 'can' : canUseTV() ? 'tv' : canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) ||
@@ -1743,7 +1729,7 @@ function lowerLens() {
   el('app').classList.remove('binoculars')
 }
 function useLens(keepHeld = false) {
-  if (s.mode !== 'walk' || bag.stored.has('lens')) return
+  if (s.mode !== 'walk') return
   if (s.binoculars) {
     lowerLens()
     if (!keepHeld) s.lens = false
@@ -2105,11 +2091,12 @@ function navigate() {
   window.onkeydown = (e) => {
     if (e.altKey || e.metaKey) return
     const k = keyName(e)
-    if (k === 'q' && !e.ctrlKey && (!modal.open || phone.isOpen()) && e.target.tagName !== 'INPUT') {
+    // Q is the phone. I goes straight to the inventory on it.
+    if ((k === 'q' || k === 'i') && !e.ctrlKey && (!modal.open || phone.isOpen()) && e.target.tagName !== 'INPUT') {
       e.preventDefault()
       if (!e.repeat) {
-        if (phone.isOpen()) modal.close()
-        else phone.open()
+        if (phone.isOpen() && (k === 'q' || phone.page === 'inventory')) modal.close()
+        else phone.open(k === 'i' ? 'inventory' : 'home')
       }
       return
     }
@@ -2119,6 +2106,7 @@ function navigate() {
       return
     }
     if (modal.open) {
+      if (phone.isOpen()) phone.number(e)
       if (modal.classList.contains('gallery') && (k === 'arrowleft' || k === 'arrowright'))
         el(k === 'arrowleft' ? 'previous' : 'next')?.click()
       return
@@ -2133,7 +2121,7 @@ function navigate() {
       e.preventDefault()
       if (e.repeat) return
       const id = bag.itemAt(digit)
-      if (!id) return tell(digit + tr(' · Пусто · Q — инвентарь', ' · Empty slot · Q for Inventory'), 1400)
+      if (!id) return tell(digit + tr(' · Пусто · I — инвентарь', ' · Empty slot · I for Inventory'), 1400)
       toggleItem(id)
       return
     }
@@ -2614,6 +2602,9 @@ async function start() {
   elapsed = simTime
   frame(elapsed)
   el('loading').remove()
+  // Prepare bare branches in short batches after the first playable frame.
+  // The menu also kicks this off on browsers without idle callbacks.
+  window.requestIdleCallback?.(() => world?.prepareSeasons())
 }
 start().catch((e) => {
   console.error(e)

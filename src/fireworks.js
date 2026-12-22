@@ -88,7 +88,7 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
     shells.push({ ...shot, age: age - (shot.fuse ? fuseTime : 0), peak })
     sound(shot.fuse ? 'fuse' : 'launch', shot)
   }
-  const spare = () => bag.rockets > 0 && !bag.stored.has('rockets')
+  const spare = () => bag.rockets > 0
   // The planted rocket in front of you. With another one ready in your hand
   // you have to look straight at it, so a row of them can stand close together.
   function target() {
@@ -123,7 +123,7 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
   function launch() {
     if (s.mode !== 'walk' || cooldown > 0) return
     const lit = target()
-    if (!lit && !spare()) return s.planted.length ? 'closer' : bag.rockets ? 'stored' : 'empty'
+    if (!lit && !spare()) return s.planted.length ? 'closer' : 'empty'
     if (inside(s.x, s.z) && !player.onRoof) return 'inside'
     if (s.swimming || player.climbing || s.seat || s.jump > 0 || s.onShoulders || player.onRoof) return 'ground'
     if (!lit) {
