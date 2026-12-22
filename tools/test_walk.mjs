@@ -2962,6 +2962,7 @@ import {
 import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows, cactusWindow, casements, screen } from '../src/flatPlan.js'
 import { cells } from '../src/flatFabrics.js'
 import { textileCells } from '../src/flatTextiles.js'
+import { tileCells } from '../src/flatTiles.js'
 import { batch } from '../src/shopBatch.js'
 import { panelBlocks } from '../src/panelBlocks.js'
 import { blockedByVisitor, loopOffset, nearTV, picture, tvProjection } from '../src/television.js'
@@ -3204,6 +3205,11 @@ test('flat joinery, fabrics and furniture have distinct front surfaces', () => {
     ['kitchen door casing', [2.085, 2.104, 2.88], [0, 0, 1]],
     ['lounge armrest', [0.6, 0.378, -2.512], [-1, 0, 0]],
     ['balcony drape', [3.3685, 1.5, -6.13], [0, 0, -1]],
+    ['bathroom tiles', [0.7, 2.3, 2.2], [-1, 0, 0]],
+    ['brown tiles by the bath', [0.9, 1, 2.2], [0, 0, -1]],
+    ['toilet cupboard', [0.9, 1.2, 1.2], [-1, 0, 0]],
+    ['passage cupboards', [2.6, 1.4, 1.4], [1, 0, 0]],
+    ['cupboard over the passage', [2.4, 2.4, 1.7], [0, 0, 1]],
   ]) {
     const ray = new THREE.Raycaster(new THREE.Vector3(...from), new THREE.Vector3(...direction))
     const [front, behind] = ray.intersectObject(group)
@@ -3529,6 +3535,17 @@ test('bathroom layout leaves a clear approach to the sink with a full tub on the
   assert.ok(flatBlocked((l + r) / 2, (a + b) / 2))
 })
 
+test('the kitchen door folds back along the passage, under a cupboard at the height of the doors', () => {
+  const level = stairBay.sill + flatStep * stairRise
+  const ceiling = d => stairCeiling(...stairPoint(halfWidth + 2.62, -flatDepth - d), flatStep) - level
+  assert.ok(Math.abs(ceiling(-1.4) - 2.68) < 1e-6)
+  for (const d of [-2.2, -2.6, -3]) assert.ok(Math.abs(ceiling(d) - 2.1) < 1e-6)
+  assert.ok(Math.abs(ceiling(-4) - 2.68) < 1e-6)
+  // The leaf stands against the cupboards and leaves the kitchen wall free.
+  for (let d = 0; d > -3.95; d -= 0.025) assert.ok(!flatBlocked(2.62, d), String(d))
+  assert.ok(flatBlocked(3, -2.6) && !flatBlocked(2.88, -3.8))
+})
+
 test('the living room wraps behind the stairwell without changing floors or the indoor viewpoint', () => {
   const { s, p, move } = stairVisit()
   const level = stairBay.sill + flatStep * stairRise
@@ -3547,7 +3564,7 @@ test('the living room wraps behind the stairwell without changing floors or the 
 })
 
 test('every cloth, rug and picture in the flat has its own space on the pattern sheet', () => {
-  for (const [sheet, height] of [[cells, 1536], [textileCells, 2048]]) {
+  for (const [sheet, height] of [[cells, 1536], [textileCells, 2048], [tileCells, 1152]]) {
     const patterns = Object.entries(sheet)
     for (const [i, [key, [x, y, w, h]]] of patterns.entries()) {
       assert.ok(x >= 0 && y >= 0 && x + w <= 2048 && y + h <= height, key)

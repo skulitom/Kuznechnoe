@@ -24,6 +24,9 @@ export const rooms = {
   kitchen: [0, -5.37, 3.245, -3.16],
 }
 
+// A cupboard is built over the end of the passage, at the height of the doors.
+export const loft = [2.04, -3.16, 3.245, -2.14]
+
 // Each pane is measured from the flat entrance, including the outside
 // face of its panel. Both the facade and the room use these openings.
 export const yardWindows = {
@@ -95,13 +98,13 @@ partition(true, 3.245, -5.37, -0.62)
 partition(true, 2.04, -3.16, -0.62, [-2.69, 0.77, -1], [-1.105, 0.81, -1])
 partition(false, loungeFront, loungeLeft, 3.22, [1.34, 1.22, 'fold'])
 partition(false, 1, 3.22, 6.37, [4.27, 1.08, 1])
-partition(false, -0.62, 0, 6.37, [2.64, 1.04, -1, true], [4.57, 0.86, -1])
+partition(false, -0.62, 0, 6.37, [2.64, 1.04, 0, true], [4.57, 0.86, -1])
 partition(false, 4, 3.22, 6.37)
 partition(false, 6.8, 3.22, 6.37, [4.37, 1, 1])
 partition(false, 8.16, loungeLeft, 3.22)
 partition(false, 8.16, 3.22, 6.37)
 partition(false, -1.59, 0, 2.04)
-partition(false, -3.16, 0, 3.245, [2.64, 1.04, -1, true])
+partition(false, -3.16, 0, 3.245, [2.64, 1.04, 1, true])
 partition(false, -5.37, 0, 3.245)
 partition(false, -4.38, 3.245, 6.37)
 
@@ -141,10 +144,11 @@ export const furniture = {
   chair: [4.36, -3.71, 4.89, -3.203],
   bath: [0.17, -2.31, 1.96, -1.65],
   basin: [0.16, -3.01, 0.64, -2.39],
-  wc: [0.16, -1.34, 0.81, -0.88],
+  // The panel runs from wall to wall, with the toilet standing before it.
+  wc: [0.16, -1.3, 0.93, -0.92],
   kitchen: [0.09, -5.29, 0.68, -3.23],
   oven: [0.68, -3.82, 1.24, -3.23],
-  diningChair: [2.08, -4.64, 2.48, -4.27],
+  kitchenStool: [2.1, -4.6, 2.42, -4.28],
   balconyPlant: [5.52, 7.33, 5.97, 7.82],
   portfolio: [6.01, -4.16, 6.25, -3.74],
   deskPlant: [3.43, -4.07, 3.72, -3.74],
@@ -181,7 +185,7 @@ function near({ vertical, at, a, b }, x, d) {
   return Math.abs(at - (vertical ? x : d)) < 0.31 && u > a - 0.28 && u < b + 0.28
 }
 export function underLintel(x, d) {
-  return openings.some(o => near(o, x, d))
+  return openings.some(o => near(o, x, d)) || (x > loft[0] && x < loft[2] && d > loft[1] - 0.3 && d < loft[3] + 0.3)
 }
 export function flatBlocked(x, d) {
   if (walls.some(w => near(w, x, d))) return true
