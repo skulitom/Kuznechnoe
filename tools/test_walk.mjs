@@ -184,6 +184,7 @@ import { catModel, strideLength } from '../src/catModel.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from '../src/pocket.js'
 import { secrets } from '../src/secrets.js'
 import { roadIndex as mapRoads, searchIndex, labelSpace, mapScale } from '../src/mapLayout.js'
+import { greenRails, stumpPosition } from '../src/westLayout.js'
 import { houseNumber } from '../src/mapText.js'
 
 test('map search finds the same destination in either language and excludes remote road fragments', () => {
@@ -9368,4 +9369,23 @@ test('a drop stops before a closed shop door and pickup respects facing and floo
   assert.equal(nearbyThing(items, distant, player), undefined)
   const [x, z] = shopPoint(doorX, 1.9)
   assert.equal(nearbyThing(items, { ...pose, x, z, yaw: s.yaw + Math.PI }, player), undefined)
+})
+
+test('the green rails and stump on Privokzalnaya stand clear of every mapped path', () => {
+  const gap = (x, z) =>
+    Math.min(
+      ...town.roads.flatMap(([line, width]) =>
+        line.slice(1).map(([u, v], i) => {
+          const [a, b] = line[i], X = u - a, Z = v - b
+          const t = Math.max(0, Math.min(1, ((x - a) * X + (z - b) * Z) / (X * X + Z * Z || 1)))
+          return Math.hypot(x - a - t * X, z - b - t * Z) - width / 2
+        }),
+      ),
+    )
+  for (const [x, z, a, b] of greenRails)
+    for (let i = 0; i <= 20; i++) {
+      const p = [x + ((a - x) * i) / 20, z + ((b - z) * i) / 20]
+      assert.ok(gap(...p) > 0.3, `rail at ${p.map((v) => v.toFixed(2))} is ${gap(...p).toFixed(2)} m from a path`)
+    }
+  assert.ok(gap(...stumpPosition) > 0.3)
 })
