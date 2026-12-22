@@ -182,7 +182,12 @@ export function onFireStation(x, z, pad = 0) {
     (u > stair.top - pad && u < stairEnd + pad && w > stair.far - pad && w < stair.near + pad)
 }
 const plot = [[-9, 7], [-21.5, -4], [-21.5, -17], [-7, -22.6], [31, -23], [31, 15], [26.4, 19.3]]
-export const fireStationPlot = (x, z) => outside(plot, ...stationCoords(x, z)) < 1e-6
+// The forest tests every potential trunk. Reject distant trees before
+// transforming coordinates or walking the station's irregular boundary.
+const plotRadius = Math.max(...plot.map(([u, w]) => Math.hypot(u, w))) + 1e-6
+export const fireStationPlot = (x, z) =>
+  Math.abs(x - front.x) <= plotRadius && Math.abs(z - front.z) <= plotRadius &&
+  outside(plot, ...stationCoords(x, z)) < 1e-6
 
 // The strip of lawn beside the east wall is mown. The bank above Sadovaya has
 // its own grass. Keep the general verge planting, with its saplings, off both.

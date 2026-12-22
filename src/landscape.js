@@ -56,7 +56,7 @@ import { onRailApproach } from './levelCrossing.js'
 import { onForecourt, onYardDrive, railLocal } from './stationPlan.js'
 import { onPlaza } from './plazas.js'
 import * as T from 'three'
-import { billboardTiles } from './spatialBatches.js'
+import { billboardTiles, cullByBox } from './spatialBatches.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
 export const rand = (() => {
@@ -650,6 +650,8 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       g.userData.full = near
       g.computeBoundingSphere()
       const program = uses[row * 14 + col], m = new T.Mesh(g, grounds[program])
+      g.computeBoundingBox()
+      cullByBox(m, g.boundingBox)
       m.matrixAutoUpdate = false
       samples[program] ??= m
       m.receiveShadow = true
@@ -1438,8 +1440,8 @@ export function forest(
   // The camera and the directional light see the same seasonal silhouette.
   let previous = 0
   bareAtlas.value = mat.map
-  // Start drawing the leafless atlas only when the menu is opened. A
-  // fast selection or a co-op change can finish the very same iterator.
+  // Idle work and the season menu share one iterator. An immediate
+  // selection or a co-op change can finish it synchronously.
   function* winterTrees() {
     const texture = canopy(spruces, leaves)
     yield* bareTrees(texture.image.getContext('2d'))

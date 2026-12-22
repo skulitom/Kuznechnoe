@@ -2,6 +2,7 @@ import { cats, albumCats, visitors } from './cats.js'
 import { secrets } from './secrets.js'
 import { canIds, isCan } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
+import { count, food, foodIds, roomFor } from './foodPlan.js'
 
 // Match the existing stable English IDs. The names used by the petting prompt
 // are in the accusative, whereas the album needs the nominative.
@@ -53,14 +54,15 @@ const kept = Object.keys(defaults)
 // Spray cans turn up on a walk and are gone after a reload. They take the
 // next shortcuts, and never appear in a save.
 canIds.forEach((id, i) => { defaults[id] = slotKeys[4 + i] })
-// A handful of berries, burs or dandelions is not worth saving either.
+// A handful of berries, burs or dandelions is not worth saving either. Food
+// from the shops shares their key.
 defaults.finds = '0'
 const items = Object.keys(defaults)
 
 export function heldItem(s) {
   if (s.can) return s.can
   if (s.cracker) return s.cracker
-  if (s.finds) return 'finds'
+  if (s.finds || s.food) return 'finds'
   if (s.lens) return 'lens'
   if (s.rocket) return 'rockets'
   if (s.sparkler) return 'sparklers'
@@ -145,6 +147,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let rockets = Number.isSafeInteger(data.rockets) && data.rockets > 0 ? data.rockets : 0
   let sparklers = Number.isSafeInteger(data.sparklers) && data.sparklers > 0 ? data.sparklers : 0
   const crackers = Object.fromEntries(crackerIds.map(id => [id, Number.isSafeInteger(data[id]) && data[id] > 0 ? data[id] : 0]))
+  const meals = new Map(foodIds.filter(id => Number.isSafeInteger(data.food?.[id]) && data.food[id] > 0)
+    .map(id => [id, Math.min(data.food[id], roomFor * food(id).portions)]))
   let steps = Number.isSafeInteger(data.steps) && data.steps > 0 ? data.steps : 0
   const availableThemes = () => Object.keys(themes).filter(id => id !== 'signal' || found.has('granite'))
   let wallpaper = availableThemes().includes(data.wallpaper) ? data.wallpaper : null
@@ -160,6 +164,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(rockets && { rockets }),
       ...(sparklers && { sparklers }),
       ...Object.fromEntries(crackerIds.filter(id => crackers[id]).map(id => [id, crackers[id]])),
+      ...(meals.size && { food: Object.fromEntries(meals) }),
       wallpaper,
     }
   }
@@ -239,6 +244,22 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     useCracker(id) {
       if (!crackers[id]) return false
       crackers[id]--
+      save()
+      return true
+    },
+    // Food is counted in bites and sips, so an open bottle stays open.
+    foods: () => [...meals.keys()],
+    portions: id => meals.get(id) ?? 0,
+    amount: id => meals.has(id) ? count(id, meals.get(id)) : 0,
+    buyFood(id) {
+      if (!food(id)) return
+      meals.set(id, (meals.get(id) ?? 0) + food(id).portions)
+      save()
+    },
+    eatFood(id) {
+      if (!meals.has(id)) return false
+      if (meals.get(id) > 1) meals.set(id, meals.get(id) - 1)
+      else meals.delete(id)
       save()
       return true
     },

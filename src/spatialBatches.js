@@ -1,5 +1,27 @@
 import * as T from 'three'
 
+// A sphere around a long street or flat ground tile can cover a lot of
+// empty sky. Keep the sphere for sorting / LOD, but let each pass test
+// the actual extents. Most batches are already in world coordinates.
+const identity = new T.Matrix4(), worldBox = new T.Box3()
+export function cullByBox(mesh, box) {
+  mesh.intersectsFrustum = function (frustum) {
+    return frustum.intersectsBox(this.matrixWorld.equals(identity) ? box : worldBox.copy(box).applyMatrix4(this.matrixWorld))
+  }
+}
+
+// Enclose the camera and its reflection in a horizontal wedge. Use the
+// widest edge of the tilted view. A view that includes straight up or
+// down needs all directions, as does an orthographic camera.
+export function viewSlope(camera, forward) {
+  camera.getWorldDirection(forward)
+  const lens = camera.projectionMatrix.elements
+  const front = Math.hypot(forward.x, forward.z) - Math.abs(forward.y) / lens[5]
+  forward.y = 0
+  forward.normalize()
+  return camera.isPerspectiveCamera ? Math.max(0, front * lens[0]) : 0
+}
+
 // World coordinates in this survey span less than 60 cells per axis.
 export function cellKey(x, z, span) {
   return Math.floor(x / span) * 1000 + Math.floor(z / span)
@@ -42,6 +64,7 @@ export function propMesh(geo, material, parts) {
   const bands = new Map()
   let radius = 0
   let left = Infinity, right = -Infinity, back = Infinity, front = -Infinity
+  let bottom = Infinity, top = -Infinity
   // Local unit boxes and rods can be very long and thin. A sphere around a
   // whole street can reach the camera while every part is still far away.
   // Project the enclosing box of each transformed part onto the ground.
@@ -53,7 +76,10 @@ export function propMesh(geo, material, parts) {
     const z = e[8] ** 2 + e[9] ** 2 + e[10] ** 2
     if (rod) radius = Math.max(radius, x)
     const dx = half * (Math.abs(e[0]) + Math.abs(e[8])) + 0.5 * Math.abs(e[4])
+    const dy = half * (Math.abs(e[1]) + Math.abs(e[9])) + 0.5 * Math.abs(e[5])
     const dz = half * (Math.abs(e[2]) + Math.abs(e[10])) + 0.5 * Math.abs(e[6])
+    bottom = Math.min(bottom, e[13] - dy)
+    top = Math.max(top, e[13] + dy)
     left = Math.min(left, e[12] - dx)
     right = Math.max(right, e[12] + dx)
     back = Math.min(back, e[14] - dz)
@@ -77,7 +103,9 @@ export function propMesh(geo, material, parts) {
     }
     counts.push(total)
   }
-  mesh.computeBoundingSphere()
+  mesh.boundingBox = new T.Box3(new T.Vector3(left, bottom, back), new T.Vector3(right, top, front))
+  mesh.boundingSphere = mesh.boundingBox.getBoundingSphere(new T.Sphere())
+  cullByBox(mesh, mesh.boundingBox)
   // Cylinder groups start with the side wall. The caps are only needed
   // close up. Re-select both count and index for every camera and shadow.
   const full = geo.index
@@ -134,6 +162,7 @@ export function billboardTiles(source, material, span) {
     geo.boundingSphere = bounds.getBoundingSphere(new T.Sphere())
     geo.boundingSphere.radius += 2 * height
     const mesh = new T.Mesh(geo, material)
+    cullByBox(mesh, bounds.expandByScalar(2 * height))
     mesh.matrixAutoUpdate = false
     meshes.push(mesh)
   }

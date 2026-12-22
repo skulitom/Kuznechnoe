@@ -502,7 +502,9 @@ test('the host passes paint on and brings late joiners up to date, a few packets
     return c
   }
   const a = join()
-  t.mock.timers.tick(80)
+  t.mock.timers.tick(40)
+  assert.equal(strokes(a).length, 2)
+  t.mock.timers.tick(40)
   assert.equal(strokes(a).length, 3)
   t.mock.timers.tick(80)
   assert.deepEqual(strokes(a), ['m0,solo', 'm1,solo', 'm2,solo', 'm3,solo', 'm4,solo'])

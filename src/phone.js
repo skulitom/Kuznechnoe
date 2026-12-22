@@ -30,6 +30,7 @@ import {
   AudioLines,
   Eye,
   EyeOff,
+  ShoppingBasket,
 } from 'lucide'
 import { albumCats as cats, visitors, outNow } from './cats.js'
 import { album, badges, slotKey, slotKeys, themes } from './pocket.js'
@@ -172,7 +173,8 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
     const items = carried(s, bag), keyed = matchMedia('(pointer: fine)').matches, walking = s.mode === 'walk'
     const disabled = walking ? '' : 'disabled'
     // What was gathered shares one number, but without numbers each kind has its own tile.
-    const own = i => keyed ? i.slot : i.id
+    // Food from the shops stays together.
+    const own = i => keyed ? i.slot : i.food ? 'food' : i.id
     if (!items.some(i => own(i) === chosen)) chosen = own(items.find(i => i.held) ?? items[0])
     const paint = item => item.colour ? `style="--paint:${item.colour}"` : ''
     const tile = (key, group) => {
@@ -180,7 +182,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       if (!item) return `<div class="slot" data-key="${key}"><kbd>${key}</kbd></div>`
       return `<button class="slot ${group.some(i => i.held) ? 'held' : ''}" data-key="${key}" data-item="${own(item)}"
         aria-pressed="${own(item) === chosen}" title="${name}" aria-label="${name}"><kbd>${key}</kbd>${group.length > 1
-          ? `<i>${group.map(i => `<u ${paint(i)}>${icon(i.shape, 15)}</u>`).join('')}</i>`
+          ? `<i>${group.slice(0, group.length > 4 ? 3 : 4).map(i => `<u ${paint(i)}>${icon(i.shape, 15)}</u>`).join('')}${group.length > 4 ? `<b>+${group.length - 3}</b>` : ''}</i>`
           : `<u ${paint(item)}>${icon(item.shape, 25)}</u>${item.count === null ? '' : `<span>${item.count}</span>`}`}</button>`
     }
     const planted = s.planted.length, aimed = planted && aimedRocket()
@@ -194,8 +196,16 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         ...(planted ? [action('data-rocket="collect"', tr('Собрать стоящие · ', 'Collect standing · ') + planted)] : []),
       ],
     }
-    const group = items.filter(i => own(i) === chosen)
-    const card = group.map(item => `<div class="item">
+    const group = items.filter(i => own(i) === chosen), shopping = group.filter(i => i.food)
+    const groceries = shopping.length > 1 ? `<div class="item">
+      <div class="entry">${icon(ShoppingBasket, 32)}
+        <div><b>${tr('Еда и напитки', 'Food and drinks')}</b><small>${tr('Покупки из магазинов.', 'Your shopping.')}</small></div>
+      </div>
+      <div class="groceries">${shopping.map(i => `<div ${paint(i)}>${icon(i.shape, 20)}
+        <span>${i.name}${i.count === null ? '' : ' × ' + i.count}${i.rest < i.portions ? `<meter min="0" max="${i.portions}" value="${i.rest}" title="${tr('Осталось', 'Left')}"></meter>` : ''}${i.taste ? `<small>${i.taste}</small>` : ''}</span>
+        <button data-hold="${i.id}" aria-pressed="${i.held}" ${disabled}>${i.held ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')}</button></div>`).join('')}</div>
+    </div>` : ''
+    const card = group.filter(i => !groceries || !i.food).map(item => `<div class="item">
       <div class="entry" ${paint(item)}>${icon(item.shape, 32)}
         <div><b>${item.name}${item.count === null ? '' : ' × ' + item.count}</b><small>${item.use}</small></div>
       </div>
@@ -209,8 +219,8 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
     const note = !walking ? tr('Предметы можно взять в руки на прогулке.', 'You can take items in hand on a walk.')
       : keyed ? tr('Чтобы сменить цифру, перетащите предмет в другую ячейку или нажмите новую.', 'To change an item’s number, drag it to another slot or press the new number.') : ''
     return `<div class="slots ${keyed ? '' : 'loose'}">${(keyed ? Array.from(slotKeys, key => tile(key, items.filter(i => i.key === key)))
-      : items.map(i => tile(i.key, [i]))).join('')}</div>
-      ${card}${note && `<small class="slotHint">${note}</small>`}`
+      : [...new Set(items.map(own))].map(id => items.filter(i => own(i) === id)).map(group => tile(group[0].key, group))).join('')}</div>
+      ${card}${groceries}${note && `<small class="slotHint">${note}</small>`}`
   }
   function cheats() {
     const km = (quarryDistance(s.x, s.z) / 1000).toLocaleString(english ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 })
@@ -395,7 +405,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         const twice = item === chosen && event.timeStamp - lastPick < 400
         lastPick = event.timeStamp
         chosen = item
-        if (twice) return root.querySelector('.take:enabled')?.click()
+        if (twice) return root.querySelector('.take:enabled, .groceries button:enabled')?.click()
         return render('inventory', `[data-item="${item}"]`)
       }
       if (b.dataset.hold) {

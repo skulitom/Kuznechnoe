@@ -668,7 +668,7 @@ def inventory(mobile=False):
         step(50)
         if (state()['shop'] or {}).get('action') == 'petards':
             break
-    use('#shopDoor')
+    use('#shopDoor') if mobile else key('e')
     step(600)
     assert held() == 'petards', held()
     fire()
@@ -678,6 +678,9 @@ def inventory(mobile=False):
     assert state()['crackers']['bangs'] == 1, state()['crackers']
     quiet()
     shot('mobile-cracker-inside' if mobile else 'cracker-inside')
+    if not mobile:
+        key('Escape')
+        expect(False)
     print('Item bar and inventory', 'touch' if mobile else 'keyboard and mouse', flush=True)
 
 

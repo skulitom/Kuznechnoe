@@ -2,6 +2,7 @@ import * as T from 'three'
 import { meshGrid } from './marketProducts.js'
 import { bottleGlass, packages, packet, turned, wrappedBox } from './packShapes.js'
 import { classicPrint } from './classicPrint.js'
+import { stall } from './wares.js'
 
 // Flat-sided shapes with their own shading. Each face is a list of corners
 // [x, y, z, u, v], with v measured up the print.
@@ -109,15 +110,15 @@ const jar = [[1, 0.4], [0.9, 0.41], [0.85, 0.49], [0.05, 0.496], [0, 0.43]]
 const pet = [[1, 0.15], [0.92, 0.17], [0.915, 0.2], [0.8, 0.36], [0.69, 0.494], [0.36, 0.494], [0.32, 0.45], [0.15, 0.494], [0, 0.42]]
 const milk = [[1, 0.28], [0.95, 0.29], [0.93, 0.26], [0.84, 0.265], [0.73, 0.37], [0.6, 0.49], [0, 0.47]]
 const outline = (profile, keep) => profile.filter((_, i) => keep.includes(i))
-const shapes = () => ({
-  block: block(), gable: gable(), pyramid: pyramid(), disc: disc(), chub: chub(), pillow: packet(11, 7),
+export const packForms = (sides = 12, fine = 1) => ({
+  block: block(), gable: gable(), pyramid: pyramid(), disc: disc(), chub: chub(), pillow: packet(11 * fine, 7 * fine),
   // One straight paper sleeve serves every tin, jar, bottle and roll.
-  sleeve: turned([[1, 0.5, 0.005], [0, 0.5, 0.995]], 12),
-  rim: turned([[1, 0.46], [0.985, 0.5], [0.945, 0.48], [0.055, 0.48], [0.01, 0.5]], 12),
-  tub: turned([[1, 0.5, 0.005], [0.93, 0.5, 0.04], [0.925, 0.475, 0.05], [0, 0.41, 0.99]], 12),
-  cup: turned([[1, 0], [0.985, 0.17], [0.94, 0.31], [0.86, 0.41], [0.76, 0.455], [0.685, 0.46], [0.675, 0.5], [0.61, 0.5], [0.6, 0.45], [0, 0.32]], 12),
-  jar: turned(jar, 12), pet: turned(pet, 12), milk: turned(milk, 12), bottle: turned(bottleGlass.slice(1, -2), 12),
-  top: lid(12), cap: lid(9, true),
+  sleeve: turned([[1, 0.5, 0.005], [0, 0.5, 0.995]], sides),
+  rim: turned([[1, 0.46], [0.985, 0.5], [0.945, 0.48], [0.055, 0.48], [0.01, 0.5]], sides),
+  tub: turned([[1, 0.5, 0.005], [0.93, 0.5, 0.04], [0.925, 0.475, 0.05], [0, 0.41, 0.99]], sides),
+  cup: turned([[1, 0], [0.985, 0.17], [0.94, 0.31], [0.86, 0.41], [0.76, 0.455], [0.685, 0.46], [0.675, 0.5], [0.61, 0.5], [0.6, 0.45], [0, 0.32]], sides),
+  jar: turned(jar, sides), pet: turned(pet, sides), milk: turned(milk, sides), bottle: turned(bottleGlass.slice(1, -2), sides),
+  top: lid(sides), cap: lid(sides > 12 ? sides : 9, true),
   // The rows behind only show their shoulders and lids.
   'pillow, back': packet(6, 4), 'sleeve, back': turned([[1, 0.5, 0.005], [0, 0.5, 0.995]], 7),
   'jar, back': turned(outline(jar, [0, 2, 4]), 7), 'pet, back': turned(outline(pet, [0, 2, 4, 8]), 7),
@@ -126,13 +127,13 @@ const shapes = () => ({
 const bare = new Set(['rim', 'top', 'cap', ...['jar', 'pet', 'milk', 'bottle'].flatMap(name => [name, name + ', back'])])
 const gloss = { sleeve: 0.24, rim: 0.5, top: 0.3, cap: 0.16, disc: 0.4, pillow: 0.33, chub: 0.36, tub: 0.24, cup: 0.12, jar: 0.5, pet: 0.52, milk: 0.42, bottle: 0.68, block: 0.1, gable: 0.09, pyramid: 0.12 }
 // Where the paper label sits, as a fraction of the height of the package.
-const labelled = { tin: 0.05, jar: 0.17, glass: 0.153, pet: 0.385, milk: 0.19, drum: 0.06, roll: 0 }
-const body = { tin: 'rim', jar: 'jar', glass: 'bottle', pet: 'pet', milk: 'milk', drum: 'rim' }
+export const labelled = { tin: 0.05, jar: 0.17, glass: 0.153, pet: 0.385, milk: 0.19, drum: 0.06, roll: 0 }
+export const body = { tin: 'rim', jar: 'jar', glass: 'bottle', pet: 'pet', milk: 'milk', drum: 'rim' }
 const distant = new Set(['pillow', 'sleeve', 'jar', 'pet', 'milk', 'bottle'])
 
 export function classicStock(parent, surface, { label }, name) {
   const { map, slots } = classicPrint(surface)
-  const packs = packages(parent, name, map)
+  const packs = packages(parent, name, map), shop = stall(parent)
   let seed = 1954
   const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647
 
@@ -141,16 +142,17 @@ export function classicStock(parent, surface, { label }, name) {
   // what is hidden.
   function place(key, x, y, d, angle, { gain = 0.95, flat = false, back = false, under = false } = {}) {
     const { wrap: uv, pack: { shape, size, face }, tint = 0xb9bcba, lid = 0xb9bcba } = slots.get(key)
-    const [w, h, depth] = size
+    const [w, h, depth] = size, parts = []
+    shop.offer(key, x, y, d, flat ? [w, depth, h] : size, { angle, open: flat, behind: back || under, take: gone => packs.hide(parts, gone) })
     if (flat) {
       x += Math.sin(angle) * h / 2
       d -= Math.cos(angle) * h / 2
       y += depth / 2
     }
     const tilt = flat ? -Math.PI / 2 : 0
-    const add = (part, scale, bottom = 0, more) => packs.add(back && distant.has(part) ? part + ', back' : part, {
+    const add = (part, scale, bottom = 0, more) => parts.push(packs.add(back && distant.has(part) ? part + ', back' : part, {
       x, y: y + bottom, d, angle, tilt, scale, gain, gloss: gloss[part], uv, ...more,
-    })
+    }))
     // Lids and stoppers, by the height of the top, the width and the depth.
     const top = (height, wide, tint) => under || add('top', [wide, 0.001, wide], height, { tint })
     const cap = (height, wide, tall, tint) => add('cap', [wide, tall, wide], height - tall, { tint })
@@ -229,5 +231,5 @@ export function classicStock(parent, surface, { label }, name) {
   // Round packages end up turned a little further than square ones.
   const round = key => labelled[slots.get(key).pack.shape] !== undefined
 
-  return { place, ticket, row, map, slots, finish: () => packs.finish(shapes(), bare) }
+  return { place, ticket, row, map, slots, finish: () => packs.finish(packForms(), bare) }
 }

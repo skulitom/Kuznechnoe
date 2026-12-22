@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { barkTexture } from './branchAtlas.js'
+import { viewSlope } from './spatialBatches.js'
 
 const up = new T.Vector3(0, 1, 0)
 const radial = (angle, distance, rise = 0) =>
@@ -458,16 +459,8 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
       else undergrowth(band)
     }
 
-    // Enclose both the camera and its reflection in a horizontal wedge.
-    // Use the widest edge of the tilted view. If it includes the point
-    // straight up or down, keep all directions.
-    camera.getWorldDirection(forward)
-    const lens = camera.projectionMatrix.elements
-    const front = Math.hypot(forward.x, forward.z) - Math.abs(forward.y) / lens[5]
-    const slope = Math.max(0, front * lens[0])
+    const slope = viewSlope(camera, forward)
     const padding = Math.hypot(1, slope) * 0.8
-    forward.y = 0
-    forward.normalize()
     for (let t = 0; t < 4; t++) group[t].count = 0
     for (const i of candidates) {
       const limit = treeLimit.getX(i)

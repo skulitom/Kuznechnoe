@@ -664,6 +664,10 @@ div.slot {
   width: 36px;
   margin-top: 9px;
 }
+.slot i b {
+  font-size: 11px;
+  line-height: 15px;
+}
 .phone .slot[aria-pressed='true'] {
   border-color: var(--highlight);
   background: #45dbc322;
@@ -728,6 +732,48 @@ div.slot {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+.groceries {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+.groceries > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.groceries > div > svg {
+  flex: none;
+  color: color-mix(in srgb, var(--paint) 78%, white);
+}
+.groceries > div > span {
+  flex: 1;
+}
+.groceries small {
+  display: block;
+  opacity: .65;
+  line-height: 1.3;
+}
+.groceries button {
+  flex: 0 0 auto;
+  min-width: 78px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 11px;
+  background: #ffffff14;
+  font-size: 12px;
+}
+.phone .groceries button[aria-pressed='true'] {
+  background: var(--highlight);
+  color: #102125;
+}
+.groceries meter {
+  display: block;
+  width: 64px;
+  height: 6px;
+  margin-top: 3px;
 }
 .itemActions button {
   border-radius: 11px;

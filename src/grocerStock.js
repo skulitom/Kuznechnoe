@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { bonnet, chest, cooler, counter, crates, deli as glassCase, entry, greens, rack, radiators, sacks, shell, store } from './grocerPlan.js'
-import { loaf } from './loaves.js'
+import { loaf as shape, loafSize } from './loaves.js'
 import { iceBaskets, shopkeeper } from './sunStock.js'
 
 const cream = 0xf4ecd6, white = 0xfaf8f0, oak = 0xb5804c, dark = 0x5a3a26, honey = 0xd3a065, steel = 0xb4b8b6, ink = 0x2b2f35
@@ -12,6 +12,14 @@ const { width, depth, wall, height } = shell
 const back = depth - wall, right = width - wall
 const tau = 2 * Math.PI
 
+// Whatever `lay` builds becomes one thing to buy.
+function offered({ mark, since, hide, shop }, id, at, size, lay, more) {
+  const before = mark()
+  lay()
+  const pieces = since(before)
+  shop.offer(id, ...at, size, { ...more, take: gone => hide(pieces, gone) })
+}
+
 // Every shelf, lowest first, read from left to right. A bar parts the
 // fridges from one another.
 export const stock = {
@@ -21,9 +29,9 @@ export const stock = {
   cereal: ['grechka ris makfa shebek', 'gerkules manka muka gerkules', 'sol soda kisel rafinad gorchitsa hren', 'zlato oleina sloboda provansal'],
   cooler: [
     'nikola ochakovo | istochnik polustrovo | nikola ochakovo | polustrovo istochnik',
-    'steklo kefirchik | borjomi narzan ess17 | buratino pepsi kremsoda | sayany buratino ess4',
+    'steklo | borjomi narzan ess17 | buratino pepsi kremsoda | sayany buratino ess4',
     'prosto domik piskar | sayany kremsoda buratino | pepsi sayany buratino | kremsoda pepsi borjomi',
-    'ryazhenka snezhok | buratino pepsi sayany | kremsoda borjomi sayany | ess17 narzan pepsi',
+    'ryazhenka kefirchik snezhok | buratino pepsi sayany | kremsoda borjomi sayany | ess17 narzan pepsi',
   ],
   deli: ['doktor rossiysky lyubit vologda servelat sosiski molochnaya salo seld', 'petmol prosto domik smetana yantar druzhba viola tvorog ikra syrok skumbria'],
   sweets: ['ptichka zefir pryanik', 'halva limon gematogen', 'babaev alenka vdohnov', 'limon ptichka alenka', 'vdohnov babaev gematogen'],
@@ -161,7 +169,10 @@ export function backShelves({ box, print, classics }) {
   }
 }
 
-export function bread({ box, produce, classics }) {
+export function bread(kit) {
+  const { box, classics } = kit
+  const loaf = (kind, u, y, d, baked) =>
+    offered(kit, kind, [u, y, d], loafSize[kind], () => shape(kit, kind, u, y, d, baked))
   const x = bay.left + bay.wide * 1.5, front = back - 0.42, pitch = (bay.wide - 0.1) / 6
   for (const [j, kinds] of [['borodinsky', 'kirpich'], ['darnitsky', 'nareznoy']].entries()) {
     const y = levels.back[j]
@@ -170,8 +181,8 @@ export function bread({ box, produce, classics }) {
       const kind = kinds[i < 3 ? 0 : 1], u = x + (i - 2.5) * pitch
       for (let k = 0; k < 2; k++) {
         if ((i * 3 + j * 5 + k) % 11 === 4) continue
-        loaf({ box, produce }, kind, u, y + 0.012, front + 0.12 + k * 0.17, 0.9 + ((i * 7 + k * 3 + j) % 5) * 0.045)
-        if (kind !== 'nareznoy' && k && (i + j) % 3) loaf({ box, produce }, kind, u + 0.01, y + 0.15, front + 0.29, 0.96)
+        loaf(kind, u, y + 0.012, front + 0.12 + k * 0.17, 0.9 + ((i * 7 + k * 3 + j) % 5) * 0.045)
+        if (kind !== 'nareznoy' && k && (i + j) % 3) loaf(kind, u + 0.01, y + 0.15, front + 0.29, 0.96)
       }
     }
     for (const [i, kind] of kinds.entries()) classics.ticket(kind, x + (i - 0.5) * bay.wide * 0.49, y + 0.036, front - 0.002, 0.19, 0.063, 0, -1)
@@ -214,6 +225,10 @@ export function deli(kit) {
   const { left, right: end, front, back: rear } = glassCase, d = (front + rear) / 2, l = rear - front, mid = (left + end) / 2
   box(mid - 0.03, 0.05, d, end - left - 0.14, 0.1, l - 0.08, ink)
   box(mid - 0.02, 0.27, d, end - left - 0.08, 0.36, l, red)
+  kit.shop.wall(mid, 0.38, d, end - left, 0.74, l)
+  // The cooler behind it shows through the glass and over the lid.
+  kit.shop.wall(left + 0.24, levels.deli[1] - 0.008, d, 0.4, 0.014, l - 0.08)
+  kit.shop.wall(left + 0.3, 1.285, d, 0.52, 0.022, l)
   box(mid, 0.6, d, end - left, 0.32, l, 0xe4e7e5)
   box(end + 0.006, 0.6, d, 0.03, 0.09, l, red)
   for (const y of [0.5, 0.7]) box(end + 0.004, y, d, 0.02, 0.05, l, steel)
@@ -249,7 +264,8 @@ export function deli(kit) {
 }
 
 // Pies, chebureki and buns in enamel trays along the glass.
-function baking({ box, produce, print }, x, y) {
+function baking(kit, x, y) {
+  const { box, produce, print } = kit
   const { front, back: rear } = glassCase, long = (rear - front - 0.1) / 3
   for (const [i, id] of ['pies', 'chebureki', 'buns'].entries()) {
     const d = front + 0.05 + (i + 0.5) * long
@@ -259,16 +275,19 @@ function baking({ box, produce, print }, x, y) {
     for (let j = 0; j < n; j++) for (const k of [0, 1]) {
       if ((j * 3 + k * 5 + i) % 13 === 6) continue
       const z = d + (j - (n - 1) / 2) * (long - 0.09) / n, u = x + (k - 0.5) * 0.14, tan = [0xc98238, 0xd69a4c, 0xbf7330][(j + k * 2 + i) % 3]
-      if (id === 'pies') {
-        produce(u, y + 0.04, z, 0.066, 0.03, 0.036, tan)
-        for (const s of [-1, 0, 1]) box(u + s * 0.027, y + 0.069 - 0.004 * s * s, z, 0.006, 0.006, 0.02, 0xe6b877)
-      } else if (id === 'chebureki') {
-        produce(u, y + 0.03, z, 0.065, 0.017, 0.062, 0xd49a3d, 0.1 * k)
-        for (const [a, b] of [[0.02, 0.02], [-0.02, -0.015], [0.005, -0.03]]) produce(u + a, y + 0.044, z + b, 0.013, 0.006, 0.012, 0xb0701f)
-      } else {
-        produce(u, y + 0.036, z, 0.046, 0.032, 0.042, tan)
-        produce(u, y + 0.054, z, 0.03, 0.018, 0.028, j % 2 ? 0x3a3532 : 0xf7ead0)
-      }
+      const [sold, price, size] = { pies: ['pirozhok', 35, [0.13, 0.07, 0.075]], chebureki: ['cheburek', 70, [0.13, 0.05, 0.125]], buns: ['bulochka', 28, [0.095, 0.075, 0.09]] }[id]
+      offered(kit, sold, [u, y + 0.01, z], size, () => {
+        if (id === 'pies') {
+          produce(u, y + 0.04, z, 0.066, 0.03, 0.036, tan)
+          for (const s of [-1, 0, 1]) box(u + s * 0.027, y + 0.069 - 0.004 * s * s, z, 0.006, 0.006, 0.02, 0xe6b877)
+        } else if (id === 'chebureki') {
+          produce(u, y + 0.03, z, 0.065, 0.017, 0.062, 0xd49a3d, 0.1 * k)
+          for (const [a, b] of [[0.02, 0.02], [-0.02, -0.015], [0.005, -0.03]]) produce(u + a, y + 0.044, z + b, 0.013, 0.006, 0.012, 0xb0701f)
+        } else {
+          produce(u, y + 0.036, z, 0.046, 0.032, 0.042, tan)
+          produce(u, y + 0.054, z, 0.03, 0.018, 0.028, j % 2 ? 0x3a3532 : 0xf7ead0)
+        }
+      }, { price, open: true })
     }
     print(id, x + 0.162, y + 0.045, d, 0.15, 0.075, 1, 0)
   }
@@ -349,6 +368,7 @@ export function serving(kit) {
   for (let i = 0; i <= n; i++) box(left + i * w / n, 0.5, front + 0.008, 0.028, 0.96, 0.022, 0xbfae98)
   box(x, 0.13, front + 0.006, w, 0.028, 0.02, 0xbfae98)
   box(x, 1.005, mid, w + 0.02, 0.05, rear - front + 0.04, 0xdde8ee)
+  kit.shop.wall(x, 0.5, mid, w, 1, rear - front)
   box(x, 1.005, front - 0.022, w + 0.02, 0.05, 0.012, 0xc9b69d)
   // The end of the counter returns to the shelves as a little gate.
   box(end - 0.03, 0.5, (rear + back) / 2, 0.05, 1, back - rear, 0xcfd3d2)
@@ -401,8 +421,10 @@ export function serving(kit) {
 }
 
 // Kvass on draught, with a glass mug under the tap.
-function onTap({ box, cylinder, produce, print }, x, y) {
+function onTap({ box, cylinder, produce, print, shop }, x, y) {
   const d = 2.42
+  // The seller fills a fresh mug for everybody.
+  shop.offer('kruzhka', x, y, d, [0.17, 0.54, 0.36], { open: true })
   box(x, y + 0.012, d, 0.16, 0.024, 0.34, 0x9aa09e)
   cylinder(x, y + 0.24, d + 0.05, 0.042, 0.46, 0xc9cdca)
   box(x, y + 0.47, d + 0.05, 0.14, 0.1, 0.13, 0x7b4218)
@@ -416,12 +438,13 @@ function onTap({ box, cylinder, produce, print }, x, y) {
 }
 
 // Three glass cones on a chrome stand, filled from the big jars of juice.
-function juices({ box, cylinder, print }, u, top, d) {
+function juices({ box, cylinder, print, shop }, u, top, d) {
   cylinder(u, top + 0.012, d, 0.18, 0.024, steel)
   cylinder(u, top + 0.33, d, 0.013, 0.64, steel)
   box(u, top + 0.55, d, 0.56, 0.014, 0.03, steel)
   for (const [k, id, color] of [[-1, 'tomato', 0xc2391f], [0, 'apple', 0xe0a02f], [1, 'birch', 0xe9e7c8]]) {
     const cx = u + k * 0.22, cd = d - (k ? 0 : 0.13)
+    shop.offer({ tomato: 'soktomat', apple: 'sokyabloko', birch: 'sokbereza' }[id], cx, top + 0.12, cd, [0.2, 0.52, 0.2], { open: true })
     const ring = (r, y) => Array.from({ length: 15 }, (_, i) => {
       const a = i * tau / 14
       return [cx + r * Math.sin(a), top + y, cd - r * Math.cos(a)]
@@ -481,7 +504,8 @@ export function streetSide({ box, print, classics }) {
 
 export const loose = [['potato', 0xb48a55], ['onion', 0xc98a3c], ['cucumber', 0x4f7f35], ['semerenko', 0x9dbb4a], ['mandarin', 0xee8a22], ['lemon', 0xf2ce39]]
 // The far end: vegetables, sacks and the red door, which stays barred.
-export function farEnd({ box, cylinder, produce, print, classics }) {
+export function farEnd(kit) {
+  const { box, cylinder, produce, print, classics } = kit
   const pitch = (greens.right - greens.left) / 3
   for (const [i, [kind, color]] of loose.entries()) {
     const x = greens.left + (i % 3 + 0.5) * pitch, upper = i > 2
@@ -495,7 +519,9 @@ export function farEnd({ box, cylinder, produce, print, classics }) {
       const row = n % 5, col = Math.floor(n / 5) % 5, layer = n > 24 ? 1 : 0
       const u = x + (col - 2 + layer * 0.5) * 0.112 + 0.013 * Math.sin(n * 7), v = (row - 2 + layer * 0.5) * 0.08
       const tone = kind === 'cucumber' ? [0.036, 0.034, 0.075] : kind === 'potato' ? [0.056, 0.042, 0.046] : [0.047, 0.045, 0.047]
-      produce(u, y - 0.055 + v * 0.22 + layer * 0.055, d + v, ...tone, n % 4 === 1 ? color - 0x0c0a06 : color, 0.3 * Math.sin(n * 3), kind === 'cucumber' ? 0.3 * Math.sin(n) : 0)
+      const top = y - 0.055 + v * 0.22 + layer * 0.055
+      offered(kit, kind, [u, top - tone[1], d + v], tone.map(r => 2 * r), () =>
+        produce(u, top, d + v, ...tone, n % 4 === 1 ? color - 0x0c0a06 : color, 0.3 * Math.sin(n * 3), kind === 'cucumber' ? 0.3 * Math.sin(n) : 0), { open: true })
     }
     classics.ticket(kind, x, y - 0.055, d - 0.238, 0.25, 0.085, 0, -1)
   }

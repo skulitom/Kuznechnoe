@@ -373,6 +373,47 @@ test('the host sends only shared conditions before spawning each guest and merge
   assert.equal(changed.length, 1)
 })
 
+test('a moving guest reaches peers in one tick and slow links catch up without replaying a burst', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
+  const peer = new EventEmitter()
+  peer.destroy = () => peer.emit('close')
+  let ticket, mine = base
+  const host = walkParty({
+    makePeer: () => peer, sample: () => mine, receive() {},
+    changed: (_, pass) => { ticket = pass },
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const join = () => {
+    const c = connection()
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', JSON.stringify(base))
+    return c
+  }
+  const a = join(), b = join(), slow = join()
+  t.mock.timers.tick(40)
+  for (const c of [a, b, slow]) c.out.length = 0
+  slow.dataChannel = { bufferedAmount: 5000 }
+  const send = x => a.emit('data', JSON.stringify({ ...base, x, extra: 1 }))
+  const forwarded = x => 'from 1 ' + JSON.stringify(readPosition(JSON.stringify({ ...base, x })))
+  send(23)
+  assert.deepEqual(b.out, [forwarded(23)])
+  send(24)
+  send(25)
+  assert.deepEqual(b.out, [forwarded(23)])
+  assert.deepEqual(a.out, [])
+  mine = { ...base, x: 26 }
+  t.mock.timers.tick(40)
+  assert.deepEqual(b.out, [forwarded(23), forwarded(25), JSON.stringify(mine)])
+  assert.deepEqual(slow.out, [])
+  slow.dataChannel.bufferedAmount = 0
+  t.mock.timers.tick(400)
+  assert.deepEqual(slow.out, [forwarded(25), JSON.stringify(mine)])
+  assert.equal(b.out.length, 3)
+})
+
 test('guests see only direct, valid, spaced lightning cues during a thunderstorm', t => {
   const peer = new EventEmitter(), c = connection(), strikes = []
   peer.connect = () => c
