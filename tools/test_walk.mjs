@@ -2389,7 +2389,9 @@ test('the mast on the gravel spur lines up from both the track and the bridge', 
     const angle = Math.atan2(x - px, pz - z) * 180 / Math.PI
     assert.ok(Math.abs(angle - bearing) < 2)
   }
-  assert.ok(level(x, z) > 14.3 && level(x, z) < 14.8)
+  // The mast foot sits just below the upper bench on a gravel spur.
+  const shoulder = level(...town.route[45]) - level(x, z)
+  assert.ok(shoulder > .1 && shoulder < .23)
   const player = walker(town, {}, true, level)
   assert.ok(player.start(x, z, 0).error)
   assert.deepEqual(player.start(289.96, -102.4, 0), { x: 289.96, z: -102.4 })
@@ -2405,7 +2407,23 @@ test('the birch ridge follows the walkable surface and fades before the footpath
     assert.equal(terrain.shoreHeight(x, z), ground)
   }
   for (const [x, z] of [[280.22, -106.09], [280.9, -112]]) {
-    assert.equal(terrain.floor(x, z, level(x, z)), H(x, z))
+    assert.equal(terrain.treeGround(x, z), H(x, z))
+    assert.equal(terrain.floor(x, z, H(x, z)), H(x, z))
+    assert.equal(terrain.floor(x, z, level(x, z)), level(x, z))
+  }
+  assert.equal(level(280.22, -106.09), H(280.22, -106.09))
+  assert.ok(level(280.9, -112) > H(280.9, -112) + .15)
+  // Cross the join from spoil to gravel, including the thin edge of
+  // the shoulder where the two rendered surfaces nearly coincide.
+  for (const z of [-109, -111, -112, -116, -119]) {
+    let previous
+    for (let i = 0; i <= 90; i++) {
+      const x = 279.1 + .02 * i
+      const y = terrain.floor(x, z, level(x, z))
+      assert.equal(y, Math.max(terrain.treeGround(x, z), level(x, z)))
+      if (i) assert.ok(Math.abs(y - previous) < .04, 'step at ' + [x, z])
+      previous = y
+    }
   }
 })
 
@@ -2451,6 +2469,46 @@ test('the bank follows both rendered triangles across the slope between the sidi
   }
   assert.ok(samples > 500)
 })
+// Intersect the view centreline with the actual rail heads, including
+// the curve at the approach to the bridge. Angles are positive down.
+function railDepression(bed, offset, bearing, x, z, eye) {
+  const a = (bearing * Math.PI) / 180
+  const forwardX = Math.sin(a),
+    forwardZ = -Math.cos(a)
+  for (const { a: p, b: q } of bed.segments) {
+    const X = p.x + offset * p.nx - x,
+      Z = p.z + offset * p.nz - z
+    const dx = q.x - p.x + offset * (q.nx - p.nx),
+      dz = q.z - p.z + offset * (q.nz - p.nz)
+    const d = (X * dz - Z * dx) / (forwardX * dz - forwardZ * dx)
+    const t = (forwardZ * d - Z) / dz
+    if (d > 0 && t >= 0 && t <= 1)
+      return (Math.atan2(eye - p.y - (q.y - p.y) * t - 0.21, d) * 180) / Math.PI
+  }
+  assert.fail('missing rail in view')
+}
+
+test('the crossing climbs off the marsh and keeps the two siding grades smooth', () => {
+  const { beds, level } = approaches(town, H)
+  const [x, z] = [274.51, -104.218]
+  const eye = level(x, z) + 1.77
+  // The winter sightline at 65 degrees shows one dark stripe per
+  // track. From the old sunken approach both lower rails were distinct.
+  const dips = []
+  for (const id of [129707329, 149430572]) {
+    const { segments } = beds.find(b => b.ref === id)
+    for (const { a, b } of segments) {
+      assert.ok(Math.abs(b.y - a.y) < .04 * (b.z - a.z))
+      for (const w of [-.85, .85])
+        assert.ok(H(a.x + w * a.nx, a.z + w * a.nz) < a.y)
+    }
+    dips.push(railDepression({ segments }, -.76, 65, x, z, eye))
+  }
+  assert.ok(dips[0] > 0 && dips[0] < 2)
+  assert.ok(dips[1] < -3 && dips[0] - dips[1] < 6)
+  assert.ok(level(...town.route[46]) - level(...town.route[47]) > 1.8)
+})
+
 test('the foot crossing start frames the far rail, exposed timber and raised shoulder', () => {
   const { beds, level } = approaches(town, H)
   const { walk, heading, tilt, walkFov } = places.find((p) => p.id === 'rail')
@@ -2458,25 +2516,8 @@ test('the foot crossing start frames the far rail, exposed timber and raised sho
   const eye = level(x, z) + 1.77
   const player = walker(town, {}, true, level)
   assert.deepEqual(player.start(x, z, 0), { x, z })
-  // Intersect the view centreline with the actual rail heads, including
-  // the curve at the approach to the bridge. Angles are positive down.
   const bank = beds.find((b) => b.ref === 149430572)
-  function depression(bed, offset, bearing) {
-    const a = (bearing * Math.PI) / 180
-    const forwardX = Math.sin(a),
-      forwardZ = -Math.cos(a)
-    for (const { a: p, b: q } of bed.segments) {
-      const X = p.x + offset * p.nx - x,
-        Z = p.z + offset * p.nz - z
-      const dx = q.x - p.x + offset * (q.nx - p.nx),
-        dz = q.z - p.z + offset * (q.nz - p.nz)
-      const d = (X * dz - Z * dx) / (forwardX * dz - forwardZ * dx)
-      const t = (forwardZ * d - Z) / dz
-      if (d > 0 && t >= 0 && t <= 1)
-        return (Math.atan2(eye - p.y - (q.y - p.y) * t - 0.21, d) * 180) / Math.PI
-    }
-    assert.fail('missing rail in view')
-  }
+  const depression = (bed, offset, bearing) => railDepression(bed, offset, bearing, x, z, eye)
   const west = beds.find((b) => b.ref === 129707329)
   const far = depression(west, -0.76, heading)
   assert.ok(far > 23 && far < 29)

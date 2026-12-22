@@ -2,6 +2,7 @@ import * as T from 'three'
 import { gridIndex, preparedDetail } from './cellMeshes.js'
 import { planCoordinates } from './plazas.js'
 import { undergrowth } from './undergrowth.js'
+import { pineSprays } from './bogForest.js'
 import { rockShip } from './rockShip.js'
 import { forestRuins } from './forestRuins.js'
 import { ruinsZone, ruinsLocal, ruinsFloor, pitEdge, trackMargin, ridge, ridgeCaps, ridgePoint } from './forestPlan.js'
@@ -158,6 +159,7 @@ export function ridgeDetails(scene, H, season, assets, plants, roads, reduced, o
     return base
   }
   forestRuins(scene, H, season, assets, plants, rand)
-  undergrowth(scene, H, season, assets, plants, roads, rand, ridgePoint, (x, z) => level(x, z, H(x, z)))
+  const needles = undergrowth(scene, H, season, assets, plants, roads, rand, ridgePoint, (x, z) => level(x, z, H(x, z)))
+  pineSprays(scene, needles, season, overcast, rand)
   return { level, ship }
 }

@@ -24,7 +24,7 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 | Skyline of hills from town | open | | |
 | Lake shore and beach | open | Seven January 2017 views from the sand, volleyball court and west shore. Summer changing rooms and fence follow OpenStreetMap. | Winter hut triangulated approximately from the posts and ice. Alder clumps, treeline, ice marks and rock sizes estimated. |
 | Ponds | open | July 2015 views from the garden steps and the fork on the Okunovka route | Willow height, gravel margins, gate offset, lower handrail and downhill pole position |
-| Creek and marsh | open | January 2017 panorama from the railway footbridge looking north towards the lake and south between the tracks. Summer views from the crossing in July 2015. | Winter reed height, position of the open ice and spread of the brush estimated. The two eastern rails still appear farther apart vertically than in winter. |
+| Creek and marsh | open | January 2017 panorama from the railway footbridge towards the lake, channel and both rail banks. July 2015 views at the crossing. ArcticDEM v4.1 places the lower siding about 2.6–3 m above the water. | Estimated reed height, ice margins, brush and siding profiles. At 65° from the deck the vertical gap between the near rails decreased from about 10° to 5.8°. The winter panorama shows about 3°. The summer view back to the steps is slightly steeper. |
 
 ## Streets and station
 
@@ -41,7 +41,7 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 | Zelyonaya (Зелёная улица) | 6 | 6 | open | | |
 | Yubileynaya (Юбилейная улица) | 5 | 5 | open | | |
 | Pionerskaya (Пионерская улица) | 1 | 1 | open | | |
-| Gagarina (улица Гагарина) | 0 | 0 | open | [Yandex panorama, 2025](https://yandex.com/maps/?ll=29.879845%2C61.123689&panorama%5Bpoint%5D=29.879845%2C61.123689&panorama%5Bdirection%5D=167.231279%2C1.187273&z=18) looking south and southwest at the fork below the flats and the offset wings of No. 5 | Granite, the curve of the uphill path between mapped endpoints, slender trees above the stones, planting, lamps, worn gravel shoulders, asphalt repairs and balcony finishes are estimated. Camera height differs from Walk. Temporary excavation omitted. |
+| Gagarina (улица Гагарина) | 0 | 0 | open | [Yandex panorama, 2025](https://yandex.com/maps/?ll=29.879845%2C61.123689&panorama%5Bpoint%5D=29.879845%2C61.123689&panorama%5Bdirection%5D=167.231279%2C1.187273&z=18) looking south and southwest at the fork below the flats and the offset wings of No. 5 | Checked the pale sand shortcuts, road repairs and high pine crowns above the granite from both bearings. Path widths, the uphill bend, rock shapes, planting, lamps, gravel shoulders, repairs and balcony finishes are estimates. Camera height differs from Walk. Temporary excavation omitted. |
 | Zavodskaya (Заводская улица) | 1 | 1 | open | | |
 | Ladozhskaya (Ладожская улица) | 2 | 2 | open | | |
 | Molodyozhnaya (Молодёжная улица) | 1 | 1 | open | | |

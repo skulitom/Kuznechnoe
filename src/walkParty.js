@@ -39,7 +39,7 @@ export function position(s, player) {
     pitch: round(s.pitch),
     crouch: round(s.crouch),
     ...(s.seat && { seatYaw: round(s.seat.yaw), ...(s.seat.lying && { lying: true }) }),
-    ...(s.lens && { lens: true }),
+    ...(s.lens && { lens: true, ...(s.binoculars && { looking: true }) }),
     ...(s.snowball && { snowball: true }),
     ...(s.rocket && { rocket: true }),
     ...(s.sparkler && { sparkTime: round(s.sparkTime || 0), ...(s.reaching && { stroke: s.stroke }) }),
@@ -87,7 +87,10 @@ export function readPosition(raw) {
     pose.seatYaw = p.seatYaw
     if (p.lying === true) pose.lying = true
   }
-  if (p.lens === true) pose.lens = true
+  if (p.lens === true) {
+    pose.lens = true
+    if (p.looking === true) pose.looking = true
+  }
   else if (p.snowball === true) pose.snowball = true
   else if (p.rocket === true) pose.rocket = true
   else if (Number.isInteger(p.can) && canIds[p.can]) {

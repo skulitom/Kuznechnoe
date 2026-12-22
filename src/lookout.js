@@ -98,10 +98,15 @@ export function hillGarden(H, ground, plants, roads, tree) {
       }
     }
   }
-  for (const t of hillTrees) tree(...t)
+  // On the crest and the three pines just above the road the orange
+  // limbs show through small, separated fans of needles.
+  const needles = []
+  const spray = (x, y, z, size) => needles.push([x, y, z, size * 1.12])
+  for (const [x, z, h, r, pine] of hillTrees)
+    tree(x, z, h, r, pine, pine && spray)
   for (const [x, z, h, r, pine, open] of bankTrees) {
     if (open) continue
-    if (pine) tree(x, z, h, r, true)
+    if (pine) tree(x, z, h, r, true, spray)
     else plants.trees.push([x, z, h * .85, x > 1070 ? 2 : 0])
   }
   for (const [u, v, h, r, n] of [
@@ -156,8 +161,8 @@ export function hillGarden(H, ground, plants, roads, tree) {
     [1041, -54, 3.5, 1],
     [1049, -51, 4.3, 1],
     [1051, -49, 5.8, 0],
-    [1089, -47, 9.1, 0],
-    [1097, -49, 9.2, 2],
+    [1089, -47, 5.8, 0],
+    [1097, -49, 7.5, 2],
     [1106, -52, 6.3, 0],
     [1109, -45, 9, 1],
     [1111, -43, 11.4, 0],
@@ -210,6 +215,7 @@ export function hillGarden(H, ground, plants, roads, tree) {
     if (i % 4 === 0) plants.trees.push([x, z, 6.34 + rand() * 7.43, i % 3])
     clump(x, z, 1.56 + rand() * 2.72, 1.19, 5)
   }
+  return needles
 }
 
 // Worn shortcuts at the junction, approximate between mapped drives.
@@ -256,9 +262,9 @@ export function hillFixtures({ H, V, frame, rod, cable, strip, footway, boulder,
             cable(tip, end.clone().add(V(.15, .21, .32)), tips)
             cable(end, end.clone().add(V(k * .27, .4, side * .31)), tips)
           }
-          const size = (1.59 + .49 * Math.cos(i * 5.6 + a + x)) * (i < 4 ? .76 : 1.17)
+          const size = (1.21 + .44 * Math.cos(i * 5.6 + a + x)) * (i < 4 ? .59 : 1.08)
           crowns.push([tip.x, tip.y - .44 * size, tip.z, size])
-          if (i >= 4) crowns.push([elbow.x, elbow.y - size * .23, elbow.z, size * .81])
+          if (i >= 6) crowns.push([elbow.x, elbow.y - size * .23, elbow.z, size * .78])
         }
       }
       base = next

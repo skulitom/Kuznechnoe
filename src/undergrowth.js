@@ -284,8 +284,9 @@ export function undergrowth(scene, H, season, assets, plants, roads, rand, ridge
     }
   }
   ferns(scene, sprouts, season, rand, ground)
-  hillGarden(H, ground, plants, roads, tree)
+  const needles = hillGarden(H, ground, plants, roads, tree)
   finish()
+  return needles
 }
 
 export function ferns(scene, sprouts, season, rand, ground) {

@@ -42,6 +42,39 @@ def garden_terrace(level):
     level[area] += np.maximum(target - level[area], 0) * t * t * (3 - 2 * t)
 
 
+def siding_crest(level, features):
+    """Recover the rise from the marsh without moving the bridge landings."""
+    # ArcticDEM blends both beds. Near the crossing it reads 13.9–14.3 m
+    # on the lower line and 11.3 m over the water. Use the difference,
+    # referenced to our 11.935 m waterline. The summer view fixes the
+    # step between lines and the winter view constrains their joint rise.
+    lines = {ref: np.array(sorted(path, key=lambda p: p[1])) for path, _, _, ref in features["rails"]
+             if ref in (129707329, 149430572)}
+    region = window(box(276, -188, 324, -36), 0)
+    z, x = np.mgrid[region]
+    x, z = x * step - extent, z * step - extent
+
+    def offset(line):
+        return x - np.interp(z, line[:, 1], line[:, 0])
+
+    west = offset(lines[129707329])
+    east = offset(lines[149430572])
+
+    # The lower track curves away from the landing to the south. Leave
+    # the toe of the cut and the first few metres off the bridge alone.
+    cross = np.clip((6 + west) / 4, 0, 1) * np.clip((14 - east) / 10, 0, 1)
+    cross *= np.clip((x - 279) / 3, 0, 1)
+    cross[(x <= 280) & (z >= -108)] = 0
+    run = np.clip(np.minimum((z + 188) / 49, (-36 - z) / 55), 0, 1)
+    # Hold the lower bench flat across the width of the trail. The
+    # sleeper-scale cut and exposed upper lip are built by railFootpath.
+    upper = np.clip((2.38 + east) / 1.44, 0, 1)
+    target = 14.56 + .006 * (z + 115) + 1.35 * upper
+    target -= np.clip((z + 105) * .017, 0, .3) * (1 - upper)
+    patch = level[region]
+    patch += np.maximum(0, target - patch) * cross * run
+
+
 def ground(dem, features, houses, water):
     if not all((cache / f).exists() for f in ("arctic.npy", "offset.npy")):
         import arctic
@@ -588,6 +621,7 @@ def ground(dem, features, houses, water):
     bed -= ramp * np.maximum(0, bed - (upper - 1.35)) * lower
     bed -= .135 * np.maximum(0, np.minimum(west - 2, 4)) * (east > west) * (px < 286)
     level[region] += (bed - level[region]) * weight
+    siding_crest(level, features)
     # The water mask in the source DEM fixes the lake mid-channel at
     # 43.49 m, but the unmasked sandy shore measures about 41 m. A hard
     # lake minimum flattens the entire beach. Use the local cross-shore
