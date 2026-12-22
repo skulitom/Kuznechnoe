@@ -72,8 +72,7 @@ export function fireweed(g, rand) {
   }
 }
 
-// A branching bilberry spray. The berry colour is kept separate from
-// the leaves so the shader can leave just foliage in spring.
+// A branching bilberry spray for the undergrowth, only leaves and twigs.
 export function bilberry(g, rand) {
   for (let j = -2; j <= 2; j++) {
     const x = 125 + 42 * j + 13 * rand(), y = 19 + 47 * rand() + 13 * j * j
@@ -88,11 +87,9 @@ export function bilberry(g, rand) {
       const green = ['#4d782c', '#789e40', '#a4b951', '#568441'][Math.floor(rand() * 4)]
       oval(g, green, p, q, w * .56, w, a)
       stroke(g, '#b4ca77', 1.26, u, v, p + sin(a) * w * .72, q - cos(a) * w * .72)
-      if (i > 3 && rand() < .24) {
-        stroke(g, '#748532', 1.9, u, v, u - side * 9, v + 6)
-        oval(g, '#29375e', u - side * 9, v + 10, 6.7, 6.9)
-        oval(g, '#8c9cc5', u - side * 9 - 2, v + 7, 2.3, 1.55)
-      }
+      // Keep the sprays as they were without the berries. Those grow on the
+      // bushes that can be picked, so nobody reaches for painted ones.
+      if (i > 3) rand()
     }
   }
 }

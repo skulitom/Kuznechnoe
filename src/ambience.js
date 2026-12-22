@@ -9,6 +9,7 @@ import { inSunShop } from './sunPlan.js'
 import { inStairs } from './stairPlan.js'
 import { airing } from './casements.js'
 import { inTicketOffice } from './ticketPlan.js'
+import { inClothes } from './clothesPlan.js'
 import { inGrocer } from './grocerPlan.js'
 import { marshRing } from './railMarsh.js'
 import { bogLake } from './volkovskoye.js'
@@ -18,7 +19,7 @@ import { rattleBeat } from './sprayPlan.js'
 import { crackerVoice } from './crackerSound.js'
 import { fade, nearest, outline } from './nearby.js'
 import { footing } from './footing.js'
-import { stepSound, stepLevel, splashes, wetStep, takes as stepTakes } from './stepAudio.js'
+import { footVolume, stepSound, stepLevel, splashes, wetStep, takes as stepTakes } from './stepAudio.js'
 import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
 import { forageSound, forageLevel } from './forageSound.js'
@@ -29,7 +30,7 @@ import { gust, limiter, soundStage } from './soundStage.js'
 
 const clamp = (x) => Math.max(0, Math.min(1, x))
 // The floor is dry from the outer sliding doors, including the vestibule.
-export const indoors = (x, z) => inShop(x, z, true) || inSunShop(x, z) || inTicketOffice(x, z) || inGrocer(x, z) || inStairs(x, z) || !!aboard(x, z)
+export const indoors = (x, z) => inShop(x, z, true) || inSunShop(x, z) || inTicketOffice(x, z) || inGrocer(x, z) || inClothes(x, z) || inStairs(x, z) || !!aboard(x, z)
 
 // Clock presets change both the balance and the spacing of calls.
 // The missing clock on older walks and route samples means daytime.
@@ -184,7 +185,7 @@ const sounds = [...ambient, 'snow']
 // Moved by the same gusts, so the trees and the wind rise together.
 export const windy = new Set(['wind', 'leaves', 'reeds', 'frost'])
 // tools/snow.py packs twelve isolated boot contacts into a single file.
-export const snowSlots = 12, snowSeconds = 0.4, snowMaxGain = 0.55
+export const snowSlots = 12, snowSeconds = 0.4, snowMaxGain = 0.55 * footVolume
 
 // Low, diffuse patter with scattered close drops in each channel. Generate
 // once on the first rainy walk so this also works in the offline edition.
@@ -683,7 +684,7 @@ export function walkAmbience(data, state, notify) {
     const speed = clamp(pace / 8)
     const rate = (landing ? 0.9 : 0.94 + 0.14 * speed) + Math.random() * 0.065
     source.playbackRate.value = rate
-    const gain = landing ? snowMaxGain : (0.31 + 0.16 * speed) * (0.92 + Math.random() * 0.08)
+    const gain = landing ? snowMaxGain : footVolume * (0.31 + 0.16 * speed) * (0.92 + Math.random() * 0.08)
     track.gain.gain.setTargetAtTime(gain * mix.snow, now, 0.005)
     track.pan?.pan.setTargetAtTime(landing ? 0 : footfalls % 2 ? 0.1 : -0.1, now, 0.012)
     // Pick uniformly from every recording except the one that just played.
@@ -832,7 +833,7 @@ export function walkAmbience(data, state, notify) {
     const inside = !mix || mix.outside < 1
     let through = 1
     if (inside) {
-      if (inShop(state.x, state.z, true) || inSunShop(state.x, state.z)) return
+      if (inShop(state.x, state.z, true) || inSunShop(state.x, state.z) || inClothes(state.x, state.z)) return
       through = Math.max(mix?.outside ?? 0, near.has(kind) ? 0 : .2)
       if (!through) return
     }

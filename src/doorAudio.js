@@ -10,6 +10,7 @@ export const leaves = [
   { kind: 'flap', open: 'sunHatch', at: 'sunLift' },
   { kind: 'timber', open: 'ticketOpen', at: 'ticketSwing' },
   { kind: 'timber', open: 'grocerOpen', at: 'grocerSwing' },
+  { kind: 'shop', open: 'clothesOpen', at: 'clothesSwing' },
   { kind: 'gate', open: 'powerOpen', at: 'powerSwing' },
   { kind: 'steel', open: 'stairOpen', at: 'stairSwing' },
   { kind: 'flat', open: 'apartmentOpen', at: 'apartmentSwing' },

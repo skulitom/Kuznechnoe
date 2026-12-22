@@ -1,5 +1,5 @@
 import { bounds, eyeHeight } from './walk.js'
-import { crops, dryBurs, finds, handful, ripe } from './foragePlan.js'
+import { crops, dryBurs, findIds, finds, handful, mouthful, ripe } from './foragePlan.js'
 
 export const eatTime = .82, throwTime = .5
 export const maxLoose = 72, maxWorn = 14
@@ -56,17 +56,17 @@ export function readStick(text) {
 // Where the drawn plant offers its fruit: the middle and the size of the aim.
 const heart = p => p.kind === 'burdock'
   ? { low: p.y + .34 * p.size, high: p.y + 1.4 * p.size, wide: .46 * p.size }
-  : p.kind === 'dandelion' ? { low: p.y + .16 * p.size, high: p.y + .3 * p.size, wide: .24 }
-    : { low: p.y + .06, high: p.y + .16 * p.size, wide: .3 }
+  : p.kind === 'raspberry' ? { low: p.y + .5 * p.size, high: p.y + 1.32 * p.size, wide: .44 }
+    : p.kind === 'dandelion' ? { low: p.y + .16 * p.size, high: p.y + .3 * p.size, wide: .24 }
+      : p.kind === 'blueberry' ? { low: p.y + .1, high: p.y + .27 * p.size, wide: .27 }
+        : { low: p.y + .06, high: p.y + .16 * p.size, wide: .3 }
 
 export function foragePlay({ s, player, plants, clothes = [], friends = () => [], touch = () => {}, drawn,
   sound = () => {}, send = () => {}, stick = () => {}, blow = () => {}, onStuck = () => {}, onCaught = () => {}, random = Math.random }) {
   const picked = new Map(), loose = [], brushed = new Set()
-  let time = 0, revision = 0, near = [], from = { x: Infinity, z: 0 }, season = s.season, stuck = 0, eaten = 0
+  let time = 0, revision = 0, near = [], from = { x: Infinity, z: 0 }, season = s.season, stuck = 0, eaten = 0, food
   s.worn ??= []
-  s.berries ??= 0
-  s.burs ??= 0
-  s.clocks ??= 0
+  for (const id of findIds) s[id] ??= 0
 
   const eye = () => ({ x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z, yaw: s.yaw, pitch: s.pitch })
   const busy = () => s.mode !== 'walk' || s.swimming || player.climbing || !!s.wave || !!s.binoculars
@@ -121,7 +121,8 @@ export function foragePlay({ s, player, plants, clothes = [], friends = () => []
   }
 
   function eat() {
-    if (s.finds !== 'berries' || !s.berries || s.eating < eatTime || busy()) return
+    if (!s[s.finds] || s.eating < eatTime || busy()) return
+    food = s.finds
     s.eating = 0
     return true
   }
@@ -145,7 +146,7 @@ export function foragePlay({ s, player, plants, clothes = [], friends = () => []
     send(shot)
     return true
   }
-  const use = () => s.finds === 'berries' ? eat() : s.finds === 'burs' ? toss() : blow()
+  const use = () => mouthful[s.finds] ? eat() : s.finds === 'burs' ? toss() : blow()
 
   function release(shot, own, source) {
     if (loose.length >= maxLoose) loose.splice(max(0, loose.findIndex(b => b.rest)), 1)
@@ -303,8 +304,8 @@ export function foragePlay({ s, player, plants, clothes = [], friends = () => []
       s.eating += dt
       moving = true
       const bite = eatTime * .42
-      if (before < bite && s.eating >= bite && s.berries) {
-        s.berries--
+      if (before < bite && s.eating >= bite && s[food]) {
+        s[food] = max(0, s[food] - mouthful[food])
         eaten++
         sound('munch', s)
       }
@@ -355,7 +356,7 @@ export function foragePlay({ s, player, plants, clothes = [], friends = () => []
         return !a[q.kind] || d < a[q.kind].distance ? { ...a, [q.kind]: { x: q.x, z: q.z, distance: d } } : a
       }, {})
       return {
-        held: s.finds ?? null, berries: s.berries, burs: s.burs, worn: s.worn.length, stuck, eaten,
+        held: s.finds ?? null, ...Object.fromEntries(findIds.map(id => [id, s[id]])), worn: s.worn.length, stuck, eaten,
         aimed: p?.kind ?? null, nearest: closest,
         flying: loose.filter(b => !b.rest).map(({ x, y, z }) => ({ x, y, z })), resting: loose.filter(b => b.rest).length,
       }

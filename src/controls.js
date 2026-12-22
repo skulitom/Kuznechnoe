@@ -66,7 +66,7 @@ export function controlSheet({ icon, touch, mode }) {
     tr('Зайдите в озеро, чтобы поплыть. Зимой по льду можно ходить.', 'Walk into a lake to swim. In winter you can cross the ice.'),
     tr('Ракеты, огни и петарды бесплатно лежат на втором этаже «Солнышка».', 'Rockets, sparklers and firecrackers are free upstairs at Solnishko.'),
     tr('Зимой посмотрите на снег у ног и слепите снежок.', 'In winter, look at the snow by your feet to make a snowball.'),
-    tr('Летом на опушках растёт земляника, на лужайках — одуванчики, у сараев — лопух.', 'In summer look for strawberries at wood edges, dandelions on lawns and burdock by the sheds.'),
+    tr('Летом поспевают ягоды: земляника на опушках, черника под соснами, малина у лесных дорожек. На лужайках одуванчики, у сараев лопух.', 'Berries ripen in summer: strawberries at wood edges, blueberries under the pines, raspberries by forest paths. Dandelions grow on lawns and burdock by the sheds.'),
     tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
     tr('Кошки, секреты и подсказки к ним — в телефоне.', 'Cats, secrets and their clues are in your phone.'),
     tr('В меню погоды есть «Новый год» с ёлкой и салютом.', 'The season menu has a New Year event with a tree and fireworks.'),

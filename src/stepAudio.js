@@ -14,19 +14,19 @@ export const takes = 8
 // of one size (`fine`), and nothing above `dull` hertz gets through.
 export const grounds = {
   // Rubber on asphalt is quiet. A little grit gives way under the sole.
-  asphalt: { gain: 0.078, contact: 0.012, toe: 0.4, scuff: 0, slow: 2.6, ease: 0.0011, fine: 0.75, dull: 2200, grit: [210, 0.2, 450, 2100, 560], swish: [0.05, 450, 2100, 0.035, 0.17],
-    thud: [0.2, 0.008, [[190, 1, 60], [330, 0.7, 85]]] },
-  concrete: { gain: 0.11, contact: 0.004, toe: 0.12, scuff: 0.12, dull: 2600, grit: [6, 0.02, 900, 2600, 1100],
-    thud: [0.8, 0.0025, [[190, 0.7, 75], [330, 1, 100], [560, 0.8, 150], [950, 0.45, 260], [1700, 0.2, 480]]] },
+  asphalt: { gain: 0.078, contact: 0.012, toe: 0.4, scuff: 0, slow: 2.6, ease: 0.0011, fine: 0.75, dull: 3400, grit: [380, 0.15, 750, 3200, 760], swish: [0.05, 450, 2100, 0.035, 0.17],
+    thud: [0.07, 0.009, [[190, 1, 60], [330, 0.7, 85]]] },
+  concrete: { gain: 0.055, contact: 0.004, toe: 0.12, scuff: 0.08, dull: 1100, grit: [6, 0.02, 900, 2600, 1100],
+    thud: [0.8, 0.007, [[150, 0.8, 60], [260, 1, 80], [420, 0.6, 120]]] },
   tile: { gain: 0.17, contact: 0.0012, toe: 0.15, scuff: 1.4, grit: [6, 0.288, 1800, 5000, 1300],
     knock: [[310, 0.2, 115], [520, 0.45, 145], [860, 0.55, 210], [1450, 0.55, 310], [2500, 0.4, 480], [4100, 0.225, 800]] },
-  // Slippers on parquet at home, soft soles on the shop floor.
-  boards: { gain: 0.07, contact: 0.01, toe: 0.14, scuff: 0, dull: 1300, grit: [0, 0, 900, 2000, 900], swish: [0.11, 260, 1000, 0.02, 0.12],
-    thud: [0.9, 0.006, [[105, 0.7, 42], [185, 1, 58], [320, 0.6, 90], [540, 0.25, 140]]] },
+  // Socks on parquet at home, soft soles on the shop floor.
+  boards: { gain: 0.035, contact: 0.016, toe: 0.1, scuff: 0, dull: 520, grit: [0, 0, 900, 2000, 900], swish: [0.1, 260, 900, 0.03, 0.13],
+    thud: [0.8, 0.02, [[105, 0.7, 42], [175, 1, 55], [290, 0.7, 80]]] },
   carriage: { gain: 0.145, contact: 0.0017, toe: 0.16, dense: 3, grit: [4, 0.05, 1200, 3500, 1200],
     knock: [[70, 0.15, 24], [152, 0.4, 38], [270, 0.9, 54], [450, 1, 82], [760, 0.9, 135], [1300, 0.6, 230], [2200, 0.3, 400]] },
-  wood: { gain: 0.215, contact: 0.0012, toe: 0.13, dense: 3, grit: [7, 0.07, 1100, 3600, 1300],
-    knock: [[66, 0.13, 20], [172, 0.25, 42], [298, 0.8, 56], [476, 1.1, 84], [780, 1.1, 135], [1350, 0.9, 235], [2300, 0.5, 400], [3700, 0.2, 700]] },
+  wood: { gain: 0.08, contact: 0.012, toe: 0.12, scuff: 0, dull: 900, grit: [0, 0, 900, 2000, 900], swish: [0.07, 280, 1000, 0.025, 0.12],
+    thud: [0.9, 0.012, [[115, 0.6, 40], [200, 1, 55], [350, 0.7, 85], [600, 0.25, 140]]] },
   metal: { gain: 0.2, contact: 0.0009, toe: 0.17, dense: 3, grit: [5, 0.05, 1500, 4500, 1300],
     knock: [[122, 0.3, 40], [221, 0.8, 46], [387, 1, 58], [655, 1, 75], [1090, 0.9, 105], [1840, 0.7, 155], [2900, 0.45, 240], [4600, 0.2, 400]] },
   gravel: { gain: 0.165, contact: 0.0045, toe: 0.2, scuff: 1.4, grit: [150, 1.98, 380, 3000, 340], swish: [0.054, 500, 2200, 0.02, 0.2],
@@ -36,8 +36,8 @@ export const grounds = {
     knock: [[300, 0.2, 85], [520, 0.3, 135], [900, 0.175, 230]] },
   earth: { gain: 0.14, contact: 0.0039, toe: 0.2, scuff: 1.4, grit: [90, 1.58, 380, 3000, 480], swish: [0.144, 420, 2100, 0.008, 0.12],
     knock: [[168, 0.175, 75], [290, 0.4, 95], [490, 0.55, 130], [830, 0.5, 210], [1400, 0.25, 350]] },
-  sand: { gain: 0.056, contact: 0.02, toe: 0.4, scuff: 0, ease: 0.0012, fine: 0.8, dull: 1500, grit: [80, 0.012, 400, 1800, 700], swish: [0.5, 170, 620, 0.085, 0.26],
-    thud: [0.12, 0.016, [[110, 1, 40], [190, 0.6, 55]]] },
+  sand: { gain: 0.056, contact: 0.02, toe: 0.4, scuff: 0, ease: 0.0012, fine: 0.8, dull: 800, grit: [80, 0.012, 400, 1800, 700], swish: [0.5, 170, 620, 0.085, 0.26],
+    thud: [0.24, 0.022, [[110, 1, 40], [190, 0.6, 55]]] },
   stone: { gain: 0.2, contact: 0.0018, toe: 0.15, scuff: 1.4, dense: 3, grit: [34, 0.612, 900, 4800, 900],
     knock: [[280, 0.25, 105], [470, 0.5, 130], [780, 0.5, 185], [1340, 0.35, 300], [2300, 0.175, 480]] },
   grass: { gain: 0.056, contact: 0.02, toe: 0.45, scuff: 0, ease: 0.0012, fine: 0.7, dull: 2600, grit: [80, 0.016, 900, 3000, 900], swish: [0.5, 480, 2100, 0.055, 0.25],
@@ -201,9 +201,13 @@ export function wetStep(context, take) {
   })
 }
 
+// All footsteps, snow included. Chosen by ear: steps are felt more than heard,
+// and a breeze covers the softest ones.
+export const footVolume = 0.2
+
 // The shape of a step at a given pace. Landings carry the whole body.
 export function stepLevel(name, pace, landing, crouched = false) {
-  const { gain } = grounds[name]
+  const gain = footVolume * grounds[name].gain
   if (landing) return gain * 2.1
   return gain * (0.62 + 0.13 * Math.min(8, pace)) * (crouched ? 0.45 : 1)
 }

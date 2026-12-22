@@ -7,7 +7,7 @@ import { jacketColor } from './partyPlayers.js'
 import { rattleBeat } from './sprayPlan.js'
 import { crackerKinds, strikeTime, throwTime } from './crackerPlan.js'
 import { crackerModel, prop } from './crackerModel.js'
-import { berryGeometry, berrySize, burModel, clockModel, looseMaterial } from './forageModel.js'
+import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, looseMaterial, raspberryGeometry, raspSize } from './forageModel.js'
 import { eatTime, throwTime as tossTime } from './forage.js'
 import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
 
@@ -192,6 +192,10 @@ export function binocularHand() {
 
 // Berries or burs lying in the palm. A full hand shows a small heap.
 const heap = {
+  blueberries: [[0, -.039, .002], [.026, -.038, -.005], [-.024, -.038, .007], [.012, -.038, .026], [-.015, -.037, -.021], [.013, -.037, -.027], [-.012, -.038, .03],
+    [.005, -.019, .005], [.026, -.018, .013], [-.017, -.019, .018], [-.015, -.018, -.009], [.017, -.019, -.013], [.005, -.001, .006]],
+  raspberries: [[0, -.034, .012], [.032, -.034, -.012], [-.03, -.034, -.01], [.004, -.035, -.032], [.03, -.032, .026], [-.026, -.033, .03],
+    [.014, -.009, -.008], [-.015, -.01, .01], [.016, -.009, .021]],
   berries: [[0, -.034, .012], [.03, -.035, -.012], [-.028, -.035, -.008], [.006, -.036, -.038], [.03, -.033, .03], [-.022, -.034, .036],
     [.012, -.01, -.008], [-.014, -.011, .016], [.02, -.01, .018]],
   burs: [[.018, -.026, .016], [-.026, -.026, .012], [.002, -.026, -.03], [-.002, .012, .002], [.042, -.012, -.022]],
@@ -204,8 +208,9 @@ export function findsHand(kind) {
   }
   const pile = new T.Group()
   const models = heap[kind].map(([x, y, z], i) => {
-    const model = kind === 'burs' ? burModel(false) : new T.Mesh(berryGeometry(), looseMaterial())
-    if (kind === 'berries') model.scale.setScalar(berrySize)
+    const [shape, size] = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize] }[kind] ?? []
+    const model = shape ? new T.Mesh(shape(), looseMaterial()) : burModel(false)
+    if (shape) model.scale.setScalar(size)
     model.position.set(x, y, z)
     model.rotation.set(1.1 + i * 1.7, i * 2.4, .7 * i)
     pile.add(model)
@@ -416,7 +421,7 @@ export function carryView(camera, ball) {
       const bite = ease(eating, 0, .36) * (1 - ease(eating, .56, 1))
       const swing = thrown < .3 ? Math.sin(Math.PI * thrown / .3) : 0
       const chew = eating > .5 && eating < 1 ? .012 * Math.sin(eating * 38) : 0
-      gathered[finds].userData.show(finds === 'burs' ? s.burs : s.berries, s.burDry)
+      gathered[finds].userData.show(s[finds], s.burDry)
       arm.rotation.set(-.82 - .2 * bite, 0, .48 - .3 * bite)
       const x = camera.aspect * (.56 - .06 * narrow), y = -.53 + .16 * narrow
       group.scale.setScalar(h * Math.min(2.65, camera.aspect * 3.4))

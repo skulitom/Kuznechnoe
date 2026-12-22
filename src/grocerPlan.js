@@ -14,16 +14,25 @@ export const entry = { x: 3.215, w: 0.17, width: 1.32, height: 2.27, outwardAngl
 // It is propped open during the day, as in the street view.
 export const openAllDay = { grocerOpen: true, grocerSwing: 1, grocerOut: true }
 export const doorstep = { left: 2.29, right: 4.1, out: 0.75, top: 0.1 }
-export const counter = { left: 0.2, right: 9.2, front: 2.95, back: 3.55 }
-export const cooler = { left: 0.2, right: 0.9, front: 0.78, back: 2.58 }
-export const chest = { left: 4.4, right: 6.35, front: 0.24, back: 1.2 }
-export const rack = { left: 6.75, right: 9.35, front: 0.2, back: 0.66 }
+// The one known picture of the inside looks along the customers' side, a
+// narrow aisle by the road wall. From the far end come drinks fridges, a deli
+// case, two chest freezers and then the counter, all in one unbroken line.
+export const cooler = { left: 0.2, right: 0.9, front: 0.26, back: 3.16 }
+export const store = { left: 0.2, right: 2.42, front: 3.2, back: 4.946 }
+export const deli = { left: 1.5, right: 2.42, front: 0.24, back: 2.72 }
+export const bonnet = { left: 2.48, right: 4.12, front: 2.08, back: 2.78 }
+export const chest = { left: 4.2, right: 6.5, front: 2.1, back: 2.84 }
+export const counter = { left: 6.55, right: 9.6, front: 2.08, back: 2.72 }
+export const radiators = [{ left: 4.02, right: 4.54, front: 0.2, back: 0.4 }, { left: 8.1, right: 9.04, front: 0.2, back: 0.4 }]
+// Beyond the counter nothing is known, so the rest is a guess.
+export const rack = { left: 9.7, right: 11, front: 0.2, back: 0.66 }
 export const crates = { left: 11, right: 11.67, front: 0.78, back: 2.02 }
 export const sacks = { left: 11.05, right: 11.67, front: 2.75, back: 3.7 }
-export const greens = { left: 9.62, right: 11.67, front: 4.05, back: 4.946 }
+export const greens = { left: 9.9, right: 11.67, front: 4.05, back: 4.946 }
 const bin = { left: 1.83, right: 2.36, front: -0.83, back: -0.31 }
 const fittings = [
-  { ...counter, back: shell.depth }, cooler, chest, rack, crates, sacks, greens,
+  { ...deli, left: 0.2, back: shell.depth }, { ...counter, left: deli.right, back: shell.depth }, ...radiators,
+  rack, crates, sacks, greens,
 ]
 
 const [originX, originZ] = railPoint(lot.u, lot.w)

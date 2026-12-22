@@ -1,10 +1,10 @@
 import * as T from 'three'
-import { berryGeometry, burdockGeometry, burGeometry, burSize, clockSize, dandelionGeometry, looseMaterial, plantMaterial, seedGeometry, silkMaterial, strawberryGeometry } from './forageModel.js'
+import { berryGeometry, blueberryBush, burdockGeometry, burGeometry, burSize, clockSize, dandelionGeometry, looseMaterial, plantMaterial, raspberryCanes, seedGeometry, silkMaterial, strawberryGeometry } from './forageModel.js'
 import { maxSeeds } from './dandelion.js'
 
 const { hypot } = Math
 export const maxLoose = 72
-const kinds = ['strawberry', 'burdock', 'dandelion']
+const kinds = ['strawberry', 'burdock', 'dandelion', 'blueberry', 'raspberry']
 
 // Only the plants around the camera are drawn. Their lists change when it has
 // moved a few steps, when something was picked and with the season.
@@ -30,6 +30,10 @@ export function forageView(scene, camera, plants, ground, season, breeze, small)
     { kind: 'burdock', from: close, to: far, last: true, mesh: batch(burdockGeometry(false), 40, material) },
     { kind: 'dandelion', from: 0, to: edge, reach: lawn, mesh: batch(dandelionGeometry(true), 30, material) },
     { kind: 'dandelion', from: edge, to: lawn, last: true, mesh: batch(dandelionGeometry(false), 64, material) },
+    { kind: 'blueberry', from: 0, to: edge, reach: lawn, mesh: batch(blueberryBush(true), 34, material) },
+    { kind: 'blueberry', from: edge, to: lawn, last: true, mesh: batch(blueberryBush(false), 64, material) },
+    { kind: 'raspberry', from: 0, to: close, reach: far, mesh: batch(raspberryCanes(true), 16, material) },
+    { kind: 'raspberry', from: close, to: far, last: true, mesh: batch(raspberryCanes(false), 48, material) },
   ]
   for (const layer of layers) {
     layer.trait = new T.InstancedBufferAttribute(new Float32Array(layer.mesh.instanceMatrix.count * 4), 4).setUsage(T.DynamicDrawUsage)
@@ -67,7 +71,8 @@ export function forageView(scene, camera, plants, ground, season, breeze, small)
     for (const p of nearby)
       if (p.kind === 'strawberry') press(p.x, p.z, .2 * p.size, .5)
       else if (p.kind === 'burdock') press(p.x, p.z, .62 * p.size, .78)
-      else press(p.x, p.z, .19 * p.size, .42)
+      else if (p.kind === 'raspberry') press(p.x, p.z, .42 * p.size, .62)
+      else press(p.x, p.z, (p.kind === 'blueberry' ? .23 : .19) * p.size, p.kind === 'blueberry' ? .55 : .42)
   }
   function draw(play, seeds = []) {
     const moved = eye.distanceTo(camera.position) > 2.5, turned = !last.equals(season.value)

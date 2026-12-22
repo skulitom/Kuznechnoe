@@ -73,7 +73,7 @@ export const places = [
     id: 'station',
     shortRu: 'Станция',
     aboutRu:
-      'Войдите в электричку через открытые красные двери: в конце салона висит схема, а на синие кресла можно сесть. В здание станции ведёт дверь со стороны платформы, под вывеской «Билетная касса». На Привокзальной открыт бордовый магазин «Продукты»: хлеб, колбаса, соки в конусах и мороженое.',
+      'Войдите в электричку через открытые красные двери: в конце салона висит схема, а на синие кресла можно сесть. В здание станции ведёт дверь со стороны платформы, под вывеской «Билетная касса». На Привокзальной открыт бордовый магазин «Продукты»: хлеб, колбаса, пирожки, квас, соки в конусах и мороженое.',
     name: 'Railway station',
     ru: 'Станция Кузнечное',
     label: 'Railway station',
@@ -94,12 +94,12 @@ export const places = [
     },
     photos: ['station', 'station-0384', 'station-saloon', 'station-cash', 'station-island', 'station-winter', 'train'],
     about:
-      'Board the train through its open red doors: there is a map beside the sliding doors, and you can sit in the blue seats. The way into the station is on the platform side, under «Билетная касса». On Privokzalnaya the maroon «Продукты» grocery is open for bread, sausage, juice in glass cones and ice cream.',
+      'Board the train through its open red doors: there is a map beside the sliding doors, and you can sit in the blue seats. The way into the station is on the platform side, under «Билетная касса». On Privokzalnaya the maroon «Продукты» grocery is open for bread, sausage, pies, kvass, juice in glass cones and ice cream.',
   },
   {
     id: 'town',
     shortRu: 'Центр посёлка',
-    aboutRu: 'Две дорожки ведут от Юбилейной улицы мимо гранитного бюста к ступеням Дома культуры. Отсюда начинается маршрут к Окунёвке. На другой стороне улицы у дома 8А ищите синюю вывеску почты.',
+    aboutRu: 'Две дорожки ведут от Юбилейной улицы мимо гранитного бюста к ступеням Дома культуры. Отсюда начинается маршрут к Окунёвке. На другой стороне улицы у дома 8А ищите синюю вывеску почты. В доме № 3 поднимитесь по ступеням под козырёк: там магазин «Одежда +».',
     name: 'Town centre',
     ru: 'Юбилейная улица',
     label: 'Town centre',
@@ -121,7 +121,7 @@ export const places = [
     high: 16,
     photos: ['town'],
     about:
-      'Two paths lead from Yubileynaya Street past the granite bust to the steps of the House of Culture. The route to Okunovka begins here. Across the street, look for the blue post office sign at No. 8A.',
+      'Two paths lead from Yubileynaya Street past the granite bust to the steps of the House of Culture. The route to Okunovka begins here. Across the street, look for the blue post office sign at No. 8A. At Yubileynaya 3, climb the tiled steps under the canopy to visit the «Одежда +» clothes shop.',
   },
   {
     id: 'power',

@@ -12,11 +12,11 @@ import { humMap } from '../src/townHums.js'
 import { doorWatch } from '../src/doorAudio.js'
 import { classicPrint } from '../src/classicPrint.js'
 import { cards } from '../src/classicRange.js'
-import { levels, loose, stock } from '../src/grocerStock.js'
+import { bay, levels, loose, stock } from '../src/grocerStock.js'
 import { grocer } from '../src/grocer.js'
 import {
-  chest, cooler, counter, crates, doorstep, entry, greens, grocerAngle, grocerCeiling, grocerCoords, grocerDoor,
-  grocerFloor, grocerId, grocerLevel, grocerPoint, inGrocer, lot, openAllDay, rack, sacks, shell, sill,
+  bonnet, chest, cooler, counter, crates, deli, doorstep, entry, greens, grocerAngle, grocerCeiling, grocerCoords, grocerDoor,
+  grocerFloor, grocerId, grocerLevel, grocerPoint, inGrocer, lot, openAllDay, rack, radiators, sacks, shell, sill, store,
 } from '../src/grocerPlan.js'
 
 const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
@@ -106,14 +106,15 @@ test('the door can be shut and opened from either side, and never closes on anyo
 test('customers can reach every shelf, and the walls, counter and red door stay solid', () => {
   const { s, p } = customer(entry.x, 1.9, openAllDay)
   const free = (x, d) => !p.start(...grocerPoint(x, d), 0).error
-  for (let x = 1.3; x < 10.6; x += 0.1) assert.ok(free(x, 2.05), `aisle at ${x}`)
-  for (const [x, d] of [[1.4, 1.2], [5.4, 1.55], [8, 1.1], [10.2, 3.6], [10.3, 1.2], [2.4, 2.6], [7.5, 2.6]]) assert.ok(free(x, d), `${x} ${d}`)
+  for (let x = 2.75; x < 10.6; x += 0.1) assert.ok(free(x, 1.3), `aisle at ${x}`)
+  // Up to the deli case, along the freezers and round the end of the counter.
+  for (const [x, d] of [[2.75, 0.6], [2.75, 1.75], [5.3, 1.8], [8, 1.75], [10, 1.6], [10.2, 3.7], [10.3, 2.4]]) assert.ok(free(x, d), `${x} ${d}`)
   const middle = r => [(r.left + r.right) / 2, (r.front + r.back) / 2]
-  for (const spot of [counter, cooler, chest, rack, crates, sacks, greens].map(middle)) assert.ok(!free(...spot), spot.join())
-  for (const [x, d] of [[4.9, 4], [0.1, 2], [6, 0.1], [6, 5.1], [shell.width - 0.1, 1.4], [shell.width - 0.1, 3], [entry.x + 1.1, 0]]) assert.ok(!free(x, d), `${x} ${d}`)
+  for (const spot of [counter, cooler, chest, bonnet, deli, store, rack, crates, sacks, greens, ...radiators].map(middle)) assert.ok(!free(...spot), spot.join())
+  for (const [x, d] of [[4.9, 3.6], [1.2, 1.4], [0.1, 2], [6, 0.1], [6, 5.1], [shell.width - 0.1, 1.4], [shell.width - 0.1, 3], [entry.x + 1.1, 0]]) assert.ok(!free(x, d), `${x} ${d}`)
   // Walk hard at each wall from the middle of the room.
   for (let i = 0; i < 24; i++) {
-    Object.assign(s, place(3.2 + (i % 3) * 3.4, 2.05), { yaw: i * Math.PI / 12 })
+    Object.assign(s, place(3.2 + (i % 3) * 3.4, 1.3), { yaw: i * Math.PI / 12 })
     if (Math.abs(Math.cos(s.yaw - inward) + 1) < 0.3 && i % 3 === 0) continue
     for (let k = 0; k < 60; k++) p.step(0.05, 0, -1, true)
     p.stop()
@@ -124,6 +125,23 @@ test('customers can reach every shelf, and the walls, counter and red door stay 
   assert.ok(out.walk(1.5)[0] > shell.width)
 })
 
+test('the line from the fridges to the counter is as the photograph shows it, with no way behind', () => {
+  // Fridges, deli case, red chest, white chest and counter, end to end.
+  for (const [a, b] of [[cooler, deli], [deli, bonnet], [bonnet, chest], [chest, counter]]) assert.ok(a.right <= b.left && b.left - a.right < 0.62)
+  for (const r of [bonnet, chest, counter]) assert.ok(Math.abs(r.front - 2.1) < 0.03)
+  // The customers' side is a narrow aisle, with the green door opposite the red chest.
+  const aisle = counter.front - shell.wall
+  assert.ok(aisle > 1.7 && aisle < 2)
+  assert.ok(entry.x > bonnet.left && entry.x < bonnet.right && radiators[0].left > entry.x + entry.width / 2)
+  assert.ok(deli.right < entry.x - entry.width / 2)
+  assert.ok(bay.left > store.right && bay.left + 4 * bay.wide < counter.right)
+  // The door swings in without touching a freezer, and can still be passed.
+  const { p, s } = customer(entry.x, 1.62, { grocerOpen: true, grocerSwing: 1, grocerOut: false })
+  assert.ok(entry.width - entry.w < bonnet.front - 0.8)
+  assert.ok(!p.start(...grocerPoint(entry.x + entry.width / 2, 1.64), 0).error)
+  assert.ok(s)
+})
+
 test('there is headroom for a jump, friends arrive in the same room, and the roof can still be climbed', () => {
   const roof = roofField(H)
   const eave = (x, d) => {
@@ -131,7 +149,7 @@ test('there is headroom for a jump, friends arrive in the same room, and the roo
     return new THREE.Vector3(a, lot.level + 3.261 + (d - shell.depth / 2) * 0.091, b)
   }
   roof.face([eave(-0.25, -0.58), eave(12.1, -0.58), eave(12.1, 5.41), eave(-0.25, 5.41)])
-  const { s, p } = customer(5, 2.05, openAllDay, roof)
+  const { s, p } = customer(5, 1.3, openAllDay, roof)
   p.jump()
   let high = 0
   for (let i = 0; i < 40; i++) {
@@ -141,7 +159,7 @@ test('there is headroom for a jump, friends arrive in the same room, and the roo
   assert.ok(high > 0.4 && high <= shell.height - 1.87)
   assert.ok(!p.onRoof && inGrocer(s.x, s.z))
   for (let slot = 0; slot < 6; slot++) {
-    const guest = p.beside({ ...place(5 + slot, 2.05), yaw: slot }, [], slot)
+    const guest = p.beside({ ...place(4 + slot, 1.3), yaw: slot }, [], slot)
     assert.ok(inGrocer(guest.x, guest.z) && !p.start(guest.x, guest.z, 0).error)
   }
   assert.equal(grocerCeiling(...grocerPoint(5, 2)), grocerLevel + shell.height)
@@ -158,7 +176,7 @@ test('there is headroom for a jump, friends arrive in the same room, and the roo
 })
 
 test('tiles underfoot, a humming fridge and rain on the roof', () => {
-  const [x, z] = grocerPoint(1.6, 1.7), [a, b] = grocerPoint(10.3, 2.4)
+  const [x, z] = grocerPoint(4.6, 1.6), [a, b] = grocerPoint(10.3, 3.4)
   assert.equal(footing(town)({ x, z, season: 1 }), 'tile')
   const at = humMap(town), day = { yaw: 0, season: 1, weather: 'clear', timeOfDay: 'daytime' }
   assert.ok(at({ ...day, x, z }, false, 0).fridge > 1.5 * at({ ...day, x: a, z: b }, false, 0).fridge)
@@ -220,11 +238,12 @@ test('everything on sale exists, fits its shelf and stays inside the walls', () 
   }))
   for (const name of ['tins', 'tea', 'cereal']) check(stock[name], levels.back, 2.38)
   check(stock.bread, levels.back.slice(2), 2.38)
-  check(stock.dairy, levels.dairy, 1.79)
+  check(stock.cooler.map(row => row.replaceAll(' | ', ' ')), levels.cooler, 1.74)
+  for (const row of stock.cooler) assert.equal(row.split(' | ').length, 4)
   check(stock.rack, levels.rack, 1.9)
-  check(stock.deli, [0.592, 0.915], 1.2)
-  check(stock.sweets, [0.422, 0.732], 0.99)
-  const all = Object.values(stock).flat().join(' ').split(' ')
+  check(stock.deli, levels.deli, 1.29)
+  check(stock.sweets, levels.sweets, 2.06)
+  const all = Object.values(stock).flat().join(' ').split(' ').filter(key => key !== '|')
   assert.ok(new Set(all).size >= 85)
   for (const key of ['sgush', 'varenka', 'tushonka', 'buratino', 'doktor', 'alenka', 'slon']) assert.ok(all.includes(key), key)
   for (const [kind] of loose) assert.ok(cards[kind], kind)
@@ -246,4 +265,15 @@ test('everything on sale exists, fits its shelf and stays inside the walls', () 
     }
   })
   assert.ok(packets > 1200, packets)
+  // Nothing in the freezers pokes out through their fronts.
+  root.children.at(-1).traverse(mesh => {
+    if (!mesh.isInstancedMesh || !/^У станции/.test(mesh.name)) return
+    const box = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position)
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix)
+      const { min, max } = box.clone().applyMatrix4(matrix)
+      for (const r of [bonnet, chest]) if (max.y < 0.93 && min.x > r.left - 0.1 && max.x < r.right + 0.1 && -max.z > 1.8 && -min.z < r.back + 0.3)
+        assert.ok(-max.z > r.front + 0.02 && -min.z < r.back - 0.02, `${mesh.name} at ${min.x.toFixed(2)} ${(-max.z).toFixed(2)}`)
+    }
+  })
 })

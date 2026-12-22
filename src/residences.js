@@ -16,6 +16,8 @@ import { fittings, masonry } from './masonry.js'
 import { oldHouses, panelHouse, longHouse, historicBays, archedBays } from './pionerskaya.js'
 import { cornerHouse } from './cornerHouse.js'
 import { cornerGrocer, pharmacySteps } from './terraceHomes.js'
+import { clothesShop } from './clothes.js'
+import { along, clothesId, entry as clothesEntry, opening, sill as clothesSill } from './clothesPlan.js'
 import { localFrontages } from './shops.js'
 import { doorParts } from './doorParts.js'
 import { railHip as stationHips } from './eastLayout.js'
@@ -108,6 +110,7 @@ export function residences({
   })
   shade.wrapS = shade.wrapT = T.ClampToEdgeWrapping
   const parts = hardware(scene)
+  let updateClothes
   const pavingColor = new T.Color(0xcac4b9)
 
   function building([id, ring, kind, levels, cladding]) {
@@ -252,6 +255,12 @@ export function residences({
       // The south stairwell replaces the entire centre panel, including its windows.
       const openBay = id === wingId && doors[0]?.node === 28
       const flatWindow = id === wingId && (yardOpening(side, base) || gableOpening(side, base))
+      // The street door of «Одежда +» is a real opening in the wall.
+      const clothes = id === clothesId && doors.find(d => Math.abs(d.u - along - clothesEntry.x) < 0.1)
+      const gap = flatWindow || (clothes && {
+        left: along + opening.left, right: along + opening.right, sill: clothesSill, head: clothesSill + opening.top,
+      })
+      const course = clothes ? 1.19 : pitch
       // At the last rear corner of number 4 the second-floor loggia
       // and living room look out through the same openings from both sides.
       const rearFlat = id === wingId && x === 1220.5 && z === 100
@@ -264,21 +273,21 @@ export function residences({
       for (const [l, r] of strips) {
         solid.face(face(l, r, bottom, floor + 0.025), id === house23 ? 0x894733 : 0x85817a)
         const a = repeat * l / L, b = repeat * r / L
-        if (rearFlat || (flatWindow && flatWindow.left > l && flatWindow.right < r)) {
+        if (rearFlat || (gap && gap.left > l && gap.right < r)) {
           const tile = (left, right, lo, hi) => {
             const s = repeat * left / L, t = repeat * right / L
-            const y = (lo - floor) / pitch, top = (hi - floor) / pitch
+            const y = (lo - floor) / course, top = (hi - floor) / course
             finish.face(face(left, right, lo, hi), tint, [s, y, t, y, t, top, s, top])
           }
-          const { sill, head } = flatWindow || { sill: 5.51, head: 6.91 }
-          const gaps = rearFlat ? [[0.34, 2.99], [3.85, 5.89]] : [[flatWindow.left, flatWindow.right]]
+          const { sill, head } = gap || { sill: 5.51, head: 6.91 }
+          const gaps = rearFlat ? [[0.34, 2.99], [3.85, 5.89]] : [[gap.left, gap.right]]
           tile(l, r, floor, sill)
           tile(l, r, head, eaves)
           let start = l
           for (const [left, right] of gaps) {
             tile(start, left, sill, head)
             start = right
-            if (flatWindow) continue
+            if (gap) continue
             const mid = (left + right) / 2, width = right - left
             // Stop at the plaster. The curtains hang close behind these frames.
             for (const end of [left, right]) box(end, 6.21, -0.005, 0.074, 1.44, 0.17, 0xd0cec5)
@@ -354,7 +363,7 @@ export function residences({
         }
       }
       const shopEnd = end9 && L < 14 && x > 1050
-      const retail = doors.filter((d) => d.type === 'shop' || (end9 && d.type === 'yes'))
+      const retail = doors.filter((d) => d !== clothes && (d.type === 'shop' || (end9 && d.type === 'yes')))
       // The green corner canopy and trading frontage at 9 wrap onto both
       // long walls. The street-side shop doorway is visible in the panoramas.
       const shops = retail.map((d) => [max(0, d.u - 2.7), min(L, d.u + 2.7)])
@@ -546,7 +555,11 @@ export function residences({
         }
       }
 
+      if (clothes) updateClothes = clothesShop({
+        scene, surface, Batch, local, box, rod, steps, roof: tops.roof, angle, base, porchLight,
+      })
       for (const { u, type } of entries) {
+        if (u === clothes?.u) continue
         const shop = type === 'shop' || (end9 && type === 'yes')
         const width = school ? 2.46 : shop ? 1.48 : 1.61
         const level = at(u, 0.74)
@@ -795,5 +808,5 @@ export function residences({
     `,
       )
   }
-  return steps.height
+  return { height: steps.height, updateClothes }
 }
