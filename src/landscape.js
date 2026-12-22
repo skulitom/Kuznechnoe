@@ -25,6 +25,7 @@ import { inPlots } from './upperPlots.js'
 import { courtWinter } from './courtWinter.js'
 import { inLakeBend } from './lakeRoad.js'
 import { onCentreBay } from './centrePlan.js'
+import { onHospital } from './hospitalPlan.js'
 import { pondOpening, findPond } from './forestPondPlan.js'
 import { inGarden } from './allotmentPlan.js'
 import { vergeSurface } from './okunovkaVerge.js'
@@ -1131,6 +1132,7 @@ export function forest(
     // Shrub cards pivot to face the camera. Check their spread at the
     // road edge as well as the stem, leaving high branch sprays alone.
     if (onCentreBay(x, z, h * 0.7)) continue
+    if (k < 8 && d >= 0 && onHospital(x, z, 0.1 + h * 0.3)) continue
     if (k < 8 && d >= 0 && roads.blocked(x, z, null, 0.3 + 0.74 * h)) continue
     if (pathDistance(x, z) < 1.86 + h * 0.3) continue
     if (onStadium(x, z, 1.5) || powerClearing(x, z, h * 0.55) || onPowerApron(x, z, h * 0.78)) continue
@@ -1380,6 +1382,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
           if (a > 592 && a < 645 && b > -110 + (a - 596) * 0.45 && roads.blocked(a, b, null, 2.4)) continue
           if (
             onPioneerPaving(a, b, 0.22) || onShopBay(a, b, 0.32) || onCentreBay(a, b, 0.55) ||
+            onHospital(a, b, 0.2) ||
             onStadium(a, b, 1.3) ||
             inCourt(a, b, 0.16) ||
             byYard(a, b, 0.16) ||

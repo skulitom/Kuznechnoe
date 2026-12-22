@@ -61,6 +61,8 @@ import { sidingDetails } from './railFootpath.js'
 import { levelCrossing } from './levelCrossing.js'
 import { avenue } from './avenue.js'
 import { fairDrive, magnitId, kioskId } from './fairPlan.js'
+import { hospital } from './hospital.js'
+import { hospitalId, hospitalYardId, hospitalFloor } from './hospitalPlan.js'
 import { streetMarket } from './streetMarket.js'
 import { lakeApproach, lakeRoad } from './lakeRoad.js'
 
@@ -268,7 +270,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       id === hallId || id === mail.id ||
       id === 1302596858 ||
       id === magnitId || id === kioskId ||
-      id === 171778300
+      id === 171778300 ||
+      id === hospitalId || id === hospitalYardId
     ) {
       // Keep the original seed sequence for unrelated scenery and trees.
       rand()
@@ -1061,6 +1064,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   }
   const transformer = data.buildings.find(([id]) => id === transformerId)
   if (transformer) transformerHouse(transformer[1], { garageBatches, H, frame, rod, solid, scene, Batch, surface, apron })
+  hospital({ data, frame, H, scene, rod, cable, solid, tops, plants, asphalt, surface, season, Batch })
   westRoad({
     garageBatches,
     tops,
@@ -1813,6 +1817,6 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     rocks,
     pondRocks,
     roof,
-    stairHeight: (x, z, h) => churchFloor(x, z, localFloor(x, z, stairHeight(x, z, h))),
+    stairHeight: (x, z, h) => churchFloor(x, z, localFloor(x, z, stairHeight(x, z, hospitalFloor(x, z, h)))),
   }
 }

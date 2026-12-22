@@ -11,6 +11,7 @@ import {
   Building2,
   BusFront,
   School,
+  Hospital,
   Store,
   UtilityPole,
   RadioTower,
@@ -1184,6 +1185,34 @@ export const places = [
       'С края скалы за берёзами видна школа, а справа от неё — стадион. Обернитесь и пройдите между гранитными уступами на поляну с пнями и молодыми соснами. Рельеф и расположение деревьев воссозданы приблизительно по зимним снимкам.',
     about:
       'Look past the birches to the school and the pitch on its right. Turn around and walk between the granite ledges to a clearing dotted with stumps and young pines. The rocks and tree positions are estimates based on winter photos.',
+  },
+  {
+    id: 'hospital',
+    shortRu: 'Больница',
+    aboutRu:
+      'От улицы Гагарина проезд ведёт к длинному кирпичному корпусу под красной крышей. У среднего входа под замшелым козырьком синяя табличка. За бирюзовыми перилами двор на два метра ниже.',
+    name: 'Settlement hospital',
+    ru: 'Улица Гагарина, 2А',
+    label: 'Hospital',
+    icon: Hospital,
+    pose: [966, 119, 3.42, 0.62, 76, 4],
+    walk: [998.6, 113.3],
+    heading: 253,
+    tilt: -0.05,
+    walkFov: 68,
+    otherWalk: {
+      ru: 'У крыльца',
+      en: 'By the entrance',
+      walk: [975.4, 108.6],
+      heading: 258,
+      tilt: -0.02,
+      walkFov: 70,
+    },
+    high: 11,
+    photos: ['hospital'],
+    render: true,
+    about:
+      'A drive leads from Gagarina to the long brick building with a red roof. Look for the blue plaque under the mossy canopy at the middle door. Beyond the turquoise railing, the service yard is two metres lower.',
   },
 ]
 export const photos = {
