@@ -43,6 +43,8 @@ const profile = [
 ]
 // Keep a smaller silhouette on the outer rows and the long wall display.
 const shelfProfile = [0, 2, 4, 7, 9, 12, 15, 19, 20, 23, 25, 26].map((i) => profile[i])
+// From the bottom up, one unit high and as wide as it really is.
+export const sodaOutline = profile.slice(1).reverse().map(([t, r]) => [1 - t, r * 0.051])
 export function meshGrid(n, m, point) {
   const p = [],
     uv = [],

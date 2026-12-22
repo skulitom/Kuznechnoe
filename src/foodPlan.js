@@ -197,6 +197,12 @@ const ease = (v, a, b) => {
   return f * f * (3 - 2 * f)
 }
 const pulse = (v, a, b, c) => ease(v, a, b) * (1 - ease(v, b, c))
+// What can be seen of a drink, in portions. It goes down with the two gulps,
+// which are a moment before and after the one that is counted.
+export function remains(left, age) {
+  if (!(age > 0 && age < mealTime.drink)) return left
+  return Math.max(0, left + (age >= swallow.drink ? 1 : 0) - .5 * ease(age, .6, .84) - .5 * ease(age, .96, 1.2))
+}
 const still = { raise: 0, tug: 0, chew: 0, dip: 0, carry: 0, away: 0, piece: false, reach: 0, twist: 0, open: true }
 export function mealPose(way, age, round = 0) {
   if (age < 0) {

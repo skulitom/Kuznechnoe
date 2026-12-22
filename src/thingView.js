@@ -19,7 +19,8 @@ const berry = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeom
 function model({ k, n, r }) {
   if (isFood(k)) {
     const { group, show } = foodModel(k)
-    show(r, r < food(k).portions)
+    // A bottle has its cap put back on before it is thrown.
+    show(r, r < food(k).portions && food(k).way !== 'drink')
     return group
   }
   if (isCan(k)) return canModel(k)

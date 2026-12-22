@@ -1,13 +1,14 @@
 import * as T from 'three'
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
-import { body, labelled, packForms } from './classicShelves.js'
+import { body, labelled, outlines, packForms } from './classicShelves.js'
 import { classics, packs } from './classicRange.js'
 import { face } from './classicPrint.js'
 import { range } from './marketRange.js'
 import { sizes } from './marketShelves.js'
 import { wrapper } from './marketPrint.js'
-import { bottleShape, bottles, snackShape, sodaIds } from './marketProducts.js'
+import { bottleShape, bottles, snackShape, sodaIds, sodaOutline } from './marketProducts.js'
 import { food } from './foodPlan.js'
+import { drinkIn } from './liquid.js'
 
 // Food as it is held: the same printed packs as on the shelves at their real
 // size, opened, sipped and bitten. The origin is in the grip. Models share
@@ -15,19 +16,14 @@ import { food } from './foodPlan.js'
 const { PI, sin, cos, sqrt, abs, min, max, floor, sign, hypot } = Math
 const paper = {}
 
-let forms, plainPaint, glossPaint, silver, creamPaint
+let forms, plainPaint, glossPaint, silver, creamPaint, smearPaint, backPaint
 const shapes = () => (forms ??= packForms(28, 2))
 const plain = () => (plainPaint ??= new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
 const gloss = () => (glossPaint ??= new T.MeshPhongMaterial({ vertexColors: true, shininess: 80, specular: 0x5d6664 }))
 const milky = () => (creamPaint ??= new T.MeshLambertMaterial({ vertexColors: true, emissive: 0x3c3a34 }))
+const smeared = () => (smearPaint ??= new T.MeshLambertMaterial({ vertexColors: true, side: T.BackSide, emissive: 0x2a2924 }))
+const paperBack = () => (backPaint ??= new T.MeshLambertMaterial({ color: 0xe4dfcf, side: T.BackSide }))
 const foil = () => (silver ??= new T.MeshLambertMaterial({ color: 0xcfd3d6, side: T.BackSide }))
-const clear = new Map()
-function liquid(color, opacity) {
-  const key = color + ' ' + opacity
-  if (!clear.has(key)) clear.set(key, new T.MeshPhongMaterial({ color, opacity, transparent: opacity < 1, shininess: 90, specular: 0x8b9896, depthWrite: opacity === 1 }))
-  return clear.get(key)
-}
-
 // Photographs of the lemonade and croutons, once the town has loaded them.
 let photos = {}
 export function foodPhotos(assets) {
@@ -377,26 +373,38 @@ const upright = new Set(['lasunka', 'lakomka', 'sovcup', 'stakan', 'fruktovoe', 
 const flat = new Set(['vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek'])
 const holds = { glass: .4, pet: .33, milk: .36, tin: .5, tub: .45, gable: .42, block: .42, pillow: .42, pyramid: .3, soda: .42 }
 
+// What can be seen through its bottle: the glass, the drink, and how much of
+// the light it stops.
+const drinks = {
+  buratino: [0xd3dfcb, 0xdd9618, .84], kremsoda: [0xd3dfcb, 0xe3bd55, .72], sayany: [0xcfdcc4, 0xb7a92f, .8], pepsi: [0xd6ddd8, 0x2b1008, .97],
+  borjomi: [0x2f8a68, 0x1b6b4c, .72], ess4: [0x2f7548, 0x1c5a34, .74], ess17: [0x2f7548, 0x1c5a34, .74], narzan: [0x34794f, 0x1f5f3b, .74],
+  polustrovo: [0xc3dbe2, 0xa9cdd8, .5], istochnik: [0xbad9ea, 0x9ccbe4, .5], nikola: [0xcdb79a, 0x4a220d, .95], ochakovo: [0xcdb79a, 0x522710, .95],
+  steklo: [0xdde7e5, 0xfaf8ee, 1, .9], kefirchik: [0xdde7e5, 0xf6f5e6, 1, 1],
+  dushes: [, 0xd9b765, .8], baikal: [, 0x3a1a0c, .95], tarhun: [, 0x3f9a3a, .85], chernoburatino: [, 0xd99a2b, .82],
+  kruzhka: [0xdcebe9, 0x662a09, .96], soktomat: [0xdcebe9, 0xb5331c, 1, .5], sokyabloko: [0xdcebe9, 0xd9a03a, .86], sokbereza: [0xdcebe9, 0xdfe8dc, .5],
+}
+// The mitten keeps clear of glass, or it would show on the inside.
+const roomy = .005
+const fullTo = { glass: .865, pet: .9, milk: .9, soda: .86 }
+function drinkFor(id, shape, [w, h]) {
+  const [, color, opacity, film] = drinks[id], outline = shape === 'soda' ? sodaOutline.map(([y, r]) => [y * h, r]) : outlines[shape].map(([y, r]) => [y * h, r * w])
+  return drinkIn(shape, { outline, brim: shape === 'soda' ? h * .95 : h, full: h * fullTo[shape], color, opacity, film })
+}
+// A paper label is as wide as its print, so it leaves the back of the bottle
+// to be seen through. It is turned a little to show the drink beside it.
+function paperLabel(name) {
+  const { shape, size: [w, h], face: [wide, tall] } = packs[name], r = w * .506
+  return part(new T.CylinderGeometry(r, r, tall, 20, 1, true, -wide / w, 2 * wide / w).translate(0, labelled[shape] * h + tall / 2, 0).rotateY(.36))
+}
+
 function glassware(id) {
-  const [color, full, mug] = { kruzhka: [0x6b3210, 1, true], soktomat: [0xb5331c, 1], sokyabloko: [0xd9a03a, .92], sokbereza: [0xe6ecdc, .6] }[id]
-  const r = mug ? .041 : .034, h = mug ? .125 : .115, group = new T.Group()
-  const fill = new T.Mesh(new T.CylinderGeometry(r * .9, r * .82, 1, 28).translate(0, .5, 0), liquid(color, full)), head = mug && new T.Mesh(new T.CylinderGeometry(r * .9, r * .9, .012, 28), liquid(0xf3e6c8, 1))
-  const wall = new T.Mesh(new T.LatheGeometry([[.001, r * .8], [.004, r * .92], [h, r], [h + .001, r - .002], [h, r - .003], [.012, r * .86]].map(([y, a]) => new T.Vector2(a, y)), 28), liquid(0xdcebe9, .3))
-  wall.renderOrder = 1
-  group.add(fill, wall)
-  if (head) group.add(head)
+  const mug = id === 'kruzhka', [tint, color, opacity, film] = drinks[id]
+  const r = mug ? .041 : .034, h = mug ? .125 : .115, group = new T.Group(), top = [[h, r], [h + .001, r - .002], [h, r - .003]]
+  const drink = drinkIn(mug ? 'mug' : 'tumbler', { outline: [[.0098, r * .83], [h, r - .0008]], full: h - (mug ? .006 : .014), color, opacity, film, foam: mug ? .012 : 0 })
+  const wall = new T.LatheGeometry([[.001, r * .8], [.004, r * .92], ...top, [.012, r * .86], [.012, 0]].map(([y, a]) => new T.Vector2(a, y)), 36)
+  group.add(drink.group, drink.glass(tint, .2, wall))
   group.position.y = -h * .45
-  const show = portions => {
-    const level = .008 + (h - .022) * portions
-    fill.scale.y = max(.001, level)
-    fill.visible = portions > 0
-    if (head) {
-      head.position.y = level + .004
-      head.visible = portions > .2
-    }
-  }
-  show(1)
-  return { group, show, size: [2 * r, h, 2 * r], grip: h * .45 }
+  return { group, show: drink.set, size: [2 * r, h, 2 * r], grip: h * .45 }
 }
 
 // `show(left, open)` takes the portions still in this one. `hold` tells the
@@ -406,7 +414,7 @@ export function foodModel(id) {
   if (['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza'].includes(id)) {
     const { group: glass, show, size: [w, h, d], grip } = glassware(id)
     group.add(glass)
-    return { group, hold: ['wrap', w / 2, d / 2, 2], lips: new T.Vector3(0, h - grip, 0), show: left => show(left / portions) }
+    return { group, hold: ['wrap', w / 2 + roomy, d / 2 + roomy, 2], lips: new T.Vector3(0, h - grip, 0), show: left => show(left / portions) }
   }
   const pack = packFor(id), size = pack?.size, content = way === 'bite' && bare[id]?.(size)
   const [w, h, d] = content?.size ?? size, across = way !== 'drink' && !upright.has(id), plate = flat.has(id)
@@ -426,27 +434,50 @@ export function foodModel(id) {
     parent.add(m)
     return m
   }
-  const lips = new T.Vector3()
-  const hold = plate ? ['plate', h / 2] : across ? ['edge', min(way === 'bag' ? .03 : .066, d / 2)] : ['wrap', min(w / 2, .05), min(d / 2, .05), ['block', 'gable', 'pillow', 'pyramid'].includes(pack?.shape) ? 6 : 2]
+  const lips = new T.Vector3(), gap = drinks[id] ? roomy : 0
+  const hold = plate ? ['plate', h / 2] : across ? ['edge', min(way === 'bag' ? .03 : .066, d / 2)] : ['wrap', min(w / 2, .05) + gap, min(d / 2, .05) + gap, ['block', 'gable', 'pillow', 'pyramid'].includes(pack?.shape) ? 6 : 2]
   if (id === 'treugolnik') hold.splice(1, 2, .046, .042)
   if (way === 'drink') {
-    const parts = [mesh(packed, pack.label, pack.skin)]
-    if (pack.solid) parts.push(mesh(packed, pack.solid, ['glass', 'pet', 'milk', 'tin'].includes(pack.shape) ? gloss() : plain()))
-    const lid = pack.lid && mesh(packed, pack.lid, plain()), contents = { smetana: 0xfaf6ea, chudo: 0xf2a9b8, rastishka: 0xf3ecc8, yantar: 0xf3dc98, viola: 0xf6e4ac }[id]
-    const inside = contents && mesh(packed, part(fit(shapes().top, [w * .95, .001, w * .95], h - .006), contents), milky())
-    let opened
-    if (pack.shape === 'soda' || pack.shape === 'pillow') {
-      // The red cap is part of the photograph, and a soft pack has a corner to tear.
-      opened = mesh(packed, cut(pack.label, { axis: 'y', way: 1, share: pack.shape === 'soda' ? .045 : .05, teeth: pack.shape === 'soda' ? 0 : .003, open: true }).skin, pack.skin)
+    const { shape } = pack, seen = drinks[id] && drinkFor(id, shape, size), glued = shape === 'glass' || shape === 'milk'
+    let skin = pack.skin
+    if (seen) {
+      packed.add(seen.group)
+      if (shape === 'soda') {
+        // The label, the cap and the lemonade are one photograph.
+        if (skin.map) skin = seen.photograph(skin.map, [h * .144, h * .438, h * .78, h * .932])
+      } else packed.add(seen.glass(drinks[id][0]))
     }
-    lips.set(0, h - h / 2 + offset[1], pack.shape === 'gable' ? .02 : 0)
+    const paper = glued ? paperLabel(shape) : pack.label, whole = mesh(packed, paper, skin)
+    if (seen && shape !== 'soda') mesh(packed, paper, paperBack()).scale.set(.994, 1, .994)
+    else if (pack.solid) mesh(packed, pack.solid, shape === 'tin' ? gloss() : plain())
+    const lid = pack.lid && mesh(packed, pack.lid, plain()), cream = { smetana: 0xfaf6ea, chudo: 0xf2a9b8, rastishka: 0xf3ecc8, yantar: 0xf3dc98, viola: 0xf6e4ac }[id]
+    let opened, inside
+    if (cream) {
+      // A spoonful lower each time, with some of it left on the wall.
+      inside = new T.Group()
+      inside.add(new T.Mesh(part(fit(shapes().top, [1, .001, 1]), cream), milky()))
+      mesh(inside, part(pack.label.clone(), cream), smeared()).scale.set(.985, 1, .985)
+      packed.add(inside)
+    }
+    if (shape === 'soda' || shape === 'pillow') {
+      // The red cap is part of the photograph, and a soft pack has a corner to tear.
+      opened = mesh(packed, cut(pack.label, { axis: 'y', way: 1, share: shape === 'soda' ? .045 : .05, teeth: shape === 'soda' ? 0 : .003, open: true }).skin, skin)
+    }
+    if (shape === 'soda') whole.renderOrder = opened.renderOrder = 3
+    lips.set(0, h - h / 2 + offset[1], shape === 'gable' ? .02 : 0)
     return {
       group, hold, lips, show(left, open) {
+        seen?.set(left / portions)
         if (lid) lid.visible = !open
-        if (inside) inside.visible = open
+        if (inside) {
+          const [layer] = inside.children, up = .08 + .84 * left / portions
+          inside.visible = open
+          layer.position.y = h * up
+          layer.scale.x = layer.scale.z = w * (.82 + .13 * up) * .985
+        }
         if (opened) {
           opened.visible = open
-          parts[0].visible = !open
+          whole.visible = !open
         }
       },
     }
