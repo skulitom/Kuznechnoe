@@ -16,7 +16,7 @@ export const range = {
 const closed = 1.44, open = .12
 
 export function insects({ heads, ground, clear = () => true, breeze = { value: 0 }, reduced = false, random = Math.random }) {
-  let list = [], near = [], looked = null, plucked = () => 0, time = 0, close = false, met = null
+  let list = [], near = [], looked = null, counted = null, landings = 0, plucked = () => 0, time = 0, close = false, met = null
   const last = new Map(), spot = { x: 0, y: 0, z: 0 }
   const between = (a, b) => a + (b - a) * random()
   const gone = h => h.plant && plucked(h.plant) >> h.k & 1
@@ -168,6 +168,7 @@ export function insects({ heads, ground, clear = () => true, breeze = { value: 0
     if (jumped || turned || hypot(looked.x - s.x, looked.z - s.z) > 4) {
       looked = { x: s.x, z: s.z }
       near = abroad(s, 1000).butterflies + abroad(s, 1000).bees ? heads.around(s.x, s.z, range.butterflies.to + 5, s.season) : []
+      counted = null
     }
     const before = list.length, fresh = jumped || turned
     met = weather
@@ -175,7 +176,13 @@ export function insects({ heads, ground, clear = () => true, breeze = { value: 0
     const count = kind => list.reduce((n, b) => n + (b.kind === kind), 0)
     list = list.filter(b => !b.gone && hypot(b.x - s.x, b.z - s.z) < range[b.kind].keep)
     // Those on their way out make room for others.
-    const places = { butterflies: near.length, bees: near.filter(h => hypot(h.x - s.x, h.z - s.z) < range.bees.to && h.kind !== 'ground').length }
+    // There can be thousands of flowers, so count them again only after a step.
+    if (!counted || hypot(counted.x - s.x, counted.z - s.z) > .5) {
+      counted = { x: s.x, z: s.z }
+      landings = 0
+      for (const h of near) if (h.kind !== 'ground' && hypot(h.x - s.x, h.z - s.z) < range.bees.to) landings++
+    }
+    const places = { butterflies: near.length, bees: landings }
     for (const kind of ['butterflies', 'bees']) {
       const want = abroad(s, places[kind])[kind]
       for (let n = count(kind); n < want && (fresh || random() < dt * 1.5); n++) if (!add(kind, s, fresh)) break
