@@ -6,6 +6,8 @@ import { yardOpening, gableOpening } from './stairPlan.js'
 import { brickWing } from './novostroyekWing.js'
 import { schoolRow, schoolRoof } from './schoolHomes.js'
 import { schoolVents, schoolWing } from './stadium.js'
+import { schoolWall, schoolStairs } from './schoolFront.js'
+import { storey, firstFloor, parapet } from './schoolFrontPlan.js'
 import { propMesh } from './spatialBatches.js'
 import { upperHouses } from './upperHouses.js'
 import * as T from 'three'
@@ -143,13 +145,11 @@ export function residences({
     const finish = panel || historical ? concrete : bricks
     const tint = historical
       ? 0xf6edd8
-      : school
-        ? 0xffdc8d
-        : panel
-          ? 0xe2e5e5
-          : cladding === 'plaster'
-            ? 0xf1d9b0
-            : 0xfffdf5
+      : panel
+        ? 0xe2e5e5
+        : cladding === 'plaster'
+          ? 0xf1d9b0
+          : 0xfffdf5
     const n = levels || 3
     const heights = entries.map(([j]) => H(...ring[j])).sort((a, b) => a - b)
     const base = nursery
@@ -165,7 +165,7 @@ export function residences({
             ? Number(info['roof:height'] || (series || id === 24877938 || id === dormId ? 0.85 : 1.75))
             : 0
     const pitch = school
-      ? 3.66
+      ? storey
       : panel
         ? 2.88
         : id === 38615526
@@ -173,13 +173,13 @@ export function residences({
           : id === 34071611 || id === 60770957
             ? 3.058
             : 2.96
-    const floor = id === house23 ? 1.11 : 0.56
+    const floor = id === house23 ? 1.11 : school ? firstFloor : 0.56
     const eaves =
-      (nursery ? (levels === 1 ? 4.45 : 7.3) : undefined) ??
+      (nursery ? (levels === 1 ? 4.45 : 7.3) : school ? parapet : undefined) ??
       pionerEaves.get(id) ??
       easternHeights.get(id) ??
       court.heights.get(id) ??
-      Number(info.height || floor + n * pitch + (panel ? 1.19 : school ? 0.62 : 0.48) + roofRise) - roofRise
+      Number(info.height || floor + n * pitch + (panel ? 1.19 : 0.48) + roofRise) - roofRise
     const roof = railHip
       ? 0x594f4c
       : historical
@@ -220,7 +220,7 @@ export function residences({
           r = min(L - 0.018, u + width * 0.5)
         if (r > l) contacts.face(face(l, r, top - drop, top, 0.036), white, [0, 0, 1, 0, 1, 1, 0, 1])
       }
-      shadow(L * 0.5, eaves - 0.148, L, pitched ? 0.76 : 0.48)
+      if (!school) shadow(L * 0.5, eaves - 0.148, L, pitched ? 0.76 : 0.48)
       const at = (u, w) => {
         const p = local(u, 0, w)
         return H(p.x, p.z) - base
@@ -275,6 +275,10 @@ export function residences({
         schoolWing({ L, box, face, bricks, image, eaves, floor, pitch })
         continue
       }
+      if (school) {
+        schoolWall(side, { bottom, ground: at, box, rod, local, face, image, bricks, solid, shadow, steps, angle, base, porchLight })
+        continue
+      }
       const strips = openBay ? [[0, doors[0].u - 1.47], [doors[0].u + 1.47, L]] : [[0, L]]
       for (const [l, r] of strips) {
         const plinth = id === house23 ? 0x894733 : 0x85817a
@@ -296,8 +300,6 @@ export function residences({
           }
         } else finish.face(face(l, r, floor, eaves), tint, [a, 0, b, 0, b, v, a, v])
       }
-      if (school)
-        bricks.face(face(0, L, 0.48, pitch + floor, 0.016), 0x904d35, [0, 0, repeat, 0, repeat, 3, 0, 3])
       const over = pitched ? 0.48 : 0.14
       box(L / 2, eaves - 0.035, over * 0.38, L + over * 2, 0.19, over * 1.32, roof)
       box(L / 2, eaves - 0.17, over * 0.31, L + 0.03, 0.092, over * 0.9, 0x444342)
@@ -425,7 +427,7 @@ export function residences({
         box(L * 0.5, eaves - 0.44, 0.07, L, 0.052, 0.144, 0x8b8474)
         if (L > 10) rod(local(0, 3.45, 0.106), local(L, 3.45, 0.106), 0.022, 0x564e3d)
       }
-      const bays = historical ? historicBays(side, id) : windowBays(side, { school, panel, id })
+      const bays = historical ? historicBays(side, id) : windowBays(side, { panel, id })
       const pharmacy = bays.find(b => b.pharmacy)?.u
       if (pharmacy) {
         pharmacySteps({ u: pharmacy, at, base, local, angle, box, rod, image, steps, terrace, porchLight })
@@ -449,17 +451,11 @@ export function residences({
           if (!i && (stair || shopEnd || entries.some((d) => abs(d.u - u) < 1.86))) continue
           let sill = y + (stair ? -0.28 : 0.84)
           let width = stair ? 1.19 : wide ? 2.13 : 1.58
-          let height = school ? 2.13 : stair ? 1.25 : 1.59
+          let height = stair ? 1.25 : 1.59
           if (!i && shops.some(([l, r]) => u >= l - 0.4 && u <= r + 0.4)) {
             width = 2.18
             sill = 0.88
             height = 1.93
-          }
-          if (school && L < 4.6) {
-            box(u, y + pitch / 2, 0.035, L - 0.08, pitch, 0.077, 0x733f37)
-            height = 3.13
-            sill = y + 0.18
-            width = L * 0.57
           }
           if (historical && !stair) {
             width = vent ? 0.48 : 1.42
@@ -477,11 +473,11 @@ export function residences({
           if (onBalcony) width = 2.13
           const variant = Math.floor(random() * 8)
           if (!i && u === pharmacy) continue
-          const pane = stair ? 3 : ((wide || onBalcony) && !school ? 8 : 0) + variant
+          const pane = stair ? 3 : (wide || onBalcony ? 8 : 0) + variant
           const trim =
             historical && pane % 3 === 0 ? 0x779d97 : historical && pane % 3 === 1 ? 0x957d69 : 0xfffdf5
-          image(pane, u, sill, width, height, school ? 0.111 : 0.065, stair ? 0xbdb6ac : trim)
-          if (!school && !vent) windowFrame(u, sill, width, height, historical ? 0xc0af99 : 0xaaa89e)
+          image(pane, u, sill, width, height, 0.065, stair ? 0xbdb6ac : trim)
+          if (!vent) windowFrame(u, sill, width, height, historical ? 0xc0af99 : 0xaaa89e)
           if (onBalcony) {
             // Extend the left sash down to the balcony threshold as a door.
             const door = u - width * .312
@@ -562,10 +558,10 @@ export function residences({
         if (ownDoor.has(entry)) continue
         const { u, type } = entry
         const shop = type === 'shop' || (end9 && type === 'yes')
-        const width = school ? 2.46 : shop ? 1.48 : 1.61
+        const width = shop ? 1.48 : 1.61
         const level = at(u, 0.74)
         const grocer = id === 23984021 && shop && u > L-6
-        const landing = level + (grocer ? 0.135 : shop ? 0.45 : school ? 0.48 : 0.245)
+        const landing = level + (grocer ? 0.135 : shop ? 0.45 : 0.245)
         const head = landing + 2.22
         box(u, landing + 1.1, 0.061, width + 0.22, 2.33, 0.22, 0x49433f)
         const style =
@@ -575,7 +571,7 @@ export function residences({
           image(style, u, landing, width, 2.22, 0.197)
           if (cornerStore && shop && style === 21) doorParts(box, u, landing, 0.197, width, 2.22, style)
         }
-        if (!shop && !school) doorParts(box, u, landing, 0.197, width, 2.22, style)
+        if (!shop) doorParts(box, u, landing, 0.197, width, 2.22, style)
         if (!shop) {
           shadow(u, head + 0.09, width + 1.86, 1.36)
           box(u, head + 0.13, 0.751, width + 1.21, 0.16, 1.68, 0x56514c)
@@ -586,7 +582,7 @@ export function residences({
             const s = u + dir * (width * 0.5 + 0.32)
             rod(local(s, head - 0.55, 0.07), local(s, head + 0.03, 1.22), 0.033, 0x565555)
           }
-          if (type === 'staircase' && !school) {
+          if (type === 'staircase') {
             // Painted door surround, enamel address plate and communal noticeboard.
             const casing = panel ? 0x657380 : 0x727368
             for (const s of [-1, 1])
@@ -610,9 +606,9 @@ export function residences({
           box(u, rise - 0.04, depth - 0.104, stairWidth + 0.055, 0.082, 0.275, 0xb7afa0)
           steps.add(local(u, 0, center), angle, stairWidth, run + .001, base + rise)
         }
-        terrace(u, 1.65, stairWidth + 0.31, school ? 5.8 : 1.24)
+        terrace(u, 1.65, stairWidth + 0.31, 1.24)
       }
-      if (!school && L > 15) {
+      if (L > 15) {
         for (let u = 1.6; u < L - 1; u += 6.1) {
           if (entries.some((d) => abs(d.u - u) < 1.9) || at(u, 0.25) > 0.128) continue
           box(u, 0.305, 0.043, 0.58, 0.234, 0.102, 0x363736)
@@ -689,7 +685,10 @@ export function residences({
           [],
         ).flat(),
       )
-      if (school) schoolVents(frame, base + eaves)
+      if (school) {
+        schoolVents(frame, base + eaves)
+        schoolStairs({ frame, base, bricks, tops })
+      }
       if (panel && !easternHeights.has(id))
         for (const { x, z, angle, doors } of sides) {
           const { box } = frame(x, base + eaves, z, angle)

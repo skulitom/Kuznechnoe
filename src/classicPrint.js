@@ -101,7 +101,7 @@ function sheet(surface) {
   const map = surface(width, height, (c) => {
     c.fillStyle = '#e9e5da'
     c.fillRect(0, 0, width, height)
-    steps = draw(c, cells)
+    return steps = draw(c, cells)
   })
   const made = { map, slots, width, height, steps }
   sheets.set(surface, made)
@@ -117,8 +117,4 @@ export function prepareClassics(surface) {
 }
 // All the shops use the same sheet. A link that opens inside a shop draws all
 // that is left of it at once.
-export function classicPrint(surface) {
-  const made = sheet(surface)
-  if (made.steps) for (const _ of made.steps);
-  return made
-}
+export const classicPrint = surface => sheet(surface)

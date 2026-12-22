@@ -1286,6 +1286,8 @@ export function forest(
       birch=mix(birch,vec3(.27,.49,.101),season.x*.62);
       birch=mix(birch,mix(vec3(.38,.070,.011),vec3(.71,.37,.038),species.z),season.y);
       vec3 tint=mix(pine,birch,leaf)*(.61+species.z*.67);
+      // Barberry and the like, planted for their red leaves.
+      if(species.z>1.5) tint=mix(vec3(.105,.019,.017),vec3(.21,.047,.029),species.y);
       if(base.x>1290. && base.x<1910. && base.z>15. && base.z<546.){
         tint*=mix(vec3(1.),vec3(.59,.72,.81),smoothstep(4.,13.,base.w));
         // Light passes between the whorls of the young pines. Carry that
