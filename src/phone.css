@@ -614,6 +614,13 @@ dialog.phone::backdrop {
   display: flex;
   gap: 6px;
 }
+.itemActions + .itemActions {
+  margin-top: 6px;
+}
+.itemActions [data-rocket='launch'] {
+  background: var(--highlight);
+  color: #102125;
+}
 .itemActions button {
   border-radius: 11px;
   padding: 9px 5px;

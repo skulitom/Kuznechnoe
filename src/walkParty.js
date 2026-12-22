@@ -2,6 +2,7 @@ import { bounds } from './walk.js'
 import { skies, periods } from './conditions.js'
 import { partySize } from './partyPlayers.js'
 import { blastCooldown } from './quarry.js'
+import { readRocket, readDrop, withinReach } from './fireworks.js'
 
 // One invite per group. The server sees a random routing ID. The second
 // half of the invite is checked over the data channel before sending a pose.
@@ -32,6 +33,7 @@ export function position(s, player) {
     crouch: round(s.crouch),
     ...(s.seat && { seatYaw: round(s.seat.yaw) }),
     ...(s.snowball && { snowball: true }),
+    ...(s.rocket && { rocket: true }),
     depth: round(s.immersion),
     upper: !!s.sunUpper,
     roof: player.onRoof,
@@ -70,6 +72,7 @@ export function readPosition(raw) {
   const pose = { x, y, z, yaw, pitch, crouch, depth, upper, roof, jumping, swimming, climbing }
   if (p.seatYaw !== undefined) pose.seatYaw = p.seatYaw
   if (p.snowball === true) pose.snowball = true
+  else if (p.rocket === true) pose.rocket = true
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
   return pose
@@ -100,8 +103,34 @@ const guestSlots = Array.from({ length: partySize - 1 }, (_, i) => i + 1)
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onBlast, tvTime, onTV, conditions, onConditions }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onBlast, onRocket, onPickup, onItems, tvTime, onTV, conditions, onConditions }) {
   let room = null
+  // Solo drops stay with this world when hosting. Visiting another world
+  // temporarily swaps in its ground items without merging inventories.
+  const local = new Map(), capacity = 48
+  let nextItem = 1
+  function put(point) {
+    if (local.size >= capacity) return false
+    const id = nextItem++
+    local.set(id, point)
+    broadcast('item ' + id + ' ' + JSON.stringify(point), 0, true)
+    onItems?.()
+    return true
+  }
+  function take(id, slot) {
+    if (!local.delete(id)) return
+    broadcast('taken ' + id + ' ' + slot, 0, true)
+    if (!slot) onPickup?.()
+    onItems?.()
+  }
+  function request(message) {
+    const link = room.links.get(0)
+    if (!link?.ready || !canSend(link.conn)) return false
+    // Send the current feet position first, even between regular pose ticks.
+    link.conn.send(JSON.stringify(sample()))
+    link.conn.send(message)
+    return true
+  }
   const canSend = (link) => link.open && (link.dataChannel?.bufferedAmount ?? 0) <= 4096
   function end(reason = 'idle', notify = true) {
     const r = room
@@ -113,10 +142,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     }
     changed(reason, null)
   }
-  function broadcast(message, source = 0) {
+  function broadcast(message, source = 0, reliable = false) {
     if (!room) return
     for (const link of room.links.values()) {
-      if (link.ready && (!source || link.id !== source) && canSend(link.conn))
+      if (link.ready && (!source || link.id !== source) && (reliable ? link.conn.open : canSend(link.conn)))
         link.conn.send(source ? 'from ' + source + ' ' + message : message)
     }
   }
@@ -126,6 +155,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     const pass = invitation(code || 'K1-' + nonce() + '-' + nonce())
     if (!pass) return end('invalid')
     const r = (room = { host, slot: 0, links: new Map(), started: Date.now(), lastTry: 0 })
+    r.items = host ? local : new Map()
     const active = () => room === r
     function status(kind) {
       if (!active() || r.state === kind) return
@@ -195,6 +225,41 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         }
         if (r.links.get(link.id) !== link) return
         if (data === 'bye') return drop(link, 'ended')
+        // Ground items use a reliable ordered channel. Only the host
+        // removes an ID, so simultaneous pickups have a single winner.
+        if (host && link.ready && data.startsWith('drop ')) {
+          const point = readDrop(data.slice(5))
+          if (point && withinReach(point, JSON.parse(link.pose)) && put(point)) conn.send('placed')
+          else conn.send('returned')
+          return
+        }
+        if (host && link.ready && /^take [1-9]\d{0,9}$/.test(data)) {
+          const id = Number(data.slice(5))
+          if (withinReach(local.get(id), JSON.parse(link.pose))) take(id, link.id)
+          return
+        }
+        if (!host && link.ready) {
+          if (r.placing && (data === 'placed' || data === 'returned')) {
+            r.placing = false
+            if (data === 'returned') onPickup?.()
+            return
+          }
+          const item = /^item ([1-9]\d{0,9}) (.+)$/.exec(data)
+          if (item) {
+            const point = readDrop(item[2])
+            if (point && r.items.size < capacity) {
+              r.items.set(Number(item[1]), point)
+              onItems?.()
+            }
+            return
+          }
+          const taken = /^taken ([1-9]\d{0,9}) (\d)$/.exec(data)
+          if (taken && r.items.delete(Number(taken[1]))) {
+            if (Number(taken[2]) === r.slot) onPickup?.()
+            onItems?.()
+            return
+          }
+        }
         if (data.startsWith('sky ')) {
           if (!onConditions || (host && !link.ready)) return
           const changes = readConditionsMessage(data.slice(4), !host)
@@ -252,6 +317,18 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           }
           return
         }
+        if (data.startsWith('rocket ')) {
+          const shot = link.ready && readRocket(data.slice(7))
+          if (!shot) return
+          const now = Date.now()
+          link.rockets ??= new Map()
+          const previous = link.rockets.get(source)
+          if (previous && (now < previous.next || previous.seed === shot.seed && previous.at === shot.at)) return
+          link.rockets.set(source, { next: now + 500, seed: shot.seed, at: shot.at })
+          if (host) broadcast('rocket ' + JSON.stringify(shot), source, true)
+          onRocket?.(shot)
+          return
+        }
         if (data.startsWith('throw ')) {
           const origin = link.ready && readPosition(data.slice(6))
           if (origin && Date.now() >= (link.throws?.get(source) ?? 0)) {
@@ -269,6 +346,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         const first = !link.ready
         link.ready = true
         if (host) link.pose = JSON.stringify(pose)
+        if (first && host) {
+          for (const [id, point] of local) conn.send('item ' + id + ' ' + JSON.stringify(point))
+        }
         receive(pose, !host && first, source)
         if (first && !host) pump()
       })
@@ -386,6 +466,20 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     },
     throwSnowball() {
       if (room?.links.size) broadcast('throw ' + JSON.stringify(sample()))
+    },
+    launchRocket(shot) {
+      if (room?.links.size) broadcast('rocket ' + JSON.stringify(shot), 0, true)
+    },
+    get drops() { return room?.items ?? local },
+    dropRocket(point) {
+      if (!room || room.host) return put(point)
+      if (room.placing || room.items.size >= capacity) return false
+      room.placing = request('drop ' + JSON.stringify(point))
+      return room.placing
+    },
+    pickRocket(id) {
+      if (!room || room.host) take(id, 0)
+      else request('take ' + id)
     },
     get schedulesBlasts() { return !room || room.host },
     blast() {

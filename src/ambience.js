@@ -270,6 +270,32 @@ export function catPurr(context) {
   return buffer
 }
 
+// Short synthesised sounds shared by all rockets. Start the boom at the
+// burst, rather than scheduling a second, independent network event.
+export function fireworkSound(context, burst) {
+  const rate = 24000
+  const buffer = context.createBuffer(1, rate * (burst ? 2 : 1.5), rate)
+  const wave = buffer.getChannelData(0)
+  let low = 0, phase = 0, seed = 713
+  for (let i = 0; i < wave.length; i++) {
+    const t = i / rate
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const noise = seed / 2147483648 - 1
+    low += .11 * (noise - low)
+    if (burst) {
+      phase += 2 * Math.PI * (57 + 96 * Math.exp(-19 * t)) / rate
+      const crackle = Math.pow(Math.max(0, Math.sin(t * 118) * Math.cos(51 * t)), 12)
+      wave[i] = Math.min(1, t * 600) * (.4 * Math.sin(phase) * Math.exp(-9*t) +
+        low * Math.exp(-3.8*t) + noise * (.52 * Math.exp(-52*t) + .31 * crackle * Math.exp(-1.9*t)))
+    } else {
+      phase += 2 * Math.PI * (630 + 720 * t + 14 * Math.sin(38*t)) / rate
+      wave[i] = Math.min(1, t * 110) * (1 - t / 1.5) *
+        (.44 * noise * Math.exp(-7*t) + low * .45 + .075 * Math.sin(phase) * Math.min(1, t * 5))
+    }
+  }
+  return buffer
+}
+
 export function walkAmbience(data, state, notify) {
   const Context = window.AudioContext || window.webkitAudioContext
   const mixAt = natureMap(data)
@@ -286,6 +312,27 @@ export function walkAmbience(data, state, notify) {
   }
 
   let background, report
+  const fireBuffers = {}, playing = new Set()
+  function firework(kind, point) {
+    if (!active || state.mode !== 'walk') return
+    const dx = point.x - state.x, dz = point.z - state.z
+    const distance = Math.hypot(dx, dz)
+    const burst = kind === 'burst'
+    const level = fade(distance, burst ? 950 : 190) / (1 + distance / (burst ? 145 : 42))
+    if (level < .01) return
+    const src = context.createBufferSource(), volume = context.createGain()
+    src.buffer = fireBuffers[kind] ??= fireworkSound(context, burst)
+    volume.gain.value = .29 * level * (indoors(state.x, state.z) ? .42 : 1)
+    const pan = context.createStereoPanner?.()
+    if (pan) {
+      pan.pan.value = .8 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1, distance)
+      src.connect(pan).connect(volume)
+    } else src.connect(volume)
+    volume.connect(master)
+    playing.add(src)
+    src.onended = () => playing.delete(src)
+    src.start()
+  }
   function blast(event) {
     if (!active) return false
     const source = context.createBufferSource()
@@ -531,6 +578,8 @@ export function walkAmbience(data, state, notify) {
     if (!wanted) {
       if (active) {
         active = false
+        for (const src of playing) src.stop(context.currentTime + .09)
+        playing.clear()
         if (report) {
           report.stop(context.currentTime + 0.12)
           report = null
@@ -609,6 +658,7 @@ export function walkAmbience(data, state, notify) {
     update,
     footfall,
     snowEffect,
+    firework,
     purr,
     rockSignal,
     blast,

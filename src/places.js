@@ -410,7 +410,7 @@ export const places = [
     id: 'sunshop',
     shortRu: 'Солнышко',
     aboutRu:
-      'Нажмите E (У) у входа или коснитесь кнопки двери. Слева за прилавком продают выпечку, у окна стоит ларь с мороженым. За игрушками и фейерверками поднимитесь по лестнице с разворотом на площадке.',
+      'Нажмите E (У) у входа или коснитесь кнопки двери. Слева продают выпечку, у окна стоит ларь с мороженым. Поднимитесь по лестнице к игрушкам. У кассы на втором этаже нажмите E, чтобы бесплатно взять 6 ракет. На улице посмотрите вверх и нажмите R (К).',
     name: 'Solnishko',
     ru: 'Солнышко',
     label: 'Solnishko',
@@ -432,7 +432,7 @@ export const places = [
     photos: ['sunshop', 'sun-entrancehall', 'sun-counter', 'sun-ice', 'sun-toycounter', 'sun-bear'],
     render: true,
     about:
-      'Press E or tap the prompt at the door. The pastry counter is on the left, with ice cream by the window. Take the stairs straight ahead and turn back at the landing for toys and fireworks.',
+      'Press E or tap the prompt at the door. The pastry counter is on the left, with ice cream by the window. Take the stairs to the toys and press E at the upstairs till for six free rockets. Outside, look up and press R to launch.',
   },
   {
     id: 'ruins',

@@ -1,4 +1,4 @@
-import { clerk, counter, freezer } from './sunPlan.js'
+import { clerk, counter, freezer, rocketStand } from './sunPlan.js'
 
 const oak = 0xaf693c,
   wood = 0x72452e,
@@ -170,6 +170,18 @@ export function fitCounter(parts, sign, glass, upper) {
     for (let k = 0; k < 3; k++)
       teddy(parts, 1.05 + k * 0.58, 1.103, center + 0.178, [0xc3834e, 0xf4dec2, 0x9a5c3e][k])
     rings(parts, 3.47, 1.103, center + 0.168)
+    // A boxed assortment on the customer side of the upstairs till.
+    const { x, d, pack } = rocketStand
+    box(x, 1.111, d, .71, .19, .26, 0x271d45)
+    box(x, 1.203, d, .72, .013, .27, gold)
+    sign('rockets', x, 1.112, d - .132, .704, .174)
+    for (let i = 0; i < pack; i++) {
+      const u = x + (i - 2.5) * .112, h = 1.29 + (i % 3) * .036
+      cylinder(u, 1.25, d, .009, .19, cream)
+      cylinder(u, h + .09, d, .039, .18, toyColors[(i * 2) % 5])
+      for (const y of [.012, .137]) cylinder(u, h + y, d, .04, .017, gold)
+      for (let j = 0; j < 6; j++) cylinder(u, h + .188 + j * .016, d, .052 - j * .009, .017, red)
+    }
   } else {
     shopkeeper(parts, sign)
     // Small scale and weighing pan beside the till.

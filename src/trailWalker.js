@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { openHand } from './wave.js'
+import { carryHand } from './carryHand.js'
 import { jacketColor } from './partyPlayers.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -96,7 +97,7 @@ export function trailWalker() {
   const hand = openHand()
   hand.position.y = -0.273
   hand.visible = false
-  let snowball
+  let snowball, rocket
   for (const side of [-1, 1]) {
     ball(head, skin, side * 0.118, 0.094, -0.011, 0.023, 0.037, 0.025)
     ball(head, 0x312423, side * 0.047, 0.122, -0.143, 0.009, 0.012, 0.006)
@@ -118,10 +119,7 @@ export function trailWalker() {
     limb(fore, null, -0.117, 0.357, 0.076)
     limb(fore, navy, -0.249, 0.113, 0.056)
     const fist = ball(fore, skin, 0, -0.321, -0.01, 0.053, 0.076, 0.057)
-    if (side === 1) {
-      fore.add(hand)
-      snowball = ball(fore, 0xeef6ff, 0, -0.345, -0.088, 0.079, 0.079, 0.079)
-    }
+    if (side === 1) fore.add(hand)
     leg.position.x = side * 0.105
     shin.position.y = -0.425
     foot.position.y = -0.395
@@ -190,6 +188,7 @@ export function trailWalker() {
       chest.rotation.x = -1.18
       head.rotation.x = 1.03 - p.pitch * 0.26
     }
+    const carrying = !!(p.rocket || p.snowball) && !wave && !p.climbing && !p.swimming
     for (const { side, arm, fore, fist, leg, shin, foot } of limbs) {
       const swing = side * walk
       leg.rotation.z = p.onShoulders ? side * 0.16 : 0
@@ -215,13 +214,28 @@ export function trailWalker() {
         fore.rotation.x = 0.84
       }
       if (p.climbing) arm.rotation.x = 2.45
+      if (side === -1) fist.material = material(carrying ? navy : skin)
       if (side === 1) {
-        // Blend only the waving arm. Walking, crouching and seated poses continue underneath.
-        snowball.visible = !!p.snowball && !wave && !p.climbing && !p.swimming
-        if (snowball.visible) {
-          arm.rotation.x = 0.36
-          fore.rotation.x = 1.55
+        if (carrying) {
+          if (p.rocket && !rocket) {
+            rocket = carryHand(true)
+            rocket.position.set(-.035, -.338, -.023)
+            rocket.rotation.x = -1.5
+            fore.add(rocket)
+          }
+          if (!p.rocket && !snowball) {
+            const snow = ball(fore, 0xeef6ff, 0, 0, 0, .079, .079, .079)
+            snowball = carryHand(false, snow)
+            snowball.position.set(-.03, -.337, -.081)
+            snowball.rotation.x = -1.64
+            fore.add(snowball)
+          }
+          arm.rotation.x = .34
+          arm.rotation.z = .17
+          fore.rotation.x = (p.rocket ? 1.16 : 1.3) - chest.rotation.x
         }
+        if (rocket) rocket.visible = carrying && !!p.rocket
+        if (snowball) snowball.visible = carrying && !p.rocket
         const lift = wave?.lift ?? 0
         const swing = wave?.swing ?? 0
         arm.rotation.y = 0.55 * lift
@@ -231,7 +245,7 @@ export function trailWalker() {
         fore.rotation.z = (1.8 + 0.31 * swing) * lift
         hand.rotation.set(0, 0.43, Math.PI + 0.17 * swing)
         hand.visible = lift > 0.16
-        fist.visible = !hand.visible
+        fist.visible = !hand.visible && !carrying
       }
     }
     previous = p

@@ -7630,7 +7630,7 @@ test('The four mast piers block movement individually and the centre stays walka
 })
 
 
-import { doorX, sill, rise, stair, sunAction, swingSunDoors, useSunDoor } from '../src/sunPlan.js'
+import { doorX, sill, rise, stair, sunAction, swingSunDoors, useSunDoor, rocketStand } from '../src/sunPlan.js'
 import { sunRoom } from '../src/sunInterior.js'
 
 test('both Solnishko rooms keep floors and trim behind the exterior brick', () => {
@@ -7759,3 +7759,82 @@ test('The counter hatch opens from both sides. The freezer, clerk and glass case
   assert.equal(mix.snow + mix.birds + mix.wind, 0)
 })
 
+import { fireworks, nearbyRocket, readDrop, readRocket, ascent, lifetime } from '../src/fireworks.js'
+
+test('the upstairs counter offers repeatable six-packs, and storage survives a reload', () => {
+  const [x, z] = shopPoint(rocketStand.x, -3.6)
+  const s = { mode: 'walk', x, z, yaw: -shopAngle, sunUpper: true }
+  assert.equal(sunAction(s), 'rockets')
+  assert.ok(!useSunDoor(s))
+  assert.notEqual(sunAction({ ...s, yaw: s.yaw + Math.PI }), 'rockets')
+  assert.notEqual(sunAction({ ...s, sunUpper: false }), 'rockets')
+  let saved
+  const storage = () => ({ getItem: () => saved, setItem: (_, text) => { saved = text } })
+  const bag = pocket(undefined, storage)
+  bag.takeRockets(rocketStand.pack)
+  bag.takeRockets(rocketStand.pack)
+  assert.equal(bag.rockets, 12)
+  bag.move('rockets')
+  const reloaded = pocket(undefined, storage)
+  assert.ok(!reloaded.useRocket())
+  reloaded.move('rockets')
+  assert.ok(reloaded.useRocket())
+  assert.equal(pocket(undefined, storage).rockets, 11)
+})
+
+test('launch spends one rocket outdoors and drives both sides of a single timed explosion', () => {
+  const bag = pocket(undefined, () => null)
+  const s = { mode: 'walk', x: 100, z: 0, pitch: 0, yaw: 9, crouch: .35, jump: 0 }
+  const events = [], sent = [], heard = []
+  let inside = true
+  const player = { surface: () => 7 }
+  const show = fireworks({ s, player, bag, inside: () => inside,
+    sound: kind => events.push(kind), send: shot => sent.push(shot) })
+  const remote = fireworks({ sound: kind => heard.push(kind) })
+  assert.equal(show.launch(), 'empty')
+  bag.takeRockets(6)
+  assert.equal(show.launch(), 'inside')
+  inside = false
+  s.swimming = true
+  assert.equal(show.launch(), 'ground')
+  assert.equal(bag.rockets, 6)
+  s.swimming = false
+  assert.equal(show.launch(), 'launched')
+  show.launch()
+  assert.equal(sent.length, 1)
+  assert.equal(bag.rockets, 5)
+  const parsed = readRocket(JSON.stringify(sent[0]))
+  assert.deepEqual(parsed, sent[0])
+  remote.receive(parsed)
+  assert.deepEqual(show.shells[0].peak, remote.shells[0].peak)
+  assert.ok(show.shells[0].peak.y > 50)
+  assert.deepEqual(events, ['launch'])
+  for (const side of [show, remote]) {
+    side.step(ascent)
+    side.step(.25)
+    side.step(lifetime)
+    assert.equal(side.shells.length, 0)
+  }
+  assert.deepEqual(events, ['launch', 'burst'])
+  assert.deepEqual(heard, events)
+  for (const bad of [{ yaw: 10 }, { angle: -1 }, { seed: -1 }, { at: null }, { y: 500 }])
+    assert.ok(!readRocket(JSON.stringify({ ...parsed, ...bad })))
+})
+
+test('a drop stops before a closed shop door and pickup respects facing and floor', () => {
+  const { s, player, move } = solnishko()
+  move(0, 1.7)
+  const item = player.dropPoint()
+  assert.ok(item && shopLocal(item.x, item.z)[1] > 0)
+  assert.deepEqual(readDrop(JSON.stringify(item)), item)
+  assert.ok(!readDrop('{"x":4,"z":0}'))
+  const pose = { ...s, jump: 0 }
+  const items = new Map([[1, { ...item, y: item.y + 2.86 }]])
+  assert.equal(nearbyRocket(items, pose, player), undefined)
+  items.set(2, item)
+  assert.equal(nearbyRocket(items, pose, player), 2)
+  const distant = { ...pose, x: pose.x + 4 }
+  assert.equal(nearbyRocket(items, distant, player), undefined)
+  const [x, z] = shopPoint(doorX, 1.9)
+  assert.equal(nearbyRocket(items, { ...pose, x, z, yaw: s.yaw + Math.PI }, player), undefined)
+})

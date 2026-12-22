@@ -81,7 +81,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   for (const name of petted) seen.add(name)
   const found = known(data.found, secretIds)
   const earned = known(data.earned, Object.keys(badges))
-  const stored = known(data.stored, ['lens'])
+  let rockets = Number.isSafeInteger(data.rockets) && data.rockets > 0 ? data.rockets : 0
+  const stored = known(data.stored, rockets ? ['lens', 'rockets'] : ['lens'])
   let steps = Number.isSafeInteger(data.steps) && data.steps > 0 ? data.steps : 0
   const availableThemes = () => Object.keys(themes).filter(id => id !== 'signal' || found.has('granite'))
   let wallpaper = availableThemes().includes(data.wallpaper) ? data.wallpaper : null
@@ -94,6 +95,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       found: [...found],
       earned: [...earned],
       stored: [...stored],
+      ...(rockets && { rockets }),
       wallpaper,
     }
   }
@@ -134,7 +136,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     else save()
   }
   function move(id) {
-    if (id !== 'lens') return
+    if (id !== 'lens' && !(id === 'rockets' && rockets)) return
     if (!stored.delete(id)) stored.add(id)
     save()
   }
@@ -155,6 +157,19 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     found,
     earned,
     stored,
+    get rockets() { return rockets },
+    takeRockets(count) {
+      if (!Number.isSafeInteger(count) || count < 1) return
+      rockets = Math.min(Number.MAX_SAFE_INTEGER, rockets + count)
+      stored.delete('rockets')
+      save()
+    },
+    useRocket() {
+      if (!rockets || stored.has('rockets')) return false
+      rockets--
+      save()
+      return true
+    },
     state,
     unlock,
     meet,

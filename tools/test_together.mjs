@@ -780,3 +780,94 @@ test('leaving while the network library is loading cannot open a late connection
   assert.equal(calls, 0)
   assert.equal(party.active, false)
 })
+
+test('four walkers share rocket bursts and ground items with a single winner per pickup', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter()
+  peer.open = true
+  peer.destroy = () => peer.emit('close')
+  const launches = []
+  let ticket, collected = 0
+  const host = walkParty({
+    makePeer: () => peer, changed: (_, key) => { ticket = key },
+    sample: () => base, receive() {},
+    onRocket: shot => launches.push(shot), onPickup: () => collected++,
+  })
+  t.after(() => host.leave())
+  const point = { x: 0, y: 0, z: -1 }
+  const shot = { ...point, y: 1, yaw: 0, angle: 1.12, at: 1000, seed: 812 }
+  const message = 'rocket ' + JSON.stringify(shot)
+  host.dropRocket(point)
+  host.start()
+  peer.emit('open')
+  const join = () => {
+    const c = connection()
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', message)
+    c.emit('data', JSON.stringify(base))
+    return c
+  }
+  const a = join(), b = join()
+  assert.equal(launches.length, 0)
+  b.dataChannel = { bufferedAmount: 5000 }
+  a.emit('data', 'from 2 ' + message)
+  a.emit('data', 'rocket {}')
+  a.emit('data', message)
+  a.emit('data', message)
+  assert.deepEqual(launches, [shot])
+  assert.ok(!a.out.some(m => m.includes('rocket ')))
+  const prefix = 'from 1 rocket '
+  assert.deepEqual(b.out.filter(m => m.startsWith(prefix)).map(m => JSON.parse(m.slice(prefix.length))), [shot])
+  const late = join()
+  assert.ok(!late.out.some(m => m.includes('rocket ')))
+  assert.equal(late.out.at(-1), 'item 1 ' + JSON.stringify(point))
+  b.emit('data', 'take 1')
+  a.emit('data', 'take 1')
+  host.pickRocket(1)
+  assert.equal(host.drops.size, 0)
+  assert.equal(collected, 0)
+  for (const c of [a, b, late]) assert.deepEqual(c.out.filter(m => m.startsWith('taken ')), ['taken 1 2'])
+  a.emit('data', 'drop ' + JSON.stringify({ ...point, y: 8 }))
+  assert.equal(a.out.at(-1), 'returned')
+  assert.equal(host.drops.size, 0)
+  a.emit('data', 'drop ' + JSON.stringify(point))
+  assert.deepEqual(host.drops.get(2), point)
+  host.pickRocket(2)
+  assert.equal(collected, 1)
+  host.launchRocket(shot)
+  for (const c of [a, b, late]) assert.equal(c.out.at(-1), message)
+})
+
+test('a guest exchanges items without overwriting solo drops or duplicating a pickup', t => {
+  const peer = new EventEmitter(), c = connection()
+  peer.connect = () => c
+  peer.destroy = () => peer.emit('close')
+  let pickups = 0
+  const guest = walkParty({
+    makePeer: () => peer, changed() {}, receive() {}, sample: () => base, onPickup: () => pickups++,
+  })
+  t.after(() => guest.leave())
+  const point = { x: 1, y: 0, z: 0 }
+  guest.dropRocket(point)
+  guest.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  c.emit('data', JSON.stringify(base))
+  assert.equal(guest.drops.size, 0)
+  assert.ok(guest.dropRocket(point))
+  assert.equal(c.out.at(-1), 'drop ' + JSON.stringify(point))
+  c.emit('data', 'item 6 ' + JSON.stringify(point))
+  c.emit('data', 'placed')
+  guest.pickRocket(6)
+  assert.equal(c.out.at(-1), 'take 6')
+  c.emit('data', 'taken 6 2')
+  c.emit('data', 'taken 6 2')
+  assert.equal(pickups, 1)
+  assert.equal(guest.drops.size, 0)
+  guest.leave()
+  assert.deepEqual(guest.drops.get(1), point)
+  const carried = position({ ...pose, rocket: true }, player)
+  assert.equal(readPosition(JSON.stringify(carried)).rocket, true)
+})

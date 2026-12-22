@@ -60,7 +60,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, bag, s, useLens, catLocations, quarry }) {
+export function makePhone({ modal, dialog, icon, bag, s, useLens, rocketAction, catLocations, quarry }) {
   let page, resumeLook, timer, catTab
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
@@ -180,10 +180,30 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, catLocations, 
           ${icon(Binoculars, 15)} ${use}</button>`}
         <button aria-label="${move} · ${name}" data-move="lens">${icon(stored ? Backpack : Archive, 15)} ${move}</button>
       </div></div>`
-    return [false, true].map(archive => `
-      <h3>${icon(archive ? Archive : Backpack, 17)}
-        ${archive ? tr('Хранилище', 'Storage') : tr('В рюкзаке', 'Backpack')} · ${Number(archive === stored)}</h3>
-      ${archive === stored ? lens : `<div class="empty">${tr('Пока пусто', 'Empty')}</div>`}`).join('') + wallpapers()
+    const archived = bag.stored.has('rockets')
+    const disabled = s.mode === 'walk' ? '' : 'disabled'
+    const rockets = `<div class="item">
+      <div class="entry">${icon(Rocket, 36)}
+        <div><b>${tr('Ракеты', 'Firework rockets')} × ${bag.rockets}</b>
+        <small>${tr('Солнышко · 2 этаж', 'Solnishko · Upstairs')}</small></div>
+      </div>
+      <div class="itemActions">
+        ${archived ? '' : `<button data-rocket="hold" ${disabled}>${s.rocket ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')} · X</button>`}
+        <button data-move="rockets">${icon(archived ? Backpack : Archive, 15)} ${archived ? tr('В рюкзак', 'Retrieve') : tr('Отложить', 'Store')}</button>
+      </div>
+      ${archived ? '' : `<div class="itemActions">
+        <button data-rocket="drop" ${disabled}>${tr('Положить', 'Drop one')} · Z</button>
+        <button data-rocket="launch" ${disabled}>${tr('Запустить', 'Launch')} · R</button>
+      </div>`}
+    </div>`
+    return [false, true].map(archive => {
+      const items = []
+      if (bag.rockets && archived === archive) items.push(rockets)
+      if (stored === archive) items.push(lens)
+      return `<h3>${icon(archive ? Archive : Backpack, 17)}
+        ${archive ? tr('Хранилище', 'Storage') : tr('В рюкзаке', 'Backpack')} · ${items.length}</h3>
+        ${items.join('') || `<div class="empty">${tr('Пока пусто', 'Empty')}</div>`}`
+    }).join('') + wallpapers()
   }
   function cheats() {
     const km = (quarryDistance(s.x, s.z) / 1000).toLocaleString(english ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 })
@@ -212,11 +232,12 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, catLocations, 
   function render(view, focus) {
     page = view
 
+    const itemTypes = bag.rockets ? 2 : 1
     const apps = {
       achievements: [tr('Достижения', 'Achievements'), Trophy, bag.earned.size, Object.keys(badges).length],
       cats: [tr('Кошки', 'Cats'), Cat, bag.seen.size, cats.length],
       secrets: [tr('Секреты', 'Secrets'), Orbit, bag.found.size, secrets.length],
-      inventory: [tr('Инвентарь', 'Inventory'), Backpack, 1 - bag.stored.size, 1],
+      inventory: [tr('Инвентарь', 'Inventory'), Backpack, itemTypes - bag.stored.size, itemTypes],
     }
     const root = modal.querySelector('.screen')
     root.dataset.page = view
@@ -329,8 +350,13 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, catLocations, 
         modal.close()
         return
       }
+      if (b.dataset.rocket) {
+        modal.close()
+        return rocketAction(b.dataset.rocket)
+      }
       if (move) {
         if (move === 'lens' && s.binoculars) useLens()
+        if (move === 'rockets') s.rocket = false
         bag.move(move)
       } else if (theme) bag.theme(theme)
       const scroll = root.querySelector('.phoneList').scrollTop

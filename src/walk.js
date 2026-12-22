@@ -815,6 +815,19 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     start, beside, standOnRoof, reset, jump, step, stop, surface, refreshWater, seatAction, toggleSeat,
     // Snow follows the terrain and frozen water, excluding raised furniture and roofs.
     snowGround: (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? -Infinity),
+    dropPoint() {
+      const base = surface(s.x, s.z)
+      let point
+      // Walk the short segment so a drop cannot pass through a wall or counter.
+      for (let i = 1; i <= 6; i++) {
+        const x = s.x - Math.sin(s.yaw) * i * .2, z = s.z - Math.cos(s.yaw) * i * .2
+        const y = Number.isFinite(roofY) ? roof?.height(x, z, true) : surface(x, z)
+        if (!Number.isFinite(y) || Math.abs(y - base) > .45 ||
+            obstacle(x, z, true, y + .1) || (waterAt(x, z) && !s.onIce)) break
+        point = { x, y, z }
+      }
+      return point
+    },
     snowBlocked: (x, y, z) => !!obstacle(x, z, true, y) || y <= (roof?.height(x, z, true) ?? -Infinity),
     velocity: () => ({ x: vx, z: vz, up: vy }),
     get climbing() { return !!grip || pulling },

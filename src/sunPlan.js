@@ -8,6 +8,7 @@ export const doorX = 9.922,
 export const rise = 2.86
 export const stair = { wall: 7.82, divider: 9.42, start: 3.43, end: 6.59, count: 9 }
 export const counter = { front: 4.89, back: 5.83, left: 6.04, right: 7.26 }
+export const rocketStand = { x: 4.79, d: 5.11, pack: 6 }
 export const freezer = [3.02, 5.55, 0.34, 1.31]
 export const clerk = [4.96, 6.25]
 const width = 12,
@@ -45,6 +46,12 @@ export function sunAction(s) {
   if (!p) return
   const [u, d] = p
   const front = Math.cos(s.yaw + shopAngle)
+  if (s.sunUpper && u > 3.35 && u < stair.wall && d > 2.32 && d < 7.7) {
+    // Serve the whole upstairs till, including the aisle by the fireworks shelf.
+    const dx = Math.max(rocketStand.x, Math.min(6.65, u)) - u
+    const dd = (d > counter.back ? 7.88 : rocketStand.d) - d
+    if (dd * front - dx * Math.sin(s.yaw + shopAngle) > .38 * Math.hypot(dx, dd)) return 'rockets'
+  }
   if (
     !s.sunUpper &&
     Math.abs(u - doorX) < 1.27 &&
@@ -82,7 +89,7 @@ export function sunStatus(s) {
 }
 export function useSunDoor(s) {
   const action = sunAction(s)
-  if (!action) return false
+  if (!action || action === 'rockets') return false
   if (action === 'raise' || action === 'lower') s.sunHatch = action === 'raise'
   else {
     s.sunOpen = action === 'open'

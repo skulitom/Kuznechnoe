@@ -1,5 +1,7 @@
 import { eyeHeight } from './walk.js'
 import { sceneOutput } from './sceneOutput.js'
+import { fireworkView } from './fireworkView.js'
+import { droppedRockets } from './rocketModel.js'
 import { tremor } from './quarry.js'
 import { seatView } from './seating.js'
 import { television } from './television.js'
@@ -217,6 +219,8 @@ export async function createWorld(canvas, townData, progress) {
   const cats = neighbourhoodCats(scene, H, roads)
   walks.clear() // Only the packed GPU data is needed after planting.
   const showSnow = snowView(scene, camera, roads, reduced)
+  const showFireworks = fireworkView(scene, reduced)
+  const showDrops = droppedRockets(scene)
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small)
   output.attach(scene)
@@ -251,7 +255,7 @@ export async function createWorld(canvas, townData, progress) {
   }
   const tv = television(scene, camera), visitors = []
   let showWave
-  function render(state, time, walkSurface = floor, snow, slot, blast) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, drops) {
     const { x, z, yaw, pitch, r, mode } = state
     wind(time)
     breeze.value = reduced ? 0 : time
@@ -296,6 +300,8 @@ export async function createWorld(canvas, townData, progress) {
       }
     }
     showSnow(state, snow, !state.wave && !state.binoculars && !cats.petting, slot)
+    showFireworks(shells)
+    showDrops(drops)
     if (state.wave && !showWave) showWave = waveView(camera)
     showWave?.(state.wave)
     // Use physical pixels and the final lens, including binoculars and seated views.

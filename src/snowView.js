@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { maxPrints, printLife, radius } from './snowPlay.js'
-import { jacketColor } from './partyPlayers.js'
+import { carryView } from './carryHand.js'
 
 // One sole, mirrored for the other boot. The bright lip is displaced powder,
 // with a darker toe and heel where the lugs compressed the snow.
@@ -115,60 +115,13 @@ function packedSnow() {
   return geometry
 }
 
-function mitten(camera, snow, material) {
-  const group = new T.Group()
-  camera.add(group)
-  const wool = new T.MeshLambertMaterial({ color: 0x273d54 })
-  const trim = new T.MeshLambertMaterial({ color: 0xffbf54 })
-  const sleeve = new T.MeshLambertMaterial()
-  const sphere = new T.SphereGeometry(1, 16, 12)
-  function finger(x, y, z, w, h, d, tilt) {
-    const part = new T.Mesh(sphere, wool)
-    part.position.set(x, y, z)
-    part.scale.set(w, h, d)
-    part.rotation.z = tilt
-    group.add(part)
-  }
-  finger(0.008, -0.077, 0, 0.079, 0.038, 0.089, 0.16)
-  finger(-0.062, -0.046, 0.037, 0.023, 0.057, 0.029, 0.33)
-  for (let i = 0; i < 4; i++)
-    finger(0.069 - (i === 3 ? 0.012 : 0), -0.034 - 0.008 * i, -0.048 + 0.033 * i, 0.019, 0.054, 0.021, -0.4)
-  function band(y, height, r, bottom, mat) {
-    const part = new T.Mesh(new T.CylinderGeometry(r, bottom, height, 24), mat)
-    part.position.set(0.017 - y * 0.32, y - 0.092, 0.027 - y * 0.38)
-    part.rotation.set(-0.36, 0, 0.3)
-    group.add(part)
-  }
-  band(-0.129, 0.19, 0.067, 0.092, sleeve)
-  band(-0.027, 0.062, 0.054, 0.062, wool)
-  for (const y of [-0.013, -0.024]) band(y, 0.005, 0.059, 0.06, trim)
-  const ball = new T.Mesh(snow, material)
-  group.add(ball)
-  return (s, play, visible, slot, reduced) => {
-    const follow = visible && !reduced && play.release < 0.23
-    group.visible = visible && (s.snowball || follow)
-    if (!group.visible) return
-    sleeve.color.setHex(jacketColor(slot))
-    ball.visible = !!s.snowball
-    const reach = s.snowball ? 0 : 1 - play.release / 0.23
-    const lift = reduced ? 1 : s.snowball ? T.MathUtils.smoothstep(play.lift, 0, 0.21) : reach
-    const h = 0.39 / camera.projectionMatrix.elements[5]
-    const scale = h * Math.min(2.45, camera.aspect * 3.35)
-    const rest = camera.aspect < 0.85 ? 1.11 : 0.94
-    group.scale.setScalar(scale)
-    group.position.set(h * camera.aspect * (0.61 - 0.34 * reach),
-      h * (-1.48 + rest * lift + 0.24 * reach), -0.39 - 0.08 * reach)
-    group.rotation.x = -0.55 * reach
-  }
-}
-
 export function snowView(scene, camera, roads, reduced) {
   const group = new T.Group()
   scene.add(group, camera)
   const trail = footsteps(group, roads)
   const geometry = packedSnow()
   const material = new T.MeshLambertMaterial({ vertexColors: true })
-  const hold = mitten(camera, geometry, material)
+  const hold = carryView(camera, new T.Mesh(geometry, material))
   const balls = new T.InstancedMesh(geometry, material, 10)
   const powder = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshLambertMaterial({ color: 0xe3efff }), 240)
   for (const mesh of [balls, powder]) {
@@ -179,7 +132,8 @@ export function snowView(scene, camera, roads, reduced) {
   const matrix = new T.Matrix4()
   return (s, play, visible, slot) => {
     group.visible = !!play && s.mode === 'walk' && s.season === 3
-    hold(s, play, group.visible && visible, slot, reduced)
+    hold(s, play, visible && !!play && s.mode === 'walk' && !s.swimming && !play.climbing &&
+      (s.season === 3 || !!s.rocket), slot, reduced)
     if (!group.visible) return
     trail(play)
     balls.count = powder.count = 0

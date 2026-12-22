@@ -108,6 +108,7 @@ export function shopPrint(surface) {
       print(id, bg, '#fff3d0', text, second, 'sun')
     print('cold', '#1780b0', '#ffffff', 'Мороженое', 'ПЛОМБИР   •   ЭСКИМО', 'ice')
     print('fire', '#39205f', '#fff192', 'Фейерверки', 'САЛЮТЫ   •   РАКЕТЫ', 'spark')
+    print('rockets', '#272049', '#ffe79a', 'РАКЕТЫ', 'НАБОР  •  6 ШТ.', 'spark')
     print('door', '#f5eed4', '#842920', 'ОТКРЫТО')
     print('exit', '#267558', '#f9fff2', 'ВЫХОД')
     print('badge', '#fff2c6', '#892431', 'Солнышко', '', 'sun')

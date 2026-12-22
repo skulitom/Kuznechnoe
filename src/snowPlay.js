@@ -61,7 +61,7 @@ export function snowPlay(s, player, sound = () => {}) {
     for (const track of trails) track(null)
   }
   function action() {
-    if (s.mode !== 'walk' || s.season !== 3 || s.seat || s.wave || s.binoculars ||
+    if (s.mode !== 'walk' || s.season !== 3 || s.seat || s.wave || s.binoculars || s.rocket ||
         s.swimming || player.climbing || indoors(s.x, s.z)) return
     if (s.snowball) return 'throw'
     if (s.jump || player.onRoof || s.pitch < 0.32) return
@@ -163,6 +163,7 @@ export function snowPlay(s, player, sound = () => {}) {
     get revision() { return revision },
     get lift() { return time - picked },
     get release() { return time - thrown },
+    get climbing() { return player.climbing },
     status: () => ({
       footprints: prints.length, held: !!s.snowball, action: action() ?? null,
       flying: balls.map(({ x, y, z, remote }) => ({ x, y, z, remote })),
