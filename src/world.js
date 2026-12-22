@@ -29,6 +29,8 @@ import { waterLilies } from './waterLilies.js'
 import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { graniteField } from './granite.js'
+import { cullCells } from './cellMeshes.js'
+import { frameBudget } from './frameBudget.js'
 import { cutExcavation } from './forestPlan.js'
 import { meadow } from './meadow.js'
 import { plantPatches, wildPlants } from './wildPlants.js'
@@ -174,7 +176,8 @@ export async function createWorld(canvas, townData, progress) {
   if (failedImage) throw new Error('Failed to load ' + failedImage)
   const surface = document.createElement('canvas')
   surface.width = surface.height = 1401
-  const ctx = surface.getContext('2d')
+  // Read from memory. A canvas on the GPU would wait for every queued upload.
+  const ctx = surface.getContext('2d', { willReadFrequently: true })
   ctx.drawImage(assets.geology.image, 0, 0)
   const mask = ctx.getImageData(0, 0, 1401, 1401).data
   function exposed(x, z) {
@@ -230,6 +233,7 @@ export async function createWorld(canvas, townData, progress) {
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small)
   const showLightning = lightningView(scene, climate.lightning)
+  cullCells(scene)
   output.attach(scene)
   let lastLight
   const view = new T.Vector3(),
@@ -262,7 +266,18 @@ export async function createWorld(canvas, townData, progress) {
   }
   const tv = television(scene, camera), visitors = []
   let showWave
+  const sharpest = () => Math.min(devicePixelRatio, small ? 1.6 : 1.75)
+  const budget = frameBudget(sharpest())
+  let tick = 0, drawnTick = 0
+  if (!software) requestAnimationFrame(function count() {
+    tick++
+    requestAnimationFrame(count)
+  })
   function render(state, time, walkSurface = floor, snow, slot, blast, shells, drops, others) {
+    if (tick !== drawnTick) {
+      if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
+      drawnTick = tick
+    }
     const { x, z, yaw, pitch, r, mode } = state
     wind(time)
     breeze.value = reduced ? 0 : time
@@ -368,7 +383,7 @@ export async function createWorld(canvas, townData, progress) {
     tv.project(state, visitors)
   }
   function resize() {
-    renderer.setPixelRatio(software ? 0.55 : Math.min(devicePixelRatio, small ? 1.6 : 1.75))
+    renderer.setPixelRatio(software ? 0.55 : budget.fit(sharpest()))
     renderer.setSize(innerWidth, innerHeight, false)
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()

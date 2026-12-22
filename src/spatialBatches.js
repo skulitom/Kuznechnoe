@@ -16,7 +16,7 @@ export function* propCells(parts, span = 320) {
     cells.get(key).push(part)
   }
   for (const cell of cells.values()) {
-    if (cell.length > 1600 && span > 80) yield* propCells(cell, span / 2)
+    if (cell.length > 4000 && span > 160) yield* propCells(cell, span / 2)
     else yield cell
   }
 }

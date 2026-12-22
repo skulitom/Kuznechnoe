@@ -13,6 +13,10 @@ import { atmosphere, outdoorMaterials } from '../src/atmosphere.js'
 import { apartment } from '../src/apartment.js'
 import { batch } from '../src/shopBatch.js'
 import { waterVisibility } from '../src/waterVisibility.js'
+import { coarseIndex, cullCells, distantDetail } from '../src/cellMeshes.js'
+import { meadowPlots } from '../src/meadow.js'
+import { housing, plainHousing } from '../src/lampPosts.js'
+import { frameBudget } from '../src/frameBudget.js'
 
 test('Pages restores signed heights and interleaved tree data byte for byte', () => {
   for (const [words, stride] of [
@@ -80,7 +84,7 @@ test('packed normals match Three on shared vertices and preserve the original st
 })
 
 test('prop subdivision preserves every transform and edge detail returns for zoom and shadows', () => {
-  const parts = Array.from({ length: 3200 }, (_, i) => [new T.Matrix4().makeTranslation(i % 300, 3, -80), i])
+  const parts = Array.from({ length: 9600 }, (_, i) => [new T.Matrix4().makeTranslation(i % 300, 3, -80), i])
   const groups = Array.from(propCells(parts))
   assert.ok(groups.length > 1)
   assert.deepEqual(groups.flat().map(([, i]) => i).sort((a,b) => a-b), parts.map(([, i]) => i))
@@ -284,4 +288,137 @@ test('the flat keeps its own lighting when a shop has already loaded', () => {
   assert.ok(shaders.length)
   update({ season: 0, timeOfDay: 'daytime' })
   for (const shader of shaders) assert.equal(shader.uniforms.flatDay.value, 1)
+})
+
+test('splitting a town-wide surface keeps every face, its order and its buffers', () => {
+  const position = [], index = []
+  for (let i = 0; i < 60000; i++) {
+    const x = (i * 7919) % 1600 - 800, z = (i * 104729) % 1400 - 700, k = position.length / 3
+    position.push(x, i % 9, z, x + 2, i % 9, z, x, i % 9, z + 2)
+    index.push(k, k + 1, k + 2)
+  }
+  const make = (material, change = () => {}) => {
+    const geometry = new T.BufferGeometry()
+    geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3))
+    geometry.setIndex(index)
+    const mesh = new T.Mesh(geometry, material)
+    change(mesh)
+    return mesh
+  }
+  const scene = new T.Scene()
+  const ground = make(new T.MeshLambertMaterial(), m => { m.castShadow = true })
+  const glass = make(new T.MeshBasicMaterial({ transparent: true }))
+  const detailed = make(new T.MeshBasicMaterial(), m => { m.onBeforeRender = () => {} })
+  scene.add(ground, glass, detailed)
+  const pieces = cullCells(scene)
+  const parts = [ground, ...ground.children]
+  assert.equal(pieces, parts.length)
+  assert.ok(parts.length > 1)
+  assert.equal(glass.children.length + detailed.children.length, 0, 'blended and self-managed meshes stay whole')
+  const seen = []
+  for (const part of parts) {
+    assert.equal(part.geometry.attributes.position, ground.geometry.attributes.position)
+    const own = part.geometry.index.array, sphere = part.geometry.boundingSphere, p = new T.Vector3()
+    for (let i = 0; i < own.length; i += 3) {
+      assert.deepEqual([own[i + 1], own[i + 2]], [own[i] + 1, own[i] + 2])
+      if (i) assert.ok(own[i] > own[i - 3], 'faces keep their order within a piece')
+      seen.push(own[i])
+    }
+    for (const i of own) assert.ok(sphere.distanceToPoint(p.fromBufferAttribute(ground.geometry.attributes.position, i)) < 1e-3)
+  }
+  assert.deepEqual(seen.sort((a, b) => a - b), index.filter((_, i) => i % 3 === 0))
+  ground.material = new T.MeshBasicMaterial()
+  for (const part of parts) assert.equal(part.material, ground.material)
+  assert.ok(ground.children.every(part => part.castShadow))
+})
+
+test('a distant carving drops hidden detail without losing its size and returns up close', () => {
+  const geometry = new T.SphereGeometry(1, 96, 64), p = geometry.attributes.position
+  const list = coarseIndex(geometry, 0.2), box = new T.Box3(), v = new T.Vector3()
+  assert.ok(list.length > 300 && list.length < 0.25 * geometry.index.count, String(list.length))
+  let area = 0
+  const [a, b, c] = [0, 1, 2].map(() => new T.Vector3())
+  for (let i = 0; i < list.length; i += 3) {
+    for (const [k, w] of [a, b, c].entries()) box.expandByPoint(w.fromBufferAttribute(p, list[i + k]))
+    area += b.clone().sub(a).cross(c.clone().sub(a)).length() / 2
+  }
+  assert.ok(box.getSize(v).toArray().every(size => size > 1.85))
+  assert.ok(area > 0.88 * 4 * Math.PI && area < 1.1 * 4 * Math.PI, String(area))
+  const mesh = distantDetail(new T.Mesh(geometry, new T.MeshBasicMaterial()), 0.2)
+  const camera = new T.PerspectiveCamera(60, 1, 0.1, 9000)
+  const renderer = { info: { render: { frame: 1 } }, domElement: { height: 1080 } }, full = geometry.index
+  camera.position.set(0, 0, 2000)
+  // The short list is prepared a few thousand faces at a time.
+  for (let i = 0; i < 6; i++, renderer.info.render.frame++) mesh.onBeforeRender(renderer, null, camera)
+  assert.equal(geometry.index.count, list.length)
+  mesh.onBeforeShadow()
+  assert.equal(geometry.index, full)
+  camera.position.z = 30
+  mesh.onBeforeRender(renderer, null, camera)
+  assert.equal(geometry.index, full)
+})
+
+test('grass plots hold every root and stay smaller than the visible range', () => {
+  const points = Array.from({ length: 4000 }, (_, i) => [(i * 37) % 900 - 450, 3, (i * 91) % 700 - 350, 0.3]).flat()
+  const plots = meadowPlots(points)
+  assert.equal(plots.reduce((n, plot) => n + plot.length, 0), points.length)
+  for (const plot of plots)
+    for (const axis of [0, 2]) {
+      const values = plot.filter((_, i) => i % 4 === axis)
+      assert.ok(Math.max(...values) - Math.min(...values) < 33)
+    }
+})
+
+test('distant lamp heads keep the outline and use far fewer faces', () => {
+  const geometry = housing(), p = geometry.attributes.position
+  const extent = index => {
+    const box = new T.Box3(), v = new T.Vector3()
+    for (const i of index.array) box.expandByPoint(v.fromBufferAttribute(p, i))
+    return box
+  }
+  const full = extent(geometry.index)
+  for (const [rings, step, most] of [[[0, 2, 4, 7, 9, 11, 12], 2, 0.3], [[0, 4, 9, 12], 5, 0.1]]) {
+    const index = plainHousing(rings, step), box = extent(index)
+    assert.ok(index.count < most * geometry.index.count, `${index.count} of ${geometry.index.count}`)
+    assert.ok(box.min.distanceTo(full.min) < 0.05 && box.max.distanceTo(full.max) < 0.05)
+    // The simple shell faces outwards like the detailed one.
+    const [a, b, c] = [0, 1, 2].map(() => new T.Vector3()), centre = new T.Vector3(0.044, 0.02, 0)
+    for (let i = 0; i < index.count; i += 3) {
+      for (const [k, v] of [a, b, c].entries()) v.fromBufferAttribute(p, index.getX(i + k))
+      const face = b.clone().sub(a).cross(c.clone().sub(a))
+      if (face.length() > 1e-6) assert.ok(face.dot(a.clone().add(b).add(c).divideScalar(3).sub(centre)) > 0)
+    }
+  }
+})
+
+test('resolution falls only for a slow graphics chip and recovers with room to spare', () => {
+  function play(budget, cost, frames, start = 0) {
+    let now = start
+    for (let i = 0; i < frames; i++) {
+      now += cost(budget.ratio)
+      budget.frame(true, now)
+    }
+    return now
+  }
+  const quick = frameBudget(1.75)
+  play(quick, () => 16.7, 2000)
+  assert.equal(quick.ratio, 1.75)
+  const weak = frameBudget(1.5)
+  const now = play(weak, ratio => 8 + 26 * ratio ** 2, 1500)
+  assert.ok(weak.ratio < 1.1 && weak.ratio >= 0.75, String(weak.ratio))
+  assert.ok(8 + 26 * weak.ratio ** 2 < 36)
+  // Looking out over the lake costs less, then the busy street returns.
+  const later = play(weak, () => 16.7, 3000, now)
+  assert.equal(weak.ratio, 1.5)
+  play(weak, ratio => 8 + 26 * ratio ** 2, 1500, later)
+  assert.ok(weak.ratio < 1.1)
+  // A slow processor or a 30 Hz screen gains nothing from a blurred picture.
+  const capped = frameBudget(1.6)
+  play(capped, () => 50, 700)
+  assert.equal(capped.ratio, 1.6)
+  // A resting view is redrawn about 15 times a second on every machine.
+  const still = frameBudget(1)
+  for (let i = 0; i < 3000; i++) still.frame(false, i * 66)
+  assert.equal(still.ratio, 1)
+  assert.equal(still.fit(2), 2)
 })

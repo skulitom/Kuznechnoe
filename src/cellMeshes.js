@@ -1,0 +1,206 @@
+import * as T from 'three'
+
+const plain = T.Object3D.prototype
+
+// Order the faces so each leaf covers a compact piece of ground. Faces keep
+// their original order inside a leaf, including thin decals over a surface.
+export function faceCells(position, index, stride = 3, limit = 24000, span = 220) {
+  const faces = index.length / stride, { array, itemSize } = position
+  const x = new Float32Array(faces), z = new Float32Array(faces)
+  for (let i = 0, k = 0; i < faces; i++) {
+    let sx = 0, sz = 0
+    for (const end = k + stride; k < end; k++) {
+      sx += array[index[k] * itemSize]
+      sz += array[index[k] * itemSize + 2]
+    }
+    x[i] = sx / stride
+    z[i] = sz / stride
+  }
+  const cells = [], stack = [Uint32Array.from({ length: faces }, (_, i) => i)]
+  while (stack.length) {
+    const list = stack.pop()
+    let west = Infinity, east = -Infinity, north = Infinity, south = -Infinity
+    for (let i = 0; i < list.length; i++) {
+      const u = x[list[i]], w = z[list[i]]
+      if (u < west) west = u
+      if (u > east) east = u
+      if (w < north) north = w
+      if (w > south) south = w
+    }
+    const wide = east - west > south - north
+    // Small leaves cost more in draw calls than they save in vertices.
+    if (list.length <= limit || Math.max(east - west, south - north) < span) {
+      const part = new Uint32Array(list.length * stride)
+      for (let i = 0, k = 0; i < list.length; i++)
+        for (let f = list[i] * stride, end = f + stride; f < end; f++) part[k++] = index[f]
+      cells.push(part)
+      continue
+    }
+    const axis = wide ? x : z, middle = wide ? (west + east) / 2 : (north + south) / 2
+    let count = 0
+    for (let i = 0; i < list.length; i++) if (axis[list[i]] < middle) count++
+    const near = new Uint32Array(count), far = new Uint32Array(list.length - count)
+    for (let i = 0, a = 0, b = 0; i < list.length; i++)
+      if (axis[list[i]] < middle) near[a++] = list[i]
+      else far[b++] = list[i]
+    stack.push(far, near)
+  }
+  return cells
+}
+
+function bounds({ array, itemSize }, part) {
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity
+  for (let i = 0; i < part.length; i++) {
+    const k = part[i] * itemSize, x = array[k], y = array[k + 1], z = array[k + 2]
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (y < y0) y0 = y
+    if (y > y1) y1 = y
+    if (z < z0) z0 = z
+    if (z > z1) z1 = z
+  }
+  return new T.Box3(new T.Vector3(x0, y0, z0), new T.Vector3(x1, y1, z1)).getBoundingSphere(new T.Sphere())
+}
+
+function eligible(mesh) {
+  const { geometry: g, material } = mesh
+  if (!(mesh.isMesh || mesh.isLineSegments) || mesh.isInstancedMesh || mesh.isSkinnedMesh) return false
+  if (g.isInstancedBufferGeometry || g.groups.length || g.drawRange.count !== Infinity || !(g.attributes.position?.array instanceof Float32Array)) return false
+  if (Array.isArray(material) || !mesh.frustumCulled || mesh.children.length) return false
+  // The painter's order of blended layers must survive unless they commute.
+  if (material.transparent && !mesh.userData.commutes) return false
+  return mesh.onBeforeRender === plain.onBeforeRender && mesh.onBeforeShadow === plain.onBeforeShadow
+}
+
+function attach(mesh, piece) {
+  const child = new mesh.constructor(piece, mesh.material)
+  // Later changes of the owner's finish or visibility apply to every piece.
+  Object.defineProperty(child, 'material', { get: () => mesh.material, set: value => { mesh.material = value } })
+  child.name = mesh.name
+  child.renderOrder = mesh.renderOrder
+  child.castShadow = mesh.castShadow
+  child.receiveShadow = mesh.receiveShadow
+  child.customDepthMaterial = mesh.customDepthMaterial
+  child.matrixAutoUpdate = false
+  child.matrixWorldNeedsUpdate = true
+  mesh.add(child)
+}
+
+// Many surfaces of one material span the whole town. Share their vertex
+// buffers, but let the camera and the shadow pass reject one piece at a time.
+export function cullCells(scene, least = 18000, reach = 110) {
+  const owners = new Map()
+  scene.traverse(object => {
+    if (!object.geometry) return
+    if (!owners.has(object.geometry)) owners.set(object.geometry, [])
+    owners.get(object.geometry).push(object)
+  })
+  let split = 0
+  for (const [geometry, meshes] of owners) {
+    const mesh = meshes[0], { position } = geometry.attributes
+    if (!position) continue
+    const stride = mesh.isLineSegments ? 2 : 3
+    const count = (geometry.index ?? position).count
+    // A road and its snow layer use one set of faces. Divide both or neither.
+    if (count / stride < least || !meshes.every(eligible)) continue
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+    if (!(geometry.boundingSphere.radius > reach)) continue
+    const index = geometry.index?.array ?? Uint32Array.from({ length: count }, (_, i) => i)
+    const cells = faceCells(position, index, stride)
+    if (cells.length < 2) continue
+    const pack = position.count > 65535 ? T.Uint32BufferAttribute : T.Uint16BufferAttribute
+    cells.forEach((part, i) => {
+      const piece = i ? new T.BufferGeometry() : geometry
+      if (i) for (const [name, value] of Object.entries(geometry.attributes)) piece.setAttribute(name, value)
+      piece.setIndex(new pack(part, 1))
+      piece.boundingSphere = bounds(position, part)
+      piece.boundingBox = null
+      if (i) for (const owner of meshes) attach(owner, piece)
+    })
+    split += cells.length
+  }
+  return split
+}
+
+// Merge vertices that share a small cube, colour and general direction, and
+// drop the faces that close up. The result indexes the original vertices, so
+// a distant model needs no buffers of its own apart from this short list.
+export function* coarseSteps(geometry, size, batch = 6000) {
+  const { position, normal, color } = geometry.attributes
+  const index = geometry.index?.array, count = index?.length ?? position.count
+  const lead = new Map(), cube = new Int32Array(position.count), merged = new Int32Array(position.count).fill(-1)
+  const cubes = new Map(), result = [], half = 32768
+  function vertex(i) {
+    if (merged[i] >= 0) return merged[i]
+    // Sixteen bits for each axis fit exactly in a number.
+    const place = ((Math.round(position.getX(i) / size) + half) * 65536 + Math.round(position.getY(i) / size) + half) * 65536 +
+      Math.round(position.getZ(i) / size) + half
+    let id = cubes.get(place)
+    if (id === undefined) cubes.set(place, id = cubes.size)
+    let key = cube[i] = id
+    if (normal) {
+      const x = normal.getX(i), y = normal.getY(i), z = normal.getZ(i)
+      const a = Math.abs(x), b = Math.abs(y), c = Math.abs(z)
+      key = key * 6 + (b >= a && b >= c ? (y > 0 ? 0 : 1) : a > c ? (x > 0 ? 2 : 3) : z > 0 ? 4 : 5)
+    }
+    if (color) key = key * 512 + (Math.min(7, color.getX(i) * 8) << 6 | Math.min(7, color.getY(i) * 8) << 3 | Math.min(7, color.getZ(i) * 8))
+    const first = lead.get(key)
+    if (first === undefined) lead.set(key, i)
+    return merged[i] = first ?? i
+  }
+  const kept = new Set()
+  for (let i = 0; i < count; i += 3) {
+    if (i && i % (3 * batch) === 0) yield
+    const a = vertex(index ? index[i] : i), b = vertex(index ? index[i + 1] : i + 1), c = vertex(index ? index[i + 2] : i + 2)
+    const p = cube[a], q = cube[b], r = cube[c]
+    if (p === q || q === r || p === r) continue
+    // Merged strips leave several copies of one face.
+    const low = Math.min(p, q, r), high = Math.max(p, q, r)
+    const even = (p < q) + (q < r) + (r < p) === 2
+    const face = ((low * 131072 + p + q + r - low - high) * 131072 + high) * 2 + even
+    if (kept.has(face)) continue
+    kept.add(face)
+    result.push(a, b, c)
+  }
+  return result
+}
+export function coarseIndex(geometry, size) {
+  const steps = coarseSteps(geometry, size)
+  for (;;) {
+    const { done, value } = steps.next()
+    if (done) return value
+  }
+}
+
+let builtFrame = -1
+// Use the short list once the cube is narrower than a pixel. Build it on first
+// use, a few thousand faces in a frame, so neither loading nor walking stalls.
+export function distantDetail(mesh, size = 0.12) {
+  const { geometry } = mesh
+  // Several copies of one carving share both lists.
+  const lists = geometry.userData.lists ??= {
+    every: geometry.index ?? new T.Uint32BufferAttribute(Uint32Array.from({ length: geometry.attributes.position.count }, (_, i) => i), 1),
+  }
+  const { every } = lists
+  let steps = null
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+  const sphere = new T.Sphere()
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    const near = sphere.copy(geometry.boundingSphere).applyMatrix4(mesh.matrixWorld).distanceToPoint(camera.position)
+    // Half the pixels across the view, per metre of size at this distance.
+    const far = near / camera.projectionMatrix.elements[5] > 0.62 * size * renderer.domElement.height
+    if (far && !lists[size] && builtFrame !== renderer.info.render.frame) {
+      builtFrame = renderer.info.render.frame
+      steps ??= coarseSteps({ attributes: geometry.attributes, index: every }, size)
+      const { done, value } = steps.next()
+      if (done) {
+        const Index = geometry.attributes.position.count > 65535 ? T.Uint32BufferAttribute : T.Uint16BufferAttribute
+        lists[size] = new Index(value, 1)
+        steps = null
+      }
+    }
+    geometry.setIndex(far && lists[size]?.count ? lists[size] : every)
+  }
+  mesh.onBeforeShadow = () => geometry.setIndex(every)
+  return mesh
+}

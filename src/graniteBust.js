@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { distantDetail } from './cellMeshes.js'
 import { noise } from './stoneSurface.js'
 import { club, clubPoint, bustCentre } from './plazas.js'
 
@@ -339,5 +340,6 @@ export function graniteBust({ scene, H, season, assets }) {
   mesh.position.set(x, H(x, z) + 0.103, z)
   mesh.rotation.y = -club.angle
   mesh.receiveShadow = mesh.castShadow = true
+  distantDetail(mesh, 0.05)
   scene.add(mesh)
 }

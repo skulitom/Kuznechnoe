@@ -589,6 +589,7 @@ export function westRoad({
   }
   const shadeMesh = contact.finish(scene)
   shadeMesh.material.dispose()
+  shadeMesh.userData.commutes = true // Overlapping tints of one dark colour.
   shadeMesh.material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,

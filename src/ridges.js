@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { distantDetail } from './cellMeshes.js'
 import { planCoordinates } from './plazas.js'
 import { undergrowth } from './undergrowth.js'
 import { rockShip } from './rockShip.js'
@@ -141,6 +142,7 @@ export function ridgeDetails(scene, H, season, assets, plants, roads, reduced, o
     }
     const mesh = new T.Mesh(geo, mat)
     mesh.receiveShadow = mesh.castShadow = true
+    distantDetail(mesh, 0.3)
     scene.add(mesh)
   }
   const schoolLevel = schoolRock(scene, H, season, assets, plants, overcast)

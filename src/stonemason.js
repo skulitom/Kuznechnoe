@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { distantDetail } from './cellMeshes.js'
 import {
   centre,
   level,
@@ -94,6 +95,7 @@ export function stonemason({ scene, frame, H, rod, assets, season, plants, solid
     mesh.rotation.y = -angle
     mesh.position.set(x, y, z)
     mesh.castShadow = mesh.receiveShadow = true
+    if ((geo.index ?? geo.attributes.position).count > 9000) distantDetail(mesh, 0.05)
     scene.add(mesh)
     return mesh
   }

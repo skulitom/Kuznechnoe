@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { onForecourt } from './stationPlan.js'
 import { inLakeBend } from './lakeRoad.js'
+import { cellKey, edgeDetail } from './spatialBatches.js'
 
 // The pole, outreach and reflector all use the same site-local frame. The
 // lighting pass receives the world position under the glass, including on
@@ -25,9 +26,10 @@ export function hangLamp(lights, rod, mount, head, size = 1) {
 
 // A long casting with a narrow socket, rolled metal lip, rubber gasket and
 // a convex prismatic glass bowl. Local +X points out over the carriageway.
-function housing() {
+const sides = 20
+export function housing() {
   const positions = [], colors = [], lens = [], triangles = []
-  const n = 20
+  const n = sides
   function ring(y, radius, colour, glow = 0) {
     const base = lens.length
     for (let i = 0; i < n; i++) {
@@ -64,13 +66,39 @@ function housing() {
   return geometry
 }
 
+// Reuse some of the rings and sides for the silhouette further away. The
+// apex rings close both ends.
+export function plainHousing(rings, step) {
+  const triangles = []
+  for (let j = 1; j < rings.length; j++)
+    for (let i = 0; i < sides; i += step) {
+      const p = rings[j - 1] * sides, q = rings[j] * sides, k = (i + step) % sides
+      if (rings[j - 1]) triangles.push(p + i, p + k, q + i)
+      if (rings[j] < 12) triangles.push(p + k, q + k, q + i)
+    }
+  return new T.Uint16BufferAttribute(triangles, 1)
+}
+
 export function lampHeads(scene, lights) {
-  for (const flood of [false, true]) {
-    const group = lights.filter((light) => !!light.flood === flood)
+  const streets = new Map(), floods = []
+  for (const light of lights) {
+    if (light.flood) {
+      floods.push(light)
+      continue
+    }
+    const key = cellKey(light.bulb.x, light.bulb.z, 400)
+    if (!streets.has(key)) streets.set(key, [])
+    streets.get(key).push(light)
+  }
+  const shared = housing(), casting = new T.MeshLambertMaterial({ vertexColors: true })
+  casting.userData.streetLens = true
+  const medium = plainHousing([0, 2, 4, 7, 9, 11, 12], 2), distant = plainHousing([0, 4, 9, 12], 5)
+  for (const group of [...streets.values(), floods]) {
     if (!group.length) continue
-    const geometry = flood ? new T.BoxGeometry(0.036, 0.34, 0.568) : housing()
+    const flood = group === floods
+    const geometry = flood ? new T.BoxGeometry(0.036, 0.34, 0.568) : shared
     if (flood) geometry.setAttribute('lens', new T.Float32BufferAttribute(new Float32Array(geometry.attributes.position.count).fill(1), 1))
-    const material = new T.MeshLambertMaterial({ vertexColors: !flood })
+    const material = flood ? new T.MeshLambertMaterial() : casting
     material.userData.streetLens = true
     const mesh = new T.InstancedMesh(geometry, material, group.length)
     group.forEach(({ bulb, angle, size }, i) => {
@@ -82,7 +110,10 @@ export function lampHeads(scene, lights) {
       } else matrix.elements[13] += 0.135 * size
       mesh.setMatrixAt(i, matrix)
     })
+    mesh.matrixAutoUpdate = false
     mesh.castShadow = true
+    mesh.computeBoundingSphere()
+    if (!flood) edgeDetail(mesh, medium, 26, distant, 130)
     scene.add(mesh)
   }
 }

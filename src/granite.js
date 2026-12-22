@@ -286,7 +286,8 @@ export function graniteField(scene, data, H, season, assets, roads, stones) {
       }
     } else {
       mesh.castShadow = true
-      edgeDetail(mesh, distant, 680)
+      // A bevel is narrower than a pixel at this range, even in binoculars.
+      edgeDetail(mesh, distant, 330)
     }
     mesh.receiveShadow = true
     scene.add(mesh)

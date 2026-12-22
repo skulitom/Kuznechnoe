@@ -2,6 +2,7 @@ import { yardCars } from './shopPlan.js'
 import { cellKey } from './spatialBatches.js'
 import { carPlan } from './carPlan.js'
 import * as T from 'three'
+import { distantDetail } from './cellMeshes.js'
 import { parked } from './eastLayout.js'
 import { tipper } from './stationGardens.js'
 
@@ -630,7 +631,7 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets 
   paint.userData.streetObjects = true
   paint.onBeforeCompile = (s) => weather(s, false)
   for (const { panels, glazing } of lots.values()) {
-    panels.finish(scene, null, {}, true, paint)
+    distantDetail(panels.finish(scene, null, {}, true, paint), 0.1)
     glazing.finish(scene, null, {}, true, glass)
   }
 }

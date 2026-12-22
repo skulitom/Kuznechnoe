@@ -7668,8 +7668,14 @@ test('every roadside pole has a lens, halo and light on the road, including slop
   assert.ok(posts.count >= 230)
   assert.equal(lights.length, posts.count)
   const { glows, field } = streetLighting(scene, lights, climate)
-  const heads = scene.children.find((o) => o.material.userData.streetLens)
-  assert.equal(heads.count, lights.length)
+  // The heads are grouped by neighbourhood. Every lamp has exactly one.
+  const heads = scene.children.filter((o) => o.material.userData.streetLens).flatMap((mesh) =>
+    Array.from({ length: mesh.count }, (_, i) => {
+      const at = new THREE.Matrix4()
+      mesh.getMatrixAt(i, at)
+      return new THREE.Vector3(0, -.135, 0).applyMatrix4(at)
+    }))
+  assert.equal(heads.length, lights.length)
   assert.equal(glows.geometry.attributes.position.count, lights.length)
   assert.equal(climate.streetMap.value, field.map)
   const terrain = new THREE.BufferGeometry().setFromPoints(lights.map(({ bulb }) => bulb))
@@ -7680,8 +7686,7 @@ test('every roadside pole has a lens, halo and light on the road, including slop
     const foot = new THREE.Vector3().setFromMatrixPosition(m)
     assert.ok(Math.abs(H(foot.x, foot.z) - foot.y) < .005)
     assert.ok(Math.abs(foot.y + 7.865 - bulb.y) < .001)
-    heads.getMatrixAt(i, m)
-    assert.ok(new THREE.Vector3(0, -.135, 0).applyMatrix4(m).distanceTo(bulb) < .001)
+    assert.equal(heads.filter((head) => head.distanceTo(bulb) < .001).length, 1)
     assert.ok(new THREE.Vector3().fromBufferAttribute(glows.geometry.attributes.position, i).distanceTo(bulb) < .001)
     assert.ok(terrain.attributes.streetLight.getX(i) > .6)
   })

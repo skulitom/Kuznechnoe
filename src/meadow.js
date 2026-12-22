@@ -1,14 +1,18 @@
 import * as T from 'three'
 
-// Short bent blades at walking distance. Group by neighbourhood so
-// exploring the other end of town costs no additional vertex work.
-export function meadow(scene, points, season, overcast, small) {
+// Short bent blades at walking distance. The shader hides them beyond 68 m,
+// so keep the plots small enough that few hidden blades are ever submitted.
+const plot = 32
+export function meadowPlots(points) {
   const groups = new Map()
   for (let i = 0; i < points.length; i += 4) {
-    const group = Math.floor(points[i] / 128) * 1024 + Math.floor(points[i + 2] / 128)
+    const group = Math.floor(points[i] / plot) * 4096 + Math.floor(points[i + 2] / plot)
     if (!groups.has(group)) groups.set(group, [])
-    groups.get(group).push(...points.slice(i, i + 4))
+    groups.get(group).push(points[i], points[i + 1], points[i + 2], points[i + 3])
   }
+  return [...groups.values()]
+}
+export function meadow(scene, points, season, overcast, small) {
   const mat = new T.ShaderMaterial({
     side: T.DoubleSide,
     uniforms: { season, overcast },
@@ -75,25 +79,36 @@ export function meadow(scene, points, season, overcast, small) {
     }
     index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4)
   }
-  const meshes = []
-  for (const roots of groups.values()) {
-    const geo = new T.InstancedBufferGeometry()
-    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-    geo.setAttribute('lateral', new T.Float32BufferAttribute(lateral, 2))
-    geo.setAttribute('tone', new T.Float32BufferAttribute(tone, 1))
-    const attr = new T.InstancedBufferAttribute(new Float32Array(roots), 4)
-    geo.setAttribute('root', attr)
-    geo.setIndex(index)
-    geo.boundingSphere = new T.Box3()
-      .setFromBufferAttribute(attr)
-      .expandByScalar(1)
-      .getBoundingSphere(new T.Sphere())
-    const mesh = new T.Mesh(geo, mat)
-    scene.add(mesh)
-    meshes.push(mesh)
+  const blades = {
+    position: new T.Float32BufferAttribute(pos, 3),
+    lateral: new T.Float32BufferAttribute(lateral, 2),
+    tone: new T.Float32BufferAttribute(tone, 1),
   }
+  const shape = new T.Uint16BufferAttribute(index, 1)
+  const plots = meadowPlots(points).map((roots) => {
+    const root = new T.InstancedBufferAttribute(new Float32Array(roots), 4)
+    const sphere = new T.Box3().setFromBufferAttribute(root).expandByScalar(1).getBoundingSphere(new T.Sphere())
+    return { root, sphere, mesh: null }
+  })
+  function plant(item) {
+    const geo = new T.InstancedBufferGeometry()
+    for (const [name, attribute] of Object.entries(blades)) geo.setAttribute(name, attribute)
+    geo.setAttribute('root', item.root)
+    geo.setIndex(shape)
+    geo.boundingSphere = item.sphere
+    item.mesh = new T.Mesh(geo, mat)
+    item.mesh.matrixAutoUpdate = false
+    scene.add(item.mesh)
+  }
+  // The first plot registers the shared material with the lighting. The
+  // others only take up graphics memory once somebody walks near them.
+  if (plots.length) plant(plots[0])
   return (camera) => {
-    for (const m of meshes)
-      m.visible = season.value.z < 0.5 && m.geometry.boundingSphere.distanceToPoint(camera.position) < 69
+    const growing = season.value.z < 0.5
+    for (const item of plots) {
+      const near = growing && item.sphere.distanceToPoint(camera.position) < 69
+      if (near && !item.mesh) plant(item)
+      else if (item.mesh) item.mesh.visible = near
+    }
   }
 }

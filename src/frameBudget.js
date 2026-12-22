@@ -1,0 +1,66 @@
+// Lower the drawing resolution on a graphics chip that cannot keep up, and
+// raise it again when there is room. Only an unbroken run of drawn animation
+// frames says anything about speed. A still view is redrawn less often.
+export function frameBudget(top, { slow = 35, quick = 18, sample = 40, rest = 30 } = {}) {
+  const least = value => Math.min(value, Math.max(0.7, value / 2))
+  let ratio = top, floor = least(top)
+  let last = null, streak = 0, times = [], trial = null, calm = 0, pause = 0
+  // Returns true when the canvas has to change size.
+  function frame(consecutive, now) {
+    const gap = last == null ? 0 : now - last
+    last = now
+    // A long gap is loading, a hidden tab or a menu, not a slow frame.
+    if (!consecutive || gap <= 0 || gap > 400) {
+      streak = 0
+      return false
+    }
+    if (++streak < 5) return false
+    times.push(gap)
+    if (times.length < sample) return false
+    const typical = times.sort((a, b) => a - b)[sample >> 1]
+    times = []
+    if (trial) {
+      const { from, cost } = trial
+      trial = null
+      // Fewer pixels did not help, so the limit is the processor or a 30 Hz
+      // screen. Give the sharpness back and wait longer before each retry.
+      if (typical > cost * 0.93) {
+        ratio = from
+        pause = rest
+        rest *= 4
+        return true
+      }
+    }
+    if (pause) {
+      pause--
+      return false
+    }
+    if (typical > slow && ratio > floor + 0.01) {
+      trial = { from: ratio, cost: typical }
+      ratio = Math.max(floor, ratio * Math.min(0.9, Math.max(0.7, Math.sqrt(slow / typical))))
+      calm = 0
+      return true
+    }
+    // The wide gap between the two limits keeps the size from swinging.
+    calm = typical < quick ? calm + 1 : 0
+    if (calm > 6 && ratio < top - 0.01) {
+      ratio = Math.min(top, ratio * 1.12)
+      calm = 0
+      return true
+    }
+    return false
+  }
+  return {
+    frame,
+    get ratio() { return ratio },
+    // Another monitor or browser zoom starts again at full quality.
+    fit(value) {
+      if (value === top) return ratio
+      top = ratio = value
+      floor = least(value)
+      trial = null
+      times = []
+      return ratio
+    },
+  }
+}
