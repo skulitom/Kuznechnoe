@@ -246,7 +246,7 @@ function sittingArea(kit, plant) {
         for (const h of [0.654, 0.845]) oval(l + 0.192, h, a + 0.069 + i * 0.16, 0.009, 0.018, 0.017, edge)
       cylinder(l + 0.093, 0.978, d, 0.093, len, c, half)
       for (const z of name === 'sofa' ? [a + 0.076] : [a + 0.074, b - 0.074]) {
-        box(x, 0.537, z, w, 0.419, 0.144, edge)
+        box(x, 0.537, z, w - 0.016, 0.419, 0.144, edge)
         cylinder(x, 0.751, z, 0.074, w, c, 0, half)
       }
     }
@@ -388,8 +388,8 @@ export function bedrooms(kit, plant) {
   cylinder(3.566, 2.46, 6.704, 0.016, 0.554, ink, 0, half)
   for (let i = 0; i < 9; i++) {
     const u = 3.34 + i * 0.056
-    box(u, 1.227, 6.709, 0.058, 2.367, 0.053, walnut)
-    face('drape', u, 1.227, 6.677, 0.058, 2.367, 0, -1, i % 2 ? 0x927062 : 0x755444)
+    box(u, 1.227, 6.709, 0.056, 2.367, 0.053, walnut)
+    face('drape', u, 1.227, 6.677, 0.056, 2.367, 0, -1, i % 2 ? 0x927062 : 0x755444)
   }
   // Rust and cream textile, two small animal cushions and a walnut chest.
   top('kilim', 4.889, 0.013, 2.539, 2.393, 2.446, 0xdfbba3)

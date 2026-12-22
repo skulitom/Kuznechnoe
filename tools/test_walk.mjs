@@ -2751,6 +2751,7 @@ import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows, cactus
 import { panelBlocks } from '../src/panelBlocks.js'
 import { blockedByVisitor, loopOffset, nearTV, picture, tvProjection } from '../src/television.js'
 import { apartment } from '../src/apartment.js'
+import { stairwell } from '../src/stairwell.js'
 
 function stairVisit() {
   const [x, z] = stairPoint(stairEntry.x, 3)
@@ -2953,7 +2954,27 @@ test('the cactus bedroom looks through all three panes and the end wall above th
   }
 })
 
-test('the bath rim, kitchen chair and hallway coats have distinct front surfaces', () => {
+test('the stairwell plaster hides the edges of the flat floor, ceiling and partitions', () => {
+  const root = new THREE.Group()
+  const update = stairwell(root, () => new THREE.Texture())
+  const level = stairBay.sill + flatStep * stairRise
+  update(new THREE.Vector3(stairBay.x, level, stairBay.z), { season: 1, timeOfDay: 'daytime' })
+  root.updateMatrixWorld()
+  const direction = new THREE.Vector3(Math.cos(stairBay.angle), 0, Math.sin(stairBay.angle))
+  for (const [d, height] of [
+    [-4.03, -0.06], [-4.1, 2.72],
+    [rooms.hall[1], 1.68], [rooms.toilet[1], 1.27], [rooms.bath[1], 1.39],
+    [rooms.kitchen[1] + 0.04, 1.21], // Just past the landing window frame.
+  ]) {
+    const [x, z] = stairPoint(halfWidth - 0.2, -flatDepth - d)
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, level + height, z), direction, 0, 0.4)
+    const [paint, behind] = ray.intersectObject(root)
+    assert.ok(paint?.object.material.map && Math.abs(paint.distance - 0.2) < 0.0001, [d, height].join(','))
+    assert.ok(behind && behind.distance - paint.distance > 0.003, [d, height].join(','))
+  }
+})
+
+test('flat joinery, fabrics and furniture have distinct front surfaces', () => {
   const group = new THREE.Group()
   apartment(group, () => new THREE.Texture())
   group.updateMatrixWorld()
@@ -2962,6 +2983,9 @@ test('the bath rim, kitchen chair and hallway coats have distinct front surfaces
     ['bath trim', [1.12, 0.524, 2.65], [0, 0, -1]],
     ['chair rail', [2.476, 0.746, 3.83], [0, 0, 1]],
     ['coats', [5.46, 1.076, -0.376], [1, 0, 0]],
+    ['kitchen door casing', [2.085, 2.104, 2.88], [0, 0, 1]],
+    ['lounge armrest', [0.6, 0.378, -2.512], [-1, 0, 0]],
+    ['balcony drape', [3.3685, 1.5, -6.13], [0, 0, -1]],
   ]) {
     const ray = new THREE.Raycaster(new THREE.Vector3(...from), new THREE.Vector3(...direction))
     const [front, behind] = ray.intersectObject(group)

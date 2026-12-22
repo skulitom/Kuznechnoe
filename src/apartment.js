@@ -49,13 +49,20 @@ function lighting(material, lights) {
     shader.fragmentShader = 'varying vec3 vFlat; uniform float flatDay; uniform sampler2D shadeMap;\n' +
       shader.fragmentShader.replace('#include <opaque_fragment>', `
         vec3 p=vec3(vFlat.xy,-vFlat.z);
-        float divider = p.z < -.62 ? 3.245 : 3.22;
+        float divider = p.z < -.62 ? 3.245 : ${rooms.foyer[2]};
         bool leftSide=p.x<divider;
-        float front=leftSide ? ${rooms.living[1]} : 1.;
+        float turn=${rooms.hall[3].toFixed(2)};
+        float front=leftSide ? ${rooms.living[1]} : turn;
         float left=p.z>=front ? ${rooms.living[0]} : 0.;
         float side=leftSide ? min(p.x-left,divider-p.x) : min(p.x-divider,6.37-p.x);
         float ends=min(abs(p.z+.62),abs(p.z-front));
-        if(p.z>-.62 && p.z<front) side=min(p.x,6.37-p.x);
+        if(p.z>-.62 && p.z<front) {
+          // The foyer widens beside the lounge. Measure to the corner
+          // as the two wall runs end, keeping the plaster continuous.
+          vec2 corner=vec2(divider,turn)-p.xz;
+          side=min(min(p.x,6.37-p.x),length(vec2(corner.x,max(corner.y,0.))));
+          ends=min(ends,length(vec2(max(corner.x,0.),corner.y)));
+        }
         if(p.z<-.62) ends=min(ends, leftSide ? min(abs(p.z+3.16),abs(p.z+5.37)) : abs(p.z+4.38));
         if(p.z>front) ends=min(ends, leftSide ? abs(p.z-8.16) : min(abs(p.z-6.8),abs(p.z-4.)));
         float shade=.65+.35*smoothstep(.0,.34,min(p.y,${H}-p.y));
@@ -74,7 +81,10 @@ function lighting(material, lights) {
         float sky=smoothstep(0.,3.1,reach)*flatDay;
         float glow=.88+.13*cos(2.02*(p.x-1.6))+.06*cos(2.8*p.z);
         vec3 warm=vec3(1.11,.96,.83)*glow;
-        if(!leftSide && p.z>6.85) warm*=.34;
+        // Fade inside the partition. A hard cutoff at the plaster face
+        // alternates between both lighting levels as the camera moves.
+        float balcony=p.z-${rooms.balcony[1]};
+        if(!leftSide) warm*=mix(1.,.34,smoothstep(-.035,.035,balcony));
         outgoingLight *= shade*(warm+sky*vec3(.54,.72,.96));
         #include <opaque_fragment>
       `)
@@ -161,7 +171,15 @@ function shell(kit) {
   kit.glass = glass
   const head = flatEntry.height
   const [loungeLeft, loungeFront] = rooms.living
-  for (const [l, lo, r] of [rooms.kitchen, rooms.computer, [loungeLeft, loungeFront, 0]]) {
+  // x = 0 is the painted face on the stairs. Bury the ends of the
+  // slabs and cross walls inside the lining, including under the threshold.
+  // The strip behind the landing belongs to the full width of the lounge.
+  const lining = 0.088
+  for (const [l, lo, r] of [
+    [lining, rooms.kitchen[1], rooms.kitchen[2]],
+    rooms.computer,
+    [loungeLeft, loungeFront, lining],
+  ]) {
     const back = rooms.balcony[3]
     box((l + r) / 2, -0.055, (lo + back) / 2, r - l, 0.103, back - lo, birch)
     box((l + r) / 2, H + 0.05, (lo + back) / 2, r - l, 0.1, back - lo, 0xfff7e8)
@@ -170,7 +188,8 @@ function shell(kit) {
     const x = (l + r) / 2,
       d = (a + b) / 2
     const wet = name === 'bath' || name === 'toilet'
-    top(wet ? 'mosaic' : 'oak', x, 0, d, r - l, b - a, name === 'balcony' ? 0xd7c7b9 : 0xfff4ed)
+    const left = l === 0 ? lining : l
+    top(wet ? 'mosaic' : 'oak', (left + r) / 2, 0, d, r - left, b - a, name === 'balcony' ? 0xd7c7b9 : 0xfff4ed)
     if (name === 'balcony' || name === 'living' || name === 'foyer') continue
     const lamps = name === 'hall' ? [1.5, 4.6] : [x]
     for (const u of lamps) {
@@ -180,17 +199,27 @@ function shell(kit) {
       oval(u, H - drop - 0.035, d, 0.157, 0.084, 0.157, 0xfffada)
     }
   }
-  for (const { vertical, at, a, b, hinge } of [...walls, ...openings]) {
+  for (const { vertical, at, a: start, b, hinge } of [...walls, ...openings]) {
+    const a = !vertical && start === 0 ? lining : start
     let color = plaster
     if (vertical && at === loungeLeft) color = 0xc9d9c7
     if (vertical && at === rooms.hall[2]) color = 0xf1dfbd
     if (vertical && at === 3.22) color = 0xc9d9cb
     if (!vertical && at > 3) color = at === 4 ? 0xf5e4dd : 0xd1e0d4
     const inner = vertical && at === 0
+    // Butt the two runs at the projecting foyer corner. Continue the
+    // hallway plaster, skirting and cornice around the short return.
+    const corner = rooms.foyer[2], turn = rooms.hall[3]
     const wall = (low, high, y, h, t, c) => {
+      if (!vertical && at === turn && a === corner) low = corner - t / 2
+      if (vertical && at === corner && a === turn) {
+        const end = turn + t / 2
+        box(at, y, (end + loungeFront) / 2, t, h, loungeFront - end, c === color ? plaster : c)
+        low = loungeFront
+      }
       const m = (low + high) / 2,
         l = high - low
-      if (vertical) box(inner ? 0.088 : at, y, m, inner ? t + 0.023 : t, h, l, c)
+      if (vertical) box(inner ? lining : at, y, m, inner ? t + 0.023 : t, h, l, c)
       else box(m, y, at, l, h, t, c)
     }
     // Fit the lintel flush with the plaster and continue the ceiling trim.
@@ -253,7 +282,7 @@ function shell(kit) {
     const bar = (u, y, v, width, h, depth, c) =>
       vertical ? box(at + v, y, u, depth, h, width, c) : box(u, y, at + v, width, h, depth, c)
     for (const u of [a, b]) bar(u, head / 2, 0, 0.067, head, 0.162, 0xf5f2ed)
-    bar(middle, head, 0, w + 0.08, 0.073, 0.17, 0xf5f2ed)
+    bar(middle, head, 0, w + 0.08, 0.073, 0.178, 0xf5f2ed)
     bar(middle, 0.009, 0, w - 0.067, 0.018, 0.107, brass)
     if (!leaf) continue
     const piece = (u, y, v, width, h, depth, c) =>
@@ -261,7 +290,8 @@ function shell(kit) {
         ? box(leaf.at + v, y, leaf.hinge + u, depth, h, width, c)
         : box(leaf.hinge + u, y, leaf.at + v, width, h, depth, c)
     const v = (leaf.swing * w) / 2
-    piece(0, 1.03, v, 0.045, 2.034, w - 0.024, 0xefece5)
+    // Keep the leaf clear of the brass threshold and adjacent rugs.
+    piece(0, 1.036, v, 0.045, 2.022, w - 0.024, 0xefece5)
     for (const s of [-1, 1]) {
       piece(s * 0.024, 0.966, 1.76 * v, 0.007, 0.141, 0.044, steel)
       piece(s * 0.047, 0.968, 1.76 * v, 0.078, 0.038, 0.042, iron)
@@ -288,7 +318,7 @@ function shell(kit) {
     cylinder(x, 2.46, d, 0.018, w + 0.184, iron, 0, half)
     if (long) {
       for (const sign of [-1, 1])
-        kit.label(sheer, x + sign * w * 0.193, 1.62, d - front * 0.059, w * 0.385, 1.569, 0, front, prints.voile)
+        kit.label(sheer, x + sign * w * 0.193, 1.62, d - front * 0.068, w * 0.385, 1.569, 0, front, prints.voile)
       for (let i = 0; i < 22; i++) cylinder(x - w * 0.473 + i * w * 0.045, 2.422, d, 0.009, 0.071, iron)
     }
     for (const sign of [-1, 1]) {
@@ -427,7 +457,7 @@ function bookcase({ box, face, label, glass }) {
     w = r - l,
     x = (l + r) / 2
   const bindings = [0x815554, 0x536b62, 0xd1b589, 0x524b4c, 0x937055, 0xede2c8, 0xc69c70, 0x36596a]
-  box(r - 0.017, 1.133, d, 0.032, 2.253, b - a, 0x42291f)
+  box(r - 0.017, 1.133, d, 0.032, 2.253, b - a - 0.014, 0x42291f)
   box(x, 0.246, d, w, 0.456, b - a, dark)
   for (const z of [a, d, b]) box(x + 0.014, 1.36, z, w - 0.04, 1.79, 0.031, oak)
   for (const j of [0, 1]) {
