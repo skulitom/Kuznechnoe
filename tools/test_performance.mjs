@@ -1279,16 +1279,14 @@ test('the town behind you and its rooms are sent in small portions after the fir
   const outdoors = new Set(['snow', 'wall', 'porch', 'street'])
   assert.deepEqual(outside.map(o => o.name), [...outdoors])
   assert.equal(portions(inside).length, 6)
-  await drawLater(renderer, scene, camera, [
-    { surfaces: () => [...outside, removed] },
-    { rooms: true, surfaces: () => inside },
-  ], async () => { frames++ }, () => clock)
+  await drawLater(renderer, scene, camera, () => [...outside, removed], [{ at: room, surfaces: inside }], async () => { frames++ }, () => clock)
   assert.equal(pictures.length, 7)
   assert.ok(frames >= pictures.length + 3, String(frames))
   assert.ok(wait < 0)
-  const names = pictures.flatMap(({ seen }) => seen.filter(name => name !== 'sun'))
-  assert.deepEqual(compiled, names.slice(4))
-  assert.deepEqual(names, [...outdoors, ...Array.from({ length: 50 }, (_, i) => 'box ' + i), 'bread', 'shelf', 'cup', 'plate', 'hand'])
+  const names = pictures.flatMap(({ seen }) => seen.filter(name => name !== 'sun')), indoors = names.filter(name => !outdoors.has(name))
+  assert.deepEqual(names.filter(name => outdoors.has(name)), [...outdoors])
+  assert.deepEqual(compiled, indoors)
+  assert.deepEqual(indoors, [...Array.from({ length: 50 }, (_, i) => 'box ' + i), 'bread', 'shelf', 'cup', 'plate', 'hand'])
   for (const { seen, target, shadows, still } of pictures) {
     assert.equal(seen[0], 'sun', 'the programs depend on the lights')
     assert.ok(target?.isRenderTarget && target.width === 1 && !shadows && still)
@@ -1318,7 +1316,48 @@ test('the warm-up budget separates texture uploads even when a group fits in a s
     render() { seen.push([frame, 'draw']) },
     initTexture(map) { seen.push([frame, map]); clock += 5 },
   }
-  await drawLater(renderer, scene, camera, [{ surfaces: () => [first, second, removed] }],
-    async () => { frame++ }, () => clock)
+  await drawLater(renderer, scene, camera, () => [first, second, removed], [], async () => { frame++ }, () => clock)
   assert.deepEqual(seen, [[1, wall], [2, light], [3, 'draw']])
+})
+
+test('the room nearest to the walker is ready first, and no room waits for the streets', async () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(), log = []
+  const thing = name => Object.assign(new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(9000 * 3), 3))), { name })
+  const room = (name, x) => {
+    const at = new T.Group()
+    at.position.x = x
+    at.add(thing(name))
+    scene.add(at)
+    return { at, surfaces: at.children }
+  }
+  const streets = Array.from({ length: 30 }, (_, i) => thing('street ' + i)), pocket = thing('pocket')
+  scene.add(...streets, camera)
+  camera.add(pocket)
+  const rooms = [{ surfaces: [pocket] }, room('station shop', 700), room('market', 90), room('sun shop', 40)]
+  scene.updateMatrixWorld()
+  let frames = 0
+  const renderer = {
+    info: { programs: [] }, shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
+    compile(root) { root.traverse(({ name }) => {
+      log.push('ask ' + name)
+      // The market's program takes twelve frames.
+      const slow = name === 'market' && frames + 12
+      this.info.programs.push({ isReady: () => !slow || frames >= slow, getUniforms() { log.push('ready ' + name) }, getAttributes() {} })
+    }) },
+    render(scene) {
+      const { name } = scene.children.find(o => o.isMesh)
+      log.push(name)
+      // The walker jumps to the station as soon as the first shop is there.
+      if (name === 'sun shop') camera.position.x = 690
+    },
+  }
+  await drawLater(renderer, scene, camera, () => streets, rooms, () => new Promise(resolve => setImmediate(() => { frames++; resolve() })))
+  const indoors = log.filter(entry => !entry.startsWith('street'))
+  assert.deepEqual(indoors.slice(0, 4), ['ask sun shop', 'ask market', 'ask station shop', 'ask pocket'], 'ask for everything at once, the closest first')
+  assert.deepEqual(indoors.filter(entry => !/^(ask|ready)/.test(entry)), ['sun shop', 'station shop', 'market', 'pocket'])
+  for (const name of ['sun shop', 'market', 'station shop', 'pocket']) assert.ok(log.indexOf('ready ' + name) < log.indexOf(name), name)
+  assert.equal(log.filter(entry => entry.startsWith('street')).length, 30)
+  assert.ok(log.indexOf('sun shop') < log.indexOf('street 5'))
+  // The streets go on while a shop has to wait.
+  assert.ok(log.slice(log.indexOf('sun shop'), log.indexOf('ready market')).filter(entry => entry.startsWith('street')).length >= 5)
 })

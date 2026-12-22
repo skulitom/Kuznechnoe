@@ -1,4 +1,4 @@
-import { Object3D, WebGLRenderTarget } from 'three'
+import { Object3D, Vector3, WebGLRenderTarget } from 'three'
 import { inSlices } from './frameBudget.js'
 import { strokesOf, unpainted } from './latePaint.js'
 
@@ -22,21 +22,24 @@ function look(program) {
 // hold up the loading screen. The first view brings its own surfaces, so send
 // the rest during the first moments of the walk, a small portion in each
 // frame: draw them into a picture of one pixel, with the rooms and seasonal
-// things that are still hidden. A stage of `rooms` has its pictures painted and
-// its programs compiled first.
-export async function drawLater(renderer, scene, camera, stages, frame = () => new Promise(requestAnimationFrame), now = () => performance.now()) {
-  const dot = new WebGLRenderTarget(1, 1)
-  const prepared = new Set()
-  await frame()
-  let began = now()
-  const rest = async () => {
-    if (now() - began < 3) return
-    await frame()
-    began = now()
+// things that are still hidden.
+// The rooms do not wait for the streets, because the walk may lead into a shop
+// at once. Ask for the programs of all of them first. Then prepare whichever is
+// the nearest at the time. Each has its surfaces and the object it stands `at`.
+// What has no place, like the things in a pocket, comes last.
+export async function drawLater(renderer, scene, camera, streets, rooms = [], frame = () => new Promise(requestAnimationFrame), now = () => performance.now()) {
+  const dot = new WebGLRenderTarget(1, 1), prepared = new Set(), spot = new Vector3()
+  // Streets and rooms take turns with the walk, each with a little time in a frame.
+  function pace() {
+    let began = now()
+    return async wait => {
+      if (!wait && now() - began < 3) return
+      await frame()
+      began = now()
+    }
   }
-  for (const { rooms, surfaces } of stages) {
-    if (rooms) for (const strokes of unpainted()) await inSlices(strokes)
-    for (const part of portions(surfaces())) {
+  async function send(surfaces, rest) {
+    for (const part of portions(surfaces)) {
       for (const strokes of part.flatMap(strokesOf)) await inSlices(strokes)
       // Drawing one triangle still uploads every pixel of a new map.
       // A single group can contain several large shop or woodland sheets.
@@ -55,25 +58,48 @@ export async function drawLater(renderer, scene, camera, stages, frame = () => n
           }
         }
       }
-      if (rooms) {
-        const known = new Set(renderer.info.programs)
-        for (const object of part) {
-          await rest()
-          renderer.compile(alone(object), camera, scene)
-        }
-        for (const program of renderer.info.programs.filter(program => !known.has(program))) {
-          while (!program.isReady()) {
-            await pause()
-            began = -Infinity
-          }
-          await rest()
-          look(program)
-        }
-      }
-      await frame()
+      await rest(true)
       drawPart(renderer, scene, camera, part.filter(object => within(scene, object)), dot)
     }
   }
+  const gap = ({ at }) => at ? at.getWorldPosition(spot).distanceTo(camera.position) : 1e9
+  function* nearest(left = [...rooms]) {
+    while (left.length) {
+      const gaps = left.map(gap)
+      yield left.splice(gaps.indexOf(Math.min(...gaps)), 1)[0]
+    }
+  }
+  async function indoors() {
+    const rest = pace(), { programs } = renderer.info, known = new Set(programs), asked = [], needs = new Map()
+    for (const room of nearest()) {
+      for (const object of room.surfaces) {
+        await rest()
+        renderer.compile(alone(object), camera, scene)
+      }
+      for (const program of programs) if (!known.has(program)) {
+        known.add(program)
+        asked.push(program)
+      }
+      needs.set(room, asked.length)
+    }
+    let ready = 0
+    for (const room of nearest()) {
+      for (; ready < needs.get(room); ready++) {
+        let waited = false
+        while (!asked[ready].isReady()) {
+          await pause()
+          waited = true
+        }
+        await rest(waited)
+        look(asked[ready])
+      }
+      await send(room.surfaces, rest)
+    }
+  }
+  await frame()
+  await Promise.all([send(streets(), pace()), rooms.length && indoors()])
+  // Goods that are not on any shelf yet.
+  for (const strokes of unpainted()) await inSlices(strokes)
   dot.dispose()
 }
 
