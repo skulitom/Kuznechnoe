@@ -491,6 +491,56 @@ test('shoulder jump timing and using an item are urgent, ordinary animation fram
   assert.ok(step({ spraying: 0 }))
 })
 
+test('a turn and then a jump within one tick reach both host and guests without a second wait', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
+  const peer = new EventEmitter()
+  peer.destroy = () => {}
+  let ticket, mine = base
+  const host = walkParty({
+    makePeer: () => peer, sample: () => mine, receive() {},
+    changed: (_, pass) => { ticket = pass },
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const a = connection(), b = connection(), slow = connection()
+  for (const c of [a, b, slow]) {
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', JSON.stringify(base))
+  }
+  t.mock.timers.tick(80)
+  for (const c of [a, b, slow]) c.out.length = 0
+  slow.dataChannel = { bufferedAmount: 5000 }
+  const send = (pose, action = false) => {
+    mine = { ...base, ...pose }
+    host.moved(action)
+    const wire = JSON.stringify(mine)
+    a.emit('data', wire)
+    return [wire, 'from 1 ' + JSON.stringify(readPosition(wire))]
+  }
+  const turn = send({ yaw: .25 })
+  send({ yaw: .35, crouch: .61 })
+  t.mock.timers.tick(7)
+  const jump = send({ jumping: true, x: 2 }, true)
+  const landing = send({ jumping: false, x: 3 }, true)
+  assert.deepEqual(b.out, [...turn, ...jump])
+  assert.deepEqual(slow.out, [])
+  slow.dataChannel.bufferedAmount = 0
+  t.mock.timers.tick(33)
+  assert.deepEqual(slow.out, landing.toReversed())
+  assert.deepEqual(b.out, [...turn, ...jump, ...landing.toReversed()])
+  b.out.length = 0
+  // The following interval has a fresh allowance. A fuse countdown is
+  // continuous but starting to draw a line in snow is an action.
+  const held = { sparkTime: 4 }
+  a.emit('data', JSON.stringify({ ...base, ...held }))
+  a.emit('data', JSON.stringify({ ...base, sparkTime: 3.96 }))
+  a.emit('data', JSON.stringify({ ...base, sparkTime: 3.95, stroke: 3 }))
+  assert.equal(b.out.length, 2)
+  assert.equal(JSON.parse(b.out[1].slice(7)).stroke, 3)
+})
+
 test('a mid-run action goes out early once, then the newest pose catches up even on a busy link', t => {
   t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
   const peer = new EventEmitter(), c = connection()

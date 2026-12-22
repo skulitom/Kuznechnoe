@@ -163,6 +163,17 @@ export function readPosition(raw) {
   return pose
 }
 
+// Compare validated poses only. A continuous change in aim, position,
+// crouch depth or a burning fuse must not consume the extra action packet.
+const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'seatYaw', 'lying',
+  'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food',
+  'eating', 'blowing', 'sparkler', 'reaching']
+function changedAction(a, b) {
+  if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime) return true
+  for (const key of actionKeys) if (a[key] !== b[key]) return true
+  return false
+}
+
 // Guests send just the settings they edited. The host merges them in arrival
 // order and sends a complete snapshot, so concurrent edits to different
 // controls survive and all browsers agree on the final result.
@@ -634,9 +645,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           link.pose = JSON.stringify(pose)
           // A guest has already waited for its own movement tick. Forward
           // the first change in this interval without waiting a second time.
-          // Bursts, slow receivers and pending sky changes go through pump.
-          if (!link.forwarded) {
-            link.forwarded = true
+          // If a step was followed by a jump or hand change, relay it too.
+          // Further bursts, slow receivers and sky changes go through pump.
+          if (!link.forwarded || (!link.relayedAction && changedAction(link.forwarded, pose))) {
+            link.relayedAction = !!link.forwarded
+            link.forwarded = pose
             for (const other of r.links.values()) {
               if (other !== link && other.ready && !other.sendConditions && canSend(other.conn))
                 relay(other, link.id, link.pose)
@@ -675,8 +688,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         link.standing.set(topic + id, list)
       }
       for (const link of r.links.values()) {
-        link.forwarded = false
-        link.early = false
+        link.forwarded = null
+        link.earlyAction = false
         if (now - link.lastSeen > (link.ready ? 35000 : 15000)) {
           drop(link)
           continue
@@ -809,13 +822,13 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     // the host a little while.
     pause: () => end('idle', room?.host ? 'wait' : 'bye'),
     get session() { return room && { code: room.code, host: room.host, slot: room.slot, me: room.me } },
-    // The first step or turn after a pause, and discrete actions during a
-    // run, can go out before drawing. Cap the extra sends at one per tick.
+    // One first step or turn after a pause and one discrete action can
+    // go out before drawing. A step must not use up the action slot.
     moved(action = false) {
       if (!room || room.edits) return
       let message
       for (const link of room.links.values()) {
-        if ((!action && !link.resting) || link.early || !link.ready || link.sendConditions || !canSend(link.conn)) continue
+        if ((action ? link.earlyAction : !link.resting) || !link.ready || link.sendConditions || !canSend(link.conn)) continue
         if (!message) {
           const pose = sample()
           if (!pose) return
@@ -823,7 +836,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         }
         if (message !== link.lastPose) {
           link.resting = false
-          link.early = true
+          link.earlyAction = action
           sendPose(link, message, Date.now())
         }
       }
