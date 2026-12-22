@@ -96,6 +96,13 @@ export function atlas(canvas, data, H) {
     view.x + (x - innerWidth / 2) / view.scale,
     view.z + (y - innerHeight * 0.48) / view.scale,
   ]
+  // Keep a place in sight, between the search field and the card below it.
+  function reveal(x, z, top, bottom) {
+    const [u, v] = point(x, z)
+    if (u > 70 && u < innerWidth - 70 && v > top + 45 && v < bottom - 15) return
+    view.x = x
+    view.z = z + (innerHeight * .48 - (top + bottom) / 2 - 15) / view.scale
+  }
   function zoom(s, x = innerWidth / 2, y = innerHeight * .48) {
     const [a, b] = unproject(x, y)
     view.scale = clamp(view.scale * s, 0.05, 6)
@@ -538,5 +545,5 @@ export function atlas(canvas, data, H) {
       c.restore()
     }
   }
-  return { point, unproject, view, zoom, home, resize, draw, constrain, textWidth, streets }
+  return { point, unproject, view, reveal, zoom, home, resize, draw, constrain, textWidth, streets }
 }

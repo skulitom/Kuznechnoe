@@ -939,8 +939,8 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   // depth-tested pixels when they could use this mirror. A hillside or a
   // railway bank can hide the whole stream even a few metres from it.
   let testStream = false
-  creek.mesh.onBeforeRender = renderer => {
-    if (testStream) streamVisibility.begin(renderer.getContext())
+  creek.mesh.onBeforeRender = (renderer, scene, camera) => {
+    if (testStream) streamVisibility.begin(renderer.getContext(), camera)
   }
   creek.mesh.onAfterRender = renderer => {
     if (testStream) streamVisibility.end(renderer.getContext())
@@ -975,7 +975,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       const reuse = walking && playerLevel == null && lastPlane === dy && !relight &&
         lastFov === camera.fov && reuseReflection(last, camera, now - lastTime)
       if (lastFov && (!visible || reuse)) {
-        visibility.begin(gl)
+        visibility.begin(gl, camera)
         return
       }
       relight = false
@@ -1001,7 +1001,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       }
       if (dy) u.textureMatrix.value.multiply(new T.Matrix4().makeTranslation(0, 0, -dy))
     }
-    visibility.begin(gl)
+    visibility.begin(gl, camera)
   }
   return {
     target: lake.getRenderTarget(),
@@ -1288,6 +1288,11 @@ export function forest(
       vec3 tint=mix(pine,birch,leaf)*(.61+species.z*.67);
       if(base.x>1290. && base.x<1910. && base.z>15. && base.z<546.){
         tint*=mix(vec3(1.),vec3(.59,.72,.81),smoothstep(4.,13.,base.w));
+        // Light passes between the whorls of the young pines. Carry that
+        // lighter colour into the distant crowns against the snow.
+        if(base.x>1660. && base.z>250. && base.z<440. && leaf<.5){
+          tint+=vec3(.13,.14,.055)*(1.-smoothstep(1.5,3.8,base.w))*(.35+.65*season.z);
+        }
       }
       if(base.x>1370.&&base.x<1730.&&base.z> -813.&&base.z< -478.){
         tint*=mix(vec3(1.),vec3(.59,.65,.57),smoothstep(2.,9.,base.w));

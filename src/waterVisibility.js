@@ -18,29 +18,34 @@ export function reuseReflection(last, camera, age) {
 // A new view, an exposed stream or swimming requests a fresh reflection.
 export function waterVisibility() {
   let query, pending = false, visible = true
-  let x, y, z, yawX, yawY, yawZ, fov, aspect
+  // Test against the camera that actually produced a hidden result.
+  // Motion since the last *reflection* can be large even when every
+  // intervening view was tested and the lake was behind the same hill.
+  let sample = {}, last = {}
   return {
     needsMirror(gl, camera, nearWater) {
       if (pending && gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
         visible = gl.getQueryParameter(query, gl.QUERY_RESULT)
+        const old = last
+        last = sample
+        sample = old
         pending = false
       }
       const m = camera.matrixWorld.elements
-      const moved = (m[12] - x) ** 2 + (m[13] - y) ** 2 + (m[14] - z) ** 2
-      if (visible || nearWater || moved > 9 || camera.fov !== fov || camera.aspect !== aspect ||
-          m[8] * yawX + m[9] * yawY + m[10] * yawZ < 0.996) {
-        x = m[12]; y = m[13]; z = m[14]
-        yawX = m[8]; yawY = m[9]; yawZ = m[10]
-        fov = camera.fov
-        aspect = camera.aspect
-        return true
-      }
-      return false
+      return visible || nearWater || camera.fov !== last.fov || camera.aspect !== last.aspect ||
+        (m[12] - last.x) ** 2 + (m[13] - last.y) ** 2 + (m[14] - last.z) ** 2 > 9 ||
+        m[8] * last.yawX + m[9] * last.yawY + m[10] * last.yawZ < 0.996
     },
-    begin(gl) {
+    begin(gl, camera) {
       if (pending) return
       query ??= gl.createQuery()
-      if (query) gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, query)
+      if (!query) return
+      const m = camera.matrixWorld.elements
+      sample.x = m[12]; sample.y = m[13]; sample.z = m[14]
+      sample.yawX = m[8]; sample.yawY = m[9]; sample.yawZ = m[10]
+      sample.fov = camera.fov
+      sample.aspect = camera.aspect
+      gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, query)
     },
     end(gl) {
       if (pending || !query) return

@@ -758,6 +758,77 @@ def point_at(mobile=False):
     print('Pointing', 'touch' if mobile else 'mouse', flush=True)
 
 
+def map_places(mobile=False):
+    """Places open on the map. Walk goes back to your own spot, and only Walk here moves you."""
+    def press(selector):
+        p.locator(selector).tap() if mobile else click(selector)
+    def open_map():
+        key('KeyM')
+        expect(False)
+        assert state()['mode'] == 'map'
+    def open_pin():
+        # The labels settle on the frame after something opens or closes.
+        spot = p.evaluate("""async()=>{for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+            for (const n of document.querySelectorAll('.pin')) {
+            const r = n.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + 14
+            if (r.width && document.elementFromPoint(x, y)?.closest('.pin') === n) return [x, y]
+        }}""")
+        (p.touchscreen.tap if mobile else p.mouse.click)(*spot)
+        p.wait_for_selector('.detail', timeout=5000)
+        p.wait_for_selector('.pin.focus', timeout=5000)
+        pin, card = (p.locator(q).bounding_box() for q in ('.pin.focus', '.detail'))
+        assert pin['y'] + pin['height'] <= card['y'], (pin, card)
+        assert state()['mode'] == 'map'
+        return state()['place']
+    def walk_back():
+        press('button[data-mode=walk]')
+        expect(not mobile)
+        after = state()
+        assert after['mode'] == 'walk'
+        assert all(abs(after[k] - before[k]) < .02 for k in ('x', 'z', 'heading', 'elevation')), (before, after)
+    # Upstairs in the flat, so that the floor has to come back too.
+    p.evaluate("location.hash='walk=61.12212793,29.88260168,211.8,12,73,25'")
+    p.wait_for_timeout(200)
+    before = state()
+    assert before['mode'] == 'walk' and before['elevation'] > 30, before
+    open_map()
+    open_pin()
+    shot(('mobile-' if mobile else '') + 'map-place')
+    p.go_back(wait_until='commit')
+    p.wait_for_function("!document.querySelector('.detail')", timeout=5000)
+    assert state()['mode'] == 'map'
+    open_pin()
+    walk_back()
+    # The 3D view shows the same place, and still has the way back.
+    open_map()
+    name = open_pin()
+    press('button[data-mode=aerial]')
+    assert state()['mode'] == 'aerial' and state()['place'] == name
+    walk_back()
+    if not mobile:
+        key('Escape')
+        expect(False)
+    press('button[data-mode=aerial]')
+    assert not p.locator('#walkView').is_visible()
+    p.evaluate("location.hash='view=beach'")
+    p.wait_for_selector('.detail', timeout=5000)
+    press('#close')
+    p.wait_for_selector('#walkView:visible', timeout=5000)
+    box = p.locator('#walkView').bounding_box()
+    assert box['x'] + box['width'] <= p.viewport_size['width'], box
+    walk_back()
+    open_map()
+    open_pin()
+    press('#walkHere')
+    expect(not mobile)
+    after = state()
+    assert after['mode'] == 'walk' and math.hypot(after['x'] - before['x'], after['z'] - before['z']) > 5, after
+    if not mobile:
+        key('Escape')
+        expect(False)
+    print('Map places', 'touch' if mobile else 'mouse', flush=True)
+
+
 def back_and_refresh(mobile=False):
     """The browser's Back closes what is open, and a refresh keeps the walk."""
     def press(selector):
@@ -917,7 +988,8 @@ with sync_playwright() as pw:
         p = open_view()
         assert state()["mode"] == "aerial"
         assert p.locator("[data-mode=photo]").count() == 0
-        assert p.locator('html').get_attribute('lang') == 'ru'
+        assert p.locator('html').get_attribute('lang') == 'ru' and 'lang=' not in p.url
+        assert p.locator('link[rel=canonical]').get_attribute('href').endswith('/Kuznechnoe/')
         assert p.locator(place('sunshop')).inner_text() == 'Солнышко'
         assert not p.locator('#reset').is_visible() and not p.locator('#status').is_visible()
         shot("aerial")
@@ -942,6 +1014,7 @@ with sync_playwright() as pw:
         assert p.locator('html').get_attribute('lang') == 'en'
         assert p.locator(place('sunshop')).inner_text() == 'Solnishko'
         assert p.locator('#language').text_content().strip() == 'Русский'
+        assert '?lang=en' in p.url and p.locator('link[rel=canonical]').get_attribute('href').endswith('/Kuznechnoe/?lang=en')
         shot('english')
         click("[data-mode=walk]")
         expect(True)
@@ -1315,6 +1388,7 @@ with sync_playwright() as pw:
         assert state()['z'] > 74.5, state()
         back_and_refresh()
         point_at()
+        map_places()
         p.close()
         p = open_view(mobile=True)
         shot("mobile")
@@ -1365,6 +1439,7 @@ with sync_playwright() as pw:
         back_and_refresh(True)
         p.locator('[data-mode=walk]').tap()
         point_at(True)
+        map_places(True)
         p.close()
         p = open_view(fallback=True)
         assert state()["mode"] == "map" and not p.locator("#pick").count()

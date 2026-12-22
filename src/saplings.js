@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { boundInstances, edgeDetail } from './spatialBatches.js'
+import { boundInstances, cellKey, edgeDetail } from './spatialBatches.js'
 
 // Young trees are narrow enough to see through. Each model has a tapered
 // trunk, distinct branch tips and folded leaves or a whorl of needles.
@@ -150,6 +150,33 @@ function seedling(kind, rand) {
   return { geometry: geo, far: new T.Uint16BufferAttribute(distant, 1), outline: new T.Uint16BufferAttribute(outline, 1) }
 }
 
+// A single dense stand can contain half a million triangles. Split only
+// those stands, after planting, so each tree keeps its exact pose and tint.
+function* patches(stand) {
+  if (stand.count < 120) {
+    yield stand
+    return
+  }
+  stand.computeBoundingSphere()
+  const cells = new Map(), matrix = new T.Matrix4(), tint = new T.Color()
+  for (let i = 0; i < stand.count; i++) {
+    stand.getMatrixAt(i, matrix)
+    const key = cellKey(matrix.elements[12], matrix.elements[14], 18)
+    if (!cells.has(key)) cells.set(key, [])
+    cells.get(key).push(i)
+  }
+  for (const list of cells.values()) {
+    const mesh = new T.InstancedMesh(stand.geometry, stand.material, list.length)
+    for (const [i, original] of list.entries()) {
+      stand.getMatrixAt(original, matrix)
+      stand.getColorAt(original, tint)
+      mesh.setMatrixAt(i, matrix)
+      mesh.setColorAt(i, tint)
+    }
+    yield mesh
+  }
+}
+
 export function saplings(scene, groups, H, season, rand, small, overcast) {
   groundShade(scene, H, groups, overcast)
   for (const [kind, trees] of groups.entries()) {
@@ -211,9 +238,6 @@ export function saplings(scene, groups, H, season, rand, small, overcast) {
     for (const list of cells.values()) {
       const mesh = new T.InstancedMesh(geometry, mat, list.length)
       const root = new T.Object3D()
-      mesh.castShadow = !small
-      mesh.receiveShadow = true
-      mesh.customDepthMaterial = depth
       for (const [i, [x, z, h]] of list.entries()) {
         root.position.set(x, H(x, z) - 0.007, z)
         root.rotation.set(rand() * 0.18 - 0.09, rand() * 6.28, rand() * 0.22 - 0.11, 'YXZ')
@@ -222,9 +246,15 @@ export function saplings(scene, groups, H, season, rand, small, overcast) {
         mesh.setMatrixAt(i, root.matrix)
         mesh.setColorAt(i, new T.Color().setScalar(0.64 + rand() * 0.77))
       }
-      boundInstances(mesh)
-      edgeDetail(mesh, far, 118, outline, 245)
-      scene.add(mesh)
+      for (const patch of patches(mesh)) {
+        patch.castShadow = !small
+        patch.receiveShadow = true
+        patch.customDepthMaterial = depth
+        boundInstances(patch)
+        // Cull individually, but keep the stand's original detail range.
+        edgeDetail(patch, far, 118, outline, 245, mesh.boundingSphere)
+        scene.add(patch)
+      }
     }
   }
 }

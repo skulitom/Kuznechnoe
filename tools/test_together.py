@@ -1,4 +1,4 @@
-"""Opt-in online smoke test. Connect two temporary Chrome profiles or use --group for four."""
+"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, or --refresh to reload both pages."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import math
@@ -6,7 +6,7 @@ import sys
 from playwright.sync_api import sync_playwright
 from pointer import ignore_real_mouse
 
-base = next((arg for arg in sys.argv[1:] if arg != '--group'), "http://127.0.0.1:5177/")
+base = next((arg for arg in sys.argv[1:] if not arg.startswith('--')), "http://127.0.0.1:5177/")
 if base.endswith('.html'):
     base = Path(base).resolve().as_uri()
 standalone = base.startswith('file:')
@@ -61,6 +61,61 @@ def dist(a,b):
     return math.hypot(a['x']-b['x'],a['z']-b['z'])
 
 
+def refresh_walk():
+    """Reload the guest's page, then the host's. The walk and the invite carry on."""
+    pages = []
+    def reload(page):
+        page.reload(timeout=120000)
+        page.wait_for_selector('#loading', state='detached', timeout=120000)
+        for p in pages:
+            until(p, "t.status==='connected' && t.players?.length===1")
+    def unmoved(before):
+        for p, old in zip(pages, before):
+            new = state(p)
+            assert dist(old, new) < .02 and new['together']['slot'] == old['together']['slot'], (old, new)
+            assert new['season'] == 'Autumn'
+    try:
+        # An English link, whose invite is in English too.
+        host = open_game(base + '?lang=en#walk=61.12222,29.8824,100,6,73')
+        pages.append(host)
+        assert host.locator('html').get_attribute('lang') == 'en'
+        host.click('#together')
+        host.click('#hostWalk')
+        host.wait_for_selector('#inviteLink')
+        link = host.input_value('#inviteLink')
+        assert '?lang=en#together=' in link, link.split('#')[0]
+        host.click('#dismiss')
+        guest = open_game(link, True)
+        pages.append(guest)
+        assert guest.locator('html').get_attribute('lang') == 'en'
+        guest.locator('#joinWalk').tap()
+        for p in pages:
+            until(p, "t.players?.length===1")
+        guest.evaluate("location.hash='walk=61.1235,29.8802,280,3,73'")
+        guest.locator('#season').tap()
+        guest.locator('[data-season="2"]').tap()
+        until(host, "s.season==='Autumn'")
+        guest.locator('#season').tap()
+        # With the map open, the walker still stands where they stood.
+        guest.locator('button[data-mode=map]').tap()
+        until(host, "Math.abs(t.players[0].x-1088.6)<1")
+        before = [state(p) for p in pages]
+        reload(guest)
+        unmoved(before)
+        print('Guest refresh passed', flush=True)
+        reload(host)
+        unmoved(before)
+        host.click('#together')
+        assert host.input_value('#inviteLink') == link
+        host.click('#leaveWalk')
+        until(guest, "t.status==='ended'")
+        assert not errors, errors
+        print('Host refresh passed', flush=True)
+    finally:
+        for p in pages:
+            p.context.browser.close()
+
+
 def group_walk():
     pages = []
     def count(page, n):
@@ -106,6 +161,23 @@ def group_walk():
             until(p, f"Math.abs(t.players.find(p=>p.slot===1).x-({start[1]['x']}))>.3")
         shot(host, 'four-map')
         host.click('[data-mode=walk]')
+        # A moving guest offers their shoulders and stands up again. Check
+        # both directions of the threshold on the host and both other guests.
+        mover = pages[1]
+        mover.keyboard.down('w')
+        try:
+            mover.keyboard.down('c')
+            mover.evaluate('advanceTime(200)')
+            for p in (host, pages[2], pages[3]):
+                until(p, 't.players.find(p=>p.slot===1).crouch>=.55')
+            mover.keyboard.up('c')
+            mover.evaluate('advanceTime(200)')
+            for p in (host, pages[2], pages[3]):
+                until(p, 't.players.find(p=>p.slot===1).crouch<.55')
+        finally:
+            mover.keyboard.up('c')
+            mover.keyboard.up('w')
+        print('All three partners saw the crouch and release', flush=True)
         pages[1].keyboard.press('v')
         for p in (host, pages[2], pages[3]):
             until(p, 't.friendWaving')
@@ -153,6 +225,9 @@ def group_walk():
 
 
 with sync_playwright() as pw:
+    if '--refresh' in sys.argv:
+        refresh_walk()
+        sys.exit(0)
     if '--group' in sys.argv:
         group_walk()
         sys.exit(0)

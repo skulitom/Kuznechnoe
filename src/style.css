@@ -1868,6 +1868,12 @@ dialog.gallery {
     padding: 0 9px;
   }
 }
+/* There is only room for one of them. */
+@media (max-width: 520px) {
+  #route:has(+ #walkView:not([hidden])) {
+    display: none;
+  }
+}
 /* On an upright phone the words get the full width of the card. */
 @media (max-width: 520px) {
   .detail {
