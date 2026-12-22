@@ -150,23 +150,29 @@ export function channels(data, H, roads) {
     }
   }
   function nearest(x, z, radius = 0) {
-    let best = Infinity,
-      hit = null
-    for (let iz = cell(z) - radius; iz <= cell(z) + radius; iz++)
-      for (let ix = cell(x) - radius; ix <= cell(x) + radius; ix++) {
+    const cx = cell(x), cz = cell(z)
+    let best = Infinity, hit = null, along
+    for (let iz = cz - radius; iz <= cz + radius; iz++)
+      for (let ix = cx - radius; ix <= cx + radius; ix++) {
         const segments = cells.get(key(ix, iz))
         if (!segments) continue
-        for (const { a, b, dx, dz, len2 } of segments) {
+        for (const segment of segments) {
+          const { a, dx, dz, len2 } = segment
           const u = x - a.x,
             v = z - a.z,
             t = clamp((u * dx + v * dz) / len2)
           const d2 = (u - t * dx) ** 2 + (v - t * dz) ** 2
           if (d2 >= best) continue
           best = d2
-          hit = { dist: Math.sqrt(d2), width: mix(a.w, b.w, t), level: mix(a.y, b.y, t) }
+          hit = segment
+          along = t
         }
       }
-    return hit
+    // A bank vertex can be close to many short segments. Interpolate
+    // width and water level just once, after finding the closest point.
+    if (!hit) return null
+    const { a, b } = hit
+    return { dist: Math.sqrt(best), width: mix(a.w, b.w, along), level: mix(a.y, b.y, along) }
   }
   function shape(x, z, h) {
     if (railShore?.contains(x, z) && z <= -151) {
@@ -251,21 +257,37 @@ export function channels(data, H, roads) {
       g.setAttribute('wet', dry)
       return original
     }
-    const idx = []
     const resolution = (x, z) => (ditchCells.has(key(x, z)) ? vergeSubdivisions : 8)
+    // Each subdivided cell replaces one coarse quad. Write straight to
+    // the final index buffer, including the untouched part of the tile.
+    let count = 10201, quads = 10000 - patch.length
+    for (const [x, z] of patch) {
+      const n = resolution(x, z)
+      count += (n + 1) ** 2
+      quads += n * n
+    }
+    const Index = count > 65535 ? Uint32Array : Uint16Array
+    const idx = new Index(quads * 6)
+    let cursor = 0
+    function quad(a, stride) {
+      idx[cursor++] = a
+      idx[cursor++] = a + stride
+      idx[cursor++] = a + 1
+      idx[cursor++] = a + 1
+      idx[cursor++] = a + stride
+      idx[cursor++] = a + stride + 1
+    }
     for (let j = 0; j < 100; j++)
       for (let i = 0; i < 100; i++) {
         if (cells.has(key(col * 100 + i, row * 100 + j))) continue
-        const a = j * 101 + i
-        idx.push(a, a + 101, a + 1, a + 1, a + 101, a + 102)
+        quad(j * 101 + i, 101)
       }
-    const count = patch.reduce((size, [x, z]) => size + (resolution(x, z) + 1) ** 2, 10201)
     const positions = new Float32Array(count * 3),
       uv = new Float32Array(count * 2),
       wet = new Float32Array(count)
     positions.set(g.attributes.position.array)
     uv.set(g.attributes.uv.array)
-    const streamStart = idx.length
+    const streamStart = cursor
     let k = 10201
     for (const [cx, cz] of patch) {
       const n = resolution(cx, cz)
@@ -281,7 +303,7 @@ export function channels(data, H, roads) {
           wet[k] = s?.wet ?? 0
           uv[k * 2] = x / 5600 + 0.5
           uv[k * 2 + 1] = 0.5 - z / 5600
-          if (i < n && j < n) idx.push(k, k + n + 1, k + 1, k + 1, k + n + 1, k + n + 2)
+          if (i < n && j < n) quad(k, n + 1)
           k++
         }
     }
@@ -289,7 +311,7 @@ export function channels(data, H, roads) {
     g.setAttribute('position', new T.BufferAttribute(positions, 3))
     g.setAttribute('uv', new T.BufferAttribute(uv, 2))
     g.setAttribute('wet', new T.BufferAttribute(wet, 1))
-    g.setIndex(idx)
+    g.setIndex(new T.BufferAttribute(idx, 1))
     indexedNormals(g, normal, streamStart)
     return g.index
   }

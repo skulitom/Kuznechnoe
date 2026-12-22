@@ -60,6 +60,7 @@ import { gardenDrive } from './stationGardens.js'
 import { zelyonaya } from './zelyonaya.js'
 import { stationPlots, laneSurface } from './stationPlots.js'
 import { bendHouseId } from './railBendPlan.js'
+import { crossingBuildings, crossingYard } from './crossingYard.js'
 import { bendFootway, railBend } from './railBend.js'
 import { sidingDetails } from './railFootpath.js'
 import { levelCrossing } from './levelCrossing.js'
@@ -289,7 +290,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       id === hallId || id === mail.id ||
       id === 1302596858 ||
       id === magnitId || id === kioskId ||
-      id === 171778300 || id === 799400803 || id === bendHouseId ||
+      id === 171778300 || id === 799400803 || id === bendHouseId || crossingBuildings.has(id) ||
       id === hospitalId || id === hospitalYardId || id === restHouseId || id === fireStationId ||
       cornerShops.has(id) || id === gymId ||
       id === milkaId || id === milkaBarn
@@ -830,7 +831,14 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       // The faded centre line ends on the hill at (236, 214).
       const crest = line.findIndex(([x, z]) => x === 236.48 && z === 214.07)
       strip(paint, line.slice(a, crest + 1), 0.096, 0.098, 0x9a927f)
-      const south = line.slice(0, a + 1)
+      // Unmarked chipseal beside the level crossing. Join the painted
+      // stretch on a straight section so both end profiles agree.
+      const join = line.findIndex(([x, z]) => x === 458.1 && z === 724.2)
+      const seam = mix(line[join], line[join + 1], .2)
+      const approach = [...line.slice(0, join + 1), seam]
+      strip(roads, approach, w + 1.38, .052, 0xbda893)
+      strip(stationRoad, approach, w, .087, 0x969592, 7.6)
+      const south = [seam, ...line.slice(join + 1, a + 1)]
       strip(roads, south, w + 0.85, 0.052, 0xc6bba3)
       strip(asphalt, south, w, 0.087, 0x808080)
       strip(paint, south, 0.15, 0.118, 0xffffff)
@@ -1089,6 +1097,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
           const [x, z] = mix(a, b, carry / len)
           if (
             (ref === 883068618 && railLocal(x, z)[0] < yardFrames.at(-1)[0]) ||
+            (ref === 883944422 && z > 743 && z < 778) ||
             Math.hypot(x - 594, z - 823) < 57 ||
             roadLookup.blocked(x - sin(ang) * 3.9, z + cos(ang) * 3.9, null, 0.49)
           ) {
@@ -1286,6 +1295,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const yard = new Batch()
   stationYard({ garageBatches, frame, H, rod, cable, solid, tops, yard, plants, roadLookup })
   const gardenBoxes = boxes.length, gardenRods = rods.length
+  crossingYard({ frame, H, rod, solid, plants, garageBatches, roadLookup }, data.buildings)
   zelyonaya({ frame, H, rod, cable, solid, tops, plants, garageBatches, strip, gravel })
   stationPlots({ frame, H, brick: redWalls, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
   if (data.buildings.some(([id]) => id === bendHouseId))

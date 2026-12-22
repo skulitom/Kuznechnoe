@@ -600,7 +600,9 @@ def inventory(mobile=False):
     def bar():
         return p.locator('#belt.show [data-item]').evaluate_all('all => all.map(b => b.dataset.item)')
     def held():
-        return state()['phone']['held']
+        item = state()['phone']['held']
+        p.wait_for_function("id => document.querySelector('#bagButton').dataset.look === id", arg=item or 'bag')
+        return item
     def use(selector):
         p.locator(selector).tap() if mobile else click(selector)
     p.evaluate("location.hash='walk=61.12246520,29.88209237,21.0032,12,60,2'")
@@ -669,6 +671,7 @@ def inventory(mobile=False):
     else:
         key('2')
         p.evaluate('document.exitPointerLock()')
+        expect(False)
     assert held() is None
     # Using things says nothing. A firecracker works here, a rocket does not.
     def quiet():
@@ -676,6 +679,11 @@ def inventory(mobile=False):
         words = said.inner_text() if said.is_visible() else ''
         assert not words or any(w in words for w in ('WASD', 'Stick to', 'Джойстик', 'Achievement', 'Достижение')), words
     def fire():
+        # Reacquiring mouse look consumes a click. A walk link to another
+        # position at the till can release it again.
+        if not mobile and not state()['mouseLocked']:
+            p.mouse.click(720, 400)
+            expect(True)
         p.touchscreen.tap(195, 330) if mobile else p.mouse.click(720, 400)
         step(450)
         quiet()

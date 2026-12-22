@@ -4958,6 +4958,19 @@ test('branches and twigs stay attached to their own patch of woodland', () => {
   marshAlders({ H, level: H, plants, frame, rod: short, cable: short })
 })
 import { roadIndex } from '../src/roads.js'
+test('road clearance keeps the open edge, end caps and ignored route', () => {
+  const lane = [[0, 0], [10, 0]]
+  const crossing = [[8, -6], [8, 6]]
+  const roads = roadIndex([[lane, 4], [crossing, 2]])
+  assert.equal(roads.blocked(1, 2, null, 0), false)
+  assert.equal(roads.blocked(1, 2, null, .01), true)
+  assert.equal(roads.blocked(-1.5, 1.5, null, 0), false)
+  assert.equal(roads.blocked(-1.5, 1.5, null, .2), true)
+  assert.equal(roads.blocked(1, 0, null, -3), false)
+  assert.equal(roads.blocked(1, 0, lane), false)
+  assert.equal(roads.blocked(8, 0, lane), true)
+})
+
 test('the corrected forest bends join their side tracks and leave room for the walk', () => {
   const stems = northStand(town.roads).trunks,
     lookup = roadIndex(town.roads)
@@ -8790,6 +8803,28 @@ test('the wayside cross is on the right of the garden turn uphill from the churc
 })
 
 import { roadLampSites } from '../src/lampPosts.js'
+import { crossingBuildings, vergeRail, spanFeet } from '../src/crossingYard.js'
+
+test('Priozerskoye loop keeps both gravel entrances and the trackside lane clear', () => {
+  const [line, width, dirt] = town.roads.find(([[[x, z]]]) => x === 509.2 && z === 764.7)
+  assert.equal(width, 4)
+  assert.ok(dirt)
+  const player = walker(town, {}, true, H)
+  checkStationLane(line, player, .72)
+  for (const [key, lot] of crossingBuildings) {
+    const [, ring] = town.buildings.find(([id]) => id === key)
+    for (const [x, z] of lot.ring)
+      assert.ok(ring.some(([a, b]) => Math.hypot(a - x, b - z) < .06), 'corner of ' + key)
+    assert.ok(player.start(lot.x, lot.z, 0).error)
+  }
+  for (const { x, z } of [vergeRail, ...spanFeet])
+    assert.ok(player.start(x, z, 0).error, 'missing obstacle at ' + [x, z])
+  const streets = roadIndex(town.roads)
+  const lamps = [...roadLampSites(town.roads)].filter(([x, z]) => x > 500 && x < 550 && z > 750 && z < 797)
+  assert.equal(lamps.length, 2)
+  for (const [x, z] of lamps) assert.ok(!streets.blocked(x, z, null, .55))
+})
+
 import {
   railStop, railSigns, railZebra, stopSign, returnSign, litterBin, plotScreens,
   porch as bendPorch, platformHeight, zebraHeight, bendLift, onBendPaving,
