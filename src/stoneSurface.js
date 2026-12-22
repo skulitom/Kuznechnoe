@@ -52,7 +52,7 @@ export const eastSurface = `
    fines=mix(fines,vec3(.172,.185,.098)*(.18+.97*noise(315.*p)+.83*grain),old*.67*smoothstep(.08,.45,grit+.31*damp));
    float margin=smoothstep(.07,.85,sandFill+.37*(crusted-.42)+.29*(grit-.24));
    float scoured=step(200.,p.y)*smoothstep(.54,.74,crusted+.46*grit+.12*noise(p*14.));
-   fines=mix(fines,vec3(.743,.791,.847)*(.72+.92*grain),season.z*(.92-.59*scoured));
+   fines=mix(fines,vec3(.743,.791,.847)*(.72+.92*grain),season.z*(.95-.34*scoured));
    if(p.y>200. && season.z>.5){
       float fleck=smoothstep(.45,.69,noise(p*43.)*.68+grit*.53+.27*noise(p*17.));
       float earth=smoothstep(.21,.61,grain+.28*crusted);
@@ -86,7 +86,7 @@ export const eastSurface = `
    float litter=texture2D(floorMap,p*.37).g;
    float blades=texture2D(grass,p*.236).g;
    turf*=clamp(-.58+grit+.83*grain+.48*noise(p*8.)+1.38*litter+1.04*blades,.31,1.68);
-   turf*=mix(vec3(1.),vec3(.92,1.25,.85),season.x);
+   turf*=mix(vec3(1.),vec3(.92,1.25,.85),season.x*(1.-.6*hollow*(1.-sedge)));
    fines=mix(fines,turf,cover*(1.-season.z));
    // Cover the old water tint even under the trees beyond the dry grass.
    float woods=low*(1.-smoothstep(.08,.83,woodland.x+.36*(soil-.41)));

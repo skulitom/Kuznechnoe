@@ -71,7 +71,8 @@ export function plantHollow({ tuft, bush, birch, pine, young, meadow, clear, sma
     const swath = sin(x * 0.31 - z * 0.19) + cos(x * 0.14 + z * 0.27) + 0.6 * sin(x * 0.9 + z * 0.7)
     if (swath + 1.1 * rand() < 0.35 || !open(x, z, 1.7)) return
     const h = 0.16 + 0.2 * rand() + 0.05 * swath
-    tuft(x, z, h, true)
+    // The tallest dry stems still stand above the snow.
+    tuft(x, z, h > 0.34 ? -h - 0.08 : h, true)
     tuft(x + 0.24, z - 0.19, h * 0.82, rand() < 0.75)
   })
   // Ragged verges keep the tracks legible at eye level.
