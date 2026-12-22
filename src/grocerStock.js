@@ -301,7 +301,7 @@ export function redChest({ box, cylinder, panel, print, classics, glass }) {
   for (const [z, y] of [[front + 0.02, 0.85], [rear - 0.02, 0.9]]) box(x, y - 0.01, z, w + 0.02, 0.07, 0.05, 0xc7cbca)
   for (const u of [left + 0.015, end - 0.015]) box(u, 0.86, d, 0.04, 0.08, l, 0xc7cbca)
   box(x, 0.76, d, w - 0.08, 0.02, l - 0.08, 0xeef2f1)
-  iceBaskets({ box }, classics, { x, d, w: w + 0.03, deep: 0.29, floor: 0.771 })
+  iceBaskets({ box }, classics, { x, d, w: w + 0.03, deep: 0.29, floor: 0.771, turn: 0 })
   const bow = [0, 0.2, 0.4, 0.6, 0.8, 1].map(t => [front + 0.03 + t * (l - 0.06), 0.885 + 0.05 * t + 0.05 * Math.sin(Math.PI * t)])
   for (let i = 1; i < bow.length; i++) {
     const [[a, y], [b, v]] = [bow[i - 1], bow[i]]
@@ -330,7 +330,7 @@ export function freezer({ box, panel, print, classics, glass }) {
     const key = kinds[Math.floor(i / 2.6)], film = key !== 'russkie', pitch = (w - 0.16) / 10
     // Films lie two deep, boxes three deep, with a gap or two from the day.
     for (let n = 0; n < (film ? 1 : 2) + (i + k) % 2; n++)
-      classics.place(key, left + 0.08 + (i + 0.5) * pitch, floor + n * (film ? 0.03 : 0.0425), front + 0.09 + k * 0.29 + (film ? 0 : 0.05),
+      classics.place(key, left + 0.08 + (i + 0.5) * pitch, floor + n * (film ? 0.03 : 0.0425), front + 0.2 + k * 0.33,
         0.04 * Math.sin(i * 5 + k * 2 + n), { flat: true })
   }
   for (const i of [2.6, 5.2, 7.8]) box(left + 0.08 + Math.ceil(i) * (w - 0.16) / 10, floor + 0.045, d, 0.012, 0.09, l - 0.12, white)

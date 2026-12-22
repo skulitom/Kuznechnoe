@@ -265,4 +265,15 @@ test('everything on sale exists, fits its shelf and stays inside the walls', () 
     }
   })
   assert.ok(packets > 1200, packets)
+  // Nothing in the freezers pokes out through their fronts.
+  root.children.at(-1).traverse(mesh => {
+    if (!mesh.isInstancedMesh || !/^У станции/.test(mesh.name)) return
+    const box = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position)
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix)
+      const { min, max } = box.clone().applyMatrix4(matrix)
+      for (const r of [bonnet, chest]) if (max.y < 0.93 && min.x > r.left - 0.1 && max.x < r.right + 0.1 && -max.z > 1.8 && -min.z < r.back + 0.3)
+        assert.ok(-max.z > r.front + 0.02 && -min.z < r.back - 0.02, `${mesh.name} at ${min.x.toFixed(2)} ${(-max.z).toFixed(2)}`)
+    }
+  })
 })

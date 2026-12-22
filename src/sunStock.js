@@ -267,7 +267,7 @@ export function fitCounter(parts, sign, glass, upper) {
 
 // Four wire baskets across and two deep in an open-topped freezer. The
 // packets lie face up with their feet towards the customer.
-export function iceBaskets({ box }, classics, { x, d, w, deep: side = 0.45, floor = 0.822 }) {
+export function iceBaskets({ box }, classics, { x, d, w, deep: side = 0.45, floor = 0.822, turn = Math.PI }) {
   const pitch = (w - 0.13) / 4
   for (let i = 0; i < 4; i++) {
     const u = x + (i - 1.5) * pitch
@@ -283,7 +283,7 @@ export function iceBaskets({ box }, classics, { x, d, w, deep: side = 0.45, floo
         const layer = tub ? 0 : Math.max(0, Math.floor(0.1 / c) - 1)
         for (let n = 0; n <= layer; n++)
           classics.place(key, u + (m % across - (across - 1) / 2) * (pitch - 0.03) / across, floor + n * c, z,
-            Math.PI + ((m * 5 + n * 3) % 7 - 3) * 0.02, { flat: !tub })
+            turn + ((m * 5 + n * 3) % 7 - 3) * 0.02, { flat: !tub })
       }
     }
   }
