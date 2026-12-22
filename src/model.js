@@ -54,6 +54,8 @@ import { garageId as powerGarage } from './substationPlan.js'
 import { substation } from './substation.js'
 import { oldHouses } from './pionerskaya.js'
 import { stadium } from './stadium.js'
+import { schoolId } from './stadiumPlan.js'
+import { schoolDrive, schoolGate } from './schoolFront.js'
 import { pondAxes, forkPaving, pondGravel } from './pondFork.js'
 import { cornerId, driveMask, stationYard } from './stationYard.js'
 import { gardenDrive } from './stationGardens.js'
@@ -736,6 +738,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     }
     if (gagarinaRoad(line, name, w, { strip, asphalt, roads })) continue
     if (pionerskayaRoad(line, name, w, { strip, asphalt, roads, footway })) continue
+    if (schoolDrive(line, w, { strip, asphalt, roads })) continue
     if (courtRoad(line, w, { strip, asphalt, stationRoad, footway, gravel, roads, apron, H })) continue
     // The service drive turns into the gravel apron behind Solnishko.
     // Avoid a second road, shoulder and footway crossing the same pad.
@@ -1118,12 +1121,16 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       }
     }
   }
-  stadium({ scene, H, frame, rod, solid, assets, season, strip, footway, apron, plants, Batch, surface })
+  const petals = new Batch()
+  const school = data.buildings.some(([id]) => id === schoolId)
+  stadium({
+    scene, H, frame, rod, solid, assets, season, strip, footway, apron, plants, Batch, surface,
+    fences: school && (net => schoolGate({ H, V, frame, rod, solid, apron, plants, petals, roadLookup, net })),
+  })
   const updateGrocer = forecourt({
     frame, scene, H, rod, cable, solid, tops, assets, apron, footway, gravel, plants,
     Batch, surface, roadLookup, gravelProfile: profiles.get(gravel),
   })
-  const petals = new Batch()
   forkGarden({ plants, petals, H, roadLookup })
   turnLawn({ plants, petals, H, roadLookup })
   const berries = new Batch()

@@ -66,15 +66,12 @@ export function landings() {
 
 // Each staircase owns a section halfway to its neighbours. This retains the
 // rhythm of the different house series even on the shorter end sections.
-export function windowBays(side, { school, panel, id }) {
+export function windowBays(side, { panel, id }) {
   const { length: L, doors } = side
   if (L < 2.45) return []
   const stairs = doors.filter((d) => d.type === 'staircase')
   const bays = []
-  if (school) {
-    const count = L > 12 && L < 15 ? 5 : Math.round(L / 2.85)
-    for (let i = 0; i < count; i++) bays.push({ u: (L * (i + 0.5)) / count, wide: true })
-  } else if (stairs.length) {
+  if (stairs.length) {
     stairs.forEach(({ u }, j) => {
       bays.push({ u, stair: true })
       for (const dir of [-1, 1]) {
