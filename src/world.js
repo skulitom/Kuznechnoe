@@ -64,6 +64,7 @@ import { waveView } from './wave.js'
 import { neighbourhoodCats } from './cats.js'
 import { skipStill } from './stillScene.js'
 import { foodPhotos } from './foodModel.js'
+import { flow } from './liquid.js'
 import { ledgeBlocks, schoolSite } from './schoolLedges.js'
 import { heath } from './heath.js'
 import { browSite, scarpFaces } from './churchScarp.js'
@@ -363,6 +364,9 @@ export async function createWorld(canvas, townData, progress) {
     const { x, z, yaw, pitch, r, mode } = state
     wind(time)
     breeze.value = reduced ? 0 : time
+    flow.time = time
+    flow.still = reduced
+    flow.lively = false
     updateBeach?.()
     dandelions.visible = !season.value.y && !season.value.z
     const at = state.target
@@ -537,6 +541,8 @@ export async function createWorld(canvas, townData, progress) {
     roof,
     roads,
     software,
+    // A drink in someone's hand has not come to rest yet.
+    get sloshing() { return flow.lively },
     resize,
     render,
     point,

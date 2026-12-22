@@ -2576,6 +2576,7 @@ async function start() {
     if (points.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (tosses.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    if (world?.sloshing && s.mode === 'walk') dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (fluff.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     // An empty hand closes once the last berry, bur or dandelion has gone.

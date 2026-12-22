@@ -8,11 +8,12 @@ import { everestShop } from '../src/everestPlan.js'
 import { gastronomRoom } from '../src/gastronom.js'
 import { gastronom } from '../src/gastronomPlan.js'
 import { foodModel } from '../src/foodModel.js'
-import { again, count, food, foodIds, isFood, left, mealPose, mealTime, openTime, roomFor, sealed, swallow } from '../src/foodPlan.js'
+import { again, count, food, foodIds, isFood, left, mealPose, mealTime, openTime, remains, roomFor, sealed, swallow } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { forageSounds } from '../src/forageSound.js'
 import { grocer } from '../src/grocer.js'
 import { grocerAngle, grocerBlocked, grocerLevel, grocerPoint, inGrocer, lot, openAllDay, shell } from '../src/grocerPlan.js'
+import { sloshing, vessel } from '../src/liquidPlan.js'
 import { installMarket } from '../src/marketInterior.js'
 import { inShop, shopBlocked } from '../src/marketPlan.js'
 import { heldItem, pocket } from '../src/pocket.js'
@@ -352,5 +353,96 @@ test('your own arm comes from the lower right whatever you hold', () => {
       const seen = spot(held[0]).project(camera)
       assert.ok(Math.abs(seen.x) < .95 && Math.abs(seen.y) < .95, id)
     }
+  }
+})
+
+test('a drink keeps its amount however the bottle leans, and its surface stays level', () => {
+  const bottle = vessel([[.003, .034], [.18, .034], [.21, .02], [.29, .012]], .25)
+  assert.ok(Math.abs(bottle.surface(1) - .25) < .002)
+  let above = Infinity
+  for (const share of [1, .75, .5, .25, .05]) {
+    assert.ok(bottle.surface(share) < above - .01, 'each sip lowers it')
+    above = bottle.surface(share)
+    for (const rise of [1, .8, .3, 0, -.4, -1]) assert.ok(Math.abs(bottle.amount(bottle.surface(share, rise), rise) - share) < .01, `${share} at ${rise}`)
+  }
+  // Half a plain tube lying on its side is wet up to its middle.
+  assert.ok(Math.abs(vessel([[0, .03], [.2, .03]], .2).surface(.5, 0)) < 1e-4)
+})
+
+test('the drink goes down gulp by gulp, and never back up', () => {
+  for (const more of [false, true]) {
+    let left = 4, age = 0, before = 4, last = Infinity
+    while (age < mealTime.drink) {
+      const was = age
+      age += 1 / 60
+      if (was < swallow.drink && age >= swallow.drink) left--
+      if (more && left && was < again.drink.at && age >= again.drink.at) age -= again.drink.at - again.drink.to
+      const now = remains(left, age)
+      assert.ok(now <= before + 1e-9 && before - now < .15, `${before} to ${now} at ${age}`)
+      before = now
+      last = now
+    }
+    assert.equal(last, more ? 0 : 3)
+  }
+  assert.equal(remains(3, Infinity), 3)
+  assert.equal(remains(4, -.4), 4)
+})
+
+test('a drink sloshes when its bottle is jerked, then comes to rest', () => {
+  const slosh = sloshing()
+  let time = 0, x = 0
+  const run = (seconds, speed) => {
+    let peak = 0, moving
+    for (let i = 0; i < seconds * 60; i++) {
+      time += 1 / 60
+      x += speed / 60
+      moving = slosh.step(time, { x, y: 1, z: 0 })
+      peak = Math.max(peak, Math.abs(slosh.lean.x))
+    }
+    return { peak, moving }
+  }
+  assert.deepEqual(run(1, 0), { peak: 0, moving: false })
+  assert.ok(run(.1, 1.4).peak > .05)
+  assert.equal(run(3, 1.4).moving, false, 'a steady walk leaves it level')
+  assert.ok(run(.2, 0).peak <= .25)
+  assert.equal(run(2.5, 0).moving, false)
+  // Being put somewhere else at once is not a jerk.
+  x += 40
+  assert.equal(run(.1, 0).peak, 0)
+})
+
+test('bottles and glasses that can be seen through show what is left', () => {
+  const planes = model => {
+    model.group.updateMatrixWorld(true)
+    const wet = []
+    model.group.traverse(o => { if (o.isMesh && o.onBeforeRender !== T.Object3D.prototype.onBeforeRender) wet.push(o) })
+    assert.equal(wet.length, 1)
+    const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' }
+    wet[0].material.onBeforeCompile(shader)
+    wet[0].onBeforeRender()
+    return { wet: wet[0], level: shader.uniforms.level.value }
+  }
+  const clear = foodIds.filter(id => {
+    let found
+    foodModel(id).group.traverse(o => { found ||= o.isMesh && o.onBeforeRender !== T.Object3D.prototype.onBeforeRender })
+    return found
+  })
+  assert.equal(clear.length, 23)
+  for (const id of clear) {
+    const { portions } = food(id), model = foodModel(id)
+    let before = Infinity
+    for (let left = portions; left > 0; left--) {
+      model.show(left, left < portions)
+      const { wet, level } = planes(model)
+      assert.ok(wet.visible && level.w < before - .004, `${id}: ${left} left`)
+      before = level.w
+    }
+    model.show(0, true)
+    assert.equal(planes(model).wet.visible, false, `${id} is empty`)
+    // On its side the plane turns with it.
+    model.show(2, true)
+    model.group.rotation.z = Math.PI / 2
+    const { level } = planes(model)
+    assert.ok(Math.abs(level.x - 1) < 1e-6 && Math.abs(level.y) < 1e-6, `${id}: ${level.toArray()}`)
   }
 })

@@ -285,7 +285,7 @@ export function trailWalker(reduced = false) {
   // the lips, so the hand comes closer as it gets shorter.
   const carried = pose([0, 0, 0], [0, 0, 0]), lifted = pose([0, 0, 0], [0, 0, 0]), mealPoses = { low: carried, high: lifted, flat: carried }
   const wristNow = new T.Vector3(), snack = new T.Vector3(), sip = new T.Vector3()
-  let clock = 0, round = 0, meal = mealPose('bite', Infinity), morsel
+  let clock = 0, round = 0, poured = 0, meal = mealPose('bite', Infinity), morsel
   function holdFood(hand, lying) {
     const { kind, way, lips } = hand.userData, side = kind !== 'wrap', plate = kind === 'plate'
     carried.place.set(side ? .15 : .19, lying ? .24 : side ? .335 : .31, -.37)
@@ -532,7 +532,12 @@ export function trailWalker(reduced = false) {
             fore.add(palm)
           }
           if (p.food && !meals[p.food]) fore.add(meals[p.food] = foodHand(p.food))
-          if (p.food) meals[p.food].userData.show(p.left, p.eating && meal.open)
+          if (p.food) {
+            // A gulp takes a moment, and a new bottle is full at once.
+            if (p.food !== previous?.food || p.left > poured || reduced) poured = p.left
+            else poured += (p.left - poured) * (1 - Math.exp(-7 * dt))
+            meals[p.food].userData.show(food(p.food).way === 'drink' ? poured : p.left, p.eating && meal.open)
+          }
           puffed = p.blowing ? puffed + dt : 0
           if (p.finds === 'clocks') gathered.clocks.userData.show(fluffLeft(p.fluff ?? 2, p.blowing ? puffed : undefined))
           else if (p.finds) gathered[p.finds].userData.show(p.finds === 'blueberries' ? 11 : 4, p.dry)

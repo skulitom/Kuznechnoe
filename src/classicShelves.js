@@ -109,6 +109,8 @@ function lid(sides, skirt) {
 const jar = [[1, 0.4], [0.9, 0.41], [0.85, 0.49], [0.05, 0.496], [0, 0.43]]
 const pet = [[1, 0.15], [0.92, 0.17], [0.915, 0.2], [0.8, 0.36], [0.69, 0.494], [0.36, 0.494], [0.32, 0.45], [0.15, 0.494], [0, 0.42]]
 const milk = [[1, 0.28], [0.95, 0.29], [0.93, 0.26], [0.84, 0.265], [0.73, 0.37], [0.6, 0.49], [0, 0.47]]
+// The same shapes from the bottom up, closed below, to be seen through.
+export const outlines = { glass: [...bottleGlass].reverse().slice(0, -1), pet: [[0, 0], ...[...pet].reverse()], milk: [[0, 0], ...[...milk].reverse()] }
 const outline = (profile, keep) => profile.filter((_, i) => keep.includes(i))
 export const packForms = (sides = 12, fine = 1) => ({
   block: block(), gable: gable(), pyramid: pyramid(), disc: disc(), chub: chub(), pillow: packet(11 * fine, 7 * fine),
