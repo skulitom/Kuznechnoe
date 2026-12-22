@@ -515,8 +515,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
 
     // Each connection retains its own last snapshot. A slow receiver catches
     // up with the latest poses without delaying the other two guests.
-    function pump() {
-      if (!active()) return
+    function pump(paintLimit = 0) {
+      if (!active() || !r.links.size) return
       const now = Date.now()
       let message
       // Rockets left standing are sent when they change, and to late joiners.
@@ -578,7 +578,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           stand(link, r.slot, clothes, 'worn')
         }
         // Late joiners get the older strokes first, a few packets at a time.
-        for (let i = 0; i < 2 && link.ready && nextPaint && canSend(conn); i++) {
+        for (let i = 0; i < paintLimit && link.ready && nextPaint && canSend(conn); i++) {
           const strokes = nextPaint(link, !host)
           if (!strokes) break
           conn.send('paint ' + strokes)
@@ -622,7 +622,13 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (active()) end('lost', false)
     })
     // 25 Hz while moving. Still players only send the existing heartbeat.
-    r.timer = setInterval(pump, 40)
+    // Spread the existing three paint packets per 80 ms over two ticks.
+    // Handshakes can flush poses without advancing the paint queue.
+    let paintBatch = 1
+    r.timer = setInterval(() => {
+      paintBatch = 3 - paintBatch
+      pump(paintBatch)
+    }, 40)
   }
   return {
     start,
