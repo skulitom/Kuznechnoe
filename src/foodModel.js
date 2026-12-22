@@ -8,7 +8,7 @@ import { sizes } from './marketShelves.js'
 import { wrapper } from './marketPrint.js'
 import { bottleShape, bottles, snackShape, sodaIds, sodaOutline } from './marketProducts.js'
 import { food } from './foodPlan.js'
-import { drinkIn } from './liquid.js'
+import { drinkIn, late } from './liquid.js'
 
 // Food as it is held: the same printed packs as on the shelves at their real
 // size, opened, sipped and bitten. The origin is in the grip. Models share
@@ -18,12 +18,12 @@ const paper = {}
 
 let forms, plainPaint, glossPaint, silver, creamPaint, smearPaint, backPaint
 const shapes = () => (forms ??= packForms(28, 2))
-const plain = () => (plainPaint ??= new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
-const gloss = () => (glossPaint ??= new T.MeshPhongMaterial({ vertexColors: true, shininess: 80, specular: 0x5d6664 }))
-const milky = () => (creamPaint ??= new T.MeshLambertMaterial({ vertexColors: true, emissive: 0x3c3a34 }))
-const smeared = () => (smearPaint ??= new T.MeshLambertMaterial({ vertexColors: true, side: T.BackSide, emissive: 0x2a2924 }))
-const paperBack = () => (backPaint ??= new T.MeshLambertMaterial({ color: 0xe4dfcf, side: T.BackSide }))
-const foil = () => (silver ??= new T.MeshLambertMaterial({ color: 0xcfd3d6, side: T.BackSide }))
+const plain = () => (plainPaint ??= new T.MeshLambertMaterial({ userData: late, vertexColors: true, side: T.DoubleSide }))
+const gloss = () => (glossPaint ??= new T.MeshPhongMaterial({ userData: late, vertexColors: true, shininess: 80, specular: 0x5d6664 }))
+const milky = () => (creamPaint ??= new T.MeshLambertMaterial({ userData: late, vertexColors: true, emissive: 0x3c3a34 }))
+const smeared = () => (smearPaint ??= new T.MeshLambertMaterial({ userData: late, vertexColors: true, side: T.BackSide, emissive: 0x2a2924 }))
+const paperBack = () => (backPaint ??= new T.MeshLambertMaterial({ userData: late, color: 0xe4dfcf, side: T.BackSide }))
+const foil = () => (silver ??= new T.MeshLambertMaterial({ userData: late, color: 0xcfd3d6, side: T.BackSide }))
 // Photographs of the lemonade and croutons, once the town has loaded them.
 let photos = {}
 export function foodPhotos(assets) {
@@ -31,7 +31,7 @@ export function foodPhotos(assets) {
 }
 function photo(name) {
   if (!photos[name]) return plain()
-  return (paper[name] ??= new T.MeshLambertMaterial({ map: photos[name], side: T.DoubleSide }))
+  return (paper[name] ??= new T.MeshLambertMaterial({ userData: late, map: photos[name], side: T.DoubleSide }))
 }
 
 const familyOf = id => Object.keys(classics).find(name => classics[name][id])
@@ -44,7 +44,7 @@ function printed(id, tall, draw) {
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
-  return (paper[id] = new T.MeshLambertMaterial({ map, side: T.DoubleSide }))
+  return (paper[id] = new T.MeshLambertMaterial({ userData: late, map, side: T.DoubleSide }))
 }
 
 // Every part carries plain attributes, so that parts can be merged and cut.

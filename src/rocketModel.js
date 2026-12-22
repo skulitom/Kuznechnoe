@@ -43,7 +43,7 @@ export function rocketModel() {
     geometry.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
     geometry.setIndex(faces)
     geometry.computeVertexNormals()
-    material = new T.MeshLambertMaterial({ vertexColors: true })
+    material = new T.MeshLambertMaterial({ userData: { late: true }, vertexColors: true })
   }
   return new T.Mesh(geometry, material)
 }

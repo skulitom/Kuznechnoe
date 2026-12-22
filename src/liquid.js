@@ -8,6 +8,10 @@ import { sloshing, vessel } from './liquidPlan.js'
 // something is still sloshing.
 export const flow = { time: 0, still: false, lively: false }
 
+// Made after the town has loaded, so it still has to be given the light of the
+// hour.
+export const late = { late: true }
+
 const inside = shader => {
   shader.vertexShader = 'varying vec3 vInside;\nvarying vec3 vRise;\nuniform vec4 level;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     vInside = position;
@@ -27,7 +31,7 @@ const froth = `
 function liquidMaterial(color, opacity, uniforms, side) {
   // The flat surface would light up all at once under the sun.
   const top = side === T.BackSide
-  const material = new T.MeshPhongMaterial({ color, opacity, transparent: true, side, shininess: 70, specular: top ? 0x161817 : 0x6f7674 })
+  const material = new T.MeshPhongMaterial({ userData: late, color, opacity, transparent: true, side, shininess: 70, specular: top ? 0x161817 : 0x6f7674 })
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms)
     inside(shader)
@@ -54,7 +58,7 @@ function liquidMaterial(color, opacity, uniforms, side) {
 
 // Clear in the middle and denser towards its outline. Milk leaves a film.
 function glassMaterial(color, opacity, uniforms) {
-  const material = new T.MeshPhongMaterial({ color, opacity, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, shininess: 110, specular: 0x9aa5a3 })
+  const material = new T.MeshPhongMaterial({ userData: late, color, opacity, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, shininess: 110, specular: 0x9aa5a3 })
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms)
     inside(shader)
@@ -81,7 +85,7 @@ function glassMaterial(color, opacity, uniforms) {
 // there is none left the paint turns to clear plastic, and so does the air at
 // the top. The label and the cap stay. All of them are given as heights.
 function photographMaterial(map, uniforms, [labelLow, labelHigh, airLow, capLow]) {
-  const material = new T.MeshLambertMaterial({ map, transparent: true, side: T.DoubleSide, forceSinglePass: true })
+  const material = new T.MeshLambertMaterial({ userData: late, map, transparent: true, side: T.DoubleSide, forceSinglePass: true })
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms)
     inside(shader)
