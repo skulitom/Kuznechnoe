@@ -5,7 +5,8 @@ import * as T from 'three'
 import { packGrid } from './pagesAssets.mjs'
 import { channels, restoreGrid, texturePath } from '../src/sceneAssets.js'
 import { billboardTiles, boundInstances, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
-import { skipHidden, skipStill } from '../src/stillScene.js'
+import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
+import { drawOrder } from '../src/drawOrder.js'
 import { graniteField, rubbleSize } from '../src/granite.js'
 import { yardRoofs } from '../src/yardRoofs.js'
 import { indexedNormals } from '../src/meshNormals.js'
@@ -323,6 +324,52 @@ test('fixed scenery is passed over each frame while moving, nested and flagged o
   scene.updateMatrixWorld()
   assert.equal(fixed.matrixWorld.elements[12], 9)
   assert.equal(visits, 1)
+})
+
+test('effect layers with nothing in them are left out, also when they join later', () => {
+  const scene = new T.Scene(), group = new T.Group(), frustum = new T.Frustum()
+  const layer = () => {
+    const mesh = new T.InstancedMesh(new T.PlaneGeometry(), new T.MeshBasicMaterial(), 9)
+    mesh.frustumCulled = false
+    mesh.count = 0
+    group.add(mesh)
+    return mesh
+  }
+  const drawn = mesh => !mesh.frustumCulled || mesh.intersectsFrustum(frustum)
+  const smoke = layer()
+  scene.add(group)
+  sceneOutput({}).attach(scene, skipEmpty)
+  const powder = layer(), wall = new T.Mesh()
+  wall.frustumCulled = false
+  group.add(wall)
+  assert.deepEqual([smoke, powder, wall].map(drawn), [false, false, true])
+  powder.count = 2
+  assert.deepEqual([smoke, powder].map(drawn), [false, true])
+})
+
+test('solid things that share a program are drawn together', () => {
+  const programs = new Map(), renderer = { properties: { get: m => ({ currentProgram: programs.get(m) }) } }
+  const item = (program, z, renderOrder = 0) => {
+    const material = new T.MeshBasicMaterial()
+    if (program) programs.set(material, { id: program })
+    return { material, groupOrder: 0, renderOrder, materialVariant: 0, z, id: z, program }
+  }
+  const items = [item(7, 1), item(3, 2), item(7, 3), item(3, 4, -1), item(3, 5), item(7, 6)]
+  items.push({ ...items[0], z: 0, id: 9 })
+  const compare = drawOrder(renderer), sorted = () => [...items].sort(compare).map(i => i.z)
+  const order = [...items].sort(compare).map(i => i.program)
+  assert.equal(order[0], 3, 'the draw order that was asked for comes first')
+  assert.equal(order.slice(1).filter((p, i, all) => i && p !== all[i - 1]).length, 1, 'then one change of program')
+  assert.ok(sorted().indexOf(0) + 1 === sorted().indexOf(1), 'near to far within a material')
+  // A material that has not been drawn yet finds its place once it has a program.
+  const fresh = item(0, 8)
+  items.push(fresh)
+  sorted()
+  assert.equal(fresh.material.drawRank, undefined)
+  programs.set(fresh.material, { id: 3 })
+  fresh.program = 3
+  const again = [...items].sort(compare).map(i => i.program)
+  assert.equal(again.slice(1).filter((p, i, all) => i && p !== all[i - 1]).length, 1)
 })
 
 test('a movable object is only recomputed on the frames it moves in', () => {

@@ -62,7 +62,8 @@ import { landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
 import { neighbourhoodCats } from './cats.js'
-import { skipHidden, skipStill } from './stillScene.js'
+import { skipEmpty, skipHidden, skipStill } from './stillScene.js'
+import { drawOrder } from './drawOrder.js'
 import { foodPhotos } from './foodModel.js'
 import { flow } from './liquid.js'
 import { ledgeBlocks, schoolSite } from './schoolLedges.js'
@@ -313,7 +314,8 @@ export async function createWorld(canvas, townData, progress) {
   const showLightning = lightningView(scene, climate.lightning)
   cullCells(scene)
   const limitHaze = hazeCells(scene)
-  output.attach(scene)
+  output.attach(scene, skipEmpty)
+  renderer.setOpaqueSort(drawOrder(renderer))
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const view = new T.Vector3(),
     projected = new T.Vector3()

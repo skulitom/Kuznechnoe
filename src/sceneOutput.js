@@ -32,7 +32,9 @@ export function sceneOutput(renderer, prepareLate) {
   function added(event) {
     event.child.traverse(visit)
   }
+  let also
   function visit(object) {
+    also?.(object)
     if (Array.isArray(object.material)) object.material.forEach(prepare)
     else prepare(object.material)
     // Visitors, hands and nearby interior details can be attached after load.
@@ -42,7 +44,9 @@ export function sceneOutput(renderer, prepareLate) {
   }
   return {
     prepare,
-    attach(scene) {
+    // Everything in the scene, and whatever joins it later, is also shown to `each`.
+    attach(scene, each) {
+      also = each
       scene.traverse(visit)
       scene.onBeforeRender = (renderer) => { screen.value = !renderer.getRenderTarget() }
       scene.onAfterRender = () => { screen.value = true }

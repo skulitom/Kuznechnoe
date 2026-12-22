@@ -69,3 +69,11 @@ export function skipHidden(camera) {
     this.children = all
   }
 }
+
+// Smoke, paper scraps and powder snow wait with no copies in them, and are never culled
+// because they turn up anywhere. Leave them out until there is something to draw.
+export function skipEmpty(object) {
+  if (!object.isInstancedMesh || object.frustumCulled) return
+  object.frustumCulled = true
+  object.intersectsFrustum = () => object.count > 0
+}

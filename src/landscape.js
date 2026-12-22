@@ -661,6 +661,8 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       g.computeBoundingBox()
       cullByBox(m, g.boundingBox)
       m.matrixAutoUpdate = false
+      // The costliest surface to shade goes after everything that stands on it.
+      m.renderOrder = 50
       samples[program] ??= m
       m.receiveShadow = true
       m.onBeforeRender = (_, scene, camera) => {
