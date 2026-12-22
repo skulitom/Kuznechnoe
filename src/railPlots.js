@@ -25,6 +25,19 @@ export const gardenHouses = [
 // Both of these already have mapped polygons in town.json.
 export const timberHouse = 138473101
 export const railOffice = 138473110
+// Former station toilets and the return of the path at OSM way 138473106.
+// The first leg continues the footpath. Only the second rises to the door.
+export const formerToiletsId = 138473111
+export const formerToilets = site(876.15, 1146.275, 4.03, 5.19, Math.atan2(3.45, 2.1))
+export const stationSteps = [
+  [2.56, 3.93, .65], [3.93, 4.47, .52], [4.47, 5.01, .39], [5.01, 5.55, .26], [5.55, 6.09, .13],
+].map(([from, to, rise]) => ({
+  from, to, rise, ...site(...formerToilets.point(.5, (from + to) / 2), 1.8, to - from, formerToilets.a),
+}))
+export const stationRails = [-.84, .84].map(offset => {
+  const u = .5 + offset
+  return { u, ...site(...formerToilets.point(u, 4.46), .052, 3.26, formerToilets.a) }
+})
 export const byTracks = [
   cottage(904.65, 1182.65, 8.97, 8.39, 2.498, 0x624638, 2.31, 3.21),
   cottage(877.225, 1174.83, 23.35, 12.84, -2.157, 0xa3b3a2, 2.09, 3.58),

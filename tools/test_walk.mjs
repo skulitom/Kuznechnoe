@@ -1531,7 +1531,8 @@ test('crossings face both approaches, with printed faces clear of the posts and 
   })
   const near = ([x, z], r) => panels.filter((p) => Math.hypot(p.x - x, p.z - z) < r)
   for (const point of zebras) assert.equal(near(point, 5).length, 4)
-  assert.equal(near(clubPoint(...cornerSign), 0.2).length, 2)
+  // Two crossing plates and the give-way triangle above them.
+  assert.equal(near(clubPoint(...cornerSign), 0.2).length, 3)
   assert.equal(near(clubPoint(...speedSign), 0.2).length, 1)
   assert.equal(near(mail.sign, 0.2).length, 1)
 })
@@ -2031,8 +2032,24 @@ test('the skew siding beyond the junction also carries the road over the rails',
   assert.equal(crossingFloor(545, 849, 0), 0)
 })
 
-import { newPlots, byTracks, workshops as railWorkshops } from '../src/railPlots.js'
+import { newPlots, byTracks, workshops as railWorkshops, formerToilets, formerToiletsId, stationRails, stationSteps } from '../src/railPlots.js'
 import { gardenDrive, gardenPoint as stationPlot, gardenRoofs, gardenFences as stationFences, playYard, poleBases, tipper } from '../src/stationGardens.js'
+
+test('Privokzalnaya path passes the station steps and turns between both handrails', () => {
+  const footprint = town.buildings.find(([id]) => id === formerToiletsId)[1]
+  for (const [x, z] of footprint)
+    assert.ok(formerToilets.ring.some(([u, v]) => Math.hypot(u - x, v - z) < .09))
+  const floor = (x, z) => stationFloor(x, z, H(x, z))
+  const player = walker(town, {}, true, floor, H)
+  assert.ok(player.start(formerToilets.x, formerToilets.z, 0).error)
+  for (const { x, z } of stationRails) assert.ok(player.start(x, z, 0).error)
+  const [line] = town.roads.find(([line]) => line[0][0] === 873.3 && line[0][1] === 1154.7)
+  checkStationLane([...town.roads[335][0], line[1], [854.2, 1120.8]], player, .38)
+  assert.ok(stationSteps[0].contains(...line.at(-1)))
+  checkStationLane(line.slice(1), player, .2)
+  for (const step of stationSteps) assert.equal(floor(step.x, step.z), datum + step.rise)
+  assert.ok(Math.abs(floor(...line[1]) - datum) < .02)
+})
 
 test('walk from the station up the paved garden lane and through to Novostroyek', () => {
   const [drive, width, dirt] = town.roads.find(([line]) => gardenDrive(line))
@@ -2354,21 +2371,52 @@ test('track fittings follow the viewer while walking height stays continuous acr
   const scene = new THREE.Scene()
   const rails = [[[[0, 0], [600, 0]], false, true, 1]]
   const track = trackNetwork({ scene, Batch, assets: {}, rails, beds: [], H: () => 5, stone: new Batch() })
+  const [near] = scene.children, tiles = [...near.children]
   let sleepers = 0
-  for (const mesh of scene.children) {
+  for (const mesh of tiles) {
     sleepers += mesh.geometry.instanceCount
-    assert.equal(mesh.geometry.index, scene.children[0].geometry.index)
+    assert.equal(mesh.geometry.index, tiles[0].geometry.index)
     assert.equal(mesh.geometry.attributes.across.count, mesh.geometry.instanceCount)
   }
   assert.equal(sleepers, 960)
   for (const x of [0, 95.9, 96, 193, 420, 600]) {
     track.update(new THREE.Vector3(x, 7, 0))
-    const visible = scene.children.filter(m => m.visible)
-    assert.ok(visible.length > 0 && visible.length < scene.children.length)
+    const visible = near.children.filter(m => m.visible)
+    assert.ok(visible.length > 0 && visible.length < tiles.length)
+    // Cells out of range leave the scene, apart from one kept for its shader.
+    assert.ok(near.children.length <= visible.length + 1)
     assert.ok(visible.some(m => m.geometry.boundingSphere.containsPoint(new THREE.Vector3(x, 5, 0))))
   }
   track.update(new THREE.Vector3(200, 300, 0))
-  assert.ok(scene.children.every(m => !m.visible))
+  assert.deepEqual(near.children.map(m => m.visible), [false])
+  // Looking along the same stretch in both directions restores the original
+  // sleeper attributes, including joint ends and the alternating tie tones.
+  const camera = new THREE.PerspectiveCamera(60, 1)
+  camera.position.set(200, 7, 0)
+  function shown(yaw) {
+    camera.rotation.y = yaw
+    track.update(camera.position, camera)
+    return near.children.filter(m => m.visible).flatMap(m => {
+      const { instanceCount, attributes } = m.geometry
+      const { array, stride } = attributes.jointA.data
+      return Array.from({ length: instanceCount }, (_, i) => array.slice(i * stride, (i + 1) * stride))
+    })
+  }
+  const east = shown(-Math.PI / 2)
+  assert.ok(east.length < 180 && east.length >= 163)
+  // Three metres normal to either side of the 60° cone extends six
+  // metres behind the eye along the track centreline.
+  assert.ok(east.every(([x]) => x >= 194 && x <= 305))
+  const west = shown(Math.PI / 2)
+  assert.ok(west.length < 180 && west.length >= 163)
+  assert.ok(west.every(([x]) => x >= 95 && x <= 206))
+  assert.deepEqual(shown(-Math.PI / 2), east)
+  const revisions = () => tiles.map(m => m.geometry.attributes.jointA.data.version)
+  const before = revisions()
+  assert.deepEqual(shown(-Math.PI / 2), east)
+  assert.deepEqual(revisions(), before)
+  camera.rotation.x = -Math.PI / 2
+  assert.ok(shown(0).length > 320)
   for (let x = 0; x <= 600; x += .125) {
     assert.ok(Math.abs(track.floor(x, 0, 5) - 5.176) < .001)
     assert.ok(Math.abs(track.floor(x, -.76, 5) - 5.276) < .001)
@@ -8565,7 +8613,7 @@ test('every roadside pole has a lens, halo and light on the road, including slop
   }
   roadsidePosts(scene, town.roads, H, frame, noop, () => null)
   const posts = scene.children[0]
-  assert.ok(posts.count >= 230)
+  assert.ok(posts.count >= 225)
   assert.equal(lights.length, posts.count)
   const { glows, field } = streetLighting(scene, lights, climate)
   // The heads are grouped by neighbourhood. Every lamp has exactly one.

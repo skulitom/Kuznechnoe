@@ -1,3 +1,5 @@
+import { formerToilets } from './railPlots.js'
+
 // Looking uphill from Privokzalnaya, u runs right towards the station.
 // Negative w follows the driveway to the fork behind No. 52. The yard
 // boundaries and small roofs between mapped buildings are estimates.
@@ -30,7 +32,7 @@ export function pastStationGardens(road) {
     return [[laneTurn, [892.34, 1181.88], [881.4, 1189.1]], ...road.slice(1)]
   if (x === 876.7 && z === 1159.6) return [[laneEnd, ...line.slice(1)], ...road.slice(1)]
   if (x === 873.3 && z === 1154.7)
-    return [[line[0], line[1], [873.06, 1148.41]], ...road.slice(1)]
+    return [[line[0], line[1], formerToilets.point(.5, 3.4)], ...road.slice(1)]
   if (x === 914.6 && z === 1133.2 && line.at(-1)[0] === 928.3)
     return [[line[0], [921.6, 1131.5], [926.1, 1128.3], line.at(-1)], ...road.slice(1)]
   if (x === 972.4 && z === 1032) return [stationFlight, ...road.slice(1)]

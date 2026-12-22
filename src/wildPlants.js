@@ -1,3 +1,4 @@
+import { mownLawn } from './gagarinaPlan.js'
 import * as T from 'three'
 import { plantAtlas, tile } from './plantAtlas.js'
 import { breezeGLSL, detailGLSL } from './treeDetail.js'
@@ -156,7 +157,7 @@ export function plantPatches(plants, roads, walks, wet) {
       const margin = trackMargin(x, z)
       const stand = floor(x / 3) * 2048 + floor(z / 3)
       const wild = t < 0.18 && h > 0.42 && margin > 1 && !wood.has(stand) &&
-        !centreMeadow(x, z) && !roads.blocked(x, z, null, 1.15)
+        !centreMeadow(x, z) && !mownLawn(x, z) && !roads.blocked(x, z, null, 1.15)
       let kind, size
       if (wild) {
         kind = u < 0.42 ? 'pine' : 'brush'

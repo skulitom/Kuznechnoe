@@ -21,7 +21,7 @@ import { forestShoulders, onNorthRoad } from './northRoad.js'
 import { allotments } from './allotments.js'
 import { isGarage, garageLane } from './garages.js'
 import { yardRoofs } from './yardRoofs.js'
-import { timberHouse, railOffice } from './railPlots.js'
+import { timberHouse, railOffice, formerToiletsId } from './railPlots.js'
 import { transformerHouse, transformerId } from './transformerHouse.js'
 import { courtWinter } from './courtWinter.js'
 import { forestTracks, isSpur } from './forestPlan.js'
@@ -86,6 +86,7 @@ import { footpaths, pathLift } from './footpaths.js'
 import { pathNetwork, junctionSurface, trimJunctions } from './pathJunctions.js'
 import { paving, roadSections, crossSection, pavementLevels } from './paving.js'
 import { courtRoad, gagarinaCourt } from './gagarinaCourt.js'
+import { gagarinaRoad, gagarinaStreet, turnLawn } from './gagarinaStreet.js'
 import { houseOfCulture, stationBuilding } from './landmarks.js'
 import { streetDetails } from './streets.js'
 import { roadSigns } from './roadSigns.js'
@@ -277,7 +278,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       isGarage(id) ||
       id === shopId ||
       id === bathId ||
-      id === timberHouse || id === railOffice ||
+      id === timberHouse || id === railOffice || id === formerToiletsId ||
       id === transformerId ||
       depotBuildings.has(id) ||
       data.architecture[id] ||
@@ -498,6 +499,11 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const axes = pondAxes(data)
   forkPaving({ axes, H, Batch, scene, assets, season })
   const hillside = westStairs(H, frame, rod, apron)
+  const boulder = (x, z, w, h, a, tint) =>
+    rocks.push([
+      new T.Matrix4().compose(V(x, H(x, z), z), rotation.setFromAxisAngle(up, a), V(w, h, w * 0.77)),
+      tint,
+    ])
   hillFixtures({
     H,
     plants,
@@ -507,13 +513,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     cable,
     strip,
     footway,
-    boulder(x, z, w, h, a, tint) {
-      rocks.push([
-        new T.Matrix4().compose(V(x, H(x, z), z), rotation.setFromAxisAngle(up, a), V(w, h, w * 0.77)),
-        tint,
-      ])
-    },
+    boulder,
   })
+  gagarinaStreet({ lines: data.roads, H, V, frame, rod, cable, solid, apron, boulder, strip, roads, plants, roadLookup })
   for (const [line, w] of forestTracks) {
     const road = w > 2
     strip(
@@ -640,6 +642,10 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       continue
     }
     if (replacedLink(line[0])) continue
+    if (stairs && line[0][0] === 873.3 && line[0][1] === 1154.7) {
+      strip(gravel, line.slice(0, 2), w, .041, 0x968371, 2.68, 0, 1.4)
+      continue // the flight after the turn belongs to the station outbuilding
+    }
     if (stairs && line[0][0] === 1284.5 && line[0][1] === -0.8) continue // two flights at No 4
     if (name === 'улица Новостроек' && line[0][0] === 1534.8) {
       // The weathered centre stripe continues through the forecourt bend.
@@ -722,6 +728,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       for(let k=-3;k<=3;k++)strip(roads,[[1557.57,-60.81+k*1.08],[1560.69,-60.65+k*1.08]],.54,.128,0xe3dfd5,5)
       continue
     }
+    if (gagarinaRoad(line, name, w, { strip, asphalt, roads })) continue
     if (courtRoad(line, w, { strip, asphalt, stationRoad, footway, gravel, roads, apron, H })) continue
     // The service drive turns into the gravel apron behind Solnishko.
     // Avoid a second road, shoulder and footway crossing the same pad.
@@ -1103,6 +1110,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   })
   const petals = new Batch()
   forkGarden({ plants, petals, H, roadLookup })
+  turnLawn({ plants, petals, H, roadLookup })
   houseOfCulture({
     frame, scene, H, roof, assets, season, rod, apron, solid, plants, asphalt, surface, Batch,
     gravel, strip, footway, roadLookup, petals,
@@ -1130,9 +1138,6 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   if (transformer) transformerHouse(transformer[1], { garageBatches, H, frame, rod, solid, scene, Batch, surface, apron })
   hospital({ data, frame, H, scene, rod, cable, solid, tops, plants, asphalt, surface, season, Batch })
   restHouse({ data, frame, H, scene, rod, solid, tops, plants, petals, asphalt, surface, season, Batch })
-  const boulder = (x, z, w, h, a, tint) => rocks.push([
-    new T.Matrix4().compose(V(x, H(x, z), z), rotation.setFromAxisAngle(up, a), V(w, h, w * 0.77)), tint,
-  ])
   const updateMilka = milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plants, cover: garageBatches.cover, boulder, surface, season, Batch })
   fireStation({ data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, paint, surface, season, Batch })
   tsentralnaya({ data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, surface, season, Batch })

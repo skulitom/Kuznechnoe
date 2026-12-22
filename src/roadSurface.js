@@ -180,13 +180,16 @@ export const shoulderWear = `
     float grit = texture2D(aggregate, courtXY * .57).g - .266;
     float sand = texture2D(aggregate, courtXY * .185).g - .266;
     float side = min(vMapUv.x, 1. - vMapUv.x) * vRoadSize.x;
+    // Trodden earth beside Gagarina, and wide shoulders. They narrow to nothing at the ends.
+    float wide = max(smoothstep(8.9, 9.1, vRoadSize.x), step(2.5, vRoadSize.x) * step(vRoadSize.x, 2.7));
+    side -= 1.7 * wide * (1. - smoothstep(0., .8, min(vMapUv.y, vRoadSize.y - vMapUv.y)));
     float rim = side + .62 * grit + .51 * fine + .96 * sand - .094;
     if (rim < 0.) discard;
-    vec3 dust = mix(vec3(.118,.091,.065), vec3(.348,.289,.219), smoothstep(-.07,.09,sand + .52 * grit));
-    vec3 loose = dust * clamp(.95 + 2.76 * fine + 1.38 * grit, .33, 1.75);
+    vec3 dust = mix(vec3(.186,.155,.119), vec3(.333,.283,.22), smoothstep(-.08,.1,sand + .52 * grit));
+    vec3 loose = dust * clamp(.98 + 1.5 * fine + .9 * grit, .55, 1.45);
     // Traffic packs a wide shoulder into smooth reddish dirt.
-    float packed = smoothstep(8.9, 9.3, vRoadSize.x) * smoothstep(.02, .6, rim);
+    float packed = wide * smoothstep(.02, .6, rim);
     vec3 soil = mix(vec3(.29,.2,.142), vec3(.47,.36,.272), smoothstep(-.16,.15,sand + .2 * grit));
-    diffuseColor.rgb = mix(loose, soil * clamp(1. + .72 * fine + .5 * grit, .6, 1.4), packed) * (.64 + .36 * smoothstep(0.,.28,rim));
+    diffuseColor.rgb = mix(loose, soil * clamp(1. + .72 * fine + .5 * grit, .6, 1.4), packed) * (.8 + .2 * smoothstep(0.,.28,rim));
   }
 `

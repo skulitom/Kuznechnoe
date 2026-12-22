@@ -183,6 +183,33 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     return true
   }
   const canSend = (link) => link.open && (link.dataChannel?.bufferedAmount ?? 0) <= 4096
+  function sendPose(link, message, now) {
+    link.conn.send(message)
+    link.lastSend = now
+    link.lastPose = message
+  }
+  function sendSky(r, link) {
+    if (link.sendConditions && conditions) {
+      const { season, weather, timeOfDay, event } = conditions()
+      link.conn.send('sky ' + JSON.stringify({ season, weather, timeOfDay, event }))
+      link.sendConditions = false
+    } else if (!r.host && r.edits) {
+      link.conn.send('sky ' + JSON.stringify(r.edits))
+      r.edits = null
+    }
+  }
+  // Share menu edits before the next expensive redraw. Merge synchronous
+  // edits and leave bursts and blocked connections to the regular tick.
+  function queueSky(r) {
+    if (r.skyQueued) return
+    r.skyQueued = true
+    queueMicrotask(() => {
+      if (r !== room || !r.skyQueued) return
+      for (const link of r.links.values()) {
+        if (link.ready && link.lastPose && canSend(link.conn)) sendSky(r, link)
+      }
+    })
+  }
   function end(reason = 'idle', notify = true) {
     const r = room
     room = null
@@ -322,7 +349,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           const changes = readConditionsMessage(data.slice(4), !host)
           if (!changes) return
           onConditions(changes)
-          if (host) for (const recipient of r.links.values()) recipient.sendConditions = true
+          if (host) {
+            for (const recipient of r.links.values()) recipient.sendConditions = true
+            queueSky(r)
+          }
           return
         }
 
@@ -541,11 +571,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         }
         const { conn } = link
         if ((!host && !link.ready) || !canSend(conn)) continue
-        if (link.sendConditions && conditions) {
-          const { season, weather, timeOfDay, event } = conditions()
-          conn.send('sky ' + JSON.stringify({ season, weather, timeOfDay, event }))
-          link.sendConditions = false
-        }
+        if (host) sendSky(r, link)
         if (host && tvTime && (link.sendTV || now >= link.nextSync)) {
           const elapsed = tvTime()
           if (link.sendTV || elapsed !== null) conn.send(elapsed === null ? 'tv off' : 'tv ' + Math.floor(elapsed))
@@ -574,11 +600,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           message = JSON.stringify(pose)
         }
 
-        if (message !== link.lastPose || now - link.lastSend > 1900) {
-          conn.send(message)
-          link.lastSend = now
-          link.lastPose = message
-        }
+        link.resting = message === link.lastPose
+        if (!link.resting || now - link.lastSend > 1900) sendPose(link, message, now)
         if (link.ready) {
           stand(link, r.slot, own, 'planted')
           stand(link, r.slot, clothes, 'worn')
@@ -589,10 +612,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (!strokes) break
           conn.send('paint ' + strokes)
         }
-        if (!host && r.edits) {
-          conn.send('sky ' + JSON.stringify(r.edits))
-          r.edits = null
-        }
+        // The host needs our first pose before it can accept edits.
+        if (!host) sendSky(r, link)
       }
       if (!r.links.size && r.state === 'connecting' && now - r.started > 24000) return end('offline')
       if (active() && peer.disconnected && !peer.destroyed && now - r.lastTry > 4000) {
@@ -632,6 +653,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     // Handshakes can flush poses without advancing the paint queue.
     let paintBatch = 1
     r.timer = setInterval(() => {
+      r.skyQueued = false
       paintBatch = 3 - paintBatch
       pump(paintBatch)
     }, 40)
@@ -639,11 +661,28 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
   return {
     start,
     leave: () => end(),
+    // On the first step after standing still, send the simulated pose
+    // before drawing. Sustained motion still runs on the 25 Hz timer.
+    moved() {
+      if (!room || room.edits) return
+      let message
+      for (const link of room.links.values()) {
+        if (!link.resting || !link.ready || link.sendConditions || !canSend(link.conn)) continue
+        link.resting = false
+        if (!message) {
+          const pose = sample()
+          if (!pose) return
+          message = JSON.stringify(pose)
+        }
+        if (message !== link.lastPose) sendPose(link, message, Date.now())
+      }
+    },
     changeCondition(key, value) {
       if (!room?.links.size || !settings.get(key)?.includes(value)) return
       if (room.host) {
         for (const link of room.links.values()) link.sendConditions = true
       } else if (room.links.get(0)?.ready) room.edits = { ...room.edits, [key]: value }
+      queueSky(room)
     },
     switchTV(on) {
       if (!room?.links.size) return

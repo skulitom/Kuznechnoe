@@ -414,6 +414,74 @@ test('a moving guest reaches peers in one tick and slow links catch up without r
   assert.equal(b.out.length, 3)
 })
 
+test('the first step and a shared sky change reach ready links before the next tick', async t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
+  const peer = new EventEmitter()
+  peer.destroy = () => peer.emit('close')
+  let ticket, mine = base, samples = 0
+  const sky = { season: 1, weather: 'clear', timeOfDay: 'night', event: 'none' }
+  const host = walkParty({
+    makePeer: () => peer, sample: () => { samples++; return mine }, receive() {},
+    changed: (_, pass) => { ticket = pass },
+    conditions: () => sky, onConditions: edit => Object.assign(sky, edit),
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const a = connection(), b = connection(), slow = connection()
+  for (const c of [a, b, slow]) {
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', JSON.stringify(base))
+  }
+  t.mock.timers.tick(40)
+  for (const c of [a, b, slow]) c.out.length = 0
+  slow.dataChannel = { bufferedAmount: 5000 }
+  samples = 0
+  mine = { ...base, x: 26 }
+  host.moved()
+  const first = JSON.stringify(mine)
+  mine = { ...base, x: 27 }
+  host.moved()
+  assert.equal(samples, 1)
+  for (const c of [a, b]) assert.deepEqual(c.out, [first])
+  a.emit('data', 'sky {"weather":"rain"}')
+  await Promise.resolve()
+  const rain = 'sky ' + JSON.stringify(sky)
+  assert.equal(sky.weather, 'rain')
+  for (const c of [a, b]) assert.deepEqual(c.out, [first, rain])
+  t.mock.timers.tick(40)
+  for (const c of [a, b]) assert.deepEqual(c.out, [first, rain, JSON.stringify(mine)])
+  assert.deepEqual(slow.out, [])
+  slow.dataChannel.bufferedAmount = 0
+  t.mock.timers.tick(40)
+  assert.deepEqual(slow.out, [rain, JSON.stringify(mine)])
+})
+
+test('guest menu changes merge before the next tick and never leak into a later room', async t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter(), c = connection()
+  peer.connect = () => c
+  peer.destroy = () => peer.emit('close')
+  const guest = walkParty({ makePeer: () => peer, changed() {}, sample: () => base, receive() {} })
+  t.after(() => guest.leave())
+  guest.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 1')
+  c.emit('data', JSON.stringify(base))
+  c.out.length = 0
+  guest.changeCondition('season', 3)
+  guest.changeCondition('weather', 'snow')
+  await Promise.resolve()
+  assert.deepEqual(c.out, ['sky {"season":3,"weather":"snow"}'])
+  t.mock.timers.tick(40)
+  guest.changeCondition('season', 1)
+  guest.leave()
+  await Promise.resolve()
+  assert.deepEqual(c.out, ['sky {"season":3,"weather":"snow"}', 'bye'])
+})
+
 test('guests see only direct, valid, spaced lightning cues during a thunderstorm', t => {
   const peer = new EventEmitter(), c = connection(), strikes = []
   peer.connect = () => c

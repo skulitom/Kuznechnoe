@@ -490,6 +490,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   return {
     mount,
     wave,
+    moved: party.moved,
     stopWave() {
       waving = 0
       s.wave = null

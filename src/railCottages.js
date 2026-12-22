@@ -1,4 +1,5 @@
-import { gardenHouses, workshops, byTracks, greenBox, spurPole, newPlots } from './railPlots.js'
+import { gardenHouses, workshops, byTracks, greenBox, spurPole, newPlots, formerToilets, stationSteps, stationRails } from './railPlots.js'
+import { datum } from './stationPlan.js'
 import { gardenRoofs, yardPoles } from './stationGardens.js'
 import { shedDoor } from './yardDoors.js'
 
@@ -59,7 +60,20 @@ function cottage(context, site, i) {
     for (let n = 0; n < 5; n++) windowFrame(f, -10 + n * 2.36, v, 0.87, 1.19, 1.89, trim)
     for (const u of [-3.44, 0, 3.44]) windowFrame(side, u, 0, 0.96, 1.09, 1.74, trim)
     shedDoor(frame(...p(2.8, 0.19, v), site.a), batches, 1.29, 2.31, 0x797e73, i)
-    box(2.8, 2.71, v + 0.43, 1.95, 0.11, 1.15, 0x666866)
+    const end = frame(...p(w / 2, 0, 0), site.a - Math.PI / 2)
+    for (const u of [-3.44, 0, 3.44]) windowFrame(end, u, 0, .96, 1.09, 1.74, trim)
+    for (const gable of [side, end]) {
+      gable.box(0, eave, .034, d, .11, .12, trim)
+      windowFrame(gable, 0, 0, eave + .32, .81, .68, trim)
+    }
+    // Little pitched porch on the lane side, just below the main eave.
+    for (const k of [-1, 1]) {
+      const edge = u => p(2.8 + k * 1.02, 2.64, v + u)
+      batches.cover(edge(-.04), edge(1.38), p(2.8, 3.17, v - .04), 0x555f5d)
+      rod(edge(1.38), p(2.8, 3.17, v + 1.38), .059, trim)
+      rod(p(2.8 + k * .82, 2.05, v), p(2.8 + k * .82, 2.69, v + .98), .05, 0x4f5857)
+      rod(p(k * (w / 2 - .31), 3.52, v + .18), p(k * (w / 2 - .31), .26, v + .18), .069, 0x696e6c)
+    }
     box(2.8, 0.09, v + 0.51, 1.84, 0.22, 1.11, 0x949488)
     for (const u of [6.98, 8.1]) box(u, 2.45, v + 0.04, 0.44, 0.33, 0.13, 0x4e5451)
   } else {
@@ -75,10 +89,61 @@ function cottage(context, site, i) {
     }
     windowFrame(side, -d * 0.19, 0, 0.94, 1.02, 1.14, trim)
   }
-  for (const k of [-1, 1]) windowFrame(back, k * w / 4, v, 0.91, 0.84, 1.19, trim)
-  const chimney = office ? 0.61 : 0.33
-  box(w * 0.14, eave + rise - 0.43, d * 0.22, chimney, 2.46, chimney, 0x775748)
-  box(w * 0.14, eave + rise + 0.82, d * 0.22, chimney + 0.1, 0.1, chimney + 0.1, 0x524942)
+  if (office) {
+    for (const u of [-9, -6.6, -3, .6, 3, 6.6, 9]) windowFrame(back, u, 0, .87, 1.19, 1.89, trim)
+    box(-1.4, 5.14, 3.03, .98, 2.05, .78, 0x786457)
+    box(-1.4, 6.21, 3.03, 1.17, .13, .97, 0x3b3a39)
+  } else {
+    for (const k of [-1, 1]) windowFrame(back, k * w / 4, v, 0.91, 0.84, 1.19, trim)
+    box(w * 0.14, eave + rise - 0.43, d * 0.22, .33, 2.46, .33, 0x775748)
+    box(w * 0.14, eave + rise + 0.82, d * 0.22, .43, 0.1, .43, 0x524942)
+  }
+}
+
+// February 2021 view through the spruce. The wall openings and stair
+// heights are estimates. Keep these in the same batches as the yard.
+function stationOutbuilding({ frame, rod, garageBatches, strip, gravel }) {
+  const { x, z, w, d, a } = formerToilets
+  const { box, local: p } = frame(x, datum, z, a)
+  const u = w / 2, v = d / 2, trim = 0xd4d0be
+  box(0, .16, 0, w + .04, .94, d + .04, 0x595950)
+  const wall = (l, r, width) => garageBatches.stone.face([l(.6), r(.6), r(3.28), l(3.28)],
+    0xd9d9cb, [0, 0, width / 3, 0, width / 3, 1, 0, 1])
+  for (const k of [-1, 1]) {
+    wall(h => p(-u, h, k * v), h => p(u, h, k * v), w)
+    wall(h => p(k * u, h, -v), h => p(k * u, h, v), d)
+    const side = frame(...p(k * u, 0, 0), a - k * Math.PI / 2)
+    for (const offset of [-1.18, 1.18]) windowFrame(side, offset, 0, 2.23, .95, .44, trim)
+    box(k * (u - .08), 1.67, -v - .07, .11, 3.12, .11, 0x696c66)
+  }
+  box(0, 3.29, 0, w + .32, .17, d + .32, 0x464a48)
+  garageBatches.cover(p(-u - .19, 3.39, -v - .19), p(u + .19, 3.39, -v - .19),
+    p(-u - .19, 3.46, v + .19), 0x747a78)
+  const sill = stationSteps[0].rise
+  box(.5, sill + 1.04, v + .03, 1.19, 2.18, .12, 0x45453f)
+  box(.5, sill + 1.01, v + .1, 1.02, 2.04, .045, 0x747e75)
+  box(.5, sill + .13, v + .13, .99, .21, .023, 0x515751)
+  box(.88, sill + .95, v + .15, .07, .25, .068, 0x333532)
+  box(.82, sill + 1, v + .2, .19, .038, .038, 0xa7a594)
+  box(.5, 2.94, v + .08, .37, .16, .23, 0x4a4741)
+  box(.5, 2.88, v + .14, .28, .11, .17, 0xe2dac0)
+  for (const { from, to, rise, w } of stationSteps)
+    box(.5, (rise - .18) / 2, (from + to) / 2, w, rise + .18, to - from, 0xaba699)
+  for (const rail of stationRails) {
+    const point = (at, h) => p(rail.u, h, at)
+    const steel = 0x494442
+    const last = stationSteps.at(-1)
+    const bend = stationSteps[0].to
+    for (const at of [2.83, bend, 5.01, last.to]) {
+      const height = sill - Math.max(0, (at - bend) / (last.to - bend)) * (sill - last.rise)
+      rod(point(at, height - .16), point(at, height + .93), .025, steel)
+    }
+    for (const h of [.45, .93]) {
+      rod(point(2.83, sill + h), point(bend, sill + h), .024, steel)
+      rod(point(bend, sill + h), point(last.to, last.rise + h), .024, steel)
+    }
+  }
+  strip(gravel, [formerToilets.point(.5, 5.86), [870.4, 1150.5]], 1.48, .038, 0x998c7b, 2.68, 0, 1.4)
 }
 
 function workshop(context, site, i) {
@@ -153,7 +218,7 @@ function approaches({ strip, gravel }) {
 }
 
 function orchard({ plants, roadLookup, H }) {
-  const exclusions = [...newPlots, ...byTracks]
+  const exclusions = [...newPlots, ...byTracks, formerToilets]
   for (const [x, z, n, size] of [
     [935, 1140, 26, 9], [943, 1141, 17, 11], [912, 1157, 17, 10], [902, 1160, 9, 7],
     [880, 1153, 13, 9], [888, 1189, 11, 6], [918, 1186, 13, 8], [923, 1174, 18, 10],
@@ -180,9 +245,12 @@ function orchard({ plants, roadLookup, H }) {
 }
 
 export function railCottages(context) {
+  stationOutbuilding(context)
   for (const [i, site] of [...byTracks, ...gardenHouses].entries()) cottage(context, site, i)
   for (const [i, site] of workshops.entries()) workshop(context, site, i)
   feeder(context)
   approaches(context)
   orchard(context)
+  context.plants.trees.push([877.5, 1128.7, 22.6, 1], [878.6, 1122.8, 15.4, 2],
+    [876.8, 1134.7, 11.5, 2], [883.1, 1137.1, 9.8, 2])
 }

@@ -1,5 +1,6 @@
 import { Color } from 'three'
-import { clubPoint, island, islandEdge, bustCentre, pots } from './plazas.js'
+import { club, clubPoint, planCoordinates, island, islandEdge, bustCentre, pots } from './plazas.js'
+import { flowerBed } from './gagarinaPlan.js'
 import { paving } from './paving.js'
 import { noise } from './stoneSurface.js'
 
@@ -134,6 +135,19 @@ export function squareGarden({ Batch, scene, season, solid, H, plants }, local) 
       }
     }
   }
+  // The round bed beside Gagarina: marigolds, with taller red heads in the middle.
+  {
+    const [u, w] = planCoordinates(club, ...flowerBed), r = flowerBed[2] - 0.12
+    const soil = (a, b) => local(a, H(...clubPoint(a, b)) + 0.05, b)
+    for (let i = 0; i < 14; i++) {
+      const [a, b] = [i, i + 1].map((k) => soil(u + r * Math.cos((k * Math.PI) / 7), w + r * Math.sin((k * Math.PI) / 7)))
+      solid.face([soil(u, w), b, a], 0x4d3d2c, null, [0, 1, 2])
+    }
+    for (let i = 0; i < 130; i++) {
+      const d = Math.sqrt((i + 0.5) / 130), a = u + (r - 0.16) * d * Math.cos(i * 2.4), b = w + (r - 0.16) * d * Math.sin(i * 2.4)
+      flower(a, b, soil(a, b).y, 3 - 1.1 * d + rand() * 0.6, i % 5 > 1)
+    }
+  }
   // Little clumps on the outer lawns leave the paths and island unobstructed.
   for (let i = 0; i < 460; i++) {
     const u = i % 2 ? -1.44 - rand() * 7.9 : 18.77 + rand() * 6.89,
@@ -150,8 +164,14 @@ export function squareGarden({ Batch, scene, season, solid, H, plants }, local) 
     const y = H(...clubPoint(u, w)) + 0.066 + rand() * 0.047
     const at = (a, b, h) => local(u + a, y + h, w + b)
     const r = 0.033 + rand() * 0.022
-    growth.face([at(-r, 0, 0), at(0, r, 0.012), at(r, 0, 0.008), at(0, -r, 0)], 0xffcc35)
-    growth.face([at(-r, 0.002, 0.003), at(0, 0, -0.092), at(r, 0, 0)], 0x66802c, null, [0, 1, 2])
+    // Round heads that lean a little, each its own way, on stalks thinner than a pencil.
+    const lean = 0.42 * Math.sin(i * 2.7), tip = 0.42 * Math.cos(i * 4.1)
+    const rim = (k) => {
+      const a = 0.84 * r * Math.cos((k * Math.PI) / 3), b = 0.84 * r * Math.sin((k * Math.PI) / 3)
+      return at(a, b, a * lean + b * tip)
+    }
+    growth.face([0, 1, 2, 3, 4, 5].map(rim), i % 4 ? 0xffcc35 : 0xf5b81f, null, [0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 5, 4])
+    growth.face([at(-0.004, 0, -0.002), at(0, 0, -0.112), at(0.004, 0, -0.002)], 0x66802c, null, [0, 1, 2])
   }
   function finish() {
     const { material } = growth.finish(scene)

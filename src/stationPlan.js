@@ -1,4 +1,5 @@
 import { seatTaken } from './partyPlayers.js'
+import { stationSteps } from './railPlots.js'
 
 // Metres along the platform from the bottom of the northern stair, and
 // across it toward the island. All five OSM platform segments share this frame.
@@ -190,6 +191,9 @@ export function stationSurface(u, w) {
 }
 export function stationFloor(x, z, base) {
   if (x < 747 || x > 886 || z < 1046 || z > 1218) return base
+  if (x > 869 && x < 876 && z > 1146 && z < 1153) {
+    for (const step of stationSteps) if (step.contains(x, z, .001)) return Math.max(base, datum + step.rise)
+  }
   const h = stationSurface(...railLocal(x, z))
   return h ? datum + h : base
 }

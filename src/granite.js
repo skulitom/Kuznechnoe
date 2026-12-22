@@ -199,6 +199,8 @@ function together(shapes) {
   return geo
 }
 
+// Stones narrower than this are drawn from the plain shapes at every distance.
+export const rubbleSize = 0.59
 export function graniteField(scene, data, H, season, assets, roads, stones, fallen = []) {
   // Stones close to the walker use the full shape. The shader folds away their
   // plain copies inside the same ring: centre x and z, then the radius.
@@ -225,9 +227,9 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
       rockP=(instanceMatrix*vec4(transformed,1.)).xyz;
       rockN=inverseTransformDirection(transformedNormal,viewMatrix);
       stoneLook=vec3(instanceColor.r,instanceColor.g,transformed.y);
-      ${near ? '' : `float size=length(instanceMatrix[0].xz);
-      // Rubble has no detailed copy to take its place.
-      if(size>=.59&&distance(instanceMatrix[3].xz,zone.xy)<zone.z*min(3.,.45+.4*size))
+      ${near ? '' : `// Close to the walker the detailed copy stands in. Rubble has no such copy.
+      float reach=length(instanceMatrix[0].xz);
+      if(reach>=${rubbleSize}&&distance(instanceMatrix[3].xz,zone.xy)<zone.z*min(3.,.45+.4*reach))
         transformed=vec3(0.,-1.85,0.);`}
     `,
       )
@@ -276,7 +278,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
       z = e[14],
       r = Math.hypot(e[0], e[2]),
       shape = (rand() < (cut ? 0.86 : 0.2) ? 2 : 0) + (rand() < 0.5 ? 1 : 0)
-    if (r < 0.59) {
+    if (r < rubbleSize) {
       const cell = Math.floor(x / 300) + 32 * Math.floor(z / 300)
       if (!rubble.has(cell)) rubble.set(cell, [])
       rubble.get(cell).push({ matrix, cut, tone: 0.62 + 0.66 * rand(), shape: 3 })

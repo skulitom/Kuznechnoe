@@ -161,26 +161,16 @@ export function localFrontages({ data, H, frame, rod, tops, solid, apron, glazin
     [1063.15, -171.36],
     [1066.42, -170.03],
   ])
-  function kerb(a, b, paint) {
+  function kerb(a, b) {
     const length = Math.hypot(b[1] - a[1], b[0] - a[0])
     const n = Math.ceil(length / 0.83)
     const angle = Math.atan2(b[1] - a[1], b[0] - a[0])
     const { local } = frame(a[0], 0, a[1], angle)
     for (let i = 0; i < n; i++) {
       const p = local((length * (i + 0.5)) / n, 0, 0)
-      frame(p.x, H(p.x, p.z), p.z, angle).box(
-        0,
-        0.064,
-        0,
-        length / n,
-        0.27,
-        0.19,
-        paint ? (i % 2 ? 0xd1a739 : 0xa84332) : 0xa7a395,
-      )
+      frame(p.x, H(p.x, p.z), p.z, angle).box(0, 0.064, 0, length / n, 0.27, 0.19, 0xa7a395)
     }
   }
-  kerb([1068.4, -171.4], [1075.6, -168.6], true)
-  kerb([1075.6, -168.6], [1070, -154], true)
   // Pionerskaya. The asphalt parking apron runs alongside the south wing.
   pad(
     [
@@ -203,7 +193,7 @@ export function localFrontages({ data, H, frame, rod, tops, solid, apron, glazin
     [1035.6, -413.8],
     [1032.8, -404.7],
   ])
-  kerb([989, -395.1], [1013.4, -386.3], false)
+  kerb([989, -395.1], [1013.4, -386.3])
   for (const [x, z] of [
     [1031.6, -406.8],
     [1029, -395],

@@ -623,8 +623,8 @@ export function sidingDetails({
   }
   return {
     floor: railway.floor,
-    update(camera) {
-      railway.update(camera)
+    update(eye, camera) {
+      railway.update(eye, camera)
       winter.visible = season.value.z > .5
     },
   }

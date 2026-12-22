@@ -25,6 +25,7 @@ import { slopeCars } from './novostroyekAscent.js'
 import { yardCars } from './shopPlan.js'
 import { approachCars, approachTrees } from './shopApproaches.js'
 import { courtParked, officeTrees, officeObstacles } from './gagarinaCourt.js'
+import { streetLine, streetTrunks, bracedPole, farPole } from './gagarinaPlan.js'
 import { stationCars } from './fireStationPlan.js'
 import { cornerCars } from './tsentralnayaPlan.js'
 import { elevations } from './frontage.js'
@@ -127,6 +128,8 @@ export const lockerEnd = (id, forward) => railHip.has(id) && forward === (id ===
 export function eastObstacles(data) {
   const shapes = []
   const ids = new Set(data.buildings.map(([id]) => id))
+  const street = streetLine(data.roads ?? [])
+  const trunks = street ? streetTrunks(street) : []
   if (ids.has(magnitId)) shapes.push(...fairObstacles())
   if (ids.has(23984016)) shapes.push(...shopObstacles.map((p) => p.ring))
   const at = ([x, z, angle = 0]) => {
@@ -209,6 +212,8 @@ export function eastObstacles(data) {
   }
   if (ids.has(75039773)) {
     for (const [x, z, , r] of bankTrees) at([x, z])(0, 0, r * 2, r * 2)
+    for (const p of trunks) at(p)(0, 0, .31, .31)
+    for (const p of [...bracedPole, farPole]) at(p)(0, 0, .28, .28)
     for (const p of [...laneTrees, ...vergeTrees]) at(p)(0, 0, 0.23, 0.23)
     for (const p of laneLamps) at(p)(0, 0, 0.215, 0.215)
     at(laneHatch)(0, 0, 1.86, 1.53)
