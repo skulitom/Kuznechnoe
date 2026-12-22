@@ -21,8 +21,9 @@ export const sedgeHollow = [
   [1888.2, 428.1], [1878.2, 439.5], [1853.1, 442.7], [1834.8, 453.2], [1814.3, 439.5], [1791.4, 433.6],
 ]
 
-// Bare granite sand where cars turn and park beside the ring.
-export const parking = [
+// Bare granite sand beside the ring. Two pale spots on it look like cars from above, but
+// nobody parks here: it is all nature, so the sand stays empty.
+export const openSand = [
   [1782.5, 295.7], [1786.2, 292.2], [1790, 293.4], [1791.4, 298.6], [1796.3, 302.9], [1802.1, 308.6],
   [1809.3, 315.9], [1816.5, 323.1], [1822.3, 329.4], [1829.5, 331.2], [1835.2, 333.2], [1832.4, 336.9],
   [1826.6, 337.5], [1820.8, 334], [1810.7, 331.2], [1802.1, 329.4], [1793.4, 328.3], [1785.3, 327.7],
@@ -74,12 +75,6 @@ export const thicket = [
 export const clumps = [
   [1708.9, 278.4, 4], [1695.9, 289.9, 4.9], [1689, 313.8, 4.6], [1717, 324.5, 6.6],
   [1771.8, 310.1, 3.4], [1777.5, 320.2, 2.6], [1754.5, 338.9, 4], [1816.5, 344.7, 8.1],
-]
-
-// Two pale cars stand on the sand in the view from above. Their makes and exact angles are guesses.
-export const hollowCars = [
-  [1790.6, 311.4, -0.62, 0xcfd0cb, 'wagon'],
-  [1794.4, 315.3, -0.74, 0x9ea3a6, 'car'],
 ]
 
 // Boulders the ice left on the floor, and blocks that rolled to the foot of the scarp. They

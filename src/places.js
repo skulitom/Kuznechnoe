@@ -1,7 +1,7 @@
 import { bendView, climbView } from './forestPondPlan.js'
 import { fork as sandyFork } from './hollowPlan.js'
 import { gardenStart } from './stationGardens.js'
-import { glade, ledge, turnToRock } from './eastRidge.js'
+import { glade, ledge } from './eastRidge.js'
 import { school } from './stadiumPlan.js'
 import {
   Goal,
@@ -769,41 +769,49 @@ export const places = [
     tilt: 0.22689,
     walkFov: 51,
     high: 3,
-    photos: ['church-ridge', 'distant-dome'],
+    otherWalk: {
+      ru: 'В зарослях',
+      en: 'In the thicket',
+      walk: [1612, 480],
+      heading: 306,
+      tilt: 0.05236,
+      walkFov: 65,
+    },
+    photos: ['church-ridge', 'distant-dome', 'church-thicket'],
     render: true,
     aboutRu:
-      'На западе над лесом виден купол храма Георгия Победоносца. Скала обрывается к низине гранитными уступами, на голых плитах растут вереск и сосны. Позади, в 16 метрах, проходит лесная дорога. Точка съёмки и рисунок уступов определены приблизительно.',
+      'На западе над лесом виден купол храма Георгия Победоносца. Скала обрывается к низине гранитными уступами, на голых плитах растут вереск и сосны. Дороги наверх нет, к скале продираются сквозь густой кустарник. Точка съёмки и рисунок уступов определены приблизительно.',
     about:
-      'Look west between the pines for the dome of St George’s. The rock breaks off in granite steps towards the hollow, with heather and pines on the bare slabs. The woodland track runs 16 metres behind you. The viewpoint and the shape of the steps are approximate.',
+      'Look west between the pines for the dome of St George’s. The rock breaks off in granite steps towards the hollow, with heather and pines on the bare slabs. No road leads up here, so you push through dense shrubbery to reach the rock. The viewpoint and the shape of the steps are approximate.',
   },
   {
     id: 'church-track',
     nearby: 'church-ridge',
     shortRu: 'Лесная дорога',
-    ru: 'Лесная дорога у скалы',
+    ru: 'Лесная дорога под скалой',
     name: 'Woodland track',
     label: 'Woodland track',
     icon: Waypoints,
-    pose: [1600, 460, 2.9, 0.83, 73, 1],
-    walk: turnToRock,
-    heading: 184,
-    tilt: 0.13963,
+    pose: [1388.5, 590.9, 2.2, 0.83, 90, 1],
+    walk: [1350.4, 546.8],
+    heading: 139,
+    tilt: 0.05236,
     walkFov: 56,
     high: 3,
     otherWalk: {
-      ru: 'На лугу',
-      en: 'In the meadow',
-      walk: [1612, 483],
-      heading: 188,
-      tilt: 0.08727,
-      walkFov: 60,
+      ru: 'Перед подъёмом',
+      en: 'Before the climb',
+      walk: [1489.4, 655.9],
+      heading: 90,
+      tilt: 0.06981,
+      walkFov: 56,
     },
-    photos: ['church-track', 'ridge-meadow'],
+    photos: ['church-track', 'church-track-shade'],
     render: true,
     aboutRu:
-      'Колея пересекает луг. От поворота пройдите 16 метров на запад. Со скалы за соснами виден купол храма. Пунктиром на карте показан примерный ход дороги.',
+      'От дороги к храму колея уходит вдоль подножия холма. Ива, ольха и берёза смыкаются над ней, у обочин стоят высокая трава и белые зонтики. Дорога сделана по двум летним фотографиям, её ход взят с карты.',
     about:
-      'The ruts cross a meadow on the ridge. Walk 16 metres west from the bend to see the church dome above the trees. The dashed line on the map shows the estimated course of the track.',
+      'The ruts leave the church lane and follow the foot of the hill. Willow, alder and birch close over them, with tall grass and white umbels along the edges. Two summer photographs guided the road, and its course comes from the map.',
   },
   {
     id: 'nov-yards',

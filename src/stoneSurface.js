@@ -102,10 +102,11 @@ export const eastSurface = `
    if(woodland.y>.001){
      float edge=smoothstep(.02,.91,woodland.y+.56*(patchiness-.49)+.36*(grit-.24));
      float tan=smoothstep(.27,.88,patchiness+.16*season.y+.14*noise(.56*p)+.36*(grit-.24));
-     vec3 grassland=mix(vec3(.067,.134,.031),vec3(.209,.177,.072),tan);
-     grassland*=clamp(-.47+1.83*texture2D(grass,p*.36).g+1.41*texture2D(floorMap,p*.54).g+.49*noise(p*9.),.36,1.62);
-     grassland*=mix(vec3(1.),vec3(.93,1.24,.92),season.x);
-     diffuseColor.rgb=mix(diffuseColor.rgb,grassland*grain,edge*(1.-season.z)*.87);
+     // Shaded litter and moss under the bushes on the church hill.
+     vec3 litter=mix(vec3(.049,.071,.021),vec3(.122,.094,.052),tan);
+     litter*=clamp(-.47+1.83*texture2D(grass,p*.36).g+1.41*texture2D(floorMap,p*.54).g+.49*noise(p*9.),.36,1.62);
+     litter*=mix(vec3(1.),vec3(.93,1.24,.92),season.x);
+     diffuseColor.rgb=mix(diffuseColor.rgb,litter*grain,edge*(1.-season.z)*.87);
    }
    if(woodland.z>.001){
      // A wider sandy junction. The outlying arms dwindle into the rows.

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { browRise, browSite, scarpFaces } from '../src/churchScarp.js'
 import { cragPlan } from '../src/cragPlan.js'
-import { eastGrade, eastPines, ledge, ridgeTrack, turnToRock } from '../src/eastRidge.js'
+import { eastGrade, eastPines, ledge } from '../src/eastRidge.js'
 import { heath } from '../src/heath.js'
 import { sampler } from '../src/landscape.js'
 import { outcropSurface } from '../src/outcrop.js'
@@ -44,8 +44,8 @@ test('the brow has low jointed slabs that stop behind the lip and leave the way 
       if (Math.abs(browRise(x, z) - browRise(x + 0.25, z)) > 0.12 && over > 0.1) steps++
     }
   assert.ok(slabs > 900 && steps > 100, [slabs, steps])
-  for (let x = turnToRock[0]; x > ledge[0]; x -= 0.25) assert.ok(Math.abs(top(x, 460) - top(x - 0.25, 460)) < 0.2)
-  for (const [x, z] of ridgeTrack) assert.equal(top(x, z), H(x, z))
+  for (let x = 1600; x > ledge[0]; x -= 0.25) assert.ok(Math.abs(top(x, 460) - top(x - 0.25, 460)) < 0.2)
+  for (const [x, z] of [[1600, 460], [1602, 487], [1596, 430], [1612, 480]]) assert.equal(top(x, z), H(x, z))
 })
 
 test('the dome of the church stays in sight over the rock', () => {

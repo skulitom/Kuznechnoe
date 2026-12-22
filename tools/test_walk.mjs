@@ -166,10 +166,10 @@ import {
   eastPines,
   woodlandRoad,
   bendRoad,
-  ridgeTrack,
-  turnToRock,
 } from '../src/eastRidge.js'
-import { meadowDistance, outlineDistance, pathDistance, pinePaths, stripDistance } from '../src/ridgeClearings.js'
+import { outlineDistance, pathDistance, pinePaths, stripDistance } from '../src/ridgeClearings.js'
+import { onKnoll, plantThicket, thicketDistance } from '../src/churchThicket.js'
+import { footRoad, paces, plantFoothill, roadWidth, underHill } from '../src/foothillRoad.js'
 
 const sourceTown = JSON.parse(readFileSync('public/geo/town.json', 'utf8'))
 const town = eastMap(sourceTown)
@@ -4041,7 +4041,8 @@ test('the upper highway climbs without following the wooded banks across the roa
 
 test('street cross-sections follow the carriageway without copying the heights of the verges', () => {
   const { length, edgeCount, abrupt, steep } = audit(town, H)
-  assert.ok(length > 28000, length)
+  // Paved streets only. The forest road test measures the unpaved lanes under the hill.
+  assert.ok(length > 27900, length)
   assert.ok(edgeCount / length < 0.002, edgeCount)
   assert.ok(abrupt / length < 0.003, abrupt)
   assert.ok(steep / length < 0.034, steep)
@@ -7065,7 +7066,7 @@ test('the filled pond is walkable and its two neighbours remain water', () => {
   assert.equal(town.lakes.length, sourceTown.lakes.length - 1)
   assert.equal(eastMap(town), town)
   const withoutOldLake = eastMap({ ...sourceTown, lakes: town.lakes })
-  assert.equal(withoutOldLake.roads.length, sourceTown.roads.length + 1)
+  assert.equal(withoutOldLake.roads.length, sourceTown.roads.length)
   assert.equal(withoutOldLake.lakes, town.lakes)
   assert.ok(sourceTown.lakes.some(([, ring]) => ring === town.infill))
   const grid = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
@@ -7141,19 +7142,15 @@ test('the branches meet the bank trail and stay clear and walkable through the y
     }
   }
   assert.ok(connected.has(places.find((p) => p.id === 'pine-basin').otherWalk.walk.join()))
-  // Trees stand inside the ring that the cars drive round.
+  // Trees stand inside the ring of the track.
   assert.ok(pathDistance(1774.5, 316) > 6)
+  // The hollow is all nature: no car stands in it or in the woods around it.
+  assert.ok(parked.every(([x, z]) => pineDistance(x, z) < -30 && Math.hypot(x - 1790, z - 330) > 250))
 })
 
-test('the dry strip only occupies part of the filled pond and the high meadow crosses the ruts', () => {
+test('the dry strip only occupies part of the filled pond', () => {
   assert.ok(stripDistance(...glade) > 5)
   assert.ok(basinDistance(town.infill, 1652, 92) > 0 && stripDistance(1652, 92) < 0)
-  assert.ok(meadowDistance(...turnToRock) > 5)
-  assert.ok(meadowDistance(1648, 446) < 0)
-  const [x, z] = places.find((p) => p.id === 'church-track').otherWalk.walk
-  assert.ok(meadowDistance(x, z) > 3)
-  assert.ok(ridgeOpening(town, { blocked: () => false }, x, z))
-  assert.deepEqual(walker(town, {}, true, H).start(x, z, 0), { x, z })
 })
 
 test('the upper shelf has a view over young woodland without affecting the rest of the forest', () => {
@@ -7178,7 +7175,7 @@ test('the upper shelf has a view over young woodland without affecting the rest 
   assert.equal(ridgeHeight(1740, 156, 18, surface), 18)
 })
 
-test('the church lookout is clear above the woods and the upper track joins a mapped road', () => {
+test('the church lookout is clear above the woods and no road climbs to it', () => {
   const grid = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
   eastGrade(grid, town)
   const surface = sampler(grid)
@@ -7197,28 +7194,89 @@ test('the church lookout is clear above the woods and the upper track joins a ma
   for (let i = 0; i <= 1; i += 0.005)
     assert.ok(surface(x + (u - x) * i, z + (v - z) * i) < surface(x, z) + 1.55)
   for (const [a, b] of eastPines) assert.ok(player.start(a, b, 0).error)
-  const route = town.roads.filter(([line]) => woodlandRoad(line))
-  assert.equal(route.length, 4)
-  assert.ok(
-    sourceTown.roads.some(([line]) =>
-      line.some(([u, v]) => u === ridgeTrack[0][0] && v === ridgeTrack[0][1]),
-    ),
-  )
-  assert.equal(places.find((p) => p.id === 'church-track').walk, turnToRock)
-  assert.equal(Math.hypot(ledge[0] - turnToRock[0], ledge[1] - turnToRock[1]), 16)
-  for (const line of [ridgeTrack, [turnToRock, ledge]]) {
+  // The nearest road or path keeps to the foot of the hill, or ends on its south shoulder.
+  for (const [line] of town.roads)
+    for (const [a, b] of line) assert.ok(Math.hypot(a - x, b - z) > 190, [a, b])
+  // Nothing stops a walker who pushes through the bushes from the end of that road.
+  for (const line of [[[1633.4, 656.2], [1612, 540], [1612, 480], ledge], [[1625, 440], ledge]]) {
     const path = journey(line)
     for (let i = 0; i < path.length; i += 0.5) {
       const [a, b] = path.at(i)
       assert.deepEqual(player.start(a, b, 0), { x: a, z: b })
-      assert.ok(
-        Math.abs(surface(...path.at(Math.min(i + 0.5, path.length))) - surface(a, b)) <
-          (line === ridgeTrack ? 0.09 : 0.16),
-      )
+      assert.ok(Math.abs(surface(...path.at(Math.min(i + 0.5, path.length))) - surface(a, b)) < 0.24, [a, b])
     }
   }
-  const start = places.find((p) => p.id === 'church-track').walk
-  assert.ok(route.some(([line]) => line.some(([a, b]) => a === start[0] && b === start[1])))
+})
+
+test('dense bushes surround the rock and leave only its top and the view of the dome open', () => {
+  let seed = 1
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const bushes = []
+  plantThicket((x, z) => 0, { rand, bush: (x, z, h) => bushes.push([x, z, h]), birch() {}, tuft() {}, young: [[], [], []], sprouts: [] })
+  assert.ok(bushes.length > 1400 && bushes.length < 3600, bushes.length)
+  assert.ok(bushes.every(([x, z]) => !onKnoll(x, z)))
+  // Every way in from the landward side passes metres of foliage, usually six or more.
+  const deep = []
+  for (let a = 15; a <= 165; a += 5) {
+    const dx = Math.sin(a * Math.PI / 180), dz = -Math.cos(a * Math.PI / 180)
+    let touched = 0
+    for (let r = 8; r < 24; r += 0.5)
+      if (bushes.some(([x, z, h]) => Math.hypot(ledge[0] + dx * r - x, ledge[1] + dz * r - z) < 0.35 * h)) touched++
+    assert.ok(touched > 4, [a, touched])
+    deep.push(touched / 2)
+  }
+  assert.ok(deep.reduce((sum, l) => sum + l) / deep.length > 6, deep)
+  assert.ok(thicketDistance(1612, 480) > 10 && thicketDistance(1648, 446) < 0)
+  const opening = places.find((p) => p.id === 'church-ridge').otherWalk.walk
+  assert.ok(thicketDistance(...opening) > 5 && !onKnoll(...opening))
+})
+
+test('the forest road follows the mapped course round the foot of the hill between dense verges', () => {
+  const [line, width, dirt] = town.roads.find(([l]) => footRoad(l))
+  const [source] = sourceTown.roads.find(([l]) => footRoad(l))
+  assert.ok(dirt && width === roadWidth)
+  // Every mapped point stays where it was, and the eased bends stay close to the map.
+  for (const [x, z] of source) assert.ok(line.some(([a, b]) => a === x && b === z))
+  const mapped = journey(source)
+  for (const [x, z] of line) {
+    let near = Infinity
+    for (let i = 0; i <= mapped.length; i += 0.5) near = Math.min(near, Math.hypot(mapped.at(i)[0] - x, mapped.at(i)[1] - z))
+    assert.ok(near < 5, [x, z, near])
+  }
+  const lanes = town.roads.filter(([l]) => underHill(l))
+  assert.equal(lanes.length, 4)
+  assert.ok(lanes.every(([l, , unpaved]) => unpaved && (footRoad(l) || line.some(([x, z]) => l.some(([a, b]) => a === x && b === z)) ||
+    lanes.some(([o]) => o !== l && !footRoad(o) && l.at(-1).join() === o.at(-1).join() || o.some((p) => p.join() === l.at(-1).join())))))
+  const { walk, otherWalk } = places.find((p) => p.id === 'church-track')
+  for (const [x, z] of [walk, otherWalk.walk]) assert.equal(roadIndex([[line, width, dirt, '', false, null]]).underfoot(x, z)?.line, line)
+  // The ruts lie nearly level with each other, apart from a natural lean of up to 30 cm on
+  // the bend by the lake, and the climb stays walkable.
+  let climb = 0
+  const leans = []
+  for (const p of paces(town, 2)) {
+    const across = H(p.x + p.dx * p.half, p.z + p.dz * p.half) - H(p.x - p.dx * p.half, p.z - p.dz * p.half)
+    leans.push(Math.abs(across))
+    climb = Math.max(climb, Math.abs(H(p.x + p.dz, p.z - p.dx) - H(p.x - p.dz, p.z + p.dx)) / 2)
+  }
+  assert.ok(climb < 0.24, climb)
+  leans.sort((a, b) => a - b)
+  assert.ok(leans.at(-1) < 0.31 && leans[Math.floor(leans.length * 0.9)] < 0.15, leans.slice(-5))
+  // Foliage closes both sides but never stands in the ruts.
+  const plants = { meadow: [], grass: [], flowers: [], trees: [] }, bushes = [], stems = []
+  const roads = roadIndex(town.roads)
+  plantFoothill(town, () => 0, { plants, roads, tree: (x, z) => stems.push([x, z]), bush: (x, z, h) => bushes.push([x, z, h]), sprouts: [] })
+  for (const [x, z, h] of bushes) assert.ok(!roads.blocked(x, z, null, 0.3 + 0.74 * h))
+  for (const [x, z] of [...stems, ...plants.trees]) assert.ok(!roads.blocked(x, z, null, 1.4))
+  let open = 0, all = 0
+  for (const p of paces(town, 6)) {
+    if (!p.main) continue
+    for (const side of [-1, 1]) {
+      all++
+      const x = p.x + p.dx * side * 4.6, z = p.z + p.dz * side * 4.6
+      if (!bushes.some(([a, b, h]) => Math.hypot(a - x, b - z) < 0.6 * h)) open++
+    }
+  }
+  assert.ok(open < all * 0.12, [open, all])
 })
 
 import {

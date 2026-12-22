@@ -8,7 +8,8 @@ import { byYard } from './novYards.js'
 import { waterVisibility, reuseReflection, spareView } from './waterVisibility.js'
 import { snowPrints, winterSand, winterIce } from './lakeWinter.js'
 import { shoreOpening, beachClearing, shoreSurface, sandTrack } from './shoreAccess.js'
-import { meadowDistance, pathDistance, sandDistance, sedgeDistance, stripDistance } from './ridgeClearings.js'
+import { pathDistance, sandDistance, sedgeDistance, stripDistance } from './ridgeClearings.js'
+import { thicketDistance } from './churchThicket.js'
 import { ridgeHeight, basinDistance, pineDistance } from './eastRidge.js'
 import { gritShader, eastSurface, parishSoil, noise } from './stoneSurface.js'
 import { bogLevel } from './volkovskoye.js'
@@ -659,7 +660,7 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
             z = grid.getZ(k)
           fill[4 * k] = pack((Math.max(basinDistance(infill, x, z), pineDistance(x, z)) + 4) / 9)
           fill[4 * k + 1] = pack((Math.max(stripDistance(x, z), sedgeDistance(x, z)) + 5) / 10)
-          fill[4 * k + 2] = pack((meadowDistance(x, z) + 5) / 10)
+          fill[4 * k + 2] = pack((thicketDistance(x, z) + 5) / 10)
           // Feet and tyres wear the ground a little beyond the drawn tracks.
           fill[4 * k + 3] = pack(1 - Math.min(sandDistance(x, z), pathDistance(x, z) + 2.1) / 6)
         }

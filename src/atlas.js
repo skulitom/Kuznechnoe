@@ -1,4 +1,5 @@
-import { dryStrip, highMeadow, pinePaths } from './ridgeClearings.js'
+import { dryStrip, pinePaths } from './ridgeClearings.js'
+import { thicket } from './churchThicket.js'
 import { markerColor } from './partyPlayers.js'
 import { cutThroughs } from './pioneerGreen.js'
 import { shopBays, shopWalks } from './shopApproaches.js'
@@ -10,8 +11,8 @@ import { centreRoofs, centreFences, centrePlatforms, waysideCross } from './cent
 import { mast, radioHut, hutPath, brickHouse, brickPath, workshop, yardEntry, blueStop, platform, layBy } from './mastPlan.js'
 import { walks, seats, press, blueBooth } from './retailPlan.js'
 import { fairDrive, fairPaving, counters, kioskId, pavilions } from './fairPlan.js'
-import { highTrack, woodlandRoad, turnToRock, ledge, pineTrail } from './eastRidge.js'
-import { parking, pineBasin, sedgeHollow } from './hollowPlan.js'
+import { woodlandRoad, pineTrail } from './eastRidge.js'
+import { openSand, pineBasin, sedgeHollow } from './hollowPlan.js'
 import { joinMarsh } from './railMarsh.js'
 import { streamWidth } from './streams.js'
 import { market, marketApron, marketLawns, outsideMarket, storeShed, serviceApron, docks, centre, stairways, platformRadius, flags } from './novostroyekPlan.js'
@@ -111,7 +112,6 @@ export function atlas(canvas, data, H) {
     view.x += a - X
     view.z += b - Z
   }
-  const rockAccess = [turnToRock, ledge]
   const paths = new WeakMap()
   function path(line) {
     if (!paths.has(line)) {
@@ -168,8 +168,8 @@ export function atlas(canvas, data, H) {
     if (data.infill) fill(dryStrip, '#ddca9e')
     fill(pineBasin, '#cfd3a2')
     fill(sedgeHollow, '#b5c994')
-    fill(parking, '#ddca9e')
-    fill(highMeadow, '#d9dda3')
+    fill(openSand, '#ddca9e')
+    fill(thicket, '#c4d7a9')
     relief ??= hillshade(H)
     c.drawImage(relief, -2800, -2800, 5600, 5600)
     for (const [, p, holes] of lakes) {
@@ -222,7 +222,7 @@ export function atlas(canvas, data, H) {
     }
     // A separate casing pass keeps intersections open.
     for (const [line, w] of data.roads) {
-      if (w < 4 || isSpur(line) || highTrack(line) || (s > .52 && fairDrive(line))) continue
+      if (w < 4 || isSpur(line) || (s > .52 && fairDrive(line))) continue
       if (s > .62 && !outsideMarket(line)) continue
       const width = Math.max(w, (w >= 5 ? 3.3 : 1.65) / s)
       stroke(line, w >= 5 ? '#b9ae92' : '#cdc8b5', width + 1.7 / s)
@@ -235,13 +235,6 @@ export function atlas(canvas, data, H) {
       const size = Math.max(w, (w >= 5 ? 3.3 : w >= 4 ? 1.65 : 1.05) / s)
       if (fairDrive(line) && s > .52) continue
       if (isSpur(line)) continue
-      if (highTrack(line)) {
-        c.setLineDash([4.9 / s, 3.1 / s])
-        stroke(line, '#956f49', Math.max(1.62 / s, 1.85))
-        stroke(rockAccess, '#956f49', Math.max(1.3 / s, 1.21))
-        c.setLineDash([])
-        continue
-      }
       const turnout = line[0][0] === -814.8 && line[0][1] === -1589.6
       stroke(line, dirt || yardLane(line) || woodlandRoad(line) || turnout ? '#f6e3bf' : '#fffff5', size)
     }

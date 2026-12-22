@@ -112,7 +112,7 @@ def eastern_places(mobile=False):
         ('sadovaya','Садовая, 3','Sadovaya 3',1231.617,-273.137,131,44),
         ('pioner10','Пионерская, 10','Pionerskaya 10',1213.263,-275.472,332,45),
         ('pioner13','Пионерская, 13','Pionerskaya 13',1294.9,-309.75,24.9,40.6),
-        ('church-track','Лесная дорога','Woodland track',1600,460,184,56),
+        ('church-track','Лесная дорога','Woodland track',1350.4,546.8,139,56),
         ('church','Храм Георгия','St George’s Church',1202.47,392.68,176.69,32.76)
     ]:
         p.evaluate("id=>location.hash='view='+id",key)

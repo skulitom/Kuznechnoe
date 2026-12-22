@@ -1,4 +1,4 @@
-import { hollowTracks, parking, sedgeHollow } from './hollowPlan.js'
+import { hollowTracks, openSand, sedgeHollow } from './hollowPlan.js'
 import { outlineDistance } from './outline.js'
 export { outlineDistance }
 
@@ -10,13 +10,6 @@ export const dryStrip = [
   [1702, 29], [1732, 42], [1757, 58], [1787, 83], [1774, 92],
   [1750, 96], [1729, 84], [1696, 73], [1671, 83], [1624, 78],
   [1606, 66], [1589, 58], [1575, 34],
-]
-
-export const highMeadow = [
-  [1569, 426], [1583, 415], [1608, 417], [1627, 426], [1625, 443],
-  [1632, 461], [1641, 476], [1640, 491], [1628, 501], [1622, 518],
-  [1624, 535], [1614, 551], [1603, 538], [1595, 522], [1585, 503],
-  [1580, 481], [1581, 461], [1574, 449],
 ]
 
 // Estimated, unpaved approach. Share its centre with the atlas and the
@@ -50,20 +43,15 @@ export function pathDistance(x, z) {
   return Math.max(0, best)
 }
 
-// Metres to the sand where the cars stand, 0 on it.
+// Metres to the bare sand beside the ring, 0 on it.
 export function sandDistance(x, z) {
   if (x < 1770 || x > 1848 || z < 280 || z > 350) return 12
-  return Math.min(12, Math.max(0, -outlineDistance(parking, x, z)))
+  return Math.min(12, Math.max(0, -outlineDistance(openSand, x, z)))
 }
 
 export function sedgeDistance(x, z) {
   if (x < 1761 || x > 1900 || z < 407 || z > 466) return -32
   return outlineDistance(sedgeHollow, x, z)
-}
-
-export function meadowDistance(x, z) {
-  if (x < 1554 || x > 1655 || z < 400 || z > 565) return -32
-  return outlineDistance(highMeadow, x, z)
 }
 
 export function stripDistance(x, z) {

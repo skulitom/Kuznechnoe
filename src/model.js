@@ -28,7 +28,7 @@ import { forestTracks, isSpur } from './forestPlan.js'
 import { noise as forestNoise } from './stoneSurface.js'
 import { parish } from './church.js'
 import { churchFloor } from './churchPlan.js'
-import { highTrack } from './eastRidge.js'
+import { footRoad, underHill } from './foothillRoad.js'
 import { pineTracks } from './ridgeClearings.js'
 import { atGardenTurn } from './centrePlan.js'
 import * as T from 'three'
@@ -629,8 +629,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       strip(forestLane, line, w + 0.66, 0.054, 0xb7a48c, 5.16)
       continue
     }
-    if (highTrack(line)) {
-      strip(forestLane, line, 3.67, 0.067, 0xbaa28d, 5.16)
+    if (underHill(line)) {
+      const main = footRoad(line)
+      strip(forestLane, line, w + 0.7, main ? 0.067 : 0.058, main ? 0xcbb49d : 0xbaa28d, 5.16)
       continue
     }
     if (line === busLoop?.entry || line === busLoop?.exit) continue
