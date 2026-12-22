@@ -9021,7 +9021,7 @@ test('plant, light and launch the last rocket with a shared fuse and timed explo
   assert.equal(sent.length, 1)
   assert.equal(sent[0].z, 1.1)
   assert.equal(sent[0].y, 7)
-  assert.ok(!s.planted)
+  assert.deepEqual(s.planted, [])
   const parsed = readRocket(JSON.stringify(sent[0]))
   assert.deepEqual(parsed, sent[0])
   remote.receive(parsed)

@@ -65,7 +65,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, rocketAction, catLocations, quarry }) {
+export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, rocketAction, aimedRocket, catLocations, quarry }) {
   let page, resumeLook, timer, catTab
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
@@ -216,20 +216,22 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         ${!bag.sparklers || s.sparkTime ? '' : `<button data-move="sparklers">${icon(storedSparks ? Backpack : Archive, 15)} ${storedSparks ? retrieve : tr('Отложить', 'Store')}</button>`}
       </div>
     </div>`
+    const planted = s.planted.length, aimed = planted && aimedRocket()
     const rockets = `<div class="item">
       <div class="entry">${icon(Rocket, 36)}
         <div><b>${labels.rockets} × ${bag.rockets}</b>
-        <small>${tr('Солнышко · 2 этаж', 'Solnishko · Upstairs')}</small></div>
+        <small>${planted ? tr('Установлено: ', 'Planted: ') + planted : tr('Солнышко · 2 этаж', 'Solnishko · Upstairs')}</small></div>
         ${shortcut('rockets')}
       </div>
       <div class="itemActions">
-        ${archived && !s.planted ? '' : `<button data-rocket="hold" ${disabled}>${s.planted ? tr('Забрать', 'Retrieve') : s.rocket ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')} · X</button>`}
+        ${(archived || !bag.rockets) && !aimed ? '' : `<button data-rocket="hold" ${disabled}>${aimed ? tr('Забрать', 'Retrieve') : s.rocket ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')} · X</button>`}
         ${!bag.rockets ? '' : `<button data-move="rockets">${icon(archived ? Backpack : Archive, 15)} ${archived ? retrieve : tr('Отложить', 'Store')}</button>`}
       </div>
-      ${archived && !s.planted ? '' : `<div class="itemActions">
+      ${(archived || !bag.rockets) && !aimed ? '' : `<div class="itemActions">
         <button data-rocket="drop" ${!bag.rockets || archived ? 'disabled' : disabled}>${tr('Положить', 'Drop one')} · Z</button>
-        <button data-rocket="launch" ${disabled}>${s.planted ? tr('Поджечь', 'Light fuse') : tr('Установить', 'Plant')} · R</button>
+        <button data-rocket="launch" ${disabled}>${aimed ? tr('Поджечь', 'Light fuse') : tr('Установить', 'Plant')} · R</button>
       </div>`}
+      ${planted ? `<div class="itemActions"><button data-rocket="collect" ${disabled}>${tr('Собрать все установленные', 'Collect all planted')} · ${planted}</button></div>` : ''}
     </div>`
     const snowball = `<div class="item">
       <div class="entry">${icon(Snowflake, 36)}
@@ -259,7 +261,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       </div>
     </div>`
     }
-    const cards = { ...Object.fromEntries(crackerIds.map(id => [id, bag.crackers(id) && banger(id)])), ...Object.fromEntries(cans.map(c => [c.id, bag.cans.has(c.id) && spray(c)])), lens, rockets: (bag.rockets || s.planted) && rockets,
+    const cards = { ...Object.fromEntries(crackerIds.map(id => [id, bag.crackers(id) && banger(id)])), ...Object.fromEntries(cans.map(c => [c.id, bag.cans.has(c.id) && spray(c)])), lens, rockets: (bag.rockets || planted) && rockets,
       sparklers: (bag.sparklers || s.sparkler) && sparklers, snowball: s.hasSnowball && snowball }
     return `<small class="slotHint">${tr('Цифра берёт предмет или убирает его. Нажмите на номер, чтобы сменить клавишу.',
       'Press a number to hold or put away an item. Select its number to change the key.')}</small>` + [false, true].map(archive => {
@@ -297,7 +299,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
   function render(view, focus) {
     page = view
 
-    const itemTypes = 1 + Number(!!(bag.rockets || s.planted)) + Number(!!(bag.sparklers || s.sparkler)) + Number(!!s.hasSnowball) + bag.cans.size +
+    const itemTypes = 1 + Number(!!(bag.rockets || s.planted.length)) + Number(!!(bag.sparklers || s.sparkler)) + Number(!!s.hasSnowball) + bag.cans.size +
       crackerIds.filter(id => bag.crackers(id)).length
     const apps = {
       achievements: [tr('Достижения', 'Achievements'), Trophy, bag.earned.size, Object.keys(badges).length],

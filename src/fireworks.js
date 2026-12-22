@@ -3,9 +3,11 @@ import { partySize } from './partyPlayers.js'
 import { club, clubPoint } from './plazas.js'
 
 export const ascent = 1.55, lifetime = ascent + 2.85
-const interval = .85
+const interval = .6
 export const fuseTime = 2
-export const maxShells = partySize * Math.ceil(lifetime / interval)
+export const maxShells = partySize * Math.ceil((fuseTime + lifetime) / interval)
+// A row of a dozen still fits in one network message.
+export const maxPlanted = 12
 
 export function readDrop(raw) {
   let p
@@ -14,6 +16,17 @@ export function readDrop(raw) {
   const { x, y, z } = p
   if ([x, y, z].every(Number.isFinite) && x >= bounds.west && x <= bounds.east &&
       z >= bounds.north && z <= bounds.south && y >= -50 && y <= 300) return { x, y, z }
+}
+
+// The rockets someone has left standing, as sent to friends.
+export const writePlanted = points => JSON.stringify(points.map(({ x, y, z }) =>
+  [x, y, z].map(n => Math.round(n * 1000) / 1000)))
+export function readPlanted(text) {
+  let list
+  try { list = JSON.parse(text) } catch { return }
+  if (!Array.isArray(list) || list.length > maxPlanted) return
+  const points = list.map(p => Array.isArray(p) ? readDrop(JSON.stringify({ x: p[0], y: p[1], z: p[2] })) : null)
+  if (points.every(Boolean)) return points
 }
 
 export const withinReach = (item, pose) => item && pose && Math.abs(item.y - pose.y) < .92 &&
@@ -62,6 +75,7 @@ export function rocketPath(shot, age, out) {
 
 export function fireworks({ s, player, bag, inside, sound, send }) {
   const shells = []
+  if (s) s.planted ??= []
   let cooldown = 0
   let countdown = 5, volley = 0
   function receive(shot) {
@@ -74,35 +88,57 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
     shells.push({ ...shot, age: age - (shot.fuse ? fuseTime : 0), peak })
     sound(shot.fuse ? 'fuse' : 'launch', shot)
   }
-  function canLight() {
-    const p = s.planted
-    if (!withinReach(p, { x: s.x, y: player.surface(s.x, s.z), z: s.z })) return false
-    const dx = p.x - s.x, dz = p.z - s.z
-    if (Math.hypot(dx, dz) > .6 && -dx * Math.sin(s.yaw) - dz * Math.cos(s.yaw) < 0) return false
-    for (let i = 1; i < 10; i++) {
-      if (player.snowBlocked(s.x + dx * i / 10, p.y + .45, s.z + dz * i / 10)) return false
+  const spare = () => bag.rockets > 0 && !bag.stored.has('rockets')
+  // The planted rocket in front of you. With another one ready in your hand
+  // you have to look straight at it, so a row of them can stand close together.
+  function target() {
+    if (!s.planted.length || s.mode !== 'walk') return
+    const pose = { x: s.x, y: player.surface(s.x, s.z), z: s.z }
+    const direct = s.rocket && spare()
+    let nearest, best = Infinity
+    for (const p of s.planted) {
+      if (!withinReach(p, pose)) continue
+      const dx = p.x - s.x, dz = p.z - s.z
+      const d = Math.hypot(dx, dz)
+      const ahead = d ? (-dx * Math.sin(s.yaw) - dz * Math.cos(s.yaw)) / d : 1
+      const score = d + 3 * (1 - ahead)
+      if (score >= best || (d > (direct ? .3 : .6) && ahead < (direct ? .95 : 0)) || hidden(p, dx, dz)) continue
+      nearest = p
+      best = score
     }
-    return true
+    return nearest
+  }
+  function hidden(p, dx, dz) {
+    for (let i = 1; i < 10; i++) {
+      if (player.snowBlocked(s.x + dx * i / 10, p.y + .45, s.z + dz * i / 10)) return true
+    }
+    return false
+  }
+  // Leaves room around those still standing and those about to take off.
+  const crowded = p => [...s.planted, ...shells.filter(h => h.age < 0)].some(q =>
+    Math.abs(q.y - p.y) < 1 && Math.hypot(q.x - p.x, q.z - p.z) < .35)
+  function take(p) {
+    s.planted = s.planted.filter(q => q !== p)
   }
   function launch() {
     if (s.mode !== 'walk' || cooldown > 0) return
-    if (!s.planted && !bag.rockets) return 'empty'
-    if (!s.planted && bag.stored.has('rockets')) return 'stored'
+    const lit = target()
+    if (!lit && !spare()) return s.planted.length ? 'closer' : bag.rockets ? 'stored' : 'empty'
     if (inside(s.x, s.z) && !player.onRoof) return 'inside'
     if (s.swimming || player.climbing || s.seat || s.jump > 0 || s.onShoulders || player.onRoof) return 'ground'
-    if (!s.planted) {
+    if (!lit) {
+      if (s.planted.length >= maxPlanted) return 'enough'
       const p = player.dropPoint()
-      if (!p || inside(p.x, p.z) || Math.hypot(p.x - s.x, p.z - s.z) < .55) return 'blocked'
+      if (!p || inside(p.x, p.z) || Math.hypot(p.x - s.x, p.z - s.z) < .55 || crowded(p)) return 'blocked'
       if (!bag.useRocket()) return
-      s.planted = p
+      s.planted = [...s.planted, p]
       return 'planted'
     }
-    if (!canLight()) return 'closer'
     const shot = {
-      ...s.planted, fuse: true, yaw: Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw)), angle: 1.48,
+      ...lit, fuse: true, yaw: Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw)), angle: 1.48,
       seed: Math.floor(Math.random() * 0x100000000), at: Date.now(),
     }
-    s.planted = null
+    take(lit)
     cooldown = interval
     receive(shot)
     send(shot)
@@ -146,5 +182,5 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
     }
     return true
   }
-  return { launch, receive, shells, step, canLight }
+  return { launch, receive, shells, step, target, take }
 }

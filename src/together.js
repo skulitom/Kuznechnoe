@@ -14,6 +14,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   let waving = 0, reply = 0
   const others = []
   const visitors = new Map()
+  // The rockets each friend has left standing, by player.
+  const standing = new Map()
   const catchSpark = sparkCatcher()
   const playerName = slot => tr('Игрок ', 'Player ') + (slot + 1)
   const number = slot => `<i class="playerNumber" style="--jacket:${markerColor(slot)}">${slot + 1}</i>`
@@ -146,6 +148,13 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     onPaint,
     nextPaint,
     onRocket,
+    planted: () => s.planted,
+    onPlanted(points, slot) {
+      standing.set(slot, points)
+      const p = others.find(o => o.slot === slot)
+      if (p) p.planted = points
+      invalidate()
+    },
     onCracker,
     onPickup,
     onItems: invalidate,
@@ -161,7 +170,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const entry = visitor(slot)
       const index = others.findIndex(o => o.slot === slot)
       const old = others[index]
-      const current = { ...p, slot }
+      const current = { ...p, slot, planted: standing.get(slot) }
       if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => current[k] !== old[k])) {
         entry.moving = 0.64
         if (old && ((p.lens && !old.lens) || (p.rocket && !old.rocket) || (p.sparkler && !old.sparkler) || (p.snowball && !old.snowball) || (p.can && p.can !== old.can) || (p.cracker && p.cracker !== old.cracker))) {
@@ -179,6 +188,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       }
     },
     removed(slot) {
+      standing.delete(slot)
       const i = others.findIndex(p => p.slot === slot)
       if (i < 0) return
       others.splice(i, 1)
@@ -207,6 +217,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         s.wave = null
         hud.hidden = true
         others.length = 0
+        standing.clear()
         for (const entry of visitors.values()) {
           entry.incoming = 0
           entry.avatar.update(null)

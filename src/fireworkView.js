@@ -139,10 +139,9 @@ export function fireworkView(scene, reduced) {
   const p = new T.Vector3()
   return (shells, local, others) => {
     used = 0
-    if (local) place(local)
-    for (const p of others ?? []) {
-      const q = p.planted
-      if (q && !shells?.some(h => h.fuse && Math.hypot(h.x - q.x, h.z - q.z) < .03)) place(q)
+    for (const p of local ?? []) place(p)
+    for (const { planted } of others ?? []) for (const q of planted ?? []) {
+      if (!shells?.some(h => h.fuse && Math.hypot(h.x - q.x, h.z - q.z) < .03)) place(q)
     }
     for (const shot of shells ?? []) if (shot.age < 0) place(shot, shot.age)
     for (let i = used; i < planted.length; i++) planted[i].model.visible = false

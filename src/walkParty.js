@@ -3,7 +3,7 @@ import { sparkLife } from './snowPlay.js'
 import { skies, periods, events } from './conditions.js'
 import { partySize } from './partyPlayers.js'
 import { blastCooldown } from './quarry.js'
-import { readRocket, readDrop, withinReach } from './fireworks.js'
+import { readRocket, readDrop, readPlanted, writePlanted, withinReach } from './fireworks.js'
 import { canIds, sprayReach } from './sprayPlan.js'
 import { crackerIds } from './crackerPlan.js'
 import { readCracker } from './crackers.js'
@@ -42,7 +42,6 @@ export function position(s, player) {
     ...(s.sparkler && { sparkTime: round(s.sparkTime || 0), ...(s.reaching && { stroke: s.stroke }) }),
     ...(s.can && { can: canIds.indexOf(s.can), ...(s.spraying && { spray: round(s.spraying) }) }),
     ...(s.cracker && { cracker: crackerIds.indexOf(s.cracker), ...(s.crackerLit > 0 && { lit: true }) }),
-    ...(s.planted && { planted: { x: round(s.planted.x), y: round(s.planted.y), z: round(s.planted.z) } }),
     depth: round(s.immersion),
     upper: !!s.sunUpper,
     roof: player.onRoof,
@@ -103,10 +102,6 @@ export function readPosition(raw) {
       pose.reaching = true
     }
   }
-  if (p.planted) {
-    const point = readDrop(JSON.stringify(p.planted))
-    if (point) pose.planted = point
-  }
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
   return pose
@@ -139,7 +134,7 @@ const guestSlots = Array.from({ length: partySize - 1 }, (_, i) => i + 1)
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onPickup, onItems, tvTime, onTV, conditions, onConditions }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, onPickup, onItems, tvTime, onTV, conditions, onConditions }) {
   let room = null
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
@@ -214,7 +209,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       r.links.delete(link.id)
       link.conn.close()
       if (!host) return end(reason, false)
-      for (const { conn, sent } of r.links.values()) {
+      for (const { conn, sent, standing } of r.links.values()) {
+        standing.delete(link.id)
         // A departure must precede any new occupant reusing this slot.
         if (sent.delete(link.id) && conn.open) conn.send('left ' + link.id)
       }
@@ -252,7 +248,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             if (!r.slot) return end(data === 'full' ? 'full' : 'invalid', false)
           }
           clearTimeout(timeout)
-          link = { id, conn, lastSeen: Date.now(), ready: false, sendConditions: host, sent: new Map() }
+          link = { id, conn, lastSeen: Date.now(), ready: false, sendConditions: host, sent: new Map(), standing: new Map() }
           if (host && tvTime) link.sendTV = true
           r.links.set(id, link)
           status('connected')
@@ -374,9 +370,17 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           const channel = shot.celebration ? 'town' : source
           const previous = link.rockets.get(channel)
           if (previous && (now < previous.next || previous.seed === shot.seed && previous.at === shot.at)) return
-          link.rockets.set(channel, { next: now + 500, seed: shot.seed, at: shot.at })
+          link.rockets.set(channel, { next: now + 300, seed: shot.seed, at: shot.at })
           if (host) broadcast('rocket ' + JSON.stringify(shot), source, true)
           onRocket?.(shot)
+          return
+        }
+        // Everything a player has planted. The host passes on the latest list.
+        if (data.startsWith('planted ')) {
+          const points = link.ready && readPlanted(data.slice(8))
+          if (!points) return
+          if (host) link.planted = writePlanted(points)
+          onPlanted?.(points, source)
           return
         }
         if (data.startsWith('cracker ')) {
@@ -441,6 +445,13 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (!active()) return
       const now = Date.now()
       let message
+      // Rockets left standing are sent when they change, and to late joiners.
+      const own = writePlanted(planted?.() ?? [])
+      function stand(link, id, list) {
+        if (!list || (link.standing.get(id) ?? '[]') === list) return
+        link.conn.send((id === r.slot ? '' : 'from ' + id + ' ') + 'planted ' + list)
+        link.standing.set(id, list)
+      }
       for (const link of r.links.values()) {
         if (now - link.lastSeen > (link.ready ? 35000 : 15000)) {
           drop(link)
@@ -465,10 +476,14 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         // Existing guests arrive before the initial host pose so the new
         // walker can avoid their positions when choosing a spawn.
         if (host) {
-          for (const { id, pose } of r.links.values()) {
-            if (id === link.id || !pose || sent.get(id) === pose) continue
-            conn.send('from ' + id + ' ' + pose)
-            sent.set(id, pose)
+          for (const { id, pose, planted } of r.links.values()) {
+            if (id === link.id || !pose) continue
+            if (sent.get(id) !== pose) {
+              conn.send('from ' + id + ' ' + pose)
+              sent.set(id, pose)
+            }
+            // A new guest ignores these until the host's own pose has arrived.
+            if (link.ready) stand(link, id, planted)
           }
         }
         if (!message) {
@@ -482,6 +497,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           link.lastSend = now
           link.lastPose = message
         }
+        if (link.ready) stand(link, r.slot, own)
         // Late joiners get the older strokes first, a few packets at a time.
         for (let i = 0; i < 3 && link.ready && nextPaint && canSend(conn); i++) {
           const strokes = nextPaint(link, !host)

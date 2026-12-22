@@ -71,7 +71,7 @@ import { thunderstorm } from './thunderstorm.js'
 import { snowPlay } from './snowPlay.js'
 import { sprayPaint } from './spray.js'
 import { cans, isCan, nozzles } from './sprayPlan.js'
-import { fireworks, nearbyRocket } from './fireworks.js'
+import { fireworks, maxPlanted, nearbyRocket } from './fireworks.js'
 import { drawnGround } from './surfaces.js'
 import { crackerPlay } from './crackers.js'
 import { crackerKinds, isCracker } from './crackerPlan.js'
@@ -252,7 +252,7 @@ function help() {
     <p>${icon(Move)}<span><b>Перемещение</b> Перетаскивайте вид правой кнопкой мыши или двумя пальцами. Можно использовать стрелки. Двойной щелчок приближает выбранное место.</span></p>
     <p>${icon(Footprints)}<span><b>Прогулка</b> Идите с помощью WASD (ЦФЫВ) или стрелок. Для бега удерживайте Shift, для прыжка нажмите пробел. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Для ускорения удерживайте Shift или кнопку «Быстрее» на телефоне. Зимой по льду можно ходить. Чтобы присесть на ходу или на бегу, удерживайте C (С). Ctrl используйте со стрелками. Чтобы включить или выключить фонарик, нажмите F (А) или коснитесь его значка. В полноэкранном режиме (G) с захватом мыши браузер может разрешить Ctrl с WASD. Иначе Ctrl+W закрывает вкладку, а Ctrl+Shift+W — окно. Чтобы перелезть через забор или забраться на уступ, прыгните и продолжайте идти вперёд. У низкой крыши повернитесь к краю и прыгните. Если дотянетесь, то подтянетесь автоматически. Кнопка с динамиком или клавиша N (Т) включает и выключает звуки игры, в том числе шум касс в «Пятёрочке» и хруст снега зимой. Щёлкните по сцене, чтобы осматриваться мышью. Esc вернёт курсор. У дверей «Пятёрочки» и «Солнышка» нажмите E (У) или коснитесь кнопки на экране. Так же можно поднять откидную часть прилавка в «Солнышке». Чтобы сесть на скамейку или в кресло электрички, посмотрите на свободное место и нажмите E (У) или коснитесь кнопки «Сесть». Чтобы встать, нажмите E ещё раз, пробел или начните идти. В квартире на втором этаже дома 4 на улице Новостроек так же можно сесть на диван, прилечь на кровать и открыть окно. На телефоне двигайтесь джойстиком и поворачивайте камеру пальцем.</span></p>
     <p>${icon(Hand)}<span><b>Вместе</b> Нажмите V (М), чтобы помахать рукой. В одной прогулке может быть до четырёх человек. Цвет стрелки совпадает с курткой игрока. У каждого своя карта и камера, а время года, погода, время суток и события общие.</span></p>
-    <p>${icon(Rocket)}<span><b>Бенгальские огни и ракеты</b> На втором этаже «Солнышка» посмотрите на ракеты слева или огни справа и нажмите E (У). Выбранный предмет окажется в руке. В наборе по 6 штук бесплатно. Y (Н) — взять бенгальский огонь или убрать. ЛКМ зажигает его. Удерживайте ЛКМ и водите по снегу, чтобы рисовать. Поднесите горящий огонь к незажжённому огню друга, и он тоже загорится. X (Ч) — взять или убрать ракету. На улице нажмите ЛКМ или R (К) дважды, сначала чтобы поставить ракету, затем чтобы поджечь фитиль. Z (Я) — положить ракету для друзей. Подобрать может любой клавишей E. Предметы также доступны в инвентаре телефона.</span></p>
+    <p>${icon(Rocket)}<span><b>Бенгальские огни и ракеты</b> На втором этаже «Солнышка» посмотрите на ракеты слева или огни справа и нажмите E (У). Выбранный предмет окажется в руке. В наборе по 6 штук бесплатно. Y (Н) — взять бенгальский огонь или убрать. ЛКМ зажигает его. Удерживайте ЛКМ и водите по снегу, чтобы рисовать. Поднесите горящий огонь к незажжённому огню друга, и он тоже загорится. X (Ч) — взять или убрать ракету. На улице нажмите ЛКМ или R (К), чтобы поставить ракету. Отвернитесь и поставьте рядом ещё, до 12 штук. Чтобы поджечь фитиль, посмотрите на ракету вблизи и нажмите ещё раз. X (Ч) забирает ракету, на которую вы смотрите. Z (Я) — положить ракету для друзей. Подобрать может любой клавишей E. Предметы также доступны в инвентаре телефона.</span></p>
     <p>${icon(PartyPopper)}<span><b>Петарды</b> Там же, слева от ракет, лежат петарды. Маленькие «Дятлы» зажигают о коробок, у больших «Филинов» есть фитиль. Возьмите пачку клавишей E (У) и выйдите на улицу. Нажмите ЛКМ или коснитесь экрана, чтобы зажечь, и ещё раз, чтобы бросить. Долго в руке не держите. В озере они хлопают под водой. Клавиши 8 и 9 берут и убирают петарды.</span></p>
     <p>${icon(SprayCan)}<span><b>Краска</b> В посёлке спрятаны три баллончика, под цвет того, что рядом. Подойдите вплотную и нажмите E (У). Удерживайте ЛКМ или палец на экране и ведите взглядом по стене или земле. Колесо мыши, R (К) или круглая кнопка на экране меняют толщину линии. Краска и найденные баллончики остаются до перезагрузки страницы.</span></p>
     <p>${icon(Smartphone)}<span><b>Телефон</b> Нажмите Q (Й), чтобы посмотреть достижения, кошек, секреты и инвентарь. Чтобы добавить кошку в альбом, погладьте её клавишей E (У) или нажмите на лапку. В разделе «Кошки → Гости» указано, когда и в какую погоду искать каждую кошку. Для поворота камеры используйте J и L. В режиме прогулки клавиши 1–9 и 0 берут и убирают предметы. Номера можно менять в инвентаре. ЛКМ — посмотреть в бинокль или опустить его, B — быстрый просмотр.</span></p>
@@ -270,7 +270,7 @@ function help() {
     <p>${icon(Move)}<span><b>Move</b> Right-drag, use two fingers or press the arrow keys. Double-click the ground to move closer.</span></p>
     <p>${icon(Footprints)}<span><b>Walk</b> Move with WASD or arrows, hold Shift to run and press Space to jump. Walk into a lake to start swimming automatically. Hold Shift or the Faster button on touchscreens to swim faster. In winter you can walk on the ice. Hold C to crouch while walking or running. Ctrl also works with the arrow keys. Press F or tap the flashlight to switch it on or off. For Ctrl with WASD, press G and use mouse look in a browser that allows keyboard lock. Otherwise Ctrl+W can close the tab and Ctrl+Shift+W can close the window. To get over a fence or onto a ledge, jump and keep moving toward it. Face a low roof and jump near the edge to pull yourself up automatically if it’s within reach. Press N or use the speaker button to toggle game sounds, including the tills at Pyaterochka and the crunch of snow in winter. Click the scene to look with your mouse. Esc releases it. Face the doors at Pyaterochka or Solnishko and press E or tap the prompt. Use the same control for the counter hatch in Solnishko. Face a bench or a blue seat on the commuter train, then press E or tap Sit down. To get up, press E again, press Space or start walking. In the second-floor flat at 4 Novostroyek you can also sit on the couches, lie on the beds and open the windows. On touchscreens use the stick and swipe to look.</span></p>
     <p>${icon(Hand)}<span><b>Together</b> Press V to wave. Up to four people can walk together. Each arrow matches a player’s jacket. Maps and cameras are independent. Anyone can change the season, weather, time of day and event for everyone.</span></p>
-    <p>${icon(Rocket)}<span><b>Sparklers and rockets</b> At the upstairs till in Solnishko, aim at the rockets on the left or sparklers on the right and press E. You hold what you pick and get six of each for free. Y holds or puts away a sparkler. Left-click to light it, then hold and aim at nearby snow to draw. Hold it to a friend’s unlit sparkler to light theirs. X holds or puts away a rocket. Outside, left-click or press R once to plant it and again to light the fuse. Z drops a rocket for anyone to pick up with E. You can also use your phone’s Inventory.</span></p>
+    <p>${icon(Rocket)}<span><b>Sparklers and rockets</b> At the upstairs till in Solnishko, aim at the rockets on the left or sparklers on the right and press E. You hold what you pick and get six of each for free. Y holds or puts away a sparkler. Left-click to light it, then hold and aim at nearby snow to draw. Hold it to a friend’s unlit sparkler to light theirs. X holds or puts away a rocket. Outside, left-click or press R to plant it. Turn aside to plant more, up to 12. To light a fuse, look at a rocket up close and press again. X takes back the one you’re looking at. Z drops a rocket for anyone to pick up with E. You can also use your phone’s Inventory.</span></p>
     <p>${icon(PartyPopper)}<span><b>Firecrackers</b> The same till has firecrackers to the left of the rockets. Little Woodpeckers strike on their own box, and big Eagle Owls have a fuse. Press E to take a pack and go outside. Left-click or tap once to light one and again to throw it. Don’t hold on to it for long. In a lake they go off under water. Keys 8 and 9 hold them or put them away.</span></p>
     <p>${icon(SprayCan)}<span><b>Spray paint</b> Three cans are hidden around town, each the colour of whatever is beside it. Get close and press E to pick one up. Hold the left mouse button or a finger on the screen and look along a wall or the ground to paint. Turn the mouse wheel, press R or tap the round button for a thin, medium or wide line. The paint and the cans you found last until you reload the page.</span></p>
     <p>${icon(Smartphone)}<span><b>Phone</b> Press Q for achievements, cats, secrets and inventory. Press E or tap the paw to pet a cat and add it to your album. Check Cats → Visitors for the time, season or weather each visitor needs. J and L turn the camera. In Walk mode, press 1–9 or 0 to hold or put away an item. Change its number in Inventory. With binoculars in hand, click to look through them or lower them. B toggles zoom directly.</span></p>
@@ -1112,8 +1112,8 @@ function toggleItem(id) {
   if (isCan(id)) return holdCan(id)
   if (id === 'snowball' && !s.hasSnowball)
     return tell(tr('Зимой слепите снежок, глядя на снег', 'Look down at snow in winter to make a snowball'), 2100)
-  if (id === 'rockets' && !bag.rockets && s.planted)
-    return tell(tr('X · Забрать ракету', 'X · Retrieve planted rocket'), 1600)
+  if (id === 'rockets' && !bag.rockets && s.planted.length)
+    return tell(tr('Посмотрите на ракету вблизи и нажмите X, чтобы забрать', 'Look at a planted rocket up close and press X to take it back'), 2400)
   if ((id === 'rockets' || id === 'sparklers') && !bag[id])
     return tell(tr('Бесплатный набор на втором этаже «Солнышка»', 'Free pack upstairs at Solnishko'), 2000)
   if (isCracker(id) && !bag.crackers(id))
@@ -1176,12 +1176,21 @@ function rocketAction(action) {
     dirty = true
     return
   }
-  if (s.planted && action === 'hold') {
-    s.planted = null
+  if (action === 'collect') {
+    const count = s.planted.length
+    if (!count) return
+    s.planted = []
+    bag.takeRockets(count)
+    dirty = true
+    return tell(tr('Ракеты собраны · +', 'Rockets collected · +') + count, 1800)
+  }
+  const planted = action === 'hold' && fireworkShow.target()
+  if (planted) {
+    fireworkShow.take(planted)
     return pickUpRocket()
   }
-  if (!s.planted || action !== 'launch') {
-    if (!bag.rockets) return tell(tr('Ракеты бесплатно на втором этаже «Солнышка»', 'Free rockets upstairs at Solnishko'))
+  if (action !== 'launch') {
+    if (!bag.rockets) return tell(action === 'hold' && s.planted.length ? farRocket() : tr('Ракеты бесплатно на втором этаже «Солнышка»', 'Free rockets upstairs at Solnishko'))
     if (bag.stored.has('rockets')) return tell(tr('Верните ракеты в рюкзак', 'Retrieve your rockets from Storage'))
   }
   if (action === 'hold') {
@@ -1201,13 +1210,24 @@ function rocketAction(action) {
     if (result === 'inside') return tell(tr('Для запуска выйдите на улицу', 'Go outside to launch a rocket'))
     if (result === 'ground') return tell(tr('Встаньте на землю', 'Stand on solid ground'))
     if (result === 'blocked') return tell(tr('Нужно свободное место перед вами', 'Find clear space ahead'))
-    if (result === 'closer') return tell(tr('Подойдите к ракете или нажмите X, чтобы забрать', 'Face the rocket up close or press X to retrieve it'))
+    if (result === 'empty') return tell(tr('Ракеты бесплатно на втором этаже «Солнышка»', 'Free rockets upstairs at Solnishko'))
+    if (result === 'stored') return tell(tr('Верните ракеты в рюкзак', 'Retrieve your rockets from Storage'))
+    if (result === 'enough') return tell(tr(`Уже стоят ${maxPlanted} ракет · Подожгите их`, `${maxPlanted} rockets are standing · Time to light them`), 2400)
+    if (result === 'closer') return tell(farRocket())
     if (!result) return
-    putInHand(null)
-    if (result === 'lit') tell(tr('Фитиль горит · Смотрите вверх! ↑', 'Fuse lit · Look up! ↑'), 2100)
+    // Keep the next one ready, so several can go up in a row.
+    const more = bag.rockets > 0 && !bag.stored.has('rockets')
+    putInHand(more && (s.rocket || result === 'planted') ? 'rocket' : null)
+    if (result === 'lit') return tell(tr('Фитиль горит · Смотрите вверх! ↑', 'Fuse lit · Look up! ↑'), 2100)
+    if (s.planted.length > 1) return tell(tr('Установлено ракет: ', 'Rockets standing: ') + s.planted.length, 1600)
+    if (more) tell(tr('Отвернитесь, чтобы поставить ещё одну', 'Turn aside to plant another'), 2100)
+    return
   }
   s.rocket = false
   dirty = true
+}
+function farRocket() {
+  return tr('Посмотрите на установленную ракету вблизи', 'Look at a planted rocket up close')
 }
 function crackerAction() {
   const result = petards.use()
@@ -1270,11 +1290,12 @@ function interact() {
 function syncDoor() {
   const quick = el('launchRocket')
   if (quick) {
-    quick.hidden = s.mode !== 'walk' || (!s.planted && (!bag.rockets || bag.stored.has('rockets')))
-    const count = s.planted ? 'R' : String(bag.rockets)
+    const aimed = fireworkShow.target(), ready = bag.rockets > 0 && !bag.stored.has('rockets')
+    quick.hidden = s.mode !== 'walk' || (!s.planted.length && !ready)
+    const count = aimed || !ready ? 'R' : String(bag.rockets)
     if (!quick.hidden && quick.dataset.count !== count) {
       quick.dataset.count = count
-      quick.title = s.planted ? tr('Поджечь фитиль · R', 'Light fuse · R') : tr('Установить ракету · R', 'Plant a rocket · R')
+      quick.title = count === 'R' ? tr('Поджечь фитиль · R', 'Light fuse · R') : tr('Установить ракету · R', 'Plant a rocket · R')
       quick.setAttribute('aria-label', quick.title)
     }
   }
@@ -1698,7 +1719,7 @@ function primaryAction() {
     if (snow.lightSparkler(bag)) dirty = true
     return
   }
-  if (s.rocket || (s.planted && !s.snowball && fireworkShow.canLight())) return rocketAction('launch')
+  if (s.rocket || (!s.snowball && fireworkShow.target())) return rocketAction('launch')
   if (s.season !== 3) return
   const action = snow.use()
   if (!action) return
@@ -1731,7 +1752,7 @@ function itemHint(cat) {
       else if (!s.reaching) hint = (finePointer() ? tr('Зажмите ЛКМ', 'Hold LMB') : tr('Удерживайте', 'Hold')) +
         (friends.sparkTarget ? tr(' · Зажечь огонь друга', ' · Light friend’s sparkler')
           : s.season === 3 ? tr(' · Рисовать на снегу', ' · Draw on snow') : tr(' · Вытянуть руку', ' · Hold out'))
-    } else if (s.planted && !s.snowball && fireworkShow.canLight()) {
+    } else if (!s.snowball && fireworkShow.target()) {
       hint = control + tr(' · Поджечь фитиль', ' · Light fuse')
     } else if (s.rocket) hint = indoors(s.x, s.z) ? tr('Запуск на улице', 'Use outside') : control + tr(' · Установить ракету', ' · Plant rocket')
     else if (s.season === 3) {
@@ -1768,7 +1789,7 @@ function navigate() {
     el('season').setAttribute('aria-expanded', 'false')
     dialog(html, kind)
   }
-  phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, rocketAction, quarry, dialog: showPanel, catLocations: world?.cats.locations })
+  phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, rocketAction, aimedRocket: () => fireworkShow.target(), quarry, dialog: showPanel, catLocations: world?.cats.locations })
   let resumeLook = false
   function freeCursor() {
     resumeLook = document.pointerLockElement === canvas
@@ -2394,7 +2415,7 @@ async function start() {
         together: friends.state(),
         fireworks: { rockets: bag.rockets, held: !!s.rocket, pickup: pickupTarget() || null,
           sparklers: bag.sparklers, sparkler: !!s.sparkler, burning: s.sparkTime || 0, reaching: !!s.reaching,
-          planted: s.planted || null,
+          planted: s.planted, aimed: s.planted.indexOf(fireworkShow.target()),
           drops: Array.from(friends.drops, ([id, point]) => ({ id, ...point })),
           active: fireworkShow.shells.map(({ seed, age, peak }) => ({ seed, age, peak })) },
         crackers: { ...Object.fromEntries(Object.keys(crackerKinds).map(id => [id, bag.crackers(id)])), ...petards.status() },

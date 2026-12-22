@@ -701,16 +701,14 @@ test('waves are one-shot events between paired walkers and cannot spawn or move 
   assert.equal(c.out.at(-1), 'bye')
 })
 
-test('poses share lit sparklers, stroke breaks and planted rockets with bounded fields', () => {
-  const planted = { x: 155, y: 10, z: 23 }
-  const held = position({ ...pose, planted, sparkler: true, sparkTime: 21.5, reaching: true, stroke: 3 }, player)
+test('poses share lit sparklers and stroke breaks with bounded fields', () => {
+  const held = position({ ...pose, sparkler: true, sparkTime: 21.5, reaching: true, stroke: 3 }, player)
   const remote = readPosition(JSON.stringify(held))
   assert.equal(remote.sparkTime, 21.5)
   assert.equal(remote.stroke, 3)
   assert.ok(remote.sparkler && remote.reaching)
-  assert.deepEqual(remote.planted, planted)
-  const invalid = readPosition(JSON.stringify({ ...held, sparkTime: 999, planted: { ...planted, x: 1e7 } }))
-  assert.ok(!invalid.sparkler && !invalid.planted && !invalid.reaching)
+  const invalid = readPosition(JSON.stringify({ ...held, sparkTime: 999 }))
+  assert.ok(!invalid.sparkler && !invalid.reaching)
 })
 
 // Two walkers face each other. The second stands on -Z holding an unlit sparkler.
