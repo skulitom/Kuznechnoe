@@ -3,6 +3,8 @@ import test from 'node:test'
 import * as T from 'three'
 import { cards, classics } from '../src/classicRange.js'
 import { carryView } from '../src/carryHand.js'
+import { everestRoom } from '../src/everest.js'
+import { everestShop } from '../src/everestPlan.js'
 import { foodModel } from '../src/foodModel.js'
 import { count, food, foodIds, isFood, left, mealPose, mealTime, roomFor, swallow } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
@@ -23,7 +25,7 @@ const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addC
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
 globalThis.Path2D ??= class { rect() {} }
 
-const surface = () => new T.Texture(), all = { mode: 'walk', sunSwing: 0, sunLift: 0, ...openAllDay }
+const surface = () => new T.Texture(), all = { mode: 'walk', sunSwing: 0, sunLift: 0, everestSwing: 0, ...openAllDay }
 class Batch {
   p = []
   face(points, colour, uv, order = [0, 1, 2, 0, 2, 3]) { for (const i of order) this.p.push(...points[i]) }
@@ -42,9 +44,11 @@ function open(build) {
 }
 const middle = grocerPoint(shell.width / 2, shell.depth / 2), a = grocerAngle - Math.PI
 const local = (u, y, w) => new T.Vector3(middle[0] + Math.cos(a) * u - Math.sin(a) * w, lot.level + y, middle[1] + Math.sin(a) * u + Math.cos(a) * w)
+const frame = (x, y, z, turn) => ({ local: (u, v, w) => new T.Vector3(x + Math.cos(turn) * u - Math.sin(turn) * w, y + v, z + Math.sin(turn) * u + Math.cos(turn) * w) })
 const shops = {
   market: { ...open(scene => installMarket(scene, surface, new T.Texture(), { lemonade: new T.Texture(), korochki: new T.Texture() })), inside: inShop, blocked: (x, z) => shopBlocked(x, z, all) },
   sun: { ...open(scene => installSunShop(scene, surface)), inside: inSunShop, blocked: (x, z) => sunBlocked(x, z, all, false) },
+  everest: { ...open(scene => everestRoom({ scene, frame, surface, Batch })), inside: everestShop.inside, blocked: (x, z) => everestShop.blocked(x, z, all) },
   grocer: { ...open(scene => grocer({ shop: { local, box() {} }, scene, surface, Batch })), inside: inGrocer, blocked: (x, z) => grocerBlocked(x, z, all) },
 }
 const world = (shop, g) => new T.Vector3(g.x, g.y, g.z).applyMatrix4(shop.parent.matrixWorld)

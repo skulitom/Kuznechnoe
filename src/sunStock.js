@@ -68,7 +68,7 @@ export function shopkeeper({ produce: oval, box, cylinder }, sign, {
   curve(0, 1.564, -0.129, 0.017, 0.025, 0.022, 0xefac7e)
 }
 
-function pastry({ box, produce: oval }, x, y, z, type) {
+export function pastry({ box, produce: oval }, x, y, z, type) {
   if (type === 0) {
     oval(x, y, z, 0.079, 0.034, 0.074, 0xd48936)
     oval(x, y + 0.023, z, 0.055, 0.016, 0.048, 0xffe6a0)

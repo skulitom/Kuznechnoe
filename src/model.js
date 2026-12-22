@@ -74,9 +74,10 @@ import { restHouseId, restHouseFloor } from './restHousePlan.js'
 import { fireStation } from './fireStation.js'
 import { fireStationId, fireStationFloor } from './fireStationPlan.js'
 import { tsentralnaya } from './tsentralnaya.js'
+import { everestRoom } from './everest.js'
 import { pineRoadside } from './pineRoad.js'
 import { beside, hallId as gymId, lane as gymLane, layby, path as gymPath } from './pineRoadPlan.js'
-import { cornerFloor, cornerShops, muddyTrack, outsideYard, porchTrack } from './tsentralnayaPlan.js'
+import { cornerFloor, cornerShops, everestId, muddyTrack, outsideYard, porchTrack } from './tsentralnayaPlan.js'
 import { streetMarket } from './streetMarket.js'
 import { lakeApproach, lakeRoad } from './lakeRoad.js'
 
@@ -1139,6 +1140,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const updateMilka = milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plants, cover: garageBatches.cover, boulder, surface, season, Batch })
   fireStation({ data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, paint, surface, season, Batch })
   tsentralnaya({ data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, surface, season, Batch })
+  const updateEverest = data.buildings.some(([id]) => id === everestId) && everestRoom({ scene, frame, surface, Batch })
   pineRoadside({ data, frame, H, scene, rod, solid, tops, plants, petals, surface, season, Batch })
   if (data.buildings.some(([id]) => cornerShops.has(id))) {
     strip(roads, [layby.from, 18, 32, layby.to].map(s => beside(s, layby.offset)), layby.width, 0.045, 0xb7a08c)
@@ -1917,6 +1919,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     updateShops(eye, state) {
       updateFronts(eye, state)
       updateMilka?.(eye, state)
+      if (updateEverest) updateEverest(eye, state)
     },
     updatePower,
     updateStairs,

@@ -13,7 +13,7 @@ const back = depth - wall, right = width - wall
 const tau = 2 * Math.PI
 
 // Whatever `lay` builds becomes one thing to buy.
-function offered({ mark, since, hide, shop }, id, at, size, lay, more) {
+export function offered({ mark, since, hide, shop }, id, at, size, lay, more) {
   const before = mark()
   lay()
   const pieces = since(before)
@@ -134,7 +134,7 @@ function television({ box, cylinder, print }) {
   cylinder(x + 0.03, 1.36, wall + 0.03, 0.007, 1.1, 0x26282b)
 }
 
-function geranium({ produce, cylinder }, x, y, d, k = 1) {
+export function geranium({ produce, cylinder }, x, y, d, k = 1) {
   cylinder(x, y + 0.075 * k, d, 0.083 * k, 0.15 * k, 0xb5653f)
   cylinder(x, y + 0.146 * k, d, 0.092 * k, 0.026 * k, 0xc4754b)
   for (let i = 0; i < 17; i++) {
