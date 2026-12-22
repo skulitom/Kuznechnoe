@@ -45,7 +45,8 @@ export function surfaces(scene) {
 
   function* measure() {
     const found = []
-    scene.updateMatrixWorld()
+    // Hidden things too, which the scene otherwise leaves for later.
+    scene.updateMatrixWorld(true)
     scene.traverse(o => {
       if (!o.isMesh || known.has(o) || moving.has(o)) return
       const fixed = o.matrixWorld.equals(still)

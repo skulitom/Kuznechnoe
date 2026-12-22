@@ -1,4 +1,5 @@
 import { mownLawn } from './gagarinaPlan.js'
+import { streetLawn, trodden } from './pionerskayaPlan.js'
 import * as T from 'three'
 import { atlasRows, plantAtlas, tile } from './plantAtlas.js'
 import { heatherHeight } from './heath.js'
@@ -166,7 +167,7 @@ export function plantPatches(plants, roads, walks, wet) {
       const margin = trackMargin(x, z)
       const stand = floor(x / 3) * 2048 + floor(z / 3)
       const wild = t < 0.18 && h > 0.42 && margin > 1 && !wood.has(stand) &&
-        !centreMeadow(x, z) && !mownLawn(x, z) && !roads.blocked(x, z, null, 1.15)
+        !centreMeadow(x, z) && !mownLawn(x, z) && !streetLawn(x, z) && !roads.blocked(x, z, null, 1.15)
       let kind, size
       if (wild) {
         kind = u < 0.42 ? 'pine' : 'brush'
@@ -189,7 +190,7 @@ export function plantPatches(plants, roads, walks, wet) {
         (size > 0.56 && switchClearing(x, z)) ||
         margin < spread ||
         roads.blocked(x, z, null, spread) ||
-        wet(x, z, 0.11)
+        wet(x, z, 0.11) || trodden(x, z)
       )
         continue
       occupied.add(cell)

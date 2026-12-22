@@ -1,4 +1,5 @@
 import { addCrown, dandelion } from './treePlacement.js'
+import { trodden } from './pionerskayaPlan.js'
 import { photoPlane, panels } from './projection.js'
 import { courtPoint } from './fountainPlan.js'
 import { roadIndex } from './roads.js'
@@ -213,42 +214,6 @@ export function pioneerGreen({
   for (let i = -4; i <= 4; i++)
     pipe.box(0, 0.648, 0.081 * i, 2 * Math.sqrt(0.138 - 0.00656 * i * i), 0.022, 0.018, 0x302721)
   for (const s of [-1, 1]) pipe.box(s * 0.204, 0.657, 0, 0.024, 0.031, 0.573, 0x392a23)
-  // The small road opens up to the walls of 12 and 14, with a pocket of parking opposite.
-  for (const [u, v] of [
-    [-110, -139],
-    [-82, -139],
-    [-54, -138],
-  ]) {
-    const [x, z] = courtPoint(u, v)
-    const { local, lamp } = frame(x, H(x, z), z, 0.36)
-    rod(local(0, -0.28, 0), local(0, 7.45, 0), 0.119, 0x77746b)
-    for (let i = 0; i < 7; i++)
-      rod(local(0, 0.2 * i, 0), local(0, 0.2 * (i + 1), 0), 0.128, i % 2 ? 0x343335 : 0xe7dbcb)
-    lamp([0, 6.65, 0], [0, 7.59, 2.51])
-  }
-  // White kerbs and short, worn dashes stop before the junction.
-  const start = [1198.4, -338.6],
-    angle = Math.atan2(29.8, 80.3)
-  const lane = (t, d) => [
-    start[0] + Math.cos(angle) * t - Math.sin(angle) * d,
-    start[1] + Math.sin(angle) * t + Math.cos(angle) * d,
-  ]
-  for (const offset of [-2.988, 2.988]) {
-    for (let u = -114; u < -33; u += 1.57) {
-      const [x, z] = lane(u + 118, offset)
-      frame(x, H(x, z), z, angle).box(0, 0.09, 0, 1.563, 0.17, 0.175, 0x8d8981)
-    }
-  }
-  for (let u = -111; u < -35; u += 6.43) {
-    const [x, z] = lane(u + 118, 0)
-    const p = frame(x, 0, z, angle)
-    const paint = (a, b) => {
-      const v = p.local(a, 0, b)
-      v.y = H(v.x, v.z) + 0.102
-      return v
-    }
-    solid.face([paint(-1.01, -0.056), paint(1.01, -0.056), paint(1.01, 0.056), paint(-1.01, 0.056)], 0xd4cdb9)
-  }
   for (const [u, v] of [
     [-90, -82.85],
     [-86.17, -82.85],
@@ -369,8 +334,9 @@ export function pioneerGreen({
     const x = 1182 + 31 * random(), z = -373 + 29 * random()
     const endBank = x > 1200 && z < -347 && z > -362 && x + (z + 347.9) * 0.385 < 1206.8
     if ((!cornerLawn(x, z) && !endBank) || roadLookup.blocked(x, z, null, 0.36) || onPioneerPaving(x, z, 0.18)) continue
-    const ground = H(x, z)
-    plants.grass.push(x, ground - 0.031, z, 0.17 + 0.12 * random())
+    const ground = H(x, z), high = 0.17 + 0.12 * random()
+    if (trodden(x, z)) continue
+    plants.grass.push(x, ground - 0.031, z, high)
     if (j % 11 === 0) plants.flowers.push(x, ground - 0.056, z, 0.217)
     else if (Math.sin(x * 1.82) + Math.cos(z * 1.3) > 0.05) dandelion(petals, x, ground, z, j)
   }

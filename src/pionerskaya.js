@@ -85,7 +85,7 @@ export function archedBays({ L, box, face, solid, image, shadow, pitch, n, floor
   }
 }
 
-export function schoolGrounds({ roads, lookup, H, plants, rod, frame, solid, avenueTree }) {
+export function schoolGrounds({ lookup, H, plants, frame }) {
   let seed = 8612
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const { local } = frame(1047.4, 0, -395.3, angle)
@@ -94,21 +94,7 @@ export function schoolGrounds({ roads, lookup, H, plants, rod, frame, solid, ave
     p.y = H(p.x, p.z)
     return p
   }
-  // The trunks stand downhill from the footpath. Keep the break
-  // between the two houses and the drive opposite it open.
-  for (const t of [5, 12, 18, 24, 29, 40, 47, 56, 63, 69, 77, 82, 91, 99, 109, 116]) {
-    const p = at(t, 8.4 + random() * 1.9)
-    if (lookup.blocked(p.x, p.z, null, 0.27)) continue
-    avenueTree(frame(...p, angle).local, random, rod, plants)
-  }
   for (const [u, v, h, k] of [
-    [13, -6, 10, 3],
-    [22, -5, 10, 2],
-    [37, -7, 11, 3],
-    [42, -7, 9, 2],
-    [54, -5, 5.6, 3],
-    [61, -7, 4.3, 0],
-    [105, -6, 9, 1],
     [74, 18, 14, 2],
     [52, 21, 10, 2],
     [114, 18, 11, 0],
@@ -135,40 +121,12 @@ export function schoolGrounds({ roads, lookup, H, plants, rod, frame, solid, ave
       random(),
     )
   }
-  for (let j = 0; j < 9400; j++) {
-    const u = random() * 119
-    const v = j % 3 === 1 ? -3.2 - random() * 6.4 : 6.1 + random() * 21
+  // The street plants its own edges. This fills the lawns in front of the old houses.
+  for (let j = 0; j < 5200; j++) {
+    const u = random() * 119, v = 13 + random() * 14
     const p = at(u, v)
     if (lookup.blocked(p.x, p.z, null, 0.15)) continue
-    plants.meadow.push(p.x, p.y + 0.016, p.z, 0.157 + random() ** 2 * (v < 0 ? 0.39 : 0.55))
+    plants.meadow.push(p.x, p.y + 0.016, p.z, 0.157 + random() ** 2 * 0.4)
     if (j % 71 === 0) plants.flowers.push(p.x, p.y, p.z, 0.53 + random() * 0.24)
-  }
-  const [line, width] = roads.find(
-    ([p, , , n]) => n === 'Пионерская улица' && p.some(([x, z]) => x === 1077.9 && z === -383.2),
-  )
-  for (let i = 1; i < line.length; i++) {
-    const [x, z] = line[i - 1],
-      [x2, z2] = line[i]
-    const length = Math.hypot(x2 - x, z2 - z),
-      yaw = Math.atan2(z2 - z, x2 - x)
-    const street = frame(x, 0, z, yaw)
-    for (let k = 0; k < length; k += 1.15) {
-      const len = Math.min(length - k, 1.15)
-      const p = street.local(k + len / 2, 0, -Math.sign(x2 - x) * (width / 2 + 0.115))
-      if (p.x < 1052 || p.x > 1151 || lookup.blocked(p.x, p.z, line, 0.48)) continue
-      // Both ends sit on the bank, even where the grade changes at a grid line.
-      const edge = (u, d, h) => {
-        const q = street.local(k + u * len, 0, -Math.sign(x2 - x) * (width / 2 + 0.012 + d * 0.216))
-        q.y = H(q.x, q.z) + h
-        return q
-      }
-      const top = (u, d) => edge(u, d, 0.182),
-        bottom = (u, d) => edge(u, d, -0.053)
-      solid.face([top(0, 0), top(1, 0), top(1, 1), top(0, 1)], k % 3 < 1.6 ? 0x998f82 : 0xa09990)
-      for (const d of [0, 1]) {
-        solid.face([top(0, d), bottom(0, d), bottom(1, d), top(1, d)], 0x847c72)
-        solid.face([top(d, 0), top(d, 1), bottom(d, 1), bottom(d, 0)], 0x655e54)
-      }
-    }
   }
 }

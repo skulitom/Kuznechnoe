@@ -5,8 +5,6 @@ export const cloth = {
   drape: [0.75, 0, 0.25, 0.5],
   painting: [0.5, 0.75, 0.25, 0.25],
   lace: [0.75, 0.75, 0.25, 0.125],
-  porcelain: [0.75, 0.875, 0.125, 0.125],
-  mosaic: [0.875, 0.875, 0.125, 0.125],
 }
 
 export function flatPaint(surface) {
@@ -73,21 +71,6 @@ export function flatPaint(surface) {
       fill(768 + i, 768, 1, 256, 'hsl(46 44% ' + (88 + Math.cos(i / 5) * 9) + '%)')
     for (let i = 0; i < 6; i++)
       for (let j = 0; j < 7; j++) bloom(790 + i * 42, 787 + j * 36, 13, '#ffffff88')
-    // Pale wall tile with a narrow patterned border, and smaller floor tiles.
-    fill(768, 896, 256, 128, '#9bafab')
-    for (let i = 0; i < 8; i++)
-      for (let j = 0; j < 8; j++) {
-        const x = 768 + i * 16, y = 896 + j * 16
-        fill(x + 1, y + 1, 15, 15, 'hsl(166 26% ' + (79 + 9 * rand()) + '%)')
-        fill(x + 1, y + 1, 15, 1, '#ecfaf3')
-        if (j === 1) {
-          fill(x + 1, y + 1, 15, 15, '#367a78')
-          bloom(x + 8, y + 8, 7, '#cce4d6', 4)
-          fill(x + 7, y + 7, 2, 2, '#f8dfaa')
-        }
-        for (let k = 0; k < 4; k++) fill(x + 129 + k % 2 * 8, y + 1 + Math.floor(k / 2) * 8,
-          7, 7, 'hsl(175 19% ' + (38 + 27 * rand()) + '%)')
-      }
     const pixels = g.getImageData(0, 0, 1024, 1024)
     const data = pixels.data
     for (let i = 0; i < data.length; i += 4) {

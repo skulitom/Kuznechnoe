@@ -5,6 +5,7 @@ import { cellKey, edgeDetail } from './spatialBatches.js'
 import { onFireStation } from './fireStationPlan.js'
 import { onLane } from './lane.js'
 import { gagarina, lamps as gagarinaLamps, streetPoint } from './gagarinaPlan.js'
+import { pionerskaya, trodden } from './pionerskayaPlan.js'
 
 // The pole, outreach and reflector all use the same site-local frame. The
 // lighting pass receives the world position under the glass, including on
@@ -165,7 +166,8 @@ function concrete(c, w, h) {
 // Roadside lights at 39 m centres, excluding the separately modelled stretches.
 export function* roadLampSites(roads) {
   for (const [line, w, , name] of roads) {
-    if (w < 5 || onLane(line)) continue // The hill drive has its own row of lamps.
+    // The hill drive and Pionerskaya have their own rows of lamps.
+    if (w < 5 || onLane(line) || name === pionerskaya) continue
     const photographed = name === gagarina ? gagarinaLamps : []
     for (const [x, z, across] of photographed) yield [x, z, streetPoint(line, z)[2] + (across ? Math.PI : 0)]
     let carry = 13
@@ -199,6 +201,8 @@ export function* roadLampSites(roads) {
           // The two lamps sit just before the turn-ins to the rail yard.
           if (name === 'Приозерское шоссе' && x > 508 && x < 544 && z > 763 && z < 802) step = 10.5
           const foot = [x - Math.sin(ang) * off + Math.cos(ang) * step, z + Math.cos(ang) * off + Math.sin(ang) * step, ang]
+          // Pionerskaya lights the mouth of Ladozhskaya.
+          if (trodden(foot[0], foot[1])) { carry += 39; continue }
           // Keep the two stop platforms and the path to the station clear.
           if (w === 7.5 && x > 695 && x < 825 && z > 737 && z < 776) {
             const setback = x > 774 && x < 809 ? 10.17 : 6.68

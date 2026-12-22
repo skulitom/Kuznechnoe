@@ -15,6 +15,33 @@ export function softShapes({ sheet, print, rod, oval }) {
       return [x + r * sin(a), y + h, d - r * stretch * cos(a)]
     })), { color, closed: true })
   }
+  // Polished metal mirrors the ceiling, a dark line of wall and the floor.
+  const shine = up => {
+    const steps = [[-1, 0.7], [-0.6, 0.86], [-0.15, 0.5], [0.12, 0.62], [0.42, 1.24], [0.72, 1.5], [1, 1.12]]
+    const i = max(1, steps.findIndex(([h]) => h >= up - 1e-6)), [a, p] = steps[i - 1], [b, q] = steps[i]
+    return p + ((q - p) * (up - a)) / (b - a)
+  }
+  // A bent pipe or hose through a list of points.
+  function tube(points, r, color, { segments = 9, metal } = {}) {
+    const unit = v => { const l = hypot(...v) || 1; return v.map(q => q / l) }
+    const cross = ([a, b, c], [p, q, s]) => [b * s - c * q, c * p - a * s, a * q - b * p]
+    const tones = []
+    let side
+    const rows = points.map(([x, y, d], i) => {
+      const a = points[max(0, i - 1)], b = points[min(points.length - 1, i + 1)]
+      const along = unit(b.map((v, j) => v - a[j]))
+      // Carry the last direction round the bend, so the pipe does not twist.
+      side ??= abs(along[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]
+      const over = unit(cross(along, side))
+      side = unit(cross(over, along))
+      tones.push(Array.from({ length: segments + 1 }, (_, j) => shine(side[1] * cos((j * 2 * PI) / segments) + over[1] * sin((j * 2 * PI) / segments))))
+      return Array.from({ length: segments + 1 }, (_, j) => {
+        const q = (j * 2 * PI) / segments
+        return [x, y, d].map((v, k) => v + r * (side[k] * cos(q) + over[k] * sin(q)))
+      })
+    })
+    sheet(glaze, rows, { color, closed: true, shade: metal && ((i, j) => tones[i][j]) })
+  }
   // An oval board: tops of tables, shelves, stands and stools.
   const board = (x, y, d, rx, rd, h, color, segments = 28) =>
     lathe(x, y, d, [[0, h / 2], [rx - 0.004, h / 2], [rx, h / 2 - 0.004], [rx, -h / 2], [0, -h / 2]], color, { stretch: rd / rx, segments })
@@ -122,5 +149,5 @@ export function softShapes({ sheet, print, rod, oval }) {
       oval(px + 0.03 * sin(a), py - 0.045, pd + 0.03 * cos(a), 0.012, 0.034, 0.018, greens[(i + 1) % 4], 0.4 * cos(i), 0.3)
     }
   }
-  return { lathe, board, cushion, pad, block, bolster, drape, ficus, glaze }
+  return { lathe, tube, board, cushion, pad, block, bolster, drape, ficus, glaze }
 }

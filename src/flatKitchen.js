@@ -1,4 +1,4 @@
-import { furniture, rooms } from './flatPlan.js'
+import { flatHeight as H, furniture, loft, rooms } from './flatPlan.js'
 
 const enamel = 0xfff7df, cream = 0xf1e9d2, brass = 0xcf9a52, iron = 0x2c2829, cherry = 0x8d4220, dark = 0x542411,
   steel = 0xa9afaf, white = 0xfffcf4, oak = 0x8a5936
@@ -267,29 +267,54 @@ function cooker({ box, face, cylinder, oval, rod, lathe, cushion }) {
 }
 
 function breakfast(kit) {
-  const { box, pad, block, cushion, lathe, oval, rod, face, ficus, board, chair } = kit
+  const { box, pad, block, cushion, cylinder, lathe, oval, rod, face, ficus, board } = kit
   const [l, a, r, b] = furniture.table, x = (l + r) / 2, d = (a + b) / 2
-  for (const u of [l + 0.06, r - 0.06]) for (const z of [a + 0.06, b - 0.06]) box(u, 0.36, z, 0.05, 0.72, 0.05, 0x7a4b2c)
-  box(x, 0.735, d, r - l - 0.02, 0.03, b - a - 0.02, 0x9b6a42)
-  pad('autumn', x, 0.752, d, r - l, b - a, 0.008, { skirt: 0.13 })
-  // Porcelain teapot, two mugs, a glass of juice, biscuits and an apple.
-  const top = 0.761
-  lathe(x + 0.12, top, d - 0.12, [[0, 0.155], [0.012, 0.15], [0.01, 0.135], [0.04, 0.125], [0.075, 0.08], [0.066, 0.025], [0.045, 0]], 0xf5f1e6)
-  rod(x + 0.05, top + 0.055, d - 0.12, -0.06, 0.06, 0, 0.012, 0xf5f1e6)
-  rod(x + 0.185, top + 0.1, d - 0.12, 0.04, -0.03, 0, 0.007, 0xf5f1e6)
-  rod(x + 0.225, top + 0.07, d - 0.12, -0.035, -0.035, 0, 0.007, 0xf5f1e6)
-  for (let i = 0; i < 7; i++) oval(x + 0.12 + 0.072 * Math.sin(i * 0.9), top + 0.075 + 0.012 * (i % 2), d - 0.12 + 0.072 * Math.cos(i * 0.9), 0.012, 0.01, 0.012, i % 2 ? 0xc65b6a : 0x7c9a57)
-  for (const [u, z, c] of [[-0.18, 0.1, 0x76a2b6], [0.2, 0.17, 0xa8302a]]) {
-    lathe(x + u, top, d + z, [[0.04, 0.085], [0.038, 0]], c)
-    lathe(x + u, top + 0.076, d + z, [[0.037, 0], [0, 0]], 0x5a3018)
-    rod(x + u + 0.038, top + 0.066, d + z, 0.024, -0.012, 0, 0.006, c)
-    rod(x + u + 0.062, top + 0.054, d + z, -0.024, -0.03, 0, 0.006, c)
+  // Dark trestles, narrow at the waist, under a checked cloth and oilcloth.
+  for (const z of [a + 0.09, b - 0.17]) for (let i = 0; i < 18; i++) {
+    const y = (i + 0.5) / 18
+    box(x, y * 0.72, z, 0.2 + 0.26 * Math.abs(2 * y - 1) ** 1.7, 0.041, 0.036, 0x4b2b1f)
   }
-  lathe(x - 0.17, top, d - 0.17, [[0.034, 0.14], [0.027, 0]], 0xd7e9ee, { glass: true })
-  lathe(x - 0.17, top + 0.004, d - 0.17, [[0, 0.085], [0.03, 0.085], [0.0265, 0]], 0xf0a53a)
-  lathe(x, top, d + 0.12, [[0.095, 0.02], [0.06, 0.004], [0, 0.004]], 0xeef1f0)
-  for (let i = 0; i < 6; i++) oval(x + 0.042 * Math.cos(i * 1.05), top + 0.018 + 0.006 * (i % 2), d + 0.12 + 0.042 * Math.sin(i * 1.05), 0.026, 0.009, 0.026, i % 2 ? 0xc98b4a : 0xa4632f)
-  chair(kit, 'diningChair', '-d', { seat: 'patches' })
+  box(x, 0.3, d - 0.04, 0.05, 0.09, b - a - 0.28, 0x4b2b1f)
+  box(x, 0.735, d, r - l - 0.02, 0.03, b - a - 0.02, 0x9b6a42)
+  pad('checks', x, 0.751, d, r - l, b - a, 0.004, { skirt: 0.23, size: 0.42 })
+  pad('clouds', x, 0.757, d, r - l + 0.004, b - a + 0.004, 0.006, { skirt: 0.03, size: 0.5 })
+  // Three tiers of fruit, a carafe, the porcelain teapot, a striped mug, a
+  // white bowl and biscuits.
+  const top = 0.764
+  const [fx, fd] = [x + 0.21, d + 0.03]
+  cylinder(fx, top + 0.17, fd, 0.005, 0.34, steel)
+  for (const [h, q, n, reach, list] of [[0.022, 0.125, 5, 0.078, [0xe8892a, 0xf0a030]], [0.145, 0.1, 4, 0.056, [0xf2bd33, 0xe9a52c]], [0.26, 0.082, 3, 0.043, [0xb8382a, 0xc9552f, 0xd98a3a]]]) {
+    lathe(fx, top + h, fd, [[q, 0.012], [q - 0.012, 0.003], [0, 0]], 0xf0ede6, { segments: 22 })
+    for (let i = 0; i < n; i++) oval(fx + reach * Math.cos(i * 6.283 / n + h * 9), top + h + 0.038, fd + reach * Math.sin(i * 6.283 / n + h * 9), 0.036, 0.034, 0.036, list[i % list.length])
+  }
+  oval(fx, top + 0.35, fd, 0.012, 0.012, 0.012, steel)
+  lathe(x + 0.0, top, d - 0.21, [[0.036, 0.27], [0.024, 0.225], [0.03, 0.19], [0.062, 0.1], [0.064, 0.05], [0.05, 0]], 0xd9e8ec, { glass: true })
+  lathe(x + 0.0, top, d - 0.21, [[0.038, 0.276], [0.038, 0.262]], 0x3a3a38)
+  const [tx, td] = [x + 0.15, d - 0.2]
+  lathe(tx, top, td, [[0, 0.155], [0.012, 0.15], [0.01, 0.135], [0.04, 0.125], [0.075, 0.08], [0.066, 0.025], [0.045, 0]], 0xf5f1e6)
+  rod(tx - 0.07, top + 0.055, td, -0.06, 0.06, 0, 0.012, 0xf5f1e6)
+  rod(tx + 0.065, top + 0.1, td, 0.04, -0.03, 0, 0.007, 0xf5f1e6)
+  rod(tx + 0.105, top + 0.07, td, -0.035, -0.035, 0, 0.007, 0xf5f1e6)
+  for (let i = 0; i < 7; i++) oval(tx + 0.072 * Math.sin(i * 0.9), top + 0.075 + 0.012 * (i % 2), td + 0.072 * Math.cos(i * 0.9), 0.012, 0.01, 0.012, i % 2 ? 0xc65b6a : 0x7c9a57)
+  const [mx, md] = [x + 0.02, d + 0.17]
+  lathe(mx, top, md, [[0.037, 0.09], [0.036, 0.04], [0.03, 0]], 0x2c4a78)
+  for (const y of [0.018, 0.036, 0.054, 0.072]) lathe(mx, top + y, md, [[0.0378, 0.004], [0.0372, 0]], 0xe9edf0)
+  lathe(mx, top + 0.078, md, [[0.035, 0], [0, 0]], 0x5a3018)
+  rod(mx + 0.036, top + 0.07, md, 0.026, -0.008, 0, 0.006, 0x2c4a78)
+  rod(mx + 0.062, top + 0.062, md, -0.026, -0.036, 0, 0.006, 0x2c4a78)
+  lathe(x + 0.18, top, d + 0.22, [[0.058, 0.042], [0.053, 0.042], [0.03, 0.008], [0, 0.006]], 0xf6f5f0)
+  lathe(x - 0.2, top, d - 0.02, [[0.095, 0.02], [0.06, 0.004], [0, 0.004]], 0xeef1f0)
+  for (let i = 0; i < 6; i++) oval(x - 0.2 + 0.042 * Math.cos(i * 1.05), top + 0.018 + 0.006 * (i % 2), d - 0.02 + 0.042 * Math.sin(i * 1.05), 0.026, 0.009, 0.026, i % 2 ? 0xc98b4a : 0xa4632f)
+  // White stool with splayed, tapering legs.
+  {
+    const [l, a, r, b] = furniture.kitchenStool, x = (l + r) / 2, d = (a + b) / 2
+    box(x, 0.452, d, r - l, 0.022, b - a, white)
+    box(x, 0.425, d, r - l - 0.06, 0.036, b - a - 0.06, 0xe9e5da)
+    for (const s of [-1, 1]) for (const q of [-1, 1]) {
+      rod(x + s * 0.105, 0.44, d + q * 0.105, s * 0.028, -0.24, q * 0.028, 0.0175, 0xf1eee4)
+      rod(x + s * 0.133, 0.2, d + q * 0.133, s * 0.022, -0.2, q * 0.022, 0.0135, 0xf1eee4)
+    }
+  }
 
   // Patchwork corner bench with a checked blanket over its back.
   const [s, t, e, f] = furniture.bench, mid = (s + e) / 2, end = (t + f) / 2
@@ -317,14 +342,56 @@ function breakfast(kit) {
   picture('berries', 1.02, 2.31, -3.222, 0.2, 0.25, 0, -1, 0x4d2c1c)
   picture('pines', 1.72, 1.72, -3.222, 0.31, 0.23, 0, -1, oak)
   face('poppet', wall, 1.72, -4.62, 0.2, 0.4, -1, 0)
-  for (let j = 0; j < 6; j++) for (let i = 0; i < 4; i++) {
+  const sprig = (x, y, d, nx, nd) => kit.label(kit.sheer, x, y, d, 0.046, 0.092, nx, nd, kit.print('motif')[1])
+  for (let j = 0; j < 6; j++) for (let i = 0; i < 8; i++) {
     const z = -5.2 + i * 0.26 + (j % 2) * 0.13, y = 1.02 + j * 0.27
-    if (z < -4.3 && !(Math.abs(y - 1.65) < 0.25 && (z < -4.8 || z > -4.8))) face('motif', wall + 0.001, y, z, 0.042, 0.084, -1, 0)
+    if (z < -3.3 && !(Math.abs(y - 1.65) < 0.25 && (z < -4.8 || z > -4.8))) sprig(wall + 0.001, y, z, -1, 0)
   }
   for (let j = 0; j < 6; j++) for (let i = 0; i < 3; i++) {
     const u = 1.42 + i * 0.24 + (j % 2) * 0.12, y = 1.02 + j * 0.27
-    if (u < 2.05 && !(Math.abs(u - 1.72) < 0.24 && Math.abs(y - 1.72) < 0.24)) face('motif', u, y, -3.2125, 0.042, 0.084, 0, -1)
+    if (u < 2.05 && !(Math.abs(u - 1.72) < 0.24 && Math.abs(y - 1.72) < 0.24)) sprig(u, y, -3.2125, 0, -1)
   }
+}
+
+// White cupboards line one side of the passage, and another is built over the
+// door at its end. The patchwork runner carries on across the threshold.
+export function passage(kit) {
+  const { box, cylinder, oval, mat, print, sheet } = kit
+  const paint = 0xf1eee6, seam = 0xb9b2a2, black = 0x26221f
+  const knob = (x, y, d, nx, nd) => {
+    oval(x + 0.012 * nx, y, d + 0.012 * nd, nx ? 0.016 : 0.013, 0.013, nd ? 0.016 : 0.013, black)
+  }
+  const [l, a, r, b] = loft, x = (l + r) / 2, low = 2.16, wide = r - l - 0.09
+  // Its underside is lit from below, unlike the bottom of a shelf.
+  box(x, (low + H) / 2, (a + b) / 2 + 0.01, wide, H - low, b - a - 0.05, 0xffe9c4)
+  box(x, (low + H) / 2, b - 0.008, wide, H - low, 0.022, paint)
+  for (const s of [-1, 1]) {
+    box(x + s * 0.262, 2.405, b + 0.008, 0.5, 0.4, 0.018, 0xf6f3ec)
+    knob(x + s * 0.05, 2.4, b + 0.017, 0, 1)
+  }
+  box(x, 2.405, b + 0.004, 0.008, 0.4, 0.018, seam)
+
+  const face = r - 0.05, from = b + 0.05, to = -0.76, mid = (from + to) / 2, each = (to - from) / 2
+  box(face - 0.004, 1.09, mid, 0.024, 2.18, to - from + 0.09, paint)
+  for (const [i, z] of [from + each / 2, to - each / 2].entries()) {
+    box(face - 0.022, 1.08, z, 0.02, 2.02, each - 0.012, 0xf6f3ec)
+    for (const s of [-1, 1]) box(face - 0.017, 1.08, z + s * (each / 2 - 0.003), 0.018, 2.02, 0.005, seam)
+    for (const y of [0.28, 1.9]) cylinder(face - 0.034, y, z + (each / 2 - 0.008), 0.007, 0.07, 0xd9d4c8)
+    knob(face - 0.034, 1.02, z - each / 2 + 0.045 + i * 0.002, -1, 0)
+  }
+  // Switches above a socket, on a worn patch between the two small rooms.
+  const wall = 2.09, d = -1.92
+  box(wall + 0.0015, 1.52, d, 0.003, 0.205, 0.108, 0x5b4a40)
+  box(wall + 0.012, 1.52, d + 0.006, 0.024, 0.19, 0.088, 0xf3efe2)
+  for (const s of [-1, 1]) box(wall + 0.027, 1.565, d + 0.006 + s * 0.019, 0.008, 0.068, 0.035, 0xfbf8ee, 0, 0, s * 0.06)
+  cylinder(wall + 0.0255, 1.473, d + 0.006, 0.034, 0.004, 0xe2dccb, 0, Math.PI / 2)
+  cylinder(wall + 0.027, 1.473, d + 0.006, 0.027, 0.004, 0xcfc8b5, 0, Math.PI / 2)
+  for (const s of [-1, 1]) cylinder(wall + 0.029, 1.473, d + 0.006 + s * 0.009, 0.0035, 0.004, black, 0, Math.PI / 2)
+
+  mat('patchwork', 2.61, 0.009, -1.92, 0.86, 2.28)
+  // A cut piece of the same carpet lies across the way in.
+  const [ink, [u, v, w, h]] = print('patchwork')
+  sheet(ink, [1.42, 2.2, 3.02].map(x => [-3.79, -3.5, -3.21].map(z => [x, 0.008, z])), { uv: [u + w * 0.32, v, w * 0.68, h * 0.7] })
 }
 
 // The refrigerator, laundry and washing-up area form one continuous run.
@@ -335,5 +402,9 @@ export function kitchen(kit) {
   counter(kit)
   cooker(kit)
   breakfast(kit)
+  // Square foam tiles on the ceiling.
+  const [near, far] = [rooms.kitchen[1] + 0.06, rooms.kitchen[3] - 0.06]
+  for (let x = 0.5; x < 3.2; x += 0.5) kit.box(x, H - 0.001, (near + far) / 2, 0.007, 0.003, far - near, 0xc9c1b0)
+  for (let d = far - 0.5; d > near; d -= 0.5) kit.box(1.66, H - 0.001, d, 3.02, 0.003, 0.007, 0xc9c1b0)
   kit.top('leaves', 1.42, 0.014, (rooms.kitchen[1] + rooms.kitchen[3]) / 2 - 0.02, 1.52, 1.06)
 }

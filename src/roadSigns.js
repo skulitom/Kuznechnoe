@@ -1,6 +1,7 @@
 import { FrontSide } from 'three'
 import { club, mail, clubPoint, hallSign, speedSign, cornerSign } from './plazas.js'
 import { humpSigns, childrenSign } from './gagarinaPlan.js'
+import { signs as pioneerSigns, spot } from './pionerskayaPlan.js'
 import { warnings } from './schoolLane.js'
 import { yieldPost } from './eastStores.js'
 import { crossingPosts } from './centrePlan.js'
@@ -38,6 +39,8 @@ const designs = {
   junction: { tile: 9, height: 160 },
   trucks: { tile: 10, height: 117 },
   verge: { tile: 11 },
+  near150: { tile: 12, height: 100 },
+  near200: { tile: 13, height: 100 },
 }
 function origin(tile) {
   return [(tile % columns) * cell + pad, Math.floor(tile / columns) * cell + pad]
@@ -153,6 +156,16 @@ function artwork(c) {
   for (let i = 0; i < 17; i++) panel(19 + (i * 47) % 121, 32 + (i * 23) % 82, 37, 7, 1, '#808984')
   panel(24, 159, 57, 8, 2, '#d7d6ca')
   panel(108, 159, 59, 8, 2, '#d7d6ca')
+  // Distance plates: the hazard lies this far ahead.
+  for (const [d, text] of [[designs.near150, '150 м'], [designs.near200, '200 м']]) {
+    start(d)
+    panel(3, 3, 194, 94, 6, ink)
+    panel(6, 6, 188, 88, 4, white)
+    c.fillStyle = ink
+    c.font = 'bold 47px Arial'
+    c.fillText(text, 100, 67, 112)
+    for (const x of [25, 175]) path(`M${x} 20 l10 20 h-7 v38 h-6 v-38 h-7 Z`)
+  }
 }
 
 // Round the corners of the actual metal outline, including triangular
@@ -179,7 +192,7 @@ function outline({ circle, height = 200, polygon }) {
 
 export function roadSigns({ scene, H, frame, rod, surface, solid, Batch }) {
   const faces = new Batch()
-  const width = cell * columns, height = cell * 3
+  const width = cell * columns, height = cell * 4
   const atlas = surface(width * 2, height * 2, artwork)
 
   // A pair of clips holds each panel clear of the post. Only pedestrian
@@ -259,6 +272,11 @@ export function roadSigns({ scene, H, frame, rod, surface, solid, Batch }) {
   const lane = post(stationPoint(...yieldSign), station.a + Math.PI, 3.32)
   lane(designs.yield, 2.98, 0.9)
   lane(designs.junction, 2.2, 0.72)
+  for (const { s, off, faces, top, plates } of pioneerSigns) {
+    const [x, z, angle] = spot(s, off)
+    const mount = post([x, z], angle + (faces === 'west' ? 1 : -1) * Math.PI / 2, top)
+    for (const [name, y, size] of plates) mount(designs[name], y, size)
+  }
   post(truckWarning, 1.81, 3.1, 0.032)(designs.trucks, 2.76, 1.38, -0.04)
   post(blueMarker, 1.93, 2.84)(designs.verge, 2.67, 0.48, 0.051)
 

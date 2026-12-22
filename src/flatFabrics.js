@@ -3,13 +3,13 @@
 import { pack, pens, regions, tau } from './flatOrnament.js'
 
 const sizes = {
-  suns: [448, 576], brocade: [448, 576], damask: [384, 576], greek: [384, 640], frill: [1024, 128], walnut: [256, 384],
+  suns: [512, 688], brocade: [448, 576], damask: [384, 576], greek: [384, 640], frill: [1024, 128], walnut: [256, 384],
   leaves: [640, 448], cathedral: [280, 400], arch: [160, 288], hex: [256, 256], patches: [256, 256],
-  autumn: [320, 256], sprigs: [256, 256], tabby: [256, 256], pups: [256, 256], wash: [220, 308],
-  thistle: [160, 224], coral: [128, 224], greens: [192, 192], aqua: [128, 192], poppet: [96, 192],
+  sprigs: [256, 256], tabby: [256, 256], pups: [256, 256], wash: [220, 308],
+  thistle: [160, 224], greens: [192, 192], aqua: [128, 192], poppet: [96, 192],
   roses: [96, 192], swans: [256, 192], nasturtiums: [384, 264], feathers: [256, 160], dial: [160, 160],
   berries: [112, 144], pines: [176, 128], lane: [176, 128], gingham: [128, 128], quilting: [128, 128],
-  motif: [32, 64], bough: [384, 256],
+  motif: [64, 128], bough: [384, 256],
 }
 const width = 2048, height = 1536
 export const cells = pack(sizes, width, height)
@@ -22,28 +22,32 @@ export function fabrics(surface) {
   const map = surface(width, height, g => {
     const { rand, pick, rect, dot, line, poly, flower, leaf, ribbon, acanthus, maple, dab, brushed, thread, cell, paint } = pens(g, cells, 2016)
 
-    // Yellow kitchen curtains with squares, discs and little triangles.
-    cell('suns', '#f3e3a0', (w, h) => {
-      for (let i = 0; i < 4; i++)
-        for (let j = -1; j < 4; j++) {
-          const x = i * 128, y = j * 213 + (i % 2) * 96
-          rect(x, y + 34, 128, 13, '#dfc765')
-          rect(x + 96, y, 11, 213, '#e6d27c')
-          line('M' + (x + 52) + ' ' + y + ' v213 M' + x + ' ' + (y + 88) + ' q50 -8 84 -56 t44 -22 M' + (x + 12) + ' ' + (y + 105) +
-            ' q30 64 92 96 M' + x + ' ' + (y + 168) + ' q56 -16 128 5', '#52402a', 1.7)
-          rect(x + 34, y + 12, 36, 44, '#a4521f')
-          rect(x + 70, y + 38, 16, 20, '#49301f')
-          rect(x + 6, y + 112, 33, 42, '#ec9d2e')
-          rect(x + 84, y + 96, 26, 13, '#49301f')
-          rect(x + 108, y + 132, 14, 15, '#ec9d2e')
-          for (let k = 0; k < 3; k++) {
-            poly([[x + 6 + k * 16, y + 194], [x + 13 + k * 16, y + 178], [x + 20 + k * 16, y + 194]], '#a4521f', '#52402a')
-            dot(x + 72 + k * 18, y + 186, 7, '#52402a', 9)
-            dot(x + 72 + k * 18, y + 186, 5.6, '#efa638', 7.5)
-          }
-        }
-      thread(w, h, false, 0.025)
-    }, [512, 640])
+    // Yellow kitchen curtains: brown and orange squares strung on fine lines,
+    // with rings and small triangles between them.
+    cell('suns', '#f7e8b4', (w, h) => {
+      const bark = '#49342a', rust = '#b05a26', gold = '#efab3e', fine = '#5d4a38', U = w / 3, V = h / 4
+      for (let i = 0; i < 6; i++) rect(i * U / 2 + 14, 0, 26, h, '#ecd07a38')
+      for (let j = 0; j < 8; j++) rect(0, j * V / 2 + 40, w, 34, '#ecd07a30')
+      for (let i = -1; i < 4; i++) for (let j = -1; j < 5; j++) g.save(), g.translate(i * U, j * V + (i % 2) * 26), (() => {
+        // A brown square hangs from a row of rings.
+        rect(62, 4, 17, 17, bark)
+        for (let k = 0; k < 4; k++) { dot(50 + k * 15, 45, 7.2, '#8a4a22', 9.5); dot(50 + k * 15, 45, 4.4, '#f0bd5c', 6.6) }
+        line('M44 66 H112 M76 68 V166 M92 68 V166 M36 238 H106 M0 82 Q18 78 30 60 M2 190 h20', fine, 1.7)
+        rect(106, 68, 9, 34, bark)
+        rect(60, 166, 40, 52, rust)
+        rect(100, 192, 11, 22, bark)
+        rect(20, 136, 14, 36, bark)
+        rect(34, 258, 18, 12, bark)
+        line('M54 272 Q60 330 104 350 M22 290 Q38 312 44 344', fine, 1.7)
+        // An orange square stands in the next row, under rising arcs.
+        for (const y of [0, 372]) for (let k = 0; k < 3; k++) poly([[131 + k * 21, y - 12], [141 + k * 21, y - 32], [151 + k * 21, y - 12]], '#7b4526', bark, 1.4)
+        rect(152, 98, 18, 17, bark)
+        line('M100 176 Q122 122 160 116 M112 262 Q122 196 164 184 M128 272 Q134 222 170 206 M98 40 Q136 28 150 4 M118 330 Q150 326 168 306', fine, 1.7)
+        rect(146, 270, 30, 50, gold)
+        rect(114, 284, 31, 16, bark)
+      })(), g.restore()
+      thread(w, h, false, 0.022)
+    }, [528, 1480])
 
     // Rust damask in the study: tone on tone vines with curling leaves.
     cell('brocade', '#8b4129', (w, h) => {
@@ -168,13 +172,6 @@ export function fabrics(surface) {
       }
       thread(w, h, true, 0.04)
     })
-    cell('autumn', '#e4bb8b', (w, h) => {
-      for (let i = 0; i < 150; i++) {
-        const x = rand() * w, y = rand() * h, a = rand() * 6
-        leaf(x, y, 10 + rand() * 9, a, pick(['#a4552d', '#7b6a34', '#c98444', '#6a3a25', '#f0d4a8']), '#6a3a2566')
-        if (i % 9 === 0) flower(x, y, 15, 6, '#f1dcb9', '#a4552d')
-      }
-    })
     // Sofa: worn beige plush with a faint brown posy.
     cell('sprigs', '#bfa88e', (w, h) => {
       for (let i = 0; i < 2600; i++) rect(rand() * w, rand() * h, 1.4, 3, i % 2 ? '#fff0da24' : '#5a40301e')
@@ -295,15 +292,6 @@ export function fabrics(surface) {
       for (let i = 0; i < 16; i++) for (let j = 0; j < 24; j++)
         rect(i * 8 + 0.8, j * 8 + 0.8, 6.6, 6.6, pick(['#f7f8ef', '#a9d3c8', '#7fbcb2', '#cfe6dc', '#f7f8ef', '#93c8bd']))
     })
-    // Coral towel over the glass of the kitchen door.
-    cell('coral', '#dc5440', (w, h) => {
-      for (const x of [22, 64, 100]) rect(x, 0, 11, h, '#a833283c')
-      for (const y of [h - 34, h - 27, h - 20]) rect(0, y, w, 2.4, '#a83328')
-      flower(66, h - 62, 15, 7, '#f0b52e', '#c57a1c')
-      flower(66, h - 62, 8, 5, '#f8d45c', '#c57a1c')
-      for (const s of [-1, 1]) leaf(66 + s * 13, h - 44, 8, s * 0.6, '#5d5a2c')
-      thread(w, h, true, 0.03)
-    })
     cell('roses', '#d99a62', (w, h) => {
       rect(3, 3, w - 6, h - 6, '#c87f55')
       for (const [x, y] of [[30, 36], [64, 54], [36, 84], [68, 110], [34, 134], [62, 160]]) {
@@ -313,11 +301,11 @@ export function fabrics(surface) {
       }
     })
     cell('motif', '#0000', (w, h) => {
-      g.strokeStyle = '#b78a72'
+      g.strokeStyle = '#a98a68'
       g.lineWidth = 1.4
-      for (const [x, y, a, b] of [[8, 14, 16, 34], [5, 26, 12, 14], [15, 38, 12, 14]]) { rect(x, y, a, b, '#dbc3a2'); g.strokeRect(x, y, a, b) }
-      flower(17, 24, 6, 5, '#c98d7f', '#8d5b4b')
-    })
+      for (const [x, y, a, b] of [[8, 14, 16, 34], [5, 26, 12, 14], [15, 38, 12, 14]]) { rect(x, y, a, b, '#dcc9a0'); g.strokeRect(x, y, a, b) }
+      flower(17, 24, 6.4, 5, '#b98a6a', '#7d5640')
+    }, [32, 64])
 
     // One fir bough with its tip to the right, cut out around the needles.
     cell('bough', '#0000', (w, h) => {

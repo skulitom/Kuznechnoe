@@ -34,7 +34,7 @@ export function avenueTree(at, random, rod, plants) {
 
 // Yubileynaya. Use the actual street tangent at every tree, including the
 // bend near the eastern end. The space between kerb and footway is narrow.
-export function avenue({ roads, lookup, H, plants, rod, frame, solid }) {
+export function avenue({ roads, lookup, H, plants, rod, frame }) {
   const [line, width] = roads.find((r) => r[3] === 'Юбилейная улица')
   let seed = 8394
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -89,5 +89,5 @@ export function avenue({ roads, lookup, H, plants, rod, frame, solid }) {
     }
     next -= len
   }
-  schoolGrounds({ roads, lookup, H, plants, rod, frame, solid, avenueTree })
+  schoolGrounds({ lookup, H, plants, frame })
 }

@@ -63,12 +63,14 @@ import { landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
 import { neighbourhoodCats } from './cats.js'
-import { skipStill } from './stillScene.js'
+import { skipEmpty, skipHidden, skipStill } from './stillScene.js'
+import { drawOrder } from './drawOrder.js'
 import { foodPhotos } from './foodModel.js'
 import { flow } from './liquid.js'
 import { ledgeBlocks, schoolSite } from './schoolLedges.js'
 import { heath } from './heath.js'
 import { browSite, scarpFaces } from './churchScarp.js'
+import { byTower, gradeTower, ledgeFaces } from './waterTowerPlan.js'
 import { outcrop } from './outcrop.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
 import { town, mix, dist } from './model.js'
@@ -108,6 +110,7 @@ export async function createWorld(canvas, townData, progress) {
   // transform without forcing every fixed mesh to multiply by identity.
   scene.matrixAutoUpdate = false
   skipStill(scene)
+  skipHidden(camera)
   const geography = Promise.all([townData, binary('height'), binary('trees'), binary('stonemason')].map(progress.fetching))
   // Start downloads in dependency order. Building projections and canvas
   // paint need source pixels. Ground and product maps only need handles
@@ -149,6 +152,7 @@ export async function createWorld(canvas, townData, progress) {
   gradePineRoad(raw)
   gradeMilka(raw)
   gradeVolcano(raw)
+  gradeTower(raw)
   assets.bog = new T.DataTexture(bog.mask, bog.size, bog.size)
   assets.bog.magFilter = T.LinearFilter
   assets.bog.minFilter = T.LinearMipmapLinearFilter
@@ -200,7 +204,7 @@ export async function createWorld(canvas, townData, progress) {
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updateStairs, rooms, paintFlat, stairHeight, rocks, pondRocks, roof } = town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updateStairs, rooms, paintFlat, stairHeight, rocks, pondRocks, roof } = town(
     scene,
     data,
     H,
@@ -227,7 +231,7 @@ export async function createWorld(canvas, townData, progress) {
   rocks.push(...pondRocks)
   const gardenPond = findPond(data.lakes)
   const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
-  const crags = cragPlan([...(data.crags ?? []), ...scarpFaces(H)], H, roads.blocked)
+  const crags = cragPlan([...(data.crags ?? []), ...scarpFaces(H), ...ledgeFaces], H, roads.blocked)
   const cliffs = cragMeshes(scene, crags, season, assets)
   const cliffTop = (x, z) => crags.level(x, z, H(x, z))
   const churchBrow = outcrop(scene, browSite, cliffTop, season, assets)
@@ -247,7 +251,7 @@ export async function createWorld(canvas, townData, progress) {
   function exposed(x, z) {
     const i = 4 * (Math.round((x + 2800) / 4) + 1401 * Math.round((z + 2800) / 4))
     return (
-      ridgeOpening(data, easternTracks, x, z) || crags.bare(x, z) ||
+      ridgeOpening(data, easternTracks, x, z) || crags.bare(x, z) || byTower(x, z) ||
       onHospital(x, z, 1.3) || onRestHouse(x, z, 0.4) ||
       onFireStation(x, z, 1.3) || fireStationPlot(x, z) ||
       onCorner(x, z, 1.3) || cornerPlot(x, z) || onPineRoad(x, z, 0.5) || farmClearing(x, z) || onMilka(x, z, 0.5) ||
@@ -312,7 +316,8 @@ export async function createWorld(canvas, townData, progress) {
   const showLightning = lightningView(scene, climate.lightning)
   cullCells(scene)
   const limitHaze = hazeCells(scene)
-  output.attach(scene)
+  output.attach(scene, skipEmpty)
+  renderer.setOpaqueSort(drawOrder(renderer))
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const view = new T.Vector3(),
     projected = new T.Vector3()
@@ -371,6 +376,7 @@ export async function createWorld(canvas, townData, progress) {
     flow.lively = false
     updateBeach?.()
     dandelions.visible = !season.value.y && !season.value.z
+    berries.visible = !season.value.x
     const at = state.target
     let fov = mode === 'walk' ? (state.fov ?? 73) : (state.orbitFov ?? (innerWidth < 700 ? 62 : 46))
     if (at) {
