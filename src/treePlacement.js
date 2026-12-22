@@ -3,6 +3,20 @@
 export const stemPixels = [347, 264, 387, 396]
 const atlasStem = stemPixels.map(x => ((x / 768 - 0.5) * 492 / 512).toFixed(6))
 
+// Keep one seasonal batch for the low yellow flowers around town.
+export function dandelion(petals, x, h, z, j) {
+  const y = h + 0.19 + Math.sin(j * 4.26) * 0.059
+  const r = 0.038 + 0.009 * Math.sin(j * 10)
+  const at = (u, v) => [x + u * r, y - (0.48 + 0.31 * Math.cos(j)) * v * r, z + v * r]
+  petals.face([[x - 0.005, h, z], [x + 0.005, h, z], at(0, 0)], 0x667230, null, [0, 1, 2])
+  petals.face(
+    [at(-1, -0.36), at(-0.38, 1), at(0.8, 0.8), at(1, -0.47), at(0, -1)],
+    j % 3 ? 0xecc636 : 0xf8d955,
+    null,
+    [0, 1, 2, 0, 2, 3, 0, 3, 4],
+  )
+}
+
 // Leaf clusters must shed their leaves in winter, without growing a second
 // bare trunk. Keep the seeded variation draw even for these attached leaves.
 export function addCrown(plants, x, y, z, h, kind, hue, shade, variation) {

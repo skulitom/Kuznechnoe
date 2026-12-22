@@ -3,6 +3,7 @@ import { club, mail, clubPoint, hallSign, speedSign, cornerSign } from './plazas
 import { warnings } from './schoolLane.js'
 import { yieldPost } from './eastStores.js'
 import { crossingPosts } from './centrePlan.js'
+import { truckWarning, blueMarker } from './mastPlan.js'
 
 // The paving and its signs share a centre and a road bearing.
 export const zebras = [
@@ -32,6 +33,8 @@ const designs = {
   priority: { tile: 7, polygon: priority },
   right: { tile: 8, height: 64 },
   junction: { tile: 9, height: 160 },
+  trucks: { tile: 10, height: 117 },
+  verge: { tile: 11 },
 }
 function origin(tile) {
   return [(tile % columns) * cell + pad, Math.floor(tile / columns) * cell + pad]
@@ -131,6 +134,22 @@ function artwork(c) {
     if (d === designs.right) path('M20 26 H124 L114 13 L181 32 L114 51 L124 38 H20 Z')
     else path('M24 69 H176 V82 H86 V141 H61 V82 H24 Z')
   }
+  // The middle lines are approximate. The small blue plate is too worn
+  // in the panorama to resolve a route number or a destination.
+  start(designs.trucks, '#555750')
+  panel(3, 3, 194, 111, 1, '#e3e1d4')
+  c.fillStyle = '#302f2a'
+  for (const [text, y, size] of [
+    ['ОСТОРОЖНО!', 26, 23], ['РАБОТАЮТ', 52, 24], ['АВТОСАМОСВАЛЫ', 74, 17], ['БелАЗ', 106, 34],
+  ]) {
+    c.font = 'bold ' + size + 'px Arial'
+    c.fillText(text, 100, y, 184)
+  }
+  start(designs.verge, '#4e7b9b')
+  panel(9, 14, 182, 121, 3, '#c8c9b8')
+  for (let i = 0; i < 17; i++) panel(19 + (i * 47) % 121, 32 + (i * 23) % 82, 37, 7, 1, '#808984')
+  panel(24, 159, 57, 8, 2, '#d7d6ca')
+  panel(108, 159, 59, 8, 2, '#d7d6ca')
 }
 
 // Round the corners of the actual metal outline, including triangular
@@ -225,6 +244,8 @@ export function roadSigns({ scene, H, frame, rod, surface, solid, Batch }) {
   post([1476.92, -59.86], 1.1, 3.17)(designs.priority, 2.95, 1.09)
   // The gravel approach sees the red triangle. The highway sees its back.
   post(yieldPost, Math.PI - 0.5, 2.44)(designs.yield, 2.145, 0.91)
+  post(truckWarning, 1.81, 3.1, 0.032)(designs.trucks, 2.76, 1.38, -0.04)
+  post(blueMarker, 1.93, 2.84)(designs.verge, 2.67, 0.48, 0.051)
 
   // Reflective printing remains readable in shade. The scene still applies
   // daylight, fog and the player's flashlight to the whole sheet.

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { dandelion } from './treePlacement.js'
 import { avenueTree } from './avenue.js'
 import { paving } from './paving.js'
 import { arcade, walks, stairs, seats, frontTrees, bins, press, blueBooth, doorsAt } from './retailPlan.js'
@@ -231,8 +232,7 @@ function booths(ctx, sign) {
 }
 
 export function retailCourt(ctx, sign) {
-  const { frame, H, asphalt, rod, plants, Batch, scene } = ctx
-  const petals = new Batch()
+  const { frame, H, asphalt, rod, plants, petals } = ctx
   booths(ctx, sign)
   for (const path of walks)
     paving(
@@ -284,24 +284,7 @@ export function retailCourt(ctx, sign) {
       const h = H(x, z)
       plants.flowers.push(x, h - 0.04, z, 0.192 + 0.162 * random())
       plants.grass.push(x, h - 0.04, z, 0.22 + 0.133 * random())
-      // Scattered dandelion heads follow the active season's grass.
-      if (j % 3 !== 1) {
-        const y = h + 0.19 + Math.sin(j * 4.26) * 0.059
-        const r = 0.038 + 0.009 * Math.sin(j * 10)
-        const at = (u, v) => new T.Vector3(x + u * r, y - (0.48 + 0.31 * Math.cos(j)) * v * r, z + v * r)
-        petals.face(
-          [new T.Vector3(x - 0.005, h, z), new T.Vector3(x + 0.005, h, z), at(0, 0)],
-          0x667230,
-          null,
-          [0, 1, 2],
-        )
-        petals.face(
-          [at(-1, -0.36), at(-0.38, 1), at(0.8, 0.8), at(1, -0.47), at(0, -1)],
-          j % 3 ? 0xecc636 : 0xf8d955,
-          null,
-          [0, 1, 2, 0, 2, 3, 0, 3, 4],
-        )
-      }
+      if (j % 3 !== 1) dandelion(petals, x, h, z, j)
     }
     if (left < 10) continue
     for (const [u, v, du, dv] of [
@@ -325,5 +308,4 @@ export function retailCourt(ctx, sign) {
       }
     }
   }
-  return petals.finish(scene)
 }

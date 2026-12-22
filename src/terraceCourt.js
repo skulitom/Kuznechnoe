@@ -162,6 +162,9 @@ export function terraceCourt({
   slack(lights[0], lights[1])
   slack(lights[1], frame(1292, 20, -175.8, 0).local(0, 3.35, 0))
   slack(lights[2], frame(1233, 23, -145.3, 0).local(0, 1.16, 0))
+  // Above the parked cars the wire crosses back to No. 3.
+  slack(lights[3], lights[4])
+  slack(lights[3], frame(1214.2, H(1214.2, -358.8), -358.8, 0).local(0, 13.92, 0))
   for (const [x, z, r, h] of [
     [1326.1, -192.6, 2.1, 1.32],
     [1331.9, -189.91, 1.68, 1.35],

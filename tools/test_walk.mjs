@@ -1328,7 +1328,7 @@ import { approaches } from '../src/okunovka.js'
 import { pondGardens, gardenPoint, gardenObstacles } from '../src/pondGardens.js'
 import {
   club, clubPoint, walkingLevel, stairPlanters, pots, hallBirches, hallSign, cornerSign, speedSign, gradeSquare,
-  firSite, firX, firZ, treeVisit,
+  firSite, firX, firZ, treeVisit, playHouse, climbingFrame, onPlaza,
   bustCentre, bollards, squareTrees, shelter, shelterFloor, opening, island as gardenIsland, islandEdge,
 } from '../src/plazas.js'
 import { bustGeometry } from '../src/graniteBust.js'
@@ -1369,6 +1369,20 @@ test('crossings face both approaches, with printed faces clear of the posts and 
   assert.equal(near(clubPoint(...cornerSign), 0.2).length, 2)
   assert.equal(near(clubPoint(...speedSign), 0.2).length, 1)
   assert.equal(near(mail.sign, 0.2).length, 1)
+})
+
+test('the nursery gate, shelter and both ends of the play equipment stay accessible from the lane', () => {
+  const player = walker(town, {}, true, H)
+  const walk = route => checkStationLane(route.map(p => clubPoint(...p)), player, 0.31)
+  assert.ok(onPlaza(1113.6, -196.1), 'pine at the end of the fence obscures the approach')
+  walk([[10.5, 77], [16.5, 77], [22.4, 76.7], [22.4, 66], [21.3, 66]])
+  walk([[22.4, 70], [30.3, 70], [30.3, 58.4]])
+  for (const { u, w, halfWidth, halfDepth } of [playHouse, climbingFrame]) {
+    assert.ok(onPlaza(...clubPoint(u, w)))
+    walk([[u, w - 2.2], [u, w + 2.2]])
+    for (const side of [-1, 1])
+      assert.ok(player.start(...clubPoint(u + side * halfWidth, w + halfDepth), 0).error)
+  }
 })
 
 test('the post office approach, crossing paths and grocery frontage stay walkable', () => {
@@ -6506,7 +6520,25 @@ test('every reconstructed garage has an unobstructed apron and meets the terrain
 })
 
 import { courtPoint, fountain, fountainCars, pots as courtPots, pastFountain } from '../src/fountainPlan.js'
-import { cutThroughs, hatch, spans } from '../src/pioneerGreen.js'
+import { cutThroughs, hatch, spans, onPioneerPaving } from '../src/pioneerGreen.js'
+
+test('the No. 3 shortcut links Ladozhskaya to all four stairs clear of cars and planting', () => {
+  const player = walker(town, {}, true, H)
+  const paths = cutThroughs.filter(([[x]]) => x < 1280)
+  const drive = town.roads.find(([[[x, z]]]) => x === 1196.7 && z === -339.2)[0]
+  checkStationLane(drive.slice(0, 5), player, 1.29)
+  const lane = town.roads.find(([[[x, z]]]) => x === 1222.2 && z === -410.3)[0]
+  checkStationLane(lane, player, 0.32)
+  for (const path of paths) {
+    checkStationLane(path, player, 0.21)
+    for (const [x, z] of path) assert.ok(onPioneerPaving(x, z, 0))
+  }
+  const [, ring] = town.buildings.find(([id]) => id === 170846912)
+  for (const [index] of town.architecture[170846912].entrances) {
+    const [x, z] = ring[index]
+    assert.ok(paths.some(path => Math.hypot(x - path.at(-1)[0], z - path.at(-1)[1]) < 2.2))
+  }
+})
 
 test('the fountain, all five bowls and the parked cars are solid and leave the drives open', () => {
   const player = walker(town, {}, true, H)
@@ -7760,7 +7792,16 @@ test('walking past the pond and down the southern climb returns to the granite b
 })
 
 import { mast as radioTower, footings, blueStop, platform as outboundPad, platformLift,
-  radioHut, brickHouse, workshop, stacks, mastClearing } from '../src/mastPlan.js'
+  radioHut, brickHouse, workshop, stacks, mastClearing, truckWarning, blueMarker } from '../src/mastPlan.js'
+
+test('both posts sit beyond the walkable shoulder on the way to the mast', () => {
+  const player = walker(town, {}, true, H)
+  for (const p of [blueMarker, truckWarning]) {
+    assert.ok(player.start(...p, 0).error)
+    assert.ok(!roadIndex(town.roads).blocked(...p, null, 2))
+  }
+  checkStationLane([[1647, -53.36], [1664, -53.24], [1679.3, -53.2], [1691, -53.65]], player, 0.64)
+})
 
 test('The blue shelter has a raised platform, three solid walls and an open street side', () => {
   const { level } = approaches(town, H)

@@ -1,4 +1,4 @@
-import { addCrown } from './treePlacement.js'
+import { addCrown, dandelion } from './treePlacement.js'
 import { photoPlane, panels } from './projection.js'
 import { courtPoint } from './fountainPlan.js'
 import { roadIndex } from './roads.js'
@@ -21,6 +21,29 @@ export const cutThroughs = [
     [1302.9, -309.2],
     [1311.7, -308.4],
   ],
+  // Looking down from Ladozhskaya, the shortcut crosses the driveway
+  // before splitting at No. 3. Keep the spur behind the bank of shrubs.
+  [
+    [1191.7, -372.1],
+    [1197.8, -369.5],
+    [1203.3, -366.4],
+    [1209.1, -364.1],
+    [1213.8, -361.6],
+    [1216.3, -361.1],
+    [1220.4, -360.3],
+    [1220.7, -359.3],
+  ],
+  [
+    [1216.3, -361.1],
+    [1219.1, -362.2],
+    [1225, -360.3],
+    [1235.9, -356.1],
+    [1251.1, -350.5],
+    [1266.4, -344.7],
+  ],
+  [[1237.4, -368.1], [1236.5, -361.2], [1235.9, -356.1], [1235.5, -353.4]],
+  [[1255.4, -360.6], [1252.3, -355.9], [1251.1, -350.5], [1250.5, -347.6]],
+  [[1270.4, -354.1], [1268.2, -349.5], [1266.4, -344.7], [1265.4, -341.9]],
 ]
 export const hatch = courtPoint(-65, -104)
 export const spans = [
@@ -74,11 +97,18 @@ const bays = [
     0x837d77,
   ],
 ]
-const paving = roadIndex([...bays, ...cutThroughs.map((line) => [line, 1.2])])
+const parking = [
+  [[[1202.9, -368.4], [1205.1, -373.7]], 4.68],
+  [[[1213.8, -377.6], [1221.4, -374.9], [1228, -372.1]], 6.28],
+]
+const paving = roadIndex([...bays, ...parking, ...cutThroughs.map((line) => [line, 1.2])])
 export const onPioneerPaving = (x, z, pad) =>
-  x > 1202 && x < 1340 && z < -243 && z > -362 && paving.blocked(x, z, null, pad)
+  x > 1186 && x < 1340 && z < -243 && z > -385 && paving.blocked(x, z, null, pad)
+const cornerLawn = (x, z) =>
+  x > 1180 && x < 1209 && z < -346.5 && z > -374 &&
+  x + (z + 363.3) * 0.56 > 1183 && x + (z + 339.2) * 0.3875 < 1196.7
 export const hallMeadow = (x, z) =>
-  x > 1286 && x < 1338 && z < -302 && z > -361 && x < 1319 - (z + 320) * 0.43
+  cornerLawn(x, z) || (x > 1286 && x < 1338 && z < -302 && z > -361 && x < 1319 - (z + 320) * 0.43)
 
 export function pioneerGreen({
   data,
@@ -95,6 +125,8 @@ export function pioneerGreen({
   footway,
   asphalt,
   roadLookup,
+  petals,
+  gravel,
 }) {
   const [, ring] = data.buildings.find(([id]) => id === hallId)
   const art = panels(scene, assets.pioner13)
@@ -166,6 +198,7 @@ export function pioneerGreen({
   art.finish()
   for (const [i, path] of cutThroughs.entries()) strip(footway, path, i ? 0.75 : 1.19, 0.056, 0x92775b, 2.97)
   for (const [line, w, h, c] of bays) strip(asphalt, line, w, h, c, 4.2)
+  for (const [line, w] of parking) strip(gravel, line, w, 0.063, 0xa99580, 4.2)
   // The grass behind the two-storey houses has a cast-iron cover set up
   // above the ground on a concrete collar.
   const y = H(...hatch),
@@ -328,5 +361,23 @@ export function pioneerGreen({
           random(),
         )
     }
+  }
+
+  // The low, sunny patch opens up the view of the end wall. Beyond the
+  // drive the same flowers run up the slope, stopping shy of the house.
+  for (let j = 0; j < 2900; j++) {
+    const x = 1182 + 31 * random(), z = -373 + 29 * random()
+    const endBank = x > 1200 && z < -347 && z > -362 && x + (z + 347.9) * 0.385 < 1206.8
+    if ((!cornerLawn(x, z) && !endBank) || roadLookup.blocked(x, z, null, 0.36) || onPioneerPaving(x, z, 0.18)) continue
+    const ground = H(x, z)
+    plants.grass.push(x, ground - 0.031, z, 0.17 + 0.12 * random())
+    if (j % 11 === 0) plants.flowers.push(x, ground - 0.056, z, 0.217)
+    else if (Math.sin(x * 1.82) + Math.cos(z * 1.3) > 0.05) dandelion(petals, x, ground, z, j)
+  }
+  for (let j = 0; j < 96; j++) {
+    const x = 1212 + 29 * random(), z = -366 + (x - 1212) * 0.38 + 4.36 * random()
+    const size = 0.68 + random() * 1.09
+    if (roadLookup.blocked(x, z, null, size * 0.8) || onPioneerPaving(x, z, size * 0.79)) continue
+    plants.shrubs.push(x, H(x, z) - 0.06, z, size, 4 + (j % 4), 0.62, random(), random())
   }
 }

@@ -463,7 +463,7 @@ export function streetMarket(ctx) {
     )
   const { sign, finish } = lettering(ctx)
   shopRow(ctx, sign)
-  const dandelions = retailCourt(ctx, sign)
+  retailCourt(ctx, sign)
   const cloth = new Batch()
   const rolls = []
   function breadRing(x, y, z, rx, ry, turn, tilt, tint) {
@@ -701,5 +701,4 @@ export function streetMarket(ctx) {
   })
   fruit.castShadow = fruit.receiveShadow = true
   scene.add(fruit)
-  return dandelions
 }

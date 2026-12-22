@@ -1,4 +1,4 @@
-import { addCrown } from './treePlacement.js'
+import { addCrown, dandelion } from './treePlacement.js'
 import { plantedTrees } from './squareTrees.js'
 import { islandPaving, squareGarden } from './squareGarden.js'
 import {
@@ -21,6 +21,8 @@ import {
   shelter,
   shelterFloor,
   yardFence,
+  playHouse,
+  climbingFrame,
   planCoordinates,
 } from './plazas.js'
 import { paving } from './paving.js'
@@ -258,6 +260,66 @@ export function hallSquare(site) {
   }
   plantedTrees(site, local)
   playShelter(site, local, box)
+  playYard(site, local, box)
+}
+
+function playYard({ H, rod, solid, roof, gravel, strip, footway, plants, roadLookup, petals }, local, box) {
+  const blue = 0x267c9d, yellow = 0xe8b444, red = 0xb74c33
+  // Worn sand underneath the equipment follows the slope rather than
+  // leaving a raised plinth on the downhill side.
+  for (const equipment of [playHouse, climbingFrame]) {
+    const { u, w, halfWidth: a, halfDepth: b } = equipment
+    const h = H(...clubPoint(u, w))
+    const p = (x, y, z) => local(u + x, h + y, w + z)
+    const pad = [
+      [-a - 1, -b], [-a - 0.82, b + 0.65], [-a, b + 1.08], [a, b + 0.81],
+      [a + 0.93, b + 0.33], [a + 0.81, -b - 0.6], [a, -b - 1], [-a - 0.52, -b - 0.74],
+    ]
+    paving(gravel, pad.map(([x, z]) => [...clubPoint(u + x, w + z), x / 4, z / 4]), 0.042, new Color(0xc4ac87), H)
+    const house = equipment === playHouse
+    if (!house) {
+      for (let i = 1; i <= 7; i++) {
+        const t = a * (i / 4 - 1)
+        rod(p(t, 2.055, -b), p(t, 2.055, b), 0.026, yellow)
+      }
+    }
+    for (const side of [-1, 1]) {
+      const x = side * a
+      for (const z of [-b, b]) rod(p(x, -0.46, z), p(x, 2.09, z), 0.056, house ? blue : red)
+      if (house) {
+        for (let i = 0; i < 13; i++)
+          box(u + x, h + 0.43, w + (i - 6) * 0.151, 0.046, 1.24, 0.145, i % 4 ? yellow : 0xd69a3e)
+        for (const y of [1.07, 2.02]) box(u + x, h + y, w, 0.118, 0.1, 2 * b, blue)
+        for (const z of [-b, b]) rod(p(x, 1.54, z), p(x, 2, z * 0.55), 0.042, blue)
+        const sheet = [p(0, 2.71, -b - 0.28), p(0, 2.71, b + 0.28),
+          p(x * 1.17, 2, b + 0.28), p(x * 1.17, 2, -b - 0.28)]
+        solid.face(sheet, 0xa9c0b8)
+        roof.face(sheet, undefined, true, 0.025)
+        for (const z of [-b - 0.28, b + 0.28]) rod(p(0, 2.71, z), p(x * 1.17, 2, z), 0.054, 0xe4dfc9)
+      } else {
+        for (let i = 1; i <= 7; i++) {
+          rod(p(x, i * 0.286, -b), p(x, i * 0.286, b), 0.031, i % 2 ? yellow : blue)
+        }
+        rod(p(-a, 2.055, side * b), p(a, 2.055, side * b), 0.045, blue)
+      }
+    }
+  }
+  const path = [[15.38, 52.6], [16.62, 54.24], [18.67, 55.84], [25.28, 55.85],
+    [29.31, 55.38], [35.79, 56.28], [36.28, 59.1]].map(p => clubPoint(...p))
+  strip(footway, path, 0.94, 0.056, 0x988371, 3.9)
+  // The verge kerb is low at the turn. Stop it before the service drive.
+  for (let i = 0; i < 16; i++) {
+    const w = 54.62 + i * 1.36, u = 13.09 - (w - 49.5) * 0.018
+    box(u, H(...clubPoint(u, w)) + 0.035, w, 0.16, 0.24, 1.348, 0xaaa393, 0.018)
+  }
+  for (let i = 0; i < 520; i++) {
+    const u = (i % 2 ? 14.32 : 5.76) + (i % 2 ? 0.94 : 2.02) * Math.sin(i * 2.57)
+    const [x, z] = clubPoint(u, 64.8 + 10.24 * Math.cos(i * 1.77))
+    if (roadLookup.blocked(x, z, null, 0.56)) continue
+    const h = H(x, z)
+    plants.grass.push(x, h - 0.034, z, 0.22 + 0.066 * Math.sin(i))
+    if (i % 3) dandelion(petals, x, h, z, i)
+  }
 }
 
 // Across Yubileynaya the green and blue boards stop short of the roof.

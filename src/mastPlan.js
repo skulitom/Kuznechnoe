@@ -54,6 +54,10 @@ export const yardEntry = [
   [1640, -88.9],
   [1650, -90],
 ]
+// The truck warning faces outbound traffic. The faded blue plate is
+// several metres nearer town, at the other end of the disturbed ground.
+export const truckWarning = [1676.43, -51.11]
+export const blueMarker = [1667.04, -50.84]
 export const vergePines = [
   [1602.51, -65.81, 14.12],
   [1604.77, -65.16, 12.24],
@@ -83,6 +87,18 @@ export const vergeTrees = [
   [1650.4, -45.7, 7.24, -2],
   [1659.6, -48.8, 5.61, 3],
   [1665.7, -47.42, 7.93, 0],
+  [1654.25, -50.76, 9.12, 3],
+  [1656.35, -47.59, 11.65, -2],
+  [1658.7, -50.19, 9.78, 0],
+  [1660.15, -49.91, 8.22, 2],
+  [1663.7, -49.27, 11.14, 3],
+  [1664.5, -50.68, 6.53, 2],
+  [1668.04, -47.06, 9.59, 0],
+  [1671.48, -47.64, 8.29, 1],
+  [1676.94, -47.65, 12.86, 3],
+  [1678.31, -49.19, 7.58, 0],
+  [1683.04, -50.53, 9.18, 1],
+  [1690.71, -49.86, 11.78, 3],
   [1679.82, -48.1, 7.56, 2],
   [1693.8, -49.37, 6.64, 1],
   [1703.36, -45.23, 8.54, -1],
@@ -111,6 +127,7 @@ export function mastObstacles() {
     screen(2.59, 0, 0.082, 1.94),
     screen(0, -0.52, 4.81, 0.39),
     ...[brickHouse, workshop, radioHut, ...stacks, ...footings].map((f) => f.ring),
+    ...[truckWarning, blueMarker].map(([x, z]) => site(x, z, 0.104, 0.104, 0).ring),
     ...[...lights, ...vergePines, ...vergeTrees].map(([x, z]) => site(x, z, 0.25, 0.25, 0).ring),
   ]
 }

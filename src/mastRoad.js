@@ -220,6 +220,10 @@ function roadside({ H, frame, rod, cable, plants }) {
     [1610.67, -49.14, 4.5, 1.86, 1.29],
     [1626.78, -46.06, 12.46, 3.18, 1.83],
     [1650.42, -48.14, 28.73, 3.1, 1.52],
+    [1660.45, -48.46, 8.91, 2.62, 1.74],
+    [1671.2, -46.12, 19.11, 2.48, 2.39],
+    [1685.26, -48.62, 13.12, 2.97, 2.16],
+    [1697.53, -48.13, 20.15, 4.36, 2.74],
     [1611.22, -65.64, 5.31, 1.43, 0.86],
     [1648.4, -67.26, 20.67, 4.72, 1.65],
     [1752.54, -22.75, 4.37, 7.71, 2.15],
@@ -247,9 +251,49 @@ function roadside({ H, frame, rod, cable, plants }) {
     plants.meadow.push(x, H(x, z) - 0.038, z, 0.33 + 0.15 * Math.sin(i * 2.1))
   }
 }
+// The gravel shoulder runs out to the trees in a shallow scallop between
+// the two posts. Pin its inside edge just under the painted edge line.
+function mastVerge({ H, gravel, tops, plants }) {
+  const edge = [[1639, -54.38], [1646, -52.38], [1654.2, -52.54], [1663.6, -52.16],
+    [1666.8, -50.64], [1671, -50.19], [1676.8, -51.2], [1681.4, -52.59],
+    [1692, -52.47], [1703.6, -53.37], [1711.3, -55.46]]
+  const inside = x => [x, x < 1679.3 ? -54.28 + (x - 1679.3) * 0.004 : -54.28 - (x - 1679.3) * 0.038]
+  for (let i = 1; i < edge.length; i++) {
+    const a = edge[i - 1], b = edge[i]
+    const quad = [inside(a[0]), a, b, inside(b[0])]
+    paving(gravel, quad.map(([x, z]) => [x, z, x / 4.6, z / 4.6]), 0.052, new Color(0xab907b), H)
+    for (let j = 0; j < (b[0] - a[0]) * 15; j++) {
+      const t = j / ((b[0] - a[0]) * 15)
+      const x = a[0] + (b[0] - a[0]) * t
+      const z = a[1] + (b[1] - a[1]) * t + 1.38 + 1.39 * Math.cos(j * 37.51 + i)
+      const h = 0.34 + 0.18 * Math.sin(j * 4.12)
+      plants.grass.push(x, H(x, z) - 0.043, z, h)
+      if (j % 8 === 2) plants.meadow.push(x, H(x, z) - 0.018, z, h * 1.63)
+    }
+  }
+  // Low heaps of scraped earth, tucked back from the walking line.
+  for (const [x, z, radius] of [[1667.8, -51.03, 1.25], [1669.22, -51.2, 0.76],
+    [1672.45, -51.5, 1.19], [1673.71, -51.34, 0.91], [1675, -51.55, 0.51]]) {
+    const point = (i, r) => {
+      const angle = (i % 10) * Math.PI / 5
+      const reach = r * radius * (1 + 0.14 * Math.sin(angle * 3 + x))
+      const a = x + Math.cos(angle) * reach, b = z + Math.sin(angle) * reach * 0.69
+      return [a, H(a, b) + (r === 1 ? 0.012 : radius * (0.27 + 0.07 * Math.cos(angle * 4 + z))), b]
+    }
+    const top = [x, H(x, z) + radius * 0.346, z]
+    for (let i = 0; i < 10; i++) {
+      const a = point(i, 0.46), b = point(i + 1, 0.46)
+      const face = [point(i, 1), a, b, point(i + 1, 1)]
+      gravel.face(face, i % 3 ? 0x806754 : 0x725f50, face.flatMap(([u, , v]) => [u / 2, v / 2]))
+      tops.face([a, top, b], i % 2 ? 0x705945 : 0x655445, null, [0, 1, 2])
+    }
+  }
+}
+
 export function mastRoad(ctx) {
   radioMast(ctx)
   outbound(ctx)
   buildings(ctx)
+  mastVerge(ctx)
   roadside(ctx)
 }

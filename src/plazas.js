@@ -65,6 +65,11 @@ export const squareTrees = [
   [20.87, 55.68, 12.5],
   [23.16, 55.15, 14.6],
   [26.91, 56.74, 10.6],
+  [31.45, 55.82, 11.7],
+  [33.18, 56.13, 10.64],
+  [14.07, 78.16, 11.47],
+  [5.64, 58.08, 7.8],
+  [4.77, 63.28, 8.4],
 ]
 // Approximate trunk locations along the narrow strip behind the hall.
 export const hallBirches = [
@@ -151,9 +156,13 @@ export const serviceCover = [23.53, 32.85]
 // are shared by the timber panels and the walker's collision shapes.
 export const shelter = { near: 58.6, far: 68.3, lane: 16.32, yard: 20.52 }
 export const yardFence = [
-  [15.4, 57.33, 27.26, 57.33],
+  [15.4, 57.33, 34.68, 57.33],
   [15.4, 57.33, 15.4, 75.52],
 ]
+// Estimated from the glimpses either side of the blue and green shelter.
+// The little gabled house has two open ends. Leave both routes through it clear.
+export const playHouse = { u: 30.3, w: 61.25, halfWidth: 1.17, halfDepth: 1.06 }
+export const climbingFrame = { u: 19.42, w: 72.96, halfWidth: 1.38, halfDepth: 0.52 }
 export function shelterFloor(height) {
   return height(...clubPoint(shelter.yard, shelter.far)) + 0.09
 }
@@ -202,6 +211,9 @@ export function squareObstacles() {
   add(lane, (near + far) / 2, 0.06, (far - near) / 2)
   for (const w of [near, far]) add((lane + yard) / 2, w, (yard - lane) / 2, 0.06)
   add(yard, (near + far) / 2, 0.055, 0.055)
+  for (const { u, w, halfWidth, halfDepth } of [playHouse, climbingFrame]) {
+    for (const side of [-1, 1]) add(u + side * halfWidth, w, 0.064, halfDepth + 0.054)
+  }
   for (const [u, w, v, t] of yardFence)
     add((u + v) / 2, (w + t) / 2, Math.abs(v - u) / 2 + 0.036, Math.abs(t - w) / 2 + 0.036, 1.66)
   for (const [u] of stairPlanters) add(u, 11.22, 0.42, 1.43)
@@ -263,7 +275,8 @@ export function onPlaza(x, z) {
   if (x > 1057 && x < 1081 && z > -180 && z < -147) return true
   if (Math.abs(x - 1100) < 50 && Math.abs(z + 132) < 75) {
     const [u, w] = planCoordinates(club, x, z)
-    if (w > 54 && w < 73 && u > 13 && u < 26) return true
+    // Keep generated pines out of the nursery's entrance and sand pads.
+    if (w > 54 && w < 79.5 && u > 13 && u < 37) return true
     if (u > 24.3 && u < 29.8 && w < 0 && w > -39.3) return true
     if (u > -11 && u < 30 && w > -2 && w < 18) return true
     if (u > -4 && u < 34 && w >= 18 && w < 47) return true
