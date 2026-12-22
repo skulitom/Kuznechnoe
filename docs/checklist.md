@@ -1,0 +1,85 @@
+# Finishing checklist
+
+Each row ends as **done** or **no reference found**. Anything else is still open. Alternate between a nature area and a street.
+
+A row is done when it matches its references in summer, autumn, winter, spring and at night, the reference years and estimates are written here, all tests pass, and the frame and load times are no worse than commit `5a8b465` at the ten viewpoints below.
+
+- **Look:** where a dated older reference shows a building or place, prefer the older look. Newer photos are fine everywhere else. Never invent an old look. Mark guesses as estimates.
+- **Signs:** no Ozon-type companies and nothing tied to the current Russian government. The post office keeps its name. The white–blue–white flag is the only Russian flag.
+- **Streets:** ground, road surface, edges, fences and trees match the references, and no house near the street uses the generic model unless no reference exists.
+- **Nature:** hill heights are checked against photos or open ground, cliffs and outcrops have joints, ledges and fallen blocks, boulders sit in the soil, and plants, forest floor and water edges suit the place.
+
+## Nature
+
+| Area | Status | References and years | Estimated |
+| --- | --- | --- | --- |
+| Granite hill | open | | |
+| Granite field | open | | |
+| Quarry and its faces | open | | |
+| School rock | open | | |
+| Church ridge | open | | |
+| Pine basin | open | | |
+| Ho Chi Minh trail and forest paths | open | | |
+| Okunovka woods | open | | |
+| Skyline of hills from town | open | | |
+| Lake shore and beach | open | | |
+| Ponds | open | | |
+| Creek and marsh | open | | |
+
+## Streets and station
+
+“Generic” counts houses within 70 m that used the generic model on 22 December 2026, out of 86.
+
+| Street | Generic at start | Generic now | Status | References and years | Estimated |
+| --- | --- | --- | --- | --- | --- |
+| Priozerskoye Shosse (Приозерское шоссе) | 15 | 15 | open | | |
+| Novostroyek (улица Новостроек) | 2 | 2 | open | | |
+| Zaozyornaya (Заозёрная улица) | 13 | 13 | open | | |
+| Tsentralnaya (Центральная улица) | 10 | 10 | open | | |
+| Privokzalnaya (Привокзальная улица) | 3 | 3 | open | | |
+| Shkolnaya (Школьная улица) | 5 | 5 | open | | |
+| Zelyonaya (Зелёная улица) | 5 | 5 | open | | |
+| Yubileynaya (Юбилейная улица) | 5 | 5 | open | | |
+| Pionerskaya (Пионерская улица) | 0 | 0 | open | | |
+| Gagarina (улица Гагарина) | 0 | 0 | open | | |
+| Zavodskaya (Заводская улица) | 1 | 1 | open | | |
+| Ladozhskaya (Ладожская улица) | 2 | 2 | open | | |
+| Molodyozhnaya (Молодёжная улица) | 1 | 1 | open | | |
+| Kooperatsii (улица Кооперации) | 0 | 0 | open | | |
+| 1st Line (1-ая линия) | 1 | 1 | open | | |
+| 2nd Line (2-ая линия) | 9 | 9 | open | | |
+| 3rd Line (3-я линия) | 7 | 7 | open | | |
+| 4th Line (4-ая линия) | 3 | 3 | open | | |
+| Kalinovaya (Калиновая улица) | 0 | 0 | open | | |
+| Lesnaya (Лесная улица) | 1 | 1 | open | | |
+| Beryozovaya (Берёзовая улица) | 1 | 1 | open | | |
+| Klenovaya (Кленовая улица) | 0 | 0 | open | | |
+| Railway station | 0 | 0 | open | | |
+
+### Generic houses at the start
+
+OpenStreetMap way numbers. Remove a number when the house gets its own model.
+
+- Priozerskoye Shosse: 132125849, 132125883, 171773605, 171779336, 171779339, 171779342, 171779346, 492646543, 492646544, 492646547, 492646549, 883918069, 883918072, 883918073, 1010803497
+- Novostroyek: 799400807, 883918070
+- Zaozyornaya: 1966310, 203157711, 492646545, 554671573, 554671575, 554671576, 661962231, 703808643, 759253346, 759253347, 759253348, 759253349, 800847221
+- Tsentralnaya: 1304723655, 1496495716, 1496495717, 1496495718, 1496495719, 1496495720, 1496495721, 1496495722, 1496495723, 1496495724
+- Privokzalnaya: 138473111, 1010803492, 1010803496
+- Shkolnaya: 170599751, 448415756, 448415757, 448873397, 448873398
+- Zelyonaya: 171778296, 800847226, 800847228, 883918067, 883918068
+- Yubileynaya: 183583309, 291576677, 291576678, 1096724029, 1302596860
+- Zavodskaya: 852519972
+- Ladozhskaya: 170846910, 1302596859
+- Molodyozhnaya: 1302596861
+- 1st Line: 738870539
+- 2nd Line: 528474022, 528474023, 528474024, 528474025, 738870540, 738870541, 1454184919, 1454184933, 1454184934
+- 3rd Line: 528474026, 528474027, 1454184918, 1454184920, 1454184935, 1454184936, 1590782956
+- 4th Line: 528476941, 528476945, 1454184921
+- Lesnaya: 1430498984
+- Beryozovaya: 1496495947
+
+## Viewpoints for speed
+
+Measured in summer daytime at 1080p. Compare draw calls, triangles and frame time with `5a8b465`, and the size of the built site for load time.
+
+`town`, `station`, `hill`, `granite-field`, `pine-basin`, `school-rock`, `quarry`, `okunovka-road`, `radio-mast` and `pine-road`, each at its **Walk here** position.
