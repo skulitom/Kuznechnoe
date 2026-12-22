@@ -2510,7 +2510,7 @@ async function start() {
     tell('WebGL 2 is unavailable. Showing the interactive map.', 6000)
   }
   trip = journey(data.route)
-  player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof)
+  player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof, world?.nature)
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
     if (muted !== undefined && !menuOpen())

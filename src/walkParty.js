@@ -85,6 +85,7 @@ export function position(s, player) {
     jumping: !s.onShoulders && s.jump > 0.03,
     ...(s.onShoulders && { onShoulders: true }),
     ...(s.flip && s.jump > 0.03 && { flip: round(s.flip) }),
+    ...(player.sliding && { sliding: true }),
     swimming: !!s.swimming,
     climbing: player.climbing,
   }
@@ -115,6 +116,7 @@ export function readPosition(raw) {
     return
   const { x, y, z, yaw, pitch, crouch, depth, upper, roof, jumping, swimming, climbing } = p
   const pose = { x, y, z, yaw, pitch, crouch, depth, upper, roof, jumping, swimming, climbing }
+  if (p.sliding === true) pose.sliding = true
   if (p.seatYaw !== undefined) {
     pose.seatYaw = p.seatYaw
     if (p.lying === true) pose.lying = true

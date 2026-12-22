@@ -1281,6 +1281,8 @@ export function forest(
       }
     }
   }
+  // The bushes that are left stand in the walker's way.
+  const bushes = []
   for (let i = 0; i < plants.shrubs.length; i += 8) {
     const [x, y, z, h, k, a, b, d] = plants.shrubs.slice(i, i + 8)
     // Shrub cards pivot to face the camera. Check their spread at the
@@ -1295,7 +1297,10 @@ export function forest(
     if (sandTrack(x,z)<1.32+h*.26 || (h > 1.3 && k < 8 && shoreOpening(x, z)) || onPioneerPaving(x, z, 0.55) || inCourt(x, z, 0.68) || byYard(x, z, 0.68) || beachClearing(x, z, 1.46))
       continue
     if (d < 0 || k >= 8) pos.push(x, y - h * 0.17, z, h * 1.24)
-    else plantShrub(pos, x, y, z, h, k, treeGround)
+    else {
+      plantShrub(pos, x, y, z, h, k, treeGround)
+      bushes.push(x, z, h)
+    }
     colour.push(4 + k, a, b, d)
   }
   geom.setAttribute('base', new T.InstancedBufferAttribute(new Float32Array(pos), 4))
@@ -1526,7 +1531,7 @@ export function forest(
     }
     return true
   }
-  return { refreshTrees, prepareSeasons }
+  return { refreshTrees, prepareSeasons, bushes }
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.

@@ -46,7 +46,7 @@ function trail(press) {
       for (const foot of [-1, 1]) press(pose.x, pose.z, pose.yaw, foot)
       return
     }
-    if (!length) return
+    if (!length || pose.sliding) return
     const stride = pose.crouch > 0.3 ? 0.54 : 0.81
     distance += length
     while (distance >= stride) {
@@ -279,7 +279,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
     if (!walking || (struck && time - struck.time >= burstLife)) struck = null
     localTrail(walking ? {
       x: s.x, z: s.z, yaw: s.yaw, jumping: !!s.jump, crouch: s.crouch,
-      seatYaw: s.seat?.yaw, climbing: player.climbing, roof: player.onRoof,
+      seatYaw: s.seat?.yaw, climbing: player.climbing, roof: player.onRoof, sliding: player.sliding,
     } : null)
     const friends = walkers(other)
     if (s.reaching || tips.has('local')) draw('local', s)

@@ -1250,7 +1250,7 @@ test('water starts, island shores, walls and a stationary change to ice', () => 
   s.season = 3
   w.step(0.1, 0, 0, false)
   assert.ok(!s.swimming && s.onIce && eyeHeight(s) === 1.77)
-  w.step(1, 1, 0, false)
+  w.step(2, 1, 0, false)
   assert.ok(s.x > 14 && s.x < 15)
   s.season = 0
   w.step(1, 1, 0, false)

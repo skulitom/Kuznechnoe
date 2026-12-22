@@ -21,7 +21,7 @@ import { squareObstacles, firX, firZ, firSite } from './plazas.js'
 import { laneObstacles } from './zelyonaya.js'
 import { plotPlan, gardenFences, plotTrees, plotPosts } from './upperPlots.js'
 import { lakeApproach } from './lakeRoad.js'
-import { centralObstacles } from './centralPlan.js'
+import { centralObstacles, iceLevel, onRink } from './centralPlan.js'
 import { creekObstacles } from './creekPlan.js'
 import { cornerHuts, dormId, dormPorch } from './crossroads.js'
 import { elevations } from './frontage.js'
@@ -108,7 +108,15 @@ export function eyeHeight(state) {
   return 1.77 - drop - 0.15 * flatInterior(state) * Math.max(0, 1 - drop / crouchDrop) + state.bob
 }
 
-export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof) {
+// Boots hardly hold on ice. This is how fast they can change the speed there, in
+// metres a second squared: a steady scrape, and more of it the wilder the slide.
+const scrape = 2.4, scramble = 0.35
+// The pace left in the middle of a thick bush: crouching, walking and running.
+const pushing = { crouch: 0.6, walk: 0.9, run: 1.5 }
+
+// The world adds what only it knows: the height of the ice on a stream and how
+// thick the bushes are, from 0 in the open to 1 in the middle of one.
+export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0 } = {}) {
   const cell = (v) => Math.floor(v / 64)
   const grid = new Map()
   // Plans can supply a bare wall footprint, a height above the local
@@ -240,8 +248,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
 
   // The camera and the movement solver must agree about what is underfoot.
   let roofY = -Infinity, grip = null
+  function iceAt(x, z) {
+    if (s.season !== 3) return -Infinity
+    return waterAt(x, z)?.level ?? (hasStation && onRink(x, z) ? iceLevel : frozen(x, z))
+  }
   function supportSurface(x, z) {
-    return Math.max(baseSurface(x, z), waterAt(x, z)?.level ?? -Infinity)
+    return Math.max(baseSurface(x, z), waterAt(x, z)?.level ?? iceAt(x, z))
   }
   function surface(x, z) {
     if (s.seat && x === s.x && z === s.z) return s.seat.y
@@ -490,9 +502,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // Start partway through a step so a short tap has a prompt first contact.
   const startPhase = 0.8
   let footPhase = startPhase
+  // Whether the boots last pushed off from ice. In the air there is nothing better to push against.
+  let icy = false, sliding = false
 
   function stop() {
-    pulling = false
+    pulling = sliding = false
     vx = vz = stepOffset = s.swimPace = s.bob = 0
     footPhase = startPhase
     queued = grace = 0
@@ -534,6 +548,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     s.immersion = depth + (s.immersion - depth) * (reduced ? 0 : Math.exp(-12 * dt))
     if (Math.abs(s.immersion - depth) < 0.001) s.immersion = depth
   }
+  const onIce = ground => !Number.isFinite(roofY) && ground <= iceAt(s.x, s.z) + 0.04
   function refreshWater() {
     if (sampledX === s.x && sampledZ === s.z && sampledSeason === s.season) return false
     updateWater(surface(s.x, s.z))
@@ -723,7 +738,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const inside = stairs ? flatInterior(s) : 0
       const landSpeed = low || s.onShoulders ? 1.85 - 0.65 * inside :
         stairs ? (run ? 3.8 : 2.35 - 0.75 * inside) : run ? 8 : 3.8
-      const speed = landSpeed + ((run ? 2.95 : 1.85) - landSpeed) * s.immersion
+      const thick = Number.isFinite(roofY) || s.onShoulders ? 0 : brush(s.x, s.z, s.jump)
+      const dryPace = landSpeed + (Math.min(landSpeed, low ? pushing.crouch : run ? pushing.run : pushing.walk) - landSpeed) * thick
+      const speed = dryPace + ((run ? 2.95 : 1.85) - dryPace) * s.immersion
       const targetX = axisX * speed, targetZ = axisZ * speed
       // Release under a low canopy keeps the player down until there is room.
       if (s.crouch !== target && (target || canStand(ground))) {
@@ -760,11 +777,15 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         continue
       }
       const airborne = s.jump > 0 || vy > 0
+      if (!airborne) icy = onIce(ground)
       // Preserve the backward impulse, with enough air control to steer.
       const blend = 1 - Math.exp(-t * (s.flip ? 1.3 : airborne ? 14 : s.swimming ? 6 : 20))
       const steer = s.flip ? 0.4 : shortHop && (!run || low) ? 0.5 : 1
-      vx += (targetX * steer - vx) * blend
-      vz += (targetZ * steer - vz) * blend
+      const moreX = targetX * steer - vx, moreZ = targetZ * steer - vz, change = Math.hypot(moreX, moreZ)
+      const bite = icy && !s.flip ? Math.min(blend, (scrape + scramble * change) * t / (change || 1)) : blend
+      vx += moreX * bite
+      vz += moreZ * bite
+      sliding = icy && !airborne && !right && !back && Math.hypot(vx, vz) > 0.25
       if (Math.abs(vx) < 0.001) vx = 0
       if (Math.abs(vz) < 0.001) vz = 0
 
@@ -930,7 +951,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         } else if (airborne) {
           footPhase = 0
           if (vy < -2) onFootfall?.(pace, true)
-        } else if (pace < 0.1) {
+        } else if (pace < 0.1 || sliding) {
           footPhase = startPhase
         } else {
           footPhase += (pace * t) / (1.1 + 0.2 * pace)
@@ -949,7 +970,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       s.bob = stepOffset
       if (!reduced && !s.jump) {
         const pace = Math.hypot(vx, vz)
-        stride += t * (s.swimming ? 2.1 + pace * 0.9 : pace * 3.4)
+        stride += t * (s.swimming ? 2.1 + pace * 0.9 : sliding ? 0 : pace * 3.4)
         s.bob += Math.sin(stride) * (s.swimming ? 0.018 + s.swimPace * 0.016 : Math.min(0.032, pace * 0.007))
       }
     }
@@ -959,7 +980,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   return {
     start, beside, standOnRoof, reset, jump, step, stop, surface, refreshWater, seatAction, toggleSeat, openWindow,
     // Snow follows the terrain and frozen water, excluding raised furniture and roofs.
-    snowGround: (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? -Infinity),
+    snowGround: (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? iceAt(x, z)),
     room,
     // Turned a little to one side, it finds a free spot next to another one.
     dropPoint(turn = 0) {
@@ -1004,6 +1025,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     },
     waterAt,
     get climbing() { return !!grip || pulling },
+    // Carried along by the ice with both feet still.
+    get sliding() { return sliding },
     get onRoof() { return Number.isFinite(roofY) && !s.jump },
   }
 }

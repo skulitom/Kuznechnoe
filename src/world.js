@@ -50,6 +50,7 @@ import { meadow } from './meadow.js'
 import { plantPatches, wildPlants } from './wildPlants.js'
 import { clearPatches, wildSpots } from './foragePlan.js'
 import { forageView } from './forageView.js'
+import { thickets } from './thickets.js'
 import { grassSnakes } from './snakes.js'
 import { betweenHouses, flowerHeads } from './flowerHeads.js'
 import { insects as smallWings } from './insects.js'
@@ -300,7 +301,7 @@ export async function createWorld(canvas, townData, progress) {
 
   const lilies = waterLilies(scene, season, breeze, gardenPond, streams.railLake)
   walks.trim(plants.shrubs, 8)
-  const { refreshTrees, prepareSeasons } = forest(
+  const { refreshTrees, prepareSeasons, bushes } = forest(
     scene,
     new Uint16Array(trees),
     streams.shoreHeight,
@@ -611,6 +612,7 @@ export async function createWorld(canvas, townData, progress) {
     },
     H: floor,
     terrain: H,
+    nature: { brush: thickets(bushes), frozen: streams.frozen },
     handrails: works.handrails,
     roof,
     roads,

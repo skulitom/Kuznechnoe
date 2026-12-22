@@ -23,12 +23,13 @@ export function clearing(x, z) {
     v = (z + 74) * c - (x - 104.8) * s
   return u > -76 && u < 30 && v > -20.2 && v < 24
 }
-export function centralFloor(x, z, base) {
-  if (x < 80 || x > 130 || z < -100 || z > -48) return base
+export function onRink(x, z) {
+  if (x < 80 || x > 130 || z < -100 || z > -48) return false
   const u = Math.abs((x - 104.8) * c + (z + 74) * s),
     v = Math.abs((z + 74) * c - (x - 104.8) * s)
-  return Math.hypot(Math.max(0, u - 17.35), Math.max(0, v - 8.35)) <= 6 ? iceLevel : base
+  return Math.hypot(Math.max(0, u - 17.35), Math.max(0, v - 8.35)) <= 6
 }
+export const centralFloor = (x, z, base) => onRink(x, z) ? iceLevel : base
 export const gates = [-10, 13]
 export const boards = []
 function section(a, b, mesh = false, opening = false) {
