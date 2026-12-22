@@ -118,6 +118,7 @@ export function drawPart(renderer, scene, camera, part, target) {
     // Send the full shape, not the shorter list of faces for a distant view.
     if (object.onBeforeShadow !== plain.onBeforeShadow) {
       object.onBeforeShadow()
+      set(object, 'onBeforeShadow', plain.onBeforeShadow)
       set(object, 'onBeforeRender', plain.onBeforeRender)
     }
     // Three sends the entire buffer even for one triangle of one copy, so

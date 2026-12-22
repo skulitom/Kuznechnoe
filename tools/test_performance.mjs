@@ -8,7 +8,6 @@ import { billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDet
 import { ridgeCulling, ridgeHorizon } from '../src/ridgeCulling.js'
 import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
 import { drawOrder } from '../src/drawOrder.js'
-import { drawEverything } from '../src/warmUp.js'
 import { saplings } from '../src/saplings.js'
 import { graniteField, rubbleSize } from '../src/granite.js'
 import { yardRoofs } from '../src/yardRoofs.js'
@@ -25,7 +24,7 @@ import { housing, plainHousing } from '../src/lampPosts.js'
 import { frameBudget, inSlices } from '../src/frameBudget.js'
 import { bareTrees } from '../src/bareTrees.js'
 import { woodland } from '../src/undergrowth.js'
-import { drawLater, nearestFirst, portions, surfacesOf } from '../src/warmUp.js'
+import { drawLater, drawPart, nearestFirst, portions, surfacesOf } from '../src/warmUp.js'
 
 test('batched timber keeps tapered branches, bark seams and outward faces', () => {
   const scene = new T.Scene()
@@ -761,10 +760,11 @@ test('one-pixel warm-up samples instances and restores colour and shadow draws e
   trunk.onBeforeRender = main
   scene.add(grass, trunk)
   const renderer = {
-    shadowMap: {},
-    setScissor() {},
-    setScissorTest(value) { this.scissor = value },
+    shadowMap: { needsUpdate: true },
+    getRenderTarget: () => null,
+    setRenderTarget(value) { this.target = value },
     render() {
+      assert.ok(!this.shadowMap.needsUpdate)
       trunk.onBeforeShadow()
       assert.equal(trunk.count, 1)
       trunk.onBeforeRender()
@@ -776,13 +776,13 @@ test('one-pixel warm-up samples instances and restores colour and shadow draws e
       throw Error('interrupted')
     },
   }
-  assert.throws(() => drawEverything(renderer, scene, new T.Camera()), /interrupted/)
+  assert.throws(() => drawPart(renderer, scene, new T.Camera(), [grass, trunk], new T.WebGLRenderTarget(1, 1)), /interrupted/)
   assert.equal(trunk.count, 800)
   assert.equal(trunk.onBeforeRender, main)
   assert.equal(trunk.onBeforeShadow, shadow)
   assert.equal(leaves.instanceCount, 3500)
   assert.deepEqual(leaves.drawRange, { start: 3, count: 300 })
-  assert.ok(!grass.visible && grass.frustumCulled && !renderer.scissor && renderer.shadowMap.needsUpdate)
+  assert.ok(!grass.visible && grass.frustumCulled && !renderer.target && renderer.shadowMap.needsUpdate)
 })
 
 test('ridge occlusion needs continuous high ground across the full batch, in every direction', () => {
