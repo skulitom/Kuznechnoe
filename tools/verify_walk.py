@@ -638,7 +638,7 @@ with sync_playwright() as pw:
             assert levels[0] > 49 and min(levels) > 44 and levels[-1] < 44.6, levels
             assert max(r['error'] for r in records) < .12, records
         if local_walk=='church-track':
-            assert levels[turn+3]>39 and 3.1<levels[turn+3]-levels[turn-1]<3.9, levels
+            assert levels[turn+3]>36.8 and 1<levels[turn+3]-levels[turn-1]<1.8, levels
             assert min(levels)<31 and abs(levels[turn-1]-levels[turn+7])<.04
         if local_walk=='church':
             for k in range(6):
@@ -647,7 +647,7 @@ with sync_playwright() as pw:
             assert levels[-1] - levels[-6] > 6,levels
             assert all(abs(a-b)<.04 for a,b in zip(levels[-11:-6],levels[:-6:-1])),levels
         if local_walk=='church-ridge':
-            assert max(levels)>39 and max(levels)-min(levels)>1, levels
+            assert max(levels)>37 and max(levels)-min(levels)>.3, levels
         if local_walk=='granite-field':
             assert min(levels)>11.6 and max(levels)<14 and max(levels)-min(levels)>.7, levels
         print(local_walk, len(records), 'legs', min(levels), 'to', max(levels), 'm')

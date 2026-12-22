@@ -16,8 +16,10 @@ import {
 import { woodland, ferns } from './undergrowth.js'
 import { pineSprays, tussocks } from './bogForest.js'
 import { saplings } from './saplings.js'
+import { rockRoots } from './outcrop.js'
 
-export function eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze) {
+// `stand` is the ground with the rock of the church ridge on it.
+export function eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze, stand = H) {
   let seed = 675332246
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const { sin, cos, hypot } = Math
@@ -26,11 +28,18 @@ export function eastWood(scene, data, H, assets, plants, roads, season, overcast
     sprouts = [],
     needles = []
   const { tree, wood, finish } = woodland(scene, H, assets, plants, rand)
-  const bush = (x, z, h) =>
-    plants.shrubs.push(x, H(x, z) - 0.037, z, h, 4 + Math.floor(rand() * 4), rand() * 0.65, rand(), rand())
-  const birch = (x, z, h, pine = false) =>
-    plants.trees.push([x, z, lowCanopy(x, z) ? h * 0.43 : h, Math.floor(rand() * 4) - (pine ? 4 : 0)])
-  const tuft = (x, z, h, dry = false) => (dry ? straw : plants.meadow).push(x, H(x, z) + 0.008, z, h)
+  const bush = (x, z, h) => {
+    const row = [x, H(x, z) - 0.037, z, h, 4 + Math.floor(rand() * 4), rand() * 0.65, rand(), rand()]
+    if (!onStone(x, z)) plants.shrubs.push(...row)
+  }
+  const birch = (x, z, h, pine = false) => {
+    const row = [x, z, lowCanopy(x, z) ? h * 0.43 : h, Math.floor(rand() * 4) - (pine ? 4 : 0)]
+    if (!onStone(x, z)) plants.trees.push(row)
+  }
+  const onStone = (x, z) => stand(x, z) - H(x, z) > 0.05
+  const tuft = (x, z, h, dry = false) => {
+    if (!onStone(x, z)) (dry ? straw : plants.meadow).push(x, H(x, z) + 0.008, z, h)
+  }
   function scatter(x, z, h, kind) {
     if (hypot(x - 1601, z - 42) < 1.54 || hypot(x - 1612, z - 26) < 1.3) return
     if (
@@ -74,11 +83,12 @@ export function eastWood(scene, data, H, assets, plants, roads, season, overcast
   ])
     young[item[2] > 1 ? 0 : 1].push(item)
 
+  rockRoots(scene, eastPines.slice(0, 7).map(([x, z, , r]) => [x, z, r]), stand, assets)
   // Open-grown pines on a steep lip. Lower whorls reach almost to the
   // rock. Sprays tilt upwards with the youngest growth near each tip.
   const V = (...p) => new T.Vector3(...p)
   for (const [x, z, h, r] of eastPines) {
-    let base = V(x, H(x, z) - 0.14, z)
+    let base = V(x, stand(x, z) - 0.14, z)
     for (let j = 0; j < 11; j++) {
       const t = j / 11
       const mid = base.clone().add(V(0.072 * rand() - 0.036, h / 11, 0.065 * rand() - 0.032))

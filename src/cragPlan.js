@@ -13,7 +13,9 @@ const swell = (s, k) => 0.62 * Math.sin(s * 0.31 + k) + 0.38 * Math.sin(s * 0.83
 
 export function cragPlan(crags = [], H, blocked = () => false) {
   const columns = [], fallen = [], bins = new Map()
-  crags.forEach(([cut, ...n], order) => {
+  crags.forEach(([kind, ...n], order) => {
+    // 1 is a quarry face, 0 a natural one under turf and -1 a natural one with a bare top.
+    const cut = max(0, kind)
     const rand = numbers((n[0] * 7919 + n[1] * 104729 + 17) >>> 0)
     const line = [], along = [0]
     for (let i = 0; i < n.length; i += 4) line.push(n.slice(i, i + 4).map((v) => v / 10))
@@ -49,13 +51,15 @@ export function cragPlan(crags = [], H, blocked = () => false) {
       const lean = (cut ? 0.15 : 0.1) + 0.07 * rand()
       const bend = before ? abs(tx * before.tz - tz * before.tx) : 0
       const column = {
-        cut, x, z, tx, tz, nx: -tz, nz: tx, top, foot: top - rise, rise, out, lean, order, slope: dip,
+        cut, bald: kind < 0, x, z, tx, tz, nx: -tz, nz: tx, top, foot: top - rise, rise, out, lean, order, slope: dip,
         half: w / 2 + 0.05 + bend * (out + 1) * 0.6, s: m, w,
         reach: out + lean * rise + 0.35, back: H(x + tz * capDepth, z - tx * capDepth),
         crown: (rand() - 0.42) * (cut ? 0.34 : 0.62),
         beds: beds.map((y) => y + foot + dip * m).filter((y) => y > top - rise - 0.4 && y < top - 1.1),
       }
       column.before = before?.order === order ? before : null
+      column.after = null
+      if (column.before) column.before.after = column
       columns.push(column)
       before = column
       s += w
@@ -92,21 +96,29 @@ export function cragPlan(crags = [], H, blocked = () => false) {
     const t = max(0, min(1, (-d - 3.4) / (capDepth - 3.4)))
     return c.top - 0.1 + c.crown * min(1, (lip - 0.8) / 2) * (1 - t) + (c.back - c.top) * t * t * (3 - 2 * t)
   }
+  // The drawn brow runs straight from the middle of one column to the next.
+  const browAt = (c, d, u) => {
+    const next = u < 0 ? c.before : c.after, own = brow(c, d)
+    if (!next) return own
+    const t = min(1, abs(u) / max(0.5, hypot(next.x - c.x, next.z - c.z)))
+    return own + (brow(next, min(d, next.out - 0.25)) - own) * t
+  }
   function find(x, z, use) {
     const near = bins.get(key(x, z))
     if (!near) return
     for (const c of near) {
       const a = x - c.x, b = z - c.z
-      if (abs(a * c.tx + b * c.tz) > c.half) continue
+      const u = a * c.tx + b * c.tz
+      if (abs(u) > c.half) continue
       const d = a * c.nx + b * c.nz
-      if (d > -capDepth && d < c.reach) use(c, d)
+      if (d > -capDepth && d < c.reach) use(c, d, u)
     }
   }
   function level(x, z, ground) {
     let y = ground
-    find(x, z, (c, d) => {
+    find(x, z, (c, d, u) => {
       const lip = c.out - 0.25
-      if (d < lip) return void (y = max(y, brow(c, d)))
+      if (d < lip) return void (y = max(y, browAt(c, d, u)))
       // Ledges too far apart to jump between. A steady slope could be walked up.
       const steps = max(1, whole(c.rise / 2.7)), i = whole((d - lip) / (c.reach - lip) * steps)
       y = max(y, c.top - 0.55 - ((c.rise - 0.55) * (i + 1)) / steps)

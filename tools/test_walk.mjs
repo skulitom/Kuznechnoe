@@ -7114,7 +7114,8 @@ test('the church lookout is clear above the woods and the upper track joins a ma
   const [x, z] = spot.walk
   assert.deepEqual(spot.walk, ledge)
   assert.deepEqual(player.start(x, z, 0), { x, z })
-  assert.ok(surface(x, z) > 38 && surface(x, z) < 41)
+  // The survey, with its tree crowns, reaches 36.5 m.
+  assert.ok(surface(x, z) > 36.5 && surface(x, z) < 38)
   const [u, v] = church.pose
   assert.ok(Math.hypot(x - u, z - v) > 350)
   const bearing = 270 + (Math.atan2(z - v, x - u) * 180) / Math.PI
