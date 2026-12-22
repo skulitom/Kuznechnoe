@@ -2,6 +2,7 @@ import { UsersRound, Check, Copy, Footprints, UserRoundPlus, MapPin, LogOut, Han
 import { tr } from './language.js'
 import { invitation, inviteText, position, walkParty } from './walkParty.js'
 import { trailWalker } from './trailWalker.js'
+import { heldItem } from './pocket.js'
 import { markerColor, partySize } from './partyPlayers.js'
 import { waveDuration, wavePose } from './wave.js'
 import { canShare, sparkCatcher } from './sparkShare.js'
@@ -13,6 +14,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   const others = []
+  let yaw, pitch, hand, airborne, seat
   const visitors = new Map()
   // The rockets each friend has left standing, by player.
   const standing = new Map()
@@ -561,6 +563,19 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         invalidate()
       }
       if (!others.length) return
+      if (s.mode === 'walk') {
+        // Looking around doesn't move the feet. Also get jumps and item
+        // changes out promptly when already walking, once per simulation frame.
+        const item = s.finds || s.food || heldItem(s)
+        const jumping = !s.onShoulders && s.jump > .03
+        const action = item !== hand || jumping !== airborne || seat !== s.seat
+        if (action || s.yaw !== yaw || s.pitch !== pitch) party.moved(action)
+        yaw = s.yaw
+        pitch = s.pitch
+        hand = item
+        airborne = jumping
+        seat = s.seat
+      }
       reply = Math.max(0, reply - dt)
       const lighter = catchSpark(s.sparkler && !s.sparkTime && !s.wave ? remember() : null, others, dt)
       if (lighter) onSpark()

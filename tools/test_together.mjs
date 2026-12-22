@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { invitation, inviteText, position, readPosition, walkParty } from '../src/walkParty.js'
 import { wavePose, waveDuration } from '../src/wave.js'
+import { trailWalker } from '../src/trailWalker.js'
 import { walker } from '../src/walk.js'
 import { roofField } from '../src/roofWalk.js'
 import { shopPoint } from '../src/shopPlan.js'
@@ -456,6 +457,69 @@ test('the first step and a shared sky change reach ready links before the next t
   slow.dataChannel.bufferedAmount = 0
   t.mock.timers.tick(40)
   assert.deepEqual(slow.out, [rain, JSON.stringify(mine)])
+})
+
+test('a mid-run action goes out early once, then the newest pose catches up even on a busy link', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
+  const peer = new EventEmitter(), c = connection()
+  peer.destroy = () => {}
+  peer.connect = () => c
+  let mine = base
+  const guest = walkParty({ makePeer: () => peer, sample: () => mine, receive() {}, changed() {} })
+  t.after(() => guest.leave())
+  guest.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 1')
+  c.emit('data', JSON.stringify(base))
+  mine = { ...base, x: 1 }
+  t.mock.timers.tick(40)
+  c.out.length = 0
+  mine = { ...base, x: 2, jumping: true }
+  guest.moved()
+  assert.deepEqual(c.out, [])
+  guest.moved(true)
+  const first = JSON.stringify(mine)
+  assert.deepEqual(c.out, [first])
+  mine = { ...mine, x: 3, rocket: true }
+  guest.moved(true)
+  assert.deepEqual(c.out, [first])
+  c.dataChannel = { bufferedAmount: 5000 }
+  t.mock.timers.tick(40)
+  mine = { ...base, x: 4 }
+  guest.moved(true)
+  assert.deepEqual(c.out, [first])
+  c.dataChannel.bufferedAmount = 0
+  t.mock.timers.tick(40)
+  assert.deepEqual(c.out, [first, JSON.stringify(mine)])
+})
+
+test('remote feet settle within 10% in two pose intervals without overshooting or drifting after a teleport', t => {
+  const before = globalThis.document
+  const ctx = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+  t.after(() => { globalThis.document = before })
+  const run = steps => {
+    const walker = trailWalker()
+    const move = (x, dt) => {
+      walker.update({ ...base, x }, dt, 1, null, false)
+      return walker.root.position.x
+    }
+    move(0, .016)
+    let x = 0
+    for (let i = 0; i < steps; i++) {
+      const next = move(1, .08 / steps)
+      assert.ok(next > x && next < 1)
+      x = next
+    }
+    assert.ok(x > .9)
+    assert.equal(move(20, .016), 20)
+    assert.ok(Math.abs(move(20, .016) - 20) < 1e-10)
+    walker.update(null)
+    assert.equal(move(19, .016), 19)
+    return x
+  }
+  assert.ok(Math.abs(run(1) - run(8)) < 1e-10)
 })
 
 test('guest menu changes merge before the next tick and never leak into a later room', async t => {

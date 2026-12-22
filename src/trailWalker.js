@@ -342,6 +342,7 @@ export function trailWalker(reduced = false) {
     reachFor(limb, wristNow, aside.set(.5 + .5 * far, -.8, .3 + .4 * far))
   }
   let puffed = 0
+  const follow = new T.Vector3()
   let yaw = 0,
     phase = 0,
     pace = 0,
@@ -394,12 +395,20 @@ export function trailWalker(reduced = false) {
     shadow.visible = !seated && !p.onShoulders && !p.jumping && !p.climbing && p.depth < 0.03
     const pos = root.position
     const snap = !previous || Math.hypot(p.x - pos.x, p.z - pos.z, p.y - pos.y) > 7.5
-    const blend = snap || instant ? 1 : 1 - Math.exp(-dt * 16)
-    const dx = (p.x - pos.x) * blend,
-      dz = (p.z - pos.z) * blend
-    pos.x += dx
-    pos.z += dz
-    pos.y += (p.y - pos.y) * blend
+    const x = pos.x, z = pos.z
+    // Critically damped tracking of the latest 25 Hz sample. Two cascaded
+    // 20 ms filters smooth the steps without predicting through a wall.
+    // Integrate both together so a slow frame follows the same curve.
+    if (snap || instant) {
+      pos.copy(p)
+      follow.copy(p)
+    } else {
+      const t = dt * 50, decay = Math.exp(-t)
+      pos.multiplyScalar(decay).addScaledVector(follow, t * decay).addScaledVector(p, 1 - (1 + t) * decay)
+      follow.lerp(p, 1 - decay)
+    }
+    const dx = pos.x - x, dz = pos.z - z
+    const blend = snap || instant ? 1 : 1 - Math.exp(-dt * 22)
     const facing = p.seatYaw ?? p.yaw
     yaw += Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw)) * blend
     // Look around without rotating legs through the backrest.

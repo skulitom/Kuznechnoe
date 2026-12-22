@@ -625,6 +625,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       }
       for (const link of r.links.values()) {
         link.forwarded = false
+        link.early = false
         if (now - link.lastSeen > (link.ready ? 35000 : 15000)) {
           drop(link)
           continue
@@ -721,20 +722,23 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
   return {
     start,
     leave: () => end(),
-    // On the first step after standing still, send the simulated pose
-    // before drawing. Sustained motion still runs on the 25 Hz timer.
-    moved() {
+    // The first step or turn after a pause, and discrete actions during a
+    // run, can go out before drawing. Cap the extra sends at one per tick.
+    moved(action = false) {
       if (!room || room.edits) return
       let message
       for (const link of room.links.values()) {
-        if (!link.resting || !link.ready || link.sendConditions || !canSend(link.conn)) continue
-        link.resting = false
+        if ((!action && !link.resting) || link.early || !link.ready || link.sendConditions || !canSend(link.conn)) continue
         if (!message) {
           const pose = sample()
           if (!pose) return
           message = JSON.stringify(pose)
         }
-        if (message !== link.lastPose) sendPose(link, message, Date.now())
+        if (message !== link.lastPose) {
+          link.resting = false
+          link.early = true
+          sendPose(link, message, Date.now())
+        }
       }
     },
     changeCondition(key, value) {
