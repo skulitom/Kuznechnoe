@@ -38,9 +38,9 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 | Tsentralnaya (Центральная улица) | 10 | 10 | open | | |
 | Privokzalnaya (Привокзальная улица) | 3 | 3 | open | | |
 | Shkolnaya (Школьная улица) | 5 | 5 | open | | |
-| Zelyonaya (Зелёная улица) | 5 | 5 | open | | |
+| Zelyonaya (Зелёная улица) | 6 | 6 | open | | |
 | Yubileynaya (Юбилейная улица) | 5 | 5 | open | | |
-| Pionerskaya (Пионерская улица) | 0 | 0 | open | | |
+| Pionerskaya (Пионерская улица) | 1 | 1 | open | | |
 | Gagarina (улица Гагарина) | 0 | 0 | open | [Yandex panorama, 2025](https://yandex.com/maps/?ll=29.879845%2C61.123689&panorama%5Bpoint%5D=29.879845%2C61.123689&panorama%5Bdirection%5D=167.231279%2C1.187273&z=18) looking south at the fork below the flats | Granite profile, shortcut, trees, lamps and asphalt repairs at the fork |
 | Zavodskaya (Заводская улица) | 1 | 1 | open | | |
 | Ladozhskaya (Ладожская улица) | 2 | 2 | open | | |
@@ -66,8 +66,9 @@ OpenStreetMap way numbers. Remove a number when the house gets its own model.
 - Tsentralnaya: 1304723655, 1496495716, 1496495717, 1496495718, 1496495719, 1496495720, 1496495721, 1496495722, 1496495723, 1496495724
 - Privokzalnaya: 138473111, 1010803492, 1010803496
 - Shkolnaya: 170599751, 448415756, 448415757, 448873397, 448873398
-- Zelyonaya: 171778296, 800847226, 800847228, 883918067, 883918068
+- Zelyonaya: 171778296, 800847226, 800847228, 883918064, 883918067, 883918068
 - Yubileynaya: 183583309, 291576677, 291576678, 1096724029, 1302596860
+- Pionerskaya: 1365566201
 - Zavodskaya: 852519972
 - Ladozhskaya: 170846910, 1302596859
 - Molodyozhnaya: 1302596861
