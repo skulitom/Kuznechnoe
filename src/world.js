@@ -28,6 +28,7 @@ import { onRestHouse } from './restHousePlan.js'
 import { farmClearing, gradeMilka, onMilka } from './milkaPlan.js'
 import { gradeFireStation, onFireStation, fireStationPlot } from './fireStationPlan.js'
 import { cornerPlot, gradeTsentralnaya, onCorner } from './tsentralnayaPlan.js'
+import { gradeVolcano } from './volcanoPlan.js'
 import { gradePineRoad, onPineRoad } from './pineRoadPlan.js'
 import { bogForest } from './bogForest.js'
 import { bogPlan } from './volkovskoye.js'
@@ -146,6 +147,7 @@ export async function createWorld(canvas, townData, progress) {
   gradeTsentralnaya(raw)
   gradePineRoad(raw)
   gradeMilka(raw)
+  gradeVolcano(raw)
   assets.bog = new T.DataTexture(bog.mask, bog.size, bog.size)
   assets.bog.magFilter = T.LinearFilter
   assets.bog.minFilter = T.LinearMipmapLinearFilter

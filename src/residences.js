@@ -262,6 +262,11 @@ export function residences({
         left: along + opening.left, right: along + opening.right, sill, top: sill + opening.top,
       }))
       const course = open.length ? 1.19 : pitch
+      const openUp = () => {
+        for (const { plan, draw } of open) updateShops.push(draw({
+          ground: at(plan.along + plan.door.entry.x + 3, 0.4), scene, surface, Batch, local, box, rod, steps, roof: tops.roof, angle, base, porchLight,
+        }))
+      }
       // At the last rear corner of number 4 the second-floor loggia
       // and living room look out through the same openings from both sides.
       const rearFlat = id === wingId && x === 1220.5 && z === 100
@@ -341,8 +346,10 @@ export function residences({
         continue
       if (court.decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, solid }))
         continue
-      if (west.decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves }))
+      if (west.decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, gaps })) {
+        openUp()
         continue
+      }
       if (panel) box(L / 2, eaves - 0.36, 0.045, L, 0.25, 0.106, id === 175525466 ? 0x844d4b : 0x5c6574)
       if (pitched && L > 4) {
         for (let u = 0.55; u < L - 0.3; u += 1.54) box(u, eaves - 0.26, 0.18, 0.109, 0.15, 0.41, 0x46403b)
@@ -550,9 +557,7 @@ export function residences({
         }
       }
 
-      for (const { plan, draw } of open) updateShops.push(draw({
-        ground: at(plan.along + plan.door.entry.x + 3, 0.4), scene, surface, Batch, local, box, rod, steps, roof: tops.roof, angle, base, porchLight,
-      }))
+      openUp()
       for (const entry of entries) {
         if (ownDoor.has(entry)) continue
         const { u, type } = entry

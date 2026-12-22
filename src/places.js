@@ -302,7 +302,7 @@ export const places = [
     id: 'vulkan',
     shortRu: 'Магазин «Вулкан»',
     aboutRu:
-      'Магазин занимает светло-жёлтый угол трёхэтажного дома. Слева через двор восемь ступенек ведут вниз к Приозерскому шоссе. Витрина воссоздана по снимку июля 2020 года.',
+      'Магазин занимает светло-жёлтый угол трёхэтажного дома. Внутри продуктовый отдел с прилавком, а за аркой посуда, инструменты и всё для дачи. Слева через двор восемь ступенек ведут вниз к Приозерскому шоссе. Фасад воссоздан по снимку июля 2020 года, а зал придуман.',
     name: 'Vulkan shop',
     ru: 'Приозерское шоссе, 1',
     label: 'Vulkan',
@@ -316,7 +316,7 @@ export const places = [
     photos: ['vulkan'],
     render: true,
     about:
-      'The shop occupies the pale yellow corner of a three-storey block. Follow the court around to the left for the eight steps down to Priozerskoye Shosse. The shopfront is shown as it appeared in July 2020.',
+      'The shop occupies the pale yellow corner of a three-storey block. Inside there is a food counter, and through the arch pots, tools and garden things. Follow the court around to the left for the eight steps down to Priozerskoye Shosse. The front follows a July 2020 photo. The inside is imagined.',
   },
   {
     id: 'highway',

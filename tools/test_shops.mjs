@@ -15,22 +15,27 @@ import * as umkaPlan from '../src/umkaPlan.js'
 import * as milkaPlan from '../src/milkaPlan.js'
 import * as everestPlan from '../src/everestPlan.js'
 import * as gastronomPlan from '../src/gastronomPlan.js'
+import * as volcanoPlan from '../src/volcanoPlan.js'
+import { elevations } from '../src/frontage.js'
 import { cornerFloor, gradeTsentralnaya } from '../src/tsentralnayaPlan.js'
 import * as pharmacyPrints from '../src/pharmacyPrint.js'
 import * as umkaPrints from '../src/umkaPrint.js'
 import * as milkaPrints from '../src/milkaPrint.js'
 import * as everestPrints from '../src/everestPrint.js'
 import * as gastronomPrints from '../src/gastronomPrint.js'
+import * as volcanoPrints from '../src/volcanoPrint.js'
 import { gastronomRoom } from '../src/gastronom.js'
 import { everestRoom } from '../src/everest.js'
 import { milkaFarm } from '../src/milka.js'
 import { places } from '../src/places.js'
 
-const { pharmacy } = pharmacyPlan, { umka } = umkaPlan, { milka, gradeMilka, milkaObstacles, onMilka } = milkaPlan, { everestShop: everest } = everestPlan, { gastronom } = gastronomPlan
+const { pharmacy } = pharmacyPlan, { umka } = umkaPlan, { milka, gradeMilka, milkaObstacles, onMilka } = milkaPlan, { everestShop: everest } = everestPlan, { gastronom } = gastronomPlan, { volcano, gradeVolcano } = volcanoPlan
 const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
 const file = readFileSync('public/geo/height.bin')
 const raw = new Int16Array(file.buffer, file.byteOffset, file.length / 2).slice()
 gradeTsentralnaya(raw)
+const natural = sampler(raw.slice())
+gradeVolcano(raw)
 const survey = sampler(raw.slice())
 gradeMilka(raw)
 const H = sampler(raw)
@@ -66,6 +71,7 @@ const visits = [
   { shop: milka, name: 'milkaYard', start: [10.5, 5], stop: [6.9, 5], path: [[5.6, 5], [4.9, 1.5], [3.4, 1.4], [3.85, 3.4], [4.2, 6.5], [1.7, 6.55], [4.6, 7.9], [4.95, 8.6], [4.95, 10], [2, 9.95]] },
   { shop: everest, name: 'everest', start: [5.85, -6], stop: [5.85, 0], path: [[5.85, 1.2], [3.1, 2.2], [3.8, 5], [3.8, 9.7], [7.9, 9.7], [7.9, 5], [8.9, 2.9], [5.85, 1.5]] },
   { shop: gastronom, name: 'gastronom', start: [6.1, -6], stop: [6.1, 0], path: [[6.1, 1.2], [6.2, 2.7], [3.4, 2.4], [1.5, 2.4], [1.5, 4.8], [3.8, 4.8], [6.4, 4.8], [10.7, 4.9], [10.7, 2.9], [10.85, 1.3], [10.6, 2.8], [6.9, 2.8], [6.1, 1.2]] },
+  { shop: volcano, name: 'volcano', start: [7.32, -6], stop: [7.32, 0], path: [[7.32, 1.2], [7.4, 2.7], [5.3, 4.2], [8.6, 4.1], [10.9, 4.1], [10.95, 1.9], [8.4, 1.75], [7.3, 2.7], [3.5, 2.7], [3.5, 3.9], [3.4, 5.5], [1.45, 5.6], [1.4, 1.75], [3.4, 1.75], [5.4, 2.7]] },
 ]
 
 test('each new shop stands behind the doors of its own building', () => {
@@ -151,13 +157,15 @@ test('the plan of «Эверест» keeps to the sketch', () => {
 })
 
 test('indoors is indoors, and the floors sound as they should', () => {
-  for (const [shop, at] of [[pharmacy, [4, 2.4]], [umka, [1.6, 1.6]], [milka, [4.2, 6.5]], [everest, [5.85, 7]], [gastronom, [6.1, 2.7]]]) {
+  for (const [shop, at] of [[pharmacy, [4, 2.4]], [umka, [1.6, 1.6]], [milka, [4.2, 6.5]], [everest, [5.85, 7]], [gastronom, [6.1, 2.7]], [volcano, [7.4, 2.7]]]) {
     const [x, z] = shop.point(...at)
     assert.ok(shopAt(x, z) === shop && indoors(x, z))
     assert.equal(footing(town)({ x, z, season: 1 }), shop.underfoot)
     assert.equal(shop.floor(x, z), shop.level)
     assert.ok(shop.ceiling(x, z) > shop.level + 2.3)
   }
+  for (const at of [[2, 5.4], [4.58, 2.7], [10.9, 4]]) assert.ok(indoors(...volcano.point(...at)))
+  assert.ok(!indoors(...volcano.point(5, -1)), 'the canopy is outdoors')
   assert.ok(!indoors(...milka.point(3, 10.4)), 'the veranda is outdoors')
 })
 
@@ -185,7 +193,7 @@ test('doors shut from inside, never close on anyone, and are heard', () => {
 })
 
 test('there is room to stand at every fitting, and nothing can be walked through', () => {
-  for (const [shop, plan] of [[pharmacy, pharmacyPlan], [umka, umkaPlan], [milka, milkaPlan], [everest, everestPlan], [gastronom, gastronomPlan]]) {
+  for (const [shop, plan] of [[pharmacy, pharmacyPlan], [umka, umkaPlan], [milka, milkaPlan], [everest, everestPlan], [gastronom, gastronomPlan], [volcano, volcanoPlan]]) {
     const { free } = visitor(shop, visits.find(v => v.shop === shop).path[0], opened()), { room } = shop
     const behind = new Set(shop === pharmacy ? [pharmacyPlan.racks, pharmacyPlan.fridge] : [])
     for (const r of plan.fittings) {
@@ -205,6 +213,9 @@ test('there is room to stand at every fitting, and nothing can be walked through
   // The same for the grocery at 3А, with both sellers and the fish tank.
   const hall = visitor(gastronom, [6.1, 2.7], opened())
   for (const at of [gastronomPlan.butcher, gastronomPlan.cashier, [5, 6.4], [8.2, 5.8], [6, 8.5], [2.6, 0.1], [9.6, 0.1], [0.1, 3], [12.1, 5], [10.6, 7.2]]) assert.ok(!hall.free(...at), at.join())
+  // «Вулкан»: both sellers, the wall beside the arch and the room's own walls.
+  const lava = visitor(volcano, [7.4, 2.7], opened())
+  for (const at of [...volcanoPlan.sellers, [5.4, 6.2], [11.6, 6.2], [4.58, 1.2], [4.58, 4.4], [4.58, 6.4], [0.2, 3], [12.3, 4], [6, 0.2], [9, 0.2], [2.4, 7.1]]) assert.ok(!lava.free(...at), at.join())
 })
 
 test('no wall lets anyone out except by the doors', () => {
@@ -221,7 +232,7 @@ test('no wall lets anyone out except by the doors', () => {
 })
 
 test('friends arrive in the same shop, and a jump stays under the ceiling', () => {
-  for (const [shop, at] of [[pharmacy, [4, 2.2]], [umka, [1.7, 3]], [milka, [4.4, 6.5]], [everest, [5.85, 6.5]], [gastronom, [6.1, 2.7]]]) {
+  for (const [shop, at] of [[pharmacy, [4, 2.2]], [umka, [1.7, 3]], [milka, [4.4, 6.5]], [everest, [5.85, 6.5]], [gastronom, [6.1, 2.7]], [volcano, [7.4, 2.7]], [volcano, [3.4, 3]]]) {
     const { s, p } = visitor(shop, at)
     for (let slot = 0; slot < 6; slot++) {
       const [x, z] = shop.point(...at), guest = p.beside({ x, z, yaw: slot }, [], slot)
@@ -257,6 +268,24 @@ test('the farm is cut into the hill: no soil in the café, and every deck is abo
   // The road past the farm stays clear.
   const { free } = visitor(milka, [10, 5])
   for (const [x, z] of [[263.9, 794], [265.5, 804], [256, 778.7]]) assert.ok(free(...[0, 1].map(i => (([a, b]) => [a, b])(milka.coords(x, z) ?? [NaN, NaN])[i])) || !milka.coords(x, z), `${x} ${z}`)
+})
+
+test('the yard of «Вулкан» is level with its foot, and nothing else moves', () => {
+  const { ground, sill, pad, room } = volcanoPlan, [, ring] = town.buildings.find(([id]) => id === volcano.id)
+  // The rest of the building stands exactly where it did.
+  const info = town.architecture[volcano.id], foot = h => info.entrances.map(([j]) => h(...ring[j])).sort((a, b) => a - b)[1]
+  assert.ok(Math.abs(foot(H) - foot(natural)) < 1e-9 && Math.abs(foot(H) - ground) < 0.011, `${foot(natural)} ${foot(H)}`)
+  const front = elevations(ring, info.entrances).find(side => Math.abs(side.x - volcano.point(0, 0)[0]) < 0.02 && side.doors.length)
+  assert.ok(Math.abs(front.angle - volcano.angle) < 1e-6 && Math.abs(front.length - volcanoPlan.shell.right) < 0.01)
+  for (let x = room.left; x <= room.right; x += 0.25) for (let d = 0; d <= room.back; d += 0.25)
+    assert.ok(H(...volcano.point(x, d)) < ground + sill - 0.04, `soil in the shop at ${x} ${d}`)
+  for (let x = pad.left; x <= pad.right; x += 0.25) {
+    for (let w = 0; w <= pad.far; w += 0.25) assert.ok(H(...volcano.point(x, -w)) < ground + pad.top - 0.03, `${x} ${w}`)
+    const step = ground + pad.top - H(...volcano.point(x, -pad.far - 0.1))
+    assert.ok(step > 0.05 && step < 0.5, `${x} ${step}`)
+  }
+  for (let x = -600; x < 400; x += 4) for (let z = -700; z < 300; z += 4) if (Math.abs(survey(x, z) - natural(x, z)) > 1e-6)
+    assert.ok(x > -181 && x < -155 && z > -225 && z < -207, `${x} ${z}`)
 })
 
 test('the paths up the hill can be walked from the yard', () => {
@@ -347,7 +376,7 @@ function measure(shop, scene, update) {
       if (mesh.isInstancedMesh) mesh.getMatrixAt(i, matrix)
       else matrix.identity()
       const { min, max } = whole.clone().applyMatrix4(matrix), pad = 0.32
-      assert.ok(min.x > room.left - pad && max.x < room.right + pad && -max.z > room.front - 0.32 && -min.z < room.back + pad && min.y > -0.2 && max.y < 2.95,
+      assert.ok(min.x > room.left - pad && max.x < room.right + pad && -max.z > room.front - 0.32 && -min.z < room.back + pad && min.y > -0.2 && max.y < Math.max(2.95, shop.ceiling(x, z) - shop.level + 0.1),
         `${shop.title[1]} ${i} ${min.toArray().map(v => v.toFixed(2))} ${max.toArray().map(v => v.toFixed(2))}`)
     }
   })
@@ -364,7 +393,7 @@ test('the shops are fitted on the approach, inside their walls, and light enough
     })
     assert.ok(tops.length && tops.every(top => top > ground - 0.6 && top <= plan.level + 1e-9))
     const { meshes, triangles } = measure(plan, scene, update)
-    assert.ok(meshes < 20 && triangles < 9e5, `${plan.title[1]}: ${meshes} meshes, ${triangles} triangles`)
+    assert.ok(meshes < (plan === volcano ? 40 : 20) && triangles < 9e5, `${plan.title[1]}: ${meshes} meshes, ${triangles} triangles`)
   }
   const { scene, update, plants, rocks } = drawn(milka), { meshes, triangles } = measure(milka, scene, update)
   assert.ok(meshes < 20 && triangles < 9e5, `café: ${meshes} meshes, ${triangles} triangles`)
@@ -378,7 +407,7 @@ test('the shops are fitted on the approach, inside their walls, and light enough
 })
 
 test('prints never run off their sheet or over one another', () => {
-  for (const { crops, size } of [pharmacyPrints, umkaPrints, milkaPrints, everestPrints, gastronomPrints]) {
+  for (const { crops, size } of [pharmacyPrints, umkaPrints, milkaPrints, everestPrints, gastronomPrints, volcanoPrints, { crops: volcanoPrints.outCrops, size: volcanoPrints.outSize }]) {
     const boxes = Object.entries(crops)
     for (const [id, [x, y, w, h]] of boxes) {
       assert.ok(x >= 0 && y >= 0 && x + w <= size && y + h <= size, id)
