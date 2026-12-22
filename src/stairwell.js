@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { batch } from './shopBatch.js'
 import { stairPaint } from './stairPaint.js'
-import { apartment } from './apartment.js'
+import { apartment, flatPatterns } from './apartment.js'
 import { flatStep, flatDepth, flatEntry, yardWindows, cactusWindow } from './flatPlan.js'
 import {
   stairBay,
@@ -611,7 +611,8 @@ function vestibule(parts) {
   rod([0.13, (9 * pitch) / 2 + 1, rear], [-1.51, (9 * pitch) / 2 + 1, rear], 0.035, iron)
 }
 
-export function stairwell(scene, surface) {
+export function stairwell(scene, surface, preparePatterns = false) {
+  const patterns = preparePatterns ? flatPatterns(surface) : undefined
   const map = stairPaint(surface)
   const root = group(scene, stairBay.x, stairBay.sill, -stairBay.z)
   root.rotation.y = -stairBay.angle
@@ -680,10 +681,10 @@ export function stairwell(scene, surface) {
   shades.finish()
   const tint = distant.children[0].material
   tint.userData.cabin = true
-  let updateFlat, painting = false
+  let updateFlat
   function furnish() {
     if (updateFlat) return flat
-    updateFlat = apartment(flat, surface)
+    updateFlat = apartment(flat, surface, patterns)
     // The corner has a fir in winter and a ficus for the rest of the year.
     for (const season of [3, 1]) updateFlat({ season })
     return flat
@@ -694,23 +695,13 @@ export function stairwell(scene, surface) {
     const dist = eye.distanceToSquared(root.position)
     hall.visible = dist < 130 ** 2
     leaf.rotation.y = apartmentDoor.rotation(state)
-    // The plain windows stay a little longer while the fabrics are being painted.
-    flat.visible = dist < (painting ? 20 : 48) ** 2
+    flat.visible = dist < 48 ** 2
     distant.visible = !flat.visible
     if (distant.visible) tint.color.setHex(state.timeOfDay === 'night' || state.timeOfDay === 'evening' ? 0xffd09a : 0x809399)
     if (flat.visible) {
       furnish()
-      // Finish whatever is still unpainted before anybody comes in.
-      for (const _ of updateFlat.painting);
       updateFlat(state)
     }
   }
-  function* paint() {
-    furnish()
-    painting = true
-    const sheets = yield* updateFlat.painting
-    painting = false
-    return sheets
-  }
-  return Object.assign(update, { furnish, paint })
+  return Object.assign(update, { furnish })
 }

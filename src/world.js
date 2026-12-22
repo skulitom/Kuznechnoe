@@ -228,7 +228,7 @@ export async function createWorld(canvas, townData, progress) {
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updateStairs, rooms, paintFlat, stairHeight, rocks, pondRocks, roof } = town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updateStairs, rooms, stairHeight, rocks, pondRocks, roof } = town(
     scene,
     data,
     H,
@@ -549,7 +549,6 @@ export async function createWorld(canvas, townData, progress) {
   // sooner gets finished on the spot.
   async function prepare() {
     if (small) for (const strokes of unpainted()) await inSlices(strokes)
-    if (!small) for (const sheet of await inSlices(paintFlat()) ?? []) renderer.initTexture(sheet)
     prepareSeasons()
   }
   function hands() {

@@ -213,7 +213,7 @@ export function pens(g, cells, seed) {
     for (const drawing of waiting) for (const _ of drawing()) {
       // The browser only notes the strokes down until somebody looks at them.
       // Look after each part, so that they do not all fall due together.
-      g.getImageData(0, 0, 1, 1)
+      if (typeof document !== 'undefined') g.getImageData(0, 0, 1, 1)
       yield
     }
   }

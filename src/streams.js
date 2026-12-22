@@ -151,6 +151,8 @@ export function channels(data, H, roads) {
   }
   function nearest(x, z, radius = 0) {
     const cx = cell(x), cz = cell(z)
+    // Most of the finely sampled shore and road verges contain no stream.
+    if (!radius && !cells.get(key(cx, cz))?.length) return null
     let best = Infinity, hit = null, along
     for (let iz = cz - radius; iz <= cz + radius; iz++)
       for (let ix = cx - radius; ix <= cx + radius; ix++) {
@@ -251,7 +253,7 @@ export function channels(data, H, roads) {
   }
   // Subdivide only cells touching a bank, stream or drainage ditch. The border vertices lie
   // on the original terrain triangles. Both levels share the same rim.
-  function carve(row, col, g, original) {
+  function carve(row, col, g, original, banks) {
     const patch = tiles.get(row * 14 + col)
     if (!patch) {
       g.setAttribute('wet', dry)
@@ -288,8 +290,14 @@ export function channels(data, H, roads) {
     positions.set(g.attributes.position.array)
     uv.set(g.attributes.uv.array)
     const streamStart = cursor
-    let k = 10201
-    for (const [cx, cz] of patch) {
+    // Each fine cell has its own vertices. Write neighbouring cells
+    // consecutively so a busy tile can draw just the banks in view.
+    const split = banks && quads > 48000
+    const sector = ([x, z]) => Math.floor(x / 25) + Math.floor(z / 25) * 56
+    if (split) patch.sort((a, b) => sector(a) - sector(b))
+    let k = 10201, first = k, start = cursor
+    for (let c = 0; c < patch.length; c++) {
+      const [cx, cz] = patch[c]
       const n = resolution(cx, cz)
       for (let j = 0; j <= n; j++)
         for (let i = 0; i <= n; i++) {
@@ -306,6 +314,14 @@ export function channels(data, H, roads) {
           if (i < n && j < n) quad(k, n + 1)
           k++
         }
+      if (split && (c + 1 === patch.length || sector(patch[c]) !== sector(patch[c + 1]))) {
+        banks.push({
+          box: new T.Box3().setFromArray(positions.subarray(first * 3, k * 3)),
+          index: new T.BufferAttribute(idx.subarray(start, cursor), 1),
+        })
+        first = k
+        start = cursor
+      }
     }
     const normal = g.attributes.normal.array
     g.setAttribute('position', new T.BufferAttribute(positions, 3))
@@ -313,6 +329,7 @@ export function channels(data, H, roads) {
     g.setAttribute('wet', new T.BufferAttribute(wet, 1))
     g.setIndex(new T.BufferAttribute(idx, 1))
     indexedNormals(g, normal, streamStart)
+    if (split) g.setIndex(new T.BufferAttribute(idx.subarray(0, streamStart), 1))
     return g.index
   }
   const dry = new T.BufferAttribute(new Float32Array(10201), 1)

@@ -1,6 +1,7 @@
 // Tiles, towels and mats for the bathroom, the toilet and the way to the
 // kitchen, with its tablecloths. Drawn after the family's rooms, in one sheet,
 // step by step.
+import { away } from './sheet.js'
 import { pack, pens, regions, tau } from './flatOrnament.js'
 
 const sizes = {
@@ -18,8 +19,7 @@ export const tile = { wide: 0.75, course: 0.35, band: 0.825 }
 const { sin, cos, PI } = Math
 
 export function wetPatterns(surface) {
-  let steps
-  const map = surface(width, height, g => {
+  return away(surface, 'wetPatterns')(width, height, g => {
     const { rand, pick, rect, dot, line, poly, at, flower, leaf, acanthus, thread, cell, paint } = pens(g, tileCells, 7341)
     // Fit the design inside the gutter of a cell, so that its edges meet.
     const fitted = (key, W, H, draw) => cell(key, null, (w, h) => {
@@ -310,7 +310,6 @@ export function wetPatterns(surface) {
       rect(27, 29, 42, 30, '#8fb8bd')
       rect(33, 40, 30, 5, '#f7fbfa')
     })
-    steps = paint()
+    return paint()
   })
-  return { map, steps }
 }

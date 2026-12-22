@@ -32,7 +32,7 @@ test('every painter that may work away from the page is known to the worker', ()
 
 test('every painter draws its own sheet without a page', t => {
   // A worker has these, and no document.
-  globalThis.Path2D ??= class {}
+  globalThis.Path2D ??= class { moveTo() {} quadraticCurveTo() {} closePath() {} }
   globalThis.OffscreenCanvas = class { getContext() { return canvas } }
   t.after(() => { delete globalThis.OffscreenCanvas })
   assert.equal(typeof document, 'undefined')

@@ -642,7 +642,8 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       g.setAttribute('position', new T.BufferAttribute(positions, 3))
       g.setAttribute('normal', new T.BufferAttribute(normals, 3))
       g.setAttribute('uv', new T.BufferAttribute(uv, 2))
-      const near = streams.carve(row, col, g, fine)
+      const banks = []
+      const near = streams.carve(row, col, g, fine, banks)
       const grid = g.attributes.position
       // Four local masks in the same four bytes as a single float. Interpolate
       // on the ground mesh so the trails follow the slope without decals.
@@ -674,15 +675,34 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       m.renderOrder = 50
       samples[program] ??= m
       m.receiveShadow = true
+      const reach = row <= 4 && col >= 6 && col <= 10 ? 1800 : 1150
       m.onBeforeRender = (_, scene, camera) => {
         const dist = camera.position.distanceTo(g.boundingSphere.center)
         // Leave stream cuts and their banks intact. Plain hillside tiles
         // can drop interior vertices sooner without changing their seams.
-        const reach = row <= 4 && col >= 6 && col <= 10 ? 1800 : 1150
         const mid = near === fine && dist > reach * 0.7 && camera.fov >= 50
         g.setIndex(dist >= reach ? coarse : mid ? middle : near)
       }
       scene.add(m)
+      // Reuse the tile's vertex buffers. At the exact same distance the
+      // coarse index covers the entire tile, including these cut-outs.
+      for (const { box, index } of banks) {
+        const part = new T.BufferGeometry()
+        for (const [name, attr] of Object.entries(g.attributes)) part.setAttribute(name, attr)
+        part.setIndex(index)
+        part.boundingBox = box
+        part.boundingSphere = box.getBoundingSphere(new T.Sphere())
+        const bank = new T.Mesh(part, m.material)
+        bank.matrixAutoUpdate = false
+        bank.renderOrder = m.renderOrder
+        bank.receiveShadow = true
+        cullByBox(bank, box)
+        bank.onBeforeRender = (_, scene, camera) => {
+          if (part.drawRange.count > 0 && part.drawRange.count < index.count) return // one-triangle warm-up
+          part.drawRange.count = camera.position.distanceTo(g.boundingSphere.center) >= reach ? 0 : index.count
+        }
+        scene.add(bank)
+      }
     }
   // Continue the landscape into haze beyond the edge of the survey.
   const band = new T.BufferGeometry(),

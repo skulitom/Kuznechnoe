@@ -210,7 +210,9 @@ function shoreUnderstory({ plants, H, frame, rod, cable, lookup }) {
   }
   // The shore slopes away rapidly beyond the rim. Use tall, narrow
   // forked stems on that lower ground, with foliage only at their tips.
-  stems.push([1.18, 5.58, 5.32], [2.17, 5.72, 1.44])
+  // A nearly upright sapling and a low fork mark the bottom of the
+  // hollow in both January views. Keep their feet below the root shelf.
+  stems.push([1.48, 5.86, 5.32], [2.54, 5.79, 1.44])
   for (const [u, w] of [
     [-7.29, 11.4], [-5.31, 9.48], [-4.07, 10.6], [-3.46, 9.37],
     [-2.89, 12.37], [-1.34, 10.6], [-.8, 9.38], [.64, 13.5], [1.51, 11.86], [2.22, 12.5],
@@ -223,16 +225,17 @@ function shoreUnderstory({ plants, H, frame, rod, cable, lookup }) {
     const crowns = []
     const trunks = w < 6 ? 1 : h < 3.2 ? 4 : 2
     const brush = w > 0 && Math.abs(u) < 22
+    const lowFork = brush && w < 6 && h < 2
     for (let n = 0; n < trunks; n++) {
       const a = n * 2.55 + rand() * 1.1
-      const lean = (0.054 + 0.12 * rand()) * h * (slender ? .6 : 1)
+      const lean = (0.054 + 0.12 * rand()) * h * (slender ? .6 : brush && w < 6 && h > 4 ? .15 : 1)
       const reach = h * (1 - 0.16 * n)
       const color = rand() < 0.26 ? 0x685f51 : rand() < 0.4 ? 0x4f4638 : 0x38332f
       let base = local(0.08 * n, -0.156, 0.03 * n)
       for (let i = 1; i <= 5; i++) {
         const t = i * 0.2
         const tip = local(t * lean * sin(a) + 0.1 * rand(), reach * t, t * lean * cos(a) + 0.1 * rand())
-        const radius = (0.002 + (slender ? .0036 : .007) * h) * (1.1 - .76 * t)
+        const radius = (0.002 + (slender ? .0036 : lowFork ? .016 : .007) * h) * (1.1 - .76 * t)
         if (radius > 0.01) rod(base, tip, radius, color)
         else cable(base, tip, color)
         if (i > 1 || (slender && i === 1)) {
@@ -242,7 +245,8 @@ function shoreUnderstory({ plants, H, frame, rod, cable, lookup }) {
             const end = tip
               .clone()
               .add(delta(width * sin(angle), width * (0.31 + 0.89 * rand()), width * cos(angle)))
-            cable(tip, end, color)
+            if (lowFork && i < 4) rod(tip, end, .009, color)
+            else cable(tip, end, color)
             if (brush) {
               // Fine side shoots hang below the crowns when the leaves fall.
               const side = angle + 1.32
@@ -273,7 +277,7 @@ function shoreUnderstory({ plants, H, frame, rod, cable, lookup }) {
   const spray = generator(32542)
   for (const [u, w, h] of [
     [-4.1, 9.6, 1.31], [-1.09, 8.27, 1.48], [.67, 9.3, 1.91],
-    [2.34, 6.37, .59], [5.02, 9.3, 1.37], [6.03, 8.95, 1.82], [11.4, 8.15, 1.66],
+    [2.34, 7.57, .72], [5.02, 9.3, 1.37], [6.03, 8.95, 1.82], [11.4, 8.15, 1.66],
   ]) {
     const [x, z] = vergePoint(u, w)
     const y = H(x, z)
@@ -290,7 +294,11 @@ function shoreUnderstory({ plants, H, frame, rod, cable, lookup }) {
     const w = (j % 2 ? 1 : -1) * (6.7 + rand() * 8.4)
     const [x, z] = vergePoint(u, w)
     if (H(x, z) < 43.78 || lookup.blocked(x, z, null, 1.9)) continue
-    const h = w > 0 ? 0.38 + rand() ** 2 * 1.87 : 0.74 + rand() ** 1.46 * 7.42
+    const size = rand()
+    // The ice shows between the trunks over a low, broken fringe.
+    // The opposite bank has taller growth and very little open sky.
+    const h = w > 0 ? .32 + size ** 2 * (u > -14 && u < 31 ? 1.07 : 1.87)
+      : .87 + size ** 1.32 * 7.42
     plants.trees.push([x, z, h, -1 - Math.floor(rand() * 4)])
   }
 }

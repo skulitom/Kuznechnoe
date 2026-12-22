@@ -552,11 +552,16 @@ function cornerFicus(kit) {
   kit.ficus(x, 0.3, d, 1.75, 0.48, { count: 170, from: 0.2, limits: [[2.16, 3.12], [2.08, 3.12]] })
 }
 
-export function apartment(root, surface) {
+// Let the desktop workers start the slow patterns while the streets
+// are being built. The other editions paint them in idle slices on demand.
+export const flatPatterns = surface => ({
+  textile: textiles(surface), weave: fabrics(surface), glaze: wetPatterns(surface),
+})
+
+export function apartment(root, surface, patterns = flatPatterns(surface)) {
   const lights = { flatDay: { value: 1 }, shadeMap: { value: floorShade(surface) } }
   lights.shadeMap.value.wrapS = lights.shadeMap.value.wrapT = T.RepeatWrapping
-  const cloth = textiles(surface), covers = fabrics(surface), wet = wetPatterns(surface)
-  const maps = { map: flatPaint(surface), textile: cloth.map, weave: covers.map, glaze: wet.map }
+  const maps = { map: flatPaint(surface), ...patterns }
   const kit = fittings(root, maps, lights, { sides: 12, ball: [10, 7] })
   Object.assign(kit, { weave: maps.weave, wet: maps.glaze, light: material => lighting(material, lights), chair })
   shell(kit)
@@ -571,15 +576,6 @@ export function apartment(root, surface) {
   const showWindows = flatWindows(root, group => fittings(group, maps, lights), kit.veils)
   const tree = new T.Group(), ficus = new T.Group()
   root.add(tree, ficus)
-  // The three sheets are slow to paint, so that is left until there is time.
-  // Returns the textures to send again.
-  function* paint() {
-    for (const { map, steps } of [cloth, covers, wet]) {
-      if (steps) yield* steps
-      map.needsUpdate = true
-    }
-    return [cloth.map, covers.map, wet.map]
-  }
   function update(state) {
     tree.visible = state.season === 3
     ficus.visible = !tree.visible
@@ -593,5 +589,5 @@ export function apartment(root, surface) {
     showWindows(state)
     lights.flatDay.value = { night: 0, evening: 0.36, morning: 0.67 }[state.timeOfDay] ?? 1
   }
-  return Object.assign(update, { painting: paint() })
+  return update
 }

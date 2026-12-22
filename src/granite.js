@@ -204,6 +204,22 @@ function together(shapes) {
   return geo
 }
 
+// The 950 m squares are cheap for scattered blocks. A quarry or a
+// boulder field can fill one with thousands of stones. Bound each dense
+// quadrant separately so a turn can leave the whole slope behind.
+const fieldSpan = 950
+function stoneGroups(list) {
+  if (list.length <= 3200) return [list]
+  const parts = [[], [], [], []]
+  for (const rock of list) {
+    const e = rock.matrix.elements
+    const column = Math.floor(e[12] * 2 / fieldSpan) & 1
+    const row = Math.floor(e[14] * 2 / fieldSpan) & 1
+    parts[column + row * 2].push(rock)
+  }
+  return parts.filter(part => part.length)
+}
+
 // Stones narrower than this are drawn from the plain shapes at every distance.
 export const rubbleSize = 0.59
 export function graniteField(scene, data, H, season, assets, roads, stones, fallen = []) {
@@ -289,7 +305,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
       rubble.get(cell).push({ matrix, cut, tone: 0.62 + 0.66 * rand(), shape: 3 })
       return
     }
-    const group = Math.floor(x / 950) + 20 * Math.floor(z / 950)
+    const group = Math.floor(x / fieldSpan) + 20 * Math.floor(z / fieldSpan)
     if (!groups.has(group)) groups.set(group, [])
     const rock = { matrix, cut, tone: 0.8 + 0.4 * rand(), shape, r, flat: e[5] < 0.16, inverse: matrix.clone().invert(), seen: 0 }
     groups.get(group).push(rock)
@@ -397,7 +413,9 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     add(slab)
   }
   const loose = []
-  for (const list of [...groups.values(), ...rubble.values()]) {
+  const fields = [...groups.values()].flatMap(stoneGroups)
+  fields.push(...rubble.values())
+  for (const list of fields) {
     const small = list[0].r === undefined
     // Largest first, so that a distant group can leave out stones too small to see.
     if (!small) list.sort((a, b) => b.r - a.r)

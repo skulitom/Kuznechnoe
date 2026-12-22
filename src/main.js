@@ -2843,8 +2843,7 @@ async function start() {
   elapsed = simTime
   frame(elapsed)
   el('loading').remove()
-  // Paint the flat's fabrics and the bare branches in short batches after the
-  // first playable frame.
+  // Prepare bare branches and any remaining pictures after the first playable frame.
   setTimeout(() => world?.prepare())
 }
 start().catch((e) => {

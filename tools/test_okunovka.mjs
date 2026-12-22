@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { PlaneGeometry, Vector3 } from 'three'
 import { eastMap, eastGrade } from '../src/eastRidge.js'
 import { sampler } from '../src/landscape.js'
 import { northStand } from '../src/northRoad.js'
@@ -51,4 +52,40 @@ test('the Okunovka road overlooks the ice through high pines above the drainage 
     assert.ok(!roads.blocked(u, v, null, 1.75))
     assert.ok(Math.abs(ground.floor(u, v, H(u, v)) - ground.treeGround(u, v)) < .002)
   }
+})
+
+test('the separately culled Okunovka banks keep every triangle and fit their bounds', () => {
+  const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+  const data = readFileSync('public/geo/height.bin')
+  const grid = new Int16Array(data.buffer, data.byteOffset, data.length / 2)
+  eastGrade(grid, town)
+  const H = sampler(grid)
+  const ground = channels(town, H, roadIndex(town.roads))
+  function tile() {
+    const g = new PlaneGeometry(400, 400, 100, 100)
+    g.rotateX(-Math.PI / 2)
+    g.translate(-600, 0, -1400)
+    const p = g.attributes.position
+    for (let i = 0; i < p.count; i++) p.setY(i, H(p.getX(i), p.getZ(i)))
+    return g
+  }
+  const banks = [], parts = tile(), whole = tile()
+  ground.carve(3, 5, parts, parts.index, banks)
+  ground.carve(3, 5, whole, whole.index)
+  assert.ok(banks.length > 1)
+  const point = new Vector3()
+  let offset = parts.index.count
+  assert.deepEqual(parts.index.array, whole.index.array.subarray(0, offset))
+  for (const { box, index } of banks) {
+    assert.equal(index.array.buffer, parts.index.array.buffer)
+    assert.deepEqual(index.array, whole.index.array.subarray(offset, offset + index.count))
+    offset += index.count
+    for (const i of index.array) {
+      point.fromBufferAttribute(parts.attributes.position, i)
+      assert.ok(box.containsPoint(point))
+    }
+  }
+  assert.equal(offset, whole.index.count)
+  for (const key of ['position', 'wet', 'uv', 'normal'])
+    assert.deepEqual(parts.attributes[key].array, whole.attributes[key].array)
 })

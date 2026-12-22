@@ -1,5 +1,6 @@
 // Drapes, rugs, covers, tiles and pictures for the flat, after its own rooms.
 // Everything is drawn here, in one atlas, step by step. No photographs.
+import { away } from './sheet.js'
 import { pack, pens, regions, tau } from './flatOrnament.js'
 
 const sizes = {
@@ -18,8 +19,7 @@ export const weaves = regions(cells, width, height)
 const { sin, cos, PI, floor } = Math
 
 export function fabrics(surface) {
-  let steps
-  const map = surface(width, height, g => {
+  return away(surface, 'fabrics')(width, height, g => {
     const { rand, pick, rect, dot, line, poly, flower, leaf, ribbon, acanthus, maple, dab, brushed, thread, cell, paint } = pens(g, cells, 2016)
 
     // Yellow kitchen curtains: brown and orange squares strung on fine lines,
@@ -491,7 +491,6 @@ export function fabrics(surface) {
       for (const [a, r, t] of [[tau * (12.8 / 12), 34, 5], [tau * (50 / 60), 53, 3.4]]) line('M' + c + ' ' + c + ' L' + (c + r * sin(a)) + ' ' + (c - r * cos(a)), '#25211e', t)
       dot(c, c, 4.5, '#25211e')
     })
-    steps = paint()
+    return paint()
   })
-  return { map, steps }
 }

@@ -1,5 +1,6 @@
 // The larger carpets, floors, covers and nets of the flat, in one sheet made
 // step by step. Original designs after the family's own rooms.
+import { away } from './sheet.js'
 import { pack, pens, regions, tau } from './flatOrnament.js'
 
 const sizes = {
@@ -15,8 +16,7 @@ export const prints = regions(textileCells, side, side)
 const { sin, cos, PI, abs, min, max } = Math
 
 export function textiles(surface) {
-  let steps
-  const map = surface(side, side, g => {
+  return away(surface, 'textiles')(side, side, g => {
     const { rand, pick, rect, dot, line, at, flower, leaf, ribbon, acanthus, daisy, plume, stones, thread, cell, poly, paint } = pens(g, textileCells, 93004)
     // Wool pile: short light and dark flecks over the finished drawing.
     function* pile(w, h, n, strength = 0.1) {
@@ -337,7 +337,6 @@ export function textiles(surface) {
       g.fillStyle = '#4a3422'
       g.fillText(title, 0, 3, 58)
     })
-    steps = paint()
+    return paint()
   })
-  return { map, steps }
 }

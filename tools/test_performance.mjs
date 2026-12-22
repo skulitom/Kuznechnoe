@@ -513,6 +513,28 @@ test('of the things carried by the camera, the shown ones follow it', () => {
   assert.deepEqual(others.map(o => o.matrixWorld.elements[12]), [4, 4, 4])
 })
 
+test('a dense field on negative coordinates separates into bounded draws without losing stones', () => {
+  const scene = new T.Scene()
+  const stones = Array.from({ length: 3600 }, (_, i) => [
+    new T.Matrix4().setPosition(-940 + i % 60 * 15, 0, -940 + Math.floor(i / 60) * 15),
+  ])
+  graniteField(scene, { outcrops: [] }, () => 0, {}, {}, { blocked: () => true }, stones)
+  const fields = scene.children.filter(m => m.castShadow)
+  assert.equal(fields.length, 4)
+  assert.equal(fields.reduce((n, m) => n + m.count, 0), stones.length)
+  const points = new Set(), point = new T.Vector3(), matrix = new T.Matrix4()
+  for (const mesh of fields) {
+    assert.ok(mesh.boundingBox.getSize(point).length() < 700)
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix)
+      point.setFromMatrixPosition(matrix)
+      assert.ok(mesh.boundingBox.containsPoint(point))
+      points.add(point.x + ',' + point.z)
+    }
+  }
+  assert.equal(points.size, stones.length)
+})
+
 test('a distant group of stones leaves out the ones under a pixel wide, never from the shadows', () => {
   const scene = new T.Scene()
   const at = (x, size) => [new T.Matrix4().makeScale(size, size, size).setPosition(x, 0, 0)]
@@ -1275,4 +1297,28 @@ test('the town behind you and its rooms are sent in small portions after the fir
   assert.deepEqual(look(), before)
   assert.equal(target, null)
   assert.ok(renderer.shadowMap.needsUpdate && scene.matrixWorldAutoUpdate)
+})
+
+test('the warm-up budget separates texture uploads even when a group fits in a single draw', async () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera()
+  const picture = () => {
+    const texture = new T.Texture()
+    texture.needsUpdate = true
+    return texture
+  }
+  const wall = picture(), light = picture(), ignored = picture()
+  const first = new T.Mesh(new T.BoxGeometry(), new T.MeshLambertMaterial({ map: wall, emissiveMap: light }))
+  const second = new T.Mesh(first.geometry, new T.MeshBasicMaterial({ map: wall }))
+  const removed = new T.Mesh(first.geometry, new T.MeshBasicMaterial({ map: ignored }))
+  scene.add(first, second)
+  let clock = 0, frame = 0
+  const seen = []
+  const renderer = {
+    shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
+    render() { seen.push([frame, 'draw']) },
+    initTexture(map) { seen.push([frame, map]); clock += 5 },
+  }
+  await drawLater(renderer, scene, camera, [{ surfaces: () => [first, second, removed] }],
+    async () => { frame++ }, () => clock)
+  assert.deepEqual(seen, [[1, wall], [2, light], [3, 'draw']])
 })

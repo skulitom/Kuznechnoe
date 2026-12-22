@@ -1860,7 +1860,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   })
   finishBrickwork(redWalls, scene, surface, assets)
   const concrete = assets.concrete_wall_004
-  const updateStairs = stairwell(scene, surface)
+  const updateStairs = stairwell(scene, surface, !!shop)
   const updateOffice = stationBuilding({ frame, scene, H, assets, rod, cable, apron: new Batch(), season, plants,surface })
   const plaza = apron.finish(scene, concrete, flat)
   plaza.material.userData.pavement = true
@@ -1967,7 +1967,6 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     updateStairs,
     // Rooms that can be furnished in advance. Each step returns what it added.
     rooms: [...[updateStairs, updateMarket, updateSunShop, updateGrocer].map(update => update.furnish), ...fronts, ...[updateMilka, ...yardRooms].filter(Boolean).map(update => update.furnish)],
-    paintFlat: updateStairs.paint,
     rocks,
     pondRocks,
     roof,

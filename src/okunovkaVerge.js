@@ -71,12 +71,12 @@ function heightOffset(x, z) {
   const profile =
     w > 0
       ? 0.088 * arc(w - 4.09, 0.42) -
-        (0.374 + 0.044 * Math.sin(0.47 * u)) * arc(w - 4.97 - edge, 1.17) +
-        (0.42 + 0.071 * Math.cos(u * 0.77)) * arc(w - 7.02 - edge, 2.77) * fade((w - 5.18 - edge) / 1.3)
+        (0.365 + 0.03 * Math.sin(0.47 * u)) * arc(w - 4.97 - edge, 1.17) +
+        (0.397 + 0.056 * Math.cos(u * 0.77)) * arc(w - 7.02 - edge, 3.16) * fade((w - 5.18 - edge) / 1.3)
       : 0.295 * arc(w + 4.47 + edge, 1.24) - 0.124 * arc(w + 6.14, 1.38)
   // At the winter viewpoints the near bank masks the bottom of the
   // ice. Lift the root shelf locally, leaving the ditch and culvert alone.
-  const shelf = w > 0 ? arc(u - 2, 22) * fade((w - 5.24) / 1.87) * fade((10.3 - w) / 2.12) : 0
+  const shelf = w > 0 ? arc(u - 2, 22) * fade((w - 5.08) / 2.36) * fade((10.3 - w) / 2.12) : 0
   return blend * margin * (profile + .48 * shelf + rough * fade((10.3 - Math.abs(w)) * 0.43))
 }
 
@@ -136,9 +136,14 @@ export const vergeSurface = `
         +.027*rootsEdge+.17*(trace-.5));
       vec3 crust=mix(vec3(.24,.25,.264),vec3(.77,.806,.845),snowdrift+channel*.12);
       crust*=.74+.49*grit;
-      vec3 winter=mix(crust,earth*.115,bare*.99);
+      // January views show broken litter along the bottom of the hollow
+      // and beneath the trees, separated by a clean lip of ploughed snow.
+      float thaw=smoothstep(.533,.638,.56*debris+.44*trace+.48*(needles-.31)+.38*(bark-.34));
+      thaw*=smoothstep(.14,.39,grit+.21*needles);
+      float litter=thaw*max(rootsEdge,channel)*(1.-rim);
+      vec3 winter=mix(crust,earth*.115,max(bare*.99,litter*.99));
       winter*=.87-.19*rootsEdge+.26*drift;
-      winter*=1.-.19*channel;
+      winter*=vec3(1.04,1.,.957)*(1.-.29*channel);
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(earth,winter,season.z),band*.96);
     }
   }

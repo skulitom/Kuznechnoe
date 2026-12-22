@@ -26,6 +26,7 @@ function look(program) {
 // its programs compiled first.
 export async function drawLater(renderer, scene, camera, stages, frame = () => new Promise(requestAnimationFrame), now = () => performance.now()) {
   const dot = new WebGLRenderTarget(1, 1)
+  const prepared = new Set()
   await frame()
   let began = now()
   const rest = async () => {
@@ -37,6 +38,23 @@ export async function drawLater(renderer, scene, camera, stages, frame = () => n
     if (rooms) for (const strokes of unpainted()) await inSlices(strokes)
     for (const part of portions(surfaces())) {
       for (const strokes of part.flatMap(strokesOf)) await inSlices(strokes)
+      // Drawing one triangle still uploads every pixel of a new map.
+      // A single group can contain several large shop or woodland sheets.
+      // Give input and drawing a turn between expensive transfers.
+      for (const object of part) {
+        if (!within(scene, object)) continue
+        const materials = Array.isArray(object.material) ? object.material : [object.material]
+        for (const material of materials) {
+          if (prepared.has(material)) continue
+          prepared.add(material)
+          for (const map of [material.map, material.emissiveMap]) {
+            if (!map?.version || map.isVideoTexture || map.isRenderTargetTexture || prepared.has(map)) continue
+            await rest()
+            renderer.initTexture(map)
+            prepared.add(map)
+          }
+        }
+      }
       if (rooms) {
         const known = new Set(renderer.info.programs)
         for (const object of part) {
