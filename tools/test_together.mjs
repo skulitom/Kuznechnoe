@@ -9,6 +9,9 @@ import { roofField } from '../src/roofWalk.js'
 import { shopPoint } from '../src/shopPlan.js'
 import { inSunShop, sunUpper } from '../src/sunPlan.js'
 import { eastMap } from '../src/eastRidge.js'
+import { snowPlay, sparkLife } from '../src/snowPlay.js'
+import { pocket } from '../src/pocket.js'
+import { canShare, catchTime, sparkCatcher } from '../src/sparkShare.js'
 
 const code = 'K1-' + 'a'.repeat(32) + '-' + 'b'.repeat(32)
 const pose = {
@@ -696,6 +699,73 @@ test('poses share lit sparklers, stroke breaks and planted rockets with bounded 
   assert.deepEqual(remote.planted, planted)
   const invalid = readPosition(JSON.stringify({ ...held, sparkTime: 999, planted: { ...planted, x: 1e7 } }))
   assert.ok(!invalid.sparkler && !invalid.planted && !invalid.reaching)
+})
+
+// Two walkers face each other. The second stands on -Z holding an unlit sparkler.
+function sparklerPair() {
+  function person(z, yaw, slot) {
+    const state = { mode: 'walk', season: 1, x: 0, z, yaw, pitch: 0 }
+    const w = walker({ lakes: [], buildings: [] }, state, true, () => 0)
+    const play = snowPlay(state, w), bag = pocket(undefined, () => null)
+    bag.takeSparklers(2)
+    play.takeInHand('sparkler')
+    // What everyone else receives, after the trip over the wire.
+    const wire = () => ({ ...readPosition(JSON.stringify(position(state, w))), slot })
+    return { state, play, bag, wire, mine: () => position(state, w) }
+  }
+  const lighter = person(0, 0, 0), friend = person(-1.4, Math.PI, 1)
+  // Aim at the other sparkler, which is in the friend's right hand.
+  lighter.state.yaw = .22
+  lighter.state.pitch = .3
+  return { lighter, friend }
+}
+
+test('holding a burning sparkler to a friend’s unlit one lights it from their own stock', () => {
+  const { lighter, friend } = sparklerPair()
+  const touch = sparkCatcher()
+  const wait = seconds => touch(friend.mine(), [lighter.wire()], seconds)
+  assert.ok(!canShare(lighter.mine(), friend.wire()), 'both unlit')
+  assert.ok(lighter.play.lightSparkler(lighter.bag))
+  assert.ok(canShare(lighter.mine(), friend.wire()), 'the prompt shows before reaching out')
+  lighter.play.releaseSparkler()
+  assert.equal(wait(1), undefined, 'a burning sparkler at rest lights nothing')
+
+  lighter.play.lightSparkler(lighter.bag)
+  assert.equal(wait(catchTime * .6), undefined)
+  lighter.play.releaseSparkler()
+  wait(.01)
+  lighter.play.lightSparkler(lighter.bag)
+  assert.equal(wait(catchTime * .6), undefined, 'letting go starts the touch again')
+  assert.equal(wait(catchTime * .6).slot, 0)
+  assert.ok(friend.play.igniteSparkler(friend.bag))
+  assert.equal(friend.state.sparkTime, sparkLife)
+  assert.ok(!friend.state.reaching)
+  assert.deepEqual([lighter.bag.sparklers, friend.bag.sparklers], [1, 1])
+
+  // An already burning sparkler keeps its time and costs nothing more.
+  friend.play.step(5)
+  assert.equal(wait(1), undefined)
+  assert.ok(!friend.play.igniteSparkler(friend.bag))
+  assert.equal(friend.state.sparkTime, sparkLife - 5)
+  assert.equal(friend.bag.sparklers, 1)
+  assert.ok(!canShare(lighter.mine(), friend.wire()))
+})
+
+test('a sparkler only catches when the friend aims at it up close', () => {
+  const { lighter, friend } = sparklerPair()
+  lighter.play.lightSparkler(lighter.bag)
+  const can = (from = {}, to = {}) => canShare({ ...lighter.wire(), ...from }, { ...friend.wire(), ...to })
+  assert.ok(can())
+  for (const bad of [{ yaw: .8 }, { yaw: .22 + Math.PI }, { pitch: 1 }, { pitch: -.3 }, { z: 1.2 }, { y: 3 },
+    { swimming: true }, { climbing: true }])
+    assert.ok(!can(bad), JSON.stringify(bad))
+  for (const bad of [{ swimming: true }, { climbing: true }, { sparkTime: undefined }, { sparkTime: 3 }])
+    assert.ok(!can({}, bad), JSON.stringify(bad))
+  // Drawing on the snow at the friend's feet leaves their sparkler alone.
+  assert.ok(!can({ pitch: .93 }))
+  // Crouched and seated friends hold it lower.
+  assert.ok(!can({}, { crouch: .67 }) && can({ pitch: .8 }, { crouch: .67 }))
+  assert.ok(!can({}, { seatYaw: Math.PI }) && can({ pitch: .9 }, { seatYaw: Math.PI }))
 })
 
 test('held snowballs follow the pose, throws use a validated one-shot origin after pairing', t => {

@@ -4,15 +4,17 @@ import { invitation, inviteText, position, walkParty } from './walkParty.js'
 import { trailWalker } from './trailWalker.js'
 import { markerColor, partySize } from './partyPlayers.js'
 import { waveDuration, wavePose } from './wave.js'
+import { canShare, sparkCatcher } from './sparkShare.js'
 import './together.css'
 
 const el = (id) => document.getElementById(id)
 
-export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, invalidate, onConditions, onThrow, onBlast, onLightning, onRocket, onPickup, onTV }) {
+export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, invalidate, onConditions, onThrow, onBlast, onLightning, onRocket, onPickup, onSpark, onTV }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   const others = []
   const visitors = new Map()
+  const catchSpark = sparkCatcher()
   const playerName = slot => tr('Игрок ', 'Player ') + (slot + 1)
   const number = slot => `<i class="playerNumber" style="--jacket:${markerColor(slot)}">${slot + 1}</i>`
   const hud = document.createElement('div')
@@ -464,6 +466,12 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     remember,
     acceptLink,
     get others() { return others },
+    // An unlit sparkler in a friend's hand that this player can light.
+    get sparkTarget() {
+      if (!s.sparkTime || !others.some(p => p.sparkTime === 0)) return
+      const mine = position(s, player)
+      return others.find(p => canShare(mine, p))
+    },
     get saved() {
       return party.active && last
     },
@@ -475,6 +483,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       }
       if (!others.length) return
       reply = Math.max(0, reply - dt)
+      const lighter = catchSpark(s.sparkler && !s.sparkTime && !s.wave ? remember() : null, others, dt)
+      if (lighter && onSpark()) tell(playerName(lighter.slot) + tr(' делится огнём!', ' lit your sparkler!'), 2300)
       const camera = s.mode === 'walk' ? { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump } : null
       for (const p of others) {
         const entry = visitors.get(p.slot)

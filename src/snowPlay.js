@@ -68,13 +68,16 @@ export function snowPlay(s, player, sound = () => {}, reduced = false) {
     s.reaching = false
     tips.delete('local')
   }
+  // A friend can also start this without making the player hold out a hand.
+  function igniteSparkler(bag) {
+    if (!s.sparkler || s.sparkTime || !bag.useSparkler()) return false
+    s.sparkTime = sparkLife
+    s.sparkReach = 0
+    return true
+  }
   function lightSparkler(bag) {
     if (!s.sparkler || s.mode !== 'walk' || s.wave || s.swimming || player.climbing) return false
-    if (!s.sparkTime) {
-      if (!bag.useSparkler()) return false
-      s.sparkTime = sparkLife
-      s.sparkReach = 0
-    }
+    if (!s.sparkTime && !igniteSparkler(bag)) return false
     s.reaching = true
     s.stroke = ((s.stroke || 0) + 1) % 256
     return true
@@ -299,7 +302,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false) {
   const kick = () => struck ? snowKick(time - struck.time, struck.side, reduced) : null
   return {
     prints, balls, bursts, step, action, use, clear, ground: player.snowGround, kick,
-    marks, lightSparkler, releaseSparkler, stowSparkler, takeInHand,
+    marks, lightSparkler, igniteSparkler, releaseSparkler, stowSparkler, takeInHand,
     get markRevision() { return markRevision },
     receive: (pose, slot) => launch(pose, true, slot ?? pose.slot ?? 0),
     get time() { return time },

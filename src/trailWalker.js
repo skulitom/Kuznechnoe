@@ -245,7 +245,8 @@ export function trailWalker(reduced = false) {
           }
           const reachDown = p.reaching ? 0 : T.MathUtils.smoothstep(pickup, 0, .3)
           arm.rotation.x = p.reaching ? 1.18 - .56 * p.pitch : .34 + .15 * reachDown
-          arm.rotation.z = .17
+          // Reaching brings the burning tip across onto the line of sight.
+          arm.rotation.z = p.reaching ? -.2 : .17
           fore.rotation.x = (p.reaching ? .35 : p.rocket ? 1.16 : 1.3) - chest.rotation.x - .98 * reachDown
           if (p.sparkler) {
             wand.rotation.x = p.reaching ? -2.83 - .32 * p.pitch : -1.68
