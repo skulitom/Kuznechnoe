@@ -15,7 +15,8 @@ export const hutAngle = 0.255
 // Keep the mapped pair of changing rooms and the line of seats intact
 // for the swimming season. Angles rotate in the horizontal x,z plane.
 export const winterBeach = {
-  dressing_room: [[-796.67, -1521.13, 2.18]],
+  // About 125° from the posts and 51° looking back from the ice.
+  dressing_room: [[-801.38, -1524.24, 2.18]],
   bench: [[-802.52, -1533.36, 1.16]],
 }
 // The low block by the water is cut granite. Its location and size are
@@ -26,7 +27,7 @@ const barAngle = 2.48
 const courtPines = [
   [-801.67, -1530.08, 16.4, 0.31],
   [-798.55, -1529.49, 18.6, 0.26],
-  [-797.91, -1520.55, 15.7, 0.24],
+  [-796.75, -1531.28, 15.7, 0.24],
   [-804.44, -1541.42, 16.9, 0.26],
 ]
 // Looking towards the wide gate from between the posts, the nearer

@@ -108,13 +108,18 @@ export function shoreFringe(data, H, roads, plants) {
     const dx = u - a,
       dz = v - b,
       length = Math.hypot(dx, dz)
-    for (let d = rand() * 0.46; d < length; d += 0.46) {
-      const depth = 0.48 + rand() ** 1.51 * 15.4
+    const inland = (d, depth) => {
       const x = a + (d * dx + sign * depth * dz) / length
       const z = b + (d * dz - sign * depth * dx) / length
-      if (z < -1483 || z > -1207 || roads.blocked(x, z, null, 2.22)) continue
+      if (z <= -1483 || z >= -1207 || roads.blocked(x, z, null, 2.22)) return null
       const y = H(x, z)
-      if (y < level + 0.15) continue
+      return y < level + 0.15 ? null : [x, z, y]
+    }
+    for (let d = rand() * 0.46; d < length; d += 0.46) {
+      const depth = 0.48 + rand() ** 1.51 * 15.4
+      const sample = inland(d, depth)
+      if (!sample) continue
+      const [x, z, y] = sample
       const clump = Math.sin(0.086 * x + 0.205 * z) + Math.cos(0.33 * x - 0.047 * z)
       if (depth > 4.2 && rand() < 0.44 + 0.13 * clump) {
         const pine = rand() < 0.64 - 0.19 * clump
@@ -125,6 +130,27 @@ export function shoreFringe(data, H, roads, plants) {
         plants.shrubs.push(x, y - h * 0.069, z, h, 4 + Math.floor(rand() * 4), rand(), rand(), rand())
       }
     }
+
+    // Looking across the ice, the lower trees form a nearly continuous
+    // band below the high crowns. Follow the surveyed bends in two rows.
+    // Start a separate sequence so new planting can't move the taller trees.
+    if (b < -1495 || b > -1207 || a < -985 || a > -630) continue
+    const saved = seed
+    for (let row = 0; row < 2; row++) {
+      for (let d = rand() * 1.7; d < length; d += 1.35 + 1.15 * rand()) {
+        const sample = inland(d, 1.5 + rand() * 2.6 + row * 4.6)
+        if (!sample) continue
+        const [x, z, y] = sample
+        if (y < level + 0.18 || Math.hypot(x + 691, z + 1442.4) < 5) continue
+        const overlook = shoreOpening(x, z)
+        if (overlook && z >= -1310) continue // exposed granite
+        if (overlook && (y > level + 2.2 || sandTrack(x, z) < 3.6)) continue
+        const h = overlook ? 3.2 + 3.8 * rand() : 5.8 + 5.2 * rand() + row * 3.8
+        const fir = rand() < (row ? 0.76 : 0.59) + 0.2 * Math.sin(0.29 * x + 0.15 * z)
+        plants.trees.push([x, z, h, Math.floor(rand() * 4) - (fir ? 4 : 0), -0.06])
+      }
+    }
+    seed = saved
   }
 }
 

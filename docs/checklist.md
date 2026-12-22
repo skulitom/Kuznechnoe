@@ -22,7 +22,7 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 | Ho Chi Minh trail and forest paths | open | | |
 | Okunovka woods | open | Two January 2017 panoramas at the descent to the lake | Matched by roadside trees and ditch because the pins differ. The shared viewpoint, bank profile and tree positions are approximate. |
 | Skyline of hills from town | open | | |
-| Lake shore and beach | open | | |
+| Lake shore and beach | open | Seven January 2017 views from the sand, volleyball court and west shore. Summer changing rooms and fence follow OpenStreetMap. | Winter hut triangulated approximately from the posts and ice. Alder clumps, treeline, ice marks and rock sizes estimated. |
 | Ponds | open | July 2015 views from the garden steps and the fork on the Okunovka route | Willow height, gravel margins, gate offset, lower handrail and downhill pole position |
 | Creek and marsh | open | | |
 

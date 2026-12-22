@@ -972,21 +972,22 @@ function canopy(spruces, leaves, crowns = null) {
   let c = document.createElement('canvas')
   c.width = 2048
   c.height = crowns ? 2048 : 1536
-  let ctx = c.getContext('2d')
+  // Only the summer atlas supplies conifers. Filling this unused row
+  // in the bare atlas bleeds dark trunk bases over distant birch tips
+  // when mipmapped against the sky.
   if (crowns) {
+    const ctx = c.getContext('2d')
     drawCrowns(ctx, crowns.image)
     ctx.translate(0, 512)
-  }
-  for (const [i, [x, w, stem]] of [
-    [0, 497, 248],
-    [1978, 459, 244],
-    [2445, 288, 132],
-    [2729, 412, 216],
-  ].entries()) {
-    const width = i === 2 ? 244 : 386
-    ctx.drawImage(spruces, x, 0, w, 1024, i * 512 + 256 - (stem / w) * width, 0, width, 510)
-  }
-  if (crowns)
+    for (const [i, [x, w, stem]] of [
+      [0, 497, 248],
+      [1978, 459, 244],
+      [2445, 288, 132],
+      [2729, 412, 216],
+    ].entries()) {
+      const width = i === 2 ? 244 : 386
+      ctx.drawImage(spruces, x, 0, w, 1024, i * 512 + 256 - (stem / w) * width, 0, width, 510)
+    }
     for (let i = 0; i < 4; i++) {
       ctx.save()
       ctx.translate(i * 512, 512)
@@ -1004,6 +1005,7 @@ function canopy(spruces, leaves, crowns = null) {
       ctx.drawImage(leaves, 768 * i, 768, 768, 768, 3, 2, 506, 508)
       ctx.restore()
     }
+  }
   const tex = new T.CanvasTexture(c)
   tex.colorSpace = T.NoColorSpace
   return tex

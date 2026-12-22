@@ -86,7 +86,12 @@ export function snowTracks() {
     ctx.strokeStyle = '#730023'
     ctx.stroke()
   }
-  mark(-789.5, -1512.1, 1.1, 5.4, -0.12, '#000095')
+  // Wind-scoured ice narrows and breaks up toward open water.
+  for (let i = 0; i < 80; i++) {
+    const t = i / 80
+    mark(-789.1 - 1.6 * t + .24 * Math.sin(11 * t), -1516.3 + 10.5 * t,
+      .35 + .56 * Math.sin(Math.PI * t), .31, -.11, '#000019')
+  }
   for (let i = 0; i < 185; i++) {
     const x = -806.7 + (rand() + rand() - 1) * 1.8
     mark(x, -1516.26 + rand() * 0.74, 0.026 + rand() * 0.12, 0.05, rand() * 6, '#350041')
@@ -110,6 +115,37 @@ export function snowTracks() {
       const u = rand() * 0.76, v = rand() * 0.22
       mark(x + u * Math.cos(a) - v * Math.sin(a), z + u * Math.sin(a) + v * Math.cos(a),
         0.018 + rand() ** 3 * 0.11, 0.009 + rand() * 0.042, a, j % 3 ? '#470000' : '#003500')
+    }
+  }
+  // Narrow paired runners curve away from the beach. A few broken
+  // sections let the softer boot prints and the darker skate cuts cross.
+  for (const side of [-0.24, 0.24]) {
+    for (let i = 0; i < 370; i++) {
+      const d = i * 0.051
+      const x = -808.1 + d
+      const z = -1515.49 + side + 0.13 * d + 0.22 * Math.sin(0.62 * d) + 0.035 * rand()
+      if (rand() < 0.11) continue
+      mark(x, z, 0.071, 0.036, 0.13, '#1a0012')
+      mark(x, z + 0.069, 0.081, 0.048, 0.13, '#002500')
+    }
+  }
+  // Sand kicked out onto the ice and under the net posts. Keep the
+  // clusters small enough to show individual grains between the ruts.
+  for (const [a, b, w, d, count] of [
+    [-807.9, -1517.4, 4.1, 2.1, 133],
+    [-818.8, -1516.8, 5.7, 1.8, 65],
+    [-815, -1539.77, 0.69, 0.66, 41],
+    [-819.8, -1531.83, 0.81, 0.67, 38],
+    [-816, -1537.4, 7.8, 5.2, 138],
+    [-814, -1545.2, 8.1, 7.8, 159],
+  ]) {
+    for (let i = 0; i < count; i++) {
+      const x = a + (rand() - rand()) * w, z = b + (rand() - rand()) * d
+      for (let j = 0; j < 12; j++) {
+        const r = 0.017 + 0.045 * rand() ** 2
+        mark(x + (rand() - 0.5) * 0.56, z + (rand() - 0.5) * 0.46,
+          r * 1.34, r, rand() * 6.28, j % 5 ? '#720000' : '#003800')
+      }
     }
   }
   const map = new T.CanvasTexture(c)
@@ -136,7 +172,7 @@ export const winterSand = `
     float grit=texture2D(fragments,p*.93).r;
     float drifts=noise(p*1.95);
     vec3 marks=imprints(p+vec2(grit-.35,chaff-.3)*.071);
-    float heel=clamp(marks.r*(.3+grain+.8*grit+.29*drifts)+marks.g*.04,0.,1.);
+    float heel=clamp(marks.r*(.39+grain+.87*grit+.33*drifts)+marks.g*.04,0.,1.);
     float radius=length((p-vec2(-814.,-1534.))/vec2(34.,23.));
     float cover=1.-smoothstep(.58,1.,radius);
     float debris=smoothstep(.64,.86,chaff*.57+grit*.74+drifts*.22);
@@ -144,7 +180,7 @@ export const winterSand = `
     vec3 crust=vec3(.642,.69,.728)*(.84+.17*grain+.11*chaff+.13*drifts);
     diffuseColor.rgb=mix(diffuseColor.rgb,crust,cover*.86);
     vec3 sandPrint=mix(vec3(.276,.31,.336),vec3(.194,.112,.054)*(.6+1.2*grain),earth);
-    float wear=clamp(heel*.64+earth*.45+cover*debris*.35,0.,1.);
+    float wear=clamp(heel*.58+earth*.41+cover*debris*.33,0.,1.);
     diffuseColor.rgb=mix(diffuseColor.rgb,sandPrint,wear)+marks.g*.081;
   }
 `
@@ -176,9 +212,9 @@ export const winterIce = `
       edge+=.2*clamp((p.x+802.8)/8.8,0.,1.)+2.9*clamp((p.x+794.)/19.,0.,1.);
       float offset=p.y-edge-.49;
       float seam=abs(offset+.36*(noise(p*1.41)-.5)+.12*(flecks-.5)+.33*(bands-.5));
-      float dark=(1.-smoothstep(.013,.071,seam))*(.41+.38*flecks)*nearIce;
+      float dark=(1.-smoothstep(.009,.054,seam))*(.21+.55*flecks)*nearIce;
       dark*=smoothstep(-849.,-836.,p.x)*(1.-smoothstep(-794.,-784.,p.x));
-      float scuff=marks.r*(.36+.64*flecks);
+      float scuff=marks.r*(.49+.82*flecks);
       float glass=marks.b*(.79+.37*bands);
       snow+=.14*marks.g;
       snow=mix(snow,vec3(.12,.21,.26),min(.91,.65*scuff+glass+dark));

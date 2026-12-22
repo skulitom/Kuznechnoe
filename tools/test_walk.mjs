@@ -6970,6 +6970,17 @@ test('the granite block stays in place between the volleyball court and the wate
   }
 })
 
+test('the winter hut clears the east view from the ice and the walk along the sand', () => {
+  const [x, z] = winterBeach.dressing_room[0]
+  const angle = Math.atan2(x + 807.9, -z - 1518.9) * 180 / Math.PI
+  assert.ok(angle > 47 && angle < 66)
+  const p = walker(town, { mode: 'walk', season: 3 }, true, H)
+  for (let i = 0; i <= 80; i++) {
+    const u = -808.4 + i * .2
+    assert.deepEqual(p.start(u, -1521, 0), { x: u, z: -1521 })
+  }
+})
+
 test('winter beach huts, fence and benches stay in step with the view from the posts', () => {
   const [x, z] = winterBeach.dressing_room[0]
   const bearing = Math.atan2(x + 817.99, -z - 1535.86) * 180 / Math.PI
@@ -7186,6 +7197,13 @@ test('the wooded bank opposite Okunovka stays above water and clear of the road'
   const plants = { trees: [], shrubs: [] }
   const roads = roadIndex(town.roads)
   shoreFringe(town, H, roads, plants)
+  const lowBank = plants.trees.filter(([, , , , lift]) => lift < 0)
+  assert.ok(lowBank.some(([x, z, , k]) => x < -790 && z > -1300 && k < 0))
+  assert.ok(lowBank.some(([x, z, , k]) => x > -720 && z < -1420 && k >= 0))
+  for (const [x, z, h] of lowBank) {
+    assert.ok(Math.hypot(x + 691, z + 1442.4) >= 5)
+    if (shoreOpening(x, z)) assert.ok(z < -1310 && H(x, z) + h < 53)
+  }
   assert.ok(plants.trees.length > 100)
   for (const [x, z] of plants.trees) {
     assert.ok(H(x, z) > 43.63 && !roads.blocked(x, z, null, 2.2))

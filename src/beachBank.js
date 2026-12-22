@@ -114,6 +114,24 @@ export function beachBank({ H: terrain, frame, rod, shadow, rocks, plants, tops,
         branch(joint, end, radius * 0.21, 0.00045, color)
         const side = joint.clone().add(new T.Vector3(-0.46 * reach.z, span * 0.68, 0.35 * reach.x))
         branch(joint, side, radius * 0.168, 0.00035, color)
+        // The summer leaf sprays disappear in January. Keep the finer
+        // wood of the old alder silhouetted over the lake year-round.
+        if (h > 8 && k > 2) {
+          for (const tip of [end, side]) {
+            const fan = tip.clone().sub(joint)
+            for (const sign of [-1, 1]) {
+              const start = joint.clone().lerp(tip, 0.78 + sign * 0.21)
+              const shoot = fan.clone().multiplyScalar(0.85).applyAxisAngle(up, sign * 1.18)
+              shoot.y *= 0.67
+              const split = start.clone().add(shoot)
+              branch(start, split, 0.012, 0.005, color)
+              for (const angle of [-0.91, 1.14]) {
+                const twig = shoot.clone().applyAxisAngle(up, angle)
+                branch(split, split.clone().addScaledVector(twig, 0.72), 0.005, 0.0005, color)
+              }
+            }
+          }
+        }
         prev = next
       }
       if (h > 4) {
@@ -268,5 +286,33 @@ export function beachBank({ H: terrain, frame, rod, shadow, rocks, plants, tops,
     [-831.8, -1511.73, 1.86],
     [-831.12, -1512.3, 1.26],
   ]) alder(x, z, h, 0.23, 4)
+  // The ice edge is a shallow delta here. A few isolated stems project
+  // well beyond the main clump and its reflection in summer.
+  for (const [x, z, h, shoots] of [
+    [-834.3, -1511.4, 0.64, 3], [-833.8, -1510.15, 1.35, 4],
+    [-832.93, -1509.71, 1.69, 4], [-831.72, -1510.62, 1.32, 5],
+    [-830.5, -1511.03, 1.08, 3], [-830.1, -1509.36, 1.63, 4],
+    [-829.8, -1511.87, 0.49, 3], [-829.3, -1510.9, 0.87, 2],
+    [-834.84, -1510.21, 0.55, 2],
+  ]) {
+    alder(x, z, h, 0.14 + 0.09 * h, shoots)
+    for (let i = 0; i < 19; i++) {
+      const a = random() * 6.28, r = 0.08 + random() ** 2 * 0.81
+      const dx = Math.cos(a) * r, dz = Math.sin(a) * r
+      const foot = new T.Vector3(x + dx, 43.42, z + dz)
+      const end = foot.clone().add(new T.Vector3(dx * 0.45, 0.16 + random() * 0.44, dz * 0.4))
+      branch(foot, end, 0.009, 0.0015, i % 3 ? 0x8c7248 : 0x554638)
+    }
+  }
+  // Between the end of the reed bed and the first bend, the shore
+  // climbs quickly to the path. Keep the path and fence openings free.
+  for (let i = 0; i < 72; i++) {
+    const x = -765 + (i + random()) * 0.5
+    const z = -1508 + (x + 765) * 0.66 - random() * 6.9
+    const y = H(x, z)
+    if (y < 43.94 || sandTrack(x, z) < 3.8 || roadLookup.blocked(x, z, null, 2.22)) continue
+    const h = Math.min(11.5, 4.3 + random() * 4.8 + (y - 44) * 0.81)
+    plants.trees.push([x, z, h, i % 4 === 1 ? 1 : -1 - (i % 4), -0.07])
+  }
   twigs.finish(scene)
 }
