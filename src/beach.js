@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { barkTexture } from './branchAtlas.js'
+import { minerals } from './granite.js'
 import { beachClearing, containerPoint, parkingPost, shoreFringe, eastGap } from './shoreAccess.js'
 import { beachBank, clump } from './beachBank.js'
 import { paving } from './paving.js'
@@ -7,10 +10,28 @@ import { culvertInlet } from './shoreline.js'
 // The fence, entrances, seats, cabins, picnic and court centres come
 // from OSM. Spans, hut turns, colours and tree positions are estimates.
 export const benchAngle = (x, z) => 0.14 * Math.sin(1.83 * x + z)
-const turn = 0.255
+export const hutAngle = 0.255
+// This earlier winter layout is estimated from the court and ice views.
+// Keep the mapped pair of changing rooms and the line of seats intact
+// for the swimming season. Angles rotate in the horizontal x,z plane.
+export const winterBeach = {
+  dressing_room: [[-796.67, -1521.13, 2.18]],
+  bench: [[-802.52, -1533.36, 1.16]],
+}
+// The low block by the water is cut granite. Its location and size are
+// estimates from the winter view, the stone stays when the sand is exposed.
+export const shoreBlock = { point: [-811.1, -1518.38], angle: 0.29, width: 0.97, depth: 0.38, height: 0.36 }
+const bars = [-832.2, -1539.15]
+const barAngle = 2.48
+const courtPines = [
+  [-801.67, -1530.08, 16.4, 0.31],
+  [-798.55, -1529.49, 18.6, 0.26],
+  [-797.91, -1520.55, 15.7, 0.24],
+  [-804.44, -1541.42, 16.9, 0.26],
+]
 // Looking towards the wide gate from between the posts, the nearer
 // upright is about ten degrees to its right in the winter panorama.
-const netAngle = -1.025
+export const netAngle = -1.025
 
 // Tall trunks visible from the open ice to the east. The high crowns
 // leave room to see the water from the trail beneath them.
@@ -33,23 +54,26 @@ export function beachPlan(b, pipe) {
   const nets = [],
     obstacles = [],
     fence = []
-  const rect = (p, ang, w, h, height) => {
+  const rect = (p, ang, w, h, height, winter) => {
     const ring = [
       [-1, -1],
       [1, -1],
       [1, 1],
       [-1, 1],
     ].map(([i, j]) => position(p, ang, (i * w) / 2, (j * h) / 2))
-    obstacles.push({ ring, height })
+    obstacles.push({ ring, height, winter })
   }
   if (!b) return { obstacles, fence, nets }
   if (pipe) rect(position([pipe.x, pipe.z], pipe.dir, 0.42, 0), pipe.dir, 1.28, 2.02)
   for (const p of b.waste_disposal) rect(containerPoint(p), -0.24, 1.28, 0.94, 1.16)
   for (const p of b.parking) rect(parkingPost(p), 0, 0.1, 0.1)
-  for (const p of b.dressing_room) rect(p, turn, 2.27, 1.59)
+  for (const p of b.dressing_room) rect(p, hutAngle, 2.27, 1.59, undefined, false)
+  for (const p of winterBeach.dressing_room) rect(p, p[2], 1.76, 1.49, undefined, true)
+  rect(shoreBlock.point, shoreBlock.angle, shoreBlock.width, shoreBlock.depth, shoreBlock.height)
+  for (const u of [-1.36, 0, 1.36]) rect(position(bars, barAngle, u, 0), barAngle, 0.13, 0.13)
   // The seats and table are indexed with their heights in landings.js.
   rect(clump, 0, 0.4, 0.4)
-  for (const [x, z, , r] of eastPines) rect([x, z], 0, r * 2, r * 2)
+  for (const [x, z, , r] of [...eastPines, ...courtPines]) rect([x, z], 0, r * 2, r * 2)
   for (const p of b.beachvolleyball) {
     for (const s of [-1, 1]) rect(position(p, netAngle, s * 4.65, 0), netAngle, 0.118, 0.118)
     nets.push(
@@ -65,26 +89,37 @@ export function beachPlan(b, pipe) {
     if (!b.entrance.some(([px, pz]) => px === x && pz === z)) return 0
     return x === -808 && z === -1555.1 ? 2.55 : 1.54
   }
-  for (let i = 1; i < b.fence.length; i++) {
-    const a = b.fence[i - 1],
-      end = b.fence[i],
-      dx = end[0] - a[0],
+  function span(a, end, winter) {
+    const dx = end[0] - a[0],
       dz = end[1] - a[1],
       angle = Math.atan2(dz, dx)
     const left = inset(a),
       right = inset(end)
     const len = Math.hypot(dx, dz) - left - right
-    if (len < 0.1) continue
+    if (len < 0.1) return
     const start = position(a, angle, left, 0)
-    rect(position(start, angle, len / 2, 0), angle, len, 0.1, 1.26)
-    fence.push({ start, len, angle, leftGate: left > 0, rightGate: right > 0 })
+    rect(position(start, angle, len / 2, 0), angle, len, 0.1, 1.26, winter)
+    fence.push({ start, len, angle, leftGate: left > 0, rightGate: right > 0, winter })
+  }
+  for (let i = 1; i < b.fence.length; i++) {
+    const a = b.fence[i - 1], end = b.fence[i]
+    if (end[0] === -784.4 && end[1] === -1547.3 && b.fence[i + 1]) {
+      // The blue mesh in the earlier view skirts the foot of the hill.
+      // Rejoin the mapped line before the paths to either pair of gates.
+      const next = b.fence[++i]
+      span(a, end, false)
+      span(end, next, false)
+      const low = [a, [-778, -1529.2], [-788.6, -1529.9], [-799.3, -1536.35],
+        [-801.8, -1540.8], [-802.6, -1548.4], next]
+      for (let j = 1; j < low.length; j++) span(low[j - 1], low[j], true)
+    } else span(a, end)
   }
   return { obstacles, fence, nets }
 }
 
 // Faded blue chain link along the parking edge. A tiled diamond weave
 // keeps the forest visible at grazing angles without modelling each wire.
-function beachFence(b, H, frame, rod, scene, Batch) {
+function fenceWire() {
   const tile = document.createElement('canvas')
   tile.width = tile.height = 64
   const ctx = tile.getContext('2d')
@@ -99,9 +134,14 @@ function beachFence(b, H, frame, rod, scene, Batch) {
   const wire = new T.CanvasTexture(tile)
   wire.wrapS = wire.wrapT = T.RepeatWrapping
   wire.anisotropy = 4
+  return wire
+}
+
+function beachFence(fence, wire, H, frame, rod, group, Batch, winter) {
   const panels = new Batch()
-  const blue = 0x305f77
-  for (const { start, len, angle, leftGate, rightGate } of beachPlan(b).fence) {
+  const blue = 0x2a6283
+  for (const { start, len, angle, leftGate, rightGate, winter: when } of fence) {
+    if (winter !== when) continue
     const n = Math.ceil(len / 2.55)
     const w = len / n
     for (let j = 0; j < n; j++) {
@@ -129,7 +169,7 @@ function beachFence(b, H, frame, rod, scene, Batch) {
       )
     }
   }
-  panels.finish(scene, wire, { transparent: true, depthWrite: false })
+  if (panels.index.length) panels.finish(group, wire, { transparent: true, depthWrite: false })
 }
 
 // An exposed concrete ring in the cut below the road. The survey marks
@@ -192,29 +232,34 @@ export function lakeBeach({
   plants,
   roadLookup,
   season,
+  fixtureGroup,
 }) {
   const b = data.beach
   if (!b) return
   // Keep wood grain and shore planting independent of fence subdivision.
   let seed = 1125603581
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const wood = new Batch()
-  const contact = new Batch()
-  function shadow(p, w, d, strength = 0.46, angle = 0) {
-    const corners = [
-      [-1, -1, 0, 0],
-      [1, -1, 1, 0],
-      [1, 1, 1, 1],
-      [-1, 1, 0, 1],
-    ]
-    paving(
-      contact,
-      corners.map(([a, b, u, v]) => [...position(p, angle, w * a, d * b), u, v]),
-      0.012,
-      new T.Color(strength, strength, strength),
-      H,
-    )
+  const shadows = new Map()
+  function makeShadow(group) {
+    const contact = new Batch()
+    shadows.set(group, contact)
+    return function shadow(p, w, d, strength = 0.46, angle = 0) {
+      const corners = [
+        [-1, -1, 0, 0],
+        [1, -1, 1, 0],
+        [1, 1, 1, 1],
+        [-1, 1, 0, 1],
+      ]
+      paving(
+        contact,
+        corners.map(([a, b, u, v]) => [...position(p, angle, w * a, d * b), u, v]),
+        0.012,
+        new T.Color(strength, strength, strength),
+        H,
+      )
+    }
   }
+  const shadow = makeShadow(scene)
   shoreFringe(data, H, roadLookup, plants)
   for (const [x, z] of b.waste_disposal) {
     // Keep the container on the shoulder, clear of the entrance path.
@@ -253,90 +298,106 @@ export function lakeBeach({
     for (const h of [2.179, 2.362]) box(0.015, h, 0, 0.21, 0.063, 0.066, 0xf3f2e7)
     box(0.106, 2.269, 0, 0.06, 0.172, 0.066, 0xf3f2e7)
   }
-  const grain = (local, a, b, c, d, colour, scale = 1) => {
-    const u = random(),
-      v = random()
-    wood.face(
-      [a, b, c, d].map((p) => local(...p)),
-      colour,
-      [u, v, u + scale, v, u + scale, v + 0.87, u, v + 0.87],
-    )
-  }
-  beachFence(b, H, frame, rod, scene, Batch)
-  for (const [x, z] of b.dressing_room) {
-    shadow([x, z], 2.5, 1.85, 0.89, turn)
-    const y = H(x, z) + 0.068,
-      { local, box } = frame(x, y, z, turn)
-    box(0, 0.029, 0, 2.34, 0.11, 1.68, 0x52483e)
-    for (const s of [-1, 1]) {
-      for (const t of [-1, 1]) box(s * 1.1, 1, t * 0.753, 0.099, 2.27, 0.093, 0x39566a)
-      // Offset the entrances on the side facing away from the water.
-      const u0 = s < 0 ? -0.35 : -1.13,
-        u1 = 1.13
-      grain(
-        local,
-        [u0, 0.12, s * 0.79],
-        [u1, 0.12, s * 0.79],
-        [u1, 2.13, s * 0.79],
-        [u0, 2.13, s * 0.79],
-        s > 0 ? 0x298dcc : 0x206aaa,
+  const { fence } = beachPlan(b)
+  const wire = fenceWire()
+  beachFence(fence, wire, H, frame, rod, scene, Batch)
+  const roof = tops.roof
+  const warm = fixtureGroup((group) => {
+    beachFence(fence, wire, H, frame, rod, group, Batch, false)
+    const panels = new Batch()
+    const wood = new Batch()
+    const shadow = makeShadow(group)
+    const grain = (local, a, b, c, d, colour, scale = 1) => {
+      const u = random(),
+        v = random()
+      wood.face(
+        [a, b, c, d].map((p) => local(...p)),
+        colour,
+        [u, v, u + scale, v, u + scale, v + 0.87, u, v + 0.87],
       )
-      for (let u = u0; u < u1; u += 0.153) box(u, 1.11, s * 0.803, 0.009, 2, 0.024, 0x246791)
-      grain(
-        local,
-        [s * 1.14, 0.12, -0.79],
-        [s * 1.14, 0.12, 0.79],
-        [s * 1.14, 2.13, 0.79],
-        [s * 1.14, 2.13, -0.79],
-        0x3898cb,
-      )
-      solid.face(
-        [local(s * 1.14, 2.12, -0.79), local(s * 1.14, 2.12, 0.79), local(s * 1.14, 2.48, 0)],
-        0x328ac0,
-        null,
-        [0, 1, 2],
-      )
-      tops.face(
-        [
+    }
+    for (const [x, z] of b.dressing_room) {
+      shadow([x, z], 2.5, 1.85, 0.89, hutAngle)
+      const y = H(x, z) + 0.068,
+        { local, box } = frame(x, y, z, hutAngle)
+      box(0, 0.029, 0, 2.34, 0.11, 1.68, 0x52483e)
+      for (const s of [-1, 1]) {
+        for (const t of [-1, 1]) box(s * 1.1, 1, t * 0.753, 0.099, 2.27, 0.093, 0x39566a)
+        // Offset the entrances on the side facing away from the water.
+        const u0 = s < 0 ? -0.35 : -1.13,
+          u1 = 1.13
+        grain(
+          local,
+          [u0, 0.12, s * 0.79],
+          [u1, 0.12, s * 0.79],
+          [u1, 2.13, s * 0.79],
+          [u0, 2.13, s * 0.79],
+          s > 0 ? 0x298dcc : 0x206aaa,
+        )
+        for (let u = u0; u < u1; u += 0.153) box(u, 1.11, s * 0.803, 0.009, 2, 0.024, 0x246791)
+        grain(
+          local,
+          [s * 1.14, 0.12, -0.79],
+          [s * 1.14, 0.12, 0.79],
+          [s * 1.14, 2.13, 0.79],
+          [s * 1.14, 2.13, -0.79],
+          0x3898cb,
+        )
+        panels.face(
+          [local(s * 1.14, 2.12, -0.79), local(s * 1.14, 2.12, 0.79), local(s * 1.14, 2.48, 0)],
+          0x328ac0,
+          null,
+          [0, 1, 2],
+        )
+        const slope = [
           local(-1.22, 2.47, 0),
           local(1.22, 2.47, 0),
           local(1.22, 2.08, s * 0.89),
           local(-1.22, 2.08, s * 0.89),
-        ],
-        0x77776b,
-      )
-      box(0, 2.074, s * 0.89, 2.45, 0.074, 0.056, 0x494942)
-      for (let i = 0; i <= 6; i++)
-        rod(local(-1.22 + i * 0.406, 2.083, s * 0.89), local(-1.22 + i * 0.406, 2.48, 0), 0.014, 0x555e57)
+        ]
+        panels.face(slope, 0x77776b)
+        roof.face(slope, undefined, true, 0, () => !season.value.z)
+        box(0, 2.074, s * 0.89, 2.45, 0.074, 0.056, 0x494942)
+        for (let i = 0; i <= 6; i++)
+          rod(local(-1.22 + i * 0.406, 2.083, s * 0.89), local(-1.22 + i * 0.406, 2.48, 0), 0.014, 0x555e57)
+      }
+      box(-0.22, 1.11, 0.27, 0.051, 1.98, 1.04, 0x245476)
+      box(0, 2.476, 0, 2.45, 0.057, 0.075, 0x66665d)
     }
-    box(-0.22, 1.11, 0.27, 0.051, 1.98, 1.04, 0x245476)
-    box(0, 2.476, 0, 2.45, 0.057, 0.075, 0x66665d)
-  }
 
-  for (const [x, z] of b.bench) {
-    const angle = benchAngle(x, z)
-    shadow([x, z], 1.83, 0.84, 0.71 + random() * 0.06, angle)
-    const { box, local } = frame(x, H(x, z), z, angle)
-    for (const s of [-1, 1]) {
-      box(0.69 * s, 0.17, 0, 0.105, 0.59, 0.49, 0x706f64)
-      box(0.69 * s, 0.391, 0, 0.13, 0.057, 0.55, 0x615b4b)
+    for (const [x, z] of b.bench) {
+      const angle = benchAngle(x, z)
+      shadow([x, z], 1.83, 0.84, 0.71 + random() * 0.06, angle)
+      const { box, local } = frame(x, H(x, z), z, angle)
+      for (const s of [-1, 1]) {
+        box(0.69 * s, 0.17, 0, 0.105, 0.59, 0.49, 0x706f64)
+        box(0.69 * s, 0.391, 0, 0.13, 0.057, 0.55, 0x615b4b)
+      }
+      for (let k = -1; k <= 1; k++) {
+        const tone = random() > 0.5 ? 0xab9274 : 0xc3a987
+        box(0, 0.45, k * 0.168, 2.04, 0.069, 0.156, tone)
+        const v = k * 0.168
+        panels.face(
+          [
+            local(-1.02, 0.487, v - 0.076),
+            local(-1.02, 0.487, v + 0.076),
+            local(1.02, 0.487, v + 0.076),
+            local(1.02, 0.487, v - 0.076),
+          ],
+          tone,
+        )
+        for (const s of [-1, 1]) box(0.69 * s, 0.485, k * 0.168, 0.021, 0.01, 0.021, 0x564d46)
+      }
     }
-    for (let k = -1; k <= 1; k++) {
-      const tone = random() > 0.5 ? 0xab9274 : 0xc3a987
-      box(0, 0.45, k * 0.168, 2.04, 0.069, 0.156, tone)
-      const v = k * 0.168
-      tops.face(
-        [
-          local(-1.02, 0.487, v - 0.076),
-          local(-1.02, 0.487, v + 0.076),
-          local(1.02, 0.487, v + 0.076),
-          local(1.02, 0.487, v - 0.076),
-        ],
-        tone,
-      )
-      for (const s of [-1, 1]) box(0.69 * s, 0.485, k * 0.168, 0.021, 0.01, 0.021, 0x564d46)
-    }
-  }
+    panels.finish(group, null, {}, true)
+    finishWood(wood, group)
+  })
+  const cold = fixtureGroup((group) => {
+    beachFence(fence, wire, H, frame, rod, group, Batch, true)
+    winterFittings(group, H, frame, Batch, makeShadow(group), roof, season)
+  })
+  beachBars(H, frame, rod, shadow)
+  cutGranite(scene, H, shadow, assets, season)
   for (const [x, z] of b.picnic_site) {
     shadow([x, z], 2.25, 1.66, 0.81, 0.19)
     const { box, local } = frame(x, H(x, z), z, 0.19)
@@ -381,40 +442,195 @@ export function lakeBeach({
       net.face([at(u - 0.006, 1.58), at(u + 0.006, 1.58), at(u + 0.006, 2.55), at(u - 0.006, 2.55)], 0x746f62)
     }
   }
-  const mesh = net.finish(scene)
+  net.finish(warm)
   beachBank({ H, frame, rod, shadow, rocks, plants, tops, roadLookup, scene, Batch })
-  pipeMouth(culvertInlet(data), frame, wood, solid, rocks)
-  const timber = wood.finish(scene, assets.concrete_wall_004, {}, true)
-  timber.material.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <map_fragment>',
-      `
-      vec3 paint=texture2D(map,vMapUv).rgb;
-      diffuseColor.rgb*=.39+paint*paint*1.47;
-    `,
-    )
+  const concrete = new Batch()
+  pipeMouth(culvertInlet(data), frame, concrete, solid, rocks)
+  if (concrete.index.length) finishWood(concrete, scene)
+  function finishWood(wood, group) {
+    const timber = wood.finish(group, assets.concrete_wall_004, {}, true)
+    timber.material.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+        vec3 paint=texture2D(map,vMapUv).rgb;
+        diffuseColor.rgb*=.39+paint*paint*1.47;
+      `,
+      )
+    }
   }
-  shorePines({ H, plants, frame, rod, roadLookup, random, scene, assets, Batch, season, shadow })
-  const floorShade = contact.finish(scene)
-  floorShade.material.dispose()
-  floorShade.material = new T.ShaderMaterial({
-    side: T.DoubleSide,
-    transparent: true,
-    depthWrite: false,
-    vertexShader: `varying vec2 coord; varying float opacity; attribute vec3 color;
-      void main(){ coord=uv*2.-1.; opacity=color.r;
-        gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
-    fragmentShader: `varying vec2 coord; varying float opacity;
-      void main(){ gl_FragColor=vec4(.023,.016,.009,opacity*pow(1.-smoothstep(.02,1.,length(coord)),1.33)); 
-      #include <colorspace_fragment>
-    }`,
-  })
-  return mesh
+  shorePines({ H, plants, frame, rod, roadLookup, random, scene, Batch, season, shadow })
+  for (const [group, contact] of shadows) {
+    const floorShade = contact.finish(group)
+    floorShade.material.dispose()
+    floorShade.material = new T.ShaderMaterial({
+      side: T.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `varying vec2 coord; varying float opacity; attribute vec3 color;
+        void main(){ coord=uv*2.-1.; opacity=color.r;
+          gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
+      fragmentShader: `varying vec2 coord; varying float opacity;
+        void main(){ gl_FragColor=vec4(.023,.016,.009,opacity*pow(1.-smoothstep(.02,1.,length(coord)),1.33));
+        #include <colorspace_fragment>
+      }`,
+    })
+  }
+  return () => {
+    cold.visible = !!season.value.z
+    warm.visible = !cold.visible
+  }
+}
+
+// The three timber uprights just west of the court carry two exercise bars.
+function beachBars(H, frame, rod, shadow) {
+  const { local, box } = frame(bars[0], H(...bars), bars[1], barAngle)
+  for (const u of [-1.36, 0, 1.36]) {
+    const height = u < 0 ? 1.86 : 2.35
+    box(u, height / 2 - 0.1, 0, 0.13, height + 0.2, 0.13, 0xb79765)
+    box(u, height + 0.004, 0, 0.138, 0.016, 0.138, 0x796041)
+    shadow(position(bars, barAngle, u, 0), 0.31, 0.35, 0.8)
+  }
+  for (const [side, h] of [[-1, 1.71], [1, 2.18]]) {
+    rod(local(0, h, 0), local(1.36 * side, h, 0), 0.023, 0x858786)
+    for (const u of [0, 1.36 * side]) box(u, h, 0, 0.138, 0.081, 0.136, 0x5c5750)
+  }
+}
+
+// Painted boards on the old hut. Draw the green loops across the joins,
+// then pick out the cracks, nail heads and flakes showing through the paint.
+function hutPaint() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 384
+  const g = c.getContext('2d')
+  g.fillStyle = '#992928'
+  g.fillRect(0, 0, 384, 384)
+  g.lineJoin = 'round'
+  for (const d of [
+    'M86 19 C29 -5 39 94 78 109 C25 121 30 373 84 350 Q146 325 118 136 Q113 90 89 72 Z',
+    'M143 72 Q186 -26 205 74 Q250 366 182 351 Q137 350 145 232 Z M168 64 L183 59 L179 42 Z',
+    'M241 40 Q255 11 280 68 Q316 -7 336 81 L361 342 Q331 380 315 324 L295 129 L279 107 L274 325 Q241 390 237 325 Z',
+    'M379 12 Q345 28 366 99 L378 350 L400 339 L399 24 Z',
+  ]) {
+    const path = new Path2D(d)
+    g.lineWidth = 16
+    g.strokeStyle = '#1b181b'
+    g.stroke(path)
+    g.fillStyle = '#247727'
+    g.fill(path, 'evenodd')
+  }
+  for (let x = 0; x < 384; x += 32) {
+    g.fillStyle = '#180e0c91'
+    g.fillRect(x, 0, 2, 384)
+    g.fillStyle = '#ffe4bb38'
+    g.fillRect(x + 2, 0, 1, 384)
+    for (const y of [14, 370]) g.fillRect(x + 16, y, 3, 3)
+  }
+  for (let j = 0; j < 3900; j++) {
+    g.fillStyle = j % 2 ? '#fedca61a' : '#1f161521'
+    g.fillRect((j * 73.57) % 384, 192 + 191 * Math.sin(j * 7.62), 1.4, 1 + j % 6)
+  }
+  const map = new T.CanvasTexture(c)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
+  return map
+}
+
+function winterFittings(group, H, frame, Batch, shadow, roof, season) {
+  const snow = new Batch()
+  const paint = new Batch()
+  for (const [x, z, a] of winterBeach.dressing_room) {
+    const { local, box } = frame(x, H(x, z), z, a)
+    shadow([x, z], 2.21, 1.68, 0.93, a)
+    box(0, 0.12, 0, 1.84, 0.094, 1.55, 0x36271f)
+    box(0, 1.02, 0.71, 1.74, 1.74, 0.063, 0x7f2724)
+    paint.face([local(-0.87, 0.15, 0.748), local(0.87, 0.15, 0.748),
+      local(0.87, 1.89, 0.748), local(-0.87, 1.89, 0.748)], 0xffffff, [0, 0, 1, 0, 1, 1, 0, 1])
+    for (const s of [-1, 1]) {
+      box(s * 0.65, 0.01, 0, 0.13, 0.15, 1.67, 0x403c35)
+      for (const t of [-1, 1]) box(0.85 * s, 0.97, t * 0.727, 0.068, 1.92, 0.077, 0x41211d)
+      for (let j = -5; j <= 5; j++) box(s * 0.845, 1.03, j * 0.129, 0.061, 1.76, 0.125, j % 2 ? 0x842521 : 0x952e25)
+      box(s * 0.58, 1.045, -0.72, 0.55, 1.76, 0.055, 0x76211d)
+      box(0, 1.91, s * 0.82, 1.92, 0.083, 0.055, 0x3a2925)
+      const panel = [local(-0.97, 2.24, 0), local(0.97, 2.24, 0),
+        local(0.97, 1.954, 0.84 * s), local(-0.97, 1.954, 0.84 * s)]
+      snow.face(panel, 0xe6eaf0)
+      roof.face(panel, undefined, true, 0, () => !!season.value.z)
+      snow.face([local(0.876 * s, 1.89, -0.81), local(0.876 * s, 1.89, 0.81),
+        local(0.876 * s, 2.237, 0)], 0x612822, null, [0, 1, 2])
+    }
+  }
+  paint.finish(group, hutPaint())
+  snow.finish(group, null, {}, true)
+  for (const [x, z, a] of winterBeach.bench) {
+    const { box } = frame(x, H(x, z), z, a)
+    shadow([x, z], 1.85, 0.8, 0.83, a)
+    for (const s of [-1, 1]) {
+      box(s * 0.86, 0.134, 0, 0.285, 0.42, 0.37, 0x514536)
+      box(0, 0.372, s * 0.106, 2.4, 0.096, 0.202, 0x69513c)
+    }
+    box(0, 0.425, 0, 2.38, 0.02, 0.4, 0xc6cbcf)
+  }
+}
+
+// The sawn faces have a fine grain and a partial polish. Preserve rough
+// shoulders and a dark, damp band where the stone is bedded in the sand.
+function cutGranite(scene, H, shadow, assets, season) {
+  const { point, angle, width, depth, height } = shoreBlock
+  const stone = new T.MeshStandardMaterial()
+  stone.onBeforeCompile = s => {
+    minerals(s, assets)
+    s.uniforms.season = season
+    s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      rockP=position;
+      rockN=normal;
+    `)
+    s.fragmentShader = 'uniform vec3 season;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', `
+      vec3 n=normalize(rockN);
+      vec3 weights=n*n;
+      float salts=planeMix(fragments,rockP*4.7,weights).r;
+      float quartz=smoothstep(.32,.54,salts);
+      float mica=1.-smoothstep(.07,.25,salts);
+      float haze=planeMix(fracture,rockP*1.27,weights).g;
+      float band=planeMix(crust,rockP*.85,weights).g;
+      float up=smoothstep(.68,.96,n.y);
+      vec2 face=vec2(rockP.x,mix(rockP.y,rockP.z,up));
+      float oval=length((face-vec2(-.09,.047))*vec2(2.47,6.73));
+      float shoulder=length((face-vec2(.338,.151))*vec2(7.6,8.9));
+      float wear=1.-smoothstep(.66,1.13,min(oval,shoulder)+.35*(band-.29)+.24*(haze-.36));
+      float drift=.4+.32*sin(9.*face.x-14.*face.y)+.2*cos(14.*face.x+4.*face.y);
+      float snow=season.z*up*smoothstep(.32,.67,band*.4+.21*salts+.61*drift-.27*wear);
+      float polish=wear*smoothstep(.95,.998,max(weights.y,weights.z))*(1.-snow);
+      float roughnessFactor=mix(.92,.22,polish);
+      vec3 grain=granite(rockP,n,1.,0.,vViewPosition.z)*vec3(.79,.86,.91);
+      grain=grain*(1.-.66*mica)+vec3(.24,.23,.21)*quartz;
+      grain*=mix(.46,1.,smoothstep(-.17,-.025,rockP.y+salts*.027))*(1.-.52*polish);
+      diffuseColor.rgb=mix(grain,vec3(.69,.76,.84)*(.86+.45*salts),snow);
+    `).replace('#include <opaque_fragment>', `
+      // The sky glances off smoother patches even in diffuse overcast light.
+      // Use the existing hemisphere light so the reflection fades at dusk.
+      #if NUM_HEMI_LIGHTS > 0
+        vec3 eye=normalize(vViewPosition);
+        float sky=dot(reflect(-eye,normal),hemisphereLights[0].direction);
+        float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),4.);
+        outgoingLight+=hemisphereLights[0].skyColor*polish*smoothstep(-.19,.68,sky)*(.028+.21*grazing);
+      #endif
+      #include <opaque_fragment>
+    `)
+  }
+  const body = height + 0.1
+  const mesh = new T.Mesh(new RoundedBoxGeometry(width, body, depth, 2, 0.014), stone)
+  mesh.position.set(point[0], H(...point) + height - body / 2, point[1])
+  mesh.rotation.y = -angle
+  mesh.castShadow = mesh.receiveShadow = true
+  scene.add(mesh)
+  shadow(point, 1.05, 0.62, 0.86, angle)
 }
 
 // Use three-dimensional, tapering trunks in the first row. The crowns
 // use the existing cutouts, lifted so the shoreline remains visible below.
-function shorePines({ H, plants, frame, rod, roadLookup, random, scene, assets, Batch, season, shadow }) {
+function shorePines({ H, plants, frame, rod, roadLookup, random, scene, Batch, season, shadow }) {
   const bark = new Batch()
   function pine(x, z, h, r, placed = false) {
     const y = H(x, z)
@@ -436,7 +652,7 @@ function shorePines({ H, plants, frame, rod, roadLookup, random, scene, assets, 
       for (let j = 0; j < 4; j++) {
         const a = j * 0.25 - 0.03,
           b = a + 0.25
-        bark.face([pt(k, a), pt(k + 1, a), pt(k + 1, b), pt(k, b)], j ? 0x835a3c : 0x634d42, [
+        bark.face([pt(k, a), pt(k + 1, a), pt(k + 1, b), pt(k, b)], 0x765846, [
           k / 10,
           a * 6,
           (k + 1) / 10,
@@ -448,24 +664,39 @@ function shorePines({ H, plants, frame, rod, roadLookup, random, scene, assets, 
         ])
       }
     }
-    for (let i = 0; i < 19; i++) {
-      const t = 0.18 + i * 0.036,
-        dx = Math.cos(i * 2.4),
-        dz = Math.sin(i * 2.4)
-      const d = i < 8 ? 0.16 + random() * 0.63 : 1.2 + random() * 0.95
-      rod(
-        local(lean * t, t * h, 0),
-        local(dx * d + lean * t, t * h + d * 0.31, dz * d),
-        i < 8 ? 0.023 : 0.057,
-        0x553e2c,
-      )
+    // Open-grown Scots pines have long bare trunks and an asymmetric
+    // crown of several spreading limbs. Put needles at the tips, leaving
+    // clear air beneath them instead of a second conical tree on the trunk.
+    const spray = (tip, size, i) => {
+      const lift = tip.y - H(tip.x, tip.z) - size * 0.4
+      plants.trees.push([tip.x, tip.z, size, 8 + i % 4, lift])
     }
-    plants.trees.push([x, z, h * 0.71, -3 + Math.floor(random() * 2), h * 0.43])
+    for (let i = 0; i < 19; i++) {
+      const twist = Math.sin(x + i * 8.68)
+      const t = i < 8 ? 0.16 + i * 0.046 : 0.55 + (i - 8) * 0.038 + 0.035 * twist
+      const dx = Math.cos(i * 2.4 + twist), dz = Math.sin(i * 2.4 + twist)
+      const reach = i < 8 ? 0.14 + random() * 0.42 : h * (0.139 + random() * 0.082) * (1.47 - t)
+      const branch = (u, v) => local(lean * t + dx * reach * u, h * t + v * reach, dz * reach * u)
+      if (i < 8) {
+        rod(branch(0, 0), branch(1, 0.16), 0.021, 0x473c33)
+        continue
+      }
+      const elbow = branch(0.52, 0.21 + twist * 0.14), tip = branch(1, 0.68 + twist * 0.18)
+      rod(branch(0, 0), elbow, r * 0.27, 0x573b2b)
+      rod(elbow, tip, r * 0.15, 0x523726)
+      spray(tip, h * (0.185 + 0.045 * Math.cos(x + i * 9.1)), i)
+      const fork = local(lean * t + reach * (dx * 0.8 - dz * 0.43),
+        h * t + reach * (0.44 - 0.17 * twist), reach * (dz * 0.8 + dx * 0.43))
+      rod(elbow, fork, r * 0.089, 0x503e2b)
+      spray(fork, h * (0.136 + 0.037 * twist), i + 1)
+      if (i % 2 === 0 || t > 0.75) spray(elbow, h * 0.174, i + 2)
+    }
+    spray(local(lean, h * 0.96, 0), h * 0.235, Math.floor(random() * 4))
   }
   for (const [x, z, h, r] of [
     [-801.36, -1533.56, 15, 0.235],
     [-802.6, -1536.13, 17, 0.28],
-    [-807, -1540.6, 14, 0.18],
+    [-808.6, -1541.6, 13.8, 0.18],
     [-794.7, -1536.7, 18.9, 0.245],
     [-788.4, -1533.1, 13, 0.18],
     [-844.6, -1532, 14, 0.25],
@@ -566,8 +797,8 @@ function shorePines({ H, plants, frame, rod, roadLookup, random, scene, assets, 
       else plants.meadow.push(u, H(u, v), v, 0.18 + random() * 0.38)
     }
   }
-  for (const p of eastPines) pine(...p, true)
-  const timber = bark.finish(scene, assets.rock_pitted_mossy, {}, true)
+  for (const p of [...eastPines, ...courtPines]) pine(...p, true)
+  const timber = bark.finish(scene, barkTexture(), {}, true)
   timber.material.onBeforeCompile = (s) => {
     s.uniforms.season = season
     s.fragmentShader =
@@ -575,11 +806,11 @@ function shorePines({ H, plants, frame, rod, roadLookup, random, scene, assets, 
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `
-      float cracks=texture2D(map,vMapUv*vec2(2.8,.74)).r;
-      float ridge=texture2D(map,vMapUv*vec2(1.91,.39)).g;
-      diffuseColor.rgb*=clamp(3.6*cracks*ridge,.11,1.14);
-      diffuseColor.rgb*=vec3(.73,.74,.76);
-      diffuseColor.rgb+=vec3(.22)*season.z*smoothstep(.44,.59,ridge);
+      float bark=texture2D(map,vMapUv*vec2(1.,.73)).r;
+      float splits=texture2D(map,vMapUv*vec2(3.,2.)).r;
+      float base=smoothstep(-.19,.83,vMapUv.y);
+      diffuseColor.rgb*=mix(.29,.694,base)*(.08+1.54*bark*bark+.52*splits);
+      diffuseColor.rgb+=vec3(.11)*season.z*smoothstep(.72,.94,splits);
     `,
       )
   }

@@ -32,19 +32,32 @@ export function snowTracks() {
     ctx.bezierCurveTo(-821 + side, -1533 - side, -826 - side, -1532 - side, -826 - side, -1537)
     ctx.bezierCurveTo(-826 - side, -1544, -827 - side, -1551, -829 - side, -1562)
     ctx.lineWidth = 0.23
-    ctx.strokeStyle = '#270000'
+    ctx.strokeStyle = '#230000'
     ctx.stroke()
     ctx.lineWidth = 0.145
     ctx.setLineDash([0.045, 0.074])
-    ctx.strokeStyle = '#340000'
+    ctx.strokeStyle = '#250000'
     ctx.stroke()
     ctx.setLineDash([])
   }
+  // Several passes between the bare posts. Offset the edges of each rut
+  // along the normal to the bend so the tracks don't widen on the turn.
+  for (const offset of [-0.47, -0.28, 0.27, 0.45]) {
+    for (let i = 0; i < 390; i++) {
+      const t = i * 0.006 - 0.95
+      const r = 6.62 + offset + 0.043 * Math.cos(5 * t) + 0.036 * rand()
+      const x = -820.38 + r * Math.sin(t), z = -1529.71 - r * Math.cos(t)
+      const edge = Math.cos(9 * t + 3 * offset) + Math.sin(34 * t) > 0.44
+      mark(x, z, 0.065, 0.083, t, '#001000')
+      mark(x, z, 0.044, 0.028, t, edge ? '#3d0000' : '#1d0000')
+      if (rand() < 0.64) mark(x, z, 0.026, 0.069, t + 0.41, '#1f0000')
+    }
+  }
   // Alternating boots with an irregular stride and a rim of kicked snow.
   const boot = (u, v, turn) => {
-    mark(u + 0.035, v - 0.04, 0.18, 0.088, turn, '#004500')
-    mark(u, v, 0.139, 0.056, turn, rand() > 0.6 ? '#ad0000' : '#660000')
-    mark(u - 0.103 * Math.cos(turn), v - 0.103 * Math.sin(turn), 0.05, 0.055, turn, '#650000')
+    mark(u + 0.035, v - 0.04, 0.15, 0.081, turn, '#002800')
+    mark(u, v, 0.103, 0.05, turn, rand() > 0.85 ? '#640000' : '#350000')
+    mark(u - 0.103 * Math.cos(turn), v - 0.103 * Math.sin(turn), 0.049, 0.046, turn, '#380000')
   }
   for (let n = 0; n < 27; n++) {
     let x = n < 12 ? -806.5 + rand() * 3 : -844 + rand() * 55
@@ -88,6 +101,17 @@ export function snowTracks() {
       boot(x + foot * 0.104, z + foot * 0.05, a + foot * rand() * 0.32)
     }
   }
+  // Sand scuffed through the thin cover, clustered around the court.
+  for (let i = 0; i < 520; i++) {
+    const x = -816 + (rand() + rand() - 1) * 28
+    const z = -1534 + (rand() + rand() - 1) * 18
+    const a = rand() * Math.PI
+    for (let j = 0; j < 14; j++) {
+      const u = rand() * 0.76, v = rand() * 0.22
+      mark(x + u * Math.cos(a) - v * Math.sin(a), z + u * Math.sin(a) + v * Math.cos(a),
+        0.018 + rand() ** 3 * 0.11, 0.009 + rand() * 0.042, a, j % 3 ? '#470000' : '#003500')
+    }
+  }
   const map = new T.CanvasTexture(c)
   map.flipY = false
   map.anisotropy = 4
@@ -108,10 +132,20 @@ export const winterSand = `
   if (season.z>.5 && rockP.x> -854. && rockP.x< -768. && rockP.z> -1560. && rockP.z< -1488.) {
     vec2 p=rockP.xz;
     float grain=texture2D(sand,p*.62).r;
-    vec3 marks=imprints(p);
-    float heel=clamp(marks.r*(.29+grain*1.76),0.,1.);
-    vec3 sandPrint=mix(vec3(.28,.31,.343),vec3(.219,.131,.079),smoothstep(.42,.76,heel));
-    diffuseColor.rgb=mix(diffuseColor.rgb,sandPrint,heel*.82)+marks.g*.19;
+    float chaff=texture2D(floorMap,p.yx*.37).g;
+    float grit=texture2D(fragments,p*.93).r;
+    float drifts=noise(p*1.95);
+    vec3 marks=imprints(p+vec2(grit-.35,chaff-.3)*.071);
+    float heel=clamp(marks.r*(.3+grain+.8*grit+.29*drifts)+marks.g*.04,0.,1.);
+    float radius=length((p-vec2(-814.,-1534.))/vec2(34.,23.));
+    float cover=1.-smoothstep(.58,1.,radius);
+    float debris=smoothstep(.64,.86,chaff*.57+grit*.74+drifts*.22);
+    float earth=smoothstep(.57,.9,heel+debris*.29+grit*.28);
+    vec3 crust=vec3(.642,.69,.728)*(.84+.17*grain+.11*chaff+.13*drifts);
+    diffuseColor.rgb=mix(diffuseColor.rgb,crust,cover*.86);
+    vec3 sandPrint=mix(vec3(.276,.31,.336),vec3(.194,.112,.054)*(.6+1.2*grain),earth);
+    float wear=clamp(heel*.64+earth*.45+cover*debris*.35,0.,1.);
+    diffuseColor.rgb=mix(diffuseColor.rgb,sandPrint,wear)+marks.g*.081;
   }
 `
 

@@ -11,6 +11,7 @@ export function findSeat(rows, s, surface, blocked, other) {
   for (const row of rows) {
     const dx = s.x - row.x, dz = s.z - row.z
     if (abs(dx) > 4.5 || abs(dz) > 4.5) continue
+    if (row.winter != null && row.winter !== (s.season === 3)) continue
     const c = cos(row.a), t = sin(row.a)
     const end = row.width / 2 - 0.34
     const along = dx * c + dz * t, across = dz * c - dx * t
@@ -45,6 +46,7 @@ export function findSeat(rows, s, surface, blocked, other) {
     const exit = [point(side * 0.91), point(side * 1.16), { x: s.x, z: s.z }, point(-side * 0.94)].find(clear)
     if (!exit) continue
     nearest = { ...spot, y: row.y, yaw: Math.atan2(sin(yaw), cos(yaw)), pitch: row.pitch, exit }
+    if (row.winter != null) nearest.winter = row.winter
     range = d
   }
   return nearest

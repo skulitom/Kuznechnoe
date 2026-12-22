@@ -160,6 +160,19 @@ export function beachBank({ H: terrain, frame, rod, shadow, rocks, plants, tops,
     if (i % 4 === 0) alder(x, z, 3.8 + random() * 5, 0.51 + random() * 0.89, 2)
     else plants.trees.push([x, z, 4.7 + random() * 6.9, i % 4])
   }
+  // From the court the two stands either side of the roadside lookout
+  // form a continuous skyline. Keep the centre of the view down the bank
+  // clear, with thin, low branches at the waterline under the taller trees.
+  for (let j = 0; j < 190; j++) {
+    const u = random() * 151 - 72
+    const w = 7 + random() * 35
+    if (Math.abs(u - 0.31 * w) < 6 + 0.17 * w) continue
+    const [x, z] = vergePoint(u, w)
+    if (H(x, z) < 43.81 || roadLookup.blocked(x, z, null, 2.4) ||
+        Math.hypot(x + 691, z + 1442.4) < 6) continue
+    const h = 9 + 6.6 * random() + Math.min(2.9, w * 0.14)
+    plants.trees.push([x, z, h, j % 5 ? -4 + j % 4 : j % 3, 0.04])
+  }
   // The same short runs define the rustle audible in Walk. Scatter
   // reeds in loose clumps, avoiding tall stems on the swimming beach.
   for (const band of beachReeds) {

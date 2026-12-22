@@ -4,7 +4,7 @@ export function roofField(terrain) {
   const grid = new Map()
   const cell = n => Math.floor(n / 8)
   const key = (x, z) => x * 1024 + z
-  function triangle([x, y, z], [x1, y1, z1], [x2, y2, z2], solid, lift) {
+  function triangle([x, y, z], [x1, y1, z1], [x2, y2, z2], solid, lift, enabled) {
     const a = x1 - x, b = z1 - z, c = x2 - x, d = z2 - z
     const det = a * d - b * c
     // The snow material is also on rail caps, signs and picnic tables.
@@ -12,7 +12,7 @@ export function roofField(terrain) {
     const dy = y1 - y, dv = y2 - y
     if (Math.hypot(dy * d - dv * b, dv * a - dy * c) > Math.abs(det) * 1.15) return
     if (terrain && (y + y1 + y2) / 3 < terrain((x + x1 + x2) / 3, (z + z1 + z2) / 3) + 1.54) return
-    const plane = { x, z, y: y + lift, dy, dv, ux: d / det, uz: -c / det, vx: -b / det, vz: a / det, solid }
+    const plane = { x, z, y: y + lift, dy, dv, ux: d / det, uz: -c / det, vx: -b / det, vz: a / det, solid, enabled }
     for (let i = cell(Math.min(x, x1, x2)); i <= cell(Math.max(x, x1, x2)); i++) {
       for (let j = cell(Math.min(z, z1, z2)); j <= cell(Math.max(z, z1, z2)); j++) {
         const bin = key(i, j)
@@ -21,9 +21,9 @@ export function roofField(terrain) {
       }
     }
   }
-  function face(points, indices = [0, 1, 2, 0, 2, 3], solid = true, lift = 0) {
+  function face(points, indices = [0, 1, 2, 0, 2, 3], solid = true, lift = 0, enabled) {
     for (let k = 0; k < indices.length; k += 3)
-      triangle(points[indices[k]], points[indices[k + 1]], points[indices[k + 2]], solid, lift)
+      triangle(points[indices[k]], points[indices[k + 1]], points[indices[k + 2]], solid, lift, enabled)
   }
   function sheet(a, b, c) {
     // Stand on the crests of the corrugations, without bobbing on every wave.
@@ -38,7 +38,7 @@ export function roofField(terrain) {
     const bin = grid.get(key(cell(x), cell(z)))
     if (!bin) return top
     for (const p of bin) {
-      if (solidOnly && !p.solid) continue
+      if ((solidOnly && !p.solid) || (p.enabled && !p.enabled())) continue
       const dx = x - p.x, dz = z - p.z
       const u = dx * p.ux + dz * p.uz, v = dx * p.vx + dz * p.vz
       if (u >= -1e-7 && v >= -1e-7 && u + v <= 1.0000001)

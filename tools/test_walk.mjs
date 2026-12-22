@@ -3705,7 +3705,7 @@ test('the red brick shop and forest bins leave a clear walk through both stairwa
   }
 })
 
-import { beachPlan, benchAngle } from '../src/beach.js'
+import { beachPlan, benchAngle, shoreBlock, winterBeach } from '../src/beach.js'
 
 test('Solnishko, Okunovka, a parked car and the station support real landings', () => {
   const floor = (x, z) => stationFloor(x, z, courtFloor(x, z, H(x, z)))
@@ -6537,6 +6537,79 @@ test('the court faces the wide vehicle gate with separate narrow pedestrian entr
     }
     assert.equal(ends, 2)
   }
+})
+
+test('the granite block stays in place between the volleyball court and the water', () => {
+  const [x, z] = shoreBlock.point
+  const s = { season: 1 }
+  const p = walker(town, s, true, H)
+  for (const season of [0, 1, 2, 3]) {
+    s.season = season
+    assert.ok(p.start(x, z, 0).error)
+    assert.equal(p.surface(x, z), H(x, z) + shoreBlock.height)
+    assert.deepEqual(p.start(x, z - 1, 0), { x, z: z - 1 })
+  }
+})
+
+test('winter beach huts, fence and benches stay in step with the view from the posts', () => {
+  const [x, z] = winterBeach.dressing_room[0]
+  const bearing = Math.atan2(x + 817.99, -z - 1535.86) * 180 / Math.PI
+  assert.ok(Math.abs(bearing - 125) < 1)
+  const s = { mode: 'walk', season: 3, x, z, yaw: 0, pitch: 0 }
+  const p = walker(town, s, true, H)
+  const open = ([x, z]) => !p.start(x, z, 0).error
+  for (const season of [3, 0, 1, 2, 3]) {
+    s.season = season
+    for (const layout of [town.beach, winterBeach]) {
+      const active = (season === 3) === (layout === winterBeach)
+      for (const pos of [...layout.dressing_room, ...layout.bench]) assert.equal(open(pos), !active, String(pos))
+      for (const [x, z] of layout.bench) assert.equal(p.surface(x, z) > H(x, z) + 0.39, active)
+    }
+    for (const pos of [...town.beach.entrance, ...eastBeachWalk]) assert.ok(open(pos))
+    assert.equal(open([-788.6, -1529.9]), season !== 3)
+    assert.equal(open([-784.4, -1547.3]), season === 3)
+  }
+  // A hut appearing around a walker must allow them to leave once.
+  for (const [season, [[x, z]]] of [[1, town.beach.dressing_room], [3, winterBeach.dressing_room]]) {
+    p.reset()
+    Object.assign(s, { x, z, season: season === 3 ? 1 : 3 })
+    p.step(0.1, 0, 0, false)
+    s.season = season
+    p.step(1.1, 1, 0, false)
+    assert.ok(s.x > x + 1.75)
+    p.step(1.5, -1, 0, false)
+    assert.ok(s.x > x + 0.7)
+  }
+})
+
+test('seasonal seats and roofs cannot leave a visitor suspended above the sand', () => {
+  const s = { mode: 'walk', season: 1, yaw: 0, pitch: 0 }
+  const roof = roofField(H)
+  const p = walker(town, s, true, H, H, [], roof)
+  for (const [season, [[x, z, a = benchAngle(x, z)]]] of [[1, town.beach.bench], [3, winterBeach.bench]]) {
+    p.reset()
+    Object.assign(s, { season, x: x - Math.sin(a), z: z + Math.cos(a), yaw: -a })
+    assert.ok(p.toggleSeat())
+    assert.ok(s.seat)
+    s.season = season === 3 ? 1 : 3
+    p.step(0.1, 0, 0, false)
+    assert.ok(!s.seat && !p.start(s.x, s.z, 0).error)
+    assert.equal(p.surface(s.x, s.z), H(s.x, s.z))
+    assert.ok(!p.toggleSeat())
+  }
+  const [x, z] = winterBeach.dressing_room[0]
+  const top = H(x, z) + 2.24
+  roof.face([[-1,-1],[1,-1],[1,1],[-1,1]].map(([u, v]) => [x + u, top, z + v]),
+    undefined, true, 0, () => s.season === 3)
+  p.reset()
+  Object.assign(s, { x, z, season: 3 })
+  p.standOnRoof()
+  p.step(0.1, 0, 0, false)
+  assert.equal(p.surface(x, z), top)
+  s.season = 1
+  p.step(1, 0, 0, false)
+  assert.equal(p.surface(x, z), H(x, z))
+  assert.equal(s.jump, 0)
 })
 
 test('the winter court opens between the posts and the net returns without trapping a walker', () => {

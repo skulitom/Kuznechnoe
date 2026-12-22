@@ -22,7 +22,7 @@ import { gardens } from './allotmentPlan.js'
 import { hillPaths } from './lookout.js'
 import { forestTracks, footprint, isSpur, ridge, ridgeCaps, trunks, pitOutline } from './forestPlan.js'
 import { patches as shorePatches } from './shoreAccess.js'
-import { beachPlan } from './beach.js'
+import { beachPlan, benchAngle, hutAngle, netAngle, winterBeach, shoreBlock } from './beach.js'
 import { bounds } from './walk.js'
 import { clamp } from './landscape.js'
 import { tr } from './language.js'
@@ -330,8 +330,9 @@ export function atlas(canvas, data, H) {
       for (const {
         start: [x, z],
         len,
-        angle,
+        angle, winter,
       } of shore.fence) {
+        if (winter != null && winter !== (state.season === 3)) continue
         c.beginPath()
         c.strokeStyle = '#386683'
         c.lineWidth = 1.4 / s
@@ -340,24 +341,25 @@ export function atlas(canvas, data, H) {
         c.stroke()
       }
       if (s > 1.8) {
-        for (const [x, z] of data.beach.bench) {
-          c.fillStyle = '#976c46'
-          c.fillRect(x - 1, z - 0.28, 2, 0.56)
-        }
-        for (const [x, z] of data.beach.dressing_room) {
-          c.fillStyle = '#3180b1'
-          c.fillRect(x - 1.12, z - 0.8, 2.24, 1.6)
-        }
-        for (const [x, z] of data.beach.beachvolleyball) {
+        const winter = state.season === 3
+        const fittings = winter ? winterBeach : data.beach
+        function mark([x, z], a, width, depth, colour) {
           c.save()
           c.translate(x, z)
-          c.rotate(0.251)
-          c.fillStyle = '#f5e0b5'
-          c.fillRect(-8, -4, 16, 8)
-          c.fillStyle = '#997e4c'
-          c.fillRect(-0.13, -4.6, 0.26, 9.2)
+          c.rotate(a)
+          c.fillStyle = colour
+          c.fillRect(-width / 2, -depth / 2, width, depth)
           c.restore()
         }
+        for (const p of data.beach.beachvolleyball) {
+          mark(p, netAngle, 8, 16, '#f5e0b5')
+          if (!winter) mark(p, netAngle, 9.3, 0.26, '#997e4c')
+        }
+        mark(shoreBlock.point, shoreBlock.angle, shoreBlock.width, shoreBlock.depth, '#615b55')
+        for (const [x, z, a = benchAngle(x, z)] of fittings.bench)
+          mark([x, z], a, winter ? 2.4 : 2.04, winter ? 0.42 : 0.492, '#976c46')
+        for (const [x, z, a = hutAngle] of fittings.dressing_room)
+          mark([x, z], a, winter ? 1.76 : 2.27, winter ? 1.49 : 1.59, winter ? '#a54735' : '#3180b1')
       }
     }
     if (s > 0.62) {

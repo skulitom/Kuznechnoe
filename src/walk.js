@@ -102,7 +102,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // Plans can supply a bare wall footprint, a height above the local
   // terrain (e.g. a fence on a hill), or an absolute top on a raised deck.
   function index(entry) {
-    const { ring: p = entry, seasonalNet, stairWall, height } = entry
+    const { ring: p = entry, winter, stairWall, height } = entry
     const top = height == null ? entry.top : (x, z) => (terrain?.(x, z) ?? 0) + height
     const xs = p.map((v) => v[0]),
       zs = p.map((v) => v[1])
@@ -110,7 +110,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       east = Math.max(...xs) + 0.5
     const north = Math.min(...zs) - 0.5,
       south = Math.max(...zs) + 0.5
-    const shape = { west, east, north, south, p, seasonalNet, top, stairWall }
+    const shape = { west, east, north, south, p, winter, top, stairWall }
     for (let x = cell(west); x <= cell(east); x++)
       for (let z = cell(north); z <= cell(south); z++) {
         const key = x * 256 + z
@@ -180,7 +180,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   if (hasSun) for (const p of shopObstacles()) index(p)
   if (data.buildings.some(([id]) => id === schoolId))
     for (const barrier of stadiumObstacles()) index(barrier)
-  const seats = addLandings(data, terrain ?? (() => 0), (ring, top) => index({ ring, top }))
+  const seats = addLandings(data, terrain ?? (() => 0), (ring, top, winter) => index({ ring, top, winter }))
   for (const rail of handrails) index(rail)
   if (data.buildings.some(([id]) => id === cornerId)) for (const p of yardObstacles()) index(p)
   if (data.buildings.some(([id]) => id === hospitalId)) for (const item of hospitalObstacles()) index(item)
@@ -197,7 +197,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   const beach = beachPlan(data.beach, culvertInlet(data))
   for (const p of beach.obstacles) index(p)
-  for (const ring of beach.nets) index({ ring, seasonalNet: true })
+  for (const ring of beach.nets) index({ ring, winter: false })
   const powerFence = powerBoundary(data)
   if (powerFence) for (const ring of powerObstacles(data, powerFence)) index(ring)
   if (data.buildings.some(([id]) => id === 23155802)) for (const p of squareObstacles()) index(p)
@@ -231,6 +231,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const shapes = grid.get(cell(x) * 256 + cell(z))
     if (shapes) for (const b of shapes) {
       if (!b.top || x < b.west || x > b.east || z < b.north || z > b.south) continue
+      if (b.winter != null && b.winter !== (s.season === 3)) continue
       // A foot can still catch an edge just past the player's centre.
       if (inside(b.p, x, z) || nearWall(b.p, x, z, 0.13)) height = Math.max(height, b.top(x, z))
     }
@@ -270,9 +271,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         const p = stairLocal(x, z)
         if (inStairs(x, z) || (p && p[1] >= 0 && Math.abs(p[0]) < 1.5)) continue
       }
-      // A season change can put the player under a newly hung net.
-      // Let them step out, then resume checking the net as usual.
-      if (b.seasonalNet && (s.season === 3 || (moving && nearWall(b.p, s.x, s.z)))) continue
+      // If a hut or the net appears around us, allow an exit. Resume
+      // normal blocking as soon as we leave its collision margin.
+      if (b.winter != null && (b.winter !== (s.season === 3) ||
+          (moving && (inside(b.p, s.x, s.z) || nearWall(b.p, s.x, s.z))))) continue
       const within = inside(b.p, x, z)
       const edge = within ? null : wallPoint(b.p, x, z)
       if (!within && !edge) continue
@@ -559,7 +561,16 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     return p && p[0] > 0 && p[0] < 3.25 && doorPlanes.some((d) => Math.abs(p[1] - d) < 0.39)
   }
   function step(dt, right, back, run, onFootfall, crouch = false, others) {
+    const seasonChanged = sampledSeason !== s.season
     let changed = refreshWater()
+    if (seasonChanged) {
+      if (s.seat?.winter != null && s.seat.winter !== (s.season === 3)) toggleSeat()
+      if (grip && !Number.isFinite(roof.height(grip.x + grip.dx, grip.z + grip.dz))) grip = null
+      if (Number.isFinite(roofY) && !Number.isFinite(roof.height(s.x, s.z))) {
+        s.jump += Math.max(0, roofY - baseSurface(s.x, s.z))
+        roofY = -Infinity
+      }
+    }
     if (s.seatMotion) {
       s.seatMotion.remaining -= dt / 0.42
       if (s.seatMotion.remaining <= 0) s.seatMotion = null

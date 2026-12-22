@@ -1,5 +1,5 @@
 import { site } from './allotmentPlan.js'
-import { benchAngle } from './beach.js'
+import { benchAngle, winterBeach } from './beach.js'
 import { carPlan } from './carPlan.js'
 import { bench, parked } from './eastLayout.js'
 import { bench as officeBench } from './gagarinaCourt.js'
@@ -30,15 +30,14 @@ export function addLandings(data, terrain, add) {
   // Collect the same seats for walking and sitting. Back is signed in
   // the local depth direction. Zero means you can sit on either side.
   const rows = []
-  function row([x, z, a], width, y, back = 0, pitch = 0) {
-    rows.push({ x, z, a, width, y, back: Math.sign(back), pitch })
+  function row([x, z, a], width, y, back = 0, pitch = 0, winter) {
+    rows.push({ x, z, a, width, y, back: Math.sign(back), pitch, winter })
   }
   function seat([x, z, a], width, depth, height, back = 0, base = terrain(x, z), options = {}) {
-    row([x, z, a], options.usable ?? width, base + height, options.back ?? back, options.pitch)
+    row([x, z, a], options.usable ?? width, base + height, options.back ?? back, options.pitch, options.winter)
     const lateral = across(x, z, a)
-    add(site(x, z, width, depth, a).ring, (X, Z) =>
-      base + (back && lateral(X, Z) * Math.sign(back) > 0.16 ? Math.abs(back) : height),
-    )
+    const top = (X, Z) => base + (back && lateral(X, Z) * Math.sign(back) > 0.16 ? Math.abs(back) : height)
+    add(site(x, z, width, depth, a).ring, top, options.winter)
   }
   if (ids.has(166152622)) {
     for (const [x, z, angle, , type] of parked) {
@@ -115,7 +114,9 @@ export function addLandings(data, terrain, add) {
   if (!data.beach) return rows
   // The backless seats on the north shore look south over the water.
   for (const [x, z] of data.beach.bench)
-    seat([x, z, benchAngle(x, z)], 2.04, 0.492, 0.487, 0, terrain(x, z), { back: -1 })
+    seat([x, z, benchAngle(x, z)], 2.04, 0.492, 0.487, 0, terrain(x, z), { back: -1, winter: false })
+  for (const [x, z, a] of winterBeach.bench)
+    seat([x, z, a], 2.4, 0.42, 0.435, 0, terrain(x, z), { winter: true })
   for (const [x, z] of data.beach.picnic_site) {
     const lateral = across(x, z, 0.19)
     const base = terrain(x, z)

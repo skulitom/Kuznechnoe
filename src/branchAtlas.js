@@ -130,7 +130,9 @@ export function drawCrowns(g, sheet) {
 
 // Red stores longitudinal fissures, green the lenticels and areas of
 // peeling white bark. Wrap the marks across both seams of the trunk.
+let bark
 export function barkTexture() {
+  if (bark) return bark
   const w = 512,
     h = 1024,
     data = new Uint8Array(w * h * 4)
@@ -176,5 +178,6 @@ export function barkTexture() {
   texture.minFilter = T.LinearMipmapLinearFilter
   texture.generateMipmaps = true
   texture.needsUpdate = true
+  bark = texture
   return texture
 }

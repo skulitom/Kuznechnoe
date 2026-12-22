@@ -242,14 +242,14 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     }
     return { local, box, lamp, flood }
   }
-  function instances(geo, collection, cast = true) {
+  function instances(geo, collection, cast = true, parent = scene) {
     const material = new T.MeshLambertMaterial()
     material.userData.streetObjects = true
     for (const list of propCells(collection)) {
       const mesh = propMesh(geo, material, list)
       mesh.castShadow = cast
       mesh.receiveShadow = true
-      scene.add(mesh)
+      parent.add(mesh)
     }
   }
 
@@ -998,7 +998,17 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     }
   }
   creekWorks({ frame, rod, apron, H, scene, assets, Batch, season })
-  const beachNet = lakeBeach({ scene, data, H: shoreHeight, frame, rod, rocks, solid, tops, assets, Batch, plants, roadLookup, season })
+  // Keep removable beach fittings out of year-round street batches.
+  function fixtureGroup(build) {
+    const group = new T.Group()
+    const fromBox = boxes.length, fromRod = rods.length
+    build(group)
+    if (boxes.length > fromBox) instances(new T.BoxGeometry(), boxes.splice(fromBox), true, group)
+    if (rods.length > fromRod) instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(fromRod), true, group)
+    scene.add(group)
+    return group
+  }
+  const updateBeach = lakeBeach({ scene, data, H: shoreHeight, frame, rod, rocks, solid, tops, assets, Batch, plants, roadLookup, season, fixtureGroup })
   // Cull the fine steelwork as a group when the yard is out of sight.
   const boxStart = boxes.length, rodStart = rods.length
   const { pins: yardPins, updatePower } = substation({ data, scene, H, frame, rod, cable, Batch, assets, season, gravel, surface, plants }) ?? {}
@@ -1835,7 +1845,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     trail,
     thread,
     wind,
-    beachNet,
+    updateBeach,
     dandelions: petals.finish(scene),
     updateTrain,
     updateMarket,

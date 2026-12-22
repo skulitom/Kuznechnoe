@@ -177,7 +177,7 @@ export async function createWorld(canvas, townData, progress) {
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast)
-  const { railway, walks, lamps, trail, thread, wind, beachNet, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updatePower, updateStairs, stairHeight, rocks, pondRocks, roof } = town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updatePower, updateStairs, stairHeight, rocks, pondRocks, roof } = town(
     scene,
     data,
     H,
@@ -309,7 +309,7 @@ export async function createWorld(canvas, townData, progress) {
     const { x, z, yaw, pitch, r, mode } = state
     wind(time)
     breeze.value = reduced ? 0 : time
-    if (beachNet) beachNet.visible = !season.value.z
+    updateBeach?.()
     dandelions.visible = !season.value.y && !season.value.z
     const at = state.target
     let fov = mode === 'walk' ? (state.fov ?? 73) : (state.orbitFov ?? (innerWidth < 700 ? 62 : 46))
