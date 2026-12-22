@@ -53,14 +53,28 @@ export function gableOpening({ x, z, angle, length }, base) {
   return { left: mid - radius, right: mid + radius, sill: level + sill, head: level + head }
 }
 
+// The lounge wraps around the back of the stairwell at one level only.
+function inFlatFootprint(u, w) {
+  return (u >= halfWidth || w < -back) && !!roomAt(u - halfWidth, -w - flatDepth)
+}
+
 export function inStairs(x, z) {
   const p = stairLocal(x, z)
   if (!p) return false
   const [u, w] = p
-  return u >= halfWidth ? !!roomAt(u - halfWidth, -w - flatDepth) :
-    u > -halfWidth && w <= 0 && w > -back
+  return (u > -halfWidth && u < halfWidth && w <= 0 && w > -back) || inFlatFootprint(u, w)
 }
 export const stairDoor = swingDoor(stairEntry, stairLocal, stairBay.angle, 'stair', (s) => !s.stairStep)
+
+// Ease into the indoor viewpoint and pace over the first few steps.
+export function flatInterior(s) {
+  if (s.stairStep !== flatStep) return 0
+  const p = stairLocal(s.x, s.z)
+  if (!p || !inFlatFootprint(...p)) return 0
+  const x = p[0] - halfWidth, d = -p[1] - flatDepth
+  const t = Math.min(1, Math.max(x, Math.abs(d) - 0.46) / 1.2)
+  return t * t * (3 - 2 * t)
+}
 
 export function flatRoom(x, z) {
   const p = stairLocal(x, z)
@@ -82,7 +96,7 @@ export const apartmentDoor = swingDoor(flatEntry, doorCoords, stairBay.angle + M
 export function stairStep(x, z, previous = 0) {
   if (!inStairs(x, z)) return 0
   const [u, w] = stairLocal(x, z)
-  if (u >= halfWidth) return flatStep
+  if (u >= halfWidth || w < -back) return flatStep
   const i = Math.max(0, Math.min(8, Math.ceil((-w - front) / run)))
   const offset = i === 0 || u > 0 ? i : 16 - i
   const storey = Math.max(
@@ -109,7 +123,7 @@ export function stairCeiling(x, z, step) {
     return stairBay.sill + stairEntry.height
   if (w > 0 && w < 1.68 && Math.abs(u) < 1.89) return stairBay.sill + 2.45
   if (!inStairs(x, z)) return Infinity
-  if (step === flatStep && u > halfWidth - 0.32) {
+  if (step === flatStep && (u > halfWidth - 0.32 || w < -back)) {
     const h = underLintel(u - halfWidth, -w - flatDepth) ? flatEntry.height : flatHeight
     return stairBay.sill + flatStep * rise + h
   }
@@ -119,7 +133,7 @@ export function stairBlocked(x, z, s, step = s.stairStep || 0) {
   const p = stairLocal(x, z)
   if (!p) return false
   const [u, w] = p
-  if (u >= halfWidth && roomAt(u - halfWidth, -w - flatDepth)) {
+  if (inFlatFootprint(u, w)) {
     return step !== flatStep || flatBlocked(u - halfWidth, -w - flatDepth) ||
       apartmentDoor.blocked(w + flatDepth, halfWidth - u, s)
   }

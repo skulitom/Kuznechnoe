@@ -52,7 +52,7 @@ import { powerBoundary, powerDoorBlocked, powerObstacles, underPowerLintel } fro
 import { findSeat } from './seating.js'
 import { inTicketOffice, ticketBlocked, ticketCeiling, hallLevel, chairs } from './ticketPlan.js'
 import { wingId } from './novostroyekPlan.js'
-import { stairBay, inStairs, stairLocal, stairStep, stairBlocked, stairFloor, stairCeiling, stairFromHeight } from './stairPlan.js'
+import { stairBay, inStairs, flatInterior, stairLocal, stairStep, stairBlocked, stairFloor, stairCeiling, stairFromHeight } from './stairPlan.js'
 import { findGrip, handReach, pullUp } from './roofWalk.js'
 import { clamp } from './landscape.js'
 
@@ -92,7 +92,8 @@ const crouchDrop = 0.67
 const standingHeight = 1.87
 export function eyeHeight(state) {
   if (state.seat) return 0.81
-  return 1.77 - Math.max(state.crouch ?? 0, 1.43 * (state.immersion ?? 0)) + state.bob
+  const drop = Math.max(state.crouch ?? 0, 1.43 * (state.immersion ?? 0))
+  return 1.77 - drop - 0.15 * flatInterior(state) * Math.max(0, 1 - drop / crouchDrop) + state.bob
 }
 
 export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof) {
@@ -597,7 +598,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         s.flip += t / 0.88
         if (s.flip >= 1) s.flip = 0
       }
-      const landSpeed = low || s.onShoulders ? 1.85 : stairs ? (run ? 3.8 : 2.35) : run ? 8 : 3.8
+      const inside = stairs ? flatInterior(s) : 0
+      const landSpeed = low || s.onShoulders ? 1.85 - 0.65 * inside :
+        stairs ? (run ? 3.8 : 2.35 - 0.75 * inside) : run ? 8 : 3.8
       const speed = landSpeed + ((run ? 2.95 : 1.85) - landSpeed) * s.immersion
       const targetX = axisX * speed, targetZ = axisZ * speed
       // Release under a low canopy keeps the player down until there is room.

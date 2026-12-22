@@ -378,7 +378,31 @@ function movingDoor(hall, map) {
   const leaf = kit(hinge, map, true)
   leaf.box(-width / 2, height / 2, 0, width - 0.012, height - 0.036, 0.063, 0x47362c)
   for (const s of [-1, 1]) {
-    leaf.face([1792, 1536, 256, 512], -width / 2, height / 2, 0.034 * s, width - 0.027, height - 0.046, 0, s)
+    if (s < 0) leaf.face([1792, 1536, 256, 512], -width / 2, height / 2, -0.034, width - 0.027, height - 0.046, 0, -1)
+    else {
+      // The warm timber lining, raised mouldings and locks travel with
+      // the steel leaf. The frame and outward sweep stay on the landing.
+      leaf.box(-0.5, 1.05, 0.036, 0.965, 2.055, 0.009, 0x985734)
+      for (const side of [-1, 1]) {
+        for (const [lo, hi] of [
+          [0.143, 0.596],
+          [0.829, 1.722],
+        ])
+          leaf.box(-0.5 + side * 0.312, (lo + hi) / 2, 0.049, 0.027, hi - lo, 0.023, 0x713d26)
+      }
+      leaf.box(-0.5, 0.143, 0.049, 0.646, 0.031, 0.024, 0x864626)
+      for (const [y, rise] of [
+        [1.722, 0.134],
+        [0.829, -0.096],
+        [0.596, 0.073],
+      ]) {
+        const point = (i) => [-0.812 + 0.052 * i, y + rise * Math.sin((i * Math.PI) / 12) ** 2, 0.052]
+        for (let i = 0; i < 12; i++) leaf.rod(point(i), point(i + 1), 0.016, 0xbc7545)
+      }
+      leaf.box(-0.875, 1.149, 0.056, 0.051, 0.093, 0.024, iron)
+      leaf.cylinder(-0.875, 1.149, 0.072, 0.014, 0.017, 0x958675, Math.PI / 2)
+      leaf.box(-0.5, 1.51, 0.048, 0.046, 0.048, 0.018, iron)
+    }
     leaf.box(-0.875, 0.947, 0.045 * s, 0.056, 0.198, 0.02, 0xad8a55)
     leaf.box(-0.875, 0.99, 0.073 * s, 0.027, 0.03, 0.062, iron)
     leaf.box(-0.819, 0.99, 0.102 * s, 0.145, 0.028, 0.03, 0xe1b677)

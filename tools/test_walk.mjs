@@ -2845,10 +2845,10 @@ test('only the right door on landing two opens, and its threshold is safe from e
   assert.ok(move(0, -1, 0.31)[0] > halfWidth)
   s.yaw += Math.PI
   assert.equal(apartmentDoor.action(s), undefined)
-  assert.ok(move(0, 1, 0.57)[0] > halfWidth + 1.4)
+  assert.ok(move(0, 1, 0.8)[0] > halfWidth + 1.4)
   assert.ok(apartmentDoor.use(s))
   apartmentDoor.advance(s, 1, false)
-  assert.ok(move(0, -1, 0.77)[0] > halfWidth + 0.29)
+  assert.ok(move(0, -1, 1.05)[0] > halfWidth + 0.29)
   assert.ok(apartmentDoor.use(s))
   assert.ok(s.apartmentOut)
   apartmentDoor.advance(s, 1, false)
@@ -2866,7 +2866,7 @@ test('leaving the apartment door open from inside keeps the stairs clear in both
   assert.ok(apartmentDoor.use(s))
   apartmentDoor.advance(s, 1, false)
   assert.ok(s.apartmentOut)
-  assert.ok(move(0, -1, 1.05)[0] < 1)
+  assert.ok(move(0, -1, 1.25)[0] < 1)
   s.yaw = -stairBay.angle
   for (const u of [0.38, 0.76, 0.93]) {
     place(u, -2.87, 19)
@@ -3078,6 +3078,45 @@ test('bathroom layout leaves a clear approach to the sink with a full tub on the
   assert.ok(flatBlocked((l + r) / 2, (a + b) / 2))
 })
 
+test('the living room wraps behind the stairwell without changing floors or the indoor viewpoint', () => {
+  const { s, p, move } = stairVisit()
+  const level = stairBay.sill + flatStep * stairRise
+  const [x, z] = stairPoint(halfWidth + 1.25, -flatDepth - 2.083)
+  Object.assign(s, { x, z, stairStep: flatStep, bob: 0 })
+  const eye = eyeHeight(s)
+  assert.ok(eye > 1.6 && eye < 1.65)
+  assert.ok(move(-1, 0, 0.5)[0] > halfWidth + 0.38)
+  assert.ok(move(-1, 0, 0.5)[0] < halfWidth)
+  assert.equal(flatRoom(s.x, s.z), 'living')
+  assert.equal(s.stairStep, flatStep)
+  assert.equal(eyeHeight(s), eye)
+  assert.equal(p.surface(s.x, s.z), level)
+  assert.equal(stairCeiling(s.x, s.z, flatStep), level + 2.68)
+  assert.ok(move(0, 1, 1)[1] < -flatDepth - rooms.living[1])
+})
+
+test('flat furniture leaves a path past the coat rack, lounge and bedroom chairs', () => {
+  for (const key of ['coatRack', 'stool', 'writing', 'sofa', 'coffee', 'console', 'chest', 'bedroomTV', 'bagChair', 'plants']) {
+    const [l, a, r, b] = furniture[key]
+    assert.ok(flatBlocked((l + r) / 2, (a + b) / 2), key)
+  }
+  function aisle(x, d, toX, toD) {
+    const steps = Math.ceil(Math.hypot(toX - x, toD - d) / 0.025)
+    for (let i = 0; i <= steps; i++) {
+      const u = x + (toX - x) * i / steps, v = d + (toD - d) * i / steps
+      assert.ok(!flatBlocked(u, v), `passage at ${u}, ${v}`)
+    }
+  }
+  aisle(0, 0, 5.69, 0)
+  aisle(1.34, 0, 1.34, 4.65)
+  aisle(1.34, 4.65, 1.84, 4.65)
+  aisle(1.84, 4.65, 1.84, 7.08)
+  aisle(1.84, 5.35, 4.37, 5.35)
+  aisle(4.37, 5.35, 4.37, 7.4)
+  aisle(4.27, 0, 4.27, 2.76)
+  aisle(4.57, 0, 4.57, -2.31)
+})
+
 test('walk the furnished second-floor flat, visit Nyusha and return to the stairs in both seasons', () => {
   for (const season of [1, 3]) {
     const { p, s } = stairVisit()
@@ -3089,7 +3128,7 @@ test('walk the furnished second-floor flat, visit Nyusha and return to the stair
     s.yaw = -stairBay.angle
     const height = stairBay.sill + flatStep * stairRise
     function walkTo(u, d, room) {
-      for (let i = 0; i < 240; i++) {
+      for (let i = 0; i < 320; i++) {
         const [a, b] = stairLocal(s.x, s.z)
         const du = u + halfWidth - a, dw = -flatDepth - d - b
         if (Math.abs(du) < 0.035 && Math.abs(dw) < 0.035) {
@@ -3105,7 +3144,7 @@ test('walk the furnished second-floor flat, visit Nyusha and return to the stair
       assert.fail(JSON.stringify({ goal: [u, d, room], at: stairLocal(s.x, s.z) }))
     }
     walkTo(1.34, 0, 'hall')
-    walkTo(1.34, 1.1, 'living')
+    walkTo(1.34, rooms.living[1] + 0.1, 'living')
     assert.ok(Math.abs(stairCeiling(s.x, s.z, s.stairStep) - height - 2.1) < 0.001)
     walkTo(1.34, 4.65, 'living')
     walkTo(1.84, 7.06, 'living')
