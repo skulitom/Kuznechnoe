@@ -19,7 +19,7 @@ import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
 import { shopWalks } from './shopApproaches.js'
 import { eastWood } from './eastWood.js'
-import { eastGrade, ridgeOpening, woodlandRoad } from './eastRidge.js'
+import { eastGrade, fillBlocks, ridgeOpening, woodlandRoad } from './eastRidge.js'
 import { gradeServiceYard } from './novostroyekPlan.js'
 import { gradeSquare } from './plazas.js'
 import { gradeStadium } from './stadiumPlan.js'
@@ -208,7 +208,7 @@ export async function createWorld(canvas, townData, progress) {
   const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
   const crags = cragPlan(data.crags, H, roads.blocked)
   const cliffs = cragMeshes(scene, crags, season, assets)
-  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, crags.fallen)
+  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data)])
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)
   const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze)
