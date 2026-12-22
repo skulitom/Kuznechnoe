@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 import math
 import sys
 from playwright.sync_api import sync_playwright
+from pointer import ignore_real_mouse
 
 base = next((arg for arg in sys.argv[1:] if arg != '--group'), "http://127.0.0.1:5177/")
 if base.endswith('.html'):
@@ -21,6 +22,7 @@ def open_game(url, mobile=False):
     p = browser.new_page(viewport={'width':390,'height':844} if mobile else {'width':1120,'height':695},
         has_touch=mobile, is_mobile=mobile, reduced_motion='reduce', accept_downloads=False)
     p.set_default_timeout(38000)
+    ignore_real_mouse(p)
     p.on('pageerror', lambda exc: errors.append(str(exc)[:120]))
     p.on('websocket', lambda sock: sockets.append(urlsplit(sock.url).hostname))
     p.on('console', lambda msg: print(msg.text[:100]) if msg.type=='error' else None)

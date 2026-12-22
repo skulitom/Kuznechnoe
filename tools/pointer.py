@@ -1,13 +1,38 @@
-"""Keep the physical mouse out of the browser tests."""
+"""Keep browser tests away from the real mouse and keyboard."""
 
 
 def ignore_real_mouse(page):
-    # Raw pointer lock reads the physical mouse even in headless Chrome, so
-    # anyone using this computer would turn the camera. Refuse it, and the
-    # game falls back to normal lock, which only sees Playwright's mouse.
+    # Even headless Chrome asks Windows for a real pointer lock. That traps
+    # the cursor of whoever is using this computer inside a hidden window,
+    # and their movements turn the camera. Stand in for the lock instead.
+    # Playwright's own mouse still reports movement, and while the lock is
+    # held only the locked element can be hit, as in the real thing.
+    # Fullscreen keyboard lock hooks real keys in a similar way.
     page.add_init_script(
-        """const lock=Element.prototype.requestPointerLock
-    Element.prototype.requestPointerLock=function(options){
-      if(options?.unadjustedMovement)return Promise.reject(new DOMException('No raw input in tests','NotSupportedError'))
-      return lock.call(this,options)}"""
+        """(() => {
+    let held = null
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync('body *{pointer-events:none!important}[data-held]{pointer-events:auto!important}')
+    const hold = element => setTimeout(() => {
+      if (held === element) return
+      held?.removeAttribute('data-held')
+      held = element
+      held?.setAttribute('data-held', '')
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter(s => s !== sheet), ...(held ? [sheet] : [])]
+      document.dispatchEvent(new Event('pointerlockchange'))
+    })
+    Element.prototype.requestPointerLock = async function () {
+      if (!navigator.userActivation.hasBeenActive) {
+        document.dispatchEvent(new Event('pointerlockerror'))
+        throw new DOMException('Pointer lock needs a click or key press', 'NotAllowedError')
+      }
+      hold(this)
+    }
+    Document.prototype.exitPointerLock = () => hold(null)
+    Object.defineProperty(Document.prototype, 'pointerLockElement', { configurable: true, get: () => held })
+    if (navigator.keyboard) {
+      navigator.keyboard.lock = async () => {}
+      navigator.keyboard.unlock = () => {}
+    }
+  })()"""
     )
