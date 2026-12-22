@@ -15,25 +15,25 @@ export const cats = [
   ['Ryzhik', 'Рыжика', 'ginger', 1204.108, 84.638, 0.084, 0.67, 'gravel'], // Solnishko
   ['Busya', 'Бусю', 'calico', 800.746, 1082.3, 0.114, -0.6, 'sand'], // station
   ['Dymok', 'Дымка', 'smoke', 1261.729, -165.717, 0.077, -0.7, 'paving'], // fountain
-  ['Marusya', 'Марусю', 'tuxedo', 1294.163, -89.887, 0.068, -2.35, 'asphalt'], // market
-  ['Barsik', 'Барсика', 'brown', 1318.351, 21.559, 0.076, 2.13, 'asphalt'], // left of Pyaterochka
-  ['Persik', 'Персика', 'ginger', 1150.116, -150.636, 0, 2.02, 'grass'], // crossing
+  ['Marusya', 'Марусю', 'tuxedo', 880.6, -423.2, 0.044, 2.18, 'paving'], // school stadium
+  ['Barsik', 'Барсика', 'brown', -169.5, -230.6, 0.07, -0.8, 'asphalt'], // Vulkan
+  ['Persik', 'Персика', 'ginger', -830, -1534.5, 0.033, 0.32, 'gravel'], // Okunovka beach
   ['Sonya', 'Соню', 'calico', 1201.574, 396.248, 0, 2.9, 'grass'], // church
-  ['Sima', 'Симу', 'smoke', 1112.593, -155.017, 0.103, 2.66, 'paving'], // square
+  ['Sima', 'Симу', 'smoke', 582.4, -121.5, 0.07, -0.33, 'gravel'], // pond junction
 ].map(([name, ru, coat, x, z, lift, yaw, surface]) => ({ name, ru, coat, x, z, lift, yaw, surface }))
 
 // Visitors start at junctions on the existing routes. Falling snow and
 // winter ground cover are independent choices in the weather menu.
 export const visitors = [
-  ['Luna', 'Луну', 'silver', 'bus', 0.057, -0.9, 'asphalt', 'night'],
+  ['Luna', 'Луну', 'silver', 'restHouse', 0.07, -1.22, 'asphalt', 'night'],
   ['Iskra', 'Искру', 'tortie', 'lane', 0.073, 2.1, 'gravel', 'night'],
-  ['Nochka', 'Ночку', 'midnight', 'pines', 0.064, 0.4, 'gravel', 'night'],
-  ['Snezhok', 'Снежка', 'snow', 'stalls', 0, 2.7, 'grass', 'winter'],
-  ['Plyushka', 'Плюшку', 'biscuit', 'bend', 0.072, -0.3, 'gravel', 'winter'],
+  ['Nochka', 'Ночку', 'midnight', 'upperCourt', 0.07, 1.4, 'asphalt', 'night'],
+  ['Snezhok', 'Снежка', 'snow', 'rink', 0, -1.9, 'grass', 'winter'],
+  ['Plyushka', 'Плюшку', 'biscuit', 'hospital', 0.061, 2.85, 'paving', 'winter'],
   ['Kaplya', 'Каплю', 'slate', 'steps', 0, 1.6, 'grass', 'rain'],
-  ['Tuman', 'Тумана', 'seal', 'bank', 0.07, -1.2, 'gravel', 'mist'],
+  ['Tuman', 'Тумана', 'seal', 'pondGardens', 0.07, -1.79, 'gravel', 'mist'],
   ['Luchik', 'Лучика', 'honey', 'square', 0.103, 2.3, 'paving', 'morning'],
-  ['Metel', 'Метель', 'magpie', 'crossing', 0.073, -0.93, 'asphalt', 'snowNight'],
+  ['Metel', 'Метель', 'magpie', 'mason', 0.055, 1.15, 'asphalt', 'snowNight'],
 ].map(([name, ru, coat, site, lift, yaw, surface, when]) => {
   const [x, z] = junctions[site]
   return { name, ru, coat, site, lift, yaw, surface, when, x, z }
@@ -112,10 +112,10 @@ function roamingCat(home, index, exits, roads, random) {
   }
 
   function ground(step) {
-    // The square and station have paved aprons beyond the road network.
     const road = roads?.underfoot(c.x, c.z)
     let lift
-    if (distance(c, home) <= 2) {
+    // The stadium track and hospital forecourt have their own paving heights.
+    if (distance(c, home) <= 2 || (!road && link.surface === 'paving' && home.surface === 'paving')) {
       c.surface = home.surface
       lift = home.lift
     } else if (road) {

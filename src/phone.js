@@ -118,10 +118,11 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
   function catAlbum() {
     catTab ??= visitors.some(cat => outNow(cat, s)) ? 'visitors' : 'locals'
     const guests = catTab === 'visitors'
-    const cards = cats.filter(c => !!c.when === guests).map(({ name, coat, when }) => {
+    const group = cats.filter(c => !!c.when === guests)
+    const cards = group.map(({ name, coat, when }) => {
       const seen = bag.seen.has(name)
       const [ru, where, place] = album[name]
-      const heart = bag.petted.has(name)
+      const heart = seen
         ? `<span role="img" aria-label="${tr('Поглажен', 'Petted')}">${icon(Heart, 14)}</span>` : ''
       const clue = when && visitClues[when]
       return `<div class="portrait ${seen ? 'met' : ''}">
@@ -135,6 +136,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       <button data-cats="locals" aria-pressed="${!guests}">${icon(PawPrint, 15)}${tr('Местные', 'Locals')}</button>
       <button data-cats="visitors" aria-pressed="${guests}">${icon(MoonStar, 15)}${tr('Гости', 'Visitors')}</button>
     </div>
+    ${group.some(c => !bag.seen.has(c.name)) ? `<div class="visitCount">${tr('Погладьте кошку, чтобы добавить её в альбом', 'Pet a cat to add it to your album')}</div>` : ''}
     ${guests ? `<div class="visitCount">${tr('Сейчас на прогулке', 'Out now')} <b data-out></b></div>` : ''}
     <div class="album${guests ? ' visitors' : ''}">${cards.join('')}</div>
     <div class="tip">${icon(Heart, 15)}${tr('Поглажено', 'Petted')} · ${bag.petted.size} / ${cats.length}</div>`

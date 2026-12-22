@@ -396,19 +396,19 @@ test('inventory slots are stable across stock changes, exchange numbers and surv
   assert.deepEqual(Array.from('1234', pocket(undefined, storage).itemAt), first)
 })
 
-test('phone logs unique sightings, strokes, steps and discoveries, independent of inventory moves', () => {
+test('phone logs each petted cat once, independent of steps, discoveries and inventory moves', () => {
   let data
   const awards = []
   const store = () => ({ getItem: () => data, setItem: (_, text) => { data = text } })
   const bag = pocket(id => awards.push(id), store)
+  bag.petCat('unknown')
+  assert.equal(bag.seen.size, 0)
   for (const cat of cats) {
     assert.ok(album[cat.name])
-    bag.meet(cat.name)
-    bag.meet(cat.name)
+    assert.ok(!bag.earned.has('cats'))
+    bag.petCat(cat.name)
+    bag.petCat(cat.name)
   }
-  assert.equal(bag.petted.size, 0)
-  bag.meet('Ryzhik', true)
-  bag.meet('Ryzhik', true)
   for (let i = 0; i < 103; i++) bag.step()
   bag.theme('signal')
   assert.equal(bag.wallpaper, null)
@@ -418,14 +418,15 @@ test('phone logs unique sightings, strokes, steps and discoveries, independent o
     bag.move(secret.id)
   }
   assert.equal(bag.stored.size, 0)
-  assert.deepEqual(awards, ['cats', 'pet', 'steps', 'secret'])
+  assert.deepEqual(awards, ['pet', 'cats', 'steps', 'secret'])
   bag.theme('signal')
   bag.move('lens')
   bag.step()
   const saved = pocket(id => awards.push(id), store)
   assert.equal(saved.steps, 104)
   assert.equal(saved.seen.size, cats.length)
-  assert.deepEqual([...saved.petted], ['Ryzhik'])
+  assert.deepEqual([...saved.petted], cats.map(c => c.name))
+  assert.deepEqual(saved.state().seen, saved.state().petted)
   assert.equal(saved.wallpaper, 'signal')
   assert.deepEqual([...saved.stored], ['lens'])
   assert.equal(saved.found.size, secrets.length)
@@ -449,7 +450,7 @@ test('old collectibles leave the phone without resetting other progress or claim
 
 test('missing or corrupted browser storage leaves phone progress usable in memory', () => {
   const denied = pocket(undefined, () => { throw new Error('blocked') })
-  denied.meet('Ryzhik', true)
+  denied.petCat('Ryzhik')
   assert.equal(denied.saved, false)
   assert.ok(denied.earned.has('pet') && denied.seen.has('Ryzhik'))
   for (const raw of ['{', 'null', '{"seen":[123],"stored":["none"],"steps":-7,"wallpaper":"unknown"}']) {
@@ -465,7 +466,7 @@ test('standalone phone can recover a tab save if local storage disappears on rel
   const tab = { getItem: () => copy, setItem: (_, text) => { copy = text } }
   const empty = () => ({ getItem: () => null, setItem() {} })
   const before = pocket(undefined, empty, tab)
-  before.meet('Busya', true)
+  before.petCat('Busya')
   before.discover('granite')
   before.move('lens')
   before.step()
@@ -585,21 +586,35 @@ test('a visiting cat leaves cleanly mid-stroke and can roam and be petted on its
   assert.deepEqual(at(), { name: c.name, x: c.x, z: c.z })
 })
 
+test('legacy sightings without strokes do not reveal portraits or complete either collection', () => {
+  let data = JSON.stringify({ seen: albumCats.map(c => c.name), petted: ['Ryzhik', 'Nyusha', 'Luna'],
+    earned: ['pet', 'cats', 'visitors', 'bench'], steps: 312 })
+  const storage = () => ({ getItem: () => data, setItem: (_, text) => { data = text } })
+  const bag = pocket(undefined, storage)
+  assert.deepEqual([...bag.seen], ['Ryzhik', 'Nyusha', 'Luna'])
+  assert.deepEqual([...bag.earned], ['pet', 'bench'])
+  bag.petCat('Busya')
+  const saved = pocket(undefined, storage)
+  assert.deepEqual([...saved.seen], ['Ryzhik', 'Busya', 'Nyusha', 'Luna'])
+  assert.equal(saved.steps, 312)
+  assert.deepEqual(JSON.parse(data).seen, JSON.parse(data).petted)
+})
+
 test('visitor hearts and their achievement survive a reload alongside the original cat collection', () => {
-  let data = JSON.stringify({ seen: cats.map(c => c.name), petted: ['Ryzhik'], earned: ['cats', 'pet'] })
+  const locals = cats.map(c => c.name)
+  let data = JSON.stringify({ seen: locals, petted: locals, earned: ['cats', 'pet'] })
   const awards = []
   const store = () => ({ getItem: () => data, setItem: (_, text) => { data = text } })
   const bag = pocket(id => awards.push(id), store)
   for (const cat of visitors) {
     assert.ok(album[cat.name])
     assert.deepEqual(awards, [])
-    bag.meet(cat.name)
-    bag.meet(cat.name, true)
+    bag.petCat(cat.name)
   }
   const saved = pocket(id => awards.push(id), store)
-  saved.meet(visitors[0].name, true)
+  saved.petCat(visitors[0].name)
   assert.deepEqual(awards, ['visitors'])
-  assert.deepEqual([...saved.petted], ['Ryzhik', ...visitors.map(c => c.name)])
+  assert.deepEqual([...saved.petted], [...locals, ...visitors.map(c => c.name)])
   assert.ok(saved.earned.has('cats') && saved.earned.has('visitors'))
   assert.equal(saved.seen.size, 17)
 })
@@ -636,6 +651,21 @@ test('the cats are reachable from the street and petting never moves the walker'
       assert.ok(neighbourhood.pet(s, H))
       neighbourhood.step({ ...s, ...off }, 0.1)
       assert.equal(neighbourhood.petting, false)
+    }
+  }
+})
+
+test('outdoor cats start in distinct areas with room to approach and routes to roam', () => {
+  const player = walker(town, {}, true, H)
+  const exits = catPaths(cats)
+  const outside = [...cats, ...visitors]
+  for (const [i, c] of outside.entries()) {
+    const x = c.x + 1.39 * Math.sin(c.yaw), z = c.z + 1.39 * Math.cos(c.yaw)
+    assert.deepEqual(player.start(x, z, 0), { x, z }, c.name)
+    assert.ok(exits.has(c.site || c.name), c.name)
+    for (const other of outside.slice(i + 1)) {
+      const separation = Math.hypot(c.x - other.x, c.z - other.z)
+      assert.ok(separation > (c.when || other.when ? 75 : 200), c.name + ' and ' + other.name)
     }
   }
 })

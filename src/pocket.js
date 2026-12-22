@@ -7,21 +7,21 @@ export const album = {
   Ryzhik: ['Рыжик', 'У «Солнышка»', 'By Solnishko'],
   Busya: ['Буся', 'У вокзала', 'At the station'],
   Dymok: ['Дымок', 'У фонтана', 'By the fountain'],
-  Marusya: ['Маруся', 'На рынке', 'At the market'],
-  Barsik: ['Барсик', 'У «Пятёрочки»', 'By Pyaterochka'],
-  Persik: ['Персик', 'У перехода на Юбилейной', 'Yubileynaya crossing'],
+  Marusya: ['Маруся', 'У стадиона', 'School stadium'],
+  Barsik: ['Барсик', 'У «Вулкана»', 'By Vulkan'],
+  Persik: ['Персик', 'Пляж Окунёвки', 'Okunovka Beach'],
   Sonya: ['Соня', 'У храма', 'By the church'],
   Nyusha: ['Нюша', 'В квартире на втором этаже', 'In the second-floor flat'],
-  Sima: ['Сима', 'На площади у бюста', 'Square by the bust'],
-  Luna: ['Луна', 'У вокзала', 'At the station'],
+  Sima: ['Сима', 'Развилка у прудов', 'Pond junction'],
+  Luna: ['Луна', 'У дома отдыха бригад', 'Railway rest house'],
   Iskra: ['Искра', 'За «Пятёрочкой»', 'Behind Pyaterochka'],
-  Nochka: ['Ночка', 'В соснах у храма', 'Church pines'],
-  Snezhok: ['Снежок', 'На рынке', 'Market stalls'],
-  Plyushka: ['Плюшка', 'За «Солнышком»', 'Behind Solnishko'],
+  Nochka: ['Ночка', 'Верхний двор', 'Priozerskoye 17'],
+  Snezhok: ['Снежок', 'У хоккейной коробки', 'Hockey rink'],
+  Plyushka: ['Плюшка', 'У больницы', 'By the hospital'],
   Kaplya: ['Капля', 'У «Сорока ступенек»', 'Forty Steps'],
-  Tuman: ['Туман', 'Над озером у храма', 'Lakeside by the church'],
+  Tuman: ['Туман', 'У лесного пруда', 'Forest pond'],
   Luchik: ['Лучик', 'На площади у бюста', 'Square by the bust'],
-  Metel: ['Метель', 'На Юбилейной', 'Yubileynaya'],
+  Metel: ['Метель', 'У Камнетёса', 'Stonemason park'],
 }
 
 // Keep the old lake colourways available, including the selected one in a v1 save.
@@ -40,8 +40,8 @@ export const badges = {
   train: ['Все по местам', 'All aboard', 'Войдите в электричку', 'Board the commuter train'],
   swim: ['Заплыв', 'Making waves', 'Поплавайте в озере', 'Swim in the lake'],
   secret: ['Первый контакт', 'First contact', 'Раскройте секрет', 'Discover a secret'],
-  cats: ['Кошачий круг', 'Cat whisperer', 'Найдите восемь местных уличных кошек', 'Meet the eight local street cats'],
-  visitors: ['В любую погоду', 'Come rain or shine', 'Найдите всех девять кошек-гостей', 'Meet all nine visiting cats'],
+  cats: ['Кошачий круг', 'Cat whisperer', 'Погладьте всех 8 местных уличных кошек', 'Pet all eight local street cats'],
+  visitors: ['В любую погоду', 'Come rain or shine', 'Погладьте всех 9 кошек-гостей', 'Pet all nine visiting cats'],
 }
 
 // Stable shortcuts survive empty stacks, storage moves and seasonal changes.
@@ -109,11 +109,13 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       new Set(items.map(id => data.slots[id])).size === items.length) {
     for (const id of items) slots[id] = data.slots[id]
   }
+  // Old saves also recorded cats when the prompt appeared. Only hearts count now.
   const petted = known(data.petted, catIds)
-  const seen = known(data.seen, catIds)
-  for (const name of petted) seen.add(name)
+  const complete = group => group.every(c => petted.has(c.name))
   const found = known(data.found, secretIds)
   const earned = known(data.earned, Object.keys(badges))
+  if (!complete(cats)) earned.delete('cats')
+  if (!complete(visitors)) earned.delete('visitors')
   let rockets = Number.isSafeInteger(data.rockets) && data.rockets > 0 ? data.rockets : 0
   let sparklers = Number.isSafeInteger(data.sparklers) && data.sparklers > 0 ? data.sparklers : 0
   const stored = known(data.stored, ['lens', ...(rockets ? ['rockets'] : []), ...(sparklers ? ['sparklers'] : [])])
@@ -124,7 +126,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function state() {
     return {
       steps,
-      seen: [...seen],
+      seen: [...petted],
       petted: [...petted],
       found: [...found],
       earned: [...earned],
@@ -156,14 +158,13 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     save()
     notify(id)
   }
-  function meet(name, pet = false) {
-    if (!catIds.includes(name) || (pet ? petted : seen).has(name)) return
-    seen.add(name)
-    if (pet) petted.add(name)
+  function petCat(name) {
+    if (!catIds.includes(name) || petted.has(name)) return
+    petted.add(name)
     save()
-    if (pet) unlock('pet')
-    if (cats.every(c => seen.has(c.name))) unlock('cats')
-    if (visitors.every(c => seen.has(c.name))) unlock('visitors')
+    unlock('pet')
+    if (complete(cats)) unlock('cats')
+    if (complete(visitors)) unlock('visitors')
   }
   function discover(id) {
     if (!secretIds.includes(id) || found.has(id)) return
@@ -188,7 +189,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     else save()
   }
   return {
-    seen,
+    seen: petted,
     petted,
     found,
     earned,
@@ -224,7 +225,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     state,
     unlock,
-    meet,
+    petCat,
     discover,
     availableThemes,
     move,
