@@ -8,7 +8,7 @@ export function snowTracks() {
   const scale = 20
   c.width = 86 * scale
   c.height = 72 * scale
-  const ctx = c.getContext('2d')
+  const ctx = c.getContext('2d', { willReadFrequently: true })
   ctx.fillStyle = '#000'
   ctx.fillRect(0, 0, c.width, c.height)
   ctx.scale(scale, scale)

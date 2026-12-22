@@ -395,7 +395,8 @@ export function newYear(scene, H, reduced) {
   const display = new T.Group()
   display.name = 'New Year'
   let leaves, pool
-  function build() {
+  function furnish() {
+    if (leaves) return display
     leaves = new T.MeshLambertMaterial({ vertexColors: true, alphaTest: .31, side: T.DoubleSide })
     const dress = (site, y) => dressing(site, y, leaves, clock, dusk)
     const square = dress(club, club.floor)
@@ -414,16 +415,19 @@ export function newYear(scene, H, reduced) {
     shop.swag(8.04, 2.45, 1.94, 3.76, 2, .16)
     shop.swag(.12, 5.63, .29, 11.7, 4, .32, true)
     display.add(square.finish(), shop.finish())
+    leaves.map = textures[0] = spray(false)
     scene.add(display)
+    return display
   }
-  return (state, time) => {
+  function update(state, time) {
     display.visible = state.event === 'new-year'
     if (!display.visible) return
-    if (!leaves) build()
+    furnish()
     const winter = state.season === 3
     leaves.map = textures[+winter] ??= spray(winter)
     clock.value = reduced ? 0 : time
     dusk.value = state.timeOfDay === 'night' ? 1 : state.timeOfDay === 'evening' ? .65 : 0
     pool.opacity = dusk.value * .69
   }
+  return Object.assign(update, { furnish })
 }

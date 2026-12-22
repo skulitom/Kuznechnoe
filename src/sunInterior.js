@@ -226,7 +226,7 @@ export function installSunShop(scene, surface) {
   const swing = entrance(root, glass, print)
   let interior, lift, expected
   function furnish() {
-    if (interior) return
+    if (interior) return interior
     interior = group(root)
     const floor = tiledFloor(surface)
     lift = hatch(interior, print)

@@ -101,7 +101,9 @@ function surface(width, height, draw, options) {
   const cv = document.createElement('canvas')
   cv.width = width
   cv.height = height
-  draw(cv.getContext('2d', options), width, height)
+  // Paint in memory. A canvas on the GPU puts the painting off until the
+  // texture is needed, and then the page waits for all of it.
+  draw(cv.getContext('2d', { willReadFrequently: true, ...options }), width, height)
   const map = new T.CanvasTexture(cv)
   map.anisotropy = 8
   map.wrapS = map.wrapT = T.RepeatWrapping
@@ -1907,6 +1909,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     updateStairs,
     // Rooms that can be furnished in advance. Each step returns what it added.
     rooms: [updateStairs, updateMarket, updateSunShop, updateGrocer, updateClothes].map(update => update.furnish),
+    paintFlat: updateStairs.paint,
     rocks,
     pondRocks,
     roof,

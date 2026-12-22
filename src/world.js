@@ -38,7 +38,7 @@ import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { graniteField } from './granite.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
-import { frameBudget } from './frameBudget.js'
+import { frameBudget, inSlices } from './frameBudget.js'
 import { cutExcavation } from './forestPlan.js'
 import { meadow } from './meadow.js'
 import { plantPatches, wildPlants } from './wildPlants.js'
@@ -187,7 +187,7 @@ export async function createWorld(canvas, townData, progress) {
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateClothes, updatePower, updateStairs, rooms, stairHeight, rocks, pondRocks, roof } = town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateClothes, updatePower, updateStairs, rooms, paintFlat, stairHeight, rocks, pondRocks, roof } = town(
     scene,
     data,
     H,
@@ -199,6 +199,16 @@ export async function createWorld(canvas, townData, progress) {
     overcast,
     streams.shoreHeight,
   )
+  // Most programs are known by now. Let them compile during the planting.
+  if (parallel) {
+    scene.traverse(object => {
+      if (!object.material) return
+      if (object !== dome) materials.prepare(object.material)
+      for (const material of [object.material].flat()) output.prepare(material)
+    })
+    renderer.compile(scene, camera)
+    gl.flush()
+  }
   banks(streams, H, roads, plants, rocks)
   // Granite variants are seeded in insertion order. Keep the existing banks unchanged.
   rocks.push(...pondRocks)
@@ -383,7 +393,7 @@ export async function createWorld(canvas, townData, progress) {
     showFireworks(shells, state.planted, others)
     showDrops(drops)
     showCrackers(crackers, state)
-    if (state.wave && !showWave) showWave = waveView(camera)
+    if (state.wave) showWave ??= waveView(camera)
     showWave?.(state.wave)
     // Use physical pixels and the final lens, including binoculars and seated views.
     climate.flashlight.value.set(
@@ -439,6 +449,16 @@ export async function createWorld(canvas, townData, progress) {
     renderer.render(scene, camera)
     tv.project(state, visitors)
   }
+  // Painting that can wait for the pauses in a walk. Anything that is needed
+  // sooner gets finished on the spot.
+  async function prepare() {
+    if (!small) for (const sheet of await inSlices(paintFlat()) ?? []) renderer.initTexture(sheet)
+    prepareSeasons()
+  }
+  function hands() {
+    showWave ??= waveView(camera)
+    return [showSnow.furnish(), camera]
+  }
   function resize() {
     renderer.setPixelRatio(software ? 0.55 : budget.fit(sharpest()))
     renderer.setSize(innerWidth, innerHeight, false)
@@ -448,24 +468,23 @@ export async function createWorld(canvas, townData, progress) {
   }
   resize()
   // Queue the shared programs before the first frame.
-  await progress('lights')
   if (parallel) {
     if (!small) compileShadows(renderer, scene, sun, ambient)
     renderer.compile(scene, camera)
     gl.flush()
   }
-  // Furnish the rooms and send the pictures while the programs compile. Later
+  // Furnish the rooms and fill the pockets while the programs compile. Later
   // on, any of this would stop the walk for as long as it takes. A phone has
-  // less memory, so there the rooms wait until somebody comes near.
-  if (!small) {
-    for (const furnish of rooms) {
-      const added = furnish()
-      if (parallel) renderer.compile(added, camera, scene)
-      gl.flush()
-      await progress('lights')
-    }
-    await images.upload(renderer)
+  // less memory, so there each thing waits until it is needed. Do it all in one
+  // go: a pause here lasts until the graphics card has caught up.
+  const later = [...rooms, cats.furnish, showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, hands]
+  if (!small) for (const furnish of later) {
+    const added = [furnish()].flat()
+    if (parallel) for (const object of added) renderer.compile(object, camera, scene)
+    gl.flush()
   }
+  await progress('lights')
+  if (!small) await images.upload(renderer)
   if (parallel) await programsReady(renderer)
   if (!small) {
     drawEverything(renderer, scene, camera)
@@ -482,6 +501,8 @@ export async function createWorld(canvas, townData, progress) {
     addVisitor(model) {
       visitors.push(model)
       scene.add(model)
+      // Friends stay out of sight until their first step arrives.
+      if (parallel) renderer.compile(model, camera, scene)
     },
     H: floor,
     terrain: H,
@@ -496,6 +517,7 @@ export async function createWorld(canvas, townData, progress) {
     renderer,
     season,
     prepareSeasons,
+    prepare,
   }
 }
 

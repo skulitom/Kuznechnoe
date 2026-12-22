@@ -140,15 +140,17 @@ export function crackerView(scene, reduced) {
   }
   const smoke = discs(group, 1500, false)
   let glow, glare, foam
-  function instanced(geometry, material, count) {
+  function instanced(geometry, material, count, coloured = false) {
     const mesh = new T.InstancedMesh(geometry, material, count)
+    // Colours that came later would need another shader at the first bang.
+    if (coloured) mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(3 * count), 3)
     mesh.count = 0
     mesh.frustumCulled = false
     material.userData.unpainted = true
     group.add(mesh)
     return mesh
   }
-  const scraps = instanced(new T.PlaneGeometry(1, 1), new T.MeshLambertMaterial({ side: T.DoubleSide }), maxScraps)
+  const scraps = instanced(new T.PlaneGeometry(1, 1), new T.MeshLambertMaterial({ side: T.DoubleSide }), maxScraps, true)
   const soot = instanced(new T.PlaneGeometry(2, 2).rotateX(-PI / 2), new T.MeshLambertMaterial({
     map: sootTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   }), maxSoot)
@@ -221,7 +223,7 @@ export function crackerView(scene, reduced) {
         vec4 nearer = projectionMatrix * vec4(mvPosition.xy, min(-.13, mvPosition.z + .7), 1.);
         gl_Position.z = nearer.z / nearer.w * gl_Position.w;`)
     }
-    const mesh = instanced(new T.PlaneGeometry(2, 2).rotateX(-PI / 2), shine, count)
+    const mesh = instanced(new T.PlaneGeometry(2, 2).rotateX(-PI / 2), shine, count, true)
     return {
       mesh,
       add(b, reach, r, g, bl, angle = 0) {
@@ -235,17 +237,20 @@ export function crackerView(scene, reduced) {
     }
   }
   // Snow and asphalt light up for an instant around a bang.
-  function brighten(b, reach, light) {
+  function pools() {
     glare ??= patches(g => {
       const pool = g.createRadialGradient(64, 64, 0, 64, 64, 64)
       for (let i = 0; i <= 8; i++) pool.addColorStop(i / 8, `rgba(255,255,255,${((1 - i / 8) ** 2.2).toFixed(3)})`)
       g.fillStyle = pool
       g.fillRect(0, 0, 128, 128)
     }, 8)
+  }
+  function brighten(b, reach, light) {
+    pools()
     glare.add(b, reach, light, light * .8, light * .5)
   }
   // Broken rings of foam that widen on the water.
-  function froth(b, reach, light) {
+  function rings() {
     foam ??= patches(g => {
       const rand = seeded(11)
       g.lineCap = 'round'
@@ -258,6 +263,9 @@ export function crackerView(scene, reduced) {
         g.stroke()
       }
     }, 16)
+  }
+  function froth(b, reach, light) {
+    rings()
     foam.add(b, reach, light * .9, light, light, b.seed % 6)
   }
 
@@ -359,7 +367,13 @@ export function crackerView(scene, reduced) {
     }
   }
 
-  return (play, state) => {
+  function furnish() {
+    glow ??= discs(group, 2200, true)
+    pools()
+    rings()
+    return group
+  }
+  function draw(play, state) {
     if (!play) return
     const dark = { night: 1, evening: .85, morning: .65 }[state.timeOfDay] ?? .4
     const { live, blasts, time, ground } = play
@@ -396,4 +410,5 @@ export function crackerView(scene, reduced) {
     smoke.finish()
     glow?.finish()
   }
+  return Object.assign(draw, { furnish })
 }

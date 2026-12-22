@@ -1020,7 +1020,7 @@ function canopy(spruces, leaves, crowns = null) {
   // in the bare atlas bleeds dark trunk bases over distant birch tips
   // when mipmapped against the sky.
   if (crowns) {
-    const ctx = c.getContext('2d')
+    const ctx = c.getContext('2d', { willReadFrequently: true })
     drawCrowns(ctx, crowns.image)
     ctx.translate(0, 512)
     for (const [i, [x, w, stem]] of [
@@ -1444,7 +1444,9 @@ export function forest(
   // selection or a co-op change can finish it synchronously.
   function* winterTrees() {
     const texture = canopy(spruces, leaves)
-    yield* bareTrees(texture.image.getContext('2d'))
+    // Painted in memory, each batch costs its own time. The GPU would keep
+    // every stroke for the first winter frame and stop there for a second.
+    yield* bareTrees(texture.image.getContext('2d', { willReadFrequently: true }))
     bareAtlas.value = texture
   }
   const winter = winterTrees()

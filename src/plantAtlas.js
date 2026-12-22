@@ -119,7 +119,7 @@ export function frond(g) {
 export function plantAtlas() {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1024
-  const g = canvas.getContext('2d')
+  const g = canvas.getContext('2d', { willReadFrequently: true })
   let seed = 1483
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   g.lineCap = 'round'

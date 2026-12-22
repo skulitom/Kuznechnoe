@@ -44,6 +44,9 @@ export function boletes(scene, shade, base, forestCount, season, ground, clear) 
   mesh.receiveShadow = true
   mesh.visible = false
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  // The colours are part of the shader. Have them from the start, so that
+  // the first mushroom does not need another one.
+  mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(3 * 256), 3).setUsage(T.DynamicDrawUsage)
   scene.add(mesh)
   const transform = new T.Matrix4(), scale = new T.Vector3(), colour = new T.Color()
   function cluster(x, z, stamp) {
@@ -87,7 +90,7 @@ export function boletes(scene, shade, base, forestCount, season, ground, clear) 
         cluster(x + Math.cos(angle) * 1.08, z + Math.sin(angle) * 1.08, stamp)
     }
     mesh.instanceMatrix.needsUpdate = true
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    mesh.instanceColor.needsUpdate = true
     mesh.visible = mesh.count > 0
     if (mesh.visible) mesh.computeBoundingSphere()
   }

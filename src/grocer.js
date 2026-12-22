@@ -84,7 +84,7 @@ export function grocer({ shop, scene, surface, Batch }) {
   root.add(dusk)
   let interior, expected
   function fitOut() {
-    if (interior) return
+    if (interior) return interior
     interior = new T.Group()
     root.add(interior)
     furnish(interior, surface)

@@ -132,13 +132,18 @@ export function snowView(scene, camera, roads, reduced) {
     group.add(mesh)
   }
   const matrix = new T.Matrix4()
-  return (s, play, visible, slot) => {
+  function furnish() {
+    hold.furnish()
+    writing ??= snowWriting(group, roads)
+    return group
+  }
+  function draw(s, play, visible, slot) {
     group.visible = !!play && s.mode === 'walk' && s.season === 3
     hold(s, play, visible && !!play && s.mode === 'walk' && !s.swimming && !play.climbing &&
       (s.season === 3 || !!s.rocket || !!s.sparkler || !!s.lens || !!s.can || !!s.cracker || !!s.finds), slot, reduced)
     if (!group.visible) return
     trail(play)
-    if (play.marks.length && !writing) writing = snowWriting(group, roads)
+    if (play.marks.length) writing ??= snowWriting(group, roads)
     writing?.(play)
     balls.count = powder.count = 0
     for (const b of play.balls) {
@@ -166,4 +171,5 @@ export function snowView(scene, camera, roads, reduced) {
     if (balls.count) balls.instanceMatrix.needsUpdate = true
     if (powder.count) powder.instanceMatrix.needsUpdate = true
   }
+  return Object.assign(draw, { furnish })
 }

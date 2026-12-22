@@ -682,7 +682,7 @@ export function stairwell(scene, surface) {
   tint.userData.cabin = true
   let updateFlat
   function furnish() {
-    if (updateFlat) return
+    if (updateFlat) return flat
     updateFlat = apartment(flat, surface)
     // The corner has a fir in winter and a ficus for the rest of the year.
     for (const season of [3, 1]) updateFlat({ season })
@@ -699,8 +699,14 @@ export function stairwell(scene, surface) {
     if (distant.visible) tint.color.setHex(state.timeOfDay === 'night' || state.timeOfDay === 'evening' ? 0xffd09a : 0x809399)
     if (flat.visible) {
       furnish()
+      // Finish whatever is still unpainted before anybody sees it.
+      for (const _ of updateFlat.painting);
       updateFlat(state)
     }
   }
-  return Object.assign(update, { furnish })
+  function* paint() {
+    furnish()
+    return yield* updateFlat.painting
+  }
+  return Object.assign(update, { furnish, paint })
 }

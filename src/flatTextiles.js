@@ -1,5 +1,5 @@
 // The larger carpets, floors, covers and nets of the flat, in one sheet made
-// on the first visit. Original designs after the family's own rooms.
+// step by step. Original designs after the family's own rooms.
 import { pack, pens, regions, tau } from './flatOrnament.js'
 
 const sizes = {
@@ -15,11 +15,15 @@ export const prints = regions(textileCells, side, side)
 const { sin, cos, PI, abs, min, max } = Math
 
 export function textiles(surface) {
-  return surface(side, side, g => {
-    const { rand, pick, rect, dot, line, at, flower, leaf, ribbon, acanthus, daisy, plume, stones, thread, cell, poly } = pens(g, textileCells, 93004)
+  let steps
+  const map = surface(side, side, g => {
+    const { rand, pick, rect, dot, line, at, flower, leaf, ribbon, acanthus, daisy, plume, stones, thread, cell, poly, paint } = pens(g, textileCells, 93004)
     // Wool pile: short light and dark flecks over the finished drawing.
-    const pile = (w, h, n, strength = 0.1) => {
-      for (let i = 0; i < n; i++) rect(rand() * w, rand() * h, 1.4, 2.6, (i % 2 ? 'rgba(255,240,214,' : 'rgba(40,20,8,') + strength + ')')
+    function* pile(w, h, n, strength = 0.1) {
+      for (let i = 0; i < n; i++) {
+        if (i % 4096 === 4095) yield
+        rect(rand() * w, rand() * h, 1.4, 2.6, (i % 2 ? 'rgba(255,240,214,' : 'rgba(40,20,8,') + strength + ')')
+      }
     }
     const frame = (w, h, lines) => {
       for (const [t, c, l] of lines) {
@@ -40,7 +44,7 @@ export function textiles(surface) {
     }
 
     // Lounge: cream daisies of every size on fawn wool, over dark plumes.
-    cell('carpet', '#c3aa88', (w, h) => {
+    cell('carpet', '#c3aa88', function* (w, h) {
       for (let i = 0; i < 74; i++) {
         const x = rand() * w, y = rand() * h, s = 26 + rand() * 34, a = rand() * 6
         at(x, y, a, s, () => line('M-1 .2 C-.6 -.9 .7 -.9 .7 -.1 C.7 .5 -.1 .5 -.1 .1 Q0 -.2 .25 -.05', i % 3 ? '#9a7a55' : '#dcc7a0', 0.09))
@@ -60,19 +64,21 @@ export function textiles(surface) {
         shade.addColorStop(1, '#3a221600')
         dot(x, y, r * 1.22, shade)
       }
-      for (const [i, [x, y, r, n]] of [...blooms].sort((a, b) => a[2] - b[2]).entries())
+      for (const [i, [x, y, r, n]] of [...blooms].sort((a, b) => a[2] - b[2]).entries()) {
+        yield
         daisy(x, y, r, n, { ink: '#4b2d1d', dark: '#a27a52', light: ['#e2d0b2', '#d5bf9c', '#dbc7a6'][i % 3], heart: '#8f6539' }, i)
+      }
       for (let i = 0; i < 34; i++) {
         const x = 40 + rand() * (w - 80), y = 40 + rand() * (h - 80)
         if (blooms.every(([a, b, r]) => Math.hypot(x - a, y - b) > r + 14)) flower(x, y, 13, 6, '#e4cfa8', '#4b2d1d', i)
       }
       frame(w, h, [[12, '#4b2d1d', 24], [27, '#cdb48c', 4], [34, '#6d472d', 5]])
       around(w, h, 12, 26, (x, y, a) => at(x + 13 * cos(a), y + 13 * sin(a), a, 1, () => { leaf(0, 0, 9, 0.5, '#cdb48c'); dot(11, 0, 2, '#cdb48c') }))
-      pile(w, h, 34000, 0.13)
+      yield* pile(w, h, 34000, 0.13)
     }, [832, 1280])
 
     // Both bedrooms: a fawn field of scrolls and bouquets in a brown border.
-    cell('persian', '#bd9f6c', (w, h) => {
+    cell('persian', '#bd9f6c', function* (w, h) {
       const brown = '#5a3721', rust = '#8b5a35', straw = '#e6d5ab'
       const bouquet = (x, y, s, turn) => {
         for (let k = 0; k < 6; k++) {
@@ -103,19 +109,20 @@ export function textiles(surface) {
       }
       for (let k = 0; k < 8; k++) acanthus(w / 2 + 34 * cos(k * PI / 4), h / 2 + 34 * sin(k * PI / 4), 25, k * PI / 4 + 1, k % 2, k % 2 ? straw : brown)
       bouquet(w / 2, h / 2, 34, 0)
+      yield
       frame(w, h, [[27, '#6b4429', 54], [3, '#38200f', 7], [10, '#d9bf8b', 3], [49, '#d9bf8b', 3], [56, '#38200f', 4], [62, '#a47a48', 3]])
       around(w, h, 29, 40, (x, y, a, i) => {
         const u = x + 20 * cos(a), v = y + 20 * sin(a)
         if (i % 2) { flower(u, v, 13, 6, straw, '#8b4a28', i); flower(u, v, 6, 5, '#8b4a28', straw, i) }
         else acanthus(u, v, 17, a + 0.4, i % 4, '#d0ab6d')
       })
-      pile(w, h, 16000, 0.12)
+      yield* pile(w, h, 16000, 0.12)
     }, [704, 616])
 
     // Study: patterned vinyl of broken flagstones in brown, plum and grey.
-    cell('stones', '#2b2422', (w, h) => {
+    cell('stones', '#2b2422', function* (w, h) {
       const colours = ['#4e3b34', '#61403a', '#73675f', '#40363a', '#84715f', '#55464a', '#6f4b3b', '#5a5250', '#7a5548', '#3c302c']
-      stones(w, h, 33, shape => {
+      yield* stones(w, h, 33, shape => {
         const c = pick(colours), [mx, my] = shape.reduce(([a, b], [x, y]) => [a + x / shape.length, b + y / shape.length], [0, 0])
         poly(shape, c, '#241d1b', 2)
         g.save()
@@ -127,6 +134,7 @@ export function textiles(surface) {
         line('M' + (mx - 24 * cos(a)) + ' ' + (my - 24 * sin(a)) + ' q6 5 ' + 24 * cos(a) + ' ' + 24 * sin(a) + ' t' + 24 * cos(a) + ' ' + 24 * sin(a), '#e8d2b81f', 1.4)
         g.restore()
       })
+      yield
       for (let i = 0; i < 9000; i++) rect(rand() * w, rand() * h, 1.3, 1.3, i % 2 ? '#fff1dd1c' : '#0000002a')
     })
     // Pale streaked linoleum, tinted for each of the other rooms.
@@ -136,7 +144,7 @@ export function textiles(surface) {
     })
 
     // Hall runner: open crescents, thick in the middle, on checked fawn wool.
-    cell('runner', '#a9784f', (w, h) => {
+    cell('runner', '#a9784f', function* (w, h) {
       for (let x = 0; x < w; x += 46) for (let y = 0; y < h; y += 46) rect(x, y, 46, 46, ['#5a321822', '#f3cf9a20', '#5a32180c'][Math.floor(rand() * 3)])
       // Whorls: thin lines that open out from a tight curl and sweep on.
       const whorl = (x, y, r, from, sweep, wide, c) => ribbon(t => {
@@ -153,12 +161,12 @@ export function textiles(surface) {
         rect(0, y, w, l, c)
         rect(0, h - y - l, w, l, c)
       }
-      pile(w, h, 12000, 0.1)
+      yield* pile(w, h, 12000, 0.1)
     }, [1216, 224])
 
     // Rust bedspread. Black corners close in on it under cream and gold
     // acanthus, with a medallion in the middle and a key pattern at the hem.
-    cell('coverlet', '#92401f', (w, h) => {
+    cell('coverlet', '#92401f', function* (w, h) {
       const cream = '#f4ead8', gold = '#d9a066', black = '#1f1418', rust = '#92401f'
       const spray = (x, y, s, a, c) => {
         line('M' + (x - s * cos(a)) + ' ' + (y - s * sin(a)) + ' q' + s * 0.6 * sin(a) + ' ' + -s * 0.6 * cos(a) + ' ' + 2 * s * cos(a) + ' ' + 2 * s * sin(a), black, 1.5)
@@ -209,7 +217,7 @@ export function textiles(surface) {
       flower(w / 2, h / 2, 15, 6, rust, gold)
       frame(w, h, [[14, '#7b371c', 28], [3, '#4d1f10', 6], [28, '#e0b98c', 3], [33, black, 4]])
       around(w, h, 16, 26, (x, y, a) => at(x, y, a, 1, () => line('M2 7 V-6 H18 V3 H9 V-1 M18 7 H26', '#e8caa0', 2.6)))
-      pile(w, h, 9000, 0.06)
+      yield* pile(w, h, 9000, 0.06)
     }, [960, 640])
 
     // Throw of both armchairs: brown rosettes, paisleys and curled leaves.
@@ -329,5 +337,7 @@ export function textiles(surface) {
       g.fillStyle = '#4a3422'
       g.fillText(title, 0, 3, 58)
     })
-  }, { willReadFrequently: true })
+    steps = paint()
+  })
+  return { map, steps }
 }

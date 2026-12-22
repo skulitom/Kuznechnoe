@@ -96,7 +96,7 @@ export function installMarket(scene, surface, signs, assets) {
   // network calls or scene transitions are needed at the door, including in
   // the offline edition.
   function furnish() {
-    if (fitted) return
+    if (fitted) return fitted
     fitted = new T.Group()
     root.add(fitted)
     gate = entranceGate(fitted, batch, surface)

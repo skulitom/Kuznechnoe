@@ -177,7 +177,7 @@ export function clothesShop(ctx) {
   root.add(dusk)
   let interior
   function fitOut() {
-    if (interior) return
+    if (interior) return interior
     interior = new T.Group()
     root.add(interior)
     furnish(interior, surface, glass)

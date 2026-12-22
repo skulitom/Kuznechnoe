@@ -144,11 +144,12 @@ export function pens(g, cells, seed) {
     for (const [a, l] of lobes) line('M0 0 L' + 0.78 * l * cos(a) + ' ' + 0.78 * l * sin(a), vein, 0.06)
   })
   // Irregular flat stones: the cells around scattered points.
-  const stones = (w, h, step, draw) => {
+  function* stones(w, h, step, draw) {
     const cols = Math.round(w / step), rows = Math.round(h / step), points = []
     for (let j = -1; j <= rows; j++) for (let i = -1; i <= cols; i++)
       points.push([(i + 0.5 + 0.92 * (rand() - 0.5)) * w / cols, (j + 0.5 + 0.92 * (rand() - 0.5)) * h / rows])
-    for (const [x, y] of points) {
+    for (const [i, [x, y]] of points.entries()) {
+      if (i % 32 === 31) yield
       let shape = [[x - 2 * step, y - 2 * step], [x + 2 * step, y - 2 * step], [x + 2 * step, y + 2 * step], [x - 2 * step, y + 2 * step]]
       for (const [u, v] of points) {
         const a = u - x, b = v - y, l = a * a + b * b
@@ -168,12 +169,13 @@ export function pens(g, cells, seed) {
     for (let i = 0; i < n; i++) dot(x + rand() * w, y + rand() * h, size * (0.5 + rand()), pick(list), size * (0.2 + 0.4 * rand()), rand() * 3)
   }
   // Paint over a finished sketch with short strokes in its own colours.
-  const brushed = (key, passes = [[11, 5], [6, 3], [4, 2.4]]) => {
+  function* brushed(key, passes = [[11, 5], [6, 3], [4, 2.4]]) {
     const [X, Y, w, h] = cells[key], { data } = g.getImageData(X, Y, w, h)
     g.save()
     g.setTransform(1, 0, 0, 1, X, Y)
     g.lineCap = 'round'
     for (const [long, wide] of passes) for (let i = 0, n = 1.15 * w * h / (long * wide); i < n; i++) {
+      if (i % 256 === 255) yield
       const x = rand() * w, y = rand() * h, k = 4 * (floor(y) * w + floor(x)), d = 26 * (rand() - 0.5)
       const a = 1.1 * sin(x * 0.021 + 1.3) + 1.2 * cos(y * 0.026) + 0.9 * (rand() - 0.5), u = long * cos(a) / 2, v = long * sin(a) / 2
       g.strokeStyle = 'rgba(' + [data[k] + d, data[k + 1] + d, data[k + 2] + d].map(q => max(0, min(255, q | 0))) + ',.86)'
@@ -190,8 +192,10 @@ export function pens(g, cells, seed) {
     for (let i = 0; i < (across ? h : w); i += 2)
       rect(across ? 0 : i, across ? i : 0, across ? w : 1, across ? 1 : h, i % 4 ? 'rgba(0,0,0,' + strength + ')' : 'rgba(255,255,255,' + strength + ')')
   }
-  // Draw a cell at its own size, or in the units of a larger design.
-  const cell = (key, base, draw, [W, H] = cells[key].slice(2)) => {
+  // Draw a cell at its own size, or in the units of a larger design. They wait
+  // for `paint`, which does one at a time. A slow drawing can yield on the way.
+  const waiting = []
+  const cell = (key, base, draw, [W, H] = cells[key].slice(2)) => waiting.push(function* () {
     const [x, y, w, h] = cells[key]
     g.save()
     g.beginPath()
@@ -200,8 +204,18 @@ export function pens(g, cells, seed) {
     g.translate(x, y)
     if (base) rect(0, 0, w, h, base)
     g.scale(w / W, h / H)
-    draw(W, H)
+    const rest = draw(W, H)
+    if (rest) yield* rest
     g.restore()
+    yield
+  })
+  function* paint() {
+    for (const drawing of waiting) for (const _ of drawing()) {
+      // The browser only notes the strokes down until somebody looks at them.
+      // Look after each part, so that they do not all fall due together.
+      g.getImageData(0, 0, 1, 1)
+      yield
+    }
   }
-  return { rand, pick, rect, dot, line, poly, at, flower, leaf, ribbon, acanthus, daisy, plume, maple, stones, dab, brushed, thread, cell }
+  return { rand, pick, rect, dot, line, poly, at, flower, leaf, ribbon, acanthus, daisy, plume, maple, stones, dab, brushed, thread, cell, paint }
 }
