@@ -110,6 +110,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   data ||= {}
   const slots = { ...defaults }, cans = new Set()
+  // Thrown binoculars are back after a reload, like the cans in their places.
+  let lenses = 1
   const owner = digit => items.find(id => slots[id] === digit)
   // A can that is still hidden leaves its slot empty.
   const itemAt = digit => {
@@ -223,6 +225,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     slotFor: id => slots[id],
     itemAt,
     assignSlot,
+    get lenses() { return lenses },
+    takeLens() { lenses++ },
+    useLens() { return lenses > 0 && !!lenses-- },
     get sparklers() { return sparklers },
     takeSparklers(count) {
       if (!Number.isSafeInteger(count) || count < 1) return
@@ -251,14 +256,14 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     foods: () => [...meals.keys()],
     portions: id => meals.get(id) ?? 0,
     amount: id => meals.has(id) ? count(id, meals.get(id)) : 0,
-    buyFood(id) {
+    buyFood(id, portions = food(id)?.portions) {
       if (!food(id)) return
-      meals.set(id, (meals.get(id) ?? 0) + food(id).portions)
+      meals.set(id, (meals.get(id) ?? 0) + portions)
       save()
     },
-    eatFood(id) {
+    eatFood(id, portions = 1) {
       if (!meals.has(id)) return false
-      if (meals.get(id) > 1) meals.set(id, meals.get(id) - 1)
+      if (meals.get(id) > portions) meals.set(id, meals.get(id) - portions)
       else meals.delete(id)
       save()
       return true

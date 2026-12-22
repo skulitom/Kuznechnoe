@@ -10,6 +10,7 @@ import { findOrder } from './foragePlan.js'
 import { crackerModel, prop } from './crackerModel.js'
 import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, looseMaterial, raspberryGeometry, raspSize } from './forageModel.js'
 import { eatTime, throwTime as tossTime } from './forage.js'
+import { flingTime } from './tossPlan.js'
 import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
 import { foodModel } from './foodModel.js'
 import { food, mealPose, mealTime } from './foodPlan.js'
@@ -164,7 +165,8 @@ const wrists = { cup: new T.Vector3(0, -.072, .09), ball: new T.Vector3(0, -.077
 export function carryHand(shape, item) {
   const hand = new T.Group()
   grips[shape] ??= glove(shape)
-  hand.add(new T.Mesh(grips[shape], wool), item ?? rocketModel())
+  hand.add(new T.Mesh(grips[shape], wool), item ??= rocketModel())
+  hand.userData.item = item
   if (wrists[shape]) hand.userData.wrist = wrists[shape]
   return hand
 }
@@ -221,7 +223,7 @@ function flame() {
 // mesh shared by all walkers. The origin is on the hinge, between the eyes.
 let optics
 const lensSize = .64, betweenBarrels = .157 * lensSize
-export function binocularHands(both = true) {
+export function binocularModel() {
   if (!optics) {
     const parts = []
     const rubber = 0x202835, body = 0x455d59, steel = 0x93a9a7, brass = 0xd4a250
@@ -266,10 +268,14 @@ export function binocularHands(both = true) {
     }
     optics = new T.Mesh(mergeGeometries(parts), new T.MeshLambertMaterial({ vertexColors: true }))
   }
-  const rig = new T.Group(), glass = optics.clone()
-  grips.barrel ??= glove('barrel')
+  const glass = optics.clone()
   glass.scale.setScalar(lensSize)
   glass.position.x = betweenBarrels / 2
+  return glass
+}
+export function binocularHands(both = true) {
+  const rig = new T.Group(), glass = binocularModel()
+  grips.barrel ??= glove('barrel')
   rig.add(glass)
   rig.userData.wrists = (both ? [1, -1] : [1]).map(side => {
     const hand = new T.Mesh(grips.barrel, wool)
@@ -279,6 +285,7 @@ export function binocularHands(both = true) {
     return wrists.barrel.clone().setX(side * (betweenBarrels / 2 + wrists.barrel.x))
   })
   rig.userData.wrist = rig.userData.wrists[0]
+  rig.userData.item = glass
   return rig
 }
 
@@ -320,12 +327,12 @@ export function findsHand(kind) {
 // Food in the hand that suits its shape. `userData.lips` is what goes to the
 // mouth, and `userData.show` opens the pack and takes the bites.
 export function foodHand(id) {
-  const { group: model, hold, lips, show, piece } = foodModel(id), [kind, ...size] = hold
+  const { group: model, hold, lips, show, piece, crumb } = foodModel(id), [kind, ...size] = hold
   const plate = kind === 'plate', hand = carryHand([plate ? 'edge' : kind, ...(kind === 'wrap' ? size : [0, size[0]])], model), [mitten] = hand.children
   if (plate) mitten.rotation.x = -Math.PI / 2
   const { way, portions } = food(id)
   hand.userData = {
-    kind, lips, piece, way,
+    kind, lips, piece, way, crumb, portions, item: model,
     show(left = portions, eating = false) {
       show(left, eating || left < portions)
       model.visible = left > 0 || way !== 'bite'
@@ -429,10 +436,11 @@ export function carryView(camera, ball) {
     },
   }
   // The arm comes from the lower right however the hand is turned.
-  const armTurn = new T.Quaternion().setFromEuler(new T.Euler(-.8, 0, .48)), leftTurn = new T.Quaternion().setFromEuler(new T.Euler(-.8, 0, -.72)), handTurn = new T.Quaternion(), mealTurn = new T.Quaternion()
+  const armTurn = new T.Quaternion().setFromEuler(new T.Euler(-.8, 0, .48)), leftTurn = new T.Quaternion().setFromEuler(new T.Euler(-.72, 0, -.5)), handTurn = new T.Quaternion(), mealTurn = new T.Quaternion()
   const euler = new T.Euler(), spot = new T.Vector3(), mouth = new T.Vector3()
   // A piece out of the packet, between the finger and thumb of the left hand.
-  function snackHand(id, make) {
+  // The same hand opens a new pack.
+  function snackHand(id, make = () => new T.Group()) {
     if (!snacks[id]) {
       const hand = carryHand('pinch', new T.Group()), bit = make(), whole = new T.Group()
       hand.scale.x = -1
@@ -446,6 +454,28 @@ export function carryView(camera, ball) {
     for (const key in snacks) snacks[key].visible = key === id
     return snacks[id].userData.bit
   }
+  // A few crumbs fall as a bite comes off.
+  let bits
+  function crumbs(age, h, from, colour) {
+    const t = age - .42, there = t > 0 && t < .6
+    if (!bits) {
+      if (!there) return
+      bits = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshLambertMaterial(), 14)
+      bits.frustumCulled = false
+      camera.add(bits)
+    }
+    bits.visible = there
+    if (!there) return
+    bits.material.color.set(colour)
+    for (let i = 0; i < bits.count; i++) {
+      const a = Math.sin(i * 12.9 + 1) * 437.5 % 1, b = Math.cos(i * 7.3) * 311.1 % 1, c = Math.sin(i * 3.1 + 4) * 219.7 % 1
+      const size = h * (.005 + .006 * Math.abs(c)) * (1 - t / .6)
+      place.makeScale(size, size, size).setPosition(from.x + h * (.05 * b + .3 * a * t), from.y + h * (.04 * c + (.3 + .35 * b) * t - 4.6 * t * t), from.z + h * (.05 * a - .2 * c * t))
+      bits.setMatrixAt(i, place)
+    }
+    bits.instanceMatrix.needsUpdate = true
+  }
+  const place = new T.Matrix4()
   // Have everything ready to be taken out.
   function furnish() {
     for (const kind of ['rocket', 'sparkler', 'lens', 'palm']) make[kind]()
@@ -463,6 +493,7 @@ export function carryView(camera, ball) {
     camera.userData.nozzle = null
     const follow = !reduced && !cracker && !finds && !meal && play?.release < .23
     other.visible = false
+    if (bits) bits.visible = false
     group.visible = visible && (rocket || sparkler || can || !!cracker || !!finds || !!meal || !!s.lens || !!s.snowball || follow)
     if (!group.visible) return
     if (rocket) make.rocket()
@@ -560,35 +591,60 @@ export function carryView(camera, ball) {
         whole.userData.flame.scale.y = .044 + .006 * Math.sin(since * 70)
       }
     } else if (meal) {
-      const { kind, way, lips, show, piece } = meals[meal].userData, age = s.mealAge ?? Infinity
-      const eating = age < mealTime[way], { raise, dip, carry, away, piece: held } = mealPose(way, reduced || !eating ? Infinity : age)
-      const size = h * Math.min(2.45, camera.aspect * 3.1), flat = kind === 'plate', side = kind !== 'wrap'
-      show(s.foodLeft, eating)
+      const { kind, way, lips, show, piece, crumb, portions } = meals[meal].userData, age = s.mealAge ?? Infinity
+      const eating = age < mealTime[way], now = reduced || !eating ? Infinity : age, jaw = eating ? .008 * Math.sin(15 * age) : 0
+      const { raise, tug, chew, dip, carry, away, piece: held, reach, twist, open } = mealPose(way, now, s.mealRound)
+      const size = h * Math.min(2.45, camera.aspect * 3.1), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect)
+      show(s.foodLeft, eating && open)
       // The empty bottle or packet goes down before the next one comes up.
       if (!s.foodLeft && eating && !reduced) lift *= 1 - T.MathUtils.smoothstep(age, mealTime[way] - .34, mealTime[way])
       group.scale.setScalar(size)
       group.position.set(h * camera.aspect * ((side ? .64 : .6) - .05 * narrow), h * ((flat ? -.52 : side ? -.46 : -.6) + .17 * narrow), -.43)
       group.quaternion.setFromEuler(euler.set(flat ? .62 : .1, side ? -.12 : -.3, side ? .05 : .1))
-      if (way === 'bag') {
+      if (reach > 0) {
+        // Bring the pack over to the other hand, which turns the cap or tears
+        // the paper.
+        group.position.x -= h * wide * (.3 * reach - .035 * twist * reach)
+        group.position.y += h * (.13 * reach - .02 * Math.sin(Math.PI * twist))
+        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.3, side ? .1 : -.1, side ? .12 : .2 + .1 * twist)), reach)
+        snackHand('')
+        other.visible = true
+        other.scale.setScalar(size)
+        spot.copy(lips).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
+        if (way !== 'drink') spot.add(mouth.set(-h * .16 * twist, h * .05 * twist, 0))
+        other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, reach)
+        other.rotation.set(-.25 + (way === 'drink' ? 0 : .3 * twist), .25 - (way === 'drink' ? 1.25 * twist : 0), -.95 + .35 * twist)
+        other.children[0].quaternion.copy(handTurn.copy(other.quaternion).invert()).multiply(leftTurn)
+      } else if (way === 'bag') {
         // Tip the packet towards the other hand.
         group.position.x -= h * .16 * raise
-        group.position.y += h * .05 * raise
-        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.34, .1, .26)), raise)
+        group.position.y += h * (.05 * raise + chew * jaw)
+        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.34, .1, .26 + .1 * dip * (1 - carry))), raise)
         const bit = snackHand(meal, piece)
         bit.visible = held
         other.visible = eating && !reduced
         other.scale.setScalar(size)
         spot.copy(lips).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
-        other.position.set(-h * .75 * Math.min(1, camera.aspect), -h * 1.7, -.4).lerp(spot, dip)
-        other.position.lerp(mouth.set(-h * .06, -h * .78, -.26), carry).lerp(mouth.set(-h * .7, -h * 1.7, -.36), away)
+        other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, dip)
+        other.position.lerp(mouth.set(-h * .05, -h * .7, -.27), carry).lerp(mouth.set(-h * .7, -h * 1.7, -.36), away)
+        other.position.y += h * .12 * Math.sin(Math.PI * carry)
         other.rotation.set(-.2 + .75 * carry, .25, -.95 + .3 * carry)
         other.children[0].quaternion.copy(handTurn.copy(other.quaternion).invert()).multiply(leftTurn)
       } else if (raise > 0) {
-        // Turn what is left towards the face and bring its end to the lips.
-        euler.set(...(way === 'drink' ? [1.72, 0, .06] : side ? [flat ? .5 : .12, 1.02, -.12] : [1.32, 0, .1]))
+        // Turn what is left towards the face and bring its end to the lips. A
+        // bottle goes up further as it empties.
+        euler.set(...(way === 'drink' ? [1.5 + .42 * (1 - s.foodLeft / portions) + .07 * tug, 0, .06] : side ? [flat ? .5 : .12, 1.02, -.12] : [1.32, 0, .1]))
         group.quaternion.slerp(mealTurn.setFromEuler(euler), raise)
-        spot.copy(lips).multiplyScalar(-size).applyQuaternion(group.quaternion).add(mouth.set(0, -h * .5, -.17))
+        mouth.set(0, h * (way === 'drink' ? -.42 : -.33), way === 'drink' ? -.17 : -.2)
+        spot.copy(lips).multiplyScalar(-size).applyQuaternion(group.quaternion).add(mouth)
         group.position.lerp(spot, raise)
+        if (way === 'bite') {
+          // Pull it off sideways and down, look at what is left, and chew.
+          group.position.x += h * .07 * tug
+          group.position.y -= h * (.1 * tug - 1.5 * chew * jaw)
+          group.quaternion.multiply(mealTurn.setFromEuler(euler.set(.2 * tug, .3 * tug, -.1 * tug)))
+          if (crumb && !reduced) crumbs(age, h, mouth, crumb)
+        }
       }
       arm.quaternion.copy(handTurn.copy(group.quaternion).invert()).multiply(armTurn)
     } else if (finds === 'clocks') {
@@ -625,6 +681,18 @@ export function carryView(camera, ball) {
         h * (-1.44 + rest * (follow ? reach : 1) + .29 * reach), -.43 - .09 * reach)
       group.rotation.set(-.55 * reach, 0, rocket ? .22 - .08 * narrow : .06)
     }
+    // Draw the arm back while the button is held, then swing it through.
+    const pull = reduced ? 0 : s.pull || 0, fling = s.fling < Infinity ? s.fling : -1
+    // The item leaves the hand as the arm comes forward.
+    const shown = s.lens ? binoculars : rocket ? fist : sparkler ? wand : can ? tins.get(s.can) : cracker ? bangers[cracker] : finds ? gathered[finds] : meal ? meals[meal] : palm
+    if (shown?.userData.item) shown.userData.item.visible = fling < 0 && (shown !== palm || !!s.snowball) && !(meal && !s.foodLeft && meals[meal].userData.way === 'bite') && !(cracker && (s.crackerThrow ?? 1) <= .32)
+    if (fling >= 0) lift *= reduced ? 0 : 1 - T.MathUtils.smoothstep(fling, .15, flingTime)
+    const swing = fling >= 0 && !reduced ? Math.sin(Math.PI * Math.min(1, fling / .24)) : 0, shake = pull > .97 ? .004 * Math.sin(47 * performance.now() / 1000) : 0
+    group.position.x += h * (camera.aspect * .07 * pull - .34 * swing + shake)
+    group.position.y += h * (.2 * pull + .24 * swing)
+    group.position.z += .07 * pull - .3 * swing
+    group.rotation.x += .55 * pull - .32 * swing
+    group.rotation.z -= .16 * pull + .3 * swing
     // It cannot be used here: a short shake, or just a dip with less motion.
     const no = play?.refusal ?? 1
     if (no < 1) {

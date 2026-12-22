@@ -9,7 +9,7 @@ import './together.css'
 
 const el = (id) => document.getElementById(id)
 
-export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onBur, onStick, onBlow, onPickup, onSpark, onTV }) {
+export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   const others = []
@@ -179,7 +179,13 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       invalidate()
     },
     onPickup,
-    onItems: invalidate,
+    onReturn,
+    // A friend's arm swings as the thing leaves their hand.
+    onItems(item) {
+      if (item?.legs && item.by !== party.slot) visitors.get(item.by)?.avatar.fling()
+      if (item?.k) onThing(item)
+      invalidate()
+    },
     onBlast,
     onLightning,
     tvTime: () => world.tv.elapsed,
@@ -516,7 +522,9 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     },
     touch: (slot, point) => visitors.get(slot)?.avatar.touch(point),
     dropRocket: party.dropRocket,
-    pickRocket: party.pickRocket,
+    toss: party.toss,
+    clear: party.clear,
+    pickUp: party.pickUp,
     get drops() { return party.drops },
     blast: party.blast,
     lightning: party.lightning,

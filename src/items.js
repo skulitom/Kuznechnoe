@@ -67,7 +67,7 @@ export function foodItem(id, bag) {
 export function carried(s, bag) {
   const held = heldItem(s)
   const count = {
-    lens: 1,
+    lens: bag.lenses,
     rockets: bag.rockets,
     sparklers: bag.sparklers,
     snowball: s.hasSnowball ? 1 : 0,
@@ -75,7 +75,7 @@ export function carried(s, bag) {
     ...Object.fromEntries(cans.map(({ id }) => [id, bag.cans.has(id) ? 1 : 0])),
     ...Object.fromEntries(findOrder.map(id => [id, s[id] || 0])),
   }
-  const stacks = id => ['rockets', 'sparklers'].includes(id) || crackerIds.includes(id) || isFind(id)
+  const stacks = id => ['rockets', 'sparklers'].includes(id) || crackerIds.includes(id) || isFind(id) || (id === 'lens' && bag.lenses > 1)
   const slot = 'finds', key = bag.slotFor(slot)
   const shopping = bag.foods().map(id => ({ ...foodItem(id, bag), slot, key, held: s.food === id }))
   return Object.keys(count).flatMap(id => {

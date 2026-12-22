@@ -170,8 +170,16 @@ export const isFood = id => foods.has(id)
 export const food = id => foods.get(id)
 
 // How long one go takes, and when the food leaves the pack or the lips.
-export const mealTime = { drink: 1.9, bite: 1.05, bag: 1.25 }
+// Seconds in one go, and when it is swallowed. A new pack is opened first, in
+// the time before zero. Keeping the button down goes from `at` back `to` an
+// earlier moment, where the hands are in the same place.
+export const mealTime = { drink: 1.9, bite: 1.55, bag: 1.25 }
 export const swallow = { drink: 1.05, bite: .42, bag: .3 }
+export const openTime = .72
+export const again = { drink: { at: 1.34, to: .46 }, bite: { at: 1.12, to: .1435 }, bag: { at: .82, to: 0 } }
+const unwrapped = new Set(['borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
+  'semerenko', 'aport', 'mandarin', 'lemon', 'tomato', 'cucumber', 'kruzhka', 'soktomat', 'sokyabloko', 'sokbereza'])
+export const sealed = (id, left) => left === foods.get(id).portions && !unwrapped.has(id)
 // As much as fits in one shopping bag.
 export const roomFor = 99
 
@@ -181,17 +189,26 @@ export const count = (id, portions) => Math.ceil(portions / foods.get(id).portio
 export const left = (id, portions) => portions && (portions - 1) % foods.get(id).portions + 1
 
 // Where the hands are, some time into one go. `raise` brings food to the lips
-// and back. From a packet the other hand takes a piece at `dip`, carries it to
-// the mouth and goes down again.
+// and back, with a `tug` as a bite comes off and a while to `chew`. From a
+// packet the other hand takes a piece at `dip`, carries it to the mouth and
+// goes down again. `round` counts the goes since the button was pressed.
 const ease = (v, a, b) => {
   const f = Math.max(0, Math.min(1, (v - a) / (b - a)))
   return f * f * (3 - 2 * f)
 }
-export function mealPose(way, age) {
-  if (way === 'drink') return { raise: ease(age, 0, .45) * (1 - ease(age, 1.36, mealTime.drink)) }
-  if (way === 'bite') return { raise: ease(age, 0, .36) * (1 - ease(age, .54, mealTime.bite)) }
-  return {
-    raise: ease(age, 0, .2) * (1 - ease(age, .95, mealTime.bag)), dip: ease(age, 0, .24), carry: ease(age, .32, .7),
-    away: ease(age, .8, mealTime.bag), piece: age > .26 && age < .76,
+const pulse = (v, a, b, c) => ease(v, a, b) * (1 - ease(v, b, c))
+const still = { raise: 0, tug: 0, chew: 0, dip: 0, carry: 0, away: 0, piece: false, reach: 0, twist: 0, open: true }
+export function mealPose(way, age, round = 0) {
+  if (age < 0) {
+    // The other hand comes to the top of the pack, turns or tears it, and goes.
+    const p = age + openTime
+    return { ...still, reach: ease(p, 0, .26) * (1 - ease(p, .5, openTime)), twist: ease(p, .27, .48), open: p > .42 }
   }
+  if (way === 'drink') return { ...still, raise: ease(age, 0, .45) * (1 - ease(age, 1.36, mealTime.drink)), tug: pulse(age, .62, .72, .86) + pulse(age, .98, 1.08, 1.22) }
+  if (way === 'bite') return { ...still, tug: pulse(age, .4, .47, .7), chew: pulse(age, .5, .62, 1.4),
+    raise: age < .42 ? ease(age, 0, .36) : 1 - .65 * ease(age, .47, .86) - .35 * ease(age, 1.12, mealTime.bite) }
+  // For the next piece the hand goes straight from the mouth to the packet.
+  return { ...still, raise: (round ? 1 : ease(age, 0, .2)) * (1 - ease(age, .95, mealTime.bag)),
+    dip: round ? 1 : ease(age, 0, .24), carry: round && age < .3 ? 1 - ease(age, 0, .26) : ease(age, .32, .7),
+    away: ease(age, .82, mealTime.bag), piece: age > .26 && age < .76, chew: ease(age, .72, .84) * (1 - ease(age, 1.1, mealTime.bag)) }
 }

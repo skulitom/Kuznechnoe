@@ -21,10 +21,20 @@ function shown(o) {
   for (; o; o = o.parent) if (!o.visible) return false
   return true
 }
+// In a hand, or lying about for anyone to take.
 function held(o) {
-  for (; o; o = o.parent) if (o.isCamera) return true
+  for (; o; o = o.parent) if (o.isCamera || o.userData.loose) return true
   return false
 }
+// Shops and carriages come with their light painted in, on plain materials.
+// They stop whatever hits them but hold no paint.
+const roomy = ({ isMesh, isSkinnedMesh, frustumCulled, material: m, geometry: g }) =>
+  !!isMesh && !isSkinnedMesh && frustumCulled && !!m.isMeshBasicMaterial && !m.transparent &&
+    !g.isInstancedBufferGeometry && g.attributes.position?.array instanceof Float32Array && g.attributes.position.itemSize === 3
+// A jar on a shelf is as good as its box.
+const sides = [0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3, 0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6]
+const crate = ({ min, max }) => ({ attributes: { position: { count: 36, array: new Float32Array(sides.flatMap(c =>
+  [c & 1 ? max.x : min.x, c & 2 ? max.y : min.y, c & 4 ? max.z : min.z])) } } })
 
 export function surfaces(scene) {
   // Doors, trains, cats and people have a transform of their own. They stop
@@ -37,21 +47,28 @@ export function surfaces(scene) {
     const found = []
     scene.updateMatrixWorld()
     scene.traverse(o => {
-      if (!o.isMesh || known.has(o) || moving.has(o) || !solid(o)) return
-      if (o.matrixWorld.equals(still)) found.push(o)
+      if (!o.isMesh || known.has(o) || moving.has(o)) return
+      const fixed = o.matrixWorld.equals(still)
+      if (!fixed && roomy(o) && !held(o)) return found.push(o)
+      if (!solid(o)) return
+      if (fixed) found.push(o)
       else if (!o.isInstancedMesh && !held(o)) moving.add(o)
     })
     let done = 0
     for (const mesh of found) {
       const g = mesh.geometry, p = g.attributes.position.array, index = faceList(g)
-      let box
+      const place = mesh.matrixWorld.equals(still) ? null : mesh.matrixWorld.clone()
+      let box, shape
       if (mesh.isInstancedMesh) {
         if (!g.boundingBox) g.computeBoundingBox()
-        const { min, max } = g.boundingBox, n = mesh.instanceMatrix.count, e = mesh.instanceMatrix.array
+        const { min, max } = g.boundingBox, n = mesh.instanceMatrix.count, e = m.elements
+        if (place && (index ?? g.attributes.position).count > 36) shape = crate(g.boundingBox)
         box = new Float32Array(n * 6)
         for (let i = 0; i < n; i++) {
+          m.fromArray(mesh.instanceMatrix.array, i * 16)
+          if (place) m.premultiply(place)
           for (let k = 0; k < 3; k++) {
-            const x = e[i * 16 + k], y = e[i * 16 + 4 + k], z = e[i * 16 + 8 + k], c = e[i * 16 + 12 + k]
+            const x = e[k], y = e[4 + k], z = e[8 + k], c = e[12 + k]
             box[i * 6 + k] = c + Math.min(x * min.x, x * max.x) + Math.min(y * min.y, y * max.y) + Math.min(z * min.z, z * max.z)
             box[i * 6 + 3 + k] = c + Math.max(x * min.x, x * max.x) + Math.max(y * min.y, y * max.y) + Math.max(z * min.z, z * max.z)
           }
@@ -59,9 +76,9 @@ export function surfaces(scene) {
         done += n
       } else {
         // A road and its snow share a geometry. Ground tiles only share an index.
-        box = shared.get(g)
+        box = place ? null : shared.get(g)
         if (!box) {
-          const count = index ? index.count : p.length / 3
+          const e = place?.elements, count = index ? index.count : p.length / 3
           box = new Float32Array(Math.ceil(count / (3 * faces)) * 6)
           for (let b = 0, i = 0; i < count; b += 6) {
             box.fill(Infinity, b, b + 3)
@@ -69,7 +86,7 @@ export function surfaces(scene) {
             for (const end = Math.min(count, i + 3 * faces); i < end; i++) {
               const v = 3 * (index ? index.array[i] : i)
               for (let k = 0; k < 3; k++) {
-                const c = p[v + k]
+                const c = e ? e[k] * p[v] + e[4 + k] * p[v + 1] + e[8 + k] * p[v + 2] + e[12 + k] : p[v + k]
                 if (c < box[b + k]) box[b + k] = c
                 if (c > box[b + 3 + k]) box[b + 3 + k] = c
               }
@@ -79,7 +96,7 @@ export function surfaces(scene) {
               yield
             }
           }
-          shared.set(g, box)
+          if (!place) shared.set(g, box)
         }
       }
       const all = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
@@ -87,7 +104,7 @@ export function surfaces(scene) {
         if (box[b + k] < all[k]) all[k] = box[b + k]
         if (box[b + 3 + k] > all[3 + k]) all[3 + k] = box[b + 3 + k]
       }
-      known.set(mesh, { box, all, index })
+      known.set(mesh, { box, all, index, place, shape })
       local = null
       if ((done += box.length / 60) > 6000) {
         done = 0
@@ -116,11 +133,12 @@ export function surfaces(scene) {
     const x = (x0 + x1) / 2, z = (z0 + z1) / 2
     const apart = (a, i) => a[i] > x + span || a[i + 3] < x - span || a[i + 2] > z + span || a[i + 5] < z - span
     local = { x, z, list: [] }
-    for (const [mesh, { box, all, index }] of known) {
+    for (const [mesh, { all, ...rest }] of known) {
+      const { box } = rest
       if (apart(all, 0)) continue
       const blocks = []
       for (let b = 0; b < box.length; b += 6) if (!apart(box, b)) blocks.push(b)
-      if (blocks.length) local.list.push({ mesh, box, index, blocks })
+      if (blocks.length) local.list.push({ mesh, blocks, ...rest })
     }
     return local.list
   }
@@ -178,23 +196,30 @@ export function surfaces(scene) {
       out[o + 20] = nz
       out[o + 21] = kind
     }
-    for (const { mesh, box, index, blocks } of neighbourhood(x0, z0, x1, z1)) {
-      const g = mesh.geometry, kind = mesh.material.side === DoubleSide ? twoSided : 0
+    for (const { mesh, box, index, blocks, place, shape } of neighbourhood(x0, z0, x1, z1)) {
+      const g = shape ?? mesh.geometry, kind = (mesh.material.side === DoubleSide ? twoSided : 0) + (place ? unpainted : 0)
       let visible
       for (const b of blocks) {
         if (apart(box, b)) continue
         visible ??= shown(mesh)
         if (!visible) break
+        // A door has swung. The next pass finds it where it is now.
+        if (place && !mesh.matrixWorld.equals(place)) {
+          known.delete(mesh)
+          local = null
+          break
+        }
         if (mesh.isInstancedMesh) {
           // Batches pick the list for the current distance, and this is close.
-          const near = faceList(g), count = (near ?? g.attributes.position).count
+          const near = shape ? null : faceList(g), count = (near ?? g.attributes.position).count
           m.fromArray(mesh.instanceMatrix.array, b / 6 * 16)
+          if (place) m.premultiply(place)
           const flip = m.determinant() < 0
           for (let i = 0; i < count; i += 3) face(g, i, near, m.elements, flip, kind)
         } else {
           const i = b / 6 * faces * 3
           const end = Math.min(index ? index.count : g.attributes.position.count, i + faces * 3)
-          for (let k = i; k < end; k += 3) face(g, k, index, null, false, kind)
+          for (let k = i; k < end; k += 3) face(g, k, index, place?.elements, place && place.determinant() < 0, kind)
         }
       }
     }

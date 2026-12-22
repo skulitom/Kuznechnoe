@@ -1,0 +1,143 @@
+import * as T from 'three'
+import { binocularModel } from './carryHand.js'
+import { canModel } from './sprayTin.js'
+import { crackerModel } from './crackerModel.js'
+import { foodModel } from './foodModel.js'
+import { food, isFood } from './foodPlan.js'
+import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, looseMaterial, raspberryGeometry, raspSize } from './forageModel.js'
+import { fluffLeft } from './dandelion.js'
+import { rocketModel } from './rocketModel.js'
+import { sparklerModel } from './sparklerView.js'
+import { snowballModel } from './snowView.js'
+import { isCan } from './sprayPlan.js'
+import { isCracker } from './crackerPlan.js'
+import { thick } from './toss.js'
+import { along } from './tossPlan.js'
+
+const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza'])
+const berry = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize] }
+function model({ k, n, r }) {
+  if (isFood(k)) {
+    const { group, show } = foodModel(k)
+    show(r, r < food(k).portions)
+    return group
+  }
+  if (isCan(k)) return canModel(k)
+  if (isCracker(k)) return crackerModel(k)
+  if (k === 'lens') return binocularModel()
+  if (k === 'snowball') return snowballModel()
+  if (k === 'burs') return burModel(!!r)
+  if (k === 'clocks') {
+    const clock = clockModel()
+    clock.userData.show(fluffLeft(r))
+    return clock
+  }
+  if (k === 'sparklers') {
+    const { stick, update } = sparklerModel()
+    stick.userData.burn = update
+    // Measured cold. The sparks reach much farther than the wire.
+    update(0)
+    return stick
+  }
+  if (!berry[k]) return rocketModel()
+  const [shape, size] = berry[k], bunch = new T.Group()
+  for (let i = 0; i < n; i++) {
+    const one = new T.Mesh(shape(), looseMaterial())
+    one.scale.setScalar(size)
+    one.position.set(.7 * size * Math.cos(i * 2.1) * (n > 1), 0, .7 * size * Math.sin(i * 2.1) * (n > 1))
+    one.rotation.set(1.1 + i, i * 2.4, .7 * i)
+    bunch.add(one)
+  }
+  return bunch
+}
+
+// The model as it lies on the ground, with its middle at the origin. Packs are
+// on their backs, bottles on their sides, and glasses land on their feet.
+export function thingModel(item) {
+  const body = model(item), lying = new T.Group(), box = new T.Box3(), size = new T.Vector3()
+  lying.add(body)
+  body.traverse(o => { if (o.isMesh && o.visible) o.geometry.computeBoundingBox() })
+  const measure = () => {
+    lying.updateMatrixWorld(true)
+    box.makeEmpty()
+    // Hidden parts, such as the caps of opened bottles, do not count.
+    const walk = o => {
+      if (!o.visible) return
+      if (o.isMesh && !o.isInstancedMesh) box.union(new T.Box3().copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld))
+      o.children.forEach(walk)
+    }
+    walk(lying)
+    box.getSize(size)
+  }
+  measure()
+  if (!glasses.has(item.k) && size.y > Math.min(size.x, size.z) * 1.12) {
+    lying.rotation.x = -Math.PI / 2
+    measure()
+  }
+  box.getCenter(lying.position).negate()
+  const whole = new T.Group()
+  whole.add(lying)
+  whole.userData = { loose: true, half: size.y / 2, burn: item.k === 'sparklers' ? body.userData.burn : null }
+  return whole
+}
+
+// Everything lying about or in the air. Rockets put down for a friend stand
+// on their sticks, as they always have.
+export function thingView(scene, reduced) {
+  const objects = new Map(), spare = new Map(), at = { x: 0, y: 0, z: 0, rest: 0 }
+  const lie = new T.Quaternion(), tumble = new T.Quaternion(), axis = new T.Vector3(), up = new T.Vector3(0, 1, 0)
+  // Models are kept for the next one of the same kind.
+  const kind = ({ k, n, r }) => k === 'sparklers' ? k : [k, n, r].join()
+  return (items, eye, time) => {
+    const here = new Set(items?.values())
+    for (const [item, mesh] of objects) {
+      if (here.has(item)) continue
+      scene.remove(mesh)
+      objects.delete(item)
+      const pile = spare.get(kind(item)) ?? []
+      spare.set(kind(item), pile)
+      pile.push(mesh)
+    }
+    if (!items?.size) return
+    for (const [id, item] of items) {
+      let mesh = objects.get(item)
+      if (!mesh) {
+        mesh = spare.get(kind(item))?.pop()
+        if (mesh) mesh.rotation.set(0, 0, 0)
+        else if (item.k) mesh = thingModel(item)
+        else {
+          mesh = rocketModel()
+          mesh.userData.loose = true
+        }
+        objects.set(item, mesh)
+        scene.add(mesh)
+      }
+      const { x, y, z } = item, age = item.age ?? 0
+      mesh.visible = !eye || Math.hypot(x - eye.x, z - eye.z) < 120
+      if (!mesh.visible) continue
+      if (!item.k) {
+        mesh.position.set(x, y + .185, z)
+        mesh.rotation.z = .12 * Math.sin(id * 3.7)
+        continue
+      }
+      const { half, burn } = mesh.userData, end = item.time ?? 0
+      along(item, age, at)
+      // In the air the middle is where the path runs. Lying down it is half the
+      // height of the thing itself above the ground.
+      const down = T.MathUtils.smoothstep(age, end - .16, end), lift = item.w ? 0 : (item.lift ?? 0) * T.MathUtils.smoothstep(age, item.touch - .12, item.touch)
+      mesh.position.set(at.x, at.y + thick + lift + (item.w ? .65 * half - thick : half - thick) * down, at.z)
+      lie.setFromAxisAngle(up, item.a)
+      if (at.rest > 0 && !reduced) {
+        const turn = item.s % 628 / 100, spin = 5 + item.s % 5
+        axis.set(Math.cos(turn), .35, Math.sin(turn)).normalize()
+        lie.premultiply(tumble.setFromAxisAngle(axis, spin * at.rest))
+      }
+      if (item.w && down === 1 && !reduced) {
+        mesh.position.y += .012 * Math.sin(1.7 * time + item.s)
+        lie.premultiply(tumble.setFromAxisAngle(axis.set(1, 0, .6).normalize(), .07 * Math.sin(1.3 * time + item.s)))
+      }
+      mesh.quaternion.copy(lie)
+      burn?.(Math.max(0, item.r - age), reduced)
+    }
+  }
+}

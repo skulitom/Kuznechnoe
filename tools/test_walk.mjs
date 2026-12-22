@@ -9226,7 +9226,7 @@ test('The counter hatch opens from both sides. The freezer, clerk and glass case
   assert.equal(mix.snow + mix.birds + mix.wind, 0)
 })
 
-import { fireworks, nearbyRocket, readDrop, readRocket, ascent, lifetime, fuseTime } from '../src/fireworks.js'
+import { fireworks, nearbyThing, readDrop, readRocket, ascent, lifetime, fuseTime } from '../src/fireworks.js'
 
 test('aiming at either half of the free pack selects what goes straight into your hand', () => {
   for (const u of [4.1, 5, 5.8]) {
@@ -9361,11 +9361,11 @@ test('a drop stops before a closed shop door and pickup respects facing and floo
   assert.ok(!readDrop('{"x":4,"z":0}'))
   const pose = { ...s, jump: 0 }
   const items = new Map([[1, { ...item, y: item.y + 2.86 }]])
-  assert.equal(nearbyRocket(items, pose, player), undefined)
+  assert.equal(nearbyThing(items, pose, player), undefined)
   items.set(2, item)
-  assert.equal(nearbyRocket(items, pose, player), 2)
+  assert.equal(nearbyThing(items, pose, player), 2)
   const distant = { ...pose, x: pose.x + 4 }
-  assert.equal(nearbyRocket(items, distant, player), undefined)
+  assert.equal(nearbyThing(items, distant, player), undefined)
   const [x, z] = shopPoint(doorX, 1.9)
-  assert.equal(nearbyRocket(items, { ...pose, x, z, yaw: s.yaw + Math.PI }, player), undefined)
+  assert.equal(nearbyThing(items, { ...pose, x, z, yaw: s.yaw + Math.PI }, player), undefined)
 })

@@ -3,6 +3,7 @@ import { sparkLife } from './snowPlay.js'
 import { skies, periods, events } from './conditions.js'
 import { partySize } from './partyPlayers.js'
 import { blastCooldown } from './quarry.js'
+import { readThing, writeThing } from './tossPlan.js'
 import { readRocket, readDrop, readPlanted, writePlanted, withinReach } from './fireworks.js'
 import { canIds, sprayReach } from './sprayPlan.js'
 import { crackerIds } from './crackerPlan.js'
@@ -31,6 +32,18 @@ export function inviteText(base, code) {
   return url.href
 }
 const round = (n) => Math.round(n * 1000) / 1000
+// What friends see in the hand. Nothing, while it is just being thrown.
+const held = s => ({
+  ...(s.lens && { lens: true, ...(s.binoculars && { looking: true }) }),
+  ...(s.snowball && { snowball: true }),
+  ...(s.rocket && { rocket: true }),
+  ...(s.sparkler && { sparkTime: round(s.sparkTime || 0), ...(s.reaching && { stroke: s.stroke }) }),
+  ...(s.can && { can: canIds.indexOf(s.can), ...(s.spraying && { spray: round(s.spraying) }) }),
+  ...(s.cracker && { cracker: crackerIds.indexOf(s.cracker), ...(s.crackerLit > 0 && { lit: true }) }),
+  ...(s.finds && { finds: findIds.indexOf(s.finds), ...(s.burDry && { dry: true }), ...(s.eating < eatTime && { eating: true }),
+    ...(s.finds === 'clocks' && { fluff: s.fluff, ...(s.blowing < blowTime && { blowing: true }) }) }),
+  ...(s.food && { food: foodIds.indexOf(s.food), left: s.foodLeft, ...(s.mealAge < mealTime[food(s.food).way] && { eating: true, ...(s.mealMore && { more: true }) }) }),
+})
 export function position(s, player) {
   return {
     x: round(s.x),
@@ -40,15 +53,8 @@ export function position(s, player) {
     pitch: round(s.pitch),
     crouch: round(s.crouch),
     ...(s.seat && { seatYaw: round(s.seat.yaw), ...(s.seat.lying && { lying: true }) }),
-    ...(s.lens && { lens: true, ...(s.binoculars && { looking: true }) }),
-    ...(s.snowball && { snowball: true }),
-    ...(s.rocket && { rocket: true }),
-    ...(s.sparkler && { sparkTime: round(s.sparkTime || 0), ...(s.reaching && { stroke: s.stroke }) }),
-    ...(s.can && { can: canIds.indexOf(s.can), ...(s.spraying && { spray: round(s.spraying) }) }),
-    ...(s.cracker && { cracker: crackerIds.indexOf(s.cracker), ...(s.crackerLit > 0 && { lit: true }) }),
-    ...(s.finds && { finds: findIds.indexOf(s.finds), ...(s.burDry && { dry: true }), ...(s.eating < eatTime && { eating: true }),
-      ...(s.finds === 'clocks' && { fluff: s.fluff, ...(s.blowing < blowTime && { blowing: true }) }) }),
-    ...(s.food && { food: foodIds.indexOf(s.food), left: s.foodLeft, ...(s.mealAge < mealTime[food(s.food).way] && { eating: true }) }),
+    ...(s.pull > .1 && { pull: Math.round(4 * s.pull) / 4 }),
+    ...(s.fling < Infinity ? {} : held(s)),
     depth: round(s.immersion),
     upper: !!s.sunUpper,
     roof: player.onRoof,
@@ -113,7 +119,10 @@ export function readPosition(raw) {
   } else if (Number.isInteger(p.food) && foodIds[p.food] && Number.isInteger(p.left) && inside(p.left, 0, food(foodIds[p.food]).portions)) {
     pose.food = foodIds[p.food]
     pose.left = p.left
-    if (p.eating === true) pose.eating = true
+    if (p.eating === true) {
+      pose.eating = true
+      if (p.more === true) pose.more = true
+    }
   } else if (inside(p.sparkTime, 0, sparkLife)) {
     pose.sparkler = true
     pose.sparkTime = p.sparkTime
@@ -122,6 +131,7 @@ export function readPosition(raw) {
       pose.reaching = true
     }
   }
+  if (inside(p.pull, .1, 1)) pose.pull = p.pull
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
   return pose
@@ -154,24 +164,36 @@ const guestSlots = Array.from({ length: partySize - 1 }, (_, i) => i + 1)
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onItems, tvTime, onTV, conditions, onConditions }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions }) {
   let room = null
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
-  const local = new Map(), capacity = 48
+  const local = new Map(), capacity = 80
   let nextItem = 1
-  function put(point) {
-    if (local.size >= capacity) return false
+  // Rockets put down for a friend are only a place. Thrown things also say
+  // what they are and how they flew.
+  const readItem = text => /"k":/.test(text) ? readThing(text) : readDrop(text)
+  const writeItem = item => item.k ? writeThing(item) : JSON.stringify({ x: item.x, y: item.y, z: item.z })
+  function put(item) {
+    if (local.size >= capacity) {
+      // The oldest berries, burs and snowballs make room, then food. Nothing
+      // else is swept away.
+      const old = [...local], [stale] = old.find(([, i]) => findIds.includes(i.k) || i.k === 'snowball') ?? old.find(([, i]) => foodIds.includes(i.k)) ?? []
+      if (!stale) return false
+      take(stale, nobody)
+    }
     const id = nextItem++
-    local.set(id, point)
-    broadcast('item ' + id + ' ' + JSON.stringify(point), 0, true)
-    onItems?.()
+    local.set(id, item)
+    broadcast('item ' + id + ' ' + writeItem(item), 0, true)
+    onItems?.(item)
     return true
   }
+  const nobody = 9
   function take(id, slot) {
+    const item = local.get(id)
     if (!local.delete(id)) return
     broadcast('taken ' + id + ' ' + slot, 0, true)
-    if (!slot) onPickup?.()
+    if (!slot) onPickup?.(item)
     onItems?.()
   }
   function request(message) {
@@ -234,6 +256,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     if (!pass) return end('invalid')
     const r = (room = { host, slot: 0, links: new Map(), started: Date.now(), lastTry: 0 })
     r.items = host ? local : new Map()
+    r.flying = []
     const active = () => room === r
     function status(kind) {
       if (!active() || r.state === kind) return
@@ -317,6 +340,17 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           else conn.send('returned')
           return
         }
+        // A thrown thing goes to the ground of the whole group. Whoever threw it
+        // already sees it fly, and gets it back if there is no room.
+        if (host && link.ready && data.startsWith('toss ')) {
+          const item = readThing(data.slice(5)), pose = JSON.parse(link.pose), now = Date.now()
+          link.tosses = Math.min(8, (link.tosses ?? 8) + (now - (link.tossed ?? now)) * .004)
+          link.tossed = now
+          const near = item && Math.hypot(item.x - pose.x, item.z - pose.z) < 60 && Math.abs(item.y - pose.y) < 60
+          if (!near || link.tosses < 1 || !put({ ...item, by: link.id })) conn.send('back')
+          else link.tosses--
+          return
+        }
         if (host && link.ready && /^take [1-9]\d{0,9}$/.test(data)) {
           const id = Number(data.slice(5))
           if (withinReach(local.get(id), JSON.parse(link.pose))) take(id, link.id)
@@ -325,21 +359,32 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (!host && link.ready) {
           if (r.placing && (data === 'placed' || data === 'returned')) {
             r.placing = false
-            if (data === 'returned') onPickup?.()
+            if (data === 'returned') onPickup?.({})
+            return
+          }
+          if (data === 'back') {
+            const lost = r.flying.shift()
+            if (lost && r.items.delete(-lost.s - 1)) onReturn?.(lost)
             return
           }
           const item = /^item ([1-9]\d{0,9}) (.+)$/.exec(data)
           if (item) {
-            const point = readDrop(item[2])
-            if (point && r.items.size < capacity) {
-              r.items.set(Number(item[1]), point)
-              onItems?.()
+            const thing = readItem(item[2]), id = Number(item[1])
+            if (!thing) return
+            // My own throw is already in the air. It only gets its number.
+            const mine = thing.k && thing.by === r.slot && r.flying[0]?.s === thing.s && r.flying.shift()
+            if (mine) r.items.delete(-mine.s - 1)
+            if (r.items.size < capacity) {
+              r.items.set(id, mine || thing)
+              onItems?.(mine ? undefined : thing)
             }
             return
           }
           const taken = /^taken ([1-9]\d{0,9}) (\d)$/.exec(data)
-          if (taken && r.items.delete(Number(taken[1]))) {
-            if (Number(taken[2]) === r.slot) onPickup?.()
+          const gone = taken && r.items.get(Number(taken[1]))
+          if (gone) {
+            r.items.delete(Number(taken[1]))
+            if (Number(taken[2]) === r.slot) onPickup?.(gone)
             onItems?.()
             return
           }
@@ -506,6 +551,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         }
         if (data.startsWith('throw ')) {
           const origin = link.ready && readPosition(data.slice(6))
+          const { speed } = origin ? JSON.parse(data.slice(6)) : {}
+          if (speed >= 4 && speed <= 20) origin.speed = speed
           if (origin && Date.now() >= (link.throws?.get(source) ?? 0)) {
             link.throws ??= new Map()
             link.throws.set(source, Date.now() + 140)
@@ -534,7 +581,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           }
         }
         if (first && host) {
-          for (const [id, point] of local) conn.send('item ' + id + ' ' + JSON.stringify(point))
+          // They find everything lying still, and a sparkler partly burnt.
+          for (const [id, item] of local) conn.send('item ' + id + ' ' + writeItem(item.k ? { ...item, legs: null, ...(item.k === 'sparklers' && { r: Math.max(0, item.r - (item.age ?? 0)) }) } : item))
         }
         receive(pose, !host && first, source)
         if (first && !host) pump()
@@ -690,8 +738,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         for (const link of room.links.values()) link.sendTV = true
       } else if (room.links.get(0)?.ready) room.tvRequest = on ? 'tv on' : 'tv off'
     },
-    throwSnowball() {
-      if (room?.links.size) broadcast('throw ' + JSON.stringify(sample()), 0, true)
+    throwSnowball(speed) {
+      if (room?.links.size) broadcast('throw ' + JSON.stringify({ ...sample(), ...(speed && { speed: round(speed) }) }), 0, true)
     },
     launchRocket(shot) {
       if (room?.links.size) broadcast('rocket ' + JSON.stringify(shot), 0, true)
@@ -715,7 +763,23 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       room.placing = request('drop ' + JSON.stringify(point))
       return room.placing
     },
-    pickRocket(id) {
+    // Throw something for anybody to pick up.
+    toss(thing) {
+      const item = readThing(writeThing(thing))
+      if (!item) return false
+      if (!room || room.host) return put({ ...item, by: 0 })
+      if (room.flying.length >= 8 || room.items.size >= capacity || room.items.has(-item.s - 1) || !request('toss ' + writeThing(item))) return false
+      item.by = room.slot
+      room.flying.push(item)
+      room.items.set(-item.s - 1, item)
+      onItems?.(item)
+      return true
+    },
+    // Melted, or burnt out.
+    clear(id) {
+      if (!room || room.host) take(id, nobody)
+    },
+    pickUp(id) {
       if (!room || room.host) take(id, 0)
       else request('take ' + id)
     },

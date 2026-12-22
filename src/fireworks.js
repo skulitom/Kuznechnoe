@@ -29,15 +29,18 @@ export function readPlanted(text) {
   if (points.every(Boolean)) return points
 }
 
-export const withinReach = (item, pose) => item && pose && Math.abs(item.y - pose.y) < .92 &&
+// From the floor up to a high shelf.
+export const withinReach = (item, pose) => item && pose && item.y - pose.y > -.92 && item.y - pose.y < 1.75 &&
   Math.hypot(item.x - pose.x, item.z - pose.z) <= 2.15
 
-export function nearbyRocket(drops, s, player) {
-  if (!drops.size || s.mode !== 'walk' || s.swimming || player.climbing || s.seat) return
+// The nearest thing in front of you, once it has stopped. A swimmer can only
+// reach what floats.
+export function nearbyThing(drops, s, player) {
+  if (!drops.size || s.mode !== 'walk' || player.climbing || s.seat) return
   const pose = { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump }
   let nearest, best = Infinity
   for (const [id, item] of drops) {
-    if (!withinReach(item, pose)) continue
+    if (id < 0 || item.age < item.time || (s.swimming && !item.w) || !withinReach(item, pose)) continue
     const dx = item.x - s.x, dz = item.z - s.z
     const d = Math.hypot(dx, dz)
     if (d >= best || (d > .65 && -dx * Math.sin(s.yaw) - dz * Math.cos(s.yaw) < .42 * d)) continue

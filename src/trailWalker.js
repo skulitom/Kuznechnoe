@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { openHand } from './wave.js'
 import { binocularHands, carryHand, crackerHand, findsHand, foodHand, sprayHand } from './carryHand.js'
-import { mealPose, mealTime } from './foodPlan.js'
+import { again, food, mealPose, openTime, sealed } from './foodPlan.js'
 import { burModel, seedModel } from './forageModel.js'
 import { fluffLeft } from './dandelion.js'
 import { crackerKinds } from './crackerPlan.js'
@@ -265,7 +265,8 @@ export function trailWalker(reduced = false) {
   let peer = 0
   function peerThrough(drop) {
     const { position, quaternion, userData } = binoculars
-    position.set(0, .345 - .16 * drop, -.335)
+    // Thrown with both hands, from over the head.
+    position.set(0, .345 - .16 * drop + .74 * drawn, -.335 + .22 * drawn)
     quaternion.setFromEuler(euler.set(-.8, 0, 0))
     if (peer > .001) {
       way.set(0, .122, -.232).applyQuaternion(head.quaternion).add(head.position)
@@ -282,7 +283,7 @@ export function trailWalker(reduced = false) {
   // the lips, so the hand comes closer as it gets shorter.
   const carried = pose([0, 0, 0], [0, 0, 0]), lifted = pose([0, 0, 0], [0, 0, 0]), mealPoses = { low: carried, high: lifted, flat: carried }
   const wristNow = new T.Vector3(), snack = new T.Vector3(), sip = new T.Vector3()
-  let chewed = 0, morsel
+  let clock = 0, round = 0, meal = mealPose('bite', Infinity), morsel
   function holdFood(hand, lying) {
     const { kind, way, lips } = hand.userData, side = kind !== 'wrap', plate = kind === 'plate'
     carried.place.set(side ? .15 : .19, lying ? .24 : side ? .335 : .31, -.37)
@@ -292,17 +293,18 @@ export function trailWalker(reduced = false) {
     if (way === 'bag') lifted.place.set(.1, -.3, -.34)
     else lifted.place.set(0, .045, -.155).sub(sip.copy(lips).applyQuaternion(lifted.turn))
   }
-  // The left hand takes a piece out of the packet and brings it to the mouth.
-  function nibble(hand, age) {
-    const limb = limbs[0], { arm, fore } = limb, { dip, carry, away, piece } = mealPose('bag', age)
-    if (morsel?.parent !== chest || morsel.userData.from !== hand) {
+  // The left hand opens a new pack, or takes a piece out of the packet and
+  // brings it to the mouth.
+  function nibble(hand, { dip, carry, away, piece, reach, twist }) {
+    const limb = limbs[0], { arm, fore } = limb
+    if (hand.userData.piece && (morsel?.parent !== chest || morsel.userData.from !== hand)) {
       morsel?.removeFromParent()
       morsel = hand.userData.piece()
       morsel.userData.from = hand
       chest.add(morsel)
     }
-    const busy = dip * (1 - away)
-    morsel.visible = piece
+    const busy = Math.max(dip * (1 - away), reach)
+    if (morsel) morsel.visible = piece
     if (busy <= 0) return
     wristNow.set(0, -foreArm, 0).applyQuaternion(fore.quaternion).add(tip.set(0, -upperArm, 0)).applyQuaternion(arm.quaternion).add(arm.position)
     // The packet's mouth in the frame of the chest.
@@ -312,12 +314,30 @@ export function trailWalker(reduced = false) {
     lips.set(-.005, .03, -.165).applyQuaternion(head.quaternion).add(head.position)
     const between = snack.lerp(lips, carry)
     between.z -= .05 * Math.sin(Math.PI * carry)
-    morsel.position.copy(between)
-    morsel.rotation.set(.4, .5, .3)
+    between.x -= .05 * twist * reach
+    if (morsel) {
+      morsel.position.copy(between)
+      morsel.rotation.set(.4, .5, .3)
+    }
     // The fist reaches a little past the wrist.
     target.copy(between).add(tip.set(-.045, -.05, .03))
     wristNow.lerp(target, busy)
     reachFor(limb, wristNow, aside.set(-.6, -1, .25))
+  }
+  // Draw the arm back for a throw, then swing it forward and let go.
+  let drawn = 0, flung = Infinity
+  const swingTime = .42
+  const back = new T.Vector3(.43, .72, .17), front = new T.Vector3(.1, .56, -.52), done = new T.Vector3(.02, .22, -.42)
+  function throwing(limb) {
+    const { arm, fore } = limb, f = flung / swingTime
+    wristNow.set(0, -foreArm, 0).applyQuaternion(fore.quaternion).add(tip.set(0, -upperArm, 0)).applyQuaternion(arm.quaternion).add(arm.position)
+    if (f < 1) {
+      if (f < .4) target.lerpVectors(back, front, T.MathUtils.smoothstep(f, 0, .4))
+      else target.lerpVectors(front, done, T.MathUtils.smoothstep(f, .4, .75))
+      wristNow.lerp(target, 1 - T.MathUtils.smoothstep(f, .7, 1))
+    } else wristNow.lerp(back, drawn)
+    const far = f < 1 ? 1 - T.MathUtils.smoothstep(f, 0, .5) : drawn
+    reachFor(limb, wristNow, aside.set(.5 + .5 * far, -.8, .3 + .4 * far))
   }
   let puffed = 0
   let yaw = 0,
@@ -361,9 +381,24 @@ export function trailWalker(reduced = false) {
     phase += distance * (p.swimming ? 1.8 : 3.33) * (dx * Math.sin(yaw) + dz * Math.cos(yaw) > 0 ? -1 : 1)
     immersion += (p.depth - immersion) * blend
     duck += (p.crouch / 0.67 - duck) * blend
-    // Look up a little to drink.
-    const tilt = p.food && p.eating && meals[p.food]?.userData.way === 'drink' ? .24 : 0
-    head.rotation.x += (tilt - p.pitch * 0.63 - duck * 0.36 - head.rotation.x) * (tilt ? Math.min(blend, dt * 8 || 1) : blend)
+    // Only the start of a go and whether they carry on are known. The rest of
+    // the movement follows from the time.
+    if (p.food && p.eating) {
+      const { way } = food(p.food), loop = again[way]
+      if (!previous?.eating || previous.food !== p.food) {
+        clock = sealed(p.food, p.left) ? -openTime : 0
+        round = 0
+      } else clock += dt
+      if (p.more && p.left && clock >= loop.at) {
+        clock -= loop.at - loop.to
+        round++
+      }
+      meal = mealPose(way, reduced ? (way === 'bag' ? .6 : .4) : clock, round)
+    } else meal = mealPose('bite', Infinity)
+    // Look up a little to drink, further as the bottle empties.
+    const { way, portions } = p.food ? food(p.food) : {}
+    const tilt = (way === 'drink' ? (.2 + .16 * (1 - p.left / portions)) * meal.raise : 0) + (way ? .035 * meal.chew * Math.sin(15 * clock) : 0)
+    head.rotation.x += (tilt - p.pitch * 0.63 - duck * 0.36 - head.rotation.x) * blend
     // Rotate about the hips in the walker's local frame. Positive X
     // takes the head towards +Z (backwards). Ease through the last packet.
     if (!p.jumping) flip = 0
@@ -395,6 +430,8 @@ export function trailWalker(reduced = false) {
       head.rotation.x = 1.03 - p.pitch * 0.26
     }
     const carrying = !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food) && !wave && !p.climbing && !p.swimming
+    flung += dt
+    drawn += ((carrying && p.pull || 0) - drawn) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 12))
     for (const { side, arm, fore, fist, leg, shin, foot } of limbs) {
       const swing = side * walk
       leg.rotation.z = p.onShoulders ? side * 0.16 : 0
@@ -428,7 +465,8 @@ export function trailWalker(reduced = false) {
         fore.rotation.x = 0.06
       }
       if (p.climbing) arm.rotation.x = 2.45
-      if (side === -1) fist.material = material(carrying ? navy : skin)
+      // The gloves stay on until the arm has come down from a throw.
+      fist.material = material(carrying || flung < swingTime ? navy : skin)
       if (side === 1) {
         if (carrying) {
           if (p.lens && !binoculars) {
@@ -463,8 +501,7 @@ export function trailWalker(reduced = false) {
             fore.add(palm)
           }
           if (p.food && !meals[p.food]) fore.add(meals[p.food] = foodHand(p.food))
-          chewed = p.food && p.eating ? chewed + dt : 0
-          if (p.food) meals[p.food].userData.show(p.left, p.eating)
+          if (p.food) meals[p.food].userData.show(p.left, p.eating && meal.open)
           puffed = p.blowing ? puffed + dt : 0
           if (p.finds === 'clocks') gathered.clocks.userData.show(fluffLeft(p.fluff ?? 2, p.blowing ? puffed : undefined))
           else if (p.finds) gathered[p.finds].userData.show(p.finds === 'blueberries' ? 11 : 4, p.dry)
@@ -492,14 +529,14 @@ export function trailWalker(reduced = false) {
             spark.update(p.sparkTime, reduced)
           }
           const cupped = p.snowball ? snowball : p.finds && gathered[p.finds]
-          raise += ((p.eating || p.blowing ? 1 : 0) - raise) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 13))
+          raise += ((p.food ? meal.raise : p.eating || p.blowing ? 1 : 0) - raise) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * (p.food ? 30 : 13)))
           peer += ((p.looking ? 1 : 0) - peer) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 10))
           if (cupped) bring(limbs[1], cupped, p.finds === 'clocks' ? upright : palmUp, reachDown, p.lying)
           else if (p.food) {
-            const hand = meals[p.food], { way } = hand.userData
+            const hand = meals[p.food]
             holdFood(hand, p.lying)
             bring(limbs[1], hand, mealPoses, reachDown, p.lying)
-            if (way === 'bag' && p.eating) nibble(hand, reduced ? .6 : chewed % mealTime.bag)
+            if (p.eating && (way === 'bag' || meal.reach)) nibble(hand, meal)
           }
           else if (p.lens) peerThrough(reachDown)
         } else raise = peer = 0
@@ -513,6 +550,7 @@ export function trailWalker(reduced = false) {
         for (const id in bangers) bangers[id].visible = carrying && p.cracker === id
         for (const id in gathered) gathered[id].visible = carrying && p.finds === id
         for (const id in meals) meals[id].visible = carrying && p.food === id
+        if ((flung < swingTime || (drawn > .01 && !p.lens)) && !wave && !p.climbing && !p.swimming) throwing(limbs[1])
         const lift = wave?.lift ?? 0
         const swing = wave?.swing ?? 0
         if (lift) {
@@ -533,5 +571,6 @@ export function trailWalker(reduced = false) {
       ? Math.hypot(camera.x - pos.x, camera.z - pos.z) > 0.75
       : Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > 0.55)
   }
-  return { root, update, touch, wear, fluff }
+  return { root, update, touch, wear, fluff,
+    fling() { if (!reduced) flung = 0 } }
 }
