@@ -4498,6 +4498,21 @@ test('route stops stay fixed when new waypoints split a road segment', () => {
 })
 
 import { creekFloor, span, deckHeight, reach, brace, portal, crossings } from '../src/creekPlan.js'
+import { laneObstacles, laneSheds } from '../src/zelyonaya.js'
+test('Zelyonaya keeps the lane and garden turn open beside the sheds and fence', () => {
+  const player = walker(town, {}, true)
+  const clear = (x, z) => assert.deepEqual(player.start(x, z, 0), { x, z })
+  const a = -Math.atan2(25.9, 91.8)
+  const point = (u, v) => [517.36 + Math.cos(a)*u - Math.sin(a)*v, 555.1 + Math.sin(a)*u + Math.cos(a)*v]
+  for (let v = -14; v < 79; v += 0.5) {
+    for (const u of [-2.4, 0, 2.4]) clear(...point(u, v))
+  }
+  for (let u = 0; u < 24; u += 0.25) clear(...point(u, 11.92 - 0.08*u))
+  for (const { x, z } of laneSheds) assert.ok(player.start(x, z, 0).error)
+  assert.ok(player.start(...point(6.3, 19), 0).error)
+  assert.ok(laneObstacles.every(item => item.ring.length === 4))
+})
+
 test('the Zelyonaya span and both crossings support a continuous walking line', () => {
   const player = walker(town, {}, true)
   const floor = (x, z) => creekFloor(x, z, H(x, z))

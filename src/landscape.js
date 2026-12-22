@@ -1,7 +1,8 @@
+import { inRailClearing, onRailApron } from './zelyonaya.js'
 import { onPioneerPaving, hallMeadow } from './pioneerGreen.js'
 import { inCourt } from './fountainPlan.js'
 import { byYard } from './novYards.js'
-import { waterVisibility } from './waterVisibility.js'
+import { waterVisibility, reuseReflection } from './waterVisibility.js'
 import { snowPrints, winterSand, winterIce } from './lakeWinter.js'
 import { shoreOpening, beachClearing, shoreSurface, sandTrack } from './shoreAccess.js'
 import { meadowDistance, pathDistance, stripDistance } from './ridgeClearings.js'
@@ -58,7 +59,7 @@ export const rand = (() => {
 })()
 export const clamp = T.MathUtils.clamp
 export { sampler } from './paving.js'
-// Reuse two index buffers. Distant cells have a full set of boundary
+// Reuse the same index buffers across the survey. Distant cells have a full set of boundary
 // vertices so they meet high resolution tiles without cracks.
 function terrainIndex(n, stride) {
   const indices = [],
@@ -91,7 +92,8 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
     cell = 5600 / (dim - 1),
     n = (dim - 1) / 14
   const fine = terrainIndex(n, 1),
-    coarse = terrainIndex(n, n % 4 ? 2 : 4)
+    middle = terrainIndex(n, 2),
+    coarse = n % 4 ? middle : terrainIndex(n, 4)
   cover.minFilter = cover.magFilter = T.NearestFilter
   cover.generateMipmaps = false
   ground.colorSpace = T.SRGBColorSpace
@@ -604,7 +606,11 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       m.receiveShadow = true
       m.onBeforeRender = (_, scene, camera) => {
         const dist = camera.position.distanceTo(g.boundingSphere.center)
-        g.setIndex(dist < (row <= 4 && col >= 6 && col <= 10 ? 1800 : 1150) ? near : coarse)
+        // Leave stream cuts and their banks intact. Plain hillside tiles
+        // can drop interior vertices sooner without changing their seams.
+        const reach = row <= 4 && col >= 6 && col <= 10 ? 1800 : 1150
+        const mid = near === fine && dist > reach * 0.7 && camera.fov >= 50
+        g.setIndex(dist >= reach ? coarse : mid ? middle : near)
       }
       scene.add(m)
     }
@@ -862,33 +868,34 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   lake.frustumCulled = false
   // Draw after buildings, terrain and trees so hidden water fails the depth test.
   lake.renderOrder = 90
-  const visibility = waterVisibility()
+  const visibility = waterVisibility(), streamVisibility = waterVisibility()
+  // Streams draw separately after the opaque water. Measure their own
+  // depth-tested pixels when they could use this mirror. A hillside or a
+  // railway bank can hide the whole stream even a few metres from it.
+  let testStream = false
+  creek.mesh.onBeforeRender = renderer => {
+    if (testStream) streamVisibility.begin(renderer.getContext())
+  }
+  creek.mesh.onAfterRender = renderer => {
+    if (testStream) streamVisibility.end(renderer.getContext())
+  }
   lake.onAfterRender = renderer => visibility.end(renderer.getContext())
   scene.add(lake)
   // Reuse the reflected landscape while only the ripples are animating.
   const before = lake.onBeforeRender
   const last = new T.Matrix4()
   let lastFov = 0, playerLevel = null, relight = false
+  let walking = false, lastPlane, lastTime = -Infinity, now = 0
   lake.onBeforeRender = function (renderer, scene, camera) {
     const gl = renderer.getContext()
     if (relight || !last.equals(camera.matrixWorld) || lastFov !== camera.fov) {
       // Only one reflection pass. Use the nearest featured lake's plane.
       const { x, z } = camera.position
       const nearGardens = Math.hypot(x - 1990, z - 185) < 157
-      const level =
-        playerLevel ??
-        (nearGardens ? gardenLevel : null) ??
-        (Math.hypot(x - 1540, z + 630) < 337 ? bogLevel : creek.level(camera))
-      // Record the camera even on a forced redraw. A later change of sky
-      // can then use the visibility query from this exact view.
-      const visible = visibility.needsMirror(gl, camera, level != null)
-      if (lastFov && !visible) {
-        visibility.begin(gl)
-        return
-      }
-      relight = false
-      last.copy(camera.matrixWorld)
-      lastFov = camera.fov
+      const lakeLevel = playerLevel ?? (nearGardens ? gardenLevel : null) ??
+        (Math.hypot(x - 1540, z + 630) < 337 ? bogLevel : null)
+      const level = lakeLevel ?? creek.level(camera)
+      testStream = lakeLevel == null && level != null
       const dy =
         level !== null
           ? level - mainLevel
@@ -897,6 +904,19 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
             : pondLevel && Math.hypot(x - 519, z + 121) < 272
               ? pondLevel - mainLevel
               : 0
+      const river = testStream && streamVisibility.needsMirror(gl, camera, false)
+      const visible = visibility.needsMirror(gl, camera, playerLevel != null || river)
+      const reuse = walking && playerLevel == null && lastPlane === dy && !relight &&
+        lastFov === camera.fov && reuseReflection(last, camera, now - lastTime)
+      if (lastFov && (!visible || reuse)) {
+        visibility.begin(gl)
+        return
+      }
+      relight = false
+      last.copy(camera.matrixWorld)
+      lastTime = now
+      lastPlane = dy
+      lastFov = camera.fov
       // Reflector renders this scene again. Three.js can rebuild matrixWorld
       // in that pass, so subtracting dy a second time sinks the lake on
       // every frame with camera motion. Restore the saved height exactly.
@@ -921,6 +941,8 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
     target: lake.getRenderTarget(),
     tick: (t, state) => {
       u.clock.value = t
+      walking = state.mode === 'walk' && !state.target
+      now = t
       playerLevel = state.mode === 'walk' ? state.waterLevel : null
       const wet = playerLevel != null && !state.onIce
       u.swimmer.value.set(state.x, state.z, wet ? state.immersion : 0, state.swimPace ?? 0)
@@ -1011,6 +1033,7 @@ export function forest(
     let broad = trees[i + 2] > 255
     if (small && rand() < (software ? 0.88 : 0.27)) continue
     if (
+      inRailClearing(x, z) ||
       hallMeadow(x, z) ||
       onPioneerPaving(x, z, 2.3) ||
       inCourt(x, z, 2.49) ||
@@ -1154,6 +1177,7 @@ export function forest(
     const [x, y, z, h, k, a, b, d] = plants.shrubs.slice(i, i + 8)
     // Shrub cards pivot to face the camera. Check their spread at the
     // road edge as well as the stem, leaving high branch sprays alone.
+    if (onRailApron(x, z, h * 0.4)) continue
     if (onCentreBay(x, z, h * 0.7)) continue
     if (k < 8 && d >= 0 && (onHospital(x, z, 0.1 + h * 0.3) || onFireStation(x, z, 0.1 + h * 0.3) || stationGrounds(x, z))) continue
     if (k < 8 && d >= 0 && (onRestHouse(x, z, h * 0.1) || onLawn(x, z))) continue
@@ -1419,7 +1443,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
           if (a > 310 && a < 333 && b > 18 && b < 38) continue
           if (a > 254 && a < 300 && b > -152 && b < -80) continue
           if (a > 570 && a < 594 && b > -139 && b < -110) continue
-          if (gardenMargin(a, b) || onPowerApron(a, b, 0.24)) continue
+          if (onRailApron(a, b, 0.14) || gardenMargin(a, b) || onPowerApron(a, b, 0.24)) continue
           if (a > 592 && a < 645 && b > -110 + (a - 596) * 0.45 && roads.blocked(a, b, null, 2.4)) continue
           if (
             onPioneerPaving(a, b, 0.22) || onShopBay(a, b, 0.32) || onCentreBay(a, b, 0.55) ||

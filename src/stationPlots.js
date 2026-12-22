@@ -1,6 +1,7 @@
 import { gardenAngle, gardenPoint, gardenRoofs, gardenFences, playYard, yardPoles, washingLines } from './stationGardens.js'
 import { railCottages } from './railCottages.js'
 import { onRestHouse } from './restHousePlan.js'
+import { laneSheds } from './zelyonaya.js'
 import { shedDoor } from './yardDoors.js'
 
 // Loose aggregate at the junction, islands of older asphalt, and a line of
@@ -27,9 +28,9 @@ export const laneSurface = `
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.385,.422,.455) * (.85+.4*grit),pool*.68);
 `
 
-function buildings({ frame, H, rod, solid, tops, garageBatches }) {
+function gardenBuildings({ frame, H, rod, solid, tops, garageBatches }, sites) {
   const boards = garageBatches.boards
-  for (const [i, site] of gardenRoofs.entries()) {
+  for (const [i, site] of sites.entries()) {
     const { xz, angle, width, depth, eave, rise, ring } = site
     const y = site.level(H),
       r = width / 2,
@@ -68,9 +69,9 @@ function buildings({ frame, H, rod, solid, tops, garageBatches }) {
       box(0.31, 1.03, d + 0.058, 0.14, 0.042, 0.068, 0x34352e)
       continue
     }
-    const wood = [0x918273, 0x795945, 0x867e6a, 0x6a6154, 0x8f765d][i % 5]
+    const wood = site.paint ?? [0x918273, 0x795945, 0x867e6a, 0x6a6154, 0x8f765d][i % 5]
     const wall = (a, b, w) =>
-      boards.face([a(0.12), b(0.12), b(eave), a(eave)], wood, [0, 0, w / 2.35, 0, w / 2.35, 1, 0, 1])
+      (site.rendered ? garageBatches.stone : boards).face([a(0.12), b(0.12), b(eave), a(eave)], wood, [0, 0, w / 2.35, 0, w / 2.35, 1, 0, 1])
     for (const k of [-1, 1]) {
       wall(
         (h) => p(-r, h, k * d),
@@ -89,7 +90,7 @@ function buildings({ frame, H, rod, solid, tops, garageBatches }) {
       const end = length * k
       solid.face([roof(-half, eave, end), roof(half, eave, end), roof(0, eave + rise, end)], wood, null, [0, 1, 2])
       const edge = (z) => roof(k * (half + 0.19), eave - 0.05, z)
-      garageBatches.cover(edge(-length - 0.23), edge(length + 0.23), roof(0, eave + rise, -length - 0.23), 0x68655f)
+      garageBatches.cover(edge(-length - 0.23), edge(length + 0.23), roof(0, eave + rise, -length - 0.23), site.roofTint ?? 0x68655f)
       if (row) box(0, eave - 0.06, k * d, width + 0.47, 0.16, 0.13, 0x544c42)
       else box(k * r, eave - 0.06, 0, 0.13, 0.16, depth + 0.47, 0x544c42)
       for (const side of [-1, 1]) box(k * r, eave * 0.5, d * side, 0.094, eave, 0.094, 0x51473a)
@@ -568,7 +569,8 @@ function playground({ H, frame, rod, solid, strip, gravel }, slideSite, swingSit
 export function stationPlots(context) {
   for (let i = 0; i < playYard.length; i += 3)
     playground(context, playYard[i], playYard[i + 1], playYard[i + 2])
-  buildings(context)
+  gardenBuildings(context, gardenRoofs)
+  gardenBuildings(context, laneSheds)
   railCottages(context)
   wires(context)
   grow(context)

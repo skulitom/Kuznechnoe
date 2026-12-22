@@ -12,8 +12,9 @@ import { sceneOutput } from '../src/sceneOutput.js'
 import { atmosphere, outdoorMaterials, skyUpdates } from '../src/atmosphere.js'
 import { apartment } from '../src/apartment.js'
 import { batch } from '../src/shopBatch.js'
-import { waterVisibility } from '../src/waterVisibility.js'
-import { coarseIndex, cullCells, distantDetail } from '../src/cellMeshes.js'
+import { waterVisibility, reuseReflection } from '../src/waterVisibility.js'
+import { coarseIndex, cullCells, distantDetail, gridIndex, hazeCells, preparedDetail } from '../src/cellMeshes.js'
+import { wheelOutline } from '../src/parkedCars.js'
 import { meadow, meadowPlots } from '../src/meadow.js'
 import { housing, plainHousing } from '../src/lampPosts.js'
 import { frameBudget, inSlices } from '../src/frameBudget.js'
@@ -143,6 +144,20 @@ test('a distant prop cell retains spans and colour pairs and restores fittings f
   }
 })
 
+test('thin rows of props keep the ends of long spans but drop distant fittings', () => {
+  const camera = new T.PerspectiveCamera(90)
+  const renderer = { domElement: { height: 720 } }
+  const parts = [-149, 149].map(x =>
+    [new T.Matrix4().makeScale(.1, .1, .1).setPosition(x, 0, -170), 0xff0000])
+  parts.push([new T.Matrix4().makeScale(302, .1, .1).setPosition(0, 0, -170), 0xffffff])
+  const mesh = propMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), parts)
+  mesh.onBeforeRender(renderer, null, camera)
+  assert.equal(mesh.count, 1)
+  camera.position.set(149, 0, -168)
+  mesh.onBeforeRender(renderer, null, camera)
+  assert.equal(mesh.count, 3)
+})
+
 test('shared rods restore both caps and small fittings between distant and close batches', () => {
   const geo = new T.CylinderGeometry(1, 1, 1, 6), full = geo.index
   const camera = new T.PerspectiveCamera(90), renderer = { domElement: { height: 720 } }
@@ -249,6 +264,25 @@ test('an immediate winter selection finishes all eight tree cells once, even dur
   await prepared
   assert.equal(cells, 8)
   assert.equal(painting, false)
+})
+
+test('water reuses short steps only until the next turn, climb, zoom or refresh', () => {
+  const camera = new T.PerspectiveCamera(70)
+  const last = camera.matrixWorld.clone()
+  function step(x, y = 0, angle = 0, age = 0.017) {
+    camera.position.set(x, y, 0)
+    camera.rotation.y = angle
+    camera.updateMatrixWorld()
+    return reuseReflection(last, camera, age)
+  }
+  assert.equal(step(0.15), true)
+  assert.equal(step(0.4), false)
+  assert.equal(step(0.05, 0.1), false)
+  assert.equal(step(0.05, 0, 0.01), false)
+  assert.equal(step(0.05, 0, 0, 0.08), false)
+  camera.fov = 15
+  camera.updateProjectionMatrix()
+  assert.equal(step(0.15), false)
 })
 
 test('reflection culling never blocks on the GPU or reuses a hidden view after a large move', () => {
@@ -377,6 +411,77 @@ test('splitting a town-wide surface keeps every face, its order and its buffers'
   ground.material = new T.MeshBasicMaterial()
   for (const part of parts) assert.equal(part.material, ground.material)
   assert.ok(ground.children.every(part => part.castShadow))
+})
+
+test('mist skips fully obscured cells but keeps the view corners, terrain and moving objects', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(90, 2, 0.12, 6300)
+  function tile(x, z) {
+    const g = new T.BoxGeometry(12, 9, 12).translate(x, 0, z)
+    g.computeBoundingSphere()
+    const mesh = new T.Mesh(g, new T.MeshLambertMaterial())
+    mesh.matrixAutoUpdate = false
+    scene.add(mesh)
+    return mesh
+  }
+  const hidden = tile(0, -960), edge = tile(465, -238), ground = tile(0, -940), moving = tile(0, -981)
+  ground.material.userData.terrain = true
+  moving.matrixAutoUpdate = true
+  const copies = new T.InstancedMesh(hidden.geometry, hidden.material, 1)
+  copies.matrixAutoUpdate = false
+  copies.setMatrixAt(0, new T.Matrix4().makeTranslation(0, 0, 955))
+  scene.add(copies)
+  const update = hazeCells(scene)
+  const drawn = o => o.layers.test(camera.layers)
+  update(camera, 0.01)
+  assert.ok(!drawn(hidden) && drawn(edge) && drawn(ground) && drawn(moving) && drawn(copies))
+  camera.position.z = -560
+  update(camera, 0.01)
+  assert.ok(drawn(hidden))
+  hidden.visible = false
+  camera.position.z = 0
+  update(camera, 0.01)
+  update(camera, 0)
+  assert.ok(drawn(hidden) && !hidden.visible && drawn(edge))
+})
+
+test('regular relief grids keep their rim, winding and shared full detail for zoom and shadows', () => {
+  const geo = new T.PlaneGeometry(13, 7, 13, 7), mesh = new T.Mesh(geo)
+  const full = geo.index, low = gridIndex(geo, 4)
+  assert.equal(low.count, 4 * 2 * 6)
+  assert.equal(Math.max(...low.array), geo.attributes.position.count - 1)
+  const vertex = i => new T.Vector3().fromBufferAttribute(geo.attributes.position, low.getX(i))
+  let area = 0
+  for (let i = 0; i < low.count; i += 3) {
+    const cross = vertex(i+1).sub(vertex(i)).cross(vertex(i+2).sub(vertex(i)))
+    assert.ok(cross.z > 0)
+    area += cross.z / 2
+  }
+  assert.ok(Math.abs(area - 91) < 0.001)
+  const camera = new T.PerspectiveCamera(65), renderer = { domElement: { height: 1080 } }
+  preparedDetail(mesh, 0.4, low)
+  camera.position.z = 600
+  mesh.onBeforeRender(renderer, null, camera)
+  assert.equal(geo.index, low)
+  camera.zoom = 3
+  camera.updateProjectionMatrix()
+  mesh.onBeforeRender(renderer, null, camera)
+  assert.equal(geo.index, full)
+  camera.zoom = 1
+  camera.updateProjectionMatrix()
+  mesh.onBeforeRender(renderer, null, camera)
+  mesh.onBeforeShadow()
+  assert.equal(geo.index, full)
+})
+
+test('distant wheel strips join adjacent slices without crossing into the next tyre', () => {
+  const list = [], base = 812
+  wheelOutline(list, base)
+  assert.equal(list.length, 10 * 5 * 3)
+  assert.ok(list.every(i => i >= base && i < base + 20 * 8 * 4))
+  for (let i = 0; i < 10; i++) {
+    assert.equal(list[i * 15], base + 64 * i)
+    assert.equal(list[i * 15 + 14], base + 64 * i + 62)
+  }
 })
 
 test('a distant carving drops hidden detail without losing its size and returns up close', () => {

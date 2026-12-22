@@ -15,6 +15,7 @@ import { easternObstacles } from './novostroyekPlan.js'
 import { pondObstacles, pondFences } from './forestPondPlan.js'
 import { gardens, gardenEdges, panelHeight } from './allotmentPlan.js'
 import { squareObstacles, firX, firZ, firSite } from './plazas.js'
+import { laneObstacles } from './zelyonaya.js'
 import { plotPlan, gardenFences, plotTrees, plotPosts } from './upperPlots.js'
 import { lakeApproach } from './lakeRoad.js'
 import { centralObstacles } from './centralPlan.js'
@@ -129,6 +130,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     else if (id !== 138473108 && id !== 721857925 && id !== marketId && id !== shopId && id !== kioskId && id !== restHouseId) index(p)
   }
   if (hasStation) {
+    for (const item of laneObstacles) index(item)
     for (const lot of plotPlan(data.buildings)) index(lot.returns)
     for (const item of [...pondObstacles, ...gardens, ...novBuildings]) index(item.ring)
     for (const { ring, i } of [...gardenEdges, ...pondFences, ...yardFences(data)]) index({ ring, height: panelHeight(i) })

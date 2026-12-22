@@ -16,7 +16,7 @@ export function* propCells(parts, span = 320) {
     cells.get(key).push(part)
   }
   for (const cell of cells.values()) {
-    if (cell.length > 4000 && span > 160) yield* propCells(cell, span / 2)
+    if (cell.length > 4000 && span > 80) yield* propCells(cell, span / 2)
     else yield cell
   }
 }
@@ -41,12 +41,23 @@ export function propMesh(geo, material, parts) {
   const rod = geo.type === 'CylinderGeometry'
   const bands = new Map()
   let radius = 0
+  let left = Infinity, right = -Infinity, back = Infinity, front = -Infinity
+  // Local unit boxes and rods can be very long and thin. A sphere around a
+  // whole street can reach the camera while every part is still far away.
+  // Project the enclosing box of each transformed part onto the ground.
+  const half = rod ? 1 : 0.5
   for (const part of parts) {
     const e = part[0].elements
     const x = e[0] ** 2 + e[1] ** 2 + e[2] ** 2
     const y = e[4] ** 2 + e[5] ** 2 + e[6] ** 2
     const z = e[8] ** 2 + e[9] ** 2 + e[10] ** 2
     if (rod) radius = Math.max(radius, x)
+    const dx = half * (Math.abs(e[0]) + Math.abs(e[8])) + 0.5 * Math.abs(e[4])
+    const dz = half * (Math.abs(e[2]) + Math.abs(e[10])) + 0.5 * Math.abs(e[6])
+    left = Math.min(left, e[12] - dx)
+    right = Math.max(right, e[12] + dx)
+    back = Math.min(back, e[14] - dz)
+    front = Math.max(front, e[14] + dz)
     const area = rod ? 2 * Math.sqrt(x * Math.max(4 * x, y)) : Math.sqrt(Math.max(x * y, x * z, y * z))
     const size = Math.sqrt(Math.max(area, Math.max(x, y, z) / 256))
     // Round up in quarter octaves. Always keep structural pieces.
@@ -73,7 +84,10 @@ export function propMesh(geo, material, parts) {
   const sides = rod && new T.Uint16BufferAttribute(full.array.subarray(0, geo.groups[0].count), 1)
   const endRange = Math.max(95, Math.sqrt(radius) * 1200)
   mesh.onBeforeRender = (renderer, scene, camera) => {
-    const depth = mesh.boundingSphere.distanceToPoint(camera.position) / camera.projectionMatrix.elements[5]
+    const { x, z } = camera.position
+    const dx = Math.max(0, left - x, x - right), dz = Math.max(0, back - z, z - front)
+    const depth = Math.max(mesh.boundingSphere.distanceToPoint(camera.position),
+      Math.sqrt(dx * dx + dz * dz)) / camera.projectionMatrix.elements[5]
     if (rod) geo.setIndex(depth > endRange ? sides : full)
     const limit = depth < 95 ? 0 : depth / Math.max(850, renderer.domElement.height)
     let i = 0

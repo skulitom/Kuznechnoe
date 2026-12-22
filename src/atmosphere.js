@@ -190,6 +190,12 @@ export function outdoorMaterials(uniforms) {
               #endif
             ` : unpaved ? `
               gl_FragColor.rgb *= mix(vec3(1.), vec3(.64,.606,.562), air.z * (1. - season.z));
+              ${mat.defines?.GRAVEL ? `
+                if (laneWater > 0.) {
+                  float sky = 1. - abs(dot(normal,normalize(vViewPosition)));
+                  gl_FragColor.rgb = mix(gl_FragColor.rgb, horizon*(.18+.79*sky*sky), .87*laneWater);
+                }
+              ` : ''}
             ` : ''}
             ${streetLens ? `
               gl_FragColor.rgb += vec3(1.65,1.17,.67)*vLamp*smoothstep(.08,.59,air.y);

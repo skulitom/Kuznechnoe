@@ -2,7 +2,7 @@ import { yardCars } from './shopPlan.js'
 import { cellKey } from './spatialBatches.js'
 import { carPlan } from './carPlan.js'
 import * as T from 'three'
-import { distantDetail } from './cellMeshes.js'
+import { preparedDetail } from './cellMeshes.js'
 import { parked } from './eastLayout.js'
 import { tipper } from './stationGardens.js'
 
@@ -51,6 +51,21 @@ function parkedTipper({ frame, H, rod, shade }) {
   }
 }
 
+// Reuse the full body and tyre vertices at a distance. Each wheel has
+// twenty slices of eight profile quads, ordered from the tread to the hub.
+// Join alternate slices, keeping the tread, sidewall and hub colours.
+export function wheelOutline(index, start) {
+  const slice = 8 * 4
+  for (let j = 0; j < 20; j += 2) {
+    const p = start + j * slice
+    for (const [from, to] of [[0, 2], [3, 3], [4, 7]]) {
+      const a = p + from * 4, b = p + to * 4 + 1
+      index.push(a, b, b + slice + 1)
+      if (to !== 7) index.push(a, b + slice + 1, a + slice + 3)
+    }
+  }
+}
+
 // Section lofts for the cars in the July photographs. No number plates
 // or logos from the source pictures. All wheel centres are fitted to
 // the local four-point ground plane, including the sloping apron at No. 7.
@@ -61,9 +76,13 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets 
     trim = 0x2b2e31,
     chrome = 0x999fa3
   for (const [x, z, angle, paint, type] of parked) {
-    const key = cellKey(x, z, 240)
-    if (!lots.has(key)) lots.set(key, { panels: new Batch(), glazing: new Batch() })
-    const { panels, glazing } = lots.get(key)
+    const key = cellKey(x, z, 128)
+    if (!lots.has(key)) lots.set(key, { panels: new Batch(), glazing: new Batch(), outline: [] })
+    const { panels, glazing, outline } = lots.get(key)
+    let copied = panels.index.length
+    function keepPanels() {
+      for (; copied < panels.index.length; copied++) outline.push(panels.index[copied])
+    }
     const {
       hatch, offroad, wagon, crossover, suv, van, short, width, roof, wheel, r, sill, deck,
       back, crown, front, hood, stretch, plane,
@@ -509,6 +528,8 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets 
           r + radius * Math.sin(j),
           s * (width + depth),
         ]
+        keepPanels()
+        wheelOutline(outline, panels.vertices.length / 3)
         let last
         for (let j = 0; j <= 20; j++) {
           const a = (j * Math.PI) / 10
@@ -531,6 +552,7 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets 
               )
           last = ring
         }
+        copied = panels.index.length
         for (let j = 0; j < (short ? 5 : 7); j++) {
           const a = (j * 2 * Math.PI) / (short ? 5 : 7)
           line(spoke(a, 0.037, 0.044), spoke(a + 0.047, 0.56 * r, 0.036), 0.025, chrome)
@@ -553,6 +575,7 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets 
       line(top(v, -1), top(v, 1), 0.029, paint)
       line(low(u, -1), low(u, 1), 0.031, trim)
     }
+    keepPanels()
     shade(x, z, 3.45, 1.42, 1.93, angle)
     for (const u of [-1.32, 1.32]) {
       const p = at(u, 0, 0)
@@ -630,8 +653,10 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets 
   })
   paint.userData.streetObjects = true
   paint.onBeforeCompile = (s) => weather(s, false)
-  for (const { panels, glazing } of lots.values()) {
-    distantDetail(panels.finish(scene, null, {}, true, paint), 0.1)
+  for (const { panels, glazing, outline } of lots.values()) {
+    const mesh = panels.finish(scene, null, {}, true, paint)
+    const Index = mesh.geometry.index.array.constructor
+    preparedDetail(mesh, 0.105, new T.BufferAttribute(new Index(outline), 1))
     glazing.finish(scene, null, {}, true, glass)
   }
 }

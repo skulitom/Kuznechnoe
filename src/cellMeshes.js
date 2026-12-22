@@ -122,6 +122,46 @@ export function cullCells(scene, least = 18000, reach = 110) {
   return split
 }
 
+// Fog is applied with optical depth h * viewZ. At 2.6 optical depths
+// less than 0.05% of the source colour survives. Include the corners of
+// the view cone and the whole sphere of each patch. Horizontal range also
+// covers reflections in a horizontal lake, independently of camera pitch.
+export function hazeCells(scene) {
+  const cells = []
+  const identity = new T.Matrix4()
+  scene.traverse(object => {
+    if (!object.isMesh || object.matrixAutoUpdate || !object.frustumCulled ||
+        object.layers.mask !== 1 || object.material.userData?.terrain || !object.matrix.equals(identity)) return
+    // Static world coordinates only. Leave moving models and their children
+    // to their own visibility controls.
+    if (object.parent !== scene && !(object.parent.parent === scene &&
+        !object.parent.matrixAutoUpdate && object.parent.matrix.equals(identity))) return
+    // An uninitialised instance bound is null. Its base geometry alone
+    // does not enclose the copies, which may be kilometres away.
+    const sphere = object.boundingSphere === undefined ? object.geometry.boundingSphere : object.boundingSphere
+    if (sphere && sphere.radius < 1100) cells.push({ object, sphere })
+  })
+  let previous = Infinity, x, z
+  return (camera, haze) => {
+    const m = camera.projectionMatrix.elements
+    const range = haze > 0 ? 2.6 * Math.hypot(1, 1 / m[0], 1 / m[5]) / haze : Infinity
+    const limit = range < camera.far ? Math.max(range, 350) : Infinity
+    if (previous === limit && (limit === Infinity ||
+        Math.abs(x - camera.position.x) + Math.abs(z - camera.position.z) < 8)) return
+    x = camera.position.x
+    z = camera.position.z
+    previous = limit
+    for (const { object, sphere } of cells) {
+      const dx = sphere.center.x - x, dz = sphere.center.z - z
+      const reach = limit + sphere.radius + 8
+      // Layers are independent of seasonal visibility and do not hide a
+      // neighbouring tile that happens to be a child of this one.
+      if (dx * dx + dz * dz > reach * reach) object.layers.disable(0)
+      else object.layers.enable(0)
+    }
+  }
+}
+
 // Merge vertices that share a small cube, colour and general direction, and
 // drop the faces that close up. The result indexes the original vertices, so
 // a distant model needs no buffers of its own apart from this short list.
@@ -170,6 +210,46 @@ export function coarseIndex(geometry, size) {
     const { done, value } = steps.next()
     if (done) return value
   }
+}
+
+// A regular height field already has a known topology. Skip rows and
+// columns directly instead of welding thousands of vertices while walking.
+// Keep the last row and column even if the stride does not divide the grid.
+export function gridIndex(geometry, stride) {
+  const { widthSegments, heightSegments } = geometry.parameters
+  const w = Math.floor(widthSegments), h = Math.floor(heightSegments)
+  const count = Math.ceil(w / stride) * Math.ceil(h / stride) * 6
+  const Index = geometry.index.array.constructor
+  const index = new Index(count)
+  let k = 0
+  for (let j = 0; j < h; j += stride) {
+    const down = Math.min(stride, h - j) * (w + 1)
+    for (let i = 0; i < w; i += stride) {
+      const a = j * (w + 1) + i, b = a + Math.min(stride, w - i)
+      index[k++] = a
+      index[k++] = a + down
+      index[k++] = b
+      index[k++] = a + down
+      index[k++] = b + down
+      index[k++] = b
+    }
+  }
+  return new T.BufferAttribute(index, 1)
+}
+
+// Precomputed lists share the original positions, colours and normals.
+// Select per camera, including when the lake switches to its own view.
+export function preparedDetail(mesh, size, simplified) {
+  const { geometry } = mesh, full = geometry.index
+  geometry.computeBoundingSphere()
+  const sphere = new T.Sphere()
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    const near = sphere.copy(geometry.boundingSphere).applyMatrix4(mesh.matrixWorld).distanceToPoint(camera.position)
+    const far = near > 0.62 * size * renderer.domElement.height * camera.projectionMatrix.elements[5]
+    geometry.setIndex(far ? simplified : full)
+  }
+  mesh.onBeforeShadow = () => geometry.setIndex(full)
+  return mesh
 }
 
 let builtFrame = -1

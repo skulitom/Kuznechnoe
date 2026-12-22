@@ -35,6 +35,9 @@ import { visitorCar } from './restHousePlan.js'
 // photographs approximately. The third value points towards the bonnet.
 export const parked = [
   [382.74, 25.91, -0.34, 0x46494e, 'wagon'],
+  // Gravel parking on either side of Zelyonaya.
+  [502.7, 523.1, -0.21, 0x9b9fa2, 'wagon'],
+  [521.2, 533.3, -0.32, 0x293f55, 'car'],
   [777.85, 837.53, -2.112, 0x284364, '4x4'],
   [782.66, 845.07, 1.09959, 0x4f5258, 'suv'],
   [899.61, 1035.38, 4.17, 0x344455, 'car'],

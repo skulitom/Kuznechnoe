@@ -31,7 +31,7 @@ import { waterLilies } from './waterLilies.js'
 import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { graniteField } from './granite.js'
-import { cullCells } from './cellMeshes.js'
+import { cullCells, hazeCells } from './cellMeshes.js'
 import { frameBudget } from './frameBudget.js'
 import { cutExcavation } from './forestPlan.js'
 import { meadow } from './meadow.js'
@@ -258,6 +258,7 @@ export async function createWorld(canvas, townData, progress) {
   const weatherFX = precipitation(scene, camera, H, small)
   const showLightning = lightningView(scene, climate.lightning)
   cullCells(scene)
+  const limitHaze = hazeCells(scene)
   output.attach(scene)
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const view = new T.Vector3(),
@@ -397,6 +398,8 @@ export async function createWorld(canvas, townData, progress) {
     reeds(breeze.value, camera.position.x, camera.position.z)
     lilies(camera.position.x, camera.position.z)
     lake.tick(time, state)
+    // The sun still sees the full shadow frustum, even on a misty day.
+    limitHaze(camera, mode === 'walk' && !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) ? climate.air.value.x : 0)
     renderer.render(scene, camera)
     tv.project(state, visitors)
   }

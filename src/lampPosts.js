@@ -188,7 +188,9 @@ export function* roadLampSites(roads) {
           // Put the lamp stems behind the raised footway and outside the bus bay.
           const off = w / 2 + (w === 7.5 && x > 1028 && x < 1240 && z > 150 && z < 368
             ? (x > 1057 && x < 1080 ? 10.5 : 2.9) : 1.2)
-          const foot = [x - Math.sin(ang) * off, z + Math.cos(ang) * off, ang]
+          // Leave the gravel stockpiles and the garden drive clear.
+          const step = x > 514 && x < 520 && z > 550 && z < 559 ? 6 : 0
+          const foot = [x - Math.sin(ang) * off + Math.cos(ang) * step, z + Math.cos(ang) * off + Math.sin(ang) * step, ang]
           // The fire engines need a clear apron, so light it from across the road.
           yield onFireStation(...foot.slice(0, 2), 1.6)
             ? [x + Math.sin(ang) * off, z - Math.cos(ang) * off, ang + Math.PI] : foot

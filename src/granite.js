@@ -267,6 +267,14 @@ export function graniteField(scene, data, H, season, assets, roads, stones) {
   for (let i = 0; i < 8 * 15; i += 15)
     outline.push(i, i + 7, i + 2, i + 2, i + 10, i + 11, i + 12, i + 13, i + 14)
   const distant = new T.Uint16BufferAttribute(outline, 1)
+  // At long range four alternating corners retain a solid cap and skirt.
+  // The full mesh is still used for the ground sampler and shadow passes.
+  const far = []
+  for (let i = 0; i < 120; i += 30) {
+    const j = (i + 30) % 120
+    far.push(i, i + 12, j, j, i + 12, j + 12, i + 12, i + 13, j + 12)
+  }
+  const silhouette = new T.Uint16BufferAttribute(far, 1)
   const loose = []
   for (const list of [...groups.values(), ...rubble.values()]) {
     const mesh = new T.InstancedMesh(shapes[list[0].shape], mat, list.length)
@@ -287,7 +295,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones) {
     } else {
       mesh.castShadow = true
       // A bevel is narrower than a pixel at this range, even in binoculars.
-      edgeDetail(mesh, distant, 330)
+      edgeDetail(mesh, distant, 330, silhouette, 990)
     }
     mesh.receiveShadow = true
     scene.add(mesh)

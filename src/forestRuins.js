@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { distantDetail } from './cellMeshes.js'
+import { distantDetail, gridIndex, preparedDetail } from './cellMeshes.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { trackMargin, courses, excavation, pit, pitEdge, ruinsPoint, wallDistance, wallTop } from './forestPlan.js'
 
@@ -112,7 +112,8 @@ export function forestRuins(scene, H, season, assets, plants, rand) {
     const mesh = new T.Mesh(geo, mat)
     mesh.castShadow = shadow
     mesh.receiveShadow = true
-    if ((geo.index ?? geo.attributes.position).count > 24000) distantDetail(mesh, 0.35)
+    if (geo === ground) preparedDetail(mesh, 0.5, gridIndex(geo, 2))
+    else if ((geo.index ?? geo.attributes.position).count > 24000) distantDetail(mesh, 0.35)
     scene.add(mesh)
   }
   const ground = new T.PlaneGeometry(56, 44, 224, 176).rotateX(-Math.PI / 2)

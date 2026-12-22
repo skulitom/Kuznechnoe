@@ -223,6 +223,10 @@ const crossing = `
   float bank = 1. - smoothstep(-.23, .68, rim);
   float compact = wear * (.54 + .46 * smoothstep(-.09, .07, silt + .4 * rubble));
   vec3 road = mix(earth, vec3(.58,.476,.364), .52 * compact);
+  // Match the grey screenings at the garden turn on Zelyonaya.
+  if (distance(vColor.xy,vec2(513.3,540.7)) < 1.) {
+    road = vec3(.215,.191,.179) * (1. + .16 * compact);
+  }
   road *= grain * (1. + 1.17 * silt - .42 * bank);
   road += .2 * smoothstep(.1, .36, grit + fine) * (1. - compact * .7);
   vec3 snow = vec3(.83, .87, .93) * (.92 + .17 * grain - .12 * compact);

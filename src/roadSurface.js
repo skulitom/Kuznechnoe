@@ -80,6 +80,7 @@ export const unpavedWear = `
   float grain = clamp(.93 + 1.16 * grit + 1.37 * fine + .66 * stone + .8 * sand, .49, 1.53);
   float width = vRoadSize.x;
   float roadWear = 0.;
+  float laneWater = 0.;
   if (width > 0.) {
     bool walk = width < ${gravelWidth(2.5).toFixed(2)};
     float along = vMapUv.y;
@@ -99,6 +100,36 @@ export const unpavedWear = `
     road = mix(road, vec3(.59,.54,.445), loose);
     road = mix(road, vec3(.098,.084,.042), rim * (.61 + .24 * soilMix));
     diffuseColor.rgb = road * mix(grain, 1., .19 * roadWear) * clamp(1. + .34 * bank, .74, 1.19);
+    // Follow the bends of the railway lane with paired, staggered ruts.
+    // Keep the puddles on the existing mesh so they never fight the road.
+    vec2 town = vec2(1184.7,60.9) + mat2(.93356,.35843,-.35843,.93356)*courtXY;
+    if (town.x > 492. && town.x < 606. && town.y > 454. && town.y < 708.) {
+      float s = town.y - 555.1;
+      float axis = 517.36 + .282*s + .17*max(0., -14.4-s)
+        + .23*max(0., s-77.4) + .23*max(0., s-96.) + .18*max(0., s-119.3);
+      float area = smoothstep(-101.,-64.,s) * (1.-smoothstep(113.,152.,s))
+        * (1.-smoothstep(5.,22.,abs(town.x-axis)));
+      float lane = (vMapUv.x-.5)*width + .14*sin(.29*s) + .088*sin(.74*s) + .31*bank;
+      float rut = abs(abs(lane)-.83) + .19*sand;
+      float rolling = 1.-smoothstep(.065,.46,rut+.23*noise);
+      float scuff = 1.-smoothstep(.03,.13,abs(rut-.19)+.16*noise);
+      vec3 stoneBed = mix(vec3(1.06,.956,.91), vec3(1.12,.894,.751), rim+.2*soilMix);
+      stoneBed *= clamp(.2+.41*bank+.26*sand+.22*stone,.09,.35);
+      stoneBed *= clamp(mix(grain,1.,.22+.22*rolling)+.27*rolling-.18*scuff, .49, 1.5);
+      stoneBed += vec3(.18)*loose;
+      stoneBed *= 1.-rim*.44;
+      if (width > 6.) {
+        float side = sign(lane);
+        float hollow = s + .51*side + .57*sin(.34*s+side);
+        float depth = .48*sin(.71*hollow - 1.37) + .27*sin(1.41*hollow + side)
+          + .3*sin(.27*hollow+2.) + 1.2*bank + .38*sand;
+        float lip = 1.66*rut + .26*noise + .12*grit - depth + .37 - .3*air.z;
+        stoneBed *= .63+.37*smoothstep(-.05,.42,lip);
+        laneWater = (1.-smoothstep(-.05,.012,lip)) * area * (1.-season.z);
+      }
+      roadWear = mix(roadWear, rolling, area);
+      diffuseColor.rgb = mix(diffuseColor.rgb, stoneBed, area);
+    }
   } else {
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.31,.262,.209), .4) * grain;
   }

@@ -56,6 +56,7 @@ import { stadium } from './stadium.js'
 import { pondAxes, forkPaving, pondGravel } from './pondFork.js'
 import { cornerId, driveMask, stationYard } from './stationYard.js'
 import { gardenDrive } from './stationGardens.js'
+import { zelyonaya } from './zelyonaya.js'
 import { stationPlots, laneSurface } from './stationPlots.js'
 import { sidingDetails } from './railFootpath.js'
 import { levelCrossing } from './levelCrossing.js'
@@ -274,7 +275,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       id === hallId || id === mail.id ||
       id === 1302596858 ||
       id === magnitId || id === kioskId ||
-      id === 171778300 ||
+      id === 171778300 || id === 799400803 ||
       id === hospitalId || id === hospitalYardId || id === restHouseId || id === fireStationId
     ) {
       // Keep the original seed sequence for unrelated scenery and trees.
@@ -1212,6 +1213,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const yard = new Batch()
   stationYard({ garageBatches, frame, H, rod, cable, solid, tops, yard, plants, roadLookup })
   const gardenBoxes = boxes.length, gardenRods = rods.length
+  zelyonaya({ frame, H, rod, cable, solid, tops, plants, garageBatches, strip, gravel })
   stationPlots({ frame, H, brick: redWalls, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
   instances(new T.BoxGeometry(), boxes.splice(gardenBoxes))
   instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(gardenRods))
