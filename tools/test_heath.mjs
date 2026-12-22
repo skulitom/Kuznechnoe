@@ -5,7 +5,16 @@ import { heath } from '../src/heath.js'
 import { hillRock } from '../src/lookout.js'
 import { outcropSurface } from '../src/outcrop.js'
 import { ledgeBlocks, ledgeRise, schoolSite } from '../src/schoolLedges.js'
-import { school, schoolPines } from '../src/stadiumPlan.js'
+import { school, schoolPines, schoolRegrowth } from '../src/stadiumPlan.js'
+
+test('the low belt beyond the school stumps blends into the surrounding forest', () => {
+  const height = (u, v) => schoolRegrowth(...school.point(u, v), 15)
+  assert.ok(height(6, -205) < 4)
+  assert.equal(height(6, -275), 15)
+  assert.equal(height(55, -205), 15)
+  assert.equal(height(6, -120), 15)
+  for (let v = -275; v < -135; v++) assert.ok(Math.abs(height(6, v) - height(6, v + 1)) < .7)
+})
 
 const raw = readFileSync(new URL('../public/geo/height.bin', import.meta.url))
 const heights = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2)

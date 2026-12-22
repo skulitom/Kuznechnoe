@@ -62,11 +62,17 @@ export const schoolPines = [
   [-1.7, -108, 14, .18], [-6, -112, 17, .24], [12.4, -110, 16, .21],
   [17, -114, 14, .17], [-12.4, -124, 16, .2], [21, -123, 18, .25],
   [26, -134, 16, .22], [24, -139, 14, .17], [26, -146, 19, .25],
+  // The group beside the pitch frames the downhill view. Looking back
+  // uphill, a thinner row separates the two ledges from the cutover.
+  [1.4, -102.4, 15.8, .19], [-2.6, -100.3, 13.4, .16], [-4.2, -106.2, 13, .15],
+  [-7.1, -117.9, 15.4, .18], [14.3, -117.3, 14.7, .19],
+  [22.4, -150.8, 13.8, .16], [26.4, -153.1, 15.7, .17],
 ]
 export const schoolSnags = [
   [-16, -134, 8.4, .13], [-12, -146, 10, .14], [-6, -152, 7.4, .1],
-  [3, -157, 13.3, .16], [13, -152, 10.6, .12], [20, -146, 7, .1],
-  [-2, -139, 9.7, .12], [9, -146, 10.5, .125],
+  [3, -157, 11.3, .16], [13, -152, 8.3, .12], [20, -146, 6.2, .1],
+  [-2, -139, 5.7, .095], [9, -146, 6, .105],
+  [1.7, -158.6, 6.2, .087], [16, -161, 7.3, .088], [-14, -151.7, 9.1, .096],
 ]
 
 // Keep the open school grounds clear of procedural forest. Hand-placed
@@ -80,6 +86,18 @@ export function schoolClearing(x, z) {
     if (Math.abs(u - 6) < edge && v > -198 + .019 * (u - 6) ** 2) return true
   }
   return u > -24 && u < 116 && v < 45 && v > (u < 18 ? -69 : -20)
+}
+
+// North of the stumps, the winter skyline is a low belt of scrub. The
+// survey's surface stays close to the ground through v = -215, then
+// climbs gradually above it. Keep the tall pines on the flanks.
+export function schoolRegrowth(x, z, height) {
+  if (x < 910 || x > 1080 || z < -710 || z > -552) return height
+  const [u, v] = school.axes(x, z)
+  const side = (Math.abs(u - 9) - 22) / 23
+  const end = Math.max((v + 169) / 26, (-v - 215) / 60)
+  const t = Math.min(1, Math.max(0, side, end))
+  return height * (.22 + .78 * t * t * (3 - 2 * t))
 }
 
 // Flatten the playing surface and track together. Extend beyond the lip

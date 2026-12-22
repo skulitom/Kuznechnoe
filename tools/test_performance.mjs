@@ -20,6 +20,35 @@ import { meadow, meadowPlots } from '../src/meadow.js'
 import { housing, plainHousing } from '../src/lampPosts.js'
 import { frameBudget, inSlices } from '../src/frameBudget.js'
 import { bareTrees } from '../src/bareTrees.js'
+import { woodland } from '../src/undergrowth.js'
+
+test('batched timber keeps tapered branches, bark seams and outward faces', () => {
+  const scene = new T.Scene()
+  const { wood, finish } = woodland(scene, () => 0, { rocky_gravel: null })
+  const a = new T.Vector3(12, 1, 2), b = new T.Vector3(15, 5, 2)
+  const twig = new T.Vector3(11, 6, 2)
+  wood(a, b, .2, .1, 0xffffff)
+  wood(b, twig, .02, .01, 0x888888)
+  wood(b, b, .1, .05, 0xffffff)
+  finish()
+  assert.equal(scene.children.length, 1)
+  const { attributes: { position, normal, uv }, index } = scene.children[0].geometry
+  const at = i => new T.Vector3().fromBufferAttribute(position, i)
+  assert.equal(index.count, 6 * (12 + 4))
+  for (const [first, last, start, end, r, t] of [[0, 24, a, b, .2, .1], [26, 34, b, twig, .02, .01]]) {
+    for (let i = first; i <= last; i += 2) {
+      assert.ok(Math.abs(at(i).distanceTo(end) - t) < 1e-5)
+      assert.ok(Math.abs(at(i + 1).distanceTo(start) - r) < 1e-5)
+      assert.ok(Math.abs(at(i).sub(at(i + 1)).dot(new T.Vector3().fromBufferAttribute(normal, i))) < 1e-5)
+    }
+    assert.ok(at(first).distanceTo(at(last)) < 1e-5)
+    assert.ok(uv.getX(first) < uv.getX(last))
+  }
+  for (let i = 0; i < index.count; i += 3) {
+    const [p, q, r] = [0, 1, 2].map(j => at(index.getX(i + j)))
+    assert.ok(q.sub(p).cross(r.sub(p)).dot(new T.Vector3().fromBufferAttribute(normal, index.getX(i))) > 0)
+  }
+})
 
 test('Pages restores signed heights and interleaved tree data byte for byte', () => {
   for (const [words, stride] of [

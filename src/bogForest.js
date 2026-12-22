@@ -405,8 +405,11 @@ export function pineSprays(scene, sprays, season, overcast, rand) {
         '#include <map_fragment>',
         `
       #include <map_fragment>
+      // Snow settles on the bright needle tips even under a grey sky.
+      // Sample before dimming so the frost survives overcast weather.
+      float frost=smoothstep(.042,.129,diffuseColor.g);
       diffuseColor.rgb*=1.-overcast*.37;
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.49,.55),season.z*smoothstep(.028,.173,diffuseColor.g));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.55,.63),season.z*frost);
     `,
       )
   }

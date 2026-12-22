@@ -24,19 +24,48 @@ function plantSlope(scene, H, season, assets, plants, overcast, ground) {
     plants.trees.push([...school.point(u, v), h, birch ? kind : -1 - kind])
   }
   const needles = []
-  const spray = (x, y, z, size) => needles.push([x, y, z, 1.14 * size])
-  for (const [u, v, h, radius] of schoolPines) tree(...school.point(u, v), h, radius, true, spray)
+  const spray = (x, y, z, size) => needles.push([x, y, z, 1.28 * size])
+  const trunks = schoolPines.map(([u, v, h, radius]) => {
+    const trunk = []
+    tree(...school.point(u, v), h, radius, true, spray, trunk)
+    return trunk
+  })
+  // Lower skirts of the pines on the sheltered side of the first
+  // ledge. The trees in the cutover retain only their high crowns.
+  for (const [index, [u, v, h, radius]] of schoolPines.entries()) {
+    if (v < -126) continue
+    const trunk = trunks[index]
+    for (let i = 0; i < 12; i++) {
+      const t = (trunk.length - 1) * (.18 + .026 * i), j = Math.floor(t)
+      const start = trunk[j].clone().lerp(trunk[j + 1], t - j)
+      const angle = i * 2.41 + u, reach = h * (.09 + .105 * rand())
+      const delta = new T.Vector3(Math.cos(angle) * reach, rand() * .72 - .52, Math.sin(angle) * reach)
+      const elbow = start.clone().addScaledVector(delta, .48)
+      elbow.y -= .18
+      const end = start.clone().add(delta)
+      wood(start, elbow, radius * .19, .022, 0x4c4239)
+      wood(elbow, end, .022, .009, 0x473f36)
+      if (rand() > .12) {
+        spray(end.x, end.y, end.z, .94 + .56 * rand())
+        spray(elbow.x, elbow.y, elbow.z, 1.25)
+      }
+    }
+  }
   for (const [u, v, h, r] of schoolSnags) {
     const bottom = point(u, v, -.16), top = point(u, v, h)
-    top.x += rand() * .65 - .32
-    wood(bottom, top, r, .025, 0x695c4d)
+    top.x += rand() * 1.1 - .55
+    top.z += rand() * .84 - .42
+    wood(bottom, top, r, .025, 0x534a3e)
     for (let i = 0; i < 19; i++) {
-      const fork = bottom.clone().lerp(top, .22 + .039 * i)
-      const angle = i * 2.4, len = .38 + rand() * 1.1
-      const end = fork.clone().add(new T.Vector3(Math.cos(angle) * len, rand() * .72 - .19, Math.sin(angle) * len))
-      wood(fork, end, .031, .007, 0x54473a)
-      const side = end.clone().add(new T.Vector3(.23 * Math.sin(angle), .34, -.36 * Math.cos(angle)))
-      wood(fork.clone().lerp(end, .64), side, .018, .004, 0x473b35)
+      const fork = bottom.clone().lerp(top, .2 + .04 * i + rand() * .035)
+      const angle = i * 2.4 + u, len = .1 + rand() ** 1.4 * 1.59
+      const end = fork.clone().add(new T.Vector3(Math.cos(angle) * len, rand() * .82 - .33, Math.sin(angle) * len))
+      wood(fork, end, .029, .006, 0x54473a)
+      if (len < .66) continue
+      for (const sign of [-1, 1]) {
+        const side = end.clone().add(new T.Vector3(sign * .37 * Math.sin(angle), rand() * .78, -sign * .36 * Math.cos(angle)))
+        wood(fork.clone().lerp(end, .43 + rand() * .5), side, .015, .003, 0x473b35)
+      }
     }
   }
   // Low cut trunks in the open area. Keep the dark bark visible below a
@@ -69,24 +98,54 @@ function plantSlope(scene, H, season, assets, plants, overcast, ground) {
   }
   // Open whorls on the knee-high pines. The same sprays frost over
   // as the crowns of the mature trees in winter.
-  for (let i = 0; i < 76; i++) {
-    const u = -11 + rand() * 32, v = -148 + rand() * 54
+  function youngPine(u, v, h) {
     const [x, z] = school.point(u, v)
-    if (ground(x, z) > H(x, z) + .11 || (Math.abs(u - 6) < 1.3 && v > -128)) continue
-    const h = .42 + rand() ** 1.6 * 1.12
+    if (ground(x, z) > H(x, z) + .16) return
     const base = point(u, v, -.055), top = point(u, v, h)
+    top.x += .18 * h * (rand() - .5)
+    top.z += .18 * h * (rand() - .5)
     wood(base, top, .022, .005, 0x674833)
     for (let k = 0; k < 9; k++) {
-      const t = .24 + .083 * k, a = 2.41 * k + u
+      const t = .18 + .078 * k + rand() * .06, a = 2.41 * k + u
       const start = base.clone().lerp(top, t)
-      const r = h * (.303 - .21 * t)
-      const end = start.clone().add(new T.Vector3(Math.cos(a) * r, .099 * h, Math.sin(a) * r))
+      const r = h * (.32 - .21 * t) * (.76 + rand() * .44)
+      const end = start.clone().add(new T.Vector3(Math.cos(a) * r, (.08 + .17 * rand()) * h, Math.sin(a) * r))
       wood(start, end, .01, .004, 0x604636)
-      spray(end.x, end.y, end.z, r * 1.64)
+      spray(end.x, end.y, end.z, r * 1.89)
     }
     spray(top.x, top.y, top.z, h * .28)
   }
-  finish()
+  for (const [u, v, h] of [[4.1, -107, .83], [7.9, -108.2, .67], [2.9, -117, 1.18],
+    [6.2, -122, .75], [9.1, -123.6, .61], [12.5, -125, .93], [5.4, -132.3, .95],
+    [9.3, -131.2, .47], [9.8, -131.7, .65], [10.1, -132, .37]]) youngPine(u, v, h)
+  for (let i = 0; i < 40; i++) {
+    const a = rand() * 35 - 12, b = rand() * 53 - 150
+    const count = 1 + Math.floor(5 * rand())
+    for (let j = 0; j < count; j++) {
+      const u = a + rand() * 4 - 2, v = b + rand() * 3 - 1.5
+      if (Math.abs(u - 6) < 1.3 && v > -128) continue
+      youngPine(u, v, .27 + rand() ** 1.7 * 1.04)
+    }
+  }
+  // Bare switch-like shoots in the snow on the brow, then a belt of
+  // coppice behind the stumps. Sink each stem into its own contact point.
+  function thicket(u, v, height) {
+    const root = point(u, v, -.08)
+    for (let j = 0; j < 5; j++) {
+      const a = j * 2.4 + v, h = height * (.42 + .65 * rand())
+      const end = root.clone().add(new T.Vector3(.38 * h * Math.cos(a), h, .38 * h * Math.sin(a)))
+      wood(root, end, .012, .003, 0x4e3b2d)
+      for (let k = 0; k < 3; k++) {
+        const tip = end.clone().add(new T.Vector3(.27 * h * Math.sin(a + k * 2), h * (rand() - .75) * .6, .28 * h * Math.cos(a + k * 2)))
+        wood(root.clone().lerp(end, .24 + .2 * k), tip, .006, .002, 0x493930)
+      }
+    }
+  }
+  for (const clump of [[7.6, -114.1, .89], [8.8, -113.3, .77], [6.6, -114, .68],
+    [5.9, -112.8, .63], [10.2, -112, .68], [-.1, -106.8, .84], [12, -110, .91]]) thicket(...clump)
+  for (let i = 0; i < 30; i++) thicket(-11 + rand() * 34, -143 - rand() * 14, 1 + rand() * 2.6)
+  // Dark weathered trunks on the exposed brow.
+  finish().material.color.setRGB(.49, .57, .62)
   pineSprays(scene, needles, season, overcast, rand)
 
   // Two slender birches between the brow and the west wing.
@@ -101,7 +160,7 @@ function plantSlope(scene, H, season, assets, plants, overcast, ground) {
   for (let i = 0; i < 245; i++) {
     const u = -22 + rand() * 53, v = -168 + rand() * 74
     const rim = u < -15 || u > 25
-    if (!rim && v > -115 && Math.abs(u - 6) < 12) continue
+    if (!rim && v > -151) continue
     const [x, z] = school.point(u, v)
     if (ground(x, z) > H(x, z) + .27) continue
     const h = rim ? 2.7 + rand() * 8 : .31 + rand() ** 2 * 1.54

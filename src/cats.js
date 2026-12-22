@@ -222,6 +222,13 @@ function roamingCat(home, index, exits, roads, random) {
   return c
 }
 
+// A preloaded cat has dozens of moving parts. Its path continues in step(),
+// but only a visible pose needs world matrices. Keep explicit scene updates
+// (including a changed parent transform) and refresh the whole pose on return.
+function updateCatMatrices(force) {
+  if (this.visible || force) T.Group.prototype.updateMatrixWorld.call(this, force)
+}
+
 export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
   const exits = catPaths(cats)
   const spots = [...cats, ...visitors].map((home, i) => {
@@ -306,6 +313,7 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
   }
   function place(c) {
     c.root = new T.Group()
+    c.root.updateMatrixWorld = updateCatMatrices
     c.body = new T.Group()
     c.root.add(c.body)
     c.animate = catModel(c.body, c.coat, c.lighting.material)
