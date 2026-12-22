@@ -116,6 +116,8 @@ export function windowBays(side, { school, panel, id }) {
     const pharmacy = bays.filter(b => b.balcony).at(-1)
     if (pharmacy) pharmacy.pharmacy = true
   }
+  // Over the porch of the children's shop at No. 5 the flats have plain windows.
+  if (id === 23984018 && stairs.length) bays[0].balcony = false
   for (const [j, bay] of bays.entries()) {
     if (!bay.balcony) continue
     // Allow for projecting slab edges and the coping on both neighbours.

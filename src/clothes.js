@@ -1,25 +1,13 @@
 import * as T from 'three'
 import {
-  along, clothesDoor, entry, height, opening, outer, pad, porch, rails, room, sill, treads,
+  along, clothes, clothesDoor, entry, height, opening, outer, pad, porch, rails, room, sill, treads,
 } from './clothesPlan.js'
 import { batch } from './shopBatch.js'
+import { doorBlocks, leafGroup, scrollRail, shopGlass, shopInside, tiled } from './shopKit.js'
 import { clothesFloorPrint, clothesPrint, porchPrint } from './clothesPrint.js'
 import { backRoom, frontRoom, walls } from './clothesStock.js'
 
-const steel = 0x3a2722, iron = 0x2c2826, brass = 0x8c7a4b, white = 0xf4f4f0
-const pick = (from, to, t) => from + (to - from) * t
-
-// A flat print on the porch atlas, repeated over its own size in metres.
-function tiled(faces, uv) {
-  return (id, at, wide, deep, color = 0xffffff) => {
-    const { box: [x, y, w, h], size: [sw, sh] } = uv(id)
-    for (let i = 0; i < wide - 1e-6; i += sw) for (let j = 0; j < deep - 1e-6; j += sh) {
-      const a = Math.min(sw, wide - i), b = Math.min(sh, deep - j)
-      const u = x + w * a / sw, v = y + h * b / sh
-      faces.face([at(i, j), at(i + a, j), at(i + a, j + b), at(i, j + b)], color, [x, y, u, y, u, v, x, v])
-    }
-  }
-}
+const steel = 0x3a2722, white = 0xf4f4f0
 
 // The steps, landing and paving, each a block with a print on every face seen.
 function stonework({ Batch, scene, surface, local, base, angle, steps }) {
@@ -50,55 +38,6 @@ function stonework({ Batch, scene, surface, local, base, angle, steps }) {
     const w = (near + far) / 2
     steps.add(at((left + right) / 2, 0, w), angle, right - left, far - near, base + top)
   }
-}
-
-// Curled iron between two rails, mirrored about the middle of each panel.
-function ironwork({ rod, local }) {
-  for (const { from, to, foot } of rails) {
-    const long = Math.hypot(to[0] - from[0], to[1] - from[1])
-    const at = (t, y) => local(along + pick(from[0], to[0], t), pick(foot[0], foot[1], t) + y, pick(from[1], to[1], t))
-    const bar = (a, b, r, color = iron) => rod(at(...a), at(...b), r, color)
-    for (const y of [0.12, 0.93]) bar([0, y], [1, y], y > 0.5 ? 0.021 : 0.013)
-    for (const t of [0, 1]) bar([t, 0], [t, 0.96], 0.022)
-    const panels = Math.round(long / 0.75)
-    for (let k = 0; k < panels; k++) {
-      const mid = (k + 0.5) / panels, half = 0.5 / panels
-      if (k) bar([k / panels, 0.12], [k / panels, 0.93], 0.011)
-      for (const side of [-1, 1]) for (const up of [-1, 1]) {
-        // Each scroll unwinds from its eye and meets its twin in the middle.
-        const eye = [mid + side * half * 0.52, 0.525 + up * 0.22]
-        let last
-        for (let i = 0; i <= 15; i++) {
-          const turn = i * 0.62, r = 0.03 + 0.0105 * i
-          const p = [eye[0] - side * r * Math.cos(turn) / long, eye[1] + up * r * Math.sin(turn) * 0.9]
-          if (last) bar(last, p, 0.0085)
-          last = p
-        }
-        bar(last, [mid, 0.525 + up * 0.05], 0.0085)
-      }
-      bar([mid - 0.02 / long, 0.525], [mid + 0.02 / long, 0.525], 0.02, brass)
-    }
-  }
-}
-
-function doorBlocks(Batch) {
-  const parts = new Batch()
-  function block(x, y, z, w, h, l, color) {
-    const p = (i, j, k) => [x + i * w / 2, y + j * h / 2, z + k * l / 2]
-    const back = [0, 2, 1, 0, 3, 2]
-    for (const s of [-1, 1]) {
-      parts.face([p(-1, -1, s), p(1, -1, s), p(1, 1, s), p(-1, 1, s)], color, null, s > 0 ? undefined : back)
-      parts.face([p(s, -1, 1), p(s, -1, -1), p(s, 1, -1), p(s, 1, 1)], color, null, s > 0 ? undefined : back)
-      parts.face([p(-1, s, 1), p(1, s, 1), p(1, s, -1), p(-1, s, -1)], color, null, s > 0 ? undefined : back)
-    }
-  }
-  return { parts, block }
-}
-const leafGroup = (root, { x, w }) => {
-  const hinge = new T.Group()
-  hinge.position.set(x, 0, w)
-  root.add(hinge)
-  return hinge
 }
 
 // The white glazed door, and the brown steel one that stands open beside it.
@@ -137,9 +76,9 @@ function leaves(root, Batch, surface, glass) {
 
 // The shop at Yubileynaya 3: its porch, both doors and the rooms behind them.
 export function clothesShop(ctx) {
-  const { scene, surface, Batch, local, box, rod, roof, angle, porchLight } = ctx
+  const { surface, Batch, local, box, rod, roof, porchLight } = ctx
   stonework(ctx)
-  ironwork(ctx)
+  for (const rail of rails) scrollRail({ rod, local: (u, y, w) => local(along + u, y, w) }, rail)
   const part = (x, y, w, wide, tall, deep, color) => box(along + x, y, w, wide, tall, deep, color)
   // Boarded canopy under the balcony, with a flaking painted fascia.
   const left = entry.x - 1.02, right = entry.x + 2.2, mid = (left + right) / 2, wide = right - left
@@ -165,27 +104,12 @@ export function clothesShop(ctx) {
   const wire = [[opening.right + 0.42, 3.06], [opening.right + 0.7, 2.95], [6.25, 2.86]]
   for (let i = 1; i < wire.length; i++) rod(local(along + wire[i - 1][0], wire[i - 1][1], 0.04), local(along + wire[i][0], wire[i][1], 0.04), 0.018, 0xe4e4df)
 
-  const root = new T.Group()
-  root.position.copy(local(along, sill, 0))
-  root.rotation.y = -angle
-  scene.add(root)
-  const glass = new T.MeshBasicMaterial({ color: 0xc4dfe2, transparent: true, opacity: 0.16, side: T.DoubleSide, depthWrite: false })
+  const glass = shopGlass()
+  const { root, update } = shopInside(ctx, clothes, 0x5b5648, group => furnish(group, surface, glass))
   const door = leaves(root, Batch, surface, glass)
-  // From far off only the dim lit doorway shows.
-  const dusk = new T.Mesh(new T.PlaneGeometry(1.14, opening.top), new T.MeshBasicMaterial({ color: 0x5b5648 }))
-  dusk.position.set(entry.x, opening.top / 2, -room.front + 0.01)
-  root.add(dusk)
-  let interior
   return (eye, state) => {
-    const distance = eye.distanceToSquared(root.position)
     door.rotation.y = clothesDoor.rotation(state)
-    if (!interior && distance < 42 ** 2) {
-      interior = new T.Group()
-      root.add(interior)
-      furnish(interior, surface, glass)
-    }
-    if (interior) interior.visible = distance < 54 ** 2
-    dusk.visible = !interior?.visible
+    update(eye)
   }
 }
 

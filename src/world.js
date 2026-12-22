@@ -25,6 +25,7 @@ import { gradeSquare } from './plazas.js'
 import { gradeStadium } from './stadiumPlan.js'
 import { gradeHospital, onHospital } from './hospitalPlan.js'
 import { onRestHouse } from './restHousePlan.js'
+import { farmClearing, gradeMilka, onMilka } from './milkaPlan.js'
 import { gradeFireStation, onFireStation, fireStationPlot } from './fireStationPlan.js'
 import { cornerPlot, gradeTsentralnaya, onCorner } from './tsentralnayaPlan.js'
 import { gradePineRoad, onPineRoad } from './pineRoadPlan.js'
@@ -138,6 +139,7 @@ export async function createWorld(canvas, townData, progress) {
   gradeFireStation(raw)
   gradeTsentralnaya(raw)
   gradePineRoad(raw)
+  gradeMilka(raw)
   assets.bog = new T.DataTexture(bog.mask, bog.size, bog.size)
   assets.bog.magFilter = T.LinearFilter
   assets.bog.minFilter = T.LinearMipmapLinearFilter
@@ -189,7 +191,7 @@ export async function createWorld(canvas, townData, progress) {
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateClothes, updatePower, updateStairs, stairHeight, rocks, pondRocks, roof } = town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updateStairs, stairHeight, rocks, pondRocks, roof } = town(
     scene,
     data,
     H,
@@ -226,7 +228,7 @@ export async function createWorld(canvas, townData, progress) {
       ridgeOpening(data, easternTracks, x, z) || crags.bare(x, z) ||
       onHospital(x, z, 1.3) || onRestHouse(x, z, 0.4) ||
       onFireStation(x, z, 1.3) || fireStationPlot(x, z) ||
-      onCorner(x, z, 1.3) || cornerPlot(x, z) || onPineRoad(x, z, 0.5) ||
+      onCorner(x, z, 1.3) || cornerPlot(x, z) || onPineRoad(x, z, 0.5) || farmClearing(x, z) || onMilka(x, z, 0.5) ||
       bog.opening(x, z) ||
       streams.inside(x, z, 1.05) ||
       mask[i + 1] > 58 ||
@@ -406,7 +408,7 @@ export async function createWorld(canvas, townData, progress) {
     updateSunShop(camera.position, state)
     updateOffice(camera.position, state)
     updateGrocer(camera.position, state)
-    updateClothes(camera.position, state)
+    updateShops(camera.position, state)
     updatePower?.(state)
     updateStairs(camera.position, state)
     roadside(camera)

@@ -4,73 +4,13 @@ import {
   linen, officeChair, opening, partition, pouffe, room, seller, slippers, socks, stand, sweaters, trainers,
 } from './clothesPlan.js'
 import { shopkeeper } from './sunStock.js'
+import { bright, cycle, side, spread } from './shopKit.js'
 
 const chrome = 0xb9bdbf, wire = 0xe9eae8, black = 0x23242a, white = 0xf6f5f0, wood = 0xe0bd88, wine = 0x5e2a25
-const bright = (r, g = r, b = r) => new T.Color(r, g, b)
 const light = bright(1.2), shade = bright(0.5)
 // Fixtures lose a quarter of their brightness on upright faces, so the pale
 // yellow walls and the white trim start lighter than they should look.
 const cream = bright(1.13, 1.02, 0.6), trim = bright(1.18, 1.17, 1.12)
-
-// Work against one wall at a time: t runs to the right as the customer sees
-// it, y up from the floor and v out into the room.
-function side({ box, cylinder, produce, sheet, print }, x, d, nx, nd) {
-  const at = (t, y, v) => [x - t * nd + v * nx, y, d + t * nx + v * nd]
-  const lean = a => (nd ? [-nd * a, 0] : [0, -nx * a])
-  const sway = a => (nd ? [0, nd * a] : [-nx * a, 0])
-  const turned = (a, b) => (nd ? [a, b] : [b, a])
-  const w = {
-    at, nx, nd, plain: print.plain,
-    box(t, y, v, w, h, l, color, tilt = 0, roll = 0) {
-      const [a, , b] = at(t, y, v), [p, q] = lean(tilt), [r, s] = sway(roll), [i, k] = turned(w, l)
-      box(a, y, b, i, h, k, color, 0, p + r, q + s)
-    },
-    ball(t, y, v, w, h, l, color, tilt = 0, roll = 0) {
-      const [a, , b] = at(t, y, v), [p, q] = lean(tilt), [r, s] = sway(roll), [i, k] = turned(w, l)
-      produce(a, y, b, i, h, k, color, p + r, q + s)
-    },
-    rod(t, y, v, r, h, color, tilt = 0, roll = 0) {
-      const [a, , b] = at(t, y, v), [p, q] = lean(tilt), [m, s] = sway(roll)
-      cylinder(a, y, b, r, h, color, p + m, q + s)
-    },
-    // A flat or gently folded print, from its top edge down.
-    cloth({ map, uv }, rows, color = light, shade) {
-      sheet(map, rows.map(points => points.map(p => at(...p))), { uv, color, shade })
-    },
-    art(id, t, y, v, w, h, color = light) {
-      const l = t - w / 2, r = t + w / 2, print1 = typeof id === 'string' ? print.crop(id) : id
-      this.cloth(print1, [[[l, y + h / 2, v], [r, y + h / 2, v]], [[l, y - h / 2, v], [r, y - h / 2, v]]], color)
-    },
-    slats(l, r, low, high) {
-      this.art({ map: print.slats, uv: [0, 0, r - l, (high - low) / 0.6] }, (l + r) / 2, (low + high) / 2, 0.014, r - l, high - low)
-      for (const u of [l, r]) this.box(u, (low + high) / 2, 0.01, 0.016, high - low, 0.026, 0xc9cac6)
-    },
-    // An open wire basket or shelf edge, the front and both ends.
-    basket(l, r, y, v, h) {
-      const fit = (a, b) => ({ map: print.wire, uv: [0, 0, Math.abs(b - a) / 0.2, 1] })
-      this.art(fit(l, r), (l + r) / 2, y + h / 2, v, r - l, h)
-      for (const u of [l, r]) this.cloth(fit(0, v), [[[u, y + h, 0.02], [u, y + h, v]], [[u, y, 0.02], [u, y, v]]])
-      this.box((l + r) / 2, y, v / 2, r - l, 0.008, v, wire)
-    },
-    // One garment hung facing the room, with the rest of the rail behind it.
-    hang(id, t, y, v, wide, tall, { behind = 2, step = 0.035, bulge = 0.045, color = light } = {}) {
-      const print1 = print.crop(id), l = t - wide / 2
-      this.cloth(print1, [0, 0.13, 0.35, 0.65, 1].map((f, j) => Array.from({ length: 7 }, (_, i) => {
-        const s = i / 6, body = Math.sin(Math.PI * s) * (0.5 + 0.5 * Math.min(1, f * 3))
-        return [l + s * wide, y - f * tall, v + bulge * body + 0.011 * Math.sin(s * 12 + t * 9 + j) * f]
-      })), color)
-      for (let k = 1; k <= behind; k++) this.art(id, t + 0.012 * (k % 2 ? 1 : -1), y - tall / 2 - 0.006 * k, v - k * step, wide, tall, shade)
-      this.rod(t, y + 0.015, v - 0.012, 0.0055, 0.09, chrome)
-    },
-    rail(l, r, y, v) {
-      this.box((l + r) / 2, y, v, r - l, 0.024, 0.024, chrome)
-      for (let u = l + 0.12; u < r; u += 0.6) this.box(u, y, v / 2, 0.02, 0.03, v, chrome)
-    },
-  }
-  return w
-}
-const cycle = (list, i) => list[((i % list.length) + list.length) % list.length]
-const spread = (l, r, n, draw) => { for (let i = 0; i < n; i++) draw(l + (i + 0.5) * (r - l) / n, i) }
 
 export function walls(kit, floor, high) {
   const { box, panel, print } = kit, { left, right, front, back } = room, mid = (left + right) / 2, long = back - front
@@ -327,8 +267,8 @@ const leatherTones = [0x1c1d22, 0x24262c, 0x3a2a24, 0x1f2230, 0x54331f, 0x2b2b2e
 // width and the height, all as fractions of the length.
 const last = [[-0.5, 0.05, 0.2], [-0.47, 0.13, 0.3], [-0.34, 0.165, 0.35], [-0.16, 0.155, 0.35], [-0.02, 0.16, 0.33], [0.13, 0.185, 0.24], [0.28, 0.19, 0.18], [0.41, 0.15, 0.145], [0.5, 0.03, 0.07]]
 // It lies along the shelf with its toe to the left, or points into the room.
-function shoe(w, t, y, v, color, sole, { out = false, boot = 0, open = false } = {}) {
-  const l = 0.27, wide = 0.047
+function shoe(w, t, y, v, color, sole, { out = false, boot = 0, open = false, k: scale = 1 } = {}) {
+  const l = 0.27 * scale, wide = 0.047 * scale
   const at = (a, b, h) => out ? [t + b, y + h, v + a] : [t - a, y + h, v + b]
   if (out) w.box(t, y + 0.013, v, wide * 1.95, 0.026, l, sole)
   else w.box(t, y + 0.013, v, l, 0.026, wide * 1.95, sole)
@@ -349,9 +289,9 @@ function shoe(w, t, y, v, color, sole, { out = false, boot = 0, open = false } =
     w.rod(a, y + 0.0585 + boot, b, wide * 0.9, 0.002, 0x17171a)
   }
 }
-const pair = (w, t, y, v, color, sole, more = {}) => {
-  shoe(w, t - (more.out ? 0.05 : 0.014), y, v - (more.out ? 0 : 0.055), color, sole, more)
-  shoe(w, t + (more.out ? 0.05 : 0.014), y, v + (more.out ? 0 : 0.055), color, sole, more)
+export const pair = (w, t, y, v, color, sole, more = {}) => {
+  const { out, k = 1 } = more
+  for (const s of [-1, 1]) shoe(w, t + s * k * (out ? 0.05 : 0.014), y, v + s * k * (out ? 0 : 0.055), color, sole, more)
 }
 
 function shoeWall(w, long, rack) {

@@ -1,10 +1,11 @@
-import { swingDoor } from './swingDoor.js'
+import { shopFloor } from './shopFloor.js'
 
 // «Одежда +» on the ground floor of Yubileynaya 3, seen from the yard.
 // x runs to the right along the front and d runs in from it, in metres.
 export const clothesId = 23984017
 export const frontAngle = Math.atan2(-98.8 + 48.7, 1259.7 - 1240.3)
-const corner = [1240.3, -48.7], ground = 15.806
+export const corner = [1240.3, -48.7]
+const ground = 15.806
 // Where the room begins along the front, and the height of its floor.
 export const along = 8.6
 export const sill = 1
@@ -67,68 +68,13 @@ export const fittings = [
 export const officeChair = [1.95, 5.85]
 export const seller = [5.22, 3.3]
 
-const c = Math.cos(frontAngle), s = Math.sin(frontAngle)
-export function clothesPoint(x, d) {
-  const u = along + x
-  return [corner[0] + c * u + s * d, corner[1] + s * u - c * d]
-}
-export function clothesCoords(x, z) {
-  const a = x - corner[0], b = z - corner[1]
-  if (a < -12 || a > 16 || b < -28 || b > 8) return
-  return [c * a + s * b - along, s * a - c * b]
-}
-const inDoorway = (x, d) => d > -0.05 && d <= room.front && x > opening.left && x < opening.right
-const inRoom = (x, d) => x > room.left && x < room.right && d > room.front && d < room.back
-export function inClothes(x, z) {
-  const p = clothesCoords(x, z)
-  return !!p && (inRoom(...p) || (p[1] > 0.05 && inDoorway(...p)))
-}
-export function clothesFloor(x, z) {
-  const p = clothesCoords(x, z)
-  if (!p) return
-  const [u, d] = p
-  if (inRoom(u, d) || inDoorway(u, d)) return clothesLevel
-  let top
-  if (d <= 0) for (const step of porch)
-    if (u > step.left && u < step.right && -d >= step.near && -d < step.far) top = Math.max(top ?? 0, step.top)
-  return top && ground + top
-}
-// The canopy and the four floors of flats can be walked on. Their weight of
-// walls and ceilings only counts from below.
-export const overClothes = feet => feet > clothesLevel + 2.2
-export function clothesCeiling(x, z, feet = clothesLevel) {
-  const p = clothesCoords(x, z)
-  if (!p || overClothes(feet)) return Infinity
-  if (inDoorway(...p)) return clothesLevel + entry.height
-  return inRoom(...p) ? clothesLevel + height : Infinity
-}
-
-export const clothesDoor = swingDoor(entry, (x, z) => {
-  const p = clothesCoords(x, z)
-  return p && [p[0], -p[1]]
-}, frontAngle, 'clothes')
-
-const within = (r, x, d, space) => x > r.left - space && x < r.right + space && d > r.front - space && d < r.back + space
-function near({ from: [a, b], to: [p, q] }, u, w, space) {
-  const dx = p - a, dw = q - b
-  const t = Math.max(0, Math.min(1, ((u - a) * dx + (w - b) * dw) / (dx * dx + dw * dw)))
-  return Math.hypot(u - a - t * dx, w - b - t * dw) < space
-}
-// This part of the block answers for its own walls.
-export function byClothes(x, z) {
-  const p = clothesCoords(x, z)
-  return !!p && p[0] > -0.3 && p[0] < room.right + 0.3 && p[1] > -0.6 && p[1] < room.back + 0.3
-}
-export function clothesBlocked(x, z, state) {
-  const p = clothesCoords(x, z)
-  if (!p) return false
-  const [u, d] = p
-  if (u < -0.3 || u > room.right + 0.3 || d < -3.2 || d > room.back + 0.3) return false
-  if (clothesDoor.blocked(u, -d, state)) return true
-  if (d < 0.2 && (near(leaf, u, -d, 0.27) || rails.some(r => near(r, u, -d, 0.22)))) return true
-  if (d < -0.3) return false
-  if (d < room.front + 0.3) return Math.abs(u - entry.x) > entry.width / 2 - 0.255
-  if (u < 0.3 || u > room.right - 0.3 || d > room.back - 0.3 || within(partition, u, d, 0.27)) return true
-  return Math.hypot(u - officeChair[0], d - officeChair[1]) < 0.52 || Math.hypot(u - seller[0], d - seller[1]) < 0.5 ||
-    fittings.some(r => within(r, u, d, 0.27))
-}
+export const clothes = shopFloor({
+  id: clothesId, title: ['Одежда +', 'Odezhda + clothes shop'],
+  corner, angle: frontAngle, along, ground, sill, height, room, porch, rails, leaves: [leaf],
+  doors: [{ name: 'clothes', entry, opening }],
+  partitions: [partition], fittings, posts: [[...officeChair, 0.52], [...seller, 0.5]],
+})
+export const {
+  point: clothesPoint, coords: clothesCoords, inside: inClothes, floor: clothesFloor, over: overClothes,
+  ceiling: clothesCeiling, door: clothesDoor, beside: byClothes, blocked: clothesBlocked,
+} = clothes

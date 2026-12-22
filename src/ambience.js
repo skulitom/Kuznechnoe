@@ -9,7 +9,7 @@ import { inSunShop } from './sunPlan.js'
 import { inStairs } from './stairPlan.js'
 import { airing } from './casements.js'
 import { inTicketOffice } from './ticketPlan.js'
-import { inClothes } from './clothesPlan.js'
+import { shopAt } from './openShops.js'
 import { inGrocer } from './grocerPlan.js'
 import { marshRing } from './railMarsh.js'
 import { bogLake } from './volkovskoye.js'
@@ -30,7 +30,7 @@ import { gust, limiter, soundStage } from './soundStage.js'
 
 const clamp = (x) => Math.max(0, Math.min(1, x))
 // The floor is dry from the outer sliding doors, including the vestibule.
-export const indoors = (x, z) => inShop(x, z, true) || inSunShop(x, z) || inTicketOffice(x, z) || inGrocer(x, z) || inClothes(x, z) || inStairs(x, z) || !!aboard(x, z)
+export const indoors = (x, z) => inShop(x, z, true) || inSunShop(x, z) || inTicketOffice(x, z) || inGrocer(x, z) || !!shopAt(x, z) || inStairs(x, z) || !!aboard(x, z)
 
 // Clock presets change both the balance and the spacing of calls.
 // The missing clock on older walks and route samples means daytime.
@@ -833,7 +833,7 @@ export function walkAmbience(data, state, notify) {
     const inside = !mix || mix.outside < 1
     let through = 1
     if (inside) {
-      if (inShop(state.x, state.z, true) || inSunShop(state.x, state.z) || inClothes(state.x, state.z)) return
+      if (inShop(state.x, state.z, true) || inSunShop(state.x, state.z) || shopAt(state.x, state.z)) return
       through = Math.max(mix?.outside ?? 0, near.has(kind) ? 0 : .2)
       if (!through) return
     }
