@@ -346,6 +346,7 @@ export async function createWorld(canvas, townData, progress) {
     if (blast && mode === 'walk' && !reduced) {
       const motion = tremor(blast)
       if (motion) {
+        camera.translateX(motion.x)
         camera.position.y += motion.y
         camera.rotateX(motion.pitch)
         camera.rotateZ(motion.roll)

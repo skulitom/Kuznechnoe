@@ -1,7 +1,7 @@
 import { asset } from './assets.js'
 import { inSlices } from './frameBudget.js'
 import { raining } from './conditions.js'
-import { quarrySound } from './quarryAudio.js'
+import { groundRoll, quarryReport } from './quarryAudio.js'
 import { aboard } from './stationPlan.js'
 import { inShop } from './marketPlan.js'
 import { coolerLoop, registerSounds, storeLevel } from './marketAudio.js'
@@ -360,13 +360,12 @@ export function walkAmbience(data, state, notify) {
     // Storage can be disabled for a local file.
   }
 
-  let background, report, rumble
-  function shelterThunder(sheltered) {
-    if (!rumble) return
-    const { gain, filter, level } = rumble
+  let rumble, shot
+  // Walls take the top off a far-off sound. Ease through doorways.
+  function muffle({ gain, filter, level }, sheltered, glide = .11) {
     const t = context.currentTime
-    gain.gain.setTargetAtTime(level * (sheltered ? .4 : 1), t, .11)
-    filter.frequency.setTargetAtTime(sheltered ? 290 : 3800, t, .1)
+    gain.gain.setTargetAtTime(level * (sheltered ? .4 : 1), t, glide)
+    filter.frequency.setTargetAtTime(sheltered ? 290 : 3800, t, glide)
   }
   function stopThunder() {
     if (!rumble) return
@@ -392,7 +391,7 @@ export function walkAmbience(data, state, notify) {
       gain.connect(pan).connect(master)
     } else gain.connect(master)
     rumble = { source, gain, filter, level: .9 * fade(distance, 3200) }
-    shelterThunder(!onRoof && indoors(state.x, state.z))
+    muffle(rumble, !onRoof && indoors(state.x, state.z))
     source.onended = () => { if (rumble?.source === source) rumble = null }
     source.start()
   }
@@ -434,23 +433,42 @@ export function walkAmbience(data, state, notify) {
     src.onended = () => playing.delete(src)
     src.start()
   }
-  function blast(event) {
-    if (!active) return false
+  function playOnce(buffer, delay = 0) {
+    if (!buffer) return
     const source = context.createBufferSource()
-    source.buffer = quarrySound(context, event)
+    source.buffer = buffer
     source.connect(master)
-    const t = context.currentTime
-    // Leave room for the impact without turning down the game permanently.
-    const gain = background.gain
-    gain.cancelScheduledValues(t)
-    gain.setValueAtTime(1, t)
-    gain.linearRampToValueAtTime(0.49, t + event.ground)
-    gain.setValueAtTime(0.49, t + event.air + 0.45)
-    gain.linearRampToValueAtTime(1, t + event.air + 2.5)
-    report = source
-    source.onended = () => { if (report === source) report = null }
-    source.start(t)
+    playing.add(source)
+    source.onended = () => playing.delete(source)
+    source.start(context.currentTime + delay)
+  }
+  // The ground and the window panes are right beside the walker. Only the
+  // report itself has to come through the wall.
+  function groundShake(event) {
+    if (!active) return false
+    const { roll, panes } = groundRoll(context, event)
+    playOnce(roll, event.ground)
+    playOnce(panes, event.ground)
     return true
+  }
+  function blast(event) {
+    if (!active) return
+    const { boom, panes } = quarryReport(context, event)
+    const source = context.createBufferSource(), pan = context.createStereoPanner?.()
+    const gain = context.createGain(), filter = context.createBiquadFilter()
+    source.buffer = boom
+    filter.type = 'lowpass'
+    filter.Q.value = -3
+    const sound = shot = { source, gain, filter, level: 1 }
+    muffle(sound, event.inside, 0)
+    source.connect(filter).connect(gain)
+    if (pan) {
+      pan.pan.value = .4 * event.bearing
+      gain.connect(pan).connect(master)
+    } else gain.connect(master)
+    source.onended = () => { if (shot === sound) shot = null }
+    source.start()
+    playOnce(panes)
   }
 
   let purrBuffer, voice
@@ -595,8 +613,8 @@ export function walkAmbience(data, state, notify) {
     const gain = context.createGain()
     gain.gain.value = 0
     const pan = context.createStereoPanner?.()
-    if (pan) gain.connect(pan).connect(background)
-    else gain.connect(background)
+    if (pan) gain.connect(pan).connect(master)
+    else gain.connect(master)
     const track = { gain, pan }
     tracks.set(name, track)
     try {
@@ -676,7 +694,8 @@ export function walkAmbience(data, state, notify) {
     last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof }
     mix = mixAt(last)
     if (weather !== 'thunderstorm') stopThunder()
-    else shelterThunder(mix.sheltered)
+    else if (rumble) muffle(rumble, mix.sheltered)
+    if (shot) muffle(shot, mix.sheltered)
     mix.store = onRoof ? 0 : storeLevel(last)
     for (const name of sounds) {
       const track = tracks.get(name)
@@ -695,12 +714,8 @@ export function walkAmbience(data, state, notify) {
         sparkSound = null
         for (const src of playing) src.stop(context.currentTime + .09)
         playing.clear()
-        if (report) {
-          report.stop(context.currentTime + 0.12)
-          report = null
-          background.gain.cancelScheduledValues(context.currentTime)
-          background.gain.value = 1
-        }
+        shot?.source.stop(context.currentTime + .12)
+        shot = null
         stopPurr()
         tracks.get('snow')?.gain.gain.setTargetAtTime(0, context.currentTime, 0.02)
         for (const [name, track] of tracks) if (track.failed) tracks.delete(name)
@@ -718,8 +733,6 @@ export function walkAmbience(data, state, notify) {
         master = context.createGain()
         master.gain.value = 0
         master.connect(context.destination)
-        background = context.createGain()
-        background.connect(master)
       } catch {
         return
       }
@@ -777,6 +790,7 @@ export function walkAmbience(data, state, notify) {
     thunder,
     purr,
     rockSignal,
+    groundShake,
     blast,
     buzzer,
     stopPurr,

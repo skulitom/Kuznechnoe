@@ -2120,8 +2120,9 @@ async function start() {
     state: s,
     buildings: data.buildings,
     inside: () => !player.onRoof && indoors(s.x, s.z),
-    play(event) {
-      const audible = ambience.blast(event)
+    hear: ambience.blast,
+    feel(event) {
+      const audible = ambience.groundShake(event)
       if (reduced || !audible) tell(tr('Взрыв в карьере «Ровное»', 'Blast at Rovnoye quarry'), 3000)
     },
     send: () => friends.blast(),

@@ -1,5 +1,6 @@
-// Rovnoye pit, in the town's east/south metre grid. Travel times are
-// compressed for a short event, with ground vibration arriving before air.
+// Rovnoye pit, in the town's east/south metre grid. The ground carries the
+// shot across town in well under a second. The sound follows several seconds
+// later, at its real speed.
 const pit = [555, -1745]
 export const quarryDistance = (x, z) => Math.hypot(pit[0] - x, pit[1] - z)
 export const blastCooldown = 10
@@ -25,41 +26,63 @@ function windowNearby(buildings, x, z, yaw) {
 
 export function blastAt(buildings, { x, z, yaw = 0 }, inside = false) {
   const distance = quarryDistance(x, z)
-  const strength = 1 / (1 + (distance / 2100) ** 2)
+  const strength = Math.min(1, (420 / distance) ** 0.65)
   const { glass, pan } = windowNearby(buildings, x, z, yaw)
   return {
-    distance, strength,
-    boom: strength * (inside ? 0.67 : 1),
-    rattle: strength * (inside ? 1 : glass),
+    distance, strength, inside,
+    rattle: strength * (inside ? 1 : 0.7 * glass),
     pan,
-    ground: 0.15 + distance / 5600,
-    air: 0.24 + distance / 2200,
+    bearing: ((pit[0] - x) * Math.cos(yaw) - (pit[1] - z) * Math.sin(yaw)) / Math.max(1, distance),
+    ground: distance / 5000,
+    air: distance / 343,
   }
+}
+
+const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)
+
+// A faint first arrival, then slower waves that swell for the length of the
+// shot and die away. They draw apart and last longer farther from the pit.
+export function groundSwell(t, distance) {
+  const s = t - distance * 0.000145
+  return 0.2 * ease(t / 0.05) * Math.exp(-3 * Math.max(0, t)) +
+    0.8 * ease(s / (0.16 + distance / 9000)) * Math.exp(-Math.max(0, s - 0.35) / (0.4 + distance / 5500))
+}
+
+// Uneven trembling from waves that drift in and out of step.
+const waves = [[5.3, 0.36], [7.1, 0.3], [8.7, 0.21], [12.4, 0.13]]
+function quiver(t, phase) {
+  let sum = 0
+  for (const [i, [hertz, level]] of waves.entries())
+    sum += level * Math.sin(2 * Math.PI * hertz * t + phase * (i + 1.7))
+  return sum
 }
 
 // Transient local offsets only. Walking, aiming and network poses stay put.
-export function tremor({ elapsed, ground, air, strength, rattle }) {
+// A few millimetres at the eye is plenty for a shot on the far side of town.
+export function tremor({ elapsed, ground, air, strength, distance }) {
   const t = elapsed - ground, h = elapsed - air
-  if (t <= 0) return null
-  const pulse = (s, decay) => s > 0 ? Math.min(1, s * 32) * Math.exp(-s * decay) : 0
-  const jolt = pulse(t, 2.8) + 0.55 * pulse(t - 0.17, 3.6) + 0.6 * pulse(h, 3.4)
-  const roll = strength * jolt
+  // The pressure wave gives the ground a much smaller nudge of its own.
+  const swell = strength * ((t > 0 ? groundSwell(t, distance) : 0) +
+    (h > 0 ? 0.24 * ease(h / 0.09) * Math.exp(-3.4 * h) : 0))
+  if (swell < 0.002) return null
   return {
-    y: 0.044 * roll * (Math.sin(49 * t) + 0.36 * Math.sin(79 * t)),
-    pitch: 0.009 * roll * Math.sin(39 * t) + 0.003 * rattle * pulse(h, 4) * Math.sin(87 * h),
-    roll: 0.005 * roll * Math.sin(31 * t),
+    x: 0.007 * swell * quiver(t, 2.3),
+    y: 0.013 * swell * quiver(t, 0.6),
+    pitch: 0.0082 * swell * quiver(t, 4.1),
+    roll: 0.0028 * swell * quiver(t, 5.2),
   }
 }
 
-export function quarryEvents({ state, buildings, inside, play, send, random = Math.random }) {
+export function quarryEvents({ state, buildings, inside, feel, hear, send, random = Math.random }) {
   const interval = () => (7 + 7 * random()) * 60
   let next = interval(), cooldown = 0, event = null
   function trigger(remote = false) {
     if (cooldown > 0 || state.mode !== 'walk') return false
-    cooldown = blastCooldown
-    next = interval()
     event = { ...blastAt(buildings, state, inside()), elapsed: 0 }
-    play(event)
+    // From the far side of the map, wait for this one to be heard first.
+    cooldown = Math.max(blastCooldown, event.air + 1)
+    next = interval()
+    feel(event)
     if (!remote) send()
     return true
   }
@@ -74,9 +97,18 @@ export function quarryEvents({ state, buildings, inside, play, send, random = Ma
         return false
       }
       if (event) {
+        const { air } = event, before = event.elapsed, trembled = tremor(event)
         event.elapsed += dt
-        if (event.elapsed > event.air + 3.2) event = null
-        return true
+        if (before < air && event.elapsed >= air) {
+          // The walker may have turned, or gone indoors, while it travelled.
+          const { rattle, pan, bearing, inside: sheltered } = blastAt(buildings, state, inside())
+          Object.assign(event, { rattle, pan, bearing, inside: sheltered })
+          hear(event)
+        }
+        // Only draw extra frames while something moves.
+        const moving = !!(trembled || tremor(event))
+        if (event.elapsed > air + 3) event = null
+        return moving
       }
       if (automatic && (state.timeOfDay === 'morning' || state.timeOfDay === 'daytime')) {
         next -= dt

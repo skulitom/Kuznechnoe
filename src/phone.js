@@ -244,12 +244,13 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
   }
   function cheats() {
     const km = (quarryDistance(s.x, s.z) / 1000).toLocaleString(english ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 })
+    const delay = s.mode === 'walk' && Math.round(quarryDistance(s.x, s.z) / 343)
     return `<div class="cheatPanel">${quarryScene()}
       ${unlocked ? `
       <div class="cheatHeading"><strong>${tr('Карьер «Ровное»', 'Rovnoye quarry')}</strong>
         ${s.mode === 'walk' ? `<span>${km}${tr(' км', ' km')}</span>` : ''}</div>
-      <p>${tr('Земля задрожит, а рядом с домами задребезжат стёкла. Взрыв услышат и другие участники прогулки.',
-        'Feel the ground shake and hear the windows rattle near buildings. Friends on this walk hear the blast too.')}</p>
+      <p>${tr(`Сначала дрогнет земля${delay ? `, а звук дойдёт примерно через ${delay} с` : ', потом дойдёт звук'}. Рядом с домами задребезжат стёкла. Взрыв услышат и другие участники прогулки.`,
+        `The ground trembles first${delay ? ` and the sound arrives about ${delay} s later` : ', then the sound arrives'}. Windows rattle near buildings. Friends on this walk hear the blast too.`)}</p>
       <button class="cheatAction" data-blast>${icon(AudioLines, 19)}<span></span></button>
       <button class="relock" data-relock>${icon(LockKeyhole, 15)}${tr('Заблокировать', 'Lock cheats')}</button>` : `
       <div class="cheatHeading"><strong>${tr('Введите пароль', 'Enter password')}</strong>${icon(LockKeyhole, 19)}</div>
