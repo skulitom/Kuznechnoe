@@ -9,7 +9,7 @@ import {
 import { boardTile, crops, milkaFloor, milkaPrint, sand, sandMap, size, stones, stoneTile, timber } from './milkaPrint.js'
 import { fitOut } from './milkaStock.js'
 
-const { PI, sin, cos, hypot, max, min, round, ceil, abs } = Math
+const { PI, sin, cos, hypot, max, min, round, abs } = Math
 const red = 0x7a3f35, bare = 0xa2714a, fresh = 0xd99a55, honey = 0xc78544, white = 0xf3f3ef, granite = 0xf6efe4
 const V = (x, y, z) => new T.Vector3(x, y, z)
 // The outline of the gambrel gable: how far from the ridge, and how high.

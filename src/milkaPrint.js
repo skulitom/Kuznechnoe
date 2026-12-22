@@ -3,7 +3,7 @@ import { pack, paint, printer, tools } from './shopKit.js'
 
 // Maps, costume drawings, china, lace and notices for the Milka farm, drawn
 // from scratch after the kinds of things that hang and stand there.
-const { PI, cos, sin, hypot, abs, min, max } = Math
+const { PI, cos, sin } = Math
 const chance = (seed) => () => (seed = seed * 16807 % 2147483647) / 2147483647
 
 const sizes = {

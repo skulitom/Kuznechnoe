@@ -2,7 +2,6 @@
 // here from scratch, and the badges on them belong to no real maker.
 import { printer, tools } from './shopKit.js'
 
-const { PI } = Math
 const size = 2048, cellW = 256, cellH = 320
 const garments = [
   'teal', 'ombre', 'hoodieOrange', 'hoodieRed', 'quilt', 'whiteKnit', 'navyZip', 'puffer',
