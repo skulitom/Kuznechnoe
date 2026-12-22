@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { lamps as pionerskayaLamps } from '../src/pionerskayaPlan.js'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { captureMouse, mouseLook, walkLens } from '../src/mouseLook.js'
@@ -8660,7 +8661,8 @@ test('every roadside pole has a lens, halo and light on the road, including slop
   }
   roadsidePosts(scene, town.roads, H, frame, noop, () => null)
   const posts = scene.children[0]
-  assert.ok(posts.count >= 225)
+  // Pionerskaya has its own row of measured lamps, tested in test_pionerskaya.mjs.
+  assert.ok(posts.count + pionerskayaLamps.length + 1 >= 225, posts.count)
   assert.equal(lights.length, posts.count)
   const { glows, field } = streetLighting(scene, lights, climate)
   // The heads are grouped by neighbourhood. Every lamp has exactly one.

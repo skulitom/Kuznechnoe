@@ -284,7 +284,7 @@ export const places = [
     nearby: 'stadium',
     shortRu: 'Школа',
     aboutRu:
-      'Школа выходит на Молодёжную улицу. На спуске по Пионерской слева видны арочные балконы, справа — бывшие дома № 4, 6 и 8 в облике 2010-х годов.',
+      'Школа выходит на Молодёжную улицу. На спуске по Пионерской слева видны арочные балконы, справа — ряд побелённых тополей и бывшие дома № 4, 6 и 8 в облике 2010-х годов. За тополями у школьной площадки стоит старая кирпичная водонапорная башня.',
     name: 'Kuznechnoe school',
     ru: 'Пионерская улица, 1А',
     label: 'School',
@@ -296,7 +296,7 @@ export const places = [
     high: 12,
     photos: ['pionerskaya', 'school'],
     about:
-      'The school faces Molodyozhnaya. Follow Pionerskaya downhill for the arched balconies on the left and the former houses at 4, 6 and 8 on the right, reconstructed from the 2010s.',
+      'The school faces Molodyozhnaya. Follow Pionerskaya downhill for the arched balconies on the left, and the whitewashed poplars and former houses at 4, 6 and 8 on the right, reconstructed from the 2010s. The old brick water tower stands on the rock behind the poplars by the school lot.',
   },
   {
     id: 'vulkan',

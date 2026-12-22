@@ -90,6 +90,9 @@ import { pathNetwork, junctionSurface, trimJunctions } from './pathJunctions.js'
 import { paving, roadSections, crossSection, pavementLevels } from './paving.js'
 import { courtRoad, gagarinaCourt } from './gagarinaCourt.js'
 import { gagarinaRoad, gagarinaStreet, turnLawn } from './gagarinaStreet.js'
+import { waterTower } from './waterTower.js'
+import { towerId } from './waterTowerPlan.js'
+import { pionerskayaRoad, pionerskayaStreet } from './pionerskayaStreet.js'
 import { houseOfCulture, stationBuilding } from './landmarks.js'
 import { streetDetails } from './streets.js'
 import { roadSigns } from './roadSigns.js'
@@ -282,7 +285,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       id === shopId ||
       id === bathId ||
       id === timberHouse || id === railOffice || id === formerToiletsId ||
-      id === transformerId ||
+      id === transformerId || id === towerId ||
       depotBuildings.has(id) ||
       data.architecture[id] ||
       garageRow(id) ||
@@ -732,6 +735,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       continue
     }
     if (gagarinaRoad(line, name, w, { strip, asphalt, roads })) continue
+    if (pionerskayaRoad(line, name, w, { strip, asphalt, roads, footway })) continue
     if (courtRoad(line, w, { strip, asphalt, stationRoad, footway, gravel, roads, apron, H })) continue
     // The service drive turns into the gravel apron behind Solnishko.
     // Avoid a second road, shoulder and footway crossing the same pad.
@@ -1026,7 +1030,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
         line,
         gravelWidth(w),
         w < 2 ? 0.036 : 0.052,
-        name === 'Пионерская улица' || name === 'Привокзальная улица' ? 0x837968 : 0xc6bba3,
+        name === 'Привокзальная улица' ? 0x837968 : 0xc6bba3,
       )
     }
     strip(dirt ? gravel : asphalt, line, w, w < 2 ? 0.055 : w < 5 ? 0.07 : 0.087,
@@ -1122,6 +1126,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const petals = new Batch()
   forkGarden({ plants, petals, H, roadLookup })
   turnLawn({ plants, petals, H, roadLookup })
+  const berries = new Batch()
+  pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, boulder, plants, petals, berries, roadLookup })
   houseOfCulture({
     frame, scene, H, roof, assets, season, rod, apron, solid, plants, asphalt, surface, Batch,
     gravel, strip, footway, roadLookup, petals,
@@ -1131,6 +1137,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   streetMarket({ frame, scene, H, rod, tops, asphalt, surface, Batch, glass: shopGlass, plants, petals })
   gagarinaCourt({ data, H, frame, strip, asphalt, apron, gravel, footway, rod, cable, solid, plants, roadLookup })
   const redWalls = new Batch()
+  if (data.buildings.some(([id]) => id === towerId)) waterTower({ V, solid, brick: redWalls, boulder, plants, petals, roadLookup, H })
   const updateSunShop = sunShop({ brick: redWalls, glass: shopGlass, frame, rod, H, tops, scene, solid, surface, assets, Batch, season, apron })
   shopYard({ frame, rod, H, scene, surface, assets, Batch, season, plants, cable })
   // The central and northern courts share the same two material batches.
@@ -1813,7 +1820,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   // Preserve the procedural seed after retiring the old ring of fourteen rocks.
   for (let k = 0; k < 14; k++) rand()
   const wind = stonemason({ scene, frame, H, rod, assets, season, plants, solid, Batch, apron, surface })
-  avenue({ roads: data.roads, lookup: roadLookup, H, plants, rod, frame, solid })
+  avenue({ roads: data.roads, lookup: roadLookup, H, plants, rod, frame })
   crossingDetails({ solid, plants, paths: works.paths, handrails: works.handrails, frame, rod, cable, H, tops, season, assets, scene, Batch })
   const { height: residentialHeight, updateShops: updateFronts, rooms: fronts } = residences({
     redWalls,
@@ -1924,6 +1931,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     wind,
     updateBeach,
     dandelions: petals.finish(scene),
+    berries: berries.finish(scene),
     updateTrain,
     updateMarket,
     updateSunShop,

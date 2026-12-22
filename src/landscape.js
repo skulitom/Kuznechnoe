@@ -50,6 +50,8 @@ import { courtLawn } from './courtGardens.js'
 import { bankSurface, forkMargin } from './gagarinaFork.js'
 import { inClearing } from './ridges.js'
 import { onPionerskaya } from './pionerskaya.js'
+import { onStreet, trodden } from './pionerskayaPlan.js'
+import { lotMeadow } from './waterTowerPlan.js'
 import { onStadium, schoolClearing, schoolRegrowth } from './stadiumPlan.js'
 import { powerClearing, onPowerApron } from './substationPlan.js'
 import { inStationYard } from './stationYard.js'
@@ -246,6 +248,9 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       // Mown island flanking the bus bay, between the uphill lane and 41К-160.
       float island=smoothstep(1493.,1508.,town.x)*(1.-smoothstep(1577.,1586.,town.x));
       island*=smoothstep(60.,66.,town.y)*(1.-smoothstep(72.,80.,town.y+.36*(town.x-1575.)));
+      // The lawns along Pionerskaya, from the school to the bend.
+      vec2 along=mat2(.9371,-.3491,-.3491,-.9371)*(town-vec2(1047.4,395.3));
+      lawn=max(lawn,smoothstep(2.,14.,along.x)*(1.-smoothstep(246.,268.,along.x))*smoothstep(-22.,-13.,along.y)*(1.-smoothstep(17.,31.,along.y)));
       diffuseColor.rgb*=mix(vec3(1.),vec3(.51,1.08,.87),max(lawn,island));
       // The school court and east edge of Gagarina include patches of
       // lawn within the coarse tree-cover raster.
@@ -1141,7 +1146,7 @@ export function forest(
       inStationYard(x, z) ||
       stationClearing(x, z) ||
       powerClearing(x, z, Math.min(3.7, h * 0.31)) ||
-      onPionerskaya(x, z) ||
+      onPionerskaya(x, z) || onStreet(x, z) || lotMeadow(x, z) ||
       schoolClearing(x, z) ||
       (x > -858 && x < -775 && z > -1545 && z < -1513) ||
       (x > 570 && x < 589 && z < -119 && z > -142) ||
@@ -1523,7 +1528,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
             continue
           if (a > -847 && a < -772 && b > -1554 && b < -1507) continue
           if (onEastSite(a, b) || atShop(a, b) || onExercisePad(a, b) || inGrocer(a, b)) continue
-          if (inGarden(a, b, 0.61) || onPlaza(a, b) || roads.blocked(a, b, line, 1.12)) continue
+          if (inGarden(a, b, 0.61) || onPlaza(a, b) || trodden(a, b) || roads.blocked(a, b, line, 1.12)) continue
           positions.push(a, H(a, b) - 0.06, b, h)
           // Low tufts reach the worn margins in clumps, with clear runs
           // between them. Reuse the verge samples to keep the planting seed.
