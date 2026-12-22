@@ -108,5 +108,22 @@ export function windowBays(side, { school, panel, id }) {
       if (loggia) i++
     }
   }
-  return bays.sort((a, b) => a.u - b.u)
+  bays.sort((a, b) => a.u - b.u)
+  // At No. 7 the grocer's corner has a plain upper wall. The next
+  // balcony pair has the pharmacy entrance under its right-hand bay.
+  if (id === 23984021 && stairs.length) {
+    for (const b of bays) if (b.u > L - 6) b.balcony = false
+    const pharmacy = bays.filter(b => b.balcony).at(-1)
+    if (pharmacy) pharmacy.pharmacy = true
+  }
+  for (const [j, bay] of bays.entries()) {
+    if (!bay.balcony) continue
+    // Allow for projecting slab edges and the coping on both neighbours.
+    const spacing = Math.min(
+      bay.u - (bays[j - 1]?.u ?? -Infinity),
+      (bays[j + 1]?.u ?? Infinity) - bay.u,
+    )
+    bay.span = bay.loggia ? 5.58 : Math.min(2.96, spacing - .24, 2 * Math.min(bay.u, L - bay.u) - .16)
+  }
+  return bays
 }

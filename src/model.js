@@ -40,7 +40,6 @@ import { bathId, onBathSteps } from './bathPlan.js'
 import { sunShop, finishBrickwork } from './sunShop.js'
 import { shopYard } from './shopYard.js'
 import { shopWalks, shopVerges } from './shopApproaches.js'
-import { nursery } from './central.js'
 import { centralFloor } from './centralPlan.js'
 import { creekFloor } from './creekPlan.js'
 import { roofField } from './roofWalk.js'
@@ -255,6 +254,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     )
       return
     if (
+      kind === 'kindergarten' ||
       plots.has(id) ||
       isGarage(id) ||
       id === shopId ||
@@ -299,7 +299,6 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     const y = Math.max(...ring.map((p) => H(...p))) + h
     const tall = levelsKnown > 1
     const shed =
-      id !== 139743556 &&
       (kind === 'garages' || (length > 30 && !tall)) &&
       kind !== 'retail' &&
       kind !== 'office'
@@ -309,7 +308,6 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     if (id === powerGarage) color = 0xb3ac96
     if (kind === 'school' || cladding === 'brick') color = 0xfffaf1
     if (id === 137880282 || id === 223392936) color = 0xedba72
-    if (id === 139743556) color = 0xefe7c9
     let roof = tall
       ? pick([0x817971, 0x918d82, 0x666766, 0x7e827f, 0x9b715b])
       : pick([0x913f32, 0x7e5846, 0x696b67, 0x384f55, 0xb6593a, 0x697776, 0x427973])
@@ -328,7 +326,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       else solid.face(face(y - h + 0.59, y), color)
       // End the facade exactly at the fascia. A coplanar overlap here
       // made the brick and roof colours alternate with camera movement.
-      solid.face(face(y, y + 0.24), id === 139743556 ? 0x777977 : roof)
+      solid.face(face(y, y + 0.24), roof)
       if (tall && len > 16) {
         const angle = atan2(q[1] - p[1], q[0] - p[0])
         const mid = mix(p, q, 0.43)
@@ -348,7 +346,6 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
           }
       }
     }
-    if (id === 139743556) nursery({ ring, y, frame, rod, tops })
     const flat = ring.map((p) => new T.Vector2(...p))
     tops.face(
       ring.map(([x, z]) => [x, y + 0.23, z]),

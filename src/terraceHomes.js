@@ -546,9 +546,41 @@ export function shopCorner({ id, L, angle, box, local, doors, image }, skin) {
   }
 }
 
+// The pharmacy shares the block with the corner grocer. A short sideways
+// flight fits under the two neighbouring balconies and leaves the walk clear.
+export function pharmacySteps({ u, at, base, local, angle, box, rod, image, steps, terrace, porchLight }) {
+  const reach = 1.63, tread = .315
+  const ground = at(u - 2.2, .85) + .052
+  const landing = ground + .64
+  const metal = 0x464e4f
+  terrace(u - .62, 0, 3.69, reach + .18)
+  for (let j = 0; j < 4; j++) {
+    const width = j ? tread : 2.14
+    const center = j ? u - 1.07 - (j - .5) * tread : u
+    const height = landing - .16 * j
+    const low = ground - .32
+    box(center, (low + height) / 2, reach / 2, width, height - low, reach, 0x89847d)
+    box(center, height - .029, reach / 2, width + .026, .074, reach + .045, 0xbdb8ac)
+    steps.add(local(center, 0, reach / 2), angle, width + .001, reach, base + height)
+    const post = center + (j ? 0 : .98)
+    box(post, height + .45, reach, .044, .92, .047, metal)
+  }
+  box(u - .99, landing + .45, reach, .044, .92, .047, metal)
+  for (const h of [.47, .91]) {
+    box(u, landing + h, reach, 2.142, .043, .048, metal)
+    box(u + .99, landing + h, reach / 2, .047, .043, reach, metal)
+    rod(local(u - 1.07, landing + h, reach), local(u - 2.015, landing + h - .48, reach), .025, metal)
+  }
+  box(u, landing + 1.06, .087, 1.86, 2.16, .2, 0x36594c)
+  image(30, u, landing, 1.74, 2.08, .2)
+  for (const sign of [-1, 1]) box(u + sign * .096, landing + .99, .256, .04, .36, .12, 0xd6d3cb)
+  box(u, 3.218, .83, 2.85, .115, 1.75, 0x545c51)
+  porchLight(u, 3.09)
+}
+
 // West shop entrance of No. 7, facing the pedestrian crossing. The sign,
 // window decals and price cards share a small atlas in this wall's frame.
-export function cornerGrocer({ Batch, surface, scene, face, box, u, landing, L, image }) {
+export function cornerGrocer({ Batch, surface, scene, face, box, u, landing, L, image, pharmacy }) {
   const print = surface(1024, 512, (c) => {
     c.textAlign = 'center'
     c.shadowColor = '#251a17'
@@ -637,8 +669,9 @@ export function cornerGrocer({ Batch, surface, scene, face, box, u, landing, L, 
   box(u - 1.04, 2.847, 0.245, 3.73, 0.047, 0.055, 0x4a4341)
   label(u - 1.04, 2.614, 3.73, 0.542, 0.304, 0, 0, 1024, 153)
   label(window + 0.28, 1.69, 0.54, 0.54, 0.203, 31, 310, 239, 512)
-  const pharmacy = u - 12.31
-  box(pharmacy, 2.968, 0.172, 2.914, 0.633, 0.324, 0x424c43)
-  label(pharmacy, 2.69, 2.86, 0.573, 0.344, 1, 181, 614, 305)
+  if (pharmacy) {
+    box(pharmacy, 2.995, 1.703, 2.914, .552, .132, 0x424c43)
+    label(pharmacy, 2.744, 2.86, .507, 1.78, 1, 181, 614, 305)
+  }
   decals.finish(scene, print, { alphaTest: 0.31 })
 }

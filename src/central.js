@@ -245,9 +245,119 @@ export function centralYards({
   }
 }
 
-// Low H-shaped kindergarten. Two long hipped roofs over the wings,
-// short transverse link, with the same mapped outline as the walls.
-export function nursery({ ring, y, frame, rod, tops }) {
+// The long wall at 6А drops almost three metres towards its north end.
+// Keep window heads level. Let each entry descend to its own landing.
+export function nurseryWall({
+  index, L, angle, base, bottom, eaves, levels,
+  local, box, face, image, windowFrame, porchLight, at, shadow, terrace, bricks, concrete, steps, rod, tops,
+}) {
+  const west = levels === 1
+  const gable = west && [0, 4, 6, 10].includes(index)
+  const bays = gable ? 3 : Math.round(L / 3.55)
+  const span = L / bays
+  const paint = west ? 0x477369 : 0x42677a
+  const skirt = 0.31
+  const repeat = L / 5.08, v = (eaves - skirt) / 1.19
+  const blocks = Math.round(L / 3.1), rows = (bottom - skirt) / 1.36
+  concrete.face(face(0, L, bottom, skirt), west ? 0x8d867b : 0x858789,
+    [0, rows, blocks, rows, blocks, 0, 0, 0])
+  bricks.face(face(0, L, skirt, eaves), west ? 0xffe2b5 : 0xfff8e1, [0, 0, repeat, 0, repeat, v, 0, v])
+  box(L / 2, eaves + .08, .018, L, .33, .13, 0xd8d5c6)
+  box(L / 2, eaves + .21, .047, L + .1, .077, .27, 0x52595a)
+  if (!west) box(L / 2, 3.63, .028, L, .13, .103, 0xc1bca8)
+
+  function entry(u) {
+    const landing = 1.42, tread = .31, width = 2.56
+    const rise = Math.max(.28, Math.min(1.02, .43 - at(u, landing)))
+    const count = Math.round(rise / .15)
+    const depth = landing + (count - 1) * tread
+    const step = rise / count
+    const low = at(u, depth) + .052
+    const y = low + rise
+    terrace(u, depth, width + .22, .94)
+    for (let j = 0; j < count; j++) {
+      const run = j ? tread : landing
+      const w = landing + j * tread - run / 2
+      const top = y - j * step
+      box(u, (top + bottom) / 2, w, width, top - bottom, run, 0x938e84)
+      box(u, top - .038, w + run / 2 - .045, width + .046, .071, .137, 0xc9c4b8)
+      steps.add(local(u, 0, w), angle, width, run + .001, base + top)
+    }
+
+    // Paired glazed leaves, enamel plaque and a painted steel hood.
+    const canopy = y + 2.62
+    shadow(u, canopy, 3.43, 1.56)
+    porchLight(u, canopy - .206)
+    box(u, y + 1.22, .071, 2.04, 2.44, .16, paint)
+    image(30, u, y + .014, 1.88, 2.32, .162)
+    image(west ? 29 : 28, u + 1.32, y + 1.45, .51, .38, .114)
+    box(u, canopy - .076, .94, 3.06, .14, 1.94, 0xe1dcc7)
+    box(u, canopy, .94, 3.15, .095, 2.04, paint)
+    tops.roof.awning(local, u, canopy + .048, .94, 3.15, 2.04)
+    for (const s of [-1, 1]) {
+      box(u + s * .104, y + 1.09, .213, .033, .358, .056, 0xc4bda6)
+      for (const h of [.94, 1.24]) box(u + s * .104, y + h, .178, .032, .035, .082, 0x5a574f)
+      const x = u + s * 1.19
+      rod(local(x, y + 1.86, .075), local(x, canopy - .14, 1.43), .035, paint)
+      for (const h of [.56, .91]) {
+        rod(local(x, y + h, .022), local(x, y + h, landing), .027, paint)
+        rod(local(x, y + h, landing), local(x, low + step + h, depth), .027, paint)
+      }
+      for (const [w, height] of [[.26, y], [landing - .06, y], [depth - .06, low + step]])
+        box(x, height + .45, w, .047, .936, .047, paint)
+    }
+  }
+
+  for (let j = 0; j < bays; j++) {
+    const u = (j + .5) * span
+    const door = west ? gable && j === 1 :
+      (index === 0 && (j === 6 || j === 11)) || (index === 5 && j === 3)
+    const w = Math.min(2.56, span * .74)
+    if (door) entry(u)
+    else if (at(u, .2) < -.64) {
+      // Grilles in the exposed plinth, never behind the approach steps.
+      image(31, u, -.424, 1.11, .5, .055)
+      box(u, -.445, .094, 1.18, .055, .205, 0xaaa699)
+    }
+    for (let level = door ? 1 : 0; level < levels; level++) {
+      const sill = (west ? 1.14 : .98) + level * 3.32
+      const h = west ? 2.34 : 2.16
+      const variant = (index * 3 + j * 5 + level * 3) % 8
+      image(8 + variant, u, sill, w, h, .073)
+      windowFrame(u, sill, w, h, 0xd9d2bc)
+      box(u, sill - .045, .118, w + .16, .089, .275, 0xe7e5db)
+      shadow(u, sill, w + .36, .32)
+      if (variant % 4 !== 2) box(u, sill + h * .77, .086, w * .847, .056, .045, 0xe5e3da)
+    }
+  }
+
+  // Folded drain shoes at grade, with collars below the eaves.
+  if (L > 16 || gable) for (const u of [.24, L - .24]) {
+    const low = at(u, .32) + .34
+    rod(local(u, low, .14), local(u, eaves + .18, .14), .069, 0x8f9695)
+    rod(local(u, low, .14), local(u, low - .16, .4), .073, 0x777e7c)
+    for (let y = eaves - .28; y > low; y -= 2.83)
+      box(u, y, .124, .163, .048, .207, 0x565d58)
+  }
+}
+
+export function nurseryRoof({ ring, levels, y, frame, rod, tops }) {
+  tops.face(
+    ring.map(([x, z]) => [x, y + .23, z]),
+    0x757976, null,
+    T.ShapeUtils.triangulateShape(ring.map(p => new T.Vector2(...p)), []).flat(),
+  )
+  if (levels === 2) {
+    const [x, z] = ring[0]
+    const angle = Math.atan2(ring[1][1] - z, ring[1][0] - x)
+    const { box } = frame(x, y, z, angle)
+    for (const u of [5, 17, 31, 44]) {
+      box(u, .85, -4.1, 1.3, 1.6, .9, 0xcac0a9)
+      box(u, 1.7, -4.1, 1.55, .2, 1.15, 0x575a55)
+    }
+    return
+  }
+  // Low H-shaped kindergarten. Two hipped wings and a transverse link.
   const roof = (a, b, width, rise) => {
     const length = Math.hypot(a[0] - b[0], a[1] - b[1])
     const { local, box } = frame(a[0], y, a[1], Math.atan2(b[1] - a[1], b[0] - a[0]))
@@ -273,14 +383,4 @@ export function nursery({ ring, y, frame, rod, tops }) {
   roof(mid(0, 1), mid(11, 10), 7.23, 2.93)
   roof(mid(4, 5), mid(7, 6), 7.19, 2.96)
   roof(mid(2, 9), mid(3, 8), 3.97, 2.24)
-  for (const i of [0, 4, 6, 10]) {
-    const a = ring[i],
-      b = ring[(i + 1) % 12]
-    const { box } = frame(a[0], y, a[1], Math.atan2(b[1] - a[1], b[0] - a[0]))
-    box(0.3, -1.92, 0.136, 0.167, 4.08, 0.164, 0x888d89)
-    box(6.43, -2.96, 0.06, 1.92, 2.62, 0.184, 0x586560)
-    box(6.43, -1.46, 0.74, 3.19, 0.174, 2.1, 0x777675)
-    box(6.43, -1.59, 1.77, 3.21, 0.19, 0.132, 0xe6d8bd)
-    for (const k of [-1, 1]) box(6.43 + 1.26 * k, -2.83, 1.44, 0.096, 2.71, 0.096, 0x466657)
-  }
 }

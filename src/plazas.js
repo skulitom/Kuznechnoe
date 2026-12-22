@@ -273,6 +273,11 @@ export function onPlaza(x, z) {
   if (x > 986 && x < 1048 && z > -438 && z < -372) return true
   if (x > 1217 && x < 1258 && z > -154 && z < -125) return true
   if (x > 1057 && x < 1081 && z > -180 && z < -147) return true
+  // Paved strip at No. 7, from the grocer past the pharmacy steps.
+  if (x > 1143 && x < 1196 && z > -149 && z < -123) {
+    const offset = z + 143.2 - (x - 1144.1) * 19.2 / 50.5
+    if (offset > -4.1 && offset < .48) return true
+  }
   if (Math.abs(x - 1100) < 50 && Math.abs(z + 132) < 75) {
     const [u, w] = planCoordinates(club, x, z)
     // Keep generated pines out of the nursery's entrance and sand pads.

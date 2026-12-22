@@ -15,7 +15,7 @@ import { elevations, windowBays, landings } from './frontage.js'
 import { fittings, masonry } from './masonry.js'
 import { oldHouses, panelHouse, longHouse, historicBays, archedBays } from './pionerskaya.js'
 import { cornerHouse } from './cornerHouse.js'
-import { cornerGrocer } from './terraceHomes.js'
+import { cornerGrocer, pharmacySteps } from './terraceHomes.js'
 import { localFrontages } from './shops.js'
 import { doorParts } from './doorParts.js'
 import { railHip as stationHips } from './eastLayout.js'
@@ -23,6 +23,7 @@ import { eastHomes, easternHeights } from './eastHomes.js'
 import { courts } from './courts.js'
 import { westHomes } from './westHomes.js'
 import { paving } from './paving.js'
+import { nurseryWall, nurseryRoof } from './central.js'
 
 const { sin, cos, round, min, max, abs } = Math
 const white = 0xffffff
@@ -34,6 +35,7 @@ function hardware(scene) {
   const m = new T.Matrix4()
   const unit = new T.BoxGeometry()
   const material = new T.MeshLambertMaterial()
+  material.userData.streetObjects = true
   function at(local, angle) {
     return (u, v, w, width, height, depth, color) => {
       const p = local(u, v, w)
@@ -74,6 +76,7 @@ export function residences({
   const materials = masonry(surface, assets)
   const atlas = fittings(surface, assets, data.buildings, data.architecture)
   const steps = landings()
+  const enclosedBalconies = []
   const pioneer = pioneerHomes({ scene, assets, rod, solid, steps, Batch })
   const east = eastHomes(scene, assets, rod, steps)
   const court = courts(scene, assets, rod, steps)
@@ -108,7 +111,8 @@ export function residences({
   const pavingColor = new T.Color(0xcac4b9)
 
   function building([id, ring, kind, levels, cladding]) {
-    const info = data.architecture[id]
+    const nursery = kind === 'kindergarten'
+    const info = data.architecture[id] ?? (nursery ? { entrances: [] } : null)
     if (!info) return
     let seed = id
     const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -145,7 +149,9 @@ export function residences({
             : 0xfffdf5
     const n = levels || 3
     const heights = entries.map(([j]) => H(...ring[j])).sort((a, b) => a - b)
-    const base = heights[Math.floor(heights.length / 2)] ?? H(...ring[0])
+    const base = nursery
+      ? max(...ring.map(p => H(...p)))
+      : heights[Math.floor(heights.length / 2)] ?? H(...ring[0])
     const bottom = Math.min(...ring.map((p) => H(...p))) - base - 1.2
     const roofRise =
       id === 138475038
@@ -166,6 +172,7 @@ export function residences({
             : 2.96
     const floor = id === house23 ? 1.11 : 0.56
     const eaves =
+      (nursery ? (levels === 1 ? 4.45 : 7.3) : undefined) ??
       pionerEaves.get(id) ??
       easternHeights.get(id) ??
       court.heights.get(id) ??
@@ -188,7 +195,8 @@ export function residences({
 
     for (const side of sides) {
       const { x, z, length: L, angle, doors } = side
-      const { local } = frame(x, base, z, angle)
+      const { local, lamp } = frame(x, base, z, angle)
+      const porchLight = (u, y) => lamp([u, y, .2], [u, y, .65], .37)
       const box = parts.at(local, angle)
       const face = (left, right, lo, hi, w = 0) => [
         local(left, lo, w),
@@ -198,6 +206,11 @@ export function residences({
       ]
       const image = (i, u, y, width, h, w = 0.048, color = white) => {
         glazing.face(face(u - width * 0.5, u + width * 0.5, y, y + h, w), color, atlas.uv(i))
+      }
+      function windowFrame(u, y, w, h, paint) {
+        for (const sign of [-1, 1])
+          box(u + sign * w * .5, y + h / 2, .05, .059, h, .128, paint)
+        box(u, y + h + .022, .059, w + .08, .081, .152, paint)
       }
       function shadow(u, top, width, drop) {
         const l = max(0.018, u - width * 0.5),
@@ -219,6 +232,13 @@ export function residences({
         paving(apron, [xy(l, 0), xy(l, w + depth), xy(r, w + depth), xy(r, 0)], 0.052, pavingColor, H)
       }
 
+      if (nursery) {
+        nurseryWall({
+          index: sides.indexOf(side), L, angle, base, bottom, eaves, levels,
+          local, box, face, image, windowFrame, porchLight, at, shadow, terrace, bricks, concrete, steps, rod, tops,
+        })
+        continue
+      }
       // Panel joints are tied to storeys, brick courses to real wall length.
       const repeat = historical ? L / 9 : panel ? max(1, round(L / 3.16)) : L / 5.08
       const v = historical ? 0.956 : (eaves - floor) / (panel ? pitch : 1.19)
@@ -395,7 +415,16 @@ export function residences({
         if (L > 10) rod(local(0, 3.45, 0.106), local(L, 3.45, 0.106), 0.022, 0x564e3d)
       }
       const bays = historical ? historicBays(side, id) : windowBays(side, { school, panel, id })
-      for (const { u, stair, wide, balcony, end, loggia, vent, hood } of bays) {
+      const pharmacy = bays.find(b => b.pharmacy)?.u
+      if (pharmacy) {
+        pharmacySteps({ u: pharmacy, at, base, local, angle, box, rod, image, steps, terrace, porchLight })
+        // End the conduits at the junction box before the stair window.
+        const junction = L - 7
+        box(junction, 3.46, .079, .24, .297, .18, 0x716f66)
+        for (const y of [3.42, 3.5])
+          rod(local(junction, y, .108), local(L, y, .108), .023, 0x494039)
+      }
+      for (const { u, stair, wide, balcony, span, end, loggia, vent, hood } of bays) {
         for (let i = 0; i < n; i++) {
           const y = floor + i * pitch
           if (
@@ -434,34 +463,49 @@ export function residences({
             }
           }
           const onBalcony = balcony && i >= (end ? 2 : 1)
-          const pane = (wide && !school ? 8 : 0) + Math.floor(random() * 8)
+          if (onBalcony) width = 2.13
+          const variant = Math.floor(random() * 8)
+          if (!i && u === pharmacy) continue
+          const pane = stair ? 3 : ((wide || onBalcony) && !school ? 8 : 0) + variant
           const trim =
             historical && pane % 3 === 0 ? 0x779d97 : historical && pane % 3 === 1 ? 0x957d69 : 0xfffdf5
           image(pane, u, sill, width, height, school ? 0.111 : 0.065, stair ? 0xbdb6ac : trim)
-          box(u, sill - 0.034, 0.104, width + 0.095, 0.078, 0.26, 0xc5bfb2)
+          if (!school && !vent) windowFrame(u, sill, width, height, historical ? 0xc0af99 : 0xaaa89e)
+          if (onBalcony) {
+            // Extend the left sash down to the balcony threshold as a door.
+            const door = u - width * .312
+            box(door, y + .46, .061, .76, .78, .14, 0xd5d3c8)
+            box(door, y + .47, .137, .6, .53, .033, 0xabaea6)
+            box(u + .37, sill - .028, .104, width - .7, .066, .25, 0xb6b1a8)
+          } else box(u, sill - .034, .104, width + .095, .078, .26, 0xc5bfb2)
           shadow(u, sill, width + 0.33, 0.33)
           if (onBalcony) {
-            const span = loggia ? 5.58 : 2.96
-            const glass =
+            let glass =
               end && cornerStore
                 ? id === 23984021
                   ? u < L / 2 && i === 2
                   : i === 2
                 : !end && (loggia || random() < 0.48)
-            const rail = pick([0xd3d4cd, 0xbbc2b6, 0x8f9d94, 0xa3b3b9, 0x7b756c])
+            let rail = pick([0xd3d4cd, 0xbbc2b6, 0x8f9d94, 0xa3b3b9, 0x7b756c])
+            // Green top and lower enclosures either side of the pharmacy.
+            if (pharmacy && abs(u - pharmacy) < 3) {
+              glass = u === pharmacy || i === 1
+              rail = (u === pharmacy ? i === 3 : i === 1) ? 0x7eaa81 : 0xd2cfc1
+            }
+            if (id === 23984021 && end) rail = 0xbcc2cd
             const depth = loggia ? 1.23 : 1.059
             const slab = y + 0.02
             shadow(u, slab, span + 0.48, 0.93)
             box(u, slab, depth * 0.48, span + 0.12, 0.147, depth + 0.08, 0xada89c)
             box(u, slab + 0.98, depth, span + 0.055, 0.061, 0.067, 0x484949)
-            for (const sign of [-1, 1]) {
-              const edge = u + sign * (span / 2 - 0.033)
-              box(edge, slab + 0.54, depth / 2, 0.07, 0.93, depth, glass ? rail : 0x6b6e69)
-            }
             if (glass) {
+              const first = glazing.vertices.length / 3
               box(u, slab + 0.53, depth, span, 0.88, 0.085, rail)
-              for (let j = 0; j < span; j += 0.23)
-                box(u - span / 2 + j, slab + 0.54, depth + 0.049, 0.022, 0.84, 0.023, 0x77766c)
+              if (id === 23984021) {
+                for (let j = 1; j <= 5; j++)
+                  box(u, slab + .09 + j * .146, depth + .047, span, .019, .022, 0x878882)
+              } else for (let j = .11; j < span; j += .23)
+                box(u - span / 2 + j, slab + .54, depth + .049, .022, .84, .023, 0x77766c)
               const count = loggia ? 2 : 1
               for (let j = 0; j < count; j++)
                 image(
@@ -473,10 +517,26 @@ export function residences({
                   depth,
                   0xd8e2e2,
                 )
-              for (const sign of [-1, 1])
-                box(u + sign * (span / 2 - 0.033), slab + 1.88, depth / 2, 0.068, 1.81, depth, 0x899497)
+              for (const sign of [-1, 1]) {
+                const edge = u + sign * (span / 2 - .033)
+                box(edge, slab + .54, depth / 2, .07, .93, depth, rail)
+                box(edge, slab + 1.85, depth, .094, 1.77, .105, 0xd0d1c6)
+                const point = (h, w) => local(edge, slab + h, w)
+                glazing.face(
+                  [point(1, .02), point(1, depth), point(2.72, depth), point(2.72, .02)],
+                  0xbec9cc, atlas.uv((pane + 3) % 8),
+                )
+              }
+              enclosedBalconies.push([first, glazing.vertices.length / 3])
               box(u, slab + 2.77, depth * 0.48, span + 0.14, 0.117, depth + 0.14, 0xb8b8ad)
             } else {
+              for (const sign of [-1, 1]) {
+                const edge = u + sign * (span / 2 - .016)
+                for (const h of [.19, .98])
+                  box(edge, slab + h, depth / 2, .049, .05, depth, 0x404846)
+                for (let j = 0; j < 6; j++)
+                  box(edge, slab + .53, depth * (j + .22) / 6, .034, .92, .034, 0x3d4444)
+              }
               for (let j = 0; j <= 17; j++)
                 box(u + span * (j / 17 - 0.5), slab + 0.5, depth, 0.029, 0.92, 0.038, 0x3d4444)
               box(u, slab + 0.19, depth, span, 0.046, 0.045, 0x333b3c)
@@ -495,7 +555,7 @@ export function residences({
         box(u, landing + 1.1, 0.061, width + 0.22, 2.33, 0.22, 0x49433f)
         const style =
           cornerStore && (id === 23984021 || !shop) ? 21 : shop ? 26 : 20 + Math.floor(random() * 4)
-        if (grocer) cornerGrocer({ Batch, surface, scene, face, box, u, landing, L, image })
+        if (grocer) cornerGrocer({ Batch, surface, scene, face, box, u, landing, L, image, pharmacy })
         else {
           image(style, u, landing, width, 2.22, 0.197)
           if (cornerStore && shop && style === 21) doorParts(box, u, landing, 0.197, width, 2.22, style)
@@ -506,13 +566,21 @@ export function residences({
           box(u, head + 0.13, 0.751, width + 1.21, 0.16, 1.68, 0x56514c)
           box(u, head + 0.21, 0.75, width + 1.33, 0.065, 1.78, 0x7f817b)
           tops.roof.awning(local, u, head + 0.2425, 0.75, width + 1.33, 1.78)
-          box(u, head - 0.024, 0.196, 0.31, 0.104, 0.168, 0xf4e7c6)
+          porchLight(u, head - .011)
           for (const dir of [-1, 1]) {
             const s = u + dir * (width * 0.5 + 0.32)
             rod(local(s, head - 0.55, 0.07), local(s, head + 0.03, 1.22), 0.033, 0x565555)
           }
-          if (atlas.ids.has(id) && type === 'staircase') {
-            image(atlas.ids.get(id), u + width * 0.5 + 0.45, landing + 1.46, 0.49, 0.365, 0.091)
+          if (type === 'staircase' && !school) {
+            // Painted door surround, enamel address plate and communal noticeboard.
+            const casing = panel ? 0x657380 : 0x727368
+            for (const s of [-1, 1])
+              box(u + s * (width / 2 + .282), landing + 1.11, .035, .52, 2.27, .087, casing)
+            if (atlas.ids.has(id))
+              image(atlas.ids.get(id), u + width / 2 + .327, landing + 1.17, .444, .333, .098)
+            const left = u - width / 2 - .327
+            box(left, landing + 1.24, .106, .49, .4, .072, 0x393c3e)
+            image(atlas.notices, left, landing + 1.06, .467, .357, .151)
           }
         }
         const count = max(1, min(6, round((landing - at(u, 1.6)) / 0.15)))
@@ -520,10 +588,12 @@ export function residences({
         for (let i = 0; i < count; i++) {
           const rise = landing - i * 0.15
           const depth = 1.12 + 0.304 * i
+          const run = i ? .304 : 1.12
+          const center = depth - run / 2
           const low = min(at(u, depth), at(u, 0), rise) - 0.58
-          box(u, (low + rise) / 2, depth / 2, stairWidth, rise - low, depth, 0x908a81)
+          box(u, (low + rise) / 2, center, stairWidth, rise - low, run, 0x908a81)
           box(u, rise - 0.04, depth - 0.104, stairWidth + 0.055, 0.082, 0.275, 0xb7afa0)
-          steps.add(local(u, 0, depth / 2), angle, stairWidth, depth, base + rise)
+          steps.add(local(u, 0, center), angle, stairWidth, run + .001, base + rise)
         }
         terrace(u, 1.65, stairWidth + 0.31, school ? 5.8 : 1.24)
       }
@@ -536,7 +606,9 @@ export function residences({
       }
     }
 
-    if (pitched || id === 138475038) {
+    if (nursery) {
+      nurseryRoof({ ring, levels, y: base + eaves, frame, rod, tops })
+    } else if (pitched || id === 138475038) {
       const { local, box } = frame(front.x, base, front.z, front.angle)
       const L = front.length
       const width = id === 138475038 ? 14.74 : sides[(sides.indexOf(front) + 1) % sides.length].length
@@ -614,7 +686,7 @@ export function residences({
         }
     }
   }
-  for (const b of data.buildings) if (data.architecture[b[0]]) building(b)
+  data.buildings.forEach(building)
   brickWing({ frame, rod, scene, Batch, surface, bricks, concrete, redWalls, tops, glazing, atlas, apron })
   bathhouse({ data, frame, rod, solid, tops, apron, redWalls, glazing, atlas, steps, scene, Batch, surface })
   localFrontages({ data, H, frame, rod, tops, solid, apron, glazing, atlas, steps })
@@ -690,6 +762,8 @@ export function residences({
     const n = Math.sin(panes.getX(i) * 12.89 + panes.getY(i) * 3.3 + panes.getZ(i) * 7.41) * 44752
     room.fill(n - Math.floor(n), i, i + 4)
   }
+  // Front and side panes of an enclosure belong to the same room.
+  for (const [first, end] of enclosedBalconies) room.fill(room[first], first, end)
   windows.geometry.setAttribute('room', new T.BufferAttribute(room, 1))
   windows.material.userData.homeWindows = 'atlas'
   // Only the upper atlas cells are glazing. A grazing view catches more
@@ -702,8 +776,15 @@ export function residences({
         '#include <opaque_fragment>',
         `
       vec2 cell=vec2(vMapUv.x*8.,(1.-vMapUv.y)*atlasRows);
-      vec2 edge=abs(fract(cell)-.5);
-      float glass=(1.-step(20.,floor(cell.x)+floor(cell.y)*8.))*(1.-smoothstep(.36,.429,max(edge.x,edge.y)));
+      // Match the 256 x 192 fittings atlas. Keep reflections and room
+      // lighting inside the glazing, clear of dividers and transoms.
+      float tile=floor(cell.x)+floor(cell.y)*8.;
+      vec2 px=fract(cell)*vec2(256.,192.);
+      float leaves=2.+floor(tile/8.);
+      float sash=abs(fract((px.x-26.)*leaves/204.)-.5);
+      float glass=(1.-step(20.,tile))*smoothstep(0.,2.,69.-abs(px.y-96.))
+                 *step(abs(px.x-128.),102.)*smoothstep(2.,5.,(.5-sash)*204./leaves);
+      if(mod(tile,4.)==2. || tile>=16.) glass*=smoothstep(2.,4.,abs(px.y-67.));
       vec3 toEye=normalize(vViewPosition);
       float incidence=1.-abs(dot(toEye,normal));
       float up=inverseTransformDirection(-toEye,viewMatrix).y;

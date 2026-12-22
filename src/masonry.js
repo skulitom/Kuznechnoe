@@ -39,6 +39,80 @@ export function masonry(surface, assets) {
   return { brick, concrete }
 }
 
+// Bake the small interior details into the shared panes. They stay fixed
+// behind the reflective surface and cost no extra meshes at street level.
+function dressWindow(g, rect, i) {
+  const style = i % 8
+  const glaze = g.createLinearGradient(0, 27, 0, 165)
+  glaze.addColorStop(0, '#304250b8')
+  glaze.addColorStop(.5, '#25344187')
+  glaze.addColorStop(1, '#1c282bd1')
+  rect(glaze, 26, 27, 204, 138)
+  g.save()
+  g.beginPath()
+  g.rect(26, 27, 204, 138)
+  g.clip()
+  if (style === 1 || style === 6) {
+    const end = style === 1 ? 91 : 140
+    rect('#ccc9b8ab', 26, 27, 204, end - 27)
+    for (let y = 30; y < end; y += 5) {
+      rect('#3c3b375e', 26, y, 204, 1.8)
+      rect('#f0ece255', 26, y + 2, 204, 1.2)
+    }
+    rect('#c4bfb1', 26, end, 204, 3)
+    rect('#f5f3e567', 206, 28, 1.5, end + 6)
+  } else if (style !== 0 && style !== 3) {
+    const cloth = style === 4 ? '#dbc4aca8' : style === 7 ? '#b1bfbaab' : '#ebe5d6ad'
+    for (const dir of [-1, 1]) {
+      g.save()
+      g.translate(dir === 1 ? 26 : 230, 27)
+      g.scale(dir, 1)
+      const w = (style === 5 ? 92 : 56) + dir * (i % 3) * 6
+      const tie = style === 2 || style === 4
+      for (let j = 0; j < w; j += 8) {
+        // Pleats gather towards the tie, then fan back out at the sill.
+        const hem = 137 + 3 * Math.sin(j), waist = tie ? j * .45 : j
+        g.beginPath()
+        g.moveTo(j, 0)
+        g.lineTo(j + 9, 0)
+        g.quadraticCurveTo(j + 10, 38, waist + 8, 93)
+        g.lineTo(j + 8, hem)
+        g.lineTo(j, hem + 2)
+        g.lineTo(waist, 93)
+        g.quadraticCurveTo(j + 1, 39, j, 0)
+        g.fillStyle = cloth
+        g.fill()
+        g.strokeStyle = '#392e3029'
+        g.lineWidth = 1.7
+        g.stroke()
+      }
+      if (tie) rect('#907356', 0, 91, w * .5 + 3, 4)
+      g.restore()
+    }
+  }
+  if ([0, 2, 4, 7].includes(style)) {
+    const x = style === 0 || style === 4 ? 84 : 175
+    g.translate(x, 165)
+    g.scale(i < 8 ? 1 : .78, 1)
+    for (let j = 0; j < 11; j++) {
+      const a = j * 2.4 + i, dx = Math.sin(a) * 24, dy = -35 + Math.cos(a * 4) * 14
+      g.strokeStyle = '#405034'
+      g.beginPath()
+      g.moveTo(0, -9)
+      g.lineTo(dx, dy)
+      g.stroke()
+      g.fillStyle = ['#314333', '#55643c', '#6d7c4d'][j % 3]
+      g.beginPath()
+      g.ellipse(dx, dy, 5, 11, Math.sin(a), 0, 2 * Math.PI)
+      g.fill()
+    }
+    rect(style === 2 ? '#b7b4a2' : '#955e47', -13, -17, 26, 17)
+    rect('#271b1845', -13, -17, 8, 17)
+    rect(style === 2 ? '#d8d4c6' : '#bf8060', -16, -18, 32, 5)
+  }
+  g.restore()
+}
+
 // Shared atlas of local window reflections, doorway finishes, shop and street
 // plates. A margin around each tile keeps neighbours out of the mip levels.
 export function fittings(surface, assets, buildings, architecture) {
@@ -46,8 +120,9 @@ export function fittings(surface, assets, buildings, architecture) {
     ([id, , , , , number]) => number && (architecture[id] || id === 223392967 || id === 223392934),
   )
   const ids = new Map(plates.map(([id], i) => [id, i + 32]))
+  const notices = plates.length + 32
   const cols = 8,
-    rows = Math.ceil((plates.length + 32) / cols)
+    rows = Math.ceil((notices + 1) / cols)
   const texture = surface(cols * 256, rows * 192, (g, w, h) => {
     const rect = (c, ...dims) => {
       g.fillStyle = c
@@ -69,7 +144,7 @@ export function fittings(surface, assets, buildings, architecture) {
       [476, 180, 42, 58],
       [546, 165, 49, 53],
     ]
-    for (let i = 0; i < 32 + plates.length; i++) {
+    for (let i = 0; i <= notices; i++) {
       g.save()
       g.translate((i % cols) * 256, Math.floor(i / cols) * 192)
       rect('#6e6961', 0, 0, 256, 192)
@@ -83,16 +158,7 @@ export function fittings(surface, assets, buildings, architecture) {
         rect('#4a443c', 14, 14, 228, 160)
         rect(trim, 19, 20, 218, 152)
         g.drawImage(assets.school.image, ...photo[i % 8], 26, 27, 204, 138)
-        rect(['#15212947', '#24374036', '#33424812', '#2232304a'][i % 4], 26, 27, 204, 138)
-        // Uneven curtains and the shadow from the lintel.
-        if (i % 3 !== 0) {
-          const curtain = g.createLinearGradient(24, 0, 100, 1)
-          curtain.addColorStop(0, '#e8ded492')
-          curtain.addColorStop(0.29, '#d4cdb868')
-          curtain.addColorStop(0.72, '#e6e2d968')
-          curtain.addColorStop(1, '#c2bfb50f')
-          rect(curtain, 26, 27, 65, 138)
-        }
+        dressWindow(g, rect, i)
         for (let j = 1; j < leaves; j++) {
           const x = 26 + (204 * j) / leaves
           rect('#45453e', x - 5, 26, 10, 140)
@@ -208,6 +274,44 @@ export function fittings(surface, assets, buildings, architecture) {
         g.strokeRect(12, 14, 232, 164)
         lettering('ПРИВОКЗАЛЬНАЯ', 24, 62, '#344455')
         lettering('51/1', 96, 150, '#344455')
+      } else if (i === 28 || i === 29) {
+        const ink = i === 28 ? '#294a6a' : '#285548'
+        rect(ink, 0, 0, 256, 192)
+        rect('#eeeada', 11, 12, 234, 168)
+        rect(ink, 15, 16, 226, 160)
+        lettering('ДЕТСКИЙ САД', 26, 52, '#f8f4de')
+        lettering(i === 28 ? '6А' : '4', 106, 150, '#f8f4de')
+      } else if (i === 30) {
+        rect('#362f2c', 0, 0, 256, 192)
+        for (const x of [11, 130]) {
+          rect('#e5e1d6', x, 10, 115, 172)
+          g.drawImage(assets.school.image, ...photo[5], x + 10, 17, 95, 107)
+          rect('#162b37bb', x + 10, 17, 95, 107)
+          rect('#c1beb2', x + 9, 132, 97, 42)
+          rect('#d8d6ce', x + 13, 134, 90, 38)
+          g.fillStyle = '#f7c54a'
+          g.beginPath()
+          g.ellipse(x + 57, 66, 12, 7, 0, 0, 2 * Math.PI)
+          g.fill()
+        }
+      } else if (i === 31) {
+        rect('#484642', 0, 0, 256, 192)
+        rect('#272b2c', 16, 17, 224, 160)
+        for (let x = 23; x < 238; x += 19) rect('#828780', x, 19, 5, 157)
+        for (const y of [54, 138]) rect('#63655e', 15, y, 226, 9)
+      } else if (i === notices) {
+        rect('#353a3f', 0, 0, 256, 192)
+        rect('#5b686e', 11, 11, 234, 170)
+        lettering('ОБЪЯВЛЕНИЯ', 20, 33, '#ede8d8')
+        for (const [x, y, w, h, color] of [
+          [19, 43, 70, 86, '#eae2cb'], [97, 43, 61, 53, '#d8e2e4'],
+          [166, 43, 71, 100, '#ead6ad'], [54, 124, 52, 45, '#fff8e5'], [111, 101, 47, 62, '#eaded5'],
+        ]) {
+          rect(color, x, y, w, h)
+          rect('#535159', x + 7, y + 7, w - 16, 5)
+          for (let line = 19; line < h - 7; line += 6)
+            rect('#807c7a', x + 6, y + line, w - 13 - (line * 7) % 16, 2)
+        }
       } else if (i >= 32) {
         const [id, , , , , number] = plates[i - 32]
         const street = architecture[id] ? architecture[id]['addr:street'] || '' : 'Приозерское шоссе'
@@ -231,5 +335,5 @@ export function fittings(surface, assets, buildings, architecture) {
       b = 1 - (y + 0.965) / rows
     return [l, b, r, b, r, t, l, t]
   }
-  return { texture, uv, ids }
+  return { texture, uv, ids, notices }
 }

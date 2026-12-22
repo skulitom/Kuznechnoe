@@ -1674,6 +1674,67 @@ test('footpath clears the mapped transmission tower and matches the tour', () =>
 })
 
 import { elevations, landings, windowBays } from '../src/frontage.js'
+import { nurseryWall } from '../src/central.js'
+
+test('both nurseries have clear approaches and walkable treads all the way up to each door', () => {
+  const grid = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
+  eastGrade(grid, town)
+  gradeSquare(grid)
+  gradeStadium(grid)
+  const ground = sampler(grid)
+  const player = walker(town, {}, true, ground)
+  const noop = () => {}
+  const steps = landings()
+  const counts = []
+  for (const [, ring, kind, levels] of town.buildings) {
+    if (kind !== 'kindergarten') continue
+    const heights = ring.map(p => ground(...p))
+    const base = Math.max(...heights)
+    let entrances = 0
+    for (const [index, { x, z, length, angle }] of elevations(ring, []).entries()) {
+      const local = (u, y, w) => new THREE.Vector3(
+        x + u * Math.cos(angle) - w * Math.sin(angle), base + y,
+        z + u * Math.sin(angle) + w * Math.cos(angle),
+      )
+      const at = (u, w) => {
+        const p = local(u, 0, w)
+        return ground(p.x, p.z) - base
+      }
+      const doors = [], windows = []
+      nurseryWall({
+        index, L: length, angle, base, levels, eaves: levels === 1 ? 4.45 : 7.3,
+        bottom: Math.min(...heights) - base - 1.2, local, at, steps,
+        image(tile, u, sill, width, height) {
+          if (tile === 30) doors.push({ u, sill })
+          if (tile < 20) windows.push({ u, sill, width, height })
+        },
+        bricks: { face: noop }, concrete: { face: noop }, tops: { roof: { awning: noop } },
+        box: noop, face: noop, rod: noop, shadow: noop, terrace: noop, windowFrame: noop, porchLight: noop,
+      })
+      assert.ok(windows.length)
+      for (const { u, sill } of doors) {
+        entrances++
+        for (const pane of windows)
+          assert.ok(Math.abs(pane.u - u) > pane.width / 2 + 1 || pane.sill > sill + 2.65)
+        const point = w => {
+          const p = local(u, 0, w)
+          return [p.x, p.z]
+        }
+        checkStationLane([point(.65), point(3.65)], player, .41)
+        let previous = ground(...point(3.65))
+        for (let w = 3.65; w >= .6; w -= .061) {
+          const [a, b] = point(w)
+          const level = steps.height(a, b, ground(a, b) + .052)
+          assert.ok(Math.abs(level - previous) < .21, `high step at ${a},${b}`)
+          previous = level
+        }
+        assert.ok(Math.abs(previous - base - sill) < .02)
+      }
+    }
+    counts.push(entrances)
+  }
+  assert.deepEqual(counts.sort(), [3, 4])
+})
 
 test('straight façade runs keep every mapped doorway at its surveyed node', () => {
   let count = 0
@@ -1713,6 +1774,45 @@ test('Yubileynaya and Gagarina retain their different end walls and entrances', 
     assert.ok(Math.max(...y) - Math.min(...y) < 0.65)
   }
 })
+import { pharmacySteps } from '../src/terraceHomes.js'
+
+test('the pharmacy landing at No. 7 sits under separate balconies with a clear side approach', () => {
+  const id = 23984021
+  const ring = town.buildings.find(b => b[0] === id)[1]
+  const side = elevations(ring, town.architecture[id].entrances).find(s => s.doors.length)
+  const bays = windowBays(side, { id })
+  const balconies = bays.filter(b => b.balcony)
+  for (const [i, b] of balconies.entries()) {
+    assert.ok(b.span > 2.4)
+    if (i) {
+      const prev = balconies[i - 1]
+      assert.ok(b.u - prev.u > (b.span + prev.span) / 2 + .14)
+    }
+  }
+  const { u } = bays.find(b => b.pharmacy)
+  assert.ok(u > 37 && u < 39)
+  const { x, z, angle } = side
+  const local = (a, y, w) => new THREE.Vector3(
+    x + a * Math.cos(angle) - w * Math.sin(angle), y,
+    z + a * Math.sin(angle) + w * Math.cos(angle),
+  )
+  const at = (a, w) => {
+    const p = local(a, 0, w)
+    return H(p.x, p.z)
+  }
+  const steps = landings(), noop = () => {}
+  pharmacySteps({ u, at, base: 0, local, angle, steps,
+    box: noop, rod: noop, terrace: noop, image: noop, porchLight: noop })
+  const player = walker(town, {}, true, H)
+  const start = at(u - 2.2, .85) + .052
+  for (const [i, dx] of [-2.2, -1.88, -1.56, -1.23, 0].entries()) {
+    const p = local(u + dx, 0, .85)
+    assert.ok(onPlaza(p.x, p.z))
+    assert.ok(!player.start(p.x, p.z, 0).error)
+    assert.ok(Math.abs(steps.height(p.x, p.z, start) - start - .16 * i) < .001)
+  }
+})
+
 test('the entrance landing and steps work at oblique angles across grid cells', () => {
   const t = landings()
   const angle = -2.77
