@@ -51,6 +51,7 @@ import { bankSurface, forkMargin } from './gagarinaFork.js'
 import { inClearing } from './ridges.js'
 import { onPionerskaya } from './pionerskaya.js'
 import { onStreet, trodden } from './pionerskayaPlan.js'
+import { inHedge, onStreet as onMolodyozhnaya } from './molodyozhnayaPlan.js'
 import { lotMeadow } from './waterTowerPlan.js'
 import { onStadium, schoolClearing, schoolRegrowth } from './stadiumPlan.js'
 import { powerClearing, onPowerApron } from './substationPlan.js'
@@ -1182,7 +1183,7 @@ export function forest(
       inStationYard(x, z) ||
       stationClearing(x, z) ||
       powerClearing(x, z, Math.min(3.7, h * 0.31)) ||
-      onPionerskaya(x, z) || onStreet(x, z) || lotMeadow(x, z) ||
+      onPionerskaya(x, z) || onStreet(x, z) || onMolodyozhnaya(x, z) || lotMeadow(x, z) ||
       schoolClearing(x, z) ||
       (x > -858 && x < -775 && z > -1545 && z < -1513) ||
       (x > 570 && x < 589 && z < -119 && z > -142) ||
@@ -1287,7 +1288,7 @@ export function forest(
     if (onCentreBay(x, z, h * 0.7) || onBendPaving(x, z, h * .7)) continue
     if (k < 8 && d >= 0 && (onHospital(x, z, 0.1 + h * 0.3) || onFireStation(x, z, 0.1 + h * 0.3) || stationGrounds(x, z))) continue
     if (k < 8 && d >= 0 && (onRestHouse(x, z, h * 0.1) || onLawn(x, z) || onCorner(x, z, h * 0.15) || onPineRoad(x, z, h * 0.15) || onMilka(x, z, h * 0.3))) continue
-    if (k < 8 && d >= 0 && roads.blocked(x, z, null, 0.3 + 0.74 * h)) continue
+    if (k < 8 && d >= 0 && !inHedge(x, z) && roads.blocked(x, z, null, 0.3 + 0.74 * h)) continue
     if (pathDistance(x, z) < 1.86 + h * 0.3) continue
     if (onStadium(x, z, 1.5) || powerClearing(x, z, h * 0.55) || onPowerApron(x, z, h * 0.78)) continue
     if (sandTrack(x,z)<1.32+h*.26 || (h > 1.3 && k < 8 && shoreOpening(x, z)) || onPioneerPaving(x, z, 0.55) || inCourt(x, z, 0.68) || byYard(x, z, 0.68) || beachClearing(x, z, 1.46))

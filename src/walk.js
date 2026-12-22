@@ -4,6 +4,7 @@ import { seatTaken, walkers } from './partyPlayers.js'
 import { shopId as marketId, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
 import { hatch, spans } from './pioneerGreen.js'
 import { pionerskaya, streetObstacles } from './pionerskayaPlan.js'
+import { molodyozhnaya, streetObstacles as youthObstacles } from './molodyozhnayaPlan.js'
 import { basin, potRings } from './fountainPlan.js'
 import { novBuildings, yardFences } from './novYards.js'
 import { churchBarriers, parishId } from './churchPlan.js'
@@ -204,6 +205,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   for (const p of eastObstacles(data)) index(p)
   if (hasSun) for (const p of shopObstacles()) index(p)
   if (data.roads?.some(([, , , name]) => name === pionerskaya)) for (const item of streetObstacles()) index(item)
+  if (data.roads?.some(([, , , name]) => name === molodyozhnaya)) for (const item of youthObstacles()) index(item)
   if (data.buildings.some(([id]) => id === schoolId))
     for (const barrier of [...stadiumObstacles(), ...schoolFrontObstacles()]) index(barrier)
   const seats = addLandings(data, terrain ?? (() => 0), (ring, top, winter) => index({ ring, top, winter }))

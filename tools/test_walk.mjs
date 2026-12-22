@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { lamps as pionerskayaLamps } from '../src/pionerskayaPlan.js'
+import { gate as driveGate, lamps as molodyozhnayaLamps } from '../src/molodyozhnayaPlan.js'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { captureMouse, mouseLook, walkLens } from '../src/mouseLook.js'
@@ -5485,7 +5486,7 @@ test('projected balconies and cars block walking while the mapped courtyard path
   }
 })
 
-import { schoolCars, schoolTrees, warnings, lamps, tyreBed, shed, serviceSills } from '../src/schoolLane.js'
+import { schoolCars, schoolTrees, warnings, tyreBed, shed, serviceSills } from '../src/schoolLane.js'
 
 test('the Gagarina service row follows the slope beneath both leaves of each door', () => {
   const [x, z, angle] = shed
@@ -5526,7 +5527,7 @@ test('the school houses and dormitory retain open sight lines and distinct found
     assert.ok(Math.abs(H(x, z) + 1.77 - plinth - eye) < 0.47, [target, plinth, H(x, z)])
     assert.deepEqual(player.start(x, z, 0), { x, z })
   }
-  for (const [x, z] of [...schoolCars, ...schoolTrees, ...warnings, ...lamps, tyreBed, shed])
+  for (const [x, z] of [...schoolCars, ...schoolTrees, ...warnings, tyreBed, shed])
     assert.ok(player.start(x, z, 0).error, [x, z])
   assert.ok(H(1014.3, -307.2) - H(1034.6, -299.6) > 1.2)
 })
@@ -6634,6 +6635,8 @@ test('vehicle roads remain free of solid objects along their centrelines up to t
         if (id === 374 && Math.hypot(x - 377.5, z + 114.5) < 0.75) continue
         // The school's drive meets the shut leaf by its post. Walkers use the gap beside it.
         if (id === 770 && Math.hypot(x - schoolGate[1][0], z - schoolGate[1][1]) < 0.75) continue
+        // The gate on Molodyozhnaya was shut in 2019. Walkers use the open wicket at its side.
+        if (id === 773 && Math.hypot(x - (driveGate[0][0] + driveGate[1][0]) / 2, z - (driveGate[0][1] + driveGate[1][1]) / 2) < 1.2) continue
         assert.fail(`road ${id} at ${x}, ${z} — ${error}`)
       }
     }
@@ -8716,8 +8719,8 @@ test('every roadside pole has a lens, halo and light on the road, including slop
   }
   roadsidePosts(scene, town.roads, H, frame, noop, () => null)
   const posts = scene.children[0]
-  // Pionerskaya has its own row of measured lamps, tested in test_pionerskaya.mjs.
-  assert.ok(posts.count + pionerskayaLamps.length + 1 >= 225, posts.count)
+  // Pionerskaya and Molodyozhnaya have their own rows of measured lamps, tested with each street.
+  assert.ok(posts.count + pionerskayaLamps.length + molodyozhnayaLamps.length + 2 >= 225, posts.count)
   assert.equal(lights.length, posts.count)
   const { glows, field } = streetLighting(scene, lights, climate)
   // The heads are grouped by neighbourhood. Every lamp has exactly one.

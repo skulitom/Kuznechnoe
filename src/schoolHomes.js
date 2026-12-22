@@ -12,6 +12,17 @@ export const schoolRow = new Map([
   [137880257, 9],
 ])
 export const dormitory = 39472086
+// The part of a window picture that can light up at night: middle and size.
+const glass = [0.5, 0.5, 1, 1]
+// Windows inside the pictures of the end walls: share of the wall's length, width and sill.
+const endWindows = {
+  3: [[0.307, 1.35, 4.88], [0.704, 0.95, 4.88], [0.726, 0.9, 1.09]],
+  5: [[0.328, 1.5, 4.71], [0.719, 0.85, 4.71]],
+  7: [[0.303, 1.3, 4.88], [0.716, 0.95, 4.88]],
+  6: [[0.328, 1.45, 4.97], [0.702, 0.95, 4.97], [0.324, 1.5, 1.45], [0.723, 0.95, 1.45]],
+  8: [[0.329, 1.5, 4.97], [0.741, 0.95, 4.97]],
+  9: [[0.358, 1.2, 4.6], [0.589, 1.2, 4.6], [0.84, 1.1, 4.6]],
+}
 const dark = 0x443d36,
   zinc = 0x888c91
 const ends = {
@@ -376,8 +387,13 @@ export function schoolHomes(side, skin) {
   const pane = (u, k, j, w = 1.39) => {
     const y = 1.19 + 3.32 * k
     const [tile, sample] = win[j]
-    photo(tile, sample, u - w / 2, w, y, y + 1.64, 0.043)
+    photo(tile, sample, u - w / 2, w, y, y + 1.64, 0.043, 2, 2, glass)
     sill(u, y, w)
+  }
+  // The same picture again over a window inside a whole-wall picture, so that it can light up.
+  const relight = (tile, project, u, low, bottom, w = 1.24) => {
+    const [a, b] = [u / L - w / 2 / L, u / L + w / 2 / L], [s, t] = [low + 1.5, low].map((y) => (top - y) / (top - bottom))
+    photo(tile, [project(a, s), project(b, s), project(b, t), project(a, t)], u - w / 2, w, low, low + 1.5, 0.031, 2, 2, glass)
   }
   if (end) {
     const [tile, points, y] = ends[no]
@@ -401,6 +417,7 @@ export function schoolHomes(side, skin) {
         )
       if (cut) region(0, cut, no === 5 ? 0.48 : no === 3 ? 0.578 : 0.49)
       if (cut < 1) region(cut, 1, 1)
+      for (const [u, w, low] of endWindows[no]) relight(tile, project, u * L, low, y, w)
     }
     const bays =
       no === 9 ? [0.37, 0.65, 0.87] : no === 5 ? [0.245, 0.61] : no === 7 ? [0.269, 0.703] : [0.246, 0.647]
@@ -498,7 +515,7 @@ export function schoolHomes(side, skin) {
       positions.forEach((f, j) => {
         const [k, q] = panes[order[j]]
         const u = L * f
-        photo(k, q, u - 0.693, 1.386, 1.148, 2.901, 0.043, 3, 3)
+        photo(k, q, u - 0.693, 1.386, 1.148, 2.901, 0.043, 3, 3, glass)
         sill(u, 1.2, 1.348)
       })
       if (no === 3)
@@ -579,6 +596,7 @@ export function schoolHomes(side, skin) {
           height = project(s, 1)[1] - y
         const lip = top - ((upper[j] - y) / height) * facadeHeight
         sill(s * L, lip, 1.184)
+        relight(tile, project, s * L, lip + 0.04, top - facadeHeight)
       }
     }
     if (no === 9)

@@ -1,0 +1,120 @@
+import { Color } from 'three'
+import { paving } from './paving.js'
+
+// Things that stand along the measured streets. Each street has its own `spot`, which turns
+// metres along and beside it into a place on the map.
+export function roadFurniture({ H, V, frame, rod, cable, solid, plants }, spot) {
+  const ground = (s, off) => {
+    const [x, z, angle] = spot(s, off)
+    return [x, H(x, z), z, angle]
+  }
+
+  // Galvanised panels: a square capped post, two rails, a thin middle bar and a cross with
+  // a round boss on either side of it.
+  function railing({ from, to, off, panel = 2 }) {
+    const zinc = 0xa7adac, shade = 0x8e9594
+    const count = Math.round((to - from) / panel)
+    const stand = (s, h) => { const [x, y, z] = ground(s, off); return V(x, y + h, z) }
+    for (let i = 0; i <= count; i++) {
+      const s = from + i * panel, post = frame(...ground(s, off))
+      post.box(0, .48, 0, .062, 1.08, .062, zinc)
+      post.box(0, 1.035, 0, .082, .03, .082, shade)
+      if (i === count) break
+      const e = s + panel, mid = s + panel / 2
+      rod(stand(s, .955), stand(e, .955), .02, zinc)
+      rod(stand(s, .16), stand(e, .16), .017, zinc)
+      rod(stand(mid, .16), stand(mid, .955), .012, shade)
+      for (const [a, b] of [[s + .04, mid], [mid, e - .04]]) {
+        rod(stand(a, .17), stand(b, .945), .009, shade)
+        rod(stand(b, .17), stand(a, .945), .009, shade)
+        const { local } = frame(...ground((a + b) / 2, off))
+        rod(local(0, .557, -.017), local(0, .557, .017), .041, zinc)
+      }
+    }
+  }
+
+  // Rubber speed bump: half-metre blocks with yellow tiles on both slopes.
+  function speedBump({ s, wide, deep, high }) {
+    const [bx, bz, turn] = spot(s, 0), across = frame(bx, 0, bz, turn)
+    const hump = (u, v, h) => { const p = across.local(u, 0, v); p.y = H(p.x, p.z) + .088 + h; return p }
+    for (let i = 0; i < 11; i++) {
+      const l = -wide / 2 + wide * i / 11, r = l + wide / 11 - .012, tone = i % 2 ? 0x2d2d2c : 0x333332
+      for (const side of [-1, 1]) {
+        const slope = [[side * deep / 2, 0], [side * .14, high]]
+        const at = (v, t) => hump(slope[0][0] + (slope[1][0] - slope[0][0]) * t, v, slope[1][1] * t)
+        const face = (a, b, from, to, colour, lift = 0) => {
+          const points = [at(a, from), at(b, from), at(b, to), at(a, to)]
+          for (const p of points) p.y += lift
+          solid.face(points, colour)
+        }
+        face(l, r, 0, 1, tone)
+        if ((i + (side > 0)) % 2) face(l + .1, r - .1, .24, .72, 0xc9a640, .006)
+        else for (const v of [l + .05, l + .29]) face(v, v + .15, .3, .62, 0x5b594f, .005)
+      }
+      solid.face([hump(-.14, l, high), hump(-.14, r, high), hump(.14, r, high), hump(.14, l, high)], tone)
+    }
+  }
+
+  // Timber on whitewashed concrete stubs, with a black band above the lime, a long arm over
+  // the road and two sagging wires from one pole to the next.
+  function timberLamps(lamps, timber) {
+    let last
+    for (const [s, off, lean] of lamps) {
+      const site = frame(...ground(s, off)), { local, box } = site
+      rod(local(0, -.3, 0), local(1.2 * lean, 1.18, 0), .152, 0xd9d6cc)
+      rod(local(1.15 * lean, 1.14, 0), local(1.3 * lean, 1.28, 0), .155, 0x2e2c2a)
+      rod(local(.6 * lean, .6, .1), local(8.1 * lean, 8.05, .02), .108, timber(s, off))
+      box(7.2 * lean, 7.22, 0, 1.18, .085, .085, 0x6d655b)
+      for (const u of [-.46, .46]) rod(local(7.2 * lean + u, 7.25, 0), local(7.2 * lean + u, 7.43, 0), .034, 0xc9ccc6)
+      site.lamp([7.7 * lean, 7.62, -.06], [7.8 * lean, 8.12, -3.05], .92)
+      const ends = [-.46, .46].map((u) => local(7.2 * lean + u, 7.44, 0))
+      if (last) for (const k of [0, 1]) wire(last[k], ends[k])
+      last = ends
+    }
+  }
+  function wire(from, to, sag = .012 * from.distanceTo(to)) {
+    let p = from
+    for (let i = 1; i <= 8; i++) {
+      const q = from.clone().lerp(to, i / 8)
+      q.y -= 4 * sag * (i / 8) * (1 - i / 8)
+      cable(p, q, 0x34312e)
+      p = q
+    }
+  }
+
+  // A great round willow, leafy to the ground.
+  function roundWillow({ s, off, radius, high, stems = 34 }, rand) {
+    const [cx, cz] = spot(s, off)
+    for (let k = 0; k < stems; k++) {
+      const t = 2.4 * k, r = radius * Math.sqrt((k + .5) / stems), x = cx + r * Math.cos(t), z = cz + r * Math.sin(t)
+      plants.shrubs.push(x, H(x, z) - .15, z, high * Math.sqrt(1 - (r / (radius * 1.261)) ** 2) * (.92 + .16 * rand()), 5 + 2 * (k % 2), .52 + .12 * rand(), .42 + .3 * rand(), rand())
+    }
+  }
+
+  // Lime wash up to chest height. The trunk flares at the ground, so the wash does too.
+  function limeWash(s, off, h, rand) {
+    const [x, y, z] = ground(s, off)
+    for (const [a, b, r] of [[-.12, .5, .0232], [.46, 1.22 + .2 * rand(), .0194]])
+      rod(V(x, y + a, z), V(x, y + b, z), r * h, 0xdedbd1)
+  }
+
+  return { ground, railing, speedBump, timberLamps, wire, roundWillow, limeWash }
+}
+
+// Worn white bars across the road: `s` is the middle of the crossing and `long` its depth.
+export function zebraBars({ s, long }, half, { spot, solid, H }) {
+  const white = new Color(0xd6d3c8)
+  for (let off = -half + .5; off < half - .2; off += .86) {
+    const bar = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([u, v]) => [...spot(s + u * long / 2, off + v * .2).slice(0, 2), 0, 0])
+    paving(solid, bar, .112, white, H)
+  }
+}
+// A flat irregular blot on the ground: mud, a puddle or bare earth.
+export function blot(batch, [s, off, long, wide], lift, tone, { spot, H }) {
+  const rim = Array.from({ length: 11 }, (_, k) => {
+    const t = k * Math.PI * 2 / 11, r = .9 + .1 * Math.sin(3 * t + s)
+    const [x, z] = spot(s + long * r * Math.cos(t), off + wide * r * Math.sin(t))
+    return [x, z, x / 5.3, z / 5.3]
+  })
+  paving(batch, rim, lift, new Color(tone), H)
+}

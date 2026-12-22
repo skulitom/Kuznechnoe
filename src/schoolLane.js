@@ -1,10 +1,15 @@
 import { onBath, bathAxis, lower } from './bathPlan.js'
 import { shedDoor } from './yardDoors.js'
+import { streetTrees } from './molodyozhnayaPlan.js'
 
 // The street furniture, shrubs and vehicle locations are estimates from
 // the summer views. Keep collision shapes and rendered details together.
 export const schoolCars = [
-  [1029.96, -305.36, 0.23, 0xb4b7bc, 'suv'],
+  // By Nos. 3 and 4 in August 2019.
+  [1027.3, -306.6, 0.36, 0x2f3338, 'hatch'],
+  [1040, -303.6, -1.12, 0xb9b6ac, 'wagon'],
+  [1037.3, -354.7, -1.2, 0x30343a, 'suv'],
+  [1041.2, -338.4, 0.36, 0x23272b, 'offroad'],
   [1025.24, -262.26, -0.03, 0xadafb0, 'car'],
   [978.97, -261.41, -1.21, 0x242930, 'offroad'],
   [975.86, -236.59, -1.23, 0x495466, '4x4'],
@@ -20,11 +25,7 @@ export const schoolCars = [
   [1170.4, 51.52, -1.21, 0xaba49c, 'car'],
 ]
 export const schoolTrees = [
-  [982.89, -236.3, 11.85, 2, 1.07],
-  [983.48, -239.74, 13.71, 3, 1.21],
-  [986.21, -243.38, 9.84, 2, 0.41],
-  [1010, -270, 8.89, 2, 1.29],
-  [1006.3, -264.87, 10.91, 3, 1.21],
+  ...streetTrees,
   [1025, -242.5, 11.45, 3, 1.38],
   [1030, -250, 8.74, 1, 0.59],
   [1049, -311, 8.16, 0, 2.64],
@@ -50,14 +51,7 @@ export const schoolTrees = [
   [1179.5, 46, 7.84, 1, 1.28],
 ]
 export const warnings = [
-  [994.39, -237.45],
   [972.25, -185.8],
-]
-export const lamps = [
-  [991.62, -231.26],
-  [1001.79, -260.42],
-  [1016.54, -300.1],
-  [1030.59, -337.39],
 ]
 export const tyreBed = [953.54, -195.82, -1.209]
 export const shed = [1134.76, 26.25, 0.36]
@@ -162,7 +156,6 @@ export function schoolLane({
   )
   // The signposted corner has a raised kerb against the grass.
   for (const [x, z, a, n] of [
-    [985.7, -222.65, -1.21, 35],
     [969.17, -225.66, -1.214, 33],
   ]) {
     const { local } = frame(x, 0, z, a)
@@ -243,26 +236,6 @@ export function schoolLane({
         0.126,
         [0x8d6657, 0xbdbcb0, 0x49738c, 0x383637, 0xb39c67][j],
       )
-  }
-  // The wood poles have limewashed feet and a single bent steel arm.
-  for (let i = 0; i < lamps.length; i++) {
-    const { local, box, lamp } = site([...lamps[i], 0.36])
-    rod(local(0, -0.22, 0), local(0, 7.69, 0), 0.108, 0x5d5041)
-    rod(local(0, -0.16, 0), local(0, 1.075, 0), 0.119, 0xc8c5bd)
-    for (const h of [1.17, 5.82, 6.87, 7.43]) box(0, h, 0, 0.25, 0.078, 0.25, 0x393c3b)
-    lamp([0, 7.29, 0], [-1.53, 8.23, 0], 0.77)
-    if (!i) continue
-    const prev = site(lamps[i - 1]).local
-    for (const y of [6.87, 7.43]) {
-      const pt = (t) => local(0, y, 0).lerp(prev(0, y, 0), t)
-      let last = pt(0)
-      for (let j = 1; j <= 14; j++) {
-        const p = pt(j / 14)
-        p.y -= 0.74 * Math.sin((j * Math.PI) / 14)
-        cable(last, p, 0x292724)
-        last = p
-      }
-    }
   }
   const { box, local } = site(shed)
   const { stone, cover } = garageBatches

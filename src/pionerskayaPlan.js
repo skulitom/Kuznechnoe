@@ -2,6 +2,8 @@
 // 29 August 2019. Positions are [s, off]: metres along the mapped centre line from the school,
 // and metres to its right (south) when walking away from the school. They come from bearings
 // in one to three of eight views and are good to about a metre. Tree heights are estimates.
+import { run, streetLine } from './streetLine.js'
+
 export const pionerskaya = 'Пионерская улица'
 export const roadWidth = 6.7
 export const half = roadWidth / 2
@@ -11,42 +13,8 @@ export const route = [
   [1047.4, -395.3], [1054.5, -392.2], [1057.8, -390.7], [1077.9, -383.2], [1105.7, -372.9], [1154.1, -355],
   [1177.1, -346.5], [1196.7, -339.2], [1198.4, -338.6], [1278.7, -308.8], [1302.7, -297],
 ]
-const at = [0]
-for (let i = 1; i < route.length; i++)
-  at.push(at[i - 1] + Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]))
-export const streetLength = at.at(-1)
-
-export function spot(s, off = 0) {
-  let i = 1
-  while (i < route.length - 1 && at[i] < s) i++
-  const [a, b] = [route[i - 1], route[i]], length = at[i] - at[i - 1]
-  const dx = (b[0] - a[0]) / length, dz = (b[1] - a[1]) / length, d = s - at[i - 1]
-  return [a[0] + dx * d - dz * off, a[1] + dz * d + dx * off, Math.atan2(dz, dx)]
-}
-// The way back: how far along the street a point is, and how far to its right.
-export function along(x, z) {
-  let best = [0, Infinity]
-  for (let i = 1; i < route.length; i++) {
-    const [a, b] = [route[i - 1], route[i]], length = at[i] - at[i - 1]
-    const dx = (b[0] - a[0]) / length, dz = (b[1] - a[1]) / length
-    const d = (x - a[0]) * dx + (z - a[1]) * dz
-    const t = Math.max(i === 1 ? -Infinity : 0, Math.min(i === route.length - 1 ? Infinity : length, d))
-    const off = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)
-    if (off < Math.abs(best[1])) best = [at[i - 1] + t, (z - a[1]) * dx < (x - a[0]) * dz ? -off : off]
-  }
-  return best
-}
-// A run of points at one distance from the centre line.
-export function beside(from, to, off, step = 5) {
-  const points = [], n = Math.max(1, Math.ceil((to - from) / step))
-  for (let i = 0; i <= n; i++) points.push(spot(from + (to - from) * i / n, off).slice(0, 2))
-  return points
-}
-const run = (from, to, off, step = 6) => {
-  const points = []
-  for (let s = from; s < to - 1; s += step) points.push([s, off])
-  return [...points, [to, off]]
-}
+const street = streetLine(route)
+export const { length: streetLength, spot, along, beside } = street
 
 const edge = half + 0.1
 // Each kerb turns into the drive or side street at its ends. East of No. 3 there is none.
@@ -173,21 +141,13 @@ export const streetLawn = (x, z) => {
   return s > 2 && s < 262 && off > -16 && off < 18
 }
 
-const box = (s, off, length, depth, turn = 0) => {
-  const [x, z, angle] = spot(s, off), c = Math.cos(angle + turn), t = Math.sin(angle + turn)
-  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + (u * length * c - v * depth * t) / 2, z + (u * length * t + v * depth * c) / 2])
-}
 export function streetObstacles() {
   const list = []
-  for (const [s, off, r] of trunks) list.push({ ring: box(s, off, 1.7 * r, 1.7 * r) })
-  for (const [s, off] of [...lamps, lotLamp]) list.push({ ring: box(s, off, 0.27, 0.27) })
-  for (const [s, off, w, h, turn] of boulders) list.push({ ring: box(s, off, w * 0.82, w * 0.6, turn), height: h * 0.8 })
-  for (const [s, off, l, d, t, turn, , lift] of [...waste, ...slabs]) list.push({ ring: box(s, off, l, d, turn), height: t + lift })
-  const { from, to, off, high } = fence, n = 6
-  for (let i = 0; i < n; i++) {
-    const a = from + (to - from) * i / n, b = from + (to - from) * (i + 1) / n
-    list.push({ ring: [spot(a, off - 0.05), spot(b, off - 0.05), spot(b, off + 0.05), spot(a, off + 0.05)].map((p) => p.slice(0, 2)), height: high })
-  }
+  for (const [s, off, r] of trunks) list.push({ ring: street.box(s, off, 1.7 * r, 1.7 * r) })
+  for (const [s, off] of [...lamps, lotLamp]) list.push({ ring: street.box(s, off, 0.27, 0.27) })
+  for (const [s, off, w, h, turn] of boulders) list.push({ ring: street.box(s, off, w * 0.82, w * 0.6, turn), height: h * 0.8 })
+  for (const [s, off, l, d, t, turn, , lift] of [...waste, ...slabs]) list.push({ ring: street.box(s, off, l, d, turn), height: t + lift })
+  list.push(...street.wall(fence.from, fence.to, fence.off, fence.high, 6))
   list.push({ ring: [[sheets.from, -0.12], [sheets.to, -0.12], [sheets.to, 0.12], [sheets.from, 0.12]]
     .map(([s, d]) => spot(s, sheets.off + d).slice(0, 2)), height: sheets.high })
   return list

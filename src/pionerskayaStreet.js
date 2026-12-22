@@ -1,6 +1,7 @@
 import { avenueTree } from './avenue.js'
 import { addCrown, dandelion } from './treePlacement.js'
 import { kerbLayer } from './kerbstones.js'
+import { roadFurniture } from './roadFurniture.js'
 import {
   pionerskaya, roadWidth, half, streetLength, spot, beside, kerbs, fence, footpath, gravelPath, wornPath, lawnPath,
   bump, lamps, lotLamp, trodden, poplars, trees, thicket, maple, rowans, boulders, sheets, waste, slabs,
@@ -63,82 +64,15 @@ export function pionerskayaRoad(points, name, w, { strip, asphalt, roads, footwa
 export function pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, boulder, plants, petals, berries, roadLookup }) {
   let seed = 183583308
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const ground = (s, off) => {
-    const [x, z, angle] = spot(s, off)
-    return [x, H(x, z), z, angle]
-  }
+  const { ground, railing, speedBump, timberLamps, roundWillow, limeWash } = roadFurniture({ H, V, frame, rod, cable, solid, plants }, spot)
   const cover = (points, colour, indices) => apron.face(points, colour, points.flatMap(({ x, z }) => [x / 4.6, z / 4.6]), indices)
 
   const lay = kerbLayer({ H, V, solid, cover, rand })
   for (const kerb of kerbs) lay(line(kerb))
 
-  // Galvanised panels: a square capped post, two rails, a thin middle bar and a cross with
-  // a round boss on either side of it.
-  const zinc = 0xa7adac, shade = 0x8e9594
-  const count = Math.round((fence.to - fence.from) / fence.panel)
-  const stand = (s, h) => { const [x, y, z] = ground(s, fence.off); return V(x, y + h, z) }
-  for (let i = 0; i <= count; i++) {
-    const s = fence.from + i * fence.panel, post = frame(...ground(s, fence.off))
-    post.box(0, .48, 0, .062, 1.08, .062, zinc)
-    post.box(0, 1.035, 0, .082, .03, .082, shade)
-    if (i === count) break
-    const e = s + fence.panel, mid = s + fence.panel / 2
-    rod(stand(s, .955), stand(e, .955), .02, zinc)
-    rod(stand(s, .16), stand(e, .16), .017, zinc)
-    rod(stand(mid, .16), stand(mid, .955), .012, shade)
-    for (const [a, b] of [[s + .04, mid], [mid, e - .04]]) {
-      rod(stand(a, .17), stand(b, .945), .009, shade)
-      rod(stand(b, .17), stand(a, .945), .009, shade)
-      const { local } = frame(...ground((a + b) / 2, fence.off))
-      rod(local(0, .557, -.017), local(0, .557, .017), .041, zinc)
-    }
-  }
-
-  // Rubber speed bump: half-metre blocks with yellow tiles on both slopes.
-  const [bx, bz, turn] = spot(bump.s, 0), across = frame(bx, 0, bz, turn)
-  const hump = (u, v, h) => { const p = across.local(u, 0, v); p.y = H(p.x, p.z) + .088 + h; return p }
-  const { wide, deep, high } = bump
-  for (let i = 0; i < 11; i++) {
-    const l = -wide / 2 + wide * i / 11, r = l + wide / 11 - .012, tone = i % 2 ? 0x2d2d2c : 0x333332
-    for (const side of [-1, 1]) {
-      const slope = [[side * deep / 2, 0], [side * .14, high]]
-      const at = (v, t) => hump(slope[0][0] + (slope[1][0] - slope[0][0]) * t, v, slope[1][1] * t)
-      const face = (a, b, from, to, colour, lift = 0) => {
-        const points = [at(a, from), at(b, from), at(b, to), at(a, to)]
-        for (const p of points) p.y += lift
-        solid.face(points, colour)
-      }
-      face(l, r, 0, 1, tone)
-      if ((i + (side > 0)) % 2) face(l + .1, r - .1, .24, .72, 0xc9a640, .006)
-      else for (const v of [l + .05, l + .29]) face(v, v + .15, .3, .62, 0x5b594f, .005)
-    }
-    solid.face([hump(-.14, l, high), hump(-.14, r, high), hump(.14, r, high), hump(.14, l, high)], tone)
-  }
-
-  // Tarred timber on whitewashed concrete stubs, with a black band above the lime.
-  let last
-  for (const [s, off, lean] of lamps) {
-    const site = frame(...ground(s, off)), { local, box } = site
-    const tarred = off > 5 || s === 11 || s === 250.6 ? 0x57504a : 0x8a6d50
-    rod(local(0, -.3, 0), local(1.2 * lean, 1.18, 0), .152, 0xd9d6cc)
-    rod(local(1.15 * lean, 1.14, 0), local(1.3 * lean, 1.28, 0), .155, 0x2e2c2a)
-    rod(local(.6 * lean, .6, .1), local(8.1 * lean, 8.05, .02), .108, tarred)
-    box(7.2 * lean, 7.22, 0, 1.18, .085, .085, 0x6d655b)
-    for (const u of [-.46, .46]) rod(local(7.2 * lean + u, 7.25, 0), local(7.2 * lean + u, 7.43, 0), .034, 0xc9ccc6)
-    site.lamp([7.7 * lean, 7.62, -.06], [7.8 * lean, 8.12, -3.05], .92)
-    const ends = [-.46, .46].map((u) => local(7.2 * lean + u, 7.44, 0))
-    if (last) for (const k of [0, 1]) {
-      let p = last[k]
-      const sag = .012 * last[k].distanceTo(ends[k])
-      for (let i = 1; i <= 8; i++) {
-        const q = last[k].clone().lerp(ends[k], i / 8)
-        q.y -= 4 * sag * (i / 8) * (1 - i / 8)
-        cable(p, q, 0x34312e)
-        p = q
-      }
-    }
-    last = ends
-  }
+  railing(fence)
+  speedBump(bump)
+  timberLamps(lamps, (s, off) => off > 5 || s === 11 || s === 250.6 ? 0x57504a : 0x8a6d50)
   {
     const { local, lamp } = frame(...ground(...lotLamp))
     rod(local(0, -.3, 0), local(0, 1.2, 0), .15, 0xd9d6cc)
@@ -146,20 +80,14 @@ export function pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, bould
     lamp([0, 7.62, .06], [0, 8.1, 2.4], .92)
   }
 
-  // Lime wash up to chest height. The trunk flares at the ground, so the wash does too.
-  const wash = (s, off, h) => {
-    const [x, y, z] = ground(s, off)
-    for (const [a, b, r] of [[-.12, .5, .0232], [.46, 1.22 + .2 * rand(), .0194]])
-      rod(V(x, y + a, z), V(x, y + b, z), r * h, 0xdedbd1)
-  }
   const plant = (s, off, h, kind) => { const [x, , z] = ground(s, off); plants.trees.push([x, z, h, kind]) }
   for (const [i, [s, off, h]] of poplars.entries()) {
     plant(s, off, h, i % 4 === 2 ? 2 : 3)
-    wash(s, off, h)
+    limeWash(s, off, h, rand)
   }
   for (const [s, off, h, kind, white] of trees) {
     plant(s, off, h, kind)
-    if (white) wash(s, off, h)
+    if (white) limeWash(s, off, h, rand)
   }
   for (const [s, off, h, kind] of thicket) plant(s, off, h, kind)
   avenueTree(frame(...ground(...maple)).local, rand, rod, plants)
@@ -243,11 +171,8 @@ export function pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, bould
   for (let s = 145; s < 231; s += 2.6) clump(s, 9 + .9 * Math.sin(s), 3.1 + .9 * Math.sin(1.7 * s), 4, 1.7, [4, 5, 7])
   clump(134.4, 13.6, 1.5, 8, 1.5)
   for (const [s, off, h] of [[238.8, 9.6, 3.4], [241.4, 8.6, 2.7], [246, 10.4, 3.1], [253.4, 9.2, 3.2], [259.6, 9, 2.9], [266, 8.6, 2.8]]) clump(s, off, h, 8, 1.8)
-  // The great round willow on the corner, five metres across and leafy to the ground.
-  for (let k = 0; k < 34; k++) {
-    const t = 2.4 * k, r = 2.3 * Math.sqrt((k + .5) / 34), [x, z] = spot(255.2, -10.2), a = x + r * Math.cos(t), b = z + r * Math.sin(t)
-    plants.shrubs.push(a, H(a, b) - .15, b, 4.5 * Math.sqrt(1 - (r / 2.9) ** 2) * (.92 + .16 * rand()), 5 + 2 * (k % 2), .52 + .12 * rand(), .42 + .3 * rand(), rand())
-  }
+  // The great round willow on the corner is five metres across.
+  roundWillow({ s: 255.2, off: -10.2, radius: 2.3, high: 4.5 }, rand)
 
   // Grass: long on the banks, short and full of clover where people walk.
   for (let i = 0; i < 9200; i++) {

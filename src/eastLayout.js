@@ -15,7 +15,7 @@ import {
   recessed,
 } from './terracePlan.js'
 import { bathId, bathAxis, bathCars, bathTrees, bathObstacles } from './bathPlan.js'
-import { schoolCars, schoolTrees, warnings, lamps, tyreBed, shed } from './schoolLane.js'
+import { schoolCars, schoolTrees, warnings, tyreBed, shed } from './schoolLane.js'
 import { hillCars, hillObstacles } from './hillCourt.js'
 import { plotCars } from './upperPlots.js'
 import { laneCars, laneLamps, laneHatch, laneTrees, vergeTrees } from './lane.js'
@@ -240,7 +240,7 @@ export function eastObstacles(data) {
     officeObstacles(at)
   }
   if (ids.has(166152622)) for (const [x, z] of eastTrees) at([x, z])(0, 0, 0.247, 0.247)
-  if (ids.has(175525465)) for (const p of [...warnings, ...lamps]) at(p)(0, 0, 0.211, 0.211)
+  if (ids.has(175525465)) for (const p of warnings) at(p)(0, 0, 0.211, 0.211)
   if (ids.has(bathId)) bathObstacles(at(bathAxis))
   if (ids.has(146972226)) at(tyreBed)(0, 0, 1.32, 0.82)
   if (ids.has(132125886)) at(shed)(0, 0, 15.4, 6.07)

@@ -2,6 +2,7 @@ import { FrontSide } from 'three'
 import { club, mail, clubPoint, hallSign, speedSign, cornerSign } from './plazas.js'
 import { humpSigns, childrenSign } from './gagarinaPlan.js'
 import { signs as pioneerSigns, spot } from './pionerskayaPlan.js'
+import { signs as youthSigns, spot as youthSpot } from './molodyozhnayaPlan.js'
 import { warnings } from './schoolLane.js'
 import { yieldPost } from './eastStores.js'
 import { crossingPosts } from './centrePlan.js'
@@ -41,6 +42,8 @@ const designs = {
   verge: { tile: 11 },
   near150: { tile: 12, height: 100 },
   near200: { tile: 13, height: 100 },
+  closed: { tile: 14, circle: true },
+  noTrucks: { tile: 15, circle: true },
 }
 function origin(tile) {
   return [(tile % columns) * cell + pad, Math.floor(tile / columns) * cell + pad]
@@ -156,6 +159,17 @@ function artwork(c) {
   for (let i = 0; i < 17; i++) panel(19 + (i * 47) % 121, 32 + (i * 23) % 82, 37, 7, 1, '#808984')
   panel(24, 159, 57, 8, 2, '#d7d6ca')
   panel(108, 159, 59, 8, 2, '#d7d6ca')
+  for (const d of [designs.closed, designs.noTrucks]) {
+    start(d, red)
+    disk(100, 100, 80, white)
+  }
+  // A lorry in profile: the body, the cab with its window and two wheels.
+  path('M45 74 H112 V118 H45 Z M116 84 H137 L151 101 V118 H116 Z')
+  path('M121 89 H134 L143 101 H121 Z', white)
+  for (const x of [66, 133]) {
+    disk(x, 121, 12, white)
+    disk(x, 121, 9)
+  }
   // Distance plates: the hazard lies this far ahead.
   for (const [d, text] of [[designs.near150, '150 м'], [designs.near200, '200 м']]) {
     start(d)
@@ -200,11 +214,11 @@ export function roadSigns({ scene, H, frame, rod, surface, solid, Batch }) {
   function post([x, z], angle, top, lean = 0) {
     const { local } = frame(x, H(x, z), z, angle)
     rod(local(0, -0.16, 0), local(top * lean, top, 0), 0.04, 0x868781)
-    return (design, y, size, roll = 0, paired = false) => {
+    return (design, y, size, roll = 0, paired = false, mirrored = false) => {
       const [u, v] = origin(design.tile)
       const h = design.height || 200
       const points = [[100, h / 2], ...outline(design)]
-      const uv = points.flatMap(([a, b]) => [(u + a) / width, 1 - (v + b) / height])
+      const uv = points.flatMap(([a, b]) => [(u + (mirrored ? 200 - a : a)) / width, 1 - (v + b) / height])
       const cos = Math.cos(roll), sin = Math.sin(roll)
       const at = (a, b, depth) => local(y * lean + a * cos - b * sin, y + b * cos + a * sin, depth)
       for (const side of paired ? [1, -1] : [1]) {
@@ -251,13 +265,11 @@ export function roadSigns({ scene, H, frame, rod, surface, solid, Batch }) {
   }
   post(clubPoint(...speedSign), club.angle - Math.PI / 2, 3.14)(designs.forty, 2.88, 0.82)
   post(clubPoint(...hallSign), 0.366, 2.96, 0.043)(designs.children, 2.653, 0.944, -0.043)
-  for (const [i, point] of warnings.entries()) {
-    const mount = post(point, 0.37, i ? 4.26 : 3)
+  for (const point of warnings) {
+    const mount = post(point, 0.37, 4.26)
     mount(designs.children, 2.691, 0.93)
-    if (i) {
-      mount(designs.advance, 4.056, 0.936)
-      for (const y of [2.04, 3.351]) mount(designs.right, y, 0.933)
-    }
+    mount(designs.advance, 4.056, 0.936)
+    for (const y of [2.04, 3.351]) mount(designs.right, y, 0.933)
   }
   const p = frame(...cushion).local(1.14, 0, 3.57)
   post([p.x, p.z], cushion[3] + Math.PI / 2, 3.09)(designs.cushion, 2.87, 0.85)
@@ -272,11 +284,15 @@ export function roadSigns({ scene, H, frame, rod, surface, solid, Batch }) {
   const lane = post(stationPoint(...yieldSign), station.a + Math.PI, 3.32)
   lane(designs.yield, 2.98, 0.9)
   lane(designs.junction, 2.2, 0.72)
-  for (const { s, off, faces, top, plates } of pioneerSigns) {
-    const [x, z, angle] = spot(s, off)
-    const mount = post([x, z], angle + (faces === 'west' ? 1 : -1) * Math.PI / 2, top)
-    for (const [name, y, size] of plates) mount(designs[name], y, size)
-  }
+  // On Pionerskaya and Molodyozhnaya each sign looks back down the street, on along it, or
+  // across it from the left.
+  const back = Math.PI / 2, turns = [{ west: back, east: -back }, { south: back, north: -back, east: 0 }]
+  for (const [i, [signs, at]] of [[pioneerSigns, spot], [youthSigns, youthSpot]].entries())
+    for (const { s, off, faces, top, plates, paired } of signs) {
+      const [x, z, angle] = at(s, off)
+      const mount = post([x, z], angle + turns[i][faces], top)
+      for (const [name, y, size] of plates) mount(designs[name === 'left' ? 'right' : name], y, size, 0, paired, name === 'left')
+    }
   post(truckWarning, 1.81, 3.1, 0.032)(designs.trucks, 2.76, 1.38, -0.04)
   post(blueMarker, 1.93, 2.84)(designs.verge, 2.67, 0.48, 0.051)
 

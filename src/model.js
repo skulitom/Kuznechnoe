@@ -97,6 +97,8 @@ import { gagarinaRoad, gagarinaStreet, turnLawn } from './gagarinaStreet.js'
 import { waterTower } from './waterTower.js'
 import { towerId } from './waterTowerPlan.js'
 import { pionerskayaRoad, pionerskayaStreet } from './pionerskayaStreet.js'
+import { molodyozhnayaFences, molodyozhnayaRoad, molodyozhnayaStreet } from './molodyozhnayaStreet.js'
+import { annexeId, schoolAnnexe } from './schoolAnnexe.js'
 import { houseOfCulture, stationBuilding } from './landmarks.js'
 import { streetDetails } from './streets.js'
 import { roadSigns } from './roadSigns.js'
@@ -306,7 +308,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       garageRow(id) ||
       id === 197684472 ||
       id === hallId || id === mail.id ||
-      id === 1302596858 ||
+      id === 1302596858 || id === annexeId ||
       id === magnitId || id === kioskId ||
       id === 171778300 || id === 799400803 || id === bendHouseId || crossingBuildings.has(id) ||
       id === hospitalId || id === hospitalYardId || id === restHouseId || id === fireStationId ||
@@ -752,6 +754,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     }
     if (gagarinaRoad(line, name, w, { strip, asphalt, roads })) continue
     if (pionerskayaRoad(line, name, w, { strip, asphalt, roads, footway })) continue
+    if (molodyozhnayaRoad(line, name, w, { strip, asphalt, roads, footway, H })) continue
     if (schoolDrive(line, w, { strip, asphalt, roads })) continue
     if (courtRoad(line, w, { strip, asphalt, stationRoad, footway, gravel, roads, apron, H })) continue
     // The service drive turns into the gravel apron behind Solnishko.
@@ -1139,7 +1142,10 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const school = data.buildings.some(([id]) => id === schoolId)
   stadium({
     scene, H, frame, rod, solid, assets, season, strip, footway, apron, plants, Batch, surface,
-    fences: school && (net => schoolGate({ H, V, frame, rod, solid, apron, plants, petals, roadLookup, net })),
+    fences: school && (net => {
+      schoolGate({ H, V, frame, rod, solid, apron, plants, petals, roadLookup, net })
+      molodyozhnayaFences({ H, V, rod, net })
+    }),
   })
   const updateGrocer = forecourt({
     frame, scene, H, rod, cable, solid, tops, assets, apron, footway, gravel, plants,
@@ -1149,6 +1155,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   turnLawn({ plants, petals, H, roadLookup })
   const berries = new Batch()
   pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, boulder, plants, petals, berries, roadLookup })
+  molodyozhnayaStreet({ H, V, frame, rod, cable, solid, apron, boulder, plants, petals, berries, roadLookup })
   houseOfCulture({
     frame, scene, H, roof, assets, season, rod, apron, solid, plants, asphalt, surface, Batch,
     gravel, strip, footway, roadLookup, petals,
@@ -1159,6 +1166,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   gagarinaCourt({ data, H, frame, strip, asphalt, apron, gravel, footway, rod, cable, solid, plants, roadLookup })
   const redWalls = new Batch()
   if (data.buildings.some(([id]) => id === towerId)) waterTower({ V, solid, brick: redWalls, boulder, plants, petals, roadLookup, H })
+  const annexe = data.buildings.find(([id]) => id === annexeId)
+  if (annexe) schoolAnnexe(annexe[1], { H, frame, brick: redWalls, solid, tops, rod, Color: T.Color })
   const updateSunShop = sunShop({ brick: redWalls, glass: shopGlass, frame, rod, H, tops, scene, solid, surface, assets, Batch, season, apron })
   shopYard({ frame, rod, H, scene, surface, assets, Batch, season, plants, cable })
   // The central and northern courts share the same two material batches.

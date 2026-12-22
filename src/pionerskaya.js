@@ -2,6 +2,31 @@
 // August 2013 street views. No. 8 has a recessed entrance court.
 export const oldHouses = new Set([183583311, 183583313, 183583307])
 export const longHouse = 183583307
+// Plaster and slate in the views of August 2019: No. 4 is ochre and peeling, No. 6 pale yellow.
+export const oldFinish = new Map([
+  [183583311, { tint: 0xe6bd78, roof: 0x77797a, bare: 0xe2c48e, frames: 0x8d6444, pipe: 0xb9552f }],
+  [183583313, { tint: 0xf3e4b8, roof: 0x7c7d7c, bare: 0xe6dcc0, frames: 0xc0af99, pipe: 0x8c8268 }],
+])
+// One plaster wall without the joints of a panel: the texture runs back and forth. Where the
+// paint has come off, the paler coat below shows in ragged patches.
+export function oldPlaster({ tint, bare }, { L, low, high, local, concrete, solid }) {
+  const n = Math.max(1, Math.round(L / 7.4))
+  for (let i = 0; i < n; i++) {
+    const a = L * i / n, b = L * (i + 1) / n, [s, t] = i % 2 ? [.93, .07] : [.07, .93]
+    concrete.face([local(a, low, 0), local(b, low, 0), local(b, high, 0), local(a, high, 0)], tint, [s, .06, t, .06, t, .92, s, .92])
+  }
+  let seed = Math.round(L * 1000)
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  for (let i = 0; i < L * 1.3; i++) {
+    const foot = i % 3 > 0, w = .12 + .7 * rand() ** 2.4, h = .1 + .5 * rand() ** 2.4
+    const u = w + (L - 2 * w) * rand(), y = foot ? low + h * (.5 + .7 * rand()) : low + .8 + (high - low - 1.6) * rand()
+    const rim = Array.from({ length: 9 }, (_, k) => {
+      const t = k * Math.PI * 2 / 9, r = .62 + .38 * rand()
+      return local(u + w * r * Math.cos(t), Math.max(low + .01, y + h * r * Math.sin(t)), .007)
+    })
+    solid.face(rim, bare, null, [1, 2, 3, 4, 5, 6, 7].flatMap((k) => [0, k, k + 1]))
+  }
+}
 export const panelHouse = 183583308
 const angle = Math.atan2(40.3, 106.7)
 const c = Math.cos(angle),

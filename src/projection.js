@@ -91,7 +91,7 @@ export function panels(scene, texture) {
 // Project surfaces with subdivisions so the perspective correction holds
 // between all four corners even when the original view was very oblique.
 export function photoWall(panels3d, local) {
-  return (tile, corners, left, width, lower, upper, offset = 0.021, cols = 3, rows = 2) => {
+  return (tile, corners, left, width, lower, upper, offset = 0.021, cols = 3, rows = 2, glass = null) => {
     const sample = photoPlane(...corners)
     panels3d.add(
       (s, t) => local(left + width * s, upper - t * (upper - lower), offset),
@@ -101,6 +101,7 @@ export function photoWall(panels3d, local) {
       },
       cols,
       rows,
+      glass,
     )
   }
 }

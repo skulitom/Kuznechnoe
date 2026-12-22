@@ -44,7 +44,7 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 | Gagarina (улица Гагарина) | 0 | 0 | done | August 2019 street views from Yubileynaya to the fork: road width, kerbs, worn centre dashes, limewashed maples, lamps, signs and flower bed. [Yandex panorama, 2025](https://yandex.com/maps/?ll=29.879845%2C61.123689&panorama%5Bpoint%5D=29.879845%2C61.123689&panorama%5Bdirection%5D=167.231279%2C1.187273&z=18) at the fork below the flats and the offset wings of No. 5. Spring 2025 view at the turn by No. 2: braced pole, old foundation and lawn. | Positions come from bearings in two or three views, to about 1 m. Tree heights, kerb stone lengths, path widths, the uphill bend, rock shapes, shrubs and balcony finishes are estimates. The 2025 roadworks and digging are left out. |
 | Zavodskaya (Заводская улица) | 1 | 1 | open | | |
 | Ladozhskaya (Ладожская улица) | 2 | 2 | open | | |
-| Molodyozhnaya (Молодёжная улица) | 1 | 1 | open | | |
+| Molodyozhnaya (Молодёжная улица) | 1 | 0 | done | [Street views of 29 August 2019](https://yandex.com/maps/?ll=29.878776%2C61.125712&panorama%5Bdirection%5D=20%2C0&panorama%5Bfull%5D=true&panorama%5Bpoint%5D=29.878776%2C61.125712&z=18) from the end of the asphalt to Pionerskaya: gravel and puddles, road width, worn paint, kerbs, crossed fence, crossings, speed bump, lamps, signs, topped poplars, overgrown hedge, dog roses, birch thicket, fenced sports ground, meadow, school gate and the street side of the low brick annexe. July 2020 photos for the peach and white brick houses. A July 2022 view from the same place checked the slope of the meadow, because the 2019 camera was tilted. [Spring 2025 view](https://yandex.com/maps/?ll=29.879041%2C61.126057&panorama%5Bdirection%5D=300%2C2&panorama%5Bfull%5D=true&panorama%5Bpoint%5D=29.879041%2C61.126057&z=18) for the colours of the annexe: orange brick with brown panels and base. | Positions come from bearings in one to three views, to about 1 m. The back of the annexe, paths and rocks in the meadow, single trees and bushes, patches of bare plaster on Nos. 4 and 6 and which windows are lit at night are estimates. |
 | Kooperatsii (улица Кооперации) | 0 | 0 | open | | |
 | 1st Line (1-ая линия) | 1 | 1 | open | | |
 | 2nd Line (2-ая линия) | 9 | 9 | open | | |
@@ -69,7 +69,6 @@ OpenStreetMap way numbers. Remove a number when the house gets its own model.
 - Yubileynaya: 183583309, 291576677, 291576678, 1096724029, 1302596860
 - Zavodskaya: 852519972
 - Ladozhskaya: 170846910, 1302596859
-- Molodyozhnaya: 1302596861
 - 1st Line: 738870539
 - 2nd Line: 528474022, 528474023, 528474024, 528474025, 738870540, 738870541, 1454184919, 1454184933, 1454184934
 - 3rd Line: 528474026, 528474027, 1454184918, 1454184920, 1454184935, 1454184936, 1590782956

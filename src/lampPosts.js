@@ -6,6 +6,7 @@ import { onFireStation } from './fireStationPlan.js'
 import { onLane } from './lane.js'
 import { gagarina, lamps as gagarinaLamps, streetPoint } from './gagarinaPlan.js'
 import { pionerskaya, trodden } from './pionerskayaPlan.js'
+import { molodyozhnaya } from './molodyozhnayaPlan.js'
 
 // The pole, outreach and reflector all use the same site-local frame. The
 // lighting pass receives the world position under the glass, including on
@@ -166,8 +167,8 @@ function concrete(c, w, h) {
 // Roadside lights at 39 m centres, excluding the separately modelled stretches.
 export function* roadLampSites(roads) {
   for (const [line, w, , name] of roads) {
-    // The hill drive and Pionerskaya have their own rows of lamps.
-    if (w < 5 || onLane(line) || name === pionerskaya) continue
+    // The hill drive, Pionerskaya and Molodyozhnaya have their own rows of lamps.
+    if (w < 5 || onLane(line) || name === pionerskaya || name === molodyozhnaya) continue
     const photographed = name === gagarina ? gagarinaLamps : []
     for (const [x, z, across] of photographed) yield [x, z, streetPoint(line, z)[2] + (across ? Math.PI : 0)]
     let carry = 13
