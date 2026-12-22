@@ -176,6 +176,17 @@ test('a trip over the map starts another walk on the very next frame', () => {
   assert.deepEqual(t.bag.walk, { from: [300, 40], at: [300, 40], via: [] })
 })
 
+test('the map and links start another walk before any frame, a refresh on the spot does not', () => {
+  const t = trip([1114, -158])
+  t.go(1114, -120)
+  const { walk } = t.bag
+  t.out.land()
+  assert.equal(t.bag.walk, walk)
+  Object.assign(t.s, { x: 300, z: 40 })
+  t.out.land()
+  assert.deepEqual(t.out.status().from, [300, 40])
+})
+
 test('places on the map add up only on foot, and each one once', () => {
   const t = trip([0, 0])
   const far = places.filter(p => places.every(q => q === p || [q.walk, q.otherWalk?.walk].filter(Boolean).every(w => Math.hypot(w[0] - p.walk[0], w[1] - p.walk[1]) > 60)))

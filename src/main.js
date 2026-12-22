@@ -1006,6 +1006,7 @@ function startWalk(p, capture = true, upper = false, roof = false, step = 0) {
     if (heading != null) s.yaw = (-heading * Math.PI) / 180
   }
   s.mode = 'walk'
+  outing?.land()
   if (roof) player.standOnRoof()
   player.refreshWater()
   // A photo stop can open on its measured lens. Leave a wider field on
