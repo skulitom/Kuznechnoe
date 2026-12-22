@@ -7,6 +7,7 @@ import { eastBeachWalk, beachReeds } from '../src/shoreAccess.js'
 import { pondAxes } from '../src/pondFork.js'
 import { natureMap, layers, snowSlots, snowSeconds, snowMaxGain, rainLoop } from '../src/ambience.js'
 import { eastMap } from '../src/eastRidge.js'
+import { skies } from '../src/conditions.js'
 
 const town = eastMap(JSON.parse(readFileSync('dist/geo/town.json')))
 const mix = natureMap(town)
@@ -98,7 +99,7 @@ for (const path of paths)
       const x = u + (a - u) * t,
         z = v + (b - v) * t
       for (const season of [0, 1, 2, 3]) {
-        for (const weather of ['clear', 'overcast', 'rain', 'snow', 'mist']) {
+        for (const weather of skies) {
           for (const timeOfDay of ['morning', 'daytime', 'evening', 'night']) {
             const gains = mix({
               x, z, season, weather, timeOfDay,
@@ -108,6 +109,7 @@ for (const path of paths)
             // The longest sample lasts 445 ms. The 240 ms minimum gap
             // permits at most two overlapping contacts, even on landing.
             let bound = gains.snow * 2 * snowPeak * snowMaxGain
+            if (weather === 'thunderstorm') bound += .16 * .9
             for (const { name, peak } of sounds) {
               const pan = gains[name + 'Pan'] ?? 0
               assert.ok(gains[name] >= 0 && Math.abs(pan) <= 1)

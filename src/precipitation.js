@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { raining } from './conditions.js'
 
 // Wrap world-space particles in a volume around the viewer. Fade them at
 // the volume boundary to hide the wrap when walking or turning around.
@@ -14,19 +15,20 @@ export function precipitation(scene, camera, height, small) {
   }
   geo.setAttribute('seed', new T.InstancedBufferAttribute(seeds, 4))
   const uniforms = {
-    phase: { value: 0 }, snowing: { value: 0 },
+    phase: { value: 0 }, snowing: { value: 0 }, storm: { value: 0 },
     extent: { value: 1 }, brightness: { value: 1 },
   }
   const material = new T.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false,
     vertexShader: `
       attribute vec4 seed;
-      uniform float phase, snowing, extent;
+      uniform float phase, snowing, extent, storm;
       varying vec2 st; varying float alpha;
       void main(){
         st=position.xy;
         float t=phase*(.81+.38*seed.w);
-        vec3 motion=vec3(2.1,-13.7,.68)*t;
+        vec3 motion=mix(vec3(2.1,-13.7,.68),vec3(7.2,-17.8,3.35),storm)*t;
+        motion.xz+=storm*vec2(1.8,.63)*sin(phase*1.63);
         if(snowing>.5){
           motion=vec3(.74,-1.16,.31)*t;
           motion.xz+=.35*vec2(sin(t+seed.y*51.),cos(t*1.26+seed.z*51.));
@@ -39,9 +41,10 @@ export function precipitation(scene, camera, height, small) {
         if(snowing>.5) {
           pos.xy+=position.xy*(.023+.036*seed.w)*width;
         }else{
-          vec2 fall=(mat3(viewMatrix)*vec3(.046,-.294,.013)).xy;
+          vec3 slant=mix(vec3(.046,-.294,.013),vec3(.19+.07*cos(phase*1.63),-.48,.09),storm);
+          vec2 fall=(mat3(viewMatrix)*slant).xy;
           fall.y-=.055;
-          pos.xy+=fall*position.y*extent+normalize(vec2(fall.y,-fall.x))*position.x*.019*width;
+          pos.xy+=fall*position.y*extent+vec2(fall.y,-fall.x)/max(.01,length(fall))*position.x*(.019+.005*storm)*width;
         }
         gl_Position=projectionMatrix*pos;
       }
@@ -66,12 +69,13 @@ export function precipitation(scene, camera, height, small) {
   scene.add(mesh)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   return ({ weather, timeOfDay }, time, indoors) => {
-    mesh.visible = !indoors && (weather === 'rain' || weather === 'snow')
+    mesh.visible = !indoors && (raining(weather) || weather === 'snow')
     if (!mesh.visible) return
     const { x, y, z } = camera.position
     uniforms.phase.value = reduced.matches ? 0 : time
     uniforms.extent.value = 1 + Math.max(0, y - height(x, z) - 12) * .035
     uniforms.snowing.value = Number(weather === 'snow')
+    uniforms.storm.value = Number(weather === 'thunderstorm')
     uniforms.brightness.value = timeOfDay === 'night' ? .38 : 1
   }
 }

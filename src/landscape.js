@@ -668,7 +668,8 @@ export function sky(scene, overcast, season, climate) {
       void main(){v=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
       fragmentShader: `varying vec3 v; uniform float overcast; uniform vec3 season;
       uniform vec3 sunRay, zenith, horizon;
-      uniform vec4 air;
+      uniform vec4 air, lightning;
+      uniform float stormTime;
       ${noise}
       void main(){
         vec3 d=normalize(v);float h=max(.001,d.y);
@@ -679,11 +680,21 @@ export function sky(scene, overcast, season, climate) {
         float cover=smoothstep(.46,.76,cloud)*smoothstep(.02,.25,h);
         if(overcast>.5){
           vec2 sky=d.xz/(.078+h);
+          sky-=vec2(.017,.008)*max(0.,stormTime);
           float sheet=fbm(sky*vec2(.83,1.74)+vec2(4.,8.));
           float density=.43*sheet+.17*cloud+.24*fbm(sky*.45+3.);
           vec3 grey=mix(vec3(.34,.39,.41),vec3(1.17,1.11,1.06),smoothstep(.19,.68,density));
           grey=mix(grey,vec3(.86,.908,.966),.73*season.z);
           c=horizon*(grey+.12*glow)*(1.-.31*air.z);
+          if(stormTime>=0.){
+            float edge=smoothstep(.24,.63,density);
+            c=horizon*mix(vec3(1.08,1.04,1.02),vec3(.105,.14,.21),edge);
+            if(lightning.w>0.){
+              vec3 origin=normalize(lightning.xyz-cameraPosition);
+              float flare=pow(max(0.,dot(d,origin)),13.);
+              c+=lightning.w*vec3(.59,.71,1.)*(.08+flare*(1.22-.82*edge));
+            }
+          }
         }else if(air.w>.5){
           vec2 q=d.xz/(d.y+1.5)*187.;
           float star=hash(floor(q));

@@ -24,6 +24,7 @@ import {
   Sun,
   Cloud,
   CloudRain,
+  CloudLightning,
   CloudSnow,
   CloudFog,
   Sunrise,
@@ -63,9 +64,10 @@ import {
 } from 'lucide'
 import { walkAmbience, indoors } from './ambience.js'
 import { quarryEvents } from './quarry.js'
+import { thunderstorm } from './thunderstorm.js'
 import { snowPlay } from './snowPlay.js'
 import { fireworks, nearbyRocket } from './fireworks.js'
-import { seasons, skies, periods, events, loadPreferences, savePreference, shareConditions } from './conditions.js'
+import { seasons, skies, periods, events, raining, loadPreferences, savePreference, shareConditions } from './conditions.js'
 import { eastMap, eastGrade } from './eastRidge.js'
 import { gradeSquare, treeVisit } from './plazas.js'
 import { gradeStadium, onStadium } from './stadiumPlan.js'
@@ -133,6 +135,7 @@ let player,
   friends,
   ambience,
   quarry,
+  storm,
   snow,
   fireworkShow,
   pickError,
@@ -240,7 +243,7 @@ function help() {
     <p>${icon(Hand)}<span><b>Вместе</b> Нажмите V (М), чтобы помахать рукой. В одной прогулке может быть до четырёх человек. Цвет стрелки совпадает с курткой игрока. У каждого своя карта и камера, а время года, погода, время суток и события общие.</span></p>
     <p>${icon(Rocket)}<span><b>Фейерверки</b> На втором этаже «Солнышка» нажмите E (У) у кассы, чтобы бесплатно взять 6 ракет. X (Ч) — взять в руку или убрать, Z (Я) — положить на землю. Любой может подобрать ракету клавишей E. На улице посмотрите в небо и нажмите R (К) или значок ракеты. На телефоне эти действия доступны в инвентаре.</span></p>
     <p>${icon(Smartphone)}<span><b>Телефон</b> Нажмите Q (Й), чтобы посмотреть достижения, кошек, секреты и инвентарь. В разделе «Кошки → Гости» указано, когда и в какую погоду искать каждую кошку. Для поворота камеры используйте J и L. В режиме прогулки B включает и убирает бинокль.</span></p>
-    <p>${icon(CloudSnow)}<span><b>Погода и освещение</b> В меню справа вверху выберите время года, погоду и время суток. Чтобы земля покрылась снегом, выберите зиму. Для снегопада включите «Снег». Следы на снегу постепенно исчезают. Посмотрите на снег у ног и нажмите левую кнопку мыши или коснитесь экрана, чтобы слепить снежок. Прицельтесь и нажмите ещё раз, чтобы бросить.</span></p>
+    <p>${icon(CloudSnow)}<span><b>Погода и освещение</b> В меню справа вверху выберите время года, погоду и время суток. В грозу после вспышки молнии слышен гром. В помещении и дождь, и гром звучат тише. Чтобы земля покрылась снегом, выберите зиму. Для снегопада включите «Снег». Следы на снегу постепенно исчезают. Посмотрите на снег у ног и нажмите левую кнопку мыши или коснитесь экрана, чтобы слепить снежок. Прицельтесь и нажмите ещё раз, чтобы бросить.</span></p>
     <p>${icon(TreePine)}<span><b>События</b> В меню погоды выберите «Новый год», затем «К ёлке у Дома культуры». Вечером и ночью над площадью видны салюты.</span></p>
     <p>${icon(MapIcon)}<span><b>Старт с карты</b> Нажмите «Выбрать старт», укажите точку на карте и выберите «Идти отсюда». Клавиша M вернёт вас на карту.</span></p>
     <p>${icon(Route)}<span><b>К Окунёвке</b> Следуйте вдоль золотой линии. Выберите остановку или точку на графике высот. Пробел ставит маршрут на паузу. Нажмите «Прогулка», чтобы продолжить пешком.</span></p></div>
@@ -256,7 +259,7 @@ function help() {
     <p>${icon(Hand)}<span><b>Together</b> Press V to wave. Up to four people can walk together. Each arrow matches a player’s jacket. Maps and cameras are independent. Anyone can change the season, weather, time of day and event for everyone.</span></p>
     <p>${icon(Rocket)}<span><b>Fireworks</b> Press E at the upstairs till in Solnishko for six free rockets. X holds or puts away a rocket. Z drops one for anyone to pick up with E. Outside, look up and press R or tap the rocket icon to launch. You can also use the controls in your phone’s Inventory.</span></p>
     <p>${icon(Smartphone)}<span><b>Phone</b> Press Q for achievements, cats, secrets and inventory. Check Cats → Visitors for the time, season or weather each visitor needs. J and L turn the camera. In Walk mode, B raises and lowers the binoculars.</span></p>
-    <p>${icon(CloudSnow)}<span><b>Weather and light</b> Open the season menu at the top right to choose weather and time of day. Winter covers the ground in snow. Choose Snow for falling flakes in any season. In winter your boot prints fade away. Look at the snow near your feet and left-click or tap to make a snowball. Aim and click or tap again to throw.</span></p>
+    <p>${icon(CloudSnow)}<span><b>Weather and light</b> Open the season menu at the top right to choose weather and time of day. In a thunderstorm, listen for the rumble after each flash. Rain and thunder sound softer indoors. Winter covers the ground in snow. Choose Snow for falling flakes in any season. In winter your boot prints fade away. Look at the snow near your feet and left-click or tap to make a snowball. Aim and click or tap again to throw.</span></p>
     <p>${icon(TreePine)}<span><b>Events</b> In the weather menu choose New Year, then Visit the town Christmas tree. Watch the fireworks from the square in the evening or at night.</span></p>
     <p>${icon(MapIcon)}<span><b>Start on the map</b> Choose Pick walk start, tap a spot and select Walk here. Press M to return to the map.</span></p>
     <p>${icon(Route)}<span><b>Okunovka route</b> Follow the gold line, scrub the elevation profile or jump to a stop. Space pauses playback. Select Walk to take over at that point.</span></p></div>
@@ -468,9 +471,9 @@ function header() {
     if (m) switchMode(m)
   }
   el('brand').onclick = reset
-  const skyNames = [tr('Ясно', 'Clear'), t('Overcast'), tr('Дождь', 'Rain'), tr('Снег', 'Snow'), tr('Туман', 'Mist')]
+  const skyNames = [tr('Ясно', 'Clear'), t('Overcast'), tr('Дождь', 'Rain'), tr('Снег', 'Snow'), tr('Туман', 'Mist'), tr('Гроза', 'Thunderstorm')]
   const dayNames = [tr('Утро', 'Morning'), tr('День', 'Daytime'), tr('Вечер', 'Evening'), tr('Ночь', 'Night')]
-  const skyIcons = [Sun, Cloud, CloudRain, CloudSnow, CloudFog]
+  const skyIcons = [Sun, Cloud, CloudRain, CloudSnow, CloudFog, CloudLightning]
   const dayIcons = [Sunrise, Sun, Sunset, MoonStar]
   const eventNames = [tr('Нет', 'None'), tr('Новый год', 'New Year')]
   const group = (heading, attr, values, icons, labels) =>
@@ -2030,6 +2033,11 @@ async function start() {
     },
     send: () => friends.blast(),
   })
+  storm = thunderstorm({
+    state: s, reduced,
+    play: strike => ambience.thunder(strike, player.onRoof),
+    send: strike => friends.lightning(strike),
+  })
   snow = snowPlay(s, player, ambience.snowEffect)
   fireworkShow = fireworks({ s, player, bag, inside: () => indoors(s.x, s.z),
     sound: ambience.firework, send: shot => friends.launchRocket(shot) })
@@ -2045,6 +2053,7 @@ async function start() {
     onPickup: () => collectRockets(1),
     onTV: setTV,
     onBlast: () => { if (!document.hidden) quarry.trigger(true) },
+    onLightning: strike => { if (!document.hidden) storm.receive(strike) },
     onConditions(changes) {
       if (!Object.keys(changes).some(k => s[k] !== changes[k])) return
       Object.assign(s, changes)
@@ -2075,6 +2084,7 @@ async function start() {
     input(dt)
     friends.update(dt)
     const schedule = friends.schedulesBlasts && !document.hidden
+    if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (fireworkShow.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (quarry.step(dt, schedule && !modal.open) && !reduced) dirty = true
     if (snow.step(dt, friends.others) && s.mode === 'walk') dirty = true
@@ -2105,7 +2115,7 @@ async function start() {
       dirty ||
       (world?.tv.needsFrame && time - lastFrame > (world.software ? 80 : 20)) ||
       (!reduced && (s.mode === 'aerial' || s.mode === 'walk') &&
-        (s.weather === 'rain' || s.weather === 'snow' ? time - lastFrame > (world?.software ? 85 : 28)
+        (raining(s.weather) || s.weather === 'snow' ? time - lastFrame > (world?.software ? 85 : 28)
           : world?.software ? s.mode === 'walk' && time - lastFrame > 100 && inShop(s.x, s.z)
             : time - lastFrame > 65))
     ) {
@@ -2167,6 +2177,7 @@ async function start() {
         labels: s.labels,
         overcast: !!s.overcast,
         weather: s.weather,
+        ...(s.weather === 'thunderstorm' && { storm: { lightning: s.lightning ?? null, thunderIn: storm.delay } }),
         timeOfDay: s.timeOfDay,
         event: s.event,
         place: selected?.name,

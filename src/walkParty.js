@@ -105,7 +105,7 @@ const guestSlots = Array.from({ length: partySize - 1 }, (_, i) => i + 1)
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onBlast, onRocket, onPickup, onItems, tvTime, onTV, conditions, onConditions }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onBlast, onLightning, onRocket, onPickup, onItems, tvTime, onTV, conditions, onConditions }) {
   let room = null
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
@@ -288,6 +288,18 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           return
         }
 
+        // Only direct host messages can light the sky. Rate-limit even a
+        // valid host and ignore late strikes after a change of weather.
+        if (data.startsWith('bolt ')) {
+          if (host || !link.ready || conditions?.().weather !== 'thunderstorm' || Date.now() < (r.nextBolt ?? 0)) return
+          const parts = /^bolt (-?\d{1,4}) (-?\d{1,4}) (\d{1,10})$/.exec(data)
+          if (!parts) return
+          const [x, z, seed] = parts.slice(1).map(Number)
+          if (seed > 0xffffffff || Math.abs(x) > 4000 || Math.abs(z) > 4000) return
+          r.nextBolt = Date.now() + 3000
+          onLightning?.({ x, z, seed })
+          return
+        }
         // Only the host can attribute a message to another player.
         let source = link.id
         if (!host && data.startsWith('left ')) {
@@ -486,6 +498,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       else request('take ' + id)
     },
     get schedulesBlasts() { return !room || room.host },
+    lightning({ x, z, seed }) {
+      if (room?.host) broadcast(`bolt ${x} ${z} ${seed}`)
+    },
     blast() {
       if (!room?.links.size) return
       room.nextBlast = Date.now() + blastCooldown * 1000

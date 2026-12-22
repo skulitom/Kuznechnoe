@@ -167,7 +167,9 @@ const town = eastMap(sourceTown)
 const raw = readFileSync('public/geo/height.bin')
 const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 
-import { catPurr, layers as natureLayers, natureMap } from '../src/ambience.js'
+import { catPurr, layers as natureLayers, natureMap, thunderSound } from '../src/ambience.js'
+import { thunderstorm } from '../src/thunderstorm.js'
+import { forks } from '../src/lightning.js'
 import { snowPlay, printLife } from '../src/snowPlay.js'
 import { cats, visitors, albumCats, neighbourhoodCats } from '../src/cats.js'
 import { catPaths } from '../src/catPaths.js'
@@ -500,7 +502,7 @@ test('visitor locations and pet prompts follow all season, weather and time comb
     const expected = [...regulars]
     if (timeOfDay === 'night') expected.push('Luna', 'Iskra', 'Nochka')
     if (season === 3) expected.push('Snezhok', 'Plyushka')
-    if (weather === 'rain') expected.push('Kaplya')
+    if (weather === 'rain' || weather === 'thunderstorm') expected.push('Kaplya')
     if (weather === 'mist') expected.push('Tuman')
     if (timeOfDay === 'morning') expected.push('Luchik')
     if (timeOfDay === 'night' && weather === 'snow') expected.push('Metel')
@@ -7053,7 +7055,7 @@ import { events, periods, skies, readConditions, shareConditions, loadPreference
 import { atmosphere, lightScene, outdoorMaterials } from '../src/atmosphere.js'
 import { Color as SkyColor, Vector3 as SkyPosition } from 'three'
 
-test('copied walks reproduce all 160 environments regardless of the recipient’s saved choices', () => {
+test('copied walks reproduce all 192 environments regardless of the recipient’s saved choices', () => {
   const params = new URLSearchParams('season=winter&weather=rain&time=midnight&lang=ru')
   assert.deepEqual(readConditions(params), { season: 3, weather: 'rain', timeOfDay: 'daytime', event: 'none' })
   for (const event of events) for (let season = 0; season < 4; season++) for (const weather of skies) for (const timeOfDay of periods) {
@@ -7137,7 +7139,16 @@ test('morning and evening reverse the sun direction, mist clears above town and 
   assert.equal(uniforms.air.value.z, 1)
   assert.equal(uniforms.air.value.w, 1)
   assert.equal(cloudy.value, 1)
+  const rainLight = uniforms.daylight.value.b
+  show('thunderstorm', 'night')
+  assert.equal(uniforms.air.value.z, 1)
+  assert.ok(uniforms.daylight.value.b < rainLight)
+  const lightning = { x: 840, z: 110, strength: .9 }
+  show('thunderstorm', 'night', { lightning })
+  assert.ok(uniforms.daylight.value.b > rainLight)
+  assert.equal(uniforms.lightning.value.w, .9)
   show('mist')
+  assert.equal(uniforms.lightning.value.w, 0)
   const near = uniforms.air.value.x
   assert.ok(near > 0.01)
   for (const r of [75, 230, 715, 882, 2100]) {
@@ -7151,6 +7162,10 @@ test('morning and evening reverse the sun direction, mist clears above town and 
   const [x,z] = market.point(axis, -4)
   assert.ok(inShop(x,z))
   camera.position.set(x,1.77,z)
+  assert.equal(show('thunderstorm', 'night'), true)
+  const beforeFlash = uniforms.daylight.value.clone()
+  assert.equal(show('thunderstorm', 'night', { lightning }), true)
+  assert.ok(uniforms.daylight.value.equals(beforeFlash))
   assert.equal(show('snow'), true)
   assert.equal(uniforms.air.value.x, 0)
   camera.position.y = 8
@@ -7282,7 +7297,7 @@ test('snowballs burst on walls and friends without changing their position', () 
 
 test('winter nights keep a gentle breeze and quieter footsteps in every weather', () => {
   const mix = natureMap(town)
-  for (const weather of ['clear', 'overcast', 'snow', 'mist', 'rain']) {
+  for (const weather of skies) {
     const state = { x: 1094, z: 211, yaw: 0, season: 3, weather, overcast: weather !== 'clear' }
     const day = mix({ ...state, timeOfDay: 'daytime' })
     const night = mix({ ...state, timeOfDay: 'night' })
@@ -7293,7 +7308,7 @@ test('winter nights keep a gentle breeze and quieter footsteps in every weather'
   }
 })
 
-test('night quiets birds, rain is outdoors, and winter alone controls snow contacts', () => {
+test('night quiets birds, walls soften rain and winter alone controls snow contacts', () => {
   const mix = natureMap(town)
   const state = { x: 274, z: -102, yaw: 0, season: 1, weather: 'rain', timeOfDay: 'daytime' }
   const wet = mix(state)
@@ -7304,8 +7319,70 @@ test('night quiets birds, rain is outdoors, and winter alone controls snow conta
   assert.equal(flakes.rain, 0)
   assert.ok(flakes.birds > wet.birds)
   assert.equal(mix({ ...state, season: 3 }).snow, 1)
-  const [x,z] = market.point(axis, -4)
-  assert.equal(mix({ ...state, x, z }).rain, 0)
+  const storm = mix({ ...state, weather: 'thunderstorm' })
+  assert.ok(storm.rain > wet.rain && storm.wind > wet.wind)
+  for (const [x,z] of [market.point(axis, -4), shopPoint(rocketStand.x, -3.6),
+    stairPoint(0, -flatDepth), stairPoint(halfWidth + 2, -flatDepth - 3)]) {
+    for (const weather of ['rain', 'thunderstorm']) {
+      const here = { ...state, weather, x, z }
+      const inside = mix(here), roof = mix({ ...here, onRoof: true })
+      assert.ok(inside.sheltered && !roof.sheltered)
+      assert.ok(inside.rain > 0 && inside.rain < roof.rain * .5)
+      assert.equal(inside.wind + inside.birds + inside.snow, 0)
+    }
+  }
+})
+
+test('shared lightning has one peak, the same forks and independent sound travel times', () => {
+  const state = { x: 0, z: 0, yaw: 0, weather: 'thunderstorm' }
+  const guest = { ...state, z: -343 }
+  const sent = [], heard = []
+  const remote = thunderstorm({ state: guest, reduced: true, send: assert.fail, play: () => heard.push('guest') })
+  const host = thunderstorm({ state, random: () => .5, play: () => heard.push('host'),
+    send(strike) { sent.push(strike); remote.receive(strike) } })
+  const strengths = []
+  function advance(frames) {
+    for (let i = 0; i < frames; i++) {
+      host.step(.05, true)
+      remote.step(.05, false)
+      if (state.lightning) strengths.push(state.lightning.strength)
+    }
+  }
+  advance(82)
+  assert.equal(sent.length, 1)
+  assert.equal(guest.lightning, undefined)
+  assert.deepEqual(forks(state.lightning), forks(sent[0]))
+  assert.ok(forks(sent[0]).length > 1)
+  assert.ok(Math.abs(host.delay - remote.delay - 1) < .051)
+  advance(35)
+  assert.deepEqual(heard, ['guest'])
+  assert.equal(state.lightning, null)
+  assert.equal(strengths.filter((s, i) => s > (strengths[i - 1] ?? 0) && s > (strengths[i + 1] ?? 0)).length, 1)
+  advance(30)
+  assert.deepEqual(heard, ['guest', 'host'])
+  advance(343)
+  assert.equal(sent.length, 2)
+  state.weather = guest.weather = 'rain'
+  advance(500)
+  assert.equal(sent.length, 2)
+  assert.equal(host.delay, null)
+  assert.equal(state.lightning, null)
+  assert.equal(heard.length, 2)
+})
+
+test('thunder rolls decay to silence and leave headroom under the weather mix', () => {
+  const context = { createBuffer: (_, n) => {
+    const data = new Float32Array(n)
+    return { getChannelData: () => data }
+  } }
+  const rms = a => Math.sqrt(a.reduce((sum, s) => sum + s*s, 0) / a.length)
+  for (const seed of [0, 2319, 0xffffffff]) {
+    const data = thunderSound(context, seed).getChannelData(0)
+    assert.equal(Math.abs(data[0]) + Math.abs(data.at(-1)), 0)
+    assert.ok(data.every(x => Math.abs(x) <= .16))
+    assert.ok(rms(data.subarray(0, 24000)) > .02)
+    assert.ok(rms(data.subarray(-24000)) < .006)
+  }
 })
 
 

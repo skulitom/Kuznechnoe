@@ -327,14 +327,41 @@ test('the host sends only shared conditions before spawning each guest and merge
   assert.equal(c.out.length, 3)
   sky.timeOfDay = 'morning'
   party.changeCondition('timeOfDay', 'morning')
-  c.emit('data', 'sky {"season":0,"weather":"rain","event":"none"}')
+  c.emit('data', 'sky {"season":0,"weather":"thunderstorm","event":"none"}')
   t.mock.timers.tick(80)
-  assert.deepEqual(sky, { season: 0, weather: 'rain', timeOfDay: 'morning', event: 'none' })
+  assert.deepEqual(sky, { season: 0, weather: 'thunderstorm', timeOfDay: 'morning', event: 'none' })
   assert.equal(c.out[3], 'sky ' + JSON.stringify(sky))
+  c.emit('data', 'bolt 5 5 22')
+  assert.equal(c.out.length, 4)
+  party.lightning({ x: 600, z: -95, seed: 74 })
+  assert.equal(c.out.at(-1), 'bolt 600 -95 74')
   c.emit('data', 'bye')
   join()
   c.emit('data', 'sky {"season":1}')
   assert.equal(changed.length, 1)
+})
+
+test('guests see only direct, valid, spaced lightning cues during a thunderstorm', t => {
+  const peer = new EventEmitter(), c = connection(), strikes = []
+  peer.connect = () => c
+  peer.destroy = () => peer.emit('close')
+  const sky = { season: 1, weather: 'rain', timeOfDay: 'morning', event: 'none' }
+  const party = walkParty({
+    makePeer: () => peer, sample: () => base, changed() {}, receive() {},
+    conditions: () => sky, onConditions: values => Object.assign(sky, values),
+    onLightning: strike => strikes.push(strike),
+  })
+  t.after(() => party.leave())
+  party.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  c.emit('data', JSON.stringify(base))
+  c.emit('data', 'bolt 600 0 1')
+  c.emit('data', 'sky ' + JSON.stringify({ ...sky, weather: 'thunderstorm' }))
+  for (const message of ['bolt 0 1', 'bolt 0 NaN 5', 'bolt 5 8000 17', 'bolt 0 1 4294967296',
+    'from 1 bolt 0 1 2', 'bolt 600 -95 74', 'bolt 400 200 55']) c.emit('data', message)
+  assert.deepEqual(strikes, [{ x: 600, z: -95, seed: 74 }])
 })
 
 test('guests adopt the host sky before spawning and send only local edits, even under backpressure', t => {

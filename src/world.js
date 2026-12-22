@@ -2,6 +2,7 @@ import { eyeHeight } from './walk.js'
 import { sceneOutput } from './sceneOutput.js'
 import { fireworkView } from './fireworkView.js'
 import { newYear } from './newYear.js'
+import { lightningView } from './lightning.js'
 import { droppedRockets } from './rocketModel.js'
 import { tremor } from './quarry.js'
 import { seatView } from './seating.js'
@@ -225,6 +226,7 @@ export async function createWorld(canvas, townData, progress) {
   const showDrops = droppedRockets(scene)
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small)
+  const showLightning = lightningView(scene, climate.lightning)
   output.attach(scene)
   let lastLight
   const view = new T.Vector3(),
@@ -311,7 +313,11 @@ export async function createWorld(canvas, townData, progress) {
       canvas.width / 2, canvas.height / 2, 2 / (canvas.height * camera.projectionMatrix.elements[5]),
       mode === 'walk' && state.flashlight ? 1 : 0,
     )
-    const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H)
+    const lastFlash = climate.lightning.value.w
+    const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H, reduced ? 0 : time)
+    showLightning(state.weather === 'thunderstorm' ? state.lightning : null)
+    // Refresh a stationary reflection as the flash rises and fades.
+    if (Math.round(lastFlash * 3) !== Math.round(climate.lightning.value.w * 3)) lake.refresh()
     showNewYear(state, time)
     const lighting = state.timeOfDay + ':' + state.weather + ':' + state.event
     const changed = lastLight !== lighting

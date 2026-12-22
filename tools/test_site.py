@@ -821,7 +821,7 @@ with sync_playwright() as pw:
         click("#season")
         click("#overcast")
         assert not state()["overcast"]
-        for sky, period in [("rain", "night"), ("snow", "morning"), ("mist", "evening"), ("clear", "daytime")]:
+        for sky, period in [("rain", "night"), ("thunderstorm", "evening"), ("snow", "morning"), ("mist", "evening"), ("clear", "daytime")]:
             click("#season")
             click(f'[data-weather="{sky}"]')
             click("#season")
@@ -829,7 +829,7 @@ with sync_playwright() as pw:
             current = state()
             assert current["weather"] == sky and current["timeOfDay"] == period
             assert current["season"] == "Summer"
-            assert p.locator('#menu [aria-pressed="true"]').count() == 3
+            assert p.locator('#menu [aria-pressed="true"]').count() == 4
         key("f")  # legacy fullscreen shortcut in the aerial view
         p.wait_for_function("!!document.fullscreenElement")
         key("g")

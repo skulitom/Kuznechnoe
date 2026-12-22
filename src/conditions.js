@@ -1,5 +1,6 @@
 export const seasons = ['Spring', 'Summer', 'Autumn', 'Winter']
-export const skies = ['clear', 'overcast', 'rain', 'snow', 'mist']
+export const skies = ['clear', 'overcast', 'rain', 'snow', 'mist', 'thunderstorm']
+export const raining = weather => weather === 'rain' || weather === 'thunderstorm'
 export const periods = ['morning', 'daytime', 'evening', 'night']
 export const events = ['none', 'new-year']
 const seasonIds = seasons.map(name => name.toLowerCase())

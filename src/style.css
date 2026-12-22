@@ -302,6 +302,22 @@ nav button[aria-pressed='true'],
 .choices button[aria-pressed='true'] svg {
   color: inherit;
 }
+.choices:has([data-weather]) {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.choices [data-weather] {
+  flex-direction: row;
+  min-height: 44px;
+  gap: 5px;
+}
+@media (max-width: 380px) {
+  .choices [data-weather] {
+    flex-direction: column;
+    gap: 3px;
+    padding-block: 6px;
+  }
+}
 #menu button:focus-visible {
   outline-offset: -2px;
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { raining } from './conditions.js'
 import { catLighting, catModel, petModel } from './catModel.js'
 import { catPaths, junctions } from './catPaths.js'
 import { pathLift } from './footpaths.js'
@@ -40,6 +41,7 @@ export const visitors = [
 
 export function outNow({ when }, s) {
   if (!when) return true
+  if (when === 'rain') return raining(s.weather)
   if (when === 'snowNight') return s.timeOfDay === 'night' && s.weather === 'snow'
   if (when === 'winter') return s.season === 3
   return when === s.timeOfDay || when === s.weather

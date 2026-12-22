@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { raining } from './conditions.js'
 import { aboard, datum } from './stationPlan.js'
 import { inShop } from './marketPlan.js'
 import { inSunShop, sill } from './sunPlan.js'
@@ -14,7 +15,7 @@ const hours = {
   evening: { sun: [-1, 0.165, 0.22], light: 0xff9957, power: 2.17, ambient: 0.96, tint: [0.91, 0.71, 0.76], fog: [0.75, 0.353, 0.239], sky: [0.068, 0.105, 0.269], haze: 0.0013, lamps: 0.58 },
   night: { sun: [0.57, 0.52, 0.82], light: 0xb8d8ff, power: 1.06, ambient: 1.03, tint: [0.105, 0.178, 0.332], fog: [0.032, 0.055, 0.099], sky: [0.002, 0.006, 0.026], haze: 0.0018, lamps: 1 },
 }
-const density = { clear: 0, overcast: 0, rain: 0.0046, snow: 0.006, mist: 0.017 }
+const density = { clear: 0, overcast: 0, rain: 0.0046, thunderstorm: 0.0064, snow: 0.006, mist: 0.017 }
 
 export function atmosphere() {
   return {
@@ -22,6 +23,8 @@ export function atmosphere() {
     zenith: { value: new T.Color() },
     horizon: { value: new T.Color() },
     daylight: { value: new T.Color() },
+    stormTime: { value: -1 },
+    lightning: { value: new T.Vector4(0, 0, 0, 0) },
     // Drawing buffer centre (pixels), inverse focal length (1/pixel), enabled.
     flashlight: { value: new T.Vector4(0, 0, 0, 0) },
     // distance extinction, illuminated windows, amount of rain, night
@@ -29,12 +32,12 @@ export function atmosphere() {
   }
 }
 
-export function lightScene(uniforms, scene, sun, ambient, overcast, state, camera, height) {
+export function lightScene(uniforms, scene, sun, ambient, overcast, state, camera, height, time = 0) {
   const { timeOfDay = 'daytime', weather = 'clear' } = state
   const hour = hours[timeOfDay]
   const night = timeOfDay === 'night', day = timeOfDay === 'daytime'
   const cloudy = weather !== 'clear', mist = weather === 'mist'
-  const rain = weather === 'rain', snow = weather === 'snow'
+  const rain = raining(weather), snow = weather === 'snow', storm = weather === 'thunderstorm'
   overcast.value = Number(cloudy)
   uniforms.sunRay.value.set(...hour.sun).normalize()
   uniforms.zenith.value.setRGB(...hour.sky)
@@ -52,6 +55,23 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   const indoors = (above < 5.6 && inShop(x, z, true)) || (y < sill + 5.6 && inSunShop(x, z)) ||
     (y < stairBay.sill + 15.5 && inStairs(x, z)) ||
     (y < datum + 4.5 && (inTicketOffice(x, z) || !!aboard(x, z)))
+  uniforms.stormTime.value = storm ? time : -1
+  const bolt = storm && state.lightning
+  const flash = bolt ? bolt.strength : 0
+  uniforms.lightning.value.set(bolt ? bolt.x : 0, 460, bolt ? bolt.z : 0, flash)
+  if (storm) {
+    horizon.r *= .44
+    horizon.g *= .55
+    horizon.b *= .7
+    horizon.lerp(stormLight, .29 * flash)
+    if (!indoors) {
+      const light = uniforms.daylight.value
+      light.r *= .66
+      light.g *= .75
+      light.b *= .88
+      light.lerp(stormLight, .46 * flash)
+    }
+  }
   // Limit the optical depth at the orbit target even when the camera is
   // looking almost horizontally across town. Walk keeps the ground fog.
   const orbit = state.mode === 'aerial' && !state.target ? state.r : 0
@@ -68,6 +88,8 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   sun.color.setHex(cloudy && day ? 0xf2f1ed : hour.light)
   return indoors
 }
+
+const stormLight = new T.Color(.75, .85, 1.1)
 
 // Reconstruct the point in camera space from perspective depth. This also
 // reaches the custom grass, water and tree shaders without another scene pass.

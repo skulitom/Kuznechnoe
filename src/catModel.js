@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { raining } from './conditions.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const cream = 0xfff3db, ink = 0x221b24
@@ -118,7 +119,7 @@ export function catLighting() {
     const autumn = state.season === 2 && cat.surface === 'grass'
     const surface = state.season === 3 ? 'snow' : autumn ? 'leaves' : cat.surface
     ground.value.copy(bounce[surface])
-    if (state.weather === 'rain') ground.value.multiplyScalar(0.78)
+    if (raining(state.weather)) ground.value.multiplyScalar(0.78)
   }
   return { material, heart, update }
 }

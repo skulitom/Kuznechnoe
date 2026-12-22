@@ -1,4 +1,5 @@
 import { asset } from './assets.js'
+import { raining } from './conditions.js'
 import { quarrySound } from './quarryAudio.js'
 import { aboard } from './stationPlan.js'
 import { inShop } from './marketPlan.js'
@@ -183,18 +184,19 @@ export function natureMap(data) {
         direction * rustle) *
       0.27
     const hour = periods[timeOfDay] ?? periods.daytime
-    const rain = weather === 'rain'
+    const rain = raining(weather), storm = weather === 'thunderstorm'
     const snowing = weather === 'snow'
     const wildlife = rain ? 0.14 : snowing ? 0.32 : overcast ? 0.8 : 1
     const canopy = 0.43 + trees * 0.57
     const insects = outside * (snowing ? 0 : wildlife) * [0.21, 1, 0.09, 0][season]
     const wind = (0.22 + trees * 0.07) * hour.wind + (overcast ? 0.06 : 0)
-    // On winter nights keep a light breeze and soften the contrast with each step.
+    // Leave headroom for a roll of thunder over two overlapping boot contacts.
     const winterNight = season === 3 && timeOfDay === 'night'
     return {
-      snow: outside * (1 - thaw) * (winterNight ? 0.45 : 1),
-      rain: outside * (rain ? 0.55 : 0),
-      wind: outside * wind * (thaw ? 1 : winterNight ? 0.6 : 0.8),
+      snow: outside * (1 - thaw) * (winterNight ? 0.45 : storm ? .74 : 1),
+      sheltered: !outside,
+      rain: (outside ? 1 : .43) * (storm ? .77 : rain ? .55 : 0),
+      wind: outside * wind * (thaw ? 1 : winterNight ? 0.6 : 0.8) * (storm ? 1.19 : 1),
       birds: outside * [0.39, 0.33, 0.14, 0][season] * canopy * hour.song * wildlife,
       crickets: insects * hour.insects * (0.28 + 0.72 * Math.max(trees, reeds)),
       frogs: outside * (snowing ? 0 : 1) * [1, 0.38, 0, 0][season] * hour.frogs * reeds * (rain ? 0.66 : 1),
@@ -246,6 +248,29 @@ export function rainLoop(context) {
       const fade = Math.min(1, i / 90, (samples.length - 1 - i) / 90)
       samples[i] = 0.12 * Math.tanh(samples[i] / 0.12) * fade
     }
+  }
+  return buffer
+}
+
+// A short crack gives way to deeper, uneven rolls. Filter the same noise
+// at several scales so the low end has texture instead of a pitched note.
+export function thunderSound(context, seed) {
+  const rate = 24000
+  const buffer = context.createBuffer(1, rate * 6, rate)
+  const samples = buffer.getChannelData(0)
+  let air = 0, low = 0, bass = 0, drift = 0
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / rate
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    air += .28 * (seed / 2147483648 - 1 - air)
+    low += .064 * (air - low)
+    bass += .035 * (low - bass)
+    drift += .012 * (bass - drift)
+    const crack = (.39 * (air - low) + 1.9 * (low - bass)) * Math.exp(-4.2 * t)
+    const rolls = .69 + .2 * Math.cos(t * 6.2) + .11 * Math.sin(t * 13.7)
+    const body = (bass - drift) * 6.4 * rolls * Math.exp(-.56 * t)
+    const fade = Math.min(1, t * 58, (samples.length - 1 - i) / rate)
+    samples[i] = .16 * Math.tanh(crack + body) * fade
   }
   return buffer
 }
@@ -311,7 +336,42 @@ export function walkAmbience(data, state, notify) {
     // Storage can be disabled for a local file.
   }
 
-  let background, report
+  let background, report, rumble
+  function shelterThunder(sheltered) {
+    if (!rumble) return
+    const { gain, filter, level } = rumble
+    const t = context.currentTime
+    gain.gain.setTargetAtTime(level * (sheltered ? .4 : 1), t, .11)
+    filter.frequency.setTargetAtTime(sheltered ? 290 : 3800, t, .1)
+  }
+  function stopThunder() {
+    if (!rumble) return
+    rumble.gain.gain.setTargetAtTime(0, context.currentTime, .035)
+    rumble.source.stop(context.currentTime + .16)
+    rumble = null
+  }
+  function thunder({ x, z, seed, distance }, onRoof) {
+    if (!active || state.mode !== 'walk' || state.weather !== 'thunderstorm') return
+    stopThunder()
+    const source = context.createBufferSource()
+    source.buffer = thunderSound(context, seed)
+    source.playbackRate.value = .9 + (seed % 21) * .01
+    const gain = context.createGain(), filter = context.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.Q.value = -3
+    gain.gain.value = 0
+    source.connect(filter).connect(gain)
+    const pan = context.createStereoPanner?.()
+    if (pan) {
+      const lateral = (x - state.x) * Math.cos(state.yaw) - (z - state.z) * Math.sin(state.yaw)
+      pan.pan.value = .58 * Math.max(-1, Math.min(1, lateral / Math.max(1, distance)))
+      gain.connect(pan).connect(master)
+    } else gain.connect(master)
+    rumble = { source, gain, filter, level: .9 * fade(distance, 3200) }
+    shelterThunder(!onRoof && indoors(state.x, state.z))
+    source.onended = () => { if (rumble?.source === source) rumble = null }
+    source.start()
+  }
   const fireBuffers = {}, playing = new Set()
   function firework(kind, point) {
     if (!active || state.mode !== 'walk') return
@@ -499,8 +559,13 @@ export function walkAmbience(data, state, notify) {
     const track = { gain, pan }
     tracks.set(name, track)
     try {
-      if (name === 'rain') track.buffer = rainLoop(context)
-      else if (name === 'store') {
+      if (name === 'rain') {
+        track.buffer = rainLoop(context)
+        track.filter = context.createBiquadFilter()
+        track.filter.type = 'lowpass'
+        track.filter.Q.value = -3
+        track.filter.connect(gain)
+      } else if (name === 'store') {
         track.buffer = coolerLoop(context)
         track.scan = registerSounds(context, gain)
       } else {
@@ -513,7 +578,7 @@ export function walkAmbience(data, state, notify) {
         const source = context.createBufferSource()
         source.buffer = track.buffer
         source.loop = true
-        source.connect(gain)
+        source.connect(track.filter ?? gain)
         source.start(0, Math.random() * source.buffer.duration)
       }
       adjust(name, track)
@@ -543,7 +608,10 @@ export function walkAmbience(data, state, notify) {
         track.call.stop()
       } else playCall(name, track)
     }
-    track.gain.gain.setTargetAtTime(mix[name], context.currentTime, 0.38)
+    // Keep the same loop playing through doorways, easing the high patter
+    // out as the listener moves inside. A roof is still outdoors.
+    track.filter?.frequency.setTargetAtTime(mix.sheltered ? 1650 : 18000, context.currentTime, .13)
+    track.gain.gain.setTargetAtTime(mix[name], context.currentTime, name === 'rain' ? .18 : .38)
     track.pan?.pan.setTargetAtTime(mix[name + 'Pan'] || 0, context.currentTime, 0.18)
   }
 
@@ -565,6 +633,8 @@ export function walkAmbience(data, state, notify) {
       return
     last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof }
     mix = mixAt(last)
+    if (weather !== 'thunderstorm') stopThunder()
+    else shelterThunder(mix.sheltered)
     mix.store = onRoof ? 0 : storeLevel(last)
     for (const name of sounds) {
       const track = tracks.get(name)
@@ -578,6 +648,7 @@ export function walkAmbience(data, state, notify) {
     if (!wanted) {
       if (active) {
         active = false
+        stopThunder()
         for (const src of playing) src.stop(context.currentTime + .09)
         playing.clear()
         if (report) {
@@ -659,6 +730,7 @@ export function walkAmbience(data, state, notify) {
     footfall,
     snowEffect,
     firework,
+    thunder,
     purr,
     rockSignal,
     blast,
@@ -672,6 +744,7 @@ export function walkAmbience(data, state, notify) {
     },
     status: () => ({
       muted,
+      ...(active && mix?.rain && { rain: mix.rain, sheltered: mix.sheltered, thunder: !!rumble }),
       footfalls,
       playing:
         active &&

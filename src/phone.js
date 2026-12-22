@@ -54,7 +54,7 @@ const badgeIcons = {
 const visitClues = {
   night: ['Ночь', 'Night', MoonStar],
   winter: ['Зима', 'Winter', Snowflake],
-  rain: ['Дождь', 'Rain', CloudRain],
+  rain: ['Дождь или гроза', 'Rain or thunderstorm', CloudRain],
   mist: ['Туман', 'Mist', CloudFog],
   morning: ['Утро', 'Morning', Sunrise],
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
