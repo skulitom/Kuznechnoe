@@ -1572,12 +1572,15 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
   // The second strip of the atlas holds a separate clump of umbels.
   g.save()
   g.translate(0, 256)
+  // Where butterflies and bees find the flowers on these cards.
+  const umbels = []
   let seed = 94881
   const prng = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
   for (let j = 0; j < 11; j++) {
     const x = 70 + prng() * 362,
       y = 21 + prng() * 99,
       root = 166 + prng() * 170
+    umbels.push([x / 256 - 1, (.245 - (y - 8) / 1024) / .24])
     g.strokeStyle = '#65774f'
     g.lineWidth = 2.13
     g.beginPath()
@@ -1604,7 +1607,8 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
   g.restore()
   g.save()
   g.translate(0, 512)
-  fireweed(g, prng)
+  const spires = fireweed(g, prng).map(([x, y]) => [x / 256 - 1, (.496 - y / 1024) / .492])
+  plants.flowerHeads = { umbels, spires }
   g.restore()
   // A negative height selects the flower texture without another draw.
   for (let j = 0; j < plants.flowers.length; j += 4) {

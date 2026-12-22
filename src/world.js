@@ -48,6 +48,10 @@ import { plantPatches, wildPlants } from './wildPlants.js'
 import { clearPatches, wildSpots } from './foragePlan.js'
 import { forageView } from './forageView.js'
 import { grassSnakes } from './snakes.js'
+import { betweenHouses, flowerHeads } from './flowerHeads.js'
+import { insects as smallWings } from './insects.js'
+import { insectView } from './insectView.js'
+import { plantAtlas } from './plantAtlas.js'
 import { snakeView } from './snakeView.js'
 import { stationFloor } from './stationPlan.js'
 import { crossingFloor } from './levelCrossing.js'
@@ -303,7 +307,8 @@ export async function createWorld(canvas, townData, progress) {
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, cleared)
   plants.heath = [...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop)]
   const patches = plantPatches(plants, roads, cleared, streams.inside)
-  const wild = wildPlants(scene, patches, season, overcast, breeze, small)
+  const atlas = plantAtlas()
+  const wild = wildPlants(scene, patches, season, overcast, breeze, small, atlas)
   const forage = wildSpots((x, z) => !roads.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && Math.abs(floor(x, z) - H(x, z)) < .4)
   const showForage = forageView(scene, camera, forage, floor, season, breeze, small)
   const lakeAt = waterField(data.lakes)
@@ -322,6 +327,12 @@ export async function createWorld(canvas, townData, progress) {
     },
   })
   const showSnakes = snakeView(scene)
+  const insects = smallWings({
+    heads: flowerHeads({ patches, painted: atlas.userData.heads, cards: plants.flowers, drawn: plants.flowerHeads, wild: forage, ground: floor,
+      open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1) }),
+    ground: floor, clear: betweenHouses(data.buildings), breeze, reduced,
+  })
+  const showInsects = insectView(scene)
   const cats = neighbourhoodCats(scene, H, roads)
   walks.clear() // Only the packed GPU data is needed after planting.
   const spray = sprayView(scene, camera, H, partySize - 1)
@@ -481,6 +492,7 @@ export async function createWorld(canvas, townData, progress) {
       showForage.stamp(press)
     }))
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
+    showInsects(mode === 'walk' && !at ? insects.list : [], camera.position)
     grassVisibility(camera)
     dryGrass(camera)
     youngGrass(camera)
@@ -554,6 +566,7 @@ export async function createWorld(canvas, townData, progress) {
   return {
     cats,
     snakes,
+    insects,
     tv,
     ship,
     spray,
