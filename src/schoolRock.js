@@ -1,123 +1,12 @@
 import * as T from 'three'
 import { school, schoolPines, schoolSnags } from './stadiumPlan.js'
-import { minerals } from './granite.js'
+import { outcrop } from './outcrop.js'
+import { schoolSite } from './schoolLedges.js'
 import { woodland } from './undergrowth.js'
 import { pineSprays } from './bogForest.js'
 
-// In school coordinates, v decreases uphill. Long shallow caps break
-// into steeper, jointed faces towards the school. The gaps between the
-// two upper shelves leave a natural passage into the young pine stand.
-// [centre u, v, half-length, half-depth, rise, skew]
-const shelves = [
-  [-5, -98, 6.5, 3.1, 1.09, -.12], [1, -99.7, 6.4, 4.9, 1.38, .22],
-  [8.8, -99.2, 6.4, 3.6, .96, -.17], [15, -101, 4.7, 3.4, 1.17, -.24],
-  [9.5, -104.2, 5.9, 2.65, 1.58, -.22], [3.1, -104.3, 3.9, 2.35, 1.14, -.15],
-  [9.8, -110, 3.3, 2.6, 1.27, .35], [5.4, -109.1, 2.7, 1.65, .73, -.18],
-  [20, -102.2, 3.6, 2.9, .85, .23], [-10, -104.8, 3.9, 2.7, .73, .19],
-  [-4.1, -114, 6.6, 3.7, .86, -.21], [1, -113, 3.3, 2.1, .64, .22],
-  [12.8, -114.6, 5.5, 2.8, 1.15, -.08], [20, -115.9, 4.7, 2.7, 1.08, .22],
-  [4.4, -112.9, 1.2, .83, .51, .13], [7.6, -113.2, .96, .77, .32, .27],
-  [-1.7, -110.5, 1.86, 1.32, .64, -.38], [11.5, -112, 2.1, 1.15, .54, .16],
-  [14, -120, 6, 2.6, .84, -.29], [-6, -124, 5.8, 2.5, .67, .17],
-  [-9.6, -135, 6.7, 4.3, 1.26, .24], [-2, -135.1, 4.4, 2.5, .84, -.15],
-  [18, -138, 5.5, 2.9, .92, -.17], [22, -139, 3.4, 3.2, 1.3, .3],
-  [-5.4, -148, 5.8, 2.7, .8, -.12], [1, -149, 4.1, 2.6, .68, .22],
-  [-7, -131.5, 2.43, 1.44, .54, .19], [-.92, -132.6, 1.82, .91, .39, -.2],
-  [2.6, -131.4, 1.85, 1.34, .31, -.17], [11, -130, 2.4, 1.72, .46, .36],
-  [16, -136.3, 2.2, .91, .51, -.11], [9, -141, 1.35, 1.36, .64, -.5],
-  [2, -126, .98, .81, .48, -.35], [4, -140, 2.65, 1.9, .44, .24],
-]
-
-// Sample each patch only around its footprint. Both the walking height
-// and the rendered triangles use the same diagonal and the same vertices.
-export function schoolRockSurface(H) {
-  const step = .25, left = -19, top = -155, cols = 193, rows = 257
-  const relief = new Float32Array(cols * rows).fill(-.48)
-  for (const [x, z, a, b, height, skew] of shelves) {
-    const span = b + a * Math.abs(skew) + 1
-    const minRow = Math.max(0, Math.floor((z - span - top) / step))
-    const minCol = Math.max(0, Math.floor((x - a - 1 - left) / step))
-    for (let j = minRow; j < rows && j <= (z + span - top) / step; j++) {
-      for (let i = minCol; i < cols && i <= (x + a + 1 - left) / step; i++) {
-        const u = left + i * step, v = top + j * step
-        const dx = u - x, dz = v - z - skew * dx
-        const seam = Math.sin(u * 1.22 + v * .65) + .46 * Math.cos(v * 2.1 - u * 1.93)
-        const r = Math.hypot(dx / a, dz / b) + .045 * seam
-        const cut = Math.abs(Math.sin(.58 * u + .21 * v + .12 * seam))
-        const cap = height * (1 - .29 * r * r) + .065 * seam + .055 * dz - .156 * Math.exp(-cut * 7)
-        const edge = (1 - r) * b - .38 * Math.exp(-cut * 5)
-        const y = Math.min(cap, .06 + edge * (1.95 + 1.21 * Math.tanh(dz))) - .09 * Math.exp(-Math.abs(edge - .36) * 6)
-        const k = j * cols + i
-        relief[k] = Math.max(relief[k], y)
-      }
-    }
-  }
-  const positions = [], indices = []
-  const lookup = new Int32Array(relief.length).fill(-1)
-  function vertex(k) {
-    if (lookup[k] >= 0) return lookup[k]
-    const [x, z] = school.point(left + (k % cols) * step, top + Math.floor(k / cols) * step)
-    lookup[k] = positions.length / 3
-    positions.push(x, H(x, z) + relief[k], z)
-    return lookup[k]
-  }
-  const visible = k => Math.max(relief[k], relief[k + 1], relief[k + cols], relief[k + cols + 1]) > -.4
-  for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
-    const k = j * cols + i
-    if (!visible(k)) continue
-    const a = vertex(k), b = vertex(k + 1), c = vertex(k + cols), d = vertex(k + cols + 1)
-    indices.push(a, c, b, b, c, d)
-  }
-  const geo = new T.BufferGeometry()
-  const points = new T.Float32BufferAttribute(positions, 3)
-  geo.setAttribute('position', points)
-  geo.setIndex(indices)
-  geo.computeVertexNormals()
-  geo.computeBoundingBox()
-  const { min, max } = geo.boundingBox
-  const y = k => points.getY(lookup[k])
-  function level(x, z, base) {
-    if (x < min.x || x > max.x || z < min.z || z > max.z) return base
-    const [u, v] = school.axes(x, z)
-    const a = (u - left) / step, b = (v - top) / step
-    if (a < 0 || a >= cols - 1 || b < 0 || b >= rows - 1) return base
-    const i = Math.floor(a), j = Math.floor(b), k = j * cols + i
-    if (!visible(k)) return base
-    const s = a - i, t = b - j
-    const h = s + t <= 1
-      ? y(k) * (1 - s - t) + y(k + 1) * s + y(k + cols) * t
-      : y(k + cols + 1) * (s + t - 1) + y(k + 1) * (1 - t) + y(k + cols) * (1 - s)
-    return Math.max(base, h)
-  }
-  return { geo, level }
-}
-
 export function schoolRock(scene, H, season, assets, plants, overcast) {
-  const { geo, level } = schoolRockSurface(H)
-  const mat = new T.MeshLambertMaterial()
-  mat.onBeforeCompile = s => {
-    minerals(s, assets)
-    s.uniforms.season = season
-    s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `
-      #include <begin_vertex>
-      rockP=position;
-      rockN=normal;
-    `)
-    s.fragmentShader = 'uniform vec3 season;\n' + s.fragmentShader.replace('#include <color_fragment>', `
-      vec3 n=normalize(rockN);
-      vec3 stone=granite(rockP,n,0.,0.,vViewPosition.z);
-      vec3 w=n*n;
-      float flakes=planeMix(fragments,rockP*1.57,w).g;
-      float flecks=planeMix(crust,rockP*.65,w).g;
-      float drift=smoothstep(.42,.59,n.y+1.75*(flakes-.29)+.96*(flecks-.24));
-      vec3 snow=vec3(.71,.79,.91)*(.86+.32*flecks+.13*flakes);
-      stone*=mix(.23,.96,smoothstep(.24,.81,n.y));
-      diffuseColor.rgb=mix(stone,snow,season.z*drift);
-    `)
-  }
-  const ledge = new T.Mesh(geo, mat)
-  ledge.castShadow = ledge.receiveShadow = true
-  scene.add(ledge)
+  const level = outcrop(scene, schoolSite, H, season, assets)
   plantSlope(scene, H, season, assets, plants, overcast, (x, z) => level(x, z, H(x, z)))
   return level
 }

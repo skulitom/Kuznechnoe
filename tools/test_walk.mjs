@@ -2669,7 +2669,9 @@ import {
   trackEnd,
   bend,
 } from '../src/stadiumPlan.js'
-import { schoolRockSurface } from '../src/schoolRock.js'
+import { outcropSurface as rockSurface } from '../src/outcrop.js'
+import { schoolSite } from '../src/schoolLedges.js'
+const schoolRockSurface = (ground) => rockSurface(schoolSite, ground)
 
 function schoolSurface() {
   const grid = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2).slice()

@@ -18,7 +18,11 @@ export const tile = {
   bareWillow: 13,
   leaves: 14,
   spent: 15,
+  heather: 16,
+  lingon: 17,
+  lichen: 18,
 }
+export const atlasRows = 5
 
 const { sin, cos, PI } = Math
 function stroke(g, colour, width, x, y, u, v) {
@@ -118,7 +122,8 @@ export function frond(g) {
 
 export function plantAtlas() {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 1024
+  canvas.width = 1024
+  canvas.height = 256 * atlasRows
   const g = canvas.getContext('2d', { willReadFrequently: true })
   let seed = 1483
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
@@ -312,6 +317,49 @@ export function plantAtlas() {
         stroke(g, '#c2ac66', 3, u, v, u + (u - x) * 0.1, v - 24)
       }
     })
+  // Wiry heather. Small scale leaves below, spikes of mauve bells above.
+  paint(tile.heather, () => {
+    for (let i = 0; i < 15; i++) {
+      const foot = 88 + 80 * rand(), x = 18 + 15.6 * i + 10 * rand(), y = 16 + 92 * rand()
+      const at = (t) => [foot + (x - foot) * t ** 1.4, 254 + (y - 254) * t]
+      for (let k = 0; k < 6; k++) stroke(g, '#6b4a35', 3 - 0.3 * k, ...at(k / 6), ...at((k + 1) / 6))
+      for (let k = 0; k < 46; k++) {
+        const t = 0.16 + 0.84 * (k / 46), [u, v] = at(t), side = k % 2 ? 1 : -1, bloom = t > 0.52 + 0.1 * rand()
+        const colour = bloom
+          ? ['#b0689c', '#cf93bf', '#8f4c80', '#d9a9cb'][Math.floor(4 * rand())]
+          : ['#4f6636', '#6d8147', '#3c5130'][Math.floor(3 * rand())]
+        const l = bloom ? 5.5 : 8
+        oval(g, colour, u + side * l * 0.8, v - l * 0.5, bloom ? 3.4 : 2, bloom ? 4.6 : l * 0.8, side * 0.8)
+      }
+    }
+  })
+  // Lingonberry: short stems with thick, shiny oval leaves.
+  paint(tile.lingon, () => {
+    for (let i = 0; i < 11; i++) {
+      const foot = 78 + 100 * rand(), x = 22 + 21 * i + 12 * rand(), y = 34 + 88 * rand()
+      stroke(g, '#7c5a3e', 2.6, foot, 254, x, y)
+      for (let k = 0; k < 11; k++) {
+        const t = 0.18 + 0.082 * k, u = foot + (x - foot) * t, v = 254 + (y - 254) * t
+        const side = k % 2 ? 1 : -1, a = side * (0.7 + 0.5 * rand()), l = 13 + 5 * rand()
+        const p = u + sin(a) * l, q = v - cos(a) * l
+        oval(g, ['#2f5527', '#3f6b2f', '#547f3a', '#6d9346'][Math.floor(4 * rand())], p, q, l * 0.56, l * 0.92, a)
+        stroke(g, '#a9c58c', 1.6, p - sin(a) * l * 0.6, q + cos(a) * l * 0.6, p + sin(a) * l * 0.6, q - cos(a) * l * 0.6)
+      }
+    }
+  })
+  // Reindeer lichen seen from above: grey-green tufts that fork again and again.
+  paint(tile.lichen, () => {
+    for (let i = 0; i < 64; i++) {
+      const a = 2.4 * i, r = 96 * Math.sqrt(i / 64), x = 128 + r * cos(a), y = 128 + r * sin(a)
+      oval(g, '#59604c', x, y, 17, 15)
+      for (let k = 0; k < 13; k++) {
+        const b = 6.28 * rand(), l = 9 + 10 * rand(), u = x + l * cos(b), v = y + l * sin(b)
+        const c = ['#b9bda3', '#d3d6c0', '#9ca38a', '#e3e5d3'][Math.floor(4 * rand())]
+        stroke(g, c, 3, x, y, u, v)
+        for (const s of [-0.7, 0.7]) stroke(g, c, 2, u, v, u + 7 * cos(b + s), v + 7 * sin(b + s))
+      }
+    }
+  })
   const texture = new T.CanvasTexture(canvas)
   texture.premultiplyAlpha = true
   texture.anisotropy = 2

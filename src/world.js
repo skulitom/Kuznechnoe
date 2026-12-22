@@ -47,7 +47,7 @@ import { clearPatches, wildSpots } from './foragePlan.js'
 import { forageView } from './forageView.js'
 import { stationFloor } from './stationPlan.js'
 import { crossingFloor } from './levelCrossing.js'
-import { hillPaths } from './lookout.js'
+import { hillPaths, hillRock } from './lookout.js'
 import { ridgeDetails } from './ridges.js'
 import { cragPlan } from './cragPlan.js'
 import { cragMeshes } from './crags.js'
@@ -62,6 +62,8 @@ import { waveView } from './wave.js'
 import { neighbourhoodCats } from './cats.js'
 import { skipStill } from './stillScene.js'
 import { foodPhotos } from './foodModel.js'
+import { ledgeBlocks, schoolSite } from './schoolLedges.js'
+import { heath } from './heath.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
 import { town, mix, dist } from './model.js'
 
@@ -220,7 +222,7 @@ export async function createWorld(canvas, townData, progress) {
   const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
   const crags = cragPlan(data.crags, H, roads.blocked)
   const cliffs = cragMeshes(scene, crags, season, assets)
-  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data)])
+  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks()])
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)
   const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze)
@@ -281,6 +283,7 @@ export async function createWorld(canvas, townData, progress) {
   cleared.trim(plants.meadow)
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, cleared)
+  plants.heath = heath([hillRock, schoolSite], ridges, H)
   const patches = plantPatches(plants, roads, cleared, streams.inside)
   const wild = wildPlants(scene, patches, season, overcast, breeze, small)
   const forage = wildSpots((x, z) => !roads.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && Math.abs(floor(x, z) - H(x, z)) < .4)

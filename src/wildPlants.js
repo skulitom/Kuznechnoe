@@ -1,13 +1,14 @@
 import { mownLawn } from './gagarinaPlan.js'
 import * as T from 'three'
-import { plantAtlas, tile } from './plantAtlas.js'
+import { atlasRows, plantAtlas, tile } from './plantAtlas.js'
+import { heatherHeight } from './heath.js'
 import { breezeGLSL, detailGLSL } from './treeDetail.js'
 import { trackMargin } from './forestPlan.js'
 import { switchClearing } from './rockShip.js'
 import { centreMeadow } from './centrePlan.js'
 
 const { cos, sin, floor, PI } = Math
-const kinds = ['clover', 'grass', 'cream', 'mugwort', 'fern', 'brush', 'pine']
+const kinds = ['clover', 'grass', 'cream', 'mugwort', 'fern', 'brush', 'pine', 'heath', 'lichen']
 const up = new T.Vector3(0, 1, 0)
 const radial = (a, r, y) => new T.Vector3(cos(a) * r, y, sin(a) * r)
 
@@ -74,6 +75,14 @@ function plantShape(kind) {
     for (let i = 0; i < 4; i++)
       spray(root, radial(1.6 * i, 0.23, 0.58 + 0.15 * sin(i * 4)), 0.4, tile.herb, 0.81 * i)
     spray(head.clone().multiplyScalar(0.73), radial(1, 0.065, 1.05), 0.22, tile.herb, 0.87)
+  } else if (kind === 'heath') {
+    for (let i = 0; i < 9; i++) {
+      const a = 2.4 * i, r = 0.12 + 0.1 * i
+      spray(radial(a, r * 0.35, -0.12), radial(a, r * 1.15, 1.02 - 0.05 * i), 1.15, tile.heather, 0.5 * cos(3 * i))
+    }
+  } else if (kind === 'lichen') {
+    for (let i = 0; i < 3; i++)
+      spray(radial(2.1 * i, -0.82, -0.05), radial(2.1 * i + 0.3, 0.86, -0.04), 1.7 - 0.3 * i, tile.lichen, 0.3 * cos(2.4 * i), 0.18 + 0.13 * i)
   } else if (kind === 'fern') {
     for (let i = 0; i < 9; i++) {
       const t = i / 8
@@ -188,6 +197,12 @@ export function plantPatches(plants, roads, walks, wet) {
       rows.push(x, points[i + 1] + (points === plants.grass ? 0.042 : 0.006), z, size, kinds.indexOf(kind))
     }
   }
+  const low = plants.heath ?? []
+  for (let i = 0; i < low.length; i += 5) {
+    const x = low[i], z = low[i + 2], size = low[i + 3]
+    if (trackMargin(x, z) < size || roads.blocked(x, z, null, size * 0.6) || wet(x, z, 0.11)) continue
+    rows.push(x, low[i + 1], z, size, kinds.indexOf(low[i + 4] ? 'lichen' : 'heath'))
+  }
   walks.trim(rows, 5)
   for (let i = 0; i < rows.length; i += 5) {
     const key = floor(rows[i] / 16) * 1000 + floor(rows[i + 2] / 16)
@@ -242,6 +257,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           else if(season.x>.5 || seed.y<.37)st.z=${tile.leaves}.;
           else if(seed.y<.54)st.z=${tile.white}.;
         } else if(st.z==${tile.cream}. && season.y>.5) st.z=${tile.grass}.;
+        else if(st.z==${tile.heather}. && root.w<${heatherHeight}) st.z=${tile.lingon}.;
         tone=seed.y;
         light=(.68+.51*seed.x)*(.41+.69*smoothstep(-.06,.85,position.y));
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -264,8 +280,8 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           c*=.82+.28*st.x+.13*st.y+.18*fleck;
         } else {
           float id=floor(st.z+.5);
-          vec2 cell=vec2(mod(id,4.),3.-floor(id/4.));
-          vec4 t=texture2D(atlas,(cell+st.xy)*.25);
+          vec2 cell=vec2(mod(id,4.),${atlasRows - 1}.-floor(id/4.));
+          vec4 t=texture2D(atlas,(cell+st.xy)*vec2(.25,${1 / atlasRows}));
           if(t.a<.32)discard;
           vec3 rgb=min(vec3(1.),t.rgb/max(t.a,.47));
           c=rgb*rgb*(.62+.49*st.y);
@@ -273,6 +289,18 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           if(id==${tile.needles}.||id==${tile.candle}.) {
             c*=vec3(.77,.85,.84);
             c=mix(c,vec3(.67,.73,.79),season.z*smoothstep(.33,.79,rgb.g)*(.23+.68*st.y));
+          } else if(id>${tile.spent}.5) {
+            // Heather flowers in late summer and turns rusty. The other two stay as they are.
+            // Buds, open bells and spent ones stand side by side, so few plants are all mauve.
+            if(id==${tile.heather}.){
+              float bell=smoothstep(.02,.1,rgb.r-rgb.g);
+              float open=smoothstep(.3,1.,tone)*(.35+.65*smoothstep(.45,.95,st.y));
+              vec3 dull=mix(vec3(.115,.125,.052),vec3(.25,.145,.085),max(.35-.2*season.x,season.y))*(.5+1.2*rgb.g);
+              c=mix(c*.8,mix(dull,c*vec3(.62,.6,.66),open*(1.-max(season.x,season.y))),bell);
+            }
+            c*=mix(vec3(1.),vec3(1.12,.83,.72),season.y*.6*step(id,${tile.lingon}.5));
+            if(id==${tile.lingon}.) c*=vec3(.78,.7,.6);
+            if(id==${tile.lichen}.) c*=vec3(1.04,1.03,.9)*(.95+.4*tone);
           } else if(id!=${tile.bareBirch}. && id!=${tile.bareWillow}.) {
             c*=mix(vec3(.94,1.,.88),vec3(1.04,1.2,.82),season.x);
             vec3 straw=vec3(1.04+.84*tone,.57+.31*tone,.23)*c.g;
