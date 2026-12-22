@@ -4,10 +4,10 @@ export const stemPixels = [347, 264, 387, 396]
 const atlasStem = stemPixels.map(x => ((x / 768 - 0.5) * 492 / 512).toFixed(6))
 
 // Keep one seasonal batch for the low yellow flowers around town.
-export function dandelion(petals, x, h, z, j) {
+export function dandelion(petals, x, h, z, j, scale = 1, tilt = 1) {
   const y = h + 0.19 + Math.sin(j * 4.26) * 0.059
-  const r = 0.038 + 0.009 * Math.sin(j * 10)
-  const at = (u, v) => [x + u * r, y - (0.48 + 0.31 * Math.cos(j)) * v * r, z + v * r]
+  const r = (0.038 + 0.009 * Math.sin(j * 10)) * scale
+  const at = (u, v) => [x + u * r, y - (0.48 + 0.31 * Math.cos(j)) * v * r * tilt, z + v * r]
   petals.face([[x - 0.005, h, z], [x + 0.005, h, z], at(0, 0)], 0x667230, null, [0, 1, 2])
   petals.face(
     [at(-1, -0.36), at(-0.38, 1), at(0.8, 0.8), at(1, -0.47), at(0, -1)],

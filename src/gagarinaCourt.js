@@ -221,8 +221,13 @@ export function gagarinaCourt({
     [
       [1066.56, -81.82],
       [1079.58, -75.28],
-      [1073.64, -72.36],
-      [1068.75, -68.36],
+      [1075.55, -71.42],
+      [1072.97, -71.69],
+      [1071.98, -71.64],
+      [1070.65, -70.93],
+      [1069.95, -70.19],
+      [1069.27, -68.81],
+      [1068.27, -66.98],
       [1063.07, -70.28],
     ],
     [
@@ -240,7 +245,10 @@ export function gagarinaCourt({
       [1015.65, -69.08],
     ],
   ].entries())
-    patch(asphalt, points, 0.056 + j * 0.002, 0x89837e)
+    // Split the flares into triangles before clipping to the height grid.
+    // The rounded grass island makes the outline at the fork concave.
+    for (let i = 2; i < points.length; i++)
+      patch(asphalt, [points[0], points[i - 1], points[i]], 0.056 + j * 0.002, 0x89837e)
   patch(
     apron,
     [

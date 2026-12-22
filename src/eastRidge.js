@@ -1,5 +1,6 @@
 import { meadowDistance, outlineDistance, pathDistance, trailX } from './ridgeClearings.js'
 import { byTracks, workshops } from './railPlots.js'
+import { gradeBank } from './gagarinaFork.js'
 import { pastStationGardens } from './stationGardens.js'
 import { pastPond, pondBanks } from './forestPondPlan.js'
 import { pastFountain } from './fountainPlan.js'
@@ -104,6 +105,7 @@ export function pineDistance(x, z) {
 // The height file has a flat underwater bed. Reconnect it to the bordering
 // grades. The low bank, granite crowns and exact levels are reconstructed.
 export function eastGrade(raw, data) {
+  gradeBank(raw)
   churchGrade(raw)
   centreGrade(raw, data.roads)
   trackGrade(raw)

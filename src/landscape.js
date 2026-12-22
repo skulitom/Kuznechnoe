@@ -42,6 +42,7 @@ import { gardenMargin } from './pondGardens.js'
 import { atShop } from './shopPlan.js'
 import { onEastLawn } from './eastGardens.js'
 import { courtLawn } from './courtGardens.js'
+import { bankSurface } from './gagarinaFork.js'
 import { inClearing } from './ridges.js'
 import { onPionerskaya } from './pionerskaya.js'
 import { onStadium, schoolClearing } from './stadiumPlan.js'
@@ -478,6 +479,7 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
         diffuseColor.rgb=mix(diffuseColor.rgb,soil,fade*max(strength,.49*smoothstep(1358.,1382.,p.x)));
       }
       ${eastSurface}
+      ${bankSurface}
       ${parishSoil}
       ${shoreSurface}
       ${winterSand}
@@ -1444,6 +1446,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
             Math.abs((a + 274) * 0.446 + (b + 400) * 0.895) < 17.4
           )
             continue
+          if (a > 1067 && a < 1075 && b > -76 && b < -70.5) continue
           if (a > -185 && a < -154 && b > -229 && b < -202) continue
           if (a > 344 && a < 407 && b > -3 && b < 29 && roads.blocked(a, b, null, 2.35)) continue
           if (a > 310 && a < 333 && b > 18 && b < 38) continue

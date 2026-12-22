@@ -1,0 +1,122 @@
+import { roadIndex } from './roads.js'
+import { dandelion } from './treePlacement.js'
+
+// Looking south from 61.123689, 29.879845. The thin strip across the
+// triangular lawn is walked independently of the steeper mapped path.
+export const bankPath = [
+  [1062.1, -60.2], [1065.51, -60.08], [1069.6, -59.61], [1074.2, -58.73],
+  [1080.3, -58.74], [1086.1, -59.55], [1090.2, -61.93], [1093.6, -66.99],
+]
+
+const shortcut = roadIndex([[bankPath, 1.14]])
+
+// Keep the toes of the pines visible and let the birches frame the grey
+// end walls. Positions and trunk sizes between the roads are estimates.
+export const bankTrees = [
+  [1073.91, -48.93, 13.27, .195, true],
+  [1071.53, -46.32, 12.61, .161, true],
+  [1076.8, -44.1, 11.23, .148, true],
+  [1067.5, -52.7, 10.94, .134],
+  [1061.97, -47, 10.4, .15],
+  [1059.8, -40.3, 9.22, .113],
+  [1055.64, -56.77, 8.12, .127],
+  [1081.96, -54.79, 12.42, .165],
+  [1085.9, -52.73, 13.16, .12],
+  [1093.25, -53.48, 11.72, .13],
+  [1095.54, -55.45, 10.31, .11],
+  [1090.36, -55.54, 13.58, .104],
+]
+
+// Recover the rounded nose of rock lost in the smoothed height grid.
+// The adjustment fades out before reaching either drive or the summit.
+export function gradeBank(raw) {
+  const n = Math.sqrt(raw.length), step = 5600 / (n - 1)
+  for (let z = -56; z <= -36; z += step) {
+    for (let x = 1068; x <= 1100; x += step) {
+      const r = ((x - 1082 + .31 * (z + 45)) / 13) ** 2 + ((z + 45) / 11) ** 2
+      if (r >= 1) continue
+      const i = Math.round((z + 2800) / step) * n + Math.round((x + 2800) / step)
+      raw[i] += Math.round(126 * (1 - r) ** 2)
+    }
+  }
+}
+
+// Short grass leaves the yellow flower heads visible around the bend.
+export function forkGarden({ plants, petals, H, roadLookup }) {
+  // Use a separate sequence for the verge so edits here leave the forest alone.
+  let seed = 761
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  for (const [x0, z0, rx, rz, count] of [
+    [1076, -67, 8.4, 5.6, 2050], [1088, -61, 12.5, 5.5, 1960],
+    [1056, -65, 7.4, 6.1, 1340], [1045, -50, 6.7, 7.5, 830],
+  ]) {
+    for (let i = 0; i < count; i++) {
+      const a = rand() * Math.PI * 2, r = Math.sqrt(rand())
+      const x = x0 + rx * Math.cos(a) * r, z = z0 + rz * Math.sin(a) * r
+      // The apron rounds off the tip beyond the mapped road widths.
+      if (z < -70.93 || (z < -67 && x < 1070 && x > 1062) || roadLookup.blocked(x, z, null, .72)) continue
+      const patch = Math.sin(x * .93 + z * .59) + Math.cos(z * 1.84 - x * .54)
+      const y = H(x, z)
+      if (shortcut.blocked(x, z, null, .27)) continue
+      const h = .047 + rand() * .032 + .006 * patch
+      plants.meadow.push(x, y, z, h)
+      if (patch + rand() * 1.45 > .82) {
+        dandelion(petals, x, y, z, i, .92 + rand() * .41, -1.36)
+        if (i % 3) dandelion(petals, x + .106, y, z - .07, i + 2, .92 + rand() * .21)
+      }
+    }
+  }
+}
+
+// Reuse the terrain's stone and grass maps. The face breaks through the
+// turf in sloping bands with lichen and patches of thin soil between them.
+export const bankSurface = `
+  if (rockP.x > 1030. && rockP.x < 1117. && rockP.z > -78. && rockP.z < -31.) {
+    vec2 q=rockP.xz-vec2(1079.,-49.);
+    float clump=texture2D(grass,q*.29).g;
+    float moss=texture2D(crust,q*.154).g;
+    float grit=texture2D(fragments,q*.78).g;
+    float meadow=1.-smoothstep(.66,1.,length((q+vec2(7.,11.))*vec2(.024,.057)));
+    vec3 lawn=mix(vec3(.068,.119,.021),vec3(.183,.267,.036),smoothstep(.14,.5,moss+.32*clump));
+    lawn*=clamp(.21+clump*2.28+grit*.65,.45,1.53)*mix(vec3(1.),vec3(1.16,.79,.65),season.y);
+    diffuseColor.rgb=mix(diffuseColor.rgb,lawn,meadow*.69*(1.-season.z));
+    vec2 cut=vec2(q.x+.45*q.y,q.y-.45*q.x);
+    float lip=length((cut-vec2(.1,2.5))*vec2(.15,.074));
+    lip=min(lip,length((cut-vec2(6.,-1.2))*vec2(.125,.26)));
+    if(lip<1.43){
+      float chips=texture2D(fracture,cut*.21).g;
+      float fissure=abs(sin(cut.x*1.42+.49*cut.y+.63*chips));
+      float edge=lip+.58*(moss-.29)+.41*(grit-.28)+.21*(chips-.4);
+      float rock=1.-smoothstep(.44,1.02,edge+.14*fissure);
+      vec3 stone=mix(vec3(.073,.062,.058),vec3(.315,.27,.25),smoothstep(.14,.59,chips));
+      stone*=clamp(.17+1.98*grit+.96*moss,.37,1.49)*(.61+.39*smoothstep(.015,.18,fissure));
+      float lichen=smoothstep(.39,.56,moss+.052*fissure+.15*lip);
+      stone=mix(stone,lawn*.55,lichen*.77);
+      diffuseColor.rgb=mix(diffuseColor.rgb,stone,rock*(1.-season.z*smoothstep(.17,.37,grit)));
+    }
+  }
+`
+
+// Common metre coordinates on both approaches keep the worn band and
+// cracks continuous across the apron, even where the road UVs turn.
+export const forkWear = `
+  vec2 fork=vec2(1184.7,60.9)+mat2(.93356,.35843,-.35843,.93356)*courtXY-vec2(1067.3,-78.5);
+  if(dot(fork,fork)<1681.){
+    float fade=1.-smoothstep(19.,41.,length(fork));
+    float gritFork=texture2D(aggregate,p*1.35).g-.266;
+    float silt=clamp(.29+.51*grain+.37*sand+.19*gritFork+.37*dustBase,.13,.42);
+    vec3 tarmac=vec3(1.03,.982,.94)*silt;
+    float band=abs(fork.y-13.9+.17*fork.x+2.4*dustBase+.38*grain);
+    float chips=smoothstep(-.043,.085,.75*grain+.63*dustBase+.44*gritFork);
+    float repairBand=(1.-smoothstep(.19,1.41,band))*(.38+.62*chips);
+    repairBand+=.6*smoothstep(.094,.176,bed+.57*dustBase+.44*grain);
+    vec2 seam=fork+vec2(.27*dustBase+.1*grain,.45*bed+.053*gritFork);
+    float split=min(abs(seam.y-3.51-.29*seam.x),abs(seam.x-7.68+.52*seam.y));
+    float crack=(1.-smoothstep(.005,.03+fwidth(split),split))*smoothstep(-.09,.07,dustBase+.38*grain);
+    float repairEdge=length((fork-vec2(11.4,4.8))*vec2(1.9,3.3))+.8*dustBase+grain;
+    float wornPatch=1.-smoothstep(.68,1.,repairEdge);
+    tarmac*=1.-.46*repairBand-.49*crack-.38*wornPatch;
+    tarmac+=.054*(1.-smoothstep(.76,1.07,repairEdge+gritFork))*(1.-wornPatch);
+    diffuseColor.rgb=mix(diffuseColor.rgb,tarmac,.9*fade);
+  }
+`

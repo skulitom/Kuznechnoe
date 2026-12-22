@@ -102,6 +102,7 @@ import {
   onLane,
   onPorchPath,
 } from '../src/lane.js'
+import { bankPath, bankTrees, gradeBank, forkGarden } from '../src/gagarinaFork.js'
 import { hill, hillTrees, hillPaths, hillPoint, shelf } from '../src/lookout.js'
 import { depot, mail, planCoordinates } from '../src/plazas.js'
 import { finlandLine, ladogaLine, carPoster, hallPoster, nearDiagram } from '../src/railDiagram.js'
@@ -3967,6 +3968,38 @@ test('the granite above Gagarina, tree collisions and the rear strip below Yubil
   }
   assert.equal(s.jump, 0)
   assert.ok(s.x > hill.x + 3)
+})
+
+test('Gagarina fork retains street levels and a continuous shortcut below the granite', () => {
+  const grid = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2).slice()
+  gradeBank(grid)
+  const floor = sampler(grid)
+  const player = walker(town, {}, true, floor)
+  const roads = roadIndex(town.roads)
+  assert.ok(floor(1082, -45) > H(1082, -45) + 1)
+  for (const [x, z] of [...bankTrees, ...laneLamps.slice(0, 2)]) {
+    assert.ok(!roads.blocked(x, z, null, .35), 'road clearance at ' + [x, z])
+    assert.ok(player.start(x, z, 0).error, 'solid tree or lamp at ' + [x, z])
+  }
+  assert.ok(hillPaths.some(([path]) => path === bankPath))
+  for (const path of [bankPath, [[1069.447, -76.775], [1066.3, -69.3], [1064.1, -43.7]]]) {
+    for (let i = 1; i < path.length; i++) {
+      const [a, b] = path[i - 1], [u, v] = path[i]
+      const steps = Math.ceil(Math.hypot(u - a, v - b) / .2)
+      for (let j = 0; j <= steps; j++) {
+        const x = a + (u - a) * j / steps, z = b + (v - b) * j / steps
+        assert.equal(floor(x, z), H(x, z))
+        assert.deepEqual(player.start(x, z, 0), { x, z })
+      }
+    }
+  }
+  const plants = { meadow: [] }
+  forkGarden({ plants, petals: { face() {} }, H: floor, roadLookup: roads })
+  const clear = roadIndex([...town.roads, [bankPath, 1.14]])
+  assert.ok(plants.meadow.length > 0)
+  for (let i = 0; i < plants.meadow.length; i += 4) {
+    assert.ok(!clear.blocked(plants.meadow[i], plants.meadow[i + 2], null, .25))
+  }
 })
 
 test('the Yubileynaya drive joins the surrounding lanes and all six entrances stay open', () => {

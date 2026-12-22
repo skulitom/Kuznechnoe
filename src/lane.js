@@ -24,7 +24,11 @@ export const laneCars = [
   [69.78, 14.08, 1.465, 0x29252b, 'hatch'],
   [82.21, 11.97, 3.12, 0x584745, 'suv'],
 ].map(([a, b, ang, ...rest]) => [...lanePoint(a, b), laneAngle + ang, ...rest])
-export const laneLamps = [-6.28, 38.51, 70.52, 96.42].map((u) => [...lanePoint(u, 6.63), laneAngle])
+const forkLamps = [[1077.56, -68.91, laneAngle], [1095.66, -62.08, laneAngle]]
+export const laneLamps = [
+  ...forkLamps,
+  ...[-6.28, 38.51, 70.52, 96.42].map((u) => [...lanePoint(u, 6.63), laneAngle]),
+]
 export const laneHatch = [...lanePoint(-16.45, 5.57), laneAngle]
 
 export const laneTrees = [
@@ -56,8 +60,10 @@ export const vergeTrees = [
   [83.51, 4.54, 12, 1],
 ].map(([a, b, h, k]) => [...lanePoint(a, b), h, k])
 
-export function laneWorks({ strip, line, frame, H, rod, stationRoad, gravel, footway, roads, plants }) {
-  strip(gravel, line, 6.18, 0.047, 0x948677, 4.1)
+export function laneWorks({ strip, line, frame, H, rod, cable, stationRoad, gravel, footway, roads, plants }) {
+  // Stop the loose shoulder before the paved junction. Otherwise its
+  // automatic gravel fan covers the tarmac and the tip of the grass.
+  strip(gravel, line.slice(0, -2), 6.18, 0.047, 0x948677, 4.1)
   strip(stationRoad, line, 5.3, 0.08, 0x897f74, 6.7)
   const segment = (a, b, w) => [lanePoint(a, w), lanePoint(b, w)]
   for (const [a, b, sign] of [
@@ -93,8 +99,28 @@ export function laneWorks({ strip, line, frame, H, rod, stationRoad, gravel, foo
     3.3,
   )
   const at = ([x, z, a]) => frame(x, H(x, z), z, a)
+  let previous
   for (const lamp of laneLamps) {
     const { local, box, lamp: hang } = at(lamp)
+    const top = local(0, 7.13, 0)
+    if (previous) {
+      let last = previous
+      const drop = previous.distanceTo(top) * .026
+      for (let i = 1; i <= 12; i++) {
+        const t = i / 12
+        const p = previous.clone().lerp(top, t)
+        p.y -= 4 * t * (1 - t) * drop
+        cable(last, p, 0x393734)
+        last = p
+      }
+    }
+    previous = top
+    if (forkLamps.includes(lamp)) {
+      rod(local(0, -.18, 0), local(0, 7.24, 0), .089, 0x9f9379)
+      for (const y of [6.57, 7.12]) box(0, y, 0, .2, .05, .2, 0x57524a)
+      hang([0, 6.65, 0], [0, 7.17, -1.39], .74)
+      continue
+    }
     rod(local(0, -0.3, 0), local(0, 7.25, 0), 0.115, 0x68645d)
     rod(local(0, -0.08, 0), local(0, 1.417, 0), 0.121, 0xc8c2b9)
     box(0, 1.468, 0, 0.224, 0.107, 0.227, 0x4c4642)

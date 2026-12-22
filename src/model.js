@@ -35,6 +35,7 @@ import { indexedNormals } from './meshNormals.js'
 import { propCells, propMesh } from './spatialBatches.js'
 import { laneWorks, onLane } from './lane.js'
 import { hillFixtures } from './lookout.js'
+import { forkGarden, forkWear } from './gagarinaFork.js'
 import { shopId, courtFloor, shopLocal } from './shopPlan.js'
 import { bathId, onBathSteps } from './bathPlan.js'
 import { sunShop, finishBrickwork } from './sunShop.js'
@@ -496,10 +497,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     frame,
     rod,
     cable,
-    asphalt,
     strip,
     footway,
-    gravel,
     boulder(x, z, w, h, a, tint) {
       rocks.push([
         new T.Matrix4().compose(V(x, H(x, z), z), rotation.setFromAxisAngle(up, a), V(w, h, w * 0.77)),
@@ -863,7 +862,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       continue
     }
     if (onLane(line)) {
-      laneWorks({ strip, line, frame, H, rod, stationRoad, gravel, footway, roads, plants })
+      laneWorks({ strip, line, frame, H, rod, cable, stationRoad, gravel, footway, roads, plants })
       continue
     }
     if (line.some(([x, z]) => Math.hypot(x - 1101, z + 166.2) < 0.45)) {
@@ -1078,6 +1077,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   stadium({ scene, H, frame, rod, solid, assets, season, strip, footway, apron, plants, Batch, surface })
   forecourt({ frame, scene, H, rod, cable, solid, tops, assets, apron, footway, gravel, plants, Batch, surface, roadLookup })
   const petals = new Batch()
+  forkGarden({ plants, petals, H, roadLookup })
   houseOfCulture({
     frame, scene, H, roof, assets, season, rod, apron, solid, plants, asphalt, surface, Batch,
     gravel, strip, footway, roadLookup, petals,
@@ -1400,6 +1400,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
         #endif
         #if CITY_ASPHALT && !STATION_ROAD
           ${asphaltWear}
+        #endif
+        #if CITY_ASPHALT
+          ${forkWear}
         #endif
         #if GRAVEL
           ${unpavedWear}

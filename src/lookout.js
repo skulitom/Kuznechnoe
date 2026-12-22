@@ -1,4 +1,5 @@
 import { onPorchPath, vergeTrees } from './lane.js'
+import { bankPath, bankTrees } from './gagarinaFork.js'
 
 // Local axes run down the rock towards Gagarina and across its crown.
 // Dimensions below the 4 m terrain resolution are visual estimates.
@@ -98,6 +99,10 @@ export function hillGarden(H, ground, plants, roads, tree) {
     }
   }
   for (const t of hillTrees) tree(...t)
+  for (const [x, z, h, r, pine] of bankTrees) {
+    if (pine) tree(x, z, h, r, true)
+    else plants.trees.push([x, z, h * .85, x > 1070 ? 2 : 0])
+  }
   for (const [u, v, h, r, n] of [
     [-1.64, -4.51, 3.34, 1.49, 19],
     [2.76, -8.9, 5.6, 3.25, 18],
@@ -141,20 +146,18 @@ export function hillGarden(H, ground, plants, roads, tree) {
   // Tree cover by the turn, including the low birches and the darker
   // understorey visible behind the roadway.
   for (const [x, z, h, k] of [
-    [1047, -47, 11, 2],
+    [1047, -47, 7.2, 2],
     [1043, -39, 8, 0],
-    [1044, -43, 13, 1],
+    [1044, -43, 8.2, 1],
     [1042, -34, 9, 0],
-    [1039, -46, 10, 1],
-    [1045, -53, 8, 1],
-    [1041, -58, 10, 1],
-    [1049, -51, 7, 1],
-    [1049, -62, 9, 0],
-    [1079, -49, 10, 0],
-    [1089, -52, 11.1, 1],
-    [1097, -53, 11.2, 2],
-    [1100, -48, 10, 2],
-    [1106, -52, 11.84, 0],
+    [1039, -46, 6.3, 1],
+    [1045, -53, 4.7, 1],
+    [1041, -54, 3.5, 1],
+    [1049, -51, 4.3, 1],
+    [1051, -49, 5.8, 0],
+    [1089, -47, 9.1, 0],
+    [1097, -49, 9.2, 2],
+    [1106, -52, 6.3, 0],
     [1109, -45, 9, 1],
     [1111, -43, 11.4, 0],
     [1114, -38, 12.1, 2],
@@ -174,7 +177,7 @@ export function hillGarden(H, ground, plants, roads, tree) {
   for (const [x, z, h, r, n] of [
     [1049, -44, 3, 5, 27],
     [1048, -51, 2.37, 3, 15],
-    [1108, -44, 4.1, 3, 22],
+    [1108, -44, 1.76, 3, 14],
     [1115, -40, 3.3, 2, 15],
     [1121, -46, 3.6, 2.33, 18],
     [1133, -41, 1.74, 2, 14],
@@ -210,6 +213,7 @@ export function hillGarden(H, ground, plants, roads, tree) {
 
 // Worn shortcuts at the junction, approximate between mapped drives.
 export const hillPaths = [
+  [bankPath, .82],
   [
     [
       [1064.1, -75.2],
@@ -243,33 +247,9 @@ export const hillPaths = [
 ]
 export const gardenLamp = [1207.54, 10.73]
 
-export function hillFixtures({ H, V, frame, rod, cable, asphalt, strip, footway, gravel, boulder }) {
+export function hillFixtures({ H, V, frame, rod, cable, strip, footway, boulder }) {
   for (const [line, w] of hillPaths) strip(footway, line, w + 0.32, 0.043, 0xb19f8c, 2.9)
-  // One broad unmarked apron at the turn. The road here is patched
-  // asphalt bordered by compacted grit, with no raised kerb.
-  strip(
-    asphalt,
-    [
-      [1066.9, -72.5],
-      [1067.96, -75.17],
-      [1070.72, -77.05],
-    ],
-    4.68,
-    0.078,
-    0x83807a,
-  )
-  strip(
-    gravel,
-    [
-      [1067, -74.93],
-      [1069.4, -74.9],
-      [1075.2, -72.68],
-      [1087.8, -67.53],
-    ],
-    1.39,
-    0.041,
-    0x95816b,
-  )
+  // The flared asphalt at the turn is laid once by gagarinaCourt.
   const steel = 0x555151
   function span(a, b, sag) {
     let p = a
@@ -317,8 +297,8 @@ export function hillFixtures({ H, V, frame, rod, cable, asphalt, strip, footway,
     [1.27, -0.23, 0.91, 0.48, -0.26],
     [1.08, 0.66, 0.68, 0.34, -0.41],
   ]) {
-    const u = 1084 + dx,
-      v = -51 + dz
+    const u = 1081.85 + dx,
+      v = -55.34 + dz
     boulder(u, v, w * 0.638, h * 0.769, a, h > 0.42 ? 0x9d8f89 : 0x807876)
   }
 }

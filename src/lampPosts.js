@@ -3,6 +3,7 @@ import { onForecourt } from './stationPlan.js'
 import { inLakeBend } from './lakeRoad.js'
 import { cellKey, edgeDetail } from './spatialBatches.js'
 import { onFireStation } from './fireStationPlan.js'
+import { onLane } from './lane.js'
 
 // The pole, outreach and reflector all use the same site-local frame. The
 // lighting pass receives the world position under the glass, including on
@@ -163,7 +164,7 @@ function concrete(c, w, h) {
 // Roadside lights at 39 m centres, excluding the separately modelled stretches.
 export function* roadLampSites(roads) {
   for (const [line, w] of roads) {
-    if (w < 5) continue
+    if (w < 5 || onLane(line)) continue // The hill drive has its own row of lamps.
     let carry = 13
     for (let i = 1; i < line.length; i++) {
       const a = line[i - 1],
@@ -188,8 +189,10 @@ export function* roadLampSites(roads) {
           // Put the lamp stems behind the raised footway and outside the bus bay.
           const off = w / 2 + (w === 7.5 && x > 1028 && x < 1240 && z > 150 && z < 368
             ? (x > 1057 && x < 1080 ? 10.5 : 2.9) : 1.2)
-          // Leave the gravel stockpiles and the garden drive clear.
-          const step = x > 514 && x < 520 && z > 550 && z < 559 ? 6 : 0
+          // Leave the stockpiles and the Gagarina shortcut clear.
+          let step = 0
+          if (x > 514 && x < 520 && z > 550 && z < 559) step = 6
+          if (x > 1061 && x < 1064 && z > -62 && z < -58) step = 9
           const foot = [x - Math.sin(ang) * off + Math.cos(ang) * step, z + Math.cos(ang) * off + Math.sin(ang) * step, ang]
           // The fire engines need a clear apron, so light it from across the road.
           yield onFireStation(...foot.slice(0, 2), 1.6)

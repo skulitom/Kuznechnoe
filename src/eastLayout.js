@@ -19,6 +19,7 @@ import { schoolCars, schoolTrees, warnings, lamps, tyreBed, shed } from './schoo
 import { hillCars, hillObstacles } from './hillCourt.js'
 import { plotCars } from './upperPlots.js'
 import { laneCars, laneLamps, laneHatch, laneTrees, vergeTrees } from './lane.js'
+import { bankTrees } from './gagarinaFork.js'
 import { supermarketCars } from './novostroyekPlan.js'
 import { slopeCars } from './novostroyekAscent.js'
 import { yardCars } from './shopPlan.js'
@@ -204,6 +205,7 @@ export function eastObstacles(data) {
     courtEdges((x, z, a, len) => at([x, z, a])(len / 2, 0, len, 0.087, 1.24))
   }
   if (ids.has(75039773)) {
+    for (const [x, z, , r] of bankTrees) at([x, z])(0, 0, r * 2, r * 2)
     for (const p of [...laneTrees, ...vergeTrees]) at(p)(0, 0, 0.23, 0.23)
     for (const p of laneLamps) at(p)(0, 0, 0.215, 0.215)
     at(laneHatch)(0, 0, 1.86, 1.53)
