@@ -1293,7 +1293,7 @@ export function forest(
         }
         detail=treeDetail(base.xyz,treeLimit);
         if(detail>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
-        highCrown=float(base.x>1057.&&base.x<1117.&&base.z> -56.&&base.z< -6.&&species.x>7.5&&base.y>28.);
+        highCrown=float(base.x>1057.&&base.x<1117.&&base.z> -50.&&base.z< -6.&&species.x>7.5&&base.y>28.);
         bool bough=species.x>11.5;
         leaf=bough?0.:step(3.5,species.x);
         if(bough)highCrown=-1.;

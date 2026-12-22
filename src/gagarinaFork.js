@@ -15,6 +15,12 @@ export const gablePath = [
   [1064.98, -71.36], [1061.4, -71.1], [1056.36, -70.74], [1049.51, -70.15],
   [1041.7, -69.17], [1032.25, -67.82], [1024.26, -66.25], [1019.55, -64.51], [1013.99, -60.84],
 ]
+// Mapped endpoints of the path up the bank. The worn line curves
+// around the birches before returning to the mapped centre at the top.
+export const climb = [
+  [1066.3, -69.3], [1065.91, -64.2], [1065.77, -61.1], [1065.88, -58.9],
+  [1065.66, -55.4], [1065.08, -52.3], [1064.6, -50.1], [1064.1, -43.7],
+]
 // Use the actual rounded asphalt edge for the planting clearance too.
 // The centreline widths miss the corner where the two roads flare.
 export const forkRim = [
@@ -26,7 +32,7 @@ export const forkRim = [
   [1069.27, -68.81],
   [1068.27, -66.98],
 ]
-const shortcut = roadIndex([[bankPath, 1.14], [gablePath, 1.14], [forkRim, .64]])
+const shortcut = roadIndex([[bankPath, 1.14], [gablePath, 1.14], [forkRim, .64], [climb, 1.35]])
 
 // The two wings of Gagarina 5 are offset by one gable. In the 2025
 // view looking southwest the inner return is blank too. Only the two
@@ -54,9 +60,9 @@ export const bankTrees = [
   [1061.97, -47, 10.4, .15],
   [1059.8, -40.3, 9.22, .113],
   [1055.64, -56.77, 8.12, .127],
-  [1081.96, -54.79, 12.42, .165],
-  [1085.9, -52.73, 13.16, .12],
-  [1093.25, -53.48, 11.72, .13],
+  [1081.96, -54.79, 12.42, .165, false, true],
+  [1085.9, -52.73, 13.16, .12, false, true],
+  [1093.25, -53.48, 11.72, .13, false, true],
   [1095.54, -55.45, 10.31, .11],
   [1090.36, -55.54, 13.58, .104],
 ]
@@ -96,20 +102,20 @@ export function forkGarden({ plants, petals, H, roadLookup }) {
       const y = H(x, z)
       if (shortcut.blocked(x, z, null, .27)) continue
       if (forkLamps.some(([u, v]) => (x - u) ** 2 + (z - v) ** 2 < .54)) continue
-      const h = .093 + rand() * .085 + .027 * patch
+      const h = .081 + rand() * .066 + .024 * patch
       plants.meadow.push(x, y, z, h)
-      if (patch + rand() * 1.45 > .69) {
-        dandelion(petals, x, y, z, i, .92 + rand() * .41, -1.36)
-        if (i % 3) dandelion(petals, x + .106, y, z - .07, i + 2, .92 + rand() * .21)
+      if (patch + rand() * 1.45 > .73) {
+        dandelion(petals, x, y, z, i, .73 + rand() * .33, -1.36)
+        if (i % 3) dandelion(petals, x + .106, y, z - .07, i + 2, .73 + rand() * .19)
       }
     }
   }
   // Low thickets on both sides of the diagonal path and at the foot
   // of the rock. Keep the lawn closest to the corner open.
   for (const [cx, cz, rx, rz, size] of [
-    [1059.1, -65.8, 1.2, 2.7, .88], [1056.2, -62.3, 2.4, 2.9, 1.32],
+    [1059.1, -65.8, 1.2, 2.7, .53], [1056.2, -62.3, 2.4, 2.9, .88],
     [1052.6, -64.6, 2.7, 1.6, .97], [1047.7, -61.1, 2.1, 1.7, .82],
-    [1053.4, -75.3, 1.7, 2.1, .54], [1076.8, -56.1, 1.8, 1.3, .79],
+    [1053.4, -75.3, 1.7, 2.1, .54], [1076.8, -56.1, 1.8, 1.3, .51],
     [1085.2, -55.8, 3.3, 1.5, 1.29], [1093.3, -57.6, 2.6, 3.3, 1.44],
     [1071.6, -49.5, 1.6, 2.8, .87], [1065.7, -43.6, 1.2, 3.2, 1.15],
   ]) {
@@ -150,6 +156,15 @@ export const forkMargin = `
       vec3 grit=mix(vec3(.179,.144,.105),vec3(.411,.366,.313),smoothstep(-.11,.12,wash+chip+.34*fine));
       grit*=clamp(1.+1.73*fine+1.09*chip,.54,1.42);
       grit=mix(grit,vec3(.39,.326,.269)*(1.+.88*fine+1.63*chip),west*.79);
+      #ifdef TRAIL
+      #if TRAIL==3
+        // The footpaths have pale, compacted centres and green, broken edges.
+        float rim=abs(vMapUv.x-.5)+.31*fine+.4*chip;
+        vec3 pack=vec3(.462,.423,.387)*clamp(1.+1.52*fine+2.*chip+.81*wash,.51,1.47);
+        vec3 dust=mix(pack,vec3(.216,.192,.108),smoothstep(.24,.47,rim));
+        diffuseColor.rgb=mix(diffuseColor.rgb,dust,.91*fade);
+      #endif
+      #endif
       diffuseColor.rgb=mix(diffuseColor.rgb,grit,weight*fade*.81);
     }
   }
@@ -169,6 +184,10 @@ export const bankSurface = `
     float tuft=texture2D(grass,q.yx*.118).g;
     lawn*=clamp(.07+clump*2.28+grit*.65,.38,1.53)*mix(vec3(1.),vec3(1.16,.79,.65),season.y);
     lawn*=mix(vec3(.48,.74,.54),vec3(1.18,1.3,.94),smoothstep(.14,.55,tuft+.22*clump));
+    // The grass thins in a broad fan where the two shortcuts meet.
+    float fan=length((rockP.xz-vec2(1065.54,-60.1))*vec2(.25,.55));
+    float sand=1.-smoothstep(.22,1.2,fan+1.7*(moss-.29)+.8*(grit-.28));
+    lawn=mix(lawn,vec3(.373,.31,.211)*(.49+1.63*grit),sand*.84);
     diffuseColor.rgb=mix(diffuseColor.rgb,lawn,meadow*.86*(1.-season.z));
     // Bare soil around the wired poles, broken up by patches of turf.
     vec2 west=rockP.xz-vec2(${forkLamps[0].slice(0, 2).join(',')});

@@ -104,7 +104,7 @@ import {
   onLane,
   onPorchPath,
 } from '../src/lane.js'
-import { bankPath, gablePath, bankTrees, gradeBank, forkGarden, forkBalconies, forkRim } from '../src/gagarinaFork.js'
+import { bankPath, climb, gablePath, bankTrees, gradeBank, forkGarden, forkBalconies, forkRim } from '../src/gagarinaFork.js'
 import { hill, hillTrees, hillPaths, hillPoint, shelf } from '../src/lookout.js'
 import { depot, mail, planCoordinates } from '../src/plazas.js'
 import { finlandLine, ladogaLine, carPoster, hallPoster, nearDiagram } from '../src/railDiagram.js'
@@ -4271,7 +4271,7 @@ test('Gagarina fork retains street levels and a continuous shortcut below the gr
   assert.ok(!roadIndex([[gablePath, 1.14]]).blocked(...laneLamps[0].slice(0, 2), null, .5))
   assert.ok(hillPaths.some(([path]) => path === bankPath))
   assert.ok(hillPaths.some(([path]) => path === gablePath))
-  for (const path of [bankPath, gablePath, [[1069.447, -76.775], [1066.3, -69.3], [1064.1, -43.7]]]) {
+  for (const path of [bankPath, gablePath, [[1069.447, -76.775], ...climb]]) {
     for (let i = 1; i < path.length; i++) {
       const [a, b] = path[i - 1], [u, v] = path[i]
       const steps = Math.ceil(Math.hypot(u - a, v - b) / .2)
@@ -4284,7 +4284,7 @@ test('Gagarina fork retains street levels and a continuous shortcut below the gr
   }
   const plants = { meadow: [], shrubs: [] }
   forkGarden({ plants, petals: { face() {} }, H: floor, roadLookup: roads })
-  const clear = roadIndex([...town.roads, [bankPath, 1.14], [gablePath, 1.14], [forkRim, .64]])
+  const clear = roadIndex([...town.roads, [bankPath, 1.14], [gablePath, 1.14], [forkRim, .64], [climb, 1.35]])
   assert.ok(plants.shrubs.length > 0)
   for (let i = 0; i < plants.shrubs.length; i += 8) {
     const [x, y, z, h] = plants.shrubs.slice(i, i + 4)

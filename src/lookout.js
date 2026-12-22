@@ -99,7 +99,8 @@ export function hillGarden(H, ground, plants, roads, tree) {
     }
   }
   for (const t of hillTrees) tree(...t)
-  for (const [x, z, h, r, pine] of bankTrees) {
+  for (const [x, z, h, r, pine, open] of bankTrees) {
+    if (open) continue
     if (pine) tree(x, z, h, r, true)
     else plants.trees.push([x, z, h * .85, x > 1070 ? 2 : 0])
   }
@@ -229,7 +230,41 @@ export const hillPaths = [
 ]
 export const gardenLamp = [1207.54, 10.73]
 
-export function hillFixtures({ H, V, frame, rod, cable, strip, footway, boulder }) {
+export function hillFixtures({ H, V, frame, rod, cable, strip, footway, boulder, plants }) {
+  // The three slender trees beside the stones have tall forked trunks.
+  // Leave the bank visible through the lower branches even in summer.
+  for (const [x, z, h, r, , open] of bankTrees) {
+    if (!open) continue
+    const { local } = frame(x, H(x, z), z, x * 3.65)
+    const bark = 0x736b59, tips = 0x514f40, crowns = []
+    let base = local(0, -.19, 0)
+    for (let i = 0; i < 9; i++) {
+      const f = (i + 1) / 9
+      const next = local(.49 * f + .11 * Math.sin(6 * f), h * f, .28 * f * f)
+      rod(base, next, r * (1.09 - f), i < 4 ? 0x958b76 : bark)
+      if (i > 1) {
+        for (const side of [-1, 1]) {
+          const a = 2.34 * i + side * 1.43, d = h * (.235 - .159 * f)
+          const tip = local(.46 * f + Math.sin(a) * d, h * (f + .078 + side * .024), Math.cos(a) * d)
+          const elbow = base.clone().lerp(tip, .53)
+          elbow.y -= .22
+          rod(base, elbow, .052 - .035 * f, bark)
+          rod(elbow, tip, .029 - .021 * f, tips)
+          for (const k of [-1, 1]) {
+            const end = tip.clone().add(V(k * .56, .78, -.46 * side))
+            cable(elbow, end, tips)
+            cable(tip, end.clone().add(V(.15, .21, .32)), tips)
+            cable(end, end.clone().add(V(k * .27, .4, side * .31)), tips)
+          }
+          const size = (1.59 + .49 * Math.cos(i * 5.6 + a + x)) * (i < 4 ? .76 : 1.17)
+          crowns.push([tip.x, tip.y - .44 * size, tip.z, size])
+          if (i >= 4) crowns.push([elbow.x, elbow.y - size * .23, elbow.z, size * .81])
+        }
+      }
+      base = next
+    }
+    plants.trees.push([x, z, h, 1, 0, crowns])
+  }
   for (const [line, w] of hillPaths)
     strip(footway, line, w + 0.32, 0.043, line === gablePath ? 0xe9decc : 0xb19f8c, 2.9)
   // The flared asphalt at the turn is laid once by gagarinaCourt.
@@ -282,6 +317,6 @@ export function hillFixtures({ H, V, frame, rod, cable, strip, footway, boulder 
   ]) {
     const u = 1081.85 + dx,
       v = -55.34 + dz
-    boulder(u, v, w * 0.638, h * 0.769, a, h > 0.42 ? 0x9d8f89 : 0x807876)
+    boulder(u, v, w * .85, h * .91, a, h > 0.42 ? 0x9d8f89 : 0x807876)
   }
 }

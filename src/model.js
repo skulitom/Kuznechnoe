@@ -35,7 +35,7 @@ import { indexedNormals } from './meshNormals.js'
 import { propCells, propMesh } from './spatialBatches.js'
 import { laneWorks, onLane } from './lane.js'
 import { hillFixtures } from './lookout.js'
-import { forkGarden, forkMargin, forkWear } from './gagarinaFork.js'
+import { climb, forkGarden, forkMargin, forkWear } from './gagarinaFork.js'
 import { shopId, courtFloor, shopLocal } from './shopPlan.js'
 import { bathId, onBathSteps } from './bathPlan.js'
 import { sunShop, finishBrickwork } from './sunShop.js'
@@ -495,6 +495,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const hillside = westStairs(H, frame, rod, apron)
   hillFixtures({
     H,
+    plants,
     V,
     frame,
     rod,
@@ -563,6 +564,10 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     if (!line) continue
     line = outsideYard(line)
     if (w === 1.55 && bendFootway(line, strip, asphalt)) continue
+    if (dirt && w === 1.35 && line[0][0] === climb[0][0] && line[0][1] === climb[0][1]) {
+      strip(footway, [...climb, ...line.slice(2)], 1.41, .049, 0xc4b399, 2.8)
+      continue
+    }
     if (gardenDrive(line)) {
       strip(gardenLane, line, w + 0.49, 0.076, 0x878183, 5.2)
       continue
