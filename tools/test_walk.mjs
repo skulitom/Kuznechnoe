@@ -105,7 +105,10 @@ import {
   onPorchPath,
 } from '../src/lane.js'
 import { bankPath, climb, gablePath, bankTrees, gradeBank, forkGarden, forkBalconies, forkRim } from '../src/gagarinaFork.js'
-import { hill, hillTrees, hillPaths, hillPoint, shelf } from '../src/lookout.js'
+import { hill, hillTrees, hillPaths, hillPoint, hillRock, shelf, bankRock } from '../src/lookout.js'
+import { outcropSurface } from '../src/outcrop.js'
+import { jointed, rockBack } from '../src/outcropPlan.js'
+import { findPlaces, sharePlaces, withPlaces } from '../src/groundPlaces.js'
 import { depot, mail, planCoordinates } from '../src/plazas.js'
 import { finlandLine, ladogaLine, carPoster, hallPoster, nearDiagram } from '../src/railDiagram.js'
 import {
@@ -4285,6 +4288,78 @@ test('the granite above Gagarina, tree collisions and the rear strip below Yubil
   }
   assert.equal(s.jump, 0)
   assert.ok(s.x > hill.x + 3)
+})
+
+test('every tile of ground keeps the shader details of the places on it', () => {
+  const glsl = `
+    float d=0.; // if(rockP.x>1. && rockP.x<2.){ only a comment }
+    if(rockP.x>10. && rockP.x<30. && rockP.z> -20. && rockP.z<20.){ if(d>.5){ d=1.; } }
+    if(season.z<.5 && town.x>-90.5 && town.x< -60. && town.y>0. && town.y<8.){ d=2.; }
+    if(rockP.x>5. || d>1.){ d=3.; }
+    if(rockP.x>70. && abs(d-5.)<2.){ d=4.; } else { d=5.; }
+    if(rockP.x>40. && rockP.y<3.){ d=6.; }
+    if(d<7.){ d=7.; }`
+  const places = findPlaces(glsl)
+  assert.deepEqual(places.map((p) => p.box), [[10, 30, -20, 20], [-90.5, -60, -8, 0], [40, Infinity, -Infinity, Infinity]])
+  // The texture coordinates behind `town` start at the south-west corner of the ground.
+  const ground = readFileSync(new URL('../src/landscape.js', import.meta.url), 'utf8')
+  assert.ok(ground.includes('uv[k * 2 + 1] = 1 - z / (dim - 1)') && ground.includes('vec2 town=m-vec2(2800.);'))
+  const none = withPlaces(glsl, new Set())
+  for (const kept of ['only a comment', 'd=3.', 'd=4.', 'd=5.', 'd=7.']) assert.ok(none.includes(kept), kept)
+  for (const cut of ['d=1.', 'd=2.', 'd=6.']) assert.ok(!none.includes(cut), cut)
+  assert.equal(withPlaces(glsl, new Set([0, 1, 2])), glsl)
+  const tiles = []
+  for (let x = -100; x < 100; x += 25) for (let z = -100; z < 100; z += 25) tiles.push([x, x + 25, z, z + 25])
+  for (const most of [1, 2, 4]) {
+    const { programs, uses } = sharePlaces(places, tiles, most)
+    assert.ok(programs.length <= most)
+    tiles.forEach(([west, east, north, south], i) => places.forEach(({ box }, k) => {
+      if (box[0] < east && box[1] > west && box[2] < south && box[3] > north) assert.ok(programs[uses[i]].has(k))
+    }))
+  }
+})
+
+test('the rock above Gagarina runs down the bank in jointed sheets and can be walked from toe to crest', () => {
+  const grid = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2).slice()
+  gradeBank(grid)
+  const ground = sampler(grid)
+  const { geo, level, sparse } = outcropSurface(hillRock, ground)
+  const floor = (x, z) => level(x, z, ground(x, z))
+  // The toe, its west edge and the slope in the 2019 and 2025 street views from the fork.
+  for (const [x, z] of [[1076.4, -54.6], [1078.2, -51.5], [1081.2, -45], [1085.6, -38], [1089, -31]])
+    assert.ok(floor(x, z) > ground(x, z) + 0.12 && floor(x, z) < ground(x, z) + 1.1, `${x}, ${z}`)
+  for (const [x, z] of [[1073, -55], [1074.6, -49], [1078, -40], [1076, -59.2]]) assert.equal(floor(x, z), ground(x, z))
+  // Clear of the worn path along its foot and of the blocks beside it.
+  for (const [x, z] of bankPath) assert.equal(floor(x, z), ground(x, z))
+  // Walking height and triangles agree, and the distant faces use the same corners.
+  const { position, lay } = geo.attributes
+  for (let i = 0; i < position.count; i += 97)
+    if (lay.getX(i) > 0.1) assert.ok(Math.abs(floor(position.getX(i), position.getZ(i)) - position.getY(i)) < 0.02)
+  assert.ok(geo.index.count < 190000 && sparse.count < geo.index.count / 9)
+  assert.ok(Math.max(...sparse.array) < position.count)
+  // Steps and cracks, not a smooth lump: some neighbouring corners differ by a ledge.
+  let steps = 0
+  for (let u = -3; u < 9; u += 0.1) for (let v = -4; v < 4; v += 0.5) if (Math.abs(shelf(u + 0.1, v) - shelf(u, v)) > 0.09) steps++
+  assert.ok(steps > 60, String(steps))
+  const s = { x: 1076.2, z: -57.6, yaw: 0 }
+  const player = walker(town, s, true, floor)
+  let top = 0
+  for (const [x, z] of [[1078.4, -51.2], [1081.3, -45], [1085.6, -37.8], [1088.6, -31]]) {
+    for (let i = 0; i < 260 && Math.hypot(s.x - x, s.z - z) > 0.7; i++) {
+      s.yaw = Math.atan2(s.x - x, s.z - z)
+      if (i % 60 === 59) player.jump()
+      player.step(1 / 30, 0, -1, false)
+    }
+    assert.ok(Math.hypot(s.x - x, s.z - z) < 0.8, `reach ${x}, ${z} from ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`)
+    top = Math.max(top, floor(s.x, s.z))
+  }
+  assert.ok(top > ground(1076.2, -57.6) + 5)
+  // The general shapes: a back sinks below the turf at its rim, and blocks lie in sheets.
+  const back = rockBack([[0, 0, 3, 1], [0, 12, 2, 0.5]])
+  assert.ok(back(0, 3) > 0.7 && back(0, 11) > 0.3 && back(4.5, 5) < 0 && back(0, -2.4) < 0)
+  const dome = (x) => 0.1 * x
+  const smooth = jointed(dome), at = (x) => smooth(x, 1, 1)
+  assert.ok(Math.abs(smooth(3, 1, 0) - 0.3) < 1e-9 && Math.abs(at(8) - 0.8) < 0.45)
 })
 
 test('Gagarina fork retains street levels and a continuous shortcut below the granite', () => {

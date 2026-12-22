@@ -1,4 +1,5 @@
 import { onPorchPath, vergeTrees } from './lane.js'
+import { jointed, rockBack, slabOutline } from './outcropPlan.js'
 import { bankPath, bankTrees, gablePath } from './gagarinaFork.js'
 
 // Local axes run down the rock towards Gagarina and across its crown.
@@ -16,7 +17,7 @@ export const hillTrees = [
   [14.38, 2.86, 9.24, 0.106],
   [18.31, 2.65, 10.58, 0.124, true],
   [13.88, 6.52, 10.75, 0.139],
-  [14.81, 11.74, 13.27, 0.19],
+  [12.4, 16.96, 13.27, 0.19],
   [11.17, 14.77, 9.83, 0.161],
   [5.78, 14.1, 14.17, 0.143],
   [-0.97, 11.52, 12.27, 0.134],
@@ -31,40 +32,74 @@ export const hillTrees = [
   [14.26, -11.94, 12.79, 0.18],
 ].map(([u, v, ...tree]) => [...hillPoint(u, v), ...tree])
 
-// Smooth crowns with steep flanks. Extending the surface below the
-// turf lets the same height function form both the mesh and walk floor.
-export function shelf(u, v) {
-  const { abs, sin, cos, max, exp } = Math
-  function slab(x, z, a, b, y, h) {
-    const r = sq((u - x) / a) + sq((v - z) / b)
+// Low crowns with straight broken edges, lying in sheets. Extending the surface
+// below the turf lets the same height function form both the mesh and walk floor.
+const outlines = Array.from({ length: 9 }, (_, i) => slabOutline(i + 1))
+function crown(u, v) {
+  const { sin, cos, max, exp, abs } = Math
+  const slab = (i, x, z, a, b, y, h) => {
+    const r = outlines[i]((u - x) / a, (v - z) / b) ** 2
     return y - h * r * r * r - 0.085 * r
   }
-  const flaw = v + 0.096 * u + 0.064 * sin(1.32 * u) + 0.042 * sin(3.034 * u)
-  const split = v - 0.76 * u - 0.622 - 0.14 * sin(u * 0.92)
-  const fissure =
-    0.675 * exp(-sq(split / 0.289)) +
-    0.082 * exp(-abs(flaw) * 7) +
-    0.088 * exp(-abs(v - 0.69 * u + 3 + 0.143 * cos(u)) * 6)
-  const main = slab(2.84, 0.137, 7.69, 5.73, 28.58, 1.64) - 0.055 * u - fissure
-  const face = slab(-0.31, 5.44, 3.59, 2.38, 28.34, 1.2) - 0.34 * exp(-sq(split / 0.289))
-  const garden = slab(-6.97, 4.59, 2.34, 4.47, 28.5, 1.43) - 0.064 * (v - 4) - 0.098 * (u + 7)
+  const main = slab(0, 2.84, 0.137, 7.69, 5.73, 28.58, 1.64) - 0.055 * u
+  const garden = slab(1, -6.97, 4.59, 2.34, 4.47, 28.5, 1.43) - 0.064 * (v - 4) - 0.098 * (u + 7)
   const rock = max(
     main,
-    face,
     garden,
-    slab(-6.1, -3.26, 2.19, 2.94, 28.99, 1.99),
-    slab(-4.46, 0.055, 1.26, 1.12, 28.32, 1.42),
-    slab(-2.26, -2.4, 2.84, 1.74, 28.73, 1.47),
-    slab(5.64, -4.48, 2.29, 2.04, 28.68, 1.95),
-    slab(4.48, -3.07, 1.4, 1.62, 28.34, 1.36),
-    slab(-3.65, 3.37, 2.04, 1.91, 27.9, 0.64),
+    slab(2, -0.31, 5.44, 3.59, 2.38, 28.34, 1.2),
+    slab(3, -6.1, -3.26, 2.19, 2.94, 28.99, 1.99),
+    slab(4, -4.46, 0.055, 1.26, 1.12, 28.32, 1.42),
+    slab(5, -2.26, -2.4, 2.84, 1.74, 28.73, 1.47),
+    slab(6, 5.64, -4.48, 2.29, 2.04, 28.68, 1.95),
+    slab(7, 4.48, -3.07, 1.4, 1.62, 28.34, 1.36),
+    slab(8, -3.65, 3.37, 2.04, 1.91, 27.9, 0.64),
   )
-  return (
-    rock +
-    0.052 * sin(0.92 * u + 0.48 * v) +
-    0.024 * cos(v * 2.62 - u * 1.342) +
-    0.016 * cos(u * 5.7 + v * 3.8)
-  )
+  return rock + 0.052 * sin(0.92 * u + 0.48 * v) + 0.024 * cos(v * 2.62 - u * 1.342)
+}
+const sheets = jointed(crown, { angle: 0.65, wide: 1.7, long: 2.9, sheet: 0.2, uneven: 0.06, seam: 0.075 })
+export function shelf(u, v) {
+  const { abs, sin, exp } = Math
+  // The open split runs right through the crown.
+  const split = v - 0.76 * u - 0.622 - 0.14 * sin(u * 0.92)
+  const flaw = v + 0.096 * u + 0.064 * sin(1.32 * u) + 0.042 * sin(3.034 * u)
+  return sheets(u, v, 0.72) - (u > -4.4 ? 0.675 * exp(-sq(split / 0.289)) + 0.07 * exp(-abs(flaw) * 8) : 0)
+}
+
+// The long back of rock that runs down the bank to Gagarina, measured in the street
+// views from the fork in August 2019 and spring 2025. Its west edge, bare crest and
+// steep mossy toe are visible. The part behind the bushes is an estimate.
+const back = rockBack([
+  [1076.2, -55.1, 2.2, 0.72], [1078.4, -51.2, 3, 0.6], [1081.3, -45, 2.9, 0.34],
+  [1085.6, -37.8, 2.6, 0.36], [1089.2, -31, 3.4, 0.55], [1090, -27, 3, 0.45],
+], [1.9, 3])
+const shoulder = rockBack([
+  [1083.6, -51.4, 2.3, 0.4], [1084.7, -47.6, 3.2, 0.44], [1087.4, -41.5, 2.5, 0.3],
+], [1.6, 2.4])
+const bankSheets = jointed((x, z) => Math.max(back(x, z), shoulder(x, z)),
+  { angle: 0.42, wide: 1.9, long: 3.4, sheet: 0.17, uneven: 0.05, seam: 0.05 })
+export function bankRock(x, z) {
+  // Broken at the toe and smooth on the slope that faced the ice.
+  const toe = Math.min(1, Math.max(0, (-48 - z) / 6)), east = Math.min(1, Math.max(0, (x - 1081) / 4))
+  return bankSheets(x, z, 0.22 + 0.24 * toe + 0.2 * east) + 0.04 * Math.sin(1.7 * x + 0.8 * z)
+}
+
+const cosine = Math.cos(hill.angle), sine = Math.sin(hill.angle)
+export const hillRock = {
+  box: [1070, -60, 1104, -8],
+  // Turn the grid to the joints of the bank.
+  angle: 0.42,
+  step: 0.14,
+  top(x, z, ground) {
+    const dx = x - hill.x, dz = z - hill.z
+    const u = dx * cosine + dz * sine, v = dz * cosine - dx * sine
+    const crest = Math.abs(u) < hill.rx && Math.abs(v) < hill.rz ? shelf(u, v) : -Infinity
+    return Math.max(crest, ground + bankRock(x, z))
+  },
+  // Cushions cover the steep toe and the shoulder under the trees, with a bare strip between.
+  moss(x, z) {
+    const strip = Math.exp(-(((x - 1080.4 - 0.58 * (z + 45)) / 2.1) ** 2)), toe = Math.min(1, Math.max(0, (-51 - z) / 4))
+    return z > -32 ? 0.2 : 0.74 - 0.66 * strip * (1 - toe) + 0.22 * toe
+  },
 }
 
 export function hillGarden(H, ground, plants, roads, tree) {
@@ -312,17 +347,13 @@ export function hillFixtures({ H, V, frame, rod, cable, strip, footway, boulder,
     for (let i = 0; i < 2; i++)
       span(p.clone().setY(p.y + 0.36 * i), q.clone().setY(q.y + 0.29 * i), 2.53 + i * 0.21)
   }
-  // Broken stone at the foot of the bank, where the birches begin.
+  // Broken stone at the foot of the bank, left of the tall aspen in both street views.
   for (const [dx, dz, w, h, a] of [
-    [0, 0, 0.77, 0.58, 0.18],
-    [0.53, 0.15, 0.93, 0.36, -0.24],
-    [-0.61, -0.53, 0.54, 0.41, 0.38],
-    [-0.42, 0.17, 0.75, 0.29, 0.71],
-    [1.27, -0.23, 0.91, 0.48, -0.26],
-    [1.08, 0.66, 0.68, 0.34, -0.41],
-  ]) {
-    const u = 1081.85 + dx,
-      v = -55.34 + dz
-    boulder(u, v, w * .85, h * .91, a, h > 0.42 ? 0x9d8f89 : 0x807876)
-  }
+    [0, 0, 1.22, 0.86, 0.18],
+    [0.86, 0.42, 1.02, 0.74, -0.24],
+    [0.28, 0.83, 0.94, 1.06, 0.38],
+    [-0.74, 0.42, 0.86, 0.6, 0.71],
+    [1.62, 0.12, 0.8, 0.52, -0.26],
+    [-0.62, -0.42, 0.56, 0.36, -0.41],
+  ]) boulder(1078.2 + dx, -57.1 + dz, w * 0.638, h * 0.769, a, h > 0.42 ? 0xa79a94 : 0x8b827f)
 }

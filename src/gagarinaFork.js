@@ -60,6 +60,7 @@ export const bankTrees = [
   [1061.97, -47, 10.4, .15],
   [1059.8, -40.3, 9.22, .113],
   [1055.64, -56.77, 8.12, .127],
+  [1079.3, -55.7, 14.2, .17, false, true],
   [1081.96, -54.79, 14.42, .165, false, true],
   [1085.9, -52.73, 15.16, .12, false, true],
   [1093.25, -53.48, 13.72, .13, false, true],
@@ -115,7 +116,7 @@ export function forkGarden({ plants, petals, H, roadLookup }) {
   for (const [cx, cz, rx, rz, size] of [
     [1059.1, -65.8, 1.2, 2.7, .53], [1056.2, -62.3, 2.4, 2.9, .88],
     [1052.6, -64.6, 2.7, 1.6, .97], [1047.7, -61.1, 2.1, 1.7, .82],
-    [1053.4, -75.3, 1.7, 2.1, .54], [1076.8, -56.1, 1.8, 1.3, .51],
+    [1053.4, -75.3, 1.7, 2.1, .54], [1080.7, -56, 1.5, 1.2, .6],
     [1085.2, -55.8, 3.3, 1.5, 1.29], [1093.3, -57.6, 2.6, 3.3, 1.44],
     [1071.6, -49.5, 1.6, 2.8, .87], [1065.7, -43.6, 1.2, 3.2, 1.15],
   ]) {
@@ -161,10 +162,9 @@ export const forkMargin = `
   }
 `
 
-// Reuse the terrain's stone and grass maps. The face breaks through the
-// turf in sloping bands with lichen and patches of thin soil between them.
+// Reuse the terrain's grass and litter maps on the bank and the lawn below it.
 export const bankSurface = `
-  if (rockP.x > 1030. && rockP.x < 1117. && rockP.z > -78. && rockP.z < -31.) {
+  if (rockP.x > 1030. && rockP.x < 1117. && rockP.z > -78. && rockP.z < -28.) {
     vec2 q=rockP.xz-vec2(1079.,-49.);
     float clump=texture2D(grass,q*.29).g;
     float moss=texture2D(crust,q*.154).g;
@@ -187,20 +187,12 @@ export const bankSurface = `
     float dirt=1.-smoothstep(.28,1.12,toe+1.73*(clump-.32)+.64*(grit-.27));
     vec3 soil=vec3(.26,.19,.133)*clamp(.11+2.64*moss+.85*grit,.44,1.4);
     diffuseColor.rgb=mix(diffuseColor.rgb,soil,dirt*(1.-season.z)*smoothstep(-29.,-28.,q.y));
-    vec2 cut=vec2(q.x+.45*q.y,q.y-.45*q.x);
-    float lip=length((cut-vec2(.1,2.5))*vec2(.15,.074));
-    lip=min(lip,length((cut-vec2(6.,-1.2))*vec2(.125,.26)));
-    if(lip<1.43){
-      float chips=texture2D(fracture,cut*.21).g;
-      float fissure=abs(sin(cut.x*1.42+.49*cut.y+.63*chips));
-      float edge=lip+.58*(moss-.29)+.41*(grit-.28)+.21*(chips-.4);
-      float rock=1.-smoothstep(.44,1.02,edge+.14*fissure);
-      vec3 stone=mix(vec3(.073,.062,.058),vec3(.315,.27,.25),smoothstep(.14,.59,chips));
-      stone*=clamp(.17+1.98*grit+.96*moss,.37,1.49)*(.61+.39*smoothstep(.015,.18,fissure));
-      float lichen=smoothstep(.39,.56,moss+.052*fissure+.15*lip);
-      stone=mix(stone,lawn*.55,lichen*.77);
-      diffuseColor.rgb=mix(diffuseColor.rgb,stone,rock*(1.-season.z*smoothstep(.17,.37,grit)));
-    }
+    // Thin turf with moss, cones and last year's leaves around the rock in outcrop.js.
+    float thin=1.-smoothstep(.55,1.,length((q-vec2(4.,3.))*vec2(.052,.071)));
+    float leaf=smoothstep(.2,.42,grit+.5*(moss-.3));
+    vec3 cover=mix(vec3(.092,.117,.03),vec3(.176,.15,.055),smoothstep(.2,.48,moss+.3*(clump-.3)));
+    cover=mix(cover,vec3(.17,.108,.062),leaf*.5)*clamp(.24+1.25*clump+1.5*grit,.42,1.6);
+    diffuseColor.rgb=mix(diffuseColor.rgb,cover,thin*.85*(1.-season.z));
   }
 `
 

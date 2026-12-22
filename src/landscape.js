@@ -1,3 +1,4 @@
+import { findPlaces, sharePlaces, withPlaces } from './groundPlaces.js'
 import { inRailClearing, onRailApron } from './zelyonaya.js'
 import { bendClearing, onBendPaving } from './railBendPlan.js'
 import { onPioneerPaving, hallMeadow } from './pioneerGreen.js'
@@ -103,13 +104,8 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
   cover.generateMipmaps = false
   ground.colorSpace = T.SRGBColorSpace
   ground.anisotropy = 8
-  const mat = new T.MeshLambertMaterial({ map: ground })
-  mat.userData.terrain = true
-  // Winter courts and granite use the same gravel. Share that sampler
-  // to keep the shadowed terrain within WebGL 2's sixteen texture units.
-  mat.defines = { ...mat.defines, TERRAIN_GRIT: 1 }
   const litter = litterMap()
-  mat.onBeforeCompile = (s) => {
+  const surface = (s) => {
     courtWinter(s, season, assets)
     minerals(s, assets)
     s.vertexShader =
@@ -499,7 +495,9 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       }
       ${eastSurface}
       ${bankSurface}
-      ${forkMargin}
+      if(rockP.x>1037. && rockP.x<1096. && rockP.z> -99. && rockP.z< -40.){
+        ${forkMargin}
+      }
       ${parishSoil}
       ${shoreSurface}
       ${winterSand}
@@ -571,9 +569,32 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
     `,
       )
   }
+  // Each tile's program holds the places that lie on it. The text before compiling
+  // already shows where they are.
+  const { vertexShader, fragmentShader } = T.ShaderLib.lambert, draft = { uniforms: {}, vertexShader, fragmentShader }
+  surface(draft)
+  const span = n * cell
+  const tiles = Array.from({ length: 196 }, (_, i) => {
+    const west = (i % 14) * span - 2800, north = Math.floor(i / 14) * span - 2800
+    return [west, west + span, north, north + span]
+  })
+  const { programs, uses } = sharePlaces(findPlaces(draft.fragmentShader), tiles)
+  const grounds = programs.map((keep, i) => {
+    const mat = new T.MeshLambertMaterial({ map: ground })
+    mat.userData.terrain = true
+    // Winter courts and granite use the same gravel. Share that sampler
+    // to keep the shadowed terrain within WebGL 2's sixteen texture units.
+    mat.defines = { ...mat.defines, TERRAIN_GRIT: 1 }
+    mat.customProgramCacheKey = () => 'ground' + i
+    mat.onBeforeCompile = (s) => {
+      surface(s)
+      s.fragmentShader = withPlaces(s.fragmentShader, keep)
+    }
+    return mat
+  })
   // Most tiles have no infill. Share their zero mask on the CPU and GPU.
   const blank = new T.BufferAttribute(new Uint8Array(4 * (n + 1) ** 2), 4, true)
-  let firstTile
+  const samples = []
   for (let row = 0; row < 14; row++)
     for (let col = 0; col < 14; col++) {
       const g = new T.BufferGeometry(),
@@ -628,9 +649,9 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       g.setIndex(near)
       g.userData.full = near
       g.computeBoundingSphere()
-      const m = new T.Mesh(g, mat)
+      const program = uses[row * 14 + col], m = new T.Mesh(g, grounds[program])
       m.matrixAutoUpdate = false
-      firstTile ??= m
+      samples[program] ??= m
       m.receiveShadow = true
       m.onBeforeRender = (_, scene, camera) => {
         const dist = camera.position.distanceTo(g.boundingSphere.center)
@@ -677,7 +698,8 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
   band.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   band.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   scene.add(new T.Mesh(band, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })))
-  return firstTile
+  // One tile for each program, so they can start compiling early.
+  return samples.filter(Boolean)
 }
 
 // Fractal cirrus, haze at the horizon and a warm directional glow.
