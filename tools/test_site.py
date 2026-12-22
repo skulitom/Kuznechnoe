@@ -708,6 +708,15 @@ def back_and_refresh(mobile=False):
     back("!!document.querySelector('.screen[data-page=home]')")
     assert p.locator('.screen[data-page=home]').is_visible()
     back("!document.querySelector('#dialog').checkVisibility()")
+    # Two quick taps and Back, all within one slow frame.
+    p.evaluate("""()=>{
+        document.querySelector('#phoneButton').click()
+        document.querySelector('[data-app=cats]').click()
+        history.back()
+    }""")
+    p.wait_for_function("document.querySelector('.screen').dataset.page === 'home'", timeout=5000)
+    assert p.locator('#dialog').is_visible()
+    back("!document.querySelector('#dialog').checkVisibility()")
     assert not p.locator('#dialog').is_visible() and state()['mode'] == 'walk'
     if not mobile and p.evaluate('!!document.pointerLockElement'):
         key('Escape')

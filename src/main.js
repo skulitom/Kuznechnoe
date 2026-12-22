@@ -2386,6 +2386,9 @@ async function start() {
       else stepBack()
     },
   })
+  // Right after the tap or key that opened something. On a slow phone, Back
+  // can come before the next frame.
+  for (const type of ['click', 'keydown']) window.addEventListener(type, back.sync)
   const remember = () => keepPlace(s.mode === 'walk' ? standing() : s.mode === 'map' && mapOrigin)
   window.addEventListener('pagehide', remember)
   document.addEventListener('visibilitychange', () => document.hidden && remember())
