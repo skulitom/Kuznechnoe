@@ -59,7 +59,7 @@ function glove(shape) {
       finger(.0125, [.05, y, -.008], [.036, y, -.033], [.004, y + .001, -.0345], [-.022 - .003 * (i % 2), y, -.033])
     }
     finger(.0155, [.046, -.05, .022], [.04, -.03, .036], [.024, -.016, .038], [.008, -.008, .0365])
-  } else if (shape) {
+  } else if (shape === true) {
     oval(.035, 0, 0, .028, .055, .049)
     oval(.034, -.01, .035, .034, .043, .042)
     for (let i = 0; i < 4; i++) {
@@ -70,24 +70,63 @@ function glove(shape) {
     }
     // Thumb crosses the curled index and middle fingers on the near side.
     finger(.017, [.044, .003, .032], [.024, .029, .043], [-.005, .024, .044], [-.026, .01, .032])
-  } else {
-    oval(.014, -.076, .005, .062, .031, .059)
-    oval(.03, -.074, .042, .043, .033, .047)
-    for (let i = 0; i < 4; i++) {
-      const a = -.88 + i * .52
-      const arc = (r, y) => [r * Math.cos(a), y, r * Math.sin(a)]
-      finger(.016, arc(.035, -.077), arc(.069, -.056), arc(.089, -.019), arc(.084, .043 - .01 * i))
+  } else if (shape === 'barrel') {
+    // Round the outside of a barrel along Z: the palm beside it, the fingers
+    // over the top with the index finger nearest the eye, the thumb below.
+    const round = (degrees, z, r = barrelRadius + .0125) => {
+      const a = degrees * Math.PI / 180
+      return [r * Math.cos(a), r * Math.sin(a), z]
     }
-    finger(.02, [.018, -.074, .036], [-.02, -.055, .063], [-.05, -.029, .066], [-.066, 0, .056])
+    oval(.066, -.026, -.006, .02, .046, .047)
+    oval(.056, -.056, .008, .024, .034, .04)
+    oval(.064, -.078, .004, .03, .03, .034)
+    for (let i = 0; i < 4; i++) {
+      const z = .027 - .0245 * i, long = [118, 124, 116, 98][i]
+      finger([.0135, .0137, .013, .0118][i], round(-8, z, barrelRadius + .021), round(32, z, barrelRadius + .0165), round(.62 * long, z), round(long, z))
+    }
+    finger(.0158, [.062, -.06, .026], round(-52, .038, barrelRadius + .018), round(-74, .043, barrelRadius + .016), round(-98, .04, barrelRadius + .0145))
+  } else if (shape === 'ball') {
+    // The same open hand wrapped round something the size of a snowball.
+    const under = (x, degrees, r = .092) => {
+      const a = degrees * Math.PI / 180, rho = Math.sqrt(r * r - x * x)
+      return [x, -rho * Math.cos(a), -rho * Math.sin(a)]
+    }
+    oval(...under(0, -14, .095), .05, .021, .05)
+    oval(...under(.03, -30, .097), .026, .024, .036)
+    oval(...under(-.028, -32, .096), .024, .022, .036)
+    oval(0, -.078, .074, .036, .029, .032)
+    for (let i = 0; i < 4; i++) {
+      const x = .037 - .0247 * i, long = [88, 97, 90, 72][i]
+      oval(...under(x, 2, .094), .0145, .015, .024)
+      finger([.0137, .0137, .013, .0118][i], under(x, 8), under(x, .4 * long), under(x, .72 * long), under(x * .9, long))
+    }
+    finger(.0165, [.034, -.08, .046], [.064, -.064, .032], [.084, -.036, .012], [.09, -.008, -.004])
+  } else {
+    // An open right hand, palm up: fingers ahead, thumb on the outside.
+    oval(0, -.079, .028, .05, .02, .05)
+    oval(.031, -.07, .044, .025, .023, .037)
+    oval(-.031, -.072, .042, .022, .021, .038)
+    oval(0, -.073, .072, .036, .027, .03)
+    for (let i = 0; i < 4; i++) {
+      const x = .0375 - .025 * i, long = [.94, 1.04, .96, .76][i], z = -.004 + (i === 3 ? .008 : 0)
+      oval(x * .97, -.077, z + .012, .0145, .015, .024)
+      finger([.0137, .0137, .013, .0118][i], [x, -.074, z], [x * 1.05, -.072, z - .032 * long], [x * 1.02, -.056, z - .062 * long], [x * .93, -.031, z - .081 * long])
+    }
+    finger(.0162, [.036, -.069, .052], [.06, -.061, .032], [.071, -.045, .008], [.068, -.027, -.014])
   }
   return mergeGeometries(parts)
 }
 
-// A hand holds a rocket or a stick (true), a can, or cradles something (false).
+// Where the forearm meets the hands that a whole arm has to reach with.
+const barrelRadius = .0445
+const wrists = { cup: new T.Vector3(0, -.072, .09), ball: new T.Vector3(0, -.077, .092), barrel: new T.Vector3(.064, -.094, .004) }
+
+// A hand holds a rocket or a stick (true), a can, or cups something.
 export function carryHand(shape, item) {
   const hand = new T.Group()
   grips[shape] ??= glove(shape)
   hand.add(new T.Mesh(grips[shape], wool), item ?? rocketModel())
+  if (wrists[shape]) hand.userData.wrist = wrists[shape]
   return hand
 }
 const canGrip = -.098
@@ -139,10 +178,11 @@ function flame() {
   return sprite
 }
 
-// The palm cradles the right barrel. Bake both barrels, the hinge and
-// the ribbed focusing wheel into a single mesh shared by all walkers.
+// Bake both barrels, the hinge and the ribbed focusing wheel into a single
+// mesh shared by all walkers. The origin is on the hinge, between the eyes.
 let optics
-export function binocularHand() {
+const lensSize = .64, betweenBarrels = .157 * lensSize
+export function binocularHands(both = true) {
   if (!optics) {
     const parts = []
     const rubber = 0x202835, body = 0x455d59, steel = 0x93a9a7, brass = 0xd4a250
@@ -187,7 +227,20 @@ export function binocularHand() {
     }
     optics = new T.Mesh(mergeGeometries(parts), new T.MeshLambertMaterial({ vertexColors: true }))
   }
-  return carryHand(false, optics.clone())
+  const rig = new T.Group(), glass = optics.clone()
+  grips.barrel ??= glove('barrel')
+  glass.scale.setScalar(lensSize)
+  glass.position.x = betweenBarrels / 2
+  rig.add(glass)
+  rig.userData.wrists = (both ? [1, -1] : [1]).map(side => {
+    const hand = new T.Mesh(grips.barrel, wool)
+    hand.position.x = side * betweenBarrels / 2
+    hand.scale.x = side
+    rig.add(hand)
+    return wrists.barrel.clone().setX(side * (betweenBarrels / 2 + wrists.barrel.x))
+  })
+  rig.userData.wrist = rig.userData.wrists[0]
+  return rig
 }
 
 // Berries or burs lying in the palm. A full hand shows a small heap.
@@ -217,7 +270,7 @@ export function findsHand(kind) {
     return model
   })
   const dried = burModel(true).geometry, fresh = models[0].geometry
-  const hand = carryHand(false, pile)
+  const hand = carryHand('cup', pile)
   hand.userData.show = (count, dry) => models.forEach((model, i) => {
     model.visible = i < count
     if (kind === 'burs') model.geometry = dry ? dried : fresh
@@ -288,6 +341,7 @@ export function carryView(camera, ball) {
     return helpers[kind]
   }
   let fist, palm, wand, spark, binoculars
+  const joint = new T.Vector3()
   const tins = new Map(), gathered = {}
   return (s, play, visible, slot, reduced) => {
     const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds
@@ -306,7 +360,7 @@ export function carryView(camera, ball) {
       group.add(wand)
     }
     if (s.lens && !binoculars) {
-      binoculars = binocularHand()
+      binoculars = binocularHands(false)
       group.add(binoculars)
     }
     if (can && !tins.has(s.can)) {
@@ -315,11 +369,16 @@ export function carryView(camera, ball) {
     }
     if (cracker && !bangers[cracker]) group.add(bangers[cracker] = crackerHand(cracker))
     for (const id in bangers) bangers[id].visible = id === cracker
-    if (finds && !gathered[finds]) group.add(gathered[finds] = findsHand(finds))
+    if (finds && !gathered[finds]) {
+      group.add(gathered[finds] = findsHand(finds))
+      // The forearm comes from the right, so the open hand points up and left.
+      if (gathered[finds].userData.wrist) gathered[finds].rotation.y = .5
+    }
     for (const id in gathered) gathered[id].visible = id === finds
     sleeves(s.worn)
     if (!rocket && !sparkler && !can && !cracker && !finds && !s.lens && !palm) {
-      palm = carryHand(false, ball)
+      palm = carryHand('ball', ball)
+      palm.rotation.y = .5
       group.add(palm)
     }
     if (fist) fist.visible = rocket
@@ -332,7 +391,10 @@ export function carryView(camera, ball) {
     if (rocket || sparkler) arm.position.set(.039, -.023, .05)
     else if (can) arm.position.set(.068, -.052, .058)
     else if (cracker || finds === 'clocks') arm.position.set(...(cracker === 'owls' ? [.039, -.023, .05] : [.072, -.088, .026]))
-    else arm.position.set(.033, -.081, .052)
+    else {
+      const hand = s.lens ? binoculars : finds ? gathered[finds] : palm
+      arm.position.copy(joint.copy(hand.userData.wrist).applyQuaternion(hand.quaternion))
+    }
 
     // Bring the new item up from below the frame, briefly towards the
     // centre of view, then settle the wrist back into the carrying pose.
@@ -344,9 +406,9 @@ export function carryView(camera, ball) {
     const h = .43 / camera.projectionMatrix.elements[5]
     const narrow = 1 - T.MathUtils.smoothstep(camera.aspect, .52, .94)
     if (s.lens) {
-      arm.rotation.set(-.63, .12, .5)
+      arm.rotation.set(-.12, 0, .46)
       group.scale.setScalar(h * Math.min(3.25, camera.aspect * 3.55))
-      group.position.set(h * camera.aspect * (.61 - .14 * narrow), h * (-.47 + .13 * narrow), -.43)
+      group.position.set(h * camera.aspect * (.55 - .13 * narrow), h * (-.45 + .13 * narrow), -.43)
       group.rotation.set(-.76, -.1, .15)
     } else if (sparkler) {
       const extend = reduced ? Number(!!s.reaching) : s.sparkReach || 0
@@ -426,7 +488,7 @@ export function carryView(camera, ball) {
       const x = camera.aspect * (.56 - .06 * narrow), y = -.53 + .16 * narrow
       group.scale.setScalar(h * Math.min(2.65, camera.aspect * 3.4))
       group.position.set(h * (x * (1 - bite) + .02 * bite - .34 * swing), h * (y - .22 * bite + .34 * swing + chew), -.43 + .06 * bite - .17 * swing)
-      group.rotation.set(.16 + .5 * bite - .4 * swing, 0, .06 + .2 * bite - .2 * swing)
+      group.rotation.set(.3 + .36 * bite - .4 * swing, 0, .06 + .2 * bite - .2 * swing)
     } else {
       arm.rotation.set(-.82, 0, .48)
       const rest = rocket ? .79 + .22 * narrow : .91 + .16 * narrow

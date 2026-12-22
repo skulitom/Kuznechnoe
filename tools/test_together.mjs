@@ -67,6 +67,13 @@ test('other players see binoculars in hand without receiving private slot assign
   const read = fields => readPosition(JSON.stringify({ ...p, ...fields }))
   assert.equal(read({}).lens, true)
   assert.ok(!read({ lens: 'yes' }).lens)
+  assert.equal(p.looking, undefined)
+  const raised = position({ ...pose, lens: true, binoculars: { fov: 60, autoLens: true } }, player)
+  assert.equal(raised.looking, true, 'raised to the eyes')
+  assert.equal(raised.binoculars, undefined)
+  assert.deepEqual(readPosition(JSON.stringify(raised)), raised)
+  assert.ok(!read({ looking: 'yes' }).looking)
+  assert.ok(!read({ lens: undefined, looking: true }).looking, 'nothing to look through')
   assert.ok(!read({ rocket: true, snowball: true, sparkTime: 0 }).rocket)
 })
 
