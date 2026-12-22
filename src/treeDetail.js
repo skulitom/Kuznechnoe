@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { barkTexture } from './branchAtlas.js'
-import { viewSlope } from './spatialBatches.js'
+import { viewSlope, outsideView } from './spatialBatches.js'
 
 const up = new T.Vector3(0, 1, 0)
 const radial = (angle, distance, rise = 0) =>
@@ -393,7 +393,12 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
       const dz = Math.max(0, Math.abs(z - shade.centre.y) - 8)
       return dx * dx + dz * dz <= distance * distance
     }
-    group[4].data.length = group[5].data.length = group[6].data.length = 0
+    for (let i = 4; i < group.length; i++) {
+      const patch = group[i]
+      patch.roots ??= []
+      patch.roots.length = 0
+      patch.changed = true
+    }
     for (const i of stands) {
       if (i >= forestCount || !treeLimit.getX(i)) continue
       if (Math.abs(band - base.getY(i)) > range + 9 || !inReach(base.getX(i), base.getZ(i), range + 6)) continue
@@ -416,7 +421,7 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
         const fern = (spin + j * 0.418) % 1 > 0.61 + glade * .13
         const light = (spin + j * 0.67) % 1
         const y = ground(u, v)
-        group[fern ? 4 : 5].data.push(u, y, v, fern ? size : size * 0.7, 8, hue, tone, light, 0)
+        group[fern ? 4 : 5].roots.push(u, y, v, fern ? size : size * 0.7, 8, hue, tone, light, 0)
         // Repeat a few small offshoots in drifts. Sample the slope under
         // each individual crown and leave the low spots between stands open.
         const shoots = glade > .95 ? 4 : glade > -.25 ? 2 : fern ? 1 : 0
@@ -428,19 +433,47 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
           const turn = (light + k * .421) % 1
           const bracken = fern && k === 0
           const h = bracken ? size * .67 : .17 + .16 * turn + .068 * glade
-          group[bracken ? 4 : 6].data.push(X, ground(X, Z), Z, h, 8, light, tone, turn, 0)
+          group[bracken ? 4 : 6].roots.push(X, ground(X, Z), Z, h, 8, light, tone, turn, 0)
         }
       }
     }
     // The soil samples this contact map later in the same frame.
     for (let i = 4; i < group.length; i++) {
-      const { data } = group[i]
+      const { roots: data } = group[i]
       for (let j = 0; j < data.length; j += 9) {
         const x = data[j], z = data[j + 2]
         shade.stamp(x, z, .17 + data[j + 3] * (i === 6 ? 1.34 : .68), i === 5 ? .51 : .85)
       }
-      upload(group[i])
     }
+  }
+
+  // Stamp the entire patch once. Only send plants within the shader fade
+  // and the shared view wedge of the camera and lake reflection. A moving
+  // frond can extend up to twice the stem height beyond its root.
+  function visiblePlants(patch, slope, padding) {
+    const { roots, ids, data } = patch
+    const radius = uniforms.detailRadius.value + .01
+    let count = 0
+    for (let i = 0; i < roots.length; i += 9) {
+      const dx = roots[i] - treeEye.x, dz = roots[i + 2] - treeEye.z
+      const dy = roots[i + 1] - treeEye.y
+      if (dx * dx + dz * dz + dy * dy > radius * radius ||
+          outsideView(dx, dz, forward, slope, roots[i + 3] * 2 * padding)) continue
+      if (ids[count] !== i) {
+        ids[count] = i
+        patch.changed = true
+      }
+      count++
+    }
+    if (!patch.changed && count === ids.length) return
+    patch.changed = false
+    ids.length = count
+    data.length = count * 9
+    for (let i = 0; i < count; i++) {
+      const src = ids[i]
+      for (let j = 0; j < 9; j++) data[i * 9 + j] = roots[src + j]
+    }
+    upload(patch)
   }
 
   const candidates = []
@@ -460,7 +493,8 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
     }
 
     const slope = viewSlope(camera, forward)
-    const padding = Math.hypot(1, slope) * 0.8
+    const padding = Math.hypot(1, slope)
+    if (!winter) for (let i = 4; i < group.length; i++) visiblePlants(group[i], slope, padding)
     for (let t = 0; t < 4; t++) group[t].count = 0
     for (const i of candidates) {
       const limit = treeLimit.getX(i)
@@ -469,10 +503,9 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
       const dx = x - treeEye.x, dz = z - treeEye.z
       if (dx * dx + dz * dz + (y - treeEye.y) ** 2 > limit * limit) continue
       if (slope > 0) {
-        const along = dx * forward.x + dz * forward.z
-        const across = Math.abs(dx * forward.z - dz * forward.x)
-        // Include the whole leaning crown, even if the trunk is offscreen.
-        if (across * slope - along > height * padding) continue
+        // Widest crown radius .37h, expanded up to 1.18x, plus
+        // lean (.053h), gusts (.02h) and clearance at screen edges.
+        if (outsideView(dx, dz, forward, slope, height * .57 * padding)) continue
       }
       const k = species.getX(i)
       const type = k < 3.5 ? (k < 0.5 ? 0 : 1) : k < 5.5 ? 2 : 3

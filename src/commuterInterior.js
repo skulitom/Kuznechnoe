@@ -230,13 +230,13 @@ export function commuterInterior(scene, surface, Batch) {
     const saloon = new T.Group(), kit = fixtures()
     coachShell(car, kit, marks, glass, racks)
     vestibules(car, kit, marks, posters)
-    kit.finish(saloon, shapes, material)
+    const detail = kit.finish(saloon, shapes, material)
     group.add(saloon)
     const shell = new T.Mesh(shapes.box, shade)
     shell.position.set((car.lo + car.hi) / 2, 1.12, 0)
     shell.scale.set(car.hi - car.lo, 2.47, 2.956)
     distant.add(shell)
-    return { saloon, shell }
+    return { saloon, shell, detail }
   })
   function print(batch, map, options) {
     const mesh = batch.finish(group)
@@ -263,28 +263,44 @@ export function commuterInterior(scene, surface, Batch) {
   const doors = new T.InstancedMesh(new T.PlaneGeometry(0.582, 2.1).rotateY(Math.PI / 2), mat, coaches.length * 4)
   group.add(doors)
   const matrix = new T.Matrix4()
+  const openings = new Float64Array(coaches.length * 2).fill(-1)
   // Fully open before reaching the threshold, close again behind the player.
   // Distance drives the leaves so a quick turn or a shared walk link is seamless.
-  return (camera, state) => {
+  return (camera, state, lens) => {
     const [u, w] = railLocal(camera.x, camera.z)
     group.visible = false
-    for (const [i, { saloon, shell }] of saloons.entries()) {
+    // Keep the whole carriage detailed if even its near end is close,
+    // accounting for zoom and drawing-buffer resolution.
+    const range = 13 * lens
+    const across = Math.max(0, Math.abs(w - express.w) - 1.7)
+    for (let i = 0; i < saloons.length; i++) {
+      const { saloon, shell, detail } = saloons[i]
       const car = coaches[i]
       saloon.visible = Math.abs(u - (car.a + car.b) / 2) < 116 && Math.abs(w) < 87 && camera.y < 60
       shell.visible = !saloon.visible
-      if (saloon.visible) group.visible = true
+      if (saloon.visible) {
+        group.visible = true
+        const along = Math.max(0, car.lo - u, u - car.hi)
+        detail(along * along + across * across > range * range)
+      }
     }
     if (!group.visible) return
     daylight.value = state.timeOfDay === 'night' ? 0.06 : state.timeOfDay === 'daytime' ? 1 : 0.52
-    let index = 0
-    for (const car of coaches) {
-      for (const at of [car.a, car.b]) {
+    let changed = false
+    for (let i = 0; i < coaches.length; i++) {
+      const car = coaches[i]
+      for (let j = 0; j < 2; j++) {
+        const at = j ? car.b : car.a, pair = i * 2 + j
         const dist = Math.hypot(u - at, w - express.w, (camera.y - datum - deck - 1.65) * 0.5)
         const t = T.MathUtils.smoothstep(dist, 1.27, 3.68)
+        if (openings[pair] === t) continue
+        openings[pair] = t
+        changed = true
+        let index = pair * 2
         for (const side of [-1, 1])
           doors.setMatrixAt(index++, matrix.makeTranslation(at, 1.05, side * (0.887 - t * 0.596)))
       }
     }
-    doors.instanceMatrix.needsUpdate = true
+    if (changed) doors.instanceMatrix.needsUpdate = true
   }
 }

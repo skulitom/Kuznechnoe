@@ -139,6 +139,18 @@ export const wirePosts = [
 ]
 export const nameBoards = [9.4, 51.05]
 export const accessRamp = { base: flights[1], left: -2.49, right: -1.38, landing: 1.37 }
+// In the platform view of 7 July 2013 the pavement continues out past
+// the first single lighting pole below the steps. Estimate the outside
+// edge from the pole and leave the tree line beyond it on natural ground.
+// Three sections run down to the verge, along it and back to the deck.
+export const platformApron = [
+  [accessRamp.base.u + accessRamp.landing, -2.06],
+  [69.8, -6.58],
+  [83.6, -6.58],
+  [97.4, -2.06],
+]
+export const apronHeight = w => lower - .108 * (-2.06 - w)
+
 // Straight portions of OSM 701315585, 883068618 and 701315580 in
 // platform coordinates. The wagons are a winter snapshot. Lengths and
 // colours are inferred where trees obscure the ends of the trains.
@@ -176,6 +188,15 @@ export function stationSurface(u, w) {
   if (u >= base.u && u <= base.u + accessRamp.landing && w >= left && w < -2.06) return lower
   if (u >= 4.33 && u <= 57.43 && w >= -2.52 && w <= 1.9) return deck
   if (u >= 61.29 && u <= 175.63 && w >= -2.06 && w <= 1.85) return lower
+  if (w < -2.06 && u >= platformApron[0][0] && u <= platformApron.at(-1)[0]) {
+    for (let i = 1; i < platformApron.length; i++) {
+      const [b, end] = platformApron[i]
+      if (u > b) continue
+      const [a, start] = platformApron[i - 1]
+      if (w >= start + (end - start) * (u - a) / (b - a)) return apronHeight(w)
+      break
+    }
+  }
   if (u >= -19.2 && u <= 18.66 && w >= 5.7 && w <= 7.63) return island
   if (u >= -2.9 && u <= -0.72 && w >= 1.45 && w <= 4.84) return board
   for (const a of flights) {

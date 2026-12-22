@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { minerals, weathering, bumped } from './granite.js'
-import { cellKey } from './spatialBatches.js'
+import { cellKey, cullByBox } from './spatialBatches.js'
 import { capDepth } from './cragPlan.js'
 
 // One block between joints, open at the back. The outer ring of the front is the
@@ -237,7 +237,11 @@ export function cragMeshes(scene, plan, season, assets) {
     const mesh = new T.InstancedMesh(shape.far, plain, blocks.length)
     blocks.forEach((m, i) => mesh.setMatrixAt(i, m))
     mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(look), 3)
-    mesh.computeBoundingSphere()
+    // The plain joint blocks only use the inset front and the back
+    // corners. The chipped faces below still keep their wider bound.
+    mesh.computeBoundingBox()
+    mesh.boundingSphere = mesh.boundingBox.getBoundingSphere(new T.Sphere())
+    cullByBox(mesh, mesh.boundingBox)
     const cap = new T.BufferGeometry()
     cap.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
     cap.setAttribute('look', new T.Float32BufferAttribute(shade, 2))
@@ -246,6 +250,8 @@ export function cragMeshes(scene, plan, season, assets) {
     const top = new T.Mesh(cap, brow), full = cap.index
     const light = new T.BufferAttribute(new full.array.constructor(sparse), 1)
     cap.computeBoundingSphere()
+    cap.computeBoundingBox()
+    cullByBox(top, cap.boundingBox)
     top.onBeforeRender = (_, __, camera) =>
       cap.setIndex(cap.boundingSphere.distanceToPoint(camera.position) > 260 && camera.fov > 45 ? light : full)
     top.onBeforeShadow = () => cap.setIndex(full)

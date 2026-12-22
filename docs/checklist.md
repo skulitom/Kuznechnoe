@@ -54,7 +54,7 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 | Lesnaya (Лесная улица) | 1 | 1 | open | | |
 | Beryozovaya (Берёзовая улица) | 1 | 1 | open | | |
 | Klenovaya (Кленовая улица) | 0 | 0 | open | | |
-| Railway station | 0 | 0 | open | [July 2013 platform](https://railwayz.info/photolines/photo/42642), [July 2013 station sign](https://railwayz.info/photolines/photo/42643) | Tree spacing, pole finishes and lamp dimensions estimated. |
+| Railway station | 0 | 0 | open | [July 2013 platform](https://railwayz.info/photolines/photo/42642), [July 2013 station sign](https://railwayz.info/photolines/photo/42643) | Compared the sign and the view down the lower platform. The tree spacing, enamel frame, lamp positions, stripe width and slope past the first single pole are estimates. The playable commuter occupies the near track in the model. The station survey is still open. |
 
 ### Generic houses at the start
 
