@@ -92,11 +92,11 @@ function photographMaterial(map, uniforms, [labelLow, labelHigh, airLow, capLow]
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
       float edge = 1. - abs(dot(normal, normalize(vViewPosition)));
       float printed = max(step(${labelLow.toFixed(4)}, vInside.y) * step(vInside.y, ${labelHigh.toFixed(4)}), step(${capLow.toFixed(4)}, vInside.y));
-      float air = smoothstep(-.0004, .0004, dot(vInside, level.xyz) - level.w);
-      float dry = (1. - printed) * max(step(${airLow.toFixed(4)}, vInside.y), air);
+      float above = smoothstep(-.0004, .0004, dot(vInside, level.xyz) - level.w);
+      float dry = (1. - printed) * max(step(${airLow.toFixed(4)}, vInside.y), above);
       float grey = dot(diffuseColor.rgb, vec3(.3, .59, .11));
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .87, .86) * (.5 + .75 * grey), dry);
-      diffuseColor.a = mix(1., (mix(.26, .8, pow(edge, 2.)) + .3 * smoothstep(.35, 1., grey)) * mix(.22, 1., air), dry);`)
+      diffuseColor.a = mix(1., (mix(.26, .8, pow(edge, 2.)) + .3 * smoothstep(.35, 1., grey)) * mix(.22, 1., above), dry);`)
   }
   material.customProgramCacheKey = () => 'photograph'
   return material
