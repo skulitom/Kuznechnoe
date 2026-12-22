@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bees, butterflies, mostBees, mostButterflies } from './insectPlan.js'
+import { outsideView, viewSlope } from './spatialBatches.js'
 
 const { PI, sin, cos, min, max, hypot } = Math
 
@@ -399,15 +400,17 @@ export function insectView(scene) {
   const fans = batch(beeWings(), clear, mostBees)
   const all = [...Object.values(meshes), fans]
 
-  const matrix = new T.Matrix4(), turn = new T.Quaternion(), tilt = new T.Euler(0, 0, 0, 'YXZ'), at = new T.Vector3(), size = new T.Vector3()
+  const matrix = new T.Matrix4(), turn = new T.Quaternion(), tilt = new T.Euler(0, 0, 0, 'YXZ'), at = new T.Vector3(), size = new T.Vector3(), forward = new T.Vector3()
   function put(mesh, flap, fold, tone) {
     if (mesh.count === mesh.instanceMatrix.count) return
     mesh.setMatrixAt(mesh.count, matrix)
     mesh.pose.setXYZ(mesh.count++, flap, fold, tone)
   }
-  return (list, eye) => {
+  return (list, camera) => {
+    const eye = camera.position, slope = list.length ? viewSlope(camera, forward) : 0
     for (const mesh of all) mesh.count = 0
     for (const b of list) {
+      if (outsideView(b.x - eye.x, b.z - eye.z, forward, slope, .3)) continue
       const bee = b.kind === 'bees', d = hypot(b.x - eye.x, b.y - eye.y, b.z - eye.z), sits = b.mode === 'sit'
       // Far ones are drawn a little larger, or they would vanish.
       const s = b.size * (bee ? b.sort.length * (1 + min(1.8, max(0, d - 1.2) * .25)) : b.sort.span / 2 * (1 + min(1.2, max(0, d - 1.2) * .17)))

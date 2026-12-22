@@ -187,15 +187,25 @@ test('they have their real size up close and vanish from view with the list', ()
     assert.ok(length > .01 && length < .025)
   }
   const scene = new T.Scene(), show = insectView(scene), { life } = meadow(), group = scene.children[0], size = new T.Vector3()
-  show(life.list, new T.Vector3(0, 1.77, 0))
+  const camera = new T.PerspectiveCamera(60, 1.6), look = (x, y, z, pitch = -Math.PI / 2, yaw = 0) => {
+    camera.position.set(x, y, z)
+    camera.rotation.set(pitch, yaw, 0, 'YXZ')
+    return camera
+  }
+  // Someone who looks straight down could see any of them.
+  show(life.list, look(0, 1.77, 0))
   const drawn = () => group.children.filter(m => m.visible).reduce((n, m) => n + m.count, 0)
   assert.equal(drawn(), mostButterflies + 2 * mostBees)
   const one = life.list.find(b => b.kind === 'butterflies'), matrix = new T.Matrix4()
-  show([one], new T.Vector3(one.x, one.y + .5, one.z))
+  show([one], look(one.x, one.y + .5, one.z))
   const mesh = group.children.find(m => m.visible)
   mesh.getMatrixAt(0, matrix)
   size.setFromMatrixScale(matrix)
   assert.ok(Math.abs(size.x - one.size * one.sort.span / 2) < 1e-6)
-  show([], new T.Vector3())
+  show([], camera)
   assert.equal(drawn(), 0)
+  show([one], look(one.x, one.y + .5, one.z + 3, 0))
+  assert.equal(drawn(), 1)
+  show([one], look(one.x, one.y + .5, one.z + 3, 0, Math.PI))
+  assert.equal(drawn(), 0, 'one behind the walker is not drawn')
 })

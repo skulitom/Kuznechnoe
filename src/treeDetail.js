@@ -477,6 +477,8 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
   }
 
   const candidates = []
+  // What is asked about each of them in every frame, side by side: x, y, z, height, limit squared, kind and number.
+  let stand = new Float64Array(0), standing = 0
   const forward = new T.Vector3()
   let version = -1, band = -Infinity, frozen
   return (camera) => {
@@ -488,6 +490,12 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
       version = shade.map.version
       band = vertical
       shade.collect(candidates, range)
+      if (stand.length < 7 * candidates.length) stand = new Float64Array(14 * candidates.length)
+      standing = 0
+      for (const i of candidates) {
+        const limit = treeLimit.getX(i), k = species.getX(i)
+        if (limit) stand.set([base.getX(i), base.getY(i), base.getZ(i), base.getW(i), limit * limit, k < 3.5 ? (k < 0.5 ? 0 : 1) : k < 5.5 ? 2 : 3, i], 7 * standing++)
+      }
       if (winter) group[4].mesh.visible = group[5].mesh.visible = group[6].mesh.visible = false
       else undergrowth(band)
     }
@@ -496,20 +504,16 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
     const padding = Math.hypot(1, slope)
     if (!winter) for (let i = 4; i < group.length; i++) visiblePlants(group[i], slope, padding)
     for (let t = 0; t < 4; t++) group[t].count = 0
-    for (const i of candidates) {
-      const limit = treeLimit.getX(i)
-      if (!limit) continue
-      const x = base.getX(i), y = base.getY(i), z = base.getZ(i), height = base.getW(i)
-      const dx = x - treeEye.x, dz = z - treeEye.z
-      if (dx * dx + dz * dz + (y - treeEye.y) ** 2 > limit * limit) continue
+    const { x: eyeX, y: eyeY, z: eyeZ } = treeEye
+    for (let o = 0; o < 7 * standing; o += 7) {
+      const dx = stand[o] - eyeX, dy = stand[o + 1] - eyeY, dz = stand[o + 2] - eyeZ
+      if (dx * dx + dz * dz + dy * dy > stand[o + 4]) continue
       if (slope > 0) {
         // Widest crown radius .37h, expanded up to 1.18x, plus
         // lean (.053h), gusts (.02h) and clearance at screen edges.
-        if (outsideView(dx, dz, forward, slope, height * .57 * padding)) continue
+        if (outsideView(dx, dz, forward, slope, stand[o + 3] * .57 * padding)) continue
       }
-      const k = species.getX(i)
-      const type = k < 3.5 ? (k < 0.5 ? 0 : 1) : k < 5.5 ? 2 : 3
-      const tree = group[type]
+      const i = stand[o + 6], tree = group[stand[o + 5]]
       if (tree.ids[tree.count] !== i) {
         tree.ids[tree.count] = i
         tree.changed = true

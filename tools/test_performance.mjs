@@ -408,6 +408,55 @@ test('a movable object is only recomputed on the frames it moves in', () => {
   assert.equal(gull.matrixWorld.elements[13], 3)
 })
 
+test('inside a group in view only what moves is recomputed, with everything it carries', () => {
+  const scene = new T.Scene(), car = new T.Group(), door = new T.Group(), handle = new T.Mesh(), wheel = new T.Mesh(), seat = new T.Mesh()
+  scene.matrixAutoUpdate = false
+  skipStill(scene)
+  door.add(handle)
+  car.add(door, wheel)
+  scene.add(car)
+  handle.position.x = 1
+  let count = 0
+  const compose = wheel.updateMatrix
+  for (const o of [car, door, handle, wheel]) o.updateMatrix = function () { count++; compose.call(this) }
+  const x = o => o.matrixWorld.elements[12], frame = () => (count = 0, scene.updateMatrixWorld(), count)
+  assert.equal(frame(), 4)
+  assert.equal(frame(), 0)
+  door.position.x = 5
+  assert.equal(frame(), 1)
+  assert.deepEqual([x(door), x(handle), x(wheel)], [5, 6, 0])
+  car.position.x = 10
+  assert.equal(frame(), 1)
+  assert.deepEqual([x(door), x(handle), x(wheel)], [15, 16, 10])
+  handle.quaternion.set(0, 1, 0, 0)
+  frame()
+  assert.equal(handle.matrixWorld.elements[0], -1)
+  // Something joins, something changes places, and somebody asks in between where a moved thing would be.
+  car.add(seat)
+  seat.position.x = 2
+  door.add(wheel)
+  frame()
+  assert.deepEqual([x(seat), x(wheel)], [12, 15])
+  wheel.position.x = 3
+  wheel.updateMatrixWorld()
+  wheel.position.x = 0
+  frame()
+  assert.equal(x(wheel), 15)
+  wheel.quaternion.set(1, 0, 0, 0)
+  wheel.updateWorldMatrix(true, true)
+  wheel.quaternion.identity()
+  frame()
+  assert.equal(wheel.matrixWorld.elements[5], 1, 'a pose that was only tried out leaves no trace')
+  car.visible = false
+  frame()
+  handle.scale.x = 4
+  frame()
+  handle.scale.x = 1
+  car.visible = true
+  frame()
+  assert.equal(handle.matrixWorld.elements[0], -1)
+})
+
 test('hidden groups take turns, and stand where they were moved to once they are shown', () => {
   const scene = new T.Scene(), fixed = new T.Mesh()
   scene.matrixAutoUpdate = false
@@ -877,6 +926,34 @@ test('only the walking camera skips batches behind hills, including during shado
   mesh.matrixWorld.identity()
   update(null)
   assert.ok(drawn())
+})
+
+test('a batch too far away to draw anything is left out until the walker comes nearer or zooms in', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .12, 6300), sun = new T.DirectionalLight()
+  const fitting = propMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), [[new T.Matrix4().makeScale(.2, .2, .2).setPosition(0, 2, -900), 0xffffff]])
+  const wall = propMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), [[new T.Matrix4().makeScale(9, 9, 9).setPosition(0, 2, -900), 0xffffff]])
+  scene.add(fitting, wall)
+  camera.position.y = 2
+  const frustum = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+  const renderer = { domElement: { height: 1080 }, getRenderTarget: () => null }
+  const update = ridgeCulling(scene, renderer, sun, new Int16Array(201 ** 2))
+  const step = zoom => {
+    camera.zoom = zoom
+    camera.updateProjectionMatrix()
+    update(camera.position, 1080, camera.projectionMatrix.elements[5])
+    fitting.onBeforeRender(renderer, scene, camera)
+  }
+  step(1)
+  assert.equal(fitting.count, 0)
+  assert.ok(!fitting.intersectsFrustum(frustum) && wall.intersectsFrustum(frustum))
+  step(8)
+  assert.equal(fitting.count, 1)
+  assert.ok(fitting.intersectsFrustum(frustum), 'binoculars bring it back')
+  step(1)
+  camera.position.z = -720
+  step(1)
+  assert.equal(fitting.count, 1)
+  assert.ok(fitting.intersectsFrustum(frustum), 'and so does walking there')
 })
 
 test('mist skips fully obscured cells but keeps the view corners, terrain and moving objects', () => {

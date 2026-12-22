@@ -2,51 +2,55 @@ import { Object3D } from 'three'
 
 const { updateMatrixWorld: walk } = Object3D.prototype
 
-// Three visits every object in the scene before each frame to refresh its position.
-// Most of the town never moves. Pass over plain fixed objects, unless one is flagged,
-// and plain movable ones that have not moved since the last frame.
+// Three visits every object in the scene before each frame to refresh its position, and
+// works out two matrices for each. Most of the town never moves. Pass over fixed objects,
+// unless one is flagged, and movable ones whose matrix still says where they are.
 // Hidden groups, such as the inside of a shop, take turns: one a frame. When one is
 // shown, everything in it is refreshed at once.
+function stands(object) {
+  const { position: p, quaternion: q, scale: s } = object, e = object.matrix.elements
+  if (e[12] !== p.x || e[13] !== p.y || e[14] !== p.z || object.pivot) return false
+  // The same sums as Matrix4.compose, so that a thing at rest matches to the last bit.
+  const { _x: x, _y: y, _z: z, _w: w } = q, x2 = x + x, y2 = y + y, z2 = z + z
+  const xx = x * x2, xy = x * y2, xz = x * z2, yy = y * y2, yz = y * z2, zz = z * z2, wx = w * x2, wy = w * y2, wz = w * z2
+  return e[0] === (1 - (yy + zz)) * s.x && e[1] === (xy + wz) * s.x && e[2] === (xz - wy) * s.x &&
+    e[4] === (xy - wz) * s.y && e[5] === (1 - (xx + zz)) * s.y && e[6] === (yz + wx) * s.y &&
+    e[8] === (xz + wy) * s.z && e[9] === (yz - wx) * s.z && e[10] === (1 - (xx + yy)) * s.z
+}
+function refresh(object, force) {
+  if (object.matrixAutoUpdate && (object.lastParent !== object.parent || !stands(object))) {
+    object.lastParent = object.parent
+    object.updateMatrix()
+  }
+  if (object.matrixWorldNeedsUpdate || force) {
+    if (object.matrixWorldAutoUpdate) object.matrixWorld.multiplyMatrices(object.parent.matrixWorld, object.matrix)
+    object.matrixWorldNeedsUpdate = false
+    force = true
+  }
+  const { children } = object
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]
+    if (child.updateMatrixWorld === walk) refresh(child, force)
+    else child.updateMatrixWorld(force)
+  }
+}
 export function skipStill(scene) {
   const asleep = new WeakSet()
-  const seen = []
   let turn = 0
-  let poses = new Float64Array(0)
-  function moved(object, i) {
-    const { position: p, quaternion: q, scale: s } = object
-    if (10 * i >= poses.length) {
-      const longer = new Float64Array(20 * i + 640)
-      longer.set(poses)
-      poses = longer
-    }
-    const o = 10 * i
-    if (seen[i] === object &&
-      poses[o] === p.x && poses[o + 1] === p.y && poses[o + 2] === p.z &&
-      poses[o + 3] === q.x && poses[o + 4] === q.y && poses[o + 5] === q.z && poses[o + 6] === q.w &&
-      poses[o + 7] === s.x && poses[o + 8] === s.y && poses[o + 9] === s.z) return false
-    seen[i] = object
-    p.toArray(poses, o)
-    q.toArray(poses, o + 3)
-    s.toArray(poses, o + 7)
-    return true
-  }
   scene.updateMatrixWorld = function (force) {
-    if (force || this.matrixAutoUpdate || this.matrixWorldNeedsUpdate) {
-      seen.length = 0
-      return walk.call(this, force)
-    }
+    if (force || this.matrixAutoUpdate || this.matrixWorldNeedsUpdate) return walk.call(this, force)
     const { children } = this
     let hidden = 0
     for (let i = 0; i < children.length; i++) {
-      const child = children[i]
-      if (child.children.length) {
-        if (!child.visible) {
-          if (hidden++ !== turn && asleep.has(child) && !child.matrixWorldNeedsUpdate) continue
-          asleep.add(child)
-          child.updateMatrixWorld()
-        } else child.updateMatrixWorld(asleep.delete(child))
-      } else if (child.updateMatrixWorld !== walk || child.matrixWorldNeedsUpdate ||
-        child.matrixAutoUpdate && moved(child, i)) child.updateMatrixWorld()
+      const child = children[i], group = child.children.length > 0
+      if (child.visible || !group) {
+        const woken = group && asleep.delete(child)
+        if (child.updateMatrixWorld === walk) refresh(child, woken)
+        else child.updateMatrixWorld(woken)
+      } else if (hidden++ === turn || !asleep.has(child) || child.matrixWorldNeedsUpdate) {
+        asleep.add(child)
+        child.updateMatrixWorld()
+      }
     }
     turn = turn + 1 < hidden ? turn + 1 : 0
   }

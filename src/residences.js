@@ -8,7 +8,7 @@ import { schoolRow, schoolRoof } from './schoolHomes.js'
 import { schoolVents, schoolWing } from './stadium.js'
 import { schoolWall, schoolStairs } from './schoolFront.js'
 import { storey, firstFloor, parapet } from './schoolFrontPlan.js'
-import { propMesh } from './spatialBatches.js'
+import { cellKey, propMesh } from './spatialBatches.js'
 import { upperHouses } from './upperHouses.js'
 import * as T from 'three'
 import { cornerHome } from './cornerHomes.js'
@@ -43,7 +43,7 @@ function hardware(scene) {
   function at(local, angle) {
     return (u, v, w, width, height, depth, color) => {
       const p = local(u, v, w)
-      const key = Math.floor(p.x / 104) * 1024 + Math.floor(p.z / 104)
+      const key = cellKey(p.x, p.z, 208)
       if (!cells.has(key)) cells.set(key, [])
       const a = cos(angle),
         b = sin(angle)

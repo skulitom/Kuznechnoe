@@ -1690,8 +1690,14 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
   // distant road edges and flowers just to reject them on the GPU.
   const patches = billboardTiles(geom, mat, 160)
   scene.add(...patches)
+  const looked = new T.Vector3(Infinity)
+  let grows
   return (camera) => {
+    const green = season.value.z < 0.5
+    if (green === grows && looked.distanceToSquared(camera.position) < 4) return
+    grows = green
+    looked.copy(camera.position)
     for (const patch of patches)
-      patch.visible = season.value.z < 0.5 && patch.geometry.boundingSphere.distanceToPoint(camera.position) <= 140
+      patch.visible = green && patch.geometry.boundingSphere.distanceToPoint(looked) <= 142
   }
 }

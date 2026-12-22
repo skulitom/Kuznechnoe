@@ -161,7 +161,7 @@ function* patches(stand) {
   const cells = new Map(), matrix = new T.Matrix4(), tint = new T.Color()
   for (let i = 0; i < stand.count; i++) {
     stand.getMatrixAt(i, matrix)
-    const key = cellKey(matrix.elements[12], matrix.elements[14], 18)
+    const key = cellKey(matrix.elements[12], matrix.elements[14], 36)
     if (!cells.has(key)) cells.set(key, [])
     cells.get(key).push(i)
   }

@@ -1,5 +1,5 @@
 import { Matrix4 } from 'three'
-import { batchBox } from './spatialBatches.js'
+import { batchBox, batchReach } from './spatialBatches.js'
 
 // Project nearby terrain grid lines onto four horizontal fans. Each bin
 // records a *lower* bound on the skyline over the whole angular interval.
@@ -67,23 +67,24 @@ export function ridgeHorizon(heights) {
     for (let i = start; i <= end; i++) if (fan[i] <= slope) return false
     return true
   }
-  return { update, hidden }
+  return { update, hidden, get x() { return x }, get z() { return z } }
 }
 
 export function ridgeCulling(scene, renderer, sun, heights) {
   const horizon = ridgeHorizon(heights), identity = new Matrix4()
   const shadow = sun.shadow.getFrustum()
-  let active = false, revision = 0
+  let active = false, revision = 0, x, z, height, zoom
   scene.traverse(mesh => {
     const box = batchBox(mesh)
     if (!box || mesh.matrixAutoUpdate) return
     const intersects = mesh.intersectsFrustum
+    const reach = batchReach(mesh)
     let checked = -1, visible
     mesh.intersectsFrustum = function (frustum) {
       if (!intersects.call(this, frustum)) return false
       if (!active) return true
       if (checked !== revision) {
-        visible = !horizon.hidden(box)
+        visible = !(reach && beyond(box, reach(height, zoom))) && !horizon.hidden(box)
         checked = revision
       }
       // Only the walk uses this eye. The sun, lake reflections and the
@@ -91,8 +92,20 @@ export function ridgeCulling(scene, renderer, sun, heights) {
       return visible || frustum === shadow || !!renderer.getRenderTarget() || !this.matrixWorld.equals(identity)
     }
   })
-  return eye => {
+  // The eye may have moved by the slack since this was last asked.
+  function beyond({ min, max }, reach) {
+    const dx = Math.max(0, min.x - x, x - max.x), dz = Math.max(0, min.z - z, z - max.z)
+    return Math.hypot(dx, dz) > reach + 2 * slack
+  }
+  return (eye, tall = 0, closer = 1) => {
     active = !!eye
-    if (active && horizon.update(eye)) revision++
+    if (!active) return
+    const zoomed = tall !== height || closer !== zoom
+    if (!horizon.update(eye) && !zoomed) return
+    revision++
+    height = tall
+    zoom = closer
+    x = horizon.x
+    z = horizon.z
   }
 }

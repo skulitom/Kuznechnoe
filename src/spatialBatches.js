@@ -64,7 +64,8 @@ export function cellKey(x, z, span) {
 }
 
 // Keep sparse areas in large batches. Divide the busiest blocks so a street
-// behind the viewer can be culled independently of the nearest railing.
+// behind the viewer can be culled independently of the nearest railing. Every
+// batch costs a draw call, and that is dearer than the boxes in it.
 export function* propCells(parts, span = 320) {
   const cells = new Map()
   for (const part of parts) {
@@ -74,7 +75,7 @@ export function* propCells(parts, span = 320) {
     cells.get(key).push(part)
   }
   for (const cell of cells.values()) {
-    if (cell.length > 4000 && span > 80) yield* propCells(cell, span / 2)
+    if (cell.length > 5000 && span > 160) yield* propCells(cell, span / 2)
     else yield cell
   }
 }
@@ -91,6 +92,11 @@ export function edgeDetail(mesh, surface, distance, distant = surface, far = Inf
   }
   mesh.onBeforeShadow = () => geo.setIndex(full)
 }
+
+// How far away a batch still has something to draw, for a picture this tall and
+// zoomed in this much. Beyond that it need not be submitted at all.
+const reaches = new WeakMap()
+export const batchReach = mesh => reaches.get(mesh)
 
 // Static, opaque boxes and six-sided rods. Pack larger fittings first so
 // distant cells can submit just a prefix, without rebuilding GPU buffers.
@@ -142,6 +148,7 @@ export function propMesh(geo, material, parts) {
   mesh.boundingBox = new T.Box3(new T.Vector3(left, bottom, back), new T.Vector3(right, top, front))
   mesh.boundingSphere = mesh.boundingBox.getBoundingSphere(new T.Sphere())
   cullByBox(mesh, mesh.boundingBox)
+  if (sizes[0] < Infinity) reaches.set(mesh, (height, zoom) => Math.max(95, sizes[0] * Math.max(850, height)) * zoom)
   // Cylinder groups start with the side wall. The caps are only needed
   // close up. Re-select both count and index for every camera and shadow.
   const full = geo.index
@@ -224,6 +231,8 @@ export function billboardTiles(source, material, span, forest = false) {
         geo.instanceCount = d > forestRange.far ? 0 : d > forestRange.mid ? farCount : d > forestRange.shrubs ? trees : all
       }
       mesh.onBeforeShadow = () => { geo.instanceCount = all }
+      if (farCount) reaches.set(mesh, () => forestRange.far)
+      else reaches.set(mesh, () => trees ? forestRange.mid : forestRange.shrubs)
     }
     cullByBox(mesh, bounds.expandByScalar(2 * height))
     mesh.matrixAutoUpdate = false

@@ -516,7 +516,7 @@ export async function createWorld(canvas, townData, progress) {
       showForage.stamp(press)
     }))
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
-    showInsects(mode === 'walk' && !at ? insects.list : [], camera.position)
+    showInsects(mode === 'walk' && !at ? insects.list : [], camera)
     grassVisibility(camera)
     dryGrass(camera)
     youngGrass(camera)
@@ -540,7 +540,7 @@ export async function createWorld(canvas, townData, progress) {
     lake.tick(time, state)
     // The sun still sees the full shadow frustum, even on a misty day.
     limitHaze(camera, mode === 'walk' && !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) ? climate.air.value.x : 0)
-    limitRidges(mode === 'walk' ? camera.position : null)
+    limitRidges(mode === 'walk' ? camera.position : null, canvas.height, camera.projectionMatrix.elements[5])
     renderer.render(scene, camera)
     showPoints?.look(marks)
     tv.project(state, visitors)
