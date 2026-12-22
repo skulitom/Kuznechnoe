@@ -10,6 +10,14 @@ export const twins = new Set([fourteen, sixteen, eighteen])
 export const salon = { left: 22.065, right: 29.695, depth: 4.655 }
 export const pinePosition = [-99.96, -215.57]
 export const stumpPosition = [-112.54, -234.02]
+// Pale green pipe rails, each [x, z, x, z] from post to post. The first two
+// meet on the grass beside the footpath at 18 and leave the path itself open.
+export const greenRails = [
+  [-113.75, -235.78, -112.03, -234.22],
+  [-112.03, -234.22, -110.93, -235.63],
+  [-106.35, -231.44, -105, -232.7],
+  [-91.2, -205.85, -89.58, -207.58],
+]
 
 export function cabinetRow(id, L) {
   const reverse = id === eighteen
