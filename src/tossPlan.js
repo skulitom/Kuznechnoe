@@ -32,7 +32,7 @@ const names = {
 export const askFor = id => isFood(id) ? food(id).ask : isCan(id) ? ['баллончик', 'spray can'] : names[id] ?? names.rockets
 
 const trim = n => Math.round(n * 100) / 100
-const maxLegs = 8, longest = 9
+const maxLegs = 8, longest = 10
 
 // Something lying about: where it rests, and how it got there. A leg of seven
 // numbers is an arc, with a place, a velocity and a time. One of five is a

@@ -1,3 +1,4 @@
+import { morsel } from './foodModel.js'
 import * as T from 'three'
 import { raining } from './conditions.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -395,8 +396,22 @@ export function petModel(root, material, heartMaterial) {
   outline.bezierCurveTo(1, -0.11, 0.28, -0.61, 0, -0.9)
   const heart = new T.Mesh(new T.ShapeGeometry(outline), heartMaterial)
   root.add(heart)
-  return (rub, phase, progress) => {
-    glove.visible = heart.visible = rub > 0
+  // A piece of something good between the fingers, by its kind.
+  const pieces = {}
+  return (rub, phase, progress, offer = 0, treat, eaten = 0) => {
+    for (const id in pieces) pieces[id].visible = id === treat && offer > 0 && eaten < 1
+    glove.visible = offer > 0 || rub > 0
+    heart.visible = rub > 0
+    if (offer > 0) {
+      if (!pieces[treat]) root.add(pieces[treat] = morsel(treat))
+      const away = 1 - offer
+      pieces[treat].position.set(0.022 + 0.4 * away, 0.346 - 0.05 * away, 0.226 + 0.06 * away)
+      pieces[treat].rotation.set(0.3, 0.25, -0.5)
+      pieces[treat].scale.setScalar(0.85 * Math.max(0.01, 1 - eaten))
+      glove.rotation.set(0, -0.5, 0.2)
+      glove.position.set(0.086 + 0.4 * away, 0.32 - 0.05 * away, 0.246 + 0.06 * away)
+      return
+    }
     glove.rotation.y = -0.64
     glove.rotation.z = 0.13 + Math.cos(phase) * 0.11
     glove.position.set(0.014 + (1 - rub) * 0.47, 0.495 + 0.013 * Math.cos(phase), 0.091 + 0.047 * Math.sin(phase))

@@ -8,7 +8,7 @@ import { everestShop } from '../src/everestPlan.js'
 import { gastronomRoom } from '../src/gastronom.js'
 import { gastronom } from '../src/gastronomPlan.js'
 import { foodModel } from '../src/foodModel.js'
-import { again, count, food, foodIds, isFood, left, mealPose, mealTime, openTime, remains, roomFor, sealed, swallow } from '../src/foodPlan.js'
+import { again, count, dishIds, edible, food, foodIds, isDish, isFood, left, mealPose, mealTime, openTime, remains, roomFor, sealed, swallow } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { forageSounds } from '../src/forageSound.js'
 import { grocer } from '../src/grocer.js'
@@ -28,7 +28,7 @@ import { aimedWare, allStalls, restock, takeWare } from '../src/wares.js'
 
 const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
-globalThis.Path2D ??= class { rect() {} }
+globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
 
 const surface = () => new T.Texture(), all = { mode: 'walk', sunSwing: 0, sunLift: 0, everestSwing: 0, gastronomSwing: 0, volcanoSwing: 0, ...openAllDay }
 class Batch {
@@ -76,14 +76,17 @@ test('a soda machine pours another glass after a short wait', t => {
   assert.ok(!shop.taken, 'nothing is missing from the shelves')
 })
 
-test('the menu holds only what can be eaten on the spot', () => {
+test('the menu holds what can be eaten, cooked or played with', () => {
   assert.equal(new Set(foodIds).size, foodIds.length)
   for (const id of foodIds) {
     const { name, ask, way, portions, price } = food(id)
-    assert.ok(name.every(Boolean) && ask.every(Boolean) && mealTime[way] > swallow[way], id)
-    assert.ok(portions >= 3 && portions <= 6 && price > 5 && price < 700, `${id}: ${portions} for ${price}`)
+    assert.ok(name.every(Boolean) && ask.every(Boolean), id)
+    assert.ok(edible(id) ? mealTime[way] > swallow[way] : ['cook', 'play'].includes(way), id)
+    assert.ok(portions >= (edible(id) ? 3 : 1) && portions <= 6, `${id}: ${portions}`)
+    // What is made at home has no price, and everything in a shop has one.
+    assert.ok(isDish(id) ? price === 0 : price > 5 && price < 700, `${id} for ${price}`)
   }
-  for (const id of ['muka', 'maslo', 'rockets', 'lens', 'berries', 'petards', undefined, null]) assert.ok(!isFood(id), String(id))
+  for (const id of ['maslo', 'sol', 'shampan', 'hozmylo', 'lotos', 'rockets', 'lens', 'berries', 'petards', undefined, null]) assert.ok(!isFood(id), String(id))
   for (const id of ['borodinsky', 'nareznoy', 'bublik']) assert.equal(food(id).price, cards[id][2])
   assert.equal(food('alenka').price, Object.values(classics).find(range => range.alenka).alenka[2])
   // Bites are counted as one number, with the last of them in the open one.
@@ -112,7 +115,7 @@ test('everything on the menu is within reach of a shopper', () => {
     assert.deepEqual([...offered.keys()].filter(id => !found.has(id)), [], `${name}: out of reach`)
     for (const id of found) sold.add(id)
   }
-  assert.deepEqual(foodIds.filter(id => !sold.has(id)), [])
+  assert.deepEqual(foodIds.filter(id => !sold.has(id)), dishIds, 'only home cooking is not for sale')
 })
 
 test('a bought pack leaves the shelf and is back after the shopper has gone', () => {
@@ -321,6 +324,10 @@ test('every food opens, shrinks and reaches the lips', () => {
     model.show(portions, false)
     const whole = size()
     assert.ok(Math.max(whole.x, whole.y, whole.z) > .035 && Math.max(whole.x, whole.y, whole.z) < .4, `${id}: ${whole.toArray()}`)
+    if (!edible(id)) {
+      model.show(1, true)
+      assert.deepEqual(size().toArray(), whole.toArray(), `${id} stays as it was bought`)
+    }
     if (way === 'bite') {
       model.show(1, true)
       const last = size(), before = model.lips.clone()
@@ -329,7 +336,7 @@ test('every food opens, shrinks and reaches the lips', () => {
       assert.ok(last.x * last.y * last.z < full.x * full.y * full.z * .97, `${id} gets smaller`)
       assert.ok(before.distanceTo(model.lips) > .02, `${id}: the bite moves towards the hand`)
     }
-    for (const eating of [false, true]) {
+    for (const eating of edible(id) ? [false, true] : [false]) {
       const { held, right, head } = friend({ food: id, left: Math.max(1, portions - 1), ...(eating && { eating }) }, avatar)
       // The glove stays on the end of the arm.
       assert.ok(spot(held, ...held.userData.wrist.toArray()).distanceTo(spot(right, 0, -foreArm, 0)) < .012, id)
@@ -431,7 +438,7 @@ test('bottles and glasses that can be seen through show what is left', () => {
     foodModel(id).group.traverse(o => { found ||= o.isMesh && o.onBeforeRender !== T.Object3D.prototype.onBeforeRender })
     return found
   })
-  assert.equal(clear.length, 23)
+  assert.equal(clear.length, 23 + dishIds.filter(id => food(id).way === 'drink').length)
   for (const id of clear) {
     const { portions } = food(id), model = foodModel(id)
     let before = Infinity

@@ -805,6 +805,25 @@ test('one-pixel warm-up samples instances and restores colour and shadow draws e
   assert.ok(!grass.visible && grass.frustumCulled && !renderer.target && renderer.shadowMap.needsUpdate)
 })
 
+test('warming up a hidden room does not shrink its goods to the first copy', () => {
+  const scene = new T.Scene()
+  const jars = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), 5)
+  for (let i = 0; i < 5; i++) jars.setMatrixAt(i, new T.Matrix4().makeTranslation(i * 10, 0, 0))
+  jars.visible = false
+  scene.add(jars)
+  // The real renderer measures a group while drawing it, and keeps the result.
+  const renderer = {
+    shadowMap: {}, getRenderTarget: () => null, setRenderTarget() {},
+    render() {
+      assert.equal(jars.count, 1)
+      if (jars.boundingSphere === null) jars.computeBoundingSphere()
+    },
+  }
+  drawPart(renderer, scene, new T.Camera(), [jars], null)
+  assert.equal(jars.count, 5)
+  for (let i = 0; i < 5; i++) assert.ok(jars.boundingSphere.containsPoint(new T.Vector3(i * 10, 0, 0)), 'copy ' + i)
+})
+
 test('ridge occlusion needs continuous high ground across the full batch, in every direction', () => {
   const heights = new Int16Array(201 ** 2)
   const box = (x, y, z, size = 8) => new T.Box3().setFromCenterAndSize(

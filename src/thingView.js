@@ -127,7 +127,11 @@ export function thingView(scene, reduced) {
       const down = T.MathUtils.smoothstep(age, end - .16, end), lift = item.w ? 0 : (item.lift ?? 0) * T.MathUtils.smoothstep(age, item.touch - .12, item.touch)
       mesh.position.set(at.x, at.y + thick + lift + (item.w ? .65 * half - thick : half - thick) * down, at.z)
       lie.setFromAxisAngle(up, item.a)
-      if (at.rest > 0 && !reduced) {
+      if (item.k === 'myach') {
+        // A ball rolls the way it goes, and stops where it was left.
+        const dx = x - at.x, dz = z - at.z, far = Math.hypot(dx, dz)
+        if (far > .001 && !reduced) lie.premultiply(tumble.setFromAxisAngle(axis.set(dz / far, 0, -dx / far), -far / half))
+      } else if (at.rest > 0 && !reduced) {
         const turn = item.s % 628 / 100, spin = 5 + item.s % 5
         axis.set(Math.cos(turn), .35, Math.sin(turn)).normalize()
         lie.premultiply(tumble.setFromAxisAngle(axis, spin * at.rest))

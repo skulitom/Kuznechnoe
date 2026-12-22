@@ -4,6 +4,7 @@ import { fireworkView } from './fireworkView.js'
 import { newYear } from './newYear.js'
 import { lightningView } from './lightning.js'
 import { thingView } from './thingView.js'
+import { cookView } from './cookView.js'
 import { crackerView } from './crackerView.js'
 import { sprayView } from './sprayView.js'
 import { surfaces } from './surfaces.js'
@@ -348,7 +349,7 @@ export async function createWorld(canvas, townData, progress) {
   const showSnow = snowView(scene, camera, roads, reduced)
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
-  const showThings = thingView(scene, reduced)
+  const showThings = thingView(scene, reduced), showCooking = cookView(scene, reduced)
   const showCrackers = crackerView(scene, reduced)
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small)
@@ -466,6 +467,7 @@ export async function createWorld(canvas, townData, progress) {
     spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
     showThings(things, mode === 'walk' ? camera.position : null, time)
+    showCooking(state.pot, others, mode === 'walk' ? camera.position : null, time)
     showCrackers(crackers, state)
     if (state.wave) showWave ??= waveView(camera)
     showWave?.(state.wave)

@@ -124,7 +124,11 @@ export function drawPart(renderer, scene, camera, part, target) {
     // Three sends the entire buffer even for one triangle of one copy, so
     // don't draw the others. Grouped shapes need every material's turn.
     const shape = object.geometry
-    if (object.isInstancedMesh && object.count > 1) set(object, 'count', 1)
+    // Drawing measures a group once and for all, so measure every copy first.
+    if (object.isInstancedMesh && object.count > 1) {
+      if (!object.boundingSphere) object.computeBoundingSphere()
+      set(object, 'count', 1)
+    }
     if (shape.isInstancedBufferGeometry && shape.instanceCount > 1) set(shape, 'instanceCount', 1)
     if (object.isMesh && !shape.groups.length && shape.drawRange.count > 3) set(shape.drawRange, 'count', 3)
     set(object, 'visible', true)

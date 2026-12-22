@@ -64,6 +64,7 @@ import {
   Orbit,
   Scan,
   Cherry,
+  CookingPot,
   ShoppingBasket,
   Grape,
   Flower,
@@ -85,6 +86,8 @@ import { drawnRooms } from './rooms.js'
 import { crackerPlay } from './crackers.js'
 import { eatTime, foragePlay, throwTime } from './forage.js'
 import { foodPlay } from './foodPlay.js'
+import { cookPlay } from './cooking.js'
+import { recipes } from './cookPlan.js'
 import { food, isFood } from './foodPlan.js'
 import { findOrder, isFind, mouthful } from './foragePlan.js'
 import { blowTime, dandelionPlay } from './dandelion.js'
@@ -191,6 +194,7 @@ let player,
   nibbling = false,
   wild,
   meals,
+  kitchen,
   fluff,
   outing,
   pickError,
@@ -1206,6 +1210,13 @@ function letGo() {
   snow?.releaseSparkler()
   spray?.release()
 }
+// The button or finger is up. A ball flies then, and everything else stops.
+let lobbing = false
+function endPress() {
+  if (lobbing) throwIt()
+  lobbing = false
+  letGo()
+}
 function toggleItem(id) {
   if (world.cats.petting) return
   if (id === 'finds') return nextFind()
@@ -1256,6 +1267,13 @@ function shop() {
   dirty = true
   if (result === 'full') return refuse()
   belt.show(2400, { [result]: 1 })
+}
+function cook() {
+  const result = kitchen.use()
+  if (!result) return
+  dirty = true
+  if (result === 'full') return refuse()
+  belt.show(2400, result.taken ? { [result.taken]: 1 } : {})
 }
 function gather() {
   const plant = wild.target(), result = wild.pick(plant)
@@ -1393,7 +1411,12 @@ function interact() {
     return
   }
   const cat = world.cats.action(s, player.surface)
-  if (cat && world.cats.pet(s, player.surface)) {
+  const treat = cat && meals.treat()
+  if (cat && world.cats.pet(s, player.surface, treat)) {
+    if (treat) {
+      meals.share()
+      ambience.forage('munch', cat, .3)
+    }
     el('status').hidden = true
     ambience.purr()
     bag.petCat(cat.name)
@@ -1404,6 +1427,7 @@ function interact() {
     dirty = true
   } else if (wild.target()) gather()
   else if (meals.target()) shop()
+  else if (kitchen.target()) cook()
   else if (player.toggleSeat(friends.others)) {
     el('status').hidden = true
     if (!aboard(s.x, s.z) && !inTicketOffice(s.x, s.z) && !inStairs(s.x, s.z)) bag.unlock('bench')
@@ -1425,12 +1449,13 @@ function syncDoor() {
   const secret = !action && !cat && player && world?.ship.action(s, walkEye)
   const plant = !s.seat && !action && !cat && !secret && wild?.target()
   const ware = !s.seat && !action && !cat && !secret && !plant && meals?.target()?.ware
-  const seat = s.seat || (!action && !cat && !secret && !plant && !ware && player?.seatAction(friends?.others))
-  const burs = !action && !cat && !secret && !plant && !ware && !seat && s.mode === 'walk' && !s.binoculars && s.worn?.length
-  button.toggleAttribute('hidden', (!action && !cat && !seat && !secret && !plant && !ware && !burs) || !!world?.cats.petting)
+  const dish = !s.seat && !action && !cat && !secret && !plant && !ware && kitchen?.target()
+  const seat = s.seat || (!action && !cat && !secret && !plant && !ware && !dish && player?.seatAction(friends?.others))
+  const burs = !action && !cat && !secret && !plant && !ware && !dish && !seat && s.mode === 'walk' && !s.binoculars && s.worn?.length
+  button.toggleAttribute('hidden', (!action && !cat && !seat && !secret && !plant && !ware && !dish && !burs) || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!plant || !!burs)
+  button.classList.toggle('gather', !!plant || !!burs || !!dish)
   button.classList.toggle('buy', !!ware)
   button.classList.toggle('watching', action === 'tv' && world.tv.on)
   if (action === 'tv') button.title = tr('T · Выбрать видео на устройстве', 'T · Choose a video on this device')
@@ -1457,8 +1482,12 @@ function syncDoor() {
       label.append(name + ' ', tag)
       button.dataset.ware = ware.id + price
     }
+  } else if (dish) {
+    const name = dish.ready ? tr('Взять ', 'Take ') + tr(...food(dish.dish).ask) : tr(...recipes.get(dish.dish).ask)
+    if (button.querySelector('span').textContent !== name)
+      button.querySelector('span').innerHTML = icon(CookingPot, 17) + name
   } else if (cat || seat || secret) {
-    const name = secret ? tr('Нажать на знак', 'Press the mark') : cat ? tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
+    const name = secret ? tr('Нажать на знак', 'Press the mark') : cat ? meals?.treat() ? tr('Угостить ' + cat.ru, 'Give ' + cat.name + ' some') : tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
       : s.seat ? s.seat.lying ? tr('Встать', 'Get up') : tr('Встать', 'Stand up')
         : seat.lying ? tr('Прилечь', 'Lie down') : tr('Сесть', 'Sit down')
     if (button.querySelector('span').textContent !== name)
@@ -1899,7 +1928,12 @@ function primaryAction(aim) {
     return
   }
   if (s.food) {
-    if (meals.press()) dirty = true
+    const { way } = food(s.food)
+    if (way === 'play') {
+      windUp()
+      lobbing = true
+    } else if (way === 'cook') belt.show()
+    else if (meals.press()) dirty = true
     return
   }
   if (s.sparkler) {
@@ -1937,6 +1971,7 @@ function navigate() {
   let sparkPointer
   function release() {
     sparkPointer = undefined
+    lobbing = false
     letGo()
     tosses?.cancel()
     look.reset()
@@ -2035,7 +2070,7 @@ function navigate() {
   function endSpark(e) {
     if (sparkPointer !== e.pointerId) return
     sparkPointer = undefined
-    letGo()
+    endPress()
   }
   window.addEventListener('pointerup', endSpark, true)
   window.addEventListener('pointercancel', endSpark, true)
@@ -2057,11 +2092,11 @@ function navigate() {
     if (e.button === 2) {
       if (lockWorks && document.pointerLockElement !== canvas) return lockMouse()
       windUp()
-    } else if (e.button === 0 && tosses.charging) tosses.cancel()
+    } else if (e.button === 0 && tosses.charging && !lobbing) tosses.cancel()
   }
   window.addEventListener('mouseup', (e) => {
     if (e.button === 2) throwIt()
-    else if (e.button === 0 && finePointer()) letGo()
+    else if (e.button === 0 && finePointer()) endPress()
   }, true)
   const hurl = el('throw')
   hurl.onpointerdown = (e) => {
@@ -2162,7 +2197,7 @@ function navigate() {
       clearTimeout(f.chews)
       if (layer === canvas && !f.spark && (e.pointerType !== 'mouse' || !finePointer())) {
         primaryAction({ x: e.clientX, y: e.clientY })
-        letGo()
+        endPress()
       } else if (layer === canvas && f.points) {
         // The first click only takes the mouse. Where the browser won't give
         // it, the click points instead.
@@ -2523,6 +2558,7 @@ async function start() {
     leave: thing => friends.toss({ ...thing, legs: null }), tasted: bag.taste,
     drawn: groundSeen })
   meals = foodPlay({ s, player, bag, inside: indoors, hold: putInHand, sound: ambience.forage, tasted: bag.taste })
+  kitchen = cookPlay({ s, bag, hold: putInHand, sound: ambience.forage })
   tosses = tossPlay({ s, player, bag, rooms, hold: putInHand, stop: () => meals.release(),
     drops: () => friends.drops, send: thing => friends.toss(thing), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
     crack: petards.hurl, prick: wild.toss,
@@ -2621,6 +2657,7 @@ async function start() {
     if (nibbling && mouthful[s.finds] && wild.use()) dirty = true
     if (points.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (tosses.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    if (kitchen.step(dt) && s.mode === 'walk') dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (world?.sloshing && s.mode === 'walk') dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -2727,6 +2764,7 @@ async function start() {
         spray: spray?.status(),
         forage: { ...wild.status(), ...fluff.status() },
         food: meals.status(),
+        kitchen: kitchen.status(),
         toss: tosses.status(),
         pointing: points.status(),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,

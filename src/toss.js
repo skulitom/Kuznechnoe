@@ -13,8 +13,8 @@ const { hypot, sin, cos, min, max, sqrt, abs, floor } = Math
 
 // Follow a throw to where it comes to rest. The whole way is worked out once,
 // by whoever throws, so everybody sees the same arcs and the same landing.
-export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room = () => {}, touch = () => {}, waterAt = () => {}, bodies = [], snow = false }) {
-  const legs = [], feeler = {}
+export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room = () => {}, touch = () => {}, waterAt = () => {}, bodies = [], snow = false, lively = false }) {
+  const legs = [], feeler = {}, rebound = lively ? -.6 : -.28, hop = lively ? .8 : .55
   let from = { x, y, z, vx, vy, vz }, t = 0, total = 0, knocks = 0, drops = 0, floats = false, landed = false, struck
   const turnTo = (vx, vy, vz) => {
     if (t) legs.push([from.x, from.y, from.z, from.vx, from.vy, from.vz, t])
@@ -36,14 +36,14 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room
     const nx = from.x + from.vx * t, ny = from.y + from.vy * t - gravity / 2 * t * t, nz = from.z + from.vz * t, fall = from.vy - gravity * t
     // Indoors it meets the walls, counters and shelves you see. Before they are
     // measured, a counter is a wall.
-    const here = room(x, y, z), at = room(nx, ny, nz) ?? here, bounce = snow && !at ? .1 : .3
+    const here = room(x, y, z), at = room(nx, ny, nz) ?? here, bounce = lively ? snow && !at ? .34 : .64 : snow && !at ? .1 : .3
     let ground = at?.floor ?? surface(nx, nz), seen = false
     if (here) {
       const speed = hypot(from.vx, fall, from.vz) || 1, dx = from.vx / speed, dy = fall / speed, dz = from.vz / speed
       const hit = touch(feeler, x - dx * .04, y - dy * .04, z - dz * .04, dx, dy, dz, .04 + thick + hypot(nx - x, ny - y, nz - z))
       seen = hit !== undefined
       if (hit && hit.ny <= .5) {
-        const into = min(0, from.vx * hit.nx + fall * hit.ny + from.vz * hit.nz) * 1.3
+        const into = min(0, from.vx * hit.nx + fall * hit.ny + from.vz * hit.nz) * (lively ? 1.6 : 1.3)
         if (++knocks > 9) break
         t -= tick
         turnTo(from.vx - into * hit.nx, fall - into * hit.ny, from.vz - into * hit.nz)
@@ -67,12 +67,12 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room
     const body = !struck && bodies.find(p => hypot(nx - p.x, nz - p.z) < .28 && ny > p.y && ny < p.y + 1.86 - (p.crouch || 0) && hypot(x - p.x, z - p.z) >= .28)
     if (body) {
       struck = body
-      turnTo(from.vx * -.16, max(0, fall * .3) + .5, from.vz * -.16)
+      turnTo(from.vx * rebound * .57, max(0, fall * .3) + .5, from.vz * rebound * .57)
       continue
     }
     if (wall(nx, nz)) {
       const across = wall(nx, z), ahead = wall(x, nz), both = !across && !ahead, still = ++knocks > 2
-      turnTo(still ? 0 : from.vx * (across || both ? -.28 : .7), still ? min(0, fall) : fall * .75, still ? 0 : from.vz * (ahead || both ? -.28 : .7))
+      turnTo(still ? 0 : from.vx * (across || both ? rebound : .7), still ? min(0, fall) : fall * .75, still ? 0 : from.vz * (ahead || both ? rebound : .7))
       if (still && knocks > 6) break
       continue
     }
@@ -99,15 +99,15 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room
     const [a, b] = at && !high ? [0, 0] : slope(lies, x, z), long = hypot(a, 1, b)
     const into = (from.vx * -a + fall - from.vz * b) / long
     const [tx, ty, tz] = [from.vx + into * a / long, fall - into / long, from.vz + into * b / long]
-    if (-into * bounce > 1.1 && legs.length < 3) {
-      turnTo(tx * .55 - bounce * into * -a / long, ty * .55 - bounce * into / long, tz * .55 - bounce * into * -b / long)
+    if (-into * bounce > 1.1 && legs.length < (lively ? 5 : 3)) {
+      turnTo(tx * hop - bounce * into * -a / long, ty * hop - bounce * into / long, tz * hop - bounce * into * -b / long)
       continue
     }
     turnTo(0, 0, 0)
     // It slides a little further, or down a sloping roof and off the edge.
     const steep = hypot(a, b), slips = high && steep > .1
-    let speed = slips ? 0 : hypot(tx, tz) * .5, ux = slips ? -a / steep : tx / (hypot(tx, tz) || 1), uz = slips ? -b / steep : tz / (hypot(tx, tz) || 1)
-    const pull = slips ? gravity * steep * .5 : snow ? -11 : -5.5, far = slips ? 14 : min(1.6, speed * speed / -2 / pull)
+    let speed = slips ? 0 : hypot(tx, tz) * (lively ? .8 : .5), ux = slips ? -a / steep : tx / (hypot(tx, tz) || 1), uz = slips ? -b / steep : tz / (hypot(tx, tz) || 1)
+    const pull = slips ? gravity * steep * .5 : lively ? snow ? -4 : -1.4 : snow ? -11 : -5.5, far = slips ? 14 : min(lively ? 4 : 1.6, speed * speed / -2 / pull)
     let gone = 0, over = false
     while (gone < far) {
       const c = x + ux * .04, d = z + uz * .04, next = lies(c, d)
@@ -259,7 +259,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     if (k === 'burs' && force && prick(.55 + .75 * force)) return k
     if (k === 'snowball' && force && lob(6 + 13 * force)) return k
     const shot = launch(force), end = flight(shot, {
-      surface: player.surface, wallAt: player.wallAt, roofTop: player.roofTop, waterAt: player.waterAt, room: player.room, touch: rooms?.touch, snow: s.season === 3, bodies: friends(),
+      surface: player.surface, wallAt: player.wallAt, roofTop: player.roofTop, waterAt: player.waterAt, room: player.room, touch: rooms?.touch, snow: s.season === 3, bodies: friends(), lively: k === 'myach',
     })
     const item = { ...thing, x: end.x, y: end.y, z: end.z, legs: end.legs, a: random() * 6.28 - 3.14, s: floor(random() * 1e6), ...(end.floats && { w: 1 }) }
     if (!send(item)) return 'full'
@@ -376,4 +376,4 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   }
 }
 const metal = new Set(['lens', 'sparklers'])
-const landing = k => isFood(k) ? food(k).way === 'drink' ? 'clunk' : 'plop' : isCan(k) || metal.has(k) ? 'clunk' : isFind(k) ? 'patter' : 'plop'
+const landing = k => k === 'myach' ? 'bounce' : isFood(k) ? food(k).way === 'drink' ? 'clunk' : 'plop' : isCan(k) || metal.has(k) ? 'clunk' : isFind(k) ? 'patter' : 'plop'
