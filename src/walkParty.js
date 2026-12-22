@@ -34,6 +34,27 @@ export function inviteText(base, code) {
   return url.href
 }
 const round = (n) => Math.round(n * 1000) / 1000
+// Discrete changes can be sent before rendering, even during a run.
+// Continuous motion, fuse timers and spray distance stay on the 25 Hz
+// clock. Compare crouching at the same threshold a partner sees on receipt.
+export function poseActions() {
+  let hand, stance, seat, using
+  return (s, player, item) => {
+    const next = s.onShoulders ? 'shoulders' : s.swimming ? 'swimming' : player.climbing ? 'climbing' :
+      s.jump > .03 ? 'jumping' : round(s.crouch) >= .55 ? 'crouched' : 'standing'
+    const use = s.sparkler ? (s.reaching ? 'drawing' : s.sparkTime > 0 ? 'lit' : '') :
+      s.cracker ? s.crackerLit > 0 : s.can ? !!s.spraying : s.lens ? !!s.binoculars :
+      s.food ? s.mealAge < mealTime[food(s.food).way] :
+      s.finds ? s.eating < eatTime || s.blowing < blowTime : false
+    const changed = item !== hand || next !== stance || seat !== s.seat || use !== using
+    hand = item
+    stance = next
+    seat = s.seat
+    using = use
+    return changed
+  }
+}
+
 // What friends see in the hand. Nothing, while it is just being thrown.
 const held = s => ({
   ...(s.lens && { lens: true, ...(s.binoculars && { looking: true }) }),

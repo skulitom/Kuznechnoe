@@ -410,8 +410,9 @@ export function eastWood(scene, data, H, assets, plants, roads, season, overcast
     }
   }
 
-  // Broken, slightly wandering rows across the hollow, interrupted by
-  // the sandy forks. Use modelled whorls near the junction.
+  // The January 2017 views from the entrance and the opposite rim show
+  // the rows below eye level, with taller growth towards the sandy fork.
+  // Keep the seeded spacing and use the existing whorls near the junction.
   seed = 8011
   for (let row = -23; row <= 23; row++) {
     const spacing = row * 6.9 + 0.9 * rand()
@@ -423,8 +424,9 @@ export function eastWood(scene, data, H, assets, plants, roads, season, overcast
       const z = 345 + 0.733 * along + 0.68 * across
       if (pineDistance(x, z) < 1 || pathDistance(x, z) < 2.8 || rand() < 0.16) continue
       if ((z < 347 && Math.abs(x - trailX(z)) < 3) || hypot(x - 1825, z - 346) < 11) continue
-      const h = growth * (2.6 + rand() * 2.57)
-      if (hypot(x - fork[0], z - fork[1]) < (small ? 13 : 24)) young[0].push([x, z, h])
+      const d = hypot(x - fork[0], z - fork[1])
+      const h = growth * (0.62 + rand() * 1.23) * (1 + 1.48 * Math.max(0, 1 - d / 63))
+      if (d < (small ? 13 : 24)) young[0].push([x, z, h])
       else birch(x, z, h, rand() > 0.055)
     }
   }

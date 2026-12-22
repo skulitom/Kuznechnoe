@@ -25,18 +25,29 @@ export function drawEverything(renderer, scene, camera) {
     object[key] = value
     restore.push(() => { if (own) object[key] = before; else delete object[key] })
   }
-  scene.traverse(object => {
+  function prepare(object) {
     if (!object.visible) set(object, 'visible', true)
     if (object.frustumCulled) set(object, 'frustumCulled', false)
-    // Send the full shape, not the shorter list of faces for a distant view.
+    // Select the close-up buffers once. Don't let the sun reset the counts
+    // again between preparation and the first colour pass.
     if (object.onBeforeShadow !== plain.onBeforeShadow) {
       object.onBeforeShadow()
+      set(object, 'onBeforeShadow', plain.onBeforeShadow)
       set(object, 'onBeforeRender', plain.onBeforeRender)
     }
-  })
-  renderer.setScissor(0, 0, 1, 1)
-  renderer.setScissorTest(true)
+    // Scissoring limits fragments, but still transforms every vertex.
+    // Three uploads the entire buffer even for one triangle of one copy.
+    // Leave grouped geometry alone so every material gets a turn.
+    const g = object.geometry
+    if (!g) return
+    if (object.isInstancedMesh && object.count > 1) set(object, 'count', 1)
+    if (g.isInstancedBufferGeometry && g.instanceCount > 1) set(g, 'instanceCount', 1)
+    if (object.isMesh && !g.groups.length && g.drawRange.count > 3) set(g.drawRange, 'count', 3)
+  }
   try {
+    scene.traverse(prepare)
+    renderer.setScissor(0, 0, 1, 1)
+    renderer.setScissorTest(true)
     renderer.shadowMap.needsUpdate = true
     renderer.render(scene, camera)
   } finally {
