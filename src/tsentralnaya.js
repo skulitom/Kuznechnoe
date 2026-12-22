@@ -18,7 +18,7 @@ const tiles = {
   plaster: [0, 0, 512, 384], concrete: [520, 0, 504, 80], blocked: [520, 88, 160, 130], steel: [690, 88, 104, 220], leaf: [802, 88, 104, 220],
   stained: [914, 88, 110, 220], siding: [520, 226, 160, 158], boards: [690, 316, 216, 68], mosaic: [0, 392, 1024, 56],
   wide: [0, 456, 250, 262], old: [258, 456, 250, 262], narrow: [516, 456, 140, 262], shop: [664, 456, 250, 190], attic: [922, 456, 100, 132],
-  glazed: [0, 726, 190, 280], panel: [198, 726, 204, 270], food: [410, 726, 420, 90], everest: [410, 824, 420, 100], parcel: [840, 726, 110, 110],
+  glazed: [0, 726, 190, 280], panel: [198, 726, 204, 270], food: [410, 726, 420, 90], everest: [410, 824, 420, 100],
   fan: [840, 844, 150, 110], film: [410, 932, 200, 88], notice: [620, 932, 80, 88], ply: [708, 932, 120, 88],
 }
 const part = ([x, y, w, h], a = 0, b = 1, top = 0, low = 1) => {
@@ -193,12 +193,6 @@ function artwork(surface) {
       c.lineTo(x + 50, y + 20)
       c.lineTo(x + 84, y + 80)
       c.fill()
-    }
-    {
-      const [x, y, w, h] = tiles.parcel, g = c.createLinearGradient(x, y, x + w, y + h)
-      for (const [t, colour] of [[0, '#e0368c'], [0.45, '#c92f9a'], [0.55, '#3a4fd2'], [1, '#2d3fc4']]) g.addColorStop(t, colour)
-      rect(x, y, w, h, g)
-      words('OZON', x + w / 2, y + 66, 34, '#f4f2f7', 96)
     }
     {
       const [x, y, w, h] = tiles.fan
@@ -532,15 +526,6 @@ export function tsentralnaya({
     rod(southeast.local(6.6, 2.62, 0.02), southeast.local(6.75, 2.66, 0.42), 0.014, 0x2b2d2e)
     southeast.box(6.78, 2.62, 0.46, 0.2, 0.12, 0.14, 0x303334)
     southeast.box(7.72, 2.66, 0.08, 0.26, 0.18, 0.14, 0xd4551f)
-    // Projecting sign beyond the corner of the yard.
-    {
-      const { local } = face(grocery, L + 0.35, 0.1, -PI / 2), step = local(0, 0, 0.09).sub(local(0, 0, 0))
-      const ring = [local(-0.95, 2.48, 0), local(-0.05, 2.48, 0), local(-0.05, 3.32, 0), local(-0.95, 3.32, 0)]
-      art.face(ring, 0xffffff, part(tiles.parcel))
-      art.face([1, 0, 3, 2].map(i => ring[i].clone().sub(step)), 0xffffff, part(tiles.parcel))
-      ring.forEach((p, i) => solid.face([p, ring[(i + 1) % 4], ring[(i + 1) % 4].clone().sub(step), p.clone().sub(step)], 0xdadde4))
-      rod(local(-0.05, 2.9, -0.045), local(0.5, 2.9, -0.045), 0.03, 0x55595c)
-    }
     // Street side: three bricked shop windows under long lintels, a stovepipe.
     for (const [l, r] of [[1.08, 2.16], [2.18, 3.32], [4.14, 6.26], [7.8, 10.1]]) block(northeast, l, r, 0.98, 2.4)
     lintel(northeast, 0.9, 6.5, 2.4)

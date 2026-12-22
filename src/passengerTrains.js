@@ -45,20 +45,6 @@ function paint(c) {
     for (let j = 24; j < 121; j += 7) rect(21, j, 470, 2, '#0c1a1a80')
     c.restore()
   }
-  // Stylised interlocking letters on the nose and the broad coach flanks.
-  function logo(x, y, color) {
-    c.save()
-    c.translate(x, y)
-    c.fillStyle = color
-    c.fill(
-      new Path2D(
-        'M17 240L95 76H194Q233 76 215 111L169 177H103L149 113H120L61 240ZM150 205L248 76H309L236 168H288Q301 168 308 155L351 66Q355 53 340 53H267L287 15H398Q437 15 421 51L358 181Q346 205 316 205Z',
-      ),
-    )
-    c.restore()
-  }
-  logo(0, 520, '#f7f6ee')
-  logo(470, 520, '#c9272c')
   text('0384', 204, 937, 144, 378)
   text('ЭД4М', 664, 937, 135, 389)
   rect(1024, 0, 512, 512, '#202728', 24)
@@ -82,7 +68,6 @@ function paint(c) {
   }
   rect(1548, 102, 488, 11, '#a8adaa')
   rect(1024, 528, 420, 479, '#c2c6c4')
-  logo(1024, 529, '#bc2b33')
   text('002', 1234, 862, 87, 381, '#24272c')
   rect(1067, 875, 340, 7, '#444')
   text('30649', 1234, 974, 93, 370, '#24272c')
@@ -110,8 +95,6 @@ export function passengerTrains({ frame, rod, scene, solid, surface, Batch }, tr
     const pt = (i, j) => p(x + (i * side * w) / 2, y + (j * h) / 2, z * side)
     mark([pt(-1, 1), pt(1, 1), pt(1, -1), pt(-1, -1)], key)
   }
-  const logo = [0, 520, 449, 244],
-    stripe = [470, 520, 451, 244]
   // Cross sections taper inwards above the belt line and roll over at the roof.
   function cab(f) {
     const { box, local: p } = f
@@ -194,7 +177,6 @@ export function passengerTrains({ frame, rod, scene, solid, surface, Batch }, tr
       for (let y of [1.72, 2.091, 3.67, 3.767])
         box(-2.49, y, dir * 1.634, 2.21, 0.028, 0.036, y < 1.8 ? skirt : red)
     }
-    mark([p(0.005, 2.365, 0.46), p(0.005, 2.365, -0.46), p(0.091, 2.009, -0.46), p(0.091, 2.009, 0.46)], logo)
     box(0.144, 1.21, 0, 0.48, 0.34, 0.635, charcoal)
     box(0.424, 1.221, 0, 0.151, 0.205, 0.418, 0x302f30)
     box(0.021, 0.895, 0, 0.154, 0.367, 0.748, 0x1f1b1b)
@@ -229,7 +211,6 @@ export function passengerTrains({ frame, rod, scene, solid, surface, Batch }, tr
       box(0, 1.674, side * (half + 0.018), len, 0.078, 0.035, red)
       panel(p, side, 0, 3.02, half + 0.056, 0.51, 0.635, [1024, 528, 420, 479])
       for (const offset of [-1, 1]) {
-        panel(p, side, offset * 7.4, 2.83, half + 0.043, 6.9, 2.32, stripe)
         const door = offset * (len / 2 - 1.046)
         box(door, 2.62, side * (half + 0.053), 0.935, 2.448, 0.049, charcoal)
         box(door, 2.619, side * (half + 0.079), 0.846, 2.394, 0.051, 0x777d7c)
@@ -272,7 +253,6 @@ export function passengerTrains({ frame, rod, scene, solid, surface, Batch }, tr
       for (const y of [0.36, 0.48, 0.59, 0.7, 2.22, 2.34])
         span(m, y, side * 1.632, b - a, 0.033, 0.032, trim)
       span(m, 0.244, side * 1.637, b - a, 0.078, 0.035, red)
-      panel(p, side, m, 1.97, 1.661, 0.75, 0.32, stripe)
       for (const door of doors) {
         const { u } = door, open = side < 0 && door.open
         span(u, 2.405, z, 2.32, 0.37, 0.074, red)

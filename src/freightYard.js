@@ -82,7 +82,7 @@ export function freightYard({ scene, Batch, surface, frame, rod }, truck) {
       g.font = 'bold 44px monospace'
       g.fillText(String(61324560 + i * 219403), 12, 56 + 128 * i)
       g.font = 'bold 21px monospace'
-      g.fillText('РЖД   69 т   73 м³', 12, 91 + 128 * i)
+      g.fillText('69 т   73 м³', 12, 91 + 128 * i)
     }
   })
   lettering.finish(scene, marks, { alphaTest: 0.44 })

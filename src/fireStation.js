@@ -18,7 +18,7 @@ const cornice = 4.14, sill = 4.5
 
 const size = 2048
 const tiles = {
-  mural: [0, 0, 1400, 648], plaque: [1410, 0, 420, 208], shield: [1840, 0, 180, 240], emblem: [1840, 250, 130, 150],
+  mural: [0, 0, 1400, 648], plaque: [1410, 0, 420, 208],
   first: [1410, 220, 96, 96], second: [1516, 220, 96, 96], tower: [1410, 330, 400, 282], red: [1830, 410, 200, 130],
   bay: [0, 660, 150, 480], tall: [160, 660, 150, 520], staff: [320, 660, 380, 560], transom: [710, 660, 420, 250],
   leaf: [710, 920, 420, 660], wicket: [1140, 660, 260, 600],
@@ -163,7 +163,7 @@ function artwork(surface) {
       for (const [t, colour] of [[0, '#a9c8cc'], [0.55, '#8fbccb'], [0.68, '#5ea2c4'], [0.75, '#2f83b6'], [1, '#2b7fb4']]) g.addColorStop(t, colour)
       rect(x, y, w, h, g)
       const yellow = '#cfc890'
-      words('ПОЖАРНАЯ ОХРАНА ЛЕНИНГРАДСКОЙ ОБЛАСТИ НАПОМИНАЕТ', x + w * 0.47, y + 84, 44, yellow, w * 0.86)
+      words('ПОЖАРНАЯ ОХРАНА НАПОМИНАЕТ', x + w * 0.47, y + 84, 44, yellow, w * 0.86)
       words('СОБЛЮДАЙТЕ ОСТОРОЖНОСТЬ ПРИ ОБРАЩЕНИИ С ОГНЁМ', x + w * 0.47, y + 148, 44, yellow, w * 0.86)
       // Northern lights, a burnt house behind a bare tree, and a dark animal.
       const [ax, ay, aw, ah] = [x + 24, y + 196, 432, 268]
@@ -219,41 +219,6 @@ function artwork(surface) {
       words('П.Ч. 144', x + 270, y + 104, 66, '#e2e4e6', 252, 'Georgia')
       words('п.Кузнечное', x + 220, y + 176, 34, '#c8ccd0', 260, 'Georgia')
     }
-    // A pale shield with a gold rim, a tower and water below.
-    function shield([x, y, w, h], ground) {
-      rect(x, y, w, h, ground)
-      const outline = inset => {
-        const l = x + w * 0.06 + inset, r = x + w * 0.94 - inset, t = y + h * 0.04 + inset, b = y + h * 0.97 - inset
-        const m = (l + r) / 2
-        c.beginPath()
-        c.moveTo(l, t + h * 0.17)
-        c.quadraticCurveTo(m, t - h * 0.13, r, t + h * 0.17)
-        c.lineTo(r, b - h * 0.13)
-        c.quadraticCurveTo(r - w * 0.05, b - h * 0.02, m, b)
-        c.quadraticCurveTo(l + w * 0.05, b - h * 0.02, l, b - h * 0.13)
-        c.closePath()
-      }
-      for (const [inset, colour] of [[0, '#8f9791'], [w * 0.03, '#e8ebe4'], [w * 0.09, '#b8b04c'], [w * 0.22, '#dde8ec']]) {
-        outline(inset)
-        c.fillStyle = colour
-        c.fill()
-      }
-      rect(x + w * 0.34, y + h * 0.36, w * 0.32, h * 0.32, '#a8c6de')
-      for (const u of [0.34, 0.46, 0.58]) rect(x + w * u, y + h * 0.31, w * 0.08, h * 0.06, '#a8c6de')
-      rect(x + w * 0.24, y + h * 0.72, w * 0.52, h * 0.05, '#8fa3b5')
-    }
-    shield(tiles.shield, '#c98a4a')
-    {
-      const [x, y, w, h] = tiles.emblem
-      rect(x, y, w, h, '#9da7ad')
-      path([[x + 8, y + 50], [x + w / 2, y + 4], [x + w - 8, y + 50], [x + w - 8, y + h - 6], [x + 8, y + h - 6]], '#c08b2f')
-      path([[x + 16, y + 54], [x + w / 2, y + 14], [x + w - 16, y + 54], [x + w - 16, y + h - 14], [x + 16, y + h - 14]], '#a5442f')
-      rect(x + 32, y + 56, w - 64, 36, '#e7e2d3')
-      rect(x + 46, y + 66, w - 92, 26, '#2e5a95')
-      rect(x + 24, y + 96, w - 48, 34, '#e9e4d6')
-      rect(x + 32, y + 104, w - 64, 6, '#2e3f63')
-      rect(x + 32, y + 116, w - 64, 6, '#2e3f63')
-    }
     for (const [tile, digit] of [[tiles.first, '1'], [tiles.second, '2']]) {
       const [x, y, w] = tile, m = w / 2
       rect(x, y, w, w, '#9da7ad')
@@ -268,9 +233,9 @@ function artwork(surface) {
       g.addColorStop(1, '#6d9fcb')
       rect(x, y, w, h, '#b8bec2')
       rect(x + 7, y + 7, w - 14, h - 14, g)
-      path([[x + 200, y + 22], [x + 226, y + 78], [x + 200, y + 136], [x + 174, y + 78]], '#d9dfe6')
-      path([[x + 138, y + 60], [x + 262, y + 60], [x + 200, y + 104]], '#c85e38')
-      blot(x + 200, y + 78, 21, 21, '#e9e4d8', 0)
+      // A plain flame stands in for the ministry's star.
+      path([[x + 200, y + 18], [x + 222, y + 56], [x + 236, y + 48], [x + 244, y + 96], [x + 224, y + 132], [x + 176, y + 132], [x + 156, y + 96], [x + 168, y + 66], [x + 182, y + 74]], '#c85e38')
+      path([[x + 202, y + 62], [x + 222, y + 100], [x + 212, y + 130], [x + 188, y + 130], [x + 178, y + 102]], '#e8c069')
       words('ПОЖАРНАЯ ЧАСТЬ', x + 200, y + 188, 36, '#dfe8f0', 320)
       words('№ 144', x + 200, y + 242, 46, '#dfe8f0', 200)
     }
@@ -434,12 +399,10 @@ export function fireStation({
   glazed(north, [8.66, 9.23, 1.05, 2.54], tiles.bay, 0.52, -0.055)
   sign(north, 10.605, 1.14, 0.89, 2.06, tiles.wicket, -0.045)
   sign(north, 9.62, 2.63, 0.2, 0.2, tiles.first, -0.06)
-  sign(north, 10.5, 2.6, 0.29, 0.33, tiles.emblem, -0.06)
   bay(second, 0.05, 15.76, 0xb0bac0)
   glazed(north, [14.17, 14.77, 0.96, 3.01], tiles.tall, 0.82, -0.015)
   glazed(north, [16.61, 17.2, 0.96, 3.01], tiles.tall, 0.78, -0.015)
   sign(north, 15.31, 2.65, 0.2, 0.2, tiles.second, -0.02)
-  sign(north, 16.21, 2.55, 0.29, 0.33, tiles.emblem, -0.02)
   // Plain sheets continue above the doors to the slope of the lean-to.
   const under = u => annexRoof(u) - 0.1
   steel.face([local(second[0], second[3], -0.02), local(second[1], second[3], -0.02), local(second[1], under(second[1]), -0.02), local(second[0], under(second[0]), -0.02)],
@@ -531,7 +494,6 @@ export function fireStation({
   gable(south, true)
   box(6.895, 5.24, 0.035, 0.75, 1.14, 0.03, 0xe4af7a)
   for (const u of [6.52, 6.71, 6.9, 7.08, 7.27]) box(u, 5.24, 0.052, 0.014, 1.14, 0.006, 0xa37a50)
-  sign(north, 6.72, 6.27, 0.46, 0.62, tiles.shield, 0.05)
   box(6.4, 7.9, 0.16, 0.16, 0.18, 0.24, 0xcfae86)
   sign(north, 6.375, 3.145, 1.03, 0.51, tiles.plaque, 0.03)
   rod(local(6.47, 4.02, 0), local(6.47, 4.02, 0.16), 0.02, 0x2a2c2f)
@@ -803,7 +765,6 @@ function hoseTower({ wallFrame, local, rod, solid, tops, art, random, quad }) {
   }
   const [north, west] = sides
   const plate = (f, u, y, width, height, tile) => art.face(quad(f, u - width / 2, u + width / 2, y - height / 2, y + height / 2, 0.06), 0xe8e8e8, part(tile))
-  plate(north, 1.02, 9.72, 0.46, 0.62, tiles.shield)
   plate(west, 0.86, 9.98, 1.35, 0.95, tiles.tower)
   west.box(0.92, 9.06, 0.02, 0.3, 0.32, 0.05, 0x23272a)
   west.box(0.92, 9.24, 0.04, 0.4, 0.05, 0.05, 0x8e908b)
