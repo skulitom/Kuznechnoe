@@ -1,4 +1,5 @@
 import { schoolId, stadiumObstacles } from './stadiumPlan.js'
+import { schoolFrontObstacles } from './schoolFrontPlan.js'
 import { seatTaken, walkers } from './partyPlayers.js'
 import { shopId as marketId, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
 import { hatch, spans } from './pioneerGreen.js'
@@ -204,7 +205,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   if (hasSun) for (const p of shopObstacles()) index(p)
   if (data.roads?.some(([, , , name]) => name === pionerskaya)) for (const item of streetObstacles()) index(item)
   if (data.buildings.some(([id]) => id === schoolId))
-    for (const barrier of stadiumObstacles()) index(barrier)
+    for (const barrier of [...stadiumObstacles(), ...schoolFrontObstacles()]) index(barrier)
   const seats = addLandings(data, terrain ?? (() => 0), (ring, top, winter) => index({ ring, top, winter }))
   for (const rail of handrails) index(rail)
   if (data.buildings.some(([id]) => id === formerToiletsId)) {

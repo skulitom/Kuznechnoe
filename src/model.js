@@ -54,6 +54,8 @@ import { garageId as powerGarage } from './substationPlan.js'
 import { substation } from './substation.js'
 import { oldHouses } from './pionerskaya.js'
 import { stadium } from './stadium.js'
+import { schoolId } from './stadiumPlan.js'
+import { schoolDrive, schoolGate } from './schoolFront.js'
 import { pondAxes, forkPaving, pondGravel } from './pondFork.js'
 import { cornerId, driveMask, stationYard } from './stationYard.js'
 import { gardenDrive } from './stationGardens.js'
@@ -100,6 +102,7 @@ import { hangLamp, roadsidePosts } from './lampPosts.js'
 import { stairwell } from './stairwell.js'
 import { residences } from './residences.js'
 import { rand } from './landscape.js'
+import { paintLater } from './latePaint.js'
 
 const { sin, cos, PI, hypot, atan2 } = Math
 const V = (x, y, z) => new T.Vector3(x, y, z)
@@ -112,8 +115,9 @@ function surface(width, height, draw, options) {
   cv.height = height
   // Paint in memory. A canvas on the GPU puts the painting off until the
   // texture is needed, and then the page waits for all of it.
-  draw(cv.getContext('2d', { willReadFrequently: true, ...options }), width, height)
+  const strokes = draw(cv.getContext('2d', { willReadFrequently: true, ...options }), width, height)
   const map = new T.CanvasTexture(cv)
+  if (strokes?.next) paintLater(map, strokes)
   map.anisotropy = 8
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.colorSpace = T.SRGBColorSpace
@@ -736,6 +740,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     }
     if (gagarinaRoad(line, name, w, { strip, asphalt, roads })) continue
     if (pionerskayaRoad(line, name, w, { strip, asphalt, roads, footway })) continue
+    if (schoolDrive(line, w, { strip, asphalt, roads })) continue
     if (courtRoad(line, w, { strip, asphalt, stationRoad, footway, gravel, roads, apron, H })) continue
     // The service drive turns into the gravel apron behind Solnishko.
     // Avoid a second road, shoulder and footway crossing the same pad.
@@ -1118,12 +1123,16 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       }
     }
   }
-  stadium({ scene, H, frame, rod, solid, assets, season, strip, footway, apron, plants, Batch, surface })
+  const petals = new Batch()
+  const school = data.buildings.some(([id]) => id === schoolId)
+  stadium({
+    scene, H, frame, rod, solid, assets, season, strip, footway, apron, plants, Batch, surface,
+    fences: school && (net => schoolGate({ H, V, frame, rod, solid, apron, plants, petals, roadLookup, net })),
+  })
   const updateGrocer = forecourt({
     frame, scene, H, rod, cable, solid, tops, assets, apron, footway, gravel, plants,
     Batch, surface, roadLookup, gravelProfile: profiles.get(gravel),
   })
-  const petals = new Batch()
   forkGarden({ plants, petals, H, roadLookup })
   turnLawn({ plants, petals, H, roadLookup })
   const berries = new Batch()

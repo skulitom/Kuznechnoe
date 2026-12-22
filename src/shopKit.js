@@ -26,7 +26,7 @@ export function pack(sizes, size) {
   return crops
 }
 // Draw each picture inside its own place on the sheet.
-export const paint = (surface, size, crops, draw) => surface(size, size, g => {
+export const paint = (surface, size, crops, draw) => surface(size, size, function* (g) {
   const t = tools(g)
   for (const [id, [x, y, w, h]] of Object.entries(crops)) {
     g.save()
@@ -37,6 +37,7 @@ export const paint = (surface, size, crops, draw) => surface(size, size, g => {
     if (id === 'white') t.rect(0, 0, w, h, '#ffffff')
     else draw(t, id, w, h)
     g.restore()
+    yield
   }
 })
 export function printer(parts, map, crops, size) {

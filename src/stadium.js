@@ -13,7 +13,7 @@ import {
 } from './stadiumPlan.js'
 
 export function stadium(parts) {
-  const { scene, frame, rod, H, strip, footway, apron, plants, Batch, surface } = parts
+  const { scene, frame, rod, H, strip, footway, apron, plants, Batch, surface, fences } = parts
   sportsSurface(parts)
   const white = 0xf5f4e6,
     green = 0x29594f,
@@ -67,6 +67,7 @@ export function stadium(parts) {
     web([local(u, .14, a), local(u, .14, b), local(u, height, b), local(u, height, a)],
       (b - a) * 9, 31, 0x376356)
   }
+  fences?.(nets)
   const netTexture = surface(64, 64, (c) => {
     c.fillStyle = 'white'
     c.fillRect(0, 0, 3, 64)

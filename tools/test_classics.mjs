@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { cards, classicDisplays, classics, packs } from '../src/classicRange.js'
+import { paintLater } from '../src/latePaint.js'
 import { classicPrint, prepareClassics } from '../src/classicPrint.js'
 import { groceryShelves } from '../src/marketShelves.js'
 import { installMarket } from '../src/marketInterior.js'
@@ -51,7 +52,7 @@ test('every classic has its own packet and price card on one sheet', () => {
   }
 })
 
-test('every packet is drawn once, whether on the approach or on opening the door', async () => {
+test('every packet is drawn once, whether on the approach or on sight', async () => {
   let faces = 0
   const gradient = { addColorStop() {} }
   const context = new Proxy({}, {
@@ -62,21 +63,24 @@ test('every packet is drawn once, whether on the approach or on opening the door
   })
   globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
   const sheet = () => (w, h, draw) => {
-    draw(context, w, h)
-    return new THREE.Texture()
+    const map = new THREE.Texture({ width: w, height: h })
+    paintLater(map, draw(context, w, h))
+    return map
   }
-  const now = sheet()
-  classicPrint(now)
+  // Nothing is drawn until the graphics card asks for the picture.
+  const now = sheet(), { map } = classicPrint(now)
+  assert.equal(faces, 0)
+  assert.ok(map.image.width)
   const all = faces
   assert.ok(all >= products.length * 2 + Object.keys(cards).length)
-  classicPrint(now)
+  assert.ok(classicPrint(now).map.image)
   assert.equal(faces, all)
   // Two shops ahead, then a sudden arrival with most of the sheet to draw.
   const soon = sheet()
   prepareClassics(soon)
   prepareClassics(soon)
   assert.equal(faces, all)
-  classicPrint(soon)
+  assert.ok(classicPrint(soon).map.image)
   await new Promise(resolve => setTimeout(resolve, 40))
   assert.equal(faces, all * 2)
 })

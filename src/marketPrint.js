@@ -12,7 +12,7 @@ export function groceryPrint(surface) {
       slots.set(key, { family, product, x, y, wrap: rect(0, height), ticket: rect(264, 68) })
     }
   }
-  const map = surface(size, size, (c) => {
+  const map = surface(size, size, function* (c) {
     // A narrow strip shades the shelf from the back panel out to its lip.
     const shade = c.createLinearGradient(0, 2016, 0, 2048)
     for (const [t, col] of [[0, '#332e2b'], [0.63, '#645956'], [0.83, '#99908d'], [1, '#e1e0db']])
@@ -33,6 +33,7 @@ export function groceryPrint(surface) {
       c.translate(0, 264)
       ticket(c, brand, flavour, price, index++ % 5 === 0 || key === 'redApple')
       c.restore()
+      yield
     }
     // Reserve the last cell for the side panels of the cartons and biscuit boxes.
     c.save()
