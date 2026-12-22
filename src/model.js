@@ -29,6 +29,7 @@ import { noise as forestNoise } from './stoneSurface.js'
 import { parish } from './church.js'
 import { churchFloor } from './churchPlan.js'
 import { highTrack } from './eastRidge.js'
+import { pineTracks } from './ridgeClearings.js'
 import { atGardenTurn } from './centrePlan.js'
 import * as T from 'three'
 import { indexedNormals } from './meshNormals.js'
@@ -424,6 +425,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const pavementLevel = pavementLevels()
   const paths = pathNetwork()
   const walks = footpaths()
+  for (const { width, line } of pineTracks) walks.add(line, width)
   // Each strip follows the sampled terrain and shares its UV distance across bends.
   function strip(batch, points, width, dy, color, repeat = 8, offset = 0, step = 4) {
     const laid = width >= 1 && dy >= 0.034 && dy <= 0.09 && offset === 0

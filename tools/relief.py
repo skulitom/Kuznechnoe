@@ -12,6 +12,7 @@ west of the town. The fit gives 50.5 and 60.2 m, where the old ground gave 62.4 
 
 Run from the project root after geography.py and canopy.py. Needs .cache/arctic.npy,
 .cache/offset.npy and .cache/satellite.png. Replaces public/geo/height.bin.
+With --window x z X Z only that part of the map changes, blended in over 30 m.
 """
 import json
 import sys
@@ -35,10 +36,10 @@ matched = [
     (1100, 310, 1245, 485),  # church hill
     (1520, 385, 1700, 670),  # church overlook and the woodland track
     (335, -60, 445, 100),  # gravel fork and climb on Zelyonaya
-    (1640, 225, 1885, 500),  # pine basin
+    (1640, 350, 1745, 500),  # scarp of the church ridge above the pine basin
     (1535, -25, 1850, 135),  # granite sand clearing
     (1435, -640, 1560, -470),  # shelves above Maloye Volkovskoye
-    (1870, -20, 2015, 340),  # forest pond gardens and the southern climb
+    (1902, -20, 2015, 340),  # forest pond gardens and the southern climb
     (-960, -1620, -590, -1340),  # beach, turnout and descent at Okunovka
     (470, -200, 665, -20),  # causeway between the ponds and its fork
     (240, -150, 330, -60),  # marsh footbridge
@@ -53,6 +54,9 @@ banks = [
     (886, 490, 268, 3.7), (1147, 264, 323, 1.8), (2151, -1424, 207, 1.0), (1551, -1897, 56, 8.0),
     (-350, -734, 66, 0.8), (1473, -351, 200, 6.5),
 ]
+
+# Part of the map to change, or all of it.
+window = None
 
 
 def curvature(k):
@@ -78,10 +82,13 @@ def solve(tile):
 
 
 def fit(low, crown, level, hold, stand, stiffness=12, size=100, pad=22):
-    """Solve overlapping tiles of the 8 m grid and blend them."""
+    """Solve overlapping tiles of the 8 m grid and blend them. A window needs only the tiles it touches."""
     n = low.shape[0]
     spans = [(max(0, i - pad), min(n, i + size + pad)) for i in range(0, n, size)]
     tiles = [(np.s_[a:b, c:d]) for a, b in spans for c, d in spans]
+    if window:
+        x, z, X, Z = ((v + extent) / 8 for v in window)
+        tiles = [(j, i) for j, i in tiles if j.start < Z and j.stop > z and i.start < X and i.stop > x]
     total, weight = np.zeros((n, n)), np.zeros((n, n))
     taper = lambda k: np.clip(np.minimum(np.arange(k) + 1, k - np.arange(k)), 1, 2 * pad).astype(float)
     with ProcessPoolExecutor(4) as pool:
@@ -90,7 +97,7 @@ def fit(low, crown, level, hold, stand, stiffness=12, size=100, pad=22):
             w = np.minimum.outer(taper(part.shape[0]), taper(part.shape[1])) ** 2
             total[t] += w * part
             weight[t] += w
-    return total / weight
+    return np.where(weight > 0, total / np.maximum(weight, 1e-9), level)
 
 
 def ramp(t):
@@ -248,14 +255,22 @@ if __name__ == "__main__":
     from road_grade import apron_seats, fit_roads
     from terrain import mask
 
-    cache = Path(next((a for a in sys.argv[1:] if not a.startswith("-")), ".cache"))
+    cache = Path(sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else ".cache")
     out = Path("public/geo/height.bin")
     height = np.fromfile(out, "<i2").reshape(1401, 1401) / 100
     town = json.loads(Path("public/geo/town.json").read_text(encoding="utf8"))
     if "--check" in sys.argv:
         forest_floor(town, height, cache, mask, True)
         sys.exit()
+    if "--window" in sys.argv:
+        k = sys.argv.index("--window") + 1
+        window = [float(v) for v in sys.argv[k:k + 4]]
     before = lower(height, town, cache, mask, fit_roads, [])
+    if window:
+        z, x = np.mgrid[-extent:extent + 1:step, -extent:extent + 1:step]
+        a, b, c, d = window
+        inside = ramp(np.minimum(np.minimum(x - a, c - x), np.minimum(z - b, d - z)) / 30)
+        height = before + (height - before) * inside
     np.round(height * 100).astype("<i2").tofile(out)
     change = height - before
     print(f"Changed {np.mean(abs(change) > 0.3) * 31.36:.1f} km2, typically {np.median(change[change < -0.3]):.1f} m, "

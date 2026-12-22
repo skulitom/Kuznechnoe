@@ -20,7 +20,9 @@ import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
 import { shopWalks } from './shopApproaches.js'
 import { eastWood } from './eastWood.js'
-import { eastGrade, fillBlocks, ridgeOpening, woodlandRoad } from './eastRidge.js'
+import { eastGrade, fillBlocks, pineDistance, ridgeOpening, woodlandRoad } from './eastRidge.js'
+import { pathDistance, sandDistance, trailX } from './ridgeClearings.js'
+import { hollowBlocks } from './hollowPlan.js'
 import { gradeServiceYard } from './novostroyekPlan.js'
 import { gradeSquare } from './plazas.js'
 import { gradeStadium } from './stadiumPlan.js'
@@ -103,6 +105,14 @@ function compileShadows(renderer, scene, sun, ambient) {
     pass.add(sample)
   })
   renderer.compile(pass, sun.shadow.camera)
+}
+
+// Heather and lichen between the young pines of the hollow.
+const hollowHeath = {
+  box: [1668, 246, 1852, 419],
+  keep: (x, z) => pineDistance(x, z) > -1 && pathDistance(x, z) > 1.9 && sandDistance(x, z) > 0.7,
+  open: 0.075,
+  bare: true,
 }
 
 export async function createWorld(canvas, townData, progress) {
@@ -250,7 +260,9 @@ export async function createWorld(canvas, townData, progress) {
   const cliffTop = (x, z) => crags.level(x, z, H(x, z))
   const churchBrow = outcrop(scene, browSite, cliffTop, season, assets)
   const cragLevel = (x, z, ground) => churchBrow(x, z, crags.level(x, z, ground))
-  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks()])
+  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(),
+    ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
+      Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r))])
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)
   const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze, (x, z) => cragLevel(x, z, H(x, z)))
@@ -315,7 +327,8 @@ export async function createWorld(canvas, townData, progress) {
   cleared.trim(plants.meadow)
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, cleared)
-  plants.heath = [...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop)]
+  plants.heath = [...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop),
+    ...heath([hollowHeath], null, H)]
   const patches = plantPatches(plants, roads, cleared, streams.inside)
   const atlas = plantAtlas()
   const wild = wildPlants(scene, patches, season, overcast, breeze, small, atlas)

@@ -1,4 +1,5 @@
-import { meadowDistance, outlineDistance, pathDistance, trailX } from './ridgeClearings.js'
+import { meadowDistance, outlineDistance, pathDistance, sedgeDistance, trailX } from './ridgeClearings.js'
+import { pineBasin } from './hollowPlan.js'
 import { byTracks, workshops } from './railPlots.js'
 import { pastCrossingYard } from './crossingYard.js'
 import { gradeBank } from './gagarinaFork.js'
@@ -94,34 +95,9 @@ export function fillBlocks(data) {
   return blocks
 }
 
-// The line of the woods runs from (1739.5,226.3) to (1866.4,388.7)
-// on the NE side. Approximate the other edges at the foot of the slopes.
-export const pineBasin = [
-  [1664, 285],
-  [1681, 263],
-  [1719, 255],
-  [1734, 269],
-  [1768, 281],
-  [1792, 300],
-  [1808, 319],
-  [1823, 334],
-  [1837, 352],
-  [1849, 377],
-  [1860, 395],
-  [1851, 424],
-  [1820, 438],
-  [1786, 431],
-  [1772, 414],
-  [1740, 381],
-  [1733, 363],
-  [1702, 343],
-  [1682, 338],
-  [1669, 319],
-]
-
 export function pineDistance(x, z) {
-  if (x < 1657 || x > 1892 || z < 237 || z > 470) return -32
-  return outlineDistance(pineBasin, x, z)
+  if (x < 1657 || x > 1900 || z < 236 || z > 466) return -32
+  return Math.max(outlineDistance(pineBasin, x, z), sedgeDistance(x, z))
 }
 
 // The height file has a flat underwater bed. Reconnect it to the bordering
@@ -191,10 +167,10 @@ export function eastGrade(raw, data) {
 // crowns dip below the sightline to the real 3D drum of St George's.
 export function ridgeHeight(x, z, h, H) {
   if (x > 1584 && x < 1910 && z > 190 && z < 700) {
-    // Low regrowth along the upper lip and on the next rocky rise.
-    const shoulder = Math.hypot((x - 1727) / 126, (z - 422) / 67)
+    // Low regrowth on the rocky rise to the south. The scarp above the hollow keeps the
+    // tall closed woods that the view from above shows.
     const rise = Math.hypot((x - 1636) / 45, (z - 611) / 59)
-    const weight = smooth((1.14 - Math.min(shoulder, rise)) / 0.46)
+    const weight = smooth((1.14 - rise) / 0.46)
     const cap = 3.2 + 1.3 * Math.sin(x * 0.41 + z * 0.35)
     return h + (Math.min(h, cap) - h) * weight
   }
@@ -229,11 +205,11 @@ export function rimGap(x, z) {
 }
 
 export function ridgeOpening(data, roads, x, z) {
-  if (x > 1520 && x < 1880 && z > 220 && z < 650) {
-    if (pineDistance(x, z) > -5 || rimGap(x, z)) return true
+  // Dense woods cover the scarp down to the edge of the hollow.
+  if (x > 1520 && x < 1900 && z > 176 && z < 650) {
+    if (pineDistance(x, z) > -2 || rimGap(x, z)) return true
     if (meadowDistance(x, z) > -2.5 || pathDistance(x, z) < 3.7) return true
     if (z > 232 && z <= 346 && Math.abs(x - trailX(z)) < 8) return true
-    if (Math.hypot((x - 1732) / 92, (z - 429) / 52) < 1) return true
     if (Math.hypot(x - 1564, z - 416) < 16 || Math.hypot(x - 1631, z - 592) < 20) return true
   }
   if (lowCanopy(x, z)) return true

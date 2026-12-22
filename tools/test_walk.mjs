@@ -7093,7 +7093,7 @@ test('the young pine stand occupies a separate dry hollow below a walkable ridge
   const place = places.find((p) => p.id === 'pine-basin')
   const [x, z] = place.walk
   assert.ok(pineDistance(x, z) > 4)
-  assert.ok(pineDistance(1834, 335) < 0)
+  assert.ok(pineDistance(1858, 335) < 0)
   assert.equal(basinDistance(town.infill, x, z), -32)
   assert.equal(pineDistance(...glade), -32)
   assert.ok(pineDistance(1800, 454) < 0)
@@ -7137,7 +7137,8 @@ test('the branches meet the bank trail and stay clear and walkable through the y
     }
   }
   assert.ok(connected.has(places.find((p) => p.id === 'pine-basin').otherWalk.walk.join()))
-  assert.ok(pathDistance(1764, 317) > 6)
+  // Trees stand inside the ring that the cars drive round.
+  assert.ok(pathDistance(1774.5, 316) > 6)
 })
 
 test('the dry strip only occupies part of the filled pond and the high meadow crosses the ruts', () => {

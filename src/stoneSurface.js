@@ -73,7 +73,16 @@ export const eastSurface = `
    float cover=smoothstep(.14,.56,soil+.18*(1.-low))*(1.-low*sparse*.91);
    vec3 moss=mix(vec3(.042,.061,.018),vec3(.134,.167,.052),smoothstep(.23,.71,soil));
    vec3 straw=mix(vec3(.111,.091,.046),vec3(.288,.211,.104),smoothstep(.18,.74,soil));
-   vec3 turf=mix(moss,straw,low*.83+.17*season.y);
+   // The hollow is a dry heath: pale grass and grey lichen over the grit, seen from above
+   // as a light, spotted floor. The lower opening behind the trees stays green and damp.
+   float hollow=1.-low, sedge=hollow*smoothstep(.3,.62,woodland.x+.3*(soil-.41));
+   float drifts=fbm(p*.071+4.), spots=noise(p*.83)*.55+noise(p*2.3)*.45;
+   straw=mix(straw,mix(vec3(.112,.107,.062),vec3(.272,.246,.158),smoothstep(.18,.74,soil)),hollow);
+   vec3 turf=mix(moss,straw,low*.83+hollow*(1.-sedge)*smoothstep(.2,.6,drifts+.5*(spots-.4)+.5*(rind-.22))*.8+.17*season.y);
+   // Lichen lies in small grey-white cushions with moss between them.
+   float cushion=smoothstep(.5,.68,spots+.35*(drifts-.4)+.62*(rind-.22));
+   turf=mix(turf,vec3(.31,.325,.255)*(.5+1.1*rind+.8*grit),hollow*(1.-sedge)*cushion*.7);
+   turf=mix(turf,vec3(.105,.142,.042),sedge*.75*(1.-.7*season.y));
    float litter=texture2D(floorMap,p*.37).g;
    float blades=texture2D(grass,p*.236).g;
    turf*=clamp(-.58+grit+.83*grain+.48*noise(p*8.)+1.38*litter+1.04*blades,.31,1.68);
@@ -100,15 +109,16 @@ export const eastSurface = `
    }
    if(woodland.z>.001){
      // A wider sandy junction. The outlying arms dwindle into the rows.
-     float outskirts=smoothstep(31.,96.,distance(p,vec2(1743.,301.)));
+     float outskirts=smoothstep(31.,96.,distance(p,vec2(1786.,312.)));
      float track=woodland.z+.19*(patchiness-.5)+.19*(grit-.24)-.117*outskirts;
      float chips=texture2D(fragments,p*.257).r;
      float scuff=.54*noise(p*.84)+.26*noise(4.19*p)+.2*noise(18.72*p);
      track+=.35*(scuff-.5)+.26*(chips-.22);
      float ruts=smoothstep(.5,.71,track);
-     vec3 base=mix(vec3(.167,.111,.069),vec3(.398,.298,.231),smoothstep(.49,.94,track));
+     vec3 base=mix(vec3(.185,.14,.097),vec3(.412,.352,.284),smoothstep(.49,.94,track));
      base=mix(base,vec3(.527,.563,.608),season.z);
      grain*=clamp(-.09+1.52*grit+.74*chips+.82*noise(p*39.)+.36*noise(p*6.71),.34,1.67);
+     grain=mix(1.,grain,.58);
      diffuseColor.rgb=mix(diffuseColor.rgb,base*grain,ruts*(1.-.45*outskirts));
    }
  }
@@ -145,7 +155,7 @@ export const eastSurface = `
     float near=1.-smoothstep(12.,43.,length(vViewPosition));
     float trail=1.-smoothstep(.76,1.61,abs(path)+.77*(grit-.25)+.29*noise(p*1.57));
     float loose=fbm(p*.62)+.52*grit+.26*noise(p*18.);
-    vec3 gritRoad=vec3(.228,.153,.125)*(.06+1.9*grit+.42*noise(p*7.));
+    vec3 gritRoad=vec3(.262,.205,.158)*(.42+1.35*grit+.34*noise(p*7.));
     float berm=(1.-smoothstep(4.5,9.,abs(path)))*smoothstep(1.,2.,abs(path));
     diffuseColor.rgb=mix(diffuseColor.rgb,gritRoad,along*berm*smoothstep(.57,.98,loose)*.82);
     float stride=p.y/.68;

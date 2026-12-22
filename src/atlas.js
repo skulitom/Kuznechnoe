@@ -10,7 +10,8 @@ import { centreRoofs, centreFences, centrePlatforms, waysideCross } from './cent
 import { mast, radioHut, hutPath, brickHouse, brickPath, workshop, yardEntry, blueStop, platform, layBy } from './mastPlan.js'
 import { walks, seats, press, blueBooth } from './retailPlan.js'
 import { fairDrive, fairPaving, counters, kioskId, pavilions } from './fairPlan.js'
-import { highTrack, woodlandRoad, turnToRock, ledge, pineBasin, pineTrail } from './eastRidge.js'
+import { highTrack, woodlandRoad, turnToRock, ledge, pineTrail } from './eastRidge.js'
+import { parking, pineBasin, sedgeHollow } from './hollowPlan.js'
 import { joinMarsh } from './railMarsh.js'
 import { streamWidth } from './streams.js'
 import { market, marketApron, marketLawns, outsideMarket, storeShed, serviceApron, docks, centre, stairways, platformRadius, flags } from './novostroyekPlan.js'
@@ -165,7 +166,9 @@ export function atlas(canvas, data, H) {
     ]
     for (const [k, p] of data.areas) fill(p, colors[k])
     if (data.infill) fill(dryStrip, '#ddca9e')
-    fill(pineBasin, '#b5c994')
+    fill(pineBasin, '#cfd3a2')
+    fill(sedgeHollow, '#b5c994')
+    fill(parking, '#ddca9e')
     fill(highMeadow, '#d9dda3')
     relief ??= hillshade(H)
     c.drawImage(relief, -2800, -2800, 5600, 5600)

@@ -1,3 +1,7 @@
+import { hollowTracks, parking, sedgeHollow } from './hollowPlan.js'
+import { outlineDistance } from './outline.js'
+export { outlineDistance }
+
 // Outlines in local metres. The satellite view faces east-southeast.
 // The road bends and church anchor the fit. Small cuts, path widths and
 // the rhythm of the planting rows are estimates, not surveyed boundaries.
@@ -23,42 +27,38 @@ export const pineTrail = Array.from({ length: 29 }, (_, i) => {
   return [trailX(z), z]
 })
 
-// The long pale line forks on the floor of the hollow. The short loop
-// and the fainter branches share endpoints, including the old bank path.
-export const fork = [1743, 301]
-const bend = [1787, 311]
-const loopStart = [1759, 298]
-const loopEnd = [1749, 313]
-export const turnout = [1733, 290]
-export const pinePaths = [
-  [
-    pineTrail.at(-1), [1817, 335], [1807, 328], [1798, 319], bend,
-    [1773, 305], loopStart, [1751, 297], fork,
-  ],
-  [bend, [1775, 299], [1763, 293], [1752, 291], turnout],
-  [fork, turnout, [1733, 277], [1727, 266], [1718, 245], [1709, 223]],
-  [turnout, [1718, 292], [1705, 297], [1695, 302], [1680, 323]],
-  [fork, loopEnd, [1759, 330], [1778, 351], [1786, 373], [1790, 405]],
-  [loopStart, [1756, 308], loopEnd],
-]
+const tracks = hollowTracks(pineTrail.at(-1))
+export const pinePaths = tracks.map(([, line]) => line)
+export const pineTracks = tracks.filter(([width]) => width).map(([width, line]) => ({ width, line: line.map(([x, z]) => ({ x, z })) }))
 
-const paths = pinePaths.flatMap((line) =>
+const paths = tracks.flatMap(([width, line]) =>
   line.slice(1).map(([a, b], i) => {
     const [x, z] = line[i], dx = a - x, dz = b - z
-    return { x, z, dx, dz, length2: dx * dx + dz * dz }
+    return { x, z, dx, dz, length2: dx * dx + dz * dz, wide: Math.max(0, width / 2 - 1.2) }
   }),
 )
 
 // Clip distances beyond 12 m. All callers work within the path verges.
 export function pathDistance(x, z) {
-  if (x < 1668 || x > 1838 || z < 211 || z > 417) return 12
-  let best = 144
+  if (x < 1679 || x > 1848 || z < 177 || z > 428) return 12
+  let best = 12
   for (const edge of paths) {
     const u = x - edge.x, v = z - edge.z
     const t = Math.min(1, Math.max(0, (u * edge.dx + v * edge.dz) / edge.length2))
-    best = Math.min(best, (u - t * edge.dx) ** 2 + (v - t * edge.dz) ** 2)
+    best = Math.min(best, Math.sqrt((u - t * edge.dx) ** 2 + (v - t * edge.dz) ** 2) - edge.wide)
   }
-  return Math.sqrt(best)
+  return Math.max(0, best)
+}
+
+// Metres to the sand where the cars stand, 0 on it.
+export function sandDistance(x, z) {
+  if (x < 1770 || x > 1848 || z < 280 || z > 350) return 12
+  return Math.min(12, Math.max(0, -outlineDistance(parking, x, z)))
+}
+
+export function sedgeDistance(x, z) {
+  if (x < 1761 || x > 1900 || z < 407 || z > 466) return -32
+  return outlineDistance(sedgeHollow, x, z)
 }
 
 export function meadowDistance(x, z) {
@@ -69,19 +69,4 @@ export function meadowDistance(x, z) {
 export function stripDistance(x, z) {
   if (x < 1540 || x > 1810 || z < -30 || z > 120) return -32
   return outlineDistance(dryStrip, x, z)
-}
-
-export function outlineDistance(p, x, z) {
-  let near = 32 * 32,
-    inside = false
-  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-    const a = p[j][0], b = p[j][1],
-      u = p[i][0], v = p[i][1],
-      dx = u - a,
-      dz = v - b
-    if (b > z !== v > z && x < a + (dx * (z - b)) / dz) inside = !inside
-    const t = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1)))
-    near = Math.min(near, (a + dx * t - x) ** 2 + (b + dz * t - z) ** 2)
-  }
-  return Math.sqrt(near) * (inside ? 1 : -1)
 }

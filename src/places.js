@@ -1,5 +1,5 @@
 import { bendView, climbView } from './forestPondPlan.js'
-import { turnout } from './ridgeClearings.js'
+import { fork as sandyFork } from './hollowPlan.js'
 import { gardenStart } from './stationGardens.js'
 import { glade, ledge, turnToRock } from './eastRidge.js'
 import { school } from './stadiumPlan.js'
@@ -734,25 +734,25 @@ export const places = [
     label: 'Pine hollow',
     icon: Sprout,
     pose: [1733, 303, -2.11, 0.99, 222, 2],
-    walk: [1825, 346],
-    heading: 220,
+    walk: [1822, 331.6],
+    heading: 279,
     tilt: 0.05236,
-    walkFov: 49,
+    walkFov: 60,
     high: 3,
     otherWalk: {
       ru: 'У развилки',
       en: 'At the fork',
-      walk: turnout,
-      heading: 115,
+      walk: sandyFork,
+      heading: 15,
       tilt: 0.12217,
       walkFov: 65,
     },
     photos: ['pine-basin', 'pine-rows', 'pine-fork', 'pine-bank'],
     render: true,
     aboutRu:
-      'Светлые песчаные дорожки расходятся между рядами молодых сосен. Зимой к северному краю поляны ведут следы на снегу. На карте примерные маршруты отмечены пунктиром.',
+      'Песчаная дорога огибает кольцом несколько берёз и уходит к молодым соснам. Над поляной поднимается лесистый склон, у его подножия лежат замшелые валуны. Дорожки и опушка повторяют вид сверху, а камни и отдельные деревья расставлены примерно.',
     about:
-      'Pale sandy paths fork between rows of young pines below the rocky ridge. In winter, footprints lead in from the north. Dashed lines on the map show the estimated routes.',
+      'A sandy track loops round a few birches and runs on between rows of young pines. A wooded slope rises above the hollow, with mossy boulders at its foot. The tracks and the edge of the woods follow a view from above. The stones and single trees are estimates.',
   },
   {
     id: 'church-ridge',

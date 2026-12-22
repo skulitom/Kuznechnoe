@@ -31,6 +31,7 @@ import { cornerCars } from './tsentralnayaPlan.js'
 import { elevations } from './frontage.js'
 import { mail } from './plazas.js'
 import { visitorCar } from './restHousePlan.js'
+import { hollowCars } from './hollowPlan.js'
 
 // Fitted from photographs 186284, 186286 and 186302–8. These are
 // approximate positions of garden features, not surveyed tree records.
@@ -80,6 +81,7 @@ export const parked = [
   [1040.15, -402.65, -2.73, 0x4b5a63, 'hatch'],
   [978.36, 1097.43, 0.45, 0x2c3034, 'car'],
   [983.21, 1101.81, 0.48, 0x625e56, 'wagon'],
+  ...hollowCars,
 ]
 export const eastTrees = [
   ...terraceTrees,

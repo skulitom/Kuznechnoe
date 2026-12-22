@@ -154,9 +154,12 @@ const soil = `
   // The three shortcuts below Gagarina 5 are worn through the short
   // turf to grey sand. Use the merged path distance, including at the
   // Y on the hill, so the arms share a single pale centre and soft rim.
+  // The tracks through the pine hollow show the same pale grit from above.
   vec2 fork = (p - vec2(1065., -61.)) * vec2(.026, .044);
-  if (dot(fork, fork) < 1.) {
-    float fade = 1. - smoothstep(.43, 1., dot(fork,fork));
+  vec2 hollow = (p - vec2(1766., 303.)) * vec2(.0112, .0074);
+  float shortcut = 1. - smoothstep(.43, 1., dot(fork,fork));
+  float fade = max(shortcut, 1. - smoothstep(.84, 1., dot(hollow,hollow)));
+  if (fade > 0.) {
     float tread = smoothstep(.07, .51, rim + .12*wear + .38*earth);
     vec3 verge = mix(vec3(.12,.147,.04), vec3(.30,.26,.16), tint);
     vec3 sand = mix(vec3(.378,.326,.271), vec3(.52,.48,.418), packed);
