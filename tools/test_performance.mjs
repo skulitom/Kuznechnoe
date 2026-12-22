@@ -743,24 +743,22 @@ test('only the walking camera skips batches behind hills, including during shado
   scene.add(mesh)
   const frustum = new T.Frustum().setFromProjectionMatrix(camera.projectionMatrix)
   sun.shadow.getFrustum().copy(frustum)
-  let calls = 0
-  scene.onBeforeRender = () => calls++
-  ridgeCulling(scene, camera, sun, heights)
-  const render = (eye, target) => {
-    scene.onBeforeRender({}, scene, eye, target)
-    return mesh.intersectsFrustum(frustum)
-  }
-  assert.ok(!render(camera, null))
+  let target = null
+  const update = ridgeCulling(scene, { getRenderTarget: () => target }, sun, heights)
+  const drawn = () => mesh.intersectsFrustum(frustum)
+  assert.ok(drawn())
+  update(camera.position)
+  assert.ok(!drawn())
   assert.ok(mesh.intersectsFrustum(sun.shadow.getFrustum()))
-  assert.ok(render(camera.clone(), {}))
-  assert.ok(render(camera, {}))
-  assert.ok(!render(camera, null))
+  target = {}
+  assert.ok(drawn())
+  target = null
+  assert.ok(!drawn())
   mesh.matrixWorld.makeTranslation(0, 50, 0)
-  assert.ok(render(camera, null))
+  assert.ok(drawn())
   mesh.matrixWorld.identity()
-  camera.near = 1
-  assert.ok(render(camera, null))
-  assert.equal(calls, 6)
+  update(null)
+  assert.ok(drawn())
 })
 
 test('mist skips fully obscured cells but keeps the view corners, terrain and moving objects', () => {

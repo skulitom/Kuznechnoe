@@ -70,20 +70,10 @@ export function ridgeHorizon(heights) {
   return { update, hidden }
 }
 
-export function ridgeCulling(scene, camera, sun, heights) {
+export function ridgeCulling(scene, renderer, sun, heights) {
   const horizon = ridgeHorizon(heights), identity = new Matrix4()
-  let active = false, revision = 0, shadow
-  const before = scene.onBeforeRender
-  scene.onBeforeRender = function (renderer, scene, eye, target) {
-    before.call(this, renderer, scene, eye, target)
-    // Reflections and the sight ray each project from their own eye.
-    // The sun also tests its own frustum during the main pass.
-    active = eye === camera && !target && camera.near === .12
-    if (active) {
-      shadow = sun.shadow.getFrustum()
-      if (horizon.update(camera.position)) revision++
-    }
-  }
+  const shadow = sun.shadow.getFrustum()
+  let active = false, revision = 0
   scene.traverse(mesh => {
     const box = batchBox(mesh)
     if (!box || mesh.matrixAutoUpdate) return
@@ -91,12 +81,18 @@ export function ridgeCulling(scene, camera, sun, heights) {
     let checked = -1, visible
     mesh.intersectsFrustum = function (frustum) {
       if (!intersects.call(this, frustum)) return false
-      if (!active || frustum === shadow || !this.matrixWorld.equals(identity)) return true
+      if (!active) return true
       if (checked !== revision) {
         visible = !horizon.hidden(box)
         checked = revision
       }
-      return visible
+      // Only the walk uses this eye. The sun, lake reflections and the
+      // one-pixel sight ray still get their own complete view.
+      return visible || frustum === shadow || !!renderer.getRenderTarget() || !this.matrixWorld.equals(identity)
     }
   })
+  return eye => {
+    active = !!eye
+    if (active && horizon.update(eye)) revision++
+  }
 }

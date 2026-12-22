@@ -319,7 +319,7 @@ export async function createWorld(canvas, townData, progress) {
   const limitHaze = hazeCells(scene)
   output.attach(scene, skipEmpty)
   renderer.setOpaqueSort(drawOrder(renderer))
-  ridgeCulling(scene, camera, sun, streams.ridgeGrid(raw))
+  const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw))
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const view = new T.Vector3(),
     projected = new T.Vector3()
@@ -485,6 +485,7 @@ export async function createWorld(canvas, townData, progress) {
     lake.tick(time, state)
     // The sun still sees the full shadow frustum, even on a misty day.
     limitHaze(camera, mode === 'walk' && !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) ? climate.air.value.x : 0)
+    limitRidges(mode === 'walk' ? camera.position : null)
     renderer.render(scene, camera)
     showPoints?.look(marks)
     tv.project(state, visitors)
