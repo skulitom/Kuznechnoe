@@ -46,6 +46,8 @@ import { stationFloor } from './stationPlan.js'
 import { crossingFloor } from './levelCrossing.js'
 import { hillPaths } from './lookout.js'
 import { ridgeDetails } from './ridges.js'
+import { cragPlan } from './cragPlan.js'
+import { cragMeshes } from './crags.js'
 import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { asset, binary, photoURL } from './assets.js'
@@ -200,7 +202,9 @@ export async function createWorld(canvas, townData, progress) {
   rocks.push(...pondRocks)
   const gardenPond = findPond(data.lakes)
   const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
-  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks)
+  const crags = cragPlan(data.crags, H, roads.blocked)
+  cragMeshes(scene, crags, season, assets)
+  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, crags.fallen)
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)
   const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze)
@@ -215,7 +219,7 @@ export async function createWorld(canvas, townData, progress) {
   function exposed(x, z) {
     const i = 4 * (Math.round((x + 2800) / 4) + 1401 * Math.round((z + 2800) / 4))
     return (
-      ridgeOpening(data, easternTracks, x, z) ||
+      ridgeOpening(data, easternTracks, x, z) || crags.bare(x, z) ||
       onHospital(x, z, 1.3) || onRestHouse(x, z, 0.4) ||
       onFireStation(x, z, 1.3) || fireStationPlot(x, z) ||
       onCorner(x, z, 1.3) || cornerPlot(x, z) || onPineRoad(x, z, 0.5) ||
@@ -227,7 +231,7 @@ export async function createWorld(canvas, townData, progress) {
   }
   function floor(x, z) {
     const ground = streams.floor(x, z, works.level(x, z))
-    const rock = rockFloor(x, z, ridges(x, z, ground))
+    const rock = rockFloor(x, z, crags.level(x, z, ridges(x, z, ground)))
     const track = railway.floor(x, z, crossingFloor(x, z, rock))
     return stationFloor(x, z, stairHeight(x, z, track))
   }
@@ -247,7 +251,7 @@ export async function createWorld(canvas, townData, progress) {
     plants,
     overcast,
     exposed,
-    (x, z) => ridges(x, z, streams.treeGround(x, z)),
+    (x, z) => crags.level(x, z, ridges(x, z, streams.treeGround(x, z))),
     streams.inside,
     shade,
     breeze,
@@ -276,7 +280,7 @@ export async function createWorld(canvas, townData, progress) {
     projected = new T.Vector3()
   const raycaster = new T.Raycaster()
   // A small signed distance tolerance keeps a ground-level camera off the lake bed.
-  const eye = (x, z) => rockFloor(x, z, H(x, z)) + 2.12
+  const eye = (x, z) => rockFloor(x, z, crags.level(x, z, H(x, z))) + 2.12
   function point(x, z, h = 0) {
     projected.set(x, H(x, z) + h, z).project(camera)
     return [((projected.x + 1) * innerWidth) / 2, ((1 - projected.y) * innerHeight) / 2, projected.z]

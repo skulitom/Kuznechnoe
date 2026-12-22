@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { edgeDetail } from './spatialBatches.js'
 
 // Shared between cut faces, loose blocks and the natural ground. Project
 // in metres so the grain continues around a corner without a UV seam.
@@ -63,86 +62,171 @@ export function minerals(s, assets) {
     s.fragmentShader
 }
 
-// Chipped edges around an uneven cap. Make a few shared meshes with
-// different joint angles, avoiding one recognisable silhouette.
-function block(seed) {
+// Relief finer than the triangles, on a stone with the given world normal.
+export const bumped = (n) => `{
+        float away=vViewPosition.z;
+        vec3 w=${n}*${n}; w=w*w; w/=max(.001,w.x+w.y+w.z);
+        vec3 bump=planeMix(bumpStone,rockP*.41,w)-.5;
+        if(away<60.) bump=bump*1.15+(planeMix(bumpStone,rockP*1.63+.3,w)-.5)*.8*(1.-smoothstep(25.,60.,away));
+        bump*=1.-smoothstep(60.,260.,away)*.6;
+        bump-=${n}*dot(bump,${n});
+        normal=normalize(normal+(viewMatrix*vec4(bump,0.)).xyz);
+      }`
+
+export const weathering = `
+  // Colour shared by cliffs and loose stones: sheltered moss, pale lichen, seepage
+  // below the joints and rust or dust in the workings.
+  vec3 weathered(vec3 rock,float hue,vec3 p,vec3 n,float cut,float along,float ledge,float low,vec3 season,float dist){
+    vec3 w=n*n; w=w*w; w/=max(.001,w.x+w.y+w.z);
+    float cloud=planeMix(crust,p*.083,w).g;
+    float fleck=planeMix(fragments,p*.61,w).g;
+    float soft=planeMix(crust,p*.94+3.,w).g;
+    float streak=texture2D(crust,vec2(along*.19,p.y*.0135)).g;
+    float thin=texture2D(fragments,vec2(along*.47+.2,p.y*.021)).g;
+    float side=1.-smoothstep(.25,.62,n.y);
+    // Black seepage on natural faces, rust and lime in the quarry.
+    float seep=smoothstep(.36,.52,streak+.24*(thin-.27)+.1*(cloud-.35))*side;
+    rock=mix(rock,rock*mix(vec3(.38,.385,.4),vec3(1.04,.79,.6),cut),seep*mix(.82,.5,cut));
+    // Red-pink granite lies beside dark grey gneiss, often block by block.
+    float zone=texture2D(crust,p.xz*.011+p.y*.004).g;
+    float kind=.42*fract(hue*13.7)+2.6*(zone-.35)+.7*(cloud-.35)+.41;
+    rock*=mix(vec3(1.2,.87,.77),mix(vec3(1.01,.98,.95),vec3(.76,.78,.8),smoothstep(.5,.82,kind)),smoothstep(.1,.45,kind));
+    // Hairline cracks wander across the blocks.
+    float trace=abs(planeMix(crust,p*.23+.4,w).r-.36);
+    rock*=1.-.5*(1.-smoothstep(.002,.012,trace))*(1.-smoothstep(12.,60.,dist));
+    float pale=(1.-cut)*side*smoothstep(.37,.5,soft+.35*(cloud-.35))*(1.-seep);
+    rock=mix(rock,vec3(.43,.45,.4)*(.55+1.3*fleck),pale*.46);
+    float damp=clamp(.55*ledge+.85*low+.5*smoothstep(.1,.8,n.y)-.12*n.x-.1*n.z,0.,1.4);
+    float moss=(1.-.93*cut)*smoothstep(.42,.64,damp*.62+.9*(cloud-.2)+.34*(fleck-.27));
+    vec3 green=mix(vec3(.05,.074,.021),vec3(.16,.185,.052),smoothstep(.2,.55,soft+.5*(fleck-.27)));
+    green=mix(green,green*vec3(1.35,1.02,.8),season.y*.7)*(.62+1.4*fleck);
+    rock=mix(rock,green,moss*(1.-.9*season.z*smoothstep(.2,.6,n.y)));
+    // Rock flour settles on flat ledges and along the foot of the working faces.
+    float flour=cut*max(smoothstep(.45,.85,n.y),low*.8)*smoothstep(.2,.5,cloud+fleck*.4);
+    rock=mix(rock,vec3(.4,.365,.33)*(.6+1.35*fleck),flour*.75*(1.-season.z));
+    return rock;
+  }
+`
+
+// A stone bounded by a few random planes. Ice rounded the older boulders, so their
+// planes blend. Blasted blocks keep sharp edges. Heights run from a buried skirt at
+// -1.85 to a crown near 1, and the widest part is one unit from the axis.
+function stone(seed, sharp) {
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const corners = [
-    [-1, -0.67],
-    [-0.57, -1],
-    [0.61, -1],
-    [1, -0.51],
-    [1, 0.71],
-    [0.64, 1],
-    [-0.56, 1],
-    [-1, 0.42],
-  ]
-  const vertices = [],
-    triangles = []
-  for (const [u, v] of corners) {
-    const x = u * (0.77 + 0.24 * rand()),
-      z = v * (0.73 + 0.28 * rand()),
-      f = 0.54 + rand() * 0.41
-    vertices.push(
-      x * 0.86,
-      -1.85,
-      z * 0.86,
-      x,
-      0.019 + rand() * 0.61,
-      z,
-      x * f,
-      0.72 + rand() * 0.32 + 0.21 * x,
-      z * f,
-    )
+  const planes = []
+  const cut = (turn, lift, d) => planes.push([Math.cos(lift) * Math.cos(turn), Math.sin(lift), Math.cos(lift) * Math.sin(turn), d])
+  const sides = sharp ? 5 : 6, start = 6.28 * rand()
+  for (let i = 0; i < sides; i++)
+    cut(start + ((i + 0.55 * (rand() - 0.5)) * 6.283) / sides, (sharp ? 0.34 : 0.3) * (rand() - 0.25), 0.7 + 0.3 * rand())
+  cut(6.28 * rand(), 1.5 - 0.24 * rand(), 0.62 + 0.14 * rand())
+  for (let i = 0; i < 3; i++) cut(6.28 * rand(), 0.5 + 0.6 * rand(), 0.74 + 0.22 * rand())
+  const power = sharp ? 30 : 6
+  const reach = (x, y, z) =>
+    planes.reduce((sum, [a, b, c, d]) => sum + Math.max(0, (a * x + b * y + c * z) / d) ** power, 1e-9) ** (-1 / power)
+  const segments = 12, points = []
+  for (const lift of [-0.12, 0.26, 0.62, 1.05])
+    for (let i = 0; i < segments; i++) {
+      const turn = ((i + (points.length / segments % 2 >= 1 ? 0.5 : 0)) * 6.283185) / segments + (sharp ? 0.2 * (rand() - 0.5) : 0)
+      const y = Math.sin(lift), x = Math.cos(lift) * Math.cos(turn), z = Math.cos(lift) * Math.sin(turn)
+      const r = Math.min(1.5, reach(x, y, z)) * (1 + (sharp ? 0.05 : 0.07) * (rand() - 0.5))
+      points.push([x * r, y * r, z * r])
+    }
+  points.push([0, reach(0, 1, 0), 0])
+  const wide = Math.max(...points.map(([x, , z]) => Math.hypot(x, z))), high = points.at(-1)[1]
+  for (const p of points) p.forEach((v, i) => (p[i] = i === 1 ? v / high : v / wide))
+  const skirt = points.slice(0, segments).map(([x, , z]) => [x * 0.86, -1.85, z * 0.86])
+  const build = (rings, step, soft) => {
+    const corners = [], faces = []
+    for (const ring of rings) for (let i = 0; i < segments; i += step) corners.push(...ring[i])
+    corners.push(...points.at(-1))
+    const n = segments / step, top = rings.length * n
+    for (let j = 0; j < rings.length; j++)
+      for (let i = 0; i < n; i++) {
+        const a = j * n + i, b = j * n + ((i + 1) % n)
+        if (j === rings.length - 1) faces.push(a, top, b)
+        else faces.push(a, a + n, b, b, a + n, b + n)
+      }
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(corners, 3))
+    g.setIndex(faces)
+    g.computeVertexNormals()
+    const face = g.toNonIndexed(), smooth = face.attributes.normal.array.slice()
+    face.computeVertexNormals()
+    const normals = face.attributes.normal.array
+    for (let i = 0; i < normals.length; i++) normals[i] += (smooth[i] - normals[i]) * soft
+    face.normalizeNormals()
+    return face
   }
-  vertices.push(-0.16, 1.01, 0.12)
-  for (let i = 0; i < 24; i += 3) {
-    const j = (i + 3) % 24
-    for (let k = 0; k < 2; k++) triangles.push(i + k, i + k + 1, j + k, j + k, i + k + 1, j + k + 1)
-    triangles.push(i + 2, 24, j + 2)
+  const ring = (i) => points.slice(i * segments, (i + 1) * segments)
+  return {
+    near: build([skirt, ring(0), ring(1), ring(2), ring(3)], 1, sharp ? 0.22 : 0.86),
+    far: build([skirt, ring(1), ring(3)], 2, sharp ? 0.22 : 0.7),
   }
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-  g.setIndex(triangles)
-  g.computeVertexNormals()
-  const face = g.toNonIndexed()
-  const smoothed = face.attributes.normal.array.slice()
-  face.computeVertexNormals()
-  const normals = face.attributes.normal.array
-  for (let i = 0; i < normals.length; i++) normals[i] = 0.76 * normals[i] + 0.24 * smoothed[i]
-  face.normalizeNormals()
-  return face
 }
 
-export function graniteField(scene, data, H, season, assets, roads, stones) {
-  const mat = new T.MeshLambertMaterial({ side: T.DoubleSide })
-  mat.onBeforeCompile = (s) => {
+// Triangles under each small square of a stone, for walking on it.
+function footing(geometry) {
+  const v = geometry.attributes.position.array, cells = Array.from({ length: 144 }, () => [])
+  const at = (u) => Math.max(0, Math.min(11, Math.floor((u + 1.05) / 0.175)))
+  for (let j = 0; j < v.length; j += 9) {
+    const x = [v[j], v[j + 3], v[j + 6]], z = [v[j + 2], v[j + 5], v[j + 8]]
+    for (let a = at(Math.min(...x)); a <= at(Math.max(...x)); a++)
+      for (let b = at(Math.min(...z)); b <= at(Math.max(...z)); b++) cells[a * 12 + b].push(j)
+  }
+  return (x, z) => cells[at(x) * 12 + at(z)]
+}
+
+export function graniteField(scene, data, H, season, assets, roads, stones, fallen = []) {
+  // Stones close to the walker use the full shape. The shader folds away their
+  // plain copies inside the same ring: centre x and z, then the radius.
+  const zone = { value: new T.Vector3() }
+  const mat = new T.MeshLambertMaterial(), plain = new T.MeshLambertMaterial()
+  const surface = (near) => (s) => {
     minerals(s, assets)
     s.uniforms.season = season
-    const common = 'varying vec3 finishRock;\n'
+    s.uniforms.zone = zone
+    const common = 'varying vec3 stoneLook;\n'
     s.vertexShader =
       common +
+      'uniform vec3 zone;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       rockP=(instanceMatrix*vec4(position,1.)).xyz;
       rockN=inverseTransformDirection(transformedNormal,viewMatrix);
-      finishRock=vec3(instanceColor.r,instanceColor.g,position.y);
+      stoneLook=vec3(instanceColor.r,instanceColor.g,position.y);
+      ${near ? '' : `if(distance(instanceMatrix[3].xz,zone.xy)<zone.z*min(3.,.45+.4*length(instanceMatrix[0].xz)))
+        transformed=vec3(0.,-1.85,0.);`}
     `,
       )
     s.fragmentShader =
       common +
       'uniform vec3 season;\n' +
-      s.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
-      diffuseColor.rgb=granite(rockP,normalize(rockN),finishRock.r,season.z,vViewPosition.z)
-        *finishRock.g*(.58+.42*smoothstep(-.12,.67,finishRock.z));
+      s.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
+      vec3 stoneN=normalize(rockN);
+      float dist=vViewPosition.z;
+      vec3 stone=granite(rockP,stoneN,stoneLook.r*.8,season.z,dist);
+      float wander=texture2D(fragments,rockP.xz*.7+rockP.y*.31).g;
+      // Soil, needles and moss gather where the stone enters the ground.
+      float low=1.-smoothstep(.2,.62,stoneLook.z+.5*(wander-.3));
+      stone=weathered(stone,stoneLook.g,rockP,stoneN,stoneLook.r,rockP.x*.7-rockP.z*.7,0.,low,season,dist);
+      stone*=.55+.45*smoothstep(.12,.5,stoneLook.z+.3*(wander-.3));
+      diffuseColor.rgb=stone*stoneLook.g;
     `,
-      )
+        )
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${bumped('stoneN')}`)
+        .replace('void main() {', weathering + 'void main() {')
   }
-  const shapes = [block(1489), block(534), block(34498)]
+  mat.onBeforeCompile = surface(true)
+  plain.onBeforeCompile = surface(false)
+  mat.customProgramCacheKey = () => 'stone'
+  plain.customProgramCacheKey = () => 'plain stone'
+  const shapes = [stone(1489), stone(80534), stone(34498, true), stone(907, true)]
+  const footings = shapes.map(({ near }) => footing(near))
   const groups = new Map(),
     bins = new Map(),
     rubble = new Map()
@@ -154,18 +238,17 @@ export function graniteField(scene, data, H, season, assets, roads, stones) {
       x = e[12],
       z = e[14],
       r = Math.hypot(e[0], e[2]),
-      shape = Math.floor(rand() * 3)
+      shape = (rand() < (cut ? 0.86 : 0.2) ? 2 : 0) + (rand() < 0.5 ? 1 : 0)
     if (r < 0.59) {
       const cell = Math.floor(x / 300) + 32 * Math.floor(z / 300)
       if (!rubble.has(cell)) rubble.set(cell, [])
-      rubble.get(cell).push({ matrix, cut, tone: 0.45 + 0.92 * rand(), shape: 1 })
+      rubble.get(cell).push({ matrix, cut, tone: 0.62 + 0.66 * rand(), shape: 3 })
       return
     }
     const group = shape + 4 * (Math.floor(x / 950) + 20 * Math.floor(z / 950))
     if (!groups.has(group)) groups.set(group, [])
-    groups.get(group).push({ matrix, cut, tone: 0.75 + 0.43 * rand(), shape })
-    if (e[5] < 0.16) return
-    const rock = { matrix, shape, inverse: matrix.clone().invert() }
+    const rock = { matrix, cut, tone: 0.8 + 0.4 * rand(), shape, r, flat: e[5] < 0.16, inverse: matrix.clone().invert(), seen: 0 }
+    groups.get(group).push(rock)
     const reach = r + Math.hypot(e[8], e[10])
     for (let i = Math.floor((x - reach) / 12); i <= Math.floor((x + reach) / 12); i++)
       for (let j = Math.floor((z - reach) / 12); j <= Math.floor((z + reach) / 12); j++) {
@@ -175,6 +258,15 @@ export function graniteField(scene, data, H, season, assets, roads, stones) {
       }
   }
   for (const [matrix] of stones) add(matrix)
+  // Blocks below the cliffs and benches lean with the slope of the scree.
+  for (const { x, z, r, spin, flat, deep, cut } of fallen) {
+    const c = Math.cos(spin), s = Math.sin(spin), b = r * deep, h = r * flat
+    const dx = (H(x + r, z) - H(x - r, z)) / (2 * r), dz = (H(x, z + r) - H(x, z - r)) / (2 * r)
+    add(new T.Matrix4().set(
+      c * r, 0, -s * b, x,
+      0.6 * r * (c * dx + s * dz), h, 0.6 * b * (-s * dx + c * dz), H(x, z) - 0.24 * h,
+      s * r, 0, c * b, z, 0, 0, 0, 1), cut)
+  }
   for (const [x, z, a, size, type] of data.outcrops) {
     // Continuous bedrock on the two mapped shelves at Maloye Volkovskoye.
     if (x > 1440 && x < 1540 && z > -630 && z < -484 && type === 0) continue
@@ -260,45 +352,66 @@ export function graniteField(scene, data, H, season, assets, roads, stones) {
     slab.setPosition(x, H(x, z) - 0.18 * rise, z)
     add(slab)
   }
-  // Each of the eight edges above has two lower triangles, two upper
-  // triangles and a cap. Join the foot directly to the cap at long range.
-  // Only change the draw index. Walking still samples the original faces.
-  const outline = []
-  for (let i = 0; i < 8 * 15; i += 15)
-    outline.push(i, i + 7, i + 2, i + 2, i + 10, i + 11, i + 12, i + 13, i + 14)
-  const distant = new T.Uint16BufferAttribute(outline, 1)
-  // At long range four alternating corners retain a solid cap and skirt.
-  // The full mesh is still used for the ground sampler and shadow passes.
-  const far = []
-  for (let i = 0; i < 120; i += 30) {
-    const j = (i + 30) % 120
-    far.push(i, i + 12, j, j, i + 12, j + 12, i + 12, i + 13, j + 12)
-  }
-  const silhouette = new T.Uint16BufferAttribute(far, 1)
   const loose = []
   for (const list of [...groups.values(), ...rubble.values()]) {
-    const mesh = new T.InstancedMesh(shapes[list[0].shape], mat, list.length)
+    const small = list[0].r === undefined
+    const mesh = new T.InstancedMesh(shapes[list[0].shape].far, plain, list.length)
     mesh.matrixAutoUpdate = false
     list.forEach(({ matrix, cut, tone }, i) => {
       mesh.setMatrixAt(i, matrix)
       mesh.setColorAt(i, new T.Color(cut, tone, 1))
     })
-    const small = list[0].matrix.elements
     mesh.computeBoundingSphere()
-    if (Math.hypot(small[0], small[2]) < 0.59) {
-      loose.push(mesh)
-      mesh.onBeforeRender = (_, scene, camera) => {
-        // Loose chips share the same geometry as the larger blocks.
-        mesh.geometry.setIndex(null)
-        mesh.count = mesh.boundingSphere.distanceToPoint(camera.position) < 193 ? mesh.instanceMatrix.count : 0
-      }
-    } else {
-      mesh.castShadow = true
-      // A bevel is narrower than a pixel at this range, even in binoculars.
-      edgeDetail(mesh, distant, 330, silhouette, 990)
-    }
+    if (small) loose.push(mesh)
+    else mesh.castShadow = true
     mesh.receiveShadow = true
     scene.add(mesh)
+  }
+  // The plain copies cast the shadows, so these can change without a new shadow map.
+  const close = shapes.map(({ near }) => {
+    const mesh = new T.InstancedMesh(near, mat, 256)
+    mesh.setColorAt(0, new T.Color())
+    mesh.count = 0
+    mesh.receiveShadow = true
+    mesh.boundingSphere = new T.Sphere()
+    scene.add(mesh)
+    return mesh
+  })
+  const detail = 62, tint = new T.Color()
+  let visit = 0
+  function focus(x, z) {
+    if (Math.hypot(x - zone.value.x, z - zone.value.y) < 9 && zone.value.z) return
+    zone.value.set(x, z, detail)
+    visit++
+    const found = shapes.map(() => [])
+    const span = Math.ceil((detail * 3) / 12)
+    const u = Math.floor(x / 12), v = Math.floor(z / 12)
+    for (let i = u - span; i <= u + span; i++)
+      for (let j = v - span; j <= v + span; j++)
+        for (const rock of bins.get(i * 1024 + j) ?? []) {
+          if (rock.seen === visit) continue
+          rock.seen = visit
+          const e = rock.matrix.elements
+          if (Math.hypot(e[12] - x, e[14] - z) < detail * Math.min(3, 0.45 + 0.4 * rock.r)) found[rock.shape].push(rock)
+        }
+    close.forEach((mesh, i) => {
+      const list = found[i]
+      if (list.length > mesh.instanceMatrix.count) {
+        const room = Math.ceil(list.length * 1.4)
+        mesh.instanceMatrix.dispose?.()
+        mesh.instanceColor.dispose?.()
+        mesh.instanceMatrix = new T.InstancedBufferAttribute(new Float32Array(room * 16), 16)
+        mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(room * 3), 3)
+      }
+      list.forEach((rock, k) => {
+        mesh.setMatrixAt(k, rock.matrix)
+        mesh.setColorAt(k, tint.setRGB(rock.cut, rock.tone, 1, T.LinearSRGBColorSpace))
+      })
+      mesh.count = list.length
+      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
+      mesh.boundingSphere.center.set(x, H(x, z), z)
+      mesh.boundingSphere.radius = detail * 3 + 40
+    })
   }
   // The instances have a vertical Y axis, even on a slope. Intersect
   // their actual triangles in local XZ instead of an enclosing sphere.
@@ -306,11 +419,12 @@ export function graniteField(scene, data, H, season, assets, roads, stones) {
   const floor = (x, z, ground) => {
     const nearby = bins.get(key(x, z))
     if (!nearby) return ground
-    for (const { matrix, shape, inverse } of nearby) {
+    for (const { matrix, shape, inverse, flat } of nearby) {
+      if (flat) continue
       local.set(x, 0, z).applyMatrix4(inverse)
       if (Math.abs(local.x) > 1.02 || Math.abs(local.z) > 1.02) continue
-      const v = shapes[shape].attributes.position.array
-      for (let j = 0; j < v.length; j += 9) {
+      const v = shapes[shape].near.attributes.position.array
+      for (const j of footings[shape](local.x, local.z)) {
         const u = local.x - v[j],
           w = local.z - v[j + 2]
         const ax = v[j + 3] - v[j],
@@ -329,6 +443,8 @@ export function graniteField(scene, data, H, season, assets, roads, stones) {
     return ground
   }
   floor.near = (x, z) => bins.has(key(x, z))
+  floor.focus = focus
+  floor.close = close
   // Reject distant debris before Three builds and sorts the render list.
   // Horizontal distance is shared by the eye and the lake reflection.
   floor.showRubble = ({ x, z }) => {
@@ -336,6 +452,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones) {
       const { center, radius } = mesh.boundingSphere
       mesh.visible = (center.x - x) ** 2 + (center.z - z) ** 2 < (radius + 193) ** 2
     }
+    focus(x, z)
   }
   return floor
 }

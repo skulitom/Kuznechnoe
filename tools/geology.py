@@ -46,7 +46,7 @@ def haul_tracks(out):
     return lines
 
 
-def surface(features, elevation, houses, water, cliffs, stones, cache, out):
+def surface(features, elevation, houses, water, cliffs, stones, cache, out, lift=True):
     if not (cache / "satellite.png").exists():
         import satellite
     shape = elevation.shape
@@ -101,8 +101,9 @@ def surface(features, elevation, houses, water, cliffs, stones, cache, out):
     # Bring out the existing benches where filtering the surface model
     # rounded their breaks. Avoid shifting infrastructure or flat pit floors.
     edge = elevation - blur(elevation, 9.3)
-    lift = np.clip(edge*.92, -2.6, 2.6) * ease((pitch-.12)/.24)
-    elevation += lift * pit * ease((keep-5)/9)
+    if lift:
+        raised = np.clip(edge*.92, -2.6, 2.6) * ease((pitch-.12)/.24)
+        elevation += raised * pit * ease((keep-5)/9)
     slope_z, slope_x = np.gradient(elevation, 4)
     pitch = np.hypot(slope_x, slope_z)
     crest = elevation - blur(elevation, 19)
@@ -124,11 +125,14 @@ def surface(features, elevation, houses, water, cliffs, stones, cache, out):
                     box(-870,-1576,-730,-1490),box(262,-143,607,92),
                     box(-400,-560,218,158),box(752,925,927,1200)])
     keep = np.minimum(keep,length_to(haul))
+    # src/crags.js builds these faces and the blocks below them.
+    faces = [LineString([p[:2] for p in line]) for _, line in features.get('crags', [])]
+    face = length_to(burn(faces)) if faces else np.full(shape, 99.)
     rng = np.random.default_rng(61123)
     blocks = []
     # Each location is a group of fractured ledges, not a polygon perimeter.
     for kind, area, rate in [(0,natural,0.041), (1,broken,0.095)]:
-        select = (rng.random(shape)<area*rate) & (area>.19) & (keep>=12) & ~reserve
+        select = (rng.random(shape)<area*rate) & (area>.19) & (keep>=12) & ~reserve & (face>9)
         for row,col in zip(*np.nonzero(select)):
             x,z = int(col)*4-2800, int(row)*4-2800
             if max(abs(x),abs(z))>2550:continue

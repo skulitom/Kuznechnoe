@@ -1,0 +1,116 @@
+// Quarry benches and natural cliffs, traced from the survey by tools/crags.py.
+// Each face is split into upright columns between joints. This module only holds
+// positions and heights, so walking and the tests need no graphics.
+export const capDepth = 8.3
+const { hypot, min, max, floor: whole, abs } = Math
+
+function numbers(seed) {
+  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+}
+
+// Slow swells along a face, for buttresses and recesses.
+const swell = (s, k) => 0.62 * Math.sin(s * 0.31 + k) + 0.38 * Math.sin(s * 0.83 + 2.1 * k)
+
+export function cragPlan(crags = [], H, blocked = () => false) {
+  const columns = [], fallen = [], bins = new Map()
+  crags.forEach(([cut, ...n], order) => {
+    const rand = numbers((n[0] * 7919 + n[1] * 104729 + 17) >>> 0)
+    const line = [], along = [0]
+    for (let i = 0; i < n.length; i += 4) line.push(n.slice(i, i + 4).map((v) => v / 10))
+    for (let i = 1; i < line.length; i++)
+      along.push(along[i - 1] + hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]))
+    const length = along.at(-1)
+    let k = 0
+    const at = (s) => {
+      s = max(0, min(length, s))
+      while (k > 0 && along[k] > s) k--
+      while (k < line.length - 2 && along[k + 1] < s) k++
+      const t = (s - along[k]) / (along[k + 1] - along[k] || 1)
+      return line[k].map((v, i) => v + (line[k + 1][i] - v) * t)
+    }
+    const turn = rand() * 6.28
+    // The height joints run through neighbouring columns with a slight dip.
+    const dip = (rand() - 0.5) * 0.09
+    const beds = []
+    for (let y = -40; y < 60; ) beds.push((y += cut ? 1 + 3.4 * rand() ** 1.4 : 0.8 + 2.3 * rand() ** 1.3))
+    let s = 0, before
+    while (s < length - 0.5) {
+      const w = min(length - s, cut ? 1.1 + 3.6 * rand() ** 1.7 : 1.1 + 3.4 * rand() ** 1.5)
+      const m = s + w / 2
+      const [x, z, top, foot] = at(m), [a, b] = at(m - 2.4), [c, d] = at(m + 2.4)
+      const l = hypot(c - a, d - b) || 1, tx = (c - a) / l, tz = (d - b) / l
+      const rise = max(2, min(30, top - foot))
+      // Low faces need less batter to cover the foot of the cut.
+      const out = 1.05 + 1.05 * swell(m, turn) * min(1, rise / 7) + (cut ? 0.95 : 0.7) * (rand() - 0.5)
+      const lean = (cut ? 0.15 : 0.1) + 0.07 * rand()
+      const bend = before ? abs(tx * before.tz - tz * before.tx) : 0
+      const column = {
+        cut, x, z, tx, tz, nx: -tz, nz: tx, top, foot: top - rise, rise, out, lean, order, slope: dip,
+        half: w / 2 + 0.05 + bend * (out + 1) * 0.6, s: m, w,
+        reach: out + lean * rise + 0.35, back: H(x + tz * capDepth, z - tx * capDepth),
+        crown: (rand() - 0.42) * (cut ? 0.34 : 0.62),
+        beds: beds.map((y) => y + foot + dip * m).filter((y) => y > top - rise - 0.4 && y < top - 1.1),
+      }
+      column.before = before?.order === order ? before : null
+      columns.push(column)
+      before = column
+      s += w
+      // Blocks that have come off the face lie close to its foot.
+      const pile = cut ? max(0, min(9, H(x - tz * 3, z + tx * 3) - H(x - tz * 14, z + tx * 14))) : 0
+      const pieces = cut ? 0.6 + (2.6 + 0.7 * pile) * rand() : 2.4 * rand() ** 1.6
+      for (let i = 0; i < pieces; i++) {
+        const r = cut ? 0.28 + 1.15 * rand() ** 2.4 : 0.34 + 1.45 * rand() ** 2.2
+        const u = (rand() - 0.5) * w, v = column.reach + r * 0.35 + (cut ? 3.6 + 1.5 * pile : 4.6) * rand() ** (pile > 2 ? 1.2 : 2.1)
+        const X = x + tx * u + column.nx * v, Z = z + tz * u + column.nz * v
+        const spin = 6.283 * rand(), flat = 0.5 + 0.42 * rand(), deep = 0.62 + 0.36 * rand()
+        if (!blocked(X, Z, null, r + 0.4)) fallen.push({ x: X, z: Z, r, spin, flat, deep, cut })
+      }
+    }
+  })
+  const key = (x, z) => whole(x / 12) * 1024 + whole(z / 12)
+  for (const c of columns) {
+    const far = c.reach + 0.3, X = [], Z = []
+    for (const u of [-c.half, c.half]) for (const v of [-capDepth, far]) {
+      X.push(c.x + c.tx * u + c.nx * v)
+      Z.push(c.z + c.tz * u + c.nz * v)
+    }
+    for (let i = whole(min(...X) / 12); i <= whole(max(...X) / 12); i++)
+      for (let j = whole(min(...Z) / 12); j <= whole(max(...Z) / 12); j++) {
+        const k = i * 1024 + j
+        if (!bins.has(k)) bins.set(k, [])
+        bins.get(k).push(c)
+      }
+  }
+  // Brow, from the lip back to the ground behind it.
+  const brow = (c, d) => {
+    const lip = c.out - 0.25 - d
+    if (lip < 0.8) return c.top - 0.55 + 0.45 * max(0, lip) / 0.8
+    const t = max(0, min(1, (-d - 3.4) / (capDepth - 3.4)))
+    return c.top - 0.1 + c.crown * min(1, (lip - 0.8) / 2) * (1 - t) + (c.back - c.top) * t * t * (3 - 2 * t)
+  }
+  function find(x, z, use) {
+    const near = bins.get(key(x, z))
+    if (!near) return
+    for (const c of near) {
+      const a = x - c.x, b = z - c.z
+      if (abs(a * c.tx + b * c.tz) > c.half) continue
+      const d = a * c.nx + b * c.nz
+      if (d > -capDepth && d < c.reach) use(c, d)
+    }
+  }
+  function level(x, z, ground) {
+    let y = ground
+    find(x, z, (c, d) => {
+      const lip = c.out - 0.25
+      y = max(y, d < lip ? brow(c, d) : c.top - 0.55 - (c.rise - 0.4) * (d - lip) / (c.reach - lip))
+    })
+    return y
+  }
+  // Open rock at the lip, on the face and just below it carries no trees.
+  function bare(x, z) {
+    let hit = false
+    find(x, z, (c, d) => { hit ||= d > -1.6 })
+    return hit
+  }
+  return { columns, fallen, level, bare, brow, near: (x, z) => bins.has(key(x, z)) }
+}
