@@ -55,6 +55,7 @@ import { landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
 import { neighbourhoodCats } from './cats.js'
+import { skipStill } from './stillScene.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
 import { town, mix, dist } from './model.js'
 
@@ -89,6 +90,7 @@ export async function createWorld(canvas, townData, progress) {
   // The world frame never moves. Let each animated child update its own
   // transform without forcing every fixed mesh to multiply by identity.
   scene.matrixAutoUpdate = false
+  skipStill(scene)
   const geography = Promise.all([townData, binary('height'), binary('trees'), binary('stonemason')])
   // Start downloads in dependency order. Building projections and canvas
   // paint need source pixels. Ground and product maps only need handles
@@ -203,7 +205,7 @@ export async function createWorld(canvas, townData, progress) {
   const gardenPond = findPond(data.lakes)
   const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
   const crags = cragPlan(data.crags, H, roads.blocked)
-  cragMeshes(scene, crags, season, assets)
+  const cliffs = cragMeshes(scene, crags, season, assets)
   const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, crags.fallen)
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)
@@ -226,7 +228,7 @@ export async function createWorld(canvas, townData, progress) {
       bog.opening(x, z) ||
       streams.inside(x, z, 1.05) ||
       mask[i + 1] > 58 ||
-      mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 102
+      mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 118
     )
   }
   function floor(x, z) {
@@ -387,6 +389,7 @@ export async function createWorld(canvas, townData, progress) {
     weatherFX(state, time, indoors)
     railway.update(camera.position)
     rockFloor.showRubble(camera.position)
+    cliffs.focus(camera.position)
     updateTrain(camera.position, state)
     updateMarket(camera.position, state, reduced ? null : time)
     updateSunShop(camera.position, state)

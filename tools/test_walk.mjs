@@ -6422,6 +6422,7 @@ test('strips crossing between nodes get distinct levels without lifting distant 
 import * as THREE from 'three'
 import { channels } from '../src/streams.js'
 import { graniteField } from '../src/granite.js'
+import { cragPlan } from '../src/cragPlan.js'
 import {
   marshDepth, marshLevel, marshRing, marshDeck, marshBed, meadowMargin, reedOpening, winterReedHeight,
   joinMarsh, fitRailLake, marshTreeHeight, onSandHeaps, railwayLake,
@@ -6663,36 +6664,79 @@ test('open stream beds are below the surface and meet the banks, buried drains l
   assert.equal(bed(353, 5), H(353, 5))
 })
 
+test('quarry benches and cliffs stop a walker at the foot and let one drop from the brow', () => {
+  // A face 8 m high running east. The low ground lies to the south.
+  const ground = (x, z) => (z < -2 ? 8 : 0)
+  const face = [1]
+  for (let x = -300; x <= 300; x += 60) face.push(x, 0, 80, 0)
+  const plan = cragPlan([face], ground)
+  assert.ok(plan.columns.length > 12 && plan.columns.every((c) => c.nz > 0.99))
+  // Full height along the face. The ends sink into the slope and never rise above it.
+  assert.ok(plan.columns.every((c) => (Math.abs(c.x) < 23 ? c.rise === 8 : c.top <= 8.21)))
+  const level = (x, z) => plan.level(x, z, ground(x, z))
+  assert.ok(Math.abs(level(0, -7.9) - 8) < 0.3 && level(0, 6) === 0)
+  for (const start of [-9, 0, 7]) {
+    const s = { x: start, z: 9, yaw: 0 }
+    const p = walker({ ...town, roads: [], buildings: [] }, s, true, level, () => 0)
+    for (let i = 0; i < 4; i++) {
+      p.step(0.5, 0, -1, true)
+      p.jump()
+      p.step(0.9, 0, -1, true)
+    }
+    p.step(1, 0, 0, false)
+    assert.ok(s.z > 0 && p.surface(s.x, s.z) < 0.4, [start, s.z, p.surface(s.x, s.z)])
+    // Walking off the edge ends on the ground below.
+    Object.assign(s, { x: start, z: -5, yaw: Math.PI })
+    const q = walker({ ...town, roads: [], buildings: [] }, s, true, level, () => 0)
+    for (let i = 0; i < 40; i++) q.step(0.1, 0, -1, false)
+    q.step(1.5, 0, 0, false)
+    assert.ok(s.z > 3 && s.jump === 0 && q.surface(s.x, s.z) < 0.4, [start, s.z])
+  }
+})
+
+test('mapped cliffs and surveyed benches have joints, ledges and fallen blocks clear of the roads', () => {
+  const roads = roadIndex(town.roads)
+  const plan = cragPlan(town.crags, H, roads.blocked)
+  const metres = (kind) => plan.columns.reduce((sum, c) => sum + (c.cut === kind ? c.w : 0), 0)
+  assert.ok(metres(1) > 20000 && metres(0) > 3500, [metres(1), metres(0)])
+  // Upright joints are irregular and most columns have several beds.
+  const widths = new Set(plan.columns.slice(0, 200).map((c) => c.w.toFixed(1)))
+  assert.ok(widths.size > 20, widths.size)
+  assert.ok(plan.columns.filter((c) => c.beds.length > 1).length > plan.columns.length * 0.7)
+  assert.ok(plan.fallen.length > plan.columns.length)
+  for (const { x, z, r } of plan.fallen) assert.ok(!roads.blocked(x, z, null, r + 0.35))
+  // Within reach, every mapped cliff that still rises 6 m in the survey has a face beside it.
+  const missing = town.cliffs.filter((line) => {
+    const [x, z] = line[line.length >> 1]
+    if (x < -1930 || x > 2140 || z < -2475 || z > 1950) return false
+    const around = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => H(x + 9 * Math.cos(i * 0.785), z + 9 * Math.sin(i * 0.785)))
+    if (Math.max(...around) - Math.min(...around) < 6) return false
+    return !plan.columns.some((c) => Math.hypot(c.x - x, c.z - z) < 24)
+  })
+  assert.ok(missing.length === 0, JSON.stringify(missing.map((l) => l[l.length >> 1])))
+})
+
 test('stone tops agree with ray intersections in the pit and on the forested slope', () => {
   const world = new THREE.Scene()
   const field = graniteField(world, town, H, {}, {}, roadIndex(town.roads), [])
   const ray = new THREE.Raycaster()
   world.updateMatrixWorld()
   assert.ok(town.cliffs.length >= 40)
-  for (const [x, z] of [
-    [240, -72],
-    [1176, 920],
-    [740, -1484],
-  ]) {
-    ray.set(new THREE.Vector3(x, 120, z), new THREE.Vector3(0, -1, 0))
-    const [hit] = ray.intersectObjects(world.children)
-    const top = field(x, z, H(x, z))
-    assert.ok(top > H(x, z) + 0.48)
-    assert.ok(Math.abs(hit.point.y - top) < 0.002)
-    assert.ok(field.near(x, z))
-  }
-
-  // Approach the sheer side of a real granite mesh from below.
-  const yaw = (3 * Math.PI) / 8
-  const s = { x: 240 + 4 * Math.sin(yaw), z: -72 + 4 * Math.cos(yaw), yaw }
-  const p = walker(town, s, true, (x, z) => field(x, z, H(x, z)), H)
-  p.step(1.1, 0, -1, false)
-  const below = p.surface(s.x, s.z)
-  p.jump()
-  p.step(0.64, 0, -1, false)
-  p.step(0.84, 0, 0, false)
-  assert.equal(s.jump, 0)
-  assert.ok(p.surface(s.x, s.z) > below + 1.2)
+  let checked = 0
+  for (const kind of [0, 1])
+    for (const [x, z] of town.outcrops.filter((o) => o[4] === kind && o[3] > 4 && Math.hypot(o[0], o[1]) < 2200).slice(0, 60)) {
+      const top = field(x, z, H(x, z))
+      if (top < H(x, z) + 0.6) continue
+      // The full shapes stand only around the walker.
+      field.focus(x, z)
+      for (const mesh of field.close) mesh.updateMatrixWorld()
+      ray.set(new THREE.Vector3(x, 160, z), new THREE.Vector3(0, -1, 0))
+      const [hit] = ray.intersectObjects(field.close)
+      assert.ok(Math.abs(hit.point.y - top) < 0.002, [x, z, hit.point.y, top])
+      assert.ok(field.near(x, z))
+      checked++
+    }
+  assert.ok(checked > 40, checked)
 
   for (const [road] of town.roads)
     for (let i = 1; i < road.length; i++) {

@@ -37,8 +37,12 @@ export function cragPlan(crags = [], H, blocked = () => false) {
     while (s < length - 0.5) {
       const w = min(length - s, cut ? 1.1 + 3.6 * rand() ** 1.7 : 1.1 + 3.4 * rand() ** 1.5)
       const m = s + w / 2
-      const [x, z, top, foot] = at(m), [a, b] = at(m - 2.4), [c, d] = at(m + 2.4)
+      const [x, z, crest, foot] = at(m), [a, b] = at(m - 2.4), [c, d] = at(m + 2.4)
       const l = hypot(c - a, d - b) || 1, tx = (c - a) / l, tz = (d - b) / l
+      // The last few metres sink into the slope, so that no face ends as a free-standing slab.
+      const end = max(0, 1 - min(s, length - s - w) / 6)
+      const behind = max(foot, min(H(x + tz * 2, z - tx * 2), H(x + tz * 5, z - tx * 5)) + 0.2)
+      const top = end ? crest + min(0, behind - crest) * end : crest
       const rise = max(2, min(30, top - foot))
       // Low faces need less batter to cover the foot of the cut.
       const out = 1.05 + 1.05 * swell(m, turn) * min(1, rise / 7) + (cut ? 0.95 : 0.7) * (rand() - 0.5)
@@ -102,7 +106,10 @@ export function cragPlan(crags = [], H, blocked = () => false) {
     let y = ground
     find(x, z, (c, d) => {
       const lip = c.out - 0.25
-      y = max(y, d < lip ? brow(c, d) : c.top - 0.55 - (c.rise - 0.4) * (d - lip) / (c.reach - lip))
+      if (d < lip) return void (y = max(y, brow(c, d)))
+      // Ledges too far apart to jump between. A steady slope could be walked up.
+      const steps = max(1, whole(c.rise / 2.7)), i = whole((d - lip) / (c.reach - lip) * steps)
+      y = max(y, c.top - 0.55 - ((c.rise - 0.55) * (i + 1)) / steps)
     })
     return y
   }

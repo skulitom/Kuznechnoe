@@ -123,7 +123,9 @@ def surface(features, elevation, houses, water, cliffs, stones, cache, out, lift
     # matched hill, ruins, beach and other reference compositions.
     reserve = burn([box(1052,-65,1174,249),box(889,-470,1410,112),
                     box(-870,-1576,-730,-1490),box(262,-143,607,92),
-                    box(-400,-560,218,158),box(752,925,927,1200)])
+                    box(-400,-560,218,158),box(752,925,927,1200),
+                    # The tipped sand and gravel south of the quarry has no bedrock.
+                    box(-60,-1360,440,-940)])
     keep = np.minimum(keep,length_to(haul))
     # src/crags.js builds these faces and the blocks below them.
     faces = [LineString([p[:2] for p in line]) for _, line in features.get('crags', [])]

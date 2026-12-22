@@ -5,6 +5,7 @@ import * as T from 'three'
 import { packGrid } from './pagesAssets.mjs'
 import { channels, restoreGrid, texturePath } from '../src/sceneAssets.js'
 import { billboardTiles, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
+import { skipStill } from '../src/stillScene.js'
 import { graniteField } from '../src/granite.js'
 import { yardRoofs } from '../src/yardRoofs.js'
 import { indexedNormals } from '../src/meshNormals.js'
@@ -196,28 +197,77 @@ test('distant roofs keep all four sheet corners and restore corrugations at high
   assert.equal(geo.index, full)
 })
 
-test('distant rocks keep a cap and restore full triangles for nearby stones and shadows', () => {
-  const scene = new T.Scene(), camera = new T.PerspectiveCamera(80)
+test('fixed scenery is passed over each frame while moving, nested and flagged objects still update', () => {
+  const scene = new T.Scene()
+  scene.matrixAutoUpdate = false
+  skipStill(scene)
+  const fixed = new T.Mesh(), moving = new T.Mesh(), group = new T.Group(), inner = new T.Mesh()
+  fixed.matrixAutoUpdate = group.matrixAutoUpdate = false
+  group.add(inner)
+  scene.add(fixed, moving, group)
+  fixed.matrix.setPosition(1, 2, 3)
+  fixed.matrixWorldNeedsUpdate = true
+  scene.updateMatrixWorld()
+  assert.equal(fixed.matrixWorld.elements[12], 1)
+  let visits = 0
+  const { multiplyMatrices } = fixed.matrixWorld
+  fixed.matrixWorld.multiplyMatrices = function (...m) { visits++; return multiplyMatrices.apply(this, m) }
+  moving.position.x = 5
+  inner.position.y = 7
+  scene.updateMatrixWorld()
+  assert.equal(visits, 0)
+  assert.equal(moving.matrixWorld.elements[12], 5)
+  assert.equal(inner.matrixWorld.elements[13], 7)
+  fixed.matrix.setPosition(9, 0, 0)
+  fixed.matrixWorldNeedsUpdate = true
+  scene.updateMatrixWorld()
+  assert.equal(fixed.matrixWorld.elements[12], 9)
+  assert.equal(visits, 1)
+})
+
+test('a distant group of stones leaves out the ones under a pixel wide, never from the shadows', () => {
+  const scene = new T.Scene()
+  const at = (x, size) => [new T.Matrix4().makeScale(size, size, size).setPosition(x, 0, 0)]
+  graniteField(scene, { outcrops: [] }, () => 0, {}, {}, { blocked: () => true }, Array.from({ length: 60 }, (_, i) => at(-1890 + i, i % 2 ? .8 : 5)))
+  const camera = new T.PerspectiveCamera(75, 1.6, .5, 6300)
+  for (const mesh of scene.children.filter(m => m.castShadow)) {
+    const total = mesh.count
+    camera.position.set(-1890, 2, 10)
+    mesh.onBeforeRender({ domElement: { height: 1080 } }, scene, camera)
+    assert.equal(mesh.count, total)
+    camera.position.set(400, 2, 10)
+    mesh.onBeforeRender({ domElement: { height: 1080 } }, scene, camera)
+    const e = mesh.instanceMatrix.array
+    assert.ok(mesh.count < total && mesh.count > 0, [mesh.count, total])
+    for (let i = 0; i < total; i++) assert.equal(Math.abs(e[i * 16]) > 2, i < mesh.count)
+    mesh.onBeforeShadow()
+    assert.equal(mesh.count, total)
+  }
+})
+
+test('plain stones cast the shadows and full shapes stand only around the walker', () => {
+  const scene = new T.Scene()
+  const at = (x, size) => [new T.Matrix4().makeScale(size, size, size).setPosition(x, 0, 0)]
   const field = graniteField(scene, { outcrops: [] }, () => 0, {}, {}, { blocked: () => false }, [
-    [new T.Matrix4().makeScale(.35, .35, .35)],
+    at(0, .35), at(0, 1), at(-1500, 1),
   ])
-  const chip = scene.children.find(m => !m.castShadow)
-  const slab = scene.children.find(m => m.castShadow && m.geometry === chip.geometry)
-  camera.position.set(5000, 0, 5000)
-  field.showRubble(camera.position)
+  const near = () => field.close.reduce((sum, mesh) => sum + mesh.count, 0)
+  const fixed = scene.children.filter(m => !field.close.includes(m))
+  const chip = fixed.find(m => !m.castShadow), stones = fixed.filter(m => m.castShadow)
+  // Sixteen slabs on the scarp and church ridge are always there.
+  assert.equal(stones.reduce((sum, mesh) => sum + mesh.count, 0), 18)
+  assert.ok(field.close.every(m => !m.castShadow))
+  for (const mesh of stones)
+    assert.ok(mesh.geometry.attributes.position.count < field.close[0].geometry.attributes.position.count / 2)
+  field.showRubble(new T.Vector3(5000, 0, 5000))
   assert.equal(chip.visible, false)
-  slab.onBeforeRender(null, scene, camera)
-  const { index, attributes } = slab.geometry
-  assert.ok(index.count < attributes.position.count)
-  assert.ok(index.array.every(v => v < attributes.position.count))
-  slab.onBeforeShadow()
-  assert.equal(slab.geometry.index, null)
-  slab.onBeforeRender(null, scene, camera)
-  camera.position.copy(chip.boundingSphere.center)
-  field.showRubble(camera.position)
-  chip.onBeforeRender(null, scene, camera)
-  assert.ok(chip.visible && chip.count === 1)
-  assert.equal(chip.geometry.index, null)
+  assert.equal(near(), 0)
+  field.showRubble(new T.Vector3(4, 0, 4))
+  assert.equal(chip.visible, true)
+  assert.equal(near(), 1)
+  field.showRubble(new T.Vector3(-1500, 0, 20))
+  assert.equal(near(), 1)
+  assert.equal(chip.visible, false)
 })
 
 test('weather and lightning reuse shadow depths and retain water visibility results', () => {

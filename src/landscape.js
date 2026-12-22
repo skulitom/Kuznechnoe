@@ -378,6 +378,23 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
         float streak=texture2D(sand,mat2(.111,.052,-.022,.042)*m+offset*.36).r;
         float bare=smoothstep(.06,.87,exposure.r+(vein-.27)*1.67+(chips-.27)*.87);
         vec3 rock=granite(rockP,n,pit,season.z,vViewPosition.z);
+        if(pit<.95){
+          // Turf, moss and needles fill the hollows. Ribs and steeper slabs stay bare.
+          float rib=texture2D(crust,mat2(.021,.008,-.012,.034)*m+offset*.2).g;
+          float tuft=texture2D(crust,m*.17).g;
+          float hold=smoothstep(.06,.34,grade);
+          float turf=smoothstep(.31,.385,rib*.74+tuft*.2+chips*.14-.13*hold)*(1.-pit);
+          // The same colours as the cliffs, from the samples at hand. A call to the full
+          // weathering here adds seconds to the first load.
+          float zone=2.6*(texture2D(crust,rockP.xz*.011+rockP.y*.004).g-.35)+.7*(tuft-.35)+.81;
+          vec3 worn=rock*mix(vec3(1.09,.92,.85),mix(vec3(1.01,.98,.95),vec3(.76,.78,.8),smoothstep(.5,.82,zone)),smoothstep(.1,.45,zone));
+          worn=mix(worn,vec3(.4,.425,.375)*(.55+1.3*grain),.46*smoothstep(.33,.48,tuft+.35*(rib-.35)));
+          worn=mix(worn,vec3(.73,.79,.86)*(.76+.8*grain),.97*season.z*smoothstep(.34,.76,n.y+.5*(grain-.27)+.45*(tuft-.33)));
+          vec3 mat1=mix(vec3(.058,.083,.024),vec3(.135,.112,.05),smoothstep(.24,.44,tuft+.4*(grain-.28)));
+          mat1=mix(mat1,mat1*vec3(1.5,1.02,.72),season.y*.8)*(.5+1.7*grain);
+          mat1=mix(mat1,vec3(.7,.76,.84)*(.75+.7*grain),season.z*.95);
+          rock=mix(rock,mix(worn,mat1,turf*.94),1.-pit);
+        }
         // Sifted fines settle on the flat haul surfaces. The steeper cuts
         // show broken grey stone mixed with exposed granite.
         float fine=smoothstep(.28,.72,streak+wash*.28-.15+vein-.27);

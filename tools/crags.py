@@ -154,7 +154,7 @@ if __name__ == "__main__":
         apart = traced.query(line)[0] > 15
         ok = apart & (sample(still, line) > 0.4)
         parts, count = nd.label(ok)
-        found += [(line[parts == k], int(sample(pit, line[parts == k]).mean() > 0.32)) for k in range(1, count + 1) if (parts == k).sum() > 3]
+        found += [(line[parts == k], int(sample(pit, line[parts == k]).mean() > 0.32)) for k in range(1, count + 1) if (parts == k).sum() > 2]
 
     before = height.copy()
     cut_steps(height, found, still)
@@ -172,7 +172,7 @@ if __name__ == "__main__":
         parts, count = nd.label(tall)
         for k in range(1, count + 1):
             keep = parts == k
-            if keep.sum() < 4:
+            if keep.sum() < 3:
                 continue
             crags.append((cut, np.c_[line, top, foot][keep]))
     long = lambda kind: sum(3 * (len(line) - 1) for cut, line in crags if cut == kind)
