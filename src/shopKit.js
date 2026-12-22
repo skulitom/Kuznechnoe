@@ -154,6 +154,22 @@ export function side({ box, cylinder, produce, panel, sheet, print }, x, d, nx, 
   return w
 }
 
+// Things built to face the front wall, turned to face (nx, nd) instead and
+// placed round (x, d).
+export function facing(kit, x, d, nx, nd) {
+  const w = side(kit, x, d, nx, nd)
+  return {
+    ...kit,
+    box: (u, y, v, w1, h, l, color, angle = 0, tilt = 0, roll = 0) => w.box(u, y, -v, w1, h, l, color, tilt, -roll),
+    cylinder: (u, y, v, r, h, color, tilt = 0, roll = 0) => w.rod(u, y, -v, r, h, color, tilt, -roll),
+    produce: (u, y, v, a, b, l, color, tilt = 0, roll = 0) => w.ball(u, y, -v, a, b, l, color, tilt, -roll),
+    print(id, u, y, v, wide, tall, p = 0, q = -1, color) {
+      const [a, , b] = w.at(u, y, -v)
+      kit.print(id, a, y, b, wide, tall, -p * nd - q * nx, p * nx - q * nd, color)
+    },
+  }
+}
+
 // A flat print on the porch atlas, repeated over its own size in metres.
 export function tiled(faces, uv) {
   return (id, at, wide, deep, color = 0xffffff) => {

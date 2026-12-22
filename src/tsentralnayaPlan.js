@@ -62,7 +62,7 @@ export const attic = [7.78, 8.88, 4.28, 5.74]
 export const annex = { left: 6.6, right: 15.3, out: 3.1, high: 3.42, low: 2.62 }
 export const veranda = { left: 6.75, right: 15.6, out: 6.2, deck: 0.32, rail: 1.24, eave: 2.3 }
 
-export const groceryDoor = [5.35, 6.85, 0.16, 2.36]
+export const groceryDoor = [5.35, 6.85, 0.16, 2.5]
 export const groceryWindows = [[1.7, 3.6, 0.95, 2.4], [8.7, 10.6, 0.95, 2.4]]
 export const everestDoor = [5.05, 6.65, 0.32, 2.44]
 export const everestWindows = [[1.75, 3.45, 0.95, 2.35], [8.25, 9.95, 0.95, 2.35]]
@@ -258,8 +258,8 @@ const block = (x, z, width, depth, a = 0) => {
 }
 export function cornerObstacles() {
   return [
-    // Everest can be walked into and answers for its own walls.
-    ...footprints.slice(0, -1).map(ring => ({ ring })),
+    // Both shops can be walked into and answer for their own walls.
+    ...footprints.slice(0, -2).map(ring => ({ ring })),
     ...greenhouses.map(([x, z, length, width, , a]) => ({ ring: block(x, z, length, width, a) })),
     { ring: block(woodpile[0], woodpile[1], woodpile[2], woodpile[3], woodpile[4]), height: 1.2 },
     ...crates.map(([x, z, w, d, h, a]) => ({ ring: block(x, z, w, d, a), height: h })),

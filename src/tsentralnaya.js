@@ -5,6 +5,7 @@ import { dandelion } from './treePlacement.js'
 import { silicate, silicateTile } from './restHouse.js'
 import { slate, slateRun, slateWidth } from './fireStation.js'
 import { windowPanes } from './everest.js'
+import { entry as groceryEntry } from './gastronomPlan.js'
 import {
   annex, attic, beds, cornerShops, cornerTrees, crates, drive, everest, everestDoor, everestRoof, everestWindows, fieldWall, fruitTrees,
   greenhouses, grocery, groceryDoor, groceryWindows, kerbBlocks, manholes, onCorner, outside, pavingLift, poles,
@@ -487,7 +488,8 @@ export function tsentralnaya({
       solid.face([f.local(l, foot, 0), f.local(r, foot, 0), f.local(r, foot, 0.03), f.local(l, foot, 0.03)], 0x8f8a80)
     }
     const steel = [7.28, 8.26, 0.02, 2.18]
-    wall(front, 0, L, foot, top, [groceryWindows[0], groceryDoor, groceryWindows[1]], masonry)
+    // The door and both windows open on the room inside.
+    wall(front, 0, L, foot, top, [groceryWindows[0], groceryDoor, groceryWindows[1]], masonry, 0xc6c2b5, 0.27)
     plinth(front, 0, groceryDoor[0])
     plinth(front, groceryDoor[1], L)
     wall(southeast, 0, D, foot, top, [steel], masonry)
@@ -542,11 +544,13 @@ export function tsentralnaya({
       rod(northeast.local(u, y, 0.012), northeast.local(u + 0.12 * (random() - 0.3), y + 0.22, 0.012), 0.012, 0xb79c56)
     }
     // Yard front, estimated: a glazed door between two barred windows.
-    sign(front, ...groceryDoor, tiles.glazed, -recess)
-    for (const hole of groceryWindows) {
-      glass(front, hole, tiles.shop)
-      for (let k = 1; k < 9; k++) rod(front.local(hole[0] + (hole[1] - hole[0]) * k / 9, hole[2], 0.01), front.local(hole[0] + (hole[1] - hole[0]) * k / 9, hole[3], 0.01), 0.008, 0xdadcd8)
+    {
+      // The pane over the leaves is fixed in a white frame.
+      const [l, r, lo, hi] = groceryDoor, rail = lo + groceryEntry.height + 0.045
+      for (const y of [rail, hi - 0.03]) front.box((l + r) / 2, y, -0.12, r - l, 0.06, 0.08, 0xe9ebe8)
+      for (const u of [l + 0.03, (l + r) / 2, r - 0.03]) front.box(u, (rail + hi) / 2, -0.12, 0.06, hi - rail, 0.08, 0xe9ebe8)
     }
+    for (const hole of groceryWindows) shopWindow(front, hole, 9, 0xdadcd8)
     sign(front, 4.3, 7.9, 2.56, 3.2, tiles.food, 0.05)
     front.box(6.1, 2.88, 0.02, 3.64, 0.7, 0.05, 0xd2d3cc)
     front.lamp([6.1, 3.5, 0], [6.1, 3.66, 0.62], 0.55)
@@ -588,23 +592,25 @@ export function tsentralnaya({
     gabled(front, { ...everest, width: L, length: D }, (k, along, up, n) => k > 0
       ? new T.Color(1.12 + 0.2 * n, 0.86 + 0.13 * n, 0.55 + 0.25 * n * (1 - up)) : shingle(0.9 + 0.18 * n, 0.03 + 0.05 * n))
     southwest.box(12.2, everestRoof(3.4) - 0.1 + 0.75, -3.4, 0.55, 1.7, 0.55, 0x9d6a53)
-    for (const hole of everestWindows) {
-      windowPanes(front, hole)
-      // Posters stand inside the glass, with their pale backs to the room.
-      for (const [u, v, w, h] of posters) {
-        const k = (hole[1] - hole[0]) / tiles.shop[2], drop = (hole[3] - hole[2]) / tiles.shop[3]
-        const l = hole[0] + u * k, r = l + w * k, hi = hole[3] - v * drop, lo = hi - h * drop
-        front.box((l + r) / 2, (lo + hi) / 2, -0.138, r - l, hi - lo, 0.004, 0xdad5c8)
-        art.face(quad(front, l, r, lo, hi, -0.13), 0xffffff, part([tiles.shop[0] + u, tiles.shop[1] + v, w, h]))
-      }
-      for (let k = 1; k < 8; k++) rod(front.local(hole[0] + (hole[1] - hole[0]) * k / 8, hole[2], 0.01), front.local(hole[0] + (hole[1] - hole[0]) * k / 8, hole[3], 0.01), 0.008, 0x4a4e50)
-    }
+    for (const hole of everestWindows) shopWindow(front, hole, 8, 0x4a4e50)
     sign(front, 4.1, 7.6, 2.62, 3.4, tiles.everest, 0.09)
     front.box(5.85, 3.01, 0.05, 3.54, 0.82, 0.07, 0xb9c0c6)
     front.lamp([8.05, 3.02, 0], [8.05, 3.22, 0.62], 0.55)
     step(front, porches[1])
     for (const [u, w] of [[4.36, 1.45], [7.34, 1.45], [4.36, 0.1], [7.34, 0.1]]) rod(front.local(u, 0, w), front.local(u, 1.2, w), 0.022, 0x54595b)
     for (const u of [4.36, 7.34]) for (const y of [1.2, 0.76]) rod(front.local(u, y, 0.1), front.local(u, y, 1.45), 0.02, 0x54595b)
+  }
+  // A barred window that shows the shop behind it. Posters stand inside the
+  // glass, with their pale backs to the room.
+  function shopWindow(f, hole, bars, iron) {
+    const [left, right, sill, head] = hole, k = (right - left) / tiles.shop[2], drop = (head - sill) / tiles.shop[3]
+    windowPanes(f, hole)
+    for (const [u, v, w, h] of posters) {
+      const l = left + u * k, r = l + w * k, hi = head - v * drop, lo = hi - h * drop
+      f.box((l + r) / 2, (lo + hi) / 2, -0.138, r - l, hi - lo, 0.004, 0xdad5c8)
+      art.face(quad(f, l, r, lo, hi, -0.13), 0xffffff, part([tiles.shop[0] + u, tiles.shop[1] + v, w, h]))
+    }
+    for (let i = 1; i < bars; i++) rod(f.local(left + (right - left) * i / bars, sill, 0.01), f.local(left + (right - left) * i / bars, head, 0.01), 0.008, iron)
   }
   function step(f, { left, right, out, top, tread }) {
     f.box((left + right) / 2, top - 0.4, out / 2, right - left, 0.8, out, 0x9e9a90)

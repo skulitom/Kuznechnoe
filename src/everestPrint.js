@@ -90,7 +90,7 @@ const paperCup = (t, x, y, r) => {
 
 const boats = (t, x, y, k, sail) => { t.shape('#6d4630', [x - 26 * k, y], [x + 26 * k, y], [x + 17 * k, y + 9 * k], [x - 19 * k, y + 9 * k]); t.shape(sail, [x + 2 * k, y - 4 * k], [x + 2 * k, y - 52 * k], [x + 24 * k, y - 4 * k]); t.shape('#ffffff', [x - 2 * k, y - 4 * k], [x - 2 * k, y - 42 * k], [x - 17 * k, y - 4 * k]) }
 
-const draw = {
+export const draw = {
   mural(t, w, h, random) {
     fade(t, 0, 0, w, h, [0, '#4f93c8'], [0.65, '#bfe0ee'], [1, '#e9f3ee'])
     for (let i = 0; i < 9; i++) { const x = random() * w, y = 14 + random() * 60; for (let k = 0; k < 5; k++) t.disc(x + k * 17 - 34, y + abs(k - 2) * 2, 20, '#ffffff70', 7) }

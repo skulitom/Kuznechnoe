@@ -149,7 +149,9 @@ sweets-chocolate | шоколадное печенье «Яшкино» | Yashki
 hanging-peanuts | арахис «Ореховая роща» | Nut Grove peanuts | bag 6
 hanging-toast | сухарики «Воронцовские» | Vorontsovskie croutons | bag 6
 hanging-garlic | «Воронцовские» с чесноком | Vorontsovskie garlic croutons | bag 6
-hanging-cheesePuff | сырные шарики | cheese puffs | bag 6`
+hanging-cheesePuff | сырные шарики | cheese puffs | bag 6
+gazirovka | стакан газировки с сиропом | glass of soda with syrup | drink 3 | 15
+`
 
 // A shelf card gives the price of a kilo. One apple is a good deal less.
 const each = { semerenko: 18, aport: 16, mandarin: 12, lemon: 17, tomato: 24, cucumber: 13 }
@@ -177,8 +179,10 @@ export const mealTime = { drink: 1.9, bite: 1.55, bag: 1.25 }
 export const swallow = { drink: 1.05, bite: .42, bag: .3 }
 export const openTime = .72
 export const again = { drink: { at: 1.34, to: .46 }, bite: { at: 1.12, to: .1435 }, bag: { at: .82, to: 0 } }
-const unwrapped = new Set(['borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
-  'semerenko', 'aport', 'mandarin', 'lemon', 'tomato', 'cucumber', 'kruzhka', 'soktomat', 'sokyabloko', 'sokbereza'])
+// What is served in a glass or a mug.
+export const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza', 'gazirovka'])
+const unwrapped = new Set([...glasses, 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
+  'semerenko', 'aport', 'mandarin', 'lemon', 'tomato', 'cucumber'])
 export const sealed = (id, left) => left === foods.get(id).portions && !unwrapped.has(id)
 // As much as fits in one shopping bag.
 export const roomFor = 99
