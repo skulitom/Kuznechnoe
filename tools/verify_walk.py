@@ -478,18 +478,20 @@ elif hill:
               (1119,-28.4),(1124,-27.82),(1146.2,-19.21),
               (1186.6,-3.72),(1217.3,8.53),(1220.9,8.35)]
 elif woods:
-    # Start at the bin pad. Follow the path over the service road, into
-    # the cut in the bank, through the offset gaps and onto the gravel.
+    # Start at the bin pad. Follow the trail over the service road and round
+    # the corner of the foundations, into the cut in the bank, through the
+    # offset gaps and onto the gravel.
     points = [(1186.881,112.682),(1182.74,110.47),(1181.45,113.62),(1178.9,117.38),
               (1174.1,122.02),(1170,128.2),(1166.08,132.81),(1158.78,137.16),
               (1155.18,140.93),(1149.73,144.63),(1143.62,145.82),(1139.42,149.51),
               (1138.91,154.21),(1131.79,156.18),(1129.1,158.42),(1124.2,162.82),
               (1118.04,164.15),(1114.74,166.28),(1111.37,173.55),(1106.52,177.35),
-              (1097.3,183.8),(1093.8,186.37),(1091.53,191.62)]
+              (1097.3,183.8)]
     angle = math.radians(-61)
     c,s = math.cos(angle),math.sin(angle)
-    path = [(8.44,-14.76),(8.42,-11.35),(8.42,-9.54),(6.35,-4.07),(5.14,-3.56),
-            (3.68,-3.55),(1.06,-3.41),(-1.24,-3.36),(-2.65,-2.88),(-2.72,-.76)]
+    path = [(21.1,-16.45),(16,-17.15),(10.74,-18.32),(10.74,-13.6),(10.74,-11.9),
+            (8.26,-5.3),(6.75,-4.78),(5.37,-4.78),(3.9,-4.7),(1.5,-4.54),(0,-4.54),
+            (-1.6,-4.3),(-3.2,-3.4),(-3.4,-1.5)]
     points += [(1096+c*u-s*v,211+s*u+c*v) for u,v in path]
 elif east:
     # Ascend all forty risers, visit the upper entrances at number 4
@@ -789,7 +791,8 @@ with sync_playwright() as pw:
         assert 28.28 < h[10] < 28.74 and max(h[24:]) < 26.6, h
         print("Ridge bend and inner bay readings", h[10:13], h[-3:])
         # From this room the gravel route ends facing a solid divider.
-        # Turn towards it, test the stop, jump and land in the next room.
+        # Turn towards it, test the stop, climb its 1.16 m wide top and
+        # drop into the next room.
         attempt = page.evaluate("""()=>{
           const read=()=>JSON.parse(render_game_to_text())
           const turn=(29-read().heading)*Math.PI/180
@@ -800,17 +803,18 @@ with sync_playwright() as pw:
           const frames=[read()]
           send('keydown',' ')
           send('keyup',' ')
-          for(let i=0;i<10;i++){advanceTime(90);frames.push(read())}
+          for(let i=0;i<14;i++){advanceTime(90);frames.push(read())}
           send('keyup','w')
           advanceTime(470)
           return frames.concat(read())
         }""")
         offset = [c*(v['x']-1096)+s*(v['z']-211) for v in attempt]
-        assert -.35 < offset[0] < -.2 and offset[-1] > 1.45, offset
-        assert max(v['elevation'] for v in attempt) > 27.2
+        assert -.7 < offset[0] < -.6 and attempt[0]['elevation'] < 26.6 and offset[-1] > 1.45, offset
+        assert any(abs(u) < .58 and v['jump'] == 0 and abs(v['elevation']-28.04) < .04
+                   for u, v in zip(offset, attempt)), [(v['elevation'], v['jump']) for v in attempt]
         assert attempt[-1]['jump'] == 0 and attempt[-1]['elevation'] < 26.6
         assert all(v['mouseLocked'] for v in attempt) and not errors, errors
-        print('Stopped at the wall and jumped across to the next bay')
+        print('Stopped at the wall, stood on top and dropped into the next bay')
         page.screenshot(path=out/'landing.jpg')
     if station:
         h = [v['elevation'] for v in records]
