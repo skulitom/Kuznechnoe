@@ -7545,6 +7545,83 @@ test('scooping requires accessible snow and clicking again throws a gravity-driv
   assert.ok(!s.snowball && !snow.use())
 })
 
+test('only the struck walker gets a brief camera kick, leaving aim and movement untouched', () => {
+  for (const reduced of [false, true]) {
+    const { s, player } = winterWalk()
+    const sounds = []
+    const snow = snowPlay(s, player, kind => sounds.push(kind), reduced)
+    const friend = { slot: 0, x: 0, y: 10, z: -4, yaw: Math.PI, pitch: 0, crouch: 0 }
+    const before = { ...s }
+    snow.receive(friend, 0)
+    snow.step(.17, [friend])
+    assert.equal(snow.balls.length, 1)
+    assert.equal(snow.kick(), null)
+    snow.step(.08, [friend])
+    assert.equal(snow.balls.length, 0)
+    assert.equal(snow.bursts[0].target, 'local')
+    assert.ok(snow.status().hitYou)
+    snow.step(.04, [friend])
+    if (reduced) assert.equal(snow.kick(), null)
+    else {
+      const { pitch, roll } = snow.kick()
+      assert.ok(pitch > .005 && pitch < .02 && Math.abs(roll) < .012)
+    }
+    snow.step(.32, [friend])
+    assert.equal(snow.kick(), null)
+    snow.step(.12)
+    assert.equal(snow.status().hitYou, false)
+    assert.deepEqual(sounds, ['hit'])
+    assert.deepEqual(s, before)
+  }
+})
+
+test('the first walker shields those behind, including in a relayed throw with a host in slot zero', () => {
+  const { snow } = winterWalk()
+  const first = { slot: 1, x: 0, y: 10, z: -4, crouch: 0 }
+  const behind = { ...first, z: -2, slot: 3 }
+  const thrower = { ...first, slot: 0, z: -6, yaw: Math.PI, pitch: 0 }
+  snow.receive(thrower, 0)
+  snow.step(.5, [behind, thrower, first])
+  assert.equal(snow.bursts.length, 1)
+  assert.equal(snow.bursts[0].target, 1)
+  assert.ok(snow.bursts[0].z < -4)
+  assert.equal(snow.kick(), null)
+  assert.ok(!snow.status().hitYou)
+})
+
+test('snowballs catch walkers crossing the flight path, but ignore teleports and ducked heads', () => {
+  for (const [offset, crouch, hit] of [[.55, 0, true], [6, 0, false], [.55, .67, false]]) {
+    const { snow } = winterWalk()
+    snow.takeInHand('snowball')
+    assert.equal(snow.use(), 'throw')
+    const friend = { slot: 2, y: 10, z: -2.55, crouch }
+    snow.step(.1, [{ ...friend, x: -offset }])
+    snow.step(.1, [{ ...friend, x: offset }])
+    assert.equal(snow.status().hit, hit)
+    assert.equal(snow.balls.length, hit ? 0 : 1)
+    assert.ok(!snow.status().hitYou && !snow.kick())
+  }
+})
+
+test('near misses and walls do not shake the camera and leaving winter cancels a hit', () => {
+  const { s, snow, player } = winterWalk()
+  const from = { x: .62, y: 10, z: -3, yaw: Math.PI, pitch: 0, crouch: 0 }
+  snow.receive(from, 1)
+  snow.step(.25)
+  assert.ok(!snow.status().hitYou && snow.balls.length === 1)
+  player.snowBlocked = (x, y, z) => z > -1
+  snow.receive({ ...from, x: 0 }, 1)
+  snow.step(.25)
+  assert.ok(!snow.status().hit && !snow.kick())
+  player.snowBlocked = () => false
+  snow.receive({ ...from, x: 0 }, 1)
+  snow.step(.25)
+  assert.ok(snow.status().hitYou)
+  s.season = 1
+  snow.step(.01)
+  assert.ok(!snow.status().hitYou && !snow.kick())
+})
+
 test('snowballs burst on walls and friends without changing their position', () => {
   const { s, snow, player } = winterWalk()
   const friend = { x: 0, y: 10, z: -3, yaw: Math.PI, pitch: 0, crouch: 0 }

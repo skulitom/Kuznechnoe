@@ -367,7 +367,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (origin && Date.now() >= (link.throws?.get(source) ?? 0)) {
             link.throws ??= new Map()
             link.throws.set(source, Date.now() + 140)
-            if (host) broadcast('throw ' + JSON.stringify(origin), source)
+            if (host) broadcast('throw ' + JSON.stringify(origin), source, true)
             onThrow?.(origin, source)
           }
           return
@@ -498,7 +498,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       } else if (room.links.get(0)?.ready) room.tvRequest = on ? 'tv on' : 'tv off'
     },
     throwSnowball() {
-      if (room?.links.size) broadcast('throw ' + JSON.stringify(sample()))
+      if (room?.links.size) broadcast('throw ' + JSON.stringify(sample()), 0, true)
     },
     launchRocket(shot) {
       if (room?.links.size) broadcast('rocket ' + JSON.stringify(shot), 0, true)

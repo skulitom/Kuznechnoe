@@ -149,10 +149,17 @@ export function snowView(scene, camera, roads, reduced) {
     for (const burst of play.bursts) {
       const t = play.time - burst.born
       for (let i = 0; i < (reduced ? 8 : 24); i++) {
-        const a = i * 2.4, r = (0.6 + (i % 6) * 0.28) * t
-        const size = (0.027 + 0.008 * (i % 4)) * (1 - t / 0.43)
-        const y = Math.max(-0.04, (0.7 + i % 5 * 0.48) * t - 5 * t * t)
-        matrix.makeScale(size, size, size).setPosition(burst.x + r * Math.cos(a), burst.y + y, burst.z + r * Math.sin(a))
+        // Snow hitting a coat fans back towards the thrower. Ground
+        // impacts keep their low, upward spray.
+        const a = i * 2.4, speed = .6 + (i % 6) * .28
+        const size = (.027 + .008 * (i % 4)) * (1 - t / .43)
+        const r = burst.hit ? .035 + speed * t : speed * t
+        const recoil = burst.hit ? (.65 + i % 4 * .38) * t : 0
+        const y = burst.hit ? Math.sin(a) * r + t * (.8 - 4.9 * t)
+          : Math.max(-.04, (.7 + i % 5 * .48) * t - 5 * t * t)
+        const dx = burst.hit ? burst.outX * recoil + burst.outZ * r * Math.cos(a) : r * Math.cos(a)
+        const dz = burst.hit ? burst.outZ * recoil - burst.outX * r * Math.cos(a) : r * Math.sin(a)
+        matrix.makeScale(size, size, size).setPosition(burst.x + dx, burst.y + y, burst.z + dz)
         powder.setMatrixAt(powder.count++, matrix)
       }
     }

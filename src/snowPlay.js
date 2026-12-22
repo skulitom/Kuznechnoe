@@ -9,6 +9,18 @@ export const radius = 0.079
 const gravity = 9.81
 const speed = 17
 const burstLife = 0.43
+const hitRadius = .30 + radius
+
+// A small local camera impulse. Only the most recent hit drives the view,
+// so a volley cannot add up to a violent shake or change the player's aim.
+export function snowKick(age, side, reduced) {
+  if (reduced || age < 0 || age >= .32) return null
+  const fade = (1 - age / .32) ** 2
+  return {
+    pitch: .019 * fade * Math.sin(42 * age),
+    roll: .012 * side * fade * Math.sin(34 * age),
+  }
+}
 
 // Sample distance independently of sound playback, screen refresh and network messages.
 function trail(press) {
@@ -41,9 +53,11 @@ function trail(press) {
   }
 }
 
-export function snowPlay(s, player, sound = () => {}) {
+export function snowPlay(s, player, sound = () => {}, reduced = false) {
   const prints = [], balls = [], bursts = [], marks = []
   const tips = new Map()
+  const previous = new Map()
+  let struck
   let markRevision = 0
   function stowSparkler() {
     s.sparkler = false
@@ -90,6 +104,8 @@ export function snowPlay(s, player, sound = () => {}) {
     if (prints.length) revision++
     prints.length = balls.length = bursts.length = marks.length = 0
     tips.clear()
+    previous.clear()
+    struck = null
     markRevision++
     if (s.snowball) picked = -1
     thrown = -1
@@ -171,7 +187,23 @@ export function snowPlay(s, player, sound = () => {}) {
     }
     return choice
   }
+  // Follow the space a walker crossed between samples, including jumps.
+  // Never sweep a body across the map after a teleport or a change of seat.
+  function body(p, local = false) {
+    const slot = local ? 'local' : (p.slot ?? 0)
+    const seated = local ? !!s.seat : p.seatYaw != null
+    const { x, z } = p
+    const y = local ? player.surface(x, z) + s.jump : p.y
+    const top = y + (seated ? 1.12 : 1.90 - (p.crouch || 0))
+    const bottom = y - (seated ? .43 : 0)
+    const now = { slot, x, z, top, bottom }
+    const last = previous.get(slot)
+    previous.set(slot, now)
+    const from = last && Math.hypot(last.x - x, last.z - z, last.bottom - bottom) < 1.8 ? last : now
+    return { ...now, dx: from.x - x, dz: from.z - z, low: from.bottom - bottom, high: from.top - top }
+  }
   function fly(ball, dt, targets) {
+    const duration = dt
     // Short substeps avoid tunnelling through narrow walls even at low frame rates.
     while (dt > 0) {
       const h = Math.min(dt, 1 / 180)
@@ -183,11 +215,27 @@ export function snowPlay(s, player, sound = () => {}) {
       ball.vy -= gravity * h
       const { x, y, z } = ball
       const ground = player.surface(x, z)
-      const hit = targets.some(target => Math.hypot(x - target.x, z - target.z) < 0.38 &&
-        y >= target.y && y < target.y + (target.seatYaw != null ? 1.12 : 1.9 - target.crouch))
-      if (hit || y <= ground + radius || player.snowBlocked(x, y - radius, z)) {
+      const blocked = y <= ground + radius || player.snowBlocked(x, y - radius, z)
+      const remaining = dt / duration
+      const hit = !blocked && targets.find(p => {
+        if (p.slot === 'local' ? !ball.remote : ball.remote && p.slot === ball.source) return false
+        const dx = x - p.x - p.dx * remaining, dz = z - p.z - p.dz * remaining
+        return dx * dx + dz * dz <= hitRadius * hitRadius &&
+          y + radius >= p.bottom + p.low * remaining && y - radius <= p.top + p.high * remaining
+      })
+      if (blocked || hit) {
+        const burst = { x, y: Math.max(y, Math.min(y + radius, ground)), z, born: time, hit: !!hit }
+        if (hit) {
+          burst.target = hit.slot
+          burst.outX = -ball.vx / speed
+          burst.outZ = -ball.vz / speed
+          if (hit.slot === 'local') {
+            const side = ball.vx * Math.cos(s.yaw) - ball.vz * Math.sin(s.yaw)
+            struck = { time, side: side < 0 ? -1 : 1 }
+          }
+        }
         if (bursts.length >= 10) bursts.shift()
-        bursts.push({ x, y: Math.max(y, Math.min(y + radius, ground)), z, born: time, hit: !!hit })
+        bursts.push(burst)
         if (s.mode === 'walk') sound('hit', Math.hypot(x - s.x, z - s.z))
         return true
       }
@@ -210,6 +258,7 @@ export function snowPlay(s, player, sound = () => {}) {
     }
     const old = revision, oldMarks = markRevision
     const walking = s.mode === 'walk'
+    if (!walking || (struck && time - struck.time >= burstLife)) struck = null
     localTrail(walking ? {
       x: s.x, z: s.z, yaw: s.yaw, jumping: !!s.jump, crouch: s.crouch,
       seatYaw: s.seat?.yaw, climbing: player.climbing, roof: player.onRoof,
@@ -231,24 +280,28 @@ export function snowPlay(s, player, sound = () => {}) {
     }
     const moving = balls.length || bursts.length || lifting || time - thrown < 0.28
     while (bursts.length && time - bursts[0].born >= burstLife) bursts.shift()
-    for (let i = balls.length - 1; i >= 0; i--) {
-      const ball = balls[i]
-      const targets = ball.remote ? friends.filter(p => p.slot !== ball.source) : friends
-      if (ball.remote && walking) targets.push({
-        x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump, crouch: s.crouch, seatYaw: s.seat?.yaw,
-      })
-      if (fly(ball, dt, targets)) balls.splice(i, 1)
+    if (balls.length) {
+      const targets = friends.map(p => body(p))
+      if (walking && balls.some(b => b.remote)) targets.push(body(s, true))
+      for (const slot of previous.keys()) {
+        if (!targets.some(p => p.slot === slot)) previous.delete(slot)
+      }
+      for (let i = balls.length - 1; i >= 0; i--) {
+        if (fly(balls[i], dt, targets)) balls.splice(i, 1)
+      }
+      if (!balls.length) previous.clear()
     }
     const fading = (prints.length && time - prints[0].born > printLife - 7) ||
       (marks.length && (time - marks[0].born > markLife - 10 || time - marks.at(-1).born < 1.5))
     return burning || !!moving || old !== revision || oldMarks !== markRevision ||
       !!(fading && Math.floor(time * 12) !== Math.floor((time - dt) * 12))
   }
+  const kick = () => struck ? snowKick(time - struck.time, struck.side, reduced) : null
   return {
-    prints, balls, bursts, step, action, use, clear, ground: player.snowGround,
+    prints, balls, bursts, step, action, use, clear, ground: player.snowGround, kick,
     marks, lightSparkler, releaseSparkler, stowSparkler, takeInHand,
     get markRevision() { return markRevision },
-    receive: (pose, slot) => launch(pose, true, slot),
+    receive: (pose, slot) => launch(pose, true, slot ?? pose.slot ?? 0),
     get time() { return time },
     get revision() { return revision },
     get lift() { return time - picked },
@@ -258,7 +311,7 @@ export function snowPlay(s, player, sound = () => {}) {
       footprints: prints.length, held: !!s.snowball, available: !!s.hasSnowball, action: action() ?? null,
       marks: marks.length, drawing: tips.has('local'), lastMark: marks.at(-1),
       flying: balls.map(({ x, y, z, remote }) => ({ x, y, z, remote })),
-      bursts: bursts.length, hit: bursts.some(b => b.hit),
+      bursts: bursts.length, hit: bursts.some(b => b.hit), hitYou: !!struck, kick: kick(),
     }),
   }
 }

@@ -517,13 +517,14 @@ test('a four-player host relays validated snapshots per recipient, including lat
   assert.deepEqual(throws, [])
   assert.deepEqual(waves, [])
   a.emit('data', 'wave')
+  // A brief backlog can skip a position update, never a one-shot throw.
+  b.dataChannel = { bufferedAmount: 4500 }
   c.emit('data', 'throw ' + poseOf(3))
   assert.deepEqual(a.out, [sent(3, 'throw ' + poseOf(3))])
   assert.deepEqual(c.out, [sent(1, 'wave')])
   assert.deepEqual(b.out, [sent(1, 'wave'), sent(3, 'throw ' + poseOf(3))])
   assert.deepEqual(waves, [1])
   assert.equal(throws[0][1], 3)
-  b.dataChannel = { bufferedAmount: 4500 }
   a.emit('data', 'sky {"weather":"mist"}')
   c.emit('data', 'sky {"timeOfDay":"evening"}')
   a.emit('data', poseOf(8))
@@ -726,6 +727,7 @@ test('held snowballs follow the pose, throws use a validated one-shot origin aft
   c.emit('data', message)
   assert.deepEqual(thrown, [origin])
   assert.equal(received.length, 1)
+  c.dataChannel = { bufferedAmount: 4500 }
   room.throwSnowball()
   assert.equal(c.out.at(-1), message)
 })

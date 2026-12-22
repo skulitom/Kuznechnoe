@@ -321,6 +321,11 @@ export async function createWorld(canvas, townData, progress) {
         camera.rotateZ(motion.roll)
       }
     }
+    const kick = mode === 'walk' && !reduced && snow?.kick()
+    if (kick) {
+      camera.rotateX(kick.pitch)
+      camera.rotateZ(kick.roll)
+    }
     showSnow(state, snow, !state.wave && !state.binoculars && !cats.petting, slot)
     showFireworks(shells, state.planted, others)
     showDrops(drops)
