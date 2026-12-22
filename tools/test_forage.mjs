@@ -1,12 +1,13 @@
-// Wild strawberries, burdock and dandelions: picking, eating, throwing, blowing.
+// Wild berries, burdock and dandelions: picking, eating, throwing, blowing.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { EventEmitter } from 'node:events'
 import * as T from 'three'
-import { burdockStands, clearPatches, crops, cropAt, dandelionPatches, dryBurs, handful, isFind, ripe, strawberryPatches, wildSpots } from '../src/foragePlan.js'
+import { blueberryPatches, burdockStands, clearPatches, crops, cropAt, dandelionPatches, dryBurs, findIds, findOrder, finds, handful, isFind, mouthful, raspberryPatches, ripe, strawberryPatches, wildSpots } from '../src/foragePlan.js'
 import { blowTime, breathAt, breathFor, dandelionPlay, fluffLeft, inPuff, maxSeeds, puffs, readBlow } from '../src/dandelion.js'
 import { clockModel } from '../src/forageModel.js'
+import { findsHand } from '../src/carryHand.js'
 import { bodyParts, eatTime, foragePlay, looseLife, maxWorn, readBur, readStick, readWorn, throwTime, wornLife, writeStick, writeWorn } from '../src/forage.js'
 import { forageView } from '../src/forageView.js'
 import { forageLevel, forageSound, forageSounds } from '../src/forageSound.js'
@@ -25,6 +26,8 @@ const none = () => null
 const berry = { kind: 'strawberry', x: 0, z: -1.2, y: 7, size: 1, seed: .4, yaw: 0, crop: 0b111 }
 const bush = { kind: 'burdock', x: 0, z: -1.6, y: 7, size: 1, seed: .4, yaw: 0, crop: (1 << crops.burdock.most) - 1 }
 const clock = { kind: 'dandelion', x: 0, z: -1.2, y: 7, size: 1, seed: .4, yaw: 0, crop: 0b111 }
+const low = { kind: 'blueberry', x: 0, z: -1.2, y: 7, size: 1, seed: .4, yaw: 0, crop: 0b111111 }
+const cane = { kind: 'raspberry', x: 0, z: -1.4, y: 7, size: 1, seed: .4, yaw: 0, crop: 0b1111 }
 function gatherer({ season = 1, plants = [berry, bush], wall = () => false, lake = none, chance = .9, ...more } = {}) {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: .9, crouch: 0, jump: 0, bob: 0, season }
   const player = { surface: () => 7, snowBlocked: wall, waterAt: lake, velocity: () => ({ x: 0, z: 0 }), climbing: false }
@@ -49,18 +52,24 @@ const lookAt = (s, p, y) => {
 test('every patch grows on open ground that can be reached', () => {
   const under = footing(eastMap(JSON.parse(readFileSync('public/geo/town.json'))))
   const plants = wildSpots()
-  assert.ok(strawberryPatches.length > 60 && burdockStands.length > 50 && dandelionPatches.length > 100)
+  assert.ok(strawberryPatches.length > 60 && burdockStands.length > 50 && dandelionPatches.length > 100 && blueberryPatches.length > 90 && raspberryPatches.length > 80)
   assert.deepEqual(plants, wildSpots(), 'the same for everyone')
   const hard = new Map()
   for (const p of plants) {
     assert.ok(p.x > bounds.west + 2 && p.x < bounds.east - 2 && p.z > bounds.north + 2 && p.z < bounds.south - 2, `${p.kind} ${p.x} ${p.z}`)
     assert.ok(p.crop > 0 && p.crop < 1 << crops[p.kind].most)
+    assert.ok(p.crop >= 1 << crops[p.kind].bunch * (crops[p.kind].least ?? 1) - 1, 'always worth stopping for')
     const ground = under({ x: p.x, z: p.z, season: 1 })
     if (!['grass', 'litter', 'earth'].includes(ground)) hard.set(ground, [...hard.get(ground) ?? [], [p.kind, Math.round(p.x), Math.round(p.z)]])
   }
   assert.deepEqual([...hard], [])
-  for (const [list, gap] of [[strawberryPatches, 8], [burdockStands, 8], [dandelionPatches, 30]])
+  for (const [list, gap] of [[strawberryPatches, 8], [burdockStands, 8], [dandelionPatches, 30], [blueberryPatches, 40], [raspberryPatches, 50]])
     list.forEach(([x, z], i) => list.slice(i + 1).forEach(([a, b]) => assert.ok(Math.hypot(x - a, z - b) > gap, `${x} ${z}`)))
+  // Different plants do not grow through each other.
+  const all = [strawberryPatches, burdockStands, dandelionPatches, blueberryPatches, raspberryPatches]
+  for (const list of [blueberryPatches, raspberryPatches])
+    for (const [x, z] of list)
+      for (const other of all) if (other !== list) assert.ok(other.every(([a, b]) => Math.hypot(x - a, z - b) > 4), `${x} ${z}`)
   assert.ok(wildSpots((x, z, kind) => kind === 'burdock').every(p => p.kind === 'burdock'))
 })
 
@@ -72,6 +81,7 @@ test('tall grass makes way for a patch and the rest stays', () => {
 
 test('each plant has its season', () => {
   assert.deepEqual([0, 1, 2, 3].map(n => cropAt('strawberry', n)), [false, true, false, false])
+  for (const kind of ['blueberry', 'raspberry']) assert.deepEqual([0, 1, 2, 3].map(n => cropAt(kind, n)), [false, true, false, false])
   assert.deepEqual([0, 1, 2, 3].map(n => cropAt('burdock', n)), [false, true, true, true])
   assert.deepEqual([0, 1, 2, 3].map(n => cropAt('dandelion', n)), [true, true, false, false])
   // Only the first head of a plant has gone to seed in spring.
@@ -109,6 +119,69 @@ test('berries are picked one at a time, eaten, and grow back', () => {
   s.x = 0
   run(.1)
   assert.equal(play.target(), berry)
+})
+
+test('blueberries come and go three at a time, raspberries one by one', () => {
+  const { s, play, run } = gatherer({ plants: [low, cane] })
+  lookAt(s, low, 7.2)
+  assert.equal(play.target(), low, 'the low bush, not the canes behind it')
+  assert.equal(play.pick(), 'blueberries')
+  assert.equal(play.pick(), 'blueberries')
+  assert.equal(s.blueberries, 6)
+  lookAt(s, cane, 7.95)
+  assert.equal(play.target(), cane)
+  for (let i = 1; i <= 4; i++) {
+    assert.equal(play.pick(), 'raspberries')
+    assert.equal(s.raspberries, i)
+  }
+  assert.equal(play.pick(), undefined)
+  s.finds = 'blueberries'
+  s.blueberries = 5
+  assert.ok(play.use())
+  // What is in the mouth stays what it was when the hand changes.
+  run(.1)
+  s.finds = 'raspberries'
+  assert.equal(play.use(), undefined)
+  run(eatTime)
+  assert.deepEqual([s.blueberries, s.raspberries], [2, 4])
+  s.finds = 'blueberries'
+  assert.ok(play.use())
+  run(eatTime + .1)
+  assert.equal(s.blueberries, 0, 'the last two together')
+  assert.equal(play.use(), undefined)
+  s.finds = 'raspberries'
+  assert.ok(play.use())
+  run(eatTime + .1)
+  assert.equal(s.raspberries, 3)
+  assert.equal(play.status().eaten, 3)
+  assert.deepEqual([s.berries, s.burs, s.clocks], [0, 0, 0])
+})
+
+test('everything gathered has a place in the hand and in the backpack', t => {
+  canvas(t)
+  assert.deepEqual([...findOrder].sort(), [...findIds].sort())
+  // Friends on an earlier version know the first three by these numbers.
+  assert.deepEqual(findIds.slice(0, 3), ['berries', 'burs', 'clocks'])
+  for (const kind in crops) assert.ok(isFind(finds[kind]) && handful[finds[kind]] > 0)
+  for (const id in mouthful) assert.equal(handful[id] % mouthful[id], 0)
+  for (const id of ['berries', 'blueberries', 'raspberries', 'burs']) {
+    const hand = findsHand(id), shown = count => {
+      hand.userData.show(count, false)
+      let n = 0
+      hand.traverseVisible(o => { n += o.isMesh ? 1 : 0 })
+      return n
+    }
+    const empty = shown(0)
+    for (const n of [1, 2, 3, 5]) assert.equal(shown(n), empty + n, id)
+    assert.ok(shown(handful[id]) > empty + 4)
+  }
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, immersion: 0, season: 1, eating: .1 }
+  const player = { surface: () => 7, climbing: false, onRoof: false }
+  for (const id of findIds) {
+    const seen = readPosition(JSON.stringify(position({ ...s, finds: id }, player)))
+    assert.equal(seen.finds, id)
+    assert.equal(seen.eating, true)
+  }
 })
 
 test('a handful is the most you carry, and it stays in the season it came from', () => {

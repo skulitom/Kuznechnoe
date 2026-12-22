@@ -42,7 +42,7 @@ import { album, badges, heldItem, slotKeys, themes } from './pocket.js'
 import { secrets } from './secrets.js'
 import { cans } from './sprayPlan.js'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
-import { findIds } from './foragePlan.js'
+import { findOrder, mouthful } from './foragePlan.js'
 import { tr, english } from './language.js'
 import { lakeWallpaper, catPortrait, graniteScene, quarryScene } from './phoneArt.js'
 import { quarryDistance } from './quarry.js'
@@ -249,14 +249,13 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       </div>
       <div class="itemActions"><button data-hold="${id}" ${disabled}>${s.can === id ? putAway : hold}</button></div>
     </div>`
-    const amounts = { berries: s.berries || 0, burs: s.burs || 0, clocks: s.clocks || 0 }
-    const findNames = { berries: tr('Земляника', 'Wild strawberries'), burs: tr('Репьи', 'Burs'), clocks: tr('Одуванчики', 'Dandelions') }
-    const gathered = findIds.filter(id => amounts[id])
+    const amounts = Object.fromEntries(findOrder.map(id => [id, s[id] || 0]))
+    const findNames = { berries: tr('Земляника', 'Wild strawberries'), blueberries: tr('Черника', 'Blueberries'), raspberries: tr('Малина', 'Raspberries'), burs: tr('Репьи', 'Burs'), clocks: tr('Одуванчики', 'Dandelions') }
+    const gathered = findOrder.filter(id => amounts[id]), food = gathered.filter(id => mouthful[id])
     const finds = `<div class="item">
       <div class="entry">${icon(Cherry, 36)}
         <div><b>${gathered.map(id => `${findNames[id]} × ${amounts[id]}`).join('<br>')}</b>
-        <small>${gathered.length > 1 ? tr('Ягоды — съесть, репьи — бросить, на одуванчик — подуть', 'Eat the berries, throw the burs, blow the dandelions') : amounts.berries ? tr('Коснитесь, чтобы съесть', 'Tap to eat one')
-          : amounts.burs ? tr('Бросьте в друга, и репей прицепится', 'Throw one at a friend and it sticks') : tr('Коснитесь, чтобы подуть', 'Tap to blow the seeds away')}</small></div>
+        <small>${food.length === gathered.length ? tr('Коснитесь, чтобы съесть', 'Tap to eat') : gathered.length > 1 ? tr('Ягоды — съесть, репьи — бросить, на одуванчик — подуть', 'Eat the berries, throw the burs, blow the dandelions')          : amounts.burs ? tr('Бросьте в друга, и репей прицепится', 'Throw one at a friend and it sticks') : tr('Коснитесь, чтобы подуть', 'Tap to blow the seeds away')}</small></div>
         ${shortcut('finds')}
       </div>
       <div class="itemActions">${gathered.map(id =>
@@ -315,7 +314,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
     page = view
 
     const itemTypes = 1 + Number(!!(bag.rockets || s.planted.length)) + Number(!!(bag.sparklers || s.sparkler)) + Number(!!s.hasSnowball) + bag.cans.size +
-      crackerIds.filter(id => bag.crackers(id)).length + Number(!!(s.berries || s.burs || s.clocks))
+      crackerIds.filter(id => bag.crackers(id)).length + Number(findOrder.some(id => s[id]))
     const apps = {
       achievements: [tr('Достижения', 'Achievements'), Trophy, bag.earned.size, Object.keys(badges).length],
       cats: [tr('Кошки', 'Cats'), Cat, bag.seen.size, cats.length],
