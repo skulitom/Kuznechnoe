@@ -1,3 +1,23 @@
+export function sampler(d) {
+  const clamp = (t, lo, hi) => Math.min(hi, Math.max(lo, t))
+  const n = Math.sqrt(d.length),
+    step = 5600 / (n - 1)
+  return (x, z) => {
+    let u = clamp((x + 2800) / step, 0, n - 1.00001),
+      v = clamp((z + 2800) / step, 0, n - 1.00001)
+    const col = u | 0, row = v | 0
+    const i = row * n + col
+    u -= col
+    v -= row
+    // The same diagonal as PlaneGeometry, including at rail and path vertices.
+    return (
+      (u + v <= 1
+        ? d[i] * (1 - u - v) + u * d[i + 1] + v * d[i + n]
+        : d[i + n + 1] * (u + v - 1) + (1 - v) * d[i + 1] + (1 - u) * d[i + n]) * 0.01
+    )
+  }
+}
+
 // Offset each link perpendicular to its own heading. The intersection of
 // those two offset lines is the miter. Averaging positions instead would
 // give the longer link more weight and pinch the inside of unequal bends.

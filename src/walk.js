@@ -23,7 +23,7 @@ import { cornerHuts, dormId, dormPorch } from './crossroads.js'
 import { elevations } from './frontage.js'
 import { gardenObstacles } from './pondGardens.js'
 import { shelterObstacles } from './entrancePlan.js'
-import { centreRoofs, centreFences, centreStop, centrePole, centreBin, gardenPoles } from './centrePlan.js'
+import { centreRoofs, centreFences, centrePlatforms, crossingPosts, waysideCross, gardenPoles } from './centrePlan.js'
 import { signalFoot, wirePosts } from './railFootpath.js'
 import { forkPosts } from './pondFork.js'
 import { culvertInlet } from './shoreline.js'
@@ -133,8 +133,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     for (const [hut] of cornerHuts) index(hut.ring)
     for (const { ring } of centreRoofs) index(ring)
     for (const { ring } of centreFences) index({ ring, height: 1.05 })
-    for (const ring of shelterObstacles(centreStop, centrePole)) index(ring)
-    index({ ring: centreBin.ring, height: 0.76 })
+    for (const { stop, pole, bin } of centrePlatforms) {
+      for (const ring of shelterObstacles(stop, pole)) index(ring)
+      index({ ring: bin.ring, height: 0.76 })
+    }
+    for (const post of crossingPosts) index(post.ring)
+    index(waysideCross.ring)
     for (const p of [
       ...easternObstacles(),
       ...centralObstacles(),

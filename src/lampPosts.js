@@ -153,7 +153,9 @@ function* roadLampSites(roads) {
           !inLakeBend(x, z) &&
           Math.hypot(x - 594, z - 823) > 47
         ) {
-          const off = w / 2 + 1.2
+          // Put the lamp stems behind the raised footway and outside the bus bay.
+          const off = w / 2 + (w === 7.5 && x > 1028 && x < 1240 && z > 150 && z < 368
+            ? (x > 1057 && x < 1080 ? 10.5 : 2.9) : 1.2)
           yield [x - Math.sin(ang) * off, z + Math.cos(ang) * off, ang]
         }
         carry += 39

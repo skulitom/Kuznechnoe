@@ -6,7 +6,7 @@ import { mapStadium } from './stadiumSurface.js'
 import { basin, potRings, courtPaving, beds } from './fountainPlan.js'
 import { yardLane, yardTracks, yardFences, novSheds, workshopRows } from './novYards.js'
 import { stopPad, stopBay, stopShelter, townSign, stopPole } from './entrancePlan.js'
-import { centreRoofs, centreFences, centreStop, centrePad, centreBay, centrePole } from './centrePlan.js'
+import { centreRoofs, centreFences, centrePlatforms, waysideCross } from './centrePlan.js'
 import { mast, radioHut, hutPath, brickHouse, brickPath, workshop, yardEntry, blueStop, platform, layBy } from './mastPlan.js'
 import { walks, seats, press, blueBooth } from './retailPlan.js'
 import { fairDrive, fairPaving, counters, kioskId, pavilions } from './fairPlan.js'
@@ -235,9 +235,16 @@ export function atlas(canvas, data, H) {
       for (const path of cutThroughs) stroke(path, '#f6e3bf', 1.03)
       for (const [path, width] of shopWalks) stroke(path, '#f6e3bf', width)
       for (const ring of stopBay) fill(ring, '#fffef2')
-      for (const bay of centreBay) fill(bay, '#a8a4a0')
-      fill(centrePad.ring, '#d4cfc6')
-      fill(centreStop.ring, '#457761')
+      for (const { apron, pad, stop } of centrePlatforms) {
+        for (const bay of apron) fill(bay, '#a8a4a0')
+        fill(pad.ring, '#d4cfc6')
+        fill(stop.ring, '#457761')
+      }
+      if (s > 1.6) {
+        const { x, z } = waysideCross
+        stroke([[x, z - 1.6], [x, z + 1.6]], '#926534', 0.5)
+        stroke([[x - 1.18, z - 0.54], [x + 1.18, z - 0.54]], '#926534', 0.5)
+      }
       for (const p of centreFences) stroke([p.point(-p.w / 2, 0), p.point(p.w / 2, 0)], '#958565', 0.26)
       for (const p of centreRoofs) fill(p.ring, '#b29475')
       fill(stopPad.ring, '#d4cfc6')
@@ -253,7 +260,7 @@ export function atlas(canvas, data, H) {
       for (let i = 0; i < 2; i++) stroke([mast.ring[i], mast.ring[i+2]], '#744534', Math.max(.29, 1/s))
       stroke([townSign.point(-1.37,0),townSign.point(1.37,0)], '#766452', Math.max(.28,1/s))
       c.fillStyle='#295894'
-      for (const p of [stopPole, centrePole]) c.fillRect(p.x - 2 / s, p.z - 2 / s, 4 / s, 4 / s)
+      for (const p of [stopPole, ...centrePlatforms.map(o => o.pole)]) c.fillRect(p.x - 2 / s, p.z - 2 / s, 4 / s, 4 / s)
       for(const p of walks) fill(p.ring,'#e2ddd4')
       for(const p of seats) fill(p.ring,'#835f48')
       for(const p of [press,blueBooth]) fill(p.ring, p===press?'#ae5a45':'#68869a')

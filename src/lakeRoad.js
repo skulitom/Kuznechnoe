@@ -1,4 +1,6 @@
-import { gardenPoles, onCentreBay, vergePole } from './centrePlan.js'
+import { Color } from 'three'
+import { gardenPoles, onCentreBay, vergePole, centreCrossing, crossingLift, centreLinks, centreWalkLift } from './centrePlan.js'
+import { crossSection, paving } from './paving.js'
 
 // The western shore of Lake Kuznechnoe. Use the paired road and pavement
 // polylines to keep their surfaces and intersections together through the S.
@@ -74,9 +76,11 @@ export function lakeApproach(data) {
   // Join the two road materials on the straight above the stop. Cutting
   // through the turn leaves a triangular gap in the pavement and paint.
   const approach = route.ends[0][0]
-  const join = approach.at(-3).map((v, i) => (v + approach.at(-2)[i]) / 2)
-  const lead = [join, approach.at(-2)]
-  route.ends[0][0] = [...approach.slice(0, -2), join]
+  const turn = approach.findIndex(p => near(p, [1113.1, 289.2]))
+  if (turn < 1) throw Error('Check the church turn after a map update')
+  const join = approach[turn].map((v, i) => (v + approach[turn - 1][i]) / 2)
+  const lead = curve([join, ...approach.slice(turn)]).slice(0, -1)
+  route.ends[0][0] = [...approach.slice(0, turn), join]
   const path = curve(shoulder.line.slice().reverse())
   const way = segments(line),
     side = segments(path)
@@ -102,6 +106,8 @@ export function lakeApproach(data) {
     rect({ x: greenHouse[0], z: greenHouse[1], a: 0.13 }, 3.76, 2.93),
   ]
   function height(x, z, ground) {
+    const lift = centreWalkLift(x, z)
+    if (lift) return ground + lift
     if (!inLakeBend(x, z)) return ground
     for (const s of side) {
       const u = (x - s.x) * s.dx + (z - s.z) * s.dz
@@ -127,13 +133,65 @@ export function lakeApproach(data) {
     poles,
     obstacles,
     walks,
-    roads: data.roads.flatMap((r) => (r === road ? route.ends : r === walk ? shoulder.ends : [r])),
+    roads: data.roads.flatMap(r => {
+      if (r === road) return route.ends
+      if (r === walk) return [shoulder.ends[0]]
+      // Both the lake-side path and the short transverse link are paved below.
+      if (near(r[0][0], [1036.3, 381]) || near(r[0][0], [1090.5, 313.7])) return []
+      return [r]
+    }),
   }
 }
+
+// Mitred pavement, with the same terrain facets as the road. Use the
+// section normals for both edges of a kerb so the blocks meet on turns.
+function centrePavement(grit, asphalt, solid, H) {
+  const concrete = [0xada89d, 0xaba79d, 0xb8b2a7, 0xa49f94, 0xb3afa4]
+  for (const [i, link] of centreLinks.entries()) {
+    const { a, b, size, start, lake, lift } = link
+    const edge = (t, k) => {
+      const [x, z] = crossSection(a, k), [X, Z] = crossSection(b, k)
+      return [x + t * (X - x), z + t * (Z - z)]
+    }
+    const at = (t, k) => [...edge(t, k), k / 1.84 + 0.5, (start + t * size) / 1.79]
+    const grade = (x, z) => H(x, z) + lift(start + (x - a.x) * link.dx + (z - a.z) * link.dz)
+    // Gravel gutter on the lake side, patch asphalt around the forest bay.
+    if (!lake) paving(asphalt, [at(0, 0.9), at(0, 2.1), at(1, 2.1), at(1, 0.9)], 0.074, new Color(0x847f7b), H)
+    const colour = new Color(lake ? 0xb19c8e : 0x999789)
+    const count = Math.ceil(size / 1.25)
+    for (let j = 0; j < count; j++) {
+      const t = j / count, next = (j + 1) / count
+      paving(grit, [at(t, -0.92), at(t, 0.92), at(next, 0.92), at(next, -0.92)], 0, colour, grade)
+      for (const side of [-1, 1]) {
+        const block = (t, offset, y) => {
+          const [x, z] = edge(t, side * offset)
+          return [x, grade(x, z) + y, z]
+        }
+        const A = block(t, 0.835, 0.016), B = block(next, 0.835, 0.016)
+        const C = block(next, 0.995, 0.016), D = block(t, 0.995, 0.016)
+        const tone = (i * 3 + j + side + 1) % concrete.length
+        solid.face([A, B, C, D], concrete[tone])
+        solid.face([D, C, block(next, 0.995, -0.31), block(t, 0.995, -0.31)], 0x848079)
+      }
+    }
+  }
+  // White bars between two clear landings. Keep the road paint out of
+  // the zebra and meet the raised kerbs with short, flush asphalt lips.
+  const at = centreCrossing.point
+  const quad = (u, v, w, d) => [[-w, -d], [-w, d], [w, d], [w, -d]]
+    .map(([a, b]) => [...at(u + a, v + b), 0, 0])
+  for (let j = -4; j <= 4; j++)
+    paving(solid, quad(0, j * 0.81, 1.8, 0.206), 0.115, new Color(0xe5e0cf), H)
+  for (const side of [-1, 1])
+    paving(solid, quad(0, side * 4.055, 2.03, 0.31), crossingLift - 0.004, new Color(0x908b81), H)
+}
+
 export function lakeRoad(
   plan,
   {
     strip,
+    asphalt,
+    roseRoad,
     stationRoad,
     gravel,
     roads,
@@ -158,12 +216,35 @@ export function lakeRoad(
   const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
   strip(gravel, line, 3.85, 0.059, 0x9e8b79, 4.4, -3.37)
   strip(stationRoad, line, 7.91, 0.085, 0x82817e, 7.77)
-  for (const sign of [-1, 1]) strip(roads, line, 0.098, 0.118, 0xbeb8ab, 6, 3.47 * sign)
+  // Interrupt the edge markings at both pull-outs and the church turn.
+  const mark = (from, to, offset) => strip(roads, line.slice(from, to + 1), 0.098, 0.118, 0xbeb8ab, 6, offset)
+  const until = x => line.findIndex(p => p[0] <= x)
+  const before = until(1089), after = until(1085)
+  mark(0, before, -3.47)
+  mark(0, until(1117), 3.47)
+  mark(until(1109), before, 3.47)
+  mark(after, until(1081), -3.47)
+  mark(until(1074), until(1045), -3.47)
+  mark(until(1023), line.length - 1, -3.47)
+  mark(until(1058), line.length - 1, 3.47)
+  mark(0, before, 0)
   const bend = plan.lead.length + plan.way.findIndex(segment => segment.d > 57)
   // Paired solid lines on the approach to the bend beside the stop.
-  for (const side of [-1, 1]) strip(roads, line.slice(0, bend + 1), 0.109, 0.119, 0xd7d2c5, 6, 0.122 * side)
+  for (const side of [-1, 1]) strip(roads, line.slice(after, bend + 1), 0.109, 0.119, 0xd7d2c5, 6, 0.122 * side)
   strip(roads, line.slice(bend), 0.105, 0.119, 0xbcb4a1)
   const grit = new Batch()
+  centrePavement(grit, asphalt, solid, H)
+  // Gravel fans out into the two lowered path ends at the church lane.
+  // Carry the same wheel track coordinates out to its narrower neck.
+  const mouth = [[2.8, 5.76], [4.7, 4.66], [6.7, 4.03], [8.1, 3.22], [10.6, 2.21]]
+  function corner(u, width, side) {
+    const v = width * side
+    return [1077.4 + 0.791 * u - 0.612 * v, 318 + 0.612 * u + 0.791 * v, 0.5 + side * 0.5, u / 4.25]
+  }
+  for (let j = 1; j < mouth.length; j++) {
+    const a = mouth[j - 1], b = mouth[j]
+    paving(roseRoad, [corner(...a, -1), corner(...a, 1), corner(...b, 1), corner(...b, -1)], 0.067, new Color(0xc7a693), H)
+  }
   for (const stretch of walks) {
     strip(grit, stretch, 1.84, 0.194, 0x979384, 1.79)
     const runs = segments(stretch)
@@ -192,9 +273,12 @@ export function lakeRoad(
     s.uniforms.season = season
     s.fragmentShader =
       'uniform vec3 season;\n' +
-      s.fragmentShader.replace(
-        '#include <map_fragment>',
-        'vec3 chips=texture2D(map,vMapUv).rgb;float grit=dot(chips,vec3(.26,.59,.15));diffuseColor.rgb*=mix(vec3(.68,.79,.87)*(.31+grit*2.5),vec3(2.15,2.29,2.49)*(.67+grit),season.z);',
+      s.fragmentShader.replace('#include <map_fragment>', '').replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+          vec3 chips=texture2D(map,vMapUv).rgb;
+          float grit=dot(chips,vec3(.26,.59,.15));
+          diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.68,.79,.87)*(.31+grit*2.5),vec3(.62,.71,.79)*(.67+grit),season.z);`,
       )
   }
   // The white temporary barriers were beside the rock cut in 2019.

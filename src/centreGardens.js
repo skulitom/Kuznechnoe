@@ -3,20 +3,20 @@ import { paving } from './paving.js'
 import { hut } from './pondGardens.js'
 import { shelter } from './townEntrance.js'
 import {
-  centreStop, centrePad, centreBay, centreLift, centrePole, centreBin, onCentreBay,
+  centrePlatforms, forestStop, centreLift, onCentreBay, waysideCross,
   centreHuts, leanTo, glasshouses, centreFences, centreRoofs, centreMeadow,
 } from './centrePlan.js'
 
-function platform(ctx) {
+function platform(ctx, { stop, pad, pole, bin, apron }) {
   const { H, frame, asphalt } = ctx
   const surface = (ring, lift, colour) => paving(asphalt,
     ring.map(([x, z]) => [x, z, x / 5, z / 5]), lift, new Color(colour), H)
-  for (const bay of centreBay) surface(bay, 0.099, 0x83817e)
-  surface(centrePad.ring, centreLift, 0x736f70)
+  for (const bay of apron) surface(bay, 0.099, 0x83817e)
+  surface(pad.ring, centreLift, 0x736f70)
   // Short precast kerbs follow the crossfall. Leave the two path ends flush.
   function kerb(u, v, length, turn) {
-    const [x, z] = centreStop.point(u, v)
-    frame(x, H(x, z), z, centreStop.a + turn).box(0, 0.096, 0, length - 0.008, 0.286, 0.159,
+    const [x, z] = stop.point(u, v)
+    frame(x, H(x, z), z, stop.a + turn).box(0, 0.119, 0, length - 0.008, 0.286, 0.159,
       Math.sin(u * 6 + v) < -0.72 ? 0xaaa69b : 0xc9c5b7)
   }
   for (let i = 0; i < 14; i++) {
@@ -25,11 +25,11 @@ function platform(ctx) {
   }
   for (const u of [-7.2, 7.2]) {
     for (const v of [-0.64, 0.32, 1.28, 3.84]) kerb(u, v, 0.96, Math.PI / 2)
-    const [x, z] = centreStop.point(u, 2.56)
-    frame(x, H(x, z), z, centreStop.a).box(0, 0.077, 0, 0.16, 0.278, 1.6, 0x918e84)
+    const [x, z] = stop.point(u, 2.56)
+    frame(x, H(x, z), z, stop.a).box(0, 0.077, 0, 0.16, 0.278, 1.6, 0x918e84)
   }
-  shelter(ctx, centreStop, centrePole, centreLift, 'Кузнечное', 0)
-  const { x, z, a } = centreBin
+  shelter(ctx, stop, pole, centreLift, 'Кузнечное', stop === forestStop ? centreLift : 0, stop === forestStop)
+  const { x, z, a } = bin
   const { box } = frame(x, H(x, z) + centreLift, z, a)
   for (const s of [-1, 1]) {
     box(0.21 * s, 0.28, 0, 0.04, 0.61, 0.052, 0x343f38)
@@ -37,6 +37,68 @@ function platform(ctx) {
   }
   box(0, 0.41, 0, 0.386, 0.6, 0.397, 0x325441)
   box(0, 0.722, 0, 0.36, 0.03, 0.39, 0x20231e)
+}
+
+function roadsideCross({ H, frame, rod, solid, tops, plants }) {
+  const { x, z, a, w, d } = waysideCross
+  const base = H(x, z)
+  const { local: p, box } = frame(x, base, z, a)
+  const ochre = 0xeaba68
+  box(0, 1.65, 0, 0.143, 3.79, 0.153, ochre)
+  box(0, 3.01, 0, 1.77, 0.132, 0.137, ochre)
+  box(0, 3.29, 0, 0.7, 0.112, 0.129, 0xc99346)
+  // Sloping footrest, small framed icon and dark bands at the bar ends.
+  function plank(x1, y1, x2, y2, half, depth, colour) {
+    const end = (x, y) => [
+      p(x, y - half, -depth), p(x, y + half, -depth),
+      p(x, y + half, depth), p(x, y - half, depth),
+    ]
+    const l = end(x1, y1), r = end(x2, y2)
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4
+      const batch = i === 1 ? tops : solid
+      batch.face([l[i], l[j], r[j], r[i]], colour)
+    }
+    solid.face(l, colour)
+    solid.face(r.reverse(), colour)
+  }
+  plank(-0.254, 1.48, 0.254, 1.15, 0.077, 0.08, ochre)
+  for (const sign of [-1, 1]) {
+    plank(0, 3.6, sign * 1.066, 2.992, 0.034, 0.241, 0xb98c48)
+    plank(0, 3.646, sign * 1.066, 3.038, 0.012, 0.249, 0x786247)
+    for (const [u, y, h] of [[0.762, 3.01, 0.14], [0.254, 3.29, 0.118]])
+      box(sign * u, y, 0, 0.053, h, 0.145, 0x63503b)
+  }
+  box(0, 3.01, 0.087, 0.168, 0.203, 0.033, 0xe0be7c)
+  box(0, 3.01, 0.107, 0.136, 0.176, 0.012, 0x744534)
+  rod(p(0, 3.036, 0.111), p(0, 3.036, 0.116), 0.049, 0xe2b959)
+  rod(p(0, 3.03, 0.116), p(0, 3.03, 0.12), 0.031, 0x75503c)
+  box(0, 2.964, 0.116, 0.086, 0.046, 0.011, 0x464660)
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) box(side * w/2, 0.48, end * d/2, 0.073, 1.37, 0.073, 0x947956)
+    for (const y of [0.28, 0.864]) {
+      box(0, y, side * (d/2 - 0.046), w, 0.054, 0.047, 0x837153)
+      box(side * (w/2 - 0.046), y, 0, 0.047, 0.054, d, 0x837153)
+    }
+    for (let i = -4; i <= 4; i++) {
+      const top = 1.03 + 0.023 * Math.cos(2 * i + side)
+      const colour = [0xa38c66, 0x8c7856, 0xa18b71][(i + 4) % 3]
+      box(i * 0.155, (top + 0.106) / 2, side * d/2, 0.074, top - 0.106, 0.039, colour)
+      if (Math.abs(i) < 4) box(side * w/2, (top + 0.106) / 2, i * 0.148, 0.039, top - 0.106, 0.074, colour)
+    }
+  }
+  // Low growth around the enclosure, deliberately clear of the footway.
+  for (const [u, v, height] of [
+    [-3.4, -1.6, 1.81], [-2.1, -1.31, 2.5], [-1.1, -2.34, 2],
+    [0.7, -2.01, 2.27], [2.2, -1.2, 2.68], [3.6, -1, 2.14], [4.6, -0.81, 1.42],
+  ]) {
+    const q = p(u, 0, v)
+    plants.shrubs.push(q.x, H(q.x, q.z) - 0.09, q.z, height, 5, 0.62, 0.4, 0.75)
+  }
+  for (let i = 0; i < 62; i++) {
+    const q = p(1.08 * Math.sin(i * 2.4), 0, 0.86 * Math.cos(i * 2.4))
+    plants.grass.push(q.x, H(q.x, q.z) - 0.036, q.z, 0.21 + 0.09 * Math.sin(i))
+  }
 }
 
 function glasshouse(p, { H, frame, glass, rod, plants }) {
@@ -223,7 +285,8 @@ export function centreGardens(ctx) {
   const { plants, H, roadLookup } = ctx
   let seed = 251054823
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  platform(ctx)
+  for (const stop of centrePlatforms) platform(ctx, stop)
+  roadsideCross(ctx)
   for (const hutSpec of centreHuts) hut(hutSpec, ctx)
   for (const p of glasshouses) glasshouse(p, ctx)
   plots(ctx)

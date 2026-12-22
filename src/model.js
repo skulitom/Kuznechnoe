@@ -519,6 +519,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   if (shore)
     lakeRoad(shore, {
       strip,
+      asphalt,
+      roseRoad,
       stationRoad,
       gravel,
       roads,

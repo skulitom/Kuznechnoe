@@ -102,7 +102,7 @@ export function pineDistance(x, z) {
 // grades. The low bank, granite crowns and exact levels are reconstructed.
 export function eastGrade(raw, data) {
   churchGrade(raw)
-  centreGrade(raw)
+  centreGrade(raw, data.roads)
   trackGrade(raw)
   railwayGrade(raw)
   const n = Math.sqrt(raw.length),

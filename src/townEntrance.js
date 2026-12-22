@@ -278,22 +278,22 @@ function ironwork({ frame, H, rod, solid, plants }) {
 // Lightweight green shelter, shallow arched roof and inset bench at Ровное.
 export function shelter(
   { frame, rod, H, solid, tops, Batch, scene, surface },
-  hut = stopShelter, pole = stopPole, lift = 0.173, name = 'Ровное', poleLift = lift,
+  hut = stopShelter, pole = stopPole, lift = 0.173, name = 'Ровное', poleLift = lift, galvanized = false,
 ) {
   const { x, z, a } = hut
   const { local: p, box } = frame(x, H(x, z) + lift, z, a)
-  const green = 0x296448,
-    trim = 0x294d40
+  const panel = galvanized ? 0x92999b : 0x296448,
+    trim = galvanized ? 0x60696c : 0x294d40
   for (const u of [-1.88, 1.88]) {
     for (const v of [-0.766, 0.76]) box(u, 1.115, v, 0.072, 2.49, 0.072, trim)
-    box(u, 0.357, 0, 0.049, 0.721, 1.521, green)
+    box(u, 0.357, 0, 0.049, 0.721, 1.521, panel)
     for (const h of [0.755, 1.98, 2.264]) box(u, h, 0, 0.075, 0.049, 1.536, trim)
-    for (let i = -4; i <= 4; i++) box(u, 1.389, i * 0.151, 0.02, 1.24, 0.02, green)
+    for (let i = -4; i <= 4; i++) box(u, 1.389, i * 0.151, 0.02, 1.24, 0.02, panel)
   }
   for (let j = -1; j <= 1; j++) {
     const u = j * 1.246
-    box(u, 1.117, -0.78, 1.224, 2.34, 0.037, green)
-    for (let i = -5; i <= 5; i++) box(u + 0.109 * i, 1.104, -0.752, 0.041, 2.25, 0.038, 0x326e4e)
+    box(u, 1.117, -0.78, 1.224, 2.34, 0.037, panel)
+    for (let i = -5; i <= 5; i++) box(u + 0.109 * i, 1.104, -0.752, 0.041, 2.25, 0.038, galvanized ? 0xa9afb2 : 0x326e4e)
   }
   for (const u of [-0.625, 0.625]) box(u, 1.186, -0.738, 0.06, 2.453, 0.055, trim)
   for (const u of [-1.37, 0, 1.37]) box(u, 0.184, -0.337, 0.074, 0.54, 0.41, trim)
@@ -302,7 +302,7 @@ export function shelter(
   const edge = (u, i) => p(u, 2.315 + Math.sin((Math.PI * i) / 12) * 0.38, -0.977 + (2.084 * i) / 12)
   for (let i = 0; i < 12; i++) {
     const corners = [edge(-2, i), edge(-2, i + 1), edge(2, i + 1), edge(2, i)]
-    tops.face(corners, 0x668273)
+    tops.face(corners, galvanized ? 0x99a4aa : 0x668273)
     for (const u of [-2, -0.64, 0.64, 2]) rod(edge(u, i), edge(u, i + 1), 0.035, trim)
   }
   for (const v of [-0.967, 1.104]) box(0, 2.306, v, 4.062, 0.105, 0.065, trim)

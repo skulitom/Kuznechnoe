@@ -7492,7 +7492,57 @@ import { pavilions, breadDoor } from '../src/fairPlan.js'
 
 import {
   centreStop, centrePad, centreLift, centrePole, centreBin, centreRoofs, centreFences, onCentreBay,
+  forestStop, forestPad, forestBin, forestPole, centreWalks, centreLinks, centreCrossing, crossingPosts, waysideCross,
 } from '../src/centrePlan.js'
+
+test('the church pavements link both stops and the crossing with clear, graded walking lines', () => {
+  const grid = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
+  eastGrade(grid, town)
+  const terrain = sampler(grid)
+  const shore = lakeApproach(town)
+  const floor = (x, z) => localFloor(x, z, shore.height(x, z, terrain(x, z)))
+  const player = walker(town, {}, true, floor, terrain)
+  for (const { line } of centreWalks) checkStationLane(line, player, 0.48)
+  for (const { x, z, dx, dz, size } of centreLinks) {
+    for (let t = 0; t < size; t += 0.18) {
+      const a = x + dx * t, b = z + dz * t
+      const lift = floor(a, b) - terrain(a, b)
+      assert.ok(lift > 0.068 && lift < 0.23, 'step or gap at ' + [a, b])
+      const slope = terrain(a + dz, b - dx) - terrain(a - dz, b + dx)
+      assert.ok(Math.abs(slope) < 0.14, 'bank across pavement at ' + [a, b])
+    }
+  }
+  const at = centreCrossing.point
+  checkStationLane([at(0, -5.28), at(0, 5.28)], player, 1.42)
+  checkStationLane([[1077.4, 318], [1081.6, 321.2], [1092, 329.26]], player, 1.5)
+  for (const u of [-1.6, 0, 1.6]) {
+    for (let v = -5.9; v <= 5.9; v += 0.1) {
+      const [x, z] = at(u, v)
+      assert.ok(Math.abs(floor(x, z) - terrain(x, z) - 0.105) < 0.001, 'raised kerb at ' + [u, v])
+    }
+  }
+  for (const { x, z } of [waysideCross, ...crossingPosts, forestPole, forestBin])
+    assert.notDeepEqual(player.start(x, z, 0), { x, z })
+})
+
+test('the forest-side shelter opens to the pavement and its bench faces the road', () => {
+  const [x, z] = forestStop.point(0, 0.85)
+  const s = { mode: 'walk', x, z, season: 1, yaw: -forestStop.a, pitch: 0.15 }
+  const shore = lakeApproach(town)
+  const floor = (x, z) => localFloor(x, z, shore.height(x, z, H(x, z)))
+  const player = walker(town, s, true, floor, H)
+  checkStationLane([forestStop.point(-7.4, 2.56), forestStop.point(7.4, 2.56)], player, 0.55)
+  for (let u = -7.45; u < 7.45; u += 0.05) {
+    const [a, b] = forestStop.point(u, 2.56)
+    const height = forestPad.contains(a, b) ? centreLift : 0.194
+    assert.ok(Math.abs(floor(a, b) - H(a, b) - height) < 0.001)
+  }
+  assert.ok(player.toggleSeat())
+  const [roadX, roadZ] = forestStop.point(0, 10.9)
+  assert.ok((s.x - roadX) * Math.sin(s.yaw) + (s.z - roadZ) * Math.cos(s.yaw) > 10)
+  assert.ok(player.toggleSeat())
+  assert.deepEqual(player.start(s.x, s.z, 0), { x: s.x, z: s.z })
+})
 
 test('Kuznechnoe Centre has a clear path across the platform and a usable seat facing the road', () => {
   const grid = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))

@@ -51,24 +51,7 @@ export const rand = (() => {
   return () => ((s = (Math.imul(s, 1664525) + 1013904223) | 0) >>> 0) / 4294967296
 })()
 export const clamp = T.MathUtils.clamp
-export function sampler(d) {
-  const n = Math.sqrt(d.length),
-    step = 5600 / (n - 1)
-  return (x, z) => {
-    let u = clamp((x + 2800) / step, 0, n - 1.00001),
-      v = clamp((z + 2800) / step, 0, n - 1.00001)
-    const col = u | 0, row = v | 0
-    const i = row * n + col
-    u -= col
-    v -= row
-    // The same diagonal as PlaneGeometry, including at rail and path vertices.
-    return (
-      (u + v <= 1
-        ? d[i] * (1 - u - v) + u * d[i + 1] + v * d[i + n]
-        : d[i + n + 1] * (u + v - 1) + (1 - v) * d[i + 1] + (1 - u) * d[i + n]) * 0.01
-    )
-  }
-}
+export { sampler } from './paving.js'
 // Reuse two index buffers. Distant cells have a full set of boundary
 // vertices so they meet high resolution tiles without cracks.
 function terrainIndex(n, stride) {
@@ -1414,7 +1397,8 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
             const X = x + (dx * i - dz * inset) / l
             const Z = z + (dz * i + dx * inset) / l
             if (!roads.blocked(X, Z, line, .74) && !onStadium(X, Z, 1) && !onPowerApron(X, Z, .24)
-                && !onForecourt(X, Z) && !beachClearing(X, Z, .2) && !onPioneerPaving(X, Z, .28) && !onShopBay(X, Z, .16))
+                && !onForecourt(X, Z) && !beachClearing(X, Z, .2) && !onPioneerPaving(X, Z, .28)
+                && !onShopBay(X, Z, .16) && !onCentreBay(X, Z, .18))
               positions.push(X, H(X, Z) - .019, Z, .11 + .36 * h)
           }
         }
