@@ -92,7 +92,18 @@ export function installMarket(scene, surface, signs, assets) {
   scene.add(root)
   const slide = vestibule(root, signs)
   let fitted, gate, staff, expected
-  return (eye, state, time) => {
+  // Fit out the building behind the loading screen, or else on approach. No
+  // network calls or scene transitions are needed at the door, including in
+  // the offline edition.
+  function furnish() {
+    if (fitted) return
+    fitted = new T.Group()
+    root.add(fitted)
+    gate = entranceGate(fitted, batch, surface)
+    staff = salesFloor(fitted, surface, assets)
+    return fitted
+  }
+  function update(eye, state, time) {
     const distance = eye.distanceToSquared(root.position)
     root.visible = distance < 650 * 650
     if (!root.visible) return
@@ -101,14 +112,7 @@ export function installMarket(scene, surface, signs, assets) {
       expected = true
       prepareClassics(surface)
     }
-    // Fit out the building only on approach. No network calls or scene
-    // transitions are needed at the door, including in the offline edition.
-    if (distance < 48 * 48 && !fitted) {
-      fitted = new T.Group()
-      root.add(fitted)
-      gate = entranceGate(fitted, batch, surface)
-      staff = salesFloor(fitted, surface, assets)
-    }
+    if (distance < 48 * 48) furnish()
     if (fitted) {
       fitted.visible = distance < 55 * 55
       if (fitted.visible) {
@@ -117,6 +121,7 @@ export function installMarket(scene, surface, signs, assets) {
       }
     }
   }
+  return Object.assign(update, { furnish })
 }
 
 function salesFloor(parent, surface, assets) {

@@ -58,7 +58,7 @@ function floorShade(surface) {
       pixels.data[i + 1] = 118 + 62 * min(1, max(0, flake * 3 - 0.4)) + 26 * curl - 34 * rim
     }
     g.putImageData(pixels, 0, 0)
-  })
+  }, { willReadFrequently: true })
 }
 function lighting(material, lights) {
   material.userData.cabin = true

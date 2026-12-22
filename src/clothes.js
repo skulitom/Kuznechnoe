@@ -176,17 +176,21 @@ export function clothesShop(ctx) {
   dusk.position.set(entry.x, opening.top / 2, -room.front + 0.01)
   root.add(dusk)
   let interior
-  return (eye, state) => {
+  function fitOut() {
+    if (interior) return
+    interior = new T.Group()
+    root.add(interior)
+    furnish(interior, surface, glass)
+    return interior
+  }
+  function update(eye, state) {
     const distance = eye.distanceToSquared(root.position)
     door.rotation.y = clothesDoor.rotation(state)
-    if (!interior && distance < 42 ** 2) {
-      interior = new T.Group()
-      root.add(interior)
-      furnish(interior, surface, glass)
-    }
+    if (distance < 42 ** 2) fitOut()
     if (interior) interior.visible = distance < 54 ** 2
     dusk.visible = !interior?.visible
   }
+  return Object.assign(update, { furnish: fitOut })
 }
 
 function furnish(group, surface, glass) {

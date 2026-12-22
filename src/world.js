@@ -53,6 +53,8 @@ import { cragMeshes } from './crags.js'
 import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { asset, binary, photoURL } from './assets.js'
+import { pictures } from './pictures.js'
+import { drawEverything, programsReady } from './warmUp.js'
 import { landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
@@ -100,31 +102,24 @@ export async function createWorld(canvas, townData, progress) {
   // Start downloads in dependency order. Building projections and canvas
   // paint need source pixels. Ground and product maps only need handles
   // until the first frame, so keep loading those while building the town.
-  let failedImage
-  function batch() {
-    const manager = new T.LoadingManager()
-    const ready = new Promise(resolve => { manager.onLoad = resolve })
-    manager.onError = url => { failedImage = url }
-    return { loader: new T.TextureLoader(manager), ready }
-  }
-  const townImages = batch(), landscape = batch()
+  const images = pictures(small ? 0 : 72)
+  const townImages = images.batch(), landscape = images.batch()
   const assets = {}
-  function texture(name, loader) {
-    const tex = loader.load(asset(texturePath(name)))
+  function texture(name, { load }) {
+    const tex = load(asset(texturePath(name)))
     tex.wrapS = tex.wrapT = T.RepeatWrapping
     tex.anisotropy = 4
     assets[name] = tex
   }
-  for (const name of ['town', 'station', 'school', 'train']) assets[name] = townImages.loader.load(photoURL(name))
-  for (const name of townTextures) texture(name, townImages.loader)
-  const { loader } = landscape
-  for (const name of landscapeTextures) texture(name, loader)
-  const grass = loader.load(asset(texturePath('ground')))
-  const coast = loader.load(asset('geo/shore.png'))
-  const cover = loader.load(asset('geo/cover.png'))
-  assets.haul = loader.load(asset('geo/haul.png'))
-  assets.geology = loader.load(asset('geo/geology.png'))
-  for (const name of ['lemonade', 'korochki']) assets[name] = loader.load(asset('textures/' + name + '.jpg'))
+  for (const name of ['town', 'station', 'school', 'train']) assets[name] = townImages.load(photoURL(name))
+  for (const name of townTextures) texture(name, townImages)
+  for (const name of landscapeTextures) texture(name, landscape)
+  const grass = landscape.load(asset(texturePath('ground')))
+  const coast = landscape.load(asset('geo/shore.png'))
+  const cover = landscape.load(asset('geo/cover.png'))
+  assets.haul = landscape.load(asset('geo/haul.png'))
+  assets.geology = landscape.load(asset('geo/geology.png'))
+  for (const name of ['lemonade', 'korochki']) assets[name] = landscape.load(asset('textures/' + name + '.jpg'))
   const [data, elevation, trees, stonemason] = await geography
   assets.stonemason = stonemason
   await progress('terrain')
@@ -186,14 +181,13 @@ export async function createWorld(canvas, townData, progress) {
     }
     gl.flush()
   }
-  await townImages.ready
-  if (failedImage) throw new Error('Failed to load ' + failedImage)
+  await townImages.ready()
   await progress('town')
   const works = approaches(data, H),
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateClothes, updatePower, updateStairs, stairHeight, rocks, pondRocks, roof } = town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateClothes, updatePower, updateStairs, rooms, stairHeight, rocks, pondRocks, roof } = town(
     scene,
     data,
     H,
@@ -216,8 +210,7 @@ export async function createWorld(canvas, townData, progress) {
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)
   const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze)
-  await landscape.ready
-  if (failedImage) throw new Error('Failed to load ' + failedImage)
+  await landscape.ready()
   const surface = document.createElement('canvas')
   surface.width = surface.height = 1401
   // Read from memory. A canvas on the GPU would wait for every queued upload.
@@ -458,7 +451,25 @@ export async function createWorld(canvas, townData, progress) {
   await progress('lights')
   if (parallel) {
     if (!small) compileShadows(renderer, scene, sun, ambient)
-    await renderer.compileAsync(scene, camera)
+    renderer.compile(scene, camera)
+    gl.flush()
+  }
+  // Furnish the rooms and send the pictures while the programs compile. Later
+  // on, any of this would stop the walk for as long as it takes. A phone has
+  // less memory, so there the rooms wait until somebody comes near.
+  if (!small) {
+    for (const furnish of rooms) {
+      const added = furnish()
+      if (parallel) renderer.compile(added, camera, scene)
+      gl.flush()
+      await progress('lights')
+    }
+    await images.upload(renderer)
+  }
+  if (parallel) await programsReady(renderer)
+  if (!small) {
+    drawEverything(renderer, scene, camera)
+    lake.refresh()
   }
   return {
     cats,
