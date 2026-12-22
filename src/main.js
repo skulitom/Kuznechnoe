@@ -2593,6 +2593,8 @@ async function start() {
         dirty = true
     }
     if (petting && !world.cats.petting) ambience.stopPurr()
+    if (world?.snakes.step(s, dt, friends.others)) dirty = true
+    if (world?.snakes.noticed) bag.unlock('snake')
     if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof)
     if (world?.tv.on) world.tv.update(s, !ambience.enabled, tapeFailed)
     if (flight) {
@@ -2733,6 +2735,7 @@ async function start() {
               snow: snow.status(),
               cat: world.cats.status(s, player.surface),
               cats: world.cats.locations(s),
+              snakes: world.snakes.status(s),
               shop: sunStatus(s) ?? { inside: inShop(x, z), door: s.doorSlide || 0, action: doorAction(s) || null },
               velocity: player.velocity(),
               mouseLocked: document.pointerLockElement === canvas,

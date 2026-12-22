@@ -66,6 +66,8 @@ import { tr, english } from './language.js'
 import { lakeWallpaper, catPortrait, graniteScene, quarryScene } from './phoneArt.js'
 import { quarryDistance } from './quarry.js'
 
+// Lucide has no snake.
+const Snake = [['path', { d: 'M3 20h10.5a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7H15' }], ['path', { d: 'M15 4h2.2a2 2 0 0 1 0 4H15z' }], ['path', { d: 'M19.2 6H21' }]]
 const badgeIcons = {
   steps: Footprints,
   pet: Heart,
@@ -79,6 +81,7 @@ const badgeIcons = {
   farSwim: LifeBuoy,
   ice: ThermometerSnowflake,
   berries: Cherry,
+  snake: Snake,
   snacks: Utensils,
   storm: CloudLightning,
   newYear: TreePine,
