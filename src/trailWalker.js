@@ -5,7 +5,8 @@ import { sparklerModel } from './sparklerView.js'
 import { jacketColor } from './partyPlayers.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
-// The origin is the soles when standing and the plank when seated.
+// The origin is the soles when standing, the plank when seated and the
+// mattress below the eyes when lying down.
 // Local -Z is forward, as it is for the first-person camera.
 export function trailWalker(reduced = false) {
   const group = (parent) => {
@@ -184,6 +185,15 @@ export function trailWalker(reduced = false) {
       hips.position.y = 0.1
       chest.rotation.x = -0.14
     }
+    // Face up along the bed with the feet ahead of the pillow.
+    hips.position.z = p.lying ? -0.76 : 0
+    if (p.lying) {
+      hips.position.y = 0.1
+      hips.rotation.x = Math.PI / 2
+      chest.position.z = 0
+      chest.rotation.x = -0.05
+      head.rotation.x = -T.MathUtils.clamp(Math.PI / 2 + p.pitch, 0, 0.6)
+    }
     if (p.swimming) {
       hips.position.y = 0.115
       chest.rotation.x = -1.18
@@ -213,6 +223,13 @@ export function trailWalker(reduced = false) {
         arm.rotation.x = 0.24
         arm.rotation.z = -side * 0.125
         fore.rotation.x = 0.84
+      }
+      if (p.lying) {
+        leg.rotation.x = shin.rotation.x = 0
+        foot.rotation.x = 0.2
+        arm.rotation.x = -0.02
+        arm.rotation.z = side * 0.12
+        fore.rotation.x = 0.06
       }
       if (p.climbing) arm.rotation.x = 2.45
       if (side === -1) fist.material = material(carrying ? navy : skin)

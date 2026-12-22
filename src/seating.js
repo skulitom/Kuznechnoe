@@ -3,10 +3,13 @@ import { walkers } from './partyPlayers.js'
 const { sin, cos, hypot, abs, min, max, PI } = Math
 const limit = (u, end) => max(-end, min(end, u))
 
+const canRest = s =>
+  s.mode === 'walk' && !s.target && !s.seat && !s.jump && !s.swimming && !s.wading && !s.onIce
+
 // Project onto the usable seat, so a long bench can be approached at either
 // end and two walkers can sit alongside one another.
 export function findSeat(rows, s, surface, blocked, other) {
-  if (s.mode !== 'walk' || s.target || s.seat || s.jump || s.swimming || s.wading || s.onIce) return
+  if (!canRest(s)) return
   let nearest, range = 1.85
   for (const row of rows) {
     const dx = s.x - row.x, dz = s.z - row.z
@@ -16,12 +19,14 @@ export function findSeat(rows, s, surface, blocked, other) {
     const end = row.width / 2 - 0.34
     const along = dx * c + dz * t, across = dz * c - dx * t
     let u = limit(along, end)
-    const d = hypot(along - u, across)
-    if (d > range || s.pitch < -0.68) continue
+    let d = hypot(along - u, across)
     // Looking toward the edge of the seat is enough. Directly against it
     // (or standing on it) the seat can be below the field of view.
     const toward = dx * sin(s.yaw) + dz * cos(s.yaw)
     if (d > 0.82 && toward < 0.22 * d) continue
+    // Couches in one room stand close together. Prefer the one in view.
+    if (row.room) d += 1.2 * (1 - toward / max(d, 0.01))
+    if (d > range || s.pitch < -0.68) continue
     const rise = row.y - surface(s.x, s.z)
     if (rise > 0.96 || rise < -0.64) continue
     const side = -row.back || (across < 0 ? -1 : 1)
@@ -41,12 +46,35 @@ export function findSeat(rows, s, surface, blocked, other) {
     }
     const spot = point((row.back ? 0.105 : 0.04) * side)
     // Check the approach only up to the bench's own collision margin.
-    if (d > 1.1 && blocked(spot.x + (s.x - spot.x) * 0.86 / d, spot.z + (s.z - spot.z) * 0.86 / d)) continue
+    // Rows in a room only have a low table in front of them.
+    if (d > 1.1 && !row.room && blocked(spot.x + (s.x - spot.x) * 0.86 / d, spot.z + (s.z - spot.z) * 0.86 / d)) continue
     const clear = ({ x, z }) => !blocked(x, z) && abs(row.y - surface(x, z) - 0.47) < 0.55
     const exit = [point(side * 0.91), point(side * 1.16), { x: s.x, z: s.z }, point(-side * 0.94)].find(clear)
     if (!exit) continue
     nearest = { ...spot, y: row.y, yaw: Math.atan2(sin(yaw), cos(yaw)), pitch: row.pitch, exit }
     if (row.winter != null) nearest.winter = row.winter
+    range = d
+  }
+  return nearest
+}
+
+// Lie down from anywhere beside a bed, always with the head on the pillow.
+export function findBed(rows, s, blocked, other) {
+  if (!canRest(s) || s.pitch < -0.68) return
+  let nearest, range = 1.5
+  for (const { head, feet, y, yaw, lookYaw, eye, exits } of rows) {
+    const dx = feet.x - head.x, dz = feet.z - head.z
+    // Closest point along the mattress, and how far away it is.
+    const from = ({ x, z }) => {
+      const t = max(0, min(1, ((x - head.x) * dx + (z - head.z) * dz) / (dx * dx + dz * dz)))
+      const u = x - head.x - t * dx, v = z - head.z - t * dz
+      return { u, v, d: hypot(u, v) }
+    }
+    const { u, v, d } = from(s)
+    if (d > range || u * sin(s.yaw) + v * cos(s.yaw) < 0.5 * d) continue
+    if (walkers(other).some(p => p.seatYaw != null && from(p).d < 0.6)) continue
+    const exit = exits.find(p => !blocked(p.x, p.z)) ?? { x: s.x, z: s.z }
+    nearest = { ...head, y, yaw, lookYaw, eye, pitch: -0.1, lying: true, exit }
     range = d
   }
   return nearest

@@ -1,0 +1,27 @@
+import { beds as bedPlan, couches as couchPlan, flatDepth, flatStep } from './flatPlan.js'
+import { flatRoom, halfWidth, rise, stairBay, stairPoint } from './stairPlan.js'
+
+// Place the couches and beds of the flat in the town. Upholstery and
+// blankets are half a metre above its floor.
+const y = stairBay.sill + flatStep * rise + 0.5
+const place = (x, d) => {
+  const [X, z] = stairPoint(halfWidth + x, -flatDepth - d)
+  return { x: X, z }
+}
+
+const couches = couchPlan.map(({ room, x, d, width, faces }) => ({
+  ...place(x, d), a: stairBay.angle - (faces === 'x' ? Math.PI / 2 : 0), width, y, back: -1, pitch: 0.04, room,
+}))
+const beds = bedPlan.map(({ room, head, feet, eye, look, exits }) => {
+  const from = place(...head), to = place(...feet)
+  const yaw = Math.atan2(from.x - to.x, from.z - to.z)
+  return { room, y, eye, head: from, feet: to, yaw, lookYaw: yaw - look, exits: exits.map(p => place(...p)) }
+})
+
+// Walls are thinner than the reach to a seat, so stay within one room.
+export function restingPlaces(s) {
+  const room = s.stairStep === flatStep && flatRoom(s.x, s.z)
+  if (!room) return
+  const here = p => p.room === room
+  return { couches: couches.filter(here), beds: beds.filter(here) }
+}

@@ -261,7 +261,7 @@ function sittingArea(kit, plant) {
   box(0.23, 0.391, 6.053, 0.021, 0.254, 1.208, 0x81a6c9)
   box(-0.055, 0.666, 7.222, 0.472, 0.361, 0.152, 0x3d3737, 0, -0.093)
   face('kitten', -0.055, 0.668, 7.126, 0.449, 0.32, 0, -1)
-  box(0.712, 0.507, 7.093, 0.069, 0.034, 0.179, ink, 0.21)
+  box(1, 0.507, 7.093, 0.069, 0.034, 0.179, ink, 0.21)
   // Elliptical tea trolley with a shelf, remote and glass.
   for (const y of [0.126, 0.36, 0.601]) {
     oval(0.864, y, 6.148, 0.274, 0.035, 0.368, walnut)
@@ -397,7 +397,7 @@ export function bedrooms(kit, plant) {
   box(5.217, 0.447, 3.481, 1.952, 0.074, 0.818, pearl)
   blanket(kit, 'cactusBed', 'cover', true)
   for (const [key, u, z, w, h] of [
-    ['kitten', 4.51, 3.554, 0.48, 0.341],
+    ['kitten', 4.51, 3.8, 0.48, 0.341],
     ['puppy', 5.203, 3.81, 0.398, 0.311],
   ]) {
     box(u, 0.663, z, w, 0.318, 0.115, 0x8c503a)

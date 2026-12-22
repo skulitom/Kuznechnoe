@@ -16,6 +16,7 @@ import {
   TrainFront,
   CircleDot,
   Armchair,
+  BedSingle,
   PersonStanding,
   Camera,
   Info,
@@ -77,6 +78,7 @@ import { nearTV } from './television.js'
 import { powerAction, usePowerDoor, advancePowerDoor } from './substationPlan.js'
 import { inShop, doorAction, slideDoor, useDoor } from './marketPlan.js'
 import { inStairs, stairDoor, apartmentDoor, flatRoom, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
+import { advanceWindows, windowAction } from './casements.js'
 import { inTicketOffice, ticketAction, useTicketDoor, swingTicketDoor } from './ticketPlan.js'
 import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunUpper, sunStatus, rocketStand } from './sunPlan.js'
 import { createWorld, journey } from './world.js'
@@ -239,7 +241,7 @@ function help() {
     <div class="help">
     <p>${icon(Orbit)}<span><b>Обзор</b> Вращайте и наклоняйте камеру левой кнопкой мыши. Масштаб меняется колёсиком или двумя пальцами.</span></p>
     <p>${icon(Move)}<span><b>Перемещение</b> Перетаскивайте вид правой кнопкой мыши или двумя пальцами. Можно использовать стрелки. Двойной щелчок приближает выбранное место.</span></p>
-    <p>${icon(Footprints)}<span><b>Прогулка</b> Идите с помощью WASD (ЦФЫВ) или стрелок. Для бега удерживайте Shift, для прыжка нажмите пробел. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Для ускорения удерживайте Shift или кнопку «Быстрее» на телефоне. Зимой по льду можно ходить. Чтобы присесть на ходу или на бегу, удерживайте C (С). Ctrl используйте со стрелками. Чтобы включить или выключить фонарик, нажмите F (А) или коснитесь его значка. В полноэкранном режиме (G) с захватом мыши браузер может разрешить Ctrl с WASD. Иначе Ctrl+W закрывает вкладку, а Ctrl+Shift+W — окно. Чтобы перелезть через забор или забраться на уступ, прыгните и продолжайте идти вперёд. У низкой крыши повернитесь к краю и прыгните. Если дотянетесь, то подтянетесь автоматически. Кнопка с динамиком или клавиша N (Т) включает и выключает звуки игры, в том числе шум касс в «Пятёрочке» и хруст снега зимой. Щёлкните по сцене, чтобы осматриваться мышью. Esc вернёт курсор. У дверей «Пятёрочки» и «Солнышка» нажмите E (У) или коснитесь кнопки на экране. Так же можно поднять откидную часть прилавка в «Солнышке». Чтобы сесть на скамейку или в кресло электрички, посмотрите на свободное место и нажмите E (У) или коснитесь кнопки «Сесть». Чтобы встать, нажмите E ещё раз, пробел или начните идти. На телефоне двигайтесь джойстиком и поворачивайте камеру пальцем.</span></p>
+    <p>${icon(Footprints)}<span><b>Прогулка</b> Идите с помощью WASD (ЦФЫВ) или стрелок. Для бега удерживайте Shift, для прыжка нажмите пробел. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Для ускорения удерживайте Shift или кнопку «Быстрее» на телефоне. Зимой по льду можно ходить. Чтобы присесть на ходу или на бегу, удерживайте C (С). Ctrl используйте со стрелками. Чтобы включить или выключить фонарик, нажмите F (А) или коснитесь его значка. В полноэкранном режиме (G) с захватом мыши браузер может разрешить Ctrl с WASD. Иначе Ctrl+W закрывает вкладку, а Ctrl+Shift+W — окно. Чтобы перелезть через забор или забраться на уступ, прыгните и продолжайте идти вперёд. У низкой крыши повернитесь к краю и прыгните. Если дотянетесь, то подтянетесь автоматически. Кнопка с динамиком или клавиша N (Т) включает и выключает звуки игры, в том числе шум касс в «Пятёрочке» и хруст снега зимой. Щёлкните по сцене, чтобы осматриваться мышью. Esc вернёт курсор. У дверей «Пятёрочки» и «Солнышка» нажмите E (У) или коснитесь кнопки на экране. Так же можно поднять откидную часть прилавка в «Солнышке». Чтобы сесть на скамейку или в кресло электрички, посмотрите на свободное место и нажмите E (У) или коснитесь кнопки «Сесть». Чтобы встать, нажмите E ещё раз, пробел или начните идти. В квартире на втором этаже дома 4 на улице Новостроек так же можно сесть на диван, прилечь на кровать и открыть окно. На телефоне двигайтесь джойстиком и поворачивайте камеру пальцем.</span></p>
     <p>${icon(Hand)}<span><b>Вместе</b> Нажмите V (М), чтобы помахать рукой. В одной прогулке может быть до четырёх человек. Цвет стрелки совпадает с курткой игрока. У каждого своя карта и камера, а время года, погода, время суток и события общие.</span></p>
     <p>${icon(Rocket)}<span><b>Бенгальские огни и ракеты</b> На втором этаже «Солнышка» посмотрите на ракеты слева или огни справа и нажмите E (У). Выбранный предмет окажется в руке. В наборе по 6 штук бесплатно. Y (Н) — взять бенгальский огонь или убрать. ЛКМ зажигает его. Удерживайте ЛКМ и водите по снегу, чтобы рисовать. Поднесите горящий огонь к незажжённому огню друга, и он тоже загорится. X (Ч) — взять или убрать ракету. На улице нажмите ЛКМ или R (К) дважды, сначала чтобы поставить ракету, затем чтобы поджечь фитиль. Z (Я) — положить ракету для друзей. Подобрать может любой клавишей E. Предметы также доступны в инвентаре телефона.</span></p>
     <p>${icon(Smartphone)}<span><b>Телефон</b> Нажмите Q (Й), чтобы посмотреть достижения, кошек, секреты и инвентарь. Чтобы добавить кошку в альбом, погладьте её клавишей E (У) или нажмите на лапку. В разделе «Кошки → Гости» указано, когда и в какую погоду искать каждую кошку. Для поворота камеры используйте J и L. В режиме прогулки клавиши 1–9 и 0 берут и убирают предметы. Номера можно менять в инвентаре. ЛКМ — посмотреть в бинокль или опустить его, B — быстрый просмотр.</span></p>
@@ -255,7 +257,7 @@ function help() {
     <div class="help">
     <p>${icon(Orbit)}<span><b>Orbit</b> Drag to turn and tilt. Scroll or pinch to zoom.</span></p>
     <p>${icon(Move)}<span><b>Move</b> Right-drag, use two fingers or press the arrow keys. Double-click the ground to move closer.</span></p>
-    <p>${icon(Footprints)}<span><b>Walk</b> Move with WASD or arrows, hold Shift to run and press Space to jump. Walk into a lake to start swimming automatically. Hold Shift or the Faster button on touchscreens to swim faster. In winter you can walk on the ice. Hold C to crouch while walking or running. Ctrl also works with the arrow keys. Press F or tap the flashlight to switch it on or off. For Ctrl with WASD, press G and use mouse look in a browser that allows keyboard lock. Otherwise Ctrl+W can close the tab and Ctrl+Shift+W can close the window. To get over a fence or onto a ledge, jump and keep moving toward it. Face a low roof and jump near the edge to pull yourself up automatically if it’s within reach. Press N or use the speaker button to toggle game sounds, including the tills at Pyaterochka and the crunch of snow in winter. Click the scene to look with your mouse. Esc releases it. Face the doors at Pyaterochka or Solnishko and press E or tap the prompt. Use the same control for the counter hatch in Solnishko. Face a bench or a blue seat on the commuter train, then press E or tap Sit down. To get up, press E again, press Space or start walking. On touchscreens use the stick and swipe to look.</span></p>
+    <p>${icon(Footprints)}<span><b>Walk</b> Move with WASD or arrows, hold Shift to run and press Space to jump. Walk into a lake to start swimming automatically. Hold Shift or the Faster button on touchscreens to swim faster. In winter you can walk on the ice. Hold C to crouch while walking or running. Ctrl also works with the arrow keys. Press F or tap the flashlight to switch it on or off. For Ctrl with WASD, press G and use mouse look in a browser that allows keyboard lock. Otherwise Ctrl+W can close the tab and Ctrl+Shift+W can close the window. To get over a fence or onto a ledge, jump and keep moving toward it. Face a low roof and jump near the edge to pull yourself up automatically if it’s within reach. Press N or use the speaker button to toggle game sounds, including the tills at Pyaterochka and the crunch of snow in winter. Click the scene to look with your mouse. Esc releases it. Face the doors at Pyaterochka or Solnishko and press E or tap the prompt. Use the same control for the counter hatch in Solnishko. Face a bench or a blue seat on the commuter train, then press E or tap Sit down. To get up, press E again, press Space or start walking. In the second-floor flat at 4 Novostroyek you can also sit on the couches, lie on the beds and open the windows. On touchscreens use the stick and swipe to look.</span></p>
     <p>${icon(Hand)}<span><b>Together</b> Press V to wave. Up to four people can walk together. Each arrow matches a player’s jacket. Maps and cameras are independent. Anyone can change the season, weather, time of day and event for everyone.</span></p>
     <p>${icon(Rocket)}<span><b>Sparklers and rockets</b> At the upstairs till in Solnishko, aim at the rockets on the left or sparklers on the right and press E. You hold what you pick and get six of each for free. Y holds or puts away a sparkler. Left-click to light it, then hold and aim at nearby snow to draw. Hold it to a friend’s unlit sparkler to light theirs. X holds or puts away a rocket. Outside, left-click or press R once to plant it and again to light the fuse. Z drops a rocket for anyone to pick up with E. You can also use your phone’s Inventory.</span></p>
     <p>${icon(Smartphone)}<span><b>Phone</b> Press Q for achievements, cats, secrets and inventory. Press E or tap the paw to pet a cat and add it to your album. Check Cats → Visitors for the time, season or weather each visitor needs. J and L turn the camera. In Walk mode, press 1–9 or 0 to hold or put away an item. Change its number in Inventory. With binoculars in hand, click to look through them or lower them. B toggles zoom directly.</span></p>
@@ -1177,7 +1179,7 @@ function interact() {
     dirty = true
     return
   }
-  if (stairDoor.use(s) || apartmentDoor.use(s) || useTicketDoor(s) || useSunDoor(s) || useDoor(s)) {
+  if (stairDoor.use(s) || apartmentDoor.use(s) || player.openWindow() || useTicketDoor(s) || useSunDoor(s) || useDoor(s)) {
     dirty = true
     return
   }
@@ -1193,7 +1195,7 @@ function interact() {
     dirty = true
   } else if (player.toggleSeat(friends.others)) {
     el('status').hidden = true
-    if (!aboard(s.x, s.z) && !inTicketOffice(s.x, s.z)) bag.unlock('bench')
+    if (!aboard(s.x, s.z) && !inTicketOffice(s.x, s.z) && !inStairs(s.x, s.z)) bag.unlock('bench')
     for (const key of ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']) keys.delete(key)
     dirty = true
   }
@@ -1211,7 +1213,7 @@ function syncDoor() {
   }
   const button = el('shopDoor')
   const action = pickupTarget() ? 'pickup' : canUseTV() ? 'tv' : canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) ||
-    ticketAction(s) || sunAction(s) || doorAction(s)
+    windowAction(s) || ticketAction(s) || sunAction(s) || doorAction(s)
   const cat = !action && world?.cats.action(s, player.surface)
   const secret = !action && !cat && player && world?.ship.action(s, walkEye)
   const seat = s.seat || (!action && !cat && !secret && player?.seatAction(friends?.others))
@@ -1227,9 +1229,10 @@ function syncDoor() {
   button.classList.toggle('seated', !!s.seat)
   if (cat || seat || secret) {
     const name = secret ? tr('Нажать на знак', 'Press the mark') : cat ? tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
-      : s.seat ? tr('Встать', 'Stand up') : tr('Сесть', 'Sit down')
+      : s.seat ? s.seat.lying ? tr('Встать', 'Get up') : tr('Встать', 'Stand up')
+        : seat.lying ? tr('Прилечь', 'Lie down') : tr('Сесть', 'Sit down')
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(secret ? CircleDot : cat ? PawPrint : s.seat ? PersonStanding : Armchair, 17) + name
+      button.querySelector('span').innerHTML = icon(secret ? CircleDot : cat ? PawPrint : s.seat ? PersonStanding : seat.lying ? BedSingle : Armchair, 17) + name
   } else if (action) {
     button.querySelector('span').textContent =
       action === 'rockets' ? tr('Взять ракету', 'Take rocket') :
@@ -1241,6 +1244,8 @@ function syncDoor() {
       action === 'buzz' ? tr('Нажать звонок', 'Buzz in') :
       action === 'raise' ? tr('Поднять прилавок', 'Lift counter hatch') :
       action === 'lower' ? tr('Опустить прилавок', 'Lower counter hatch') :
+      action === 'openWindow' ? tr('Открыть окно', 'Open window') :
+      action === 'closeWindow' ? tr('Закрыть окно', 'Close window') :
       action === 'open' ? tr('Открыть дверь', 'Open door') : tr('Закрыть дверь', 'Close door')
   }
   return cat
@@ -2058,6 +2063,7 @@ function navigate() {
       if (advancePowerDoor(s, dt, reduced)) dirty = true
       if (stairDoor.advance(s, dt, reduced)) dirty = true
       if (apartmentDoor.advance(s, dt, reduced)) dirty = true
+      if (advanceWindows(s, dt, reduced)) dirty = true
       const swimming = s.swimming
       const fast = keys.has('shift') || keys.has('swimFast')
       const duck = ctrlHeld() || keys.has('c') || (keys.has('touchCrouch') && friends.others.length > 0)
@@ -2303,11 +2309,13 @@ async function start() {
               flip: s.flip,
               crouching: s.crouch > 0,
               trainCar: aboard(x, z)?.number ?? null,
-              apartment: { room: !player.onRoof && flatRoom(x, z) || null, door: s.apartmentSwing || 0, action: apartmentDoor.action(s) || null },
+              apartment: { room: !player.onRoof && flatRoom(x, z) || null, door: s.apartmentSwing || 0, action: apartmentDoor.action(s) || null,
+                window: windowAction(s) || null, windowsOpen: Object.keys(s.windows ?? {}).filter(name => s.windows[name].open) },
               stairwell: { inside: inStairs(x, z) && !player.onRoof, step: s.stairStep, door: s.stairSwing || 0, action: stairDoor.action(s) || null },
               powerGate: { door: s.powerSwing || 0, action: powerAction(s) || null },
               ticketOffice: { inside: inTicketOffice(x, z), door: s.ticketSwing || 0, action: ticketAction(s) || null },
               seated: !!s.seat,
+              lying: !!s.seat?.lying,
               canSit: !world.cats.petting && !canReadMap() && !!player.seatAction(friends.others),
               swimming: s.swimming,
               wading: s.wading,
@@ -2326,7 +2334,7 @@ async function start() {
               velocity: player.velocity(),
               mouseLocked: document.pointerLockElement === canvas,
               wasdLocked,
-              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold C to crouch with WASD or Ctrl with arrows, Space jump, jump facing a nearby roof to pull up, jump and keep moving toward a fence or ledge to climb, E sit down or stand up, use a door or pet a nearby cat, in winter left-click or tap nearby snow to scoop and again to throw, F flashlight, G fullscreen, N game sounds, Esc release, M map',
+              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold C to crouch with WASD or Ctrl with arrows, Space jump, jump facing a nearby roof to pull up, jump and keep moving toward a fence or ledge to climb, E sit down, lie on a bed in the flat or get up, use a door or window or pet a nearby cat, in winter left-click or tap nearby snow to scoop and again to throw, F flashlight, G fullscreen, N game sounds, Esc release, M map',
             }
           : {}),
         ...(route ? { routeMetres: route.d, playing: route.playing, onFoot: route.foot } : {}),

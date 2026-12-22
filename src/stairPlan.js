@@ -1,4 +1,5 @@
 import { swingDoor } from './swingDoor.js'
+import { sashBlocked } from './casements.js'
 import { flatStep, flatDepth, flatEntry, flatHeight, yardWindows, cactusWindow, flatBlocked, roomAt, underLintel } from './flatPlan.js'
 
 // Last projecting bay at 4 Novostroyek, centred on outline vertex 34.
@@ -134,7 +135,7 @@ export function stairBlocked(x, z, s, step = s.stairStep || 0) {
   if (!p) return false
   const [u, w] = p
   if (inFlatFootprint(u, w)) {
-    return step !== flatStep || flatBlocked(u - halfWidth, -w - flatDepth) ||
+    return step !== flatStep || flatBlocked(u - halfWidth, -w - flatDepth) || sashBlocked(u - halfWidth, -w - flatDepth, s) ||
       apartmentDoor.blocked(w + flatDepth, halfWidth - u, s)
   }
   if (w > 1.6 || w < -back || Math.abs(u) > 1.8) return false

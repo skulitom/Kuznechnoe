@@ -50,10 +50,13 @@ import { westObstacles } from './westLayout.js'
 import { beachPlan } from './beach.js'
 import { addLandings } from './landings.js'
 import { powerBoundary, powerDoorBlocked, powerObstacles, underPowerLintel } from './substationPlan.js'
-import { findSeat } from './seating.js'
+import { findBed, findSeat } from './seating.js'
+import { restingPlaces } from './flatSeats.js'
+import { useWindow } from './casements.js'
+import { flatStep } from './flatPlan.js'
 import { inTicketOffice, ticketBlocked, ticketCeiling, hallLevel, chairs } from './ticketPlan.js'
 import { wingId } from './novostroyekPlan.js'
-import { stairBay, inStairs, flatInterior, stairLocal, stairStep, stairBlocked, stairFloor, stairCeiling, stairFromHeight } from './stairPlan.js'
+import { stairBay, inStairs, flatInterior, flatRoom, stairLocal, stairStep, stairBlocked, stairFloor, stairCeiling, stairFromHeight } from './stairPlan.js'
 import { findGrip, handReach, pullUp } from './roofWalk.js'
 import { clamp } from './landscape.js'
 
@@ -92,7 +95,7 @@ function nearWall(points, x, z, margin) {
 const crouchDrop = 0.67
 const standingHeight = 1.87
 export function eyeHeight(state) {
-  if (state.seat) return 0.81
+  if (state.seat) return state.seat.eye ?? 0.81
   const drop = Math.max(state.crouch ?? 0, 1.43 * (state.immersion ?? 0))
   return 1.77 - drop - 0.15 * flatInterior(state) * Math.max(0, 1 - drop / crouchDrop) + state.bob
 }
@@ -332,6 +335,17 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const x = p.x - Math.sin(p.seatYaw), z = p.z - Math.cos(p.seatYaw)
       if (free(x, z) && !obstacle(x, z) && inTicketOffice(x, z)) return { x, z, upper: false, roof: false }
     }
+    // Beds and couches are solid. Arrive on the floor of the same room.
+    const room = hasStairs && p.seatYaw != null && flatRoom(p.x, p.z)
+    if (room) {
+      for (let r = 0.6; r < 3; r += 0.2)
+        for (let i = 0; i < 24; i++) {
+          const a = p.seatYaw + (spread * Math.PI) / 5 + ((i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI) / 12
+          const x = p.x - r * Math.sin(a), z = p.z - r * Math.cos(a)
+          if (flatRoom(x, z) === room && free(x, z) && !obstacle(x, z, false, -Infinity, false, flatStep))
+            return { x, z, upper: false, roof: false, stairStep: flatStep }
+        }
+    }
     const upper = p.upper && inSunShop(p.x, p.z)
     const onTop = p.roof && roof && Math.abs(roof.height(p.x, p.z) - p.y) < 0.25
     const stair = hasStairs && !onTop && inStairs(p.x, p.z)
@@ -513,31 +527,50 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           !seatTaken(other, c.x, c.z)
       })
     }
-    return findSeat(rows, s, surface, (x, z) => obstacle(x, z) || waterAt(x, z), other)
+    const blocked = (x, z) => obstacle(x, z) || waterAt(x, z)
+    const flat = hasStairs && restingPlaces(s)
+    if (flat) return findBed(flat.beds, s, blocked, other) ?? findSeat(flat.couches, s, surface, blocked, other)
+    return findSeat(rows, s, surface, blocked, other)
+  }
+  // Move the walker at once and let the camera catch up.
+  function glide(time, change) {
+    const { x, z, yaw, pitch } = s
+    const eye = surface(x, z) + eyeHeight(s)
+    change()
+    refreshWater()
+    if (reduced) return
+    const turn = yaw - s.yaw
+    s.seatMotion = {
+      remaining: 1, time, dx: x - s.x, dz: z - s.z,
+      dy: eye - surface(s.x, s.z) - eyeHeight(s),
+      turn: Math.atan2(Math.sin(turn), Math.cos(turn)), tilt: pitch - s.pitch,
+    }
+  }
+  function openWindow() {
+    if (!hasStairs) return false
+    return useWindow(s, (x, z) => !obstacle(x, z), spot => glide(0.42, () => {
+      stop()
+      s.x = spot.x
+      s.z = spot.z
+    }))
   }
   function toggleSeat(other) {
     const seat = s.seat ? null : seatAction(other)
     if (seat === undefined) return false
-    const { x, z, yaw, pitch } = s
-    const eye = surface(x, z) + eyeHeight(s)
     const destination = seat || s.seat.exit
-    reset()
-    s.x = destination.x
-    s.z = destination.z
-    if (seat) {
-      s.seat = seat
-      s.yaw = seat.lookYaw ?? seat.yaw
-      s.pitch = seat.pitch
-    } else if (destination.yaw != null) s.yaw = destination.yaw
-    refreshWater()
-    if (!reduced) {
-      const turn = yaw - s.yaw
-      s.seatMotion = {
-        remaining: 1, dx: x - s.x, dz: z - s.z,
-        dy: eye - surface(s.x, s.z) - eyeHeight(s),
-        turn: Math.atan2(Math.sin(turn), Math.cos(turn)), tilt: pitch - s.pitch,
-      }
-    }
+    const { stairStep } = s
+    glide((seat || s.seat).lying ? 0.85 : 0.42, () => {
+      reset()
+      // The flat stays on its own storey while the walker rests in it.
+      s.stairStep = stairStep
+      s.x = destination.x
+      s.z = destination.z
+      if (seat) {
+        s.seat = seat
+        s.yaw = seat.lookYaw ?? seat.yaw
+        s.pitch = seat.pitch
+      } else if (destination.yaw != null) s.yaw = destination.yaw
+    })
     return true
   }
   function jump() {
@@ -574,7 +607,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
     }
     if (s.seatMotion) {
-      s.seatMotion.remaining -= dt / 0.42
+      s.seatMotion.remaining -= dt / s.seatMotion.time
       if (s.seatMotion.remaining <= 0) s.seatMotion = null
       changed = true
     }
@@ -844,7 +877,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   reset()
   return {
-    start, beside, standOnRoof, reset, jump, step, stop, surface, refreshWater, seatAction, toggleSeat,
+    start, beside, standOnRoof, reset, jump, step, stop, surface, refreshWater, seatAction, toggleSeat, openWindow,
     // Snow follows the terrain and frozen water, excluding raised furniture and roofs.
     snowGround: (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? -Infinity),
     dropPoint() {

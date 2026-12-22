@@ -32,6 +32,36 @@ export const yardWindows = {
 }
 // On the end wall the window runs along d. Keep the sill above the headboard.
 export const cactusWindow = { d: 2.48, width: 1.98, outside: 6.514, sill: 0.95, head: 2.34, mullion: 0.412 }
+// The two openings at the back share their mullions with the facade.
+export const rearWindows = {
+  living: { l: 0.52, r: 2.56, jambs: [0.593, 2.52], mullions: [1.236, 1.916], sill: 0.977, head: 2.3 },
+  balcony: { l: 3.41, r: 6.08, jambs: [3.493, 6.043], mullions: [4.34, 5.223], sill: 0.977, head: 2.3 },
+}
+// One sash in every window opens into the room. The hinge is its near corner
+// when closed, `along` runs to the handle and `into` points at the room. Each
+// angle stops short of the curtains and furniture beside that window. A net
+// curtain in front of the sash gathers to a fraction of its width first.
+const degrees = Math.PI / 180
+export const casements = {
+  kitchen: { hinge: [0.926, -5.358], along: [1, 0], into: [0, 1], width: 0.525, low: 0.928, high: 2.252, angle: 66 * degrees, reach: 1.5 },
+  computer: { hinge: [4.276, -4.374], along: [1, 0], into: [0, 1], width: 0.475, low: 0.928, high: 2.252, angle: 45 * degrees, reach: 1.9,
+    gather: 0.24 },
+  cactus: { hinge: [6.378, 3.385], along: [0, -1], into: [-1, 0], width: 0.45, low: 1.035, high: 2.255, angle: 80 * degrees, reach: 1.5 },
+  living: { hinge: [0.647, 8.12], along: [1, 0], into: [0, -1], width: 0.558, low: 1.034, high: 2.243, angle: 47 * degrees, reach: 1.5,
+    gather: 0.13 },
+  balcony: { hinge: [5.19, 8.12], along: [-1, 0], into: [0, -1], width: 0.817, low: 1.034, high: 2.243, angle: 78 * degrees, reach: 1.5 },
+}
+// Where the whole window sits, to tell what the walker is looking at.
+export const windowSpans = {
+  kitchen: spanAcross(yardWindows.kitchen, casements.kitchen),
+  computer: spanAcross(yardWindows.computer, casements.computer),
+  cactus: { from: [6.378, 1.49], to: [6.378, 3.47], sill: cactusWindow.sill, head: cactusWindow.head },
+  living: { from: [0.52, 8.12], to: [2.56, 8.12], sill: 0.92, head: 2.34 },
+  balcony: { from: [3.41, 8.12], to: [6.08, 8.12], sill: 0.92, head: 2.34 },
+}
+function spanAcross({ x, width, sill, head }, { hinge: [, d] }) {
+  return { from: [x - width / 2, d], to: [x + width / 2, d], sill, head }
+}
 export function roomAt(x, d) {
   for (const name in rooms) {
     const [l, a, r, b] = rooms[name]
@@ -115,6 +145,20 @@ export const furniture = {
   deskPlant: [3.43, -4.07, 3.72, -3.74],
   table: [2.19, -5.26, 3.17, -4.62],
 }
+// Upholstered seats run along x or d and face away from their backrests.
+// The centre line sits just in front of the back, clear of arms and cushions.
+export const couches = [
+  { room: 'living', name: 'armchair', x: -0.25, d: 2.833, width: 0.68, faces: 'x' },
+  { room: 'living', name: 'sofa', x: -0.25, d: 6.25, width: 1.88, faces: 'x' },
+  { room: 'living', name: 'returnSeat', x: 0.62, d: 7.33, width: 0.68, faces: '-d' },
+  { room: 'computer', name: 'sofaBed', x: 3.68, d: -1.83, width: 1.18, faces: 'x' },
+]
+// Lie with the head on the pillow, looking a little towards the cat or the
+// window. Nyusha keeps the near side of her bed.
+export const beds = [
+  { room: 'nyusha', name: 'catBed', head: [5.85, 6.12], feet: [5.85, 4.43], eye: 0.43, look: 0.32, exits: [[4.83, 5.3], [4.83, 4.7], [4.83, 5.9]] },
+  { room: 'cactus', name: 'cactusBed', head: [4.42, 3.29], feet: [6.11, 3.29], eye: 0.26, look: 0.14, exits: [[5.05, 2.7], [4.6, 2.7], [5.5, 2.7]] },
+]
 // The screen faces the desk, beside the open door on the way into the study.
 export const screen = {
   x: (furniture.tvStand[0] + furniture.tvStand[2]) / 2,

@@ -5,6 +5,7 @@ import { cloth, flatPaint } from './flatPaint.js'
 import { entrance, livingRoom, bedrooms } from './flatRooms.js'
 import { prints, textiles } from './flatTextiles.js'
 import { tvCabinet } from './tvCabinet.js'
+import { flatWindows, pane, rearWindow } from './flatWindows.js'
 
 const enamel = 0xfff7df, brass = 0xd69a45, iron = 0x393334, oak = 0x874528, dark = 0x583126,
   birch = 0xc18851, plaster = 0xefe1bb, steel = 0xa5adae, blue = 0x476b81
@@ -129,7 +130,9 @@ function bedroomWindow(kit, glass) {
   const { d, width, outside, sill, head, mullion } = cactusWindow
   const x = outside - 0.096, y = (head + sill) / 2, h = head - sill
   const l = d - width / 2, r = d + width / 2
-  panel(glass, [[x, sill, l], [x, sill, r], [x, head, r], [x, head, l]])
+  // The casement at the foot of the bed opens and carries its own glass.
+  const fixed = d + mullion
+  panel(glass, [[x, sill, l], [x, sill, fixed], [x, head, fixed], [x, head, l]])
   // A broad fixed pane between two narrower casements.
   for (const u of [l + 0.044, d - mullion, d + mullion, r - 0.044])
     box(x, y, u, 0.103, h, 0.076, enamel)
@@ -138,10 +141,8 @@ function bedroomWindow(kit, glass) {
   // Line the reveal up to the room face, covering the skew of the outer panel.
   box(x - 0.08, head - 0.008, d, 0.064, 0.112, width + 0.12, 0xf3ebdd)
   for (const u of [l, r]) box(x - 0.08, y - 0.01, u, 0.064, h - 0.106, 0.118, 0xf3ebdd)
-  for (const u of [d - mullion, d + mullion]) {
-    box(x - 0.069, y, u, 0.04, 0.045, 0.032, steel)
-    box(x - 0.096, y - 0.043, u, 0.023, 0.126, 0.023, enamel)
-  }
+  box(x - 0.069, y, d - mullion, 0.04, 0.045, 0.032, steel)
+  box(x - 0.096, y - 0.043, d - mullion, 0.023, 0.126, 0.023, enamel)
   box(x - 0.119, sill, d, 0.341, 0.06, width + 0.133, enamel)
   plant(kit, x - 0.165, sill + 0.03, l + 0.291, 0.36, true)
   plant(kit, x - 0.165, sill + 0.03, l + 0.493, 0.258, true)
@@ -161,14 +162,7 @@ function bedroomWindow(kit, glass) {
 
 function shell(kit) {
   const { box, face, top, cylinder, oval, panel } = kit
-  const glass = new T.MeshBasicMaterial({
-    color: 0x94b7c4,
-    transparent: true,
-    opacity: 0.085,
-    depthWrite: false,
-    side: T.DoubleSide,
-  })
-  kit.glass = glass
+  const glass = kit.glass = pane()
   const head = flatEntry.height
   const [loungeLeft, loungeFront] = rooms.living
   // x = 0 is the painted face on the stairs. Bury the ends of the
@@ -252,19 +246,19 @@ function shell(kit) {
         wall(u, v, y, height, 0.1, color)
       if (side) bedroomWindow(kit, glass)
       else box(x, sill, at + (yard ? 0.052 : -0.055), r - l + 0.16, 0.06, 0.26, enamel)
+      if (rear) rearWindow(kit, glass, a === loungeLeft ? 'living' : 'balcony')
       if (yard) {
         const d = yard.outside + 0.077,
           split = x - yard.width * 0.12
+        // The narrow side is a casement with its own glass and handle.
         panel(glass, [
-          [l, sill, d],
+          [split, sill, d],
           [r, sill, d],
           [r, head, d],
-          [l, head, d],
+          [split, head, d],
         ])
         for (const u of [l + 0.056, split, r - 0.056]) box(u, y, d, 0.074, height, 0.092, 0xeeeae0)
         for (const h of [sill + 0.052, head - 0.052]) box(x, h, d, yard.width - 0.064, 0.064, 0.097, enamel)
-        box(split, y, d + 0.071, 0.031, 0.045, 0.063, steel)
-        box(split, y - 0.043, d + 0.105, 0.023, 0.115, 0.023, enamel)
         // Low cast-iron radiator under the sill.
         for (let i = -6; i <= 6; i++) box(x + i * 0.084, 0.443, at + 0.112, 0.067, 0.549, 0.108, 0xede6d6)
         for (const h of [0.201, 0.671]) cylinder(x, h, at + 0.115, 0.026, 1.24, steel, 0, half)
@@ -300,6 +294,7 @@ function shell(kit) {
   }
   top('rug', 1.49, 0.014, -4.39, 1.37, 1.58)
   top('mosaicRug', 4.815, 0.012, -2.487, 2.915, 3.49)
+  kit.veils = []
   const sheer = new T.MeshBasicMaterial({
     map: kit.fabric.map,
     transparent: true,
@@ -317,8 +312,9 @@ function shell(kit) {
       y = 2.422 - h / 2
     cylinder(x, 2.46, d, 0.018, w + 0.184, iron, 0, half)
     if (long) {
-      for (const sign of [-1, 1])
-        kit.label(sheer, x + sign * w * 0.193, 1.62, d - front * 0.068, w * 0.385, 1.569, 0, front, prints.voile)
+      kit.label(sheer, x + w * 0.193, 1.62, d - front * 0.068, w * 0.385, 1.569, 0, front, prints.voile)
+      kit.veils.push({ name: front < 0 ? 'living' : 'computer', map: sheer.map, x: x - w * 0.193, y: 1.62,
+        d: d - front * 0.068, w: w * 0.385, h: 1.569, front, uv: prints.voile })
       for (let i = 0; i < 22; i++) cylinder(x - w * 0.473 + i * w * 0.045, 2.422, d, 0.009, 0.071, iron)
     }
     for (const sign of [-1, 1]) {
@@ -527,7 +523,8 @@ function lounge(kit) {
   bedrooms(kit, plant)
   plant(kit, 5.75, 0, 7.58, 1.15)
   plant(kit, 3.574, 0, -3.91, 1.21)
-  for (let i = 0; i < 3; i++) plant(kit, 3.81 + i * 0.27, 0.95, 8.105, 0.43, true)
+  // Leave the middle of the balcony sill clear for the window that opens.
+  for (let i = 0; i < 3; i++) plant(kit, 3.66 + i * 0.22, 0.95, 8.02, 0.43, true)
 }
 
 function study(kit) {
@@ -762,6 +759,7 @@ export function apartment(root, surface) {
   tvCabinet(kit, surface)
   bathroom(kit)
   kit.finish()
+  const showWindows = flatWindows(root, group => fittings(group, map, lights, kit.fabric.map), kit.veils)
   const tree = new T.Group(), ficus = new T.Group()
   root.add(tree, ficus)
   return state => {
@@ -774,6 +772,7 @@ export function apartment(root, surface) {
       else plant(plants, 2.52, 0, 7.521, 1.42)
       plants.finish()
     }
+    showWindows(state)
     lights.flatDay.value = { night: 0, evening: 0.36, morning: 0.67 }[state.timeOfDay] ?? 1
   }
 }

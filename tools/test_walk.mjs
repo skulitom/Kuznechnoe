@@ -2802,11 +2802,14 @@ import {
   stairBay, stairDoor, stairEntry, stairLocal, stairPoint, inStairs, rise as stairRise,
   apartmentDoor, flatRoom, halfWidth, stairCeiling, yardOpening, gableOpening,
 } from '../src/stairPlan.js'
-import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows, cactusWindow, screen } from '../src/flatPlan.js'
+import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows, cactusWindow, casements, screen } from '../src/flatPlan.js'
 import { panelBlocks } from '../src/panelBlocks.js'
 import { blockedByVisitor, loopOffset, nearTV, picture, tvProjection } from '../src/television.js'
 import { apartment } from '../src/apartment.js'
 import { stairwell } from '../src/stairwell.js'
+import {
+  advanceWindows, airing, sashAngle, sashBlocked, windowAction,
+} from '../src/casements.js'
 
 function stairVisit() {
   const [x, z] = stairPoint(stairEntry.x, 3)
@@ -3047,6 +3050,214 @@ test('flat joinery, fabrics and furniture have distinct front surfaces', () => {
     assert.ok(front && front.distance < 0.8, name)
     assert.ok(!behind || behind.distance - front.distance > 0.001, name)
   }
+})
+
+// Stand in the flat at metres from the entrance, looking away from it at
+// heading 0 and across the hall at a quarter turn.
+function flatVisit() {
+  const s = { x: 0, z: 0, yaw: 0, pitch: 0, mode: 'walk', season: 1 }
+  const p = walker(town, s, true, H, H)
+  const stand = (u, d, heading = 0) => {
+    const [x, z] = stairPoint(halfWidth + u, -flatDepth - d)
+    Object.assign(s, { x, z, yaw: -stairBay.angle - heading, pitch: 0, stairStep: flatStep })
+    assert.ok(!p.start(x, z, 0, false, false, flatStep).error, [u, d].join())
+  }
+  const at = () => {
+    const [u, w] = stairLocal(s.x, s.z)
+    return [u - halfWidth, -w - flatDepth]
+  }
+  const floor = stairBay.sill + flatStep * stairRise
+  return { s, p, stand, at, floor }
+}
+
+test('the couches seat a walker and both beds let one lie down, within the room only', () => {
+  const { s, p, stand, at, floor } = flatVisit()
+  for (const [name, u, d, heading, lying] of [
+    ['armchair', 0.7, 2.8, -Math.PI / 2],
+    ['sofa', 1.4, 6.1, -Math.PI / 2],
+    ['sofa', 0.8, 5.3, -Math.PI / 2],
+    ['returnSeat', 1.4, 6.9, -1.3],
+    ['sofaBed', 4.6, -1.8, -Math.PI / 2],
+    ['catBed', 4.8, 5, Math.PI / 2, true],
+    ['cactusBed', 5.2, 2.6, 0, true],
+  ]) {
+    stand(u, d, heading)
+    const room = flatRoom(s.x, s.z)
+    assert.ok(p.toggleSeat(), name)
+    assert.equal(!!s.seat.lying, !!lying, name)
+    assert.equal(s.stairStep, flatStep)
+    const [x, y] = at(), [a, b, c, e] = furniture[name]
+    assert.ok(x > a && x < c && y > b && y < e, name)
+    const eye = p.surface(s.x, s.z) + eyeHeight(s) - floor
+    assert.ok(lying ? eye > 0.7 && eye < 1 : eye > 1.2 && eye < 1.4, name + eye)
+    // Nothing can be opened or used from under the blanket.
+    assert.equal(windowAction(s), undefined)
+    assert.ok(p.toggleSeat())
+    assert.equal(s.seat, null)
+    assert.equal(s.stairStep, flatStep)
+    assert.equal(flatRoom(s.x, s.z), room, name)
+    assert.ok(!p.start(s.x, s.z, 0, false, false, flatStep).error, name)
+  }
+  // The study sofa is right behind the passage wall.
+  stand(2.8, -1.8, Math.PI / 2)
+  assert.equal(p.seatAction(), undefined)
+  stand(4.8, 5, -Math.PI / 2)
+  assert.equal(p.seatAction(), undefined)
+  // The same spot one floor up is another flat.
+  stand(4.8, 5, Math.PI / 2)
+  assert.ok(p.seatAction().lying)
+  s.stairStep = flatStep + 16
+  assert.equal(p.seatAction(), undefined)
+})
+
+test('only one walker fits on a bed and a friend arrives on the floor beside it', () => {
+  const { s, p, stand, floor } = flatVisit()
+  for (const [u, d, heading] of [[4.8, 5, Math.PI / 2], [5.2, 2.6, 0], [1.4, 6.1, -Math.PI / 2]]) {
+    stand(u, d, heading)
+    const room = flatRoom(s.x, s.z)
+    p.toggleSeat()
+    const friend = { x: s.x, z: s.z, y: floor, yaw: s.yaw, seatYaw: s.seat.yaw, ...(s.seat.lying && { lying: true }) }
+    const spot = p.beside(friend)
+    assert.equal(flatRoom(spot.x, spot.z), room)
+    assert.equal(spot.stairStep, flatStep)
+    const { lying } = s.seat
+    p.toggleSeat()
+    assert.ok(!p.start(spot.x, spot.z, 0, false, false, flatStep).error)
+    stand(u, d, heading)
+    if (lying) assert.equal(p.seatAction(friend), undefined)
+    else assert.ok(Math.hypot(p.seatAction(friend).x - friend.x, p.seatAction(friend).z - friend.z) > 0.5)
+  }
+})
+
+test('every window in the flat opens and closes from inside, moving the walker out of its way', () => {
+  const { s, p, stand, at } = flatVisit()
+  const run = () => { for (let i = 0; i < 80; i++) advanceWindows(s, 0.02, false) }
+  let moved = 0
+  for (const [name, u, d, heading] of [
+    ['kitchen', 1.3, -4.9, Math.PI],
+    ['kitchen', 1.7, -4.6, Math.PI],
+    ['computer', 5.3, -3.2, Math.PI + 0.4],
+    ['cactus', 5.6, 2.2, Math.PI / 2],
+    ['living', 1.5, 7.4, -0.3],
+    ['balcony', 4.7, 7.6, 0],
+    ['balcony', 4.4, 7.3, 0.3],
+  ]) {
+    delete s.windows
+    stand(u, d, heading)
+    assert.equal(windowAction(s), 'openWindow', name)
+    assert.ok(p.openWindow())
+    run()
+    assert.deepEqual(s.windows, { [name]: { open: true, swing: 1 } })
+    assert.ok(Math.abs(sashAngle(s, name) - casements[name].angle) < 1e-9)
+    assert.equal(flatRoom(s.x, s.z), name)
+    if (Math.hypot(at()[0] - u, at()[1] - d) > 0.01) moved++
+    assert.ok(!p.start(s.x, s.z, 0, false, false, flatStep).error, name)
+    // The sash is solid where it now stands.
+    const { hinge, along, into, width, angle } = casements[name]
+    const tip = i => hinge[i] + (along[i] * Math.cos(angle) + into[i] * Math.sin(angle)) * width
+    assert.ok(sashBlocked(tip(0), tip(1), s), name)
+    assert.ok(airing(s) > 0.5)
+    assert.equal(windowAction(s), 'closeWindow', name)
+    assert.ok(p.openWindow())
+    run()
+    assert.equal(sashAngle(s, name), 0)
+    assert.ok(!sashBlocked(tip(0), tip(1), s))
+    assert.equal(airing(s), 0)
+  }
+  assert.ok(moved > 0)
+  // Look away, stand too far back or be on another floor and it stays shut.
+  for (const [u, d, heading] of [[1.7, -4.6, 0], [1.7, -3.6, Math.PI]]) {
+    stand(u, d, heading)
+    assert.equal(windowAction(s), undefined)
+  }
+  stand(1.7, -4.6, Math.PI)
+  s.stairStep = flatStep + 16
+  assert.equal(windowAction(s), undefined)
+})
+
+test('a swinging sash waits for a walker in its way and jumps to the end with reduced motion', () => {
+  const { s, p, stand } = flatVisit()
+  stand(4.4, 7.3, 0.3)
+  p.openWindow()
+  advanceWindows(s, 0.4, false)
+  const { swing } = s.windows.balcony
+  assert.ok(swing > 0.3 && swing < 0.5)
+  const [x, z] = stairPoint(halfWidth + 4.75, -flatDepth - 7.78)
+  Object.assign(s, { x, z })
+  for (let i = 0; i < 80; i++) advanceWindows(s, 0.02, false)
+  const held = s.windows.balcony.swing
+  assert.ok(held < 1)
+  assert.ok(!sashBlocked(4.75, 7.78, s))
+  stand(4.2, 7.1, 0)
+  advanceWindows(s, 0.02, true)
+  assert.equal(s.windows.balcony.swing, 1)
+})
+
+test('opening windows clear the frames, curtains, plants and furniture around them', () => {
+  for (const season of [0, 3]) {
+    const group = new THREE.Group()
+    const update = apartment(group, () => new THREE.Texture())
+    const s = { season, windows: {} }
+    const pose = swing => {
+      for (const name in casements) s.windows[name] = { open: true, swing }
+      update(s)
+      group.updateMatrixWorld()
+    }
+    // Whatever a window moves, apart from the net curtains, belongs to a sash.
+    const meshes = []
+    group.traverse(o => { if (o.isMesh) meshes.push(o) })
+    pose(0)
+    const before = new Map(meshes.map(o => [o, o.matrixWorld.clone()]))
+    pose(1)
+    const cloth = o => o.matrixWorld.determinant() < 0.9
+    const others = meshes.filter(o => before.get(o).equals(o.matrixWorld) || cloth(o))
+    assert.equal(others.filter(cloth).length, 2)
+    assert.ok(meshes.length - others.length >= 5 * 3)
+    for (const { material } of others) material.side = THREE.DoubleSide
+    const ray = new THREE.Raycaster()
+    const from = new THREE.Vector3(), to = new THREE.Vector3()
+    const clear = (a, b, label) => {
+      ray.set(a, to.copy(b).sub(a).normalize())
+      ray.far = a.distanceTo(b)
+      assert.deepEqual(ray.intersectObjects(others, false).map(h => h.point.toArray().map(v => +v.toFixed(3))), [], label)
+    }
+    for (let i = 1; i <= 14; i++) {
+      const swing = 0.3 + i / 20
+      pose(swing)
+      for (const name in casements) {
+        const { hinge, along, into, width, low, high } = casements[name]
+        const angle = sashAngle(s, name), c = Math.cos(angle), n = Math.sin(angle)
+        const point = (v, u, y, off) => v.set(hinge[0] + (along[0] * c + into[0] * n) * u + (into[0] * c - along[0] * n) * off, y,
+          -hinge[1] - (along[1] * c + into[1] * n) * u - (into[1] * c - along[1] * n) * off)
+        const label = [season, name, swing.toFixed(2)].join(' ')
+        for (let j = 0; j <= 6; j++) {
+          const y = low + 0.01 + ((high - low - 0.02) * j) / 6
+          for (const off of [-0.044, 0.002]) clear(point(from, 0.06, y, off).clone(), point(to, width - 0.004, y, off).clone(), label)
+        }
+        // The lever stands proud of the frame.
+        const y = (low + high) / 2
+        clear(point(from, width - 0.026, y, 0.002).clone(), point(to, width - 0.026, y, 0.046).clone(), label + ' lever')
+      }
+    }
+  }
+})
+
+test('an open window lets rain and birds into the flat but keeps snowy footsteps outside', () => {
+  const mix = natureMap(town)
+  const [x, z] = stairPoint(halfWidth + 1.6, -flatDepth - 7.2)
+  const hear = (air, more) => mix({ x, z, yaw: 0, season: 1, overcast: false, weather: 'clear', timeOfDay: 'daytime', air, ...more })
+  const shut = hear(0), open = hear(0.6)
+  assert.ok(shut.sheltered && !open.sheltered)
+  assert.equal(shut.birds, 0)
+  assert.ok(open.birds > 0.02)
+  const wet = { weather: 'rain', overcast: true }
+  assert.ok(hear(0.6, wet).rain > hear(0, wet).rain * 1.4)
+  for (const air of [0, 0.6]) assert.equal(hear(air, { season: 3 }).snow, 0)
+  const s = { x, z, stairStep: flatStep, windows: { living: { open: true, swing: 1 } } }
+  const near = airing(s)
+  const [X, Z] = stairPoint(halfWidth + 1.6, -flatDepth + 4.3)
+  assert.ok(near > airing({ ...s, x: X, z: Z }) && airing({ ...s, x: X, z: Z }) > 0)
+  assert.equal(airing({ ...s, stairStep: flatStep + 16 }), 0)
 })
 
 test('the computer room TV is reachable past the open door and only from the front', () => {

@@ -245,7 +245,8 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
         if (floor) {
           if (d > 2 || Math.abs(floor(s.x, s.z) - c.y) > 0.55) continue
           const forward = (s.x - c.x) * Math.sin(s.yaw) + (s.z - c.z) * Math.cos(s.yaw)
-          if (d >= 0.33 && (forward <= d * 0.45 || s.pitch <= -0.29)) continue
+          // Nyusha shares her bed. Looking along it offers the pillow instead.
+          if (d >= 0.33 && (forward <= d * (indoors ? 0.93 : 0.45) || s.pitch <= -0.29)) continue
         }
         closest = c
         range = d

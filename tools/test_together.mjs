@@ -48,6 +48,18 @@ test('sitting sends the bench direction independently of the look direction', ()
     assert.equal(readPosition(JSON.stringify({ ...visitor, ...bad })), undefined)
 })
 
+test('lying on a bed is sent with the direction of the bed, and older or bad poses still read as seated', () => {
+  const guest = position({ ...pose, jump: 0, seat: { yaw: 1.2, lying: true } }, player)
+  assert.deepEqual([guest.seatYaw, guest.lying], [1.2, true])
+  assert.deepEqual(readPosition(JSON.stringify(guest)), guest)
+  const read = fields => readPosition(JSON.stringify({ ...guest, ...fields }))
+  assert.equal(read({ lying: 'yes' }).lying, undefined)
+  assert.equal(read({ lying: 'yes' }).seatYaw, 1.2)
+  // Nobody lies down in mid-air or on their feet.
+  assert.equal(read({ seatYaw: undefined }).lying, undefined)
+  assert.equal(position({ ...pose, jump: 0, seat: { yaw: 1.2 } }, player).lying, undefined)
+})
+
 test('other players see binoculars in hand without receiving private slot assignments', () => {
   const p = position({ ...pose, lens: true, slots: { lens: '0' } }, player)
   assert.equal(p.lens, true)

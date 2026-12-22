@@ -7,6 +7,7 @@ import { inShop } from './marketPlan.js'
 import { coolerLoop, registerSounds, storeLevel } from './marketAudio.js'
 import { inSunShop } from './sunPlan.js'
 import { inStairs } from './stairPlan.js'
+import { airing } from './casements.js'
 import { inTicketOffice } from './ticketPlan.js'
 import { marshRing } from './railMarsh.js'
 import { bogLake } from './volkovskoye.js'
@@ -140,7 +141,7 @@ export function natureMap(data) {
       if (pipe && p.length && atSpillway(...p[0])) return outline([p[0], [pipe.x, pipe.z]], false)
       return outline(p, false)
     })
-  return ({ x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof }) => {
+  return ({ x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof, air = 0 }) => {
     const trees = nearest(woods, x, z, 30, true).strength
     const lake = nearest(banks, x, z, 40)
     const creek = nearest(streams, x, z, 17)
@@ -175,7 +176,9 @@ export function natureMap(data) {
     }
     const direction = weight ? balance / weight : 0
     const reeds = Math.max(fringe, bed.strength, 0.72 * bank.strength, rustle)
-    const outside = !onRoof && indoors(x, z) ? 0 : 1
+    // An open window lets part of the outdoor mix into the flat.
+    const inside = !onRoof && indoors(x, z)
+    const outside = inside ? air : 1
     const thaw = season === 3 ? 0 : 1
     const reedsPan =
       (pan(bog) * bog.strength +
@@ -194,9 +197,9 @@ export function natureMap(data) {
     // Leave headroom for a roll of thunder over two overlapping boot contacts.
     const winterNight = season === 3 && timeOfDay === 'night'
     return {
-      snow: outside * (1 - thaw) * (winterNight ? 0.45 : storm ? .74 : 1),
+      snow: (inside ? 0 : 1) * (1 - thaw) * (winterNight ? 0.45 : storm ? .74 : 1),
       sheltered: !outside,
-      rain: (outside ? 1 : .43) * (storm ? .77 : rain ? .55 : 0),
+      rain: (inside ? .43 + .5 * air : 1) * (storm ? .77 : rain ? .55 : 0),
       wind: outside * wind * (thaw ? 1 : winterNight ? 0.6 : 0.8) * (storm ? 1.19 : 1),
       birds: outside * [0.39, 0.33, 0.14, 0][season] * canopy * hour.song * wildlife,
       crickets: insects * hour.insects * (0.28 + 0.72 * Math.max(trees, reeds)),
@@ -391,7 +394,7 @@ export function walkAmbience(data, state, notify) {
       gain.connect(pan).connect(master)
     } else gain.connect(master)
     rumble = { source, gain, filter, level: .9 * fade(distance, 3200) }
-    muffle(rumble, !onRoof && indoors(state.x, state.z))
+    muffle(rumble, !onRoof && indoors(state.x, state.z) && !airing(state))
     source.onended = () => { if (rumble?.source === source) rumble = null }
     source.start()
   }
@@ -679,6 +682,7 @@ export function walkAmbience(data, state, notify) {
     syncSparkler()
     if (mix?.store && !onRoof) tracks.get('store')?.scan?.(time, state)
     const { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading } = state
+    const air = onRoof ? 0 : airing(state)
     if (
       last &&
       Math.abs(x - last.x) + Math.abs(z - last.z) < 0.65 &&
@@ -688,10 +692,10 @@ export function walkAmbience(data, state, notify) {
       overcast === last.overcast &&
       weather === last.weather &&
       timeOfDay === last.timeOfDay &&
-      onRoof === last.onRoof && indoors(x, z) === indoors(last.x, last.z)
+      onRoof === last.onRoof && air === last.air && indoors(x, z) === indoors(last.x, last.z)
     )
       return
-    last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof }
+    last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof, air }
     mix = mixAt(last)
     if (weather !== 'thunderstorm') stopThunder()
     else if (rumble) muffle(rumble, mix.sheltered)

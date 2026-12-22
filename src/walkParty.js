@@ -32,7 +32,7 @@ export function position(s, player) {
     yaw: round(Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw))),
     pitch: round(s.pitch),
     crouch: round(s.crouch),
-    ...(s.seat && { seatYaw: round(s.seat.yaw) }),
+    ...(s.seat && { seatYaw: round(s.seat.yaw), ...(s.seat.lying && { lying: true }) }),
     ...(s.lens && { lens: true }),
     ...(s.snowball && { snowball: true }),
     ...(s.rocket && { rocket: true }),
@@ -74,7 +74,10 @@ export function readPosition(raw) {
     return
   const { x, y, z, yaw, pitch, crouch, depth, upper, roof, jumping, swimming, climbing } = p
   const pose = { x, y, z, yaw, pitch, crouch, depth, upper, roof, jumping, swimming, climbing }
-  if (p.seatYaw !== undefined) pose.seatYaw = p.seatYaw
+  if (p.seatYaw !== undefined) {
+    pose.seatYaw = p.seatYaw
+    if (p.lying === true) pose.lying = true
+  }
   if (p.lens === true) pose.lens = true
   else if (p.snowball === true) pose.snowball = true
   else if (p.rocket === true) pose.rocket = true
