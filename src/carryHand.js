@@ -4,8 +4,9 @@ import { rocketModel } from './rocketModel.js'
 import { embers, sparklerModel } from './sparklerView.js'
 import { canModel, nozzle } from './sprayTin.js'
 import { jacketColor } from './partyPlayers.js'
-import { rattleBeat } from './sprayPlan.js'
-import { crackerKinds, strikeTime, throwTime } from './crackerPlan.js'
+import { cans, rattleBeat } from './sprayPlan.js'
+import { crackerIds, crackerKinds, strikeTime, throwTime } from './crackerPlan.js'
+import { findOrder } from './foragePlan.js'
 import { crackerModel, prop } from './crackerModel.js'
 import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, looseMaterial, raspberryGeometry, raspSize } from './forageModel.js'
 import { eatTime, throwTime as tossTime } from './forage.js'
@@ -399,6 +400,34 @@ export function carryView(camera, ball) {
   let fist, palm, wand, spark, binoculars
   const joint = new T.Vector3()
   const tins = new Map(), gathered = {}, meals = {}, snacks = {}
+  const make = {
+    rocket() { if (!fist) group.add(fist = carryHand(true)) },
+    sparkler() {
+      if (wand) return
+      spark = sparklerModel()
+      group.add(wand = carryHand(true, spark.stick))
+    },
+    lens() { if (!binoculars) group.add(binoculars = binocularHands(false)) },
+    can(id) {
+      if (tins.has(id)) return
+      tins.set(id, sprayHand(id))
+      group.add(tins.get(id))
+    },
+    cracker(id) { if (!bangers[id]) group.add(bangers[id] = crackerHand(id)) },
+    finds(id) {
+      if (gathered[id]) return
+      group.add(gathered[id] = findsHand(id))
+      // The forearm comes from the right, so the open hand points up and left.
+      if (gathered[id].userData.wrist) gathered[id].rotation.y = .5
+    },
+    meal(id) { if (!meals[id]) group.add(meals[id] = foodHand(id)) },
+    palm() {
+      if (palm) return
+      palm = carryHand('ball', ball)
+      palm.rotation.y = .5
+      group.add(palm)
+    },
+  }
   // The arm comes from the lower right however the hand is turned.
   const armTurn = new T.Quaternion().setFromEuler(new T.Euler(-.8, 0, .48)), leftTurn = new T.Quaternion().setFromEuler(new T.Euler(-.8, 0, -.72)), handTurn = new T.Quaternion(), mealTurn = new T.Quaternion()
   const euler = new T.Euler(), spot = new T.Vector3(), mouth = new T.Vector3()
@@ -417,46 +446,37 @@ export function carryView(camera, ball) {
     for (const key in snacks) snacks[key].visible = key === id
     return snacks[id].userData.bit
   }
-  return (s, play, visible, slot, reduced) => {
+  // Have everything ready to be taken out.
+  function furnish() {
+    for (const kind of ['rocket', 'sparkler', 'lens', 'palm']) make[kind]()
+    for (const { id } of cans) make.can(id)
+    for (const id of crackerIds) {
+      make.cracker(id)
+      helper(id)
+    }
+    for (const id of findOrder) make.finds(id)
+    // Between them these four use every material that food is made of.
+    for (const id of ['mishka', 'buratino', 'smetana', 'kruzhka']) make.meal(id)
+  }
+  function draw(s, play, visible, slot, reduced) {
     const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds, meal = s.food
     camera.userData.nozzle = null
     const follow = !reduced && !cracker && !finds && !meal && play?.release < .23
     other.visible = false
     group.visible = visible && (rocket || sparkler || can || !!cracker || !!finds || !!meal || !!s.lens || !!s.snowball || follow)
     if (!group.visible) return
-    if (rocket && !fist) {
-      fist = carryHand(true)
-      group.add(fist)
-    }
-    if (sparkler && !wand) {
-      spark = sparklerModel()
-      wand = carryHand(true, spark.stick)
-      group.add(wand)
-    }
-    if (s.lens && !binoculars) {
-      binoculars = binocularHands(false)
-      group.add(binoculars)
-    }
-    if (can && !tins.has(s.can)) {
-      tins.set(s.can, sprayHand(s.can))
-      group.add(tins.get(s.can))
-    }
-    if (cracker && !bangers[cracker]) group.add(bangers[cracker] = crackerHand(cracker))
+    if (rocket) make.rocket()
+    if (sparkler) make.sparkler()
+    if (s.lens) make.lens()
+    if (can) make.can(s.can)
+    if (cracker) make.cracker(cracker)
     for (const id in bangers) bangers[id].visible = id === cracker
-    if (finds && !gathered[finds]) {
-      group.add(gathered[finds] = findsHand(finds))
-      // The forearm comes from the right, so the open hand points up and left.
-      if (gathered[finds].userData.wrist) gathered[finds].rotation.y = .5
-    }
+    if (finds) make.finds(finds)
     for (const id in gathered) gathered[id].visible = id === finds
-    if (meal && !meals[meal]) group.add(meals[meal] = foodHand(meal))
+    if (meal) make.meal(meal)
     for (const id in meals) meals[id].visible = id === meal
     sleeves(s.worn)
-    if (!rocket && !sparkler && !can && !cracker && !finds && !meal && !s.lens && !palm) {
-      palm = carryHand('ball', ball)
-      palm.rotation.y = .5
-      group.add(palm)
-    }
+    if (!rocket && !sparkler && !can && !cracker && !finds && !meal && !s.lens) make.palm()
     if (fist) fist.visible = rocket
     if (wand) wand.visible = sparkler
     if (binoculars) binoculars.visible = !!s.lens
@@ -624,4 +644,5 @@ export function carryView(camera, ball) {
       camera.userData.nozzle = tip.set(x, y + canGrip, z).applyMatrix4(group.matrix)
     }
   }
+  return Object.assign(draw, { furnish })
 }

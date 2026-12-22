@@ -79,7 +79,7 @@ export function pharmacyShop(ctx) {
   part(mid, sill - 0.04, -deep / 2 + 0.01, opening.right - opening.left, 0.08, deep + 0.02, 0x8b8f90)
 
   const glass = shopGlass()
-  const { root, update } = shopInside(ctx, pharmacy, 0x676a68, group => furnish(group, surface, glass))
+  const { root, update, furnish: rest } = shopInside(ctx, pharmacy, 0x676a68, group => furnish(group, surface, glass))
   const print = pharmacyPrint(surface), faces = new Batch()
   const face = (id, x, y, z, w, h) => {
     const [a, b, c, d] = crops[id]
@@ -108,10 +108,10 @@ export function pharmacyShop(ctx) {
   }
   for (const y of [0.3, 1.75]) block(-0.008, y, 0.035, 0.026, 0.13, 0.026, 0x33383c)
   parts.finish(door, null, {}, true).material.userData.streetObjects = true
-  return (eye, state) => {
+  return Object.assign((eye, state) => {
     door.rotation.y = pharmacy.door.rotation(state)
     update(eye)
-  }
+  }, { furnish: rest })
 }
 
 let tiles

@@ -226,8 +226,8 @@ export function barRail({ rod, local }, { from, to, foot }, color = 0x6d7780) {
   }
 }
 
-// The room behind a street door. It is fitted out as someone comes near and
-// put away when they leave. From far off only a dim doorway shows, or a dim
+// The room behind a street door. It is fitted out as someone comes near, or in
+// advance, and put away when they leave. From far off only a dim doorway shows, or a dim
 // pane in each of the openings listed as [x, y, z, width, height, turn].
 export function shopInside({ scene, local, angle }, { along, sill, room, doors: [{ opening }] }, dusk, furnish, dark = [[
   (opening.left + opening.right) / 2, opening.top / 2, -room.front + 0.01, opening.right - opening.left, opening.top, 0]]) {
@@ -244,15 +244,19 @@ export function shopInside({ scene, local, angle }, { along, sill, room, doors: 
   }
   root.add(dim)
   let interior
+  function fitOut() {
+    if (interior) return interior
+    interior = new T.Group()
+    root.add(interior)
+    furnish(interior)
+    return interior
+  }
   return {
     root,
+    furnish: fitOut,
     update(eye) {
       const distance = eye.distanceToSquared(root.position)
-      if (!interior && distance < 42 ** 2) {
-        interior = new T.Group()
-        root.add(interior)
-        furnish(interior)
-      }
+      if (distance < 42 ** 2) fitOut()
       if (interior) interior.visible = distance < 54 ** 2
       dim.visible = !interior?.visible
     },

@@ -509,7 +509,7 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
   // The room. Its walls are drawn as someone comes near.
   const glass = shopGlass(), shell = { left: 0, right: wide, front: 0, back: long }
   const placed = (name, u, y, w) => { const [x, d] = wallPoint(shell, name, u, w); return [x, y, -d] }
-  const { root, update } = shopInside({ scene, local, angle }, { along: 0, sill, room, doors: milka.doors }, 0x4d4a46, group => furnish(group, surface, glass),
+  const { root, update, furnish: rest } = shopInside({ scene, local, angle }, { along: 0, sill, room, doors: milka.doors }, 0x4d4a46, group => furnish(group, surface, glass),
     openings.map(({ wall, left, right, sill: lo, top }) => [...placed(wall, (left + right) / 2, (lo + top) / 2, -0.235), right - left, top - lo, turns[wall]]))
   for (const { wall, left, right, sill: lo, top } of windows) {
     const sheet = new T.Mesh(new T.PlaneGeometry(right - left, top - lo), glass)
@@ -526,12 +526,12 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
     hang(hinge, Batch, door.entry, door.wall === 'back' ? 0xe9e1cf : 0xefefea, glass)
     return [door, hinge]
   })
-  return (eye, state) => {
+  return Object.assign((eye, state) => {
     for (const [door, hinge] of leaves) hinge.rotation.y = door.rotation(state)
     flowers.visible = season.value.z < 0.5
     snow.visible = !flowers.visible
     update(eye, state)
-  }
+  }, { furnish: rest })
 }
 
 // A panelled leaf with four small panes in its upper half.

@@ -137,7 +137,14 @@ export function fireworkView(scene, reduced) {
   }
   let points
   const p = new T.Vector3()
-  return (shells, local, others) => {
+  function furnish() {
+    points ??= cloud(scene)
+    points.mesh.visible = false
+    planted[0] ??= plantedRocket(scene)
+    planted[0].model.visible = false
+    return [points.mesh, planted[0].model]
+  }
+  function draw(shells, local, others) {
     used = 0
     for (const p of local ?? []) place(p)
     for (const { planted } of others ?? []) for (const q of planted ?? []) {
@@ -192,4 +199,5 @@ export function fireworkView(scene, reduced) {
     }
     points.finish()
   }
+  return Object.assign(draw, { furnish })
 }

@@ -84,21 +84,25 @@ export function grocer({ shop, scene, surface, Batch }) {
   dusk.position.set(entry.x, entry.height / 2, -shell.wall)
   root.add(dusk)
   let interior, expected
-  return (eye, state) => {
+  function fitOut() {
+    if (interior) return interior
+    interior = new T.Group()
+    root.add(interior)
+    furnish(interior, surface)
+    return interior
+  }
+  function update(eye, state) {
     const distance = eye.distanceToSquared(root.position)
     door.rotation.y = grocerDoor.rotation(state)
     if (!expected && distance < 90 ** 2 && state.mode === 'walk') {
       expected = true
       prepareClassics(surface)
     }
-    if (!interior && distance < 44 ** 2) {
-      interior = new T.Group()
-      root.add(interior)
-      furnish(interior, surface)
-    }
+    if (distance < 44 ** 2) fitOut()
     if (interior) interior.visible = distance < 56 ** 2
     dusk.visible = !interior?.visible
   }
+  return Object.assign(update, { furnish: fitOut })
 }
 
 function furnish(group, surface) {

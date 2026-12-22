@@ -105,7 +105,9 @@ function surface(width, height, draw, options) {
   const cv = document.createElement('canvas')
   cv.width = width
   cv.height = height
-  draw(cv.getContext('2d', options), width, height)
+  // Paint in memory. A canvas on the GPU puts the painting off until the
+  // texture is needed, and then the page waits for all of it.
+  draw(cv.getContext('2d', { willReadFrequently: true, ...options }), width, height)
   const map = new T.CanvasTexture(cv)
   map.anisotropy = 8
   map.wrapS = map.wrapT = T.RepeatWrapping
@@ -1802,7 +1804,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const wind = stonemason({ scene, frame, H, rod, assets, season, plants, solid, Batch, apron, surface })
   avenue({ roads: data.roads, lookup: roadLookup, H, plants, rod, frame, solid })
   crossingDetails({ solid, plants, paths: works.paths, handrails: works.handrails, frame, rod, cable, H, tops, season, assets, scene, Batch })
-  const { height: residentialHeight, updateShops: updateFronts } = residences({
+  const { height: residentialHeight, updateShops: updateFronts, rooms: fronts } = residences({
     redWalls,
     season,
     data,
@@ -1923,6 +1925,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     },
     updatePower,
     updateStairs,
+    // Rooms that can be furnished in advance. Each step returns what it added.
+    rooms: [...[updateStairs, updateMarket, updateSunShop, updateGrocer].map(update => update.furnish), ...fronts, ...updateMilka ? [updateMilka.furnish] : []],
+    paintFlat: updateStairs.paint,
     rocks,
     pondRocks,
     roof,

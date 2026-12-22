@@ -49,6 +49,7 @@ export function* bareTrees(g) {
       for (let i = 0; i < stems; i++) {
         const x = between(-78, 78)
         branch([x, 0], x * 0.007 + between(-0.49, 0.49), between(84, 208), between(1.61, 3.75), 3)
+        yield
       }
     } else {
       let p = [0, 0],
@@ -94,6 +95,7 @@ export function* bareTrees(g) {
           }
         }
         p = q
+        yield
       }
       branch(p, turn, 51, 2, 3)
       if (cell === 1 || cell === 3) branch([0, 0], cell === 1 ? -0.173 : 0.347, 268, 6.4, 5)
@@ -113,7 +115,7 @@ export function* bareTrees(g) {
     g.lineCap = 'round'
     let drawn = 0
     for (const [[x, y], [u, v], r, c] of lines) {
-      if (++drawn % 1536 === 0) yield
+      if (++drawn % 128 === 0) yield
       g.lineWidth = r
       g.strokeStyle = c
       g.beginPath()

@@ -449,7 +449,16 @@ export function sandMap(surface, yard, trails) {
     for (const { points, width } of trails) t.line('#b89c74', width * k, ...points.map(at))
     g.filter = 'blur(16px)'
     g.globalCompositeOperation = 'source-atop'
-    for (let i = 0; i < 240; i++) t.disc(random() * w, random() * h, 14 + random() * 40, ['#a58a62', '#d6bd94', '#9a835c', '#cdb287'][i % 4], 10 + random() * 24)
+    for (let i = 0; i < 240; i++) {
+      const x = random() * w, y = random() * h, rx = 14 + random() * 40, ry = 10 + random() * 24, reach = 50
+      // Without these limits the browser blurs the entire picture every time.
+      g.save()
+      g.beginPath()
+      g.rect(Math.floor(x - rx - reach), Math.floor(y - ry - reach), Math.ceil(2 * (rx + reach)), Math.ceil(2 * (ry + reach)))
+      g.clip()
+      t.disc(x, y, rx, ['#a58a62', '#d6bd94', '#9a835c', '#cdb287'][i % 4], ry)
+      g.restore()
+    }
     g.filter = 'none'
     for (let i = 0; i < 42000; i++) t.rect(random() * w, random() * h, 1 + random() * 1.6, 1, ['#8f764f66', '#e6d2ac66', '#7d684a55'][i % 3])
     for (let i = 0; i < 2400; i++) t.disc(random() * w, random() * h, 0.4 + random() * 0.6, i % 2 ? '#8d8478' : '#dccfb4')

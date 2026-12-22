@@ -1,5 +1,5 @@
 // Drapes, rugs, covers, tiles and pictures for the flat, after its own rooms.
-// Everything is drawn here, in one atlas, on the first visit. No photographs.
+// Everything is drawn here, in one atlas, step by step. No photographs.
 import { pack, pens, regions, tau } from './flatOrnament.js'
 
 const sizes = {
@@ -18,8 +18,9 @@ export const weaves = regions(cells, width, height)
 const { sin, cos, PI, floor } = Math
 
 export function fabrics(surface) {
-  return surface(width, height, g => {
-    const { rand, pick, rect, dot, line, poly, flower, leaf, ribbon, acanthus, maple, dab, brushed, thread, cell } = pens(g, cells, 2016)
+  let steps
+  const map = surface(width, height, g => {
+    const { rand, pick, rect, dot, line, poly, flower, leaf, ribbon, acanthus, maple, dab, brushed, thread, cell, paint } = pens(g, cells, 2016)
 
     // Yellow kitchen curtains with squares, discs and little triangles.
     cell('suns', '#f3e3a0', (w, h) => {
@@ -124,8 +125,9 @@ export function fabrics(surface) {
 
     // Kitchen mat: maple leaves on a flecked brown ground, along both sides
     // of a plain panel with clipped corners.
-    cell('leaves', '#76552f', (w, h) => {
+    cell('leaves', '#76552f', function* (w, h) {
       for (let i = 0; i < 5200; i++) rect(rand() * w, rand() * h, 1.6, 4 + rand() * 13, pick(['#c69d6340', '#3c251638', '#a87e4a3c', '#54371f40']))
+      yield
       const dark = '#21140d'
       for (const s of [-1, 1]) {
         const run = t => [w * t, h / 2 + s * (h * 0.3 + 15 * sin(t * tau * 2 + s))]
@@ -338,7 +340,7 @@ export function fabrics(surface) {
     // The pictures. Each sketch is painted over in its own colours.
     const cloud = (w, h, list, n, size) => { for (let i = 0; i < n; i++) dot(rand() * w, rand() * h, size * (0.6 + rand()), pick(list), size * 0.4, 0.3 * sin(i)) }
     const foliage = (x, y, w, h, list, n, size = 7) => { for (let i = 0; i < n; i++) dot(x + rand() * w, y + rand() * h, size * (0.4 + 0.8 * rand()), pick(list), size * (0.3 + 0.5 * rand()), rand() * 3) }
-    cell('cathedral', '#a9adb9', (w, h) => {
+    cell('cathedral', '#a9adb9', function* (w, h) {
       cloud(w, 210, ['#c3c4cb', '#8f95a5', '#d9d3cd', '#a7a8b8', '#b6bccb', '#e2dad0'], 130, 24)
       const body = (x, y, a, b, light, dark) => {
         const wash = g.createLinearGradient(x, 0, x + a, 0)
@@ -382,9 +384,9 @@ export function fabrics(surface) {
       foliage(192, 150, 46, 120, ['#47602f', '#768544', '#2f4229', '#8d9550'], 110, 12)
       poly([[92, h], [130, 272], [152, 272], [206, h]], '#c9b994')
       foliage(0, 292, w, 34, ['#93a05c', '#5f7440', '#c2b27e'], 60, 8)
-      brushed('cathedral')
+      yield* brushed('cathedral')
     }, [224, 320])
-    cell('nasturtiums', '#262a50', (w, h) => {
+    cell('nasturtiums', '#262a50', function* (w, h) {
       cloud(w, h, ['#31386a', '#1b1d3b', '#3d4478', '#242a4e', '#50578c'], 90, 24)
       // White cloth in folds, a dish of tomatoes and a pear.
       for (let i = 0; i < 46; i++) dot(20 + rand() * 224, 132 + rand() * 44, 15, pick(['#d9dee6', '#aab5c8', '#f3f2ec', '#8793ae', '#c3cbd8']), 5, 0.6 * sin(i * 2.1))
@@ -411,7 +413,7 @@ export function fabrics(surface) {
       }
       for (let i = 0; i < 11; i++) leaf(202 + 19 * cos(i * 0.571), 30 + 19 * sin(i * 0.571), 14, i * 0.571, i % 2 ? '#b6d2e8' : '#8cb2d6')
       dot(202, 30, 5, '#dfe7c0')
-      brushed('nasturtiums', [[10, 4.6], [5.5, 2.8], [3.4, 1.8]])
+      yield* brushed('nasturtiums', [[10, 4.6], [5.5, 2.8], [3.4, 1.8]])
     }, [256, 176])
     // Loose watercolour: wet pools of grey, green and blue inside an oval.
     cell('wash', '#fbf8f0', w => {
@@ -440,7 +442,7 @@ export function fabrics(surface) {
       }
       line('M80 64 q-9 16 -3 27 q4 6 10 1 M66 84 q6 -5 11 -1 M91 80 q6 -4 10 0', '#4e566b70', 1.8)
     }, [160, 224])
-    cell('thistle', '#8f9390', (w, h) => {
+    cell('thistle', '#8f9390', function* (w, h) {
       cloud(w, h, ['#a6aaa2', '#7c827f', '#93926f', '#6d7478'], 70, 20)
       dab(0, 170, w, 54, ['#d6cda9', '#bdb28a', '#8d8661'], 70, 13)
       dot(66, 160, 24, '#a5673a', 30)
@@ -450,25 +452,25 @@ export function fabrics(surface) {
       for (const [x, y] of [[22, 34], [52, 20], [98, 24], [132, 44], [138, 96]]) { dot(x, y, 9, '#6b2a4d'); dot(x, y + 6, 6, '#51663c') }
       dot(112, 190, 34, '#e6e2d0', 10)
       dab(94, 172, 34, 14, ['#c0672c', '#5f2f20', '#e0a23f'], 16, 7)
-      brushed('thistle', [[8, 3.6], [4.5, 2.2]])
+      yield* brushed('thistle', [[8, 3.6], [4.5, 2.2]])
     })
-    cell('pines', '#a8b9bd', (w, h) => {
+    cell('pines', '#a8b9bd', function* (w, h) {
       cloud(w, 60, ['#c6cfca', '#96a9b2', '#dbdad0'], 40, 16)
       for (let i = 0; i < 26; i++) { const x = i * 7.2, t = 26 + rand() * 30; poly([[x - 9, 100], [x, t], [x + 9, 100]], pick(['#2f4a30', '#3f6038', '#27402b'])) }
       dab(0, 88, w, 42, ['#6f8a3f', '#8ea552', '#4c6b34', '#a9b466'], 110, 9)
-      brushed('pines', [[7, 3], [4, 2]])
+      yield* brushed('pines', [[7, 3], [4, 2]])
     })
-    cell('lane', '#8b9a5b', (w, h) => {
+    cell('lane', '#8b9a5b', function* (w, h) {
       dab(0, 0, w, h, ['#9aa85c', '#6c7f3e', '#c1b768', '#546b38', '#b28f45'], 210, 12)
       poly([[62, h], [84, 62], [94, 62], [136, h]], '#c9b88c')
       for (const [x, t] of [[24, 9], [50, 6], [122, 6], [148, 9]]) { rect(x, 0, t, 104, '#e8e4d3'); for (let i = 0; i < 9; i++) rect(x, rand() * 100, t * 0.6, 3, '#3b392f') }
-      brushed('lane', [[6, 2.6], [3.6, 1.7]])
+      yield* brushed('lane', [[6, 2.6], [3.6, 1.7]])
     })
-    cell('berries', '#2c3038', (w, h) => {
+    cell('berries', '#2c3038', function* (w, h) {
       dab(0, 0, w, h, ['#3d4a3a', '#252a33', '#51603f'], 70, 12)
       for (let i = 0; i < 9; i++) leaf(16 + rand() * 80, 18 + rand() * 100, 16, rand() * 6, pick(['#6f8f43', '#94a856', '#4d6b35']), '#33442a')
       for (let i = 0; i < 28; i++) { const x = 34 + rand() * 46, y = 44 + rand() * 74; dot(x, y, 4.4, '#c2212f'); dot(x - 1.2, y - 1.4, 1.3, '#ff9a92') }
-      brushed('berries', [[4, 2]])
+      yield* brushed('berries', [[4, 2]])
     })
     // A child's paper face with ginger hair and a green bow.
     cell('poppet', '#e8ddc0', () => {
@@ -501,5 +503,7 @@ export function fabrics(surface) {
       for (const [a, r, t] of [[tau * (12.8 / 12), 34, 5], [tau * (50 / 60), 53, 3.4]]) line('M' + c + ' ' + c + ' L' + (c + r * sin(a)) + ' ' + (c - r * cos(a)), '#25211e', t)
       dot(c, c, 4.5, '#25211e')
     })
-  }, { willReadFrequently: true })
+    steps = paint()
+  })
+  return { map, steps }
 }

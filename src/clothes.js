@@ -105,12 +105,12 @@ export function clothesShop(ctx) {
   for (let i = 1; i < wire.length; i++) rod(local(along + wire[i - 1][0], wire[i - 1][1], 0.04), local(along + wire[i][0], wire[i][1], 0.04), 0.018, 0xe4e4df)
 
   const glass = shopGlass()
-  const { root, update } = shopInside(ctx, clothes, 0x5b5648, group => furnish(group, surface, glass))
+  const { root, update, furnish: fitOut } = shopInside(ctx, clothes, 0x5b5648, group => furnish(group, surface, glass))
   const door = leaves(root, Batch, surface, glass)
-  return (eye, state) => {
+  return Object.assign((eye, state) => {
     door.rotation.y = clothesDoor.rotation(state)
     update(eye)
-  }
+  }, { furnish: fitOut })
 }
 
 function furnish(group, surface, glass) {
