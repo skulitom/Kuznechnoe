@@ -9,7 +9,7 @@ import './together.css'
 
 const el = (id) => document.getElementById(id)
 
-export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV }) {
+export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   const others = []
@@ -85,7 +85,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         metres.textContent = label
         badge.setAttribute('aria-label', playerName(p.slot) + ' · ' + label)
       }
-      badge.classList.toggle('waving', incoming > 0)
+      badge.classList.toggle('waving', incoming > 0 || !!points.arm(p.slot))
       if (!cue && p.onShoulders && s.crouch >= 0.55 && distance < 2)
         cue = tr('Встань для толчка', 'Stand to boost')
       if (!cue && p.crouch >= 0.55 && !p.onShoulders && !p.jumping && !p.swimming && !s.jump && distance < 3.5)
@@ -220,6 +220,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       clothes.delete(slot)
       hopes = hopes.filter(h => h.slot !== slot)
       visitors.get(slot)?.avatar.wear()
+      points.forget(slot)
       const i = others.findIndex(p => p.slot === slot)
       if (i < 0) return
       others.splice(i, 1)
@@ -228,6 +229,12 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       entry.incoming = 0
       refreshGroup()
       if (others.length) tell(playerName(slot) + tr(' вышел', ' left'), 2300)
+    },
+    onPoint(at, slot) {
+      if (!others.some(o => o.slot === slot)) return
+      visitors.get(slot).incoming = 0
+      points.receive(at, slot)
+      invalidate()
     },
     onWave(slot) {
       const p = others.find(o => o.slot === slot)
@@ -251,7 +258,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         standing.clear()
         clothes.clear()
         hopes = []
-        for (const entry of visitors.values()) {
+        for (const [slot, entry] of visitors) {
+          points.forget(slot)
           entry.avatar.wear()
           entry.incoming = 0
           entry.avatar.update(null)
@@ -501,6 +509,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       waving = 0
       s.wave = null
     },
+    point: party.point,
     throwSnowball: party.throwSnowball,
     launchRocket: party.launchRocket,
     throwCracker: party.throwCracker,
@@ -563,7 +572,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         }
         if (camera || s.mode === 'aerial') {
           if (entry.pickup) entry.pickup = Math.max(0, entry.pickup - dt)
-          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced), entry.pickup)
+          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced), entry.pickup, points.arm(p.slot))
           if (entry.moving > 0 || p.sparkTime || p.lit) invalidate()
           entry.moving -= dt
         }

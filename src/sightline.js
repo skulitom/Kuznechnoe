@@ -1,0 +1,52 @@
+import * as T from 'three'
+
+// How far it is to whatever can be seen in some direction: a wall, a branch, a
+// cat, a friend. Draw one pixel the way the walk is drawn and read its depth.
+// The materials are the ones already in use, so nothing has to be compiled.
+export function sightline(renderer, scene, camera, { hidden = [] } = {}) {
+  const eye = new T.PerspectiveCamera(.06, 1, .12, camera.far)
+  const seen = new T.WebGLRenderTarget(1, 1, { minFilter: T.NearestFilter, magFilter: T.NearestFilter })
+  seen.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType)
+  const packed = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  const page = new T.Scene(), flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), bytes = new Uint8Array(4)
+  page.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+    uniforms: { depth: { value: seen.depthTexture } },
+    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }',
+    // 24 bits, eight to a channel.
+    fragmentShader: `uniform highp sampler2D depth;
+      void main() {
+        highp float d = min(texelFetch(depth, ivec2(0), 0).r, .99999994) * 256.;
+        highp float high = floor(d); d = fract(d) * 256.;
+        highp float middle = floor(d); d = fract(d) * 256.;
+        gl_FragColor = vec4(high, middle, floor(d), 255.) / 255.;
+      }`,
+    depthTest: false, depthWrite: false,
+  })))
+  // The town further off than this is behind the haze, and then there is only sky.
+  const horizon = 3000
+
+  function distance(from, to) {
+    eye.position.copy(from)
+    eye.lookAt(to)
+    const { shadowMap } = renderer, target = renderer.getRenderTarget(), stale = shadowMap.needsUpdate
+    // Your own hands and the mirrors in the water stay out of it.
+    const away = [camera, ...hidden].filter(object => object.visible)
+    for (const object of away) object.visible = false
+    shadowMap.needsUpdate = false
+    try {
+      renderer.setRenderTarget(seen)
+      renderer.render(scene, eye)
+      renderer.setRenderTarget(packed)
+      renderer.render(page, flat)
+      renderer.readRenderTargetPixels(packed, 0, 0, 1, 1, bytes)
+    } finally {
+      renderer.setRenderTarget(target)
+      shadowMap.needsUpdate = stale
+      for (const object of away) object.visible = true
+    }
+    const depth = ((bytes[0] * 256 + bytes[1]) * 256 + bytes[2]) / 2 ** 24
+    const { near, far } = eye, metres = near * far / (far - depth * (far - near))
+    return metres < horizon ? metres : Infinity
+  }
+  return distance
+}

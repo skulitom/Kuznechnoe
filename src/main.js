@@ -73,6 +73,7 @@ import { quarryEvents } from './quarry.js'
 import { thunderstorm } from './thunderstorm.js'
 import { snowPlay } from './snowPlay.js'
 import { sprayPaint } from './spray.js'
+import { pointPlay } from './pointing.js'
 import { cans, isCan, nozzles } from './sprayPlan.js'
 import { fireworks, nearbyThing } from './fireworks.js'
 import { tossPlay } from './toss.js'
@@ -171,6 +172,7 @@ let player,
   fireworkShow,
   petards,
   tosses,
+  points,
   // Keep eating berries while the button is down.
   nibbling = false,
   wild,
@@ -1802,7 +1804,16 @@ function useLens(keepHeld = false) {
   dirty = true
 }
 
-function primaryAction() {
+// With nothing in hand, a click points at what you see for everyone on the walk.
+function point(aim) {
+  if (!points.point(aim)) return
+  friends.stopWave()
+  dirty = true
+}
+
+// `aim` is the spot under a finger. It is null while the click may turn into
+// a drag, and nothing at all in the middle of the view.
+function primaryAction(aim) {
   if (!canThrow() || s.fling < Infinity) return
   if (tosses.charging) return tosses.cancel()
   if (s.lens) return useLens(true)
@@ -1828,9 +1839,11 @@ function primaryAction() {
     return
   }
   if (s.rocket || (!s.snowball && fireworkShow.target())) return rocketAction('launch')
-  if (s.season !== 3) return
-  const action = snow.use()
-  if (!action) return
+  const action = s.season === 3 && snow.use()
+  if (!action) {
+    if (aim !== null && !heldItem(s)) point(aim)
+    return
+  }
   if (action === 'throw') friends.throwSnowball()
   dirty = true
 }
@@ -2011,8 +2024,11 @@ function navigate() {
         sparkPointer = e.pointerId
         primaryAction()
       }
+      let points = false
       if (s.mode === 'walk' && mouse && e.button === 0) {
-        if (!spark) primaryAction()
+        const empty = !heldItem(s), locked = document.pointerLockElement === canvas
+        if (!spark) primaryAction(locked ? undefined : null)
+        points = empty && !heldItem(s)
         if (document.pointerLockElement === canvas) return
         lockMouse()
       } else layer.setPointerCapture(e.pointerId)
@@ -2020,6 +2036,7 @@ function navigate() {
       const chews = layer === canvas && s.mode === 'walk' && !mouse && (s.food || mouthful[s.finds])
       fingers.set(e.pointerId, {
         spark,
+        points,
         chews: chews && setTimeout(() => {
           const f = fingers.get(e.pointerId)
           if (!f?.tap) return
@@ -2076,8 +2093,15 @@ function navigate() {
       if (!f?.tap || hypot(e.clientX - f.startX, e.clientY - f.startY) > 5) return
       clearTimeout(f.chews)
       if (layer === canvas && !f.spark && (e.pointerType !== 'mouse' || !finePointer())) {
-        primaryAction()
+        primaryAction({ x: e.clientX, y: e.clientY })
         letGo()
+      } else if (layer === canvas && f.points) {
+        // The first click only takes the mouse. Where the browser won't give
+        // it, the click points instead.
+        const at = { x: e.clientX, y: e.clientY }
+        setTimeout(() => {
+          if (document.pointerLockElement !== canvas && canThrow() && !heldItem(s)) point(at)
+        }, 250)
       }
       if (layer === map) {
         if (f.pin) f.pin.click()
@@ -2444,8 +2468,10 @@ async function start() {
     if (result && !result.lines && !s.labels) setLabels(true)
     dirty = true
   })
+  points = pointPlay({ s, player, reduced, sight: world?.sight,
+    busy: () => player.climbing || !!world.cats.petting, send: at => friends.point(at) })
   friends = together({
-    world, s, player, dialog, modal, icon, tell, startHost, travel, reduced,
+    world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, points,
     onThrow: snow.receive,
     onPaint: (strokes, link) => spray?.receive(strokes, link),
     nextPaint: (link, own) => spray?.next(link, own),
@@ -2519,6 +2545,7 @@ async function start() {
     if (fireworkShow.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (petards.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (nibbling && mouthful[s.finds] && wild.use()) dirty = true
+    if (points.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (tosses.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -2577,7 +2604,7 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points)
       if (dirty) {
         const cat = syncDoor()
         syncAim(cat)
@@ -2622,6 +2649,7 @@ async function start() {
         forage: { ...wild.status(), ...fluff.status() },
         food: meals.status(),
         toss: tosses.status(),
+        pointing: points.status(),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
         tv: world?.tv.on ? 'on' : canUseTV() ? 'nearby' : null,
         phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,

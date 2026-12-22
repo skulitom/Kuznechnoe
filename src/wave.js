@@ -15,7 +15,8 @@ export function wavePose(remaining, reduced) {
 }
 
 // Right hand, wrist at the origin, palm facing -Z. Match the walker's rounded shapes.
-export function openHand(closeUp = false) {
+// Pointing leaves only the index finger straight.
+export function openHand(closeUp = false, pointing = false) {
   const hand = new T.Group()
   const skin = new T.MeshLambertMaterial({ color: 0xc88a67 })
   const nail = new T.MeshLambertMaterial({ color: 0xe5ab8b })
@@ -28,15 +29,26 @@ export function openHand(closeUp = false) {
   }
   part(new T.CylinderGeometry(0.039, 0.034, 0.064, 16), 0, 0.005, 0).scale.z = 0.74
   part(new RoundedBoxGeometry(0.101, 0.103, 0.049, 3, 0.022), 0, 0.058, 0)
-  part(new T.CapsuleGeometry(0.021, 0.045, 4, 12), -0.041, 0.046, -0.009, 0.64)
-  part(new T.CapsuleGeometry(0.015, 0.047, 4, 12), -0.072, 0.078, -0.019, 0.86)
+  function bent(radius, ...points) {
+    part(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p))), 14, radius, 10), 0, 0, 0)
+    for (const end of [points[0], points.at(-1)]) part(new T.SphereGeometry(radius, 10, 8), ...end)
+  }
+  if (pointing) {
+    // The thumb lies across the curled fingers.
+    bent(0.0165, [-0.036, 0.034, -0.012], [-0.056, 0.062, -0.03], [-0.04, 0.085, -0.052], [-0.012, 0.094, -0.059])
+    for (const [x, radius] of [[-0.009, 0.0142], [0.016, 0.0134], [0.038, 0.0118]])
+      bent(radius, [x, 0.097, 0.006], [x, 0.126, -0.012], [x, 0.119, -0.04], [x, 0.09, -0.047], [x, 0.074, -0.031])
+  } else {
+    part(new T.CapsuleGeometry(0.021, 0.045, 4, 12), -0.041, 0.046, -0.009, 0.64)
+    part(new T.CapsuleGeometry(0.015, 0.047, 4, 12), -0.072, 0.078, -0.019, 0.86)
+  }
   for (const [x, length, radius, spread] of [
     [-0.035, 0.073, 0.0137, 0.23],
     [-0.011, 0.084, 0.0135, 0.046],
     [0.014, 0.076, 0.0126, -0.12],
     [0.036, 0.055, 0.011, -0.34],
-  ]) {
-    const finger = part(new T.CapsuleGeometry(radius, length, 5, 12), x, 0.09, 0, spread)
+  ].slice(0, pointing ? 1 : 4)) {
+    const finger = part(new T.CapsuleGeometry(radius, length, 5, 12), x, 0.09, 0, pointing ? 0.03 : spread)
     finger.geometry.translate(0, length / 2, 0)
     if (closeUp) {
       const tip = new T.Mesh(new T.SphereGeometry(1, 12, 8), nail)
@@ -48,9 +60,9 @@ export function openHand(closeUp = false) {
   return hand
 }
 
-export function waveView(camera) {
+// A forearm in front of the camera, with the wrist at the origin.
+export function sleeveView(camera, hand) {
   const sleeve = new T.Group()
-  const hand = openHand(true)
   const jacket = new T.MeshLambertMaterial()
   sleeve.add(hand)
   camera.add(sleeve)
@@ -65,6 +77,11 @@ export function waveView(camera) {
   band(0.061, 0.096, 0.46, -0.293, jacket)
   band(0.05, 0.058, 0.07, -0.033, knit)
   for (const y of [-0.016, -0.031]) band(0.055, 0.056, 0.006, y, gold)
+  return { sleeve, jacket }
+}
+
+export function waveView(camera) {
+  const hand = openHand(true), { sleeve, jacket } = sleeveView(camera, hand)
   return (pose) => {
     sleeve.visible = !!pose
     if (!pose) return

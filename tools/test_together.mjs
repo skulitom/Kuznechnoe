@@ -606,14 +606,14 @@ test('a four-player host relays validated snapshots per recipient, including lat
   peer.open = true
   peer.destroy = () => peer.emit('close')
   const sky = { season: 3, weather: 'clear', timeOfDay: 'daytime' }
-  const moves = [], left = [], waves = [], throws = []
+  const moves = [], left = [], waves = [], throws = [], points = []
   let token
   const host = walkParty({
     makePeer: () => peer, changed: (_, code) => { token = code },
     sample: () => base, conditions: () => sky, onConditions: update => Object.assign(sky, update),
     receive: (p, first, id) => moves.push([p, first, id]),
     removed: id => left.push(id), onWave: id => waves.push(id),
-    onThrow: (p, id) => throws.push([p, id]),
+    onThrow: (p, id) => throws.push([p, id]), onPoint: (at, id) => points.push([at, id]),
   })
   t.after(() => host.leave())
   host.start()
@@ -656,6 +656,19 @@ test('a four-player host relays validated snapshots per recipient, including lat
   assert.deepEqual(b.out, [sent(1, 'wave'), sent(3, 'throw ' + poseOf(3))])
   assert.deepEqual(waves, [1])
   assert.equal(throws[0][1], 3)
+  // Everyone but the sender sees where somebody points, in plain numbers.
+  for (const member of [a, b, c]) member.out.length = 0
+  a.emit('data', 'point 12.5 -3 700.25')
+  a.emit('data', 'point 13 -3 700.25')
+  a.emit('data', 'from 2 point 1 2 3')
+  b.emit('data', 'point 1 2 <b>')
+  b.emit('data', 'point 9 9')
+  assert.deepEqual(points, [[{ x: 12.5, y: -3, z: 700.25 }, 1]])
+  assert.deepEqual([a.out, b.out, c.out], [[], [sent(1, 'point 12.5 -3 700.25')], [sent(1, 'point 12.5 -3 700.25')]])
+  host.point({ x: 1.239, y: 2, z: -3 })
+  assert.deepEqual([a.out, b.out.at(-1), c.out.at(-1)], [['point 1.24 2 -3'], 'point 1.24 2 -3', 'point 1.24 2 -3'])
+  for (const member of [a, b, c]) member.out.length = 0
+  b.out.push('', '')
   a.emit('data', 'sky {"weather":"mist"}')
   c.emit('data', 'sky {"timeOfDay":"evening"}')
   a.emit('data', poseOf(8))

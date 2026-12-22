@@ -4,6 +4,7 @@ import { skies, periods, events } from './conditions.js'
 import { partySize } from './partyPlayers.js'
 import { blastCooldown } from './quarry.js'
 import { readThing, writeThing } from './tossPlan.js'
+import { readPoint, writePoint } from './pointing.js'
 import { readRocket, readDrop, readPlanted, writePlanted, withinReach } from './fireworks.js'
 import { canIds, sprayReach } from './sprayPlan.js'
 import { crackerIds } from './crackerPlan.js'
@@ -164,7 +165,7 @@ const guestSlots = Array.from({ length: partySize - 1 }, (_, i) => i + 1)
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions }) {
   let room = null
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
@@ -461,6 +462,17 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           }
           return
         }
+        if (data.startsWith('point ')) {
+          const at = link.ready && readPoint(data.slice(6))
+          if (!at) return
+          const now = Date.now()
+          link.points ??= new Map()
+          if (now < (link.points.get(source) ?? 0)) return
+          link.points.set(source, now + 60)
+          if (host) broadcast('point ' + writePoint(at), source, true)
+          onPoint?.(at, source)
+          return
+        }
         if (data.startsWith('rocket ')) {
           const shot = link.ready && readRocket(data.slice(7))
           if (!shot || (shot.celebration && source !== 0)) return
@@ -740,6 +752,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     },
     throwSnowball(speed) {
       if (room?.links.size) broadcast('throw ' + JSON.stringify({ ...sample(), ...(speed && { speed: round(speed) }) }), 0, true)
+    },
+    point(at) {
+      if (room?.links.size) broadcast('point ' + writePoint(at), 0, true)
     },
     launchRocket(shot) {
       if (room?.links.size) broadcast('rocket ' + JSON.stringify(shot), 0, true)
