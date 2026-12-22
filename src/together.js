@@ -176,7 +176,6 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const p = others.find(o => o.slot === slot)
       if (!p || s.mode !== 'walk' || Math.hypot(p.x - s.x, p.z - s.z) > 18) return
       onStick(bur, seed)
-      tell(playerName(slot) + tr(' · репей прицепился к вам!', '’s bur is stuck to you!'), 2400)
       invalidate()
     },
     onPickup,
@@ -196,7 +195,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const current = { ...p, slot, planted: standing.get(slot) }
       if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => current[k] !== old[k])) {
         entry.moving = 0.64
-        if (old && ((p.lens && !old.lens) || (p.rocket && !old.rocket) || (p.sparkler && !old.sparkler) || (p.snowball && !old.snowball) || (p.can && p.can !== old.can) || (p.cracker && p.cracker !== old.cracker) || (p.finds && p.finds !== old.finds))) {
+        if (old && ((p.lens && !old.lens) || (p.rocket && !old.rocket) || (p.sparkler && !old.sparkler) || (p.snowball && !old.snowball) || (p.can && p.can !== old.can) || (p.cracker && p.cracker !== old.cracker) || (p.finds && p.finds !== old.finds) || (p.food && p.food !== old.food))) {
           entry.incoming = 0
           if (!reduced) entry.pickup = .3
         }
@@ -545,7 +544,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       if (!others.length) return
       reply = Math.max(0, reply - dt)
       const lighter = catchSpark(s.sparkler && !s.sparkTime && !s.wave ? remember() : null, others, dt)
-      if (lighter && onSpark()) tell(playerName(lighter.slot) + tr(' делится огнём!', ' lit your sparkler!'), 2300)
+      if (lighter) onSpark()
       const camera = s.mode === 'walk' ? { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump } : null
       for (const p of others) {
         const entry = visitors.get(p.slot)

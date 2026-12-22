@@ -68,6 +68,8 @@ import { fairDrive, magnitId, kioskId } from './fairPlan.js'
 import { hospital } from './hospital.js'
 import { hospitalId, hospitalYardId, hospitalFloor } from './hospitalPlan.js'
 import { restHouse } from './restHouse.js'
+import { milkaFarm } from './milka.js'
+import { barn as milkaBarn, milkaId } from './milkaPlan.js'
 import { restHouseId, restHouseFloor } from './restHousePlan.js'
 import { fireStation } from './fireStation.js'
 import { fireStationId, fireStationFloor } from './fireStationPlan.js'
@@ -286,7 +288,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       id === magnitId || id === kioskId ||
       id === 171778300 || id === 799400803 || id === bendHouseId ||
       id === hospitalId || id === hospitalYardId || id === restHouseId || id === fireStationId ||
-      cornerShops.has(id) || id === gymId
+      cornerShops.has(id) || id === gymId ||
+      id === milkaId || id === milkaBarn
     ) {
       // Keep the original seed sequence for unrelated scenery and trees.
       rand()
@@ -1127,6 +1130,10 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   if (transformer) transformerHouse(transformer[1], { garageBatches, H, frame, rod, solid, scene, Batch, surface, apron })
   hospital({ data, frame, H, scene, rod, cable, solid, tops, plants, asphalt, surface, season, Batch })
   restHouse({ data, frame, H, scene, rod, solid, tops, plants, petals, asphalt, surface, season, Batch })
+  const boulder = (x, z, w, h, a, tint) => rocks.push([
+    new T.Matrix4().compose(V(x, H(x, z), z), rotation.setFromAxisAngle(up, a), V(w, h, w * 0.77)), tint,
+  ])
+  const updateMilka = milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plants, cover: garageBatches.cover, boulder, surface, season, Batch })
   fireStation({ data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, paint, surface, season, Batch })
   tsentralnaya({ data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, surface, season, Batch })
   pineRoadside({ data, frame, H, scene, rod, solid, tops, plants, petals, surface, season, Batch })
@@ -1790,7 +1797,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const wind = stonemason({ scene, frame, H, rod, assets, season, plants, solid, Batch, apron, surface })
   avenue({ roads: data.roads, lookup: roadLookup, H, plants, rod, frame, solid })
   crossingDetails({ solid, plants, paths: works.paths, handrails: works.handrails, frame, rod, cable, H, tops, season, assets, scene, Batch })
-  const { height: residentialHeight, updateClothes } = residences({
+  const { height: residentialHeight, updateShops: updateFronts, rooms: fronts } = residences({
     redWalls,
     season,
     data,
@@ -1904,11 +1911,14 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     updateSunShop,
     updateOffice,
     updateGrocer,
-    updateClothes,
+    updateShops(eye, state) {
+      updateFronts(eye, state)
+      updateMilka?.(eye, state)
+    },
     updatePower,
     updateStairs,
     // Rooms that can be furnished in advance. Each step returns what it added.
-    rooms: [updateStairs, updateMarket, updateSunShop, updateGrocer, updateClothes].map(update => update.furnish),
+    rooms: [...[updateStairs, updateMarket, updateSunShop, updateGrocer].map(update => update.furnish), ...fronts, ...updateMilka ? [updateMilka.furnish] : []],
     paintFlat: updateStairs.paint,
     rocks,
     pondRocks,

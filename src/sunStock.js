@@ -161,7 +161,8 @@ function firecrackers({ box, cylinder }, sign) {
   }
 }
 
-export function fitCounter(parts, sign, glass, upper) {
+const pastries = ['vatrushka', 'bulochka', 'pirozhok', 'sloyka']
+export function fitCounter(parts, sign, glass, upper, shop) {
   const { box, label, cylinder, panel } = parts
   const front = counter.front,
     back = counter.back,
@@ -184,6 +185,11 @@ export function fitCounter(parts, sign, glass, upper) {
   cabinet(4.31, counter.left, 1.016)
   cabinet(counter.right, 7.76, 1.016)
   cabinet(0.17, 4.305, 0.417)
+  if (shop) {
+    shop.wall(2.24, 0.21, center, 4.12, 0.42, back - front)
+    shop.wall((4.31 + counter.left) / 2, 0.51, center, counter.left - 4.31, 1.01, back - front)
+    shop.wall((counter.right + 7.76) / 2, 0.51, center, 7.76 - counter.right, 1.01, back - front)
+  }
   for (let j = 0; j < 3; j++) {
     const y = 0.448 + j * 0.318
     if (j === 2) {
@@ -205,7 +211,13 @@ export function fitCounter(parts, sign, glass, upper) {
       for (let i = 0; i < (upper ? 2 : 5); i++)
         for (let l = 0; l < (upper ? 2 : 3); l++) {
           if (upper) truck(parts, x + (i - 0.5) * 0.46, y + 0.059, 5.15 + l * 0.35, toyColors[(k + i + j) % 5])
-          else pastry(parts, x + (i - 2) * 0.18, y + 0.088, 5.115 + l * 0.229, (j + k) % 4)
+          else {
+            const kind = (j + k) % 4, u = x + (i - 2) * 0.18, d = 5.115 + l * 0.229, before = parts.mark()
+            pastry(parts, u, y + 0.088, d, kind)
+            const pieces = parts.since(before)
+            // The seller passes them over the counter.
+            shop.offer(pastries[kind], u, y + 0.05, d, [0.165, 0.095, 0.15], { open: true, arm: 2.6, take: gone => parts.hide(pieces, gone) })
+          }
         }
       if (!upper) sign(['cake', 'bun', 'pie', 'puff'][(j + k) % 4], x, y + 0.013, front - 0.033, 0.419, 0.094)
     }
@@ -329,7 +341,7 @@ function chest(parts, sign, glass, upper, classics) {
   for (const k of [-1, 1]) box(x + k * 0.082, 0.972, d, 0.054, 0.04, 0.197, steel)
 }
 
-export function stockRoom(parts, sign, glass, upper, classics) {
+export function stockRoom(parts, sign, glass, upper, classics, shop) {
   const { box, cylinder, produce: oval, label } = parts
   chest(parts, sign, glass, upper, classics)
   // The wall case faces right, into the customer aisle.
@@ -429,16 +441,18 @@ export function stockRoom(parts, sign, glass, upper, classics) {
       } else {
         for (let k = 0; k < 8; k++) {
           const u = x - 1.006 + k * 0.288
-          const loaf = section ? 0xb86525 : 0xe79a3b
+          const loaf = section ? 0xb86525 : 0xe79a3b, before = parts.mark()
           oval(u, y + 0.201, 8.109, 0.119, 0.218, 0.156, loaf, -0.535)
           for (let m = -1; m <= 1; m++)
             oval(u, y + 0.161 + m * 0.057, 7.96 + m * 0.016, 0.074, 0.012, 0.019, 0xffc87b, 0, 0.21)
+          const pieces = parts.since(before)
+          shop.offer(section ? 'darnitsky' : 'nareznoy', u, y + 0.03, 8.08, [0.24, 0.37, 0.3], { take: gone => parts.hide(pieces, gone) })
         }
         box(x, y + 0.089, 7.87, 2.356, 0.105, 0.042, oak)
       }
       for (let k = -1; k <= 1; k++)
         sign(
-          upper ? 'toyPrice' : (k + j) % 3 ? 'labels' : 'sale',
+          upper ? 'toyPrice' : section ? 'darnitsky' : 'nareznoy',
           x + k * 0.795,
           y - 0.005,
           7.766,

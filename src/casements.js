@@ -1,5 +1,5 @@
 import { casements, flatDepth, flatStep, windowSpans } from './flatPlan.js'
-import { flatRoom, halfWidth, stairBay, stairLocal, stairPoint } from './stairPlan.js'
+import { flatRoom, halfWidth, rise as stairRise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
 
 // Opening a window turns the handle, draws the net curtain aside and then
 // swings the sash into the room. One value from 0 to 1 drives all three.
@@ -32,6 +32,21 @@ export function sashBlocked(x, d, s) {
   for (const name in casements) {
     const angle = sashAngle(s, name)
     if (angle && clearance(casements[name], angle, x, d) < walkerRadius - 0.01) return true
+  }
+  return false
+}
+
+// Something thrown at an open window goes out through the gap beside the sash.
+export function throughWindow(x, y, z, s) {
+  if (!s.windows) return false
+  const p = stairLocal(x, z)
+  if (!p) return false
+  const a = p[0] - halfWidth, b = -p[1] - flatDepth, h = y - stairBay.sill - flatStep * stairRise
+  for (const name in s.windows) {
+    if (!casements[name] || progress(s, name) < 0.7) continue
+    const { hinge, along, into, width, low, high } = casements[name], dx = a - hinge[0], dd = b - hinge[1]
+    const across = dx * along[0] + dd * along[1]
+    if (across > 0.02 && across < width - 0.02 && abs(dx * into[0] + dd * into[1]) < 0.9 && h > low && h < high) return true
   }
   return false
 }

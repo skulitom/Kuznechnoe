@@ -236,7 +236,7 @@ export function foragePlay({ s, player, plants, clothes = [], friends = () => []
       b.rest = b.settled = true
       return
     }
-    const ground = player.surface(x, z) + .02, roof = !over && b.y > ground && player.snowBlocked(x, b.y, z)
+    const ground = (player.room?.(x, b.y, z)?.floor ?? player.surface(x, z)) + .02, roof = !over && b.y > ground && player.snowBlocked(x, b.y, z)
     if (b.y > ground && !roof) return
     // The hooks hold on to whatever it lands in, so it hardly rolls.
     b.y = roof ? y : ground

@@ -1,6 +1,7 @@
 // Cloth, notices and small pictures for «Одежда +». The garments are drawn
 // here from scratch, and the badges on them belong to no real maker.
-const { PI } = Math
+import { printer, tools } from './shopKit.js'
+
 const size = 2048, cellW = 256, cellH = 320
 const garments = [
   'teal', 'ombre', 'hoodieOrange', 'hoodieRed', 'quilt', 'whiteKnit', 'navyZip', 'puffer',
@@ -20,38 +21,6 @@ Object.assign(crops, {
   badge: [1160, row + 230, 200, 63], note: [1160, row + 300, 200, 130], price: [1370, row + 230, 90, 44], fitting: [1370, row + 280, 300, 80],
   papers: [1370, row + 366, 140, 64], white: [1524, row + 374, 48, 48],
 })
-
-const tools = g => {
-  const rect = (x, y, w, h, color) => { g.fillStyle = color; g.fillRect(x, y, w, h) }
-  const disc = (x, y, rx, color, ry = rx, turn = 0) => {
-    g.fillStyle = color
-    g.beginPath()
-    g.ellipse(x, y, rx, ry, turn, 0, 2 * PI)
-    g.fill()
-  }
-  const line = (color, weight, ...points) => {
-    g.strokeStyle = color
-    g.lineWidth = weight
-    g.lineCap = g.lineJoin = 'round'
-    g.beginPath()
-    for (const p of points) g.lineTo(...p)
-    g.stroke()
-  }
-  const shape = (color, ...points) => {
-    g.fillStyle = color
-    g.beginPath()
-    for (const p of points) g.lineTo(...p)
-    g.fill()
-  }
-  const text = (words, x, y, font, color, width, align = 'center') => {
-    g.font = font
-    g.fillStyle = color
-    g.textAlign = align
-    g.textBaseline = 'middle'
-    g.fillText(words, x, y, width)
-  }
-  return { g, rect, disc, line, shape, text }
-}
 
 // Outlines in a cell of 256 by 320, hanging from the collar.
 function cut(g, kind) {
@@ -409,12 +378,7 @@ export function clothesPrint(surface, parts) {
     })
     at('white', (w, h) => t.rect(0, 0, w, h, '#ffffff'))
   })
-  const uv = ([x, y, w, h]) => [(x + 0.5) / size, (y + 0.5) / size, (w - 1) / size, (h - 1) / size]
-  const [x, y] = crops.white, bare = uv([x + 8, y + 8, 32, 32])
-  const print = (id, px, py, d, w, h, nx = 0, nd = -1) => parts.label(map, px, py, d, w, h, nx, nd, uv(crops[id]))
-  print.crop = id => ({ map, uv: uv(crops[id]) })
-  print.plain = { map, uv: bare }
-  print.glow = (pts, color) => parts.panel(map, pts, bare, color)
+  const print = printer(parts, map, crops, size)
   // White slatted wall panels, and the wire that baskets and racks are bent from.
   print.slats = surface(64, 256, (g, w, h) => {
     const { rect } = tools(g)

@@ -16,8 +16,8 @@ import { fittings, masonry } from './masonry.js'
 import { oldHouses, panelHouse, longHouse, historicBays, archedBays } from './pionerskaya.js'
 import { cornerHouse } from './cornerHouse.js'
 import { cornerGrocer, pharmacySteps } from './terraceHomes.js'
-import { clothesShop } from './clothes.js'
-import { along, clothesId, entry as clothesEntry, opening, sill as clothesSill } from './clothesPlan.js'
+import { shopFronts } from './shopFronts.js'
+import { pierced } from './shopKit.js'
 import { localFrontages } from './shops.js'
 import { doorParts } from './doorParts.js'
 import { railHip as stationHips } from './eastLayout.js'
@@ -110,7 +110,7 @@ export function residences({
   })
   shade.wrapS = shade.wrapT = T.ClampToEdgeWrapping
   const parts = hardware(scene)
-  let updateClothes
+  const updateShops = []
   const pavingColor = new T.Color(0xcac4b9)
 
   function building([id, ring, kind, levels, cladding]) {
@@ -255,12 +255,13 @@ export function residences({
       // The south stairwell replaces the entire centre panel, including its windows.
       const openBay = id === wingId && doors[0]?.node === 28
       const flatWindow = id === wingId && (yardOpening(side, base) || gableOpening(side, base))
-      // The street door of «Одежда +» is a real opening in the wall.
-      const clothes = id === clothesId && doors.find(d => Math.abs(d.u - along - clothesEntry.x) < 0.1)
-      const gap = flatWindow || (clothes && {
-        left: along + opening.left, right: along + opening.right, sill: clothesSill, head: clothesSill + opening.top,
-      })
-      const course = clothes ? 1.19 : pitch
+      // The doors of the open shops are real openings in the wall.
+      const open = shopFronts.filter(({ plan }) => plan.id === id && plan.corner[0] === x && plan.corner[1] === z)
+      const ownDoor = new Set(doors.filter(d => open.some(({ plan }) => d.u > plan.along + plan.door.opening.left && d.u < plan.along + plan.door.opening.right)))
+      const gaps = flatWindow ? [{ ...flatWindow, top: flatWindow.head }] : open.map(({ plan: { along, sill, door: { opening } } }) => ({
+        left: along + opening.left, right: along + opening.right, sill, top: sill + opening.top,
+      }))
+      const course = open.length ? 1.19 : pitch
       // At the last rear corner of number 4 the second-floor loggia
       // and living room look out through the same openings from both sides.
       const rearFlat = id === wingId && x === 1220.5 && z === 100
@@ -271,30 +272,23 @@ export function residences({
       }
       const strips = openBay ? [[0, doors[0].u - 1.47], [doors[0].u + 1.47, L]] : [[0, L]]
       for (const [l, r] of strips) {
-        solid.face(face(l, r, bottom, floor + 0.025), id === house23 ? 0x894733 : 0x85817a)
+        const plinth = id === house23 ? 0x894733 : 0x85817a
+        pierced(l, r, bottom, floor + 0.025, gaps.filter(g => g.sill < floor).map(g => ({ ...g, top: Infinity })), (...at) => solid.face(face(...at), plinth))
         const a = repeat * l / L, b = repeat * r / L
-        if (rearFlat || (gap && gap.left > l && gap.right < r)) {
-          const tile = (left, right, lo, hi) => {
+        const own = rearFlat ? [[0.34, 2.99], [3.85, 5.89]].map(([left, right]) => ({ left, right, sill: 5.51, top: 6.91 })) : gaps
+        if (own.length && own.every(g => g.left > l && g.right < r)) {
+          pierced(l, r, floor, eaves, own, (left, right, lo, hi) => {
             const s = repeat * left / L, t = repeat * right / L
             const y = (lo - floor) / course, top = (hi - floor) / course
             finish.face(face(left, right, lo, hi), tint, [s, y, t, y, t, top, s, top])
-          }
-          const { sill, head } = gap || { sill: 5.51, head: 6.91 }
-          const gaps = rearFlat ? [[0.34, 2.99], [3.85, 5.89]] : [[gap.left, gap.right]]
-          tile(l, r, floor, sill)
-          tile(l, r, head, eaves)
-          let start = l
-          for (const [left, right] of gaps) {
-            tile(start, left, sill, head)
-            start = right
-            if (gap) continue
+          })
+          if (rearFlat) for (const { left, right, sill, top } of own) {
             const mid = (left + right) / 2, width = right - left
             // Stop at the plaster. The curtains hang close behind these frames.
             for (const end of [left, right]) box(end, 6.21, -0.005, 0.074, 1.44, 0.17, 0xd0cec5)
-            for (const h of [sill, head]) box(mid, h, 0.0175, width + 0.12, 0.078, 0.215, 0xe2ded6)
+            for (const h of [sill, top]) box(mid, h, 0.0175, width + 0.12, 0.078, 0.215, 0xe2ded6)
             for (const i of [-1, 1]) box(mid + width * i / 6, 6.21, 0, 0.045, 1.41, 0.061, 0xe2ded6)
           }
-          tile(start, r, sill, head)
         } else finish.face(face(l, r, floor, eaves), tint, [a, 0, b, 0, b, v, a, v])
       }
       if (school)
@@ -363,7 +357,7 @@ export function residences({
         }
       }
       const shopEnd = end9 && L < 14 && x > 1050
-      const retail = doors.filter((d) => d !== clothes && (d.type === 'shop' || (end9 && d.type === 'yes')))
+      const retail = doors.filter((d) => !ownDoor.has(d) && (d.type === 'shop' || (end9 && d.type === 'yes')))
       // The green corner canopy and trading frontage at 9 wrap onto both
       // long walls. The street-side shop doorway is visible in the panoramas.
       const shops = retail.map((d) => [max(0, d.u - 2.7), min(L, d.u + 2.7)])
@@ -403,8 +397,8 @@ export function residences({
         if (end9) box(mid, 3.425, 0.893, span + 0.12, 0.036, 0.102, 0x62946a)
         terrace(mid, 0.6, span, 1.74)
       }
-      const cornerStore = id === 23984021 || id === 23984018
-      if (cornerStore) east.shop({ id, L, angle, box, local, doors, image })
+      const cornerStore = id === 23984021 || id === 23984018, tiledShop = id === 23984021
+      if (tiledShop) east.shop({ id, L, angle, box, local, doors, image })
       else for (const [l, r] of shops) canopy(l, r)
       if (shopEnd) {
         image(25, L * 0.25, 2.39, 2.52, 0.71, 0.157)
@@ -439,12 +433,12 @@ export function residences({
           const y = floor + i * pitch
           if (
             !i &&
-            cornerStore &&
-            ((L < 14 && (id === 23984021 ? angle > 1.8 : angle < -2)) ||
-              (L > 40 && !doors.length && id === 23984021 && u < 9) ||
-              (doors.length && (u < 6 || (id === 23984021 && u > L - 6))))
+            tiledShop &&
+            ((L < 14 && angle > 1.8) || (L > 40 && !doors.length && u < 9) || (doors.length && (u < 6 || u > L - 6)))
           )
             continue
+          // Windows that an open shop draws for itself, and the wall behind its sign.
+          if (!i && (open.some(({ plan, windows }) => windows?.some(x => abs(plan.along + x - u) < .3)) || (id === 23984018 && end && angle < -2 && u > L / 2))) continue
           if (!i && (stair || shopEnd || entries.some((d) => abs(d.u - u) < 1.86))) continue
           let sill = y + (stair ? -0.28 : 0.84)
           let width = stair ? 1.19 : wide ? 2.13 : 1.58
@@ -494,7 +488,7 @@ export function residences({
               end && cornerStore
                 ? id === 23984021
                   ? u < L / 2 && i === 2
-                  : i === 2
+                  : u > L / 2 ? i === 1 : i < 3
                 : !end && (loggia || random() < 0.48)
             let rail = pick([0xd3d4cd, 0xbbc2b6, 0x8f9d94, 0xa3b3b9, 0x7b756c])
             // Green top and lower enclosures either side of the pharmacy.
@@ -503,6 +497,7 @@ export function residences({
               rail = (u === pharmacy ? i === 3 : i === 1) ? 0x7eaa81 : 0xd2cfc1
             }
             if (id === 23984021 && end) rail = 0xbcc2cd
+            if (id === 23984018 && end) rail = 0xd8c8a2
             const depth = loggia ? 1.23 : 1.059
             const slab = y + 0.02
             shadow(u, slab, span + 0.48, 0.93)
@@ -555,11 +550,12 @@ export function residences({
         }
       }
 
-      if (clothes) updateClothes = clothesShop({
-        scene, surface, Batch, local, box, rod, steps, roof: tops.roof, angle, base, porchLight,
-      })
-      for (const { u, type } of entries) {
-        if (u === clothes?.u) continue
+      for (const { plan, draw } of open) updateShops.push(draw({
+        ground: at(plan.along + plan.door.entry.x + 3, 0.4), scene, surface, Batch, local, box, rod, steps, roof: tops.roof, angle, base, porchLight,
+      }))
+      for (const entry of entries) {
+        if (ownDoor.has(entry)) continue
+        const { u, type } = entry
         const shop = type === 'shop' || (end9 && type === 'yes')
         const width = school ? 2.46 : shop ? 1.48 : 1.61
         const level = at(u, 0.74)
@@ -808,5 +804,8 @@ export function residences({
     `,
       )
   }
-  return { height: steps.height, updateClothes }
+  return {
+    height: steps.height, rooms: updateShops.map(update => update.furnish),
+    updateShops: (eye, state) => { for (const update of updateShops) update(eye, state) },
+  }
 }

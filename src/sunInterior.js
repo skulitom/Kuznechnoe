@@ -4,6 +4,7 @@ import { counter, doorX, leaf, opening, rise, sill, stair } from './sunPlan.js'
 import { batch } from './shopBatch.js'
 import { prepareClassics } from './classicPrint.js'
 import { classicStock } from './classicShelves.js'
+import { stall } from './wares.js'
 import { shopPrint, tiledFloor } from './sunPrint.js'
 import { fitCounter, stockRoom } from './sunStock.js'
 
@@ -234,11 +235,12 @@ export function installSunShop(scene, surface) {
       const storey = group(interior, 0, upper ? rise : 0)
       const parts = batch(storey),
         sign = print(parts)
-      const classics = !upper && classicStock(storey, surface, parts, 'Солнышко')
+      // The shelves behind the counter are the seller's to reach.
+      const shop = !upper && stall(storey, 4.3), classics = shop && classicStock(storey, surface, parts, 'Солнышко')
       sunRoom(parts, sign, floor, upper)
       if (!upper) stairs(parts, sign)
-      fitCounter(parts, sign, glass, upper)
-      stockRoom(parts, sign, glass, upper, classics)
+      fitCounter(parts, sign, glass, upper, shop)
+      stockRoom(parts, sign, glass, upper, classics, shop)
       if (classics) classics.finish()
       parts.finish()
     }

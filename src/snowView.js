@@ -140,7 +140,7 @@ export function snowView(scene, camera, roads, reduced) {
   function draw(s, play, visible, slot) {
     group.visible = !!play && s.mode === 'walk' && s.season === 3
     hold(s, play, visible && !!play && s.mode === 'walk' && !s.swimming && !play.climbing &&
-      (s.season === 3 || !!s.rocket || !!s.sparkler || !!s.lens || !!s.can || !!s.cracker || !!s.finds), slot, reduced)
+      (s.season === 3 || !!s.rocket || !!s.sparkler || !!s.lens || !!s.can || !!s.cracker || !!s.finds || !!s.food), slot, reduced)
     if (!group.visible) return
     trail(play)
     if (play.marks.length) writing ??= snowWriting(group, roads)

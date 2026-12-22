@@ -5,7 +5,7 @@ import { inShop } from './marketPlan.js'
 import { inSunShop, sill } from './sunPlan.js'
 import { inStairs, stairBay } from './stairPlan.js'
 import { inTicketOffice } from './ticketPlan.js'
-import { inClothes, overClothes } from './clothesPlan.js'
+import { shopAt } from './openShops.js'
 import { inGrocer, onGrocerRoof } from './grocerPlan.js'
 import { streetLighting, terrainLight } from './streetLighting.js'
 
@@ -80,7 +80,7 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   const indoors = (above < 5.6 && inShop(x, z, true)) || (y < sill + 5.6 && inSunShop(x, z)) ||
     (y < stairBay.sill + 15.5 && inStairs(x, z)) ||
     (y < datum + 4.5 && (inTicketOffice(x, z) || !!aboard(x, z))) || (!onGrocerRoof(y) && inGrocer(x, z)) ||
-    (!overClothes(y - 0.5) && inClothes(x, z))
+    shopAt(x, z)?.over(y - 0.5) === false
   uniforms.stormTime.value = storm ? time : -1
   const bolt = storm && state.lightning
   const flash = bolt ? bolt.strength : 0

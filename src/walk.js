@@ -45,7 +45,7 @@ import { cornerId, yardObstacles } from './stationYard.js'
 import { newPlots } from './railPlots.js'
 import { gardenRoofs, gardenFences as stationFences, playYard, poleBases, tipper } from './stationGardens.js'
 import { shopObstacles, shopId } from './shopPlan.js'
-import { sunBlocked, sunFloor, sunCeiling, sunUpper, inSunShop } from './sunPlan.js'
+import { sunBlocked, sunFloor, sunCeiling, sunUpper, inSunShop, sill as sunSill, rise as sunRise } from './sunPlan.js'
 import { eastObstacles } from './eastLayout.js'
 import { westObstacles } from './westLayout.js'
 import { beachPlan } from './beach.js'
@@ -53,13 +53,14 @@ import { addLandings } from './landings.js'
 import { powerBoundary, powerDoorBlocked, powerObstacles, underPowerLintel } from './substationPlan.js'
 import { findBed, findSeat } from './seating.js'
 import { restingPlaces } from './flatSeats.js'
-import { useWindow } from './casements.js'
+import { throughWindow, useWindow } from './casements.js'
 import { flatStep } from './flatPlan.js'
-import { byClothes, clothesBlocked, clothesCeiling, clothesFloor, clothesId, inClothes, overClothes } from './clothesPlan.js'
+import { openShops, shopAt } from './openShops.js'
+import { milkaId, milkaObstacles } from './milkaPlan.js'
 import { grocerId, grocerBlocked, grocerCeiling, grocerFloor, inGrocer, onGrocerRoof } from './grocerPlan.js'
 import { inTicketOffice, ticketBlocked, ticketCeiling, hallLevel, chairs } from './ticketPlan.js'
 import { wingId } from './novostroyekPlan.js'
-import { stairBay, inStairs, flatInterior, flatRoom, stairLocal, stairStep, stairBlocked, stairFloor, stairCeiling, stairFromHeight } from './stairPlan.js'
+import { stairBay, inStairs, flatInterior, flatRoom, stairLocal, stairStep, stairBlocked, stairFloor, stairCeiling, stairFromHeight, rise as stairRise } from './stairPlan.js'
 import { findGrip, handReach, pullUp } from './roofWalk.js'
 import { clamp } from './landscape.js'
 
@@ -130,7 +131,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   const hasMarket = data.buildings.some(([id]) => id === marketId)
   const hasStation = data.buildings.some(([id]) => id === 138473108)
   const hasGrocer = data.buildings.some(([id]) => id === grocerId)
-  const hasClothes = data.buildings.some(([id]) => id === clothesId)
+  const shops = openShops.filter(shop => data.buildings.some(([id]) => id === shop.id))
+  const underRoof = (x, z) => shops.some(shop => shop.inside(x, z))
+  const shopCeiling = (x, z, feet) => shops.reduce((low, shop) => Math.min(low, shop.ceiling(x, z, feet)), Infinity)
   for (const [id, p] of data.buildings) {
     if (id === dormId) {
       const end = elevations(p, data.architecture?.[id]?.entrances ?? []).find(s => s.length < 16 && s.doors.length)
@@ -138,7 +141,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     if (id === parishId) for (const polygon of churchBarriers()) index(polygon)
     else if (id === wingId) index({ ring: p, stairWall: true })
-    else if (id === clothesId) index({ ring: p, shopWall: true })
+    else if (shops.some(shop => shop.id === id)) index({ ring: shops.find(shop => shop.id === id).outline ?? p, shopWall: true })
     else if (id !== 138473108 && id !== 721857925 && id !== marketId && id !== shopId && id !== grocerId && id !== kioskId && id !== restHouseId && !cornerShops.has(id)) index(p)
   }
   if (hasStation) {
@@ -201,6 +204,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   if (data.buildings.some(([id]) => id === hospitalId)) for (const item of hospitalObstacles()) index(item)
   if (data.buildings.some(([id]) => id === restHouseId)) for (const item of restHouseObstacles()) index(item)
   if (data.buildings.some(([id]) => id === fireStationId)) for (const item of fireStationObstacles()) index(item)
+  if (data.buildings.some(([id]) => id === milkaId)) for (const item of milkaObstacles()) index(item)
   if (data.buildings.some(([id]) => cornerShops.has(id))) for (const item of cornerObstacles()) index(item)
   if (data.buildings.some(([id]) => id === hallId)) for (const item of pineRoadObstacles(data)) index(item)
   if (data.buildings.some(([id]) => id === 223392936)) {
@@ -239,8 +243,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const level = grocerFloor(x, z)
       if (level != null) return level
     }
-    if (hasClothes) {
-      const level = clothesFloor(x, z)
+    for (const shop of shops) {
+      const level = shop.floor(x, z)
       if (level != null) return level
     }
     if (hasSun) {
@@ -249,6 +253,34 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     const ground = floor ? floor(x, z) : hasStation ? stationFloor(x, z, datum) : 0
     return Math.max(ground, landingHeight(x, z))
+  }
+  // The room around something in the air. Its height picks the storey, so
+  // friends on different floors agree on where it lands.
+  function room(x, y, z) {
+    const at = (name, floor, ceiling, more) => y > floor - 0.3 && y < ceiling + 0.4 ? { name, floor, ceiling, ...more } : undefined
+    if (hasStairs && inStairs(x, z)) {
+      const step = stairStep(x, z, (y - stairBay.sill) / stairRise - 7.5)
+      return at('stairs', stairFloor(x, z, step), stairCeiling(x, z, step), { step })
+    }
+    if (hasSun && inSunShop(x, z)) {
+      const upper = sunUpper(x, z, y > sunSill + sunRise - 0.13)
+      return at('sun', sunFloor(x, z, upper), sunCeiling(x, z, upper, y), { upper })
+    }
+    if (hasStation && inTicketOffice(x, z)) return at('hall', hallLevel, ticketCeiling(x, z))
+    if (hasGrocer && inGrocer(x, z) && !onGrocerRoof(y)) return at('grocer', grocerFloor(x, z), grocerCeiling(x, z))
+    const shop = shops.find(shop => shop.inside(x, z))
+    if (shop) {
+      const floor = shop.floor(x, z), ceiling = shop.ceiling(x, z)
+      if (y < ceiling + 0.15) return at(shop.name, floor, ceiling)
+    }
+    if (hasMarket && inShop(x, z, true)) {
+      const floor = baseSurface(x, z)
+      return at('market', floor, floor + 4.6)
+    }
+    if (hasStation && aboard(x, z)) {
+      const floor = baseSurface(x, z)
+      return at('train', floor, floor + 2.25)
+    }
   }
   function landingHeight(x, z) {
     let height = -Infinity
@@ -270,8 +302,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (hasStation && (trainBlocked(x, z) || ticketBlocked(x, z, s))) return 'wall'
     if (hasSun && sunBlocked(x, z, s, upper)) return 'wall'
     if (hasGrocer && !(moving && roof && onGrocerRoof(clearance)) && grocerBlocked(x, z, s)) return 'wall'
-    const aboveClothes = moving && roof && overClothes(clearance)
-    if (hasClothes && !aboveClothes && clothesBlocked(x, z, s)) return 'wall'
+    const below = shop => !(moving && roof && shop.over(clearance))
+    if (shops.some(shop => below(shop) && shop.blocked(x, z, s))) return 'wall'
     if (hasMarket && shopBlocked(x, z, s)) return 'wall'
     if (powerFence && powerDoorBlocked(x, z, s)) return 'wall'
     if (marshCrossing(x, z) === 'rail') return 'wall'
@@ -298,7 +330,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         const p = stairLocal(x, z)
         if (inStairs(x, z) || (p && p[1] >= 0 && Math.abs(p[0]) < 1.5)) continue
       }
-      if (b.shopWall && !aboveClothes && byClothes(x, z)) continue
+      if (b.shopWall && shops.some(shop => below(shop) && shop.beside(x, z))) continue
       // If a hut or the net appears around us, allow an exit. Resume
       // normal blocking as soon as we leave its collision margin.
       if (b.winter != null && (b.winter !== (s.season === 3) ||
@@ -382,7 +414,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const insideMarket = inShop(p.x, p.z, true),
       insideSun = inSunShop(p.x, p.z),
       insideGrocer = inGrocer(p.x, p.z),
-      insideClothes = inClothes(p.x, p.z)
+      insideRoom = shopAt(p.x, p.z)
     for (const radius of [2.65, 1.75, 1.12, 3.5]) {
       for (let i = 0; i < 24; i++) {
         const angle = p.yaw + spread * Math.PI / 5 + ((i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI) / 12
@@ -402,7 +434,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
             inShop(x, z, true) !== insideMarket ||
             inSunShop(x, z) !== insideSun ||
             inGrocer(x, z) !== insideGrocer ||
-            inClothes(x, z) !== insideClothes ||
+            shopAt(x, z) !== insideRoom ||
             (hasStation && inTicketOffice(x, z) !== insideOffice) ||
             (!onTop && !p.depth && waterAt(x, z)?.depth >= 0.9) ||
             (!onTop && p.swimming && !(waterAt(x, z)?.depth >= 0.9))
@@ -615,7 +647,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (hasStation && ticketCeiling(s.x, s.z) < feet + standingHeight) return false
     if (hasSun && sunCeiling(s.x, s.z, s.sunUpper, feet) < feet + 1.89) return false
     if (hasGrocer && grocerCeiling(s.x, s.z, feet) < feet + standingHeight) return false
-    if (hasClothes && clothesCeiling(s.x, s.z, feet) < feet + standingHeight) return false
+    if (shopCeiling(s.x, s.z, feet) < feet + standingHeight) return false
     if (hasMarket && s.jump > 0.25 && underLintel()) return false
     if (powerFence && s.jump > 0.32 && underPowerLintel(s.x, s.z)) return false
     return true
@@ -686,7 +718,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const height = standingHeight - s.crouch
       const feet = ground + s.jump
       const peak = feet + Math.max(0, vy) ** 2 / (2 * gravity)
-      if (roof && !grip && !s.flip && !stairs && !(hasSun && inSunShop(s.x, s.z)) && !(hasGrocer && inGrocer(s.x, s.z)) && !(hasClothes && inClothes(s.x, s.z)) && Number.isFinite(reach) && !shortHop && vy <= 3 && vy >= -4.5) {
+      if (roof && !grip && !s.flip && !stairs && !(hasSun && inSunShop(s.x, s.z)) && !(hasGrocer && inGrocer(s.x, s.z)) && !underRoof(s.x, s.z) && Number.isFinite(reach) && !shortHop && vy <= 3 && vy >= -4.5) {
         const speed = Math.hypot(targetX, targetZ)
         const dx = speed ? targetX / speed : -sx, dz = speed ? targetZ / speed : -cx
         grip = findGrip(roof, s.x, s.z, dx, dz, feet, peak, (x, z, height) =>
@@ -730,7 +762,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         if (hasStation && feet + height > ticketCeiling(x, z)) return false
         if (hasSun && inSunShop(x, z) && !inSunShop(s.x, s.z) && feet + height > sunCeiling(x, z, false)) return false
         if (hasGrocer && feet + height > grocerCeiling(x, z, feet)) return false
-        if (hasClothes && feet + height > clothesCeiling(x, z, feet)) return false
+        if (feet + height > shopCeiling(x, z, feet)) return false
         if (powerFence && s.jump > 0.32 + s.crouch && underPowerLintel(x, z)) return false
         if (hasStairs && !Number.isFinite(roofY) && feet + height > stairCeiling(x, z, s.stairStep)) return false
         const y = roof?.height(x, z) ?? -Infinity
@@ -837,12 +869,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         s.jump = 0.2 + s.crouch
         vy = Math.min(vy, 0)
       }
-      if (s.jump && (hasSun || hasStation || hasStairs || hasGrocer || hasClothes)) {
+      if (s.jump && (hasSun || hasStation || hasStairs || hasGrocer || shops.length)) {
         const cap = Math.min(
           hasSun ? sunCeiling(s.x, s.z, s.sunUpper, feet) : Infinity,
           hasStation ? ticketCeiling(s.x, s.z) : Infinity,
           hasGrocer ? grocerCeiling(s.x, s.z, feet) : Infinity,
-          hasClothes ? clothesCeiling(s.x, s.z, feet) : Infinity,
+          shopCeiling(s.x, s.z, feet),
           hasStairs && !Number.isFinite(roofY) ? stairCeiling(s.x, s.z, s.stairStep) : Infinity,
         ) - ground - 1.89 + s.crouch
         if (s.jump > cap) {
@@ -913,20 +945,34 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     start, beside, standOnRoof, reset, jump, step, stop, surface, refreshWater, seatAction, toggleSeat, openWindow,
     // Snow follows the terrain and frozen water, excluding raised furniture and roofs.
     snowGround: (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? -Infinity),
-    dropPoint() {
-      const base = surface(s.x, s.z)
+    room,
+    // Turned a little to one side, it finds a free spot next to another one.
+    dropPoint(turn = 0) {
+      const base = s.seat ? surface(s.seat.exit.x, s.seat.exit.z) : surface(s.x, s.z)
       let point
       // Walk the short segment so a drop cannot pass through a wall or counter.
-      for (let i = 1; i <= 6; i++) {
-        const x = s.x - Math.sin(s.yaw) * i * .2, z = s.z - Math.cos(s.yaw) * i * .2
+      for (let i = 1; i <= (s.seat ? 8 : 6); i++) {
+        const x = s.x - Math.sin(s.yaw + turn) * i * .2, z = s.z - Math.cos(s.yaw + turn) * i * .2
         const y = Number.isFinite(roofY) ? roof?.height(x, z, true) : surface(x, z)
         if (!Number.isFinite(y) || Math.abs(y - base) > .45 ||
-            obstacle(x, z, true, y + .1) || (waterAt(x, z) && !s.onIce)) break
+            obstacle(x, z, true, y + .1) || (waterAt(x, z) && !s.onIce)) {
+          // From a bench, reach past its own edge first.
+          if (s.seat && !point) continue
+          break
+        }
         point = { x, y, z }
       }
       return point
     },
-    snowBlocked: (x, y, z) => !!obstacle(x, z, true, y) || y <= (roof?.height(x, z, true) ?? -Infinity),
+    // The way of anything thrown: walls, and roofs from above or ceilings from below.
+    snowBlocked(x, y, z) {
+      if (hasStairs && throughWindow(x, y, z, s)) return false
+      const inside = room(x, y, z)
+      if (inside) return y > inside.ceiling || !!obstacle(x, z, true, y, inside.upper, inside.step)
+      // Only the roof itself is solid. Below eaves and porches there is air.
+      const top = roof?.height(x, z, true) ?? -Infinity
+      return !!obstacle(x, z, true, y) || (y <= top && y > top - 0.6)
+    },
     velocity: () => ({ x: vx, z: vz, up: vy }),
     // How far the floor stands above the bare ground, and whether that is a
     // separate step or block. Footsteps use it to tell paving from grass.

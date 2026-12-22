@@ -4,9 +4,10 @@ import { classicDisplays } from './classicRange.js'
 import { classicStock } from './classicShelves.js'
 import { displays } from './marketRange.js'
 import { groceryPrint } from './marketPrint.js'
+import { stall } from './wares.js'
 
 // Metres. y=0 at the shelf, local +z looks out into the aisle.
-const sizes = {
+export const sizes = {
   carton: [0.091, 0.254, 0.089], box: [0.216, 0.176, 0.092], pouch: [0.139, 0.211, 0.076],
   bag: [0.177, 0.275, 0.097], jar: [0.097, 0.107, 0.097], hook: [0.119, 0.157, 0.049],
   can: [0.069, 0.169, 0.069], glass: [0.073, 0.297, 0.073],
@@ -32,11 +33,11 @@ export function groceryShelves(parent, surface, parts) {
   const { box, cylinder, label, panel } = parts
   const { map, slots } = groceryPrint(surface)
   const packs = packages(parent, 'Пятёрочка', map, nutrition)
-  const classics = classicStock(parent, surface, parts, 'Классика')
+  const classics = classicStock(parent, surface, parts, 'Классика'), shop = stall(parent)
   let seed = 474
   const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647
   function add(shape, key, x, y, d, angle, scale, gain, tint = 0xffffff) {
-    packs.add(shape, { x, y, d, angle, scale, tint, gain, gloss: shine[shape] ?? 0.078, uv: slots.get(key).wrap })
+    return packs.add(shape, { x, y, d, angle, scale, tint, gain, gloss: shine[shape] ?? 0.078, uv: slots.get(key).wrap })
   }
 
   // Shop coordinates use depth into the shop. u runs along the shelf from
@@ -119,12 +120,12 @@ export function groceryShelves(parent, surface, parts) {
           const gain = (0.76 + 0.058 * level) * [1, 0.53, 0.27][j]
           for (let k = 0; k < stack; k++) {
             const bottom = hanging ? base : base + 0.018 + k * (h + 0.004)
-            add(shape, key, X, bottom, D, turn, sizes[shape], gain)
+            const pieces = [add(shape, key, X, bottom, D, turn, sizes[shape], gain)], before = parts.mark()
             if (shape === 'glass') {
               const glass = key === 'cider' ? 0x955619 : ['heineken', 'tuborg', 'gus'].includes(key) ? 0x092612 : 0x241607
-              add('bottle', key, X, bottom, D, turn, sizes[shape], gain, glass)
+              pieces.push(add('bottle', key, X, bottom, D, turn, sizes[shape], gain, glass))
               cylinder(X, bottom + h - 0.004, D, 0.0159, 0.009, key === 'heineken' ? 0x277038 : 0xd9b774)
-              if (!j) add('collar', key, X, bottom, D, turn, sizes[shape], gain)
+              if (!j) pieces.push(add('collar', key, X, bottom, D, turn, sizes[shape], gain))
             } else if (shape === 'carton') {
               const cap = key === 'pear' || key === 'village' ? 0x136f34 : 0xf4f0e6
               cylinder(X + nx * 0.008, bottom + h + 0.008, D + nd * 0.008, 0.0144, 0.019, cap)
@@ -136,6 +137,10 @@ export function groceryShelves(parent, surface, parts) {
                 cylinder(X, bottom + h + 0.0025, D, 0.008, 0.002, 0x888984)
               }
             }
+            const lids = parts.since(before)
+            shop.offer(slots.get(key).family + '-' + key, X, bottom, D, sizes[shape], {
+              angle: rotation, behind: j > 0, take: gone => { packs.hide(pieces, gone); parts.hide(lids, gone) },
+            })
           }
         }
       }

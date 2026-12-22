@@ -20,7 +20,7 @@ const apart = (a, b) => hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
 // Holding the button paints along the line of sight. Nothing is stored: the
 // paint and the cans in the backpack both last until the page is reloaded.
-export function sprayPaint({ s, player, view, surfaces, found, blocked = () => false }) {
+export function sprayPaint({ s, player, view, surfaces, found, blocked = () => false, needed = () => false }) {
   const log = paintLog()
   let set, centre, age = 0
   let stroke = null, tokens = 0, soaked = 0, pressed = false
@@ -183,7 +183,7 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
       return false
     }
     // A firecracker also has to land on the ground you see.
-    const wanted = s.can || s.cracker || waiting.some(close) ||
+    const wanted = s.can || s.cracker || needed() || waiting.some(close) ||
       cans.some(c => !found.has(c.id) && hypot(c.spot[0] - s.x, c.spot[1] - s.z) < 30)
     let changed = false
     if (wanted) {
@@ -235,7 +235,8 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
     },
     get nozzle() { return nozzle },
     // How wide the solid part of the line looks from here, as an angle.
-    spread: hit => .5 * dabRadius(hit.distance, nozzle) / hit.distance,
+    // Half the width of a line, as an angle. Without a surface, at arm's length.
+    spread: hit => .5 * dabRadius(hit?.distance ?? sprayReach, nozzle) / (hit?.distance ?? sprayReach),
     status: () => ({
       found: [...found], held: s.can ?? null, spraying: !!s.spraying, pickup: target() ?? null, line: nozzles[nozzle].name[1],
       dabs: view.paint.dabs, faces: view.paint.faces, waiting: waiting.length, ready: ready(),

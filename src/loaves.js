@@ -2,6 +2,9 @@ import * as T from 'three'
 
 const crusts = { borodinsky: [0x4a2a17, 0x33190c], darnitsky: [0x96602f, 0x7b461c], kirpich: [0xe0a350, 0xbd6f25] }
 
+// The length, height and depth of a loaf on the shelf.
+export const loafSize = { nareznoy: [0.34, 0.15, 0.15], bublik: [0.16, 0.17, 0.17], borodinsky: [0.25, 0.15, 0.14], darnitsky: [0.25, 0.15, 0.14], kirpich: [0.25, 0.15, 0.14] }
+
 // Tin loaves with a domed crust, long loaves with slashes, and rings. They
 // lie along x, with the base at y.
 export function loaf({ box, produce }, kind, u, y, z, baked = 1) {

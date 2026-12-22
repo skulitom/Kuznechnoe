@@ -24,6 +24,7 @@ import {
   Warehouse,
   Sprout,
   Dumbbell,
+  Coffee,
 } from 'lucide'
 
 export const places = [
@@ -99,7 +100,7 @@ export const places = [
   {
     id: 'town',
     shortRu: 'Центр посёлка',
-    aboutRu: 'Две дорожки ведут от Юбилейной улицы мимо гранитного бюста к ступеням Дома культуры. Отсюда начинается маршрут к Окунёвке. На другой стороне улицы у дома 8А ищите синюю вывеску почты. В доме № 3 поднимитесь по ступеням под козырёк: там магазин «Одежда +».',
+    aboutRu: 'Две дорожки ведут от Юбилейной улицы мимо гранитного бюста к ступеням Дома культуры. Отсюда начинается маршрут к Окунёвке. На другой стороне улицы у дома 8А ищите синюю вывеску почты. В доме № 3 поднимитесь по ступеням под козырёк: там магазин «Одежда +», а в дальнем конце дома под таким же козырьком — аптека. В доме № 5 открыт детский магазин «Умка-2».',
     name: 'Town centre',
     ru: 'Юбилейная улица',
     label: 'Town centre',
@@ -121,7 +122,7 @@ export const places = [
     high: 16,
     photos: ['town'],
     about:
-      'Two paths lead from Yubileynaya Street past the granite bust to the steps of the House of Culture. The route to Okunovka begins here. Across the street, look for the blue post office sign at No. 8A. At Yubileynaya 3, climb the tiled steps under the canopy to visit the «Одежда +» clothes shop.',
+      'Two paths lead from Yubileynaya Street past the granite bust to the steps of the House of Culture. The route to Okunovka begins here. Across the street, look for the blue post office sign at No. 8A. At Yubileynaya 3, climb the tiled steps under the canopy to visit the «Одежда +» clothes shop. The pharmacy is under another canopy at the far end of the same block, and the «Умка-2» children’s shop is open at No. 5.',
   },
   {
     id: 'power',
@@ -1328,6 +1329,34 @@ export const places = [
     render: true,
     about:
       'A whitewashed brick building with a gym inside. One end has three floors of rooms and the other has the tall gym windows. A new gabion wall stands across the road, and an empty house with dark windows hides behind the trees. From here the highway runs on through the pines.',
+  },
+  {
+    id: 'milka',
+    shortRu: 'Хутор Milka',
+    aboutRu:
+      'Тёмно-красный дом с ломаной крышей у леса. Внутри кафе и маленький музей старой Карелии: находки в песке, костюмы, самовар и печатные машинки. Веранда открыта, а тропинки за двором поднимаются к землянке, каменному лабиринту и шатрам.',
+    name: 'Milka farm café',
+    ru: 'Заозёрная улица, 1',
+    label: 'Milka farm',
+    icon: Coffee,
+    pose: [244, 804, 0.9, 0.42, 74, 2],
+    walk: [258.7, 776],
+    heading: 214,
+    tilt: 0.02,
+    walkFov: 60,
+    otherWalk: {
+      ru: 'Тропа на холм',
+      en: 'The path uphill',
+      walk: [241.8, 802.2],
+      heading: 214,
+      tilt: -0.03,
+      walkFov: 72,
+    },
+    high: 9,
+    photos: ['milka'],
+    render: true,
+    about:
+      'A dark red house with a gambrel roof at the edge of the woods. Inside is a café with a small museum of old Karelia: finds laid out in sand, costumes, a samovar and typewriters. The veranda is open, and paths behind the yard climb to a turf dugout, a stone labyrinth and two tents.',
   },
 ]
 export const photos = {

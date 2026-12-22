@@ -1,0 +1,342 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import * as THREE from 'three'
+import { eastMap } from '../src/eastRidge.js'
+import { sampler } from '../src/landscape.js'
+import { walker } from '../src/walk.js'
+import { indoors } from '../src/ambience.js'
+import { footing } from '../src/footing.js'
+import { doorWatch } from '../src/doorAudio.js'
+import { openShops, shopAt, shopDoors, standingOpen } from '../src/openShops.js'
+import { shopFronts } from '../src/shopFronts.js'
+import * as pharmacyPlan from '../src/pharmacyPlan.js'
+import * as umkaPlan from '../src/umkaPlan.js'
+import * as milkaPlan from '../src/milkaPlan.js'
+import * as pharmacyPrints from '../src/pharmacyPrint.js'
+import * as umkaPrints from '../src/umkaPrint.js'
+import * as milkaPrints from '../src/milkaPrint.js'
+import { milkaFarm } from '../src/milka.js'
+import { places } from '../src/places.js'
+
+const { pharmacy } = pharmacyPlan, { umka } = umkaPlan, { milka, gradeMilka, milkaObstacles, onMilka } = milkaPlan
+const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+const file = readFileSync('public/geo/height.bin')
+const raw = new Int16Array(file.buffer, file.byteOffset, file.length / 2).slice()
+const survey = sampler(raw.slice())
+gradeMilka(raw)
+const H = sampler(raw)
+const steps = (x, z) => Math.max(H(x, z), ...openShops.map(shop => shop.floor(x, z) ?? -Infinity))
+const shut = () => Object.fromEntries(openShops.flatMap(shop => shop.doors).flatMap(({ name }) => [[name + 'Open', false], [name + 'Swing', 0], [name + 'Out', false]]))
+const opened = () => Object.fromEntries(openShops.flatMap(shop => shop.doors).flatMap(({ name }) => [[name + 'Open', true], [name + 'Swing', 1], [name + 'Out', name === 'milkaVeranda']]))
+const facing = (shop, [x, d], [a, b]) => {
+  const [X, Z] = shop.point(x, d), [A, B] = shop.point(a, b)
+  return Math.atan2(X - A, Z - B)
+}
+function visitor(shop, at, more = {}) {
+  const [x, z] = shop.point(...at)
+  const s = { x, z, mode: 'walk', yaw: 0, pitch: 0, season: 1, ...shut(), ...more }
+  const p = walker(town, s, true, steps, H, [])
+  p.reset()
+  const here = () => shop.coords(s.x, s.z) ?? [Infinity, Infinity]
+  // Head for a spot until close to it, or give up.
+  const go = (to, seconds = 9, near = 0.13) => {
+    for (let t = 0; t < seconds; t += 0.05) {
+      if (Math.hypot(here()[0] - to[0], here()[1] - to[1]) < near) return true
+      s.yaw = facing(shop, here(), to)
+      p.step(0.05, 0, -1, false)
+    }
+    return false
+  }
+  return { s, p, here, go, free: (a, b) => !p.start(...shop.point(a, b), 0).error }
+}
+
+// Where a customer walks in each shop, starting out on the street.
+const visits = [
+  { shop: pharmacy, name: 'pharmacy', start: [4.34, -6], stop: [4.34, 0], path: [[4.34, 1.2], [3, 2], [2.8, 3], [5, 2.9], [4.2, 2.1]] },
+  { shop: umka, name: 'umka', start: [1.6, -6], stop: [1.6, 0], path: [[1.6, 1.6], [1.7, 3], [1.85, 4.6], [0.9, 5.4], [1.6, 5.9], [2.4, 4.1], [4.8, 4], [4.8, 1.5], [2, 1.5]] },
+  { shop: milka, name: 'milkaYard', start: [10.5, 5], stop: [6.9, 5], path: [[5.6, 5], [4.9, 1.5], [3.4, 1.4], [3.85, 3.4], [4.2, 6.5], [1.7, 6.55], [4.6, 7.9], [4.95, 8.6], [4.95, 10], [2, 9.95]] },
+]
+
+test('each new shop stands behind the doors of its own building', () => {
+  for (const { shop } of visits) {
+    const [, ring] = town.buildings.find(([id]) => id === shop.id)
+    const inside = (x, z) => ring.reduce((hit, [a, b], i) => {
+      const [c, d] = ring[(i + 1) % ring.length]
+      return (b > z) !== (d > z) && x < (c - a) * (z - b) / (d - b) + a ? !hit : hit
+    }, false)
+    const { left, right, front, back } = shop.room
+    for (const x of [left + 0.02, (left + right) / 2, right - 0.02]) for (const d of [front + 0.02, (front + back) / 2, back - 0.02])
+      assert.ok(inside(...shop.point(x, d)), `${shop.title[1]} ${x} ${d}`)
+    assert.ok(shop.title.every(Boolean))
+  }
+  for (const a of openShops) for (const b of openShops) if (a !== b) {
+    const { left, right, front, back } = a.room
+    for (const x of [left, right]) for (const d of [front, back]) assert.ok(!b.inside(...a.point(x, d)))
+  }
+})
+
+test('steps rise evenly and meet the ground', () => {
+  for (const [shop, plan] of [[pharmacy, pharmacyPlan], [umka, umkaPlan]]) {
+    const heights = [...plan.treads.map(t => t.top).reverse(), plan.landing.top], base = shop.level - shop.sill
+    for (let i = 1; i < heights.length; i++) assert.ok(heights[i] - heights[i - 1] > 0.05 && heights[i] - heights[i - 1] < 0.18, heights.join())
+    const { left, right, far } = plan.treads.at(-1)
+    for (const x of [left + 0.1, (left + right) / 2, right - 0.1]) {
+      const step = base + heights[0] - H(...shop.point(x, -far - 0.12))
+      assert.ok(step > -0.06 && step < 0.27, `${shop.title[1]} ${x} ${step}`)
+    }
+  }
+  // The yard comes up to one low step on every side of the farmhouse.
+  for (const { wall, left, right, far, top } of milkaPlan.steps) for (const t of [0.2, 0.5, 0.8]) {
+    const u = left + (right - left) * t
+    const at = wall === 'right' ? [milkaPlan.wide + far + 0.1, u] : [u > -1 ? 0.15 : 7.4, milkaPlan.long + 1.6]
+    if (wall === 'right' && top > 0) continue
+    const step = milkaPlan.ground + top - H(...milka.point(...at))
+    assert.ok(step > 0.03 && step < 0.3, `${wall} ${at} ${step}`)
+  }
+})
+
+for (const { shop, name, start, stop, path } of visits) test(`a visitor finds the door of ${shop.title[1]} shut, opens it and walks right round`, () => {
+  const { s, p, here, go } = visitor(shop, start)
+  assert.ok(!shopAt(s.x, s.z))
+  go(path[0], 5)
+  assert.ok(Math.hypot(here()[0] - stop[0], here()[1] - stop[1]) < 1.1, here().join())
+  assert.ok(!shop.inside(s.x, s.z))
+  assert.ok(s.y > shop.level - 0.4 || p.surface(s.x, s.z) > shop.level - 0.4, `${here()} ${p.surface(s.x, s.z)} ${H(s.x, s.z)}`)
+  s.yaw = facing(shop, here(), path[0])
+  assert.equal(shopDoors.action(s), 'open')
+  assert.ok(shopDoors.use(s) && s[name + 'Open'])
+  shopDoors.advance(s, 1, false)
+  if (shop === milka) Object.assign(s, standingOpen)
+  s[name + 'Swing'] = 1
+  for (const to of path) {
+    assert.ok(go(to), `stuck at ${here().map(v => v.toFixed(2))} on the way to ${to}`)
+    assert.equal(p.surface(s.x, s.z), to[1] > milkaPlan.long && shop === milka ? milkaPlan.ground + milkaPlan.veranda.top : shop.level)
+  }
+})
+
+test('indoors is indoors, and the floors sound as they should', () => {
+  for (const [shop, at] of [[pharmacy, [4, 2.4]], [umka, [1.6, 1.6]], [milka, [4.2, 6.5]]]) {
+    const [x, z] = shop.point(...at)
+    assert.ok(shopAt(x, z) === shop && indoors(x, z))
+    assert.equal(footing(town)({ x, z, season: 1 }), shop.underfoot)
+    assert.equal(shop.floor(x, z), shop.level)
+    assert.ok(shop.ceiling(x, z) > shop.level + 2.3)
+  }
+  assert.ok(!indoors(...milka.point(3, 10.4)), 'the veranda is outdoors')
+})
+
+test('doors shut from inside, never close on anyone, and are heard', () => {
+  const watch = doorWatch()
+  watch(shut())
+  for (const { shop, name, path } of visits) {
+    const door = shop.doors.find(d => d.name === name), { s, here, free } = visitor(shop, path[0], opened())
+    // Step back far enough for the leaf to pass.
+    Object.assign(s, { yaw: facing(shop, here(), name === 'milkaYard' ? [7, 5] : [door.entry.x, 0]) })
+    const [cx, cz] = shop.point(...(name === 'milkaYard' ? [5.2, 5] : [door.entry.x, 1.7]))
+    Object.assign(s, { x: cx, z: cz })
+    assert.equal(door.action(s), 'close', name)
+    assert.ok(door.use(s))
+    door.advance(s, 1, true)
+    assert.equal(s[name + 'Swing'], 0)
+    assert.ok(!free(...(name === 'milkaYard' ? [6.85, 5] : [door.entry.x, 0.05])))
+    const t = { ...shut(), [name + 'Open']: true }
+    assert.ok(watch(t).some(({ move }) => move === 'open'), name)
+    watch(shut())
+  }
+  // The veranda door is found open, and swings out over the deck.
+  assert.ok(standingOpen.milkaVerandaOpen && standingOpen.milkaVerandaOut && standingOpen.milkaVerandaSwing === 1)
+  assert.equal(standingOpen.milkaYardOpen, undefined)
+})
+
+test('there is room to stand at every fitting, and nothing can be walked through', () => {
+  for (const [shop, plan] of [[pharmacy, pharmacyPlan], [umka, umkaPlan], [milka, milkaPlan]]) {
+    const { free } = visitor(shop, visits.find(v => v.shop === shop).path[0], opened()), { room } = shop
+    const behind = new Set(shop === pharmacy ? [pharmacyPlan.racks, pharmacyPlan.fridge] : [])
+    for (const r of plan.fittings) {
+      const what = `${shop.title[1]} ${JSON.stringify(r)}`
+      assert.ok(!free((r.left + r.right) / 2, (r.front + r.back) / 2), what)
+      assert.ok(r.left >= room.left && r.right <= room.right && r.front >= room.front && r.back <= room.back, what)
+      let near = 0
+      for (let x = r.left - 0.7; x <= r.right + 0.7; x += 0.1) for (let d = r.front - 0.7; d <= r.back + 0.7; d += 0.1) near += free(x, d)
+      assert.ok(near > (behind.has(r) ? 0 : 3), `no way to ${what}`)
+    }
+  }
+  const cafe = visitor(milka, [4.2, 6.5], opened())
+  for (const at of [milkaPlan.hostess, milkaPlan.pillar, ...milkaPlan.figures, [0.1, 3], [6.8, 3.6], [3.5, 0.1], [2, 9.1], [2, 11.6], [2.7, 11.1], [-1, 3], [-5, 4]]) assert.ok(!cafe.free(...at), at.join())
+})
+
+test('no wall lets anyone out except by the doors', () => {
+  for (const { shop, path } of visits) {
+    const { s, p } = visitor(shop, path[0])
+    for (let i = 0; i < 24; i++) {
+      const [x, z] = shop.point(...path[i % 2 ? 0 : 1])
+      Object.assign(s, { x, z, yaw: i * Math.PI / 12 }, shut())
+      for (let k = 0; k < 60; k++) p.step(0.05, 0, -1, true)
+      p.stop()
+      assert.ok(shop.inside(s.x, s.z), `left ${shop.title[1]} at ${i}`)
+    }
+  }
+})
+
+test('friends arrive in the same shop, and a jump stays under the ceiling', () => {
+  for (const [shop, at] of [[pharmacy, [4, 2.2]], [umka, [1.7, 3]], [milka, [4.4, 6.5]]]) {
+    const { s, p } = visitor(shop, at)
+    for (let slot = 0; slot < 6; slot++) {
+      const [x, z] = shop.point(...at), guest = p.beside({ x, z, yaw: slot }, [], slot)
+      assert.ok(shop.inside(guest.x, guest.z) && !p.start(guest.x, guest.z, 0).error, `${shop.title[1]} ${slot}`)
+    }
+    p.jump()
+    let high = 0
+    for (let i = 0; i < 40; i++) {
+      p.step(0.03, 0, 0, false)
+      high = Math.max(high, s.jump)
+    }
+    assert.ok(high > 0.3 && high < 0.85 && !p.onRoof, high)
+  }
+})
+
+test('the farm is cut into the hill: no soil in the café, and every deck is above ground', () => {
+  for (let x = 0; x <= milkaPlan.wide; x += 0.3) for (let d = 0; d <= milkaPlan.long + 2.4; d += 0.3)
+    assert.ok(H(...milka.point(x, d)) < milkaPlan.ground, `${x} ${d} ${H(...milka.point(x, d))}`)
+  const { dome, hut, tents, yard, barn } = milkaPlan
+  for (const [{ x, z, level }, r] of [[dome, 2.6], [hut, 1.9]]) for (let a = 0; a < 6.3; a += 0.5)
+    assert.ok(H(x + r * Math.cos(a), z + r * Math.sin(a)) < level + 0.06, `${level} ${H(x + r * Math.cos(a), z + r * Math.sin(a))}`)
+  for (const [x, z] of milkaObstacles().find(o => o.top).ring) assert.ok(H(x, z) < tents.level + 0.05 && H(x, z) > tents.level - 2.6, `${H(x, z)}`)
+  // Nothing changes beyond the farm.
+  let changed = 0
+  for (let x = -600; x < 1600; x += 9) for (let z = -900; z < 1400; z += 9) if (Math.abs(H(x, z) - survey(x, z)) > 1e-6) {
+    changed++
+    assert.ok(x > 200 && x < 270 && z > 765 && z < 845, `${x} ${z}`)
+  }
+  assert.ok(changed > 10)
+  assert.ok(yard.every(([x, z]) => onMilka(x, z, 0.1)) && !onMilka(300, 800))
+  assert.ok(town.buildings.some(([id]) => id === barn))
+  // The road past the farm stays clear.
+  const { free } = visitor(milka, [10, 5])
+  for (const [x, z] of [[263.9, 794], [265.5, 804], [256, 778.7]]) assert.ok(free(...[0, 1].map(i => (([a, b]) => [a, b])(milka.coords(x, z) ?? [NaN, NaN])[i])) || !milka.coords(x, z), `${x} ${z}`)
+})
+
+test('the paths up the hill can be walked from the yard', () => {
+  const [x0, z0] = [242.4, 803], s = { x: x0, z: z0, mode: 'walk', yaw: 0, pitch: 0, season: 1, ...shut() }
+  const p = walker(town, s, true, steps, H, [])
+  p.reset()
+  for (const [x, z] of [[240.4, 805.4], [234.4, 805], [229.2, 807.6], [227.6, 814], [226.4, 818.6], [227.6, 814], [229.2, 807.6], [234.4, 805], [240.2, 803], [239.4, 795.6], [235.4, 795.8]]) {
+    let left = 260
+    for (; left && Math.hypot(x - s.x, z - s.z) > 0.25; left--) {
+      s.yaw = Math.atan2(s.x - x, s.z - z)
+      p.step(0.05, 0, -1, false)
+    }
+    assert.ok(left, `stuck at ${s.x.toFixed(1)} ${s.z.toFixed(1)} on the way to ${x} ${z}`)
+  }
+})
+
+test('both farm viewpoints on the card stand clear and look at the farm', () => {
+  const place = places.find(p => p.id === 'milka'), s = { ...shut() }
+  const player = walker(town, s, true, steps, H, [])
+  for (const { walk, heading } of [place, place.otherWalk]) {
+    assert.deepEqual(player.start(...walk, 0), { x: walk[0], z: walk[1] })
+    const a = heading * Math.PI / 180
+    const seen = Array.from({ length: 60 }, (_, i) => [walk[0] + i / 2 * Math.sin(a), walk[1] - i / 2 * Math.cos(a)])
+    assert.ok(seen.some(([x, z]) => onMilka(x, z)), String(walk))
+  }
+})
+
+class Batch {
+  p = []
+  vertices = []
+  uv = []
+  colours = []
+  index = []
+  face(points, colour, uv, order = [0, 1, 2, 0, 2, 3]) {
+    if (uv) assert.ok(uv.every(Number.isFinite))
+    for (const i of order) {
+      const q = points[i]
+      this.p.push(...(q.isVector3 ? q.toArray() : q))
+    }
+  }
+  finish(parent) {
+    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3))
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial())
+    assert.ok(this.p.every(Number.isFinite))
+    parent.add(mesh)
+    return mesh
+  }
+}
+const surface = () => new THREE.Texture()
+function frame(x, y, z, a) {
+  const c = Math.cos(a), s = Math.sin(a)
+  return { local: (u, v, w) => new THREE.Vector3(x + c * u - s * w, y + v, z + s * u + c * w), box() {}, lamp() {}, flood() {} }
+}
+function drawn({ id }) {
+  const scene = new THREE.Scene(), shop = openShops.find(s => s.id === id)
+  if (shop === milka) {
+    const plants = { trees: [], shrubs: [], meadow: [], grass: [] }, rocks = []
+    const update = milkaFarm({
+      data: town, frame, H, scene, rod() {}, cable() {}, solid: new Batch(), tops: new Batch(), plants, cover() {},
+      boulder: (...r) => rocks.push(r), surface, season: { value: new THREE.Vector3() }, Batch,
+    })
+    assert.ok(rocks.flat().every(Number.isFinite) && plants.meadow.every(Number.isFinite))
+    return { scene, update, plants, rocks }
+  }
+}
+function measure(shop, scene, update) {
+  const root = scene.children.find(o => o.isGroup), state = { mode: 'walk', ...opened() }
+  const [x, z] = shop.point(0, 0)
+  assert.ok(Math.hypot(root.position.x - x, root.position.z - z) < 1e-6 && Math.abs(root.position.y - shop.level) < 1e-6)
+  const far = root.position.clone().add(new THREE.Vector3(80, 0, 0))
+  update(far, state)
+  const before = root.children.length
+  update(root.position, state)
+  assert.equal(root.children.length, before + 1, 'fitted on the approach')
+  const interior = root.children.at(-1)
+  assert.ok(interior.visible)
+  update(far, state)
+  assert.ok(!interior.visible)
+  let meshes = 0, triangles = 0
+  const matrix = new THREE.Matrix4(), { room } = shop
+  interior.traverse(mesh => {
+    if (!mesh.isMesh) return
+    meshes++
+    const { index, attributes: { position } } = mesh.geometry
+    triangles += (index ?? position).count / 3 * (mesh.isInstancedMesh ? mesh.count : 1)
+    const whole = new THREE.Box3().setFromBufferAttribute(position)
+    for (let i = 0; i < (mesh.isInstancedMesh ? mesh.count : 1); i++) {
+      if (mesh.isInstancedMesh) mesh.getMatrixAt(i, matrix)
+      else matrix.identity()
+      const { min, max } = whole.clone().applyMatrix4(matrix), pad = 0.32
+      assert.ok(min.x > room.left - pad && max.x < room.right + pad && -max.z > room.front - 0.32 && -min.z < room.back + pad && min.y > -0.2 && max.y < 2.95,
+        `${shop.title[1]} ${i} ${min.toArray().map(v => v.toFixed(2))} ${max.toArray().map(v => v.toFixed(2))}`)
+    }
+  })
+  return { meshes, triangles }
+}
+
+test('the shops are fitted on the approach, inside their walls, and light enough for a phone', () => {
+  for (const { plan, draw } of shopFronts.slice(1)) {
+    const scene = new THREE.Scene(), [ox, oz] = plan.point(-plan.along, 0), ground = plan.level - plan.sill
+    const { local } = frame(ox, ground, oz, plan.angle), tops = []
+    const update = draw({
+      scene, surface, Batch, local, box() {}, rod() {}, porchLight() {}, roof: { awning() {}, sheet() {}, face() {} }, angle: plan.angle, base: ground, ground,
+      steps: { add: (p, angle, width, depth, top) => tops.push(top) },
+    })
+    assert.ok(tops.length && tops.every(top => top > ground - 0.6 && top <= plan.level + 1e-9))
+    const { meshes, triangles } = measure(plan, scene, update)
+    assert.ok(meshes < 20 && triangles < 9e5, `${plan.title[1]}: ${meshes} meshes, ${triangles} triangles`)
+  }
+  const { scene, update, plants, rocks } = drawn(milka), { meshes, triangles } = measure(milka, scene, update)
+  assert.ok(meshes < 20 && triangles < 9e5, `café: ${meshes} meshes, ${triangles} triangles`)
+  assert.ok(rocks.length > 120 && rocks.length < 260, rocks.length)
+  assert.ok(plants.meadow.length / 4 < 4500, plants.meadow.length / 4)
+})
+
+test('prints never run off their sheet or over one another', () => {
+  for (const { crops, size } of [pharmacyPrints, umkaPrints, milkaPrints]) {
+    const boxes = Object.entries(crops)
+    for (const [id, [x, y, w, h]] of boxes) {
+      assert.ok(x >= 0 && y >= 0 && x + w <= size && y + h <= size, id)
+      for (const [other, [a, b, c, d]] of boxes) if (other !== id)
+        assert.ok(x >= a + c || a >= x + w || y >= b + d || b >= y + h, `${id} over ${other}`)
+    }
+  }
+})

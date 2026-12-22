@@ -1,0 +1,296 @@
+import * as T from 'three'
+
+// Tools shared by the shops that can be walked into: drawing on canvas,
+// fitting out one wall at a time, porch blocks, door leaves and iron scrolls.
+export const bright = (r, g = r, b = r) => new T.Color(r, g, b)
+const light = bright(1.2), dim = bright(0.5)
+const chrome = 0xb9bdbf, wire = 0xe9eae8, iron = 0x2c2826, brass = 0x8c7a4b
+const pick = (from, to, t) => from + (to - from) * t
+export const cycle = (list, i) => list[((i % list.length) + list.length) % list.length]
+export const spread = (l, r, n, draw) => { for (let i = 0; i < n; i++) draw(l + (i + 0.5) * (r - l) / n, i) }
+
+// Pictures packed in rows on one square sheet, tallest first, with a gap so
+// that neighbours never bleed into each other.
+export function pack(sizes, size) {
+  const crops = {}
+  let x = 0, y = 0, tall = 0
+  for (const [id, [w, h]] of Object.entries({ ...sizes, white: [40, 40] }).sort(([, a], [, b]) => b[1] - a[1])) {
+    if (x + w > size) {
+      y += tall + 2
+      x = tall = 0
+    }
+    crops[id] = [x, y, w, h]
+    x += w + 2
+    tall = Math.max(tall, h)
+  }
+  return crops
+}
+// Draw each picture inside its own place on the sheet.
+export const paint = (surface, size, crops, draw) => surface(size, size, g => {
+  const t = tools(g)
+  for (const [id, [x, y, w, h]] of Object.entries(crops)) {
+    g.save()
+    g.beginPath()
+    g.rect(x, y, w, h)
+    g.clip()
+    g.translate(x, y)
+    if (id === 'white') t.rect(0, 0, w, h, '#ffffff')
+    else draw(t, id, w, h)
+    g.restore()
+  }
+})
+export function printer(parts, map, crops, size) {
+  const uv = ([x, y, w, h]) => [(x + 0.5) / size, (y + 0.5) / size, (w - 1) / size, (h - 1) / size]
+  const [x, y] = crops.white, bare = uv([x + 8, y + 8, 24, 24])
+  const print = (id, px, py, d, w, h, nx = 0, nd = -1, color) => parts.label(map, px, py, d, w, h, nx, nd, uv(crops[id]), color)
+  print.crop = id => ({ map, uv: uv(crops[id]) })
+  print.plain = { map, uv: bare }
+  print.glow = (pts, color) => parts.panel(map, pts, bare, color)
+  return print
+}
+
+// A wall from l to r with openings in it: whole pieces between them, and
+// what is left below and above each one.
+export function pierced(l, r, low, high, gaps, put) {
+  let start = l
+  for (const { left, right, sill = low, top } of [...gaps].sort((a, b) => a.left - b.left)) {
+    if (left > start) put(start, left, low, high)
+    if (sill > low) put(left, right, low, sill)
+    if (top < high) put(left, right, top, high)
+    start = right
+  }
+  if (r > start) put(start, r, low, high)
+}
+
+export const tools = g => {
+  const rect = (x, y, w, h, color) => { g.fillStyle = color; g.fillRect(x, y, w, h) }
+  const disc = (x, y, rx, color, ry = rx, turn = 0) => {
+    g.fillStyle = color
+    g.beginPath()
+    g.ellipse(x, y, rx, ry, turn, 0, 2 * Math.PI)
+    g.fill()
+  }
+  const line = (color, weight, ...points) => {
+    g.strokeStyle = color
+    g.lineWidth = weight
+    g.lineCap = g.lineJoin = 'round'
+    g.beginPath()
+    for (const p of points) g.lineTo(...p)
+    g.stroke()
+  }
+  const shape = (color, ...points) => {
+    g.fillStyle = color
+    g.beginPath()
+    for (const p of points) g.lineTo(...p)
+    g.fill()
+  }
+  const text = (words, x, y, font, color, width, align = 'center') => {
+    g.font = font
+    g.fillStyle = color
+    g.textAlign = align
+    g.textBaseline = 'middle'
+    g.fillText(words, x, y, width)
+  }
+  return { g, rect, disc, line, shape, text }
+}
+
+// Work against one wall at a time: t runs to the right as the customer sees
+// it, y up from the floor and v out into the room.
+export function side({ box, cylinder, produce, panel, sheet, print }, x, d, nx, nd) {
+  const at = (t, y, v) => [x - t * nd + v * nx, y, d + t * nx + v * nd]
+  const lean = a => (nd ? [-nd * a, 0] : [0, -nx * a])
+  const sway = a => (nd ? [0, nd * a] : [-nx * a, 0])
+  const turned = (a, b) => (nd ? [a, b] : [b, a])
+  const w = {
+    at, nx, nd, plain: print.plain, crop: print.crop,
+    glow: (pts, color) => print.glow(pts.map(p => at(...p)), color),
+    pane: (map, pts) => panel(map, pts.map(p => at(...p))),
+    box(t, y, v, w, h, l, color, tilt = 0, roll = 0) {
+      const [a, , b] = at(t, y, v), [p, q] = lean(tilt), [r, s] = sway(roll), [i, k] = turned(w, l)
+      box(a, y, b, i, h, k, color, 0, p + r, q + s)
+    },
+    ball(t, y, v, w, h, l, color, tilt = 0, roll = 0) {
+      const [a, , b] = at(t, y, v), [p, q] = lean(tilt), [r, s] = sway(roll), [i, k] = turned(w, l)
+      produce(a, y, b, i, h, k, color, p + r, q + s)
+    },
+    rod(t, y, v, r, h, color, tilt = 0, roll = 0) {
+      const [a, , b] = at(t, y, v), [p, q] = lean(tilt), [m, s] = sway(roll)
+      cylinder(a, y, b, r, h, color, p + m, q + s)
+    },
+    // A flat or gently folded print, from its top edge down.
+    cloth({ map, uv }, rows, color = light, shade) {
+      sheet(map, rows.map(points => points.map(p => at(...p))), { uv, color, shade })
+    },
+    art(id, t, y, v, w, h, color = light) {
+      const l = t - w / 2, r = t + w / 2, print1 = typeof id === 'string' ? print.crop(id) : id
+      this.cloth(print1, [[[l, y + h / 2, v], [r, y + h / 2, v]], [[l, y - h / 2, v], [r, y - h / 2, v]]], color)
+    },
+    slats(l, r, low, high) {
+      this.art({ map: print.slats, uv: [0, 0, r - l, (high - low) / 0.6] }, (l + r) / 2, (low + high) / 2, 0.014, r - l, high - low)
+      for (const u of [l, r]) this.box(u, (low + high) / 2, 0.01, 0.016, high - low, 0.026, 0xc9cac6)
+    },
+    // An open wire basket or shelf edge, the front and both ends.
+    basket(l, r, y, v, h) {
+      const fit = (a, b) => ({ map: print.wire, uv: [0, 0, Math.abs(b - a) / 0.2, 1] })
+      this.art(fit(l, r), (l + r) / 2, y + h / 2, v, r - l, h)
+      for (const u of [l, r]) this.cloth(fit(0, v), [[[u, y + h, 0.02], [u, y + h, v]], [[u, y, 0.02], [u, y, v]]])
+      this.box((l + r) / 2, y, v / 2, r - l, 0.008, v, wire)
+    },
+    // One garment hung facing the room, with the rest of the rail behind it.
+    hang(id, t, y, v, wide, tall, { behind = 2, step = 0.035, bulge = 0.045, color = light } = {}) {
+      const print1 = print.crop(id), l = t - wide / 2
+      this.cloth(print1, [0, 0.13, 0.35, 0.65, 1].map((f, j) => Array.from({ length: 7 }, (_, i) => {
+        const s = i / 6, body = Math.sin(Math.PI * s) * (0.5 + 0.5 * Math.min(1, f * 3))
+        return [l + s * wide, y - f * tall, v + bulge * body + 0.011 * Math.sin(s * 12 + t * 9 + j) * f]
+      })), color)
+      for (let k = 1; k <= behind; k++) this.art(id, t + 0.012 * (k % 2 ? 1 : -1), y - tall / 2 - 0.006 * k, v - k * step, wide, tall, dim)
+      this.rod(t, y + 0.015, v - 0.012, 0.0055, 0.09, chrome)
+    },
+    rail(l, r, y, v) {
+      this.box((l + r) / 2, y, v, r - l, 0.024, 0.024, chrome)
+      for (let u = l + 0.12; u < r; u += 0.6) this.box(u, y, v / 2, 0.02, 0.03, v, chrome)
+    },
+  }
+  return w
+}
+
+// A flat print on the porch atlas, repeated over its own size in metres.
+export function tiled(faces, uv) {
+  return (id, at, wide, deep, color = 0xffffff) => {
+    const { box: [x, y, w, h], size: [sw, sh] } = uv(id)
+    for (let i = 0; i < wide - 1e-6; i += sw) for (let j = 0; j < deep - 1e-6; j += sh) {
+      const a = Math.min(sw, wide - i), b = Math.min(sh, deep - j)
+      const u = x + w * a / sw, v = y + h * b / sh
+      faces.face([at(i, j), at(i + a, j), at(i + a, j + b), at(i, j + b)], color, [x, y, u, y, u, v, x, v])
+    }
+  }
+}
+
+// Curled iron between two rails, mirrored about the middle of each panel. A
+// rail runs between two points on the porch and stands on a foot height at
+// each end.
+export function scrollRail({ rod, local }, { from, to, foot }) {
+  const long = Math.hypot(to[0] - from[0], to[1] - from[1])
+  const at = (t, y) => local(pick(from[0], to[0], t), pick(foot[0], foot[1], t) + y, pick(from[1], to[1], t))
+  const bar = (a, b, r, color = iron) => rod(at(...a), at(...b), r, color)
+  for (const y of [0.12, 0.93]) bar([0, y], [1, y], y > 0.5 ? 0.021 : 0.013)
+  for (const t of [0, 1]) bar([t, 0], [t, 0.96], 0.022)
+  const panels = Math.round(long / 0.75)
+  for (let k = 0; k < panels; k++) {
+    const mid = (k + 0.5) / panels, half = 0.5 / panels
+    if (k) bar([k / panels, 0.12], [k / panels, 0.93], 0.011)
+    for (const side of [-1, 1]) for (const up of [-1, 1]) {
+      // Each scroll unwinds from its eye and meets its twin in the middle.
+      const eye = [mid + side * half * 0.52, 0.525 + up * 0.22]
+      let last
+      for (let i = 0; i <= 15; i++) {
+        const turn = i * 0.62, r = 0.03 + 0.0105 * i
+        const p = [eye[0] - side * r * Math.cos(turn) / long, eye[1] + up * r * Math.sin(turn) * 0.9]
+        if (last) bar(last, p, 0.0085)
+        last = p
+      }
+      bar(last, [mid, 0.525 + up * 0.05], 0.0085)
+    }
+    bar([mid - 0.02 / long, 0.525], [mid + 0.02 / long, 0.525], 0.02, brass)
+  }
+}
+
+export function doorBlocks(Batch) {
+  const parts = new Batch()
+  function block(x, y, z, w, h, l, color) {
+    const p = (i, j, k) => [x + i * w / 2, y + j * h / 2, z + k * l / 2]
+    const back = [0, 2, 1, 0, 3, 2]
+    for (const s of [-1, 1]) {
+      parts.face([p(-1, -1, s), p(1, -1, s), p(1, 1, s), p(-1, 1, s)], color, null, s > 0 ? undefined : back)
+      parts.face([p(s, -1, 1), p(s, -1, -1), p(s, 1, -1), p(s, 1, 1)], color, null, s > 0 ? undefined : back)
+      parts.face([p(-1, s, 1), p(1, s, 1), p(1, s, -1), p(-1, s, -1)], color, null, s > 0 ? undefined : back)
+    }
+  }
+  return { parts, block }
+}
+export const leafGroup = (root, { x, w }) => {
+  const hinge = new T.Group()
+  hinge.position.set(x, 0, w)
+  root.add(hinge)
+  return hinge
+}
+
+// Straight steel bars between two rails, on the same terms as a scroll rail.
+export function barRail({ rod, local }, { from, to, foot }, color = 0x6d7780) {
+  const long = Math.hypot(to[0] - from[0], to[1] - from[1]), count = Math.max(1, Math.round(long / 0.125))
+  const at = (t, y) => local(pick(from[0], to[0], t), pick(foot[0], foot[1], t) + y, pick(from[1], to[1], t))
+  for (const y of [0.1, 0.84, 0.95]) rod(at(0, y), at(1, y), y > 0.9 ? 0.024 : 0.016, color)
+  for (let i = 0; i <= count; i++) {
+    const end = i === 0 || i === count
+    rod(at(i / count, end ? 0 : 0.1), at(i / count, end ? 0.95 : 0.84), end ? 0.022 : 0.0095, color)
+  }
+}
+
+// The room behind a street door. It is fitted out as someone comes near, or in
+// advance, and put away when they leave. From far off only a dim doorway shows, or a dim
+// pane in each of the openings listed as [x, y, z, width, height, turn].
+export function shopInside({ scene, local, angle }, { along, sill, room, doors: [{ opening }] }, dusk, furnish, dark = [[
+  (opening.left + opening.right) / 2, opening.top / 2, -room.front + 0.01, opening.right - opening.left, opening.top, 0]]) {
+  const root = new T.Group()
+  root.position.copy(local(along, sill, 0))
+  root.rotation.y = -angle
+  scene.add(root)
+  const dim = new T.Group(), shade = new T.MeshBasicMaterial({ color: dusk })
+  for (const [x, y, z, w, h, turn] of dark) {
+    const pane = new T.Mesh(new T.PlaneGeometry(w, h), shade)
+    pane.position.set(x, y, z)
+    pane.rotation.y = turn
+    dim.add(pane)
+  }
+  root.add(dim)
+  let interior
+  function fitOut() {
+    if (interior) return interior
+    interior = new T.Group()
+    root.add(interior)
+    furnish(interior)
+    return interior
+  }
+  return {
+    root,
+    furnish: fitOut,
+    update(eye) {
+      const distance = eye.distanceToSquared(root.position)
+      if (distance < 42 ** 2) fitOut()
+      if (interior) interior.visible = distance < 54 ** 2
+      dim.visible = !interior?.visible
+    },
+  }
+}
+export const shopGlass = () => new T.MeshBasicMaterial({ color: 0xc4dfe2, transparent: true, opacity: 0.16, side: T.DoubleSide, depthWrite: false })
+
+// Four plain walls, the ceiling and the skirting of a room with doors in its
+// street wall. Upright boxes lose a quarter of their light, so pale walls
+// start brighter than they should look.
+export function plainWalls({ box, panel, print }, { room, doors, partitions = [] }, high, { floor, ceiling, wall, trim, skirt, shade = bright(1.85) }) {
+  const { left, right, front, back } = room, long = back - front, wide = right - left, mid = (left + right) / 2, deep = (front + back) / 2
+  panel(floor, [[left, 0.002, back], [right, 0.002, back], [right, 0.002, 0], [left, 0.002, 0]], [0, 0, 1, 1], shade)
+  panel(ceiling.map, [[left, high, front], [right, high, front], [right, high, back], [left, high, back]], [0, 0, wide / ceiling.size, long / ceiling.size], ceiling.color)
+  for (const [x, out] of [[left, -1], [right, 1]]) box(x + out * 0.05, high / 2, deep, 0.1, high, long + 0.2, wall)
+  box(mid, high / 2, back + 0.05, wide, high, 0.1, wall)
+  pierced(left, right, 0, high, doors.map(({ opening }) => opening), (l, r, lo, hi) => box((l + r) / 2, (lo + hi) / 2, front - 0.02, r - l, hi - lo, 0.04, wall))
+  for (const { opening: { left: l, right: r, top } } of doors) {
+    for (const x of [l - 0.035, r + 0.035]) box(x, top / 2, front + 0.008, 0.07, top, 0.016, trim)
+    box((l + r) / 2, top + 0.035, front + 0.008, r - l + 0.14, 0.07, 0.016, trim)
+  }
+  for (const p of partitions) box((p.left + p.right) / 2, high / 2, (p.front + p.back) / 2, p.right - p.left, high, p.back - p.front, wall)
+  for (const [x, s] of [[left, 1], [right, -1]]) box(x + s * 0.007, 0.045, deep, 0.014, 0.09, long, skirt)
+  const runs = [[left, right, back, -1], ...partitions.flatMap(p => [[p.left, p.right, p.front, -1], [p.left, p.right, p.back, 1]])]
+  pierced(left, right, 0, 1, doors.map(({ opening: { left: l, right: r } }) => ({ left: l, right: r, top: 1 })), (l, r) => runs.push([l, r, front, 1]))
+  for (const [l, r, d, s] of runs) box((l + r) / 2, 0.045, d + s * 0.007, r - l, 0.09, 0.014, skirt)
+}
+// One leaf of a pot plant: it leaves the stem at a bearing, rises and then
+// droops. A fern's frond is the same with a toothed edge.
+export function blade({ sheet, print }, [x, y, d], bearing, long, half, { rise = 0.5, droop = 0.6, color = 0x4c8a3f, teeth = 0, rows = 6 } = {}) {
+  const c = Math.cos(bearing), s = Math.sin(bearing), { map, uv } = print.plain
+  sheet(map, Array.from({ length: rows + 1 }, (_, i) => {
+    const t = i / rows, w = half * Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.94) ** 0.8) * (teeth && i % 2 ? 1 - teeth : 1)
+    const h = y + long * (rise * t - droop * t * t), a = long * t * 0.9
+    return [-1, 0, 1].map(k => [x + a * c - k * w * s, h - (k ? 0 : half * 0.18), d + a * s + k * w * c])
+  }), { uv, color: new T.Color(color).multiplyScalar(1.25) })
+}

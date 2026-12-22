@@ -18,7 +18,8 @@ import { entranceGate, tillFurniture } from './marketCheckout.js'
 import { brandedStock } from './marketProducts.js'
 import { groceryShelves } from './marketShelves.js'
 import { prepareClassics } from './classicPrint.js'
-import { loaf } from './loaves.js'
+import { loaf, loafSize } from './loaves.js'
+import { stall } from './wares.js'
 
 const white = 0xf4f4ed,
   charcoal = 0x37383a,
@@ -132,7 +133,14 @@ function salesFloor(parent, surface, assets) {
   const atlas = printStock(surface)
   const { print, price, sign } = atlas
   const products = brandedStock(parent, atlas, assets)
-  const shelves = groceryShelves(parent, surface, parts)
+  const shelves = groceryShelves(parent, surface, parts), shop = stall(parent)
+  // Whatever `lay` builds becomes one thing to buy.
+  function offered(id, at, size, lay, more) {
+    const before = parts.mark()
+    lay()
+    const pieces = parts.since(before)
+    shop.offer(id, ...at, size, { ...more, take: gone => parts.hide(pieces, gone) })
+  }
   const { chair, till } = tillFurniture(parts, surface, atlas, hang, shelves.classics)
   // Draw the floor once including a soft skirt of occlusion around the
   // displays. Its UV origin is at the far wall. Each tile is 45 cm wide.
@@ -480,8 +488,10 @@ function salesFloor(parent, surface, assets) {
             const X = u + (a - 2) * 0.122 + 0.021 * roll(),
               Z = z + (b - 2.5) * 0.115 + 0.026 * roll()
             const y = 0.856 + (side === 1 ? 4 - a : a) * 0.021 + 0.054 * roll()
-            produce(X, y, Z, r, r * (j === 3 ? 1.42 : 1), r * 0.969, col)
-            if (j === 0 || j === 2) cylinder(X, y + r, Z, 0.007, 0.028, 0x493426)
+            offered(fruit[j], [x + (Z - d), y - r, d - (X - x)], [2 * r, 2 * r, 2 * r], () => {
+              produce(X, y, Z, r, r * (j === 3 ? 1.42 : 1), r * 0.969, col)
+              if (j === 0 || j === 2) cylinder(X, y + r, Z, 0.007, 0.028, 0x493426)
+            }, { open: true })
           }
         box(u + side * 0.31, 0.966, z, 0.026, 0.129, 0.251, 0x224625)
         shelves.classics.ticket(fruit[j], x + (z - d), 0.96, d - (u + side * 0.331 - x), 0.232, 0.079, 0, -side)
@@ -493,6 +503,7 @@ function salesFloor(parent, surface, assets) {
     const produce = (u, ...rest) => parts.produce(2 * x - u, ...rest)
     const loaves = ['nareznoy', 'borodinsky', 'kirpich', 'darnitsky', 'bublik']
     box(x, 1.19, d, 0.785, 2.18, l, 0x805535)
+    shop.wall(x + 0.1, 1.19, d, 0.5, 2.18, l)
     for (let j = 0; j < 5; j++) {
       const y = 0.398 + j * 0.383
       box(x, y, d, 1.037, 0.051, l, 0xbd8857)
@@ -501,7 +512,7 @@ function salesFloor(parent, surface, assets) {
       for (let k = 0; k < 35; k++) {
         const z = d + l * ((k + 0.5) / 35 - 0.5)
         const kind = loaves[(Math.floor(k / 5) + j * 2) % 5]
-        loaf({ box, produce }, kind, x + 0.3, y + 0.076, z, 0.88 + roll() * 0.22)
+        offered(kind, [x - 0.3, y + 0.076, z], loafSize[kind], () => loaf({ box, produce }, kind, x + 0.3, y + 0.076, z, 0.88 + roll() * 0.22), { open: true })
         if (k % 5 === 2) shelves.classics.ticket(kind, x - 0.524, y + 0.06, z, 0.197, 0.067, -1, 0)
       }
       for (let i = 0; i <= 7; i++)

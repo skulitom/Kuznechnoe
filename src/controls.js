@@ -1,8 +1,8 @@
 import { Footprints, Box, Map as MapIcon, Sparkles, Hand, ChevronDown } from 'lucide'
 import { tr } from './language.js'
 
-// One glance per row. Anything that depends on a place or an item is explained
-// there, on the prompt itself.
+// One glance per row. Doors, tills and seats have a prompt of their own, and
+// each item says what it does in the inventory.
 const keys = (list) => list.split(' ').map((k) => `<kbd>${k}</kbd>`).join('')
 const rows = (list) =>
   `<dl>${list.map(([how, what]) => `<div><dt>${how}</dt><dd>${what}</dd></div>`).join('')}</dl>`
@@ -23,7 +23,7 @@ export function controlSheet({ icon, touch, mode }) {
         [keys('Shift'), tr('бежать, плыть быстрее', 'run, swim faster')],
         [keys(space), tr('прыгнуть, забраться', 'jump, climb')],
         [keys('C'), tr('присесть', 'crouch')],
-        [keys('E'), tr('открыть, взять, сесть, погладить', 'open, take, sit, pet')],
+        [keys('E'), tr('открыть, взять, купить, сесть, погладить', 'open, take, buy, sit, pet')],
         [keys(click), tr('действие предмета в руке', 'use the item in hand')],
         [keys('1') + '–' + keys('0'), tr('достать или убрать предмет', 'take out or put away an item')],
         [keys(wheel), tr('приблизить', 'zoom')],
@@ -67,6 +67,7 @@ export function controlSheet({ icon, touch, mode }) {
   const ideas = [
     tr('Зайдите в озеро, чтобы поплыть. Зимой по льду можно ходить.', 'Walk into a lake to swim. In winter you can cross the ice.'),
     tr('Ракеты, огни и петарды бесплатно лежат на втором этаже «Солнышка».', 'Rockets, sparklers and firecrackers are free upstairs at Solnishko.'),
+    tr('В магазинах можно купить еду и напитки: посмотрите на полку, потом съешьте или выпейте покупку где угодно.', 'You can buy food and drinks in the shops: look at a shelf, then eat or drink wherever you like.'),
     tr('Зимой посмотрите на снег у ног и слепите снежок.', 'In winter, look at the snow by your feet to make a snowball.'),
     tr('Летом поспевают ягоды: земляника на опушках, черника под соснами, малина у лесных дорожек. На лужайках одуванчики, у сараев лопух.', 'Berries ripen in summer: strawberries at wood edges, blueberries under the pines, raspberries by forest paths. Dandelions grow on lawns and burdock by the sheds.'),
     tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),

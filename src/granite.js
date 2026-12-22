@@ -225,7 +225,9 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
       rockP=(instanceMatrix*vec4(transformed,1.)).xyz;
       rockN=inverseTransformDirection(transformedNormal,viewMatrix);
       stoneLook=vec3(instanceColor.r,instanceColor.g,transformed.y);
-      ${near ? '' : `if(distance(instanceMatrix[3].xz,zone.xy)<zone.z*min(3.,.45+.4*length(instanceMatrix[0].xz)))
+      ${near ? '' : `float size=length(instanceMatrix[0].xz);
+      // Rubble has no detailed copy to take its place.
+      if(size>=.59&&distance(instanceMatrix[3].xz,zone.xy)<zone.z*min(3.,.45+.4*size))
         transformed=vec3(0.,-1.85,0.);`}
     `,
       )

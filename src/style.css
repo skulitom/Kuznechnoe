@@ -1387,7 +1387,7 @@ dialog.gallery {
   cursor: crosshair;
 }
 #app.locked #aim,
-#app[data-mode='walk'] #aim[data-snow] {
+#app[data-mode='walk'] #aim[data-ready] {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -1399,7 +1399,7 @@ dialog.gallery {
   box-shadow: 0 0 3px 1px #0415119e;
   pointer-events: none;
 }
-#app[data-mode='walk'] #aim[data-snow]::before {
+#app[data-mode='walk'] #aim[data-ready]::before {
   content: '';
   position: absolute;
   inset: -7px;
@@ -1407,25 +1407,8 @@ dialog.gallery {
   border-radius: 50%;
   box-shadow: 0 0 3px #14233099, inset 0 0 3px #14233099;
 }
-#app[data-mode='walk'] #aim[data-snow]::after {
-  content: attr(data-snow);
-  position: absolute;
-  top: 21px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 5px 10px;
-  white-space: nowrap;
-  color: #fff;
-  background: #0e222cd9;
-  border-radius: 14px;
-  font-size: 12px;
-  font-weight: 600;
-}
-#app[data-mode='walk'] #aim[data-snow='']::after {
-  display: none;
-}
 /* With a can in hand the ring shows the width of the line. */
-#app[data-mode='walk'] #aim.ring[data-snow]::before,
+#app[data-mode='walk'] #aim.ring[data-ready]::before,
 #app.locked[data-mode='walk'] #aim.ring::before {
   content: '';
   position: absolute;
@@ -1433,9 +1416,6 @@ dialog.gallery {
   border: 1px solid #ffffffd9;
   border-radius: 50%;
   box-shadow: 0 0 3px #14233099, inset 0 0 3px #14233099;
-}
-#app[data-mode='walk'] #aim.ring[data-snow]::after {
-  top: calc(12px + var(--ring));
 }
 #nozzle {
   position: absolute;
@@ -1765,13 +1745,25 @@ dialog.gallery {
 #app:has(#shopDoor.seated) #jump {
   display: none;
 }
-#shopDoor.pet span, #shopDoor.bench span, #shopDoor.gather span {
+#shopDoor.pet span, #shopDoor.bench span, #shopDoor.gather span, #shopDoor.buy span {
   display: flex;
   gap: 7px;
   align-items: center;
 }
-#shopDoor.pet svg, #shopDoor.bench svg, #shopDoor.gather svg {
+#shopDoor.pet svg, #shopDoor.bench svg, #shopDoor.gather svg, #shopDoor.buy svg {
   color: var(--sun);
+  flex: none;
+}
+#shopDoor.buy {
+  width: max-content;
+  max-width: min(100vw - 32px, 460px);
+  white-space: normal;
+  text-align: left;
+  line-height: 1.25;
+}
+#shopDoor.buy b {
+  color: var(--sun);
+  white-space: nowrap;
 }
 #shopDoor kbd {
   display: grid;
