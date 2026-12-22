@@ -1,10 +1,11 @@
 import { owlFront, petardFront } from './crackerArt.js'
 import { cards } from './classicRange.js'
+import { away } from './sheet.js'
 
 // Artwork shared by the fascia boards, price cards and product wrappers.
 export function shopPrint(surface) {
   const crops = {}
-  const map = surface(2048, 2048, (g) => {
+  const map = away(surface, 'shopPrint')(2048, 2048, (g) => {
     let slot = 0
     function print(id, bg, fg, title, sub = '', motif = '', narrow = false) {
       const x = (slot % 4) * 512,
@@ -141,7 +142,7 @@ export function shopPrint(surface) {
 }
 
 export function tiledFloor(surface) {
-  return surface(1536, 1104, (g, w, h) => {
+  return away(surface, 'tiledFloor')(1536, 1104, (g, w, h) => {
     g.scale(w / 12, h / 8.65)
     let seed = 32
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647

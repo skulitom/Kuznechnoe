@@ -1,4 +1,4 @@
-import { pack, paint, printer } from './shopKit.js'
+import { pack, paint, printer } from './sheet.js'
 
 // Small clothes, games, cloth and signs for «Умка-2», drawn from scratch.
 const { PI, cos, sin } = Math

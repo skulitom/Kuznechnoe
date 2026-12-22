@@ -1,5 +1,5 @@
 import { draw as common } from './everestPrint.js'
-import { pack, paint, printer } from './shopKit.js'
+import { away, pack, paint, printer } from './sheet.js'
 
 // The sign and the beer banner of «Вулкан», redrawn after a photograph of
 // July 2020, and everything printed inside the shop, which is made up.
@@ -125,7 +125,7 @@ const front = {
   },
 }
 export const frontPrint = surface => {
-  const map = paint(surface, outSize, outCrops, (t, id, w, h) => front[id](t, w, h, seeded(id)))
+  const map = paint(away(surface, 'frontPrint'), outSize, outCrops, (t, id, w, h) => front[id](t, w, h, seeded(id)))
   return { map, uv: id => { const [x, y, w, h] = outCrops[id]; return [(x + 0.5) / outSize, 1 - (y + h - 0.5) / outSize, (x + w - 0.5) / outSize, 1 - (y + 0.5) / outSize] } }
 }
 
@@ -269,7 +269,7 @@ export const draw = {
 
 let sheet
 export function volcanoPrint(surface, parts) {
-  sheet ??= paint(surface, size, crops, (t, id, w, h) => {
+  sheet ??= paint(away(surface, 'volcanoPrint'), size, crops, (t, id, w, h) => {
     if (draw[id]) return draw[id](t, w, h, seeded(id))
     const [kind, name] = id.split('_')
     if (kind === 'head') {

@@ -74,7 +74,8 @@ import { browSite, scarpFaces } from './churchScarp.js'
 import { byTower, gradeTower, ledgeFaces } from './waterTowerPlan.js'
 import { outcrop } from './outcrop.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
-import { town, mix, dist } from './model.js'
+import { town, mix, dist, paintWith } from './model.js'
+import { paintShop } from './paintShop.js'
 
 // The colour pass doesn't compile the depth programs. A different sun
 // angle can bring entire stands of young trees into the shadow map for
@@ -118,6 +119,9 @@ export async function createWorld(canvas, townData, progress) {
   // until the first frame, so keep loading those while building the town.
   const images = pictures(small ? 0 : 72, progress.fetching)
   const townImages = images.batch(), landscape = images.batch()
+  // The offline editions are a single file, without a second one for the workers.
+  const painting = small || window.bundledAssets ? null : paintShop()
+  paintWith(painting)
   const assets = {}
   function texture(name, { load }) {
     const tex = load(asset(texturePath(name)))
@@ -201,6 +205,7 @@ export async function createWorld(canvas, townData, progress) {
   }
   await townImages.ready()
   await progress.stage('town')
+  await painting?.ready()
   const works = approaches(data, H),
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -243,6 +248,9 @@ export async function createWorld(canvas, townData, progress) {
   const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze, (x, z) => cragLevel(x, z, H(x, z)))
   await landscape.ready()
   await progress.stage('forest')
+  // The graphics card can prepare these during the planting. The two photos
+  // are for the shelves of a shop that is furnished later on.
+  if (!small) images.uploadSome(renderer, [assets.lemonade, assets.korochki])
   const surface = document.createElement('canvas')
   surface.width = surface.height = 1401
   // Read from memory. A canvas on the GPU would wait for every queued upload.
@@ -527,6 +535,7 @@ export async function createWorld(canvas, townData, progress) {
   }
   await progress.stage('lights')
   if (!small) await images.upload(renderer)
+  await painting?.done()
   if (parallel) await programsReady(renderer)
   if (!small) {
     drawEverything(renderer, scene, camera)

@@ -1,5 +1,5 @@
 import { fireweed } from './plantAtlas.js'
-import { pack, paint, printer, tools } from './shopKit.js'
+import { away, pack, paint, printer, tools } from './sheet.js'
 
 // Maps, costume drawings, china, lace and notices for the Milka farm, drawn
 // from scratch after the kinds of things that hang and stand there.
@@ -397,7 +397,7 @@ for (const [i, title] of ['Что носили', 'Что нашли', 'Как с
 
 let sheet
 export function milkaPrint(surface, parts) {
-  sheet ??= paint(surface, size, crops, (t, id, w, h) => drawings[id](t, w, h))
+  sheet ??= paint(away(surface, 'milkaPrint'), size, crops, (t, id, w, h) => drawings[id](t, w, h))
   return parts ? printer(parts, sheet, crops, size) : sheet
 }
 
@@ -441,7 +441,7 @@ export const stones = surface => masonry ??= surface(1024, 512, (g, w, h) => {
 // opaque where people walk and breaks up among the grass at its edges.
 export const sand = { west: 217, east: 267, north: 774, south: 824 }
 export function sandMap(surface, yard, trails) {
-  return surface(1024, 1024, (g, w, h) => {
+  return away(surface, 'sandMap', yard, trails)(1024, 1024, (g, w, h) => {
     const t = tools(g), random = chance(59), k = w / (sand.east - sand.west)
     const at = ([x, z]) => [(x - sand.west) * k, (z - sand.north) * k]
     g.filter = 'blur(5px)'

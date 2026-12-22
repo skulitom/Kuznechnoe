@@ -1,3 +1,5 @@
+import { away } from './sheet.js'
+
 // One casting, seen from the lane. The four rows of shallow facets meet
 // along short horizontal ridges. The frame projects beyond the pattern.
 const ridge = [0, 1, 5, 0, 5, 4, 1, 2, 5, 2, 3, 4, 2, 4, 5, 3, 0, 4]
@@ -79,7 +81,7 @@ const strokes = {
 }
 
 export function wallPaint(surface) {
-  return surface(1536, 896, c => {
+  return away(surface, 'wallPaint')(1536, 896, c => {
     let seed = 9413
     const rand = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
     const black = '#17131a'

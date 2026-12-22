@@ -1,5 +1,5 @@
 import { draw as common } from './everestPrint.js'
-import { pack, paint, printer } from './shopKit.js'
+import { away, pack, paint, printer } from './sheet.js'
 
 // Signs, enamel plates, posters and the big mosaic of the grocery at
 // Tsentralnaya 3А, all drawn from scratch.
@@ -194,7 +194,7 @@ export const draw = {
 }
 
 export function gastronomPrint(surface, parts) {
-  const map = paint(surface, size, crops, (t, id, w, h) => {
+  const map = paint(away(surface, 'gastronomPrint'), size, crops, (t, id, w, h) => {
     const random = chance([...id].reduce((n, c) => n * 31 + c.charCodeAt(0) & 0xffffff, 7) + 3)
     if (draw[id]) return draw[id](t, w, h, random)
     const [kind, name] = id.split('_')

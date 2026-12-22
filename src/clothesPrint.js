@@ -1,6 +1,6 @@
 // Cloth, notices and small pictures for «Одежда +». The garments are drawn
 // here from scratch, and the badges on them belong to no real maker.
-import { printer, tools } from './shopKit.js'
+import { printer, tools } from './sheet.js'
 
 const size = 2048, cellW = 256, cellH = 320
 const garments = [

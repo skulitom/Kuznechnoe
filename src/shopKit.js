@@ -9,46 +9,6 @@ const pick = (from, to, t) => from + (to - from) * t
 export const cycle = (list, i) => list[((i % list.length) + list.length) % list.length]
 export const spread = (l, r, n, draw) => { for (let i = 0; i < n; i++) draw(l + (i + 0.5) * (r - l) / n, i) }
 
-// Pictures packed in rows on one square sheet, tallest first, with a gap so
-// that neighbours never bleed into each other.
-export function pack(sizes, size) {
-  const crops = {}
-  let x = 0, y = 0, tall = 0
-  for (const [id, [w, h]] of Object.entries({ ...sizes, white: [40, 40] }).sort(([, a], [, b]) => b[1] - a[1])) {
-    if (x + w > size) {
-      y += tall + 2
-      x = tall = 0
-    }
-    crops[id] = [x, y, w, h]
-    x += w + 2
-    tall = Math.max(tall, h)
-  }
-  return crops
-}
-// Draw each picture inside its own place on the sheet.
-export const paint = (surface, size, crops, draw) => surface(size, size, g => {
-  const t = tools(g)
-  for (const [id, [x, y, w, h]] of Object.entries(crops)) {
-    g.save()
-    g.beginPath()
-    g.rect(x, y, w, h)
-    g.clip()
-    g.translate(x, y)
-    if (id === 'white') t.rect(0, 0, w, h, '#ffffff')
-    else draw(t, id, w, h)
-    g.restore()
-  }
-})
-export function printer(parts, map, crops, size) {
-  const uv = ([x, y, w, h]) => [(x + 0.5) / size, (y + 0.5) / size, (w - 1) / size, (h - 1) / size]
-  const [x, y] = crops.white, bare = uv([x + 8, y + 8, 24, 24])
-  const print = (id, px, py, d, w, h, nx = 0, nd = -1, color) => parts.label(map, px, py, d, w, h, nx, nd, uv(crops[id]), color)
-  print.crop = id => ({ map, uv: uv(crops[id]) })
-  print.plain = { map, uv: bare }
-  print.glow = (pts, color) => parts.panel(map, pts, bare, color)
-  return print
-}
-
 // A wall from l to r with openings in it: whole pieces between them, and
 // what is left below and above each one.
 export function pierced(l, r, low, high, gaps, put) {
@@ -60,38 +20,6 @@ export function pierced(l, r, low, high, gaps, put) {
     start = right
   }
   if (r > start) put(start, r, low, high)
-}
-
-export const tools = g => {
-  const rect = (x, y, w, h, color) => { g.fillStyle = color; g.fillRect(x, y, w, h) }
-  const disc = (x, y, rx, color, ry = rx, turn = 0) => {
-    g.fillStyle = color
-    g.beginPath()
-    g.ellipse(x, y, rx, ry, turn, 0, 2 * Math.PI)
-    g.fill()
-  }
-  const line = (color, weight, ...points) => {
-    g.strokeStyle = color
-    g.lineWidth = weight
-    g.lineCap = g.lineJoin = 'round'
-    g.beginPath()
-    for (const p of points) g.lineTo(...p)
-    g.stroke()
-  }
-  const shape = (color, ...points) => {
-    g.fillStyle = color
-    g.beginPath()
-    for (const p of points) g.lineTo(...p)
-    g.fill()
-  }
-  const text = (words, x, y, font, color, width, align = 'center') => {
-    g.font = font
-    g.fillStyle = color
-    g.textAlign = align
-    g.textBaseline = 'middle'
-    g.fillText(words, x, y, width)
-  }
-  return { g, rect, disc, line, shape, text }
 }
 
 // Work against one wall at a time: t runs to the right as the customer sees

@@ -55,7 +55,8 @@ import { substation } from './substation.js'
 import { oldHouses } from './pionerskaya.js'
 import { stadium } from './stadium.js'
 import { pondAxes, forkPaving, pondGravel } from './pondFork.js'
-import { cornerId, driveMask, stationYard } from './stationYard.js'
+import { cornerId, stationYard } from './stationYard.js'
+import { driveMask } from './driveMask.js'
 import { gardenDrive } from './stationGardens.js'
 import { zelyonaya } from './zelyonaya.js'
 import { stationPlots, laneSurface } from './stationPlots.js'
@@ -106,14 +107,25 @@ const V = (x, y, z) => new T.Vector3(x, y, z)
 const pick = (a) => a[Math.floor(rand() * a.length)]
 export const dist = (a, b) => hypot(a[0] - b[0], a[1] - b[1])
 export const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-function surface(width, height, draw, options) {
-  const cv = document.createElement('canvas')
-  cv.width = width
-  cv.height = height
-  // Paint in memory. A canvas on the GPU puts the painting off until the
-  // texture is needed, and then the page waits for all of it.
-  draw(cv.getContext('2d', { willReadFrequently: true, ...options }), width, height)
-  const map = new T.CanvasTexture(cv)
+let shop
+// Lend the workers of a paint shop to the town. Without them, or once the shop
+// is closed, the page paints everything itself.
+export const paintWith = help => { shop = help }
+function surface(width, height, draw, { away, ...options } = {}) {
+  function paint() {
+    const cv = document.createElement('canvas')
+    cv.width = width
+    cv.height = height
+    // Paint in memory. A canvas on the GPU puts the painting off until the
+    // texture is needed, and then the page waits for all of it.
+    draw(cv.getContext('2d', { willReadFrequently: true, ...options }), width, height)
+    return cv
+  }
+  const map = new T.Texture()
+  if (!away || !shop?.order(map, away, paint)) {
+    map.image = paint()
+    map.needsUpdate = true
+  }
   map.anisotropy = 8
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.colorSpace = T.SRGBColorSpace

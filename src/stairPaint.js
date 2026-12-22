@@ -1,7 +1,9 @@
+import { away } from './sheet.js'
+
 // Original paintwork for the end stair, including the two-line chalk note.
 // Atlas coordinates are in pixels, top left first.
 export function stairPaint(surface) {
-  return surface(2048, 2048, (g, w, h) => {
+  return away(surface, 'stairPaint')(2048, 2048, (g, w, h) => {
     let seed = 181
     const r = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
     const rect = (x, y, a, b, color) => {

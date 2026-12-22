@@ -13,29 +13,86 @@ async function flips() {
   return g.getImageData(0, 0, 1, 1).data[0] === 0
 }
 
+// The same bytes as an upload of the element, with rows already reversed.
+const options = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }
+
+// The page itself has to read each file before the browser will decode it, and
+// it has no time for that while it builds the town. A worker always has.
+const script = `onmessage = ({ data: [id, blob, options] }) => createImageBitmap(blob, options).then(
+  bitmap => postMessage([id, bitmap], [bitmap]),
+  () => postMessage([id]))`
+
+export function decoder() {
+  const plain = blob => createImageBitmap(blob, options)
+  // The offline editions allow no workers.
+  if (typeof Worker === 'undefined' || globalThis.bundledAssets) return { decode: plain, close() {} }
+  const asked = new Map()
+  let worker, count = 0
+  function giveUp() {
+    worker?.terminate()
+    worker = null
+    for (const { blob, resolve } of asked.values()) resolve(plain(blob))
+    asked.clear()
+  }
+  try {
+    const address = URL.createObjectURL(new Blob([script], { type: 'text/javascript' }))
+    worker = new Worker(address)
+    URL.revokeObjectURL(address)
+    worker.onerror = worker.onmessageerror = giveUp
+    worker.onmessage = ({ data: [id, bitmap] }) => {
+      const { blob, resolve } = asked.get(id)
+      asked.delete(id)
+      resolve(bitmap ?? plain(blob))
+    }
+  } catch { giveUp() }
+  return {
+    decode(blob) {
+      if (!worker) return plain(blob)
+      return new Promise(resolve => {
+        asked.set(++count, { blob, resolve })
+        worker.postMessage([count, blob, options])
+      })
+    },
+    close: giveUp,
+  }
+}
+
+// Everything the graphics card is told about a picture when it receives it.
+const settings = t => [t.colorSpace, t.wrapS, t.wrapT, t.minFilter, t.magFilter, t.anisotropy, t.generateMipmaps, t.premultiplyAlpha, t.format, t.type].join()
+
 // The browser decodes an image element on the main thread, when it is first
 // drawn. Decode a second copy in the background while the town is being built
 // and hand that to the graphics card. `most` limits the copies that wait there,
 // in megapixels. Without it every picture takes the ordinary way. `watch` sees
 // each file on its way.
 export function pictures(most = 0, watch = file => file) {
-  const queue = []
+  const queue = [], sent = []
+  // Starting a worker needs the page as well, so do that before the page is busy.
+  const helper = most ? decoder() : null
   let waiting = 0, supported
-  const free = []
-  const room = () => new Promise(resolve => free.push(resolve))
-  async function decode(blob, size) {
-    supported ??= flips().catch(() => false)
-    if (!await supported) return
+  // First come, first served. A picture that slipped past a larger one could
+  // hold the room that the larger one is waiting for.
+  const line = []
+  function admit() {
     // Let a picture larger than the whole allowance through on its own.
-    while (waiting && waiting + size > most) await room()
-    waiting += size
-    // The same bytes as an upload of the element, with rows already reversed.
-    return createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
-      .catch(() => release(size))
+    while (line.length && (!waiting || waiting + line[0].size <= most)) {
+      const { size, start } = line.shift()
+      waiting += size
+      start()
+    }
   }
   function release(size) {
     waiting -= size
-    for (const resolve of free.splice(0)) resolve()
+    admit()
+  }
+  async function decode(blob, size) {
+    supported ??= flips().catch(() => false)
+    if (!await supported) return
+    // Ask the worker right away. The page may be busy for seconds after this.
+    return new Promise(resolve => {
+      line.push({ size, start: () => resolve(helper.decode(blob).catch(() => release(size))) })
+      admit()
+    })
   }
 
   // A group of files that some stage of loading depends on.
@@ -55,7 +112,10 @@ export function pictures(most = 0, watch = file => file) {
         texture.image = image
         texture.needsUpdate = true
         const size = image.naturalWidth * image.naturalHeight / 1e6
-        if (most) queue.push({ texture, size, bitmap: decode(blob, size) })
+        if (!most) return
+        const picture = { texture, size, bitmap: decode(blob, size) }
+        picture.bitmap.then(bitmap => { picture.decoded = bitmap })
+        queue.push(picture)
       }).catch(() => { failed ??= url })
       files.push(watch(file))
       return texture
@@ -67,22 +127,37 @@ export function pictures(most = 0, watch = file => file) {
     return { load, ready }
   }
 
-  // Call once the materials have chosen the colour space and filters. The
-  // element goes back afterwards, since it only holds the compressed file.
-  async function upload(renderer) {
-    while (queue.length) {
-      const { texture, size, bitmap } = queue.shift()
-      const decoded = await bitmap
-      if (!decoded) continue
-      const { image } = texture
-      texture.image = decoded
-      texture.flipY = false
-      renderer.initTexture(texture)
-      texture.image = image
-      texture.flipY = true
-      decoded.close()
-      release(size)
+  // The element goes back afterwards, since it only holds the compressed file.
+  function send(renderer, { texture, size }, bitmap) {
+    const { image } = texture
+    texture.image = bitmap
+    texture.flipY = false
+    renderer.initTexture(texture)
+    texture.image = image
+    texture.flipY = true
+    bitmap.close()
+    release(size)
+    sent.push({ texture, chosen: settings(texture) })
+  }
+
+  // Hand over what is decoded so far, and make room for the rest. Leave out
+  // the pictures whose materials come later.
+  function uploadSome(renderer, later = []) {
+    for (const picture of queue.filter(p => p.decoded && !later.includes(p.texture))) {
+      queue.splice(queue.indexOf(picture), 1)
+      send(renderer, picture, picture.decoded)
     }
   }
-  return { batch, upload }
+
+  // Call once the materials have chosen the colour space and filters.
+  async function upload(renderer) {
+    while (queue.length) {
+      const picture = queue.shift(), bitmap = await picture.bitmap
+      if (bitmap) send(renderer, picture, bitmap)
+    }
+    helper?.close()
+    // A material may have changed its mind since. Then send the picture again.
+    for (const { texture, chosen } of sent.splice(0)) if (settings(texture) !== chosen) texture.needsUpdate = true
+  }
+  return { batch, uploadSome, upload }
 }

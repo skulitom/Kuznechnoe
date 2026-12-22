@@ -1,4 +1,4 @@
-import { pack, paint, printer } from './shopKit.js'
+import { away, pack, paint, printer } from './sheet.js'
 
 // Boxes, jars and notices for the pharmacy. The names are the plain ones that
 // every home medicine chest knows. The designs are drawn here from scratch.
@@ -237,7 +237,7 @@ const drawings = {
 }
 let sheet
 export function pharmacyPrint(surface, parts) {
-  sheet ??= paint(surface, size, crops, (t, id, w, h) => {
+  sheet ??= paint(away(surface, 'pharmacyPrint'), size, crops, (t, id, w, h) => {
     if (packs[id]) carton(t, packs[id], w, h)
     else if (drawings[id]) drawings[id](t, w, h)
     else if (tags.includes(id)) {

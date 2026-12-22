@@ -1,3 +1,5 @@
+import { away } from './sheet.js'
+
 // Signs, posters and dials for the station grocery, all on one sheet.
 // Wording and artwork are invented in the style of an old village shop.
 const size = 2048
@@ -13,7 +15,7 @@ export const crops = {
 }
 
 export function grocerPrint(surface, parts) {
-  const map = surface(size, size, g => {
+  const map = away(surface, 'grocerPrint')(size, size, g => {
     const at = (id, draw) => {
       const [x, y, w, h] = crops[id]
       g.save()
@@ -312,9 +314,10 @@ export function grocerPrint(surface, parts) {
 // Beige lino printed with octagons and little squares, as in the photograph.
 // It has worn through to the primer inside the door, and yellow tape marks
 // the joint in front of the counter.
-export function grocerFloorPrint(surface, { left, front, width, depth }, { door, joint, aisle }) {
+export function grocerFloorPrint(surface, room, lines) {
+  const { left, front, width, depth } = room, { door, joint, aisle } = lines
   const scale = 128
-  return surface(Math.round(width * scale), Math.round(depth * scale), (g, W, H) => {
+  return away(surface, 'grocerFloorPrint', room, lines)(Math.round(width * scale), Math.round(depth * scale), (g, W, H) => {
     let seed = 57
     const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
     const X = x => (x - left) * scale, Y = d => (d - front) * scale

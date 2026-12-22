@@ -1,4 +1,4 @@
-import { pack, paint, printer } from './shopKit.js'
+import { away, pack, paint, printer } from './sheet.js'
 
 // Signs, posters and everything for the beach at «Эверест», drawn from
 // scratch. The goods are of the kind such shops sell, with no real labels.
@@ -268,7 +268,7 @@ const towels = [
 const bands = [['#e2443a', '#ffffff', 12], ['#2f77b8', '#ffe08a', 16], ['#f2bd33', '#ef7f2c', 10], ['#41a566', '#f7f4e8', 12]]
 
 export function everestPrint(surface, parts) {
-  const map = paint(surface, size, crops, (t, id, w, h) => {
+  const map = paint(away(surface, 'everestPrint'), size, crops, (t, id, w, h) => {
     const random = chance([...id].reduce((n, c) => n * 31 + c.charCodeAt(0) & 0xffffff, 7) + 11)
     if (draw[id]) return draw[id](t, w, h, random)
     if (things[id]) {
