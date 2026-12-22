@@ -1325,6 +1325,7 @@ import { approaches } from '../src/okunovka.js'
 import { pondGardens, gardenPoint, gardenObstacles } from '../src/pondGardens.js'
 import {
   club, clubPoint, walkingLevel, stairPlanters, pots, hallBirches, hallSign, cornerSign, speedSign, gradeSquare,
+  firSite, firX, firZ, treeVisit,
   bustCentre, bollards, squareTrees, shelter, shelterFloor, opening, island as gardenIsland, islandEdge,
 } from '../src/plazas.js'
 import { bustGeometry } from '../src/graniteBust.js'
@@ -1544,6 +1545,28 @@ test('the 8B garden meets the stairs and avenue, with two clear paths around the
   }
   for (let w = 53; w < 75; w += .5) clear(10.7, w)
   assert.equal(level(...clubPoint(18, 63)), shelterFloor(ground))
+})
+
+test('the New Year tree leaves space for four visitors, the stairs and anyone already on its site', () => {
+  const s = { mode: 'walk', x: firX, z: firZ, yaw: -club.angle, season: 3, event: 'none' }
+  const player = walker(town, s, true, H)
+  player.reset()
+  assert.deepEqual(player.start(firX, firZ, 0), { x: firX, z: firZ })
+  s.event = 'new-year'
+  assert.ok(player.start(firX, firZ, 0).error)
+  for (let i = 0; i < 4; i++) {
+    const { x, z } = treeVisit(i)
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+    if (i) assert.ok(Math.hypot(x - treeVisit(i - 1).x, z - treeVisit(i - 1).z) > 1)
+  }
+  for (let w = 1; w <= 20; w++) assert.ok(!player.start(...clubPoint(9, w), 0).error)
+  const distance = () => Math.hypot(s.x - firX, s.z - firZ)
+  player.step(1.25, 0, 1, false)
+  assert.ok(distance() > firSite.radius)
+  player.step(1.25, 0, -1, false)
+  assert.ok(distance() >= firSite.radius)
+  s.event = 'none'
+  assert.deepEqual(player.start(firX, firZ, 0), { x: firX, z: firZ })
 })
 
 test('both 8B flights meet the upper drive and lower lane across their full width', () => {
@@ -7026,17 +7049,17 @@ test('Pyaterochka packages face the aisle, stay inside the rack and share instan
 })
 
 
-import { periods, skies, readConditions, shareConditions, loadPreferences, savePreference } from '../src/conditions.js'
+import { events, periods, skies, readConditions, shareConditions, loadPreferences, savePreference } from '../src/conditions.js'
 import { atmosphere, lightScene, outdoorMaterials } from '../src/atmosphere.js'
 import { Color as SkyColor, Vector3 as SkyPosition } from 'three'
 
-test('copied walks reproduce all 80 environments regardless of the recipient’s saved choices', () => {
+test('copied walks reproduce all 160 environments regardless of the recipient’s saved choices', () => {
   const params = new URLSearchParams('season=winter&weather=rain&time=midnight&lang=ru')
-  assert.deepEqual(readConditions(params), { season: 3, weather: 'rain', timeOfDay: 'daytime' })
-  for (let season = 0; season < 4; season++) for (const weather of skies) for (const timeOfDay of periods) {
-    const choice = { season, weather, timeOfDay }
+  assert.deepEqual(readConditions(params), { season: 3, weather: 'rain', timeOfDay: 'daytime', event: 'none' })
+  for (const event of events) for (let season = 0; season < 4; season++) for (const weather of skies) for (const timeOfDay of periods) {
+    const choice = { season, weather, timeOfDay, event }
     shareConditions(params, choice)
-    assert.deepEqual(readConditions(params, { season: 'winter', weather: 'snow', timeOfDay: 'night' }), choice)
+    assert.deepEqual(readConditions(params, { season: 'winter', weather: 'snow', timeOfDay: 'night', event: 'new-year' }), choice)
     assert.equal(params.has('weather'), false)
     assert.equal(params.get('lang'), 'ru')
   }
@@ -7059,9 +7082,9 @@ function settingsBrowser() {
 
 test('only explicit choices are remembered and editing a shared view survives refresh', () => {
   const browser = settingsBrowser()
-  const start = { labels: true, season: 1, weather: 'clear', timeOfDay: 'daytime' }
+  const start = { labels: true, season: 1, weather: 'clear', timeOfDay: 'daytime', event: 'none' }
   assert.deepEqual(loadPreferences(browser), start)
-  const personal = { labels: false, season: 3, weather: 'snow', timeOfDay: 'night' }
+  const personal = { labels: false, season: 3, weather: 'snow', timeOfDay: 'night', event: 'new-year' }
   for (const [key, value] of Object.entries(personal)) savePreference(key, value, browser)
   assert.equal(browser.location.search, '?other=1')
   assert.deepEqual(loadPreferences(browser), personal)
@@ -7080,8 +7103,8 @@ test('only explicit choices are remembered and editing a shared view survives re
 
 test('invalid preferences, disabled storage and standalone tab recovery are safe', () => {
   const browser = settingsBrowser()
-  for (const k of ['season', 'weather', 'timeOfDay', 'labels']) browser.localStorage.setItem('kuznechnoe.' + k, 'bad')
-  assert.deepEqual(loadPreferences(browser), { labels: true, season: 1, weather: 'clear', timeOfDay: 'daytime' })
+  for (const k of ['season', 'weather', 'timeOfDay', 'labels', 'event']) browser.localStorage.setItem('kuznechnoe.' + k, 'bad')
+  assert.deepEqual(loadPreferences(browser), { labels: true, season: 1, weather: 'clear', timeOfDay: 'daytime', event: 'none' })
   browser.location.href = 'file:///Friends.html'
   savePreference('season', 0, browser)
   savePreference('labels', false, browser)
@@ -7780,6 +7803,40 @@ test('the upstairs counter offers repeatable six-packs, and storage survives a r
   reloaded.move('rockets')
   assert.ok(reloaded.useRocket())
   assert.equal(pocket(undefined, storage).rockets, 11)
+})
+
+test('only the host schedules New Year volleys after dusk and they never use personal rockets', () => {
+  const sent = []
+  const s = { event: 'new-year', timeOfDay: 'daytime' }
+  const show = fireworks({ s, sound() {}, send: shot => sent.push(shot) })
+  const advance = (seconds, host = true) => {
+    for (let i = 0; i < seconds * 10; i++) show.step(.1, host)
+  }
+  advance(10)
+  s.timeOfDay = 'evening'
+  advance(10, false)
+  advance(4)
+  assert.equal(sent.length, 0)
+  advance(4)
+  assert.equal(sent.length, 3)
+  assert.equal(new Set(sent.map(shot => shot.x)).size, 3)
+  for (const shot of sent) {
+    assert.ok(shot.celebration)
+    assert.deepEqual(readRocket(JSON.stringify(shot)), shot)
+  }
+  s.timeOfDay = 'night'
+  advance(56)
+  assert.equal(sent.length, 3)
+  advance(2)
+  assert.equal(sent.length, 4)
+  const { celebration, ...manual } = sent[0]
+  show.receive(manual)
+  s.event = 'none'
+  show.step(.1)
+  assert.equal(show.shells.length, 1)
+  assert.equal(show.shells[0].seed, manual.seed)
+  advance(65)
+  assert.equal(sent.length, 4)
 })
 
 test('launch spends one rocket outdoors and drives both sides of a single timed explosion', () => {

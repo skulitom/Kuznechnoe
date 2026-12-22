@@ -1,6 +1,7 @@
 export const seasons = ['Spring', 'Summer', 'Autumn', 'Winter']
 export const skies = ['clear', 'overcast', 'rain', 'snow', 'mist']
 export const periods = ['morning', 'daytime', 'evening', 'night']
+export const events = ['none', 'new-year']
 const seasonIds = seasons.map(name => name.toLowerCase())
 
 // A link overrides only the choices it specifies. Saved values and URL
@@ -12,19 +13,21 @@ export function readConditions(params, saved = {}) {
     season: seasonIds.indexOf(pick(seasonIds, params.get('season'), saved.season, 'summer')),
     weather: pick(skies, params.get('sky') || params.get('weather'), saved.weather, 'clear'),
     timeOfDay: pick(periods, params.get('time'), saved.timeOfDay, 'daytime'),
+    event: pick(events, params.get('event'), saved.event, 'none'),
   }
 }
 
 // Include defaults too, so a recipient's preferences cannot change the view.
-export function shareConditions(params, { season, weather, timeOfDay }) {
+export function shareConditions(params, { season, weather, timeOfDay, event = 'none' }) {
   params.delete('weather')
   params.set('season', seasonIds[season])
   params.set('sky', weather)
   params.set('time', timeOfDay)
+  params.set('event', event)
 }
 
 const prefix = 'kuznechnoe.'
-const fields = { season: 'season', weather: 'sky', timeOfDay: 'time' }
+const fields = { season: 'season', weather: 'sky', timeOfDay: 'time', event: 'event' }
 
 export function loadPreferences(browser = window) {
   const read = key => {
@@ -36,7 +39,7 @@ export function loadPreferences(browser = window) {
       return browser.sessionStorage.getItem(prefix + key)
     } catch { return null }
   }
-  const saved = { season: read('season'), weather: read('weather'), timeOfDay: read('timeOfDay') }
+  const saved = Object.fromEntries(Object.keys(fields).map(key => [key, read(key)]))
   return {
     ...readConditions(new URLSearchParams(browser.location.search), saved),
     labels: read('labels') !== 'false',

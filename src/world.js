@@ -1,6 +1,7 @@
 import { eyeHeight } from './walk.js'
 import { sceneOutput } from './sceneOutput.js'
 import { fireworkView } from './fireworkView.js'
+import { newYear } from './newYear.js'
 import { droppedRockets } from './rocketModel.js'
 import { tremor } from './quarry.js'
 import { seatView } from './seating.js'
@@ -220,6 +221,7 @@ export async function createWorld(canvas, townData, progress) {
   walks.clear() // Only the packed GPU data is needed after planting.
   const showSnow = snowView(scene, camera, roads, reduced)
   const showFireworks = fireworkView(scene, reduced)
+  const showNewYear = newYear(scene, H, reduced)
   const showDrops = droppedRockets(scene)
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small)
@@ -310,7 +312,8 @@ export async function createWorld(canvas, townData, progress) {
       mode === 'walk' && state.flashlight ? 1 : 0,
     )
     const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H)
-    const lighting = state.timeOfDay + ':' + state.weather
+    showNewYear(state, time)
+    const lighting = state.timeOfDay + ':' + state.weather + ':' + state.event
     const changed = lastLight !== lighting
     if (changed) {
       lastLight = lighting

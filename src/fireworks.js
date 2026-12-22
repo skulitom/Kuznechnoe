@@ -1,5 +1,6 @@
 import { bounds } from './walk.js'
 import { partySize } from './partyPlayers.js'
+import { club, clubPoint } from './plazas.js'
 
 export const ascent = 1.55, lifetime = ascent + 2.85
 const interval = .85
@@ -33,7 +34,7 @@ export function nearbyRocket(drops, s, player) {
 }
 
 // A single launch describes the complete flight, burst and both sounds.
-// Peers only accept a small, fixed set of numeric fields.
+// Only the host may mark a shot as part of the town display.
 export function readRocket(text) {
   let p
   try { p = JSON.parse(text) } catch { return }
@@ -44,7 +45,7 @@ export function readRocket(text) {
       y < -50 || y > 305 || Math.abs(yaw) > Math.PI || angle < .83 || angle > 1.52 ||
       !Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff ||
       !Number.isSafeInteger(at) || at < 0) return
-  return { x, y, z, yaw, angle, seed, at }
+  return { x, y, z, yaw, angle, seed, at, ...(p.celebration === true && { celebration: true }) }
 }
 
 export function rocketPath(shot, age, out) {
@@ -61,6 +62,7 @@ export function rocketPath(shot, age, out) {
 export function fireworks({ s, player, bag, inside, sound, send }) {
   const shells = []
   let cooldown = 0
+  let countdown = 5, volley = 0
   function receive(shot) {
     // A small allowance for transit on synchronised clocks. If the clocks
     // differ substantially, begin on receipt instead of skipping the show.
@@ -89,11 +91,37 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
     send(shot)
     return 'launched'
   }
-  function step(dt) {
+  // The host also runs the town display. Keep this on the normal launch
+  // channel so time, pattern and sound match without a second clock.
+  function celebrate(dt, scheduled) {
+    if (!scheduled) {
+      countdown = 5
+      volley = 0
+      return
+    }
+    countdown -= dt
+    if (countdown > 0) return
+    const [x, z] = clubPoint([4, 54, 23][volley], -42)
+    const shot = {
+      celebration: true, x, y: club.floor, z, yaw: -club.angle, angle: volley === 2 ? 1.36 : 1.22,
+      seed: Math.floor(Math.random() * 0x100000000), at: Date.now(),
+    }
+    receive(shot)
+    send(shot)
+    volley = (volley + 1) % 3
+    countdown = volley ? 1.2 : 57.6
+  }
+  function step(dt, host = true) {
     cooldown = Math.max(0, cooldown - dt)
+    const active = s?.event === 'new-year' && (s.timeOfDay === 'evening' || s.timeOfDay === 'night')
+    celebrate(dt, host && active)
     if (!shells.length) return false
     for (let i = shells.length - 1; i >= 0; i--) {
       const shell = shells[i], previous = shell.age
+      if (shell.celebration && !active) {
+        shells.splice(i, 1)
+        continue
+      }
       shell.age += dt
       if (previous < ascent && shell.age >= ascent) sound('burst', shell.peak)
       if (shell.age >= lifetime) shells.splice(i, 1)

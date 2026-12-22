@@ -295,7 +295,7 @@ test('the host sends only shared conditions before spawning each guest and merge
   t.mock.timers.enable({ apis: ['setInterval'] })
   const peer = new EventEmitter()
   peer.destroy = () => peer.emit('close')
-  const sky = { season: 3, weather: 'snow', timeOfDay: 'night' }
+  const sky = { season: 3, weather: 'snow', timeOfDay: 'night', event: 'new-year' }
   const changed = []
   let ticket
   const party = walkParty({
@@ -321,15 +321,15 @@ test('the host sends only shared conditions before spawning each guest and merge
   c.emit('data', 'sky {"season":2}')
   c.emit('data', JSON.stringify(position(pose, player)))
   for (const bad of ['null', '[]', '{}', '{', '{"weather":"sun"}', '{"season":"1"}', '{"season":4}',
-    '{"timeOfDay":0}', '{"season":2,"x":5}', '{"__proto__":"rain"}']) c.emit('data', 'sky ' + bad)
+    '{"event":"unknown"}', '{"timeOfDay":0}', '{"season":2,"x":5}', '{"__proto__":"rain"}']) c.emit('data', 'sky ' + bad)
   t.mock.timers.tick(80)
   assert.deepEqual(changed, [])
   assert.equal(c.out.length, 3)
   sky.timeOfDay = 'morning'
   party.changeCondition('timeOfDay', 'morning')
-  c.emit('data', 'sky {"season":0,"weather":"rain"}')
+  c.emit('data', 'sky {"season":0,"weather":"rain","event":"none"}')
   t.mock.timers.tick(80)
-  assert.deepEqual(sky, { season: 0, weather: 'rain', timeOfDay: 'morning' })
+  assert.deepEqual(sky, { season: 0, weather: 'rain', timeOfDay: 'morning', event: 'none' })
   assert.equal(c.out[3], 'sky ' + JSON.stringify(sky))
   c.emit('data', 'bye')
   join()
@@ -365,13 +365,14 @@ test('guests adopt the host sky before spawning and send only local edits, even 
   party.changeCondition('weather', 'snow')
   party.changeCondition('weather', 'clear')
   party.changeCondition('camera', 'private')
+  party.changeCondition('event', 'new-year')
   t.mock.timers.tick(160)
   assert.equal(c.out.length, 1)
   c.dataChannel.bufferedAmount = 0
   t.mock.timers.tick(80)
   assert.equal(c.out[1], JSON.stringify(position(pose, player)))
-  assert.equal(c.out[2], 'sky {"season":2,"weather":"clear"}')
-  const final = { season: 2, weather: 'clear', timeOfDay: 'morning' }
+  assert.equal(c.out[2], 'sky {"season":2,"weather":"clear","event":"new-year"}')
+  const final = { season: 2, weather: 'clear', timeOfDay: 'morning', event: 'new-year' }
   c.emit('data', 'sky ' + JSON.stringify(final))
   t.mock.timers.tick(160)
   assert.deepEqual(events, [sky, 'spawn', final])
@@ -813,6 +814,7 @@ test('four walkers share rocket bursts and ground items with a single winner per
   b.dataChannel = { bufferedAmount: 5000 }
   a.emit('data', 'from 2 ' + message)
   a.emit('data', 'rocket {}')
+  a.emit('data', 'rocket ' + JSON.stringify({ ...shot, celebration: true }))
   a.emit('data', message)
   a.emit('data', message)
   assert.deepEqual(launches, [shot])
@@ -837,6 +839,25 @@ test('four walkers share rocket bursts and ground items with a single winner per
   assert.equal(collected, 1)
   host.launchRocket(shot)
   for (const c of [a, b, late]) assert.equal(c.out.at(-1), message)
+})
+
+test('a guest sees simultaneous host and town rockets without replaying duplicate launches', t => {
+  const peer = new EventEmitter(), c = connection(), seen = []
+  peer.connect = () => c
+  peer.destroy = () => peer.emit('close')
+  const guest = walkParty({
+    makePeer: () => peer, changed() {}, receive() {}, sample: () => base, onRocket: shot => seen.push(shot),
+  })
+  t.after(() => guest.leave())
+  guest.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  c.emit('data', JSON.stringify(base))
+  const personal = { x: 1, y: 2, z: 3, yaw: 0, angle: 1, at: 100, seed: 123 }
+  const town = { ...personal, seed: 456, celebration: true }
+  for (const shot of [town, personal, town, personal]) c.emit('data', 'rocket ' + JSON.stringify(shot))
+  assert.deepEqual(seen, [town, personal])
 })
 
 test('a guest exchanges items without overwriting solo drops or duplicating a pickup', t => {

@@ -29,6 +29,8 @@ import {
   Sunrise,
   Sunset,
   MoonStar,
+  TreePine,
+  CircleOff,
   Leaf,
   Sprout,
   Snowflake,
@@ -63,9 +65,9 @@ import { walkAmbience, indoors } from './ambience.js'
 import { quarryEvents } from './quarry.js'
 import { snowPlay } from './snowPlay.js'
 import { fireworks, nearbyRocket } from './fireworks.js'
-import { seasons, skies, periods, loadPreferences, savePreference, shareConditions } from './conditions.js'
+import { seasons, skies, periods, events, loadPreferences, savePreference, shareConditions } from './conditions.js'
 import { eastMap, eastGrade } from './eastRidge.js'
-import { gradeSquare } from './plazas.js'
+import { gradeSquare, treeVisit } from './plazas.js'
 import { gradeStadium, onStadium } from './stadiumPlan.js'
 import { aboard } from './stationPlan.js'
 import { nearDiagram, readDiagram } from './railDiagram.js'
@@ -235,10 +237,11 @@ function help() {
     <p>${icon(Orbit)}<span><b>Обзор</b> Вращайте и наклоняйте камеру левой кнопкой мыши. Масштаб меняется колёсиком или двумя пальцами.</span></p>
     <p>${icon(Move)}<span><b>Перемещение</b> Перетаскивайте вид правой кнопкой мыши или двумя пальцами. Можно использовать стрелки. Двойной щелчок приближает выбранное место.</span></p>
     <p>${icon(Footprints)}<span><b>Прогулка</b> Идите с помощью WASD (ЦФЫВ) или стрелок. Для бега удерживайте Shift, для прыжка нажмите пробел. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Для ускорения удерживайте Shift или кнопку «Быстрее» на телефоне. Зимой по льду можно ходить. Чтобы присесть на ходу или на бегу, удерживайте C (С). Ctrl используйте со стрелками. Чтобы включить или выключить фонарик, нажмите F (А) или коснитесь его значка. В полноэкранном режиме (G) с захватом мыши браузер может разрешить Ctrl с WASD. Иначе Ctrl+W закрывает вкладку, а Ctrl+Shift+W — окно. Чтобы перелезть через забор или забраться на уступ, прыгните и продолжайте идти вперёд. У низкой крыши повернитесь к краю и прыгните. Если дотянетесь, то подтянетесь автоматически. Кнопка с динамиком или клавиша N (Т) включает и выключает звуки игры, в том числе шум касс в «Пятёрочке» и хруст снега зимой. Щёлкните по сцене, чтобы осматриваться мышью. Esc вернёт курсор. У дверей «Пятёрочки» и «Солнышка» нажмите E (У) или коснитесь кнопки на экране. Так же можно поднять откидную часть прилавка в «Солнышке». Чтобы сесть на скамейку или в кресло электрички, посмотрите на свободное место и нажмите E (У) или коснитесь кнопки «Сесть». Чтобы встать, нажмите E ещё раз, пробел или начните идти. На телефоне двигайтесь джойстиком и поворачивайте камеру пальцем.</span></p>
-    <p>${icon(Hand)}<span><b>Вместе</b> Нажмите V (М), чтобы помахать рукой. В одной прогулке может быть до четырёх человек. Цвет стрелки совпадает с курткой игрока. У каждого своя карта и камера, а время года, погода и время суток общие.</span></p>
+    <p>${icon(Hand)}<span><b>Вместе</b> Нажмите V (М), чтобы помахать рукой. В одной прогулке может быть до четырёх человек. Цвет стрелки совпадает с курткой игрока. У каждого своя карта и камера, а время года, погода, время суток и события общие.</span></p>
     <p>${icon(Rocket)}<span><b>Фейерверки</b> На втором этаже «Солнышка» нажмите E (У) у кассы, чтобы бесплатно взять 6 ракет. X (Ч) — взять в руку или убрать, Z (Я) — положить на землю. Любой может подобрать ракету клавишей E. На улице посмотрите в небо и нажмите R (К) или значок ракеты. На телефоне эти действия доступны в инвентаре.</span></p>
     <p>${icon(Smartphone)}<span><b>Телефон</b> Нажмите Q (Й), чтобы посмотреть достижения, кошек, секреты и инвентарь. В разделе «Кошки → Гости» указано, когда и в какую погоду искать каждую кошку. Для поворота камеры используйте J и L. В режиме прогулки B включает и убирает бинокль.</span></p>
     <p>${icon(CloudSnow)}<span><b>Погода и освещение</b> В меню справа вверху выберите время года, погоду и время суток. Чтобы земля покрылась снегом, выберите зиму. Для снегопада включите «Снег». Следы на снегу постепенно исчезают. Посмотрите на снег у ног и нажмите левую кнопку мыши или коснитесь экрана, чтобы слепить снежок. Прицельтесь и нажмите ещё раз, чтобы бросить.</span></p>
+    <p>${icon(TreePine)}<span><b>События</b> В меню погоды выберите «Новый год», затем «К ёлке у Дома культуры». Вечером и ночью над площадью видны салюты.</span></p>
     <p>${icon(MapIcon)}<span><b>Старт с карты</b> Нажмите «Выбрать старт», укажите точку на карте и выберите «Идти отсюда». Клавиша M вернёт вас на карту.</span></p>
     <p>${icon(Route)}<span><b>К Окунёвке</b> Следуйте вдоль золотой линии. Выберите остановку или точку на графике высот. Пробел ставит маршрут на паузу. Нажмите «Прогулка», чтобы продолжить пешком.</span></p></div>
     <p>Во время прогулки приближайте вид колёсиком. Нажмите Esc и выберите «Панорамы», чтобы посмотреть ближайшие снимки Google по направлению взгляда. У гаражей за улицей Новостроек, в огородах у лесного пруда и в некоторых дворах доступен вид со спутника. В 31 точке кнопка «Фото · 2020» откроет снимок здания.</p>
@@ -250,10 +253,11 @@ function help() {
     <p>${icon(Orbit)}<span><b>Orbit</b> Drag to turn and tilt. Scroll or pinch to zoom.</span></p>
     <p>${icon(Move)}<span><b>Move</b> Right-drag, use two fingers or press the arrow keys. Double-click the ground to move closer.</span></p>
     <p>${icon(Footprints)}<span><b>Walk</b> Move with WASD or arrows, hold Shift to run and press Space to jump. Walk into a lake to start swimming automatically. Hold Shift or the Faster button on touchscreens to swim faster. In winter you can walk on the ice. Hold C to crouch while walking or running. Ctrl also works with the arrow keys. Press F or tap the flashlight to switch it on or off. For Ctrl with WASD, press G and use mouse look in a browser that allows keyboard lock. Otherwise Ctrl+W can close the tab and Ctrl+Shift+W can close the window. To get over a fence or onto a ledge, jump and keep moving toward it. Face a low roof and jump near the edge to pull yourself up automatically if it’s within reach. Press N or use the speaker button to toggle game sounds, including the tills at Pyaterochka and the crunch of snow in winter. Click the scene to look with your mouse. Esc releases it. Face the doors at Pyaterochka or Solnishko and press E or tap the prompt. Use the same control for the counter hatch in Solnishko. Face a bench or a blue seat on the commuter train, then press E or tap Sit down. To get up, press E again, press Space or start walking. On touchscreens use the stick and swipe to look.</span></p>
-    <p>${icon(Hand)}<span><b>Together</b> Press V to wave. Up to four people can walk together. Each arrow matches a player’s jacket. Maps and cameras are independent. Anyone can change the season, weather and time of day for everyone.</span></p>
+    <p>${icon(Hand)}<span><b>Together</b> Press V to wave. Up to four people can walk together. Each arrow matches a player’s jacket. Maps and cameras are independent. Anyone can change the season, weather, time of day and event for everyone.</span></p>
     <p>${icon(Rocket)}<span><b>Fireworks</b> Press E at the upstairs till in Solnishko for six free rockets. X holds or puts away a rocket. Z drops one for anyone to pick up with E. Outside, look up and press R or tap the rocket icon to launch. You can also use the controls in your phone’s Inventory.</span></p>
     <p>${icon(Smartphone)}<span><b>Phone</b> Press Q for achievements, cats, secrets and inventory. Check Cats → Visitors for the time, season or weather each visitor needs. J and L turn the camera. In Walk mode, B raises and lowers the binoculars.</span></p>
     <p>${icon(CloudSnow)}<span><b>Weather and light</b> Open the season menu at the top right to choose weather and time of day. Winter covers the ground in snow. Choose Snow for falling flakes in any season. In winter your boot prints fade away. Look at the snow near your feet and left-click or tap to make a snowball. Aim and click or tap again to throw.</span></p>
+    <p>${icon(TreePine)}<span><b>Events</b> In the weather menu choose New Year, then Visit the town Christmas tree. Watch the fireworks from the square in the evening or at night.</span></p>
     <p>${icon(MapIcon)}<span><b>Start on the map</b> Choose Pick walk start, tap a spot and select Walk here. Press M to return to the map.</span></p>
     <p>${icon(Route)}<span><b>Okunovka route</b> Follow the gold line, scrub the elevation profile or jump to a stop. Space pauses playback. Select Walk to take over at that point.</span></p></div>
     <p>In Walk mode, scroll to zoom. Press Esc and select Street View to compare your location and direction with nearby Google imagery, where available. In the garage lanes off Novostroyek, in the gardens west of Gagarina and by the forest pond, near the rink, on Tsentralnaya and in the upper courtyards of Priozerskoye, Satellite map opens the overhead view. At 31 matched viewpoints around town, Photo · 2020 opens a photograph of the same building.</p>
@@ -468,6 +472,7 @@ function header() {
   const dayNames = [tr('Утро', 'Morning'), tr('День', 'Daytime'), tr('Вечер', 'Evening'), tr('Ночь', 'Night')]
   const skyIcons = [Sun, Cloud, CloudRain, CloudSnow, CloudFog]
   const dayIcons = [Sunrise, Sun, Sunset, MoonStar]
+  const eventNames = [tr('Нет', 'None'), tr('Новый год', 'New Year')]
   const group = (heading, attr, values, icons, labels) =>
     `<div role="group" aria-label="${heading}"><b>${heading}</b><div class="choices">${values.map((v, i) =>
       `<button ${v === 'overcast' ? 'id="overcast"' : ''} data-${attr}="${v}">${icon(icons[i], 21)}${labels[i]}</button>`
@@ -478,6 +483,9 @@ function header() {
       ${group(tr('Время года', 'Season'), 'season', [0, 1, 2, 3], seasonIcons, seasons.map(t))}
       ${group(tr('Погода', 'Weather'), 'weather', skies, skyIcons, skyNames)}
       ${group(tr('Время суток', 'Time of day'), 'time', periods, dayIcons, dayNames)}
+      ${group(tr('События', 'Events'), 'event', events, [CircleOff, TreePine], eventNames)}
+      <button id="visitTree" hidden>${icon(MapPin, 19)}<span>${tr('К ёлке у Дома культуры', 'Visit the town Christmas tree')}
+        <small>${tr('Салюты вечером и ночью', 'Fireworks in the evening and at night')}</small></span>${icon(ChevronRight, 17)}</button>
     </div></div>
     <button class="round glass" id="language" lang="${tr('en', 'ru')}" title="${tr('English', 'Русский')}" aria-label="${tr('English', 'Русский')}">${tr('EN', 'RU')}</button>` +
     btn('fullscreen', document.fullscreenElement ? Minimize : Maximize, 'Toggle fullscreen') +
@@ -564,14 +572,16 @@ function header() {
     const txt = seasons[s.season], img = seasonIcons[s.season]
     const w = skies.indexOf(s.weather), p = periods.indexOf(s.timeOfDay)
     s.overcast = s.weather !== 'clear'
-    const description = [t(txt), skyNames[w], dayNames[p]].join(' · ')
+    const celebrating = s.event === 'new-year'
+    const description = [t(txt), skyNames[w], dayNames[p], celebrating && eventNames[1]].filter(Boolean).join(' · ')
+    el('visitTree').hidden = !celebrating || !world
     const button = el('season')
     button.title = description
-    button.setAttribute('aria-label', tr('Время года, погода и время суток', 'Season, weather and time of day') + ' · ' + description)
-    button.innerHTML = icon(w ? skyIcons[w] : p !== 1 ? dayIcons[p] : img) + '<span>' + t(txt) + '</span>' + icon(ChevronDown, 15)
-    for (const b of el('menu').querySelectorAll('button')) {
-      const { season, weather, time } = b.dataset
-      b.setAttribute('aria-pressed', +season === s.season || weather === s.weather || time === s.timeOfDay)
+    button.setAttribute('aria-label', tr('Время года, погода, время суток и события', 'Season, weather, time of day and events') + ' · ' + description)
+    button.innerHTML = icon(celebrating ? TreePine : w ? skyIcons[w] : p !== 1 ? dayIcons[p] : img) + '<span>' + t(txt) + '</span>' + icon(ChevronDown, 15)
+    for (const b of el('menu').querySelectorAll('.choices button')) {
+      const { season, weather, time, event } = b.dataset
+      b.setAttribute('aria-pressed', +season === s.season || weather === s.weather || time === s.timeOfDay || event === s.event)
     }
     if (s.season !== 3) snow?.clear()
     world?.season.value.set(+(s.season === 0), +(s.season === 2), +(s.season === 3))
@@ -581,14 +591,23 @@ function header() {
   el('menu').onclick = (e) => {
     const b = e.target.closest('button')
     if (!b) return
-    const { season, weather, time } = b.dataset
-    const key = weather ? 'weather' : time ? 'timeOfDay' : 'season'
-    const value = weather === 'overcast' && s.weather === weather ? 'clear' : weather || time || Number(season)
+    if (b.id === 'visitTree') {
+      menu(false)
+      travel(treeVisit(friends.slot))
+      return
+    }
+    const { season, weather, time, event } = b.dataset
+    const key = event ? 'event' : weather ? 'weather' : time ? 'timeOfDay' : 'season'
+    const value = weather === 'overcast' && s.weather === weather ? 'clear' : event || weather || time || Number(season)
     savePreference(key, value)
     if (value !== s[key]) {
       s[key] = value
       showConditions()
       friends.changeCondition(key, value)
+    }
+    if (event === 'new-year' && world) {
+      el('visitTree').scrollIntoView({ block: 'nearest' })
+      return
     }
     menu(false)
     el('season').focus({ preventScroll: true })
@@ -2055,8 +2074,9 @@ async function start() {
     const time = (simTime += dt * 1000)
     input(dt)
     friends.update(dt)
-    if (fireworkShow.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if (quarry.step(dt, friends.schedulesBlasts && !modal.open && !document.hidden) && !reduced) dirty = true
+    const schedule = friends.schedulesBlasts && !document.hidden
+    if (fireworkShow.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    if (quarry.step(dt, schedule && !modal.open) && !reduced) dirty = true
     if (snow.step(dt, friends.others) && s.mode === 'walk') dirty = true
     if (world?.ship.step(s, dt)) dirty = true
     const petting = world?.cats.petting
@@ -2148,6 +2168,7 @@ async function start() {
         overcast: !!s.overcast,
         weather: s.weather,
         timeOfDay: s.timeOfDay,
+        event: s.event,
         place: selected?.name,
         axes: 'Metres from 61.123 N, 29.86 E. +x east, +z south. Heading clockwise from north.',
         x,

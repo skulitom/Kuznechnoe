@@ -174,6 +174,14 @@ export function clubPoint(u, w) {
     s = Math.sin(club.angle)
   return [club.x + c * u - s * w, club.z + s * u + c * w]
 }
+// The fir stands to the right of the hall doors on the upper terrace.
+export const firSite = { u: 16.6, w: 6.2, radius: 3.1 }
+export const [firX, firZ] = clubPoint(firSite.u, firSite.w)
+export function treeVisit(slot = 0) {
+  const [x, z] = clubPoint(12.4 + slot * 1.45, 21.7)
+  const [aimX, aimZ] = clubPoint(firSite.u - 1, firSite.w)
+  return { x, z, yaw: Math.atan2(x - aimX, z - aimZ), pitch: -.28, fov: 56 }
+}
 export function squareObstacles() {
   const rings = []
   function add(u, w, a, b, height) {

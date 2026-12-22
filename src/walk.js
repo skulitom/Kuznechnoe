@@ -14,7 +14,7 @@ import { kioskId } from './fairPlan.js'
 import { easternObstacles } from './novostroyekPlan.js'
 import { pondObstacles, pondFences } from './forestPondPlan.js'
 import { gardens, gardenEdges, panelHeight } from './allotmentPlan.js'
-import { squareObstacles } from './plazas.js'
+import { squareObstacles, firX, firZ, firSite } from './plazas.js'
 import { plotPlan, gardenFences, plotTrees, plotPosts } from './upperPlots.js'
 import { lakeApproach } from './lakeRoad.js'
 import { centralObstacles } from './centralPlan.js'
@@ -223,6 +223,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
 
   function obstacle(x, z, moving = false, clearance = -Infinity, upper = s.sunUpper, step = s.stairStep) {
+    if (s.event === 'new-year' && (x - firX) ** 2 + (z - firZ) ** 2 < firSite.radius ** 2 &&
+        (!moving || (s.x - firX) ** 2 + (s.z - firZ) ** 2 >= firSite.radius ** 2)) return 'tree'
     const aboveBay = moving && roof && clearance >= stairBay.sill + 15.3
     if (hasStairs && !aboveBay && stairBlocked(x, z, s, step)) return 'wall'
     if (hasStation && (trainBlocked(x, z) || ticketBlocked(x, z, s))) return 'wall'

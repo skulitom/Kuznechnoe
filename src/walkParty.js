@@ -1,5 +1,5 @@
 import { bounds } from './walk.js'
-import { skies, periods } from './conditions.js'
+import { skies, periods, events } from './conditions.js'
 import { partySize } from './partyPlayers.js'
 import { blastCooldown } from './quarry.js'
 import { readRocket, readDrop, withinReach } from './fireworks.js'
@@ -85,6 +85,7 @@ const settings = new Map([
   ['season', [0, 1, 2, 3]],
   ['weather', skies],
   ['timeOfDay', periods],
+  ['event', events],
 ])
 function readConditionsMessage(text, full) {
   let changes
@@ -95,7 +96,8 @@ function readConditionsMessage(text, full) {
   }
   if (!changes || typeof changes !== 'object' || Array.isArray(changes)) return
   const keys = Object.keys(changes)
-  if (!keys.length || (full && keys.length !== settings.size)) return
+  // Older Friends builds send the three sky fields without an event.
+  if (!keys.length || (full && !['season', 'weather', 'timeOfDay'].every(key => keys.includes(key)))) return
   if (keys.every(k => settings.get(k)?.includes(changes[k]))) return changes
 }
 
@@ -319,12 +321,14 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         }
         if (data.startsWith('rocket ')) {
           const shot = link.ready && readRocket(data.slice(7))
-          if (!shot) return
+          if (!shot || (shot.celebration && source !== 0)) return
           const now = Date.now()
           link.rockets ??= new Map()
-          const previous = link.rockets.get(source)
+          // The host can launch a personal rocket while the town display runs.
+          const channel = shot.celebration ? 'town' : source
+          const previous = link.rockets.get(channel)
           if (previous && (now < previous.next || previous.seed === shot.seed && previous.at === shot.at)) return
-          link.rockets.set(source, { next: now + 500, seed: shot.seed, at: shot.at })
+          link.rockets.set(channel, { next: now + 500, seed: shot.seed, at: shot.at })
           if (host) broadcast('rocket ' + JSON.stringify(shot), source, true)
           onRocket?.(shot)
           return
@@ -376,8 +380,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         const { conn, sent } = link
         if ((!host && !link.ready) || !canSend(conn)) continue
         if (link.sendConditions && conditions) {
-          const { season, weather, timeOfDay } = conditions()
-          conn.send('sky ' + JSON.stringify({ season, weather, timeOfDay }))
+          const { season, weather, timeOfDay, event } = conditions()
+          conn.send('sky ' + JSON.stringify({ season, weather, timeOfDay, event }))
           link.sendConditions = false
         }
         if (host && tvTime && (link.sendTV || now >= link.nextSync)) {
