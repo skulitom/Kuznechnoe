@@ -2,7 +2,7 @@ import { cats, albumCats, visitors } from './cats.js'
 import { secrets } from './secrets.js'
 import { canIds, isCan } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
-import { count, food, foodIds, roomFor } from './foodPlan.js'
+import { count, dishIds, food, foodIds, roomFor } from './foodPlan.js'
 import { mouthful } from './foragePlan.js'
 import { places } from './places.js'
 import { badges, goals } from './badges.js'
@@ -153,9 +153,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let walk = point(data.walk?.from) && point(data.walk.at)
     ? { from: data.walk.from, at: data.walk.at, via: ['centre', 'shore'].filter(id => Array.isArray(data.walk.via) && data.walk.via.includes(id)) } : null
   const berries = () => berryIds.filter(id => tasted.has(id)).length
+  const dishes = () => dishIds.filter(id => tasted.has(id)).length
   const tally = {
     steps: () => steps, farSteps: () => steps, hills: () => hills.length, places: () => visited.size,
-    berries, snacks: () => tasted.size - berries(),
+    berries, snacks: () => tasted.size - berries() - dishes(), kitchen: dishes,
     cats: () => cats.filter(c => petted.has(c.name)).length, visitors: () => visitors.filter(c => petted.has(c.name)).length,
   }
   const availableThemes = () => Object.keys(themes).filter(id => id !== 'signal' || found.has('granite'))
@@ -234,7 +235,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function taste(id) {
     if (tasted.has(id) || (!berryIds.includes(id) && !foodIds.includes(id))) return
     tasted.add(id)
-    reach('berries', 'snacks')
+    reach('berries', 'snacks', 'kitchen')
   }
   function theme(id) {
     if (!availableThemes().includes(id)) return

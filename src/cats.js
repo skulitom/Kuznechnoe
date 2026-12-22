@@ -57,7 +57,8 @@ const houseCat = {
   stride: 0, cycle: 0, rise: 0, surface: 'paving',
 }
 export const albumCats = [...cats, houseCat, ...visitors]
-const duration = 3
+// Seconds of petting. A treat is eaten out of the hand first.
+const duration = 3, eating = 1.5
 const smooth = (v, a, b) => T.MathUtils.smoothstep(v, a, b)
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 const distance = (s, cat) => Math.hypot(s.x - cat.x, s.z - cat.z)
@@ -269,17 +270,17 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
     if (c === nyusha) return c
     if (c && !inShop(s.x, s.z, true) && !inSunShop(s.x, s.z) && !inTicketOffice(s.x, s.z) && !inGrocer(s.x, s.z) && !shopAt(s.x, s.z) && !inStairs(s.x, s.z)) return c
   }
-  function pet(s, floor) {
+  function pet(s, floor, treat) {
     const cat = action(s, floor)
     if (!cat) return false
-    stroke = { cat, t: 0, x: s.x, z: s.z, yaw: s.yaw, pitch: s.pitch }
+    stroke = { cat, t: 0, x: s.x, z: s.z, yaw: s.yaw, pitch: s.pitch, treat, wait: treat ? eating : 0 }
     return true
   }
   function step(s, dt) {
     const active = !!stroke
     if (stroke) {
       stroke.t += dt
-      if (stroke.t >= duration || !outNow(stroke.cat, s) || s.mode !== 'walk' || s.jump || s.target ||
+      if (stroke.t >= duration + stroke.wait || !outNow(stroke.cat, s) || s.mode !== 'walk' || s.jump || s.target ||
           distance(s, stroke) > 0.22 || Math.abs(wrap(s.yaw - stroke.yaw)) > 0.22 ||
           Math.abs(s.pitch - stroke.pitch) > 0.2) stroke = null
     }
@@ -357,17 +358,20 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
     c.root.visible = true
     const d = distance(s, c)
     const facing = d < 0.33 ? s.yaw : Math.atan2(s.x - c.x, s.z - c.z)
-    const t = stroke?.cat === c ? stroke.t : 0
-    const focus = t ? (reduced ? 1 : smooth(t, 0, 0.64) * (1 - smooth(t, 2.42, duration))) : 0
-    const rub = t ? smooth(t, 0.48, 0.81) * (1 - smooth(t, 2.14, 2.48)) : 0
-    const phase = (t - 0.78) * 8
+    const mine = stroke?.cat === c, t = mine ? stroke.t : 0, late = mine ? Math.max(0, t - stroke.wait) : 0, treat = mine && stroke.treat
+    const focus = t ? (reduced ? 1 : smooth(t, 0, 0.64) * (1 - smooth(late, 2.42, duration))) : 0
+    const rub = t ? smooth(late, 0.48, 0.81) * (1 - smooth(late, 2.14, 2.48)) : 0
+    const offer = treat ? smooth(t, 0.3, 0.72) * (1 - smooth(t, 1.62, 2)) : 0, eaten = smooth(t, 0.92, 1.56)
+    const phase = (late - 0.78) * 8
     const rise = smooth(c.rise, 0, 1)
     const attention = (1 - smooth(d, 3, 7)) * (1 - focus) * (1 - 0.85 * rise)
     const turn = c === nyusha ? T.MathUtils.clamp(wrap(facing - c.heading), -0.62, 0.62) * attention
       : c.gaze * (1 - focus)
     c.body.rotation.y = c.heading + wrap(facing - c.heading) * focus
+    // The head goes down to the hand, with small nods as it chews.
+    const nod = offer && !reduced ? offer * (0.1 + 0.035 * Math.sin(17 * t)) : 0
     const tilt = Math.min(0.53, Math.atan2(camera.y - c.y - 0.39, d))
-    c.animate(time, turn, tilt * attention + 0.19 * focus - 0.11 * rise, rub, phase,
+    c.animate(time, turn, tilt * attention + 0.19 * focus - 0.11 * rise - nod, rub, phase,
       rise, c.stride * rise, c.cycle, c.forward, c.bend)
     if (!t) return fov
 
@@ -375,7 +379,7 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
     // immediately releases the view without changing position or heading.
     if (!c.hand) reach(c)
     c.hand.visible = true
-    c.hand.animate(rub, phase, t / duration)
+    c.hand.animate(rub, phase, late / duration, offer, treat, eaten)
     point.set(c.x + Math.sin(facing) * 0.8, c.y + 0.695, c.z + Math.cos(facing) * 0.8)
     camera.lerp(point, focus)
     view.lerp(point.set(c.x, c.y + 0.303, c.z), focus)

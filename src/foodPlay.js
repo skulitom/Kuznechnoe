@@ -1,9 +1,11 @@
 import { eyeHeight } from './walk.js'
-import { again, count, food, left, mealPose, mealTime, openTime, roomFor, sealed, swallow } from './foodPlan.js'
+import { again, count, edible, food, isDish, left, mealPose, mealTime, openTime, roomFor, sealed, swallow } from './foodPlan.js'
 import { aimedWare, restock, takeWare } from './wares.js'
+import { treats } from './cookPlan.js'
 
 const fizzy = new Set(['buratino', 'kremsoda', 'sayany', 'dushes', 'baikal', 'tarhun', 'chernoburatino', 'borjomi', 'ess4', 'ess17', 'narzan', 'nikola', 'ochakovo'])
-const crisp = new Set(['sushki', 'korochki', 'vafli', 'kirieshki', 'kartofel', 'palochki', 'semechki', 'semerenko', 'aport', 'cucumber'])
+const crisp = new Set(['sushki', 'korochki', 'vafli', 'kirieshki', 'kartofel', 'palochki', 'semechki', 'semerenko', 'aport', 'cucumber', 'carrot', 'onion', 'ogurtsy', 'rafinad', 'doshirak', 'kurochka', 'rollton', 'bigbon', 'kapusta'])
+const tins = new Set('goroshek kukuruza tushonka turist shproty kilka saira tresk kapusta vetchina ikra kabachok ogurtsy lecho honey jam'.split(' '))
 const crunchy = id => crisp.has(id) || /^(chips|snack|hanging)-/.test(id) || /^sweets-(?!pie|banana|cocoa)/.test(id)
 
 // Buying what is under the crosshair in a shop, and eating it wherever you
@@ -48,7 +50,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     s.foodLeft = s.food ? left(s.food, bag.portions(s.food)) : 0
   }
   function use() {
-    if (!s.food || eating() || busy() || !s.foodLeft || s.fling < Infinity) return
+    if (!s.food || !edible(s.food) || eating() || busy() || !s.foodLeft || s.fling < Infinity) return
     s.mealRound = 0
     s.mealAge = sealed(s.food, s.foodLeft) ? -openTime : 0
     return true
@@ -56,6 +58,15 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   function press() {
     s.mealMore = true
     return use()
+  }
+  // One mouthful for a cat.
+  const treat = () => s.food && treats.has(s.food) && s.foodLeft && !eating() && !busy() && !(s.fling < Infinity) ? s.food : null
+  function share() {
+    const id = treat()
+    if (!id || !bag.eatFood(id)) return
+    s.foodLeft--
+    if (!s.foodLeft) hold(bag.portions(id) ? id : null)
+    return id
   }
   function release() {
     s.mealMore = false
@@ -75,8 +86,9 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     const id = s.food, { way } = food(id), before = s.mealAge, loop = again[way]
     s.mealAge += dt
     const passed = at => before < at && s.mealAge >= at
-    if (passed(.27 - openTime)) sound(way === 'drink' ? fizzy.has(id) ? 'fizz' : 'uncap' : 'wrapper', s)
+    if (passed(.27 - openTime)) sound(way === 'drink' ? fizzy.has(id) ? 'fizz' : 'uncap' : tins.has(id) ? 'uncap' : 'wrapper', s)
     if (way === 'drink' && passed(.5)) sound('sip', s)
+    if (way === 'bag' && isDish(id) && passed(.27)) sound('clink', s, .4)
     if (way !== 'drink' && passed(way === 'bag' ? .72 : swallow.bite)) sound(crunchy(id) ? 'crunch' : 'munch', s)
     if (passed(swallow[way]) && bag.eatFood(id)) {
       s.foodLeft--
@@ -104,7 +116,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     return { pitch: food(s.food).way === 'drink' ? .022 * raise : -.009 * tug, roll: 0 }
   }
   return {
-    target, buy, held, use, press, release, step, eating, kick,
+    target, buy, held, use, press, treat, share, release, step, eating, kick,
     status: () => {
       const at = target()?.ware
       return {

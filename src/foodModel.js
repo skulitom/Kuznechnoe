@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { body, labelled, outlines, packForms } from './classicShelves.js'
 import { classics, packs } from './classicRange.js'
 import { face } from './classicPrint.js'
@@ -7,7 +6,9 @@ import { range } from './marketRange.js'
 import { sizes } from './marketShelves.js'
 import { wrapper } from './marketPrint.js'
 import { bottleShape, bottles, snackShape, sodaIds, sodaOutline } from './marketProducts.js'
-import { food, glasses } from './foodPlan.js'
+import { dishModel, inTins, openTin } from './dishModel.js'
+import { food, glasses, isDish } from './foodPlan.js'
+import { block, foil, gloss, merge, milky, oval, paperBack, part, plain, round, smeared, solid, spare, speckle, swatch } from './foodParts.js'
 import { drinkIn, late } from './liquid.js'
 
 // Food as it is held: the same printed packs as on the shelves at their real
@@ -16,16 +17,13 @@ import { drinkIn, late } from './liquid.js'
 const { PI, sin, cos, sqrt, abs, min, max, floor, sign, hypot } = Math
 const paper = {}
 
-let forms, plainPaint, glossPaint, silver, creamPaint, smearPaint, backPaint
+let forms
 const shapes = () => (forms ??= packForms(28, 2))
-const plain = () => (plainPaint ??= new T.MeshLambertMaterial({ userData: late, vertexColors: true, side: T.DoubleSide }))
-const gloss = () => (glossPaint ??= new T.MeshPhongMaterial({ userData: late, vertexColors: true, shininess: 80, specular: 0x5d6664 }))
-const milky = () => (creamPaint ??= new T.MeshLambertMaterial({ userData: late, vertexColors: true, emissive: 0x3c3a34 }))
-const smeared = () => (smearPaint ??= new T.MeshLambertMaterial({ userData: late, vertexColors: true, side: T.BackSide, emissive: 0x2a2924 }))
-const paperBack = () => (backPaint ??= new T.MeshLambertMaterial({ userData: late, color: 0xe4dfcf, side: T.BackSide }))
-const foil = () => (silver ??= new T.MeshLambertMaterial({ userData: late, color: 0xcfd3d6, side: T.BackSide }))
 // Photographs of the lemonade and croutons, once the town has loaded them.
 let photos = {}
+// A piece by itself, such as a cat is given.
+export const morsel = id => new T.Mesh(inTins(id) ? crumb['tinned ' + id] ??= oval(0, 0, 0, .021, .0085, .011, treat[id] ?? 0xb7885c, undefined, .5) : familyMeat.has(id) ? crumb.slice ??= solid([[-.003, 0], [-.003, .021], [.003, .021], [.003, 0]], 0xe79c8d, 20) : piece(id), plain())
+const treat = { tushonka: 0x8b5a3c, vetchina: 0xdf8f88, kilka: 0xb8502c, shproty: 0xa9752a }
 export function foodPhotos(assets) {
   photos = assets
 }
@@ -47,22 +45,6 @@ function printed(id, tall, draw) {
   return (paper[id] = new T.MeshLambertMaterial({ userData: late, map, side: T.DoubleSide }))
 }
 
-// Every part carries plain attributes, so that parts can be merged and cut.
-const swatch = new T.Color()
-function part(geo, color = 0xffffff, uv) {
-  let g = geo.index ? geo.toNonIndexed() : geo.clone()
-  if (!g.attributes.normal) g = toCreasedNormals(g, .8)
-  const n = g.attributes.position.count
-  const colors = new Float32Array(3 * n), { position } = g.attributes
-  for (let i = 0; i < n; i++) {
-    swatch.set(typeof color === 'function' ? color(position.getX(i), position.getY(i), position.getZ(i)) : color)
-    colors.set([swatch.r, swatch.g, swatch.b], 3 * i)
-  }
-  g.setAttribute('color', new T.BufferAttribute(colors, 3))
-  if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(2 * n), 2))
-  for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(name)) g.deleteAttribute(name)
-  return uv ? uv(g) : g
-}
 // On the shelves nobody sees the back of a pack, where the print is reversed.
 function readable(g) {
   const { position: p, uv } = g.attributes, [a, b, c, m] = [0, 0, 0, 0].map(() => new T.Vector3())
@@ -84,7 +66,6 @@ function readable(g) {
   return g
 }
 const fit = (geo, [w, h, d], y = 0) => geo.clone().scale(w, h, d).translate(0, y, 0)
-const merge = list => list.length > 1 ? mergeGeometries(list) : list[0]
 
 // Bite or tear away everything beyond an edge, measured along one axis. What
 // is left keeps its skin, and the rest is pressed onto the face of the bite.
@@ -168,37 +149,6 @@ function cut(geo, { axis, way, share, arcs = 0, flesh = 0xffffff, open = false, 
   return { skin: build(skin), face: build(face) }
 }
 
-// A block with softened edges and enough points to take a bite out of. The
-// relief sinks grooves into the front.
-function block(w, h, d, color, { soft = .004, relief, fine = .0042 } = {}) {
-  const n = v => max(2, min(56, Math.round(v / fine)))
-  const g = new T.BoxGeometry(w, h, d, n(w), n(h), max(2, min(10, n(d)))), { position: p, normal: m } = g.attributes, at = new T.Vector3(), inner = new T.Vector3()
-  for (let i = 0; i < p.count; i++) {
-    at.fromBufferAttribute(p, i)
-    inner.set(max(-w / 2 + soft, min(w / 2 - soft, at.x)), max(-h / 2 + soft, min(h / 2 - soft, at.y)), max(-d / 2 + soft, min(d / 2 - soft, at.z)))
-    at.sub(inner)
-    if (at.lengthSq() > 1e-12) {
-      at.normalize()
-      m.setXYZ(i, at.x, at.y, at.z)
-      at.multiplyScalar(soft)
-    }
-    at.add(inner)
-    if (relief && at.z > 0) at.z -= relief(at.x, at.y)
-    p.setXYZ(i, at.x, at.y, at.z)
-  }
-  if (relief) g.computeVertexNormals()
-  return part(g, color)
-}
-const oval = (x, y, z, w, h, d, color, turn = [0, 0, 0], fine = 1) =>
-  part(new T.SphereGeometry(1, 36 * fine, 24 * fine).scale(w, h, d).rotateX(turn[0]).rotateY(turn[1]).rotateZ(turn[2]).translate(x, y, z), color)
-const solid = (profile, color, sides = 36) => part(new T.LatheGeometry(profile.map(([y, r]) => new T.Vector2(max(r, 1e-5), y)), sides), color)
-const round = (n, r) => Array.from({ length: n + 1 }, (_, i) => r(i / n))
-const speckle = (color, other, share = .5) => (x, y, z) => {
-  const v = sin(x * 811 + y * 1277 + z * 613) * cos(x * 377 - y * 541 + z * 907)
-  return '#' + swatch.set(color).lerp(spare.set(other), v > 1 - 2 * share ? .5 * v : 0).getHexString()
-}
-const spare = new T.Color()
-
 const chocolate = 0x6b3a20, dark = 0x3a1d12, cream = 0xf6ecd2, curd = 0xf5efdf, wafer = 0xd59b52
 const grooves = (w, h, across, down, deep = .0022) => (x, y) => {
   const u = abs(((x / w + .5) * across) % 1 - .5), v = abs(((y / h + .5) * down) % 1 - .5)
@@ -230,6 +180,15 @@ const bare = {
   mandarin: () => fruit(.034, .84, 0xef8519, 0xf9a83c, 0x4d6b2a), tomato: () => fruit(.037, .86, 0xd0301c, 0xf0876a, 0x3f7a2c),
   lemon: () => ({ skin: solid(round(30, t => [.047 * (2 * t - 1), .0295 * sqrt(max(0, 1 - abs(2 * t - 1) ** 2.4)) + .006 * max(0, 1 - 9 * min(t, 1 - t))]), speckle(0xf0cb2e, 0xf9e06a)), flesh: (x, z) => hypot(x, z) > .024 ? 0xf8efc4 : 0xf6e27a, size: [.06, .094, .06] }),
   cucumber: () => ({ skin: part(solid(round(34, t => [.08 * (2 * t - 1), .0175 * sqrt(max(0, 1 - abs(2 * t - 1) ** 3.4)) + .0008 * sin(t * 90)]), 0xffffff).rotateZ(PI / 2), speckle(0x4a7d33, 0x9dbd63, .3)), flesh: (y, z) => hypot(y, z) > .0145 ? 0x8fb65c : 0xdbe8b0, size: [.16, .036, .036] }),
+  carrot: () => ({ skin: merge([part(solid(round(26, t => [.085 * (2 * t - 1), (.004 + .0135 * t ** .7) * sqrt(max(0, 1 - max(0, t * 1.12 - .12) ** 14)) + .0004 * sin(t * 80)]), 0xffffff, 24).rotateZ(-PI / 2), speckle(0xe5732a, 0xf08c42, .3)),
+    ...[-1, 0, 1].map(k => part(new T.CylinderGeometry(.0012, .0022, .019, 6).rotateZ(-PI / 2 + k * .3).translate(.092, k * .003, 0), 0x6d8f3a))]), flesh: (y, z) => hypot(y, z) < .0062 ? 0xf5a24a : 0xec7f2c, size: [.17, .036, .036] }),
+  onion: () => ({ skin: solid(round(30, t => [.064 * t - .029, t > .88 ? .0042 + .001 * sin(t * 90) : .0355 * sin(PI * min(1, t * 1.06 + .02)) ** .72 + .0035]), (x, y, z) => cos(9 * Math.atan2(x, z)) > .86 ? 0xa8692a : 0xcb8f43), flesh: (x, z) => sin(hypot(x, z) * 1150) > .55 ? 0xd9cdae : 0xf8f4e4, size: [.074, .066, .074] }),
+  kisel: s => brick(s, speckle(0xc8475a, 0xf0d5d3, .35)),
+  potato: () => ({ skin: merge([oval(0, 0, 0, .037, .029, .031, speckle(0xb98f5a, 0x8f6a3e, .22)), ...round(6, t => oval(.029 * cos(t * 17), .021 * sin(t * 23), .0225 * sin(t * 17 + 1), .0028, .0016, .0028, 0x7d5a34, undefined, .2))]), size: [.074, .058, .062] }),
+  beet: () => ({ skin: merge([solid(round(28, t => [.074 * t - .042, .0012 + .0365 * sin(PI * max(0, t * 1.16 - .16)) ** .62]), speckle(0x6e1f3a, 0x4d1a2b, .3)), ...[-1, 0, 1].map(k => part(new T.CylinderGeometry(.0024, .003, .024, 7).rotateZ(-k * .34).translate(k * .006, .038, 0), k ? 0x8c2a4a : 0x7a9340))]), size: [.075, .08, .075] }),
+  cabbage: () => ({ skin: merge([oval(0, 0, 0, .077, .072, .077, (x, y, z) => abs(sin(5 * Math.atan2(x, z) + 9 * y)) < .07 ? 0xe9efcf : 0xb4cb84),
+    ...[0, 1, 2].map(i => part(new T.SphereGeometry(.0805, 64, 40, 0, 2.1, .35, 1.75).scale(1, .94, 1).rotateX(.16 * (i - 1)).rotateY(i * 2.1), (x, y, z) => leaf(((Math.atan2(x, z) - 1.05 - i * 2.1 + 15.7) % (2 * PI)) - PI, y, i ? 0x9fbd6a : 0x8fb05c)))]), size: [.158, .148, .158] }),
+  myach: () => ({ skin: merge([oval(0, 0, 0, .079, .079, .079, 0xc8403a, undefined, 1.2), part(new T.CylinderGeometry(.0797, .0797, .02, 48, 1, true).rotateZ(.35), 0xf4e3a2)]), size: [.158, .158, .158] }),
   vatrushka: () => ({ skin: merge([oval(0, 0, 0, .071, .021, .071, 0xcf8a3a), oval(0, .012, 0, .05, .013, .05, speckle(0xf8e7b0, 0xe6b45a, .2))]), flesh: (z, y) => y > .006 ? 0xfdf3cf : 0xf0d295, size: [.142, .046, .142] }),
   bulochka: () => ({ skin: merge([...[-1, 0, 1].map(i => oval(i * .034, .002 - abs(i) * .003, 0, .033, .031 - abs(i) * .004, .05, i ? 0xd18c35 : 0xdc9c42)), ...[-2, -1, 0, 1, 2].map(i => oval((i % 2) * .012, .031, i * .013, .003, .0018, .003, 0x33231c))]), flesh: 0xf6e4b8, size: [.134, .062, .1] }),
   pirozhok: () => ({ skin: merge([oval(0, 0, 0, .066, .026, .035, 0xc77c33), ...[-1, 0, 1].map(i => oval(i * .026, .0235 - .003 * abs(i), 0, .0035, .003, .013, 0xe6b877))]), flesh: (z, y) => hypot(z * .8, y) < .015 ? 0x7f8f42 : 0xf1dcae, size: [.132, .052, .07] }),
@@ -291,12 +250,39 @@ const crumbs = {
   wafers: () => block(.062, .026, .013, (x, y, z) => abs(z) < .002 || abs(abs(z) - .0052) < .0012 ? 0x6b3a20 : 0xe2b673, { soft: .0012, fine: .004 }), chocolate: () => biscuit(.027, .009, speckle(0x5a2f1b, 0x3a1b0f)),
   peanuts: () => merge([oval(0, .005, 0, .0062, .0075, .0062, 0xd9ab66, undefined, .5), oval(0, -.006, 0, .0066, .0078, .0066, 0xcf9d56, undefined, .5)]), cheesePuff: () => oval(0, 0, 0, .0115, .0112, .0115, speckle(0xf09a24, 0xffc45c, .4), undefined, .6),
 }
+// Broken off dry, the way schoolchildren eat them.
+const noodles = () => merge([0, 1, 2].flatMap(i => [0, 1, 2, 3].map(k => part(new T.TorusGeometry(.0058, .0013, 5, 12, PI).rotateZ(k % 2 ? PI : 0).translate(.0116 * (k - 1.5), .0046 * (i - 1), .0022 * (i % 2)), 0xecc56a))))
+Object.assign(crumbs, {
+  rafinad: () => block(.021, .012, .012, 0xfdfdfb, { soft: .0012, fine: .004 }), doshirak: noodles, kurochka: noodles, rollton: noodles, bigbon: noodles,
+  sosiski: () => part(new T.CapsuleGeometry(.0095, .062, 6, 14).rotateZ(PI / 2), 0xdc8a78),
+  salo: () => block(.052, .0045, .024, (x, y, z) => z < -.0095 ? 0xb98a5a : abs(sin(z * 330 + x * 26)) > .965 ? 0xe39a90 : 0xfbf3ea, { soft: .0012, fine: .004 }),
+  seld: () => block(.03, .0125, .024, (x, y, z) => y < -.0035 ? 0x7f8f99 : 0xb57a68, { soft: .004, fine: .004 }),
+  skumbria: () => block(.03, .015, .026, (x, y, z) => y < -.0045 ? sin(x * 420) > .2 ? 0x54493a : 0xb58a3e : 0xe0b48a, { soft: .005, fine: .004 }),
+})
 const crumb = {}
 function piece(id) {
   const key = id.split('-').at(-1)
   return (crumb[key] ??= (crumbs[key] ?? (id.startsWith('chips') || id === 'snack-0' ? () => chip(id === 'chips-bbq' ? 0xd98a35 : 0xf2c14e) : () => crouton(0xa9713a)))())
 }
 
+// The jars from the woods and gardens have a paper label from somebody's home.
+const homely = { honey: ['МЁД', 0xe39a26, 0xf4efe2, '#8a5312'], jam: ['ВАРЕНЬЕ', 0x8e1f2b, 0xc8a24a, '#8d2036'] }
+function homeJar(id) {
+  const [title, inside, cover, ink] = homely[id], size = [.092, .134, .092], [w, h, d] = size, form = shapes()
+  const skin = printed(id, .32, (c, wide, tall) => {
+    c.fillStyle = '#fbf3d9'
+    c.fillRect(0, 0, wide, tall)
+    c.strokeStyle = c.fillStyle = ink
+    c.lineWidth = 4
+    c.strokeRect(8, 8, wide - 16, tall - 16)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.font = `bold ${Math.round(tall * .4)}px Georgia`
+    for (const x of [.25, .75]) c.fillText(title, wide * x, tall * .52, wide * .42)
+  })
+  const lid = part(fit(form.cap, [w * .9, h * .13, d * .9], h * .885), cover)
+  return { size, skin, label: readable(part(fit(form.sleeve, [w * 1.012, .046, d * 1.012], h * .22))), solid: part(fit(form.jar, size), inside), lid, shape: 'jar' }
+}
 // Printed packs: everything on the shelves with a label, whole or opened.
 function classicPack(id) {
   const [, , , name, tint = 0xb9bcba, cover = 0xb9bcba] = classics[familyOf(id)][id], { shape, size: [w, h, d], face: art } = packs[name], form = shapes()
@@ -313,6 +299,7 @@ function classicPack(id) {
   else if (shape === 'tub') top(h, w * .985, tint)
   else if (shape === 'milk') cap(h * 1.008, w * .6, h * .045, cover)
   else if (shape === 'pet') cap(h * .996, w * .36, h * .055, cover)
+  else if (shape === 'jar') cap(h * 1.005, w * .9, h * .1, cover)
   else if (shape === 'glass') cap(h + .001, w * .43, .01, cover)
   return { size: [w, h, d], skin, label: readable(merge(label)), solid: solidParts.length && merge(solidParts), lid: lid.length && merge(lid), shape }
 }
@@ -365,11 +352,11 @@ function photoPack(id) {
     }),
   }
 }
-const packFor = id => familyOf(id) ? classicPack(id) : id.includes('-') && range[id.split('-')[0]] ? marketPack(id) : id.startsWith('snack-') || id === 'korochki' || sodaIds.includes(id) ? photoPack(id) : undefined
+const packFor = id => homely[id] ? homeJar(id) : familyOf(id) ? classicPack(id) : id.includes('-') && range[id.split('-')[0]] ? marketPack(id) : id.startsWith('snack-') || id === 'korochki' || sodaIds.includes(id) ? photoPack(id) : undefined
 
 // Which way things are held: a bottle or cup in the fist, a bar or a packet
 // by its edge, and a warm bun between the thumb and the fingers.
-const upright = new Set(['lasunka', 'lakomka', 'sovcup', 'stakan', 'fruktovoe', 'semerenko', 'aport', 'mandarin', 'tomato', 'lemon'])
+const upright = new Set(['onion', 'lasunka', 'lakomka', 'sovcup', 'stakan', 'fruktovoe', 'semerenko', 'aport', 'mandarin', 'tomato', 'lemon'])
 const flat = new Set(['vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek'])
 const holds = { glass: .4, pet: .33, milk: .36, tin: .5, tub: .45, gable: .42, block: .42, pillow: .42, pyramid: .3, soda: .42 }
 
@@ -383,6 +370,7 @@ const drinks = {
   dushes: [, 0xcc9a50, .96], baikal: [, 0x1c0c07, 1], tarhun: [, 0x1fa414, .96], chernoburatino: [, 0xcd9a52, .96],
   kruzhka: [0xdcebe9, 0x662a09, .96], soktomat: [0xdcebe9, 0xb5331c, 1, .5], sokyabloko: [0xdcebe9, 0xd9a03a, .86], sokbereza: [0xdcebe9, 0xdfe8dc, .5],
   gazirovka: [0xdcebe9, 0xe07f4e, .74],
+  'home-tea': [0xdcebe9, 0x9c3d0a, .9], 'home-coffee': [0xdcebe9, 0x2c140a, .99], 'home-barley': [0xdcebe9, 0xa06b40, 1, .4], 'home-cocoa': [0xdcebe9, 0x7b4a2e, 1, .6], 'home-kisel': [0xdcebe9, 0xa61f3c, .95, .4],
 }
 // The mitten keeps clear of glass, or it would show on the inside.
 const roomy = .005
@@ -404,8 +392,23 @@ function glassware(id) {
   const drink = drinkIn(mug ? 'mug' : 'tumbler', { outline: [[.0098, r * .83], [h, r - .0008]], full: h - (mug ? .006 : .014), color, opacity, film, foam: mug ? .012 : 0 })
   const wall = new T.LatheGeometry([[.001, r * .8], [.004, r * .92], ...top, [.012, r * .86], [.012, 0]].map(([y, a]) => new T.Vector2(a, y)), 36)
   group.add(drink.group, drink.glass(tint, .2, wall))
+  // Tea is served in a glass holder, as on the trains.
+  if (id === 'home-tea') group.add(new T.Mesh(crumb.holder ??= holder(r), gloss()))
   group.position.y = -h * .45
-  return { group, show: drink.set, size: [2 * r, h, 2 * r], grip: h * .45 }
+  const wide = id === 'home-tea' ? 2 * r + .007 : 2 * r
+  return { group, show: drink.set, size: [wide, h, wide], grip: h * .45 }
+}
+
+function holder(r) {
+  const silver = 0xc2c5c8, shade = 0x85898d, band = (low, high, a) => solid([[low, a], [low, a + .0016], [high, a + .0016], [high, a]], silver)
+  const at = (a, y, out) => [out * sin(a), y, out * cos(a)], posts = 18, ear = 3.7
+  const wire = (radius, ...points) => part(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p))), 18, radius, 7), silver)
+  return merge([
+    solid([[-.0008, 0], [-.0008, r * .98], [.002, r + .003], [.006, r + .002]], silver), band(.005, .013, r - .001), band(.052, .06, r + .0004),
+    ...Array.from({ length: posts }, (_, i) => wire(.0011, at(i * 2 * PI / posts, .012, r + .0012), at((i + .5) * 2 * PI / posts, .032, r + .0026), at((i + 1) * 2 * PI / posts, .053, r + .0016))),
+    ...Array.from({ length: posts }, (_, i) => part(new T.SphereGeometry(.0021, 7, 5).translate(...at((i + .5) * 2 * PI / posts, .032, r + .0034)), shade)),
+    wire(.0026, at(ear, .056, r + .001), at(ear, .063, r + .02), at(ear, .045, r + .03), at(ear, .02, r + .021), at(ear, .011, r + .001)),
+  ])
 }
 
 // `show(left, open)` takes the portions still in this one. `hold` tells the
@@ -417,7 +420,10 @@ export function foodModel(id) {
     group.add(glass)
     return { group, hold: ['wrap', w / 2 + roomy, d / 2 + roomy, 2], lips: new T.Vector3(0, h - grip, 0), show: left => show(left / portions) }
   }
-  const pack = packFor(id), size = pack?.size, content = way === 'bite' && bare[id]?.(size)
+  if (isDish(id)) return dishModel(id, portions)
+  const pack = packFor(id), size = pack?.size, content = (way === 'bite' || !pack) && bare[id]?.(size)
+  if (way === 'cook' || way === 'play') return takenHome(id, pack, content)
+  if (way === 'bag' && inTins(id)) return tinned(id, pack, portions)
   const [w, h, d] = content?.size ?? size, across = way !== 'drink' && !upright.has(id), plate = flat.has(id)
   // Bars, packets and loaves hang to the left of the hand, upright things
   // stand in it.
@@ -451,7 +457,7 @@ export function foodModel(id) {
     const paper = glued ? paperLabel(shape) : pack.label, whole = mesh(packed, paper, skin)
     if (seen && shape !== 'soda') mesh(packed, paper, paperBack()).scale.set(.994, 1, .994)
     else if (pack.solid) mesh(packed, pack.solid, shape === 'tin' ? gloss() : plain())
-    const lid = pack.lid && mesh(packed, pack.lid, plain()), cream = { smetana: 0xfaf6ea, chudo: 0xf2a9b8, rastishka: 0xf3ecc8, yantar: 0xf3dc98, viola: 0xf6e4ac }[id]
+    const lid = pack.lid && mesh(packed, pack.lid, plain()), cream = { smetana: 0xfaf6ea, chudo: 0xf2a9b8, rastishka: 0xf3ecc8, yantar: 0xf3dc98, viola: 0xf6e4ac, ikorka: 0xf0b48c }[id]
     let opened, inside
     if (cream) {
       // A spoonful lower each time, with some of it left on the wall.
@@ -542,6 +548,59 @@ export function foodModel(id) {
       const end = now ? now.userData.end : length / 2
       if (across) lips.set(offset[0] - end, offset[1], 0)
       else lips.set(crossed, offset[1] + end, 0)
+    },
+  }
+}
+// A cabbage leaf: a pale rib up the middle, thinner ribs leaving it, and a
+// lighter rim.
+const tint = new T.Color(), pale = new T.Color(0xe3ebc4)
+function leaf(a, y, color) {
+  const wide = abs(a), rib = max(0, 1 - wide / (.1 - .5 * y)), side = max(0, 1 - abs(((wide * 1.7 - y * 26 + 20) % 1.15) - .575) / .13) * max(0, 1 - wide * .75)
+  return tint.set(color).lerp(pale, min(1, .85 * rib + .5 * side + .3 * max(0, wide - .8))).getHex()
+}
+// Something to cook, or a ball. It stays as it was bought.
+function takenHome(id, pack, content) {
+  const group = new T.Group(), [w, h, d] = content?.size ?? pack.size, whole = new T.Group()
+  group.add(whole)
+  if (content) {
+    whole.add(new T.Mesh(content.skin, id === 'myach' ? gloss() : plain()))
+    if (w > .12) return { group, hold: ['ball'], lips: new T.Vector3(0, h / 2, 0), show() {} }
+    return { group, hold: ['wrap', w / 2, d / 2, 2], lips: new T.Vector3(0, h / 2, 0), show() {} }
+  }
+  whole.position.y = -h * (holds[pack.shape] ?? .42)
+  whole.add(new T.Mesh(pack.label, pack.skin))
+  if (pack.solid) whole.add(new T.Mesh(pack.solid, pack.shape === 'tin' ? gloss() : plain()))
+  if (pack.lid) whole.add(new T.Mesh(pack.lid, plain()))
+  return { group, hold: ['wrap', min(w / 2, .05), min(d / 2, .05), pack.shape === 'tin' || pack.shape === 'jar' ? 2 : 6], lips: new T.Vector3(0, h * .55, 0), show() {} }
+}
+// A tin or a jar with its lid on, and then open. Flat tins lie on the hand.
+function tinned(id, pack, portions) {
+  const { shape, size: [w, h, d] } = pack, lying = shape === 'disc', tall = lying ? d : h
+  const group = new T.Group(), closed = new T.Group(), inner = new T.Group()
+  const { group: open, piece, show } = openTin(id, { r: w * (shape === 'jar' ? .496 : lying ? .492 : .478), h: tall, jar: shape === 'jar', metal: lying ? classics.tins[id]?.[4] ?? 0xc6a14b : 0xc4c7c6 }, portions)
+  group.add(inner)
+  inner.add(closed, open)
+  const label = new T.Mesh(pack.label, pack.skin)
+  closed.add(label)
+  if (lying) {
+    label.rotation.x = -PI / 2
+    label.position.set(0, d / 2, h / 2)
+    inner.position.set(.034 - w / 2, -d * .6, 0)
+  } else {
+    // The paper stays on when the lid is off.
+    group.add(inner)
+    inner.position.y = -h * holds.tin
+    inner.add(label)
+    if (pack.solid) closed.add(new T.Mesh(pack.solid, gloss()))
+    if (pack.lid) closed.add(new T.Mesh(pack.lid, plain()))
+  }
+  const [x, y] = [inner.position.x, inner.position.y + tall]
+  return {
+    group, piece, hold: lying ? ['plate', d / 2] : ['wrap', min(w / 2, .05), min(d / 2, .05), 2], lips: new T.Vector3(x - .008, y + .052, 0),
+    show(left, opened) {
+      closed.visible = !opened
+      open.visible = !!opened
+      show(left)
     },
   }
 }

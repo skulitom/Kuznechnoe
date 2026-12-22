@@ -1,8 +1,10 @@
 import { cards, classics } from './classicRange.js'
 import { range } from './marketRange.js'
 
-// Everything in the shops that can be eaten or drunk on the spot. Flour, tins
-// that need an opener, raw dumplings, soap and beer stay on the shelves.
+// Everything in the shops that a walker can use. Most of it is eaten or drunk
+// on the spot. What says `cook` is made into something hot at home, that many
+// times over, and those dishes come at the end. A ball is there to `play` with.
+// Soap, sauces and beer stay on the shelves.
 //
 // Each line is an id, the Russian and English names, how it goes down and in
 // how many goes. Friends are sent the number of the line, so new goods are
@@ -151,6 +153,81 @@ hanging-toast | сухарики «Воронцовские» | Vorontsovskie cr
 hanging-garlic | «Воронцовские» с чесноком | Vorontsovskie garlic croutons | bag 6
 hanging-cheesePuff | сырные шарики | cheese puffs | bag 6
 gazirovka | стакан газировки с сиропом | glass of soda with syrup | drink 3 | 15
+carrot | морковь | carrot | bite 4 | 9
+onion | репчатый лук | onion | bite 3 | 8
+goroshek | зелёный горошек | green peas | bag 5
+kukuruza | сладкая кукуруза/сладкую кукурузу | sweetcorn | bag 5
+tushonka | тушёнка/тушёнку | stewed beef | bag 5
+turist | «Завтрак туриста» | Tourist’s Breakfast, fish with rice | bag 5
+shproty | шпроты в масле | smoked sprats in oil | bag 5
+kilka | килька в томате/кильку в томате | sprats in tomato sauce | bag 5
+saira | сайра/сайру | tinned saury | bag 4
+tresk | печень трески | cod liver | bag 4
+kapusta | морская капуста/морскую капусту | seaweed salad | bag 4
+kabachok | кабачковая икра/кабачковую икру | marrow spread | bag 5
+ogurtsy | солёные огурцы | salted cucumbers | bag 5
+lecho | лечо | lecho, peppers in tomato | bag 5
+rafinad | сахар-рафинад | sugar lumps | bag 6
+kisel | брикет киселя | cranberry kisel briquette | bite 3
+doshirak | «Доширак» с говядиной | Doshirak beef noodles | bag 4
+kurochka | «Доширак» с курицей | Doshirak chicken noodles | bag 4
+rollton | куриная лапша «Роллтон»/куриную лапшу «Роллтон» | Rollton chicken noodles | bag 4
+bigbon | лапша «БигБон»/лапшу «БигБон» | BigBon beef noodles | bag 4
+sosiski | молочные сосиски | frankfurters | bag 5
+salo | сало с чесноком | salo with garlic | bag 5
+vetchina | ветчина в банке/ветчину в банке | tinned ham | bag 4
+ikra | красная икра/красную икру | red caviar | bag 5
+ikorka | икра мойвы/икру мойвы | capelin roe spread | drink 3
+seld | сельдь | herring | bag 4
+skumbria | копчёная скумбрия/копчёную скумбрию | smoked mackerel | bag 4
+honey | местный мёд | local honey | bag 5 | 450
+jam | брусничное варенье | lingonberry jam | bag 5 | 220
+potato | картошка/картошку | potato | cook 1 | 6
+beet | свёкла/свёклу | beetroot | cook 1 | 11
+cabbage | кочан капусты | cabbage | cook 1 | 45
+slon | чай «со слоном» | Elephant tea | cook 6
+tea36 | грузинский чай № 36 | Georgian tea No. 36 | cook 6
+krasnodar | краснодарский чай | Krasnodar tea | cook 6
+nuri | чай «Принцесса Нури» | Princess Nuri tea | cook 6
+beseda | чай «Беседа» | Beseda tea | cook 6
+ivan | иван-чай | fireweed tea | cook 6
+maisky | чай «Майский» | Maisky tea | cook 6
+yarlyk | какао «Золотой ярлык» | Golden Label cocoa | cook 6
+indian | индийский кофе | Indian instant coffee | cook 6
+pele | кофе «Пеле» | Café Pelé coffee | cook 6
+nescafe | кофе «Нескафе» | Nescafé coffee | cook 6
+jockey | молотый кофе «Жокей» | Jockey ground coffee | cook 6
+tsikory | цикорий | chicory | cook 6
+yachmen | ячменный напиток «Колос» | Kolos barley drink | cook 6
+gerkules | овсянка «Геркулес»/овсянку «Геркулес» | Hercules oats | cook 4
+grechka | гречка/гречку | buckwheat | cook 4
+ris | рис | rice | cook 4
+manka | манка/манку | semolina | cook 4
+makfa | макароны «Рожки» | elbow pasta | cook 3
+perya | макароны «Перья» | penne pasta | cook 3
+shebek | макароны «Спиральки» | spiral pasta | cook 3
+muka | мука/муку | flour | cook 3
+russkie | пельмени «Русские» | Russkie pelmeni | cook 2
+sibirskie | пельмени «Сибирские» | Siberian pelmeni | cook 2
+vareniki | вареники с картошкой | potato vareniki | cook 2
+myach | резиновый мяч | rubber ball | play 1 | 149
+home-tea | стакан чая | glass of tea | drink 4 | 0
+home-coffee | стакан кофе | glass of coffee | drink 4 | 0
+home-barley | стакан кофейного напитка | glass of canteen coffee | drink 4 | 0
+home-cocoa | стакан какао | glass of cocoa | drink 4 | 0
+home-kisel | стакан киселя | glass of kisel | drink 4 | 0
+home-noodles | миска лапши/миску лапши | bowl of noodles | bag 5 | 0
+home-pelmeni | миска пельменей/миску пельменей | bowl of pelmeni | bag 6 | 0
+home-vareniki | миска вареников/миску вареников | bowl of vareniki | bag 6 | 0
+home-oats | тарелка овсянки/тарелку овсянки | plate of porridge | bag 5 | 0
+home-buckwheat | тарелка гречки/тарелку гречки | plate of buckwheat | bag 5 | 0
+home-rice | тарелка рисовой каши/тарелку рисовой каши | plate of rice porridge | bag 5 | 0
+home-semolina | тарелка манной каши/тарелку манной каши | plate of semolina | bag 5 | 0
+home-pasta | тарелка макарон/тарелку макарон | plate of pasta | bag 5 | 0
+home-pancakes | тарелка блинов/тарелку блинов | plate of blini | bag 5 | 0
+home-potatoes | тарелка жареной картошки/тарелку жареной картошки | plate of fried potatoes | bag 5 | 0
+home-borsch | тарелка борща/тарелку борща | plate of borscht | bag 5 | 0
+home-shchi | тарелка щей/тарелку щей | plate of cabbage soup | bag 5 | 0
 `
 
 // A shelf card gives the price of a kilo. One apple is a good deal less.
@@ -170,6 +247,11 @@ const foods = new Map(menu.trim().split('\n').map(line => {
 export const foodIds = [...foods.keys()]
 export const isFood = id => foods.has(id)
 export const food = id => foods.get(id)
+// Made at home, not bought.
+export const isDish = id => id.startsWith('home-')
+export const dishIds = foodIds.filter(isDish)
+// For eating, and not for cooking or playing.
+export const edible = id => foods.get(id).way in mealTime
 
 // How long one go takes, and when the food leaves the pack or the lips.
 // Seconds in one go, and when it is swallowed. A new pack is opened first, in
@@ -180,8 +262,8 @@ export const swallow = { drink: 1.05, bite: .42, bag: .3 }
 export const openTime = .72
 export const again = { drink: { at: 1.34, to: .46 }, bite: { at: 1.12, to: .1435 }, bag: { at: .82, to: 0 } }
 // What is served in a glass or a mug.
-export const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza', 'gazirovka'])
-const unwrapped = new Set([...glasses, 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
+export const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza', 'gazirovka', ...dishIds.filter(id => foods.get(id).way === 'drink')])
+const unwrapped = new Set([...glasses, ...dishIds, 'carrot', 'onion', 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
   'semerenko', 'aport', 'mandarin', 'lemon', 'tomato', 'cucumber'])
 export const sealed = (id, left) => left === foods.get(id).portions && !unwrapped.has(id)
 // As much as fits in one shopping bag.

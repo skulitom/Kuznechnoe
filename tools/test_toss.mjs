@@ -14,7 +14,7 @@ import { along, askFor, flingTime, fullTime, isThing, knocks, power, readThing, 
 
 const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
-globalThis.Path2D ??= class { rect() {} }
+globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
 const { thingModel, thingView } = await import('../src/thingView.js')
 
 const open = { surface: () => 0, wallAt: () => false, roofTop: () => -Infinity }

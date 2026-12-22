@@ -13,7 +13,7 @@ import { eatTime, throwTime as tossTime } from './forage.js'
 import { flingTime } from './tossPlan.js'
 import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
 import { foodModel } from './foodModel.js'
-import { food, mealPose, mealTime, remains } from './foodPlan.js'
+import { food, isDish, mealPose, mealTime, remains } from './foodPlan.js'
 
 const wool = new T.MeshLambertMaterial({ color: 0x334b64 })
 const trim = new T.MeshLambertMaterial({ color: 0xffbf54 })
@@ -328,16 +328,17 @@ export function findsHand(kind) {
 // mouth, and `userData.show` opens the pack and takes the bites.
 export function foodHand(id) {
   const { group: model, hold, lips, show, piece, crumb } = foodModel(id), [kind, ...size] = hold
-  const plate = kind === 'plate', hand = carryHand([plate ? 'edge' : kind, ...(kind === 'wrap' ? size : [0, size[0]])], model), [mitten] = hand.children
+  const plate = kind === 'plate', palm = kind === 'ball', hand = carryHand(palm ? kind : [plate ? 'edge' : kind, ...(kind === 'wrap' ? size : [0, size[0]])], model), [mitten] = hand.children
   if (plate) mitten.rotation.x = -Math.PI / 2
   const { way, portions } = food(id)
+  const { wrist } = hand.userData
   hand.userData = {
-    kind, lips, piece, way, crumb, portions, item: model,
+    level: plate && isDish(id), kind, lips, piece, way, crumb, portions, item: model,
     show(left = portions, eating = false) {
       show(left, eating || left < portions)
       model.visible = left > 0 || way !== 'bite'
     },
-    wrist: kind === 'wrap' ? new T.Vector3(size[0] + .028, -.052, size[1] + .02) : plate ? new T.Vector3(.06, .028, .075) : new T.Vector3(.06, -.075, .024),
+    wrist: palm ? wrist : kind === 'wrap' ? new T.Vector3(size[0] + .028, -.052, size[1] + .02) : plate ? new T.Vector3(.06, .028, .075) : new T.Vector3(.06, -.075, .024),
   }
   return hand
 }
@@ -603,13 +604,13 @@ export function carryView(camera, ball) {
       const { kind, way, lips, show, piece, crumb, portions } = meals[meal].userData, age = s.mealAge ?? Infinity
       const eating = age < mealTime[way], now = reduced || !eating ? Infinity : age, jaw = eating ? .008 * Math.sin(15 * age) : 0
       const { raise, tug, chew, dip, carry, away, piece: held, reach, twist, open } = mealPose(way, now, s.mealRound)
-      const size = h * Math.min(2.45, camera.aspect * 3.1), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect)
+      const size = h * Math.min(2.45, camera.aspect * 3.1), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect), level = isDish(meal) && flat, even = Math.max(.12, Math.min(.85, .14 + .8 * (s.pitch || 0)))
       show(way === 'drink' ? remains(s.foodLeft, age) : s.foodLeft, eating && open)
       // The empty bottle or packet goes down before the next one comes up.
       if (!s.foodLeft && eating && !reduced) lift *= 1 - T.MathUtils.smoothstep(age, mealTime[way] - .34, mealTime[way])
       group.scale.setScalar(size)
       group.position.set(h * camera.aspect * ((side ? .64 : .6) - .05 * narrow), h * ((flat ? -.52 : side ? -.46 : -.6) + .17 * narrow), -.43)
-      group.quaternion.setFromEuler(euler.set(flat ? .62 : .1, side ? -.12 : -.3, side ? .05 : .1))
+      group.quaternion.setFromEuler(euler.set(level ? even : flat ? .62 : .1, side ? -.12 : -.3, level ? .2 : side ? .05 : .1))
       if (reach > 0) {
         // Bring the pack over to the other hand, which turns the cap or tears
         // the paper.
@@ -628,7 +629,7 @@ export function carryView(camera, ball) {
         // Tip the packet towards the other hand.
         group.position.x -= h * .16 * raise
         group.position.y += h * (.05 * raise + chew * jaw)
-        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.34, .1, .26 + .1 * dip * (1 - carry))), raise)
+        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(level ? even + .05 : .34, .1, level ? .2 : .26 + .1 * dip * (1 - carry))), raise)
         const bit = snackHand(meal, piece)
         bit.visible = held
         other.visible = eating && !reduced

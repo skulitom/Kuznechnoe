@@ -1,6 +1,7 @@
-import { Apple, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flower, Grape, Ham, IceCreamCone, Leaf, Milk, PartyPopper, Rocket, Snowflake, Sparkles, SprayCan } from 'lucide'
+import { Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flower, Grape, Ham, IceCreamCone, Leaf, Milk, PartyPopper, Rocket, Snowflake, Sparkles, SprayCan } from 'lucide'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
-import { food, left } from './foodPlan.js'
+import { treats } from './cookPlan.js'
+import { food, isDish, left } from './foodPlan.js'
 import { findOrder, isFind } from './foragePlan.js'
 import { tr } from './language.js'
 import { heldItem, slotKeys } from './pocket.js'
@@ -29,6 +30,12 @@ const shelves = [
   [IceCreamCone, '#bfe6f5', 'lasunka vafli sovcup stakan leningrad lakomka kopeek fruktovoe'],
   [Croissant, '#e2a257', 'borodinsky darnitsky nareznoy kirpich bublik vatrushka bulochka pirozhok sloyka cheburek pryanik'],
   [Apple, '#8fce5d', 'semerenko aport mandarin lemon tomato cucumber'],
+  [Carrot, '#f29a4a', 'carrot'], [Salad, '#a9cf6a', 'cabbage kapusta ogurtsy lecho kabachok'], [Nut, '#d9a35f', 'potato onion'], [Cherry, '#c0476a', 'beet jam home-kisel kisel'],
+  [Bean, '#a5c654', 'goroshek kukuruza'], [Fish, '#8fbfd8', 'shproty kilka saira tresk seld skumbria ikra ikorka turist'], [Ham, '#f2918a', 'tushonka sosiski salo vetchina'],
+  [Coffee, '#d69a5c', 'slon tea36 krasnodar nuri beseda ivan maisky yarlyk indian pele nescafe jockey tsikory yachmen home-tea home-coffee home-barley home-cocoa'],
+  [Wheat, '#e3c27a', 'gerkules grechka ris manka makfa perya shebek muka'], [Soup, '#f0b264', 'doshirak kurochka rollton bigbon home-noodles home-borsch home-shchi home-oats home-semolina'],
+  [CookingPot, '#e9dcc0', 'russkie sibirskie vareniki home-pelmeni home-vareniki home-buckwheat home-rice home-pasta'], [EggFried, '#f3c65a', 'home-pancakes home-potatoes'],
+  [Candy, '#f08bb8', 'rafinad honey'], [Volleyball, '#f0705f', 'myach'],
   [Ham, '#f2918a', 'druzhba volna yantar viola rossiysky gollandsky kosichka doktor lyubit molochnaya servelat krab'],
   [Milk, '#eef3f7', 'treugolnik steklo kefirchik prosto domik petmol piskar finkefir ryazhenka snezhok smetana tvorog massa chudo rastishka syrok aleksandrov sgush varenka kakao'],
   [Candy, '#f08bb8', 'alenka babaev vdohnov mishka shapochka belochka karakum korovka klyuchik barbaris ptichka zefir limon halva gematogen'],
@@ -53,13 +60,32 @@ const tastes = {
   stakan: ['Пломбир, как в детстве', 'Ice cream just like in childhood'],
   lasunka: ['Пломбир, как в детстве', 'Ice cream just like in childhood'],
   kopeek: ['Пломбир, как в детстве', 'Ice cream just like in childhood'],
+  carrot: ['Хрустит, как с бабушкиной грядки', 'Crunchy, as if from grandma’s garden'],
+  onion: ['До слёз!', 'It brings tears to the eyes!'],
+  turist: ['Самое вкусное — у костра', 'Best eaten by a campfire'],
+  kabachok: ['На чёрный хлеб — и готово', 'Spread it on black bread'],
+  rafinad: ['Вприкуску с чаем', 'One lump between the teeth, then a sip of tea'],
+  kisel: ['Грызть сухим вкуснее всего. Можно и сварить дома', 'Best of all chewed dry. You can cook it at home, too'],
+  doshirak: ['Можно грызть сухим, а дома залить кипятком', 'Crunch it dry, or pour boiling water on it at home'],
+  myach: ['Бросьте, и он поскачет', 'Throw it and watch it bounce'],
+  'home-tea': ['В подстаканнике, как в поезде', 'In a glass holder, like on the train'],
+  'home-barley': ['Как в школьной столовой', 'Just like in the school canteen'],
+  'home-borsch': ['Со сметаной!', 'With sour cream!'],
+  'home-pancakes': ['Горячие, с маслом!', 'Hot, with butter!'],
+  'home-potatoes': ['С корочкой и лучком', 'Crisp at the edges, with onion'],
+  'home-semolina': ['Без комочков! С вареньем', 'No lumps! With jam'],
 }
 export function foodItem(id, bag) {
   const { name, way, portions } = food(id), rest = left(id, bag.portions(id)), amount = bag.amount(id)
   const [shape, colour] = pictures.get(id) ?? (way === 'drink' ? [CupSoda, '#ffb04d'] : [Cookie, '#e8bd72'])
-  const taste = tastes[id] && tr(...tastes[id]).replace(/[^!.]$/, '$&.')
+  const noodles = ['kurochka', 'rollton', 'bigbon'].includes(id) ? 'doshirak' : id
+  const taste = tastes[noodles] && tr(...tastes[noodles]).replace(/[^!.]$/, '$&.')
+  const plain = way === 'cook' ? tr('Готовьте на кухне в доме Новостроек, 4.', 'Cook it in the kitchen at 4 Novostroyek.')
+    : isDish(id) && way === 'bag' ? tr('Сами приготовили!', 'You made it yourself!')
+      : treats.has(id) ? tr('Можно съесть или угостить кошку.', 'Good to eat, or to share with a cat.')
+        : way === 'drink' ? tr('Можно выпить.', 'Good to drink.') : tr('Можно съесть.', 'Good to eat.')
   return { id, shape, colour, name: tr(...name), count: amount > 1 ? amount : null, rest, portions, food: true, taste,
-    use: (taste ?? (way === 'drink' ? tr('Можно выпить.', 'Good to drink.') : tr('Можно съесть.', 'Good to eat.'))) +
+    use: (taste ?? plain) +
       (rest < portions ? ' ' + tr(`Осталось ${rest} из ${portions}.`, `${rest} of ${portions} left.`) : '') }
 }
 

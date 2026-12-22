@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { offered } from './grocerStock.js'
 import { blade, bright, cycle, side as against, spread } from './shopKit.js'
 import { cloth, covered, kitchen, room, table, tools, wall, yard } from './volcanoPlan.js'
 
@@ -138,9 +139,14 @@ function backRacks(kit) {
   for (const [id, t, j] of [['lid', c - 0.22, 0], ['paint', c + 0.2, 1], ['bulb', c - 0.24, 2], ['candle', c + 0.3, 2], ['lamp', c, 4]]) tag(w, id, t, levels[j] - 0.014, deep + 0.004)
 
   const e = rack(w, 3 * pitch, pitch, 'school', levels, deep, top)
+  tag(w, 'ball', e - half, levels[0] - 0.014, deep + 0.004)
   spread(e - half, e + half, 3, (t, i) => {
     if (i === 1) for (let k = 0; k < 4; k++) hoop(w, t, levels[0] + 0.03 + k * 0.045, 0.22, 0.1 - k * 0.018, 0.026, [0xc8403a, 0xe8b53a, 0x4f9a63, 0x2f75b8][k], { lie: 'flat' })
-    else { w.ball(t, levels[0] + 0.115, 0.22, 0.115, 0.115, 0.115, i ? 0x2f75b8 : 0xc8403a); w.rod(t, levels[0] + 0.115, 0.22, 0.1155, 0.026, 0xf4e3a2, 0, 0.35) }
+    // Rubber balls, one behind another.
+    else for (const v of [0.12, 0.3]) {
+      const [x, y, d] = w.at(t, levels[0], v)
+      offered(kit, 'myach', [x, y, d], [0.16, 0.16, 0.16], () => { w.ball(t, levels[0] + 0.08, v, 0.079, 0.079, 0.079, 0xc8403a); w.rod(t, levels[0] + 0.08, v, 0.0797, 0.02, 0xf4e3a2, 0, 0.35) })
+    }
   })
   spread(e - half, e + half, 2, (t, i) => {
     const y = levels[1], cab = i ? 0x2f75b8 : 0x4f9a63

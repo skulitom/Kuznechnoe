@@ -287,10 +287,10 @@ export function trailWalker(reduced = false) {
   const wristNow = new T.Vector3(), snack = new T.Vector3(), sip = new T.Vector3()
   let clock = 0, round = 0, poured = 0, meal = mealPose('bite', Infinity), morsel
   function holdFood(hand, lying) {
-    const { kind, way, lips } = hand.userData, side = kind !== 'wrap', plate = kind === 'plate'
+    const { kind, way, lips, level } = hand.userData, side = kind !== 'wrap', plate = kind === 'plate'
     carried.place.set(side ? .15 : .19, lying ? .24 : side ? .335 : .31, -.37)
-    carried.turn.setFromEuler(euler.set(plate ? .2 : lying ? -.5 : 0, side ? .12 : .1, 0))
-    lifted.turn.setFromEuler(euler.set(...(way === 'drink' ? [1.7, .1, .05] : way === 'bag' ? [.25, .15, .2] : side ? [0, .72, plate ? -.6 : -.18] : [.8, 0, .1])))
+    carried.turn.setFromEuler(euler.set(plate ? level ? .04 : .2 : lying ? -.5 : 0, side ? .12 : .1, 0))
+    lifted.turn.setFromEuler(euler.set(...(way === 'drink' ? [1.7, .1, .05] : way === 'bag' ? level ? [.06, .1, 0] : [.25, .15, .2] : side ? [0, .72, plate ? -.6 : -.18] : [.8, 0, .1])))
     // A packet is only brought a little higher and nearer.
     if (way === 'bag') lifted.place.set(.1, -.3, -.34)
     else lifted.place.set(0, .045, -.155).sub(sip.copy(lips).applyQuaternion(lifted.turn))

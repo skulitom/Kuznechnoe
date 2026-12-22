@@ -9,7 +9,7 @@ import { readRocket, readDrop, readPlanted, writePlanted, withinReach } from './
 import { canIds, sprayReach } from './sprayPlan.js'
 import { crackerIds } from './crackerPlan.js'
 import { readCracker } from './crackers.js'
-import { food, foodIds, mealTime } from './foodPlan.js'
+import { food, foodIds, isDish, mealTime } from './foodPlan.js'
 import { eatTime, readBur, readStick, readWorn, writeStick, writeWorn } from './forage.js'
 import { findIds } from './foragePlan.js'
 import { blowTime, puffs, readBlow } from './dandelion.js'
@@ -56,6 +56,7 @@ export function position(s, player) {
     ...(s.seat && { seatYaw: round(s.seat.yaw), ...(s.seat.lying && { lying: true }) }),
     ...(s.pull > .1 && { pull: Math.round(4 * s.pull) / 4 }),
     ...(s.fling < Infinity ? {} : held(s)),
+    ...(s.pot && { pot: foodIds.indexOf(s.pot.dish), ...(s.pot.ready && { ready: true }) }),
     depth: round(s.immersion),
     upper: !!s.sunUpper,
     roof: player.onRoof,
@@ -132,6 +133,8 @@ export function readPosition(raw) {
       pose.reaching = true
     }
   }
+  // What they have on the cooker at home.
+  if (Number.isInteger(p.pot) && foodIds[p.pot] && isDish(foodIds[p.pot])) pose.pot = { dish: foodIds[p.pot], ready: p.ready === true }
   if (inside(p.pull, .1, 1)) pose.pull = p.pull
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip

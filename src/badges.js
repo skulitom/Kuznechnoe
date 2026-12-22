@@ -15,6 +15,7 @@ export const badges = {
   ice: ['По тонкому льду', 'On thin ice', 'Зимой выйдите на лёд', 'Walk out onto the ice in winter'],
   berries: ['Лесное лукошко', 'Berry picker', 'Попробуйте землянику, чернику и малину', 'Taste wild strawberries, blueberries and raspberries'],
   snacks: ['Дегустатор', 'Local flavours', 'Попробуйте 10 разных продуктов из магазинов', 'Try 10 different things from the shops'],
+  kitchen: ['Как у бабушки', 'Just like grandma’s', 'Приготовьте и попробуйте 5 разных блюд на кухне в доме Новостроек, 4', 'Cook and taste 5 different dishes in the kitchen at 4 Novostroyek'],
   storm: ['Гроза над озером', 'Storm watcher', 'Побывайте на пляже Окунёвки в грозу', 'Stand on Okunovka Beach in a thunderstorm'],
   newYear: ['С Новым годом!', 'Happy New Year!', 'Подойдите к новогодней ёлке у Дома культуры', 'Visit the New Year tree at the House of Culture'],
   farSteps: ['Десять тысяч', 'Ten thousand', 'Пройдите 10 000 шагов', 'Take 10,000 steps'],
@@ -44,7 +45,7 @@ export const badges = {
 
 // The phone lists them in these chapters.
 export const chapters = [
-  { name: ['Прогулка', 'Out and about'], ids: ['steps', 'bench', 'train', 'roof', 'swim', 'farSwim', 'ice', 'berries', 'snacks', 'storm', 'newYear', 'farSteps'] },
+  { name: ['Прогулка', 'Out and about'], ids: ['steps', 'bench', 'train', 'roof', 'swim', 'farSwim', 'ice', 'berries', 'snacks', 'kitchen', 'storm', 'newYear', 'farSteps'] },
   { name: ['Походы', 'Hikes'], note: ['Засчитываются, если прийти пешком', 'These count when you arrive on foot'],
     ids: ['summit', 'hills', 'sunrise', 'trek', 'ruins', 'overlook', 'mast', 'pond', 'bog', 'quarry', 'places'] },
   { name: ['Вместе', 'Together'], ids: ['together', 'waves', 'sideBySide', 'shoulders', 'flip', 'snowball', 'spark', 'roped', 'four'] },
@@ -52,4 +53,4 @@ export const chapters = [
 ]
 
 // How many it takes for those that count something.
-export const goals = { steps: 100, farSteps: 10000, berries: 3, snacks: 10, hills: 3, places: 25, cats: 8, visitors: 9 }
+export const goals = { steps: 100, farSteps: 10000, berries: 3, snacks: 10, kitchen: 5, hills: 3, places: 25, cats: 8, visitors: 9 }

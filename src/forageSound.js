@@ -70,6 +70,39 @@ const recipes = {
     puff(w, rate, r, { at: 0.015, attack: 0.02, decay: 7, length: 0.7, hertz: 5200, q: 0.5, level: 0.8, rough: 0.5 })
     grains(w, rate, r, { at: 0.1, length: 0.7, count: 130, low: 3000, high: 8500, level: 0.16, decay: 1200 })
   } },
+  // A pot on a low boil: small round bubbles under the lid of steam.
+  simmer: { level: 0.05, reach: 7, seconds: 2.3, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.35, decay: 1.6, length: 2.25, hertz: 420, q: 0.5, level: 0.4, rough: 0.35 })
+    for (let i = 0; i < 26; i++) {
+      const pitch = 190 + 260 * r()
+      strike(w, rate, r, { at: 0.06 + 1.95 * r(), level: 0.1 + 0.2 * r(), soft: 0.009, modes: [[pitch, 1, 38], [pitch * 1.62, 0.35, 55]] })
+    }
+  } },
+  // Butter in a pan.
+  fry: { level: 0.045, reach: 7, seconds: 2.3, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.3, decay: 1.5, length: 2.25, hertz: 3300, q: 0.4, level: 0.42, rough: 0.7 })
+    grains(w, rate, r, { at: 0.05, length: 2, count: 150, low: 1500, high: 5200, level: 0.2, decay: 700 })
+  } },
+  // The kettle as it warms.
+  kettle: { level: 0.045, reach: 7, seconds: 2.3, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.6, decay: 1.4, length: 2.25, hertz: 620, q: 0.7, level: 0.7, rough: 0.4 })
+    puff(w, rate, r, { at: 0.1, attack: 0.7, decay: 1.7, length: 2.1, hertz: 1900, q: 0.6, level: 0.22, rough: 0.5 })
+  } },
+  // Hot water into a glass, higher as it fills.
+  pour: { level: 0.06, reach: 6, seconds: 1.45, paint(w, r) {
+    for (let i = 0; i < 9; i++) puff(w, rate, r, { at: 0.02 + i * 0.13, attack: 0.06, decay: 13, length: 0.3, hertz: 620 + 95 * i, q: 1.6, level: 0.5, rough: 0.5 })
+    puff(w, rate, r, { at: 0, attack: 0.1, decay: 2.6, length: 1.35, hertz: 2300, q: 0.5, level: 0.2, rough: 0.6 })
+  } },
+  // A spoon laid on the rim.
+  clink: { level: 0.04, reach: 7, seconds: 0.4, paint(w, r) {
+    strike(w, rate, r, { at: 0.01, level: 0.6, soft: 0.002, modes: [[1180, 1, 24], [2310, 0.35, 34], [3420, 0.12, 48]] })
+    strike(w, rate, r, { at: 0.12, level: 0.25, soft: 0.002, modes: [[1210, 1, 28], [2380, 0.3, 38]] })
+  } },
+  // A rubber ball on the ground.
+  bounce: { level: 0.13, reach: 26, seconds: 0.3, paint(w, r) {
+    strike(w, rate, r, { at: 0.004, level: 0.9, soft: 0.005, modes: [[128, 1, 24], [212, 0.55, 30], [395, 0.16, 44]] })
+    puff(w, rate, r, { at: 0.002, attack: 0.004, decay: 48, length: 0.1, hertz: 540, q: 0.6, level: 0.35, rough: 0.4 })
+  } },
   // A few coins put down on the counter.
   coins: { level: 0.06, reach: 7, seconds: 0.55, paint(w, r) {
     for (const [at, level, pitch] of [[0.01, 1, 1], [0.09, 0.7, 1.13], [0.21, 0.5, 0.94]])
