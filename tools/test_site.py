@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
 from playwright.sync_api import sync_playwright
+from pointer import ignore_real_mouse
 
 base = "https://example.test/Kuznechnoe/"
 url = sys.argv[1] if len(sys.argv) > 1 else base
@@ -42,15 +43,7 @@ def open_view(mobile=False, fallback=False):
     )
     if url == base:
         page.route("**/*", static)
-    # Raw pointer lock reads the physical mouse even in headless Chrome, so
-    # anyone using this computer would turn the camera. Refuse it, and the
-    # game falls back to normal lock, which only sees Playwright's mouse.
-    page.add_init_script(
-        """const lock=Element.prototype.requestPointerLock
-    Element.prototype.requestPointerLock=function(options){
-      if(options?.unadjustedMovement)return Promise.reject(new DOMException('No raw input in tests','NotSupportedError'))
-      return lock.call(this,options)}"""
-    )
+    ignore_real_mouse(page)
     if fallback:
         page.add_init_script(
             """const ctx=HTMLCanvasElement.prototype.getContext

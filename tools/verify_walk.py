@@ -9,6 +9,7 @@ import json
 import sys
 
 from playwright.sync_api import sync_playwright
+from pointer import ignore_real_mouse
 
 base = next((v for v in sys.argv[1:] if v.startswith('http')), 'http://127.0.0.1:5177/')
 points = json.loads(Path('public/geo/town.json').read_text(encoding='utf-8'))['route']
@@ -542,6 +543,7 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={"width": 800, "height": 500}, reduced_motion="reduce")
     page.on('pageerror', lambda e: errors.append(str(e)[:250]))
     page.on('console', lambda m: errors.append(m.text[:256]) if m.type == 'error' else None)
+    ignore_real_mouse(page)
     page.goto(start)
     page.wait_for_selector('#loading', state='detached', timeout=30000)
     page.locator('#world').click(position={"x": 350, "y": 210})
