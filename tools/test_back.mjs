@@ -108,6 +108,22 @@ test('closing everything by hand still lets a single Back leave the page', () =>
   assert.equal(browser.left, true)
 })
 
+test('Back in the very frame that opened something closes only that', () => {
+  const browser = tab(), play = game(browser)
+  play.show('walk')
+  play.show('phone')
+  play.stack.push('cats')
+  play.back()
+  assert.deepEqual(play.stack, ['walk', 'phone'])
+  play.back()
+  assert.deepEqual(play.stack, ['walk'])
+  play.back()
+  assert.deepEqual(play.stack, [])
+  assert.equal(browser.left, false)
+  play.back()
+  assert.equal(browser.left, true)
+})
+
 test('an address that arrives as a window closes is not undone', () => {
   const browser = tab(), play = game(browser)
   play.show('walk')

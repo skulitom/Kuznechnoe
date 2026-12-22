@@ -688,8 +688,10 @@ def back_and_refresh(mobile=False):
     """The browser's Back closes what is open, and a refresh keeps the walk."""
     def press(selector):
         p.locator(selector).tap() if mobile else click(selector)
-    def back():
+    def back(until):
         p.go_back(wait_until='commit')
+        p.wait_for_function(until, timeout=5000)
+        # Whatever is behind it has to stay.
         p.wait_for_timeout(250)
     def finger(*selectors):
         for selector in selectors if mobile else ():
@@ -703,9 +705,9 @@ def back_and_refresh(mobile=False):
         key('KeyQ')
     finger('#dismiss')
     press('[data-app=cats]')
-    back()
+    back("!!document.querySelector('.screen[data-page=home]')")
     assert p.locator('.screen[data-page=home]').is_visible()
-    back()
+    back("!document.querySelector('#dialog').checkVisibility()")
     assert not p.locator('#dialog').is_visible() and state()['mode'] == 'walk'
     if not mobile and p.evaluate('!!document.pointerLockElement'):
         key('Escape')
@@ -718,14 +720,14 @@ def back_and_refresh(mobile=False):
     assert all(abs(after[k] - before[k]) < .02 for k in ('x', 'z', 'heading', 'verticalFov')), (before, after)
     press('#settings')
     assert p.locator('#sound').get_attribute('aria-checked') == 'true'
-    back()
+    back("!document.querySelector('#settingsMenu')?.checkVisibility()")
     assert not p.locator('#settingsMenu').is_visible() and state()['mode'] == 'walk'
     press('[data-mode=aerial]')
     if not p.locator('#strip').count():
         press('#collapse')
     press(place('station'))
     finger('#walkHere', '#close')
-    back()
+    back("!document.querySelector('.detail')")
     assert not p.locator('.detail').count() and state()['mode'] == 'aerial'
 
 

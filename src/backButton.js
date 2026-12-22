@@ -30,11 +30,14 @@ export function backButton({ open, close, browser = window }) {
     // A new #walk or #view address opens its own place first.
     moving = location.hash !== hash
     if (moving) return
-    const before = now
+    // Something that opened since the last frame has no entry yet. It is the
+    // first to close, and what lies under it keeps its own.
+    const fresh = Math.max(0, steps() - now), before = now
     now = entry()
     if (now >= before) return
+    const kept = now + fresh
     if (steps() <= now) return history.go(steps() - now - 1)
-    for (let left = open(); steps() > now; left = open()) {
+    for (let left = open(); steps() > kept; left = open()) {
       close()
       if (open() >= left) break
     }
