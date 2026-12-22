@@ -1186,9 +1186,9 @@ export const places = [
     photos: ['school-rock', 'school-ledges', 'school-clearing', 'school-pines'],
     render: true,
     aboutRu:
-      'С края скалы за берёзами видна школа, а справа от неё — стадион. Обернитесь и пройдите между гранитными уступами на поляну с пнями и молодыми соснами. Рельеф и расположение деревьев воссозданы приблизительно по зимним снимкам.',
+      'С края скалы за берёзами видна школа, а справа от неё — стадион. Обернитесь и пройдите между гранитными уступами на поляну с вереском, пнями и молодыми соснами. Со стороны леса ледник сгладил скалу, а к школе она обрывается ступенями. Уступы воссозданы по зимним снимкам и виду сверху, трещины, камни и растения — приблизительно.',
     about:
-      'Look past the birches to the school and the pitch on its right. Turn around and walk between the granite ledges to a clearing dotted with stumps and young pines. The rocks and tree positions are estimates based on winter photos.',
+      'Look past the birches to the school and the pitch on its right. Turn around and walk between the granite ledges to a clearing with heather, stumps and young pines. Ice smoothed the rock on the forest side and left it stepped towards the school. The ledges follow winter photos and the view from above. Cracks, loose stones and plants are estimates.',
   },
   {
     id: 'hospital',
@@ -1278,7 +1278,7 @@ export const places = [
     id: 'tsentralnaya',
     shortRu: 'Дворик на Центральной',
     aboutRu:
-      'Во дворе между домами 14 и 16 стоят два магазина: кирпичный 3А и «Эверест» под шиферной крышей. С боковой улицы видно длинное здание из светлого кирпича с деревянной верандой, поленницей и садом с теплицами.',
+      'Во дворе между домами 14 и 16 стоят два магазина: кирпичный 3А и «Эверест» под шиферной крышей. В «Эверест» можно зайти: внутри продукты, мороженое и всё для пляжа. С боковой улицы видно длинное здание из светлого кирпича с деревянной верандой, поленницей и садом с теплицами.',
     name: 'Tsentralnaya shops',
     ru: 'Центральная улица, 1–3А',
     label: 'Tsentralnaya shops',
@@ -1300,7 +1300,7 @@ export const places = [
     photos: ['tsentralnaya'],
     render: true,
     about:
-      'Two small shops share the yard between Nos. 14 and 16: No. 3А in cream brick, and Everest under a long slate roof. From the side street you see a pale brick building with a timber porch, a woodpile and a garden with greenhouses.',
+      'Two small shops share the yard between Nos. 14 and 16: No. 3А in cream brick, and Everest under a long slate roof. Go into Everest for groceries, ice cream and things for the beach. From the side street you see a pale brick building with a timber porch, a woodpile and a garden with greenhouses.',
   },
   {
     id: 'pine-road',

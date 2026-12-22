@@ -39,7 +39,7 @@ import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { graniteField } from './granite.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
-import { frameBudget } from './frameBudget.js'
+import { frameBudget, inSlices } from './frameBudget.js'
 import { cutExcavation } from './forestPlan.js'
 import { meadow } from './meadow.js'
 import { plantPatches, wildPlants } from './wildPlants.js'
@@ -47,19 +47,23 @@ import { clearPatches, wildSpots } from './foragePlan.js'
 import { forageView } from './forageView.js'
 import { stationFloor } from './stationPlan.js'
 import { crossingFloor } from './levelCrossing.js'
-import { hillPaths } from './lookout.js'
+import { hillPaths, hillRock } from './lookout.js'
 import { ridgeDetails } from './ridges.js'
 import { cragPlan } from './cragPlan.js'
 import { cragMeshes } from './crags.js'
 import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { asset, binary, photoURL } from './assets.js'
+import { pictures } from './pictures.js'
+import { drawEverything, programsReady } from './warmUp.js'
 import { landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
 import { neighbourhoodCats } from './cats.js'
 import { skipStill } from './stillScene.js'
 import { foodPhotos } from './foodModel.js'
+import { ledgeBlocks, schoolSite } from './schoolLedges.js'
+import { heath } from './heath.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
 import { town, mix, dist } from './model.js'
 
@@ -102,39 +106,24 @@ export async function createWorld(canvas, townData, progress) {
   // Start downloads in dependency order. Building projections and canvas
   // paint need source pixels. Ground and product maps only need handles
   // until the first frame, so keep loading those while building the town.
-  let failedImage
-  function batch() {
-    const manager = new T.LoadingManager(), { itemStart, itemEnd } = manager
-    manager.itemStart = url => {
-      progress.started()
-      itemStart(url)
-    }
-    manager.itemEnd = url => {
-      progress.finished()
-      itemEnd(url)
-    }
-    const ready = new Promise(resolve => { manager.onLoad = resolve })
-    manager.onError = url => { failedImage = url }
-    return { loader: new T.TextureLoader(manager), ready }
-  }
-  const townImages = batch(), landscape = batch()
+  const images = pictures(small ? 0 : 72, progress.fetching)
+  const townImages = images.batch(), landscape = images.batch()
   const assets = {}
-  function texture(name, loader) {
-    const tex = loader.load(asset(texturePath(name)))
+  function texture(name, { load }) {
+    const tex = load(asset(texturePath(name)))
     tex.wrapS = tex.wrapT = T.RepeatWrapping
     tex.anisotropy = 4
     assets[name] = tex
   }
-  for (const name of ['town', 'station', 'school', 'train']) assets[name] = townImages.loader.load(photoURL(name))
-  for (const name of townTextures) texture(name, townImages.loader)
-  const { loader } = landscape
-  for (const name of landscapeTextures) texture(name, loader)
-  const grass = loader.load(asset(texturePath('ground')))
-  const coast = loader.load(asset('geo/shore.png'))
-  const cover = loader.load(asset('geo/cover.png'))
-  assets.haul = loader.load(asset('geo/haul.png'))
-  assets.geology = loader.load(asset('geo/geology.png'))
-  for (const name of ['lemonade', 'korochki']) assets[name] = loader.load(asset('textures/' + name + '.jpg'))
+  for (const name of ['town', 'station', 'school', 'train']) assets[name] = townImages.load(photoURL(name))
+  for (const name of townTextures) texture(name, townImages)
+  for (const name of landscapeTextures) texture(name, landscape)
+  const grass = landscape.load(asset(texturePath('ground')))
+  const coast = landscape.load(asset('geo/shore.png'))
+  const cover = landscape.load(asset('geo/cover.png'))
+  assets.haul = landscape.load(asset('geo/haul.png'))
+  assets.geology = landscape.load(asset('geo/geology.png'))
+  for (const name of ['lemonade', 'korochki']) assets[name] = landscape.load(asset('textures/' + name + '.jpg'))
   foodPhotos(assets)
   const [data, elevation, trees, stonemason] = await geography
   assets.stonemason = stonemason
@@ -198,14 +187,13 @@ export async function createWorld(canvas, townData, progress) {
     }
     gl.flush()
   }
-  await townImages.ready
-  if (failedImage) throw new Error('Failed to load ' + failedImage)
+  await townImages.ready()
   await progress.stage('town')
   const works = approaches(data, H),
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updateStairs, stairHeight, rocks, pondRocks, roof } = town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updateStairs, rooms, paintFlat, stairHeight, rocks, pondRocks, roof } = town(
     scene,
     data,
     H,
@@ -217,6 +205,16 @@ export async function createWorld(canvas, townData, progress) {
     overcast,
     streams.shoreHeight,
   )
+  // Most programs are known by now. Let them compile during the planting.
+  if (parallel) {
+    scene.traverse(object => {
+      if (!object.material) return
+      if (object !== dome) materials.prepare(object.material)
+      for (const material of [object.material].flat()) output.prepare(material)
+    })
+    renderer.compile(scene, camera)
+    gl.flush()
+  }
   banks(streams, H, roads, plants, rocks)
   // Granite variants are seeded in insertion order. Keep the existing banks unchanged.
   rocks.push(...pondRocks)
@@ -224,12 +222,11 @@ export async function createWorld(canvas, townData, progress) {
   const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
   const crags = cragPlan(data.crags, H, roads.blocked)
   const cliffs = cragMeshes(scene, crags, season, assets)
-  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data)])
+  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks()])
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)
   const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze)
-  await landscape.ready
-  if (failedImage) throw new Error('Failed to load ' + failedImage)
+  await landscape.ready()
   await progress.stage('forest')
   const surface = document.createElement('canvas')
   surface.width = surface.height = 1401
@@ -287,6 +284,7 @@ export async function createWorld(canvas, townData, progress) {
   cleared.trim(plants.meadow)
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, cleared)
+  plants.heath = heath([hillRock, schoolSite], ridges, H)
   const patches = plantPatches(plants, roads, cleared, streams.inside)
   const wild = wildPlants(scene, patches, season, overcast, breeze, small)
   const forage = wildSpots((x, z) => !roads.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && Math.abs(floor(x, z) - H(x, z)) < .4)
@@ -403,7 +401,7 @@ export async function createWorld(canvas, townData, progress) {
     showFireworks(shells, state.planted, others)
     showDrops(drops)
     showCrackers(crackers, state)
-    if (state.wave && !showWave) showWave = waveView(camera)
+    if (state.wave) showWave ??= waveView(camera)
     showWave?.(state.wave)
     // Use physical pixels and the final lens, including binoculars and seated views.
     climate.flashlight.value.set(
@@ -459,6 +457,16 @@ export async function createWorld(canvas, townData, progress) {
     renderer.render(scene, camera)
     tv.project(state, visitors)
   }
+  // Painting that can wait for the pauses in a walk. Anything that is needed
+  // sooner gets finished on the spot.
+  async function prepare() {
+    if (!small) for (const sheet of await inSlices(paintFlat()) ?? []) renderer.initTexture(sheet)
+    prepareSeasons()
+  }
+  function hands() {
+    showWave ??= waveView(camera)
+    return [showSnow.furnish(), camera]
+  }
   function resize() {
     renderer.setPixelRatio(software ? 0.55 : budget.fit(sharpest()))
     renderer.setSize(innerWidth, innerHeight, false)
@@ -468,10 +476,27 @@ export async function createWorld(canvas, townData, progress) {
   }
   resize()
   // Queue the shared programs before the first frame.
-  await progress.stage('lights')
   if (parallel) {
     if (!small) compileShadows(renderer, scene, sun, ambient)
-    await renderer.compileAsync(scene, camera)
+    renderer.compile(scene, camera)
+    gl.flush()
+  }
+  // Furnish the rooms and fill the pockets while the programs compile. Later
+  // on, any of this would stop the walk for as long as it takes. A phone has
+  // less memory, so there each thing waits until it is needed. Do it all in one
+  // go: a pause here lasts until the graphics card has caught up.
+  const later = [...rooms, cats.furnish, showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, hands]
+  if (!small) for (const furnish of later) {
+    const added = [furnish()].flat()
+    if (parallel) for (const object of added) renderer.compile(object, camera, scene)
+    gl.flush()
+  }
+  await progress.stage('lights')
+  if (!small) await images.upload(renderer)
+  if (parallel) await programsReady(renderer)
+  if (!small) {
+    drawEverything(renderer, scene, camera)
+    lake.refresh()
   }
   return {
     cats,
@@ -484,6 +509,8 @@ export async function createWorld(canvas, townData, progress) {
     addVisitor(model) {
       visitors.push(model)
       scene.add(model)
+      // Friends stay out of sight until their first step arrives.
+      if (parallel) renderer.compile(model, camera, scene)
     },
     H: floor,
     terrain: H,
@@ -498,6 +525,7 @@ export async function createWorld(canvas, townData, progress) {
     renderer,
     season,
     prepareSeasons,
+    prepare,
   }
 }
 

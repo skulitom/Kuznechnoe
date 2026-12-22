@@ -58,7 +58,7 @@ function floorShade(surface) {
       pixels.data[i + 1] = 118 + 62 * min(1, max(0, flake * 3 - 0.4)) + 26 * curl - 34 * rim
     }
     g.putImageData(pixels, 0, 0)
-  })
+  }, { willReadFrequently: true })
 }
 function lighting(material, lights) {
   material.userData.cabin = true
@@ -674,7 +674,8 @@ function cornerFicus(kit) {
 export function apartment(root, surface) {
   const lights = { flatDay: { value: 1 }, shadeMap: { value: floorShade(surface) } }
   lights.shadeMap.value.wrapS = lights.shadeMap.value.wrapT = T.RepeatWrapping
-  const maps = { map: flatPaint(surface), textile: textiles(surface), weave: fabrics(surface) }
+  const cloth = textiles(surface), covers = fabrics(surface)
+  const maps = { map: flatPaint(surface), textile: cloth.map, weave: covers.map }
   const kit = fittings(root, maps, lights, { sides: 12, ball: [10, 7] })
   Object.assign(kit, { weave: maps.weave, chair })
   shell(kit)
@@ -687,7 +688,16 @@ export function apartment(root, surface) {
   const showWindows = flatWindows(root, group => fittings(group, maps, lights), kit.veils)
   const tree = new T.Group(), ficus = new T.Group()
   root.add(tree, ficus)
-  return state => {
+  // The two sheets are slow to paint, so that is left until there is time.
+  // Returns the textures to send again.
+  function* paint() {
+    for (const { map, steps } of [cloth, covers]) {
+      if (steps) yield* steps
+      map.needsUpdate = true
+    }
+    return [cloth.map, covers.map]
+  }
+  function update(state) {
     tree.visible = state.season === 3
     ficus.visible = !tree.visible
     const corner = tree.visible ? tree : ficus
@@ -700,4 +710,5 @@ export function apartment(root, surface) {
     showWindows(state)
     lights.flatDay.value = { night: 0, evening: 0.36, morning: 0.67 }[state.timeOfDay] ?? 1
   }
+  return Object.assign(update, { painting: paint() })
 }

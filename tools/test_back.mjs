@@ -210,23 +210,25 @@ test('the loading bar only moves forward and ends full', async () => {
   const fill = { style: {} }, label = {}, bar = { firstElementChild: fill, setAttribute(name, value) { this[name] = value } }
   const root = { querySelector: q => q === 'span' ? label : bar }
   const progress = loadingBar(root, async () => {})
-  const seen = [progress.value]
-  for (let i = 0; i < 10; i++) progress.started()
-  const slow = progress.fetching(Promise.resolve('town'))
-  for (let i = 0; i < 5; i++) {
-    progress.finished()
-    seen.push(progress.value)
+  const seen = [progress.value], files = []
+  for (let i = 0; i < 10; i++) {
+    const file = Promise.withResolvers()
+    files.push({ ...file, done: progress.fetching(file.promise) })
   }
-  assert.equal(await slow, 'town')
+  async function arrive(n) {
+    for (const { resolve, done } of files.splice(0, n)) {
+      resolve('town')
+      assert.equal(await done, 'town')
+      seen.push(progress.value)
+    }
+  }
+  await arrive(6)
   for (const name of ['terrain', 'town']) {
     await progress.stage(name)
     seen.push(progress.value)
   }
   assert.ok(seen.at(-1) < .8, 'files are still on the way')
-  for (let i = 0; i < 5; i++) {
-    progress.finished()
-    seen.push(progress.value)
-  }
+  await arrive(4)
   for (const name of ['forest', 'lights']) {
     await progress.stage(name)
     seen.push(progress.value)

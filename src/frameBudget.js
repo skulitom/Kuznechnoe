@@ -1,9 +1,16 @@
-// Start after the current frame's work. Allow input and drawing between
-// short batches, including in offline browsers without the Scheduler API.
+// Wait for time that no frame needs. A few batches in a row would hold the
+// next frame up, so there is one in each pause between two frames. A busy
+// page still gets one every tenth of a second. Safari has no such callback.
+const spareTime = () => new Promise(resolve => {
+  if (globalThis.requestIdleCallback) requestIdleCallback(resolve, { timeout: 100 })
+  else setTimeout(resolve, 0)
+})
+
+// Do long work in short batches, with input and drawing in between.
 export async function inSlices(steps) {
   while (true) {
-    await (globalThis.scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0)))
-    const end = performance.now() + 3
+    const spare = (await spareTime())?.timeRemaining() ?? 0
+    const end = performance.now() + Math.min(8, Math.max(3, spare / 2))
     do {
       const step = steps.next()
       if (step.done) return step.value

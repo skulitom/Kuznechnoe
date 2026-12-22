@@ -804,5 +804,8 @@ export function residences({
     `,
       )
   }
-  return { height: steps.height, updateShops: (eye, state) => { for (const update of updateShops) update(eye, state) } }
+  return {
+    height: steps.height, rooms: updateShops.map(update => update.furnish),
+    updateShops: (eye, state) => { for (const update of updateShops) update(eye, state) },
+  }
 }

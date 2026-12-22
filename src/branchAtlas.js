@@ -7,7 +7,7 @@ export function branchAtlas() {
   const sheet = document.createElement('canvas')
   sheet.width = 1536
   sheet.height = 1024
-  const g = sheet.getContext('2d')
+  const g = sheet.getContext('2d', { willReadFrequently: true })
   let seed = 71
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   g.lineCap = 'round'

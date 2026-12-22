@@ -11,6 +11,7 @@ import { hill, hillRock, hillTrees } from './lookout.js'
 import { bankTrees } from './gagarinaFork.js'
 import { outcrop, rockRoots } from './outcrop.js'
 import { schoolRock } from './schoolRock.js'
+import { school, schoolPines } from './stadiumPlan.js'
 
 function cap(x, z, u, v, a, b, h) {
   const f = 1 - ((x - u) / a) ** 2 - ((z - v) / b) ** 2
@@ -130,6 +131,8 @@ export function ridgeDetails(scene, H, season, assets, plants, roads, reduced, o
   forestRuins(scene, H, season, assets, plants, rand)
   const needles = undergrowth(scene, H, season, assets, plants, roads, rand, ridgePoint, (x, z) => level(x, z, H(x, z)))
   pineSprays(scene, needles, season, overcast, rand)
-  rockRoots(scene, [...hillTrees, ...bankTrees].filter((t) => t[4]).map(([x, z, , r]) => [x, z, r]), (x, z) => level(x, z, H(x, z)), assets)
+  const rooted = [...hillTrees, ...bankTrees].filter((t) => t[4]).map(([x, z, , r]) => [x, z, r])
+  rooted.push(...schoolPines.map(([u, v, , r]) => [...school.point(u, v), r]))
+  rockRoots(scene, rooted, (x, z) => level(x, z, H(x, z)), assets)
   return { level, ship }
 }

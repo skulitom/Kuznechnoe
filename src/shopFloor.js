@@ -41,8 +41,11 @@ export function shopFloor({
   const from = (wall, x, d) => walls[wall].to(shell, x, d)
   const depth = { front: room.front - shell.front, back: shell.back - room.back, left: room.left - shell.left, right: shell.right - room.right }
   const leavesIn = doors.map(({ name, entry, opening, wall = 'front', sound = 'shop', standing = false }) => {
-    // A door hung on its left side is the same door seen in a mirror.
-    const left = entry.hinge === 'left', flip = u => left ? 2 * entry.x - u : u
+    // A door hung on its left side is the same door seen in a mirror. Of a pair
+    // that opens together only the right leaf is given: the left half of the
+    // doorway is its reflection.
+    const left = entry.hinge === 'left', middle = entry.x - (entry.pair ? entry.width / 2 : 0)
+    const flip = u => entry.pair ? middle + Math.abs(u - middle) : left ? 2 * entry.x - u : u
     const door = swingDoor(entry, (x, z) => {
       const p = coords(x, z)
       if (!p) return
@@ -51,7 +54,7 @@ export function shopFloor({
     }, angle + walls[wall].turn, name)
     return {
       ...door, rotation: s => (left ? -1 : 1) * door.rotation(s), blocked: (u, w, s) => door.blocked(flip(u), w, s),
-      name, entry, opening, wall, sound, standing, deep: depth[wall],
+      name, entry, opening, wall, sound, standing, deep: depth[wall], middle, half: entry.width / (entry.pair ? 1 : 2),
     }
   })
   const inRoom = (x, d) => x > room.left && x < room.right && d > room.front && d < room.back
@@ -105,9 +108,9 @@ export function shopFloor({
       if (w > -0.2 && near(r, a, w, r.space ?? (list === rails ? 0.22 : 0.27))) return true
     }
     if (!within(shell, u, d, skin)) return false
-    for (const { entry, wall, deep } of leavesIn) {
+    for (const { middle, half, wall, deep } of leavesIn) {
       const [a, w] = from(wall, u, d)
-      if (w < skin && w > -deep - skin && Math.abs(a - entry.x) <= entry.width / 2 - 0.255) return false
+      if (w < skin && w > -deep - skin && Math.abs(a - middle) <= half - 0.255) return false
     }
     if (u < room.left + skin || u > room.right - skin || d < room.front + skin || d > room.back - skin) return true
     return partitions.some(r => within(r, u, d, 0.27)) || posts.some(([a, b, r]) => Math.hypot(u - a, d - b) < r) ||

@@ -31,6 +31,9 @@ export function atmosphere() {
     flashlight: { value: new T.Vector4(0, 0, 0, 0) },
     // distance extinction, illuminated windows, amount of rain, night
     air: { value: new T.Vector4() },
+    // Lamplight on the ground and the area it covers, filled in with the lamps.
+    streetMap: { value: null },
+    streetBox: { value: new T.Vector4() },
   }
 }
 

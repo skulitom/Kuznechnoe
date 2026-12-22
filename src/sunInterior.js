@@ -226,7 +226,27 @@ export function installSunShop(scene, surface) {
   const print = shopPrint(surface)
   const swing = entrance(root, glass, print)
   let interior, lift, expected
-  return (eye, state) => {
+  function furnish() {
+    if (interior) return interior
+    interior = group(root)
+    const floor = tiledFloor(surface)
+    lift = hatch(interior, print)
+    for (const upper of [false, true]) {
+      const storey = group(interior, 0, upper ? rise : 0)
+      const parts = batch(storey),
+        sign = print(parts)
+      // The shelves behind the counter are the seller's to reach.
+      const shop = !upper && stall(storey, 4.3), classics = shop && classicStock(storey, surface, parts, 'Солнышко')
+      sunRoom(parts, sign, floor, upper)
+      if (!upper) stairs(parts, sign)
+      fitCounter(parts, sign, glass, upper, shop)
+      stockRoom(parts, sign, glass, upper, classics, shop)
+      if (classics) classics.finish()
+      parts.finish()
+    }
+    return interior
+  }
+  function update(eye, state) {
     const distance = eye.distanceToSquared(root.position)
     root.visible = distance < 600 ** 2
     if (!root.visible) return
@@ -235,27 +255,11 @@ export function installSunShop(scene, surface) {
       expected = true
       prepareClassics(surface)
     }
-    if (!interior && distance < 44 ** 2) {
-      interior = group(root)
-      const floor = tiledFloor(surface)
-      lift = hatch(interior, print)
-      for (const upper of [false, true]) {
-        const storey = group(interior, 0, upper ? rise : 0)
-        const parts = batch(storey),
-          sign = print(parts)
-        // The shelves behind the counter are the seller's to reach.
-        const shop = !upper && stall(storey, 4.3), classics = shop && classicStock(storey, surface, parts, 'Солнышко')
-        sunRoom(parts, sign, floor, upper)
-        if (!upper) stairs(parts, sign)
-        fitCounter(parts, sign, glass, upper, shop)
-        stockRoom(parts, sign, glass, upper, classics, shop)
-        if (classics) classics.finish()
-        parts.finish()
-      }
-    }
+    if (distance < 44 ** 2) furnish()
     if (interior) {
       interior.visible = distance < 55 ** 2
       if (interior.visible) lift(state)
     }
   }
+  return Object.assign(update, { furnish })
 }

@@ -156,7 +156,7 @@ export function umkaShop(ctx) {
   kit.put(mid, sill - 0.04, -deep / 2 + 0.01, wide, 0.08, deep + 0.02, stone)
 
   const glass = shopGlass()
-  const { root, update } = shopInside(ctx, umka, 0x6a6048, group => furnish(group, surface, glass))
+  const { root, update, furnish: rest } = shopInside(ctx, umka, 0x6a6048, group => furnish(group, surface, glass))
   signs({ Batch, root, print: umkaPrint(surface) })
   {
     // The narrow leaf stays shut, with the hours inside its glass.
@@ -171,10 +171,10 @@ export function umkaShop(ctx) {
     block(edge, 0.84, s * 0.036, 0.026, 0.1, 0.012, 0xc4c7c6)
   }
   hang(door, parts, pane, glass)
-  return (eye, state) => {
+  return Object.assign((eye, state) => {
     door.rotation.y = umka.door.rotation(state)
     update(eye)
-  }
+  }, { furnish: rest })
 }
 
 function furnish(group, surface, glass) {

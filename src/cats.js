@@ -311,6 +311,19 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
     c.animate = catModel(c.body, c.coat, c.lighting.material)
     scene.add(c.root)
   }
+  function reach(c) {
+    c.hand = new T.Group()
+    c.hand.animate = petModel(c.hand, c.lighting.material, c.lighting.heart)
+    c.body.add(c.hand)
+  }
+  // A cat gets its model when it comes into sight, or in advance with the rest.
+  function furnish() {
+    for (const c of all) {
+      if (!c.root) place(c)
+      if (!c.hand) reach(c)
+    }
+    return all.map(c => c.root)
+  }
   const vertical = new T.Vector3(0, 1, 0), up = new T.Vector3()
   function draw(s, time, camera, view, fov, reduced, aspect) {
     // Only build models in sight. Animate neighbours before a close-up
@@ -352,11 +365,7 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
 
     // Move only the rendered camera. Walking, jumping or looking away
     // immediately releases the view without changing position or heading.
-    if (!c.hand) {
-      c.hand = new T.Group()
-      c.hand.animate = petModel(c.hand, c.lighting.material, c.lighting.heart)
-      c.body.add(c.hand)
-    }
+    if (!c.hand) reach(c)
     c.hand.visible = true
     c.hand.animate(rub, phase, t / duration)
     point.set(c.x + Math.sin(facing) * 0.8, c.y + 0.695, c.z + Math.cos(facing) * 0.8)
@@ -369,7 +378,7 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
   return {
     materials: all.flatMap(({ lighting }) => [lighting.material, lighting.heart]),
     locations: s => (s ? spots.filter(c => outNow(c, s)) : roaming).map(({ name, x, z }) => ({ name, x, z })),
-    action, step, pet, status, draw,
+    action, step, pet, status, draw, furnish,
     get petting() { return !!stroke },
     get closeMotion() { return closeMotion },
   }

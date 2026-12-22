@@ -5,9 +5,9 @@ import { tr } from './language.js'
 const downloads = 0.5
 const stages = {
   terrain: [0, () => tr('Создаём рельеф…', 'Shaping the landscape…')],
-  town: [0.1, () => tr('Строим посёлок…', 'Building the town…')],
+  town: [0.08, () => tr('Строим посёлок…', 'Building the town…')],
   forest: [0.47, () => tr('Сажаем лес…', 'Planting the forest…')],
-  lights: [0.7, () => tr('Настраиваем освещение…', 'Preparing the lighting…')],
+  lights: [0.74, () => tr('Настраиваем освещение…', 'Preparing the lighting…')],
 }
 const order = Object.keys(stages)
 
@@ -25,11 +25,6 @@ export function loadingBar(root, wait = painted) {
   }
   return {
     get value() { return shown },
-    started() { files++ },
-    finished() {
-      arrived++
-      draw(built > 0)
-    },
     async fetching(file) {
       files++
       const result = await file

@@ -13,10 +13,10 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 
 | Area | Status | References and years | Estimated |
 | --- | --- | --- | --- |
-| Granite hill | done | [August 2019 and spring 2025 street views](https://yandex.com/maps/?ll=29.879845%2C61.123689&panorama%5Bdirection%5D=162%2C4&panorama%5Bfull%5D=true&panorama%5Bpoint%5D=29.879845%2C61.123689&z=18) from the Gagarina fork: the bare back of rock, its mossy toe, the blocks, the aspen and the two pines. Heights from the survey. | The part of the rock behind the bushes, the slabs and cracks on the crest, pine roots |
+| Granite hill | done | [August 2019 and spring 2025 street views](https://yandex.com/maps/?ll=29.879845%2C61.123689&panorama%5Bdirection%5D=162%2C4&panorama%5Bfull%5D=true&panorama%5Bpoint%5D=29.879845%2C61.123689&z=18) from the Gagarina fork: the bare back of rock, its mossy toe, the blocks, the aspen and the two pines. Heights from the survey. | The part of the rock behind the bushes, the slabs and cracks on the crest, pine roots, heather and lichen by the rock |
 | Granite field | done | OpenStreetMap outline of the old pond, and a resident’s memory of it being filled in. No dated photo found. | Everything inside the outline: height of the fill, sand, grass, young trees and tipped blocks |
 | Quarry and its faces | done | Quarry photo uploaded in January 2008, boulders by Ladoga in April 2015, old workings in July 2019. Faces, terraces and the 41 mapped cliffs from the survey and OpenStreetMap. | Joints, block sizes, fallen blocks, rust and lime streaks |
-| School rock | open | | |
+| School rock | done | Undated winter photos from the edge above the school (61.12786, 29.87777) for the ledges at the brow, the passage, the stumps and the young pines. Satellite view read in December 2026 for bare rock farther back and on the slope. Heights from the survey. | Ledges outside those photos, joints, block sizes, moss, heather, lingonberry and lichen |
 | Church ridge | open | | |
 | Pine basin | open | | |
 | Ho Chi Minh trail and forest paths | open | | |

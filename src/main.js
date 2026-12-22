@@ -2582,9 +2582,9 @@ async function start() {
   elapsed = simTime
   frame(elapsed)
   el('loading').remove()
-  // Prepare bare branches in short batches after the first playable frame.
-  // The menu also kicks this off on browsers without idle callbacks.
-  window.requestIdleCallback?.(() => world?.prepareSeasons())
+  // Paint the flat's fabrics and the bare branches in short batches after the
+  // first playable frame.
+  setTimeout(() => world?.prepare())
 }
 start().catch((e) => {
   console.error(e)

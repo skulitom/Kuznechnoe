@@ -2,7 +2,8 @@
 // workshop at No. 1 (OSM 171779353), the shops at No. 3А (171779344) and No. 3
 // (60770963), and the paved yard between them. Walls and openings facing the
 // streets were fitted to the 2019 and 2025 panoramas, the yard to the satellite
-// view. No photograph shows either shop front, so both are estimates.
+// view. No photograph shows either shop front, so both are estimates. The room
+// inside Everest is in everestPlan.js.
 import { sampler } from './paving.js'
 
 export const workshopId = 171779353
@@ -257,7 +258,8 @@ const block = (x, z, width, depth, a = 0) => {
 }
 export function cornerObstacles() {
   return [
-    ...footprints.map(ring => ({ ring })),
+    // Everest can be walked into and answers for its own walls.
+    ...footprints.slice(0, -1).map(ring => ({ ring })),
     ...greenhouses.map(([x, z, length, width, , a]) => ({ ring: block(x, z, length, width, a) })),
     { ring: block(woodpile[0], woodpile[1], woodpile[2], woodpile[3], woodpile[4]), height: 1.2 },
     ...crates.map(([x, z, w, d, h, a]) => ({ ring: block(x, z, w, d, a), height: h })),
