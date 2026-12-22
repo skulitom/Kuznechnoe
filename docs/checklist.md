@@ -41,7 +41,7 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 | Zelyonaya (Зелёная улица) | 6 | 6 | open | | |
 | Yubileynaya (Юбилейная улица) | 5 | 5 | open | | |
 | Pionerskaya (Пионерская улица) | 1 | 1 | open | | |
-| Gagarina (улица Гагарина) | 0 | 0 | open | [Yandex panorama, 2025](https://yandex.com/maps/?ll=29.879845%2C61.123689&panorama%5Bpoint%5D=29.879845%2C61.123689&panorama%5Bdirection%5D=167.231279%2C1.187273&z=18) looking south and southwest at the fork below the flats and the offset wings of No. 5 | Granite, the curve of the uphill path between mapped endpoints, slender trees above the stones, planting, lamps, worn gravel shoulders, asphalt repairs and balcony finishes are estimated. Camera height differs from Walk. Temporary excavation omitted. |
+| Gagarina (улица Гагарина) | 0 | 0 | open | [Yandex panorama, 2025](https://yandex.com/maps/?ll=29.879845%2C61.123689&panorama%5Bpoint%5D=29.879845%2C61.123689&panorama%5Bdirection%5D=167.231279%2C1.187273&z=18) looking south and southwest at the fork below the flats and the offset wings of No. 5 | Checked the pale sand shortcuts, road repairs and high pine crowns above the granite from both bearings. Path widths, the uphill bend, rock shapes, planting, lamps, gravel shoulders, repairs and balcony finishes are estimates. Camera height differs from Walk. Temporary excavation omitted. |
 | Zavodskaya (Заводская улица) | 1 | 1 | open | | |
 | Ladozhskaya (Ладожская улица) | 2 | 2 | open | | |
 | Molodyozhnaya (Молодёжная улица) | 1 | 1 | open | | |

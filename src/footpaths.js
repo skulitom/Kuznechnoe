@@ -151,6 +151,18 @@ const soil = `
   vec3 dirt = mix(vec3(.14,.085,.051),vec3(.289,.196,.132), tint);
   vec3 soil = mix(dirt, vec3(.338,.292,.24), gravel*.65);
   soil = mix(soil,vec3(.45,.343,.245),packed*.78);
+  // The three shortcuts below Gagarina 5 are worn through the short
+  // turf to grey sand. Use the merged path distance, including at the
+  // Y on the hill, so the arms share a single pale centre and soft rim.
+  vec2 fork = (p - vec2(1065., -61.)) * vec2(.026, .044);
+  if (dot(fork, fork) < 1.) {
+    float fade = 1. - smoothstep(.43, 1., dot(fork,fork));
+    float tread = smoothstep(.07, .51, rim + .12*wear + .38*earth);
+    vec3 verge = mix(vec3(.12,.147,.04), vec3(.30,.26,.16), tint);
+    vec3 sand = mix(vec3(.378,.326,.271), vec3(.52,.48,.418), packed);
+    soil = mix(soil, mix(verge, sand, tread), fade);
+    cover *= mix(1., smoothstep(-.14,.34,rim+.24*stones),fade*(1.-season.z));
+  }
   float chip = smoothstep(.13,.32,speck + .58*grit) * (1. - .91*centre);
   soil = mix(soil, vec3(.51,.466,.392), chip*.79);
   soil *= mix(grain,1.,.29*packed) * (.84 + .16*smoothstep(.04,.45,rim));

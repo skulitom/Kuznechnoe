@@ -60,9 +60,9 @@ export const bankTrees = [
   [1061.97, -47, 10.4, .15],
   [1059.8, -40.3, 9.22, .113],
   [1055.64, -56.77, 8.12, .127],
-  [1081.96, -54.79, 12.42, .165, false, true],
-  [1085.9, -52.73, 13.16, .12, false, true],
-  [1093.25, -53.48, 11.72, .13, false, true],
+  [1081.96, -54.79, 14.42, .165, false, true],
+  [1085.9, -52.73, 15.16, .12, false, true],
+  [1093.25, -53.48, 13.72, .13, false, true],
   [1095.54, -55.45, 10.31, .11],
   [1090.36, -55.54, 13.58, .104],
 ]
@@ -156,15 +156,6 @@ export const forkMargin = `
       vec3 grit=mix(vec3(.179,.144,.105),vec3(.411,.366,.313),smoothstep(-.11,.12,wash+chip+.34*fine));
       grit*=clamp(1.+1.73*fine+1.09*chip,.54,1.42);
       grit=mix(grit,vec3(.39,.326,.269)*(1.+.88*fine+1.63*chip),west*.79);
-      #ifdef TRAIL
-      #if TRAIL==3
-        // The footpaths have pale, compacted centres and green, broken edges.
-        float rim=abs(vMapUv.x-.5)+.31*fine+.4*chip;
-        vec3 pack=vec3(.462,.423,.387)*clamp(1.+1.52*fine+2.*chip+.81*wash,.51,1.47);
-        vec3 dust=mix(pack,vec3(.216,.192,.108),smoothstep(.24,.47,rim));
-        diffuseColor.rgb=mix(diffuseColor.rgb,dust,.91*fade);
-      #endif
-      #endif
       diffuseColor.rgb=mix(diffuseColor.rgb,grit,weight*fade*.81);
     }
   }
@@ -220,8 +211,8 @@ export const forkWear = `
   if(dot(fork,fork)<1681.){
     float fade=1.-smoothstep(19.,41.,length(fork));
     float gritFork=texture2D(aggregate,p*1.35).g-.266;
-    float silt=clamp(.29+.51*grain+.37*sand+.19*gritFork+.37*dustBase,.13,.42);
-    vec3 tarmac=vec3(1.03,.982,.94)*silt;
+    float silt=clamp(.325+.47*grain+.35*sand+.16*gritFork+.39*dustBase,.14,.49);
+    vec3 tarmac=vec3(1.015,.978,.962)*silt;
     // A broken repair crosses both wheel tracks partway up Gagarina.
     // Align it with the local road normal and roughen its two edges.
     vec2 lane=mat2(.935,-.354,.354,.935)*(fork-vec2(-2.93,14.38));
@@ -254,7 +245,7 @@ export const forkWear = `
     float crack=(1.-smoothstep(.005,.03+fwidth(split),split))*smoothstep(-.09,.07,dustBase+.38*grain);
     float repairEdge=length((fork-vec2(11.4,4.8))*vec2(1.9,3.3))+.8*dustBase+grain;
     float wornPatch=1.-smoothstep(.68,1.,repairEdge);
-    tarmac*=max(.14,1.-.59*repairBand-.77*crack-.57*wornPatch-.81*pothole);
+    tarmac*=max(.26,1.-.43*repairBand-.61*crack-.52*wornPatch-.68*pothole);
     tarmac+=vec3(.14,.131,.123)*lip*(.4+chips);
     tarmac+=.054*(1.-smoothstep(.76,1.07,repairEdge+gritFork))*(1.-wornPatch);
     diffuseColor.rgb=mix(diffuseColor.rgb,tarmac,.9*fade);
