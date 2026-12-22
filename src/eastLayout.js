@@ -26,6 +26,7 @@ import { approachCars, approachTrees } from './shopApproaches.js'
 import { courtParked, officeTrees, officeObstacles } from './gagarinaCourt.js'
 import { elevations } from './frontage.js'
 import { mail } from './plazas.js'
+import { visitorCar } from './restHousePlan.js'
 
 // Fitted from photographs 186284, 186286 and 186302–8. These are
 // approximate positions of garden features, not surveyed tree records.
@@ -54,6 +55,7 @@ export const parked = [
   ...approachCars,
   ...slopeCars,
   ...plotCars,
+  visitorCar,
   ...hillCars,
   ...laneCars,
   ...terraceCars,

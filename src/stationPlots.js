@@ -1,5 +1,6 @@
 import { gardenAngle, gardenPoint, gardenRoofs, gardenFences, playYard, yardPoles, washingLines } from './stationGardens.js'
 import { railCottages } from './railCottages.js'
+import { onRestHouse } from './restHousePlan.js'
 import { shedDoor } from './yardDoors.js'
 
 // Loose aggregate at the junction, islands of older asphalt, and a line of
@@ -25,41 +26,6 @@ export const laneSurface = `
   pool *= smoothstep(.23,.37,dust+.12*sin(along*.68))*(1.-smoothstep(41.6,42.4,along));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.385,.422,.455) * (.85+.4*grit),pool*.68);
 `
-
-export function redGable({ frame, H, rod, solid, tops, y, angle, a, length }) {
-  const { local: p, box } = frame(a[0], y, a[1], angle)
-  // The long side faces the footpath. Take the doorstep down to the bank.
-  const entrance = length * 0.43
-  const foot = p(entrance, 0, 1.5)
-  const ground = H(foot.x, foot.z) - y
-  const sill = -7.24
-  const count = Math.max(1, Math.ceil((sill - ground) / 0.17))
-  for (let i = 0; i < count; i++) {
-    const high = sill - ((sill - ground) * i) / count
-    const depth = 1.03 + i * 0.29
-    const tread = i ? 0.29 : 1.03
-    box(entrance, (high + ground - 0.32) / 2, depth - tread / 2, 2.48, high - ground + 0.32, tread, 0x968e82)
-    box(entrance, high - 0.042, depth - 0.085, 2.52, 0.079, 0.21, 0xb4ada1)
-  }
-  for (const u of [0.45, length - 0.45]) {
-    const q = p(u, 0, 0.16)
-    rod(p(u, 0, 0.16), p(u, H(q.x, q.z) + 0.28 - y, 0.16), 0.078, 0x837e76)
-  }
-  box(length / 2, -0.08, 0.165, length + 0.42, 0.18, 0.154, 0xeee4ce)
-  for (const end of [-0.23, length + 0.23]) {
-    solid.face([p(end, 0, 0.24), p(end, 0, -13.1), p(end, 2.13, -6.43)], 0xe3c497, null, [0, 1, 2])
-  }
-  for (const depth of [0.24, -13.1]) {
-    tops.face(
-      [p(-0.23, 0, depth), p(length + 0.23, 0, depth), p(length + 0.23, 2.13, -6.43), p(-0.23, 2.13, -6.43)],
-      0xa13838,
-    )
-  }
-  const peak = length - 12.1
-  solid.face([p(peak - 3, 0, -14.92), p(peak + 3, 0, -14.92), p(peak, 1.53, -14.92)], 0xf0d5b3, null, [0, 1, 2])
-  for (const u of [peak - 3, peak + 3])
-    tops.face([p(u, 0, -14.92), p(u, 0, -7.7), p(peak, 1.53, -7.7), p(peak, 1.53, -14.92)], 0xb94b3f)
-}
 
 function buildings({ frame, H, rod, solid, tops, garageBatches }) {
   const boards = garageBatches.boards
@@ -357,7 +323,7 @@ function grow({ H, plants, roadLookup, strip, gravel }) {
       const a = u + (x - u) * rand(),
         b = w + (z - w) * rand()
       const [X, Z] = gardenPoint(a, b)
-      if (roadLookup.blocked(X, Z, null, 0.04) || (a < -14 && a > -21 && b < -28)) continue
+      if (roadLookup.blocked(X, Z, null, 0.04) || (a < -14 && a > -21 && b < -28) || onRestHouse(X, Z, 0.1)) continue
       const high =
         h *
         (0.47 + 0.28 * Math.sin(a * 0.61 + b * 0.16) + 0.55 * rand()) *

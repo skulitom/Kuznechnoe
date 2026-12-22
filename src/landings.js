@@ -16,6 +16,7 @@ import { yardSeats } from './terracePlan.js'
 import { benches, level, market, marketLift, palletStacks, yardBins } from './novostroyekPlan.js'
 import { channelTop, ledgeRuns, shopId, shopLocal, shopPoint } from './shopPlan.js'
 import { bearing, datum, deck, railPoint, seats } from './stationPlan.js'
+import { bench as restBench, restHouseId } from './restHousePlan.js'
 import { eighteen, stumpPosition } from './westLayout.js'
 
 // These footprints still block map starts. While moving, use the support
@@ -73,6 +74,7 @@ export function addLandings(data, terrain, add) {
   }
   if (ids.has(77045657)) seat(bench, 2.62, 0.581, 0.505, 1.01)
   if (ids.has(60382270)) seat(officeBench, 1.93, 0.59, 0.554, 0.951)
+  if (ids.has(restHouseId)) seat(restBench, 1.7, 0.56, 0.473, 0.93)
   if (ids.has(58901616)) for (const p of hillSeats) seat(p, 1.87, 0.57, 0.51, 0.946)
   if (ids.has(38615526)) for (const p of kniSeats) seat(p, 2.06, 0.6, 0.546, -0.97)
   // These benches already have obstacles or a floor in their site plans.

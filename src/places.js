@@ -12,6 +12,7 @@ import {
   BusFront,
   School,
   Hospital,
+  BedDouble,
   Store,
   UtilityPole,
   RadioTower,
@@ -1213,6 +1214,34 @@ export const places = [
     render: true,
     about:
       'A drive leads from Gagarina to the long brick building with a red roof. Look for the blue plaque under the mossy canopy at the middle door. Beyond the turquoise railing, the service yard is two metres lower.',
+  },
+  {
+    id: 'resthouse',
+    shortRu: 'Дом отдыха бригад',
+    aboutRu:
+      'Проезд от Привокзальной улицы поднимается через берёзы к кирпичному дому, где отдыхают локомотивные бригады. Четыре окна на выступе освещают лестницу, вход — справа от него. Обойдите дом слева, чтобы увидеть синий фронтон.',
+    name: 'Locomotive crews’ rest house',
+    ru: 'Привокзальная улица, 3',
+    label: 'Rest house',
+    icon: BedDouble,
+    pose: [747, 822, 5.08, 0.44, 62, 2],
+    walk: [735.5, 829],
+    heading: 57,
+    tilt: 0.02,
+    walkFov: 60,
+    otherWalk: {
+      ru: 'Синий фронтон',
+      en: 'The blue gable',
+      walk: [735, 792.5],
+      heading: 138,
+      tilt: 0.08,
+      walkFov: 70,
+    },
+    high: 9,
+    photos: ['resthouse'],
+    render: true,
+    about:
+      'A drive climbs from Privokzalnaya through the birches to the brick house where locomotive crews rest between shifts. Four windows light the stairs in the projecting tower, with the entrance on its right. Walk around the left end to see the blue gable.',
   },
 ]
 export const photos = {

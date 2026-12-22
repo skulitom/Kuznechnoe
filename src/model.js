@@ -56,13 +56,15 @@ import { stadium } from './stadium.js'
 import { pondAxes, forkPaving, pondGravel } from './pondFork.js'
 import { cornerId, driveMask, stationYard } from './stationYard.js'
 import { gardenDrive } from './stationGardens.js'
-import { stationPlots, redGable, laneSurface } from './stationPlots.js'
+import { stationPlots, laneSurface } from './stationPlots.js'
 import { sidingDetails } from './railFootpath.js'
 import { levelCrossing } from './levelCrossing.js'
 import { avenue } from './avenue.js'
 import { fairDrive, magnitId, kioskId } from './fairPlan.js'
 import { hospital } from './hospital.js'
 import { hospitalId, hospitalYardId, hospitalFloor } from './hospitalPlan.js'
+import { restHouse } from './restHouse.js'
+import { restHouseId, restHouseFloor } from './restHousePlan.js'
 import { streetMarket } from './streetMarket.js'
 import { lakeApproach, lakeRoad } from './lakeRoad.js'
 
@@ -271,7 +273,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       id === 1302596858 ||
       id === magnitId || id === kioskId ||
       id === 171778300 ||
-      id === hospitalId || id === hospitalYardId
+      id === hospitalId || id === hospitalYardId || id === restHouseId
     ) {
       // Keep the original seed sequence for unrelated scenery and trees.
       rand()
@@ -310,12 +312,12 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       : pick([0xf3e2b5, 0xb79068, 0xc19c71, 0xd9dee0, 0xefefde, 0xa2bbb3])
     if (id === powerGarage) color = 0xb3ac96
     if (kind === 'school' || cladding === 'brick') color = 0xfffaf1
-    if (id === 137880282 || id === 223392936) color = 0xedba72
+    if (id === 223392936) color = 0xedba72
     let roof = tall
       ? pick([0x817971, 0x918d82, 0x666766, 0x7e827f, 0x9b715b])
       : pick([0x913f32, 0x7e5846, 0x696b67, 0x384f55, 0xb6593a, 0x697776, 0x427973])
     if (id === powerGarage) roof = 0xc4cccd
-    if (id === 137880282 || id === -106) roof = 0x953b35
+    if (id === -106) roof = 0x953b35
     for (let i = 0; i < ring.length; i++) {
       let p = ring[i],
         q = ring[(i + 1) % ring.length],
@@ -356,8 +358,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       null,
       T.ShapeUtils.triangulateShape(flat, []).flat(),
     )
-    if (id === 137880282) redGable({ frame, H, rod, solid, tops, y: y + 0.24, angle, a, length })
-    else if (!tall && ring.length === 4 && length < 31) {
+    if (!tall && ring.length === 4 && length < 31) {
       const i = ring.indexOf(a),
         c = ring[(i + 2) % 4],
         d = ring[(i + 3) % 4]
@@ -1065,6 +1066,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const transformer = data.buildings.find(([id]) => id === transformerId)
   if (transformer) transformerHouse(transformer[1], { garageBatches, H, frame, rod, solid, scene, Batch, surface, apron })
   hospital({ data, frame, H, scene, rod, cable, solid, tops, plants, asphalt, surface, season, Batch })
+  restHouse({ data, frame, H, scene, rod, solid, tops, plants, petals, asphalt, surface, season, Batch })
   westRoad({
     garageBatches,
     tops,
@@ -1817,6 +1819,6 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     rocks,
     pondRocks,
     roof,
-    stairHeight: (x, z, h) => churchFloor(x, z, localFloor(x, z, stairHeight(x, z, hospitalFloor(x, z, h)))),
+    stairHeight: (x, z, h) => churchFloor(x, z, localFloor(x, z, stairHeight(x, z, restHouseFloor(x, z, hospitalFloor(x, z, h))))),
   }
 }

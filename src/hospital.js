@@ -37,7 +37,7 @@ const part = ([x, y, w, h], a = 0, b = 1, top = 0, low = 1) => [
 ]
 const corners = ([l, r, lo, hi]) => [l, lo, r, lo, r, hi, l, hi]
 
-function painter(c, seed) {
+export function painter(c, seed) {
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const rect = (x, y, w, h, colour) => {
     c.fillStyle = colour
