@@ -751,6 +751,11 @@ div.slot {
 .groceries > div > span {
   flex: 1;
 }
+.groceries small {
+  display: block;
+  opacity: .65;
+  line-height: 1.3;
+}
 .groceries button {
   flex: 0 0 auto;
   min-width: 78px;

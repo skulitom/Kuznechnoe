@@ -19,7 +19,7 @@ function near({ from: [a, b], to: [p, q] }, u, w, space) {
 }
 
 export function shopFloor({
-  id, title, corner, angle, along = 0, ground, sill, height, room, doors, porch = [], rails = [], leaves = [],
+  name, id, title, corner, angle, along = 0, ground, sill, height, room, doors, porch = [], rails = [], leaves = [],
   partitions = [], fittings = [], posts = [], underfoot = 'tile', freestanding = false,
   // The outer faces of its walls. A shop inside a larger block only has its
   // front to itself: the other three are shared with the neighbours.
@@ -116,7 +116,7 @@ export function shopFloor({
   // A house of its own blocks the way with its own walls, not the mapped ones.
   const outline = freestanding ? [[shell.left, shell.front], [shell.right, shell.front], [shell.right, shell.back], [shell.left, shell.back]].map(p => point(...p)) : undefined
   return {
-    outline, id, title, underfoot, level, angle, corner, along, sill, room, shell, point, coords, inside, floor, ceiling, over, beside, blocked,
+    name: name ?? doors[0].name, outline, id, title, underfoot, level, angle, corner, along, sill, room, shell, point, coords, inside, floor, ceiling, over, beside, blocked,
     doors: leavesIn, door: leavesIn[0],
   }
 }

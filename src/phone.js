@@ -202,7 +202,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         <div><b>${tr('Еда и напитки', 'Food and drinks')}</b><small>${tr('Покупки из магазинов.', 'Your shopping.')}</small></div>
       </div>
       <div class="groceries">${shopping.map(i => `<div ${paint(i)}>${icon(i.shape, 20)}
-        <span>${i.name}${i.count === null ? '' : ' × ' + i.count}${i.rest < i.portions ? `<meter min="0" max="${i.portions}" value="${i.rest}" title="${tr('Осталось', 'Left')}"></meter>` : ''}</span>
+        <span>${i.name}${i.count === null ? '' : ' × ' + i.count}${i.rest < i.portions ? `<meter min="0" max="${i.portions}" value="${i.rest}" title="${tr('Осталось', 'Left')}"></meter>` : ''}${i.taste ? `<small>${i.taste}</small>` : ''}</span>
         <button data-hold="${i.id}" aria-pressed="${i.held}" ${disabled}>${i.held ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')}</button></div>`).join('')}</div>
     </div>` : ''
     const card = group.filter(i => !groceries || !i.food).map(item => `<div class="item">

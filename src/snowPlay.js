@@ -57,7 +57,9 @@ function trail(press) {
   }
 }
 
-export function snowPlay(s, player, sound = () => {}, reduced = false) {
+const refusal = .42
+
+export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
   const prints = [], balls = [], bursts = [], marks = []
   const tips = new Map()
   const previous = new Map()
@@ -86,7 +88,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false) {
     s.stroke = ((s.stroke || 0) + 1) % 256
     return true
   }
-  let time = 0, picked = -1, thrown = -1, revision = 0
+  let time = 0, picked = -1, thrown = -1, refused = -1, revision = 0
   // Pickups always replace the current grip, even when picking up a second
   // item of the same kind. Only the explicit use actions consume stock.
   function takeInHand(item) {
@@ -125,10 +127,11 @@ export function snowPlay(s, player, sound = () => {}, reduced = false) {
     for (const track of trails) track(null)
   }
   function action() {
-    if (s.mode !== 'walk' || s.season !== 3 || s.seat || s.wave || s.binoculars || s.lens || s.rocket || s.sparkler || s.can || s.cracker || s.finds || s.food ||
-        s.swimming || player.climbing || indoors(s.x, s.z)) return
+    if (s.mode !== 'walk' || s.season !== 3 || s.wave || s.binoculars || s.lens || s.rocket || s.sparkler || s.can || s.cracker || s.finds || s.food ||
+        s.swimming || player.climbing) return
     if (s.snowball) return 'throw'
-    if (!s.jump && !player.onRoof && snowTarget(s)) return 'scoop'
+    // Roofs are white too.
+    if (player.onRoof ? s.pitch > .5 : !s.jump && !indoors(s.x, s.z) && snowTarget(s)) return 'scoop'
   }
   // Intersect the same sightline for snowballs and drawing. Interpolate the
   // final step so shallow curves don't snap between 10 cm sample rings.
@@ -175,10 +178,10 @@ export function snowPlay(s, player, sound = () => {}, reduced = false) {
     tips.set(id, { ...tip, stroke: p.stroke })
   }
   function launch(p, remote, source) {
-    if (s.season !== 3 || balls.length >= 10 || p.seatYaw != null || p.swimming || p.climbing || indoors(p.x, p.z)) return
+    if (s.season !== 3 || balls.length >= 10 || p.swimming || p.climbing) return
     const horizontal = speed * Math.cos(p.pitch)
     balls.push({
-      x: p.x, z: p.z, y: p.y + 1.63 - p.crouch,
+      x: p.x, z: p.z, y: p.y + (p.seat || p.seatYaw != null ? .7 : 1.63 - p.crouch),
       vx: -Math.sin(p.yaw) * horizontal, vy: -Math.sin(p.pitch) * speed,
       vz: -Math.cos(p.yaw) * horizontal, remote, source, age: 0,
     })
@@ -225,8 +228,11 @@ export function snowPlay(s, player, sound = () => {}, reduced = false) {
       ball.y += h * (ball.vy - gravity * h / 2)
       ball.vy -= gravity * h
       const { x, y, z } = ball
-      const ground = player.surface(x, z)
-      const blocked = y <= ground + radius || player.snowBlocked(x, y - radius, z)
+      // Indoors it bursts on the shelf or the counter you see.
+      const room = player.room?.(x, y, z), ground = room?.floor ?? player.surface(x, z)
+      const v = Math.hypot(ball.vx, ball.vy, ball.vz)
+      const seen = room && rooms?.touch(ball, x - ball.vx * h, y - ball.vy * h, z - ball.vz * h, ball.vx / v, ball.vy / v, ball.vz / v, v * h + radius)
+      const blocked = y <= ground + radius || (seen === undefined ? player.snowBlocked(x, y - radius, z) : !!seen)
       const remaining = dt / duration
       const hit = !blocked && targets.find(p => {
         if (p.slot === 'local' ? !ball.remote : ball.remote && p.slot === ball.source) return false
@@ -261,7 +267,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false) {
       if (s.sparkTime <= 0 || s.swimming) stowSparkler()
       else s.sparkReach += (Number(s.reaching) - s.sparkReach) * (1 - Math.exp(-18 * dt))
     }
-    const lifting = time - picked < .36
+    const lifting = time - picked < .36 || time - refused < refusal + .05
     time += dt
     if (s.season !== 3) {
       if (s.hasSnowball || s.snowball || balls.length || prints.length || bursts.length || marks.length) clear()
@@ -317,6 +323,9 @@ export function snowPlay(s, player, sound = () => {}, reduced = false) {
     get revision() { return revision },
     get lift() { return time - picked },
     get release() { return time - thrown },
+    // The hand shakes when something cannot be done here.
+    refuse() { refused = time },
+    get refusal() { return refused < 0 ? 1 : Math.min(1, (time - refused) / refusal) },
     get climbing() { return player.climbing },
     status: () => ({
       footprints: prints.length, held: !!s.snowball, available: !!s.hasSnowball, action: action() ?? null,

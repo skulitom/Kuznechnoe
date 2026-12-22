@@ -67,7 +67,7 @@ export const hostess = [1.62, 7.62]
 export const figures = [[1.32, 0.6], [1.12, 1.26]]
 
 export const milka = shopFloor({
-  id: milkaId, title: ['Кафе Milka', 'Milka farm café'],
+  name: 'milka', id: milkaId, title: ['Кафе Milka', 'Milka farm café'],
   corner, angle, ground, sill, height, room, shell, doors: [yardDoor, verandaDoor], underfoot: 'wood', freestanding: true,
   porch: [deck, ...steps], rails,
   leaves: [{ wall: 'back', from: stools[0], to: stools.at(-1) }],

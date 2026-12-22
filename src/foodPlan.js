@@ -173,7 +173,7 @@ export const food = id => foods.get(id)
 export const mealTime = { drink: 1.9, bite: 1.05, bag: 1.25 }
 export const swallow = { drink: 1.05, bite: .42, bag: .3 }
 // As much as fits in one shopping bag.
-export const roomFor = 24
+export const roomFor = 99
 
 // Portions of one kind are kept as a single number. The last of them are in
 // the one that is open.

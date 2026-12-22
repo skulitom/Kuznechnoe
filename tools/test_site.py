@@ -647,6 +647,40 @@ def inventory(mobile=False):
     else:
         key('2')
     assert held() is None
+    # Using things says nothing. A firecracker works here, a rocket does not.
+    def quiet():
+        said = p.locator('#status')
+        words = said.inner_text() if said.is_visible() else ''
+        assert not words or any(w in words for w in ('WASD', 'Stick to', 'Джойстик', 'Achievement', 'Достижение')), words
+    def fire():
+        p.touchscreen.tap(195, 330) if mobile else p.mouse.click(720, 400)
+        step(450)
+        quiet()
+    use('#bagButton') if mobile else None
+    use('#belt [data-item=rockets]') if mobile else key('2')
+    step(300)
+    before = state()['fireworks']['rockets']
+    fire()
+    assert state()['fireworks']['rockets'] == before and not state()['fireworks']['planted']
+    for turn in (12, 8, 4, 0, 356, 352, 348, 344):
+        p.evaluate("turn => location.hash = `walk=61.12246520,29.88209237,${turn}.01,12,60,2`", turn)
+        p.wait_for_function("turn => Math.abs(JSON.parse(render_game_to_text()).heading - turn) < .1", arg=turn)
+        step(50)
+        if (state()['shop'] or {}).get('action') == 'petards':
+            break
+    use('#shopDoor') if mobile else key('e')
+    step(600)
+    assert held() == 'petards', held()
+    fire()
+    assert state()['crackers']['lit'], state()['crackers']
+    fire()
+    step(3500)
+    assert state()['crackers']['bangs'] == 1, state()['crackers']
+    quiet()
+    shot('mobile-cracker-inside' if mobile else 'cracker-inside')
+    if not mobile:
+        key('Escape')
+        expect(False)
     print('Item bar and inventory', 'touch' if mobile else 'keyboard and mouse', flush=True)
 
 

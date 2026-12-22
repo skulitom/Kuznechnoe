@@ -32,14 +32,15 @@ export function bangKick(age, power, reduced) {
   return { pitch: .024 * fade * sin(47 * age), roll: .011 * fade * sin(31 * age + .6) }
 }
 
-export function crackerPlay({ s, player, bag, inside, sound = () => {}, send = () => {}, spent = () => {}, drawn, reduced }) {
+export function crackerPlay({ s, player, bag, rooms, sound = () => {}, send = () => {}, spent = () => {}, drawn, reduced }) {
   const live = [], blasts = []
   let time = 0, bangs = 0
   let lit = null, queued = false, hand = null, jolt = null
 
   const pose = () => ({ x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z, yaw: s.yaw, pitch: s.pitch })
   const busy = () => s.mode !== 'walk' || s.swimming || player.climbing || !!s.wave || !!s.binoculars
-  const roofed = () => inside(s.x, s.z) && !player.onRoof
+  const room = (x, y, z) => player.room?.(x, y, z)
+  const noise = (kind, at) => sound(kind, { ...at, room: at.wet ? undefined : room(at.x, at.y, at.z)?.name })
   const lake = p => s.season !== 3 && player.waterAt(p.x, p.z)
 
   function toss(from, effort = 1) {
@@ -61,7 +62,7 @@ export function crackerPlay({ s, player, bag, inside, sound = () => {}, send = (
     s.crackerLit = 0
     lit = null
     queued = false
-    sound('toss', shot)
+    noise('toss', shot)
     receive(shot)
     send(shot)
   }
@@ -73,12 +74,11 @@ export function crackerPlay({ s, player, bag, inside, sound = () => {}, send = (
       return 'throw'
     }
     if (s.crackerThrow < throwTime) return
-    if (roofed()) return 'inside'
     if (!bag.useCracker(kind)) return 'empty'
     lit = kind
     hand = pose()
     s.crackerLit = crackerKinds[kind].fuse
-    sound(kind === 'owls' ? 'lighter' : 'strike', hand)
+    noise(kind === 'owls' ? 'lighter' : 'strike', hand)
     return 'lit'
   }
   function receive(shot) {
@@ -99,9 +99,63 @@ export function crackerPlay({ s, player, bag, inside, sound = () => {}, send = (
     p.lift = max(-.03, min(.16, seen - ground))
     p.settled = true
   }
+  // It slows down on snow, and rolls on over anything hard.
+  function land(p, y, soft, held) {
+    p.y = y
+    if (!p.landed) {
+      p.landed = true
+      p.roof = held
+      settle(p)
+    }
+    p.vy = p.vy < -1.1 ? p.vy * (soft ? -.1 : -.32) : 0
+    const drag = p.vy ? soft ? .4 : .66 : soft ? .82 : .955
+    p.vx *= drag
+    p.vz *= drag
+    if (!p.vy && hypot(p.vx, p.vz) < .12) p.rest = true
+  }
+  // Indoors it lands on the counters, shelves and stairs you see, and comes
+  // back from the walls and the ceiling. Only a way that is open leads out.
+  function flyInside(p, here) {
+    const { size } = crackerKinds[p.kind], speed = hypot(p.vx, p.vy, p.vz), back = .04
+    const dx = p.vx / speed, dy = p.vy / speed, dz = p.vz / speed
+    const hit = rooms?.touch(p, p.x - dx * back, p.y - dy * back, p.z - dz * back, dx, dy, dz, back + speed * tick + size)
+    if (hit === undefined) return false
+    let x = p.x + p.vx * tick, y = p.y + p.vy * tick, z = p.z + p.vz * tick
+    let floor = hit?.ny > .5 ? hit : null
+    if (hit && !floor) {
+      const into = min(0, p.vx * hit.nx + p.vy * hit.ny + p.vz * hit.nz) * 1.3
+      p.vx -= into * hit.nx
+      p.vy -= into * hit.ny
+      p.vz -= into * hit.nz
+      ;({ x, y, z } = p)
+    }
+    if (!room(x, y, z) && (y > here.ceiling || player.snowBlocked(x, y, z))) {
+      if (room(x, p.y, z)) p.vy = min(0, -.3 * p.vy)
+      else {
+        p.vx *= -.3
+        p.vz *= -.3
+      }
+      ;({ x, y, z } = p)
+    }
+    p.x = x
+    p.y = max(y, here.floor + size)
+    p.z = z
+    p.turn += tick * min(17, 3 + 1.7 * speed)
+    if (!floor && p.vy <= 0) {
+      const under = rooms.touch(p, x, y + .06, z, 0, -1, 0, .06 + size)
+      if (under?.ny > .5) floor = under
+    }
+    if (floor || y <= here.floor + size) {
+      p.settled = true
+      land(p, (floor?.y ?? here.floor) + size, false)
+    }
+    return true
+  }
   function fly(p) {
     const { size } = crackerKinds[p.kind]
     p.vy -= gravity * tick
+    const here = room(p.x, p.y, p.z)
+    if (here && flyInside(p, here)) return
     const y = p.y
     let x = p.x + p.vx * tick, z = p.z + p.vz * tick
     if (player.snowBlocked(x, y, p.z)) {
@@ -121,25 +175,26 @@ export function crackerPlay({ s, player, bag, inside, sound = () => {}, send = (
       p.wet = p.rest = true
       p.deep = .1 + .5 * water.depth
       p.level = water.level
-      sound('drop', p)
+      noise('drop', p)
       return
     }
     // A roof stops a fall just as the ground does.
-    const ground = player.surface(x, z) + size
-    const roof = p.y > ground && player.snowBlocked(x, p.y, z)
-    if (p.y > ground && !roof) return
-    p.y = roof ? y : ground
-    const soft = s.season === 3
-    if (!p.landed) {
-      p.landed = true
-      p.roof = roof
-      settle(p)
+    const at = room(x, p.y, z) ?? here
+    const ground = (at?.floor ?? player.surface(x, z)) + size
+    if (at && p.y > at.ceiling - size) {
+      p.y = at.ceiling - size
+      p.vy = min(0, -.3 * p.vy)
     }
-    p.vy = p.vy < -1.1 ? p.vy * (soft ? -.1 : -.32) : 0
-    const drag = p.vy ? soft ? .4 : .66 : soft ? .82 : .955
-    p.vx *= drag
-    p.vz *= drag
-    if (!p.vy && hypot(p.vx, p.vz) < .12) p.rest = true
+    const roof = !at && p.y > ground && player.snowBlocked(x, p.y, z)
+    // The underside of a canopy sends it back down.
+    if (roof && p.vy > 0) {
+      p.y = y
+      p.vy *= -.3
+      return
+    }
+    if (p.y > ground && !roof) return
+    if (at) p.settled = true
+    land(p, roof ? y : ground, s.season === 3 && !at, roof)
   }
   function advance(p, dt) {
     p.age += dt
@@ -154,16 +209,19 @@ export function crackerPlay({ s, player, bag, inside, sound = () => {}, send = (
   }
   function bang(p) {
     const { kind, x, z, seed } = p
-    const ground = player.surface(x, z)
+    const at = p.wet ? undefined : room(x, p.y, z), ground = at?.floor ?? player.surface(x, z)
     if (p.landed && !p.wet) settle(p)
     const y = p.wet ? p.level : p.y + p.lift
-    const b = { kind, x, y, z, seed, wet: !!p.wet, snow: s.season === 3, high: !p.landed && p.y > ground + .3, born: time }
+    const b = { kind, x, y, z, seed, wet: !!p.wet, snow: s.season === 3 && !at, high: !p.landed && p.y > ground + .3, born: time }
+    if (at) Object.assign(b, { room: at.name, floor: at.floor, ceiling: at.ceiling })
     if (blasts.length >= maxBlasts) blasts.shift()
     blasts.push(b)
     bangs++
-    sound(p.wet ? kind === 'owls' ? 'depth' : 'plunk' : kind === 'owls' ? 'boom' : 'pop', b)
+    // How far above or below it is matters on a staircase.
+    const up = y - player.surface(s.x, s.z) - s.jump
+    noise(p.wet ? kind === 'owls' ? 'depth' : 'plunk' : kind === 'owls' ? 'boom' : 'pop', { ...b, up: at ? up : 0 })
     if (s.mode !== 'walk') return
-    const far = hypot(x - s.x, y - player.surface(s.x, s.z), z - s.z)
+    const far = hypot(x - s.x, up, z - s.z)
     const power = kind === 'owls' ? 1 - far / 13 : .3 * (1 - far / 2.6)
     if (power > 0 && power >= (jolt ? jolt.power * (1 - (time - jolt.time) / .42) : 0)) jolt = { time, power }
   }
@@ -174,8 +232,8 @@ export function crackerPlay({ s, player, bag, inside, sound = () => {}, send = (
     if (lit) {
       moving = true
       const { fuse, hold } = crackerKinds[lit]
-      // Putting it away, walking indoors or jumping in a lake drops it.
-      if (s.cracker !== lit || busy() || roofed() || hypot(s.x - hand.x, s.z - hand.z) > 3) toss({ ...hand, pitch: .75 }, .24)
+      // Putting it away or jumping in a lake drops it.
+      if (s.cracker !== lit || busy() || hypot(s.x - hand.x, s.z - hand.z) > 3) toss({ ...hand, pitch: .75 }, .24)
       else {
         hand = pose()
         s.crackerLit -= dt
@@ -202,7 +260,7 @@ export function crackerPlay({ s, player, bag, inside, sound = () => {}, send = (
   }
   return {
     use, step, receive, live, blasts,
-    ground: player.surface,
+    ground: player.surface, room, below: rooms?.below,
     get time() { return time },
     kick: () => jolt && s.mode === 'walk' ? bangKick(time - jolt.time, jolt.power, reduced) : null,
     status: () => ({

@@ -14,9 +14,9 @@ const kinds = {
   snowball: [Snowflake, ['Снежок', 'Snowball'], ['Прицельтесь и бросьте. Растает после зимы.', 'Aim and throw. It melts after winter.']],
   petards: [PartyPopper, crackerKinds.petards.name, ['Чиркните о коробок и бросьте.', 'Strike it on the box, then throw.']],
   owls: [Bomb, crackerKinds.owls.name, ['Подожгите фитиль и бросьте.', 'Light the fuse, then throw.']],
-  berries: [Cherry, ['Земляника', 'Strawberries'], ['Можно съесть.', 'Good to eat.'], '#ff7466'],
-  blueberries: [Grape, ['Черника', 'Blueberries'], ['Можно съесть.', 'Good to eat.'], '#6f8dff'],
-  raspberries: [Cherry, ['Малина', 'Raspberries'], ['Можно съесть.', 'Good to eat.'], '#f0559a'],
+  berries: [Cherry, ['Земляника', 'Strawberries'], ['Душистая, как в детстве. Можно съесть.', 'Sweet, like summers at grandma’s. Good to eat.'], '#ff7466'],
+  blueberries: [Grape, ['Черника', 'Blueberries'], ['Можно съесть. Язык станет фиолетовым!', 'Good to eat. Your tongue will turn purple!'], '#6f8dff'],
+  raspberries: [Cherry, ['Малина', 'Raspberries'], ['Сладкая, хоть на варенье. Можно съесть.', 'Sweet enough for jam. Good to eat.'], '#f0559a'],
   burs: [Leaf, ['Репьи', 'Burs'], ['Бросьте в друга, и репей прицепится.', 'Throw one at a friend and it sticks.'], '#9ac46a'],
   clocks: [Flower, ['Одуванчики', 'Dandelions'], ['Подуйте, и семена разлетятся.', 'Blow, and the seeds fly off.'], '#f4f1e2'],
   ...Object.fromEntries(cans.map(({ id, paint, name }) => [id, [SprayCan, name,
@@ -34,11 +34,31 @@ const shelves = [
   [Candy, '#f08bb8', 'alenka babaev vdohnov mishka shapochka belochka karakum korovka klyuchik barbaris ptichka zefir limon halva gematogen'],
 ].flatMap(([shape, colour, ids]) => ids.split(' ').map(id => [id, [shape, colour]]))
 const pictures = new Map(shelves)
+// What the old favourites remind people of.
+const tastes = {
+  buratino: ['Газировка в нос! Как на дне рождения', 'Bubbles up the nose! Just like a birthday'],
+  tarhun: ['Зелёный, как и положено', 'Green, just as it should be'],
+  treugolnik: ['Главное — не сжимать пакет', 'The trick is not to squeeze the carton'],
+  kruzhka: ['Холодный, прямо из бочки!', 'Cold, straight from the barrel!'],
+  alenka: ['Та самая, с того же фантика', 'The very one, in the same old wrapper'],
+  korovka: ['Тянется и тает', 'Chewy outside, melting inside'],
+  gematogen: ['Полезный! Так говорили в аптеке', 'Good for you! So the chemist always said'],
+  semechki: ['Не остановиться', 'Impossible to stop'],
+  lemon: ['Ой, кисло!', 'Oh, that’s sour!'],
+  borodinsky: ['Пахнет кориандром', 'It smells of coriander'],
+  nareznoy: ['Горбушка — самое вкусное', 'The crust is the best part'],
+  pirozhok: ['С капустой! Почти как у бабушки', 'Cabbage! Almost as good as grandma’s'],
+  cheburek: ['Осторожно, сок!', 'Careful, it’s juicy!'],
+  stakan: ['Пломбир, как в детстве', 'Ice cream just like in childhood'],
+  lasunka: ['Пломбир, как в детстве', 'Ice cream just like in childhood'],
+  kopeek: ['Пломбир, как в детстве', 'Ice cream just like in childhood'],
+}
 export function foodItem(id, bag) {
   const { name, way, portions } = food(id), rest = left(id, bag.portions(id)), amount = bag.amount(id)
   const [shape, colour] = pictures.get(id) ?? (way === 'drink' ? [CupSoda, '#ffb04d'] : [Cookie, '#e8bd72'])
-  return { id, shape, colour, name: tr(...name), count: amount > 1 ? amount : null, rest, portions, food: true,
-    use: (way === 'drink' ? tr('Можно выпить.', 'Good to drink.') : tr('Можно съесть.', 'Good to eat.')) +
+  const taste = tastes[id] && tr(...tastes[id]).replace(/[^!.]$/, '$&.')
+  return { id, shape, colour, name: tr(...name), count: amount > 1 ? amount : null, rest, portions, food: true, taste,
+    use: (taste ?? (way === 'drink' ? tr('Можно выпить.', 'Good to drink.') : tr('Можно съесть.', 'Good to eat.'))) +
       (rest < portions ? ' ' + tr(`Осталось ${rest} из ${portions}.`, `${rest} of ${portions} left.`) : '') }
 }
 

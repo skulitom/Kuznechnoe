@@ -1,8 +1,8 @@
 import { Footprints, Box, Map as MapIcon, Sparkles, Hand, ChevronDown } from 'lucide'
 import { tr } from './language.js'
 
-// One glance per row. Anything that depends on a place or an item is explained
-// there, on the prompt itself.
+// One glance per row. Doors, tills and seats have a prompt of their own, and
+// each item says what it does in the inventory.
 const keys = (list) => list.split(' ').map((k) => `<kbd>${k}</kbd>`).join('')
 const rows = (list) =>
   `<dl>${list.map(([how, what]) => `<div><dt>${how}</dt><dd>${what}</dd></div>`).join('')}</dl>`

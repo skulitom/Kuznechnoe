@@ -74,13 +74,14 @@ import { thunderstorm } from './thunderstorm.js'
 import { snowPlay } from './snowPlay.js'
 import { sprayPaint } from './spray.js'
 import { cans, isCan, nozzles } from './sprayPlan.js'
-import { fireworks, maxPlanted, nearbyRocket } from './fireworks.js'
+import { fireworks, nearbyRocket } from './fireworks.js'
 import { drawnGround } from './surfaces.js'
+import { drawnRooms } from './rooms.js'
 import { crackerPlay } from './crackers.js'
 import { eatTime, foragePlay, throwTime } from './forage.js'
 import { foodPlay } from './foodPlay.js'
 import { food, isFood } from './foodPlan.js'
-import { cropAt, findOrder, isFind, mouthful } from './foragePlan.js'
+import { findOrder, isFind } from './foragePlan.js'
 import { blowTime, dandelionPlay } from './dandelion.js'
 import { staffClothes } from './staffPlan.js'
 import { crackerKinds, isCracker } from './crackerPlan.js'
@@ -441,9 +442,6 @@ function flashlightButton() {
 function toggleFlashlight() {
   s.flashlight = !s.flashlight
   flashlightButton()
-  // The beam is hard to see by day.
-  if (s.flashlight && document.pointerLockElement === canvas && (s.timeOfDay === 'morning' || s.timeOfDay === 'daytime'))
-    tell(tr('Фонарик включён', 'Flashlight on'), 950)
   dirty = true
 }
 
@@ -710,9 +708,6 @@ function walkHint() {
 }
 function dropHint(text) {
   if (el('status').textContent === t(text)) el('status').hidden = true
-}
-function swimHint() {
-  return finePointer() ? 'WASD swim · Shift swim faster' : 'Stick to swim · hold Faster to speed up'
 }
 function syncJump() {
   const button = el('jump')
@@ -1128,27 +1123,22 @@ function toggleItem(id) {
   if (isFood(id)) return take(s.food === id ? null : id)
   if (heldItem(s) === id) return take(null)
   if (isCan(id)) return holdCan(id)
-  if (id === 'snowball' && !s.hasSnowball)
-    return tell(tr('Зимой слепите снежок, глядя на снег', 'Look down at snow in winter to make a snowball'), 2100)
-  if (id === 'rockets' && !bag.rockets && s.planted.length)
-    return tell(tr('Посмотрите на ракету вблизи и нажмите X, чтобы забрать', 'Look at a planted rocket up close and press X to take it back'), 2400)
-  if ((id === 'rockets' || id === 'sparklers') && !bag[id])
-    return tell(tr('Бесплатный набор на втором этаже «Солнышка»', 'Free pack upstairs at Solnishko'), 2000)
-  if (isCracker(id) && !bag.crackers(id))
-    return tell(tr('Петарды на втором этаже «Солнышка»', 'Free firecrackers upstairs at Solnishko'), 2000)
+  // Nothing left of that. The bar shows what there is.
+  if (id === 'snowball' ? !s.hasSnowball : isCracker(id) ? !bag.crackers(id) : id !== 'lens' && !bag[id]) return belt.show()
   take(id === 'rockets' ? 'rocket' : id === 'sparklers' ? 'sparkler' : id)
 }
 function holdCan(id) {
   take(id)
   ambience.rattle()
-  if (finePointer()) hint('nozzle', tr('Колесо мыши меняет толщину линии', 'Turn the wheel to change the line width'), 3000)
 }
+let capShown = 0
 // Swap the cap for a thinner or wider line.
 function changeNozzle(by) {
   if (!s.can || modal.open || !spray.change(by)) return
   ambience.capClick()
-  // The ring around the crosshair shows the width wherever there is a surface.
-  if (!spray.aim()?.holds) tell(tr(...nozzles[spray.nozzle].name), 1100)
+  // The ring around the crosshair shows the new width, even in the open.
+  capShown = performance.now() + 1200
+  setTimeout(() => { dirty = true }, 1250)
   syncNozzle()
   dirty = true
 }
@@ -1168,53 +1158,20 @@ function nextFind() {
   const order = [...findOrder.filter(id => s[id]), ...bag.foods()], now = s.finds ?? s.food
   if (order.length) return take(order[order.indexOf(now) + 1] ?? null)
   if (now) return take(null)
-  if (indoors(s.x, s.z) && (inShop(s.x, s.z) || inGrocer(s.x, s.z) || inSunShop(s.x, s.z)))
-    return tell(tr('Посмотрите на товар на полке, чтобы купить', 'Look at something on a shelf to buy it'), 2400)
-  tell(cropAt('strawberry', s.season) ? tr('Ягоды поспели: земляника на опушках, черника под соснами, малина у лесных дорожек', 'Berries are ripe: strawberries at wood edges, blueberries under the pines, raspberries along the paths')
-    : cropAt('burdock', s.season) ? tr('У дорог и сараев стоит сухой лопух с репьями', 'Dry burdock with burs stands by the lanes and sheds')
-      : tr('На лужайках уже есть белые одуванчики. Ягоды и репьи поспеют летом', 'A few dandelions on the lawns are ready to blow. Berries and burs come in summer'), 3000)
-}
-const tasted = new Set()
-const tastes = {
-  buratino: ['Газировка в нос! Как на дне рождения', 'Bubbles up the nose! Just like a birthday'],
-  tarhun: ['Зелёный, как и положено', 'Green, just as it should be'],
-  treugolnik: ['Главное — не сжимать пакет', 'The trick is not to squeeze the carton'],
-  kruzhka: ['Холодный, прямо из бочки!', 'Cold, straight from the barrel!'],
-  alenka: ['Та самая, с того же фантика', 'The very one, in the same old wrapper'],
-  korovka: ['Тянется и тает', 'Chewy outside, melting inside'],
-  gematogen: ['Полезный! Так говорили в аптеке', 'Good for you! So the chemist always said'],
-  semechki: ['Не остановиться', 'Impossible to stop'],
-  lemon: ['Ой, кисло!', 'Oh, that’s sour!'],
-  borodinsky: ['Пахнет кориандром', 'It smells of coriander'],
-  nareznoy: ['Горбушка — самое вкусное', 'The crust is the best part'],
-  pirozhok: ['С капустой! Почти как у бабушки', 'Cabbage! Almost as good as grandma’s'],
-  cheburek: ['Осторожно, сок!', 'Careful, it’s juicy!'],
-  stakan: ['Пломбир, как в детстве', 'Ice cream just like in childhood'],
-  lasunka: ['Пломбир, как в детстве', 'Ice cream just like in childhood'],
-  kopeek: ['Пломбир, как в детстве', 'Ice cream just like in childhood'],
-}
-function firstTaste(id) {
-  if (!tastes[id] || tasted.has(id)) return
-  tasted.add(id)
-  tell(tr(...tastes[id]), 2400)
+  belt.show()
 }
 function shop() {
   const result = meals.buy()
   if (!result) return
   dirty = true
-  if (result === 'full') return tell(tr('Сумка полная · Сначала съешьте что-нибудь', 'Your bag is full · Eat something first'), 2200)
+  if (result === 'full') return refuse()
   belt.show(2400, { [result]: 1 })
-}
-const flavours = {
-  berries: ['Душистая! Как в детстве', 'Sweet! Just like summers at grandma’s'],
-  blueberries: ['Язык теперь фиолетовый!', 'Now your tongue is purple!'],
-  raspberries: ['Сладкая! Набрать бы на варенье', 'So sweet! Pick enough and grandma will make jam'],
 }
 function gather() {
   const plant = wild.target(), result = wild.pick(plant)
   if (!result) return
   dirty = true
-  if (result === 'full') return tell(tr('Полная горсть', 'Your hand is full'), 1300)
+  if (result === 'full') return refuse()
   if (s.finds !== result) putInHand(result)
   belt.show()
 }
@@ -1241,7 +1198,7 @@ function pickUpRocket() {
 function rocketAction(action) {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
   if (action === 'sparkler') {
-    if (!s.sparkler && !bag.sparklers) return tell(tr('Бенгальские огни на втором этаже «Солнышка»', 'Free sparklers upstairs at Solnishko'))
+    if (!s.sparkler && !bag.sparklers) return belt.show()
     return take(s.sparkler ? null : 'sparkler')
   }
   if (action === 'collect') {
@@ -1257,46 +1214,28 @@ function rocketAction(action) {
     fireworkShow.take(planted)
     return pickUpRocket()
   }
-  if (action !== 'launch' && !bag.rockets)
-    return tell(action === 'hold' && s.planted.length ? farRocket() : tr('Ракеты бесплатно на втором этаже «Солнышка»', 'Free rockets upstairs at Solnishko'))
+  if (action !== 'launch' && !bag.rockets) return belt.show()
   if (action === 'hold') return take(s.rocket ? null : 'rocket')
   if (action === 'drop') {
-    const point = !s.swimming && !s.jump && !s.seat && !player.climbing && player.dropPoint()
-    if (!point) return tell(tr('Нужно свободное место перед вами', 'Stand on clear ground with space ahead'))
-    if (!friends.dropRocket(point)) return tell(tr('Сейчас положить ракету не удалось', 'Couldn’t drop a rocket right now'))
+    const point = !s.swimming && !player.climbing && player.dropPoint()
+    if (!point || !friends.dropRocket(point)) return refuse()
     bag.useRocket()
-    hint('drop', tr('Ракета на земле · Поднять может любой', 'Rocket dropped · Anyone can pick it up'), 1800)
   } else {
     const result = fireworkShow.launch()
-    if (result === 'inside') return tell(tr('Для запуска выйдите на улицу', 'Go outside to launch a rocket'))
-    if (result === 'ground') return tell(tr('Встаньте на землю', 'Stand on solid ground'))
-    if (result === 'blocked') return tell(tr('Нужно свободное место перед вами', 'Find clear space ahead'))
-    if (result === 'empty') return tell(tr('Ракеты бесплатно на втором этаже «Солнышка»', 'Free rockets upstairs at Solnishko'))
-    if (result === 'enough') return tell(tr(`Уже стоят ${maxPlanted} ракет · Подожгите их`, `${maxPlanted} rockets are standing · Time to light them`), 2400)
-    if (result === 'closer') return tell(farRocket())
     if (!result) return
+    if (result === 'empty' || result === 'closer') return belt.show()
+    // Under a roof, in the water or with no room for it.
+    if (result !== 'planted' && result !== 'lit') return refuse()
     // Keep the next one ready, so several can go up in a row.
-    const more = bag.rockets > 0
-    putInHand(more && (s.rocket || result === 'planted') ? 'rocket' : null)
-    if (result === 'lit') return hint('fuse', tr('Фитиль горит · Смотрите вверх! ↑', 'Fuse lit · Look up! ↑'), 2100, 2)
-    if (more) hint('plant', tr('Отвернитесь, чтобы поставить ещё одну', 'Turn aside to plant another'), 2100, 2)
-    return
+    return putInHand(bag.rockets > 0 && (s.rocket || result === 'planted') ? 'rocket' : null)
   }
   s.rocket = false
   dirty = true
 }
-function farRocket() {
-  return tr('Посмотрите на установленную ракету вблизи', 'Look at a planted rocket up close')
-}
-function crackerAction() {
-  const result = petards.use()
-  if (result === 'inside') tell(tr('Зажигайте на улице', 'Go outside to light it'))
-  if (result) dirty = true
-}
-function lastCracker(kind) {
-  putInHand(null)
-  tell(kind === 'owls' ? tr('«Филины» закончились · Ещё на втором этаже «Солнышка»', 'No Eagle Owls left · More upstairs at Solnishko')
-    : tr('Петарды закончились · Ещё на втором этаже «Солнышка»', 'No firecrackers left · More upstairs at Solnishko'), 2600)
+// Nothing is said when something can't be done here. The hand shows it.
+function refuse() {
+  snow.refuse()
+  dirty = true
 }
 function interact() {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
@@ -1791,23 +1730,21 @@ function useLens(keepHeld = false) {
     s.autoLens = false
     s.fov = Math.max(12, s.fov / 3)
     el('app').classList.add('binoculars')
-    hint('lens', finePointer() ? tr('ЛКМ — опустить · B — убрать', 'LMB to lower · B to put away')
-      : tr('Коснитесь, чтобы опустить бинокль', 'Tap to lower binoculars'))
   }
   dirty = true
 }
 
-// The tip under the crosshair right now, if it names something to do.
-let cue = null
 function primaryAction() {
   if (s.mode !== 'walk' || modal.open || world.cats.petting) return
-  if (cue) learn(cue)
   if (s.lens) return useLens(true)
   if (s.can) {
     if (spray.press()) dirty = true
     return
   }
-  if (s.cracker) return crackerAction()
+  if (s.cracker) {
+    if (petards.use()) dirty = true
+    return
+  }
   if (s.finds) {
     if (wild.use()) dirty = true
     return
@@ -1828,59 +1765,18 @@ function primaryAction() {
   dirty = true
 }
 
-function itemHint(cat) {
+// The crosshair shows while there is something to aim, and around a spray can
+// it is as wide as the line would be on that surface.
+function syncAim(cat) {
   const aim = el('aim')
-  // Plain text always shows. A pair is a tip and the name it is learned under.
-  let tip, ring = 0
   // While the cursor is free, a click only takes the mouse back.
   const paused = lockWorks && document.pointerLockElement !== canvas
-  if (s.mode === 'walk' && !paused && !cat && !world.cats.petting && !modal.open && !s.wave && !s.binoculars) {
-    const press = finePointer() ? tr('ЛКМ · ', 'LMB · ') : tr('Коснитесь · ', 'Tap · ')
-    const hold = finePointer() ? tr('Зажмите ЛКМ · ', 'Hold LMB · ') : tr('Удерживайте · ', 'Hold · ')
-    const inside = indoors(s.x, s.z)
-    if (s.lens) tip = [press + tr('Смотреть в бинокль', 'Look through binoculars'), 'use.lens']
-    else if (s.can) {
-      const hit = spray.aim()
-      // The ring is as wide as the line would be on that surface.
-      if (hit?.holds) ring = Math.max(4, spray.spread(hit) * innerHeight / 2 / Math.tan(s.fov * Math.PI / 360))
-      if (!s.spraying && hit?.holds) tip = [hold + tr('Рисовать', 'Paint'), 'use.can']
-      else if (s.spraying && !hit) tip = tr('Подойдите ближе', 'Step closer')
-    }
-    else if (s.cracker) {
-      const kind = crackerKinds[s.cracker]
-      // Nag a little once it has been held for a while.
-      if (s.crackerLit) tip = kind.fuse - s.crackerLit > kind.hold * .55 ? press + tr('Бросайте скорее!', 'Throw it now!') : [press + tr('Бросить', 'Throw'), 'use.throw']
-      else if (inside && !player.onRoof) tip = tr('Зажигать на улице', 'Use outside')
-      else if (bag.crackers(s.cracker)) tip = [press + (s.cracker === 'owls' ? tr('Поджечь фитиль', 'Light fuse') : tr('Чиркнуть о коробок', 'Strike on the box')), 'use.' + s.cracker]
-    }
-    else if (s.finds) tip = [press + (s.finds === 'blueberries' ? tr('Съесть чернику', 'Eat blueberries') : mouthful[s.finds] ? tr('Съесть ягоду', 'Eat a berry') : s.finds === 'burs' ? tr('Бросить репей', 'Throw a bur') : tr('Подуть', 'Blow')), 'use.' + s.finds]
-    else if (s.food) {
-      const { way } = food(s.food)
-      tip = [press + (way === 'drink' ? tr('Пить', 'Drink') : way === 'bite' ? tr('Откусить', 'Take a bite') : tr('Есть', 'Eat')), 'use.' + way]
-    }
-    else if (s.sparkler) {
-      if (!s.sparkTime) tip = [press + tr('Зажечь огонь', 'Light sparkler'), 'use.sparkler']
-      else if (!s.reaching) tip = friends.sparkTarget ? hold + tr('Зажечь огонь друга', 'Light friend’s sparkler')
-        : s.season === 3 ? [hold + tr('Рисовать на снегу', 'Draw on snow'), 'use.draw'] : [hold + tr('Вытянуть руку', 'Hold out'), 'use.reach']
-    } else if (!s.snowball && fireworkShow.target()) tip = [press + tr('Поджечь фитиль', 'Light fuse'), 'use.fuse']
-    else if (s.rocket) tip = inside ? tr('Запуск на улице', 'Use outside') : [press + tr('Установить ракету', 'Plant rocket'), 'use.rocket']
-    else if (s.season === 3) {
-      const action = snow.action()
-      if (action) tip = [press + (action === 'scoop' ? tr('Слепить снежок', 'Make snowball') : tr('Бросить', 'Throw')), 'use.' + action]
-    }
-  }
-  let text = tip
-  cue = null
-  if (Array.isArray(tip)) {
-    [text, cue] = tip
-    // One prompt at a time: anything on the E button comes first.
-    if (learned(cue, 3) || !el('shopDoor').hidden) text = ''
-  }
-  if (tip == null) {
-    if (aim.dataset.snow != null) delete aim.dataset.snow
-  } else if (aim.dataset.snow !== text) aim.dataset.snow = text
+  const free = s.mode === 'walk' && !paused && !cat && !world.cats.petting && !modal.open && !s.wave && !s.binoculars
+  const hit = free && s.can && spray.aim()
+  const ring = hit?.holds || (free && s.can && performance.now() < capShown)
+  aim.toggleAttribute('data-ready', !!(free && (heldItem(s) || snow.action() || fireworkShow.target())))
   aim.classList.toggle('ring', !!ring)
-  if (ring) aim.style.setProperty('--ring', ring.toFixed(1) + 'px')
+  if (ring) aim.style.setProperty('--ring', Math.max(4, spray.spread(hit) * innerHeight / 2 / Math.tan(s.fov * Math.PI / 360)).toFixed(1) + 'px')
 }
 
 function navigate() {
@@ -2181,7 +2077,7 @@ function navigate() {
       e.preventDefault()
       if (e.repeat) return
       const id = bag.itemAt(digit)
-      if (!id) return tell(digit + tr(' · Пусто · I — инвентарь', ' · Empty slot · I for Inventory'), 1400)
+      if (!id) return belt.show()
       toggleItem(id)
       return
     }
@@ -2341,8 +2237,6 @@ function navigate() {
       if (!bag.earned.has('train') && aboard(s.x, s.z) && !player.onRoof) bag.unlock('train')
       if (swimming !== s.swimming) {
         syncJump()
-        if (s.swimming) hint('swim', swimHint(), 2900)
-        else dropHint(swimHint())
       }
       if (s.swimming) bag.unlock('swim')
       return
@@ -2409,28 +2303,29 @@ async function start() {
     play: strike => ambience.thunder(strike, player.onRoof),
     send: strike => friends.lightning(strike),
   })
-  snow = snowPlay(s, player, ambience.snowEffect, reduced)
+  const rooms = world && drawnRooms(world.surfaces)
+  snow = snowPlay(s, player, ambience.snowEffect, reduced, rooms)
   if (world) spray = sprayPaint({
     s, player, view: world.spray, surfaces: world.surfaces, found: bag.cans,
     blocked: () => modal.open || !!world.cats.petting,
+    // Anything thrown indoors has to land on the shelves and counters you see.
+    needed: () => petards.live.length > 0 || snow.balls.length > 0 || friends.others.some(p => p.cracker) ||
+      (s.snowball && indoors(s.x, s.z)),
   })
   fireworkShow = fireworks({ s, player, bag, inside: indoors,
     sound: ambience.firework, send: shot => friends.launchRocket(shot) })
   const groundSeen = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? drawnGround(world.surfaces, x, y, z) : undefined
-  petards = crackerPlay({ s, player, bag, inside: indoors, reduced, spent: lastCracker,
+  petards = crackerPlay({ s, player, bag, rooms, reduced, spent: () => take(null),
     sound: ambience.cracker, send: shot => friends.throwCracker(shot),
     drawn: groundSeen })
   fluff = dandelionPlay({ s, player, inside: indoors,
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point), cling: (slot, hit) => friends.fluff(slot, hit),
-    sound: ambience.forage, send: shot => friends.blowSeeds(shot),
-    onDusted: slot => tell(friends.nameOf(slot) + tr(' сдувает на вас одуванчик!', ' is blowing a dandelion at you!'), 2400) })
+    sound: ambience.forage, send: shot => friends.blowSeeds(shot) })
   wild = foragePlay({ s, player, blow: fluff.blow, plants: world?.forage ?? [], clothes: staffClothes(),
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point),
     sound: ambience.forage, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
-    onStuck: () => tell(tr('Прицепился!', 'It stuck!'), 1200),
-    onCaught: () => tell(tr('Репей прицепился к одежде', 'A bur caught on your clothes'), 2000),
     drawn: groundSeen })
-  meals = foodPlay({ s, player, bag, inside: indoors, hold: putInHand, sound: ambience.forage, tasted: firstTaste })
+  meals = foodPlay({ s, player, bag, inside: indoors, hold: putInHand, sound: ambience.forage })
   chart = atlas(map, data, H)
   guide = mapGuide(places, chart, icon, result => {
     if (result && !result.lines && !s.labels) setLabels(true)
@@ -2487,14 +2382,9 @@ async function start() {
     if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (fireworkShow.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (petards.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    const berry = mouthful[s.finds] && s.finds, stock = s[berry]
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (fluff.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if (s[berry] < stock && !tasted.has(berry)) {
-      tasted.add(berry)
-      tell(tr(...flavours[berry]), 2400)
-    }
     // An empty hand closes once the last berry, bur or dandelion has gone.
     if (s.finds && !s[s.finds] && !(s.eating < eatTime) && !(s.burThrow < throwTime) && !(s.blowing < blowTime)) putInHand(null)
     if (quarry.step(dt, schedule && !modal.open) && !reduced) dirty = true
@@ -2552,7 +2442,7 @@ async function start() {
       else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds)
       if (dirty) {
         const cat = syncDoor()
-        itemHint(cat)
+        syncAim(cat)
         if (s.mode !== 'map') drawPins()
         syncReset()
         const at = s.mode === 'map' ? spot || chart.view : s
