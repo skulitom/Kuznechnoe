@@ -117,78 +117,106 @@ function streetIron({ scene, roads, roadLookup, H, Batch, surface, assets, seaso
   }
 }
 
-// Small street-level details visible around Yubileynaya and Novostroyek.
-export function streetDetails(context) {
-  const { scene, H, frame, rod, cable, surface, roads, roadLookup, solid, tops } = context
-  streetIron(context)
-  const makeSign = (width, height, draw) =>
-    new T.MeshBasicMaterial({
-      map: surface(width, height, draw),
-      side: T.DoubleSide,
-      transparent: true,
-      alphaTest: 0.25,
-    })
-  const station = makeSign(1024, 240, (c) => {
-    c.fillStyle = '#dfddd2'
-    c.fillRect(0, 12, 1024, 216)
-    c.fillStyle = '#171715'
-    c.font = 'bold 206px Arial'
-    c.textAlign = 'center'
-    c.fillText('КУЗНЕЧНОЕ', 512, 192, 993)
-  })
-  const danger = makeSign(384, 476, (c) => {
-    c.fillStyle = '#1b5085'
-    c.fillRect(0, 0, 384, 476)
-    c.fillStyle = '#b4dce4'
-    c.fillRect(9, 9, 366, 327)
-    c.textAlign = 'center'
-    c.font = 'bold 34px Arial'
-    c.fillStyle = '#193a54'
-    c.fillText('НЕ СТОЙТЕ', 192, 56)
-    c.fillText('У КРАЯ', 192, 95)
-    c.fillText('ПЛАТФОРМЫ', 192, 133)
-    c.fillStyle = '#294461'
-    c.fillRect(134, 164, 126, 121)
-    c.fillRect(39, 293, 308, 14)
-    c.fillStyle = '#e36649'
-    c.fillRect(134, 239, 126, 33)
-    c.fillStyle = '#f2f0d1'
-    for (const x of [144, 204]) c.fillRect(x, 178, 46, 44)
-    c.fillStyle = 'white'
-    c.fillText('ОПАСНО ДЛЯ', 192, 394)
-    c.fillText('ЖИЗНИ!', 192, 440)
-  })
-  function sign(pos, angle, w, h, mat) {
-    const m = new T.Mesh(new T.PlaneGeometry(w, h), mat)
-    m.position.copy(pos)
-    m.rotation.y = angle
-    scene.add(m)
+// The July 2013 boards have a cream enamel panel suspended in an open
+// frame. Keep both sides legible with outward faces and one lit atlas for
+// the nameboards and the smaller warnings at right angles to them.
+function boardPaint(c) {
+  c.fillStyle = '#edead9'
+  c.fillRect(0, 0, 1024, 208)
+  const name = 'КУЗНЕЧНОЕ'
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.font = 'bold 239px Arial'
+  for (let i = 0; i < name.length; i++) {
+    const x = 72 + i * 110
+    c.fillStyle = '#a59f8b'
+    c.fillText(name[i], x + 2, 114, 86)
+    c.fillStyle = '#353638'
+    c.fillText(name[i], x, 111, 86)
+  }
+  for (const x of [10, 1014, 180, 401, 622, 842]) {
+    for (const y of x === 10 || x === 1014 ? [100] : [8, 194]) {
+      c.fillStyle = '#ad9373'
+      c.fillRect(x - 3, y, 6, 9)
+      c.fillStyle = '#5d584e'
+      c.fillRect(x - 3, y, 6, 5)
+    }
+  }
+  c.save()
+  c.translate(4, 214)
+  c.scale(.61, .61)
+  c.textBaseline = 'alphabetic'
+  c.fillStyle = '#1b5085'
+  c.fillRect(0, 0, 384, 476)
+  c.fillStyle = '#b4dce4'
+  c.fillRect(9, 9, 366, 327)
+  c.textAlign = 'center'
+  c.font = 'bold 34px Arial'
+  c.fillStyle = '#193a54'
+  c.fillText('НЕ СТОЙТЕ', 192, 56)
+  c.fillText('У КРАЯ', 192, 95)
+  c.fillText('ПЛАТФОРМЫ', 192, 133)
+  c.fillStyle = '#294461'
+  c.fillRect(134, 164, 126, 121)
+  c.fillRect(39, 293, 308, 14)
+  c.fillStyle = '#e36649'
+  c.fillRect(134, 239, 126, 33)
+  c.fillStyle = '#f2f0d1'
+  for (const x of [144, 204]) c.fillRect(x, 178, 46, 44)
+  c.fillStyle = 'white'
+  c.fillText('ОПАСНО ДЛЯ', 192, 394)
+  c.fillText('ЖИЗНИ!', 192, 440)
+  c.restore()
+}
+
+export function stationBoards({ Batch, frame, rod, scene, surface, tops }) {
+  const faces = new Batch()
+  // The first two corners follow the bottom edge seen by the passenger.
+  function panel(bottomLeft, bottomRight, height, u, v, w, h) {
+    const up = new T.Vector3(0, height, 0)
+    const l = u / 1024, r = (u + w) / 1024, top = 1 - v / 512, bottom = 1 - (v + h) / 512
+    faces.face(
+      [bottomLeft, bottomRight, bottomRight.clone().add(up), bottomLeft.clone().add(up)],
+      0xffffff, [l, bottom, r, bottom, r, top, l, top],
+    )
   }
   for (const u of nameBoards) {
     const [x, z] = railPoint(u, -2.45)
     const { box, local } = frame(x, datum + deck, z, bearing)
-    const white = 0xdad9cd
-    for (const i of [-1.17, 1.17]) rod(local(i, -0.17, 0), local(i, 2.11, 0), 0.05, white)
+    const white = 0xeee9d6, centre = 2.6
     for (const side of [-1, 1]) {
-      box(0, 2.38 + side * 0.454, 0, 3.69, 0.058, 0.098, white)
-      box(1.812 * side, 2.38, 0, 0.066, 0.889, 0.098, white)
-      sign(local(0, 2.38, side * 0.039), side > 0 ? -bearing : Math.PI - bearing, 3.57, 0.827, station)
+      const post = side * 1.17
+      rod(local(post, -0.17, 0), local(post, centre - .43, 0), .05, white)
+      rod(local(post, .17, 0), local(post, .235, 0), .053, 0x983f32)
+      box(0, centre + side * .456, 0, 3.69, .047, .094, white)
+      box(1.812 * side, centre, 0, .066, .885, .094, white)
+      panel(local(-1.783 * side, centre - .368, side * .031),
+        local(1.783 * side, centre - .368, side * .031), .736, 2, 3, 1020, 198)
     }
-    for (let i = -5; i <= 5; i++) box(i * 0.317, 2.38, 0, 0.027, 0.898, 0.053, white)
-    tops.face(
-      [
-        local(-1.85, 2.872, -0.083),
-        local(-1.85, 2.872, 0.083),
-        local(1.85, 2.872, 0.083),
-        local(1.85, 2.872, -0.083),
-      ],
-      white,
-    )
+    // Thin spacers leave daylight above and below the lettering.
+    for (let i = 1; i < 9; i++) box((i - 4.5) * .386, centre, 0, .055, .88, .05, white)
+    tops.face([
+      local(-1.85, centre + .485, -.076), local(-1.85, centre + .485, .076),
+      local(1.85, centre + .485, .076), local(1.85, centre + .485, -.076),
+    ], white)
     const shift = u < 20 ? 4.64 : -13
-    rod(local(shift, 0, 0), local(shift, 2.25, 0), 0.028, 0x78736c)
-    for (const d of [-1, 1])
-      sign(local(shift + d * 0.032, 1.951, 0), (d * Math.PI) / 2 - bearing, 0.52, 0.655, danger)
+    rod(local(shift, 0, 0), local(shift, 2.25, 0), .028, 0x78736c)
+    for (const d of [-1, 1]) {
+      panel(local(shift + d * .032, 1.624, d * .26),
+        local(shift + d * .032, 1.624, -d * .26), .655, 5, 215, 232, 288)
+    }
   }
+  const atlas = surface(1024, 512, boardPaint)
+  atlas.wrapS = atlas.wrapT = T.ClampToEdgeWrapping
+  const boards = faces.finish(scene, atlas, { side: T.FrontSide }, true)
+  boards.material.userData.streetObjects = true
+}
+
+// Small street-level details visible around Yubileynaya and Novostroyek.
+export function streetDetails(context) {
+  const { H, frame, rod, cable, roads, roadLookup, solid } = context
+  streetIron(context)
+  stationBoards(context)
   const [main, width] = roads.find(([, , , name]) => name === 'Юбилейная улица')
   // Individual kerbstones follow the grade at BOTH ends, including the
   // long descent from the square. Keep the gaps at every intersecting path.

@@ -6,6 +6,9 @@ import {
   express,
   islandTrain,
   wirePosts,
+  platformApron,
+  apronHeight,
+  stationSurface,
   accessRamp,
   blueW,
   blueTurn,
@@ -48,7 +51,8 @@ export function platform(ctx) {
     const [x, z] = railPoint(u, w)
     return frame(x, datum, z, bearing + rot)
   }
-  const { box, local } = at(0, 0)
+  const platformFrame = at(0, 0)
+  const { box, local } = platformFrame
   const green = 0xe0ded1,
     iron = 0x4e4b42,
     stone = 0x8b8271,
@@ -67,7 +71,9 @@ export function platform(ctx) {
       p.flatMap(([u, w]) => [u / 4, w / 4]),
     )
   }
-  // Top faces share the weathered concrete and snow shader of the concourse.
+  // The island is concrete. The two passenger decks share the gravel and
+  // asphalt textures of the approach, with worn paint at the track edge.
+  const surfacing = new ctx.Batch()
   for (const [a, b, l, r, h] of [
     [4.33, 57.43, -2.52, 1.9, deck],
     [61.29, 175.63, -2.06, 1.85, lower],
@@ -76,7 +82,8 @@ export function platform(ctx) {
     const len = b - a,
       mid = (b + a) / 2
     box(mid, h - 0.141, (l + r) / 2, len, 0.268, r - l, stone)
-    slab(a, l, b, r, h, 0xd9cebb)
+    if (h === island) slab(a, l, b, r, h, 0xd9cebb)
+    else platformTop(surfacing, local, [[a, l], [a, r], [b, r], [b, l]], () => h, r)
     if (h === lower) box(mid, 0.146, 0, len, 0.299, 3.43, 0x827663)
     else {
       for (let u = a + 0.65; u < b; u += 4.12) {
@@ -85,9 +92,9 @@ export function platform(ctx) {
       }
       box(mid, h - 0.398, (l + r) / 2, len, 0.298, r - l - 0.98, 0x635e54)
     }
-    for (const edge of [l, r]) {
+    for (const edge of h === lower ? [r] : [l, r]) {
       box(mid, h - 0.048, edge, len, 0.105, 0.092, white)
-      box(mid, h + 0.007, edge === l ? l + 0.123 : r - 0.123, len, 0.014, 0.154, white)
+      if (h === island) box(mid, h + 0.007, edge === l ? l + 0.123 : r - 0.123, len, 0.014, 0.154, white)
     }
     if (h === deck) {
       for (let u = a; u < b; u += 4.12) {
@@ -97,8 +104,8 @@ export function platform(ctx) {
       }
     }
     if (h === island) box(mid, h + 0.009, l + 0.425, len, 0.016, 0.079, 0xe3dccc)
-    if (h !== island) box(mid, h + 0.012, r - 0.577, len, 0.018, 0.088, 0xe8dbb8)
-    for (let u = a + 0.6; u < b; u += 2) box(u, h + 0.004, (l + r) / 2, 0.012, 0.008, r - l, 0x726e61)
+    if (h === island)
+      for (let u = a + .6; u < b; u += 2) box(u, h + .004, (l + r) / 2, .012, .008, r - l, 0x726e61)
   }
   line([-19.2, 0.395, 5.65], [18.66, 0.395, 5.65], 0.055, 0x2d6289)
   // Platform-edge watering pipe and numbered distance marker facing the crossing.
@@ -180,7 +187,13 @@ export function platform(ctx) {
       for (const k of [-0.94, 0.94]) box(-1.81 + k, board, w, 0.03, 0.009, 0.03, 0x41392f)
     }
   }
-  approachSurface(ctx, local)
+  platformTop(surfacing, local, [...platformApron].reverse(), apronHeight, 1.85)
+  for (let j = 1; j < platformApron.length; j++) {
+    const [u, w] = platformApron[j - 1], [v, z] = platformApron[j]
+    ctx.solid.face([local(u, -.09, w), local(u, apronHeight(w), w),
+      local(v, apronHeight(z), z), local(v, -.09, z)], stone)
+  }
+  approachSurface(ctx, local, surfacing)
   box(-1.81, 0.158, 1.4, 2.24, 0.306, 0.153, 0xa99f8b)
   for (const [lo, hi] of [
     [4.38, 15.17],
@@ -233,8 +246,8 @@ export function platform(ctx) {
     [8, -12.2, 12, -2],
     // The July 2013 platform view has a nearly continuous broadleaf
     // edge. Leave the passage below the steps and the wire posts clear.
-    [56.4, -8.6, 11.7, 1], [62.9, -10.2, 9.7, 0], [69.6, -8.1, 12.6, 3],
-    [75.4, -8.9, 11.4, 2], [84.1, -9.4, 10.6, 1], [90.8, -7.5, 9.8, 0],
+    [56.4, -8.6, 13.6, 3], [62.9, -10.2, 12.3, 0], [69.6, -8.1, 14.2, 2],
+    [75.4, -8.9, 12.8, 0], [84.1, -9.4, 14.9, 3], [90.8, -7.5, 12.8, 0],
     [99.1, -8.3, 12.5, 2], [109.5, -9.2, 10.2, 3], [120.2, -7.5, 9.1, 0],
     // Dark spruce groups flank the approach opposite the brick store.
     [68.3, -52.3, 17.4, -2], [71.6, -53.1, 14.9, -1], [76.1, -50.2, 16.2, -2],
@@ -291,14 +304,20 @@ export function platform(ctx) {
     box(u - 0.54, 1.27, w, 0.24, 0.29, 2.94, 0x7f4132)
     for (const s of [-0.861, 0.861]) box(u - 0.68, 1.27, w + s, 0.065, 0.261, 0.61, white)
   }
+  platformLighting(platformFrame, line, cable)
+  return updateTrain
+}
+
+export function platformLighting({ local, box, lamp }, line, cable) {
+  const iron = 0x4e4b42
   for (const [i, [u, w]] of wirePosts.entries()) {
-    const wood = 0x4f4238,
+    const wood = 0x7b7161,
       cap = 0xd9d8c7
     const paired = i === 2
     const post = (v, y) => [u + v * (1 - y / 8.96), y, w]
     for (const v of paired ? [0, -1.43] : [0]) {
       line(post(v, -0.19), post(v, 8.92), 0.131, wood)
-      line(post(v, 0.04), post(v, 1.34), 0.135, 0xd8d7cc)
+      line(post(v, 0.04), post(v, 1.34 + stationSurface(u, w)), 0.135, 0xe8e5d8)
     }
     for (const y of [7.7, 8.67]) {
       box(u, y, w, 0.117, 0.131, 3.36, wood)
@@ -316,13 +335,12 @@ export function platform(ctx) {
         }
       }
     }
-    line([u, 5.41, w], [u, 6.49, w + 0.28], 0.041, iron)
-    line([u, 6.49, w + 0.28], [u, 6.886, w + 0.65], 0.046, iron)
-    line([u, 6.86, w + 0.619], [u, 7.07, w + 0.966], 0.105, cap)
-    line([u, 6.97, w + 0.81], [u, 7.33, w + 1.59], 0.09, cap)
-    for (const y of [5.38, 6.35]) line([u, y, w], [u, y + 0.06, w], 0.147, iron)
+    // Use the same light field as the town. The neck rises up the
+    // pole, then turns towards the waiting area between the wires.
+    line([u, 5.36, w], [u, 5.95, w + .15], .038, iron)
+    lamp([u, 5.95, w + .15], [u, 7.08, w + 1.48], 1.04)
+    for (const y of [5.38, 5.89]) line([u, y, w], [u, y + .06, w], .147, iron)
   }
-  return updateTrain
 }
 
 // Soft occlusion on the ballast below the cars, including in overcast
@@ -391,10 +409,19 @@ function ballastShadows({ scene, Batch, surface }) {
   })
 }
 
+// The first texture coordinate is the distance from the track edge.
+// Offset it by two whole repeats to distinguish the asphalt in the shader.
+function platformTop(batch, local, points, height, edge) {
+  batch.face(
+    points.map(([u, w]) => local(u, height(w), w)),
+    0xffffff,
+    points.flatMap(([u, w]) => [2 + (edge - w) / 4.29, u / 6.71]),
+  )
+}
+
 // Worn unsealed approach in the train photograph. The two fine parallel
 // lines are the joints with the concrete kerb alongside the ballast.
-function approachSurface({ Batch, assets, scene, season }, local) {
-  const batch = new Batch()
+function approachSurface({ assets, scene, season }, local, batch) {
   const area = [
     [-23, -2.55],
     [-23, 1.74],
@@ -406,7 +433,8 @@ function approachSurface({ Batch, assets, scene, season }, local) {
     0xffffff,
     area.flatMap(([u, w]) => [w / 4.29, u / 6.71]),
   )
-  const layer = batch.finish(scene, assets.gravel_road)
+  const layer = batch.finish(scene, assets.gravel_road, { polygonOffset: true, polygonOffsetUnits: -1 })
+  layer.material.userData.pavement = true
   layer.material.onBeforeCompile = (s) => {
     s.uniforms.season = season
     s.uniforms.grit = { value: assets.rocky_gravel }
@@ -427,6 +455,17 @@ function approachSurface({ Batch, assets, scene, season }, local) {
    float joint=abs(fract(vMapUv.y*9.)-.5);
    base*=1.-border*.41*smoothstep(.485,.5,joint);
    base*=.37+grain*1.31;
+   if (vMapUv.x > 1.5) {
+     float edge=(vMapUv.x-2.)*4.29;
+     float rough=clamp(.45*dirt+.8*dust+.28*grain,0.,1.);
+     float wear=smoothstep(.17,.5,dust*.6+stones*.48+grain*.24);
+     float x=edge+(grain-.35)*.084+(stones-.3)*.064;
+     float aa=clamp(.55*fwidth(edge),.002,.16);
+     float stripe=1.-smoothstep(.052-aa,.052+aa,abs(x-.577));
+     float curb=1.-smoothstep(.116-aa,.116+aa,x);
+     base=vec3(.39,.344,.291)*clamp(.82+(rough-.5)*2.15+(stones-.3)*.63,.36,1.52);
+     base=mix(base,vec3(.88,.865,.78)*(.65+grain),max(stripe,curb)*(.26+.74*wear));
+   }
    diffuseColor.rgb=mix(base,vec3(.73,.77,.79),season.z*.8);
   `,
       )

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // Interior light is local to the carriage. The two continuous diffusers
@@ -42,18 +43,25 @@ export function cabinMaterial(day) {
   return mat
 }
 
-function backrest(width, height) {
-  const geo = new RoundedBoxGeometry(0.098, height, width, 2, 0.047)
+// The carriage material uses local position and normal only. Share
+// vertices across upholstery seams without smoothing sharp edges.
+function indexed(shape) {
+  shape.deleteAttribute('uv')
+  return mergeVertices(shape, 1e-6)
+}
+
+function backrest(width, height, segments = 2) {
+  const geo = new RoundedBoxGeometry(0.098, height, width, segments, 0.047)
   const pos = geo.attributes.position
   for (let i = 0; i < pos.count; i++) {
     const t = pos.getY(i) / height + 0.5, z = pos.getZ(i)
     pos.setX(i, pos.getX(i) - t * 0.117 + z * z * 0.49)
     pos.setZ(i, z * (1 - t * t * 0.2 - 0.075 * T.MathUtils.smoothstep(t, 0.92, 1)))
   }
-  return geo
+  return indexed(geo)
 }
 
-function windowSeal() {
+function windowSeal(distant = false) {
   const shape = new T.Shape(), hole = new T.Path()
   function outline(path, w, h, r) {
     path.moveTo(w - r, h)
@@ -69,9 +77,10 @@ function windowSeal() {
   outline(shape, 0.783, 0.687, 0.04)
   outline(hole, 0.701, 0.606, 0.126)
   shape.holes.push(hole)
-  return new T.ExtrudeGeometry(shape, {
-    depth: 0.149, bevelThickness: 0.012, bevelSize: 0.011, bevelSegments: 2, curveSegments: 5,
-  }).translate(0, 0, -0.0745)
+  return indexed(new T.ExtrudeGeometry(shape, {
+    bevelEnabled: !distant,
+    depth: 0.149, bevelThickness: 0.012, bevelSize: 0.011, bevelSegments: 2, curveSegments: distant ? 3 : 5,
+  }).translate(0, 0, -0.0745))
 }
 
 // Group identical fittings in one draw per shape. Geometry is shared by
@@ -86,9 +95,15 @@ export function fittings() {
     seal: windowSeal(),
     shell: backrest(0.492, 0.925),
     vinyl: backrest(0.456, 0.866),
-    base: new RoundedBoxGeometry(0.534, 0.109, 0.492, 1, 0.046),
-    cushion: new RoundedBoxGeometry(0.453, 0.079, 0.457, 1, 0.039),
+    base: indexed(new RoundedBoxGeometry(0.534, 0.109, 0.492, 1, 0.046)),
+    cushion: indexed(new RoundedBoxGeometry(0.453, 0.079, 0.457, 1, 0.039)),
     loop: new T.TubeGeometry(loop, 14, 0.021, 7, false),
+    distant: {
+      shell: backrest(0.492, 0.925, 1),
+      vinyl: backrest(0.456, 0.866, 1),
+      seal: windowSeal(true),
+      loop: new T.TubeGeometry(loop, 8, 0.021, 4, false),
+    },
     tube: new T.CylinderGeometry(0.043, 0.043, 1, 10).rotateZ(Math.PI / 2),
   }
 }
@@ -110,15 +125,25 @@ export function fixtures() {
     put('box', x, y, z, colour, w, h, d, new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), roll))
   }
   function finish(group, shapes, material) {
+    const curved = []
     for (const [name, list] of batches) {
       const mesh = new T.InstancedMesh(shapes[name], material, list.length)
       list.forEach(([mat, colour], i) => {
         mesh.setMatrixAt(i, mat)
         mesh.setColorAt(i, new T.Color(colour))
       })
+      if (shapes.distant[name]) curved.push([mesh, shapes[name], shapes.distant[name]])
       group.add(mesh)
     }
     batches.clear()
+    // One choice for a whole coach. The same instance buffers, colours
+    // and seating plan are used at both distances.
+    let simplified = false
+    return far => {
+      if (simplified === far) return
+      simplified = far
+      for (const [mesh, nearShape, farShape] of curved) mesh.geometry = far ? farShape : nearShape
+    }
   }
   return { box, rod, put, finish }
 }

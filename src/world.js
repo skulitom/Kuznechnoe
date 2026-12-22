@@ -479,7 +479,7 @@ export async function createWorld(canvas, townData, progress) {
     railway.update(camera.position, camera)
     rockFloor.showRubble(camera.position)
     cliffs.focus(camera.position)
-    updateTrain(camera.position, state)
+    updateTrain(camera.position, state, camera.projectionMatrix.elements[5] * Math.max(1, canvas.height / 1080))
     updateMarket(camera.position, state, reduced ? null : time)
     updateSunShop(camera.position, state)
     updateOffice(camera.position, state)
