@@ -26,6 +26,7 @@ export function snowBanks({ scene, season, H, Batch }, patches, spring = false) 
     }
   }
   const m = batch.finish(scene).material
+  m.userData.unpainted = true
   m.customProgramCacheKey = () => (spring ? 'thaw' : 'drifts')
   m.onBeforeCompile = (s) => {
     s.uniforms.season = season

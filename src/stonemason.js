@@ -329,6 +329,7 @@ export function stonemason({ scene, frame, H, rod, assets, season, plants, solid
       }
   }
   const fabric = cloth.finish(scene, null, {}, true)
+  fabric.material.userData.unpainted = true
   // Drive the cloth from the same simulation clock as the lake.
   // Pin its hoist to each mast, including at the stripe boundaries.
   const gust = { value: 0 }

@@ -1,0 +1,331 @@
+import { DoubleSide, Matrix4 } from 'three'
+
+// Paint has to land on the wall you see, not on the simplified outline used
+// for walking. Search the triangles of everything that is fixed in place.
+const faces = 64
+const fields = 22 // corners, their normals, the face normal, kind
+const twoSided = 1, unpainted = 2
+const still = new Matrix4()
+const span = 64
+
+function solid({ isMesh, isSkinnedMesh, isInstancedMesh, frustumCulled, material: m, geometry: g }) {
+  return !!isMesh && !isSkinnedMesh && frustumCulled && !Array.isArray(m) &&
+    !!(m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial) &&
+    !m.alphaTest && !m.userData.unpainted && (!m.transparent || !!m.userData.pavement) &&
+    !g.isInstancedBufferGeometry && g.attributes.position?.array instanceof Float32Array && g.attributes.position.itemSize === 3 &&
+    (!isInstancedMesh || !!g.attributes.normal)
+}
+// Distant models swap in a shorter list of faces. Always search the full one.
+const faceList = g => g.userData.lists?.every ?? g.userData.full ?? g.index
+function shown(o) {
+  for (; o; o = o.parent) if (!o.visible) return false
+  return true
+}
+function held(o) {
+  for (; o; o = o.parent) if (o.isCamera) return true
+  return false
+}
+
+export function surfaces(scene) {
+  // Doors, trains, cats and people have a transform of their own. They stop
+  // the spray, but paint would stay behind in the air when they move.
+  const known = new Map(), shared = new WeakMap(), moving = new Set()
+  let work = null, ready = false, local = null
+  const m = new Matrix4()
+
+  function* measure() {
+    const found = []
+    scene.updateMatrixWorld()
+    scene.traverse(o => {
+      if (!o.isMesh || known.has(o) || moving.has(o) || !solid(o)) return
+      if (o.matrixWorld.equals(still)) found.push(o)
+      else if (!o.isInstancedMesh && !held(o)) moving.add(o)
+    })
+    let done = 0
+    for (const mesh of found) {
+      const g = mesh.geometry, p = g.attributes.position.array, index = faceList(g)
+      let box
+      if (mesh.isInstancedMesh) {
+        if (!g.boundingBox) g.computeBoundingBox()
+        const { min, max } = g.boundingBox, n = mesh.instanceMatrix.count, e = mesh.instanceMatrix.array
+        box = new Float32Array(n * 6)
+        for (let i = 0; i < n; i++) {
+          for (let k = 0; k < 3; k++) {
+            const x = e[i * 16 + k], y = e[i * 16 + 4 + k], z = e[i * 16 + 8 + k], c = e[i * 16 + 12 + k]
+            box[i * 6 + k] = c + Math.min(x * min.x, x * max.x) + Math.min(y * min.y, y * max.y) + Math.min(z * min.z, z * max.z)
+            box[i * 6 + 3 + k] = c + Math.max(x * min.x, x * max.x) + Math.max(y * min.y, y * max.y) + Math.max(z * min.z, z * max.z)
+          }
+        }
+        done += n
+      } else {
+        // A road and its snow share a geometry. Ground tiles only share an index.
+        box = shared.get(g)
+        if (!box) {
+          const count = index ? index.count : p.length / 3
+          box = new Float32Array(Math.ceil(count / (3 * faces)) * 6)
+          for (let b = 0, i = 0; i < count; b += 6) {
+            box.fill(Infinity, b, b + 3)
+            box.fill(-Infinity, b + 3, b + 6)
+            for (const end = Math.min(count, i + 3 * faces); i < end; i++) {
+              const v = 3 * (index ? index.array[i] : i)
+              for (let k = 0; k < 3; k++) {
+                const c = p[v + k]
+                if (c < box[b + k]) box[b + k] = c
+                if (c > box[b + 3 + k]) box[b + 3 + k] = c
+              }
+            }
+            if ((done += faces) > 6000) {
+              done = 0
+              yield
+            }
+          }
+          shared.set(g, box)
+        }
+      }
+      const all = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
+      for (let b = 0; b < box.length; b += 6) for (let k = 0; k < 3; k++) {
+        if (box[b + k] < all[k]) all[k] = box[b + k]
+        if (box[b + 3 + k] > all[3 + k]) all[3 + k] = box[b + 3 + k]
+      }
+      known.set(mesh, { box, all, index })
+      local = null
+      if ((done += box.length / 60) > 6000) {
+        done = 0
+        yield
+      }
+    }
+  }
+  // Measure the town a few milliseconds at a time, while a can is near or
+  // in hand. Rooms furnished later join on the next pass.
+  function prepare(ms = 3) {
+    if (ready && !work) return true
+    work ??= measure()
+    for (const end = performance.now() + ms; ;) {
+      if (work.next().done) {
+        work = null
+        return ready = true
+      }
+      if (performance.now() >= end) return ready
+    }
+  }
+
+  // Checking the whole town takes a few milliseconds. Remember the blocks of
+  // this neighbourhood and look through those until the walk leaves it.
+  function neighbourhood(x0, z0, x1, z1) {
+    if (local && x0 > local.x - span && x1 < local.x + span && z0 > local.z - span && z1 < local.z + span) return local.list
+    const x = (x0 + x1) / 2, z = (z0 + z1) / 2
+    const apart = (a, i) => a[i] > x + span || a[i + 3] < x - span || a[i + 2] > z + span || a[i + 5] < z - span
+    local = { x, z, list: [] }
+    for (const [mesh, { box, all, index }] of known) {
+      if (apart(all, 0)) continue
+      const blocks = []
+      for (let b = 0; b < box.length; b += 6) if (!apart(box, b)) blocks.push(b)
+      if (blocks.length) local.list.push({ mesh, box, index, blocks })
+    }
+    return local.list
+  }
+
+  let out = new Float32Array(fields * 2048)
+  function collect(x0, y0, z0, x1, y1, z1) {
+    let n = 0
+    const c = new Float32Array(9), v = [0, 0, 0]
+    const apart = (a, i) => a[i] > x1 || a[i + 3] < x0 || a[i + 2] > z1 || a[i + 5] < z0 || a[i + 1] > y1 || a[i + 4] < y0
+    function face(g, i, index, matrix, flip, kind) {
+      const { position, normal } = g.attributes
+      for (let j = 0; j < 3; j++) {
+        // A mirrored copy lists its corners the other way round.
+        const corner = i + (flip ? (3 - j) % 3 : j)
+        v[j] = index ? index.array[corner] : corner
+        const x = position.array[v[j] * 3], y = position.array[v[j] * 3 + 1], z = position.array[v[j] * 3 + 2]
+        if (matrix) for (let k = 0; k < 3; k++) c[j * 3 + k] = matrix[k] * x + matrix[4 + k] * y + matrix[8 + k] * z + matrix[12 + k]
+        else {
+          c[j * 3] = x
+          c[j * 3 + 1] = y
+          c[j * 3 + 2] = z
+        }
+      }
+      if (Math.min(c[0], c[3], c[6]) > x1 || Math.max(c[0], c[3], c[6]) < x0 ||
+          Math.min(c[1], c[4], c[7]) > y1 || Math.max(c[1], c[4], c[7]) < y0 ||
+          Math.min(c[2], c[5], c[8]) > z1 || Math.max(c[2], c[5], c[8]) < z0) return
+      const ax = c[3] - c[0], ay = c[4] - c[1], az = c[5] - c[2], bx = c[6] - c[0], by = c[7] - c[1], bz = c[8] - c[2]
+      let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx
+      const length = Math.hypot(nx, ny, nz)
+      if (length < 1e-10) return
+      nx /= length
+      ny /= length
+      nz /= length
+      if ((n + 1) * fields > out.length) {
+        const more = new Float32Array(out.length * 2)
+        more.set(out)
+        out = more
+      }
+      const o = n++ * fields
+      out.set(c, o)
+      for (let j = 0; j < 3; j++) {
+        // Boxes and rods are stretched, so their own normals would lean.
+        if (matrix || !normal) {
+          out[o + 9 + j * 3] = nx
+          out[o + 10 + j * 3] = ny
+          out[o + 11 + j * 3] = nz
+        } else {
+          out[o + 9 + j * 3] = normal.getX(v[j])
+          out[o + 10 + j * 3] = normal.getY(v[j])
+          out[o + 11 + j * 3] = normal.getZ(v[j])
+        }
+      }
+      out[o + 18] = nx
+      out[o + 19] = ny
+      out[o + 20] = nz
+      out[o + 21] = kind
+    }
+    for (const { mesh, box, index, blocks } of neighbourhood(x0, z0, x1, z1)) {
+      const g = mesh.geometry, kind = mesh.material.side === DoubleSide ? twoSided : 0
+      let visible
+      for (const b of blocks) {
+        if (apart(box, b)) continue
+        visible ??= shown(mesh)
+        if (!visible) break
+        if (mesh.isInstancedMesh) {
+          // Batches pick the list for the current distance, and this is close.
+          const near = faceList(g), count = (near ?? g.attributes.position).count
+          m.fromArray(mesh.instanceMatrix.array, b / 6 * 16)
+          const flip = m.determinant() < 0
+          for (let i = 0; i < count; i += 3) face(g, i, near, m.elements, flip, kind)
+        } else {
+          const i = b / 6 * faces * 3
+          const end = Math.min(index ? index.count : g.attributes.position.count, i + faces * 3)
+          for (let k = i; k < end; k += 3) face(g, k, index, null, false, kind)
+        }
+      }
+    }
+    for (const mesh of moving) {
+      if (!mesh.parent) {
+        moving.delete(mesh)
+        continue
+      }
+      const g = mesh.geometry
+      if (!g.boundingSphere) g.computeBoundingSphere()
+      const { center, radius } = g.boundingSphere, e = mesh.matrixWorld.elements
+      const r = radius * mesh.matrixWorld.getMaxScaleOnAxis()
+      const x = e[0] * center.x + e[4] * center.y + e[8] * center.z + e[12]
+      const y = e[1] * center.x + e[5] * center.y + e[9] * center.z + e[13]
+      const z = e[2] * center.x + e[6] * center.y + e[10] * center.z + e[14]
+      if (x - r > x1 || x + r < x0 || y - r > y1 || y + r < y0 || z - r > z1 || z + r < z0 || !shown(mesh)) continue
+      const index = faceList(g), count = (index ?? g.attributes.position).count
+      const kind = unpainted + (mesh.material.side === DoubleSide ? twoSided : 0)
+      for (let i = 0; i < count; i += 3) face(g, i, index, e, mesh.matrixWorld.determinant() < 0, kind)
+    }
+    return { data: out.slice(0, n * fields), count: n }
+  }
+  return {
+    prepare, collect,
+    // Look for furniture added since the last pass.
+    refresh() { if (ready) work ??= measure() },
+    get ready() { return ready },
+    get size() { return known.size },
+  }
+}
+
+// Narrow a set down to the faces that reach into a smaller box.
+export function within({ data, count }, x0, y0, z0, x1, y1, z1) {
+  const kept = []
+  for (let o = 0; o < count * fields; o += fields) {
+    if (Math.min(data[o], data[o + 3], data[o + 6]) <= x1 && Math.max(data[o], data[o + 3], data[o + 6]) >= x0 &&
+        Math.min(data[o + 1], data[o + 4], data[o + 7]) <= y1 && Math.max(data[o + 1], data[o + 4], data[o + 7]) >= y0 &&
+        Math.min(data[o + 2], data[o + 5], data[o + 8]) <= z1 && Math.max(data[o + 2], data[o + 5], data[o + 8]) >= z0) kept.push(o)
+  }
+  const part = new Float32Array(kept.length * fields)
+  kept.forEach((o, i) => part.set(data.subarray(o, o + fields), i * fields))
+  return { data: part, count: kept.length }
+}
+
+// Nearest face in front of a ray. A sheet with two sides turns to face you.
+export function cast({ data, count }, x, y, z, dx, dy, dz, far) {
+  let near = far, hit = -1, side = 1
+  for (let i = 0; i < count; i++) {
+    const o = i * fields
+    const facing = data[o + 18] * dx + data[o + 19] * dy + data[o + 20] * dz
+    if (facing > -1e-6 && !(data[o + 21] & twoSided && facing > 1e-6)) continue
+    const px = data[o] - x, py = data[o + 1] - y, pz = data[o + 2] - z
+    const t = (px * data[o + 18] + py * data[o + 19] + pz * data[o + 20]) / facing
+    if (!(t > .02 && t < near)) continue
+    // Same side of all three edges.
+    const hx = x + dx * t, hy = y + dy * t, hz = z + dz * t
+    let inside = 0
+    for (let j = 0; j < 3; j++) {
+      const a = o + j * 3, b = o + (j + 1) % 3 * 3
+      const ex = data[b] - data[a], ey = data[b + 1] - data[a + 1], ez = data[b + 2] - data[a + 2]
+      const wx = hx - data[a], wy = hy - data[a + 1], wz = hz - data[a + 2]
+      const s = (ey * wz - ez * wy) * data[o + 18] + (ez * wx - ex * wz) * data[o + 19] + (ex * wy - ey * wx) * data[o + 20]
+      inside += s >= -1e-9 ? 1 : s <= 1e-9 ? -1 : 0
+    }
+    if (Math.abs(inside) < 3) continue
+    near = t
+    hit = o
+    side = facing < 0 ? 1 : -1
+  }
+  if (hit < 0) return
+  return { distance: near, x: x + dx * near, y: y + dy * near, z: z + dz * near, holds: !(data[hit + 21] & unpainted),
+    nx: data[hit + 18] * side, ny: data[hit + 19] * side, nz: data[hit + 20] * side }
+}
+
+// Press a square stamp onto the faces around a point and trim it to their
+// edges. It follows bricks, corrugation and boulders and never hangs off.
+// Calls corner(x, y, z, nx, ny, nz, u, v) three times for each triangle.
+export function stamp({ data, count }, dab, turn, corner) {
+  const { x, y, z, nx, ny, nz, r } = dab
+  const depth = .03 + .5 * r
+  let tx = ny, ty = -nx, tz = 0
+  if (Math.abs(nz) > .7) {
+    tx = 0
+    ty = nz
+    tz = -ny
+  }
+  const l = Math.hypot(tx, ty, tz)
+  tx /= l
+  ty /= l
+  tz /= l
+  const bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx
+  const c = Math.cos(turn), s = Math.sin(turn)
+  const u = [tx * c + bx * s, ty * c + by * s, tz * c + bz * s], v = [bx * c - tx * s, by * c - ty * s, bz * c - tz * s]
+  const limits = [r, r, depth]
+  let triangles = 0
+  for (let i = 0; i < count; i++) {
+    const o = i * fields
+    if (data[o + 21] & unpainted) continue
+    let facing = data[o + 18] * nx + data[o + 19] * ny + data[o + 20] * nz, side = 1
+    if (facing < 0 && data[o + 21] & twoSided) {
+      facing = -facing
+      side = -1
+    }
+    if (facing < .3) continue
+    let shape = []
+    for (let j = 0; j < 3; j++) {
+      const px = data[o + j * 3] - x, py = data[o + j * 3 + 1] - y, pz = data[o + j * 3 + 2] - z
+      shape.push([px * u[0] + py * u[1] + pz * u[2], px * v[0] + py * v[1] + pz * v[2], px * nx + py * ny + pz * nz,
+        data[o + 9 + j * 3] * side, data[o + 10 + j * 3] * side, data[o + 11 + j * 3] * side])
+    }
+    if (side < 0) shape.reverse()
+    for (let axis = 0; axis < 3 && shape.length; axis++) for (const sign of [1, -1]) {
+      const limit = limits[axis], kept = []
+      for (let j = 0; j < shape.length; j++) {
+        const a = shape[j], b = shape[(j + 1) % shape.length]
+        const p = limit - sign * a[axis], q = limit - sign * b[axis]
+        if (p >= 0) kept.push(a)
+        if (p >= 0 !== q >= 0) kept.push(a.map((value, k) => value + (b[k] - value) * p / (p - q)))
+      }
+      shape = kept
+    }
+    for (let j = 2; j < shape.length; j++) {
+      triangles++
+      for (const [a, b, w, fx, fy, fz] of [shape[0], shape[j - 1], shape[j]]) {
+        // Lift off the surface by its own normal to clear it at a glance.
+        const lift = .0025 * side
+        corner(x + u[0] * a + v[0] * b + nx * w + data[o + 18] * lift,
+          y + u[1] * a + v[1] * b + ny * w + data[o + 19] * lift,
+          z + u[2] * a + v[2] * b + nz * w + data[o + 20] * lift, fx, fy, fz, a / r, b / r)
+      }
+    }
+  }
+  return triangles
+}

@@ -39,7 +39,7 @@ export function crossingSnow(batch, scene, assets, season, deck, trackGeometry) 
 }
 
 function snowMaterial(mesh, season, deck) {
-  mesh.material.userData.pavement = true
+  mesh.material.userData.pavement = mesh.material.userData.unpainted = true
   mesh.material.customProgramCacheKey = () => 'crossing-snow-' + deck
   mesh.material.onBeforeCompile = (shader) => {
     shader.uniforms.weather = season

@@ -4,6 +4,7 @@ import { skies, periods, events } from './conditions.js'
 import { partySize } from './partyPlayers.js'
 import { blastCooldown } from './quarry.js'
 import { readRocket, readDrop, withinReach } from './fireworks.js'
+import { canIds, sprayReach } from './sprayPlan.js'
 
 // One invite per group. The server sees a random routing ID. The second
 // half of the invite is checked over the data channel before sending a pose.
@@ -37,6 +38,7 @@ export function position(s, player) {
     ...(s.snowball && { snowball: true }),
     ...(s.rocket && { rocket: true }),
     ...(s.sparkler && { sparkTime: round(s.sparkTime || 0), ...(s.reaching && { stroke: s.stroke }) }),
+    ...(s.can && { can: canIds.indexOf(s.can), ...(s.spraying && { spray: round(s.spraying) }) }),
     ...(s.planted && { planted: { x: round(s.planted.x), y: round(s.planted.y), z: round(s.planted.z) } }),
     depth: round(s.immersion),
     upper: !!s.sunUpper,
@@ -81,7 +83,13 @@ export function readPosition(raw) {
   if (p.lens === true) pose.lens = true
   else if (p.snowball === true) pose.snowball = true
   else if (p.rocket === true) pose.rocket = true
-  else if (inside(p.sparkTime, 0, sparkLife)) {
+  else if (Number.isInteger(p.can) && canIds[p.can]) {
+    pose.can = canIds[p.can]
+    if (inside(p.spray, .01, sprayReach)) {
+      pose.spray = p.spray
+      pose.reaching = true
+    }
+  } else if (inside(p.sparkTime, 0, sparkLife)) {
     pose.sparkler = true
     pose.sparkTime = p.sparkTime
     if (p.sparkTime && Number.isInteger(p.stroke) && inside(p.stroke, 0, 255)) {
@@ -125,7 +133,7 @@ const guestSlots = Array.from({ length: partySize - 1 }, (_, i) => i + 1)
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onBlast, onLightning, onRocket, onPickup, onItems, tvTime, onTV, conditions, onConditions }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onPickup, onItems, tvTime, onTV, conditions, onConditions }) {
   let room = null
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
@@ -365,6 +373,17 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           onRocket?.(shot)
           return
         }
+        // The host collects everyone's paint and passes it on in order.
+        if (data.startsWith('paint ')) {
+          if (!link.ready) return
+          const now = Date.now()
+          link.paint = Math.min(240, (link.paint ?? 240) + (now - (link.painted ?? now)) * .06)
+          link.painted = now
+          if (link.paint < 1) return
+          link.paint--
+          onPaint?.(data.slice(6), link)
+          return
+        }
         if (data.startsWith('throw ')) {
           const origin = link.ready && readPosition(data.slice(6))
           if (origin && Date.now() >= (link.throws?.get(source) ?? 0)) {
@@ -444,6 +463,12 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           conn.send(message)
           link.lastSend = now
           link.lastPose = message
+        }
+        // Late joiners get the older strokes first, a few packets at a time.
+        for (let i = 0; i < 3 && link.ready && nextPaint && canSend(conn); i++) {
+          const strokes = nextPaint(link, !host)
+          if (!strokes) break
+          conn.send('paint ' + strokes)
         }
         if (!host && r.edits) {
           conn.send('sky ' + JSON.stringify(r.edits))

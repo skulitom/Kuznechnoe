@@ -13,6 +13,7 @@ import { marshRing } from './railMarsh.js'
 import { bogLake } from './volkovskoye.js'
 import { beachReeds } from './shoreAccess.js'
 import { atSpillway, culvertInlet } from './shoreline.js'
+import { rattleBeat } from './sprayPlan.js'
 
 const clamp = (x) => Math.max(0, Math.min(1, x))
 // The floor is dry from the outer sliding doors, including the vestibule.
@@ -348,6 +349,79 @@ function fizz(context) {
   return buffer
 }
 
+// Paint leaving a nozzle: a bright rush of air over a softer body, with the
+// uneven pressure of an old can. Loops without a seam.
+export function sprayHiss(context) {
+  const rate = 32000, length = rate * 2, blend = rate * .15
+  const buffer = context.createBuffer(1, length, rate), wave = buffer.getChannelData(0)
+  let low = 0, body = 0, seed = 9173, flutter = 0, drift = 0
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2147483648 - 1
+  const noise = new Float32Array(length + blend)
+  for (let i = 0; i < noise.length; i++) {
+    const white = random()
+    low += .42 * (white - low)
+    body += .11 * (white - body)
+    if (i % 400 === 0) drift = random()
+    flutter += .0022 * (drift - flutter)
+    noise[i] = ((white - low) * .56 + (low - body) * .3 + body * .12) * (1 + .5 * flutter)
+  }
+  // Overlap the ends so the loop has no seam.
+  for (let i = 0; i < length; i++) {
+    const f = Math.min(1, i / blend)
+    wave[i] = noise[i] * Math.sqrt(f) + (i < blend ? noise[length + i] * Math.sqrt(1 - f) : 0)
+  }
+  return buffer
+}
+
+// The steel ball in the tin. It strikes one end, then the other, and skips
+// a little after each blow. The first strike is at the first turn of the hand.
+export function canRattle(context, take = 0) {
+  const rate = 32000, buffer = context.createBuffer(1, rate * 1.15, rate)
+  const wave = buffer.getChannelData(0)
+  let seed = 4001 + 977 * take
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  function strike(start, level, end) {
+    // The base rings lower than the shoulder.
+    const pitch = (end ? 1 : .83) * (.975 + .05 * random())
+    const modes = [[1480, .5, 34], [2630, 1, 52], [3890, .7, 70], [5710, .45, 105], [8230, .22, 160]]
+    const phases = modes.map(() => random() * 6.28)
+    for (let i = Math.floor(start * rate), t = 0; i < wave.length && t < .13; i++, t += 1 / rate) {
+      let v = (random() * 2 - 1) * .7 * Math.exp(-1500 * t) + .5 * Math.sin(2 * Math.PI * 340 * t) * Math.exp(-70 * t)
+      modes.forEach(([tone, gain, decay], k) => {
+        v += gain * Math.sin(2 * Math.PI * tone * pitch * t + phases[k]) * Math.exp(-decay * t)
+      })
+      wave[i] += level * Math.min(1, t * 6000) * v
+    }
+  }
+  for (let k = 0; k < 9; k++) {
+    const start = .12 + rattleBeat * k + .012 * random(), level = (.085 + .035 * random()) * (k > 6 ? .55 : 1)
+    strike(start, level, k % 2)
+    strike(start + .021 + .012 * random(), level * .38, k % 2)
+    if (random() > .4) strike(start + .044 + .01 * random(), level * .18, k % 2)
+  }
+  return buffer
+}
+
+// Short sounds of plastic on tin. The valve opens with a spit of paint, and
+// a cap comes off and snaps on again.
+export function capSound(context, valve) {
+  const rate = 32000, buffer = context.createBuffer(1, rate * (valve ? .09 : .2), rate)
+  const wave = buffer.getChannelData(0)
+  let seed = 733, low = 0
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2147483648 - 1
+  const taps = valve ? [[.002, 900, .1]] : [[.004, 1150, .12], [.115, 1720, .17], [.123, 2600, .08]]
+  for (let i = 0; i < wave.length; i++) {
+    const white = random(), t = i / rate
+    low += .3 * (white - low)
+    if (valve) wave[i] = (white - low) * .16 * Math.min(1, t * 700) * Math.exp(-46 * t)
+    for (const [start, tone, level] of taps) {
+      const u = t - start
+      if (u > 0) wave[i] += level * Math.exp(-190 * u) * (Math.sin(2 * Math.PI * tone * u) + .4 * low)
+    }
+  }
+  return buffer
+}
+
 export function walkAmbience(data, state, notify) {
   const Context = window.AudioContext || window.webkitAudioContext
   const mixAt = natureMap(data)
@@ -415,6 +489,47 @@ export function walkAmbience(data, state, notify) {
     src.connect(gain).connect(master)
     src.start()
     sparkSound = { src, gain }
+  }
+  // A hiss while the nozzle is held. A thin cap whistles, a wide one roars.
+  let hiss, takes = 0
+  const caps = [{ rate: 1.24, tone: 6400, gain: .1 }, { rate: 1, tone: 4300, gain: .15 }, { rate: .8, tone: 2300, gain: .21 }]
+  function syncSpray() {
+    if (!!hiss === !!state.spraying) return
+    const time = context.currentTime
+    if (hiss) {
+      // The pressure falls away rather than stopping dead.
+      hiss.gain.gain.cancelScheduledValues(time)
+      hiss.gain.gain.setTargetAtTime(0, time, .022)
+      hiss.src.playbackRate.setTargetAtTime(hiss.src.playbackRate.value * .72, time, .03)
+      hiss.src.stop(time + .16)
+      hiss = null
+      return
+    }
+    const cap = caps[state.nozzle ?? 1]
+    const src = context.createBufferSource(), gain = context.createGain(), tone = context.createBiquadFilter()
+    src.buffer = fireBuffers.spray ??= sprayHiss(context)
+    src.loop = true
+    src.playbackRate.value = cap.rate * (.98 + .04 * Math.random())
+    tone.type = 'peaking'
+    tone.frequency.value = cap.tone
+    tone.Q.value = .8
+    tone.gain.value = 7
+    // A burst as the valve opens, then a steady flow.
+    gain.gain.setValueAtTime(0, time)
+    gain.gain.linearRampToValueAtTime(cap.gain * 1.45, time + .018)
+    gain.gain.setTargetAtTime(cap.gain, time + .018, .05)
+    src.connect(tone).connect(gain).connect(master)
+    src.start(0, Math.random() * 1.9)
+    playOnce(fireBuffers.valve ??= capSound(context, true))
+    hiss = { src, gain }
+  }
+  function rattle() {
+    if (!active || state.mode !== 'walk') return
+    const take = takes++ % 3
+    playOnce(fireBuffers['rattle' + take] ??= canRattle(context, take))
+  }
+  function capClick() {
+    if (active && state.mode === 'walk') playOnce(fireBuffers.cap ??= capSound(context, false))
   }
   function firework(kind, point) {
     if (!active || state.mode !== 'walk') return
@@ -680,6 +795,7 @@ export function walkAmbience(data, state, notify) {
   function update(time, onRoof = false) {
     if (!active) return
     syncSparkler()
+    syncSpray()
     if (mix?.store && !onRoof) tracks.get('store')?.scan?.(time, state)
     const { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading } = state
     const air = onRoof ? 0 : airing(state)
@@ -716,6 +832,8 @@ export function walkAmbience(data, state, notify) {
         stopThunder()
         sparkSound?.src.stop(context.currentTime + .09)
         sparkSound = null
+        hiss?.src.stop(context.currentTime + .09)
+        hiss = null
         for (const src of playing) src.stop(context.currentTime + .09)
         playing.clear()
         shot?.source.stop(context.currentTime + .12)
@@ -790,6 +908,8 @@ export function walkAmbience(data, state, notify) {
     update,
     footfall,
     snowEffect,
+    rattle,
+    capClick,
     firework,
     thunder,
     purr,

@@ -606,6 +606,7 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       }
       g.setAttribute('fillDepth', mask)
       g.setIndex(near)
+      g.userData.full = near
       g.computeBoundingSphere()
       const m = new T.Mesh(g, mat)
       m.matrixAutoUpdate = false

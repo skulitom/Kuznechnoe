@@ -9,7 +9,7 @@ import './together.css'
 
 const el = (id) => document.getElementById(id)
 
-export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, invalidate, onConditions, onThrow, onBlast, onLightning, onRocket, onPickup, onSpark, onTV }) {
+export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onPickup, onSpark, onTV }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   const others = []
@@ -143,6 +143,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     conditions: () => s,
     onConditions,
     onThrow,
+    onPaint,
+    nextPaint,
     onRocket,
     onPickup,
     onItems: invalidate,
@@ -161,7 +163,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const current = { ...p, slot }
       if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => current[k] !== old[k])) {
         entry.moving = 0.64
-        if (old && ((p.lens && !old.lens) || (p.rocket && !old.rocket) || (p.sparkler && !old.sparkler) || (p.snowball && !old.snowball))) {
+        if (old && ((p.lens && !old.lens) || (p.rocket && !old.rocket) || (p.sparkler && !old.sparkler) || (p.snowball && !old.snowball) || (p.can && p.can !== old.can))) {
           entry.incoming = 0
           if (!reduced) entry.pickup = .3
         }

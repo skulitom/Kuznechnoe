@@ -895,6 +895,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     },
     snowBlocked: (x, y, z) => !!obstacle(x, z, true, y) || y <= (roof?.height(x, z, true) ?? -Infinity),
     velocity: () => ({ x: vx, z: vz, up: vy }),
+    waterAt,
     get climbing() { return !!grip || pulling },
     get onRoof() { return Number.isFinite(roofY) && !s.jump },
   }

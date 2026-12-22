@@ -240,7 +240,7 @@ export function gridIndex(geometry, stride) {
 // Precomputed lists share the original positions, colours and normals.
 // Select per camera, including when the lake switches to its own view.
 export function preparedDetail(mesh, size, simplified) {
-  const { geometry } = mesh, full = geometry.index
+  const { geometry } = mesh, full = geometry.userData.full = geometry.index
   geometry.computeBoundingSphere()
   const sphere = new T.Sphere()
   mesh.onBeforeRender = (renderer, scene, camera) => {

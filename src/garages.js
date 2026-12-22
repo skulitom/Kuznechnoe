@@ -32,6 +32,8 @@ function makeDoors(H, at, W, paints, reach, bayWidth) {
   })
 }
 
+// Thickness of the concrete laid over the levelled ground.
+export const workshopSlab = 0.083
 export function workshops(H) {
   const colours = [
     0xae4635, 0x557975, 0x817771, 0x646669, 0x8c7570, 0x109699, 0xad3d32, 0x836f6a, 0x5b675d, 0x79433a,
@@ -368,7 +370,7 @@ export function garageLane({
       }
       const point = (t, w) => {
         const [X, Z] = at(u + t, w)
-        return [X, height(t, w, H(X, Z)) + (nov ? 0.083 : 0.068), Z]
+        return [X, height(t, w, H(X, Z)) + (nov ? workshopSlab : 0.068), Z]
       }
       // Evaluate the wedge and the on-foot height from exactly the same function.
       const cuts = [

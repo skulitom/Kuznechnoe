@@ -1,6 +1,7 @@
 import { indoors } from './ambience.js'
 import { eyeHeight } from './walk.js'
 import { walkers, partySize } from './partyPlayers.js'
+import { isCan } from './sprayPlan.js'
 
 export const printLife = 20
 export const maxPrints = 256
@@ -91,6 +92,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false) {
     s.rocket = item === 'rocket'
     s.sparkler = item === 'sparkler'
     s.snowball = item === 'snowball'
+    s.can = isCan(item) ? item : null
     thrown = -1
     picked = time
   }
@@ -117,7 +119,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false) {
     for (const track of trails) track(null)
   }
   function action() {
-    if (s.mode !== 'walk' || s.season !== 3 || s.seat || s.wave || s.binoculars || s.lens || s.rocket || s.sparkler ||
+    if (s.mode !== 'walk' || s.season !== 3 || s.seat || s.wave || s.binoculars || s.lens || s.rocket || s.sparkler || s.can ||
         s.swimming || player.climbing || indoors(s.x, s.z)) return
     if (s.snowball) return 'throw'
     if (!s.jump && !player.onRoof && snowTarget(s)) return 'scoop'

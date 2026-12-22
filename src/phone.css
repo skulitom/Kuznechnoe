@@ -635,6 +635,9 @@ dialog.phone::backdrop {
 .item .entry > svg {
   flex: none;
 }
+.item .entry[style] > svg {
+  color: color-mix(in srgb, var(--paint) 74%, white);
+}
 .item .entry {
   background: none;
   padding: 1px 0 10px;

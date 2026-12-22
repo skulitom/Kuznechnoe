@@ -515,6 +515,7 @@ export function fountainCourt({
     )
   }
   const litter = fallen.finish(scene)
+  litter.material.userData.unpainted = true
   litter.material.onBeforeCompile = (shader) => {
     shader.uniforms.season = season
     shader.vertexShader =

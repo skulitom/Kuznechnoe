@@ -2,15 +2,17 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { rocketModel } from './rocketModel.js'
 import { sparklerModel } from './sparklerView.js'
+import { canModel, nozzle } from './sprayTin.js'
 import { jacketColor } from './partyPlayers.js'
+import { rattleBeat } from './sprayPlan.js'
 
 const wool = new T.MeshLambertMaterial({ color: 0x334b64 })
 const trim = new T.MeshLambertMaterial({ color: 0xffbf54 })
 const grips = {}
 
 // Local -Z points away from the walker. Shape the glove around the actual
-// stick or ball, then use the same mesh at the camera and on other walkers.
-function glove(rocket) {
+// stick, can or ball, then use the same mesh at the camera and on other walkers.
+function glove(shape) {
   const parts = []
   function oval(x, y, z, w, h, d) {
     parts.push(new T.SphereGeometry(1, 16, 10).scale(w, h, d).translate(x, y, z))
@@ -20,7 +22,22 @@ function glove(rocket) {
     parts.push(new T.TubeGeometry(curve, 14, radius, 10))
     oval(...points.at(-1), radius, radius, radius)
   }
-  if (rocket) {
+  if (shape === 'can') {
+    // Three fingers and the thumb close around the tin. The index finger
+    // rests on the nozzle.
+    const wrap = (degrees, y, r = .046) => {
+      const a = degrees * Math.PI / 180
+      return [r * Math.cos(a), y, -r * Math.sin(a)]
+    }
+    oval(.056, -.012, .012, .027, .058, .045)
+    oval(.05, -.03, .034, .03, .046, .034)
+    for (let i = 0; i < 3; i++) {
+      const y = .004 - .027 * i
+      finger(.0135, wrap(-12, y, .056), wrap(35, y, .049), wrap(85, y - .001), wrap(135, y - .003), wrap(182 - 6 * i, y - .005))
+    }
+    finger(.0165, wrap(-34, .0, .06), wrap(-68, .008, .053), wrap(-104, .01, .05), wrap(-138, .008, .049))
+    finger(.0128, [.058, .026, .004], [.05, .068, -.006], [.03, .1, -.004], [.006, .108, .001])
+  } else if (shape) {
     oval(.035, 0, 0, .028, .055, .049)
     oval(.034, -.01, .035, .034, .043, .042)
     for (let i = 0; i < 4; i++) {
@@ -44,11 +61,19 @@ function glove(rocket) {
   return mergeGeometries(parts)
 }
 
-export function carryHand(rocket, item) {
+// A hand holds a rocket or a stick (true), a can, or cradles something (false).
+export function carryHand(shape, item) {
   const hand = new T.Group()
-  grips[rocket] ??= glove(rocket)
-  hand.add(new T.Mesh(grips[rocket], wool), item ?? rocketModel())
+  grips[shape] ??= glove(shape)
+  hand.add(new T.Mesh(grips[shape], wool), item ?? rocketModel())
   return hand
+}
+const canGrip = -.098
+export function sprayHand(id) {
+  // Turn the label towards the eye. The nozzle still points ahead.
+  const can = canModel(id, false, .42)
+  can.position.y = canGrip
+  return carryHand('can', can)
 }
 
 // The palm cradles the right barrel. Bake both barrels, the hinge and
@@ -103,6 +128,7 @@ export function binocularHand() {
 }
 
 export function carryView(camera, ball) {
+  const tip = new T.Vector3()
   const sleeve = new T.MeshLambertMaterial()
   const group = new T.Group()
   const arm = new T.Group()
@@ -120,10 +146,12 @@ export function carryView(camera, ball) {
   band(-.028, .004, .054, .055, trim)
   arm.rotation.set(-.82, 0, .48)
   let fist, palm, wand, spark, binoculars
+  const tins = new Map()
   return (s, play, visible, slot, reduced) => {
-    const rocket = !!s.rocket, sparkler = !!s.sparkler
+    const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can
+    camera.userData.nozzle = null
     const follow = !reduced && play?.release < .23
-    group.visible = visible && (rocket || sparkler || !!s.lens || !!s.snowball || follow)
+    group.visible = visible && (rocket || sparkler || can || !!s.lens || !!s.snowball || follow)
     if (!group.visible) return
     if (rocket && !fist) {
       fist = carryHand(true)
@@ -138,17 +166,23 @@ export function carryView(camera, ball) {
       binoculars = binocularHand()
       group.add(binoculars)
     }
-    if (!rocket && !sparkler && !s.lens && !palm) {
+    if (can && !tins.has(s.can)) {
+      tins.set(s.can, sprayHand(s.can))
+      group.add(tins.get(s.can))
+    }
+    if (!rocket && !sparkler && !can && !s.lens && !palm) {
       palm = carryHand(false, ball)
       group.add(palm)
     }
     if (fist) fist.visible = rocket
     if (wand) wand.visible = sparkler
     if (binoculars) binoculars.visible = !!s.lens
-    if (palm) palm.visible = !rocket && !sparkler && !s.lens
+    for (const [id, tin] of tins) tin.visible = s.can === id
+    if (palm) palm.visible = !rocket && !sparkler && !can && !s.lens
     ball.visible = !!s.snowball
     sleeve.color.setHex(jacketColor(slot))
     if (rocket || sparkler) arm.position.set(.039, -.023, .05)
+    else if (can) arm.position.set(.068, -.052, .058)
     else arm.position.set(.033, -.081, .052)
 
     // Bring the new item up from below the frame, briefly towards the
@@ -176,6 +210,18 @@ export function carryView(camera, ball) {
       group.position.set(h * (.62 * camera.aspect * (1 - extend) + Math.sin(.72) * tip * extend),
         h * ((-.66 + .18 * narrow) * (1 - extend) - Math.cos(.72) * Math.cos(.41) * tip * extend),
         -.43 - .079 * extend)
+    } else if (can) {
+      // Raise the tin towards the line of sight while the paint is flowing.
+      const extend = reduced ? Number(!!s.spraying) : s.canReach || 0
+      group.scale.setScalar(h * Math.min(2.45, camera.aspect * 3.1))
+      group.position.set(h * camera.aspect * (.6 - .05 * narrow - .17 * extend), h * (-.6 + .17 * narrow + .1 * extend), -.43 - .1 * extend)
+      // A few quick shakes to loosen the paint, in time with the rattle.
+      const age = reduced ? 1 : s.canAge ?? 1
+      const shake = T.MathUtils.smoothstep(age, .06, .16) * (1 - T.MathUtils.smoothstep(age, .72, .92)) * (1 - extend)
+      const beat = Math.cos(Math.PI * (age - .12) / rattleBeat)
+      group.position.y += h * .055 * shake * beat
+      group.rotation.set(.1 - .16 * extend + .12 * shake * beat, .16 + .12 * extend, .13 - .05 * extend + .07 * shake * beat)
+      arm.rotation.set(-.78 - .1 * extend, 0, .5 - .08 * extend)
     } else {
       arm.rotation.set(-.82, 0, .48)
       const rest = rocket ? .79 + .22 * narrow : .91 + .16 * narrow
@@ -188,5 +234,10 @@ export function carryView(camera, ball) {
     group.position.y += h * (.09 * present - .59 * (1 - lift))
     group.rotation.x -= .36 * (1 - lift)
     group.rotation.z += .08 * present
+    if (can) {
+      group.updateMatrix()
+      const [x, y, z] = nozzle
+      camera.userData.nozzle = tip.set(x, y + canGrip, z).applyMatrix4(group.matrix)
+    }
   }
 }

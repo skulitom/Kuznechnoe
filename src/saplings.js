@@ -155,6 +155,7 @@ export function saplings(scene, groups, H, season, rand, small, overcast) {
   for (const [kind, trees] of groups.entries()) {
     const { geometry, far, outline } = seedling(kind, rand)
     const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
+    mat.userData.unpainted = true
     // Hide deciduous leaves in both the colour and shadow passes.
     function seasonal(s, depth) {
       s.uniforms.season = season

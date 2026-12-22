@@ -4,6 +4,9 @@ import { fireworkView } from './fireworkView.js'
 import { newYear } from './newYear.js'
 import { lightningView } from './lightning.js'
 import { droppedRockets } from './rocketModel.js'
+import { sprayView } from './sprayView.js'
+import { surfaces } from './surfaces.js'
+import { partySize } from './partyPlayers.js'
 import { tremor } from './quarry.js'
 import { seatView } from './seating.js'
 import { television } from './television.js'
@@ -255,6 +258,7 @@ export async function createWorld(canvas, townData, progress) {
   const wild = wildPlants(scene, patches, season, overcast, breeze, small)
   const cats = neighbourhoodCats(scene, H, roads)
   walks.clear() // Only the packed GPU data is needed after planting.
+  const spray = sprayView(scene, camera, H, partySize - 1)
   const showSnow = snowView(scene, camera, roads, reduced)
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
@@ -358,6 +362,7 @@ export async function createWorld(canvas, townData, progress) {
       camera.rotateZ(kick.roll)
     }
     showSnow(state, snow, !state.wave && !state.binoculars && !cats.petting, slot)
+    spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
     showDrops(drops)
     if (state.wave && !showWave) showWave = waveView(camera)
@@ -427,6 +432,8 @@ export async function createWorld(canvas, townData, progress) {
     cats,
     tv,
     ship,
+    spray,
+    surfaces: surfaces(scene),
     data,
     addVisitor(model) {
       visitors.push(model)

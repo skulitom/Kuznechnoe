@@ -1,0 +1,524 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import * as T from 'three'
+import { aimedAt, canIds, cans, canTall, dabRadius, isCan, nozzles, packetDabs, paintLog, pickReach, rattleBeat, readPaint, sprayReach, writePaint } from '../src/sprayPlan.js'
+import { canModel, nozzle } from '../src/sprayTin.js'
+import { capSound, canRattle, sprayHiss } from '../src/ambience.js'
+import { workshops, workshopSlab } from '../src/garages.js'
+import { cast, stamp, surfaces, within } from '../src/surfaces.js'
+import { sprayPaint } from '../src/spray.js'
+import { sprayView, maxFaces } from '../src/sprayView.js'
+import { carryView } from '../src/carryHand.js'
+import { snowPlay } from '../src/snowPlay.js'
+import { heldItem, pocket } from '../src/pocket.js'
+import { invitation, position, readPosition, walkParty } from '../src/walkParty.js'
+import { bounds } from '../src/walk.js'
+import { preparedDetail } from '../src/cellMeshes.js'
+
+const solid = () => new T.MeshLambertMaterial()
+function townOf(...meshes) {
+  const scene = new T.Scene()
+  scene.add(...meshes)
+  scene.updateMatrixWorld()
+  const index = surfaces(scene)
+  while (!index.prepare(20));
+  return { scene, index }
+}
+// A wall 2 m ahead of the origin, facing the walker, on level ground.
+const wall = (w = 8, h = 4) => new T.Mesh(new T.PlaneGeometry(w, h).translate(0, h / 2, -2), solid())
+const ground = () => new T.Mesh(new T.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), solid())
+const everything = index => index.collect(-9, -9, -9, 9, 9, 9)
+
+function painter(meshes = [wall(), ground()], level = -1) {
+  const { scene, index } = townOf(...meshes)
+  const camera = new T.PerspectiveCamera()
+  scene.add(camera)
+  const view = sprayView(scene, camera, () => 0, 3)
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, jump: 0, bob: 0, season: 1 }
+  const player = { surface: () => 0, waterAt: () => ({ level }), climbing: false }
+  const found = new Set()
+  const spray = sprayPaint({ s, player, view, surfaces: index, found })
+  return { s, player, view, found, spray, scene, camera }
+}
+
+test('three cans in three colours hide far apart, each within the walkable town', () => {
+  assert.equal(cans.length, 3)
+  assert.equal(new Set(cans.map(c => c.paint)).size, 3)
+  for (const [i, { spot: [x, z], name }] of cans.entries()) {
+    assert.ok(x > bounds.west && x < bounds.east && z > bounds.north && z < bounds.south)
+    assert.ok(name.length === 2 && name[0] !== name[1])
+    for (const other of cans.slice(i + 1)) assert.ok(Math.hypot(x - other.spot[0], z - other.spot[1]) > 400)
+  }
+})
+
+test('a can is offered only up close and near the centre of view', () => {
+  const can = { x: 0, y: 0, z: -1.2 }, eye = 1.77
+  const pitch = Math.atan2(eye - canTall / 2, 1.2)
+  const s = { x: 0, z: 0, yaw: 0, pitch }
+  assert.ok(aimedAt(s, eye, can))
+  assert.ok(!aimedAt({ ...s, yaw: .5 }, eye, can))
+  assert.ok(!aimedAt({ ...s, yaw: Math.PI }, eye, can))
+  assert.ok(!aimedAt({ ...s, pitch: 0 }, eye, can))
+  const far = pickReach + 1
+  assert.ok(!aimedAt({ ...s, pitch: Math.atan2(eye, far) }, eye, { ...can, z: -far }))
+})
+
+test('found cans take the next shortcuts, stay unnamed while hidden and never reach a save', () => {
+  let data = null
+  const storage = () => ({ getItem: () => data, setItem: (_, value) => { data = value } })
+  const bag = pocket(undefined, storage)
+  assert.deepEqual(Array.from('567', bag.itemAt), [undefined, undefined, undefined])
+  bag.cans.add('sprayBlue')
+  assert.deepEqual(Array.from('567', bag.itemAt), [undefined, 'sprayBlue', undefined])
+  bag.step()
+  assert.ok(!data.includes('spray') && !('slots' in bag.state()))
+  // Moving the binoculars onto a hidden can swaps the two quietly.
+  bag.assignSlot('lens', '5')
+  assert.equal(bag.itemAt('1'), undefined)
+  assert.ok(!data.includes('spray'))
+  const after = pocket(undefined, storage)
+  assert.equal(after.cans.size, 0)
+  assert.equal(after.itemAt('5'), 'lens')
+  canIds.forEach(id => after.cans.add(id))
+  const keys = canIds.map(after.slotFor)
+  assert.equal(new Set([...keys, '5', '2', '3', '4']).size, 7)
+  assert.equal(heldItem({ can: 'sprayGreen' }), 'sprayGreen')
+  assert.ok(isCan('sprayRed') && !isCan('lens') && !isCan(undefined))
+})
+
+test('a can replaces whatever was in hand, and stops snowballs until it is put away', () => {
+  const s = { mode: 'walk', season: 3, x: 0, z: 0, yaw: 0, pitch: 1, jump: 0, bob: 0, crouch: 0 }
+  const player = { surface: () => 0, snowGround: () => 0, snowBlocked: () => false }
+  const snow = snowPlay(s, player)
+  snow.takeInHand('rocket')
+  snow.takeInHand('sprayRed')
+  assert.ok(s.can === 'sprayRed' && !s.rocket && !s.lens && !s.sparkler && !s.snowball)
+  assert.equal(snow.action(), undefined)
+  snow.takeInHand('lens')
+  assert.ok(!s.can && s.lens)
+  snow.takeInHand(null)
+  assert.equal(snow.action(), 'scoop')
+})
+
+test('surface search finds plain, instanced and mirrored walls, and respects visibility', () => {
+  const plain = wall()
+  const { index } = townOf(plain)
+  const hit = cast(everything(index), 0, 1.7, 0, 0, 0, -1, 5)
+  assert.ok(Math.abs(hit.distance - 2) < 1e-6 && hit.nz === 1 && hit.holds)
+  // The back of a one-sided wall is not drawn, so it does not stop a ray.
+  assert.equal(cast(everything(index), 0, 1.7, -4, 0, 0, 1, 5), undefined)
+  plain.visible = false
+  assert.equal(cast(everything(index), 0, 1.7, 0, 0, 0, -1, 5), undefined)
+
+  for (const mirror of [1, -1]) {
+    const boxes = new T.InstancedMesh(new T.BoxGeometry(), solid(), 2)
+    boxes.setMatrixAt(0, new T.Matrix4().makeScale(2 * mirror, 4, .5).setPosition(0, 1, -3))
+    boxes.setMatrixAt(1, new T.Matrix4().makeTranslation(500, 0, 0))
+    // Distant batches draw a shorter prefix.
+    boxes.count = 0
+    const set = everything(townOf(boxes).index)
+    const front = cast(set, 0, 1.7, 0, 0, 0, -1, 5)
+    assert.ok(Math.abs(front.distance - 2.75) < 1e-6, 'mirror ' + mirror)
+    assert.ok(Math.abs(front.nz - 1) < 1e-6)
+  }
+})
+
+test('tiles that share a face list keep their own bounds', () => {
+  const near = new T.PlaneGeometry(4, 4).translate(300, 1, -2), far = new T.PlaneGeometry(4, 4).translate(0, 1, -2)
+  far.setIndex(near.index)
+  const { index } = townOf(new T.Mesh(near, solid()), new T.Mesh(far, solid()))
+  assert.ok(cast(everything(index), 0, 1.7, 0, 0, 0, -1, 5))
+})
+
+test('doors and people stop the spray without taking paint, foliage and glass let it through', () => {
+  const door = new T.Mesh(new T.PlaneGeometry(2, 4), solid())
+  door.position.z = -1
+  const leaves = new T.Mesh(new T.PlaneGeometry(4, 4).translate(0, 1, -.5), new T.MeshLambertMaterial({ alphaTest: .3 }))
+  const glass = new T.Mesh(new T.PlaneGeometry(4, 4).translate(0, 1, -.6), new T.MeshLambertMaterial({ transparent: true }))
+  const { index } = townOf(wall(), door, leaves, glass)
+  const set = everything(index)
+  const hit = cast(set, 0, 1.7, 0, 0, 0, -1, 5)
+  assert.ok(Math.abs(hit.distance - 1) < 1e-6 && !hit.holds)
+  assert.equal(stamp(set, { x: 0, y: 1.7, z: -1, nx: 0, ny: 0, nz: 1, r: .1 }, 0, () => assert.fail('painted a door')), 0)
+})
+
+test('the full faces are searched after a distant view has simplified them', () => {
+  const sheet = new T.PlaneGeometry(8, 8, 8, 8).translate(0, 1, -2)
+  const mesh = preparedDetail(new T.Mesh(sheet, solid()), .1, new T.Uint16BufferAttribute([], 1))
+  const full = sheet.index
+  sheet.setIndex(new T.Uint16BufferAttribute([], 1))
+  assert.ok(cast(everything(townOf(mesh).index), 0, 1.7, 0, 0, 0, -1, 5))
+  assert.equal(sheet.userData.full, full)
+})
+
+test('dabs are trimmed at an edge, bend over a corner and keep their winding', () => {
+  // A wall that ends at x = 0, and a full one.
+  const half = new T.Mesh(new T.PlaneGeometry(4, 4).translate(-2, 1, -2), solid())
+  const dab = { x: 0, y: 1, z: -2, nx: 0, ny: 0, nz: 1, r: .1 }
+  const area = (set, turn) => {
+    const points = []
+    const count = stamp(set, dab, turn, (x, y, z, nx, ny, nz, u, v) => {
+      assert.ok(Math.abs(u) < 1.0001 && Math.abs(v) < 1.0001)
+      points.push(new T.Vector3(x, y, z))
+    })
+    assert.equal(points.length, count * 3)
+    let total = 0, right = -Infinity
+    for (let i = 0; i < points.length; i += 3) {
+      const cross = new T.Vector3().crossVectors(points[i + 1].clone().sub(points[i]), points[i + 2].clone().sub(points[i]))
+      assert.ok(cross.z > 0)
+      total += cross.length() / 2
+      right = Math.max(right, points[i].x, points[i + 1].x, points[i + 2].x)
+    }
+    return { total, right }
+  }
+  for (const turn of [0, .7, 3]) {
+    const whole = area(everything(townOf(wall()).index), turn)
+    assert.ok(Math.abs(whole.total - .04) < 1e-5)
+    const cut = area(everything(townOf(half).index), turn)
+    assert.ok(cut.right < 1e-6 && Math.abs(cut.total - .02) < 1e-5)
+  }
+})
+
+test('a narrowed set gives the same result as the full one', () => {
+  const { index } = townOf(new T.Mesh(new T.SphereGeometry(1.5, 60, 40).translate(0, 1, -3), solid()), ground())
+  const all = everything(index), part = within(all, -.2, 1, -3, .2, 1.8, 0)
+  assert.ok(part.count < all.count / 4)
+  assert.deepEqual(cast(part, 0, 1.5, 0, 0, 0, -1, 3), cast(all, 0, 1.5, 0, 0, 0, -1, 3))
+})
+
+test('holding the button paints a solid line, a tap one dab, and letting go stops', () => {
+  const { s, spray, view } = painter()
+  assert.ok(!spray.press(), 'nothing in hand')
+  s.can = 'sprayGreen'
+  assert.ok(spray.press())
+  spray.release()
+  assert.equal(view.paint.dabs, 1)
+  assert.equal(s.spraying, 0)
+  spray.press()
+  for (let i = 0; i < 60; i++) {
+    s.yaw = -i * .008
+    spray.step(1 / 60)
+  }
+  const line = view.paint.dabs
+  assert.ok(line > 25 && line < 90, String(line))
+  assert.ok(s.spraying > 1.9 && s.spraying < 2.4 && s.canReach > .9)
+  // Holding still soaks the spot and then stops adding faces.
+  for (let i = 0; i < 300; i++) spray.step(1 / 60)
+  const soaked = view.paint.dabs
+  assert.ok(soaked > line && soaked < line + 12)
+  spray.release()
+  s.yaw = 1
+  for (let i = 0; i < 60; i++) spray.step(1 / 60)
+  assert.equal(view.paint.dabs, soaked)
+  assert.ok(s.canReach < .01)
+})
+
+// Record the dabs of a quick circle, .25 radians across, on a wall 2.2 m away.
+function circle(fps, cap, pace, noise = 0) {
+  const { index } = townOf(new T.Mesh(new T.PlaneGeometry(12, 8).translate(0, 2, -2.2), solid()))
+  const dabs = []
+  const s = { mode: 'walk', x: 0, z: 0, yaw: .25, pitch: 0, jump: 0, bob: 0, can: 'sprayBlue' }
+  const spray = sprayPaint({ s, player: { surface: () => 0, waterAt: () => null }, surfaces: index, found: new Set(canIds),
+    view: { paint: { lay: (_, d) => dabs.push(d) } } })
+  if (cap !== 1) spray.change(cap - 1)
+  assert.equal(spray.nozzle, cap)
+  spray.press()
+  for (let t = 1 / fps, i = 0; t < 2 * Math.PI / pace; t += 1 / fps) {
+    const shake = noise * (i++ % 2 ? 1 : -1)
+    s.yaw = (.25 + shake) * Math.cos(pace * t)
+    s.pitch = (.25 + shake) * Math.sin(pace * t)
+    spray.step(1 / fps)
+  }
+  spray.release()
+  const off = dabs.map(d => 2.2 * Math.abs(Math.hypot(Math.atan2(-d.x, 2.2), Math.atan2(d.y - 1.77, Math.hypot(d.x, 2.2))) - .25))
+  const gaps = dabs.slice(1).map((d, i) => Math.hypot(d.x - dabs[i].x, d.y - dabs[i].y, d.z - dabs[i].z) / d.r)
+  // The first and last dabs mark exactly where the hand was.
+  return { off: Math.max(...off.slice(1, -8)), gap: Math.max(...gaps) }
+}
+test('quick strokes stay round and unbroken at any frame rate and width', () => {
+  for (const fps of [30, 60, 144]) for (const cap of [0, 1, 2]) {
+    const { off, gap } = circle(fps, cap, 9)
+    assert.ok(off < .025, `${fps} ${cap} strays ${off}`)
+    assert.ok(gap < .62, `${fps} ${cap} leaves ${gap}`)
+  }
+  // Half a degree of tremble at every other frame is mostly evened out.
+  const trembling = circle(60, 0, 2, .009).off
+  assert.ok(trembling < .012, String(trembling))
+})
+
+test('three nozzles change the width, and the ring matches the line', () => {
+  const { s, spray, view } = painter()
+  s.can = 'sprayRed'
+  const seen = []
+  spray.change(-1)
+  assert.ok(!spray.change(-1), 'stops at the thinnest')
+  for (let i = 0; i < 3; i++) {
+    seen.push(spray.spread(spray.aim()))
+    spray.change()
+  }
+  assert.equal(spray.nozzle, 0, 'without a direction it goes round')
+  assert.ok(seen[0] < .5 * seen[1] && seen[2] > 1.6 * seen[1])
+  assert.ok(Math.abs(seen[1] - .5 * dabRadius(spray.aim().distance) / spray.aim().distance) < 1e-9)
+  assert.ok(nozzles.every(n => n.name.length === 2))
+  // Every width fits through the wire, from the closest thin dab to the widest.
+  for (const r of [dabRadius(0, 0) * .7, dabRadius(sprayReach, 2)]) assert.ok(readPaint(writePaint(1, 0, [dab(0, { r })])))
+  s.z = sprayReach - 2 - .1
+  spray.press()
+  assert.equal(view.paint.dabs, 1)
+  spray.release()
+  s.z += .2
+  spray.press()
+  assert.equal(view.paint.dabs, 1)
+})
+
+test('the tins face outwards, with the label away from view while hidden', () => {
+  for (const [capped, turn] of [[true, 0], [false, .42]]) {
+    const { geometry } = canModel('sprayRed', capped, turn)
+    const { position, normal, uv } = geometry.attributes, { array } = geometry.index
+    const [a, b, c, n] = Array.from({ length: 4 }, () => new T.Vector3())
+    for (let i = 0; i < array.length; i += 3) {
+      a.fromBufferAttribute(position, array[i])
+      b.fromBufferAttribute(position, array[i + 1]).sub(a)
+      c.fromBufferAttribute(position, array[i + 2]).sub(a)
+      b.cross(c)
+      if (b.length() < 1e-9) continue
+      n.fromBufferAttribute(normal, array[i]).add(c.fromBufferAttribute(normal, array[i + 1])).add(c.fromBufferAttribute(normal, array[i + 2]))
+      assert.ok(b.dot(n) > 0, `face ${i / 3}`)
+    }
+    geometry.computeBoundingBox()
+    const { min, max } = geometry.boundingBox
+    assert.ok(min.y >= 0 && max.y <= canTall + 1e-6 && max.x < .035)
+    // The middle of the label is at the front, turned with the hand.
+    let label
+    for (let i = 0; i < uv.count; i++) if (Math.abs(uv.getX(i) - .5) < .012 && position.getY(i) > .05 && position.getY(i) < .1) label = i
+    assert.ok(Math.abs(Math.atan2(position.getZ(label), position.getX(label)) - Math.PI / 2 - turn) < .1)
+  }
+  const tin = canModel('sprayBlue')
+  assert.ok(tin.children.length === 2 && nozzle[2] < 0 && nozzle[1] < canTall)
+  const { view } = painter()
+  for (const { id, spot: [x, z], open } of cans) {
+    const mesh = view.can(id), label = new T.Vector3(0, 0, 1).applyQuaternion(mesh.quaternion)
+    assert.ok(label.x * (open[0] - x) + label.z * (open[1] - z) < 0)
+  }
+})
+
+test('the red can stands on the garage concrete whatever the slope', () => {
+  const [{ spot: [x, z], y }] = cans
+  for (const H of [() => 20, (x, z) => 20 + .1 * (x - 1400) - .07 * (z - 100)]) {
+    const row = workshops(H)[1], [u, w] = row.uv(x, z), door = row.doors[3]
+    assert.ok(w > .1 && w < .3 && Math.abs(u - door.u) < door.width / 2)
+    assert.ok(Math.abs(y(x, z, H) - door.height(u - door.u, w, H(x, z)) - workshopSlab) < 1e-9)
+    assert.ok(y(x, z, H) > H(x, z) + workshopSlab)
+  }
+})
+
+test('the spray sounds are clean, looped without a click and different each shake', () => {
+  const context = { createBuffer: (_, length, sampleRate) => {
+    const data = new Float32Array(length)
+    return { sampleRate, duration: length / sampleRate, getChannelData: () => data }
+  } }
+  const sounds = { hiss: sprayHiss(context), valve: capSound(context, true), cap: capSound(context, false) }
+  for (const take of [0, 1, 2]) sounds['rattle' + take] = canRattle(context, take)
+  for (const [name, sound] of Object.entries(sounds)) {
+    const data = sound.getChannelData(0), peak = data.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+    assert.ok(peak > .1 && peak < .95, `${name} ${peak}`)
+    if (name !== 'hiss') assert.ok(Math.abs(data.at(-1)) < .004, name)
+  }
+  const level = (data, from, to) => Math.sqrt(data.slice(from, to).reduce((sum, v) => sum + v * v, 0) / (to - from))
+  const hiss = sounds.hiss.getChannelData(0), parts = Array.from({ length: 20 }, (_, i) => level(hiss, 3200 * i, 3200 * (i + 1)))
+  assert.ok(Math.max(...parts) < 1.35 * Math.min(...parts), 'the loop stays level across its join')
+  assert.notDeepEqual(sounds.rattle0.getChannelData(0), sounds.rattle1.getChannelData(0))
+  // The ball lands as the hand turns.
+  const rattle = sounds.rattle0.getChannelData(0), beat = k => (.12 + rattleBeat * k) * 32000 | 0
+  for (const k of [0, 2, 5]) assert.ok(level(rattle, beat(k), beat(k) + 900) > 2 * level(rattle, beat(k) - 500, beat(k)))
+})
+
+test('paint needs a surface in reach, and stops for water, waves, menus and other views', () => {
+  const far = painter()
+  far.s.can = 'sprayRed'
+  far.s.z = 3
+  assert.ok(far.spray.press())
+  assert.equal(far.view.paint.dabs, 0)
+  assert.ok(far.s.spraying)
+  const lake = painter([ground()], .1)
+  lake.s.can = 'sprayRed'
+  lake.s.pitch = 1.1
+  lake.spray.press()
+  assert.equal(lake.view.paint.dabs, 0)
+  for (const change of [{ wave: {} }, { swimming: true }, { seat: {} }, { binoculars: {} }, { mode: 'map' }]) {
+    const { s, spray, view } = painter()
+    s.can = 'sprayRed'
+    spray.press()
+    Object.assign(s, change)
+    spray.step(.016)
+    assert.equal(s.spraying, 0)
+    assert.ok(!spray.press())
+    assert.equal(view.paint.dabs, 1)
+  }
+})
+
+test('each hidden can is taken once, and not through a wall', () => {
+  const [x, z] = cans[1].spot
+  const board = new T.Mesh(new T.PlaneGeometry(2, 3).translate(x, 1, z + .5), solid())
+  const { s, spray, found, scene } = painter([board])
+  const y = cans[1].y(x, z, () => 0) + canTall / 2
+  Object.assign(s, { x, z: z + 1.4, pitch: Math.atan2(1.77 - y, 1.4) })
+  assert.equal(spray.target(), undefined)
+  board.visible = false
+  // The faces nearby are looked up again twice a second.
+  for (let i = 0; i < 40; i++) spray.step(1 / 60)
+  assert.equal(spray.target(), 'sprayBlue')
+  spray.take('sprayBlue')
+  assert.ok(found.has('sprayBlue') && spray.target() === undefined)
+  assert.equal(scene.children.filter(o => o.isMesh && !o.visible && o.position.x === x).length, 1)
+})
+
+test('the oldest paint gives way when the buffer is full', () => {
+  const { view, scene } = painter()
+  const { index } = townOf(wall())
+  const set = everything(index)
+  const mesh = scene.getObjectByName('spray paint')
+  for (let i = 0; view.paint.dabs * 2 < maxFaces + 400 && i < maxFaces; i++)
+    view.paint.lay(set, { x: (i % 50) * .03, y: 1, z: -2, nx: 0, ny: 0, nz: 1, r: .05, color: i % 3 }, .5)
+  assert.equal(view.paint.faces, maxFaces)
+  assert.equal(mesh.geometry.drawRange.count, maxFaces * 3)
+  assert.ok(mesh.visible && !mesh.material.depthWrite)
+})
+
+test('the nozzle leads the hand on wide and tall screens', () => {
+  for (const aspect of [16 / 9, 390 / 844]) {
+    const camera = new T.PerspectiveCamera(73, aspect, .12, 100)
+    const hold = carryView(camera, new T.Mesh(new T.BufferGeometry()))
+    const s = { can: 'sprayBlue', spraying: 2, canReach: 1 }
+    hold(s, { lift: 1, release: 5 }, true, 0, false)
+    const tip = camera.userData.nozzle.clone().project(camera)
+    assert.ok(Math.abs(tip.x) < .85 && Math.abs(tip.y) < .85, aspect + ' ' + tip.toArray())
+    s.can = null
+    hold(s, { lift: 1, release: 5 }, true, 0, false)
+    assert.equal(camera.userData.nozzle, null)
+  }
+})
+
+const dab = (x, more) => ({ x, y: 26.2, z: -118.4, nx: 0, ny: .6, nz: .8, r: .1, color: 1, ...more })
+test('strokes survive the wire to the millimetre and bad ones are dropped', () => {
+  const dabs = Array.from({ length: packetDabs }, (_, i) => dab(-1902.4567 + .21 * i))
+  const text = writePaint(36 ** 8 - 1, 1, dabs)
+  assert.ok(('from 3 paint ' + text).length <= 440, String(text.length))
+  const back = readPaint(text)
+  assert.equal(back.length, packetDabs)
+  back.forEach((d, i) => {
+    for (const key of ['x', 'y', 'z', 'r']) assert.ok(Math.abs(d[key] - dabs[i][key]) < .0011, key)
+    assert.ok(Math.abs(d.ny - .6) < .01 && Math.abs(Math.hypot(d.nx, d.ny, d.nz) - 1) < 1e-9)
+    assert.equal(d.color, 1)
+  })
+  for (const bad of [null, 5, '', 'a,b', text + ',1', text.replace(',1,', ',7,'), text.padEnd(500, '1'),
+    writePaint(1, 1, [dab(9000)]), writePaint(1, 1, [dab(0), dab(20)]), writePaint(1, 1, [dab(0, { r: 2 })]),
+    writePaint(1, 1, [dab(0, { ny: 0, nz: 0 })]), '1,1,1e9,2,3,4,5,6,7,8,9,1'])
+    assert.equal(readPaint(bad), undefined)
+})
+
+test('the log sends each stroke once per link, never back to its author', () => {
+  const log = paintLog(3), a = {}, b = {}
+  const all = (link, own) => {
+    const got = []
+    for (let text; (text = log.next(link, own));) got.push(text)
+    return got
+  }
+  log.add('1,mine')
+  assert.ok(log.add('2,theirs', a))
+  assert.ok(!log.add('2,theirs', b))
+  assert.deepEqual(all(a), ['1,mine'])
+  assert.deepEqual(all(b), ['1,mine', '2,theirs'])
+  assert.deepEqual(all({}, true), ['1,mine'])
+  log.add('3,mine')
+  log.add('4,mine')
+  assert.equal(log.size, 3)
+  assert.deepEqual(all(a), ['3,mine', '4,mine'])
+  assert.deepEqual(all({}), ['2,theirs', '3,mine', '4,mine'])
+})
+
+test('paint from friends waits until the walk comes near', () => {
+  const { s, spray, view } = painter([wall(200)])
+  const text = writePaint(77, 2, [{ x: 0, y: 1, z: -2, nx: 0, ny: 0, nz: 1, r: .1, color: 2 }])
+  s.x = 80
+  assert.ok(spray.receive(text, {}))
+  assert.ok(!spray.receive(text, {}))
+  spray.step(.016)
+  assert.equal(view.paint.dabs, 0)
+  s.x = 20
+  spray.step(.016)
+  assert.equal(view.paint.dabs, 1)
+  assert.equal(spray.status().waiting, 0)
+})
+
+const standing = { x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, immersion: 0, jump: 0 }
+const walkerAt = { surface: () => 0, climbing: false, onRoof: false }
+test('friends see which can is in hand and when it is spraying', () => {
+  const p = position({ ...standing, can: 'sprayBlue', spraying: 1.4 }, walkerAt)
+  const seen = readPosition(JSON.stringify(p))
+  assert.ok(seen.can === 'sprayBlue' && seen.spray === 1.4 && seen.reaching)
+  const idle = readPosition(JSON.stringify(position({ ...standing, can: 'sprayRed', spraying: 0 }, walkerAt)))
+  assert.ok(idle.can === 'sprayRed' && !idle.spray && !idle.reaching)
+  for (const bad of [{ can: 3 }, { can: -1 }, { can: 'sprayRed' }, { can: 1.5 }])
+    assert.equal(readPosition(JSON.stringify({ ...p, ...bad })).can, undefined)
+  assert.equal(readPosition(JSON.stringify({ ...p, spray: 50 })).spray, undefined)
+})
+
+function connection() {
+  const c = new EventEmitter()
+  Object.assign(c, { out: [], open: true, serialization: 'raw' })
+  c.send = m => c.out.push(m)
+  c.close = () => {
+    if (!c.open) return
+    c.open = false
+    c.emit('close')
+  }
+  return c
+}
+test('the host passes paint on and brings late joiners up to date, a few packets at a time', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter()
+  peer.open = true
+  peer.destroy = () => peer.emit('close')
+  const log = paintLog(), pose = position(standing, walkerAt)
+  let token
+  const host = walkParty({
+    makePeer: () => peer, changed: (_, key) => { token = key }, sample: () => pose, receive() {},
+    onPaint: (text, link) => log.add(text, link), nextPaint: log.next,
+  })
+  t.after(() => host.leave())
+  for (let i = 0; i < 5; i++) log.add('m' + i + ',solo')
+  host.start()
+  peer.emit('open')
+  const strokes = c => c.out.filter(m => m.startsWith('paint ')).map(m => m.slice(6))
+  const join = () => {
+    const c = connection()
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(token).key)
+    c.emit('data', 'paint z,early')
+    assert.deepEqual(strokes(c), [])
+    c.emit('data', JSON.stringify(pose))
+    return c
+  }
+  const a = join()
+  t.mock.timers.tick(80)
+  assert.equal(strokes(a).length, 3)
+  t.mock.timers.tick(80)
+  assert.deepEqual(strokes(a), ['m0,solo', 'm1,solo', 'm2,solo', 'm3,solo', 'm4,solo'])
+  const b = join()
+  a.emit('data', 'paint a1,hello')
+  t.mock.timers.tick(400)
+  assert.deepEqual(strokes(b), ['m0,solo', 'm1,solo', 'm2,solo', 'm3,solo', 'm4,solo', 'a1,hello'])
+  assert.equal(strokes(a).length, 5)
+  // A slow receiver keeps its place in the queue.
+  b.dataChannel = { bufferedAmount: 5000 }
+  log.add('m5,solo')
+  t.mock.timers.tick(160)
+  assert.equal(strokes(b).length, 6)
+  b.dataChannel.bufferedAmount = 0
+  t.mock.timers.tick(80)
+  assert.equal(strokes(b).at(-1), 'm5,solo')
+  for (let i = 0; i < 1000; i++) a.emit('data', 'paint f' + i + ',flood')
+  assert.ok(log.size < 300)
+})

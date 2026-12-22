@@ -155,6 +155,7 @@ export function squareGarden({ Batch, scene, season, solid, H, plants }, local) 
   }
   function finish() {
     const { material } = growth.finish(scene)
+    material.userData.unpainted = true
     material.onBeforeCompile = (s) => {
       s.uniforms.season = season
       s.fragmentShader =
