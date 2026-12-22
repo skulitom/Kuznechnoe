@@ -6,6 +6,27 @@ try {
 } catch {
   /* File URLs and privacy settings can disable storage. */
 }
+// A link can open the site in English with ?lang=en, whatever was chosen here
+// before. The plain address stays Russian.
+try {
+  const asked = new URLSearchParams(location.search).get('lang')
+  if (asked === 'en' || asked === 'ru') english = asked === 'en'
+} catch {
+  /* There is no address when this runs outside a browser. */
+}
+// Keep the address in step, so a copied link opens in the language on screen.
+function showInAddress() {
+  try {
+    const url = new URL(location.href), now = url.searchParams.get('lang')
+    if (now === (english ? 'en' : null)) return
+    if (english) url.searchParams.set('lang', 'en')
+    else url.searchParams.delete('lang')
+    history.replaceState(history.state, '', url)
+  } catch {
+    /* Local files may disallow changing the query string. */
+  }
+}
+showInAddress()
 
 export function toggleLanguage() {
   english = !english
@@ -14,6 +35,7 @@ export function toggleLanguage() {
   } catch {
     /* The current session still works. */
   }
+  showInAddress()
 }
 export const tr = (ru, en) => (english ? en : ru)
 export const nameOf = (p) => tr(p.ru || p.name, p.name)

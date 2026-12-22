@@ -6,6 +6,7 @@ import { heldItem } from './pocket.js'
 import { markerColor, partySize } from './partyPlayers.js'
 import { waveDuration, wavePose } from './wave.js'
 import { canShare, sparkCatcher } from './sparkShare.js'
+import { keepGroup, lastGroup } from './resume.js'
 import './together.css'
 
 const el = (id) => document.getElementById(id)
@@ -13,6 +14,8 @@ const el = (id) => document.getElementById(id)
 export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
+  // Friends who come back after a refresh are not announced one by one.
+  let away = false, reunion = 0
   const others = []
   let yaw, pitch, hand, airborne, seat
   const visitors = new Map()
@@ -214,7 +217,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
           others.push(current)
           others.sort((a, b) => a.slot - b.slot)
           refreshGroup()
-          if (others.length > 1 && !first) tell(playerName(slot) + tr(' на связи', ' joined'), 2300)
+          if (others.length > 1 && !first && performance.now() > reunion) tell(playerName(slot) + tr(' на связи', ' joined'), 2300)
         }
         invalidate()
       }
@@ -275,14 +278,23 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       updateButton()
       if (next === 'connected') {
         if (showing()) modal.close()
-        tell(
+        if (away) {
+          reunion = performance.now() + 3000
+          tell(tr('Снова вместе', 'Together again'), 2300)
+        } else tell(
           tr(
             'Друг рядом · Встретиться снова можно в меню «Вместе»',
             'Walking together · Use Together to meet again',
           ),
           3900,
         )
+        away = false
+      } else if (next === 'returning') {
+        away = true
+        if (showing()) open()
+        else if (was === 'connected') tell(tr('Связь прервалась. Подключаемся снова…', 'Connection lost. Reconnecting…'), 5000)
       } else if (next !== 'idle') {
+        if (next !== 'waiting') away = false
         if (was === 'connected' && next === 'waiting')
           tell(tr('Друг вышел. Приглашение ещё действует.', 'Your friend left. The invite is still active.'))
         if (showing()) open()
@@ -400,10 +412,10 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
             'Keep exploring while you wait. The invite works until you end the walk.')
           : tr('Стрелки на карте совпадают с цветом куртки и номером игрока.',
             'Map markers match each player’s jacket and number.')}</small>`
-    } else if (mode === 'connecting') {
+    } else if (mode === 'connecting' || mode === 'returning') {
       content =
         '<p role="status">' +
-        tr('Устанавливаем соединение…', 'Connecting…') +
+        (mode === 'returning' ? tr('Возвращаемся на прогулку…', 'Getting back to the walk…') : tr('Устанавливаем соединение…', 'Connecting…')) +
         '</p>' +
         action('leaveWalk', LogOut, tr('Отмена', 'Cancel'), 'quiet')
     } else {
@@ -504,7 +516,28 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     open()
     return true
   }
-  window.addEventListener('pagehide', () => party.leave())
+  // Carry on with the walk that a refresh interrupted, from the same spot.
+  function resume(group) {
+    if (!group) return
+    host = group.host
+    guestCode = host ? '' : group.code
+    // The host decides the season and the weather, whoever chose them.
+    if (host && group.sky) onConditions(group.sky)
+    party.start(group.code, group)
+    last = group.at
+  }
+  function keepSession() {
+    if (!party.active) return
+    const { season, weather, timeOfDay, event } = s
+    keepGroup({ ...party.session, at: remember(), sky: { season, weather, timeOfDay, event } })
+  }
+  window.addEventListener('pagehide', () => {
+    keepSession()
+    party.pause()
+  })
+  window.addEventListener('pageshow', e => e.persisted && resume(lastGroup(window, true)))
+  // A phone can drop a hidden tab without saying so.
+  document.addEventListener('visibilitychange', () => document.hidden ? keepSession() : party.active && keepGroup(null))
   return {
     mount,
     wave,
@@ -547,6 +580,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     changeCondition: party.changeCondition,
     remember,
     acceptLink,
+    resume: () => resume(world && lastGroup()),
     get others() { return others },
     get waving() { return others.some(p => visitors.get(p.slot).incoming > 0) },
     // An unlit sparkler in a friend's hand that this player can light.
