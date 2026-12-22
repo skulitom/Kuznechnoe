@@ -112,6 +112,9 @@ import { pondPanorama } from './forestPondPlan.js'
 import { sources, sphereViewer } from './photos.js'
 import { controlSheet } from './controls.js'
 import { learn, learned } from './hints.js'
+import { loadingBar } from './loadingBar.js'
+import { keepPlace, lastPlace } from './resume.js'
+import { backButton } from './backButton.js'
 import { makeBelt } from './belt.js'
 
 const $ = (q) => document.querySelector(q)
@@ -411,6 +414,7 @@ function pageLanguage() {
   if (el('loading')) {
     $('#loading b').textContent = t('Kuznechnoe')
     $('#loading span').textContent = tr('Загружаем посёлок…', 'Loading the landscape…')
+    $('#loading [role=progressbar]').setAttribute('aria-label', tr('Загрузка', 'Loading'))
   }
 }
 pageLanguage()
@@ -995,6 +999,29 @@ function startWalk(p, capture = true, upper = false, roof = false, step = 0) {
   if (!learned('walk')) tell(walkHint(), 12000)
   if (capture) lockMouse()
 }
+// Everything needed to put the walker back on the same spot.
+const standing = () => ({
+  x: s.x, z: s.z, yaw: s.yaw, pitch: s.pitch,
+  upper: s.sunUpper, roof: player.onRoof, stairStep: s.stairStep,
+  fov: s.binoculars?.fov ?? s.fov, autoLens: s.binoculars?.autoLens ?? s.autoLens, flashlight: s.flashlight,
+})
+// What Back would step out of, from the view up to the window on top of it.
+const stepsIn = () => [
+  s.mode !== 'aerial' || route || selected || s.orbitFov,
+  s.mode === 'map' && mapOrigin,
+  s.picking,
+  menuOpen(),
+  modal.open,
+  phone.deep,
+].filter(Boolean).length
+// Step back once: out of a card, back from the map, off the route.
+function stepBack() {
+  if (s.picking) el('cancelPick').click()
+  else if (s.mode === 'walk') switchMode('aerial')
+  else if (selected) el('close').click()
+  else if (s.mode === 'map' && mapOrigin) switchMode('walk', false)
+  else reset()
+}
 function switchMode(mode, capture = true) {
   if (!world && mode !== 'map') {
     tell('3D needs WebGL 2. The map and photos are available.')
@@ -1040,11 +1067,7 @@ function switchMode(mode, capture = true) {
     pickStart([chart.view.x, chart.view.z])
     return
   }
-  const origin = prev === 'walk' && mode === 'map' ? {
-    x: s.x, z: s.z, yaw: s.yaw, pitch: s.pitch,
-    upper: s.sunUpper, roof: player.onRoof, stairStep: s.stairStep,
-    fov: s.binoculars?.fov ?? s.fov, autoLens: s.binoculars?.autoLens ?? s.autoLens, flashlight: s.flashlight,
-  } : null
+  const origin = prev === 'walk' && mode === 'map' ? standing() : null
   leave()
   if (mode === 'map') {
     mapOrigin = origin
@@ -2115,7 +2138,7 @@ function navigate() {
         return
       }
       if (s.picking) {
-        el('cancelPick').click()
+        stepBack()
         return
       }
       if (document.pointerLockElement === canvas) {
@@ -2130,11 +2153,8 @@ function navigate() {
         document.body.classList.remove('clean')
         return
       }
-      // Step back once: out of a card, back from the map, off the route.
       if (document.body.classList.contains('clean')) document.body.classList.remove('clean')
-      else if (selected) el('close').click()
-      else if (s.mode === 'map' && mapOrigin) switchMode('walk', false)
-      else if (route || s.mode !== 'aerial') reset()
+      else if (stepsIn()) stepBack()
       return
     }
     if (k === 'f' || k === 'g') {
@@ -2253,20 +2273,10 @@ function navigate() {
   }
 }
 
-function loadingStage(stage) {
-  $('#loading span').textContent = {
-    terrain: tr('Создаём рельеф…', 'Shaping the landscape…'),
-    town: tr('Строим посёлок…', 'Building the town…'),
-    lights: tr('Настраиваем освещение…', 'Preparing the lighting…'),
-  }[stage]
-  // Let the browser paint between the CPU-heavy construction passes.
-  return new Promise(resolve => setTimeout(resolve, 0))
-}
-
 async function start() {
   const townData = fetch(asset('geo/town.json')).then(r => r.json()).then(eastMap)
   if (canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
-    world = await createWorld(canvas, townData, loadingStage)
+    world = await createWorld(canvas, townData, loadingBar(el('loading')))
     data = world.data
     H = world.H
   } else {
@@ -2365,7 +2375,20 @@ async function start() {
   dock()
   sync()
   window.addEventListener('hashchange', openLocation)
-  openLocation()
+  const place = world && lastPlace()
+  if (place) travel(place)
+  else openLocation()
+  const back = backButton({
+    open: stepsIn,
+    close() {
+      if (modal.open) phone.back() || modal.close()
+      else if (menuOpen()) closeMenus()
+      else stepBack()
+    },
+  })
+  const remember = () => keepPlace(s.mode === 'walk' ? standing() : s.mode === 'map' && mapOrigin)
+  window.addEventListener('pagehide', remember)
+  document.addEventListener('visibilitychange', () => document.hidden && remember())
   window.onresize = () => {
     world?.resize()
     if (s.mode === 'map') chart.resize()
@@ -2380,6 +2403,7 @@ async function start() {
   const update = (dt) => {
     const time = (simTime += dt * 1000)
     input(dt)
+    back.sync()
     friends.update(dt)
     const schedule = friends.schedulesBlasts && !document.hidden
     if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true

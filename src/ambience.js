@@ -1001,7 +1001,7 @@ export function walkAmbience(data, state, notify) {
     toggle,
     supported: !!Context,
     get enabled() {
-      return interacted && !muted
+      return !muted
     },
     status: () => ({
       muted,

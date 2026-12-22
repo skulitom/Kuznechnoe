@@ -477,7 +477,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     if (!world || !location.hash.startsWith('#together=')) return false
     const code = invitation(location.hash)?.code
     try {
-      history.replaceState(null, '', location.href.split('#')[0])
+      history.replaceState(history.state, '', location.href.split('#')[0])
     } catch {}
     if (!party.active) {
       guestCode = code || ''

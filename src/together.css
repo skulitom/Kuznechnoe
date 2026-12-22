@@ -320,7 +320,7 @@ dialog.together {
     width: 44px;
   }
 }
-@media (max-width: 870px) {
+@media (max-width: 760px) {
   #together {
     width: 39px;
     height: 39px;

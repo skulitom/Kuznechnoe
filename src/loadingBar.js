@@ -1,0 +1,60 @@
+import { tr } from './language.js'
+
+// Downloads fill the first part of the bar, one file at a time, and building
+// the town fills the rest. Each stage starts at its share of the building work.
+const downloads = 0.5
+const stages = {
+  terrain: [0, () => tr('Создаём рельеф…', 'Shaping the landscape…')],
+  town: [0.1, () => tr('Строим посёлок…', 'Building the town…')],
+  forest: [0.47, () => tr('Сажаем лес…', 'Planting the forest…')],
+  lights: [0.7, () => tr('Настраиваем освещение…', 'Preparing the lighting…')],
+}
+const order = Object.keys(stages)
+
+export function loadingBar(root, wait = painted) {
+  const bar = root.querySelector('[role=progressbar]'), fill = bar.firstElementChild
+  let files = 0, arrived = 0, built = 0, shown = 0
+  // The browser moves the bar by itself while the page is busy building, so
+  // aim for the end of the stage and slow down on the way there.
+  function draw(busy) {
+    const share = files ? arrived / files : 0
+    shown = Math.max(shown, share * downloads + built * (1 - downloads))
+    bar.setAttribute('aria-valuenow', String(Math.round(shown * 100)))
+    fill.style.transitionDuration = busy ? '8s' : ''
+    fill.style.transform = `scaleX(${shown.toFixed(4)})`
+  }
+  return {
+    get value() { return shown },
+    started() { files++ },
+    finished() {
+      arrived++
+      draw(built > 0)
+    },
+    async fetching(file) {
+      files++
+      const result = await file
+      arrived++
+      draw(built > 0)
+      return result
+    },
+    stage(name) {
+      const [, label] = stages[name], next = stages[order[order.indexOf(name) + 1]]
+      root.querySelector('span').textContent = label()
+      built = next ? next[0] : 1
+      draw(true)
+      return wait()
+    },
+  }
+}
+
+// Let the new text and the moving bar reach the screen before a long pass. A
+// tab in the background never paints, so do not depend on it.
+function painted() {
+  return new Promise(resolve => {
+    const late = setTimeout(resolve, 60)
+    requestAnimationFrame(() => setTimeout(() => {
+      clearTimeout(late)
+      resolve()
+    }))
+  })
+}

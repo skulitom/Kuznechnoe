@@ -684,6 +684,51 @@ def inventory(mobile=False):
     print('Item bar and inventory', 'touch' if mobile else 'keyboard and mouse', flush=True)
 
 
+def back_and_refresh(mobile=False):
+    """The browser's Back closes what is open, and a refresh keeps the walk."""
+    def press(selector):
+        p.locator(selector).tap() if mobile else click(selector)
+    def back():
+        p.go_back(wait_until='commit')
+        p.wait_for_timeout(250)
+    def finger(*selectors):
+        for selector in selectors if mobile else ():
+            box = p.locator(selector).bounding_box()
+            assert min(box['width'], box['height']) >= 44, (selector, box)
+    assert state()['mode'] == 'walk'
+    finger('#settings', '#season', '#together', '#north', '#phoneButton', '#bagButton', '#flashlight', '#jump')
+    if mobile:
+        press('#phoneButton')
+    else:
+        key('KeyQ')
+    finger('#dismiss')
+    press('[data-app=cats]')
+    back()
+    assert p.locator('.screen[data-page=home]').is_visible()
+    back()
+    assert not p.locator('#dialog').is_visible() and state()['mode'] == 'walk'
+    if not mobile and p.evaluate('!!document.pointerLockElement'):
+        key('Escape')
+        expect(False)
+    before = state()
+    p.reload()
+    p.wait_for_selector("#loading", state="detached", timeout=load_timeout)
+    after = state()
+    assert after['mode'] == 'walk', after['mode']
+    assert all(abs(after[k] - before[k]) < .02 for k in ('x', 'z', 'heading', 'verticalFov')), (before, after)
+    press('#settings')
+    assert p.locator('#sound').get_attribute('aria-checked') == 'true'
+    back()
+    assert not p.locator('#settingsMenu').is_visible() and state()['mode'] == 'walk'
+    press('[data-mode=aerial]')
+    if not p.locator('#strip').count():
+        press('#collapse')
+    press(place('station'))
+    finger('#walkHere', '#close')
+    back()
+    assert not p.locator('.detail').count() and state()['mode'] == 'aerial'
+
+
 def pet_cat(mobile=False):
     # A location change won't bring a roaming cat home. Start a fresh walk.
     p.evaluate("location.hash='walk=61.12223066,29.88235983,321.612,43,55'")
@@ -1183,6 +1228,7 @@ with sync_playwright() as pw:
             event('keydown');advanceTime(3300);event('keyup')
         }""")
         assert state()['z'] > 74.5, state()
+        back_and_refresh()
         p.close()
         p = open_view(mobile=True)
         shot("mobile")
@@ -1230,6 +1276,7 @@ with sync_playwright() as pw:
         assert state()["jump"] > 0
         shot("mobile-walk")
         swimming(True)
+        back_and_refresh(True)
         p.close()
         p = open_view(fallback=True)
         assert state()["mode"] == "map" and not p.locator("#pick").count()

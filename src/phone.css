@@ -573,7 +573,7 @@ dialog.phone::backdrop {
   align-items: center;
   gap: 3px;
   min-width: 44px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: #b6cbd4;
 }
@@ -602,7 +602,7 @@ dialog.phone::backdrop {
   display: grid;
   justify-items: center;
   flex: 1;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--faint);
   padding: 5px 2px;
   gap: 6px;
@@ -665,7 +665,7 @@ div.slot {
   margin-top: 9px;
 }
 .slot i b {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 15px;
 }
 .phone .slot[aria-pressed='true'] {
@@ -794,7 +794,7 @@ div.slot {
   }
 }
 .unsaved {
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
   margin-top: 4px;
   color: #ffdb9f;
@@ -880,5 +880,25 @@ div.slot {
   }
   .gesture {
     height: 19px;
+  }
+}
+@media (pointer: coarse) {
+  .phone #dismiss {
+    top: 46px;
+    right: 20px;
+  }
+  .phoneTitle button,
+  .phoneIntro span button,
+  .phone .catSwitch button,
+  .phone .itemActions button,
+  .cheatApp,
+  .groceries button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (pointer: coarse) and (max-height: 440px) {
+  .phone #dismiss {
+    top: 38px;
   }
 }

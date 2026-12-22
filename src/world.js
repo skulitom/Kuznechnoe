@@ -98,13 +98,21 @@ export async function createWorld(canvas, townData, progress) {
   // transform without forcing every fixed mesh to multiply by identity.
   scene.matrixAutoUpdate = false
   skipStill(scene)
-  const geography = Promise.all([townData, binary('height'), binary('trees'), binary('stonemason')])
+  const geography = Promise.all([townData, binary('height'), binary('trees'), binary('stonemason')].map(progress.fetching))
   // Start downloads in dependency order. Building projections and canvas
   // paint need source pixels. Ground and product maps only need handles
   // until the first frame, so keep loading those while building the town.
   let failedImage
   function batch() {
-    const manager = new T.LoadingManager()
+    const manager = new T.LoadingManager(), { itemStart, itemEnd } = manager
+    manager.itemStart = url => {
+      progress.started()
+      itemStart(url)
+    }
+    manager.itemEnd = url => {
+      progress.finished()
+      itemEnd(url)
+    }
     const ready = new Promise(resolve => { manager.onLoad = resolve })
     manager.onError = url => { failedImage = url }
     return { loader: new T.TextureLoader(manager), ready }
@@ -130,7 +138,7 @@ export async function createWorld(canvas, townData, progress) {
   foodPhotos(assets)
   const [data, elevation, trees, stonemason] = await geography
   assets.stonemason = stonemason
-  await progress('terrain')
+  await progress.stage('terrain')
   const raw = new Int16Array(elevation)
   cutExcavation(raw)
   fitRailLake(raw, data.lakes)
@@ -192,7 +200,7 @@ export async function createWorld(canvas, townData, progress) {
   }
   await townImages.ready
   if (failedImage) throw new Error('Failed to load ' + failedImage)
-  await progress('town')
+  await progress.stage('town')
   const works = approaches(data, H),
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -222,6 +230,7 @@ export async function createWorld(canvas, townData, progress) {
   const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze)
   await landscape.ready
   if (failedImage) throw new Error('Failed to load ' + failedImage)
+  await progress.stage('forest')
   const surface = document.createElement('canvas')
   surface.width = surface.height = 1401
   // Read from memory. A canvas on the GPU would wait for every queued upload.
@@ -459,7 +468,7 @@ export async function createWorld(canvas, townData, progress) {
   }
   resize()
   // Queue the shared programs before the first frame.
-  await progress('lights')
+  await progress.stage('lights')
   if (parallel) {
     if (!small) compileShadows(renderer, scene, sun, ambient)
     await renderer.compileAsync(scene, camera)

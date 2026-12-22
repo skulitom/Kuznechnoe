@@ -1,0 +1,45 @@
+// The browser's Back button steps out of whatever is open, one thing at a
+// time: a window, then a place card or a walk, and only then the page itself.
+// Each thing that opens gets an entry in the tab's history. Closing it by hand
+// leaves the entry for the next thing to use, and Back passes over a spare one.
+export function backButton({ open, close, browser = window }) {
+  const { history, location } = browser
+  const entry = () => history.state?.depth || 0
+  // What a link opened has no entry of its own. There is nothing behind it but
+  // the page you came from.
+  let linked, now, hash, moving = false
+  const steps = () => open() - linked
+  function arrive() {
+    now = entry()
+    linked = Math.max(0, open() - now)
+    hash = location.hash
+    moving = false
+  }
+  function sync() {
+    if (moving) return
+    hash = location.hash
+    linked = Math.min(linked, open())
+    try {
+      while (now < steps()) history.pushState({ ...history.state, depth: ++now }, '')
+    } catch {
+      // Some browsers limit how often a page may do this. Try again next time.
+      now = entry()
+    }
+  }
+  browser.addEventListener('popstate', () => {
+    // A new #walk or #view address opens its own place first.
+    moving = location.hash !== hash
+    if (moving) return
+    const before = now
+    now = entry()
+    if (now >= before) return
+    if (steps() <= now) return history.go(steps() - now - 1)
+    for (let left = open(); steps() > now; left = open()) {
+      close()
+      if (open() >= left) break
+    }
+  })
+  browser.addEventListener('hashchange', arrive)
+  arrive()
+  return { sync }
+}

@@ -61,7 +61,7 @@ const visitClues = {
 }
 
 export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, rocketAction, aimedRocket, catLocations, quarry }) {
-  let page, resumeLook, timer, catTab, chosen
+  let page, first, resumeLook, timer, catTab, chosen
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
   const text = (pair) => tr(pair[0], pair[1])
@@ -306,6 +306,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
   function open(view = 'home') {
     if (isOpen()) return render(view, view === 'inventory' ? '.slot[aria-pressed=true]' : undefined)
     if (modal.open) return
+    first = view
     // Start from what is in your hand.
     chosen = undefined
     resumeLook = !!document.pointerLockElement
@@ -445,9 +446,20 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
     timer = null
     return resumeLook
   }
+  // An app opened from the home screen goes back to it.
+  const deep = () => isOpen() && page !== 'home' && page !== first
+  function back() {
+    if (!deep()) return false
+    render('home', `[data-app="${page}"]`)
+    return true
+  }
   return {
     open,
     close,
+    back,
+    get deep() {
+      return deep()
+    },
     number,
     isOpen,
     get page() {
