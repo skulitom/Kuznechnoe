@@ -138,7 +138,7 @@ export function trailWalker(reduced = false) {
     immersion = 0,
     flip = 0,
     previous = null
-  function update(p, dt, slot, camera, instant, wave) {
+  function update(p, dt, slot, camera, instant, wave, pickup = 0) {
     if (!p) {
       root.visible = false
       previous = null
@@ -237,9 +237,10 @@ export function trailWalker(reduced = false) {
             snowball.rotation.x = -1.64
             fore.add(snowball)
           }
-          arm.rotation.x = p.reaching ? 1.18 - .56 * p.pitch : .34
+          const reachDown = p.reaching ? 0 : T.MathUtils.smoothstep(pickup, 0, .3)
+          arm.rotation.x = p.reaching ? 1.18 - .56 * p.pitch : .34 + .15 * reachDown
           arm.rotation.z = .17
-          fore.rotation.x = (p.reaching ? .35 : p.rocket ? 1.16 : 1.3) - chest.rotation.x
+          fore.rotation.x = (p.reaching ? .35 : p.rocket ? 1.16 : 1.3) - chest.rotation.x - .98 * reachDown
           if (p.sparkler) {
             wand.rotation.x = p.reaching ? -2.83 - .32 * p.pitch : -1.68
             spark.update(p.sparkTime, reduced)

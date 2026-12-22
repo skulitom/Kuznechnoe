@@ -95,8 +95,12 @@ export function carryView(camera, ball) {
     if (rocket || sparkler) arm.position.set(.039, -.023, .05)
     else arm.position.set(.033, -.081, .052)
 
-    const reach = rocket || s.snowball ? 0 : 1 - play.release / .23
-    const lift = rocket || reduced ? 1 : s.snowball ? T.MathUtils.smoothstep(play.lift, 0, .21) : reach
+    // Bring the new item up from below the frame, briefly towards the
+    // centre of view, then settle the wrist back into the carrying pose.
+    const reach = follow && !s.snowball ? 1 - play.release / .23 : 0
+    const age = reduced || s.reaching || follow ? 1 : play.lift
+    const lift = T.MathUtils.smoothstep(age, 0, .24)
+    const present = lift * (1 - T.MathUtils.smoothstep(age, .15, .36))
     // Keep the grip just above the Jump button on portrait displays.
     const h = .43 / camera.projectionMatrix.elements[5]
     const narrow = 1 - T.MathUtils.smoothstep(camera.aspect, .52, .94)
@@ -111,13 +115,17 @@ export function carryView(camera, ball) {
       group.position.set(h * (.62 * camera.aspect * (1 - extend) + Math.sin(.72) * tip * extend),
         h * ((-.66 + .18 * narrow) * (1 - extend) - Math.cos(.72) * Math.cos(.41) * tip * extend),
         -.43 - .079 * extend)
-      return
+    } else {
+      arm.rotation.set(-.82, 0, .48)
+      const rest = rocket ? .79 + .22 * narrow : .91 + .16 * narrow
+      group.scale.setScalar(h * Math.min(rocket ? 2.15 : 2.65, camera.aspect * (rocket ? 2.95 : 3.4)))
+      group.position.set(h * camera.aspect * (.56 - .06 * narrow - .33 * reach),
+        h * (-1.44 + rest * (follow ? reach : 1) + .29 * reach), -.43 - .09 * reach)
+      group.rotation.set(-.55 * reach, 0, rocket ? .22 - .08 * narrow : .06)
     }
-    arm.rotation.set(-.82, 0, .48)
-    const rest = rocket ? .79 + .22 * narrow : .91 + .16 * narrow
-    group.scale.setScalar(h * Math.min(rocket ? 2.15 : 2.65, camera.aspect * (rocket ? 2.95 : 3.4)))
-    group.position.set(h * camera.aspect * (.56 - .06 * narrow - .33 * reach),
-      h * (-1.44 + rest * lift + .29 * reach), -.43 - .09 * reach)
-    group.rotation.set(-.55 * reach, 0, rocket ? .22 - .08 * narrow : .06)
+    group.position.x -= h * camera.aspect * (.12 * (1 - lift) + .065 * present)
+    group.position.y += h * (.09 * present - .59 * (1 - lift))
+    group.rotation.x -= .36 * (1 - lift)
+    group.rotation.z += .08 * present
   }
 }

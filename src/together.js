@@ -159,6 +159,10 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const current = { ...p, slot }
       if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => current[k] !== old[k])) {
         entry.moving = 0.64
+        if (old && ((p.rocket && !old.rocket) || (p.sparkler && !old.sparkler) || (p.snowball && !old.snowball))) {
+          entry.incoming = 0
+          if (!reduced) entry.pickup = .3
+        }
         if (old) others[index] = current
         else {
           others.push(current)
@@ -442,6 +446,10 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   return {
     mount,
     wave,
+    stopWave() {
+      waving = 0
+      s.wave = null
+    },
     throwSnowball: party.throwSnowball,
     launchRocket: party.launchRocket,
     dropRocket: party.dropRocket,
@@ -475,7 +483,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
           invalidate()
         }
         if (camera || s.mode === 'aerial') {
-          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced))
+          if (entry.pickup) entry.pickup = Math.max(0, entry.pickup - dt)
+          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced), entry.pickup)
           if (entry.moving > 0 || p.sparkTime) invalidate()
           entry.moving -= dt
         }

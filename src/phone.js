@@ -60,7 +60,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, bag, s, useLens, rocketAction, catLocations, quarry }) {
+export function makePhone({ modal, dialog, icon, bag, s, useLens, putInHand, rocketAction, catLocations, quarry }) {
   let page, resumeLook, timer, catTab
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
@@ -183,6 +183,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, rocketAction, 
     const archived = bag.stored.has('rockets')
     const storedSparks = bag.stored.has('sparklers')
     const disabled = s.mode === 'walk' ? '' : 'disabled'
+    const retrieve = s.mode === 'walk' ? tr('Взять в руку', 'Take in hand') : tr('В рюкзак', 'Retrieve')
     const sparklers = `<div class="item">
       <div class="entry">${icon(Sparkles, 36)}
         <div><b>${tr('Бенгальские огни', 'Sparklers')} × ${bag.sparklers}</b>
@@ -190,7 +191,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, rocketAction, 
       </div>
       <div class="itemActions">
         ${storedSparks ? '' : `<button data-rocket="sparkler" ${disabled}>${s.sparkTime ? tr('Потушить', 'Put out') : s.sparkler ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')} · Y</button>`}
-        ${!bag.sparklers || s.sparkTime ? '' : `<button data-move="sparklers">${icon(storedSparks ? Backpack : Archive, 15)} ${storedSparks ? tr('В рюкзак', 'Retrieve') : tr('Отложить', 'Store')}</button>`}
+        ${!bag.sparklers || s.sparkTime ? '' : `<button data-move="sparklers">${icon(storedSparks ? Backpack : Archive, 15)} ${storedSparks ? retrieve : tr('Отложить', 'Store')}</button>`}
       </div>
     </div>`
     const rockets = `<div class="item">
@@ -200,7 +201,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, rocketAction, 
       </div>
       <div class="itemActions">
         ${archived && !s.planted ? '' : `<button data-rocket="hold" ${disabled}>${s.planted ? tr('Забрать', 'Retrieve') : s.rocket ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')} · X</button>`}
-        ${!bag.rockets ? '' : `<button data-move="rockets">${icon(archived ? Backpack : Archive, 15)} ${archived ? tr('В рюкзак', 'Retrieve') : tr('Отложить', 'Store')}</button>`}
+        ${!bag.rockets ? '' : `<button data-move="rockets">${icon(archived ? Backpack : Archive, 15)} ${archived ? retrieve : tr('Отложить', 'Store')}</button>`}
       </div>
       ${archived && !s.planted ? '' : `<div class="itemActions">
         <button data-rocket="drop" ${!bag.rockets || archived ? 'disabled' : disabled}>${tr('Положить', 'Drop one')} · Z</button>
@@ -367,6 +368,11 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, rocketAction, 
         return rocketAction(b.dataset.rocket)
       }
       if (move) {
+        if (s.mode === 'walk' && bag.stored.has(move) && (move === 'rockets' || move === 'sparklers')) {
+          bag.move(move)
+          modal.close()
+          return putInHand(move === 'rockets' ? 'rocket' : 'sparkler')
+        }
         if (move === 'lens' && s.binoculars) useLens()
         if (move === 'rockets') s.rocket = false
         if (move === 'sparklers') s.sparkler = false

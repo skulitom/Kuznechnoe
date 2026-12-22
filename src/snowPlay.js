@@ -66,6 +66,16 @@ export function snowPlay(s, player, sound = () => {}) {
     return true
   }
   let time = 0, picked = -1, thrown = -1, revision = 0
+  // Pickups always replace the current grip, even when picking up a second
+  // item of the same kind. Only the explicit use actions consume stock.
+  function takeInHand(item) {
+    if (item !== 'sparkler') stowSparkler()
+    s.rocket = item === 'rocket'
+    s.sparkler = item === 'sparkler'
+    s.snowball = item === 'snowball'
+    thrown = -1
+    picked = time
+  }
   function press(x, z, yaw, side) {
     x += Math.cos(yaw) * side * 0.112
     z -= Math.sin(yaw) * side * 0.112
@@ -80,7 +90,8 @@ export function snowPlay(s, player, sound = () => {}) {
     prints.length = balls.length = bursts.length = marks.length = 0
     tips.clear()
     markRevision++
-    picked = thrown = -1
+    if (s.snowball) picked = -1
+    thrown = -1
     s.snowball = false
     localTrail(null)
     for (const track of trails) track(null)
@@ -149,8 +160,7 @@ export function snowPlay(s, player, sound = () => {}) {
   function use() {
     const choice = action()
     if (choice === 'scoop') {
-      s.snowball = true
-      picked = time
+      takeInHand('snowball')
       sound('scoop')
     } else if (choice === 'throw') {
       if (!launch({ ...s, y: player.surface(s.x, s.z) + s.jump }, false)) return
@@ -190,11 +200,12 @@ export function snowPlay(s, player, sound = () => {}) {
       if (s.sparkTime <= 0 || s.swimming) stowSparkler()
       else s.sparkReach += (Number(s.reaching) - s.sparkReach) * (1 - Math.exp(-18 * dt))
     }
+    const lifting = time - picked < .36
+    time += dt
     if (s.season !== 3) {
       if (s.snowball || balls.length || prints.length || bursts.length || marks.length) clear()
-      return burning
+      return burning || lifting
     }
-    time += dt
     const old = revision, oldMarks = markRevision
     const walking = s.mode === 'walk'
     localTrail(walking ? {
@@ -216,7 +227,7 @@ export function snowPlay(s, player, sound = () => {}) {
       prints.shift()
       revision++
     }
-    const moving = balls.length || bursts.length || time - picked < 0.28 || time - thrown < 0.28
+    const moving = balls.length || bursts.length || lifting || time - thrown < 0.28
     while (bursts.length && time - bursts[0].born >= burstLife) bursts.shift()
     for (let i = balls.length - 1; i >= 0; i--) {
       const ball = balls[i]
@@ -233,7 +244,7 @@ export function snowPlay(s, player, sound = () => {}) {
   }
   return {
     prints, balls, bursts, step, action, use, clear, ground: player.snowGround,
-    marks, lightSparkler, releaseSparkler, stowSparkler,
+    marks, lightSparkler, releaseSparkler, stowSparkler, takeInHand,
     get markRevision() { return markRevision },
     receive: (pose, slot) => launch(pose, true, slot),
     get time() { return time },

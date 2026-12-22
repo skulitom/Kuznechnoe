@@ -50,7 +50,13 @@ export function sunAction(s) {
     // Serve the whole upstairs till, including the aisle by the fireworks shelf.
     const dx = Math.max(rocketStand.x, Math.min(6.65, u)) - u
     const dd = (d > counter.back ? 7.88 : rocketStand.d) - d
-    if (dd * front - dx * Math.sin(s.yaw + shopAngle) > .38 * Math.hypot(dx, dd)) return 'rockets'
+    const side = -Math.sin(s.yaw + shopAngle)
+    if (dd * front + dx * side > .38 * Math.hypot(dx, dd)) {
+      // Project the view onto the divider between the two trays. Keep
+      // the whole counter usable when approached from the side aisle.
+      const across = Math.abs(front) > .1 ? u + (rocketStand.d - d) * side / front : u
+      return across > rocketStand.x + .001 ? 'sparklers' : 'rockets'
+    }
   }
   if (
     !s.sunUpper &&
@@ -89,7 +95,7 @@ export function sunStatus(s) {
 }
 export function useSunDoor(s) {
   const action = sunAction(s)
-  if (!action || action === 'rockets') return false
+  if (!action || action === 'rockets' || action === 'sparklers') return false
   if (action === 'raise' || action === 'lower') s.sunHatch = action === 'raise'
   else {
     s.sunOpen = action === 'open'

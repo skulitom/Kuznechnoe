@@ -170,20 +170,27 @@ export function fitCounter(parts, sign, glass, upper) {
     for (let k = 0; k < 3; k++)
       teddy(parts, 1.05 + k * 0.58, 1.103, center + 0.178, [0xc3834e, 0xf4dec2, 0x9a5c3e][k])
     rings(parts, 3.47, 1.103, center + 0.168)
-    // A boxed assortment on the customer side of the upstairs till.
+    // The divider at x matches the pickup target in sunAction.
     const { x, d, pack } = rocketStand
-    box(x, 1.111, d, .71, .19, .26, 0x271d45)
-    box(x, 1.203, d, .72, .013, .27, gold)
-    sign('rockets', x, 1.112, d - .132, .704, .174)
+    for (const side of [-1, 1]) {
+      const u = x + side * .224
+      box(u, 1.096, d, .428, .16, .30, side < 0 ? 0x271d45 : 0x10464e)
+      box(u, 1.176, d, .434, .014, .31, gold)
+      sign(side < 0 ? 'rockets' : 'sparklers', u, 1.095, d - .152, .422, .14)
+    }
     for (let i = 0; i < pack; i++) {
-      const u = x + (i - 2.5) * .112, h = 1.29 + (i % 3) * .036
-      cylinder(u, 1.269, d - .09, .005, .126, steel)
-      cylinder(u, 1.397, d - .09, .009, .164, 0xa39885)
-      cylinder(u, 1.32, d - .09, .01, .028, gold)
-      cylinder(u, 1.25, d, .009, .19, cream)
-      cylinder(u, h + .09, d, .039, .18, toyColors[(i * 2) % 5])
-      for (const y of [.012, .137]) cylinder(u, h + y, d, .04, .017, gold)
-      for (let j = 0; j < 6; j++) cylinder(u, h + .188 + j * .016, d, .052 - j * .009, .017, red)
+      const u = x - .224 + (i % 3 - 1) * .132, h = i < 3 ? 1.25 : 1.33
+      const row = d + (i < 3 ? -.07 : .07)
+      cylinder(u, 1.254, row, .009, .19, cream)
+      cylinder(u, h + .09, row, .039, .18, toyColors[(i * 2) % 5])
+      for (const y of [.012, .137]) cylinder(u, h + y, row, .04, .017, gold)
+      for (let j = 0; j < 6; j++) cylinder(u, h + .188 + j * .016, row, .052 - j * .009, .017, red)
+      const v = x + .224 + (i - 2.5) * .062
+      const tip = 1.34 + .032 * (i % 3)
+      cylinder(v, 1.234, row, .014, .102, red)
+      cylinder(v, 1.288, row, .015, .012, gold)
+      cylinder(v, 1.348, row, .005, .116, steel)
+      cylinder(v, tip + .095, row, .011, .19, 0x857a6d)
     }
   } else {
     shopkeeper(parts, sign)

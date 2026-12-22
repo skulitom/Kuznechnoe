@@ -7360,6 +7360,30 @@ function winterWalk() {
   return { s, snow, player }
 }
 
+test('every pickup replaces the held item and replays the lift, including outside winter', () => {
+  const { s, snow } = winterWalk()
+  s.pitch = .93
+  assert.equal(snow.use(), 'scoop')
+  assert.ok(s.snowball)
+  snow.takeInHand('rocket')
+  assert.ok(s.rocket && !s.snowball && !s.sparkler)
+  assert.equal(snow.action(), undefined)
+  s.season = 1
+  assert.ok(snow.step(.2))
+  assert.equal(snow.lift, .2)
+  snow.takeInHand('rocket')
+  assert.equal(snow.lift, 0)
+  assert.ok(s.rocket)
+  snow.step(.4)
+  assert.equal(snow.step(.05), false)
+  snow.takeInHand('sparkler')
+  assert.ok(s.sparkler && !s.rocket && !s.snowball)
+  assert.ok(snow.lightSparkler({ useSparkler: () => true }))
+  snow.takeInHand('rocket')
+  assert.ok(s.rocket && !s.sparkler && !s.sparkTime && !s.reaching)
+  assert.ok(snow.lift === 0 && snow.release > .23)
+})
+
 test('a sparkler spends one on ignition, interpolates separate strokes and burns out', () => {
   const { s, snow, player } = winterWalk()
   const bag = pocket(undefined, () => null)
@@ -8121,6 +8145,21 @@ test('The counter hatch opens from both sides. The freezer, clerk and glass case
 })
 
 import { fireworks, nearbyRocket, readDrop, readRocket, ascent, lifetime, fuseTime } from '../src/fireworks.js'
+
+test('aiming at either half of the free pack selects what goes straight into your hand', () => {
+  for (const u of [4.1, 5, 5.8]) {
+    const d = 3.32
+    const [x, z] = shopPoint(u, -d)
+    for (const [offset, kind] of [[-.224, 'rockets'], [.224, 'sparklers']]) {
+      const yaw = -shopAngle - Math.atan2(rocketStand.x + offset - u, rocketStand.d - d)
+      const s = { mode: 'walk', x, z, yaw, sunUpper: true }
+      assert.equal(sunAction(s), kind)
+      assert.ok(!useSunDoor(s))
+      assert.notEqual(sunAction({ ...s, sunUpper: false }), kind)
+      assert.notEqual(sunAction({ ...s, yaw: yaw + Math.PI }), kind)
+    }
+  }
+})
 
 test('the upstairs counter offers repeatable six-packs, and storage survives a reload', () => {
   const [x, z] = shopPoint(rocketStand.x, -3.6)
