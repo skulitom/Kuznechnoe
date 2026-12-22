@@ -5,7 +5,9 @@
 // the name of the exported painter and what it needs, so that a worker can call
 // it too. Such a painter must not use the page, the photographs or the town's
 // own random numbers, and it must not clip to a curve: Chrome leaves such an
-// edge jagged in a worker. List it in paintWorker.js.
+// edge jagged in a worker. It must not work out anything while drawing that the
+// page uses later, because on the page that part never runs. List it in
+// paintWorker.js.
 export const away = (surface, ...tag) => (width, height, draw, options) => surface(width, height, draw, { ...options, away: tag })
 
 // A spare canvas for a painter, on the page or in a worker.

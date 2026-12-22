@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
+import { inspect } from 'node:util'
 import * as T from 'three'
 import { paintShop } from '../src/paintShop.js'
 import { painters } from '../src/paintWorker.js'
@@ -39,7 +40,9 @@ test('every painter draws its own sheet without a page', t => {
   const args = { granite: [7], planterPaint: [7], sandMap: [yard, trails], grocerFloorPrint: [room, { door: 1, joint: 2, aisle: 3 }] }
   for (const name in painters) {
     let drawn = 0
-    painters[name]((width, height, draw, options) => {
+    // What the page works with, when only the worker draws.
+    const plain = inspect(painters[name](() => ({}), ...args[name] ?? []), { depth: 8 })
+    const full = painters[name]((width, height, draw, options) => {
       if (options?.away?.[0] !== name) return {}
       assert.ok(width > 0 && height > 0, name)
       assert.deepEqual(options.away.slice(1), args[name] ?? [], name + ' has to send all that it needs')
@@ -47,7 +50,9 @@ test('every painter draws its own sheet without a page', t => {
       drawn++
       return {}
     }, ...args[name] ?? [])
-    assert.equal(drawn, 1, name)
+    if (drawn) assert.equal(inspect(full, { depth: 8 }), plain, name)
+    // The sheets of some shops are painted once and kept.
+    else assert.match(readFileSync('src/' + name + '.js', 'utf8'), /sheet \?\?= paint/, name)
   }
 })
 

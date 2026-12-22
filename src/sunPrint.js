@@ -5,7 +5,7 @@ import { away } from './sheet.js'
 // Artwork shared by the fascia boards, price cards and product wrappers.
 export function shopPrint(surface) {
   const crops = {}
-  const map = away(surface, 'shopPrint')(2048, 2048, (g) => {
+  const map = surface(2048, 2048, (g) => {
     let slot = 0
     function print(id, bg, fg, title, sub = '', motif = '', narrow = false) {
       const x = (slot % 4) * 512,

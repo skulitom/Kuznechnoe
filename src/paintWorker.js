@@ -11,7 +11,7 @@ import { pharmacyPrint } from './pharmacyPrint.js'
 import { stairPaint } from './stairPaint.js'
 import { stopArtwork } from './stopArtwork.js'
 import { wallPaint } from './substationWall.js'
-import { shopPrint, tiledFloor } from './sunPrint.js'
+import { tiledFloor } from './sunPrint.js'
 import { frontPrint, volcanoPrint } from './volcanoPrint.js'
 import { yardShadows } from './yardShadows.js'
 
@@ -19,7 +19,7 @@ import { yardShadows } from './yardShadows.js'
 export const painters = {
   driveMask, everestPrint, floorShade, frontPrint, gastronomPrint, granite, grocerFloorPrint,
   groceryPrint, grocerPrint, hallFloor, milkaPrint, pharmacyPrint, planterPaint, sandMap,
-  shopPrint, stairPaint, stopArtwork, tiledFloor, volcanoPrint, wallPaint, yardShadows,
+  stairPaint, stopArtwork, tiledFloor, volcanoPrint, wallPaint, yardShadows,
 }
 
 // A worker needs the page's help when it first draws, and again for each new
