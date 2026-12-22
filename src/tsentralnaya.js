@@ -20,7 +20,7 @@ const tiles = {
   plaster: [0, 0, 512, 384], concrete: [520, 0, 504, 80], blocked: [520, 88, 160, 130], steel: [690, 88, 104, 220], leaf: [802, 88, 104, 220],
   stained: [914, 88, 110, 220], siding: [520, 226, 160, 158], boards: [690, 316, 216, 68], mosaic: [0, 392, 1024, 56],
   wide: [0, 456, 250, 262], old: [258, 456, 250, 262], narrow: [516, 456, 140, 262], shop: [664, 456, 250, 190], attic: [922, 456, 100, 132],
-  glazed: [0, 726, 190, 280], panel: [198, 726, 204, 270], food: [410, 726, 420, 90], everest: [410, 824, 420, 100],
+  food: [410, 726, 420, 90], everest: [410, 824, 420, 100],
   fan: [840, 844, 150, 110], film: [410, 932, 200, 88], notice: [620, 932, 80, 88], ply: [708, 932, 120, 88],
 }
 const posters = [[20, 96, 46, 62, '#c8433a'], [72, 108, 38, 50, '#e0c14a'], [140, 92, 60, 40, '#4d8a56'], [150, 138, 70, 30, '#d9dad4']]
@@ -157,30 +157,6 @@ function artwork(surface) {
         rect(x + 9, y + 15 + k * 9, w * 0.46, 3, '#1f1c18')
       }
       rect(x + 53, y + 8, 4, h - 10, '#7b3f2a')
-    }
-    {
-      const [x, y, w, h] = tiles.glazed
-      rect(x, y, w, h, white)
-      for (const k of [0, 1]) {
-        pane(x + 14 + k * 87, y + 58, 74, 116)
-        rect(x + 14 + k * 87, y + 184, 74, 82, '#d3d6d2')
-        rect(x + (k ? 101 : 80), y + 150, 7, 38, '#565b5c')
-      }
-      pane(x + 14, y + 12, w - 28, 36)
-      rect(x + 94, y + 54, 3, h - 54, '#8f9593')
-      rect(x + 30, y + 78, 40, 30, '#dfe2dc')
-      for (let k = 0; k < 4; k++) rect(x + 34, y + 83 + k * 6, 24 + random() * 8, 2, '#4a4d4f')
-    }
-    {
-      const [x, y, w, h] = tiles.panel
-      rect(x, y, w, h, '#6d4a34')
-      for (const k of [0, 1]) {
-        rect(x + 8 + k * 97, y + 8, 91, h - 8, '#8a5f42')
-        for (const v of [0.08, 0.55]) rect(x + 20 + k * 97, y + h * v, 67, h * 0.37, '#7b5239')
-        rect(x + 20 + k * 97, y + h * 0.08, 67, 2, '#4f3322')
-      }
-      rect(x + 86, y + h * 0.49, 8, 26, '#c9c0a2')
-      wear(tiles.panel, 30, ['#3e271828', '#b88f6c20'], 14, 34)
     }
     fill(tiles.food, '#e8e6da')
     rect(tiles.food[0] + 4, tiles.food[1] + 4, 412, 82, '#2f7a48')
