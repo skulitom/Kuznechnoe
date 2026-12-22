@@ -62,17 +62,6 @@ export function shopPrint(surface) {
         path('#fff58a', 56, 47, 50, 18)
         path('#ff582d', 56, 47, 21, 11)
       }
-      if (motif === 'dumplings') {
-        for (let j = 4; j >= 0; j--) {
-          const a = 43 + (j % 2) * 44,
-            b = 38 + Math.floor(j / 2) * 28
-          path('#ac633a', a, b, 24)
-          path('#fff3ce', a, b - 2, 22)
-          path('#dfb077', a, b - 4, 12)
-          path('#fff9df', a, b + 1, 11)
-        }
-        path('#458259', 87, 91, 15, 5)
-      }
       const sheen = g.createLinearGradient(0, 0, 0, 128)
       sheen.addColorStop(0, '#ffffff35')
       sheen.addColorStop(0.53, '#ffffff00')
@@ -120,9 +109,6 @@ export function shopPrint(surface) {
     print('checkout', '#19433b', '#adffb0', '0.00 ₽')
     print('hatch', '#753830', '#fff3d1', 'ПОДНЯТЬ  ↑')
     print('freezer', '#146294', '#fffefe', 'Пельмени')
-    print('frozen', '#ffeac8', '#91302b', 'Домашние', 'ПЕЛЬМЕНИ', 'dumplings')
-    print('ural', '#27715d', '#fff3cd', 'Уральские', 'ПЕЛЬМЕНИ', 'dumplings')
-    print('siberia', '#2869a4', '#ffffff', 'Сибирские', 'ПЕЛЬМЕНИ', 'dumplings')
     print('ginger', '#d99849', '#6e2d20', 'Пряники', 'ТУЛЬСКИЕ')
     print('labels', '#fff1cd', '#5f4332', '85 ₽')
     print('sale', '#ffd64c', '#953223', '59 ₽')
@@ -132,10 +118,7 @@ export function shopPrint(surface) {
     print('bun', '#fff2da', '#b23527', 'Булочка   39 ₽')
     print('pie', '#fff2da', '#b23527', 'Пирожок   42 ₽')
     print('puff', '#fff2da', '#b23527', 'Слойка   55 ₽')
-    print('pack', '#f6bf58', '#713923', 'Топлёное молоко')
-    print('choc', '#892931', '#fff2bf', 'Шоколад')
     print('candy', '#167857', '#fffde1', 'Мятные')
-    print('cookie', '#f5dab4', '#7e2123', 'Овсяное')
     print('game', '#488c9d', '#fff4cb', 'Мозаика', '120 ДЕТАЛЕЙ', 'sun')
     print('blocks', '#d94b2b', '#fff7c9', 'Кубики', 'АЗБУКА', 'sun')
     print('dolls', '#ac4270', '#ffeeb1', 'Куклы', 'ДЛЯ ДЕТЕЙ', 'sun')
@@ -146,34 +129,14 @@ export function shopPrint(surface) {
       ['#315139', 'ГРОМ'],
     ].entries())
       print('sky' + i, bg, '#fff4a0', title, '', 'spark', true)
-    for (const [i, bg] of ['#145c9d', '#bd3131', '#339b95', '#84325a'].entries())
-      print('ice' + i, bg, '#ffffff', i % 2 ? 'Эскимо' : 'Пломбир', '', 'ice')
     // The bottom of the sheet has room for two box fronts.
     for (const [id, draw, x, w, h] of [['petardBox', petardFront, 8, 338, 496], ['owlBox', owlFront, 360, 661, 496]]) {
       draw(g, x, 1544, w, h)
       crops[id] = [(x + 1) / 2048, 1545 / 2048, (w - 2) / 2048, (h - 2) / 2048]
     }
   })
-  return (parts) => {
-    const sign = (id, x, y, d, w, h, nx = 0, nd = -1) => parts.label(map, x, y, d, w, h, nx, nd, crops[id])
-    sign.top = (id, x, y, d, w, h) => {
-      const l = x - w / 2,
-        r = x + w / 2,
-        a = d + h / 2,
-        b = d - h / 2
-      parts.panel(
-        map,
-        [
-          [r, y, a],
-          [l, y, a],
-          [l, y, b],
-          [r, y, b],
-        ],
-        crops[id],
-      )
-    }
-    return sign
-  }
+  return (parts) => (id, x, y, d, w, h, nx = 0, nd = -1) =>
+    parts.label(map, x, y, d, w, h, nx, nd, crops[id])
 }
 
 export function tiledFloor(surface) {

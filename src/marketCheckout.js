@@ -60,9 +60,9 @@ export function entranceGate(parent, batch, surface) {
   }
 }
 
-export function tillFurniture(parts, surface, atlas, hang) {
+export function tillFurniture(parts, surface, atlas, hang, classics) {
   const { box, cylinder, produce, label } = parts
-  const { print, item, price, disc } = atlas
+  const { print, disc } = atlas
   const pos = surface(512, 320, (c) => {
     c.fillStyle = '#e3e6df'
     c.fillRect(0, 0, 512, 320)
@@ -232,9 +232,9 @@ export function tillFurniture(parts, surface, atlas, hang) {
     box(scanner, 1.086, d, 0.466, 0.032, 0.39, dark)
     box(scanner, 1.103, d, 0.359, 0.007, 0.296, 0x531e22)
     box(scanner, 1.11, d, 0.32, 0.011, 0.006, 0xe53d38)
-    // A packet at the leading edge of the belt and keys under the cashier's hand.
-    box(x + 0.166, 1.165, d + 0.122, 0.14, 0.124, 0.102, 0x945136)
-    label(print, x + 0.166, 1.165, d + 0.069, 0.14, 0.124, 0, -1, item('sweet', n))
+    // Shopping at the leading edge of the belt and keys under the cashier's hand.
+    for (const [i, key] of [['slon', 'treugolnik', 'sgush'], ['sgush', 'slon', 'doktor'], ['treugolnik', 'alenka', 'slon']][n - 1].entries())
+      classics.place(key, x + 0.17 + i * 0.27, 1.089, d + 0.08 - i * 0.1, 0.2 - i * 0.3)
     box(x - 0.26, 1.108, d + 0.28, 0.16, 0.064, 0.161, dark)
     for (let i = 0; i < 4; i++)
       for (let j = 0; j < 4; j++)
@@ -300,18 +300,15 @@ export function tillFurniture(parts, surface, atlas, hang) {
     for (let j = 0; j < 4; j++) {
       const y = 1.15 + j * 0.176
       box(x + 1.107, y, d + 0.29, 0.75, 0.023, 0.235, steel)
-      for (let k = 0; k < 5; k++) {
-        const u = x + 0.817 + 0.145 * k,
-          v = (k + j + n) % 5
-        box(u, y + 0.088, d + 0.29, 0.136, 0.151, 0.19, [0xb63c3d, 0x754532, 0xb59768, 0x975780, 0x577742][v])
-        for (const dir of [-1, 1]) {
-          const kind = dir > 0 ? 'snack' : 'sweet'
-          label(print, u, y + 0.088, d + 0.29 + 0.099 * dir, 0.134, 0.152, 0, dir, item(kind, v))
-          if (k % 3 === 1) label(print, u, y, d + 0.29 + dir * 0.12, 0.121, 0.04, 0, dir, price(kind, v))
-        }
-      }
+      box(x + 1.107, y + 0.088, d + 0.29, 0.75, 0.153, 0.012, edge)
+      for (const dir of [-1, 1])
+        classics.row({
+          keys: impulse[(j + n + (dir > 0 ? 2 : 0)) % 4].split(' '), x: x + 1.107, y: y + 0.012, d: d + 0.29,
+          nx: 0, nd: dir, length: 0.74, front: 0.112, room: 0.15, gain: 0.93,
+        })
     }
   }
   return { chair, till }
 }
 const mint = 0x438947
+const impulse = ['alenka vdohnov', 'gematogen spichki zhemchug', 'babaev alenka', 'vdohnov gematogen babaev']

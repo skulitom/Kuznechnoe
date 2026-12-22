@@ -17,6 +17,7 @@ import { checkoutStaff } from './marketStaff.js'
 import { entranceGate, tillFurniture } from './marketCheckout.js'
 import { brandedStock } from './marketProducts.js'
 import { groceryShelves } from './marketShelves.js'
+import { prepareClassics } from './classicPrint.js'
 
 const white = 0xf4f4ed,
   charcoal = 0x37383a,
@@ -89,12 +90,16 @@ export function installMarket(scene, surface, signs, assets) {
   root.rotation.y = -market.a
   scene.add(root)
   const slide = vestibule(root, signs)
-  let fitted, gate, staff
+  let fitted, gate, staff, expected
   return (eye, state, time) => {
     const distance = eye.distanceToSquared(root.position)
     root.visible = distance < 650 * 650
     if (!root.visible) return
     slide(doorGap(state))
+    if (distance < 170 * 170 && !expected) {
+      expected = true
+      prepareClassics(surface)
+    }
     // Fit out the building only on approach. No network calls or scene
     // transitions are needed at the door, including in the offline edition.
     if (distance < 48 * 48 && !fitted) {
@@ -119,10 +124,10 @@ function salesFloor(parent, surface, assets) {
   let seed = 197684472
   const roll = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const atlas = printStock(surface)
-  const { print, item, price, sign } = atlas
-  const { chair, till } = tillFurniture(parts, surface, atlas, hang)
+  const { print, price, sign } = atlas
   const products = brandedStock(parent, atlas, assets)
   const shelves = groceryShelves(parent, surface, parts)
+  const { chair, till } = tillFurniture(parts, surface, atlas, hang, shelves.classics)
   // Draw the floor once including a soft skirt of occlusion around the
   // displays. Its UV origin is at the far wall. Each tile is 45 cm wide.
   const tiles = surface(2048, 1536, (ctx, w, h) => {
@@ -317,102 +322,61 @@ function salesFloor(parent, surface, assets) {
     }
   }
   function goods(x, d, nx, nd, length, type, levels, step, bottom, front) {
-    if (type === 'juice' || (type === 'sweet' && x === shelfX(1)))
+    // Only the first aisle has the biscuit range. The other holds sweets.
+    if (type === 'sweet' && x !== shelfX(1)) type = 'candy'
+    if (type !== 'soda' && type !== 'snack' && !(type === 'water' && x === shelfX(4) && nx === -1))
       return shelves.fill(type, x, d, nx, nd, length, front)
-    if (nx === -1 && (type === 'snack' || (type === 'water' && x === shelfX(4)))) {
+    if (nx === -1) {
       // Keep the front bays for croutons and water. Juice faces the beer
       // section and the overhead snack hooks at the back of this aisle.
-      const split = length * (type === 'water' ? 2 / 3 : 0.5)
-      shelves.fill(type === 'water' ? 'beer' : type, x, d + (length - split) / 2, nx, nd, split, front)
-      d -= split / 2
-      length -= split
+      const [main, next, share] = type === 'water' ? ['beer', 'water', 1 / 3] : ['snack', 'crunch', 1 / 4]
+      const split = type === 'water' ? length * 2 / 3 : length / 2
+      shelves.fill(main, x, d + (length - split) / 2, nx, nd, split, front)
+      const span = length * share
+      shelves.fill(next, x, d + length / 2 - split - span / 2, nx, nd, span, front)
+      if (type === 'water') return
+      d -= length / 2 - span / 2
+      length = span
     }
-    const bottle = ['water', 'soda', 'oil'].includes(type)
-    const count = Math.floor(length / (bottle ? 0.119 : type === 'paper' ? 0.255 : 0.163))
-    const pitch = length / count
     // Work in metres along the shelf and out from its centreline.
     const put = (u, y, v, w, h, depth, c) =>
       box(x - nd * u + nx * v, y, d + nx * u + nd * v, nx ? depth : w, h, nx ? w : depth, c)
     const decal = (u, y, v, w, h, uv, tint) =>
       label(print, x - nd * u + nx * v, y, d + nx * u + nd * v, w, h, nx, nd, uv, tint)
-    const start = Math.floor(roll() * 5)
     for (let j = 0; j < levels; j++) {
       const y = bottom + j * step
       put(0, y, front / 2, length, 0.036, front, 0xf3cc33)
       put(0, y - 0.01, front + 0.009, length + 0.008, 0.055, 0.029, 0xdddcd5)
-      // Stock the front row. Use full bottle profiles only where people
-      // can get close to them on the aisle ends and at eye level.
-      if (type === 'soda' || type === 'snack') {
-        const drink = type === 'soda'
-        const number = Math.floor(length / (drink ? 0.113 : 0.183))
-        const interval = length / number
-        const end = length < 1
-        for (let i = 0; i < number; i++) {
-          const u = (i + 0.5) * interval - length / 2
-          const flavour = drink
-            ? (Math.floor(i / 2) + 2 * j) % 4
-            : end
-              ? [2, 3, 1, 1, 1][j]
-              : j === 2
-                ? 1
-                : (Math.floor(i / 3) + j * 2) % 5
-          const tag = drink ? i % 2 === 0 : i % 3 === 1
-          if (tag) decal(u, y - 0.009, front + 0.027, 0.151, 0.051, price(type, flavour))
-          const v = front - (drink ? 0.066 : 0.055) - roll() * 0.017
-          products.place(
-            drink,
-            flavour,
-            end || (nx !== 0 && j === 2),
-            x - nd * u + nx * v,
-            y + 0.019,
-            d + nx * u + nd * v,
-            nx,
-            nd,
-            (roll() - 0.5) * 0.2,
-            0.97 * (0.81 + j * 0.048),
-          )
-        }
-        continue
-      }
-      put(0, y + 0.027, front - 0.206, length - 0.034, 0.061, 0.272, 0x615749)
-      for (let i = 0; i < count; i++) {
-        const u = (i + 0.5) * pitch - length / 2,
-          v = (start + Math.floor(i / 3) + j * 3) % 5
-        if (i % 3 === 1) {
-          const offer = (start + i + j * 2) % 11 === 0
-          if (offer) decal(u, y - 0.003, front + 0.032, 0.156, 0.038, sign(22))
-          decal(
-            u,
-            y - (offer ? 0.05 : 0.009),
-            front + 0.027,
-            0.175,
-            0.056,
-            price(type, v),
-            offer ? 0xffea63 : 0xffffff,
-          )
-        }
-        const h = step * (0.609 + 0.035 * v + 0.083 * roll()),
-          w = pitch * (0.855 + 0.108 * roll())
-        const f = front - 0.048 - (roll() < 0.09 ? 0.107 : roll() * 0.017)
-        const cy = y + 0.019 + h / 2
-        const tint = [0xede2bf, 0x963739, 0x34705b, 0xead395, 0x396580][v]
-        if (bottle || type === 'tins') {
-          const px = x - nd * u + nx * (f - w * 0.47),
-            pd = d + nx * u + nd * (f - w * 0.47)
-          const col = type === 'oil' ? 0xfac53b : type === 'water' ? 0x98c7dd : tint
-          cylinder(px, cy - h * 0.066, pd, w * 0.49, h * 0.85, col)
-          if (bottle) {
-            cylinder(px, cy + h * 0.379, pd, w * 0.318, h * 0.153, col)
-            cylinder(px, cy + h * 0.49, pd, w * 0.24, 0.031, v % 2 ? red : 0x3171be)
-          } else cylinder(px, cy + h * 0.355, pd, w * 0.5, 0.014, steel)
-          decal(u, cy - h * 0.085, f + 0.005, w * 0.87, h * 0.53, item(type, v))
-        } else {
-          put(u, cy, f - 0.104, w, h, 0.201, tint)
-          if (type === 'milk' || type === 'juice')
-            put(u, cy + h / 2 + 0.009, f - 0.058, 0.026, 0.021, 0.026, white)
-          decal(u, cy, f, w, h, item(type, v), j ? 0xfffcf2 : 0xddd4c9)
-          if (i % 3 !== 1) put(u, cy - 0.005, front - 0.325, w, h - 0.018, 0.15, tint)
-        }
+      // Use full bottle profiles only where people can get close to them,
+      // on the aisle ends and at eye level.
+      const drink = type === 'soda'
+      const number = Math.floor(length / (drink ? 0.113 : 0.183))
+      const interval = length / number
+      const end = length < 1
+      for (let i = 0; i < number; i++) {
+        const u = (i + 0.5) * interval - length / 2
+        const flavour = drink
+          ? (Math.floor(i / 2) + 2 * j) % 4
+          : end
+            ? [2, 3, 1, 1, 1][j]
+            : j === 2
+              ? 1
+              : (Math.floor(i / 3) + j * 2) % 5
+        const tag = drink ? i % 2 === 0 : i % 3 === 1
+        if (tag) decal(u, y - 0.009, front + 0.027, 0.151, 0.051, price(type, flavour))
+        const v = front - (drink ? 0.066 : 0.055) - roll() * 0.017
+        products.place(
+          drink,
+          flavour,
+          end || (nx !== 0 && j === 2),
+          x - nd * u + nx * v,
+          y + 0.019,
+          d + nx * u + nd * v,
+          nx,
+          nd,
+          (roll() - 0.5) * 0.2,
+          0.97 * (0.81 + j * 0.048),
+        )
       }
     }
   }
@@ -492,11 +456,10 @@ function salesFloor(parent, surface, assets) {
     const produce = (u, y, v, width, height, depth, color) =>
       parts.produce(x + (v - d), y, d - (u - x), depth, height, width, color)
     const cylinder = (u, y, v, ...r) => parts.cylinder(x + (v - d), y, d - (u - x), ...r)
-    const label = (map, u, y, v, width, height, nx, nd, uv) =>
-      parts.label(map, x + (v - d), y, d - (u - x), width, height, nd, -nx, uv)
     box(x, 0.372, d, w - 0.12, 0.384, l - 0.09, 0x202624)
     box(x, 0.58, d, w, 0.094, l, 0x5d9741)
     const colors = [0xb23120, 0xf48b18, 0x86a93c, 0xe4c04b, 0x9c4724, 0xcb1821, 0xd8ac63, 0x508436]
+    const fruit = ['aport', 'mandarin', 'semerenko', 'lemon', 'onion', 'tomato', 'potato', 'cucumber']
     for (let i = 0; i < 4; i++)
       for (const side of [-1, 1]) {
         const u = x + side * 0.353,
@@ -515,24 +478,47 @@ function salesFloor(parent, surface, assets) {
             if (j === 0 || j === 2) cylinder(X, y + r, Z, 0.007, 0.028, 0x493426)
           }
         box(u + side * 0.31, 0.966, z, 0.026, 0.129, 0.251, 0x224625)
-        label(print, u + side * 0.331, 0.96, z, 0.232, 0.091, side, 0, price('juice', j % 5))
+        shelves.classics.ticket(fruit[j], x + (z - d), 0.96, d - (u + side * 0.331 - x), 0.232, 0.079, 0, -side)
       }
     for (const side of [-1, 1]) box(x, 0.698, d + side * (l / 2 - 0.061), w, 0.218, 0.092, 0x508838)
   }
   function bread({ x, d, depth: l }) {
     const box = (u, ...rest) => parts.box(2 * x - u, ...rest)
     const produce = (u, ...rest) => parts.produce(2 * x - u, ...rest)
-    const label = (map, u, y, v, w, h, nx, nd, uv) => parts.label(map, 2 * x - u, y, v, w, h, -nx, nd, uv)
+    const loaves = ['nareznoy', 'borodinsky', 'kirpich', 'darnitsky', 'bublik']
+    // Tin loaves with a domed crust, long loaves with slashes, and rings.
+    function loaf(kind, u, y, z) {
+      const tone = new T.Color(1, 1, 1).multiplyScalar(0.88 + roll() * 0.22)
+      const shade = (color) => new T.Color(color).multiply(tone)
+      if (kind === 'nareznoy') {
+        const crust = shade(0xd98f3c)
+        produce(u, y + 0.085, z, 0.17, 0.062, 0.077, crust)
+        for (let i = -1; i <= 2; i++) box(u + i * 0.055, y + 0.141 - 0.005 * i * i, z, 0.017, 0.011, 0.07, 0xf6cd87)
+      } else if (kind === 'bublik') {
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4
+          produce(u + 0.08, y + 0.088 + 0.052 * Math.cos(a), z + 0.052 * Math.sin(a), 0.025, 0.03, 0.03, shade(i % 2 ? 0xc87a2c : 0xd48a38))
+        }
+      } else {
+        const [side, top] = { borodinsky: [0x4a2a17, 0x33190c], darnitsky: [0x96602f, 0x7b461c], kirpich: [0xe0a350, 0xbd6f25] }[kind]
+        box(u, y + 0.055, z, 0.24, 0.11, 0.132, shade(side))
+        produce(u, y + 0.108, z, 0.126, 0.04, 0.071, shade(top))
+        if (kind === 'borodinsky')
+          for (let i = 0; i < 6; i++)
+            box(u + 0.09 - 0.035 * (i % 3), y + (i % 3 ? 0.147 : 0.138), z + (i > 2 ? 0.02 : -0.018), 0.008, 0.005, 0.007, 0xc9a56b)
+      }
+    }
     box(x, 1.19, d, 0.785, 2.18, l, 0x805535)
     for (let j = 0; j < 5; j++) {
       const y = 0.398 + j * 0.383
       box(x, y, d, 1.037, 0.051, l, 0xbd8857)
       box(x + 0.489, y + 0.058, d, 0.061, 0.103, l, 0xc69159)
+      box(x + 0.24, y + 0.05, d, 0.43, 0.05, l - 0.05, 0x9a6a40)
       for (let k = 0; k < 35; k++) {
         const z = d + l * ((k + 0.5) / 35 - 0.5)
-        produce(x + 0.336, y + 0.143, z, 0.177, 0.093, 0.094, roll() > 0.55 ? 0xb4652c : 0xe6a455)
-        if (k % 4 === 1)
-          label(print, x + 0.524, y + 0.06, z, 0.197, 0.067, 1, 0, price('cereal', (k + j) % 5))
+        const kind = loaves[(Math.floor(k / 5) + j * 2) % 5]
+        loaf(kind, x + 0.3, y + 0.076, z)
+        if (k % 5 === 2) shelves.classics.ticket(kind, x - 0.524, y + 0.06, z, 0.197, 0.067, -1, 0)
       }
       for (let i = 0; i <= 7; i++)
         box(x + 0.161, y + 0.112, d + (i / 7 - 0.5) * l, 0.722, 0.211, 0.025, 0xd8a067)
@@ -547,32 +533,52 @@ function salesFloor(parent, surface, assets) {
     depthWrite: false,
     side: T.DoubleSide,
   })
+  // Ice creams and dumplings lie face up under the sliding lids.
+  const chests = [
+    ['lakomka stakan lasunka sovcup vafli kopeek leningrad', 'sovcup lasunka fruktovoe stakan leningrad lakomka vafli'],
+    ['sibirskie russkie vareniki sibirskie', 'lasunka sovcup stakan kopeek'],
+  ].map((sides) => sides.map((keys) => keys.split(' ')))
+  let chest = 0
   function freezer({ x, d, width: w, depth: l }) {
-    box(x, 0.593, d, w, 0.84, l, 0x83d3e1)
+    const [near, far] = chests[chest++]
+    box(x, 0.463, d, w, 0.58, l, 0x83d3e1)
     box(x, 0.247, d, w + 0.012, 0.129, l + 0.015, 0x595b5a)
-    box(x, 1, d, w + 0.036, 0.091, l + 0.034, steel)
-    box(x, 1.047, d, w - 0.071, 0.027, l - 0.061, 0xa8b7b9)
-    for (let k = 0; k < Math.floor(w / 0.166); k++)
-      for (let j = 0; j < 5; j++) {
-        const u = x - w / 2 + 0.183 + k * 0.158,
-          z = d + (j - 2) * 0.184
-        panel(
-          print,
-          [
-            [u - 0.07, 1.066, z - 0.087],
-            [u + 0.07, 1.066, z - 0.087],
-            [u + 0.07, 1.066, z + 0.087],
-            [u - 0.07, 1.066, z + 0.087],
-          ],
-          item('ice', (k + j) % 5),
-          0xc7d9ed,
-        )
-      }
+    box(x, 0.757, d, w - 0.12, 0.012, l - 0.12, 0xd7e6ea)
+    box(x, 0.87, d, w - 0.12, 0.23, 0.016, 0xe5eff1)
+    for (const s of [-1, 1]) {
+      box(x, 0.88, d + s * (l / 2 - 0.03), w, 0.26, 0.06, 0x8fd5e1)
+      box(x + s * (w / 2 - 0.03), 0.88, d, 0.06, 0.26, l, 0x8fd5e1)
+      box(x, 1, d + s * (l / 2 - 0.02), w + 0.036, 0.091, 0.074, steel)
+      box(x + s * (w / 2 - 0.02), 1, d, 0.074, 0.091, l + 0.034, steel)
+    }
+    const { place, slots } = shelves.classics
+    function basket(key, x, side, width) {
+      const upright = key === 'stakan' || key === 'fruktovoe'
+      const { size: [a, b, c] } = slots.get(key).pack
+      const deep = upright ? c : b, tall = upright ? b : c
+      const cols = Math.floor(width / (a + 0.007)), rows = Math.max(1, Math.floor(0.468 / (deep + 0.006)))
+      const top = 0.985 - roll() * 0.03
+      const reach = rows * (deep + 0.006)
+      // The full packets below the top layer are out of sight.
+      if (top - tall > 0.8) box(x, (0.763 + top - tall) / 2, d + side * 0.248, width - 0.02, top - tall - 0.767, 0.45, 0xb9ccd6)
+      for (let j = 0; j < rows; j++)
+        for (let i = 0; i < cols; i++) {
+          if (roll() < 0.05) continue
+          const out = 0.248 + (j - (rows - 1) / 2) * (reach / rows)
+          place(key, x + (i - (cols - 1) / 2) * (width / cols), top - tall - roll() * 0.012, d + side * out,
+            (side < 0 ? 0 : Math.PI) + (roll() - 0.5) * 0.12, { flat: !upright, gain: 0.9 + roll() * 0.1 })
+        }
+    }
     const bays = Math.round(w / 0.81)
     for (let j = 0; j <= bays; j++) {
       const u = x + w * (j / bays - 0.5)
       box(u, 1.092, d, 0.039, 0.054, l, 0x636965)
       if (j === bays) break
+      if (j) box(u, 0.87, d, 0.012, 0.23, l - 0.12, 0xe5eff1)
+      for (const [s, keys] of [[-1, near], [1, far]]) {
+        basket(keys[j % keys.length], u + w / bays / 2, s, w / bays - (j && j < bays - 1 ? 0.03 : 0.09))
+        shelves.classics.ticket(keys[j % keys.length], u + w / bays / 2, 0.936, d + s * (l / 2 + 0.021), 0.2, 0.067, 0, s)
+      }
       for (const s of [-1, 1]) {
         const a = u + 0.014,
           b = u + w / bays - 0.014,
@@ -585,9 +591,6 @@ function salesFloor(parent, surface, assets) {
         ])
         box((a + b) / 2, 1.113, z - s * 0.062, 0.198, 0.024, 0.029, 0xe6ece7)
       }
-    }
-    for (let k = 2; k < Math.floor(w / 0.166); k += 3) {
-      box(x - w / 2 + 0.104 + k * 0.158, 1.077, d, 0.009, 0.014, l - 0.12, white)
     }
     box(x, 1.09, d, w, 0.047, 0.048, steel)
     for (const side of [-1, 1]) {
@@ -613,18 +616,6 @@ function salesFloor(parent, surface, assets) {
             [red, white, 0x5ca043, 0x8abd45][(k + j) % 4],
           )
       }
-      for (let i = 1; i < w; i++)
-        label(
-          print,
-          x - w / 2 + i,
-          0.936,
-          d + side * (l / 2 + 0.021),
-          0.2,
-          0.067,
-          0,
-          side,
-          price('ice', i % 5),
-        )
     }
   }
   for (const f of fixtures) {

@@ -600,7 +600,7 @@ export const places = [
     nearby: 'street-market',
     shortRu: 'Пятёрочка',
     aboutRu:
-      'У зелёных дверей нажмите E (У) или коснитесь кнопки на экране. Поверните направо к турникету. Он откроется сам. За фруктами на первых двух стеллажах стоят «Три корочки» и лимонады «Черноголовка». Планировка воссоздана по фотографиям и воспоминаниям.',
+      'У зелёных дверей нажмите E (У) или коснитесь кнопки на экране. Поверните направо к турникету. Он откроется сам. За фруктами на первых двух стеллажах стоят «Три корочки» и лимонады «Черноголовка». Дальше ищите сгущёнку, шпроты, «Алёнку», молоко в треугольниках и пломбир в вафельном стаканчике. Планировка воссоздана по фотографиям и воспоминаниям.',
     name: 'Pyaterochka',
     ru: 'Пятёрочка · улица Новостроек, 1',
     label: 'Pyaterochka',
@@ -625,7 +625,7 @@ export const places = [
     ],
     render: true,
     about:
-      'Press E or tap Open door at the green entrance. Turn right for the automatic gate. Look behind the fruit for Tri Korochki croutons and Chernogolovka sodas on the first two shelf ends. The layout is estimated from photos and local recollections.',
+      'Press E or tap Open door at the green entrance. Turn right for the automatic gate. Look behind the fruit for Tri Korochki croutons and Chernogolovka sodas on the first two shelf ends. Further in are condensed milk, sprats, Alyonka chocolate, milk in paper pyramids and ice cream in wafer cups. The layout is estimated from photos and local recollections.',
   },
   {
     id: 'centre-stop',

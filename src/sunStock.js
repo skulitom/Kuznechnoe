@@ -11,8 +11,18 @@ const red = 0xd04332,
   blue = 0x317cc3,
   steel = 0xb6b9b8
 const toyColors = [red, blue, gold, jade, 0xb05289]
-const cartonColors = [0xe4ac53, 0x963536, 0x3e9877, 0xffe4bc]
-const packNames = ['pack', 'choc', 'candy', 'cookie']
+// What the ground floor sells, a list of products from the shared range for
+// every shelf, lowest first.
+const dumplings = ['sibirskie vareniki', 'russkie', 'vareniki sibirskie', 'russkie', 'sibirskie vareniki']
+const treats = ['sushki korovka', 'ptichka pryanik', 'mishka belochka', 'zefir ptichka', 'alenka vdohnov limon']
+const groceries = [
+  'muka grechka ris makfa manka',
+  'tushonka kabachok goroshek shproty kilka lecho',
+  'sgush varenka alenka kakao gematogen sgush',
+  'slon indian krasnodar yarlyk beseda pele',
+]
+const drinks = ['istochnik buratino nikola borjomi kremsoda', 'sol muka spichki gerkules hozmylo soda']
+const iceCream = [['lasunka', 'sovcup', 'lakomka', 'stakan'], ['vafli', 'kopeek', 'fruktovoe', 'leningrad']]
 
 export function shopkeeper({ produce: oval, box, cylinder }, sign, {
   position = clerk, skin = 0xffc599, hair = 0x613c2d, apron = 0x973443, shirt = 0xf2e9cf,
@@ -255,7 +265,7 @@ export function fitCounter(parts, sign, glass, upper) {
       box(5.43 + i * 0.05, 1.245, 5.369 + k * 0.045, 0.041, 0.026, 0.038, i === 6 ? red : ink)
 }
 
-function chest(parts, sign, glass, upper) {
+function chest(parts, sign, glass, upper, classics) {
   const { box, panel } = parts
   const [left, right, front, back] = freezer
   const x = (left + right) / 2,
@@ -283,16 +293,28 @@ function chest(parts, sign, glass, upper) {
     return
   }
   for (const z of [front, back]) box(x, 0.875, z, w, 0.151, 0.055, blue)
-  for (let i = 0; i < 8; i++) {
-    const u = left + 0.225 + i * 0.295
-    if (i % 2) box(u - 0.147, 0.866, d, 0.019, 0.155, 0.914, white)
-    for (let j = 0; j < 6; j++) {
-      const z = 0.48 + j * 0.137
-      box(u, 0.85, z, 0.255, 0.069, 0.118, [blue, red, jade, 0x963b73][Math.floor(i / 2)])
-      sign.top('ice' + Math.floor(i / 2), u, 0.886, z, 0.241, 0.104)
-      for (const k of [-1, 1]) box(u + k * 0.129, 0.861, z, 0.02, 0.023, 0.122, white)
+  // Four wire baskets across and two deep. The packets lie face up with
+  // their feet towards the customer.
+  const pitch = (w - 0.13) / 4, floor = 0.822
+  for (let i = 0; i < 4; i++) {
+    const u = x + (i - 1.5) * pitch
+    if (i) box(u - pitch / 2, 0.872, d, 0.014, 0.1, 0.9, white)
+    for (const [k, keys] of iceCream.entries()) {
+      const key = keys[i], tub = key === 'fruktovoe'
+      const { size: [a, b, c] } = classics.slots.get(key).pack
+      const deep = tub ? c : b
+      const across = Math.floor((pitch - 0.03) / (a + 0.006)), rows = Math.floor(0.45 / (deep + 0.004))
+      for (let m = 0; m < across * rows; m++) {
+        if ((m * 7 + i * 5 + k * 3) % 19 === 4) continue
+        const z = d + (k ? -0.225 : 0.225) + (Math.floor(m / across) - (rows - 1) / 2) * 0.45 / rows
+        const layer = tub ? 0 : Math.max(0, Math.floor(0.1 / c) - 1)
+        for (let n = 0; n <= layer; n++)
+          classics.place(key, u + (m % across - (across - 1) / 2) * (pitch - 0.03) / across, floor + n * c, z,
+            Math.PI + ((m * 5 + n * 3) % 7 - 3) * 0.02, { flat: !tub })
+      }
     }
   }
+  box(x, 0.872, d, w - 0.1, 0.1, 0.014, white)
   for (const end of [left + 0.074, x, right - 0.074]) box(end, 0.95, d, 0.041, 0.035, 0.937, white)
   panel(glass, [
     [left, 0.948, front],
@@ -303,9 +325,9 @@ function chest(parts, sign, glass, upper) {
   for (const k of [-1, 1]) box(x + k * 0.082, 0.972, d, 0.054, 0.04, 0.197, steel)
 }
 
-export function stockRoom(parts, sign, glass, upper) {
+export function stockRoom(parts, sign, glass, upper, classics) {
   const { box, cylinder, produce: oval, label } = parts
-  chest(parts, sign, glass, upper)
+  chest(parts, sign, glass, upper, classics)
   // The wall case faces right, into the customer aisle.
   for (const side of [1.17, 2.975, 4.735]) box(0.486, 1.06, side, 0.666, 2.129, 0.069, wood)
   box(0.192, 1.06, 2.96, 0.052, 2.12, 3.585, 0x5a4437)
@@ -327,29 +349,19 @@ export function stockRoom(parts, sign, glass, upper) {
       const y = 0.101 + j * 0.396
       box(0.51, y, 2.06 + m * 1.79, 0.598, 0.053, 1.756, upper ? white : cream)
       if (j === 5) continue
+      if (!upper) {
+        classics.row({
+          keys: (m ? treats : dumplings)[j].split(' '), x: 0.218, y: y + 0.027, d: 2.06 + m * 1.79,
+          nx: 1, nd: 0, length: 1.72, front: 0.572, room: 0.34, gain: 0.95,
+        })
+        continue
+      }
       for (let i = 0; i < 6; i++) {
         const z = 1.356 + m * 1.79 + i * 0.282
         const index = (j + Math.floor(i / 3)) % 4
-        if (!upper && !m) {
-          const type = (j + Math.floor(i / 3)) % 3
-          const color = [0xffdfae, 0x318372, 0x4779b0][type]
-          box(0.568, y + 0.19, z, 0.332, 0.286, 0.254, color)
-          box(0.59, y + 0.337, z, 0.157, 0.026, 0.262, 0xf1e7c9)
-          sign(['frozen', 'ural', 'siberia'][type], 0.737, y + 0.208, z, 0.252, 0.181, 1, 0)
-        } else {
-          box(0.567, y + 0.182, z, 0.37, 0.303, 0.264, upper ? toyColors[index] : cartonColors[index])
-          sign(
-            upper ? ['game', 'blocks', 'dolls'][index % 3] : packNames[index],
-            0.757,
-            y + 0.201,
-            z,
-            0.257,
-            0.137,
-            1,
-            0,
-          )
-        }
-        if (i % 2) sign(upper ? 'toyPrice' : j % 2 ? 'labels' : 'sale', 0.817, y, z, 0.167, 0.051, 1, 0)
+        box(0.567, y + 0.182, z, 0.37, 0.303, 0.264, toyColors[index])
+        sign(['game', 'blocks', 'dolls'][index % 3], 0.757, y + 0.201, z, 0.257, 0.137, 1, 0)
+        if (i % 2) sign('toyPrice', 0.817, y, z, 0.167, 0.051, 1, 0)
       }
     }
   }
@@ -405,12 +417,11 @@ export function stockRoom(parts, sign, glass, upper) {
             sign(['dolls', 'blocks', 'game'][j % 3], u, y + 0.246, 7.911, 0.435, 0.217)
           }
       } else if (section === 1 || j === 0) {
-        for (let k = 0; k < 10; k++) {
-          const u = x - 1.05 + k * 0.233
-          const type = (section + j + Math.floor(k / 3)) % 4
-          box(u, y + 0.206, 8.08, 0.217, 0.348, 0.392, cartonColors[type])
-          sign(packNames[type], u, y + 0.225, 7.877, 0.212, 0.107)
-        }
+        classics.row({
+          keys: (section === 1 ? groceries[j] : drinks[section / 2]).split(' '), x, y: y + 0.024, d: 8.44,
+          nx: 0, nd: -1, length: 2.38, front: 0.645, room: 0.4, gain: 0.95,
+        })
+        continue
       } else {
         for (let k = 0; k < 8; k++) {
           const u = x - 1.006 + k * 0.288

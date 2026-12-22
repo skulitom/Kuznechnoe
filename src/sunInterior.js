@@ -2,6 +2,8 @@ import * as T from 'three'
 import { shopAngle, shopPoint } from './shopPlan.js'
 import { counter, doorX, leaf, opening, rise, sill, stair } from './sunPlan.js'
 import { batch } from './shopBatch.js'
+import { prepareClassics } from './classicPrint.js'
+import { classicStock } from './classicShelves.js'
 import { shopPrint, tiledFloor } from './sunPrint.js'
 import { fitCounter, stockRoom } from './sunStock.js'
 
@@ -222,23 +224,30 @@ export function installSunShop(scene, surface) {
   })
   const print = shopPrint(surface)
   const swing = entrance(root, glass, print)
-  let interior, lift
+  let interior, lift, expected
   return (eye, state) => {
     const distance = eye.distanceToSquared(root.position)
     root.visible = distance < 600 ** 2
     if (!root.visible) return
     swing(state)
+    if (!expected && distance < 170 ** 2) {
+      expected = true
+      prepareClassics(surface)
+    }
     if (!interior && distance < 44 ** 2) {
       interior = group(root)
       const floor = tiledFloor(surface)
       lift = hatch(interior, print)
       for (const upper of [false, true]) {
-        const parts = batch(group(interior, 0, upper ? rise : 0)),
+        const storey = group(interior, 0, upper ? rise : 0)
+        const parts = batch(storey),
           sign = print(parts)
+        const classics = !upper && classicStock(storey, surface, parts, 'Солнышко')
         sunRoom(parts, sign, floor, upper)
         if (!upper) stairs(parts, sign)
         fitCounter(parts, sign, glass, upper)
-        stockRoom(parts, sign, glass, upper)
+        stockRoom(parts, sign, glass, upper, classics)
+        if (classics) classics.finish()
         parts.finish()
       }
     }

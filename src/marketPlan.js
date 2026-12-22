@@ -114,7 +114,7 @@ for (const [i, type] of ['milk', 'yogurt', 'cheese', 'meat', 'fish', 'ice'].entr
 fit('case', 23.91, 5.43, 1.02, 6.42, 'water')
 fit('freezer', 15.32, 3.39, 5.72, 1.08)
 fit('freezer', 20.61, 3.39, 3.08, 1.08)
-fit('counter', 15.79, 0.68, 8.61, 0.92, 'soda')
+fit('counter', 15.79, 0.68, 8.61, 0.92, 'lemonade')
 fit('counter', 22.12, 0.68, 3.92, 0.92, 'coffee')
 export const pillars = [
   [1.01, 3.06],
