@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { maxPrints, printLife, radius } from './snowPlay.js'
 import { carryView } from './carryHand.js'
+import { snowWriting } from './sparklerView.js'
 
 // One sole, mirrored for the other boot. The bright lip is displaced powder,
 // with a darker toe and heel where the lugs compressed the snow.
@@ -119,6 +120,7 @@ export function snowView(scene, camera, roads, reduced) {
   const group = new T.Group()
   scene.add(group, camera)
   const trail = footsteps(group, roads)
+  let writing
   const geometry = packedSnow()
   const material = new T.MeshLambertMaterial({ vertexColors: true })
   const hold = carryView(camera, new T.Mesh(geometry, material))
@@ -133,9 +135,11 @@ export function snowView(scene, camera, roads, reduced) {
   return (s, play, visible, slot) => {
     group.visible = !!play && s.mode === 'walk' && s.season === 3
     hold(s, play, visible && !!play && s.mode === 'walk' && !s.swimming && !play.climbing &&
-      (s.season === 3 || !!s.rocket), slot, reduced)
+      (s.season === 3 || !!s.rocket || !!s.sparkler), slot, reduced)
     if (!group.visible) return
     trail(play)
+    if (play.marks.length && !writing) writing = snowWriting(group, roads)
+    writing?.(play)
     balls.count = powder.count = 0
     for (const b of play.balls) {
       if (!b.remote && b.age < 0.025) continue

@@ -171,7 +171,7 @@ const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 import { catPurr, layers as natureLayers, natureMap, thunderSound } from '../src/ambience.js'
 import { thunderstorm } from '../src/thunderstorm.js'
 import { forks } from '../src/lightning.js'
-import { snowPlay, printLife } from '../src/snowPlay.js'
+import { snowPlay, printLife, sparkLife, markLife, maxMarks } from '../src/snowPlay.js'
 import { cats, visitors, albumCats, neighbourhoodCats } from '../src/cats.js'
 import { catPaths } from '../src/catPaths.js'
 import { album, pocket } from '../src/pocket.js'
@@ -7360,6 +7360,61 @@ function winterWalk() {
   return { s, snow, player }
 }
 
+test('a sparkler spends one on ignition, interpolates separate strokes and burns out', () => {
+  const { s, snow, player } = winterWalk()
+  const bag = pocket(undefined, () => null)
+  Object.assign(s, { sparkler: true, pitch: .93 })
+  assert.equal(snow.lightSparkler(bag), false)
+  bag.takeSparklers(2)
+  assert.equal(snow.use(), undefined)
+  assert.ok(snow.lightSparkler(bag))
+  snow.step(.2)
+  assert.equal(snow.marks.length, 1)
+  assert.ok(s.sparkReach > .85)
+  s.yaw += .4
+  snow.step(.1)
+  const first = snow.marks.length
+  assert.ok(first > 10)
+  snow.releaseSparkler()
+  s.yaw += .4
+  snow.step(.1)
+  assert.equal(snow.marks.length, first)
+  snow.lightSparkler(bag)
+  snow.step(.1)
+  assert.equal(snow.marks.length, first + 1)
+  assert.equal(bag.sparklers, 1)
+  player.snowBlocked = () => true
+  s.yaw += .1
+  snow.step(.2)
+  assert.equal(snow.marks.length, first + 1)
+  player.snowBlocked = () => false
+  snow.step(sparkLife)
+  assert.ok(!s.reaching && !s.sparkler && !s.sparkTime)
+  assert.equal(snow.action(), 'scoop')
+  snow.step(markLife)
+  assert.equal(snow.marks.length, 0)
+})
+
+test('friends draw bounded trails, clear on thaw and can still light sparklers in summer', () => {
+  const { s, snow } = winterWalk()
+  const friend = { slot: 2, x: 1, z: 0, y: 10, crouch: 0, pitch: 1, yaw: 0, sparkTime: 20, reaching: true, stroke: 2 }
+  snow.step(.1, [friend])
+  assert.equal(snow.marks.length, 1)
+  for (let i = 0; i < 210; i++) {
+    friend.yaw = i % 2 ? .6 : 0
+    snow.step(.05, [friend])
+  }
+  assert.equal(snow.marks.length, maxMarks)
+  s.season = 1
+  s.sparkler = true
+  assert.ok(snow.lightSparkler({ useSparkler: () => true }))
+  snow.step(.5, [friend])
+  assert.equal(snow.marks.length, 0)
+  assert.equal(s.sparkTime, sparkLife - .5)
+  snow.stowSparkler()
+  assert.ok(!s.sparkler && !s.reaching)
+})
+
 test('winter trails alternate, skip airborne travel and teleports, and fade for both walkers', () => {
   const { s, snow } = winterWalk()
   const friend = { x: 6, z: 0, yaw: 0, crouch: 0 }
@@ -8065,7 +8120,7 @@ test('The counter hatch opens from both sides. The freezer, clerk and glass case
   assert.equal(mix.snow + mix.birds + mix.wind, 0)
 })
 
-import { fireworks, nearbyRocket, readDrop, readRocket, ascent, lifetime } from '../src/fireworks.js'
+import { fireworks, nearbyRocket, readDrop, readRocket, ascent, lifetime, fuseTime } from '../src/fireworks.js'
 
 test('the upstairs counter offers repeatable six-packs, and storage survives a reload', () => {
   const [x, z] = shopPoint(rocketStand.x, -3.6)
@@ -8086,6 +8141,12 @@ test('the upstairs counter offers repeatable six-packs, and storage survives a r
   reloaded.move('rockets')
   assert.ok(reloaded.useRocket())
   assert.equal(pocket(undefined, storage).rockets, 11)
+  reloaded.takeSparklers(rocketStand.pack)
+  reloaded.move('sparklers')
+  assert.ok(!pocket(undefined, storage).useSparkler())
+  reloaded.move('sparklers')
+  assert.ok(reloaded.useSparkler())
+  assert.equal(pocket(undefined, storage).sparklers, 5)
 })
 
 test('only the host schedules New Year volleys after dusk and they never use personal rockets', () => {
@@ -8122,40 +8183,52 @@ test('only the host schedules New Year volleys after dusk and they never use per
   assert.equal(sent.length, 4)
 })
 
-test('launch spends one rocket outdoors and drives both sides of a single timed explosion', () => {
+test('plant, light and launch the last rocket with a shared fuse and timed explosion', () => {
   const bag = pocket(undefined, () => null)
   const s = { mode: 'walk', x: 100, z: 0, pitch: 0, yaw: 9, crouch: .35, jump: 0 }
   const events = [], sent = [], heard = []
   let inside = true
-  const player = { surface: () => 7 }
+  const player = { surface: () => 7, snowBlocked: () => false, dropPoint: () => null }
   const show = fireworks({ s, player, bag, inside: () => inside,
     sound: kind => events.push(kind), send: shot => sent.push(shot) })
   const remote = fireworks({ sound: kind => heard.push(kind) })
   assert.equal(show.launch(), 'empty')
-  bag.takeRockets(6)
+  bag.takeRockets(1)
   assert.equal(show.launch(), 'inside')
   inside = false
   s.swimming = true
   assert.equal(show.launch(), 'ground')
-  assert.equal(bag.rockets, 6)
   s.swimming = false
-  assert.equal(show.launch(), 'launched')
+  assert.equal(show.launch(), 'blocked')
+  player.dropPoint = () => ({ x: 100, z: 1.1, y: 7 })
+  assert.equal(bag.rockets, 1)
+  assert.equal(show.launch(), 'planted')
+  assert.equal(sent.length, 0)
+  assert.equal(bag.rockets, 0)
+  s.x += 4
+  assert.equal(show.launch(), 'closer')
+  s.x -= 4
+  assert.equal(show.launch(), 'lit')
   show.launch()
   assert.equal(sent.length, 1)
-  assert.equal(bag.rockets, 5)
+  assert.equal(sent[0].z, 1.1)
+  assert.equal(sent[0].y, 7)
+  assert.ok(!s.planted)
   const parsed = readRocket(JSON.stringify(sent[0]))
   assert.deepEqual(parsed, sent[0])
   remote.receive(parsed)
   assert.deepEqual(show.shells[0].peak, remote.shells[0].peak)
   assert.ok(show.shells[0].peak.y > 50)
-  assert.deepEqual(events, ['launch'])
+  assert.deepEqual(events, ['fuse'])
+  assert.deepEqual(heard, events)
   for (const side of [show, remote]) {
+    side.step(fuseTime)
     side.step(ascent)
     side.step(.25)
     side.step(lifetime)
     assert.equal(side.shells.length, 0)
   }
-  assert.deepEqual(events, ['launch', 'burst'])
+  assert.deepEqual(events, ['fuse', 'launch', 'burst'])
   assert.deepEqual(heard, events)
   for (const bad of [{ yaw: 10 }, { angle: -1 }, { seed: -1 }, { at: null }, { y: 500 }])
     assert.ok(!readRocket(JSON.stringify({ ...parsed, ...bad })))

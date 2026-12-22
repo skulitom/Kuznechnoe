@@ -4,6 +4,7 @@ import { walkers, partySize } from './partyPlayers.js'
 
 export const printLife = 20
 export const maxPrints = 256
+export const sparkLife = 45, markLife = 65, maxMarks = 2048
 export const radius = 0.079
 const gravity = 9.81
 const speed = 17
@@ -41,7 +42,29 @@ function trail(press) {
 }
 
 export function snowPlay(s, player, sound = () => {}) {
-  const prints = [], balls = [], bursts = []
+  const prints = [], balls = [], bursts = [], marks = []
+  const tips = new Map()
+  let markRevision = 0
+  function stowSparkler() {
+    s.sparkler = false
+    s.sparkTime = s.sparkReach = 0
+    releaseSparkler()
+  }
+  function releaseSparkler() {
+    s.reaching = false
+    tips.delete('local')
+  }
+  function lightSparkler(bag) {
+    if (!s.sparkler || s.mode !== 'walk' || s.wave || s.swimming || player.climbing) return false
+    if (!s.sparkTime) {
+      if (!bag.useSparkler()) return false
+      s.sparkTime = sparkLife
+      s.sparkReach = 0
+    }
+    s.reaching = true
+    s.stroke = ((s.stroke || 0) + 1) % 256
+    return true
+  }
   let time = 0, picked = -1, thrown = -1, revision = 0
   function press(x, z, yaw, side) {
     x += Math.cos(yaw) * side * 0.112
@@ -54,29 +77,63 @@ export function snowPlay(s, player, sound = () => {}) {
   const localTrail = trail(press), trails = Array.from({ length: partySize }, () => trail(press))
   function clear() {
     if (prints.length) revision++
-    prints.length = balls.length = bursts.length = 0
+    prints.length = balls.length = bursts.length = marks.length = 0
+    tips.clear()
+    markRevision++
     picked = thrown = -1
     s.snowball = false
     localTrail(null)
     for (const track of trails) track(null)
   }
   function action() {
-    if (s.mode !== 'walk' || s.season !== 3 || s.seat || s.wave || s.binoculars || s.rocket ||
+    if (s.mode !== 'walk' || s.season !== 3 || s.seat || s.wave || s.binoculars || s.rocket || s.sparkler ||
         s.swimming || player.climbing || indoors(s.x, s.z)) return
     if (s.snowball) return 'throw'
-    if (s.jump || player.onRoof || s.pitch < 0.32) return
-    // Follow the centre sightline to snow within a short reach. A wall or a
-    // raised platform between the player and the snow blocks the scoop.
-    const y = player.surface(s.x, s.z) + eyeHeight(s)
-    const dx = -Math.sin(s.yaw), dz = -Math.cos(s.yaw)
-    const slope = Math.tan(s.pitch)
-    for (let d = 0.1; d <= 2.61; d += 0.1) {
-      const a = s.x + dx * d, b = s.z + dz * d, h = y - slope * d
+    if (!s.jump && !player.onRoof && snowTarget(s)) return 'scoop'
+  }
+  // Intersect the same sightline for snowballs and drawing. Interpolate the
+  // final step so shallow curves don't snap between 10 cm sample rings.
+  function snowTarget(p) {
+    if (p.pitch < .32) return
+    const y = p === s ? player.surface(p.x, p.z) + eyeHeight(p) : p.y + 1.77 - p.crouch
+    const dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw)
+    const slope = Math.tan(p.pitch)
+    let previous = y - player.snowGround(p.x, p.z)
+    for (let d = .1; d <= 2.61; d += .1) {
+      const a = p.x + dx * d, b = p.z + dz * d, h = y - slope * d
       if (player.snowBlocked(a, h, b) || indoors(a, b)) return
       const ground = player.snowGround(a, b)
-      if (player.surface(a, b) > Math.max(ground + 0.18, h)) return
-      if (h <= ground + 0.04) return 'scoop'
+      if (player.surface(a, b) > Math.max(ground + .18, h)) return
+      const gap = h - ground
+      if (gap <= .04) {
+        const r = d - .1 * Math.max(0, -gap) / Math.max(.001, previous - gap)
+        return { x: p.x + dx * r, z: p.z + dz * r }
+      }
+      previous = gap
     }
+  }
+  function draw(id, p) {
+    const prev = tips.get(id)
+    const tip = p?.sparkTime && p.reaching && !p.swimming && !p.wave && !p.seat && p.seatYaw == null &&
+      !p.jumping && !p.jump && !p.onShoulders && !p.roof && !p.climbing &&
+      !(p === s && (player.climbing || player.onRoof)) && !indoors(p.x, p.z) && snowTarget(p)
+    if (!tip) {
+      tips.delete(id)
+      return
+    }
+    const length = prev && p.stroke === prev.stroke ? Math.hypot(tip.x - prev.x, tip.z - prev.z) : Infinity
+    if (length < .023) return
+    // Sample by distance, never bridge separate presses or teleports.
+    const steps = length < 1.15 ? Math.ceil(length / .035) : 1
+    for (let i = steps - 1; i >= 0; i--) {
+      const x = i ? tip.x + (prev.x - tip.x) * i / steps : tip.x
+      const z = i ? tip.z + (prev.z - tip.z) * i / steps : tip.z
+      const y = player.snowGround(x, z)
+      if (indoors(x, z) || player.surface(x, z) > y + .18 || player.snowBlocked(x, y + .08, z)) continue
+      marks.push({ x, y, z, born: time })
+      markRevision++
+    }
+    tips.set(id, { ...tip, stroke: p.stroke })
   }
   function launch(p, remote, source) {
     if (s.season !== 3 || balls.length >= 10 || p.seatYaw != null || p.swimming || p.climbing || indoors(p.x, p.z)) return
@@ -126,19 +183,35 @@ export function snowPlay(s, player, sound = () => {}) {
     return ball.age > 5
   }
   function step(dt, other) {
+    const burning = !!s.sparkTime
+    if (s.reaching && (s.mode !== 'walk' || s.swimming || player.climbing || s.wave)) releaseSparkler()
+    if (burning) {
+      s.sparkTime -= dt
+      if (s.sparkTime <= 0 || s.swimming) stowSparkler()
+      else s.sparkReach += (Number(s.reaching) - s.sparkReach) * (1 - Math.exp(-18 * dt))
+    }
     if (s.season !== 3) {
-      if (s.snowball || balls.length || prints.length || bursts.length) clear()
-      return false
+      if (s.snowball || balls.length || prints.length || bursts.length || marks.length) clear()
+      return burning
     }
     time += dt
-    const old = revision
+    const old = revision, oldMarks = markRevision
     const walking = s.mode === 'walk'
     localTrail(walking ? {
       x: s.x, z: s.z, yaw: s.yaw, jumping: !!s.jump, crouch: s.crouch,
       seatYaw: s.seat?.yaw, climbing: player.climbing, roof: player.onRoof,
     } : null)
     const friends = walkers(other)
-    trails.forEach((track, slot) => track(friends.find(p => (p.slot ?? 0) === slot)))
+    if (s.reaching || tips.has('local')) draw('local', s)
+    trails.forEach((track, slot) => {
+      const p = friends.find(p => (p.slot ?? 0) === slot)
+      track(p)
+      if (p?.reaching || tips.has(slot)) draw(slot, p)
+    })
+    while (marks.length > maxMarks || (marks.length && time - marks[0].born >= markLife)) {
+      marks.shift()
+      markRevision++
+    }
     while (prints.length && time - prints[0].born >= printLife) {
       prints.shift()
       revision++
@@ -153,11 +226,15 @@ export function snowPlay(s, player, sound = () => {}) {
       })
       if (fly(ball, dt, targets)) balls.splice(i, 1)
     }
-    const fading = prints.length && time - prints[0].born > printLife - 7
-    return !!moving || old !== revision || (fading && Math.floor(time * 12) !== Math.floor((time - dt) * 12))
+    const fading = (prints.length && time - prints[0].born > printLife - 7) ||
+      (marks.length && (time - marks[0].born > markLife - 10 || time - marks.at(-1).born < 1.5))
+    return burning || !!moving || old !== revision || oldMarks !== markRevision ||
+      !!(fading && Math.floor(time * 12) !== Math.floor((time - dt) * 12))
   }
   return {
     prints, balls, bursts, step, action, use, clear, ground: player.snowGround,
+    marks, lightSparkler, releaseSparkler, stowSparkler,
+    get markRevision() { return markRevision },
     receive: (pose, slot) => launch(pose, true, slot),
     get time() { return time },
     get revision() { return revision },
@@ -166,6 +243,7 @@ export function snowPlay(s, player, sound = () => {}) {
     get climbing() { return player.climbing },
     status: () => ({
       footprints: prints.length, held: !!s.snowball, action: action() ?? null,
+      marks: marks.length, drawing: tips.has('local'), lastMark: marks.at(-1),
       flying: balls.map(({ x, y, z, remote }) => ({ x, y, z, remote })),
       bursts: bursts.length, hit: bursts.some(b => b.hit),
     }),

@@ -177,6 +177,9 @@ export function fitCounter(parts, sign, glass, upper) {
     sign('rockets', x, 1.112, d - .132, .704, .174)
     for (let i = 0; i < pack; i++) {
       const u = x + (i - 2.5) * .112, h = 1.29 + (i % 3) * .036
+      cylinder(u, 1.269, d - .09, .005, .126, steel)
+      cylinder(u, 1.397, d - .09, .009, .164, 0xa39885)
+      cylinder(u, 1.32, d - .09, .01, .028, gold)
       cylinder(u, 1.25, d, .009, .19, cream)
       cylinder(u, h + .09, d, .039, .18, toyColors[(i * 2) % 5])
       for (const y of [.012, .137]) cylinder(u, h + y, d, .04, .017, gold)

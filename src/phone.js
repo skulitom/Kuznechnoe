@@ -181,24 +181,36 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, rocketAction, 
         <button aria-label="${move} · ${name}" data-move="lens">${icon(stored ? Backpack : Archive, 15)} ${move}</button>
       </div></div>`
     const archived = bag.stored.has('rockets')
+    const storedSparks = bag.stored.has('sparklers')
     const disabled = s.mode === 'walk' ? '' : 'disabled'
+    const sparklers = `<div class="item">
+      <div class="entry">${icon(Sparkles, 36)}
+        <div><b>${tr('Бенгальские огни', 'Sparklers')} × ${bag.sparklers}</b>
+        <small>${tr('Зажгите касанием и удерживайте, чтобы рисовать на снегу', 'Tap to light, hold to draw on snow')}</small></div>
+      </div>
+      <div class="itemActions">
+        ${storedSparks ? '' : `<button data-rocket="sparkler" ${disabled}>${s.sparkTime ? tr('Потушить', 'Put out') : s.sparkler ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')} · Y</button>`}
+        ${!bag.sparklers || s.sparkTime ? '' : `<button data-move="sparklers">${icon(storedSparks ? Backpack : Archive, 15)} ${storedSparks ? tr('В рюкзак', 'Retrieve') : tr('Отложить', 'Store')}</button>`}
+      </div>
+    </div>`
     const rockets = `<div class="item">
       <div class="entry">${icon(Rocket, 36)}
         <div><b>${tr('Ракеты', 'Firework rockets')} × ${bag.rockets}</b>
         <small>${tr('Солнышко · 2 этаж', 'Solnishko · Upstairs')}</small></div>
       </div>
       <div class="itemActions">
-        ${archived ? '' : `<button data-rocket="hold" ${disabled}>${s.rocket ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')} · X</button>`}
-        <button data-move="rockets">${icon(archived ? Backpack : Archive, 15)} ${archived ? tr('В рюкзак', 'Retrieve') : tr('Отложить', 'Store')}</button>
+        ${archived && !s.planted ? '' : `<button data-rocket="hold" ${disabled}>${s.planted ? tr('Забрать', 'Retrieve') : s.rocket ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')} · X</button>`}
+        ${!bag.rockets ? '' : `<button data-move="rockets">${icon(archived ? Backpack : Archive, 15)} ${archived ? tr('В рюкзак', 'Retrieve') : tr('Отложить', 'Store')}</button>`}
       </div>
-      ${archived ? '' : `<div class="itemActions">
-        <button data-rocket="drop" ${disabled}>${tr('Положить', 'Drop one')} · Z</button>
-        <button data-rocket="launch" ${disabled}>${tr('Запустить', 'Launch')} · R</button>
+      ${archived && !s.planted ? '' : `<div class="itemActions">
+        <button data-rocket="drop" ${!bag.rockets || archived ? 'disabled' : disabled}>${tr('Положить', 'Drop one')} · Z</button>
+        <button data-rocket="launch" ${disabled}>${s.planted ? tr('Поджечь', 'Light fuse') : tr('Установить', 'Plant')} · R</button>
       </div>`}
     </div>`
     return [false, true].map(archive => {
       const items = []
-      if (bag.rockets && archived === archive) items.push(rockets)
+      if ((bag.sparklers || s.sparkler) && storedSparks === archive) items.push(sparklers)
+      if ((bag.rockets || s.planted) && archived === archive) items.push(rockets)
       if (stored === archive) items.push(lens)
       return `<h3>${icon(archive ? Archive : Backpack, 17)}
         ${archive ? tr('Хранилище', 'Storage') : tr('В рюкзаке', 'Backpack')} · ${items.length}</h3>
@@ -232,7 +244,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, rocketAction, 
   function render(view, focus) {
     page = view
 
-    const itemTypes = bag.rockets ? 2 : 1
+    const itemTypes = 1 + Number(!!(bag.rockets || s.planted)) + Number(!!(bag.sparklers || s.sparkler))
     const apps = {
       achievements: [tr('Достижения', 'Achievements'), Trophy, bag.earned.size, Object.keys(badges).length],
       cats: [tr('Кошки', 'Cats'), Cat, bag.seen.size, cats.length],
@@ -357,6 +369,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, rocketAction, 
       if (move) {
         if (move === 'lens' && s.binoculars) useLens()
         if (move === 'rockets') s.rocket = false
+        if (move === 'sparklers') s.sparkler = false
         bag.move(move)
       } else if (theme) bag.theme(theme)
       const scroll = root.querySelector('.phoneList').scrollTop

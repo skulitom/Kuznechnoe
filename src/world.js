@@ -262,7 +262,7 @@ export async function createWorld(canvas, townData, progress) {
   }
   const tv = television(scene, camera), visitors = []
   let showWave
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, drops) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, drops, others) {
     const { x, z, yaw, pitch, r, mode } = state
     wind(time)
     breeze.value = reduced ? 0 : time
@@ -307,7 +307,7 @@ export async function createWorld(canvas, townData, progress) {
       }
     }
     showSnow(state, snow, !state.wave && !state.binoculars && !cats.petting, slot)
-    showFireworks(shells)
+    showFireworks(shells, state.planted, others)
     showDrops(drops)
     if (state.wave && !showWave) showWave = waveView(camera)
     showWave?.(state.wave)

@@ -1,4 +1,5 @@
 import { bounds } from './walk.js'
+import { sparkLife } from './snowPlay.js'
 import { skies, periods, events } from './conditions.js'
 import { partySize } from './partyPlayers.js'
 import { blastCooldown } from './quarry.js'
@@ -34,6 +35,8 @@ export function position(s, player) {
     ...(s.seat && { seatYaw: round(s.seat.yaw) }),
     ...(s.snowball && { snowball: true }),
     ...(s.rocket && { rocket: true }),
+    ...(s.sparkler && { sparkTime: round(s.sparkTime || 0), ...(s.reaching && { stroke: s.stroke }) }),
+    ...(s.planted && { planted: { x: round(s.planted.x), y: round(s.planted.y), z: round(s.planted.z) } }),
     depth: round(s.immersion),
     upper: !!s.sunUpper,
     roof: player.onRoof,
@@ -45,7 +48,7 @@ export function position(s, player) {
   }
 }
 export function readPosition(raw) {
-  if (typeof raw !== 'string' || raw.length > 340) return
+  if (typeof raw !== 'string' || raw.length > 420) return
   let p
   try {
     p = JSON.parse(raw)
@@ -73,6 +76,18 @@ export function readPosition(raw) {
   if (p.seatYaw !== undefined) pose.seatYaw = p.seatYaw
   if (p.snowball === true) pose.snowball = true
   else if (p.rocket === true) pose.rocket = true
+  else if (inside(p.sparkTime, 0, sparkLife)) {
+    pose.sparkler = true
+    pose.sparkTime = p.sparkTime
+    if (p.sparkTime && Number.isInteger(p.stroke) && inside(p.stroke, 0, 255)) {
+      pose.stroke = p.stroke
+      pose.reaching = true
+    }
+  }
+  if (p.planted) {
+    const point = readDrop(JSON.stringify(p.planted))
+    if (point) pose.planted = point
+  }
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
   return pose
@@ -204,7 +219,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (!host) conn.send('join ' + pass.key)
       })
       conn.on('data', (data) => {
-        if (!active() || rejected || !conn.open || typeof data !== 'string' || data.length > 360) return
+        if (!active() || rejected || !conn.open || typeof data !== 'string' || data.length > 440) return
         if (!link) {
           let id = 0
           if (host) {

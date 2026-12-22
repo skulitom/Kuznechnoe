@@ -411,7 +411,7 @@ export const places = [
     id: 'sunshop',
     shortRu: 'Солнышко',
     aboutRu:
-      'Нажмите E (У) у входа или коснитесь кнопки двери. Слева продают выпечку, у окна стоит ларь с мороженым. Поднимитесь по лестнице к игрушкам. У кассы на втором этаже нажмите E, чтобы бесплатно взять 6 ракет. На улице посмотрите вверх и нажмите R (К).',
+      'Нажмите E (У) у входа или коснитесь кнопки двери. Слева продают выпечку, у окна стоит ларь с мороженым. Поднимитесь по лестнице к игрушкам. У кассы на втором этаже нажмите E, чтобы бесплатно взять по 6 ракет и бенгальских огней. Y (Н) — огонь, X (Ч) — ракета. Удерживайте ЛКМ, чтобы рисовать на снегу. На улице нажмите ЛКМ, чтобы установить ракету, и ещё раз, чтобы поджечь фитиль.',
     name: 'Solnishko',
     ru: 'Солнышко',
     label: 'Solnishko',
@@ -433,7 +433,7 @@ export const places = [
     photos: ['sunshop', 'sun-entrancehall', 'sun-counter', 'sun-ice', 'sun-toycounter', 'sun-bear'],
     render: true,
     about:
-      'Press E or tap the prompt at the door. The pastry counter is on the left, with ice cream by the window. Take the stairs to the toys and press E at the upstairs till for six free rockets. Outside, look up and press R to launch.',
+      'Press E or tap the prompt at the door. The pastry counter is on the left, with ice cream by the window. Take the stairs to the toys and press E at the upstairs till for six free rockets and six sparklers. Press Y for a sparkler and hold left click to draw on snow. Press X for a rocket. Outside, click once to plant it and again to light the fuse.',
   },
   {
     id: 'ruins',

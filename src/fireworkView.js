@@ -1,5 +1,7 @@
 import * as T from 'three'
-import { ascent, maxShells, rocketPath } from './fireworks.js'
+import { ascent, fuseTime, maxShells, rocketPath } from './fireworks.js'
+import { rocketModel } from './rocketModel.js'
+import { embers } from './sparklerView.js'
 
 // Bright cores, coloured skirts and falling gold. The ring is tilted so
 // two friends standing on different sides see the same shape in space.
@@ -102,10 +104,48 @@ function cloud(scene) {
   }
 }
 
+// Planted rockets stand upright with a visible fuse. A lit fuse is timed
+// by the same shared shot as the flight, independent of its owner's pose.
+function plantedRocket(scene) {
+  const model = rocketModel()
+  const curve = new T.QuadraticBezierCurve3(
+    new T.Vector3(.13, .045, .04), new T.Vector3(.126, .15, .04), new T.Vector3(.02, .12, .02))
+  const fuse = new T.Mesh(new T.TubeGeometry(curve, 20, .005, 6),
+    new T.MeshLambertMaterial({ color: 0x544437 }))
+  const sparks = embers()
+  sparks.group.scale.setScalar(.72)
+  model.add(fuse, sparks.group)
+  scene.add(model)
+  return { model, fuse, sparks, curve }
+}
+
 export function fireworkView(scene, reduced) {
+  const planted = []
+  let used = 0
+  function place(point, age) {
+    const { model, fuse, sparks, curve } = planted[used++] ??= plantedRocket(scene)
+    model.visible = true
+    model.position.set(point.x, point.y + .178, point.z)
+    sparks.group.visible = age < 0
+    const progress = age < 0 ? 1 + age / fuseTime : 0
+    const start = Math.floor(progress * 20) * 36
+    fuse.geometry.setDrawRange(start, 720 - start)
+    if (age < 0) {
+      curve.getPoint(progress, sparks.group.position)
+      sparks.update(progress * fuseTime, reduced)
+    }
+  }
   let points
   const p = new T.Vector3()
-  return shells => {
+  return (shells, local, others) => {
+    used = 0
+    if (local) place(local)
+    for (const p of others ?? []) {
+      const q = p.planted
+      if (q && !shells?.some(h => h.fuse && Math.hypot(h.x - q.x, h.z - q.z) < .03)) place(q)
+    }
+    for (const shot of shells ?? []) if (shot.age < 0) place(shot, shot.age)
+    for (let i = used; i < planted.length; i++) planted[i].model.visible = false
     if (!shells?.length) {
       if (points) points.mesh.visible = false
       return
@@ -114,6 +154,7 @@ export function fireworkView(scene, reduced) {
     points.mesh.visible = true
     const { dot } = points
     for (const shot of shells) {
+      if (shot.age < 0) continue
       const t = shot.age - ascent
       if (t < .63) {
         if (t < 0) {

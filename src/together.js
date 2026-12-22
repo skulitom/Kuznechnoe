@@ -48,7 +48,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   }
   function visitor(slot) {
     if (!visitors.has(slot)) {
-      const avatar = trailWalker()
+      const avatar = trailWalker(reduced)
       world.addVisitor(avatar.root)
       const badge = document.createElement('div')
       badge.title = playerName(slot)
@@ -124,6 +124,11 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   }
   function remember() {
     if (party.active && s.mode === 'walk') last = position(s, player)
+    else if (last?.sparkTime != null) {
+      delete last.stroke
+      if (s.sparkler) last.sparkTime = s.sparkTime
+      else delete last.sparkTime
+    }
     return last
   }
   const party = walkParty({
@@ -471,7 +476,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         }
         if (camera || s.mode === 'aerial') {
           entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced))
-          if (entry.moving > 0) invalidate()
+          if (entry.moving > 0 || p.sparkTime) invalidate()
           entry.moving -= dt
         }
       }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { rocketModel } from './rocketModel.js'
+import { sparklerModel } from './sparklerView.js'
 import { jacketColor } from './partyPlayers.js'
 
 const wool = new T.MeshLambertMaterial({ color: 0x334b64 })
@@ -46,7 +47,7 @@ function glove(rocket) {
 export function carryHand(rocket, item) {
   const hand = new T.Group()
   grips[rocket] ??= glove(rocket)
-  hand.add(new T.Mesh(grips[rocket], wool), rocket ? rocketModel() : item)
+  hand.add(new T.Mesh(grips[rocket], wool), item ?? rocketModel())
   return hand
 }
 
@@ -62,29 +63,36 @@ export function carryView(camera, ball) {
     arm.add(mesh)
   }
   band(-.18, .27, .057, .084, sleeve)
+  band(-.49, .352, .084, .098, sleeve)
   band(-.019, .067, .044, .057, wool)
   band(-.015, .006, .052, .053, trim)
   band(-.028, .004, .054, .055, trim)
   arm.rotation.set(-.82, 0, .48)
-  let fist, palm
+  let fist, palm, wand, spark
   return (s, play, visible, slot, reduced) => {
-    const rocket = !!s.rocket
+    const rocket = !!s.rocket, sparkler = !!s.sparkler
     const follow = !reduced && play?.release < .23
-    group.visible = visible && (rocket || !!s.snowball || follow)
+    group.visible = visible && (rocket || sparkler || !!s.snowball || follow)
     if (!group.visible) return
     if (rocket && !fist) {
       fist = carryHand(true)
       group.add(fist)
     }
-    if (!rocket && !palm) {
+    if (sparkler && !wand) {
+      spark = sparklerModel()
+      wand = carryHand(true, spark.stick)
+      group.add(wand)
+    }
+    if (!rocket && !sparkler && !palm) {
       palm = carryHand(false, ball)
       group.add(palm)
     }
     if (fist) fist.visible = rocket
-    if (palm) palm.visible = !rocket
+    if (wand) wand.visible = sparkler
+    if (palm) palm.visible = !rocket && !sparkler
     ball.visible = !!s.snowball
     sleeve.color.setHex(jacketColor(slot))
-    if (rocket) arm.position.set(.039, -.023, .05)
+    if (rocket || sparkler) arm.position.set(.039, -.023, .05)
     else arm.position.set(.033, -.081, .052)
 
     const reach = rocket || s.snowball ? 0 : 1 - play.release / .23
@@ -92,6 +100,20 @@ export function carryView(camera, ball) {
     // Keep the grip just above the Jump button on portrait displays.
     const h = .43 / camera.projectionMatrix.elements[5]
     const narrow = 1 - T.MathUtils.smoothstep(camera.aspect, .52, .94)
+    if (sparkler) {
+      const extend = reduced ? Number(!!s.reaching) : s.sparkReach || 0
+      const scale = Math.min(2.18, camera.aspect * 2.83)
+      group.scale.setScalar(h * scale)
+      group.rotation.set(-.18 - .23 * extend, 0, .28 + .44 * extend)
+      arm.rotation.set(-.82 - .24 * extend, 0, .48 - .49 * extend)
+      // Keep the burning end under the reticle as the coating burns down.
+      const tip = spark.update(s.sparkTime, reduced) * scale
+      group.position.set(h * (.62 * camera.aspect * (1 - extend) + Math.sin(.72) * tip * extend),
+        h * ((-.66 + .18 * narrow) * (1 - extend) - Math.cos(.72) * Math.cos(.41) * tip * extend),
+        -.43 - .079 * extend)
+      return
+    }
+    arm.rotation.set(-.82, 0, .48)
     const rest = rocket ? .79 + .22 * narrow : .91 + .16 * narrow
     group.scale.setScalar(h * Math.min(rocket ? 2.15 : 2.65, camera.aspect * (rocket ? 2.95 : 3.4)))
     group.position.set(h * camera.aspect * (.56 - .06 * narrow - .33 * reach),

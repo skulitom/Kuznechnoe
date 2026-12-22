@@ -4,6 +4,7 @@ import { club, clubPoint } from './plazas.js'
 
 export const ascent = 1.55, lifetime = ascent + 2.85
 const interval = .85
+export const fuseTime = 2
 export const maxShells = partySize * Math.ceil(lifetime / interval)
 
 export function readDrop(raw) {
@@ -45,7 +46,7 @@ export function readRocket(text) {
       y < -50 || y > 305 || Math.abs(yaw) > Math.PI || angle < .83 || angle > 1.52 ||
       !Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff ||
       !Number.isSafeInteger(at) || at < 0) return
-  return { x, y, z, yaw, angle, seed, at, ...(p.celebration === true && { celebration: true }) }
+  return { x, y, z, yaw, angle, seed, at, ...(p.celebration === true ? { celebration: true } : p.fuse === true && { fuse: true }) }
 }
 
 export function rocketPath(shot, age, out) {
@@ -70,26 +71,42 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
     const age = delay > 0 && delay < .45 ? delay : 0
     if (shells.length >= maxShells) shells.shift()
     const peak = rocketPath(shot, ascent, {})
-    shells.push({ ...shot, age, peak })
-    sound('launch', shot)
+    shells.push({ ...shot, age: age - (shot.fuse ? fuseTime : 0), peak })
+    sound(shot.fuse ? 'fuse' : 'launch', shot)
+  }
+  function canLight() {
+    const p = s.planted
+    if (!withinReach(p, { x: s.x, y: player.surface(s.x, s.z), z: s.z })) return false
+    const dx = p.x - s.x, dz = p.z - s.z
+    if (Math.hypot(dx, dz) > .6 && -dx * Math.sin(s.yaw) - dz * Math.cos(s.yaw) < 0) return false
+    for (let i = 1; i < 10; i++) {
+      if (player.snowBlocked(s.x + dx * i / 10, p.y + .45, s.z + dz * i / 10)) return false
+    }
+    return true
   }
   function launch() {
     if (s.mode !== 'walk' || cooldown > 0) return
-    if (!bag.rockets) return 'empty'
-    if (bag.stored.has('rockets')) return 'stored'
-    if (!player.onRoof && inside()) return 'inside'
-    if (s.swimming || player.climbing || s.seat || s.jump > 0 || s.onShoulders) return 'ground'
+    if (!s.planted && !bag.rockets) return 'empty'
+    if (!s.planted && bag.stored.has('rockets')) return 'stored'
+    if (inside(s.x, s.z) && !player.onRoof) return 'inside'
+    if (s.swimming || player.climbing || s.seat || s.jump > 0 || s.onShoulders || player.onRoof) return 'ground'
+    if (!s.planted) {
+      const p = player.dropPoint()
+      if (!p || inside(p.x, p.z) || Math.hypot(p.x - s.x, p.z - s.z) < .55) return 'blocked'
+      if (!bag.useRocket()) return
+      s.planted = p
+      return 'planted'
+    }
+    if (!canLight()) return 'closer'
     const shot = {
-      x: s.x, y: player.surface(s.x, s.z) + 1.18 - s.crouch, z: s.z,
-      yaw: Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw)),
-      angle: Math.max(.83, Math.min(1.52, -s.pitch)),
+      ...s.planted, fuse: true, yaw: Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw)), angle: 1.48,
       seed: Math.floor(Math.random() * 0x100000000), at: Date.now(),
     }
-    if (!bag.useRocket()) return
+    s.planted = null
     cooldown = interval
     receive(shot)
     send(shot)
-    return 'launched'
+    return 'lit'
   }
   // The host also runs the town display. Keep this on the normal launch
   // channel so time, pattern and sound match without a second clock.
@@ -123,10 +140,11 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
         continue
       }
       shell.age += dt
+      if (previous < 0 && shell.age >= 0) sound('launch', shell)
       if (previous < ascent && shell.age >= ascent) sound('burst', shell.peak)
       if (shell.age >= lifetime) shells.splice(i, 1)
     }
     return true
   }
-  return { launch, receive, shells, step }
+  return { launch, receive, shells, step, canLight }
 }

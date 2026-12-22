@@ -1,12 +1,13 @@
 import * as T from 'three'
 import { openHand } from './wave.js'
 import { carryHand } from './carryHand.js'
+import { sparklerModel } from './sparklerView.js'
 import { jacketColor } from './partyPlayers.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // The origin is the soles when standing and the plank when seated.
 // Local -Z is forward, as it is for the first-person camera.
-export function trailWalker() {
+export function trailWalker(reduced = false) {
   const group = (parent) => {
     const node = new T.Group()
     parent?.add(node)
@@ -97,7 +98,7 @@ export function trailWalker() {
   const hand = openHand()
   hand.position.y = -0.273
   hand.visible = false
-  let snowball, rocket
+  let snowball, rocket, wand, spark
   for (const side of [-1, 1]) {
     ball(head, skin, side * 0.118, 0.094, -0.011, 0.023, 0.037, 0.025)
     ball(head, 0x312423, side * 0.047, 0.122, -0.143, 0.009, 0.012, 0.006)
@@ -188,7 +189,7 @@ export function trailWalker() {
       chest.rotation.x = -1.18
       head.rotation.x = 1.03 - p.pitch * 0.26
     }
-    const carrying = !!(p.rocket || p.snowball) && !wave && !p.climbing && !p.swimming
+    const carrying = !!(p.rocket || p.snowball || p.sparkler) && !wave && !p.climbing && !p.swimming
     for (const { side, arm, fore, fist, leg, shin, foot } of limbs) {
       const swing = side * walk
       leg.rotation.z = p.onShoulders ? side * 0.16 : 0
@@ -223,19 +224,30 @@ export function trailWalker() {
             rocket.rotation.x = -1.5
             fore.add(rocket)
           }
-          if (!p.rocket && !snowball) {
+          if (p.sparkler && !wand) {
+            spark = sparklerModel()
+            wand = carryHand(true, spark.stick)
+            wand.position.set(-.035, -.338, -.023)
+            fore.add(wand)
+          }
+          if (p.snowball && !snowball) {
             const snow = ball(fore, 0xeef6ff, 0, 0, 0, .079, .079, .079)
             snowball = carryHand(false, snow)
             snowball.position.set(-.03, -.337, -.081)
             snowball.rotation.x = -1.64
             fore.add(snowball)
           }
-          arm.rotation.x = .34
+          arm.rotation.x = p.reaching ? 1.18 - .56 * p.pitch : .34
           arm.rotation.z = .17
-          fore.rotation.x = (p.rocket ? 1.16 : 1.3) - chest.rotation.x
+          fore.rotation.x = (p.reaching ? .35 : p.rocket ? 1.16 : 1.3) - chest.rotation.x
+          if (p.sparkler) {
+            wand.rotation.x = p.reaching ? -2.83 - .32 * p.pitch : -1.68
+            spark.update(p.sparkTime, reduced)
+          }
         }
         if (rocket) rocket.visible = carrying && !!p.rocket
-        if (snowball) snowball.visible = carrying && !p.rocket
+        if (wand) wand.visible = carrying && !!p.sparkler
+        if (snowball) snowball.visible = carrying && !!p.snowball
         const lift = wave?.lift ?? 0
         const swing = wave?.swing ?? 0
         arm.rotation.y = 0.55 * lift

@@ -82,7 +82,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const found = known(data.found, secretIds)
   const earned = known(data.earned, Object.keys(badges))
   let rockets = Number.isSafeInteger(data.rockets) && data.rockets > 0 ? data.rockets : 0
-  const stored = known(data.stored, rockets ? ['lens', 'rockets'] : ['lens'])
+  let sparklers = Number.isSafeInteger(data.sparklers) && data.sparklers > 0 ? data.sparklers : 0
+  const stored = known(data.stored, ['lens', ...(rockets ? ['rockets'] : []), ...(sparklers ? ['sparklers'] : [])])
   let steps = Number.isSafeInteger(data.steps) && data.steps > 0 ? data.steps : 0
   const availableThemes = () => Object.keys(themes).filter(id => id !== 'signal' || found.has('granite'))
   let wallpaper = availableThemes().includes(data.wallpaper) ? data.wallpaper : null
@@ -96,6 +97,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       earned: [...earned],
       stored: [...stored],
       ...(rockets && { rockets }),
+      ...(sparklers && { sparklers }),
       wallpaper,
     }
   }
@@ -136,7 +138,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     else save()
   }
   function move(id) {
-    if (id !== 'lens' && !(id === 'rockets' && rockets)) return
+    if (id !== 'lens' && !(id === 'rockets' && rockets) && !(id === 'sparklers' && sparklers)) return
     if (!stored.delete(id)) stored.add(id)
     save()
   }
@@ -157,6 +159,19 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     found,
     earned,
     stored,
+    get sparklers() { return sparklers },
+    takeSparklers(count) {
+      if (!Number.isSafeInteger(count) || count < 1) return
+      sparklers = Math.min(Number.MAX_SAFE_INTEGER, sparklers + count)
+      stored.delete('sparklers')
+      save()
+    },
+    useSparkler() {
+      if (!sparklers || stored.has('sparklers')) return false
+      sparklers--
+      save()
+      return true
+    },
     get rockets() { return rockets },
     takeRockets(count) {
       if (!Number.isSafeInteger(count) || count < 1) return

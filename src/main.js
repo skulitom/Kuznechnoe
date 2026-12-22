@@ -241,7 +241,7 @@ function help() {
     <p>${icon(Move)}<span><b>Перемещение</b> Перетаскивайте вид правой кнопкой мыши или двумя пальцами. Можно использовать стрелки. Двойной щелчок приближает выбранное место.</span></p>
     <p>${icon(Footprints)}<span><b>Прогулка</b> Идите с помощью WASD (ЦФЫВ) или стрелок. Для бега удерживайте Shift, для прыжка нажмите пробел. Зайдите в озеро и двигайтесь дальше, чтобы поплыть. Для ускорения удерживайте Shift или кнопку «Быстрее» на телефоне. Зимой по льду можно ходить. Чтобы присесть на ходу или на бегу, удерживайте C (С). Ctrl используйте со стрелками. Чтобы включить или выключить фонарик, нажмите F (А) или коснитесь его значка. В полноэкранном режиме (G) с захватом мыши браузер может разрешить Ctrl с WASD. Иначе Ctrl+W закрывает вкладку, а Ctrl+Shift+W — окно. Чтобы перелезть через забор или забраться на уступ, прыгните и продолжайте идти вперёд. У низкой крыши повернитесь к краю и прыгните. Если дотянетесь, то подтянетесь автоматически. Кнопка с динамиком или клавиша N (Т) включает и выключает звуки игры, в том числе шум касс в «Пятёрочке» и хруст снега зимой. Щёлкните по сцене, чтобы осматриваться мышью. Esc вернёт курсор. У дверей «Пятёрочки» и «Солнышка» нажмите E (У) или коснитесь кнопки на экране. Так же можно поднять откидную часть прилавка в «Солнышке». Чтобы сесть на скамейку или в кресло электрички, посмотрите на свободное место и нажмите E (У) или коснитесь кнопки «Сесть». Чтобы встать, нажмите E ещё раз, пробел или начните идти. На телефоне двигайтесь джойстиком и поворачивайте камеру пальцем.</span></p>
     <p>${icon(Hand)}<span><b>Вместе</b> Нажмите V (М), чтобы помахать рукой. В одной прогулке может быть до четырёх человек. Цвет стрелки совпадает с курткой игрока. У каждого своя карта и камера, а время года, погода, время суток и события общие.</span></p>
-    <p>${icon(Rocket)}<span><b>Фейерверки</b> На втором этаже «Солнышка» нажмите E (У) у кассы, чтобы бесплатно взять 6 ракет. X (Ч) — взять в руку или убрать, Z (Я) — положить на землю. Любой может подобрать ракету клавишей E. На улице посмотрите в небо и нажмите R (К) или значок ракеты. На телефоне эти действия доступны в инвентаре.</span></p>
+    <p>${icon(Rocket)}<span><b>Бенгальские огни и ракеты</b> На втором этаже «Солнышка» нажмите E (У) у кассы, чтобы бесплатно взять по 6 штук. Y (Н) — взять бенгальский огонь или убрать. ЛКМ зажигает его. Удерживайте ЛКМ и водите по снегу, чтобы рисовать. X (Ч) — взять или убрать ракету. На улице нажмите ЛКМ или R (К) дважды, сначала чтобы поставить ракету, затем чтобы поджечь фитиль. Z (Я) — положить ракету для друзей. Подобрать может любой клавишей E. Предметы также доступны в инвентаре телефона.</span></p>
     <p>${icon(Smartphone)}<span><b>Телефон</b> Нажмите Q (Й), чтобы посмотреть достижения, кошек, секреты и инвентарь. В разделе «Кошки → Гости» указано, когда и в какую погоду искать каждую кошку. Для поворота камеры используйте J и L. В режиме прогулки B включает и убирает бинокль.</span></p>
     <p>${icon(CloudSnow)}<span><b>Погода и освещение</b> В меню справа вверху выберите время года, погоду и время суток. В грозу после вспышки молнии слышен гром. В помещении и дождь, и гром звучат тише. Чтобы земля покрылась снегом, выберите зиму. Для снегопада включите «Снег». Следы на снегу постепенно исчезают. Посмотрите на снег у ног и нажмите левую кнопку мыши или коснитесь экрана, чтобы слепить снежок. Прицельтесь и нажмите ещё раз, чтобы бросить.</span></p>
     <p>${icon(TreePine)}<span><b>События</b> В меню погоды выберите «Новый год», затем «К ёлке у Дома культуры». Вечером и ночью над площадью видны салюты.</span></p>
@@ -257,7 +257,7 @@ function help() {
     <p>${icon(Move)}<span><b>Move</b> Right-drag, use two fingers or press the arrow keys. Double-click the ground to move closer.</span></p>
     <p>${icon(Footprints)}<span><b>Walk</b> Move with WASD or arrows, hold Shift to run and press Space to jump. Walk into a lake to start swimming automatically. Hold Shift or the Faster button on touchscreens to swim faster. In winter you can walk on the ice. Hold C to crouch while walking or running. Ctrl also works with the arrow keys. Press F or tap the flashlight to switch it on or off. For Ctrl with WASD, press G and use mouse look in a browser that allows keyboard lock. Otherwise Ctrl+W can close the tab and Ctrl+Shift+W can close the window. To get over a fence or onto a ledge, jump and keep moving toward it. Face a low roof and jump near the edge to pull yourself up automatically if it’s within reach. Press N or use the speaker button to toggle game sounds, including the tills at Pyaterochka and the crunch of snow in winter. Click the scene to look with your mouse. Esc releases it. Face the doors at Pyaterochka or Solnishko and press E or tap the prompt. Use the same control for the counter hatch in Solnishko. Face a bench or a blue seat on the commuter train, then press E or tap Sit down. To get up, press E again, press Space or start walking. On touchscreens use the stick and swipe to look.</span></p>
     <p>${icon(Hand)}<span><b>Together</b> Press V to wave. Up to four people can walk together. Each arrow matches a player’s jacket. Maps and cameras are independent. Anyone can change the season, weather, time of day and event for everyone.</span></p>
-    <p>${icon(Rocket)}<span><b>Fireworks</b> Press E at the upstairs till in Solnishko for six free rockets. X holds or puts away a rocket. Z drops one for anyone to pick up with E. Outside, look up and press R or tap the rocket icon to launch. You can also use the controls in your phone’s Inventory.</span></p>
+    <p>${icon(Rocket)}<span><b>Sparklers and rockets</b> Press E at the upstairs till in Solnishko for six of each, free. Y holds or puts away a sparkler. Left-click to light it, then hold and aim at nearby snow to draw. X holds or puts away a rocket. Outside, left-click or press R once to plant it and again to light the fuse. Z drops a rocket for anyone to pick up with E. You can also use your phone’s Inventory.</span></p>
     <p>${icon(Smartphone)}<span><b>Phone</b> Press Q for achievements, cats, secrets and inventory. Check Cats → Visitors for the time, season or weather each visitor needs. J and L turn the camera. In Walk mode, B raises and lowers the binoculars.</span></p>
     <p>${icon(CloudSnow)}<span><b>Weather and light</b> Open the season menu at the top right to choose weather and time of day. In a thunderstorm, listen for the rumble after each flash. Rain and thunder sound softer indoors. Winter covers the ground in snow. Choose Snow for falling flakes in any season. In winter your boot prints fade away. Look at the snow near your feet and left-click or tap to make a snowball. Aim and click or tap again to throw.</span></p>
     <p>${icon(TreePine)}<span><b>Events</b> In the weather menu choose New Year, then Visit the town Christmas tree. Watch the fireworks from the square in the evening or at night.</span></p>
@@ -500,7 +500,7 @@ function header() {
     <div class="glass zoom">${btn('plus', Plus, 'Zoom in', 'round')}${btn('minus', Minus, 'Zoom out', 'round')}</div>
     ${btn('locate', LocateFixed, tr('Моя позиция', 'My position'))}
     ${btn('phoneButton', Smartphone, tr('Телефон · Q', 'Phone · Q'))}
-    ${btn('launchRocket', Rocket, tr('Запустить ракету · R', 'Launch a rocket · R'))}
+    ${btn('launchRocket', Rocket, tr('Установить ракету · R', 'Plant a rocket · R'))}
     ${btn('flashlight', Flashlight, tr('Фонарик', 'Flashlight'))}
     ${btn('sound', Volume2, 'Game sounds')}${btn('reset', House, 'Reset view')}${btn('labels', s.labels ? MapPin : MapPinOff, 'Toggle place markers')}`
   friends.mount()
@@ -749,6 +749,7 @@ function leave() {
   s.flashlight = false
   s.binoculars = null
   el('app').classList.remove('binoculars')
+  snow?.releaseSparkler()
   friends?.remember()
   look.reset()
   route = null
@@ -1078,22 +1079,52 @@ const walkEye = () => player.surface(s.x, s.z) + eyeHeight(s)
 function pickupTarget() {
   return friends && nearbyRocket(friends.drops, s, player)
 }
-function collectRockets(count) {
+function collectRockets(count, pack = false) {
   bag.takeRockets(count)
   if (s.binoculars) useLens()
   s.snowball = false
-  s.rocket = true
+  if (pack) {
+    bag.takeSparklers(count)
+    if (!s.sparkler) {
+      s.rocket = false
+      s.sparkler = true
+    }
+    tell(finePointer() ? tr('+6 бенгальских огней · Y — огонь · +6 ракет · X — ракета',
+      '+6 sparklers · Y to hold · +6 rockets · X to hold') :
+      tr('По 6 ракет и огней · Телефон → Инвентарь', '6 of each · Phone → Inventory'), 3800)
+  } else {
+    snow.stowSparkler()
+    s.rocket = true
+    tell(tr('Ракета в руке · ЛКМ — установить · Z — положить', 'Rocket in hand · LMB plant · Z drop'), 3100)
+  }
   dirty = true
-  tell(tr('Ракет в рюкзаке: ', 'Rockets in backpack: ') + bag.rockets +
-    (finePointer() ? tr(' · R — запуск на улице · Z — положить · X — убрать', ' · R launch outside · Z drop · X put away')
-      : tr(' · Телефон → Инвентарь', ' · Phone → Inventory')), 4100)
 }
 function rocketAction(action) {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
-  if (!bag.rockets) return tell(tr('Ракеты бесплатно на втором этаже «Солнышка»', 'Free rockets upstairs at Solnishko'))
-  if (bag.stored.has('rockets')) return tell(tr('Верните ракеты в рюкзак', 'Retrieve your rockets from Storage'))
+  if (action === 'sparkler') {
+    if (s.sparkler) snow.stowSparkler()
+    else {
+      if (!bag.sparklers) return tell(tr('Бенгальские огни на втором этаже «Солнышка»', 'Free sparklers upstairs at Solnishko'))
+      if (bag.stored.has('sparklers')) return tell(tr('Верните огни в рюкзак', 'Retrieve sparklers from Storage'))
+      if (s.binoculars) useLens()
+      s.rocket = s.snowball = false
+      s.sparkler = true
+    }
+    dirty = true
+    return
+  }
+  if (s.planted && action === 'hold') {
+    bag.takeRockets(1)
+    s.planted = null
+    s.rocket = false
+  }
+  if (!s.planted || action !== 'launch') {
+    if (!bag.rockets) return tell(tr('Ракеты бесплатно на втором этаже «Солнышка»', 'Free rockets upstairs at Solnishko'))
+    if (bag.stored.has('rockets')) return tell(tr('Верните ракеты в рюкзак', 'Retrieve your rockets from Storage'))
+  }
   if (action === 'hold') {
     if (s.binoculars) useLens()
+    snow.stowSparkler()
     s.snowball = false
     s.rocket = !s.rocket
     dirty = true
@@ -1109,10 +1140,13 @@ function rocketAction(action) {
     const result = fireworkShow.launch()
     if (result === 'inside') return tell(tr('Для запуска выйдите на улицу', 'Go outside to launch a rocket'))
     if (result === 'ground') return tell(tr('Встаньте на землю', 'Stand on solid ground'))
-    if (result !== 'launched') return
+    if (result === 'blocked') return tell(tr('Нужно свободное место перед вами', 'Find clear space ahead'))
+    if (result === 'closer') return tell(tr('Подойдите к ракете или нажмите X, чтобы забрать', 'Face the rocket up close or press X to retrieve it'))
+    if (!result) return
     if (s.binoculars) useLens()
-    if (s.pitch > -.38) tell(tr('Смотрите вверх! ↑', 'Look up! ↑'), 1250)
-    else el('status').hidden = true
+    snow.stowSparkler()
+    s.snowball = false
+    if (result === 'lit') tell(tr('Фитиль горит · Смотрите вверх! ↑', 'Fuse lit · Look up! ↑'), 2100)
   }
   s.rocket = false
   dirty = true
@@ -1121,7 +1155,7 @@ function interact() {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
   const id = pickupTarget()
   if (id) return friends.pickRocket(id)
-  if (sunAction(s) === 'rockets') return collectRockets(rocketStand.pack)
+  if (sunAction(s) === 'rockets') return collectRockets(rocketStand.pack, true)
   if (canUseTV()) {
     if (world.tv.needsTape) return chooseTape()
     return switchTV(!world.tv.on)
@@ -1162,8 +1196,13 @@ function interact() {
 function syncDoor() {
   const quick = el('launchRocket')
   if (quick) {
-    quick.hidden = s.mode !== 'walk' || !bag.rockets || bag.stored.has('rockets')
-    if (!quick.hidden && quick.dataset.count !== String(bag.rockets)) quick.dataset.count = bag.rockets
+    quick.hidden = s.mode !== 'walk' || (!s.planted && (!bag.rockets || bag.stored.has('rockets')))
+    const count = s.planted ? 'R' : String(bag.rockets)
+    if (!quick.hidden && quick.dataset.count !== count) {
+      quick.dataset.count = count
+      quick.title = s.planted ? tr('Поджечь фитиль · R', 'Light fuse · R') : tr('Установить ракету · R', 'Plant a rocket · R')
+      quick.setAttribute('aria-label', quick.title)
+    }
   }
   const button = el('shopDoor')
   const action = pickupTarget() ? 'pickup' : canUseTV() ? 'tv' : canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) ||
@@ -1189,7 +1228,8 @@ function syncDoor() {
       button.querySelector('span').innerHTML = icon(secret ? CircleDot : cat ? PawPrint : s.seat ? PersonStanding : Armchair, 17) + name
   } else if (action) {
     button.querySelector('span').textContent =
-      action === 'rockets' ? tr('Взять 6 ракет бесплатно', 'Take 6 free rockets') :
+      action === 'rockets' ? finePointer() ? tr('Взять 6 ракет и 6 бенгальских огней', 'Take 6 free rockets & 6 sparklers')
+        : tr('Взять набор', 'Take free pack') :
       action === 'pickup' ? tr('Поднять ракету', 'Pick up rocket') :
       action === 'tv' ? world.tv.needsTape ? tr('Вставить кассету', 'Insert tape')
         : world.tv.on ? tr('Выключить телевизор', 'Turn off TV') : tr('Включить телевизор', 'Turn on TV') :
@@ -1551,6 +1591,7 @@ function useLens() {
     s.fov = s.autoLens ? s.walkLens : s.binoculars.fov
     s.binoculars = null
   } else {
+    snow.stowSparkler()
     s.rocket = false
     s.binoculars = { fov: s.fov, autoLens: s.autoLens }
     s.autoLens = false
@@ -1562,31 +1603,50 @@ function useLens() {
   dirty = true
 }
 
-function snowClick() {
-  if (s.mode !== 'walk' || s.season !== 3 || modal.open || world.cats.petting) return
+function primaryAction() {
+  if (s.mode !== 'walk' || modal.open || world.cats.petting) return
+  if (s.sparkler) {
+    if (snow.lightSparkler(bag)) dirty = true
+    return
+  }
+  if (s.rocket || (s.planted && !s.snowball && fireworkShow.canLight())) return rocketAction('launch')
+  if (s.season !== 3) return
   const action = snow.use()
   if (!action) return
   if (action === 'throw') friends.throwSnowball()
   dirty = true
 }
 
-function snowHint(cat) {
+function itemHint(cat) {
   const aim = el('aim')
-  const action = s.mode === 'walk' && s.season === 3 && !cat && !world.cats.petting && !modal.open && snow.action()
-  if (!action) {
-    if (aim.dataset.snow) delete aim.dataset.snow
-    return
+  let hint
+  if (s.mode === 'walk' && !cat && !world.cats.petting && !modal.open && !s.wave && !s.binoculars) {
+    const control = finePointer() ? tr('ЛКМ', 'LMB') : tr('Коснитесь', 'Tap')
+    if (s.sparkler) {
+      if (!s.sparkTime) hint = control + tr(' · Зажечь огонь', ' · Light sparkler')
+      else if (!s.reaching) hint = (finePointer() ? tr('Зажмите ЛКМ', 'Hold LMB') : tr('Удерживайте', 'Hold')) +
+        (s.season === 3 ? tr(' · Рисовать на снегу', ' · Draw on snow') : tr(' · Вытянуть руку', ' · Hold out'))
+    } else if (s.planted && !s.snowball && fireworkShow.canLight()) {
+      hint = control + tr(' · Поджечь фитиль', ' · Light fuse')
+    } else if (s.rocket) hint = control + tr(' · Установить ракету', ' · Plant rocket')
+    else if (s.season === 3) {
+      const action = snow.action()
+      if (action) hint = control + ' · ' + (action === 'scoop' ? tr('Слепить снежок', 'Make snowball') : tr('Бросить', 'Throw'))
+    }
   }
-  const control = finePointer() ? tr('ЛКМ', 'LMB') : tr('Коснитесь', 'Tap')
-  const hint = control + ' · ' + (action === 'scoop' ? tr('Слепить снежок', 'Make snowball') : tr('Бросить', 'Throw'))
-  if (aim.dataset.snow !== hint) aim.dataset.snow = hint
+  if (!hint) {
+    if (aim.dataset.snow) delete aim.dataset.snow
+  } else if (aim.dataset.snow !== hint) aim.dataset.snow = hint
 }
 
 function navigate() {
   const fingers = new Map()
   let pan = false,
     joy = [0, 0]
+  let sparkPointer
   function release() {
+    sparkPointer = undefined
+    snow?.releaseSparkler()
     look.reset()
     keys.clear()
     joy = [0, 0]
@@ -1681,17 +1741,31 @@ function navigate() {
     let [a, b] = fingers.values()
     return hypot(a.x - b.x, a.y - b.y)
   }
+  function endSpark(e) {
+    if (sparkPointer !== e.pointerId) return
+    sparkPointer = undefined
+    snow.releaseSparkler()
+  }
+  window.addEventListener('pointerup', endSpark, true)
+  window.addEventListener('pointercancel', endSpark, true)
   for (const layer of [canvas, map]) {
     layer.oncontextmenu = (e) => e.preventDefault()
     layer.onpointerdown = (e) => {
       if (route) return
       flight = null
-      if (s.mode === 'walk' && e.pointerType === 'mouse' && e.button === 0 && finePointer()) {
-        snowClick()
+      const mouse = e.pointerType === 'mouse' && finePointer()
+      const spark = layer === canvas && s.mode === 'walk' && s.sparkler && e.button === 0
+      if (spark) {
+        sparkPointer = e.pointerId
+        primaryAction()
+      }
+      if (s.mode === 'walk' && mouse && e.button === 0) {
+        if (!spark) primaryAction()
         if (document.pointerLockElement === canvas) return
         lockMouse()
       } else layer.setPointerCapture(e.pointerId)
       fingers.set(e.pointerId, {
+        spark,
         x: e.clientX,
         y: e.clientY,
         startX: e.clientX,
@@ -1738,7 +1812,7 @@ function navigate() {
       const f = fingers.get(e.pointerId)
       fingers.delete(e.pointerId)
       if (!f?.tap || hypot(e.clientX - f.startX, e.clientY - f.startY) > 5) return
-      if (layer === canvas && (e.pointerType !== 'mouse' || !finePointer())) snowClick()
+      if (layer === canvas && !f.spark && (e.pointerType !== 'mouse' || !finePointer())) primaryAction()
       if (layer === map) {
         if (f.pin) f.pin.click()
         else if (world) pickStart(chart.unproject(e.clientX, e.clientY))
@@ -1833,8 +1907,8 @@ function navigate() {
       return
     }
     if (modal.open) return
-    if (s.mode === 'walk' && !e.ctrlKey && e.target.tagName !== 'INPUT' && ['x', 'z', 'r'].includes(k)) {
-      if (!e.repeat) rocketAction(k === 'r' ? 'launch' : k === 'x' ? 'hold' : 'drop')
+    if (s.mode === 'walk' && !e.ctrlKey && e.target.tagName !== 'INPUT' && ['x', 'z', 'r', 'y'].includes(k)) {
+      if (!e.repeat) rocketAction({ r: 'launch', x: 'hold', z: 'drop', y: 'sparkler' }[k])
       return
     }
     if (k === 't' && !e.ctrlKey && canUseTV()) {
@@ -2039,7 +2113,7 @@ async function start() {
     send: strike => friends.lightning(strike),
   })
   snow = snowPlay(s, player, ambience.snowEffect)
-  fireworkShow = fireworks({ s, player, bag, inside: () => indoors(s.x, s.z),
+  fireworkShow = fireworks({ s, player, bag, inside: indoors,
     sound: ambience.firework, send: shot => friends.launchRocket(shot) })
   chart = atlas(map, data, H)
   guide = mapGuide(places, chart, icon, result => {
@@ -2132,10 +2206,10 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others)
       if (dirty) {
         const cat = syncDoor()
-        snowHint(cat)
+        itemHint(cat)
         if (s.mode !== 'map') drawPins()
         const at = s.mode === 'map' ? spot || chart.view : s
         if (s.mode === 'walk' && !document.pointerLockElement) {
@@ -2166,6 +2240,8 @@ async function start() {
         mode: s.mode,
         together: friends.state(),
         fireworks: { rockets: bag.rockets, held: !!s.rocket, pickup: pickupTarget() || null,
+          sparklers: bag.sparklers, sparkler: !!s.sparkler, burning: s.sparkTime || 0, reaching: !!s.reaching,
+          planted: s.planted || null,
           drops: Array.from(friends.drops, ([id, point]) => ({ id, ...point })),
           active: fireworkShow.shells.map(({ seed, age, peak }) => ({ seed, age, peak })) },
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,

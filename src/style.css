@@ -1579,6 +1579,7 @@ dialog.gallery {
   border-radius: 24px;
 }
 @media (pointer: coarse) and (max-width: 480px) and (min-height: 521px) {
+  #shopDoor.rocket { top: calc(100% - 231px) }
   #shopDoor.inspect {
     top: calc(100% - 260px);
   }

@@ -321,6 +321,21 @@ export function fireworkSound(context, burst) {
   return buffer
 }
 
+// A short loop of soft hiss with irregular, fast-decaying pops.
+function fizz(context) {
+  const rate = 24000, buffer = context.createBuffer(1, rate * 2, rate)
+  const wave = buffer.getChannelData(0)
+  let pop = 0, low = 0
+  for (let i = 0; i < wave.length; i++) {
+    const sample = Math.random() * 2 - 1
+    if (Math.random() < .003) pop = Math.random() * .48
+    low += .58 * (sample - low)
+    wave[i] = low * (.065 + pop) * Math.min(1, i / 140, (wave.length - i) / 140)
+    pop *= .963
+  }
+  return buffer
+}
+
 export function walkAmbience(data, state, notify) {
   const Context = window.AudioContext || window.webkitAudioContext
   const mixAt = natureMap(data)
@@ -373,15 +388,32 @@ export function walkAmbience(data, state, notify) {
     source.start()
   }
   const fireBuffers = {}, playing = new Set()
+  let sparkSound
+  function syncSparkler() {
+    if (!!sparkSound === !!state.sparkTime) return
+    if (sparkSound) {
+      sparkSound.gain.gain.setTargetAtTime(0, context.currentTime, .015)
+      sparkSound.src.stop(context.currentTime + .08)
+      sparkSound = null
+      return
+    }
+    const src = context.createBufferSource(), gain = context.createGain()
+    src.buffer = fireBuffers.fuse ??= fizz(context)
+    src.loop = true
+    gain.gain.value = .24
+    src.connect(gain).connect(master)
+    src.start()
+    sparkSound = { src, gain }
+  }
   function firework(kind, point) {
     if (!active || state.mode !== 'walk') return
     const dx = point.x - state.x, dz = point.z - state.z
     const distance = Math.hypot(dx, dz)
     const burst = kind === 'burst'
-    const level = fade(distance, burst ? 950 : 190) / (1 + distance / (burst ? 145 : 42))
+    const level = fade(distance, kind === 'fuse' ? 12 : burst ? 950 : 190) / (1 + distance / (burst ? 145 : 42))
     if (level < .01) return
     const src = context.createBufferSource(), volume = context.createGain()
-    src.buffer = fireBuffers[kind] ??= fireworkSound(context, burst)
+    src.buffer = fireBuffers[kind] ??= kind === 'fuse' ? fizz(context) : fireworkSound(context, burst)
     volume.gain.value = .29 * level * (indoors(state.x, state.z) ? .42 : 1)
     const pan = context.createStereoPanner?.()
     if (pan) {
@@ -617,6 +649,7 @@ export function walkAmbience(data, state, notify) {
 
   function update(time, onRoof = false) {
     if (!active) return
+    syncSparkler()
     if (mix?.store && !onRoof) tracks.get('store')?.scan?.(time, state)
     const { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading } = state
     if (
@@ -649,6 +682,8 @@ export function walkAmbience(data, state, notify) {
       if (active) {
         active = false
         stopThunder()
+        sparkSound?.src.stop(context.currentTime + .09)
+        sparkSound = null
         for (const src of playing) src.stop(context.currentTime + .09)
         playing.clear()
         if (report) {
