@@ -307,16 +307,23 @@ export function shelter(
   }
   for (const v of [-0.967, 1.104]) box(0, 2.306, v, 4.062, 0.105, 0.065, trim)
   // Blue 5.16 stop marker and the paper timetable inside the shelter.
-  const { local: q, box: b } = frame(pole.x, H(pole.x, pole.z) + poleLift, pole.z, pole.a)
-  const metal = 0x868884
-  rod(q(0, -0.14, 0), q(0, 3.096, 0), 0.036, metal)
-  b(0, 0.036, 0, 0.18, 0.073, 0.18, 0x66615a)
-  b(0, 2.805, 0.038, 0.711, 1.01, 0.043, metal)
-  for (const y of [2.5, 3.094]) {
-    b(0, y, 0.009, 0.63, 0.069, 0.037, 0x6b716e)
-    for (const u of [-0.26, 0.26]) b(u, y, -0.014, 0.024, 0.024, 0.019, 0x404546)
-  }
   const plate = new Batch()
+  for (const sign of Array.isArray(pole) ? pole : [pole]) {
+    const { local: q, box: b } = frame(sign.x, H(sign.x, sign.z) + poleLift, sign.z, sign.a)
+    const metal = 0x868884
+    rod(q(0, -0.14, 0), q(0, 3.096, 0), 0.036, metal)
+    b(0, 0.036, 0, 0.18, 0.073, 0.18, 0x66615a)
+    b(0, 2.805, 0.038, 0.711, 1.01, 0.043, metal)
+    for (const y of [2.5, 3.094]) {
+      b(0, y, 0.009, 0.63, 0.069, 0.037, 0x6b716e)
+      for (const u of [-0.26, 0.26]) b(u, y, -0.014, 0.024, 0.024, 0.019, 0x404546)
+    }
+    plate.face(
+      [q(-0.35, 2.31, 0.064), q(0.35, 2.31, 0.064), q(0.35, 3.3, 0.064), q(-0.35, 3.3, 0.064)],
+      0xffffff,
+      [0, 0, 1, 0, 1, 1, 0, 1],
+    )
+  }
   const tex = surface(512, 720, (c) => {
     c.fillStyle = '#f5f4ee'
     c.fillRect(0, 0, 512, 720)
@@ -339,11 +346,6 @@ export function shelter(
     c.font = 'bold 64px Arial'
     c.fillText(name, 256, 594, 442)
   })
-  plate.face(
-    [q(-0.35, 2.31, 0.064), q(0.35, 2.31, 0.064), q(0.35, 3.3, 0.064), q(-0.35, 3.3, 0.064)],
-    0xffffff,
-    [0, 0, 1, 0, 1, 1, 0, 1],
-  )
   plate.finish(scene, tex)
   box(1.26, 1.57, -0.7, 0.471, 0.548, 0.044, 0xeae5d6)
   for (let i = 0; i < 11; i++)

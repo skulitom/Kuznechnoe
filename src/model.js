@@ -59,6 +59,8 @@ import { cornerId, driveMask, stationYard } from './stationYard.js'
 import { gardenDrive } from './stationGardens.js'
 import { zelyonaya } from './zelyonaya.js'
 import { stationPlots, laneSurface } from './stationPlots.js'
+import { bendHouseId } from './railBendPlan.js'
+import { bendFootway, railBend } from './railBend.js'
 import { sidingDetails } from './railFootpath.js'
 import { levelCrossing } from './levelCrossing.js'
 import { avenue } from './avenue.js'
@@ -280,7 +282,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       id === hallId || id === mail.id ||
       id === 1302596858 ||
       id === magnitId || id === kioskId ||
-      id === 171778300 || id === 799400803 ||
+      id === 171778300 || id === 799400803 || id === bendHouseId ||
       id === hospitalId || id === hospitalYardId || id === restHouseId || id === fireStationId ||
       cornerShops.has(id) || id === gymId
     ) {
@@ -560,6 +562,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     line = outsideMarket(line)
     if (!line) continue
     line = outsideYard(line)
+    if (w === 1.55 && bendFootway(line, strip, asphalt)) continue
     if (gardenDrive(line)) {
       strip(gardenLane, line, w + 0.49, 0.076, 0x878183, 5.2)
       continue
@@ -1000,6 +1003,13 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     strip(dirt ? gravel : asphalt, line, w, w < 2 ? 0.055 : w < 5 ? 0.07 : 0.087,
       dirt ? 0xb0aaa2 : w < 2 ? 0xbeb8ad : 0x808080)
     if (w >= 7 && !dirt) {
+      const at = name === 'улица Новостроек' ? line.findIndex(([x, z]) => x === 757.4 && z === 754) : -1
+      if (at > 0 && at < line.length - 1) {
+        // The dashed centre line stops either side of the crossing.
+        strip(paint, [...line.slice(0, at), [761, 754.42]], .102, .118, 0xe1ddce)
+        strip(paint, [[754, 754.04], ...line.slice(at + 1)], .102, .118, 0xe1ddce)
+        continue
+      }
       strip(paint, line, 0.15, 0.118, 0xffffff)
       for (let side of [-1, 1]) strip(roads, line, 0.12, 0.122, 0xeee5cd, 8, side * (w / 2 - 0.27))
     }
@@ -1254,6 +1264,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   const gardenBoxes = boxes.length, gardenRods = rods.length
   zelyonaya({ frame, H, rod, cable, solid, tops, plants, garageBatches, strip, gravel })
   stationPlots({ frame, H, brick: redWalls, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
+  if (data.buildings.some(([id]) => id === bendHouseId))
+    railBend({ frame, H, rod, cable, solid, tops, plants, garageBatches, roadLookup, asphalt, Batch, scene, surface })
   instances(new T.BoxGeometry(), boxes.splice(gardenBoxes))
   instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(gardenRods))
   finishGarages()

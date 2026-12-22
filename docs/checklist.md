@@ -33,7 +33,7 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 | Street | Generic at start | Generic now | Status | References and years | Estimated |
 | --- | --- | --- | --- | --- | --- |
 | Priozerskoye Shosse (Приозерское шоссе) | 15 | 15 | open | | |
-| Novostroyek (улица Новостроек) | 2 | 2 | open | | |
+| Novostroyek (улица Новостроек) | 2 | 1 | open | Yandex 2025 [station approach](https://yandex.com/maps/?ll=29.873177%2C61.116163&panorama%5Bpoint%5D=29.873177%2C61.116163&panorama%5Bdirection%5D=291%2C0&z=18) and [crossing](https://yandex.com/maps/?ll=29.874870%2C61.116215&panorama%5Bpoint%5D=29.874870%2C61.116215&panorama%5Bdirection%5D=310%2C0&z=18). OSM stops 257421029 and 6102486969 and crossing 6102486968. | Width of lay-by, shelter and porch details, gable finishes on 883918070, plot fence and shrub positions estimated. The neighbouring house is screened by trees. |
 | Zaozyornaya (Заозёрная улица) | 13 | 13 | open | | |
 | Tsentralnaya (Центральная улица) | 10 | 10 | open | | |
 | Privokzalnaya (Привокзальная улица) | 3 | 1 | open | [February 2021 panorama](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=61.113331,29.8767983&heading=303&pitch=-19&fov=24), [2025 yard entrance](https://yandex.com/maps/?ll=29.8747654%2C61.1141559&panorama%5Bpoint%5D=29.8747654%2C61.1141559&panorama%5Bdirection%5D=230%2C0&panorama%5Bfull%5D=true&z=18) | Roof heights, brick store doors and fence offsets estimated. The gate is partly open for walking. |
@@ -61,7 +61,7 @@ A row is done when it matches its references in summer, autumn, winter, spring a
 OpenStreetMap way numbers. Remove a number when the house gets its own model.
 
 - Priozerskoye Shosse: 132125849, 132125883, 171773605, 171779336, 171779339, 171779342, 171779346, 492646543, 492646544, 492646547, 492646549, 883918069, 883918072, 883918073, 1010803497
-- Novostroyek: 799400807, 883918070
+- Novostroyek: 799400807
 - Zaozyornaya: 1966310, 203157711, 492646545, 554671573, 554671575, 554671576, 661962231, 703808643, 759253346, 759253347, 759253348, 759253349, 800847221
 - Tsentralnaya: 1304723655, 1496495716, 1496495717, 1496495718, 1496495719, 1496495720, 1496495721, 1496495722, 1496495723, 1496495724
 - Privokzalnaya: 138473111

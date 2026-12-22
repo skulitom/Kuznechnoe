@@ -29,6 +29,7 @@ import { fireStationId, fireStationObstacles } from './fireStationPlan.js'
 import { cornerObstacles, cornerShops } from './tsentralnayaPlan.js'
 import { hallId, pineRoadObstacles } from './pineRoadPlan.js'
 import { shelterObstacles } from './entrancePlan.js'
+import { railStop, stopSign, returnSign, litterBin, railSigns, plotScreens, porch as bendPorch } from './railBendPlan.js'
 import { centreRoofs, centreFences, centrePlatforms, crossingPosts, waysideCross, gardenPoles } from './centrePlan.js'
 import { signalFoot, wirePosts } from './railFootpath.js'
 import { forkPosts } from './pondFork.js'
@@ -138,6 +139,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     else if (id !== 138473108 && id !== 721857925 && id !== marketId && id !== shopId && id !== grocerId && id !== kioskId && id !== restHouseId && !cornerShops.has(id)) index(p)
   }
   if (hasStation) {
+    for (const ring of shelterObstacles(railStop, stopSign)) index(ring)
+    for (const { ring } of [...railSigns, returnSign]) index(ring)
+    index({ ring: litterBin.ring, height: .73 })
+    for (const { ring } of plotScreens) index({ ring, height: 1.86 })
+    index(bendPorch.ring)
     for (const item of laneObstacles) index(item)
     for (const lot of plotPlan(data.buildings)) index(lot.returns)
     for (const item of [...pondObstacles, ...gardens, ...novBuildings]) index(item.ring)

@@ -8599,6 +8599,51 @@ test('the wayside cross is on the right of the garden turn uphill from the churc
   checkStationLane(lane.slice(0, 2), walker(town, {}, true, floor, H), 1.5)
 })
 
+import { roadLampSites } from '../src/lampPosts.js'
+import {
+  railStop, railSigns, railZebra, stopSign, returnSign, litterBin, plotScreens,
+  porch as bendPorch, platformHeight, zebraHeight, bendLift, onBendPaving,
+} from '../src/railBendPlan.js'
+
+test('Novostroyek station stops have a clear route and a level crossing between dropped kerbs', () => {
+  const [x, z] = railStop.point(0, .85)
+  const s = { mode: 'walk', x, z, season: 1, yaw: -railStop.a, pitch: .15 }
+  const floor = (x, z) => localFloor(x, z, H(x, z))
+  const player = walker(town, s, true, floor, H)
+  checkStationLane([
+    [695.8, 764.4], [704.8, 759.5], [709.4, 756.8], [716.8, 753.8], [721.1, 752.2],
+    [725.4, 751.2], [731, 750.45], [735.4, 749.6], [740, 749.2], [744, 749.1],
+    [757.4, 749.2], [757.3, 758.7], [770.7, 760.5], [782, 764.45], [792, 765], [800, 764.35],
+  ], player, .52)
+  for (const u of [-1.57, 0, 1.57]) {
+    for (let v = -5.32; v <= 5.32; v += .08) {
+      const [a, b] = railZebra.point(u, v)
+      assert.ok(Math.abs(floor(a, b) - H(a, b) - zebraHeight) < .001, 'kerb at ' + [a, b])
+      assert.deepEqual(player.start(a, b, 0), { x: a, z: b })
+    }
+  }
+  for (const p of [railStop, stopSign, returnSign, litterBin]) assert.equal(bendLift(p.x, p.z), platformHeight)
+  for (const p of [stopSign, returnSign, litterBin, ...railSigns, ...plotScreens, bendPorch])
+    assert.ok(player.start(p.x, p.z, 0).error, 'missing obstacle at ' + [p.x, p.z])
+  assert.equal(bendLift(739.9, 749), 0)
+  assert.equal(bendLift(787, 762.45), 0)
+  assert.ok(onBendPaving(787, 762.45, 0))
+  assert.ok(player.toggleSeat())
+  const [a, b] = railStop.point(0, 10.9)
+  assert.ok((s.x - a) * Math.sin(s.yaw) + (s.z - b) * Math.cos(s.yaw) > 10)
+  assert.ok(player.toggleSeat())
+})
+
+test('lamps leave both station bus platforms and their bays clear', () => {
+  let count = 0, near = 0
+  for (const [x, z] of roadLampSites(town.roads)) {
+    assert.ok(++count < 1000, 'lamp placement must advance along the road')
+    if (x > 695 && x < 820 && z > 745 && z < 776) near++
+    assert.ok(!onBendPaving(x, z, .09), 'lamp in the stop at ' + [x, z])
+  }
+  assert.ok(near >= 3)
+})
+
 test('the forest-side shelter opens to the pavement and its bench faces the road', () => {
   const [x, z] = forestStop.point(0, 0.85)
   const s = { mode: 'walk', x, z, season: 1, yaw: -forestStop.a, pitch: 0.15 }
