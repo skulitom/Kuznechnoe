@@ -344,25 +344,14 @@ const takes = {
     }
   },
   *ice(w, r, take) {
-    // The sheet settles with a deep boom that rolls off along the lake. Some
-    // cracks also run past, and their high notes reach the shore first.
-    const boom = [-3, -4, -9, -16, -25, -34, -44, -56]
+    // The sheet settles with a deep, dull boom that rolls off along the lake,
+    // often with a dry crack at the start.
+    const boom = [-3, -4, -9, -17, -28, -38, -48, -60]
     for (const [at, level] of [[0.02, 1], [0.11 + 0.12 * r(), 0.5], [0.38 + 0.2 * r(), 0.34], [0.8 + 0.3 * r(), 0.16]]) {
       yield
       impact(w, rate, r, { at, level: level * (take === 3 ? 1.3 : 0.8), balance: boom, decay: 5.5, tilt: 0.7 })
     }
-    if (take === 3) return
-    impact(w, rate, r, { at: 0.012, level: 0.4, balance: [-34, -24, -14, -7, -5, -7, -11, -18], decay: 24 })
-    const top = [1500, 1150, 1900][take], end = [150, 120, 190][take]
-    for (const [at, level] of [[0.014, 0.12], [0.029, 0.09], [0.05, 0.05]]) {
-      yield
-      let phase = r()
-      for (let i = 0; i < 0.4 * rate; i++) {
-        const t = i / rate
-        phase += (end + (top - end) / (1 + t * 40) ** 1.7) * (1 + 0.05 * (r() - 0.5)) / rate
-        w[Math.round(at * rate) + i] += level * Math.min(1, t * 400) * Math.exp(-13 * t) * Math.sin(tau * phase)
-      }
-    }
+    if (take < 3) impact(w, rate, r, { at: 0.012, level: 0.22, balance: [-34, -22, -11, -6, -7, -12, -20, -32], decay: 28 })
   },
 }
 const seconds = {
