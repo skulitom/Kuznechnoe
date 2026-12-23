@@ -105,6 +105,7 @@ export function skipStill(scene) {
   // nothing at zero. A sphere that has changed is not relied on again.
   const place = [], balls = [], loose = []
   // The hidden parts of a resting group. As soon as one is shown, the group is asked again.
+  // Nothing is noted for a thing that had no children when it came to rest.
   const veiled = []
   const shown = []
   let turn = 0, amount = 0, listed = null, all = null
@@ -141,6 +142,8 @@ export function skipStill(scene) {
     return keep(i, middle.x, middle.y, middle.z, middle.distanceTo(bounds.max) + .01)
   }
   function unveiled(i) {
+    // It has been given its first children since. They have yet to be put in place and measured.
+    if (!veiled[i]) return true
     for (const part of veiled[i]) if (part.visible) return true
     return false
   }
@@ -159,6 +162,7 @@ export function skipStill(scene) {
         known[i] = child
         rest[i] = place[i] = 0
         fixed[i] = loose[i] = false
+        veiled[i] = null
         for (let k = 4 * i; k < 4 * i + 4; k++) balls[k] = 0
       } else if (fixed[i] && due % (place[i] > 0 ? 64 : turns) && !child.matrixWorldNeedsUpdate) {
         if (child.visible) shown[amount++] = i
@@ -191,6 +195,7 @@ export function skipStill(scene) {
         laps = resting ? 32 / turns : 32
         const moved = refresh(child, woken)
         rest[i] = moved && rest[i] > 0 ? -Infinity : visible ? rest[i] + 1 : Math.min(rest[i], 1)
+        if (!group) veiled[i] = null
         place[i] = rest[i] <= patience ? 0 : group ? findGroup(child, i) : find(child, i)
       } else {
         rest[i] = Math.min(rest[i], 0)
