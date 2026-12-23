@@ -182,7 +182,7 @@ export const places = [
     nearby: 'okunovka-road',
     shortRu: 'Пляж Окунёвки',
     aboutRu:
-      'Через калитку в синем заборе тропинка выходит на северный берег озера Ратного. Здесь его называют Окунёвкой. Под соснами стоят кабинки и скамейки. Зимой сетку снимают, а за жёлтыми стойками видны следы на льду.',
+      'Через калитку в синем заборе тропинка выходит на северный берег озера Ратного. Здесь его называют Окунёвкой. Под соснами стоят кабинки и скамейки, на песке лежат большие гранитные плиты: на них тоже сидят. Возле волейбольной площадки есть турник. Зимой сетку снимают, а за жёлтыми стойками видны следы на льду.',
     name: 'Okunovka Beach',
     ru: 'Пляж озера Окунёвка',
     label: 'Okunovka Beach',
@@ -193,7 +193,7 @@ export const places = [
     render: true,
     stop: 'Beach',
     about:
-      'A path through the blue fence leads to the north shore of Lake Ratnoye, locally called Okunovka. Look for changing huts and benches under the pines. In winter, the net comes down and tracks cross the ice beyond the yellow posts.',
+      'A path through the blue fence leads to the north shore of Lake Ratnoye, locally called Okunovka. Look for changing huts and benches under the pines. People also sit on the big granite slabs in the sand, and there are pull-up bars beside the volleyball court. In winter, the net comes down and tracks cross the ice beyond the yellow posts.',
   },
   {
     id: 'stone',

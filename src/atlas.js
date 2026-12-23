@@ -24,7 +24,8 @@ import { gardens } from './allotmentPlan.js'
 import { hillPaths } from './lookout.js'
 import { forestTracks, footprint, isSpur, ridge, ridgeCaps, trunks, pitOutline } from './forestPlan.js'
 import { patches as shorePatches } from './shoreAccess.js'
-import { beachPlan, benchAngle, hutAngle, netAngle, winterBeach, shoreBlock } from './beach.js'
+import { beachPlan, benchAngle, hutAngle, netAngle, winterBeach } from './beach.js'
+import { slabs } from './beachStone.js'
 import { bounds } from './walk.js'
 import { clamp } from './landscape.js'
 import { tr } from './language.js'
@@ -358,7 +359,7 @@ export function atlas(canvas, data, H) {
           mark(p, netAngle, 8, 16, '#f5e0b5')
           if (!winter) mark(p, netAngle, 9.3, 0.26, '#997e4c')
         }
-        mark(shoreBlock.point, shoreBlock.angle, shoreBlock.width, shoreBlock.depth, '#615b55')
+        for (const { ring } of slabs) fill(ring, '#615b55')
         for (const [x, z, a = benchAngle(x, z)] of fittings.bench)
           mark([x, z], a, winter ? 2.4 : 2.04, winter ? 0.42 : 0.492, '#976c46')
         for (const [x, z, a = hutAngle] of fittings.dressing_room)

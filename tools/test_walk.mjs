@@ -4238,7 +4238,8 @@ test('the red brick shop and forest bins leave a clear walk through both stairwa
   }
 })
 
-import { beachPlan, benchAngle, shoreBlock, winterBeach } from '../src/beach.js'
+import { beachPlan, benchAngle, winterBeach } from '../src/beach.js'
+import { shoreBlock } from '../src/beachStone.js'
 
 test('Solnishko, Okunovka, a parked car and the station support real landings', () => {
   const floor = (x, z) => stationFloor(x, z, courtFloor(x, z, H(x, z)))
@@ -7373,13 +7374,13 @@ test('the court faces the wide vehicle gate with separate narrow pedestrian entr
 })
 
 test('the granite block stays in place between the volleyball court and the water', () => {
-  const [x, z] = shoreBlock.point
+  const [x, z] = shoreBlock.at
   const s = { season: 1 }
   const p = walker(town, s, true, H)
   for (const season of [0, 1, 2, 3]) {
     s.season = season
     assert.ok(p.start(x, z, 0).error)
-    assert.equal(p.surface(x, z), H(x, z) + shoreBlock.height)
+    assert.equal(p.surface(x, z), H(x, z) + shoreBlock.tops[0])
     assert.deepEqual(p.start(x, z - 1, 0), { x, z: z - 1 })
   }
 })

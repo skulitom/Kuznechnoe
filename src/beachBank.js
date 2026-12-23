@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { sandTrack, beachReeds } from './shoreAccess.js'
 import { vergePoint, vergeRise } from './okunovkaVerge.js'
+import { slabs } from './beachStone.js'
 
 // The shallow, reedy west lip of the swimming beach. Positions are estimated
 // from the bend in the mapped shore, looking west from the centre of the sand.
@@ -40,14 +41,27 @@ export function beachBank({ H: terrain, frame, rod, shadow, rocks, plants, tops,
       stone(x + w * (2 * random() - 1), z - random() * 3.6, scale, scale * 0.76, scale * 0.81, random() * 3)
     }
   }
+  // One rough boulder among the cut slabs, with a few small stones around.
   for (const [x, z, w, h, d] of [
-    [-820.3, -1515.78, 0.86, 0.39, 0.43],
+    [-831.9, -1518.3, 0.66, 0.62, 0.56],
     [-822.55, -1516.47, 0.33, 0.19, 0.25],
-    [-826.3, -1520.4, 0.61, 0.43, 0.53],
+    [-835.1, -1519.6, 0.31, 0.16, 0.24],
     [-830.7, -1513.4, 0.29, 0.14, 0.22],
   ]) {
     stone(x, z, w, h, d, random())
     shadow([x, z], w * 1.64, d * 1.89, 0.6)
+  }
+  // Dry grass holds on where a mower or a boot can't reach it.
+  for (const { at, width, depth, bent, world, name } of slabs) {
+    const tufts = { shore: 26, long: 9, wedge: 8, offcut: 6 }[name] ?? 0
+    for (let i = 0; i < tufts; i++) {
+      const t = random() * 2 - 1, out = 0.03 + 0.13 * random(), end = random() * (width + depth) < depth
+      const flip = random() < 0.5 ? -1 : 1
+      const [u, v] = bent(end ? flip * width / 2 : t * width / 2, end ? t * depth / 2 : flip * depth / 2)
+      const [x, z] = world(u + (end ? flip * out : 0), v + (end ? 0 : flip * out))
+      if (Math.hypot(x - at[0], z - at[1]) < 0.2) continue
+      plants.grass.push(x, H(x, z) - 0.03, z, 0.1 + 0.14 * random())
+    }
   }
   const [x, z] = driftwood
   const { local } = frame(x, H(x, z), z, -1.34)

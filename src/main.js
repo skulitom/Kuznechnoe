@@ -19,6 +19,7 @@ import {
   CircleDot,
   Armchair,
   BedSingle,
+  BicepsFlexed,
   PersonStanding,
   Camera,
   Keyboard,
@@ -756,7 +757,7 @@ function dropHint(text) {
 }
 function syncJump() {
   const button = el('jump')
-  button.textContent = s.swimming ? tr('Быстрее', 'Faster') : tr('Прыжок', 'Jump')
+  button.textContent = s.swimming ? tr('Быстрее', 'Faster') : s.hang ? tr('Слезть', 'Let go') : tr('Прыжок', 'Jump')
   button.classList.toggle('swim', !!s.swimming)
   if (!s.swimming) keys.delete('swimFast')
   el('throw').textContent = tr('Бросить', 'Throw')
@@ -1380,8 +1381,17 @@ function refuse() {
   snow.refuse()
   dirty = true
 }
+// Keys still held down would get the walker up again.
+function standStill() {
+  for (const key of ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']) keys.delete(key)
+}
 function interact() {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
+  if (s.hang) {
+    player.useBar()
+    dirty = true
+    return
+  }
   const id = pickupTarget()
   if (id) return pickUp(id)
   const can = spray.target()
@@ -1433,7 +1443,13 @@ function interact() {
   else if (player.toggleSeat(friends.others)) {
     el('status').hidden = true
     if (!aboard(s.x, s.z) && !inTicketOffice(s.x, s.z) && !inStairs(s.x, s.z)) bag.unlock('bench')
-    for (const key of ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']) keys.delete(key)
+    standStill()
+    dirty = true
+  } else if (player.useBar(friends.others)) {
+    if (s.binoculars) lowerLens()
+    el('status').hidden = true
+    standStill()
+    syncJump()
     dirty = true
   } else takeOffBurs()
 }
@@ -1445,16 +1461,18 @@ function syncDoor() {
   }
   const button = el('shopDoor')
   const pickup = pickupTarget()
-  const action = pickup ? 'pickup' : spray?.target() ? 'can' : canUseTV() ? 'tv' : canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) ||
+  const action = s.hang ? null : pickup ? 'pickup' : spray?.target() ? 'can' : canUseTV() ? 'tv' : canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) ||
     windowAction(s) || ticketAction(s) || grocerDoor.action(s) || shopDoors.action(s) || sunAction(s) || doorAction(s)
-  const cat = !action && world?.cats.action(s, player.surface)
-  const secret = !action && !cat && player && world?.ship.action(s, walkEye)
-  const plant = !s.seat && !action && !cat && !secret && wild?.target()
-  const ware = !s.seat && !action && !cat && !secret && !plant && meals?.target()?.ware
-  const dish = !s.seat && !action && !cat && !secret && !plant && !ware && kitchen?.target()
+  const cat = !action && !s.hang && world?.cats.action(s, player.surface)
+  const secret = !action && !s.hang && !cat && player && world?.ship.action(s, walkEye)
+  const still = s.seat || s.hang
+  const plant = !still && !action && !cat && !secret && wild?.target()
+  const ware = !still && !action && !cat && !secret && !plant && meals?.target()?.ware
+  const dish = !still && !action && !cat && !secret && !plant && !ware && kitchen?.target()
   const seat = s.seat || (!action && !cat && !secret && !plant && !ware && !dish && player?.seatAction(friends?.others))
-  const burs = !action && !cat && !secret && !plant && !ware && !dish && !seat && s.mode === 'walk' && !s.binoculars && s.worn?.length
-  button.toggleAttribute('hidden', (!action && !cat && !seat && !secret && !plant && !ware && !dish && !burs) || !!world?.cats.petting)
+  const bar = s.hang || (!action && !cat && !secret && !plant && !ware && !dish && !seat && player?.barAction(friends?.others))
+  const burs = !action && !cat && !secret && !plant && !ware && !dish && !seat && !bar && s.mode === 'walk' && !s.binoculars && s.worn?.length
+  button.toggleAttribute('hidden', (!action && !cat && !seat && !secret && !plant && !ware && !dish && !bar && !burs) || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
   button.classList.toggle('gather', !!plant || !!burs || !!dish)
@@ -1464,7 +1482,7 @@ function syncDoor() {
   else button.removeAttribute('title')
   button.classList.toggle('pet', !!cat || !!secret)
   button.classList.toggle('switch', !!secret)
-  button.classList.toggle('bench', !!seat)
+  button.classList.toggle('bench', !!seat || !!bar)
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
   if (plant || burs) {
@@ -1488,6 +1506,10 @@ function syncDoor() {
     const name = dish.ready ? tr('Взять ', 'Take ') + tr(...food(dish.dish).ask) : tr(...recipes.get(dish.dish).ask)
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(CookingPot, 17) + name
+  } else if (bar) {
+    const name = s.hang ? tr('Подтянуться', 'Pull up') + (bar.count ? ' · ' + bar.count : '') : tr('Повиснуть', 'Hang on')
+    if (button.querySelector('span').textContent !== name)
+      button.querySelector('span').innerHTML = icon(BicepsFlexed, 17) + name
   } else if (cat || seat || secret) {
     const name = secret ? tr('Нажать на знак', 'Press the mark') : cat ? meals?.treat() ? tr('Угостить ' + cat.ru, 'Give ' + cat.name + ' some') : tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
       : s.seat ? s.seat.lying ? tr('Встать', 'Get up') : tr('Встать', 'Stand up')
@@ -2263,6 +2285,7 @@ function navigate() {
   function jumpOrStand() {
     if (s.seat) interact()
     else player.jump()
+    syncJump()
   }
   el('jump').onpointerdown = (e) => {
     e.preventDefault()
@@ -2466,7 +2489,7 @@ function navigate() {
       if (stairDoor.advance(s, dt, reduced)) dirty = true
       if (apartmentDoor.advance(s, dt, reduced)) dirty = true
       if (advanceWindows(s, dt, reduced)) dirty = true
-      const swimming = s.swimming
+      const swimming = s.swimming, hanging = !!s.hang
       const fast = keys.has('shift') || keys.has('swimFast')
       const duck = ctrlHeld() || keys.has('c') || (keys.has('touchCrouch') && friends.others.length > 0)
       if (player.step(dt, x, z, fast, footfall, duck, friends.others)) {
@@ -2478,7 +2501,7 @@ function navigate() {
         dropHint(walkHint())
       }
       if (!bag.earned.has('train') && aboard(s.x, s.z) && !player.onRoof) bag.unlock('train')
-      if (swimming !== s.swimming) {
+      if (swimming !== s.swimming || hanging !== !!s.hang) {
         syncJump()
       }
       if (s.swimming) bag.unlock('swim')
@@ -2809,6 +2832,8 @@ async function start() {
               openShop: { inside: !player.onRoof && shopAt(x, z)?.title[1] || null, doors: (shopAt(x, z)?.doors ?? []).map(({ name }) => s[name + 'Swing'] || 0), action: shopDoors.action(s) || null },
               seated: !!s.seat,
               lying: !!s.seat?.lying,
+              pullUps: s.hang ? { count: s.hang.count, lift: s.hang.lift } : null,
+              canHang: !world.cats.petting && !!player.barAction(friends.others),
               canSit: !world.cats.petting && !canReadMap() && !!player.seatAction(friends.others),
               swimming: s.swimming,
               wading: s.wading,
@@ -2829,7 +2854,7 @@ async function start() {
               velocity: player.velocity(),
               mouseLocked: document.pointerLockElement === canvas,
               wasdLocked,
-              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold C to crouch with WASD or Ctrl with arrows, Space jump, jump facing a nearby roof to pull up, jump and keep moving toward a fence or ledge to climb, E sit down, lie on a bed in the flat or get up, use a door or window or pet a nearby cat, in winter left-click or tap nearby snow to scoop and again to throw, F flashlight, G fullscreen, N game sounds, Esc release, M map',
+              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold C to crouch with WASD or Ctrl with arrows, Space jump, jump facing a nearby roof to pull up, jump and keep moving toward a fence or ledge to climb, E sit down, lie on a bed in the flat or get up, hang from the pull-up bars at the lake beach and press again for each pull-up, any step lets go, use a door or window or pet a nearby cat, in winter left-click or tap nearby snow to scoop and again to throw, F flashlight, G fullscreen, N game sounds, Esc release, M map',
             }
           : {}),
         ...(route ? { routeMetres: route.d, playing: route.playing, onFoot: route.foot } : {}),
