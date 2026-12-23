@@ -14,7 +14,7 @@ const shelf = () => {
   return { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }
 }
 const walker = (x = 0, z = 0, yaw = 0) => ({ mode: 'walk', x, z, yaw, pitch: .1, jump: 0, crouch: 0, immersion: 0, season: 1, fov: 60, bob: 0, burs: 0, worn: [] })
-const player = { surface: () => 5, climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), wallAt: () => false, roofTop: () => -Infinity, waterAt: () => undefined }
+const player = { surface: () => 5, climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), wallAt: () => false, roofTop: () => -Infinity, waterAt: () => undefined, seatAction: () => undefined }
 const friend = more => ({ slot: 1, x: 0, y: 5, z: -1.4, crouch: 0, burs: 0, ...more })
 
 test('pockets hold ten different things and the backpack twice that, and nobody loses anything', () => {
@@ -112,6 +112,27 @@ test('what is in the two hands decides what E does with a friend', () => {
   assert.equal(flask.pals.target().act, 'pour')
   flask.s.foodLeft = 1
   assert.equal(flask.pals.target().act, 'give', 'an empty one can only be handed over')
+})
+
+test('a free place next to somebody on a bench goes first, with full hands too', () => {
+  const place = {}, { seatAction } = player
+  player.seatAction = others => others.length ? place : undefined
+  try {
+    const drink = { food: 'buratino', foodLeft: 3, mealAge: Infinity }, tea = { food: 'home-tea', left: 2 }, sits = { seatYaw: 0 }
+    for (const [mine, theirs] of [[{}, {}], [drink, {}], [drink, tea], [{ food: 'thermos', foodLeft: 4, mealAge: Infinity }, {}], [{}, { burs: 2 }]]) {
+      assert.equal(pair(mine, { ...theirs, ...sits }).pals.target(), undefined)
+      assert.ok(pair(mine, theirs).pals.target(), 'somebody standing is not on a bench')
+    }
+    assert.equal(pair({}, { ...sits, up: 'five' }).pals.target().act, 'five', 'a raised hand is still answered')
+    assert.equal(pair(drink, { ...tea, ...sits, up: 'clink' }).pals.target().act, 'clink', 'and so is a raised bottle')
+    // Once both sit, there is no place to take and the hands decide again.
+    player.seatAction = () => undefined
+    const beside = { seat: { yaw: 0 } }
+    assert.equal(pair({ ...drink, ...beside }, { ...tea, ...sits }).pals.target().act, 'clink')
+    assert.equal(pair({ ...drink, ...beside }, sits).pals.target().act, 'give')
+  } finally {
+    player.seatAction = seatAction
+  }
 })
 
 test('a high five needs both hands, and happens once', () => {

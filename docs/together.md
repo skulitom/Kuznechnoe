@@ -45,3 +45,4 @@ Alone, as two friends, as four with one of them on a phone, and with one friend
 | A | A friend who pointed or ate from a bag left their coat and pack standing behind them | done | The pack stays on the back while kneeling, pointing and eating |
 | B | Joining a friend who sat on a bench put you a step away, looking over their hat at a fence | done | Newcomers arrive in front, 2.7 m away, and can give a high five to somebody sitting. Checked on the published page with a phone and a third friend |
 | C | A log carried head first did not go on the fire, though its end was already there | done | The label changes 1.3 m from the fire, and the log lay on it for all three friends on the published page |
+| D | Close to a friend on a bench, E offered a high five, or gave away the food in your hand, and never the seat | done | A computer and a phone sat down side by side and ate there. A raised hand is still answered first, and handing over and clinking work from the seat |
