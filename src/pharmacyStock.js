@@ -29,7 +29,7 @@ function carton(w, id, t, y, v, deep = 1) {
   w.art(id, t, y + h / 2, v + 0.001, a, h, bright(0.97))
 }
 // Fill a shelf from left to right, small packs in piles and a few of each.
-function fill(w, l, r, y, keys, v, tall, seed = 0) {
+export function fill(w, l, r, y, keys, v, tall, seed = 0) {
   let t = l, i = 0
   while (i < 40) {
     const id = keys[i % keys.length], jar = bottles[id], [a, h, deep] = jar ? [0.046, 0.1, 0.046] : packs[id].size

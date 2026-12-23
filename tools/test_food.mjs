@@ -24,6 +24,10 @@ import { installSunShop } from '../src/sunInterior.js'
 import { trailWalker } from '../src/trailWalker.js'
 import { volcanoShop } from '../src/volcano.js'
 import { ground as volcanoGround, volcano } from '../src/volcanoPlan.js'
+import { aptekaShop } from '../src/apteka.js'
+import { apteka } from '../src/aptekaPlan.js'
+import { krasnoeShop } from '../src/krasnoe.js'
+import { krasnoe } from '../src/krasnoePlan.js'
 import { position, readPosition } from '../src/walkParty.js'
 import { aimedWare, allStalls, restock, takeWare } from '../src/wares.js'
 
@@ -31,7 +35,7 @@ const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addC
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
 globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
 
-const surface = () => new T.Texture(), all = { mode: 'walk', sunSwing: 0, sunLift: 0, everestSwing: 0, gastronomSwing: 0, volcanoSwing: 0, ...openAllDay }
+const surface = () => new T.Texture(), all = { mode: 'walk', sunSwing: 0, sunLift: 0, everestSwing: 0, gastronomSwing: 0, volcanoSwing: 0, aptekaSwing: 0, krasnoeSwing: 0, ...openAllDay }
 class Batch {
   p = []
   face(points, colour, uv, order = [0, 1, 2, 0, 2, 3]) { for (const i of order) this.p.push(...points[i]) }
@@ -52,7 +56,14 @@ const middle = grocerPoint(shell.width / 2, shell.depth / 2), a = grocerAngle - 
 const local = (u, y, w) => new T.Vector3(middle[0] + Math.cos(a) * u - Math.sin(a) * w, lot.level + y, middle[1] + Math.sin(a) * u + Math.cos(a) * w)
 const frame = (x, y, z, turn) => ({ local: (u, v, w) => new T.Vector3(x + Math.cos(turn) * u - Math.sin(turn) * w, y + v, z + Math.sin(turn) * u + Math.cos(turn) * w) })
 const [cornerX, cornerZ] = volcano.point(0, 0), volcanoCorner = [cornerX, volcanoGround, cornerZ]
+// The two in house 7 are measured from the corner of the house.
+const inHouse = (draw, plan) => {
+  const [x, z] = plan.point(-plan.along, 0), ground = plan.level - plan.sill
+  return { ...open(scene => draw({ scene, surface, Batch, local: frame(x, ground, z, plan.angle).local, box() {}, rod() {}, porchLight() {}, terrace() {}, roof: { awning() {} }, steps: { add() {} }, angle: plan.angle, base: ground, ground })), inside: plan.inside, blocked: (x, z) => plan.blocked(x, z, all) }
+}
 const shops = {
+  apteka: inHouse(aptekaShop, apteka),
+  krasnoe: inHouse(krasnoeShop, krasnoe),
   market: { ...open(scene => installMarket(scene, surface, new T.Texture(), { lemonade: new T.Texture(), korochki: new T.Texture() })), inside: inShop, blocked: (x, z) => shopBlocked(x, z, all) },
   sun: { ...open(scene => installSunShop(scene, surface)), inside: inSunShop, blocked: (x, z) => sunBlocked(x, z, all, false) },
   everest: { ...open(scene => everestRoom({ scene, frame, surface, Batch })), inside: everestShop.inside, blocked: (x, z) => everestShop.blocked(x, z, all) },
@@ -89,7 +100,7 @@ test('the menu holds what can be eaten, cooked or played with', () => {
     // What is made at home has no price, nor has an empty bottle, and everything in a shop has one.
     assert.ok(isDish(id) || fromFire(id) || isRest(id) || found.includes(id) ? price === 0 : price > 5 && price < 700, `${id} for ${price}`)
   }
-  for (const id of ['maslo', 'sol', 'shampan', 'hozmylo', 'lotos', 'rockets', 'lens', 'berries', 'petards', undefined, null]) assert.ok(!isFood(id), String(id))
+  for (const id of ['maslo', 'sol', 'shampan', 'hozmylo', 'lotos', 'rockets', 'lens', 'berries', 'petards', ...Object.keys(classics.wine), undefined, null]) assert.ok(!isFood(id), String(id))
   for (const id of ['borodinsky', 'nareznoy', 'bublik']) assert.equal(food(id).price, cards[id][2])
   assert.equal(food('alenka').price, Object.values(classics).find(range => range.alenka).alenka[2])
   // Bites are counted as one number, with the last of them in the open one.
@@ -455,7 +466,7 @@ test('bottles and glasses that can be seen through show what is left', () => {
     foodModel(id).group.traverse(o => { found ||= o.isMesh && o.onBeforeRender !== T.Object3D.prototype.onBeforeRender })
     return found
   })
-  assert.equal(clear.length, 23 + dishIds.filter(id => food(id).way === 'drink').length)
+  assert.equal(clear.length, 24 + dishIds.filter(id => food(id).way === 'drink').length)
   for (const id of clear) {
     const { portions } = food(id), model = foodModel(id)
     let before = Infinity

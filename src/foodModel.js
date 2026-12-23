@@ -251,6 +251,10 @@ const crumbs = {
   oreo: () => biscuit(.022, .0055, 0x1d1416, 0xfaf6ee), oreoMilk: () => biscuit(.022, .0075, 0x1d1416, 0xfaf6ee),
   jubilee: () => block(.05, .034, .007, speckle(0xe0aa55, 0xbd8130), { soft: .002, fine: .006 }), vanilla: () => block(.05, .036, .007, speckle(0xe8bd72, 0xc99243), { soft: .002, fine: .006 }), tea: () => biscuit(.026, .007, speckle(0xe6b565, 0xc2863a)),
   wafers: () => block(.062, .026, .013, (x, y, z) => abs(z) < .002 || abs(abs(z) - .0052) < .0012 ? 0x6b3a20 : 0xe2b673, { soft: .0012, fine: .004 }), chocolate: () => biscuit(.027, .009, speckle(0x5a2f1b, 0x3a1b0f)),
+  askorbinka: () => part(new T.CylinderGeometry(.0095, .0095, .0042, 20).rotateX(PI / 2), 0xfdf6e8),
+  polosatik: () => block(.052, .0028, .013, (x, y, z) => abs(sin(z * 620 + x * 24)) > .86 ? 0xa86a1c : 0xe3a53a, { soft: .001, fine: .003 }),
+  kalmar: () => merge([-1, 0, 1].map(i => part(new T.CapsuleGeometry(.0021, .042, 4, 7).rotateZ(PI / 2 + i * .2).translate(0, i * .0045, i * .002), speckle(0xf3e3bd, 0xcf9d56, .25)))),
+  fistashki: () => merge([oval(0, 0, -.0022, .0068, .0098, .0052, 0xe9d6ab, undefined, .5), oval(0, 0, .0022, .0052, .0086, .0046, 0x93b84c, undefined, .5)]),
   peanuts: () => merge([oval(0, .005, 0, .0062, .0075, .0062, 0xd9ab66, undefined, .5), oval(0, -.006, 0, .0066, .0078, .0066, 0xcf9d56, undefined, .5)]), cheesePuff: () => oval(0, 0, 0, .0115, .0112, .0115, speckle(0xf09a24, 0xffc45c, .4), undefined, .6),
 }
 // Broken off dry, the way schoolchildren eat them.
@@ -262,6 +266,7 @@ Object.assign(crumbs, {
   seld: () => block(.03, .0125, .024, (x, y, z) => y < -.0035 ? 0x7f8f99 : 0xb57a68, { soft: .004, fine: .004 }),
   skumbria: () => block(.03, .015, .026, (x, y, z) => y < -.0045 ? sin(x * 420) > .2 ? 0x54493a : 0xb58a3e : 0xe0b48a, { soft: .005, fine: .004 }),
 })
+crumbs.arahis = crumbs.peanuts
 const crumb = {}
 function piece(id) {
   const key = id.split('-').at(-1)
@@ -369,6 +374,7 @@ const drinks = {
   buratino: [0xd3dfcb, 0xdd9618, .84], kremsoda: [0xd3dfcb, 0xe3bd55, .72], sayany: [0xcfdcc4, 0xb7a92f, .8], pepsi: [0xd6ddd8, 0x2b1008, .97],
   borjomi: [0x2f8a68, 0x1b6b4c, .72], ess4: [0x2f7548, 0x1c5a34, .74], ess17: [0x2f7548, 0x1c5a34, .74], narzan: [0x34794f, 0x1f5f3b, .74],
   polustrovo: [0xc3dbe2, 0xa9cdd8, .5], istochnik: [0xbad9ea, 0x9ccbe4, .5], nikola: [0xcdb79a, 0x4a220d, .95], ochakovo: [0xcdb79a, 0x522710, .95],
+  shipovnik: [0x8a4a1c, 0x8c2412, .95, .3],
   steklo: [0xdde7e5, 0xfaf8ee, 1, .9], kefirchik: [0xdde7e5, 0xf6f5e6, 1, 1],
   dushes: [, 0xcc9a50, .96], baikal: [, 0x1c0c07, 1], tarhun: [, 0x1fa414, .96], chernoburatino: [, 0xcd9a52, .96],
   kruzhka: [0xdcebe9, 0x662a09, .96], soktomat: [0xdcebe9, 0xb5331c, 1, .5], sokyabloko: [0xdcebe9, 0xd9a03a, .86], sokbereza: [0xdcebe9, 0xdfe8dc, .5],

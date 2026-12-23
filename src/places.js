@@ -107,7 +107,7 @@ export const places = [
   {
     id: 'town',
     shortRu: 'Центр посёлка',
-    aboutRu: 'Две дорожки ведут от Юбилейной улицы мимо гранитного бюста к ступеням Дома культуры. Отсюда начинается маршрут к Окунёвке. На другой стороне улицы у дома 8А ищите синюю вывеску почты. В доме № 3 поднимитесь по ступеням под козырёк: там магазин «Одежда +», а в дальнем конце дома под таким же козырьком — аптека. В доме № 5 открыт детский магазин «Умка-2».',
+    aboutRu: 'Две дорожки ведут от Юбилейной улицы мимо гранитного бюста к ступеням Дома культуры. Отсюда начинается маршрут к Окунёвке. На другой стороне улицы у дома 8А ищите синюю вывеску почты. В доме № 3 поднимитесь по ступеням под козырёк: там магазин «Одежда +», а в дальнем конце дома под таким же козырьком — аптека. В доме № 5 открыт детский магазин «Умка-2», а в доме № 7 — аптека с высоким крыльцом и угловой магазин «Красное & Белое».',
     name: 'Town centre',
     ru: 'Юбилейная улица',
     label: 'Town centre',
@@ -130,7 +130,7 @@ export const places = [
     photos: ['town'],
     render: true,
     about:
-      'Two paths lead from Yubileynaya Street past the granite bust to the steps of the House of Culture. The route to Okunovka begins here. Across the street, look for the blue post office sign at No. 8A. At Yubileynaya 3, climb the tiled steps under the canopy to visit the «Одежда +» clothes shop. The pharmacy is under another canopy at the far end of the same block, and the «Умка-2» children’s shop is open at No. 5.',
+      'Two paths lead from Yubileynaya Street past the granite bust to the steps of the House of Culture. The route to Okunovka begins here. Across the street, look for the blue post office sign at No. 8A. At Yubileynaya 3, climb the tiled steps under the canopy to visit the «Одежда +» clothes shop. The pharmacy is under another canopy at the far end of the same block, and the «Умка-2» children’s shop is open at No. 5. No. 7 has a second pharmacy, up its side steps, and the corner shop «Красное & Белое».',
   },
   {
     id: 'power',

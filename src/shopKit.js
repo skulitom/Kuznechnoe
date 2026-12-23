@@ -196,7 +196,7 @@ export function shopInside({ scene, local, angle }, { along, sill, room, doors: 
     return interior
   }
   return {
-    root,
+    root, shade,
     furnish: fitOut,
     update(eye) {
       const distance = eye.distanceToSquared(root.position)
@@ -206,7 +206,36 @@ export function shopInside({ scene, local, angle }, { along, sill, room, doors: 
     },
   }
 }
+// What a lit room and a lit sign look like from outside after dark.
+const lamps = { night: 0.8, evening: 0.62, morning: 0.12 }
+export const lamplight = ({ timeOfDay }) => lamps[timeOfDay] ?? 0
+export function litSign(map) {
+  const sign = new T.MeshLambertMaterial({ map, side: T.DoubleSide, alphaTest: 0.4, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0 })
+  // Everything in the street is darkened by the hour, in atmosphere.js. A lamp
+  // behind the letters is as bright as ever.
+  sign.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      outgoingLight += totalEmissiveRadiance * (1. / max(daylight, vec3(.12)) - 1.);
+      #include <opaque_fragment>`)
+  }
+  return sign
+}
 export const shopGlass = () => new T.MeshBasicMaterial({ color: 0xc4dfe2, transparent: true, opacity: 0.16, side: T.DoubleSide, depthWrite: false })
+
+// The four walls of a room in coats of paint, from the skirting up, as a list
+// of [top, colour, thickness]. Doors and windows are cut out of the street
+// wall. Every wall is divided at the same heights, so that the shading runs on
+// from one piece to the next.
+export function coatedWalls({ box }, { room: { left, right, front, back }, height }, gaps, coats) {
+  const levels = [...new Set([0, 0.1, 0.91, height, ...coats.map(([top]) => top), ...gaps.flatMap(({ low, high }) => [low, high])])].filter(y => y <= height).sort((a, b) => a - b)
+  for (const [i, lo] of levels.slice(0, -1).entries()) {
+    const hi = levels[i + 1], y = (lo + hi) / 2, tall = hi - lo, [, color, out = 0] = coats.find(([top]) => hi <= top + 1e-9)
+    pierced(left, right, 0, 1, gaps.filter(({ low, high }) => low < hi - 1e-9 && high > lo + 1e-9).map(({ left: l, right: r }) => ({ left: l, right: r, top: 1 })),
+      (l, r) => box((l + r) / 2, y, front - 0.02 + out / 2, r - l, tall, 0.04 + out, color))
+    for (const [x, s] of [[left, -1], [right, 1]]) box(x + s * (0.05 - out / 2), y, (front + back) / 2, 0.1 + out, tall, back - front + 0.1, color)
+    box((left + right) / 2, y, back + 0.05 - out / 2, right - left, tall, 0.1 + out, color)
+  }
+}
 
 // Four plain walls, the ceiling and the skirting of a room with doors in its
 // street wall. Upright boxes lose a quarter of their light, so pale walls

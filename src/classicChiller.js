@@ -735,6 +735,52 @@ const snack = (k) => {
       say('семечки', 100, 84, 34, 'white', { font: 'script', width: 172 })
       sealed()
     },
+    polosatik() {
+      rect(0, 0, 200, H, lin(0, 0, 0, H, '#1b5f8c', '#0c3350'))
+      for (let i = 0; i < 9; i++) path(`M0 ${188 + i * 16} q25 -10 50 0 t50 0 t50 0 t50 0`, null, '#ffffff1f', 3)
+      say('ЖЁЛТЫЙ', 100, 66, 37, '#ffd63a', { font: 'black', width: 176 })
+      say('ПОЛОСАТИК', 100, 104, 31, 'white', { font: 'black', width: 186 })
+      // Gilded slices behind a clear window, each with its darker stripes.
+      rect(18, 168, 164, 214, '#e9d9a8')
+      for (let i = 0; i < 26; i++) at(34 + rand() * 132, 184 + rand() * 182, rand() * 3 - 1.5, () => {
+        path('M-32 -7 Q0 -15 32 -5 Q34 4 30 9 Q0 4 -31 9 Z', i % 3 ? '#e2a02a' : '#f2c04a', '#9a5f10', 1.4)
+        path('M-26 -3 Q0 -9 27 -1 M-26 4 Q0 -1 26 5', null, '#a86a14aa', 2)
+      })
+      say('солёно-сушёный', 100, 138, 22, '#bfe3f4', { font: 'script' })
+      say('к картошечке', 100, H - 26, 22, 'white', { font: 'script' })
+      sealed()
+    },
+    kalmar() {
+      rect(0, 0, 200, H, lin(0, 0, 0, H, '#d8443c', '#8e1f1f'))
+      rect(12, 62, 176, 68, '#f3e3c0')
+      for (let i = 0; i < 40; i++) at(20 + rand() * 160, 68 + rand() * 56, rand() * 2 - 1, () => {
+        path('M-20 -1 Q0 -7 21 1 Q0 -1 -20 3 Z', i % 2 ? '#f9edcf' : '#d9b67a', '#b98a4a', 0.8)
+      })
+      say('КАЛЬМАР', 96, 44, 36, 'white', { font: 'black', width: 178 })
+      say('сушёный', 150, 59, 15, '#ffe27a', { font: 'script' })
+      sealed()
+    },
+    fistashki() {
+      rect(0, 0, 200, H, lin(0, 0, 0, H, '#3f8a45', '#1c5228'))
+      rect(0, 34, 200, 74, '#f7f2da')
+      say('ФИСТАШКИ', 100, 74, 34, '#1c5228', { font: 'black', width: 186 })
+      say('жареные, солёные', 100, 98, 20, '#8a5a1c', { font: 'script' })
+      for (let i = 0; i < 34; i++) at(24 + rand() * 152, 140 + rand() * 128, rand() * 6, () => {
+        path('M0 -17 C15 -14 16 11 0 17 C-16 11 -15 -14 0 -17 Z', '#ead7ac', '#a8854a', 1.4)
+        path('M1 -14 C8 -8 8 8 1 14 C-3 6 -3 -6 1 -14 Z', '#8fb84a', '#5f7f2c', 1)
+      })
+      sealed()
+    },
+    arahis() {
+      rect(0, 0, 200, H, '#f2c62c')
+      for (let i = 0; i < 30; i++) at(16 + rand() * 168, 74 + rand() * 50, rand() * 6, () => {
+        path('M-14 -5 C-18 -13 -4 -14 0 -8 C5 -14 18 -13 15 -2 C18 10 4 12 0 6 C-5 12 -18 9 -14 -5 Z', '#d9a45a', '#8f5f24', 1.3)
+      })
+      rect(0, 14, 200, 44, '#1f4f9a')
+      say('АРАХИС', 100, 50, 38, 'white', { font: 'black', width: 172 })
+      say('жареный, солёный', 100, 75, 17, '#7c2d08', { font: 'script' })
+      sealed()
+    },
   }
 }
 
