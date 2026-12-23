@@ -73,13 +73,16 @@ import { ridgeCulling } from './ridgeCulling.js'
 import { breathe, frameBudget, inSlices } from './frameBudget.js'
 import { keepOnCard } from './onCard.js'
 import { quickSheets } from './sheetUpload.js'
-import { cutExcavation } from './forestPlan.js'
+import { cutExcavation, trackMargin, trail as ruinsTrail } from './forestPlan.js'
+import { camps } from './firePlan.js'
 import { meadow } from './meadow.js'
-import { plantPatches, wildPlants } from './wildPlants.js'
+import { plantPatches, wildPlants, partPlants } from './wildPlants.js'
 import { clearPatches, wildSpots } from './foragePlan.js'
 import { forageView } from './forageView.js'
 import { fallenSticks } from './fallenSticks.js'
 import { stickView } from './stickModel.js'
+import { mushroomSpots, surveyWoods } from './mushroomPlan.js'
+import { mushroomView } from './mushroomModel.js'
 import { campLogs, hearthView } from './hearthView.js'
 import { thickets } from './thickets.js'
 import { grassSnakes } from './snakes.js'
@@ -514,6 +517,30 @@ export async function createWorld(canvas, townData, progress) {
   }
   const sticks = fallenSticks(woods, floor, (x, z) => !trodden.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
   const showSticks = stickView(scene, camera, sticks, floor, season, small)
+  // Mushrooms grow in the woods and not in anybody's yard, some of them always
+  // beside the trail to the ruins. The grass stays low round them.
+  const glades = ruinsTrail.slice(1).map(([x, z], i) => {
+    const [a, b] = ruinsTrail[i], t = (i % 4 < 2 ? 1.6 : -1.9) / Math.hypot(x - a, z - b)
+    return [x + (z - b) * t, z - (x - a) * t]
+  })
+  const brush = thickets(bushes)
+  function mushroomSpot(x, z) {
+    if (trodden.blocked(x, z, null, .5) || trackMargin(x, z) < .38 || railLines.blocked(x, z, null, 2) || streams.inside(x, z, .3) || lakeAt(x, z) || exposed(x, z) || Math.abs(floor(x, z) - H(x, z)) > .3) return false
+    if (woods.trunk(x, z, 9) > 9 || camps.some(([a, b]) => Math.hypot(a - x, b - z) < 3) || !houses(x - 12, z, x + 12, z) || !houses(x, z - 12, x, z + 12)) return false
+    return !brush(x, z)
+  }
+  const mushrooms = mushroomSpots(surveyWoods(new Uint16Array(trees)), floor, mushroomSpot, glades, ({ x, z }) => {
+    grassVisibility.part(x, z, .5)
+    partPlants(patches, x, z, .24)
+  })
+  // Found well before they come into view, so that nobody sees the grass sink.
+  let looked
+  function lookAhead({ x, z }) {
+    const here = Math.floor(x / 8) + ' ' + Math.floor(z / 8)
+    if (here !== looked) mushrooms(x, z, 46)
+    looked = here
+  }
+  const showMushrooms = mushroomView(scene, camera, shade.centre, mushrooms, season, small)
   const snakes = grassSnakes({
     ground: floor,
     open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1),
@@ -720,12 +747,14 @@ export async function createWorld(canvas, townData, progress) {
     showBeacons(others, hearth?.around(), mode === 'walk' ? camera.position : null, time, reduced)
     if (finds) showLost(finds.spots, mode === 'walk' ? camera.position : null, finds.gone)
     roadside(camera)
-    const changed = wild(camera), stampForage = showForage.draw(gathered, drifting)
+    if (mode === 'walk') lookAhead(camera.position)
+    const changed = wild(camera), stampForage = showForage.draw(gathered, drifting), stampMushrooms = mode === 'walk' && showMushrooms.draw(gathered)
     stampWild = changed ?? stampWild
-    shade.update(camera.position, (changed || stampForage) && (press => {
+    shade.update(camera.position, changed || stampForage || stampMushrooms ? press => {
       stampWild?.(press)
       showForage.stamp(press)
-    }))
+      showMushrooms.stamp(press)
+    } : undefined)
     if (mode === 'walk') showSticks(gathered)
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
@@ -835,7 +864,8 @@ export async function createWorld(canvas, townData, progress) {
     ship,
     spray,
     forage,
-    sticks,
+    // What lies or grows about in the forest, near a place.
+    litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r)),
     woods,
     hearthSpot,
     surfaces: surfaces(scene),
@@ -843,7 +873,7 @@ export async function createWorld(canvas, townData, progress) {
     addVisitor,
     H: floor,
     terrain: H,
-    nature: { brush: thickets(bushes), frozen: streams.frozen },
+    nature: { brush, frozen: streams.frozen },
     handrails: works.handrails,
     roof,
     roads,
