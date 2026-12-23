@@ -138,7 +138,7 @@ import { groceryPrint } from '../src/marketPrint.js'
 import { displays, range } from '../src/marketRange.js'
 import { bounds, eyeHeight, walker } from '../src/walk.js'
 import { oldWest } from '../src/hikePlan.js'
-import { openGround } from '../src/outskirts.js'
+import { oldEast, openGround } from '../src/outskirts.js'
 import { roofField } from '../src/roofWalk.js'
 import { places } from '../src/places.js'
 import { waterField } from '../src/swimming.js'
@@ -214,7 +214,7 @@ test('map search finds the same destination in either language and excludes remo
   const outside = [[[3000, 0], [4000, 0]], 6, false, 'Outside']
   const roads = mapRoads([cross, outside])
   assert.equal(roads.streets.length, 1)
-  assert.ok(Math.abs(roads.streets[0].pose[0] - (oldWest + bounds.east) / 2) < 15)
+  assert.ok(Math.abs(roads.streets[0].pose[0] - (oldWest + oldEast) / 2) < 15)
 })
 
 test('number labels fall on the footprint even when a courtyard occupies its centre', () => {

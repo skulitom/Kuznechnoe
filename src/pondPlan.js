@@ -3,17 +3,24 @@
 // The map draws a shore as straight lines between a few points, so the small bays, the slope of
 // the banks and the exact plants are estimates.
 import { bogLake } from './volkovskoye.js'
+import { gardenLake, onGardenFloor, reedBelt, wetFlatRing } from './gardenStreetsPlan.js'
+import { covers, patch } from './patches.js'
+import { streetLine } from './streetLine.js'
 import { findPond } from './forestPondPlan.js'
 import { okunovka } from './shoreRockPlan.js'
 import { railwayLake } from './railMarsh.js'
 
 const { sin, cos, hypot, min, max, floor, ceil, sqrt, round } = Math
+const wetFlat = patch([0, wetFlatRing])
 const ease = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
 const mix = (a, b, t) => a + (b - a) * t
 
 // The part of the map around the town: beyond it the ponds keep the shapes of the height map.
 export const lifeBox = [-1100, -2480, 2140, 1960], lifeStep = 10
 const [west, north, east, south] = lifeBox
+// Further south only the bank of the long lake beside the path to the garden streets is shaped.
+const farBank = [1740, 1960, 2110, 2801]
+const apart = (x, z, u, v, [x0, z0, x1, z1]) => max(x, u) < x0 || min(x, u) > x1 || max(z, v) < z0 || min(z, v) > z1
 
 // Lake Okunovka, the bog, the railway lake and the pond by the gardens have banks of their own.
 // The lake at the bottom of the western quarry lies below sea level, far from any path.
@@ -138,7 +145,7 @@ export function pondEdges(lakes, register, onRoad = () => false) {
           if (!rows.has(row)) rows.set(row, [])
           rows.get(row).push(x + (b - z) * dx / dz)
         }
-        if (max(x, u) < west || min(x, u) > east || max(z, v) < north || min(z, v) > south) continue
+        if (apart(x, z, u, v, lifeBox) && apart(x, z, u, v, farBank)) continue
         const edge = { x, z, dx, dz, len2, out, level }
         for (let row = max(0, cell(min(z, v) - lip)); row <= min(1399, cell(max(z, v) + lip)); row++)
           for (let col = max(0, cell(min(x, u) - lip)); col <= min(1399, cell(max(x, u) + lip)); col++) {
@@ -315,7 +322,7 @@ export function pondGreens(lakes, H, blocked) {
   const walked = x => x > west
   // `kind`: 0 sedge, 1 reeds with brown heads
   const tuft = (x, z, level, size, kind) => tufts.push(x, max(H(x, z), level - .32) - .05, z, size, kind, random())
-  for (const [level, outer, holes = []] of wildPonds(lakes)) {
+  const banks = (level, outer, holes, inBox) => {
     for (const ring of [outer, ...holes]) {
       const line = shoreLine(ring)
       let area = 0
@@ -363,6 +370,9 @@ export function pondGreens(lakes, H, blocked) {
         }
       }
     }
+  }
+  for (const [level, outer, holes = []] of wildPonds(lakes)) {
+    banks(level, outer, holes, inBox)
     // The floating beds.
     const xs = outer.map(p => p[0]), zs = outer.map(p => p[1])
     const x0 = min(...xs), x1 = max(...xs), z0 = min(...zs), z1 = max(...zs)
@@ -377,6 +387,25 @@ export function pondGreens(lakes, H, blocked) {
           tuft(u, v, level, .6 + .36 * random() + (tall ? .35 : 0), tall && random() < .4 ? 1 : 0)
         }
     }
+  }
+  // The far bank comes last, with numbers of its own, so that all the others keep their plants.
+  const [level, ring] = gardenLake(lakes) ?? []
+  if (!ring) return { tufts, shrubs, trees, grass }
+  seed = 27361
+  const [x0, z0, x1, z1] = farBank
+  banks(level, ring, [], (x, z) => x > x0 && x < x1 && z > z0 && z < z1 - 3 && hypot(x - 2019, z - 2751) > 9)
+  // The view of 2016 shows a belt of reeds ten metres and more wide by the gardens, and none at the landing.
+  const wide = streetLine(reedBelt)
+  for (let s = 0; s < wide.length; s += .55) for (let off = -11; off < 3.5; off += .95) {
+    const [a, b] = wide.spot(s + .5 * random(), off + .9 * random()), inner = off < -8 ? .45 : .86, size = random(), roll = random()
+    if (roll > inner - .3 * max(0, sin(.09 * s + .4 * off)) || H(a, b) > level + .3 || H(a, b) < level - 1.4 || hypot(a - 2019, b - 2751) < 8) continue
+    tuft(a, b, level, .95 + .5 * size, size < .7 ? 1 : 0)
+  }
+  // Tall sedge, brown by September, on the wet flat between the landing and the second pier.
+  for (let b = 2752; b < 2799; b += .8) for (let a = 2030; a < 2094; a += .8) {
+    const u = a + .8 * random(), v = b + .8 * random(), size = random()
+    if (!covers(wetFlat, u, v) || random() > .66 || blocked(u, v, .3) || onGardenFloor(u, v, .3) || H(u, v) < level - .7) continue
+    tuft(u, v, level, .6 + .5 * size, size > .82 ? 1 : 0)
   }
   return { tufts, shrubs, trees, grass }
 }

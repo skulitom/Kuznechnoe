@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { raining } from './conditions.js'
+import { shelterMap } from './shelter.js'
 
 // Wrap world-space particles in a volume around the viewer. Fade them at
 // the volume boundary to hide the wrap when walking or turning around.
-export function precipitation(scene, camera, height, small) {
+export function precipitation(scene, camera, height, small, covered) {
   const count = small ? 4200 : 8400
   const geo = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1, 1))
   geo.instanceCount = count
@@ -14,7 +15,9 @@ export function precipitation(scene, camera, height, small) {
     seeds[i] = n / 4294967296
   }
   geo.setAttribute('seed', new T.InstancedBufferAttribute(seeds, 4))
+  const shelter = shelterMap(covered)
   const uniforms = {
+    shelter: { value: shelter.map }, corner: { value: shelter.corner }, below: { value: -1e4 },
     phase: { value: 0 }, snowing: { value: 0 }, storm: { value: 0 },
     extent: { value: 1 }, brightness: { value: 1 },
   }
@@ -22,7 +25,8 @@ export function precipitation(scene, camera, height, small) {
     uniforms, transparent: true, depthWrite: false,
     vertexShader: `
       attribute vec4 seed;
-      uniform float phase, snowing, extent, storm;
+      uniform float phase, snowing, extent, storm, below;
+      uniform sampler2D shelter; uniform vec2 corner;
       varying vec2 st; varying float alpha;
       void main(){
         st=position.xy;
@@ -35,8 +39,11 @@ export function precipitation(scene, camera, height, small) {
         }
         vec3 span=vec3(32.,24.,32.)*extent;
         vec3 delta=fract(seed.xyz+(motion*extent-cameraPosition)/span+.5)-.5;
+        // The map ends inside the walls, so what touches its edge is hidden by them as well.
+        vec3 at=cameraPosition+delta*span;
+        if(at.y<below && texture2D(shelter,(at.xz-corner)/${shelter.across.toFixed(1)}).r>.02){ gl_Position=vec4(2.,2.,2.,1.); return; }
         alpha=(1.-smoothstep(.34,.5,length(delta)))*smoothstep(.025,.085,length(delta));
-        vec4 pos=viewMatrix*vec4(cameraPosition+delta*span,1.);
+        vec4 pos=viewMatrix*vec4(at,1.);
         float width=max(extent,-pos.z*.11);
         if(snowing>.5) {
           pos.xy+=position.xy*(.023+.036*seed.w)*width;
@@ -68,10 +75,17 @@ export function precipitation(scene, camera, height, small) {
   mesh.renderOrder = 1000
   scene.add(mesh)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  return ({ weather, timeOfDay }, time, indoors) => {
-    mesh.visible = !indoors && (raining(weather) || weather === 'snow')
+  return ({ weather, timeOfDay, mode }, time, indoors) => {
+    mesh.visible = raining(weather) || weather === 'snow'
     if (!mesh.visible) return
-    const { x, y, z } = camera.position
+    const { x, y, z } = camera.position, ready = mode === 'walk' && shelter.update(x, z)
+    // For the few frames in which nobody knows yet where the room ends, leave it out.
+    if (indoors && !ready) return void (mesh.visible = false)
+    // Inside, the ceiling hides all that falls on the roof. From the street only the rooms
+    // stay dry, up to a height that is below any roof. On a roof it falls everywhere.
+    uniforms.below.value = !ready ? -1e4 : indoors ? 1e4 : y - height(x, z) < 3 && !covered(x, z) ? y + 1 : -1e4
+    // The panes are drawn over what falls behind them.
+    mesh.renderOrder = indoors ? -1 : 1000
     uniforms.phase.value = reduced.matches ? 0 : time
     uniforms.extent.value = 1 + Math.max(0, y - height(x, z) - 12) * .035
     uniforms.snowing.value = Number(weather === 'snow')

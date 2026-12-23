@@ -1637,6 +1637,34 @@ export const places = [
     about:
       'The garden settlement Almaz lies two and a half kilometres north of the station, between the road and the railway. Its streets are called Lines, from the 1st to the 4th. Everything here follows a view from above of 6 September 2016: a few houses under red and blue roofs, sheds, vegetable beds and tall grass that nobody cuts. Houses built later are not shown. There are no pictures from the ground, so the walls, the windows, the heights and the poles are estimates.',
   },
+  {
+    id: 'garden-streets',
+    shortRu: 'Сады у озера',
+    name: 'Garden streets by the lake',
+    ru: 'Садовые улицы у озера',
+    label: 'Garden streets',
+    icon: Sprout,
+    pose: [2160, 2700, .5, .5, 250, 12],
+    walk: [2037, 2687],
+    heading: 122,
+    tilt: 0,
+    walkFov: 62,
+    otherWalk: {
+      ru: 'На тропу из посёлка',
+      en: 'To the path from the town',
+      walk: [1887.4, 1927.4],
+      heading: 205,
+      tilt: 0,
+      walkFov: 62,
+    },
+    high: 5,
+    photos: ['garden-streets', 'garden-streets-landing', 'garden-streets-lesnaya'],
+    render: true,
+    aboutRu:
+      'Садовый посёлок у озера, в двух километрах к юго-востоку от станции: Центральная, Берёзовая, Клёновая, Калиновая и Лесная улицы. Ещё один кусок Центральной лежит в полукилометре восточнее, за лесом. Дома, сараи, теплицы и цвет крыш такие, какими их видно сверху 6 сентября 2016 года. Снимков с земли нет, поэтому стены, окна, заборы, столбы и высота домов приблизительные. Тропа вдоль озера и тропа через лес тоже предположение: сверху их закрывают деревья.',
+    about:
+      'A garden settlement by the lake, two kilometres south-east of the station: Tsentralnaya, Beryozovaya, Klenovaya, Kalinovaya and Lesnaya Streets. Another piece of Tsentralnaya lies half a kilometre further east, beyond a wood. The houses, sheds, greenhouses and colours of the roofs are as a view from above shows them on 6 September 2016. There are no pictures from the ground, so the walls, windows, fences, poles and heights are estimates. The path along the lake and the one through the wood are guesses too, because the trees hide them from above.',
+  },
 ]
 // The photographs behind some of the wall textures, with their authors. Players
 // never see them as pictures: the cards of the places are taken in the game.

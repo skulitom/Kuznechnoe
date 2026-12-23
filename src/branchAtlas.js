@@ -105,59 +105,6 @@ export function branchAtlas() {
   return texture
 }
 
-// Layer smaller sprays at different angles on existing street-tree forks.
-// The fourth row is only used by attached clusters, leaving ground shrubs intact.
-export function drawCrowns(g, sheet) {
-  for (let i = 0; i < 4; i++) {
-    g.save()
-    g.translate(i * 512, 0)
-    g.beginPath()
-    g.rect(4, 4, 504, 504)
-    g.clip()
-    for (let j = 0; j < 13; j++) {
-      const a = 2.4 * j + i * 1.57
-      const y = 235 + 22 * Math.cos(j * 2.12)
-      const size = 206 + 55 * Math.sin(a * 2.78)
-      g.save()
-      g.translate(249 + 37 * Math.sin(a), y)
-      g.rotate(a)
-      g.drawImage(sheet, 512 * (1 + ((i + j) % 2)), 0, 512, 512, -size * 0.57, -size, size * 1.14, size)
-      g.restore()
-    }
-    g.restore()
-  }
-}
-
-// The same clusters in winter, for the free top row of the bare sheet. The shoots rise and
-// spread from the end of the branch, about a third of the way up, and none is cut off.
-export function drawShoots(g, sheet) {
-  const twigs = document.createElement('canvas')
-  twigs.width = 1024
-  twigs.height = 512
-  const c = twigs.getContext('2d')
-  c.drawImage(sheet, 512, 512, 1024, 512, 0, 0, 1024, 512)
-  c.globalCompositeOperation = 'source-in'
-  c.fillStyle = '#4b4139'
-  c.fillRect(0, 0, 1024, 512)
-  for (let i = 0; i < 4; i++) {
-    g.save()
-    g.translate(i * 512, 0)
-    g.beginPath()
-    g.rect(6, 6, 500, 500)
-    g.clip()
-    for (let j = 0; j < 13; j++) {
-      const a = 1.95 * Math.sin(2.4 * j + i * 1.57)
-      const size = 246 + 58 * Math.cos(a) + 22 * Math.sin(j * 2.12 + i)
-      g.save()
-      g.translate(256 + 12 * Math.sin(a), 334)
-      g.rotate(a)
-      g.drawImage(twigs, 512 * ((i + j) % 2), 0, 512, 512, -size * 0.45, -size, size * 0.9, size)
-      g.restore()
-    }
-    g.restore()
-  }
-}
-
 // Red stores longitudinal fissures, green the lenticels and areas of
 // peeling white bark. Wrap the marks across both seams of the trunk.
 let bark

@@ -58,11 +58,11 @@ const heart = p => p.kind === 'branch' ? { low: p.y + .03, high: p.y + .1, wide:
   ? { low: p.y + .34 * p.size, high: p.y + 1.4 * p.size, wide: .46 * p.size }
   : p.kind === 'raspberry' ? { low: p.y + .5 * p.size, high: p.y + 1.32 * p.size, wide: .44 }
     : p.kind === 'dandelion' ? { low: p.y + .16 * p.size, high: p.y + .3 * p.size, wide: .24 }
-      : p.kind === 'blueberry' ? { low: p.y + .1, high: p.y + .27 * p.size, wide: .27 }
+      : p.kind === 'lingonberry' ? { low: p.y + .04, high: p.y + .17 * p.size, wide: .25 } : p.kind === 'blueberry' ? { low: p.y + .1, high: p.y + .27 * p.size, wide: .27 }
         : { low: p.y + .06, high: p.y + .16 * p.size, wide: .3 }
 
 // `more` finds what lies about in the forest near a place, and `basket` puts
-// a mushroom in with the food if there is room. One `behind` a trunk is out of reach.
+// a mushroom in with the food if there is room. What is `behind` a trunk is out of reach.
 export function foragePlay({ s, player, plants, fits = () => true, more = () => [], basket = () => false, behind = () => false, clothes = [], friends = () => [], touch = () => {}, drawn,
   sound = () => {}, send = () => {}, stick = () => {}, leave, blow = () => {}, onStuck = () => {}, onCaught = () => {}, tasted = () => {}, random = Math.random }) {
   const picked = new Map(), loose = [], brushed = new Set()
@@ -92,7 +92,7 @@ export function foragePlay({ s, player, plants, fits = () => true, more = () => 
       const { low, high, wide } = heart(p), { reach } = crops[p.kind]
       const ax = p.x - e.x, az = p.z - e.z
       if (hypot(ax, az) > reach) continue
-      if (p.food && behind(e, p)) continue
+      if (behind(e, p)) continue
       // Nearest point of the upright plant to the sightline, in a few steps.
       for (let i = 0; i <= 4; i++) {
         const ay = low + (high - low) * i / 4 - e.y, along = ax * dx + ay * dy + az * dz

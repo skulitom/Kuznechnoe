@@ -29,6 +29,11 @@ const cell = 8
 const share = .5, rare = .02
 // How far the roots reach out from the middle of a trunk, for each metre of the tree.
 const spread = .03
+export function rooted(woods, x, z) {
+  let hit = false
+  woods.each(x, z, 1, (a, b, tall) => { hit ||= hypot(a - x, b - z) < Math.max(.3, spread * tall + .06) })
+  return hit
+}
 
 // Every tree of the survey, with 1 for a leafy one where its height above the
 // sea would be. Phones draw fewer of them, but mushrooms grow in the same places.
@@ -62,12 +67,6 @@ export function mushroomSpots(woods, ground, clear = () => true, glades = [], gr
     const k = key(floor(x / cell), floor(z / cell))
     always.set(k, [...always.get(k) ?? [], [x, z]])
   }
-  // Clear of the roots, which reach farther out under a tall tree.
-  function rooted(x, z) {
-    let hit = false
-    woods.each(x, z, 1, (a, b, tall) => { hit ||= hypot(a - x, b - z) < Math.max(.3, spread * tall + .06) })
-    return hit
-  }
   function group(x, z, found) {
     let trees = 0, leafy = 0, least = Infinity, trunk
     woods.each(x, z, 8, (a, b, tall, broad) => {
@@ -87,7 +86,7 @@ export function mushroomSpots(woods, ground, clear = () => true, glades = [], gr
     for (let i = 0; i < count; i++) {
       const a = turn + i * 2.39996 + .5 * hash(x, z, 10 + i), r = foot ? gap + .06 * i + spread * trunk[2] : gap * sqrt(i) * (.9 + .5 * hash(x, z, 30 + i))
       const px = u + r * cos(a), pz = v + r * sin(a)
-      if (!clear(px, pz) || rooted(px, pz)) continue
+      if (!clear(px, pz) || rooted(woods, px, pz)) continue
       const y = ground(px, pz)
       if (!Number.isFinite(y)) continue
       found.push({

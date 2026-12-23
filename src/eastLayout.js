@@ -1,3 +1,4 @@
+import { cars as gardenCars } from './gardenStreetsPlan.js'
 import { retailCar, shopObstacles } from './retailPlan.js'
 import { fairCars, magnitId, fairObstacles } from './fairPlan.js'
 import { fountainCars } from './fountainPlan.js'
@@ -82,6 +83,7 @@ export const parked = [
   [1040.15, -402.65, -2.73, 0x4b5a63, 'hatch'],
   [978.36, 1097.43, 0.45, 0x2c3034, 'car'],
   [983.21, 1101.81, 0.48, 0x625e56, 'wagon'],
+  ...gardenCars,
 ]
 export const eastTrees = [
   ...terraceTrees,

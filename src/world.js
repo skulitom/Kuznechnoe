@@ -21,6 +21,7 @@ import { television } from './television.js'
 import { monitorGlass } from './computer.js'
 import { atmosphere, lightScene, outdoorMaterials, skyUpdates } from './atmosphere.js'
 import { precipitation } from './precipitation.js'
+import { indoors as inRoom } from './ambience.js'
 import { trackTexture } from './lakeWinter.js'
 import { snowView } from './snowView.js'
 import { angelView } from './angelView.js'
@@ -47,6 +48,7 @@ import { gradeHospital, onHospital } from './hospitalPlan.js'
 import { onRestHouse } from './restHousePlan.js'
 import { farmClearing, gradeMilka, onMilka } from './milkaPlan.js'
 import { gradeZaozyornaya } from './zaozyornayaPlan.js'
+import { gradeGardens } from './gardenStreetsPlan.js'
 import { gradeFireStation, onFireStation, fireStationPlot } from './fireStationPlan.js'
 import { cornerPlot, gradeTsentralnaya, onCorner } from './tsentralnayaPlan.js'
 import { gradeVolcano } from './volcanoPlan.js'
@@ -83,6 +85,7 @@ import { fallenSticks } from './fallenSticks.js'
 import { stickView } from './stickModel.js'
 import { mushroomSpots, surveyWoods } from './mushroomPlan.js'
 import { mushroomView } from './mushroomModel.js'
+import { berrySpots, smallPlaces } from './berryPlan.js'
 import { campLogs, hearthView } from './hearthView.js'
 import { thickets } from './thickets.js'
 import { grassSnakes } from './snakes.js'
@@ -208,9 +211,7 @@ export async function createWorld(canvas, townData, progress) {
     assets[name] = tex
   }
   for (const name of townTextures) if (paints.includes(name)) texture(name, sources)
-  // The planting works with the pixels of these three, so they come before the rest.
-  texture('spruces', landscape)
-  texture('foliage', townImages)
+  // The planting works with the pixels of this one, so it comes before the rest.
   assets.geology = landscape.load(asset(maskPath('geology')))
   for (const name of ['town', 'station', 'school', 'train'])
     assets[name] = (paints.includes(name) ? sources : townImages).load(asset(texturePath(name)), decoded(name))
@@ -222,8 +223,6 @@ export async function createWorld(canvas, townData, progress) {
     assets[name].anisotropy = 8
     assets[name].userData.size = sizes[name]
   }
-  // The crowns are painted from this one. Unpack it in the background, or the page stops to do so.
-  const foliage = assets.foliage.userData.file.then(file => createImageBitmap(file)).catch(() => null)
   const grass = landscape.load(asset(texturePath('ground')))
   const coast = landscape.load(asset(maskPath('shore')))
   const cover = landscape.load(asset(maskPath('cover')))
@@ -247,6 +246,7 @@ export async function createWorld(canvas, townData, progress) {
   gradePineRoad(raw)
   gradeMilka(raw)
   gradeZaozyornaya(raw)
+  gradeGardens(raw, data.lakes)
   gradeVolcano(raw)
   gradeTower(raw)
   assets.bog = new T.DataTexture(bog.mask, bog.size, bog.size)
@@ -404,7 +404,7 @@ export async function createWorld(canvas, townData, progress) {
   const trackBerries = plantQuarryWood({ H, plants, marsh: ofKind(3), scrub: ofKind(2), blocked: (x, z, gap) => roads.blocked(x, z, null, gap) })
   // Others may still be on their way.
   if (alone) await landscape.ready()
-  else await Promise.all(['spruces', 'foliage', 'geology'].map(name => assets[name].userData.file))
+  else await assets.geology.userData.file
   await progress.stage('forest')
   lay(await ground.now())
   const surface = document.createElement('canvas')
@@ -465,17 +465,16 @@ export async function createWorld(canvas, townData, progress) {
   const shops = openShops.filter(shop => data.buildings.some(([id]) => id === shop.id))
   for (const [line, width] of [...doorways, ...shops.flatMap(shop => shop.doorsteps)]) walks.keepClear(line, width)
   walks.trim(plants.shrubs, 8)
-  const leaves = await foliage
-  const { refreshTrees, prepareSeasons, bushes, woods } = forest(
+  // No fern comes up where berries or mushrooms grow.
+  const smallGrowth = smallPlaces()
+  const { refreshTrees, prepareSeasons, askViews, forgetViews, bushes, woods } = forest(
     scene,
     new Uint16Array(trees),
     streams.shoreHeight,
     season,
     small,
-    assets.spruces.image,
     software,
     trodden,
-    leaves ?? assets.foliage.image,
     plants,
     overcast,
     exposed,
@@ -484,8 +483,8 @@ export async function createWorld(canvas, townData, progress) {
     shade,
     breeze,
     streams.inPond,
+    smallGrowth.has,
   )
-  leaves?.close()
   // Keep the tufts off the paths and out of the strawberries.
   const cleared = {
     trim(rows, stride) {
@@ -510,7 +509,7 @@ export async function createWorld(canvas, townData, progress) {
   const atlas = plantAtlas()
   const wild = wildPlants(scene, patches, season, overcast, breeze, small, atlas)
   const forage = wildSpots((x, z) => !trodden.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && !streams.inPond(x, z) && Math.abs(floor(x, z) - H(x, z)) < .4)
-  const showForage = forageView(scene, camera, forage, floor, season, breeze, small)
+  const showForage = forageView(scene, camera, forage, floor, season, breeze, small, (x, z, r) => lowBerries(x, z, r))
   const lakeAt = waterField(data.lakes)
   // Room for a campfire: soft level ground among the trees, away from roads,
   // water, tracks and houses.
@@ -525,27 +524,37 @@ export async function createWorld(canvas, townData, progress) {
   }
   const sticks = fallenSticks(woods, floor, (x, z) => !trodden.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
   const showSticks = stickView(scene, camera, sticks, floor, season, small)
-  // Mushrooms grow in the woods and not in anybody's yard, some of them always
-  // beside the trail to the ruins. The grass stays low round them.
+  // Mushrooms and berries grow in the woods and not in anybody's yard, some of
+  // the mushrooms always beside the trail to the ruins. The grass stays low round them.
   const glades = ruinsTrail.slice(1).map(([x, z], i) => {
     const [a, b] = ruinsTrail[i], t = (i % 4 < 2 ? 1.6 : -1.9) / Math.hypot(x - a, z - b)
     return [x + (z - b) * t, z - (x - a) * t]
   })
   const brush = thickets(bushes)
-  function mushroomSpot(x, z) {
+  function forestFloor(x, z) {
     if (trodden.blocked(x, z, null, .5) || trackMargin(x, z) < .38 || railLines.blocked(x, z, null, 2) || streams.inside(x, z, .3) || lakeAt(x, z) || exposed(x, z) || Math.abs(floor(x, z) - H(x, z)) > .3) return false
     if (woods.trunk(x, z, 9) > 9 || camps.some(([a, b]) => Math.hypot(a - x, b - z) < 3) || !houses(x - 12, z, x + 12, z) || !houses(x, z - 12, x, z + 12)) return false
     return !brush(x, z)
   }
-  const mushrooms = mushroomSpots(surveyWoods(new Uint16Array(trees)), floor, mushroomSpot, glades, ({ x, z }) => {
+  const everyTree = surveyWoods(new Uint16Array(trees))
+  const mushrooms = mushroomSpots(everyTree, floor, forestFloor, glades, ({ x, z }) => {
     grassVisibility.part(x, z, .5)
     partPlants(patches, x, z, .24)
+    smallGrowth.add(x, z, .45)
+  })
+  const lowBerries = berrySpots(everyTree, floor, forestFloor, (x, z) => !mushrooms(x, z, .4).length && !sticks(x, z, .45).length, (bushes, x, z) => {
+    grassVisibility.part(x, z, 1.5)
+    partPlants(patches, x, z, 1.3)
+    for (const p of bushes) smallGrowth.add(p.x, p.z, .3)
   })
   // Found well before they come into view, so that nobody sees the grass sink.
   let looked
   function lookAhead({ x, z }) {
     const here = Math.floor(x / 8) + ' ' + Math.floor(z / 8)
-    if (here !== looked) mushrooms(x, z, 46)
+    if (here !== looked) {
+      mushrooms(x, z, 46)
+      lowBerries(x, z, 46)
+    }
     looked = here
   }
   const showMushrooms = mushroomView(scene, camera, shade.centre, mushrooms, season, small)
@@ -586,7 +595,7 @@ export async function createWorld(canvas, townData, progress) {
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
   // The map of the street light is large, so it does not wait for the first picture.
   renderer.initTexture(materials.finish(scene, dome, lamps, cats.materials))
-  const weatherFX = precipitation(scene, camera, H, small)
+  const weatherFX = precipitation(scene, camera, H, small, inRoom)
   const showLightning = lightningView(scene, climate.lightning)
   await rest()
   cullCells(scene)
@@ -773,7 +782,7 @@ export async function createWorld(canvas, townData, progress) {
     for (const show of straw) show(camera)
     youngGrass(camera)
     knollGrass?.(camera)
-    if (refreshTrees(camera)) renderer.shadowMap.needsUpdate = true
+    if (refreshTrees(camera, renderer)) renderer.shadowMap.needsUpdate = true
     const span = r > 520 ? 1040 : r > 175 ? 480 : 205
     if (
       sunMoved ||
@@ -802,7 +811,7 @@ export async function createWorld(canvas, townData, progress) {
   // sooner gets finished on the spot.
   async function prepare() {
     if (small) for (const strokes of unpainted()) await inSlices(strokes)
-    prepareSeasons()
+    prepareSeasons(renderer)
   }
   function addVisitor(model) {
     visitors.push(model)
@@ -828,6 +837,7 @@ export async function createWorld(canvas, townData, progress) {
   if (parallel) {
     unasked.clear()
     if (!small) compileShadows(renderer, scene, sun, ambient)
+    askViews(renderer)
     renderer.compile(scene, camera)
     gl.flush()
   }
@@ -864,7 +874,10 @@ export async function createWorld(canvas, townData, progress) {
     keepOnCard(gl, scene)
     // After the browser has lost the card, only a fresh start brings the town back.
     canvas.addEventListener('webglcontextrestored', () => location.reload())
-  }
+  } else canvas.addEventListener('webglcontextrestored', () => {
+    forgetViews()
+    renderer.shadowMap.needsUpdate = true
+  })
   return {
     cats,
     snakes,
@@ -875,7 +888,7 @@ export async function createWorld(canvas, townData, progress) {
     spray,
     forage,
     // What lies or grows about in the forest, near a place.
-    litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r)),
+    litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r), lowBerries(x, z, r)),
     woods,
     hearthSpot,
     surfaces: surfaces(scene),
@@ -905,7 +918,7 @@ export async function createWorld(canvas, townData, progress) {
     sight,
     renderer,
     season,
-    prepareSeasons,
+    prepareSeasons: () => prepareSeasons(renderer),
     prepare,
   }
 }

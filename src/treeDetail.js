@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { barkTexture } from './branchAtlas.js'
-import { slimStand, variationOf, leavesOnly } from './treePlacement.js'
+import { treePose, variationOf, leavesOnly } from './treePlacement.js'
 import { viewSlope, outsideView } from './spatialBatches.js'
+import { brightest } from './treeViews.js'
 
 const up = new T.Vector3(0, 1, 0)
 const radial = (angle, distance, rise = 0) =>
@@ -212,8 +213,8 @@ export function treeShape(type) {
     // Bury the toe on the downhill side, including steep rock banks.
     wood(knee, radial(angle + 0.21, width * 3.56, -width * 3.41), width * 0.45, 0.0014)
   }
-  const start = broad ? 0.24 : pine ? 0.4 : 0.16
-  const count = broad ? 17 : pine ? 24 : 40
+  const start = broad ? 0.24 : pine ? 0.4 : 0.1
+  const count = broad ? 17 : pine ? 24 : 46
   for (let j = 0; j < count; j++) {
     const t = j / count,
       h = start + (0.94 - start) * t
@@ -224,7 +225,7 @@ export function treeShape(type) {
       ? Math.min(0.97 - h, 0.142 + random() * 0.138)
       : pine
         ? 0.025 + random() * 0.063
-        : 0.057 * t - random() * 0.043
+        : 0.066 * t - 0.03 - random() * 0.03
     const foot = stem(h)
     const knee = foot
       .clone()
@@ -239,11 +240,12 @@ export function treeShape(type) {
       .clone()
       .add(radial(theta, span * (spruce ? 0.68 : 0.26), Math.min(1 - h - rise, span * (spruce ? 0.09 : 0.78))))
     fan(knee, end, span, tile, random() * 0.72 - 0.36)
-    fan(knee, end, span * 0.96, tile, 1.21 + random() * 0.46)
     if (spruce) {
-      const tiplet = tip.clone().add(radial(theta + 0.61, span * 0.45, -span * 0.28))
-      fan(foot, tiplet, span * 0.84, tile, -0.93)
-    }
+      // The boughs lie in layers, and their side twigs hang down from them like a fringe.
+      const below = up.clone().multiplyScalar(-span * 0.36)
+      fan(knee.clone().add(below), end.clone().add(below), span * 0.6, tile, 1.4 + random() * 0.34)
+      fan(foot.clone().addScaledVector(up, -0.006), tip.clone().add(radial(theta + 0.5, span * 0.4, -span * 0.4)), span * 0.8, tile, random() * 0.5 - 0.25)
+    } else fan(knee, end, span * 0.96, tile, 1.21 + random() * 0.46)
     if (broad || j % 2 === 1) {
       const side = knee.clone().add(radial(theta - 1.37, reach * 0.48, rise * 0.38))
       wood(knee, side, r * 0.48, 0.0004)
@@ -309,14 +311,15 @@ export const breezeGLSL = `
     return .68*sin(breeze*1.39-dot(p,vec2(.36,.18))) + .32*sin(breeze*2.49+p.y*.74-p.x*.41);
   }`
 
-// Reuse the terrain's spatial index. Only rebuild the list of potential
-// trees and generate undergrowth when crossing a cell boundary.
-export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageGLSL, ground, clear, { forestCount, range }) {
-  const treeEye = uniforms.treeEye.value
-  const mat = new T.ShaderMaterial({
-    side: T.DoubleSide,
-    uniforms: { ...uniforms, barkMap: { value: barkTexture() }, branches: { value: branches } },
-    vertexShader: `
+// What the solid trees and their pictures colour alike.
+export const woodGLSL = `
+  const vec3 twig=vec3(.051,.037,.025), snowOnNeedles=vec3(.68,.76,.81);
+  float brightness(vec3 c){return dot(c,vec3(.3,.6,.1));}
+  vec3 underCloud(float overcast){return mix(vec3(1.),vec3(.65,.7,.725),overcast);}
+`
+
+const solidTrees = foliageGLSL => ({
+  vertexShader: `
       attribute vec4 base,species;
       attribute float treeLimit;
       attribute vec3 surface;
@@ -327,13 +330,16 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
       ${detailGLSL}
       ${foliageGLSL}
       ${breezeGLSL}
-      ${slimStand}
+      ${treePose}
       void main(){
         bool fern=surface.z>2.5;
         bool sprig=species.x>7.5 && !fern;
         // Overlap coverage a little where the two silhouettes differ.
         weight=fern?1.-smoothstep(.65*detailRadius,detailRadius,distance(treeEye,base.xyz))
                    :min(1.,treeDetail(base.xyz,treeLimit)*1.25);
+        #ifdef SHEET
+          weight=1.;
+        #endif
         bare=leafless(base,species,season);
         bool shed=sprig && bare>.5 && surface.z>.5 && surface.z<1.5;
         if(weight<=0. || shed || (fern && season.z>.5)){
@@ -345,18 +351,19 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
         }
         bool bough=sprig && kind>11.5;
         float leaf=bough?0.:step(3.5,kind);
-        float h=fern||sprig?base.w:(base.w-.08)/(1.+mix(.032,.041,leaf));
-        float a=(sprig?fract(species.y*7.31+species.z*3.7+base.x*.37):species.w)*6.2831853;
+        float h,wide,a; vec3 foot;
+        treePose(base,species,h,wide,a,foot);
+        if(fern){h=base.w;wide=mix(.82,1.18,species.y);a=species.w*6.2831853;foot=base.xyz;}
         mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
         vec3 p=position*h;
-        p.xz=turn*p.xz*(sprig?(.92+.24*species.y)*slimSpray(species.w):mix(.82,1.18,species.y)*standWidth(base,species));
+        p.xz=turn*p.xz*wide;
         if(surface.z>4.5){
           p.xz*=1.09;
           p.y*=.63+.47*species.z;
         }
         // A modelled trunk already stands where the roots of this tree would spread.
         if(!sprig && !fern && species.w>1.5 && position.y<.04)p.xz*=.3;
-        p+=base.xyz+vec3(0.,bough?h*.4:sprig?h*branchEnd(species.w):base.w-h,0.);
+        p+=foot;
         level=position.y;
         float sway=level*level*.011;
         if(sprig){
@@ -378,6 +385,9 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
         tint=treeTint(base,species,leaf,season);
         // Bushes are darker towards the ground, near and far alike.
         if(sprig && !bough && species.w>=0.)tint*=vec3(.61,.77,.59)*(.5+.75*smoothstep(.1,.85,position.y));
+        #ifdef SHEET
+          tint=vec3(1.);
+        #endif
         frost=mix(.13,.82,variationOf(species.w));
         // Their trunk is dark below, so no white birch goes on from it.
         if(!fern && species.w>1.5 && kind>3.5 && kind<5.5)kind+=2.;
@@ -386,8 +396,8 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
         vViewPosition=-view.xyz;
         gl_Position=projectionMatrix*view;
       }
-    `,
-    fragmentShader: `
+  `,
+  fragmentShader: `
       uniform sampler2D branches,barkMap;
       uniform float overcast;
       uniform vec3 season;
@@ -395,6 +405,10 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
       varying float weight,level,bare,kind,frost;
       varying vec3 toEye,vViewPosition;
       ${detailGLSL}
+      ${woodGLSL}
+      #ifdef SHEET
+        const vec3 sunRay=vec3(.36,.72,.593);
+      #endif
       void main(){
         // Only thin leaves in the immediate path of the eye. A camera
         // start inside a bough should still see past it to the trunk.
@@ -403,7 +417,9 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
           cover*=smoothstep(.28,.95,length(toEye));
         if(cover<1. && treeDither(gl_FragCoord.xy)>=cover)discard;
         vec3 c;
-        if(st.z<0.){
+        bool wood=st.z<0.;
+        float snow=0.,white=0.;
+        if(wood){
           vec2 sampleBark=texture2D(barkMap,st.xy).rg;
           float grain=sampleBark.r;
           float crack=texture2D(barkMap,st.xy*vec2(3.,2.41)).r;
@@ -414,9 +430,13 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
           c*=rough;
           if(kind>3.5 && kind<5.5){
             float pale=smoothstep(.12,.92,sampleBark.g);
-            c=mix(c*.45,vec3(.73,.705,.64)*(.68+.4*grain+.24*crack),pale*smoothstep(.0,.052,level+.023*(grain-.5))*(1.-smoothstep(.39,.85,level)));
+            white=pale*smoothstep(.0,.052,level+.023*(grain-.5))*(1.-smoothstep(.39,.85,level));
+            c=mix(c*.45,vec3(.73,.705,.64)*(.68+.4*grain+.24*crack),white);
           }
           float sun=max(0.,dot(normalize(lightNormal),sunRay));
+          #ifdef SHEET
+            sun=.3; // the sides change places as the tree turns
+          #endif
           c*=(.45+sun*(1.-overcast)*.89)*(.42+.58*smoothstep(.0,.072,level));
         }else if(st.z>4.5){
           vec4 texel=texture2D(branches,vec2(.5+st.x*.5,st.y)/vec2(3.,2.));
@@ -436,7 +456,14 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
         }else{
           bool fern=st.z>2.5;
           vec2 tile=vec2(fern?0.:floor(st.z+.5),fern?0.:1.-bare);
-          vec4 texel=texture2D(branches,(tile+vec2(fern?.5*st.x:st.x,st.y))/vec2(3.,2.));
+          vec2 sprayAt=(tile+vec2(fern?.5*st.x:st.x,st.y))/vec2(3.,2.);
+          #ifdef SHEET
+            // Twigs are cut from smaller copies of the sheet at the distance where a picture
+            // takes over, which makes them a little stronger.
+            vec4 texel=texture2D(branches,sprayAt,bare>.5?1.4:.5);
+          #else
+            vec4 texel=texture2D(branches,sprayAt);
+          #endif
           if(texel.a<(fern?.37:.285))discard;
           float tone=texel.g/max(.5,texel.a);
           float sun=abs(dot(lightNormal,sunRay));
@@ -446,17 +473,33 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
             vec3 fernTint=mix(vec3(.044,.142,.062),vec3(.163,.286,.061),frost);
             c=mix(fernTint,vec3(.43,.197,.041),season.y)*tone*radial*(.65+.81*st.y);
           }
-          else if(texel.r>texel.g)c=vec3(.051,.037,.025)*(.49+.59*level)*(kind>7.5 && kind<11.5?1.7:1.);
-          else if(kind<3.5 || kind>11.5)c=mix(c,vec3(.68,.76,.81),season.z*frost*st.y*smoothstep(.54,.98,tone));
+          else if(texel.r>texel.g){
+            wood=true;
+            c=twig*(.49+.59*level)*(kind>7.5 && kind<11.5?1.7:1.);
+          }else if(kind<3.5 || kind>11.5){
+            snow=st.y*smoothstep(.54,.98,tone);
+            c=mix(c,snowOnNeedles,season.z*frost*snow);
+          }
         }
-        c*=mix(vec3(1.),vec3(.65,.7,.725),overcast);
+        #ifdef SHEET
+          gl_FragColor=wood?vec4(0.,sqrt(min(1.,brightness(c))),white,1.):vec4(sqrt(min(1.,c.g/${brightest})),0.,snow,1.);
+          return;
+        #endif
+        c*=underCloud(overcast);
         // Twigs under a street lamp take its light like the trunk that carries them.
         vec4 diffuseColor=vec4(c,1.);
         gl_FragColor=diffuseColor;
         #include <colorspace_fragment>
       }
-    `,
-  })
+  `,
+})
+
+// Reuse the terrain's spatial index. Only rebuild the list of potential
+// trees and generate undergrowth when crossing a cell boundary.
+export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL, ground, clear, { forestCount, range }) {
+  const uniforms = { ...light, barkMap: { value: barkTexture() }, branches: { value: branches } }
+  const treeEye = uniforms.treeEye.value
+  const mat = new T.ShaderMaterial({ side: T.DoubleSide, uniforms, ...solidTrees(foliageGLSL) })
   mat.userData.streetObjects = true
   // Standing trees, and after the undergrowth the crowns on branches, large and small, the bushes and the pine boughs.
   const undergrown = [4, 5, 6], standingTypes = [0, 1, 2, 3, 7, 8, 9, 10]
@@ -586,7 +629,7 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
   let stand = new Float64Array(0), standing = 0
   const forward = new T.Vector3()
   let version = -1, band = -Infinity, frozen
-  return (camera) => {
+  function update(camera) {
     treeEye.copy(camera.position)
     const vertical = Math.round(treeEye.y / 16) * 16
     const winter = uniforms.season?.value.z > .5
@@ -658,4 +701,7 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
       upload(tree)
     }
   }
+  update.shapes = group.map(({ mesh }) => mesh.geometry)
+  update.shader = { ...solidTrees(foliageGLSL), uniforms }
+  return update
 }
