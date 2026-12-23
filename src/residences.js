@@ -28,6 +28,7 @@ import { courts } from './courts.js'
 import { westHomes } from './westHomes.js'
 import { paving } from './paving.js'
 import { nurseryWall, nurseryRoof } from './central.js'
+import { dormitoryId } from './ladozhskayaPlan.js'
 
 const { sin, cos, round, min, max, abs } = Math
 const white = 0xffffff
@@ -118,7 +119,8 @@ export function residences({
   function building([id, ring, kind, levels, cladding]) {
     const nursery = kind === 'kindergarten'
     const info = data.architecture[id] ?? (nursery ? { entrances: [] } : null)
-    if (!info) return
+    // The dormitory on Ladozhskaya brings its own walls, see dormitory.js.
+    if (!info || id === dormitoryId) return
     let seed = id
     const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
     const pick = (a) => a[Math.floor(random() * a.length)]

@@ -15,6 +15,7 @@ import {
   recessed,
 } from './terracePlan.js'
 import { bathId, bathAxis, bathCars, bathTrees, bathObstacles } from './bathPlan.js'
+import { yardCars as ladozhskayaCars } from './ladozhskayaPlan.js'
 import { schoolCars, schoolTrees, warnings, tyreBed, shed } from './schoolLane.js'
 import { hillCars, hillObstacles } from './hillCourt.js'
 import { plotCars } from './upperPlots.js'
@@ -67,6 +68,7 @@ export const parked = [
   ...laneCars,
   ...terraceCars,
   ...schoolCars,
+  ...ladozhskayaCars,
   ...bathCars,
   ...kniCars,
   ...fountainCars,

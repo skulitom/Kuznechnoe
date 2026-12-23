@@ -23,6 +23,7 @@ import { squareObstacles, firX, firZ, firSite } from './plazas.js'
 import { laneObstacles } from './zelyonaya.js'
 import { laneThings } from './zelyonayaPlan.js'
 import { lakeThings } from './zaozyornayaPlan.js'
+import { dormitoryId, ladozhskayaObstacles } from './ladozhskayaPlan.js'
 import { longHouses, southObstacles } from './southRoadPlan.js'
 import { lakePlan, lanePlan, plotPlan, roadPlan, gardenFences, plotTrees, plotPosts } from './upperPlots.js'
 import { lakeApproach } from './lakeRoad.js'
@@ -242,6 +243,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   if (data.buildings.some(([id]) => id === cornerId)) for (const p of yardObstacles()) index(p)
   if (data.buildings.some(([id]) => id === hospitalId)) for (const item of hospitalObstacles()) index(item)
+  if (data.buildings.some(([id]) => id === dormitoryId)) for (const item of ladozhskayaObstacles()) index(item)
   if (data.buildings.some(([id]) => id === restHouseId)) for (const item of restHouseObstacles()) index(item)
   if (data.buildings.some(([id]) => id === fireStationId)) for (const item of fireStationObstacles()) index(item)
   if (data.buildings.some(([id]) => id === milkaId)) for (const item of milkaObstacles()) index(item)
