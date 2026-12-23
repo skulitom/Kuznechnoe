@@ -42,7 +42,7 @@ import { shopId, courtFloor, shopLocal } from './shopPlan.js'
 import { bathId, onBathSteps } from './bathPlan.js'
 import { sunShop, finishBrickwork } from './sunShop.js'
 import { shopYard } from './shopYard.js'
-import { shopWalks, shopVerges } from './shopApproaches.js'
+import { flareDrive, flareEnd, flareTone, shopWalks, shopVerges } from './shopApproaches.js'
 import { centralFloor } from './centralPlan.js'
 import { creekFloor } from './creekPlan.js'
 import { roofField } from './roofWalk.js'
@@ -89,11 +89,13 @@ import { streetMarket } from './streetMarket.js'
 import { lakeApproach, lakeRoad } from './lakeRoad.js'
 
 import { crossingDetails } from './okunovka.js'
-import { asphaltWear, footWear, gravelWidth, roadProfiles, roadVarying, shoulderWear, unpavedWear } from './roadSurface.js'
+import { asphaltWear, footWear, gravelWidth, roadProfiles, roadVarying, shoulderWear, townAsphalt, unpavedWear } from './roadSurface.js'
 import { footpaths, pathLift } from './footpaths.js'
 import { woodland } from './patches.js'
 import { pathNetwork, junctionSurface, trimJunctions } from './pathJunctions.js'
-import { paving, roadSections, crossSection, pavementLevels } from './paving.js'
+import { roadCorners, cornerSurface, trimCorners } from './roadCorners.js'
+import { wornEdges } from './wornEdges.js'
+import { drape, roadSections, crossSection, pavementLevels } from './paving.js'
 import { courtRoad, gagarinaCourt } from './gagarinaCourt.js'
 import { gagarinaRoad, gagarinaStreet, turnLawn } from './gagarinaStreet.js'
 import { waterTower } from './waterTower.js'
@@ -427,8 +429,10 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   data.buildings.forEach(building)
 
   const pavementLevel = pavementLevels()
-  const paths = pathNetwork()
-  const walks = footpaths(woodland(data.areas))
+  const wooded = woodland(data.areas)
+  const paths = pathNetwork(wooded)
+  const walks = footpaths(wooded)
+  const edges = wornEdges(data.buildings)
   for (const { width, line } of pineTracks) walks.add(line, width)
   // Each strip follows the sampled terrain and shares its UV distance across bends.
   function strip(batch, points, width, dy, color, repeat = 8, offset = 0, step = 4) {
@@ -448,9 +452,12 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       return
     }
     if (laid) {
-      dy = pavementLevel(points, width, dy)
       const surface = pathTypes.get(batch)
-      if (surface && nominal <= 9) paths.add(sections, nominal, dy, surface)
+      // A paved walk is narrow enough for the gravel to spread over its end.
+      const kind = surface === 'asphalt' ? (nominal < 2.4 ? undefined : 'hard') : surface && 'soft'
+      dy = pavementLevel(points, width, dy, kind)
+      if (surface && nominal <= 9) paths.add(sections, nominal, dy, surface, color, +(batch !== asphalt))
+      if (surface) edges.strip(sections, width, dy, surface)
     }
     let prev,
       s = 0
@@ -463,7 +470,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
         len = hypot(dx, dz)
       const exact =
         (Math.min(Math.abs(a.x), Math.abs(b.x)) < 1800 && Math.min(Math.abs(a.z), Math.abs(b.z)) < 1860) ||
-        (a.x > 1770 && a.x < 2140 && a.z > -60 && a.z < 360)
+        (a.x > 1770 && a.x < 2140 && a.z > -60 && a.z < 360) ||
+        (a.x > -2680 && a.x < -1780 && a.z > -850 && a.z < -430) // the quarry track, above the hiking trail
       const count = Math.ceil(len / (exact ? 24 : step))
       const parts = b.arc ? 3 : 1
       for (let j = i ? 1 : 0; j < count + parts; j++) {
@@ -493,14 +501,14 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
             [left[0], left[2], inset / width, v],
           ]
           if (j > count && Math.abs(offset) <= width / 2) edge.splice(normal.turn > 0 ? 2 : 3, 1)
-          paving(batch, edge, dy, col, H)
+          drape(batch, edge, dy, col, H)
         } else if (prev)
           batch.face([prev[0], prev[1], right, left], color, [0, prev[2], 1, prev[2], 1, v, 0, v])
         prev = [left, right, v, inset / width]
       }
       s += len
     }
-    if (profile) profile.record(first, batch.vertices.length / 3, width, s / repeat)
+    if (profile) profile.record(first, batch.vertices.length / 3, width, s / repeat * (flareEnd(points) ? -1 : 1))
   }
   const roseRoad = new Batch(),
     forestLane = new Batch(),
@@ -517,6 +525,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     paint = new Batch()
   const apron = new Batch()
   const profiles = new Map([asphalt, gravel, roads].map(batch => [batch, roadProfiles()]))
+  edges.collect(asphalt, H, 'asphalt')
+  edges.collect(gravel, H, 'gravel')
+  edges.collect(apron, H, 'slab')
   const pathTypes = new Map([
     [asphalt, 'asphalt'], [stationRoad, 'asphalt'], [gardenLane, 'asphalt'], [northRoad, 'asphalt'],
     [gravel, 'gravel'], [roseRoad, 'red'], [downhill, 'trail'], [turnoff, 'trail'],
@@ -755,6 +766,11 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       for(let k=-3;k<=3;k++)strip(roads,[[1557.57,-60.81+k*1.08],[1560.69,-60.65+k*1.08]],.54,.128,0xe3dfd5,5)
       continue
     }
+    if (flareDrive(line, w)) {
+      // Already paved, but the lane beside it still has to meet its edge.
+      paths.add(roadSections(line, w / 2), w, .066, 'asphalt', flareTone)
+      continue
+    }
     if (gagarinaRoad(line, name, w, { strip, asphalt, roads })) continue
     if (pionerskayaRoad(line, name, w, { strip, asphalt, roads, footway })) continue
     if (molodyozhnayaRoad(line, name, w, { strip, asphalt, roads, footway, H })) continue
@@ -797,8 +813,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       continue
     }
     if (line.at(-1)[0] === -244.7 && w === 4) {
-      const plant = line.findIndex(([x]) => x === -610.8)
-      strip(gravel, line.slice(0, plant + 1), w + 1.3, .072, 0xdee4f8, 5.2)
+      // The street to the south ends at the same corner and is paved throughout.
+      const plant = Math.max(0, line.findIndex(([x]) => x === -610.8))
+      if (plant) strip(gravel, line.slice(0, plant + 1), w + 1.3, .072, 0xdee4f8, 5.2)
       strip(northRoad, line.slice(plant), w + 0.87, 0.078, 0x96938c, 6.15)
       continue
     }
@@ -1369,8 +1386,13 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   sheets.finish(scene, assets, season)
   forestShoulders({ scene, H: shoreHeight, plants, roads: data.roads, Batch, assets, frame, rod, cable })
   walks.draw({ scene, H, Batch, assets, season })
-  const joins = paths.junctions()
+  const joins = paths.junctions(edges.paved)
   trimJunctions(joins, plants)
+  const corners = roadCorners(paths.nodes.values(), edges.paved, paths.beside)
+  trimCorners(corners, plants)
+  edges.ends(paths.nodes.values())
+  edges.draw({ scene, H, Batch, assets, season, plants })
+  cornerSurface(corners, { scene, H, Batch, assets, season })
   junctionSurface(joins, { scene, H, Batch, assets, season })
   // Paving already follows the terrain with a physical height offset.
   // A slope bias drags it in front of contact shadows at grazing angles.
@@ -1431,19 +1453,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
           `
         #include <color_fragment>
         #if CITY_ASPHALT
-          // One surface across the intersecting strips, car parks and ramps.
-          // The metre-based projections continue across changes in road width.
-          vec2 p=courtXY;
-          float bed=texture2D(aggregate,p*.021).g-.266;
-          float dustBase=texture2D(aggregate,mat2(.101,.057,-.057,.101)*p).g-.266;
-          float grain=texture2D(aggregate,p*.51).g-.266;
-          float repair=smoothstep(-.045,.069,bed+.54*dustBase+.19*grain);
-          float pools=smoothstep(.068,.099,-bed-.63*dustBase-.18*grain);
-          vec3 old=texture2D(map,mat2(.128,.037,-.037,.128)*p).rgb;
-          vec3 tarPatch=texture2D(map,mat2(.069,-.206,.206,.069)*p).rgb;
-          vec3 surf=mix(old,tarPatch,repair);
-          float sand=texture2D(map,p.yx*.572).g-.35;
-          surf*=clamp(.944+.116*repair+.23*bed+.153*grain+.44*sand,.62,1.39);
+          ${townAsphalt}
         #else
           vec3 surf=texture2D(map,vMapUv).rgb;
         #endif

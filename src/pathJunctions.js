@@ -1,15 +1,77 @@
 import * as T from 'three'
-import { paving } from './paving.js'
+import { drape } from './paving.js'
 import { roadIndex } from './roads.js'
 import { gravelWidth } from './roadSurface.js'
 
 // Record the actual strips, after local reroutes, width changes and grading.
 // Each half-edge points away from its shared centre. A bend inside one strip
 // already has a continuous texture and a miter, so leave it alone.
-export function pathNetwork() {
+// `wooded` tells where a path runs under trees.
+export function pathNetwork(wooded) {
   const nodes = new Map()
-  function add(points, width, height, surface) {
+  const paved = new Map(), wide = 16
+  // How far a line carries on in much the same direction.
+  function straight(points, i, step, limit = .985) {
+    const x = points[i + step].x - points[i].x, z = points[i + step].z - points[i].z
+    const length = Math.hypot(x, z)
+    let run = length
+    for (let k = i + step; points[k + step]; k += step) {
+      const u = points[k + step].x - points[k].x, v = points[k + step].z - points[k].z
+      const l = Math.hypot(u, v)
+      if (l > .01 && u * x + v * z < limit * l * length) break
+      run += l
+    }
+    return run
+  }
+  function pave(points, width, height, tone, station) {
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i], r = width / 2
+      const part = { points, i, width, height, tone, station }
+      for (let u = Math.floor((Math.min(a.x, b.x) - r) / wide); u <= Math.floor((Math.max(a.x, b.x) + r) / wide); u++)
+        for (let v = Math.floor((Math.min(a.z, b.z) - r) / wide); v <= Math.floor((Math.max(a.z, b.z) + r) / wide); v++) {
+          const key = u * 65536 + v
+          if (!paved.has(key)) paved.set(key, [])
+          paved.get(key).push(part)
+        }
+    }
+  }
+  // A lane is sometimes mapped only as far as the middle of a road, with no
+  // shared point, or turns off again right beside one. Give the junction both
+  // directions of any road within reach, so it stays behind their edges.
+  function beside({ x, z, arms }, reach) {
+    const near = new Map()
+    for (let u = Math.floor((x - reach) / wide); u <= Math.floor((x + reach) / wide); u++)
+      for (let v = Math.floor((z - reach) / wide); v <= Math.floor((z + reach) / wide); v++)
+        for (const part of paved.get(u * 65536 + v) ?? []) {
+          const a = part.points[part.i - 1], b = part.points[part.i]
+          const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz
+          if (part.width < 2.4 || d2 < 1e-4) continue
+          const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / d2))
+          const d = Math.hypot(x - a.x - t * dx, z - a.z - t * dz) - part.width / 2
+          if (d < reach && d < (near.get(part.points)?.d ?? Infinity)) near.set(part.points, { d, part })
+        }
+    const found = []
+    for (const { d, part: { points, i, width, height, tone, station } } of near.values()) {
+      const a = points[i - 1], b = points[i]
+      let dx = b.x - a.x, dz = b.z - a.z
+      const length = Math.hypot(dx, dz)
+      if (length < .01) continue
+      dx /= length
+      dz /= length
+      const s = (x - a.x) * dx + (z - a.z) * dz
+      const side = (x - a.x) * dz - (z - a.z) * dx
+      // Its own arms already describe a road that shares this point.
+      if (arms.some(r => r.surface === 'asphalt' && r.width === width && Math.abs(side) < .1 && Math.abs(r.dx * dx + r.dz * dz) > .9)) continue
+      const arm = { width, height, surface: 'asphalt', tone, station, past: true, inside: d < -.3 }
+      const ahead = straight(points, i - 1, 1) - s, behind = straight(points, i, -1) - length + s
+      if (ahead < .1 || behind < .1) continue // it stops short of this point
+      found.push({ ...arm, dx, dz, length: ahead, side }, { ...arm, dx: -dx, dz: -dz, length: behind, side: -side })
+    }
+    return found
+  }
+  function add(points, width, height, surface, tone = 0x808080, station = 0) {
     if (points.length < 2) return
+    if (surface === 'asphalt') pave(points, width, height, tone, station)
     const last = points.length - 1
     const closed = points[0].x === points[last].x && points[0].z === points[last].z
     for (let i = 0; i < points.length; i++) {
@@ -27,14 +89,22 @@ export function pathNetwork() {
         const dx = points[j].x - x, dz = points[j].z - z
         const length = Math.hypot(dx, dz)
         if (length < 0.01) continue
-        node.arms.push({ dx: dx / length, dz: dz / length, length, width, surface })
+        const run = straight(points, i, j - i, surface === 'asphalt' ? .985 : .995)
+        node.arms.push({ dx: dx / length, dz: dz / length, length, run, width, height, surface, tone, station })
       }
     }
   }
-  function junctions() {
+  // `paved` tells where a yard or a forecourt covers the ground.
+  function junctions(paved) {
     const joins = []
     for (const node of nodes.values()) {
-      const a = node.arms
+      // A path that carries on under a forecourt leaves no mark on it.
+      const arms = !paved ? node.arms : node.arms.filter(({ surface, dx, dz, length }) => surface !== 'foot' ||
+        ![.55, .75, 1].every(t => paved(node.x + t * dx * Math.min(length, 8), node.z + t * dz * Math.min(length, 8))))
+      let a = arms, height = node.height
+      // A lane mapped to the middle of a road it shares no point with.
+      if (node.end && a.length === 1 && a[0].surface !== 'asphalt' && a[0].surface !== 'foot')
+        a = [...a, ...beside(node, 0).filter(r => r.inside)]
       if (a.length < 2 || (a.length === 2 && !node.end)) continue
       // Both of these already have a continuous surface of their own.
       if (a.every(r => r.surface === 'asphalt') || a.every(r => r.surface === 'foot')) continue
@@ -65,11 +135,21 @@ export function pathNetwork() {
           }
         }
       }
-      joins.push({ ...node, through, radius: Math.min(reach, 9), core: half + 0.6 })
+      // Room for the mouth of a lane where it widens to meet the kerb line.
+      const mouth = a.filter(r => r.surface === 'asphalt').length > 1 ? 1.3 : 0
+      const radius = Math.min(reach + mouth, 10)
+      if (a === arms) a = [...a, ...beside(node, radius)]
+      for (const arm of a) {
+        if (arm.past) height = Math.max(height, arm.height)
+        if (arm.surface !== 'foot' || !wooded) continue
+        const at = Math.min(arm.length, 4)
+        arm.wood = [.25, .5, .75, 1].filter(t => wooded(node.x + t * at * arm.dx, node.z + t * at * arm.dz)).length / 4
+      }
+      joins.push({ ...node, arms: a, height, through, radius, core: half + 0.6 + mouth })
     }
     return joins
   }
-  return { add, junctions }
+  return { add, junctions, beside, nodes }
 }
 
 // Include the same loose margins as the adjoining roads.
@@ -113,6 +193,7 @@ const soil = {
   foot: [0.312, 0.248, 0.185],
   asphalt: [0.218, 0.205, 0.19],
 }
+const litter = [.175, .124, .084]
 
 export function junctionSurface(joins, { scene, H, Batch, assets, season }) {
   if (!joins.length) return
@@ -120,26 +201,43 @@ export function junctionSurface(joins, { scene, H, Batch, assets, season }) {
   const rows = new Float32Array(columns * joins.length * 4)
   const ground = new Batch()
   joins.forEach(({ x, z, arms, through, radius, core, height }, i) => {
+    // Hard paving comes first, so the soft arms can follow its edge. Where it
+    // stops, the end is worn back to the near side of the lane it runs into.
+    // A lane carries straight on over a narrow paved walk.
+    const lane = arms.some(arm => arm.surface !== 'asphalt' && arm.width >= 2.5)
+    const walks = arms.filter(arm => arm.surface === 'asphalt' && arm.width < 2.4)
+    const hard = arms.filter(arm => arm.surface === 'asphalt' && !(lane && walks.length > 1 && walks.includes(arm)))
+    const own = hard.filter(arm => !arm.past)
+    const worn = through ? Math.min(...through.map(halfWidth)) - .3 : .3
+    const order = [...hard, ...arms.filter(arm => arm.surface !== 'asphalt')]
     const start = i * columns * 4
     const bend = through ? Math.min(core * 1.55, through[0].length, through[1].length) : 0
-    rows.set([arms.length, core, radius, bend], start)
+    rows.set([order.length, core, radius, bend], start)
     if (through) {
       const [a, b] = through
       rows.set([a.dx, a.dz, b.dx, b.dz], start + 4)
     }
-    arms.forEach((arm, j) => {
-      const { dx, dz, length, width, surface } = arm
-      const hard = surface === 'asphalt'
-      const track = hard ? -1 : surface === 'foot' || width < 2.5 ? 0 : Math.min(0.83, width * 0.205)
+    order.forEach((arm, j) => {
+      const { dx, dz, length, width, surface, past, side = 0, inside = own.length > 1 } = arm
+      const track = surface === 'asphalt' ? (past || own.length > 1 ? -1 : -2 - worn) : surface === 'foot' || width < 2.5 ? 0 : Math.min(0.83, width * 0.205)
       const at = start + 8 + j * 8
-      rows.set([dx, dz, length, halfWidth(arm)], at)
-      rows.set([...soil[surface], track], at + 4)
+      // Crushed granite on the quarry roads.
+      const granite = surface === 'gravel' && (arm.tone & 255) > (arm.tone >> 16) * 1.1
+      // A curving road is cut into short pieces. Follow it past the first.
+      rows.set([dx, dz, arm.run ?? length, halfWidth(arm) - (granite ? .25 : 0)], at)
+      // The pale red road by the highway, coloured the same way in its strip.
+      const u = x - 1184.7, v = z - 60.9
+      const pale = surface === 'red' && .93356 * u + .35843 * v > -95 && .93356 * v - .35843 * u > 221
+      // Needles lie on the paths under trees.
+      const earth = pale ? [.375, .283, .255] : granite ? [.29, .266, .253] :
+        soil[surface].map((c, k) => c + (arm.wood ?? 0) * (litter[k] - c))
+      rows.set(surface === 'asphalt' ? [side, +inside, 0, track] : [...earth, track], at + 4)
     })
     const point = (a, b) => [x + a, z + b, a, b]
     const r = radius
     // Keep the blend on the same triangular terrain facets as the approaches.
     // UV holds metres from the node and colour holds the origin and row.
-    paving(ground, [point(-r, -r), point(-r, r), point(r, r), point(r, -r)],
+    drape(ground, [point(-r, -r), point(-r, r), point(r, r), point(r, -r)],
       height + 0.004, { r: x, g: z, b: i }, H)
   })
   const field = new T.DataTexture(rows, columns, joins.length, T.RGBAFormat, T.FloatType)
@@ -177,8 +275,10 @@ const crossing = `
   float scatter = .61 * rubble + .48 * grit + .36 * fine + .5 * dust;
   float wander = .026 * sin(2.8 * town.x + town.y) + .52 * silt + .24 * scatter;
   float edge = -100., pavedEdge = -100., wear = 0., overlap = -100.;
-  vec4 tint = vec4(0.);
-  float rounding = min(1.42, node.y * .59);
+  float kerb = -100., spill = 0., base = node.y, within = 0.;
+  vec4 tint = vec4(.0312,.0248,.0185,.1) * .001;
+  float rounding = min(1.42, node.y * .5);
+  vec2 last = vec2(0.);
   for (int i = 0; i < int(node.x); i++) {
     vec4 arm = texelFetch(arms, ivec2(2 + 2*i, row), 0);
     vec4 soil = texelFetch(arms, ivec2(3 + 2*i, row), 0);
@@ -186,19 +286,46 @@ const crossing = `
     float along = clamp(projection, 0., arm.z);
     float d = length(p - arm.xy * along);
     float signedWidth = arm.w - d;
-    if (soil.w < 0.) {
-      // A terminating strip of asphalt ends square at the seam.
-      pavedEdge = max(pavedEdge, min(signedWidth, projection + .4));
+    if (soil.w < -1.5) {
+      // Asphalt that stops here is broken back unevenly, and loose stone
+      // lies all along the end of it, out to both of its corners.
+      float lateral = abs(dot(p, vec2(-arm.y, arm.x)));
+      float ahead = projection + soil.w + 2. + 3.4 * silt + 2.1 * rubble + 1.1 * grit;
+      pavedEdge = max(pavedEdge, min(signedWidth, ahead));
+      edge = max(edge, min(arm.w + .12 - lateral, .75 - abs(projection)));
       continue;
     }
-    float fillet = max(0., rounding - abs(edge - signedWidth));
+    if (soil.w < 0.) {
+      // Straight past, and possibly some way off to one side.
+      vec2 v = p - vec2(-arm.y, arm.x) * soil.x;
+      float past = min(arm.w - length(v - arm.xy * clamp(dot(v, arm.xy), 0., arm.z)), projection + .4);
+      pavedEdge = max(pavedEdge, past);
+      kerb = max(kerb, past);
+      if (soil.y > .5) {
+        base = node.y - 1.3;
+        within = 1.;
+      }
+      continue;
+    }
+    if (kerb > -99.) {
+      // Turning wheels widen the last metres of a lane, and trodden grass
+      // does the same to a path. Neither carries on across the road.
+      bool lane = arm.w > 1.2;
+      float flare = max(0., 1. + min(kerb, 0.) / (lane ? 2.5 : 1.2));
+      signedWidth += (lane ? 1.35 : .5) * flare * flare;
+      signedWidth = min(signedWidth, projection + mix(100., .3, within));
+      if (lane) spill = max(spill, smoothstep(-.35, .9, signedWidth) * (1. - smoothstep(.05, 1.9, kerb + 1.9 * silt + rubble)));
+    }
+    // A road that carries straight on has no inside corner to round.
+    float fillet = max(0., rounding - abs(edge - signedWidth)) * smoothstep(-.995, -.86, dot(arm.xy, last));
     overlap = max(overlap, min(signedWidth, edge));
+    if (signedWidth > edge) last = arm.xy;
     edge = max(edge, signedWidth) + .25 * fillet * fillet / rounding;
     float w = exp2(-2.45 * d * d / (arm.w * arm.w));
     tint += vec4(soil.rgb, 1.) * w;
     float lane = abs(d - soil.w + wander);
     float rut = 1. - smoothstep(.04, .37 + .14 * soil.w, lane);
-    wear = max(wear, rut * smoothstep(.34 * node.y, 1.35 * node.y, along));
+    wear = max(wear, rut * smoothstep(.34 * base, 1.35 * base, along) * (1. - smoothstep(arm.z - 1.4, arm.z, projection)));
   }
   // Distance across a quadratic turn tangent to the pair of through arms.
   // Project onto their bisector to parameterise it without a search.
@@ -217,12 +344,17 @@ const crossing = `
   float rim = edge + scatter;
   float cover = smoothstep(-.53, -.035, rim) * outer;
   cover *= 1. - smoothstep(-.25, .4, pavedEdge - scatter);
+  // Stones and dust carried a little way onto the asphalt.
+  float strewn = .33 * smoothstep(-.12, .24, dust + rubble + silt) + .8 * smoothstep(.09, .27, fine + .7 * grit);
+  cover = max(cover, spill * smoothstep(-.1, .1, pavedEdge) * strewn * outer);
   if (cover < .003) discard;
   vec3 earth = tint.rgb / max(tint.w, .0001);
   float grain = clamp(.9 + 1.45 * grit + 1.5 * fine + 1.6 * fleck + 1.18 * dust + .83 * rubble, .37, 1.82);
-  float bank = 1. - smoothstep(-.23, .68, rim);
+  // Crushed granite is as pale at the sides as under the wheels.
+  float granite = smoothstep(.8, .86, earth.b / earth.r);
+  float bank = (1. - smoothstep(-.23, .68, rim)) * (1. - .7 * granite);
   float compact = wear * (.54 + .46 * smoothstep(-.09, .07, silt + .4 * rubble));
-  vec3 road = mix(earth, vec3(.58,.476,.364), .52 * compact);
+  vec3 road = mix(earth, mix(vec3(.58,.476,.364), vec3(.5,.467,.443), granite), .52 * compact);
   // Match the grey screenings at the garden turn on Zelyonaya.
   if (distance(vColor.xy,vec2(513.3,540.7)) < 1.) {
     road = vec3(.215,.191,.179) * (1. + .16 * compact);

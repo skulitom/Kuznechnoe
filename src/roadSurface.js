@@ -35,6 +35,22 @@ export function roadVarying(shader) {
   shader.fragmentShader = varying + shader.fragmentShader
 }
 
+// One surface across the intersecting strips, car parks and ramps.
+// The metre-based projections continue across changes in road width.
+export const townAsphalt = `
+  vec2 p=courtXY;
+  float bed=texture2D(aggregate,p*.021).g-.266;
+  float dustBase=texture2D(aggregate,mat2(.101,.057,-.057,.101)*p).g-.266;
+  float grain=texture2D(aggregate,p*.51).g-.266;
+  float repair=smoothstep(-.045,.069,bed+.54*dustBase+.19*grain);
+  float pools=smoothstep(.068,.099,-bed-.63*dustBase-.18*grain);
+  vec3 old=texture2D(map,mat2(.128,.037,-.037,.128)*p).rgb;
+  vec3 tarPatch=texture2D(map,mat2(.069,-.206,.206,.069)*p).rgb;
+  vec3 surf=mix(old,tarPatch,repair);
+  float sand=texture2D(map,p.yx*.572).g-.35;
+  surf*=clamp(.944+.116*repair+.23*bed+.153*grain+.44*sand,.62,1.39);
+`
+
 // The same world projection as the car parks continues across the middle
 // of the junction. Fade lateral details near the ends of the strip.
 export const asphaltWear = `
@@ -89,6 +105,8 @@ export const unpavedWear = `
     float spread = walk ? .153 : .33;
     float edge = width * .5 - offset - spread + noise + .46 * bank + .068 * sin(5.2 * along);
     if (edge < -.042) discard;
+    // Gravel that ends on top of paving frays instead of stopping square.
+    if (vRoadSize.y < 0. && 8. * (-vRoadSize.y - along) < .75 + 2.6 * noise + 2.2 * bank) discard;
     float rim = 1. - smoothstep(-.12, walk ? .35 : .63, edge);
     float tread = walk ? offset : abs(offset - .79);
     roadWear = (1. - smoothstep(.06, walk ? .41 : .48, tread + .34 * noise))

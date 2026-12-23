@@ -68,7 +68,7 @@ export function crossSection(join, k, part = 0) {
 // Clip a paved strip to the very same triangular facets used for the ground.
 // Each vertex carries x,z and texture u,v. Splitting the two axes and their
 // sum ensures even the middle of a wide road cannot dip under a hillside.
-export function paving(batch, quad, dy, colour, height) {
+export function drape(batch, quad, dy, colour, height) {
   function split(poly, axis) {
     if (axis === 3) {
       const start = batch.vertices.length / 3
@@ -120,6 +120,13 @@ export function paving(batch, quad, dy, colour, height) {
   split(quad, 0)
 }
 
+// A pad laid by hand. Batches that collect outlines get a worn edge drawn
+// around it later, wherever it is not already covered by its neighbours.
+export function paving(batch, quad, dy, colour, height) {
+  batch.outline?.(quad, dy, colour, height)
+  drape(batch, quad, dy, colour, height)
+}
+
 // Two different UV projections at exactly the same height can flicker
 // through one another. Reserve a height once per strip, so its entire
 // centreline and both shoulders keep following the terrain continuously.
@@ -127,7 +134,7 @@ export function paving(batch, quad, dy, colour, height) {
 // crossing between mapped nodes. Distances here are in millimetres.
 export function pavementLevels() {
   const grid = new Map()
-  return (points, width, dy) => {
+  return (points, width, dy, kind) => {
     const cells = new Set()
     const r = width / 2
     for (let i = 1; i < points.length; i++) {
@@ -145,22 +152,34 @@ export function pavementLevels() {
     }
     const base = Math.round(dy * 1000)
     const occupied = new Set()
+    // Loose surfaces run under the edge of any asphalt they meet, so a lane
+    // never lies across the road it joins.
+    let floor = -Infinity, ceiling = Infinity
     for (const cell of cells) {
       const levels = grid.get(cell)
-      if (levels) for (const level of levels) occupied.add(level)
+      if (levels) for (const [level, laid] of levels) {
+        occupied.add(level)
+        if (kind === 'hard' && laid === 'soft') floor = Math.max(floor, level + 1)
+        if (kind === 'soft' && laid === 'hard') ceiling = Math.min(ceiling, level - 1)
+      }
     }
     let height = base
-    if (occupied.has(base)) {
+    if (base <= floor || base >= ceiling) {
+      const step = base <= floor ? 1 : -1
+      height = step > 0 ? floor + 1 : ceiling - 1
+      while (occupied.has(height)) height += step
+    } else if (occupied.has(base)) {
       // Stay within a few mm of the designed grade. Prefer to separate
       // the surfaces by 2 mm when the junction has room between layers.
       const offsets = [2, -2, 3, -3, 4, -4, 1, -1, 5, -5, 6, -6]
-      const clear = (d) => !occupied.has(base + d)
+      const clear = (d) => !occupied.has(base + d) && base + d > floor && base + d < ceiling
       const gap = offsets.find((d) => clear(d) && clear(d - 1) && clear(d + 1)) ?? offsets.find(clear)
       if (gap !== undefined) height += gap
     }
     for (const cell of cells) {
-      if (!grid.has(cell)) grid.set(cell, new Set())
-      grid.get(cell).add(height)
+      if (!grid.has(cell)) grid.set(cell, new Map())
+      const levels = grid.get(cell)
+      levels.set(height, levels.get(height) ?? kind)
     }
     // Hand-laid aprons use whole millimetres. Render mapped strips
     // between those levels so even a shifted path cannot end up flush
