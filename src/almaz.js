@@ -34,7 +34,7 @@ export function almazStreet(kit) {
   const { H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, roadLookup } = kit
   let seed = 41957
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const { at, house, fence, bed, finish } = village(kit, rand)
+  const { at, house, fence, bed, poles, finish } = village(kit, rand)
   const { wire } = roadFurniture({ H, V, frame, rod, cable, solid, plants }, road.spot)
   for (const h of houses) house(h)
   for (const f of fences) fence(f)
@@ -84,21 +84,7 @@ export function almazStreet(kit) {
   }
 
   // ----- Poles and wires -----
-  poleRuns.forEach((run, n) => {
-    let last
-    run.forEach(([x, z], i) => {
-      const [a, b] = run[i + 1] ?? run[i - 1], pole = at(x, z, Math.atan2(b - z, a - x)), high = 8 + .5 * sin(2.3 * i + n), lean = .16 * sin(3 * i + n)
-      rod(pole.local(0, -.3, 0), pole.local(.1 * lean, 1.4, 0), .15, 0x9c9488)
-      rod(pole.local(.03, .7, .1), pole.local(lean, high, 0), .11, [0x857862, 0x92836a, 0x7a6f5e][(i + n) % 3])
-      pole.box(lean, high - .4, 0, .09, .09, 1.2, 0x5f574d)
-      const ends = [-.5, .5].map(v => { rod(pole.local(lean, high - .36, v), pole.local(lean, high - .18, v), .035, 0xc9ccc6); return pole.local(lean, high - .17, v) })
-      if (last) { const flip = last[0].distanceTo(ends[0]) > last[0].distanceTo(ends[1]); wire(last[0], ends[+flip]); wire(last[1], ends[+!flip]) }
-      last = ends
-      if (lampPoles.includes(n + ':' + i)) pole.lamp([lean, high - 1, -.1], [lean, high - .6, -1.8], .86)
-    })
-    // The side runs start at the nearest pole of the road.
-    if (n) { const [x, z] = run[0], from = poleRuns[0].reduce((p, q) => (q[0] - x) ** 2 + (q[1] - z) ** 2 < (p[0] - x) ** 2 + (p[1] - z) ** 2 ? q : p); wire(V(from[0], H(...from) + 7.7, from[1]), V(x, H(x, z) + 7.7, z)) }
-  })
+  poles(poleRuns, lampPoles, wire)
   // Wires down to the gables.
   for (const [[x, z], id] of [[poleRuns[1][2], 528474022], [poleRuns[1][1], 528474024], [poleRuns[2][2], 528474027]]) {
     const h = houses.find(k => k.id === id), top = max(...h.ring.map(p => H(...p))) + h.eave + .6, [u, v] = h.point(h.w / 2, 0), [p, q] = h.point(-h.w / 2, 0), near = (u - x) ** 2 + (v - z) ** 2 < (p - x) ** 2 + (q - z) ** 2

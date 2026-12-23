@@ -25,6 +25,7 @@ import { laneThings } from './zelyonayaPlan.js'
 import { lakeThings } from './zaozyornayaPlan.js'
 import { isShkolnayaHouse, schoolHouse, shkolnayaObstacles } from './shkolnayaPlan.js'
 import { almazObstacles, isAlmazHouse, markHouse } from './almazPlan.js'
+import { gardenStreetObstacles, isGardenStreetHouse } from './gardenStreetsPlan.js'
 import { dormitoryId, ladozhskayaObstacles } from './ladozhskayaPlan.js'
 import { longHouses, southObstacles } from './southRoadPlan.js'
 import { lakePlan, lanePlan, plotPlan, roadPlan, gardenFences, plotTrees, plotPosts } from './upperPlots.js'
@@ -178,7 +179,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (id === parishId) for (const polygon of churchBarriers()) index(polygon)
     else if (id === wingId) index({ ring: p, stairWall: true })
     else if (shops.some(shop => shop.id === id)) index({ ring: shops.find(shop => shop.id === id).outline ?? p, shopWall: true })
-    else if (id !== 138473108 && id !== 721857925 && !isShkolnayaHouse(id) && !isAlmazHouse(id) && id !== marketId && id !== shopId && id !== grocerId && id !== kioskId && id !== restHouseId && !cornerShops.has(id)) index(p)
+    else if (id !== 138473108 && id !== 721857925 && !isShkolnayaHouse(id) && !isAlmazHouse(id) && !isGardenStreetHouse(id) && id !== marketId && id !== shopId && id !== grocerId && id !== kioskId && id !== restHouseId && !cornerShops.has(id)) index(p)
   }
   if (hasStation) {
     for (const ring of shelterObstacles(railStop, stopSign)) index(ring)
@@ -251,6 +252,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   if (data.buildings.some(([id]) => id === hospitalId)) for (const item of hospitalObstacles()) index(item)
   if (data.buildings.some(([id]) => id === schoolHouse)) for (const item of shkolnayaObstacles()) index(item)
   if (data.buildings.some(([id]) => id === markHouse)) for (const item of almazObstacles()) index(item)
+  if (data.buildings.some(([id]) => isGardenStreetHouse(id))) for (const item of gardenStreetObstacles()) index(item)
   if (data.buildings.some(([id]) => id === dormitoryId)) for (const item of ladozhskayaObstacles()) index(item)
   if (data.buildings.some(([id]) => id === restHouseId)) for (const item of restHouseObstacles()) index(item)
   if (data.buildings.some(([id]) => id === fireStationId)) for (const item of fireStationObstacles()) index(item)

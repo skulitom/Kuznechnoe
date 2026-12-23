@@ -134,11 +134,11 @@ import { inTicketOffice, ticketAction, useTicketDoor, swingTicketDoor } from './
 import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunUpper, sunStatus, sunPacks, rocketStand } from './sunPlan.js'
 import { createWorld, journey } from './world.js'
 import { clamp, sampler } from './landscape.js'
-import { bounds, eyeHeight, walker } from './walk.js'
+import { eyeHeight, walker } from './walk.js'
 import { under } from './dive.js'
 import { splashWatch } from './splash.js'
 import { oldWest } from './hikePlan.js'
-import { oldNorth, oldSouth } from './outskirts.js'
+import { oldEast, oldNorth, oldSouth } from './outskirts.js'
 import { captureMouse, mouseLook, walkLens } from './mouseLook.js'
 import { atlas } from './atlas.js'
 import { mapGuide } from './mapGuide.js'
@@ -2081,7 +2081,7 @@ function move(right, back) {
     let X = s.x + cos(s.yaw) * right + sin(s.yaw) * back,
       Z = s.z - sin(s.yaw) * right + cos(s.yaw) * back
     // The outskirts can be visited, but the view does not wander off from there.
-    s.x = clamp(X, Math.min(oldWest, s.x), Math.max(bounds.east, s.x))
+    s.x = clamp(X, Math.min(oldWest, s.x), Math.max(oldEast, s.x))
     s.z = clamp(Z, Math.min(oldNorth, s.z), Math.max(oldSouth, s.z))
   }
   flight = null
