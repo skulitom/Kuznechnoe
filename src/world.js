@@ -21,6 +21,7 @@ import { television } from './television.js'
 import { monitorGlass } from './computer.js'
 import { atmosphere, lightScene, outdoorMaterials, skyUpdates } from './atmosphere.js'
 import { precipitation } from './precipitation.js'
+import { indoors as inRoom } from './ambience.js'
 import { trackTexture } from './lakeWinter.js'
 import { snowView } from './snowView.js'
 import { angelView } from './angelView.js'
@@ -594,7 +595,7 @@ export async function createWorld(canvas, townData, progress) {
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
   // The map of the street light is large, so it does not wait for the first picture.
   renderer.initTexture(materials.finish(scene, dome, lamps, cats.materials))
-  const weatherFX = precipitation(scene, camera, H, small)
+  const weatherFX = precipitation(scene, camera, H, small, inRoom)
   const showLightning = lightningView(scene, climate.lightning)
   await rest()
   cullCells(scene)
