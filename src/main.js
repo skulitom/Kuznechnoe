@@ -1436,8 +1436,9 @@ function offBy({ x, y, z }) {
   return Math.acos(clamp((-dx * Math.sin(s.yaw) * c - dy * Math.sin(s.pitch) - dz * Math.cos(s.yaw) * c) / (d || 1), -1, 1))
 }
 const ground = (p, up) => ({ x: p.x, y: (p.y ?? player.surface(p.x, p.z)) + up, z: p.z })
-// For what has no middle to look at. It never takes the place of another thing.
-const near = .13
+// For what has no middle to look at. It never takes the place of another thing,
+// but a seat does when that thing lies well to the side.
+const near = .13, roomy = .12
 const providers = [
   () => {
     const what = heavy?.target()
@@ -1490,11 +1491,11 @@ const providers = [
   },
   () => {
     const what = s.seat || player?.seatAction(friends?.others)
-    return what && { kind: 'seat', what, off: near }
+    return what && { kind: 'seat', what, off: roomy }
   },
   () => {
     const what = !s.seat && player?.barAction(friends?.others)
-    return what && { kind: 'bar', what, off: near }
+    return what && { kind: 'bar', what, off: roomy }
   },
   () => !s.seat && s.mode === 'walk' && !s.binoculars && s.worn?.length && { kind: 'burs', what: s.worn.length, off: near },
 ]

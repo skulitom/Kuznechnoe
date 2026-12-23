@@ -8,7 +8,7 @@ export function choose(providers) {
     const next = provide()
     if (!next || (best && next.off > Math.min(.12, best.off - .1))) continue
     best = next
-    if (best.off < .2) break
+    if (best.off < .1) break
   }
   return best
 }
