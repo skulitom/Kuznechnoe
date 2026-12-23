@@ -166,7 +166,8 @@ def tell(pages, name):
         if not page:
             continue
         try:
-            print(name, i, state(page)['together'], flush=True)
+            s = state(page)
+            print(name, i, [s.get(k) for k in ('mode', 'x', 'z', 'yaw')], s['together'], flush=True)
             print('\n'.join(page.evaluate('testNet.said')), flush=True)
             shot(page, f'{name}{i}')
         except Exception as e:
@@ -217,9 +218,13 @@ def walks_on(mover, watcher, slot):
     """Somebody takes steps, and the other sees them."""
     before = state(watcher)['together']['players']
     x = next(p for p in before if p['slot'] == slot)
-    mover.keyboard.down('s')
+    # Back and forth, so that nobody ends up against a wall.
+    mover.key = 'w' if getattr(mover, 'key', 'w') == 's' else 's'
+    mover.keyboard.down(mover.key)
     mover.evaluate('advanceTime(500)')
-    mover.keyboard.up('s')
+    mover.keyboard.up(mover.key)
+    after = state(mover)
+    assert math.hypot(after['x'] - x['x'], after['z'] - x['z']) > .3, ('did not move', after['x'], after['z'], x)
     until(watcher, f"Math.hypot(t.players.find(p=>p.slot==={slot}).x-({x['x']}),t.players.find(p=>p.slot==={slot}).z-({x['z']}))>.3", 10)
 
 
@@ -488,61 +493,70 @@ def returns():
             walks_on(host, guest, 0)
             print(f'{what}: back after {took:.1f} s, same place and number, {way(guest)}', flush=True)
             assert took < 15, took
-        # As when a VPN is switched on.
-        before = [state(p) for p in both()]
-        links = guest.evaluate('testNet.links()')
-        assert links == 1
-        for p in both():
-            p.evaluate('testNet.direct=false')
-        start = time.time()
-        for p in both():
-            until(p, "Object.values(t.ways??{})[0]==='server'", 20)
-        same(before, 'Direct link lost', time.time() - start)
-        for who, page in (('Guest', guest), ('Host', host)):
+        # Three parts that do not depend on each other: --part=1/3 and so on.
+        part = option('part', '')[:1]
+        if part in ('', '1'):
+            # As when a VPN is switched on.
             before = [state(p) for p in both()]
-            page.evaluate('testNet.online=false')
+            links = guest.evaluate('testNet.links()')
+            assert links == 1
             for p in both():
-                until(p, "Object.values(t.ways??{})[0]==='searching'", 15)
-            page.wait_for_timeout(20000)
-            page.evaluate('testNet.online=true')
+                p.evaluate('testNet.direct=false')
             start = time.time()
             for p in both():
                 until(p, "Object.values(t.ways??{})[0]==='server'", 20)
-            same(before, who + ' offline for 20 s, through a server', time.time() - start)
-        # A refresh keeps the simulated network only if the page is told again.
-        for p in both():
-            p.add_init_script('testNet.direct=sessionStorage.testDirect!=="no"')
-            p.evaluate('sessionStorage.testDirect="no"')
-        for who, page in (('Guest', guest), ('Host', host)):
-            before = [state(p) for p in both()]
-            start = time.time()
-            page.reload(timeout=120000)
-            page.wait_for_selector('#loading', state='detached', timeout=120000)
-            loading = time.time() - start
-            start = time.time()
+            same(before, 'Direct link lost', time.time() - start)
+            for who, page in (('Guest', guest), ('Host', host)):
+                before = [state(p) for p in both()]
+                page.evaluate('testNet.online=false')
+                for p in both():
+                    until(p, "Object.values(t.ways??{})[0]==='searching'", 15)
+                page.wait_for_timeout(20000)
+                page.evaluate('testNet.online=true')
+                start = time.time()
+                for p in both():
+                    until(p, "Object.values(t.ways??{})[0]==='server'", 20)
+                same(before, who + ' offline for 20 s, through a server', time.time() - start)
+        if part in ('', '2'):
+            if part:
+                for p in both():
+                    p.evaluate('testNet.direct=false')
+                until(guest, "t.ways[0]==='server'", 20)
+            # A refresh keeps the simulated network only if the page is told again.
             for p in both():
-                until(p, "t.status==='connected'&&t.players?.length===1&&Object.values(t.ways??{})[0]==='server'", 20)
-            same(before, f'{who} refreshed the page, which took {loading:.0f} s to load', time.time() - start)
-        # The VPN is off again.
-        for p in both():
-            p.evaluate('sessionStorage.testDirect="yes",testNet.direct=true')
-        took = until(guest, "t.ways[0]==='direct'", 90)
-        until(host, "t.ways[1]==='direct'", 10)
-        walks_on(guest, host, 1)
-        walks_on(host, guest, 0)
-        parcels = [sum(s['parcels'] for s in state(p)['together']['servers']) for p in both()]
-        guest.wait_for_timeout(4000)
-        after = [sum(s['parcels'] for s in state(p)['together']['servers']) for p in both()]
-        print(f'A direct link became possible: play moved to it after {took:.0f} s. Parcels through servers in the next 4 s: {[b - a for a, b in zip(parcels, after)]}', flush=True)
-        for who, page in (('Guest', guest), ('Host', host)):
-            before = [state(p) for p in both()]
-            page.evaluate('testNet.online=false')
-            page.wait_for_timeout(20000)
-            page.evaluate('testNet.online=true')
-            start = time.time()
+                p.add_init_script('testNet.direct=sessionStorage.testDirect!=="no"')
+                p.evaluate('sessionStorage.testDirect="no"')
+            for who, page in (('Guest', guest), ('Host', host)):
+                before = [state(p) for p in both()]
+                start = time.time()
+                page.reload(timeout=120000)
+                page.wait_for_selector('#loading', state='detached', timeout=120000)
+                loading = time.time() - start
+                start = time.time()
+                for p in both():
+                    until(p, "t.status==='connected'&&t.players?.length===1&&Object.values(t.ways??{})[0]==='server'", 20)
+                same(before, f'{who} refreshed the page, which took {loading:.0f} s to load', time.time() - start)
+            # The VPN is off again.
             for p in both():
-                until(p, "['direct','server'].includes(Object.values(t.ways??{})[0])", 20)
-            same(before, who + ' offline for 20 s, direct link', time.time() - start)
+                p.evaluate('sessionStorage.testDirect="yes",testNet.direct=true')
+            took = until(guest, "t.ways[0]==='direct'", 90)
+            until(host, "t.ways[1]==='direct'", 10)
+            walks_on(guest, host, 1)
+            walks_on(host, guest, 0)
+            parcels = [sum(s['parcels'] for s in state(p)['together']['servers']) for p in both()]
+            guest.wait_for_timeout(4000)
+            after = [sum(s['parcels'] for s in state(p)['together']['servers']) for p in both()]
+            print(f'A direct link became possible: play moved to it after {took:.0f} s. Parcels through servers in the next 4 s: {[b - a for a, b in zip(parcels, after)]}', flush=True)
+        if part in ('', '3'):
+            for who, page in (('Guest', guest), ('Host', host)):
+                before = [state(p) for p in both()]
+                page.evaluate('testNet.online=false')
+                page.wait_for_timeout(20000)
+                page.evaluate('testNet.online=true')
+                start = time.time()
+                for p in both():
+                    until(p, "['direct','server'].includes(Object.values(t.ways??{})[0])", 20)
+                same(before, who + ' offline for 20 s, direct link', time.time() - start)
         assert not errors, errors
         print('Returning passed', flush=True)
     except Exception:
