@@ -109,12 +109,11 @@ export function loopOffset(elapsed, duration, current) {
   if (Math.min(gap, duration - gap) > 0.75) return target
 }
 
-// The picture belongs on the glass while the middle of it is in view. Ask for
-// a little more on the way back, so that it doesn't flicker at the edge.
-export function onGlass(projection, w, h, away) {
+// The programme starts once the middle of the glass is in view.
+export function facing(projection, w, h) {
   if (!projection) return false
-  const { x, y } = new T.Vector3(width / 2, height / 2, 0).applyMatrix4(projection), edge = away ? 0.03 * Math.min(w, h) : 0
-  return x >= edge && x <= w - edge && y >= edge && y <= h - edge
+  const { x, y } = new T.Vector3(width / 2, height / 2, 0).applyMatrix4(projection)
+  return x >= 0 && x <= w && y >= 0 && y <= h
 }
 
 // The browser player has no WebGL depth buffer. Test the same view ray
@@ -127,16 +126,16 @@ export function blockedByVisitor(camera, visitors) {
 }
 
 export function television(scene, camera) {
-  let started = null, frame, player, channel, video, tube, fileURL, presented
-  let nextCheck = 0, lastVolume, moved = 0
+  let started = null, view, frame, player, channel, video, tube, fileURL, presented
+  let nextCheck = 0, lastVolume
   let source = window.bundledAssets?.['local/tape.mp4'] || (window.localViews?.length && './local/tape.mp4')
   const online = !window.bundledAssets && /^https?:$/.test(location.protocol)
   const elapsed = () => started === null ? null : Math.max(0, performance.now() - started)
 
   function unload() {
     channel?.destroy()
-    frame?.remove()
-    player = channel = frame = null
+    view?.remove()
+    player = channel = view = frame = null
     lastVolume = undefined
     if (!video) return
     video.onerror = video.onloadeddata = null
@@ -188,7 +187,12 @@ export function television(scene, camera) {
     embed.src = 'https://www.youtube-nocookie.com/embed/' + clip +
       '?playsinline=1&controls=0&fs=0&disablekb=1&iv_load_policy=3&rel=0&loop=1&playlist=' + clip +
       '&autoplay=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin)
-    document.body.append(embed)
+    // The player can lie far outside the screen while you look away. Clip it,
+    // or a phone would widen the page to make room.
+    view = document.createElement('div')
+    view.className = 'tvView'
+    view.append(embed)
+    document.body.append(view)
     youtube().then(YT => {
       if (!YT || frame !== embed) return
       channel = new YT.Player(embed, {
@@ -255,19 +259,14 @@ export function television(scene, camera) {
     if (tube) presented = tube.material.map.version
     if (started === null || source || !online || !inStudy(s) || document.hidden) return
     const projection = sight(s) && tvProjection(camera, innerWidth, innerHeight)
-    const beside = !!frame?.classList.contains('beside')
-    const inView = onGlass(projection, innerWidth, innerHeight, beside) && !(visitors.length && blockedByVisitor(camera, visitors))
+    const clear = projection && !(visitors.length && blockedByVisitor(camera, visitors))
     if (!frame) {
-      if (!inView) return
+      if (!clear || !facing(projection, innerWidth, innerHeight)) return
       tune()
     }
-    // Look away and the programme goes on in a small picture at the side of
-    // the screen. YouTube doesn't let a player run while it can't be seen.
-    if (beside === inView && (!beside || performance.now() - moved > 350)) {
-      frame.classList.toggle('beside', !inView)
-      moved = performance.now()
-    }
-    frame.style.transform = frame.classList.contains('beside') ? '' : 'matrix3d(' + projection.elements.join(',') + ')'
+    // The picture stays on the set. Turn away and it leaves the screen with
+    // the set, but it isn't hidden or paused, so the programme goes on.
+    frame.style.transform = clear ? 'matrix3d(' + projection.elements.join(',') + ')' : 'translateX(-200vw)'
   }
 
   return {
@@ -275,7 +274,6 @@ export function television(scene, camera) {
     insert(file) { unload(); source = file },
     get elapsed() { return elapsed() },
     get on() { return started !== null },
-    get beside() { return !!frame?.classList.contains('beside') },
     get needsTape() { return !source && !online },
     get needsFrame() {
       return !!tube && (!video.requestVideoFrameCallback || tube.material.map.version !== presented)

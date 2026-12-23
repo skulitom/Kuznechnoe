@@ -107,26 +107,6 @@ dialog.computer #dismiss:hover {
     padding: 12px 12px 12px 40px;
   }
 }
-/* Make room for the television beside the monitor, or above it. */
-#app:has(~ .tvScreen.beside) dialog.computer {
-  margin-right: 14px;
-  max-width: calc(100vw - 268px - 42px);
-}
-#app:has(dialog.computer[open]) ~ .tvScreen.beside {
-  --wide: clamp(268px, calc((100vw - 128dvh) - 30px), 440px);
-  inset: 3dvh auto auto max(14px, env(safe-area-inset-left));
-}
-@media (orientation: portrait) {
-  #app:has(~ .tvScreen.beside) dialog.computer {
-    --high: min(150vw, 100dvh - 233px);
-    max-width: 96vw;
-    margin: auto auto 10px;
-  }
-  #app:has(dialog.computer[open]) ~ .tvScreen.beside {
-    --wide: 268px;
-    inset: 11px auto auto calc(50vw - 134px);
-  }
-}
 @media (max-width: 560px), (max-height: 520px) {
   dialog.glass.computer {
     --rim: 8px;
