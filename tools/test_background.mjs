@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { breathe } from '../src/frameBudget.js'
 import { groundCrew } from '../src/groundCrew.js'
+import { outcropSurface } from '../src/outcropShape.js'
+import { bankShapes, openHeath, rockBuffers } from '../src/rockWork.js'
+import { hillRock } from '../src/lookout.js'
 import * as T from 'three'
 import { distantDetail } from '../src/cellMeshes.js'
 import { keepOnCard } from '../src/onCard.js'
@@ -218,7 +221,7 @@ test('the page shapes the ground itself when no worker answers', async t => {
     const worker = { postMessage(message) { this.sent = message; act?.(this) }, terminate() { this.gone = true } }
     return { worker, work: groundCrew(data, ['road'], small, plain, () => worker) }
   }
-  const good = crew(worker => queueMicrotask(() => worker.onmessage({ data: 'tiles' })))
+  const good = crew(worker => queueMicrotask(() => worker.onmessage({ data: ['tiles', 'tiles'] })))
   assert.equal(await good.work.now(), 'tiles')
   assert.ok(good.worker.gone)
   assert.deepEqual(good.worker.sent, [{ ...data, roads: ['road'] }, small])
@@ -230,6 +233,31 @@ test('the page shapes the ground itself when no worker answers', async t => {
   assert.ok(broken.worker.gone && silent.worker.gone)
   assert.deepEqual(await groundCrew(data, [], small, plain, () => { throw new Error('not allowed') }).now(), own)
   assert.deepEqual(await groundCrew(data, [], small, plain, null).now(), own)
+})
+
+test('open rock and heath are the same from the worker and from the page', async () => {
+  globalThis.Worker ??= class {}
+  const data = { lakes: [], streams: [], waterways: [], infill: town.infill }, H = sampler(heights)
+  const own = { banks: bankShapes(H), heath: openHeath(H) }
+  assert.ok(own.banks.every(({ index, position }) => index.length > 3000 && index.every(k => k < position.length / 3)))
+  assert.ok(own.heath.length > 5000 && own.heath.length % 5 === 0 && own.heath.every(Number.isFinite))
+  // The parts come one by one, and the page can use each at once.
+  let worker
+  const crew = groundCrew(data, [], heights, plan, () => worker = { postMessage() {}, terminate() {} })
+  const sent = structuredClone(bankShapes(H)), moved = structuredClone(sent, { transfer: rockBuffers(sent) })
+  assert.equal(sent[0].height.length, 0)
+  worker.onmessage({ data: ['banks', moved] })
+  const banks = await crew.banks()
+  assert.equal(banks, moved)
+  assert.deepEqual(await crew.heath(5), own.heath, 'late, so the page makes it')
+  const there = outcropSurface(hillRock, H, banks[0]), here = outcropSurface(hillRock, H)
+  assert.deepEqual(there.geo.attributes, here.geo.attributes)
+  assert.deepEqual([there.geo.index, there.sparse], [here.geo.index, here.sparse])
+  for (let i = 0; i < 400; i++) {
+    const x = 1068 + i * .1, z = -8 - i * 7.7 % 54
+    assert.equal(there.level(x, z, H(x, z)), here.level(x, z, H(x, z)))
+  }
+  for (const hire of [null, () => { throw new Error('not allowed') }]) assert.deepEqual(await groundCrew(data, [], heights, plan, hire).banks(), own.banks)
 })
 
 test('shapes leave the memory once they are on the graphics card, and come back byte for byte', () => {

@@ -27,11 +27,11 @@ import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
 import { shopWalks } from './shopApproaches.js'
 import { eastWood } from './eastWood.js'
-import { eastGrade, fillBlocks, pineDistance, ridgeOpening, woodlandRoad } from './eastRidge.js'
+import { eastGrade, fillBlocks, ridgeOpening, woodlandRoad } from './eastRidge.js'
 import { pathDistance, sandDistance, trailX } from './ridgeClearings.js'
 import { hollowBlocks } from './hollowPlan.js'
-import { lakeHeath, lakeWood } from './lakeWoods.js'
-import { hikeBlocks, hikeClearing, hikeFloor, hikeHeath } from './hikePlan.js'
+import { lakeWood } from './lakeWoods.js'
+import { hikeBlocks, hikeClearing, hikeFloor } from './hikePlan.js'
 import { hike } from './hike.js'
 import { covers, patch } from './patches.js'
 import { plantQuarryWood } from './quarryWood.js'
@@ -132,14 +132,6 @@ function compileShadows(renderer, scene, sun, ambient) {
 }
 
 slimText(T.ShaderChunk)
-
-// Heather and lichen between the young pines of the hollow.
-const hollowHeath = {
-  box: [1668, 246, 1852, 419],
-  keep: (x, z) => pineDistance(x, z) > -1 && pathDistance(x, z) > 1.9 && sandDistance(x, z) > 0.7,
-  open: 0.075,
-  bare: true,
-}
 
 export async function createWorld(canvas, townData, progress) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
@@ -295,7 +287,7 @@ export async function createWorld(canvas, townData, progress) {
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   await rest()
-  const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast)
+  const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, await ground.banks())
   const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof } = await town(
     scene,
     data,
@@ -414,7 +406,7 @@ export async function createWorld(canvas, townData, progress) {
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, cleared)
   plants.heath = [...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop),
-    ...heath([hollowHeath], null, H), ...heath([hikeHeath], null, H), ...heath(lakeHeath, null, H), ...heath(lovers.sites, lovers.level, cliffTop), ...trackBerries]
+    ...await ground.heath(), ...heath(lovers.sites, lovers.level, cliffTop), ...trackBerries]
   await rest()
   const patches = plantPatches(plants, roads, cleared, streams.inside)
   const atlas = plantAtlas()

@@ -42,7 +42,7 @@ export function inClearing(x, z) {
   return false
 }
 
-export function ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast) {
+export function ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, [hillShape, schoolShape] = []) {
   const ship = rockShip(H, rise, reduced)
   const { sin, cos } = Math
   // Keep the forest clearing independent of the garden on the hill.
@@ -114,8 +114,8 @@ export function ridgeDetails(scene, H, season, assets, plants, roads, reduced, o
     preparedDetail(mesh, 0.4, gridIndex(geo, 2))
     scene.add(mesh)
   }
-  const hillLevel = outcrop(scene, hillRock, H, season, assets)
-  const schoolLevel = schoolRock(scene, H, season, assets, plants, overcast)
+  const hillLevel = outcrop(scene, hillRock, H, season, assets, hillShape)
+  const schoolLevel = schoolRock(scene, H, season, assets, plants, overcast, schoolShape)
   function level(x, z, base) {
     if (z < -505) return schoolLevel(x, z, base)
     if (ruinsZone(x, z)) return ruinsFloor(x, z, base)

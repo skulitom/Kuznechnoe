@@ -2,101 +2,9 @@ import * as T from 'three'
 import { minerals, weathering, bumped } from './granite.js'
 import { preparedDetail } from './cellMeshes.js'
 import { barkFinish } from './undergrowth.js'
+import { outcropSurface } from './outcropShape.js'
 
-// Bedrock on a fine grid turned to face its joints, so that a step falls along a row of
-// corners. Only the squares near or above the ground are kept. `top(x, z, ground)` is
-// the height of the rock and `moss(x, z)` adds growth beyond that in the hollows.
-export function outcropSurface({ box, angle = 0, step = 0.125, top, moss = () => 0 }, H) {
-  const [west, north, east, south] = box, c = Math.cos(angle), s = Math.sin(angle)
-  const x0 = (west + east) / 2, z0 = (north + south) / 2
-  const wide = (Math.abs(c) * (east - west) + Math.abs(s) * (south - north)) / 2
-  const deep = (Math.abs(s) * (east - west) + Math.abs(c) * (south - north)) / 2
-  const cols = Math.ceil((2 * wide) / step / 4) * 4 + 1, rows = Math.ceil((2 * deep) / step / 4) * 4 + 1
-  const place = (i, j) => {
-    const u = i * step - wide, v = j * step - deep
-    return [x0 + c * u - s * v, z0 + s * u + c * v]
-  }
-  const height = new Float32Array(cols * rows).fill(-1e3), relief = new Float32Array(cols * rows).fill(-1)
-  const sample = (i, j) => {
-    const [x, z] = place(i, j), k = j * cols + i
-    if (x < west || x > east || z < north || z > south) return -1e3
-    const ground = H(x, z), y = top(x, z, ground)
-    relief[k] = y - ground
-    height[k] = Math.max(y, ground - 0.3)
-    return relief[k]
-  }
-  // Try every fourth point first, then fill in only where rock is close to the surface.
-  const wideCols = (cols - 1) / 4 + 1, wideRows = (rows - 1) / 4 + 1, near = new Uint8Array(wideCols * wideRows)
-  for (let j = 0; j < wideRows; j++)
-    for (let i = 0; i < wideCols; i++)
-      if (sample(i * 4, j * 4) > -0.8)
-        for (let b = Math.max(0, j - 1); b <= Math.min(wideRows - 1, j + 1); b++)
-          for (let a = Math.max(0, i - 1); a <= Math.min(wideCols - 1, i + 1); a++) near[b * wideCols + a] = 1
-  for (let j = 0; j < rows; j++)
-    for (let i = 0; i < cols; i++)
-      if ((i % 4 || j % 4) && near[Math.round(j / 4) * wideCols + Math.round(i / 4)]) sample(i, j)
-  const shown = (k, n) => {
-    for (const a of [k, k + n, k + n * cols, k + n * cols + n]) if (height[a] < -500) return false
-    for (let b = 0; b <= n; b++) for (let a = 0; a <= n; a++) if (relief[k + a + b * cols] > -0.12) return true
-    return false
-  }
-  const lookup = new Int32Array(height.length).fill(-1), corners = []
-  const vertex = (k) => (lookup[k] < 0 ? ((lookup[k] = corners.length), corners.push(k), lookup[k]) : lookup[k])
-  const faces = (n) => {
-    const index = []
-    for (let j = 0; j + n < rows; j += n)
-      for (let i = 0; i + n < cols; i += n) {
-        const k = j * cols + i
-        if (!shown(k, n)) continue
-        const a = vertex(k), b = vertex(k + n), d = vertex(k + n * cols), e = vertex(k + n * cols + n)
-        index.push(a, d, b, b, d, e)
-      }
-    return index
-  }
-  const full = faces(1), sparse = faces(4)
-  const positions = new Float32Array(corners.length * 3), lay = new Float32Array(corners.length * 3)
-  const reach = Math.max(1, Math.round(0.3 / step))
-  // Compare each corner with the surface around it to find the cracks and the foot of each step.
-  const away = [reach, 0, -reach, 0, 0, reach, 0, -reach]
-  for (let n = 0; n < corners.length; n++) {
-    const k = corners[n], i = k % cols, j = (k - i) / cols, u = i * step - wide, v = j * step - deep
-    const x = x0 + c * u - s * v, z = z0 + s * u + c * v, y = height[k]
-    positions[n * 3] = x
-    positions[n * 3 + 1] = y
-    positions[n * 3 + 2] = z
-    let sum = 0, count = 0
-    for (let q = 0; q < 8; q += 2) {
-      const a = i + away[q], b = j + away[q + 1]
-      if (a < 0 || a >= cols || b < 0 || b >= rows) continue
-      const other = height[b * cols + a]
-      if (other > -500) (sum += other), count++
-    }
-    lay[n * 3] = relief[k]
-    lay[n * 3 + 1] = count ? sum / count - y : 0
-    lay[n * 3 + 2] = moss(x, z)
-  }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.BufferAttribute(positions, 3))
-  geo.setAttribute('lay', new T.BufferAttribute(lay, 3))
-  const Index = corners.length > 65535 ? T.Uint32BufferAttribute : T.Uint16BufferAttribute
-  geo.setIndex(new Index(full, 1))
-  geo.computeVertexNormals()
-  // The walking height uses the same corners as the triangles.
-  function level(x, z, base) {
-    if (x < west || x > east || z < north || z > south) return base
-    const dx = x - x0, dz = z - z0
-    const a = (dx * c + dz * s + wide) / step, b = (dz * c - dx * s + deep) / step
-    const i = Math.floor(a), j = Math.floor(b)
-    if (i < 0 || j < 0 || i >= cols - 1 || j >= rows - 1) return base
-    const k = j * cols + i, u = a - i, v = b - j
-    if (!shown(k, 1)) return base
-    const y = u + v <= 1
-      ? height[k] * (1 - u - v) + height[k + 1] * u + height[k + cols] * v
-      : height[k + cols + 1] * (u + v - 1) + height[k + 1] * (1 - v) + height[k + cols] * (1 - u)
-    return Math.max(base, y)
-  }
-  return { geo, level, sparse: new Index(sparse, 1) }
-}
+export { outcropSurface }
 
 let material
 function outcropMaterial(season, assets) {
@@ -168,8 +76,9 @@ function outcropMaterial(season, assets) {
   return material
 }
 
-export function outcrop(scene, site, H, season, assets) {
-  const { geo, level, sparse } = outcropSurface(site, H)
+// The numbers may be here already, from the worker that shapes the ground.
+export function outcrop(scene, site, H, season, assets, shape) {
+  const { geo, level, sparse } = outcropSurface(site, H, shape)
   const mesh = new T.Mesh(geo, outcropMaterial(season, assets))
   mesh.castShadow = mesh.receiveShadow = true
   preparedDetail(mesh, 0.4, sparse)

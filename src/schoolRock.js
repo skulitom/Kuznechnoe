@@ -5,8 +5,8 @@ import { schoolSite } from './schoolLedges.js'
 import { woodland } from './undergrowth.js'
 import { pineSprays } from './bogForest.js'
 
-export function schoolRock(scene, H, season, assets, plants, overcast) {
-  const level = outcrop(scene, schoolSite, H, season, assets)
+export function schoolRock(scene, H, season, assets, plants, overcast, shape) {
+  const level = outcrop(scene, schoolSite, H, season, assets, shape)
   plantSlope(scene, H, season, assets, plants, overcast, (x, z) => level(x, z, H(x, z)))
   return level
 }
