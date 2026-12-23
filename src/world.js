@@ -94,6 +94,9 @@ import { flow } from './liquid.js'
 import { ledgeBlocks, schoolSite } from './schoolLedges.js'
 import { heath } from './heath.js'
 import { browSite, scarpFaces } from './churchScarp.js'
+import { loversBlocks, loversClearing, loversFaces } from './loversRockPlan.js'
+import { loversRock } from './loversRock.js'
+import { farHills } from './farHills.js'
 import { byTower, gradeTower, ledgeFaces } from './waterTowerPlan.js'
 import { outcrop } from './outcrop.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
@@ -144,7 +147,7 @@ export async function createWorld(canvas, townData, progress) {
   scene.matrixAutoUpdate = false
   skipStill(scene)
   skipHidden(camera)
-  const geography = Promise.all([townData, binary('height'), binary('trees'), binary('stonemason')].map(progress.fetching))
+  const geography = Promise.all([townData, binary('height'), binary('trees'), binary('stonemason'), binary('far')].map(progress.fetching))
   // Start downloads in dependency order. Building projections and canvas
   // paint need source pixels. Ground and product maps only need handles
   // until the first frame, so keep loading those while building the town.
@@ -170,7 +173,7 @@ export async function createWorld(canvas, townData, progress) {
   assets.geology = landscape.load(asset('geo/geology.png'))
   for (const name of ['lemonade', 'korochki']) assets[name] = landscape.load(asset('textures/' + name + '.jpg'))
   foodPhotos(assets)
-  const [data, elevation, trees, stonemason] = await geography
+  const [data, elevation, trees, stonemason, beyond] = await geography
   assets.stonemason = stonemason
   await progress.stage('terrain')
   const raw = new Int16Array(elevation)
@@ -220,6 +223,7 @@ export async function createWorld(canvas, townData, progress) {
   const tracks = snowTracks()
   const shade = treeShade()
   const tiles = turf(scene, raw, grass, season, assets, cover, streams, data.infill, tracks, shade)
+  farHills(scene, raw, beyond, season)
   const levels = waterLevels(data.lakes)
   const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight, camera, climate.fires)
   const materials = outdoorMaterials(climate)
@@ -269,12 +273,13 @@ export async function createWorld(canvas, townData, progress) {
   rocks.push(...pondRocks)
   const gardenPond = findPond(data.lakes)
   const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
-  const crags = cragPlan([...(data.crags ?? []), ...scarpFaces(H), ...ledgeFaces], H, roads.blocked)
+  const crags = cragPlan([...(data.crags ?? []), ...scarpFaces(H), ...ledgeFaces, ...loversFaces(H)], H, roads.blocked)
   const cliffs = cragMeshes(scene, crags, season, assets)
   const cliffTop = (x, z) => crags.level(x, z, H(x, z))
   const churchBrow = outcrop(scene, browSite, cliffTop, season, assets)
-  const cragLevel = (x, z, ground) => churchBrow(x, z, crags.level(x, z, ground))
-  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(),
+  const lovers = loversRock(scene, H, cliffTop, season, overcast, assets, plants)
+  const cragLevel = (x, z, ground) => lovers.level(x, z, churchBrow(x, z, crags.level(x, z, ground)))
+  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(),
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
       Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r))])
   const breeze = { value: 0 }
@@ -304,7 +309,7 @@ export async function createWorld(canvas, townData, progress) {
       onHospital(x, z, 1.3) || onRestHouse(x, z, 0.4) ||
       onFireStation(x, z, 1.3) || fireStationPlot(x, z) ||
       onCorner(x, z, 1.3) || cornerPlot(x, z) || onPineRoad(x, z, 0.5) || farmClearing(x, z) || onMilka(x, z, 0.5) ||
-      bog.opening(x, z) || hikeClearing(x, z) ||
+      bog.opening(x, z) || hikeClearing(x, z) || loversClearing(x, z) ||
       streams.inside(x, z, 1.05) ||
       mask[i + 1] > 58 ||
       mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 118
@@ -348,7 +353,7 @@ export async function createWorld(canvas, townData, progress) {
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, cleared)
   plants.heath = [...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop),
-    ...heath([hollowHeath], null, H), ...heath([hikeHeath], null, H), ...trackBerries]
+    ...heath([hollowHeath], null, H), ...heath([hikeHeath], null, H), ...heath(lovers.sites, lovers.level, cliffTop), ...trackBerries]
   const patches = plantPatches(plants, roads, cleared, streams.inside)
   const atlas = plantAtlas()
   const wild = wildPlants(scene, patches, season, overcast, breeze, small, atlas)
@@ -552,6 +557,7 @@ export async function createWorld(canvas, townData, progress) {
     rockFloor.showRubble(camera.position)
     cliffs.focus(camera.position)
     showHike.update(camera.position)
+    lovers.update(camera.position)
     updateTrain(camera.position, state, camera.projectionMatrix.elements[5] * Math.max(1, canvas.height / 1080))
     updateMarket(camera.position, state, reduced ? null : time)
     updateSunShop(camera.position, state)

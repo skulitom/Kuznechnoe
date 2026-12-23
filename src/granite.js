@@ -111,6 +111,9 @@ export const weathering = `
     rock*=mix(vec3(1.2,.87,.77),mix(vec3(1.01,.98,.95),vec3(.76,.78,.8),smoothstep(.5,.82,kind)),smoothstep(.1,.45,kind));
     // Long exposed rock pales to a pinkish grey, as on the bank above Gagarina.
     rock=mix(mix(vec3(1.05,.995,.955)*dot(rock,vec3(.3,.55,.15)),rock,.62)*1.3,rock,cut);
+    // The granite of Lovers' Rock is a paler grey than the rest.
+    float grey=1.-smoothstep(95.,120.,distance(p.xz,vec2(733.,485.)));
+    rock=mix(rock,vec3(1.03,1.,.955)*dot(rock,vec3(.3,.55,.15))*1.16,.78*grey);
     #ifndef FAR
     // Hairline cracks wander across the blocks.
     float trace=abs(planeMix(crust,p*.23+.4,w).r-.36);

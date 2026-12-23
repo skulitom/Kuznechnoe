@@ -56,6 +56,7 @@ import { inHedge, onStreet as onMolodyozhnaya } from './molodyozhnayaPlan.js'
 import { planted as onYubileynaya } from './yubileynayaPlan.js'
 import { lotMeadow } from './waterTowerPlan.js'
 import { onStadium, schoolClearing, schoolRegrowth } from './stadiumPlan.js'
+import { loversBirch, loversTreeHeight } from './loversRockPlan.js'
 import { powerClearing, onPowerApron } from './substationPlan.js'
 import { inStationYard } from './stationYard.js'
 import { stationClearing } from './stationGardens.js'
@@ -64,6 +65,7 @@ import { onForecourt, onYardDrive, railLocal } from './stationPlan.js'
 import { onPlaza } from './plazas.js'
 import { onTurnLawn } from './gagarinaPlan.js'
 import * as T from 'three'
+import { plantGlade } from './glades.js'
 import { billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
 import { treeIndex } from './fallenSticks.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
@@ -734,43 +736,6 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
         scene.add(bank)
       }
     }
-  // Continue the landscape into haze beyond the edge of the survey.
-  const band = new T.BufferGeometry(),
-    positions = [],
-    colors = [],
-    indexes = []
-  for (let side = 0; side < 4; side++)
-    for (let i = 0; i < dim; i++) {
-      const a = (side * Math.PI) / 2,
-        v = i * cell - 2800
-      const at = (l, t) => [l * Math.cos(a) - t * Math.sin(a), l * Math.sin(a) + t * Math.cos(a)]
-      const [x, z] = at(v, 2800)
-      const y = heights[Math.round((z + 2800) / cell) * dim + Math.round((x + 2800) / cell)] * 0.01
-      const start = positions.length / 3
-      // Beside the trail in the west the wood goes on at the same level, on dark ground.
-      const near = side === 1 ? clamp(5 - Math.abs(v + 760) / 80, 0, 1) : 0
-      const n =
-        0.47 +
-        0.18 * Math.sin(i * 0.06) +
-        0.24 * Math.sin(i * 0.026) +
-        0.12 * Math.sin(i * 0.43) +
-        0.16 * Math.cos(i * 2.27)
-      for (const [factor, h, color] of [
-        [1, y - 0.18, near > .5 ? 0x232a18 : 0x456044],
-        [1.02, y + (14 + n * 12) * (1 - near) + near, near > .5 ? 0x27311d : 0x455f49],
-        [1.24, 42 + 48 * n, 0x566f62],
-        [1.8, 50 + 97 * n, 0x95a69b],
-      ]) {
-        const [X, Z] = at(v * factor, 2800 * factor)
-        positions.push(X, h, Z)
-        colors.push(...new T.Color(color))
-      }
-      if (i > 0) for (let j = start; j < start + 3; j++) indexes.push(j - 4, j - 3, j, j - 3, j + 1, j)
-    }
-  band.setIndex(indexes)
-  band.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-  band.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  scene.add(new T.Mesh(band, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })))
   // One tile for each program, so they can start compiling early.
   return samples.filter(Boolean)
 }
@@ -1230,6 +1195,11 @@ export function forest(
       for (let i = 0; i < 4; i++) rand()
       continue
     }
+    if (!h) {
+      for (let i = 0; i < 4; i++) rand()
+      plantGlade(plants, x, z, treeGround, (u, v, r) => !roads.blocked(u, v, null, r) && !exposed(u, v) && !inChannel(u, v, 0.1))
+      continue
+    }
     // Winter views down the sidings show a low deciduous fringe on the bank
     // and a clear strip between the outermost tracks.
     if (x > 700 && x < 1060 && z > 1070 && z < 1480) {
@@ -1264,7 +1234,8 @@ export function forest(
       else if (stand < -0.39) broad = false
       h *= 0.85 - stand * 0.083 + 0.104 * Math.sin(x * 1.9 - z)
     }
-    h = schoolRegrowth(x, z, h)
+    h = loversTreeHeight(x, z, schoolRegrowth(x, z, h), H(x, z))
+    broad ||= loversBirch(x, z)
     plantTree(pos, x, treeGround(x, z), z, marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H), broad)
     colour.push((broad ? 4 : 0) + Math.floor(rand() * 4), rand(), rand(), rand())
   }
