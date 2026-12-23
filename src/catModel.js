@@ -420,7 +420,7 @@ export function catModel(root, coat, material) {
     for (const pose of legs) pose(rise, stride, cycle, bob, hips, shoulders, forward, bend, inverse, mood, wipe)
     tail(rise, time, rub, bob, hips, lean, mood)
     const blink = Math.max(0, 1 - Math.abs(time % 4.3 - 2.5) * 10)
-    const shut = Math.max(blink, rub, sleep, 0.55 * busy, 0.9 * over, 0.45 * mouth, 0.8 * stretch)
+    const shut = Math.max(blink, rub, sleep, busy, over, 0.45 * mouth, stretch)
     eyes.scale.y = 1 - 0.98 * shut
     closed.visible = shut > 0.73
     eyes.visible = !closed.visible

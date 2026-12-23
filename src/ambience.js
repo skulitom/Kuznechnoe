@@ -23,7 +23,7 @@ import { footVolume, stepSound, stepLevel, splashes, wetStep, takes as stepTakes
 import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
 import { forageSound, forageLevel } from './forageSound.js'
-import { crySound, cryHeard } from './catVoice.js'
+import { cryHeard, cryKinds, crySound, cryTakes } from './catVoice.js'
 import { hearthLevel, hearthRate, hearthWave } from './hearthSound.js'
 import { waterWatch, waterSound, waterGain, waterTakes } from './waterAudio.js'
 import { under } from './dive.js'
@@ -641,13 +641,23 @@ export function walkAmbience(data, state, notify) {
     src.start(context.currentTime + 0.34)
   }
 
+  const cry = (kind, take) => stage.sound('cat' + kind + take, () => crySound(context, kind, take))
+  // The voice belongs to the moving mouth, so have every cry ready, one after
+  // the other, as soon as a cat is about.
+  let catsHeard = false
+  async function expectCats() {
+    if (!active || catsHeard) return
+    catsHeard = true
+    for (let take = 0; take < cryTakes; take++) for (const kind of cryKinds) await cry(kind, take)
+  }
   // A cat speaks up, from where it is.
   async function meow({ kind, take, pitch, ...cat }) {
     if (!active || state.mode !== 'walk') return
     const heard = cryHeard(cat, state, !last?.onRoof && indoors(state.x, state.z))
     if (!heard) return
-    const buffer = await stage.sound('cat' + kind + take, () => crySound(context, kind, take))
-    if (!active) return
+    const now = context.currentTime, buffer = await cry(kind, take)
+    // By then the mouth has shut again.
+    if (!active || context.currentTime - now > .3) return
     stage.play(buffer, { ...heard, rate: pitch })
     lastCry = kind
     cries++
@@ -1077,6 +1087,7 @@ export function walkAmbience(data, state, notify) {
     thunder,
     purr,
     meow,
+    expectCats,
     rockSignal,
     groundShake,
     blast,

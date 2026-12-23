@@ -2997,6 +2997,7 @@ async function start() {
     if (world?.ship.step(s, dt)) dirty = true
     const petting = world?.cats.petting
     const catsMoved = world?.cats.step(s, dt, friends.others, !friends.led)
+    if (world?.cats.about) ambience.expectCats()
     for (const word of world?.cats.words ?? []) ambience.meow(word)
     s.petting = world?.cats.stroked
     if (catsMoved) {

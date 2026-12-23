@@ -91,7 +91,8 @@ function living(c, roll) {
     c.spoke = true
   }
   c.say = (kind, hush = 16) => {
-    if (c.hush > 0 || c.cry || c.sleep > .3) return
+    // Not in its sleep, nor with a paw in its mouth.
+    if (c.hush > 0 || c.cry || c.sleep > .3 || c.wash > .1 || c.act === wash) return
     c.utter(10 * ((Math.floor(c.said / 10) + 1) % 100) + cryKinds.indexOf(kind))
     c.hush = hush * (.8 + .5 * roll())
     c.news = true
@@ -554,7 +555,7 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     if (offered(k.p) && v.begged < 4 && v.beside > 2.2 + 8 * v.begged) {
       v.begged++
       say('plea', 6)
-    } else if (!v.asked && v.beside > 4.5 + 4 * (1 - c.nature.chatty)) {
+    } else if (!v.asked && !c.hush && c.act === sit && v.beside > 4.5 + 4 * (1 - c.nature.chatty)) {
       v.asked++
       if (roll() < .25 + .75 * c.nature.chatty) say('meow')
     }
@@ -842,7 +843,7 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
   const watched = onlookers()
   // What the cats have just said, for whoever is there to hear it.
   const words = []
-  let stroke, closeMotion = false, silence = 0
+  let stroke, closeMotion = false, about = false, silence = 0
   const hushed = () => silence > 0
   const roaming = spots.slice(0, cats.length)
   function nearby(s, floor) {
@@ -890,7 +891,7 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
           Math.abs(s.pitch - stroke.pitch) > 0.2) stroke = null
     }
     let redraw = active
-    closeMotion = false
+    closeMotion = about = false
     // Release routes before picking new ones. Only cats on this walk
     // can make a neighbour turn back, even at a shared starting point.
     roaming.length = 0
@@ -918,6 +919,7 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
       if (here && distance(s, c) < sight) words.push({ ...c.cry, pitch: c.nature.pitch, x: c.x, z: c.z, inside: c === nyusha })
     }
     for (const c of roaming) {
+      if (here && distance(s, c) < sight) about = true
       const moving = c.move(people, dt, stroke?.cat === c || !!c.friend, roaming, { lead, now: s, hushed })
       heard(c)
       if (moving) c.standing()
@@ -931,6 +933,7 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
     const guest = k => flatRoom(k.x, k.z) === 'nyusha' && (k.mine ? s.stairStep === flatStep : Math.abs(k.p.y - nyusha.y) < 1.2)
     const mine = here && s.stairStep === flatStep && !!flatRoom(s.x, s.z)
     if (nyusha.move(dt, stroke?.cat === nyusha || !!nyusha.friend, lead, people.some(guest)) && mine) redraw = true
+    about ||= mine
     if (mine) heard(nyusha)
     else nyusha.spoke = false
     return redraw
@@ -1050,5 +1053,7 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
     at: i => all[i] && { x: all[i].x, y: all[i].y + .36, z: all[i].z },
     get petting() { return !!stroke },
     get closeMotion() { return closeMotion },
+    // Whether one is near enough to be heard.
+    get about() { return about },
   }
 }
