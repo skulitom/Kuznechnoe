@@ -29,11 +29,12 @@ export const photographs = Object.keys(sizes)
 // These have an AVIF that is smaller and still closer to the original than the
 // WebP is (tools/pack_pictures.mjs). The build lists those that are up to date.
 const avif = import.meta.env?.AVIF ?? []
+// These few are published as they are.
+const whole = ['pioner13', 'town', 'station', 'train']
 export function texturePath(name, packed = import.meta.env?.PROD, modern = avif) {
   if (packed && pieces[name]) return 'textures/' + name + '-pieces.webp'
   const path = name === 'ground' ? 'geo/ground' : 'textures/' + name
-  if (packed && name !== 'pioner13') return path + (modern.includes(name) ? '.avif' : '.webp')
-  if (name === 'school') return 'photos/school.jpg'
+  if (packed && !whole.includes(name)) return path + (modern.includes(name) ? '.avif' : '.webp')
   return path + (name === 'spruces' || name === 'foliage' ? '.png' : '.jpg')
 }
 // Maps of the land are not photographs. They keep every pixel.

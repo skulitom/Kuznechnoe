@@ -87,7 +87,7 @@ import { cragPlan } from './cragPlan.js'
 import { cragMeshes } from './crags.js'
 import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
-import { asset, binary, photoURL } from './assets.js'
+import { asset, binary } from './assets.js'
 import { pictures } from './pictures.js'
 import { alone as only, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, programsReady, surfacesOf } from './warmUp.js'
 import { unpainted } from './latePaint.js'
@@ -181,7 +181,7 @@ export async function createWorld(canvas, townData, progress) {
   }
   for (const name of townTextures) if (paints.includes(name)) texture(name, sources)
   for (const name of ['town', 'station', 'school', 'train'])
-    assets[name] = (paints.includes(name) ? sources : townImages).load(name === 'school' ? asset(texturePath(name)) : photoURL(name), decoded(name))
+    assets[name] = (paints.includes(name) ? sources : townImages).load(asset(texturePath(name)), decoded(name))
   for (const name of townTextures) if (!paints.includes(name)) texture(name, townImages)
   for (const name of landscapeTextures) texture(name, landscape)
   // Known from the start, so that they can be sent before the walls are built.

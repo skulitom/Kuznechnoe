@@ -254,6 +254,18 @@ The paint on residential entrance doors is sampled from photo 186259,
 recoloured and combined with reconstructed hinges, handles and trim.
 See src/westHomes.js, src/courts.js, src/masonry.js, src/eastHomes.js, src/terraceHomes.js, src/schoolHomes.js and tools/highway_materials.py in the source edition.
 
+Station, blue train, House of Culture and window reflections. Photographs from
+Wikimedia Commons, cropped, corrected for perspective and used as textures:
+textures/station.jpg by Никич, CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:Кузнечное_вокзал.JPG
+textures/train.jpg by Никич, CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:Электропоезд_ЭТ2МЛ-078_на_станции_Кузнечное.JPG
+textures/town.jpg by Пётр Иванов, public domain
+https://commons.wikimedia.org/wiki/File:Кузнечное_Ровное_ДК_на_ул.Юбилейная.jpg
+textures/school.jpg by Пётр Иванов, public domain
+https://commons.wikimedia.org/wiki/File:Кузнечное_Л,О,_школа.jpg
+https://creativecommons.org/licenses/by-sa/3.0/
+
 Additional roof outlines along the Okunovka road, Privokzalnaya and Zavodskaya
 Microsoft Global ML Building Footprints, Russia tile 120121012, release 2026-11-12
 https://github.com/microsoft/GlobalMLBuildingFootprints
