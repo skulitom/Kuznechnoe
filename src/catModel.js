@@ -147,11 +147,23 @@ export function catLighting() {
 
 // Metres per full four-beat walk. A hind paw lands just before the
 // forepaw on its side steps away, close to its previous footprint.
-export const strideLength = 0.39, turnRadius = 0.21
+// At a trot the diagonal paws move together, and each stride is longer.
+export const strideLength = 0.39, turnRadius = 0.21, trotLength = 0.68
+// Lying down, washing, stretching and so on, each from 0 to 1. The tail goes
+// from -1, low with fright, to 1, straight up in greeting.
+const calm = { lie: 0, sleep: 0, wash: 0, beat: 0, stretch: 0, tail: 0, mouth: 0, run: 0 }
+const { lerp, smoothstep } = T.MathUtils
+// Six seconds of washing: licks at the paw, then three strokes over the ear.
+export const washing = 6
+function washed(beat) {
+  const t = beat % washing, over = smoothstep(t, 3.3, 3.7) * (1 - smoothstep(t, 5.6, 6))
+  const licks = (1 - over) * smoothstep(t, 0, .3)
+  return { over, licks, lap: Math.sin(t * 2 * Math.PI * 3.2), swipe: .5 - .5 * Math.cos((t - 3.6) * 2 * Math.PI * 1.45) }
+}
 const vertical = new T.Vector3(0, 1, 0)
 function leg(root, material, shade, side, front, paws) {
   const limb = group(root)
-  const offset = (side > 0 ? 0.5 : 0) + (front ? 0.8 : 0)
+  const first = side > 0 ? 0.5 : 0
   const anchor = new T.Vector3(), planted = new T.Vector3()
   let last = -1
   function segment(name, color, radius, depth) {
@@ -178,14 +190,15 @@ function leg(root, material, shade, side, front, paws) {
     toes.oval(paws, j * 0.017, 0.019, 0.03 - j * j * 0.006, 0.016, 0.019, 0.021)
   const paw = toes.finish()
   paw.name = (front ? 'fore' : 'hind') + (side > 0 ? 'Left' : 'Right')
-  return (rise, stride, cycle, bob, hips, shoulders, forward, bend, inverse) => {
-    const t = (cycle + offset) % 1
-    const swing = Math.max(0, (t - 0.58) / 0.42)
+  return (rise, stride, cycle, bob, hips, shoulders, forward, bend, inverse, { lie, wash, stretch, run }, wipe) => {
+    const t = (cycle + first + (front ? lerp(0.8, 0.5, run) : 0)) % 1
+    const down = lerp(0.58, 0.44, run)
+    const swing = Math.max(0, (t - down) / (1 - down))
     const arc = Math.sin(Math.PI * swing) ** 2 * stride
-    const lift = (front ? 0.044 : 0.038) * arc
-    const step = strideLength * (0.29 - t + swing * swing * (3 - 2 * swing)) * stride
-    const baseX = side * (front ? 0.046 : 0.084 - 0.018 * rise)
-    const baseZ = front ? 0.122 + 0.03 * rise : 0.049 - 0.181 * rise
+    const lift = (front ? 0.044 : 0.038) * arc * (1 + 0.5 * run)
+    const step = lerp(strideLength, trotLength, run) * (down / 2 - t + swing * swing * (3 - 2 * swing)) * stride
+    const baseX = side * (front ? 0.046 + 0.012 * lie : 0.084 - 0.018 * rise + 0.021 * lie)
+    const baseZ = front ? 0.122 + 0.03 * rise + 0.075 * lie + 0.125 * stretch : 0.049 - 0.181 * rise + 0.01 * lie - 0.03 * stretch
     const angle = bend * step / turnRadius
     let x = baseX * Math.cos(angle) + baseZ * Math.sin(angle) + side * arc * (front ? 0.006 : 0.016)
     let z = baseZ * Math.cos(angle) - baseX * Math.sin(angle) + step * forward
@@ -203,27 +216,37 @@ function leg(root, material, shade, side, front, paws) {
       z += (planted.z - z) * lock
       last = t
     } else last = -1
-    paw.position.set(x, lift, z)
-    paw.rotation.x = 0.24 * arc * Math.cos(Math.PI * swing)
+    // The left forepaw goes to the mouth, and from there over the ear.
+    const raised = front && side > 0 ? wash : 0
+    let y = lift
+    if (raised) {
+      const { over, swipe, lap } = wipe
+      x = lerp(x, lerp(0.02, lerp(0.092, 0.036, swipe), over), raised)
+      y = lerp(y, lerp(0.248 + 0.004 * lap, lerp(0.372, 0.262, swipe), over), raised)
+      z = lerp(z, lerp(0.196, lerp(0.118, 0.186, swipe), over), raised)
+    }
+    paw.position.set(x, y, z)
+    paw.rotation.x = 0.24 * arc * Math.cos(Math.PI * swing) - 1.15 * raised
     paw.rotation.y = angle
 
     // Solve the elbow backwards and the knee forwards. The rear hock
     // folds under the thigh as the paw clears the ground.
-    const topX = front ? side * 0.055 + shoulders : side * 0.064 + hips
-    const topY = front ? 0.252 + bob : 0.153 + rise * 0.097 - bob
-    const topZ = (front ? 0.083 + rise * 0.045 : -0.075 - 0.063 * rise) + 0.18 * (z - baseZ)
-    const endY = lift + (front ? 0.035 : 0.038 + rise * 0.043)
+    const topX = front ? side * 0.055 + shoulders : side * (0.064 + 0.016 * lie) + hips
+    const topY = front ? 0.252 + bob - 0.125 * lie - 0.092 * stretch : 0.153 + rise * 0.097 - bob - 0.042 * lie
+    const topZ = (front ? 0.083 + rise * 0.045 + 0.01 * lie : -0.075 - 0.063 * rise - 0.015 * lie) + 0.18 * (1 - raised) * (z - baseZ)
+    const endY = y + (front ? 0.035 : 0.038 + rise * 0.043 - 0.012 * lie)
     const endZ = z - (front ? 0.014 : 0.067 + lift * 0.4)
     const dy = topY - endY, dz = topZ - endZ
     const length = Math.hypot(dy, dz)
     const bone = front ? 0.125 : 0.117
     const fold = (front ? -1 : 1) * Math.sqrt(Math.max(0.0004, bone * bone - length * length / 4)) / length
-    const midY = T.MathUtils.lerp(front ? 0.117 : 0.07, endY + dy * 0.5 - dz * fold, rise)
-    const midZ = T.MathUtils.lerp(front ? 0.091 : 0.004, endZ + dz * 0.5 + dy * fold, rise)
-    const midX = (topX + x) / 2
+    const bent = Math.max(rise, raised)
+    const midY = lerp(front ? 0.117 - 0.074 * lie : 0.07 - 0.01 * lie, endY + dy * 0.5 - dz * fold, bent)
+    const midZ = lerp(front ? 0.091 + 0.016 * lie : 0.004, endZ + dz * 0.5 + dy * fold, bent)
+    const midX = (topX + x) / 2 + side * (0.02 * lie + 0.026 * raised)
     upper(topX, topY, topZ, midX, midY, midZ)
     shin(midX, midY, midZ, x, endY, endZ)
-    if (heel) heel(x, endY, endZ, x, 0.032 + lift, z)
+    if (heel) heel(x, endY, endZ, x, 0.032 + y, z)
   }
 }
 
@@ -245,15 +268,19 @@ function ringedTail(root, material, fur, dark, tipColor) {
   cap.oval(tipColor, 0, 0, 0, 0.025, 0.025, 0.025)
   const tip = cap.finish()
   plume.boundingSphere = new T.Sphere(new T.Vector3(0, 0.29, -0.13), 0.74)
-  return (rise, time, rub, bob, sway, curve) => {
-    let x = sway, y = 0.082 + rise * 0.163 - bob, z = -0.156 - rise * 0.091
-    const wave = Math.sin(time * 2.1)
+  return (rise, time, rub, bob, sway, curve, { lie, sleep, tail: mood, stretch }) => {
+    let x = sway, y = 0.082 + rise * (0.163 + 0.012 * stretch) - bob - 0.045 * lie, z = -0.156 - rise * 0.091 - 0.062 * lie
+    const glad = Math.max(0, mood), low = Math.max(0, -mood)
+    const wave = Math.sin(time * 2.1) * (1 - sleep)
     for (let i = 0; i <= rings; i++) {
       const t = i / rings
       const curl = 1.33 + 2.9 * t + 0.27 * wave * t * t
       const a = curl * (1 - rise) + rise * (0.15 + 0.33 * Math.sin(time * 1.9 - t * 3) - curve * (0.55 + t))
       const angle = -0.5 * Math.max(0, 1 - 3 * t) + (0.26 + 0.45 * rub) * t ** 4
-      const e = angle * (1 - rise) + rise * (0.47 + 1.6 * t + 0.21 * wave * t)
+      // Straight up with a hooked tip for a friend, and down for a fright.
+      const up = 0.47 + 1.6 * t + 0.21 * wave * t
+      const aim = up + glad * (1.32 + 0.95 * t ** 5 + 0.07 * wave * t - up) + low * (0.62 * t - 0.42 - up)
+      const e = angle * (1 - rise) + rise * aim
       const sa = Math.sin(a), ca = Math.cos(a), se = Math.sin(e), ce = Math.cos(e)
       if (i) {
         x += 0.016 * sa * ce
@@ -354,11 +381,24 @@ export function catModel(root, coat, material) {
   head.finish()
   gaze.finish()
   const closed = lids.finish()
+  // Only drawn while it speaks: the dark of the mouth, a tongue and the chin.
+  const jaw = group(neck, 0, -0.037, 0.098)
+  const lip = sculpt(jaw, material, 'jaw')
+  lip.oval(0x5d2a2b, 0, 0, 0, 0.019, 0.015, 0.013)
+  lip.oval(0xe58d8b, 0, -0.007, 0.004, 0.011, 0.007, 0.012)
+  lip.oval(coat === 'black' ? 0x373440 : cream, 0, -0.016, -0.002, 0.021, 0.008, 0.016)
+  lip.finish()
+  const lick = sculpt(neck, material, 'tongue')
+  lick.oval(0xe58d8b, 0, -0.05, 0.116, 0.009, 0.013, 0.005)
+  const tongue = lick.finish()
 
   const inverse = new T.Matrix4()
-  return (time, look, tilt, rub, phase, rise, stride, cycle, forward = 1, bend = 0) => {
+  return (time, look, tilt, rub, phase, rise, stride, cycle, forward = 1, bend = 0, mood = calm) => {
+    const { lie, sleep, wash, stretch, mouth, run } = mood
+    const wipe = wash > 0 ? washed(mood.beat) : null, busy = wash * (wipe?.licks ?? 0), over = wash * (wipe?.over ?? 0)
+    const breath = Math.sin(time * (3 - 1.6 * sleep)), up = Math.max(rise, 1 - lie)
     const beat = cycle * 2 * Math.PI
-    const bob = 0.005 * Math.sin(beat * 2) * stride
+    const bob = (0.005 + 0.009 * run) * Math.sin(beat * 2) * stride
     // The pelvis and shoulders shift over the supporting paws in turn.
     const hips = -0.009 * Math.sin(beat) * stride
     const shoulders = 0.008 * Math.cos(beat + 0.31) * stride
@@ -367,26 +407,36 @@ export function catModel(root, coat, material) {
       root.updateWorldMatrix(true, false)
       inverse.copy(root.matrixWorld).invert()
     }
-    shadow.scale.set(1 - 0.14 * rise, 1, 1 + 0.26 * rise)
+    shadow.scale.set(1 - 0.14 * rise + 0.12 * lie, 1, 1 + 0.26 * rise + 0.2 * lie + 0.15 * stretch)
     shadow.material.opacity = 1 - 0.27 * rise
-    belly.position.set(hips, 0.157 + 0.079 * rise - bob, -0.043 - 0.014 * rise)
+    belly.position.set(hips, 0.157 + 0.079 * rise - bob - 0.052 * lie - 0.006 * stretch, -0.043 - 0.014 * rise - 0.022 * lie)
     belly.rotation.y = -0.08 * lean - hips * 3
-    belly.scale.set(1 - 0.11 * rise, 1 - 0.36 * rise, 1 + 0.23 * rise)
-    chest.position.set(shoulders, 0.259 - 0.012 * rise + bob, 0.028 + 0.09 * rise)
+    belly.rotation.x = 0.36 * stretch + 0.05 * run * Math.sin(beat * 2 + 1) * stride
+    belly.scale.set(1 - 0.11 * rise + (0.1 + 0.012 * breath) * lie, 1 - 0.36 * rise - (0.35 - 0.014 * breath) * lie, 1 + 0.23 * rise + 0.27 * lie)
+    chest.position.set(shoulders, 0.259 - 0.012 * rise + bob - 0.142 * lie - 0.092 * stretch, 0.028 + 0.09 * rise + 0.052 * lie + 0.022 * stretch)
     chest.rotation.y = 0.11 * lean + shoulders * 4
-    chest.rotation.x = 0.54 * rise
-    chest.scale.y = 1 - 0.14 * rise
-    for (const pose of legs) pose(rise, stride, cycle, bob, hips, shoulders, forward, bend, inverse)
-    tail(rise, time, rub, bob, hips, lean)
+    chest.rotation.x = 0.54 * rise + 0.3 * stretch + 0.4 * lie
+    chest.scale.y = 1 - 0.14 * rise - 0.24 * lie
+    for (const pose of legs) pose(rise, stride, cycle, bob, hips, shoulders, forward, bend, inverse, mood, wipe)
+    tail(rise, time, rub, bob, hips, lean, mood)
     const blink = Math.max(0, 1 - Math.abs(time % 4.3 - 2.5) * 10)
-    const shut = Math.max(blink, rub)
+    const shut = Math.max(blink, rub, sleep, busy, over, 0.45 * mouth, stretch)
     eyes.scale.y = 1 - 0.98 * shut
     closed.visible = shut > 0.73
     eyes.visible = !closed.visible
+    jaw.visible = mouth > 0.03
+    if (jaw.visible) {
+      jaw.scale.set(1 + 0.25 * mouth, 0.3 + 1.05 * mouth, 1)
+      jaw.position.y = -0.033 - 0.012 * mouth
+    }
+    tongue.visible = busy > 0.7 && wipe.lap > -0.2
     neck.position.set(shoulders * 0.5 + lean * 0.024,
-      0.371 - 0.047 * rise + bob * 0.46 + 0.004 * Math.sin(time * 3) + rub * 0.017,
-      0.064 + rise * 0.141 + stride * 0.008)
-    neck.rotation.set(-tilt - rub * 0.16, look, 0.045 * Math.sin(time * 1.47) + rub * (0.17 + 0.12 * Math.sin(phase)), 'YXZ')
+      0.371 - 0.047 * rise + bob * 0.46 + 0.004 * breath + rub * 0.017 - (0.125 + 0.05 * sleep) * lie - 0.075 * stretch - 0.018 * wash,
+      0.064 + rise * 0.141 + stride * 0.008 + (0.096 + 0.02 * sleep) * lie + 0.045 * stretch + 0.012 * wash)
+    // Washing, the head bends to the paw, and leans into it past the ear.
+    const nod = 0.52 * busy + 0.05 * busy * (wipe?.lap ?? 0) + 0.3 * over + 0.22 * sleep * lie - 0.13 * mouth + 0.16 * stretch
+    neck.rotation.set((-tilt - rub * 0.16) * (1 - 0.8 * Math.max(wash, sleep)) + nod, look * (1 - Math.max(wash, sleep)) + 0.24 * over - 0.06 * busy,
+      0.045 * Math.sin(time * 1.47) * up * (1 - sleep) + rub * (0.17 + 0.12 * Math.sin(phase)) + over * (0.24 - 0.2 * (wipe?.swipe ?? 0)) + 0.1 * sleep, 'YXZ')
   }
 }
 

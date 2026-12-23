@@ -211,21 +211,31 @@ export function upperGardens({
 }
 export function roadsideUtility(posts, angle, { frame, H, rod, cable, shade }) {
   const wires = []
-  for (const [j, [x, z]] of posts.entries()) {
-    const { box, local, lamp } = frame(x, H(x, z), z, j < 2 && posts === plotPosts ? -0.19 : angle)
-    box(0, 3.58, 0, 0.185, 7.81, 0.193, 0x8b8980)
-    box(0, 0.37, 0, 0.232, 1.07, 0.249, 0x757368)
-    for (const h of [1.65, 5.68, 6.45, 7.24]) box(0, h, 0, 0.22, 0.047, 0.218, 0x524e47)
-    box(0, 7.051, 0, 1.496, 0.092, 0.108, 0x524f4a)
+  for (const [j, [x, z, lit = j % 2 === 0, lean]] of posts.entries()) {
+    const { box, local: upright, lamp } = frame(x, H(x, z), z, j < 2 && posts === plotPosts ? -0.19 : angle)
+    const local = lean ? (u, h, v) => upright(u + lean * h / 7.4, h, v) : upright
+    if (lean) {
+      // An old timber pole, bound with wire to a short concrete stub.
+      rod(local(0, 0.25, 0), local(0, 7.5, 0), 0.115, 0x7b7062)
+      box(-0.2, 0.55, 0, 0.17, 1.9, 0.2, 0x938f85)
+      for (const h of [0.6, 1.3]) rod(local(0, h - 0.03, 0), local(0, h + 0.03, 0), 0.135, 0x4b463f)
+      rod(local(-0.75, 7.05, 0), local(0.75, 7.05, 0), 0.05, 0x5f574c)
+    } else {
+      box(0, 3.58, 0, 0.185, 7.81, 0.193, 0x8b8980)
+      box(0, 0.37, 0, 0.232, 1.07, 0.249, 0x757368)
+      for (const h of [1.65, 5.68, 6.45, 7.24]) box(0, h, 0, 0.22, 0.047, 0.218, 0x524e47)
+      box(0, 7.051, 0, 1.496, 0.092, 0.108, 0x524f4a)
+    }
     shade(x, z, 0.78, 0.29)
-    if (j % 2 === 0) lamp([0, 5.69, 0], [1.95, 6.49, 0], 0.82)
+    if (lit) lamp([0, 5.69, 0], [1.95, 6.49, 0], 0.82)
     for (const [k, [u, h]] of [
       [-0.592, 7.09],
       [0.58, 7.09],
       [-0.113, 6.45],
     ].entries()) {
-      box(u, h + 0.083, 0, 0.048, 0.183, 0.045, 0x544d44)
-      for (const m of [0, 0.064]) box(u, h + 0.132 + m, 0, 0.124, 0.039, 0.109, 0xaea692)
+      const shift = lean ? lean * h / 7.4 : 0
+      box(u + shift, h + 0.083, 0, 0.048, 0.183, 0.045, 0x544d44)
+      for (const m of [0, 0.064]) box(u + shift, h + 0.132 + m, 0, 0.124, 0.039, 0.109, 0xaea692)
       const end = local(u, h + 0.173, 0)
       const start = wires[k]
       if (start) {

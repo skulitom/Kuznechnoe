@@ -1,0 +1,389 @@
+// How the cats live: their characters, their visits, their voices, and what
+// friends on one walk see and hear of it.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import * as T from 'three'
+import { eastMap } from '../src/eastRidge.js'
+import { sampler } from '../src/landscape.js'
+import { walker } from '../src/walk.js'
+import { roadIndex } from '../src/roads.js'
+import { albumCats, cats, neighbourhoodCats } from '../src/cats.js'
+import { catModel, strideLength, trotLength, washing } from '../src/catModel.js'
+import { acts, comfort, doze, fright, lie, natures, offered, pastime, sit, wash, welcome } from '../src/catNature.js'
+import { cries, cryHeard, cryKinds, cryRange, crySound, cryTakes, cryWave, mouthAt } from '../src/catVoice.js'
+import { readCats } from '../src/sharedCats.js'
+import { bandpass, dice } from '../src/synth.js'
+
+const town = eastMap(JSON.parse(readFileSync('public/geo/town.json')))
+const raw = readFileSync('public/geo/height.bin')
+const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
+const roads = roadIndex(town.roads), tick = 1 / 30
+const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+
+// Somebody a few steps from the place where one of the cats starts out.
+function meet(name, x, z, { seed = 5, land = true, ...more } = {}) {
+  const home = cats.find(c => c.name === name)
+  const s = { mode: 'walk', x: home.x + x, z: home.z + z, yaw: 0, pitch: 0, jump: 0, crouch: 0, stairStep: 0, season: 1, weather: 'clear', timeOfDay: 'daytime', ...more }
+  const player = walker(town, s, true, H, H)
+  // The walker stands up when it starts.
+  s.crouch = more.crouch ?? 0
+  const pets = neighbourhoodCats(new T.Scene(), H, roads, dice(seed))
+  const open = (a, b) => { const at = player.start(a, b, 0); return !at.error && !at.offset }
+  if (land) pets.explore({ open, level: player.surface })
+  const cat = () => {
+    const at = pets.locations(s).find(c => c.name === name)
+    return { ...pets.status({ ...s, x: at.x, z: at.z }, H), x: at.x, z: at.z, distance: far(at, s) }
+  }
+  const said = []
+  let last = cat()
+  const run = (seconds, each = () => {}, more = {}) => {
+    for (let t = 0; t < seconds; t += tick) {
+      if (each(t) === false) return true
+      pets.step(s, tick, more.friends)
+      said.push(...pets.words.map(w => ({ ...w })))
+      const now = cat()
+      assert.ok(open(now.x, now.z), `${name} at ${now.x}, ${now.z}`)
+      assert.ok(far(now, last) < 3.6 * tick, `${name} jumped ${far(now, last)}`)
+      assert.ok(Math.abs(now.y - last.y) < .06, `${name} rose ${now.y - last.y}`)
+      last = now
+    }
+  }
+  const comes = () => run(60, () => !(cat().visiting && !cat().walking && cat().distance < 1.15))
+  const stroll = (dx, dz, seconds, pace = 3.8) => run(seconds, () => {
+    const d = Math.hypot(dx, dz), to = [s.x + dx / d * pace * tick, s.z + dz / d * pace * tick]
+    if (open(...to)) [s.x, s.z] = to
+  })
+  return { s, pets, player, cat, run, comes, stroll, said, home }
+}
+
+test('every cat has a character of its own', () => {
+  assert.deepEqual(Object.keys(natures).sort(), albumCats.map(c => c.name).sort())
+  assert.equal(new Set(Object.values(natures).map(n => Object.values(n).join())).size, albumCats.length)
+  for (const { bold, chatty, lazy, pitch } of Object.values(natures)) {
+    for (const v of [bold, chatty, lazy]) assert.ok(v > 0 && v <= 1)
+    assert.ok(pitch > .75 && pitch < 1.3)
+  }
+})
+
+test('cats lie down where it is warm and dry, and the lazy ones for longest', () => {
+  const at = more => comfort({ season: 1, weather: 'clear', timeOfDay: 'daytime', ...more })
+  for (const bad of [{ weather: 'rain' }, { weather: 'thunderstorm' }, { weather: 'snow' }, { season: 3 }]) assert.equal(at(bad), 0)
+  assert.ok(at() > at({ weather: 'overcast' }) && at({ timeOfDay: 'evening' }) > at({ timeOfDay: 'night' }))
+  const day = { season: 1, weather: 'clear', timeOfDay: 'daytime' }, random = dice(7)
+  const asleep = (name, s) => Array.from({ length: 900 }, () => pastime(natures[name], s, random)).filter(p => p.act === lie || p.act === doze).length
+  assert.ok(asleep('Sonya', day) > 2 * asleep('Metel', day) && asleep('Metel', day) > 0)
+  assert.equal(asleep('Sonya', { ...day, season: 3 }), 0)
+  for (let i = 0; i < 300; i++) {
+    const { act, seconds } = pastime(natures.Barsik, day, random)
+    assert.ok(acts[act] && seconds >= 3 && seconds < 60)
+  }
+})
+
+test('standing still, crouching and sausage win a cat over, each to its own degree', () => {
+  const calm = { still: 9, crouch: false, food: false }
+  assert.ok(welcome(natures.Ryzhik, calm).reach > welcome(natures.Busya, calm).reach)
+  assert.equal(welcome(natures.Ryzhik, { ...calm, still: .1 }), undefined)
+  assert.equal(welcome(natures.Sima, calm), undefined)
+  assert.ok(welcome(natures.Sima, { ...calm, crouch: true }) && welcome(natures.Sima, { ...calm, food: true }))
+  assert.ok(fright(natures.Sima) > 1.5 * fright(natures.Ryzhik))
+  assert.ok(offered({ food: 'sosiski', foodLeft: 2 }) && offered({ food: 'sosiski', left: 1 }))
+  assert.ok(!offered({ food: 'sosiski', foodLeft: 0 }) && !offered({ food: 'alenka', foodLeft: 3 }) && !offered({}))
+})
+
+test('a friendly cat comes up, stays for a while and goes back to its own way', () => {
+  const { cat, run, comes, said, pets, s } = meet('Ryzhik', 3, 2.5)
+  assert.ok(comes(), 'it comes')
+  const at = cat()
+  assert.ok(at.distance > .85)
+  // It has turned to whoever it came to see.
+  s.yaw = Math.atan2(s.x - at.x, s.z - at.z)
+  s.pitch = .4
+  assert.equal(pets.action(s, H)?.name, 'Ryzhik')
+  assert.ok(run(100, () => cat().visiting), 'and leaves')
+  assert.ok(said.length && said.length < 7, said.length + ' cries')
+  run(12)
+  assert.ok(!cat().visiting)
+})
+
+test('a cat follows a walker over open ground and finds the way home', () => {
+  for (const [name, dx, dz] of [['Marusya', -1, 1], ['Persik', -1, .4], ['Ryzhik', 1, -2.2]]) {
+    const { cat, run, comes, stroll } = meet(name, 3, 2.5, { seed: 11 })
+    assert.ok(comes(), name + ' comes')
+    const from = cat()
+    stroll(dx, dz, 5)
+    assert.ok(cat().visiting && cat().distance > 2.5, name)
+    run(5)
+    assert.ok(cat().distance < 2.6 && far(cat(), from) > 8, `${name} came along ${far(cat(), from)}`)
+    assert.ok(run(200, () => cat().visiting), name + ' goes home')
+  }
+})
+
+test('a cat lets go of somebody who goes indoors, into the water or far away at once', () => {
+  for (const change of [{ swimming: true }, { x: 0, z: 0 }]) {
+    const { s, cat, run, comes } = meet('Marusya', 3, 2.5, { seed: 11 })
+    assert.ok(comes())
+    Object.assign(s, change)
+    run(1)
+    assert.ok(run(90, () => cat().visiting))
+  }
+})
+
+test('running at a cat sends it off, and a walk past does not', () => {
+  const past = pace => {
+    const { cat, stroll, home } = meet('Barsik', -9, .8, { seed: 3, land: false })
+    const from = cat()
+    assert.ok(far(from, home) < .1)
+    let fled = false
+    for (let i = 0; i < 12; i++) {
+      stroll(1, 0, .25, pace)
+      fled ||= cat().doing === 'dash'
+    }
+    return fled
+  }
+  assert.ok(past(8) && !past(3.8))
+})
+
+test('a shy cat stays away until somebody crouches or brings something, and warms up to them', () => {
+  const alone = meet('Sima', 4, 3)
+  alone.run(25, () => assert.ok(!alone.cat().visiting))
+  assert.ok([1, 2, 3, 4].filter(seed => meet('Sima', 4, 3, { crouch: 1, seed }).comes()).length > 1)
+  const { s, cat, comes, pets, run, said } = meet('Sima', 4, 3, { food: 'sosiski', foodLeft: 3 })
+  assert.ok(comes())
+  run(9)
+  assert.ok(said.some(w => w.kind === 'plea'), 'it asks for the sausage')
+  s.yaw = Math.atan2(s.x - cat().x, s.z - cat().z)
+  s.pitch = .4
+  assert.ok(pets.pet(s, H, 'sosiski'))
+  run(4.7)
+  assert.ok(!pets.petting && cat().visiting && cat().distance < 1.3)
+})
+
+test('petting stops a visiting cat where it is, whatever it was doing', () => {
+  const { s, cat, comes, run, pets } = meet('Ryzhik', 3, 2.5)
+  assert.ok(comes())
+  assert.ok(run(60, () => cat().doing === 'sit'), 'it finds something to do')
+  s.yaw = Math.atan2(s.x - cat().x, s.z - cat().z)
+  s.pitch = .4
+  assert.ok(pets.pet(s, H))
+  run(1)
+  const held = cat()
+  run(1)
+  assert.deepEqual([cat().x, cat().z], [held.x, held.z])
+  assert.ok(cat().petting && !cat().walking)
+})
+
+// The town as somebody at (x, z) finds it, with every cat about its own business.
+function watch(x, z, seed, more) {
+  const s = { mode: 'walk', x, z, yaw: 0, pitch: 0, jump: 0, crouch: 0, stairStep: 0, season: 1, weather: 'clear', timeOfDay: 'daytime', ...more }
+  const player = walker(town, s, true, H, H), pets = neighbourhoodCats(new T.Scene(), H, roads, dice(seed))
+  pets.explore({ open: (a, b) => { const at = player.start(a, b, 0); return !at.error && !at.offset }, level: player.surface })
+  return { s, pets }
+}
+
+test('two cats that see each other stop and stare, then go their ways', () => {
+  const { s, pets } = watch(1204, 60, 4), at = name => pets.locations(s).find(c => c.name === name)
+  let stared = 0
+  for (const link of [0, 3, 5, 6, 8, 9]) {
+    // Two cats, twelve metres apart, walk towards each other along one path.
+    pets.hear([[0, link, 1, 40, 0, 400, 1], [2, link, 0, 160, 0, 400, 1]], s, true)
+    const still = [0, 0]
+    let longest = 0, before = [at('Ryzhik'), at('Dymok')]
+    assert.ok(far(...before) > 6)
+    for (let i = 0; i < 30 * 25; i++) {
+      pets.step(s, tick)
+      const now = [at('Ryzhik'), at('Dymok')]
+      now.forEach((c, j) => { still[j] = far(c, before[j]) < 1e-9 ? still[j] + tick : 0 })
+      if (far(...now) < 8) longest = Math.max(longest, Math.min(...still))
+      before = now
+    }
+    if (longest > 2) stared++
+    assert.ok(longest < 14, 'they carry on')
+    // By then they do not care about each other any more.
+    pets.hear([[0, 1, 1, 0, 0, 400, 1], [2, 2, 1, 0, 0, 400, 1]], s, true)
+    for (let i = 0; i < 90 * 5; i++) pets.step(s, .2)
+  }
+  assert.ok(stared > 1, stared + ' of 6')
+})
+
+test('cats speak now and then, softly, from where they are', () => {
+  const { s, pets } = watch(1206, 80, 9), times = [], kinds = new Set()
+  for (let i = 0; i < 40 * 60 * 20; i++) {
+    // Look a different cat up every minute, and keep a few steps away.
+    if (i % 1200 === 0) {
+      const at = pets.locations(s)[i / 1200 % cats.length]
+      s.x = at.x + 6
+      s.z = at.z + 2
+    }
+    pets.step(s, .05)
+    for (const { kind, take, x, z } of pets.words) {
+      assert.ok(pets.about, 'the cries have been prepared')
+      assert.ok(cryKinds.includes(kind) && take < cryTakes && Math.hypot(x - s.x, z - s.z) < 42)
+      times.push(i * .05)
+      kinds.add(kind)
+    }
+  }
+  assert.ok(times.length > 5 && times.length < 60, times.length + ' cries in forty minutes')
+  assert.ok(kinds.size > 1)
+  times.slice(1).forEach((t, i) => assert.ok(t - times[i] > 3))
+
+  const at = (x, z, more) => cryHeard({ x, z }, { x: 0, z: 0, yaw: 0 }, more)
+  assert.ok(at(1, 0).level < .3 && at(1, 0).level > 3 * at(20, 0).level && at(cryRange + 1, 0) === undefined)
+  assert.ok(at(6, 0).pan > .3 && at(-6, 0).pan < -.3 && Math.abs(at(0, 6).pan) < .01)
+  assert.ok(at(3, 0, true).level < .5 * at(3, 0).level && at(3, 0, true).dull < 1000)
+  assert.equal(cryHeard({ x: 1, z: 0, inside: true }, { x: 0, z: 0, yaw: 0 }, false), undefined)
+})
+
+test('a cry has the pitch and the mouth of a cat, and starts and ends in silence', async () => {
+  const context = { createBuffer: (_, length, rate) => { const wave = new Float32Array(length); return { duration: length / rate, getChannelData: () => wave } } }
+  for (const kind of cryKinds) {
+    const takes = []
+    for (let take = 0; take < cryTakes; take++) {
+      const buffer = await crySound(context, kind, take), wave = buffer.getChannelData(0), rate = 24000
+      assert.ok(buffer.duration > .35 && buffer.duration < 1.3)
+      const peak = wave.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+      assert.ok(peak > .1 && peak < .81, `${kind} ${peak}`)
+      assert.ok(Math.abs(wave[0]) < .002 && Math.abs(wave.at(-1)) < .002)
+      const energy = hertz => { const f = bandpass(hertz, 2, rate); return wave.reduce((sum, v) => sum + f(v) ** 2, 0) }
+      // The body of a meow lies between 500 and 2500 Hz, without a boom or a hiss.
+      const body = energy(600) + energy(1200) + energy(2000)
+      // The trill starts lower, with the mouth shut.
+      assert.ok(energy(130) < (kind === 'trill' ? .08 : .01) * body && energy(8000) < .03 * body, kind)
+      takes.push(wave.join())
+    }
+    assert.equal(new Set(takes).size, cryTakes, 'no two takes are alike')
+    assert.ok(mouthAt(kind, 0) < .1 && mouthAt(kind, 9) < .2)
+  }
+  assert.ok(mouthAt('meow', .4 * cries.meow.seconds) > .9 && mouthAt('trill', .2) < .1)
+  const steps = [...cryWave('mew', 0)]
+  assert.ok(steps.length > 3, 'it is drawn in slices')
+})
+
+test('no pose sinks into the ground or comes apart', () => {
+  const body = new T.Group(), pose = catModel(body, 'ginger', new T.MeshLambertMaterial()), box = new T.Box3(), part = new T.Box3()
+  const calm = { lie: 0, sleep: 0, wash: 0, beat: 0, stretch: 0, tail: 0, mouth: 0, run: 0 }
+  const look = (rise, mood, stride = 0, cycle = 0) => {
+    pose(1, 0, 0, 0, 0, rise, stride, cycle, 1, 0, { ...calm, ...mood })
+    body.updateMatrixWorld(true)
+    box.makeEmpty()
+    body.traverseVisible(o => { if (o.isMesh && o.material.isMeshLambertMaterial) box.union(part.setFromObject(o, true)) })
+    return { low: box.min.y, high: box.max.y, long: box.max.z - box.min.z }
+  }
+  const sitting = look(0, {}), standing = look(1, {})
+  for (const [name, rise, mood, stride] of [['lying', 0, { lie: 1 }], ['asleep', 0, { lie: 1, sleep: 1 }], ['stretching', 1, { stretch: 1 }], ['calling', 0, { mouth: 1 }],
+    ...Array.from({ length: 12 }, (_, i) => ['washing', 0, { wash: 1, beat: i * washing / 12 }]), ...Array.from({ length: 10 }, (_, i) => ['trotting', 1, { run: 1 }, 1, i / 10])]) {
+    const { low, high } = look(rise, mood, stride)
+    // The soft belly of a cat that lies down goes a little into the grass.
+    assert.ok(low > -.035 && low < .02, `${name}: ${low}`)
+    assert.ok(high > .25 && high < .85, `${name}: ${high}`)
+  }
+  assert.ok(look(0, { lie: 1 }).high < sitting.high - .1)
+  assert.ok(look(1, { tail: 1 }).high > standing.high && look(1, { tail: -1 }).high < standing.high)
+  assert.ok(look(1, { stretch: 1 }).long > standing.long)
+})
+
+test('the paws keep to the ground at a trot, two by two', () => {
+  const body = new T.Group(), pose = catModel(body, 'ginger', new T.MeshLambertMaterial())
+  const mood = { lie: 0, sleep: 0, wash: 0, beat: 0, stretch: 0, tail: 0, mouth: 0, run: 1 }
+  const paws = ['hindRight', 'foreRight', 'hindLeft', 'foreLeft'].map(name => body.getObjectByName(name))
+  for (let i = 0; i < 100; i++) {
+    body.position.z = trotLength * i / 100
+    pose(0, 0, 0, 0, 0, 1, 1, i / 100, 1, 0, mood)
+    const up = paws.map(p => p.position.y > 1e-6)
+    assert.equal(up[0], up[3])
+    assert.equal(up[1], up[2])
+  }
+  assert.ok(trotLength > 1.5 * strideLength)
+})
+
+for (const seed of [1, 2, 3, 4]) test('friends see the same visit and hear the same cries, ' + seed, t => {
+  t.mock.method(Math, 'random', dice(seed))
+  const home = cats[0], S = (x, z, more) => ({ mode: 'walk', x: home.x + x, z: home.z + z, yaw: 0, pitch: 0, jump: 0, stairStep: 0, season: 1, weather: 'clear', timeOfDay: 'daytime', ...more })
+  const h = S(24, -18), g = S(3, 2.5), player = walker(town, h, true, H, H)
+  const land = { open: (x, z) => { const at = player.start(x, z, 0); return !at.error && !at.offset }, level: player.surface }
+  const [host, guest] = [1, 2].map(() => neighbourhoodCats(new T.Scene(), H, roads))
+  host.explore(land)
+  guest.explore(land)
+  const as = (p, slot) => ({ x: p.x, z: p.z, yaw: p.yaw, y: H(p.x, p.z), slot })
+  const at = (town, s) => town.locations(s).find(c => c.name === 'Ryzhik')
+  let next = 0, soon = 0, visited = 0, worst = 0
+  const heard = [[], []]
+  for (const text of host.news()) guest.hear(readCats(text), g, true)
+  for (let i = 0; i < 30 * 150; i++) {
+    // The guest stands, walks off and stands again.
+    const t = i * tick
+    if (t > 40 && t < 45 && land.open(g.x + .05, g.z - .116)) {
+      g.x += .05
+      g.z -= .116
+    }
+    host.step(h, tick, [as(g, 1)], true)
+    guest.step(g, tick, [as(h, 0)], false)
+    next -= tick
+    soon -= tick
+    if (next < 0 || host.stirred || (soon < 0 && host.visiting)) {
+      const news = host.news(next >= 0)
+      for (const text of news) {
+        const list = readCats(text)
+        assert.ok(list, text)
+        guest.hear(list, g, false)
+      }
+      soon = .2
+      if (next < 0) next = 1
+    }
+    for (const [k, town] of [host, guest].entries()) for (const w of town.words) if (Math.hypot(w.x - g.x, w.z - g.z) < 20 && Math.hypot(w.x - h.x, w.z - h.z) < 40) heard[k].push(w.kind + w.take)
+    if (host.visiting) visited++
+    if (t > 2) worst = Math.max(worst, far(at(host, h), at(guest, g)))
+  }
+  assert.ok(visited > 200, 'the cat visits the guest: ' + visited)
+  assert.ok(worst < 2.4, 'never far apart: ' + worst.toFixed(2))
+  assert.ok(far(at(host, h), at(guest, g)) < 1.2)
+  assert.ok(heard[0].length)
+  assert.deepEqual(heard[1], heard[0])
+})
+
+test('when the host leaves in the middle of a visit, the cat finds its own way back', t => {
+  t.mock.method(Math, 'random', dice(6))
+  const home = cats[0], s = { mode: 'walk', x: home.x + 3, z: home.z + 2.5, yaw: 0, pitch: 0, jump: 0, stairStep: 0, season: 1, weather: 'clear', timeOfDay: 'daytime' }
+  const player = walker(town, s, true, H, H), [host, guest] = [1, 2].map(() => neighbourhoodCats(new T.Scene(), H, roads))
+  for (const town of [host, guest]) town.explore({ open: (x, z) => { const at = player.start(x, z, 0); return !at.error && !at.offset }, level: player.surface })
+  const at = town => town.locations(s).find(c => c.name === 'Ryzhik')
+  for (let i = 0, after = 0; i < 30 * 60 && after < 30 * 6; i++) {
+    host.step(s, tick)
+    if (host.visiting) after++
+  }
+  for (const text of host.news()) guest.hear(readCats(text), s, true)
+  assert.ok(host.visiting && guest.visiting && far(at(host), at(guest)) < .2)
+  let last = at(guest)
+  for (let i = 0; i < 30 * 200 && guest.visiting; i++) {
+    guest.step(s, tick)
+    const now = at(guest)
+    assert.ok(far(now, last) < 3.6 * tick)
+    last = now
+  }
+  assert.ok(!guest.visiting)
+})
+
+test('word of a visit is short, and nonsense is turned away', () => {
+  const row = '1,2,1,0,0,0,5,2,31,62345,40123'
+  assert.deepEqual(readCats(row)[0].slice(7), [2, 31, 62345, 40123])
+  assert.ok(readCats('1,2,1,0,0,0,5') && readCats('1,2,1,0,0,0,5,3,0'))
+  for (const bad of ['1,2,1,0,0,0,5,2', '1,2,1,0,0,0,5,9,0', '1,2,1,0,0,0,5,2,1000', row + ',1', '1,2,1,0,0,0,5,2,31,62345', '1,2,1,0,0,0,5,2,31,-5,3', '1,2,1,0,0,0,5,2,31,999999,3'])
+    assert.equal(readCats(bad), undefined, bad)
+})
+
+test('a cat has its mouth free when it speaks', () => {
+  let spoken = 0
+  for (const [name, seed] of [['Ryzhik', 1], ['Ryzhik', 2], ['Marusya', 3], ['Marusya', 4], ['Persik', 5], ['Persik', 6]]) {
+    const { cat, comes, run, said } = meet(name, 3, 2.5, { seed })
+    assert.ok(comes())
+    let before = said.length
+    run(35, () => {
+      if (said.length > before) {
+        spoken++
+        assert.ok(!['wash', 'doze'].includes(cat().doing), cat().doing)
+      }
+      before = said.length
+    })
+  }
+  assert.ok(spoken > 2, 'they ask for attention: ' + spoken)
+})

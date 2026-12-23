@@ -4,6 +4,7 @@ import { onLakePlots } from './zaozyornayaPlan.js'
 import { onShkolnayaFloor, onShkolnayaPlots } from './shkolnayaPlan.js'
 import { onAlmazFloor, onAlmazPlots } from './almazPlan.js'
 import { onGardenFloor, onGardenStreets } from './gardenStreetsPlan.js'
+import { onMiddleFloor, onMiddlePlots } from './tsentralnayaHomesPlan.js'
 import { onLadozhskaya } from './ladozhskayaPlan.js'
 import { streetLawn as youthLawn, trodden as youthTrodden } from './molodyozhnayaPlan.js'
 import { trodden as jubileeTrodden } from './yubileynayaPlan.js'
@@ -225,7 +226,7 @@ export function plantPatches(plants, roads, walks, wet) {
       const margin = trackMargin(x, z)
       const stand = floor(x / 3) * 2048 + floor(z / 3)
       const wild = t < 0.18 && h > 0.42 && margin > 1 && !wood.has(stand) &&
-        !centreMeadow(x, z) && !mownLawn(x, z) && !streetLawn(x, z) && !youthLawn(x, z) && !onLakePlots(x, z) && !onShkolnayaPlots(x, z) && !onAlmazPlots(x, z) && !onGardenStreets(x, z) && !onLadozhskaya(x, z) && !nearSlab(x, z, 3.4) && Math.hypot(x + 839.8, z + 1512.95) > 6 && !gardenMargin(x, z) && !cornerView(x, z) && !roads.blocked(x, z, null, 1.15)
+        !centreMeadow(x, z) && !mownLawn(x, z) && !streetLawn(x, z) && !youthLawn(x, z) && !onLakePlots(x, z) && !onShkolnayaPlots(x, z) && !onAlmazPlots(x, z) && !onGardenStreets(x, z) && !onMiddlePlots(x, z) && !onLadozhskaya(x, z) && !nearSlab(x, z, 3.4) && Math.hypot(x + 839.8, z + 1512.95) > 6 && !gardenMargin(x, z) && !cornerView(x, z) && !roads.blocked(x, z, null, 1.15)
       let kind, size
       if (wild) {
         kind = u < 0.42 ? 'pine' : 'brush'
@@ -248,7 +249,7 @@ export function plantPatches(plants, roads, walks, wet) {
         (size > 0.56 && switchClearing(x, z)) ||
         margin < spread ||
         roads.blocked(x, z, null, spread) ||
-        wet(x, z, 0.11) || trodden(x, z) || youthTrodden(x, z) || jubileeTrodden(x, z) || onShkolnayaFloor(x, z, spread) || onAlmazFloor(x, z, spread) || onGardenFloor(x, z, spread)
+        wet(x, z, 0.11) || trodden(x, z) || youthTrodden(x, z) || jubileeTrodden(x, z) || onShkolnayaFloor(x, z, spread) || onAlmazFloor(x, z, spread) || onGardenFloor(x, z, spread) || onMiddleFloor(x, z, spread)
       )
         continue
       occupied.add(cell)

@@ -37,7 +37,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   const doors = sharedDoors(s)
   // Time left for a friend's door to swing into this player, until the next
   // word about the cats, and until which moment they may be moved in sight.
-  let swinging = 0, catNews = 0, settling = 0
+  let swinging = 0, catNews = 0, catSteps = 0, settling = 0
   const playerName = slot => tr('Игрок ', 'Player ') + (slot + 1)
   const number = slot => `<i class="playerNumber" style="--jacket:${markerColor(slot)}">${slot + 1}</i>`
   const hud = document.createElement('div')
@@ -684,6 +684,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       resume(world && lastGroup())
     },
     get others() { return others },
+    // Somebody else decides what the cats do.
+    get led() { return others.length > 0 && !party.leads },
     // Nobody is on the map of someone who hides, and they are on nobody's.
     get shown() { return s.hid ? [] : others.filter(p => !p.hid) },
     get waving() { return others.some(p => visitors.get(p.slot).incoming > 0) },
@@ -712,9 +714,16 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
           invalidate()
         }
       }
-      if (party.leads && (catNews -= dt) < 0) {
-        catNews = 1
-        party.tellCats(world.cats.news())
+      // Every second where all of them are. A change of mind is told at once,
+      // and a cat that comes along with somebody a few times a second.
+      if (party.leads) {
+        catNews -= dt
+        catSteps -= dt
+        if (catNews < 0 || world.cats.stirred || (catSteps < 0 && world.cats.visiting)) {
+          party.tellCats(world.cats.news(catNews >= 0))
+          catSteps = .2
+          if (catNews < 0) catNews = 1
+        }
       }
       if (s.mode === 'walk') {
         // Looking around doesn't move the feet. Also get jumps and item

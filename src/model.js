@@ -120,10 +120,12 @@ import { outskirtWoods } from './outskirtWoods.js'
 import { almazRoad, almazStreet } from './almaz.js'
 import { isAlmazHouse, markHouse, onAlmazFloor, onAlmazPlots } from './almazPlan.js'
 import { gardenRoad, gardenStreets } from './gardenStreets.js'
+import { middlePaving, middleRoad, tsentralnayaHomes } from './tsentralnayaHomes.js'
+import { isMiddleHome } from './tsentralnayaHomesPlan.js'
 import { isGardenStreetHouse, lakeLevel, onGardenFloor, onGardenStreets } from './gardenStreetsPlan.js'
 import { oldSouth } from './outskirts.js'
 import { southRoadside } from './southRoad.js'
-import { isRoadHouse, smoothTar } from './southRoadPlan.js'
+import { isRoadHouse, smoothTar, wornTar } from './southRoadPlan.js'
 import { molodyozhnayaFences, molodyozhnayaRoad, molodyozhnayaStreet } from './molodyozhnayaStreet.js'
 import { yubileynayaFence, yubileynayaRoad, yubileynayaStreet } from './yubileynayaStreet.js'
 import { annexeId, schoolAnnexe } from './schoolAnnexe.js'
@@ -336,7 +338,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       return
     if (
       kind === 'kindergarten' ||
-      plots.has(id) || isLaneHouse(id) || isLakeHouse(id) || isLadozhskayaHouse(id) || isShkolnayaHouse(id) || isAlmazHouse(id) || isGardenStreetHouse(id) || isRoadHouse(id) ||
+      plots.has(id) || isLaneHouse(id) || isLakeHouse(id) || isLadozhskayaHouse(id) || isShkolnayaHouse(id) || isAlmazHouse(id) || isGardenStreetHouse(id) || isMiddleHome(id) || isRoadHouse(id) ||
       isGarage(id) ||
       id === shopId ||
       id === bathId ||
@@ -492,7 +494,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       const kind = surface === 'asphalt' ? (nominal < 2.4 ? undefined : 'hard') : surface && 'soft'
       dy = pavementLevel(points, width, dy, kind)
       // The third kind of asphalt is the smooth old coat of the southern road.
-      if (surface && nominal <= 9) paths.add(sections, nominal, dy, surface, ...color === smoothTar ? [0x8d8b88, 2] : [color, +(batch !== asphalt)])
+      if (surface && nominal <= 9) paths.add(sections, nominal, dy, surface, ...color === smoothTar ? [0x8d8b88, 2] : color === wornTar ? [0x7d7770, 2] : [color, +(batch !== asphalt)])
       if (surface) edges.strip(sections, width, dy, surface)
     }
     let prev,
@@ -808,7 +810,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     if (zelyonayaRoad(line, name, w, { strip, gravel, footway, boulder })) continue
     if (zaozyornayaRoad(line, name, w, { strip, gravel, footway, asphalt, boulder })) continue
     if (ladozhskayaRoad(line, name, w, { strip, asphalt, gravel })) continue
-    if (shkolnayaRoad(line, w, { strip, asphalt, gravel, roads }) || almazRoad(line, { strip, gravel }) || gardenRoad(line, { strip, gravel })) continue
+    if (shkolnayaRoad(line, w, { strip, asphalt, gravel, roads }) || almazRoad(line, { strip, gravel }) || gardenRoad(line, { strip, gravel }) || middleRoad(line, { strip, northRoad, gravel })) continue
     if (schoolDrive(line, w, { strip, asphalt, roads })) continue
     if (courtRoad(line, w, { strip, asphalt, stationRoad, footway, gravel, roads, apron, H })) continue
     // The service drive turns into the gravel apron behind Solnishko.
@@ -859,10 +861,6 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       continue
     }
     if (w < 2 && onBathSteps(line[0])) continue
-    if (name === 'Центральная улица' && line[0][0] === 69.2) {
-      strip(stationRoad, line, w - 0.18, 0.076, 0x999897, 5.8)
-      continue
-    }
     if (dirt && line[0][0] === -27.86 && line[1]?.[0] === 9.8) {
       // The narrow drive at No. 12 starts as two wheel tracks. They
       // meet at the wider patch beside the footpath to the rink.
@@ -886,11 +884,10 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     if (name === 'Центральная улица' && line[0][0] === 69.2) {
       const lane = data.roads.find(([p, w]) => w === 4 && p[0][0] === -192.8 && p[0][1] === -489.6)
       const join = mix(line[10], line[11], 0.68)
-      strip(stationRoad, [...line.slice(0, 11), join], w + 0.61, 0.086, 0x9b9692, 6.42)
       // Narrow at the last garden. Hand over to gravel on a straight
       // segment past the turn, so both strips meet at the same angle.
       const end = mix(lane[0][0], lane[0][1], 0.55)
-      strip(northRoad, [join, ...line.slice(11), end], 4.71, 0.084, 0xada599, 6.42)
+      middlePaving([...line.slice(0, 11), join, ...line.slice(11), end], { strip, northRoad, gravel })
       strip(downhill, [end, ...lane[0].slice(1)], 4.71, 0.074, 0xbcae9b, 4.55)
       continue
     }
@@ -1446,6 +1443,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   if (hasOutskirts) shkolnayaStreet({ H, V, frame, rod, cable, solid, tops, strip, gravel, asphalt, roads, plants, petals, garageBatches, roadLookup, Batch, surface, scene, boulder })
   if (data.buildings.some(([id]) => id === markHouse)) almazStreet({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, surface, scene })
   if (data.buildings.some(([id]) => id === markHouse)) gardenStreets({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, surface, scene })
+  if (hasOutskirts) tsentralnayaHomes({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, surface, scene })
   southRoadside({ data, frame, H, V, scene, rod, cable, solid, tops, plants, petals, surface, season, Batch, garageBatches, strip, gravel, roads, boulder })
   stationPlots({ frame, H, brick: redWalls, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
   if (data.buildings.some(([id]) => id === bendHouseId))

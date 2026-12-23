@@ -2807,6 +2807,7 @@ async function start() {
   fireworkShow = fireworks({ s, player, bag, inside: indoors,
     sound: ambience.firework, send: shot => friends.launchRocket(shot) })
   const groundSeen = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? drawnGround(world.surfaces, x, y, z) : undefined
+  world?.cats.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: groundSeen, aloft: () => player.onRoof || player.climbing })
   petards = crackerPlay({ s, player, bag, rooms, reduced, spent: () => take(null), force: () => tosses?.force ?? 0,
     sound: ambience.cracker, send: shot => friends.throwCracker(shot),
     drawn: groundSeen })
@@ -3002,7 +3003,9 @@ async function start() {
     if (spray?.step(dt)) dirty = true
     if (world?.ship.step(s, dt)) dirty = true
     const petting = world?.cats.petting
-    const catsMoved = world?.cats.step(s, dt, friends.others)
+    const catsMoved = world?.cats.step(s, dt, friends.others, !friends.led)
+    if (world?.cats.about) ambience.expectCats()
+    for (const word of world?.cats.words ?? []) ambience.meow(word)
     s.petting = world?.cats.stroked
     if (catsMoved) {
       // Resolve individual footfalls up close. Keep distant cats and

@@ -1,7 +1,11 @@
 // Where the host's cats have got to, for the rest of the walk: the path each
 // one is on, which way it goes, how far it has come, how long it still rests,
-// how far it goes before the next rest, and how often it has chosen by chance.
-// Lengths are in decimetres and times in tenths of a second.
+// how far it goes before the next rest, how often it has chosen by chance,
+// what it is doing, and its latest word. The word is ten times a counter plus
+// its kind. A cat off its path adds the place where it is.
+// Lengths are in decimetres and times in tenths of a second. Places are counted
+// from 5 km to the northwest, so that they are never negative.
+export const offPath = 50000
 export function writeCats(cats) {
   const texts = []
   for (const cat of cats) {
@@ -11,10 +15,12 @@ export function writeCats(cats) {
   }
   return texts
 }
+const most = [40, 400, 2, 1e4, 1500, 1e4, 2 ** 31, 6, 1000, 1e5, 1e5]
 export function readCats(text) {
-  if (text.length > 430 || !/^\d+(,\d+){6}(;\d+(,\d+){6})*$/.test(text)) return
+  // Somebody with an older page open sends only the first seven.
+  if (text.length > 430 || !/^\d+(,\d+){6}((,\d+){2}){0,2}(;\d+(,\d+){6}((,\d+){2}){0,2})*$/.test(text)) return
   const cats = text.split(';').map(cat => cat.split(',').map(Number))
-  if (cats.every(([i, link, way, along, rest, left, chance]) => i < 40 && link < 400 && way < 2 && along < 1e4 && rest < 600 && left < 1e4 && chance < 2 ** 31)) return cats
+  if (cats.every(cat => cat.every((v, i) => v < most[i]))) return cats
 }
 // The same choices for everybody, from how often a cat has chosen already.
 export function chance(n) {

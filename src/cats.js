@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { raining } from './conditions.js'
-import { catLighting, catModel, petModel, strideLength, turnRadius } from './catModel.js'
+import { catLighting, catModel, petModel, strideLength, trotLength, turnRadius } from './catModel.js'
+import { acts, comfort, dash, doze, fright, interest, lie, natures, offered, pastime, sit, solitude, stretch, stretching, wash, welcome } from './catNature.js'
+import { cries, cryKinds, cryTakes, mouthAt } from './catVoice.js'
 import { catPaths, junctions } from './catPaths.js'
 import { pathLift } from './footpaths.js'
 import { inShop } from './marketPlan.js'
@@ -10,7 +12,8 @@ import { flatStep, flatDepth } from './flatPlan.js'
 import { inTicketOffice } from './ticketPlan.js'
 import { shopAt } from './openShops.js'
 import { inGrocer } from './grocerPlan.js'
-import { chance, writeCats } from './sharedCats.js'
+import { aboard } from './stationPlan.js'
+import { chance, offPath, writeCats } from './sharedCats.js'
 
 // Local metres, height above terrain, resting yaw and the surface
 // that reflects light onto the underside of the coat.
@@ -66,26 +69,122 @@ const distance = (s, cat) => Math.hypot(s.x - cat.x, s.z - cat.z)
 
 const sight = 42
 const lifts = { sand: 0.092, paving: 0.083, gravel: 0.067, asphalt: 0.082, grass: 0 }
+const indoors = (x, z) => inShop(x, z, true) || inSunShop(x, z) || inTicketOffice(x, z) || inGrocer(x, z) || !!shopAt(x, z) || inStairs(x, z)
+const { clamp, damp, lerp } = T.MathUtils
+// How near a visiting cat sits down, and when it gets up to come after you.
+const besides = 1.02, behind = 1.95
+const crumb = 0.45, trot = 3
 
-function roamingCat(home, index, exits, roads, given, links) {
+// What every cat has in common: its poses, its character and its voice.
+function living(c, roll) {
+  Object.assign(c, { nature: { ...natures[c.name] }, act: sit, said: 0, cry: null, hush: 1 + 4 * roll(), news: false,
+    lie: 0, sleep: 0, wash: 0, beat: 0, stretch: 0, tail: 0, mouth: 0, run: 0, mood: 0 })
+  c.become = act => {
+    if (act === c.act) return
+    c.act = act
+    c.news = true
+  }
+  // Every friend hears the same take, so the counter picks it.
+  c.utter = said => {
+    c.said = said
+    c.cry = { kind: cryKinds[said % 10], take: Math.floor(said / 10) % cryTakes, t: 0 }
+    c.spoke = true
+  }
+  c.say = (kind, hush = 16) => {
+    // Not in its sleep, nor with a paw in its mouth.
+    if (c.hush > 0 || c.cry || c.sleep > .3 || c.wash > .1 || c.act === wash) return
+    c.utter(10 * ((Math.floor(c.said / 10) + 1) % 100) + cryKinds.indexOf(kind))
+    c.hush = hush * (.8 + .5 * roll())
+    c.news = true
+  }
+  // Ease one part of the pose along, and tell whether anybody could see it.
+  function ease(part, goal, rate, dt) {
+    const from = c[part], next = damp(from, goal, rate, dt)
+    c[part] = Math.abs(next - goal) < .004 ? goal : next
+    return Math.abs(c[part] - from) > .0004
+  }
+  c.pose = (dt, { rest = 0, speed = 0, petting }) => {
+    c.hush = Math.max(0, c.hush - dt)
+    if (c.cry) {
+      c.cry.t += dt
+      if (c.cry.t > 1.2 * cries[c.cry.kind].seconds / c.nature.pitch) c.cry = null
+    }
+    const calm = rest && !petting && speed < .05, down = calm && c.rise < .2 && (c.act === lie || c.act === doze)
+    if (!c.wash) c.beat = 0
+    else c.beat += dt
+    const moving = [
+      ease('lie', down ? 1 : 0, down ? 2.6 : 3.4, dt),
+      ease('sleep', down && c.act === doze && c.lie > .9 ? 1 : 0, c.act === doze ? 1.3 : 4, dt),
+      ease('wash', calm && c.act === wash && c.rise < .1 ? 1 : 0, 5, dt),
+      ease('stretch', calm && c.act === stretch && c.rise > .9 && rest > .6 ? 1 : 0, 4.2, dt),
+      ease('tail', petting ? 0 : c.mood, 4, dt),
+      ease('mouth', c.cry ? mouthAt(c.cry.kind, c.cry.t, c.nature.pitch) : 0, 40, dt),
+      ease('run', smooth(speed, 1.05, 2.3), 7, dt),
+    ]
+    return moving.includes(true) || c.wash > 0 || !!c.cry
+  }
+  return c
+}
+
+// Cats notice how somebody moves: how fast, which way, and for how long they
+// have been standing still.
+function onlookers() {
+  const known = new Map()
+  return (people, me, dt) => {
+    const name = p => p === me ? 'me' : p.slot
+    for (const key of known.keys()) if (!people.some(p => name(p) === key)) known.delete(key)
+    return people.map(p => {
+      const key = name(p)
+      let k = known.get(key)
+      if (!k) known.set(key, k = { x: p.x, z: p.z, vx: 0, vz: 0, still: 0 })
+      const dx = p.x - k.x, dz = p.z - k.z
+      // Nobody covers so much ground on foot.
+      k.gone = Math.hypot(dx, dz) > 3 + 12 * dt
+      if (k.gone) k.vx = k.vz = k.still = 0
+      else if (dt > 0) {
+        k.vx = damp(k.vx, dx / dt, 6, dt)
+        k.vz = damp(k.vz, dz / dt, 6, dt)
+      }
+      k.speed = Math.hypot(k.vx, k.vz)
+      k.still = k.speed < .9 ? k.still + dt : 0
+      k.p = p
+      k.mine = p === me
+      k.x = p.x
+      k.z = p.z
+      k.yaw = p.yaw
+      return k
+    })
+  }
+}
+
+function roamingCat(home, index, exits, roads, given, links, terrain, land) {
   const offset = new T.Vector3()
   const pace = 0.76 + (index * 0.07) % 0.18
   const phase = index * 2.4
   const start = home.site || home.name
-  const c = { ...home, lighting: catLighting(), move, leave, told, follow: hear }
+  // What only the host decides needs no dice that everybody shares.
+  const roll = given ?? Math.random
+  const c = living({ ...home, lighting: catLighting(), move, leave, told, follow: hear, petted, standing }, roll)
   let link, direction, along, remaining, rest, close, speed, yawRate
   // Friends on one walk count along, so their cats choose the same way.
   let choices = Math.floor(1e6 * Math.random()), haste = 0, next, astray = 0
   const random = given ?? (() => chance(index * 7919 + choices++))
+  // Off the path: a visit to somebody, or the place that the host has told.
+  let visit = null, led = null, over = 0, level = 0, sampled = null
+  let shy = 0, scared = 0, met = 0, regard = null, sky = {}
   reset()
 
   function reset() {
     Object.assign(c, { x: home.x, z: home.z, surface: home.surface, lift: home.lift,
-      heading: home.yaw, rise: 0, stride: 0, cycle: 0, forward: 0, bend: 0, gaze: 0 })
-    speed = yawRate = 0
+      heading: home.yaw, rise: 0, stride: 0, cycle: 0, forward: 0, bend: 0, gaze: 0,
+      act: sit, lie: 0, sleep: 0, wash: 0, stretch: 0, tail: 0, run: 0, mood: 0, cry: null, mouth: 0, away: false })
+    speed = yawRate = over = level = 0
     remaining = 14 + index * 1.6
     rest = 1.8 + (index % 4) * 0.35
     close = false
+    visit = led = sampled = regard = null
+    shy = 1 + 3 * roll()
+    scared = met = 0
   }
 
   function follow(edge, site) {
@@ -107,7 +206,7 @@ function roamingCat(home, index, exits, roads, given, links) {
 
   // Prefer an unoccupied path other than the one just taken. A dead end
   // or a busy junction is a good place to sit and then double back.
-  function arrive() {
+  function arrive(lead) {
     const site = direction > 0 ? link.to : link.from
     const open = exits.get(site).filter(edge => !edge.users)
     link.users--
@@ -115,16 +214,28 @@ function roamingCat(home, index, exits, roads, given, links) {
     follow(next && exits.get(site).includes(next) ? next : picked, site)
     next = null
     if (!open.length || cats.some(cat => cat.name === site)) {
-      rest = 5 + random() * 9
-      remaining = 15 + random() * 22
+      const seconds = 5 + random() * 9, more = 15 + random() * 22
+      // Whoever has just been chased goes on around the corner.
+      if (c.act !== dash) {
+        remaining = more
+        settle(seconds, lead)
+      }
     }
+  }
+  function settle(seconds, lead) {
+    rest = seconds
+    if (!lead) return
+    const plan = pastime(c.nature, sky, roll)
+    c.become(plan.act)
+    if (plan.act !== sit) rest = plan.seconds
+    c.news = true
   }
 
   function ground(step) {
     const road = roads?.underfoot(c.x, c.z)
     let lift
     // The stadium track and hospital forecourt have their own paving heights.
-    if (distance(c, home) <= 2 || (!road && link.surface === 'paving' && home.surface === 'paving')) {
+    if (distance(c, home) <= 2 || (!road && !c.away && link.surface === 'paving' && home.surface === 'paving')) {
       c.surface = home.surface
       lift = home.lift
     } else if (road) {
@@ -134,26 +245,85 @@ function roamingCat(home, index, exits, roads, given, links) {
       else if (road.width < 2) lift = road.dirt ? pathLift : 0.055
       else lift = road.width < 5 ? 0.07 : 0.087
     } else {
-      c.surface = !roads || link.surface === 'paving' || link.surface === 'sand' ? link.surface : 'grass'
+      c.surface = c.away ? 'grass' : !roads || link.surface === 'paving' || link.surface === 'sand' ? link.surface : 'grass'
       lift = lifts[c.surface]
     }
     c.lift = T.MathUtils.damp(c.lift, lift, 9, step)
+  }
+  // Away from its path a cat steps on whatever is drawn there: kerbs, steps,
+  // paving or a bank of snow.
+  function standing() {
+    const base = terrain(c.x, c.z) + c.lift
+    return c.y = over ? base + over : base
+  }
+  function footing(dt) {
+    if (!c.away) over = level = 0
+    else if (!sampled || Math.hypot(c.x - sampled[0], c.z - sampled[1]) > .16) {
+      const base = terrain(c.x, c.z) + c.lift, floor = land.level(c.x, c.z)
+      sampled = [c.x, c.z]
+      level = clamp((land.drawn?.(c.x, floor, c.z) ?? Math.max(floor, base)) - base, -.4, .8)
+    }
+    if (over !== level) over = Math.abs(over - level) < .002 ? level : damp(over, level, 13, dt)
   }
 
   // Where it is on its way, for friends on the same walk.
   function told() {
     if (!link) return
     const whole = v => Math.max(0, Math.round(10 * v))
-    return [index, links.indexOf(link), +(direction > 0), whole(along), whole(rest), whole(remaining), choices]
+    return [index, links.indexOf(link), +(direction > 0), whole(along), whole(rest), whole(remaining), choices, c.act, c.said,
+      ...(c.away ? [offPath + Math.round(10 * c.x), offPath + Math.round(10 * c.z)] : [])]
   }
   // Go where the host's cat goes. A small lead or lag is walked off; `jump`
   // allows it to turn up somewhere else, which nobody should see happen.
-  function hear([, at, way, a, wait, left, count], jump) {
+  function hear([, at, way, a, wait, left, count, act = c.act, said = c.said, px, pz], jump, first) {
     const edge = links[at]
     if (!edge) return
     const there = a / 10, still = wait / 10, far = left / 10
+    visit = null
+    c.act = act
+    if (said !== c.said) {
+      // Whatever was said before somebody joined is over.
+      if (first) c.said = said
+      else c.utter(said)
+    }
     choices = count
     haste = 0
+    if (px != null || led) {
+      // The host's cat has left its path, or is on its way back to it.
+      if (edge !== link) {
+        if (link) link.users--
+        link = edge
+        link.users++
+      }
+      direction = way ? 1 : -1
+      along = Math.min(there, link.length)
+      remaining = Math.max(.01, far)
+      if (px != null) led = { x: (px - offPath) / 10, z: (pz - offPath) / 10, still }
+      else {
+        link.path.getPointAt(along / link.length, offset)
+        led = { x: offset.x, z: offset.z, still, home: true }
+      }
+      c.away = true
+      rest = still
+      const lag = Math.hypot(led.x - c.x, led.z - c.z)
+      if (lag < (jump ? .3 : 9)) {
+        if (led.home && lag < .3) rejoin()
+        return
+      }
+      if (!jump && ++astray < 14) return
+      astray = 0
+      const home = led.home
+      Object.assign(c, { x: led.x, z: led.z })
+      speed = 0
+      sampled = null
+      if (home) rejoin()
+      ground(10)
+      if (c.away) {
+        footing(10)
+        over = level
+      }
+      return true
+    }
     const same = edge === link && Math.abs(there - along) < .5
     if (jump && !same) {
       // Nobody is looking.
@@ -203,19 +373,328 @@ function roamingCat(home, index, exits, roads, given, links) {
     ground(10)
     return true
   }
+  function rejoin() {
+    visit = led = sampled = null
+    c.away = false
+    c.mood = 0
+    c.news = true
+  }
 
-  function move(people, dt, petting, others) {
+  // A straight way over open ground, without steps, walls or water in it.
+  function clear([x, z], [u, v]) {
+    const far = Math.hypot(u - x, v - z), parts = Math.max(1, Math.ceil(far / .3))
+    let before = land.level(x, z)
+    for (let i = 1; i <= parts; i++) {
+      const a = x + (u - x) * i / parts, b = z + (v - z) * i / parts, y = land.level(a, b)
+      if (Math.abs(y - before) > .2 || !land.open(a, b)) return false
+      before = y
+    }
+    return true
+  }
+  // Up to somebody's feet, where there may be a bench or a wall behind them.
+  const within = (k, gap = besides) => {
+    const d = Math.max(.01, distance(k, c)), f = Math.max(0, d - gap) / d
+    return [c.x + (k.x - c.x) * f, c.z + (k.z - c.z) * f]
+  }
+  // On their feet and under the open sky.
+  function reachable({ p, mine, x, z, gone }) {
+    if (gone || p.swimming || p.climbing || p.onShoulders || p.target || indoors(x, z) || aboard(x, z)) return false
+    return mine ? p.mode === 'walk' && !p.wading && !p.onIce && !land.aloft?.() : !p.roof && !p.upper && !(p.depth > .03)
+  }
+
+  function call(k, seconds) {
+    visit = { k, left: seconds, way: [], track: [[c.x, c.z]], phase: 'with', near: distance(k, c) < behind, beside: 0, begged: 0, asked: 0, plays: 7 + 8 * roll() }
+    if (!visit.near) visit.way.push([k.x, k.z])
+    c.away = true
+    c.mood = 1
+    regard = null
+    rest = 0
+    haste = 0
+    sampled = null
+    c.become(sit)
+    c.news = true
+  }
+  // Had enough. It sits and looks after them for a moment before it goes home.
+  function part(pause = 2.4 + 3.4 * roll(), hurry = false) {
+    const back = visit.track.reverse()
+    Object.assign(visit, { phase: 'home', way: back, pause, hurry, look: 1 })
+    shy = solitude(c.nature, roll)
+    c.mood = hurry ? -1 : 0
+    c.become(sit)
+    c.news = true
+  }
+  // Somebody has stroked it, or fed it. Even a shy one remembers that.
+  function petted(k, treat) {
+    c.nature.bold = Math.min(1, c.nature.bold + (treat ? .22 : .07))
+    scared = shy = 0
+    if (!land.open || !k || led) return
+    if (roll() < .35 + .5 * c.nature.chatty) {
+      c.hush = 0
+      c.say('trill', 12)
+    }
+    const more = interest(c.nature, roll) * (treat ? 1.5 : .8)
+    if (visit?.phase === 'with') visit.left = Math.max(visit.left, more)
+    else if (visit) {
+      visit.track = [visit.way.at(-1) ?? [c.x, c.z], ...visit.way.slice(0, -1).reverse(), [c.x, c.z]]
+      Object.assign(visit, { k, left: more, way: [], phase: 'with', near: true, beside: 0, asked: 1, plays: 9 })
+      c.mood = 1
+    } else if (c.nature.bold > .3 && reachable(k)) {
+      call(k, more)
+      visit.asked = 1
+    }
+  }
+
+  // What the cat makes of the people and the other cats around it.
+  function think(people, others, petting, dt, hushed) {
+    shy = Math.max(0, shy - dt)
+    scared = Math.max(0, scared - dt)
+    met = Math.max(0, met - dt)
+    const say = (kind, hush) => { if (!hushed()) c.say(kind, hush) }
+    if (petting) return
+    for (const k of people) {
+      const d = distance(k, c), reach = fright(c.nature)
+      if (k.speed < 5.4 || d > reach || scared > 9 || indoors(k.x, k.z)) continue
+      // Only somebody coming this way.
+      if ((k.vx * (c.x - k.x) + k.vz * (c.z - k.z)) / k.speed < .35 * d) continue
+      scared = 14
+      regard = null
+      if (visit) {
+        if (visit.phase === 'with') part(0, true)
+        else Object.assign(visit, { pause: 0, hurry: true })
+        c.mood = -1
+        continue
+      }
+      link.path.getTangentAt(along / link.length, offset).multiplyScalar(direction)
+      if (offset.x * (c.x - k.x) + offset.z * (c.z - k.z) < 0) direction *= -1
+      rest = 0
+      remaining = 7 + 5 * roll()
+      c.become(dash)
+      c.news = true
+    }
+    const near = people.reduce((a, b) => distance(b, c) < distance(a, c) ? b : a), d = distance(near, c)
+    // Steps beside a sleeper wake it, but it need not get up.
+    if (c.act === doze && c.lie > .5 && (d < 1.9 || (d < 4.2 && near.speed > 1.5))) c.become(lie)
+    if (visit) return
+    if (scared || !land.open || c.act === dash) return
+
+    for (const k of people) {
+      const food = !!offered(k.p), far = distance(k, c)
+      if (far > 17 || (shy && !(food && shy < 40))) continue
+      const w = welcome(c.nature, { still: k.still, crouch: k.p.crouch > .5, food })
+      if (!w || far > w.reach || roll() > w.rate * dt || !reachable(k)) continue
+      const company = others.filter(o => o !== c && o.visits(k)).length
+      if (company > (food ? 2 : 1) || !clear([c.x, c.z], within(k))) continue
+      call(k, interest(c.nature, roll))
+      if (roll() < .3 + .7 * c.nature.chatty) say(food ? 'plea' : roll() < .55 ? 'trill' : 'mew')
+      return
+    }
+    // Two cats that see each other stop and stare, as cats do.
+    if (!met && !rest) {
+      const other = others.find(o => o !== c && !o.away && o.lie < .1 && distance(o, c) < 8)
+      if (other && !clear([c.x, c.z], [other.x, other.z])) met = 6
+      else if (other) {
+        const seconds = 3.5 + 4 * roll()
+        for (const [one, two] of [[c, other], [other, c]]) one.greet(two, seconds + 1.5 * roll())
+        if (roll() < .5) say('trill')
+        return
+      }
+    }
+    // Now and then a cat has something to say to nobody in particular.
+    if (d < 26 && c.act !== doze && roll() < c.nature.chatty / 150 * dt) say(roll() < .7 ? 'meow' : 'mew', 45)
+  }
+  c.visits = k => visit?.k === k && visit.phase === 'with'
+  c.greet = (other, seconds) => {
+    met = 80
+    regard = { cat: other, left: seconds }
+    rest = seconds
+    c.become(sit)
+    c.news = true
+  }
+
+  // With somebody: sit down beside them, beg, wash, and come along when they go.
+  function keepCompany(others, dt, petting, hushed) {
+    const v = visit, { k } = v, d = distance(k, c), say = (kind, hush) => { if (!hushed()) c.say(kind, hush) }
+    // Nobody walks away from a piece of sausage in a hurry.
+    v.left -= petting ? 0 : offered(k.p) ? .4 * dt : dt
+    if (!petting && (v.left <= 0 || d > 14 || v.track.length > 170 || !reachable(k))) {
+      const lost = v.left > 0 || d > behind
+      part()
+      if (lost && roll() < .5 * c.nature.chatty) say('meow')
+      return
+    }
+    // Where they have walked, a cat can walk too. A jump over a fence is another matter.
+    const last = v.way.at(-1) ?? [c.x, c.z], gone = Math.hypot(k.x - last[0], k.z - last[1])
+    if (!v.near && gone > crumb && !(k.p.jump > .05) && !k.p.jumping) {
+      if (Math.abs(land.level(k.x, k.z) - land.level(...last)) > .5 || (gone > 3 * crumb && !clear(last, [k.x, k.z]))) return part()
+      v.way.push([k.x, k.z])
+    }
+    // Two cats at the same feet leave room for each other.
+    const crowded = d < 2.4 && others.some(o => o !== c && distance(o, c) < .62 && distance(o, k) < d)
+    if (v.near ? d > behind : d < besides || crowded) {
+      v.near = !v.near
+      v.beside = 0
+      if (v.near) v.way.length = 0
+      else {
+        v.way.push([k.x, k.z])
+        c.become(sit)
+        rest = 0
+      }
+      c.news = true
+    }
+    if (!v.near) return
+    v.beside += dt
+    if (petting) v.beside = v.asked = 0
+    // Under their feet it is no place to sit.
+    if (d < .5 && k.speed > .5 && !v.aside) {
+      const a = Math.atan2(c.x - k.x, c.z - k.z)
+      for (const turn of [0, .7, -.7, 1.4, -1.4]) {
+        const to = [c.x + .75 * Math.sin(a + turn), c.z + .75 * Math.cos(a + turn)]
+        if (clear([c.x, c.z], to)) { v.aside = to; break }
+      }
+    }
+    if (offered(k.p) && v.begged < 4 && v.beside > 2.2 + 8 * v.begged) {
+      v.begged++
+      say('plea', 6)
+    } else if (!v.asked && !c.hush && c.act === sit && v.beside > 4.5 + 4 * (1 - c.nature.chatty)) {
+      v.asked++
+      if (roll() < .25 + .75 * c.nature.chatty) say('meow')
+    }
+    if (c.act === sit && v.beside > v.plays && !offered(k.p)) {
+      // Nothing happens, so it makes itself at home.
+      v.plays = v.beside + 16 + 14 * roll()
+      const plan = pastime(c.nature, sky, roll, 1.4 * comfort(sky))
+      c.become(plan.act === doze ? lie : plan.act)
+      v.until = v.beside + plan.seconds
+    } else if (c.act !== sit && v.beside > v.until) c.become(sit)
+  }
+
+  // Over open ground, from point to point. The caller says how fast at most.
+  function roam(s, people, dt, petting, others, lead, hushed) {
+    let to = null, want = 0
+    if (visit?.phase === 'with' && lead) keepCompany(others, dt, petting, hushed)
+    if (led) {
+      const lag = Math.hypot(led.x - c.x, led.z - c.z)
+      if (led.home && lag < .06) {
+        rejoin()
+        return true
+      }
+      // Walk a little faster than the host's cat, never at the last moment.
+      if (lag > (led.still ? .12 : .05)) {
+        to = [led.x, led.z]
+        want = clamp(2.1 * lag, .25, trot + .2)
+      }
+      rest = to ? 0 : Math.max(rest, .3)
+      c.mood = c.act === dash ? -1 : led.home ? 0 : 1
+    } else if (visit.phase === 'home') {
+      visit.pause = petting ? visit.pause : Math.max(0, visit.pause - dt)
+      if (!visit.pause && !petting) {
+        // Cut the corners that the walk with somebody has taken.
+        if ((visit.look -= dt) < 0 && visit.way.length > 2) {
+          visit.look = 1.6
+          for (const i of [visit.way.length - 1, visit.way.length >> 1, visit.way.length >> 2]) {
+            const p = visit.way[i]
+            if (i > 1 && Math.hypot(p[0] - c.x, p[1] - c.z) < 12 && clear([c.x, c.z], p)) {
+              visit.way.splice(0, i)
+              break
+            }
+          }
+        }
+        while (visit.way.length > 1 && Math.hypot(visit.way[0][0] - c.x, visit.way[0][1] - c.z) < .22) visit.way.shift()
+        to = visit.way[0]
+        if (Math.hypot(to[0] - c.x, to[1] - c.z) < .012) {
+          c.x = to[0]
+          c.z = to[1]
+          rest = .6
+          rejoin()
+          return true
+        }
+        want = visit.hurry ? 2.4 : 1.05
+        if (visit.way.length === 1) want = Math.min(want, .2 + 2 * Math.hypot(to[0] - c.x, to[1] - c.z))
+      }
+      rest = to ? 0 : 1
+    } else {
+      const { k, way } = visit, d = distance(k, c)
+      while (way.length > 1 && Math.hypot(way[0][0] - c.x, way[0][1] - c.z) < .22) visit.track.push(way.shift())
+      if (visit.aside) {
+        to = visit.aside
+        want = 1.3
+        if (Math.hypot(to[0] - c.x, to[1] - c.z) < .08) to = visit.aside = null
+      } else if (!visit.near) {
+        to = way[0]
+        // Straight up to the feet, but not into them.
+        if (way.length === 1) {
+          const f = Math.max(0, d - besides + .02) / Math.max(.01, d)
+          to = [c.x + (k.x - c.x) * f, c.z + (k.z - c.z) * f]
+        }
+        want = Math.min(trot, .5 + .8 * Math.max(0, d - besides), Math.max(.95, 1.25 * k.speed + .4 * (d - 1.6)))
+      }
+      if (petting) to = null
+      rest = to ? 0 : 1
+    }
+    return tread(s, to, petting ? 0 : want, dt, petting)
+  }
+  function tread(s, to, want, dt, petting) {
+    const d = distance(s, c), facing = d < .33 ? s.yaw : Math.atan2(s.x - c.x, s.z - c.z), look = wrap(facing - c.heading)
+    const dx = to ? to[0] - c.x : 0, dz = to ? to[1] - c.z : 0, far = Math.hypot(dx, dz)
+    // Seated, it shuffles round once somebody has gone behind its back.
+    const turn = far > .02 ? wrap(Math.atan2(dx, dz) - c.heading) : petting || (d < 6 && Math.abs(look) > 1 && c.lie < .1 && !c.wash) ? look : 0
+    const wasUp = c.rise > 0
+    c.rise = clamp(c.rise + dt * (rest && (speed < .08 || petting) ? -2.3 : c.lie < .25 ? 1.95 : 0), 0, 1)
+    const rate = petting ? 8 : rest ? 2.4 : 5.5 * smooth(c.rise, .05, .61)
+    yawRate = damp(yawRate, clamp(turn * 7, -rate, rate), 14, dt)
+    const pivot = Math.sign(yawRate) * Math.min(Math.abs(yawRate * dt), Math.abs(turn))
+    c.heading += pivot
+    const watch = clamp(look, -.62, .62) * (1 - smooth(d, 6, 12)) * (1 - smooth(Math.abs(look), 1.65, 2.8))
+    const gaze = rest ? watch : .45 * watch + .55 * clamp(turn, -.56, .56), glancing = Math.abs(c.gaze - gaze) > .002
+    c.gaze = damp(c.gaze, gaze, 9, dt)
+    const target = rest ? 0 : want * smooth(c.rise, .34, .95) * (1 - smooth(Math.abs(turn), .4, 1.5)) * (1 - smooth(c.lie, 0, .3))
+    speed = petting ? 0 : damp(speed, target, rest ? 12 : 7, dt)
+    if (rest && speed < .025) speed = 0
+    const step = Math.min(far, speed * dt)
+    if (step > 0) {
+      c.x += dx / far * step
+      c.z += dz / far * step
+      ground(step)
+    }
+    steps(step, rest && !turn ? 0 : pivot * turnRadius, dt)
+    footing(dt)
+    const posed = c.pose(dt, { rest, speed, petting })
+    return posed || petting || wasUp || c.rise > 0 || glancing || Math.abs(pivot) > .001
+  }
+  // The paws keep up with the ground, and take longer strides at a trot.
+  function steps(step, arc, dt) {
+    const travel = Math.hypot(step, arc)
+    if (travel > 0) {
+      c.cycle = (c.cycle + travel / lerp(strideLength, trotLength, c.run)) % 1
+      c.forward = T.MathUtils.damp(c.forward, step / travel, 16, dt)
+      c.bend = T.MathUtils.damp(c.bend, arc / travel, 16, dt)
+    }
+    c.stride = T.MathUtils.damp(c.stride, smooth(travel, 0, dt * 0.42), 13, dt)
+  }
+
+  function move(people, dt, petting, others, { lead = true, now = {}, hushed = () => false } = {}) {
     // The nearest of the people about, or whoever is stroking it.
     const s = c.friend ?? people.reduce((a, b) => distance(b, c) < distance(a, c) ? b : a)
+    sky = now
     if (!link) {
       const routes = exits.get(start)
       follow(routes.find(edge => !edge.users) || routes[0], start)
     }
+    // Whoever has just taken over the walk also takes over the cats.
+    if (lead && led) {
+      visit = { phase: 'home', way: [[c.x, c.z], [led.x, led.z]], track: [], pause: 0, look: 1 }
+      link.path.getPointAt(along / link.length, offset)
+      visit.way.push([offset.x, offset.z])
+      led = null
+    }
+    if (lead) think(people, others, petting, dt, hushed)
+    if (visit || led) return roam(visit?.phase === 'with' ? visit.k : s, people, dt, petting, others, lead, hushed)
     const d = distance(s, c)
     const facing = d < 0.33 ? s.yaw : Math.atan2(s.x - c.x, s.z - c.z)
+    const running = c.act === dash
     // Give a new visitor time to pet the cat, then carry on even if
     // they stand still watching. Don't walk through their feet.
-    if (d < 1.94 && !close) {
+    if (d < 1.94 && !close && !running) {
       close = true
       rest = Math.max(rest, 2.4)
     } else if (d > 2.6) close = false
@@ -227,10 +706,23 @@ function roamingCat(home, index, exits, roads, given, links) {
       direction *= -1
       offset.negate()
       speed = 0
-      remaining = 10 + random() * 15
-      rest = 2.4
+      if (!running) {
+        remaining = 10 + random() * 15
+        rest = Math.max(rest, 2.4)
+      }
     }
+    if (petting) c.become(sit)
+    const rested = rest > 0
     rest = petting ? 3.5 : Math.max(0, rest - dt)
+    if (rested && !rest && c.act !== sit) {
+      // After lying down for long enough, a good stretch comes first.
+      if (c.act === lie || c.act === doze) {
+        rest = stretching
+        c.act = stretch
+      } else if (!running) c.act = sit
+    }
+    if (regard && ((regard.left -= dt) < 0 || petting)) regard = null
+    c.mood = running ? -1 : regard ? .8 : 0
     const tangent = Math.atan2(offset.x, offset.z)
     const ahead = direction === 1 ? link.length - along : along
     // Look into a bend before the shoulders reach it. Only the eyes and
@@ -242,41 +734,35 @@ function roamingCat(home, index, exits, roads, given, links) {
       link.path.getTangentAt(preview / link.length, offset).multiplyScalar(direction)
       curve = wrap(Math.atan2(offset.x, offset.z) - tangent)
     }
-    const turn = rest ? (petting ? look : 0) : wrap(tangent + curve * 0.28 - c.heading)
+    const eyed = regard && wrap(Math.atan2(regard.cat.x - c.x, regard.cat.z - c.z) - c.heading)
+    const turn = rest ? (petting ? look : eyed ?? 0) : wrap(tangent + curve * 0.28 - c.heading)
     const wasUp = c.rise > 0
-    const stopping = rest && (speed < 0.08 || petting)
-    c.rise = T.MathUtils.clamp(c.rise + dt * (stopping ? -2.3 : 1.95), 0, 1)
+    const stopping = rest && (speed < 0.08 || petting) && c.act !== stretch
+    c.rise = T.MathUtils.clamp(c.rise + dt * (stopping ? -2.3 : c.lie < .25 ? 1.95 : 0), 0, 1)
     const rate = petting ? 8 : 3.7 * smooth(c.rise, 0.05, 0.61)
     yawRate = T.MathUtils.damp(yawRate, T.MathUtils.clamp(turn * 7, -rate, rate), 14, dt)
     const pivot = Math.sign(yawRate) * Math.min(Math.abs(yawRate * dt), Math.abs(turn))
     c.heading += pivot
-    const watch = T.MathUtils.clamp(look, -0.62, 0.62) * (1 - smooth(d, 3, 7)) *
-      (1 - smooth(Math.abs(look), 1.65, 2.8))
-    const lead = T.MathUtils.clamp(turn + curve * 0.53, -0.56, 0.56)
-    const gaze = rest ? watch : 0.17 * watch + 0.83 * lead
+    const watch = eyed != null ? clamp(eyed, -.62, .62) : T.MathUtils.clamp(look, -0.62, 0.62) * (1 - smooth(d, 5, 11)) *
+      (1 - smooth(Math.abs(look), 1.65, 2.8)) * (1 - c.sleep)
+    const lead_ = T.MathUtils.clamp(turn + curve * 0.53, -0.56, 0.56)
+    const gaze = rest ? watch : 0.17 * watch + 0.83 * lead_
     const glancing = Math.abs(c.gaze - gaze) > 0.002
     c.gaze = T.MathUtils.damp(c.gaze, gaze, 9, dt)
 
     // Ease up from a sit, slow before a corner or a planned stop and
     // take a gentler pace near a visitor. Never coast into a petting pose.
-    const cruise = T.MathUtils.lerp(0.61, pace, smooth(d, 1.5, 3.4))
+    const cruise = running ? trot : T.MathUtils.lerp(0.61, pace, smooth(d, 1.5, 3.4))
     const rhythm = 1 + 0.055 * Math.sin(1.37 * along + phase)
-    const room = Math.min(remaining, ahead + 0.01, blocked ? Math.max(0, d - 0.63) : Infinity)
+    const room = Math.min(remaining, ahead + (running ? .5 : 0.01), blocked ? Math.max(0, d - 0.63) : Infinity)
     const target = rest ? 0 : Math.min(Math.sqrt(4 * room),
-      cruise * (1 + haste) * rhythm * smooth(c.rise, 0.34, 0.95) * (1 - smooth(Math.abs(turn), 0.24, 1.04)))
+      cruise * (1 + haste) * rhythm * smooth(c.rise, 0.34, 0.95) * (1 - smooth(Math.abs(turn), 0.24, 1.04))) * (1 - smooth(c.lie, 0, .3))
     speed = petting ? 0 : T.MathUtils.damp(speed, target, rest ? 12 : 8, dt)
     if (rest && speed < 0.025) speed = 0
     const step = Math.min(ahead, remaining, speed * dt)
     // Rotation also costs steps. The paws follow shorter arcs while
     // turning in place, with different reaches on the inside and outside.
-    const arc = rest ? 0 : pivot * turnRadius
-    const travel = Math.hypot(step, arc)
-    if (travel > 0) {
-      c.cycle = (c.cycle + travel / strideLength) % 1
-      c.forward = T.MathUtils.damp(c.forward, step / travel, 16, dt)
-      c.bend = T.MathUtils.damp(c.bend, arc / travel, 16, dt)
-    }
-    c.stride = T.MathUtils.damp(c.stride, smooth(travel, 0, dt * 0.42), 13, dt)
+    steps(step, rest ? 0 : pivot * turnRadius, dt)
     if (step > 0) {
       along += direction * step
       link.path.getPointAt(along / link.length, offset)
@@ -286,11 +772,49 @@ function roamingCat(home, index, exits, roads, given, links) {
       remaining -= step
       if (remaining < 0.001) {
         remaining = 15 + random() * 22
-        rest = 2.8 + random() * 5
+        const seconds = 2.8 + random() * 5
+        if (running) {
+          // Far enough. It sits down and looks back at what that was.
+          rest = 4 + seconds
+          c.become(sit)
+        } else settle(seconds, lead)
       }
     }
-    if (ahead - step < 0.001 && !rest) arrive()
-    return petting || wasUp || c.rise > 0 || glancing || Math.abs(pivot) > 0.001
+    if (ahead - step < 0.001 && !rest) arrive(lead)
+    footing(dt)
+    const posed = c.pose(dt, { rest, speed, petting })
+    return posed || petting || wasUp || c.rise > 0 || glancing || Math.abs(pivot) > 0.001
+  }
+  return c
+}
+
+// The cat in the flat sleeps on the bed, washes there, and greets whoever
+// comes in. She never leaves the room.
+function homeCat(home, index, roll) {
+  const c = living({ ...home, lighting: catLighting(), away: false }, roll)
+  let rest = 6, company = 0
+  c.told = () => [index, 0, 0, 0, Math.round(10 * rest), 0, 0, c.act, c.said]
+  c.follow = ([, , , , wait, , , act = sit, said = c.said], first) => {
+    c.act = act
+    rest = wait / 10
+    if (said !== c.said) first ? c.said = said : c.utter(said)
+  }
+  // `guest` is whether anybody is in the room.
+  c.move = (dt, petting, lead, guest) => {
+    if (guest && !company && lead && roll() < .5 + c.nature.chatty) c.say(roll() < .6 ? 'trill' : 'mew')
+    company = guest ? 20 : Math.max(0, company - dt)
+    if (petting) c.become(sit)
+    rest = petting ? 3 : Math.max(0, rest - dt)
+    if (!rest) {
+      const plan = pastime(c.nature, {}, roll, 1.2)
+      rest = plan.seconds
+      if (lead) c.become(plan.act)
+    }
+    return c.pose(dt, { rest: 1, petting })
+  }
+  c.petted = () => {
+    c.hush = 0
+    if (roll() < .5) c.say('trill')
   }
   return c
 }
@@ -304,31 +828,37 @@ function updateCatMatrices(force) {
 
 export function neighbourhoodCats(scene, terrain, roads, random) {
   const exits = catPaths(cats), links = [...new Set([...exits.values()].flat())]
+  // Without a map of what is open, the cats keep to their paths.
+  const land = { open: null, level: terrain, drawn: null, aloft: null }
   const spots = [...cats, ...visitors].map((home, i) => {
-    const c = roamingCat(home, i, exits, roads, random, links)
-    c.y = terrain(c.x, c.z) + c.lift
+    const c = roamingCat(home, i, exits, roads, random, links, terrain, land)
+    c.standing()
     return c
   })
-  const nyusha = { ...houseCat, lighting: catLighting() }
+  const nyusha = homeCat(houseCat, spots.length, random ?? Math.random)
   nyusha.lighting.material.userData.cabin = true
   nyusha.lighting.material.emissive.setHex(0x110e0c)
   const all = [...spots, nyusha]
   const point = new T.Vector3()
-  let stroke, closeMotion = false
+  const watched = onlookers()
+  // What the cats have just said, for whoever is there to hear it.
+  const words = []
+  let stroke, closeMotion = false, about = false, silence = 0
+  const hushed = () => silence > 0
   const roaming = spots.slice(0, cats.length)
   function nearby(s, floor) {
     if (s.mode !== 'walk' || s.target) return
     let closest, range = sight
-    const indoors = s.stairStep === flatStep && flatRoom(s.x, s.z) === 'nyusha'
+    const home = s.stairStep === flatStep && flatRoom(s.x, s.z) === 'nyusha'
     for (const c of all) {
-      if (indoors !== (c === nyusha) || !outNow(c, s)) continue
+      if (home !== (c === nyusha) || !outNow(c, s)) continue
       const d = distance(s, c)
       if (d < range) {
         if (floor) {
           if (d > 2 || Math.abs(floor(s.x, s.z) - c.y) > 0.55) continue
           const forward = (s.x - c.x) * Math.sin(s.yaw) + (s.z - c.z) * Math.cos(s.yaw)
           // Nyusha shares her bed. Looking along it offers the pillow instead.
-          if (d >= 0.33 && (forward <= d * (indoors ? 0.93 : 0.45) || s.pitch <= -0.29)) continue
+          if (d >= 0.33 && (forward <= d * (home ? 0.93 : 0.45) || s.pitch <= -0.29)) continue
         }
         closest = c
         range = d
@@ -340,7 +870,7 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
     if (stroke || s.seat || s.jump || s.swimming || s.wading || s.onIce) return
     const c = nearby(s, floor)
     if (c === nyusha) return c
-    if (c && !inShop(s.x, s.z, true) && !inSunShop(s.x, s.z) && !inTicketOffice(s.x, s.z) && !inGrocer(s.x, s.z) && !shopAt(s.x, s.z) && !inStairs(s.x, s.z)) return c
+    if (c && !indoors(s.x, s.z)) return c
   }
   function pet(s, floor, treat) {
     const cat = action(s, floor)
@@ -348,62 +878,90 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
     stroke = { cat, t: 0, x: s.x, z: s.z, yaw: s.yaw, pitch: s.pitch, treat, wait: treat ? eating : 0 }
     return true
   }
-  function step(s, dt, friends = []) {
+  function step(s, dt, friends = [], lead = true) {
     const active = !!stroke
+    let content = null
+    words.length = 0
+    silence = Math.max(0, silence - dt)
     if (stroke) {
       stroke.t += dt
+      if (stroke.t >= duration + stroke.wait) content = stroke
       if (stroke.t >= duration + stroke.wait || !outNow(stroke.cat, s) || s.mode !== 'walk' || s.jump || s.target ||
           distance(s, stroke) > 0.22 || Math.abs(wrap(s.yaw - stroke.yaw)) > 0.22 ||
           Math.abs(s.pitch - stroke.pitch) > 0.2) stroke = null
     }
     let redraw = active
-    closeMotion = false
+    closeMotion = about = false
     // Release routes before picking new ones. Only cats on this walk
     // can make a neighbour turn back, even at a shared starting point.
     roaming.length = 0
     for (const c of spots) {
       if (outNow(c, s)) roaming.push(c)
-      else if (c.leave()) c.y = terrain(c.x, c.z) + c.lift
+      else if (c.leave()) c.standing()
     }
+    const here = s.mode === 'walk' && !s.target, people = watched(here ? [s, ...friends] : friends, s, dt)
+    if (content && lead) content.cat.petted(people.find(k => k.mine), !!content.treat)
     for (const c of all) {
       c.friend = stroke?.cat === c ? null : friends.find(p => all[p.pet] === c) ?? null
+      if (c.fan != null && !c.friend && lead) c.petted(people.find(k => !k.mine && k.p.slot === c.fan))
+      c.fan = c.friend?.slot
       const fond = c.fond ?? 0
       c.fond = Math.max(0, Math.min(1, fond + (c.friend ? 1.7 : -2.4) * dt))
       if (c.fond !== fond || c.friend) redraw ||= distance(s, c) <= sight
     }
     // While friends are about, their cats walk on whatever this player does.
-    const here = s.mode === 'walk' && !s.target, people = here ? [s, ...friends] : friends
     if (!people.length) return active
+    // What a cat has just said, unless nobody here could hear it.
+    const heard = c => {
+      if (!c.spoke) return
+      c.spoke = false
+      silence = 3.2
+      if (here && distance(s, c) < sight) words.push({ ...c.cry, pitch: c.nature.pitch, x: c.x, z: c.z, inside: c === nyusha })
+    }
     for (const c of roaming) {
-      const moving = c.move(people, dt, stroke?.cat === c || !!c.friend, roaming)
-      if (!here && moving) c.y = terrain(c.x, c.z) + c.lift
-      if (!here) continue
-      if (moving) {
-        c.y = terrain(c.x, c.z) + c.lift
+      if (here && distance(s, c) < sight) about = true
+      const moving = c.move(people, dt, stroke?.cat === c || !!c.friend, roaming, { lead, now: s, hushed })
+      heard(c)
+      if (moving) c.standing()
+      if (here && moving) {
         const range = distance(s, c)
         if (range <= sight + 1) redraw = true
-        if (range < 8 && (s.x - c.x) * Math.sin(s.yaw) + (s.z - c.z) * Math.cos(s.yaw) > -0.5)
+        if (range < 8 && (c.stride > .02 || c.rise % 1) && (s.x - c.x) * Math.sin(s.yaw) + (s.z - c.z) * Math.cos(s.yaw) > -0.5)
           closeMotion = true
       }
     }
+    const guest = k => flatRoom(k.x, k.z) === 'nyusha' && (k.mine ? s.stairStep === flatStep : Math.abs(k.p.y - nyusha.y) < 1.2)
+    const mine = here && s.stairStep === flatStep && !!flatRoom(s.x, s.z)
+    if (nyusha.move(dt, stroke?.cat === nyusha || !!nyusha.friend, lead, people.some(guest)) && mine) redraw = true
+    about ||= mine
+    if (mine) heard(nyusha)
+    else nyusha.spoke = false
     return redraw
   }
   // What the host tells friends, and what they make of it. A cat out of sight
   // may turn up in its new place at once.
-  const news = () => writeCats(roaming.map(c => c.told()).filter(Boolean))
-  function hear(list, s, all) {
+  function news(some) {
+    const list = [...roaming, nyusha].filter(c => !some || c.news || c.away)
+    for (const c of list) c.news = false
+    return writeCats(list.map(c => c.told()).filter(Boolean))
+  }
+  function hear(list, s, first) {
     for (const cat of list) {
-      const c = spots[cat[0]]
+      const c = all[cat[0]]
       if (!c) continue
+      if (c === nyusha) {
+        c.follow(cat, first)
+        continue
+      }
       const unseen = s.mode !== 'walk' || distance(s, c) > sight || (s.x - c.x) * Math.sin(s.yaw) + (s.z - c.z) * Math.cos(s.yaw) < -1
-      if (stroke?.cat !== c && c.follow(cat, all || unseen)) c.y = terrain(c.x, c.z) + c.lift
+      if (stroke?.cat !== c && c.follow(cat, first || unseen, first)) c.standing()
     }
   }
   function status(s, floor) {
     const target = action(s, floor)
     const c = stroke && outNow(stroke.cat, s) ? stroke.cat : target || nearby(s)
     return c ? { name: c.name, coat: c.coat, x: c.x, z: c.z, distance: distance(s, c),
-      y: c.y, walking: c.stride > 0.1 && !stroke, canPet: !!target, petting: stroke?.cat === c } : null
+      y: c.y, walking: c.stride > 0.1 && !stroke, doing: acts[c.act], visiting: !!c.away, canPet: !!target, petting: stroke?.cat === c } : null
   }
   function place(c) {
     c.root = new T.Group()
@@ -466,7 +1024,7 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
     const nod = offer && !reduced ? offer * (0.1 + 0.035 * Math.sin(17 * t)) : 0
     const tilt = Math.min(0.53, Math.atan2(camera.y - c.y - 0.39, d))
     c.animate(time, turn, tilt * attention + 0.19 * focus - 0.11 * rise - nod, rub, phase,
-      rise, c.stride * rise, c.cycle, c.forward, c.bend)
+      rise, c.stride * rise, c.cycle, c.forward, c.bend, c)
     if (!t) return fov
 
     // Move only the rendered camera. Walking, jumping or looking away
@@ -484,11 +1042,18 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
   return {
     materials: all.flatMap(({ lighting }) => [lighting.material, lighting.heart]),
     locations: s => (s ? spots.filter(c => outNow(c, s)) : roaming).map(({ name, x, z }) => ({ name, x, z })),
-    action, step, pet, status, draw, furnish, news, hear,
+    action, step, pet, status, draw, furnish, news, hear, words,
+    // Where the ground is open, and how high it is, once the walker knows.
+    explore: more => Object.assign(land, more),
+    // Whether friends should hear at once what a cat is up to.
+    get stirred() { return roaming.some(c => c.news) || nyusha.news },
+    get visiting() { return roaming.some(c => c.away) },
     // Which one is being stroked, and where its head is, for friends.
     get stroked() { return stroke ? all.indexOf(stroke.cat) : null },
     at: i => all[i] && { x: all[i].x, y: all[i].y + .36, z: all[i].z },
     get petting() { return !!stroke },
     get closeMotion() { return closeMotion },
+    // Whether one is near enough to be heard.
+    get about() { return about },
   }
 }
