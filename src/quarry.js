@@ -76,14 +76,14 @@ export function tremor({ elapsed, ground, air, distance, bearing = 0, ahead = 0,
   const blow = h > 0 ? (inside ? 0.4 : 1) / (1 + (distance / 210) ** 1.35) * ease(h / 0.05) : 0
   const shove = blow * Math.exp(-5.5 * h) * Math.cos(2 * Math.PI * 1.7 * h), buffet = 0.4 * blow * Math.exp(-2.6 * h)
   const force = swell + buffet
-  if (force + Math.abs(shove) < 0.002) return null
+  if (force + Math.abs(shove) < 0.001) return null
   return {
-    x: 0.036 * force * quiver(t, 2.3, close) - 0.05 * shove * bearing,
-    y: 0.05 * force * quiver(t, 0.6, close),
-    z: 0.05 * shove * ahead,
-    pitch: 0.078 * force * quiver(t, 4.1, close) + 0.032 * shove * ahead,
-    yaw: 0.052 * force * quiver(t, 1.3, close) + 0.018 * shove * bearing,
-    roll: 0.022 * force * quiver(t, 5.2, close) - 0.016 * shove * bearing,
+    x: 0.072 * force * quiver(t, 2.3, close) - 0.1 * shove * bearing,
+    y: 0.1 * force * quiver(t, 0.6, close),
+    z: 0.1 * shove * ahead,
+    pitch: 0.156 * force * quiver(t, 4.1, close) + 0.064 * shove * ahead,
+    yaw: 0.104 * force * quiver(t, 1.3, close) + 0.036 * shove * bearing,
+    roll: 0.044 * force * quiver(t, 5.2, close) - 0.032 * shove * bearing,
   }
 }
 
