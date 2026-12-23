@@ -2,14 +2,16 @@ import * as T from 'three'
 import { dandelion } from './treePlacement.js'
 import { avenueTree } from './avenue.js'
 import { paving } from './paving.js'
-import { arcade, walks, stairs, seats, frontTrees, bins, press, blueBooth, doorsAt } from './retailPlan.js'
+import { arcade, walks, stairs, seats, frontTrees, bins, press, blueBooth, doorsAt, glazing, shopWindows } from './retailPlan.js'
+import { pierced } from './shopKit.js'
 
 // Street-facing ground floor below four storeys of brick apartments.
-// The transoms and the small ventilation panels are continuous along
-// the front. The two entrances break through the raised shop windows.
-export function shoppingFront({ box, shadow, tube, image }, length) {
-  const mullion = 0x657371
-  box(length / 2, 1.887, 0.149, length, 3.754, 0.157, 0x72675b)
+// The transoms and the ornamental panels are continuous along the front. The
+// two entrances break through the raised shop windows. Panes and doorways in
+// `gaps` belong to a shop that can be walked into, which glazes them itself.
+export function shoppingFront({ box, shadow, tube, image }, length, gaps = []) {
+  const mullion = 0x657371, { ledge, low, transom, top } = glazing, tall = top - ledge
+  pierced(0, length, 0.01, 3.764, gaps, (l, r, lo, hi) => box((l + r) / 2, (lo + hi) / 2, 0.149, r - l, hi - lo, 0.157, 0x72675b))
   for (const [l, r] of [
     [0, 14.76],
     [54.42, length],
@@ -32,32 +34,37 @@ export function shoppingFront({ box, shadow, tube, image }, length) {
   box(34.59, 3.96, 0.903, 40.17, 0.217, 2.14, 0x938365)
   box(34.59, 3.857, 1.951, 40.24, 0.09, 0.109, 0x474239)
   shadow(34.59, 3.845, 39.64, 0.821)
-  for (const [l, r] of [
-    [14.76, 22.91],
-    [25.65, 42.17],
-    [44.91, 54.42],
-  ]) {
-    const n = Math.round((r - l) / 2.66),
-      w = (r - l) / n
-    for (let j = 0; j < n; j++) {
-      const u = l + (j + 0.5) * w
-      box(u, 2.215, 0.247, w, 3.193, 0.179, 0x424843)
-      image(8 + (j % 6), u, 1.143, w - 0.047, 2.328, 0.347, 0x8c9896)
-      box(u, 0.957, 0.341, w, 0.514, 0.061, u > 41 ? 0xd9aa52 : 0x9eaaac)
-      box(u, 0.611, 0.46, w, 0.142, 0.705, 0xb7b1a2)
-      for (const t of [-0.5, 0, 0.5]) box(u + t * w, 2.302, 0.404, 0.051, 3.018, 0.087, mullion)
-      for (const h of [1.18, 3.016, 3.548]) box(u, h, 0.41, w, 0.064, 0.111, mullion)
-      if (u < 42) for (let k = -3; k <= 3; k++) box(u + 0.145 * k, 0.912, 0.415, 0.063, 0.25, 0.032, 0x55605b)
+  for (const [j, { left, right }] of shopWindows.entries()) {
+    const u = (left + right) / 2, w = right - left, open = gaps.some(g => g.left < u && g.right > u)
+    if (!open) {
+      box(u, (ledge + top) / 2, 0.247, w, tall, 0.179, 0x424843)
+      image(8 + (j % 6), u, low, w - 0.047, transom - low, 0.347, 0x8c9896)
+      box(u, (transom + top) / 2, 0.342, w - 0.06, top - transom - 0.03, 0.012, 0x59696c)
     }
+    // Blue paint is left on the frames to the right of the second door.
+    const paint = u > 42 ? 0x4f7fa0 : mullion
+    for (const s of [-1, 1]) box(u + s * w / 2, (ledge + top) / 2, 0.386, 0.055, tall, 0.09, paint)
+    for (const h of [ledge + 0.03, low, transom, top]) box(u, h, 0.386, w, 0.062, 0.1, paint)
+    box(u, (ledge + low) / 2, 0.31, w, low - ledge, 0.05, u > 42 ? 0xd9aa52 : 0x9eaaac)
+    box(u, ledge - 0.06, 0.36, w, 0.12, 0.5, 0xb7b1a2)
+    // Upright bars guard the lower panels.
+    if (u < 42) for (let k = Math.ceil(w / 0.24), i = 1; i < k; i++) box(left + i * w / k, (ledge + low) / 2, 0.432, 0.014, low - ledge, 0.014, 0x5f5a50)
   }
   for (const [i, u] of doorsAt.entries()) {
-    box(u, 2.13, 0.287, 2.74, 3.226, 0.181, i ? 0xcfc9be : 0x624337)
-    box(u, 1.948, 0.408, 1.867, 2.274, 0.147, 0x262824)
-    box(u + 0.407, 1.916, 0.515, 0.878, 2.192, 0.08, i ? 0x494640 : 0x704538)
-    box(u + 0.305, 2.279, 0.562, 0.234, 0.368, 0.016, 0xe9e9db)
-    box(u + 0.085, 1.876, 0.602, 0.049, 0.366, 0.095, 0xcdc7b9)
+    const open = gaps.some(g => g.left < u && g.right > u), wide = 1.867, paint = i ? 0xcfc9be : 0xa89a83
+    // A plastered surround, 2.74 m across, with the name board above.
+    for (const s of [-1, 1]) box(u + s * (wide / 2 + 0.219), 1.96, 0.3, 0.438, 3.5, 0.2, paint)
+    box(u, 3.555, 0.3, wide, 0.39, 0.2, i ? 0x424843 : 0x3c4240)
+    box(u, 3.345, 0.31, wide, 0.05, 0.22, paint)
+    if (!open) {
+      box(u, 1.948, 0.408, wide, 2.274, 0.147, 0x262824)
+      box(u + 0.407, 1.916, 0.515, 0.878, 2.192, 0.08, 0x494640)
+      box(u + 0.305, 2.279, 0.562, 0.234, 0.368, 0.016, 0xe9e9db)
+      box(u + 0.085, 1.876, 0.602, 0.049, 0.366, 0.095, 0xcdc7b9)
+      box(u, 3.2, 0.36, wide, 0.24, 0.1, 0x59696c)
+      for (const side of [-1, 1]) box(u + side * 0.932, 1.947, 0.475, 0.085, 2.356, 0.154, 0xbabab1)
+    }
     for (const side of [-1, 1]) {
-      box(u + side * 0.932, 1.947, 0.475, 0.085, 2.356, 0.154, 0xbabab1)
       box(u + side * 3.298, 0.32, 1.589, 0.27, 1.015, 3.204, 0x95928c)
       box(u + side * 3.298, 0.844, 1.589, 0.33, 0.086, 3.251, 0xb6b4ae)
       if (i) continue
@@ -249,8 +256,6 @@ export function retailCourt(ctx, sign) {
     box(0, -0.028, s.d / 2 - 0.034, s.w + 0.013, 0.061, 0.098, 0xb5a799)
   }
   const { local } = frame(arcade.x, H(arcade.x, arcade.z), arcade.z, arcade.a)
-  sign(local, 24.28, 3.36, 0.4, 2.48, 0.383, 'ЦВЕТЫ', '#514f3d', '#7ac463')
-  sign(local, 21.84, 3.332, 0.47, 1.912, 0.399, 'МЯСО', '#77302c', '#f3d8ba')
   sign(local, 8.2, 3.087, 0.472, 2.42, 0.457, 'ПАРИКМАХЕРСКАЯ', '#dfb336', '#642825', 'bold 83px Arial', 2)
   for (const [i, seat] of seats.entries()) {
     const { box: b, local: p } = frame(seat.x, H(seat.x, seat.z) + 0.074, seat.z, seat.a + i * Math.PI)

@@ -39,6 +39,7 @@ export const packs = {
   match: box(0.053, 0.037, 0.036, 112, { stack: 3 }),
   pouch: film(0.139, 0.211, 0.076, 176),
   sweets: film(0.168, 0.228, 0.074, 208),
+  kulek: film(0.126, 0.171, 0.06, 136),
   vac: film(0.172, 0.126, 0.036, 216),
   flow: film(0.086, 0.192, 0.052, 120),
 }
@@ -242,6 +243,27 @@ export const classics = {
     askorbinka: ['Аскорбинка', 'с глюкозой', 18, 'strip'],
     shipovnik: ['Сироп шиповника', 'с витамином C', 95, 'flask', 0x7a3a16, 0xf4f1e6],
     romashka: ['Ромашка', 'Чай травяной', 78, 'tea'],
+  },
+  // Kinds that only the long sweets counter at Yubileynaya 1 has.
+  treats: {
+    sever: ['Мишка на Севере', 'Конфеты', 98, 'kulek'],
+    lastochka: ['Ласточка', 'Конфеты', 69, 'kulek'],
+    burevestnik: ['Буревестник', 'Конфеты', 67, 'kulek'],
+    shkolnye: ['Школьные', 'Конфеты', 63, 'kulek'],
+    trufel: ['Трюфели', 'Конфеты', 109, 'kulek'],
+    grilyazh: ['Грильяж', 'в шоколаде', 94, 'kulek'],
+    gusi: ['Гусиные лапки', 'Карамель', 44, 'kulek'],
+    rakovye: ['Раковые шейки', 'Карамель', 46, 'kulek'],
+    kiskis: ['Кис-кис', 'Ирис', 49, 'kulek'],
+    kurabye: ['Курабье', 'Печенье', 57, 'kulek'],
+    ovsyanoe: ['Овсяное', 'Печенье', 48, 'kulek'],
+    monpanse: ['Монпансье', 'Леденцы', 119, 'sweetTin', 0xc8923a],
+    kozinaki: ['Козинаки', 'из семечек', 38, 'bar'],
+    shcherbet: ['Щербет', 'с арахисом', 74, 'brick'],
+    pastila: ['Пастила', 'фруктовая', 98, 'gift'],
+    artek: ['Артек', 'Вафли', 42, 'brick'],
+    solomka: ['Соломка', 'сладкая', 45, 'packet'],
+    tort: ['Полярный', 'Торт вафельный', 159, 'gift'],
   },
   // These stand on the shelves for show. They are not on the menu in
   // foodPlan.js, so nobody can take them.

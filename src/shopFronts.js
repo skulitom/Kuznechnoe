@@ -6,6 +6,8 @@ import { krasnoe, pane as krasnoePane } from './krasnoePlan.js'
 import { krasnoeShop } from './krasnoe.js'
 import { pharmacy } from './pharmacyPlan.js'
 import { pharmacyShop } from './pharmacy.js'
+import { panes as sweetPanes, sweetShop } from './sweetShopPlan.js'
+import { sweetShopFront } from './sweetShop.js'
 import { umka, windows } from './umkaPlan.js'
 import { umkaShop } from './umka.js'
 import { volcano } from './volcanoPlan.js'
@@ -21,4 +23,5 @@ export const shopFronts = [
   { plan: volcano, draw: volcanoShop },
   { plan: apteka, glazed: [aptekaPane], draw: aptekaShop },
   { plan: krasnoe, glazed: [krasnoePane], draw: krasnoeShop },
+  { plan: sweetShop, glazed: sweetPanes, draw: sweetShopFront },
 ]

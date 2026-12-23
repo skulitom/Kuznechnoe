@@ -28,6 +28,7 @@ import { stopArtwork } from './stopArtwork.js'
 import { wallPaint } from './substationWall.js'
 import { southRoadPaint } from './southRoadPaint.js'
 import { tiledFloor } from './sunPrint.js'
+import { sweetShopPrint, sweetShopSigns } from './sweetShopPrint.js'
 import { brownPaint, marksPaint, mosaicPaint, panesPaint, plinthPaint } from './tiledPaint.js'
 import { tsentralnayaPaint } from './tsentralnaya.js'
 import { umkaFloor } from './umkaPrint.js'
@@ -43,7 +44,7 @@ export const painters = {
   pharmacyPrint, pineRoadPaint, planterPaint, plinthPaint, postFront, redBrick, renderFinish, restHouseArt,
   restHouseRoof, sandMap, shopGlass, silicateBricks, slateTile, snowTracks, southRoadPaint, stairPaint, stationArt,
   stationBricks,
-  stationConcrete, stopArtwork, terrazzo, textiles, tiledFloor, tsentralnayaPaint, turfTile, umkaFloor,
+  stationConcrete, stopArtwork, sweetShopPrint, sweetShopSigns, terrazzo, textiles, tiledFloor, tsentralnayaPaint, turfTile, umkaFloor,
   volcanoPrint, wallPaint, wetPatterns, yardPlaster, yardShadows,
 }
 

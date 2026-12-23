@@ -1098,8 +1098,8 @@ export const places = [
     high: 3.1,
     photos: ['street-market', 'market-fruit', 'market-bakery', 'market-kiosks', 'market-opposite'],
     render: true,
-    aboutRu: 'В базарный день у «Магнита» торгуют фруктами, выпечкой и мёдом. Напротив трёх павильонов через дорогу видна красная крыша киоска «Пресса». За ним магазины на первом этаже дома № 1. Прилавки, товары и цены условные.',
-    about: 'On market days, look for fruit, bread and honey outside Magnit. Across the road from the three kiosks, a red-roofed newsstand marks the way to the ground-floor shops at 1 Yubileynaya. The stalls, goods and prices are illustrative.',
+    aboutRu: 'В базарный день у «Магнита» торгуют фруктами, выпечкой и мёдом. Напротив трёх павильонов через дорогу видна красная крыша киоска «Пресса». За ним магазины на первом этаже дома № 1. Поднимитесь по ступеням под вывеску «Цветы»: внутри длинный прилавок сладостей, конфеты на развес, мясо и букеты. Прилавки, товары и цены условные.',
+    about: 'On market days, look for fruit, bread and honey outside Magnit. Across the road from the three kiosks, a red-roofed newsstand marks the way to the ground-floor shops at 1 Yubileynaya. Climb the steps under the flower sign to find a long counter of sweets, loose sweets by weight, meat and bouquets. The stalls, goods and prices are illustrative.',
   },
   {
     id: 'radio-mast',

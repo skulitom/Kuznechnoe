@@ -348,7 +348,7 @@ export function iceChests({ classics, glass, shop }, w, all, deep, list, coat = 
     for (const v of [0.025, deep - 0.025]) w.box(t, 0.9, v, long + 0.02, 0.03, 0.07, 0xdfe3e3)
     for (const u of [l + 0.02, r - 0.02]) w.box(u, 0.9, deep / 2, 0.06, 0.03, deep, 0xdfe3e3)
     const [x, , d] = w.at(t, 0, deep / 2), bottom = 0.7
-    shop.wall(x, 0.34, d, deep, 0.68, long)
+    shop.wall(x, 0.34, d, ...(w.nx ? [deep, 0.68, long] : [long, 0.68, deep]))
     w.box(t, bottom - 0.008, deep / 2, long - 0.1, 0.016, deep - 0.1, 0xeef4f5)
     // Wire baskets, four along and two across.
     const pitch = (long - 0.12) / 4, across = (deep - 0.12) / 2, turn = Math.atan2(w.nx, -w.nd)

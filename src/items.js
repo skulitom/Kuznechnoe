@@ -39,7 +39,7 @@ const shelves = [
   [Candy, '#f08bb8', 'rafinad honey'], [Coffee, '#8fb6a0', 'thermos flask-tea'], [Megaphone, '#d5dadd', 'whistle'], [Volleyball, '#f0705f', 'myach'],
   [Ham, '#f2918a', 'druzhba volna yantar viola rossiysky gollandsky kosichka doktor lyubit molochnaya servelat krab'],
   [Milk, '#eef3f7', 'treugolnik steklo kefirchik prosto domik petmol piskar finkefir ryazhenka snezhok smetana tvorog massa chudo rastishka syrok aleksandrov sgush varenka kakao'],
-  [Candy, '#f08bb8', 'alenka babaev vdohnov mishka shapochka belochka karakum korovka klyuchik barbaris ptichka zefir limon halva gematogen askorbinka'], [Cherry, '#d8543f', 'shipovnik'],
+  [Candy, '#f08bb8', 'alenka babaev vdohnov mishka shapochka belochka karakum korovka klyuchik barbaris ptichka zefir limon halva gematogen askorbinka sever lastochka burevestnik shkolnye trufel grilyazh gusi rakovye kiskis monpanse kozinaki shcherbet pastila petushok'], [Cherry, '#d8543f', 'shipovnik'],
 ].flatMap(([shape, colour, ids]) => ids.split(' ').map(id => [id, [shape, colour]]))
 const pictures = new Map(shelves)
 // What the old favourites remind people of.
@@ -51,6 +51,12 @@ const tastes = {
   gazirovka: ['С двойным сиропом!', 'With a double shot of syrup!'],
   alenka: ['Та самая, с того же фантика', 'The very one, in the same old wrapper'],
   korovka: ['Тянется и тает', 'Chewy outside, melting inside'],
+  sever: ['Из Ленинграда, с белым медведем', 'From Leningrad, with the white bear on the paper'],
+  kiskis: ['Не прожевать! А кошки на него не идут', 'Sticks your teeth together. Cats do not come to it'],
+  petushok: ['Как с ярмарки', 'Just like from the fair'],
+  rakovye: ['Хрустят, а внутри мягкие', 'Crunchy, with a soft middle'],
+  monpanse: ['Баночку потом под пуговицы', 'The tin is for buttons afterwards'],
+  tort: ['Без него не обходился ни один праздник', 'No party was complete without one'],
   gematogen: ['Полезный! Так говорили в аптеке', 'Good for you! So the chemist always said'],
   semechki: ['Не остановиться', 'Impossible to stop'],
   askorbinka: ['Кисленькая! Бабушка выдавала по одной', 'Nice and tart! Grandma gave them out one at a time'],

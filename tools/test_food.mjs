@@ -28,6 +28,8 @@ import { aptekaShop } from '../src/apteka.js'
 import { apteka } from '../src/aptekaPlan.js'
 import { krasnoeShop } from '../src/krasnoe.js'
 import { krasnoe } from '../src/krasnoePlan.js'
+import { sweetShopFront } from '../src/sweetShop.js'
+import { sweetShop } from '../src/sweetShopPlan.js'
 import { position, readPosition } from '../src/walkParty.js'
 import { aimedWare, allStalls, restock, takeWare } from '../src/wares.js'
 
@@ -35,7 +37,7 @@ const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addC
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
 globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
 
-const surface = () => new T.Texture(), all = { mode: 'walk', sunSwing: 0, sunLift: 0, everestSwing: 0, gastronomSwing: 0, volcanoSwing: 0, aptekaSwing: 0, krasnoeSwing: 0, ...openAllDay }
+const surface = () => new T.Texture(), all = { mode: 'walk', sunSwing: 0, sunLift: 0, everestSwing: 0, gastronomSwing: 0, volcanoSwing: 0, aptekaSwing: 0, krasnoeSwing: 0, sweetShopSwing: 0, ...openAllDay }
 class Batch {
   p = []
   face(points, colour, uv, order = [0, 1, 2, 0, 2, 3]) { for (const i of order) this.p.push(...points[i]) }
@@ -56,7 +58,7 @@ const middle = grocerPoint(shell.width / 2, shell.depth / 2), a = grocerAngle - 
 const local = (u, y, w) => new T.Vector3(middle[0] + Math.cos(a) * u - Math.sin(a) * w, lot.level + y, middle[1] + Math.sin(a) * u + Math.cos(a) * w)
 const frame = (x, y, z, turn) => ({ local: (u, v, w) => new T.Vector3(x + Math.cos(turn) * u - Math.sin(turn) * w, y + v, z + Math.sin(turn) * u + Math.cos(turn) * w) })
 const [cornerX, cornerZ] = volcano.point(0, 0), volcanoCorner = [cornerX, volcanoGround, cornerZ]
-// The two in house 7 are measured from the corner of the house.
+// Shops in a block of flats are measured from the corner of the house.
 const inHouse = (draw, plan) => {
   const [x, z] = plan.point(-plan.along, 0), ground = plan.level - plan.sill
   return { ...open(scene => draw({ scene, surface, Batch, local: frame(x, ground, z, plan.angle).local, box() {}, rod() {}, porchLight() {}, terrace() {}, roof: { awning() {} }, steps: { add() {} }, angle: plan.angle, base: ground, ground })), inside: plan.inside, blocked: (x, z) => plan.blocked(x, z, all) }
@@ -64,6 +66,7 @@ const inHouse = (draw, plan) => {
 const shops = {
   apteka: inHouse(aptekaShop, apteka),
   krasnoe: inHouse(krasnoeShop, krasnoe),
+  sweetShop: inHouse(sweetShopFront, sweetShop),
   market: { ...open(scene => installMarket(scene, surface, new T.Texture(), { lemonade: new T.Texture(), korochki: new T.Texture() })), inside: inShop, blocked: (x, z) => shopBlocked(x, z, all) },
   sun: { ...open(scene => installSunShop(scene, surface)), inside: inSunShop, blocked: (x, z) => sunBlocked(x, z, all, false) },
   everest: { ...open(scene => everestRoom({ scene, frame, surface, Batch })), inside: everestShop.inside, blocked: (x, z) => everestShop.blocked(x, z, all) },
@@ -130,6 +133,14 @@ test('everything on the menu is within reach of a shopper', () => {
     for (const id of found) sold.add(id)
   }
   assert.deepEqual(foodIds.filter(id => !isRest(id) && !sold.has(id)), [...dishIds, ...fireIds, ...found], 'only what is cooked at home or on a campfire, or found, is not for sale')
+})
+
+test('no shop has as many kinds of sweets as the long counter at Yubileynaya 1', () => {
+  const kinds = ([shop]) => new Set(shop.goods.map(g => g.id).filter(id => id in classics.candy || id in classics.treats || id === 'petushok'))
+  const here = kinds(shops.sweetShop.stalls)
+  for (const id of ['petushok', ...Object.keys(classics.treats), 'mishka', 'korovka', 'alenka', 'ptichka', 'zefir', 'halva']) assert.ok(here.has(id), id)
+  assert.ok(here.size > 34, here.size)
+  for (const [name, { stalls }] of Object.entries(shops)) if (name !== 'sweetShop') assert.ok(kinds(stalls).size < here.size - 14, name)
 })
 
 test('a bought pack leaves the shelf and is back after the shopper has gone', () => {

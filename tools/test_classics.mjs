@@ -9,6 +9,7 @@ import { installMarket } from '../src/marketInterior.js'
 import { installSunShop } from '../src/sunInterior.js'
 import * as aptekaStock from '../src/aptekaStock.js'
 import * as krasnoeStock from '../src/krasnoeStock.js'
+import * as sweetShopStock from '../src/sweetShopStock.js'
 
 const products = Object.values(classics).flatMap(items => Object.entries(items))
 const surface = () => new THREE.Texture()
@@ -87,15 +88,16 @@ test('every packet is drawn once, whether on the approach or on sight', async ()
   assert.equal(faces, all * 2)
 })
 
-// Everything named on the shelves of the shops in house 7.
+// Everything named on the shelves of a shop.
 const named = ({ fitOut, ...lists }) => new Set(JSON.stringify(lists).match(/[a-z]+\d*/g))
-const atPharmacy = named(aptekaStock), atCorner = named(krasnoeStock)
+const atPharmacy = named(aptekaStock), atCorner = named(krasnoeStock), atSweets = named(sweetShopStock)
 
 test('each classic is on show and the family favourites are in both shops', () => {
   for (const key of Object.keys(classics.remedy)) assert.ok(atPharmacy.has(key), key)
   for (const key of Object.keys(classics.wine)) assert.ok(atCorner.has(key), key)
+  for (const key of Object.keys(classics.treats)) assert.ok(atSweets.has(key), key)
   for (const [key] of products) {
-    if (key in classics.remedy || key in classics.wine) continue
+    if (key in classics.remedy || key in classics.wine || key in classics.treats) continue
     const place = id(slots.get(key).wrap)
     assert.ok(market.printed.has(place) || sun.printed.has(place), key)
   }

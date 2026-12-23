@@ -238,6 +238,25 @@ polosatik | сушёный «Жёлтый полосатик» | dried yellow-st
 kalmar | сушёный кальмар | dried squid | bag 6
 fistashki | фисташки | pistachios | bag 6
 arahis | солёный арахис | salted peanuts | bag 6
+sever | конфеты «Мишка на Севере» | Bear in the North sweets | bag 6
+lastochka | конфеты «Ласточка» | Swallow sweets | bag 6
+burevestnik | конфеты «Буревестник» | Storm Petrel sweets | bag 6
+shkolnye | конфеты «Школьные» | School sweets | bag 6
+trufel | трюфели | chocolate truffles | bag 6
+grilyazh | грильяж в шоколаде | nut brittle in chocolate | bag 6
+gusi | карамель «Гусиные лапки» | Goose Feet caramels | bag 6
+rakovye | карамель «Раковые шейки» | Crayfish Tails caramels | bag 6
+kiskis | ирис «Кис-кис» | Kis-Kis toffee | bag 6
+kurabye | печенье «Курабье» | kurabye biscuits | bag 6
+ovsyanoe | овсяное печенье | oat biscuits | bag 6
+monpanse | монпансье в жестянке | tin of fruit drops | bag 6
+kozinaki | козинаки | sunflower seed brittle | bite 3
+shcherbet | щербет с арахисом | peanut sherbet fudge | bite 4
+pastila | фруктовая пастила/фруктовую пастилу | fruit pastila | bag 6
+artek | вафли «Артек» | Artek wafers | bag 6
+solomka | сладкая соломка/сладкую соломку | sweet bread straws | bag 6
+tort | вафельный торт «Полярный» | Polar wafer cake | bite 5
+petushok | петушок на палочке/петушка на палочке | rooster lollipop | bite 4 | 15
 `
 
 // A shelf card gives the price of a kilo. One apple is a good deal less.
@@ -268,7 +287,7 @@ const vessels = Object.entries({
   tin: 'sgush varenka kakao goroshek kukuruza tushonka turist shproty kilka saira tresk kapusta vetchina', jar: 'ikra kabachok ogurtsy lecho honey jam',
 }).flatMap(([kind, ids]) => ids.split(' ').map(id => [id, kind]))
 const vesselOf = new Map(vessels)
-const eatenWhole = /^(home-|fire-|kruzhka|sok|gazirovka|carrot|onion|borod|darn|kirpich$|narez|bublik|vatr|bulo|piro|sloy|cheb|tomato|cucumber|pryanik|stakan|doktor|lyubit|molochnaya|servelat|salo$|seld$|skumbria)/
+const eatenWhole = /^(home-|fire-|kruzhka|sok|gazirovka|carrot|onion|borod|darn|kirpich$|narez|bublik|vatr|bulo|piro|sloy|cheb|tomato|cucumber|pryanik|petushok|stakan|doktor|lyubit|molochnaya|servelat|salo$|seld$|skumbria)/
 for (const { id, way } of [...foods.values()]) {
   const kind = vesselOf.get(id) ?? (eatenWhole.test(id) ? null : { drink: 'carton', bag: 'pack', bite: 'wrapper' }[way])
   if (!kind) continue
@@ -311,7 +330,7 @@ export const openTime = .72
 export const again = { drink: { at: 1.34, to: .46 }, bite: { at: 1.12, to: .1435 }, bag: { at: .82, to: 0 }, blow: { at: 9, to: 0 } }
 // What is served in a glass or a mug.
 export const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza', 'gazirovka', 'flask-tea', ...dishIds.filter(id => foods.get(id).way === 'drink')])
-const unwrapped = new Set([...glasses, 'thermos', 'whistle', ...dishIds, ...fireIds, 'carrot', 'onion', 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
+const unwrapped = new Set([...glasses, 'petushok', 'thermos', 'whistle', ...dishIds, ...fireIds, 'carrot', 'onion', 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
   'semerenko', 'aport', 'mandarin', 'lemon', 'tomato', 'cucumber'])
 export const sealed = (id, left) => left === foods.get(id).portions && !unwrapped.has(id)
 // As much as fits in one shopping bag.

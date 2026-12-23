@@ -38,7 +38,7 @@ const [left, right, step, head] = groceryDoor
 export const gastronomRoom = ctx => yardShop(ctx, {
   house, shop: gastronom, openings: groceryWindows, panes: [[left, right, step + entry.height + 0.07, head]], dusk: 0x4b504e, leaf,
   furnish(group, surface, glass) {
-    const floor = terrazzo(surface, { wide: room.right - room.left, deep: room.back - room.front }), tiles = wallTiles(surface)
+    const floor = terrazzo(surface, { wide: room.right - room.left, deep: room.back - room.front, fine: 1 }), tiles = wallTiles(surface)
     stockKit(group, surface, glass, gastronomPrint, 2.5, 'Гастроном', kit => fitOut(kit, { floor, tiles }))
   },
 })

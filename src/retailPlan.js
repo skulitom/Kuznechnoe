@@ -9,6 +9,15 @@ export const press = place(16.17, 17.28, 2.43, 3.19)
 export const blueBooth = place(50.2, 11.43, 3.04, 4.31)
 export const retailCar = [...arcade.point(20.64, 11.09), arcade.a - Math.PI / 2, 0x1476af, 'suv']
 export const doorsAt = [24.28, 43.54]
+// The shop windows between the doors, by the edges of their panes. A pane half
+// as wide stands next to each door. Heights are over the pavement by the wall.
+export const paneEdges = [
+  [14.76, 15.59, 17.695, 19.8, 21.905, 22.91],
+  [25.65, 26.655, 28.728, 30.801, 32.874, 34.946, 37.019, 39.092, 41.165, 42.17],
+  [44.91, 45.915, 48.041, 50.168, 52.294, 54.42],
+]
+export const shopWindows = paneEdges.flatMap(edges => edges.slice(1).map((right, i) => ({ left: edges[i], right })))
+export const glazing = { ledge: 1.2, low: 1.95, transom: 3.36, top: 3.75 }
 export const stairs = doorsAt.flatMap((u) =>
   Array.from({ length: 5 }, (_, i) => ({
     ...place(u, (1.61 + i * 0.344) / 2, 6.44 + i * 0.124, 1.61 + i * 0.344),
