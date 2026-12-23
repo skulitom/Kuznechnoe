@@ -62,6 +62,8 @@ export const treeProjection = slimStand + `
     if(twigs){column=2.+mod(kind,2.);corner.y=mix(.21,1.,corner.y);}
     float width=.68+.04*float(kind>3.5&&!bough)+species.y*.16+.74*step(7.5,kind);
     width*=standWidth(base,species);
+    // The leaves of a young tree keep close to its stem.
+    if(species.w< -3.5)width*=.52;
     float root=0.;
     if(kind>3.5 && kind<7.5 && bare<.5){
       const vec4 offsets=vec4(${atlasStem.join(',')});

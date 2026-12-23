@@ -102,7 +102,7 @@ export const thinSnow = `
       float slope=smoothstep(-4.,-7.,garden.y)*(1.-smoothstep(20.,32.,-garden.y))*(1.-smoothstep(15.,28.,abs(garden.x+7.)));
       float plots=smoothstep(3.6,5.6,garden.y)*(1.-smoothstep(27.,36.,garden.y))*(1.-smoothstep(16.,27.,abs(garden.x)));
       float patchy=noise(garden*vec2(.42,.9)+5.), leaf=noise(rockP.xz*6.7), flecks=noise(rockP.xz*31.);
-      float litter=smoothstep(.5-.05*slope,.62-.05*slope,patchy*.48+leaf*.3+flecks*.28);
+      float litter=smoothstep(.53-.045*slope,.65-.045*slope,patchy*.48+leaf*.3+flecks*.28);
       vec3 floorTone=mix(vec3(.082,.064,.046),vec3(.155,.13,.10),leaf)*(.4+1.1*flecks);
       diffuseColor.rgb=mix(diffuseColor.rgb,floorTone,close*litter*(.88*slope+.36*plots));
     }

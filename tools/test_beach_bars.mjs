@@ -14,7 +14,7 @@ import { roadIndex } from '../src/roads.js'
 import { kinds, plantPatches } from '../src/wildPlants.js'
 import { eyeHeight, walker } from '../src/walk.js'
 import { position, readPosition } from '../src/walkParty.js'
-import { advancePull, barPoint, barRows, beachBar, hangDrop, handsOnBar, pullHeight, pullTime, startPull } from '../src/pullUpBar.js'
+import { advancePull, barPoint, barPost, barRows, beachBar, hangDrop, handsOnBar, pullHeight, pullTime, startPull } from '../src/pullUpBar.js'
 
 const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
 const raw = readFileSync('public/geo/height.bin')
@@ -117,7 +117,7 @@ test('both bars can be reached from either side, and each press is one pull-up',
     // The feet hang clear of the sand, and the body faces the bar.
     assert.ok(s.jump > .01 && Math.abs(Math.sin(s.yaw + beachBar.angle)) < 1e-6)
     const along = ({ x, z }) => (x - beachBar.at[0]) * Math.cos(beachBar.angle) + (z - beachBar.at[1]) * Math.sin(beachBar.angle)
-    for (const hand of handsOnBar(s.hang)) assert.ok(along(hand) > rail.from + .06 && along(hand) < rail.to - .06, 'a hand is past the post')
+    for (const hand of handsOnBar(s.hang)) assert.ok(along(hand) > rail.from + barPost + .04 && along(hand) < rail.to - barPost - .04, 'a hand is past the post')
     still(p, 2)
     assert.equal(s.hang.count, 0)
     for (let n = 1; n <= 3; n++) {

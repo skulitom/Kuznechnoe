@@ -34,7 +34,7 @@ const seen = (heading, d) => {
 export const poleAhead = seen(295.7, 18.6)
 export const bracedPole = seen(70.2, 11.6)
 const plotAt = (heading, d, width, depth, turn = 0) => site(...seen(heading, d), width, depth, axis + turn)
-const huts = [
+export const huts = [
   [plot(-5.21, 24.24, 2.42, 4.76, 0.05), 1.99, 1.24, 0x219461, 'green'],
   [plot(-0.7, 20.7, 3.85, 3.25, -0.14), 2.16, 0.34, 0x5d4636, 'veranda'],
   [plotAt(189.8, 35, 4.1, 4.8, -0.2), 2.6, 1.4, 0xa49e92, 'shed'],

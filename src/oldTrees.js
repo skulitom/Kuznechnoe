@@ -44,7 +44,7 @@ export function grove({ scene, H, assets, plants, season, overcast }, seed, leaf
       dir.normalize()
       const next = at.clone().addScaledVector(dir, long * 0.36)
       shoots.push(...at, ...next)
-      if (i < 2) {
+      if (i < 2 && rand() < 0.8) {
         const start = at.clone().lerp(next, between(0.4, 1))
         shoots.push(...start, ...start.clone().addScaledVector(away(dir, between(0.4, 0.75), rand() * 6.28), long * between(0.3, 0.56)))
       }
@@ -86,9 +86,9 @@ export function grove({ scene, H, assets, plants, season, overcast }, seed, leaf
     return at
   }
   // Leaves only: a mark below -2 keeps the winter twigs of the atlas off modelled limbs.
-  function cluster({ x, y, z }, size) {
-    const h = max(0.8 * leaf, size * leaf)
-    plants.shrubs.push(x, y - h * 0.36, z, h, 5 + Math.floor(rand() * 3), between(0.2, 0.7), between(0.15, 0.6), -3)
+  function cluster({ x, y, z }, size, narrow = false) {
+    const h = max(0.55 * leaf, size * leaf)
+    plants.shrubs.push(x, y - h * 0.36, z, h, 5 + Math.floor(rand() * 3), between(0.2, 0.7), between(0.15, 0.6), narrow ? -4 : -3)
   }
 
   // Limes and maples of the roadside, whitewashed at the foot. `lean` tips the
@@ -219,8 +219,8 @@ export function grove({ scene, H, assets, plants, season, overcast }, seed, leaf
       }
       at = next
     }
-    cluster(at.clone().add(V(0, -h * 0.16, 0)), h * 0.42)
-    if (rand() < 0.5) cluster(at.clone().add(V(0, -h * 0.4, 0)), h * 0.34)
+    // Two slim sprays, one above the other.
+    for (const [down, size] of [[0.12, 0.36], [0.38, 0.46]]) cluster(at.clone().add(V((rand() - 0.5) * 0.08 * h, -h * down, (rand() - 0.5) * 0.08 * h)), h * size / leaf, true)
   }
 
   // Willow, currant and raspberry: many canes from one root, bare in winter.
