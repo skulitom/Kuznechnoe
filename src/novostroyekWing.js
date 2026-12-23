@@ -629,12 +629,9 @@ export function wingGround({ H, strip, gravel, apron, plants, rod, frame, roadLo
     plants.meadow.push(x, H(x, z) - 0.05, z, 0.357 + 0.186 * cos(i * 8.71))
     if (i % 4 === 1) plants.flowers.push(x, H(x, z) - 0.035, z, 0.46 + 0.15 * cos(i))
   }
-  // Short curved kerb at the shop.
+  // Short curved kerb at the shop. It stops where the lane turns in.
   const border = [
-    [8.46, 41.92],
-    [11.79, 40.57],
-    [14.57, 40.71],
-    [16.61, 41.37],
+    [17.2, 41.75],
     [19.83, 43.77],
     [21.6, 45.94],
   ]

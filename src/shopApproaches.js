@@ -130,6 +130,13 @@ export const shopBays = [
   ] },
 ]
 
+// The two drives mapped across the flare are part of the same paving.
+const flare = shopBays.find(bay => bay.asphalt)
+export const flareTone = flare.tint
+export const flareDrive = (line, w) =>
+  w >= 4 && line.every(([x, z]) => x > 1330 && x < 1390 && outlineDistance(flare.ring, x, z) > -3)
+export const flareEnd = (line) => line.at(-1)[0] === 1346.2 && line.at(-1)[1] === -26.7
+
 // Only test the edges of nearby bays when seeding the grass.
 const extents = shopBays.map(({ ring }) => {
   const xs = ring.map(p => p[0]), zs = ring.map(p => p[1])

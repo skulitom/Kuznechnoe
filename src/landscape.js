@@ -167,7 +167,7 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       vec2 stopBank=vec2(town.x,-town.y)-vec2(1041.4,380.7);
       if(stopBank.x> -16. && stopBank.x<55. && stopBank.y> -6. && stopBank.y<39.){
         float d=min(abs(stopBank.y-stopBank.x*.58-sin(stopBank.x*.18)*.6),abs(stopBank.x-stopBank.y*.326+sin(stopBank.y*.21)));
-        float field=smoothstep(-5.,2.,dot(stopBank,vec2(.76,.64)))*(1.-smoothstep(23.,38.,stopBank.y))*
+        float field=smoothstep(-6.,4.,stopBank.y+3.*(grassGrain.r-.57))*smoothstep(-5.,2.,dot(stopBank,vec2(.76,.64)))*(1.-smoothstep(23.,38.,stopBank.y))*
           (1.-smoothstep(33.,53.,stopBank.x))*smoothstep(-16.,-7.,stopBank.x);
         float cut=1.-smoothstep(.55,1.45,d+.44*(grassGrain.r-.57));
         vec3 tint=mix(vec3(.33,.307,.085),vec3(.105,.235,.041),cut);
