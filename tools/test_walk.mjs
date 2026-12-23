@@ -5587,7 +5587,7 @@ test('the school houses and dormitory retain open sight lines and distinct found
 })
 
 import { courtRoad } from '../src/gagarinaCourt.js'
-import { transformerHouse, transformerId } from '../src/transformerHouse.js'
+import { transformerHouses, transformerId } from '../src/transformerHouse.js'
 
 const pavingBatch = () => ({ vertices: [], uv: [], colours: [], index: [] })
 
@@ -5633,7 +5633,7 @@ test('the brick substation stays solid with its metal doors facing out towards t
     box() {},
   })
   const garageBatches = { stone: new Batch(), metal: { face: (pts) => metal.push(pts) }, cover: (...pts) => roof.push(pts) }
-  transformerHouse(ring, { garageBatches, H, frame, rod() {}, solid: new Batch(), Batch, surface() {}, apron: pavingBatch() })
+  transformerHouses(town.buildings.filter(([id]) => id === transformerId), { garageBatches, H, frame, rod() {}, solid: new Batch(), Batch, surface() {}, apron: pavingBatch() })
   assert.equal(roof.length, 2)
   assert.equal(metal.length, 5)
   for (const leaf of metal) {

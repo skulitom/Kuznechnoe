@@ -1,6 +1,7 @@
 import { mownLawn } from './gagarinaPlan.js'
 import { streetLawn, trodden } from './pionerskayaPlan.js'
 import { streetLawn as youthLawn, trodden as youthTrodden } from './molodyozhnayaPlan.js'
+import { trodden as jubileeTrodden } from './yubileynayaPlan.js'
 import * as T from 'three'
 import { atlasRows, plantAtlas, tile } from './plantAtlas.js'
 import { heatherHeight } from './heath.js'
@@ -197,7 +198,7 @@ export function plantPatches(plants, roads, walks, wet) {
         (size > 0.56 && switchClearing(x, z)) ||
         margin < spread ||
         roads.blocked(x, z, null, spread) ||
-        wet(x, z, 0.11) || trodden(x, z) || youthTrodden(x, z)
+        wet(x, z, 0.11) || trodden(x, z) || youthTrodden(x, z) || jubileeTrodden(x, z)
       )
         continue
       occupied.add(cell)

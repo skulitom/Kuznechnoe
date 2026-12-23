@@ -3,6 +3,7 @@ import { club, mail, clubPoint, hallSign, speedSign, cornerSign } from './plazas
 import { humpSigns, childrenSign } from './gagarinaPlan.js'
 import { signs as pioneerSigns, spot } from './pionerskayaPlan.js'
 import { signs as youthSigns, spot as youthSpot } from './molodyozhnayaPlan.js'
+import { signs as jubileeSigns, spot as jubileeSpot } from './yubileynayaPlan.js'
 import { warnings } from './schoolLane.js'
 import { yieldPost } from './eastStores.js'
 import { crossingPosts } from './centrePlan.js'
@@ -14,7 +15,7 @@ import { front as station, stationPoint, yieldSign } from './fireStationPlan.js'
 export const zebras = [
   [1148, -157, true],
   [1280.3, -106.33, false],
-  [1038, -198, false],
+  [1055.6, -191.43, true],
 ]
 export const zebraAngle = 0.356
 export const cushion = [1205.18, 0, -134.86, 0.365]
@@ -284,10 +285,10 @@ export function roadSigns({ scene, H, frame, rod, surface, solid, Batch }) {
   const lane = post(stationPoint(...yieldSign), station.a + Math.PI, 3.32)
   lane(designs.yield, 2.98, 0.9)
   lane(designs.junction, 2.2, 0.72)
-  // On Pionerskaya and Molodyozhnaya each sign looks back down the street, on along it, or
+  // On Pionerskaya, Molodyozhnaya and Yubileynaya each sign looks back down the street, on along it, or
   // across it from the left.
-  const back = Math.PI / 2, turns = [{ west: back, east: -back }, { south: back, north: -back, east: 0 }]
-  for (const [i, [signs, at]] of [[pioneerSigns, spot], [youthSigns, youthSpot]].entries())
+  const back = Math.PI / 2, turns = [{ west: back, east: -back }, { south: back, north: -back, east: 0 }, { west: back, east: -back }]
+  for (const [i, [signs, at]] of [[pioneerSigns, spot], [youthSigns, youthSpot], [jubileeSigns, jubileeSpot]].entries())
     for (const { s, off, faces, top, plates, paired } of signs) {
       const [x, z, angle] = at(s, off)
       const mount = post([x, z], angle + turns[i][faces], top)

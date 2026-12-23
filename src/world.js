@@ -239,7 +239,7 @@ export async function createWorld(canvas, townData, progress) {
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updateStairs, rooms, stairHeight, rocks, pondRocks, roof } = town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updateStairs, rooms, stairHeight, rocks, pondRocks, roof } = town(
     scene,
     data,
     H,
@@ -464,6 +464,9 @@ export async function createWorld(canvas, townData, progress) {
     updateBeach?.()
     dandelions.visible = !season.value.y && !season.value.z
     berries.visible = !season.value.x
+    // Larches turn gold and then drop their needles.
+    needles.visible = !season.value.z
+    needles.material.color.setRGB(1 + 2.2 * season.value.y, 1 + .35 * season.value.y, 1 - .55 * season.value.y)
     const at = state.target
     let fov = mode === 'walk' ? (state.fov ?? 73) : (state.orbitFov ?? (innerWidth < 700 ? 62 : 46))
     if (at) {

@@ -1,6 +1,7 @@
 import { club, planCoordinates, opening } from './plazas.js'
 import { walks } from './retailPlan.js'
 import { cushion, zebras, zebraAngle } from './roadSigns.js'
+import { hasKerb } from './yubileynayaPlan.js'
 import * as T from 'three'
 import { railPoint, datum, deck, bearing, nameBoards, yardFrames } from './stationPlan.js'
 import { paving } from './paving.js'
@@ -238,7 +239,7 @@ export function streetDetails(context) {
       }
       for (let j = 0; j < count; j++) {
         const p = at(((j + 0.5) * len) / count)
-        if (side === 1 && x > 1453 && z > -86) continue
+        if ((side === 1 && x > 1453 && z > -86) || !hasKerb(p.x, p.z)) continue
         const [u, w] = planCoordinates(club, p.x, p.z)
         if (w < 49 && u > opening[0] - 0.36 && u < opening[1] + 0.36) continue
         if (roadLookup.blocked(p.x, p.z, main, 1.1)) continue

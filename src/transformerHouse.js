@@ -1,19 +1,30 @@
 import { Color } from 'three'
 import { paving } from './paving.js'
+import { gableRoof } from './yardRoofs.js'
 import { shedDoor } from './yardDoors.js'
 
 // The map gives the brick footprint, one level and reference number.
 // The shallow gable, colours and positions of the openings are estimates.
 export const transformerId = 147173540
+// Two more brick service booths of the same size and one level stand behind Yubileynaya 1
+// and south of 8B. No street view shows them, so they take the same shape, without a number.
+export const serviceBooths = new Set([transformerId, 183583309, 147173541])
 
-export function transformerHouse(ring, { garageBatches, H, frame, rod, solid, scene, Batch, surface, apron }) {
+export function transformerHouses(buildings, tools) {
+  const booths = buildings.filter(([id]) => serviceBooths.has(id))
+  if (!booths.length) return
+  const signs = new tools.Batch()
+  for (const [id, ring] of booths) booth(ring, id === transformerId, signs, tools)
+  signs.finish(tools.scene, labels(tools.surface), { alphaTest: 0.5 })
+}
+
+function booth(ring, numbered, signs, { garageBatches, H, frame, rod, solid, apron }) {
   const { stone, cover } = garageBatches
   const grades = ring.map(([x, z]) => H(x, z))
   const base = Math.max(...grades) + 0.16
   const bottom = Math.min(...grades) - base - 0.3
   const eave = 3.47, rise = 0.94
   const brick = 0xe2dbcf, trim = 0x514a40, steel = 0x586765
-  const signs = new Batch()
   const ends = []
 
   function vent({ box }, u, y, width, depth) {
@@ -83,38 +94,17 @@ export function transformerHouse(ring, { garageBatches, H, frame, rod, solid, sc
       }
       paving(apron, [slab(0, 0), slab(1, 0), slab(1, 1), slab(0, 1)], 0.068, new Color(0xb0aaa1), H)
     }
-    plaque(face, 0, 2.876, 0.03, true)
+    if (numbered) plaque(face, 0, 2.876, 0.03, true)
   }
 
   const [east, west] = ends
-  const axis = east.clone().sub(west).normalize()
-  // Allow for slightly different gable widths and seat the corrugations
-  // on a dark soffit so the upper brick course cannot poke through.
-  const ridgeA = west.clone().addScaledVector(axis, -0.23)
-  const ridgeB = east.clone().addScaledVector(axis, 0.23)
-  ridgeA.y += 0.043
-  ridgeB.y += 0.043
-  for (const sign of [-1, 1]) {
-    const lip = ridgeA.clone()
-    lip.x -= axis.z * 3.31 * sign
-    lip.z += axis.x * 3.31 * sign
-    lip.y -= rise * 3.31 / 3.02
-    const farLip = lip.clone().sub(ridgeA).add(ridgeB)
-    const underside = [ridgeA, ridgeB, farLip, lip].map(v => {
-      const p = v.clone()
-      p.y -= 0.031
-      return p
-    })
-    solid.face(underside, trim)
-    cover(ridgeA, ridgeB, lip, 0x716961)
-    for (const start of [ridgeA, ridgeB]) {
-      const end = lip.clone().sub(ridgeA).add(start)
-      rod(start, end, 0.052, trim)
-    }
-  }
-  rod(ridgeA, ridgeB, 0.079, 0x827971)
+  const width = ([x, z], [X, Z]) => Math.hypot(X - x, Z - z)
+  const half = (width(ring[0], ring[1]) + width(ring[2], ring[3])) / 4
+  gableRoof({ cover, solid, rod }, west, east, { half, reach: half + 0.29, rise, over: 0.23, tint: 0x716961, trim, ridge: 0x827971 })
+}
 
-  const labels = surface(384, 384, (c) => {
+function labels(surface) {
+  return surface(384, 384, (c) => {
     c.fillStyle = '#292721'
     c.fillRect(0, 256, 384, 128)
     c.fillStyle = '#eee9d8'
@@ -137,6 +127,5 @@ export function transformerHouse(ring, { garageBatches, H, frame, rod, solid, sc
     c.fillStyle = '#221e18'
     c.fill(new Path2D('M128 74H157L121 130L154 118L119 201L95 178L112 183L126 143L91 154Z'))
   })
-  signs.finish(scene, labels, { alphaTest: 0.5 })
 }
 
