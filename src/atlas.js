@@ -1,3 +1,4 @@
+import { plotSheds, unmapped } from './zelyonayaPlan.js'
 import { dryStrip, pinePaths } from './ridgeClearings.js'
 import { thicket } from './churchThicket.js'
 import { markerColor } from './partyPlayers.js'
@@ -394,7 +395,7 @@ export function atlas(canvas, data, H) {
       }
     if (s > 0.66)
       for (const { ring, tunnel } of [
-        ...gardens, ...gardenRoofs, ...gardenHouses, ...workshops, greenBox, ...novSheds, ...pondHuts, storeShed,
+        ...plotSheds, ...unmapped.map(([, ring]) => ({ ring })), ...gardens, ...gardenRoofs, ...gardenHouses, ...workshops, greenBox, ...novSheds, ...pondHuts, storeShed,
       ]) {
         fill(ring, tunnel ? '#cad4cd' : '#a59081')
         stroke(ring, '#8d8175', 0.55 / s)

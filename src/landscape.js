@@ -1,5 +1,6 @@
 import { findPlaces, sharePlaces, withPlaces } from './groundPlaces.js'
 import { inRailClearing, onRailApron } from './zelyonaya.js'
+import { isBroadleaf, onLanePlots, onPlotFloor } from './zelyonayaPlan.js'
 import { bendClearing, onBendPaving } from './railBendPlan.js'
 import { inCrossingYard } from './crossingYard.js'
 import { onPioneerPaving, hallMeadow } from './pioneerGreen.js'
@@ -1101,7 +1102,7 @@ export function forest(
     let broad = trees[i + 2] > 255
     if (small && rand() < (software ? 0.88 : 0.27)) continue
     if (
-      inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) ||
+      inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) || onLanePlots(x, z) ||
       hallMeadow(x, z) ||
       onPioneerPaving(x, z, 2.3) ||
       inCourt(x, z, 2.49) ||
@@ -1200,6 +1201,7 @@ export function forest(
       h *= 0.85 - stand * 0.083 + 0.104 * Math.sin(x * 1.9 - z)
     }
     h = loversTreeHeight(x, z, schoolRegrowth(x, z, h), H(x, z))
+    if (!broad && isBroadleaf(x, z)) { broad = true; h *= .74 }
     broad ||= loversBirch(x, z)
     plantTree(pos, x, treeGround(x, z), z, marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H), broad)
     colour.push((broad ? 4 : 0) + Math.floor(rand() * 4), rand(), rand(), rand())
@@ -1256,7 +1258,7 @@ export function forest(
     const [x, y, z, h, k, a, b, d] = plants.shrubs.slice(i, i + 8)
     // Shrub cards pivot to face the camera. Check their spread at the
     // road edge as well as the stem, leaving high branch sprays alone.
-    if (onRailApron(x, z, h * 0.4)) continue
+    if (onRailApron(x, z, h * 0.4) || (k < 8 && d >= 0 && onPlotFloor(x, z, h * 0.25))) continue
     if (onCentreBay(x, z, h * 0.7) || onBendPaving(x, z, h * .7)) continue
     if (k < 8 && d >= 0 && (onHospital(x, z, 0.1 + h * 0.3) || onFireStation(x, z, 0.1 + h * 0.3) || stationGrounds(x, z))) continue
     if (k < 8 && d >= 0 && (onRestHouse(x, z, h * 0.1) || onLawn(x, z) || onCorner(x, z, h * 0.15) || onPineRoad(x, z, h * 0.15) || onMilka(x, z, h * 0.3))) continue

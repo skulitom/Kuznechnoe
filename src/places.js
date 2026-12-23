@@ -27,6 +27,7 @@ import {
   Sprout,
   Dumbbell,
   Coffee,
+  TreeDeciduous,
 } from 'lucide'
 
 export const places = [
@@ -1423,6 +1424,34 @@ export const places = [
       'Светлая гранитная вершина в 400 метрах от станции. Отсюда видны церковь, озеро и лес до самого горизонта. По краям мох, вереск и невысокие сосны, с крутой стороны стена, а под ней берёзы и ландыши. Высота взята из съёмки рельефа, вид — по фотографиям 2020–2026 годов. Трещины, камни и отдельные деревья расставлены примерно.',
     about:
       'A pale granite top 400 metres from the station, with a view of the church, the lake and woods to the horizon. Moss, heather and low pines grow along its edges. On the steep side there is a wall, with birches and lily of the valley below it. The height comes from a terrain survey and the look from photos of 2020 to 2026. The cracks, stones and single trees are estimates.',
+  },
+  {
+    id: 'zelyonaya',
+    shortRu: 'Зелёная',
+    name: 'Zelyonaya Street',
+    ru: 'Зелёная улица',
+    label: 'Zelyonaya',
+    icon: TreeDeciduous,
+    pose: [604, 690, -.5, .5, 150, 4],
+    walk: [633.5, 767.5],
+    heading: 318,
+    tilt: -.03,
+    walkFov: 60,
+    otherWalk: {
+      ru: 'К старому погребу',
+      en: 'To the old root cellar',
+      walk: [599.5, 721.5],
+      heading: 318,
+      tilt: .05,
+      walkFov: 60,
+    },
+    high: 3,
+    photos: ['zelyonaya', 'zelyonaya-cellar'],
+    render: true,
+    aboutRu:
+      'Грунтовая улица поднимается от шоссе к огородам, а дальше идёт лесом к прудам. У поворота деревянный столб с двумя подпорками и заросли черёмухи, выше старый тополь и погреб под рваным рубероидом. Поворот сделан по снимкам 2019 и 2025 годов, участки по виду сверху. Стены, окна и заборы домов приблизительные.',
+    about:
+      'A dirt street climbs from the highway to the garden plots, then runs through the wood to the ponds. At the bend stand a timber pole with two braces and a bird cherry thicket. Further up are an old poplar and a root cellar under torn roofing felt. The bend follows photos of 2019 and 2025, and the plots follow a view from above. The walls, windows and fences of the houses are estimates.',
   },
 ]
 export const photos = {

@@ -2,6 +2,7 @@ import { gardenAngle, gardenPoint, gardenRoofs, gardenFences, playYard, yardPole
 import { railCottages } from './railCottages.js'
 import { onRestHouse } from './restHousePlan.js'
 import { laneSheds } from './zelyonaya.js'
+import { plotSheds } from './zelyonayaPlan.js'
 import { shedDoor } from './yardDoors.js'
 
 // Loose aggregate at the junction, islands of older asphalt, and a line of
@@ -571,6 +572,7 @@ export function stationPlots(context) {
     playground(context, playYard[i], playYard[i + 1], playYard[i + 2])
   gardenBuildings(context, gardenRoofs)
   gardenBuildings(context, laneSheds)
+  gardenBuildings(context, plotSheds)
   railCottages(context)
   wires(context)
   grow(context)

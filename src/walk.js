@@ -21,7 +21,8 @@ import { pondObstacles, pondFences } from './forestPondPlan.js'
 import { gardens, gardenEdges, panelHeight } from './allotmentPlan.js'
 import { squareObstacles, firX, firZ, firSite } from './plazas.js'
 import { laneObstacles } from './zelyonaya.js'
-import { plotPlan, gardenFences, plotTrees, plotPosts } from './upperPlots.js'
+import { laneThings } from './zelyonayaPlan.js'
+import { lanePlan, plotPlan, gardenFences, plotTrees, plotPosts } from './upperPlots.js'
 import { lakeApproach } from './lakeRoad.js'
 import { centralObstacles, iceLevel, onRink } from './centralPlan.js'
 import { creekObstacles } from './creekPlan.js'
@@ -178,7 +179,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     for (const { ring } of plotScreens) index({ ring, height: 1.86 })
     index(bendPorch.ring)
     for (const item of laneObstacles) index(item)
-    for (const lot of plotPlan(data.buildings)) index(lot.returns)
+    for (const ring of laneThings) index(ring)
+    for (const lot of [...plotPlan(data.buildings), ...lanePlan(data.buildings)]) index(lot.returns)
     for (const item of [...pondObstacles, ...gardens, ...novBuildings]) index(item.ring)
     for (const { ring, i } of [...gardenEdges, ...pondFences, ...yardFences(data)]) index({ ring, height: panelHeight(i) })
     for (const { ring, wire, height } of gardenFences) index({ ring, height: height ?? (wire ? 1.026 : 1.18) })

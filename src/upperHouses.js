@@ -1,4 +1,4 @@
-import { plotPlan } from './upperPlots.js'
+import { lanePlan, plotPlan } from './upperPlots.js'
 import { doorParts } from './doorParts.js'
 
 // The long roofs are grey, with small independent sheets on the returns.
@@ -110,14 +110,17 @@ export function upperHouses({
     paint,
     eave,
     rise,
-  } of plotPlan(data.buildings)) {
+    roof,
+    chimneys,
+  } of [...plotPlan(data.buildings), ...lanePlan(data.buildings)]) {
     const y = ring.map((p) => H(...p)).sort((a, b) => a - b)
-    const sill = (y[1] + y[2]) * 0.5 + 0.565
+    // On the slopes of Zelyonaya the plinth rises until the uphill corner is clear.
+    const sill = Math.max((y[1] + y[2]) * 0.5 + 0.565, roof ? y[3] + 0.16 : -Infinity)
     const top = sill + eave
     const bottom = y[0] - 1.66
     const white = id % 3 === 1 ? 0xe2e4dc : 0xebe6d6
     const trim = [0x72827d, 0x706355, 0x9b8a6a, 0x526760][id % 4]
-    const roofing = [0xb9b9b2, 0xbab8ad, 0xaba59d, 0x9fa19e][id % 4]
+    const roofing = roof ?? [0xb9b9b2, 0xbab8ad, 0xaba59d, 0x9fa19e][id % 4]
     for (const [i, wall] of walls.entries()) {
       const { length: w, x, z, angle, point } = wall
       const { local } = frame(x, 0, z, angle)
@@ -213,7 +216,7 @@ export function upperHouses({
         tube([-0.419, lo - 0.022, 0.485], [w + 0.42, lo - 0.022, 0.485], 0.074, 0x878880)
         if (i === primary) {
           tube([-0.47, top + rise + 0.022, -half], [w + 0.47, top + rise + 0.022, -half], 0.129, 0xb2afa6)
-          for (const at of [w * 0.236, w * 0.728]) {
+          for (const at of [w * 0.236, w * 0.728].slice(0, chimneys)) {
             const high = top + rise + 0.478
             box(at, high - 1.06, -half + 0.744, 0.537, 2.12, 0.688, 0x8c6852)
             box(at, high - 0.136, -half + 0.744, 0.577, 0.092, 0.748, 0x765943)

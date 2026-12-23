@@ -103,6 +103,8 @@ import { gagarinaRoad, gagarinaStreet, turnLawn } from './gagarinaStreet.js'
 import { waterTower } from './waterTower.js'
 import { towerId } from './waterTowerPlan.js'
 import { pionerskayaRoad, pionerskayaStreet } from './pionerskayaStreet.js'
+import { zelyonayaRoad, zelyonayaStreet } from './zelyonayaStreet.js'
+import { isLaneHouse } from './zelyonayaPlan.js'
 import { molodyozhnayaFences, molodyozhnayaRoad, molodyozhnayaStreet } from './molodyozhnayaStreet.js'
 import { yubileynayaFence, yubileynayaRoad, yubileynayaStreet } from './yubileynayaStreet.js'
 import { annexeId, schoolAnnexe } from './schoolAnnexe.js'
@@ -305,7 +307,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       return
     if (
       kind === 'kindergarten' ||
-      plots.has(id) ||
+      plots.has(id) || isLaneHouse(id) ||
       isGarage(id) ||
       id === shopId ||
       id === bathId ||
@@ -773,6 +775,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     if (gagarinaRoad(line, name, w, { strip, asphalt, roads })) continue
     if (pionerskayaRoad(line, name, w, { strip, asphalt, roads, footway })) continue
     if (molodyozhnayaRoad(line, name, w, { strip, asphalt, roads, footway, H })) continue
+    if (zelyonayaRoad(line, name, w, { strip, gravel, footway, boulder })) continue
     if (schoolDrive(line, w, { strip, asphalt, roads })) continue
     if (courtRoad(line, w, { strip, asphalt, stationRoad, footway, gravel, roads, apron, H })) continue
     // The service drive turns into the gravel apron behind Solnishko.
@@ -1401,6 +1404,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   const gardenBoxes = boxes.length, gardenRods = rods.length
   crossingYard({ frame, H, rod, solid, plants, garageBatches, roadLookup }, data.buildings)
   zelyonaya({ frame, H, rod, cable, solid, tops, plants, garageBatches, strip, gravel })
+  zelyonayaStreet({ H, V, frame, rod, cable, solid, tops, apron, strip, gravel, plants, garageBatches, roadLookup })
   stationPlots({ frame, H, brick: redWalls, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
   if (data.buildings.some(([id]) => id === bendHouseId))
     railBend({ frame, H, rod, cable, solid, tops, plants, garageBatches, roadLookup, asphalt, Batch, scene, surface })

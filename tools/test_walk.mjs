@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { lamps as pionerskayaLamps } from '../src/pionerskayaPlan.js'
 import { gate as driveGate, lamps as molodyozhnayaLamps } from '../src/molodyozhnayaPlan.js'
+import { lampPoles as zelyonayaLamps } from '../src/zelyonayaPlan.js'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { captureMouse, mouseLook, walkLens } from '../src/mouseLook.js'
@@ -8835,8 +8836,9 @@ test('every roadside pole has a lens, halo and light on the road, including slop
   }
   roadsidePosts(scene, town.roads, H, frame, noop, () => null)
   const posts = scene.children[0]
-  // Pionerskaya and Molodyozhnaya have their own rows of measured lamps, tested with each street.
-  assert.ok(posts.count + pionerskayaLamps.length + molodyozhnayaLamps.length + 2 >= 225, posts.count)
+  // Pionerskaya, Molodyozhnaya and Zelyonaya have their own rows of lamps, tested with each street.
+  // Zelyonaya and the lane behind it have few lamps on timber poles instead of a row of concrete ones.
+  assert.ok(posts.count + pionerskayaLamps.length + molodyozhnayaLamps.length + zelyonayaLamps.length + 2 >= 203, posts.count)
   assert.equal(lights.length, posts.count)
   const { glows, field } = streetLighting(scene, lights, climate)
   // The heads are grouped by neighbourhood. Every lamp has exactly one.
