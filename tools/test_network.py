@@ -77,15 +77,18 @@ network = r"""(() => {
     const text = new TextDecoder().decode(bytes)
     if (text.includes('"candidate":') || /"m":\["(from . )?\{/.test(text)) return
     net.said.push((Date.now() % 1e6) + ' ' + mark + ' ' + text.replace(/(\d+\.){3}\d+/g, 'x').slice(0, 150))
-    if (net.said.length > 40) net.said.shift()
+    if (net.said.length > 150) net.said.shift()
   }
   const note = text => net.said.push((Date.now() % 1e6) + ' ' + text)
   // When the page itself stood still.
+  net.frozen = []
   let beat = Date.now()
   setInterval(() => {
-    if (Date.now() - beat > 400) note('stood still for ' + (Date.now() - beat) + ' ms')
-    beat = Date.now()
-  }, 50)
+    const now = Date.now()
+    if (now - beat > 120) net.frozen.push([beat, now])
+    if (now - beat > 400) note('stood still for ' + (now - beat) + ' ms')
+    beat = now
+  }, 25)
   const { encrypt, decrypt } = SubtleCrypto.prototype
   SubtleCrypto.prototype.encrypt = function (way, key, bytes) {
     say('>', bytes)
@@ -97,18 +100,21 @@ network = r"""(() => {
     return bytes
   }
   // When each step of somebody's walk was made here, and when it got here.
+  // Somebody can stand in the same place twice, so every place has a list.
   net.made = {}
   net.got = {}
+  let made
   const write = JSON.stringify, read = JSON.parse
   const step = p => p && typeof p === 'object' && 'yaw' in p && 'crouch' in p && 'upper' in p && [p.x, p.z, p.yaw].join()
   JSON.stringify = function (value) {
     const key = step(value)
-    if (key) net.made[key] ??= Date.now()
+    // The host writes down what it heard once more, for the others.
+    if (key && key !== made && !net.got[key]) (net.made[made = key] ??= []).push(Date.now())
     return write.apply(this, arguments)
   }
   JSON.parse = function () {
     const value = read.apply(this, arguments), key = step(value)
-    if (key) net.got[key] ??= Date.now()
+    if (key && !(Date.now() - net.got[key]?.at(-1) < 1000)) (net.got[key] ??= []).push(Date.now())
     return value
   }
 })()"""
@@ -124,10 +130,10 @@ def serve(page, place, root):
     page.route(place + '**', built)
 
 
-def open_game(url, mobile=False, lang='', **net):
+def open_game(url, mobile=False, size=(800, 500), **net):
     browser = pw.chromium.launch(channel='chrome', chromium_sandbox=True, headless=True,
         args=['--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'])
-    p = browser.new_page(viewport={'width': 390, 'height': 700} if mobile else {'width': 800, 'height': 500},
+    p = browser.new_page(viewport={'width': 390, 'height': 700} if mobile else {'width': size[0], 'height': size[1]},
         has_touch=mobile, is_mobile=mobile, reduced_motion='reduce', accept_downloads=False)
     p.set_default_timeout(45000)
     ignore_real_mouse(p)
@@ -196,7 +202,9 @@ def join(page, host, players=1, seconds=30):
     start = time.time()
     page.evaluate("document.querySelector('#joinWalk').addEventListener('click',()=>testNet.said.push(Date.now()%1e6+' clicked'),true)")
     page.click('#joinWalk')
-    until(page, "t.status==='connected'&&t.players?.length===" + str(players), seconds)
+    until(page, "t.status==='connected'", seconds)
+    page.joined = time.time() - start
+    until(page, 't.players?.length===' + str(players), seconds)
     until(host, 't.players?.length===' + str(players), seconds)
     return time.time() - start
 
@@ -244,7 +252,7 @@ def joins():
             walks_on(guest, host, 1)
             walks_on(host, guest, 0)
             if '--said' in flags: tell((host, guest), 'said')
-            print(f'{name}: in the walk after {took:.1f} s, {expected}', flush=True)
+            print(f'{name}: let in after {guest.joined:.1f} s, both drawn after {took:.1f} s, {expected}', flush=True)
             assert took < 10, took
         except Exception:
             tell((host, guest), 'join-failed')
@@ -274,13 +282,13 @@ def group():
     def lying(p):
         return sorted(t['id'] for t in state(p)['toss']['lying'])
     try:
-        host, link = host_walk('walk=61.122,29.8745,90')
+        host, link = host_walk('walk=61.122,29.8745,90', size=(560, 380))
         pages.append(host)
         for i, net in enumerate([dict(down=[peerjs]), dict(direct=False), dict(direct=False)][:players - 1], 1):
-            p = open_game(link, **net)
+            p = open_game(link, mobile=i == 3, size=(560, 380), **net)
             pages.append(p)
             took = join(p, host, i)
-            print(f'{kinds[i]}: player {i} in the walk after {took:.1f} s', flush=True)
+            print(f'{kinds[i]}: player {i} let in after {p.joined:.1f} s, everybody drawn after {took:.1f} s', flush=True)
         for p in pages:
             until(p, f't.players?.length==={players - 1}', 20)
         if players == 4:
@@ -289,7 +297,9 @@ def group():
         slots = [state(p)['together']['slot'] for p in pages]
         # Everybody has a few sticks for the fire.
         for i, p in enumerate(pages):
-            place(p, camp[0] + 5, camp[1] + 2 * i, 90)
+            # Each near a camp of their own, out of one another's way.
+            x, z = [camp, (631.7, -140), (1158, 926.3), (1262.5, -1000.3)][i]
+            place(p, x + 5, z, 90)
             for _ in range(3):
                 have = state(p)['forage']['sticks']
                 near = state(p)['forage']['nearest']['branch']
@@ -304,7 +314,7 @@ def group():
             place(p, *homes[i], 90 * i)
             stroll(p, i)
         for p in pages:
-            p.evaluate('testNet.made={},testNet.got={}')
+            p.evaluate('testNet.made={},testNet.got={},testNet.frozen=[]')
         sent = [{s['name']: (s['parcels'], s['bytes']) for s in state(p)['together']['servers']} for p in pages]
         done = {'throws': 0, 'pickups': 0, 'doors': 0, 'fires': 0}
         slow = {k: [] for k in done}
@@ -324,7 +334,7 @@ def group():
                 if p is pages[-1] and players == 4:
                     p.locator('#throw').tap()
                 else:
-                    p.mouse.move(400, 250)
+                    p.mouse.move(280, 190)
                     p.mouse.down(button='right')
                     p.wait_for_timeout(120)
                     p.mouse.up(button='right')
@@ -373,22 +383,32 @@ def group():
         lasted = time.time() - start
         assert [state(p)['together']['slot'] for p in pages] == slots
         made = [p.evaluate('testNet.made') for p in pages]
-        first = {}
-        for each in made:
-            for key, at in each.items():
-                first[key] = min(at, first.get(key, at))
         print(f'Played {lasted:.0f} s, nobody dropped. {done}', flush=True)
-        total = []
+        # Four games on one computer hold each other up. Tell that apart from the network.
+        frozen = [p.evaluate('testNet.frozen') for p in pages]
+        print('Time the pages stood still:', [f'{sum(b - a for a, b in f) / lasted / 10:.0f}%' for f in frozen], flush=True)
+        stuck = sorted(span for f in frozen for span in f)
+        def free(a, b):
+            return not any(x < b and a < y for x, y in stuck)
+        enough, served = 1, []
         for i, p in enumerate(pages):
             got = p.evaluate('testNet.got')
-            took = sorted(at - first[key] for key, at in got.items() if key in first and key not in made[i])
-            # On the host every step is written again for the others.
-            if i == 0:
-                took = sorted(at - first[key] for key, at in got.items() if key in first)
-            total += [] if i == 1 else took
+            spans = []
+            for j, steps in enumerate(made):
+                for key, times in steps.items() if j != i else ():
+                    # The first time it was heard after each time it was so.
+                    for at, then in zip(times, times[1:] + [math.inf]):
+                        heard = [(at, t) for t in got.get(key, []) if at <= t < then][:1]
+                        spans += heard
+                        # Only the host and the player without PeerJS are linked directly.
+                        served += heard if max(i, j) > 1 else []
+            took = sorted(b - a for a, b in spans)
+            smooth = [b - a for a, b in spans if free(a, b)]
             within = sum(t <= 250 for t in took) / len(took)
-            print(f'{kinds[i]}: {len(took) / lasted / (players - 1):.1f} steps a second from each friend, median {took[len(took) // 2]} ms, 95% {took[int(len(took) * .95)]} ms, within 250 ms {within:.2%}', flush=True)
-            assert within >= .95
+            print(f'{kinds[i]}: {len(took) / lasted / (players - 1):.1f} steps a second from each friend, median {took[len(took) // 2]} ms, 95% {took[int(len(took) * .95)]} ms, within 250 ms {within:.2%}; {sum(t <= 250 for t in smooth) / len(smooth):.2%} of the {len(smooth) / len(took):.0%} sent and received while no page stood still', flush=True)
+            enough = min(within, enough)
+        if served:
+            print(f'Through a server in all: {sum(b - a <= 250 for a, b in served) / len(served):.2%} of {len(served)} steps within 250 ms', flush=True)
         for p, was in zip(pages, sent):
             now = state(p)['together']
             print(now['slot'], {s['name']: f"{(s['parcels'] - was[s['name']][0]) / lasted:.1f}/s {(s['bytes'] - was[s['name']][1]) / lasted / 1024:.1f} KB/s" for s in now['servers']}, flush=True)
@@ -397,6 +417,7 @@ def group():
         have = sum(state(p)['fireworks']['rockets'] for p in pages) + len(final[0])
         print(f'Rockets in all: {have} of {30 * players}. Slowest to reach everybody:', {k: round(max(v), 2) for k, v in slow.items() if v}, flush=True)
         assert have == 30 * players
+        assert enough >= .95, enough
         shot(host, 'group-host')
         pages[-1].click('#together')
         shot(pages[-1], 'group-list')

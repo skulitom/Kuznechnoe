@@ -735,12 +735,13 @@ test('remote feet settle within 10% in two pose intervals without overshooting o
 
   // A constant 4 m/s walk sampled at 25 Hz must also look steady when
   // packets and frames are out of phase. Discard the first second of startup.
-  for (const fps of [30, 60, 120]) {
+  // Through a server there are only ten a second or so.
+  for (const [fps, hertz, late] of [[30, 25, .06], [60, 25, .06], [120, 25, .06], [60, 12, .15], [60, 8.5, .21]]) {
     const walker = trailWalker()
     let lastX = 0, error = 0, lag = 0
     for (let i = 0; i <= 3 * fps; i++) {
-      const time = i / fps, packet = Math.floor(i * 25 / fps) / 25
-      walker.update({ ...base, x: 4 * packet }, 1 / fps, 1, null, false, null, 0, null, time - packet)
+      const time = i / fps, packet = Math.floor(i * hertz / fps) / hertz
+      walker.update({ ...base, x: 4 * packet }, 1 / fps, 1, null, false, null, 0, null, time - packet, null, 0, null, 1000 / hertz)
       const x = walker.root.position.x
       if (time > 1) {
         error += ((x - lastX) * fps - 4) ** 2
@@ -748,8 +749,9 @@ test('remote feet settle within 10% in two pose intervals without overshooting o
       }
       lastX = x
     }
-    assert.ok(Math.sqrt(error / (2 * fps)) < .55, `uneven pace at ${fps} fps`)
-    assert.ok(lag / (2 * fps) < .06, `late at ${fps} fps`)
+    const uneven = Math.sqrt(error / (2 * fps))
+    assert.ok(uneven < (hertz < 25 ? .95 : .55), `uneven pace at ${fps} fps and ${hertz} steps: ${uneven}`)
+    assert.ok(lag / (2 * fps) < late, `late at ${fps} fps and ${hertz} steps: ${lag / (2 * fps)}`)
   }
 })
 

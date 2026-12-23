@@ -449,14 +449,15 @@ export function trailWalker(reduced = false, own = false) {
       reachFor(limb, target, aside.set(limb.side * .7, -1, .15))
     }
   }
-  // Critically damped tracking of the latest 25 Hz sample. Integrate two
-  // cascaded 20 ms filters together, without predicting through a wall.
-  function track(target, dt) {
-    const t = dt * 50, decay = Math.exp(-t)
+  // Critically damped tracking of the latest sample. Integrate two cascaded
+  // filters together, without predicting through a wall. They take 20 ms each
+  // at 25 Hz, and longer for the fewer samples that come through a server.
+  function track(target, dt, rate) {
+    const t = dt * rate, decay = Math.exp(-t)
     root.position.multiplyScalar(decay).addScaledVector(follow, t * decay).addScaledVector(target, 1 - (1 + t) * decay)
     follow.lerp(target, 1 - decay)
   }
-  function update(p, dt, slot, camera, instant, wave, pickup = 0, aim = null, age = Infinity, cat = null, strike = 0, grasp = null) {
+  function update(p, dt, slot, camera, instant, wave, pickup = 0, aim = null, age = Infinity, cat = null, strike = 0, grasp = null, every = 40) {
     if (!p) {
       root.visible = false
       previous = null
@@ -486,9 +487,9 @@ export function trailWalker(reduced = false, own = false) {
       // At 30 fps, assigning every packet to a frame boundary makes a
       // steady run pulse. Split the pre-arrival time between samples so
       // even a packet just before drawing gets half a frame of response.
-      const prior = Math.max(0, dt - age) * .5
-      if (prior) track(previous, prior)
-      track(p, dt - prior)
+      const prior = Math.max(0, dt - age) * .5, rate = every > 55 ? Math.max(16, 2000 / every) : 50
+      if (prior) track(previous, prior, rate)
+      track(p, dt - prior, rate)
     }
     const dx = pos.x - x, dz = pos.z - z
     const blend = snap || instant ? 1 : 1 - Math.exp(-dt * 22)

@@ -84,7 +84,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       badge.title = playerName(slot)
       badge.style.setProperty('--jacket', markerColor(slot))
       badge.innerHTML = number(slot) + icon(Navigation2, 15) + '<b></b>'
-      visitors.set(slot, { avatar, badge, pointer: badge.querySelector('svg'), metres: badge.querySelector('b'), incoming: 0 })
+      visitors.set(slot, { avatar, badge, pointer: badge.querySelector('svg'), metres: badge.querySelector('b'), incoming: 0, every: 40 })
     }
     return visitors.get(slot)
   }
@@ -142,8 +142,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     old: tr('У друга открыта старая версия игры. Попросите друга обновить страницу.', 'Your friend has an older version open. Ask them to reload the page.'),
     full: tr('В группе уже четверо. Попробуйте снова, когда освободится место.', 'All four spots are taken. Try again when someone leaves.'),
     expired: tr(
-      'Приглашение недоступно. Попросите друга создать новое.',
-      'This invite is unavailable. Ask your friend to create a new one.',
+      'По этой ссылке сейчас никто не гуляет. Попросите друга открыть игру и прислать новую.',
+      'Nobody is walking with this invite now. Ask your friend to open the game and send a new one.',
     ),
     direct: tr(
       'Друг найден, но ваши сети не соединяются ни напрямую, ни через сервер. Попробуйте мобильный интернет.',
@@ -308,7 +308,11 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const current = { ...p, slot, planted: standing.get(slot), burs: clothes.get(slot)?.length || 0 }
       if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => current[k] !== old[k])) {
         // Keep arrival time local. A first step after a pause gets the whole frame.
-        entry.receivedAt = entry.moving > 0 ? performance.now() : null
+        const now = performance.now(), gap = now - (entry.steppedAt ?? 0)
+        entry.receivedAt = entry.moving > 0 ? now : null
+        // How often their steps come, while they are walking.
+        if (gap < 400) entry.every += (gap - entry.every) * .12
+        entry.steppedAt = now
         entry.moving = 0.64
         if (old && ((p.lens && !old.lens) || (p.rocket && !old.rocket) || (p.sparkler && !old.sparkler) || (p.snowball && !old.snowball) || (p.can && p.can !== old.can) || (p.cracker && p.cracker !== old.cracker) || (p.finds && p.finds !== old.finds) || (p.food && p.food !== old.food))) {
           entry.incoming = 0
@@ -782,7 +786,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
           entry.strike = Math.max(0, (entry.strike ?? 0) - dt)
           entry.five = Math.max(0, Math.min(1, (entry.five ?? 0) + (p.up === 'five' ? 5 : -5) * dt))
           if (entry.strike || entry.five % 1) invalidate()
-          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p))
+          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p), entry.every)
           if (entry.moving > 0 || p.sparkTime || p.lit || p.pet != null) invalidate()
           entry.moving -= dt
         }
