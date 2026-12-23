@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { indexedNormals } from './meshNormals.js'
 import { findPond } from './forestPondPlan.js'
+import { pondEdges } from './pondPlan.js'
 import { atSpillway, culvertInlet, lakeEdge, ratnoyeEdge } from './shoreline.js'
 import { vergeCells, vergeRise, vergeSubdivisions } from './okunovkaVerge.js'
 import {
@@ -110,6 +111,7 @@ export function channels(data, H, roads) {
   const pondShore = pond && lakeEdge(pond, H, register)
   const railLake = railwayLake(data.lakes)
   const railShore = railLake && lakeEdge(railLake, H, register, -151)
+  const ponds = pondEdges(data.lakes ?? [], register, (x, z, gap) => roads.blocked(x, z, null, gap))
   const ditchCells = new Set()
   vergeCells((x, z) => {
     ditchCells.add(grid(x, z))
@@ -196,7 +198,7 @@ export function channels(data, H, roads) {
       return { y: mix(reed?.y ?? h, coast?.y ?? h, f), wet: mix(reed?.wet ?? 0, coast?.wet ?? 0, f) }
     }
     if (nearMarsh(x, z)) return marshBed(x, z, h)
-    const lake = shore?.sample(x, z, h) ?? pondShore?.sample(x, z, h)
+    const lake = shore?.sample(x, z, h) ?? pondShore?.sample(x, z, h) ?? ponds.sample(x, z, h)
     const rise = vergeRise(x, z)
     const s = nearest(x, z)
     // The ditch crosses the outlet at its buried end. Leave enough
@@ -225,6 +227,8 @@ export function channels(data, H, roads) {
     const reach = nearest(x, z)
     return reach && reach.dist < reach.width + 2.14
   }
+  // Banks of the wild ponds change slowly enough for steps of a metre.
+  const fine = (cx, cz) => ditchCells.has(key(cx, cz)) ? vergeSubdivisions : ponds.has(cx, cz) && !cells.get(key(cx, cz)).length ? 4 : 8
   function vertexOffset(x, z) {
     const h = H(x, z)
     return (shape(x, z, h)?.y ?? h) - h
@@ -234,7 +238,7 @@ export function channels(data, H, roads) {
   function treeGround(x, z) {
     const raw = H(x, z)
     if (!cut[grid(x, z)]) return raw
-    const step = ditchCells.has(grid(x, z)) ? 4 / vergeSubdivisions : 0.5
+    const step = 4 / fine(cell(x), cell(z))
     const a = Math.floor(x / step) * step,
       b = Math.floor(z / step) * step
     const u = (x - a) / step,
@@ -268,12 +272,11 @@ export function channels(data, H, roads) {
       g.setAttribute('wet', dry)
       return original
     }
-    const resolution = (x, z) => (ditchCells.has(key(x, z)) ? vergeSubdivisions : 8)
     // Each subdivided cell replaces one coarse quad. Write straight to
     // the final index buffer, including the untouched part of the tile.
     let count = 10201, quads = 10000 - patch.length
     for (const [x, z] of patch) {
-      const n = resolution(x, z)
+      const n = fine(x, z)
       count += (n + 1) ** 2
       quads += n * n
     }
@@ -307,7 +310,7 @@ export function channels(data, H, roads) {
     let k = 10201, first = k, start = cursor
     for (let c = 0; c < patch.length; c++) {
       const [cx, cz] = patch[c]
-      const n = resolution(cx, cz)
+      const n = fine(cx, cz)
       for (let j = 0; j <= n; j++)
         for (let i = 0; i <= n; i++) {
           const x = (cx + i / n) * 4 - 2800,
@@ -358,7 +361,7 @@ export function channels(data, H, roads) {
   function shoreHeight(x, z) {
     if (bySpoilBank(x, z) || pondShore?.contains(x, z)) return treeGround(x, z)
     const y = H(x, z)
-    if (!shore?.contains(x, z)) return y
+    if (!shore?.contains(x, z)) return ponds.sample(x, z, y)?.y ?? y
     if (mouth(x, z)) return floor(x, z, y) - vergeRise(x, z)
     return shore.sample(x, z, y)?.y ?? y
   }
@@ -372,7 +375,9 @@ export function channels(data, H, roads) {
     }
     return grid
   }
-  return { nearest, lines, floor, carve, inside, frozen, shoreHeight, treeGround, railLake, ridgeGrid }
+  const inPond = (x, z) => ponds.inside(x, z)
+  const pondGround = (x, z) => ponds.sample(x, z, H(x, z))?.y ?? H(x, z)
+  return { inPond, pondGround, nearest, lines, floor, carve, inside, frozen, shoreHeight, treeGround, railLake, ridgeGrid }
 }
 
 // Keep banks passable. Set small clumps of sedges and angular washed

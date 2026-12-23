@@ -14,7 +14,8 @@ import { shoreOpening, beachClearing, shoreSurface, sandTrack } from './shoreAcc
 import { pathDistance } from './ridgeClearings.js'
 import { ridgeHeight } from './eastRidge.js'
 import { gritShader, eastSurface, parishSoil, noise } from './stoneSurface.js'
-import { bogLevel } from './volkovskoye.js'
+import { pondFinder, wildPonds } from './pondPlan.js'
+import { lifeTexture, lilyPads, pondWater } from './pondWater.js'
 import { runningWater } from './streams.js'
 import { minerals } from './granite.js'
 import { onEastSite } from './novostroyekPlan.js'
@@ -43,7 +44,7 @@ import { onFireStation, stationGrounds } from './fireStationPlan.js'
 import { cornerPlot, onCorner } from './tsentralnayaPlan.js'
 import { onPineRoad } from './pineRoadPlan.js'
 import { onRoadPlots, onSouthRoad, stoneView } from './southRoadPlan.js'
-import { pondOpening, findPond } from './forestPondPlan.js'
+import { pondOpening } from './forestPondPlan.js'
 import { inGarden } from './allotmentPlan.js'
 import { bedTexture, clearWater, troddenSand } from './lakeBed.js'
 import { vergeSurface } from './okunovkaVerge.js'
@@ -591,6 +592,14 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
           vec3 gravel=vec3(.25,.167,.101)*clamp(.23+grit*2.21+fleck*.41,.31,1.57);
           bank=mix(bank,gravel,smoothstep(.12,.74,.44+damp-.65*windrow))*(1.-.62*wet);
         }
+        bool looked=(p.x> -1062. && p.x< -636. && p.y> -1556. && p.y< -1172.) || (p.x>1940. && p.x<2042. && p.y>150. && p.y<221.) || (p.x>150. && p.x<330. && p.y> -410. && p.y< -80.);
+        if(!looked){
+          // Peat at the foot of the bank, moss and trodden turf on the lip.
+          float tuss=noise(p*1.27)*.6+noise(p*4.3)*.4;
+          float peat=smoothstep(.62,.93,-bankWet+.34*(tuss-.5));
+          vec3 lip=mix(vec3(.098,.079,.036),vec3(.066,.099,.027),smoothstep(.34,.62,tuss))*(.36+1.25*damp+.75*grit);
+          bank=mix(lip,vec3(.043,.032,.02)*(.45+1.2*damp+.8*grit),peat);
+        }
         float dust=smoothstep(.046,.34,damp*.47+fleck*.28+.34*bar+.4*rim);
         bank=mix(bank,vec3(.738,.81,.89)*(.8+.6*damp),season.z*dust);
         diffuseColor.rgb=mix(diffuseColor.rgb,bank,smoothstep(.02,.71,-bankWet));
@@ -781,12 +790,6 @@ export function sky(scene, overcast, season, climate) {
 export function water(scene, lakes, shore, season, small, streams, overcast, tracks, flashlight, camera, fires) {
   const verts = [],
     idx = []
-  const beachLevel =
-    lakes.find(([, ring]) => ring.some(([x, z]) => x < -700 && x > -950 && z < -1500 && z > -1560))?.[0] ?? 43
-  const gardenLevel = findPond(lakes)?.[0]
-  const pondLevel = lakes.find(([, ring]) =>
-    ring.some(([x, z]) => x >= 445 && x < 450 && z < -120 && z > -238),
-  )?.[0]
   const mainLevel =
     lakes.find(([, ring]) => ring.some(([x, z]) => x > 1100 && x < 1350 && z > 440 && z < 650))?.[0] ?? 12
   for (const [h, outer, holes] of lakes) {
@@ -798,6 +801,27 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
     for (const ring of [path, ...cuts]) for (const p of ring) verts.push(p.x, p.y, h - mainLevel)
     for (const face of faces) idx.push(...face.map((i) => i + start))
   }
+  // Let the water reach a little way under the banks, so that the ground draws the edge.
+  for (const [h, ring] of wildPonds(lakes)) {
+    let area = 0
+    for (const [i, [x, z]] of ring.entries()) {
+      const [u, v] = ring[(i + 1) % ring.length]
+      area += x * v - u * z
+    }
+    const reach = area > 0 ? 2.6 : -2.6
+    for (const [i, [x, z]] of ring.entries()) {
+      const [u, v] = ring[(i + 1) % ring.length], [a, b] = ring[(i + 2) % ring.length]
+      const l = Math.hypot(u - x, v - z) || 1, m = Math.hypot(a - u, b - v) || 1
+      const nx = (v - z) / l * reach, nz = (x - u) / l * reach, k = verts.length / 3
+      for (const [e, f] of [[x, z], [u, v], [u + nx, v + nz], [x + nx, z + nz], [u + (b - v) / m * reach, v + (u - a) / m * reach]])
+        verts.push(e, -f, h - mainLevel)
+      for (const [i, j, l] of [[k, k + 1, k + 2], [k, k + 2, k + 3], [k + 1, k + 4, k + 2]]) {
+        const [a, b, c] = [i, j, l].map(n => 3 * n)
+        const up = (verts[b] - verts[a]) * (verts[c + 1] - verts[a + 1]) - (verts[b + 1] - verts[a + 1]) * (verts[c] - verts[a])
+        if (up) idx.push(i, up > 0 ? j : l, up > 0 ? l : j)
+      }
+    }
+  }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
   geo.setIndex(idx)
@@ -808,6 +832,8 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       textureMatrix: { value: null },
       shore: { value: null },
       bed: { value: null },
+      pondLife: { value: null },
+      mirrorLevel: { value: -1000 },
       snowTracks: { value: null },
       clock: { value: 0 },
       swimmer: { value: new T.Vector4() },
@@ -819,11 +845,12 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `
       varying vec4 proj;varying vec3 wp;
-      uniform sampler2D tDiffuse,shore,bed;
+      uniform sampler2D tDiffuse,shore,bed,pondLife;
       ${snowPrints}
-      uniform float clock,cloudLevel;uniform vec3 season;
+      uniform float clock,cloudLevel,mirrorLevel;uniform vec3 season,zenith;
       uniform vec4 swimmer;
       ${noise}
+      ${lilyPads}
       void main(){
         vec3 ray=cameraPosition-wp;float dist=length(ray);ray/=dist;
         float t=clock*.36;
@@ -846,7 +873,6 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
         }
         vec3 reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend,.001,.999)).rgb;
         vec3 blue=mix(vec3(.046,.255,.245),vec3(.011,.135,.209),smoothstep(.0,.5,depth));
-        if(p.x>440.&&p.x<580.&&p.y< -25.&&p.y> -242.)blue=mix(vec3(.046,.077,.038),vec3(.018,.045,.046),a);
         bool okunovka=p.x> -1050.&&p.x< -644.&&p.y> -1545.&&p.y< -1177.;
         blue*=.75+.4*a+.27*ripple;
         float fresnel=.12+.74*pow(1.-max(0.,ray.y),4.);
@@ -862,12 +888,8 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
           reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend,.001,.999)).rgb*vec3(.74,.83,.92);
           fresnel=.02+.84*pow(1.-max(0.,ray.y),4.6);
         }
-        // Forest reflections dominate the enclosed ponds on the descent.
-        if(p.x>440.&&p.x<590.&&p.y< -25.&&p.y> -242.){
-          reflected*=vec3(.19,.25,.19);
-          fresnel*=.59;
-        }
         vec3 c=mix(blue,reflected,fresnel);
+        float straw=0.;
         if(p.x>1945.&&p.x<2040.&&p.y>158.&&p.y<218.) {
           // Quieter ripples in the shelter of the alders.
           bend*=.14+.12*depth;
@@ -904,11 +926,15 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
             c*=.41+.59*smoothstep(.51,1.39,shade);
           }
         }
-        else c+=vec3(.64,.8,.91)*smoothstep(.82,.98,ripple)*(okunovka?.05:.54);
+        else if(okunovka) c+=vec3(.64,.8,.91)*smoothstep(.82,.98,ripple)*.05;
+        else {
+          ${pondWater}
+        }
         c+=vec3(1.,.88,.58)*pow(max(0.,dot(reflect(-ray,normalize(vec3(bend.x*9.,1.,bend.y*7.))),sunRay)),170.)*1.7*(1.-cloudLevel);
         c+=vec3(.18,.25,.26)*crest;
         c=mix(c,vec3(.55,.66,.72)*(.78+.25*a),season.z);
         ${winterIce}
+        c=mix(c,vec3(.36,.29,.17),straw*.8);
         c=mix(c,vec3(.69,.81,.87),1.-exp(-pow(dist*.00031,2.)));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
@@ -929,6 +955,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   const u = lake.material.uniforms
   u.shore.value = shore
   u.bed.value = bedTexture(lakes)
+  u.pondLife.value = lifeTexture()
   u.snowTracks.value = tracks
   u.cloudLevel = overcast
   u.season = season
@@ -953,25 +980,18 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   const before = lake.onBeforeRender
   const last = new T.Matrix4()
   let lastFov = 0, playerLevel = null, relight = false
+  const findMirror = pondFinder(lakes)
   let walking = false, lastPlane, lastTime = -Infinity, now = 0
   lake.onBeforeRender = function (renderer, scene, camera) {
     const gl = renderer.getContext()
     if (relight || !last.equals(camera.matrixWorld) || lastFov !== camera.fov) {
-      // Only one reflection pass. Use the nearest featured lake's plane.
-      const { x, z } = camera.position
-      const nearGardens = Math.hypot(x - 1990, z - 185) < 157
-      const lakeLevel = playerLevel ?? (nearGardens ? gardenLevel : null) ??
-        (Math.hypot(x - 1540, z + 630) < 337 ? bogLevel : null)
+      // Only one reflection pass. Use the plane of the pond that fills most of the view.
+      const { x, y, z } = camera.position
+      const pond = findMirror(x, y, z)
+      const lakeLevel = playerLevel ?? (pond?.distance < 12 ? pond.level : null)
       const level = lakeLevel ?? creek.level(camera)
       testStream = lakeLevel == null && level != null
-      const dy =
-        level !== null
-          ? level - mainLevel
-          : x < -390 && z < -900
-            ? beachLevel - mainLevel
-            : pondLevel && Math.hypot(x - 519, z + 121) < 272
-              ? pondLevel - mainLevel
-              : 0
+      const dy = (level ?? pond?.level ?? mainLevel) - mainLevel
       const river = testStream && streamVisibility.needsMirror(gl, camera, false)
       const visible = visibility.needsMirror(gl, camera, playerLevel != null || river)
       const reuse = walking && playerLevel == null && lastPlane === dy && !relight &&
@@ -984,6 +1004,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       last.copy(camera.matrixWorld)
       lastTime = now
       lastPlane = dy
+      u.mirrorLevel.value = mainLevel + dy
       lastFov = camera.fov
       // Reflector renders this scene again. Three.js can rebuild matrixWorld
       // in that pass, so subtracting dy a second time sinks the lake on
@@ -1092,6 +1113,7 @@ export function forest(
   inChannel = () => false,
   shade,
   breeze,
+  drowned = () => false,
 ) {
   const geom = new T.InstancedBufferGeometry()
   geom.setAttribute(
@@ -1172,6 +1194,11 @@ export function forest(
       plantGlade(plants, x, z, treeGround, (u, v, r) => !roads.blocked(u, v, null, r) && !exposed(u, v) && !inChannel(u, v, 0.1))
       continue
     }
+    // Whatever would stand in a pond still uses up its numbers, so that no other plant moves.
+    if (drowned(x, z)) {
+      for (let i = 0; i < 4; i++) rand()
+      continue
+    }
     // Winter views down the sidings show a low deciduous fringe on the bank
     // and a clear strip between the outermost tracks.
     if (x > 700 && x < 1060 && z > 1070 && z < 1480) {
@@ -1221,7 +1248,7 @@ export function forest(
     if (
       onCentreBay(x, z, 2) || onBendPaving(x, z, 1) ||
       (rooted && pathDistance(x, z) < 1.85 + Math.min(1.7, h * 0.24)) ||
-      (rooted && (roads.blocked(x, z, null, 0.14) || inChannel(x, z, 0.05))) ||
+      (rooted && (roads.blocked(x, z, null, 0.14) || inChannel(x, z, 0.05) || drowned(x, z))) ||
       // Low firs and foliage on existing branches fit beneath the lake view.
       (!lift && shoreOpening(x, z, !!crowns || h < 2.6)) ||
       (rooted && onSandHeaps(x, z, H)) ||
@@ -1269,7 +1296,7 @@ export function forest(
     if (k < 8 && d >= 0 && (onHospital(x, z, 0.1 + h * 0.3) || onFireStation(x, z, 0.1 + h * 0.3) || stationGrounds(x, z))) continue
     if (k < 8 && d >= 0 && (onRestHouse(x, z, h * 0.1) || onLawn(x, z) || onCorner(x, z, h * 0.15) || onPineRoad(x, z, h * 0.15) || onSouthRoad(x, z, h * 0.15) || stoneView(x, z) || onMilka(x, z, h * 0.3))) continue
     if (k < 8 && d >= 0 && !inHedge(x, z) && roads.blocked(x, z, null, 0.3 + 0.74 * h)) continue
-    if (pathDistance(x, z) < 1.86 + h * 0.3) continue
+    if (pathDistance(x, z) < 1.86 + h * 0.3 || (k < 8 && d >= 0 && drowned(x, z))) continue
     if (onStadium(x, z, 1.5) || powerClearing(x, z, h * 0.55) || onPowerApron(x, z, h * 0.78)) continue
     if (sandTrack(x,z)<1.32+h*.26 || (h > 1.3 && k < 8 && shoreOpening(x, z)) || onPioneerPaving(x, z, 0.55) || inCourt(x, z, 0.68) || byYard(x, z, 0.68) || beachClearing(x, z, 1.46))
       continue
@@ -1330,7 +1357,7 @@ export function forest(
     treeEye: { value: new T.Vector3() },
     detailRadius: { value: small ? 19 : 31 },
   }
-  const clear = (x, z) => !roads.blocked(x, z, null, 0.54) && !onBendPaving(x, z, .58) && !exposed(x, z) && trackMargin(x, z) > .38
+  const clear = (x, z) => !drowned(x, z) && !roads.blocked(x, z, null, 0.54) && !onBendPaving(x, z, .58) && !exposed(x, z) && trackMargin(x, z) > .38
   const mushrooms = boletes(scene, shade, geom.attributes.base, forestCount, season, treeGround, clear)
   const leavesInAir = driftingLeaves(scene, shade, geom.attributes, uniforms)
   shade.index(geom.attributes.base, geom.attributes.species, stamp => {
@@ -1515,6 +1542,9 @@ export function forest(
 
 // Low roadside growth is only drawn at walking and low flight heights.
 export function verges(scene, data, H, season, roads, plants, overcast, breeze, walks) {
+  // A sequence of its own. With the shared one, a tree planted anywhere moved every flower by the roads.
+  let sown = 48271
+  const rand = () => (sown = (Math.imul(sown, 1664525) + 1013904223) >>> 0) / 4294967296
   const positions = plants.grass
   for (const [line, w, dirt] of data.roads) {
     for (let j = 1; j < line.length; j++) {

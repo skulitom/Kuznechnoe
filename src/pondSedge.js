@@ -1,0 +1,145 @@
+import * as T from 'three'
+import { breezeGLSL } from './treeDetail.js'
+import { outsideView, viewSlope } from './spatialBatches.js'
+
+// Tufts of sedge and reeds with brown heads along the ponds and in the floating beds. `tufts` has
+// six numbers for each: x, y, z, size, kind and a number of its own between 0 and 1.
+const plot = 28, far = 96
+export function sedgePlots(tufts) {
+  const plots = new Map()
+  for (let i = 0; i < tufts.length; i += 6) {
+    const key = Math.floor(tufts[i] / plot) * 4096 + Math.floor(tufts[i + 2] / plot)
+    if (!plots.has(key)) plots.set(key, [])
+    plots.get(key).push(i)
+  }
+  return [...plots.values()]
+}
+
+// Blades bend over from the foot. Three thin stalks stand among them, which only the reeds show.
+export function tuftShape(small) {
+  let seed = 7731
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const position = [], side = [], look = [], near = [], distant = []
+  const blades = small ? 11 : 17
+  for (let k = 0; k < blades + 3; k++) {
+    const stalk = k >= blades, a = k * 2.4 + random(), r = Math.sqrt(random()) * (stalk ? .16 : .24)
+    const x = Math.cos(a) * r, z = Math.sin(a) * r, way = a + random() - .5
+    const bend = stalk ? .03 + .05 * random() : .1 + .34 * random(), h = stalk ? .86 + .14 * random() : .55 + .45 * random()
+    const wide = stalk ? .0045 : .0105 + .0065 * random(), tone = random(), first = position.length / 3
+    const cut = stalk ? [[0, 1], [.78, .8], [.785, 3.2], [.955, 3.2], [1, .5]] : [[0, .7], [.5, 1], [.8, .75], [1, 0]]
+    for (const [t, w] of cut) for (const s of [-1, 1]) {
+      if (!w && s > 0) continue
+      position.push(x + Math.cos(way) * bend * t * t, t * h * (1 - .35 * bend * t), z + Math.sin(way) * bend * t * t)
+      side.push(-Math.sin(way) * s * w * wide, Math.cos(way) * s * w * wide)
+      look.push(t, tone, stalk ? (t > .782 && t < .96 ? 2 : 1) : 0)
+    }
+    const last = position.length / 3 - 1
+    for (let i = first; i + 2 <= last; i += 2) {
+      near.push(i, i + 1, i + 2)
+      if (i + 3 <= last) near.push(i + 2, i + 1, i + 3)
+    }
+    distant.push(first, first + 1, last)
+  }
+  return { position, side, look, near, distant }
+}
+
+export function pondSedge(scene, tufts, season, overcast, small, breeze) {
+  const shape = tuftShape(small)
+  const shared = {
+    position: new T.Float32BufferAttribute(shape.position, 3),
+    side: new T.Float32BufferAttribute(shape.side, 2),
+    look: new T.Float32BufferAttribute(shape.look, 3),
+  }
+  const near = new T.Uint16BufferAttribute(shape.near, 1), distant = new T.Uint16BufferAttribute(shape.distant, 1)
+  const material = new T.ShaderMaterial({
+    side: T.DoubleSide,
+    uniforms: { season, overcast, breeze },
+    vertexShader: `
+      ${breezeGLSL}
+      attribute vec4 root;
+      attribute vec2 kind,side;
+      attribute vec3 look;
+      uniform vec3 season;
+      varying vec3 tint;
+      void main(){
+        float range=distance(root.xyz,cameraPosition);
+        float reeds=kind.x, own=kind.y;
+        // Fewer and wider tufts farther out, until the colour of the bed takes over.
+        float share=1.-.62*smoothstep(26.,80.,range);
+        float grown=(1.-smoothstep(share-.06,share+.06,own))*(1.-smoothstep(${far - 22}.,${far}.,range));
+        if(grown<=0.||(look.z>.5&&reeds<.5)){gl_Position=vec4(2.,2.,2.,1.);return;}
+        float turn=own*49., c=cos(turn), s=sin(turn), t=look.x;
+        mat2 axis=mat2(c,-s,s,c);
+        float dry=max(season.y*.8,season.z);
+        float tall=root.w*(look.z>.5?1.72+.3*fract(own*7.):.8+.55*reeds+.4*fract(own*3.))*grown;
+        tall*=1.-.42*season.z-.38*season.x*(1.-step(.5,look.z));
+        float wind=gust(root.xz)*(1.-.8*season.z);
+        vec3 p=root.xyz;
+        p.xz+=axis*(position.xz*(.72+.6*root.w)*(1.+.7*season.z)+side*(1.+.045*range));
+        p.y+=position.y*tall;
+        p.xz+=(vec2(.12,.055)*wind+season.z*.22*sin(own*vec2(31.,57.)))*t*t*tall;
+        vec3 green=mix(vec3(.052,.098,.028),vec3(.135,.185,.052),.55*look.y+.45*own);
+        green=mix(green,vec3(.088,.125,.045),.55*reeds);
+        vec3 straw=mix(vec3(.23,.155,.062),vec3(.36,.265,.125),look.y);
+        tint=mix(green,straw,clamp(dry+season.x*step(.45,look.y)*.8,0.,1.))*(.34+.95*t+.08*wind*t);
+        if(look.z>1.5) tint=vec3(.088,.042,.019)*(1.+.7*season.z+.5*season.x);
+        tint=mix(tint,vec3(.7,.76,.84),season.z*.45*smoothstep(.55,1.,t)*step(.5,fract(own*11.+look.y)));
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader: `
+      varying vec3 tint;
+      uniform float overcast;
+      void main(){
+        gl_FragColor=vec4(tint*mix(vec3(1.),vec3(.78,.87,.9),overcast),1.);
+        #include <colorspace_fragment>
+      }`,
+  })
+  const plots = sedgePlots(tufts).map(list => {
+    const box = new T.Box3(), point = new T.Vector3()
+    for (const i of list) box.expandByPoint(point.set(tufts[i], tufts[i + 1], tufts[i + 2]))
+    return { list, sphere: box.expandByScalar(1.4).getBoundingSphere(new T.Sphere()), mesh: null }
+  })
+  function plant({ list, sphere }) {
+    const root = new Float32Array(list.length * 4), kind = new Float32Array(list.length * 2)
+    for (const [n, i] of list.entries()) {
+      root.set([tufts[i], tufts[i + 1], tufts[i + 2], tufts[i + 3]], n * 4)
+      kind.set([tufts[i + 4], tufts[i + 5]], n * 2)
+    }
+    const geometry = new T.InstancedBufferGeometry()
+    for (const [name, attribute] of Object.entries(shared)) geometry.setAttribute(name, attribute)
+    geometry.setAttribute('root', new T.InstancedBufferAttribute(root, 4))
+    geometry.setAttribute('kind', new T.InstancedBufferAttribute(kind, 2))
+    geometry.instanceCount = list.length
+    geometry.setIndex(near)
+    geometry.boundingSphere = sphere
+    const mesh = new T.Mesh(geometry, material)
+    mesh.matrixAutoUpdate = false
+    mesh.visible = false
+    scene.add(mesh)
+    return mesh
+  }
+  // The first registers the material with the light of the day. The rest wait for a visitor.
+  if (plots.length) plots[0].mesh = plant(plots[0])
+  const forward = new T.Vector3(), eye = new T.Vector3(Infinity), way = new T.Vector3()
+  let slope
+  return camera => {
+    const lean = viewSlope(camera, forward)
+    if (slope === lean && eye.equals(camera.position) && way.equals(forward)) return
+    slope = lean
+    eye.copy(camera.position)
+    way.copy(forward)
+    const padding = Math.hypot(1, slope), close = camera.isPerspectiveCamera ? Math.max(24, 15 * camera.projectionMatrix.elements[5]) : 40
+    for (const item of plots) {
+      const { center, radius } = item.sphere, d2 = center.distanceToSquared(eye)
+      const shown = d2 < (far + radius) ** 2 && !outsideView(center.x - eye.x, center.z - eye.z, forward, slope, radius * padding)
+      if (!shown) {
+        if (item.mesh) item.mesh.visible = false
+        continue
+      }
+      item.mesh ??= plant(item)
+      item.mesh.visible = true
+      const wanted = d2 < (close + radius) ** 2 ? near : distant
+      if (item.mesh.geometry.index !== wanted) item.mesh.geometry.setIndex(wanted)
+    }
+  }
+}

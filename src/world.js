@@ -25,6 +25,8 @@ import { trackTexture } from './lakeWinter.js'
 import { snowView } from './snowView.js'
 import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
+import { fitPonds, pondBlocks, pondGreens } from './pondPlan.js'
+import { pondSedge } from './pondSedge.js'
 import { shopWalks } from './shopApproaches.js'
 import { eastWood } from './eastWood.js'
 import { eastGrade, fillBlocks, ridgeOpening, woodlandRoad } from './eastRidge.js'
@@ -242,6 +244,7 @@ export async function createWorld(canvas, townData, progress) {
   const paved = [...data.roads, ...hillPaths, ...yardTracks, ...shopWalks]
   const roads = roadIndex(paved)
   yardGrade(raw, H, roads)
+  fitPonds(raw, data.lakes, roads)
   const easternTracks = roadIndex(data.roads.filter(([line]) => woodlandRoad(line)))
   const streams = channels(data, H, roads)
   const ground = groundCrew(data, paved, raw, streams, alone ? null : undefined)
@@ -339,6 +342,7 @@ export async function createWorld(canvas, townData, progress) {
   const lakeRock = shoreRock(scene, { lakes: data.lakes, H: streams.shoreHeight, raw: H, season, overcast, assets, plants, shapes: banked.slice(2) })
   const cragLevel = (x, z, ground) => lakeRock.level(x, z, lovers.level(x, z, churchBrow(x, z, crags.level(x, z, ground))))
   const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...shoreBlocks(data.lakes), ...bankBlocks(data), ...lakeWood(data).stones,
+    ...pondBlocks(data.lakes, (x, z, gap) => roads.blocked(x, z, null, gap)),
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
       Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r))])
   await rest()
@@ -384,6 +388,23 @@ export async function createWorld(canvas, townData, progress) {
 
   await rest()
   const lilies = waterLilies(scene, season, breeze, gardenPond, streams.railLake)
+  // Nothing that belongs in a meadow or a wood stands in a pond.
+  function keepDry(rows, stride = 4) {
+    let kept = 0
+    for (let i = 0; i < rows.length; i += stride) {
+      if (streams.inPond(rows[i], rows[i + 2])) continue
+      if (kept !== i) for (let k = 0; k < stride; k++) rows[kept + k] = rows[i + k]
+      kept += stride
+    }
+    rows.length = kept
+  }
+  for (const rows of [plants.grass, plants.meadow, plants.flowers]) keepDry(rows)
+  keepDry(plants.shrubs, 8)
+  const greens = pondGreens(data.lakes, streams.pondGround, (x, z, gap) => roads.blocked(x, z, null, gap))
+  for (const v of greens.shrubs) plants.shrubs.push(v)
+  for (const v of greens.grass) plants.meadow.push(v)
+  for (const tree of greens.trees) plants.trees.push(tree)
+  const sedge = pondSedge(scene, greens.tufts, season, overcast, small, breeze)
   walks.trim(plants.shrubs, 8)
   const { refreshTrees, prepareSeasons, bushes, woods } = forest(
     scene,
@@ -402,28 +423,30 @@ export async function createWorld(canvas, townData, progress) {
     streams.inside,
     shade,
     breeze,
+    streams.inPond,
   )
   // Keep the tufts off the paths and out of the strawberries.
   const cleared = {
     trim(rows, stride) {
       walks.trim(rows, stride)
       clearPatches(rows, stride)
+      keepDry(rows, stride)
     },
   }
   await rest()
   cleared.trim(plants.meadow)
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
-  const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, cleared)
+  const roadside = verges(scene, data, streams.pondGround, season, roads, plants, overcast, breeze, cleared)
   plants.heath = [...await ground.heath(() => [
     ...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop),
     ...openHeath(H), ...heath(lovers.sites, lovers.level, cliffTop),
     ...heath(lakeRock.sites, lakeRock.level, streams.shoreHeight),
   ]), ...trackBerries]
   await rest()
-  const patches = plantPatches(plants, roads, cleared, streams.inside)
+  const patches = plantPatches(plants, roads, cleared, (x, z, gap) => streams.inside(x, z, gap) || streams.inPond(x, z))
   const atlas = plantAtlas()
   const wild = wildPlants(scene, patches, season, overcast, breeze, small, atlas)
-  const forage = wildSpots((x, z) => !roads.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && Math.abs(floor(x, z) - H(x, z)) < .4)
+  const forage = wildSpots((x, z) => !roads.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && !streams.inPond(x, z) && Math.abs(floor(x, z) - H(x, z)) < .4)
   const showForage = forageView(scene, camera, forage, floor, season, breeze, small)
   const lakeAt = waterField(data.lakes)
   // Room for a campfire: soft level ground among the trees, away from roads,
@@ -651,6 +674,7 @@ export async function createWorld(canvas, townData, progress) {
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
     grassVisibility(camera)
+    sedge(camera)
     dryGrass(camera)
     youngGrass(camera)
     if (refreshTrees(camera)) renderer.shadowMap.needsUpdate = true

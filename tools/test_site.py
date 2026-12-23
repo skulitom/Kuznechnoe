@@ -1308,6 +1308,8 @@ with sync_playwright() as pw:
         p.wait_for_function("""()=>document.querySelector('#address')?.textContent.includes('Gagarina')
                             && document.querySelector('#compare')?.href.includes('heading=232')""")
         assert "Gagarina" in p.locator("#address").inner_text()
+        # After a jump the insects come with the first frame that is drawn there.
+        p.wait_for_function("Object.keys(JSON.parse(render_game_to_text()).insects.kinds).length")
         before = state()
         setting('language')
         p.wait_for_function("document.querySelector('#address').textContent.includes('Гагарина')")
@@ -1321,7 +1323,8 @@ with sync_playwright() as pw:
         for a, b in zip(before.pop("cats"), after.pop("cats"), strict=True):
             assert a["name"] == b["name"] and (a["x"]-b["x"])**2 + (a["z"]-b["z"])**2 < 2**2, (a, b)
         # Butterflies and bees fly on as well, but the switch must not clear the air.
-        assert before.pop("insects")["kinds"] and after.pop("insects")["kinds"]
+        assert before.pop("insects")["kinds"], "no insects before the switch"
+        assert after.pop("insects")["kinds"], "the switch cleared the air"
         assert after == before, {k: (before.get(k), v) for k, v in after.items() if v != before.get(k)}
         setting('language')
         assert "heading=232" in p.locator("#compare").get_attribute("href")
