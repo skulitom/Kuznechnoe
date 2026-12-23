@@ -211,6 +211,9 @@ export function outdoorMaterials(uniforms) {
             gl_FragColor.rgb += reflectedBeam * max(1. - gl_FragColor.rgb, 0.);
             ${paving ? `
               float sheen=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+              #ifdef BARE_EARTH
+                sheen *= 1. - .8 * soaked; // earth drinks the rain instead of shining
+              #endif
               float damp = air.z * (1. - season.z);
               gl_FragColor.rgb = mix(gl_FragColor.rgb,gl_FragColor.rgb*.62+horizon*.37*sheen,damp);
               #if CITY_ASPHALT

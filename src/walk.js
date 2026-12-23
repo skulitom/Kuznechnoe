@@ -40,7 +40,7 @@ import { cornerObstacles, cornerShops, hotel, serviceHouse, vergeObstacles } fro
 import { hallId, pineRoadObstacles } from './pineRoadPlan.js'
 import { shelterObstacles } from './entrancePlan.js'
 import { urns } from './bins.js'
-import { railStop, stopSign, returnSign, litterBin, railSigns, plotScreens, porch as bendPorch } from './railBendPlan.js'
+import { railStop, stopSign, returnSign, litterBin, railSigns, bendPriority, bendTrees, plotScreens, porch as bendPorch } from './railBendPlan.js'
 import { vergeRail, spanFeet } from './crossingYard.js'
 import { centreRoofs, centreFences, centrePlatforms, crossingPosts, waysideCross, gardenPoles } from './centrePlan.js'
 import { signalFoot, wirePosts } from './railFootpath.js'
@@ -179,7 +179,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   if (hasStation) {
     for (const ring of shelterObstacles(railStop, stopSign)) index(ring)
-    for (const { ring } of [...railSigns, returnSign]) index(ring)
+    for (const { ring } of [...railSigns, returnSign, bendPriority]) index(ring)
     index({ ring: litterBin.ring, height: .73 })
     for (const { ring } of urns) index({ ring, height: .6 })
     for (const { ring } of plotScreens) index({ ring, height: 1.86 })
@@ -222,7 +222,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
   }
   if (data.roads)
-    for (const [x, z, , r] of [...northStand(data.roads).trunks, ...lakeWood(data).stems.map((t) => [t.x, t.z, t.h, t.r])])
+    for (const [x, z, , r] of [...northStand(data.roads).trunks, ...bendTrees, ...lakeWood(data).stems.map((t) => [t.x, t.z, t.h, t.r])])
       index([
         [x - r, z - r],
         [x + r, z - r],

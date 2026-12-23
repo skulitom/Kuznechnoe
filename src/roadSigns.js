@@ -7,7 +7,7 @@ import { signs as jubileeSigns, spot as jubileeSpot } from './yubileynayaPlan.js
 import { warnings } from './schoolLane.js'
 import { yieldPost } from './eastStores.js'
 import { crossingPosts } from './centrePlan.js'
-import { railSigns } from './railBendPlan.js'
+import { bendPriority, railSigns } from './railBendPlan.js'
 import { truckWarning, blueMarker } from './mastPlan.js'
 import { front as station, stationPoint, yieldSign } from './fireStationPlan.js'
 
@@ -279,6 +279,9 @@ export function roadSigns({ scene, H, frame, rod, surface, solid, Batch }) {
   junction(designs.priority, 2.95, 1.09)
   junction(designs.junction, 2.035, 0.736)
   post([1476.92, -59.86], 1.1, 3.17)(designs.priority, 2.95, 1.09)
+  const bend = post([bendPriority.x, bendPriority.z], bendPriority.a, 3.17)
+  bend(designs.priority, 2.95, 0.94)
+  bend(designs.junction, 2.1, 0.68)
   // The gravel approach sees the red triangle. The highway sees its back.
   post(yieldPost, Math.PI - 0.5, 2.44)(designs.yield, 2.145, 0.91)
   // Sadovaya gives way to Pionerskaya beside the fire station.

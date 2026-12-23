@@ -1108,8 +1108,9 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     if (w >= 7 && !dirt) {
       const at = name === 'улица Новостроек' ? line.findIndex(([x, z]) => x === 757.4 && z === 754) : -1
       if (at > 0 && at < line.length - 1) {
-        // The dashed centre line stops either side of the crossing.
-        strip(paint, [...line.slice(0, at), [761, 754.42]], .102, .118, 0xe1ddce)
+        // The dashed centre line stops short of the crossing. Round the bend the line is solid, in bendRoad.js.
+        const bend = line.findIndex(([x, z]) => x === 868 && z === 724.1)
+        strip(paint, [...line.slice(0, bend), [868.6, 723.3]], .102, .118, 0xe1ddce)
         strip(paint, [[754, 754.04], ...line.slice(at + 1)], .102, .118, 0xe1ddce)
         continue
       }
@@ -1419,7 +1420,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   southRoadside({ data, frame, H, V, scene, rod, cable, solid, tops, plants, petals, surface, season, Batch, garageBatches, strip, gravel, roads, boulder })
   stationPlots({ frame, H, brick: redWalls, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
   if (data.buildings.some(([id]) => id === bendHouseId))
-    railBend({ frame, H, rod, cable, solid, tops, plants, garageBatches, roadLookup, asphalt, Batch, scene, surface })
+    railBend({ frame, H, rod, cable, solid, tops, plants, garageBatches, roadLookup, asphalt, Batch, scene, surface, assets, season, overcast })
   instances(new T.BoxGeometry(), boxes.splice(gardenBoxes))
   instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(gardenRods))
   await breathe()

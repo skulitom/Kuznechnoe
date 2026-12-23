@@ -256,7 +256,7 @@ function stairwayLevel(f, t) {
 }
 
 export function localFloor(x, z, h) {
-  if (z > 746 && z < 776 && x > 694 && x < 819) return h + bendLift(x, z)
+  if (z > 721 && z < 776 && x > 694 && x < 862.1) return h + bendLift(x, z)
   if (centrePad.contains(x, z) || forestPad.contains(x, z)) return h + centreLift
   if (x >= 1206 && x < 1235 && z >= -36 && z <= 44) return ascentFloor(x, z, h)
   if (x > 1269 && x < 1291 && z > -5 && z < 23) {

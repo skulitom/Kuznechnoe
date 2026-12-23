@@ -8932,8 +8932,9 @@ test('every roadside pole has a lens, halo and light on the road, including slop
   // The views of 2025 show no lamp on the highway between the level crossing and the lake, so 12 went there. The track by the
   // railway and Zaozyornaya lost their concrete rows too. Zaozyornaya has a lamp at its mouth and a few on timber poles.
   // Ladozhskaya has one on a timber pole and three on the dormitory.
-  assert.ok(posts.count + pionerskayaLamps.length + molodyozhnayaLamps.length + zelyonayaLamps.length + zaozyornayaLamps.length + 1 + 4 + lampRow.length + lampRowNorth.length + 2 >= 171, posts.count)
-  assert.equal(lights.length, posts.count)
+  // One old brown post lights the bend by the station, where the views show no other, so two went there.
+  assert.ok(posts.count + 1 + 2 + pionerskayaLamps.length + molodyozhnayaLamps.length + zelyonayaLamps.length + zaozyornayaLamps.length + 1 + 4 + lampRow.length + lampRowNorth.length + 2 >= 171, posts.count)
+  assert.equal(lights.length, posts.count + 1)
   const { glows, field } = streetLighting(scene, lights, climate)
   // The heads are grouped by neighbourhood. Every lamp has exactly one.
   const heads = scene.children.filter((o) => o.material.userData.streetLens).flatMap((mesh) =>
@@ -8948,15 +8949,19 @@ test('every roadside pole has a lens, halo and light on the road, including slop
   const terrain = new THREE.BufferGeometry().setFromPoints(lights.map(({ bulb }) => bulb))
   terrainLight(terrain, field)
   const m = new THREE.Matrix4()
+  let concrete = 0
   lights.forEach(({ bulb }, i) => {
-    posts.getMatrixAt(i, m)
-    const foot = new THREE.Vector3().setFromMatrixPosition(m)
-    assert.ok(Math.abs(H(foot.x, foot.z) - foot.y) < .005)
-    assert.ok(Math.abs(foot.y + 7.865 - bulb.y) < .001)
+    if (Math.hypot(bulb.x - bendLamp[0], bulb.z - bendLamp[1]) > 3) {
+      posts.getMatrixAt(concrete++, m)
+      const foot = new THREE.Vector3().setFromMatrixPosition(m)
+      assert.ok(Math.abs(H(foot.x, foot.z) - foot.y) < .005)
+      assert.ok(Math.abs(foot.y + 7.865 - bulb.y) < .001)
+    }
     assert.equal(heads.filter((head) => head.distanceTo(bulb) < .001).length, 1)
     assert.ok(new THREE.Vector3().fromBufferAttribute(glows.geometry.attributes.position, i).distanceTo(bulb) < .001)
     assert.ok(terrain.attributes.streetLight.getX(i) > .6)
   })
+  assert.equal(concrete, posts.count)
 })
 
 test('pavement light covers outlying fixtures, follows the floodlight direction and fades to zero', () => {
@@ -9101,7 +9106,7 @@ test('Priozerskoye loop keeps both gravel entrances and the trackside lane clear
 
 import {
   railStop, railSigns, railZebra, stopSign, returnSign, litterBin, plotScreens,
-  porch as bendPorch, platformHeight, zebraHeight, bendLift, onBendPaving,
+  porch as bendPorch, platformHeight, zebraHeight, bendLift, onBendPaving, bendLamp, bendPriority,
 } from '../src/railBendPlan.js'
 
 test('Novostroyek station stops have a clear route and a level crossing between dropped kerbs', () => {
@@ -9122,7 +9127,7 @@ test('Novostroyek station stops have a clear route and a level crossing between 
     }
   }
   for (const p of [railStop, stopSign, returnSign, litterBin]) assert.equal(bendLift(p.x, p.z), platformHeight)
-  for (const p of [stopSign, returnSign, litterBin, ...railSigns, ...plotScreens, bendPorch])
+  for (const p of [stopSign, returnSign, litterBin, bendPriority, ...railSigns, ...plotScreens, bendPorch])
     assert.ok(player.start(p.x, p.z, 0).error, 'missing obstacle at ' + [p.x, p.z])
   assert.equal(bendLift(739.9, 749), 0)
   assert.equal(bendLift(787, 762.45), 0)

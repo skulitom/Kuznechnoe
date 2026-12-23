@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { onShoulder } from './bendRoadPlan.js'
 
 const { abs, ceil, floor, hypot, max, min } = Math
 const cell = 4, wide = 16
@@ -139,7 +140,7 @@ export function wornEdges(buildings = []) {
       for (let s = rand() * .7; s < length; s += .42 + rand() * .7) {
         const out = .3 + rand() * .95
         const a = x + (dx * s + side * dz * out) / length, b = z + (dz * s - side * dx * out) / length
-        if (Math.sin(a * .83 + b * .55) + Math.cos(b * 1.17 - a * .41) < -.35 || meets({ lift: -1 }, a, b) !== 2) continue
+        if (Math.sin(a * .83 + b * .55) + Math.cos(b * 1.17 - a * .41) < -.35 || meets({ lift: -1 }, a, b) !== 2 || onShoulder(a, b, .2)) continue
         grass.push(a, H(a, b) - .04, b, .1 + rand() ** 2 * .3)
       }
     }

@@ -1287,7 +1287,7 @@ export function forest(
     // Shrub cards pivot to face the camera. Check their spread at the
     // road edge as well as the stem, leaving high branch sprays alone.
     if (onRailApron(x, z, h * 0.4) || (k < 8 && d >= 0 && (onPlotFloor(x, z, h * 0.25) || onLakeFloor(x, z, h * 0.25) || onLadozhskayaFloor(x, z, h * 0.25)))) continue
-    if (onCentreBay(x, z, h * 0.7) || onBendPaving(x, z, h * .7)) continue
+    if (onCentreBay(x, z, h * 0.7) || (d >= 0 && onBendPaving(x, z, h * .7))) continue
     if (k < 8 && d >= 0 && (onHospital(x, z, 0.1 + h * 0.3) || onFireStation(x, z, 0.1 + h * 0.3) || stationGrounds(x, z))) continue
     if (k < 8 && d >= 0 && (onRestHouse(x, z, h * 0.1) || onLawn(x, z) || onCorner(x, z, h * 0.15) || onPineRoad(x, z, h * 0.15) || onSouthRoad(x, z, h * 0.15) || stoneView(x, z) || onMilka(x, z, h * 0.3))) continue
     if (k < 8 && d >= 0 && !inHedge(x, z) && roads.blocked(x, z, null, 0.3 + 0.74 * h)) continue

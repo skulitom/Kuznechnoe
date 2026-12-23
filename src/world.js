@@ -53,6 +53,7 @@ import { gradeVolcano } from './volcanoPlan.js'
 import { gradePineRoad, onPineRoad } from './pineRoadPlan.js'
 import { bankBlocks, onSouthRoad } from './southRoadPlan.js'
 import { bogForest, tussocks } from './bogForest.js'
+import { onBendPaving } from './railBendPlan.js'
 import { yardStraw } from './oldTrees.js'
 import { bogPlan } from './volkovskoye.js'
 import { fitRailLake } from './railMarsh.js'
@@ -396,11 +397,11 @@ export async function createWorld(canvas, townData, progress) {
 
   await rest()
   const lilies = waterLilies(scene, season, breeze, gardenPond, streams.railLake)
-  // Nothing that belongs in a meadow or a wood stands in a pond.
+  // Nothing that belongs in a meadow or a wood stands in a pond, or on the pavement by the station.
   function keepDry(rows, stride = 4) {
     let kept = 0
     for (let i = 0; i < rows.length; i += stride) {
-      if (streams.inPond(rows[i], rows[i + 2])) continue
+      if (streams.inPond(rows[i], rows[i + 2]) || (stride === 4 && onBendPaving(rows[i], rows[i + 2], 0))) continue
       if (kept !== i) for (let k = 0; k < stride; k++) rows[kept + k] = rows[i + k]
       kept += stride
     }

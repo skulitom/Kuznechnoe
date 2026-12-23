@@ -10,6 +10,7 @@ import { molodyozhnaya } from './molodyozhnayaPlan.js'
 import { isLane } from './zelyonayaPlan.js'
 import { unlit, zaozyornayaName } from './zaozyornayaPlan.js'
 import { ladozhskaya } from './ladozhskayaPlan.js'
+import { bendLamp } from './railBendPlan.js'
 
 // The pole, outreach and reflector all use the same site-local frame. The
 // lighting pass receives the world position under the glass, including on
@@ -174,6 +175,9 @@ export function* roadLampSites(roads) {
     if (w < 5 || onLane(line) || isLane(line, name) || name === pionerskaya || name === molodyozhnaya || name === zaozyornayaName || name === ladozhskaya) continue
     const photographed = name === gagarina ? gagarinaLamps : []
     for (const [x, z, across] of photographed) yield [x, z, streetPoint(line, z)[2] + (across ? Math.PI : 0)]
+    // One old post lights the bend by the station, beside the bus platform.
+    const bend = name === 'улица Новостроек' && line.some(([x, z]) => x === 799.9 && z === 756.6)
+    if (bend) yield [...bendLamp, true]
     let carry = 13
     for (let i = 1; i < line.length; i++) {
       const a = line[i - 1],
@@ -211,10 +215,10 @@ export function* roadLampSites(roads) {
           if (x < 600 && unlit(x, z)) { carry += 39; continue }
           // Pionerskaya lights the mouth of Ladozhskaya.
           if (trodden(foot[0], foot[1])) { carry += 39; continue }
+          if (bend && x > 762 && x < 872 && z > 700) { carry += 39; continue }
           // Keep the two stop platforms and the path to the station clear.
           if (w === 7.5 && x > 695 && x < 825 && z > 737 && z < 776) {
-            const setback = x > 774 && x < 809 ? 10.17 : 6.68
-            yield [x + Math.sin(ang) * setback, z - Math.cos(ang) * setback, ang + Math.PI]
+            yield [x + Math.sin(ang) * 6.68, z - Math.cos(ang) * 6.68, ang + Math.PI]
           } else {
             // The fire engines need a clear apron, so light it from across the road.
             yield onFireStation(...foot.slice(0, 2), 1.6)
@@ -231,8 +235,17 @@ export function* roadLampSites(roads) {
 export function roadsidePosts(scene, roads, H, frame, rod, surface) {
   // Set the foot at the actual verge elevation rather than the road crown.
   const posts = []
-  for (const [x, z, ang] of roadLampSites(roads)) {
+  for (const [x, z, ang, old] of roadLampSites(roads)) {
     const { box, local, lamp } = frame(x, H(x, z), z, ang)
+    if (old) {
+      // Brown with age, without the painted foot, and a steel collar for the arm.
+      const tones = [0x54463c, 0x5d4f44, 0x584a3f, 0x4f4339]
+      for (let i = 0; i < 4; i++) rod(local(0.012 * i, i ? 1.78 * i : -0.3, 0), local(0.012 * (i + 1), 1.78 * (i + 1), 0), 0.158 - 0.016 * i, tones[i])
+      for (const y of [6.42, 6.86]) box(0.05, y, 0, 0.27, 0.07, 0.27, 0x37322d)
+      rod(local(0.05, 6.3, -0.15), local(0.05, 7.5, -0.15), 0.045, 0x3c3733)
+      lamp([0.05, 7.42, -0.15], [0.05, 8.25, -1.7])
+      continue
+    }
     posts.push({ foot: local(0, 0, 0), angle: ang })
     box(0, 7.48, 0, 0.203, 0.065, 0.203, 0x696d6b)
     for (const y of [6.67, 7.04]) box(0, y, 0, 0.22, 0.062, 0.22, 0x50514d)
