@@ -440,7 +440,7 @@ export const places = [
     label: 'Solnishko',
     icon: Store,
     pose: [1191, 62, 0.665, 0.302, 24, 3.12],
-    walk: [1206.6, 87.78],
+    walk: [1206.1, 85.6],
     lookout: [1208.96, 90.24, 30.93, 307.4, 8.79, 67.23],
     heading: 310.8,
     tilt: 0.075,

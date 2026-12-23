@@ -45,6 +45,7 @@ import { bathId, onBathSteps } from './bathPlan.js'
 import { sunShop, finishBrickwork } from './sunShop.js'
 import { shopYard } from './shopYard.js'
 import { flareDrive, flareEnd, flareTone, shopWalks, shopVerges } from './shopApproaches.js'
+import { drawDoorYards } from './doorYardModel.js'
 import { centralFloor } from './centralPlan.js'
 import { creekFloor } from './creekPlan.js'
 import { roofField } from './roofWalk.js'
@@ -1358,6 +1359,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   })
 
   for (const [line, width] of shopWalks) strip(footway, line, width, 0.044, 0xb29983, 3.1)
+  drawDoorYards({ scene, data, H, season, asphalt, apron, solid })
   await breathe()
   const updateMarket = pyaterochka({
     scene,

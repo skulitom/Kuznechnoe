@@ -3,6 +3,8 @@ import { site } from './allotmentPlan.js'
 import { benchAngle, boxSeat, winterBeach } from './beach.js'
 import { slabs, slabSeats } from './beachStone.js'
 import { carPlan } from './carPlan.js'
+import { doorYards, bench as doorBench } from './doorYards.js'
+import { parkBench } from './litterPlan.js'
 import { bench, parked } from './eastLayout.js'
 import { bench as officeBench } from './gagarinaCourt.js'
 import { seats as hillSeats } from './hillCourt.js'
@@ -115,6 +117,13 @@ export function addLandings(data, terrain, add) {
     const half = (shelter.far - shelter.near) / 2
     for (const t of [0.5, 1.5])
       row([...clubPoint(shelter.yard - 0.64, shelter.near + half * t), a], half - 0.32, shelterFloor(terrain) + 0.432)
+  }
+  // The benches at the staircases. One along the wall is only used from the front.
+  for (const { bench: { x, z, a }, along } of doorYards(data))
+    seat([x, z, a], doorBench.length, doorBench.depth, doorBench.height + .05, 0, terrain(x, z), { back: along ? -1 : 0 })
+  if (data.architecture && data.roads) {
+    const { x, z, a } = parkBench
+    seat([x, z, a], doorBench.length, doorBench.depth, doorBench.height + .05, 0, terrain(x, z), { back: 0 })
   }
   if (!data.beach) return rows
   rows.push({ ...plank, y: hutTop + plank.height })
