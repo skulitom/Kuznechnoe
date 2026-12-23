@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { layouts, pack, unpack } from '../src/dataPack.js'
-import { landscapeTextures, maskPath, masks, pieceAt, pieces, townTextures, texturePath } from '../src/sceneAssets.js'
+import { landscapeTextures, paints, maskPath, masks, pieceAt, pieces, townTextures, texturePath } from '../src/sceneAssets.js'
 
 // Check the actual round trip on each build.
 export function packData(name, input) {
@@ -29,6 +29,13 @@ export function packedPictures(root = '.') {
   }).map(([name]) => name)
 }
 export { print }
+
+// Nothing can be built before these are here. The page asks for them together
+// with the script, which would otherwise have to arrive first.
+export const firstFiles = () => [
+  'geo/town.json', 'geo/far.bin', ...Object.keys(layouts).map(name => `geo/${name}.packed.bin`),
+  ...paints.map(name => name === 'town' ? 'photos/town.jpg' : texturePath(name, true, packedPictures())),
+]
 
 // Cut the needed parts out of a picture and put them side by side.
 async function strip(name, source) {

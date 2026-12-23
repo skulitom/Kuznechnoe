@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite'
-import { packedPictures } from './tools/pagesAssets.mjs'
+import { firstFiles, packedPictures } from './tools/pagesAssets.mjs'
 
 export default defineConfig(({ command }) => ({
   define: { 'import.meta.env.AVIF': JSON.stringify(command === 'build' ? packedPictures() : []) },
@@ -12,6 +12,7 @@ export default defineConfig(({ command }) => ({
   plugins: [{
     name: 'pack-landscape',
     apply: 'build',
+    transformIndexHtml: () => firstFiles().map(href => ({ tag: 'link', attrs: { rel: 'preload', as: 'fetch', crossorigin: '', href: './' + href }, injectTo: 'head' })),
     async writeBundle({ dir }) {
       const { pagesAssets } = await import('./tools/pagesAssets.mjs')
       await pagesAssets(dir)
