@@ -3014,6 +3014,7 @@ import {
   apartmentDoor, flatRoom, halfWidth, stairCeiling, yardOpening, gableOpening,
 } from '../src/stairPlan.js'
 import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows, cactusWindow, casements, screen } from '../src/flatPlan.js'
+import { foodPlay } from '../src/foodPlay.js'
 import { cells } from '../src/flatFabrics.js'
 import { textileCells } from '../src/flatTextiles.js'
 import { tileCells } from '../src/flatTiles.js'
@@ -3289,6 +3290,8 @@ test('the couches seat a walker and both beds let one lie down, within the room 
     ['returnSeat', 1.4, 6.9, -1.3],
     ['sofaBed', 4.6, -1.8, -Math.PI / 2],
     ['studyChair', 5.1, -1.9, Math.PI / 2],
+    ['kitchenStool', 2.25, -3.6, Math.PI],
+    ['bench', 2.6, -3.9, 2.78],
     ['catBed', 4.8, 5, Math.PI / 2, true],
     ['cactusBed', 5.2, 2.6, 0, true],
   ]) {
@@ -3303,6 +3306,20 @@ test('the couches seat a walker and both beds let one lie down, within the room 
     assert.ok(lying ? eye > 0.7 && eye < 1 : eye > 1.2 && eye < 1.4, name + eye)
     // Nothing can be opened or used from under the blanket.
     assert.equal(windowAction(s), undefined)
+    // A bite can be had anywhere.
+    const bag = pocket(() => {}, () => null), meal = foodPlay({ s, player: p, bag, inside: () => false, hold: id => { s.food = id; meal.held() } })
+    bag.buyFood('buratino')
+    s.food = 'buratino'
+    meal.held()
+    const full = s.foodLeft
+    assert.ok(meal.press(), name)
+    meal.release()
+    for (let i = 0; i < 160; i++) {
+      p.step(.02, 0, 0, false)
+      meal.step(.02)
+    }
+    assert.ok(s.seat && s.food === 'buratino' && s.foodLeft === full - 1, name)
+    s.food = null
     assert.ok(p.toggleSeat())
     assert.equal(s.seat, null)
     assert.equal(s.stairStep, flatStep)

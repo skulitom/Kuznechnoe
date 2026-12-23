@@ -315,6 +315,18 @@ function friend(pose, avatar = trailWalker(true)) {
   return { avatar, right, held: held[0], head }
 }
 
+test('two people on a short bench see each other eat', () => {
+  // The closest that two places on one bench can be.
+  const eyes = { x: .52, y: 0, z: 0 }, meal = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, depth: 0, food: 'alenka', left: 2, eating: true }
+  const avatar = trailWalker(true)
+  avatar.update({ ...meal, seatYaw: 0 }, .1, 1, eyes)
+  assert.ok(avatar.root.visible)
+  avatar.update({ ...meal, seatYaw: 0 }, .1, 1, { ...eyes, x: .3 })
+  assert.ok(!avatar.root.visible, 'nobody looks out from inside a friend')
+  avatar.update(meal, .1, 1, eyes)
+  assert.ok(!avatar.root.visible)
+})
+
 test('every food opens, shrinks and reaches the lips', () => {
   const avatar = trailWalker(true)
   for (const id of foodIds) {
