@@ -3,6 +3,8 @@ import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
 import { food, isDish, isRest, keeps, left } from './foodPlan.js'
 import { findOrder, isFind } from './foragePlan.js'
+import { Mushroom } from './mushroomIcon.js'
+import { goodMushrooms, isMushroom } from './mushroomPlan.js'
 import { tr } from './language.js'
 import { heldItem, slotKeys } from './pocket.js'
 import { cans } from './sprayPlan.js'
@@ -36,6 +38,7 @@ const shelves = [
   [Coffee, '#d69a5c', 'slon tea36 krasnodar nuri beseda ivan maisky romashka yarlyk indian pele nescafe jockey tsikory yachmen home-tea home-coffee home-barley home-cocoa'],
   [Wheat, '#e3c27a', 'gerkules grechka ris manka makfa perya shebek muka'], [Soup, '#f0b264', 'doshirak kurochka rollton bigbon home-noodles home-borsch home-shchi home-oats home-semolina'],
   [CookingPot, '#e9dcc0', 'russkie sibirskie vareniki home-pelmeni home-vareniki home-buckwheat home-rice home-pasta'], [Flame, '#f0a860', 'fire-bread fire-sausage fire-potato'], [EggFried, '#f3c65a', 'home-pancakes home-potatoes'],
+  [Mushroom, '#d99a5b', goodMushrooms.join(' ') + ' home-mushrooms fire-mushroom'], [Mushroom, '#ff5f4a', 'muhomor'],
   [Candy, '#f08bb8', 'rafinad honey'], [Coffee, '#8fb6a0', 'thermos flask-tea'], [Megaphone, '#d5dadd', 'whistle'], [Volleyball, '#f0705f', 'myach'],
   [Ham, '#f2918a', 'druzhba volna yantar viola rossiysky gollandsky kosichka doktor lyubit molochnaya servelat krab'],
   [Milk, '#eef3f7', 'treugolnik steklo kefirchik prosto domik petmol piskar finkefir ryazhenka snezhok smetana tvorog massa chudo rastishka syrok aleksandrov sgush varenka kakao'],
@@ -87,6 +90,9 @@ const tastes = {
   'fire-bread': ['Подержите над огнём, пока не подрумянится', 'Hold it over the fire until it browns'],
   'fire-sausage': ['Подержите над огнём, пока не зашкворчит', 'Hold it over the fire until it sizzles'],
   'fire-potato': ['Горячая, прямо из золы!', 'Hot, straight from the ashes!'],
+  'home-mushrooms': ['С лучком и сметаной! Сами собирали', 'With onion and sour cream! You picked them yourself'],
+  'fire-mushroom': ['Подержите над огнём, пока не подрумянится', 'Hold it over the fire until it browns'],
+  muhomor: ['Красивый, но ядовитый! Только любоваться', 'Pretty, but poisonous! Only to look at'],
   'home-semolina': ['Без комочков! С вареньем', 'No lumps! With jam'],
 }
 export function foodItem(id, bag) {
@@ -95,6 +101,7 @@ export function foodItem(id, bag) {
   const noodles = ['kurochka', 'rollton', 'bigbon'].includes(id) ? 'doshirak' : id
   const taste = (id !== 'thermos' || rest) && tastes[noodles] && tr(...tastes[noodles]).replace(/[^!.]$/, '$&.')
   const plain = id === 'thermos' ? tr('Пустой. Чай можно заварить на кухне в доме Новостроек, 4.', 'Empty. Brew more tea in the kitchen at 4 Novostroyek.')
+    : isMushroom(id) ? tr('Пожарьте на кухне в доме Новостроек, 4, или на палке у костра.', 'Fry it in the kitchen at 4 Novostroyek, or on a stick over a campfire.')
     : way === 'cook' ? tr('Готовьте на кухне в доме Новостроек, 4.', 'Cook it in the kitchen at 4 Novostroyek.')
     : isDish(id) && way === 'bag' ? tr('Сами приготовили!', 'You made it yourself!')
       : treats.has(id) ? tr('Можно съесть или угостить кошку.', 'Good to eat, or to share with a cat.')

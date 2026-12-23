@@ -146,7 +146,6 @@ import { journey } from '../src/world.js'
 import { sampler } from '../src/landscape.js'
 import { addCrown, heldAt, plantShrub, plantTree } from '../src/treePlacement.js'
 import { treeShade } from '../src/treeShade.js'
-import { boletes } from '../src/boletes.js'
 import { driftingLeaves } from '../src/forestFloor.js'
 import { lilyBeds, waterLilies } from '../src/waterLilies.js'
 import { plantPatches, wildPlants } from '../src/wildPlants.js'
@@ -9290,47 +9289,28 @@ import {
   pondRoad, northTrack, southTrack, pondPaths, pondHuts, pondFences, pondPoles, findPond,
 } from '../src/forestPondPlan.js'
 
-test('summer and autumn mushrooms stay grounded and off the trail as the camera crosses cells', () => {
+test('leaves fall in autumn and in no other season', () => {
   const scene = new THREE.Scene(), shade = treeShade()
   const base = new THREE.Float32BufferAttribute([1166, 28, 134, 11], 4)
   const species = new THREE.Float32BufferAttribute([4, 0.3, 0.5, 0.7], 4)
   const season = { value: new THREE.Vector3() }, breeze = { value: 1 }
   const camera = new THREE.PerspectiveCamera()
   const plants = wildPlants(scene, new Map(), season, { value: 0 }, breeze, true, null)
-  const caps = boletes(scene, shade, base, 1, season, H, (x, z) => z > 130)
   const autumn = driftingLeaves(scene, shade, { base, species }, { season, breeze, treeEye: { value: camera.position } })
-  shade.index(base, species, stamp => {
-    caps(stamp)
-    autumn()
-  })
-  const mushrooms = scene.getObjectByName('boletes'), falling = scene.getObjectByName('autumn leaves')
+  shade.index(base, species, autumn)
+  const falling = scene.getObjectByName('autumn leaves')
   function visit(x) {
     camera.position.set(x, 30, 133)
     shade.update(camera.position, plants(camera))
-    const nearby = []
-    for (let i = 0; i < mushrooms.count; i++) {
-      const m = new THREE.Matrix4()
-      mushrooms.getMatrixAt(i, m)
-      const [a, b, c] = m.elements.slice(12, 15)
-      assert.ok(c > 130 && trackMargin(a, c) > 0.29)
-      assert.ok(Math.abs(b - H(a, c)) < 0.002)
-      if (Math.hypot(a - 1166, c - 133) < 10) nearby.push([a, b, c])
-    }
-    return nearby
+    return falling.visible
   }
-  const group = visit(1167.99)
-  assert.ok(group.length > 0 && !falling.visible)
-  assert.deepEqual(visit(1168.01), group)
+  assert.ok(!visit(1167.99))
   season.value.y = 1
-  assert.ok(visit(1168.01).length > group.length)
-  assert.ok(falling.visible)
-  for (const muted of [[0, 0, 1], [1, 0, 0]]) {
+  assert.ok(visit(1168.01))
+  for (const muted of [[0, 0, 1], [1, 0, 0], [0, 0, 0]]) {
     season.value.set(...muted)
-    assert.deepEqual(visit(1168.01), [])
-    assert.ok(!mushrooms.visible && !falling.visible)
+    assert.ok(!visit(1168.01))
   }
-  season.value.set(0, 0, 0)
-  assert.deepEqual(visit(1168.01), group)
 })
 
 test('pond banks, swimming, floating leaves and winter ice share the same waterline', () => {

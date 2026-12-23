@@ -111,6 +111,7 @@ import { teaPlay } from './teaPlay.js'
 import { recipes } from './cookPlan.js'
 import { food, fromFire, isFood, isRest } from './foodPlan.js'
 import { dryBurs, findOrder, handful, isFind, mouthful } from './foragePlan.js'
+import { Mushroom } from './mushroomIcon.js'
 import { blowTime, dandelionPlay } from './dandelion.js'
 import { staffClothes } from './staffPlan.js'
 import { crackerKinds, isCracker } from './crackerPlan.js'
@@ -1338,7 +1339,7 @@ function gather() {
   if (!result) return
   dirty = true
   if (result === 'full') return refuse()
-  if (s.finds !== result) putInHand(result)
+  if ((s.finds ?? s.food) !== result) putInHand(result)
   belt.show()
 }
 function takeOffBurs() {
@@ -1646,19 +1647,19 @@ function syncDoor() {
     const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
   } else if (plant || burs) {
-    const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : {
+    const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : plant.food ? tr('Сорвать ', 'Pick a ') + tr(...food(plant.food).ask) : {
       strawberry: tr('Сорвать землянику', 'Pick a strawberry'), blueberry: tr('Собрать чернику', 'Pick blueberries'),
       raspberry: tr('Сорвать малину', 'Pick a raspberry'), dandelion: tr('Сорвать одуванчик', 'Pick a dandelion'),
       burdock: tr('Оторвать репьи', 'Pull off burs'), branch: tr('Поднять палку', 'Pick up a stick'),
     }[plant.kind]
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, blueberry: Grape, dandelion: Flower, branch: FlameKindling }[plant?.kind] ?? Leaf, 17) + name
+      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, blueberry: Grape, dandelion: Flower, branch: FlameKindling, mushroom: Mushroom }[plant?.kind] ?? Leaf, 17) + name
   } else if (hearth) {
     const { act, count, need, id } = hearth
     const name = act === 'lay' ? tr('Сложить костёр', 'Build a campfire')
       : act === 'add' ? need ? tr('Добавить палку · ', 'Add a stick · ') + Math.min(count, need) + tr(' из ', ' of ') + need : tr('Подбросить палку', 'Add a stick')
         : act === 'light' ? tr('Разжечь костёр', 'Light the campfire')
-          : act === 'skewer' ? id === 'fire-bread' ? tr('Насадить хлеб на палку', 'Put bread on a stick') : tr('Насадить сосиску на палку', 'Put a sausage on a stick')
+          : act === 'skewer' ? id === 'fire-bread' ? tr('Насадить хлеб на палку', 'Put bread on a stick') : id === 'fire-mushroom' ? tr('Насадить гриб на палку', 'Put a mushroom on a stick') : tr('Насадить сосиску на палку', 'Put a sausage on a stick')
             : act === 'bury' ? tr('Закопать картошку в угли', 'Bury the potato in the coals') : tr('Достать картошку', 'Take out a potato')
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(act === 'light' ? Flame : FlameKindling, 17) + name
@@ -2145,7 +2146,7 @@ function primaryAction(aim) {
     if (way === 'play') {
       windUp()
       lobbing = true
-    } else if (way === 'cook' || way === 'rest') belt.show()
+    } else if (['cook', 'rest', 'look'].includes(way)) belt.show()
     else if (campfire.press() || meals.press()) dirty = true
     return
   }
@@ -2806,7 +2807,7 @@ async function start() {
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point), cling: (slot, hit) => friends.fluff(slot, hit),
     sound: ambience.forage, send: shot => friends.blowSeeds(shot) })
   const room = id => fits(s, bag, id)
-  wild = foragePlay({ s, player, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.sticks, clothes: staffClothes(),
+  wild = foragePlay({ s, player, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.litter, basket: id => meals.stow(id), clothes: staffClothes(),
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point),
     sound: ambience.forage, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
     leave: thing => friends.toss({ ...thing, legs: null }), tasted: bag.taste,

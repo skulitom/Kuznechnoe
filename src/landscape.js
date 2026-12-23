@@ -28,7 +28,6 @@ import { forestFloor } from './treeShade.js'
 import { litterMap, fallenLeaves, driftingLeaves } from './forestFloor.js'
 import { groveGLSL } from './creekWood.js'
 import { trackMargin } from './forestPlan.js'
-import { boletes } from './boletes.js'
 import { branchAtlas, drawCrowns, drawShoots } from './branchAtlas.js'
 import { fireweed } from './plantAtlas.js'
 import { nearbyTrees, treeLimits, detailGLSL, breezeGLSL } from './treeDetail.js'
@@ -1402,12 +1401,8 @@ export function forest(
     detailRadius: { value: small ? 19 : 31 },
   }
   const clear = (x, z) => !drowned(x, z) && !roads.blocked(x, z, null, 0.54) && !onBendPaving(x, z, .58) && !exposed(x, z) && trackMargin(x, z) > .38
-  const mushrooms = boletes(scene, shade, geom.attributes.base, forestCount, season, treeGround, clear)
   const leavesInAir = driftingLeaves(scene, shade, geom.attributes, uniforms)
-  shade.index(geom.attributes.base, geom.attributes.species, stamp => {
-    mushrooms(stamp)
-    leavesInAir()
-  })
+  shade.index(geom.attributes.base, geom.attributes.species, leavesInAir)
   const updateDetail = nearbyTrees(scene, geom, shade, uniforms, branches, foliageGLSL, treeGround, clear, {
     forestCount, range,
   })

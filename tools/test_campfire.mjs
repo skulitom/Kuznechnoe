@@ -251,10 +251,10 @@ function burning(c, wood = 8) {
   return f
 }
 
-test('rye bread and sausages go on a stick, brown in the flames and are eaten', () => {
-  for (const [from, id] of [['borodinsky', 'fire-bread'], ['darnitsky', 'fire-bread'], ['sosiski', 'fire-sausage']]) {
+test('rye bread, sausages and mushrooms go on a stick, brown in the flames and are eaten', () => {
+  for (const [from, id] of [['borodinsky', 'fire-bread'], ['darnitsky', 'fire-bread'], ['sosiski', 'fire-sausage'], ['bely', 'fire-mushroom']]) {
     const c = camper(), f = burning(c)
-    c.bag.buyFood(from)
+    c.bag.buyFood(from, 5)
     c.hold(from)
     assert.notEqual(offer(c), 'skewer', 'there is no stick yet')
     c.s.sticks = 2

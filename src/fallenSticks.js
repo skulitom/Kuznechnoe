@@ -5,7 +5,7 @@ const cell = 9, size = 512, middle = size / 2
 const key = (i, j) => (i + middle) * size + j + middle
 const inside = i => i >= -middle && i < middle
 
-const hash = (x, z, k) => {
+export const hash = (x, z, k) => {
   const v = sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453
   return v - floor(v)
 }
@@ -26,7 +26,7 @@ export function treeIndex(trees, count) {
     for (let i = floor((x - r) / cell); i <= floor((x + r) / cell); i++) for (let j = floor((z - r) / cell); j <= floor((z + r) / cell); j++) {
       if (!inside(i) || !inside(j)) continue
       const k = key(i, j)
-      for (let n = start[k]; n < start[k + 1]; n++) visit(trees[4 * filed[n]], trees[4 * filed[n] + 2], trees[4 * filed[n] + 3])
+      for (let n = start[k]; n < start[k + 1]; n++) visit(trees[4 * filed[n]], trees[4 * filed[n] + 2], trees[4 * filed[n] + 3], trees[4 * filed[n] + 1])
     }
   }
   return {

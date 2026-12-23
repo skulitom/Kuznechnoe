@@ -1,5 +1,6 @@
 import { cards, classics } from './classicRange.js'
 import { range } from './marketRange.js'
+import { mushrooms, poisonous } from './mushroomPlan.js'
 
 // Everything in the shops that a walker can use. Most of it is eaten or drunk
 // on the spot. What says `cook` is made into something hot at home, that many
@@ -257,6 +258,8 @@ artek | вафли «Артек» | Artek wafers | bag 6
 solomka | сладкая соломка/сладкую соломку | sweet bread straws | bag 6
 tort | вафельный торт «Полярный» | Polar wafer cake | bite 5
 petushok | петушок на палочке/петушка на палочке | rooster lollipop | bite 4 | 15
+home-mushrooms | тарелка жареных грибов/тарелку жареных грибов | plate of fried mushrooms | bag 5 | 0
+fire-mushroom | гриб на палке | mushroom on a stick | bite 3 | 0
 `
 
 // A shelf card gives the price of a kilo. One apple is a good deal less.
@@ -301,6 +304,9 @@ for (const [id, name, ask, way, portions] of [
   ['flask-tea', ['Чай из термоса', 'Tea from the flask'], ['чай из термоса', 'tea from the flask'], 'drink', 3],
   ['whistle', ['Свисток', 'Whistle'], ['свисток', 'whistle'], 'blow', 1],
 ]) foods.set(id, { id, name, ask, way, portions, price: 0 })
+// Mushrooms from the forest. A fly agaric is only to look at.
+for (const [id, { name: [name, accusative, english] }] of Object.entries(mushrooms))
+  foods.set(id, { id, name: [capital(name), capital(english)], ask: [accusative, english], way: poisonous(id) ? 'look' : 'cook', portions: 1, price: 0 })
 export const keeps = id => id === 'thermos' ? 1 : 0
 export const single = id => id === 'thermos' || id === 'whistle'
 export const isRest = id => !!id && id.startsWith('rest-')
