@@ -2,14 +2,14 @@
 // there, about 45 to the hectare. outskirtWoods.json holds the height of the stand for each square of
 // 8 m, read from the elevation survey by tools/outskirt_woods.py. This fills the stands up to what the
 // street views of May 2025 show: pine with some spruce inside, and a band of young birch, alder and
-// aspen along the open edge of every road. In the north the views from above show mixed leaf wood with
-// spruce instead, and hardly a pine.
+// aspen along the open edge of every road. In the north and by the garden streets in the south-east the
+// views from above show mixed leaf wood with spruce instead, and hardly a pine.
 import stands from './outskirtWoods.json' with { type: 'json' }
 import { ways } from './outskirts.js'
 import { streetLine } from './streetLine.js'
 
 const { abs, floor, max, min, sin, sqrt } = Math
-const mixed = new Set(['north'])
+const mixed = new Set(['north', 'east'])
 const tall = letter => letter === '.' ? -1 : letter <= '9' ? +letter : letter.charCodeAt(0) - 87
 const lines = Object.fromEntries(Object.entries(ways).map(([name, list]) => [name, list.map(([points, half]) => {
   const xs = points.map(p => p[0]), zs = points.map(p => p[1]), room = 75

@@ -1,6 +1,7 @@
 """Playwright smoke and interaction tests. Pass a local URL or run against dist/ under a Pages subpath."""
 import json
 import math
+import os
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
@@ -13,7 +14,9 @@ out = Path(".cache/qa")
 out.mkdir(parents=True, exist_ok=True)
 errors = []
 # Cold startup on a software WebGL context can take longer than normal UI interactions.
-load_timeout = 95000
+# BUSY=4 waits four times as long, for a computer that is busy with other work. The checks stay the same.
+busy = int(os.environ.get("BUSY", 1))
+load_timeout = 95000 * busy
 
 
 def static(route):
@@ -34,10 +37,11 @@ def open_view(mobile=False, fallback=False):
         is_mobile=mobile,
         reduced_motion="reduce",
     )
-    page.set_default_timeout(10000)
+    page.set_default_timeout(10000 * busy)
     page.set_default_navigation_timeout(load_timeout)
     page.on("pageerror", lambda e: errors.append(str(e)[:500]))
-    page.on("console", lambda m: errors.append(m.text[:500]) if m.type == "error" else None)
+    # The page looks for its files in the browser's cache only (src/downloads.js). One that has left it is no fault.
+    page.on("console", lambda m: errors.append(m.text[:500]) if m.type == "error" and "ERR_CACHE_MISS" not in m.text else None)
     page.on(
         "response",
         lambda r: errors.append(str(r.status) + " " + r.url[:130]) if r.status >= 400 else None,
@@ -71,7 +75,7 @@ def state():
 
 
 def click(selector):
-    p.locator(selector).click(timeout=5000)
+    p.locator(selector).click(timeout=5000 * busy)
 
 
 def setting(id, tap=False):
@@ -86,7 +90,7 @@ def place(id):
 
 
 def expect(lock):
-    p.wait_for_function("!!document.pointerLockElement === " + str(lock).lower(), timeout=3000)
+    p.wait_for_function("!!document.pointerLockElement === " + str(lock).lower(), timeout=3000 * busy)
 
 
 def key(key):
@@ -116,7 +120,7 @@ def eastern_places(mobile=False):
         ('church','Храм Георгия','St George’s Church',1202.47,392.68,176.69,32.76)
     ]:
         p.evaluate("id=>location.hash='view='+id",key)
-        p.wait_for_function("name=>document.querySelector('.detail h2')?.textContent===name",arg=ru if mobile else en,timeout=5000)
+        p.wait_for_function("name=>document.querySelector('.detail h2')?.textContent===name",arg=ru if mobile else en,timeout=5000 * busy)
         p.locator('#photo img').evaluate('img=>img.decode()')
         if key == 'stadium':
             for title in (['Скала у школы', 'Школа', ru] if mobile else ['Rock above the school', 'Kuznechnoe school', en]):
@@ -306,7 +310,7 @@ def eastern_places(mobile=False):
         shot(('mobile-' if mobile else '')+key+'-walk')
         if key == 'marsh-bridge':
             audible = "JSON.parse(render_game_to_text()).nature"
-            p.wait_for_function(f"{audible}.playing && {audible}.layers.includes('reeds')", timeout=20000)
+            p.wait_for_function(f"{audible}.playing && {audible}.layers.includes('reeds')", timeout=20000 * busy)
             assert 'shore' in state()['nature']['layers']
             assert not state()['flashlight']
             if mobile:
@@ -787,8 +791,8 @@ def map_places(mobile=False):
             if (r.width && document.elementFromPoint(x, y)?.closest('.pin') === n) return [x, y]
         }}""")
         (p.touchscreen.tap if mobile else p.mouse.click)(*spot)
-        p.wait_for_selector('.detail', timeout=5000)
-        p.wait_for_selector('.pin.focus', timeout=5000)
+        p.wait_for_selector('.detail', timeout=5000 * busy)
+        p.wait_for_selector('.pin.focus', timeout=5000 * busy)
         pin, card = (p.locator(q).bounding_box() for q in ('.pin.focus', '.detail'))
         assert pin['y'] + pin['height'] <= card['y'], (pin, card)
         assert state()['mode'] == 'map'
@@ -808,7 +812,7 @@ def map_places(mobile=False):
     open_pin()
     shot(('mobile-' if mobile else '') + 'map-place')
     p.go_back(wait_until='commit')
-    p.wait_for_function("!document.querySelector('.detail')", timeout=5000)
+    p.wait_for_function("!document.querySelector('.detail')", timeout=5000 * busy)
     assert state()['mode'] == 'map'
     open_pin()
     walk_back()
@@ -824,9 +828,9 @@ def map_places(mobile=False):
     press('button[data-mode=aerial]')
     assert not p.locator('#walkView').is_visible()
     p.evaluate("location.hash='view=beach'")
-    p.wait_for_selector('.detail', timeout=5000)
+    p.wait_for_selector('.detail', timeout=5000 * busy)
     press('#close')
-    p.wait_for_selector('#walkView:visible', timeout=5000)
+    p.wait_for_selector('#walkView:visible', timeout=5000 * busy)
     box = p.locator('#walkView').bounding_box()
     assert box['x'] + box['width'] <= p.viewport_size['width'], box
     walk_back()
@@ -888,7 +892,7 @@ def back_and_refresh(mobile=False):
         p.locator(selector).tap() if mobile else click(selector)
     def back(until):
         p.go_back(wait_until='commit')
-        p.wait_for_function(until, timeout=5000)
+        p.wait_for_function(until, timeout=5000 * busy)
         # Whatever is behind it has to stay.
         p.wait_for_timeout(250)
     def finger(*selectors):
@@ -912,7 +916,7 @@ def back_and_refresh(mobile=False):
         document.querySelector('[data-app=cats]').click()
         history.back()
     }""")
-    p.wait_for_function("document.querySelector('.screen').dataset.page === 'home'", timeout=5000)
+    p.wait_for_function("document.querySelector('.screen').dataset.page === 'home'", timeout=5000 * busy)
     assert p.locator('#dialog').is_visible()
     back("!document.querySelector('#dialog').checkVisibility()")
     assert not p.locator('#dialog').is_visible() and state()['mode'] == 'walk'
@@ -975,7 +979,7 @@ def pet_cat(mobile=False):
         assert a['name'] == b['name'] and (a['x']-b['x'])**2 + (a['z']-b['z'])**2 > 4**2
     if mobile:
         p.locator('#phoneButton').tap()
-        p.locator('[data-app=cats]').tap(timeout=20000)
+        p.locator('[data-app=cats]').tap(timeout=20000 * busy)
     else:
         key('q')
         click('[data-app=cats]')
@@ -1242,7 +1246,7 @@ with sync_playwright() as pw:
             heard = state()['nature']['footfalls']
             p.keyboard.down("w")
             try:
-                p.wait_for_function("n => JSON.parse(render_game_to_text()).nature.footfalls >= n", arg=heard + 2, timeout=20000)
+                p.wait_for_function("n => JSON.parse(render_game_to_text()).nature.footfalls >= n", arg=heard + 2, timeout=20000 * busy)
             finally:
                 p.keyboard.up("w")
             step(500)
