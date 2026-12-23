@@ -56,6 +56,15 @@ for (const name of ['wind', 'frost', 'leaves', 'reeds']) {
   console.log(name, 'narrow tones at most', most.toFixed(1), 'dB')
   assert.ok(most < 4, `${name} sounds hollow`)
 }
+// Winter air is dark. Hiss on top of it sounds like static.
+const hiss = name => {
+  const samples = decode(name, 1), energy = hertz => {
+    const band = bandpass(hertz, 1.4, rate)
+    return samples.reduce((sum, v) => sum + band(v) ** 2, 0)
+  }
+  return 10 * Math.log10((energy(4000) + energy(8000)) / (energy(360) + energy(720)))
+}
+assert.ok(hiss('frost') < hiss('wind'), `winter air hisses: ${hiss('frost').toFixed(1)} dB`)
 
 const snow = decode('snow', 1)
 const slot = rate * snowSeconds
