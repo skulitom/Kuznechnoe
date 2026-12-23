@@ -8,6 +8,7 @@ import { cookView } from './cookView.js'
 import { crackerView } from './crackerView.js'
 import { sprayView } from './sprayView.js'
 import { drawUrns } from './binModel.js'
+import { notesView } from './notes.js'
 import { surfaces } from './surfaces.js'
 import { partySize } from './partyPlayers.js'
 import { tremor } from './quarry.js'
@@ -392,6 +393,7 @@ export async function createWorld(canvas, townData, progress) {
   walks.clear() // Only the packed GPU data is needed after planting.
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
+  const showNotes = notesView(scene, reduced)
   const showSnow = snowView(scene, camera, roads, reduced)
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
@@ -558,6 +560,7 @@ export async function createWorld(canvas, townData, progress) {
     updateShops(camera.position, state)
     updatePower?.(state)
     updateStairs(camera.position, state)
+    showNotes(state)
     roadside(camera)
     const changed = wild(camera), stampForage = showForage.draw(gathered, drifting)
     stampWild = changed ?? stampWild
