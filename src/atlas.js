@@ -29,7 +29,7 @@ import { forestTracks, footprint, isSpur, ridge, ridgeCaps, trunks, pitOutline }
 import { patches as shorePatches } from './shoreAccess.js'
 import { beachPlan, benchAngle, hutAngle, netAngle, winterBeach } from './beach.js'
 import { slabs } from './beachStone.js'
-import { bounds } from './walk.js'
+import { openOutlines } from './outskirts.js'
 import { clamp } from './landscape.js'
 import { tr } from './language.js'
 import { roadIndex } from './mapLayout.js'
@@ -65,11 +65,11 @@ function hillshade(H) {
   return sheet
 }
 export function atlas(canvas, data, H) {
-  const { runs, streets } = roadIndex(data.roads, bounds)
+  const { runs, streets } = roadIndex(data.roads)
   const numbers = data.buildings.filter(b => b[5]).map(b => houseNumber(b[1], b[5])).filter(Boolean)
   const lakes = data.lakes.map(joinMarsh)
   const shore = beachPlan(data.beach)
-  let relief
+  let relief, open
   const c = canvas.getContext('2d')
   const view = {}
   let overview
@@ -472,17 +472,24 @@ export function atlas(canvas, data, H) {
     mapText(c, point, s, runs, numbers, layout)
     c.restore()
     if (state.picking) {
-      const { west, east, north, south } = bounds
-      c.beginPath()
-      c.rect(-50000, -50000, 100000, 100000)
-      c.rect(west, north, east - west, south - north)
+      // Leave out one open piece after another, so that they may overlap.
+      open ||= openOutlines().map(ring => {
+        const path = new Path2D()
+        for (const p of ring) path.lineTo(...p)
+        path.closePath()
+        const rest = new Path2D(path)
+        rest.rect(-50000, -50000, 100000, 100000)
+        return { path, rest }
+      })
+      c.save()
+      for (const { rest } of open) c.clip(rest, 'evenodd')
       c.fillStyle = 'rgba(9,34,37,.45)'
-      c.fill('evenodd')
+      c.fillRect(-50000, -50000, 100000, 100000)
       c.setLineDash([5 / s, 5 / s])
-      c.lineWidth = 2 / s
+      c.lineWidth = 4 / s
       c.strokeStyle = '#245552'
-      c.stroke()
-      c.setLineDash([])
+      for (const { path } of open) c.stroke(path)
+      c.restore()
     }
     if (origin) {
       c.save()

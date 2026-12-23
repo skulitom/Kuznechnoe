@@ -1,0 +1,59 @@
+// The walk used to stay inside one rectangle. Some named streets lie past its edges, where the
+// map and the woods go on for another eight hundred metres. Out there only the ways that lead to
+// a street are open, with some room beside them to step in among the trees.
+import { streetLine } from './streetLine.js'
+import { oldWest, trailEnd, westward } from './hikePlan.js'
+
+export const oldSouth = 1950, oldNorth = -2475, oldEast = 2140
+// The terrain ends at 2800 m. Stay a few steps away from it.
+export const bounds = { west: trailEnd, east: oldEast, north: oldNorth, south: 2786 }
+
+// [points of the map, half width]. The first point lies inside the old rectangle or on another way.
+const southWays = [
+  // The highway past the turnings of Shkolnaya and Kooperatsii.
+  [[[420.7, 1905], [408.9, 1984.4], [400, 2024.5], [371.9, 2155.2], [349.4, 2253.6], [337.8, 2331], [334.8, 2389.2], [332.1, 2447.8], [330.5, 2465.9], [327.5, 2484.2], [321.9, 2510.5], [318.6, 2521.5], [313, 2538.1], [304.7, 2558.1], [284.4, 2596], [239.5, 2658.5], [210, 2696.2], [194.9, 2712.5], [170.5, 2737.6], [138.7, 2765.8], [93.8, 2796.1]], 30],
+  // The sandy track through the pines east of it.
+  [[[540.9, 1927.3], [550.9, 1985.2], [548.6, 2003.1], [536.6, 2020.9], [513.6, 2048.8], [472.6, 2111.8], [474.6, 2147.7], [454.6, 2172.7], [447.6, 2226.7], [435.6, 2268.6], [387.6, 2335.6], [368.6, 2353.5], [348.6, 2399.5], [347.5, 2452.2], [334, 2517.2], [320.3, 2562.4], [308.3, 2609.5], [290.9, 2688.2], [278.3, 2724.7], [284.8, 2760.5], [272, 2786]], 14],
+  [[[216.9, 2712.3], [235, 2707.5], [295, 2671.6], [333.5, 2664.6], [368.8, 2649.7], [401.3, 2615.1]], 12],
+  // Kooperatsii, and the yard of No. 1 on Shkolnaya.
+  [[[210, 2696.2], [220.7, 2718.5], [264.6, 2776.2], [282.5, 2800]], 26],
+  [[[176, 2720], [150, 2690], [130, 2688]], 34],
+  // The side road to the last house of Kooperatsii.
+  [[[264.6, 2776.2], [279.9, 2773], [333, 2739.4], [338.5, 2737.4]], 19],
+  // The western end of Shkolnaya, and the forest track that leads there from the town.
+  [[[-940.5, 2747.1], [-905.5, 2737.9], [-869.1, 2737.9], [-842.9, 2740.7], [-813.9, 2746.4], [-791.3, 2753.4], [-758.7, 2767.6], [-725.8, 2783.6]], 26],
+  [[[-811, 2752], [-806, 2786]], 28],
+  [[[-813.9, 2746.4], [-803, 2703.1], [-812.2, 2676], [-839, 2649.7], [-894.4, 2614.5], [-977.7, 2579.3], [-1014.9, 2542.1], [-1038.2, 2514.4], [-1054, 2504.9], [-1076.5, 2499.8]], 16],
+  [[[-803, 2703.1], [-787, 2650]], 26],
+  [[[-1076.5, 2499.8], [-1070.9, 2457], [-1077.3, 2401.5], [-1053.7, 2343.8], [-1046.6, 2299.7], [-1009.8, 2286.6], [-957.1, 2261.3], [-869.2, 2241.6], [-819.1, 2228.1], [-774.5, 2203.2], [-752.3, 2177.1], [-724.1, 2163.4], [-693.2, 2166], [-650.6, 2147.9], [-637.3, 2121.3], [-616.9, 2117.2], [-604.6, 2089.4], [-606.6, 2061.6], [-573.3, 2042.1], [-553, 2011.2], [-538.7, 1995.9], [-540.7, 1963.9], [-537.2, 1931]], 14],
+]
+export const ways = { south: southWays }
+const reach = southWays.map(([points, half]) => {
+  const xs = points.map(p => p[0]), zs = points.map(p => p[1])
+  return { ...streetLine(points), half, west: Math.min(...xs) - half, east: Math.max(...xs) + half, north: Math.min(...zs) - half, south: Math.max(...zs) + half }
+})
+const southward = (x, z) => reach.some(({ along, length, half, west, east, north, south }) => {
+  if (x < west || x > east || z < north || z > south) return false
+  const [s, off] = along(x, z)
+  return Math.abs(off) < half && s > -half && s < length + half
+})
+
+// Whether a visitor may stand here, before anything that is built or grows is asked.
+export function openGround(x, z) {
+  if (x < bounds.west || x > bounds.east || z < bounds.north || z > bounds.south) return false
+  if (x < oldWest) return westward(x, z)
+  return z <= oldSouth || southward(x, z)
+}
+
+// Outlines of all of it, for the map. They overlap.
+export function openOutlines() {
+  const lanes = reach.map(({ spot, length, half }) => {
+    const steps = Math.ceil(length / 12), left = [], right = []
+    for (let i = 0; i <= steps; i++) for (const [side, off] of [[left, -half], [right, half]]) {
+      const [x, z] = spot(length * i / steps, off)
+      side.push([x, Math.min(z, bounds.south)])
+    }
+    return [...left, ...right.reverse()]
+  })
+  return [[[oldWest, oldNorth], [oldEast, oldNorth], [oldEast, oldSouth], [oldWest, oldSouth]], ...lanes]
+}

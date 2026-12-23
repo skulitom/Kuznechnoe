@@ -9,6 +9,7 @@ import { yieldPost } from './eastStores.js'
 import { crossingPosts } from './centrePlan.js'
 import { bendPriority, railSigns } from './railBendPlan.js'
 import { truckWarning, blueMarker } from './mastPlan.js'
+import { signs as schoolSigns } from './shkolnayaPlan.js'
 import { front as station, stationPoint, yieldSign } from './fireStationPlan.js'
 
 // The paving and its signs share a centre and a road bearing.
@@ -297,6 +298,8 @@ export function roadSigns({ scene, H, frame, rod, surface, solid, Batch }) {
       const mount = post([x, z], angle + turns[i][faces], top)
       for (const [name, y, size] of plates) mount(designs[name === 'left' ? 'right' : name], y, size, 0, paired, name === 'left')
     }
+  for (const [x, z, a, kind] of schoolSigns)
+    if (kind !== 'pass') kind === 'yield' ? post([x, z], a, 2.7)(designs.yield, 2.35, .92) : post([x, z], a, 3.28)(designs.brightCrossing, 2.965, .982, 0, true)
   post(truckWarning, 1.81, 3.1, 0.032)(designs.trucks, 2.76, 1.38, -0.04)
   post(blueMarker, 1.93, 2.84)(designs.verge, 2.67, 0.48, 0.051)
 

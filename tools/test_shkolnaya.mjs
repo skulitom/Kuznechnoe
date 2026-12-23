@@ -1,0 +1,178 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import * as T from 'three'
+import {
+  bays, beltTrees, coop, crossings, east, endTrees, farPlatform, fences, flowers, footing, gateposts, highway, highwayEnd, highwayNorth, highwayWest, houses, isShkolnayaHouse, kooperatsii, lane, lampPoles,
+  maples, markers, mouths, north, notice, onShkolnayaFloor, onShkolnayaPlots, platform, poleRuns, post, roadWidth, schoolHouse, shell, shelter, shkolnaya, shkolnayaObstacles, sideRoad, signs, snag, tracks,
+  villageTrack, west, yards, yardTrees,
+} from '../src/shkolnayaPlan.js'
+import { shkolnayaRoad, shkolnayaStreet } from '../src/shkolnaya.js'
+import { outskirtWoods, standAt } from '../src/outskirtWoods.js'
+import { bounds, oldSouth, openGround, ways as openWays } from '../src/outskirts.js'
+import { sampler } from '../src/paving.js'
+import { roadIndex } from '../src/roads.js'
+import { walker } from '../src/walk.js'
+
+const read = (name) => readFileSync(new URL(`../public/geo/${name}`, import.meta.url))
+const town = JSON.parse(read('town.json')), raw = read('height.bin')
+const H = sampler(new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)))
+const V = (x, y, z) => new T.Vector3(x, y, z)
+const named = (name) => town.roads.filter(([, , , street]) => street === name)
+const spread = (line, step) => {
+  const points = []
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = line[i - 1], [c, d] = line[i], n = Math.max(1, Math.ceil(Math.hypot(c - a, d - b) / step))
+    for (let j = 0; j < n; j++) points.push([a + (c - a) * j / n, b + (d - b) * j / n])
+  }
+  return points
+}
+
+test('the plan uses the lines and houses of the map', () => {
+  const same = (a, b) => a.length === b.length && a.every(([x, z], i) => Math.hypot(x - b[i][0], z - b[i][1]) < .06)
+  const lines = town.roads.map(([line]) => line)
+  for (const line of [highway, highwayNorth, highwayWest, highwayEnd, lane, sideRoad, villageTrack]) assert.ok(lines.some((road) => same(road, line)), line[0])
+  assert.ok(named(shkolnaya).length > 0 && named(kooperatsii).length > 0)
+  // Every mapped house south of the old limit, by the two streets, has its own model.
+  const by = town.buildings.filter(([, ring]) => { const [x, z] = ring[0]; return z > 2600 && z < 2801 && (x > 110 && x < 345 || x > -850 && x < -745) })
+  assert.equal(by.length, 7)
+  for (const [id] of by) assert.ok(isShkolnayaHouse(id), id)
+  assert.ok(!isShkolnayaHouse(1) && !isShkolnayaHouse(1496495716))
+  for (const [id, ring] of by) {
+    if (id === shell.id) continue
+    const x = ring.reduce((s, p) => s + p[0], 0) / ring.length, z = ring.reduce((s, p) => s + p[1], 0) / ring.length
+    assert.ok(houses.some((h) => h.id === id && Math.hypot(h.x - x, h.z - z) < 14), id)
+  }
+})
+
+test('houses, trees, posts and fences leave the roads and each other free', () => {
+  const ways = [[highway, roadWidth / 2], [highwayNorth, roadWidth / 2], [highwayWest, roadWidth / 2], [highwayEnd, roadWidth / 2], [lane, 2.8], [sideRoad, 2.5], [villageTrack, 1.9], ...tracks.map((t) => [t.points, t.width / 2])]
+  const clear = (x, z, room, name) => {
+    for (const [line, half] of ways) for (const [a, b] of spread(line, .5)) assert.ok(Math.hypot(a - x, b - z) > half + room, `${name} ${x.toFixed(1)}, ${z.toFixed(1)} by ${a.toFixed(1)}, ${b.toFixed(1)}`)
+  }
+  for (const h of [...houses, ...shell.parts]) for (const [x, z] of spread([...h.ring, h.ring[0]], .5)) clear(x, z, .1, `house ${h.id}`)
+  for (const [x, z] of [...maples, ...yardTrees, ...gateposts, post, [notice.x, notice.z], ...markers, ...poleRuns.flat(), [snag.x, snag.z]]) clear(x, z, .2, 'post')
+  for (const [x, z] of signs) clear(x, z, .05, 'sign')
+  for (const { points } of fences) for (const [x, z] of spread(points, .5)) clear(x, z, -.1, 'fence')
+  // Two houses never stand in one another, save for the wing of No. 1.
+  for (const [i, a] of houses.entries()) for (const b of [...houses.slice(i + 1), ...shell.parts]) {
+    if (a.id === schoolHouse && b.id === schoolHouse) continue
+    assert.ok(![...a.ring, [a.x, a.z]].some(([x, z]) => b.contains(x, z)) && ![...b.ring, [b.x, b.z]].some(([x, z]) => a.contains(x, z)), [a.id, b.id])
+  }
+  for (const [x, z] of [...maples, ...yardTrees]) assert.ok(![...houses, ...shell.parts].some((h) => h.contains(x, z, .3)), [x, z])
+  for (const list of [maples, yardTrees, beltTrees, endTrees]) assert.ok(list.every(([x, z, h, k]) => [x, z].every(Number.isFinite) && h > 2 && h < 16 && k >= -4 && k <= 3))
+  // Nothing of the plan lies outside the old map but the wood that closes the view.
+  assert.ok(endTrees.every(([, z]) => z > 2790 && z < 2850))
+  assert.ok([...houses, ...shell.parts].every((h) => h.z < 2800))
+  assert.ok(lampPoles.every(([run, i]) => poleRuns[run]?.[i] || poleRuns[i]?.[run]))
+  for (const p of [platform, farPlatform]) for (const [line, half] of [[highway, 3.5], [highwayWest, 3.5]]) for (const [a, b] of spread(line, .5)) assert.ok(Math.hypot(a - p.x, b - p.z) > half + p.d / 2 + .5)
+  assert.equal(crossings.length, 2)
+  assert.equal(bays.length, 2)
+  for (const list of Object.values(mouths)) for (const [from, to, side] of list) assert.ok(to > from && (side === 1 || side === -1 || side === 0))
+})
+
+test('the ground south of the old limit opens along the roads, and nowhere else', () => {
+  assert.ok(bounds.south > oldSouth + 800 && bounds.south < 2800)
+  assert.ok(openWays.south.length >= 10)
+  for (const line of [highway, highwayNorth, highwayWest, lane, sideRoad, villageTrack]) for (const [x, z] of spread(line, 5)) if (z < bounds.south - 2 && x < 345) assert.ok(openGround(x, z), [x, z])
+  for (const [x, z] of [[1200, 2400], [-300, 2600], [0, 2790], [800, 2200], [-1500, 2700]]) assert.ok(!openGround(x, z), [x, z])
+  for (const [x, z] of [[0, 0], [1100, -200], [-700, 900]]) assert.ok(openGround(x, z))
+})
+
+test('a walker can follow both streets, reach the doors and not leave the ground', () => {
+  const player = walker(town, {}, true)
+  const free = (x, z, name) => assert.deepEqual(player.start(x, z, 0), { x, z }, `${name}: ${x.toFixed(1)}, ${z.toFixed(1)}`)
+  for (const [line, name] of [[highway, 'highway'], [highwayNorth, 'highway north'], [highwayWest, 'highway west'], [lane, 'Kooperatsii'], [sideRoad, 'side road'], [villageTrack, 'village track'], ...tracks.map((t, i) => [t.points, `track ${i}`])])
+    for (const [x, z] of spread(line, 2)) if (z < bounds.south - 1.5 && x < 345) free(x, z, name)
+  // Up to the front doors.
+  for (const h of houses) for (const [u, , sill, , kind] of h.front ?? []) if (kind === 'door' && sill < .1) {
+    for (let w = h.d / 2 + 1.2; w < h.d / 2 + 4; w += .7) {
+      const c = Math.cos(h.a), s = Math.sin(h.a)
+      if (h.z + u * s + w * c < bounds.south) free(h.x + u * c - w * s, h.z + u * s + w * c, `door of ${h.id}`)
+    }
+  }
+  for (const h of [...houses, ...shell.parts]) assert.ok(player.start(h.x, h.z, 0).error, h.id)
+  for (const o of shkolnayaObstacles()) { const ring = o.ring ?? o; assert.ok(ring.length >= 4 && ring.flat().every(Number.isFinite)) }
+  for (const [x, z] of [[-300, 2600], [600, 2700], [200, 2799]]) assert.ok(player.start(x, z, 0).error, [x, z])
+})
+
+test('false hills under tree crowns stay flat', () => {
+  // These three stood 4 to 9 m above their surroundings, the height of the trees on them.
+  for (const [x, z, r] of [[314, 2706, 34], [99, 2673, 40], [-877, 2686, 32]]) {
+    const rim = Array.from({ length: 16 }, (_, i) => H(x + r * Math.cos(i * Math.PI / 8), z + r * Math.sin(i * Math.PI / 8)))
+    assert.ok(H(x, z) < Math.max(...rim) + .3, [x, z, H(x, z), Math.max(...rim)])
+  }
+})
+
+test('the woods by the road are the same every time and keep off roads and yards', () => {
+  const roads = roadIndex(town.roads)
+  const run = () => {
+    const plants = { trees: [], shrubs: [], meadow: [], grass: [], flowers: [] }
+    outskirtWoods({ H, plants, clear: (x, z, room = 0) => !roads.blocked(x, z, null, room) && !onShkolnayaFloor(x, z, room) && !onShkolnayaPlots(x, z) })
+    return plants
+  }
+  const plants = run()
+  assert.ok(plants.trees.length > 8000 && plants.trees.length < 14000, plants.trees.length)
+  assert.equal(JSON.stringify(run().trees), JSON.stringify(plants.trees))
+  for (const [x, z, h] of plants.trees) {
+    assert.ok(z > 1780 && z < 2810 && h > 1.5 && h < 24, [x, z, h])
+    assert.ok(!onShkolnayaPlots(x, z), [x, z])
+    assert.ok(!roads.blocked(x, z, null, 1), [x, z])
+  }
+  assert.ok(Object.values(plants).flat(2).every(Number.isFinite))
+  assert.equal(standAt(1200, 2400), -1)
+})
+
+test('the streets are laid once and draw only finite points', () => {
+  const strips = [], kit = { gravel: 'gravel', asphalt: 'asphalt', roads: 'roads', strip: (...a) => strips.push(a) }
+  assert.ok(!shkolnayaRoad([[0, 0], [10, 0]], 5.8, kit))
+  const laid = town.roads.filter(([line, w]) => shkolnayaRoad(line, w, kit))
+  assert.ok(laid.length >= 7, laid.length)
+  assert.equal(strips.filter(([kind]) => kind === 'asphalt').length, 5)
+  assert.ok(strips.every(([, points]) => points.flat().every(Number.isFinite)))
+
+  const seen = [], quads = new Map(), rooms = new Map(), put = (...points) => { for (const p of points.flat()) if (p?.isVector3) seen.push(p) }
+  class Batch {
+    count = 0
+    face(points) { put(points); this.count++ }
+    finish() {
+      const mesh = { material: { userData: {} }, geometry: { setAttribute: (_, a) => { mesh.rooms = a.count } } }
+      Object.defineProperty(mesh, 'name', { set: (name) => { quads.set(name, this.count); rooms.set(name, mesh) } })
+      return mesh
+    }
+  }
+  const batch = () => ({ face: (points) => put(points), roof: { awning() {} }, vertices: [], uv: [], colours: [], index: [] })
+  const [solid, asphalt, gravel, roads] = [batch(), batch(), batch(), batch()], lamps = []
+  const frame = (x, y, z, a) => {
+    const m = new T.Matrix4().makeRotationY(-a).setPosition(x, y, z), local = (...p) => V(...p).applyMatrix4(m)
+    return { local, flood: { value: 0 }, box: (u, h, v, w, t, d) => { assert.ok([w, t, d].every((n) => n > 0), [w, t, d]); put(local(u, h, v)) }, lamp: (a, b) => { lamps.push(local(...b)); put(local(...a), local(...b)) } }
+  }
+  let plants
+  const run = () => {
+    plants = { trees: [], shrubs: [], meadow: [], grass: [], flowers: [] }
+    shkolnayaStreet({
+      H, V, frame, rod: put, cable: put, solid, tops: batch(), strip: (...a) => strips.push(a), gravel, asphalt, roads, plants, scene: new T.Scene(), Batch, boulder: () => {},
+      petals: { face: (points) => put(points.map((p) => V(...(p.isVector3 ? [p.x, p.y, p.z] : p)))) }, surface: () => null,
+      garageBatches: { boards: batch(), metal: batch(), stone: batch(), cover: (...points) => put(points.slice(0, 3)) }, roadLookup: { blocked: () => false },
+    })
+  }
+  run()
+  assert.ok(seen.length > 20000 && seen.every((p) => [p.x, p.y, p.z].every(Number.isFinite)), seen.length)
+  assert.ok([solid, asphalt, roads].every(({ vertices }) => vertices.length > 30 && vertices.every(Number.isFinite)))
+  assert.ok(Object.values(plants).flat(4).every(Number.isFinite))
+  // Every window has its own room behind it, so that it can be lit at night.
+  assert.equal(rooms.get('shkolnaya windows').rooms, quads.get('shkolnaya windows') * 4)
+  assert.ok(quads.get('shkolnaya windows') > 40 && quads.get('shkolnaya windows') < 140, quads.get('shkolnaya windows'))
+  assert.ok(plants.trees.length > 300 && plants.trees.length < 2800, plants.trees.length)
+  // Nothing of the garden grows in a house or on the gravel.
+  for (let i = 0; i < plants.meadow.length; i += 4) {
+    const [x, , z, h] = plants.meadow.slice(i, i + 4)
+    assert.ok(!houses.some((k) => k.contains(x, z)), [x, z, h])
+  }
+  const before = JSON.stringify(plants)
+  run()
+  assert.equal(JSON.stringify(plants), before)
+  assert.ok([shelter, footing, flowers].every(({ x, z }) => onShkolnayaPlots(x, z) || onShkolnayaFloor(x, z)))
+  assert.ok(yards.every(({ points }) => points.every(([x, z]) => onShkolnayaFloor(x, z) || z > 2776)))
+  assert.ok([east, north, west, coop].every((line) => line.length > 100))
+})

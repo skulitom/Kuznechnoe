@@ -11,7 +11,7 @@ import { eastMap } from '../src/eastRidge.js'
 import { cutExcavation, ruinsFloor } from '../src/forestPlan.js'
 import { sampler } from '../src/landscape.js'
 import { bounds, walker } from '../src/walk.js'
-import { oldWest, westward } from '../src/hikePlan.js'
+import { openGround } from '../src/outskirts.js'
 
 const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
 const raw = readFileSync('public/geo/height.bin')
@@ -59,7 +59,7 @@ test('every achievement has two languages, one chapter and a goal it can count t
 test('the named summit is the highest ground a walker can reach', () => {
   let best = -Infinity, at
   for (let x = bounds.west; x <= bounds.east; x += 4) for (let z = bounds.north; z <= bounds.south; z += 4) {
-    if (x < oldWest && !westward(x, z)) continue
+    if (!openGround(x, z)) continue
     if (H(x, z) > best) [best, at] = [H(x, z), [x, z]]
   }
   assert.ok(Math.hypot(at[0] - summit[0], at[1] - summit[1]) < 6)

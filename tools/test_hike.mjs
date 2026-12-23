@@ -104,12 +104,12 @@ test('the map data knows both woods as woodland', () => {
 })
 
 test('search leads to the trail and the place starts on it', () => {
-  const { streets } = mapRoads(town.roads, bounds)
+  const { streets } = mapRoads(town.roads)
   const street = streets.find(s => s.ru === trailName)
   assert.ok(street && westward(...street.pose), street?.pose)
   const place = places.find(p => p.id === 'hike')
   // New places are added at the end, so that the numbers of the others stay the same.
-  assert.deepEqual(places.slice(-6).map(p => p.id), ['lovers-rock', 'zelyonaya', 'town-stone', 'zaozyornaya', 'ladozhskaya', 'reed-lake'])
+  assert.deepEqual(places.slice(-7).map(p => p.id), ['lovers-rock', 'zelyonaya', 'town-stone', 'zaozyornaya', 'ladozhskaya', 'reed-lake', 'shkolnaya'])
   for (const [x, z] of [place.walk, place.otherWalk.walk]) assert.ok(trailDistance(x, z) < .5 && !hikeBlocked(x, z) && westward(x, z), [x, z])
   assert.ok(searchIndex)
 })

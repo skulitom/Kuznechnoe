@@ -23,6 +23,7 @@ import { squareObstacles, firX, firZ, firSite } from './plazas.js'
 import { laneObstacles } from './zelyonaya.js'
 import { laneThings } from './zelyonayaPlan.js'
 import { lakeThings } from './zaozyornayaPlan.js'
+import { isShkolnayaHouse, schoolHouse, shkolnayaObstacles } from './shkolnayaPlan.js'
 import { dormitoryId, ladozhskayaObstacles } from './ladozhskayaPlan.js'
 import { longHouses, southObstacles } from './southRoadPlan.js'
 import { lakePlan, lanePlan, plotPlan, roadPlan, gardenFences, plotTrees, plotPosts } from './upperPlots.js'
@@ -78,13 +79,13 @@ import { wingId } from './novostroyekPlan.js'
 import { stairBay, inStairs, flatInterior, flatRoom, stairLocal, stairStep, stairBlocked, stairFloor, stairCeiling, stairFromHeight, rise as stairRise } from './stairPlan.js'
 import { findGrip, handReach, pullUp } from './roofWalk.js'
 import { clamp } from './landscape.js'
-import { hikeBlocked, oldWest, trailEnd, westward } from './hikePlan.js'
+import { hikeBlocked } from './hikePlan.js'
+import { openGround } from './outskirts.js'
 import { loversBlocked } from './loversRockPlan.js'
 import { shoreBlocked } from './shoreRockPlan.js'
 
-// Leave a scenic margin between the player and the edge of the terrain mesh. In the far west
-// only the quarry track and the trail at its end are open.
-export const bounds = { west: trailEnd, east: 2140, north: -2475, south: 1950 }
+// The box round everything that is open. Near its edges only some ways are, see outskirts.js.
+export { bounds } from './outskirts.js'
 function inside(points, x, z) {
   let odd = false
   for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
@@ -176,7 +177,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (id === parishId) for (const polygon of churchBarriers()) index(polygon)
     else if (id === wingId) index({ ring: p, stairWall: true })
     else if (shops.some(shop => shop.id === id)) index({ ring: shops.find(shop => shop.id === id).outline ?? p, shopWall: true })
-    else if (id !== 138473108 && id !== 721857925 && id !== marketId && id !== shopId && id !== grocerId && id !== kioskId && id !== restHouseId && !cornerShops.has(id)) index(p)
+    else if (id !== 138473108 && id !== 721857925 && !isShkolnayaHouse(id) && id !== marketId && id !== shopId && id !== grocerId && id !== kioskId && id !== restHouseId && !cornerShops.has(id)) index(p)
   }
   if (hasStation) {
     for (const ring of shelterObstacles(railStop, stopSign)) index(ring)
@@ -247,6 +248,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   if (data.buildings.some(([id]) => id === cornerId)) for (const p of yardObstacles()) index(p)
   if (data.buildings.some(([id]) => id === hospitalId)) for (const item of hospitalObstacles()) index(item)
+  if (data.buildings.some(([id]) => id === schoolHouse)) for (const item of shkolnayaObstacles()) index(item)
   if (data.buildings.some(([id]) => id === dormitoryId)) for (const item of ladozhskayaObstacles()) index(item)
   if (data.buildings.some(([id]) => id === restHouseId)) for (const item of restHouseObstacles()) index(item)
   if (data.buildings.some(([id]) => id === fireStationId)) for (const item of fireStationObstacles()) index(item)
@@ -366,7 +368,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       for (const [a, b, , r] of eastPines) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
     if (nearBog(x, z))
       for (const [a, b, , r] of bogTrunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
-    if (x < bounds.west || x > bounds.east || z < bounds.north || z > bounds.south || (x < oldWest && !westward(x, z))) return 'edge'
+    if (!openGround(x, z)) return 'edge'
     if (hikeBlocked(x, z) || loversBlocked(x, z) || shoreBlocked(x, z)) return 'tree'
     if (x > 1105 && x < 1145 && z > 141 && z < 167)
       for (const [a, b, r] of trunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'

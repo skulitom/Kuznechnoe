@@ -1581,6 +1581,34 @@ export const places = [
     about:
       'The lake by the tracks has almost grown over. From above one sees a pale carpet of sedge and moss that floats on the water, dark pools and a small island. The carpet carries a walker, the pools do not. Tall reeds stretch north towards the quarry. The creek from Zelyonaya Street flows here under alders. The outlines follow a satellite view. The plants below the trees, the stones in the creek and the fallen trunks are estimates.',
   },
+  {
+    id: 'shkolnaya',
+    shortRu: 'Школьная',
+    name: 'Shkolnaya Street',
+    ru: 'Школьная улица',
+    label: 'Shkolnaya',
+    icon: BusFront,
+    pose: [165, 2716, .92, .42, 150, 7],
+    walk: [178.6, 2737.6],
+    heading: 325,
+    tilt: 0,
+    walkFov: 60,
+    otherWalk: {
+      ru: 'К синему дому',
+      en: 'To the blue house',
+      walk: [-810.6, 2742],
+      heading: 14,
+      tilt: 0,
+      walkFov: 50,
+    },
+    high: 5,
+    photos: ['shkolnaya', 'shkolnaya-blue-house', 'kooperatsii'],
+    render: true,
+    aboutRu:
+      'Школьная улица это само шоссе в сосновом лесу, почти в двух километрах к юго-западу от станции. Здесь остановка, старый бревенчатый дом 1 и поворот на улицу Кооперации. Ещё один кусок улицы лежит в километре западнее: там бревенчатый дом на поляне и синий дом с оранжевым забором. К 2025 году дом 1 сгорел, поэтому он стоит таким, каким виден на более старом снимке сверху. Остальное сделано по панорамам мая 2025 года. Высота домов, скрытые стены и места столбов приблизительные.',
+    about:
+      'Shkolnaya Street is the highway itself, among pines almost two kilometres south-west of the station. There is a bus stop, the old log house No. 1 and the turning to Kooperatsii Street. A second piece of the street lies a kilometre further west, with a timber house in a clearing and a blue house behind an orange fence. No. 1 had burnt down by 2025, so it stands here as an older view from above shows it. The rest follows street views of May 2025. The heights of the houses, their hidden walls and the places of the poles are estimates.',
+  },
 ]
 // The photographs behind some of the wall textures, with their authors. Players
 // never see them as pictures: the cards of the places are taken in the game.

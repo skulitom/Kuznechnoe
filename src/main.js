@@ -137,6 +137,7 @@ import { bounds, eyeHeight, walker } from './walk.js'
 import { under } from './dive.js'
 import { splashWatch } from './splash.js'
 import { oldWest } from './hikePlan.js'
+import { oldNorth, oldSouth } from './outskirts.js'
 import { captureMouse, mouseLook, walkLens } from './mouseLook.js'
 import { atlas } from './atlas.js'
 import { mapGuide } from './mapGuide.js'
@@ -2078,9 +2079,9 @@ function move(right, back) {
   } else {
     let X = s.x + cos(s.yaw) * right + sin(s.yaw) * back,
       Z = s.z - sin(s.yaw) * right + cos(s.yaw) * back
-    // The trail in the far west can be visited, but the view does not wander off from there.
-    s.x = clamp(X, Math.min(oldWest, s.x), bounds.east)
-    s.z = clamp(Z, bounds.north, bounds.south)
+    // The outskirts can be visited, but the view does not wander off from there.
+    s.x = clamp(X, Math.min(oldWest, s.x), Math.max(bounds.east, s.x))
+    s.z = clamp(Z, Math.min(oldNorth, s.z), Math.max(oldSouth, s.z))
   }
   flight = null
   dirty = true

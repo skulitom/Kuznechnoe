@@ -137,7 +137,8 @@ import { groceryShelves } from '../src/marketShelves.js'
 import { groceryPrint } from '../src/marketPrint.js'
 import { displays, range } from '../src/marketRange.js'
 import { bounds, eyeHeight, walker } from '../src/walk.js'
-import { oldWest, westward } from '../src/hikePlan.js'
+import { oldWest } from '../src/hikePlan.js'
+import { openGround } from '../src/outskirts.js'
 import { roofField } from '../src/roofWalk.js'
 import { places } from '../src/places.js'
 import { waterField } from '../src/swimming.js'
@@ -195,7 +196,7 @@ import { greenRails, stumpPosition } from '../src/westLayout.js'
 import { houseNumber } from '../src/mapText.js'
 
 test('map search finds the same destination in either language and excludes remote road fragments', () => {
-  const { streets } = mapRoads(town.roads, bounds)
+  const { streets } = mapRoads(town.roads)
   const find = searchIndex(places, streets)
   assert.equal(find('вокзал')[0].id, 'station')
   assert.equal(find('station')[0].id, 'station')
@@ -206,12 +207,12 @@ test('map search finds the same destination in either language and excludes remo
   assert.equal(find('Пятерочка')[0].id, 'pyaterochka')
   assert.deepEqual(find('xyzwoooo'), [])
   for (const { pose: [x, z], angle } of streets) {
-    assert.ok(x >= bounds.west && x <= bounds.east && z >= bounds.north && z <= bounds.south && (x >= oldWest || westward(x, z)))
+    assert.ok(openGround(x, z), `${x} ${z}`)
     assert.ok(Math.abs(angle) <= Math.PI / 2)
   }
   const cross = [[[-3000, 0], [-3000, 0], [3000, 0]], 6, false, 'Cross']
   const outside = [[[3000, 0], [4000, 0]], 6, false, 'Outside']
-  const roads = mapRoads([cross, outside], bounds)
+  const roads = mapRoads([cross, outside])
   assert.equal(roads.streets.length, 1)
   assert.ok(Math.abs(roads.streets[0].pose[0] - (oldWest + bounds.east) / 2) < 15)
 })
