@@ -63,6 +63,7 @@ import { albumCats as cats, visitors, outNow } from './cats.js'
 import { badges, chapters } from './badges.js'
 import { album, slotKey, slotKeys, themes } from './pocket.js'
 import { carried } from './items.js'
+import { kinds as inPockets, space } from './lostPlan.js'
 import { secrets } from './secrets.js'
 import { tr, english } from './language.js'
 import { lakeWallpaper, catPortrait, graniteScene, quarryScene } from './phoneArt.js'
@@ -315,12 +316,12 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
   function render(view, focus) {
     page = view
 
-    const kinds = new Set(carried(s, bag).map(i => i.id)).size
+    const kinds = inPockets(s, bag).length
     const apps = {
       achievements: [tr('Достижения', 'Achievements'), Trophy, bag.earned.size, Object.keys(badges).length],
       cats: [tr('Кошки', 'Cats'), Cat, bag.seen.size, cats.length],
       secrets: [tr('Секреты', 'Secrets'), Orbit, bag.found.size, secrets.length],
-      inventory: [tr('Инвентарь', 'Inventory'), Backpack, kinds],
+      inventory: [tr('Инвентарь', 'Inventory'), Backpack, kinds, space(bag)],
     }
     const root = modal.querySelector('.screen')
     root.dataset.page = view

@@ -611,7 +611,7 @@ test('the small sounds are clean and stay close to where they happen', () => {
     const peak = wave.reduce((a, v) => Math.max(a, Math.abs(v)), 0)
     assert.ok(peak > .5 && peak <= .81, `${kind} ${peak}`)
     assert.ok(Math.abs(wave[0]) < .02 && Math.abs(wave.at(-1)) < .02, kind)
-    assert.ok(forageLevel(kind, 0) > forageLevel(kind, 3) && forageLevel(kind, 40) === 0)
+    assert.ok(forageLevel(kind, 0) > forageLevel(kind, 3) && (kind === 'whistle' ? forageLevel(kind, 300) > .01 : forageLevel(kind, 40) === 0))
   }
   assert.ok(throwTime < 1)
 })

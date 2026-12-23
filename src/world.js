@@ -9,6 +9,7 @@ import { crackerView } from './crackerView.js'
 import { sprayView } from './sprayView.js'
 import { drawUrns } from './binModel.js'
 import { notesView } from './notes.js'
+import { lostView } from './lostModel.js'
 import { surfaces } from './surfaces.js'
 import { partySize } from './partyPlayers.js'
 import { tremor } from './quarry.js'
@@ -96,6 +97,9 @@ import { flow } from './liquid.js'
 import { ledgeBlocks, schoolSite } from './schoolLedges.js'
 import { heath } from './heath.js'
 import { browSite, scarpFaces } from './churchScarp.js'
+import { loversBlocks, loversClearing, loversFaces } from './loversRockPlan.js'
+import { loversRock } from './loversRock.js'
+import { farHills } from './farHills.js'
 import { byTower, gradeTower, ledgeFaces } from './waterTowerPlan.js'
 import { outcrop } from './outcrop.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
@@ -147,7 +151,7 @@ export async function createWorld(canvas, townData, progress) {
   scene.matrixAutoUpdate = false
   skipStill(scene)
   skipHidden(camera)
-  const geography = Promise.all([townData, binary('height'), binary('trees'), binary('stonemason')].map(progress.fetching))
+  const geography = Promise.all([townData, binary('height'), binary('trees'), binary('stonemason'), binary('far')].map(progress.fetching))
   // Start downloads in dependency order. Building projections and canvas
   // paint need source pixels. Ground and product maps only need handles
   // until the first frame, so keep loading those while building the town.
@@ -178,7 +182,7 @@ export async function createWorld(canvas, townData, progress) {
   assets.geology = landscape.load(asset('geo/geology.png'))
   for (const name of ['lemonade', 'korochki']) assets[name] = landscape.load(asset('textures/' + name + '.jpg'))
   foodPhotos(assets)
-  const [data, elevation, trees, stonemason] = await geography
+  const [data, elevation, trees, stonemason, beyond] = await geography
   assets.stonemason = stonemason
   await progress.stage('terrain')
   const raw = new Int16Array(elevation)
@@ -239,6 +243,8 @@ export async function createWorld(canvas, townData, progress) {
     return breathe()
   }
   await rest()
+  farHills(scene, raw, beyond, season)
+  await rest()
   const levels = waterLevels(data.lakes)
   const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight, camera, climate.fires)
   const materials = outdoorMaterials(climate)
@@ -294,12 +300,13 @@ export async function createWorld(canvas, townData, progress) {
   const gardenPond = findPond(data.lakes)
   const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
   await rest()
-  const crags = cragPlan([...(data.crags ?? []), ...scarpFaces(H), ...ledgeFaces], H, roads.blocked)
+  const crags = cragPlan([...(data.crags ?? []), ...scarpFaces(H), ...ledgeFaces, ...loversFaces(H)], H, roads.blocked)
   const cliffs = cragMeshes(scene, crags, season, assets)
   const cliffTop = (x, z) => crags.level(x, z, H(x, z))
   const churchBrow = outcrop(scene, browSite, cliffTop, season, assets)
-  const cragLevel = (x, z, ground) => churchBrow(x, z, crags.level(x, z, ground))
-  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(),
+  const lovers = loversRock(scene, H, cliffTop, season, overcast, assets, plants)
+  const cragLevel = (x, z, ground) => lovers.level(x, z, churchBrow(x, z, crags.level(x, z, ground)))
+  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(),
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
       Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r))])
   await rest()
@@ -329,7 +336,7 @@ export async function createWorld(canvas, townData, progress) {
       onHospital(x, z, 1.3) || onRestHouse(x, z, 0.4) ||
       onFireStation(x, z, 1.3) || fireStationPlot(x, z) ||
       onCorner(x, z, 1.3) || cornerPlot(x, z) || onPineRoad(x, z, 0.5) || farmClearing(x, z) || onMilka(x, z, 0.5) ||
-      bog.opening(x, z) || hikeClearing(x, z) ||
+      bog.opening(x, z) || hikeClearing(x, z) || loversClearing(x, z) ||
       streams.inside(x, z, 1.05) ||
       mask[i + 1] > 58 ||
       mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 118
@@ -375,7 +382,7 @@ export async function createWorld(canvas, townData, progress) {
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, cleared)
   plants.heath = [...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop),
-    ...heath([hollowHeath], null, H), ...heath([hikeHeath], null, H), ...trackBerries]
+    ...heath([hollowHeath], null, H), ...heath([hikeHeath], null, H), ...heath(lovers.sites, lovers.level, cliffTop), ...trackBerries]
   await rest()
   const patches = plantPatches(plants, roads, cleared, streams.inside)
   const atlas = plantAtlas()
@@ -422,7 +429,7 @@ export async function createWorld(canvas, townData, progress) {
   walks.clear() // Only the packed GPU data is needed after planting.
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
-  const showNotes = notesView(scene, reduced)
+  const showNotes = notesView(scene, reduced), showLost = lostView(scene)
   const showSnow = snowView(scene, camera, roads, reduced)
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
@@ -485,7 +492,7 @@ export async function createWorld(canvas, townData, progress) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -583,6 +590,7 @@ export async function createWorld(canvas, townData, progress) {
     rockFloor.showRubble(camera.position)
     cliffs.focus(camera.position)
     showHike.update(camera.position)
+    lovers.update(camera.position)
     updateTrain(camera.position, state, camera.projectionMatrix.elements[5] * Math.max(1, canvas.height / 1080))
     updateMarket(camera.position, state, reduced ? null : time)
     updateSunShop(camera.position, state)
@@ -592,6 +600,7 @@ export async function createWorld(canvas, townData, progress) {
     updatePower?.(state)
     updateStairs(camera.position, state)
     showNotes(state)
+    if (finds) showLost(finds.spots, mode === 'walk' ? camera.position : null, finds.gone)
     roadside(camera)
     const changed = wild(camera), stampForage = showForage.draw(gathered, drifting)
     stampWild = changed ?? stampWild
@@ -661,7 +670,7 @@ export async function createWorld(canvas, townData, progress) {
   // less memory, so there each thing waits until it is needed.
   const places = [], things = []
   if (!small) {
-    for (const furnish of [...rooms, cats.furnish]) {
+    for (const furnish of [...rooms, cats.furnish, lovers.furnish]) {
       places.push(...[furnish()].flat())
       await rest()
     }

@@ -1,6 +1,7 @@
 import { bendView, climbView } from './forestPondPlan.js'
 import { fork as sandyFork } from './hollowPlan.js'
 import { trailSpot } from './hikePlan.js'
+import { lookout, summit as loversTop, wallFoot } from './loversRockPlan.js'
 import { gardenStart } from './stationGardens.js'
 import { glade, ledge } from './eastRidge.js'
 import { school } from './stadiumPlan.js'
@@ -1394,6 +1395,34 @@ export const places = [
       'От старой карьерной дороги тропа уходит в ельник под уличной табличкой, увешанной ношеными ботинками. Дальше корни поперёк тропы, лужи, жерди на мокром месте и мостик через ручей. Здесь первые 160 метров, а продолжение лежит за краем карты. Деревья, камни и упавшие стволы расставлены примерно.',
     about:
       'From the old quarry road the trail enters a spruce wood under a street plate hung with worn-out boots. Beyond it are roots across the path, puddles, poles over the wet ground and a footbridge. These are the first 160 metres. The rest lies past the edge of the map. The trees, stones and fallen trunks are estimates.',
+  },
+  {
+    id: 'lovers-rock',
+    shortRu: 'Скала любви',
+    name: 'Lovers’ Rock',
+    ru: 'Скала любви',
+    label: 'Lovers’ Rock',
+    icon: Mountain,
+    pose: [...loversTop, 0.7, 0.42, 150, 2],
+    walk: lookout,
+    heading: 103,
+    tilt: 0.02,
+    walkFov: 62,
+    otherWalk: {
+      ru: 'К стене под вершиной',
+      en: 'To the wall below the top',
+      walk: wallFoot,
+      heading: 246,
+      tilt: -0.2,
+      walkFov: 60,
+    },
+    high: 4,
+    photos: ['lovers-rock', 'lovers-wall'],
+    render: true,
+    aboutRu:
+      'Светлая гранитная вершина в 400 метрах от станции. Отсюда видны церковь, озеро и лес до самого горизонта. По краям мох, вереск и невысокие сосны, с крутой стороны стена, а под ней берёзы и ландыши. Высота взята из съёмки рельефа, вид — по фотографиям 2020–2026 годов. Трещины, камни и отдельные деревья расставлены примерно.',
+    about:
+      'A pale granite top 400 metres from the station, with a view of the church, the lake and woods to the horizon. Moss, heather and low pines grow along its edges. On the steep side there is a wall, with birches and lily of the valley below it. The height comes from a terrain survey and the look from photos of 2020 to 2026. The cracks, stones and single trees are estimates.',
   },
 ]
 export const photos = {

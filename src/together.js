@@ -5,6 +5,7 @@ import { trailWalker } from './trailWalker.js'
 import { heldItem } from './pocket.js'
 import { markerColor, partySize } from './partyPlayers.js'
 import { waveDuration, wavePose } from './wave.js'
+import { strikeTime } from './pals.js'
 import { canShare, sparkCatcher } from './sparkShare.js'
 import { readPlanted, writePlanted } from './fireworks.js'
 import { readDoors, sharedDoors } from './sharedDoors.js'
@@ -13,7 +14,7 @@ import './together.css'
 
 const el = (id) => document.getElementById(id)
 
-export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires }) {
+export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   // Friends who come back after a refresh are not announced one by one.
@@ -101,6 +102,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         metres.textContent = label
         badge.setAttribute('aria-label', playerName(p.slot) + ' · ' + label)
       }
+      badge.classList.toggle('calling', visitors.get(p.slot).calling > 0)
       badge.classList.toggle('waving', incoming > 0 || !!points.arm(p.slot))
       if (!cue && p.onShoulders && s.crouch >= 0.55 && distance < 2)
         cue = wet ? tr('Вынырни для толчка', 'Come up to boost') : tr('Встань для толчка', 'Stand to boost')
@@ -186,7 +188,24 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     onWorn(burs, slot) {
       clothes.set(slot, burs)
       hopes = hopes.filter(h => h.slot !== slot)
+      const p = others.find(o => o.slot === slot)
+      if (p) p.burs = burs.length
       dress(slot)
+    },
+    // Somebody whistled, or two friends met hands. `to` is one of them.
+    onSign(what, to, slot) {
+      const p = others.find(o => o.slot === slot)
+      if (!p) return
+      const entry = visitors.get(slot)
+      if (what === 'whistle') entry.calling = 2.4
+      else for (const each of [slot, to]) if (each !== party.slot && visitors.has(each)) visitors.get(each).strike = strikeTime
+      if (what === 'bur' && to === party.slot && s.worn?.length) {
+        // The one that is hardest to reach yourself.
+        const i = Math.max(0, s.worn.findIndex(b => !b.part && b.z > 0))
+        s.worn = s.worn.filter((_, j) => j !== i)
+      }
+      onSign(what, p, to === party.slot && what !== 'bur')
+      invalidate()
     },
     onBur,
     onBlow,
@@ -236,7 +255,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const entry = visitor(slot)
       const index = others.findIndex(o => o.slot === slot)
       const old = others[index]
-      const current = { ...p, slot, planted: standing.get(slot) }
+      const current = { ...p, slot, planted: standing.get(slot), burs: clothes.get(slot)?.length || 0 }
       if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => current[k] !== old[k])) {
         // Keep arrival time local. A first step after a pause gets the whole frame.
         entry.receivedAt = entry.moving > 0 ? performance.now() : null
@@ -578,6 +597,11 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       s.wave = null
     },
     point: party.point,
+    sign(what, to) {
+      const entry = visitors.get(to)
+      if (entry && what !== 'bur') entry.strike = strikeTime
+      party.sign(what, to)
+    },
     throwSnowball: party.throwSnowball,
     launchRocket: party.launchRocket,
     throwCracker: party.throwCracker,
@@ -662,6 +686,10 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const camera = s.mode === 'walk' ? { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump, riding: s.onShoulders } : null
       for (const p of others) {
         const entry = visitors.get(p.slot)
+        if (entry.calling > 0) {
+          entry.calling -= dt
+          invalidate()
+        }
         if (entry.incoming) {
           entry.incoming = p.swimming || p.climbing ? 0 : Math.max(0, entry.incoming - dt)
           invalidate()
@@ -671,7 +699,10 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
           const age = entry.receivedAt == null ? Infinity : (performance.now() - entry.receivedAt) / 1000
           entry.receivedAt = null
           p.carries = p.swimming && carries(p)
-          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet))
+          entry.strike = Math.max(0, (entry.strike ?? 0) - dt)
+          entry.five = Math.max(0, Math.min(1, (entry.five ?? 0) + (p.up === 'five' ? 5 : -5) * dt))
+          if (entry.strike || entry.five % 1) invalidate()
+          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime))
           if (entry.moving > 0 || p.sparkTime || p.lit || p.pet != null) invalidate()
           entry.moving -= dt
         }

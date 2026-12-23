@@ -1,0 +1,172 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { food, foodIds, isRest, single } from '../src/foodPlan.js'
+import { foodPlay } from '../src/foodPlay.js'
+import { fits, kinds, lost, lostPlay, space } from '../src/lostPlan.js'
+import { offerTime, palPlay, signs, strikeTime } from '../src/pals.js'
+import { pocket } from '../src/pocket.js'
+import { tossPlay } from '../src/toss.js'
+import { along, passes, readThing, writeThing } from '../src/tossPlan.js'
+import { position, readPosition } from '../src/walkParty.js'
+
+const shelf = () => {
+  const kept = new Map()
+  return { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }
+}
+const walker = (x = 0, z = 0, yaw = 0) => ({ mode: 'walk', x, z, yaw, pitch: .1, jump: 0, crouch: 0, immersion: 0, season: 1, fov: 60, bob: 0, burs: 0, worn: [] })
+const player = { surface: () => 5, climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), wallAt: () => false, roofTop: () => -Infinity, waterAt: () => undefined }
+const friend = more => ({ slot: 1, x: 0, y: 5, z: -1.4, crouch: 0, burs: 0, ...more })
+
+test('pockets hold ten different things and the backpack twice that, and nobody loses anything', () => {
+  const store = shelf(), bag = pocket(() => {}, () => store), s = walker(), goods = foodIds.filter(id => !isRest(id) && !single(id))
+  for (const id of goods.slice(0, 9)) bag.buyFood(id)
+  assert.equal(kinds(s, bag).length, 10)
+  assert.equal(space(bag), 10)
+  assert.ok(!fits(s, bag, goods[20]) && !fits(s, bag, 'rockets', 'sparklers'), 'an eleventh thing does not fit')
+  assert.ok(fits(s, bag, goods[3]) && fits(s, bag, 'lens') && fits(s, bag, 'snowball'), 'more of the same does')
+  assert.ok(fits(s, bag, 'rest-buratino'), 'an empty bottle never gets in the way')
+  bag.takePack()
+  assert.equal(space(bag), 20)
+  assert.ok(fits(s, bag, goods[20], goods[21]))
+  // Everybody keeps what an earlier visit left them with.
+  for (const id of goods.slice(0, 40)) bag.buyFood(id)
+  const again = pocket(() => {}, () => store)
+  assert.ok(again.pack)
+  assert.equal(again.foods().length, 40)
+  assert.ok(!fits(s, again, goods[60]) && fits(s, again, goods[39]))
+})
+
+test('there is one backpack, one whistle and one thermos for each player', () => {
+  const store = shelf(), bag = pocket(() => {}, () => store), s = walker(), finds = lostPlay({ s, player, bag, ground: () => 5 })
+  assert.deepEqual(lost.map(it => it.id), ['backpack', 'whistle', 'thermos'])
+  for (const it of finds.spots) {
+    // Look at it from a step away.
+    Object.assign(s, { x: it.x, z: it.z + 1.2, yaw: 0, pitch: Math.atan2(1.55 - it.up - it.tall, 1.2) })
+    assert.equal(finds.target()?.id, it.id)
+    s.yaw = Math.PI
+    assert.equal(finds.target(), undefined)
+    s.yaw = 0
+    if (it.id === 'backpack') bag.takePack()
+    else bag.buyFood(it.id)
+    assert.equal(finds.target(), undefined, `one ${it.id} is enough`)
+  }
+  const again = pocket(() => {}, () => store)
+  assert.ok(again.pack && again.portions('whistle') === 1 && again.portions('thermos') === 7, 'kept after a refresh')
+  const toss = tossPlay({ s, player, bag, rooms: null, hold: () => {}, drops: () => new Map(), send: () => true })
+  assert.ok(toss.refuses({ k: 'whistle' }) && toss.refuses({ k: 'thermos', r: 3 }))
+})
+
+test('a whistle is blown again and again, and a thermos runs out of tea but stays', () => {
+  const bag = pocket(() => {}, shelf), s = walker(), heard = []
+  const play = foodPlay({ s, player, bag, inside: () => false, blow: () => heard.push(s.mealAge), hold: id => { s.food = id; play.held() } })
+  bag.buyFood('whistle')
+  s.food = 'whistle'
+  play.held()
+  for (let i = 0; i < 3; i++) {
+    assert.ok(play.press())
+    play.release()
+    for (let t = 0; t < 2; t += .05) play.step(.05)
+  }
+  assert.equal(heard.length, 3)
+  assert.equal(bag.portions('whistle'), 1)
+  bag.buyFood('thermos', food('thermos').portions)
+  s.food = 'thermos'
+  play.held()
+  play.press()
+  for (let t = 0; t < 20; t += .05) play.step(.05)
+  assert.equal(s.food, 'thermos')
+  assert.equal(s.foodLeft, 1)
+  assert.equal(bag.portions('thermos'), 1)
+  assert.ok(!play.press(), 'nothing left to drink')
+})
+
+function pair(me = {}, other = {}) {
+  const s = { ...walker(), ...me }, sent = [], signed = [], met = [], others = [friend(other)], bag = pocket(() => {}, shelf)
+  const drops = new Map()
+  const tosses = tossPlay({ s, player, bag, rooms: null, hold: id => { s.food = id }, drops: () => drops, friends: () => others, send: item => { sent.push(item); return true } })
+  const pals = palPlay({ s, player, bag, friends: () => others, slot: () => 0, tosses: () => tosses, sign: (...a) => signed.push(a), sound: k => met.push(k), pick: () => { s.burs++ } })
+  return { s, bag, sent, signed, met, others, pals, tosses }
+}
+
+test('what is in the two hands decides what E does with a friend', () => {
+  assert.equal(pair().pals.target().act, 'five')
+  assert.equal(pair({ yaw: 2 }).pals.target(), undefined, 'only somebody in front')
+  assert.equal(pair({}, { z: -2.4 }).pals.target(), undefined, 'and close')
+  assert.equal(pair({}, { y: 8 }).pals.target(), undefined, 'and on the same level')
+  assert.equal(pair({}, { food: 'alenka', left: 3 }).pals.target(), undefined, 'no high five with full hands')
+  assert.equal(pair({}, { burs: 2 }).pals.target().act, 'bur')
+  assert.equal(pair({}, { burs: 2, up: 'five' }).pals.target().act, 'five', 'a raised hand is answered first')
+  const drink = pair({ food: 'buratino', foodLeft: 3, mealAge: Infinity }, { food: 'home-tea', left: 2 })
+  assert.equal(drink.pals.target().act, 'clink')
+  drink.others[0].left = 0
+  drink.others[0].food = 'rest-buratino'
+  assert.deepEqual([drink.pals.target().act, drink.pals.target().k], ['give', 'buratino'])
+  const flask = pair({ food: 'thermos', foodLeft: 4, mealAge: Infinity })
+  assert.equal(flask.pals.target().act, 'pour')
+  flask.s.foodLeft = 1
+  assert.equal(flask.pals.target().act, 'give', 'an empty one can only be handed over')
+})
+
+test('a high five needs both hands, and happens once', () => {
+  const { s, pals, signed, met, others } = pair()
+  assert.equal(pals.use(), 'five')
+  for (let t = 0; t < 1; t += .05) pals.step(.05)
+  assert.equal(s.offer, 'five')
+  assert.equal(signed.length, 0)
+  others[0].up = 'five'
+  for (let t = 0; t < 1; t += .05) pals.step(.05)
+  assert.deepEqual(signed, [['five', 1]])
+  assert.deepEqual(met, ['clap'])
+  assert.equal(s.offer, null)
+  assert.equal(s.wave, null)
+  // Nobody answers for a while: the hand goes down again.
+  others[0].up = undefined
+  pals.use()
+  for (let t = 0; t < offerTime + 1; t += .05) pals.step(.05)
+  assert.equal(s.offer, null)
+  assert.equal(signed.length, 1)
+  assert.ok(strikeTime < offerTime && signs.includes('five'))
+})
+
+test('things are handed over in one piece, and tea is poured from the thermos', () => {
+  const { s, bag, sent, pals } = pair({ food: 'buratino', foodLeft: 3, mealAge: Infinity })
+  bag.buyFood('buratino', 3)
+  assert.equal(pals.use(), 'give')
+  assert.equal(bag.portions('buratino'), 0)
+  const item = readThing(writeThing({ ...sent[0], by: 0 }))
+  assert.deepEqual([item.k, item.r, item.to, item.by], ['buratino', 3, 1, 0])
+  // It goes to their chest, and on to their feet if they have no room.
+  const chest = along(item, item.legs[0][6], {}), end = along(item, 9, {})
+  assert.ok(Math.abs(chest.y - 6.12) < .05 && Math.hypot(chest.x, chest.z + 1.4) < .5)
+  assert.equal(end.y, 5)
+  assert.ok(passes(item, friend()) && !passes(item, { x: 9, y: 5, z: 9 }))
+  assert.equal(readThing(JSON.stringify({ ...JSON.parse(writeThing(item)), to: 7 })), undefined)
+  const tea = pair({ food: 'thermos', foodLeft: 4, mealAge: Infinity })
+  tea.bag.buyFood('thermos', 4)
+  tea.pals.use()
+  assert.deepEqual([tea.sent[0].k, tea.sent[0].r, tea.sent[0].to], ['flask-tea', 3, 1])
+  assert.deepEqual([tea.s.foodLeft, tea.bag.portions('thermos'), tea.s.food], [3, 3, 'thermos'])
+  assert.equal(s.fling < Infinity, true)
+})
+
+test('a friend catches what is thrown to them with empty hands and open eyes', () => {
+  const thrown = { k: 'buratino', r: 2, x: 0, y: 5, z: 1, a: 0, s: 5, by: 0, legs: [[0, 1.4, -5, 0, 2, 7, .8], [0, .3, .6, 0, 0, 0, .25]] }
+  function catcher(more = {}) {
+    const s = { ...walker(0, 0, 0), ...more }, taken = [], item = readThing(writeThing(thrown)), drops = new Map([[7, item]]), bag = pocket(() => {}, shelf)
+    const tosses = tossPlay({ s, player, bag, rooms: null, hold: () => {}, drops: () => drops, send: () => true, self: () => 1, take: id => taken.push(id) })
+    for (let t = 0; t < 1.6; t += .02) tosses.step(.02)
+    return taken
+  }
+  assert.deepEqual(catcher(), [7])
+  assert.deepEqual(catcher({ yaw: Math.PI }), [], 'not behind their back')
+  assert.deepEqual(catcher({ x: 3 }), [], 'not from afar')
+  assert.deepEqual(catcher({ finds: 'berries', berries: 2 }), [], 'not with something in the hand')
+})
+
+test('friends see the backpack and a hand held out', () => {
+  const s = { ...walker(), pack: true, offer: 'clink', food: 'thermos', foodLeft: 7, mealAge: Infinity, fling: Infinity }
+  const pose = readPosition(JSON.stringify(position(s, player)))
+  assert.deepEqual([pose.pack, pose.up, pose.food, pose.left], [true, 'clink', 'thermos', 7])
+  assert.equal(readPosition(JSON.stringify({ ...position(s, player), up: 'boo' })).up, undefined)
+  assert.equal(readPosition(JSON.stringify(position(walker(), player))).pack, undefined)
+})

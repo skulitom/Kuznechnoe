@@ -9,7 +9,7 @@ import { gastronomRoom } from '../src/gastronom.js'
 import { gastronom } from '../src/gastronomPlan.js'
 import { foodModel } from '../src/foodModel.js'
 import { isSkewer } from '../src/firePlan.js'
-import { again, count, dishIds, edible, fireIds, food, foodIds, fromFire, isDish, isFood, isRest, left, mealPose, mealTime, openTime, remainder, remains, roomFor, sealed, swallow } from '../src/foodPlan.js'
+import { again, count, dishIds, edible, fireIds, food, foodIds, fromFire, isDish, isFood, isRest, keeps, left, mealPose, mealTime, openTime, remainder, remains, roomFor, sealed, swallow } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { forageSounds } from '../src/forageSound.js'
 import { grocer } from '../src/grocer.js'
@@ -77,15 +77,17 @@ test('a soda machine pours another glass after a short wait', t => {
   assert.ok(!shop.taken, 'nothing is missing from the shelves')
 })
 
+const found = ['thermos', 'flask-tea', 'whistle']
 test('the menu holds what can be eaten, cooked or played with', () => {
   assert.equal(new Set(foodIds).size, foodIds.length)
   for (const id of foodIds) {
     const { name, ask, way, portions, price } = food(id)
     assert.ok(name.every(Boolean) && ask.every(Boolean), id)
     assert.ok(edible(id) ? mealTime[way] > swallow[way] : ['cook', 'play', 'rest'].includes(way), id)
-    assert.ok(portions >= (edible(id) ? 3 : 1) && portions <= 6, `${id}: ${portions}`)
+    // The thermos holds six cups, and the last portion is the thermos itself.
+    assert.ok(way === 'blow' ? portions === 1 : portions >= (edible(id) ? 3 : 1) && portions - keeps(id) <= 6, `${id}: ${portions}`)
     // What is made at home has no price, nor has an empty bottle, and everything in a shop has one.
-    assert.ok(isDish(id) || fromFire(id) || isRest(id) ? price === 0 : price > 5 && price < 700, `${id} for ${price}`)
+    assert.ok(isDish(id) || fromFire(id) || isRest(id) || found.includes(id) ? price === 0 : price > 5 && price < 700, `${id} for ${price}`)
   }
   for (const id of ['maslo', 'sol', 'shampan', 'hozmylo', 'lotos', 'rockets', 'lens', 'berries', 'petards', undefined, null]) assert.ok(!isFood(id), String(id))
   for (const id of ['borodinsky', 'nareznoy', 'bublik']) assert.equal(food(id).price, cards[id][2])
@@ -116,7 +118,7 @@ test('everything on the menu is within reach of a shopper', () => {
     assert.deepEqual([...offered.keys()].filter(id => !found.has(id)), [], `${name}: out of reach`)
     for (const id of found) sold.add(id)
   }
-  assert.deepEqual(foodIds.filter(id => !isRest(id) && !sold.has(id)), [...dishIds, ...fireIds], 'only what is cooked at home or on a campfire is not for sale')
+  assert.deepEqual(foodIds.filter(id => !isRest(id) && !sold.has(id)), [...dishIds, ...fireIds, ...found], 'only what is cooked at home or on a campfire, or found, is not for sale')
 })
 
 test('a bought pack leaves the shelf and is back after the shopper has gone', () => {

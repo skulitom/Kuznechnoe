@@ -3,6 +3,8 @@ import './style.css'
 import { badges } from './badges.js'
 import { heldItem, pocket, slotKey, slotKeys } from './pocket.js'
 import { carried } from './items.js'
+import { fits, lostPlay } from './lostPlan.js'
+import { palPlay } from './pals.js'
 import { outings } from './outings.js'
 import { makePhone } from './phone.js'
 import { together } from './together.js'
@@ -16,6 +18,11 @@ import {
   PawPrint,
   Smartphone,
   Backpack,
+  Coffee,
+  CupSoda,
+  Hand,
+  HandHelping,
+  Megaphone,
   TrainFront,
   CircleDot,
   Armchair,
@@ -96,7 +103,7 @@ import { foodPlay } from './foodPlay.js'
 import { cookPlay } from './cooking.js'
 import { recipes } from './cookPlan.js'
 import { food, fromFire, isFood, isRest } from './foodPlan.js'
-import { findOrder, isFind, mouthful } from './foragePlan.js'
+import { dryBurs, findOrder, handful, isFind, mouthful } from './foragePlan.js'
 import { blowTime, dandelionPlay } from './dandelion.js'
 import { staffClothes } from './staffPlan.js'
 import { crackerKinds, isCracker } from './crackerPlan.js'
@@ -203,6 +210,8 @@ let player,
   fireworkShow,
   petards,
   tosses,
+  pals,
+  finds,
   points,
   // Keep eating berries while the button is down.
   nibbling = false,
@@ -1319,6 +1328,7 @@ function takeOffBurs() {
   take('burs', { burs: count })
 }
 function takePack(kind) {
+  if (!fits(s, bag, ...(isCracker(kind) ? [kind] : ['rockets', 'sparklers']))) return refuse()
   if (isCracker(kind)) {
     const { pack } = crackerKinds[kind]
     bag.takeCrackers(kind, pack)
@@ -1336,6 +1346,8 @@ function pickUpRocket() {
 // Something thrown or put down is in the bag now, whoever it came from.
 function pickedUp(thing) {
   const { item, gained, burning } = tosses.collect(thing)
+  // Handed over or caught while there is something else in the hand.
+  if (heldItem(s) && !burning && (thing.to !== undefined || thing.asked !== undefined)) return belt.show(2400, gained)
   if (isCan(item)) holdCan(item)
   else take(item, gained)
   if (burning) s.sparkTime = burning
@@ -1412,77 +1424,154 @@ function refuse() {
 function standStill() {
   for (const key of ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']) keys.delete(key)
 }
+// Everything E could do here. The key and its label both take the answer, so
+// they always agree. The first of these goes first, unless it is off to the
+// side and something else is right under the crosshair.
+const level = () => Math.max(0, Math.abs(s.pitch) - .35)
+function offBy({ x, y, z }) {
+  const dx = x - s.x, dy = y - walkEye(), dz = z - s.z, c = Math.cos(s.pitch), d = Math.hypot(dx, dy, dz)
+  return Math.acos(clamp((-dx * Math.sin(s.yaw) * c - dy * Math.sin(s.pitch) - dz * Math.cos(s.yaw) * c) / (d || 1), -1, 1))
+}
+const ground = (p, up) => ({ x: p.x, y: (p.y ?? player.surface(p.x, p.z)) + up, z: p.z })
+// For what has no middle to look at. It never takes the place of another thing.
+const near = .13
+const providers = [
+  () => {
+    const id = pickupTarget(), item = id && friends.drops.get(id)
+    return id && { kind: 'action', what: 'pickup', id, off: offBy(ground(item, .06)) }
+  },
+  () => {
+    const id = spray?.target()
+    return id && { kind: 'action', what: 'can', id, off: 0 }
+  },
+  () => {
+    const sun = sunAction(s), what = sunPacks.includes(sun) ? sun : canUseTV() ? 'tv' : canUseComputer() ? 'computer' : canReadMap() ? 'diagram' : null
+    if (what) return { kind: 'action', what, off: level() }
+    if (s.seat) return
+    const door = powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) || windowAction(s) || ticketAction(s) || grocerDoor.action(s) || shopDoors.action(s) || sun || doorAction(s)
+    return door && { kind: 'action', what: door, off: level() }
+  },
+  () => {
+    const what = world?.cats.action(s, player.surface)
+    return what && { kind: 'cat', what, off: offBy(ground(what, .2)) }
+  },
+  () => world?.ship.action(s, walkEye) && { kind: 'secret', what: true, off: 0 },
+  () => {
+    const what = finds?.target()
+    return what && { kind: 'find', what, off: offBy(ground(what, what.tall)) }
+  },
+  () => {
+    const what = pals?.target()
+    return what && { kind: 'pal', what, off: Math.max(0, offBy(ground(what.friend, 1.1)) - .35) }
+  },
+  () => !s.seat && tosses?.bin() && { kind: 'bin', what: true, off: 0 },
+  () => {
+    const what = !s.seat && wild?.target()
+    return what && { kind: 'plant', what, off: offBy(ground(what, .2)) }
+  },
+  () => {
+    const what = campfire?.target()
+    return what && { kind: 'hearth', what, off: what.fire ? Math.max(0, offBy(ground(what.fire, .15)) - .2) : near }
+  },
+  () => {
+    const what = !s.seat && meals?.target()?.ware
+    return what && { kind: 'ware', what, off: 0 }
+  },
+  () => {
+    const what = !s.seat && kitchen?.target()
+    return what && { kind: 'dish', what, off: 0 }
+  },
+  () => {
+    const what = s.seat || player?.seatAction(friends?.others)
+    return what && { kind: 'seat', what, off: near }
+  },
+  () => {
+    const what = !s.seat && player?.barAction(friends?.others)
+    return what && { kind: 'bar', what, off: near }
+  },
+  () => !s.seat && s.mode === 'walk' && !s.binoculars && s.worn?.length && { kind: 'burs', what: s.worn.length, off: near },
+]
+function offer() {
+  if (s.mode !== 'walk' || !player) return
+  if (s.hang) return { kind: 'bar', what: s.hang }
+  let best
+  for (const provide of providers) {
+    const next = provide()
+    if (!next || (best && next.off > Math.min(.12, best.off - .1))) continue
+    best = next
+    if (best.off < .2) break
+  }
+  return best
+}
 function interact() {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
-  if (s.hang) {
-    player.useBar()
-    dirty = true
-    return
-  }
-  const id = pickupTarget()
-  if (id) return pickUp(id)
-  const can = spray.target()
-  if (can) {
-    spray.take(can)
-    bag.cans.add(can)
-    return holdCan(can)
-  }
-  const offer = sunAction(s)
-  if (sunPacks.includes(offer)) return takePack(offer)
-  if (canUseTV()) {
-    if (world.tv.needsTape) return chooseTape()
-    return switchTV(!world.tv.on)
-  }
-  if (canUseComputer()) return showComputer()
-  if (canReadMap()) return showRailMap()
-  if (s.seat) {
-    if (campfire.target()) return tend()
-    player.toggleSeat()
-    dirty = true
-    return
-  }
-  const power = powerAction(s)
-  if (power && usePowerDoor(s)) {
-    if (power === 'buzz') ambience.buzzer()
-    dirty = true
-    return
-  }
-  if (stairDoor.use(s) || apartmentDoor.use(s) || player.openWindow() || useTicketDoor(s) || grocerDoor.use(s) || shopDoors.use(s) || useSunDoor(s) || useDoor(s)) {
-    dirty = true
-    return
-  }
-  const cat = world.cats.action(s, player.surface)
-  const treat = cat && meals.treat()
-  if (cat && world.cats.pet(s, player.surface, treat)) {
+  const { kind, what, id } = offer() ?? {}
+  if (!kind) return
+  dirty = true
+  if (kind === 'action') {
+    if (what === 'pickup') return pickUp(id)
+    if (what === 'can') {
+      if (!fits(s, bag, id)) return refuse()
+      spray.take(id)
+      bag.cans.add(id)
+      return holdCan(id)
+    }
+    if (sunPacks.includes(what)) return takePack(what)
+    if (what === 'tv') return world.tv.needsTape ? chooseTape() : switchTV(!world.tv.on)
+    if (what === 'computer') return showComputer()
+    if (what === 'diagram') return showRailMap()
+    if (powerAction(s) && usePowerDoor(s)) {
+      if (what === 'buzz') ambience.buzzer()
+      return
+    }
+    stairDoor.use(s) || apartmentDoor.use(s) || player.openWindow() || useTicketDoor(s) || grocerDoor.use(s) || shopDoors.use(s) || useSunDoor(s) || useDoor(s)
+  } else if (kind === 'cat') {
+    const treat = meals.treat()
+    if (!world.cats.pet(s, player.surface, treat)) return
     if (treat) {
       meals.share()
-      ambience.forage('munch', cat, .3)
+      ambience.forage('munch', what, .3)
     }
     el('status').hidden = true
     ambience.purr()
-    bag.petCat(cat.name)
-    dirty = true
-  } else if (world.ship.activate(s, walkEye)) {
+    bag.petCat(what.name)
+  } else if (kind === 'secret') {
+    if (!world.ship.activate(s, walkEye)) return
     ambience.rockSignal()
     bag.discover('granite')
-    dirty = true
-  } else if (tosses.tidy()) dirty = true
-  else if (wild.target()) gather()
-  else if (campfire.target()) tend()
-  else if (meals.target()) shop()
-  else if (kitchen.target()) cook()
-  else if (player.toggleSeat(friends.others)) {
+  } else if (kind === 'find') takeFind(what.id)
+  else if (kind === 'pal') pals.use(what)
+  else if (kind === 'bin') tosses.tidy()
+  else if (kind === 'plant') gather()
+  else if (kind === 'hearth') tend()
+  else if (kind === 'ware') shop()
+  else if (kind === 'dish') cook()
+  else if (kind === 'burs') takeOffBurs()
+  else if (kind === 'seat') {
+    const rising = !!s.seat
+    if (!player.toggleSeat(friends.others) || rising) return
     el('status').hidden = true
     if (!aboard(s.x, s.z) && !inTicketOffice(s.x, s.z) && !inStairs(s.x, s.z)) bag.unlock('bench')
     standStill()
-    dirty = true
-  } else if (player.useBar(friends.others)) {
+  } else if (kind === 'bar') {
+    const hanging = !!s.hang
+    if (!player.useBar(friends.others) || hanging) return
     if (s.binoculars) lowerLens()
     el('status').hidden = true
     standStill()
     syncJump()
-    dirty = true
-  } else takeOffBurs()
+  }
+}
+function takeFind(id) {
+  if (id !== 'backpack' && !fits(s, bag, id)) return refuse()
+  ambience.forage('toss', s)
+  if (id === 'backpack') {
+    bag.takePack()
+    s.pack = true
+    return belt.show(2400)
+  }
+  bag.buyFood(id)
+  take(id, { [id]: 1 })
 }
 function syncDoor() {
   const quick = el('bagButton')
@@ -1491,24 +1580,13 @@ function syncDoor() {
     belt.sync()
   }
   const button = el('shopDoor')
-  const pickup = pickupTarget()
-  const action = s.hang ? null : pickup ? 'pickup' : spray?.target() ? 'can' : canUseTV() ? 'tv' : canUseComputer() ? 'computer' : canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) ||
-    windowAction(s) || ticketAction(s) || grocerDoor.action(s) || shopDoors.action(s) || sunAction(s) || doorAction(s)
-  const cat = !action && !s.hang && world?.cats.action(s, player.surface)
-  const secret = !action && !s.hang && !cat && player && world?.ship.action(s, walkEye)
-  const still = s.seat || s.hang
-  const bin = !still && !action && !cat && !secret && !!tosses?.bin()
-  const plant = !still && !action && !cat && !secret && !bin && wild?.target()
-  const hearth = !s.hang && !action && !cat && !secret && !bin && !plant && campfire?.target()
-  const ware = !still && !action && !cat && !secret && !bin && !plant && !hearth && meals?.target()?.ware
-  const dish = !still && !action && !cat && !secret && !bin && !plant && !hearth && !ware && kitchen?.target()
-  const seat = !hearth && (s.seat || !action && !cat && !secret && !bin && !plant && !ware && !dish && player?.seatAction(friends?.others))
-  const bar = s.hang || (!action && !cat && !secret && !bin && !plant && !hearth && !ware && !dish && !seat && player?.barAction(friends?.others))
-  const burs = !action && !cat && !secret && !bin && !plant && !hearth && !ware && !dish && !seat && !bar && s.mode === 'walk' && !s.binoculars && s.worn?.length
-  button.toggleAttribute('hidden', (!action && !cat && !seat && !secret && !bin && !plant && !hearth && !ware && !dish && !bar && !burs) || !!world?.cats.petting)
+  const here = offer(), is = kind => here?.kind === kind && here.what
+  const action = is('action'), pickup = here?.id, cat = is('cat'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
+    dish = is('dish'), seat = is('seat'), bar = is('bar'), burs = is('burs'), pal = is('pal'), find = is('find')
+  button.toggleAttribute('hidden', !here || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!bin || !!plant || !!burs || !!dish || !!hearth)
+  button.classList.toggle('gather', !!(bin || plant || burs || dish || hearth || pal || find))
   button.classList.toggle('buy', !!ware)
   button.classList.toggle('watching', action === 'tv' && world.tv.on)
   if (action === 'tv') button.title = tr('T · Выбрать видео на устройстве', 'T · Choose a video on this device')
@@ -1518,7 +1596,13 @@ function syncDoor() {
   button.classList.toggle('bench', !!seat || !!bar)
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
-  if (bin) {
+  if (pal || find) {
+    const name = find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos') }[find.id]
+      : pal.act === 'five' ? tr('Дать пять', 'High five') : pal.act === 'clink' ? tr('Чокнуться', 'Clink') : pal.act === 'bur' ? tr('Снять репей', 'Pick off a bur')
+        : pal.act === 'pour' ? tr('Налить чаю', 'Pour some tea') : tr('Отдать ', 'Give ') + tr(...askFor(pal.k))
+    if (button.querySelector('span').textContent !== name)
+      button.querySelector('span').innerHTML = icon(find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'five' ? Hand : HandHelping, 17) + name
+  } else if (bin) {
     const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
   } else if (plant || burs) {
@@ -2663,21 +2747,29 @@ async function start() {
   fluff = dandelionPlay({ s, player, inside: indoors,
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point), cling: (slot, hit) => friends.fluff(slot, hit),
     sound: ambience.forage, send: shot => friends.blowSeeds(shot) })
-  wild = foragePlay({ s, player, blow: fluff.blow, plants: world?.forage ?? [], more: world?.sticks, clothes: staffClothes(),
+  const room = id => fits(s, bag, id)
+  wild = foragePlay({ s, player, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.sticks, clothes: staffClothes(),
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point),
     sound: ambience.forage, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
     leave: thing => friends.toss({ ...thing, legs: null }), tasted: bag.taste,
     drawn: groundSeen })
-  meals = foodPlay({ s, player, bag, inside: indoors, hold: putInHand, sound: ambience.forage,
+  meals = foodPlay({ s, player, bag, fits: room,
+    blow() {
+      ambience.forage('whistle', s)
+      friends.sign('whistle')
+    },
+    inside: indoors, hold: putInHand, sound: ambience.forage,
     tasted(id) {
       bag.taste(id)
       if (fromFire(id)) bag.unlock('campfire')
     },
     after: id => campfire.after(id) })
-  campfire = campfirePlay({ s, player, bag, clear: world?.hearthSpot, drawn: groundSeen, hold: putInHand, sound: ambience.forage,
+  campfire = campfirePlay({ s, player, bag, fits: room, clear: world?.hearthSpot, drawn: groundSeen, hold: putInHand, sound: ambience.forage,
     guest: () => !!friends && !friends.schedulesBlasts, send: news => friends?.tellFire(news), ask: deed => friends.askFire(deed) })
-  kitchen = cookPlay({ s, bag, hold: putInHand, sound: ambience.forage })
-  tosses = tossPlay({ s, player, bag, rooms, hold: putInHand, stop: () => meals.release(),
+  kitchen = cookPlay({ s, bag, fits: room, hold: putInHand, sound: ambience.forage })
+  s.pack = bag.pack
+  finds = world && lostPlay({ s, player, bag, ground: world.terrain })
+  tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
     drops: () => friends.drops, send: thing => friends.toss(thing), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
     crack: petards.hurl, prick: wild.toss,
     lob(speed) {
@@ -2699,6 +2791,11 @@ async function start() {
     onThrow: snow.receive,
     onPaint: (strokes, link) => spray?.receive(strokes, link),
     nextPaint: (link, own) => spray?.next(link, own),
+    onSign(what, friend, mine) {
+      if (what === 'whistle') return ambience.forage('whistle', friend)
+      if (mine) return pals.met(what, friend)
+      ambience.forage({ five: 'clap', clink: 'cheers', bur: 'rip' }[what], friend)
+    },
     onRocket: shot => { if (!document.hidden) fireworkShow.receive(shot) },
     onCracker: shot => { if (!document.hidden) petards.receive(shot) },
     onBur: (shot, slot) => { if (!document.hidden) wild.receive(shot, slot) },
@@ -2733,6 +2830,12 @@ async function start() {
     },
     invalidate: () => { dirty = true },
   })
+  pals = palPlay({ s, player, bag, friends: () => friends.others, slot: () => friends.slot, tosses: () => tosses, sign: friends.sign, sound: ambience.forage,
+    pick() {
+      if (!s.burs) s.burDry = dryBurs(s.season)
+      s.burs = Math.min(handful.burs, s.burs + 1)
+      take('burs', { burs: 1 })
+    } })
   outing = outings({ s, player, bag, data, friends, snow, quarry })
   header()
   drawPins = pins()
@@ -2798,6 +2901,7 @@ async function start() {
     if (nibbling && mouthful[s.finds] && wild.use()) dirty = true
     if (points.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (tosses.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    if (pals.step(dt)) dirty = true
     if (kitchen.step(dt) && s.mode === 'walk') dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (world?.sloshing && s.mode === 'walk') dirty = true
@@ -2875,7 +2979,7 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds)
       if (dirty) {
         const cat = syncDoor()
         syncAim(cat)

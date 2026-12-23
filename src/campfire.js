@@ -16,7 +16,7 @@ const reminder = 10, apart = 3.2
 // every fire. A guest asks for something to be done and gets the stick back if
 // it could not be. Between messages the fires burn by the same rules for all.
 // `clear` says whether one may stand somewhere, `drawn` is the ground you see.
-export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold = () => {}, sound = () => {}, guest = () => false, send = () => {}, ask = () => false }) {
+export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold = () => {}, sound = () => {}, guest = () => false, fits = () => true, send = () => {}, ask = () => false }) {
   const own = new Map(campFires(player.surface).map(f => [f.id, f])), asked = []
   let away = null, next = 100, clock = 0, sizzle = 0, revision = 0, place, built = 0, eaten = 0
   s.stoking = Infinity
@@ -139,6 +139,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
   function use(job = target()) {
     if (!job) return
     const { act, fire, id } = job
+    if (act === 'skewer' && !fits(id) || act === 'dig' && !fits('fire-potato')) return { act, no: true }
     if (act === 'skewer') {
       const from = s.food
       bag.eatFood(from)

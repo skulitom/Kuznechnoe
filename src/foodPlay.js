@@ -1,5 +1,5 @@
 import { eyeHeight } from './walk.js'
-import { again, count, edible, food, isDish, left, mealPose, mealTime, openTime, remainder, roomFor, sealed, staysInHand, swallow } from './foodPlan.js'
+import { again, count, edible, food, isDish, keeps, left, mealPose, mealTime, openTime, remainder, roomFor, sealed, staysInHand, swallow } from './foodPlan.js'
 import { aimedWare, restock, takeWare } from './wares.js'
 import { treats } from './cookPlan.js'
 
@@ -11,7 +11,7 @@ const crunchy = id => crisp.has(id) || /^(chips|snack|hanging)-/.test(id) || /^s
 // Buying what is under the crosshair in a shop, and eating it wherever you
 // like. `s.food` is in the hand, with `s.foodLeft` goes left in this one. A
 // press is one go, and holding on carries on to the last bite in the bag.
-export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, tasted = () => {}, after = () => null, aim = aimedWare }) {
+export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, tasted = () => {}, after = () => null, aim = aimedWare, fits = () => true, blow = () => {} }) {
   let bought = 0, spent = 0, goes = 0
   let finishing = false, ready = 0
   s.food ??= null
@@ -31,8 +31,8 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   function buy() {
     const found = target()
     if (!found) return
-    if (carried() >= roomFor) return 'full'
     const { id, price } = found.ware
+    if (carried() >= roomFor || !fits(id)) return 'full'
     bag.buyFood(id)
     takeWare(found)
     bought++
@@ -50,7 +50,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     s.foodLeft = s.food ? left(s.food, bag.portions(s.food)) : 0
   }
   function use() {
-    if (!s.food || !edible(s.food) || eating() || busy() || !s.foodLeft || s.fling < Infinity) return
+    if (!s.food || !edible(s.food) || eating() || busy() || !(s.foodLeft > keeps(s.food)) || s.fling < Infinity) return
     s.mealRound = 0
     s.mealAge = sealed(s.food, s.foodLeft) ? -openTime : 0
     return true
@@ -96,13 +96,18 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     if (way === 'drink' && passed(.5)) sound('sip', s)
     if (way === 'bag' && isDish(id) && passed(.27)) sound('clink', s, .4)
     if (way !== 'drink' && passed(way === 'bag' ? .72 : swallow.bite)) sound(crunchy(id) ? 'crunch' : 'munch', s)
+    if (way === 'blow') {
+      if (passed(swallow.blow)) blow()
+      if (s.mealAge >= mealTime.blow) s.mealAge = Infinity
+      return true
+    }
     if (passed(swallow[way]) && bag.eatFood(id)) {
       s.foodLeft--
       s.foodStays = !s.foodLeft && staysInHand(id) && !bag.portions(id) && !after(id)
       goes++
       tasted(id)
     }
-    if (s.mealMore && s.foodLeft && passed(loop.at)) {
+    if (s.mealMore && s.foodLeft > keeps(id) && passed(loop.at)) {
       s.mealAge -= loop.at - loop.to
       s.mealRound++
     }

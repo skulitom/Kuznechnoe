@@ -108,7 +108,8 @@ test('search leads to the trail and the place starts on it', () => {
   const street = streets.find(s => s.ru === trailName)
   assert.ok(street && westward(...street.pose), street?.pose)
   const place = places.find(p => p.id === 'hike')
-  assert.equal(places.at(-1), place)
+  // New places are added at the end, so that the numbers of the others stay the same.
+  assert.deepEqual(places.slice(-2).map(p => p.id), ['hike', 'lovers-rock'])
   for (const [x, z] of [place.walk, place.otherWalk.walk]) assert.ok(trailDistance(x, z) < .5 && !hikeBlocked(x, z) && westward(x, z), [x, z])
   assert.ok(searchIndex)
 })
