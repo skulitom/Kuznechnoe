@@ -184,14 +184,18 @@ export const beds = [
   { room: 'nyusha', name: 'catBed', head: [5.85, 6.12], feet: [5.85, 4.43], eye: 0.43, look: 0.32, exits: [[4.83, 5.3], [4.83, 4.7], [4.83, 5.9]] },
   { room: 'cactus', name: 'cactusBed', head: [4.42, 3.29], feet: [6.11, 3.29], eye: 0.26, look: 0.14, exits: [[5.05, 2.7], [4.6, 2.7], [5.5, 2.7]] },
 ]
-// The screen faces the desk, beside the open door on the way into the study.
+// Both televisions work. The one in the study faces the desk, beside the open
+// door, and the wide one hangs on the wall of the living room, opposite the sofa.
 export const screen = {
+  room: 'computer',
   x: (furniture.tvStand[0] + furniture.tvStand[2]) / 2,
   y: 0.947,
   d: furniture.tvStand[1] + 0.024,
   width: 0.416,
   height: 0.312,
+  faces: '-d',
 }
+export const wallScreen = { room: 'living', x: 3.106, y: 1.48, d: 6.572, width: 1.24, height: 0.6975, faces: '-x' }
 // The glass of the monitor on the desk, tipped a little towards the chair.
 export const monitor = { x: 4.66, y: 1.1, d: -3.944, width: 0.37, height: 0.295, lean: 0.06 }
 

@@ -426,6 +426,59 @@ test('the host shares only TV time and power, including late arrivals and slow r
   assert.ok([a, b, c].every(link => link.out.at(-1) === 'tv off'))
 })
 
+test('the two televisions of the flat are switched apart', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
+  const peer = new EventEmitter()
+  peer.destroy = () => peer.emit('close')
+  let pass
+  const clock = { study: null, lounge: null }
+  const host = walkParty({
+    makePeer: () => peer, sample: () => position(pose, player), receive() {},
+    changed: (_, ticket) => { pass = ticket },
+    tvTime: set => clock[set], onTV: (time, set) => { clock[set] = time },
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const c = connection()
+  peer.emit('connection', c)
+  c.emit('data', 'join ' + invitation(pass).key)
+  c.emit('data', JSON.stringify(position(pose, player)))
+  assert.ok(c.out.includes('tv off') && c.out.includes('lounge off'))
+  c.emit('data', 'lounge on')
+  c.emit('data', 'lounge 42')
+  c.emit('data', 'kitchen on')
+  assert.deepEqual(clock, { study: null, lounge: 0 })
+  t.mock.timers.tick(80)
+  assert.equal(c.out.at(-1), 'lounge 0')
+  clock.study = 700
+  host.switchTV(true, 'study')
+  t.mock.timers.tick(80)
+  assert.ok(c.out.includes('tv 700'))
+  t.mock.timers.tick(400)
+  c.emit('data', 'lounge off')
+  assert.deepEqual(clock, { study: 700, lounge: null })
+
+  const other = new EventEmitter(), h = connection(), seen = []
+  other.connect = () => h
+  other.destroy = () => other.emit('close')
+  const guest = walkParty({
+    makePeer: () => other, sample: () => position(pose, player), changed() {}, receive() {},
+    onTV: (time, set) => seen.push([set, time]),
+  })
+  t.after(() => guest.leave())
+  guest.start(code)
+  other.emit('open')
+  h.emit('open')
+  for (const message of ['welcome 2', 'lounge 512', 'tv off', 'lounge off', 'lounge https://example.org/']) h.emit('data', message)
+  assert.deepEqual(seen, [['lounge', 512], ['study', null], ['lounge', null]])
+  h.emit('data', JSON.stringify(position(pose, player)))
+  guest.switchTV(true, 'lounge')
+  guest.switchTV(true, 'study')
+  t.mock.timers.tick(160)
+  assert.deepEqual(h.out.filter(v => /^(tv|lounge) /.test(v)).sort(), ['lounge on', 'tv on'])
+})
+
 test('TV guests trust only host timestamps and coalesce power requests under backpressure', t => {
   t.mock.timers.enable({ apis: ['setInterval'] })
   const peer = new EventEmitter(), c = connection(), received = []

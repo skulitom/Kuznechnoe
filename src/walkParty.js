@@ -232,6 +232,8 @@ const guestSlots = Array.from({ length: partySize - 1 }, (_, i) => i + 1)
 // How long to keep trying an invite after a refresh or a dropped connection.
 const patience = 90000
 const wayMarks = { direct: 'd', server: 's', searching: 'w' }
+// The name each television of the flat has in a message.
+const channels = { tv: 'study', lounge: 'lounge' }
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
@@ -331,7 +333,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     const host = before ? before.host : !code
     const pass = invitation(code || 'K1-' + nonce() + '-' + nonce())
     if (!pass) return end('invalid')
-    const r = (room = { host, code: pass.code, slot: before?.slot ?? 0, me: before?.me ?? nonce(), links: new Map(), lastTry: 0, tries: 0,
+    const r = (room = { host, code: pass.code, slot: before?.slot ?? 0, me: before?.me ?? nonce(), links: new Map(), tvRequests: new Map(), lastTry: 0, tries: 0,
       // Somebody who had not joined yet still needs a place beside the host.
       back: !!before && (host || before.slot > 0), until: before ? Date.now() + patience : 0 })
     r.items = host ? local : new Map()
@@ -442,8 +444,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             Object.assign(r, { slot, until: 0, why: null })
           }
           clearTimeout(timeout)
-          link = { id, conn, me: conn.metadata?.me, lastSeen: Date.now(), ready: false, sendConditions: host && !!conditions, sent: new Map(), standing: new Map() }
-          if (host && tvTime) link.sendTV = true
+          link = { id, conn, me: conn.metadata?.me, lastSeen: Date.now(), ready: false, sendConditions: host && !!conditions, sendTV: new Set(Object.keys(channels)), sent: new Map(), standing: new Map() }
           r.links.set(id, link)
           conn.on('way', () => r.links.get(id) === link && tellWays())
           status('connected')
@@ -547,18 +548,19 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
 
         // The host owns the clock. Only a power request can come from a guest.
         // Snapshots carry elapsed milliseconds, never a URL or a local file.
-        if (data.startsWith('tv ')) {
+        const [, channel, power] = /^(tv|lounge) (on|off|\d{1,12})$/.exec(data) || []
+        if (channel) {
           if (!onTV) return
           if (host) {
-            if (!link.ready || (data !== 'tv on' && data !== 'tv off')) return
+            if (!link.ready || (power !== 'on' && power !== 'off')) return
             const now = Date.now()
+            link.sendTV.add(channel)
             if (now >= (link.nextTV ?? 0)) {
               link.nextTV = now + 300
-              onTV(data === 'tv on' ? 0 : null)
-              for (const recipient of r.links.values()) recipient.sendTV = true
-            } else link.sendTV = true
-          } else if (data === 'tv off') onTV(null)
-          else if (/^tv \d{1,12}$/.test(data)) onTV(Number(data.slice(3)))
+              onTV(power === 'on' ? 0 : null, channels[channel])
+              for (const recipient of r.links.values()) recipient.sendTV.add(channel)
+            }
+          } else if (power !== 'on') onTV(power === 'off' ? null : Number(power), channels[channel])
           return
         }
 
@@ -853,14 +855,16 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         const { conn } = link
         if ((!host && !link.ready) || !canSend(conn)) continue
         if (host) sendSky(r, link)
-        if (host && tvTime && (link.sendTV || now >= link.nextSync)) {
-          const elapsed = tvTime()
-          if (link.sendTV || elapsed !== null) conn.send(elapsed === null ? 'tv off' : 'tv ' + Math.floor(elapsed))
+        if (host && tvTime && (link.sendTV.size || now >= link.nextSync)) {
+          for (const [channel, set] of Object.entries(channels)) {
+            const elapsed = tvTime(set)
+            if (link.sendTV.has(channel) || elapsed !== null) conn.send(channel + ' ' + (elapsed === null ? 'off' : Math.floor(elapsed)))
+          }
           link.nextSync = now + 15000
-          link.sendTV = false
-        } else if (!host && r.tvRequest) {
-          conn.send(r.tvRequest)
-          r.tvRequest = null
+          link.sendTV.clear()
+        } else if (!host) {
+          for (const [channel, on] of r.tvRequests) conn.send(channel + (on ? ' on' : ' off'))
+          r.tvRequests.clear()
         }
         // Existing guests arrive before the initial host pose so the new
         // walker can avoid their positions when choosing a spawn.
@@ -1007,11 +1011,12 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       } else if (room.links.get(0)?.ready) room.edits = { ...room.edits, [key]: value }
       queueSky(room)
     },
-    switchTV(on) {
+    switchTV(on, set = 'study') {
       if (!room?.links.size) return
+      const channel = Object.keys(channels).find(key => channels[key] === set)
       if (room.host) {
-        for (const link of room.links.values()) link.sendTV = true
-      } else if (room.links.get(0)?.ready) room.tvRequest = on ? 'tv on' : 'tv off'
+        for (const link of room.links.values()) link.sendTV.add(channel)
+      } else if (room.links.get(0)?.ready) room.tvRequests.set(channel, on)
     },
     throwSnowball(speed) {
       if (room?.links.size) broadcast('throw ' + JSON.stringify({ ...sample(), ...(speed && { speed: round(speed) }) }), 0, true)

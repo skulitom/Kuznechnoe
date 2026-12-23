@@ -5,6 +5,7 @@ import { wearPack } from './lostModel.js'
 import { again, food, mealPose, openTime, sealed } from './foodPlan.js'
 import { burModel, seedModel } from './forageModel.js'
 import { fluffLeft } from './dandelion.js'
+import { mouthful } from './foragePlan.js'
 import { crackerKinds } from './crackerPlan.js'
 import { sparklerModel } from './sparklerView.js'
 import { jacketColor } from './partyPlayers.js'
@@ -667,7 +668,7 @@ export function trailWalker(reduced = false, own = false) {
           }
           puffed = p.blowing ? puffed + dt : 0
           if (p.finds === 'clocks') gathered.clocks.userData.show(fluffLeft(p.fluff ?? 2, p.blowing ? puffed : undefined))
-          else if (p.finds) gathered[p.finds].userData.show(p.finds === 'blueberries' ? 11 : p.finds === 'sticks' ? 5 : 4, p.dry)
+          else if (p.finds) gathered[p.finds].userData.show(mouthful[p.finds] > 1 ? 11 : p.finds === 'sticks' ? 5 : 4, p.dry)
           if (p.snowball && !snowball) {
             const snow = ball(fore, 0xeef6ff, 0, 0, 0, .079, .079, .079)
             snowball = carryHand('ball', snow)

@@ -20,6 +20,7 @@ const kinds = {
   berries: [Cherry, ['Земляника', 'Strawberries'], ['Душистая, как в детстве. Можно съесть.', 'Sweet, like summers at grandma’s. Good to eat.'], '#ff7466'],
   blueberries: [Grape, ['Черника', 'Blueberries'], ['Можно съесть. Язык станет фиолетовым!', 'Good to eat. Your tongue will turn purple!'], '#6f8dff'],
   raspberries: [Cherry, ['Малина', 'Raspberries'], ['Сладкая, хоть на варенье. Можно съесть.', 'Sweet enough for jam. Good to eat.'], '#f0559a'],
+  lingonberries: [Cherry, ['Брусника', 'Lingonberries'], ['Кислая, с горчинкой. Поспевает вместе с грибами.', 'Tart and a little bitter. Ripe when the mushrooms are.'], '#e8484f'],
   burs: [Leaf, ['Репьи', 'Burs'], ['Бросьте в друга, и репей прицепится.', 'Throw one at a friend and it sticks.'], '#9ac46a'],
   clocks: [Flower, ['Одуванчики', 'Dandelions'], ['Подуйте, и семена разлетятся.', 'Blow, and the seeds fly off.'], '#f4f1e2'],
   sticks: [FlameKindling, ['Палки', 'Sticks'], ['Сложите костёр в лесу или наденьте на палку хлеб и сосиски.', 'Build a campfire in the woods, or toast bread and sausages on one.'], '#cfa36c'],

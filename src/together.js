@@ -295,7 +295,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     },
     onBlast,
     onLightning,
-    tvTime: () => world.tv.elapsed,
+    tvTime: set => world.tv[set].elapsed,
     onTV,
     receive(p, first, slot) {
       if (first && !meet(p)) {

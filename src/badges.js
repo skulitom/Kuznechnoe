@@ -13,7 +13,7 @@ export const badges = {
   swim: ['Заплыв', 'Making waves', 'Поплавайте в озере', 'Swim in the lake'],
   farSwim: ['Дальний заплыв', 'The long swim', 'Проплывите 300 м, не выходя на берег', 'Swim 300 m without coming ashore'],
   ice: ['По тонкому льду', 'On thin ice', 'Зимой выйдите на лёд', 'Walk out onto the ice in winter'],
-  berries: ['Лесное лукошко', 'Berry picker', 'Попробуйте землянику, чернику и малину', 'Taste wild strawberries, blueberries and raspberries'],
+  berries: ['Лесное лукошко', 'Berry picker', 'Попробуйте три вида лесных ягод', 'Taste three kinds of wild berries'],
   snake: ['Ужик', 'Small and shy', 'Разглядите ужа. Он маленький, совсем не опасный и живёт у воды', 'Get a good look at a grass snake. They are small, harmless and live near water'],
   snacks: ['Дегустатор', 'Local flavours', 'Попробуйте 10 разных продуктов из магазинов', 'Try 10 different things from the shops'],
   kitchen: ['Как у бабушки', 'Just like grandma’s', 'Приготовьте и попробуйте 5 разных блюд на кухне в доме Новостроек, 4', 'Cook and taste 5 different dishes in the kitchen at 4 Novostroyek'],
