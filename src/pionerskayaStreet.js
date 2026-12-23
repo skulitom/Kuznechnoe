@@ -81,14 +81,16 @@ export function pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, bould
     lamp([0, 7.62, .06], [0, 8.1, 2.4], .92)
   }
 
-  const plant = (s, off, h, kind) => { const [x, , z] = ground(s, off); plants.trees.push([x, z, h, kind]) }
-  for (const [i, [s, off, h]] of poplars.entries()) {
-    plant(s, off, h, i % 4 === 2 ? 2 : 3)
-    limeWash(s, off, h, rand)
+  const plant = (s, off, h, kind, hue) => { const [x, , z] = ground(s, off); plants.trees.push([x, z, h, kind, 0, undefined, undefined, hue]) }
+  const washed = (s, off, h, kind) => {
+    const hue = Math.abs(s * 0.37) % 1
+    plant(s, off, h, kind, hue)
+    limeWash(s, off, h, rand, hue)
   }
+  for (const [i, [s, off, h]] of poplars.entries()) washed(s, off, h, i % 4 === 2 ? 2 : 3)
   for (const [s, off, h, kind, white] of trees) {
-    plant(s, off, h, kind)
-    if (white) limeWash(s, off, h, rand)
+    if (white) washed(s, off, h, kind)
+    else plant(s, off, h, kind)
   }
   for (const [s, off, h, kind] of thicket) plant(s, off, h, kind)
   avenueTree(frame(...ground(...maple)).local, rand, rod, plants)

@@ -2748,6 +2748,8 @@ async function start() {
   const townData = fetch(asset('geo/town.json')).then(r => r.json()).then(eastMap)
   if (canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
     world = await createWorld(canvas, townData, loadingBar(el('loading')))
+    // A lost graphics card comes back with an empty picture, even when nobody moves.
+    canvas.addEventListener('webglcontextrestored', () => { dirty = true })
     data = world.data
     H = world.H
   } else {

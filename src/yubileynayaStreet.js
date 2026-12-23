@@ -61,8 +61,9 @@ export function yubileynayaStreet({ H, V, frame, rod, cable, solid, apron: slab,
 
   for (const [s, off, h, kind, white] of trees) {
     const [x, , z] = ground(s, off)
-    plants.trees.push([x, z, h, kind])
-    if (white) limeWash(s, off, h, rand)
+    const hue = white ? Math.abs(s * 0.37) % 1 : undefined
+    plants.trees.push([x, z, h, kind, 0, undefined, undefined, hue])
+    if (white) limeWash(s, off, h, rand, hue)
   }
   for (const [s, off, h] of rowans) rowan(frame(...ground(s, off)), h, rand, { V, rod, plants, berries })
 

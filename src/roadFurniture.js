@@ -92,10 +92,11 @@ export function roadFurniture({ H, V, frame, rod, cable, solid, plants }, spot) 
   }
 
   // Lime wash up to chest height. The trunk flares at the ground, so the wash does too.
-  function limeWash(s, off, h, rand) {
-    const [x, y, z] = ground(s, off)
+  // A tree of the forest is as thick as its hue says, and its wash lies just over the bark.
+  function limeWash(s, off, h, rand, hue) {
+    const [x, y, z] = ground(s, off), girth = hue == null ? 1 : 0.97 * (0.82 + 0.36 * hue)
     for (const [a, b, r] of [[-.12, .5, .0232], [.46, 1.22 + .2 * rand(), .0194]])
-      rod(V(x, y + a, z), V(x, y + b, z), r * h, 0xdedbd1)
+      rod(V(x, y + a, z), V(x, y + b, z), r * h * girth, 0xdedbd1)
   }
 
   // A heap of grit on the ground at `site`, `w` by `d` metres and `h` high.

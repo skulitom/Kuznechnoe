@@ -211,8 +211,6 @@ export async function createWorld(canvas, townData, progress) {
     assets[name].anisotropy = 8
     assets[name].userData.size = sizes[name]
   }
-  // The crowns are painted from this one. Unpack it in the background, or the page stops to do so.
-  const foliage = assets.foliage.userData.file.then(file => createImageBitmap(file)).catch(() => null)
   const grass = landscape.load(asset(texturePath('ground')))
   const coast = landscape.load(asset(maskPath('shore')))
   const cover = landscape.load(asset(maskPath('cover')))
@@ -454,17 +452,14 @@ export async function createWorld(canvas, townData, progress) {
   const shops = openShops.filter(shop => data.buildings.some(([id]) => id === shop.id))
   for (const [line, width] of [...doorways, ...shops.flatMap(shop => shop.doorsteps)]) walks.keepClear(line, width)
   walks.trim(plants.shrubs, 8)
-  const leaves = await foliage
-  const { refreshTrees, prepareSeasons, bushes, woods } = forest(
+  const { refreshTrees, prepareSeasons, askViews, forgetViews, bushes, woods } = forest(
     scene,
     new Uint16Array(trees),
     streams.shoreHeight,
     season,
     small,
-    assets.spruces.image,
     software,
     trodden,
-    leaves ?? assets.foliage.image,
     plants,
     overcast,
     exposed,
@@ -474,7 +469,6 @@ export async function createWorld(canvas, townData, progress) {
     breeze,
     streams.inPond,
   )
-  leaves?.close()
   // Keep the tufts off the paths and out of the strawberries.
   const cleared = {
     trim(rows, stride) {
@@ -736,7 +730,7 @@ export async function createWorld(canvas, townData, progress) {
     for (const show of straw) show(camera)
     youngGrass(camera)
     knollGrass?.(camera)
-    if (refreshTrees(camera)) renderer.shadowMap.needsUpdate = true
+    if (refreshTrees(camera, renderer)) renderer.shadowMap.needsUpdate = true
     const span = r > 520 ? 1040 : r > 175 ? 480 : 205
     if (
       sunMoved ||
@@ -765,7 +759,7 @@ export async function createWorld(canvas, townData, progress) {
   // sooner gets finished on the spot.
   async function prepare() {
     if (small) for (const strokes of unpainted()) await inSlices(strokes)
-    prepareSeasons()
+    prepareSeasons(renderer)
   }
   function addVisitor(model) {
     visitors.push(model)
@@ -791,6 +785,7 @@ export async function createWorld(canvas, townData, progress) {
   if (parallel) {
     unasked.clear()
     if (!small) compileShadows(renderer, scene, sun, ambient)
+    askViews(renderer)
     renderer.compile(scene, camera)
     gl.flush()
   }
@@ -825,7 +820,10 @@ export async function createWorld(canvas, townData, progress) {
     keepOnCard(gl, scene)
     // After the browser has lost the card, only a fresh start brings the town back.
     canvas.addEventListener('webglcontextrestored', () => location.reload())
-  }
+  } else canvas.addEventListener('webglcontextrestored', () => {
+    forgetViews()
+    renderer.shadowMap.needsUpdate = true
+  })
   return {
     cats,
     snakes,
@@ -865,7 +863,7 @@ export async function createWorld(canvas, townData, progress) {
     sight,
     renderer,
     season,
-    prepareSeasons,
+    prepareSeasons: () => prepareSeasons(renderer),
     prepare,
   }
 }
