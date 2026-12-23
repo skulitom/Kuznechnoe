@@ -158,14 +158,15 @@ function boot({ ring, sew, cap }, place, colour, sole) {
 }
 
 // Brown water in the hollows of the tread, with wet mud round it. It mirrors the light between
-// the crowns, more so at a low angle.
-function standingWater(H, overcast) {
+// the crowns, more so at a low angle, or the whole sky in an open yard. `spot` turns metres along
+// and across one pool into a place on the map.
+export function standingWater(H, { overcast, season }, pools, { lift = .061, open = 0 } = {}) {
   const positions = [], reach = [], index = [], n = 20, rings = [0, .55, 1, 1.4]
-  for (const [s, off, long, wide] of puddles) {
+  for (const { long, wide, spot } of pools) {
     const start = reach.length
     for (const r of rings) for (let i = 0; i < n; i++) {
-      const t = i / n * 2 * PI, [x, z] = trailSpot(s + long * r * cos(t), off + wide * r * sin(t))
-      positions.push(x, H(x, z) + .061, z)
+      const t = i / n * 2 * PI, [x, z] = spot(long * r * cos(t), wide * r * sin(t))
+      positions.push(x, H(x, z) + lift, z)
       reach.push(r)
     }
     for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) {
@@ -179,7 +180,7 @@ function standingWater(H, overcast) {
   shape.setIndex(index)
   return new T.Mesh(shape, new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
-    uniforms: { overcast },
+    uniforms: { overcast, season, open: { value: open } },
     vertexShader: `
       attribute float reach;
       varying float edge;
@@ -190,15 +191,19 @@ function standingWater(H, overcast) {
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
       }`,
     fragmentShader: `
-      uniform float overcast;
+      uniform float overcast, open;
+      uniform vec3 season;
       varying float edge;
       varying vec3 p;
       void main() {
+        // Frozen over and covered with snow.
+        if (season.z > .5) discard;
         float r = edge + .1*sin(5.1*p.x + 2.*sin(3.7*p.z)) + .07*sin(9.3*p.z - 6.1*p.x) + .03*sin(31.*p.x + 23.*p.z);
         float water = 1. - smoothstep(.79, .89, r), mud = 1. - smoothstep(.86, 1.27, r);
         vec3 away = normalize(p - cameraPosition), up = reflect(away, vec3(0.,1.,0.));
         vec2 sky = up.xz / max(.12, up.y);
         float gap = smoothstep(.1, 1.1, sin(4.1*sky.x + 1.7*sin(2.3*sky.y)) + sin(3.3*sky.y - 1.9*sky.x) + .4*sin(11.*sky.x + 7.*sky.y));
+        gap = mix(gap, .8 + .2*gap, open);
         vec3 crowns = mix(vec3(.028,.041,.02), mix(vec3(.42,.52,.63), vec3(.5,.53,.55), overcast), gap);
         float shine = .06 + .94*pow(1. - clamp(up.y, 0., 1.), 2.6);
         vec3 pool = mix(vec3(.066,.046,.028), crowns, shine);
@@ -384,7 +389,7 @@ export function hike(scene, H, assets, plants, roads, season, overcast) {
       const [s, off, r] = points[i - 1], [u, v, t] = points[i]
       tread.wood(at(s, off, pathLift + r * .1), at(u, v, pathLift + t * .1), r, t, 0x8a7a68)
     }
-  const roots = tread.finish(), pools = standingWater(H, overcast)
+  const roots = tread.finish(), pools = standingWater(H, { overcast, season }, puddles.map(([s, off, long, wide]) => ({ long, wide, spot: (u, w) => trailSpot(s + u, off + w) })))
   place.add(pools)
   scene.add(place)
   const centre = V(trailSpot(80)[0], 0, trailSpot(80)[1])

@@ -1,4 +1,5 @@
 import { clothesFloorPrint, clothesPrint } from './clothesPrint.js'
+import { dormitoryArt, dormitoryBricks } from './dormitory.js'
 import { driveMask } from './driveMask.js'
 import { everestPrint } from './everestPrint.js'
 import { fabrics } from './flatFabrics.js'
@@ -34,7 +35,7 @@ import { yardShadows } from './yardShadows.js'
 
 // Every painter that is marked with `away` from sheet.js, by the same name.
 export const painters = {
-  brownPaint, clothesFloorPrint, clothesPrint, driveMask, everestPrint, fabrics, fittingsPaint, flatPaint,
+  brownPaint, clothesFloorPrint, clothesPrint, dormitoryArt, dormitoryBricks, driveMask, everestPrint, fabrics, fittingsPaint, flatPaint,
   floorShade, frontPrint, gastronomPrint, granite, grocerFloorPrint, grocerPrint, groceryPrint, hallFloor,
   hospitalArt, hospitalBricks, hospitalRoof, leafMat, marksPaint, milkaFloor, milkaPrint, mosaicPaint, panesPaint,
   pharmacyPrint, pineRoadPaint, planterPaint, plinthPaint, postFront, redBrick, renderFinish, restHouseArt,

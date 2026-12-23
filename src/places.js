@@ -1519,6 +1519,34 @@ export const places = [
     about:
       'A reddish dirt street drops from the highway to the garden plots. On the corner leans an old willow with two trunks, beside a concrete pole and a heap of granite grit. Across the meadow stands a green house under a burgundy roof, then sheds, greenhouses and vegetable beds. The start of the street follows photos of 2025, and the plots follow a view from above. The walls and windows of the houses hidden from the road are estimates.',
   },
+  {
+    id: 'ladozhskaya',
+    shortRu: 'Ладожская',
+    name: 'Ladozhskaya Street',
+    ru: 'Ладожская улица',
+    label: 'Ladozhskaya',
+    icon: Building2,
+    pose: [1222, -424, .92, .42, 96, 5],
+    walk: [1230.5, -422.65],
+    heading: 344,
+    tilt: 0,
+    walkFov: 60,
+    otherWalk: {
+      ru: 'К магазину',
+      en: 'To the shop',
+      walk: [1175, -377],
+      heading: 333,
+      tilt: 0,
+      walkFov: 60,
+    },
+    high: 5,
+    photos: ['ladozhskaya', 'ladozhskaya-house'],
+    render: true,
+    aboutRu:
+      'Короткая улица ведёт от Пионерской во двор кирпичного общежития. Над входом нависает бетонный козырёк на двух зелёных столбах, рядом клонится старый клён, на балконах сушится бельё. Асфальт потрескался, в ямах стоят лужи. В начале улицы магазинчик под синей крышей, за ивами мастерская в доме 6. Двор и магазин сделаны по снимкам 2019 и 2025 годов, торец и западная стена общежития по фотографии 2020 года. Скрытые стороны дома 6, сараи в конце улицы и высота деревьев приблизительные.',
+    about:
+      'A short street leads from Pionerskaya into the yard of the brick dormitory. A concrete canopy hangs over the entrance on two green posts, an old maple leans beside it, and washing dries on the balconies. The asphalt is cracked, with puddles in the holes. A small shop with a blue roof stands at the start of the street, and the workshop at No. 6 is behind the willows. The yard and the shop follow street views of 2019 and 2025. The end wall and the west wall of the dormitory follow a photo of 2020. The hidden sides of No. 6, the sheds at the far end and the heights of the trees are estimates.',
+  },
 ]
 export const photos = {
   church: ['Kuznechnoye_Church_007_2936.jpg', 'Ludvig14', 'by-sa/4.0'],

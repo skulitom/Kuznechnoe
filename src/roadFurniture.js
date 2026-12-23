@@ -98,7 +98,25 @@ export function roadFurniture({ H, V, frame, rod, cable, solid, plants }, spot) 
       rod(V(x, y + a, z), V(x, y + b, z), r * h, 0xdedbd1)
   }
 
-  return { ground, railing, speedBump, timberLamps, wire, roundWillow, limeWash }
+  // A heap of grit on the ground at `site`, `w` by `d` metres and `h` high.
+  function heap({ local }, { w, d, h: high }, batch, tones, rand) {
+    const sides = 18
+    let prev
+    for (const [r, h] of [[1.06, -.12], [.94, .1], [.7, .56], [.4, .86], [.15, 1], [0, 1.02]]) {
+      const ring = Array.from({ length: sides }, (_, j) => {
+        const t = j * 2 * Math.PI / sides, scale = r * (1 + (rand() - .5) * .2)
+        return local(w * .5 * scale * Math.cos(t), h * high * (1 + .22 * Math.sin(2 * t + 1)) + r * .05 * rand(), d * .5 * scale * Math.sin(t))
+      })
+      if (prev) for (let j = 0; j < sides; j++) {
+        const k = (j + 1) % sides, tone = tones[Math.floor(3 * rand())]
+        if (r) batch.face([prev[j], prev[k], ring[k], ring[j]], tone)
+        else batch.face([prev[j], prev[k], ring[j]], tone, null, [0, 1, 2])
+      }
+      prev = ring
+    }
+  }
+
+  return { ground, railing, speedBump, timberLamps, wire, roundWillow, limeWash, heap }
 }
 
 // Worn white bars across the road: `s` is the middle of the crossing and `long` its depth.
