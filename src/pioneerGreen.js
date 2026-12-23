@@ -269,7 +269,7 @@ export function pioneerGreen({
         }
       }
       const q = branch(1.05, 0.28 * h)
-      addCrown(plants, q.x, q.y, q.z, h * 0.71, 4 + (j % 4), 0.54, (0.29 * j) % 1, 0.77)
+      addCrown(plants, q.x, q.y, q.z, h * 0.71, 4 + (j % 4), 0.54, (0.29 * j) % 1, 0.77, 0)
     }
   }
   let last

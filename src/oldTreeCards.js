@@ -74,8 +74,8 @@ export function needleCushions(scene, needles, season, overcast, rand) {
   return mesh
 }
 
-// Bare clipped stems. Each card is four ground points and a stretch of the picture.
-export function hedgeCards(scene, cards, overcast, rand) {
+// Clipped stems, bare in winter. Each card is four ground points and a stretch of the picture.
+export function hedgeCards(scene, cards, season, overcast, rand) {
   const tones = ['#271c17', '#33261f', '#402e25', '#4c382d', '#594536', '#4b4138']
   const map = sheet(1024, 512, (c, line) => {
     for (let i = 0; i < 520; i++) {
@@ -95,6 +95,22 @@ export function hedgeCards(scene, cards, overcast, rand) {
     }
   })
   map.wrapS = T.RepeatWrapping
+  // Small leaves in greys, which the season colours. They have dice of their own, so
+  // that everything drawn after the hedge stays as it was.
+  let seed = 5113
+  const roll = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const foliage = sheet(1024, 512, (c) => {
+    for (let i = 0; i < 5200; i++) {
+      const x = roll() * 1024, y = 26 + 480 * roll() ** 1.15, r = 7 + 8 * roll(), a = roll() * PI, tone = Math.floor(88 + 132 * roll() ** 1.4)
+      c.fillStyle = `rgb(${tone},${tone},${tone})`
+      for (const shift of [-1024, 0, 1024]) {
+        c.beginPath()
+        c.ellipse(x + shift, y, r, r * 0.56, a, 0, 2 * PI)
+        c.fill()
+      }
+    }
+  })
+  foliage.wrapS = T.RepeatWrapping
   const points = [], uv = [], index = []
   for (const [a, b, c, d, from, to] of cards) {
     const j = points.length / 3
@@ -109,9 +125,12 @@ export function hedgeCards(scene, cards, overcast, rand) {
   const material = new T.MeshBasicMaterial({ map, side: T.DoubleSide, alphaTest: 0.4 })
   material.customProgramCacheKey = () => 'hedge cards'
   material.onBeforeCompile = (s) => {
-    s.uniforms.overcast = overcast
-    s.fragmentShader = 'uniform float overcast;\n' + s.fragmentShader.replace('#include <color_fragment>', `
+    Object.assign(s.uniforms, { season, overcast, foliage: { value: foliage } })
+    s.fragmentShader = 'uniform vec3 season;uniform float overcast;uniform sampler2D foliage;\n' + s.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
+      vec4 leaf=texture2D(foliage,vMapUv);
+      if(season.z<.5 && leaf.a>.5)
+        diffuseColor=vec4(leaf.rgb*mix(mix(vec3(.21,.44,.115),vec3(.3,.52,.13),season.x),vec3(.78,.33,.055),season.y*step(.16,leaf.g)),1.);
       // Little light reaches the foot between the stems.
       diffuseColor.rgb*=(1.35-.35*overcast)*mix(.5,1.12,smoothstep(0.,.75,vMapUv.y));
     `)

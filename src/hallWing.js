@@ -273,10 +273,13 @@ function growBirches({ scene, assets, plants, surface, Batch, frame, rod, H }) {
         rod(knot, reach(knot, branch + 0.28, 0.62, -0.23 - rand() * 0.51), 0.007, 0x534939)
         rod(elbow, reach(elbow, branch, 0.52, 0.13 + rand() * 0.96), size * 0.36, 0x61564c)
       }
-      if (j > 0) crowns.push([tip.x, tip.y - 1.14 - rand() * 0.62, tip.z, h * (0.17 + 0.13 * rand())])
+      if (j > 0) {
+        const drop = 1.14 + rand() * 0.62, size = h * (0.17 + 0.13 * rand())
+        crowns.push([tip.x, tip.y - drop, tip.z, size, drop / size])
+      }
     }
     const top = trunk(0.61 * h)
-    crowns.push([top.x, top.y, top.z, h * 0.407])
+    crowns.push([top.x, top.y, top.z, h * 0.407, 0])
     plants.trees.push([x, z, h, i % 2, 0, crowns])
     for (let j = 0; j < 130; j++) {
       const a = rand() * 6.283,

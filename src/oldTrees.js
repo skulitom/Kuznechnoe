@@ -4,6 +4,7 @@ import { slabs } from './beachStone.js'
 import { barPoint, beachBar } from './pullUpBar.js'
 import { woodland } from './undergrowth.js'
 import { needleCushions, hedgeCards } from './oldTreeCards.js'
+import { leavesAt } from './treePlacement.js'
 import { fineTwigs } from './squareTrees.js'
 import { highwayTrees, yardTrees, hedges } from './kniPlan.js'
 import { cornerPoint } from './crossroads.js'
@@ -85,10 +86,9 @@ export function grove({ scene, H, assets, plants, season, overcast }, seed, leaf
     if (leafy && order === 0) cluster(at, long * 0.62)
     return at
   }
-  // Leaves only: a mark below -2 keeps the winter twigs of the atlas off modelled limbs.
   function cluster({ x, y, z }, size, narrow = false) {
     const h = max(0.55 * leaf, size * leaf)
-    plants.shrubs.push(x, y - h * 0.36, z, h, 5 + Math.floor(rand() * 3), between(0.2, 0.7), between(0.15, 0.6), narrow ? -4 : -3)
+    plants.shrubs.push(x, y - h * 0.36, z, h, 5 + Math.floor(rand() * 3), between(0.2, 0.7), between(0.15, 0.6), leavesAt(0.43, narrow))
   }
 
   // Limes and maples of the roadside, whitewashed at the foot. `lean` tips the
@@ -262,7 +262,7 @@ export function grove({ scene, H, assets, plants, season, overcast }, seed, leaf
       }
       for (let u = 0.2; u < long; u += 0.42) {
         const [x, z] = spot(u, (rand() - 0.5) * wide * 0.8)
-        plants.shrubs.push(x, H(x, z) - 0.06, z, h * between(0.98, 1.16), 5 + Math.floor(rand() * 3), between(0.3, 0.7), between(0.3, 0.6), -3)
+        plants.shrubs.push(x, H(x, z) - 0.06, z, h * between(0.98, 1.16), 5 + Math.floor(rand() * 3), between(0.3, 0.7), between(0.3, 0.6), leavesAt(0.3))
       }
     }
   }
@@ -273,7 +273,7 @@ export function grove({ scene, H, assets, plants, season, overcast }, seed, leaf
     timber.name = 'old trees'
     fineTwigs(scene, shoots, 0x2b251f, reach, 0.72, 0.0125)
     if (canes.length) fineTwigs(scene, canes, 0x382820, reach, 0.72, 0.014)
-    if (cards.length) hedgeCards(scene, cards, overcast, rand)
+    if (cards.length) hedgeCards(scene, cards, season, overcast, rand)
     if (needles.length) needleCushions(scene, needles, season, overcast, rand)
   }
   return { broad, pruned, pine, sapling, bush, hedge, done }

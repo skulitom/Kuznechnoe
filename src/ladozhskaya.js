@@ -350,7 +350,8 @@ function leaningMaple({ at, rod, plants }, rand) {
       const [q, r] = [points[i], points[i + 1]], tip = q.map((v, n) => v + (r[n] - v) * k + [1.5, .9, 1.5][n] * (rand() - .5))
       rod(local(...q), local(...tip), .022, bark[2])
       const p = local(...tip)
-      crowns.push([p.x, p.y - .6 * size, p.z, size * (.9 + .3 * rand())])
+      const wide = .9 + .3 * rand()
+      crowns.push([p.x, p.y - .6 * size, p.z, size * wide, .6 / wide])
     }
   }
   plants.trees.push([x, z, 10.6, 2, 0, crowns])

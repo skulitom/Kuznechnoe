@@ -16,6 +16,7 @@ import { nearSlab } from '../src/beachStone.js'
 import { kinds, plantPatches } from '../src/wildPlants.js'
 import { footpaths } from '../src/footpaths.js'
 import { yardStraw } from '../src/oldTrees.js'
+import { heldAt, leavesAt, leavesOnly, variationGLSL } from '../src/treePlacement.js'
 
 const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
 const raw = readFileSync('public/geo/height.bin')
@@ -103,4 +104,18 @@ test('the snow on the roads uses only names its shaders have', () => {
 test('needles and hedges use no feature that the shorter shader text has dropped', () => {
   const source = readFileSync('src/oldTreeCards.js', 'utf8')
   assert.doesNotMatch(source, /alphaToCoverage|envMap|normalMap|alphaHash/)
+})
+
+test('the leaves of the old trees fall without leaving twigs, and hang from the same branch ends', () => {
+  // The marks as the shader reads them, run as JavaScript.
+  const [, end] = variationGLSL.match(/float branchEnd\(float w\)\{return (.+?);\}/)
+  const [, bare] = variationGLSL.match(/bool leavesOnly\(float w\)\{return (.+?);\}/)
+  const [, slim] = variationGLSL.match(/float slimSpray\(float w\)\{return (.+?);\}/)
+  const run = (code, w) => new Function('w', 'mod', 'return ' + code)(w, (a, b) => a - b * Math.floor(a / b))
+  for (const share of [0, 0.3, 0.43, 0.98, 1.4]) for (const mark of [heldAt(share), leavesAt(share), leavesAt(share, true)]) {
+    assert.ok(Math.abs(run(end, mark) - Math.min(0.98, share)) < 1e-9, `${mark}`)
+    assert.equal(run(bare, mark), leavesOnly(mark))
+    assert.equal(leavesOnly(mark), mark !== heldAt(share))
+    assert.equal(run(slim, mark), mark === leavesAt(share, true) ? 0.52 : 1)
+  }
 })

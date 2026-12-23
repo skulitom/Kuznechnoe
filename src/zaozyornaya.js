@@ -244,7 +244,7 @@ function oldWillow({ H, at, rod, plants }, rand) {
           end.x += out * cos(a); end.z += out * sin(a); end.y -= down
           rod(from, bend, .014, 0x7d6c45); rod(bend, end, .01, 0x8d7a48)
         }
-        crowns.push([tip.x, tip.y - .7 * size, tip.z, size])
+        crowns.push([tip.x, tip.y - .7 * size, tip.z, size, .7])
       }
     }
   }

@@ -219,17 +219,11 @@ export function westRoad({
     } else {
       for (let i = 0; i < 3; i++) {
         const side = i === 1 ? 0 : i === 2 ? -1 : 1
-        addCrown(
-          plants,
-          x + side * 1.66,
-          H(x, z) + 3.96 + i * 0.68,
-          z + side * 0.71,
-          h * 0.535,
-          5 + i,
-          0.47,
-          random(),
-          random(),
-        )
+        const tip = [x + side * 1.66, H(x, z) + 3.96 + i * 0.68, z + side * 0.71]
+        addCrown(plants, ...tip, h * 0.535, 5 + i, 0.47, random(), random())
+        // Its shoots start where this branch ends.
+        const base = [x - 0.028 * (2.6 + i), H(x, z) + 2.6 + i, z + 0.023 * (2.6 + i)]
+        rod(new T.Vector3(...base), new T.Vector3(tip[0], tip[1] + 0.3 * h * 0.535, tip[2]), h * 0.0041, 0x4d443d)
       }
       plants.trees.push([x, z, h * 0.69, k, 4.18])
     }
@@ -238,9 +232,6 @@ export function westRoad({
     const p = (t) => new T.Vector3(x - 0.028 * t, ground + t, z + 0.023 * t)
     rod(p(-0.12), p(1.376), r * 1.08, 0xc9c7b8)
     rod(p(1.37), p(h * 0.53), r, k < 0 ? 0x564538 : 0x514c42)
-    if (k >= 0)
-      for (const dir of [-1, 1])
-        rod(p(2.6), p(h * 0.461).add(new T.Vector3(dir * 1.3, 0, 0.71 * dir)), r * 0.45, 0x4d443d)
   }
   function grass(x, z, dx, dz, n) {
     for (let i = 0; i < n; i++) {

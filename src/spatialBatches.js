@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { variationOf } from './treePlacement.js'
 
 // A sphere around a long street or flat ground tile can cover a lot of
 // empty sky. Keep the sphere for sorting / LOD, but let each pass test
@@ -241,7 +242,7 @@ export function billboardTiles(source, material, span, forest = false) {
       const far = [], mid = [], shrubs = []
       for (const i of indices) {
         if (species.getX(i) > 7.5) shrubs.push(i)
-        else if (species.getW(i) < .36) mid.push(i)
+        else if (variationOf(species.getW(i)) < .36) mid.push(i)
         else far.push(i)
       }
       farCount = far.length

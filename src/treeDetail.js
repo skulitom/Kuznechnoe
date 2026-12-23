@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { barkTexture } from './branchAtlas.js'
-import { slimStand } from './treePlacement.js'
+import { slimStand, variationOf, leavesOnly } from './treePlacement.js'
 import { viewSlope, outsideView } from './spatialBatches.js'
 
 const up = new T.Vector3(0, 1, 0)
@@ -84,6 +84,67 @@ export function treeShape(type) {
     geom.setAttribute('surface', new T.Float32BufferAttribute(uv, 3))
     geom.setIndex(faces)
     return geom
+  }
+  // Shoots that go on from the end of a modelled branch, which is the origin, or from the
+  // foot of a bush. Every one of them starts on wood, and none turns with the viewer.
+  function shoot(from, knee, tip, r, w, side) {
+    wood(from, knee, r, r * 0.68, 4)
+    wood(knee, tip, r * 0.68, r * 0.22, 3)
+    const ahead = tip.clone().sub(knee)
+    const on = tip.clone().addScaledVector(ahead, 0.55).addScaledVector(up, w * 0.35)
+    fan(knee, tip.clone().addScaledVector(ahead, 0.16), w, 2, random() * 0.8 - 0.4)
+    fan(knee.clone().lerp(tip, 0.55), on, w * 0.9, 2, 1.2 + random() * 0.5)
+    for (const turn of [-1, 1]) {
+      const start = turn < 0 ? knee : knee.clone().lerp(tip, 0.38)
+      const end = start.clone().add(ahead.clone().applyAxisAngle(up, turn * (0.75 + random() * 0.4)).multiplyScalar(side)).addScaledVector(up, w * 0.55)
+      fan(start, end, w * 0.86, 2, random() * 1.4 - 0.7)
+    }
+  }
+  if (type === 7 || type === 8) {
+    // The first limbs climb, the later ones reach out and hang a little. Each forks before
+    // it carries any shoots, so that no broom of straight sticks leaves the branch.
+    const limbs = type === 7 ? 6 : 3
+    for (let i = 0; i < limbs; i++) {
+      const a = i * 2.4 + 0.6 * random(), t = (i + 0.25) / limbs
+      const out = 0.12 + 0.34 * t ** 0.8, rise = 0.4 - 0.42 * t * t
+      const thick = 0.005 * (1 - 0.3 * t)
+      const fork = radial(a + 0.3 * (random() - 0.5), out * (0.22 + 0.16 * random()), 0.03 + rise * (0.2 + 0.14 * random()))
+      wood(new T.Vector3(), fork, thick, thick * 0.8, 5)
+      for (const side of [-1, 1]) {
+        const tip = radial(a + side * (0.36 + 0.3 * random()), out * (1 + 0.16 * side), rise + side * 0.05 * (1 + random()))
+        const knee = fork.clone().lerp(tip, 0.4 + 0.12 * random()).addScaledVector(up, 0.035 * random())
+        shoot(fork, knee, tip, thick * 0.7, type === 7 ? 0.115 : 0.15, 0.95)
+      }
+    }
+    return finish()
+  }
+  if (type === 10) {
+    // Flat tufts of needles round the end of a pine branch.
+    for (let i = 0; i < 7; i++) {
+      const a = i * 2.4 + 0.5 * random(), t = i / 7
+      const tip = radial(a, 0.1 + 0.27 * t, 0.36 - 0.34 * t)
+      wood(new T.Vector3(), tip, 0.007, 0.003, 4)
+      const end = tip.clone().add(radial(a, 0.06 + 0.14 * t, 0.17 - 0.12 * t))
+      const from = tip.clone().multiplyScalar(0.25)
+      fan(from, end, 0.19, 0, random() * 0.7 - 0.35)
+      fan(from, end, 0.17, 0, 1.25 + random() * 0.4)
+      for (const side of [-1, 1])
+        fan(tip.clone().multiplyScalar(0.55), tip.clone().add(radial(a + side * 1.2, 0.2, 0.04)), 0.15, 0, random() - 0.5)
+    }
+    return finish()
+  }
+  if (type === 9) {
+    // Many thin stems of a bush leave the ground apart from each other. The foot is below it.
+    for (let i = 0; i < 11; i++) {
+      const a = i * 2.4 + 0.5 * random(), t = i / 11
+      const foot = radial(a, 0.03 + 0.17 * t, 0.08)
+      const knee = radial(a, 0.07 + 0.23 * t, 0.34 - 0.08 * t + 0.08 * random())
+      const tip = radial(a + 0.3 * random(), 0.12 + 0.34 * t, 0.78 - 0.3 * t * t - 0.08 * random())
+      shoot(foot, knee, tip, 0.0036 * (1 - 0.3 * t), 0.13, 0.9)
+      // Leaves reach down to the grass, so that a hedge does not stand on legs.
+      fan(foot, radial(a - 0.5, 0.24 + 0.2 * t, 0.46 - 0.06 * t), 0.15, 2, random() * 1.2 - 0.6)
+    }
+    return finish()
   }
   if (type === 6) {
     // Low outward fans overlap to form hummocks along the floor.
@@ -209,7 +270,7 @@ export function treeLimits({ base, species }, forestCount, planted, range, near 
     const height = base.getW(i)
     if (height < 3.5) return
     const size = T.MathUtils.smoothstep(height, 4, 18)
-    limits[i] = Math.round(range * (0.7 + 0.15 * size + 0.15 * species.getW(i)))
+    limits[i] = Math.round(range * (0.7 + 0.15 * size + 0.15 * variationOf(species.getW(i))))
   }
   for (let i = 0; i < forestCount; i++) assign(i)
   planted.forEach((i, j) => {
@@ -217,6 +278,14 @@ export function treeLimits({ base, species }, forestCount, planted, range, near 
     // A closed wood hides its own depth, so its trees can turn flat sooner.
     if (near[j]) limits[i] = Math.round(limits[i] * near[j])
   })
+  // Bushes and the crowns on modelled branches. A flat one turns to face the viewer,
+  // which shows more the larger and the nearer it is.
+  for (let i = 0; i < base.count; i++) {
+    const kind = species.getX(i), height = base.getW(i)
+    if (kind < 7.5) continue
+    const reach = species.getW(i) < 0 || kind > 11.5 ? Math.min(112, 34 + 8 * height) : Math.min(46, 14 + 9 * height)
+    limits[i] = Math.round(reach * range / 112)
+  }
   return limits
 }
 
@@ -252,13 +321,14 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
       uniform vec3 season;
       varying vec3 st,lightNormal,tint;
       varying float weight,level,bare,kind,frost;
-      varying vec3 toEye;
+      varying vec3 toEye,vViewPosition;
       ${detailGLSL}
       ${foliageGLSL}
       ${breezeGLSL}
       ${slimStand}
       void main(){
         bool fern=surface.z>2.5;
+        bool sprig=species.x>7.5 && !fern;
         // Overlap coverage a little where the two silhouettes differ.
         weight=fern?1.-smoothstep(.65*detailRadius,detailRadius,distance(treeEye,base.xyz))
                    :min(1.,treeDetail(base.xyz,treeLimit)*1.25);
@@ -266,19 +336,31 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
           gl_Position=vec4(2.,2.,2.,1.);return;
         }
         kind=species.x;
-        float leaf=step(3.5,kind);
-        float h=fern?base.w:(base.w-.08)/(1.+mix(.032,.041,leaf));
-        float a=species.w*6.2831853;
+        bare=leafless(base,species,season);
+        if(sprig && leavesOnly(species.w) && bare>.5){
+          gl_Position=vec4(2.,2.,2.,1.);return;
+        }
+        bool bough=sprig && kind>11.5;
+        float leaf=bough?0.:step(3.5,kind);
+        float h=fern||sprig?base.w:(base.w-.08)/(1.+mix(.032,.041,leaf));
+        float a=(sprig?fract(species.y*7.31+species.z*3.7+base.x*.37):species.w)*6.2831853;
         mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
         vec3 p=position*h;
-        p.xz=turn*p.xz*mix(.82,1.18,species.y)*standWidth(base,species);
+        p.xz=turn*p.xz*(sprig?(.92+.24*species.y)*slimSpray(species.w):mix(.82,1.18,species.y)*standWidth(base,species));
         if(surface.z>4.5){
           p.xz*=1.09;
           p.y*=.63+.47*species.z;
         }
-        p+=base.xyz+vec3(0.,base.w-h,0.);
+        // A modelled trunk already stands where the roots of this tree would spread.
+        if(!sprig && !fern && species.w>1.5 && position.y<.04)p.xz*=.3;
+        p+=base.xyz+vec3(0.,bough?h*.4:sprig?h*branchEnd(species.w):base.w-h,0.);
         level=position.y;
-        if(!fern){
+        float sway=level*level*.011;
+        if(sprig){
+          // The end of the branch keeps still.
+          sway=dot(position,position)*.05;
+          if(species.w<0. || bough)level=.34+.6*position.y;
+        }else if(!fern){
           // Lean and width vary independently of each crown's rotation.
           p.xz+=level*h*(species.yz-.5)*.071;
         }
@@ -286,13 +368,20 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
         if(st.z<0.)st.xy=vec2(st.x,st.y*h*.32)+species.yz;
         lightNormal=normal;
         lightNormal.xz=turn*normal.xz;
-        p.xz+=vec2(1.,.42)*h*level*level*.011*gust(base.xz);
+        // Two kinds of shoot, as on the flat pictures.
+        if(sprig && !bough && st.z>.5)st.z=1.+mod(kind,2.);
+        p.xz+=vec2(1.,.42)*h*sway*gust(base.xz);
         if(st.z>=0.)p.xz+=vec2(1.,.45)*(fern?h*.087:.018)*st.y*gust(p.xz);
         tint=treeTint(base,species,leaf,season);
-        bare=leafless(base,species,season);
-        frost=mix(.13,.82,species.w);
+        // Bushes are darker towards the ground, near and far alike.
+        if(sprig && !bough && species.w>=0.)tint*=vec3(.61,.77,.59)*(.5+.75*smoothstep(.1,.85,position.y));
+        frost=mix(.13,.82,variationOf(species.w));
+        // Their trunk is dark below, so no white birch goes on from it.
+        if(!fern && species.w>1.5 && kind>3.5 && kind<5.5)kind+=2.;
         toEye=cameraPosition-p;
-        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+        vec4 view=viewMatrix*vec4(p,1.);
+        vViewPosition=-view.xyz;
+        gl_Position=projectionMatrix*view;
       }
     `,
     fragmentShader: `
@@ -301,7 +390,7 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
       uniform vec3 season;
       varying vec3 st,lightNormal,tint;
       varying float weight,level,bare,kind,frost;
-      varying vec3 toEye;
+      varying vec3 toEye,vViewPosition;
       ${detailGLSL}
       void main(){
         // Only thin leaves in the immediate path of the eye. A camera
@@ -354,16 +443,21 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
             vec3 fernTint=mix(vec3(.044,.142,.062),vec3(.163,.286,.061),frost);
             c=mix(fernTint,vec3(.43,.197,.041),season.y)*tone*radial*(.65+.81*st.y);
           }
-          else if(texel.r>texel.g)c=vec3(.051,.037,.025)*(.49+.59*level);
-          else if(kind<3.5)c=mix(c,vec3(.68,.76,.81),season.z*frost*st.y*smoothstep(.54,.98,tone));
+          else if(texel.r>texel.g)c=vec3(.051,.037,.025)*(.49+.59*level)*(kind>7.5 && kind<11.5?1.7:1.);
+          else if(kind<3.5 || kind>11.5)c=mix(c,vec3(.68,.76,.81),season.z*frost*st.y*smoothstep(.54,.98,tone));
         }
         c*=mix(vec3(1.),vec3(.65,.7,.725),overcast);
-        gl_FragColor=vec4(c,1.);
+        // Twigs under a street lamp take its light like the trunk that carries them.
+        vec4 diffuseColor=vec4(c,1.);
+        gl_FragColor=diffuseColor;
         #include <colorspace_fragment>
       }
     `,
   })
-  const group = Array.from({ length: 7 }, (_, type) => {
+  mat.userData.streetObjects = true
+  // Standing trees, and after the undergrowth the crowns on branches, large and small, the bushes and the pine boughs.
+  const undergrown = [4, 5, 6], standingTypes = [0, 1, 2, 3, 7, 8, 9, 10]
+  const group = Array.from({ length: 11 }, (_, type) => {
     const shape = treeShape(type)
     const mesh = new T.Mesh(shape, mat)
     mesh.frustumCulled = false
@@ -401,7 +495,7 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
       const dz = Math.max(0, Math.abs(z - shade.centre.y) - 8)
       return dx * dx + dz * dz <= distance * distance
     }
-    for (let i = 4; i < group.length; i++) {
+    for (const i of undergrown) {
       const patch = group[i]
       patch.roots ??= []
       patch.roots.length = 0
@@ -446,7 +540,7 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
       }
     }
     // The soil samples this contact map later in the same frame.
-    for (let i = 4; i < group.length; i++) {
+    for (const i of undergrown) {
       const { roots: data } = group[i]
       for (let j = 0; j < data.length; j += 9) {
         const x = data[j], z = data[j + 2]
@@ -484,7 +578,7 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
     upload(patch)
   }
 
-  const candidates = []
+  const candidates = [], loose = []
   // What is asked about each of them in every frame, side by side: x, y, z, height, limit squared, kind and number.
   let stand = new Float64Array(0), standing = 0
   const forward = new T.Vector3()
@@ -498,8 +592,23 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
       version = shade.map.version
       band = vertical
       shade.collect(candidates, range)
-      if (stand.length < 7 * candidates.length) stand = new Float64Array(14 * candidates.length)
+      shade.collect(loose, range, shade.sprigs)
+      // Most bushes turn flat long before the trees do. Leave out what no step in this cell can reach.
+      let few = 0
+      for (const i of loose) {
+        const reach = treeLimit.getX(i) + 12
+        if ((base.getX(i) - shade.centre.x) ** 2 + (base.getZ(i) - shade.centre.y) ** 2 < reach * reach) loose[few++] = i
+      }
+      loose.length = few
+      if (stand.length < 7 * (candidates.length + few)) stand = new Float64Array(14 * (candidates.length + few))
       standing = 0
+      for (const i of loose) {
+        // Leaves of the old trees, with nothing left of them in winter.
+        if (winter && leavesOnly(species.getW(i))) continue
+        const limit = treeLimit.getX(i), h = base.getW(i), y = base.getY(i)
+        // They spread wider than a tree of the same height.
+        if (limit) stand.set([base.getX(i), y, base.getZ(i), 1.4 * h, limit * limit, species.getX(i) > 11.5 ? 10 : species.getW(i) >= 0 ? 9 : h < 3 ? 8 : 7, i], 7 * standing++)
+      }
       for (const i of candidates) {
         const limit = treeLimit.getX(i), k = species.getX(i)
         if (limit) stand.set([base.getX(i), base.getY(i), base.getZ(i), base.getW(i), limit * limit, k < 3.5 ? (k < 0.5 ? 0 : 1) : k < 5.5 ? 2 : 3, i], 7 * standing++)
@@ -510,8 +619,8 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
 
     const slope = viewSlope(camera, forward)
     const padding = Math.hypot(1, slope)
-    if (!winter) for (let i = 4; i < group.length; i++) visiblePlants(group[i], slope, padding)
-    for (let t = 0; t < 4; t++) group[t].count = 0
+    if (!winter) for (const i of undergrown) visiblePlants(group[i], slope, padding)
+    for (const t of standingTypes) group[t].count = 0
     const { x: eyeX, y: eyeY, z: eyeZ } = treeEye
     for (let o = 0; o < 7 * standing; o += 7) {
       const dx = stand[o] - eyeX, dy = stand[o + 1] - eyeY, dz = stand[o + 2] - eyeZ
@@ -531,7 +640,7 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
 
     // The shader handles movement inside the blend. Avoid streaming the
     // instance buffer again until the actual set of visible stems changes.
-    for (let t = 0; t < 4; t++) {
+    for (const t of standingTypes) {
       const tree = group[t]
       if (!tree.changed && tree.count === tree.ids.length) continue
       tree.changed = false

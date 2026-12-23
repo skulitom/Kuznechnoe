@@ -103,7 +103,7 @@ export function yubileynayaStreet({ H, V, frame, rod, cable, solid, apron: slab,
         const b = a + side * (.5 + .3 * rand()), out = reach * (.75 + .3 * rand())
         rod(fork, local(Math.cos(b) * out, y + reach * (.1 + .3 * rand()), Math.sin(b) * out), .02, bark)
       }
-      addCrown(plants, p.x, p.y - .3 * size, p.z, size, 5 + 2 * (j % 2), .16 + .2 * rand(), .35 + .4 * rand(), rand())
+      addCrown(plants, p.x, p.y - .3 * size, p.z, size, 5 + 2 * (j % 2), .16 + .2 * rand(), .35 + .4 * rand(), rand(), .3 + .12 * reach / size)
     }
   }
 
@@ -118,7 +118,8 @@ export function yubileynayaStreet({ H, V, frame, rod, cable, solid, apron: slab,
       for (let j = 0; j < 5; j++) {
         const y = h * (.44 + .1 * j), t = a + 2.1 * (rand() - .5), out = 1.2 + rand(), p = at(y, 1.6).add(V(Math.cos(t) * out, 0, Math.sin(t) * out))
         rod(at(y - .5, 1.3), p, .025, bark)
-        addCrown(plants, p.x, p.y - .9, p.z, 2.7 + .9 * rand(), 5 + 2 * (j % 2), .3 + .3 * rand(), .3 + .4 * rand(), rand())
+        const size = 2.7 + .9 * rand()
+        addCrown(plants, p.x, p.y - .9, p.z, size, 5 + 2 * (j % 2), .3 + .3 * rand(), .3 + .4 * rand(), rand(), .9 / size)
       }
     }
   }

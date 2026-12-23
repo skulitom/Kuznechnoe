@@ -162,7 +162,7 @@ export function beachBank({ H: terrain, frame, rod, shadow, rocks, plants, tops,
       }
       if (h > 4 && !skipped) {
         // The alder already has a forked 3D stem, down to the roots.
-        plants.trees.push([prev.x, prev.z, h * 0.67, 5 + (j % 3), prev.y - terrain(prev.x, prev.z) - h * 0.42])
+        plants.trees.push([prev.x, prev.z, h * 0.67, 5 + (j % 3), prev.y - terrain(prev.x, prev.z) - h * 0.42, undefined, 0.42 / 0.67])
       }
     }
     if (h < 4) plants.shrubs.push(x, ground - 0.03, z, h * 0.96, 5, random(), random(), random())
