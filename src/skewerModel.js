@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { block, merge, part, plain } from './foodParts.js'
+import { block, merge, part, plain, solid } from './foodParts.js'
 import { late } from './liquid.js'
 import { skewerModel } from './stickModel.js'
 
@@ -56,6 +56,14 @@ const shapes = {
     const cuts = (x, y, z) => z > .002 && [-.026, 0, .026].some(at => abs(y - at - x * .55) < .0022) ? 0xf0b9a4 : 0xd98873
     return { middle: .343, tall: long, flesh: 0xeba896, skin: part(skin, cuts) }
   },
+  // Three caps in a row, one for each bite.
+  'fire-mushroom': () => ({
+    middle: .34, tall: .0945, flesh: 0xf1e7cf, crumb: 0xd9c7a0,
+    skin: merge([-.033, 0, .033].map((y, i) => {
+      const cap = (_, h) => h < -.003 ? 0xeadfc4 : h < .001 ? 0xc79a62 : [0x8a5328, 0xa5642c, 0x7c4a26][i]
+      return solid([[-.014, 0], [-.014, .006], [-.006, .0066], [-.0045, .0165], [-.0015, .0192], [.004, .0186], [.0095, .0138], [.0132, .0065], [.0145, 0]], cap, 26).rotateY(i).translate(0, y, 0)
+    })),
+  }),
 }
 
 // `show(left, open, toast)` like any other food, along the stick from the

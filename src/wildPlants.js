@@ -228,6 +228,14 @@ export function plantPatches(plants, roads, walks, wet) {
   return patches
 }
 
+// The same plants, kept small where they would hide something on the ground.
+export function partPlants(patches, x, z, r) {
+  const reach = r + 1, a = floor((x - reach) / 16), b = floor((x + reach) / 16), c = floor((z - reach) / 16), d = floor((z + reach) / 16)
+  for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) {
+    const rows = patches.get(i * 1000 + j) ?? []
+    for (let k = 0; k < rows.length; k += 5) if (Math.hypot(rows[k] - x, rows[k + 2] - z) < r + .5 * rows[k + 3]) rows[k + 3] = Math.min(rows[k + 3], .13)
+  }
+}
 export function wildPlants(scene, patches, season, overcast, breeze, small, atlas = plantAtlas()) {
   const eye = new T.Vector3()
   const material = new T.ShaderMaterial({

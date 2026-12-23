@@ -13,6 +13,8 @@ import { drinkIn, late } from './liquid.js'
 import { isSkewer } from './firePlan.js'
 import { onSkewer } from './skewerModel.js'
 import { lostModels } from './lostModel.js'
+import { mushroomModel } from './mushroomModel.js'
+import { isMushroom } from './mushroomPlan.js'
 
 // Food as it is held: the same printed packs as on the shelves at their real
 // size, opened, sipped and bitten. The origin is in the grip. Models share
@@ -448,6 +450,7 @@ export function foodModel(id) {
   const { way, portions, of, kind } = food(id), group = new T.Group()
   if (of) return emptied(of, kind)
   if (lostModels[id]) return lostModels[id]()
+  if (isMushroom(id)) return mushroomModel(id)
   if (glasses.has(id)) {
     const { group: glass, show, size: [w, h, d], grip } = glassware(id)
     group.add(glass)

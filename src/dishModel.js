@@ -49,6 +49,11 @@ const varenik = (x, y, z, turn, size = 1) => merge([
 ])
 const tube = (x, y, z, turn, lean) => part(new T.CylinderGeometry(.0044, .0044, .026, 9, 1, true).rotateZ(PI / 2 + lean).rotateY(turn).translate(x, y, z), 0xf1cf77)
 const wedge = (x, y, z, turn, lean, size = 1, k = 0) => block(.034 * size, .0098 * size, .0125 * size, (a, b, c) => abs(a) > .0145 * size || abs(b) > .0044 * size && abs(c) > .0052 * size ? 0xc07a24 : k % 3 ? 0xe9b548 : 0xf0c768, { soft: .0018, fine: .0062 }).rotateZ(lean).rotateY(turn).translate(x, y, z)
+// A slice of a mushroom, fried until the edge is brown.
+const slice = (x, y, z, turn, lean, size = 1, k = 0) => merge([
+  part(new T.SphereGeometry(1, 12, 6, 0, 2 * PI, 0, PI / 2).scale(.0135 * size, .0085 * size, .0032), (a, b) => b > .0052 * size || abs(a) > .0105 * size ? [0x7a4620, 0x9a5a22, 0xb06c1f][k % 3] : 0xe3b877),
+  part(new T.CylinderGeometry(.0042 * size, .0052 * size, .0115 * size, 8).scale(1, 1, .55).translate(0, -.0052 * size, 0), k % 2 ? 0xdcae6a : 0xe8c78c),
+]).translate(0, .002 * size, 0).rotateX(1.42 + lean).rotateY(turn).translate(x, y, z)
 const curl = (x, y, z, r, turn) => part(new T.TorusGeometry(r, .0014, 5, 16, 4.6).rotateX(PI / 2 + .2 * sin(turn * 3)).rotateY(turn).translate(x, y, z), 0xf3da92)
 const pancake = (y, r, k, top) => solid([[y, 0], [y - .0004, r * .97], [y + .0012, r], ...top ? round(20, t => [y + .0026 + .0002 * t, r * .975 * (1 - t)]) : [[y + .0026, r * .97], [y + .0028, 0]]], (x, h, z) => { const s = sin(x * 260 + k) * cos(z * 230 - k * 2) + .5 * sin(x * 110 - z * 150 + k); return hypot(x, z) > r * .95 ? 0xcf9242 : s > .62 ? 0xb06a24 : s > .3 ? 0xd59a48 : 0xf1cb80 }, 72)
 
@@ -79,6 +84,9 @@ const dishes = {
     fill: share => [...heap(42, .062, .0145, .023, ({ x, y, z, i }) => tube(x, y, z, i * 2.3, .25 * sin(i * 1.9)))(share), ...(share > .5 ? strewn(22, .03, (x, z, i, out) => stick(x, .0425 - .006 * out, z, .007, .0012, .0014, 0xfae08c, i)) : [])] },
   'home-potatoes': { level: () => .012, piece: onFork((x, y, z) => wedge(x, y, z, .2, 1.2, .9)),
     fill: share => [...heap(34, .06, .0145, .025, ({ x, y, z, i }) => wedge(x, y, z, i * 2.3, .2 * sin(i * 1.9), 1, i))(share), ...heap(16, .05, .0215, .025, ({ x, y, z, i }) => stick(x, y, z, .009, .0012, .0022, i % 3 ? dill : 0xd9b27a, i * 1.7))(share)] },
+  'home-mushrooms': { level: () => .012, piece: onFork((x, y, z) => slice(x, y, z, .2, -.7, .95, 1)),
+    fill: share => [...heap(46, .058, .0185, .021, ({ x, y, z, i }) => slice(x, y, z, i * 2.3, .22 * sin(i * 1.9), 1.1 + .2 * sin(i), i))(share), ...heap(18, .05, .024, .0215, ({ x, y, z, i }) => i % 3 ? stick(x, y, z, .009, .0012, .0022, dill, i * 1.7) : curl(x, y, z, .008, i))(share),
+      ...(share > .4 ? dollop(.006, .013 + .024 * share ** .6, -.006, .017) : [])] },
   'home-pancakes': { level: () => .012, piece: onFork((x, y, z) => part(new T.CylinderGeometry(.021, .021, .0075, 12, 1, false, 0, 1).rotateX(1.3).translate(x - .008, y, z), 0xe3ae55)),
     fill: share => { const n = Math.round(5 * share); return [...Array.from({ length: 2 * n }, (_, i) => pancake(.0125 + i * .0031, .068 - .0016 * (i * 7 % 3), i * 2.3, i === 2 * n - 1).translate(.0016 * sin(i * 5), 0, .0016 * cos(i * 3))), ...(n > 1 ? [pat(.004, .0135 + 2 * n * .0031 + .002, -.003)] : [])] } },
 }
@@ -97,7 +105,7 @@ const flowered = () => solid([...outsideBowl.slice(0, 3), ...between([.022, .061
   (x, y, z) => { const r = hypot(x, z), out = y < .0225 + (r - .061) * 1.94 + .0012; return r > (out ? .0735 : .0752) ? red : r > (out ? .0692 : .0704) && r < (out ? .0705 : .0715) ? 0xd9a53a : china }, 48)
 
 // The same food while it is still on the cooker, by the colour of the water
-// and what floats in it. The last two are fried.
+// and what floats in it. The rest are fried.
 const boiling = {
   'home-borsch': dishes['home-borsch'].pot, 'home-shchi': dishes['home-shchi'].pot,
   'home-cocoa': [0x7b4a2e], 'home-kisel': [0xa61f3c], 'home-semolina': [0xfaf1db], 'home-oats': [speckle(0xe6d6b4, 0xc9b188, .4)],
@@ -109,6 +117,7 @@ const boiling = {
 }
 const frying = {
   'home-pancakes': () => [pancake(.0035, .099, 1.7, true)],
+  'home-mushrooms': () => strewn(34, .084, (x, z, i) => slice(x, .0085 + .007 * (i % 2), z, i * 2.3, .3 * sin(i * 1.9), 1.15, i)),
   'home-potatoes': () => strewn(30, .084, (x, z, i) => wedge(x, .0085 + .008 * (i % 2), z, i * 2.3, .15 * sin(i * 1.9), 1, i)),
 }
 export function cooking(id) {

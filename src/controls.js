@@ -76,6 +76,7 @@ export function controlSheet({ icon, touch, mode }) {
     tr('На пляже Окунёвки есть турник: повисните и подтягивайтесь. Сделайте шаг, чтобы отпустить.', 'There are pull-up bars on Okunovka beach. Hang on and pull yourself up, then take a step to let go.'),
     tr('Зимой посмотрите на снег у ног и слепите снежок.', 'In winter, look at the snow by your feet to make a snowball.'),
     tr('Летом поспевают ягоды: земляника на опушках, черника под соснами, малина у лесных дорожек. В глухом лесу их тоже много. На лужайках одуванчики, у сараев лопух.', 'Berries ripen in summer: strawberries at wood edges, blueberries under the pines, raspberries by forest paths. Plenty grow deep in the woods too. Dandelions grow on lawns and burdock by the sheds.'),
+    tr('Летом и осенью в лесу растут грибы, осенью их больше: белые, подосиновики, лисички, маслята. Пожарьте их на кухне или на палке у костра. Красный мухомор редкий и ядовитый, им можно только любоваться.', 'Mushrooms grow in the woods in summer and autumn, most of all in autumn: ceps, chanterelles, slippery jacks. Fry them in the kitchen or on a stick over a campfire. The red fly agaric is rare and poisonous, so just admire it.'),
     tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
     tr('Кошки, секреты и подсказки к ним — в телефоне.', 'Cats, secrets and their clues are in your phone.'),
     tr('В меню погоды есть «Новый год» с ёлкой и салютом.', 'The season menu has a New Year event with a tree and fireworks.'),

@@ -17,6 +17,7 @@ import { grocerAngle, grocerBlocked, grocerLevel, grocerPoint, inGrocer, lot, op
 import { sloshing, vessel } from '../src/liquidPlan.js'
 import { installMarket } from '../src/marketInterior.js'
 import { inShop, shopBlocked } from '../src/marketPlan.js'
+import { mushroomIds } from '../src/mushroomPlan.js'
 import { heldItem, pocket } from '../src/pocket.js'
 import { snowPlay } from '../src/snowPlay.js'
 import { inSunShop, sunBlocked } from '../src/sunPlan.js'
@@ -91,13 +92,13 @@ test('a soda machine pours another glass after a short wait', t => {
   assert.ok(!shop.taken, 'nothing is missing from the shelves')
 })
 
-const found = ['thermos', 'flask-tea', 'whistle']
+const found = ['thermos', 'flask-tea', 'whistle', ...mushroomIds]
 test('the menu holds what can be eaten, cooked or played with', () => {
   assert.equal(new Set(foodIds).size, foodIds.length)
   for (const id of foodIds) {
     const { name, ask, way, portions, price } = food(id)
     assert.ok(name.every(Boolean) && ask.every(Boolean), id)
-    assert.ok(edible(id) ? mealTime[way] > swallow[way] : ['cook', 'play', 'rest'].includes(way), id)
+    assert.ok(edible(id) ? mealTime[way] > swallow[way] : ['cook', 'play', 'rest', 'look'].includes(way), id)
     // The thermos holds six cups, and the last portion is the thermos itself.
     assert.ok(way === 'blow' ? portions === 1 : portions >= (edible(id) ? 3 : 1) && portions - keeps(id) <= 6, `${id}: ${portions}`)
     // What is made at home has no price, nor has an empty bottle, and everything in a shop has one.
@@ -132,7 +133,7 @@ test('everything on the menu is within reach of a shopper', () => {
     assert.deepEqual([...offered.keys()].filter(id => !found.has(id)), [], `${name}: out of reach`)
     for (const id of found) sold.add(id)
   }
-  assert.deepEqual(foodIds.filter(id => !isRest(id) && !sold.has(id)), [...dishIds, ...fireIds, ...found], 'only what is cooked at home or on a campfire, or found, is not for sale')
+  assert.deepEqual(foodIds.filter(id => !isRest(id) && !sold.has(id)).sort(), [...dishIds, ...fireIds, ...found].sort(), 'only what is cooked at home or on a campfire, or found, is not for sale')
 })
 
 test('no shop has as many kinds of sweets as the long counter at Yubileynaya 1', () => {

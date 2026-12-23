@@ -66,20 +66,23 @@ import { creekStones, creekWood, groveBox } from './creekWood.js'
 import { reedCanopy } from './railReeds.js'
 import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
-import { groundCrew } from './groundCrew.js'
+import { groundCrew, groundWorker } from './groundCrew.js'
 import { graniteField } from './granite.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
 import { ridgeCulling } from './ridgeCulling.js'
 import { breathe, frameBudget, inSlices } from './frameBudget.js'
 import { keepOnCard } from './onCard.js'
 import { quickSheets } from './sheetUpload.js'
-import { cutExcavation } from './forestPlan.js'
+import { cutExcavation, trackMargin, trail as ruinsTrail } from './forestPlan.js'
+import { camps } from './firePlan.js'
 import { meadow } from './meadow.js'
-import { plantPatches, wildPlants } from './wildPlants.js'
+import { plantPatches, wildPlants, partPlants } from './wildPlants.js'
 import { clearPatches, wildSpots } from './foragePlan.js'
 import { forageView } from './forageView.js'
 import { fallenSticks } from './fallenSticks.js'
 import { stickView } from './stickModel.js'
+import { mushroomSpots, surveyWoods } from './mushroomPlan.js'
+import { mushroomView } from './mushroomModel.js'
 import { campLogs, hearthView } from './hearthView.js'
 import { thickets } from './thickets.js'
 import { grassSnakes } from './snakes.js'
@@ -178,7 +181,10 @@ export async function createWorld(canvas, townData, progress) {
   scene.matrixAutoUpdate = false
   const drawNear = skipStill(scene)
   skipHidden(camera)
-  const geography = Promise.all([townData, binary('height'), binary('trees'), binary('stonemason'), binary('far')].map(progress.fetching))
+  const geography = Promise.all([townData, binary('height'), binary('far')].map(progress.fetching))
+  // The land can take shape before these two are here.
+  const [statue, woodland] = [binary('stonemason'), binary('trees')].map(progress.fetching)
+  for (const file of [statue, woodland]) file.catch(() => {})
   // Start downloads in dependency order. The page's painters need the pixels
   // of three pictures. Everything else only needs handles until the first
   // frame, so keep loading it while the town is being built.
@@ -189,6 +195,7 @@ export async function createWorld(canvas, townData, progress) {
   // Drawing without a graphics card keeps every core busy as it is.
   const alone = software || !!window.bundledAssets
   const painting = alone ? null : paintShop()
+  const digger = alone ? null : groundWorker()
   paintWith(painting)
   const assets = {}
   // The ground is in every view, but a phone only takes those photographs of
@@ -201,10 +208,14 @@ export async function createWorld(canvas, townData, progress) {
     assets[name] = tex
   }
   for (const name of townTextures) if (paints.includes(name)) texture(name, sources)
+  // The planting works with the pixels of these three, so they come before the rest.
+  texture('spruces', landscape)
+  texture('foliage', townImages)
+  assets.geology = landscape.load(asset(maskPath('geology')))
   for (const name of ['town', 'station', 'school', 'train'])
     assets[name] = (paints.includes(name) ? sources : townImages).load(asset(texturePath(name)), decoded(name))
-  for (const name of townTextures) if (!paints.includes(name)) texture(name, townImages)
-  for (const name of landscapeTextures) texture(name, landscape)
+  for (const name of townTextures) if (!assets[name]) texture(name, townImages)
+  for (const name of landscapeTextures) if (!assets[name]) texture(name, landscape)
   // Known from the start, so that they can be sent before the walls are built.
   for (const name of photographs) {
     assets[name].colorSpace = T.SRGBColorSpace
@@ -217,11 +228,9 @@ export async function createWorld(canvas, townData, progress) {
   const coast = landscape.load(asset(maskPath('shore')))
   const cover = landscape.load(asset(maskPath('cover')))
   assets.haul = landscape.load(asset(maskPath('haul')))
-  assets.geology = landscape.load(asset(maskPath('geology')))
   for (const name of ['lemonade', 'korochki']) assets[name] = landscape.load(asset('textures/' + name + '.jpg'), !small)
   foodPhotos(assets)
-  const [data, elevation, trees, stonemason, beyond] = await geography
-  assets.stonemason = stonemason
+  const [data, elevation, beyond] = await geography
   await progress.stage('terrain')
   const raw = new Int16Array(elevation)
   cutExcavation(raw)
@@ -272,7 +281,7 @@ export async function createWorld(canvas, townData, progress) {
   fitPonds(raw, data.lakes, roads)
   const easternTracks = roadIndex(data.roads.filter(([line]) => woodlandRoad(line)))
   const streams = channels(data, H, roads)
-  const ground = groundCrew(data, paved, raw, streams, alone ? null : undefined)
+  const ground = groundCrew(data, paved, raw, streams, digger && (() => digger))
   await breathe()
   const tracks = trackTexture(painting)
   const shade = treeShade()
@@ -316,6 +325,7 @@ export async function createWorld(canvas, townData, progress) {
   // Without the workers the page paints from all of these photographs itself.
   await sources.ready()
   if (alone) await townImages.ready()
+  assets.stonemason = await statue
   await progress.stage('town')
   await painting?.ready()
   const works = approaches(data, H),
@@ -392,8 +402,9 @@ export async function createWorld(canvas, townData, progress) {
     return (x, z) => list.some(p => covers(p, x, z))
   }
   const trackBerries = plantQuarryWood({ H, plants, marsh: ofKind(3), scrub: ofKind(2), blocked: (x, z, gap) => roads.blocked(x, z, null, gap) })
-  await townImages.ready()
-  await landscape.ready()
+  // Others may still be on their way.
+  if (alone) await landscape.ready()
+  else await Promise.all(['spruces', 'foliage', 'geology'].map(name => assets[name].userData.file))
   await progress.stage('forest')
   lay(await ground.now())
   const surface = document.createElement('canvas')
@@ -443,7 +454,7 @@ export async function createWorld(canvas, townData, progress) {
   for (const tree of greens.trees) plants.trees.push(tree)
   const pathClose = (x, z, gap) => roads.blocked(x, z, null, gap)
   wetWood(wetland, H, pathClose, plants)
-  const survey = new Uint16Array(trees), standing = plants.trees.filter(([x, z, h]) => h > 2 && x > groveBox[0] && x < groveBox[2] && z > groveBox[1] && z < groveBox[3])
+  const trees = await woodland, survey = new Uint16Array(trees), standing = plants.trees.filter(([x, z, h]) => h > 2 && x > groveBox[0] && x < groveBox[2] && z > groveBox[1] && z < groveBox[3])
   for (let i = 0; i < survey.length; i += 3) {
     const x = survey[i] / 10 - 2800, z = survey[i + 1] / 10 - 2800
     if (x > groveBox[0] && x < groveBox[2] && z > groveBox[1] && z < groveBox[3] && survey[i + 2] & 255) standing.push([x, z])
@@ -514,6 +525,30 @@ export async function createWorld(canvas, townData, progress) {
   }
   const sticks = fallenSticks(woods, floor, (x, z) => !trodden.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
   const showSticks = stickView(scene, camera, sticks, floor, season, small)
+  // Mushrooms grow in the woods and not in anybody's yard, some of them always
+  // beside the trail to the ruins. The grass stays low round them.
+  const glades = ruinsTrail.slice(1).map(([x, z], i) => {
+    const [a, b] = ruinsTrail[i], t = (i % 4 < 2 ? 1.6 : -1.9) / Math.hypot(x - a, z - b)
+    return [x + (z - b) * t, z - (x - a) * t]
+  })
+  const brush = thickets(bushes)
+  function mushroomSpot(x, z) {
+    if (trodden.blocked(x, z, null, .5) || trackMargin(x, z) < .38 || railLines.blocked(x, z, null, 2) || streams.inside(x, z, .3) || lakeAt(x, z) || exposed(x, z) || Math.abs(floor(x, z) - H(x, z)) > .3) return false
+    if (woods.trunk(x, z, 9) > 9 || camps.some(([a, b]) => Math.hypot(a - x, b - z) < 3) || !houses(x - 12, z, x + 12, z) || !houses(x, z - 12, x, z + 12)) return false
+    return !brush(x, z)
+  }
+  const mushrooms = mushroomSpots(surveyWoods(new Uint16Array(trees)), floor, mushroomSpot, glades, ({ x, z }) => {
+    grassVisibility.part(x, z, .5)
+    partPlants(patches, x, z, .24)
+  })
+  // Found well before they come into view, so that nobody sees the grass sink.
+  let looked
+  function lookAhead({ x, z }) {
+    const here = Math.floor(x / 8) + ' ' + Math.floor(z / 8)
+    if (here !== looked) mushrooms(x, z, 46)
+    looked = here
+  }
+  const showMushrooms = mushroomView(scene, camera, shade.centre, mushrooms, season, small)
   const snakes = grassSnakes({
     ground: floor,
     open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1),
@@ -720,12 +755,14 @@ export async function createWorld(canvas, townData, progress) {
     showBeacons(others, hearth?.around(), mode === 'walk' ? camera.position : null, time, reduced)
     if (finds) showLost(finds.spots, mode === 'walk' ? camera.position : null, finds.gone)
     roadside(camera)
-    const changed = wild(camera), stampForage = showForage.draw(gathered, drifting)
+    if (mode === 'walk') lookAhead(camera.position)
+    const changed = wild(camera), stampForage = showForage.draw(gathered, drifting), stampMushrooms = mode === 'walk' && showMushrooms.draw(gathered)
     stampWild = changed ?? stampWild
-    shade.update(camera.position, (changed || stampForage) && (press => {
+    shade.update(camera.position, changed || stampForage || stampMushrooms ? press => {
       stampWild?.(press)
       showForage.stamp(press)
-    }))
+      showMushrooms.stamp(press)
+    } : undefined)
     if (mode === 'walk') showSticks(gathered)
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
@@ -806,6 +843,8 @@ export async function createWorld(canvas, townData, progress) {
     for (const furnish of [showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, showHearths.furnish, hands]) things.push(...[furnish()].flat())
   }
   await progress.stage('lights')
+  await townImages.ready()
+  await landscape.ready()
   await images.upload(renderer)
   await painting?.done()
   // The page has things of its own to do while the last programs compile. It
@@ -835,7 +874,8 @@ export async function createWorld(canvas, townData, progress) {
     ship,
     spray,
     forage,
-    sticks,
+    // What lies or grows about in the forest, near a place.
+    litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r)),
     woods,
     hearthSpot,
     surfaces: surfaces(scene),
@@ -843,7 +883,7 @@ export async function createWorld(canvas, townData, progress) {
     addVisitor,
     H: floor,
     terrain: H,
-    nature: { brush: thickets(bushes), frozen: streams.frozen },
+    nature: { brush, frozen: streams.frozen },
     handrails: works.handrails,
     roof,
     roads,
