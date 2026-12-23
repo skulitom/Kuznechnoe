@@ -32,7 +32,9 @@ export function blastAt(buildings, { x, z, yaw = 0 }, inside = false) {
     distance, strength, inside,
     rattle: strength * (inside ? 1 : 0.7 * glass),
     pan,
+    // How far the pit lies to the right of the view, and how far in front.
     bearing: ((pit[0] - x) * Math.cos(yaw) - (pit[1] - z) * Math.sin(yaw)) / Math.max(1, distance),
+    ahead: -((pit[0] - x) * Math.sin(yaw) + (pit[1] - z) * Math.cos(yaw)) / Math.max(1, distance),
     ground: distance / 5000,
     air: distance / 343,
   }
@@ -40,36 +42,48 @@ export function blastAt(buildings, { x, z, yaw = 0 }, inside = false) {
 
 const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)
 
+// 1 among the drill holes, about a half on the rim and next to nothing in town.
+// Distance takes the sharpness out of the ground first, then the strength.
+const closeness = distance => 1 / (1 + (distance / 480) ** 2.6)
+
 // A faint first arrival, then slower waves that swell for the length of the
-// shot and die away. They draw apart and last longer farther from the pit.
+// shot and die away. Close by, every row of holes is a shove of its own. The
+// waves draw apart and last longer farther from the pit.
 export function groundSwell(t, distance) {
-  const s = t - distance * 0.000145
+  const s = t - distance * 0.000145, close = closeness(distance)
+  const rows = 1 - 0.55 * close * (0.5 + 0.5 * Math.cos(2 * Math.PI * (s / 0.33 - 0.36))) * ease((1.3 - s) / 0.3)
   return 0.2 * ease(t / 0.05) * Math.exp(-3 * Math.max(0, t)) +
-    0.8 * ease(s / (0.16 + distance / 9000)) * Math.exp(-Math.max(0, s - 0.35) / (0.4 + distance / 5500))
+    0.8 * rows * ease(s / (0.09 + distance / 5200)) * Math.exp(-Math.max(0, s - 0.35 - 0.45 * close) / (0.34 + distance / 4600))
 }
 
-// Uneven trembling from waves that drift in and out of step.
-const waves = [[5.3, 0.36], [7.1, 0.3], [8.7, 0.21], [12.4, 0.13]]
-function quiver(t, phase) {
+// Uneven trembling from waves that drift in and out of step. Only solid rock
+// close to the pit still carries the quick ones.
+const waves = [[3.1, 0.2, 0.14], [4.7, 0.34, 0.24], [6.3, 0.28, 0.3], [8.9, 0.14, 0.28], [12.1, 0.04, 0.14]]
+function quiver(t, phase, close) {
   let sum = 0
-  for (const [i, [hertz, level]] of waves.entries())
-    sum += level * Math.sin(2 * Math.PI * hertz * t + phase * (i + 1.7))
+  for (const [i, [hertz, far, near]] of waves.entries())
+    sum += (far + (near - far) * close) * Math.sin(2 * Math.PI * hertz * t + phase * (i + 1.7))
   return sum
 }
 
 // Transient local offsets only. Walking, aiming and network poses stay put.
-// A few millimetres at the eye is plenty for a shot on the far side of town.
-export function tremor({ elapsed, ground, air, strength, distance }) {
-  const t = elapsed - ground, h = elapsed - air
-  // The pressure wave gives the ground a much smaller nudge of its own.
-  const swell = strength * ((t > 0 ? groundSwell(t, distance) : 0) +
-    (h > 0 ? 0.24 * ease(h / 0.09) * Math.exp(-3.4 * h) : 0))
-  if (swell < 0.002) return null
+// Standing over the shot is hard to look through. In town the view only sways.
+export function tremor({ elapsed, ground, air, distance, bearing = 0, ahead = 0, inside }) {
+  const t = elapsed - ground, h = elapsed - air, close = closeness(distance)
+  const swell = (inside ? 1.25 : 1) / (1 + distance / 330) * (t > 0 ? groundSwell(t, distance) : 0)
+  // The pressure wave shoves whoever stands near the pit away from it, and
+  // they sway back. Its last buffets only stir the view farther out.
+  const blow = h > 0 ? (inside ? 0.4 : 1) / (1 + (distance / 210) ** 1.35) * ease(h / 0.05) : 0
+  const shove = blow * Math.exp(-5.5 * h) * Math.cos(2 * Math.PI * 1.7 * h), buffet = 0.4 * blow * Math.exp(-2.6 * h)
+  const force = swell + buffet
+  if (force + Math.abs(shove) < 0.002) return null
   return {
-    x: 0.007 * swell * quiver(t, 2.3),
-    y: 0.013 * swell * quiver(t, 0.6),
-    pitch: 0.0082 * swell * quiver(t, 4.1),
-    roll: 0.0028 * swell * quiver(t, 5.2),
+    x: 0.036 * force * quiver(t, 2.3, close) - 0.05 * shove * bearing,
+    y: 0.05 * force * quiver(t, 0.6, close),
+    z: 0.05 * shove * ahead,
+    pitch: 0.078 * force * quiver(t, 4.1, close) + 0.032 * shove * ahead,
+    yaw: 0.052 * force * quiver(t, 1.3, close) + 0.018 * shove * bearing,
+    roll: 0.022 * force * quiver(t, 5.2, close) - 0.016 * shove * bearing,
   }
 }
 
@@ -101,8 +115,8 @@ export function quarryEvents({ state, buildings, inside, feel, hear, send, rando
         event.elapsed += dt
         if (before < air && event.elapsed >= air) {
           // The walker may have turned, or gone indoors, while it travelled.
-          const { rattle, pan, bearing, inside: sheltered } = blastAt(buildings, state, inside())
-          Object.assign(event, { rattle, pan, bearing, inside: sheltered })
+          const { rattle, pan, bearing, ahead, inside: sheltered } = blastAt(buildings, state, inside())
+          Object.assign(event, { rattle, pan, bearing, ahead, inside: sheltered })
           hear(event)
         }
         // Only draw extra frames while something moves.

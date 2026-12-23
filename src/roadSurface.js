@@ -117,6 +117,13 @@ export const unpavedWear = `
     float loose = smoothstep(.15, .39, grit + .42 * stone) * (1. - .7 * roadWear);
     road = mix(road, vec3(.59,.54,.445), loose);
     road = mix(road, vec3(.098,.084,.042), rim * (.61 + .24 * soilMix));
+    #ifdef USE_COLOR
+    // The quarry roads carry a bluish tint. They are crushed granite with hardly any soil in it.
+    if (vColor.b > vColor.r * 1.1) {
+      road = mix(mix(vec3(.225,.202,.191), vec3(.33,.305,.29), soilMix), vec3(.45,.42,.4), .74 * roadWear);
+      road = mix(mix(road, vec3(.56,.53,.51), loose), vec3(.27,.243,.228), rim * .7);
+    }
+    #endif
     diffuseColor.rgb = road * mix(grain, 1., .19 * roadWear) * clamp(1. + .34 * bank, .74, 1.19);
     // Follow the bends of the railway lane with paired, staggered ruts.
     // Keep the puddles on the existing mesh so they never fight the road.

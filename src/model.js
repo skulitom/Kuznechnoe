@@ -25,6 +25,7 @@ import { timberHouse, railOffice, formerToiletsId } from './railPlots.js'
 import { transformerHouse, transformerId } from './transformerHouse.js'
 import { courtWinter } from './courtWinter.js'
 import { forestTracks, isSpur } from './forestPlan.js'
+import { quarryRoad } from './quarryWood.js'
 import { noise as forestNoise } from './stoneSurface.js'
 import { parish } from './church.js'
 import { churchFloor } from './churchPlan.js'
@@ -90,6 +91,7 @@ import { lakeApproach, lakeRoad } from './lakeRoad.js'
 import { crossingDetails } from './okunovka.js'
 import { asphaltWear, footWear, gravelWidth, roadProfiles, roadVarying, shoulderWear, townAsphalt, unpavedWear } from './roadSurface.js'
 import { footpaths, pathLift } from './footpaths.js'
+import { woodland } from './patches.js'
 import { pathNetwork, junctionSurface, trimJunctions } from './pathJunctions.js'
 import { roadCorners, cornerSurface, trimCorners } from './roadCorners.js'
 import { wornEdges } from './wornEdges.js'
@@ -427,8 +429,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   data.buildings.forEach(building)
 
   const pavementLevel = pavementLevels()
-  const paths = pathNetwork()
-  const walks = footpaths()
+  const wooded = woodland(data.areas)
+  const paths = pathNetwork(wooded)
+  const walks = footpaths(wooded)
   const edges = wornEdges(data.buildings)
   for (const { width, line } of pineTracks) walks.add(line, width)
   // Each strip follows the sampled terrain and shares its UV distance across bends.
@@ -803,10 +806,19 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     if (
       (line[0][0] === -319.4 && w === 5.8) ||
       (line[0][0] === -270.5 && w === 4) ||
-      (line.at(-1)[0] === -244.7 && w === 4) ||
       (line.at(-1)[0] === -27.86 && w === 4)
     ) {
       strip(northRoad, line, w + 0.87, 0.078, 0x96938c, 6.15)
+      continue
+    }
+    if (line.at(-1)[0] === -244.7 && w === 4) {
+      const plant = line.findIndex(([x]) => x === -610.8)
+      strip(gravel, line.slice(0, plant + 1), w + 1.3, .072, 0xdee4f8, 5.2)
+      strip(northRoad, line.slice(plant), w + 0.87, 0.078, 0x96938c, 6.15)
+      continue
+    }
+    if (quarryRoad(line, w, name)) {
+      strip(gravel, line, w + .5, .068, 0xdee4f8, 5.2)
       continue
     }
     if (w < 2 && onBathSteps(line[0])) continue

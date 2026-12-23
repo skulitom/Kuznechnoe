@@ -2,7 +2,9 @@ import * as T from 'three'
 
 // One tile of a few metres. Red holds contact darkening, green holds
 // woody debris and blue holds the leaves so only they turn gold in autumn.
-export function litterMap() {
+let painted
+export const litterMap = () => painted ??= paintLitter()
+function paintLitter() {
   const size = 512
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size

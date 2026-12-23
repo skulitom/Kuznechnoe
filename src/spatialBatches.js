@@ -5,10 +5,45 @@ import * as T from 'three'
 // the actual extents. Most batches are already in world coordinates.
 // This runs for every batch in every pass, so it is written out in plain numbers.
 const worldBox = new T.Box3()
-function inView({ min, max }, { planes }) {
+// The boxes lie side by side in one table, and so do the six planes. Following a mesh to its
+// box and on to both corners costs more than the sums do, as nothing of it is at hand after a
+// pause between two frames.
+// After each box comes the sphere, for the few that are tested against both.
+let table = new Float64Array(10 * 2048), used = 10
+const sides = new Float64Array(24)
+const place = (box, at) => {
+  const { min, max } = box
+  table[at] = min.x; table[at + 1] = min.y; table[at + 2] = min.z
+  table[at + 3] = max.x; table[at + 4] = max.y; table[at + 5] = max.z
+}
+function enter(box, sphere) {
+  const at = used
+  used += 10
+  if (used > table.length) {
+    const longer = new Float64Array(2 * table.length)
+    longer.set(table)
+    table = longer
+  }
+  place(box, at)
+  if (sphere) {
+    table[at + 6] = sphere.center.x; table[at + 7] = sphere.center.y; table[at + 8] = sphere.center.z
+    table[at + 9] = sphere.radius
+  }
+  return at
+}
+const same = ({ normal: n, constant }, i) => sides[i] === n.x && sides[i + 1] === n.y && sides[i + 2] === n.z && sides[i + 3] === constant
+// Three sides that meet in a point pin down a view and its angle. The far end can move by itself.
+function take({ planes }) {
+  if (same(planes[0], 0) && same(planes[2], 8) && same(planes[5], 20) && sides[19] === planes[4].constant) return
   for (let i = 0; i < 6; i++) {
     const { normal: n, constant } = planes[i]
-    if (n.x * (n.x > 0 ? max.x : min.x) + n.y * (n.y > 0 ? max.y : min.y) + n.z * (n.z > 0 ? max.z : min.z) + constant < 0) return false
+    sides[4 * i] = n.x; sides[4 * i + 1] = n.y; sides[4 * i + 2] = n.z; sides[4 * i + 3] = constant
+  }
+}
+function inView(at) {
+  for (let i = 0; i < 24; i += 4) {
+    const x = sides[i], y = sides[i + 1], z = sides[i + 2]
+    if (x * table[x > 0 ? at + 3 : at] + y * table[y > 0 ? at + 4 : at + 1] + z * table[z > 0 ? at + 5 : at + 2] + sides[i + 3] < 0) return false
   }
   return true
 }
@@ -19,11 +54,23 @@ const bounds = new WeakMap()
 export const batchBox = mesh => bounds.get(mesh)
 export function cullByBox(mesh, box) {
   bounds.set(mesh, box)
-  mesh.intersectsFrustum = function (frustum) {
-    const e = this.matrixWorld.elements
-    const fixed = e[12] === 0 && e[14] === 0 && e[13] === 0 && e[0] === 1 && e[5] === 1 && e[10] === 1
-    return inView(fixed ? box : worldBox.copy(box).applyMatrix4(this.matrixWorld), frustum)
-  }
+  mesh.boxAt = enter(box)
+  mesh.intersectsFrustum = boxInView
+}
+// Shared by all of them, so that the browser needs to optimise only one.
+function boxInView(frustum) {
+  take(frustum)
+  const e = this.matrixWorld.elements
+  if (e[12] === 0 && e[14] === 0 && e[13] === 0 && e[0] === 1 && e[5] === 1 && e[10] === 1) return inView(this.boxAt)
+  // The first place is for a box that has been moved.
+  place(worldBox.copy(bounds.get(this)).applyMatrix4(this.matrixWorld), 0)
+  return inView(0)
+}
+function standInView(frustum) {
+  take(frustum)
+  const at = this.boxAt, x = table[at + 6], y = table[at + 7], z = table[at + 8], radius = table[at + 9]
+  for (let i = 0; i < 24; i += 4) if (sides[i] * x + sides[i + 1] * y + sides[i + 2] * z + sides[i + 3] < -radius) return false
+  return inView(at)
 }
 
 // Static, world-space stands and stone fields often run along a diagonal.
@@ -33,9 +80,8 @@ export function boundInstances(mesh) {
   mesh.computeBoundingSphere()
   mesh.computeBoundingBox()
   bounds.set(mesh, mesh.boundingBox)
-  mesh.intersectsFrustum = function (frustum) {
-    return frustum.intersectsSphere(this.boundingSphere) && frustum.intersectsBox(this.boundingBox)
-  }
+  mesh.boxAt = enter(mesh.boundingBox, mesh.boundingSphere)
+  mesh.intersectsFrustum = standInView
 }
 
 // Enclose the camera and its reflection in a horizontal wedge. Use the

@@ -16,8 +16,17 @@ export function minerals(s, assets) {
   s.fragmentShader =
     common +
     `
+    // Grain, cracks and fine relief fade out by this distance in metres. Rock that is only
+    // drawn beyond it (FAR) leaves out the dozen texture reads they need.
+    #ifndef FADE
+    #define FADE 64.
+    #endif
     uniform sampler2D fracture,crust,fragments,bumpStone;
     vec3 planeMix(sampler2D tex,vec3 p,vec3 w){
+      #ifdef FAR
+      // One reading from the side the face is turned to most.
+      return texture2D(tex,w.x>max(w.y,w.z)?p.yz:w.y>w.z?p.xz:p.xy).rgb;
+      #endif
       return texture2D(tex,p.yz).rgb*w.x+texture2D(tex,p.xz).rgb*w.y+texture2D(tex,p.xy).rgb*w.z;
     }
     vec3 granite(vec3 p, vec3 n,float fresh,float winter,float dist){
@@ -27,9 +36,7 @@ export function minerals(s, assets) {
       vec3 q=p+vec3(.12*p.y,.24*p.z-.29*p.x,.06*p.x);
       float body=planeMix(fracture,q*.119,w).g;
       vec3 stain=planeMix(crust,q*.31,w);
-      float crystal=planeMix(fragments,p*1.81,w).g;
       float grain=planeMix(fragments,q*.43,w).g;
-      float close=1.-smoothstep(4.,37.,dist);
       float coarse=.41*body+.59*stain.g;
       float pink=smoothstep(.28,.51,coarse+.13*(grain-.3));
       vec3 matrix=mix(vec3(.19,.188,.185),vec3(.34,.243,.201),pink);
@@ -38,21 +45,29 @@ export function minerals(s, assets) {
       float vein=smoothstep(.66,.81,body+.28*(grain-.27));
       matrix=mix(matrix,vec3(.526,.503,.485),vein*.32);
       matrix*=.52+.37*cleft+.87*(body-.43);
+      #ifndef FAR
       // Seams follow the same slightly tilted joint planes across adjoining
       // blocks. Increase the contrast only at visible grain sizes.
       float micro=planeMix(fracture,q*.67,w).g;
       vec2 bump=planeMix(bumpStone,q*.356,w).xy-.5;
       float joint=abs(fract(q.y*.58+body*.24+.07*micro)-.5);
       float split=1.-smoothstep(.001,.015,joint);
-      float scale=1.-smoothstep(9.,64.,dist);
+      float scale=1.-smoothstep(9.,FADE,dist);
       matrix*=clamp(1.+scale*(1.17*bump.x-.87*bump.y+.84*(micro-.57)-.59*split),.32,1.51);
+      #endif
       matrix*=mix(vec3(1.),vec3(.898,.964,1.05),fresh);
+      #ifndef FAR
       float rim=smoothstep(.58,.79,micro+grain*.32);
       matrix+=vec3(.055,.051,.047)*rim*scale;
+      #endif
       // Dark mica and small, light quartz and feldspar inclusions.
+      matrix*=clamp(.69+1.18*grain,.42,1.6);
+      #ifndef FAR
+      float crystal=planeMix(fragments,p*1.81,w).g;
       float salt=smoothstep(.38,.575,crystal);
       float pepper=1.-smoothstep(.105,.231,crystal);
-      matrix*=clamp(.69+1.18*grain,.42,1.6)*(1.+close*(salt*.79-pepper*.78));
+      matrix*=1.+(1.-smoothstep(4.,37.,dist))*(salt*.79-pepper*.78);
+      #endif
       float growth=(1.-fresh)*smoothstep(.29,.46,stain.g+max(n.y,0.)*.072);
       matrix=mix(matrix,vec3(.86,.9,.6)*stain.g*stain.g,growth*.92);
       matrix*=.63+1.29*stain.g;
@@ -68,7 +83,9 @@ export const bumped = (n) => `{
         float away=vViewPosition.z;
         vec3 w=${n}*${n}; w=w*w; w/=max(.001,w.x+w.y+w.z);
         vec3 bump=planeMix(bumpStone,rockP*.41,w)-.5;
-        if(away<60.) bump=bump*1.15+(planeMix(bumpStone,rockP*1.63+.3,w)-.5)*.8*(1.-smoothstep(25.,60.,away));
+        #ifndef FAR
+        if(away<min(60.,FADE)) bump=bump*1.15+(planeMix(bumpStone,rockP*1.63+.3,w)-.5)*.8*(1.-smoothstep(25.,min(60.,FADE),away));
+        #endif
         bump*=1.-smoothstep(60.,260.,away)*.6;
         bump-=${n}*dot(bump,${n});
         normal=normalize(normal+(viewMatrix*vec4(bump,0.)).xyz);
@@ -94,9 +111,11 @@ export const weathering = `
     rock*=mix(vec3(1.2,.87,.77),mix(vec3(1.01,.98,.95),vec3(.76,.78,.8),smoothstep(.5,.82,kind)),smoothstep(.1,.45,kind));
     // Long exposed rock pales to a pinkish grey, as on the bank above Gagarina.
     rock=mix(mix(vec3(1.05,.995,.955)*dot(rock,vec3(.3,.55,.15)),rock,.62)*1.3,rock,cut);
+    #ifndef FAR
     // Hairline cracks wander across the blocks.
     float trace=abs(planeMix(crust,p*.23+.4,w).r-.36);
-    rock*=1.-.5*(1.-smoothstep(.002,.012,trace))*(1.-smoothstep(12.,60.,dist));
+    rock*=1.-.5*(1.-smoothstep(.002,.012,trace))*(1.-smoothstep(12.,min(60.,FADE),dist));
+    #endif
     float pale=(1.-cut)*(.45+.55*side)*smoothstep(.36,.5,soft+.35*(cloud-.35))*(1.-seep);
     rock=mix(rock,vec3(.4,.425,.375)*(.55+1.3*fleck),pale*.5);
     float damp=clamp(.55*ledge+.85*low+.5*smoothstep(.1,.8,n.y)-.12*n.x-.1*n.z,0.,1.4);
@@ -156,6 +175,8 @@ function stone(seed, sharp) {
     g.setAttribute('position', new T.Float32BufferAttribute(corners, 3))
     g.setIndex(faces)
     g.computeVertexNormals()
+    // The plain shape keeps its shared corners. Its pixels find the flat of each face themselves.
+    if (soft === undefined) return g
     const face = g.toNonIndexed(), smooth = face.attributes.normal.array.slice()
     face.computeVertexNormals()
     const normals = face.attributes.normal.array
@@ -166,7 +187,7 @@ function stone(seed, sharp) {
   const ring = (i) => points.slice(i * segments, (i + 1) * segments)
   return {
     near: build([skirt, ring(0), ring(1), ring(2), ring(3)], 1, sharp ? 0.22 : 0.86),
-    far: build([skirt, ring(1), ring(3)], 2, sharp ? 0.22 : 0.7),
+    far: build([skirt, ring(1), ring(3)], 2),
   }
 }
 
@@ -189,6 +210,7 @@ const variants = 'attribute vec3 position1,position2,position3,normal1,normal2,n
 
 function together(shapes) {
   const geo = new T.BufferGeometry()
+  geo.setIndex(shapes[0].far.index)
   geo.boundingBox = new T.Box3()
   shapes.forEach(({ far }, i) => {
     for (const name of ['position', 'normal']) geo.setAttribute(name + (i || ''), far.attributes[name])
@@ -222,16 +244,18 @@ function stoneGroups(list) {
 
 // Stones narrower than this are drawn from the plain shapes at every distance.
 export const rubbleSize = 0.59
+// The detailed copies stand within this many metres. Small stones have a narrower ring.
+const detail = 62, ring = (r) => detail * Math.min(3, 0.45 + 0.4 * r)
 export function graniteField(scene, data, H, season, assets, roads, stones, fallen = []) {
   // Stones close to the walker use the full shape. The shader folds away their
   // plain copies inside the same ring: centre x and z, then the radius.
   const zone = { value: new T.Vector3() }
-  const mat = new T.MeshLambertMaterial(), plain = new T.MeshLambertMaterial()
-  const surface = (near) => (s) => {
+  const mat = new T.MeshLambertMaterial(), plain = new T.MeshLambertMaterial(), chips = new T.MeshLambertMaterial()
+  const surface = (near, far) => (s) => {
     minerals(s, assets)
     s.uniforms.season = season
     s.uniforms.zone = zone
-    const common = 'varying vec3 stoneLook;\n'
+    const common = 'varying vec3 stoneLook;\n' + (near ? '' : 'varying float soft;\n')
     s.vertexShader =
       common +
       'uniform vec3 zone;\n' +
@@ -239,7 +263,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
       s.vertexShader
         .replace(
           '#include <beginnormal_vertex>',
-          near ? '#include <beginnormal_vertex>' : `float kind=instanceColor.b; vec3 objectNormal=${pick('normal')};`,
+          near ? '#include <beginnormal_vertex>' : `float kind=instanceColor.b; vec3 objectNormal=${pick('normal')}; soft=kind<1.5?.7:.22;`,
         )
         .replace(
         '#include <begin_vertex>',
@@ -248,13 +272,14 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
       rockP=(instanceMatrix*vec4(transformed,1.)).xyz;
       rockN=inverseTransformDirection(transformedNormal,viewMatrix);
       stoneLook=vec3(instanceColor.r,instanceColor.g,transformed.y);
-      ${near ? '' : `// Close to the walker the detailed copy stands in. Rubble has no such copy.
+      ${!far ? '' : `// Close to the walker the detailed copy stands in.
       float reach=length(instanceMatrix[0].xz);
-      if(reach>=${rubbleSize}&&distance(instanceMatrix[3].xz,zone.xy)<zone.z*min(3.,.45+.4*reach))
+      if(distance(instanceMatrix[3].xz,zone.xy)<zone.z*min(3.,.45+.4*reach))
         transformed=vec3(0.,-1.85,0.);`}
     `,
       )
     s.fragmentShader =
+      `#define FADE ${ring(rubbleSize).toFixed(1)}\n` + (far ? '#define FAR\n' : '') +
       common +
       'uniform vec3 season;\n' +
       s.fragmentShader
@@ -262,6 +287,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
           '#include <color_fragment>',
           `
       vec3 stoneN=normalize(rockN);
+      ${near ? '' : 'stoneN=normalize(mix(normalize(cross(dFdx(rockP),dFdy(rockP))),stoneN,soft));'}
       float dist=vViewPosition.z;
       vec3 stone=granite(rockP,stoneN,stoneLook.r*.8,season.z,dist);
       float wander=texture2D(fragments,rockP.xz*.7+rockP.y*.31).g;
@@ -272,13 +298,16 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
       diffuseColor.rgb=stone*stoneLook.g;
     `,
         )
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${bumped('stoneN')}`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      ${near ? '' : 'normal=normalize((viewMatrix*vec4(stoneN,0.)).xyz);'}\n${bumped('stoneN')}`)
         .replace('void main() {', weathering + 'void main() {')
   }
   mat.onBeforeCompile = surface(true)
-  plain.onBeforeCompile = surface(false)
+  plain.onBeforeCompile = surface(false, true)
+  chips.onBeforeCompile = surface(false, false)
   mat.customProgramCacheKey = () => 'stone'
   plain.customProgramCacheKey = () => 'plain stone'
+  chips.customProgramCacheKey = () => 'rubble'
   const shapes = [stone(1489), stone(80534), stone(34498, true), stone(907, true)]
   const plainShapes = together(shapes)
   const depth = new T.MeshDepthMaterial()
@@ -419,7 +448,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     const small = list[0].r === undefined
     // Largest first, so that a distant group can leave out stones too small to see.
     if (!small) list.sort((a, b) => b.r - a.r)
-    const mesh = new T.InstancedMesh(plainShapes, plain, list.length)
+    const mesh = new T.InstancedMesh(plainShapes, small ? chips : plain, list.length)
     list.forEach(({ matrix, cut, tone, shape }, i) => {
       mesh.setMatrixAt(i, matrix)
       mesh.setColorAt(i, new T.Color(cut, tone, shape))
@@ -439,8 +468,8 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
         const { x, z } = camera.position
         const dx = Math.max(0, left - x, x - right), dz = Math.max(0, back - z, z - front)
         const depth = Math.max(Math.hypot(dx, dz), center.distanceTo(camera.position) - radius) / camera.projectionMatrix.elements[5]
-        // Radius in metres of a stone about a pixel wide.
-        const limit = depth / Math.max(850, renderer.domElement.height)
+        // Radius in metres of a stone about a pixel and a half wide.
+        const limit = 1.6 * depth / Math.max(850, renderer.domElement.height)
         let low = 0, high = total
         while (low < high) {
           const middle = (low + high) >> 1
@@ -464,7 +493,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     scene.add(mesh)
     return mesh
   })
-  const detail = 62, tint = new T.Color()
+  const tint = new T.Color()
   let visit = 0
   function focus(x, z) {
     if (Math.hypot(x - zone.value.x, z - zone.value.y) < 9 && zone.value.z) return
@@ -479,7 +508,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
           if (rock.seen === visit) continue
           rock.seen = visit
           const e = rock.matrix.elements
-          if (Math.hypot(e[12] - x, e[14] - z) < detail * Math.min(3, 0.45 + 0.4 * rock.r)) found[rock.shape].push(rock)
+          if (Math.hypot(e[12] - x, e[14] - z) < ring(rock.r)) found[rock.shape].push(rock)
         }
     close.forEach((mesh, i) => {
       const list = found[i]

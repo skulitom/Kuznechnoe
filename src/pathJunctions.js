@@ -6,7 +6,8 @@ import { gravelWidth } from './roadSurface.js'
 // Record the actual strips, after local reroutes, width changes and grading.
 // Each half-edge points away from its shared centre. A bend inside one strip
 // already has a continuous texture and a miter, so leave it alone.
-export function pathNetwork() {
+// `wooded` tells where a path runs under trees.
+export function pathNetwork(wooded) {
   const nodes = new Map()
   const paved = new Map(), wide = 16
   // How far a line carries on in much the same direction.
@@ -134,7 +135,12 @@ export function pathNetwork() {
       const mouth = a.filter(r => r.surface === 'asphalt').length > 1 ? 1.3 : 0
       const radius = Math.min(reach + mouth, 10)
       if (a === node.arms) a = [...a, ...beside(node, radius)]
-      for (const arm of a) if (arm.past) height = Math.max(height, arm.height)
+      for (const arm of a) {
+        if (arm.past) height = Math.max(height, arm.height)
+        if (arm.surface !== 'foot' || !wooded) continue
+        const at = Math.min(arm.length, 4)
+        arm.wood = [.25, .5, .75, 1].filter(t => wooded(node.x + t * at * arm.dx, node.z + t * at * arm.dz)).length / 4
+      }
       joins.push({ ...node, arms: a, height, through, radius, core: half + 0.6 + mouth })
     }
     return joins
@@ -183,6 +189,7 @@ const soil = {
   foot: [0.312, 0.248, 0.185],
   asphalt: [0.218, 0.205, 0.19],
 }
+const litter = [.175, .124, .084]
 
 export function junctionSurface(joins, { scene, H, Batch, assets, season }) {
   if (!joins.length) return
@@ -215,7 +222,10 @@ export function junctionSurface(joins, { scene, H, Batch, assets, season }) {
       // The pale red road by the highway, coloured the same way in its strip.
       const u = x - 1184.7, v = z - 60.9
       const pale = surface === 'red' && .93356 * u + .35843 * v > -95 && .93356 * v - .35843 * u > 221
-      const earth = pale ? [.375, .283, .255] : soil[surface]
+      // Crushed granite on the quarry roads, and needles on the paths under trees.
+      const granite = surface === 'gravel' && (arm.tone & 255) > (arm.tone >> 16) * 1.1
+      const earth = pale ? [.375, .283, .255] : granite ? [.29, .266, .253] :
+        soil[surface].map((c, k) => c + (arm.wood ?? 0) * (litter[k] - c))
       rows.set(surface === 'asphalt' ? [side, +inside, 0, track] : [...earth, track], at + 4)
     })
     const point = (a, b) => [x + a, z + b, a, b]

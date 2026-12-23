@@ -23,6 +23,10 @@ import { eastWood } from './eastWood.js'
 import { eastGrade, fillBlocks, pineDistance, ridgeOpening, woodlandRoad } from './eastRidge.js'
 import { pathDistance, sandDistance, trailX } from './ridgeClearings.js'
 import { hollowBlocks } from './hollowPlan.js'
+import { hikeBlocks, hikeClearing, hikeFloor, hikeHeath } from './hikePlan.js'
+import { hike } from './hike.js'
+import { covers, patch } from './patches.js'
+import { plantQuarryWood } from './quarryWood.js'
 import { gradeServiceYard } from './novostroyekPlan.js'
 import { gradeSquare } from './plazas.js'
 import { gradeStadium } from './stadiumPlan.js'
@@ -262,12 +266,18 @@ export async function createWorld(canvas, townData, progress) {
   const cliffTop = (x, z) => crags.level(x, z, H(x, z))
   const churchBrow = outcrop(scene, browSite, cliffTop, season, assets)
   const cragLevel = (x, z, ground) => churchBrow(x, z, crags.level(x, z, ground))
-  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(),
+  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(),
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
       Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r))])
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)
   const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze, (x, z) => cragLevel(x, z, H(x, z)))
+  const showHike = hike(scene, H, assets, plants, roads, season, overcast)
+  const ofKind = (kind) => {
+    const list = data.areas.filter(a => a[0] === kind).map(patch)
+    return (x, z) => list.some(p => covers(p, x, z))
+  }
+  const trackBerries = plantQuarryWood({ H, plants, marsh: ofKind(3), scrub: ofKind(2), blocked: (x, z, gap) => roads.blocked(x, z, null, gap) })
   await landscape.ready()
   await progress.stage('forest')
   // The graphics card can prepare these during the planting. The two photos
@@ -286,7 +296,7 @@ export async function createWorld(canvas, townData, progress) {
       onHospital(x, z, 1.3) || onRestHouse(x, z, 0.4) ||
       onFireStation(x, z, 1.3) || fireStationPlot(x, z) ||
       onCorner(x, z, 1.3) || cornerPlot(x, z) || onPineRoad(x, z, 0.5) || farmClearing(x, z) || onMilka(x, z, 0.5) ||
-      bog.opening(x, z) ||
+      bog.opening(x, z) || hikeClearing(x, z) ||
       streams.inside(x, z, 1.05) ||
       mask[i + 1] > 58 ||
       mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 118
@@ -294,7 +304,7 @@ export async function createWorld(canvas, townData, progress) {
   }
   function floor(x, z) {
     const ground = streams.floor(x, z, works.level(x, z))
-    const rock = rockFloor(x, z, cragLevel(x, z, ridges(x, z, ground)))
+    const rock = hikeFloor(x, z, rockFloor(x, z, cragLevel(x, z, ridges(x, z, ground))), H)
     const track = railway.floor(x, z, crossingFloor(x, z, rock))
     return stationFloor(x, z, stairHeight(x, z, track))
   }
@@ -330,7 +340,7 @@ export async function createWorld(canvas, townData, progress) {
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, cleared)
   plants.heath = [...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop),
-    ...heath([hollowHeath], null, H)]
+    ...heath([hollowHeath], null, H), ...heath([hikeHeath], null, H), ...trackBerries]
   const patches = plantPatches(plants, roads, cleared, streams.inside)
   const atlas = plantAtlas()
   const wild = wildPlants(scene, patches, season, overcast, breeze, small, atlas)
@@ -467,8 +477,12 @@ export async function createWorld(canvas, townData, progress) {
       const motion = tremor(blast)
       if (motion) {
         camera.translateX(motion.x)
+        camera.translateZ(motion.z)
         camera.position.y += motion.y
-        camera.rotateX(motion.pitch)
+        // Binoculars would blow the same shake up out of all proportion.
+        const steady = Math.min(1, Math.sqrt(fov / 60))
+        camera.rotateY(steady * motion.yaw)
+        camera.rotateX(steady * motion.pitch)
         camera.rotateZ(motion.roll)
       }
     }
@@ -502,6 +516,7 @@ export async function createWorld(canvas, townData, progress) {
     railway.update(camera.position, camera)
     rockFloor.showRubble(camera.position)
     cliffs.focus(camera.position)
+    showHike.update(camera.position)
     updateTrain(camera.position, state, camera.projectionMatrix.elements[5] * Math.max(1, canvas.height / 1080))
     updateMarket(camera.position, state, reduced ? null : time)
     updateSunShop(camera.position, state)
