@@ -6,6 +6,9 @@ import { carried } from './items.js'
 import { fits, lostPlay } from './lostPlan.js'
 import { palPlay } from './pals.js'
 import { heavyPlay } from './heavy.js'
+import { angelPlay } from './angels.js'
+import { footing } from './footing.js'
+import { onRink } from './centralPlan.js'
 import { choose } from './offers.js'
 import { outings } from './outings.js'
 import { makePhone } from './phone.js'
@@ -215,6 +218,7 @@ let player,
   pals,
   finds,
   heavy,
+  angels,
   points,
   // Keep eating berries while the button is down.
   nibbling = false,
@@ -1244,6 +1248,7 @@ function letGo() {
   campfire?.release()
   snow?.releaseSparkler()
   spray?.release()
+  angels?.release()
 }
 // The button or finger is up. A ball flies then, and everything else stops.
 let lobbing = false
@@ -1499,6 +1504,11 @@ const providers = [
     return what && { kind: 'bar', what, off: roomy }
   },
   () => !s.seat && s.mode === 'walk' && !s.binoculars && s.worn?.length && { kind: 'burs', what: s.worn.length, off: near },
+  // Only when there is nothing else to do.
+  () => {
+    const what = angels?.target()
+    return what && { kind: 'snow', what, off: Infinity }
+  },
 ]
 function offer() {
   if (s.mode !== 'walk' || !player) return
@@ -1550,6 +1560,11 @@ function interact() {
   else if (kind === 'ware') shop()
   else if (kind === 'dish') cook()
   else if (kind === 'burs') takeOffBurs()
+  else if (kind === 'snow') {
+    if (!angels.use(what)) return
+    el('status').hidden = true
+    standStill()
+  }
   else if (kind === 'seat') {
     const rising = !!s.seat
     if (!player.toggleSeat(friends.others) || rising) return
@@ -1585,7 +1600,7 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = offer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), seat = is('seat'), bar = is('bar'), burs = is('burs'), pal = is('pal'), find = is('find'), load = is('heavy')
+    dish = is('dish'), seat = is('seat'), bar = is('bar'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy')
   button.toggleAttribute('hidden', !here || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
@@ -1596,7 +1611,7 @@ function syncDoor() {
   else button.removeAttribute('title')
   button.classList.toggle('pet', !!cat || !!secret)
   button.classList.toggle('switch', !!secret)
-  button.classList.toggle('bench', !!seat || !!bar)
+  button.classList.toggle('bench', !!seat || !!bar || !!snowy)
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
   if (load) {
@@ -1649,6 +1664,9 @@ function syncDoor() {
     const name = s.hang ? tr('Подтянуться', 'Pull up') + (bar.count ? ' · ' + bar.count : '') : tr('Повиснуть', 'Hang on')
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(BicepsFlexed, 17) + name
+  } else if (snowy) {
+    const name = tr('Упасть в снег', 'Fall back in the snow')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Snowflake, 17) + name
   } else if (cat || seat || secret) {
     const name = secret ? tr('Нажать на знак', 'Press the mark') : cat ? meals?.treat() ? tr('Угостить ' + cat.ru, 'Give ' + cat.name + ' some') : tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
       : s.seat ? s.seat.lying ? tr('Встать', 'Get up') : tr('Встать', 'Stand up')
@@ -2111,6 +2129,11 @@ function primaryAction(aim) {
     if (snow.lightSparkler(bag)) dirty = true
     return
   }
+  // Another stroke of the arms and legs.
+  if (s.seat?.snow && !heldItem(s)) {
+    if (angels.press()) dirty = true
+    return
+  }
   if (s.rocket || (!s.snowball && fireworkShow.target())) return rocketAction('launch')
   const action = s.season === 3 && snow.use()
   if (!action) {
@@ -2334,7 +2357,7 @@ function navigate() {
         lockMouse()
       } else layer.setPointerCapture(e.pointerId)
       // A finger held still keeps eating. Moving it only looks around.
-      const chews = layer === canvas && s.mode === 'walk' && !mouse && (s.food || mouthful[s.finds])
+      const chews = layer === canvas && s.mode === 'walk' && !mouse && (s.food || mouthful[s.finds] || (s.seat?.snow && !heldItem(s)))
       fingers.set(e.pointerId, {
         spark,
         points,
@@ -2780,6 +2803,10 @@ async function start() {
   kitchen = cookPlay({ s, bag, fits: room, hold: putInHand, sound: ambience.forage })
   heavy = heavyPlay({ s, player, reduced, friends: () => friends?.others ?? [], guest: () => !!friends && !friends.schedulesBlasts,
     empty: () => putInHand(null), sound: ambience.forage, fires: campfire.around, feed: campfire.feed })
+  const underfoot = footing(data), softly = new Set(['grass', 'leaves', 'litter', 'earth', 'sand', 'bog'])
+  angels = angelPlay({ s, player, reduced, friends: () => friends?.others ?? [], fires: campfire.around, guest: () => !!friends && !friends.schedulesBlasts,
+    soft: (x, z) => !indoors(x, z) && (!!player.waterAt(x, z) || !onRink(x, z) && softly.has(underfoot({ x, z, season: s.season }, false, player.stand(x, z)))),
+    send: text => friends.tellAngel(text), ask: text => friends.askAngel(text), empty: () => putInHand(null), sound: ambience.forage, puff: snow.puff })
   s.pack = bag.pack
   finds = world && lostPlay({ s, player, bag, ground: world.terrain })
   tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
@@ -2824,6 +2851,7 @@ async function start() {
     },
     fires: () => campfire,
     heavy: () => heavy,
+    angels: () => angels,
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
@@ -2917,6 +2945,7 @@ async function start() {
     if (tosses.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (pals.step(dt)) dirty = true
     if (heavy.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    if (angels.step(dt)) dirty = true
     if (kitchen.step(dt) && s.mode === 'walk') dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (world?.sloshing && s.mode === 'walk') dirty = true
@@ -2994,7 +3023,7 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player)
       if (dirty) {
         const cat = syncDoor()
         syncAim(cat)
@@ -3097,6 +3126,7 @@ async function start() {
               nature: ambience.status(),
               quarry: { event: quarry.event, cooldown: quarry.cooldown, cameraMotion: !reduced },
               snow: snow.status(),
+              angels: angels.list.length,
               cat: world.cats.status(s, player.surface),
               cats: world.cats.locations(s),
               snakes: world.snakes.status(s),

@@ -11,7 +11,6 @@ export const schoolRow = new Map([
   [146972226, 8],
   [137880257, 9],
 ])
-export const dormitory = 39472086
 // The part of a window picture that can light up at night: middle and size.
 const glass = [0.5, 0.5, 1, 1]
 // Windows inside the pictures of the end walls: share of the wall's length, width and sill.
@@ -155,112 +154,6 @@ export function schoolHomes(side, skin) {
           1,
           1,
         )
-  }
-  if (id === dormitory) {
-    // Five storeys under a flat coping. A narrow single stack faces the
-    // meadow. The west wall has two service doors below staggered landings.
-    const mid = L / 2
-    mortar(
-      6,
-      end
-        ? [
-            [743, 138],
-            [933, 174],
-            [933, 445],
-            [743, 435],
-          ]
-        : [
-            [613, 253],
-            [633, 237],
-            [633, 323],
-            [613, 338],
-          ],
-      end ? 4.29 : 2.45,
-      end ? 5.51 : 3.51,
-    )
-    if (end) {
-      photo(
-        6,
-        [
-          [705, 30],
-          [1267, 162],
-          [1267, 719],
-          [705, 720],
-        ],
-        0,
-        L,
-        3.31,
-        top,
-        0.025,
-        10,
-        8,
-      )
-      photo(
-        6,
-        [
-          [974, 614],
-          [1016, 616],
-          [1016, 706],
-          [974, 705],
-        ],
-        mid - 0.489,
-        0.978,
-        1,
-        2.95,
-        0.029,
-      )
-      sill(mid, 1.04, 0.84)
-      tube([0, 3.22, 0.1], [L, 3.08, 0.1], 0.039, 0x56504d)
-    } else {
-      const rooms = [
-        [
-          [639, 207],
-          [673, 182],
-          [673, 276],
-          [639, 298],
-        ],
-        [
-          [586, 253],
-          [614, 230],
-          [614, 316],
-          [586, 337],
-        ],
-        [
-          [639, 354],
-          [673, 333],
-          [673, 424],
-          [639, 443],
-        ],
-        [
-          [585, 388],
-          [613, 373],
-          [613, 455],
-          [585, 472],
-        ],
-        [
-          [639, 626],
-          [673, 617],
-          [673, 700],
-          [639, 707],
-        ],
-      ]
-      for (let j = 0; j < 22; j++) {
-        const u = ((j + 0.5) * L) / 22,
-          landing = j === 5 || j === 15
-        for (let k = 0; k < 5; k++) {
-          if (!k && ((landing && !doors.length) || doors.some((d) => Math.abs(d.u - u) < 1.95))) continue
-          const low = 1.09 + 2.945 * k - (landing ? 0.89 : 0)
-          photo(6, rooms[(j * 3 + k + Math.floor(j / 3)) % 5], u - 0.782, 1.564, low, low + 1.73, 0.047, 3, 3)
-          sill(u, low, 1.47)
-        }
-        if (landing && !doors.length) entry(u, 23, { d: 1.25, w: 1.78, canopy: 0x726f6a })
-        if (j % 2 === 0) box(u, 14.96, 0.035, 0.39, 0.46, 0.052, 0x3f3936)
-      }
-      for (const { u } of doors) entry(u, 21, { w: 1.87, d: 1.62 })
-      for (const u of [L * 0.25, L * 0.73]) box(u, eaves + 0.45, -4, 2.8, 0.97, 1.54, 0x93918d)
-      tube([0, 3.08, 0.12], [L, 3.22, 0.12], 0.035)
-    }
-    return
   }
   if (plaster) {
     if (end && forward && no === 3)

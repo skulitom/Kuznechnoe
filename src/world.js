@@ -23,6 +23,7 @@ import { atmosphere, lightScene, outdoorMaterials, skyUpdates } from './atmosphe
 import { precipitation } from './precipitation.js'
 import { trackTexture } from './lakeWinter.js'
 import { snowView } from './snowView.js'
+import { angelView } from './angelView.js'
 import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
 import { fitPonds, pondBlocks, pondGreens } from './pondPlan.js'
@@ -490,6 +491,7 @@ export async function createWorld(canvas, townData, progress) {
   drawUrns(scene, H)
   const showNotes = notesView(scene, reduced), showLost = lostView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
   const showSnow = snowView(scene, camera, roads, reduced)
+  const showAngels = angelView(scene, { reduced, ready: model => addVisitor(model) })
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
   const showThings = thingView(scene, reduced), showCooking = cookView(scene, reduced)
@@ -551,7 +553,7 @@ export async function createWorld(canvas, townData, progress) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -618,6 +620,7 @@ export async function createWorld(canvas, townData, progress) {
       camera.rotateZ(kick.roll)
     }
     showSnow(state, snow, !state.wave && !state.binoculars && !cats.petting, slot)
+    showAngels(state, angels, player, slot, time)
     spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
     showThings(things, mode === 'walk' ? camera.position : null, time)
@@ -708,11 +711,17 @@ export async function createWorld(canvas, townData, progress) {
     if (small) for (const strokes of unpainted()) await inSlices(strokes)
     prepareSeasons()
   }
+  function addVisitor(model) {
+    visitors.push(model)
+    scene.add(model)
+    // Friends stay out of sight until their first step arrives.
+    if (parallel) renderer.compile(model, camera, scene)
+  }
   function hands() {
     showWave ??= waveView(camera)
     showPoints ??= pointView(scene, camera, distance, reduced)
     showSplash ??= splashView(scene, reduced)
-    return [showSnow.furnish(), camera, showPoints.group, showSplash.group]
+    return [showSnow.furnish(), showAngels.furnish(), camera, showPoints.group, showSplash.group]
   }
   function resize() {
     renderer.setPixelRatio(software ? 0.55 : budget.fit(sharpest()))
@@ -771,12 +780,7 @@ export async function createWorld(canvas, townData, progress) {
     hearthSpot,
     surfaces: surfaces(scene),
     data,
-    addVisitor(model) {
-      visitors.push(model)
-      scene.add(model)
-      // Friends stay out of sight until their first step arrives.
-      if (parallel) renderer.compile(model, camera, scene)
-    },
+    addVisitor,
     H: floor,
     terrain: H,
     nature: { brush: thickets(bushes), frozen: streams.frozen },

@@ -214,6 +214,16 @@ const recipes = {
   toast: { level: 0.022, reach: 4, seconds: 2.2, paint(w, r) {
     grains(w, rate, r, { at: 0.05, length: 2, count: 34, low: 1600, high: 5200, level: 0.4, decay: 900 })
   } },
+  // Sleeves and trousers brush once across dry snow.
+  sweep: { level: 0.05, reach: 14, seconds: 0.8, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.24, decay: 6.5, length: 0.78, hertz: 1500, q: 0.45, level: 1, rough: 0.6 })
+    puff(w, rate, r, { at: 0.05, attack: 0.28, decay: 8, length: 0.7, hertz: 4200, q: 0.5, level: 0.3, rough: 0.85 })
+  } },
+  // Somebody in a thick coat lands on their back in it.
+  flop: { level: 0.16, reach: 24, seconds: 0.6, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.014, decay: 17, length: 0.4, hertz: 150, q: 0.6, level: 1, rough: 0.3 })
+    puff(w, rate, r, { at: 0.006, attack: 0.03, decay: 11, length: 0.55, hertz: 1150, q: 0.45, level: 0.5, rough: 0.7 })
+  } },
 }
 export const forageSounds = Object.keys(recipes)
 

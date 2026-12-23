@@ -46,12 +46,12 @@ export function zaozyornayaStreet({ H, V, frame, rod, cable, solid, tops, strip,
   const soil = new Batch()
   let seed = 86111030
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const { wire } = roadFurniture({ H, V, frame, rod, cable, solid, plants }, spot)
+  const { wire, heap } = roadFurniture({ H, V, frame, rod, cable, solid, plants }, spot)
   const at = (x, z, a = 0) => frame(x, H(x, z), z, a)
 
   poles({ H, V, at, rod, wire })
   oldWillow({ H, at, rod, plants }, rand)
-  mouth({ H, at, rod, heap: soil, plants, roadLookup }, rand)
+  mouth({ H, at, rod, heap, soil, plants, roadLookup }, rand)
   mintGable({ H, frame, garageBatches })
   board({ at, rod })
   for (const { points, width } of pads) strip(gravel, points, width, .066, 0xb9a193)
@@ -256,21 +256,8 @@ function oldWillow({ H, at, rod, plants }, rand) {
 }
 
 // The heap of red grit, the stump and the pile of cut branches.
-function mouth({ H, at, rod, heap, plants, roadLookup }, rand) {
-  const { local } = at(grit.x, grit.z, grit.a), sides = 18
-  let prev
-  for (const [r, h] of [[1.06, -.12], [.94, .1], [.7, .56], [.4, .86], [.15, 1], [0, 1.02]]) {
-    const ring = Array.from({ length: sides }, (_, j) => {
-      const t = j * 2 * PI / sides, scale = r * (1 + (rand() - .5) * .2)
-      return local(grit.w * .5 * scale * cos(t), h * grit.h * (1 + .22 * sin(2 * t + 1)) + r * .05 * rand(), grit.d * .5 * scale * sin(t))
-    })
-    if (prev) for (let j = 0; j < sides; j++) {
-      const k = (j + 1) % sides, tone = [0x80574c, 0x835a4f, 0x7d554a][floor(3 * rand())]
-      if (r) heap.face([prev[j], prev[k], ring[k], ring[j]], tone)
-      else heap.face([prev[j], prev[k], ring[j]], tone, null, [0, 1, 2])
-    }
-    prev = ring
-  }
+function mouth({ H, at, rod, heap, soil, plants, roadLookup }, rand) {
+  heap(at(grit.x, grit.z, grit.a), grit, soil, [0x80574c, 0x835a4f, 0x7d554a], rand)
   {
     const { local: p } = at(...stump)
     rod(p(0, -.2, 0), p(.02, .36, 0), .15, 0x5b4c3d)

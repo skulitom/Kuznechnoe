@@ -108,6 +108,8 @@ import { zelyonayaRoad, zelyonayaStreet } from './zelyonayaStreet.js'
 import { isLaneHouse } from './zelyonayaPlan.js'
 import { zaozyornayaRoad, zaozyornayaStreet } from './zaozyornaya.js'
 import { isLakeHouse, isLaneWire } from './zaozyornayaPlan.js'
+import { ladozhskayaRoad, ladozhskayaStreet } from './ladozhskaya.js'
+import { isLadozhskayaHouse } from './ladozhskayaPlan.js'
 import { southRoadside } from './southRoad.js'
 import { isRoadHouse, smoothTar } from './southRoadPlan.js'
 import { molodyozhnayaFences, molodyozhnayaRoad, molodyozhnayaStreet } from './molodyozhnayaStreet.js'
@@ -312,7 +314,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       return
     if (
       kind === 'kindergarten' ||
-      plots.has(id) || isLaneHouse(id) || isLakeHouse(id) || isRoadHouse(id) ||
+      plots.has(id) || isLaneHouse(id) || isLakeHouse(id) || isLadozhskayaHouse(id) || isRoadHouse(id) ||
       isGarage(id) ||
       id === shopId ||
       id === bathId ||
@@ -783,6 +785,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     if (molodyozhnayaRoad(line, name, w, { strip, asphalt, roads, footway, H })) continue
     if (zelyonayaRoad(line, name, w, { strip, gravel, footway, boulder })) continue
     if (zaozyornayaRoad(line, name, w, { strip, gravel, footway, asphalt, boulder })) continue
+    if (ladozhskayaRoad(line, name, w, { strip, asphalt, gravel })) continue
     if (schoolDrive(line, w, { strip, asphalt, roads })) continue
     if (courtRoad(line, w, { strip, asphalt, stationRoad, footway, gravel, roads, apron, H })) continue
     // The service drive turns into the gravel apron behind Solnishko.
@@ -1405,6 +1408,9 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   zelyonaya({ frame, H, rod, cable, solid, tops, plants, garageBatches, strip, gravel })
   zelyonayaStreet({ H, V, frame, rod, cable, solid, tops, apron, strip, gravel, plants, garageBatches, roadLookup })
   zaozyornayaStreet({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, scene, season })
+  ladozhskayaStreet({
+    data, H, V, frame, rod, cable, solid, tops, apron, asphalt, gravel, roads, strip, boulder, plants, petals, garageBatches, roadLookup, Batch, surface, scene, season, overcast,
+  })
   southRoadside({ data, frame, H, V, scene, rod, cable, solid, tops, plants, petals, surface, season, Batch, garageBatches, strip, gravel, roads, boulder })
   stationPlots({ frame, H, brick: redWalls, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
   if (data.buildings.some(([id]) => id === bendHouseId))

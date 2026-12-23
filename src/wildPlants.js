@@ -1,6 +1,7 @@
 import { mownLawn } from './gagarinaPlan.js'
 import { streetLawn, trodden } from './pionerskayaPlan.js'
 import { onLakePlots } from './zaozyornayaPlan.js'
+import { onLadozhskaya } from './ladozhskayaPlan.js'
 import { streetLawn as youthLawn, trodden as youthTrodden } from './molodyozhnayaPlan.js'
 import { trodden as jubileeTrodden } from './yubileynayaPlan.js'
 import * as T from 'three'
@@ -176,7 +177,7 @@ export function plantPatches(plants, roads, walks, wet) {
       const margin = trackMargin(x, z)
       const stand = floor(x / 3) * 2048 + floor(z / 3)
       const wild = t < 0.18 && h > 0.42 && margin > 1 && !wood.has(stand) &&
-        !centreMeadow(x, z) && !mownLawn(x, z) && !streetLawn(x, z) && !youthLawn(x, z) && !onLakePlots(x, z) && !nearSlab(x, z, 3.4) && !roads.blocked(x, z, null, 1.15)
+        !centreMeadow(x, z) && !mownLawn(x, z) && !streetLawn(x, z) && !youthLawn(x, z) && !onLakePlots(x, z) && !onLadozhskaya(x, z) && !nearSlab(x, z, 3.4) && !roads.blocked(x, z, null, 1.15)
       let kind, size
       if (wild) {
         kind = u < 0.42 ? 'pine' : 'brush'

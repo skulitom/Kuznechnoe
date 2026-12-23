@@ -14,7 +14,7 @@ import './together.css'
 
 const el = (id) => document.getElementById(id)
 
-export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy }) {
+export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   // Friends who come back after a refresh are not announced one by one.
@@ -231,6 +231,11 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       return onFire(text, pose)
     },
     fireNews: () => fires().news(),
+    onAngel(text, pose) {
+      invalidate()
+      return pose ? angels().requested(text, pose) : angels().receive(text)
+    },
+    angelNews: () => angels().news(),
     onHeavy: text => heavy().match(text),
     heavyNow: () => heavy().row(),
     onDoor(i, way, slot) {
@@ -587,14 +592,15 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   }
   // Alone too: a refresh leaves the town as it was.
   function keepWorld() {
-    if (world) keepTown({ items: party.lying(), doors: doors.row(), fires: fires().keep(), heavy: heavy().row(), planted: writePlanted(s.planted ?? []) })
+    if (world) keepTown({ items: party.lying(), doors: doors.row(), fires: fires().keep(), heavy: heavy().row(), angels: angels().news(), planted: writePlanted(s.planted ?? []) })
   }
   function returnWorld() {
-    const { items, doors: row, fires: lit, heavy: moved, planted } = lastTown()
+    const { items, doors: row, fires: lit, heavy: moved, angels: made, planted } = lastTown()
     party.layOut(items)
     if (readDoors(row)) doors.match(row, true)
     fires().rekindle(lit)
     if (typeof moved === 'string') heavy().match(moved)
+    angels().restore(made)
     if (typeof planted === 'string') s.planted = readPlanted(planted) ?? []
   }
   function keepSession() {
@@ -649,6 +655,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     clear: party.clear,
     tellFire: party.tellFire,
     askFire: party.askFire,
+    tellAngel: party.tellAngel,
+    askAngel: party.askAngel,
     pickUp: party.pickUp,
     get drops() { return party.drops },
     blast: party.blast,
