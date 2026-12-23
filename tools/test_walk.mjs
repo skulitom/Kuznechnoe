@@ -8387,6 +8387,13 @@ test('morning and evening reverse the sun direction, mist clears above town and 
   show('thunderstorm', 'night', { lightning })
   assert.ok(uniforms.daylight.value.b > rainLight)
   assert.equal(uniforms.lightning.value.w, .9)
+  // The haze alone takes far hills into the sky on foot. Fog would leave them darker than it.
+  show('clear', 'night', { mode: 'walk' })
+  assert.equal(scene.fog.density, 0)
+  show('clear', 'daytime', { mode: 'walk' })
+  assert.ok(scene.fog.density > 0)
+  show('clear', 'night', { mode: 'aerial', r: 700 })
+  assert.ok(scene.fog.density > 0)
   show('mist')
   assert.equal(uniforms.lightning.value.w, 0)
   const near = uniforms.air.value.x
