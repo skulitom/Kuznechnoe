@@ -1,6 +1,7 @@
 import { Object3D, Vector3, WebGLRenderTarget } from 'three'
 import { inSlices } from './frameBudget.js'
 import { pendingPaint, strokesOf, unpainted } from './latePaint.js'
+import { sendSheet } from './sheetUpload.js'
 
 const plain = Object3D.prototype
 
@@ -76,9 +77,9 @@ export async function drawLater(renderer, scene, camera, streets, rooms = [], fr
           prepared.add(material)
           for (const map of [material.map, material.emissiveMap]) {
             if (!map?.version || map.isVideoTexture || map.isRenderTargetTexture || prepared.has(map)) continue
-            await rest()
-            renderer.initTexture(map)
             prepared.add(map)
+            await rest()
+            for (const _ of sendSheet(renderer, map)) await rest()
           }
         }
       }

@@ -6,7 +6,7 @@ import { groundCrew } from '../src/groundCrew.js'
 import { buffersOf, groundTiles } from '../src/groundTiles.js'
 import { sampler } from '../src/paving.js'
 import { roadIndex } from '../src/roads.js'
-import { quickSheets, upend } from '../src/sheetUpload.js'
+import { discard, quickSheets, sendSheet, upend } from '../src/sheetUpload.js'
 import { channels } from '../src/streams.js'
 
 const read = path => readFileSync(new URL('../public/' + path, import.meta.url))
@@ -39,29 +39,40 @@ test('a sheet turned upside down keeps every pixel, for odd and even heights', (
   }
 })
 
-test('only a painted sheet in memory is read, and only where the browser reads true', t => {
-  class Sheet {
-    constructor(kept) { this.kept = kept; this.width = 1; this.height = 2 }
-    getContext() {
-      return { getContextAttributes: () => ({ willReadFrequently: this.kept }),
-        getImageData: () => ({ width: 1, height: 2, data: new Uint8ClampedArray([1, 1, 1, 1, 2, 2, 2, 2]) }) }
-    }
+// A graphics card that keeps its textures as plain rows, from the bottom up.
+function card() {
+  const state = { flip: true, premultiply: false, bound: null }
+  return { UNPACK_FLIP_Y_WEBGL: 'flip', UNPACK_PREMULTIPLY_ALPHA_WEBGL: 'premultiply', TEXTURE_BINDING_2D: 'bound', TEXTURE_2D: '2d', RGBA: 'rgba', UNSIGNED_BYTE: 'byte',
+    state, whole: [], log: [],
+    getParameter: name => state[name], pixelStorei(name, value) { state[name] = value },
+    bindTexture(_, texture) { state.bound = texture }, deleteTexture(texture) { this.log.push('delete ' + texture.name) },
+    generateMipmap() { this.log.push('blur ' + state.bound.name) },
+    texSubImage2D(...args) {
+      if (args.length === 7) return this.whole.push(args.at(-1))
+      const [, , , from, width, count, , , bytes] = args
+      assert.deepEqual([bytes.length, state.flip, state.premultiply], [width * count * 4, false, false])
+      state.bound.rows ??= []
+      for (let y = 0; y < count; y++) state.bound.rows[from + y] = [...bytes.subarray(y * width * 4, (y + 1) * width * 4)]
+      this.log.push(`${state.bound.name} ${from}+${count}`)
+    } }
+}
+class Sheet {
+  constructor(kept, width = 1, height = 2) { Object.assign(this, { kept, width, height }) }
+  getContext() {
+    return { getContextAttributes: () => ({ willReadFrequently: this.kept }),
+      getImageData: (_, top, width, height) => ({ width, height, data: Uint8ClampedArray.from({ length: width * height * 4 }, (_, i) => (top + 1 + Math.floor(i / width / 4)) % 256) }) }
   }
+}
+const send = (gl, sheet, format = 'rgba') => gl.texSubImage2D('2d', 0, 0, 0, format, 'byte', sheet)
+
+test('only a painted sheet in memory is read, and only where the browser reads true', t => {
   globalThis.HTMLCanvasElement = Sheet
   t.after(() => { delete globalThis.HTMLCanvasElement })
-  const card = () => {
-    const gl = { UNPACK_FLIP_Y_WEBGL: 'flip', UNPACK_PREMULTIPLY_ALPHA_WEBGL: 'premultiply', RGBA: 'rgba', UNSIGNED_BYTE: 'byte',
-      state: { flip: true, premultiply: false }, sent: [],
-      getParameter(name) { return this.state[name] }, pixelStorei(name, value) { this.state[name] = value },
-      texSubImage2D(...args) { this.sent.push([args.at(-1), this.state.flip, args.length]) } }
-    return gl
-  }
-  const kept = new Sheet(true), onCard = new Sheet(false), send = (gl, sheet, format = 'rgba') => gl.texSubImage2D(0, 0, 0, 0, format, 'byte', sheet)
-  const gl = card()
+  const kept = new Sheet(true), onCard = new Sheet(false), gl = card(), texture = { name: 'a' }
   quickSheets(gl, () => true)
+  gl.bindTexture('2d', texture)
   send(gl, kept)
-  const [[picture, flipped, count]] = gl.sent.splice(0)
-  assert.deepEqual([[...picture.data], flipped, count], [[2, 2, 2, 2, 1, 1, 1, 1], false, 7])
+  assert.deepEqual(texture.rows, [[2, 2, 2, 2], [1, 1, 1, 1]])
   assert.equal(gl.state.flip, true, 'the setting has to be back for the next picture')
   // Everything else goes the ordinary way.
   send(gl, onCard)
@@ -71,11 +82,86 @@ test('only a painted sheet in memory is read, and only where the browser reads t
   gl.state.premultiply = false
   gl.state.flip = false
   send(gl, kept)
-  assert.deepEqual(gl.sent.map(([sheet]) => sheet), [onCard, kept, kept, kept])
+  assert.deepEqual(gl.whole, [onCard, kept, kept, kept])
   const noisy = card()
   quickSheets(noisy, () => false)
   send(noisy, kept)
-  assert.equal(noisy.sent[0][0], kept)
+  assert.equal(noisy.whole[0], kept)
+})
+
+test('a large sheet goes over a few rows at a time, or at once when something draws with it', t => {
+  globalThis.HTMLCanvasElement = Sheet
+  t.after(() => { delete globalThis.HTMLCanvasElement })
+  const gl = card(), texture = name => ({ name })
+  quickSheets(gl, () => true)
+  // Three binds the new texture, sends its picture, asks for the smaller copies and lets go of it.
+  const renderer = { getContext: () => gl, initTexture({ texture, sheet }) {
+    gl.bindTexture('2d', texture)
+    send(gl, sheet)
+    gl.generateMipmap('2d')
+    gl.bindTexture('2d', null)
+  } }
+  const large = new Sheet(true, 1024, 704), all = Array.from({ length: 704 }, (_, y) => (704 - y) % 256)
+  const other = texture('other'), slow = texture('slow')
+  const steps = sendSheet(renderer, { texture: slow, sheet: large })
+  let pauses = 0
+  for (const _ of steps) {
+    if (pauses++) assert.equal(gl.state.bound, other, 'the walk goes on with its own textures')
+    gl.state.bound = other
+  }
+  assert.deepEqual(gl.log, ['slow 0+256', 'slow 256+256', 'slow 512+192', 'blur slow'])
+  assert.equal(pauses, 3)
+  assert.deepEqual(slow.rows.map(row => row[0]), all)
+  // Needed after the first part.
+  gl.log.length = 0
+  const needed = texture('needed'), rest = sendSheet(renderer, { texture: needed, sheet: large })
+  rest.next()
+  gl.bindTexture('2d', needed)
+  assert.deepEqual(gl.log, ['needed 0+256', 'needed 256+448', 'blur needed'])
+  assert.equal(gl.state.bound, needed)
+  assert.deepEqual(needed.rows.map(row => row[0]), all)
+  assert.ok(rest.next().done)
+  // Thrown away after the first part.
+  gl.log.length = 0
+  const gone = texture('gone'), last = sendSheet(renderer, { texture: gone, sheet: large })
+  last.next()
+  gl.deleteTexture(gone)
+  assert.ok(last.next().done)
+  assert.deepEqual(gl.log, ['gone 0+256', 'delete gone'])
+  // A bitmap keeps its rows as they are, and its memory until the last one is on the card.
+  gl.log.length = 0
+  globalThis.ImageBitmap = class extends Sheet { close() { this.closed = gl.log.length } }
+  t.after(() => { delete globalThis.ImageBitmap })
+  const bitmap = new ImageBitmap(true, 1024, 600), parts = []
+  const slowBitmap = card()
+  Object.assign(slowBitmap, { UNPACK_SKIP_ROWS: 'skip', texSubImage2D(...args) { parts.push([args.length, this.state.skip, args[3], args[5], args.at(-1) === bitmap]) } })
+  quickSheets(slowBitmap, () => true)
+  const sending = sendSheet({ getContext: () => slowBitmap, initTexture({ texture }) {
+    slowBitmap.bindTexture('2d', texture)
+    send(slowBitmap, bitmap)
+    slowBitmap.generateMipmap('2d')
+    slowBitmap.bindTexture('2d', null)
+    discard(bitmap)
+  } }, { texture: texture('bitmap') })
+  sending.next()
+  assert.equal(bitmap.closed, undefined)
+  for (const _ of sending);
+  assert.notEqual(bitmap.closed, undefined)
+  assert.deepEqual(parts, [[9, 0, 0, 256, true], [9, 256, 256, 256, true], [9, 512, 512, 88, true]])
+  assert.deepEqual([slowBitmap.state.skip, slowBitmap.log], [0, ['blur bitmap']])
+  // Outside a walk it goes over whole, just as three sends it.
+  const whole = new ImageBitmap(true, 1024, 600)
+  slowBitmap.bindTexture('2d', texture('whole'))
+  slowBitmap.texSubImage2D('2d', 0, 0, 0, 'rgba', 'byte', whole)
+  assert.equal(parts.at(-1)[0], 7)
+  // The smaller copies of one with an odd size would be rounded in another way.
+  gl.log.length = 0
+  assert.equal([...sendSheet(renderer, { texture: texture('odd'), sheet: new Sheet(true, 1024, 999) })].length, 0)
+  assert.deepEqual(gl.log, ['odd 0+999', 'blur odd'])
+  // A small one is not worth it.
+  gl.log.length = 0
+  assert.equal([...sendSheet(renderer, { texture: texture('small'), sheet: new Sheet(true, 512, 512) })].length, 0)
+  assert.deepEqual(gl.log, ['small 0+512', 'blur small'])
 })
 
 const terrain = read('geo/height.bin')

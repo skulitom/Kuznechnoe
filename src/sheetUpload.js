@@ -3,21 +3,104 @@
 // rows and sending the bytes gives the card exactly the same picture in a
 // quarter of the time.
 export function quickSheets(gl, read = readable) {
-  const send = gl.texSubImage2D.bind(gl)
-  let honest
-  gl.texSubImage2D = (...args) => {
-    const sheet = args.at(-1)
-    if (!painted(sheet) || !gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL) || gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL) ||
-        args.at(-3) !== gl.RGBA || args.at(-2) !== gl.UNSIGNED_BYTE || !(honest ??= read())) return send(...args)
-    const picture = sheet.getContext('2d').getImageData(0, 0, sheet.width, sheet.height)
-    upend(picture)
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
-    try {
-      send(...args.slice(0, -1), picture)
-    } finally {
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
+  const send = gl.texSubImage2D.bind(gl), bind = gl.bindTexture.bind(gl), blur = gl.generateMipmap.bind(gl), drop = gl.deleteTexture.bind(gl)
+  const halfway = new Map()
+  let honest, opened = null
+  // A way to send some rows of a sheet, counted from the bottom, if there is one.
+  function rowsOf(sheet, format, type) {
+    if (format !== gl.RGBA || type !== gl.UNSIGNED_BYTE) return
+    const { width, height } = sheet
+    // A picture from a worker has its rows in order already.
+    if (typeof ImageBitmap !== 'undefined' && sheet instanceof ImageBitmap) return opened && ((from, count) => {
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, from)
+      try {
+        send(gl.TEXTURE_2D, 0, 0, from, width, count, format, type, sheet)
+      } finally {
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0)
+      }
+    })
+    if (!painted(sheet) || !gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL) || gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL) || !(honest ??= read())) return
+    return (from, count) => {
+      const picture = sheet.getContext('2d').getImageData(0, height - from - count, width, count)
+      upend(picture)
+      // By the time of a later part, the settings may be those of another picture.
+      const kept = [gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL].filter(key => gl.getParameter(key))
+      for (const key of kept) gl.pixelStorei(key, false)
+      try {
+        send(gl.TEXTURE_2D, 0, 0, from, width, count, format, type, new Uint8Array(picture.data.buffer))
+      } finally {
+        for (const key of kept) gl.pixelStorei(key, true)
+      }
     }
   }
+  function goOn(texture, most = Infinity) {
+    const sheet = halfway.get(texture), before = gl.getParameter(gl.TEXTURE_BINDING_2D), count = Math.min(most, sheet.height - sheet.sent)
+    bind(gl.TEXTURE_2D, texture)
+    sheet.rows(sheet.sent, count)
+    sheet.sent += count
+    if (sheet.sent === sheet.height) {
+      halfway.delete(texture)
+      if (sheet.blurred) blur(gl.TEXTURE_2D)
+      arrived(sheet.picture)
+    }
+    bind(gl.TEXTURE_2D, before)
+  }
+  gl.texSubImage2D = (...args) => {
+    const [target, level, x, y, format, type, sheet] = args
+    const rows = args.length === 7 && target === gl.TEXTURE_2D && !level && !x && !y && rowsOf(sheet, format, type)
+    if (!rows) return send(...args)
+    const { width, height } = sheet
+    // The smaller copies of a sheet that cannot be halved evenly would be rounded in another way.
+    if (!opened || width * height <= 2 * portion || width % 8 || height % 8) return rows(0, height)
+    opened.texture = gl.getParameter(gl.TEXTURE_BINDING_2D)
+    halfway.set(opened.texture, { rows, width, height, picture: sheet, sent: 0 })
+    underway.add(sheet)
+  }
+  gl.generateMipmap = target => {
+    const sheet = opened?.texture && target === gl.TEXTURE_2D && halfway.get(gl.getParameter(gl.TEXTURE_BINDING_2D))
+    if (sheet) sheet.blurred = true
+    else blur(target)
+  }
+  // Something draws with a sheet that is still on its way. It gets the rest at once.
+  gl.bindTexture = (target, texture) => {
+    if (halfway.size && !opened && halfway.has(texture)) goOn(texture)
+    bind(target, texture)
+  }
+  gl.deleteTexture = texture => {
+    halfway.delete(texture)
+    drop(texture)
+  }
+  slowly.set(gl, function* (start) {
+    const mine = opened = {}
+    try { start() } finally { opened = null }
+    const { texture } = mine
+    while (halfway.has(texture)) {
+      goOn(texture, Math.ceil(portion / halfway.get(texture).width))
+      yield
+    }
+  })
+}
+
+// A large sheet still takes longer than a frame has to spare. During a walk it
+// can go to the graphics card a few rows at a time, with a pause after each part.
+const slowly = new WeakMap(), portion = 256 * 1024
+export const sendSheet = (renderer, map) => {
+  const start = () => renderer.initTexture(map), gradual = slowly.get(renderer.getContext?.())
+  if (gradual) return gradual(start)
+  start()
+  return []
+}
+
+// A bitmap keeps its memory until it is closed. One that is still on its way to
+// the graphics card has to arrive first.
+const underway = new WeakSet(), unwanted = new WeakSet()
+export function discard(picture) {
+  if (underway.has(picture)) unwanted.add(picture)
+  else picture?.close?.()
+}
+function arrived(picture) {
+  underway.delete(picture)
+  if (unwanted.delete(picture)) picture.close?.()
 }
 
 // Only a sheet that is kept in memory. One on the graphics card would have to
