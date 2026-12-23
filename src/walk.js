@@ -22,7 +22,8 @@ import { gardens, gardenEdges, panelHeight } from './allotmentPlan.js'
 import { squareObstacles, firX, firZ, firSite } from './plazas.js'
 import { laneObstacles } from './zelyonaya.js'
 import { laneThings } from './zelyonayaPlan.js'
-import { lanePlan, plotPlan, gardenFences, plotTrees, plotPosts } from './upperPlots.js'
+import { longHouses, southObstacles } from './southRoadPlan.js'
+import { lanePlan, plotPlan, roadPlan, gardenFences, plotTrees, plotPosts } from './upperPlots.js'
 import { lakeApproach } from './lakeRoad.js'
 import { centralObstacles, iceLevel, onRink } from './centralPlan.js'
 import { creekObstacles } from './creekPlan.js'
@@ -181,7 +182,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     index(bendPorch.ring)
     for (const item of laneObstacles) index(item)
     for (const ring of laneThings) index(ring)
-    for (const lot of [...plotPlan(data.buildings), ...lanePlan(data.buildings)]) index(lot.returns)
+    for (const lot of [...plotPlan(data.buildings), ...lanePlan(data.buildings), ...roadPlan(data.buildings)]) index(lot.returns)
     for (const item of [...pondObstacles, ...gardens, ...novBuildings]) index(item.ring)
     for (const { ring, i } of [...gardenEdges, ...pondFences, ...yardFences(data)]) index({ ring, height: panelHeight(i) })
     for (const { ring, wire, height } of gardenFences) index({ ring, height: height ?? (wire ? 1.026 : 1.18) })
@@ -245,6 +246,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (data.buildings.some(([id]) => id === site.id)) for (const ring of vergeObstacles(site.id)) index(ring)
   if (data.buildings.some(([id]) => cornerShops.has(id))) for (const item of cornerObstacles()) index(item)
   if (data.buildings.some(([id]) => id === hallId)) for (const item of pineRoadObstacles(data)) index(item)
+  if (data.buildings.some(([id]) => id === longHouses[0].id)) for (const item of southObstacles(data)) index(item)
   if (data.buildings.some(([id]) => id === 223392936)) {
     for (const { ring } of newPlots) index(ring)
     for (const { ring } of gardenRoofs) index(ring)

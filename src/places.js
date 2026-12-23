@@ -23,6 +23,7 @@ import {
   Umbrella,
   Waypoints,
   Landmark,
+  Milestone,
   Warehouse,
   Sprout,
   Dumbbell,
@@ -1452,6 +1453,34 @@ export const places = [
       'Грунтовая улица поднимается от шоссе к огородам, а дальше идёт лесом к прудам. У поворота деревянный столб с двумя подпорками и заросли черёмухи, выше старый тополь и погреб под рваным рубероидом. Поворот сделан по снимкам 2019 и 2025 годов, участки по виду сверху. Стены, окна и заборы домов приблизительные.',
     about:
       'A dirt street climbs from the highway to the garden plots, then runs through the wood to the ponds. At the bend stand a timber pole with two braces and a bird cherry thicket. Further up are an old poplar and a root cellar under torn roofing felt. The bend follows photos of 2019 and 2025, and the plots follow a view from above. The walls, windows and fences of the houses are estimates.',
+  },
+  {
+    id: 'town-stone',
+    shortRu: 'Камень',
+    name: 'The town’s stone',
+    ru: 'Камень с названием посёлка',
+    label: 'Town stone',
+    icon: Milestone,
+    pose: [246, 205, .5, .4, 120, 4],
+    walk: [238.6, 217.6],
+    heading: 44,
+    tilt: 0,
+    walkFov: 60,
+    otherWalk: {
+      ru: 'К длинному дому 6А',
+      en: 'To the long house, No. 6A',
+      walk: [95.3, 62.1],
+      heading: 20,
+      tilt: 0,
+      walkFov: 60,
+    },
+    high: 3,
+    photos: ['town-stone', 'long-house'],
+    render: true,
+    aboutRu:
+      'На горке у Приозерского шоссе стоит плита красного гранита с одним словом: «Кузнечное». Она поставлена на камни среди высоких сосен, рядом цветы в каменных кольцах и пустой флагшток. Ближе к станции тянутся низкие оштукатуренные дома под шифером. Горка, дома и бледный асфальт без разметки сделаны по снимкам 2019 года, дальние стены по снимкам 2025 года. Дачи и сараи в стороне поставлены по виду сверху, их стены приблизительные.',
+    about:
+      'On the hilltop by Priozerskoye Shosse stands a slab of red granite with a single word, «Кузнечное». It rests on field stones among tall pines, beside flowers in rings of stone and a bare flagpole. Towards the station stretch low plastered houses under slate. The hilltop, the houses and the pale unpainted asphalt follow photos of 2019, and the far walls follow photos of 2025. The garden houses and sheds off the road follow a view from above, and their walls are estimates.',
   },
 ]
 export const photos = {

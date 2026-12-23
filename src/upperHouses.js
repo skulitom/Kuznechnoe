@@ -1,4 +1,4 @@
-import { lanePlan, plotPlan } from './upperPlots.js'
+import { lanePlan, plotPlan, roadPlan } from './upperPlots.js'
 import { doorParts } from './doorParts.js'
 
 // The long roofs are grey, with small independent sheets on the returns.
@@ -112,7 +112,7 @@ export function upperHouses({
     rise,
     roof,
     chimneys,
-  } of [...plotPlan(data.buildings), ...lanePlan(data.buildings)]) {
+  } of [...plotPlan(data.buildings), ...lanePlan(data.buildings), ...roadPlan(data.buildings)]) {
     const y = ring.map((p) => H(...p)).sort((a, b) => a - b)
     // On the slopes of Zelyonaya the plinth rises until the uphill corner is clear.
     const sill = Math.max((y[1] + y[2]) * 0.5 + 0.565, roof ? y[3] + 0.16 : -Infinity)

@@ -203,6 +203,8 @@ export function* roadLampSites(roads) {
           // The two lamps sit just before the turn-ins to the rail yard.
           if (name === 'Приозерское шоссе' && x > 508 && x < 544 && z > 763 && z < 802) step = 10.5
           const foot = [x - Math.sin(ang) * off + Math.cos(ang) * step, z + Math.cos(ang) * off + Math.sin(ang) * step, ang]
+          // Timber poles stand along the southern highway.
+          if (name === 'Приозерское шоссе' && x > 20 && x < 400 && z > -34 && z < 676) { carry += 39; continue }
           // Pionerskaya lights the mouth of Ladozhskaya.
           if (trodden(foot[0], foot[1])) { carry += 39; continue }
           // Keep the two stop platforms and the path to the station clear.

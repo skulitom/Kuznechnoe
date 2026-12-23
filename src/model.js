@@ -106,6 +106,8 @@ import { towerId } from './waterTowerPlan.js'
 import { pionerskayaRoad, pionerskayaStreet } from './pionerskayaStreet.js'
 import { zelyonayaRoad, zelyonayaStreet } from './zelyonayaStreet.js'
 import { isLaneHouse } from './zelyonayaPlan.js'
+import { southRoadside } from './southRoad.js'
+import { isRoadHouse, smoothTar } from './southRoadPlan.js'
 import { molodyozhnayaFences, molodyozhnayaRoad, molodyozhnayaStreet } from './molodyozhnayaStreet.js'
 import { yubileynayaFence, yubileynayaRoad, yubileynayaStreet } from './yubileynayaStreet.js'
 import { annexeId, schoolAnnexe } from './schoolAnnexe.js'
@@ -308,7 +310,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       return
     if (
       kind === 'kindergarten' ||
-      plots.has(id) || isLaneHouse(id) ||
+      plots.has(id) || isLaneHouse(id) || isRoadHouse(id) ||
       isGarage(id) ||
       id === shopId ||
       id === bathId ||
@@ -463,7 +465,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       // A paved walk is narrow enough for the gravel to spread over its end.
       const kind = surface === 'asphalt' ? (nominal < 2.4 ? undefined : 'hard') : surface && 'soft'
       dy = pavementLevel(points, width, dy, kind)
-      if (surface && nominal <= 9) paths.add(sections, nominal, dy, surface, color, +(batch !== asphalt))
+      // The third kind of asphalt is the smooth old coat of the southern road.
+      if (surface && nominal <= 9) paths.add(sections, nominal, dy, surface, ...color === smoothTar ? [0x8d8b88, 2] : [color, +(batch !== asphalt)])
       if (surface) edges.strip(sections, width, dy, surface)
     }
     let prev,
@@ -543,9 +546,9 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   const axes = pondAxes(data)
   forkPaving({ axes, H, Batch, scene, assets, season })
   const hillside = westStairs(H, frame, rod, apron)
-  const boulder = (x, z, w, h, a, tint) =>
+  const boulder = (x, z, w, h, a, tint, lift = 0) =>
     rocks.push([
-      new T.Matrix4().compose(V(x, H(x, z), z), rotation.setFromAxisAngle(up, a), V(w, h, w * 0.77)),
+      new T.Matrix4().compose(V(x, H(x, z) + lift, z), rotation.setFromAxisAngle(up, a), V(w, h, w * 0.77)),
       tint,
     ])
   hillFixtures({
@@ -894,12 +897,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       continue
     }
     if (name === 'Приозерское шоссе' && line[0][0] === 577 && line[0][1] === 832.4) {
-      const a = line.findIndex(([x, z]) => x === 263.7 && z === 434)
       const b = line.findIndex(([x, z]) => x === 184.7 && z === 146.8)
-      strip(northRoad, line.slice(a, b + 1), w + 0.87, 0.088, 0x999594, 7.2)
-      // The faded centre line ends on the hill at (236, 214).
-      const crest = line.findIndex(([x, z]) => x === 236.48 && z === 214.07)
-      strip(paint, line.slice(a, crest + 1), 0.096, 0.098, 0x9a927f)
       // Unmarked chipseal beside the level crossing. Join the painted
       // stretch on a straight section so both end profiles agree.
       const join = line.findIndex(([x, z]) => x === 458.1 && z === 724.2)
@@ -907,17 +905,14 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       const approach = [...line.slice(0, join + 1), seam]
       strip(roads, approach, w + 1.38, .052, 0xbda893)
       strip(stationRoad, approach, w, .087, 0x969592, 7.6)
-      const south = [seam, ...line.slice(join + 1, a + 1)]
-      strip(roads, south, w + 0.85, 0.052, 0xc6bba3)
-      strip(asphalt, south, w, 0.087, 0x808080)
-      strip(paint, south, 0.15, 0.118, 0xffffff)
-      for (const side of [-1, 1]) strip(roads, south, 0.12, 0.122, 0xeee5cd, 8, side * (w / 2 - 0.27))
-      // In the 2025 panoramas the rest has no paint. Six metres of worn asphalt
-      // run between wide shoulders of reddish dirt.
       const lane = line.findIndex(([x, z]) => x === -10.36 && z === -83.6)
+      // In 2019 the asphalt was pale and worn smooth, with no lines left on it.
+      // It ran between wide shoulders of reddish dirt.
+      const south = [seam, ...line.slice(join + 1, b + 1)]
+      strip(roads, south, w + 1.9, 0.052, 0xc3ad9c)
+      strip(northRoad, lane > 0 ? [seam, ...line.slice(join + 1, lane + 1)] : south, w + 0.1, 0.088, smoothTar, 7.2)
       if (lane > 0) {
         strip(roads, line.slice(b), w + 2.2, 0.052, 0xb7a08c)
-        strip(stationRoad, line.slice(b, lane + 1), w - 1.1, 0.086, 0x8d8a87, 7.78)
         strip(stationRoad, [...line.slice(lane), [-46.02, -127.605]], w + 0.93, 0.084, 0x898786, 7.78)
       }
       continue
@@ -1406,6 +1401,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   crossingYard({ frame, H, rod, solid, plants, garageBatches, roadLookup }, data.buildings)
   zelyonaya({ frame, H, rod, cable, solid, tops, plants, garageBatches, strip, gravel })
   zelyonayaStreet({ H, V, frame, rod, cable, solid, tops, apron, strip, gravel, plants, garageBatches, roadLookup })
+  southRoadside({ data, frame, H, V, scene, rod, cable, solid, tops, plants, petals, surface, season, Batch, garageBatches, strip, gravel, roads, boulder })
   stationPlots({ frame, H, brick: redWalls, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
   if (data.buildings.some(([id]) => id === bendHouseId))
     railBend({ frame, H, rod, cable, solid, tops, plants, garageBatches, roadLookup, asphalt, Batch, scene, surface })
@@ -1525,7 +1521,11 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
           vec3 tar=vec3(.314,.303,.291)*wornMix*(.79+.58*dust)*(.94+.127*tyre);
           tar*=.72+coarse*.62+.18*grit+.072*wear;
           vec3 shoulder=vec3(.269,.215,.152)*(.57+.74*stone)*max(.34,3.74*grit);
-          diffuseColor.rgb=mix(tar,shoulder,berm)*(.93+.22*patches);
+          // A pale strip colour stands for the smooth old coat south of the town.
+          float rolled=step(.6,vColor.r);
+          tar=mix(tar,vec3(.318,.311,.3)*(.8+.3*coarse+.22*dust)*(1.+.07*tyre),rolled*.8);
+          shoulder=mix(shoulder,vec3(.40,.315,.255)*(.62+.5*stone+.5*grit),rolled*.75);
+          diffuseColor.rgb=mix(tar,shoulder,berm)*(.93+.22*patches*(1.-rolled));
           worn=mix(.84,1.06,dust);
           vec2 place=vec2(1184.7,60.9)+mat2(.93356,.35843,-.35843,.93356)*courtXY;
           ${lakeLane}

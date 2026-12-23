@@ -1,8 +1,10 @@
+import * as T from 'three'
 import { gardenAngle, gardenPoint, gardenRoofs, gardenFences, playYard, yardPoles, washingLines } from './stationGardens.js'
 import { railCottages } from './railCottages.js'
 import { onRestHouse } from './restHousePlan.js'
 import { laneSheds } from './zelyonaya.js'
 import { plotSheds } from './zelyonayaPlan.js'
+import { roadSheds } from './southRoadPlan.js'
 import { shedDoor } from './yardDoors.js'
 
 // Loose aggregate at the junction, islands of older asphalt, and a line of
@@ -70,9 +72,12 @@ function gardenBuildings({ frame, H, rod, solid, tops, garageBatches }, sites) {
       box(0.31, 1.03, d + 0.058, 0.14, 0.042, 0.068, 0x34352e)
       continue
     }
-    const wood = site.paint ?? [0x918273, 0x795945, 0x867e6a, 0x6a6154, 0x8f765d][i % 5]
+    const plain = site.paint ?? [0x918273, 0x795945, 0x867e6a, 0x6a6154, 0x8f765d][i % 5]
+    // The board picture is dark. Grey, sun-bleached planks need more than white paint.
+    const wood = site.tone ? new T.Color(plain).multiplyScalar(site.tone) : plain
+    const timber = !site.sheet && i % 3 === 0
     const wall = (a, b, w) =>
-      (site.rendered ? garageBatches.stone : boards).face([a(0.12), b(0.12), b(eave), a(eave)], wood, [0, 0, w / 2.35, 0, w / 2.35, 1, 0, 1])
+      (site.rendered ? garageBatches.stone : site.sheet ? garageBatches.metal : boards).face([a(0.12), b(0.12), b(eave), a(eave)], wood, [0, 0, w / 2.35, 0, w / 2.35, 1, 0, 1])
     for (const k of [-1, 1]) {
       wall(
         (h) => p(-r, h, k * d),
@@ -108,17 +113,17 @@ function gardenBuildings({ frame, H, rod, solid, tops, garageBatches }, sites) {
       }
       continue
     }
-    const paint = [0x736254, 0x4c6b63, 0x8d4738, 0x635046, 0x736f60][i % 5]
+    const paint = site.door ?? [0x736254, 0x4c6b63, 0x8d4738, 0x635046, 0x736f60][i % 5]
     shedDoor(
       frame(...p(0, 0.11, d), angle),
       garageBatches,
-      i % 3 === 0 ? 1.18 : 2.47,
-      2.02,
+      timber ? 1.18 : Math.min(2.47, width - .5),
+      Math.min(2.02, eave - 0.14),
       paint,
       i,
-      i % 3 === 0,
+      timber,
     )
-    if (i % 3 === 0) {
+    if (timber) {
       box(-r * 0.61, 1.43, d + 0.043, 1.07, 0.86, 0.08, 0xb6ac95)
       for (const k of [-1, 1]) box(-r * 0.61 + 0.246 * k, 1.43, d + 0.09, 0.435, 0.732, 0.045, 0x374448)
     }
@@ -131,7 +136,7 @@ function gardenBuildings({ frame, H, rod, solid, tops, garageBatches }, sites) {
         0,
         (high + bottom) / 2,
         d + 0.21 + j * 0.254,
-        i % 3 === 0 ? 1.65 : 2.71,
+        timber ? 1.65 : 2.71,
         high - bottom,
         0.257,
         0x857f70,
@@ -573,6 +578,7 @@ export function stationPlots(context) {
   gardenBuildings(context, gardenRoofs)
   gardenBuildings(context, laneSheds)
   gardenBuildings(context, plotSheds)
+  gardenBuildings(context, roadSheds)
   railCottages(context)
   wires(context)
   grow(context)

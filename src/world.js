@@ -45,6 +45,7 @@ import { gradeFireStation, onFireStation, fireStationPlot } from './fireStationP
 import { cornerPlot, gradeTsentralnaya, onCorner } from './tsentralnayaPlan.js'
 import { gradeVolcano } from './volcanoPlan.js'
 import { gradePineRoad, onPineRoad } from './pineRoadPlan.js'
+import { bankBlocks, onSouthRoad } from './southRoadPlan.js'
 import { bogForest } from './bogForest.js'
 import { bogPlan } from './volkovskoye.js'
 import { fitRailLake } from './railMarsh.js'
@@ -329,7 +330,7 @@ export async function createWorld(canvas, townData, progress) {
   const churchBrow = outcrop(scene, browSite, cliffTop, season, assets)
   const lovers = loversRock(scene, H, cliffTop, season, overcast, assets, plants)
   const cragLevel = (x, z, ground) => lovers.level(x, z, churchBrow(x, z, crags.level(x, z, ground)))
-  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...lakeWood(data).stones,
+  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...bankBlocks(data), ...lakeWood(data).stones,
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
       Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r))])
   await rest()
@@ -359,7 +360,7 @@ export async function createWorld(canvas, townData, progress) {
       ridgeOpening(data, easternTracks, x, z) || crags.bare(x, z) || byTower(x, z) ||
       onHospital(x, z, 1.3) || onRestHouse(x, z, 0.4) ||
       onFireStation(x, z, 1.3) || fireStationPlot(x, z) ||
-      onCorner(x, z, 1.3) || cornerPlot(x, z) || onPineRoad(x, z, 0.5) || farmClearing(x, z) || onMilka(x, z, 0.5) ||
+      onCorner(x, z, 1.3) || cornerPlot(x, z) || onPineRoad(x, z, 0.5) || onSouthRoad(x, z, 0.4) || farmClearing(x, z) || onMilka(x, z, 0.5) ||
       bog.opening(x, z) || hikeClearing(x, z) || loversClearing(x, z) ||
       streams.inside(x, z, 1.05) ||
       mask[i + 1] > 58 ||

@@ -4,7 +4,11 @@
 // No. 10 stands ten metres off its recorded place, so the wall may be a few
 // metres out along the road. The empty house is not in OpenStreetMap. Its
 // outline is an estimate from the map under the panorama.
+import { pineRoad, toLine, vergePlanter } from './highway.js'
 import { sampler } from './paving.js'
+import { onRoadPlots, onSouthRoad, roadPoles } from './southRoadPlan.js'
+
+export { pineRoad }
 
 export const hallId = 136895476
 
@@ -57,16 +61,12 @@ export const layby = { from: 3.5, to: 46, offset: -7.7, width: 9.4 }
 // The steel rail stands on the lake side of the dip, where the bank is steep.
 export const rail = { from: 812, to: 852, offset: 4.6 }
 
-const { max, min, abs, hypot, ceil } = Math
+const { max, min, abs, hypot } = Math
 const rect = (place, pad = 0) => [[-pad, pad], [place.length + pad, pad], [place.length + pad, -place.depth - pad], [-pad, -place.depth - pad]]
 const gapTo = (place, x, z) => {
   const [u, w] = place.from(x, z)
   return hypot(max(-u, 0, u - place.length), max(w, 0, -place.depth - w))
 }
-const toLine = (line, x, z) => min(...line.slice(1).map(([X, Z], i) => {
-  const [a, b] = line[i], t = min(1, max(0, ((x - a) * (X - a) + (z - b) * (Z - b)) / ((X - a) ** 2 + (Z - b) ** 2 || 1)))
-  return hypot(x - a - t * (X - a), z - b - t * (Z - b))
-}))
 export const nearPineRoad = (x, z) => x > -45 && x < 85 && z > -110 && z < 20
 export function onPineRoad(x, z, pad = 0) {
   if (!nearPineRoad(x, z)) return false
@@ -118,50 +118,18 @@ const thickets = [
 ]
 export const frontTrees = [[43.6, -16.6, 11.5, 1], [25.2, -56.4, 9.6, 2], [19.6, -59.4, 15.5, 1], [16.2, -68.2, 17, -4]]
 
-// The mapped road, measured from its southern end.
-export function pineRoad(roads) {
-  const line = roads.find(([p]) => p[0][0] === 577 && p[0][1] === 832.4)?.[0]
-  if (!line) return null
-  const marks = [0]
-  for (let i = 1; i < line.length; i++) marks.push(marks[i - 1] + hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]))
-  // Offsets are positive to the northeast, towards the houses.
-  const at = (d, o = 0) => {
-    let i = 1
-    while (i < line.length - 1 && marks[i] < d) i++
-    const [x, z] = line[i - 1], [X, Z] = line[i], run = marks[i] - marks[i - 1], t = (d - marks[i - 1]) / run
-    return [x + (X - x) * t - (Z - z) / run * o, z + (Z - z) * t + (X - x) / run * o]
-  }
-  return { line, at }
-}
-
 export function growth(data) {
   const road = pineRoad(data.roads)
   if (!road) return { trees: [], bushes: [] }
   let seed = 4021
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const homes = data.buildings.map(([, ring]) => ring).filter(ring => ring.some(([x, z]) => x > -80 && x < 260 && z > -160 && z < 240))
-  const streets = data.roads.filter(([line]) => line !== road.line && line.some(([x, z]) => x > -90 && x < 270 && z > -170 && z < 250))
-  // Off the lanes and at least 2.6 m from any wall.
-  const clear = (x, z) => streets.every(([line, width]) => toLine(line, x, z) > width / 2 + 0.9) && homes.every(ring => {
-    let gap = Infinity, within = false
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [a, b] = ring[i], [A, B] = ring[j]
-      const t = min(1, max(0, ((x - a) * (A - a) + (z - b) * (B - b)) / ((A - a) ** 2 + (B - b) ** 2)))
-      gap = min(gap, hypot(x - a - t * (A - a), z - b - t * (B - b)))
-      if (b > z !== B > z && x < a + (z - b) / (B - b) * (A - a)) within = !within
-    }
-    return !within && gap > 2.6
-  })
-  const spots = (side, from, to, near, far, spacing, put) => {
-    for (let k = 0; k < ceil((to - from) / spacing); k++) {
-      const depth = random() ** 1.3, [x, z] = road.at(from + (k + random()) * spacing, side * (near + (far - near) * depth))
-      const size = random(), pick = random()
-      if (clear(x, z) && !onPineRoad(x, z, 0.9)) put(x, z, size, pick)
-    }
-  }
+  const spots = vergePlanter(data, road, random, [-80, 260, -160, 240], (x, z) => !onPineRoad(x, z, 0.9) && !onSouthRoad(x, z, 0.6) && !onRoadPlots(x, z))
+  const { clear } = spots, poles = roadPoles(data)
   const trees = frontTrees.map(tree => [...tree]), bushes = []
   for (const [side, from, to, near, far, spacing, low, high, kinds] of rows)
-    spots(side, from, to, near, far, spacing, (x, z, size, pick) => trees.push([x, z, low + (high - low) * size, kinds[Math.floor(pick * kinds.length)]]))
+    spots(side, from, to, near, far, spacing, (x, z, size, pick) => {
+      if (!poles.some(([a, b]) => Math.hypot(a - x, b - z) < 2)) trees.push([x, z, low + (high - low) * size, kinds[Math.floor(pick * kinds.length)]])
+    })
   for (const [side, from, to, near, far, spacing, low, high] of thickets)
     spots(side, from, to, near, far, spacing, (x, z, size, pick) => bushes.push([x, z, low + (high - low) * size, 5 + Math.floor(pick * 3)]))
   // Nobody mows round the empty house. Birch saplings have come up in its yard.

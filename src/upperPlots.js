@@ -1,5 +1,6 @@
 import { cornerBoundaries, cornerCars } from './crossroads.js'
 import { laneHouses, plotFences, unmapped } from './zelyonayaPlan.js'
+import { roadCars, roadFences, roadHouses, roadUnmapped } from './southRoadPlan.js'
 
 // Priozerskoye and Tsentralnaya, the group of one-storey houses between the apartment
 // blocks and the forest. Footprints are OSM. Gable ends and lower roof
@@ -35,6 +36,8 @@ export const plots = new Map([
 export const plotPlan = (buildings) => layOut(buildings, plots)
 // The same kind of house on Zelyonaya, with those that are not on the map yet.
 export const lanePlan = (buildings) => layOut([...buildings, ...unmapped], laneHouses)
+// And on the plots along the southern highway. A small map without them has none.
+export const roadPlan = (buildings) => buildings.some(([id]) => roadHouses.has(id)) ? layOut([...buildings, ...roadUnmapped], roadHouses) : []
 
 function layOut(buildings, plots) {
   const lots = []
@@ -151,6 +154,7 @@ const boundaries = [
   [-327.5, -419, -334.7, -428.3, 0x676b6a, true],
   ...cornerBoundaries,
   ...plotFences,
+  ...roadFences,
 ]
 export const gardenFences = boundaries.map(([x, z, a, b, paint, wire, height]) => {
   const length = Math.hypot(a - x, b - z),
@@ -280,6 +284,7 @@ export const plotPosts = [
 ]
 export const plotCars = [
   ...cornerCars,
+  ...roadCars,
   [-139.1, -428.7, 0.903, 0x4a5458, 'car'],
   [-143.2, -433.3, 0.88, 0x525a61, 'hatch'],
   [-165.8, -448.6, 0.9, 0x535454, 'car'],

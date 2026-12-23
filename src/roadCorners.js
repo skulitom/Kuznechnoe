@@ -145,7 +145,7 @@ const turning = `
   if (from > node.w) discard;
   float edge = -100., bend = 0.;
   vec4 tone = vec4(0.);
-  float mixed = 0., bare = 0.;
+  float mixed = 0., rolled = 0., bare = 0.;
   int arms = int(node.x);
   for (int i = 0; i < arms; i++) {
     vec4 arm = texelFetch(corners, ivec2(1 + 2*i, row), 0);
@@ -162,7 +162,8 @@ const turning = `
     // Approaches in slightly different asphalt melt into one another.
     float weight = exp2(1.7 * clamp(d, -9., 3.));
     tone += weight * vec4(stuff.rgb, 1.);
-    mixed += weight * station;
+    mixed += weight * min(station, 1.);
+    rolled += weight * step(1.5, station);
   }
   for (int i = 0; i < int(node.y); i++) {
     vec4 arc = texelFetch(corners, ivec2(1 + 2*(arms + i), row), 0);
@@ -180,6 +181,7 @@ const turning = `
   float worn = dot(surf, vec3(.8,1.3,.4));
   diffuseColor.rgb = tone.rgb / tone.w * worn * worn * 1.45;
   mixed /= tone.w;
+  rolled /= tone.w;
   {
     #define vRoadSize vec2(0.)
     ${asphaltWear}
@@ -209,6 +211,10 @@ const turning = `
         vec3(.268,.247,.223) * pow(max(.35, worked * 2.81), 1.15), .29 + .29 * patches);
       chipped *= (.89 + .56 * silty) * (.83 + .59 * worked);
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(chipped, vec3(.298,.253,.207), dust * .6), mixed * paved);
+    }
+    if (rolled > .01) {
+      float chips = texture2D(aggregate, p * .43).g, silty = texture2D(map, p * .37).g;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.318,.311,.3) * (.86 + .3 * chips + .22 * silty), .85 * rolled * paved * (1. - .6 * dust));
     }
     // Away from the corners the strips keep their own edges.
     float inside = smoothstep(.12, .75, edge + .3 * grain);
