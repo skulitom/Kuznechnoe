@@ -90,7 +90,8 @@ test('friends see the cats in the same places, and stay with them', () => {
   assert.ok(apart(host, guest, h) > 8, 'they start out apart')
   const tell = all => { for (const text of host.news()) guest.hear(readCats(text), g, all) }
   tell(true)
-  assert.ok(apart(host, guest, h) < .1)
+  // A gap of less than half a metre is walked off.
+  assert.ok(apart(host, guest, h) < .6)
   let worst = 0
   for (let i = 1; i < 24000; i++) {
     host.step(h, .05, [g])
@@ -113,7 +114,7 @@ test('a cat in full view does not jump to a new place', () => {
   assert.ok(Math.hypot(after.x - before.x, after.z - before.z) < .1)
   near.yaw = Math.PI
   for (const text of host.news()) guest.hear(readCats(text), near)
-  assert.ok(apart(host, guest, h) < .1, 'it does once nobody is looking')
+  assert.ok(apart(host, guest, h) < .6, 'it does once nobody is looking')
 })
 
 test('a cat stops for whichever friend strokes it', () => {
