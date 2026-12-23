@@ -41,6 +41,7 @@ import { gradeStadium } from './stadiumPlan.js'
 import { gradeHospital, onHospital } from './hospitalPlan.js'
 import { onRestHouse } from './restHousePlan.js'
 import { farmClearing, gradeMilka, onMilka } from './milkaPlan.js'
+import { gradeZaozyornaya } from './zaozyornayaPlan.js'
 import { gradeFireStation, onFireStation, fireStationPlot } from './fireStationPlan.js'
 import { cornerPlot, gradeTsentralnaya, onCorner } from './tsentralnayaPlan.js'
 import { gradeVolcano } from './volcanoPlan.js'
@@ -211,6 +212,7 @@ export async function createWorld(canvas, townData, progress) {
   gradeTsentralnaya(raw)
   gradePineRoad(raw)
   gradeMilka(raw)
+  gradeZaozyornaya(raw)
   gradeVolcano(raw)
   gradeTower(raw)
   assets.bog = new T.DataTexture(bog.mask, bog.size, bog.size)

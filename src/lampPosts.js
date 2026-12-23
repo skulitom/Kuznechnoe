@@ -8,6 +8,7 @@ import { gagarina, lamps as gagarinaLamps, streetPoint } from './gagarinaPlan.js
 import { pionerskaya, trodden } from './pionerskayaPlan.js'
 import { molodyozhnaya } from './molodyozhnayaPlan.js'
 import { isLane } from './zelyonayaPlan.js'
+import { unlit, zaozyornayaName } from './zaozyornayaPlan.js'
 
 // The pole, outreach and reflector all use the same site-local frame. The
 // lighting pass receives the world position under the glass, including on
@@ -168,8 +169,8 @@ function concrete(c, w, h) {
 // Roadside lights at 39 m centres, excluding the separately modelled stretches.
 export function* roadLampSites(roads) {
   for (const [line, w, , name] of roads) {
-    // The hill drive, Pionerskaya, Molodyozhnaya and Zelyonaya have their own rows of lamps.
-    if (w < 5 || onLane(line) || isLane(line, name) || name === pionerskaya || name === molodyozhnaya) continue
+    // The hill drive, Pionerskaya, Molodyozhnaya, Zelyonaya and Zaozyornaya have their own rows of lamps.
+    if (w < 5 || onLane(line) || isLane(line, name) || name === pionerskaya || name === molodyozhnaya || name === zaozyornayaName) continue
     const photographed = name === gagarina ? gagarinaLamps : []
     for (const [x, z, across] of photographed) yield [x, z, streetPoint(line, z)[2] + (across ? Math.PI : 0)]
     let carry = 13
@@ -205,6 +206,8 @@ export function* roadLampSites(roads) {
           const foot = [x - Math.sin(ang) * off + Math.cos(ang) * step, z + Math.cos(ang) * off + Math.sin(ang) * step, ang]
           // Timber poles stand along the southern highway.
           if (name === 'Приозерское шоссе' && x > 20 && x < 400 && z > -34 && z < 676) { carry += 39; continue }
+          // The highway past the level crossing has no lamps, nor has the track by the railway.
+          if (x < 600 && unlit(x, z)) { carry += 39; continue }
           // Pionerskaya lights the mouth of Ladozhskaya.
           if (trodden(foot[0], foot[1])) { carry += 39; continue }
           // Keep the two stop platforms and the path to the station clear.

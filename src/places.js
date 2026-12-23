@@ -1491,6 +1491,34 @@ export const places = [
     about:
       'On the hilltop by Priozerskoye Shosse stands a slab of red granite with a single word, «Кузнечное». It rests on field stones among tall pines, beside flowers in rings of stone and a bare flagpole. Towards the station stretch low plastered houses under slate. The hilltop, the houses and the pale unpainted asphalt follow photos of 2019, and the far walls follow photos of 2025. The garden houses and sheds off the road follow a view from above, and their walls are estimates.',
   },
+  {
+    id: 'zaozyornaya',
+    shortRu: 'Заозёрная',
+    name: 'Zaozyornaya Street',
+    ru: 'Заозёрная улица',
+    label: 'Zaozyornaya',
+    icon: Sprout,
+    pose: [420, 1070, -.6, .5, 170, 4],
+    walk: [317.4, 1011.4],
+    heading: 154,
+    tilt: .05,
+    walkFov: 60,
+    otherWalk: {
+      ru: 'К зелёному дому',
+      en: 'To the green house',
+      walk: [387.5, 1036.6],
+      heading: 98,
+      tilt: 0,
+      walkFov: 60,
+    },
+    high: 3,
+    photos: ['zaozyornaya', 'zaozyornaya-house'],
+    render: true,
+    aboutRu:
+      'Красноватая грунтовая улица уходит от шоссе вниз, к огородам. На углу склонилась старая ива с двумя стволами, рядом бетонный столб и куча гранитной крошки. За лугом виден зелёный дом под бордовой крышей, дальше сараи, теплицы и грядки. Начало улицы сделано по снимкам 2025 года, участки по виду сверху. Стены и окна домов, которых с дороги не видно, приблизительные.',
+    about:
+      'A reddish dirt street drops from the highway to the garden plots. On the corner leans an old willow with two trunks, beside a concrete pole and a heap of granite grit. Across the meadow stands a green house under a burgundy roof, then sheds, greenhouses and vegetable beds. The start of the street follows photos of 2025, and the plots follow a view from above. The walls and windows of the houses hidden from the road are estimates.',
+  },
 ]
 export const photos = {
   church: ['Kuznechnoye_Church_007_2936.jpg', 'Ludvig14', 'by-sa/4.0'],

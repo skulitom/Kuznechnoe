@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { lanePlan, plotPlan, gardenFences, plotTrees, plotPosts, plotCars, plotDrives } from './upperPlots.js'
+import { lakePlan, lanePlan, plotPlan, gardenFences, plotTrees, plotPosts, plotCars, plotDrives } from './upperPlots.js'
 
 // A single batch for the vertical planks. Grain runs from the ground up,
 // with slightly different lengths, levels of wear and splits at the top.
@@ -24,7 +24,7 @@ export function upperGardens({
   roadLookup,
 }) {
   const palings = new Batch()
-  for (const { walls } of [...plotPlan(data.buildings), ...lanePlan(data.buildings)]) {
+  for (const { walls } of [...plotPlan(data.buildings), ...lanePlan(data.buildings), ...lakePlan(data.buildings)]) {
     for (const { length, angle, point } of walls) {
       const n = Math.ceil(length / 3)
       for (let i = 0; i < n; i++) shade(...point((length * (i + 0.5)) / n, 0), 3.81, 0.41, 2.36, angle)

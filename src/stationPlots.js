@@ -5,6 +5,7 @@ import { onRestHouse } from './restHousePlan.js'
 import { laneSheds } from './zelyonaya.js'
 import { plotSheds } from './zelyonayaPlan.js'
 import { roadSheds } from './southRoadPlan.js'
+import { lakeSheds } from './zaozyornayaPlan.js'
 import { shedDoor } from './yardDoors.js'
 
 // Loose aggregate at the junction, islands of older asphalt, and a line of
@@ -579,6 +580,7 @@ export function stationPlots(context) {
   gardenBuildings(context, laneSheds)
   gardenBuildings(context, plotSheds)
   gardenBuildings(context, roadSheds)
+  gardenBuildings(context, lakeSheds)
   railCottages(context)
   wires(context)
   grow(context)

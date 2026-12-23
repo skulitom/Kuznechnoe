@@ -1,5 +1,6 @@
 import { cornerBoundaries, cornerCars } from './crossroads.js'
 import { laneHouses, plotFences, unmapped } from './zelyonayaPlan.js'
+import { lakeFences, lakeHouses, lakeUnmapped } from './zaozyornayaPlan.js'
 import { roadCars, roadFences, roadHouses, roadUnmapped } from './southRoadPlan.js'
 
 // Priozerskoye and Tsentralnaya, the group of one-storey houses between the apartment
@@ -38,12 +39,14 @@ export const plotPlan = (buildings) => layOut(buildings, plots)
 export const lanePlan = (buildings) => layOut([...buildings, ...unmapped], laneHouses)
 // And on the plots along the southern highway. A small map without them has none.
 export const roadPlan = (buildings) => buildings.some(([id]) => roadHouses.has(id)) ? layOut([...buildings, ...roadUnmapped], roadHouses) : []
+// And on Zaozyornaya. One of its houses has a wing, so its outline in the map has more than four corners.
+export const lakePlan = (buildings) => buildings.some(([id]) => lakeHouses.has(id)) ? layOut([...buildings.filter(([, ring]) => ring.length === 4), ...lakeUnmapped], lakeHouses) : []
 
 function layOut(buildings, plots) {
   const lots = []
   for (const [id, ring] of buildings) {
     if (!plots.has(id)) continue
-    const [entry, fraction, span, depth, tint, paint, eave, rise, { roof, chimneys = 2, ridge } = {}] = plots.get(id)
+    const [entry, fraction, span, depth, tint, paint, eave, rise, { roof, chimneys = 2, ridge, bays } = {}] = plots.get(id)
     // Local x runs along each wall and depth is positive outside.
     const walls = ring.map(([x, z], i) => {
       const [a, b] = ring[(i + 1) % 4]
@@ -60,7 +63,7 @@ function layOut(buildings, plots) {
     const l = u - span / 2,
       r = u + span / 2
     const returns = [face.point(l, 0), face.point(r, 0), face.point(r, depth), face.point(l, depth)]
-    lots.push({ id, ring, walls, entry, primary, u, l, r, span, depth, tint, paint, eave, rise, returns, roof, chimneys })
+    lots.push({ id, ring, walls, entry, primary, u, l, r, span, depth, tint, paint, eave, rise, returns, roof, chimneys, bays })
   }
   return lots
 }
@@ -155,6 +158,7 @@ const boundaries = [
   ...cornerBoundaries,
   ...plotFences,
   ...roadFences,
+  ...lakeFences,
 ]
 export const gardenFences = boundaries.map(([x, z, a, b, paint, wire, height]) => {
   const length = Math.hypot(a - x, b - z),

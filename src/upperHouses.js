@@ -1,4 +1,4 @@
-import { lanePlan, plotPlan, roadPlan } from './upperPlots.js'
+import { lakePlan, lanePlan, plotPlan, roadPlan } from './upperPlots.js'
 import { doorParts } from './doorParts.js'
 
 // The long roofs are grey, with small independent sheets on the returns.
@@ -112,7 +112,8 @@ export function upperHouses({
     rise,
     roof,
     chimneys,
-  } of [...plotPlan(data.buildings), ...lanePlan(data.buildings), ...roadPlan(data.buildings)]) {
+    bays: across,
+  } of [...plotPlan(data.buildings), ...lanePlan(data.buildings), ...roadPlan(data.buildings), ...lakePlan(data.buildings)]) {
     const y = ring.map((p) => H(...p)).sort((a, b) => a - b)
     // On the slopes of Zelyonaya the plinth rises until the uphill corner is clear.
     const sill = Math.max((y[1] + y[2]) * 0.5 + 0.565, roof ? y[3] + 0.16 : -Infinity)
@@ -175,7 +176,7 @@ export function upperHouses({
       box(w / 2, sill + 0.09, 0.061, w, 0.047, 0.153, 0xb6b3a8)
       box(w / 2, top - 0.142, 0.041, w, 0.101, 0.112, white)
       for (const q of [0.068, w - 0.068]) box(q, (sill + top) / 2, 0.036, 0.172, eave, 0.097, white)
-      const bays = gable ? 3 : Math.round(w / 3.51)
+      const bays = gable ? across ?? 3 : Math.round(w / 3.51)
       for (let j = 0; j < bays; j++) {
         const a = (w * (j + 0.5)) / bays
         if (i === entry && a > l - 0.967 && a < r + 0.967) continue

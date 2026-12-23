@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { lamps as pionerskayaLamps } from '../src/pionerskayaPlan.js'
 import { gate as driveGate, lamps as molodyozhnayaLamps } from '../src/molodyozhnayaPlan.js'
 import { lampPoles as zelyonayaLamps } from '../src/zelyonayaPlan.js'
+import { lampPoles as zaozyornayaLamps } from '../src/zaozyornayaPlan.js'
 import { lampRow, lampRowNorth } from '../src/southRoadPlan.js'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -8856,7 +8857,9 @@ test('every roadside pole has a lens, halo and light on the road, including slop
   const posts = scene.children[0]
   // Pionerskaya, Molodyozhnaya and Zelyonaya have their own rows of lamps, tested with each street.
   // Zelyonaya, the lane behind it and the southern road have few lamps on timber poles instead of a row of concrete ones.
-  assert.ok(posts.count + pionerskayaLamps.length + molodyozhnayaLamps.length + zelyonayaLamps.length + lampRow.length + lampRowNorth.length + 2 >= 203, posts.count)
+  // The views of 2025 show no lamp on the highway between the level crossing and the lake, so 12 went there. The track by the
+  // railway and Zaozyornaya lost their concrete rows too. Zaozyornaya has a lamp at its mouth and a few on timber poles.
+  assert.ok(posts.count + pionerskayaLamps.length + molodyozhnayaLamps.length + zelyonayaLamps.length + zaozyornayaLamps.length + 1 + lampRow.length + lampRowNorth.length + 2 >= 171, posts.count)
   assert.equal(lights.length, posts.count)
   const { glows, field } = streetLighting(scene, lights, climate)
   // The heads are grouped by neighbourhood. Every lamp has exactly one.
