@@ -257,10 +257,10 @@ def group_walk():
             until(p, "s.timeOfDay==='evening'")
         print('Movement, map, waves and shared conditions passed', flush=True)
         pages[3].click('#together')
-        assert pages[3].locator('[data-meet]').count() == 3
+        # The list says who is here and how far off. Getting there is up to the walker.
+        assert pages[3].locator('.companion').count() == 4 and not pages[3].locator('.companion button').count()
         shot(pages[3], 'four-list')
-        pages[3].click('[data-meet="1"]')
-        assert 1 < dist(state(pages[1]), state(pages[3])) < 4
+        pages[3].click('#dismiss')
         pages[2].click('#together')
         pages[2].click('#leaveWalk')
         for p in (host, pages[1], pages[3]):
@@ -279,7 +279,7 @@ def group_walk():
         for p in pages[1:]:
             until(p, "t.status!=='connected' && !t.friend")
         assert not errors, errors
-        print('Meet, departure, rejoin and end passed',flush=True)
+        print('Departure, rejoin and end passed',flush=True)
     except Exception:
         print('errors', errors[:3], flush=True)
         for i, page in enumerate(pages):
@@ -402,9 +402,9 @@ with sync_playwright() as pw:
         until(guest,"Math.hypot(t.friend.x-"+str(h['x'])+",t.friend.z-("+str(h['z'])+"))>.5")
         assert dist(state(guest),g)>.32
         guest.click('#together')
-        shot(guest,'meet')
-        guest.click('#meetFriend')
-        assert 1.0<dist(state(guest),state(host))<4
+        shot(guest,'companions')
+        assert not guest.locator('.companion button').count()
+        guest.click('#dismiss')
 
         # Approach the same spot. The second walker should sit alongside the first.
         for page in (host, guest):

@@ -1,4 +1,4 @@
-import { UsersRound, Check, Copy, Footprints, UserRoundPlus, MapPin, LogOut, Hand, Navigation2, ChevronsDown } from 'lucide'
+import { UsersRound, Check, Copy, Footprints, UserRoundPlus, LogOut, Hand, Navigation2, ChevronsDown } from 'lucide'
 import { tr } from './language.js'
 import { invitation, inviteText, poseActions, position, walkParty } from './walkParty.js'
 import { trailWalker } from './trailWalker.js'
@@ -134,6 +134,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     lost: tr('Связь потеряна. Попробуйте подключиться снова.', 'Connection lost. Try joining again.'),
     ended: tr('Ведущий завершил прогулку.', 'The host ended the walk.'),
   })
+  // A guest starts out beside the friend who invited them. After that, finding
+  // each other again is part of the walk.
   function meet(p) {
     const at = player.beside(p, others, party.slot)
     if (at.error) {
@@ -291,13 +293,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         if (away) {
           reunion = performance.now() + 3000
           tell(tr('Снова вместе', 'Together again'), 2300)
-        } else tell(
-          tr(
-            'Друг рядом · Встретиться снова можно в меню «Вместе»',
-            'Walking together · Use Together to meet again',
-          ),
-          3900,
-        )
+        } else tell(tr('Друг рядом', 'Walking together'), 2300)
         away = false
       } else if (next === 'returning') {
         away = true
@@ -398,9 +394,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         const role = slot === 0 ? tr('Ведущий', 'Host') : ''
         const person = others.find(p => p.slot === slot)
         const near = person && last ? Math.round(Math.hypot(person.x - last.x, person.z - last.z, person.y - last.y)) + tr(' м', ' m') : ''
-        const meetButton = me ? '' : `<button class="pill quiet" data-meet="${slot}" ${person === others[0] ? 'id="meetFriend"' : ''}
-          aria-label="${tr('Встретиться', 'Meet')} · ${who}">${icon(MapPin, 15)}${tr('К игроку', 'Meet')}</button>`
-        return `<div class="companion">${number(slot)}<div>${who}<small>${role}</small></div><b>${near}</b>${meetButton}</div>`
+        return `<div class="companion">${number(slot)}<div>${who}<small>${role}</small></div><b>${near}</b></div>`
       }).join('')
       const copy = standalone ? tr('Скопировать код', 'Copy code') : tr('Скопировать ссылку', 'Copy invite link')
       const hint = standalone
@@ -495,14 +489,6 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
           field.select()
           copy.textContent = tr('Выделено · Ctrl+C', 'Selected · Copy manually')
         }
-      }
-    }
-    for (const button of modal.querySelectorAll('[data-meet]')) {
-      button.onclick = () => {
-        const p = others.find(p => p.slot === Number(button.dataset.meet))
-        if (!p) return
-        modal.close()
-        meet(p)
       }
     }
     if (el('leaveWalk'))

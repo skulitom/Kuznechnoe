@@ -2915,7 +2915,7 @@ async function start() {
         toss: tosses.status(),
         pointing: points.status(),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
-        tv: world?.tv.on ? world.tv.beside ? 'beside' : 'on' : canUseTV() ? 'nearby' : null,
+        tv: world?.tv.on ? 'on' : canUseTV() ? 'nearby' : null,
         computer: { state: pc?.state ?? 'off', using: usingComputer(), nearby: canUseComputer(), programs: pc?.programs ?? [] },
         outing: outing.status(),
         phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,
