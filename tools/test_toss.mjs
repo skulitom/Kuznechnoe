@@ -476,7 +476,7 @@ test('E puts everything empty in the bin and friends hear it land', () => {
 test('what is in a bin is checked, and nobody picks it up again', () => {
   const thing = readThing(writeThing({ x: 800, y: 12, z: 1000, k: 'rest-pepsi', r: 1, b: 4, s: 7 }))
   assert.equal(thing.b, 4)
-  for (const b of [-1, 41, 1.5, 'x']) assert.equal(readThing(JSON.stringify({ x: 800, y: 12, z: 1000, k: 'rest-pepsi', r: 1, b })), undefined)
+  for (const b of [-1, 401, 1.5, 'x']) assert.equal(readThing(JSON.stringify({ x: 800, y: 12, z: 1000, k: 'rest-pepsi', r: 1, b })), undefined)
   const s = { mode: 'walk', x: 800, z: 1000, yaw: 0, jump: 0 }, player = { surface: () => 11.4 }
   assert.equal(nearbyThing(new Map([[1, { ...thing, age: 9, time: 1 }]]), s, player), undefined)
   assert.equal(nearbyThing(new Map([[1, { ...thing, b: undefined, age: 9, time: 1 }]]), s, player), 1)

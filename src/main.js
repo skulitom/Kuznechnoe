@@ -98,6 +98,7 @@ import { cans, isCan, nozzles } from './sprayPlan.js'
 import { fireworks, nearbyThing } from './fireworks.js'
 import { tossPlay } from './toss.js'
 import { openings } from './bins.js'
+import { newOpenings } from './litterPlan.js'
 import { campfirePlay, stokeTime } from './campfire.js'
 import { along, askFor } from './tossPlan.js'
 import { drawnGround } from './surfaces.js'
@@ -2817,7 +2818,7 @@ async function start() {
       friends.throwSnowball(speed)
       return true
     },
-    friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: world ? openings(world.terrain, data.roads) : [] })
+    friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: world ? openings(world.terrain, data.roads, newOpenings(data)) : [] })
   chart = atlas(map, data, H)
   guide = mapGuide(places, chart, icon, result => {
     if (result && selected) el('close').click()

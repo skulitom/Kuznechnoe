@@ -2,6 +2,7 @@ import { roadIndex } from './roads.js'
 import { hillPaths } from './lookout.js'
 import { yardTracks } from './novYards.js'
 import { shopWalks } from './shopApproaches.js'
+import { pavedYards } from './litterPlan.js'
 import { sandTrack } from './shoreAccess.js'
 import { shopLocal, landingSteps } from './shopPlan.js'
 import { inShop } from './marketPlan.js'
@@ -74,7 +75,7 @@ export function flooring(s) {
 
 // What the soles meet, from the same plans that draw the ground.
 export function footing(data) {
-  const roads = roadIndex([...data.roads, ...hillPaths, ...yardTracks, ...shopWalks])
+  const roads = roadIndex([...data.roads, ...hillPaths, ...yardTracks, ...shopWalks, ...pavedYards(data)])
   const rails = roadIndex(data.rails.filter(([, platform]) => !platform).map(([line]) => [line, 2 * ballast, true, '']))
   // Smaller patches are listed last on the map, on top of larger ones.
   const patches = data.areas.map(patch)
