@@ -68,6 +68,15 @@ measure = """() => {
     let last = start
     window.walkHeap = performance.memory.usedJSHeapSize / 1e6
     window.walkStart = start
+    // A few turns later the walker may well face the first way again.
+    let facing, turned = 0
+    const follow = () => {
+      const { heading } = JSON.parse(render_game_to_text())
+      if (facing !== undefined) turned += Math.abs((heading - facing + 540) % 360 - 180)
+      facing = heading
+    }
+    follow()
+    setTimeout(follow, 1000)
     key('keydown', 'w')
     key('keydown', 'l')
     requestAnimationFrame(function sample() {
@@ -77,7 +86,7 @@ measure = """() => {
       if (now - start < 7000) return requestAnimationFrame(sample)
       key('keyup', 'w')
       key('keyup', 'l')
-      window.walkSample = {gaps, state: JSON.parse(render_game_to_text())}
+      window.walkSample = {gaps, turned, state: JSON.parse(render_game_to_text())}
     })
   })
   observer.observe(document, {childList: true, subtree: true})
@@ -157,7 +166,8 @@ def visit(context, base, view, phone, walks, slow_line, patience):
         if walks:
             sample = page.wait_for_function('window.walkSample', timeout=30000).json_value()
             state, gaps = sample['state'], sorted(sample['gaps'])
-            assert state['mode'] == 'walk' and abs(state['heading'] - float(views[view].split(',')[2])) > 5
+            assert not errors, errors
+            assert state['mode'] == 'walk' and sample['turned'] > 5, state
             result.update({
                 'p95': gaps[int(len(gaps) * .95)], 'p99': gaps[int(len(gaps) * .99)], 'max': gaps[-1],
                 'slow': sum(gap > 33.34 for gap in gaps), 'median': statistics.median(gaps)})
