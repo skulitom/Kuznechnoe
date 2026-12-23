@@ -1,8 +1,9 @@
 import { balconyBays } from './eastLayout.js'
-import { photoPlane } from './projection.js'
+import { endPitch } from './tiledPlan.js'
 // Two 121-LO blocks at Gagarina 7 and 8 share a 3 m panel grid. Door recesses
 // follow the actual mapped returns. The apartment side has groups of two and
 // three concrete loggias with a curved soffit below each solid balustrade.
+// The bare ends are in tiledBlock.js.
 export function panelBlocks({
   id,
   L,
@@ -20,14 +21,9 @@ export function panelBlocks({
   forward,
 }) {
   const teal = 0x30545b
-  const edge = eaves - 0.127,
-    pitch = 2.895
+  const pitch = endPitch
   const levels = [0, 1, 2, 3, 4]
   if (L < 1.24) return
-  function endPanel() {
-    wall(306, [[149, 254], [470, 83], [480, 823], [150, 755]], 0, L, 0.57, edge, 0.024, 12, 16)
-    for (const n of levels) box(L / 2, 0.58 + pitch * n, 0.039, L, 0.045, 0.078, 0x96999b)
-  }
   const grey = [
     [
       [708, 363],
@@ -172,7 +168,8 @@ export function panelBlocks({
     ],
   ]
   function stack(u, w, j) {
-    box(u, 7.98, 0.051, w, 14.91, 0.08, 0x46494a)
+    // The backing stops inside the side walls, clear of the ends of the slabs.
+    box(u, 7.98, 0.051, w - 0.05, 14.91, 0.08, 0x46494a)
     for (const side of [-1, 1]) box(u + side * (w * 0.5 - 0.042), 8.036, 0.641, 0.082, 14.95, 1.271, 0xb3b0a7)
     box(u, 15.22, 0.632, w, 0.166, 1.32, 0x5c605e)
     box(u, 15.55, 1.208, w - 0.022, 0.632, 0.16, teal)
@@ -226,10 +223,6 @@ export function panelBlocks({
       }
     for (let i = 0; i < 16; i++)
       box((i + 0.5) * w, 15.428, 0.116, w - 0.033, 0.835, 0.25, balconyBays.includes(i) ? teal : 0xc7c9c8)
-    return
-  }
-  if (L > 11.2) {
-    endPanel()
     return
   }
   const count = Math.max(1, Math.round(L / 3.12))

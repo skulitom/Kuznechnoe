@@ -296,6 +296,11 @@ export function spline(points, step) {
 
 export const marksSheet = [2048, 1024]
 export const stains = [[4, 872, 500, 146], [512, 872, 500, 146], [1020, 872, 500, 146]]
+// For the ends of 7 and 8 Gagarina: sealant over the joints, rust from the
+// edge of the roof, and the address that was stencilled on the wall.
+export const sealantCells = [[4, 620, 1516, 80], [4, 704, 1516, 80]]
+export const rustCell = [4, 788, 1516, 80]
+export const addressCells = { street: [1534, 884, 286, 96], 7: [1838, 878, 60, 132], 8: [1916, 878, 60, 132] }
 export const marksPaint = surface => away(surface, 'marksPaint')(...marksSheet, (c, w, h) => {
   const random = dice(60117), rect = brush(c), spread = () => (random() + random() + random()) / 1.5 - 1
   c.lineCap = c.lineJoin = 'round'
@@ -522,4 +527,74 @@ export const marksPaint = surface => away(surface, 'marksPaint')(...marksSheet, 
     pixels[i] *= k < 0.02 + 0.03 * low ? 0.3 : 0.84 + 0.16 * k
   }
   c.putImageData(image, 0, 0)
+
+  // Sealant pressed into a joint with a trowel. The edges wander and break
+  // off, and here and there the joint has opened again along the middle.
+  for (const [x, y, a, b] of sealantCells) {
+    const mid = y + b / 2, edges = [0, 1].map(() => ({ sway: drift(a), step: 0, left: 0 }))
+    for (let u = 0; u < a; u += 2) {
+      const [t, d] = edges.map(e => {
+        if (--e.left < 0) [e.left, e.step] = [2 + random() ** 2 * 34, spread() * 3.4]
+        return 25 + 4.5 * e.sway(u * 0.6) + e.step + random() * 1.6
+      })
+      rect(x + u, mid - t, 2, t + d, rgb([160, 164, 166], spread() * 4))
+    }
+    c.globalCompositeOperation = 'source-atop'
+    for (let i = 0; i < 620; i++) {
+      const l = 6 + random() ** 2 * 90, u = random() * (a - l)
+      rect(x + u, mid + spread() * 30, l, 1 + random() * 3.2, random() < 0.55 ? '#c9cccb38' : '#6f767a30')
+    }
+    for (let u = random() * 60; u < a - 130; u += 40 + random() * 150) {
+      const l = 30 + random() * 90, v = mid + spread() * 4
+      for (let k = 0; k < l; k += 3) rect(x + u + k, v + spread() * 1.1, 3.2, 1.4 + random() * 1.3, '#565c60b0')
+      rect(x + u, v + 3.4, l, 1.6, '#d8dad870')
+    }
+    c.globalCompositeOperation = 'source-over'
+  }
+  {
+    const [x, y, a, b] = rustCell
+    // Streaks gather in a few places, below the fixings of the roof edge.
+    const from = [0.07, 0.16, 0.31, 0.47, 0.68, 0.79, 0.88]
+    for (let i = 0; i < 150; i++) {
+      const u = 10 + (i % 3 ? from[floor(random() * from.length)] + spread() * 0.035 : random()) * (a - 40)
+      const strong = random() ** 3, deep = b * (0.25 + 0.75 * random() ** (1 - 0.7 * strong)), wide = 1.4 + random() * (i % 3 ? 5 : 16)
+      const g = c.createLinearGradient(0, y, 0, y + deep), alpha = (i % 3 ? 0.2 + 0.5 * strong : 0.16) * (6 / (4 + wide))
+      const tone = random() < 0.6 ? '138,82,34' : '112,78,48'
+      g.addColorStop(0, `rgba(${tone},${alpha})`)
+      g.addColorStop(0.6, `rgba(${tone},${alpha * 0.7})`)
+      g.addColorStop(1, `rgba(${tone},0)`)
+      rect(x + u, y, wide, deep, g)
+    }
+  }
+  {
+    // Tall narrow stencil letters, painted once and never touched up.
+    const forms = {
+      Г: [[[0, 1], [0, 0], [1, 0]]],
+      А: [[[0, 1], [0, 0], [1, 0], [1, 1]], [[0, 0.58], [1, 0.58]]],
+      Р: [[[0, 1], [0, 0], [1, 0], [1, 0.56], [0, 0.56]]],
+      И: [[[0, 0], [0, 1]], [[1, 0], [1, 1]], [[0, 0.92], [1, 0.08]]],
+      Н: [[[0, 0], [0, 1]], [[1, 0], [1, 1]], [[0, 0.5], [1, 0.5]]],
+      7: [[[0, 0], [1, 0], [0.42, 1]]],
+      8: [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]], [[0, 0.47], [1, 0.47]]],
+    }
+    c.strokeStyle = '#2b2a2d'
+    c.lineCap = 'butt'
+    c.lineJoin = 'miter'
+    const put = (letter, x, y, w, h, line) => {
+      c.lineWidth = line
+      c.globalAlpha = 0.86
+      for (const stroke of forms[letter]) trace(stroke.map(([u, v]) => [x + u * w, y + v * h]))
+      c.globalAlpha = 1
+    }
+    const [x, y] = addressCells.street
+    ;[...'ГАГАРИНА'].forEach((letter, i) => put(letter, x + 6 + i * 35.5, y + 6, 22, 84, 7.6))
+    for (const n of [7, 8]) put(n, addressCells[n][0] + 10, addressCells[n][1] + 8, 38, 114, 10)
+    c.globalCompositeOperation = 'destination-out'
+    for (const [x, y, a, b] of Object.values(addressCells)) {
+      for (let u = 0; u < a; u += cell) rect(x + u, y, 1.8, b, 'rgba(0,0,0,.5)')
+      for (let v = 0; v < b; v += cell) rect(x, y + v, a, 1.8, 'rgba(0,0,0,.5)')
+      for (let i = 0; i < 260; i++) rect(x + random() * a, y + random() * b, 1 + random() * 3, 1 + random() * 2, 'rgba(0,0,0,.4)')
+    }
+    c.globalCompositeOperation = 'source-over'
+  }
 }, { willReadFrequently: true })

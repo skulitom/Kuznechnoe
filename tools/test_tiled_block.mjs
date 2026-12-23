@@ -6,8 +6,8 @@ import { elevations } from '../src/frontage.js'
 import { wingId, upperOutline } from '../src/novostroyekPlan.js'
 import { pitch, stairBay, stairLights, ceiling, yardOpening, gableOpening } from '../src/stairPlan.js'
 import { yardWindows, cactusWindow } from '../src/flatPlan.js'
-import { eaves, joint, levels, openings, paintStrips, plinthTop, scale, stairWidth, storeys, wallPlan } from '../src/tiledPlan.js'
-import { marksSheet, paneCells, paneSheet, stains } from '../src/tiledPaint.js'
+import { eaves, endFoot, endPitch, endPlan, joint, levels, openings, paintStrips, plinthTop, scale, stairWidth, storeys, tiledEnd, wallPlan } from '../src/tiledPlan.js'
+import { addressCells, marksSheet, paneCells, paneSheet, rustCell, sealantCells, stains } from '../src/tiledPaint.js'
 import { tiledBlock } from '../src/tiledBlock.js'
 import { panelBlocks } from '../src/panelBlocks.js'
 
@@ -22,7 +22,7 @@ const walls = (() => {
 const { floor, step, parapet } = levels(base)
 
 // Draw one wall flat: a point is [along, up, out] and nothing is rendered.
-function draw(sides) {
+function draw(sides, end = false) {
   const batches = []
   class Batch {
     faces = []
@@ -37,8 +37,8 @@ function draw(sides) {
   const block = tiledBlock({ scene: {}, surface: () => ({}), Batch })
   const boxes = [], solid = new Batch(), concrete = new Batch(), skip = () => {}
   for (const side of sides)
-    block.wall({
-      ...side, L: side.length, base, bottom: -1.5, eaves, solid, concrete,
+    block[end ? 'end' : 'wall']({
+      ...side, L: side.length, base, bottom: -1.5, eaves: end ? 15.97 : eaves, solid, concrete,
       local: (u, y, w) => Object.assign([u, y, w], { x: u, y, z: w }),
       box: (...b) => boxes.push(b), tube: skip, shadow: skip, terrace: skip, at: () => 0, entry: () => 2.62,
     })
@@ -188,6 +188,88 @@ test('graffiti on number 4 is within reach, clear of windows and never overlaps 
     assert.ok(uv.every(v => v >= 0 && v <= 1))
     assert.ok(extent(points).out < 0.01)
   }
+})
+
+const gagarina = [175525466, 69713250].flatMap(id => {
+  const building = town.buildings.find(b => b[0] === id)
+  return elevations(building[1], town.architecture[id].entrances).map(side => ({ ...side, id }))
+})
+const ends = gagarina.filter(({ id, length }) => tiledEnd(id, length))
+
+test('the ends of Gagarina 7 and 8 follow the measured photograph, level and upright', () => {
+  assert.deepEqual(ends.map(({ id }) => id), [175525466, 175525466, 69713250, 69713250])
+  assert.ok(!tiledEnd(wingId, 12.5), 'number 4 has its own plan')
+  for (const side of ends) {
+    const { floor, seam, attic, holes, address, parapet } = endPlan(side), photographed = Math.cos(side.angle) > 0
+    const across = u => (photographed ? u : side.length - u)
+    // Read from 186306 and 186307 with the storey joints as the scale.
+    for (const measured of [5.86, 5.8]) near(across(seam), measured, 0.1)
+    for (const h of holes) {
+      near(across(h.u), 7.46, 0.1)
+      near(h.right - h.left, 1.93, 0.1)
+      near(h.sill, holes[0].sill + h.n * endPitch)
+      near(h.head, holes[0].head + h.n * endPitch)
+      near(h.left, holes[0].left)
+      assert.ok(h.sill > floor(h.n) + 0.5 && h.head < floor(h.n + 1) - 0.3, 'a joint crosses a window')
+      assert.ok(seam < h.left - 0.4 || seam > h.right + 0.4, 'the upright joint crosses a window')
+    }
+    assert.equal(holes.length, storeys)
+    assert.ok(attic.includes(seam) && attic.every((u, i) => !i || u > attic[i - 1] + 2))
+    assert.ok(parapet < 15.97 - 0.5)
+    // Only the photographed end carries the address, each its own number.
+    assert.equal(address?.number, photographed ? (side.id === 175525466 ? '7' : '8') : undefined)
+  }
+})
+
+test('the joints of Gagarina 7 and 8 run on round the corner', () => {
+  const joints = new Set()
+  for (const side of gagarina.filter(({ id, length }) => length > 1.24 && !tiledEnd(id, length))) {
+    const skip = () => {}
+    panelBlocks({
+      ...side, L: side.length, eaves: 15.97, forward: Math.cos(side.angle) > 0, solid: { face: skip },
+      shadow: skip, tube: skip, surface: skip, entry: () => 2.6, local: () => [0, 0, 0], box: skip,
+      // Panels are one storey high. The glass of the loggias is lower.
+      wall: (k, corners, u, w, lo, hi) => Math.abs(hi - lo - endPitch) < 0.01 && joints.add(lo.toFixed(3)),
+    })
+  }
+  const { floor } = endPlan(ends[0])
+  for (let n = 0; n < storeys; n++) assert.ok(joints.has(floor(n).toFixed(3)), `no joint beside storey ${n}`)
+  near(floor(0), endFoot)
+})
+
+test('tiles fill the ends of Gagarina 7 and 8 once, with light only inside the windows', () => {
+  for (const side of ends) {
+    const { mosaic, panes, marks, room } = draw([side], true), { holes } = endPlan(side), { length: L } = side
+    const flat = mosaic.faces.map(f => extent(f.points)), low = endFoot + 0.025, top = 15.97
+    const area = list => list.reduce((sum, f) => sum + (f.right - f.left) * (f.high - f.low), 0)
+    near(area(flat) + area(holes.map(h => ({ ...h, low: h.sill, high: h.head }))), L * (top - low), 1e-6)
+    for (const f of flat) for (const h of holes)
+      assert.ok(f.right <= h.left + 1e-9 || f.left >= h.right - 1e-9 || f.high <= h.sill + 1e-9 || f.low >= h.head - 1e-9, 'tiles cover a window')
+    assert.equal(panes.faces.length, storeys)
+    panes.faces.forEach(({ points }, i) => {
+      const e = extent(points), h = holes[i]
+      for (const [a, b] of [[e.left, h.left], [e.right, h.right], [e.low, h.sill], [e.high, h.head]]) near(a, b)
+      assert.ok(e.out < -0.05, 'the glass is not set back in the wall')
+      for (let k = 0; k < 4; k++) for (const c of [0, 1]) near(Math.abs(room[i * 12 + k * 3 + c]), 0.42, 1e-5)
+    })
+    for (const { points, uv } of marks.faces) {
+      const e = extent(points)
+      assert.ok(e.left > -1e-9 && e.right < L + 1e-9 && e.high < top + 1e-9 && e.out < 0.01)
+      assert.ok(uv.every(v => v >= 0 && v <= 1))
+      for (const h of holes)
+        assert.ok(e.right <= h.left || e.left >= h.right || e.high <= h.sill || e.low >= h.head, 'sealant or dirt lies over a window')
+    }
+  }
+})
+
+test('the pictures on the paint sheet of the tiled walls keep apart', () => {
+  const cells = [
+    ...paintStrips.map(({ at, width, height }) => [...at, width * scale, height * scale]), ...stains, ...sealantCells, rustCell, ...Object.values(addressCells),
+  ]
+  cells.forEach(([x, y, w, h], i) => {
+    assert.ok(x >= 0 && y >= 0 && x + w <= marksSheet[0] && y + h <= marksSheet[1])
+    for (const [a, b, c, d] of cells.slice(i + 1)) assert.ok(x + w <= a || a + c <= x || y + h <= b || b + d <= y, 'two pictures overlap')
+  })
 })
 
 test('night light at Gagarina 7 and 8 stays above the sills in the photographed panes', () => {

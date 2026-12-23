@@ -2,6 +2,7 @@ import { pioneerHomes, pionerEaves } from './pioneerHomes.js'
 import { house23, house23Front } from './house23.js'
 import { bathhouse } from './bathhouse.js'
 import { wingId, upperOutline } from './novostroyekPlan.js'
+import { tiledEnd } from './tiledPlan.js'
 import { brickWing } from './novostroyekWing.js'
 import { schoolRow, schoolRoof } from './schoolHomes.js'
 import { schoolVents, schoolWing } from './stadium.js'
@@ -272,7 +273,8 @@ export function residences({
         schoolWall(side, { bottom, ground: at, box, rod, local, face, image, bricks, solid, shadow, steps, angle, base, porchLight })
         continue
       }
-      // Number 4 on Novostroyek brings its own walls, see tiledBlock.js.
+      // Number 4 on Novostroyek brings its own walls, and so do the ends of
+      // 7 and 8 Gagarina. See tiledBlock.js.
       if (id !== wingId) {
         const plinth = id === house23 ? 0x894733 : 0x85817a
         pierced(0, L, bottom, floor + 0.025, gaps.filter(g => g.sill < floor).map(g => ({ ...g, top: Infinity })), (...at) => solid.face(face(...at), plinth))
@@ -283,7 +285,7 @@ export function residences({
             finish.face(face(left, right, lo, hi), tint, [s, y, t, y, t, top, s, top])
           })
         } else if (oldFinish.has(id)) oldPlaster(oldFinish.get(id), { L, low: floor, high: eaves, local, concrete, solid })
-        else finish.face(face(0, L, floor, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
+        else if (!tiledEnd(id, L)) finish.face(face(0, L, floor, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
       }
       const over = pitched ? 0.48 : 0.14
       box(L / 2, eaves - 0.035, over * 0.38, L + over * 2, 0.19, over * 1.32, roof)

@@ -1,12 +1,14 @@
 import * as T from 'three'
-import { eaves, joint, levels, openings, paintStrips, plinthTop, reveal, scale, stairWidth, storeys, wallPlan } from './tiledPlan.js'
+import { eaves, endPlan, joint, levels, openings, paintStrips, plinthTop, reveal, scale, stairWidth, storeys, wallPlan } from './tiledPlan.js'
 import {
-  brownPaint, brownSize, marksPaint, marksSheet, mosaicPaint, mosaicSize, paneCells, paneSheet, panesPaint, plinthPaint, plinthSize, stains,
+  addressCells, brownPaint, brownSize, marksPaint, marksSheet, mosaicPaint, mosaicSize, paneCells, paneSheet, panesPaint, plinthPaint, plinthSize,
+  rustCell, sealantCells, stains,
 } from './tiledPaint.js'
 
 // 4 Novostroyek, the white tiled block with a brown band up every staircase.
 // The openings are real holes in one surface. Behind each is either a painted
-// window, set back in the wall, or a room that can be walked into.
+// window, set back in the wall, or a room that can be walked into. The ends of
+// 7 and 8 Gagarina are tiled the same way and use the same artwork.
 const { abs, min, max, floor, sin } = Math
 const half = joint / 2
 const steel = 0x575a59, metal = 0xd9dad5, pale = 0xe9e8e1
@@ -31,16 +33,97 @@ export function tiledBlock({ scene, surface, Batch }) {
     }
   }
 
+  // What every tiled wall is drawn with, set out along that wall.
+  function tools({ x: east, z: south, local, box, shadow, solid }) {
+    const quad = (l, r, lo, hi, d = 0) => [local(l, lo, d), local(r, lo, d), local(r, hi, d), local(l, hi, d)]
+    const lay = (batch, [w, h], colour, l, r, lo, hi, d) =>
+      batch.face(quad(l, r, lo, hi, d), colour, [l / w, lo / h, r / w, lo / h, r / w, hi / h, l / w, hi / h])
+    const pick = (a, b, n) => floor(abs(sin(a * 12.9 + b * 78.2 + east * 3.1 + south * 1.7) * 43758.5) % 1 * n)
+    // Paint, dirt and sealant lie a few millimetres in front of the tiles.
+    const crop = ([x, y, w, h], [across, down]) => [x, y + h, x + w, y + h, x + w, y, x, y].map((v, i) => (i % 2 ? 1 - v / down : v / across))
+    const mark = (cell, l, r, lo, hi, d) => marks.face(quad(l, r, lo, hi, d), 0xffffff, crop(cell, marksSheet))
+    // The same, turned so that the left of the picture is at the top.
+    const upright = (cell, l, r, lo, hi, d) => {
+      const uv = crop(cell, marksSheet)
+      marks.face(quad(l, r, lo, hi, d), 0xffffff, [...uv.slice(2), ...uv.slice(0, 2)])
+    }
+    function cheeks({ left, right, sill, head }, depth, colour) {
+      solid.face([local(left, sill, 0), local(left, sill, -depth), local(left, head, -depth), local(left, head, 0)], colour)
+      solid.face([local(right, sill, 0), local(right, sill, -depth), local(right, head, -depth), local(right, head, 0)], colour)
+      solid.face([local(left, head, 0), local(left, head, -depth), local(right, head, -depth), local(right, head, 0)], colour)
+      solid.face([local(left, sill, 0), local(left, sill, -depth), local(right, sill, -depth), local(right, sill, 0)], colour)
+    }
+    // Room lighting is laid out over the whole opening, so it cannot reach
+    // the wall. Frames stay dark because they are painted lighter.
+    function glass(cells, i, l, r, lo, hi, d, stairs = false) {
+      panes.face(quad(l, r, lo, hi, d), 0xffffff, crop(cells[i], [paneSheet, paneSheet]))
+      const p = local((l + r) / 2, (lo + hi) / 2, d), noise = sin(p.x * 12.89 + p.y * 3.3 + p.z * 7.41) * 44752
+      const light = stairs ? 0.999 : noise - floor(noise)
+      for (const [s, t] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) rooms.push(s * 0.42, t * 0.42, light)
+    }
+    // Rain has run off both ends of the sill.
+    function drips({ u, n, left, right, sill }) {
+      shadow(u, sill - 0.03, right - left + 0.13, 0.27)
+      mark(stains[pick(u, n, stains.length)], left - 0.09, right + 0.09, sill - 0.75, sill - 0.03, 0.005)
+    }
+    return { quad, lay, pick, mark, upright, cheeks, glass, drips }
+  }
+
+  // One end of 7 or 8 Gagarina, up to the roof. The joints have been smeared
+  // over with grey sealant, a hand wide, with an edge that wanders.
+  function end(data) {
+    const { L, box, base, eaves: top } = data
+    const { lay, pick, mark, upright, cheeks, glass, drips } = tools(data)
+    const { floor: storey, parapet, seam, attic, holes, address } = endPlan({ ...data, length: L })
+    const size = [mosaicSize, mosaicSize], low = storey(0) + 0.025
+    const shade = (a, b) => (0xf6 - pick(a, b, 9)) * 0x10101
+    for (const [l, r] of [[0, seam], [seam, L]])
+      for (let n = 0; n < storeys; n++) around(l, r, n ? storey(n) : low, storey(n + 1), holes, (...at) => lay(mosaic, size, shade(l, n), ...at))
+    const under = [0, ...attic, L]
+    for (let i = 1; i < under.length; i++) lay(mosaic, size, shade(under[i], 7), under[i - 1], under[i], parapet, top)
+    box(L / 2, storey(0), 0.039, L, 0.045, 0.078, 0x96999b)
+
+    for (const hole of holes) {
+      const { u, n, left, right, sill, head } = hole
+      cheeks(hole, reveal, pale)
+      glass(paneCells.triple, pick(u, n + 0.94, 4), left, right, sill, head, -reveal)
+      box(u, sill - 0.012, 0.03, right - left + 0.13, 0.034, 0.2, metal)
+      drips(hole)
+    }
+
+    // The edge of the roof has rusted on to the panels below it.
+    const [x, y, w, h] = rustCell, [first, , last] = attic
+    mark([x, y, w, h], first, L, parapet, top, 0.003)
+    const [l, r] = seam < L / 2 ? [last, L] : [0, first]
+    mark([x + w * 0.62, y, w * 0.38, h], l, r, parapet - 0.94, parapet, 0.003)
+    // A piece of sealant ends where another crosses it.
+    const half = 0.17
+    const across = (cell, l, r, y) => mark(cell, l, r, y - half, y + half, 0.005)
+    const up = (cell, u, lo, hi) => upright(cell, u - half, u + half, lo, hi, 0.005)
+    const piece = ([x, y, w, h], from, part) => [x + w * from, y, w * part, h]
+    for (let n = 1; n <= storeys; n++) {
+      across(sealantCells[n % 2], 0, seam, storey(n))
+      across(sealantCells[(n + 1) % 2], seam, L, storey(n))
+    }
+    up(sealantCells[0], seam, storey(0), storey(2))
+    up(sealantCells[1], seam, storey(2), storey(4))
+    up(piece(sealantCells[0], 0.4, 0.5), seam, storey(4), parapet)
+    attic.forEach((u, i) => up(piece(sealantCells[1], 0.1 + i * 0.3, 0.2), u, parapet, top))
+    if (address) {
+      const { left, low, number } = address
+      const put = ([x, y, w, h], u, lo) => mark([x, y, w, h], u, u + w / scale, lo, lo + h / scale, 0.004)
+      put(addressCells.street, left, low)
+      put(addressCells[number], left + 0.79, low - 0.05)
+    }
+  }
+
   function wall(data) {
     const { L, angle, doors, box, tube, local, shadow, solid, concrete, base, bottom, entry, terrace } = data
     const side = { ...data, length: L }
     const { role, columns, loggias, seams, stair } = wallPlan(side)
     const { floor: storey, step, parapet } = levels(base)
     const holes = openings(side, base)
-    const quad = (l, r, lo, hi, d = 0) => [local(l, lo, d), local(r, lo, d), local(r, hi, d), local(l, hi, d)]
-    const lay = (batch, [w, h], colour, l, r, lo, hi, d) =>
-      batch.face(quad(l, r, lo, hi, d), colour, [l / w, lo / h, r / w, lo / h, r / w, hi / h, l / w, hi / h])
-    const pick = (a, b, n) => floor(abs(sin(a * 12.9 + b * 78.2 + data.x * 3.1 + data.z * 1.7) * 43758.5) % 1 * n)
+    const { quad, lay, pick, mark, cheeks, glass, drips } = tools(data)
 
     // White panels between the joints, each a slightly different white.
     const [from, to] = stair === undefined ? [L, L] : [stair - stairWidth / 2, stair + stairWidth / 2]
@@ -102,15 +185,10 @@ export function tiledBlock({ scene, surface, Batch }) {
     if (role === 'gable') for (const u of [6.53, 10.8]) tube([u, 0.6, 0.02], [u, 0.6, 0.12], 0.075, 0x302d2a)
 
     for (const hole of holes) window(hole)
-    function window({ u, n, style, left, right, sill, head, own }) {
-      const width = right - left, stairs = style === 'stair'
-      const cheek = stairs ? 0x8f7468 : pale, depth = stairs ? 0.1 : reveal
-      if (!own || stairs) {
-        solid.face([local(left, sill, 0), local(left, sill, -depth), local(left, head, -depth), local(left, head, 0)], cheek)
-        solid.face([local(right, sill, 0), local(right, sill, -depth), local(right, head, -depth), local(right, head, 0)], cheek)
-        solid.face([local(left, head, 0), local(left, head, -depth), local(right, head, -depth), local(right, head, 0)], cheek)
-        solid.face([local(left, sill, 0), local(left, sill, -depth), local(right, sill, -depth), local(right, sill, 0)], cheek)
-      }
+    function window(hole) {
+      const { u, n, style, left, right, sill, head, own } = hole
+      const width = right - left, stairs = style === 'stair', depth = stairs ? 0.1 : reveal
+      if (!own || stairs) cheeks(hole, depth, stairs ? 0x8f7468 : pale)
       if (!own) glass(paneCells[style], pick(u, n + sill, paneCells[style].length), left, right, sill, head, -depth, stairs)
       else if (!stairs) {
         // Stop at the plaster. The sashes and curtains hang close behind.
@@ -120,10 +198,7 @@ export function tiledBlock({ scene, surface, Batch }) {
       }
       box(u, sill - 0.012, own ? 0.02 : 0.03, width + (stairs ? 0.05 : 0.13), 0.034, own ? 0.26 : 0.2, stairs ? 0xb9ab9c : metal)
       if (stairs) return
-      shadow(u, sill - 0.03, width + 0.13, 0.27)
-      const [x, y, w, h] = stains[pick(u, n, stains.length)], deep = 0.72
-      marks.face(quad(left - 0.09, right + 0.09, sill - 0.03 - deep, sill - 0.03, 0.005), 0xffffff,
-        [x, y + h, x + w, y + h, x + w, y, x, y].map((v, i) => (i % 2 ? 1 - v / marksSheet[1] : v / marksSheet[0])))
+      drips(hole)
       // Welded bars over the lowest windows, two uprights to each light.
       if (n === 0 && !own && (role !== 'garden' && (role === 'corner' || role === 'gable' || pick(u, 5, 2))) && L < 13) {
         const d = 0.035, white = 0xdedfda
@@ -132,16 +207,6 @@ export function tiledBlock({ scene, surface, Batch }) {
         const fan = [u, sill + 0.05, d + 0.012]
         for (const x of [left, u - width / 4, u + width / 4, right]) tube(fan, [x, x === left || x === right ? sill + (head - sill) * 0.72 : head - 0.05, d + 0.012], 0.0075, white)
       }
-    }
-    // Room lighting is laid out over the whole opening, so it cannot reach
-    // the wall. Frames stay dark because they are painted lighter.
-    function glass(cells, i, l, r, lo, hi, d, stairs = false) {
-      const [x, y, w, h] = cells[i]
-      panes.face(quad(l, r, lo, hi, d), 0xffffff,
-        [x, y + h, x + w, y + h, x + w, y, x, y].map((v, k) => (k % 2 ? 1 - v / paneSheet : v / paneSheet)))
-      const p = local((l + r) / 2, (lo + hi) / 2, d), noise = sin(p.x * 12.89 + p.y * 3.3 + p.z * 7.41) * 44752
-      const light = stairs ? 0.999 : noise - floor(noise)
-      for (const [s, t] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) rooms.push(s * 0.42, t * 0.42, light)
     }
 
     for (const { u, w, j } of loggias) stack(u, w, j)
@@ -207,9 +272,8 @@ export function tiledBlock({ scene, surface, Batch }) {
 
     for (const strip of paintStrips) {
       if (strip.wall !== role || (role === 'gable' && angle < -1.5) || (role === 'corner' && L < 3.2) || (role === 'entrance' && doors[0].node !== 28)) continue
-      const { left, low, width, height, at: [x, y] } = strip, w = width * scale, h = height * scale
-      marks.face(quad(left, left + width, low, low + height, 0.006), 0xffffff,
-        [x, y + h, x + w, y + h, x + w, y, x, y].map((v, i) => (i % 2 ? 1 - v / marksSheet[1] : v / marksSheet[0])))
+      const { left, low, width, height, at } = strip
+      mark([...at, width * scale, height * scale], left, left + width, low, low + height, 0.006)
     }
   }
 
@@ -250,5 +314,5 @@ export function tiledBlock({ scene, surface, Batch }) {
     paint.renderOrder = 1
     fill(paint.material)
   }
-  return { wall, finish }
+  return { wall, end, finish }
 }

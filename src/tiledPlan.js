@@ -5,7 +5,7 @@ import { halfWidth, pitch, stairBay, stairLights, yardOpening, gableOpening } fr
 // that can be walked into, and every window hangs from the same line on all
 // four sides. July 2020 photograph by 3dfxVoodoo3 for the arrangement. The
 // garden side and the north end are estimates.
-const { sin, abs } = Math
+const { sin, cos, abs } = Math
 
 export const storeys = 5
 export const plinthTop = 1.37
@@ -100,6 +100,31 @@ export function openings(side, base) {
       holes.push({ u: stair, n: -1, style: 'stair', left: stair - half, right: stair + half, sill: step + low, head: step + high,
         own: side.doors[0].node === 28 })
   return holes
+}
+
+// The bare ends of 7 and 8 Gagarina, tiled white like number 4. Joints and
+// windows were measured on number 7 in two photographs by 3dfxVoodoo3, July
+// 2020 (186306 and 186307), which agree within 10 cm. Both show the end with
+// the loggias round its right-hand corner. The opposite end is taken to mirror
+// it, and number 8 to repeat it.
+const endHomes = new Map([[175525466, '7'], [69713250, '8']])
+export const tiledEnd = (id, L) => endHomes.has(id) && L > 11.2 && L < 43
+export const endFoot = 0.56
+export const endPitch = 2.895
+export function endPlan({ id, length: L, angle }) {
+  const photographed = cos(angle) > 0, at = u => (photographed ? u : L - u)
+  const floor = n => endFoot + n * endPitch, u = at(7.46), width = 1.93
+  return {
+    floor,
+    parapet: floor(storeys),
+    seam: at(5.86),
+    // Short joints between the panels under the roof. One carries on below.
+    attic: [2.68, 5.86, 8.95].map(at).sort((a, b) => a - b),
+    holes: Array.from({ length: storeys }, (_, n) => ({
+      u, n, style: 'triple', left: u - width / 2, right: u + width / 2, sill: floor(n) + 0.94, head: floor(n) + 2.45,
+    })),
+    address: photographed && { left: 11.39, low: floor(0) + 2.01, number: endHomes.get(id) },
+  }
 }
 
 // Paint on the end wall and beside the last entrance. Each strip is a piece
