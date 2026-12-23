@@ -579,6 +579,12 @@ def words():
         guest = open_game(link)
         pages.append(guest)
         join(guest, host)
+        # How little goes through the servers while everybody stands still.
+        guest.wait_for_timeout(5000)
+        sent = lambda: [[sum(x[k] for x in state(p)['together']['servers']) for k in ('parcels', 'bytes')] for p in pages]
+        before = sent()
+        guest.wait_for_timeout(15000)
+        print('Standing still:', ', '.join(f"{who} {(b[0] - a[0]) / 15:.1f} parcels and {(b[1] - a[1]) / 15 / 1024:.2f} KB a second" for who, a, b in zip(('host', 'guest'), before, sent())), flush=True)
         for page, english in ((guest, False), (host, False), (guest, True)):
             if english:
                 page.click('#settings')
