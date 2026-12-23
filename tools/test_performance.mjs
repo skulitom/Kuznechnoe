@@ -1340,6 +1340,7 @@ test('the town behind you and its rooms are sent in small portions after the fir
     return it
   }
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(), sun = new T.DirectionalLight()
+  scene.fog = new T.FogExp2(0xffffff, 0.001)
   const street = mesh('street', 30, 90), snow = mesh('snow', 30, -20), lake = mesh('lake'), house = new T.Group(), wall = mesh('wall', 30, 40)
   const room = new T.Group(), cupboard = new T.Group(), hand = mesh('hand'), porch = mesh('porch')
   snow.visible = room.visible = cupboard.visible = false
@@ -1362,7 +1363,11 @@ test('the town behind you and its rooms are sent in small portions after the fir
     info: { programs: [] },
     // Every fifth thing in the rooms needs another program.
     compile(root, at, where) {
-      assert.ok(at === camera && where === scene)
+      // The programs depend on the lights, the haze and the surroundings of the town.
+      const lights = []
+      where.traverseVisible(o => { if (o.isLight) lights.push(o) })
+      assert.deepEqual(lights, [sun])
+      assert.ok(at === camera && where.isScene && where.fog === scene.fog && where.environment === scene.environment)
       root.traverse(o => { if (compiled.push(o.name) % 5 === 1) this.info.programs.push(program(compiled.length === 11)) })
     },
     shadowMap: { needsUpdate: true },

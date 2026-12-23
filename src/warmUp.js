@@ -107,11 +107,11 @@ export async function drawLater(renderer, scene, camera, streets, rooms = [], fr
     }
   }
   async function indoors() {
-    const rest = pace(), { programs } = renderer.info, known = new Set(programs), asked = [], needs = new Map()
+    const rest = pace(), { programs } = renderer.info, known = new Set(programs), asked = [], needs = new Map(), lit = lightsOf(scene)
     for (const room of nearest()) {
       for (const object of room.surfaces) {
         await rest()
-        renderer.compile(alone(object), camera, scene)
+        renderer.compile(alone(object), camera, lit)
       }
       for (const program of programs) if (!known.has(program)) {
         known.add(program)
@@ -142,6 +142,14 @@ export async function drawLater(renderer, scene, camera, streets, rooms = [], fr
 
 // The compiler goes through all that hangs on an object. Show it only the object.
 const alone = object => ({ traverse: see => see(object), traverseVisible() {} })
+
+// It also searches the whole town for lights each time. They stay the same while
+// the rooms are prepared, so find them once.
+function lightsOf(scene) {
+  const lights = []
+  scene.traverseVisible(object => { if (object.isLight) lights.push(object) })
+  return Object.assign(Object.create(scene), { traverseVisible: see => lights.forEach(see) })
+}
 
 // Everything with a shape in these objects, except what is in `known`, which then holds it too.
 export function surfacesOf(roots, known = new Set()) {
