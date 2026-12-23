@@ -54,7 +54,7 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
       const thing = tosses().inHand()
       return thing && !thing.lit && !s.seat?.lying ? { friend, act: 'give', k: thing.k } : undefined
     }
-    if (emptyHanded(friend) && !s.seat && friend.seatYaw === undefined) return { friend, act: 'five' }
+    if (emptyHanded(friend) && !s.seat && !friend.lying) return { friend, act: 'five' }
   }
   // One step up to them, so that the hands can meet.
   function approach({ x, z }) {

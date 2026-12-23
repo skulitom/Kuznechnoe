@@ -1,4 +1,4 @@
-import { between, carAt, carBlocks, handsOn, ladder, lid, logHome, places, reach, readHeavy, writeHeavy } from './heavyPlan.js'
+import { between, carAt, carBlocks, handsOn, ladder, lid, logHome, logLength, places, reach, readHeavy, writeHeavy } from './heavyPlan.js'
 
 const { sin, cos, hypot, abs, max, min } = Math
 const near = (p, x, z, r) => hypot(p.x - x, p.z - z) < r
@@ -35,7 +35,14 @@ export function heavyPlay({ s, player, friends = () => [], guest = () => false, 
       if (spot && ahead(state.log, .1)) return { act: 'log', at: { x: (spot.x + state.log.x) / 2, z: (spot.z + state.log.z) / 2 }, y: .15 }
     }
   }
-  const fireBy = () => fires().find(f => near(f, state.log.x, state.log.z, 1.9))
+  // Any part of the log will do, so it can also come head first.
+  function fireBy() {
+    const { x, z, a } = state.log
+    return fires().find(f => {
+      const along = Math.max(-logLength / 2, Math.min(logLength / 2, (f.x - x) * cos(a) + (f.z - z) * sin(a)))
+      return near(f, x + along * cos(a), z + along * sin(a), 1.9)
+    })
+  }
   function release() {
     if (!s.hold) return
     s.hold = null

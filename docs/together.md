@@ -32,14 +32,16 @@ Alone, as two friends, as four with one of them on a phone, and with one friend
 | 7 | Three hidden finds: a backpack, a whistle and a thermos | done | All three found, kept after a refresh, and tea poured for a friend on a phone. A late joiner sees the pack |
 | 8 | Hand over what you hold, and catch what a friend throws | done | A phone caught the bottle on the first throw, and three friends handed things over |
 | 9 | Small gestures with E: clink, high five, pick off a bur | done | A computer and a phone clinked and gave a high five on the published page, and a third friend saw it |
-| 10 | Four things only possible together | done | A roof by the railway, a secret under a stone, a log for the campfire and a car in a rut. A computer and a phone did them on the published page, a late friend watched |
-| 11 | Lost friends find each other by whistle, light, smoke or rocket | in progress | A flashlight shows across the stadium at night, smoke over a campfire from 400 m, a whistle from the right side |
-| 12 | Hide and seek for 2 to 4 | in progress |  |
-| 13 | From the link to doing something together in two minutes | in progress | From the link to a high five in 24 s on a computer and on a phone, 17 s of it loading |
-| 14 | E does what you are looking at, and the prompt matches | in progress | |
+| 10 | Four things only possible together | done | A roof by the railway, a secret under a stone, a log for the campfire and a car in a rut. A computer and a phone did all four on the published page. The car stayed out after the host refreshed |
+| 11 | Lost friends find each other by whistle, light, smoke or rocket | done | On the published page a flashlight showed 134 m away at night and the smoke of a campfire from 394 m. A rocket was seen from 383 m, and a whistle is heard from the right side |
+| 12 | Hide and seek for 2 to 4 | done | On the published page nobody had an arrow to the friend who hid, the late one on a phone included. A refresh kept them hidden, and E found them |
+| 13 | From the link to doing something together in two minutes | done | On the published page, from the link to a high five in 28 s on a computer and 31 s on a phone, most of it loading |
+| 14 | E does what you are looking at, and the prompt matches | done | By the bench, the campfire, the stone and the car E named what was looked at in all 14 tries within reach. On the published page the same spot offered the whistle, then the seat |
 
 ## Found by playing
 
 | | Problem | Status | Proof |
 | --- | --- | --- | --- |
 | A | A friend who pointed or ate from a bag left their coat and pack standing behind them | done | The pack stays on the back while kneeling, pointing and eating |
+| B | Joining a friend who sat on a bench put you a step away, looking over their hat at a fence | done | Newcomers arrive in front, 2.7 m away, and can give a high five to somebody sitting. Checked on the published page with a phone and a third friend |
+| C | A log carried head first did not go on the fire, though its end was already there | done | The label changes 1.3 m from the fire, and the log lay on it for all three friends on the published page |
