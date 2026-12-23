@@ -619,7 +619,7 @@ export function carryView(camera, ball) {
       const size = h * Math.min(2.45, camera.aspect * 3.1), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect), level = isDish(meal) && flat, even = Math.max(.12, Math.min(.85, .14 + .8 * (s.pitch || 0)))
       show(way === 'drink' ? remains(s.foodLeft, age) : s.foodLeft, eating && open, s.toasts?.[meal])
       // The empty bottle or packet goes down before the next one comes up.
-      if (!s.foodLeft && eating && !reduced) lift *= 1 - T.MathUtils.smoothstep(age, mealTime[way] - .34, mealTime[way])
+      if (!s.foodLeft && !s.foodStays && eating && !reduced) lift *= 1 - T.MathUtils.smoothstep(age, mealTime[way] - .34, mealTime[way])
       group.scale.setScalar(size)
       group.position.set(h * camera.aspect * ((side ? .64 : .6) - .05 * narrow), h * ((flat ? -.52 : side ? -.46 : -.6) + .17 * narrow), -.43)
       group.quaternion.setFromEuler(euler.set(level ? even : flat ? .62 : .1, side ? -.12 : -.3, level ? .2 : side ? .05 : .1))

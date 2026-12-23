@@ -3,7 +3,7 @@ import { eyeHeight } from './walk.js'
 import { walkers, partySize } from './partyPlayers.js'
 import { isCan } from './sprayPlan.js'
 import { isCracker } from './crackerPlan.js'
-import { isFood } from './foodPlan.js'
+import { food, isFood, isRest, staysInHand } from './foodPlan.js'
 import { isFind } from './foragePlan.js'
 
 export const printLife = 20
@@ -92,6 +92,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
   // Pickups always replace the current grip, even when picking up a second
   // item of the same kind. Only the explicit use actions consume stock.
   function takeInHand(item) {
+    const emptied = isRest(item) && food(item).of === s.food && staysInHand(s.food)
     if (item !== 'sparkler') stowSparkler()
     s.lens = item === 'lens'
     s.rocket = item === 'rocket'
@@ -102,7 +103,8 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
     s.finds = isFind(item) ? item : null
     s.food = isFood(item) ? item : null
     thrown = -1
-    picked = time
+    // An empty bottle is already in the hand.
+    if (!emptied) picked = time
   }
   function press(x, z, yaw, side) {
     x += Math.cos(yaw) * side * 0.112

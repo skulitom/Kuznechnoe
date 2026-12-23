@@ -29,9 +29,11 @@ export function doorWatch() {
     const events = []
     if (last) for (const [key, { kind, open, at }] of now) {
       const before = last.get(key) ?? { open: false, at: 0 }
-      if (open && !before.open) events.push({ kind, move: 'open' })
-      if (!open && before.open && at) events.push({ kind, move: 'close' })
-      if (!at && before.at) events.push({ kind, move: 'shut' })
+      // A door that a friend has moved is heard from where they stand.
+      const from = state.doorsBy?.[key], say = move => events.push({ kind, move, ...(from && { from }) })
+      if (open && !before.open) say('open')
+      if (!open && before.open && at) say('close')
+      if (!at && before.at) say('shut')
     }
     last = now
     return events

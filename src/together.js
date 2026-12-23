@@ -6,12 +6,14 @@ import { heldItem } from './pocket.js'
 import { markerColor, partySize } from './partyPlayers.js'
 import { waveDuration, wavePose } from './wave.js'
 import { canShare, sparkCatcher } from './sparkShare.js'
-import { keepGroup, lastGroup } from './resume.js'
+import { readPlanted, writePlanted } from './fireworks.js'
+import { readDoors, sharedDoors } from './sharedDoors.js'
+import { keepGroup, keepTown, lastGroup, lastTown } from './resume.js'
 import './together.css'
 
 const el = (id) => document.getElementById(id)
 
-export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fireNews }) {
+export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   // Friends who come back after a refresh are not announced one by one.
@@ -31,6 +33,10 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     invalidate()
   }
   const catchSpark = sparkCatcher()
+  const doors = sharedDoors(s)
+  // Time left for a friend's door to swing into this player, until the next
+  // word about the cats, and until which moment they may be moved in sight.
+  let swinging = 0, catNews = 0, settling = 0
   const playerName = slot => tr('Игрок ', 'Player ') + (slot + 1)
   const number = slot => `<i class="playerNumber" style="--jacket:${markerColor(slot)}">${slot + 1}</i>`
   const hud = document.createElement('div')
@@ -196,7 +202,22 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       invalidate()
       return onFire(text, pose)
     },
-    fireNews,
+    fireNews: () => fires().news(),
+    onDoor(i, way, slot) {
+      const by = others.find(o => o.slot === slot)
+      doors.turn(i, way, by && { x: by.x, z: by.z })
+      swinging = 1.4
+      invalidate()
+    },
+    onDoors(row, first) {
+      if (doors.match(row, first)) swinging = 1.4
+      invalidate()
+    },
+    doorsNow: doors.row,
+    onCats(list) {
+      world.cats.hear(list, s, performance.now() < settling)
+      invalidate()
+    },
     // A friend's arm swings as the thing leaves their hand.
     onItems(item) {
       if (item?.legs && item.by !== party.slot) visitors.get(item.by)?.avatar.fling()
@@ -289,6 +310,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const message = errors()[next]
       updateButton()
       if (next === 'connected') {
+        settling = performance.now() + 2600
+        catNews = 0
         if (showing()) modal.close()
         if (away) {
           reunion = performance.now() + 3000
@@ -522,7 +545,19 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     party.start(group.code, group)
     last = group.at
   }
+  // Alone too: a refresh leaves the town as it was.
+  function keepWorld() {
+    if (world) keepTown({ items: party.lying(), doors: doors.row(), fires: fires().keep(), planted: writePlanted(s.planted ?? []) })
+  }
+  function returnWorld() {
+    const { items, doors: row, fires: lit, planted } = lastTown()
+    party.layOut(items)
+    if (readDoors(row)) doors.match(row, true)
+    fires().rekindle(lit)
+    if (typeof planted === 'string') s.planted = readPlanted(planted) ?? []
+  }
   function keepSession() {
+    keepWorld()
     if (!party.active) return
     const { season, weather, timeOfDay, event } = s
     keepGroup({ ...party.session, at: remember(), sky: { season, weather, timeOfDay, event } })
@@ -578,7 +613,10 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     changeCondition: party.changeCondition,
     remember,
     acceptLink,
-    resume: () => resume(world && lastGroup()),
+    resume() {
+      if (world) returnWorld()
+      resume(world && lastGroup())
+    },
     get others() { return others },
     get waving() { return others.some(p => visitors.get(p.slot).incoming > 0) },
     // An unlit sparkler in a friend's hand that this player can light.
@@ -596,7 +634,20 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         s.wave = waving ? { ...wavePose(waving, reduced), slot: party.slot } : null
         invalidate()
       }
+      const turned = doors.changes()
       if (!others.length) return
+      for (const [i, way] of turned) party.turnDoor(i, way)
+      if (swinging > 0) {
+        swinging -= dt
+        if (s.mode === 'walk' && player.giveWay()) {
+          party.moved()
+          invalidate()
+        }
+      }
+      if (party.leads && (catNews -= dt) < 0) {
+        catNews = 1
+        party.tellCats(world.cats.news())
+      }
       if (s.mode === 'walk') {
         // Looking around doesn't move the feet. Also get jumps and item
         // changes out promptly when already walking, once per simulation frame.
@@ -620,8 +671,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
           const age = entry.receivedAt == null ? Infinity : (performance.now() - entry.receivedAt) / 1000
           entry.receivedAt = null
           p.carries = p.swimming && carries(p)
-          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced), entry.pickup, points.arm(p.slot), age)
-          if (entry.moving > 0 || p.sparkTime || p.lit) invalidate()
+          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet))
+          if (entry.moving > 0 || p.sparkTime || p.lit || p.pet != null) invalidate()
           entry.moving -= dt
         }
       }

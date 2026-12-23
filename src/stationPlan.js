@@ -283,6 +283,15 @@ export function depotObstacles() {
     rect((lo + hi) / 2, -2.5, hi - lo, 0.054, 0, { top: () => datum + deck + 1.03 })
   return shapes
 }
+// Concrete litter bins, and how high the ground they stand on is.
+export const stationBins = [
+  [24.42, -2.15, deck],
+  [46.4, -7.65, .096],
+  [39.38, -7.59, .096],
+  [35.75, -7.82, .096],
+  [43.4, -7.57, .096],
+  [-4.45, -2.22, .096],
+]
 export const seats = [
   [36.32, -2.04],
   [51.6, -2.02],

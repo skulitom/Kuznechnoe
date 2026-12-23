@@ -9,7 +9,7 @@ import { gastronomRoom } from '../src/gastronom.js'
 import { gastronom } from '../src/gastronomPlan.js'
 import { foodModel } from '../src/foodModel.js'
 import { isSkewer } from '../src/firePlan.js'
-import { again, count, dishIds, edible, fireIds, food, foodIds, fromFire, isDish, isFood, left, mealPose, mealTime, openTime, remains, roomFor, sealed, swallow } from '../src/foodPlan.js'
+import { again, count, dishIds, edible, fireIds, food, foodIds, fromFire, isDish, isFood, isRest, left, mealPose, mealTime, openTime, remainder, remains, roomFor, sealed, swallow } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { forageSounds } from '../src/forageSound.js'
 import { grocer } from '../src/grocer.js'
@@ -82,10 +82,10 @@ test('the menu holds what can be eaten, cooked or played with', () => {
   for (const id of foodIds) {
     const { name, ask, way, portions, price } = food(id)
     assert.ok(name.every(Boolean) && ask.every(Boolean), id)
-    assert.ok(edible(id) ? mealTime[way] > swallow[way] : ['cook', 'play'].includes(way), id)
+    assert.ok(edible(id) ? mealTime[way] > swallow[way] : ['cook', 'play', 'rest'].includes(way), id)
     assert.ok(portions >= (edible(id) ? 3 : 1) && portions <= 6, `${id}: ${portions}`)
-    // What is made at home has no price, and everything in a shop has one.
-    assert.ok(isDish(id) || fromFire(id) ? price === 0 : price > 5 && price < 700, `${id} for ${price}`)
+    // What is made at home has no price, nor has an empty bottle, and everything in a shop has one.
+    assert.ok(isDish(id) || fromFire(id) || isRest(id) ? price === 0 : price > 5 && price < 700, `${id} for ${price}`)
   }
   for (const id of ['maslo', 'sol', 'shampan', 'hozmylo', 'lotos', 'rockets', 'lens', 'berries', 'petards', undefined, null]) assert.ok(!isFood(id), String(id))
   for (const id of ['borodinsky', 'nareznoy', 'bublik']) assert.equal(food(id).price, cards[id][2])
@@ -116,7 +116,7 @@ test('everything on the menu is within reach of a shopper', () => {
     assert.deepEqual([...offered.keys()].filter(id => !found.has(id)), [], `${name}: out of reach`)
     for (const id of found) sold.add(id)
   }
-  assert.deepEqual(foodIds.filter(id => !sold.has(id)), [...dishIds, ...fireIds], 'only what is cooked at home or on a campfire is not for sale')
+  assert.deepEqual(foodIds.filter(id => !isRest(id) && !sold.has(id)), [...dishIds, ...fireIds], 'only what is cooked at home or on a campfire is not for sale')
 })
 
 test('a bought pack leaves the shelf and is back after the shopper has gone', () => {
@@ -180,7 +180,8 @@ test('buy it, open it and finish it in as many goes as it has', () => {
       assert.equal(s.foodLeft, portions - go)
       run(mealTime[way])
     }
-    assert.equal(s.food, null, 'an empty hand')
+    assert.equal(s.food, remainder(id), 'only what is left of it')
+    assert.equal(!!s.food, id !== 'kruzhka')
     assert.equal(tasted.length, portions)
     assert.deepEqual([...new Set(heard)].filter(kind => !forageSounds.includes(kind)), [], 'every sound exists')
     assert.ok(heard.length > portions)
@@ -435,7 +436,7 @@ test('bottles and glasses that can be seen through show what is left', () => {
     wet[0].onBeforeRender()
     return { wet: wet[0], level: shader.uniforms.level.value }
   }
-  const clear = foodIds.filter(id => {
+  const clear = foodIds.filter(id => !isRest(id)).filter(id => {
     let found
     foodModel(id).group.traverse(o => { found ||= o.isMesh && o.onBeforeRender !== T.Object3D.prototype.onBeforeRender })
     return found

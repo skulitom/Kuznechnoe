@@ -3,7 +3,7 @@ import { invitation, readConditionsMessage, readPosition } from './walkParty.js'
 // A refresh, or a phone that dropped the tab to save memory, puts you back
 // where you were walking, together with whoever you were walking with. A new
 // visit or a link starts afresh.
-const placeKey = 'kuznechnoe.place', groupKey = 'kuznechnoe.group'
+const placeKey = 'kuznechnoe.place', groupKey = 'kuznechnoe.group', townKey = 'kuznechnoe.town'
 
 function keep(key, value, browser) {
   try {
@@ -26,6 +26,10 @@ export function lastPlace(browser = window) {
   const place = returned(browser) && read(placeKey, browser)
   return place && ['x', 'z', 'yaw', 'pitch', 'fov'].every(k => Number.isFinite(place[k])) ? place : null
 }
+
+// What lies about, which doors stand open and which fires burn.
+export const keepTown = (town, browser = window) => keep(townKey, town, browser)
+export const lastTown = (browser = window) => (returned(browser) && read(townKey, browser)) || {}
 
 export const keepGroup = (group, browser = window) => keep(groupKey, group, browser)
 // Read it once. A copy of the tab must not turn up as the same walker.

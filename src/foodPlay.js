@@ -1,5 +1,5 @@
 import { eyeHeight } from './walk.js'
-import { again, count, edible, food, isDish, left, mealPose, mealTime, openTime, roomFor, sealed, swallow } from './foodPlan.js'
+import { again, count, edible, food, isDish, left, mealPose, mealTime, openTime, remainder, roomFor, sealed, staysInHand, swallow } from './foodPlan.js'
 import { aimedWare, restock, takeWare } from './wares.js'
 import { treats } from './cookPlan.js'
 
@@ -59,13 +59,19 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     s.mealMore = true
     return use()
   }
+  // The bottle or the wrapper stays in the hand, unless another one is waiting.
+  function finished(id) {
+    const rest = remainder(id)
+    if (rest) bag.buyFood(rest)
+    return bag.portions(id) ? id : after(id) ?? rest
+  }
   // One mouthful for a cat.
   const treat = () => s.food && treats.has(s.food) && s.foodLeft && !eating() && !busy() && !(s.fling < Infinity) ? s.food : null
   function share() {
     const id = treat()
     if (!id || !bag.eatFood(id)) return
     s.foodLeft--
-    if (!s.foodLeft) hold(bag.portions(id) ? id : null)
+    if (!s.foodLeft) hold(finished(id))
     return id
   }
   function release() {
@@ -92,6 +98,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     if (way !== 'drink' && passed(way === 'bag' ? .72 : swallow.bite)) sound(crunchy(id) ? 'crunch' : 'munch', s)
     if (passed(swallow[way]) && bag.eatFood(id)) {
       s.foodLeft--
+      s.foodStays = !s.foodLeft && staysInHand(id) && !bag.portions(id) && !after(id)
       goes++
       tasted(id)
     }
@@ -103,7 +110,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     // The next one of these comes out of the bag, if there is another.
     if (s.foodLeft) s.mealAge = Infinity
     else {
-      const next = bag.portions(id) ? id : after(id)
+      const next = finished(id)
       finishing = true
       hold(next)
       finishing = false

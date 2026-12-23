@@ -4,11 +4,12 @@ import * as T from 'three'
 import { cans } from '../src/sprayPlan.js'
 import { crackerIds } from '../src/crackerPlan.js'
 import { findIds } from '../src/foragePlan.js'
-import { food, foodIds, roomFor } from '../src/foodPlan.js'
+import { food, foodIds, isRest, remainder, roomFor, staysInHand } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { nearbyThing } from '../src/fireworks.js'
 import { pocket } from '../src/pocket.js'
 import { snowPlay } from '../src/snowPlay.js'
+import { binAhead, bins, openings, urns } from '../src/bins.js'
 import { flight, thick, tossPlay } from '../src/toss.js'
 import { along, askFor, flingTime, fullTime, isThing, knocks, power, readThing, speedOf, tapTime, things, writeThing } from '../src/tossPlan.js'
 
@@ -21,7 +22,7 @@ const open = { surface: () => 0, wallAt: () => false, roofTop: () => -Infinity }
 const from = (speed, up = .3, y = 1.6) => ({ x: 0, y, z: 0, vx: 0, vy: speed * Math.sin(up), vz: -speed * Math.cos(up) })
 const far = end => Math.hypot(end.x, end.z)
 
-function thrower(state = {}, ground = open, random = () => .37) {
+function thrower(state = {}, ground = open, random = () => .37, bins = []) {
   const lying = new Map(), bag = pocket(() => {}, () => ({ getItem: () => null, setItem() {} }), null)
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, bob: 0, season: 1, ...state }
   const player = { climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), waterAt: () => {}, snowGround: () => 0, ...ground }
@@ -44,7 +45,7 @@ function thrower(state = {}, ground = open, random = () => .37) {
       lying.set(++id, thing)
       return true
     },
-    remove: id => lying.delete(id), sound: kind => heard.push(kind), random,
+    remove: id => lying.delete(id), sound: kind => heard.push(kind), random, bins,
   })
   hold(null)
   const run = time => { for (let t = 0; t < time - 1e-9; t += 1 / 60) { toss.step(1 / 60); meals.step(1 / 60) } }
@@ -385,4 +386,102 @@ test('every model lies on the ground', () => {
     assert.ok(thingModel({ k, r, n: 1 }).userData.half < .13, k)
   }
   assert.equal(thick, .05)
+})
+
+test('food leaves behind what it really would', () => {
+  for (const [id, kind] of [['baikal', 'bottle'], ['pepsi', 'bottle'], ['prosto', 'carton'], ['smetana', 'cup'], ['sgush', 'tin'], ['honey', 'jar'], ['mishka', 'pack'], ['alenka', 'wrapper'], ['semerenko', 'core'], ['mandarin', 'peel']]) {
+    assert.equal(food(remainder(id))?.kind, kind, id)
+    assert.equal(staysInHand(id), !['wrapper', 'core', 'peel'].includes(kind), id)
+  }
+  // Bread is eaten whole, a plate stays at home, and an empty bottle leaves nothing more.
+  for (const id of foodIds) if (isRest(id) || id.startsWith('home-') || ['borodin', 'pryanik'].includes(id) && !remainder(id)) assert.equal(remainder(id), null, id)
+  for (const id of foodIds.filter(isRest)) assert.ok(isThing(id) && food(id).ask.every(Boolean), id)
+})
+
+test('the empty bottle stays in the hand and can be thrown to a friend', () => {
+  const { s, bag, hold, meals, run, go, lying, toss } = thrower()
+  bag.buyFood('pepsi', 1)
+  hold('pepsi')
+  meals.press()
+  meals.release()
+  run(2.4)
+  assert.equal(s.food, 'rest-pepsi')
+  assert.deepEqual([bag.foods(), bag.rests()], [[], ['rest-pepsi']])
+  // Nothing left to drink, and nothing to say about it.
+  meals.press()
+  assert.equal(s.mealAge, Infinity)
+  meals.release()
+  assert.equal(go(.4), 'rest-pepsi')
+  run(5)
+  assert.equal(lying.get(1).k, 'rest-pepsi')
+  assert.equal(s.food, null)
+  toss.collect(lying.get(1))
+  assert.equal(bag.rests().length, 1)
+})
+
+test('leftovers never keep you from the next bite', () => {
+  const { s, bag, hold, meals, run } = thrower()
+  bag.buyFood('alenka', 1)
+  bag.buyFood('alenka')
+  hold('alenka')
+  meals.press()
+  meals.release()
+  run(2.4)
+  assert.equal(s.food, 'alenka', 'the second bar comes up, not the wrapper')
+  assert.deepEqual(bag.rests(), ['rest-alenka'])
+  assert.equal(s.foodLeft, 4)
+})
+
+test('a good throw goes into the bin, and a bad one bounces off', () => {
+  const bin = [{ i: 3, x: 0, y: .73, z: -3, r: .33 }]
+  const at = speed => flight(from(speed, .5), { ...open, bins: bin })
+  let inside = 0, outside = 0
+  for (let v = 1; v < 9; v += .05) {
+    const end = at(v)
+    if (end.bin === undefined) outside++
+    else {
+      inside++
+      assert.equal(end.bin, 3)
+      assert.ok(Math.hypot(end.x, end.z + 3) < .01 && end.y < .73 && end.y > .3)
+    }
+  }
+  assert.ok(inside > 6 && outside > 40, inside + ' in and ' + outside + ' out')
+  // From the side, or without a bin, nothing is swallowed.
+  assert.equal(flight({ x: 0, y: .5, z: 0, vx: 0, vy: 0, vz: -9 }, { ...open, bins: bin }).bin, undefined)
+})
+
+test('E puts everything empty in the bin and friends hear it land', () => {
+  const list = [{ i: 2, x: 0, y: .6, z: -1.1, r: .34 }]
+  const { s, bag, hold, run, lying, heard, toss } = thrower({ pitch: .6 }, open, () => .37, list)
+  assert.equal(toss.bin(), undefined, 'nothing to throw away')
+  for (const id of ['pepsi', 'baikal', 'alenka']) bag.buyFood(remainder(id))
+  bag.buyFood('mishka')
+  hold('mishka')
+  assert.equal(toss.bin()?.i, 2)
+  assert.equal(toss.empties(), 3)
+  assert.ok(toss.tidy())
+  assert.deepEqual([bag.rests(), bag.foods(), s.food], [[], ['mishka'], 'mishka'])
+  assert.deepEqual([...lying.values()].map(item => item.b), [2, 2, 2])
+  run(1.2)
+  assert.ok(heard.includes('bin') && heard.includes('rustle'))
+  // Not over the shoulder, and not from across the street.
+  bag.buyFood('rest-pepsi')
+  s.yaw = Math.PI
+  assert.equal(toss.bin(), undefined)
+  s.yaw = 0
+  s.z = 6
+  assert.equal(toss.bin(), undefined)
+})
+
+test('what is in a bin is checked, and nobody picks it up again', () => {
+  const thing = readThing(writeThing({ x: 800, y: 12, z: 1000, k: 'rest-pepsi', r: 1, b: 4, s: 7 }))
+  assert.equal(thing.b, 4)
+  for (const b of [-1, 41, 1.5, 'x']) assert.equal(readThing(JSON.stringify({ x: 800, y: 12, z: 1000, k: 'rest-pepsi', r: 1, b })), undefined)
+  const s = { mode: 'walk', x: 800, z: 1000, yaw: 0, jump: 0 }, player = { surface: () => 11.4 }
+  assert.equal(nearbyThing(new Map([[1, { ...thing, age: 9, time: 1 }]]), s, player), undefined)
+  assert.equal(nearbyThing(new Map([[1, { ...thing, b: undefined, age: 9, time: 1 }]]), s, player), 1)
+  assert.equal(bins.length, urns.length + 14)
+  assert.ok(openings(() => 10).every(b => b.y > 10.5 && b.y < 13))
+  assert.equal(new Set(bins.map(b => b.x.toFixed(1) + b.z.toFixed(1))).size, bins.length)
+  assert.equal(binAhead([], { x: 0, y: 1.6, z: 0 }, 0, 0), undefined)
 })

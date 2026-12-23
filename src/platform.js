@@ -24,6 +24,7 @@ import {
   lower,
   railPoint,
   seats,
+  stationBins,
 } from './stationPlan.js'
 import { snowBanks } from './snowBanks.js'
 import { rollingStock } from './rollingStock.js'
@@ -223,15 +224,7 @@ export function platform(ctx) {
       for (const h of [0.728, 0.89]) box(u, y + h, w - 0.201, 1.918, 0.128, 0.064, 0x794a31)
     }
   }
-  for (const [u, w] of [
-    [24.42, -2.15],
-    [46.4, -7.65],
-    [39.38, -7.59],
-    [35.75, -7.82],
-    [43.4, -7.57],
-    [-4.45, -2.22],
-  ]) {
-    const h = w > -2.5 && u > 0 ? deck : 0.096
+  for (const [u, w, h] of stationBins) {
     box(u, h + 0.33, w, 0.414, 0.66, 0.417, 0x697c75)
     box(u, h + 0.657, w, 0.441, 0.077, 0.444, iron)
     box(u, h + 0.695, w, 0.371, 0.011, 0.362, 0x221f1a)

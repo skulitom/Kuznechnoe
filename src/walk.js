@@ -34,6 +34,7 @@ import { fireStationId, fireStationObstacles } from './fireStationPlan.js'
 import { cornerObstacles, cornerShops, hotel, serviceHouse, vergeObstacles } from './tsentralnayaPlan.js'
 import { hallId, pineRoadObstacles } from './pineRoadPlan.js'
 import { shelterObstacles } from './entrancePlan.js'
+import { urns } from './bins.js'
 import { railStop, stopSign, returnSign, litterBin, railSigns, plotScreens, porch as bendPorch } from './railBendPlan.js'
 import { vergeRail, spanFeet } from './crossingYard.js'
 import { centreRoofs, centreFences, centrePlatforms, crossingPosts, waysideCross, gardenPoles } from './centrePlan.js'
@@ -172,6 +173,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     for (const ring of shelterObstacles(railStop, stopSign)) index(ring)
     for (const { ring } of [...railSigns, returnSign]) index(ring)
     index({ ring: litterBin.ring, height: .73 })
+    for (const { ring } of urns) index({ ring, height: .6 })
     for (const { ring } of plotScreens) index({ ring, height: 1.86 })
     index(bendPorch.ring)
     for (const item of laneObstacles) index(item)
@@ -1118,6 +1120,21 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     stand(x = s.x, z = s.z) {
       const level = baseSurface(x, z)
       return { raised: level - (terrain?.(x, z) ?? level), block: landingHeight(x, z) >= level - 0.001 }
+    },
+    // Step out of the way of a door that a friend swings into you.
+    giveWay() {
+      if (s.seat || s.hang || !obstacle(s.x, s.z, true)) return false
+      const base = surface(s.x, s.z)
+      for (let r = .04; r < 1.4; r += .05) {
+        for (let i = 0; i < 20; i++) {
+          const x = s.x + r * Math.sin(i * Math.PI / 10), z = s.z - r * Math.cos(i * Math.PI / 10)
+          if (obstacle(x, z, true) || waterAt(x, z) || Math.abs(surface(x, z) - base) > .4) continue
+          s.x = x
+          s.z = z
+          return true
+        }
+      }
+      return false
     },
     waterAt,
     get climbing() { return !!grip || pulling || !!s.hang },
