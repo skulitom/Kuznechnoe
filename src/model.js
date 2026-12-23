@@ -470,7 +470,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
         len = hypot(dx, dz)
       const exact =
         (Math.min(Math.abs(a.x), Math.abs(b.x)) < 1800 && Math.min(Math.abs(a.z), Math.abs(b.z)) < 1860) ||
-        (a.x > 1770 && a.x < 2140 && a.z > -60 && a.z < 360)
+        (a.x > 1770 && a.x < 2140 && a.z > -60 && a.z < 360) ||
+        (a.x > -2680 && a.x < -1780 && a.z > -850 && a.z < -430) // the quarry track, above the hiking trail
       const count = Math.ceil(len / (exact ? 24 : step))
       const parts = b.arc ? 3 : 1
       for (let j = i ? 1 : 0; j < count + parts; j++) {
@@ -812,8 +813,9 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       continue
     }
     if (line.at(-1)[0] === -244.7 && w === 4) {
-      const plant = line.findIndex(([x]) => x === -610.8)
-      strip(gravel, line.slice(0, plant + 1), w + 1.3, .072, 0xdee4f8, 5.2)
+      // The street to the south ends at the same corner and is paved throughout.
+      const plant = Math.max(0, line.findIndex(([x]) => x === -610.8))
+      if (plant) strip(gravel, line.slice(0, plant + 1), w + 1.3, .072, 0xdee4f8, 5.2)
       strip(northRoad, line.slice(plant), w + 0.87, 0.078, 0x96938c, 6.15)
       continue
     }
@@ -1384,7 +1386,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   sheets.finish(scene, assets, season)
   forestShoulders({ scene, H: shoreHeight, plants, roads: data.roads, Batch, assets, frame, rod, cable })
   walks.draw({ scene, H, Batch, assets, season })
-  const joins = paths.junctions()
+  const joins = paths.junctions(edges.paved)
   trimJunctions(joins, plants)
   const corners = roadCorners(paths.nodes.values(), edges.paved, paths.beside)
   trimCorners(corners, plants)

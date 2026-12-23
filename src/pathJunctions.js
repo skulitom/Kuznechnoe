@@ -94,10 +94,14 @@ export function pathNetwork(wooded) {
       }
     }
   }
-  function junctions() {
+  // `paved` tells where a yard or a forecourt covers the ground.
+  function junctions(paved) {
     const joins = []
     for (const node of nodes.values()) {
-      let a = node.arms, height = node.height
+      // A path that carries on under a forecourt leaves no mark on it.
+      const arms = !paved ? node.arms : node.arms.filter(({ surface, dx, dz, length }) => surface !== 'foot' ||
+        ![.55, .75, 1].every(t => paved(node.x + t * dx * Math.min(length, 8), node.z + t * dz * Math.min(length, 8))))
+      let a = arms, height = node.height
       // A lane mapped to the middle of a road it shares no point with.
       if (node.end && a.length === 1 && a[0].surface !== 'asphalt' && a[0].surface !== 'foot')
         a = [...a, ...beside(node, 0).filter(r => r.inside)]
@@ -134,7 +138,7 @@ export function pathNetwork(wooded) {
       // Room for the mouth of a lane where it widens to meet the kerb line.
       const mouth = a.filter(r => r.surface === 'asphalt').length > 1 ? 1.3 : 0
       const radius = Math.min(reach + mouth, 10)
-      if (a === node.arms) a = [...a, ...beside(node, radius)]
+      if (a === arms) a = [...a, ...beside(node, radius)]
       for (const arm of a) {
         if (arm.past) height = Math.max(height, arm.height)
         if (arm.surface !== 'foot' || !wooded) continue
@@ -217,13 +221,14 @@ export function junctionSurface(joins, { scene, H, Batch, assets, season }) {
       const { dx, dz, length, width, surface, past, side = 0, inside = own.length > 1 } = arm
       const track = surface === 'asphalt' ? (past || own.length > 1 ? -1 : -2 - worn) : surface === 'foot' || width < 2.5 ? 0 : Math.min(0.83, width * 0.205)
       const at = start + 8 + j * 8
+      // Crushed granite on the quarry roads.
+      const granite = surface === 'gravel' && (arm.tone & 255) > (arm.tone >> 16) * 1.1
       // A curving road is cut into short pieces. Follow it past the first.
-      rows.set([dx, dz, arm.run ?? length, halfWidth(arm)], at)
+      rows.set([dx, dz, arm.run ?? length, halfWidth(arm) - (granite ? .25 : 0)], at)
       // The pale red road by the highway, coloured the same way in its strip.
       const u = x - 1184.7, v = z - 60.9
       const pale = surface === 'red' && .93356 * u + .35843 * v > -95 && .93356 * v - .35843 * u > 221
-      // Crushed granite on the quarry roads, and needles on the paths under trees.
-      const granite = surface === 'gravel' && (arm.tone & 255) > (arm.tone >> 16) * 1.1
+      // Needles lie on the paths under trees.
       const earth = pale ? [.375, .283, .255] : granite ? [.29, .266, .253] :
         soil[surface].map((c, k) => c + (arm.wood ?? 0) * (litter[k] - c))
       rows.set(surface === 'asphalt' ? [side, +inside, 0, track] : [...earth, track], at + 4)
@@ -273,6 +278,7 @@ const crossing = `
   float kerb = -100., spill = 0., base = node.y, within = 0.;
   vec4 tint = vec4(.0312,.0248,.0185,.1) * .001;
   float rounding = min(1.42, node.y * .5);
+  vec2 last = vec2(0.);
   for (int i = 0; i < int(node.x); i++) {
     vec4 arm = texelFetch(arms, ivec2(2 + 2*i, row), 0);
     vec4 soil = texelFetch(arms, ivec2(3 + 2*i, row), 0);
@@ -310,8 +316,10 @@ const crossing = `
       signedWidth = min(signedWidth, projection + mix(100., .3, within));
       if (lane) spill = max(spill, smoothstep(-.35, .9, signedWidth) * (1. - smoothstep(.05, 1.9, kerb + 1.9 * silt + rubble)));
     }
-    float fillet = max(0., rounding - abs(edge - signedWidth));
+    // A road that carries straight on has no inside corner to round.
+    float fillet = max(0., rounding - abs(edge - signedWidth)) * smoothstep(-.995, -.86, dot(arm.xy, last));
     overlap = max(overlap, min(signedWidth, edge));
+    if (signedWidth > edge) last = arm.xy;
     edge = max(edge, signedWidth) + .25 * fillet * fillet / rounding;
     float w = exp2(-2.45 * d * d / (arm.w * arm.w));
     tint += vec4(soil.rgb, 1.) * w;
@@ -342,9 +350,11 @@ const crossing = `
   if (cover < .003) discard;
   vec3 earth = tint.rgb / max(tint.w, .0001);
   float grain = clamp(.9 + 1.45 * grit + 1.5 * fine + 1.6 * fleck + 1.18 * dust + .83 * rubble, .37, 1.82);
-  float bank = 1. - smoothstep(-.23, .68, rim);
+  // Crushed granite is as pale at the sides as under the wheels.
+  float granite = smoothstep(.8, .86, earth.b / earth.r);
+  float bank = (1. - smoothstep(-.23, .68, rim)) * (1. - .7 * granite);
   float compact = wear * (.54 + .46 * smoothstep(-.09, .07, silt + .4 * rubble));
-  vec3 road = mix(earth, vec3(.58,.476,.364), .52 * compact);
+  vec3 road = mix(earth, mix(vec3(.58,.476,.364), vec3(.5,.467,.443), granite), .52 * compact);
   // Match the grey screenings at the garden turn on Zelyonaya.
   if (distance(vColor.xy,vec2(513.3,540.7)) < 1.) {
     road = vec3(.215,.191,.179) * (1. + .16 * compact);
