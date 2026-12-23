@@ -8,6 +8,7 @@ import { sampler } from '../src/paving.js'
 import { roadIndex } from '../src/roads.js'
 import { discard, quickSheets, sendSheet, upend } from '../src/sheetUpload.js'
 import { channels } from '../src/streams.js'
+import { drawn } from '../src/warmUp.js'
 
 const read = path => readFileSync(new URL('../public/' + path, import.meta.url))
 
@@ -162,6 +163,16 @@ test('a large sheet goes over a few rows at a time, or at once when something dr
   gl.log.length = 0
   assert.equal([...sendSheet(renderer, { texture: texture('small'), sheet: new Sheet(true, 512, 512) })].length, 0)
   assert.deepEqual(gl.log, ['small 0+512', 'blur small'])
+})
+
+test('the loading screen waits for the first picture, but not for ever', async () => {
+  const gl = left => ({ TIMEOUT_EXPIRED: 'later', fenceSync: () => 'mark', flush() {}, clientWaitSync: () => --left < 0 ? 'done' : 'later', deleteSync(mark) { this.gone = mark } })
+  const quick = gl(3), stuck = gl(Infinity), lost = { fenceSync: () => null }
+  await drawn(quick)
+  assert.equal(quick.gone, 'mark')
+  await drawn(stuck, 50)
+  assert.equal(stuck.gone, 'mark')
+  await drawn(lost)
 })
 
 const terrain = read('geo/height.bin')

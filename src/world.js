@@ -82,7 +82,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { asset, binary, photoURL } from './assets.js'
 import { pictures } from './pictures.js'
-import { drawLater, nearestFirst, prepareFacades, programsReady, surfacesOf } from './warmUp.js'
+import { drawLater, drawn, nearestFirst, prepareFacades, programsReady, surfacesOf } from './warmUp.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
@@ -738,6 +738,8 @@ export async function createWorld(canvas, townData, progress) {
     get sloshing() { return flow.lively },
     resize,
     render,
+    // Drawing without a graphics card finishes each picture before the next anyway.
+    shown: () => software ? null : drawn(gl),
     point,
     groundAt,
     sight,

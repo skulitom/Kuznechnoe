@@ -18,6 +18,18 @@ function look(program) {
   program.getAttributes()
 }
 
+// The first picture brings along everything in view, more than the graphics card
+// can take in one frame. The loading screen stays until that picture is finished,
+// so that the walk does not begin with a stop.
+export async function drawn(gl, patience = 3000) {
+  const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), late = performance.now() + patience
+  if (!mark) return
+  gl.flush()
+  do await pause()
+  while (gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() < late)
+  gl.deleteSync(mark)
+}
+
 // A turn opens several streets at once. Get their large painted sheets to
 // the GPU while the forest is being built. Leave the room painters asleep
 // and let pictures.js handle images that are still decoding.

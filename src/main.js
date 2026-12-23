@@ -3120,6 +3120,7 @@ async function start() {
   }
   elapsed = simTime
   frame(elapsed)
+  await world?.shown()
   el('loading').remove()
   // Prepare bare branches and any remaining pictures after the first playable frame.
   setTimeout(() => world?.prepare())
