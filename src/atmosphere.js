@@ -29,6 +29,8 @@ export function atmosphere() {
     lightning: { value: new T.Vector4(0, 0, 0, 0) },
     // Drawing buffer centre (pixels), inverse focal length (1/pixel), enabled.
     flashlight: { value: new T.Vector4(0, 0, 0, 0) },
+    // The two nearest campfires: where they are from the camera, and how bright.
+    fires: { value: [new T.Vector4(), new T.Vector4()] },
     // distance extinction, illuminated windows, amount of rain, night
     air: { value: new T.Vector4() },
     // Lamplight on the ground and the area it covers, filled in with the lamps.
@@ -137,6 +139,23 @@ const beam = `
     vec3 bounce = max(reflectance, vec3(0.));
     return vec3(1., .92, .79) * power * (bounce + .014) / (1. + 4.8 * bounce);
   }
+  uniform vec4 fires[2];
+  vec3 fireLight(vec3 reflectance) {
+    if (fires[0].w == 0. || gl_FragCoord.w < 1./60.) return vec3(0.);
+    vec3 p = vec3((gl_FragCoord.xy - flashlight.xy) * flashlight.z, -1.) / gl_FragCoord.w;
+    vec3 n = cross(dFdx(p), dFdy(p));
+    n *= inversesqrt(max(dot(n, n), 1.e-24));
+    float power = 0.;
+    for (int i = 0; i < 2; i++) {
+      vec3 way = fires[i].xyz - p;
+      float metres2 = dot(way, way);
+      // Leaves and grass let some of it through, so nothing is quite black.
+      power += fires[i].w * max(.04, .4 + .6 * dot(n, way) * inversesqrt(metres2 + .0001)) / (.55 + .24 * metres2) * (1. - smoothstep(80., 300., metres2));
+    }
+    vec3 bounce = max(reflectance, vec3(0.));
+    vec3 warm = 6.5 * power * (bounce + .006);
+    return vec3(1., .47, .17) * warm / (1. + 1.5 * bounce + .7 * warm);
+  }
 `
 
 // Grade the outdoor materials in linear space. The landscape uses a mix
@@ -183,7 +202,7 @@ export function outdoorMaterials(uniforms) {
           (mapped ? 'uniform sampler2D streetMap; uniform vec4 streetBox;\n' : '') +
           'uniform vec4 air; uniform vec3 horizon,daylight,sunRay;\n' +
           shader.fragmentShader.replace('#include <colorspace_fragment>', `
-            vec3 reflectedBeam = beamLight(gl_FragColor.rgb);
+            vec3 reflectedBeam = beamLight(gl_FragColor.rgb) + fireLight(gl_FragColor.rgb);
             gl_FragColor.rgb *= daylight;
             gl_FragColor.rgb += reflectedBeam * max(1. - gl_FragColor.rgb, 0.);
             ${paving ? `

@@ -241,6 +241,8 @@ export function trailWalker(reduced = false) {
     low: pose([.19, .31, -.38], [0, .1, 0], [.04, -.03, .046]), high: pose([.005, -.1, -.33], [.02, .45, -.1], [.062, -.08, .026]),
     flat: pose([.16, .3, -.36], [-.5, .1, 0], [.04, -.03, .046]),
   }
+  // Sticks in the fist, upright and leaning a little ahead.
+  const bundled = { low: pose([.2, .27, -.35], [-.34, .1, -.06], [.04, -.03, .046]), high: pose([.2, .27, -.35], [-.34, .1, -.06], [.04, -.03, .046]), flat: pose([.16, .3, -.36], [-.8, .1, 0], [.04, -.03, .046]) }
   const target = new T.Vector3(), lips = new T.Vector3(), aside = new T.Vector3(), join = new T.Vector3()
   const want = new T.Quaternion(), level = new T.Quaternion(), across = new T.Vector3(1, 0, 0), euler = new T.Euler()
   let raise = 0
@@ -286,11 +288,19 @@ export function trailWalker(reduced = false) {
   // the lips, so the hand comes closer as it gets shorter.
   const carried = pose([0, 0, 0], [0, 0, 0]), lifted = pose([0, 0, 0], [0, 0, 0]), mealPoses = { low: carried, high: lifted, flat: carried }
   const wristNow = new T.Vector3(), snack = new T.Vector3(), sip = new T.Vector3()
-  let clock = 0, round = 0, poured = 0, meal = mealPose('bite', Infinity), morsel
+  let clock = 0, round = 0, poured = 0, held = 0, meal = mealPose('bite', Infinity), morsel
   function holdFood(hand, lying) {
     const { kind, way, lips, level } = hand.userData, side = kind !== 'wrap', plate = kind === 'plate'
     carried.place.set(side ? .15 : .19, lying ? .24 : side ? .335 : .31, -.37)
     carried.turn.setFromEuler(euler.set(plate ? level ? .04 : .2 : lying ? -.5 : 0, side ? .12 : .1, 0))
+    if (kind === 'skewer') {
+      // Carried upright, and held out low over the fire.
+      carried.place.set(.2 - .06 * held, (lying ? .24 : .27) - .03 * held, -.35 - .09 * held)
+      carried.turn.setFromEuler(euler.set(-.4 - 1.42 * held, .1 * (1 - held), -.06 * (1 - held)))
+      lifted.turn.setFromEuler(euler.set(.5, 0, .95))
+      lifted.place.set(0, .045, -.165).sub(sip.copy(lips).applyQuaternion(lifted.turn))
+      return
+    }
     lifted.turn.setFromEuler(euler.set(...(way === 'drink' ? [1.7, .1, .05] : way === 'bag' ? level ? [.06, .1, 0] : [.25, .15, .2] : side ? [0, .72, plate ? -.6 : -.18] : [.8, 0, .1])))
     // A packet is only brought a little higher and nearer.
     if (way === 'bag') lifted.place.set(.1, -.3, -.34)
@@ -566,11 +576,11 @@ export function trailWalker(reduced = false) {
             // A gulp takes a moment, and a new bottle is full at once.
             if (p.food !== previous?.food || p.left > poured || reduced) poured = p.left
             else poured += (p.left - poured) * (1 - Math.exp(-7 * dt))
-            meals[p.food].userData.show(food(p.food).way === 'drink' ? poured : p.left, p.eating && meal.open)
+            meals[p.food].userData.show(food(p.food).way === 'drink' ? poured : p.left, p.eating && meal.open, (p.toast ?? 0) / 20)
           }
           puffed = p.blowing ? puffed + dt : 0
           if (p.finds === 'clocks') gathered.clocks.userData.show(fluffLeft(p.fluff ?? 2, p.blowing ? puffed : undefined))
-          else if (p.finds) gathered[p.finds].userData.show(p.finds === 'blueberries' ? 11 : 4, p.dry)
+          else if (p.finds) gathered[p.finds].userData.show(p.finds === 'blueberries' ? 11 : p.finds === 'sticks' ? 5 : 4, p.dry)
           if (p.snowball && !snowball) {
             const snow = ball(fore, 0xeef6ff, 0, 0, 0, .079, .079, .079)
             snowball = carryHand('ball', snow)
@@ -597,15 +607,16 @@ export function trailWalker(reduced = false) {
           const cupped = p.snowball ? snowball : p.finds && gathered[p.finds]
           raise += ((p.food ? meal.raise : p.eating || p.blowing ? 1 : 0) - raise) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * (p.food ? 30 : 13)))
           peer += ((p.looking ? 1 : 0) - peer) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 10))
-          if (cupped) bring(limbs[1], cupped, p.finds === 'clocks' ? upright : palmUp, reachDown, p.lying)
+          if (cupped) bring(limbs[1], cupped, p.finds === 'clocks' ? upright : p.finds === 'sticks' ? bundled : palmUp, reachDown, p.lying)
           else if (p.food) {
             const hand = meals[p.food]
+            held += ((p.roasting ? 1 : 0) - held) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 7))
             holdFood(hand, p.lying)
             bring(limbs[1], hand, mealPoses, reachDown, p.lying)
             if (p.eating && (way === 'bag' || meal.reach)) nibble(hand, meal)
           }
           else if (p.lens) peerThrough(reachDown)
-        } else raise = peer = 0
+        } else raise = peer = held = 0
         if (morsel && !(carrying && p.food && p.eating && meals[p.food].userData.way === 'bag')) morsel.visible = false
         limbs[0].fist.visible = !(carrying && p.lens)
         if (binoculars) binoculars.visible = carrying && !!p.lens

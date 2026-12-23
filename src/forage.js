@@ -54,14 +54,15 @@ export function readStick(text) {
 }
 
 // Where the drawn plant offers its fruit: the middle and the size of the aim.
-const heart = p => p.kind === 'burdock'
+const heart = p => p.kind === 'branch' ? { low: p.y + .03, high: p.y + .1, wide: .46 } : p.kind === 'burdock'
   ? { low: p.y + .34 * p.size, high: p.y + 1.4 * p.size, wide: .46 * p.size }
   : p.kind === 'raspberry' ? { low: p.y + .5 * p.size, high: p.y + 1.32 * p.size, wide: .44 }
     : p.kind === 'dandelion' ? { low: p.y + .16 * p.size, high: p.y + .3 * p.size, wide: .24 }
       : p.kind === 'blueberry' ? { low: p.y + .1, high: p.y + .27 * p.size, wide: .27 }
         : { low: p.y + .06, high: p.y + .16 * p.size, wide: .3 }
 
-export function foragePlay({ s, player, plants, clothes = [], friends = () => [], touch = () => {}, drawn,
+// `more` finds what lies about in the forest near a place.
+export function foragePlay({ s, player, plants, more = () => [], clothes = [], friends = () => [], touch = () => {}, drawn,
   sound = () => {}, send = () => {}, stick = () => {}, leave, blow = () => {}, onStuck = () => {}, onCaught = () => {}, tasted = () => {}, random = Math.random }) {
   const picked = new Map(), loose = [], brushed = new Set()
   let time = 0, revision = 0, near = [], from = { x: Infinity, z: 0 }, season = s.season, stuck = 0, eaten = 0, food
@@ -75,7 +76,7 @@ export function foragePlay({ s, player, plants, clothes = [], friends = () => []
   function around() {
     if (hypot(s.x - from.x, s.z - from.z) > 3) {
       from = { x: s.x, z: s.z }
-      near = plants.filter(p => hypot(p.x - s.x, p.z - s.z) < 8)
+      near = plants.filter(p => hypot(p.x - s.x, p.z - s.z) < 8).concat(more(s.x, s.z, 8))
     }
     return near
   }
@@ -116,7 +117,7 @@ export function foragePlay({ s, player, plants, clothes = [], friends = () => []
     revision++
     s[id] += min(room, bits(mask))
     if (id === 'burs') s.burDry = dryBurs(s.season)
-    sound(id === 'burs' ? 'rip' : 'pluck', p)
+    sound(id === 'burs' ? 'rip' : id === 'sticks' ? 'stick' : 'pluck', p)
     return id
   }
 
@@ -146,7 +147,7 @@ export function foragePlay({ s, player, plants, clothes = [], friends = () => []
     send(shot)
     return true
   }
-  const use = () => mouthful[s.finds] ? eat() : s.finds === 'burs' ? toss() : blow()
+  const use = () => mouthful[s.finds] ? eat() : s.finds === 'burs' ? toss() : s.finds === 'clocks' ? blow() : undefined
 
   function release(shot, own, source) {
     if (loose.length >= maxLoose) loose.splice(max(0, loose.findIndex(b => b.rest)), 1)
@@ -359,7 +360,7 @@ export function foragePlay({ s, player, plants, clothes = [], friends = () => []
     },
     get revision() { return revision },
     status: () => {
-      const p = target(), closest = plants.reduce((a, q) => {
+      const p = target(), closest = plants.concat(more(s.x, s.z, 60)).reduce((a, q) => {
         if (!left(q)) return a
         const d = hypot(q.x - s.x, q.z - s.z)
         return !a[q.kind] || d < a[q.kind].distance ? { ...a, [q.kind]: { x: q.x, z: q.z, distance: d } } : a

@@ -64,6 +64,7 @@ import { onPlaza } from './plazas.js'
 import { onTurnLawn } from './gagarinaPlan.js'
 import * as T from 'three'
 import { billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
+import { treeIndex } from './fallenSticks.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
 export const rand = (() => {
@@ -819,7 +820,7 @@ export function sky(scene, overcast, season, climate) {
   return dome
 }
 
-export function water(scene, lakes, shore, season, small, streams, overcast, tracks, flashlight, camera) {
+export function water(scene, lakes, shore, season, small, streams, overcast, tracks, flashlight, camera, fires) {
   const verts = [],
     idx = []
   const beachLevel =
@@ -1032,6 +1033,8 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       // The reflection camera must not project a second, mirrored beam.
       const enabled = flashlight.value.w
       flashlight.value.w = 0
+      const warm = fires.value.map(fire => fire.w)
+      for (const fire of fires.value) fire.w = 0
       creek.mesh.visible = false
       const lens = camera.projectionMatrix.elements, across = lens[0], up = lens[5]
       lens[0] /= spareView
@@ -1042,6 +1045,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
         lens[0] = across
         lens[5] = up
         flashlight.value.w = enabled
+        fires.value.forEach((fire, i) => { fire.w = warm[i] })
         creek.mesh.visible = true
         this.matrixWorld.elements[13] = baseY
       }
@@ -1541,7 +1545,7 @@ export function forest(
     }
     return true
   }
-  return { refreshTrees, prepareSeasons, bushes }
+  return { refreshTrees, prepareSeasons, bushes, woods: treeIndex(geom.attributes.base.array, forestCount) }
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.

@@ -2,7 +2,7 @@ import { cats, albumCats, visitors } from './cats.js'
 import { secrets } from './secrets.js'
 import { canIds, isCan } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
-import { count, dishIds, food, foodIds, roomFor } from './foodPlan.js'
+import { count, dishIds, fireIds, food, foodIds, roomFor } from './foodPlan.js'
 import { mouthful } from './foragePlan.js'
 import { places } from './places.js'
 import { badges, goals } from './badges.js'
@@ -154,9 +154,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     ? { from: data.walk.from, at: data.walk.at, via: ['centre', 'shore'].filter(id => Array.isArray(data.walk.via) && data.walk.via.includes(id)) } : null
   const berries = () => berryIds.filter(id => tasted.has(id)).length
   const dishes = () => dishIds.filter(id => tasted.has(id)).length
+  const roasts = () => fireIds.filter(id => tasted.has(id)).length
+  // How brown the things on sticks are.
+  const toasts = Object.fromEntries(fireIds.map(id => [id, Number.isFinite(data.toast?.[id]) ? Math.max(0, Math.min(1, data.toast[id])) : 0]))
   const tally = {
     steps: () => steps, farSteps: () => steps, hills: () => hills.length, places: () => visited.size,
-    berries, snacks: () => tasted.size - berries() - dishes(), kitchen: dishes,
+    berries, snacks: () => tasted.size - berries() - dishes() - roasts(), kitchen: dishes,
     cats: () => cats.filter(c => petted.has(c.name)).length, visitors: () => visitors.filter(c => petted.has(c.name)).length,
   }
   const availableThemes = () => Object.keys(themes).filter(id => id !== 'signal' || found.has('granite'))
@@ -174,6 +177,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(sparklers && { sparklers }),
       ...Object.fromEntries(crackerIds.filter(id => crackers[id]).map(id => [id, crackers[id]])),
       ...(meals.size && { food: Object.fromEntries(meals) }),
+      ...(fireIds.some(id => toasts[id] && meals.has(id)) && { toast: Object.fromEntries(fireIds.filter(id => toasts[id] && meals.has(id)).map(id => [id, toasts[id]])) }),
       ...(visited.size && { visited: [...visited] }),
       ...(tasted.size && { tasted: [...tasted] }),
       ...(hills.length && { hills }),
@@ -298,6 +302,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       else meals.delete(id)
       save()
       return true
+    },
+    toast: id => toasts[id] ?? 0,
+    keepToast(id, value) {
+      if (!fireIds.includes(id) || !(value >= 0 && value <= 1)) return
+      toasts[id] = Math.round(value * 1000) / 1000
+      if (meals.has(id)) save()
     },
     get rockets() { return rockets },
     takeRockets(count) {

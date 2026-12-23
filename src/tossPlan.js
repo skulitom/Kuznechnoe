@@ -3,6 +3,7 @@ import { canIds, isCan } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
 import { findIds, isFind } from './foragePlan.js'
 import { food, isFood } from './foodPlan.js'
+import { isSkewer } from './firePlan.js'
 import { puffs } from './dandelion.js'
 import { sparkLife } from './snowPlay.js'
 
@@ -18,6 +19,7 @@ export const loft = force => .07 + .33 * (1 - force) ** 2
 const plain = ['rockets', 'sparklers', 'lens', 'snowball']
 export const isThing = id => plain.includes(id) || isCracker(id) || isCan(id) || isFind(id) || isFood(id)
 export const things = [...plain, ...crackerIds, ...canIds, ...findIds]
+// How brown it is, for something on a stick, goes with it as `t`.
 // What may be left of it: portions of food, puffs of a dandelion, whether a
 // bur is dry, or the seconds a sparkler still burns.
 const most = id => isFood(id) ? food(id).portions : id === 'clocks' ? puffs : id === 'burs' ? 1 : id === 'sparklers' ? sparkLife : 0
@@ -27,7 +29,7 @@ const names = {
   rockets: ['ракету', 'rocket'], sparklers: ['бенгальский огонь', 'sparkler'], lens: ['бинокль', 'binoculars'], snowball: ['снежок', 'snowball'],
   petards: ['петарду', 'firecracker'], owls: ['петарду «Филин»', 'Eagle Owl banger'],
   berries: ['землянику', 'strawberry'], blueberries: ['чернику', 'blueberries'], raspberries: ['малину', 'raspberry'],
-  burs: ['репей', 'bur'], clocks: ['одуванчик', 'dandelion'],
+  burs: ['репей', 'bur'], clocks: ['одуванчик', 'dandelion'], sticks: ['палку', 'stick'],
 }
 export const askFor = id => isFood(id) ? food(id).ask : isCan(id) ? ['баллончик', 'spray can'] : names[id] ?? names.rockets
 
@@ -43,9 +45,9 @@ export function writeThing(thing) {
   // Fits in one message however often it bounced.
   return text.length < 410 ? text : write(thing, 10)
 }
-function write({ x, y, z, k, n, r, a, s, w, by, legs }, fine) {
+function write({ x, y, z, k, n, r, t, a, s, w, by, legs }, fine) {
   return JSON.stringify({
-    x: trim(x), y: trim(y), z: trim(z), k, ...(n > 1 && { n }), ...(r !== undefined && { r: trim(r) }), a: trim(a ?? 0), s, ...(w && { w: 1 }), ...(by !== undefined && { by }),
+    x: trim(x), y: trim(y), z: trim(z), k, ...(n > 1 && { n }), ...(r !== undefined && { r: trim(r) }), ...(t > 0 && { t: trim(t) }), a: trim(a ?? 0), s, ...(w && { w: 1 }), ...(by !== undefined && { by }),
     ...(legs?.length && { legs: legs.map(leg => leg.map((v, i) => i === (leg.length === 7 ? 6 : 3) ? Math.round(v * 1000) / 1000 : Math.round(v * fine) / fine)) }),
   })
 }
@@ -53,10 +55,10 @@ export function readThing(raw) {
   let p
   try { p = JSON.parse(raw) } catch { return }
   if (!p || typeof p !== 'object') return
-  const { x, y, z, k, n = 1, r, a = 0, s, w, by, legs = [] } = p, inside = (v, low, high) => Number.isFinite(v) && v >= low && v <= high
+  const { x, y, z, k, n = 1, r, t: toast, a = 0, s, w, by, legs = [] } = p, inside = (v, low, high) => Number.isFinite(v) && v >= low && v <= high
   if (!isThing(k) || !inside(x, bounds.west, bounds.east) || !inside(z, bounds.north, bounds.south) || !inside(y, -50, 300) || !inside(a, -7, 7) ||
       !Number.isInteger(n) || !inside(n, 1, 3) || !Number.isSafeInteger(s) || s < 0 || (by !== undefined && !inside(by, 0, 9)) ||
-      !Array.isArray(legs) || legs.length > maxLegs) return
+      !Array.isArray(legs) || legs.length > maxLegs || (toast !== undefined && !(isSkewer(k) && inside(toast, 0, 1)))) return
   const rest = most(k), whole = k !== 'sparklers'
   if (rest ? !inside(r, isFood(k) ? 1 : 0, rest) || (whole && !Number.isInteger(r)) : r !== undefined) return
   let time = 0
@@ -67,7 +69,7 @@ export function readThing(raw) {
     time += t
   }
   if (time > longest) return
-  return { x, y, z, k, n, ...(r !== undefined && { r }), a, s, ...(w && { w: 1 }), ...(by !== undefined && { by }), ...(legs.length && { legs }), time,
+  return { x, y, z, k, n, ...(r !== undefined && { r }), ...(toast && { t: toast }), a, s, ...(w && { w: 1 }), ...(by !== undefined && { by }), ...(legs.length && { legs }), time,
     // The moment it first touches something.
     touch: legs.length > 1 && legs[0].length === 7 ? legs[0][6] : time }
 }

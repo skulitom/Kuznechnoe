@@ -10,6 +10,8 @@ import { dishModel, inTins, openTin } from './dishModel.js'
 import { food, glasses, isDish } from './foodPlan.js'
 import { block, foil, gloss, merge, milky, oval, paperBack, part, plain, round, smeared, solid, spare, speckle, swatch } from './foodParts.js'
 import { drinkIn, late } from './liquid.js'
+import { isSkewer } from './firePlan.js'
+import { onSkewer } from './skewerModel.js'
 
 // Food as it is held: the same printed packs as on the shelves at their real
 // size, opened, sipped and bitten. The origin is in the grip. Models share
@@ -421,6 +423,7 @@ export function foodModel(id) {
     return { group, hold: ['wrap', w / 2 + roomy, d / 2 + roomy, 2], lips: new T.Vector3(0, h - grip, 0), show: left => show(left / portions) }
   }
   if (isDish(id)) return dishModel(id, portions)
+  if (isSkewer(id)) return { ...onSkewer(id, portions, cut), hold: ['skewer'] }
   const pack = packFor(id), size = pack?.size, content = (way === 'bite' || !pack) && bare[id]?.(size)
   if (way === 'cook' || way === 'play') return takenHome(id, pack, content)
   if (way === 'bag' && inTins(id)) return tinned(id, pack, portions)
@@ -625,4 +628,5 @@ function ringPart(into, share) {
   })), plain()))
   if (share) for (const k of [-1, 1]) into.add(new T.Mesh(oval(R * cos(k * arc / 2), R * sin(k * arc / 2), 0, r * .97, r * .97, r * .97, 0xf8ecd0, undefined, .6), plain()))
 }
+bare['fire-potato'] = () => ({ skin: oval(0, 0, 0, .037, .029, .031, (x, y, z) => '#' + swatch.set(0x46311f).lerp(spare.set(0x96897b), max(0, sin(x * 118 + 2 * sin(z * 95)) * sin(y * 105 + x * 60 + 1))).multiplyScalar(.72 + .28 * sin(z * 70 + y * 50)).getHexString()), flesh: 0xf2d98a, size: [.074, .058, .062] })
 bare.bublik = () => ({ skin: part(new T.TorusGeometry(.05, .0195, 8, 12)), flesh: 0xf8ecd0, size: [.139, .139, .039] })

@@ -228,6 +228,9 @@ home-pancakes | тарелка блинов/тарелку блинов | plate 
 home-potatoes | тарелка жареной картошки/тарелку жареной картошки | plate of fried potatoes | bag 5 | 0
 home-borsch | тарелка борща/тарелку борща | plate of borscht | bag 5 | 0
 home-shchi | тарелка щей/тарелку щей | plate of cabbage soup | bag 5 | 0
+fire-bread | ржаной хлеб на палке | rye bread on a stick | bite 3 | 0
+fire-sausage | сосиска на палке/сосиску на палке | sausage on a stick | bite 3 | 0
+fire-potato | печёная картошка/печёную картошку | potato baked in the coals | bite 3 | 0
 `
 
 // A shelf card gives the price of a kilo. One apple is a good deal less.
@@ -250,6 +253,9 @@ export const food = id => foods.get(id)
 // Made at home, not bought.
 export const isDish = id => id.startsWith('home-')
 export const dishIds = foodIds.filter(isDish)
+// Toasted on a stick or baked in the coals of a campfire.
+export const fromFire = id => id.startsWith('fire-')
+export const fireIds = foodIds.filter(fromFire)
 // For eating, and not for cooking or playing.
 export const edible = id => foods.get(id).way in mealTime
 
@@ -263,7 +269,7 @@ export const openTime = .72
 export const again = { drink: { at: 1.34, to: .46 }, bite: { at: 1.12, to: .1435 }, bag: { at: .82, to: 0 } }
 // What is served in a glass or a mug.
 export const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza', 'gazirovka', ...dishIds.filter(id => foods.get(id).way === 'drink')])
-const unwrapped = new Set([...glasses, ...dishIds, 'carrot', 'onion', 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
+const unwrapped = new Set([...glasses, ...dishIds, ...fireIds, 'carrot', 'onion', 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
   'semerenko', 'aport', 'mandarin', 'lemon', 'tomato', 'cucumber'])
 export const sealed = (id, left) => left === foods.get(id).portions && !unwrapped.has(id)
 // As much as fits in one shopping bag.

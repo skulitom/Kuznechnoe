@@ -8,6 +8,7 @@ import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockM
 import { fluffLeft } from './dandelion.js'
 import { rocketModel } from './rocketModel.js'
 import { sparklerModel } from './sparklerView.js'
+import { stickModel } from './stickModel.js'
 import { snowballModel } from './snowView.js'
 import { isCan } from './sprayPlan.js'
 import { isCracker } from './crackerPlan.js'
@@ -15,11 +16,11 @@ import { thick } from './toss.js'
 import { along } from './tossPlan.js'
 
 const berry = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize] }
-function model({ k, n, r }) {
+function model({ k, n, r, t }) {
   if (isFood(k)) {
     const { group, show } = foodModel(k)
     // A bottle has its cap put back on before it is thrown.
-    show(r, r < food(k).portions && food(k).way !== 'drink')
+    show(r, r < food(k).portions && food(k).way !== 'drink', t)
     return group
   }
   if (isCan(k)) return canModel(k)
@@ -27,6 +28,7 @@ function model({ k, n, r }) {
   if (k === 'lens') return binocularModel()
   if (k === 'snowball') return snowballModel()
   if (k === 'burs') return burModel(!!r)
+  if (k === 'sticks') return stickModel()
   if (k === 'clocks') {
     const clock = clockModel()
     clock.userData.show(fluffLeft(r))
@@ -87,7 +89,7 @@ export function thingView(scene, reduced) {
   const objects = new Map(), spare = new Map(), at = { x: 0, y: 0, z: 0, rest: 0 }
   const lie = new T.Quaternion(), tumble = new T.Quaternion(), axis = new T.Vector3(), up = new T.Vector3(0, 1, 0)
   // Models are kept for the next one of the same kind.
-  const kind = ({ k, n, r }) => k === 'sparklers' ? k : [k, n, r].join()
+  const kind = ({ k, n, r, t }) => k === 'sparklers' ? k : [k, n, r, t].join()
   return (items, eye, time) => {
     const here = new Set(items?.values())
     for (const [item, mesh] of objects) {

@@ -17,6 +17,7 @@ export const badges = {
   snake: ['Ужик', 'Small and shy', 'Разглядите ужа. Он маленький, совсем не опасный и живёт у воды', 'Get a good look at a grass snake. They are small, harmless and live near water'],
   snacks: ['Дегустатор', 'Local flavours', 'Попробуйте 10 разных продуктов из магазинов', 'Try 10 different things from the shops'],
   kitchen: ['Как у бабушки', 'Just like grandma’s', 'Приготовьте и попробуйте 5 разных блюд на кухне в доме Новостроек, 4', 'Cook and taste 5 different dishes in the kitchen at 4 Novostroyek'],
+  campfire: ['С дымком', 'Smoky flavour', 'Поджарьте что-нибудь на костре в лесу и съешьте', 'Toast something over a campfire in the forest and eat it'],
   storm: ['Гроза над озером', 'Storm watcher', 'Побывайте на пляже Окунёвки в грозу', 'Stand on Okunovka Beach in a thunderstorm'],
   newYear: ['С Новым годом!', 'Happy New Year!', 'Подойдите к новогодней ёлке у Дома культуры', 'Visit the New Year tree at the House of Culture'],
   farSteps: ['Десять тысяч', 'Ten thousand', 'Пройдите 10 000 шагов', 'Take 10,000 steps'],
@@ -46,7 +47,7 @@ export const badges = {
 
 // The phone lists them in these chapters.
 export const chapters = [
-  { name: ['Прогулка', 'Out and about'], ids: ['steps', 'bench', 'train', 'roof', 'swim', 'farSwim', 'ice', 'berries', 'snake', 'snacks', 'kitchen', 'storm', 'newYear', 'farSteps'] },
+  { name: ['Прогулка', 'Out and about'], ids: ['steps', 'bench', 'train', 'roof', 'swim', 'farSwim', 'ice', 'berries', 'snake', 'snacks', 'kitchen', 'campfire', 'storm', 'newYear', 'farSteps'] },
   { name: ['Походы', 'Hikes'], note: ['Засчитываются, если прийти пешком', 'These count when you arrive on foot'],
     ids: ['summit', 'hills', 'sunrise', 'trek', 'ruins', 'overlook', 'mast', 'pond', 'bog', 'quarry', 'places'] },
   { name: ['Вместе', 'Together'], ids: ['together', 'waves', 'sideBySide', 'shoulders', 'flip', 'snowball', 'spark', 'roped', 'four'] },
