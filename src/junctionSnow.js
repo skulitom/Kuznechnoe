@@ -83,7 +83,8 @@ export const thinSnow = `
     // A closed winter sky leaves no blue in the snow of either picture.
     float plain=max(max(1.-smoothstep(70.,140.,length(off)),1.-smoothstep(45.,90.,length(g))),1.-smoothstep(35.,80.,length(b)));
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.34,.46,.2)))*vec3(.985,.985,.98),.8*plain);
-    if(dot(off,off)<3249.) {
+    // The limits let the ground elsewhere do without these. See groundPlaces.js.
+    if(dot(off,off)<3249. && rockP.x> -270. && rockP.x< -155. && rockP.z> -392. && rockP.z< -277.) {
       vec2 road=mat2(.848048,-.529919,-.529919,-.848048)*off;
       float bank=1.-smoothstep(1.2,4.4,min(abs(road.x+7.),abs(road.x-6.4)));
       bank*=smoothstep(2.55,6.1,abs(road.y-1.12))*(1.-smoothstep(38.,52.,abs(road.y)));
@@ -97,7 +98,7 @@ export const thinSnow = `
       vec3 earth=mix(vec3(.13,.098,.067),vec3(.21,.15,.10),leaf)*(.5+.9*flecks);
       diffuseColor.rgb=mix(diffuseColor.rgb,earth,close*max(max(bank,corner),ditch)*litter*.86);
     }
-    if(dot(g,g)<2300.) {
+    if(dot(g,g)<2300. && rockP.x>593. && rockP.x<690. && rockP.z> -136. && rockP.z< -39.) {
       vec2 garden=vec2(g.x*.8628+g.y*.5055,g.y*.8628-g.x*.5055);
       float slope=smoothstep(-4.,-7.,garden.y)*(1.-smoothstep(20.,32.,-garden.y))*(1.-smoothstep(15.,28.,abs(garden.x+7.)));
       float plots=smoothstep(3.6,5.6,garden.y)*(1.-smoothstep(27.,36.,garden.y))*(1.-smoothstep(16.,27.,abs(garden.x)));
@@ -108,7 +109,7 @@ export const thinSnow = `
     }
     // On the beach every boot goes through to the orange sand.
     float sands=smoothstep(-24.,-14.,b.x)*(1.-smoothstep(20.,32.,b.x))*smoothstep(-19.,-13.,b.y)*(1.-smoothstep(9.,13.,b.y+.32*max(0.,-10.-b.x)));
-    if(sands>0.) {
+    if(sands>0. && rockP.x> -854. && rockP.x< -796. && rockP.z> -1546. && rockP.z< -1512.) {
       float edge=noise(rockP.xz*13.), flecks=noise(rockP.xz*41.), walked=noise(rockP.xz*.37+11.), scuff=noise(mat2(2.9,1.1,-.7,1.6)*rockP.xz+4.);
       float show=smoothstep(.72,.86,scuff*.66+edge*.3+walked*.24);
       for(int i=0;i<3;i++) {

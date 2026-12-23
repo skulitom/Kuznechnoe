@@ -9,8 +9,11 @@ const plain = Object3D.prototype
 // too early holds up the page, so wait until every one of them is finished.
 export async function programsReady(programs) {
   // Every question is a trip to the graphics card and back, so ask about one at a time.
-  for (const program of [...programs]) while (!program.isReady()) await pause()
-  programs.forEach(look)
+  // Look at the finished ones while the others are still on their way.
+  for (const program of [...programs]) {
+    while (!program.isReady()) await pause()
+    look(program)
+  }
 }
 const pause = () => new Promise(resolve => setTimeout(resolve, 10))
 function look(program) {

@@ -96,7 +96,11 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets,
         col,
       )
     const line = (a, b, r, col) => rod(at(...a), at(...b), r, col)
-    const scale = (k) => new T.Color(paint).multiplyScalar(k)
+    const shades = new Map()
+    const scale = (k) => {
+      if (!shades.has(k)) shades.set(k, new T.Color(paint).multiplyScalar(k))
+      return shades.get(k)
+    }
     const profile = (u) => {
       const nose = Math.max(0, u - 1.22),
         tail = Math.max(0, -u - (hatch ? 1.68 : 1.815))

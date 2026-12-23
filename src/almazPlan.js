@@ -7,8 +7,9 @@
 // later and are left out. There is no picture from the ground, so walls, windows, heights and poles are estimates.
 import { site } from './allotmentPlan.js'
 import { streetLine } from './streetLine.js'
+import { covers, patch, strips } from './patches.js'
 
-const { min, max, hypot, abs, floor, sin } = Math
+const { hypot, abs, floor, sin } = Math
 export const lineNames = ['1-ая линия', '2-ая линия', '3-я линия', '4-ая линия']
 
 // ----- Tracks -----
@@ -155,24 +156,12 @@ export const endTrees = []
 }
 
 // ----- Ground that stays clear -----
-const near = (line, x, z, reach) => line.some(([a, b], i) => {
-  if (!i) return false
-  const [c, d] = line[i - 1], dx = a - c, dz = b - d, t = max(0, min(1, ((x - c) * dx + (z - d) * dz) / (dx * dx + dz * dz)))
-  return hypot(x - c - t * dx, z - d - t * dz) < reach
-})
+const onTrack = strips([...tracks, ...yards].map(({ points, width }) => ({ points, reach: width / 2 - .15 })))
 const here = (x, z) => z < -2470 && x < -740 && x > -1060
 export function onAlmazFloor(x, z, margin = 0) {
   if (!here(x, z)) return false
-  return houses.some(h => h.contains(x, z, .25 + margin)) || greenhouse.contains(x, z, .1 + margin) || [...tracks, ...yards].some(t => near(t.points, x, z, t.width / 2 - .15 + margin)) ||
+  return houses.some(h => h.contains(x, z, .25 + margin)) || greenhouse.contains(x, z, .1 + margin) || onTrack(x, z, margin) ||
     beds.some(([a, b, , w]) => abs(x - a) < w / 2 + margin && abs(z - b) < 1 + margin) || piles.some(([a, b, , l]) => hypot(x - a, z - b) < l / 2 + margin) || heaps.some(([a, b, r]) => hypot(x - a, z - b) < r + margin)
-}
-const inside = (x, z, ring) => {
-  let hit = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [a, b] = ring[i], [c, d] = ring[j]
-    if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) hit = !hit
-  }
-  return hit
 }
 // Mown yards first, then the meadow between them. The only trees there are the ones above.
 export const mown = [
@@ -187,8 +176,9 @@ export const field = [
   [[-918, -2590], [-846, -2634], [-862, -2662], [-884, -2690], [-880, -2714], [-872, -2736], [-880, -2799], [-1042, -2799], [-1012, -2752], [-990, -2700], [-976, -2660], [-950, -2650], [-934, -2620]],
   [[-898, -2598], [-850, -2627], [-838, -2612], [-846, -2584], [-880, -2560], [-894, -2562]],
 ]
-export const onAlmazPlots = (x, z) => here(x, z) && (mown.some(ring => inside(x, z, ring)) || field.some(ring => inside(x, z, ring)))
-export const onMown = (x, z) => here(x, z) && mown.some(ring => inside(x, z, ring))
+const lawns = mown.map(points => patch([0, points])), fields = field.map(points => patch([0, points]))
+export const onMown = (x, z) => here(x, z) && lawns.some(p => covers(p, x, z))
+export const onAlmazPlots = (x, z) => onMown(x, z) || here(x, z) && fields.some(p => covers(p, x, z))
 
 // What a visitor cannot walk through.
 const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]

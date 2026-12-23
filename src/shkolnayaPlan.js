@@ -8,8 +8,9 @@
 // houses, the colours of walls that no view shows and the places of the poles are estimates.
 import { site } from './allotmentPlan.js'
 import { streetLine } from './streetLine.js'
+import { covers, patch, strips } from './patches.js'
 
-const { min, max, hypot, sin, abs, floor } = Math
+const { max, hypot, sin, abs, floor } = Math
 export const shkolnaya = 'Школьная улица', kooperatsii = 'улица Кооперации'
 
 // ----- Roads -----
@@ -216,26 +217,14 @@ export const beltTrees = []
 }
 
 // ----- Ground that stays clear -----
-const near = (line, x, z, reach) => line.some(([a, b], i) => {
-  if (!i) return false
-  const [c, d] = line[i - 1], dx = a - c, dz = b - d, t = max(0, min(1, ((x - c) * dx + (z - d) * dz) / (dx * dx + dz * dz)))
-  return hypot(x - c - t * dx, z - d - t * dz) < reach
-})
+const onTrack = strips([...tracks, ...yards].map(({ points, width }) => ({ points, reach: width / 2 - .15 })))
 const here = (x, z) => z > 2615 && (x > 110 && x < 345 || x > -850 && x < -745)
 export function onShkolnayaFloor(x, z, margin = 0) {
   if (!here(x, z)) return false
   return houses.some(h => h.contains(x, z, .25 + margin)) || shell.parts.some(p => p.contains(x, z, .1 + margin)) ||
-    [...tracks, ...yards].some(t => near(t.points, x, z, t.width / 2 - .15 + margin)) ||
+    onTrack(x, z, margin) ||
     [platform, shelter, footing].some(p => hypot(x - p.x, z - p.z) < max(p.w, p.d) / 2 + .2 + margin) ||
     beds.some(([a, b, , w]) => abs(x - a) < w / 2 + margin && abs(z - b) < .75 + margin)
-}
-const inside = (x, z, ring) => {
-  let hit = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [a, b] = ring[i], [c, d] = ring[j]
-    if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) hit = !hit
-  }
-  return hit
 }
 // Yards and gardens. The only trees there are the ones above.
 const open = [
@@ -245,7 +234,8 @@ const open = [
   [[-822, 2636], [-806, 2624], [-762, 2624], [-748, 2640], [-752, 2672], [-772, 2688], [-792, 2716], [-800, 2742], [-811, 2742], [-808, 2722], [-806, 2704], [-808.6, 2692], [-815, 2676], [-822, 2666]],
   [[310, 2708], [330, 2704], [338, 2726], [320, 2734]],
 ]
-export const onShkolnayaPlots = (x, z) => here(x, z) && open.some(ring => inside(x, z, ring))
+const openings = open.map(points => patch([0, points]))
+export const onShkolnayaPlots = (x, z) => here(x, z) && openings.some(p => covers(p, x, z))
 
 // What a visitor cannot walk through. Outlines of the houses, posts, and fences with their heights.
 const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]

@@ -172,7 +172,8 @@ import {
   woodlandRoad,
   bendRoad,
 } from '../src/eastRidge.js'
-import { outlineDistance, pathDistance, pinePaths, stripDistance } from '../src/ridgeClearings.js'
+import { outlineDistance, pathDistance, pinePaths, sedgeDistance, stripDistance } from '../src/ridgeClearings.js'
+import { eastSurface } from '../src/stoneSurface.js'
 import { onKnoll, plantThicket, thicketDistance } from '../src/churchThicket.js'
 import { footRoad, paces, plantFoothill, roadWidth, underHill } from '../src/foothillRoad.js'
 
@@ -4522,6 +4523,18 @@ test('every tile of ground keeps the shader details of the places on it', () => 
       if (box[0] < east && box[1] > west && box[2] < south && box[3] > north) assert.ok(programs[uses[i]].has(k))
     }))
   }
+})
+
+test('the shader looks for the filled pond, the pine basin and the thicket wherever they are', () => {
+  const [sand, green] = findPlaces(eastSurface).map((p) => p.box)
+  // The masks sit on the corners of the ground, four metres apart, and fade out before the next corner.
+  const holds = (box, x, z) => x - 4 > box[0] && x + 4 < box[1] && z - 4 > box[2] && z + 4 < box[3]
+  let filled = 0, grown = 0
+  for (let x = 1200; x <= 2000; x += 4) for (let z = -400; z <= 800; z += 4) {
+    if (Math.max(basinDistance(town.infill, x, z), pineDistance(x, z)) > -4 && ++filled) assert.ok(holds(sand, x, z), `sand at ${x}, ${z}`)
+    if (Math.max(stripDistance(x, z), sedgeDistance(x, z), thicketDistance(x, z)) > -5 && ++grown) assert.ok(holds(green, x, z), `plants at ${x}, ${z}`)
+  }
+  assert.ok(filled > 1000 && grown > 1000, `${filled} ${grown}`)
 })
 
 test('the rock above Gagarina runs down the bank in jointed sheets and can be walked from toe to crest', () => {

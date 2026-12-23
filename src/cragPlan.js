@@ -11,6 +11,16 @@ function numbers(seed) {
 // Slow swells along a face, for buttresses and recesses.
 const swell = (s, k) => 0.62 * Math.sin(s * 0.31 + k) + 0.38 * Math.sin(s * 0.83 + 2.1 * k)
 
+// The joints at this column that lie on its face.
+function between(beds, foot, dip, low, high) {
+  const found = []
+  for (const bed of beds) {
+    const y = bed + foot + dip
+    if (y > low && y < high) found.push(y)
+  }
+  return found
+}
+
 export function cragPlan(crags = [], H, blocked = () => false) {
   const columns = [], fallen = [], bins = new Map()
   crags.forEach(([kind, ...n], order) => {
@@ -55,7 +65,7 @@ export function cragPlan(crags = [], H, blocked = () => false) {
         half: w / 2 + 0.05 + bend * (out + 1) * 0.6, s: m, w,
         reach: out + lean * rise + 0.35, back: H(x + tz * capDepth, z - tx * capDepth),
         crown: (rand() - 0.42) * (cut ? 0.34 : 0.62),
-        beds: beds.map((y) => y + foot + dip * m).filter((y) => y > top - rise - 0.4 && y < top - 1.1),
+        beds: between(beds, foot, dip * m, top - rise - 0.4, top - 1.1),
       }
       column.before = before?.order === order ? before : null
       column.after = null

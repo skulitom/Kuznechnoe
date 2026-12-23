@@ -34,14 +34,20 @@ export function bendSpot(s, d = 0) {
   const mix = (k) => a[k] + (b[k] - a[k]) * t
   return [mix('x') - mix('dz') * d, mix('z') + mix('dx') * d]
 }
+const legs = bendCourse.slice(1).map((b, i) => {
+  const a = bendCourse[i], l = b.s - a.s
+  return { x: a.x, z: a.z, s: a.s, l, ux: (b.x - a.x) / l, uz: (b.z - a.z) / l }
+})
 export function bendPosition(x, z) {
-  let best = [0, 0], near = Infinity
-  for (let i = 1; i < bendCourse.length; i++) {
-    const a = bendCourse[i - 1], b = bendCourse[i], l = b.s - a.s, ux = (b.x - a.x) / l, uz = (b.z - a.z) / l
-    const t = Math.max(0, Math.min(l, (x - a.x) * ux + (z - a.z) * uz)), u = x - a.x - ux * t, v = z - a.z - uz * t, far = Math.hypot(u, v)
-    if (far < near) { near = far; best = [a.s + t, (ux * v - uz * u) < 0 ? -far : far] }
+  let along = 0, off = 0, near = Infinity
+  for (const { x: a, z: b, s, l, ux, uz } of legs) {
+    const t = Math.max(0, Math.min(l, (x - a) * ux + (z - b) * uz)), u = x - a - ux * t, v = z - b - uz * t
+    // Hypot takes its time, so leave out the legs that are plainly further away.
+    if (u * u + v * v > near * near * 1.000001) continue
+    const far = Math.hypot(u, v)
+    if (far < near) { near = far; along = s + t; off = (ux * v - uz * u) < 0 ? -far : far }
   }
-  return best
+  return [along, off]
 }
 
 // The paint and wear, in the same metres. The southern edge line was moved once and the old one still shows.

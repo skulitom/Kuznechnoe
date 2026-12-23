@@ -134,6 +134,24 @@ test('painting workers share the sheets and hand over finished pictures', async 
   assert.equal(work.order(new T.Texture(), ['late'], () => 0), false, 'the page paints whatever comes later')
 })
 
+test('finished sheets are handed on once, a few at a time, and never painted again', async () => {
+  const { work, workers } = shop({ hands: 1 }), painted = []
+  const maps = [1000, 3000, 500, 400].map((width, i) => {
+    const map = new T.Texture()
+    work.order(map, ['sheet', i], () => { painted.push(i) })
+    return map
+  })
+  assert.deepEqual(work.collect(), [], 'nothing is dry yet')
+  const [{ onmessage, sent }] = workers
+  sent.forEach(([id], i) => onmessage({ data: [id, { width: [1000, 3000, 500, 400][i], height: 1000, close() {} }] }))
+  // The third one gets drawn before its turn. Only the way to paint it is left then.
+  maps[2].onUpdate()
+  assert.deepEqual(work.collect(2e6), [maps[0], maps[1]])
+  assert.deepEqual(work.collect(2e6), [maps[3]])
+  assert.deepEqual(work.collect(2e6), [])
+  assert.deepEqual(painted, [])
+})
+
 test('a painter waits for its photographs, in a worker and on the page', async () => {
   const order = act => {
     const { work, workers } = shop({ hands: 1 }), map = new T.Texture()

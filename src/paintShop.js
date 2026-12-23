@@ -1,4 +1,4 @@
-import { letGo } from './latePaint.js'
+import { letGo, pendingPaint } from './latePaint.js'
 
 // Painting a sheet takes the page up to a fifth of a second, and there are more
 // than a hundred of them. While the town is built, painters that need nothing
@@ -7,7 +7,7 @@ import { letGo } from './latePaint.js'
 const newWorker = () => new Worker(new URL('./paintWorker.js', import.meta.url), { type: 'module' })
 
 export function paintShop(hire = newWorker, hands = 2) {
-  const asked = new Map(), waiting = []
+  const asked = new Map(), waiting = [], dry = []
   let workers = [], count = 0, open = true, warm = 0, start
   const started = new Promise(resolve => { start = resolve })
   function finish(id, bitmap) {
@@ -26,6 +26,7 @@ export function paintShop(hire = newWorker, hands = 2) {
       texture.flipY = false
       texture.needsUpdate = true
       texture.onUpdate = () => letGo(texture, paint)
+      dry.push(texture)
     } else paint()
     if (!asked.size) for (const resolve of waiting.splice(0)) resolve()
   }
@@ -48,6 +49,18 @@ export function paintShop(hire = newWorker, hands = 2) {
     }
   } catch { close() }
   return {
+    // The finished sheets that nobody has fetched so far, up to this many pixels at a time.
+    collect(pixels = 4e6) {
+      const some = []
+      while (dry.length && pixels > 0) {
+        const texture = dry.shift()
+        // It may have been drawn in the meantime. Asking for its picture would paint it again.
+        if (pendingPaint(texture)) continue
+        pixels -= texture.image.width * texture.image.height
+        some.push(texture)
+      }
+      return some
+    },
     // A worker cannot begin while the page is busy, so give them a moment first.
     async ready(limit = 500) {
       const late = setTimeout(start, limit)

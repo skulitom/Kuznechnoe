@@ -22,6 +22,14 @@ export function barkFinish(assets) {
 // Emit the two rings of every tapered branch into the same buffers. This
 // avoids allocating, transforming and merging a geometry per twig. Keep
 // the duplicated seam through the bark so the UVs wrap as on a cylinder.
+const circles = new Map()
+function circle(sides) {
+  if (!circles.has(sides)) circles.set(sides, Array.from({ length: sides + 1 }, (_, s) => {
+    const u = s / sides, angle = 2 * Math.PI * u
+    return [u, Math.sin(angle), Math.cos(angle)]
+  }))
+  return circles.get(sides)
+}
 function branchGeometry(branches, count) {
   const positions = new Float32Array(count * 3), normals = new Float32Array(count * 3)
   const colours = new Float32Array(count * 3), uv = new Float32Array(count * 2)
@@ -35,9 +43,10 @@ function branchGeometry(branches, count) {
     const length = axis.length()
     rotation.setFromUnitVectors(up, axis.normalize())
     colour.set(k)
+    const ring = circle(sides)
     for (let s = 0; s <= sides; s++) {
-      const u = s / sides, angle = 2 * Math.PI * u
-      radial.set(Math.sin(angle), 0, Math.cos(angle)).applyQuaternion(rotation)
+      const [u, sine, cosine] = ring[s]
+      radial.set(sine, 0, cosine).applyQuaternion(rotation)
       normal.copy(radial).addScaledVector(axis, (r - t) / length).normalize()
       for (let end = 0; end <= 1; end++, i++) {
         const p = end ? a : b, radius = end ? r : t

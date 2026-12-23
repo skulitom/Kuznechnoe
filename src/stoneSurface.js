@@ -21,7 +21,8 @@ export const gritShader = `
 `
 
 export const eastSurface = `
- if(sandFill>.001){
+ // The limits let the ground elsewhere do without these long parts. See groundPlaces.js.
+ if(sandFill>.001 && rockP.x>1530. && rockP.x<1899. && rockP.z> -46. && rockP.z<464.){
    vec2 p=rockP.xz;
    float reach=length(vViewPosition);
    float grit=texture2D(fragments,p*.94).g;
@@ -93,7 +94,7 @@ export const eastSurface = `
    fines=mix(fines,moss*(.18+1.4*litter+.44*blades),woods*(1.-season.z));
    diffuseColor.rgb=mix(diffuseColor.rgb,fines,margin);
  }
- if(woodland.y>.001 || woodland.z>.001){
+ if(max(woodland.y,woodland.z)>.001 && rockP.x>1553. && rockP.x<1900. && rockP.z> -20. && rockP.z<563.){
    vec2 p=rockP.xz;
    float grit=texture2D(fragments,p*.94).g;
    float flecks=texture2D(fragments,p*3.234).r;
