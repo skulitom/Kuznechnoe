@@ -268,6 +268,15 @@ for (const { id, way } of [...foods.values()]) {
   const [russian, english] = remainders[kind], [name, accusative = name] = russian.split('/')
   foods.set('rest-' + id, { id: 'rest-' + id, of: id, kind, name: [capital(name), capital(english)], ask: [accusative, english], way: 'rest', portions: 1, price: 0 })
 }
+// Found on a walk, and never used up: a whistle, and a thermos of tea. The last
+// portion of the thermos is the thermos itself.
+for (const [id, name, ask, way, portions] of [
+  ['thermos', ['Термос', 'Thermos flask'], ['термос', 'thermos flask'], 'drink', 7],
+  ['flask-tea', ['Чай из термоса', 'Tea from the flask'], ['чай из термоса', 'tea from the flask'], 'drink', 3],
+  ['whistle', ['Свисток', 'Whistle'], ['свисток', 'whistle'], 'blow', 1],
+]) foods.set(id, { id, name, ask, way, portions, price: 0 })
+export const keeps = id => id === 'thermos' ? 1 : 0
+export const single = id => id === 'thermos' || id === 'whistle'
 export const isRest = id => !!id && id.startsWith('rest-')
 export const remainder = id => foods.has('rest-' + id) ? 'rest-' + id : null
 // A bottle stays in the hand as it is. A wrapper is crumpled first.
@@ -289,13 +298,13 @@ export const edible = id => foods.get(id).way in mealTime
 // Seconds in one go, and when it is swallowed. A new pack is opened first, in
 // the time before zero. Keeping the button down goes from `at` back `to` an
 // earlier moment, where the hands are in the same place.
-export const mealTime = { drink: 1.9, bite: 1.55, bag: 1.25 }
-export const swallow = { drink: 1.05, bite: .42, bag: .3 }
+export const mealTime = { drink: 1.9, bite: 1.55, bag: 1.25, blow: 1.3 }
+export const swallow = { drink: 1.05, bite: .42, bag: .3, blow: .26 }
 export const openTime = .72
-export const again = { drink: { at: 1.34, to: .46 }, bite: { at: 1.12, to: .1435 }, bag: { at: .82, to: 0 } }
+export const again = { drink: { at: 1.34, to: .46 }, bite: { at: 1.12, to: .1435 }, bag: { at: .82, to: 0 }, blow: { at: 9, to: 0 } }
 // What is served in a glass or a mug.
-export const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza', 'gazirovka', ...dishIds.filter(id => foods.get(id).way === 'drink')])
-const unwrapped = new Set([...glasses, ...dishIds, ...fireIds, 'carrot', 'onion', 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
+export const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza', 'gazirovka', 'flask-tea', ...dishIds.filter(id => foods.get(id).way === 'drink')])
+const unwrapped = new Set([...glasses, 'thermos', 'whistle', ...dishIds, ...fireIds, 'carrot', 'onion', 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
   'semerenko', 'aport', 'mandarin', 'lemon', 'tomato', 'cucumber'])
 export const sealed = (id, left) => left === foods.get(id).portions && !unwrapped.has(id)
 // As much as fits in one shopping bag.
@@ -331,6 +340,7 @@ export function mealPose(way, age, round = 0) {
   if (way === 'drink') return { ...still, raise: ease(age, 0, .45) * (1 - ease(age, 1.36, mealTime.drink)), tug: pulse(age, .62, .72, .86) + pulse(age, .98, 1.08, 1.22) }
   if (way === 'bite') return { ...still, tug: pulse(age, .4, .47, .7), chew: pulse(age, .5, .62, 1.4),
     raise: age < .42 ? ease(age, 0, .36) : 1 - .65 * ease(age, .47, .86) - .35 * ease(age, 1.12, mealTime.bite) }
+  if (way === 'blow') return { ...still, raise: ease(age, 0, .24) * (1 - ease(age, 1, mealTime.blow)) }
   // For the next piece the hand goes straight from the mouth to the packet.
   return { ...still, raise: (round ? 1 : ease(age, 0, .2)) * (1 - ease(age, .95, mealTime.bag)),
     dip: round ? 1 : ease(age, 0, .24), carry: round && age < .3 ? 1 - ease(age, 0, .26) : ease(age, .32, .7),

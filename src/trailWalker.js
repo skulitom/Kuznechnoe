@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { openHand } from './wave.js'
 import { binocularHands, carryHand, crackerHand, findsHand, foodHand, sprayHand } from './carryHand.js'
+import { wearPack } from './lostModel.js'
 import { again, food, mealPose, openTime, sealed } from './foodPlan.js'
 import { burModel, seedModel } from './forageModel.js'
 import { fluffLeft } from './dandelion.js'
@@ -78,19 +79,15 @@ export function trailWalker(reduced = false) {
     boot = 0x523e32,
     skin = 0xc88a67,
     hair = 0x452f29,
-    cream = 0xfce3b5,
-    pack = 0x425e5f
+    cream = 0xfce3b5
   ball(hips, navy, 0, 0.015, 0, 0.196, 0.145, 0.15)
   box(chest, null, 0, 0.32, 0, 0.404, 0.603, 0.302, 0.102)
   box(chest, navy, 0, 0.09, 0, 0.406, 0.071, 0.311, 0.029)
   box(chest, seam, 0, 0.33, -0.153, 0.012, 0.453, 0.014)
   box(chest, cream, 0.015, 0.49, -0.161, 0.017, 0.044, 0.01)
-  // Quilted day pack, canvas straps, top flap and small trail patch.
-  box(chest, pack, 0, 0.35, 0.199, 0.361, 0.485, 0.205, 0.069)
-  box(chest, wool, 0, 0.488, 0.254, 0.354, 0.161, 0.136, 0.047)
-  box(chest, navy, 0, 0.202, 0.29, 0.274, 0.138, 0.088, 0.036)
-  box(chest, cream, 0, 0.49, 0.327, 0.075, 0.065, 0.012).rotation.z = Math.PI / 4
-  box(chest, 0xc87642, 0, 0.49, 0.336, 0.04, 0.04, 0.009).rotation.z = Math.PI / 4
+  // The day pack that some have found, with its canvas straps.
+  const daypack = group(chest)
+  wearPack(daypack, box)
   ball(chest, wool, 0, 0.556, 0.065, 0.252, 0.14, 0.195)
   ball(chest, navy, 0, 0.595, -0.024, 0.204, 0.087, 0.179)
   head.position.y = 0.64
@@ -115,11 +112,10 @@ export function trailWalker(reduced = false) {
     ball(head, skin, side * 0.118, 0.094, -0.011, 0.023, 0.037, 0.025)
     ball(head, 0x312423, side * 0.047, 0.122, -0.143, 0.009, 0.012, 0.006)
     box(head, hair, side * 0.05, 0.146, -0.143, 0.043, 0.008, 0.006).rotation.z = side * 0.06
-    box(chest, wool, side * 0.147, 0.425, -0.131, 0.051, 0.364, 0.049).rotation.z = side * 0.088
-    box(chest, cream, side * 0.147, 0.4, -0.16, 0.052, 0.027, 0.01)
-    box(chest, navy, side * 0.115, 0.234, -0.144, 0.086, 0.019, 0.021).rotation.z = side * 0.65
-    box(chest, 0x778785, side * 0.155, 0.28, -0.147, 0.021, 0.027, 0.018)
-    box(chest, seam, side * 0.098, 0.155, 0.311, 0.022, 0.059, 0.035)
+    box(daypack, wool, side * 0.147, 0.425, -0.131, 0.051, 0.364, 0.049).rotation.z = side * 0.088
+    box(daypack, cream, side * 0.147, 0.4, -0.16, 0.052, 0.027, 0.01)
+    box(daypack, navy, side * 0.115, 0.234, -0.144, 0.086, 0.019, 0.021).rotation.z = side * 0.65
+    box(daypack, 0x778785, side * 0.155, 0.28, -0.147, 0.021, 0.027, 0.018)
     const arm = group(chest),
       fore = group(arm),
       leg = group(hips),
@@ -254,7 +250,7 @@ export function trailWalker(reduced = false) {
   const bundled = { low: pose([.2, .27, -.35], [-.34, .1, -.06], [.04, -.03, .046]), high: pose([.2, .27, -.35], [-.34, .1, -.06], [.04, -.03, .046]), flat: pose([.16, .3, -.36], [-.8, .1, 0], [.04, -.03, .046]) }
   const target = new T.Vector3(), lips = new T.Vector3(), aside = new T.Vector3(), join = new T.Vector3()
   const want = new T.Quaternion(), level = new T.Quaternion(), across = new T.Vector3(1, 0, 0), euler = new T.Euler()
-  let raise = 0
+  let raise = 0, cheer = 0
   function bring(limb, hand, { low, high, flat }, drop, lying) {
     const rest = lying ? flat : low
     target.copy(rest.place)
@@ -300,7 +296,7 @@ export function trailWalker(reduced = false) {
   let clock = 0, round = 0, poured = 0, held = 0, meal = mealPose('bite', Infinity), morsel
   function holdFood(hand, lying) {
     const { kind, way, lips, level } = hand.userData, side = kind !== 'wrap', plate = kind === 'plate'
-    carried.place.set(side ? .15 : .19, lying ? .24 : side ? .335 : .31, -.37)
+    carried.place.set((side ? .15 : .19) - .1 * cheer, (lying ? .24 : side ? .335 : .31) + .13 * cheer, -.37 - .13 * cheer)
     carried.turn.setFromEuler(euler.set(plate ? level ? .04 : .2 : lying ? -.5 : 0, side ? .12 : .1, 0))
     if (kind === 'skewer') {
       // Carried upright, and held out low over the fire.
@@ -437,7 +433,7 @@ export function trailWalker(reduced = false) {
     root.position.multiplyScalar(decay).addScaledVector(follow, t * decay).addScaledVector(target, 1 - (1 + t) * decay)
     follow.lerp(target, 1 - decay)
   }
-  function update(p, dt, slot, camera, instant, wave, pickup = 0, aim = null, age = Infinity, cat = null) {
+  function update(p, dt, slot, camera, instant, wave, pickup = 0, aim = null, age = Infinity, cat = null, strike = 0) {
     if (!p) {
       root.visible = false
       previous = null
@@ -467,6 +463,9 @@ export function trailWalker(reduced = false) {
     }
     const dx = pos.x - x, dz = pos.z - z
     const blend = snap || instant ? 1 : 1 - Math.exp(-dt * 22)
+    daypack.visible = !!p.pack
+    cheer += ((p.up === 'clink' ? 1 : 0) + .7 * (p.food ? strike : 0) - cheer) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 11))
+    cloth[0].box[4] = p.pack ? .3 : .155
     const kneels = !!cat && !p.swimming && !p.climbing && !p.jumping && p.seatYaw == null
     if (kneels) pet.copy(cat)
     stoop += ((kneels ? 1 : 0) - stoop) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 7))
@@ -676,7 +675,14 @@ export function trailWalker(reduced = false) {
           fore.rotation.x *= 1 - lift
           fore.rotation.z = (1.8 + 0.31 * swing) * lift
         }
-        hand.rotation.set(0, 0.43, Math.PI + 0.17 * swing)
+        if (wave?.five) {
+          // The palm goes up and out to the friend in front.
+          reachFor(limbs[1], target.set(.2 - .08 * lift, .08 + .56 * lift, -.16 - .17 * lift - .2 * strike), aside.set(.55, -1, .35))
+          attach(limbs[1], hand, want.identity(), join.set(0, 0, 0))
+        } else {
+          hand.position.set(0, -.273, 0)
+          hand.rotation.set(0, 0.43, Math.PI + 0.17 * swing)
+        }
         hand.visible = lift > 0.16
         fist.visible = !hand.visible && !carrying
       }

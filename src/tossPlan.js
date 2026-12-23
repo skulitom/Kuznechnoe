@@ -45,9 +45,9 @@ export function writeThing(thing) {
   // Fits in one message however often it bounced.
   return text.length < 410 ? text : write(thing, 10)
 }
-function write({ x, y, z, k, n, r, t, a, s, w, b, by, legs }, fine) {
+function write({ x, y, z, k, n, r, t, a, s, w, b, by, to, legs }, fine) {
   return JSON.stringify({
-    x: trim(x), y: trim(y), z: trim(z), k, ...(n > 1 && { n }), ...(r !== undefined && { r: trim(r) }), ...(t > 0 && { t: trim(t) }), a: trim(a ?? 0), s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(by !== undefined && { by }),
+    x: trim(x), y: trim(y), z: trim(z), k, ...(n > 1 && { n }), ...(r !== undefined && { r: trim(r) }), ...(t > 0 && { t: trim(t) }), a: trim(a ?? 0), s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(by !== undefined && { by }), ...(to !== undefined && { to }),
     ...(legs?.length && { legs: legs.map(leg => leg.map((v, i) => i === (leg.length === 7 ? 6 : 3) ? Math.round(v * 1000) / 1000 : Math.round(v * fine) / fine)) }),
   })
 }
@@ -55,9 +55,9 @@ export function readThing(raw) {
   let p
   try { p = JSON.parse(raw) } catch { return }
   if (!p || typeof p !== 'object') return
-  const { x, y, z, k, n = 1, r, t: toast, a = 0, s, w, b, by, legs = [] } = p, inside = (v, low, high) => Number.isFinite(v) && v >= low && v <= high
+  const { x, y, z, k, n = 1, r, t: toast, a = 0, s, w, b, by, to, legs = [] } = p, inside = (v, low, high) => Number.isFinite(v) && v >= low && v <= high
   if (!isThing(k) || !inside(x, bounds.west, bounds.east) || !inside(z, bounds.north, bounds.south) || !inside(y, -50, 300) || !inside(a, -7, 7) ||
-      !Number.isInteger(n) || !inside(n, 1, 3) || !Number.isSafeInteger(s) || s < 0 || (by !== undefined && !inside(by, 0, 9)) || (b !== undefined && !(Number.isInteger(b) && inside(b, 0, 40))) ||
+      !Number.isInteger(n) || !inside(n, 1, 3) || !Number.isSafeInteger(s) || s < 0 || (by !== undefined && !inside(by, 0, 9)) || (to !== undefined && ![0, 1, 2, 3].includes(to)) || (b !== undefined && !(Number.isInteger(b) && inside(b, 0, 40))) ||
       !Array.isArray(legs) || legs.length > maxLegs || (toast !== undefined && !(isSkewer(k) && inside(toast, 0, 1)))) return
   const rest = most(k), whole = k !== 'sparklers'
   if (rest ? !inside(r, isFood(k) ? 1 : 0, rest) || (whole && !Number.isInteger(r)) : r !== undefined) return
@@ -69,7 +69,7 @@ export function readThing(raw) {
     time += t
   }
   if (time > longest) return
-  return { x, y, z, k, n, ...(r !== undefined && { r }), ...(toast && { t: toast }), a, s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(by !== undefined && { by }), ...(legs.length && { legs }), time,
+  return { x, y, z, k, n, ...(r !== undefined && { r }), ...(toast && { t: toast }), a, s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(by !== undefined && { by }), ...(to !== undefined && { to }), ...(legs.length && { legs }), time,
     // The moment it first touches something.
     touch: legs.length > 1 && legs[0].length === 7 ? legs[0][6] : time }
 }
@@ -101,6 +101,15 @@ export function along(thing, age, out) {
     out.rest += part * (legs[j].length === 7 ? j ? .7 : 1 : .12)
   }
   return out
+}
+// Whether it can be caught here: somewhere on its way it comes close enough.
+export function passes(item, pose, near = 2.6) {
+  const at = {}
+  for (let t = 0; item.legs && t <= item.time + .05; t += .05) {
+    along(item, t, at)
+    if (Math.hypot(at.x - pose.x, at.y - pose.y - 1.1, at.z - pose.z) < near) return true
+  }
+  return false
 }
 // When it touches something, for the sounds.
 export function knocks({ legs }) {

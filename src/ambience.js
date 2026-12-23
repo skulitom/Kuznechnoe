@@ -559,7 +559,6 @@ export function walkAmbience(data, state, notify) {
     playing.add(source)
     source.onended = () => playing.delete(source)
   }
-  // Picking, eating, and burs that fly and cling.
   // A friend landing in the lake, going under or coming up.
   function water(kind, { x, z }, loud = 1) {
     if (!active || state.mode !== 'walk') return
@@ -571,13 +570,15 @@ export function walkAmbience(data, state, notify) {
       pan: distance < .5 ? 0 : .6 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance),
     })
   }
+  // Picking, eating, and burs that fly and cling. A whistle carries far, and
+  // the air and the trees dull it on the way.
   function forage(kind, { x, z }, loud = 1) {
     if (!active || state.mode !== 'walk') return
     const dx = x - state.x, dz = z - state.z, distance = Math.hypot(dx, dz), level = (.4 + .6 * loud) * forageLevel(kind, distance)
     if (level < .002) return
     stage.play(stage.sound('forage' + kind, () => forageSound(context, kind)), {
-      level, rate: .92 + .16 * Math.random(),
-      pan: distance < .5 ? 0 : .6 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance),
+      level, rate: .92 + .16 * Math.random(), ...(kind === 'whistle' && { rate: .99 + .02 * Math.random(), dull: 1700 + 14000 * Math.exp(-distance / 130), room: 'open', echo: .08 + .4 * Math.min(1, distance / 260) }),
+      pan: distance < .5 ? 0 : (kind === 'whistle' ? .85 : .6) * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance),
     })
   }
   function playOnce(buffer, delay = 0) {

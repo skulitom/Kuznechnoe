@@ -36,6 +36,13 @@
   font-weight: 800;
   font-style: normal;
 }
+/* Somebody whistled over there. */
+.calling svg {
+  animation: calling .6s ease-in-out infinite alternate;
+}
+@keyframes calling {
+  to { color: #ffd37a; scale: 1.5; }
+}
 .waving .playerNumber {
   box-shadow: 0 0 0 2px white;
 }

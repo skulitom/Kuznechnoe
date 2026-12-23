@@ -2,7 +2,7 @@ import { cats, albumCats, visitors } from './cats.js'
 import { secrets } from './secrets.js'
 import { canIds } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
-import { count, dishIds, fireIds, food, foodIds, isRest, roomFor } from './foodPlan.js'
+import { count, dishIds, fireIds, food, foodIds, isRest, roomFor, single } from './foodPlan.js'
 import { mouthful } from './foragePlan.js'
 import { places } from './places.js'
 import { badges, goals } from './badges.js'
@@ -141,7 +141,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let sparklers = Number.isSafeInteger(data.sparklers) && data.sparklers > 0 ? data.sparklers : 0
   const crackers = Object.fromEntries(crackerIds.map(id => [id, Number.isSafeInteger(data[id]) && data[id] > 0 ? data[id] : 0]))
   const meals = new Map(foodIds.filter(id => Number.isSafeInteger(data.food?.[id]) && data.food[id] > 0)
-    .map(id => [id, Math.min(data.food[id], roomFor * food(id).portions)]))
+    .map(id => [id, Math.min(data.food[id], (single(id) ? 1 : roomFor) * food(id).portions)]))
+  let pack = data.pack === true
   let steps = Number.isSafeInteger(data.steps) && data.steps > 0 ? data.steps : 0
   const visited = known(data.visited, placeIds), tasted = known(data.tasted, [...berryIds, ...foodIds])
   const hills = Array.isArray(data.hills) ? data.hills.filter(point).slice(0, goals.hills) : []
@@ -175,6 +176,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...Object.fromEntries(crackerIds.filter(id => crackers[id]).map(id => [id, crackers[id]])),
       ...(meals.size && { food: Object.fromEntries(meals) }),
       ...(fireIds.some(id => toasts[id] && meals.has(id)) && { toast: Object.fromEntries(fireIds.filter(id => toasts[id] && meals.has(id)).map(id => [id, toasts[id]])) }),
+      ...(pack && { pack }),
       ...(visited.size && { visited: [...visited] }),
       ...(tasted.size && { tasted: [...tasted] }),
       ...(hills.length && { hills }),
@@ -261,6 +263,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get lenses() { return lenses },
     takeLens() { lenses++ },
     useLens() { return lenses > 0 && !!lenses-- },
+    // The backpack is never taken off again.
+    get pack() { return pack },
+    takePack() {
+      pack = true
+      save()
+    },
     get sparklers() { return sparklers },
     takeSparklers(count) {
       if (!Number.isSafeInteger(count) || count < 1) return

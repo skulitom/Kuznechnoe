@@ -12,7 +12,7 @@ const beat = 1.9
 
 // Standing at the cooker, whatever is in the hand goes in the pot, or else the
 // last thing bought that can be cooked. `s.pot` stays where it was left.
-export function cookPlay({ s, bag, hold, sound = () => {} }) {
+export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true }) {
   let cooked = 0
   s.pot = null
 
@@ -27,15 +27,22 @@ export function cookPlay({ s, bag, hold, sound = () => {} }) {
   function target() {
     if (!near()) return
     if (s.pot) return s.pot.ready ? { dish: s.pot.dish, ready: true } : undefined
+    if (s.food === 'thermos') return s.foodLeft < food('thermos').portions ? { flask: true, dish: 'thermos' } : undefined
     const from = larder()
     if (from) return { from, dish: dishOf(from) }
   }
   function use() {
     const found = target()
     if (!found) return
-    const { dish, from, ready } = found
+    const { dish, from, ready, flask } = found
+    if (flask) {
+      bag.buyFood('thermos', food('thermos').portions - s.foodLeft)
+      s.foodLeft = food('thermos').portions
+      sound('pour', spots.kettle)
+      return { started: dish }
+    }
     if (ready) {
-      if (bag.foods().reduce((n, id) => n + count(id, bag.portions(id)), 0) >= roomFor) return 'full'
+      if (bag.foods().reduce((n, id) => n + count(id, bag.portions(id)), 0) >= roomFor || !fits(dish)) return 'full'
       bag.buyFood(dish)
       s.pot = null
       hold(dish)

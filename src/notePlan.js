@@ -12,7 +12,7 @@ const walls = {
   tickets: [799.016, 1071.276, 2.1857], everest: [-60.8286, -263.7483, -.9307],
 }
 // Battens stand out from the huts.
-const proud = new Set(['hut', 'shed'])
+const proud = new Set(['hut', 'shed', 'forest', 'centre'])
 const indoors = new Set(['counter', 'boxes', 'landing', 'tickets', 'everest'])
 const list = `
 shed-keys | squared | Потерял ключи от сарая. Сарай тоже не могу найти. | Lost: keys to my shed. Can’t find the shed either. | board -.76 30.88
@@ -22,6 +22,8 @@ chess | squared | Ищу партнёра по шахматам. Проигры�
 bus | lined | Автобус придёт. Проверено в 2009 году. | The bus will come. Tested in 2009. | bus -.42 28
 bus-came | plain | Пришёл!/Не тот. | It came!/Wrong one. | centre -.5 21.3
 mushrooms | squared | Грибов здесь нет. Можете не искать./— Грибник | No mushrooms here. Don’t bother looking./— Mushroom picker | forest -.45 20.95
+rucksack | plain | Ушёл за грибами. Рюкзак оставил у костра. Назад не ждите. | Gone for mushrooms. Rucksack is by the campfire. Don’t wait up. | forest .32 20.98
+whistle | lined | Забыл свисток на скамейке у стадиона. Нашли — свистите, приду./— Физрук | Left my whistle on a bench by the stadium. Blow it and I’ll come./— PE teacher | centre .3 21.34
 five-minutes | plain | Ушла на_5_минут. Вернулась 3_минуты назад. | Gone for 5 minutes. Got back 3 minutes ago. | grocery -1.35 12.55
 shed-found | squared | Найден сарай. Заперт. Ключей при нём не было. | Found: one shed. Locked. No keys on it. | grocery -.72 12.48
 trolley | card | Тележка №_7 едет налево. Мы её любим и такой. | Trolley No. 7 pulls to the left. We love her anyway. | market -.42 21.62

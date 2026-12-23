@@ -115,7 +115,8 @@ export function thingView(scene, reduced) {
         scene.add(mesh)
       }
       const { x, y, z } = item, age = item.age ?? 0
-      mesh.visible = !eye || Math.hypot(x - eye.x, z - eye.z) < 120
+      // On its way into this player's hands.
+      mesh.visible = !(age - item.asked < .7) && (!eye || Math.hypot(x - eye.x, z - eye.z) < 120)
       if (!mesh.visible) continue
       if (!item.k) {
         mesh.position.set(x, y + .185, z)

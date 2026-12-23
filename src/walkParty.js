@@ -3,7 +3,8 @@ import { sparkLife } from './snowPlay.js'
 import { skies, periods, events } from './conditions.js'
 import { partySize } from './partyPlayers.js'
 import { blastCooldown } from './quarry.js'
-import { readThing, writeThing } from './tossPlan.js'
+import { passes, readThing, writeThing } from './tossPlan.js'
+import { signs } from './pals.js'
 import { readPoint, writePoint } from './pointing.js'
 import { readRocket, readDrop, readPlanted, writePlanted, withinReach } from './fireworks.js'
 import { canIds, sprayReach } from './sprayPlan.js'
@@ -82,6 +83,8 @@ export function position(s, player) {
     ...(s.seat && { seatYaw: round(s.seat.yaw), ...(s.seat.lying && { lying: true }) }),
     ...(s.pull > .1 && { pull: Math.round(4 * s.pull) / 4 }),
     ...(s.fling < Infinity ? {} : held(s)),
+    ...(s.pack && { pack: true }),
+    ...(s.offer && { up: s.offer }),
     ...(s.petting != null && { pet: s.petting }),
     ...(s.pot && { pot: foodIds.indexOf(s.pot.dish), ...(s.pot.ready && { ready: true }) }),
     depth: round(s.immersion),
@@ -173,6 +176,8 @@ export function readPosition(raw) {
   if (inside(p.pull, .1, 1)) pose.pull = p.pull
   if (Number.isInteger(p.pet) && inside(p.pet, 0, 40)) pose.pet = p.pet
   if (climbing && Array.isArray(p.hang) && p.hang.length === 2 && inside(p.hang[0], .5, 2.8) && inside(p.hang[1], -3.142, 3.142)) pose.hang = p.hang
+  if (p.pack === true) pose.pack = true
+  if (p.up === 'five' || p.up === 'clink') pose.up = p.up
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
   return pose
@@ -182,7 +187,7 @@ export function readPosition(raw) {
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'seatYaw', 'lying',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food',
-  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet']
+  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up']
 function changedAction(a, b) {
   if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime) return true
   for (const key of actionKeys) if (a[key] !== b[key]) return true
@@ -218,7 +223,7 @@ const patience = 90000
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onDoor, onDoors, doorsNow, onCats }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onDoor, onDoors, doorsNow, onCats }) {
   let room = null
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
@@ -444,7 +449,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         }
         if (host && link.ready && /^take [1-9]\d{0,9}$/.test(data)) {
           const id = Number(data.slice(5))
-          if (withinReach(local.get(id), JSON.parse(link.pose))) take(id, link.id)
+          const item = local.get(id), pose = JSON.parse(link.pose)
+          if (withinReach(item, pose) || (item?.k && item.age < item.time + 1 && passes(item, pose))) take(id, link.id)
           return
         }
         if (!host && link.ready) {
@@ -555,6 +561,17 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           r.nextBlast = Date.now() + blastCooldown * 1000
           if (host) broadcast('blast', source)
           onBlast?.()
+          return
+        }
+        // A whistle, a high five, a clink or a bur picked off a friend's coat.
+        if (data.startsWith('sign ')) {
+          const [, what, to] = link.ready && /^sign ([a-z]{3,7})(?: ([0-3]))?$/.exec(data) || [], now = Date.now()
+          if (!signs.includes(what)) return
+          link.signs ??= new Map()
+          if (now < (link.signs.get(source) ?? 0)) return
+          link.signs.set(source, now + 120)
+          if (host) broadcast(data, source, true)
+          onSign?.(what, to === undefined ? undefined : +to, source)
           return
         }
         if (data === 'wave') {
@@ -1004,6 +1021,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       broadcast('blast')
     },
     wave: () => broadcast('wave'),
+    sign: (what, to) => broadcast('sign ' + what + (to === undefined ? '' : ' ' + to), 0, true),
     get slot() { return room?.slot ?? 0 },
     get active() { return !!room },
   }

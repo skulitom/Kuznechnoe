@@ -62,7 +62,7 @@ const heart = p => p.kind === 'branch' ? { low: p.y + .03, high: p.y + .1, wide:
         : { low: p.y + .06, high: p.y + .16 * p.size, wide: .3 }
 
 // `more` finds what lies about in the forest near a place.
-export function foragePlay({ s, player, plants, more = () => [], clothes = [], friends = () => [], touch = () => {}, drawn,
+export function foragePlay({ s, player, plants, fits = () => true, more = () => [], clothes = [], friends = () => [], touch = () => {}, drawn,
   sound = () => {}, send = () => {}, stick = () => {}, leave, blow = () => {}, onStuck = () => {}, onCaught = () => {}, tasted = () => {}, random = Math.random }) {
   const picked = new Map(), loose = [], brushed = new Set()
   let time = 0, revision = 0, near = [], from = { x: Infinity, z: 0 }, season = s.season, stuck = 0, eaten = 0, food
@@ -107,7 +107,7 @@ export function foragePlay({ s, player, plants, more = () => [], clothes = [], f
   function pick(p = target()) {
     if (!p) return
     const id = finds[p.kind], room = handful[id] - s[id]
-    if (room <= 0) return 'full'
+    if (room <= 0 || !fits(id)) return 'full'
     const crop = left(p), { bunch, most } = crops[p.kind]
     let mask = 0
     // A whole bunch of burs comes off together.

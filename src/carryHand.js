@@ -728,6 +728,12 @@ export function carryView(camera, ball) {
         h * (-1.44 + rest * (follow ? reach : 1) + .29 * reach), -.43 - .09 * reach)
       group.rotation.set(-.55 * reach, 0, rocket ? .22 - .08 * narrow : .06)
     }
+    // Hold out a drink to clink it with a friend's.
+    if (meal && s.raised > .001 && s.offer !== 'five') {
+      group.position.x -= h * camera.aspect * .3 * s.raised
+      group.position.y += h * .2 * s.raised
+      group.position.z -= .05 * s.raised + .08 * (s.strike || 0)
+    }
     // Draw the arm back while the button is held, then swing it through.
     const pull = reduced ? 0 : s.pull || 0, fling = s.fling < Infinity ? s.fling : -1
     // The item leaves the hand as the arm comes forward.

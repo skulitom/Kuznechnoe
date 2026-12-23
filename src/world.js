@@ -9,6 +9,7 @@ import { crackerView } from './crackerView.js'
 import { sprayView } from './sprayView.js'
 import { drawUrns } from './binModel.js'
 import { notesView } from './notes.js'
+import { lostView } from './lostModel.js'
 import { surfaces } from './surfaces.js'
 import { partySize } from './partyPlayers.js'
 import { tremor } from './quarry.js'
@@ -393,7 +394,7 @@ export async function createWorld(canvas, townData, progress) {
   walks.clear() // Only the packed GPU data is needed after planting.
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
-  const showNotes = notesView(scene, reduced)
+  const showNotes = notesView(scene, reduced), showLost = lostView(scene)
   const showSnow = snowView(scene, camera, roads, reduced)
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
@@ -454,7 +455,7 @@ export async function createWorld(canvas, townData, progress) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -561,6 +562,7 @@ export async function createWorld(canvas, townData, progress) {
     updatePower?.(state)
     updateStairs(camera.position, state)
     showNotes(state)
+    if (finds) showLost(finds.spots, mode === 'walk' ? camera.position : null, finds.gone)
     roadside(camera)
     const changed = wild(camera), stampForage = showForage.draw(gathered, drifting)
     stampWild = changed ?? stampWild

@@ -85,7 +85,7 @@ export function waveView(camera) {
   return (pose) => {
     sleeve.visible = !!pose
     if (!pose) return
-    const { lift, swing, slot } = pose
+    const { lift, swing, slot, push = 0 } = pose
     jacket.color.setHex(jacketColor(slot))
     // Position in view space so zoom and narrow screens keep the gesture in frame.
     const height = 0.25 / camera.projectionMatrix.elements[5]
@@ -94,8 +94,12 @@ export function waveView(camera) {
     sleeve.position.set(
       height * camera.aspect * 0.54 - scale * 0.033 * swing,
       height * (-1.68 + 1.34 * lift),
-      -0.25,
+      -0.25 - .05 * push,
     )
+    if (pose.five) {
+      sleeve.position.x *= .62 - .3 * push
+      sleeve.position.y += height * .22
+    }
     sleeve.rotation.set(-0.1, -0.18, 0.21 + 0.12 * swing)
     hand.rotation.z = -0.12 + 0.27 * swing
   }

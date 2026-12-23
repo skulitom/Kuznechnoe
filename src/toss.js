@@ -1,7 +1,8 @@
 import { eyeHeight } from './walk.js'
 import { binAhead } from './bins.js'
-import { count, food, isFood, isRest, left, roomFor } from './foodPlan.js'
+import { count, food, isFood, isRest, left, roomFor, single } from './foodPlan.js'
 import { handful, isFind } from './foragePlan.js'
+import { heldItem } from './pocket.js'
 import { isCan } from './sprayPlan.js'
 import { isSkewer } from './firePlan.js'
 import { isCracker, throwTime as crackerTime } from './crackerPlan.js'
@@ -181,7 +182,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room
 // hand. It then belongs to whoever picks it up.
 // `hold` takes something else in hand, `stop` ends a meal after this mouthful,
 // and `drops` is everything lying about.
-export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bins = [], random = Math.random }) {
+export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bins = [], fits = () => true, self = () => 0, take = () => {}, random = Math.random }) {
   s.pull = 0
   s.fling = Infinity
   let held, pressed = false, late = false, after, thrown = 0, waiting = false
@@ -286,6 +287,34 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     sound('toss', s)
     return k
   }
+  // Into the hands of the friend in front of you, and to their feet if they
+  // have no room for it. `given` is something that was not in the hand itself.
+  function give(friend, given) {
+    const thing = given ?? (quiet() && !eating() && inHand())
+    if (!thing || thing.lit) return
+    const from = launch(0), y = friend.y, x = friend.x + (s.x - friend.x) * .3, z = friend.z + (s.z - friend.z) * .3, chest = 1.12 - .5 * (friend.crouch ?? 0)
+    const t = .34, fall = sqrt(2 * chest / gravity), up = [from.x - x, from.y - y, from.z - z]
+    const item = { ...thing, x, y, z, to: friend.slot, a: random() * 6.28 - 3.14, s: floor(random() * 1e6),
+      legs: [[...up, -up[0] / t, (chest - up[1]) / t + gravity / 2 * t, -up[2] / t, t], [0, chest, 0, 0, 0, 0, fall]] }
+    if (!send(item)) return
+    if (!given) {
+      after = part(thing)
+      s.fling = 0
+    }
+    sound('toss', s)
+    return thing.k
+  }
+  // Meant for this player, or thrown to them while they look up with nothing
+  // in their hands.
+  function caught(item) {
+    if (item.asked || item.b !== undefined || item.by === undefined || item.by === self() || s.mode !== 'walk' || s.swimming || player.climbing || refuses(item)) return
+    const age = item.age ?? 0
+    if (item.to === self()) return age >= item.legs?.[0][6] && age < item.time + 2
+    if (item.to !== undefined || !item.legs || age >= item.time || age < .12 || inHand() || heldItem(s) || !quiet()) return
+    const { x, y, z } = along(item, age, spot), dx = x - s.x, dz = z - s.z, far = hypot(dx, dz), high = y - player.surface(s.x, s.z) - s.jump
+    const [a, , b] = item.legs[0], fx = item.x + a - s.x, fz = item.z + b - s.z
+    return far < .95 && high > .35 && high < 2.15 && (-fx * sin(s.yaw) - fz * cos(s.yaw)) / hypot(fx, fz) > .3
+  }
   // Everything empty goes into the bin in front of you, a few of them in sight.
   const empties = () => bag.rests().reduce((n, id) => n + bag.portions(id), 0)
   const bin = () => quiet() && held === undefined && !eating() && empties() ? binAhead(bins, { x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z }, s.yaw, s.pitch) : undefined
@@ -341,6 +370,11 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
       const before = item.age ?? 0
       item.age = before + dt
       const flying = before < (item.time ?? 0)
+      if (id > 0 && caught(item)) {
+        item.asked = item.age
+        sound('plop', s, .5)
+        take(id)
+      }
       if (flying) moving = true
       if (item.legs && flying) {
         item.knocks ??= knocks(item)
@@ -374,7 +408,8 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   // Why it cannot be picked up, if so.
   function refuses({ k, n = 1 }) {
     // One of each on a stick at a time.
-    if (isSkewer(k) && bag.portions(k)) return 'hand'
+    if ((isSkewer(k) || single(k)) && bag.portions(k)) return 'hand'
+    if (!fits(k)) return 'bag'
     if (isFind(k)) return s[k] + n > handful[k] && 'hand'
     if (isFood(k)) return bag.foods().reduce((sum, id) => sum + count(id, bag.portions(id)), 0) >= roomFor && 'bag'
     if (isCan(k)) return bag.cans.has(k) && 'can'
@@ -408,7 +443,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     return { item: k === 'rockets' ? 'rocket' : k === 'sparklers' ? 'sparkler' : k, gained: { [k]: n } }
   }
   return {
-    press, release, cancel, step, changed, refuses, collect, inHand, bin, tidy, empties,
+    press, release, cancel, step, changed, refuses, give, collect, inHand, bin, tidy, empties,
     get charging() { return held !== undefined },
     // The drawn ground and rooms are measured a little at a time, ahead of a
     // throw and while something new lies near.

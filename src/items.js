@@ -1,7 +1,7 @@
-import { Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
+import { Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
-import { food, isDish, isRest, left } from './foodPlan.js'
+import { food, isDish, isRest, keeps, left } from './foodPlan.js'
 import { findOrder, isFind } from './foragePlan.js'
 import { tr } from './language.js'
 import { heldItem, slotKeys } from './pocket.js'
@@ -36,7 +36,7 @@ const shelves = [
   [Coffee, '#d69a5c', 'slon tea36 krasnodar nuri beseda ivan maisky yarlyk indian pele nescafe jockey tsikory yachmen home-tea home-coffee home-barley home-cocoa'],
   [Wheat, '#e3c27a', 'gerkules grechka ris manka makfa perya shebek muka'], [Soup, '#f0b264', 'doshirak kurochka rollton bigbon home-noodles home-borsch home-shchi home-oats home-semolina'],
   [CookingPot, '#e9dcc0', 'russkie sibirskie vareniki home-pelmeni home-vareniki home-buckwheat home-rice home-pasta'], [Flame, '#f0a860', 'fire-bread fire-sausage fire-potato'], [EggFried, '#f3c65a', 'home-pancakes home-potatoes'],
-  [Candy, '#f08bb8', 'rafinad honey'], [Volleyball, '#f0705f', 'myach'],
+  [Candy, '#f08bb8', 'rafinad honey'], [Coffee, '#8fb6a0', 'thermos flask-tea'], [Megaphone, '#d5dadd', 'whistle'], [Volleyball, '#f0705f', 'myach'],
   [Ham, '#f2918a', 'druzhba volna yantar viola rossiysky gollandsky kosichka doktor lyubit molochnaya servelat krab'],
   [Milk, '#eef3f7', 'treugolnik steklo kefirchik prosto domik petmol piskar finkefir ryazhenka snezhok smetana tvorog massa chudo rastishka syrok aleksandrov sgush varenka kakao'],
   [Candy, '#f08bb8', 'alenka babaev vdohnov mishka shapochka belochka karakum korovka klyuchik barbaris ptichka zefir limon halva gematogen'],
@@ -69,6 +69,8 @@ const tastes = {
   kisel: ['Грызть сухим вкуснее всего. Можно и сварить дома', 'Best of all chewed dry. You can cook it at home, too'],
   doshirak: ['Можно грызть сухим, а дома залить кипятком', 'Crunch it dry, or pour boiling water on it at home'],
   myach: ['Бросьте, и он поскачет', 'Throw it and watch it bounce'],
+  thermos: ['Чай ещё горячий. Налейте другу', 'The tea is still hot. Pour some for a friend'],
+  whistle: ['Свистните, и друзья услышат, где вы', 'Blow it, and friends will hear where you are'],
   'home-tea': ['В подстаканнике, как в поезде', 'In a glass holder, like on the train'],
   'home-barley': ['Как в школьной столовой', 'Just like in the school canteen'],
   'home-borsch': ['Со сметаной!', 'With sour cream!'],
@@ -80,17 +82,18 @@ const tastes = {
   'home-semolina': ['Без комочков! С вареньем', 'No lumps! With jam'],
 }
 export function foodItem(id, bag) {
-  const { name, way, portions } = food(id), rest = left(id, bag.portions(id)), amount = bag.amount(id)
+  const { name, way, portions: all } = food(id), rest = left(id, bag.portions(id)) - keeps(id), portions = all - keeps(id), amount = bag.amount(id)
   const [shape, colour] = pictures.get(id) ?? (way === 'drink' ? [CupSoda, '#ffb04d'] : [Cookie, '#e8bd72'])
   const noodles = ['kurochka', 'rollton', 'bigbon'].includes(id) ? 'doshirak' : id
-  const taste = tastes[noodles] && tr(...tastes[noodles]).replace(/[^!.]$/, '$&.')
-  const plain = way === 'cook' ? tr('Готовьте на кухне в доме Новостроек, 4.', 'Cook it in the kitchen at 4 Novostroyek.')
+  const taste = (id !== 'thermos' || rest) && tastes[noodles] && tr(...tastes[noodles]).replace(/[^!.]$/, '$&.')
+  const plain = id === 'thermos' ? tr('Пустой. Чай можно заварить на кухне в доме Новостроек, 4.', 'Empty. Brew more tea in the kitchen at 4 Novostroyek.')
+    : way === 'cook' ? tr('Готовьте на кухне в доме Новостроек, 4.', 'Cook it in the kitchen at 4 Novostroyek.')
     : isDish(id) && way === 'bag' ? tr('Сами приготовили!', 'You made it yourself!')
       : treats.has(id) ? tr('Можно съесть или угостить кошку.', 'Good to eat, or to share with a cat.')
         : way === 'drink' ? tr('Можно выпить.', 'Good to drink.') : tr('Можно съесть.', 'Good to eat.')
   return { id, shape, colour, name: tr(...name), count: amount > 1 ? amount : null, rest, portions, food: true, taste,
     use: (taste ?? plain) +
-      (rest < portions ? ' ' + tr(`Осталось ${rest} из ${portions}.`, `${rest} of ${portions} left.`) : '') }
+      (rest && rest < portions ? ' ' + tr(`Осталось ${rest} из ${portions}.`, `${rest} of ${portions} left.`) : '') }
 }
 
 // Everything on the player, in the order of the number keys. This also gives new

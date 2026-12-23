@@ -137,6 +137,25 @@ const recipes = {
     for (const [at, level, pitch] of [[0.01, 1, 1], [0.09, 0.7, 1.13], [0.21, 0.5, 0.94]])
       strike(w, rate, r, { at, level: level * 0.5, modes: [[3150 * pitch, 1, 34], [5230 * pitch, 0.6, 46], [7400 * pitch, 0.3, 62], [900, 0.3, 160]] })
   } },
+  // A pea whistle: the note flutters as the pea goes round.
+  whistle: { level: 0.17, reach: 520, seconds: 0.95, paint(w, r) {
+    let phase = 0, low = 0
+    for (let i = 0; i < w.length; i++) {
+      const t = i / rate, breath = Math.min(1, t / 0.05) * Math.min(1, Math.max(0, 0.86 - t) / 0.16), flutter = Math.sin(tau * (33 + 5 * t) * t)
+      phase += (2560 + 70 * Math.min(1, t / 0.12) + 85 * flutter) / rate
+      low += (r() * 2 - 1 - low) * 0.5
+      w[i] += breath * ((0.62 + 0.38 * flutter) * (0.8 * Math.sin(tau * phase) + 0.12 * Math.sin(tau * 2 * phase)) + 0.1 * low)
+    }
+  } },
+  // Two palms, and two glasses.
+  clap: { level: 0.13, reach: 22, seconds: 0.2, paint(w, r) {
+    puff(w, rate, r, { at: 0.001, attack: 0.002, decay: 70, length: 0.09, hertz: 1250, q: 0.6, level: 1, rough: 0.5 })
+    puff(w, rate, r, { at: 0.002, attack: 0.003, decay: 46, length: 0.12, hertz: 480, q: 0.8, level: 0.6, rough: 0.3 })
+  } },
+  cheers: { level: 0.07, reach: 18, seconds: 0.7, paint(w, r) {
+    strike(w, rate, r, { at: 0.004, level: 0.6, soft: 0.0015, modes: [[2140, 1, 11], [3520, 0.5, 15], [5230, 0.22, 22], [1050, 0.2, 40]] })
+    strike(w, rate, r, { at: 0.03, level: 0.22, soft: 0.002, modes: [[2310, 1, 13], [3790, 0.4, 19]] })
+  } },
   patter: { level: 0.05, reach: 10, seconds: 0.2, paint(w, r) {
     grains(w, rate, r, { at: 0.002, length: 0.09, count: 13, low: 900, high: 3800, level: 0.8, decay: 620, bias: 1.6 })
     puff(w, rate, r, { at: 0, attack: 0.003, decay: 48, length: 0.1, hertz: 700, q: 0.6, level: 0.4, rough: 0.4 })
