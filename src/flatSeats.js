@@ -10,8 +10,8 @@ const place = (x, d) => {
 }
 
 const turn = { x: -Math.PI / 2, '-x': Math.PI / 2, '-d': 0 }
-const couches = couchPlan.map(({ room, x, d, width, faces }) => ({
-  ...place(x, d), a: stairBay.angle + turn[faces], width, y, back: -1, pitch: 0.04, room,
+const couches = couchPlan.map(({ room, x, d, width, faces, pitch = 0.04 }) => ({
+  ...place(x, d), a: stairBay.angle + turn[faces], width, y, back: -1, pitch, room,
 }))
 const beds = bedPlan.map(({ room, head, feet, eye, look, exits }) => {
   const from = place(...head), to = place(...feet)

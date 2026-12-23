@@ -164,6 +164,9 @@ export const couches = [
   { room: 'living', name: 'returnSeat', x: 0.62, d: 7.33, width: 0.68, faces: '-d' },
   { room: 'computer', name: 'sofaBed', x: 3.68, d: -1.83, width: 1.18, faces: 'x' },
   { room: 'computer', name: 'studyChair', x: 6.0, d: -1.94, width: 0.46, faces: '-x' },
+  // Both places at the kitchen table, with the knees under the cloth.
+  { room: 'kitchen', name: 'bench', x: 2.985, d: -4.92, width: 0.68, faces: '-x', pitch: 0.28 },
+  { room: 'kitchen', name: 'kitchenStool', x: 2.26, d: -4.3, width: 0.68, faces: '-d', pitch: 0.28 },
 ]
 // Lie with the head on the pillow, looking a little towards the cat or the
 // window. Nyusha keeps the near side of her bed.
