@@ -3,12 +3,20 @@
 
 // Mark a sheet that the workers may paint while the town is built. The tag is
 // the name of the exported painter and what it needs, so that a worker can call
-// it too. Such a painter must not use the page, the photographs or the town's
-// own random numbers, and it must not clip to a curve: Chrome leaves such an
-// edge jagged in a worker. It must not work out anything while drawing that the
-// page uses later, because on the page that part never runs. List it in
-// paintWorker.js.
+// it too. Such a painter must not use the page or the town's own random numbers,
+// and it must not clip to a curve: Chrome leaves such an edge jagged in a
+// worker. It must not work out anything while drawing that the page uses later,
+// because on the page that part never runs. One that needs photographs gets them
+// through awayWith. List it in paintWorker.js.
 export const away = (surface, ...tag) => (width, height, draw, options) => surface(width, height, draw, { ...options, away: tag })
+
+// The same for a painter whose arguments start with the town's photographs. The
+// worker gets the files of the ones it names as soon as they are here, and opens
+// them itself.
+export function awayWith(surface, tag, assets, names, ...rest) {
+  // In the worker itself the photographs are open already.
+  return away(surface, tag, { files: Object.fromEntries(names.map(name => [name, assets[name].userData?.file])) }, ...rest)
+}
 
 // A spare canvas for a painter, on the page or in a worker.
 export const spare = (width, height) => typeof document === 'undefined'

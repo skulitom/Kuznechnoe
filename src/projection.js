@@ -27,7 +27,7 @@ export function panels(scene, texture) {
   const positions = [],
     uv = [],
     index = []
-  const { width, height } = texture.image
+  const [width, height] = texture.userData?.size ?? [texture.image.width, texture.image.height]
   const litPanels = []
   function add(surface, project, columns = 1, rows = 1, glass = null) {
     const base = positions.length / 3

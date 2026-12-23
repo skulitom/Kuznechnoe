@@ -87,7 +87,7 @@ import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
 import { splashView } from './splashView.js'
-import { cutouts, photographs, landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
+import { cutouts, paints, photographs, sizes, landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
 import { graspView, gripView } from './gripView.js'
@@ -154,11 +154,11 @@ export async function createWorld(canvas, townData, progress) {
   skipStill(scene)
   skipHidden(camera)
   const geography = Promise.all([townData, binary('height'), binary('trees'), binary('stonemason'), binary('far')].map(progress.fetching))
-  // Start downloads in dependency order. Building projections and canvas
-  // paint need source pixels. Ground and product maps only need handles
-  // until the first frame, so keep loading those while building the town.
+  // Start downloads in dependency order. The page's painters need the pixels
+  // of three pictures. Everything else only needs handles until the first
+  // frame, so keep loading it while the town is being built.
   const images = pictures(small ? 0 : 72, progress.fetching)
-  const townImages = images.batch(), landscape = images.batch()
+  const sources = images.batch(), townImages = images.batch(), landscape = images.batch()
   // The offline editions are a single file, without a second one for the workers.
   // Drawing without a graphics card keeps every core busy as it is.
   const alone = software || !!window.bundledAssets
@@ -171,13 +171,16 @@ export async function createWorld(canvas, townData, progress) {
     tex.anisotropy = 4
     assets[name] = tex
   }
-  for (const name of ['town', 'station', 'school', 'train']) assets[name] = townImages.load(photoURL(name), !cutouts.includes(name))
-  for (const name of townTextures) texture(name, townImages)
+  for (const name of townTextures) if (paints.includes(name)) texture(name, sources)
+  for (const name of ['town', 'station', 'school', 'train'])
+    assets[name] = (paints.includes(name) ? sources : townImages).load(photoURL(name), !cutouts.includes(name))
+  for (const name of townTextures) if (!paints.includes(name)) texture(name, townImages)
   for (const name of landscapeTextures) texture(name, landscape)
   // Known from the start, so that they can be sent before the walls are built.
   for (const name of photographs) {
     assets[name].colorSpace = T.SRGBColorSpace
     assets[name].anisotropy = 8
+    assets[name].userData.size = sizes[name]
   }
   const grass = landscape.load(asset(texturePath('ground')))
   const coast = landscape.load(asset('geo/shore.png'))
@@ -263,7 +266,9 @@ export async function createWorld(canvas, townData, progress) {
     }
     gl.flush()
   }
-  await townImages.ready()
+  // Without the workers the page paints from all of these photographs itself.
+  await sources.ready()
+  if (alone) await townImages.ready()
   await progress.stage('town')
   await painting?.ready()
   const works = approaches(data, H),
@@ -324,6 +329,7 @@ export async function createWorld(canvas, townData, progress) {
     return (x, z) => list.some(p => covers(p, x, z))
   }
   const trackBerries = plantQuarryWood({ H, plants, marsh: ofKind(3), scrub: ofKind(2), blocked: (x, z, gap) => roads.blocked(x, z, null, gap) })
+  await townImages.ready()
   await landscape.ready()
   await progress.stage('forest')
   lay(await ground.now())

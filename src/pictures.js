@@ -112,11 +112,14 @@ export function pictures(most = 0, watch = file => file) {
         texture.image = image
         texture.needsUpdate = true
         const size = image.naturalWidth * image.naturalHeight / 1e6
-        if (!most || !sent) return
+        if (!most || !sent) return blob
         const picture = { texture, size, bitmap: decode(blob, size) }
         picture.bitmap.then(bitmap => { picture.decoded = bitmap })
         queue.push(picture)
+        return blob
       }).catch(() => { failed ??= url })
+      // For a painter in a worker, which has no use for an element.
+      texture.userData.file = file
       files.push(watch(file))
       return texture
     }

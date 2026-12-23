@@ -1,6 +1,12 @@
 import { driveMask } from './driveMask.js'
 import { everestPrint } from './everestPrint.js'
 import { fabrics } from './flatFabrics.js'
+import { slateTile, stationArt, stationBricks, stationConcrete, turfTile } from './fireStation.js'
+import { flatPaint } from './flatPaint.js'
+import { hospitalArt, hospitalBricks, hospitalRoof } from './hospital.js'
+import { fittingsPaint, redBrick, renderFinish, shopGlass } from './photoPaint.js'
+import { postFront } from './postOffice.js'
+import { restHouseArt, restHouseRoof, silicateBricks } from './restHouse.js'
 import { textiles } from './flatTextiles.js'
 import { wetPatterns } from './flatTiles.js'
 import { floorShade } from './flatShade.js'
@@ -21,11 +27,12 @@ import { yardShadows } from './yardShadows.js'
 
 // Every painter that is marked with `away` from sheet.js, by the same name.
 export const painters = {
-  fabrics, textiles, wetPatterns,
-  brownPaint, marksPaint, mosaicPaint, panesPaint, plinthPaint,
-  driveMask, everestPrint, floorShade, frontPrint, gastronomPrint, granite, grocerFloorPrint,
-  groceryPrint, grocerPrint, hallFloor, milkaPrint, pharmacyPrint, planterPaint, sandMap,
-  stairPaint, stopArtwork, tiledFloor, volcanoPrint, wallPaint, yardShadows,
+  brownPaint, driveMask, everestPrint, fabrics, fittingsPaint, flatPaint, floorShade, frontPrint,
+  gastronomPrint, granite, grocerFloorPrint, grocerPrint, groceryPrint, hallFloor, hospitalArt, hospitalBricks,
+  hospitalRoof, marksPaint, milkaPrint, mosaicPaint, panesPaint, pharmacyPrint, planterPaint, plinthPaint,
+  postFront, redBrick, renderFinish, restHouseArt, restHouseRoof, sandMap, shopGlass, silicateBricks, slateTile,
+  stairPaint, stationArt, stationBricks, stationConcrete, stopArtwork, textiles, tiledFloor, turfTile,
+  volcanoPrint, wallPaint, wetPatterns, yardShadows,
 }
 
 // A worker needs the page's help when it first draws, and again for each new
@@ -43,8 +50,17 @@ function warmUp() {
   g.getImageData(0, 0, 1, 1)
 }
 
-async function picture(name, args) {
+// Open the photographs that came along as files.
+async function open(files) {
+  const opened = {}
+  for (const name in files) opened[name] = { image: await createImageBitmap(files[name]) }
+  return opened
+}
+
+export async function picture(name, [first, ...rest]) {
   let canvas
+  const photos = first?.files && await open(first.files)
+  const args = first === undefined ? [] : [photos || first, ...rest]
   // The painter runs just as it does on the page. Draw only the sheet asked for.
   painters[name]((width, height, draw, options) => {
     if (options?.away?.[0] === name) {
@@ -54,6 +70,7 @@ async function picture(name, args) {
     }
     return {}
   }, ...args)
+  for (const name in photos) photos[name].image.close()
   return createImageBitmap(canvas, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
 }
 

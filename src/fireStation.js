@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { away } from './sheet.js'
 import { paving } from './paving.js'
 import { dandelion } from './treePlacement.js'
 import {
@@ -46,8 +47,8 @@ function painter(c, seed) {
 // Eight stretchers by 26 courses, about two metres square. Many coats of
 // white paint fill the joints. Dark gaps remain where the mortar fell out.
 const brickTile = 2.08
-function brickwork(surface) {
-  return surface(1024, 1024, (c, w, h) => {
+export function stationBricks(surface) {
+  return away(surface, 'stationBricks')(1024, 1024, (c, w, h) => {
     const { random, rect, blot } = painter(c, 144)
     rect(0, 0, w, h, '#d8d6d9')
     const rows = 26, columns = 8, bw = w / columns, bh = h / rows
@@ -79,8 +80,8 @@ export const slateWidth = 1.13, slateRun = 1.75
 let wavy
 // Shared by every slate roof of this kind.
 export const slate = surface => wavy ??= slateTile(surface)
-function slateTile(surface) {
-  return surface(512, 512, (c, w, h) => {
+export function slateTile(surface) {
+  return away(surface, 'slateTile')(512, 512, (c, w, h) => {
     const { random, rect, blot } = painter(c, 77)
     rect(0, 0, w, h, '#92908f')
     for (let i = 0; i < 90; i++) blot(random() * w, random() * h, 9 + random() * 50, 9 + random() * 60, random() < 0.5 ? '#93908c1c' : '#4d4a4820')
@@ -114,8 +115,8 @@ function profiled(surface) {
   })
 }
 
-function masonry(surface) {
-  return surface(512, 512, (c, w, h) => {
+export function stationConcrete(surface) {
+  return away(surface, 'stationConcrete')(512, 512, (c, w, h) => {
     const { random, rect, blot } = painter(c, 602)
     rect(0, 0, w, h, '#d2cec6')
     for (let i = 0; i < 130; i++) blot(random() * w, random() * h, 8 + random() * 60, 5 + random() * 30, ['#837e7426', '#c8c4ba30', '#7c725f22'][i % 3])
@@ -124,8 +125,8 @@ function masonry(surface) {
   })
 }
 
-function turfTile(surface) {
-  return surface(512, 512, (c, w, h) => {
+export function turfTile(surface) {
+  return away(surface, 'turfTile')(512, 512, (c, w, h) => {
     const { random, rect, blot } = painter(c, 9)
     rect(0, 0, w, h, '#4c5a2f')
     for (let i = 0; i < 260; i++) blot(random() * w, random() * h, 6 + random() * 34, 5 + random() * 22, ['#5f722f58', '#6b5e4348', '#3a472550'][i % 3])
@@ -136,8 +137,8 @@ function turfTile(surface) {
   })
 }
 
-function artwork(surface) {
-  return surface(size, size, c => {
+export function stationArt(surface) {
+  return away(surface, 'stationArt')(size, size, c => {
     const { random, rect, blot } = painter(c, 1441)
     const words = (text, x, y, px, colour, width, font = 'Arial', align = 'center') => {
       c.font = `bold ${px}px ${font}`
@@ -709,9 +710,9 @@ export function fireStation({
   siteFixtures({ frame, local, box, rod, cable, solid, H, at, random, scene, surface, Batch, chunk, north, about, R })
   greenery({ plants, petals, H, at, random })
 
-  const atlas = artwork(surface), concrete = masonry(surface)
+  const atlas = stationArt(surface), concrete = stationConcrete(surface)
   for (const [batch, map, name] of [
-    [brick, brickwork(surface), 'brick'], [steel, profiled(surface), 'doors'], [stone, concrete, 'retaining wall'], [art, atlas, 'details'],
+    [brick, stationBricks(surface), 'brick'], [steel, profiled(surface), 'doors'], [stone, concrete, 'retaining wall'], [art, atlas, 'details'],
   ]) {
     const mesh = batch.finish(scene, map, {}, true)
     mesh.name = 'fire station ' + name

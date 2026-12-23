@@ -1,3 +1,5 @@
+import { away } from './sheet.js'
+
 // Original patterns, drawn once on the first visit. Regions use top-left UVs.
 export const cloth = {
   oak: [0, 0, 0.5, 0.5],
@@ -8,7 +10,7 @@ export const cloth = {
 }
 
 export function flatPaint(surface) {
-  return surface(1024, 1024, g => {
+  return away(surface, 'flatPaint')(1024, 1024, g => {
     let seed = 120
     const rand = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296
     const fill = (x, y, w, h, c) => {

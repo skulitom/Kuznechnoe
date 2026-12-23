@@ -1,12 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { inspect } from 'node:util'
 import * as T from 'three'
+import sharp from 'sharp'
 import { paintShop } from '../src/paintShop.js'
-import { painters } from '../src/paintWorker.js'
+import { painters, picture } from '../src/paintWorker.js'
 import { granite, leafMat, numbers, planterPaint } from '../src/fountainPaint.js'
 import { pictures } from '../src/pictures.js'
+import { paints, sizes, texturePath, townTextures } from '../src/sceneAssets.js'
 import { trails, yard } from '../src/milkaPlan.js'
 
 // A canvas that accepts everything.
@@ -21,7 +23,7 @@ test('every painter that may work away from the page is known to the worker', ()
   const marked = new Set()
   for (const file of readdirSync('src')) {
     const text = readFileSync('src/' + file, 'utf8')
-    for (const [, name] of text.matchAll(/\baway\(surface, '(\w+)'/g)) {
+    for (const [, name] of text.matchAll(/\baway(?:With)?\(surface, '(\w+)'/g)) {
       assert.ok(!marked.has(name), name + ' is marked twice')
       marked.add(name)
       assert.match(text, new RegExp(`export (function|const) ${name}\\b`), name + ' has to be exported from ' + file)
@@ -30,22 +32,31 @@ test('every painter that may work away from the page is known to the worker', ()
   assert.deepEqual([...marked].sort(), Object.keys(painters).sort())
 })
 
-test('every painter draws its own sheet without a page', t => {
+test('every painter draws its own sheet without a page', async t => {
   // A worker has these, and no document.
   globalThis.Path2D ??= class { moveTo() {} quadraticCurveTo() {} closePath() {} }
-  globalThis.OffscreenCanvas = class { getContext() { return canvas } }
+  globalThis.OffscreenCanvas = class { constructor(width, height) { Object.assign(this, { width, height }) } getContext() { return canvas } }
   t.after(() => { delete globalThis.OffscreenCanvas })
   assert.equal(typeof document, 'undefined')
   const room = { left: 0, front: 0, width: 5, depth: 4 }
   const args = { granite: [7], planterPaint: [7], sandMap: [yard, trails], grocerFloorPrint: [room, { door: 1, joint: 2, aisle: 3 }] }
+  // Photographs travel as files, each only to a painter that asks for it.
+  const assets = Object.fromEntries(['eastwork', 'concrete_wall_004', 'concrete_moss', 'foliage', 'school', 'courtwork', 'town', 'geology'].map(name =>
+    [name, { image: canvas, userData: { file: 'file of ' + name } }]))
+  const plates = [['улица Гагарина', '3'], ['Приозерское шоссе', '51/1']]
+  const photos = { renderFinish: ['eastwork', 'concrete_wall_004'], fittingsPaint: ['school', 'courtwork', 'concrete_wall_004', 'town'],
+    redBrick: ['concrete_wall_004', 'concrete_moss'], shopGlass: ['foliage'] }
+  Object.assign(args, { renderFinish: [assets], fittingsPaint: [assets, plates], redBrick: [assets], shopGlass: [assets] })
   for (const name in painters) {
     let drawn = 0
+    const files = photos[name] && Object.fromEntries(photos[name].map(photo => [photo, 'file of ' + photo]))
+    const needs = files ? [{ files }, ...args[name].slice(1)] : args[name] ?? []
     // What the page works with, when only the worker draws.
     const plain = inspect(painters[name](() => ({}), ...args[name] ?? []), { depth: 8 })
     const full = painters[name]((width, height, draw, options) => {
       if (options?.away?.[0] !== name) return {}
       assert.ok(width > 0 && height > 0, name)
-      assert.deepEqual(options.away.slice(1), args[name] ?? [], name + ' has to send all that it needs')
+      assert.deepEqual(options.away.slice(1), needs, name + ' has to send all that it needs')
       const strokes = draw(canvas, width, height)
       if (strokes?.next) for (const _ of strokes);
       drawn++
@@ -54,6 +65,19 @@ test('every painter draws its own sheet without a page', t => {
     if (drawn) assert.equal(inspect(full, { depth: 8 }), plain, name)
     // The sheets of some shops are painted once and kept.
     else assert.match(readFileSync('src/' + name + '.js', 'utf8'), /sheet \?\?= paint/, name)
+  }
+  // The worker opens the files and knows nothing else about a photograph.
+  let open = 0
+  globalThis.createImageBitmap = async file => {
+    if (typeof file !== 'string') return 'sheet'
+    open++
+    return { of: file, close() { open-- } }
+  }
+  t.after(() => { delete globalThis.createImageBitmap })
+  for (const name in photos) {
+    const files = Object.fromEntries(photos[name].map(photo => [photo, 'file of ' + photo]))
+    assert.equal(await picture(name, [{ files }, ...args[name].slice(1)]), 'sheet', name)
+    assert.equal(open, 0, name)
   }
 })
 
@@ -106,6 +130,50 @@ test('painting workers share the sheets and hand over finished pictures', async 
   assert.deepEqual(painted, [])
   assert.ok(workers.every(w => w.gone))
   assert.equal(work.order(new T.Texture(), ['late'], () => 0), false, 'the page paints whatever comes later')
+})
+
+test('a painter waits for its photographs, in a worker and on the page', async () => {
+  const order = act => {
+    const { work, workers } = shop({ hands: 1 }), map = new T.Texture()
+    let arrive
+    const wall = new Promise(resolve => { arrive = resolve }), painted = []
+    work.order(map, ['a', { files: { wall, town: 'town file' } }, 7], () => painted.push(map))
+    return { work, worker: workers[0], arrive, painted, map, act }
+  }
+  const quick = order()
+  await turn()
+  assert.deepEqual(quick.worker.sent, [])
+  quick.arrive('wall file')
+  await turn()
+  const [[id, name, args]] = quick.worker.sent
+  assert.deepEqual([name, args], ['a', [{ files: { wall: 'wall file', town: 'town file' } }, 7]])
+  quick.worker.onmessage({ data: [id, 'picture'] })
+  await quick.work.done()
+  assert.deepEqual([quick.map.image, quick.painted.length], ['picture', 0])
+  // The worker breaks before the photograph is here. The page has to wait for it too.
+  const broken = order()
+  broken.worker.onerror()
+  let finished = false
+  const done = broken.work.done().then(() => { finished = true })
+  await turn()
+  assert.deepEqual([broken.painted.length, finished], [0, false])
+  broken.arrive('wall file')
+  await done
+  assert.equal(broken.painted.length, 1)
+})
+
+test('the walls know the size of every photograph before it arrives', async () => {
+  for (const name in sizes) {
+    const file = existsSync(`public/photos/${name}.jpg`) && !townTextures.includes(name) ? `public/photos/${name}.jpg` : 'public/' + texturePath(name, false)
+    const { width, height } = await sharp(file).metadata()
+    assert.deepEqual(sizes[name], [width, height], name)
+  }
+  // Every photograph that panels() puts on a wall.
+  for (const file of readdirSync('src')) for (const [, name] of readFileSync('src/' + file, 'utf8').matchAll(/\bpanels\(scene, assets\.(\w+)\)/g)) assert.ok(sizes[name], name)
+  for (const name of townTextures) if (name.startsWith('pioner')) assert.ok(sizes[name], name)
+  // What the page paints from has to be loaded first, or a worker gets it as a file.
+  for (const file of readdirSync('src')) if (!['photoPaint.js', 'world.js'].includes(file))
+    for (const [, name] of readFileSync('src/' + file, 'utf8').matchAll(/\bassets\.(\w+)\.image\b/g)) assert.ok(paints.includes(name), file + ' ' + name)
 })
 
 test('the page paints everything itself when a worker fails or is not allowed', async () => {
@@ -238,5 +306,5 @@ test('one picture goes over in a pause, and one that is only cut out is never se
   assert.deepEqual(sent, ['a', 'b'])
   await images.upload(renderer)
   assert.deepEqual(sent, ['a', 'b'])
-  assert.ok(cut.image.naturalWidth, 'the page can still draw from it')
+  assert.ok(cut.image.naturalWidth && cut.userData.file, 'the page and the workers can still draw from it')
 })

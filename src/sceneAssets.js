@@ -1,7 +1,6 @@
 // Keep original artwork in public/ for the editing tools. Only the built
 // scene uses WebP. The product photos and data masks stay in their native formats.
-// Projections read image dimensions and canvas painters sample these pixels
-// while the town is being built. Other textures can arrive later.
+// The town is built with these. The other textures can arrive later.
 export const townTextures = [
   'concrete_wall_004', 'foliage', 'concrete_moss',
   'brickwork', 'courtwork', 'eastwork', 'terraces', 'schoolwork', 'endwall',
@@ -14,8 +13,18 @@ export const landscapeTextures = [
 
 // The painters cut pieces out of these. The graphics card never needs them.
 export const cutouts = ['school', 'spruces']
+// The width and height of each photograph that is laid over walls, so that the
+// walls can go up while it is still on its way.
+export const sizes = {
+  town: [960, 586], station: [960, 720], train: [960, 720], courtwork: [3072, 3840], schoolwork: [3072, 3840],
+  terraces: [3072, 2880], endwall: [1200, 980], eastwork: [4096, 3072], pioner10: [1500, 1000],
+  pioner12: [1500, 1000], pioner14: [1500, 1000], pioner13: [1500, 1000], pioner3: [1500, 1000],
+  brickwork: [3072, 2880],
+}
+// The page's own painters draw with these, so they have to be there first.
+export const paints = ['concrete_wall_004', 'concrete_moss', 'town']
 // Photographs of houses and trains, laid over the walls as they are.
-export const photographs = ['town', 'station', 'train', ...townTextures.filter(name => !['concrete_wall_004', 'foliage', 'concrete_moss'].includes(name))]
+export const photographs = Object.keys(sizes)
 
 export function texturePath(name, packed = import.meta.env?.PROD) {
   const path = name === 'ground' ? 'geo/ground' : 'textures/' + name

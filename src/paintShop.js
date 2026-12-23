@@ -11,8 +11,13 @@ export function paintShop(hire = newWorker, hands = 2) {
   function finish(id, bitmap) {
     const order = asked.get(id)
     if (!order) return
+    const { texture, paint, photos } = order
+    if (!bitmap && photos) {
+      // The page cannot paint from a photograph that is still on its way either.
+      order.photos = null
+      return void photos.then(() => finish(id))
+    }
     asked.delete(id)
-    const { texture, paint } = order
     if (bitmap) {
       texture.image = bitmap
       // Its rows are already in the order the graphics card wants.
@@ -49,8 +54,11 @@ export function paintShop(hire = newWorker, hands = 2) {
     // False means that the page has to paint this one itself.
     order(texture, [name, ...args], paint) {
       if (!open) return false
-      asked.set(++count, { texture, paint })
-      workers[count % workers.length].postMessage([count, name, args])
+      const id = ++count, worker = workers[id % workers.length], names = Object.keys(args[0]?.files ?? {})
+      const photos = names.length ? Promise.all(Object.values(args[0].files)) : null
+      asked.set(id, { texture, paint, photos })
+      if (photos) photos.then(files => worker.postMessage([id, name, [{ files: Object.fromEntries(names.map((n, i) => [n, files[i]])) }, ...args.slice(1)]]))
+      else worker.postMessage([id, name, args])
       return true
     },
     // The page takes over from a worker that has gone quiet.

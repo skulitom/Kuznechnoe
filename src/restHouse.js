@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { away } from './sheet.js'
 import { painter } from './hospital.js'
 import { paving } from './paving.js'
 import { dandelion } from './treePlacement.js'
@@ -29,9 +30,9 @@ const part = ([x, y, w, h], a = 0, b = 1, top = 0, low = 1) => corners([
 export const silicateTile = 3
 let pale
 // Shared by every wall of this brick, so the town keeps a single texture.
-export const silicate = surface => pale ??= brickwork(surface)
-function brickwork(surface) {
-  return surface(1024, 1024, (c, w, h) => {
+export const silicate = surface => pale ??= silicateBricks(surface)
+export function silicateBricks(surface) {
+  return away(surface, 'silicateBricks')(1024, 1024, (c, w, h) => {
     const { random, rect, blot } = painter(c, 1974)
     rect(0, 0, w, h, '#9c9078')
     const rows = 40, columns = 12, bw = w / columns, bh = h / rows
@@ -52,8 +53,8 @@ function brickwork(surface) {
 
 // Pressed steel tiles: twelve waves across 2.2 m, stepped every 35 cm.
 const sheet = [2.2, 1.4]
-function tiling(surface) {
-  return surface(768, 512, (c, w, h) => {
+export function restHouseRoof(surface) {
+  return away(surface, 'restHouseRoof')(768, 512, (c, w, h) => {
     const { random, rect, blot } = painter(c, 3005)
     rect(0, 0, w, h, '#8d3a42')
     for (let i = 0; i < 40; i++) blot(random() * w, random() * h, 20 + random() * 70, 8 + random() * 30, random() < 0.5 ? '#b0626718' : '#4b141a16')
@@ -72,8 +73,8 @@ function tiling(surface) {
   })
 }
 
-function artwork(surface) {
-  return surface(size, size, c => {
+export function restHouseArt(surface) {
+  return away(surface, 'restHouseArt')(size, size, c => {
     const { random, rect, blot } = painter(c, 3)
     const frame = '#eceee9', shadow = '#a9aeab'
     function pane(x, y, w, h, high, curtain) {
@@ -451,9 +452,9 @@ export function restHouse({
   }
 
   brick.finish(scene, silicate(surface), {}, true).name = 'rest house brick'
-  const atlas = artwork(surface)
+  const atlas = restHouseArt(surface)
   art.finish(scene, atlas).name = 'rest house details'
-  const roof = sheets.finish(scene, tiling(surface), {}, true)
+  const roof = sheets.finish(scene, restHouseRoof(surface), {}, true)
   roof.name = 'rest house roof'
   // Glossy paint picks up the sky at a low angle. Snow covers it in winter.
   roof.material.onBeforeCompile = shader => {

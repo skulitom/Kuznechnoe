@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { away } from './sheet.js'
 import { mail } from './plazas.js'
 import { avenueTree } from './avenue.js'
 import { paving } from './paving.js'
@@ -15,8 +16,8 @@ const plaque = [896, 518, 1196, 730], hours = [1210, 518, 1374, 735], number = [
 
 // Paint the brick bond, window reveals and roller shutters together. The
 // small signs below the facade in the atlas are mounted on separate planes.
-function frontage(surface) {
-  return surface(width, height, (c) => {
+export function postFront(surface) {
+  return away(surface, 'postFront')(width, height, (c) => {
     let seed = 705
     const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
     const rect = (x, y, w, h, col) => {
@@ -158,7 +159,7 @@ export function postOffice({ data, frame, H, scene, rod, solid, tops, walls, pla
     rod(local(u - 0.09, 3.95, 0.52), local(u - 0.09, 3.95, 0.55), 0.244, steel)
     for (let k = -3; k <= 3; k++) box(u - 0.09, 3.95 + k * 0.06, 0.56, 0.46, 0.014, 0.014, stone)
   }
-  art.finish(scene, frontage(surface), {}, true)
+  art.finish(scene, postFront(surface), {}, true)
 
   // A covered stairwell on the right of the drive, clear of the transverse
   // footway. The cellar is a dark recess and the landing stays outside.

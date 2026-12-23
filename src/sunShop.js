@@ -1,56 +1,8 @@
+import { redBrick, shopGlass } from './photoPaint.js'
 import { shopAngle, shopPoint, landingSteps, posts, curb, shopRails } from './shopPlan.js'
 import { doorX, leaf } from './sunPlan.js'
 import { installSunShop } from './sunInterior.js'
 
-// Reconstruct the shop from the winter views. Make the masonry and the
-// sunburst locally so no photographic pixels are needed for this address.
-function redBrick(surface, assets) {
-  return surface(1536, 1152, (g, W, h) => {
-    let seed = 417
-    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-    g.fillStyle = '#856453'
-    g.fillRect(0, 0, W, h)
-    for (let row = 0; row < 40; row++) {
-      const y = (row * h) / 40
-      for (let j = -1; j <= 15; j++) {
-        const x = j * 96 + (row % 2) * 48
-        const light = random() * 26 - 14
-        const col = `rgb(${157 + light},${69 + light + random() * 9},${44 + 0.82 * light + random() * 7})`
-        g.fillStyle = '#58362a'
-        g.fillRect(x + 0.57, y + 0.57, 94.3, 26.39)
-        g.fillStyle = col
-        g.beginPath()
-        g.roundRect(x + 1.53, y + 2.23 + random(), 92.16, 23.35 + random() * 1.26, 1.64 + random())
-        g.fill()
-        g.fillStyle = '#efb3884a'
-        g.fillRect(x + 4.7, y + 3.53, 82.1, 1.05)
-        for (let n = 0; n < 10; n++) {
-          g.fillStyle = random() > 0.5 ? '#64291b24' : '#fb9d7928'
-          g.fillRect(
-            x + random() * 77 + 2,
-            y + random() * 22 + 2.8,
-            random() * 14 + 0.63,
-            random() * 2.8 + 0.32,
-          )
-        }
-      }
-    }
-    g.globalAlpha = 0.54
-    g.globalCompositeOperation = 'overlay'
-    g.drawImage(assets.concrete_wall_004.image, 0, 0, W, h)
-    g.globalAlpha = 0.185
-    g.globalCompositeOperation = 'multiply'
-    g.drawImage(assets.concrete_moss.image, 0, 0, W, h)
-    g.globalCompositeOperation = 'source-over'
-    g.globalAlpha = 0.66
-    const im = g.getImageData(0, 0, W, h)
-    for (let i = 0; i < im.data.length; i += 4) {
-      const v = (random() + random() - 1) * 26
-      for (let j = 0; j < 3; j++) im.data[i + j] += v
-    }
-    g.putImageData(im, 0, 0)
-  }, { willReadFrequently: true })
-}
 function signArt(surface) {
   return surface(768, 384, (g, W, h) => {
     const bg = g.createLinearGradient(0, 0, 0, h)
@@ -89,33 +41,6 @@ function signArt(surface) {
     g.fillText('СОЛНЫШКО', 0, 1, 740)
   })
 }
-function reflection(surface, assets) {
-  return surface(1024, 768, (g, w, h) => {
-    const glass = g.createLinearGradient(0, 0, 0, h)
-    glass.addColorStop(0, '#64767f')
-    glass.addColorStop(0.52, '#2b3031')
-    glass.addColorStop(1, '#201e19')
-    g.fillStyle = glass
-    g.fillRect(0, 0, w, h)
-    g.globalAlpha = 0.397
-    for (let j = 0; j < 6; j++)
-      g.drawImage(
-        assets.foliage.image,
-        (j % 4) * 768,
-        0,
-        768,
-        768,
-        j * 201 - 207,
-        41 + ((j * 159) % 236),
-        591,
-        709,
-      )
-    g.fillStyle = '#aaadb3'
-    g.globalAlpha = 0.091
-    for (let j = 0; j < 20; j++) g.fillRect((j * 1173) % 1024, 0, 3 + ((j * 23) % 34), h)
-  })
-}
-
 export function finishBrickwork(brick, scene, surface, assets) {
   const walls = brick.finish(scene, redBrick(surface, assets), {}, true)
   walls.material.bumpMap = assets.concrete_wall_004
@@ -406,7 +331,7 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
     }
   }
   for (const section of shopRails) rail(...section)
-  glass.finish(scene, reflection(surface, assets))
+  glass.finish(scene, shopGlass(surface, assets))
   const logo = sign.finish(scene, signArt(surface))
   logo.material.emissiveMap = logo.material.map
   logo.material.emissiveIntensity = 0.209

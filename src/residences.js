@@ -770,7 +770,7 @@ export function residences({
   // Only the upper atlas cells are glazing. A grazing view catches more
   // skylight, fading towards the ground and leaving opaque signs unchanged.
   windows.material.onBeforeCompile = (shader) => {
-    shader.uniforms.atlasRows = { value: atlas.texture.image.height / 192 }
+    shader.uniforms.atlasRows = { value: atlas.rows }
     shader.fragmentShader =
       'uniform float atlasRows;\n' +
       shader.fragmentShader.replace(

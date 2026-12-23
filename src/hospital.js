@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { away } from './sheet.js'
 import { paving } from './paving.js'
 import {
   hospitalId, hospitalYardId, front, bays, bay, storey, groundFloor, hospitalPoint, hospitalCoords,
@@ -53,8 +54,8 @@ export function painter(c, seed) {
 }
 
 // Two bays by one storey, so the 75 mm courses meet across every joint.
-function brickwork(surface) {
-  return surface(2048, 1024, (c, w, h) => {
+export function hospitalBricks(surface) {
+  return away(surface, 'hospitalBricks')(2048, 1024, (c, w, h) => {
     const { random, rect, blot } = painter(c, 2019)
     rect(0, 0, w, h, '#85796c')
     const rows = 44, columns = 26, bw = w / columns, bh = h / rows
@@ -79,8 +80,8 @@ function brickwork(surface) {
 // Painted profiled steel, 2.2 m of eave by 4 m of slope. The paint has faded
 // between the ribs and rust runs from a few of the fixings.
 const sheetWidth = 2.2, sheetRun = 4
-function roofing(surface) {
-  return surface(1024, 1024, (c, w, h) => {
+export function hospitalRoof(surface) {
+  return away(surface, 'hospitalRoof')(1024, 1024, (c, w, h) => {
     const { random, rect, blot } = painter(c, 88)
     rect(0, 0, w, h, '#b5483f')
     for (let i = 0; i < 2; i++) rect(i * w / 2, 0, w / 2, h, i ? '#d8685a24' : '#7a241f20')
@@ -99,8 +100,8 @@ function roofing(surface) {
   })
 }
 
-function artwork(surface) {
-  return surface(size, size, c => {
+export function hospitalArt(surface) {
+  return away(surface, 'hospitalArt')(size, size, c => {
     const { random, rect, blot } = painter(c, 1251)
     // Birches and hedge opposite below, open sky above.
     function pane(x, y, w, h, high, cloth) {
@@ -594,10 +595,10 @@ export function hospital({
   }
 
   fencedHut({ data, frame, H, rod, solid, brick, bond, sheets })
-  brick.finish(scene, brickwork(surface), {}, true).name = 'hospital brick'
-  const atlas = artwork(surface)
+  brick.finish(scene, hospitalBricks(surface), {}, true).name = 'hospital brick'
+  const atlas = hospitalArt(surface)
   art.finish(scene, atlas, {}, true).name = 'hospital details'
-  const cover = sheets.finish(scene, roofing(surface), {}, true)
+  const cover = sheets.finish(scene, hospitalRoof(surface), {}, true)
   cover.name = 'hospital roof'
   cover.material.onBeforeCompile = shader => {
     shader.uniforms.season = season
