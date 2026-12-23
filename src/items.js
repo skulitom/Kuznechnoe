@@ -1,4 +1,4 @@
-import { Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flower, Grape, Ham, IceCreamCone, Leaf, Milk, PartyPopper, Rocket, Snowflake, Sparkles, SprayCan } from 'lucide'
+import { Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Milk, PartyPopper, Rocket, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
 import { food, isDish, left } from './foodPlan.js'
@@ -20,6 +20,7 @@ const kinds = {
   raspberries: [Cherry, ['Малина', 'Raspberries'], ['Сладкая, хоть на варенье. Можно съесть.', 'Sweet enough for jam. Good to eat.'], '#f0559a'],
   burs: [Leaf, ['Репьи', 'Burs'], ['Бросьте в друга, и репей прицепится.', 'Throw one at a friend and it sticks.'], '#9ac46a'],
   clocks: [Flower, ['Одуванчики', 'Dandelions'], ['Подуйте, и семена разлетятся.', 'Blow, and the seeds fly off.'], '#f4f1e2'],
+  sticks: [FlameKindling, ['Палки', 'Sticks'], ['Сложите костёр в лесу или наденьте на палку хлеб и сосиски.', 'Build a campfire in the woods, or toast bread and sausages on one.'], '#cfa36c'],
   ...Object.fromEntries(cans.map(({ id, paint, name }) => [id, [SprayCan, name,
     ['Удерживайте и ведите по стене. Баллончик останется до перезагрузки страницы.', 'Hold and sweep along a wall. The can is yours until you reload the page.'],
     '#' + paint.toString(16).padStart(6, '0')]])),
@@ -34,7 +35,7 @@ const shelves = [
   [Bean, '#a5c654', 'goroshek kukuruza'], [Fish, '#8fbfd8', 'shproty kilka saira tresk seld skumbria ikra ikorka turist'], [Ham, '#f2918a', 'tushonka sosiski salo vetchina'],
   [Coffee, '#d69a5c', 'slon tea36 krasnodar nuri beseda ivan maisky yarlyk indian pele nescafe jockey tsikory yachmen home-tea home-coffee home-barley home-cocoa'],
   [Wheat, '#e3c27a', 'gerkules grechka ris manka makfa perya shebek muka'], [Soup, '#f0b264', 'doshirak kurochka rollton bigbon home-noodles home-borsch home-shchi home-oats home-semolina'],
-  [CookingPot, '#e9dcc0', 'russkie sibirskie vareniki home-pelmeni home-vareniki home-buckwheat home-rice home-pasta'], [EggFried, '#f3c65a', 'home-pancakes home-potatoes'],
+  [CookingPot, '#e9dcc0', 'russkie sibirskie vareniki home-pelmeni home-vareniki home-buckwheat home-rice home-pasta'], [Flame, '#f0a860', 'fire-bread fire-sausage fire-potato'], [EggFried, '#f3c65a', 'home-pancakes home-potatoes'],
   [Candy, '#f08bb8', 'rafinad honey'], [Volleyball, '#f0705f', 'myach'],
   [Ham, '#f2918a', 'druzhba volna yantar viola rossiysky gollandsky kosichka doktor lyubit molochnaya servelat krab'],
   [Milk, '#eef3f7', 'treugolnik steklo kefirchik prosto domik petmol piskar finkefir ryazhenka snezhok smetana tvorog massa chudo rastishka syrok aleksandrov sgush varenka kakao'],
@@ -73,6 +74,9 @@ const tastes = {
   'home-borsch': ['Со сметаной!', 'With sour cream!'],
   'home-pancakes': ['Горячие, с маслом!', 'Hot, with butter!'],
   'home-potatoes': ['С корочкой и лучком', 'Crisp at the edges, with onion'],
+  'fire-bread': ['Подержите над огнём, пока не подрумянится', 'Hold it over the fire until it browns'],
+  'fire-sausage': ['Подержите над огнём, пока не зашкворчит', 'Hold it over the fire until it sizzles'],
+  'fire-potato': ['Горячая, прямо из золы!', 'Hot, straight from the ashes!'],
   'home-semolina': ['Без комочков! С вареньем', 'No lumps! With jam'],
 }
 export function foodItem(id, bag) {

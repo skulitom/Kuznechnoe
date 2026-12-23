@@ -1,5 +1,6 @@
 // Wild berries, burdock and dandelions gone to seed. They grow where the
 // ground was checked to be open, on the same spots for everyone, whatever their device draws around it.
+import { camps } from './firePlan.js'
 import { haunts } from './snakePlan.js'
 import { gladeRaspberries, gladeStrawberries, shadeBlueberries } from './deepWoods.js'
 
@@ -129,16 +130,18 @@ export const crops = {
   dandelion: { most: 3, bunch: 1, reach: 2.5, regrow: 150 },
   blueberry: { most: 9, bunch: 3, least: 2, reach: 2.5, regrow: 200 },
   raspberry: { most: 9, bunch: 1, least: 4, reach: 2.4, regrow: 200 },
+  // Dead sticks under the trees, for a campfire.
+  branch: { most: 3, bunch: 1, reach: 2.6, regrow: 240 },
 }
 // What each plant gives, and how much of it fits in one hand. Friends are told
 // the place in this list, so new finds go at the end.
-export const finds = { strawberry: 'berries', burdock: 'burs', dandelion: 'clocks', blueberry: 'blueberries', raspberry: 'raspberries' }
+export const finds = { strawberry: 'berries', burdock: 'burs', dandelion: 'clocks', blueberry: 'blueberries', raspberry: 'raspberries', branch: 'sticks' }
 export const findIds = Object.values(finds)
 // The order in which they come out of the backpack: berries first.
-export const findOrder = ['berries', 'blueberries', 'raspberries', 'burs', 'clocks']
+export const findOrder = ['berries', 'blueberries', 'raspberries', 'burs', 'clocks', 'sticks']
 export const isFind = id => findIds.includes(id)
 // Far more than the hand shows, so nobody has to stop picking.
-export const handful = { berries: 99, burs: 99, clocks: 99, blueberries: 99, raspberries: 99 }
+export const handful = { berries: 99, burs: 99, clocks: 99, blueberries: 99, raspberries: 99, sticks: 30 }
 // How many go into the mouth at once.
 export const mouthful = { berries: 1, blueberries: 3, raspberries: 1 }
 
@@ -146,7 +149,7 @@ export const mouthful = { berries: 1, blueberries: 3, raspberries: 1 }
 // spring and ripen in summer. Burs are green in summer. Then they dry out on
 // the stalk and hang there until the new leaves come. Dandelions are mostly
 // yellow in spring, with a few white clocks, and all white in summer.
-export const cropAt = (kind, season) => kind === 'dandelion' ? season < 2 : kind === 'burdock' ? season > 0 : season === 1
+export const cropAt = (kind, season) => kind === 'branch' || (kind === 'dandelion' ? season < 2 : kind === 'burdock' ? season > 0 : season === 1)
 export const ripe = (p, season) => !cropAt(p.kind, season) ? 0 : p.kind === 'dandelion' && season === 0 ? p.crop & 1 : p.crop
 export const dryBurs = season => season !== 1
 
@@ -193,7 +196,7 @@ export function wildSpots(clear = () => true) {
 // Tall grass would hide the low ones, and the snakes. Rows start with x, y, z and a height.
 export function clearPatches(rows, stride = 4) {
   const cells = new Map(), key = (x, z) => floor(x / 4) * 8192 + floor(z / 4)
-  for (const [list, r, low] of [[strawberryPatches, 1.15, .15], [burdockStands, .5, .22], [dandelionPatches, 1.4, .2], [blueberryPatches, 1.5, .15], [raspberryPatches, 1.25, .3], [haunts, .7, .1]])
+  for (const [list, r, low] of [[strawberryPatches, 1.15, .15], [burdockStands, .5, .22], [dandelionPatches, 1.4, .2], [blueberryPatches, 1.5, .15], [raspberryPatches, 1.25, .3], [haunts, .7, .1], [camps, 2.4, .06]])
     for (const [x, z] of list)
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
         const k = key(x + 4 * i, z + 4 * j)

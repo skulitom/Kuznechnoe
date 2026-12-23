@@ -54,6 +54,9 @@ import { meadow } from './meadow.js'
 import { plantPatches, wildPlants } from './wildPlants.js'
 import { clearPatches, wildSpots } from './foragePlan.js'
 import { forageView } from './forageView.js'
+import { fallenSticks } from './fallenSticks.js'
+import { stickView } from './stickModel.js'
+import { campLogs, hearthView } from './hearthView.js'
 import { thickets } from './thickets.js'
 import { grassSnakes } from './snakes.js'
 import { betweenHouses, flowerHeads } from './flowerHeads.js'
@@ -215,7 +218,7 @@ export async function createWorld(canvas, townData, progress) {
   const shade = treeShade()
   const tiles = turf(scene, raw, grass, season, assets, cover, streams, data.infill, tracks, shade)
   const levels = waterLevels(data.lakes)
-  const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight, camera)
+  const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight, camera, climate.fires)
   const materials = outdoorMaterials(climate)
   const output = sceneOutput(renderer, materials.prepare)
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile')
@@ -313,7 +316,7 @@ export async function createWorld(canvas, townData, progress) {
 
   const lilies = waterLilies(scene, season, breeze, gardenPond, streams.railLake)
   walks.trim(plants.shrubs, 8)
-  const { refreshTrees, prepareSeasons, bushes } = forest(
+  const { refreshTrees, prepareSeasons, bushes, woods } = forest(
     scene,
     new Uint16Array(trees),
     streams.shoreHeight,
@@ -349,6 +352,19 @@ export async function createWorld(canvas, townData, progress) {
   const forage = wildSpots((x, z) => !roads.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && Math.abs(floor(x, z) - H(x, z)) < .4)
   const showForage = forageView(scene, camera, forage, floor, season, breeze, small)
   const lakeAt = waterField(data.lakes)
+  // Room for a campfire: soft level ground among the trees, away from roads,
+  // water, tracks and houses.
+  const railLines = roadIndex(data.rails.map(line => [Array.isArray(line[0][0]) ? line[0] : line, 3, 1, '']))
+  const houses = betweenHouses(data.buildings)
+  function hearthSpot(x, z) {
+    if (roads.blocked(x, z, null, 1.1) || railLines.blocked(x, z, null, 3) || streams.inside(x, z, 1.4) || lakeAt(x, z)) return false
+    const nearest = woods.trunk(x, z, 13)
+    if (nearest < 1.2 || nearest > 13 || !houses(x - 7, z, x + 7, z) || !houses(x, z - 7, x, z + 7)) return false
+    const heights = [[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5]].map(([a, b]) => floor(x + a, z + b))
+    return Math.max(...heights) - Math.min(...heights) < .27
+  }
+  const sticks = fallenSticks(woods, floor, (x, z) => !roads.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
+  const showSticks = stickView(scene, camera, sticks, floor, season, small)
   const snakes = grassSnakes({
     ground: floor,
     open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1),
@@ -378,6 +394,8 @@ export async function createWorld(canvas, townData, progress) {
   const showNewYear = newYear(scene, H, reduced)
   const showThings = thingView(scene, reduced), showCooking = cookView(scene, reduced)
   const showCrackers = crackerView(scene, reduced)
+  campLogs(scene, floor, season)
+  const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small)
   const showLightning = lightningView(scene, climate.lightning)
@@ -416,7 +434,7 @@ export async function createWorld(canvas, townData, progress) {
     }
   }
   const tv = television(scene, camera), visitors = []
-  let showWave, showPoints, showSplash, showGrip, stampWild, drawnAt = 0
+  let showWave, showPoints, showSplash, showGrip, stampWild, burned, drawnAt = 0
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   // What is seen at a spot on the screen, or in the middle of the view.
   function sight(at) {
@@ -431,7 +449,7 @@ export async function createWorld(canvas, townData, progress) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -514,6 +532,8 @@ export async function createWorld(canvas, townData, progress) {
       mode === 'walk' && state.flashlight ? 1 : 0,
     )
     const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H, reduced ? 0 : time)
+    showHearths(mode === 'walk' || !at ? hearth?.fires : null, camera, time, Math.min(.1, Math.max(0, time - (burned ?? time))), canvas.height, state.weather === 'thunderstorm' ? 1.6 : 1)
+    burned = time
     showLightning(state.weather === 'thunderstorm' ? state.lightning : null)
     showNewYear(state, time)
     drawnAt = time
@@ -539,6 +559,7 @@ export async function createWorld(canvas, townData, progress) {
       stampWild?.(press)
       showForage.stamp(press)
     }))
+    if (mode === 'walk') showSticks(gathered)
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
     grassVisibility(camera)
@@ -602,7 +623,7 @@ export async function createWorld(canvas, townData, progress) {
   const places = [], things = []
   if (!small) {
     for (const furnish of [...rooms, cats.furnish]) places.push(...[furnish()].flat())
-    for (const furnish of [showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, hands]) things.push(...[furnish()].flat())
+    for (const furnish of [showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, showHearths.furnish, hands]) things.push(...[furnish()].flat())
   }
   await progress.stage('lights')
   if (!small) await images.upload(renderer)
@@ -625,6 +646,9 @@ export async function createWorld(canvas, townData, progress) {
     ship,
     spray,
     forage,
+    sticks,
+    woods,
+    hearthSpot,
     surfaces: surfaces(scene),
     data,
     addVisitor(model) {

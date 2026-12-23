@@ -23,6 +23,7 @@ import { footVolume, stepSound, stepLevel, splashes, wetStep, takes as stepTakes
 import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
 import { forageSound, forageLevel } from './forageSound.js'
+import { hearthLevel, hearthRate, hearthWave } from './hearthSound.js'
 import { waterWatch, waterSound, waterGain, waterTakes } from './waterAudio.js'
 import { under } from './dive.js'
 import { hums, humMap, humLoop } from './townHums.js'
@@ -489,6 +490,39 @@ export function walkAmbience(data, state, notify) {
     playOnce(fireBuffers.valve ??= capSound(context, true))
     hiss = { src, gain }
   }
+  // The nearest campfire, while there is one to hear.
+  let blaze, burning
+  function syncHearth() {
+    const level = active && burning && state.mode === 'walk' ? hearthLevel(burning) * (indoors(state.x, state.z) ? .35 : 1) : 0, time = context.currentTime
+    if (level < .0015) {
+      if (!blaze) return
+      blaze.gain.gain.setTargetAtTime(0, time, .2)
+      blaze.src.stop(time + 1.2)
+      blaze = null
+      return
+    }
+    if (!blaze) {
+      const src = context.createBufferSource(), tone = context.createBiquadFilter(), gain = context.createGain(), pan = context.createStereoPanner?.()
+      if (!fireBuffers.hearth) {
+        const wave = hearthWave()
+        fireBuffers.hearth = context.createBuffer(1, wave.length, hearthRate)
+        fireBuffers.hearth.getChannelData(0).set(wave)
+      }
+      src.buffer = fireBuffers.hearth
+      src.loop = true
+      tone.type = 'lowpass'
+      gain.gain.value = 0
+      const chain = src.connect(tone).connect(gain)
+      if (pan) chain.connect(pan).connect(master)
+      else chain.connect(master)
+      src.start(0, Math.random() * src.buffer.duration)
+      blaze = { src, tone, gain, pan }
+    }
+    const { x, z, distance } = burning
+    blaze.gain.gain.setTargetAtTime(level, time, .25)
+    blaze.tone.frequency.setTargetAtTime(9000 / (1 + .16 * distance), time, .25)
+    blaze.pan?.pan.setTargetAtTime(distance < .4 ? 0 : .6 * ((x - state.x) * Math.cos(state.yaw) - (z - state.z) * Math.sin(state.yaw)) / Math.max(1.2, distance), time, .08)
+  }
   function rattle() {
     if (!active || state.mode !== 'walk') return
     const take = takes++ % 3
@@ -882,6 +916,7 @@ export function walkAmbience(data, state, notify) {
       submerged = below
       depths.frequency.setTargetAtTime(below ? 520 : clearEars, context.currentTime, below ? .05 : .09)
     }
+    syncHearth()
     liven(time, onRoof)
     if (mix?.store && !onRoof) tracks.get('store')?.scan?.(time, state)
     const { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading } = state
@@ -923,6 +958,8 @@ export function walkAmbience(data, state, notify) {
         sparkSound = null
         hiss?.src.stop(context.currentTime + .09)
         hiss = null
+        blaze?.src.stop(context.currentTime + .09)
+        blaze = null
         for (const src of playing) src.stop(context.currentTime + .09)
         playing.clear()
         shot?.source.stop(context.currentTime + .12)
@@ -1016,6 +1053,8 @@ export function walkAmbience(data, state, notify) {
     cracker,
     forage,
     water,
+    // The nearest campfire, or nothing.
+    hearth(at) { burning = at },
     thunder,
     purr,
     rockSignal,

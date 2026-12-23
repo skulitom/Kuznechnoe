@@ -130,6 +130,42 @@ const recipes = {
     puff(w, rate, r, { at: 0.02, attack: 0.03, decay: 14, length: 0.35, hertz: 330, q: 0.9, level: 0.7, rough: 0.35 })
     grains(w, rate, r, { at: 0.12, length: 0.4, count: 26, low: 800, high: 2600, level: 0.35, decay: 260 })
   } },
+  // Dry wood on dry wood.
+  stick: { level: 0.09, reach: 14, seconds: 0.32, paint(w, r) {
+    strike(w, rate, r, { at: 0.002, level: 0.5, soft: 0.002, modes: [[520, 1, 75], [1180, 0.5, 105], [2050, 0.2, 150]] })
+    strike(w, rate, r, { at: 0.085, level: 0.22, soft: 0.002, modes: [[610, 1, 90], [1340, 0.45, 120]] })
+    puff(w, rate, r, { at: 0, attack: 0.004, decay: 40, length: 0.12, hertz: 900, q: 0.5, level: 0.35, rough: 0.7 })
+  } },
+  // A match along the box, a small flare, and then the twigs take.
+  light: { level: 0.11, reach: 12, seconds: 2.4, paint(w, r) {
+    puff(w, rate, r, { at: 0.01, attack: 0.05, decay: 14, length: 0.16, hertz: 3300, q: 0.5, level: 0.7, rough: 0.85 })
+    puff(w, rate, r, { at: 0.15, attack: 0.05, decay: 6, length: 0.7, hertz: 1500, q: 0.45, level: 0.75, rough: 0.35 })
+    puff(w, rate, r, { at: 0.55, attack: 0.55, decay: 1.9, length: 1.8, hertz: 300, q: 0.5, level: 0.75, rough: 0.45 })
+    grains(w, rate, r, { at: 0.8, length: 1.4, count: 46, low: 1300, high: 5000, level: 0.42, decay: 700 })
+  } },
+  // Dry wood catching from the coals.
+  catch: { level: 0.08, reach: 14, seconds: 1.5, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.3, decay: 3.2, length: 1.4, hertz: 330, q: 0.5, level: 0.9, rough: 0.4 })
+    grains(w, rate, r, { at: 0.12, length: 1.1, count: 38, low: 1300, high: 4800, level: 0.42, decay: 700 })
+  } },
+  // Raking through ash and charcoal.
+  ash: { level: 0.08, reach: 8, seconds: 0.8, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.16, decay: 7, length: 0.7, hertz: 1200, q: 0.45, level: 0.55, rough: 0.8 })
+    grains(w, rate, r, { at: 0.04, length: 0.55, count: 60, low: 900, high: 3800, level: 0.4, decay: 620 })
+  } },
+  // The point going in.
+  skewer: { level: 0.07, reach: 6, seconds: 0.36, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.09, decay: 15, length: 0.3, hertz: 760, q: 0.6, level: 0.9, rough: 0.75 })
+    puff(w, rate, r, { at: 0.04, attack: 0.08, decay: 20, length: 0.25, hertz: 2300, q: 0.5, level: 0.24, rough: 0.8 })
+  } },
+  // Fat on a hot skin, much softer than a pan.
+  sizzle: { level: 0.04, reach: 5, seconds: 2.4, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.5, decay: 1.6, length: 2.35, hertz: 3900, q: 0.4, level: 0.34, rough: 0.75 })
+    grains(w, rate, r, { at: 0.1, length: 2.1, count: 70, low: 1500, high: 5000, level: 0.2, decay: 760 })
+  } },
+  toast: { level: 0.022, reach: 4, seconds: 2.2, paint(w, r) {
+    grains(w, rate, r, { at: 0.05, length: 2, count: 34, low: 1600, high: 5200, level: 0.4, decay: 900 })
+  } },
 }
 export const forageSounds = Object.keys(recipes)
 

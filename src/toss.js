@@ -2,6 +2,7 @@ import { eyeHeight } from './walk.js'
 import { count, food, isFood, left, roomFor } from './foodPlan.js'
 import { handful, isFind } from './foragePlan.js'
 import { isCan } from './sprayPlan.js'
+import { isSkewer } from './firePlan.js'
 import { isCracker, throwTime as crackerTime } from './crackerPlan.js'
 import { eatTime, throwTime as burTime } from './forage.js'
 import { blowTime, puffs } from './dandelion.js'
@@ -183,7 +184,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
       if (!s[s.finds]) return
       return { k: s.finds, ...(s.finds === 'blueberries' && { n: min(3, s.blueberries) }), ...(s.finds === 'clocks' ? { r: s.fluff } : s.finds === 'burs' && { r: s.burDry ? 1 : 0 }) }
     }
-    if (s.food) return s.foodLeft ? { k: s.food, r: s.foodLeft } : undefined
+    if (s.food) return s.foodLeft ? { k: s.food, r: s.foodLeft, ...(isSkewer(s.food) && { t: s.toasts?.[s.food] ?? 0 }) } : undefined
     if (s.snowball) return { k: 'snowball' }
   }
   // One leaves the bag. Says what the hand holds next.
@@ -336,13 +337,15 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
 
   // Why it cannot be picked up, if so.
   function refuses({ k, n = 1 }) {
+    // One of each on a stick at a time.
+    if (isSkewer(k) && bag.portions(k)) return 'hand'
     if (isFind(k)) return s[k] + n > handful[k] && 'hand'
     if (isFood(k)) return bag.foods().reduce((sum, id) => sum + count(id, bag.portions(id)), 0) >= roomFor && 'bag'
     if (isCan(k)) return bag.cans.has(k) && 'can'
     if (k === 'snowball') return s.hasSnowball && 'snowball'
   }
   // Into the bag. Says what to hold, and what to show in the bar.
-  function collect({ k = 'rockets', n = 1, r, age = 0 }) {
+  function collect({ k = 'rockets', n = 1, r, t = 0, age = 0 }) {
     if (k === 'lens') bag.takeLens()
     else if (k === 'rockets') bag.takeRockets(1)
     else if (k === 'sparklers') {
@@ -355,7 +358,13 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
       s[k] = min(handful[k], s[k] + n)
       if (k === 'clocks') s.fluff = r
       if (k === 'burs') s.burDry = !!r
-    } else if (isFood(k)) bag.buyFood(k, r)
+    } else if (isFood(k)) {
+      bag.buyFood(k, r)
+      if (isSkewer(k)) {
+        if (s.toasts) s.toasts[k] = t
+        bag.keepToast(k, t)
+      }
+    }
     else if (k === 'snowball') {
       if (s.season !== 3) return { item: null, gained: {} }
       s.hasSnowball = true
@@ -376,4 +385,4 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   }
 }
 const metal = new Set(['lens', 'sparklers'])
-const landing = k => k === 'myach' ? 'bounce' : isFood(k) ? food(k).way === 'drink' ? 'clunk' : 'plop' : isCan(k) || metal.has(k) ? 'clunk' : isFind(k) ? 'patter' : 'plop'
+const landing = k => k === 'myach' ? 'bounce' : isFood(k) ? food(k).way === 'drink' ? 'clunk' : 'plop' : isCan(k) || metal.has(k) ? 'clunk' : k === 'sticks' ? 'stick' : isFind(k) ? 'patter' : 'plop'

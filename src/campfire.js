@@ -1,0 +1,319 @@
+import { eyeHeight } from './walk.js'
+import { handful } from './foragePlan.js'
+import {
+  addStick, aimedGround, aimsAt, around, baked, bakeTime, burn, campFires, canAdd, coldLife, glow, hot, isSkewer, light, makeFire,
+  mostFires, mostPotatoes, need, onStick, readDeed, readFire, ready, ring, skewers, sticksIn, toasted, toastPower, wetness, writeDeed, writeFire,
+} from './firePlan.js'
+
+const { hypot, min, max, abs, exp } = Math
+export const stokeTime = .5
+// How often friends are reminded of a burning fire, and how far apart two of
+// them have to be.
+const reminder = 10, apart = 3.2
+
+// Campfires in the forest: stacking and lighting them, keeping them going, and
+// holding bread and sausages over them. In a shared walk the host looks after
+// every fire. A guest asks for something to be done and gets the stick back if
+// it could not be. Between messages the fires burn by the same rules for all.
+// `clear` says whether one may stand somewhere, `drawn` is the ground you see.
+export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold = () => {}, sound = () => {}, guest = () => false, send = () => {}, ask = () => false }) {
+  const own = new Map(campFires(player.surface).map(f => [f.id, f])), asked = []
+  let away = null, next = 100, clock = 0, sizzle = 0, revision = 0, place, built = 0, eaten = 0
+  s.stoking = Infinity
+  s.roasting = false
+  s.roastReach = 0
+  s.toasts = Object.fromEntries(skewers.map(id => [id, bag.toast(id)]))
+
+  function fires() {
+    if (!guest()) {
+      if (away) forget()
+      return own
+    }
+    return away ??= new Map(campFires(player.surface).map(f => [f.id, f]))
+  }
+  // Another walk, or none. What was asked for there is given back.
+  function forget() {
+    away = null
+    revision++
+    for (const act of asked.splice(0)) refund[act]?.()
+  }
+  const busy = () => s.mode !== 'walk' || s.swimming || player.climbing || s.onShoulders || !!s.wave || !!s.binoculars || s.fling < Infinity
+  const eye = () => ({ x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z })
+  function aimed() {
+    const e = eye()
+    let found, least = Infinity
+    for (const f of fires().values()) {
+      if (abs(f.x - s.x) > 4 || abs(f.z - s.z) > 4 || abs(f.y - e.y) > 3.4) continue
+      const d = aimsAt(f, e, s.yaw, s.pitch)
+      if (d < least) {
+        least = d
+        found = f
+      }
+    }
+    return found
+  }
+  const spaced = ({ x, z }) => [...fires().values()].every(f => hypot(f.x - x, f.z - z) > apart)
+  // The best spot in view, worked out again when they look elsewhere.
+  function spot() {
+    const at = aimedGround(eye(), s.yaw, s.pitch, player.surface), key = [at.x, at.z].map(v => Math.round(v * 6)) + ' ' + revision
+    if (place?.key !== key) place = { key, at: around(at).find(p => hypot(p.x - s.x, p.z - s.z) > .95 && spaced(p) && clear(p.x, p.z)) }
+    return place.at
+  }
+
+  // What can be done with the fire in view, or where one could be built.
+  function target() {
+    if (busy()) return
+    const fire = aimed()
+    if (fire) {
+      const id = onStick[s.food]
+      if (id && s.sticks && (hot(fire) || fire.wood) && !bag.portions(id)) return { act: 'skewer', fire, id }
+      if (s.food === 'potato' && hot(fire) && fire.potatoes.length < mostPotatoes) return { act: 'bury', fire }
+      if (baked(fire)) return { act: 'dig', fire }
+      if (ready(fire)) return { act: 'light', fire }
+      if (s.sticks && canAdd(fire)) return { act: 'add', fire, count: sticksIn(fire), need: hot(fire) ? 0 : need }
+      return
+    }
+    if (s.finds !== 'sticks' || !s.sticks || s.seat || s.jump || s.pitch < .42 || player.onRoof) return
+    const at = spot()
+    return at && { act: 'lay', ...at }
+  }
+
+  // One of these happens to a fire, whoever does it. The host decides.
+  function apply(deed) {
+    if (deed.act === 'lay') {
+      if (!spaced(deed) || !clear(deed.x, deed.z)) return false
+      const mine = [...own.values()].filter(f => !f.old)
+      if (mine.length >= mostFires) {
+        // The coldest one makes room.
+        const spent = mine.filter(f => !hot(f)).sort((a, b) => b.cold - a.cold)[0]
+        if (!spent) return false
+        remove(spent)
+      }
+      const fire = makeFire(next++, deed.x, player.surface(deed.x, deed.z), deed.z, (deed.x * 7 + deed.z * 13) % 3)
+      fire.wood = 1
+      own.set(fire.id, fire)
+      revision++
+      sound('stick', fire)
+      send(writeFire(fire))
+      return true
+    }
+    const fire = own.get(deed.id)
+    if (!fire) return false
+    const { act } = deed, before = { lit: fire.lit, wood: fire.wood }
+    if (act === 'add' && !addStick(fire)) return false
+    if (act === 'light' && !light(fire)) return false
+    if (act === 'bury') {
+      if (!hot(fire) || fire.potatoes.length >= mostPotatoes) return false
+      fire.potatoes.push(0)
+    }
+    if (act === 'dig') {
+      const i = fire.potatoes.findIndex(age => age >= bakeTime)
+      if (i < 0) return false
+      fire.potatoes.splice(i, 1)
+    }
+    noise(fire, before, act)
+    send(writeFire(fire))
+    return true
+  }
+  function noise(fire, before, act) {
+    if (fire.lit && !before.lit) sound(act === 'light' ? 'light' : 'catch', fire)
+    if (fire.wood > before.wood + .5) sound('stick', fire)
+    if (act === 'bury' || act === 'dig') sound('ash', fire)
+  }
+  function remove(fire) {
+    own.delete(fire.id)
+    revision++
+    send('gone ' + fire.id)
+  }
+
+  // What it costs, and what comes of it. Paid back when the host says no.
+  const pay = { lay: () => { s.sticks-- }, add: () => { s.sticks-- }, bury: () => bag.eatFood('potato') }
+  const refund = { lay: () => gain(1), add: () => gain(1), bury: () => bag.buyFood('potato', 1) }
+  const gain = n => { s.sticks = min(handful.sticks, s.sticks + n) }
+  function granted(act) {
+    if (act !== 'dig') return
+    bag.buyFood('fire-potato')
+    hold('fire-potato')
+    return 'fire-potato'
+  }
+  function use(job = target()) {
+    if (!job) return
+    const { act, fire, id } = job
+    if (act === 'skewer') {
+      const from = s.food
+      bag.eatFood(from)
+      s.sticks--
+      s.toasts[id] = 0
+      bag.keepToast(id, 0)
+      bag.buyFood(id)
+      hold(id)
+      sound('skewer', s)
+      return { act, gained: id }
+    }
+    const deed = act === 'lay' ? { act, x: job.x, z: job.z } : { act, id: fire.id, fire }
+    if (guest()) {
+      if (asked.length > 5 || !ask(writeDeed(deed))) return { act, no: true }
+      asked.push(act)
+    } else if (!apply(deed)) return { act, no: true }
+    pay[act]?.()
+    if (act === 'lay' || act === 'add') s.stoking = 0
+    // The next potato comes out of the bag.
+    if (act === 'bury') hold(bag.portions('potato') ? 'potato' : null)
+    if (act === 'lay') built++
+    // A guest gets it when the host says so.
+    const gained = guest() ? undefined : granted(act)
+    return { act, ...(gained && { gained }) }
+  }
+  // A click with sticks in the hand lays one down.
+  function stoke() {
+    if (s.finds !== 'sticks' || s.stoking < stokeTime) return
+    const job = target()
+    if (!job || job.act === 'dig') return
+    if (job.act !== 'light' || !canAdd(job.fire)) return use(job)
+    return use({ act: 'add', fire: job.fire })
+  }
+
+  // Holding the button keeps the stick in the flames while they look at them.
+  function over() {
+    if (!isSkewer(s.food) || !s.foodLeft || busy()) return
+    const fire = aimed()
+    return fire && hot(fire) ? fire : undefined
+  }
+  function press() {
+    if (s.mealAge < Infinity || !over()) return false
+    return s.roasting = true
+  }
+  function release() {
+    if (s.roasting) bag.keepToast(s.food, s.toasts[s.food])
+    s.roasting = false
+  }
+  // The last bite has gone, and the bare stick is left. The loaf or the packet
+  // comes out again for the next one.
+  function after(id) {
+    if (!isSkewer(id)) return null
+    eaten++
+    gain(1)
+    return Object.keys(onStick).find(from => onStick[from] === id && bag.portions(from)) ?? null
+  }
+
+  function receive(text) {
+    if (text === 'yes' || text === 'no') {
+      const act = asked.shift()
+      if (text === 'no') refund[act]?.()
+      return { gained: text === 'yes' ? granted(act) : undefined }
+    }
+    if (!guest()) return
+    if (text === 'all') {
+      forget()
+      fires()
+      return true
+    }
+    const list = fires(), gone = /^gone ([1-9]\d{0,9})$/.exec(text)
+    if (gone) {
+      revision++
+      return list.delete(Number(gone[1]))
+    }
+    const fire = readFire(text)
+    if (!fire) return
+    const known = list.get(fire.id)
+    if (!known && list.size > 40) return
+    if (!known) {
+      list.set(fire.id, fire)
+      revision++
+      sound('stick', fire)
+    } else {
+      const before = { lit: known.lit, wood: known.wood }, { heat } = known, buried = known.potatoes.length
+      Object.assign(known, fire, { old: known.old })
+      // The flames follow by themselves.
+      if (abs(heat - fire.heat) < .3) known.heat = heat
+      noise(known, before, known.potatoes.length !== buried ? 'bury' : 'light')
+    }
+    return true
+  }
+  // Someone on the walk wants to do something to a fire.
+  function requested(text, { x, z }) {
+    const deed = readDeed(text), at = deed && (deed.act === 'lay' ? deed : own.get(deed.id))
+    return !!at && hypot(at.x - x, at.z - z) < 4.5 && apply(deed)
+  }
+  // Everything a friend who has just come needs to know.
+  const news = () => ['all', ...[...own.values()].filter(f => !f.old || f.wood || f.coal || f.heat || f.potatoes.length).map(writeFire)]
+
+  function step(dt) {
+    let moving = false
+    clock += dt
+    const remind = clock > reminder, wet = wetness(s.weather), hosting = !guest()
+    if (remind) clock = 0
+    for (const f of [...fires().values()]) {
+      const alight = f.heat || f.coal
+      burn(f, dt, wet)
+      const far = hypot(f.x - s.x, f.z - s.z)
+      if (alight && far < 160) moving = true
+      if (hosting && !f.old && f.cold > coldLife && far > 5) remove(f)
+      else if (hosting && remind && hot(f)) send(writeFire(f))
+      if (drawn && f.seen === undefined && far < 36) {
+        // Stand on the ground you see. It is measured a little at a time.
+        const seen = drawn(f.x, f.y, f.z)
+        if (Number.isFinite(seen)) {
+          f.seen = max(-.12, min(.2, seen - f.y))
+          moving = true
+        }
+      }
+      // Too hot to walk through. Anyone may still jump over it.
+      if (s.mode === 'walk' && !s.seat && far < ring + .14 && s.jump < .3 && !player.climbing && (f.wood || f.heat > .02 || f.burnt)) {
+        const dx = far > .01 ? (s.x - f.x) / far : 1, dz = far > .01 ? (s.z - f.z) / far : 0, x = f.x + dx * (ring + .15), z = f.z + dz * (ring + .15)
+        if (!player.wallAt?.(x, player.surface(x, z) + .5, z)) {
+          s.x = x
+          s.z = z
+          moving = true
+        }
+      }
+    }
+    if (s.stoking < stokeTime) {
+      s.stoking = s.stoking + dt < stokeTime ? s.stoking + dt : Infinity
+      moving = true
+    }
+    const fire = s.roasting && over()
+    if (s.roasting && !isSkewer(s.food)) s.roasting = false
+    if (fire) {
+      const id = s.food
+      s.toasts[id] = toasted(id, s.toasts[id], dt, fire)
+      sizzle -= dt
+      if (sizzle <= 0 && s.toasts[id] > .06) {
+        sizzle = 1.9
+        sound(id === 'fire-sausage' ? 'sizzle' : 'toast', fire)
+      }
+    } else sizzle = 0
+    const reach = fire ? 1 : 0
+    if (reach !== s.roastReach) {
+      s.roastReach += (reach - s.roastReach) * (1 - exp(-dt * 7))
+      if (abs(reach - s.roastReach) < .004) s.roastReach = reach
+      moving = true
+    }
+    return moving
+  }
+  return {
+    target, use, stoke, press, release, after, step, receive, requested, news,
+    get fires() { return fires() },
+    get revision() { return revision },
+    // The nearest burning one, for its sound.
+    nearest() {
+      let best, least = Infinity
+      for (const f of fires().values()) {
+        const d = hypot(f.x - s.x, f.z - s.z)
+        if (glow(f) > .02 && d < least) {
+          least = d
+          best = f
+        }
+      }
+      return best && { x: best.x, y: best.y, z: best.z, heat: best.heat, coal: best.coal, distance: least }
+    },
+    status: () => {
+      const job = target()
+      return {
+        offer: job?.act ?? null, roasting: s.roasting, over: !!over(), toasts: { ...s.toasts }, built, eaten,
+        fires: Array.from(fires().values(), f => ({ id: f.id, x: f.x, y: f.y, z: f.z, sticks: sticksIn(f), lit: f.lit, heat: f.heat, coal: f.coal, power: toastPower(f), potatoes: f.potatoes.map(Math.round), old: !!f.old }))
+          .sort((a, b) => hypot(a.x - s.x, a.z - s.z) - hypot(b.x - s.x, b.z - s.z)).slice(0, 4),
+      }
+    },
+  }
+}
