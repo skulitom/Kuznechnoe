@@ -151,20 +151,40 @@ export function textiles(surface) {
     })
 
     // Hall runner: open crescents, thick in the middle, on checked fawn wool.
-    cell('runner', '#a9784f', function* (w, h) {
-      for (let x = 0; x < w; x += 46) for (let y = 0; y < h; y += 46) rect(x, y, 46, 46, ['#5a321822', '#f3cf9a20', '#5a32180c'][Math.floor(rand() * 3)])
-      // Whorls: thin lines that open out from a tight curl and sweep on.
-      const whorl = (x, y, r, from, sweep, wide, c) => ribbon(t => {
-        const q = r * (0.42 + 0.58 * min(1, t * 1.5) + 0.5 * max(0, t - 0.7)), a = from + sweep * t
-        return [x + q * cos(a), y + 0.82 * q * sin(a)]
-      }, t => wide * sin(PI * min(1, 0.08 + t * 0.95)) ** 0.7 + 1, c, 44)
-      for (let x = -152; x < w + 152; x += 304) for (const [a, b, r, f, s, l] of [
-        [54, 68, 41, 0.8, 7.6, 5.5], [158, 54, 34, 3.8, -7.2, 5], [112, 148, 45, 4.4, 7.4, 6], [228, 116, 47, 1.4, -7.5, 6],
-        [276, 44, 27, 2.2, 6.8, 4.5], [22, 170, 31, 5.4, -7, 4.8], [192, 182, 27, 2.6, 6.6, 4.5], [286, 176, 28, 0.2, 6.9, 4.5]]) {
-        whorl(x + a + 2, b + 2.5, r, f, s, l, '#dcb07b50')
-        whorl(x + a, b, r, f, s, l, '#55301b')
+    cell('runner', '#9d6a46', function* (w, h) {
+      for (let x = 0; x < w; x += 38) for (let y = 0; y < h; y += 38) {
+        rect(x, y, 38, 38, ['#6b371a30', '#d39a6122', '#6b371a14', '#00000000'][Math.floor(rand() * 4)])
+        if (rand() < 0.4) rect(x, y, 19, 38, '#6b371a1c')
       }
-      for (const [y, l, c] of [[0, 9, '#6d4024'], [11, 3, '#d3a673'], [16, 3, '#4a2615']]) {
+      // Long sweeping lines. Each runs through its points, across and along
+      // the runner, thickens on the way and thins out at both ends.
+      const step = w / 5
+      const sweep = (points, wide, along) => {
+        const n = points.length - 1, [a, b] = [0, 1].map(k => i => points[max(0, min(n, i))][k])
+        const mix = (f, i, t) => 0.5 * (2 * f(i) + (f(i + 1) - f(i - 1)) * t + (2 * f(i - 1) - 5 * f(i) + 4 * f(i + 1) - f(i + 2)) * t * t + (3 * f(i) - f(i - 1) - 3 * f(i + 1) + f(i + 2)) * t ** 3)
+        const curve = t => { const q = min(n - 1e-6, t * n), i = Math.floor(q); return [along + step * mix(b, i, q - i), h * mix(a, i, q - i)] }
+        const width = t => wide * sin(PI * (0.04 + 0.92 * t)) ** 0.6 + 0.8
+        ribbon(t => { const [x, y] = curve(t); return [x + 1.6, y + 2.6] }, width, '#d59c6466', n * 9)
+        ribbon(curve, width, '#4d2a17', n * 9)
+      }
+      const lines = [
+        // The long S with a hook at its head and a loop at its foot.
+        [[[0.36, 0.1], [0.42, 0.01], [0.62, 0], [0.77, 0.09], [0.72, 0.19], [0.55, 0.2], [0.44, 0.26], [0.47, 0.35], [0.62, 0.44], [0.74, 0.55], [0.7, 0.68], [0.53, 0.72], [0.4, 0.66], [0.42, 0.55], [0.56, 0.49], [0.74, 0.5], [0.86, 0.54]], 5.6],
+        [[[0.5, 0.18], [0.62, 0.15], [0.72, 0.17]], 3],
+        // A sweep under it, from one edge towards the other.
+        [[[0.27, 0.62], [0.33, 0.72], [0.48, 0.82], [0.68, 0.84], [0.84, 0.76], [0.88, 0.64], [0.95, 0.56]], 5],
+        // A double oval, and half loops that run in under the border.
+        [[[0.26, 0.28], [0.17, 0.27], [0.13, 0.33], [0.2, 0.39], [0.33, 0.37], [0.36, 0.29], [0.27, 0.22], [0.14, 0.24], [0.1, 0.3]], 4],
+        [[[0.05, 0.62], [0.17, 0.62], [0.3, 0.7], [0.3, 0.83], [0.18, 0.9], [0.04, 0.88]], 5],
+        [[[0.05, 0.02], [0.17, 0.02], [0.23, 0.09], [0.16, 0.16], [0.04, 0.17]], 4.4],
+        [[[0.97, 0.12], [0.86, 0.16], [0.82, 0.26], [0.88, 0.36], [0.98, 0.39]], 5],
+        [[[0.97, 0.84], [0.89, 0.88], [0.87, 0.95], [0.93, 1.02], [0.98, 1.03]], 4.4],
+      ]
+      for (let i = -1; i <= 5; i++) {
+        for (const [points, wide] of lines) sweep(points, wide, i * step)
+        yield
+      }
+      for (const [y, l, c] of [[0, 13, '#96592f'], [2, 2, '#b9814e'], [13, 3, '#472412'], [16, 4, '#b9814e'], [20, 2, '#472412']]) {
         rect(0, y, w, l, c)
         rect(0, h - y - l, w, l, c)
       }
@@ -251,14 +271,25 @@ export function textiles(surface) {
         const a = (i + 0.5) * tau / n, q = 1 + 0.08 * cos(4 * a), flip = (sin(a) > 0) !== (cos(a) > 0)
         acanthus(w / 2 + rx * q * cos(a), h / 2 + ry * q * sin(a), s, a + (flip ? lean : -lean), flip, c, black)
       }
-      dot(w / 2, h / 2, 88, black, 44)
-      for (let i = 0; i < 14; i++) {
-        const a = i * tau / 14
-        leaf(w / 2 + 66 * cos(a), h / 2 + 32 * sin(a), 14, a, i % 2 ? cream : gold)
-        flower(w / 2 + 44 * cos(a + 0.2), h / 2 + 21 * sin(a + 0.2), 6, 5, i % 2 ? '#c46a3c' : cream, black, i)
+      // A pointed cartouche, its cream frame scalloped like the scrolls.
+      const cartouche = (rx, ry, c, wave) => poly(Array.from({ length: 120 }, (_, i) => {
+        const a = i * tau / 120, q = (abs(cos(a)) ** 1.25 + abs(sin(a)) ** 1.25) ** -0.8 * (1 + wave * abs(sin(a * 7)))
+        return [w / 2 + rx * q * cos(a), h / 2 + ry * q * sin(a)]
+      }), c)
+      for (const [rx, ry, c, wave] of [[116, 62, black, 0.11], [111, 58, cream, 0.11], [84, 42, black, 0.05], [80, 39, '#8a3a1d', 0.05]]) cartouche(rx, ry, c, wave)
+      for (const s of [-1, 1]) {
+        for (const t of [-0.7, 0, 0.7]) leaf(w / 2 + s * 58 + s * 10 * cos(t), h / 2 + 12 * sin(t), 12, (s > 0 ? 0 : PI) + s * t, t ? gold : cream, black)
+        for (const q of [-1, 1]) {
+          leaf(w / 2 + s * 24, h / 2 + q * 22, 11, s * q * 0.5 + (s > 0 ? 0 : PI), cream, black)
+          leaf(w / 2 + s * 95, h / 2 + q * 14, 10, q * s * 0.6, gold, black)
+        }
+        flower(w / 2 + s * 38, h / 2, 8, 5, gold, black, s)
+        // Crowns of leaves stand above and below it.
+        for (const t of [-0.8, -0.4, 0, 0.4, 0.8]) for (const [r, c] of [[25, black], [21, abs(t) === 0.4 ? gold : cream]])
+          leaf(w / 2 + 20 * sin(t), h / 2 + s * (52 + 20 * cos(t)), r - 6 * abs(t), s * (PI / 2 - t), c)
       }
-      flower(w / 2, h / 2, 21, 9, cream, rust)
-      flower(w / 2, h / 2, 11, 6, rust, gold)
+      flower(w / 2, h / 2, 20, 8, black, black)
+      flower(w / 2, h / 2, 17, 8, cream, rust)
       for (const s of [-1, 1]) sprig(w / 2 + s * 186, h / 2, 24, s > 0 ? 0 : PI, cream, gold)
       frame(w, h, [[12, '#7b371c', 24], [2, '#4d1f10', 4], [24, '#e0b98c', 2.5], [28, black, 3]])
       around(w, h, 14, 20, (x, y, a) => at(x, y, a, 0.78, () => line('M2 7 V-6 H18 V3 H9 V-1 M18 7 H26', '#e8caa0', 2.4)))
@@ -308,19 +339,19 @@ export function textiles(surface) {
             leaf(x, y, 10.5, k * 1.9, pale)
             leaf(x, y, 8, k * 1.9, k % 3 ? mid : dark)
           }
-          rose(50, 48, 30, 0.4)
-          ring(140, 34, 24, 0.2)
-          ring(20, 116, 23, 1)
-          ring(108, 104, 24, 2)
-          pair(158, 98, 27, 0.1)
-          paisley(72, 158, 29, -0.7, false)
-          paisley(126, 160, 27, 3.6, true)
-          rose(182, 168, 22, 1.1)
+          rose(50, 48, 36, 0.4)
+          ring(140, 34, 29, 0.2)
+          ring(16, 116, 27, 1)
+          ring(108, 102, 28, 2)
+          pair(162, 98, 33, 0.1)
+          paisley(72, 158, 35, -0.7, false)
+          paisley(128, 162, 33, 3.6, true)
+          rose(184, 170, 27, 1.1)
           ring(14, 188, 16, 0.6)
           ring(192, 66, 15, 0)
-          paisley(78, 92, 17, 1.9, true)
+          paisley(74, 98, 19, 1.9, true)
           rose(150, 196, 14, 0.7)
-          pair(100, 14, 18, 1.5)
+          pair(98, 12, 22, 1.5)
         })
       })
       thread(w, h, true, 0.05)
@@ -351,8 +382,9 @@ export function textiles(surface) {
     })
 
     // Bronze curtains of the lounge, woven tone on tone.
-    cell('bronze', '#94744a', (w, h) => {
-      const soft = '#a48357', deep = '#7f6139', step = w / 3
+    cell('bronze', '#8c6746', (w, h) => {
+      const soft = '#99744e', deep = '#7f5b3b', step = w / 3
+      for (let i = 0; i < 900; i++) rect(rand() * w, rand() * h, 14 + rand() * 60, 1.4, i % 2 ? '#a9825a30' : '#5e402830')
       for (let i = -1; i < 4; i++) {
         const run = t => [(i + 0.5) * step + 20 * sin(t * tau * 3 + i * 2), h * t]
         ribbon(run, () => 3, deep, 60)
@@ -378,7 +410,7 @@ export function textiles(surface) {
       }
     })
     // The writing table and the old bentwood chairs.
-    cell('teak', '#a06a44', veneer('#4d2a16', '#d59b67'))
+    cell('teak', '#a86f46', veneer('#6a3c20', '#d29a68'))
     cell('kilim', '#c39a63', (w, h) => {
       for (let i = 0; i < 10; i++) rect(0, i * 26, w, [13, 6, 18][i % 3], ['#8a4a2c', '#e2c58e', '#5c3a27', '#d9893c'][i % 4])
       for (let i = 0; i < 10; i++) for (let j = 0; j < 5; j++) poly([[i * 26, 12 + j * 52], [13 + i * 26, 3 + j * 52], [26 + i * 26, 12 + j * 52], [13 + i * 26, 21 + j * 52]], j % 2 ? '#f0dcae' : '#4d2f22')
