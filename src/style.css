@@ -732,11 +732,6 @@ dialog p {
 dialog a {
   color: #ffdc93;
 }
-.copyright {
-  display: flex;
-  gap: 11px;
-  align-items: center;
-}
 dialog.controls {
   width: min(95vw, 690px);
 }
@@ -815,16 +810,6 @@ dialog.controls {
   .sheet {
     grid-template-columns: 1fr;
   }
-}
-.copyright {
-  font-size: 12px;
-  margin-bottom: 4px;
-}
-.copyright img {
-  width: 48px;
-  height: 37px;
-  border-radius: 4px;
-  object-fit: cover;
 }
 .tvView {
   position: fixed;

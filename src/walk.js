@@ -31,6 +31,7 @@ import { centralObstacles, iceLevel, onRink } from './centralPlan.js'
 import { creekObstacles } from './creekPlan.js'
 import { cornerHuts, dormId, dormPorch } from './crossroads.js'
 import { elevations } from './frontage.js'
+import { litterObstacles } from './litterPlan.js'
 import { gardenObstacles } from './pondGardens.js'
 import { hospitalId, hospitalObstacles } from './hospitalPlan.js'
 import { restHouseId, restHouseObstacles } from './restHousePlan.js'
@@ -237,6 +238,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   if (data.buildings.some(([id]) => id === schoolId))
     for (const barrier of [...stadiumObstacles(), ...schoolFrontObstacles()]) index(barrier)
   const seats = addLandings(data, terrain ?? (() => 0), (ring, top, winter) => index({ ring, top, winter }))
+  for (const item of litterObstacles(data)) index(item)
   for (const rail of handrails) index(rail)
   if (data.buildings.some(([id]) => id === formerToiletsId)) {
     for (const { ring } of stationRails) index({ ring, height: .96 })

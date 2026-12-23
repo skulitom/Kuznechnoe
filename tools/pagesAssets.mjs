@@ -39,7 +39,7 @@ export { print }
 // with the script, which would otherwise have to arrive first.
 export const firstFiles = packed => [
   'geo/town.json', 'geo/far.bin', ...Object.keys(layouts).map(name => `geo/${name}.packed.bin`),
-  ...paints.map(name => name === 'town' ? 'photos/town.jpg' : texturePath(name, true, packed)),
+  ...paints.map(name => texturePath(name, true, packed)),
 ]
 
 // Cut the needed parts out of a picture and put them side by side.
@@ -74,8 +74,8 @@ export async function pagesAssets(dir, packed) {
     const source = await strip(name, join(dir, texturePath(name, false)))
     // The small windows are cheap to keep exactly as they are in the photograph.
     await sharp(source).webp(name === 'school' ? { lossless: true, quality: 100, effort: 6 } : { quality: 85, alphaQuality: 100 }).toFile(join(dir, texturePath(name, true)))
+    await unlink(join(dir, texturePath(name, false)))
   }
-  await unlink(join(dir, texturePath('spruces', false)))
   // Older browsers still get the WebP of these.
   for (const name of packed) await copyFile(join('packed', name + '.avif'), join(dir, texturePath(name, true, [name])))
   // Limit concurrent full-resolution decodes on small CI runners.
@@ -93,7 +93,7 @@ export async function pagesAssets(dir, packed) {
   await Promise.all([encode(), encode()])
 
   // The scroll strip is only 160 CSS pixels wide per tile. Leave the full
-  // photographs untouched for the gallery, credits and projected facades.
+  // pictures untouched for the gallery.
   const previews = join(dir, 'previews')
   await mkdir(previews, { recursive: true })
   for (const id of new Set(places.map(place => place.photos[0]))) {

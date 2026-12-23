@@ -735,7 +735,7 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
     [26.7, 47.77, 10.76],
     [10.23, 43.58, 15.13],
     [-34.7, 38.51, 5.87],
-    [-8.1, 13.3, 9.7],
+    [-13.44, 12.61, 9.7],
     [31.6, 48.4, 12.2],
   ]) {
     const [x, z] = shopPoint(u, w)

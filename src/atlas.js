@@ -5,6 +5,7 @@ import { thicket } from './churchThicket.js'
 import { markerColor } from './partyPlayers.js'
 import { cutThroughs } from './pioneerGreen.js'
 import { shopBays, shopWalks } from './shopApproaches.js'
+import { pavedYards } from './litterPlan.js'
 import { mapStadium } from './stadiumSurface.js'
 import { basin, potRings, courtPaving, beds } from './fountainPlan.js'
 import { yardLane, yardTracks, yardFences, novSheds, workshopRows } from './novYards.js'
@@ -248,6 +249,7 @@ export function atlas(canvas, data, H) {
       }
       for (const path of cutThroughs) stroke(path, '#f6e3bf', 1.03)
       for (const [path, width] of shopWalks) stroke(path, '#f6e3bf', width)
+      if (s > 1.6) for (const [path, width] of pavedYards(data)) stroke(path, '#ddd6ce', width)
       for (const ring of stopBay) fill(ring, '#fffef2')
       for (const { apron, pad, stop } of centrePlatforms) {
         for (const bay of apron) fill(bay, '#a8a4a0')

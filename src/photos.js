@@ -1,8 +1,8 @@
-import { asset, photoURL } from './assets.js'
+import { asset } from './assets.js'
 import { sceneOutput } from './sceneOutput.js'
 import * as T from 'three'
 import { english, tr } from './language.js'
-import { credit, photos } from './places.js'
+import { credit } from './places.js'
 const streetPhotos = [
   [
     'Пионерская улица',
@@ -107,11 +107,8 @@ export function sources() {
     <p>Contains modified Copernicus Sentinel data 2025. <a href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM">Terrain</a> produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</p>
     <p>The licensor, entities in charge of the Copernicus programme and those delivering the data assume no liability for the elevation model.</p>
     <h3>${tr('Фотографии', 'Photographs')}</h3>
-    <p>${tr(`Снимки взяты с Викисклада. Нажмите на имя автора, чтобы открыть оригинал. На карточках памятника, магазинов, пляжа, железнодорожных переходов, подстанции, школы, дворов и жилых домов, фундамента, мостика, катка и скалы показаны виды модели. В галерее школы есть фотография прежнего здания.`, `Wikimedia Commons. Select an author for the original file. The stonemason, supermarket, beach, crossings, substation, Yubileynaya 9, school, Vulkan, brick courtyards, station houses, Gagarina, Novostroyek, Solnishko, forest ruins, footbridge, hockey rink, Yubileynaya courtyard and granite hill previews are renders of this model. The school gallery also shows the former building.`)}</p>
+    <p>${tr(`На карточках мест показаны виды модели, снятые прямо в игре. Настоящие фотографии использованы только как текстуры стен и образцы для измерений. Нажмите на имя автора, чтобы открыть оригинал.`, `The place cards show views of the model, taken inside the game. Real photographs are used only as wall textures and as references to measure from. Select an author for the original file.`)}</p>
     <p>${tr(`Для фасадов Дома культуры и вокзала использованы фрагменты исходных фотографий. Фасад вокзала (${photoCredit('station')}) и кабина поезда (${photoCredit('train')}) распространяются на условиях CC BY-SA 3.0. Кладка и отражения в окнах жилых домов взяты со снимков ${photoCredit('town')} и ${photoCredit('school')}. Снимок Дома культуры также послужил образцом для моделирования гранитного бюста и передачи светотени на лице. Невидимые на фото стены и расположение отдельных окон воссозданы приблизительно.`, `The House of Culture and station use projected sections of the original photos as textures. The station façade from ${photoCredit('station')} and the train cab from ${photoCredit('train')} are adapted under the same CC BY-SA 3.0 licence. The residential model uses samples of brickwork and window reflections from ${photoCredit('town')} and ${photoCredit('school')}. The hall photograph also informed the carved features and shading of the granite bust. Unseen walls and individual window layouts are inferred.`)}</p>
-    ${Object.keys(photos)
-      .map((k) => '<div class="copyright"><img src="' + photoURL(k) + '" alt="">' + photoCredit(k) + '</div>')
-      .join('')}
     ${streetCredits()}
     <p>${tr(`Фрагменты снимков обрезаны, выправлены по перспективе и объединены в текстуры фасадов, окон и уличных объектов. Фотографии и их переработки доступны по лицензии <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.`, `Cropped, perspective corrected and combined across walls, windows and street fixtures. Photos and adapted artwork under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.`)}</p>
     <h3>${tr('Материалы и программы', 'Materials and software')}</h3>

@@ -98,6 +98,7 @@ import { cans, isCan, nozzles } from './sprayPlan.js'
 import { fireworks, nearbyThing } from './fireworks.js'
 import { tossPlay } from './toss.js'
 import { openings } from './bins.js'
+import { newOpenings } from './litterPlan.js'
 import { campfirePlay, stokeTime } from './campfire.js'
 import { along, askFor } from './tossPlan.js'
 import { drawnGround } from './surfaces.js'
@@ -139,7 +140,7 @@ import { captureMouse, mouseLook, walkLens } from './mouseLook.js'
 import { atlas } from './atlas.js'
 import { mapGuide } from './mapGuide.js'
 import { english, toggleLanguage, t, tr, nameOf, labelOf, streetName } from './language.js'
-import { places, credit } from './places.js'
+import { places } from './places.js'
 import { pondPanorama } from './forestPondPlan.js'
 import { sources, sphereViewer } from './photos.js'
 import { controlSheet } from './controls.js'
@@ -407,7 +408,8 @@ function gallery(p, i = 0) {
   const id = p.photos[i],
     many = p.photos.length > 1,
     caption = {
-      school: t('Earlier school building'),
+      'church-porch': tr('Вход в храм', 'Church porch'),
+      train: tr('Электропоезд ЭТ2МЛ-078', 'Electric train ET2ML-078'),
       'granite-strip': tr('Поляна у двух прудов', 'Clearing by the two ponds'),
       'pine-rows': tr('Сосны и тропы сверху', 'Pine rows and paths from above'),
       'pine-fork': tr('Песчаная развилка', 'Sandy fork'),
@@ -441,8 +443,8 @@ function gallery(p, i = 0) {
     }[id] ?? nameOf(p)
   dialog(
     `<img class="hero" src="${photoURL(id)}" alt="${caption}">
-    <div class="caption"><div><b>${caption}</b><small>${credit(id, english)}</small></div>
-    ${many ? btn('previous', ChevronLeft, 'Previous photograph') + btn('next', ChevronRight, 'Next photograph') : ''}</div>`,
+    <div class="caption"><div><b>${caption}</b><small>${tr('Трёхмерная реконструкция', '3D reconstruction')}</small></div>
+    ${many ? btn('previous', ChevronLeft, 'Previous picture') + btn('next', ChevronRight, 'Next picture') : ''}</div>`,
     'gallery',
   )
   if (many) {
@@ -1120,7 +1122,7 @@ function stepBack() {
 }
 function switchMode(mode, capture = true) {
   if (!world && mode !== 'map') {
-    tell('3D needs WebGL 2. The map and photos are available.')
+    tell('3D needs WebGL 2. The map and pictures are available.')
     return
   }
   if (mode === 'photo') {
@@ -1863,7 +1865,7 @@ function detail(p) {
   const nearby = p.nearby && places.find((place) => place.id === p.nearby)
   const ref = refs[p.id]?.[0]
   bar.className = 'detail glass'
-  bar.innerHTML = `<button id="photo" aria-label="${tr('Увеличить фото', 'Enlarge photo')} · ${nameOf(p)}">
+  bar.innerHTML = `<button id="photo" aria-label="${tr('Увеличить картинку', 'Enlarge picture')} · ${nameOf(p)}">
     <img src="${photoURL(p.photos[0])}" alt="${nameOf(p)}">${icon(Scan, 17)}</button>
     <section><h2>${tr(p.shortRu, p.name)}</h2>${!english && p.shortRu === p.ru ? '' : `<small lang="ru">${p.ru}</small>`}<p>${tr(p.aboutRu, p.about)}</p>
     <div class="actions">
@@ -2816,7 +2818,7 @@ async function start() {
       friends.throwSnowball(speed)
       return true
     },
-    friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: world ? openings(world.terrain, data.roads) : [] })
+    friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: world ? openings(world.terrain, data.roads, newOpenings(data)) : [] })
   chart = atlas(map, data, H)
   guide = mapGuide(places, chart, icon, result => {
     if (result && selected) el('close').click()
