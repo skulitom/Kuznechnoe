@@ -5,7 +5,6 @@ import { onLakeFloor, onLakePlots } from './zaozyornayaPlan.js'
 import { onLadozhskaya, onLadozhskayaFloor } from './ladozhskayaPlan.js'
 import { bendClearing, onBendPaving } from './railBendPlan.js'
 import { inCrossingYard } from './crossingYard.js'
-import { piece } from './sceneAssets.js'
 import { onPioneerPaving, hallMeadow } from './pioneerGreen.js'
 import { inCourt } from './fountainPlan.js'
 import { byYard } from './novYards.js'
@@ -22,16 +21,16 @@ import { minerals } from './granite.js'
 import { onEastSite } from './novostroyekPlan.js'
 import { onShopBay } from './shopApproaches.js'
 import { kniClearing } from './kniPlan.js'
-import { bareTrees } from './bareTrees.js'
 import { inSlices } from './frameBudget.js'
 import { forestFloor } from './treeShade.js'
 import { litterMap, fallenLeaves, driftingLeaves } from './forestFloor.js'
 import { groveGLSL } from './creekWood.js'
 import { trackMargin } from './forestPlan.js'
-import { branchAtlas, drawCrowns, drawShoots } from './branchAtlas.js'
+import { branchAtlas } from './branchAtlas.js'
 import { fireweed } from './plantAtlas.js'
-import { nearbyTrees, treeLimits, detailGLSL, breezeGLSL } from './treeDetail.js'
-import { stemPixels, plantTree, plantShrub, treeProjection, heldAt, raised, variationGLSL } from './treePlacement.js'
+import { nearbyTrees, treeLimits, detailGLSL, breezeGLSL, woodGLSL } from './treeDetail.js'
+import { plantTree, plantShrub, treePose, heldAt, raised, variationGLSL } from './treePlacement.js'
+import { brightest, treeViews, viewGLSL } from './treeViews.js'
 import { clearing, onExercisePad } from './centralPlan.js'
 import { inGrocer } from './grocerPlan.js'
 import { inPlots } from './upperPlots.js'
@@ -1100,53 +1099,14 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
 
 // Paint a small atlas of layered branches. The instanced crowns lean toward
 // overhead cameras, keeping a full silhouette at high viewing angles.
-function canopy(spruces, leaves, crowns = null) {
-  let c = document.createElement('canvas')
-  c.width = 2048
-  c.height = crowns ? 2048 : 1536
-  // Only the summer atlas supplies conifers. In the bare atlas their dark trunk
-  // bases would bleed over distant birch tips when mipmapped against the sky, so
-  // that row holds the bare shoots of the crowns, which stay clear of its edge.
-  if (crowns) {
-    const ctx = c.getContext('2d', { willReadFrequently: true })
-    drawCrowns(ctx, crowns.image)
-    ctx.translate(0, 512)
-    for (const [i, stem] of [248, 244, 132, 216].entries()) {
-      const width = i === 2 ? 244 : 386, part = piece('spruces', i, spruces), w = part[2]
-      ctx.drawImage(spruces, ...part, i * 512 + 256 - (stem / w) * width, 0, width, 510)
-    }
-    for (let i = 0; i < 4; i++) {
-      ctx.save()
-      ctx.translate(i * 512, 512)
-      // Layer extra foliage without creating a second, off-axis stump.
-      if (i !== 1) {
-        const stem = 10 + (stemPixels[i] / 768) * 492
-        const left = stem - (stemPixels[i % 2] / 768) * 368
-        ctx.drawImage(leaves, 768 * (i % 2), 0, 768, 768, left, 83, 368, 424)
-      }
-      ctx.drawImage(leaves, 768 * i, 0, 768, 768, 10, 6, 492, 505)
-      ctx.translate(0, 512)
-      // The first and last cell contain loose sprays of leaves. Give them
-      // a connected centre where the branches meet the stem.
-      if (i === 0 || i === 3) ctx.drawImage(leaves, 768, 768, 768, 768, 31, 45, 450, 467)
-      ctx.drawImage(leaves, 768 * i, 768, 768, 768, 3, 2, 506, 508)
-      ctx.restore()
-    }
-  }
-  const tex = new T.CanvasTexture(c)
-  tex.colorSpace = T.NoColorSpace
-  return tex
-}
 export function forest(
   scene,
   trees,
   H,
   season,
   small,
-  spruces,
   software,
   roads,
-  leaves,
   plants,
   overcast,
   exposed,
@@ -1286,7 +1246,7 @@ export function forest(
   // town trees. Never give those a second stem or a root-level fern.
   const forestCount = pos.length / 4
   const planted = [], near = []
-  for (const [x, z, h, k, lift = 0, crowns, share] of plants.trees) {
+  for (const [x, z, h, k, lift = 0, crowns, share, own] of plants.trees) {
     const rooted = !crowns && k < 4 && lift <= 0.5
     if (
       onCentreBay(x, z, 2) || onBendPaving(x, z, 1) ||
@@ -1314,7 +1274,7 @@ export function forest(
         colour.push(8 + ((k + j) % 4), hue, (value + j * 0.23) % 1, heldAt(hold))
       }
     } else {
-      const hue = rand(), shade = rand(), variation = rand()
+      const drawn = rand(), hue = own ?? drawn, shade = rand(), variation = rand()
       if (k >= 4) {
         // Foliage attached to a particular twig, in the model's own frame.
         pos.push(x, H(x, z) + lift, z, h)
@@ -1358,7 +1318,6 @@ export function forest(
 
   // In late autumn the poplars lose their leaves before some of the
   // smaller garden trees. Use the same silhouettes in the shadow pass.
-  const bareAtlas = { value: null }
   const defoliation = variationGLSL + `float leafless(vec4 base,vec4 species,vec3 season){
     if(species.x<3.5||species.x>11.5)return 0.;
     if(season.z>.5)return 1.;
@@ -1369,7 +1328,7 @@ export function forest(
   }`
   const foliageGLSL = defoliation + `
     vec3 treeTint(vec4 base,vec4 species,float leaf,vec3 season) {
-      vec3 pine=mix(vec3(.023,.072,.048),vec3(.129,.208,.084),species.y);
+      vec3 pine=mix(vec3(.018,.054,.033),vec3(.098,.156,.06),species.y);
       vec3 birch=mix(vec3(.047,.147,.046),vec3(.219,.354,.087),species.y);
       birch=mix(birch,vec3(.27,.49,.101),season.x*.62);
       birch=mix(birch,mix(vec3(.38,.070,.011),vec3(.71,.37,.038),species.z),season.y);
@@ -1406,20 +1365,24 @@ export function forest(
   const updateDetail = nearbyTrees(scene, geom, shade, uniforms, branches, foliageGLSL, treeGround, clear, {
     forestCount, range,
   })
+  // Far away, each of them is a picture of the same solid tree.
+  const views = treeViews({ ...updateDetail.shader, shapes: updateDetail.shapes, small })
+  const pictures = { trees: { value: views.leafy }, bareTrees: { value: views.bare }, frames: { value: views.frames } }
   const mat = new T.ShaderMaterial({
-    uniforms: { trees: { value: canopy(spruces, leaves, branches) }, bareAtlas, ...uniforms },
+    uniforms: { ...pictures, ...uniforms },
+    alphaToCoverage: true,
     vertexShader: `
       attribute vec4 base,species;
-      varying float deciduous, frost;
       ${foliageGLSL}
-      ${treeProjection}
+      ${treePose}
+      ${viewGLSL}
       ${detailGLSL}
       ${breezeGLSL}
       attribute float treeLimit;
-      varying vec3 toEye,vViewPosition;
-      varying float detail;
       uniform vec3 season;
-      varying vec2 tex;varying vec3 tint;varying float haze;varying float leaf; varying float highCrown;
+      varying vec3 toEye,vViewPosition,one,other,tint;
+      varying vec2 spot,cell;
+      varying float detail,between,rise,bare,form,raised,snow,haze;
       void main(){
         vec3 d=cameraPosition-base.xyz;
         float far=length(d);
@@ -1428,120 +1391,81 @@ export function forest(
         }
         detail=treeDetail(base.xyz,treeLimit);
         if(detail>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
-        highCrown=float(base.x>1057.&&base.x<1117.&&base.z> -50.&&base.z< -6.&&species.x>7.5&&base.y>28.);
-        bool bough=species.x>11.5;
-        leaf=bough?0.:step(3.5,species.x);
-        if(bough)highCrown=-1.;
-        deciduous=leafless(base,species,season);
-        vec3 point=treeVertex(base,species,position.xy,deciduous,tex);
+        bare=leafless(base,species,season);
+        form=float(formOf(base,species));
+        raised=form<3.5?step(1.5,species.w):0.;
+        vec3 point=treeVertex(base,species,position.xy,bare,spot,cell,one,other,between,rise);
         if(far<120.){
           float bend=position.y*base.w*(1.-smoothstep(60.,120.,far));
-          point.xz+=vec2(1.,.42)*gust(base.xz)*bend*(species.x>7.5?.028:.011);
+          point.xz+=vec2(1.,.42)*gust(base.xz)*bend*(form>3.5?.028:.011);
         }
         toEye=cameraPosition-point;
         vec4 view=viewMatrix*vec4(point,1.);
         vViewPosition=-view.xyz;
         gl_Position=projectionMatrix*view;
-        // Snow clings unevenly to the tips, especially on the short pines.
-        frost=mix(.13,.82,variationOf(species.w))*smoothstep(.8,9.,base.w);
-        tint=treeTint(base,species,leaf,season);
-        if(base.x< -625. && base.x> -1045. && base.z< -1160. && base.z> -1570.)frost*=.44;
+        tint=treeTint(base,species,form>6.5?0.:step(3.5,species.x),season);
+        snow=form<1.5||form>6.5?season.z*mix(.13,.82,variationOf(species.w)):0.;
         haze=1.-exp(-pow(far*.00040,2.35));
       }`,
     fragmentShader: `
-      varying vec2 tex;varying vec3 tint;varying float haze;varying float leaf; varying float highCrown;
-      uniform sampler2D trees,bareAtlas; varying float deciduous, frost;
-      ${detailGLSL}
-      varying vec3 toEye,vViewPosition;
-      varying float detail;
+      uniform sampler2D trees,bareTrees;
       uniform float overcast;
-      uniform vec3 season;
+      varying vec3 toEye,vViewPosition,one,other,tint;
+      varying vec2 spot,cell;
+      varying float detail,between,rise,bare,form,raised,snow,haze;
+      ${detailGLSL}
+      ${woodGLSL}
       void main(){
         if(detail>0. && treeDither(gl_FragCoord.xy)<detail)discard;
-        bool bare=deciduous>.5;
-        vec4 t=bare?texture2D(bareAtlas,tex):texture2D(trees,tex*vec2(1.,.75));
-        if(t.a<(bare?.118:.36))discard;
-        if(highCrown<-.5){
-          vec2 local=fract(tex*vec2(4.,3.));
-          if(local.y<.62){
-            // Feather lower boughs with the actual needle silhouette of
-            // the tree above. No straight bottom edge on a hanging branch.
-            float edge=texture2D(trees,vec2(tex.x,(2.962-1.59*(local.y-.27))/4.)).a;
-            float broken=texture2D(trees,vec2(tex.x+.011,(2.968-1.03*(local.y-.27))/4.)).a;
-            float weight=smoothstep(.39,.62,local.y);
-            if(mix(edge*.78+broken*.42,1.,weight)<.46 || local.y<.296)discard;
-          }
-        }
-        if (highCrown>.5) {
-          vec2 crown=fract(tex*vec2(4.,3.))-.5;
-          if(length(crown*vec2(1.,1.27))>.355+t.g*.23)discard;
-        }
         // Only clear the part of the card brushing the camera.
         if(gl_FragCoord.w>1. && treeDither(gl_FragCoord.xy)>=smoothstep(.28,.95,length(toEye)))discard;
-        float brightness=mix(clamp(.12+t.g*1.95,.18,1.7),clamp(.045+t.g*1.53,.08,1.1),leaf);
-        vec3 c=tint*pow(brightness,1.95)*1.72;
-        if(tex.y>1.) {
-          float level=fract(tex.y*3.);
-          float tone=t.g/max(.5,t.a);
-          c=t.r>t.g?vec3(.052,.038,.024):tint*(.19+1.42*tone*tone)*(.41+.8*level);
-        }else if(t.r>t.b+.04 && t.r>t.g+.009 && tex.y>.333 && leaf>.5){
-          float bark=smoothstep(.5,.6,tex.y);
-          float pale=step(fract(tex.x*4.),.98)*step(tex.x,.5);
-          c=t.rgb*t.rgb*mix(vec3(1.05),vec3(3.8,4.75,5.3),pale*(1.-bark));
-        }
-        // Bark at the foot of a spruce should not inherit the needle tint.
-        if(leaf<.5 && highCrown==0.){
-          float trunk=1.-smoothstep(.019,.031,abs(fract(tex.x*4.)-.5));
-          c=mix(c,t.rgb*t.rgb*vec3(1.43,1.03,.87),trunk*(1.-smoothstep(.695,.80,tex.y)));
-        }
-        if(tex.y<.333)c*=vec3(.61,.77,.59)*(.36+smoothstep(.0,.28,tex.y));
-        c*=mix(vec3(1.),vec3(.49,.545,.57),overcast);
-        c=mix(c,vec3(.58,.65,.69)*brightness*brightness,season.z*frost*smoothstep(.54,1.12,brightness));
-        if(bare) {
-          // Mip levels include some transparent texels between thin twigs.
-          vec3 bark=min(t.rgb/max(.57,t.a),t.rgb*1.24);
-          c=pow(min(bark,vec3(.93)),vec3(2.1))*mix(vec3(.83,.81,.79),vec3(.61,.66,.73),overcast);
-          c=mix(c,vec3(.42,.45,.47),.142*(1.-t.a));
-        }
-        if(highCrown==0. && tex.y>.334 && tex.y<1.){
-          float aboveFoot=fract(tex.y*3.);
-          c*=.52+.48*smoothstep(.014,.132,aboveFoot);
-        }
-        float coverage=bare?smoothstep(.112,.53,t.a):1.;
+        vec3 view=treeDither(gl_FragCoord.yx+vec2(31.,17.))<between?other:one;
+        vec2 at=view.xy+cell*vec2(mix(spot.x,1.-spot.x,view.z),spot.y);
+        vec2 dx=dFdx(spot)*cell, dy=dFdy(spot)*cell;
+        vec4 t=bare>.5?textureGrad(bareTrees,at,dx,dy):textureGrad(trees,at,dx,dy);
+        if(t.a<.1)discard;
+        t.rgb/=t.a;
+        vec3 leaf=tint*${brightest.toFixed(1)}*mix(1.,.742,overcast);
+        // Bushes are darker towards the ground, near and far alike.
+        if(form>5.5 && form<6.5)leaf*=vec3(.61,.77,.59)*(.5+.75*smoothstep(.1,.85,rise));
+        // Which wood it is. The trunk below a raised crown is dark, so no white birch goes on from it.
+        vec3 wood=twig/brightness(twig);
+        float white=form>1.5 && form<2.5?min(1.,t.b*1.4):0.;
+        if(raised>.5)t.g*=mix(1.3,.4,white);
+        else wood=mix(wood,vec3(1.03,.995,.9),white);
+        // Only the pine is orange higher up. A spruce stays grey-brown.
+        if(form<.5)wood=mix(wood,vec3(1.8,.78,.34),smoothstep(.17,.61,rise));
+        else if(form<1.5)wood=vec3(1.14,.98,.8);
+        wood*=mix(1.,mix(.8,.59,white),overcast);
+        vec3 c=sqrt(leaf)*t.r+sqrt(wood)*t.g;
+        c*=c;
+        c=mix(c,snowOnNeedles,snow*t.b);
+        c*=underCloud(overcast);
         vec4 diffuseColor=vec4(c,1.);
-        gl_FragColor=vec4(mix(c,vec3(.69,.81,.87),haze),coverage);
+        gl_FragColor=vec4(mix(c,vec3(.69,.81,.87),haze),t.a);
         #include <colorspace_fragment>
       }`,
   })
   mat.userData.streetObjects = true
-  mat.map = mat.uniforms.trees.value
-  mat.alphaTest = 0.31
   mat.shadowSide = T.DoubleSide
-  // Let the light see the same alpha-tested silhouettes as the main camera.
-  const depth = new T.MeshDepthMaterial({
-    depthPacking: T.RGBADepthPacking,
-    map: mat.uniforms.trees.value,
-    alphaTest: 0.49,
-  })
+  // Let the light see the same silhouettes as the main camera.
+  const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: views.leafy, alphaTest: 0.4 })
   depth.onBeforeCompile = (s) => {
-    s.uniforms.season = season
-    s.uniforms.bareAtlas = bareAtlas
+    Object.assign(s.uniforms, pictures, { season })
     s.fragmentShader =
-      'uniform sampler2D bareAtlas; varying float deciduous;\n' +
-      s.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-      diffuseColor *= deciduous>.5 ? texture2D(bareAtlas,vMapUv) : texture2D(map,vMapUv*vec2(1.,.75));
-    `,
-      )
+      'uniform sampler2D trees,bareTrees; varying vec2 at; varying float bare;\n' +
+      s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor*=bare>.5?texture2D(bareTrees,at):texture2D(trees,at);')
     s.vertexShader =
-      defoliation + treeProjection +
-      'uniform vec3 season; attribute vec4 base,species; varying float deciduous;\n' +
+      defoliation + treePose + viewGLSL +
+      'uniform vec3 season; attribute vec4 base,species; varying vec2 at; varying float bare;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
-      deciduous=leafless(base,species,season);
-      vec3 transformed=treeVertex(base,species,position.xy,deciduous,vMapUv);
+      vec3 one,other; vec2 spot,cell; float between,rise;
+      bare=leafless(base,species,season);
+      vec3 transformed=treeVertex(base,species,position.xy,bare,spot,cell,one,other,between,rise);
+      if(between>.5)one=other;
+      at=one.xy+cell*vec2(mix(spot.x,1.-spot.x,one.z),spot.y);
     `,
       )
   }
@@ -1552,38 +1476,18 @@ export function forest(
   }
   // The camera and the directional light see the same seasonal silhouette.
   let previous = 0
-  bareAtlas.value = mat.map
-  // Idle work and the season menu share one iterator. An immediate
-  // selection or a co-op change can finish it synchronously.
-  function* winterTrees() {
-    const texture = canopy(spruces, leaves)
-    // Painted in memory, each batch costs its own time. The GPU would keep
-    // every stroke for the first winter frame and stop there for a second.
-    const sheet = texture.image.getContext('2d', { willReadFrequently: true })
-    drawShoots(sheet, branches.image)
-    yield
-    yield* bareTrees(sheet)
-    bareAtlas.value = texture
-  }
-  const winter = winterTrees()
-  let preparing = false
-  function prepareSeasons() {
-    if (preparing || bareAtlas.value !== mat.map) return
-    preparing = true
-    inSlices(winter)
-  }
-  function refreshTrees(camera) {
+  function refreshTrees(camera, renderer) {
     updateDetail(camera)
     const next = season.value.z > 0.5 ? 2 : season.value.y > 0.5 ? 1 : 0
-    if (next === previous) return false
+    const fresh = views.take(renderer)
+    const bared = next > 0 && views.take(renderer, true)
+    if (next === previous) return fresh || bared
     previous = next
-    mat.alphaToCoverage = next !== 0
-    if (next && bareAtlas.value === mat.map) {
-      while (!winter.next().done) { /* finish before rendering either pass */ }
-    }
     return true
   }
-  return { refreshTrees, prepareSeasons, bushes, woods: treeIndex(geom.attributes.base.array, forestCount) }
+  // Leafless trees are photographed at the first need, or in a quiet moment before it.
+  const prepareSeasons = renderer => { views.take(renderer, true) }
+  return { refreshTrees, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount) }
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.

@@ -26,7 +26,8 @@ import { wheelOutline } from '../src/parkedCars.js'
 import { meadow, meadowPlots } from '../src/meadow.js'
 import { housing, plainHousing } from '../src/lampPosts.js'
 import { frameBudget, inSlices } from '../src/frameBudget.js'
-import { bareTrees } from '../src/bareTrees.js'
+import { treeShape } from '../src/treeDetail.js'
+import { cellOf, forms, frameOf, sheetSize, treeViews, viewsOf } from '../src/treeViews.js'
 import { woodland } from '../src/undergrowth.js'
 import { paintLater } from '../src/latePaint.js'
 import { drawLater, drawPart, nearestFirst, portions, prepareFacades, surfacesOf } from '../src/warmUp.js'
@@ -85,7 +86,7 @@ test('editing paths stay separate from the Pages build', () => {
   assert.equal(texturePath('ground', false), 'geo/ground.jpg')
   assert.equal(texturePath('ground', true), 'geo/ground.webp')
   assert.equal(texturePath('ground', true, ['ground']), 'geo/ground.avif')
-  assert.equal(texturePath('spruces', false), 'textures/spruces.png')
+  assert.equal(texturePath('foliage', false), 'textures/foliage.png')
   assert.equal(texturePath('school', false), 'textures/school.jpg')
   assert.equal(texturePath('foliage', true), 'textures/foliage.webp')
   assert.equal(texturePath('pioner13', true, ['pioner13']), 'textures/pioner13.jpg')
@@ -967,24 +968,49 @@ test('weather and lightning reuse shadow depths and retain water visibility resu
   assert.deepEqual(calls, ['light', 'full', 'full'])
 })
 
-test('an immediate winter selection finishes all eight tree cells once, even during menu preparation', async () => {
-  let cells = 0, painting = false
-  const ctx = {
-    save() { assert.equal(painting, false); painting = true },
-    restore() { assert.ok(painting); painting = false; cells++ },
-    translate() {}, beginPath() {}, rect() {}, clip() {}, scale() {}, moveTo() {}, lineTo() {}, stroke() {},
+test('each tree sheet is photographed once, and the leafless one waits until it is needed', () => {
+  let target = 'the screen', drawn = 0, blurred = 0
+  const renderer = {
+    autoClear: true, getRenderTarget: () => target, getClearColor: colour => colour.set(0x123456), getClearAlpha: () => .5,
+    setRenderTarget: next => { target = next }, setClearColor: (colour, alpha) => { renderer.background = [colour, alpha] }, clear() {},
+    render() { drawn++; if (target.texture.generateMipmaps) blurred++ },
   }
-  const atlas = bareTrees(ctx)
-  const prepared = inSlices(atlas)
-  assert.equal(painting, false)
-  assert.equal(cells, 0)
-  assert.equal(atlas.next().done, false)
-  assert.ok(cells < 8)
-  for (const _ of atlas) { /* the walk needs the rest now */ }
-  assert.equal(cells, 8)
-  await prepared
-  assert.equal(cells, 8)
-  assert.equal(painting, false)
+  const shapes = Array.from({ length: 11 }, (_, type) => treeShape(type))
+  const views = treeViews({ vertexShader: '', fragmentShader: '', uniforms: {}, shapes, small: true })
+  const pictures = bare => forms.reduce((n, form, i) => n + (bare && !form.sheds ? 0 : form.kinds.length * viewsOf(i)), 0)
+  assert.equal(views.take(renderer), true)
+  // Every picture is drawn large and then printed on the sheet.
+  assert.equal(drawn, 2 * pictures(false))
+  assert.equal(views.take(renderer), false)
+  assert.equal(views.take(renderer, true), true)
+  assert.equal(views.take(renderer, true), false)
+  assert.equal(drawn, 2 * (pictures(false) + pictures(true)))
+  assert.equal(blurred, 2, 'the smaller copies are made once for each sheet')
+  views.forget()
+  assert.equal(views.take(renderer), true, 'a lost graphics card asks for new pictures')
+  assert.deepEqual([target, renderer.autoClear, renderer.background[1]], ['the screen', true, .5])
+  // The solid trees keep their own shapes.
+  for (const { type } of forms) assert.ok(shapes[type].attributes.position.count && shapes[type].index)
+})
+
+test('the pictures of distant trees fill separate cells and hold the whole tree from every side', () => {
+  for (const bare of [false, true]) {
+    const [width, height] = sheetSize(bare), cells = []
+    for (const [i, form] of forms.entries()) for (const sort of form.kinds.keys()) for (let view = 0; view < viewsOf(i); view++) {
+      if (bare && !form.sheds) continue
+      const [x, y, w, h] = cellOf(i, view, bare, sort)
+      assert.ok(x >= 0 && y >= 0 && x + w <= width && y + h <= height, `${form.type} ${view}`)
+      for (const [a, b, c, d] of cells) assert.ok(x >= a + c || a >= x + w || y >= b + d || b >= y + h, `${form.type} ${view}`)
+      cells.push([x, y, w, h])
+    }
+  }
+  for (const { type } of forms) {
+    const shape = treeShape(type), { x: reach, y: low, z: high } = frameOf(shape), { position } = shape.attributes
+    for (let i = 0; i < position.count; i++) {
+      assert.ok(Math.hypot(position.getX(i), position.getZ(i)) < reach)
+      assert.ok(position.getY(i) > low && position.getY(i) < high)
+    }
+  }
 })
 
 test('water reuses short steps and small turns only until the next climb, zoom or refresh', () => {
