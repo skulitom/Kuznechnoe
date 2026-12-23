@@ -79,6 +79,7 @@ import { splashView } from './splashView.js'
 import { landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
+import { gripView } from './gripView.js'
 import { neighbourhoodCats } from './cats.js'
 import { skipEmpty, skipHidden, skipStill } from './stillScene.js'
 import { drawOrder } from './drawOrder.js'
@@ -415,7 +416,7 @@ export async function createWorld(canvas, townData, progress) {
     }
   }
   const tv = television(scene, camera), visitors = []
-  let showWave, showPoints, showSplash, stampWild, drawnAt = 0
+  let showWave, showPoints, showSplash, showGrip, stampWild, drawnAt = 0
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   // What is seen at a spot on the screen, or in the middle of the view.
   function sight(at) {
@@ -501,6 +502,9 @@ export async function createWorld(canvas, townData, progress) {
     showCrackers(crackers, state)
     if (state.wave) showWave ??= waveView(camera)
     showWave?.(state.wave)
+    const hang = mode === 'walk' && !at ? state.hang : null
+    if (hang) showGrip ??= gripView(scene, camera)
+    showGrip?.(hang, slot)
     const marks = points?.marks ?? []
     if (marks.length) showPoints ??= pointView(scene, camera, distance, reduced)
     showPoints?.draw(marks, slot, innerHeight, mode === 'walk' ? points?.hand : null, time)

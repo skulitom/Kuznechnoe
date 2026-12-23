@@ -44,14 +44,17 @@ export function findSeat(rows, s, surface, blocked, other) {
         .sort((a, b) => abs(a - along) - abs(b - along))[0]
       if (u == null) continue
     }
-    const spot = point((row.back ? 0.105 : 0.04) * side)
+    const y = row.y + u * (row.slope ?? 0), edge = row.edge ?? (row.back ? 0.105 : 0.04)
+    const spot = point(edge * side)
     // Check the approach only up to the bench's own collision margin.
     // Rows in a room only have a low table in front of them.
-    if (d > 1.1 && !row.room && blocked(spot.x + (s.x - spot.x) * 0.86 / d, spot.z + (s.z - spot.z) * 0.86 / d)) continue
-    const clear = ({ x, z }) => !blocked(x, z) && abs(row.y - surface(x, z) - 0.47) < 0.55
+    // On a deep slab the far side is further away than on a plank.
+    const near = 0.86 + (row.edge ? 2 * row.edge : 0)
+    if (d > near + 0.24 && !row.room && blocked(spot.x + (s.x - spot.x) * near / d, spot.z + (s.z - spot.z) * near / d)) continue
+    const clear = ({ x, z }) => !blocked(x, z) && abs(y - surface(x, z) - 0.47) < 0.55
     const exit = [point(side * 0.91), point(side * 1.16), { x: s.x, z: s.z }, point(-side * 0.94)].find(clear)
     if (!exit) continue
-    nearest = { ...spot, y: row.y, yaw: Math.atan2(sin(yaw), cos(yaw)), pitch: row.pitch, exit }
+    nearest = { ...spot, y, yaw: Math.atan2(sin(yaw), cos(yaw)), pitch: row.pitch, exit }
     if (row.winter != null) nearest.winter = row.winter
     range = d
   }

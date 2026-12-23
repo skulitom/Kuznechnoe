@@ -116,10 +116,10 @@ const links = [
     [898.2, -512.9], [905.5, -506.9], [907.7, -493.2]],
   ['farTurn', 'Marusya', 'paving', [890.3, -448.4]],
   ['homeStraight', 'Marusya', 'paving', [833.4, -447], [848.6, -441.6], [871.5, -432.9]],
-  // Follow the beach trail around the benches and volleyball net.
+  // Follow the beach trail around the granite, benches and volleyball net.
   ['Persik', 'picnic', 'grass', [-837.5, -1531.4]],
-  ['picnic', 'cabins', 'grass', [-846.4, -1524.7], [-840, -1521.6], [-822, -1523.2], [-813, -1524.4],
-    [-807, -1527.6], [-808, -1534.5]],
+  ['picnic', 'cabins', 'grass', [-846.4, -1524.7], [-840, -1524.8], [-832, -1523.5], [-822, -1523.2],
+    [-813, -1524.4], [-807, -1527.6], [-808, -1534.5]],
   ['cabins', 'Persik', 'grass', [-810, -1544.2], [-814.4, -1548.3], [-819, -1545]],
   // Shop drive, gravel beside the steps and the verge west of Vulkan.
   ['Barsik', 'shopSteps', 'asphalt', [-169.3, -226], [-166.8, -224], [-157.9, -219.3]],

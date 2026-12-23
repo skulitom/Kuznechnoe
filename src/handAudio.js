@@ -9,13 +9,16 @@ const rate = 32000
 export function handWatch() {
   let last
   return s => {
-    const now = { light: !!s.flashlight, seat: s.seat ? s.seat.lying ? 'bed' : inStairs(s.x, s.z) ? 'couch' : 'bench' : null }
+    const now = { light: !!s.flashlight, seat: s.seat ? s.seat.lying ? 'bed' : inStairs(s.x, s.z) ? 'couch' : 'bench' : null,
+      hang: !!s.hang, pulling: !!s.hang?.time }
     const before = last
     last = now
     if (!before) return []
     const events = []
     if (now.light !== before.light) events.push({ kind: 'switch', level: now.light ? 1 : 0.8 })
     if (now.seat !== before.seat) events.push({ kind: now.seat ?? before.seat, level: now.seat ? 1 : 0.6, hollow: !!aboard(s.x, s.z) })
+    if (now.hang !== before.hang) events.push({ kind: 'bar', level: now.hang ? 1 : 0.5 })
+    else if (now.pulling && !before.pulling) events.push({ kind: 'bar', level: 0.3 })
     return events
   }
 }
@@ -36,6 +39,11 @@ const recipes = {
   bed: { gain: 0.065, seconds: 0.95, paint(w, r) {
     puff(w, rate, r, { at: 0, attack: 0.14, decay: 6, length: 0.8, hertz: 480, q: 0.5, level: 0.9, rough: 0.5 })
     puff(w, rate, r, { at: 0.2, attack: 0.16, decay: 8, length: 0.6, hertz: 1500, q: 0.5, level: 0.3, rough: 0.7 })
+  } },
+  // Palms on cold steel, and the timber taking the weight.
+  bar: { gain: 0.05, seconds: 0.55, paint(w, r) {
+    impact(w, rate, r, { at: 0.03, level: 0.4, balance: [-9, -5, -6, -10, -16, -24, -32, -40], decay: 26 })
+    puff(w, rate, r, { at: 0, attack: 0.04, decay: 14, length: 0.3, hertz: 900, q: 0.5, level: 0.6, rough: 0.5 })
   } },
 }
 export const handKinds = Object.keys(recipes)
