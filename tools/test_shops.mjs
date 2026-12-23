@@ -7,6 +7,7 @@ import { sampler } from '../src/landscape.js'
 import { walker } from '../src/walk.js'
 import { indoors } from '../src/ambience.js'
 import { footing } from '../src/footing.js'
+import { footpaths } from '../src/footpaths.js'
 import { doorWatch } from '../src/doorAudio.js'
 import { openShops, shopAt, shopDoors, standingOpen } from '../src/openShops.js'
 import { shopFronts } from '../src/shopFronts.js'
@@ -16,6 +17,8 @@ import * as milkaPlan from '../src/milkaPlan.js'
 import * as everestPlan from '../src/everestPlan.js'
 import * as gastronomPlan from '../src/gastronomPlan.js'
 import * as volcanoPlan from '../src/volcanoPlan.js'
+import * as aptekaPlan from '../src/aptekaPlan.js'
+import * as krasnoePlan from '../src/krasnoePlan.js'
 import { elevations } from '../src/frontage.js'
 import { cornerFloor, gradeTsentralnaya } from '../src/tsentralnayaPlan.js'
 import * as pharmacyPrints from '../src/pharmacyPrint.js'
@@ -24,12 +27,14 @@ import * as milkaPrints from '../src/milkaPrint.js'
 import * as everestPrints from '../src/everestPrint.js'
 import * as gastronomPrints from '../src/gastronomPrint.js'
 import * as volcanoPrints from '../src/volcanoPrint.js'
+import * as aptekaPrints from '../src/aptekaPrint.js'
+import * as krasnoePrints from '../src/krasnoePrint.js'
 import { gastronomRoom } from '../src/gastronom.js'
 import { everestRoom } from '../src/everest.js'
 import { milkaFarm } from '../src/milka.js'
 import { places } from '../src/places.js'
 
-const { pharmacy } = pharmacyPlan, { umka } = umkaPlan, { milka, gradeMilka, milkaObstacles, onMilka } = milkaPlan, { everestShop: everest } = everestPlan, { gastronom } = gastronomPlan, { volcano, gradeVolcano } = volcanoPlan
+const { pharmacy } = pharmacyPlan, { umka } = umkaPlan, { milka, gradeMilka, milkaObstacles, onMilka } = milkaPlan, { everestShop: everest } = everestPlan, { gastronom } = gastronomPlan, { volcano, gradeVolcano } = volcanoPlan, { apteka } = aptekaPlan, { krasnoe } = krasnoePlan
 const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
 const file = readFileSync('public/geo/height.bin')
 const raw = new Int16Array(file.buffer, file.byteOffset, file.length / 2).slice()
@@ -72,6 +77,9 @@ const visits = [
   { shop: everest, name: 'everest', start: [5.85, -6], stop: [5.85, 0], path: [[5.85, 1.2], [3.1, 2.2], [3.8, 5], [3.8, 9.7], [7.9, 9.7], [7.9, 5], [8.9, 2.9], [5.85, 1.5]] },
   { shop: gastronom, name: 'gastronom', start: [6.1, -6], stop: [6.1, 0], path: [[6.1, 1.2], [6.2, 2.7], [3.4, 2.4], [1.5, 2.4], [1.5, 4.8], [3.8, 4.8], [6.4, 4.8], [10.7, 4.9], [10.7, 2.9], [10.85, 1.3], [10.6, 2.8], [6.9, 2.8], [6.1, 1.2]] },
   { shop: volcano, name: 'volcano', start: [7.32, -6], stop: [7.32, 0], path: [[7.32, 1.2], [7.4, 2.7], [5.3, 4.2], [8.6, 4.1], [10.9, 4.1], [10.95, 1.9], [8.4, 1.75], [7.3, 2.7], [3.5, 2.7], [3.5, 3.9], [3.4, 5.5], [1.45, 5.6], [1.4, 1.75], [3.4, 1.75], [5.4, 2.7]] },
+  // The steps at the pharmacy come up along the wall, not towards the door.
+  { shop: apteka, name: 'apteka', start: [-1.5, -0.8], way: [[1.86, -0.8]], stop: [1.86, 0], path: [[1.86, 1.2], [1.4, 2.4], [2.6, 2.7], [4.6, 2.6], [4.9, 1.5], [2.3, 1.6], [1.86, 1.1]] },
+  { shop: krasnoe, name: 'krasnoe', start: [3.77, -6], stop: [3.77, 0], path: [[3.77, 1.4], [2.8, 2.5], [4.6, 2.9], [4.3, 5.4], [4.4, 6.8], [2.7, 6.85], [1.4, 6.6], [1.35, 4.7], [2.9, 4.1], [4.6, 1.6]] },
 ]
 
 test('each new shop stands behind the doors of its own building', () => {
@@ -112,9 +120,10 @@ test('steps rise evenly and meet the ground', () => {
   }
 })
 
-for (const { shop, name, start, stop, path } of visits) test(`a visitor finds the door of ${shop.title[1]} shut, opens it and walks right round`, () => {
+for (const { shop, name, start, way = [], stop, path } of visits) test(`a visitor finds the door of ${shop.title[1]} shut, opens it and walks right round`, () => {
   const { s, p, here, go } = visitor(shop, start)
   assert.ok(!shopAt(s.x, s.z))
+  for (const to of way) assert.ok(go(to), `stuck at ${here()} on the way to the door`)
   go(path[0], 5)
   assert.ok(Math.hypot(here()[0] - stop[0], here()[1] - stop[1]) < 1.1, here().join())
   assert.ok(!shop.inside(s.x, s.z))
@@ -131,14 +140,14 @@ for (const { shop, name, start, stop, path } of visits) test(`a visitor finds th
   }
 })
 
-for (const [shop, plan, name] of [[everest, everestPlan, 'everest'], [gastronom, gastronomPlan, 'gastronom']]) test(`both leaves of the door at ${shop.title[1]} open together and leave a clear way`, () => {
+for (const [shop, plan, name] of [[everest, everestPlan, 'everest'], [gastronom, gastronomPlan, 'gastronom'], [apteka, aptekaPlan, 'apteka']]) test(`both leaves of the door at ${shop.title[1]} open together and leave a clear way`, () => {
   const { entry, opening, room } = plan, middle = (opening.left + opening.right) / 2, bare = visitor(shop, [middle, 3]).free
   for (const out of [false, true]) {
     const { free } = visitor(shop, [middle, 3], { ...opened(), [name + 'Out']: out })
     for (let d = -1; d < 1.6; d += 0.1) assert.ok(free(middle, d), `${out} ${d.toFixed(1)}`)
     // The leaves stand to either side of the way, both alike. Spots that
     // something else takes up say nothing about them.
-    for (let x = 0; x < 1.4; x += 0.1) for (const d of [-0.9, -0.6, 0.6, 0.9]) if (d < 0 || bare(middle - x, d) && bare(middle + x, d)) assert.equal(free(middle - x, d), free(middle + x, d), `${out} ${x.toFixed(1)} ${d}`)
+    for (let x = 0; x < 1.4; x += 0.1) for (const d of [-0.9, -0.6, 0.6, 0.9]) if (bare(middle - x, d) && bare(middle + x, d)) assert.equal(free(middle - x, d), free(middle + x, d), `${out} ${x.toFixed(1)} ${d}`)
   }
   const { free } = visitor(shop, [middle, 3])
   for (let x = opening.left; x <= opening.right; x += 0.1) assert.ok(!free(x, -entry.w), x)
@@ -157,7 +166,7 @@ test('the plan of «Эверест» keeps to the sketch', () => {
 })
 
 test('indoors is indoors, and the floors sound as they should', () => {
-  for (const [shop, at] of [[pharmacy, [4, 2.4]], [umka, [1.6, 1.6]], [milka, [4.2, 6.5]], [everest, [5.85, 7]], [gastronom, [6.1, 2.7]], [volcano, [7.4, 2.7]]]) {
+  for (const [shop, at] of [[pharmacy, [4, 2.4]], [umka, [1.6, 1.6]], [milka, [4.2, 6.5]], [everest, [5.85, 7]], [gastronom, [6.1, 2.7]], [volcano, [7.4, 2.7]], [apteka, [2.6, 2.4]], [krasnoe, [3.8, 2.8]]]) {
     const [x, z] = shop.point(...at)
     assert.ok(shopAt(x, z) === shop && indoors(x, z))
     assert.equal(footing(town)({ x, z, season: 1 }), shop.underfoot)
@@ -193,7 +202,7 @@ test('doors shut from inside, never close on anyone, and are heard', () => {
 })
 
 test('there is room to stand at every fitting, and nothing can be walked through', () => {
-  for (const [shop, plan] of [[pharmacy, pharmacyPlan], [umka, umkaPlan], [milka, milkaPlan], [everest, everestPlan], [gastronom, gastronomPlan], [volcano, volcanoPlan]]) {
+  for (const [shop, plan] of [[pharmacy, pharmacyPlan], [umka, umkaPlan], [milka, milkaPlan], [everest, everestPlan], [gastronom, gastronomPlan], [volcano, volcanoPlan], [apteka, aptekaPlan], [krasnoe, krasnoePlan]]) {
     const { free } = visitor(shop, visits.find(v => v.shop === shop).path[0], opened()), { room } = shop
     const behind = new Set(shop === pharmacy ? [pharmacyPlan.racks, pharmacyPlan.fridge] : [])
     for (const r of plan.fittings) {
@@ -216,6 +225,11 @@ test('there is room to stand at every fitting, and nothing can be walked through
   // «Вулкан»: both sellers, the wall beside the arch and the room's own walls.
   const lava = visitor(volcano, [7.4, 2.7], opened())
   for (const at of [...volcanoPlan.sellers, [5.4, 6.2], [11.6, 6.2], [4.58, 1.2], [4.58, 4.4], [4.58, 6.4], [0.2, 3], [12.3, 4], [6, 0.2], [9, 0.2], [2.4, 7.1]]) assert.ok(!lava.free(...at), at.join())
+  // House 7: the sellers' sides, the walls, the windows and the rail of the porch.
+  const chemist = visitor(apteka, [2.6, 2.4], opened())
+  for (const at of [aptekaPlan.chemist, [0.4, 5], [5.6, 4.4], [4.6, 0.2], [0, 1], [6.1, 1], [1.86, -1.63], [2.85, -0.9]]) assert.ok(!chemist.free(...at), at.join())
+  const wine = visitor(krasnoe, [3.8, 2.8], opened())
+  for (const at of [krasnoePlan.seller, [0.4, 1], [1.5, 0.2], [5, 0.2], [0, 5], [6.2, 5], [5.1, 7.9], [3.1, -0.13]]) assert.ok(!wine.free(...at), at.join())
 })
 
 test('no wall lets anyone out except by the doors', () => {
@@ -232,7 +246,7 @@ test('no wall lets anyone out except by the doors', () => {
 })
 
 test('friends arrive in the same shop, and a jump stays under the ceiling', () => {
-  for (const [shop, at] of [[pharmacy, [4, 2.2]], [umka, [1.7, 3]], [milka, [4.4, 6.5]], [everest, [5.85, 6.5]], [gastronom, [6.1, 2.7]], [volcano, [7.4, 2.7]], [volcano, [3.4, 3]]]) {
+  for (const [shop, at] of [[pharmacy, [4, 2.2]], [umka, [1.7, 3]], [milka, [4.4, 6.5]], [everest, [5.85, 6.5]], [gastronom, [6.1, 2.7]], [volcano, [7.4, 2.7]], [volcano, [3.4, 3]], [apteka, [2.6, 2.3]], [krasnoe, [3.8, 2.8]]]) {
     const { s, p } = visitor(shop, at)
     for (let slot = 0; slot < 6; slot++) {
       const [x, z] = shop.point(...at), guest = p.beside({ x, z, yaw: slot }, [], slot)
@@ -286,6 +300,39 @@ test('the yard of «Вулкан» is level with its foot, and nothing else move
   }
   for (let x = -600; x < 400; x += 4) for (let z = -700; z < 300; z += 4) if (Math.abs(survey(x, z) - natural(x, z)) > 1e-6)
     assert.ok(x > -181 && x < -155 && z > -225 && z < -207, `${x} ${z}`)
+})
+
+test('both shops in house 7 stand on its own level, clear of the soil', () => {
+  const [, ring] = town.buildings.find(([id]) => id === apteka.id), { entrances } = town.architecture[apteka.id]
+  assert.equal(apteka.id, krasnoe.id)
+  const front = elevations(ring, entrances).find(side => side.doors.length && Math.abs(side.angle - apteka.angle) < 1e-3)
+  for (const [shop, { shell }] of [[apteka, aptekaPlan], [krasnoe, krasnoePlan]]) {
+    const [x, z] = shop.point(-shop.along, 0)
+    assert.ok(Math.hypot(x - front.x, z - front.z) < 0.02, `${x} ${z}`)
+    assert.ok(shop.along >= 0 && shop.along + shell.right <= front.length + 0.01)
+    const { left, right, front: near, back } = shop.room
+    for (let a = left; a <= right; a += 0.25) for (let d = near; d <= back; d += 0.25)
+      assert.ok(H(...shop.point(a, d)) < shop.level - 0.04, `soil in ${shop.title[1]} at ${a} ${d}`)
+  }
+  assert.ok(apteka.along + aptekaPlan.shell.right < krasnoe.along, 'the staircase is between them')
+  // The bottom steps meet the yard.
+  const first = aptekaPlan.treads.at(-1), foot = aptekaPlan.ground + first.top - H(...apteka.point(first.left - 0.1, -0.8))
+  assert.ok(foot > 0 && foot < 0.45, foot)
+  const kerb = krasnoe.level - H(...krasnoe.point(3.77, -krasnoePlan.step.far - 0.1))
+  assert.ok(kerb > 0.05 && kerb < 0.45, kerb)
+})
+
+test('nothing grows on a doorstep, and the grass beside it stays', () => {
+  const walks = footpaths()
+  for (const shop of openShops) for (const [line, width] of shop.doorsteps) walks.keepClear(line, width)
+  const grows = (x, z) => {
+    const rows = [x, 0, z, 0.3]
+    walks.trim(rows)
+    return rows.length > 0
+  }
+  for (const { shop, stop } of visits) for (const d of [0.1, 0.5, 1]) if (shop !== milka) assert.ok(!grows(...shop.point(stop[0], -d)), `${shop.title[1]} ${d}`)
+  for (const u of [krasnoePlan.step.left, 3.1, 4.4, krasnoePlan.step.right]) assert.ok(!grows(...krasnoe.point(u, -0.6)), String(u))
+  assert.ok(grows(...krasnoe.point(1, -0.6)) && grows(...krasnoe.point(3.7, -2.5)) && grows(...apteka.point(5, -0.6)))
 })
 
 test('the paths up the hill can be walked from the yard', () => {
@@ -388,12 +435,13 @@ test('the shops are fitted on the approach, inside their walls, and light enough
     const scene = new THREE.Scene(), [ox, oz] = plan.point(-plan.along, 0), ground = plan.level - plan.sill
     const { local } = frame(ox, ground, oz, plan.angle), tops = []
     const update = draw({
-      scene, surface, Batch, local, box() {}, rod() {}, porchLight() {}, roof: { awning() {}, sheet() {}, face() {} }, angle: plan.angle, base: ground, ground,
+      scene, surface, Batch, local, box() {}, rod() {}, porchLight() {}, terrace() {}, roof: { awning() {}, sheet() {}, face() {} }, angle: plan.angle, base: ground, ground,
       steps: { add: (p, angle, width, depth, top) => tops.push(top) },
     })
-    assert.ok(tops.length && tops.every(top => top > ground - 0.6 && top <= plan.level + 1e-9))
+    // The pharmacy in house 7 stands at the head of steps drawn with the house.
+    assert.ok((tops.length || plan === apteka) && tops.every(top => top > ground - 0.6 && top <= plan.level + 1e-9))
     const { meshes, triangles } = measure(plan, scene, update)
-    assert.ok(meshes < (plan === volcano ? 40 : 20) && triangles < 9e5, `${plan.title[1]}: ${meshes} meshes, ${triangles} triangles`)
+    assert.ok(meshes < ([volcano, apteka, krasnoe].includes(plan) ? 40 : 20) && triangles < 9e5, `${plan.title[1]}: ${meshes} meshes, ${triangles} triangles`)
   }
   const { scene, update, plants, rocks } = drawn(milka), { meshes, triangles } = measure(milka, scene, update)
   assert.ok(meshes < 20 && triangles < 9e5, `café: ${meshes} meshes, ${triangles} triangles`)
@@ -407,7 +455,8 @@ test('the shops are fitted on the approach, inside their walls, and light enough
 })
 
 test('prints never run off their sheet or over one another', () => {
-  for (const { crops, size } of [pharmacyPrints, umkaPrints, { crops: umkaPrints.outCrops, size: umkaPrints.outSize }, milkaPrints, everestPrints, gastronomPrints, volcanoPrints, { crops: volcanoPrints.outCrops, size: volcanoPrints.outSize }]) {
+  for (const { crops, size } of [pharmacyPrints, umkaPrints, { crops: umkaPrints.outCrops, size: umkaPrints.outSize }, milkaPrints, everestPrints, gastronomPrints, volcanoPrints, { crops: volcanoPrints.outCrops, size: volcanoPrints.outSize },
+    aptekaPrints, { crops: aptekaPrints.outCrops, size: aptekaPrints.outSize }, krasnoePrints, { crops: krasnoePrints.outCrops, size: krasnoePrints.outSize }]) {
     const boxes = Object.entries(crops)
     for (const [id, [x, y, w, h]] of boxes) {
       assert.ok(x >= 0 && y >= 0 && x + w <= size && y + h <= size, id)

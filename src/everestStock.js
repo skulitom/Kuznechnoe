@@ -333,16 +333,16 @@ export function abacus({ box, produce }, u, top, v) {
   for (let i = 0; i < 5; i++) for (let k = 0; k < 10; k++) produce(u - 0.104 + k * 0.018 + (k > 2 + (i * 3) % 6 ? 0.04 : 0), top + 0.036, v - 0.08 + i * 0.04, 0.0085, 0.013, 0.013, k === 4 || k === 5 ? ink : 0xb8743a)
 }
 
-// Two blue chest freezers along the wall, with sliding glass lids.
-function iceCream(kit) {
-  const { classics, glass, shop } = kit
-  const w = against(kit, room.left, freezer.front, 1, 0), all = freezer.back - freezer.front, long = all / 2 - 0.03, deep = freezer.right - freezer.left
-  for (const [n, sorts] of flavours.entries()) {
-    const t = all / 4 + n * all / 2, l = t - long / 2, r = t + long / 2
+// Blue chest freezers side by side along a wall, with sliding glass lids. Each
+// holds two rows of four sorts.
+export function iceChests({ classics, glass, shop }, w, all, deep, list, coat = 0x2f7fbe) {
+  const share = all / list.length, long = share - 0.03
+  for (const [n, sorts] of list.entries()) {
+    const t = (n + 0.5) * share, l = t - long / 2, r = t + long / 2
     for (const u of [l + 0.09, r - 0.09]) for (const v of [0.1, deep - 0.1]) w.rod(u, 0.045, v, 0.04, 0.04, ink, 0, PI / 2)
-    w.box(t, 0.39, deep / 2, long, 0.6, deep, 0x2f7fbe)
-    for (const v of [0.025, deep - 0.025]) w.box(t, 0.79, v, long, 0.2, 0.05, 0x2f7fbe)
-    for (const u of [l + 0.025, r - 0.025]) w.box(u, 0.79, deep / 2, 0.05, 0.2, deep, 0x2f7fbe)
+    w.box(t, 0.39, deep / 2, long, 0.6, deep, coat)
+    for (const v of [0.025, deep - 0.025]) w.box(t, 0.79, v, long, 0.2, 0.05, coat)
+    for (const u of [l + 0.025, r - 0.025]) w.box(u, 0.79, deep / 2, 0.05, 0.2, deep, coat)
     w.art('chest', t, 0.42, deep + 0.004, long - 0.06, 0.58, bright(1.2))
     for (const [u, s] of [[l, -1], [r, 1]]) w.cloth(w.crop('chestEnd'), [[[u + s * 0.004, 0.71, s > 0 ? deep - 0.04 : 0.04], [u + s * 0.004, 0.71, s > 0 ? 0.04 : deep - 0.04]], [[u + s * 0.004, 0.13, s > 0 ? deep - 0.04 : 0.04], [u + s * 0.004, 0.13, s > 0 ? 0.04 : deep - 0.04]]], bright(1.15))
     for (const v of [0.025, deep - 0.025]) w.box(t, 0.9, v, long + 0.02, 0.03, 0.07, 0xdfe3e3)
@@ -351,7 +351,7 @@ function iceCream(kit) {
     shop.wall(x, 0.34, d, deep, 0.68, long)
     w.box(t, bottom - 0.008, deep / 2, long - 0.1, 0.016, deep - 0.1, 0xeef4f5)
     // Wire baskets, four along and two across.
-    const pitch = (long - 0.12) / 4, across = (deep - 0.12) / 2
+    const pitch = (long - 0.12) / 4, across = (deep - 0.12) / 2, turn = Math.atan2(w.nx, -w.nd)
     w.box(t, bottom + 0.05, deep / 2, long - 0.1, 0.1, 0.012, 0xf4f7f7)
     for (let i = 0; i < 4; i++) {
       const c = l + 0.06 + (i + 0.5) * pitch
@@ -364,7 +364,7 @@ function iceCream(kit) {
           if ((m * 7 + i * 5 + k * 3 + n) % 19 === 4) continue
           const u = c + (m % columns - (columns - 1) / 2) * (pitch - 0.03) / columns, v = 0.06 + (k + 0.5) * across + (floor(m / columns) - (rows - 1) / 2) * across / rows
           const [X, , D] = w.at(u, 0, v)
-          for (let j = 0; j < layers; j++) classics.place(key, X, bottom + j * thick, D, PI / 2 + ((m * 5 + j * 3) % 7 - 3) * 0.02, { flat: !cup })
+          for (let j = 0; j < layers; j++) classics.place(key, X, bottom + j * thick, D, turn + ((m * 5 + j * 3) % 7 - 3) * 0.02, { flat: !cup })
         }
       }
     }
@@ -375,6 +375,10 @@ function iceCream(kit) {
       w.box((a + b) / 2, y + 0.012, deep - 0.07, 0.2, 0.016, 0.03, 0x8d989b)
     }
   }
+}
+function iceCream(kit) {
+  const w = against(kit, room.left, freezer.front, 1, 0), all = freezer.back - freezer.front
+  iceChests(kit, w, all, freezer.right - freezer.left, flavours)
   w.box(all / 2, 2.12, 0.03, 2.3, 0.42, 0.06, 0x1b5a97)
   w.art('ice', all / 2, 2.12, 0.064, 2.24, 0.364, bright(1.15))
   w.art('menu', 0.62, 1.5, 0.012, 0.5, 0.667, bright(1.1))

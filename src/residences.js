@@ -17,7 +17,7 @@ import { elevations, windowBays, landings } from './frontage.js'
 import { fittings, masonry } from './masonry.js'
 import { oldFinish, oldHouses, oldPlaster, panelHouse, longHouse, historicBays, archedBays } from './pionerskaya.js'
 import { cornerHouse } from './cornerHouse.js'
-import { cornerGrocer, pharmacySteps } from './terraceHomes.js'
+import { pharmacySteps } from './terraceHomes.js'
 import { shopFronts } from './shopFronts.js'
 import { pierced } from './shopKit.js'
 import { localFrontages } from './shops.js'
@@ -257,13 +257,12 @@ export function residences({
       // The doors of the open shops are real openings in the wall.
       const open = shopFronts.filter(({ plan }) => plan.id === id && plan.corner[0] === x && plan.corner[1] === z)
       const ownDoor = new Set(doors.filter(d => open.some(({ plan }) => d.u > plan.along + plan.door.opening.left && d.u < plan.along + plan.door.opening.right)))
-      const gaps = open.map(({ plan: { along, sill, door: { opening } } }) => ({
-        left: along + opening.left, right: along + opening.right, sill, top: sill + opening.top,
-      }))
+      const gaps = open.flatMap(({ plan: { along, sill, door: { opening } }, glazed = [] }) => [{ ...opening, low: 0, high: opening.top }, ...glazed]
+        .map(({ left, right, low, high }) => ({ left: along + left, right: along + right, sill: sill + low, top: sill + high })))
       const course = open.length ? 1.19 : pitch
       const openUp = () => {
         for (const { plan, draw } of open) updateShops.push(draw({
-          ground: at(plan.along + plan.door.entry.x + 3, 0.4), scene, surface, Batch, local, box, rod, steps, roof: tops.roof, angle, base, porchLight,
+          ground: at(plan.along + plan.door.entry.x + 3, 0.4), scene, surface, Batch, local, box, rod, steps, roof: tops.roof, angle, base, porchLight, terrace,
         }))
       }
       if (school && x === 951 && z === -478.1) {
@@ -396,7 +395,7 @@ export function residences({
         terrace(mid, 0.6, span, 1.74)
       }
       const cornerStore = id === 23984021 || id === 23984018, tiledShop = id === 23984021
-      if (tiledShop) east.shop({ id, L, angle, box, local, doors, image })
+      if (tiledShop) east.shop({ id, L, angle, box, local, doors, gaps })
       else for (const [l, r] of shops) canopy(l, r)
       if (shopEnd) {
         image(25, L * 0.25, 2.39, 2.52, 0.71, 0.157)
@@ -419,7 +418,7 @@ export function residences({
       const bays = historical ? historicBays(side, id) : windowBays(side, { panel, id })
       const pharmacy = bays.find(b => b.pharmacy)?.u
       if (pharmacy) {
-        pharmacySteps({ u: pharmacy, at, base, local, angle, box, rod, image, steps, terrace, porchLight })
+        pharmacySteps({ u: pharmacy, at, base, local, angle, box, rod, steps, terrace, porchLight })
         // End the conduits at the junction box before the stair window.
         const junction = L - 7
         box(junction, 3.46, .079, .24, .297, .18, 0x716f66)
@@ -461,7 +460,7 @@ export function residences({
           const onBalcony = balcony && i >= (end ? 2 : 1)
           if (onBalcony) width = 2.13
           const variant = Math.floor(random() * 8)
-          if (!i && u === pharmacy) continue
+          if (!i && (u === pharmacy || open.some(({ plan, glazed }) => glazed?.some(({ left, right }) => abs(plan.along + (left + right) / 2 - u) < .3)))) continue
           const pane = stair ? 3 : (wide || onBalcony ? 8 : 0) + variant
           const trim =
             historical && pane % 3 === 0 ? 0x779d97 : historical && pane % 3 === 1 ? 0x957d69 : 0xfffdf5
@@ -549,17 +548,13 @@ export function residences({
         const shop = type === 'shop' || (end9 && type === 'yes')
         const width = shop ? 1.48 : 1.61
         const level = at(u, 0.74)
-        const grocer = id === 23984021 && shop && u > L-6
-        const landing = level + (grocer ? 0.135 : shop ? 0.45 : 0.245)
+        const landing = level + (shop ? 0.45 : 0.245)
         const head = landing + 2.22
         box(u, landing + 1.1, 0.061, width + 0.22, 2.33, 0.22, 0x49433f)
         const style =
           cornerStore && (id === 23984021 || !shop) ? 21 : shop ? 26 : 20 + Math.floor(random() * 4)
-        if (grocer) cornerGrocer({ Batch, surface, scene, face, box, u, landing, L, image, pharmacy })
-        else {
-          image(style, u, landing, width, 2.22, 0.197)
-          if (cornerStore && shop && style === 21) doorParts(box, u, landing, 0.197, width, 2.22, style)
-        }
+        image(style, u, landing, width, 2.22, 0.197)
+        if (cornerStore && shop && style === 21) doorParts(box, u, landing, 0.197, width, 2.22, style)
         if (!shop) doorParts(box, u, landing, 0.197, width, 2.22, style)
         if (!shop) {
           shadow(u, head + 0.09, width + 1.86, 1.36)

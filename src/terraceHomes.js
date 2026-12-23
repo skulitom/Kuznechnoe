@@ -1,6 +1,7 @@
 import { panelRun, recessed, loggias } from './terracePlan.js'
 import { shoppingFront } from './retailCourt.js'
-import { photoWall } from './projection.js'
+import { photoPlane, photoWall } from './projection.js'
+import { pierced } from './shopKit.js'
 
 // Artwork adapted from 3dfxVoodoo3, DomoPhoto 186269–71, CC BY-SA 4.0.
 // Thin slab returns, fascias, reveals, sills and window frames project in 3D.
@@ -467,37 +468,26 @@ export function tradingBlock(ctx, skin) {
 }
 
 // The pale brick corner shops at 5 and 7 have different window closures.
-// Model the roller slats and brick courses below the shallow metal fascia.
-export function shopCorner({ id, L, angle, box, local, doors, image }, skin) {
+// Model the roller slats and brick courses below the shallow metal fascia. The
+// stone facing goes round the openings of a shop that can be entered.
+export function shopCorner({ id, L, angle, box, local, doors, gaps }, skin) {
   const seven = id === 23984021
   const wall = photoWall(skin, local)
   const nearEnd = L < 14 && (seven ? angle > 1.8 : angle < -2)
   const back = !doors.length && L > 40 && seven
   if (!nearEnd && !back && !doors.length) return
   const width = nearEnd ? L : back ? 8.69 : 5.98
+  const stone = photoPlane([363, 727], [504, 729], [504, 798], [363, 791])
   const front = (left, w) => {
     const center = left + w / 2
-    box(center, 1.362, 0.039, w, 3.684, 0.089, 0xd9c8ad)
+    const holes = (l, r) => gaps.map(g => ({ ...g, left: Math.max(l, g.left), right: Math.min(r, g.right) })).filter(g => g.right > g.left)
+    pierced(left, left + w, -0.48, 3.204, holes(left, left + w), (l, r, lo, hi) => box((l + r) / 2, (lo + hi) / 2, 0.039, r - l, hi - lo, 0.089, 0xd9c8ad))
     box(center, 3.227, 0.694, w + 0.154, 0.149, 1.523, 0x57524c)
     box(center, 3.314, 0.67, w + 0.223, 0.044, 1.563, 0x853127)
     for (let pos = left; pos < left + w - 0.01; pos += 2.13) {
-      const segment = Math.min(2.13, left + w - pos)
-      wall(
-        4,
-        [
-          [363, 727],
-          [504, 729],
-          [504, 798],
-          [363, 791],
-        ],
-        pos,
-        segment,
-        0.02,
-        3.131,
-        0.097,
-        2,
-        3,
-      )
+      const segment = Math.min(2.13, left + w - pos), s = u => (u - pos) / segment, t = y => (3.131 - y) / 3.111
+      pierced(pos, pos + segment, 0.02, 3.131, holes(pos, pos + segment), (l, r, lo, hi) =>
+        wall(4, [[l, hi], [r, hi], [r, lo], [l, lo]].map(([u, y]) => stone(s(u), t(y))), l, r - l, lo, hi, 0.097, 2, 3))
     }
   }
   const shutter = (u, w) => {
@@ -548,7 +538,8 @@ export function shopCorner({ id, L, angle, box, local, doors, image }, skin) {
 
 // The pharmacy shares the block with the corner grocer. A short sideways
 // flight fits under the two neighbouring balconies and leaves the walk clear.
-export function pharmacySteps({ u, at, base, local, angle, box, rod, image, steps, terrace, porchLight }) {
+// The door and the room behind it are in apteka.js.
+export function pharmacySteps({ u, at, base, local, angle, box, rod, steps, terrace, porchLight }) {
   const reach = 1.63, tread = .315
   const ground = at(u - 2.2, .85) + .052
   const landing = ground + .64
@@ -571,107 +562,6 @@ export function pharmacySteps({ u, at, base, local, angle, box, rod, image, step
     box(u + .99, landing + h, reach / 2, .047, .043, reach, metal)
     rod(local(u - 1.07, landing + h, reach), local(u - 2.015, landing + h - .48, reach), .025, metal)
   }
-  box(u, landing + 1.06, .087, 1.86, 2.16, .2, 0x36594c)
-  image(30, u, landing, 1.74, 2.08, .2)
-  for (const sign of [-1, 1]) box(u + sign * .096, landing + .99, .256, .04, .36, .12, 0xd6d3cb)
   box(u, 3.218, .83, 2.85, .115, 1.75, 0x545c51)
   porchLight(u, 3.09)
-}
-
-// West shop entrance of No. 7, facing the pedestrian crossing. The sign,
-// window decals and price cards share a small atlas in this wall's frame.
-export function cornerGrocer({ Batch, surface, scene, face, box, u, landing, L, image, pharmacy }) {
-  const print = surface(1024, 512, (c) => {
-    c.textAlign = 'center'
-    c.shadowColor = '#251a17'
-    c.shadowBlur = 7
-    c.shadowOffsetY = 5
-    c.font = 'bold 112px Arial'
-    c.fillStyle = '#e31518'
-    c.fillText('Красное', 295, 116, 560)
-    c.fillStyle = '#edece5'
-    c.fillText('&Белое', 787, 116, 443)
-    c.shadowBlur = c.shadowOffsetY = 0
-    c.fillStyle = '#154937'
-    c.fillRect(0, 180, 615, 126)
-    c.fillStyle = '#e1ffbe'
-    c.font = 'bold 92px Arial'
-    c.fillText('АПТЕКА', 343, 275, 465)
-    c.fillRect(51, 207, 27, 72)
-    c.fillRect(29, 229, 71, 27)
-    const glass = c.createLinearGradient(676, 192, 953, 501)
-    glass.addColorStop(0, '#20252b')
-    glass.addColorStop(0.4, '#545759')
-    glass.addColorStop(0.42, '#303a42')
-    glass.addColorStop(1, '#211e1d')
-    c.fillStyle = glass
-    c.fillRect(672, 174, 352, 338)
-    c.fillStyle = '#f3eee0'
-    c.fillRect(701, 221, 66, 87)
-    c.fillRect(904, 267, 82, 63)
-    c.fillStyle = '#952d1d'
-    c.fillRect(699, 208, 71, 17)
-    c.fillRect(902, 260, 86, 12)
-    c.fillStyle = '#302d2a'
-    for (let j = 0; j < 6; j++) {
-      c.fillRect(709, 238 + 8 * j, 49, 3)
-      c.fillRect(912, 280 + 6 * j, 64, 2)
-    }
-    for (const [x, y, r] of [
-      [839, 277, 49],
-      [844, 427, 78],
-      [134, 411, 93],
-    ]) {
-      for (const [size, tint] of [
-        [1, '#b5131b'],
-        [0.88, '#f7ecda'],
-        [0.79, '#ce181e'],
-      ]) {
-        c.fillStyle = tint
-        c.beginPath()
-        c.arc(x, y, size * r, 0, 2 * Math.PI)
-        c.fill()
-      }
-      c.fillStyle = '#fff'
-      c.font = 'bold ' + r * 0.85 + 'px Georgia'
-      c.fillText('КБ', x, y + 0.28 * r, r * 1.32)
-    }
-  })
-  const decals = new Batch()
-  function label(x, y, w, h, z, a, b, d, e) {
-    decals.face(face(x - w / 2, x + w / 2, y, y + h, z), 0xffffff, [
-      a / 1024,
-      1 - e / 512,
-      d / 1024,
-      1 - e / 512,
-      d / 1024,
-      1 - b / 512,
-      a / 1024,
-      1 - b / 512,
-    ])
-  }
-  for (const [l, r] of [
-    [L - 5.74, u - 0.81],
-    [u + 0.81, L],
-  ])
-    box((l + r) / 2, 0.086, 0.116, r - l, 0.89, 0.033, 0x935447)
-  const window = u - 2.15
-  image(9, window, 1.24, 1.74, 1.33, 0.158, 0x879395)
-  box(window, 1.195, 0.207, 1.92, 0.092, 0.21, 0xa9a69e)
-  for (const side of [-1, 1]) {
-    box(u + side * 0.728, landing + 1.19, 0.208, 0.088, 2.39, 0.139, 0xc2c1bd)
-    box(window + side * 0.893, 1.914, 0.193, 0.069, 1.368, 0.081, 0x9a9691)
-  }
-  box(u, landing + 2.31, 0.17, 1.519, 0.337, 0.134, 0x272a2c)
-  label(u, landing + 0.021, 1.37, 2.114, 0.224, 673, 175, 1023, 511)
-  box(u + 0.59, landing + 0.936, 0.299, 0.048, 0.464, 0.076, 0xc2bbaa)
-  for (const y of [0.75, 1.123]) box(u + 0.59, landing + y, 0.266, 0.049, 0.047, 0.113, 0x91928f)
-  box(u - 1.04, 2.847, 0.245, 3.73, 0.047, 0.055, 0x4a4341)
-  label(u - 1.04, 2.614, 3.73, 0.542, 0.304, 0, 0, 1024, 153)
-  label(window + 0.28, 1.69, 0.54, 0.54, 0.203, 31, 310, 239, 512)
-  if (pharmacy) {
-    box(pharmacy, 2.995, 1.703, 2.914, .552, .132, 0x424c43)
-    label(pharmacy, 2.744, 2.86, .507, 1.78, 1, 181, 614, 305)
-  }
-  decals.finish(scene, print, { alphaTest: 0.31 })
 }

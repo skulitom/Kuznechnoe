@@ -31,15 +31,15 @@ const shelves = [
   [IceCreamCone, '#bfe6f5', 'lasunka vafli sovcup stakan leningrad lakomka kopeek fruktovoe'],
   [Croissant, '#e2a257', 'borodinsky darnitsky nareznoy kirpich bublik vatrushka bulochka pirozhok sloyka cheburek pryanik'],
   [Apple, '#8fce5d', 'semerenko aport mandarin lemon tomato cucumber'],
-  [Carrot, '#f29a4a', 'carrot'], [Salad, '#a9cf6a', 'cabbage kapusta ogurtsy lecho kabachok'], [Nut, '#d9a35f', 'potato onion'], [Cherry, '#c0476a', 'beet jam home-kisel kisel'],
-  [Bean, '#a5c654', 'goroshek kukuruza'], [Fish, '#8fbfd8', 'shproty kilka saira tresk seld skumbria ikra ikorka turist'], [Ham, '#f2918a', 'tushonka sosiski salo vetchina'],
-  [Coffee, '#d69a5c', 'slon tea36 krasnodar nuri beseda ivan maisky yarlyk indian pele nescafe jockey tsikory yachmen home-tea home-coffee home-barley home-cocoa'],
+  [Carrot, '#f29a4a', 'carrot'], [Salad, '#a9cf6a', 'cabbage kapusta ogurtsy lecho kabachok'], [Nut, '#d9a35f', 'potato onion fistashki arahis'], [Cherry, '#c0476a', 'beet jam home-kisel kisel'],
+  [Bean, '#a5c654', 'goroshek kukuruza'], [Fish, '#8fbfd8', 'shproty kilka saira tresk seld skumbria ikra ikorka turist polosatik kalmar'], [Ham, '#f2918a', 'tushonka sosiski salo vetchina'],
+  [Coffee, '#d69a5c', 'slon tea36 krasnodar nuri beseda ivan maisky romashka yarlyk indian pele nescafe jockey tsikory yachmen home-tea home-coffee home-barley home-cocoa'],
   [Wheat, '#e3c27a', 'gerkules grechka ris manka makfa perya shebek muka'], [Soup, '#f0b264', 'doshirak kurochka rollton bigbon home-noodles home-borsch home-shchi home-oats home-semolina'],
   [CookingPot, '#e9dcc0', 'russkie sibirskie vareniki home-pelmeni home-vareniki home-buckwheat home-rice home-pasta'], [Flame, '#f0a860', 'fire-bread fire-sausage fire-potato'], [EggFried, '#f3c65a', 'home-pancakes home-potatoes'],
   [Candy, '#f08bb8', 'rafinad honey'], [Coffee, '#8fb6a0', 'thermos flask-tea'], [Megaphone, '#d5dadd', 'whistle'], [Volleyball, '#f0705f', 'myach'],
   [Ham, '#f2918a', 'druzhba volna yantar viola rossiysky gollandsky kosichka doktor lyubit molochnaya servelat krab'],
   [Milk, '#eef3f7', 'treugolnik steklo kefirchik prosto domik petmol piskar finkefir ryazhenka snezhok smetana tvorog massa chudo rastishka syrok aleksandrov sgush varenka kakao'],
-  [Candy, '#f08bb8', 'alenka babaev vdohnov mishka shapochka belochka karakum korovka klyuchik barbaris ptichka zefir limon halva gematogen'],
+  [Candy, '#f08bb8', 'alenka babaev vdohnov mishka shapochka belochka karakum korovka klyuchik barbaris ptichka zefir limon halva gematogen askorbinka'], [Cherry, '#d8543f', 'shipovnik'],
 ].flatMap(([shape, colour, ids]) => ids.split(' ').map(id => [id, [shape, colour]]))
 const pictures = new Map(shelves)
 // What the old favourites remind people of.
@@ -53,6 +53,8 @@ const tastes = {
   korovka: ['Тянется и тает', 'Chewy outside, melting inside'],
   gematogen: ['Полезный! Так говорили в аптеке', 'Good for you! So the chemist always said'],
   semechki: ['Не остановиться', 'Impossible to stop'],
+  askorbinka: ['Кисленькая! Бабушка выдавала по одной', 'Nice and tart! Grandma gave them out one at a time'],
+  shipovnik: ['Густой и сладкий, почти варенье', 'Thick and sweet, almost like jam'],
   lemon: ['Ой, кисло!', 'Oh, that’s sour!'],
   borodinsky: ['Пахнет кориандром', 'It smells of coriander'],
   nareznoy: ['Горбушка — самое вкусное', 'The crust is the best part'],

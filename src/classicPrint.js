@@ -1,4 +1,5 @@
 import { cards, classics, packs } from './classicRange.js'
+import { cellar } from './classicCellar.js'
 import { chiller } from './classicChiller.js'
 import { pantry } from './classicPantry.js'
 import { pen } from './classicPen.js'
@@ -8,7 +9,7 @@ import { inSlices } from './frameBudget.js'
 // true proportions, so round tins and long boxes are packed into rows.
 const width = 2048, gap = 2
 export const ticketSize = [148, 50]
-const art = { ...pantry, ...chiller }
+const art = { ...pantry, ...chiller, ...cellar }
 
 function layout() {
   const cells = []
