@@ -518,11 +518,11 @@ elif east:
         # on the cleared walk, leaving the same two door endpoints.
         approach = (u-5.68,v-2.25) if v==87.5 else (u-6.9,v-2.68)
         points.extend([approach, (u-.82, v-.32), (u-6.9, v-2.68)])
-    # Go round the parked hatchback, between the brick pillars and up to
-    # the glazed doors, then climb over the buried cover.
+    # Go past the bench by the last door and round the parked hatchback, between
+    # the brick pillars and up to the glazed doors, then climb over the buried cover.
     angle = math.atan2(4.3, 11.2)
     c, s = math.cos(angle), math.sin(angle)
-    path = [(29.98, 17.26), (26, 15.8), (24.88, 12.1), (21, 9), (9.3, 7),
+    path = [(26, 15.8), (24.88, 12.1), (21, 9), (9.3, 7),
             (9.27, 4.375), (9.92, 2.2), (9.92, 1.75), (9.92, 1.41), (9.92, .867),
             (9.92, 2.25), (9.27, 4.375), (12.4, 9), (19.287, 17.87),
             (19.287, 18.47), (19.287, 19.11), (19.287, 19.75), (19.287, 20.39),
@@ -559,6 +559,7 @@ with sync_playwright() as pw:
     page.on('console', lambda m: errors.append(m.text[:256]) if m.type == 'error' and 'ERR_CACHE_MISS' not in m.text else None)
     ignore_real_mouse(page)
     page.goto(start)
+    # A busy computer can take over half a minute.
     page.wait_for_selector('#loading', state='detached', timeout=30000)
     page.locator('#world').click(position={"x": 350, "y": 210})
     page.wait_for_function('!!document.pointerLockElement')
@@ -577,7 +578,7 @@ with sync_playwright() as pw:
       const state=()=>JSON.parse(render_game_to_text())
       const key=(event,key)=>window.dispatchEvent(new KeyboardEvent(event,{key}))
       const records=[]
-      for(const [x,z] of targets){
+      const run=(x,z)=>{
         const a=state(), dx=x-a.x, dz=z-a.z
         if(a.mode!=='walk'||!a.mouseLocked)throw new Error('Walk lost mouse control')
         const yaw=Math.atan2(dx,-dz)-a.heading*Math.PI/180
@@ -590,7 +591,17 @@ with sync_playwright() as pw:
         key('keyup','Shift')
         advanceTime(480)
         const b=state()
-        const error=Math.hypot(b.x-x,b.z-z)
+        return {...b,error:Math.hypot(b.x-x,b.z-z)}
+      }
+      for(const [x,z] of targets){
+        let b=run(x,z), error=b.error
+        // Bushes slow the walker down. Keep going, but only while it really gets closer.
+        for(let more=0;more<12&&error>.42;more++){
+          const next=run(x,z), closer=next.error<.85*error
+          b=next
+          error=next.error
+          if(!closer)break
+        }
         records.push({...b,error})
         if(error>.42)break
       }
@@ -797,7 +808,7 @@ with sync_playwright() as pw:
         rise = steps[-1] - records[0]['elevation']
         print('Climb in metres', round(rise,2), 'over', len(steps), 'treads')
         assert 5.75 < rise < 6.42 and all(.1 < b-a < .2 for a,b in zip(steps,steps[1:])), steps
-        for first, count in [(62,3),(69,4)]:
+        for first, count in [(61,3),(68,4)]:
             levels = [v['elevation'] for v in records[first:first+count]]
             assert all(.11 < b-a < .19 for a,b in zip(levels,levels[1:])), levels
             print('Courtyard treads', levels)
