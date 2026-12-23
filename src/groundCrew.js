@@ -1,6 +1,14 @@
 import { groundTiles } from './groundTiles.js'
 
 const newWorker = () => new Worker(new URL('./groundWorker.js', import.meta.url), { type: 'module' })
+// Hire one before there is any work, so that its script is there in time.
+export function groundWorker(hire = newWorker) {
+  try {
+    return hire()
+  } catch {
+    return null
+  }
+}
 
 // Have the ground and the open rock shaped in the background. Each function
 // gives one part once it is needed, and shapes it on the page if there is no
