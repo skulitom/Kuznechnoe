@@ -68,6 +68,8 @@ import {
   ShoppingBasket,
   Grape,
   Flower,
+  Flame,
+  FlameKindling,
   Volume2,
   VolumeX,
 } from 'lucide'
@@ -80,6 +82,7 @@ import { pointPlay } from './pointing.js'
 import { cans, isCan, nozzles } from './sprayPlan.js'
 import { fireworks, nearbyThing } from './fireworks.js'
 import { tossPlay } from './toss.js'
+import { campfirePlay, stokeTime } from './campfire.js'
 import { along, askFor } from './tossPlan.js'
 import { drawnGround } from './surfaces.js'
 import { drawnRooms } from './rooms.js'
@@ -88,7 +91,7 @@ import { eatTime, foragePlay, throwTime } from './forage.js'
 import { foodPlay } from './foodPlay.js'
 import { cookPlay } from './cooking.js'
 import { recipes } from './cookPlan.js'
-import { food, isFood } from './foodPlan.js'
+import { food, fromFire, isFood } from './foodPlan.js'
 import { findOrder, isFind, mouthful } from './foragePlan.js'
 import { blowTime, dandelionPlay } from './dandelion.js'
 import { staffClothes } from './staffPlan.js'
@@ -196,6 +199,7 @@ let player,
   wild,
   meals,
   kitchen,
+  campfire,
   fluff,
   outing,
   pickError,
@@ -1194,6 +1198,7 @@ function pickupTarget() {
 function putInHand(item) {
   if (s.binoculars) lowerLens()
   friends.stopWave()
+  campfire?.release()
   snow.takeInHand(item)
   meals?.held()
   tosses?.changed()
@@ -1209,6 +1214,7 @@ function take(item, gained) {
 function letGo() {
   nibbling = false
   meals?.release()
+  campfire?.release()
   snow?.releaseSparkler()
   spray?.release()
 }
@@ -1276,6 +1282,13 @@ function cook() {
   dirty = true
   if (result === 'full') return refuse()
   belt.show(2400, result.taken ? { [result.taken]: 1 } : {})
+}
+function tend() {
+  const result = campfire.use()
+  if (!result) return
+  dirty = true
+  if (result.no) return refuse()
+  belt.show(result.gained ? 2400 : 1500, result.gained && { [result.gained]: 1 })
 }
 function gather() {
   const plant = wild.target(), result = wild.pick(plant)
@@ -1398,6 +1411,7 @@ function interact() {
   }
   if (canReadMap()) return showRailMap()
   if (s.seat) {
+    if (campfire.target()) return tend()
     player.toggleSeat()
     dirty = true
     return
@@ -1428,6 +1442,7 @@ function interact() {
     bag.discover('granite')
     dirty = true
   } else if (wild.target()) gather()
+  else if (campfire.target()) tend()
   else if (meals.target()) shop()
   else if (kitchen.target()) cook()
   else if (player.toggleSeat(friends.others)) {
@@ -1450,14 +1465,15 @@ function syncDoor() {
   const cat = !action && world?.cats.action(s, player.surface)
   const secret = !action && !cat && player && world?.ship.action(s, walkEye)
   const plant = !s.seat && !action && !cat && !secret && wild?.target()
-  const ware = !s.seat && !action && !cat && !secret && !plant && meals?.target()?.ware
-  const dish = !s.seat && !action && !cat && !secret && !plant && !ware && kitchen?.target()
-  const seat = s.seat || (!action && !cat && !secret && !plant && !ware && !dish && player?.seatAction(friends?.others))
-  const burs = !action && !cat && !secret && !plant && !ware && !dish && !seat && s.mode === 'walk' && !s.binoculars && s.worn?.length
-  button.toggleAttribute('hidden', (!action && !cat && !seat && !secret && !plant && !ware && !dish && !burs) || !!world?.cats.petting)
+  const hearth = !action && !cat && !secret && !plant && campfire?.target()
+  const ware = !s.seat && !action && !cat && !secret && !plant && !hearth && meals?.target()?.ware
+  const dish = !s.seat && !action && !cat && !secret && !plant && !hearth && !ware && kitchen?.target()
+  const seat = !hearth && (s.seat || !action && !cat && !secret && !plant && !ware && !dish && player?.seatAction(friends?.others))
+  const burs = !action && !cat && !secret && !plant && !hearth && !ware && !dish && !seat && s.mode === 'walk' && !s.binoculars && s.worn?.length
+  button.toggleAttribute('hidden', (!action && !cat && !seat && !secret && !plant && !hearth && !ware && !dish && !burs) || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!plant || !!burs || !!dish)
+  button.classList.toggle('gather', !!plant || !!burs || !!dish || !!hearth)
   button.classList.toggle('buy', !!ware)
   button.classList.toggle('watching', action === 'tv' && world.tv.on)
   if (action === 'tv') button.title = tr('T · Выбрать видео на устройстве', 'T · Choose a video on this device')
@@ -1471,10 +1487,19 @@ function syncDoor() {
     const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : {
       strawberry: tr('Сорвать землянику', 'Pick a strawberry'), blueberry: tr('Собрать чернику', 'Pick blueberries'),
       raspberry: tr('Сорвать малину', 'Pick a raspberry'), dandelion: tr('Сорвать одуванчик', 'Pick a dandelion'),
-      burdock: tr('Оторвать репьи', 'Pull off burs'),
+      burdock: tr('Оторвать репьи', 'Pull off burs'), branch: tr('Поднять палку', 'Pick up a stick'),
     }[plant.kind]
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, blueberry: Grape, dandelion: Flower }[plant?.kind] ?? Leaf, 17) + name
+      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, blueberry: Grape, dandelion: Flower, branch: FlameKindling }[plant?.kind] ?? Leaf, 17) + name
+  } else if (hearth) {
+    const { act, count, need, id } = hearth
+    const name = act === 'lay' ? tr('Сложить костёр', 'Build a campfire')
+      : act === 'add' ? need ? tr('Добавить палку · ', 'Add a stick · ') + Math.min(count, need) + tr(' из ', ' of ') + need : tr('Подбросить палку', 'Add a stick')
+        : act === 'light' ? tr('Разжечь костёр', 'Light the campfire')
+          : act === 'skewer' ? id === 'fire-bread' ? tr('Насадить хлеб на палку', 'Put bread on a stick') : tr('Насадить сосиску на палку', 'Put a sausage on a stick')
+            : act === 'bury' ? tr('Закопать картошку в угли', 'Bury the potato in the coals') : tr('Достать картошку', 'Take out a potato')
+    if (button.querySelector('span').textContent !== name)
+      button.querySelector('span').innerHTML = icon(act === 'light' ? Flame : FlameKindling, 17) + name
   } else if (ware) {
     const name = tr('Купить ', 'Buy ') + tr(...food(ware.id).ask), price = ware.price + ' ₽'
     if (button.dataset.ware !== ware.id + price) {
@@ -1925,6 +1950,12 @@ function primaryAction(aim) {
     if (petards.use()) dirty = true
     return
   }
+  if (s.finds === 'sticks') {
+    const result = campfire.stoke()
+    if (result) dirty = true
+    if (result?.no) refuse()
+    return
+  }
   if (s.finds) {
     nibbling = !!mouthful[s.finds]
     if (wild.use()) dirty = true
@@ -1936,7 +1967,7 @@ function primaryAction(aim) {
       windUp()
       lobbing = true
     } else if (way === 'cook') belt.show()
-    else if (meals.press()) dirty = true
+    else if (campfire.press() || meals.press()) dirty = true
     return
   }
   if (s.sparkler) {
@@ -2555,12 +2586,19 @@ async function start() {
   fluff = dandelionPlay({ s, player, inside: indoors,
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point), cling: (slot, hit) => friends.fluff(slot, hit),
     sound: ambience.forage, send: shot => friends.blowSeeds(shot) })
-  wild = foragePlay({ s, player, blow: fluff.blow, plants: world?.forage ?? [], clothes: staffClothes(),
+  wild = foragePlay({ s, player, blow: fluff.blow, plants: world?.forage ?? [], more: world?.sticks, clothes: staffClothes(),
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point),
     sound: ambience.forage, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
     leave: thing => friends.toss({ ...thing, legs: null }), tasted: bag.taste,
     drawn: groundSeen })
-  meals = foodPlay({ s, player, bag, inside: indoors, hold: putInHand, sound: ambience.forage, tasted: bag.taste })
+  meals = foodPlay({ s, player, bag, inside: indoors, hold: putInHand, sound: ambience.forage,
+    tasted(id) {
+      bag.taste(id)
+      if (fromFire(id)) bag.unlock('campfire')
+    },
+    after: id => campfire.after(id) })
+  campfire = campfirePlay({ s, player, bag, clear: world?.hearthSpot, drawn: groundSeen, hold: putInHand, sound: ambience.forage,
+    guest: () => !!friends && !friends.schedulesBlasts, send: news => friends?.tellFire(news), ask: deed => friends.askFire(deed) })
   kitchen = cookPlay({ s, bag, hold: putInHand, sound: ambience.forage })
   tosses = tossPlay({ s, player, bag, rooms, hold: putInHand, stop: () => meals.release(),
     drops: () => friends.drops, send: thing => friends.toss(thing), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
@@ -2592,6 +2630,8 @@ async function start() {
     onPickup: pickedUp,
     // There was no room for it there.
     onReturn: pickedUp,
+    onFire: (text, pose) => pose ? campfire.requested(text, pose) : campfire.receive(text),
+    fireNews: () => campfire.news(),
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
@@ -2664,9 +2704,11 @@ async function start() {
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (world?.sloshing && s.mode === 'walk') dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    if (campfire.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    ambience.hearth(campfire.nearest())
     if (fluff.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     // An empty hand closes once the last berry, bur or dandelion has gone.
-    if (s.finds && !s[s.finds] && !(s.eating < eatTime) && !(s.burThrow < throwTime) && !(s.blowing < blowTime) && !(s.fling < Infinity)) putInHand(null)
+    if (s.finds && !s[s.finds] && !(s.eating < eatTime) && !(s.burThrow < throwTime) && !(s.blowing < blowTime) && !(s.fling < Infinity) && !(s.stoking < stokeTime)) putInHand(null)
     if (quarry.step(dt, schedule && !modal.open) && !reduced) dirty = true
     if (snow.step(dt, friends.others) && s.mode === 'walk') dirty = true
     if (spray?.step(dt)) dirty = true
@@ -2722,7 +2764,7 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire)
       if (dirty) {
         const cat = syncDoor()
         syncAim(cat)
@@ -2768,6 +2810,7 @@ async function start() {
         forage: { ...wild.status(), ...fluff.status() },
         food: meals.status(),
         kitchen: kitchen.status(),
+        campfire: campfire.status(),
         toss: tosses.status(),
         pointing: points.status(),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,

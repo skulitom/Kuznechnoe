@@ -11,7 +11,7 @@ const crunchy = id => crisp.has(id) || /^(chips|snack|hanging)-/.test(id) || /^s
 // Buying what is under the crosshair in a shop, and eating it wherever you
 // like. `s.food` is in the hand, with `s.foodLeft` goes left in this one. A
 // press is one go, and holding on carries on to the last bite in the bag.
-export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, tasted = () => {}, aim = aimedWare }) {
+export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, tasted = () => {}, after = () => null, aim = aimedWare }) {
   let bought = 0, spent = 0, goes = 0
   let finishing = false, ready = 0
   s.food ??= null
@@ -103,9 +103,12 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     // The next one of these comes out of the bag, if there is another.
     if (s.foodLeft) s.mealAge = Infinity
     else {
+      const next = bag.portions(id) ? id : after(id)
       finishing = true
-      hold(bag.portions(id) ? id : null)
+      hold(next)
       finishing = false
+      // Holding on does not start on something else.
+      if (next !== id) s.mealMore = false
     }
     return true
   }

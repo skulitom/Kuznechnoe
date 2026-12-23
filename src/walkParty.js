@@ -10,6 +10,7 @@ import { canIds, sprayReach } from './sprayPlan.js'
 import { crackerIds } from './crackerPlan.js'
 import { readCracker } from './crackers.js'
 import { food, foodIds, isDish, mealTime } from './foodPlan.js'
+import { isSkewer } from './firePlan.js'
 import { eatTime, readBur, readStick, readWorn, writeStick, writeWorn } from './forage.js'
 import { findIds } from './foragePlan.js'
 import { blowTime, puffs, readBlow } from './dandelion.js'
@@ -44,7 +45,7 @@ export function poseActions() {
       s.jump > .03 ? 'jumping' : round(s.crouch) >= .55 ? 'crouched' : 'standing'
     const use = s.sparkler ? (s.reaching ? 'drawing' : s.sparkTime > 0 ? 'lit' : '') :
       s.cracker ? s.crackerLit > 0 : s.can ? !!s.spraying : s.lens ? !!s.binoculars :
-      s.food ? s.mealAge < mealTime[food(s.food).way] :
+      s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
       s.finds ? s.eating < eatTime || s.blowing < blowTime : false
     const changed = item !== hand || next !== stance || seat !== s.seat || use !== using
     hand = item
@@ -65,7 +66,7 @@ const held = s => ({
   ...(s.cracker && { cracker: crackerIds.indexOf(s.cracker), ...(s.crackerLit > 0 && { lit: true }) }),
   ...(s.finds && { finds: findIds.indexOf(s.finds), ...(s.burDry && { dry: true }), ...(s.eating < eatTime && { eating: true }),
     ...(s.finds === 'clocks' && { fluff: s.fluff, ...(s.blowing < blowTime && { blowing: true }) }) }),
-  ...(s.food && { food: foodIds.indexOf(s.food), left: s.foodLeft, ...(s.mealAge < mealTime[food(s.food).way] && { eating: true, ...(s.mealMore && { more: true }) }) }),
+  ...(s.food && { food: foodIds.indexOf(s.food), left: s.foodLeft, ...(isSkewer(s.food) && { toast: Math.round(20 * (s.toasts?.[s.food] ?? 0)), ...(s.roasting && { roasting: true }) }), ...(s.mealAge < mealTime[food(s.food).way] && { eating: true, ...(s.mealMore && { more: true }) }) }),
 })
 export function position(s, player) {
   return {
@@ -145,6 +146,10 @@ export function readPosition(raw) {
   } else if (Number.isInteger(p.food) && foodIds[p.food] && Number.isInteger(p.left) && inside(p.left, 0, food(foodIds[p.food]).portions)) {
     pose.food = foodIds[p.food]
     pose.left = p.left
+    if (isSkewer(pose.food)) {
+      if (Number.isInteger(p.toast) && inside(p.toast, 0, 20)) pose.toast = p.toast
+      if (p.roasting === true) pose.roasting = true
+    }
     if (p.eating === true) {
       pose.eating = true
       if (p.more === true) pose.more = true
@@ -169,7 +174,7 @@ export function readPosition(raw) {
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'seatYaw', 'lying',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food',
-  'eating', 'blowing', 'sparkler', 'reaching']
+  'eating', 'roasting', 'blowing', 'sparkler', 'reaching']
 function changedAction(a, b) {
   if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime) return true
   for (const key of actionKeys) if (a[key] !== b[key]) return true
@@ -205,7 +210,7 @@ const patience = 90000
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews }) {
   let room = null
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
@@ -416,6 +421,16 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           else link.tosses--
           return
         }
+        // Something to do to a campfire. The host says whether it could be done.
+        if (host && link.ready && data.startsWith('fire ')) {
+          const now = Date.now()
+          link.deeds = Math.min(8, (link.deeds ?? 8) + (now - (link.stoked ?? now)) * .005)
+          link.stoked = now
+          const done = link.deeds >= 1 && onFire?.(data.slice(5), JSON.parse(link.pose))
+          if (done) link.deeds--
+          conn.send(done ? 'fire yes' : 'fire no')
+          return
+        }
         if (host && link.ready && /^take [1-9]\d{0,9}$/.test(data)) {
           const id = Number(data.slice(5))
           if (withinReach(local.get(id), JSON.parse(link.pose))) take(id, link.id)
@@ -427,6 +442,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             if (data === 'returned') onPickup?.({})
             return
           }
+          if (data.startsWith('fire ')) return void onFire?.(data.slice(5))
           if (data === 'back') {
             const lost = r.flying.shift()
             if (lost && r.items.delete(-lost.s - 1)) onReturn?.(lost)
@@ -661,6 +677,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (first && host) {
           // They find everything lying still, and a sparkler partly burnt.
           for (const [id, item] of local) conn.send('item ' + id + ' ' + writeItem(item.k ? { ...item, legs: null, ...(item.k === 'sparklers' && { r: Math.max(0, item.r - (item.age ?? 0)) }) } : item))
+          for (const news of fireNews?.() ?? []) conn.send('fire ' + news)
         }
         receive(pose, !host && first && !r.back, source)
         if (first && !host) pump()
@@ -877,6 +894,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     stickBur(to, bur, seed) {
       if (room?.links.size) broadcast('stick ' + writeStick(to, bur, seed), 0, true)
     },
+    // The host tells everyone about a campfire, and a guest asks the host.
+    tellFire(news) {
+      if (room?.host) broadcast('fire ' + news, 0, true)
+    },
+    askFire: deed => !!room && !room.host && request('fire ' + deed),
     get drops() { return room?.items ?? local },
     dropRocket(point) {
       if (!room || room.host) return put(point)

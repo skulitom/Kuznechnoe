@@ -1,0 +1,553 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { EventEmitter } from 'node:events'
+import { readFileSync } from 'node:fs'
+import { campfirePlay, stokeTime } from '../src/campfire.js'
+import { eastMap } from '../src/eastRidge.js'
+import {
+  addStick, aimsAt, bakeTime, burn, camps, campFires, canAdd, coalTime, done, glow, hot, light, log, logsAt, makeFire, most, need, onStick, readDeed, readFire,
+  sticksIn, stickTime, toasted, toastTime, wetness, writeDeed, writeFire,
+} from '../src/firePlan.js'
+import { fromFire, isFood } from '../src/foodPlan.js'
+import { foodPlay } from '../src/foodPlay.js'
+import { handful } from '../src/foragePlan.js'
+import { hearthLevel, hearthReach, hearthWave } from '../src/hearthSound.js'
+import { pocket } from '../src/pocket.js'
+import { roadIndex } from '../src/roads.js'
+import { snowPlay } from '../src/snowPlay.js'
+import { tossPlay } from '../src/toss.js'
+import { flingTime, readThing, writeThing } from '../src/tossPlan.js'
+import { eyeHeight, walker } from '../src/walk.js'
+import { invitation, poseActions, position, readPosition, walkParty } from '../src/walkParty.js'
+
+const run = (f, time, wet = 0) => { for (let t = 0; t < time; t += .1) burn(f, .1, wet) }
+const stacked = (n = need) => {
+  const f = makeFire(1, 0, 0, 0)
+  for (let i = 0; i < n; i++) addStick(f)
+  return f
+}
+
+test('four sticks burn for a few minutes, glow as coals and go out', () => {
+  const f = stacked(need - 1)
+  assert.ok(!light(f), 'three are not enough')
+  addStick(f)
+  assert.ok(light(f))
+  run(f, 12)
+  assert.ok(f.heat > .7 && sticksIn(f) === need)
+  run(f, need * stickTime - 14)
+  assert.ok(f.lit)
+  run(f, 10)
+  assert.ok(!f.lit && !f.wood && f.coal > .9 && hot(f))
+  const embers = glow(f)
+  run(f, coalTime / 2)
+  assert.ok(hot(f) && glow(f) < embers)
+  run(f, coalTime)
+  assert.equal(glow(f), 0)
+  assert.ok(!hot(f) && f.cold > 0 && f.burnt)
+})
+
+test('another stick keeps it going, and wakes the coals', () => {
+  const f = stacked()
+  light(f)
+  while (canAdd(f)) addStick(f)
+  assert.ok(f.wood <= most && sticksIn(f) === most)
+  assert.ok(!addStick(f), 'there is only so much room')
+  run(f, most * stickTime + 40)
+  assert.ok(!f.lit && hot(f))
+  addStick(f)
+  assert.ok(f.lit, 'no match is needed')
+  run(f, 6)
+  assert.ok(f.heat > .3)
+  run(f, 900)
+  addStick(f)
+  assert.ok(!f.lit, 'cold ash does not light anything')
+})
+
+test('rain puts a fire out sooner', () => {
+  const time = weather => {
+    const f = stacked()
+    light(f)
+    let t = 0
+    while (hot(f)) {
+      burn(f, .5, wetness(weather))
+      t += .5
+    }
+    return t
+  }
+  assert.ok(time('rain') < time('snow') && time('snow') < time('clear'))
+  assert.ok(time('rain') < time('clear') * .45)
+  assert.equal(wetness('overcast'), 0)
+})
+
+test('bread and sausages turn golden and then to charcoal, more slowly over coals', () => {
+  const flames = stacked(6), coals = stacked()
+  light(flames)
+  run(flames, 12)
+  light(coals)
+  run(coals, need * stickTime + 30)
+  const until = (id, f, there) => {
+    let toast = 0, t = 0
+    while (!there(toast) && t < 200) {
+      toast = toasted(id, toast, .1, f)
+      t += .1
+    }
+    return t
+  }
+  for (const id in toastTime) {
+    const [golden, burnt] = [done, v => v >= 1].map(there => until(id, flames, there))
+    assert.ok(golden > 4 && golden < 11, `${id} is golden after ${golden} s`)
+    assert.ok(burnt > golden + 9, `${id}: time to take it off`)
+    assert.ok(until(id, coals, done) > golden * 1.1)
+    assert.equal(toasted(id, .4, 5, makeFire(1, 0, 0, 0)), .4)
+  }
+  for (const [from, id] of Object.entries(onStick)) assert.ok(isFood(from) && isFood(id) && fromFire(id) && toastTime[id], from)
+})
+
+test('messages about fires are checked', () => {
+  const f = stacked(most)
+  light(f)
+  run(f, 33.3)
+  Object.assign(f, { id: 123456789, x: -1462.337, z: -1331.912, y: 53.4321, a: 2.9999, potatoes: [1.4, 40, 22.2, 7] })
+  const text = writeFire(f), read = readFire(text)
+  assert.ok(('fire ' + text).length < 200, text)
+  for (const key of ['x', 'y', 'z', 'a', 'wood', 'heat', 'coal']) assert.ok(Math.abs(read[key] - f[key]) < .006, key)
+  assert.deepEqual([read.id, read.lit, read.burnt, read.potatoes], [f.id, true, true, [1, 40, 22, 7]])
+  assert.equal(readFire(writeFire(read)).wood, read.wood)
+  for (const bad of ['', 'x', '[]', 'null', '{}', ...[{ i: 0 }, { i: 1.5 }, { x: 1e9 }, { y: null }, { w: 99 }, { h: -1 }, { c: 2 }, { p: [99] }, { p: 'no' }, { p: [1, 1, 1, 1, 1] }].map(v => JSON.stringify({ ...JSON.parse(text), ...v }))])
+    assert.equal(readFire(bad), undefined, bad)
+  assert.deepEqual(readDeed(writeDeed({ act: 'lay', x: 10.123, z: -5 })), { act: 'lay', x: 10.12, z: -5 })
+  assert.deepEqual(readDeed(writeDeed({ act: 'light', fire: f })), { act: 'light', id: f.id })
+  for (const bad of ['', '{"o":"burn","i":1}', '{"o":"add"}', '{"o":"add","i":-1}', '{"o":"lay","x":1}', '{"o":"lay","x":99999,"z":1}']) assert.equal(readDeed(bad), undefined, bad)
+})
+
+const town = eastMap(JSON.parse(readFileSync('public/geo/town.json')))
+test('the old fire rings are in the forest, away from roads and houses, with logs to sit on', () => {
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, bob: 0, season: 1 }, place = walker(town, s, true, () => 0), roads = roadIndex(town.roads)
+  assert.equal(new Set(camps.map(String)).size, camps.length)
+  for (const camp of camps) {
+    const [x, z] = camp
+    assert.ok(!roads.blocked(x, z, null, 2.5), `${camp}: on a road`)
+    for (let a = 0; a < 6.28; a += .4) for (const r of [0, 1, 2.6]) assert.ok(!place.wallAt(x + r * Math.cos(a), 1.2, z + r * Math.sin(a)), `${camp}: something in the way`)
+    for (const other of camps) assert.ok(other === camp || Math.hypot(other[0] - x, other[1] - z) > 200)
+    const logs = logsAt(camp)
+    for (const at of logs) {
+      // Someone on the log can reach the fire, and nobody has to sit in it.
+      const away = Math.hypot(at.x - x, at.z - z)
+      assert.ok(Math.abs(away - log.away) < 1e-9)
+      Object.assign(s, { x: at.x + (at.x - x) * .1, z: at.z + (at.z - z) * .1, seat: null, jump: 0 })
+      s.yaw = Math.atan2(s.x - x, s.z - z)
+      assert.ok(place.seatAction(), `${camp}: no seat`)
+      place.toggleSeat()
+      assert.ok(s.seat, `${camp}: cannot sit down`)
+      assert.ok(Math.hypot(s.x - x, s.z - z) < 2.2 && Math.hypot(s.x - x, s.z - z) > 1.2)
+      s.seat = null
+    }
+    assert.ok(Math.hypot(logs[0].x - logs[1].x, logs[0].z - logs[1].z) > 2)
+  }
+})
+
+// Somebody in a flat clearing with a full bag.
+const clearing = { surface: () => 0, wallAt: () => false, roofTop: () => -Infinity, climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), waterAt: () => {}, snowGround: () => 0 }
+function camper(party = {}, state = {}) {
+  let saved = null
+  const storage = () => ({ getItem: () => saved, setItem(_, text) { saved = text } }), bag = pocket(() => {}, storage, null), heard = [], lying = new Map()
+  const s = { mode: 'walk', x: 500, z: 500, yaw: 0, pitch: .62, crouch: 0, jump: 0, bob: 0, season: 1, weather: 'clear', immersion: 0, ...state }, player = { ...clearing }
+  const snow = snowPlay(s, player)
+  let meals, fire, toss
+  const hold = item => {
+    fire?.release()
+    snow.takeInHand(item)
+    meals.held()
+    toss?.changed()
+  }
+  meals = foodPlay({ s, player, bag, inside: () => false, hold, tasted: bag.taste, after: id => fire.after(id) })
+  fire = campfirePlay({ s, player, bag, hold, sound: kind => heard.push(kind), clear: (x, z) => x < 600, ...party })
+  toss = tossPlay({ s, player, bag, hold, drops: () => lying, send: item => !!lying.set(1, readThing(writeThing(item))), random: () => .4 })
+  hold(null)
+  const wait = (time, step = 1 / 30) => {
+    for (let t = 0; t < time - 1e-9; t += step) {
+      fire.step(step)
+      meals.step(step)
+      toss.step(step)
+    }
+  }
+  const act = () => {
+    const result = fire.use()
+    wait(stokeTime + .05)
+    return result
+  }
+  const sticks = n => {
+    s.sticks = n
+    hold('sticks')
+  }
+  // Look at a fire from a step away.
+  const face = (f, away = 1.4) => {
+    Object.assign(s, { x: f.x, z: f.z + away, yaw: 0 })
+    s.pitch = Math.atan2(eyeHeight(s) - .15, away)
+  }
+  return { s, bag, player, fire, meals, toss, lying, heard, hold, wait, act, sticks, face, saved: () => JSON.parse(saved) }
+}
+const offer = c => c.fire.target()?.act
+
+test('a fire is laid stick by stick, lit and fed', () => {
+  const c = camper()
+  assert.equal(offer(c), undefined)
+  c.sticks(6)
+  assert.equal(offer(c), 'lay')
+  c.s.pitch = 0
+  assert.equal(offer(c), undefined, 'only while looking at the ground')
+  c.s.pitch = .62
+  c.act()
+  const [built] = [...c.fire.fires.values()].filter(f => !f.old)
+  assert.ok(built && sticksIn(built) === 1 && c.s.sticks === 5)
+  assert.ok(Math.hypot(built.x - c.s.x, built.z - c.s.z) > .9, 'not on their own feet')
+  // The same view now looks at the fire.
+  for (let i = 1; i < need; i++) {
+    const job = c.fire.target()
+    assert.deepEqual([job.act, job.count, job.need], ['add', i, need])
+    c.act()
+  }
+  assert.equal(offer(c), 'light')
+  assert.equal(c.s.sticks, 2)
+  c.act()
+  assert.ok(built.lit)
+  assert.equal(offer(c), 'add')
+  c.act()
+  assert.equal(c.s.sticks, 1)
+  assert.deepEqual(c.heard.filter(k => ['stick', 'light'].includes(k)), ['stick', 'stick', 'stick', 'stick', 'light', 'stick'])
+  // There is always a little room between two fires.
+  c.s.x += 1
+  c.s.pitch = .5
+  const second = c.fire.target()
+  assert.ok(second?.act !== 'lay' || Math.hypot(second.x - built.x, second.z - built.z) > 3)
+  Object.assign(c.s, { x: 800, z: 800 })
+  assert.equal(offer(c), undefined, 'nowhere to build one there')
+})
+
+test('a click lays one stick at a time and never lights the fire by accident', () => {
+  const c = camper()
+  c.sticks(7)
+  for (let i = 0; i < 6; i++) {
+    c.fire.stoke()
+    c.fire.stoke()
+    c.wait(stokeTime + .05)
+  }
+  const [f] = [...c.fire.fires.values()].filter(f => !f.old)
+  assert.equal(sticksIn(f), 6)
+  assert.ok(!f.lit)
+  assert.equal(c.s.sticks, 1)
+  c.fire.stoke()
+  assert.equal(c.s.sticks, 0)
+  assert.equal(c.fire.stoke(), undefined)
+})
+
+function burning(c, wood = 8) {
+  const f = c.fire.fires.get(1)
+  Object.assign(f, { wood, lit: true, burnt: true })
+  c.face(f)
+  c.wait(12)
+  return f
+}
+
+test('rye bread and sausages go on a stick, brown in the flames and are eaten', () => {
+  for (const [from, id] of [['borodinsky', 'fire-bread'], ['darnitsky', 'fire-bread'], ['sosiski', 'fire-sausage']]) {
+    const c = camper(), f = burning(c)
+    c.bag.buyFood(from)
+    c.hold(from)
+    assert.notEqual(offer(c), 'skewer', 'there is no stick yet')
+    c.s.sticks = 2
+    assert.equal(offer(c), 'skewer')
+    assert.equal(c.act().gained, id)
+    assert.deepEqual([c.s.food, c.s.sticks, c.bag.portions(from), c.bag.portions(id)], [id, 1, 4, 3])
+    // Held over the fire for as long as the button is down.
+    assert.ok(c.fire.press())
+    c.wait(10)
+    assert.ok(c.s.roasting && c.s.roastReach > .99)
+    assert.ok(done(c.s.toasts[id]), `${id}: ${c.s.toasts[id]}`)
+    c.fire.release()
+    const golden = c.s.toasts[id]
+    c.wait(5)
+    assert.equal(c.s.toasts[id], golden)
+    assert.ok(c.s.roastReach < .01)
+    assert.ok(Math.abs(c.saved().toast[id] - golden) < .001, 'kept for the next visit')
+    // Looking away, the same button takes a bite.
+    c.s.pitch = -.3
+    assert.ok(!c.fire.press())
+    c.meals.press()
+    c.wait(9)
+    c.meals.release()
+    c.wait(2)
+    assert.equal(c.bag.portions(id), 0)
+    assert.equal(c.s.sticks, 2, 'the stick is still good')
+    assert.equal(c.s.food, from, 'the next one comes out')
+    assert.ok(c.saved().tasted.includes(id))
+    c.face(f)
+    assert.equal(offer(c), 'skewer')
+    c.act()
+    assert.equal(c.s.toasts[id], 0, 'a fresh one is not toasted yet')
+  }
+})
+
+test('held too long it is burnt, and a cold fire toasts nothing', () => {
+  const c = camper(), f = burning(c)
+  c.bag.buyFood('sosiski')
+  c.s.sticks = 1
+  c.hold('sosiski')
+  c.act()
+  c.fire.press()
+  c.wait(40)
+  assert.equal(c.s.toasts['fire-sausage'], 1)
+  assert.ok(c.heard.includes('sizzle'))
+  c.fire.release()
+  Object.assign(f, { lit: false, wood: 0, coal: 0, heat: 0 })
+  assert.ok(!c.fire.press())
+})
+
+test('potatoes bake in the coals', () => {
+  const c = camper(), f = burning(c, 3)
+  c.bag.buyFood('potato')
+  c.bag.buyFood('potato')
+  c.hold('potato')
+  assert.equal(offer(c), 'bury')
+  c.act()
+  c.act()
+  assert.equal(c.s.food, null)
+  assert.equal(f.potatoes.length, 2)
+  c.wait(bakeTime / 2)
+  assert.notEqual(offer(c), 'dig', 'still raw')
+  c.wait(bakeTime / 2 + 1)
+  assert.equal(offer(c), 'dig')
+  c.act()
+  c.act()
+  assert.equal(f.potatoes.length, 0)
+  assert.equal(c.bag.portions('fire-potato'), 6)
+  assert.equal(c.s.food, 'fire-potato')
+})
+
+test('nobody walks through a fire, but anyone can jump over it', () => {
+  const c = camper(), f = burning(c)
+  Object.assign(c.s, { x: f.x + .2, z: f.z })
+  c.fire.step(.02)
+  assert.ok(Math.hypot(c.s.x - f.x, c.s.z - f.z) > .5)
+  Object.assign(c.s, { x: f.x + .2, z: f.z, jump: .6 })
+  c.fire.step(.02)
+  assert.equal(c.s.x, f.x + .2)
+  assert.equal(offer(c), undefined)
+  assert.equal(aimsAt(f, { x: f.x, y: 1.6, z: f.z + 9 }, 0, .2), Infinity)
+})
+
+test('built fires that went cold are tidied away, the old rings stay', () => {
+  const c = camper()
+  c.sticks(4)
+  for (let i = 0; i < 5; i++) c.act()
+  const count = c.fire.fires.size
+  assert.equal(count, camps.length + 1)
+  c.s.x += 30
+  c.wait(1100, .5)
+  assert.equal(c.fire.fires.size, camps.length)
+  assert.deepEqual([...c.fire.fires.keys()], campFires(() => 0).map(f => f.id))
+})
+
+// Two people on one walk, joined by nothing but their messages.
+function pair() {
+  const post = { host: [], guest: [] }, link = { on: true }
+  const host = camper({ send: text => post.guest.push(text) })
+  const guest = camper({ guest: () => link.on, ask: text => link.on && !!post.host.push(text) }, { x: 501.2, z: 501 })
+  const deliver = () => {
+    while (post.host.length + post.guest.length) {
+      for (const text of post.host.splice(0)) post.guest.push(host.fire.requested(text, guest.s) ? 'yes' : 'no')
+      for (const text of post.guest.splice(0)) guest.fire.receive(text)
+    }
+  }
+  return { host, guest, post, link, deliver }
+}
+
+test('friends lay, feed and share the same fire', () => {
+  const { host, guest, deliver, link } = pair()
+  guest.sticks(5)
+  guest.act()
+  assert.equal(guest.s.sticks, 4)
+  assert.equal(guest.fire.fires.size, camps.length, 'the host has not answered yet')
+  deliver()
+  const mine = [...host.fire.fires.values()].find(f => !f.old), theirs = guest.fire.fires.get(mine.id)
+  assert.ok(theirs && Math.hypot(theirs.x - mine.x, theirs.z - mine.z) < .02)
+  host.sticks(3)
+  host.face(mine)
+  guest.face(theirs)
+  host.act()
+  guest.act()
+  deliver()
+  host.act()
+  deliver()
+  assert.equal(sticksIn(theirs), need)
+  assert.equal(offer(guest), 'light')
+  guest.act()
+  deliver()
+  assert.ok(mine.lit && theirs.lit && guest.heard.includes('light') && host.heard.includes('light'))
+  // It burns the same way for both between messages.
+  host.wait(15)
+  guest.wait(15)
+  assert.ok(Math.abs(mine.heat - theirs.heat) < .05 && Math.abs(mine.wood - theirs.wood) < .05)
+  // Two want the last place at once, and one gets the stick back.
+  mine.wood = most - 1.2
+  deliver()
+  guest.s.sticks = 3
+  host.act()
+  guest.fire.use()
+  deliver()
+  assert.equal(guest.s.sticks, 3)
+  // One potato, two hands.
+  mine.potatoes.push(bakeTime)
+  host.wait(11)
+  deliver()
+  assert.equal(offer(guest), 'dig')
+  guest.fire.use()
+  host.act()
+  deliver()
+  assert.deepEqual([host.bag.portions('fire-potato'), guest.bag.portions('fire-potato')], [3, 0])
+  // Back at home are the guest's own fires.
+  link.on = false
+  assert.equal(guest.fire.fires.size, camps.length)
+  assert.ok([...guest.fire.fires.values()].every(f => !f.wood))
+})
+
+test('a latecomer hears about every fire that is not cold, and lost requests are paid back', () => {
+  const { host, guest, link } = pair()
+  host.sticks(4)
+  for (let i = 0; i < 5; i++) host.act()
+  burning(host, 3)
+  const news = host.fire.news()
+  assert.equal(news.length, 3)
+  assert.equal(news[0], 'all')
+  for (const text of news) guest.fire.receive(text)
+  assert.equal([...guest.fire.fires.values()].filter(f => f.lit).length, 2)
+  guest.sticks(5)
+  guest.face(guest.fire.fires.get(1))
+  guest.fire.use()
+  assert.equal(guest.s.sticks, 4)
+  link.on = false
+  guest.wait(.1)
+  assert.equal(guest.s.sticks, 5)
+  // The host only listens to someone standing there.
+  assert.equal(host.fire.requested('{"o":"add","i":1}', { x: 0, z: 0 }), false)
+  assert.equal(host.fire.requested('{"o":"lay","x":610,"z":500}', { x: 610, z: 501 }), false)
+  assert.equal(host.fire.requested('nonsense', host.s), false)
+})
+
+const connection = () => Object.assign(new EventEmitter(), { open: true, serialization: 'raw', out: [], send(text) { this.out.push(text) }, close() { this.open = false } })
+const base = { x: 155, z: 24, y: 10, yaw: 0, pitch: 0, crouch: 0, depth: 0, upper: false, roof: false, jumping: false, swimming: false, climbing: false }
+test('the walk carries fires from the host and wishes from the guests', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = Object.assign(new EventEmitter(), { open: true, destroy() {} }), asked = []
+  let ticket
+  const host = walkParty({ makePeer: () => peer, changed: (_, key) => { ticket = key }, sample: () => base, receive() {}, fireNews: () => ['all', '{"i":1}'],
+    onFire: (text, pose) => { asked.push([text, pose.x]); return text === 'good' } })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const a = connection()
+  peer.emit('connection', a)
+  a.emit('data', 'join ' + invitation(ticket).key)
+  a.emit('data', 'fire good')
+  assert.equal(asked.length, 0, 'not before they have arrived')
+  a.emit('data', JSON.stringify(base))
+  assert.deepEqual(a.out.filter(m => m.startsWith('fire ')), ['fire all', 'fire {"i":1}'])
+  a.emit('data', 'fire good')
+  a.emit('data', 'fire bad')
+  assert.deepEqual(a.out.slice(-2), ['fire yes', 'fire no'])
+  assert.deepEqual(asked, [['good', 155], ['bad', 155]])
+  for (let i = 0; i < 40; i++) a.emit('data', 'fire good')
+  assert.ok(asked.length < 14, 'nobody can ask forty times at once')
+  host.tellFire('gone 4')
+  assert.equal(a.out.at(-1), 'fire gone 4')
+  assert.equal(host.askFire('{}'), false)
+
+  const c = connection(), far = Object.assign(new EventEmitter(), { connect: () => c, destroy() {} }), told = []
+  const guest = walkParty({ makePeer: () => far, changed() {}, receive() {}, sample: () => base, onFire: (...all) => told.push(all) })
+  t.after(() => guest.leave())
+  assert.equal(guest.askFire('{}'), false)
+  guest.start(ticket)
+  far.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  c.emit('data', JSON.stringify(base))
+  c.emit('data', 'fire all')
+  assert.deepEqual(told, [['all']])
+  assert.ok(guest.askFire('{"o":"add","i":1}'))
+  assert.equal(c.out.at(-1), 'fire {"o":"add","i":1}')
+  guest.tellFire('gone 1')
+  assert.equal(c.out.at(-1), 'fire {"o":"add","i":1}', 'guests do not speak for the host')
+})
+
+test('friends see what is on the stick and how brown it is', () => {
+  const c = camper(), changed = poseActions()
+  burning(c)
+  c.bag.buyFood('borodinsky')
+  c.s.sticks = 1
+  c.hold('borodinsky')
+  c.act()
+  changed(c.s, c.player, c.s.food)
+  c.fire.press()
+  assert.ok(changed(c.s, c.player, c.s.food), 'sent at once')
+  c.wait(7)
+  const text = JSON.stringify(position(c.s, c.player)), pose = readPosition(text)
+  assert.ok(text.length < 400)
+  assert.deepEqual([pose.food, pose.roasting, pose.toast], ['fire-bread', true, Math.round(20 * c.s.toasts['fire-bread'])])
+  assert.equal(readPosition(text.replace(/"toast":\d+/, '"toast":77')).toast, undefined)
+})
+
+test('a toasted slice stays as brown when it is thrown to a friend', () => {
+  const c = camper(), friend = camper()
+  burning(c)
+  c.bag.buyFood('borodinsky')
+  c.s.sticks = 1
+  c.hold('borodinsky')
+  c.act()
+  c.fire.press()
+  c.wait(7)
+  c.fire.release()
+  const brown = c.s.toasts['fire-bread']
+  c.toss.press()
+  c.wait(.05)
+  assert.equal(c.toss.release(), 'fire-bread')
+  c.wait(flingTime + .1)
+  const thing = c.lying.get(1)
+  assert.ok(Math.abs(thing.t - brown) < .006)
+  assert.equal(c.bag.portions('fire-bread'), 0)
+  assert.ok(!friend.toss.refuses(thing))
+  friend.toss.collect(thing)
+  assert.equal(friend.s.toasts['fire-bread'], thing.t)
+  assert.ok(friend.toss.refuses(thing), 'one at a time')
+  for (const bad of [{ t: 2 }, { t: -1 }, { t: 'x' }, { k: 'alenka', r: 3, t: .5 }]) assert.equal(readThing(JSON.stringify({ ...JSON.parse(writeThing(thing)), ...bad })), undefined)
+})
+
+test('sticks fill a hand and no more', () => {
+  const c = camper()
+  c.sticks(handful.sticks)
+  const f = burning(c)
+  c.bag.buyFood('fire-bread', 1)
+  c.hold('fire-bread')
+  c.s.pitch = -.4
+  c.meals.press()
+  c.wait(3)
+  assert.equal(c.s.sticks, handful.sticks)
+  assert.ok(f.lit)
+})
+
+test('the crackle repeats without a click and fades with distance', () => {
+  const rate = 16000, wave = hearthWave(rate, 5)
+  assert.equal(wave.length, rate * 5)
+  let most = 0, step = 0, sum = 0
+  for (let i = 0; i < wave.length; i++) {
+    assert.ok(Number.isFinite(wave[i]))
+    most = Math.max(most, Math.abs(wave[i]))
+    if (i) step = Math.max(step, Math.abs(wave[i] - wave[i - 1]))
+    sum += wave[i] ** 2
+  }
+  assert.ok(most > .7 && most < .85)
+  assert.ok(Math.abs(wave[0] - wave.at(-1)) < step * .5)
+  assert.ok(Math.sqrt(sum / wave.length) < .16, 'soft, with room for the crackles')
+  const at = distance => hearthLevel({ heat: .9, coal: 1, distance })
+  assert.ok(at(1) > at(5) && at(5) > at(15) && at(hearthReach) === 0)
+  assert.ok(at(1) <= .3 && hearthLevel({ heat: 0, coal: .5, distance: 1 }) < .04)
+})

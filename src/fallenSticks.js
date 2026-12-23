@@ -1,0 +1,83 @@
+// Dead branches lying under the trees, a few in every corner of the forest.
+// They stay in the same places, whatever else is drawn around them.
+const { floor, ceil, sin, cos, hypot, PI } = Math
+const cell = 9, size = 512, middle = size / 2
+const key = (i, j) => (i + middle) * size + j + middle
+const inside = i => i >= -middle && i < middle
+
+const hash = (x, z, k) => {
+  const v = sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453
+  return v - floor(v)
+}
+
+// `trees` has x, y, z and a height for each tree, `count` of them, and every
+// one is filed under its corner of the forest.
+export function treeIndex(trees, count) {
+  const start = new Uint32Array(size * size + 1), filed = new Uint32Array(count)
+  const where = n => {
+    const i = floor(trees[4 * n] / cell), j = floor(trees[4 * n + 2] / cell)
+    return inside(i) && inside(j) ? key(i, j) : -1
+  }
+  for (let n = 0; n < count; n++) if (where(n) >= 0) start[where(n) + 1]++
+  for (let k = 0; k < size * size; k++) start[k + 1] += start[k]
+  const next = start.slice()
+  for (let n = 0; n < count; n++) if (where(n) >= 0) filed[next[where(n)]++] = n
+  const each = (x, z, r, visit) => {
+    for (let i = floor((x - r) / cell); i <= floor((x + r) / cell); i++) for (let j = floor((z - r) / cell); j <= floor((z + r) / cell); j++) {
+      if (!inside(i) || !inside(j)) continue
+      const k = key(i, j)
+      for (let n = start[k]; n < start[k + 1]; n++) visit(trees[4 * filed[n]], trees[4 * filed[n] + 2], trees[4 * filed[n] + 3])
+    }
+  }
+  return {
+    each,
+    // From the middle of the nearest trunk.
+    trunk(x, z, r) {
+      let least = Infinity
+      each(x, z, r, (a, b) => { least = Math.min(least, hypot(a - x, b - z)) })
+      return least
+    },
+    first: (i, j) => {
+      let best, least = Infinity
+      const k = key(i, j)
+      for (let n = start[k]; n < start[k + 1]; n++) {
+        const x = trees[4 * filed[n]], z = trees[4 * filed[n] + 2], h = hash(x, z, 7)
+        if (h < least) {
+          least = h
+          best = [x, z]
+        }
+      }
+      return best
+    },
+  }
+}
+
+// What lies within a radius. Worked out once for each corner that somebody
+// comes near, so the same branches keep their place in every list.
+export function fallenSticks(woods, ground, clear = () => true) {
+  const known = new Map()
+  function corner(i, j) {
+    const k = key(i, j)
+    if (known.has(k)) return known.get(k)
+    let found = null
+    const tree = woods.first(i, j)
+    for (let n = 0; tree && !found && n < 3; n++) {
+      const [a, b] = tree, turn = 2 * PI * hash(a, b, 1 + n), away = .9 + 1.4 * hash(a, b, 11 + n)
+      const x = a + cos(turn) * away, z = b + sin(turn) * away
+      if (hash(a, b, 21) < .1 || !clear(x, z) || woods.trunk(x, z, 1) < .7) continue
+      const y = ground(x, z)
+      if (!Number.isFinite(y)) continue
+      found = { kind: 'branch', x, y, z, seed: hash(x, z, 3), yaw: 2 * PI * hash(x, z, 4), size: .85 + .3 * hash(x, z, 5), crop: hash(x, z, 6) < .45 ? 3 : 7 }
+    }
+    known.set(k, found)
+    return found
+  }
+  return (x, z, r) => {
+    const near = []
+    for (let i = floor((x - r) / cell) - 1; i <= ceil((x + r) / cell); i++) for (let j = floor((z - r) / cell) - 1; j <= ceil((z + r) / cell); j++) {
+      const p = inside(i) && inside(j) && corner(i, j)
+      if (p && hypot(p.x - x, p.z - z) < r) near.push(p)
+    }
+    return near
+  }
+}
