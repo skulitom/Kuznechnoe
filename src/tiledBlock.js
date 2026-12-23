@@ -72,7 +72,7 @@ export function tiledBlock({ scene, surface, Batch }) {
   // One end of 7 or 8 Gagarina, up to the roof. The joints have been smeared
   // over with grey sealant, a hand wide, with an edge that wanders.
   function end(data) {
-    const { L, box, base, eaves: top } = data
+    const { L, box, eaves: top } = data
     const { lay, pick, mark, upright, cheeks, glass, drips } = tools(data)
     const { floor: storey, parapet, seam, attic, holes, address } = endPlan({ ...data, length: L })
     const size = [mosaicSize, mosaicSize], low = storey(0) + 0.025
