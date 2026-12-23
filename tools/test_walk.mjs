@@ -9024,7 +9024,8 @@ test('every roadside pole has a lens, halo and light on the road, including slop
   // railway and Zaozyornaya lost their concrete rows too. Zaozyornaya has a lamp at its mouth and a few on timber poles.
   // Ladozhskaya has one on a timber pole and three on the dormitory.
   // One old brown post lights the bend by the station, where the views show no other, so two went there.
-  assert.ok(posts.count + 1 + 2 + pionerskayaLamps.length + molodyozhnayaLamps.length + zelyonayaLamps.length + zaozyornayaLamps.length + 1 + 4 + lampRow.length + lampRowNorth.length + 2 >= 171, posts.count)
+  // The views of 2019 show old poles, some with a lamp, instead of 14 concrete posts on Novostroyek.
+  assert.ok(posts.count + 1 + 2 + pionerskayaLamps.length + molodyozhnayaLamps.length + zelyonayaLamps.length + zaozyornayaLamps.length + 1 + 4 + lampRow.length + lampRowNorth.length + 2 + 14 >= 171, posts.count)
   assert.equal(lights.length, posts.count + 1)
   const { glows, field } = streetLighting(scene, lights, climate)
   // The heads are grouped by neighbourhood. Every lamp has exactly one.

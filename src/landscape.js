@@ -36,6 +36,7 @@ import { inGrocer } from './grocerPlan.js'
 import { inPlots } from './upperPlots.js'
 import { courtWinter } from './courtWinter.js'
 import { inLakeBend } from './lakeRoad.js'
+import { townOpening } from './novostroyekRoadPlan.js'
 import { onCentreBay } from './centrePlan.js'
 import { onHospital } from './hospitalPlan.js'
 import { onLawn, onRestHouse, restGrove } from './restHousePlan.js'
@@ -1189,6 +1190,7 @@ export function forest(
       (x > 145 && x < 223 && z > 0 && z < 145 && roads.blocked(x, z, null, 1.5)) ||
       (x > 1064 && x < 1235 && z > -80 && z < -10 && roads.blocked(x, z, null, 1.3)) ||
       onCentreBay(x, z, 2) ||
+      townOpening(x, z, h) ||
       (inLakeBend(x, z) &&
         (roads.blocked(x, z, null, Math.max(4, h * 0.44)) || (x > 942 && z > 420 && z < 467 && x < 1010))) ||
       onEastSite(x, z) || onShopBay(x, z, 1.65) ||

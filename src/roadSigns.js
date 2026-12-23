@@ -8,6 +8,7 @@ import { warnings } from './schoolLane.js'
 import { yieldPost } from './eastStores.js'
 import { crossingPosts } from './centrePlan.js'
 import { bendPriority, railSigns } from './railBendPlan.js'
+import { crossingSigns, prioritySigns } from './novostroyekRoadPlan.js'
 import { truckWarning, blueMarker } from './mastPlan.js'
 import { signs as schoolSigns } from './shkolnayaPlan.js'
 import { front as station, stationPoint, yieldSign } from './fireStationPlan.js'
@@ -253,7 +254,7 @@ export function roadSigns({ scene, H, frame, rod, surface, solid, Batch }) {
         bright && side > 0 ? 0.105 : 0, true)
     }
   }
-  for (const { x, z, a } of [...crossingPosts, ...railSigns])
+  for (const { x, z, a } of [...crossingPosts, ...railSigns, ...crossingSigns])
     post([x, z], a, 3.28)(designs.brightCrossing, 2.965, 0.982, 0, true)
   // The Gagarina crossing runs across the side street.
   post(clubPoint(...cornerSign), club.angle + Math.PI, 3.17)(designs.brightCrossing, 2.88, 1.08, 0, true)
@@ -283,6 +284,11 @@ export function roadSigns({ scene, H, frame, rod, surface, solid, Batch }) {
   const bend = post([bendPriority.x, bendPriority.z], bendPriority.a, 3.17)
   bend(designs.priority, 2.95, 0.94)
   bend(designs.junction, 2.1, 0.68)
+  for (const { x, z, a } of prioritySigns) {
+    const mount = post([x, z], a, 3.24)
+    mount(designs.priority, 2.95, 0.96)
+    mount(designs.junction, 2.1, 0.68)
+  }
   // The gravel approach sees the red triangle. The highway sees its back.
   post(yieldPost, Math.PI - 0.5, 2.44)(designs.yield, 2.145, 0.91)
   // Sadovaya gives way to Pionerskaya beside the fire station.

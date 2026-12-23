@@ -54,6 +54,7 @@ import { cornerPlot, gradeTsentralnaya, onCorner } from './tsentralnayaPlan.js'
 import { gradeVolcano } from './volcanoPlan.js'
 import { gradePineRoad, onPineRoad } from './pineRoadPlan.js'
 import { bankBlocks, onSouthRoad } from './southRoadPlan.js'
+import { townBlocks } from './novostroyekRoadPlan.js'
 import { bogForest, tussocks } from './bogForest.js'
 import { onBendPaving } from './railBendPlan.js'
 import { yardStraw } from './oldTrees.js'
@@ -386,7 +387,7 @@ export async function createWorld(canvas, townData, progress) {
   const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...shoreBlocks(data.lakes), ...bankBlocks(data), ...lakeWood(data).stones,
     ...pondBlocks(data.lakes, (x, z, gap) => roads.blocked(x, z, null, gap)),
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
-      Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r)), ...creekStones(streams, H)])
+      Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r)), ...creekStones(streams, H), ...townBlocks(data)])
   await rest()
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)

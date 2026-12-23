@@ -33,7 +33,6 @@ import { parish } from './church.js'
 import { churchFloor } from './churchPlan.js'
 import { footRoad, underHill } from './foothillRoad.js'
 import { pineTracks } from './ridgeClearings.js'
-import { atGardenTurn } from './centrePlan.js'
 import * as T from 'three'
 import { indexedNormals } from './meshNormals.js'
 import { propCells, propMesh } from './spatialBatches.js'
@@ -126,6 +125,8 @@ import { isGardenStreetHouse, lakeLevel, onGardenFloor, onGardenStreets } from '
 import { oldSouth } from './outskirts.js'
 import { southRoadside } from './southRoad.js'
 import { isRoadHouse, smoothTar, wornTar } from './southRoadPlan.js'
+import { novostroyekRoad, novostroyekVerges, paleSand } from './novostroyekRoad.js'
+import { freshTar } from './novostroyekRoadPlan.js'
 import { molodyozhnayaFences, molodyozhnayaRoad, molodyozhnayaStreet } from './molodyozhnayaStreet.js'
 import { yubileynayaFence, yubileynayaRoad, yubileynayaStreet } from './yubileynayaStreet.js'
 import { annexeId, schoolAnnexe } from './schoolAnnexe.js'
@@ -494,7 +495,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       const kind = surface === 'asphalt' ? (nominal < 2.4 ? undefined : 'hard') : surface && 'soft'
       dy = pavementLevel(points, width, dy, kind)
       // The third kind of asphalt is the smooth old coat of the southern road.
-      if (surface && nominal <= 9) paths.add(sections, nominal, dy, surface, ...color === smoothTar ? [0x8d8b88, 2] : color === wornTar ? [0x7d7770, 2] : [color, +(batch !== asphalt)])
+      if (surface && nominal <= 9) paths.add(sections, nominal, dy, surface, ...color === smoothTar ? [0x8d8b88, 2] : color === wornTar ? [0x7d7770, 2] : color === freshTar ? [0x7b7f83, 2] : [color, +(batch !== asphalt)])
       if (surface) edges.strip(sections, width, dy, surface)
     }
     let prev,
@@ -616,6 +617,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       asphalt,
       roseRoad,
       stationRoad,
+      northRoad,
       gravel,
       roads,
       solid,
@@ -718,26 +720,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       continue // the flight after the turn belongs to the station outbuilding
     }
     if (stairs && line[0][0] === 1284.5 && line[0][1] === -0.8) continue // two flights at No 4
-    if (name === 'улица Новостроек' && line[0][0] === 1534.8) {
-      // The weathered centre stripe continues through the forecourt bend.
-      // The two bright edge lines only resume beyond the last turnoff.
-      const stop = line.findIndex(([x, z]) => x === 1299.9 && z === 62.7)
-      const east = line.slice(0, stop + 1),
-        rest = line.slice(stop)
-      strip(stationRoad, east, w + 0.82, 0.09, 0x979494, 7.52)
-      strip(roads, rest, w + 0.85, 0.052, 0xc6bba3)
-      strip(asphalt, rest, w, 0.087, 0x808080)
-      const edge = w / 2 - 0.27
-      strip(roads, rest, 0.12, 0.122, 0xeee5cd, 8, edge)
-      // Leave the gravel entrance next to the wayside cross clear of paint.
-      const i = rest.findIndex(atGardenTurn)
-      if (i > 0 && i < rest.length - 1) {
-        const end = p => mix(rest[i], p, 4.3 / dist(rest[i], p))
-        strip(roads, [...rest.slice(0, i), end(rest[i - 1])], 0.12, 0.122, 0xeee5cd, 8, -edge)
-        strip(roads, [end(rest[i + 1]), ...rest.slice(i + 1)], 0.12, 0.122, 0xeee5cd, 8, -edge)
-      } else strip(roads, rest, 0.12, 0.122, 0xeee5cd, 8, -edge)
-      strip(roads, east, 0.105, 0.102, 0xc3bfb1, 6.5)
-      strip(paint, rest, 0.15, 0.118, 0xffffff)
+    const inTown = novostroyekRoad(line, name, w, { strip, northRoad, roads, H })
+    if (inTown && line[0][0] === 1534.8) {
       // Fan the two minor roads into the curved pavement.
       strip(
         asphalt,
@@ -751,20 +735,9 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
         0x818080,
         6.21,
       )
-      strip(
-        asphalt,
-        [
-          [1468.7, -61.26],
-          [1469.1, -55.63],
-          [1469.3, -53.5],
-        ],
-        7.66,
-        0.079,
-        0x84807c,
-        5.62,
-      )
-      continue
+      strip(northRoad, [[1468.7, -61.26], [1469.1, -55.63], [1469.3, -53.5]], 7.66, 0.079, freshTar, 5.62)
     }
+    if (inTown) continue
     if (line[0][0] === 1500.6 && line[0][1] === -70.2) {
       strip(footway, line, 1.46, 0.044, 0xb29984, 2.34)
       strip(
@@ -791,12 +764,6 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
         0xb2a9a4,
         3.48,
       )
-      continue
-    }
-    if (name === 'улица Новостроек' && line[0][0] === 1589.8) {
-      strip(stationRoad,line,w+.82,.09,0x979494,7.52)
-      strip(paint,line,.13,.114,0xe9e4da)
-      for(let k=-3;k<=3;k++)strip(roads,[[1557.57,-60.81+k*1.08],[1560.69,-60.65+k*1.08]],.54,.128,0xe3dfd5,5)
       continue
     }
     if (flareDrive(line, w)) {
@@ -1444,6 +1411,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   if (data.buildings.some(([id]) => id === markHouse)) almazStreet({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, surface, scene })
   if (data.buildings.some(([id]) => id === markHouse)) gardenStreets({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, surface, scene })
   if (hasOutskirts) tsentralnayaHomes({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, surface, scene })
+  if (hasOutskirts) novostroyekVerges({ data, H, V, frame, rod, cable, solid, plants })
   southRoadside({ data, frame, H, V, scene, rod, cable, solid, tops, plants, petals, surface, season, Batch, garageBatches, strip, gravel, roads, boulder })
   stationPlots({ frame, H, brick: redWalls, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
   if (data.buildings.some(([id]) => id === bendHouseId))
@@ -1567,8 +1535,14 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
           vec3 shoulder=vec3(.269,.215,.152)*(.57+.74*stone)*max(.34,3.74*grit);
           // A pale strip colour stands for the smooth old coat south of the town.
           float rolled=step(.6,vColor.r);
+          // One with more blue than red is the newer coat on the road through the town. It is
+          // darker and reaches further out before the sand begins.
+          float fresh=step(vColor.r+.04,vColor.b);
+          berm=mix(berm,smoothstep(.425,.486,rim),fresh);
           tar=mix(tar,vec3(.318,.311,.3)*(.8+.3*coarse+.22*dust)*(1.+.07*tyre),rolled*.8);
+          tar=mix(tar,vec3(.232,.249,.272)*(.8+.3*coarse+.22*dust)*(1.-.06*tyre),rolled*fresh*.88);
           shoulder=mix(shoulder,vec3(.40,.315,.255)*(.62+.5*stone+.5*grit),rolled*.75);
+          shoulder=mix(shoulder,vec3(.41,.36,.32)*(.66+.5*stone+.5*grit),rolled*fresh*.9);
           diffuseColor.rgb=mix(tar,shoulder,berm)*(.93+.22*patches*(1.-rolled));
           worn=mix(.84,1.06,dust);
           vec2 place=vec2(1184.7,60.9)+mat2(.93356,.35843,-.35843,.93356)*courtXY;
@@ -1810,6 +1784,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
         `
       #include <color_fragment>
       ${shoulderWear}
+      ${paleSand}
       ${forkMargin}
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.844,.897,.96)*texture2D(map,vMapUv*2.3).r,season.z*.844);
     `,

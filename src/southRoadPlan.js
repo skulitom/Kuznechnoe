@@ -89,6 +89,8 @@ export const roadHouses = new Map([
   [492646546, [0, .5, 2.8, 1.3, 0xaea08a, 0x8d8f8c, 2.6, 1.9, { roof: 0xc6c4bc, chimneys: 1 }]],
   [492646549, [0, .5, 2.4, 1.2, 0x8f9a8d, 0x9a9c98, 2.5, 1.8, { roof: 0xbcbab4, chimneys: 0 }]],
   [883918069, [0, .5, 3, 1.4, 0xa89878, 0x81796d, 2.8, 2.2, { roof: 0xb5a999, chimneys: 1 }]],
+  // The small house in the meadow by the turn at the railway. Its red roof shows in 2016.
+  [799400807, [3, .5, 3, 1.3, 0x93805f, 0x7f7468, 2.6, 2.2, { roof: 0x9c5f55, chimneys: 1 }]],
   // 39, and the long house at the turn of the old road.
   [9201, [1, .4, 2.7, 1.3, 0x8e9a8b, 0x7e807d, 2.6, 2, { roof: 0xa9aaa5, chimneys: 1 }]],
   [9202, [0, .3, 3.2, 1.4, 0x5d4636, 0x5a4a40, 2.7, 2.2, { roof: 0x91604f, chimneys: 2 }]],
