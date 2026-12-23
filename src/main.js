@@ -105,6 +105,8 @@ import { gradeStadium, onStadium } from './stadiumPlan.js'
 import { aboard } from './stationPlan.js'
 import { nearDiagram, readDiagram } from './railDiagram.js'
 import { nearTV } from './television.js'
+import { nearComputer } from './computer.js'
+import { desktop } from './desktop.js'
 import { powerAction, usePowerDoor, advancePowerDoor } from './substationPlan.js'
 import { inShop, doorAction, slideDoor, useDoor } from './marketPlan.js'
 import { inStairs, stairDoor, apartmentDoor, flatRoom, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
@@ -170,9 +172,11 @@ function award(id) {
     if (awards.length) award()
   }, 2600)
 }
-let phone, showRailMap, chooseTape
+let phone, showRailMap, chooseTape, pc, showComputer
 const canUseTV = () => nearTV(s) && !player.onRoof
+const canUseComputer = () => nearComputer(s) && !player.onRoof
 const readingRailMap = () => modal.open && modal.classList.contains('railMap')
+const usingComputer = () => modal.open && modal.classList.contains('computer')
 const canReadMap = () => nearDiagram(s) && !player.onRoof
 const modes = [
   ['aerial', Box, '3D view'],
@@ -830,7 +834,7 @@ function fly(to) {
 }
 function leave() {
   if (s.mode === 'walk') stood = standing()
-  if (phone?.isOpen() || readingRailMap()) modal.close()
+  if (phone?.isOpen() || readingRailMap() || usingComputer()) modal.close()
   world?.tv.unload()
   s.flashlight = false
   s.binoculars = null
@@ -1426,6 +1430,7 @@ function interact() {
     if (world.tv.needsTape) return chooseTape()
     return switchTV(!world.tv.on)
   }
+  if (canUseComputer()) return showComputer()
   if (canReadMap()) return showRailMap()
   if (s.seat) {
     if (campfire.target()) return tend()
@@ -1483,7 +1488,7 @@ function syncDoor() {
   }
   const button = el('shopDoor')
   const pickup = pickupTarget()
-  const action = s.hang ? null : pickup ? 'pickup' : spray?.target() ? 'can' : canUseTV() ? 'tv' : canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) ||
+  const action = s.hang ? null : pickup ? 'pickup' : spray?.target() ? 'can' : canUseTV() ? 'tv' : canUseComputer() ? 'computer' : canReadMap() ? 'diagram' : powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) ||
     windowAction(s) || ticketAction(s) || grocerDoor.action(s) || shopDoors.action(s) || sunAction(s) || doorAction(s)
   const cat = !action && !s.hang && world?.cats.action(s, player.surface)
   const secret = !action && !s.hang && !cat && player && world?.ship.action(s, walkEye)
@@ -1496,7 +1501,7 @@ function syncDoor() {
   const bar = s.hang || (!action && !cat && !secret && !plant && !hearth && !ware && !dish && !seat && player?.barAction(friends?.others))
   const burs = !action && !cat && !secret && !plant && !hearth && !ware && !dish && !seat && !bar && s.mode === 'walk' && !s.binoculars && s.worn?.length
   button.toggleAttribute('hidden', (!action && !cat && !seat && !secret && !plant && !hearth && !ware && !dish && !bar && !burs) || !!world?.cats.petting)
-  button.classList.toggle('inspect', action === 'diagram' || action === 'tv')
+  button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
   button.classList.toggle('gather', !!plant || !!burs || !!dish || !!hearth)
   button.classList.toggle('buy', !!ware)
@@ -1558,6 +1563,7 @@ function syncDoor() {
       action === 'can' ? tr('Взять баллончик', 'Take spray can') :
       action === 'tv' ? world.tv.needsTape ? tr('Вставить кассету', 'Insert tape')
         : world.tv.on ? tr('Выключить телевизор', 'Turn off TV') : tr('Включить телевизор', 'Turn on TV') :
+      action === 'computer' ? pc?.on ? tr('Сесть за компьютер', 'Use computer') : tr('Включить компьютер', 'Turn on computer') :
       action === 'diagram' ? tr('Посмотреть схему', 'Read rail map') :
       action === 'buzz' ? tr('Нажать звонок', 'Buzz in') :
       action === 'raise' ? tr('Поднять прилавок', 'Lift counter hatch') :
@@ -2098,7 +2104,35 @@ function navigate() {
     size(false)
     paper.focus({ preventScroll: true })
   }
+  // The computer stays as it was left, and shows its screen to the room.
+  showComputer = () => {
+    freeCursor()
+    pc ??= desktop({
+      reduced, sound: kind => ambience.forage(kind, s), hearing: () => ambience.enabled, toggleSound: () => ambience.toggle(),
+      leave: () => usingComputer() && modal.close(),
+      changed() {
+        world.monitor.show(pc.on && pc.sketch)
+        dirty = true
+      },
+    })
+    showPanel(`<div class="pcGlass"></div><div class="pcRim"><span>${tr('Отойти', 'Step away')}</span><button id="pcPower"><i></i></button></div>`, 'computer')
+    modal.setAttribute('aria-label', tr('Компьютер', 'Computer'))
+    modal.querySelector('.pcRim span').onclick = () => modal.close()
+    const power = el('pcPower')
+    power.title = tr('Питание', 'Power')
+    power.setAttribute('aria-label', power.title)
+    power.onclick = () => pc.power()
+    pc.enter(modal.querySelector('.pcGlass'))
+    dirty = true
+  }
+  // Escape puts away an open menu or question before it leaves the desk.
+  modal.addEventListener('cancel', e => usingComputer() && pc.back() && e.preventDefault())
   modal.addEventListener('close', () => {
+    if (modal.classList.contains('computer')) {
+      pc.exit()
+      world.monitor.show(pc.on && pc.sketch)
+      dirty = true
+    }
     syncWalkKeyboard()
     const resume = phone.close() || resumeLook
     resumeLook = false
@@ -2881,7 +2915,8 @@ async function start() {
         toss: tosses.status(),
         pointing: points.status(),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
-        tv: world?.tv.on ? 'on' : canUseTV() ? 'nearby' : null,
+        tv: world?.tv.on ? world.tv.beside ? 'beside' : 'on' : canUseTV() ? 'nearby' : null,
+        computer: { state: pc?.state ?? 'off', using: usingComputer(), nearby: canUseComputer(), programs: pc?.programs ?? [] },
         outing: outing.status(),
         phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,
           held: heldItem(s) ?? null, shortcuts: Array.from(slotKeys, bag.itemAt),

@@ -833,6 +833,31 @@ dialog.controls {
   border: 0;
   background: #121619;
 }
+/* The programme goes on here while the set itself is out of view. YouTube asks
+   for at least 200 pixels each way. */
+.tvScreen.beside {
+  --wide: clamp(268px, 21vw, 380px);
+  inset: 88px auto auto max(24px, env(safe-area-inset-left));
+  width: var(--wide);
+  height: calc(var(--wide) * 0.75);
+  box-shadow: 0 6px 26px #03141980;
+  animation: tvBeside 0.25s ease-out;
+}
+@keyframes tvBeside {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .tvScreen.beside {
+    inset: 104px auto auto 12px;
+  }
+}
+@media (max-height: 520px) {
+  .tvScreen.beside {
+    inset: 58px auto auto max(12px, env(safe-area-inset-left));
+  }
+}
 @media (pointer: fine) {
   #app.locked #shopDoor.watching {
     opacity: 0.68;

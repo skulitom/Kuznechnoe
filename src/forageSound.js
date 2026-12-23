@@ -1,6 +1,15 @@
-import { dice, draw, finish, grains, puff, strike } from './synth.js'
+import { dice, draw, finish, grains, puff, strike, tau } from './synth.js'
 
 const rate = 32000
+
+// A soft bell at an exact pitch.
+function chime(wave, at, hertz, level, decay) {
+  const first = Math.round(at * rate)
+  for (let j = 0; first + j < wave.length; j++) {
+    const t = j / rate, end = Math.min(1, (wave.length - first - j) / 2400)
+    wave[first + j] += level * end * Math.min(1, t / 0.03) * (Math.exp(-decay * t) * Math.sin(tau * hertz * t) + 0.2 * Math.exp(-1.8 * decay * t) * Math.sin(2 * tau * hertz * t))
+  }
+}
 
 // Small sounds of picking, eating and throwing. Level close by, and how far
 // away the sound can still be made out.
@@ -97,6 +106,16 @@ const recipes = {
   clink: { level: 0.04, reach: 7, seconds: 0.4, paint(w, r) {
     strike(w, rate, r, { at: 0.01, level: 0.6, soft: 0.002, modes: [[1180, 1, 24], [2310, 0.35, 34], [3420, 0.12, 48]] })
     strike(w, rate, r, { at: 0.12, level: 0.25, soft: 0.002, modes: [[1210, 1, 28], [2380, 0.3, 38]] })
+  } },
+  // The computer in the study starts, stops and has something to say.
+  welcome: { level: 0.05, reach: 6, seconds: 2.6, paint(w) {
+    for (const [at, hertz, level] of [[0.02, 293.7, 0.4], [0.24, 440, 0.35], [0.46, 587.3, 0.37], [0.8, 740, 0.3], [0.84, 370, 0.25]]) chime(w, at, hertz, level, 2.6)
+  } },
+  goodbye: { level: 0.045, reach: 6, seconds: 1.9, paint(w) {
+    for (const [at, hertz, level] of [[0.02, 587.3, 0.35], [0.26, 440, 0.35], [0.5, 293.7, 0.4]]) chime(w, at, hertz, level, 3.4)
+  } },
+  notice: { level: 0.04, reach: 5, seconds: 0.8, paint(w) {
+    chime(w, 0.01, 523.3, 0.5, 7)
   } },
   // A rubber ball on the ground.
   bounce: { level: 0.13, reach: 26, seconds: 0.3, paint(w, r) {

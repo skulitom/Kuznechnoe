@@ -109,6 +109,14 @@ export function loopOffset(elapsed, duration, current) {
   if (Math.min(gap, duration - gap) > 0.75) return target
 }
 
+// The picture belongs on the glass while the middle of it is in view. Ask for
+// a little more on the way back, so that it doesn't flicker at the edge.
+export function onGlass(projection, w, h, away) {
+  if (!projection) return false
+  const { x, y } = new T.Vector3(width / 2, height / 2, 0).applyMatrix4(projection), edge = away ? 0.03 * Math.min(w, h) : 0
+  return x >= edge && x <= w - edge && y >= edge && y <= h - edge
+}
+
 // The browser player has no WebGL depth buffer. Test the same view ray
 // against the animated visitors before putting it on the glass.
 export function blockedByVisitor(camera, visitors) {
@@ -120,7 +128,7 @@ export function blockedByVisitor(camera, visitors) {
 
 export function television(scene, camera) {
   let started = null, frame, player, channel, video, tube, fileURL, presented
-  let nextCheck = 0, lastVolume
+  let nextCheck = 0, lastVolume, moved = 0
   let source = window.bundledAssets?.['local/tape.mp4'] || (window.localViews?.length && './local/tape.mp4')
   const online = !window.bundledAssets && /^https?:$/.test(location.protocol)
   const elapsed = () => started === null ? null : Math.max(0, performance.now() - started)
@@ -189,7 +197,6 @@ export function television(scene, camera) {
           onReady({ target }) {
             if (frame !== embed) return
             player = target
-            if (embed.hidden) player.pauseVideo()
             nextCheck = 0
           },
           onAutoplayBlocked({ target }) {
@@ -248,22 +255,19 @@ export function television(scene, camera) {
     if (tube) presented = tube.material.map.version
     if (started === null || source || !online || !inStudy(s) || document.hidden) return
     const projection = sight(s) && tvProjection(camera, innerWidth, innerHeight)
-    const centre = projection && new T.Vector3(width / 2, height / 2, 0).applyMatrix4(projection)
-    const visible = centre && centre.x >= 0 && centre.x <= innerWidth && centre.y >= 0 && centre.y <= innerHeight
-    const blocked = !centre || (visitors.length && blockedByVisitor(camera, visitors))
+    const beside = !!frame?.classList.contains('beside')
+    const inView = onGlass(projection, innerWidth, innerHeight, beside) && !(visitors.length && blockedByVisitor(camera, visitors))
     if (!frame) {
-      if (!visible || blocked) return
+      if (!inView) return
       tune()
     }
-    if (!blocked) frame.style.transform = 'matrix3d(' + projection.elements.join(',') + ')'
-    if (!frame.hidden && blocked) {
-      frame.hidden = true
-      player?.pauseVideo()
-    } else if (frame.hidden && visible && !blocked) {
-      frame.hidden = false
-      nextCheck = 0
-      player?.playVideo()
+    // Look away and the programme goes on in a small picture at the side of
+    // the screen. YouTube doesn't let a player run while it can't be seen.
+    if (beside === inView && (!beside || performance.now() - moved > 350)) {
+      frame.classList.toggle('beside', !inView)
+      moved = performance.now()
     }
+    frame.style.transform = frame.classList.contains('beside') ? '' : 'matrix3d(' + projection.elements.join(',') + ')'
   }
 
   return {
@@ -271,6 +275,7 @@ export function television(scene, camera) {
     insert(file) { unload(); source = file },
     get elapsed() { return elapsed() },
     get on() { return started !== null },
+    get beside() { return !!frame?.classList.contains('beside') },
     get needsTape() { return !source && !online },
     get needsFrame() {
       return !!tube && (!video.requestVideoFrameCallback || tube.material.map.version !== presented)

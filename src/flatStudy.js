@@ -1,4 +1,4 @@
-import { furniture } from './flatPlan.js'
+import { furniture, monitor } from './flatPlan.js'
 
 const cherry = 0x6b3423, dark = 0x3b2119, black = 0x1f1d20, iron = 0x2c2a2c, white = 0xf6f3ea, printer = 0xe5ddca, steel = 0xa9afaf
 const half = Math.PI / 2
@@ -83,11 +83,11 @@ function desk({ box, block, cylinder, rod, oval, lathe, sheet, glaze, cushion })
     }
   }
   // White-framed monitor on a round foot.
-  const mx = 4.66, md = -3.97
+  const mx = monitor.x, md = monitor.d - 0.026
   lathe(mx, top, md, [[0.02, 0.09], [0.024, 0.03], [0.1, 0.018], [0.115, 0]], white)
-  box(mx, 1.09, md, 0.43, 0.375, 0.05, white, 0, -0.06)
-  box(mx, 1.1, md + 0.026, 0.37, 0.295, 0.006, 0x14171c, 0, -0.06)
-  box(mx - 0.09, 1.14, md + 0.0285, 0.1, 0.16, 0.003, 0x232a33, 0, -0.06, 0.2)
+  box(mx, 1.09, md, 0.43, 0.375, 0.05, white, 0, -monitor.lean)
+  box(mx, monitor.y, monitor.d, monitor.width, monitor.height, 0.006, 0x14171c, 0, -monitor.lean)
+  box(mx - 0.09, 1.14, md + 0.0285, 0.1, 0.16, 0.003, 0x232a33, 0, -monitor.lean, 0.2)
   for (let i = 0; i < 4; i++) box(mx + 0.09 + i * 0.022, 0.925, md + 0.037, 0.012, 0.007, 0.006, 0xc9c5b9)
   oval(mx, 1.298, md, 0.035, 0.022, 0.024, 0x26272a)
   // Wood-cased speakers with a black cone and tweeter.

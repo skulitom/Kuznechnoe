@@ -2,6 +2,7 @@ import { avenueTree } from './avenue.js'
 import { addCrown, dandelion } from './treePlacement.js'
 import { kerbLayer } from './kerbstones.js'
 import { roadFurniture } from './roadFurniture.js'
+import { rowan } from './rowan.js'
 import {
   pionerskaya, roadWidth, half, streetLength, spot, beside, kerbs, fence, footpath, gravelPath, wornPath, lawnPath,
   bump, lamps, lotLamp, trodden, poplars, trees, thicket, maple, rowans, boulders, sheets, waste, slabs,
@@ -93,30 +94,7 @@ export function pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, bould
   avenueTree(frame(...ground(...maple)).local, rand, rod, plants)
 
   // Two rowans in front of No. 1, bent over the bank and heavy with fruit.
-  for (const [s, off, h] of rowans) {
-    const { local } = frame(...ground(s, off)), bark = 0x776d60, fork = local(-.12 * h, .4 * h, .03 * h)
-    rod(local(.02 * h, -.15, 0), local(-.03 * h, .2 * h, .01 * h), .021 * h, bark)
-    rod(local(-.03 * h, .2 * h, .01 * h), fork, .016 * h, bark)
-    for (let j = 0; j < 7; j++) {
-      const a = j * 2.4 + .5 * rand(), reach = h * (.2 + .13 * rand())
-      const tip = local(-.12 * h + Math.cos(a) * reach, h * (.55 + .28 * rand()), Math.sin(a) * reach)
-      const root = fork.clone().lerp(local(-.15 * h, .72 * h, 0), rand() * .7)
-      rod(root, tip, .0065 * h, bark)
-      const crown = h * (.36 + .1 * rand())
-      addCrown(plants, tip.x, tip.y - crown * .34, tip.z, crown, 5 + j % 2, .3 + .3 * rand(), .3 + .5 * rand(), rand())
-      // Flat bunches of berries hang at the outside of the crown.
-      for (let k = 0; k < 6; k++) {
-        const t = a + 1.5 * (rand() - .5), far = reach + crown * (.12 + .26 * rand())
-        const c = local(-.12 * h + Math.cos(t) * far, h * (.44 + .42 * rand()), Math.sin(t) * far)
-        const r = .055 + .04 * rand(), tint = [0xc2321c, 0xb02517, 0xd1482a][k % 3]
-        const rim = [0, 1, 2, 3, 4].map((n) => V(c.x + r * Math.cos(n * 1.2566), c.y, c.z + r * Math.sin(n * 1.2566)))
-        for (const y of [-.8 * r, .55 * r]) for (let n = 0; n < 5; n++) {
-          const p = V(c.x, c.y + y, c.z), q = [rim[n], rim[(n + 1) % 5]]
-          berries.face(y < 0 ? [p, ...q] : [p, q[1], q[0]], tint, null, [0, 1, 2])
-        }
-      }
-    }
-  }
+  for (const [s, off, h] of rowans) rowan(frame(...ground(s, off)), h, rand, { V, rod, plants, berries })
 
   for (const [s, off, w, h, turn, tint] of boulders) boulder(...spot(s, off).slice(0, 2), w, h, turn, tint)
 

@@ -22,7 +22,8 @@ import { allotments } from './allotments.js'
 import { isGarage, garageLane } from './garages.js'
 import { yardRoofs } from './yardRoofs.js'
 import { timberHouse, railOffice, formerToiletsId } from './railPlots.js'
-import { transformerHouse, transformerId } from './transformerHouse.js'
+import { serviceBooths, transformerHouses } from './transformerHouse.js'
+import { yardHouses, yubileynayaYards } from './yubileynayaYards.js'
 import { courtWinter } from './courtWinter.js'
 import { forestTracks, isSpur } from './forestPlan.js'
 import { quarryRoad } from './quarryWood.js'
@@ -102,6 +103,7 @@ import { waterTower } from './waterTower.js'
 import { towerId } from './waterTowerPlan.js'
 import { pionerskayaRoad, pionerskayaStreet } from './pionerskayaStreet.js'
 import { molodyozhnayaFences, molodyozhnayaRoad, molodyozhnayaStreet } from './molodyozhnayaStreet.js'
+import { yubileynayaFence, yubileynayaRoad, yubileynayaStreet } from './yubileynayaStreet.js'
 import { annexeId, schoolAnnexe } from './schoolAnnexe.js'
 import { houseOfCulture, stationBuilding } from './landmarks.js'
 import { streetDetails } from './streets.js'
@@ -306,7 +308,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       id === shopId ||
       id === bathId ||
       id === timberHouse || id === railOffice || id === formerToiletsId ||
-      id === transformerId || id === towerId ||
+      serviceBooths.has(id) || yardHouses.has(id) || id === towerId ||
       depotBuildings.has(id) ||
       data.architecture[id] ||
       garageRow(id) ||
@@ -648,13 +650,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       continue
     }
     if (line === busLoop?.entry || line === busLoop?.exit) continue
-    if (name === 'Юбилейная улица') {
-      // The stripe fades at both crossings and the turning bay.
-      for (const [from,to] of [[1014,1038],[1038,1148],[1148,1280],[1280,1396]]) {
-        const run=line.filter(([x])=>x>from+2 && x<to-2)
-        if (run.length>1) strip(paint,run,.102,.104,0xd1cbb7,5.1)
-      }
-    }
+    yubileynayaRoad(name, { strip, asphalt, roads, H })
     if (line[0][0]===1081.3 && line[0][1]===-173.4) {
       // The pavement past the hall is broad enough for the paired planters.
       strip(asphalt,line,2.88,0.079,0x938b85)
@@ -1187,6 +1183,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     fences: school && (net => {
       schoolGate({ H, V, frame, rod, solid, apron, plants, petals, roadLookup, net })
       molodyozhnayaFences({ H, V, rod, net })
+      yubileynayaFence({ H, V, rod, net })
     }),
   })
   const updateGrocer = forecourt({
@@ -1195,9 +1192,10 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   })
   forkGarden({ plants, petals, H, roadLookup })
   turnLawn({ plants, petals, H, roadLookup })
-  const berries = new Batch()
+  const berries = new Batch(), needles = new Batch()
   pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, boulder, plants, petals, berries, roadLookup })
   molodyozhnayaStreet({ H, V, frame, rod, cable, solid, apron, boulder, plants, petals, berries, roadLookup })
+  yubileynayaStreet({ H, V, frame, rod, cable, solid, apron, plants, petals, berries, needles, roadLookup })
   houseOfCulture({
     frame, scene, H, roof, assets, season, rod, apron, solid, plants, asphalt, surface, Batch,
     gravel, strip, footway, roadLookup, petals,
@@ -1224,8 +1222,8 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       sheets.cover(a, b, c, tint)
     },
   }
-  const transformer = data.buildings.find(([id]) => id === transformerId)
-  if (transformer) transformerHouse(transformer[1], { garageBatches, H, frame, rod, solid, scene, Batch, surface, apron })
+  transformerHouses(data.buildings, { garageBatches, H, frame, rod, solid, scene, Batch, surface, apron })
+  yubileynayaYards({ buildings: data.buildings, H, frame, rod, solid, tops, garageBatches, scene, surface, season, Batch, plants })
   hospital({ data, frame, H, scene, rod, cable, solid, tops, plants, asphalt, surface, season, Batch })
   restHouse({ data, frame, H, scene, rod, solid, tops, plants, petals, asphalt, surface, season, Batch })
   const updateMilka = milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plants, cover: garageBatches.cover, boulder, surface, season, Batch })
@@ -1997,6 +1995,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     updateBeach,
     dandelions: petals.finish(scene),
     berries: berries.finish(scene),
+    needles: needles.finish(scene),
     updateTrain,
     updateMarket,
     updateSunShop,

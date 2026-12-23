@@ -3,6 +3,7 @@ import { onFairPaving } from './fairPlan.js'
 import { addCrown } from './treePlacement.js'
 import { schoolGrounds } from './pionerskaya.js'
 import { club, opening, planCoordinates, squareTrees } from './plazas.js'
+import { planted as byHand, trodden } from './yubileynayaPlan.js'
 export function avenueTree(at, random, rod, plants) {
   const r = 0.132 + random() * 0.073,
     lean = (random() - 0.5) * 0.69,
@@ -54,14 +55,14 @@ export function avenue({ roads, lookup, H, plants, rod, frame }) {
         const y = H(p.x, p.z),
           h = random() * 0.22 + 0.16
         const [u, w] = planCoordinates(club, p.x, p.z)
-        if (!retailGround(p.x, p.z) && !onFairPaving(p.x, p.z) && (w > 47 || u < opening[0] || u > opening[1]))
+        if (!retailGround(p.x, p.z) && !onFairPaving(p.x, p.z) && !trodden(p.x, p.z) && (w > 47 || u < opening[0] || u > opening[1]))
           plants.grass.push(p.x, y - 0.035, p.z, h)
         if (side === 1 && random() < 0.56) {
           const q = local(j, 0, 5.65 + random() * 4)
           if (lookup.blocked(q.x, q.z, line, 0.9) || (q.x > 1217 && q.x < 1256)) continue
           const foliage = [1 + random() * 2.43, 5, random(), random(), random()]
           const [a, b] = planCoordinates(club, q.x, q.z)
-          if (retailGround(q.x,q.z) || onFairPaving(q.x, q.z) || (a > 12 && a < 27 && b > 51 && b < 65)) continue
+          if (retailGround(q.x,q.z) || onFairPaving(q.x, q.z) || byHand(q.x, q.z) || trodden(q.x, q.z) || (a > 12 && a < 27 && b > 51 && b < 65)) continue
           plants.shrubs.push(q.x, H(q.x, q.z) - 0.27, q.z, ...foliage)
         }
       }
@@ -80,7 +81,7 @@ export function avenue({ roads, lookup, H, plants, rod, frame }) {
         const y = H(x, z),
           { local: at } = frame(x, y, z, angle)
         // Keep the other sections of the avenue on the same random sequence.
-        const clear = (x > 1087 && x < 1135) || (x > 1181 && x < 1217) || (x > 1231 && x < 1267 && side === 1)
+        const clear = (x > 1087 && x < 1135) || (x > 1181 && x < 1217) || (x > 1231 && x < 1267 && side === 1) || byHand(x, z) || trodden(x, z)
         const [u, w] = planCoordinates(club, x, z)
         const planted = squareTrees.some(([a, b]) => Math.hypot(a - u, b - w) < 4.5)
         if (clear || planted || retailGround(x,z) || onFairPaving(x, z)) avenueTree(at, random, () => {}, { shrubs: [] })

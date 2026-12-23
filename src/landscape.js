@@ -53,6 +53,7 @@ import { inClearing } from './ridges.js'
 import { onPionerskaya } from './pionerskaya.js'
 import { onStreet, trodden } from './pionerskayaPlan.js'
 import { inHedge, onStreet as onMolodyozhnaya } from './molodyozhnayaPlan.js'
+import { planted as onYubileynaya } from './yubileynayaPlan.js'
 import { lotMeadow } from './waterTowerPlan.js'
 import { onStadium, schoolClearing, schoolRegrowth } from './stadiumPlan.js'
 import { powerClearing, onPowerApron } from './substationPlan.js'
@@ -308,6 +309,24 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
         vec3 dry=vec3(.23,.19,.106)*(.41+fleck*1.28);
         float edge=smoothstep(.33,.59,fleck+.19*clump);
         diffuseColor.rgb=mix(diffuseColor.rgb,mix(turf,dry,edge*(.59-.4*max(depotVerge,west))),(.79+.176*west)*max(garden,bank));
+      }
+      // Grass round the post office and the old shop, worn to soil under the poplars.
+      if(rockP.x>1096. && rockP.x<1262. && rockP.z> -262. && rockP.z< -158.){
+        float clump=texture2D(grass,m.yx/3.87).g, fleck=texture2D(grass,m/1.65).r;
+        float edge=smoothstep(1096.,1110.,rockP.x)*(1.-smoothstep(1250.,1262.,rockP.x))*smoothstep(-262.,-246.,rockP.z)*(1.-smoothstep(-172.,-158.,rockP.z));
+        float worn=smoothstep(.42,.62,texture2D(floorMap,rockP.xz*.043).g+.3*fleck);
+        vec3 turf=vec3(.15,.225,.062)*pow(max(.24,clump*1.71+fleck*.68),1.65);
+        vec3 soil=vec3(.17,.14,.095)*(.41+fleck*1.28);
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(turf*1.12,soil,worn*.36),.9*edge);
+      }
+      // The narrow island in front of No. 9 is mostly trodden earth.
+      if(rockP.x>1018. && rockP.x<1084. && rockP.z> -206. && rockP.z< -170.){
+        vec2 d=rockP.xz-vec2(1055.6,-191.43);
+        float s=dot(d,vec2(.938,.346)), off=dot(d,vec2(-.346,.938));
+        float fleck=texture2D(grass,m/1.65).r, clump=texture2D(grass,m.yx/3.87).g;
+        float on=smoothstep(3.,3.4,off)*(1.-smoothstep(6.7,7.1,off))*smoothstep(-35.,-34.,s)*(1.-smoothstep(25.,28.,s));
+        vec3 soil=mix(vec3(.22,.18,.125)*(.45+fleck*1.2),vec3(.12,.165,.05)*pow(max(.24,clump*1.71+fleck*.68),1.4),smoothstep(.5,.68,clump+.35*fleck));
+        diffuseColor.rgb=mix(diffuseColor.rgb,soil,.88*on);
       }
       if(depot.x > -42. && depot.x < 183. && abs(depot.y-5.) < 11.) {
         vec3 gravel=texture2D(fragments,m/2.14).rgb;
@@ -1198,7 +1217,7 @@ export function forest(
       inStationYard(x, z) ||
       stationClearing(x, z) ||
       powerClearing(x, z, Math.min(3.7, h * 0.31)) ||
-      onPionerskaya(x, z) || onStreet(x, z) || onMolodyozhnaya(x, z) || lotMeadow(x, z) ||
+      onPionerskaya(x, z) || onStreet(x, z) || onMolodyozhnaya(x, z) || onYubileynaya(x, z) || lotMeadow(x, z) ||
       schoolClearing(x, z) ||
       (x > -858 && x < -775 && z > -1545 && z < -1513) ||
       (x > 570 && x < 589 && z < -119 && z > -142) ||

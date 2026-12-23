@@ -137,3 +137,30 @@ export function yardRoofs() {
   }
   return { cover, finish }
 }
+
+// Two slopes of sheet from a ridge between the points `a` and `b`. `half` is half the width
+// between the walls and `reach` runs on to the eaves.
+export function gableRoof({ cover, solid, rod }, a, b, { half, reach, rise, over, tint, trim, ridge }) {
+  const axis = b.clone().sub(a).normalize()
+  // Allow for slightly different gable widths and seat the corrugations
+  // on a dark soffit so the upper brick course cannot poke through.
+  const from = a.clone().addScaledVector(axis, -over), to = b.clone().addScaledVector(axis, over)
+  from.y += 0.043
+  to.y += 0.043
+  for (const sign of [-1, 1]) {
+    const lip = from.clone()
+    lip.x -= axis.z * reach * sign
+    lip.z += axis.x * reach * sign
+    lip.y -= rise * reach / half
+    const farLip = lip.clone().sub(from).add(to)
+    const underside = [from, to, farLip, lip].map((v) => {
+      const p = v.clone()
+      p.y -= 0.031
+      return p
+    })
+    solid.face(underside, trim)
+    cover(from, to, lip, tint)
+    for (const start of [from, to]) rod(start, lip.clone().sub(from).add(start), 0.052, trim)
+  }
+  rod(from, to, 0.079, ridge)
+}

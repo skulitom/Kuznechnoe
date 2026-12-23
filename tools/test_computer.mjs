@@ -1,0 +1,153 @@
+// Checks for the computer in the study: where it can be used from, its files,
+// and the rules of its programs.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as THREE from 'three'
+import { apartment } from '../src/apartment.js'
+import { windowInView } from '../src/casements.js'
+import { monitorGlass, nearComputer } from '../src/computer.js'
+import { fileStore, tidyName } from '../src/desktopFiles.js'
+import { calculator, levels, minefield } from '../src/desktopGames.js'
+import { flatDepth, flatStep, monitor } from '../src/flatPlan.js'
+import { forageSounds } from '../src/forageSound.js'
+import { halfWidth, rise, stairBay, stairPoint } from '../src/stairPlan.js'
+
+const look = (u, d, heading, pitch) => {
+  const [x, z] = stairPoint(halfWidth + u, -flatDepth - d)
+  return { x, z, stairStep: flatStep, mode: 'walk', yaw: -stairBay.angle - heading, pitch }
+}
+// Stand somewhere in the study and look at a point of the monitor's plane.
+const at = (u, d, x, y) => {
+  const reach = Math.hypot(x - u, monitor.d - d)
+  return look(u, d, Math.atan2(x - u, monitor.d - d), Math.atan2(1.62 - y, reach))
+}
+
+test('the computer is offered to somebody looking at its screen, and the window above it is not lost', () => {
+  for (const [u, d] of [[monitor.x, -2.8], [4.2, -2.7], [5.3, -2.5]]) {
+    assert.ok(nearComputer(at(u, d, monitor.x, monitor.y)), `from ${u}, ${d}`)
+    const above = at(u, d, monitor.x, monitor.y + 0.4)
+    assert.ok(!nearComputer(above))
+    assert.equal(windowInView(above), 'computer')
+    assert.ok(!nearComputer(at(u, d, monitor.x + 0.8, monitor.y)))
+  }
+  const here = at(monitor.x, -2.8, monitor.x, monitor.y)
+  assert.ok(!nearComputer({ ...here, mode: 'map' }))
+  assert.ok(!nearComputer({ ...here, stairStep: flatStep + 16 }))
+  assert.ok(!nearComputer({ ...here, seat: 'studySofa' }))
+  assert.ok(!nearComputer(look(monitor.x, -2.8, 0, 0.4)))
+  assert.ok(!nearComputer(at(monitor.x, -1.2, monitor.x, monitor.y)), 'too far away')
+})
+
+test('the lit screen lies on the glass of the monitor', () => {
+  const flat = new THREE.Group(), scene = new THREE.Scene(), base = stairBay.sill + flatStep * rise
+  apartment(flat, () => new THREE.Texture())
+  const [x, z] = stairPoint(halfWidth, -flatDepth)
+  flat.position.set(x, base, z)
+  flat.rotation.y = -stairBay.angle
+  flat.updateMatrixWorld()
+  const had = globalThis.document
+  globalThis.document = { createElement: () => ({ getContext: () => ({}) }) }
+  let drawn = 0
+  const glass = monitorGlass(scene)
+  glass.show(false)
+  assert.equal(scene.children.length, 0, 'nothing is made until the computer is on')
+  glass.show(() => drawn++)
+  globalThis.document = had
+  const [lit] = scene.children
+  scene.updateMatrixWorld()
+  assert.ok(drawn === 1 && lit.visible)
+  const [ex, ez] = stairPoint(halfWidth + 4.4, -flatDepth + 2.8), eye = new THREE.Vector3(ex, base + 1.62, ez)
+  for (const u of [-0.48, 0, 0.48]) for (const v of [-0.48, 0, 0.48]) {
+    const target = lit.localToWorld(new THREE.Vector3(u * monitor.width, v * monitor.height, 0))
+    const ray = new THREE.Raycaster(eye, target.clone().sub(eye).normalize())
+    const [front] = ray.intersectObject(lit), [behind] = ray.intersectObject(flat)
+    assert.ok(front && behind, `seen at ${u}, ${v}`)
+    const gap = behind.distance - front.distance
+    assert.ok(gap > 0.001 && gap < 0.012, `${gap} in front of the glass at ${u}, ${v}`)
+  }
+  glass.show(false)
+  assert.ok(!lit.visible)
+})
+
+const steady = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647
+test('the first cell of Minesweeper is always clear and every field can be finished', () => {
+  for (const [name, level] of Object.entries(levels)) for (let n = 1; n <= 60; n++) {
+    const field = minefield(level, steady(n * 97)), first = (n * 31) % field.size
+    field.dig(first)
+    assert.equal(field.cell(first).near, 0, name)
+    const cells = Array.from({ length: field.size }, (_, i) => i)
+    assert.equal(cells.filter(i => field.cell(i).mine).length, level.mines)
+    for (const i of cells) if (!field.cell(i).mine) field.dig(i)
+    assert.equal(field.state, 'won')
+    assert.ok(cells.every(i => field.cell(i).open !== field.cell(i).mine))
+  }
+})
+
+test('marks protect a cell, a number opens its neighbours, and a mine ends the game', () => {
+  const field = minefield(levels.easy, steady(11)), cells = Array.from({ length: field.size }, (_, i) => i)
+  field.mark(0)
+  assert.equal(field.unmarked, 9)
+  field.dig(0)
+  assert.equal(field.state, 'ready')
+  field.mark(0)
+  field.dig(40)
+  const mines = cells.filter(i => field.cell(i).mine)
+  for (const i of mines) field.mark(i)
+  assert.equal(field.unmarked, 0)
+  for (let turn = 0; turn < 81 && field.state === 'playing'; turn++) for (const i of cells) if (field.cell(i).near) field.chord(i)
+  assert.ok(field.state === 'won' || cells.some(i => !field.cell(i).open && !field.cell(i).mine))
+  const other = minefield(levels.easy, steady(5))
+  other.dig(40)
+  const mine = cells.find(i => other.cell(i).mine)
+  other.dig(mine)
+  assert.equal(other.state, 'lost')
+  other.mark(mine === 0 ? 1 : 0)
+  assert.equal(other.unmarked, 10)
+})
+
+test('the calculator does sums the way a desk calculator does', () => {
+  const sum = keys => {
+    const c = calculator()
+    for (const key of keys.split(' ')) c.press(key)
+    return c.failed ? 'error' : c.shown
+  }
+  for (const [keys, answer] of [
+    ['1 2 + 3 =', '15'], ['2 + 3 * 4 =', '20'], ['. 1 + . 2 =', '0.3'], ['5 minus + 8 =', '3'], ['9 root', '3'], ['8 over', '0.125'],
+    ['2 + 3 = = =', '11'], ['2 0 0 + 1 0 % =', '220'], ['1 2 3 back back', '1'], ['7 CE 8 + 1 =', '9'], ['6 / 0 =', 'error'], ['6 / 0 = 4', '4'],
+    ['4 minus root', 'error'], ['5 + * 3 =', '15'], ['1 / 3 = * 3 =', '1'], ['1 . . 5', '1.5'], ['0 0 7', '7'],
+  ]) assert.equal(sum(keys), answer, keys)
+})
+
+test('files survive in the browser, and a full or forbidden store is reported', () => {
+  const kept = {}, shelf = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v } }
+  const files = fileStore(() => shelf), before = files.list().length
+  assert.ok(before)
+  const { file } = files.save({ kind: 'text', name: 'Дела', data: 'Полить цветы' })
+  files.save({ id: file.id, kind: 'text', name: 'Дела', data: 'Полить цветы и покормить кошку' })
+  assert.equal(files.list().length, before + 1)
+  files.background = file.id
+  assert.ok(files.record('easy', 40) && !files.record('easy', 55) && files.record('easy', 31))
+  const again = fileStore(() => shelf)
+  assert.equal(again.find(file.id).data, 'Полить цветы и покормить кошку')
+  assert.equal(again.best('easy'), 31)
+  again.bin(file.id)
+  assert.equal(again.background, null)
+  assert.deepEqual(again.list(true).map(f => f.name), ['Дела'])
+  again.restore(file.id)
+  assert.equal(again.list(true).length, 0)
+  again.bin(file.id)
+  again.empty()
+  assert.equal(fileStore(() => shelf).find(file.id), undefined)
+
+  const full = fileStore(() => ({ getItem: () => null, setItem() { throw new Error('quota') } })), count = full.list().length
+  assert.ok(full.save({ kind: 'text', name: 'a', data: 'b' }).full)
+  assert.equal(full.list().length, count)
+  assert.ok(fileStore(() => { throw new Error('denied') }).list().length)
+  const broken = { getItem: () => '{"files":[{"id":1,"kind":"picture","name":"x","data":"https://example.com/a.png"},{"id":"2"}]}', setItem() {} }
+  assert.equal(fileStore(() => broken).list().length, 0)
+  assert.equal(tidyName('  Дела: на/завтра?  '), 'Дела назавтра')
+})
+
+test('the computer has its sounds', () => {
+  for (const kind of ['welcome', 'goodbye', 'notice']) assert.ok(forageSounds.includes(kind))
+})
