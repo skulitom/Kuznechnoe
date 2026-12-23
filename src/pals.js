@@ -46,8 +46,13 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
     const friend = facing()
     if (!friend) return
     const mine = !heldItem(s)
-    if (drinks(s.food) && s.foodLeft > keeps(s.food) && drinks(friend.food) && friend.left > keeps(friend.food)) return { friend, act: 'clink', back: friend.up === 'clink' }
+    const toast = drinks(s.food) && s.foodLeft > keeps(s.food) && drinks(friend.food) && friend.left > keeps(friend.food)
+    if (toast && friend.up === 'clink') return { friend, act: 'clink', back: true }
     if (mine && friend.up === 'five') return { friend, act: 'five', back: true }
+    // Next to somebody on a bench you sit down first, whatever you carry. From
+    // there you can still clink, hand things over and pick off burs.
+    if (friend.seatYaw != null && !friend.lying && player.seatAction(friends())) return
+    if (toast) return { friend, act: 'clink', back: false }
     if (friend.burs && (mine || s.finds === 'burs')) return { friend, act: 'bur' }
     if (s.food === 'thermos' && s.foodLeft > 1) return { friend, act: 'pour' }
     if (!mine) {

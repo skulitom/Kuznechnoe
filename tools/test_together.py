@@ -23,6 +23,8 @@ def open_game(url, mobile=False, motion='reduce'):
         has_touch=mobile, is_mobile=mobile, reduced_motion=motion, accept_downloads=False)
     p.set_default_timeout(38000)
     ignore_real_mouse(p)
+    # Something to eat and drink in the bag. Its number key is 2.
+    p.add_init_script("localStorage['kuznechnoe.pocket.v1'] ??= '{\"food\":{\"alenka\":4,\"buratino\":4}}'")
     p.on('pageerror', lambda exc: errors.append(str(exc)[:120]))
     p.on('websocket', lambda sock: sockets.append(urlsplit(sock.url).hostname))
     p.on('console', lambda msg: print(msg.text[:100]) if msg.type=='error' else None)
@@ -418,11 +420,40 @@ with sync_playwright() as pw:
         until(guest,"t.friendWaving&&Number.isFinite(t.friend?.seatYaw)")
         assert state(host)['seated']
         shot(guest, 'seated-wave')
+        # The free place goes first, with a friend in view and food in hand.
+        until(guest, "!t.friendWaving")
+        guest.keyboard.press('2')
+        until(host, "!!t.friend?.food")
         guest.locator('#shopDoor.bench').tap()
         until(host, "Number.isFinite(t.friend?.seatYaw)")
         assert 0.5 < dist(state(host), state(guest)) < 1
         for page in (host, guest):
             until(page, "s.phone.earned.includes('sideBySide')")
+        # Both have something without getting up.
+        host.keyboard.press('2')
+        until(guest, "!!t.friend?.food")
+        for page, friend in ((host, guest), (guest, host)):
+            before = state(page)['food']
+            touch = page.context.new_cdp_session(page) if page == guest else None
+            if touch:
+                touch.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': 195, 'y': 330}]})
+            else:
+                page.mouse.move(560, 300)
+                page.mouse.down()
+            until(friend, "t.friend?.eating&&Number.isFinite(t.friend.seatYaw)")
+            if touch:
+                shot(page, 'seated-meal')
+                touch.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            else:
+                page.mouse.up()
+            until(page, "!s.food.eating")
+            after = state(page)
+            assert after['seated'] and after['food']['goes'] > before['goes'], after['food']
+        for page in (host, guest):
+            while state(page)['food']['held']:
+                page.keyboard.press('2')
+                page.wait_for_timeout(300)
+        print('Seated meal passed', flush=True)
         host.keyboard.press('Space')
         until(guest, "t.friend && t.friend.seatYaw===undefined")
         assert state(guest)['seated']
