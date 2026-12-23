@@ -7,6 +7,7 @@ import { sampler } from '../src/landscape.js'
 import { walker } from '../src/walk.js'
 import { indoors } from '../src/ambience.js'
 import { footing } from '../src/footing.js'
+import { footpaths } from '../src/footpaths.js'
 import { doorWatch } from '../src/doorAudio.js'
 import { openShops, shopAt, shopDoors, standingOpen } from '../src/openShops.js'
 import { shopFronts } from '../src/shopFronts.js'
@@ -319,6 +320,19 @@ test('both shops in house 7 stand on its own level, clear of the soil', () => {
   assert.ok(foot > 0 && foot < 0.45, foot)
   const kerb = krasnoe.level - H(...krasnoe.point(3.77, -krasnoePlan.step.far - 0.1))
   assert.ok(kerb > 0.05 && kerb < 0.45, kerb)
+})
+
+test('nothing grows on a doorstep, and the grass beside it stays', () => {
+  const walks = footpaths()
+  for (const shop of openShops) for (const [line, width] of shop.doorsteps) walks.keepClear(line, width)
+  const grows = (x, z) => {
+    const rows = [x, 0, z, 0.3]
+    walks.trim(rows)
+    return rows.length > 0
+  }
+  for (const { shop, stop } of visits) for (const d of [0.1, 0.5, 1]) if (shop !== milka) assert.ok(!grows(...shop.point(stop[0], -d)), `${shop.title[1]} ${d}`)
+  for (const u of [krasnoePlan.step.left, 3.1, 4.4, krasnoePlan.step.right]) assert.ok(!grows(...krasnoe.point(u, -0.6)), String(u))
+  assert.ok(grows(...krasnoe.point(1, -0.6)) && grows(...krasnoe.point(3.7, -2.5)) && grows(...apteka.point(5, -0.6)))
 })
 
 test('the paths up the hill can be walked from the yard', () => {

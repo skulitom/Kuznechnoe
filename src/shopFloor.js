@@ -116,10 +116,21 @@ export function shopFloor({
     return partitions.some(r => within(r, u, d, 0.27)) || posts.some(([a, b, r]) => Math.hypot(u - a, d - b) < r) ||
       fittings.some(r => within(r, u, d, 0.27))
   }
+  // The ground under its porches and in front of its doors, as lines with a
+  // width. Nothing grows there. See keepClear in footpaths.js.
+  const strip = (wall, left, right, near, far) => {
+    const u = (left + right) / 2, w = (near + far) / 2, along = right - left > far - near
+    const width = Math.min(right - left, far - near), reach = Math.max(0.02, Math.abs(right - left - far + near) / 2)
+    return [[-reach, reach].map(t => point(...walls[wall].to(shell, u + (along ? t : 0), w + (along ? 0 : t)))), width]
+  }
+  const doorsteps = [
+    ...porch.map(step => strip(step.wall ?? 'front', step.left, step.right, step.near, step.far)),
+    ...leavesIn.map(({ wall, opening }) => strip(wall, opening.left - 0.2, opening.right + 0.2, -0.2, 1.3)),
+  ]
   // A house of its own blocks the way with its own walls, not the mapped ones.
   const outline = freestanding ? [[shell.left, shell.front], [shell.right, shell.front], [shell.right, shell.back], [shell.left, shell.back]].map(p => point(...p)) : undefined
   return {
-    name: name ?? doors[0].name, outline, id, title, underfoot, level, angle, corner, along, sill, room, shell, point, coords, inside, floor, ceiling, over, beside, blocked,
+    name: name ?? doors[0].name, outline, id, title, underfoot, level, angle, corner, along, sill, room, shell, point, coords, inside, floor, ceiling, over, beside, blocked, doorsteps,
     doors: leavesIn, door: leavesIn[0],
   }
 }

@@ -30,6 +30,7 @@ import { fitPonds, pondBlocks, pondGreens } from './pondPlan.js'
 import { pondSedge } from './pondSedge.js'
 import { shopWalks } from './shopApproaches.js'
 import { pavedYards } from './litterPlan.js'
+import { openShops } from './openShops.js'
 import { eastWood } from './eastWood.js'
 import { eastGrade, fillBlocks, ridgeOpening, woodlandRoad } from './eastRidge.js'
 import { pathDistance, sandDistance, trailX } from './ridgeClearings.js'
@@ -409,7 +410,8 @@ export async function createWorld(canvas, townData, progress) {
   for (const v of greens.grass) plants.meadow.push(v)
   for (const tree of greens.trees) plants.trees.push(tree)
   const sedge = pondSedge(scene, greens.tufts, season, overcast, small, breeze)
-  for (const [line, width] of doorways) walks.keepClear(line, width)
+  const shops = openShops.filter(shop => data.buildings.some(([id]) => id === shop.id))
+  for (const [line, width] of [...doorways, ...shops.flatMap(shop => shop.doorsteps)]) walks.keepClear(line, width)
   walks.trim(plants.shrubs, 8)
   const { refreshTrees, prepareSeasons, bushes, woods } = forest(
     scene,
