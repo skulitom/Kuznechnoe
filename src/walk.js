@@ -56,6 +56,7 @@ import { beachPlan } from './beach.js'
 import { addLandings } from './landings.js'
 import { powerBoundary, powerDoorBlocked, powerObstacles, underPowerLintel } from './substationPlan.js'
 import { findBed, findSeat } from './seating.js'
+import { advancePull, barRows, findBar, hangFeet, startPull } from './pullUpBar.js'
 import { restingPlaces } from './flatSeats.js'
 import { throughWindow, useWindow } from './casements.js'
 import { flatStep } from './flatPlan.js'
@@ -239,6 +240,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     index(tipper.ring)
   }
   const beach = beachPlan(data.beach, culvertInlet(data))
+  const bars = data.beach ? barRows(terrain ?? (() => 0)) : []
   for (const p of beach.obstacles) index(p)
   for (const ring of beach.nets) index({ ring, winter: false })
   const powerFence = powerBoundary(data)
@@ -513,7 +515,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   function reset() {
     stop()
-    s.seat = s.seatMotion = null
+    s.seat = s.seatMotion = s.hang = null
     s.crouch = s.jump = vy = stride = 0
     s.onShoulders = false
     s.flip = earlyJump = 0
@@ -604,7 +606,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     s.jump = feet + clamp(top - feet, -6 * t, 6 * t) - ground
   }
   function seatAction(other) {
-    if (grip || vy || s.onShoulders || Number.isFinite(roofY)) return
+    if (grip || s.hang || vy || s.onShoulders || Number.isFinite(roofY)) return
     if (hasStation && aboard(s.x, s.z)) return trainSeat(s, other)
     let rows = seats
     if (hasStation && inTicketOffice(s.x, s.z)) {
@@ -624,14 +626,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // Move the walker at once and let the camera catch up.
   function glide(time, change) {
     const { x, z, yaw, pitch } = s
-    const eye = surface(x, z) + eyeHeight(s)
+    const eye = surface(x, z) + s.jump + eyeHeight(s)
     change()
     refreshWater()
     if (reduced) return
     const turn = yaw - s.yaw
     s.seatMotion = {
       remaining: 1, time, dx: x - s.x, dz: z - s.z,
-      dy: eye - surface(s.x, s.z) - eyeHeight(s),
+      dy: eye - surface(s.x, s.z) - s.jump - eyeHeight(s),
       turn: Math.atan2(Math.sin(turn), Math.cos(turn)), tilt: pitch - s.pitch,
     }
   }
@@ -662,8 +664,42 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     })
     return true
   }
+  function barAction(other) {
+    if (!bars.length || grip || vy || s.onShoulders || Number.isFinite(roofY)) return
+    return findBar(bars, s, surface, other)
+  }
+  function hangOn(hang) {
+    s.jump = Math.max(0, hangFeet(hang) - surface(s.x, s.z))
+    s.crouch = hang.crouch
+  }
+  // Take hold of the bar, or pull up when already hanging from it.
+  function useBar(other) {
+    if (s.hang) {
+      startPull(s.hang)
+      return true
+    }
+    const hang = barAction(other)
+    if (!hang) return false
+    glide(0.4, () => {
+      reset()
+      s.x = hang.x
+      s.z = hang.z
+      s.yaw = hang.yaw
+      s.pitch = 0
+      s.hang = hang
+      hangOn(hang)
+    })
+    return true
+  }
+  // Gravity takes over from wherever the feet are.
+  function letGo() {
+    s.hang = null
+    vx = vz = vy = 0
+    reach = -Infinity
+  }
   function jump() {
     if (s.seat) return toggleSeat()
+    if (s.hang) return letGo()
     refreshWater()
     if (grip || s.swimming) return
     if (s.onShoulders || (!s.jump && !vy) || grace > 0) launch(surface(s.x, s.z) + s.jump)
@@ -705,6 +741,16 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (s.seat) {
       if (Math.hypot(right, back) < 0.1) return changed
       toggleSeat()
+    }
+    if (s.hang) {
+      if (Math.hypot(right, back) < 0.1 && !crouch) {
+        if (advancePull(s.hang, dt)) {
+          hangOn(s.hang)
+          changed = true
+        }
+        return changed
+      }
+      letGo()
     }
     const friends = walkers(others)
     const duck = crouch && !s.swimming
@@ -978,7 +1024,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   reset()
   return {
-    start, beside, standOnRoof, reset, jump, step, stop, surface, refreshWater, seatAction, toggleSeat, openWindow,
+    start, beside, standOnRoof, reset, jump, step, stop, surface, refreshWater, seatAction, toggleSeat, barAction, useBar, openWindow,
     // Snow follows the terrain and frozen water, excluding raised furniture and roofs.
     snowGround: (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? iceAt(x, z)),
     room,
@@ -1024,7 +1070,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       return { raised: level - (terrain?.(x, z) ?? level), block: landingHeight(x, z) >= level - 0.001 }
     },
     waterAt,
-    get climbing() { return !!grip || pulling },
+    get climbing() { return !!grip || pulling || !!s.hang },
     // Carried along by the ice with both feet still.
     get sliding() { return sliding },
     get onRoof() { return Number.isFinite(roofY) && !s.jump },
