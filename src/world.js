@@ -1,5 +1,6 @@
 import { eyeHeight } from './walk.js'
 import { sceneOutput } from './sceneOutput.js'
+import { slimText } from './shaderText.js'
 import { fireworkView } from './fireworkView.js'
 import { newYear } from './newYear.js'
 import { lightningView } from './lightning.js'
@@ -82,7 +83,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { asset, binary, photoURL } from './assets.js'
 import { pictures } from './pictures.js'
-import { drawLater, drawn, nearestFirst, prepareFacades, programsReady, surfacesOf } from './warmUp.js'
+import { alone as only, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, programsReady, surfacesOf } from './warmUp.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
@@ -127,6 +128,8 @@ function compileShadows(renderer, scene, sun, ambient) {
   })
   renderer.compile(pass, sun.shadow.camera)
 }
+
+slimText(T.ShaderChunk)
 
 // Heather and lichen between the young pines of the hollow.
 const hollowHeath = {
@@ -245,7 +248,18 @@ export async function createWorld(canvas, townData, progress) {
   // In each pause from here on, send the graphics card one picture that is
   // ready. Two are for the shelves of a shop that is furnished later on.
   const shelved = [assets.lemonade, assets.korochki]
+  // Ask for some of the programs too, once they are known. The graphics card takes one
+  // thing after another, and the page stands still while too much is waiting there.
+  const unasked = new Map()
+  let lit
   function rest() {
+    const end = performance.now() + 20
+    for (const [material, object] of unasked) {
+      if (performance.now() > end) break
+      unasked.delete(material)
+      renderer.compile(only(object), camera, lit)
+    }
+    if (lit) gl.flush()
     if (!small) images.uploadSome(renderer, shelved, 1)
     return breathe()
   }
@@ -297,10 +311,12 @@ export async function createWorld(canvas, townData, progress) {
     scene.traverse(object => {
       if (!object.material) return
       if (object !== dome) materials.prepare(object.material)
-      for (const material of [object.material].flat()) output.prepare(material)
+      for (const material of [object.material].flat()) {
+        output.prepare(material)
+        if (!unasked.has(material)) unasked.set(material, object)
+      }
     })
-    renderer.compile(scene, camera)
-    gl.flush()
+    lit = lightsOf(scene)
   }
   await rest()
   banks(streams, H, roads, plants, rocks)

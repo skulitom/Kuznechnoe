@@ -11,7 +11,7 @@ const stages = {
 }
 const order = Object.keys(stages)
 
-export function loadingBar(root, wait = painted) {
+export function loadingBar(root, wait = painted, pass = turn) {
   const bar = root.querySelector('[role=progressbar]'), fill = bar.firstElementChild
   let files = 0, arrived = 0, built = 0, shown = 0
   // The browser moves the bar by itself while the page is busy building, so
@@ -37,10 +37,14 @@ export function loadingBar(root, wait = painted) {
       root.querySelector('span').textContent = label()
       built = next ? next[0] : 1
       draw(true)
-      return wait()
+      // By the planting the graphics card has a queue of programs and pictures, and a
+      // new frame would only come after all of them. The bar is moving already, so go on.
+      return name === 'forest' || name === 'lights' ? pass() : wait()
     },
   }
 }
+
+const turn = () => new Promise(resolve => setTimeout(resolve))
 
 // Let the new text and the moving bar reach the screen before a long pass. A
 // tab in the background never paints, so do not depend on it.

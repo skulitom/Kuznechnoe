@@ -18,10 +18,17 @@ export function awayWith(surface, tag, assets, names, ...rest) {
   return away(surface, tag, { files: Object.fromEntries(names.map(name => [name, assets[name].userData?.file])) }, ...rest)
 }
 
-// A spare canvas for a painter, on the page or in a worker.
-export const spare = (width, height) => typeof document === 'undefined'
-  ? new OffscreenCanvas(width, height)
-  : Object.assign(document.createElement('canvas'), { width, height })
+// A spare canvas for a painter, on the page or in a worker. Keep it in memory like the
+// sheet it is stamped on. From the graphics card every stamp would have to be read
+// back, thousands of them, while the town waits for the same card.
+export const spare = (width, height) => {
+  const canvas = typeof document === 'undefined'
+    ? new OffscreenCanvas(width, height)
+    : Object.assign(document.createElement('canvas'), { width, height })
+  // The first call decides for all later ones.
+  canvas.getContext('2d', { willReadFrequently: true })
+  return canvas
+}
 
 // Pictures packed in rows on one square sheet, tallest first, with a gap so
 // that neighbours never bleed into each other.

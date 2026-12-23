@@ -1,10 +1,11 @@
 import * as T from 'three'
 import { painter } from './hospital.js'
 import { paving } from './paving.js'
+import { away } from './sheet.js'
 import { dandelion } from './treePlacement.js'
 import { silicate, silicateTile } from './restHouse.js'
 import { slate, slateRun, slateWidth } from './fireStation.js'
-import { windowPanes } from './everest.js'
+import { windowPanes } from './windowPanes.js'
 import { entry as groceryEntry } from './gastronomPlan.js'
 import {
   hotel, hotelPath, hotelStep, hotelTrees, serviceHouse, serviceTrees, vergePost,
@@ -32,8 +33,8 @@ const part = ([x, y, w, h], a = 0, b = 1, top = 0, low = 1) => {
   return [l, lo, r, lo, r, hi, l, hi]
 }
 
-function artwork(surface) {
-  return surface(size, size, c => {
+export function tsentralnayaPaint(surface) {
+  return away(surface, 'tsentralnayaPaint')(size, size, c => {
     const { random, rect, blot } = painter(c, 171)
     const words = (text, x, y, px, colour, width, weight = 'bold') => {
       c.font = `${weight} ${px}px Arial`
@@ -787,7 +788,7 @@ export function tsentralnaya({
     }
   }
 
-  const atlas = artwork(surface)
+  const atlas = tsentralnayaPaint(surface)
   for (const [batch, map, name] of [[brick, silicate(surface), 'brick'], [art, atlas, 'details']]) {
     const mesh = batch.finish(scene, map, {}, true)
     mesh.name = 'Tsentralnaya ' + name

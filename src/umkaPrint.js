@@ -1,4 +1,4 @@
-import { pack, paint, printer } from './sheet.js'
+import { away, pack, paint, printer } from './sheet.js'
 
 // Small clothes, games, cloth and signs for «Умка-2», drawn from scratch.
 const { PI, cos, sin } = Math
@@ -259,7 +259,7 @@ export function umkaPrint(surface, parts) {
 }
 
 // Warm board-patterned linoleum, worn paler where people walk.
-export const umkaFloor = surface => surface(1024, 1024, (g, W, H) => {
+export const umkaFloor = surface => away(surface, 'umkaFloor')(1024, 1024, (g, W, H) => {
   let seed = 43
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
   g.fillStyle = '#9a7446'

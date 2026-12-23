@@ -8,8 +8,8 @@ const plain = Object3D.prototype
 // Programs are compiled side by side in the background. Asking for a result
 // too early holds up the page, so wait until every one of them is finished.
 export async function programsReady(programs) {
-  let left = programs
-  while ((left = left.filter(program => !program.isReady())).length) await pause()
+  // Every question is a trip to the graphics card and back, so ask about one at a time.
+  for (const program of [...programs]) while (!program.isReady()) await pause()
   programs.forEach(look)
 }
 const pause = () => new Promise(resolve => setTimeout(resolve, 10))
@@ -141,11 +141,11 @@ export async function drawLater(renderer, scene, camera, streets, rooms = [], fr
 }
 
 // The compiler goes through all that hangs on an object. Show it only the object.
-const alone = object => ({ traverse: see => see(object), traverseVisible() {} })
+export const alone = object => ({ traverse: see => see(object), traverseVisible() {} })
 
 // It also searches the whole town for lights each time. They stay the same while
 // the rooms are prepared, so find them once.
-function lightsOf(scene) {
+export function lightsOf(scene) {
   const lights = []
   scene.traverseVisible(object => { if (object.isLight) lights.push(object) })
   return Object.assign(Object.create(scene), { traverseVisible: see => lights.forEach(see) })

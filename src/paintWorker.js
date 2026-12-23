@@ -1,3 +1,4 @@
+import { clothesFloorPrint, clothesPrint } from './clothesPrint.js'
 import { driveMask } from './driveMask.js'
 import { everestPrint } from './everestPrint.js'
 import { fabrics } from './flatFabrics.js'
@@ -10,29 +11,34 @@ import { restHouseArt, restHouseRoof, silicateBricks } from './restHouse.js'
 import { textiles } from './flatTextiles.js'
 import { wetPatterns } from './flatTiles.js'
 import { floorShade } from './flatShade.js'
-import { granite, planterPaint } from './fountainPaint.js'
-import { gastronomPrint } from './gastronomPrint.js'
+import { granite, leafMat, planterPaint } from './fountainPaint.js'
+import { gastronomPrint, terrazzo } from './gastronomPrint.js'
 import { grocerFloorPrint, grocerPrint } from './grocerPrint.js'
 import { hallFloor } from './hallFloor.js'
 import { groceryPrint } from './marketPrint.js'
-import { milkaPrint, sandMap } from './milkaPrint.js'
+import { milkaFloor, milkaPrint, sandMap } from './milkaPrint.js'
 import { pharmacyPrint } from './pharmacyPrint.js'
+import { pineRoadPaint } from './pineRoad.js'
 import { stairPaint } from './stairPaint.js'
 import { stopArtwork } from './stopArtwork.js'
 import { wallPaint } from './substationWall.js'
 import { tiledFloor } from './sunPrint.js'
 import { brownPaint, marksPaint, mosaicPaint, panesPaint, plinthPaint } from './tiledPaint.js'
+import { tsentralnayaPaint } from './tsentralnaya.js'
+import { umkaFloor } from './umkaPrint.js'
 import { frontPrint, volcanoPrint } from './volcanoPrint.js'
+import { yardPlaster } from './yardPlaster.js'
 import { yardShadows } from './yardShadows.js'
 
 // Every painter that is marked with `away` from sheet.js, by the same name.
 export const painters = {
-  brownPaint, driveMask, everestPrint, fabrics, fittingsPaint, flatPaint, floorShade, frontPrint,
-  gastronomPrint, granite, grocerFloorPrint, grocerPrint, groceryPrint, hallFloor, hospitalArt, hospitalBricks,
-  hospitalRoof, marksPaint, milkaPrint, mosaicPaint, panesPaint, pharmacyPrint, planterPaint, plinthPaint,
-  postFront, redBrick, renderFinish, restHouseArt, restHouseRoof, sandMap, shopGlass, silicateBricks, slateTile,
-  stairPaint, stationArt, stationBricks, stationConcrete, stopArtwork, textiles, tiledFloor, turfTile,
-  volcanoPrint, wallPaint, wetPatterns, yardShadows,
+  brownPaint, clothesFloorPrint, clothesPrint, driveMask, everestPrint, fabrics, fittingsPaint, flatPaint,
+  floorShade, frontPrint, gastronomPrint, granite, grocerFloorPrint, grocerPrint, groceryPrint, hallFloor,
+  hospitalArt, hospitalBricks, hospitalRoof, leafMat, marksPaint, milkaFloor, milkaPrint, mosaicPaint, panesPaint,
+  pharmacyPrint, pineRoadPaint, planterPaint, plinthPaint, postFront, redBrick, renderFinish, restHouseArt,
+  restHouseRoof, sandMap, shopGlass, silicateBricks, slateTile, stairPaint, stationArt, stationBricks,
+  stationConcrete, stopArtwork, terrazzo, textiles, tiledFloor, tsentralnayaPaint, turfTile, umkaFloor,
+  volcanoPrint, wallPaint, wetPatterns, yardPlaster, yardShadows,
 }
 
 // A worker needs the page's help when it first draws, and again for each new

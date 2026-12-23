@@ -1,6 +1,6 @@
 // Cloth, notices and small pictures for «Одежда +». The garments are drawn
 // here from scratch, and the badges on them belong to no real maker.
-import { printer, tools } from './sheet.js'
+import { away, printer, tools } from './sheet.js'
 
 const size = 2048, cellW = 256, cellH = 320
 const garments = [
@@ -158,21 +158,27 @@ const socks = [
 ]
 function sock(t, [color, trim], i) {
   const { g } = t
-  for (const [dx, shade] of [[7, '#00000030'], [0, null]]) {
+  const outline = dx => {
     g.beginPath()
     for (const p of [[24, 34], [62, 34], [62, 92], [70, 112], [78, 134], [62, 152], [40, 148], [27, 118]]) g.lineTo(p[0] + dx, p[1])
     g.closePath()
-    g.fillStyle = color
-    g.fill()
-    if (shade) { g.fillStyle = shade; g.fill() }
   }
+  outline(0)
+  g.fillStyle = color
+  g.fill()
   g.save()
-  g.clip()
+  // The pattern falls on this sock alone. Its twin goes behind it afterwards.
+  g.globalCompositeOperation = 'source-atop'
   if (i % 3 === 0) for (let y = 58; y < 150; y += 13) t.rect(10, y, 80, 5, trim)
   else if (i % 3 === 1) dots(t, trim, 15, 3)
   else for (let y = 56; y < 110; y += 15) t.shape(trim, [30, y + 7], [43, y], [56, y + 7], [43, y + 14])
   t.rect(20, 34, 50, 13, trim)
   t.disc(42, 146, 18, trim, 12)
+  g.restore()
+  g.save()
+  g.globalCompositeOperation = 'destination-over'
+  outline(7)
+  for (const shade of ['#00000030', color]) { g.fillStyle = shade; g.fill() }
   g.restore()
   // The paper band they are sold in.
   t.rect(18, 12, 52, 30, i % 2 ? '#f4f1e6' : '#2f3a55')
@@ -258,7 +264,7 @@ function picture(t, i, w, h) {
 }
 
 export function clothesPrint(surface, parts) {
-  const map = surface(size, size, g => {
+  const map = away(surface, 'clothesPrint')(size, size, g => {
     const t = tools(g)
     const at = (id, draw) => {
       const [x, y, w, h] = crops[id]
@@ -273,9 +279,11 @@ export function clothesPrint(surface, parts) {
     for (const id of garments) at(id, () => {
       const [kind, color, trim] = wear[id]
       cut(g, kind)
+      g.fillStyle = color
+      g.fill()
       g.save()
-      g.clip()
-      t.rect(0, 0, cellW, cellH, color)
+      // Everything after this falls on the cloth alone.
+      g.globalCompositeOperation = 'source-atop'
       trim(t)
       // Soft vertical folds, darker towards the sides and the hem.
       for (let k = 0; k < 13; k++) {
@@ -402,7 +410,7 @@ export function clothesPrint(surface, parts) {
 // Beige tiles a third of a metre across, laid square to the walls.
 export function clothesFloorPrint(surface, room) {
   const scale = 96, wide = room.right - room.left, deep = room.back
-  return surface(Math.round(wide * scale), Math.round(deep * scale), (g, W, H) => {
+  return away(surface, 'clothesFloorPrint', room)(Math.round(wide * scale), Math.round(deep * scale), (g, W, H) => {
     let seed = 311
     const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
     g.fillStyle = '#80745f'

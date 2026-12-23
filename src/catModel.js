@@ -31,31 +31,51 @@ function group(parent, x = 0, y = 0, z = 0) {
   return g
 }
 
+// The cats are some hundreds of ovals in a few tints. Work each kind out once.
+const balls = new Map(), tints = new Map(), shapes = new Map()
+function linear(tint) {
+  if (typeof tint !== 'number') return new T.Color(tint).toArray()
+  if (!tints.has(tint)) tints.set(tint, new T.Color(tint).toArray())
+  return tints.get(tint)
+}
+
 // Merge the small facial features and markings by moving part. One mesh
 // per eyelid pair, head, body and tail keeps a close-up inexpensive.
-function sculpt(parent, material) {
-  const parts = []
-  function add(geo, paint) {
-    const p = geo.attributes.position, rgb = []
-    const c = new T.Color()
-    for (let i = 0; i < p.count; i++) {
-      const tint = typeof paint === 'function' ? paint(p.getX(i), p.getY(i), p.getZ(i), i) : paint
-      c.set(tint)
-      rgb.push(c.r, c.g, c.b)
-    }
-    geo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
-    parts.push(geo)
+// All cats have the same build. A part with a `name` is modelled for the first one, and
+// the others share its shape and get only a coat of their own.
+function sculpt(parent, material, name) {
+  const known = shapes.get(name), parts = [], paints = []
+  function add(model, paint) {
+    if (!known) parts.push(model())
+    paints.push(paint)
   }
   function oval(paint, x, y, z, w, h, depth, tilt = 0, detail = 16) {
-    add(new T.SphereGeometry(1, detail, Math.ceil(detail * 0.72))
-      .scale(w, h, depth).rotateZ(tilt).translate(x, y, z), paint)
+    add(() => {
+      if (!balls.has(detail)) balls.set(detail, new T.SphereGeometry(1, detail, Math.ceil(detail * 0.72)))
+      return new T.BufferGeometry().copy(balls.get(detail)).scale(w, h, depth).rotateZ(tilt).translate(x, y, z)
+    }, paint)
   }
   function line(color, radius, ...points) {
-    const path = new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)))
-    add(new T.TubeGeometry(path, points.length * 3, radius, 6, false), color)
+    add(() => new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p))), points.length * 3, radius, 6, false), color)
   }
   function finish() {
-    const mesh = new T.Mesh(mergeGeometries(parts), material)
+    const { whole, counts } = known ?? { whole: mergeGeometries(parts), counts: parts.map(p => p.attributes.position.count) }
+    if (name && !known) shapes.set(name, { whole, counts })
+    const geometry = new T.BufferGeometry().setIndex(whole.index), { position: p } = whole.attributes
+    for (const key in whole.attributes) geometry.setAttribute(key, whole.attributes[key])
+    const rgb = new Float32Array(3 * p.count)
+    let k = 0
+    for (const [part, paint] of paints.entries()) {
+      const painted = typeof paint === 'function', plain = !painted && linear(paint)
+      for (let i = 0; i < counts[part]; i++, k++) {
+        const tint = painted ? linear(paint(p.getX(k), p.getY(k), p.getZ(k), i)) : plain
+        rgb[3 * k] = tint[0]
+        rgb[3 * k + 1] = tint[1]
+        rgb[3 * k + 2] = tint[2]
+      }
+    }
+    geometry.setAttribute('color', new T.BufferAttribute(rgb, 3))
+    const mesh = new T.Mesh(geometry, material)
     mesh.receiveShadow = true
     parent.add(mesh)
     return mesh
@@ -134,8 +154,8 @@ function leg(root, material, shade, side, front, paws) {
   const offset = (side > 0 ? 0.5 : 0) + (front ? 0.8 : 0)
   const anchor = new T.Vector3(), planted = new T.Vector3()
   let last = -1
-  function segment(color, radius, depth) {
-    const shape = sculpt(limb, material)
+  function segment(name, color, radius, depth) {
+    const shape = sculpt(limb, material, name)
     // Sample the fur at the real limb scale before stretching this unit
     // segment. Otherwise a small calico patch repeats down the leg.
     const paint = color === shade ? (x, y, z) => shade(x + side * 0.045, y * 0.077, z) : color
@@ -149,10 +169,10 @@ function leg(root, material, shade, side, front, paws) {
       mesh.quaternion.setFromUnitVectors(vertical, axis.normalize())
     }
   }
-  const upper = segment(shade, front ? 0.036 : 0.059, front ? 0.043 : 0.077)
-  const shin = segment(front ? paws : shade, 0.029, 0.031)
-  const heel = front ? null : segment(paws, 0.023, 0.024)
-  const toes = sculpt(limb, material)
+  const upper = segment(front ? 'upper arm' : 'thigh', shade, front ? 0.036 : 0.059, front ? 0.043 : 0.077)
+  const shin = segment('shin', front ? paws : shade, 0.029, 0.031)
+  const heel = front ? null : segment('heel', paws, 0.023, 0.024)
+  const toes = sculpt(limb, material, 'paw')
   toes.oval(paws, 0, 0.028, 0, 0.036, 0.028, 0.047)
   for (let j = -1; j <= 1; j++)
     toes.oval(paws, j * 0.017, 0.019, 0.03 - j * j * 0.006, 0.016, 0.019, 0.021)
@@ -211,17 +231,17 @@ function leg(root, material, shade, side, front, paws) {
 // tail with a hooked tip. Integrating the tangent keeps its length fixed.
 function ringedTail(root, material, fur, dark, tipColor) {
   const rings = 32, sides = 10
-  const geometry = new T.CylinderGeometry(1, 1, 1, sides, rings, true)
+  // The tail bends, so every cat needs its own.
   const tail = sculpt(root, material)
   const band = 3 * (sides + 1)
-  tail.add(geometry, (x, y, z, i) => i < band ? tipColor : Math.floor(i / band) % 2 ? dark : fur)
+  tail.add(() => new T.CylinderGeometry(1, 1, 1, sides, rings, true), (x, y, z, i) => i < band ? tipColor : Math.floor(i / band) % 2 ? dark : fur)
   const plume = tail.finish().geometry
   const { position, normal } = plume.attributes
   const circle = Array.from({ length: sides + 1 }, (_, j) => {
     const a = j * Math.PI * 2 / sides
     return [Math.sin(a), Math.cos(a)]
   })
-  const cap = sculpt(root, material)
+  const cap = sculpt(root, material, 'tip')
   cap.oval(tipColor, 0, 0, 0, 0.025, 0.025, 0.025)
   const tip = cap.finish()
   plume.boundingSphere = new T.Sphere(new T.Vector3(0, 0.29, -0.13), 0.74)
@@ -270,11 +290,11 @@ export function catModel(root, coat, material) {
   }
   const shadow = contact(root)
   const belly = group(root)
-  const body = sculpt(belly, material)
+  const body = sculpt(belly, material, 'belly')
   body.oval(shade, 0, 0, 0, 0.113, 0.157, 0.159, 0, 40)
   body.finish()
   const chest = group(root)
-  const bib = sculpt(chest, material)
+  const bib = sculpt(chest, material, coat === 'black' ? 'chest' : 'bib')
   bib.oval(shade, 0, 0, 0, 0.099, 0.145, 0.109, 0, 40)
   if (coat !== 'black') bib.oval(cream, 0, 0.012, 0.054, 0.076, 0.106, 0.066)
   bib.finish()
@@ -288,7 +308,7 @@ export function catModel(root, coat, material) {
 
   const neck = group(root, 0, 0.371, 0.064)
   neck.rotation.order = 'YXZ'
-  const head = sculpt(neck, material)
+  const head = sculpt(neck, material, 'head')
   const face = (x, y, z) => {
     const a = Math.abs(x)
     if (coat === 'black') return fur
@@ -303,18 +323,17 @@ export function catModel(root, coat, material) {
   }
   head.oval(face, 0, 0, 0, 0.113, 0.096, 0.099, 0, 72)
   const eyes = group(neck, 0, 0.008, 0)
-  const gaze = sculpt(eyes, material)
-  const lids = sculpt(neck, material)
+  const gaze = sculpt(eyes, material, 'eyes')
+  const lids = sculpt(neck, material, 'lids')
   // Small, bright reflections still go through the outdoor lighting pass.
   const glint = new T.Color(3, 3, 3)
   for (const s of [-1, 1]) {
     const ear = coat === 'calico' && s < 0 ? 0xe48334 : dark
     // Tapered ears with inset pink folds.
     for (const inner of [false, true]) {
-      const cone = new T.CylinderGeometry(0.1, 1, inner ? 0.067 : 0.098, 8)
-      cone.scale(inner ? 0.026 : 0.048, 1, inner ? 0.013 : 0.038)
-        .rotateZ(-s * 0.27).translate(s * 0.079, inner ? 0.091 : 0.086, inner ? 0.029 : 0.002)
-      head.add(cone, inner ? 0xef9c91 : ear)
+      head.add(() => new T.CylinderGeometry(0.1, 1, inner ? 0.067 : 0.098, 8)
+        .scale(inner ? 0.026 : 0.048, 1, inner ? 0.013 : 0.038)
+        .rotateZ(-s * 0.27).translate(s * 0.079, inner ? 0.091 : 0.086, inner ? 0.029 : 0.002), inner ? 0xef9c91 : ear)
     }
     const x = s * 0.047
     gaze.oval(ink, x, 0, 0.091, 0.025, 0.021, 0.012, s * 0.14)
@@ -375,18 +394,14 @@ export function catModel(root, coat, material) {
 // The fingertips touch the forehead between the ears.
 export function petModel(root, material, heartMaterial) {
   const glove = group(root)
-  const hand = sculpt(glove, material)
+  const hand = sculpt(glove, material, 'glove')
   const wool = 0x215367
   hand.oval(wool, 0.051, 0.015, 0, 0.079, 0.039, 0.049, 0.19)
   hand.oval(0x183f51, 0.049, 0.002, 0.039, 0.041, 0.022, 0.022, 0.22)
-  const sleeve = new T.CylinderGeometry(0.083, 0.05, 0.69, 20)
-  sleeve.rotateZ(-Math.PI * 0.5).translate(0.505, 0.026, 0)
-  hand.add(sleeve, 0x244459)
-  for (let j = 0; j < 9; j++) {
-    const band = new T.CylinderGeometry(0.057, 0.057, 0.008, 22, 1, j !== 0 && j !== 8)
-    band.rotateZ(-Math.PI * 0.5).translate(0.10 + j * 0.008, 0.026, 0)
-    hand.add(band, j === 2 || j === 5 ? 0xfbc758 : 0x38728a)
-  }
+  hand.add(() => new T.CylinderGeometry(0.083, 0.05, 0.69, 20).rotateZ(-Math.PI * 0.5).translate(0.505, 0.026, 0), 0x244459)
+  for (let j = 0; j < 9; j++)
+    hand.add(() => new T.CylinderGeometry(0.057, 0.057, 0.008, 22, 1, j !== 0 && j !== 8)
+      .rotateZ(-Math.PI * 0.5).translate(0.10 + j * 0.008, 0.026, 0), j === 2 || j === 5 ? 0xfbc758 : 0x38728a)
   hand.finish()
   const outline = new T.Shape()
   outline.moveTo(0, -0.9)

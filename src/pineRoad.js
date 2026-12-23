@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { painter } from './hospital.js'
+import { away } from './sheet.js'
 import { silicate, silicateTile } from './restHouse.js'
 import { slate, slateRun, slateWidth } from './fireStation.js'
 import { dandelion } from './treePlacement.js'
@@ -20,8 +21,8 @@ const part = ([x, y, w, h], a = 0, b = 1, top = 0, low = 1) => {
   return [l, lo, r, lo, r, hi, l, hi]
 }
 
-function artwork(surface) {
-  return surface(wide, high, c => {
+export function pineRoadPaint(surface) {
+  return away(surface, 'pineRoadPaint')(wide, high, c => {
     const { random, rect, blot } = painter(c, 613)
     const pane = (x, y, w, h, blind = 0) => {
       const g = c.createLinearGradient(0, y, 0, y + h)
@@ -310,7 +311,7 @@ export function pineRoadside({ data, frame, H, scene, rod, solid, tops, plants, 
     frame(x, H(x, z), z, random() * PI).box(0, size * 0.25, 0, size * 1.4, size, size, [0x8c857b, 0x77716a, 0x9d968c, 0x857468][i % 4], random())
   }
 
-  const atlas = artwork(surface)
+  const atlas = pineRoadPaint(surface)
   for (const [batch, map, name] of [[brick, silicate(surface), 'brick'], [art, atlas, 'details']]) {
     const mesh = batch.finish(scene, map, {}, true)
     mesh.name = 'pine road ' + name

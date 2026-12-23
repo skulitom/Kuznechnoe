@@ -69,33 +69,34 @@ export function crossSection(join, k, part = 0) {
 // Each vertex carries x,z and texture u,v. Splitting the two axes and their
 // sum ensures even the middle of a wide road cannot dip under a hillside.
 export function drape(batch, quad, dy, colour, height) {
+  const { vertices, uv, colours, index } = batch, { r, g, b: blue } = colour
   function split(poly, axis) {
+    const count = poly.length
     if (axis === 3) {
-      const start = batch.vertices.length / 3
-      for (let i = 0; i < poly.length; i++) {
-        const [x, z, u, v] = poly[i]
-        batch.vertices.push(x, height(x, z) + dy, z)
-        batch.uv.push(u, v)
-        batch.colours.push(colour.r, colour.g, colour.b)
-        if (i >= 2) batch.index.push(start, start + i - 1, start + i)
+      const start = vertices.length / 3
+      for (let i = 0; i < count; i++) {
+        const p = poly[i], x = p[0], z = p[1]
+        vertices.push(x, height(x, z) + dy, z)
+        uv.push(p[2], p[3])
+        colours.push(r, g, blue)
+        if (i >= 2) index.push(start, start + i - 1, start + i)
       }
       return
     }
-    const coord = (p) => (axis === 2 ? p[0] + p[1] : p[axis])
     let low = Infinity,
       high = -Infinity
-    for (const p of poly) {
-      const c = coord(p)
-      low = Math.min(low, c)
-      high = Math.max(high, c)
+    for (let i = 0; i < count; i++) {
+      const p = poly[i], c = axis === 2 ? p[0] + p[1] : p[axis]
+      if (c < low) low = c
+      if (c > high) high = c
     }
     for (let grid = Math.ceil((low + 0.0001) / 4) * 4; grid < high - 0.0001; grid += 4) {
       const left = [],
         right = []
-      let a = poly.at(-1),
-        u = coord(a)
-      for (const b of poly) {
-        const v = coord(b)
+      let a = poly[poly.length - 1],
+        u = axis === 2 ? a[0] + a[1] : a[axis]
+      for (let i = 0; i < poly.length; i++) {
+        const b = poly[i], v = axis === 2 ? b[0] + b[1] : b[axis]
         if ((u - grid) * (v - grid) < 0) {
           const t = (grid - u) / (v - u)
           const meet = [

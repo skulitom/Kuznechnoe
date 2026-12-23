@@ -47,11 +47,13 @@ export function granite(surface, seed) {
 // the distant bed stays full without drawing thousands of extra triangles.
 export function leafMat(surface, seed) {
   const rand = sequence(seed)
-  return surface(512, 512, (ctx, w) => {
+  return away(surface, 'leafMat', seed)(512, 512, (ctx, w) => {
     ctx.fillStyle = '#442f23'
     ctx.fillRect(0, 0, w, w)
     const palette = ['#9d734f', '#996041', '#765640', '#b5895e', '#ac7a4d', '#634336', '#80674f', '#845438']
     const leaf = new Path2D('M0 1L-.21 .64L-.49 .65L-.405 .34L-.78 .245L-.51 -.13L-.71 -.38L-.3 -.38L0 -1L.24 -.44L.65 -.51L.55 -.17L.83 -.03L.48 .26L.62 .63L.21 .52Z')
+    // The side of the leaf in shade.
+    const half = new Path2D('M0 1L0 -1L.24 -.44L.65 -.51L.55 -.17L.83 -.03L.48 .26L.62 .63L.21 .52Z')
     for (let i = 0; i < 2210; i++) {
       const x = rand() * w, y = rand() * w, r = 7 + rand() * 13
       const a = tau * rand(), c = r * Math.cos(a), s = r * Math.sin(a)
@@ -66,11 +68,8 @@ export function leafMat(surface, seed) {
           ctx.setTransform(c, s, -s, c, x + dx, y + dy)
           ctx.fillStyle = tint
           ctx.fill(leaf)
-          ctx.save()
-          ctx.clip(leaf)
           ctx.fillStyle = '#2e140e3b'
-          ctx.fillRect(0, -1, 1, 2)
-          ctx.restore()
+          ctx.fill(half)
           ctx.fillStyle = '#ffdc9b6e'
           ctx.fillRect(-0.023, -0.89, 0.046, 1.92)
         }

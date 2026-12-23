@@ -56,18 +56,25 @@ export function outcropSurface({ box, angle = 0, step = 0.125, top, moss = () =>
   const full = faces(1), sparse = faces(4)
   const positions = new Float32Array(corners.length * 3), lay = new Float32Array(corners.length * 3)
   const reach = Math.max(1, Math.round(0.3 / step))
-  corners.forEach((k, n) => {
-    const i = k % cols, j = Math.floor(k / cols), [x, z] = place(i, j), y = height[k]
-    positions.set([x, y, z], n * 3)
-    // Compare with the surface around to find the cracks and the foot of each step.
+  // Compare each corner with the surface around it to find the cracks and the foot of each step.
+  const away = [reach, 0, -reach, 0, 0, reach, 0, -reach]
+  for (let n = 0; n < corners.length; n++) {
+    const k = corners[n], i = k % cols, j = (k - i) / cols, u = i * step - wide, v = j * step - deep
+    const x = x0 + c * u - s * v, z = z0 + s * u + c * v, y = height[k]
+    positions[n * 3] = x
+    positions[n * 3 + 1] = y
+    positions[n * 3 + 2] = z
     let sum = 0, count = 0
-    for (const [a, b] of [[reach, 0], [-reach, 0], [0, reach], [0, -reach]]) {
-      if (i + a < 0 || i + a >= cols || j + b < 0 || j + b >= rows) continue
-      const other = height[k + a + b * cols]
+    for (let q = 0; q < 8; q += 2) {
+      const a = i + away[q], b = j + away[q + 1]
+      if (a < 0 || a >= cols || b < 0 || b >= rows) continue
+      const other = height[b * cols + a]
       if (other > -500) (sum += other), count++
     }
-    lay.set([relief[k], count ? sum / count - y : 0, moss(x, z)], n * 3)
-  })
+    lay[n * 3] = relief[k]
+    lay[n * 3 + 1] = count ? sum / count - y : 0
+    lay[n * 3 + 2] = moss(x, z)
+  }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.BufferAttribute(positions, 3))
   geo.setAttribute('lay', new T.BufferAttribute(lay, 3))

@@ -228,7 +228,7 @@ export const wallTiles = surface => surface(512, 512, g => {
 // Poured terrazzo: chips of marble in grey cement, parted by brass strips.
 export const terrazzo = (surface, { wide, deep }) => {
   const W = 1536, H = 896
-  return surface(W, H, g => {
+  return away(surface, 'terrazzo', { wide, deep })(W, H, g => {
     const random = chance(1977), sx = W / wide, sy = H / deep
     g.fillStyle = '#b3aea3'
     g.fillRect(0, 0, W, H)

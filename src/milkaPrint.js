@@ -478,7 +478,7 @@ export function sandMap(surface, yard, trails) {
 }
 
 // Brown boards underfoot, worn by the doors.
-export const milkaFloor = surface => surface(1024, 1024, (g, w, h) => {
+export const milkaFloor = surface => away(surface, 'milkaFloor')(1024, 1024, (g, w, h) => {
   const t = tools(g), random = chance(47)
   t.rect(0, 0, w, h, '#4d382a')
   for (let i = 0; i < 30; i++) for (let x = -random() * 420; x < w;) {

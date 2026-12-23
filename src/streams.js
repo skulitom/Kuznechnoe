@@ -89,13 +89,16 @@ function reach(line, kind, H) {
 }
 
 export function channels(data, H, roads) {
+  // `cut` marks the same squares as `cells`, for the many plants that ask only that.
   const cells = new Map(),
+    cut = new Uint8Array(1400 * 1400),
     lines = [],
     tiles = new Map()
   function register(x, z) {
     const k = key(x, z)
     if (!cells.has(k)) {
       cells.set(k, [])
+      cut[k] = 1
       const tile = Math.floor(z / 100) * 14 + Math.floor(x / 100)
       if (!tiles.has(tile)) tiles.set(tile, [])
       tiles.get(tile).push([x, z])
@@ -230,7 +233,7 @@ export function channels(data, H, roads) {
   // profile instead leaves gaps on steep banks and at the ditch lips.
   function treeGround(x, z) {
     const raw = H(x, z)
-    if (!cells.has(grid(x, z))) return raw
+    if (!cut[grid(x, z)]) return raw
     const step = ditchCells.has(grid(x, z)) ? 4 / vergeSubdivisions : 0.5
     const a = Math.floor(x / step) * step,
       b = Math.floor(z / step) * step
@@ -245,7 +248,7 @@ export function channels(data, H, roads) {
     return raw + delta
   }
   function floor(x, z, h) {
-    if (!cells.has(grid(x, z))) return h
+    if (!cut[grid(x, z)]) return h
     const raw = H(x, z)
     // Gravel overlaps the foot of the birch ridge. Follow the higher
     // face all the way to the edge, even below the usual 9 cm cutoff.
@@ -341,7 +344,7 @@ export function channels(data, H, roads) {
   const dry = new T.BufferAttribute(new Float32Array(10201), 1)
   function inside(x, z, margin = 0) {
     if (nearMarsh(x, z)) return marshDepth(x, z) > -1.21 - margin
-    if (!cells.has(grid(x, z))) return false
+    if (!cut[grid(x, z)]) return false
     const s = nearest(x, z)
     return s && s.dist < s.width + margin
   }
@@ -395,7 +398,8 @@ export function banks(plan, H, roads, plants, rocks) {
         z = array[i + 2],
         margin = stride === 8 ? array[i + 3] * 0.53 : 0.02
       if (plan.inside(x, z, margin) || (stride === 8 && meadowMargin(x, z) > -0.45)) continue
-      for (let j = 0; j < stride; j++) array[out++] = array[i + j]
+      if (out !== i) for (let j = 0; j < stride; j++) array[out + j] = array[i + j]
+      out += stride
     }
     array.length = out
   }
