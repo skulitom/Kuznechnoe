@@ -246,11 +246,6 @@ dialog.together {
   font-weight: 500;
   white-space: nowrap;
 }
-.companion .pill {
-  min-height: 35px;
-  padding: 0 12px;
-  font-size: 13px;
-}
 .together form {
   border-top: 1px solid #ffffff28;
   padding-top: 18px;
