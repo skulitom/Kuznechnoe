@@ -19,8 +19,8 @@ const enamel = 0xfff7df, brass = 0xd69a45, iron = 0x393334, skirting = 0xb27c4c,
   birch = 0xc18851, plaster = 0xefe1bb, steel = 0xa5adae
 const half = Math.PI / 2
 // Wallpaper by room. Both sides of a partition keep their own colour.
-const papers = { hall: 0xe5d8bf, passage: 0xbca492, toilet: 0xe2c698, living: 0xc7d5cc, cactus: 0xf2ddd6, nyusha: 0xcfe0d3,
-  computer: 0xf3e0b0, kitchen: 0xdde6bd }
+const papers = { hall: 0xe7dcc7, passage: 0xbca492, toilet: 0xe2c698, living: 0xcfdcd6, cactus: 0xf2ddd6, nyusha: 0xd0dfca,
+  computer: 0xf3e6cb, kitchen: 0xdde6bd }
 
 // Papers by relief, as the shader sees their hue: green and blue over red.
 // The batch shades box faces a touch warm, which takes 2.5% off the blue.
@@ -78,7 +78,7 @@ function lighting(material, lights) {
         else shade*=.8+.2*smoothstep(.0,.25,max(side,ends));
         if(p.y<.04) shade*=texture2D(shadeMap,(vec2(30.,202.)+p.xz*34.)/vec2(256.,512.)).r;
         #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
-        // Raised wallpapers, told apart by the hue of the paper: pearly flakes
+        // Raised wallpapers, told apart by the hue of the paper: fine squiggles
         // in the hall, combed swirls in Nyusha's room, a woven grid by the
         // cacti, brown grit in the passage and a faint relief elsewhere. Painted wood stays smooth.
         vec2 hue=vColor.gb/max(vColor.r,.001);
@@ -94,10 +94,13 @@ function lighting(material, lights) {
           } else if(relief==5.) {
             float fine=texture2D(shadeMap,wallUV*1.37).g, grit=.6*texture2D(shadeMap,wallUV*.83).g+.4*texture2D(shadeMap,wallUV*.47+.37).g;
             shade*=1.2-.3*smoothstep(.2,.75,fine)-.3*smoothstep(.4,.72,grit);
+          } else if(relief==1.) {
+            // Pearly squiggles with ochre hollows between them.
+            float curl=texture2D(shadeMap,wallUV*1.7).b, hollow=smoothstep(.46,.2,curl);
+            shade*=1.+.1*smoothstep(.5,.8,curl)-.1*hollow;
+            outgoingLight*=mix(vec3(1.),vec3(1.,.96,.88),hollow);
           } else {
-            vec2 fine=relief==2. ? vec2(1.5,.8) : vec2(1.3);
-            float depth=relief==1. ? .3 : relief==2. ? .27 : .07;
-            shade*=1.+depth*(texture2D(shadeMap,wallUV*fine).b-.5);
+            shade*=1.+(relief==2. ? .3 : .06)*(texture2D(shadeMap,wallUV*(relief==2. ? .86 : 1.3)).b-.5);
           }
         }
         #endif
@@ -105,13 +108,16 @@ function lighting(material, lights) {
         if(!leftSide && p.z>1. && p.z<4.)
           reach=max(reach,p.x-3.45-.72*abs(p.z-${cactusWindow.d}));
         float sky=smoothstep(0.,3.1,reach)*flatDay;
-        float glow=.88+.13*cos(2.02*(p.x-1.6))+.06*cos(2.8*p.z);
-        vec3 warm=vec3(1.11,.96,.83)*glow;
+        float glow=.92+.1*cos(2.02*(p.x-1.6))+.05*cos(2.8*p.z);
+        // Yellow bulbs in the kitchen, bathroom and toilet, plainer light in
+        // the hall and the rooms along it.
+        float plain=max(smoothstep(-.655,-.585,p.z),.6*smoothstep(3.21,3.28,p.x));
+        vec3 warm=mix(vec3(1.11,.96,.83),vec3(1.1,1.035,.96),plain)*glow;
         // Fade inside the partition. A hard cutoff at the plaster face
         // alternates between both lighting levels as the camera moves.
         float balcony=p.z-${rooms.balcony[1]};
         if(!leftSide) warm*=mix(1.,.34,smoothstep(-.035,.035,balcony));
-        outgoingLight *= shade*(warm+sky*vec3(.54,.72,.96));
+        outgoingLight *= shade*(warm+sky*vec3(.38,.48,.62));
         #include <opaque_fragment>
       `)
   }
@@ -197,14 +203,15 @@ function bedroomWindow(kit, glass) {
   kit.drape('damask', [rail - 0.05, l - 0.27], [rail - 0.05, l + 0.05], 2.44, 0.8, { folds: 5, depth: 0.024 })
   const net = kit.sheer
   // Two lengths of net meet over the fixed pane, clear of the opening sash.
-  kit.drape('greek', [rail, l + 0.05], [rail, l + 0.75], 2.43, 0.3, { folds: 9, depth: 0.012, map: net })
-  kit.drape('greek', [rail + 0.012, l + 0.73], [rail + 0.012, d + mullion - 0.03], 2.43, 0.3, { folds: 9, depth: 0.012, map: net })
-  kit.drape('frill', [rail - 0.024, l - 0.06], [rail - 0.024, r + 0.06], 2.47, 2.265, { folds: 24, depth: 0.012, map: net, flare: 0 })
+  kit.drape('greek', [rail, l + 0.05], [rail, l + 0.75], 2.43, 0.3, { folds: 6, depth: 0.02, map: net })
+  kit.drape('greek', [rail + 0.012, l + 0.73], [rail + 0.012, d + mullion - 0.03], 2.43, 0.3, { folds: 6, depth: 0.02, map: net })
+  kit.drape('frill', [rail - 0.03, l + 0.04], [rail - 0.03, r - 0.07], 2.47, 2.272, { folds: 13, depth: 0.024, map: net, flare: 0, hem: 0.012 })
 }
 
 function shell(kit) {
   const { box, face, top, cylinder, oval, panel } = kit
   const glass = kit.glass = pane()
+  kit.papers = papers
   kit.sheer = new T.MeshBasicMaterial({ map: kit.weave, vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide })
   const head = flatEntry.height
   const [loungeLeft, loungeFront] = rooms.living
@@ -360,10 +367,21 @@ function shell(kit) {
       for (const q of [-1, 1]) piece(s * 0.025, 1.33, v + (q * reach) / 2, 0.009, 1.18, 0.022, 0xfaf8f2)
       face('reeds', leaf.hinge + s * 0.0245, 1.33, leaf.at + v, reach, 1.18, s, 0, 0xe8ece6)
     }
+    // The lounge door is made of narrow boards. All of them shine a little.
+    if (at === loungeFront) for (const s of [-1, 1]) for (let i = 1; i < 12; i++)
+      piece(s * 0.0226, 1.036, (leaf.swing * i * w) / 12, 0.002, 2.0, 0.005, 0xc9c4b8)
+    const spot = (u, y, q) => (leaf.vertical ? [leaf.at + q, y, leaf.hinge + u] : [leaf.hinge + u, y, leaf.at + q])
     for (const s of [-1, 1]) {
-      piece(s * 0.024, 0.966, 1.76 * v, 0.007, 0.141, 0.044, steel)
-      piece(s * 0.047, 0.968, 1.76 * v, 0.078, 0.038, 0.042, iron)
-      piece(s * 0.086, 0.968, 1.65 * v, 0.027, 0.03, 0.145, steel)
+      if (!glazed) {
+        const [gx, gy, gd] = spot(s * 0.0245, 1.1, v)
+        kit.label(kit.sheer, gx, gy, gd, w - 0.05, 1.8, leaf.vertical ? 0 : s, leaf.vertical ? s : 0, weaves.gloss)
+      }
+      // A steel plate with a round lever that points back at the hinge.
+      const q = 1.78 * v, way = -leaf.swing
+      piece(s * 0.0245, 0.975, q, 0.005, 0.165, 0.038, steel)
+      oval(...spot(s * 0.028, 0.925, q), 0.006, 0.013, 0.006, iron)
+      kit.tube([spot(s * 0.024, 1.005, q), spot(s * 0.058, 1.005, q), spot(s * 0.07, 1.005, q + way * 0.012), spot(s * 0.072, 1.004, q + way * 0.05), spot(s * 0.07, 1.001, q + way * 0.115)], 0.0095, 0xaab0b2, { metal: true })
+      oval(...spot(s * 0.07, 1.001, q + way * 0.115), 0.0095, 0.0095, 0.0095, 0xb4babc)
     }
   }
   kit.veils = []
@@ -376,16 +394,26 @@ function shell(kit) {
   // Bronze panels in the lounge, rust damask in the study and the printed
   // yellow curtains of the kitchen. Each is [cloth, folds, from, to, hem].
   for (const [x, d, w, panels] of [
-    [1.54, 7.94, 3, [['drape', 7, 0.02, 0.69, 0.05, 0xab8b60], ['drape', 7, 2.4, 3.08, 0.05, 0xab8b60]]],
+    [1.54, 7.94, 3, [['bronze', 8, -0.02, 0.72, 0.025], ['bronze', 8, 2.37, 3.1, 0.025]]],
     [4.98, -4.239, 2.5, [['brocade', 6, 3.72, 4.27, 0.045], ['brocade', 6, 5.7, 6.24, 0.045]]],
     [1.7, -5.175, 2.06, [['suns', 2, 0.76, 0.935, 0.36], ['suns', 9, 1.8, 2.73, 0.36]]],
   ]) {
-    const front = d < 0 ? 1 : -1
-    cylinder(x, 2.46, d, 0.018, w + 0.1, iron, 0, half)
-    for (const s of [-1, 1]) oval(x + s * (w / 2 + 0.06), 2.46, d, 0.034, 0.03, 0.03, iron)
+    // The rail of the lounge hangs right under the ceiling.
+    const front = d < 0 ? 1 : -1, rail = front < 0 ? 2.57 : 2.46
+    cylinder(x, rail, d, 0.018, w + 0.1, iron, 0, half)
+    for (const s of [-1, 1]) oval(x + s * (w / 2 + 0.06), rail, d, 0.034, 0.03, 0.03, iron)
     if (x !== 1.7) {
       // Plain tulle: to the floor in the lounge, to the desk in the study.
-      const net = d < 0 ? 2.255 : 2.56, low = d < 0 ? 0.835 : 0.07, h = 2.405 - low, y = low + h / 2
+      const net = d < 0 ? 2.255 : 2.56, low = d < 0 ? 0.835 : 0.07, h = rail - 0.055 - low, y = low + h / 2
+      if (front < 0) {
+        // The lounge has a second rail behind, and clips along the net.
+        cylinder(x, rail - 0.028, d + 0.068, 0.012, w + 0.04, iron, 0, half)
+        for (let i = 0; i <= 13; i++) {
+          const u = x + net * 0.385 * ((i * 2) / 13 - 1) * 0.985
+          cylinder(u, rail - 0.03, d + 0.068, 0.02, 0.006, iron, 0, half)
+          box(u, rail - 0.062, d + 0.066, 0.008, 0.024, 0.008, iron)
+        }
+      }
       kit.label(sheer, x + net * 0.193, y, d - front * 0.068, net * 0.385, h, 0, front, prints.voile)
       kit.veils.push({ name: front < 0 ? 'living' : 'computer', map: sheer.map, x: x - net * 0.193, y,
         d: d - front * 0.068, w: net * 0.385, h, front, uv: prints.voile })
@@ -394,8 +422,8 @@ function shell(kit) {
       // Run the cloth so that its face looks into the room.
       const [u, v] = front > 0 ? [to, from] : [from, to]
       const width = Math.abs(to - from)
-      kit.drape(key, [u, d], [v, d], 2.43, hem, { folds, depth: 0.032, tint, part: key === 'suns' ? [0, Math.min(1, width * 1.07)] : [0, 1] })
-      for (let i = 0; i <= folds; i++) cylinder(from + (width * i) / folds, 2.445, d, 0.024, 0.009, iron, 0, half)
+      kit.drape(key, [u, d], [v, d], rail - 0.03, hem, { folds, depth: 0.032, tint, loose: key === 'bronze' ? 1 : 0, part: key === 'suns' ? [0, Math.min(1, width * 1.07)] : [0, 1] })
+      for (let i = 0; i <= folds; i++) cylinder(from + (width * i) / folds, rail - 0.015, d, 0.024, 0.009, iron, 0, half)
     }
   }
 }
@@ -444,66 +472,85 @@ function lounge(kit) {
   for (let i = 0; i < 3; i++) plant(kit, 3.66 + i * 0.22, 0.95, 8.02, 0.43, true)
 }
 
-// A fir with loose tiers of boughs, glass balls, clear bulbs and a silver
-// topper. Ded Moroz stands in front, between the desk and the bookcase.
+// The New Year tree: dense dark tiers of boughs, glass balls, clear bulbs, a red
+// star under silver rain. Ded Moroz stands before it, looking into the room.
 function winter(kit) {
   const { cylinder, rod, oval, lathe, sheet, print, face } = kit
   const [l, a, r, b] = furniture.corner, x = (l + r) / 2 + 0.05, d = (a + b) / 2 + 0.03
-  const { sin, cos, PI, hypot } = Math
+  const { sin, cos, abs, PI, hypot } = Math
   const [needles, uv] = print('bough')
-  const glow = c => new T.Color(c).multiplyScalar(2.4)
-  const u = x - 0.37, z = d - 0.37
+  const glow = (c, k = 2.4) => new T.Color(c).multiplyScalar(k)
+  // Both face a point between the door and the sofa.
+  const way = [-0.95, 0.312], side = [-0.312, -0.95]
+  const at = (f, s) => [x + way[0] * f + side[0] * s, d + way[1] * f + side[1] * s]
+  const [u, z] = at(0.37, 0.02)
   cylinder(x, 0.76, d, 0.022, 1.5, dark)
-  lathe(x, 0, d, [[0.05, 0.1], [0.2, 0.07], [0.22, 0]], 0x8f2a2a)
-  lathe(x, 0.3, d, [[0.006, 1.3], [0.045, 0.98], [0.15, 0.24], [0.12, 0.02], [0, 0]], 0x0d2316, { segments: 12 })
+  lathe(x, 0, d, [[0.05, 0.1], [0.2, 0.07], [0.22, 0]], 0x2c3a30)
+  lathe(x, 0.3, d, [[0.006, 1.3], [0.05, 0.98], [0.17, 0.24], [0.12, 0.02], [0, 0]], 0x0a1a10, { segments: 12 })
   // Height and spread from the lowest tier to the tip.
-  const tier = t => [0.36 + 1.24 * t, 0.44 * (1 - t) ** 0.85 + 0.1]
-  const tiers = 12
+  const tier = t => [0.34 + 1.25 * t, 0.43 * (1 - t) ** 0.8 + 0.1]
+  const tiers = 14
   for (let i = 0; i < tiers; i++) {
-    const [y, size] = tier(i / (tiers - 1)), n = Math.round(12 - 0.55 * i)
+    const [y, size] = tier(i / (tiers - 1)), n = Math.round(13 - 0.5 * i)
     for (let k = 0; k < n; k++) {
       const angle = i * 1.1 + (k * 2 * PI) / n + 0.2 * sin(i * 7 + k * 3)
-      const c = cos(angle), s = sin(angle), long = size * (0.9 + 0.2 * sin(k * 5 + i * 3)), wide = 0.12 + size * 0.45
+      const c = cos(angle), s = sin(angle)
+      // The lowest boughs part around the figure.
+      const near = y < 0.95 && c * way[0] + s * way[1] > 0.8 ? 0.45 : 1
+      const long = near * size * (0.92 + 0.16 * sin(k * 5 + i * 3)), wide = 0.13 + size * 0.46
       const lift = 0.035 * sin(k * 3.1 + i * 2)
-      const point = (p, q) => [
-        x + c * long * p - s * wide * q * (0.55 + 0.45 * p), y + 0.1 + lift - 0.3 * long * p - 0.1 * p * p + 0.05 * p ** 4 - 0.05 * Math.abs(q) * wide * 4 * p,
-        d + s * long * p + c * wide * q * (0.55 + 0.45 * p),
-      ]
-      sheet(needles, [0.5, 0, -0.5].map(q => [0.04, 0.4, 0.75, 1.06].map(p => point(p, q))), {
-        uv, color: [0xe4efe0, 0xc2d3bf, 0xd4e2cf][(i + k) % 3], shade: (_, q) => 0.5 + 0.17 * q,
-      })
+      const tone = [0xf0f6ee, 0xcbd8c9, 0xdde8d9][(i + k) % 3]
+      // Every bough is two crossed fans of needles, so that it stays bushy
+      // from the side.
+      for (const [flat, up, w] of [[1, 0.05, 1], [0.3, 0.8, 0.62]]) {
+        const point = (p, q) => [
+          x + c * long * p - s * wide * w * flat * q * (0.6 + 0.4 * p),
+          y + 0.1 + lift - 0.16 * long * p - 0.09 * p * p + 0.07 * p ** 4 + (up < 0.5 ? -up * abs(q) * wide * 4 * p : up * q * wide * w),
+          d + s * long * p + c * wide * w * flat * q * (0.6 + 0.4 * p),
+        ]
+        sheet(needles, [0.5, 0, -0.5].map(q => [0.04, 0.4, 0.75, 1.06].map(p => point(p, q))), {
+          uv, color: tone, shade: (_, q) => 0.42 + 0.2 * q,
+        })
+      }
     }
   }
-  const free = (X, Y, D, q) => Y > 0.8 || hypot(X - u, D - z) > 0.17 + q
+  const free = (X, Y, D, q) => Y > 0.78 || hypot(X - u, D - z) > 0.19 + q
   const balls = [0xd3a03c, 0xd3d6da, 0xb8262f, 0xf0ede4, 0xc03c7c, 0x9a6230, 0xd3d6da]
-  for (let i = 0; i < 30; i++) {
-    const t = ((i + 0.5) / 30) ** 1.15 * 0.93, angle = i * 2.4, [y, size] = tier(t), q = 0.023 + 0.009 * (i % 3)
-    const X = x + size * 0.93 * cos(angle), Y = y - 0.04 - 0.16 * size, D = d + size * 0.93 * sin(angle)
+  for (let i = 0; i < 34; i++) {
+    const t = ((i + 0.5) / 34) ** 1.15 * 0.93, angle = i * 2.4, [y, size] = tier(t), q = 0.023 + 0.009 * (i % 3)
+    const X = x + size * 0.96 * cos(angle), Y = y - 0.02 - 0.1 * size, D = d + size * 0.96 * sin(angle)
     if (!free(X, Y, D, q)) continue
-    oval(X, Y, D, q, q * (i % 5 === 4 ? 1.35 : 1), q, balls[i % 7])
+    if (i % 5 === 4) {
+      // A glass strawberry or a cone, narrowing downwards.
+      lathe(X, Y - 0.045, D, [[0.006, 0.076], [0.022, 0.066], [0.026, 0.048], [0.017, 0.018], [0, 0]], balls[i % 7], { segments: 12 })
+      for (let j = 0; j < 10; j++) oval(X + 0.0235 * cos(j * 2.4), Y - 0.02 + 0.0045 * j, D + 0.0235 * sin(j * 2.4), 0.0035, 0.0035, 0.0035, 0xf6e6c4)
+    } else {
+      oval(X, Y, D, q, q, q, balls[i % 7])
+      // A painted belt on some of them.
+      if (i % 3 === 1) lathe(X, Y, D, [[q * 0.98, q * 0.26], [q * 1.02, 0], [q * 0.98, -q * 0.26]], i % 2 ? 0xb58a35 : 0xf4f2ea, { segments: 14 })
+    }
     cylinder(X, Y + q, D, 0.006, 0.014, 0xe3c987)
   }
   // Clear bulbs in white holders wind down from the star.
   for (let i = 0; i <= 44; i++) {
-    const t = i / 44, angle = t * 31, [y, size] = tier(0.96 - 0.94 * t), X = x + size * sin(angle), Y = y - 0.02 - 0.24 * size, D = d + size * cos(angle)
+    const t = i / 44, angle = t * 31, [y, size] = tier(0.96 - 0.94 * t), X = x + size * sin(angle), Y = y - 0.02 - 0.16 * size, D = d + size * cos(angle)
     if (!free(X, Y, D, 0.02)) continue
     rod(X, Y, D, 0, 0.03, 0, 0.005, 0xf4f1e6)
     oval(X, Y - 0.01, D, 0.01, 0.018, 0.01, glow([0xfff0c4, 0xfff0c4, 0xffd27a][i % 3]))
   }
-  // Red star facing the room, a gilt clock below it and silver rain on top.
-  const way = [-0.74, -0.67], side = [0.67, -0.74]
-  const at = (f, s) => [x + way[0] * f + side[0] * s, d + way[1] * f + side[1] * s]
-  const [cx, cd] = at(0.19, 0)
-  oval(cx, 1.3, cd, 0.028, 0.05, 0.028, 0xc79636)
-  face('dial', cx + way[0] * 0.029, 1.3, cd + way[1] * 0.029, 0.085, 0.085, ...way)
-  const top = 1.64, [sx0, sd0] = at(0.07, 0)
+  // Under the star hangs a gilt clock.
+  const [cx, cd] = at(0.2, 0)
+  oval(cx, 1.3, cd, 0.03, 0.052, 0.03, 0xc79636)
+  face('dial', cx + way[0] * 0.031, 1.3, cd + way[1] * 0.031, 0.085, 0.085, ...way)
+  // Five hollow points with a crease down the middle of each.
+  const top = 1.63, [sx0, sd0] = at(0.09, 0)
   const star = Array.from({ length: 11 }, (_, i) => {
-    const q = i % 2 ? 0.05 : 0.12, p = (i * PI) / 5
+    const q = i % 2 ? 0.052 : 0.13, p = (i * PI) / 5
     return [sx0 + side[0] * q * sin(p), top + q * cos(p), sd0 + side[1] * q * sin(p)]
   })
-  for (const f of [0.03, -0.03]) {
+  for (const f of [0.034, -0.034]) {
     const heart = [sx0 + way[0] * f, top, sd0 + way[1] * f]
-    sheet(kit.glaze, [star, star.map(() => heart)], { color: glow(0xc9202c), shade: (_, j) => (j % 2 ? 0.62 : 1) })
+    for (let i = 0; i < 10; i++) sheet(kit.glaze, [[star[i], star[i + 1]], [heart, heart]], { color: 0xd42a30, shade: () => [1.25, 0.62, 1.05, 0.72, 0.86, 0.95, 0.66, 1.1, 0.7, 1.3][i] })
   }
   lathe(x, 1.58, d, [[0.012, 0.27], [0.034, 0.22], [0.026, 0.16], [0.056, 0.09], [0.06, 0.03], [0.03, 0]], 0x8f959c, { segments: 9 })
   for (let i = 0; i < 90; i++) {
@@ -514,33 +561,72 @@ function winter(kit) {
     rod(x + q * c, y, d + q * s, ...mid, 0.0017, tone)
     rod(x + q * c + mid[0], y + mid[1], d + q * s + mid[2], 0.3 * mid[0], -0.045 - 0.02 * sin(i * 1.1), 0.3 * mid[2], 0.0017, tone)
   }
+  dedMoroz(kit, u, z, way, side)
+}
 
-  // White coat and shawl, long beard and a round red cap, a silver sheaf in
-  // his arm, a staff, and a sack at his side.
-  const red = 0xb3242c, wool = 0xfbf8ef, snow = 0xffffff
-  const by = (f, s) => [u + way[0] * f + side[0] * s, z + way[1] * f + side[1] * s]
-  const dab = (f, s, y, rx, ry, c) => { const [X, D] = by(f, s); oval(X, y, D, rx, ry, rx, c) }
-  const stick = (f, s, y, F, S, Y, w, c) => { const [X, D] = by(f, s), [U, V] = by(F, S); rod(X, y, D, U - X, Y - y, V - D, w, c) }
-  lathe(u, 0, z, [[0.07, 0.52], [0.115, 0.46], [0.128, 0.36], [0.135, 0.22], [0.155, 0.05], [0.155, 0]], wool)
-  lathe(u, 0, z, [[0.14, 0.066], [0.172, 0.052], [0.178, 0.028], [0.165, 0.004]], snow)
-  dab(0, 0, 0.585, 0.077, 0.086, 0xeab88e)
-  for (const [y, f, w, h] of [[0.53, 0.05, 0.06, 0.06], [0.455, 0.075, 0.056, 0.085], [0.38, 0.1, 0.037, 0.07]]) dab(f, 0, y, w, h, snow)
-  for (const s of [-1, 1]) {
-    // Hair falls onto the shawl at either side of the face.
-    for (const [y, q, w, h] of [[0.6, 0.074, 0.03, 0.06], [0.53, 0.088, 0.04, 0.062], [0.46, 0.1, 0.05, 0.06]]) dab(0.012, s * q, y, w, h, wool)
-    dab(0.072, s * 0.028, 0.548, 0.024, 0.013, snow)
-    dab(0.072, s * 0.03, 0.602, 0.008, 0.009, iron)
-    dab(0.07, s * 0.032, 0.622, 0.014, 0.006, snow)
-    stick(0.01, s * 0.11, 0.43, 0.085, s * 0.12, 0.285, 0.034, wool)
-    dab(0.092, s * 0.122, 0.275, 0.032, 0.034, snow)
+// The old papier-mache figure: a cotton-wool coat with a fluffy hem and cuffs,
+// long hair spread over the shoulders, a round fur hat with a red crown, a
+// staff in one hand, a silver sprig across his chest and a sack in the other.
+function dedMoroz(kit, u, z, way, side) {
+  const { rod, oval, lathe, sheet, tube, glaze } = kit
+  const { sin, cos, abs, PI } = Math
+  const coat = 0xf1ebe2, snow = 0xfdfbf5, red = 0xb3242c, wool = { segments: 28 }
+  const by = (f, s, y) => [u + way[0] * f + side[0] * s, y, z + way[1] * f + side[1] * s]
+  const dab = (f, s, y, rx, ry, c) => { const [X, , D] = by(f, s, 0); oval(X, y, D, rx, ry, rx, c) }
+  // Cotton wool sits in soft tufts, `n` to a ring.
+  const tufts = (y, q, r, n, turn = 0) => {
+    for (let i = 0; i < n; i++) { const p = turn + (i * 2 * PI) / n; dab(q * cos(p), q * sin(p), y + 0.004 * sin(i * 2.7), r * (1 + 0.14 * sin(i * 1.9)), r * 0.92, i % 3 ? snow : 0xf4efe6) }
   }
-  dab(0.084, 0, 0.58, 0.014, 0.013, 0xd98c72)
-  lathe(u, 0.612, z, [[0, 0.1], [0.045, 0.097], [0.074, 0.076], [0.084, 0.03]], red)
-  lathe(u, 0.61, z, [[0.078, 0.066], [0.099, 0.052], [0.103, 0.028], [0.096, 0.006], [0.07, 0]], snow)
-  for (let i = 0; i < 16; i++) stick(0.125, 0.1, 0.27, 0.13 + 0.016 * sin(i * 2), -0.05 - 0.013 * i, 0.44 - 0.006 * i, 0.0024, i % 3 ? 0xc3c7d2 : 0xeef0f6)
-  stick(0.14, 0.17, 0.0, 0.1, 0.125, 0.42, 0.009, 0xf3efe2)
-  const [sx, sd] = by(0.09, -0.16)
-  lathe(sx, 0.05, sd, [[0.012, 0.25], [0.034, 0.225], [0.02, 0.2], [0.066, 0.13], [0.074, 0.06], [0.05, 0]], red)
+  // Folds of the coat run down from the belt and open towards the hem.
+  const skirt = [[0.088, 0.4], [0.1, 0.33], [0.108, 0.25], [0.122, 0.15], [0.136, 0.055]]
+  sheet(glaze, skirt.map(([q, y], i) => Array.from({ length: 41 }, (_, j) => {
+    const p = (j * PI) / 20, w = q * (1 + 0.02 * i * sin(p * 9))
+    return by(w * cos(p) * 0.94, w * sin(p), y)
+  })), { color: 0xf2ece4, closed: true, shade: (i, j) => 1.02 + 0.05 * i * sin((j * PI * 9) / 20) })
+  lathe(u, 0, z, [[0.128, 0.086], [0.146, 0.078], [0.152, 0.05], [0.146, 0.012], [0.14, 0]], snow, wool)
+  for (const [y, t] of [[0.066, 0], [0.036, 0.13], [0.016, 0.02]]) tufts(y, 0.142, 0.02, 24, t)
+  // Wool cape of the shoulders under a mane that covers the ears.
+  lathe(u, 0, z, [[0.045, 0.52], [0.078, 0.495], [0.104, 0.455], [0.11, 0.41], [0.098, 0.378]], coat, wool)
+  for (const s of [-1, 1]) {
+    tube([by(0.0, s * 0.085, 0.465), by(0.004, s * 0.125, 0.41), by(0.02, s * 0.138, 0.345), by(0.055, s * 0.128, 0.3)], [0.034, 0.045, 0.047, 0.044], 0xf5f0e8, { segments: 14 })
+    tube([by(0.05, s * 0.13, 0.31), by(0.062, s * 0.127, 0.298), by(0.082, s * 0.12, 0.272), by(0.09, s * 0.118, 0.262)], [0.044, 0.053, 0.053, 0.04], snow, { segments: 14 })
+    dab(0.102, s * 0.114, 0.25, 0.021, 0.024, 0xf0dccb)
+    // Long hair falls straight from under the hat to the chest.
+    sheet(glaze, [[0.6, 0.05, 0.035], [0.55, 0.068, 0.05], [0.49, 0.086, 0.066], [0.43, 0.094, 0.07], [0.39, 0.088, 0.04]].map(([y, out, w]) =>
+      Array.from({ length: 9 }, (_, j) => { const q = j / 8 - 0.5; return by(0.062 + 0.5 * (0.092 - out) - 0.5 * w * abs(q * 2) ** 2.4 + (0.47 - y) * 0.12, s * (out - 0.018 + q * w * 1.5), y) })),
+    { color: snow, shade: (i, j) => 0.98 + 0.07 * sin(j * 2.4 + i * 0.4) })
+  }
+  dab(0, 0, 0.572, 0.06, 0.066, 0xeab88e)
+  dab(-0.02, 0, 0.56, 0.066, 0.076, snow)
+  for (const s of [-1, 1]) {
+    dab(0.05, s * 0.025, 0.565, 0.016, 0.014, 0xe39a80)
+    dab(0.0565, s * 0.021, 0.582, 0.006, 0.0055, 0x2c3a52)
+    tube([by(0.06, s * 0.006, 0.594), by(0.061, s * 0.022, 0.599), by(0.05, s * 0.038, 0.592)], [0.004, 0.007, 0.003], snow, { segments: 6 })
+    tube([by(0.071, 0, 0.553), by(0.071, s * 0.018, 0.549), by(0.06, s * 0.038, 0.535), by(0.05, s * 0.047, 0.518)], [0.006, 0.0105, 0.009, 0.003], snow, { segments: 7 })
+  }
+  dab(0.066, 0, 0.568, 0.0095, 0.0105, 0xdb8a72)
+  // A full beard, combed into strands and drawn to a point.
+  const beard = [[0.556, 0.046, 0.05], [0.53, 0.052, 0.066], [0.49, 0.05, 0.082], [0.445, 0.042, 0.092], [0.4, 0.027, 0.095], [0.365, 0.007, 0.092]]
+  sheet(glaze, beard.map(([y, w, f], i) => Array.from({ length: 13 }, (_, j) => {
+    const q = j / 6 - 1
+    return by(f + 0.012 * (1 - q * q) - 0.03 * abs(q) ** 2.5, q * w, y - 0.006 * cos(j * 2.6) * (i / 5))
+  })), { color: snow, shade: (i, j) => 0.99 + 0.08 * sin(j * 2.2 + i * 0.35) })
+  lathe(u, 0.598, z, [[0.052, 0.062], [0.068, 0.056], [0.074, 0.034], [0.072, 0.01], [0.062, 0]], snow, wool)
+  for (const [y, t] of [[0.644, 0], [0.621, 0.2]]) tufts(y, 0.063, 0.0175, 15, t)
+  lathe(u, 0.65, z, [[0, 0.034], [0.024, 0.032], [0.045, 0.022], [0.056, 0.002]], red)
+  // The staff leans outwards from his right hand.
+  tube([by(0.15, -0.185, 0.0), by(0.104, -0.114, 0.25), by(0.088, -0.09, 0.335)], 0.0085, 0xf3efe6, { segments: 8 })
+  for (let i = 0; i < 26; i++) {
+    // Silver threads spread at both ends of the sprig and are tied halfway.
+    const t = i / 25, q = 0.075 * (t - 0.5), tone = [0xc3c7d2, 0xf4f6fb, 0xa9aebb][i % 3], bend = 0.02 * sin(i * 2.7)
+    const [X, Y, D] = by(0.118, 0.0, 0.345)
+    for (const [f, s, y] of [[0.02 * sin(i) + 0.012, 0.115 - 0.4 * q, 0.085 + q + bend], [0.02 * cos(i) + 0.004, -0.09 + 0.9 * q, -0.1 - 0.5 * abs(q) + bend]]) {
+      const [A, , B] = by(0.118 + f, s, 0)
+      rod(X, Y, D, A - X, y, B - D, 0.0015, tone)
+    }
+  }
+  const [sx, , sd] = by(0.11, 0.118, 0)
+  lathe(sx, 0.075, sd, [[0.026, 0.182], [0.012, 0.166], [0.03, 0.146], [0.047, 0.1], [0.052, 0.05], [0.042, 0.012], [0.01, 0]], red, { segments: 16 })
 }
 
 function cornerFicus(kit) {

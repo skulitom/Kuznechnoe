@@ -2808,7 +2808,7 @@ async function start() {
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point), cling: (slot, hit) => friends.fluff(slot, hit),
     sound: ambience.forage, send: shot => friends.blowSeeds(shot) })
   const room = id => fits(s, bag, id)
-  wild = foragePlay({ s, player, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.litter, basket: id => meals.stow(id), clothes: staffClothes(),
+  wild = foragePlay({ s, player, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.litter, basket: id => meals.stow(id), behind: world?.woods.between, clothes: staffClothes(),
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point),
     sound: ambience.forage, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
     leave: thing => friends.toss({ ...thing, legs: null }), tasted: bag.taste,

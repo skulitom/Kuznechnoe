@@ -92,7 +92,7 @@ function artwork(surface) {
   })
 }
 
-const walnut = 0x522c21, black = 0x1d1b20, cream = 0xf1e6d5
+const walnut = 0x3a251c, black = 0x1d1b20, cream = 0xf1e6d5
 const half = Math.PI / 2
 
 // From left to right: a fibre-optic lamp, a tall red vase, bottles, and a
@@ -190,7 +190,7 @@ export function tvCabinet(kit, surface) {
     box(x, h - 0.012, middle + 0.035, r - l, 0.024, back - front - 0.061, walnut)
     for (const s of [-1, 1])
       box(x + s * 0.217, h - 0.013, front + 0.04, 0.446, 0.022, 0.087, walnut, s * 0.156)
-    top('cherry', x, h + 0.0015, middle + 0.033, r - l - 0.004, back - front - 0.068, 0xb99882)
+    top('cherry', x, h + 0.0015, middle + 0.033, r - l - 0.004, back - front - 0.068, 0x77645a)
   }
   for (const side of [-1, 1]) {
     const u = x + side * 0.368

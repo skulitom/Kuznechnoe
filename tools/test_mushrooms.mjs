@@ -7,6 +7,7 @@ import { dishOf, recipes } from '../src/cookPlan.js'
 import { onStick } from '../src/firePlan.js'
 import { edible, food, isFood, remainder } from '../src/foodPlan.js'
 import { foodModel } from '../src/foodModel.js'
+import { treeIndex } from '../src/fallenSticks.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { foragePlay } from '../src/forage.js'
 import { crops, ripe } from '../src/foragePlan.js'
@@ -43,8 +44,10 @@ test('they grow among the trees, clear of the trunks, and where the ground allow
     let near = 0
     woods.each(p.x, p.z, 10, (x, z) => { near += Math.hypot(x - p.x, z - p.z) < 10 })
     assert.ok(near >= 4, `${p.food} ${p.x} ${p.z}`)
-    const trunk = woods.trunk(p.x, p.z, 3)
-    assert.ok(mushrooms[p.food].trunk ? trunk < .6 : trunk >= .45, `${p.food} ${trunk}`)
+    // A thick trunk keeps them farther off, and honey mushrooms stay at its foot.
+    let bark = Infinity
+    woods.each(p.x, p.z, 3, (x, z, tall) => { bark = Math.min(bark, Math.hypot(x - p.x, z - p.z) - .03 * tall) })
+    assert.ok(bark > .05 && (!mushrooms[p.food].trunk || bark < .25), `${p.food} ${bark}`)
   }
   assert.deepEqual(mushroomSpots(surveyWoods(new Uint16Array([28000, 28000, 100])), () => 7)(0, 0, 200), [], 'not under a lone tree')
   assert.deepEqual(mushroomSpots(woods, () => NaN)(1500, 300, 60), [], 'and not where there is no ground')
@@ -74,12 +77,12 @@ test('every kind can be found, and a fly agaric is rare', () => {
 })
 
 const at = (food, x, z, more) => ({ kind: 'mushroom', food, x, y: 7, z, seed: .4, yaw: 0, size: 1.2, crop: 1, ...more })
-function forager(plants, season = 2) {
+function forager(plants, season = 2, behind) {
   const bag = pocket(() => {}, () => ({ getItem: () => null, setItem() {} }), null)
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: .9, crouch: 0, jump: 0, bob: 0, season }
   const player = { surface: () => 7, snowBlocked: () => false, waterAt: () => null, velocity: () => ({ x: 0, z: 0 }), climbing: false }
   const heard = [], meals = foodPlay({ s, player, bag, inside: () => false, hold() {}, fits: id => fits(s, bag, id) })
-  const play = foragePlay({ s, player, plants: [], more: (x, z, r) => plants.filter(p => Math.hypot(p.x - x, p.z - z) < r), basket: id => meals.stow(id), sound: kind => heard.push(kind) })
+  const play = foragePlay({ s, player, plants: [], more: (x, z, r) => plants.filter(p => Math.hypot(p.x - x, p.z - z) < r), basket: id => meals.stow(id), behind, sound: kind => heard.push(kind) })
   const run = time => { for (let t = 0; t < time; t += .25) play.step(.25) }
   const look = p => {
     s.yaw = Math.atan2(s.x - p.x, s.z - p.z)
@@ -107,6 +110,22 @@ test('the one in view is the one that is picked, and it grows again later', () =
   s.x = 30
   run(1)
   assert.ok(!play.taken(red))
+})
+
+test('nobody picks one through a trunk', () => {
+  // A tree twenty metres tall is almost half a metre across.
+  const { between } = treeIndex(new Float32Array([0, 7, -.8, 20]), 1), cep = at('bely', 0, -1.5)
+  const { s, play, look } = forager([cep], 2, between)
+  look(cep)
+  assert.equal(play.target(), undefined)
+  assert.equal(play.pick(), undefined)
+  // A step round the tree brings it into view.
+  s.x = .9
+  s.z = -.9
+  look(cep)
+  assert.equal(play.target(), cep)
+  assert.ok(!between({ x: 0, z: -.7 }, cep), 'an eye inside the bark still sees out')
+  assert.ok(!between(cep, { x: 0, z: -3 }) && !between(cep, cep))
 })
 
 test('they wait for their season', () => {
