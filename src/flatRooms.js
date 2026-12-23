@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { cells } from './flatFabrics.js'
 import { furniture } from './flatPlan.js'
+import { bear, cabinetTop, camera, catToys, coral, disc, doll, feltMouse, flowerVase, iron, keepsakes, lamb, nutcracker, porcelain, princess, remote, ringLamp, rucksack, tableThings } from './flatToys.js'
 
 const walnut = 0x4c2f22,
   dark = 0x3a231a,
@@ -351,7 +352,7 @@ function crystal({ lathe }, x, y, d, n, across, seed) {
 
 // The unit by the doorway: books towards the tree, glass towards the door.
 function bookUnit(kit) {
-  const { box, oval, cylinder, face, label, block, lathe, glass, rod, top } = kit
+  const { box, oval, face, label, block, glass, top } = kit
   const [l, a, r, b] = furniture.cabinet, split = 2.6
   const mid = (a + b) / 2, deep = b - a
   box((l + r) / 2, 1.18, a + 0.012, r - l, 2.3, 0.022, dark)
@@ -372,51 +373,29 @@ function bookUnit(kit) {
       }
     }
   }
-  const front = b - 0.05
-  for (const [i, y] of [0.911, 1.211, 1.531].entries()) books(kit, split + 0.03, y, front, i === 1 ? 0.36 : 0.49, [0.25, 0.24, 0.27][i], 0, 1, i * 29 + 5)
-  // Family frames, a carved box and small keepsakes in front of the books.
-  const print = (x, y, w, h, c, angle = 0) => {
-    box(x, y + h / 2, front + 0.022, w, h, 0.012, oak, angle, -0.12)
-    box(x, y + h / 2, front + 0.0295, w - 0.024, h - 0.024, 0.004, c, angle, -0.12)
-  }
-  print(2.7, 1.531, 0.075, 0.13, 0xb7b0a4)
-  print(2.86, 1.531, 0.11, 0.15, 0x6d675f)
-  lathe(2.99, 1.531, front + 0.03, [[0.022, 0.06], [0.036, 0.04], [0.036, 0.014], [0.024, 0]], 0x9fc3cf, { segments: 14 })
-  box(3.045, 1.24, front - 0.03, 0.12, 0.06, 0.11, 0x9a6236)
-  box(3.045, 1.273, front - 0.03, 0.126, 0.012, 0.116, 0xb9804a)
-  for (let i = 0; i < 4; i++) box(3.045, 1.293 + i * 0.024, front - 0.05, 0.13, 0.022, 0.15, bindings[(i * 3 + 2) % 10], 0.05 * i)
-  cylinder(2.68, 1.252, front + 0.028, 0.02, 0.078, milk)
-  cylinder(2.68, 1.298, front + 0.028, 0.021, 0.014, 0xf3f3ee)
-  box(2.84, 0.945, front + 0.024, 0.13, 0.065, 0.06, 0xe5cfa8)
-  top('lace', 2.86, 0.573, mid + 0.02, 0.42, 0.24, 0xffe2cf)
-  lathe(2.72, 0.572, mid, [[0.008, 0.13], [0.011, 0.1], [0.03, 0.07], [0.036, 0.015], [0.045, 0]], 0xc9ccd0, { segments: 14 })
-  for (const x of [2.84, 2.96, 3.05]) lathe(x, 0.575, mid + 0.03, [[0.042, 0], [0.042, 0.004], [0.006, 0.016], [0.005, 0.09], [0.03, 0.115], [0.041, 0.16], [0.033, 0.2]].reverse(), 0xdcebee, { glass: true, segments: 14 })
+  // The books stand further back than the edge, to leave room for keepsakes.
+  for (const [i, y] of [0.911, 1.211, 1.531].entries()) books(kit, split + 0.03, y, b - 0.105, i === 1 ? 0.36 : 0.49, [0.25, 0.24, 0.27][i], 0, 1, i * 29 + 5)
+  books(kit, split + 0.03, 0.571, b - 0.13, 0.49, 0.25, 0, 1, 97)
+  top('lace', 2.83, 0.573, b - 0.09, 0.3, 0.15, 0xf2c9b8)
+  keepsakes(kit, b - 0.066, [1.531, 1.211, 0.911, 0.571])
 
-  // A toy lamb and a chocolate bear live on the shelf by the door.
-  for (const x of [2.255, 2.355]) for (const z of [mid + 0.02, mid + 0.09]) lathe(x, 1.432, z, [[0.02, 0.09], [0.021, 0.03], [0.026, 0.028], [0.025, 0]], z > mid + 0.05 ? 0xf6f2e8 : 0xe9e2d2, { segments: 10 })
-  for (let i = 0; i < 16; i++) oval(2.305 + 0.062 * Math.cos(i * 2.4), 1.56 + 0.05 * Math.sin(i * 1.9), mid + 0.05 + 0.045 * Math.sin(i * 2.4), 0.038, 0.036, 0.036, 0xf8f4ea)
-  oval(2.305, 1.625, mid + 0.115, 0.05, 0.056, 0.05, 0xf8f4ea)
-  oval(2.305, 1.607, mid + 0.152, 0.036, 0.038, 0.028, 0xb9956c)
-  for (const s of [-1, 1]) {
-    oval(2.305 + 0.017 * s, 1.632, mid + 0.166, 0.006, 0.008, 0.005, ink)
-    oval(2.305 + 0.062 * s, 1.638, mid + 0.1, 0.031, 0.014, 0.017, 0xb9956c, 0, -s * 0.4)
-  }
-  for (const [y, r] of [[1.468, 0.034], [1.524, 0.026]]) oval(2.47, y, mid + 0.09, r, r * 1.1, r, 0x7c4524)
-  for (const s of [-1, 1]) oval(2.47 + s * 0.02, 1.55, mid + 0.09, 0.01, 0.01, 0.008, 0x7c4524)
-  for (let i = 0; i < 6; i++) box(2.17, 1.444 + i * 0.024, mid, 0.11, 0.022, 0.18, bindings[(i * 3) % 10], 0.03 * i)
+  // A toy lamb and a glazed bear live on the shelf by the door, between a pile
+  // of books and a dark tray that leans on the side.
+  lamb(kit, 2.29, 1.431, mid + 0.045)
+  bear(kit, 2.468, 1.431, mid + 0.125)
+  for (let i = 0; i < 9; i++) box(2.515 + 0.006 * Math.sin(i * 2.1), 1.443 + i * 0.024, mid - 0.055, 0.135, 0.022, 0.2, bindings[(i * 3) % 10], 0.03 * Math.sin(i * 1.7))
+  const tray = [[2.158, 0], [2.136, 0.05], [2.12, 0.12], [2.112, 0.2], [2.106, 0.27], [2.094, 0.3]].map(([x, h]) => [mid - 0.1, mid + 0.14].map(d => [x, 1.433 + h, d]))
+  kit.sheet(kit.glaze, tray, { color: 0x2a2e3c })
+  kit.tube(tray.map(row => row[1]), 0.0032, 0xd8cfc0, { segments: 6 })
 
   // Crystal on glass shelves, a nutcracker and the green clock.
   box((l + split) / 2, 0.99, a + 0.026, split - l - 0.03, 0.82, 0.006, 0x8f8a80)
   label(glass, (l + split) / 2, 1.0, mid - 0.02, split - l - 0.03, 0.006, 0, 1)
-  box((l + split) / 2, 0.995, mid - 0.01, split - l - 0.03, 0.008, deep - 0.08, 0xa9c0bd)
+  box((l + split) / 2, 0.995, mid - 0.035, split - l - 0.03, 0.008, deep - 0.13, 0xa9c0bd)
   crystal(kit, l + 0.07, 0.572, mid + 0.02, 5, true, 0)
   crystal(kit, l + 0.06, 1, mid - 0.06, 6, true, 3)
-  crystal(kit, l + 0.08, 1, mid + 0.05, 5, true, 8)
-  cylinder(2.41, 0.635, mid + 0.11, 0.02, 0.066, 0xe9e5dc)
-  cylinder(2.41, 0.705, mid + 0.11, 0.025, 0.075, 0xb02c2a)
-  oval(2.41, 0.763, mid + 0.11, 0.021, 0.024, 0.021, 0xf0c7a4)
-  cylinder(2.41, 0.797, mid + 0.11, 0.023, 0.034, 0xb02c2a)
-  oval(2.41, 0.745, mid + 0.129, 0.013, 0.018, 0.008, milk)
+  nutcracker(kit, 2.44, 1, mid + 0.075)
+  doll(kit, 2.2, 1, mid + 0.095)
   for (const s of [0, 1]) label(glass, l + 0.14 + s * 0.24, 0.99, b - 0.02 + s * 0.012, 0.26, 0.83, 0, 1)
   box(2.2, 0.611, b - 0.055, 0.19, 0.076, 0.055, ink)
   face('digits', 2.2, 0.611, b - 0.0255, 0.168, 0.062, 0, 1)
@@ -431,7 +410,7 @@ function bookUnit(kit) {
 
 // The long unit between the armchair and the corner sofa.
 function wallUnit(kit) {
-  const { box, block, oval, lathe, label, glass, rod } = kit
+  const { box, block, oval, lathe, label, glass } = kit
   const [l, a, r, b] = furniture.wallUnit, split = (a + b) / 2, mid = (l + r) / 2
   box(l + 0.012, 1.18, split, 0.022, 2.3, b - a, dark)
   for (const [i, d] of [a + 0.012, split, b - 0.012].entries()) block('walnut', mid, 1.16, d, r - l, 2.32, 0.024, { shift: i })
@@ -450,13 +429,10 @@ function wallUnit(kit) {
   books(kit, front, 1.432, split + 0.03, 0.79, 0.29, 1, 0, 90)
   books(kit, front, 0.972, split + 0.03, 0.79, 0.3, 1, 0, 140)
   books(kit, front, 0.512, split + 0.03, 0.5, 0.3, 1, 0, 190)
-  // Branch coral, a painted vase and a seashell dish.
-  for (let i = 0; i < 26; i++) {
-    const t = i * 2.4, q = 0.035 + 0.05 * Math.sin(i * 1.3) ** 2
-    rod(front - 0.06, 1.44, a + 0.56, q * Math.cos(t), 0.08 + 0.075 * Math.cos(i * 0.9) ** 2, 1.4 * q * Math.sin(t), 0.011, 0xe9dcc3)
-  }
-  lathe(front - 0.05, 1.432, split - 0.1, [[0.019, 0.16], [0.014, 0.14], [0.03, 0.1], [0.036, 0.06], [0.02, 0]], 0x9a4a26, { segments: 14 })
-  oval(front - 0.05, 1.555, split - 0.1, 0.021, 0.024, 0.021, 0xe3b873)
+  // Coral, a ball of green glass and a vase with a small bouquet.
+  coral(kit, front - 0.055, 1.432, a + 0.57)
+  lathe(front - 0.04, 1.432, a + 0.475, [[0, 0.066], [0.018, 0.063], [0.03, 0.05], [0.034, 0.033], [0.029, 0.016], [0.016, 0.004], [0, 0]], 0x9fbfae, { segments: 20 })
+  flowerVase(kit, front - 0.045, 1.432, split - 0.09)
   // Glass display with a green edge.
   box(l + 0.028, 0.96, (a + split) / 2, 0.006, 0.88, split - a - 0.03, 0x9b9285)
   box(mid, 0.955, (a + split) / 2, r - l - 0.09, 0.008, split - a - 0.03, 0xa9c0bd)
@@ -558,12 +534,12 @@ function cornerSofa(kit) {
   // Blue blanket over the seat and a feather-print pillow in the corner.
   pad('swans', mid + 0.07, 0.492, 6.03, depth - 0.1, 1.22, 0.022, { skirt: 0.2, turn: true, wrinkle: 0.004, tint: 0xe6ebf0 })
   cushion('feathers', 0.02, 0.67, 7.16, 0.6, 0.38, 0.16, 0.66, -0.75, { lean: 0.34, roll: 0.04 })
-  // A pink sewing basket with a camera in it, at the end of the seat.
-  kit.lathe(0.9, 0.495, 7.28, [[0.105, 0.105], [0.118, 0.1], [0.125, 0.06], [0.1, 0.004], [0, 0]], 0xcf8fa5, { segments: 22 })
-  kit.lathe(0.9, 0.5, 7.28, [[0, 0.075], [0.108, 0.078], [0.112, 0.096]], 0x9c6277, { segments: 22 })
-  box(0.89, 0.602, 7.27, 0.1, 0.055, 0.06, ink, 0.5)
-  kit.cylinder(0.875, 0.602, 7.235, 0.022, 0.03, 0x3c3a40, half)
-  box(0.62, 0.509, 7.03, 0.05, 0.022, 0.17, ink, 0.6)
+  // A flowered basket with a camera in it, at the end of the seat.
+  kit.lathe(0.9, 0.495, 7.28, [[0.108, 0.108], [0.118, 0.1], [0.124, 0.06], [0.112, 0.02], [0.098, 0.004]], new T.Color(1.5, 0.74, 1.3), { segments: 32, key: 'sprigs', size: 0.42, stretch: 0.86 })
+  kit.lathe(0.9, 0.5, 7.28, [[0, 0.06], [0.104, 0.064], [0.108, 0.103]], 0xa76a83, { segments: 32, stretch: 0.86 })
+  for (const s of [-1, 1]) kit.tube(Array.from({ length: 13 }, (_, i) => { const a = (i * Math.PI) / 12; return [0.9 + 0.066 * Math.cos(a), 0.59 + 0.062 * Math.sin(a), 7.28 + s * (0.09 + 0.02 * Math.sin(a))] }), 0.0065, 0xd98fae, { segments: 8 })
+  camera(kit, 0.885, 0.565, 7.275)
+  remote(kit, 0.62, 0.499, 7.03, 0.6)
 }
 
 function sittingArea(kit, plant) {
@@ -582,10 +558,9 @@ function sittingArea(kit, plant) {
   for (let i = 0; i < 3; i++) box(tx, 0.359 + 0.02 * i, td, 0.17, 0.018, 0.22, bindings[i * 3 + 1], 0.1 * i)
   box(tx - 0.03, 0.619, td + 0.06, 0.24, 0.004, 0.27, 0xd8d65a, 0.12)
   lathe(tx + 0.1, 0.616, td + 0.09, [[0.036, 0.12], [0.031, 0]], 0xdcebee, { glass: true })
-  box(tx - 0.03, 0.642, td + 0.03, 0.06, 0.03, 0.1, ink, 0.5)
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 8; i++) rod(tx + 0.05 + s * 0.03 + 0.024 * Math.cos(i * 0.785), 0.623, td - 0.13 + 0.02 * Math.sin(i * 0.785), -0.018 * Math.sin(i * 0.785), 0, 0.016 * Math.cos(i * 0.785), 0.002, 0x4a3a30)
-  }
+  // The glass is half full, with a spectacle case and a pair of glasses by it.
+  lathe(tx + 0.1, 0.617, td + 0.09, [[0, 0.056], [0.0328, 0.056]], 0xeaf5f7, { glass: true })
+  tableThings(kit, tx, 0.6152, td)
   // Oil-filled radiator in front of the window.
   const [l, a, r, b] = furniture.heater
   const hd = (a + b) / 2
@@ -611,11 +586,11 @@ function sittingArea(kit, plant) {
   box(3.128, 0.38, cd, 0.02, 0.62, 1.05, dark)
   for (const z of [6.02, 6.3, 6.73, 7.0]) box(2.99, 0.38, z, z > 6.1 && z < 6.9 ? 0.34 : 0.27, 0.61, 0.022, walnut)
   for (const y of [0.3, 0.51]) box(2.97, y, cd, 0.33, 0.016, 0.42, walnut)
-  for (const z of [6.16, 6.865]) box(3, 0.41, z, 0.24, 0.016, 0.25, walnut)
+  for (const [z, y] of [[6.16, 0.31], [6.865, 0.41]]) box(3, y, z, 0.24, 0.016, 0.25, walnut)
   books(kit, 2.86, 0.077, 6.335, 0.36, 0.2, -1, 0, 210, 0.13)
   box(2.96, 0.345, cd, 0.27, 0.06, 0.37, 0x1b1c20)
   box(2.96, 0.549, cd, 0.27, 0.05, 0.37, 0x35363b)
-  books(kit, 2.92, 0.077, 6.05, 0.22, 0.24, -1, 0, 230, 0.13)
+  books(kit, 2.92, 0.077, 6.05, 0.22, 0.21, -1, 0, 230, 0.13)
   // Two smoked panes with dark edges close the middle of it.
   for (const s of [-1, 1]) {
     kit.label(kit.glass, 2.8, 0.29, cd + s * 0.102, 0.2, 0.42, -1, 0)
@@ -624,16 +599,10 @@ function sittingArea(kit, plant) {
   }
   for (let i = 0; i < 4; i++) box(2.822, 0.352, cd - 0.13 + i * 0.045, 0.004, 0.012, 0.02, i ? 0x4b4d54 : 0x3f8a5a)
   box(2.822, 0.56, cd + 0.06, 0.004, 0.014, 0.12, 0x101114)
-  for (let i = 0; i < 5; i++) box(2.95, 0.432 + i * 0.024, 6.16, 0.17, 0.022, 0.2, [0xe8e6e0, 0x3d6ea8, 0xb23a35, 0xe8e6e0, 0x4d4a55][i], 0.05 * i)
-  for (let i = 0; i < 3; i++) oval(2.92, 0.12 + 0.1 * i, 6.865, 0.045 - 0.008 * i, 0.06, 0.05 - 0.008 * i, 0xf1eee6)
+  for (let i = 0; i < 5; i++) box(2.95, 0.432 + i * 0.024, 6.865, 0.17, 0.022, 0.2, [0xe8e6e0, 0x3d6ea8, 0xb23a35, 0xe8e6e0, 0x4d4a55][i], 0.05 * i)
+  porcelain(kit, 2.935, 0.318, 6.16)
   plant(kit, 2.955, 0.715, 6.88, 0.27)
-  lathe(2.94, 0.716, 6.69, [[0.008, 0.13], [0.02, 0.11], [0.012, 0.08], [0.026, 0.03], [0.022, 0]], 0xc9a25a, { segments: 12 })
-  cylinder(2.95, 0.812, 6.45, 0.075, 0.012, 0x4f97b8, 0, half)
-  cylinder(2.943, 0.812, 6.45, 0.052, 0.012, 0xd6e6ea, 0, half)
-  box(2.96, 0.728, 6.45, 0.05, 0.024, 0.09, walnut)
-  oval(2.93, 0.782, 6.27, 0.036, 0.055, 0.032, 0xf0ede4)
-  oval(2.93, 0.85, 6.27, 0.027, 0.028, 0.026, 0x2b2623)
-  oval(2.905, 0.862, 6.262, 0.02, 0.018, 0.018, 0xb9342c)
+  cabinetTop(kit, 2.93, 0.7155, 6.49)
   // Three opal bells on a turned stem, with the lamps on.
   const lit = (c, k) => new T.Color(c).multiplyScalar(k)
   const lx = 1.25, ld = 4.67
@@ -722,26 +691,9 @@ function nyushaRoom(kit) {
   box(3.529, 0.9, 6.25, 0.022, 0.345, 0.57, ink)
   box(3.512, 0.87, 6.25, 0.02, 0.2, 0.34, ink)
   box(3.542, 0.906, 6.25, 0.006, 0.312, 0.545, 0x1a2028)
-  oval(3.6, 0.664, 6.6, 0.12, 0.02, 0.05, 0xb6c9cf)
-  oval(3.58, 0.7, 6.6, 0.095, 0.034, 0.044, milk)
-  rod(3.5, 0.72, 6.6, 0.03, 0.05, 0, 0.012, 0x7ea9b2)
-  rod(3.53, 0.77, 6.6, 0.1, 0, 0, 0.014, milk)
-  rod(3.63, 0.77, 6.6, 0.03, -0.05, 0, 0.012, milk)
-  for (let i = 0; i < 22; i++) {
-    const q = i * 0.42
-    rod(3.6 + 0.045 * Math.cos(q), 0.652 + i * 0.0022, 6.5 + 0.035 * Math.sin(q), -0.02 * Math.sin(q), 0.002, 0.015 * Math.cos(q), 0.005, i % 2 ? 0xe7e3da : 0x8d8a86)
-  }
+  iron(kit, 3.6, 0.646, 6.6)
   chair(kit, 'bagChair', '-d', { seat: 'patches' })
-  // A grey rucksack hangs from the chair back by its loop.
-  const bx = 3.932, bd = 6.72
-  oval(bx, 0.6, bd, 0.135, 0.2, 0.07, 0x7a7c78)
-  box(bx, 0.56, bd, 0.245, 0.27, 0.12, 0x7a7c78)
-  oval(bx, 0.52, bd + 0.05, 0.105, 0.115, 0.045, 0x6c6e6b)
-  box(bx, 0.6, bd + 0.094, 0.17, 0.008, 0.006, 0x3e403f)
-  for (const s of [-1, 1]) {
-    rod(bx + 0.07 * s, 0.77, bd, 0.02 * s, 0.14, -0.05, 0.014, 0x5f6160)
-    rod(bx + 0.09 * s, 0.48, bd - 0.03, 0.03 * s, -0.24, 0.01, 0.006, 0x5f6160)
-  }
+  rucksack(kit, 3.932, 0.815, 6.735)
   cylinder(3.63, 2.46, 6.704, 0.013, 0.78, ink, 0, half)
   drape('tulips', [3.29, 6.69], [3.87, 6.69], 2.44, 0.05, { folds: 5, depth: 0.026 })
   lathe(3.88, 2.46, 6.704, [[0, 0.03], [0.026, 0.015], [0.026, -0.015], [0, -0.03]], ink, { segments: 10 })
@@ -771,24 +723,8 @@ function cactusRoom(kit, plant) {
       oval(x + 0.275 * s - 0.003, y + 0.036, a - 0.0365, 0.0045, 0.0045, 0.0045, 0xffffff)
     }
   }
-  // Ring lamp, and a doll in a gold gown with small golden horns.
-  lathe(3.95, 0.862, 3.69, [[0.012, 0.04], [0.05, 0.036], [0.07, 0.016], [0.07, 0]], milk)
-  for (let i = 0; i < 7; i++) {
-    const p = i / 7, q = (i + 1) / 7, f = t => [0.07 * Math.sin(t * 1.5) * t, 0.03 + 0.24 * Math.sin(t * 1.5)]
-    const [u, v] = f(p), [U, V] = f(q)
-    rod(3.95 + u, 0.862 + v, 3.69, U - u, V - v, 0, 0.008, milk)
-  }
-  lathe(4.05, 1.118, 3.69, [[0.024, 0.012], [0.06, 0.012], [0.068, 0], [0.06, -0.01], [0.024, -0.01]], milk)
-  lathe(3.67, 0.862, 3.7, [[0.008, 0.29], [0.02, 0.282], [0.026, 0.25], [0.016, 0.215], [0.042, 0.17], [0.03, 0.15], [0.024, 0.09], [0.036, 0.04], [0.075, 0]], 0xe2c374, { segments: 16 })
-  oval(3.67, 1.176, 3.7, 0.026, 0.032, 0.026, 0xf3cfae)
-  oval(3.67, 1.18, 3.712, 0.032, 0.04, 0.026, 0x41241a)
-  for (const s of [-1, 1]) {
-    rod(3.67 + 0.022 * s, 1.17, 3.712, 0.012 * s, -0.15, 0.004, 0.012, 0x41241a)
-    rod(3.67 + 0.024 * s, 1.1, 3.695, 0.026 * s, -0.1, -0.01, 0.005, 0xf3cfae)
-    rod(3.67 + 0.012 * s, 1.21, 3.7, 0.024 * s, 0.018, 0, 0.0055, 0xd6a94c)
-    rod(3.67 + 0.036 * s, 1.228, 3.7, 0.006 * s, 0.022, 0, 0.0045, 0xd6a94c)
-    oval(3.67 + 0.009 * s, 1.18, 3.675, 0.003, 0.004, 0.002, ink)
-  }
+  princess(kit, 3.67, 0.862, 3.7)
+  ringLamp(kit, 3.95, 0.862, 3.69)
   framed(kit, 'cathedral', 4.18, 1.74, 3.934, 0.55, 0, -1, 0x6b472f)
   for (const [u, y] of [[3.4, 1.47], [3.5, 0.98]]) {
     box(u, y, 3.94, 0.082, 0.082, 0.02, pearl)
@@ -804,13 +740,13 @@ function cactusRoom(kit, plant) {
   for (const [z, x, y, r, g] of [[cd - 0.05, cx, 0.93, 0.185, 0xffffff], [cd + 0.1, cx - 0.05, 0.64, 0.15, 0xe4e2df]]) {
     lathe(x, 0.36, z, [[0.042, y - 0.36], [0.042, 0]], 0xb58a5c)
     for (let i = 0; i < (y - 0.38) / 0.03; i++) lathe(x, 0.37 + i * 0.03, z, [[0.0425, 0.012], [0.046, 0.007], [0.0425, 0]], 0xa37748, { segments: 14 })
-    // A dished platform with a thick furry rim.
-    lathe(x, y - 0.012, z, [[0.002, 0.05], [r - 0.075, 0.05], [r - 0.045, 0.066], [r - 0.02, 0.07], [r, 0.052], [r + 0.004, 0.026], [r - 0.016, 0.004], [0.04, 0]], g, { segments: 30, key: 'fleece', size: 0.16 })
+    // A flat platform with a thick furry edge.
+    lathe(x, y - 0.012, z, [[r - 0.055, 0.0655], [r - 0.03, 0.067], [r - 0.012, 0.0625], [r, 0.05], [r + 0.004, 0.026], [r - 0.016, 0.004], [0.04, 0]], g, { segments: 30, key: 'fleece', size: 0.16 })
+    disc(kit, 'fleece', (u, v) => [x + u, y + 0.0538, z + v], r - 0.054, { color: g, size: 0.16 })
   }
-  oval(cx - 0.12, 0.7, cd + 0.08, 0.034, 0.015, 0.02, 0x7d7a78)
-  rod(cx - 0.09, 0.698, cd + 0.09, 0.05, 0.002, 0.03, 0.003, 0x7d7a78)
-  box(cx + 0.02, 0.695, cd + 0.14, 0.02, 0.012, 0.11, honey, 0.7)
-  for (const [i, c] of [0xd2352b, 0xe8a03a, 0xd2352b].entries()) rod(cx - 0.12 + i * 0.04, 0.374, cd - 0.14, 0.05, 0.004, 0.04, 0.009, c)
+  feltMouse(kit, cx - 0.12, 0.694, cd + 0.05)
+  box(cx + 0.005, 0.7, cd + 0.13, 0.02, 0.012, 0.11, honey, 0.7)
+  catToys(kit, cx - 0.12, 0.357, cd - 0.13)
 
   // Dark table along the wall, with two of the old chairs pulled up.
   const [tl, ta, tr, tb] = furniture.worktable, tx = (tl + tr) / 2, td = (ta + tb) / 2

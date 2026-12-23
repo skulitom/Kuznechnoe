@@ -10,7 +10,7 @@ const sizes = {
   thistle: [160, 224], greens: [192, 192], aqua: [128, 192], poppet: [96, 192],
   roses: [96, 192], swans: [256, 192], nasturtiums: [384, 264], feathers: [256, 160], dial: [160, 160],
   berries: [112, 144], pines: [176, 128], lane: [176, 128], gingham: [128, 128], quilting: [128, 128],
-  motif: [64, 128], bough: [384, 256], fleece: [128, 128], gloss: [128, 256],
+  motif: [64, 128], bough: [384, 256], fleece: [128, 128], wool: [128, 128], gloss: [128, 256],
 }
 const width = 2048, height = 1536
 export const cells = pack(sizes, width, height)
@@ -111,6 +111,14 @@ export function fabrics(surface) {
 
     cell('walnut', '#673f2d', veneer('#2f170f', '#b27a57'))
     // Short plush on the cat tree, brushed every way.
+    // Short white plush. The curls cross the edges, so that it repeats.
+    cell('wool', '#f2eee6', (w, h) => {
+      for (let i = 0; i < 520; i++) {
+        const x = rand() * w, y = rand() * h, a = rand() * tau, l = 4 + rand() * 4, c = pick(['#fffdf8', '#ffffff', '#e5dfd4', '#ebe6dc', '#dcd5c9'])
+        for (const u of [0, x < 14 ? w : -w]) for (const v of [0, y < 14 ? h : -h])
+          line('M' + (x + u) + ' ' + (y + v) + ' q' + l * cos(a) + ' ' + l * sin(a) + ' ' + 1.5 * l * cos(a + 0.9) + ' ' + 1.5 * l * sin(a + 0.9), c, 1.9)
+      }
+    })
     cell('fleece', '#a9a7a4', (w, h) => {
       for (let i = 0; i < 2600; i++) {
         const a = rand() * tau, l = 3 + rand() * 5

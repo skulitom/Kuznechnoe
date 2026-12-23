@@ -24,8 +24,9 @@ export function softShapes({ sheet, print, rod, oval }) {
     return p + ((q - p) * (up - a)) / (b - a)
   }
   // A bent pipe or hose through a list of points. A spout has a radius for
-  // each of them.
-  function tube(points, r, color, { segments = 9, metal } = {}) {
+  // each of them. `key` covers it in cloth, and `flat` presses it like an ear.
+  function tube(points, r, color, { segments = 9, metal, key, size, flat = 1 } = {}) {
+    const [map, uv] = key ? print(key) : [glaze]
     const unit = v => { const l = hypot(...v) || 1; return v.map(q => q / l) }
     const cross = ([a, b, c], [p, q, s]) => [b * s - c * q, c * p - a * s, a * q - b * p]
     const tones = []
@@ -40,10 +41,10 @@ export function softShapes({ sheet, print, rod, oval }) {
       tones.push(Array.from({ length: segments + 1 }, (_, j) => shine(side[1] * cos((j * 2 * PI) / segments) + over[1] * sin((j * 2 * PI) / segments))))
       return Array.from({ length: segments + 1 }, (_, j) => {
         const q = (j * 2 * PI) / segments
-        return [x, y, d].map((v, k) => v + (r[i] ?? r) * (side[k] * cos(q) + over[k] * sin(q)))
+        return [x, y, d].map((v, k) => v + (r[i] ?? r) * (side[k] * cos(q) + flat * over[k] * sin(q)))
       })
     })
-    sheet(glaze, rows, { color, closed: true, shade: metal && ((i, j) => tones[i][j]) })
+    sheet(map, rows, { uv, size, color, closed: true, shade: metal && ((i, j) => tones[i][j]) })
   }
   // An oval board: tops of tables, shelves, stands and stools.
   const board = (x, y, d, rx, rd, h, color, segments = 28) =>
@@ -80,7 +81,9 @@ export function softShapes({ sheet, print, rod, oval }) {
       const list = Array.from({ length: n + 1 }, (_, i) => [size * (i / n - 0.5), 0])
       return skirt ? [[-size / 2 - 0.012, skirt], ...list, [size / 2 + 0.012, skirt]] : list
     }
-    const us = line(12, turn ? l : w), vs = line(12, turn ? w : l)
+    // A print that repeats needs a few points for every repeat.
+    const fine = n => size ? max(12, 4 * Math.ceil(n / size)) : 12
+    const us = line(fine(turn ? l : w), turn ? l : w), vs = line(fine(turn ? w : l), turn ? w : l)
     const swell = (t, size) => (1 - min(1, abs((2 * t) / size)) ** 6) ** 0.5
     sheet(map, vs.map(([v, q], i) => us.map(([u, r], j) => {
       const h = y + rise * swell(u, turn ? l : w) * swell(v, turn ? w : l) - max(q, r) + wrinkle * (sin(i * 2.3 + j * 1.1) + cos(j * 1.9 - i))
