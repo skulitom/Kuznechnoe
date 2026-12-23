@@ -63,15 +63,21 @@ export function eastGardens({
     const radius = h * (k < 0 ? 0.016 : 0.0126)
     const point = (v, u = 0, w = 0) => local(u + (k < 0 ? 0 : 0.009) * v, v, w - (k < 0 ? 0 : 0.011) * v)
     rod(point(-0.27), point(h * 0.44 + lift), radius, c)
-    if ((x > 935 && x < 997 && z > -260 && z < -220) || x === 902.5 || (x > 1170 && z > -143 && z < -112))
-      rod(point(-0.091), point(1.46), radius + 0.008, 0xc6c5b7)
+    // Lime wash lies over the bark, whose thickness follows from the hue of the tree.
+    const white = (x > 935 && x < 997 && z > -260 && z < -220) || x === 902.5 || (x > 1170 && z > -143 && z < -112)
+    const hue = white ? Math.abs(x * 0.37) % 1 : undefined
+    if (white) {
+      const bark = Math.max(radius, h * 0.0187 * (0.82 + 0.36 * hue)) + 0.006
+      rod(point(-0.091), point(0.4), bark * 1.24, 0xc6c5b7)
+      rod(point(0.36), point(1.46), bark, 0xc6c5b7)
+    }
     for (let j = 0; j < 8; j++) {
       const a = j * 2.39,
         d = h * (0.073 + 0.08 * random())
       const y = lift + 0.25 * h + j * h * 0.027
       rod(point(y - 0.26), point(y + 0.081 * h, d * Math.cos(a), d * Math.sin(a)), radius * 0.37, c)
     }
-    plants.trees.push([x, z, h, k, lift])
+    plants.trees.push([x, z, h, k, lift, undefined, undefined, hue])
     shade(x, z, 0.92, 0.432)
   }
   for (const [x, z, dx, dz, n] of [

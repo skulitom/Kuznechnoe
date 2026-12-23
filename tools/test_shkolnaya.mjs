@@ -118,7 +118,8 @@ test('the woods by the road are the same every time and keep off roads and yards
     return plants
   }
   const plants = run()
-  const south = plants.trees.filter(([, z]) => z > 0)
+  // The wood by the lake and the garden streets has a test of its own.
+  const south = plants.trees.filter(([x, z]) => z > 0 && !(x > 1500 && z > 1800))
   assert.ok(south.length > 8000 && south.length < 14000, south.length)
   assert.equal(JSON.stringify(run().trees), JSON.stringify(plants.trees))
   for (const [x, z, h] of south) {

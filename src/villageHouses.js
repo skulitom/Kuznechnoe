@@ -218,6 +218,25 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
     for (let u = -long / 2 + .3; u < long / 2; u += .5) { const q = local(u, .1, .5 * (rand() - .5)); plants.meadow.push(q.x, q.y, q.z, .14 + .18 * rand()) }
   }
 
+  // Wooden poles with two wires. The first run follows the road, the others start at its nearest pole.
+  function poles(runs, lamps, wire) {
+    runs.forEach((run, n) => {
+      let last
+      run.forEach(([x, z], i) => {
+        const [a, b] = run[i + 1] ?? run[i - 1], pole = at(x, z, Math.atan2(b - z, a - x)), high = 8 + .5 * sin(2.3 * i + n), lean = .16 * sin(3 * i + n)
+        rod(pole.local(0, -.3, 0), pole.local(.1 * lean, 1.4, 0), .15, 0x9c9488)
+        rod(pole.local(.03, .7, .1), pole.local(lean, high, 0), .11, [0x857862, 0x92836a, 0x7a6f5e][(i + n) % 3])
+        pole.box(lean, high - .4, 0, .09, .09, 1.2, 0x5f574d)
+        const ends = [-.5, .5].map(v => { rod(pole.local(lean, high - .36, v), pole.local(lean, high - .18, v), .035, 0xc9ccc6); return pole.local(lean, high - .17, v) })
+        if (last) { const flip = last[0].distanceTo(ends[0]) > last[0].distanceTo(ends[1]); wire(last[0], ends[+flip]); wire(last[1], ends[+!flip]) }
+        last = ends
+        if (lamps.includes(n + ':' + i)) pole.lamp([lean, high - 1, -.1], [lean, high - .6, -1.8], .86)
+      })
+      const [x, z] = run[0], from = runs[0].reduce((p, q) => (q[0] - x) ** 2 + (q[1] - z) ** 2 < (p[0] - x) ** 2 + (p[1] - z) ** 2 ? q : p)
+      if (n && hypot(from[0] - x, from[1] - z) < 90) wire(V(from[0], H(...from) + 7.7, from[1]), V(x, H(x, z) + 7.7, z))
+    })
+  }
+
   function finish(name) {
     // Both pictures are drawn once for all the streets.
     const [courses, frames] = drawn.get(scene) ?? drawn.set(scene, [surface(768, 256, masonry), surface(768, 256, sashes)]).get(scene)
@@ -228,5 +247,5 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
     glazing.geometry.setAttribute('room', new T.Float32BufferAttribute(rooms, 3))
     glazing.material.userData.homeWindows = 'photo'
   }
-  return { stone, at, tone, quad, house, fence, bed, finish }
+  return { stone, at, tone, quad, house, fence, bed, poles, finish }
 }

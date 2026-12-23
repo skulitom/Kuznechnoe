@@ -8,11 +8,11 @@ export const townTextures = [
 ]
 export const landscapeTextures = [
   'grass_ground', 'gravel_road', 'asphalt_02', 'rocky_gravel', 'aerial_sand',
-  'forrest_ground_01', 'spruces', 'rock_pitted_mossy', 'rock_pitted_mossy_n', 'lichen_rock',
+  'forrest_ground_01', 'rock_pitted_mossy', 'rock_pitted_mossy_n', 'lichen_rock',
 ]
 
 // The painters cut pieces out of these. The graphics card never needs them.
-export const cutouts = ['school', 'spruces']
+export const cutouts = ['school']
 // The width and height of each photograph that is laid over walls, so that the
 // walls can go up while it is still on its way.
 export const sizes = {
@@ -35,20 +35,19 @@ export function texturePath(name, packed = import.meta.env?.PROD, modern = avif)
   if (packed && pieces[name]) return 'textures/' + name + '-pieces.webp'
   const path = name === 'ground' ? 'geo/ground' : 'textures/' + name
   if (packed && !whole.includes(name)) return path + (modern.includes(name) ? '.avif' : '.webp')
-  return path + (name === 'spruces' || name === 'foliage' ? '.png' : '.jpg')
+  return path + (name === 'foliage' ? '.png' : '.jpg')
 }
 // Maps of the land are not photographs. They keep every pixel.
 export const masks = ['shore', 'cover', 'haul', 'geology']
 export const maskPath = (name, packed = import.meta.env?.PROD) => 'geo/' + name + (packed ? '.webp' : '.png')
 
-// Only these parts of two pictures are cut out: left, top, width and height. The
+// Only these parts of a picture are cut out: left, top, width and height. The
 // published site has nothing but the parts, side by side with a gap between them.
 export const pieces = {
   school: [
     [624, 149, 53, 62], [722, 132, 50, 65], [805, 122, 54, 63], [629, 263, 51, 57],
     [728, 249, 50, 62], [810, 239, 58, 65], [476, 180, 42, 58], [546, 165, 49, 53],
   ],
-  spruces: [[0, 0, 497, 1024], [1978, 0, 459, 1024], [2445, 0, 288, 1024], [2729, 0, 412, 1024]],
 }
 export const pieceAt = (name, i) => pieces[name].slice(0, i).reduce((x, [, , width]) => x + width + 8, 0)
 export function piece(name, i, image) {
