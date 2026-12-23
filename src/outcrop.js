@@ -115,6 +115,18 @@ function outcropMaterial(season, assets) {
       float hollow=smoothstep(.012,.09,rockLay.y+.05*(wander-.3));
       float low=1.-smoothstep(.03,.34,rockLay.x+.4*(wander-.3));
       stone=weathered(stone,.22,rockP,n,.2,rockP.x*.7-rockP.z*.7,hollow,low,vec3(season.xy,0.),dist);
+      // The photos of Lovers' Rock show long straight joints, drawn here along the seams
+      // of loversRockPlan.js.
+      float grey=1.-smoothstep(95.,120.,distance(rockP.xz,vec2(733.,485.)));
+      if(grey>0.){
+        stone*=1.+.22*grey;
+        float p=.7712*rockP.x-.6365*rockP.z, q=.7712*rockP.z+.6365*rockP.x;
+        float a=p+.048*sin(q*.9)+.021*sin(q*2.7+1.), b=.94*q+.34*p+.12*sin(p*.8);
+        vec2 seam=abs(vec2(fract(a/2.7+.5)-.5,fract(b/6.4+.17*sin(floor(b/6.4+.5)*2.3))-.5)*vec2(2.7,6.4));
+        vec2 wide=max(vec2(.02),fwidth(vec2(p,q))*.8);
+        vec2 line=(1.-smoothstep(wide*.4,wide*1.6+.03*fine,seam))*min(vec2(1.),.034/wide);
+        stone*=1.-grey*.62*max(line.x,.8*line.y*step(.2,fract(sin(floor(a/2.7)*7.3)*91.)));
+      }
       // The ice left the tops bare and pale. Sheltered sides carry thick cushions,
       // dry and mustard-coloured in the sun, with needles caught at their edges.
       stone*=1.+.22*smoothstep(.7,.97,n.y);
@@ -136,6 +148,8 @@ function outcropMaterial(season, assets) {
         float drift=smoothstep(.48,.66,n.y+.21*hollow+.14*low+1.6*(wander-.27)+1.18*(cloud-.32)+.61*(fine-.28));
         vec3 snow=vec3(.71,.79,.91)*(.81+.19*cloud+.12*wander+.09*n.y);
         vec3 damp=stone*vec3(.24,.29,.36);
+        // Moss on a steep side holds frost. Without it these sides went black.
+        damp=mix(damp,stone*.55+vec3(.115,.128,.14)*(.35+1.5*fine),max(moss,grey)*(1.-smoothstep(.45,.8,n.y)));
         stone=mix(stone,mix(damp,snow,drift),season.z);
       }
       diffuseColor.rgb=stone;

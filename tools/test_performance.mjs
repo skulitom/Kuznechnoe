@@ -7,7 +7,7 @@ import { channels, restoreGrid, texturePath } from '../src/sceneAssets.js'
 import { billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
 import { ridgeCulling, ridgeHorizon } from '../src/ridgeCulling.js'
 import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
-import { drawOrder } from '../src/drawOrder.js'
+import { drawOrder, settle } from '../src/drawOrder.js'
 import { saplings } from '../src/saplings.js'
 import { graniteField, rubbleSize } from '../src/granite.js'
 import { yardRoofs } from '../src/yardRoofs.js'
@@ -351,11 +351,24 @@ test('effect layers with nothing in them are left out, also when they join later
   assert.deepEqual([smoke, powder].map(drawn), [false, true])
 })
 
+test('the shadow matrix of the sun is sent only when it changes', () => {
+  const sent = [], uniform = { setValue(gl, list) { sent.push(list.map(m => [...m.elements])) } }, sun = new T.Matrix4()
+  settle(uniform)
+  settle(undefined)
+  for (let i = 0; i < 3; i++) uniform.setValue(null, [sun])
+  assert.equal(sent.length, 1)
+  sun.makeTranslation(3, 0, 0)
+  uniform.setValue(null, [sun])
+  uniform.setValue(null, [sun])
+  assert.equal(sent.length, 2)
+  assert.equal(sent[1][0][12], 3)
+})
+
 test('solid things that share a program are drawn together', () => {
   const programs = new Map(), renderer = { properties: { get: m => ({ currentProgram: programs.get(m) }) } }
   const item = (program, z, renderOrder = 0) => {
     const material = new T.MeshBasicMaterial()
-    if (program) programs.set(material, { id: program })
+    if (program) programs.set(material, { id: program, getUniforms: () => ({ map: {} }) })
     return { material, groupOrder: 0, renderOrder, materialVariant: 0, z, id: z, program }
   }
   const items = [item(7, 1), item(3, 2), item(7, 3), item(3, 4, -1), item(3, 5), item(7, 6)]
@@ -370,7 +383,7 @@ test('solid things that share a program are drawn together', () => {
   items.push(fresh)
   sorted()
   assert.equal(fresh.material.drawRank, undefined)
-  programs.set(fresh.material, { id: 3 })
+  programs.set(fresh.material, { id: 3, getUniforms: () => ({ map: {} }) })
   fresh.program = 3
   const again = [...items].sort(compare).map(i => i.program)
   assert.equal(again.slice(1).filter((p, i, all) => i && p !== all[i - 1]).length, 1)
