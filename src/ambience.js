@@ -140,9 +140,11 @@ export function natureMap(data) {
     }
     const direction = weight ? balance / weight : 0
     const reeds = Math.max(fringe, bed.strength, 0.72 * bank.strength, rustle)
-    // An open window lets part of the outdoor mix into the flat.
+    // An open window lets part of the outdoor mix into the flat. The old water tower
+    // has neither a door nor glass, so most of it comes in there.
     const inside = !onRoof && indoors(x, z)
-    const outside = inside ? air : 1
+    const draught = shopAt(x, z)?.airy ? 0.7 : air
+    const outside = inside ? draught : 1
     const thaw = season === 3 ? 0 : 1
     const reedsPan =
       (pan(bog) * bog.strength +
@@ -164,7 +166,7 @@ export function natureMap(data) {
       snow: (inside ? 0 : 1) * (1 - thaw) * (winterNight ? 0.45 : storm ? .74 : 1),
       sheltered: !outside,
       outside,
-      rain: (inside ? .43 + .5 * air : 1) * (storm ? .77 : rain ? .55 : 0),
+      rain: (inside ? .43 + .5 * draught : 1) * (storm ? .77 : rain ? .55 : 0),
       wind: outside * wind * (thaw ? 1 : winterNight ? 0.6 : 0.8) * (storm ? 1.19 : 1),
       birds: outside * [0.39, 0.33, 0.14, 0][season] * canopy * hour.song * wildlife,
       crickets: insects * hour.insects * (0.28 + 0.72 * Math.max(trees, reeds)),
@@ -890,7 +892,7 @@ export function walkAmbience(data, state, notify) {
     const inside = !mix || mix.outside < 1
     let through = 1
     if (inside) {
-      if (inShop(state.x, state.z, true) || inSunShop(state.x, state.z) || shopAt(state.x, state.z)) return
+      if (inShop(state.x, state.z, true) || inSunShop(state.x, state.z) || (shopAt(state.x, state.z) && !shopAt(state.x, state.z).airy)) return
       through = Math.max(mix?.outside ?? 0, near.has(kind) ? 0 : .2)
       if (!through) return
     }

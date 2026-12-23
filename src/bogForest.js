@@ -361,7 +361,7 @@ export function tussocks(scene, roots, season, overcast, rand, small, breeze, wi
 
 // Tufts of needles on forks of the branches. Draw one cutout and instance
 // it at varied angles to give each bough depth when viewed from underneath.
-export function pineSprays(scene, sprays, season, overcast, rand) {
+export function pineSprays(scene, sprays, season, overcast, rand, frosty = 1) {
   const canvas = document.createElement('canvas')
   canvas.width = 512
   canvas.height = 384
@@ -400,15 +400,16 @@ export function pineSprays(scene, sprays, season, overcast, rand) {
   mat.onBeforeCompile = (s) => {
     s.uniforms.season = season
     s.uniforms.overcast = overcast
+    s.uniforms.frosty = { value: frosty }
     s.fragmentShader =
-      'uniform vec3 season;uniform float overcast;\n' +
+      'uniform vec3 season;uniform float overcast,frosty;\n' +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `
       #include <map_fragment>
       // Snow settles on the bright needle tips even under a grey sky.
       // Sample before dimming so the frost survives overcast weather.
-      float frost=smoothstep(.042,.129,diffuseColor.g);
+      float frost=frosty*smoothstep(.042,.129,diffuseColor.g);
       diffuseColor.rgb*=1.-overcast*.37;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.55,.63),season.z*frost);
     `,
