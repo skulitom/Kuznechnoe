@@ -1,6 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import * as T from 'three'
+import { campfirePlay } from '../src/campfire.js'
+import { addStick, light, makeFire, readFire, writeFire } from '../src/firePlan.js'
+import { keepTown, lastTown } from '../src/resume.js'
+import { readThing } from '../src/tossPlan.js'
+import { invitation, position, walkParty } from '../src/walkParty.js'
 import { readDoor, readDoors, sharedDoors } from '../src/sharedDoors.js'
 import { doorWatch } from '../src/doorAudio.js'
 import { chance, readCats, writeCats } from '../src/sharedCats.js'
@@ -151,4 +157,66 @@ test('a friend who strokes a cat kneels with a hand on its head', () => {
   assert.equal(friend.root.matrixWorldNeedsUpdate, true)
   for (let i = 0; i < 60; i++) friend.update(p, .05, 1, null, false)
   assert.ok(Math.abs(height() - tall) < .03, 'and gets up again')
+})
+
+const lyingAt = (k, x, more) => ({ x, y: 27, z: 60, k, n: 1, a: 1, s: 7, ...more })
+test('things on the ground outlast a refresh of the host, and friends get them again', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
+  const before = walkParty({ sample: () => null, receive() {}, changed() {} })
+  before.toss(lyingAt('baikal', 1190, { r: 3, legs: [[0, 1, 0, 1, 1, 1, .5]] }))
+  before.toss(lyingAt('sticks', 1191))
+  before.toss(lyingAt('lens', 1192))
+  before.toss(lyingAt('sprayRed', 1193))
+  before.dropRocket({ x: 1194, y: 27, z: 60 })
+  const kept = before.lying()
+  assert.equal(kept.length, 3, 'your own binoculars and the hidden cans come back by themselves')
+  const peer = new EventEmitter(), out = [], seen = []
+  let ticket
+  peer.destroy = () => {}
+  const after = walkParty({ makePeer: () => peer, sample: () => null, receive() {}, changed: (_, code) => { ticket = code ?? ticket }, onItems: item => seen.push(item) })
+  t.after(() => after.leave())
+  after.layOut(JSON.parse(JSON.stringify(kept)))
+  assert.deepEqual(after.lying(), kept)
+  after.layOut(['{"k":"baikal"}', 7, null, 'x'.repeat(500)])
+  after.layOut('nonsense')
+  assert.equal(after.drops.size, 3)
+  after.start()
+  peer.emit('open')
+  const conn = new EventEmitter()
+  Object.assign(conn, { open: true, serialization: 'raw', send: text => out.push(text), close() {} })
+  peer.emit('connection', conn)
+  conn.emit('data', 'join ' + invitation(ticket).key)
+  conn.emit('data', JSON.stringify(position({ x: 1190, z: 60, yaw: 0, pitch: 0, crouch: 0, sunUpper: false, immersion: 0, jump: 0 }, { surface: () => 27, climbing: false, onRoof: false })))
+  const items = out.filter(text => text.startsWith('item '))
+  assert.equal(items.length, 3)
+  const drink = readThing(items[0].replace(/^item \d+ /, ''))
+  assert.deepEqual([drink.k, drink.r, drink.legs, drink.x], ['baikal', 3, undefined, 1190])
+})
+
+test('a campfire burns on after a refresh', () => {
+  const bag = { toast: () => 0, keepToast() {} }, player = { surface: () => 20 }
+  const make = () => campfirePlay({ s: { mode: 'walk', x: 0, z: 0 }, player, bag })
+  const fire = makeFire(104, 1300, 20, 90)
+  for (let i = 0; i < 5; i++) addStick(fire)
+  light(fire)
+  const play = make()
+  play.rekindle([writeFire(fire), 'nonsense', 4])
+  const [text] = play.keep()
+  assert.deepEqual([readFire(text).id, readFire(text).lit], [104, true])
+  play.rekindle('nonsense')
+  const again = make()
+  again.rekindle(play.keep())
+  assert.ok(again.fires.get(104).lit)
+})
+
+test('the town is only put back after a refresh', () => {
+  const stored = new Map()
+  const visit = type => ({
+    performance: { getEntriesByType: () => [{ type }] }, document: {},
+    sessionStorage: { getItem: k => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v), removeItem: k => stored.delete(k) },
+  })
+  keepTown({ items: ['a'], doors: '1' }, visit('navigate'))
+  assert.deepEqual(lastTown(visit('reload')), { items: ['a'], doors: '1' })
+  assert.deepEqual(lastTown(visit('navigate')), {})
+  assert.deepEqual(lastTown({ get performance() { return { getEntriesByType: () => [{ type: 'reload' }] } }, document: {}, get sessionStorage() { throw new Error('blocked') } }), {})
 })

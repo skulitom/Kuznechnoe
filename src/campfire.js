@@ -238,6 +238,21 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
   // Everything a friend who has just come needs to know.
   const news = () => ['all', ...[...own.values()].filter(f => !f.old || f.wood || f.coal || f.heat || f.potatoes.length).map(writeFire)]
 
+  // The fires of this player's own forest, over a refresh.
+  const keep = () => news().slice(1)
+  function rekindle(texts) {
+    if (!Array.isArray(texts)) return
+    for (const text of texts.slice(0, 40)) {
+      const fire = typeof text === 'string' && readFire(text), known = fire && own.get(fire.id)
+      if (known) Object.assign(known, fire, { old: known.old })
+      else if (fire && fire.id >= 100) {
+        own.set(fire.id, fire)
+        next = max(next, fire.id + 1)
+      }
+    }
+    revision++
+  }
+
   function step(dt) {
     let moving = false
     clock += dt
@@ -292,7 +307,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     return moving
   }
   return {
-    target, use, stoke, press, release, after, step, receive, requested, news,
+    target, use, stoke, press, release, after, step, receive, requested, news, keep, rekindle,
     get fires() { return fires() },
     get revision() { return revision },
     // The nearest burning one, for its sound.

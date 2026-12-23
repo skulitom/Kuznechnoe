@@ -242,6 +242,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     onItems?.(item)
     return true
   }
+  // Everything on the ground of this player's own world, lying still, with a
+  // sparkler partly burnt.
+  const lying = () => Array.from(local, ([id, item]) => [id, writeItem(item.k ? { ...item, legs: null, ...(item.k === 'sparklers' && { r: Math.max(0, item.r - (item.age ?? 0)) }) } : item)])
   const nobody = 9
   function take(id, slot) {
     const item = local.get(id)
@@ -713,8 +716,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           }
         }
         if (first && host) {
-          // They find everything lying still, and a sparkler partly burnt.
-          for (const [id, item] of local) conn.send('item ' + id + ' ' + writeItem(item.k ? { ...item, legs: null, ...(item.k === 'sparklers' && { r: Math.max(0, item.r - (item.age ?? 0)) }) } : item))
+          for (const [id, text] of lying()) conn.send('item ' + id + ' ' + text)
           for (const news of fireNews?.() ?? []) conn.send('fire ' + news)
           if (doorsNow) conn.send('doors ' + doorsNow())
         }
@@ -947,6 +949,17 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     // Only the host knows for sure where the cats are.
     tellCats(news) {
       if (room?.host) for (const text of news) broadcast('cats ' + text)
+    },
+    // After a refresh everything lies where it lay. A refresh gives back your
+    // own binoculars and hides your spray cans again, so those stay away.
+    lying: () => lying().filter(([, text]) => !/"k":"(lens|spray)/.test(text) || /"by":[1-9]/.test(text)).map(([, text]) => text),
+    layOut(texts) {
+      if (!Array.isArray(texts)) return
+      for (const text of texts.slice(0, capacity)) {
+        const item = typeof text === 'string' && text.length < 440 && readItem(text)
+        if (item) local.set(nextItem++, item)
+      }
+      if (local.size) onItems?.()
     },
     get leads() { return !!room?.host && room.links.size > 0 },
     // The host tells everyone about a campfire, and a guest asks the host.

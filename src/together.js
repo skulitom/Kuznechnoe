@@ -6,13 +6,14 @@ import { heldItem } from './pocket.js'
 import { markerColor, partySize } from './partyPlayers.js'
 import { waveDuration, wavePose } from './wave.js'
 import { canShare, sparkCatcher } from './sparkShare.js'
-import { sharedDoors } from './sharedDoors.js'
-import { keepGroup, lastGroup } from './resume.js'
+import { readPlanted, writePlanted } from './fireworks.js'
+import { readDoors, sharedDoors } from './sharedDoors.js'
+import { keepGroup, keepTown, lastGroup, lastTown } from './resume.js'
 import './together.css'
 
 const el = (id) => document.getElementById(id)
 
-export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fireNews }) {
+export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   // Friends who come back after a refresh are not announced one by one.
@@ -201,7 +202,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       invalidate()
       return onFire(text, pose)
     },
-    fireNews,
+    fireNews: () => fires().news(),
     onDoor(i, way, slot) {
       const by = others.find(o => o.slot === slot)
       doors.turn(i, way, by && { x: by.x, z: by.z })
@@ -544,7 +545,19 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     party.start(group.code, group)
     last = group.at
   }
+  // Alone too: a refresh leaves the town as it was.
+  function keepWorld() {
+    if (world) keepTown({ items: party.lying(), doors: doors.row(), fires: fires().keep(), planted: writePlanted(s.planted ?? []) })
+  }
+  function returnWorld() {
+    const { items, doors: row, fires: lit, planted } = lastTown()
+    party.layOut(items)
+    if (readDoors(row)) doors.match(row, true)
+    fires().rekindle(lit)
+    if (typeof planted === 'string') s.planted = readPlanted(planted) ?? []
+  }
   function keepSession() {
+    keepWorld()
     if (!party.active) return
     const { season, weather, timeOfDay, event } = s
     keepGroup({ ...party.session, at: remember(), sky: { season, weather, timeOfDay, event } })
@@ -600,7 +613,10 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     changeCondition: party.changeCondition,
     remember,
     acceptLink,
-    resume: () => resume(world && lastGroup()),
+    resume() {
+      if (world) returnWorld()
+      resume(world && lastGroup())
+    },
     get others() { return others },
     get waving() { return others.some(p => visitors.get(p.slot).incoming > 0) },
     // An unlit sparkler in a friend's hand that this player can light.

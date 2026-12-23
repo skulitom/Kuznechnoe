@@ -2704,7 +2704,7 @@ async function start() {
       const { gained } = campfire.receive(text) ?? {}
       if (gained) belt.show(2400, { [gained]: 1 })
     },
-    fireNews: () => campfire.news(),
+    fires: () => campfire,
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
