@@ -32,6 +32,8 @@ export const keepTown = (town, browser = window) => keep(townKey, town, browser)
 export const lastTown = (browser = window) => (returned(browser) && read(townKey, browser)) || {}
 
 export const keepGroup = (group, browser = window) => keep(groupKey, group, browser)
+// Whether there is a walk to go back to, without reading it yet.
+export const hadGroup = (browser = window) => returned(browser) && !!read(groupKey, browser)
 // Read it once. A copy of the tab must not turn up as the same walker.
 export function lastGroup(browser = window, back = returned(browser)) {
   const group = read(groupKey, browser)

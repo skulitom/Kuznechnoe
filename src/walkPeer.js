@@ -1,0 +1,468 @@
+import { Emitter, LastingLink } from './lastingLink.js'
+import { meeting, talk } from './meeting.js'
+import { nonce, serverLine } from './brokers.js'
+
+// These only tell a browser its own public address. PeerJS's own list also
+// names a relay, but that no longer exists.
+const iceServers = ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478', 'stun:stun.nextcloud.com:443'].map(urls => ({ urls }))
+
+// One friend's end of the walk. It looks like a PeerJS peer to the rest of the
+// walk, but its links last: they go directly when the networks allow it, and
+// otherwise through one of the servers.
+//
+// The guest chooses the road and the host answers on whichever road it last
+// heard them. `speed` shortens all waits for tests.
+export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } = {}) {
+  const host = id === pass.id
+  const all = pass.id + ' all'
+  const peer = new Emitter()
+  // Tells a refreshed host from the one before, so old farewells stay harmless.
+  const visit = nonce(6)
+  const line = serverLine({ secret: pass.key, urls, Socket, speed })
+  const links = new Map(), over = new Set()
+  const ready = new Set(), roads = new Map()
+  const farewells = new Map()
+  let inner = null, mayBeDirect = true, stopHearing
+  Object.assign(peer, { id, open: false, disconnected: false, destroyed: false })
+
+  // ---- Roads
+
+  // One way through a server, shared by everybody who needs it. The host packs
+  // what it has for the whole group into one parcel.
+  function serverRoad(server) {
+    const dirty = new Set()
+    let timer = null, last = 0
+    function leave() {
+      timer = null
+      if (!dirty.size) return
+      const words = [], place = new Map(), l = []
+      for (const link of dirty) {
+        const part = link.road === road && link.take()
+        if (!part || !link.more) dirty.delete(link)
+        if (part) l.push([link.id, part.a, part.n, part.s, part.m.map(text => {
+          if (!place.has(text)) place.set(text, words.push(text) - 1)
+          return place.get(text)
+        })])
+      }
+      if (l.length) {
+        last = Date.now()
+        server.send(host ? all : pass.id, { type: 'PLAY', l, m: words })
+      }
+      if (dirty.size) plan()
+    }
+    function plan() {
+      if (timer) return
+      const wait = last + server.pace - Date.now()
+      // What one moment brings goes into one parcel.
+      timer = setTimeout(leave, Math.max(0, wait))
+    }
+    const say = (link, c, more) => server.send(host ? link.src : pass.id, { type: 'PLAY', c, k: link.id, ...more })
+    const road = {
+      kind: 'server', server,
+      wake(link) {
+        dirty.add(link)
+        // A hidden page may have to wait a whole minute for its timer.
+        if (timer && Date.now() - last > server.pace * 4) {
+          clearTimeout(timer)
+          leave()
+        } else plan()
+      },
+      ask: link => say(link, 'ask'),
+      left: link => dirty.delete(link),
+      end(link) {
+        const part = link.take()
+        if (part?.m.length) server.send(host ? all : pass.id, { type: 'PLAY', l: [[link.id, part.a, part.n, part.s, part.m.map((_, i) => i)]], m: part.m })
+        say(link, 'end')
+      },
+      say,
+    }
+    return road
+  }
+  function directRoad(conn) {
+    const say = data => {
+      if (conn.open) conn.send(JSON.stringify(data))
+    }
+    return {
+      kind: 'direct', conn,
+      get backlog() { return conn.dataChannel?.bufferedAmount ?? 0 },
+      wake(link) {
+        for (let part; (part = link.take()); ) {
+          say(part)
+          if (!link.more) break
+        }
+      },
+      ask: () => say({ c: 'ask' }),
+      // It fell silent, or there is a better one.
+      left: () => setTimeout(() => conn.close(), 250 / speed),
+      end(link) {
+        this.wake(link)
+        say({ c: 'end' })
+      },
+    }
+  }
+  const roadOf = server => roads.get(server) ?? (roads.set(server, serverRoad(server)), roads.get(server))
+
+  // ---- What comes in
+
+  function control(link, c, road) {
+    if (c === 'ask') {
+      if (host || link.road === road) link.answer()
+    } else if (c === 'end') {
+      over.add(link.id)
+      link.close(true)
+    }
+  }
+  function greet(message, road, src, reply) {
+    const { k, a, back, meta, page: theirs } = message
+    if (typeof k !== 'string' || !/^[a-f0-9]{16}$/.test(k)) return
+    let link = links.get(k)
+    if (!link && (back || over.has(k))) return reply({ c: 'gone', k })
+    const fresh = !link
+    if (fresh) {
+      link = begin(k, meta && typeof meta === 'object' ? { me: meta.me, slot: meta.slot } : {})
+      link.src = src
+    }
+    link.page = typeof theirs === 'string' ? theirs.slice(0, 40) : ''
+    link.hear({ a })
+    // Until the guest has chosen, a new link needs some road.
+    if (fresh) link.travel(road)
+    reply({ c: 'hi', k, a: link.got, page, visit })
+    if (!fresh) return
+    peer.emit('connection', link)
+    link.begin()
+  }
+  function welcomed({ k, a, page: theirs, visit: which }, road) {
+    const link = links.get(k)
+    if (!link) return
+    link.page = typeof theirs === 'string' ? theirs.slice(0, 40) : ''
+    link.visit = which
+    const { silent } = link
+    link.hear({ a })
+    // The first answer wins, unless this road is better than the present one.
+    if (link.road !== road && (silent || better(road, link.road))) {
+      if (link.road?.kind === 'direct') Object.assign(link, { tries: 0, directAt: Date.now() + 3000 / speed })
+      link.turn++
+      link.travel(road)
+    }
+    peer.friend = talk
+    link.asking = 0
+    link.begin()
+  }
+  const rank = road => road.kind === 'direct' ? -1 : road.server.rank
+  const better = (a, b) => !b || rank(a) < rank(b)
+
+  // Something sent before the guest changed roads may arrive after it.
+  function follow(link, turn, road) {
+    if (!host || !(turn > link.turn || !link.road)) return
+    link.turn = Math.max(link.turn, turn)
+    link.travel(road)
+  }
+
+  function play(message, server) {
+    const { c, k, l, m, src } = message
+    const road = roadOf(server)
+    if (Array.isArray(l) && Array.isArray(m)) {
+      for (const part of l) {
+        const link = Array.isArray(part) && links.get(part[0])
+        if (!link || !Array.isArray(part[4])) continue
+        follow(link, part[2], road)
+        link.hear({ a: part[1], s: part[3], m: part[4].map(i => m[i]) })
+      }
+      return
+    }
+    if (c === 'hello' && host && typeof src === 'string') {
+      const back = answer => server.send(src, { type: 'PLAY', ...answer })
+      return greet(message, road, src, back)
+    }
+    if (c === 'word') {
+      if (host ? !links.has(k) : message.visit !== [...links.values()][0]?.visit) return
+      for (const link of host ? [links.get(k)] : links.values()) link.emit('data', message.w)
+      return
+    }
+    const link = links.get(k)
+    if (!link) return
+    if (c === 'hi' && !host) welcomed(message, road)
+    else if (c === 'gone' && !host) {
+      over.add(k)
+      link.close(true)
+    } else control(link, c, road)
+  }
+  // Everything a direct link brings, once it speaks this language.
+  function overDirect(conn, road) {
+    conn.on('data', text => {
+      let message
+      try {
+        message = JSON.parse(text)
+      } catch {}
+      if (!message || typeof message !== 'object') return
+      const { c } = message
+      if (c === 'hello' && host) {
+        road.link = message.k
+        return greet(message, road, conn.peer, answer => conn.send(JSON.stringify(answer)))
+      }
+      const link = links.get(road.link)
+      if (!link) return
+      if (c === 'hi' && !host) return welcomed(message, road)
+      if (c === 'gone' && !host) return link.close(true)
+      if (c) return control(link, c, road)
+      follow(link, message.n, road)
+      link.hear(message)
+    })
+  }
+  function begin(k, metadata) {
+    const link = new LastingLink(k, metadata, speed)
+    links.set(k, link)
+    if (!host) link.on('open', () => line.list.forEach(s => prepare(s, pass.id, { k })))
+    link.on('ended', () => {
+      link.attempt?.conn.close()
+      links.delete(k)
+      over.add(k)
+    })
+    return link
+  }
+
+  // ---- The guest looks for roads
+
+  function hello(link, extra) {
+    return { c: 'hello', k: link.id, a: link.got, back: !!link.visit, page, meta: link.metadata, ...extra }
+  }
+  function tryDirect(link, now) {
+    link.tries = (link.tries ?? 0) + 1
+    let conn
+    try {
+      conn = inner.connect(pass.id, { serialization: 'raw', reliable: true, metadata: { ...link.metadata, talk } })
+    } catch {}
+    if (!conn) return void (link.directAt = now + 5000 / speed)
+    const attempt = (link.attempt = { conn, until: now + 12000 / speed })
+    const road = attempt.road = directRoad(conn)
+    road.link = link.id
+    let plain = false, over = false
+    const failed = attempt.failed = () => {
+      if (over) return
+      over = true
+      if (link.attempt === attempt) {
+        link.attempt = null
+        link.directAt = Date.now() + [4, 10, 20, 40, 60][Math.min(4, link.tries - 1)] * 1000 / speed
+      }
+      if (plain) return link.close(true)
+      if (link.road === road) {
+        link.directAt = Date.now() + 2000 / speed
+        link.tries = 0
+        link.travel(null)
+      }
+      // An older page cannot use the servers, so that was all there is.
+      if (!link.open && peer.friend === 1) refuse(link, 'old')
+    }
+    conn.on('open', () => {
+      if (link.closed || link.attempt !== attempt) return conn.close()
+      if (peer.friend !== 1) {
+        overDirect(conn, road)
+        conn.send(JSON.stringify(hello(link)))
+        return
+      }
+      plain = true
+      link.attempt = null
+      link.speakPlainly(conn)
+      conn.on('data', text => {
+        link.heard = Date.now()
+        link.emit('data', text)
+      })
+      link.begin()
+    })
+    conn.on('close', failed)
+    conn.on('error', failed)
+  }
+  function refuse(link, why) {
+    link.why = why
+    link.close()
+  }
+  function seek(link, now) {
+    if (link.closed || link.old) return
+    const { road, attempt } = link
+    if (attempt) {
+      if (link.road === attempt.road) link.attempt = null
+      else if (now > attempt.until) {
+        // PeerJS says nothing when a link closes that never opened.
+        attempt.conn.close()
+        attempt.failed()
+      }
+    } else if (mayBeDirect && inner?.open && road?.kind !== 'direct' && now >= link.directAt) tryDirect(link, now)
+
+    const need = link.silent
+    const wait = 1800 / speed
+    if (need && (road || link.open || now - link.begun > wait || !mayBeDirect || link.metadata.slot)) {
+      if (!stopHearing) hearAll()
+      link.asking ||= now
+      const usable = [...ready]
+      // A road that fell silent may be broken anywhere, so ask everywhere.
+      for (const s of usable.sort((a, b) => a.rank - b.rank)) {
+        if (!road && s !== usable[0] && now - link.asking < 900 / speed) continue
+        askOn(s, link, now, now - link.asking > 10000 / speed ? 2500 : 1000)
+      }
+    } else if (road?.kind === 'server') {
+      // Go back to the better server once it works again.
+      for (const s of ready) if (s.rank < road.server.rank) askOn(s, link, now, 15000)
+    } else if (road?.kind === 'direct' && stopHearing && now - link.settled > 30000 / speed) {
+      stopHearing()
+      stopHearing = null
+      ready.clear()
+    }
+    if (road?.kind !== 'direct') link.settled = now
+    // Nobody answered, or the friend did and no road leads there.
+    if (!link.open && now - link.begun > 14000 / speed) refuse(link, peer.friend === 1 ? 'old' : peer.friend ? 'direct' : 'lost')
+    else if (!link.open && !mayBeDirect && now - link.begun > 9000 / speed) peer.emit('error', Object.assign(new Error('Nobody there'), { type: 'peer-unavailable' }))
+  }
+  function askOn(server, link, now, every) {
+    link.askedAt ??= new Map()
+    if (now - (link.askedAt.get(server) ?? -Infinity) < every / speed) return
+    link.askedAt.set(server, now)
+    server.send(pass.id, { type: 'PLAY', src: id, ...hello(link) })
+  }
+  // The host's parcels for the group.
+  function hearAll() {
+    stopHearing = line.listen(all, { got, ready: s => ready.add(s), lost: s => ready.delete(s) })
+  }
+  const got = (message, server) => message.type === 'PLAY' && !peer.destroyed && play(message, server)
+
+  // ---- Together
+
+  function connect(_, { metadata }) {
+    const link = begin(nonce(8), metadata)
+    const now = Date.now()
+    Object.assign(link, { begun: now, settled: now, directAt: now })
+    queueMicrotask(() => seek(link, now))
+    return link
+  }
+  function opened() {
+    if (peer.destroyed || peer.open) return
+    Object.assign(peer, { open: true, disconnected: false })
+    peer.emit('open', id)
+  }
+  function noWay() {
+    if (peer.destroyed || peer.disconnected) return
+    const once = peer.open
+    Object.assign(peer, { open: false, disconnected: true })
+    if (!once) peer.emit('error', Object.assign(new Error('No server answers'), { type: 'network' }))
+    else peer.emit('disconnected')
+  }
+  class Walker extends Peer {
+    _createServerConnection() {
+      return meeting({
+        cloud: super._createServerConnection(),
+        host, secret: pass.key, line, speed,
+        deliver: message => {
+          if (message.type === 'ANSWER') peer.friend = message.payload.talk ?? 1
+          this._handleMessage(message)
+        },
+        lost: noWay,
+        found: opened,
+      })
+    }
+  }
+  try {
+    inner = new Walker(id, { secure: true, debug: 0, config: { iceServers } })
+    inner.on('open', opened)
+    inner.on('call', call => call.close())
+    inner.on('error', err => {
+      if (peer.destroyed) return
+      if (err.type === 'browser-incompatible') mayBeDirect = false
+      else if (err.type === 'unavailable-id' || (err.type === 'peer-unavailable' && ![...links.values()].some(l => l.open))) peer.emit('error', err)
+    })
+    inner.on('close', () => { inner = null })
+    if (host) inner.on('connection', conn => {
+      if (conn.metadata?.talk) return overDirect(conn, newcomer(conn))
+      // An older page. It only knows direct links.
+      conn.old = true
+      conn.way = 'direct'
+      const late = setTimeout(() => !conn.open && !peer.destroyed && peer.emit('old'), 13000 / speed)
+      conn.on('open', () => clearTimeout(late))
+      peer.emit('connection', conn)
+    })
+  } catch {
+    mayBeDirect = false
+  }
+  function newcomer(conn) {
+    const road = directRoad(conn)
+    const late = setTimeout(() => !conn.open && conn.close(), 15000 / speed)
+    conn.on('open', () => clearTimeout(late))
+    conn.on('close', () => {
+      const link = links.get(road.link)
+      if (link?.road === road) link.travel(null)
+    })
+    return road
+  }
+  // Without WebRTC the servers are all there is.
+  const deafen = line.listen(id, {
+    got,
+    ready(server) {
+      if (host) prepare(server, all, { visit })
+      if (!mayBeDirect) opened()
+    },
+    lost: () => !mayBeDirect && line.list.every(s => s.down) && noWay(),
+  })
+  // Sealing takes a moment that a closing page does not have.
+  async function prepare(server, to, about) {
+    const say = {}
+    for (const w of ['bye', 'wait']) say[w] = await server.prepare(to, { type: 'PLAY', c: 'word', w, ...about })
+    farewells.set(server, say)
+  }
+  let troubled = false, ticked = Date.now()
+  function tick() {
+    if (peer.destroyed) return
+    const now = Date.now(), frozen = now - ticked - 700 / speed
+    ticked = now
+    // This page itself stood still, as it does while somebody new is drawn for
+    // the first time. What arrived meanwhile is about to be read.
+    if (frozen > 0 && !globalThis.document?.hidden) for (const link of links.values()) {
+      link.heard = Math.min(now, link.heard + frozen)
+      if (link.begun) link.begun += frozen
+      if (link.attempt) link.attempt.until += frozen
+    }
+    let trouble = false
+    for (const link of [...links.values()]) {
+      link.tick(now)
+      if (!host) seek(link, now)
+      if (!link.old && !link.closed && (now - link.heard) * speed > 2500 && (host || link.open || now - link.begun > 2500 / speed)) trouble = true
+    }
+    if (trouble) line.check()
+    if (trouble !== troubled || trouble) line.press(troubled = trouble)
+  }
+  const timer = setInterval(tick, 200 / speed)
+  // A phone changed from Wi-Fi to mobile data, or a VPN was switched.
+  function changed() {
+    line.check()
+    line.press(true)
+    troubled = true
+    for (const link of links.values()) {
+      if (link.road) link.road.ask(link)
+      if (!link.attempt) link.directAt = Date.now() + 1500 / speed
+      link.tries = 0
+    }
+  }
+  const watched = [[globalThis.window, 'online'], [globalThis.navigator?.connection, 'change']].filter(([target]) => target?.addEventListener)
+  for (const [target, name] of watched) target.addEventListener(name, changed)
+  return Object.assign(peer, {
+    connect,
+    reconnect: () => line.press(true),
+    // `word` is said to everybody who listens to a server, even while the page
+    // is closing and nothing can be sealed any more.
+    farewell(word) {
+      for (const server of new Set([...links.values()].map(l => l.road?.server))) farewells.get(server)?.[word]()
+    },
+    destroy() {
+      if (peer.destroyed) return
+      peer.destroyed = true
+      peer.open = false
+      clearInterval(timer)
+      for (const [target, name] of watched) target.removeEventListener(name, changed)
+      for (const link of [...links.values()]) link.close()
+      deafen()
+      stopHearing?.()
+      line.close()
+      inner?.destroy()
+      peer.emit('close')
+    },
+    get inner() { return inner },
+    line,
+  })
+}

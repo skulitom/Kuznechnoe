@@ -1,0 +1,331 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { internet, stopwatch, until, wait } from './coopNetwork.mjs'
+import { walkPeer } from '../src/walkPeer.js'
+
+const speed = 12, secret = '0123456789abcdef'.repeat(2), pass = { id: 'kuz1-' + 'ab'.repeat(16), key: secret }
+// Time runs twelve times faster here, and so does every hitch of a busy
+// computer. tools/test_network.py checks the real limits.
+const slack = 1.6
+function within(took, limit) {
+  const ms = took() * speed
+  assert.ok(ms < limit * slack, 'took ' + ms)
+}
+let number = 0
+function end(net, name, { host = false, id = host ? pass.id : 'guest-' + ++number, page = 'one' } = {}) {
+  const { Peer, Socket } = net.on(name)
+  const e = { name, links: [], errors: [], peer: walkPeer(Peer, id, pass, { Socket, page, speed }) }
+  const keep = link => {
+    e.links.push(link)
+    link.news = []
+    link.ways = []
+    link.on('data', text => link.news.push(text))
+    link.on('way', way => link.ways.push(way))
+    return link
+  }
+  e.peer.on('connection', keep)
+  e.peer.on('error', err => e.errors.push(err.type))
+  e.dial = (meta = { me: name.padEnd(32, '0'), slot: 0 }) => e.link = keep(e.peer.connect(pass.id, { metadata: meta }))
+  return e
+}
+async function pair(net, { strict = [], banned = [] } = {}) {
+  for (const name of strict) net.strict.add(name)
+  for (const name of banned) net.banned.add(name)
+  const host = end(net, 'host', { host: true }), guest = end(net, 'guest')
+  await until(() => host.peer.open && guest.peer.open)
+  guest.dial()
+  await until(() => guest.link.open && host.links.length)
+  return { host, guest, a: host.links[0], b: guest.link, stop() { guest.peer.destroy(); host.peer.destroy() } }
+}
+// Both talk all the time, and everything must arrive once and in order.
+function chatter(a, b) {
+  let n = 0
+  const timer = setInterval(() => {
+    n++
+    a.send('host ' + n)
+    b.send('guest ' + n)
+  }, 5)
+  return {
+    async settle(ms = 5000) {
+      clearInterval(timer)
+      await until(() => b.news.filter(t => t.startsWith('host')).length >= n && a.news.filter(t => t.startsWith('guest')).length >= n, ms)
+      await wait(60)
+      for (const [link, who] of [[b, 'host '], [a, 'guest ']]) assert.deepEqual(link.news.filter(t => t.startsWith(who)), Array.from({ length: n }, (_, i) => who + (i + 1)))
+      return n
+    },
+  }
+}
+
+test('a direct link is used when there is one, and nothing is played through a server', async () => {
+  const net = internet(), { a, b, stop } = await pair(net)
+  assert.deepEqual([a.way, b.way], ['direct', 'direct'])
+  const before = net.hive.overheard.length + net.emqx.overheard.length
+  const talk = chatter(a, b)
+  await wait(400)
+  assert.ok(await talk.settle() > 15)
+  assert.equal(net.hive.overheard.length + net.emqx.overheard.length, before)
+  stop()
+})
+
+for (const [what, strict] of [['the host', ['host']], ['the guest', ['guest']], ['either', ['host', 'guest']]]) for (const banned of [[], ['host', 'guest']]) {
+  test(`play goes through a server when ${what} can have no direct link${banned.length ? ' and PeerJS turns them away' : ''}`, async () => {
+    const net = internet(), took = stopwatch()
+    const { a, b, stop } = await pair(net, { strict, banned })
+    within(took, 10000)
+    assert.deepEqual([a.way, b.way], ['server', 'server'])
+    const talk = chatter(a, b)
+    await wait(300)
+    await talk.settle()
+    // The faster server does it alone.
+    assert.ok(net.hive.overheard.length > 8, 'HiveMQ passed on ' + net.hive.overheard.length)
+    assert.ok(net.emqx.overheard.length < 12, 'EMQX is left alone: ' + net.emqx.overheard.length)
+    stop()
+  })
+}
+
+test('nobody listening on a server learns what is said', async () => {
+  const net = internet(), { a, b, stop } = await pair(net, { strict: ['host'] })
+  a.send('sekret pose')
+  b.send('sekret wave')
+  await until(() => a.news.length && b.news.length)
+  const all = net.hive.overheard.map(m => m.topic + new TextDecoder('latin1').decode(m.bytes)).join()
+  for (const word of ['sekret', secret, 'PLAY', 'hello', pass.id, 'guest']) assert.ok(!all.includes(word), word)
+  stop()
+})
+
+test('play moves to a server when the direct link falls silent, and back when it works again', async () => {
+  const net = internet(), { a, b, stop } = await pair(net)
+  const talk = chatter(a, b)
+  await wait(150)
+  // As when a VPN is switched on: nothing is closed, it only stops arriving.
+  net.strict.add('host')
+  const took = stopwatch()
+  await until(() => a.way === 'server' && b.way === 'server')
+  within(took, 15000)
+  await wait(150)
+  net.strict.delete('host')
+  await until(() => a.way === 'direct' && b.way === 'direct', 9000)
+  await wait(150)
+  await talk.settle()
+  assert.ok(a.open && b.open)
+  stop()
+})
+
+test('play moves to a direct link that only becomes possible later', async () => {
+  const net = internet(), { a, b, stop } = await pair(net, { strict: ['host'] })
+  const talk = chatter(a, b)
+  // Several tries have come to nothing by now.
+  await wait(30000 / speed)
+  assert.ok(net.calls > 1, net.calls + ' tries')
+  net.strict.delete('host')
+  await until(() => a.way === 'direct' && b.way === 'direct', 80000 / speed)
+  await talk.settle()
+  stop()
+})
+
+test('a direct link that closes hands over at once', async () => {
+  const net = internet(), { a, b, stop } = await pair(net)
+  const talk = chatter(a, b)
+  await wait(100)
+  net.strict.add('guest')
+  const took = stopwatch()
+  for (const wire of [...net.wires]) wire.close()
+  await until(() => a.way === 'server' && b.way === 'server')
+  within(took, 4000)
+  await talk.settle()
+  stop()
+})
+
+for (const how of ['closes', 'falls silent']) test(`play moves to the other server when the one in use ${how}, and returns later`, async () => {
+  const net = internet(), { a, b, stop } = await pair(net, { strict: ['guest'], banned: ['guest', 'host'] })
+  const talk = chatter(a, b)
+  await wait(150)
+  const before = net.emqx.overheard.length, took = stopwatch()
+  if (how === 'closes') net.hive.fail()
+  else net.hive.deaf = true
+  await until(() => net.emqx.overheard.length > before + 6 && b.way === 'server' && b.road.server.name === 'broker.emqx.io')
+  within(took, 10000)
+  await wait(200)
+  net.hive.down = net.hive.deaf = false
+  await until(() => b.road.server.name === 'broker.hivemq.com' && a.road.server.name === 'broker.hivemq.com', 9000)
+  await talk.settle()
+  stop()
+})
+
+for (const who of ['guest', 'host']) for (const [strict, lossy] of [[[], false], [[], true], [['host'], false]]) test(`a ${who} without internet for twenty seconds comes back ${strict.length ? 'through a server' : lossy ? 'to a direct link that lost everything' : 'directly'}`, async () => {
+  const net = Object.assign(internet(), { lossy }), { a, b, stop } = await pair(net, { strict })
+  const talk = chatter(a, b)
+  await wait(100)
+  net.offline.add(who)
+  await until(() => a.way === 'searching' && b.way === 'searching')
+  assert.equal(b.dataChannel.bufferedAmount, Infinity, 'steps wait')
+  await wait(20000 / speed)
+  net.offline.delete(who)
+  const took = stopwatch()
+  await until(() => a.way !== 'searching' && b.way !== 'searching', 9000)
+  within(took, 15000)
+  await talk.settle()
+  assert.ok(a.open && b.open)
+  stop()
+})
+
+for (const [name, off] of [['PeerJS', net => { net.peerjs = false }], ['HiveMQ', net => net.hive.fail()], ['EMQX', net => net.emqx.fail()]]) {
+  test(`joining works without ${name}, directly or not`, async () => {
+    for (const strict of [[], ['host']]) {
+      const net = internet()
+      off(net)
+      const { a, b, stop } = await pair(net, { strict })
+      assert.equal(b.way, strict.length ? 'server' : 'direct')
+      a.send('one')
+      b.send('two')
+      await until(() => a.news.length && b.news.length)
+      stop()
+    }
+  })
+}
+
+test('a page that stood still for a while does not think its friends are gone', async () => {
+  for (const strict of [[], ['host']]) {
+    const net = internet(), { a, b, stop } = await pair(net, { strict })
+    const talk = chatter(a, b)
+    await wait(150)
+    for (const link of [a, b]) link.ways.length = 0
+    for (let i = 0; i < 3; i++) {
+      for (const end = Date.now() + 12000 / speed; Date.now() < end;);
+      await wait(60)
+    }
+    await talk.settle()
+    assert.deepEqual([a.ways, b.ways], [[], []])
+    stop()
+  }
+})
+
+test('nothing is repeated to somebody who cannot hear', async () => {
+  const net = internet(), { a, stop } = await pair(net, { strict: ['host'] })
+  await wait(100)
+  net.offline.add('guest')
+  await until(() => a.way === 'searching')
+  a.send('wave')
+  const before = net.hive.overheard.length
+  await wait(20000 / speed)
+  // Only a short question every now and then.
+  const said = net.hive.overheard.slice(before).filter(m => m.from.who === 'host')
+  assert.ok(said.length < 14 && said.every(m => m.bytes.length < 160), said.map(m => m.bytes.length).join())
+  net.offline.delete('guest')
+  stop()
+})
+
+test('three guests share each parcel from the host, within what EMQX passes on', async () => {
+  const net = internet()
+  net.hive.fail()
+  net.emqx.limit = 10 * speed
+  net.emqx.delay = 6
+  net.strict.add('host')
+  const host = end(net, 'host', { host: true }), guests = ['one', 'two', 'three'].map(name => end(net, name))
+  await until(() => host.peer.open && guests.every(g => g.peer.open))
+  for (const g of guests) g.dial()
+  await until(() => host.links.length === 3 && guests.every(g => g.link.open))
+  await wait(120)
+  const before = net.emqx.overheard.length, start = Date.now()
+  const talks = guests.map(g => chatter(host.links.find(l => l.metadata.me === g.link.metadata.me), g.link))
+  await wait(700)
+  for (const talk of talks) await talk.settle(8000)
+  const from = net.emqx.overheard.slice(before).filter(m => m.from.who === 'host').length, seconds = (Date.now() - start) / 1000 * speed
+  assert.ok(from / seconds < 10, 'the host sent ' + (from / seconds).toFixed(1) + ' parcels a second')
+  assert.ok(net.emqx.dropped < 8, net.emqx.dropped + ' dropped')
+  for (const e of [...guests, host]) e.peer.destroy()
+})
+
+test('only the newest steps wait for a parcel, but never at the cost of what was done between them', async () => {
+  const net = internet(), { a, b, stop } = await pair(net, { strict: ['host'] })
+  await wait(100)
+  a.news.length = 0
+  for (let i = 0; i < 6; i++) b.send('{"x":' + i + '}')
+  b.send('drop 1')
+  for (let i = 6; i < 9; i++) {
+    b.send('{"x":' + i + '}')
+    b.send('from 2 {"x":' + i + '}')
+  }
+  await until(() => a.news.includes('from 2 {"x":8}'))
+  assert.deepEqual(a.news.slice(-4), ['{"x":5}', 'drop 1', '{"x":8}', 'from 2 {"x":8}'])
+  stop()
+})
+
+test('leaving is said at once, on every road and from a closing page', async () => {
+  for (const strict of [[], ['host']]) for (const who of ['host', 'guest']) {
+    const net = internet(), { host, guest, a, b, stop } = await pair(net, { strict })
+    await wait(100)
+    const [mine, theirs] = who === 'host' ? [host, b] : [guest, a]
+    const word = who === 'host' ? 'wait' : 'bye'
+    mine.peer.farewell(word)
+    if (!strict.length) for (const link of mine.links) link.send(word)
+    // Nothing that happens later on this page counts.
+    net.offline.add(who)
+    if (strict.length) net.offline.delete(who)
+    if (!strict.length) net.offline.delete(who)
+    await until(() => theirs.news.includes(word))
+    stop()
+  }
+})
+
+test('a host who came back does not know the old link, and says so', async () => {
+  const net = internet(), { host, guest, b } = await pair(net, { strict: ['host'] })
+  let closed = 0
+  b.on('close', () => closed++)
+  // The page went away without a word.
+  net.offline.add('host')
+  host.peer.destroy()
+  await wait(100)
+  net.offline.delete('host')
+  const again = end(net, 'host', { host: true })
+  await until(() => closed)
+  assert.ok(!b.open)
+  guest.dial({ me: 'm'.repeat(32), slot: 2 })
+  await until(() => guest.link.open && again.links.length)
+  assert.equal(again.links[0].metadata.slot, 2)
+  guest.peer.destroy()
+  again.peer.destroy()
+})
+
+test('nobody there, no server and no road each have their own reason', async () => {
+  // Nobody hosts this invite.
+  let net = internet(), guest = end(net, 'guest')
+  await until(() => guest.peer.open)
+  guest.dial()
+  await until(() => guest.errors.length)
+  assert.deepEqual(guest.errors, ['peer-unavailable'])
+  guest.peer.destroy()
+  // No server answers this guest at all.
+  net = internet()
+  net.offline.add('guest')
+  net.close()
+  guest = end(net, 'guest')
+  await until(() => guest.errors.length)
+  assert.deepEqual(guest.errors, ['network'])
+  guest.peer.destroy()
+  // The friend was found through PeerJS, but no road leads there.
+  net = internet()
+  net.close()
+  net.strict.add('host')
+  const host = end(net, 'host', { host: true })
+  guest = end(net, 'guest')
+  await until(() => host.peer.open && guest.peer.open)
+  guest.dial()
+  let closed = 0
+  guest.link.on('close', () => closed++)
+  await until(() => closed)
+  assert.equal(guest.link.why, 'direct')
+  guest.peer.destroy()
+  host.peer.destroy()
+})
+
+test('both sides know which build of the page the other has', async () => {
+  const net = internet(), host = end(net, 'host', { host: true, page: 'new' }), guest = end(net, 'guest', { page: 'older' })
+  await until(() => host.peer.open && guest.peer.open)
+  guest.dial()
+  await until(() => guest.link.open && host.links.length)
+  assert.equal(host.links[0].page, 'older')
+  assert.equal(guest.link.page, 'new')
+  host.peer.destroy()
+  guest.peer.destroy()
+})

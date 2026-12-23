@@ -1,78 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
-import { meeting, meetingPeer, brokers } from '../src/meeting.js'
+import { meeting, brokers, talk } from '../src/meeting.js'
+import { walkPeer } from '../src/walkPeer.js'
+import { Cloud, townSquare, until, wait } from './coopNetwork.mjs'
 
-const wait = ms => new Promise(done => setTimeout(done, ms))
-async function until(check, ms = 1500) {
-  for (const end = Date.now() + ms; !check(); await wait(4)) assert.ok(Date.now() < end, 'Timed out: ' + check)
-}
 const secret = '0123456789abcdef'.repeat(2)
 const offer = { type: 'OFFER', dst: 'host', payload: { connectionId: 'c1', sdp: { type: 'offer', sdp: 'v=0 203.0.113.7' }, metadata: { me: 'я' } } }
 const address = (n, connectionId = 'c1') => ({ connectionId, candidate: { candidate: 'candidate:' + n } })
 
-// Enough of an MQTT broker for the walk, with everything that passes through it.
-function townSquare({ pieces = false } = {}) {
-  const topics = new Map(), overheard = [], square = { overheard, topics, down: false, opened: 0 }
-  square.Socket = class {
-    readyState = 0
-    constructor(url, protocol) {
-      assert.equal(protocol, 'mqtt')
-      square.opened++
-      setTimeout(() => {
-        if (square.down) return this.close()
-        this.readyState = 1
-        this.onopen?.()
-      }, 2)
-    }
-    receive(bytes) {
-      const parts = pieces ? Array.from(bytes, b => Uint8Array.of(b)) : [bytes]
-      for (const part of parts) setTimeout(() => this.readyState === 1 && this.onmessage?.({ data: part.buffer }), 1)
-    }
-    send(bytes) {
-      assert.equal(this.readyState, 1)
-      const kind = bytes[0]
-      let at = 1, size = 0
-      do size += (bytes[at] & 127) * 128 ** (at - 1)
-      while (bytes[at++] & 128)
-      assert.equal(bytes.length, at + size)
-      if (kind === 0x10) return this.receive(Uint8Array.of(0x20, 2, 0, 0))
-      const start = kind === 0x82 ? at + 2 : at
-      const end = start + 2 + bytes[start] * 256 + bytes[start + 1]
-      const topic = new TextDecoder().decode(bytes.slice(start + 2, end))
-      if (kind === 0x82) {
-        topics.set(topic, [...topics.get(topic) ?? [], this])
-        this.receive(Uint8Array.of(0x90, 3, bytes[at], bytes[at + 1], 0))
-      } else if (kind === 0x30) {
-        overheard.push({ topic, bytes })
-        for (const socket of topics.get(topic) ?? []) socket.receive(bytes.slice())
-      }
-    }
-    close() {
-      if (this.readyState === 3) return
-      this.readyState = 3
-      for (const [topic, list] of topics) topics.set(topic, list.filter(s => s !== this))
-      setTimeout(() => this.onclose?.(), 0)
-    }
-  }
-  return square
-}
-// PeerJS's server, as its client library shows it.
-class Cloud extends EventEmitter {
-  said = []
-  starts = 0
-  constructor(answer) {
-    super()
-    this.answer = answer
-  }
-  start(id) {
-    this.starts++
-    this.running = true
-    if (this.answer) setTimeout(() => this.running && this.answer(this, id), 2)
-  }
-  send(message) { this.said.push(message) }
-  close() { this.running = false }
-}
 // Its server passes messages on with their fields in another order.
 const turned = value => value && typeof value === 'object'
   ? Object.fromEntries(Object.entries(value).reverse().map(([k, v]) => [k, turned(v)])) : value
@@ -95,7 +30,7 @@ test('two walks meet through a broker when PeerJS turns them away', async t => {
     guest.line.send(offer)
     for (let i = 0; i < 5; i++) guest.line.send({ type: 'CANDIDATE', dst: 'host', payload: address(i) })
     await until(() => host.got.length === 7)
-    assert.deepEqual(host.got[1], { type: 'OFFER', src: 'guest', payload: offer.payload })
+    assert.deepEqual(host.got[1], { type: 'OFFER', src: 'guest', payload: { ...offer.payload, talk } })
     assert.deepEqual(host.got.slice(2).map(m => m.payload.candidate.candidate), [0, 1, 2, 3, 4].map(n => 'candidate:' + n))
     host.line.send({ type: 'ANSWER', dst: 'guest', payload: { connectionId: 'c1', sdp: 'yes' } })
     await until(() => guest.got.length === 2)
@@ -139,7 +74,7 @@ test('messages that come by every way are used once and in a working order', asy
   guest.line.send(offer)
   assert.equal(guest.cloud.said.length, 1)
   await until(() => host.got.length > 1)
-  host.cloud.emit('message', { type: 'OFFER', src: 'guest', payload: turned(offer.payload) })
+  host.cloud.emit('message', { type: 'OFFER', src: 'guest', payload: turned({ ...offer.payload, talk }) })
   guest.line.send({ type: 'CANDIDATE', dst: 'host', payload: address(1) })
   guest.line.send({ type: 'CANDIDATE', dst: 'host', payload: address(2) })
   await until(() => host.got.length === 4)
@@ -236,7 +171,7 @@ test('PeerJS still has the parts this stands on', async () => {
   const { Peer, util } = await import('../node_modules/peerjs/dist/bundler.mjs')
   // Node has no WebRTC, and PeerJS will not start without it.
   util.supports.data = true
-  for (const part of ['_createServerConnection', '_handleMessage', 'emitError', 'disconnect']) assert.equal(typeof Peer.prototype[part], 'function', part)
+  for (const part of ['_createServerConnection', '_handleMessage', 'connect', 'destroy']) assert.equal(typeof Peer.prototype[part], 'function', part)
   let options
   class Watched extends Peer {
     constructor(id, given) {
@@ -250,13 +185,12 @@ test('PeerJS still has the parts this stands on', async () => {
     close() {}
   }
   try {
-    const peer = meetingPeer(Watched, 'kuz1-test', { id: 'kuz1-test', key: secret })
-    assert.equal(new URL(asked[0]).hostname, '0.peerjs.com')
-    await until(() => asked.length === 1 + brokers.length)
-    assert.deepEqual(asked.slice(1), brokers)
+    const peer = walkPeer(Watched, 'kuz1-test', { id: 'kuz1-test', key: secret })
+    assert.deepEqual(asked.slice(0, 2), brokers)
+    assert.equal(new URL(asked[2]).hostname, '0.peerjs.com')
     const seen = []
     peer.on('open', id => seen.push(id))
-    peer._handleMessage({ type: 'OPEN' })
+    peer.inner._handleMessage({ type: 'OPEN' })
     assert.deepEqual(seen, ['kuz1-test'])
     assert.ok(options.config.iceServers.length)
     peer.destroy()

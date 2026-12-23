@@ -231,12 +231,13 @@ export function readConditionsMessage(text, full) {
 const guestSlots = Array.from({ length: partySize - 1 }, (_, i) => i + 1)
 // How long to keep trying an invite after a refresh or a dropped connection.
 const patience = 90000
+const wayMarks = { direct: 'd', server: 's', searching: 'w' }
 // The name each television of the flat has in a message.
 const channels = { tv: 'study', lounge: 'lounge' }
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onTea, teaNow, onDoor, onDoors, doorsNow, onCats }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onTea, teaNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld }) {
   let room = null
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
@@ -313,6 +314,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     if (r) {
       clearInterval(r.timer)
       clearTimeout(r.wait)
+      if (farewell) r.peer?.farewell?.(farewell)
       if (farewell) for (const { conn } of r.links.values()) if (conn.open) conn.send(farewell)
       r.peer?.destroy()
     }
@@ -355,6 +357,26 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       r.wait = setTimeout(connect, Math.min(5000, 1200 + 600 * r.tries++))
     }
 
+    // How each friend is connected. Guests only know their own way to the
+    // host, so the host tells them about the others.
+    r.ways = ''
+    function tellWays() {
+      if (!active()) return
+      const known = new Map()
+      for (const { id, conn } of r.links.values()) known.set(id, { way: conn.way ?? 'direct', old: !!conn.old, page: conn.page })
+      if (host) {
+        r.ways = Array.from(known, ([id, { way, old }]) => id + (old ? 'o' : wayMarks[way])).join('')
+        // Older pages have only one way and would not understand.
+        for (const { ready, conn, standing } of r.links.values()) {
+          if (!ready || !conn.lasting || standing.get('ways') === r.ways) continue
+          conn.send('ways ' + r.ways)
+          standing.set('ways', r.ways)
+        }
+      } else for (const [, id, mark] of r.ways.matchAll(/(\d)(.)/g)) {
+        if (+id !== r.slot) known.set(+id, { way: Object.keys(wayMarks).find(way => wayMarks[way] === mark) ?? 'direct', old: mark === 'o' })
+      }
+      onWays?.(known)
+    }
     function drop(link, reason = 'lost') {
       if (!active() || r.links.get(link.id) !== link) return
       r.links.delete(link.id)
@@ -373,6 +395,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (sent.delete(link.id) && conn.open) conn.send('left ' + link.id)
       }
       removed?.(link.id)
+      tellWays()
       if (!r.links.size) {
         r.started = Date.now()
         status(r.peer.open ? 'waiting' : 'connecting')
@@ -387,7 +410,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (!active() || conn.serialization !== 'raw') return conn.close()
       let link, rejected = false, found = false
       const live = () => active() && r.peer === peer && (host || r.conn === conn)
-      const timeout = setTimeout(() => conn.close(), 15000)
+      const timeout = setTimeout(() => conn.close(), conn.lasting ? 40000 : 15000)
       function reject(reason) {
         rejected = true
         if (conn.open) conn.send(reason)
@@ -423,7 +446,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           clearTimeout(timeout)
           link = { id, conn, me: conn.metadata?.me, lastSeen: Date.now(), ready: false, sendConditions: host && !!conditions, sendTV: new Set(Object.keys(channels)), sent: new Map(), standing: new Map() }
           r.links.set(id, link)
+          conn.on('way', () => r.links.get(id) === link && tellWays())
           status('connected')
+          tellWays()
           if (host) pump()
           return
         }
@@ -581,6 +606,12 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (seed > 0xffffffff || Math.abs(x) > 4000 || Math.abs(z) > 4000) return
           r.nextBolt = Date.now() + 3000
           onLightning?.({ x, z, seed })
+          return
+        }
+        if (data.startsWith('ways ')) {
+          if (host || !/^ways (?:[1-9][dsow])*$/.test(data)) return
+          r.ways = data.slice(5)
+          tellWays()
           return
         }
         // Only the host can attribute a message to another player.
@@ -779,6 +810,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           for (const text of angelNews?.() ?? []) conn.send('angel ' + text)
           if (doorsNow) conn.send('doors ' + doorsNow())
           if (teaNow) conn.send('tea ' + teaNow())
+          tellWays()
         }
         receive(pose, !host && first && !r.back, source)
         if (first && !host) pump()
@@ -787,7 +819,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         clearTimeout(timeout)
         if (!live()) return
         if (link) drop(link)
-        else if (!host) fail(found ? 'direct' : 'lost')
+        else if (!host) fail(conn.why ?? (found ? 'direct' : 'lost'))
       }
       // Both sides know each other’s addresses. Only the networks between can stop them.
       conn.on('iceStateChanged', () => { found = true })
@@ -816,7 +848,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       for (const link of r.links.values()) {
         link.forwarded = null
         link.earlyAction = false
-        if (now - link.lastSeen > (link.ready ? 35000 : 15000)) {
+        if (now - Math.max(link.lastSeen, link.conn.heard ?? 0) > (link.conn.lasting ? link.conn.patience : link.ready ? 35000 : 15000)) {
           drop(link)
           continue
         }
@@ -875,7 +907,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (!r.links.size && ['connecting', 'returning'].includes(r.state) && now - r.started > 24000) return fail('offline')
       if (r.state === 'returning' && now > r.until) return fail('expired')
       // The host may not be back yet, and nobody says so. Knock until they answer.
-      if (r.state === 'returning' && r.conn && peer.open && now - r.started > 2000 && !r.conn.peerConnection?.remoteDescription) dial(peer)
+      // Lasting links do that themselves.
+      if (r.state === 'returning' && r.conn && !r.conn.lasting && peer.open && now - r.started > 2000 && !r.conn.peerConnection?.remoteDescription) dial(peer)
       if (peer.disconnected && !peer.destroyed && now - r.lastTry > 4000) {
         r.lastTry = now
         try {
@@ -914,6 +947,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       })
       peer.on('connection', (conn) => (host && live() ? attach(conn, peer) : conn.close()))
       peer.on('call', (call) => call.close())
+      peer.on('old', () => live() && onOld?.())
       peer.on('error', (err) => {
         if (!live() || r.links.size) return
         if (host && err.type === 'network' && r.state === 'waiting') return
@@ -1081,6 +1115,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     wave: () => broadcast('wave'),
     sign: (what, to) => broadcast('sign ' + what + (to === undefined ? '' : ' ' + to), 0, true),
     get slot() { return room?.slot ?? 0 },
+    // What has gone through each server.
+    get servers() { return room?.peer?.line?.list.map(({ name, open, parcels, bytes }) => ({ name, open, parcels, bytes })) },
     get active() { return !!room },
   }
 }
