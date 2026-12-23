@@ -340,7 +340,6 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
           gl_Position=vec4(2.,2.,2.,1.);return;
         }
         kind=species.x;
-        bare=leafless(base,species,season);
         if(sprig && leavesOnly(species.w) && bare>.5){
           gl_Position=vec4(2.,2.,2.,1.);return;
         }
