@@ -4443,8 +4443,8 @@ test('every tile of ground keeps the shader details of the places on it', () => 
   const places = findPlaces(glsl)
   assert.deepEqual(places.map((p) => p.box), [[10, 30, -20, 20], [-90.5, -60, -8, 0], [40, Infinity, -Infinity, Infinity]])
   // The texture coordinates behind `town` start at the south-west corner of the ground.
-  const ground = readFileSync(new URL('../src/landscape.js', import.meta.url), 'utf8')
-  assert.ok(ground.includes('uv[k * 2 + 1] = 1 - z / (dim - 1)') && ground.includes('vec2 town=m-vec2(2800.);'))
+  const [ground, shapes] = ['landscape', 'groundTiles'].map(name => readFileSync(new URL(`../src/${name}.js`, import.meta.url), 'utf8'))
+  assert.ok(shapes.includes('uv[k * 2 + 1] = 1 - z / (dim - 1)') && ground.includes('vec2 town=m-vec2(2800.);'))
   const none = withPlaces(glsl, new Set())
   for (const kept of ['only a comment', 'd=3.', 'd=4.', 'd=5.', 'd=7.']) assert.ok(none.includes(kept), kept)
   for (const cut of ['d=1.', 'd=2.', 'd=6.']) assert.ok(!none.includes(cut), cut)

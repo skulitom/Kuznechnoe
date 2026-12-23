@@ -46,6 +46,7 @@ import { findPond } from './forestPondPlan.js'
 import { waterLilies } from './waterLilies.js'
 import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
+import { groundCrew } from './groundCrew.js'
 import { graniteField } from './granite.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
 import { ridgeCulling } from './ridgeCulling.js'
@@ -218,14 +219,16 @@ export async function createWorld(canvas, townData, progress) {
   const overcast = { value: 0 }
   const climate = atmosphere()
   const dome = sky(scene, overcast, season, climate)
-  const roads = roadIndex([...data.roads, ...hillPaths, ...yardTracks, ...shopWalks])
+  const paved = [...data.roads, ...hillPaths, ...yardTracks, ...shopWalks]
+  const roads = roadIndex(paved)
   yardGrade(raw, H, roads)
   const easternTracks = roadIndex(data.roads.filter(([line]) => woodlandRoad(line)))
   const streams = channels(data, H, roads)
+  const ground = groundCrew(data, paved, raw, streams, small || window.bundledAssets ? null : undefined)
   await breathe()
   const tracks = snowTracks()
   const shade = treeShade()
-  const tiles = turf(scene, raw, grass, season, assets, cover, streams, data.infill, tracks, shade)
+  const { samples, lay } = turf(scene, raw, grass, season, assets, cover, tracks, shade)
   // In each pause from here on, send the graphics card one picture that is
   // ready. Two are for the shelves of a shop that is furnished later on.
   const shelved = [assets.lemonade, assets.korochki]
@@ -241,7 +244,7 @@ export async function createWorld(canvas, townData, progress) {
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile')
   // Start the expensive terrain programs while the CPU builds the town.
   if (parallel) {
-    for (const tile of tiles) {
+    for (const tile of samples) {
       materials.prepare(tile.material)
       output.prepare(tile.material)
       renderer.compile(tile, camera, scene)
@@ -310,6 +313,7 @@ export async function createWorld(canvas, townData, progress) {
   const trackBerries = plantQuarryWood({ H, plants, marsh: ofKind(3), scrub: ofKind(2), blocked: (x, z, gap) => roads.blocked(x, z, null, gap) })
   await landscape.ready()
   await progress.stage('forest')
+  lay(await ground.now())
   const surface = document.createElement('canvas')
   surface.width = surface.height = 1401
   // Read from memory. A canvas on the GPU would wait for every queued upload.

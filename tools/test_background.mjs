@@ -1,7 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { breathe } from '../src/frameBudget.js'
+import { groundCrew } from '../src/groundCrew.js'
+import { buffersOf, groundTiles } from '../src/groundTiles.js'
+import { sampler } from '../src/paving.js'
+import { roadIndex } from '../src/roads.js'
 import { quickSheets, upend } from '../src/sheetUpload.js'
+import { channels } from '../src/streams.js'
+
+const read = path => readFileSync(new URL('../public/' + path, import.meta.url))
 
 test('a pause lets waiting messages in, and pauses end in the order they began', async t => {
   // The page keeps its channel for good. Here an open one would keep the test running.
@@ -68,4 +76,58 @@ test('only a painted sheet in memory is read, and only where the browser reads t
   quickSheets(noisy, () => false)
   send(noisy, kept)
   assert.equal(noisy.sent[0][0], kept)
+})
+
+const terrain = read('geo/height.bin')
+const town = JSON.parse(read('geo/town.json'))
+const heights = new Int16Array(terrain.buffer.slice(terrain.byteOffset, terrain.byteOffset + terrain.byteLength))
+const plan = channels(town, sampler(heights), roadIndex(town.roads))
+const shaped = groundTiles(heights, plan, town.infill)
+
+test('the ground is whole: tiles meet at their edges and every list of faces stays inside its tile', () => {
+  assert.equal(shaped.length, 14 * 14)
+  const side = (Math.sqrt(heights.length) - 1) / 14 + 1
+  const corner = (tile, row, col) => [...tile.position.slice((row * side + col) * 3, (row * side + col) * 3 + 3)]
+  for (let i = 0; i < shaped.length; i++) {
+    const tile = shaped[i], points = tile.position.length / 3
+    assert.ok(tile.normal.length === points * 3 && tile.uv.length === points * 2 && (!tile.fill || tile.fill.length === points * 4))
+    assert.ok(!tile.index || tile.wet.length === points, 'a tile with its own faces knows where it is wet')
+    for (const list of [tile.index, ...tile.banks.map(bank => bank.index)]) if (list) assert.ok(list.every(k => k < points))
+    if (i % 14 < 13 && !tile.index && !shaped[i + 1].index) for (const row of [0, side >> 1, side - 1])
+      assert.deepEqual(corner(tile, row, side - 1), corner(shaped[i + 1], row, 0))
+  }
+  assert.ok(shaped.some(tile => tile.index) && shaped.some(tile => !tile.index))
+  assert.equal(shaped.filter(tile => tile.fill).length, 6)
+})
+
+test('tiles go over without a copy, each piece of memory once', () => {
+  const buffers = buffersOf(shaped)
+  assert.equal(new Set(buffers).size, buffers.length)
+  const [copy] = [structuredClone(shaped.slice(0, 2), { transfer: [] })]
+  const moved = structuredClone(copy, { transfer: buffersOf(copy) })
+  assert.equal(copy[0].position.length, 0)
+  assert.deepEqual(moved[0].position, shaped[0].position)
+})
+
+test('the page shapes the ground itself when no worker answers', async t => {
+  globalThis.Worker ??= class {}
+  const data = { lakes: [], streams: [], waterways: [], infill: town.infill }
+  const plain = { carve: () => null }, small = heights.slice(0, 29 * 29)
+  const own = groundTiles(small, plain, town.infill)
+  const crew = act => {
+    const worker = { postMessage(message) { this.sent = message; act?.(this) }, terminate() { this.gone = true } }
+    return { worker, work: groundCrew(data, ['road'], small, plain, () => worker) }
+  }
+  const good = crew(worker => queueMicrotask(() => worker.onmessage({ data: 'tiles' })))
+  assert.equal(await good.work.now(), 'tiles')
+  assert.ok(good.worker.gone)
+  assert.deepEqual(good.worker.sent, [{ ...data, roads: ['road'] }, small])
+  assert.equal(small.length, 29 * 29, 'the page still needs the heights')
+  const broken = crew(worker => queueMicrotask(() => worker.onerror(new Error('blocked'))))
+  assert.deepEqual(await broken.work.now(), own)
+  const silent = crew()
+  assert.deepEqual(await silent.work.now(5), own)
+  assert.ok(broken.worker.gone && silent.worker.gone)
+  assert.deepEqual(await groundCrew(data, [], small, plain, () => { throw new Error('not allowed') }).now(), own)
+  assert.deepEqual(await groundCrew(data, [], small, plain, null).now(), own)
 })

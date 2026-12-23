@@ -8,9 +8,8 @@ import { byYard } from './novYards.js'
 import { waterVisibility, reuseReflection, spareView } from './waterVisibility.js'
 import { snowPrints, winterSand, winterIce } from './lakeWinter.js'
 import { shoreOpening, beachClearing, shoreSurface, sandTrack } from './shoreAccess.js'
-import { pathDistance, sandDistance, sedgeDistance, stripDistance } from './ridgeClearings.js'
-import { thicketDistance } from './churchThicket.js'
-import { ridgeHeight, basinDistance, pineDistance } from './eastRidge.js'
+import { pathDistance } from './ridgeClearings.js'
+import { ridgeHeight } from './eastRidge.js'
 import { gritShader, eastSurface, parishSoil, noise } from './stoneSurface.js'
 import { bogLevel } from './volkovskoye.js'
 import { runningWater } from './streams.js'
@@ -102,7 +101,7 @@ function terrainIndex(n, stride) {
     }
   return new T.Uint16BufferAttribute(indices, 1)
 }
-export function turf(scene, heights, ground, season, assets, cover, streams, infill, tracks, shade) {
+export function turf(scene, heights, ground, season, assets, cover, tracks, shade) {
   const dim = Math.sqrt(heights.length),
     cell = 5600 / (dim - 1),
     n = (dim - 1) / 14
@@ -638,72 +637,31 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
     }
     return mat
   })
-  // Most tiles have no infill. Share their zero mask on the CPU and GPU.
+  // Most tiles have neither infill nor banks. Share their zeros on the CPU and GPU.
   const blank = new T.BufferAttribute(new Uint8Array(4 * (n + 1) ** 2), 4, true)
-  const samples = []
-  for (let row = 0; row < 14; row++)
-    for (let col = 0; col < 14; col++) {
-      const g = new T.BufferGeometry(),
-        count = (n + 1) ** 2
-      const positions = new Float32Array(count * 3),
-        uv = new Float32Array(count * 2),
-        normals = new Float32Array(count * 3)
-      const normal = new T.Vector3()
-      for (let j = 0; j <= n; j++)
-        for (let i = 0; i <= n; i++) {
-          const x = col * n + i,
-            z = row * n + j,
-            q = z * dim + x,
-            k = j * (n + 1) + i
-          positions[k * 3] = x * cell - 2800
-          positions[k * 3 + 1] = heights[q] * 0.01
-          positions[k * 3 + 2] = z * cell - 2800
-          uv[k * 2] = x / (dim - 1)
-          uv[k * 2 + 1] = 1 - z / (dim - 1)
-          normal
-            .set(
-              (heights[q - 1] ?? 0) - (heights[q + 1] ?? 0),
-              cell * 200,
-              (heights[q - dim] ?? 0) - (heights[q + dim] ?? 0),
-            )
-            .normalize()
-            .toArray(normals, k * 3)
-        }
-      g.setAttribute('position', new T.BufferAttribute(positions, 3))
-      g.setAttribute('normal', new T.BufferAttribute(normals, 3))
-      g.setAttribute('uv', new T.BufferAttribute(uv, 2))
-      const banks = []
-      const near = streams.carve(row, col, g, fine, banks)
-      const grid = g.attributes.position
-      // Four local masks in the same four bytes as a single float. Interpolate
-      // on the ground mesh so the trails follow the slope without decals.
-      const mapped = (col === 10 || col === 11) && row >= 6 && row <= 8
-      const mask = !mapped && grid.count === blank.count ? blank :
-        new T.BufferAttribute(new Uint8Array(grid.count * 4), 4, true)
-      if (mapped) {
-        const fill = mask.array
-        const pack = (t) => Math.round(255 * clamp(t, 0, 1))
-        for (let k = 0; k < grid.count; k++) {
-          const x = grid.getX(k),
-            z = grid.getZ(k)
-          fill[4 * k] = pack((Math.max(basinDistance(infill, x, z), pineDistance(x, z)) + 4) / 9)
-          fill[4 * k + 1] = pack((Math.max(stripDistance(x, z), sedgeDistance(x, z)) + 5) / 10)
-          fill[4 * k + 2] = pack((thicketDistance(x, z) + 5) / 10)
-          // Feet and tyres wear the ground a little beyond the drawn tracks.
-          fill[4 * k + 3] = pack(1 - Math.min(sandDistance(x, z), pathDistance(x, z) + 2.1) / 6)
-        }
-      }
-      g.setAttribute('fillDepth', mask)
+  const dry = new T.BufferAttribute(new Float32Array((n + 1) ** 2), 1)
+  const boxOf = ([x, y, z, u, v, w]) => new T.Box3(new T.Vector3(x, y, z), new T.Vector3(u, v, w))
+  // Lay the tiles once their shapes are known. See groundTiles.js.
+  function lay(shapes) {
+    shapes.forEach((shape, i) => {
+      const row = Math.floor(i / 14), col = i % 14
+      const g = new T.BufferGeometry()
+      const points = shape.position.length / 3
+      g.setAttribute('position', new T.BufferAttribute(shape.position, 3))
+      g.setAttribute('normal', new T.BufferAttribute(shape.normal, 3))
+      g.setAttribute('uv', new T.BufferAttribute(shape.uv, 2))
+      g.setAttribute('wet', shape.wet ? new T.BufferAttribute(shape.wet, 1) : dry)
+      g.setAttribute('fillDepth', shape.fill || points !== blank.count ? new T.BufferAttribute(shape.fill ?? new Uint8Array(points * 4), 4, true) : blank)
+      const near = shape.index ? new T.BufferAttribute(shape.index, 1) : fine
       g.setIndex(near)
       g.userData.full = near
-      g.computeBoundingSphere()
-      const program = uses[row * 14 + col], m = new T.Mesh(g, grounds[program])
-      g.computeBoundingBox()
+      g.boundingSphere = new T.Sphere(new T.Vector3(...shape.sphere), shape.sphere[3])
+      g.boundingBox = boxOf(shape.box)
+      const m = new T.Mesh(g, grounds[uses[i]])
       cullByBox(m, g.boundingBox)
       m.matrixAutoUpdate = false
       // The costliest surface to shade goes after everything that stands on it.
       m.renderOrder = 50
-      samples[program] ??= m
       m.receiveShadow = true
       const reach = row <= 4 && col >= 6 && col <= 10 ? 1800 : 1150
       m.onBeforeRender = (_, scene, camera) => {
@@ -716,24 +674,25 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       scene.add(m)
       // Reuse the tile's vertex buffers. At the exact same distance the
       // coarse index covers the entire tile, including these cut-outs.
-      for (const { box, index } of banks) {
-        const part = new T.BufferGeometry()
+      for (const bank of shape.banks) {
+        const part = new T.BufferGeometry(), box = boxOf(bank.box), index = new T.BufferAttribute(bank.index, 1)
         for (const [name, attr] of Object.entries(g.attributes)) part.setAttribute(name, attr)
         part.setIndex(index)
         part.boundingBox = box
         part.boundingSphere = box.getBoundingSphere(new T.Sphere())
-        const bank = new T.Mesh(part, m.material)
-        bank.matrixAutoUpdate = false
-        bank.renderOrder = m.renderOrder
-        bank.receiveShadow = true
-        cullByBox(bank, box)
-        bank.onBeforeRender = (_, scene, camera) => {
+        const mesh = new T.Mesh(part, m.material)
+        mesh.matrixAutoUpdate = false
+        mesh.renderOrder = m.renderOrder
+        mesh.receiveShadow = true
+        cullByBox(mesh, box)
+        mesh.onBeforeRender = (_, scene, camera) => {
           if (part.drawRange.count > 0 && part.drawRange.count < index.count) return // one-triangle warm-up
           part.drawRange.count = camera.position.distanceTo(g.boundingSphere.center) >= reach ? 0 : index.count
         }
-        scene.add(bank)
+        scene.add(mesh)
       }
-    }
+    })
+  }
   // Continue the landscape into haze beyond the edge of the survey.
   const band = new T.BufferGeometry(),
     positions = [],
@@ -771,8 +730,13 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
   band.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   band.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   scene.add(new T.Mesh(band, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })))
-  // One tile for each program, so they can start compiling early.
-  return samples.filter(Boolean)
+  // A small square for each program, so they can start compiling early.
+  const samples = grounds.map(material => {
+    const m = new T.Mesh(new T.PlaneGeometry(), material)
+    m.receiveShadow = true
+    return m
+  })
+  return { samples, lay }
 }
 
 // Fractal cirrus, haze at the horizon and a warm directional glow.
