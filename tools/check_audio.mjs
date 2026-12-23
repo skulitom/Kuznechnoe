@@ -15,7 +15,7 @@ import { doorGain, doorKinds, doorSound } from '../src/doorAudio.js'
 import { callKinds, callSound, callWatch } from '../src/farCalls.js'
 import { footing } from '../src/footing.js'
 import { gust } from '../src/soundStage.js'
-import { dice, limited, limitRange } from '../src/synth.js'
+import { bandpass, dice, limited, limitRange } from '../src/synth.js'
 
 const town = eastMap(JSON.parse(readFileSync('dist/geo/town.json')))
 const mix = natureMap(town), humsAt = humMap(town), underfoot = footing(town)
@@ -35,6 +35,36 @@ function decode(name, channels) {
   )
   return new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4)
 }
+
+// Moving air has no pitch. A narrow band that stands out from its neighbours,
+// in any second, sounds like wind blowing down a pipe.
+function hollow(samples) {
+  const tones = Array.from({ length: 41 }, (_, i) => 160 * 2 ** (i / 9))
+  const seconds = Math.floor(samples.length / rate)
+  const levels = tones.map(hertz => {
+    const band = bandpass(hertz, 14, rate), energy = new Float64Array(seconds)
+    for (let i = 0; i < seconds * rate; i++) energy[Math.floor(i / rate)] += band(samples[i]) ** 2 / hertz
+    return energy.map(e => 10 * Math.log10(e + 1e-15))
+  })
+  let most = 0
+  for (let t = 0; t < seconds; t++) for (let i = 3; i < tones.length - 3; i++)
+    most = Math.max(most, levels[i][t] - Math.max(levels[i - 3][t], levels[i + 3][t]))
+  return most
+}
+for (const name of ['wind', 'frost', 'leaves', 'reeds']) {
+  const most = hollow(decode(name, 1))
+  console.log(name, 'narrow tones at most', most.toFixed(1), 'dB')
+  assert.ok(most < 4, `${name} sounds hollow`)
+}
+// Winter air is dark. Hiss on top of it sounds like static.
+const hiss = name => {
+  const samples = decode(name, 1), energy = hertz => {
+    const band = bandpass(hertz, 1.4, rate)
+    return samples.reduce((sum, v) => sum + band(v) ** 2, 0)
+  }
+  return 10 * Math.log10((energy(4000) + energy(8000)) / (energy(360) + energy(720)))
+}
+assert.ok(hiss('frost') < hiss('wind'), `winter air hisses: ${hiss('frost').toFixed(1)} dB`)
 
 const snow = decode('snow', 1)
 const slot = rate * snowSeconds

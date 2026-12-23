@@ -1,3 +1,5 @@
+import { nearSlab } from './beachStone.js'
+
 // Centres of the parking area, its two mouths and the sandy opening
 // behind the fence. Keep the planting and ground material in agreement.
 export const patches = [
@@ -12,6 +14,7 @@ export const patches = [
 ]
 
 export function beachClearing(x, z, margin = 0) {
+  if (nearSlab(x, z, 1.5 + margin)) return true
   if (x < -841 || x > -788 || z < -1601 || z > -1528) return false
   return patches.some(([a, b, rx, rz]) => ((x - a) / (rx + margin)) ** 2 + ((z - b) / (rz + margin)) ** 2 < 1)
 }

@@ -1,0 +1,96 @@
+import { walkers } from './partyPlayers.js'
+
+const { sin, cos, hypot, abs, min, max, PI } = Math
+const limit = (v, end) => max(-end, min(end, v))
+
+// Three uprights carry a high bar and a low one, just west of the volleyball
+// court. Heights and spans come from the winter panoramas of 2017.
+export const beachBar = {
+  at: [-832.2, -1539.15], angle: 2.48,
+  posts: [[-1.5, 2.4], [0, 2.86], [1.85, 2.8]],
+  rails: [{ from: -1.5, to: 0, height: 1.89 }, { from: 0, to: 1.85, height: 2.62 }],
+}
+export function barPoint(u, v = 0, { at: [x, z], angle } = beachBar) {
+  return [x + cos(angle) * u - sin(angle) * v, z + sin(angle) * u + cos(angle) * v]
+}
+export function barRows(terrain, frame = beachBar) {
+  const base = terrain(...frame.at)
+  return frame.rails.map(({ from, to, height }) => {
+    const [x, z] = barPoint((from + to) / 2, 0, frame)
+    return { x, z, a: frame.angle, width: to - from, y: base + height }
+  })
+}
+
+// Straight arms put the eyes half a metre below the bar. At the top the chin
+// is just over it.
+export const hangDrop = 0.5, pullHeight = 0.58
+export const barAhead = 0.3
+const eye = 1.77, handSpread = 0.23
+const up = 0.72, hold = 0.16, down = 0.86
+export const pullTime = up + hold + down
+const ease = t => t * t * (3 - 2 * t)
+export const pullAt = t => t <= 0 || t >= pullTime ? 0
+  : t < up ? ease(t / up) : t < up + hold ? 1 : ease((pullTime - t) / down)
+
+// The nearest place on a bar within reach of somebody standing below it.
+export function findBar(rows, s, surface, other) {
+  if (s.mode !== 'walk' || s.target || s.seat || s.hang || s.jump || s.swimming || s.wading || s.onIce) return
+  const range = 1.05
+  let nearest, closest = Infinity
+  for (const { x, z, a, width, y } of rows) {
+    const dx = s.x - x, dz = s.z - z
+    if (abs(dx) > 4 || abs(dz) > 4) continue
+    const c = cos(a), t = sin(a)
+    const along = dx * c + dz * t, across = dz * c - dx * t
+    if (hypot(limit(along, width / 2) - along, across) > range) continue
+    // Two people fit side by side on the high bar and one on the low bar.
+    const taken = walkers(other).flatMap(p => {
+      const ox = p.x - x, oz = p.z - z
+      return p.hang && abs(oz * c - ox * t) < 0.5 ? [ox * c + oz * t] : []
+    })
+    const u = (width > 1.7 ? [-width / 4, width / 4] : [0]).filter(v => taken.every(w => abs(v - w) > 0.6))
+      .sort((p, q) => abs(p - along) - abs(q - along))[0]
+    if (u == null) continue
+    const d = hypot(along - u, across)
+    if (d >= closest || d > 0.5 && dx * sin(s.yaw) + dz * cos(s.yaw) < 0.25 * d) continue
+    const side = across < 0 ? -1 : 1
+    const spot = { x: x + u * c - side * barAhead * t, z: z + u * t + side * barAhead * c }
+    const ground = surface(spot.x, spot.z)
+    const rise = y - ground
+    if (rise < 1.5 || rise > 3.05) continue
+    const yaw = (side > 0 ? 0 : PI) - a
+    nearest = {
+      ...spot, y, yaw: Math.atan2(sin(yaw), cos(yaw)),
+      // Bend the knees where the bar is too low for straight legs.
+      crouch: limit(max(0, ground + 0.06 - (y - hangDrop - eye)), 0.67),
+      time: 0, count: 0, again: false, lift: 0,
+    }
+    closest = d
+  }
+  return nearest
+}
+// Height of the soles.
+export const hangFeet = ({ y, lift, crouch }) => y - hangDrop - eye + crouch + pullHeight * lift
+
+// One press is one pull-up. A press on the way down carries on into the next.
+export function startPull(hang) {
+  if (!hang.time) hang.time = 1e-6
+  else if (hang.time > up) hang.again = true
+}
+export function advancePull(hang, dt) {
+  if (!hang.time) return false
+  const before = hang.time
+  hang.time += dt
+  if (before < up && hang.time >= up) hang.count++
+  if (hang.time >= pullTime) {
+    hang.time = hang.again ? hang.time - pullTime + 1e-6 : 0
+    hang.again = false
+  }
+  hang.lift = pullAt(hang.time)
+  return true
+}
+// Both hands on the bar, from the left one to the right one.
+export function handsOnBar({ x, y, z, yaw }, spread = handSpread) {
+  const fx = -sin(yaw), fz = -cos(yaw)
+  return [-1, 1].map(side => ({ side, x: x + fx * barAhead - fz * spread * side, y, z: z + fz * barAhead + fx * spread * side }))
+}

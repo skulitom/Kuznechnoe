@@ -81,6 +81,7 @@ import { pointView } from './pointView.js'
 import { landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
+import { gripView } from './gripView.js'
 import { neighbourhoodCats } from './cats.js'
 import { skipEmpty, skipHidden, skipStill } from './stillScene.js'
 import { drawOrder } from './drawOrder.js'
@@ -432,7 +433,7 @@ export async function createWorld(canvas, townData, progress) {
     }
   }
   const tv = television(scene, camera), visitors = []
-  let showWave, showPoints, stampWild, burned
+  let showWave, showPoints, showGrip, stampWild, burned
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   // What is seen at a spot on the screen, or in the middle of the view.
   function sight(at) {
@@ -495,8 +496,12 @@ export async function createWorld(canvas, townData, progress) {
       const motion = tremor(blast)
       if (motion) {
         camera.translateX(motion.x)
+        camera.translateZ(motion.z)
         camera.position.y += motion.y
-        camera.rotateX(motion.pitch)
+        // Binoculars would blow the same shake up out of all proportion.
+        const steady = Math.min(1, Math.sqrt(fov / 60))
+        camera.rotateY(steady * motion.yaw)
+        camera.rotateX(steady * motion.pitch)
         camera.rotateZ(motion.roll)
       }
     }
@@ -514,6 +519,9 @@ export async function createWorld(canvas, townData, progress) {
     showCrackers(crackers, state)
     if (state.wave) showWave ??= waveView(camera)
     showWave?.(state.wave)
+    const hang = mode === 'walk' && !at ? state.hang : null
+    if (hang) showGrip ??= gripView(scene, camera)
+    showGrip?.(hang, slot)
     const marks = points?.marks ?? []
     if (marks.length) showPoints ??= pointView(scene, camera, distance, reduced)
     showPoints?.draw(marks, slot, innerHeight, mode === 'walk' ? points?.hand : null, time)

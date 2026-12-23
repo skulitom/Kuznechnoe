@@ -7,6 +7,7 @@ import { fluffLeft } from './dandelion.js'
 import { crackerKinds } from './crackerPlan.js'
 import { sparklerModel } from './sparklerView.js'
 import { jacketColor } from './partyPlayers.js'
+import { barAhead, hangDrop, pullHeight } from './pullUpBar.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // The origin is the soles when standing, the plank when seated and the
@@ -389,6 +390,18 @@ export function trailWalker(reduced = false) {
     fore.quaternion.slerpQuaternions(atRest[1], stretched[1], lift)
     return lift > .16
   }
+  // Hang from a bar with both hands. `bar` is its height above the soles and
+  // `lift` goes from straight arms to the chin over the bar. The figure's arms
+  // are a little short, so the body follows the hands.
+  function hangFrom(bar, lift) {
+    chest.rotation.x = -.05
+    hips.position.y = bar - .55 + .43 * lift - .499 - chest.position.y
+    hips.position.z = .2 - barAhead
+    for (const limb of limbs) {
+      target.set(limb.side * .26, bar - hips.position.y - chest.position.y, -.2).applyAxisAngle(across, .05)
+      reachFor(limb, target, aside.set(limb.side * .7, -1, .15))
+    }
+  }
   // Critically damped tracking of the latest 25 Hz sample. Integrate two
   // cascaded 20 ms filters together, without predicting through a wall.
   function track(target, dt) {
@@ -426,10 +439,10 @@ export function trailWalker(reduced = false) {
     }
     const dx = pos.x - x, dz = pos.z - z
     const blend = snap || instant ? 1 : 1 - Math.exp(-dt * 22)
-    const facing = p.seatYaw ?? p.yaw
+    const facing = p.seatYaw ?? p.hang?.[1] ?? p.yaw
     yaw += Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw)) * blend
     // Look around without rotating legs through the backrest.
-    const look = seated ? Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) : 0
+    const look = seated || p.hang ? Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) : 0
     head.rotation.y += (T.MathUtils.clamp(look, -1.24, 1.24) - head.rotation.y) * blend
     root.rotation.y = yaw
     const distance = snap ? 0 : Math.hypot(dx, dz)
@@ -627,6 +640,15 @@ export function trailWalker(reduced = false) {
         hand.rotation.set(0, 0.43, Math.PI + 0.17 * swing)
         hand.visible = lift > 0.16
         fist.visible = !hand.visible && !carrying
+      }
+    }
+    if (p.hang) {
+      const bar = p.y + p.hang[0] - pos.y
+      hangFrom(bar, T.MathUtils.clamp((hangDrop + 1.77 - p.crouch - bar) / pullHeight, 0, 1))
+      for (const { leg, shin, foot } of limbs) {
+        leg.rotation.x = .1 + bend
+        shin.rotation.x = -.24 - bend * 2
+        foot.rotation.x = -.3
       }
     }
     const pointing = !!aim && !wave && !carrying && !p.climbing && pointAt(limbs[1], aim)

@@ -1,5 +1,6 @@
 import { site } from './allotmentPlan.js'
 import { benchAngle, winterBeach } from './beach.js'
+import { slabs, slabSeats } from './beachStone.js'
 import { carPlan } from './carPlan.js'
 import { bench, parked } from './eastLayout.js'
 import { bench as officeBench } from './gagarinaCourt.js'
@@ -122,6 +123,11 @@ export function addLandings(data, terrain, add) {
     seat([x, z, benchAngle(x, z)], 2.04, 0.492, 0.487, 0, terrain(x, z), { back: -1, winter: false })
   for (const [x, z, a] of winterBeach.bench)
     seat([x, z, a], 2.4, 0.42, 0.435, 0, terrain(x, z), { winter: true })
+  for (const slab of slabs) {
+    const base = terrain(...slab.at)
+    add(slab.ring, (x, z) => base + slab.heightAt(x, z))
+  }
+  rows.push(...slabSeats(terrain))
   for (const [x, z] of data.beach.picnic_site) {
     const lateral = across(x, z, 0.19)
     const base = terrain(x, z)

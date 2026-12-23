@@ -89,6 +89,8 @@ export function position(s, player) {
     ...(player.sliding && { sliding: true }),
     swimming: !!s.swimming,
     climbing: player.climbing,
+    // How far the bar is above the soles, and the way the body faces.
+    ...(s.hang && { hang: [round(s.hang.y - player.surface(s.x, s.z) - s.jump), round(s.hang.yaw)] }),
   }
 }
 export function readPosition(raw) {
@@ -165,6 +167,7 @@ export function readPosition(raw) {
   // What they have on the cooker at home.
   if (Number.isInteger(p.pot) && foodIds[p.pot] && isDish(foodIds[p.pot])) pose.pot = { dish: foodIds[p.pot], ready: p.ready === true }
   if (inside(p.pull, .1, 1)) pose.pull = p.pull
+  if (climbing && Array.isArray(p.hang) && p.hang.length === 2 && inside(p.hang[0], .5, 2.8) && inside(p.hang[1], -3.142, 3.142)) pose.hang = p.hang
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
   return pose

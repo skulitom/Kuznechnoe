@@ -39,9 +39,9 @@ export const indoors = (x, z) => roomAround(x, z) !== null
 // Clock presets change both the balance and the spacing of calls.
 // The missing clock on older walks and route samples means daytime.
 const periods = {
-  morning: { wind: 0.75, song: 1.14, gap: 1.4, insects: 0.065, frogs: 0.17, leaves: 0.15, frost: 0.19 },
+  morning: { wind: 0.75, song: 1.14, gap: 1.4, insects: 0.065, frogs: 0.17, leaves: 0.15, frost: 0.13 },
   daytime: { wind: 1, song: 1, gap: 9, insects: 0.12, frogs: 0.07, leaves: 0.31, frost: 0.12 },
-  evening: { wind: 0.78, song: 0.48, gap: 16, insects: 0.34, frogs: 0.32, leaves: 0.22, frost: 0.25 },
+  evening: { wind: 0.78, song: 0.48, gap: 16, insects: 0.34, frogs: 0.32, leaves: 0.22, frost: 0.14 },
   night: { wind: 0.57, song: 0, gap: 0, insects: 0.24, frogs: 0.22, leaves: 0.11, frost: 0 },
 }
 
@@ -402,7 +402,7 @@ export function walkAmbience(data, state, notify) {
     // Storage can be disabled for a local file.
   }
 
-  let rumble, shot
+  let rumble, shot, report
   // Walls take the top off a far-off sound. Ease through doorways.
   function muffle({ gain, filter, level }, sheltered, glide = .11) {
     const t = context.currentTime
@@ -583,11 +583,14 @@ export function walkAmbience(data, state, notify) {
     const { roll, panes } = groundRoll(context, event)
     playOnce(roll, event.ground)
     playOnce(panes, event.ground)
+    // Worked out before anything moves, so the view never stalls mid-shake.
+    report = { event, ...quarryReport(context, event) }
     return true
   }
   function blast(event) {
     if (!active) return
-    const { boom, panes } = quarryReport(context, event)
+    const { boom, panes } = report?.event === event ? report : quarryReport(context, event)
+    report = null
     const source = context.createBufferSource(), pan = context.createStereoPanner?.()
     const gain = context.createGain(), filter = context.createBiquadFilter()
     source.buffer = boom
@@ -602,7 +605,7 @@ export function walkAmbience(data, state, notify) {
     } else gain.connect(master)
     source.onended = () => { if (shot === sound) shot = null }
     source.start()
-    playOnce(panes)
+    playOnce(panes(event))
   }
 
   let purrBuffer, voice

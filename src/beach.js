@@ -1,11 +1,14 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { barkTexture } from './branchAtlas.js'
 import { minerals } from './granite.js'
 import { beachClearing, containerPoint, parkingPost, shoreFringe, eastGap } from './shoreAccess.js'
 import { beachBank, clump } from './beachBank.js'
 import { paving } from './paving.js'
 import { culvertInlet } from './shoreline.js'
+import { slabs } from './beachStone.js'
+import { barPoint, beachBar } from './pullUpBar.js'
 
 // The fence, entrances, seats, cabins, picnic and court centres come
 // from OSM. Spans, hut turns, colours and tree positions are estimates.
@@ -19,11 +22,6 @@ export const winterBeach = {
   dressing_room: [[-801.38, -1524.24, 2.18]],
   bench: [[-802.52, -1533.36, 1.16]],
 }
-// The low block by the water is cut granite. Its location and size are
-// estimates from the winter view, the stone stays when the sand is exposed.
-export const shoreBlock = { point: [-811.1, -1518.38], angle: 0.29, width: 0.97, depth: 0.38, height: 0.36 }
-const bars = [-832.2, -1539.15]
-const barAngle = 2.48
 const courtPines = [
   [-801.67, -1530.08, 16.4, 0.31],
   [-798.55, -1529.49, 18.6, 0.26],
@@ -70,9 +68,8 @@ export function beachPlan(b, pipe) {
   for (const p of b.parking) rect(parkingPost(p), 0, 0.1, 0.1)
   for (const p of b.dressing_room) rect(p, hutAngle, 2.27, 1.59, undefined, false)
   for (const p of winterBeach.dressing_room) rect(p, p[2], 1.76, 1.49, undefined, true)
-  rect(shoreBlock.point, shoreBlock.angle, shoreBlock.width, shoreBlock.depth, shoreBlock.height)
-  for (const u of [-1.36, 0, 1.36]) rect(position(bars, barAngle, u, 0), barAngle, 0.13, 0.13)
-  // The seats and table are indexed with their heights in landings.js.
+  for (const [u] of beachBar.posts) rect(barPoint(u), beachBar.angle, 0.13, 0.13)
+  // The seats, granite and table are indexed with their heights in landings.js.
   rect(clump, 0, 0.4, 0.4)
   for (const [x, z, , r] of [...eastPines, ...courtPines]) rect([x, z], 0, r * 2, r * 2)
   for (const p of b.beachvolleyball) {
@@ -485,16 +482,16 @@ export function lakeBeach({
 
 // The three timber uprights just west of the court carry two exercise bars.
 function beachBars(H, frame, rod, shadow) {
-  const { local, box } = frame(bars[0], H(...bars), bars[1], barAngle)
-  for (const u of [-1.36, 0, 1.36]) {
-    const height = u < 0 ? 1.86 : 2.35
+  const { at, angle, posts, rails } = beachBar
+  const { local, box } = frame(at[0], H(...at), at[1], angle)
+  for (const [u, height] of posts) {
     box(u, height / 2 - 0.1, 0, 0.13, height + 0.2, 0.13, 0xb79765)
     box(u, height + 0.004, 0, 0.138, 0.016, 0.138, 0x796041)
-    shadow(position(bars, barAngle, u, 0), 0.31, 0.35, 0.8)
+    shadow(barPoint(u), 0.31, 0.35, 0.8, angle)
   }
-  for (const [side, h] of [[-1, 1.71], [1, 2.18]]) {
-    rod(local(0, h, 0), local(1.36 * side, h, 0), 0.023, 0x858786)
-    for (const u of [0, 1.36 * side]) box(u, h, 0, 0.138, 0.081, 0.136, 0x5c5750)
+  for (const { from, to, height } of rails) {
+    rod(local(from, height, 0), local(to, height, 0), 0.0175, 0x858786)
+    for (const u of [from, to]) box(u, height, 0, 0.138, 0.081, 0.136, 0x5c5750)
   }
 }
 
@@ -577,17 +574,19 @@ function winterFittings(group, H, frame, Batch, shadow, roof, season) {
 // The sawn faces have a fine grain and a partial polish. Preserve rough
 // shoulders and a dark, damp band where the stone is bedded in the sand.
 function cutGranite(scene, H, shadow, assets, season) {
-  const { point, angle, width, depth, height } = shoreBlock
   const stone = new T.MeshStandardMaterial()
   stone.onBeforeCompile = s => {
     minerals(s, assets)
     s.uniforms.season = season
-    s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `
+    s.vertexShader = 'attribute vec4 rock; attribute vec3 rockSide; attribute vec4 tone; varying vec4 look; varying float bed;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
-      rockP=position;
-      rockN=normal;
+      rockP=rock.xyz;
+      bed=rock.w;
+      rockN=rockSide;
+      look=tone;
     `)
-    s.fragmentShader = 'uniform vec3 season;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', `
+    s.fragmentShader = 'uniform vec3 season; varying vec4 look; varying float bed;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', `
       vec3 n=normalize(rockN);
       vec3 weights=n*n;
       float salts=planeMix(fragments,rockP*4.7,weights).r;
@@ -596,17 +595,18 @@ function cutGranite(scene, H, shadow, assets, season) {
       float haze=planeMix(fracture,rockP*1.27,weights).g;
       float band=planeMix(crust,rockP*.85,weights).g;
       float up=smoothstep(.68,.96,n.y);
-      vec2 face=vec2(rockP.x,mix(rockP.y,rockP.z,up));
+      vec2 face=vec2(rockP.x,mix(rockP.y,rockP.z,up))*vec2(.78,.8);
       float oval=length((face-vec2(-.09,.047))*vec2(2.47,6.73));
       float shoulder=length((face-vec2(.338,.151))*vec2(7.6,8.9));
-      float wear=1.-smoothstep(.66,1.13,min(oval,shoulder)+.35*(band-.29)+.24*(haze-.36));
+      float wear=look.a*(1.-smoothstep(.66,1.13,min(oval,shoulder)+.35*(band-.29)+.24*(haze-.36)));
       float drift=.4+.32*sin(9.*face.x-14.*face.y)+.2*cos(14.*face.x+4.*face.y);
       float snow=season.z*up*smoothstep(.32,.67,band*.4+.21*salts+.61*drift-.27*wear);
       float polish=wear*smoothstep(.95,.998,max(weights.y,weights.z))*(1.-snow);
       float roughnessFactor=mix(.92,.22,polish);
       vec3 grain=granite(rockP,n,1.,0.,vViewPosition.z)*vec3(.79,.86,.91);
       grain=grain*(1.-.66*mica)+vec3(.24,.23,.21)*quartz;
-      grain*=mix(.46,1.,smoothstep(-.17,-.025,rockP.y+salts*.027))*(1.-.52*polish);
+      grain*=look.rgb;
+      grain*=mix(.46,1.,smoothstep(-.04,.105,bed+salts*.027))*(1.-.52*polish);
       diffuseColor.rgb=mix(grain,vec3(.69,.76,.84)*(.86+.45*salts),snow);
     `).replace('#include <opaque_fragment>', `
       // The sky glances off smoother patches even in diffuse overcast light.
@@ -620,13 +620,51 @@ function cutGranite(scene, H, shadow, assets, season) {
       #include <opaque_fragment>
     `)
   }
-  const body = height + 0.1
-  const mesh = new T.Mesh(new RoundedBoxGeometry(width, body, depth, 2, 0.014), stone)
-  mesh.position.set(point[0], H(...point) + height - body / 2, point[1])
-  mesh.rotation.y = -angle
+  const [ox, oz] = slabs[0].at, oy = H(ox, oz)
+  const mesh = new T.Mesh(mergeGeometries(slabs.map((slab, i) => slabGeometry(slab, i, H, ox, oy, oz))), stone)
+  mesh.name = 'Beach granite'
+  mesh.position.set(ox, oy, oz)
   mesh.castShadow = mesh.receiveShadow = true
   scene.add(mesh)
-  shadow(point, 1.05, 0.62, 0.86, angle)
+  for (const { at, width, depth, angle } of slabs) shadow(at, width * 0.55 + 0.4, depth * 0.55 + 0.3, 0.86, angle)
+}
+
+// Split stones are never quite square. Bend a rounded block between the four
+// corners, turning its normals with it. Keep the block's own coordinates for
+// the grain, shifted so that no two stones share a pattern.
+function slabGeometry(slab, index, H, ox, oy, oz) {
+  const { at: [x, z], angle, width, depth, tops, height, bent, tint, worn = 0 } = slab
+  const sunk = 0.16, body = 1
+  const shape = new RoundedBoxGeometry(width, body, depth, 3, worn ? 0.014 : 0.024)
+  const p = shape.attributes.position, n = shape.attributes.normal
+  // The box only has points around its edges. Hang them from the sloping top
+  // or stand them on the buried underside.
+  const place = (u, y, v) => {
+    const [a, b] = bent(u, v)
+    return new T.Vector3(a, y > 0 ? height(u, v) + y - body / 2 : y + body / 2 - sunk, b)
+  }
+  const middle = Math.max(...tops) / 2 + 0.03
+  const rock = [], side = [], tone = [], e = 1e-3
+  const normal = new T.Vector3(), up = new T.Vector3(0, 1, 0), turned = new T.Vector3()
+  const c = Math.cos(angle), s = Math.sin(angle), base = H(x, z) - oy
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i), y = p.getY(i), v = p.getZ(i), q = place(u, y, v)
+    // Step inwards to follow the slope of the face at this point.
+    const eu = u > 0 ? -e : e, ev = v > 0 ? -e : e
+    const du = place(u + eu, y, v).sub(q).divideScalar(eu), dv = place(u, y, v + ev).sub(q).divideScalar(ev)
+    normal.set(0, 0, 0).addScaledVector(turned.crossVectors(up, dv), n.getX(i))
+      .addScaledVector(turned.crossVectors(dv, du), n.getY(i))
+      .addScaledVector(turned.crossVectors(du, up), n.getZ(i)).normalize()
+    rock.push(q.x + 3.7 * index, q.y - middle, q.z + 1.9 * index, q.y)
+    side.push(normal.x, normal.y, normal.z)
+    tone.push(...tint, worn)
+    p.setXYZ(i, x - ox + c * q.x - s * q.z, base + q.y, z - oz + s * q.x + c * q.z)
+    n.setXYZ(i, c * normal.x - s * normal.z, normal.y, s * normal.x + c * normal.z)
+  }
+  shape.setAttribute('rock', new T.Float32BufferAttribute(rock, 4))
+  shape.setAttribute('rockSide', new T.Float32BufferAttribute(side, 3))
+  shape.setAttribute('tone', new T.Float32BufferAttribute(tone, 4))
+  return shape
 }
 
 // Use three-dimensional, tapering trunks in the first row. The crowns
