@@ -37,6 +37,17 @@ export function treeIndex(trees, count) {
       each(x, z, r, (a, b) => { least = Math.min(least, hypot(a - x, b - z)) })
       return least
     },
+    // Whether a trunk stands in the way from one place to another. It is about
+    // a hundredth of the tree's height across from the middle to the bark.
+    between(a, b) {
+      const dx = b.x - a.x, dz = b.z - a.z, far = hypot(dx, dz)
+      let hidden = false
+      if (far) each((a.x + b.x) / 2, (a.z + b.z) / 2, far / 2 + .4, (x, z, tall) => {
+        const along = ((x - a.x) * dx + (z - a.z) * dz) / far, r = .012 * tall
+        if (along > 0 && along < far && hypot(x - a.x, z - a.z) > r && Math.abs((x - a.x) * dz - (z - a.z) * dx) / far < r) hidden = true
+      })
+      return hidden
+    },
     first: (i, j) => {
       let best, least = Infinity
       const k = key(i, j)
