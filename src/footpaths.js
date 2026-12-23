@@ -12,10 +12,10 @@ const clamp = t => Math.min(1, Math.max(0, t))
 
 // `wooded` tells where a path runs under trees.
 export function footpaths(wooded) {
-  const tiles = new Map()
+  const drawn = new Map(), bare = new Map()
   // The share of a link that lies in a wood, so that the edge of a wood is not a hard line.
   const woods = (x, z, dx, dz) => [0, .25, .5, .75, 1].filter(t => wooded?.(x + t * dx, z + t * dz)).length / 5
-  function add(points, width, gravel = false) {
+  function add(points, width, gravel = false, tiles = drawn) {
     const r = width * .5
     // Allow for scattered grit and tufts leaning in from the verge.
     const reach = r + .65
@@ -47,27 +47,36 @@ export function footpaths(wooded) {
     }
   }
 
+  // Paving that is drawn elsewhere, and only has to stay free of plants.
+  const keepClear = (points, width) => add(points.map(([x, z]) => ({ x, z })), width / .82, false, bare)
+
   // The verge generator runs after the model is built. Filter at the end
   // so replacement routes also clear tufts seeded alongside the old ways.
   function trim(rows, stride = 4) {
     let kept = 0
+    const keep = i => {
+      if (i !== kept) for (let j = 0; j < stride; j++) rows[kept + j] = rows[i + j]
+      kept += stride
+    }
     for (let i = 0; i < rows.length; i += stride) {
       const x = rows[i], z = rows[i + 2]
-      const tile = tiles.get(key(Math.floor(x / cell), Math.floor(z / cell)))
+      const id = key(Math.floor(x / cell), Math.floor(z / cell))
+      const tile = drawn.get(id), pad = bare.get(id)
+      if (!tile && !pad) { keep(i); continue }
       const crown = stride === 8 && (rows[i + 4] >= 8 || rows[i + 7] < 0)
       const margin = Math.min(.57, rows[i + 3] * (stride === 8 ? .7 : .36))
-      if (tile && !crown && tile.parts.some(s => {
+      const under = s => {
         const u = x - s.x, v = z - s.z
         const t = clamp((u * s.dx + v * s.dz) * s.inv)
         return (u - t * s.dx) ** 2 + (v - t * s.dz) ** 2 < (s.r * .82 + margin) ** 2
-      })) continue
-      if (i !== kept) for (let j = 0; j < stride; j++) rows[kept + j] = rows[i + j]
-      kept += stride
+      }
+      if (crown || !tile?.parts.some(under) && !pad?.parts.some(under)) keep(i)
     }
     rows.length = kept
   }
 
   function draw({ scene, H, Batch, assets, season }) {
+    const tiles = drawn
     if (!tiles.size) return
     const ground = new Batch()
     // Two texels per segment, addressed by the start and count on each face.
@@ -106,7 +115,7 @@ export function footpaths(wooded) {
         s.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', soil)
     }
   }
-  return { add, trim, draw, clear: () => tiles.clear() }
+  return { add, keepClear, trim, draw, clear: () => [drawn, bare].forEach(tiles => tiles.clear()) }
 }
 
 // All materials share world-space grain. Use the clearest tread and blend
