@@ -639,6 +639,32 @@ test('a mesh at rest is asked in turns, and in every frame once it has moved', (
   assert.equal(x(wall), 2)
 })
 
+test('whatever stood empty takes its first children at any moment, and they are in place at once', () => {
+  // The frame at which something comes to rest matters, so try them all, well past the second rest.
+  for (let wait = 1; wait <= 130; wait++) {
+    const scene = new T.Scene(), old = new T.Group(), empty = new T.Group(), post = new T.Mesh(), late = new T.Group()
+    scene.matrixAutoUpdate = false
+    old.add(new T.Mesh())
+    scene.add(empty, post, old)
+    skipStill(scene)
+    for (let i = 0; i < 60; i++) scene.updateMatrixWorld()
+    // One more group comes to stand where another, already looked into, has been.
+    scene.remove(old)
+    scene.add(late)
+    for (let i = 0; i < wait; i++) scene.updateMatrixWorld()
+    const parts = [empty, post, late].map(o => {
+      const part = new T.Mesh()
+      part.position.x = 5
+      o.add(part)
+      return part
+    })
+    for (let i = 0; i < 3; i++) {
+      scene.updateMatrixWorld()
+      assert.deepEqual(parts.map(o => o.matrixWorld.elements[12]), [5, 5, 5], `after ${wait} frames`)
+    }
+  }
+})
+
 test('a group in which nothing moves rests as a whole, and wakes for whatever is shown or moved in it', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1.6, .1, 400), shape = new T.BoxGeometry()
   scene.matrixAutoUpdate = false
