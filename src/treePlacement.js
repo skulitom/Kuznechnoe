@@ -51,6 +51,8 @@ export const slimStand = `
   }`
 export const treeProjection = slimStand + `
   vec3 treeVertex(vec4 base,vec4 species,vec2 corner,float bare,out vec2 uv) {
+    // Leaves on modelled limbs fall in winter and leave nothing behind.
+    if(species.w< -2.5 && bare>.5){uv=vec2(0.);return base.xyz;}
     float kind=species.x;
     float column=mod(kind,4.);
     bool bough=kind>11.5;

@@ -3,7 +3,8 @@ import { site } from './allotmentPlan.js'
 import { marshBridge } from './marshBridge.js'
 import { deckWidth } from './railMarsh.js'
 import { inGarden } from './allotmentPlan.js'
-import { gardenMargin, gardenPoint } from './pondGardens.js'
+import { snowNoise } from './junctionSnow.js'
+import { gardenMargin, gardenPoint, poleAhead, bracedPole } from './pondGardens.js'
 import { footRails } from './railFootpath.js'
 import { collar, forkPosts, pondAxes, pondFixtures, pondWillows, trimPondVerge } from './pondFork.js'
 import { planCoordinates, walkingLevel } from './plazas.js'
@@ -133,14 +134,14 @@ export function approaches(data, H) {
 // its lower end must stop at the next flight, clear of the walking line.
 function gardenRails(paths) {
   const spans = []
-  function link(a, b, angle, start, cross = false) {
+  function link(a, b, angle, start, side, cross = false) {
     const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz)
     const { ring } = site((a.x + b.x) / 2, (a.z + b.z) / 2, len, 0.08, Math.atan2(dz, dx))
     const top = (x, z) => {
       const t = ((x - a.x) * dx + (z - a.z) * dz) / (len * len)
       return a.top + Math.max(0, Math.min(1, t)) * (b.top - a.top) + 0.032
     }
-    spans.push({ a, b, angle, start, cross, ring, top })
+    spans.push({ a, b, angle, start, cross, side, ring, top })
   }
   for (const p of paths) {
     if (p.bridge) continue
@@ -158,9 +159,9 @@ function gardenRails(paths) {
         const top = y + (landing ? 1.1 + (treads[0].y - y) * 0.58 : 1.02)
         const point = (v) => ({ x: x + c * u - s * v, y, z: z + s * u + c * v, top })
         const here = point(w)
-        if (previous) link(previous, here, angle, previous.first)
+        if (previous) link(previous, here, angle, previous.first, side)
         else here.first = true
-        if (landing && side < 0 && end) link(here, point(w + 0.76), angle, false, true)
+        if (landing && side < 0 && end) link(here, point(w + 0.76), angle, false, side, true)
         previous = here
       }
     }
@@ -168,35 +169,37 @@ function gardenRails(paths) {
   return spans
 }
 
-// UVs are metres along and across the flight. Keep footprints off the
-// raised edges, with a little variation in the two directions of travel.
+// UVs are metres along and across the flight. Many boots have trodden the
+// middle of the snow down to grey ice and grit, the edges stay white.
 function finishSlabs(slabs, { scene, assets, season }) {
   const steps = slabs.finish(scene, assets.concrete_wall_004)
   steps.material.onBeforeCompile = (s) => {
     s.uniforms.season = season
     s.fragmentShader = `
       uniform vec3 season;
-      float boot(vec2 p, float grit) {
-        float row = floor(p.x/.55);
-        float signFoot = mod(row,2.)*2.-1.;
-        vec2 q = vec2(mod(p.x,.55)-.275, p.y-.104*signFoot-.054*sin(row*3.7));
-        q.y += q.x*signFoot*.21;
-        float heel = length((q-vec2(-.099,0.))*vec2(21.,22.));
-        float toe = length((q-vec2(.052,0.))*vec2(11.4,17.3));
-        return 1.-smoothstep(.63,1.17,min(heel,toe)+grit*.69);
-      }
+      ${snowNoise}
     ` + s.fragmentShader.replace('#include <map_fragment>', '').replace(
       '#include <color_fragment>',
       `
         #include <color_fragment>
         vec2 uv = vMapUv;
+        bool nosing = uv.y>50.;
+        if(nosing) uv.y -= 60.;
         float grit = texture2D(map,uv*2.14).r-.44;
         float worn = texture2D(map,uv*.37).r;
         diffuseColor.rgb *= .59+.88*worn+.49*grit;
         if(season.z>.5) {
-          float track = boot(uv+vec2(.15,.17),grit) + boot(-uv+vec2(.37,.21),grit);
-          float marks = track*(.125+.18*worn+.27*grit);
-          diffuseColor.rgb = vec3(.763,.793,.833)*(.76+.55*worn+.43*grit-marks);
+          // Noise, not the concrete, so that no joints of the panels show in the snow.
+          float broad = snowNoise(uv*vec2(.8,1.2)+4.), clods = snowNoise(uv*3.4), crumbs = snowNoise(uv*11.), fine = snowNoise(uv*37.);
+          float middle = 1.-smoothstep(.2,.72,abs(uv.y+.07*sin(uv.x*1.9)));
+          float trodden = middle*smoothstep(.5,.74,broad*.36+clods*.34+crumbs*.3+fine*.1);
+          vec3 snow = vec3(.83,.836,.84)*(.80+.1*broad+.1*clods+.1*crumbs);
+          vec3 packed = vec3(.43,.42,.40)*(.62+.45*crumbs+.4*fine);
+          diffuseColor.rgb = mix(snow,packed,trodden*(.42+.4*fine));
+          if(nosing) {
+            float strip = smoothstep(.42,.6,broad*.42+clods*.3+.36*middle);
+            diffuseColor.rgb = mix(diffuseColor.rgb*.95,vec3(.085,.079,.071)*(.6+.9*crumbs),strip*.9);
+          }
         }
       `,
     )
@@ -220,8 +223,12 @@ export function crossingDetails(options) {
         v = width * 0.5
       // Thin exposed edges, a darker underside and textured upper face.
       box(0, -0.085, 0, u * 2, 0.16, width, 0x948577)
-      // A worn metal nosing remains visible even when the slab is snowy.
-      box(u - 0.009, -0.013, 0, 0.029, 0.035, width - 0.027, 0x685f52)
+      // The worn metal nosing. Rows from 50 up mark it for the slab shader, which
+      // buries most of it in trodden snow.
+      const nose = [[u - 0.026, 0.005], [u + 0.007, 0.004], [u + 0.007, -0.04]]
+      for (let k = 1; k < nose.length; k++) slabs.face([-1, 1].flatMap((s) => (s < 0 ? [k - 1, k] : [k, k - 1]).map((j) => local(nose[j][0], nose[j][1], s * (v - 0.014)))), 0x685f52, [
+        i * run, 60 - v, i * run + 0.04, 60 - v, i * run + 0.04, 60 + v, i * run, 60 + v,
+      ])
       slabs.face([local(-u, 0, -v), local(-u, 0, v), local(u, 0, v), local(u, 0, -v)], colour[i % 3], [
         i * run, -v,
         i * run, v,
@@ -238,29 +245,43 @@ export function crossingDetails(options) {
       }
     }
   }
-  for (const { a, b, angle, start, cross } of options.handrails) {
-    const steel = 0x383832
-    const post = ({ x, y, z, top }) => {
+  // Angle-iron posts with two rails. A weathered half-round pole lies on the
+  // garden side, a flat steel channel beside the road. January 2017.
+  const steel = 0x34302c, worn = 0x5b3b2b, timber = 0x857c6c
+  const beam = (from, to, wide, high, tone, cap) => {
+    const side = from.clone().set(from.z - to.z, 0, to.x - from.x).normalize().multiplyScalar(wide / 2)
+    const at = (p, s, h) => p.clone().addScaledVector(side, s).setY(p.y + h)
+    for (const s of [-1, 1]) options.solid.face([at(from, s, -high), at(to, s, -high), at(to, s, 0), at(from, s, 0)], tone)
+    options.solid.face([at(from, -1, -high), at(from, 1, -high), at(to, 1, -high), at(to, -1, -high)], tone)
+    // Snow settles on the timber. Hands keep the steel clear.
+    const lid = cap ? tops : options.solid
+    lid.face([at(from, -1, 0), at(from, 1, 0), at(to, 1, 0), at(to, -1, 0)], cap ?? 0x47403a)
+  }
+  for (const [i, { a, b, angle, start, cross, side }] of options.handrails.entries()) {
+    const post = ({ x, y, z, top }, k) => {
       const { box } = frame(x, y, z, angle)
-      box(0, (top - y) / 2 - 0.46, 0, 0.052, top - y + 0.92, 0.055, steel)
-      box(0, 0.014, 0, 0.103, 0.028, 0.095, steel)
+      box(0, (top - y) / 2 - 0.46, 0.028, 0.072, top - y + 0.9, 0.012, steel)
+      box(-0.03, (top - y) / 2 - 0.46, 0, 0.012, top - y + 0.9, 0.066, steel)
+      // Rust creeps up from the slab and down from the welds.
+      box(0, 0.1 + 0.05 * Math.sin(k * 5), 0.035, 0.07, 0.24, 0.006, worn)
+      box(0, top - y - 0.12, 0.035, 0.05, 0.13, 0.006, worn)
     }
-    if (start) post(a)
-    post(b)
+    if (start) post(a, i)
+    post(b, i + 0.5)
     const point = (p, height) => frame(p.x, height, p.z, angle).local(0, 0, 0)
     const left = point(a, a.top), right = point(b, b.top)
-    rod(left, right, 0.029, steel)
-    if (a.x > 635 || cross) rod(point(a, a.top - 0.49), point(b, b.top - 0.49), 0.022, steel)
-    else rod(point(a, a.y + 0.12), right, 0.018, steel)
+    if (side < 0 && !cross) {
+      // The pole is not quite straight and rests on a thin strap.
+      const mid = left.clone().lerp(right, 0.5)
+      mid.y -= 0.012 + 0.01 * Math.sin(i * 3)
+      for (const [p, q] of [[left, mid], [mid, right]]) rod(p.clone().add({ x: 0, y: -0.02, z: 0 }), q.clone().add({ x: 0, y: -0.02, z: 0 }), 0.052, timber)
+      const cap = (p) => p.clone().setY(p.y + 0.028)
+      beam(cap(left), cap(right), 0.066, 0.012, 0x7a7162, 0x8f8676)
+      beam(left.clone().setY(left.y - 0.066), right.clone().setY(right.y - 0.066), 0.05, 0.012, worn)
+    } else beam(left.clone().setY(left.y + 0.02), right.clone().setY(right.y + 0.02), 0.074, 0.042, steel)
+    const low = (p) => point(p, p.y + (p.top - p.y) * 0.45)
+    beam(low(a), low(b), 0.052, 0.05, i % 3 ? steel : 0x47352b)
     if (!cross) rod(point(a, a.y - 0.18), point(b, b.y - 0.18), 0.055, 0x4b3b30)
-    const side = left.clone().set(a.z - b.z, 0, b.x - a.x).normalize()
-    const edge = (p, d) => {
-      const v = p.clone().addScaledVector(side, d)
-      v.y += 0.032
-      return v
-    }
-    // Narrow timber cap on the steel handrail gathers snow.
-    tops.face([edge(left, -0.04), edge(left, 0.04), edge(right, 0.04), edge(right, -0.04)], 0x796f5b)
   }
   finishSlabs(slabs, options)
   pondFixtures(options)
@@ -273,20 +294,19 @@ export function crossingDetails(options) {
         ? [
             [684, -48],
             [661.41, -69.36],
-            gardenPoint(-16.32, 6.29),
+            poleAhead,
             [566, -113.8],
             [541, -114.9],
           ]
         : [
             [692, -60],
-            [674.56, -73.8],
-            [624.7, -108],
+            bracedPole,
             forkPosts[0],
             [545, -123.9],
           ]
     for (const [dx, dz] of line) {
       const { box, local, lamp } = frame(dx, H(dx, dz), dz, dx > 585 ? 0.51 : 0.09)
-      const top = dx > 620 && dx < 625 && side < 0 ? 9.18 : 8.37
+      const top = dx === poleAhead[0] ? 8.7 : dx === bracedPole[0] ? 10.4 : 8.37
       const beam = top - 1.31
       rod(local(0, -0.32, 0), local(0, top - 0.04, 0), 0.119, 0x382d25)
       for (const h of [0.29, 0.96, beam - 0.09, beam + 0.11, top - 0.43])
@@ -303,6 +323,13 @@ export function crossingDetails(options) {
             rod(local(0, beam + y, w), local(0, beam + y + 0.033, w), 0.074, 0x363229)
           cable(local(0, beam + 0.38, w), local(0, beam + 0.19, side * 0.83))
         }
+      }
+      if (dx === bracedPole[0]) {
+        // A second leg leans against the pole, bolted through below the beam.
+        const foot = local(-0.55, 0, -2.35)
+        rod(foot.setY(H(foot.x, foot.z) - 0.35), local(0.02, beam - 0.42, -0.12), 0.115, 0x453a30)
+        box(0, beam - 0.78, 0, 0.12, 0.12, 1.7, 0x3c332c)
+        for (const h of [2.2, 5]) box(0, h, 0, 0.25, 0.05, 0.25, 0x5d5a52)
       }
       if (dx === 661.41) {
         lamp([0, 5.19, 0], [0, 5.67, -1.12], 0.71)

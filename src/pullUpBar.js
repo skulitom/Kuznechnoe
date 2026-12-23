@@ -10,6 +10,8 @@ export const beachBar = {
   posts: [[-1.5, 2.4], [0, 2.86], [1.85, 2.8]],
   rails: [{ from: -1.5, to: 0, height: 1.89 }, { from: 0, to: 1.85, height: 2.62 }],
 }
+// The radius of the painted pipes, judged from the hands on the bar.
+export const barPost = 0.07
 export function barPoint(u, v = 0, { at: [x, z], angle } = beachBar) {
   return [x + cos(angle) * u - sin(angle) * v, z + sin(angle) * u + cos(angle) * v]
 }

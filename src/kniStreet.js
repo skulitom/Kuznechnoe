@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { cornerPoint } from './crossroads.js'
-import { highwayTrees, kniTrees, kniStop, notice, seats, litterBins, gardenSpans, shelterPad } from './kniPlan.js'
+import { highwayTrees, hedgeLamp, nestPole, wellRing, culvert, kniTrees, kniStop, notice, seats, litterBins, gardenSpans, shelterPad } from './kniPlan.js'
 import { stopArtwork } from './stopArtwork.js'
 
 export function kniStreet({
@@ -316,122 +316,44 @@ export function kniStreet({
   ]) {
     clump(a, b, w, h)
   }
-  // The limewashed feet are exposed below the bare boughs in winter.
-  // Opposite sides of the lane have a tall pine and a pruned fork.
-  for (const [j, [x, z, h, r, pine, pruned, leaders = 1]] of highwayTrees.entries()) {
-    const { local } = frame(x, H(x, z), z, 2.39 * j)
-    shade(x, z, r * 4.6, 0.59, r * 4.6)
-    const foot = local(0, 1.07 + 0.16 * Math.cos(j * 4), 0)
-    const fork = local(pruned ? 0.39 : 0.115, h * (pine ? 0.62 : pruned ? 0.19 : 0.29), -0.138)
-    rod(local(0, -0.23, 0), foot, r, pine ? 0x56443c : 0xc9c6b5)
-    rod(foot, fork, r * 0.95, pine ? 0x795444 : 0x493f36)
-    for (let k = 0; k < 5; k++) {
-      const a = k * 1.2566
-      const toe = local(r * 1.81 * Math.cos(a), -0.07, r * 1.81 * Math.sin(a))
-      rod(toe, local(0, 0.31, 0), r * 0.41, pine ? 0x504339 : 0x9e9884)
+  // Trees and hedges at the pine crossroads are modelled in oldTrees.js. Here are
+  // the shadows at their feet and the small things along the verge.
+  for (const [x, z, , r] of highwayTrees) shade(x, z, r * 4.6, 0.4, r * 4.6)
+  {
+    const [x, z, h] = hedgeLamp, y = H(x, z), wood = 0x4d463d
+    // The pole leans out over the hedge, the steel arm curves back up from it.
+    const lean = (t) => new T.Vector3(x + 0.5 * t, y + h * 0.72 * t, z + 0.62 * t)
+    rod(lean(-0.06), lean(1), 0.105, wood)
+    const top = lean(0.9)
+    let last = top
+    const arm = frame(top.x, top.y, top.z, Math.PI / 2 - 0.55)
+    for (let i = 1; i <= 7; i++) {
+      const t = i / 7, next = arm.local(1.6 * t * t, 3.3 * Math.sin(t * 1.45), 0)
+      rod(last, next, 0.032, 0x565b59)
+      last = next
     }
-    const bark = pine ? 0x875b42 : 0x493e38
-    // Carry the limewash onto the low forks on both sides of the lane.
-    for (let i = 1; i < leaders; i++) {
-      const phi = i * 2.58 + 0.71
-      const at = (radius, y) => local(radius * Math.cos(phi), y, radius * Math.sin(phi))
-      const heel = at(0.29, 1.03), bend = at(0.83, 2.94), limb = at(1.6, h * 0.47)
-      rod(at(0.055, 0.08), heel, r * 0.79, 0xbdbba9)
-      rod(heel, bend, r * 0.77, bark)
-      rod(bend, limb, r * 0.63, bark)
-      for (let j = -2; j <= 2; j++) {
-        const a = phi + j * 0.59
-        const start = bend.clone().lerp(limb, (j + 2) * 0.25)
-        const end = start.clone().add(new T.Vector3(2.1 * Math.cos(a), 1.9, 2.1 * Math.sin(a)))
-        rod(start, end, r * 0.27, bark)
-        for (let k = -2; k <= 2; k++) {
-          const tip = end.clone().add(new T.Vector3(Math.cos(a + k), 0.6 + 0.3 * Math.cos(k), Math.sin(a + k)))
-          rod(end, tip, 0.017, bark)
-          cable(tip, tip.clone().add(new T.Vector3(0.42 * Math.cos(k), 0.43, 0.52 * Math.sin(a))), bark)
-        }
-      }
-    }
-    const crown = local(pruned ? 0.41 : 0.24, h * 0.85, -0.16)
-    if (pruned) {
-      for (const [y, dx, dz] of [[1.51, -0.33, 0.23], [2.9, 0.76, 0.28], [3.32, -0.53, -0.24]]) {
-        const end = local(dx, y + 0.47, dz)
-        const level = y + H(x, z)
-        const [low, high] = level < fork.y ? [foot, fork] : [fork, crown]
-        rod(low.clone().lerp(high, (level - low.y) / (high.y - low.y)), end, 0.152, bark)
-        rod(end, end.clone().add(new T.Vector3(0, 0.031, 0)), 0.127, 0x866947)
-      }
-    }
-    rod(fork, crown, r * (pruned ? 0.83 : 0.54), bark)
-    for (let k = 0; k < 9; k++) {
-      const a = k * 2.37
-      const t = pruned ? 0.36 + k / 15 : k / 9
-      const base = fork.clone().lerp(crown, t)
-      const w = (pine ? 3.36 : pruned ? 1.22 : 2.54) * (1 - t * 0.55)
-      const rise = pine ? 0.47 : 2.15
-      const end = base.clone().add(new T.Vector3(w * Math.cos(a), rise, w * Math.sin(a)))
-      const mid = base.clone().lerp(end, 0.59)
-      mid.y -= 0.31
-      rod(base, mid, r * 0.41 * (1 - t * 0.65), bark)
-      rod(mid, end, r * 0.209, bark)
-      if (!pine) {
-        for (const side of [-1, 1]) {
-          const twig = end.clone().add(new T.Vector3(side * Math.cos(a + 1), 1.05, side * Math.sin(a + 1)))
-          rod(end, twig, 0.021, bark)
-          rod(twig, twig.clone().add(new T.Vector3(side * 0.14, 0.64, 0.15)), 0.012, bark)
-          for (let n = 0; n < 4; n++) {
-            const start = n % 2 ? twig : mid
-            const phi = a + 1.8 * n + side
-            const tip = start.clone().add(new T.Vector3(Math.cos(phi), 0.79 + 0.46 * Math.sin(n + side), Math.sin(phi)))
-            cable(start, tip, bark)
-            cable(tip, tip.clone().add(new T.Vector3(side * 0.34, 0.39, 0.12 * Math.cos(phi))), bark)
-          }
-        }
-      }
-      if (pine) {
-        plants.shrubs.push(end.x, end.y - 0.91, end.z, 3.86, 8 + k % 4, 0.42, 0.73, 0.51)
-        plants.shrubs.push(mid.x, mid.y - 1.26, mid.z, 4.33, 8 + (k + 1) % 4, 0.32, 0.69, 0.58)
-      } else if (k % 2 === 0) {
-        // Use the crown atlas row. A complete tree here would leave a
-        // second trunk suspended below every branch tip.
-        plants.trees.push([end.x, end.z, h * 0.32, 4 + (j + k) % 4, end.y - H(end.x, end.z) - 0.65])
-      }
-    }
+    arm.lamp([1.6, 3.27, 0], [2.05, 3.31, 0], 0.7)
   }
-  // Woody hedge stems stay visible under the leaves and above winter snow.
-  // Keep the opening at the apartment entrance and the whole lane clear.
-  for (const [across, start, end, radius] of [
-    [-6.3, -40, -10, 0.89], [-6.45, -9.9, -3.38, 1.15], [-5.8, 9, 35, 1.07],
-    [-7.47, -10.4, -2.61, 1.16], [-8.71, -9.9, -2.74, 1.12], [-10.07, -9.4, -2.86, 1.09],
-    [-11.45, -10.25, -2.74, 1.07], [-12.74, -9, -2.53, 1.02],
-    [-15.56, 7.8, 10.5, 0.74], [-23.6, 8.4, 10.32, 0.78],
-    [-41, 5, 14, 1.73], [-45.3, 8.95, 15, 2.12], [-48.72, 3.78, 11.82, 1.94],
-    [5.01, -46, -38, 0.52], [5.03, -32, -9.5, 0.79],
-  ]) {
-    for (let u = start; u < end; u += 0.43) {
-      const [a, b] = cornerPoint(across + Math.sin(4.3 * u) * 0.33, u)
-      if (roadLookup.blocked(a, b, null, 0.86)) continue
-      const h = radius * (1.17 + 0.23 * Math.cos(u * 0.83) + 0.087 * Math.sin(11 * u))
-      const ground = H(a, b)
-      plants.shrubs.push(a, ground, b, h * 1.18, 5 + Math.abs(Math.trunc(u)) % 3, 0.5 + 0.46 * Math.sin(u), 0.55, 0.67)
-      shade(a, b, 0.74, 0.33)
-      const root = new T.Vector3(a, ground - 0.055, b)
-      for (let m = 0; m < 6; m++) {
-        const dir = u * 3.31 + m * 2.4
-        const tip = root.clone().add(new T.Vector3(0.48 * Math.sin(dir), h * (0.77 + 0.25 * Math.sin(3 * dir)), 0.5 * Math.cos(dir)))
-        const knot = root.clone().lerp(tip, 0.56)
-        knot.z += 0.081
-        rod(root, knot, 0.016, 0x544137)
-        rod(knot, tip, 0.01, 0x523f33)
-        if (across < -6 && u > -12) {
-          const shoot = knot.clone().lerp(tip, 0.37)
-          shoot.x += 0.23 * Math.sin(dir + 1)
-          rod(root, shoot, 0.013, 0x514137)
-          cable(shoot, tip.clone().add(new T.Vector3(-0.12, 0.16, 0.13)), 0x554533)
-          cable(shoot, tip.clone().add(new T.Vector3(0.18, 0.09, -0.05)), 0x634437)
-        }
-        cable(knot, tip.clone().add(new T.Vector3(0.177, -0.09, -0.17)), 0x634d3a)
-      }
+  {
+    const [x, z, h] = nestPole, { local, box } = frame(x, H(x, z), z, 0.4)
+    rod(local(0, -0.3, 0), local(0.12, h, 0), 0.12, 0x5a4e41)
+    box(0.02, h - 2.3, 0.2, 0.22, 0.42, 0.22, 0x7a6448)
+    box(0.02, h - 2.07, 0.22, 0.3, 0.04, 0.32, 0x5b4c3a)
+    box(0.02, h - 2.24, 0.315, 0.05, 0.05, 0.01, 0x15120f)
+    for (const v of [4.4, 5.3]) box(0.06, v, 0.1, 0.2, 0.3, 0.02, 0xc7ab3c)
+  }
+  {
+    // Concrete ring of a drain well, and the pipe where the ditch goes under the verge.
+    const [x, z] = wellRing, y = H(x, z)
+    const ring = (r, h, i) => new T.Vector3(x + r * Math.cos(i * 0.4488), y + h, z + r * Math.sin(i * 0.4488))
+    for (let i = 0; i < 14; i++) {
+      solid.face([ring(0.51, -0.3, i), ring(0.51, -0.3, i + 1), ring(0.51, 0.42, i + 1), ring(0.51, 0.42, i)], i % 5 ? 0x8d897e : 0x7c786d)
+      solid.face([ring(0.42, 0, i + 1), ring(0.42, 0, i), ring(0.42, 0.42, i), ring(0.42, 0.42, i + 1)], 0x45423c)
+      tops.face([ring(0.42, 0.42, i), ring(0.51, 0.42, i), ring(0.51, 0.42, i + 1), ring(0.42, 0.42, i + 1)], 0x9a968a)
     }
+    const [a, b, turn] = culvert, { box } = frame(a, H(a, b), b, turn)
+    box(0, 0.08, 0, 1.3, 0.2, 0.5, 0x8b877c)
+    box(0, 0.0, 0.26, 0.86, 0.2, 0.04, 0x161412)
   }
   for (const [a, b, h, k] of kniTrees) plants.trees.push([a, b, h, k])
   for (const [a, b] of [

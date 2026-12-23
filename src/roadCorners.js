@@ -1,3 +1,4 @@
+import { packedCorner, snowNoise } from './junctionSnow.js'
 import * as T from 'three'
 import { drape } from './paving.js'
 import { asphaltWear, townAsphalt } from './roadSurface.js'
@@ -132,7 +133,7 @@ export function cornerSurface(corners, { scene, H, Batch, assets, season }) {
     shader.uniforms.corners = { value: field }
     shader.uniforms.aggregate = { value: assets.rocky_gravel }
     shader.uniforms.season = season
-    shader.fragmentShader = 'uniform sampler2D corners, aggregate; uniform vec3 season;\n' +
+    shader.fragmentShader = 'uniform sampler2D corners, aggregate; uniform vec3 season;\n' + snowNoise +
       shader.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', turning)
   }
 }
@@ -229,5 +230,6 @@ const turning = `
     float silt = texture2D(aggregate, p * .14).b;
     float snow = smoothstep(.251,.482,prints*.578+surf.g*.328+silt*.273);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.895,.926,.975)*(.56+.465*worn), .26+.701*snow);
+    ${packedCorner}
   }
 `

@@ -357,7 +357,7 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
           else if(texel.r>texel.g)c=vec3(.051,.037,.025)*(.49+.59*level);
           else if(kind<3.5)c=mix(c,vec3(.68,.76,.81),season.z*frost*st.y*smoothstep(.54,.98,tone));
         }
-        c*=mix(vec3(1.),vec3(.62,.7,.78),overcast);
+        c*=mix(vec3(1.),vec3(.65,.7,.725),overcast);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }

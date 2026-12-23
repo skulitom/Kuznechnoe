@@ -12,6 +12,19 @@ export function cornerPoint(across, along) {
 function boundary(start, end, height, paint, wire = false) {
   return [...cornerPoint(...start), ...cornerPoint(...end), paint, wire, height]
 }
+// Open to the sky behind the fences: gardens and sheds, no forest.
+export function cornerView(x, z) {
+  const dx = x + 212.6, dz = z + 334.5, u = c * dx + s * dz, w = s * dx - c * dz
+  return (u > 3 && u < 46 && w > -46 && w < 44) || (u > -30 && u <= 3 && w > -48 && w < 60)
+}
+
+// Along the highway both ways the wood by the road is bare in winter. Firs stand
+// only at the far end of the lane.
+export function cornerGrove(x, z) {
+  const dx = x + 212.6, dz = z + 334.5, u = c * dx + s * dz, w = s * dx - c * dz
+  return Math.hypot(u, w) < 135 && (u < 14 || Math.abs(w) > 60)
+}
+
 const timber = 0x726052
 const green = 0x42715b
 export const cornerBoundaries = [
@@ -24,11 +37,13 @@ export const cornerBoundaries = [
   boundary([7.72, 5.15], [12.28, 5.08], 1.29, green, true),
   boundary([12.28, 5.08], [24.6, 5.03], 1.21, green, true),
   boundary([24.6, 5.03], [33.8, 4.76], 1.27, green, true),
-  // The other corner is solid, with a long return under the pine.
-  boundary([6.12, -3.82], [22, -3.95], 1.72, 0x726851),
-  boundary([22, -3.95], [27.4, -4.1], 1.66, 0x819497),
-  boundary([6.12, -3.82], [6.05, -24.9], 1.76, 0x675d4d),
-  boundary([6.05, -24.9], [6.22, -33.4], 1.62, 0x655946),
+  // The other corner is solid and stands well back behind the pine. A few
+  // bluish sheets close the lane side in front of the three pines.
+  boundary([6.9, -8.1], [21.6, -8], 1.72, 0x5d5748),
+  boundary([21.6, -8], [21.9, -5.7], 1.66, 0x819497),
+  boundary([21.9, -5.7], [27.4, -5.8], 1.66, 0x819497),
+  boundary([6.9, -8.1], [6.3, -24.9], 1.8, 0x5b594a),
+  boundary([6.3, -24.9], [6.22, -33.4], 1.62, 0x575243),
   boundary([6.4, -37.4], [6.61, -47], 1.61, 0x807251),
 ]
 

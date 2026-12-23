@@ -245,7 +245,7 @@ export function bogForest(scene, H, bog, assets, season, overcast, plants, roads
 
 // Each clump has bent leaves and a few stalks carrying seed. Two crossed
 // fans hold their volume when viewed obliquely from the rocks.
-export function tussocks(scene, roots, season, overcast, rand, small, breeze, winterStems = false) {
+export function tussocks(scene, roots, season, overcast, rand, small, breeze, winterStems = false, pale = 1) { // paler rows are last year's straw, not seen in spring and summer
   const canvas = document.createElement('canvas')
   canvas.width = 512
   canvas.height = 320
@@ -295,7 +295,7 @@ export function tussocks(scene, roots, season, overcast, rand, small, breeze, wi
     .getBoundingSphere(new T.Sphere())
   const material = new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { tuft: { value: map }, season, overcast, breeze },
+    uniforms: { tuft: { value: map }, season, overcast, breeze, pale: { value: pale } },
     vertexShader: `
       ${breezeGLSL}
       attribute vec4 root;
@@ -303,9 +303,10 @@ export function tussocks(scene, roots, season, overcast, rand, small, breeze, wi
       varying float thin;
       varying vec3 colour;
       uniform vec3 season;
+      uniform float pale;
       void main(){
         float d=distance(root.xyz,cameraPosition);
-        if(d>155. || (season.z>.5 && root.w>=0.)){gl_Position=vec4(2.,2.,2.,1.);return;}
+        if(d>155. || (season.z>.5 && root.w>=0.) || (pale>1. && season.y+season.z<.4)){gl_Position=vec4(2.,2.,2.,1.);return;}
         float k=fract(dot(root.xz,vec2(15.293,63.07)));
         float a=k*6.28;
         thin=root.w<0. && root.z>200. && root.x>1500.?1.:0.;
@@ -325,7 +326,7 @@ export function tussocks(scene, roots, season, overcast, rand, small, breeze, wi
         if(thin>.5)stalk=mix(vec3(.047,.093,.012),vec3(.21,.253,.025),k);
         stalk=mix(stalk,vec3(.143,.285,.047),season.x*.63);
         stalk*=mix(vec3(1.),vec3(1.38,.78,.65),season.y);
-        stalk=mix(stalk,vec3(.161,.105,.069)*(.85+.68*k),season.z);
+        stalk=mix(stalk,vec3(.161,.105,.069)*(.85+.68*k)*pale,season.z);
         colour=stalk*(.18+1.07*t+.17*wave*t);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,

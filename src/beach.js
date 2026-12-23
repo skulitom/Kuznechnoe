@@ -8,7 +8,7 @@ import { beachBank, clump } from './beachBank.js'
 import { paving } from './paving.js'
 import { culvertInlet } from './shoreline.js'
 import { slabs } from './beachStone.js'
-import { barPoint, beachBar } from './pullUpBar.js'
+import { barPoint, barPost, beachBar } from './pullUpBar.js'
 import { detailObstacles, iceHoleView, sandpitView, westWood } from './beachDetails.js'
 
 // The fence, entrances, seats, cabins, picnic and court centres come
@@ -70,7 +70,7 @@ export function beachPlan(b, pipe) {
   for (const p of b.parking) rect(parkingPost(p), 0, 0.1, 0.1)
   for (const p of b.dressing_room) rect(p, hutAngle, 2.27, 1.59, undefined, false)
   for (const p of winterBeach.dressing_room) rect(p, p[2], 1.76, 1.49, undefined, true)
-  for (const [u] of beachBar.posts) rect(barPoint(u), beachBar.angle, 0.13, 0.13)
+  for (const [u] of beachBar.posts) rect(barPoint(u), beachBar.angle, barPost * 2, barPost * 2)
   detailObstacles(rect)
   // The seats, granite and table are indexed with their heights in landings.js.
   rect(clump, 0, 0.4, 0.4)
@@ -390,7 +390,7 @@ export function lakeBeach({
     winterFittings(group, H, frame, Batch, makeShadow(group), roof, season)
     iceHoleView(group, 43.49, Batch)
   })
-  beachBars(H, frame, rod, shadow)
+  beachBars(scene, H, frame, rod, shadow)
   cutGranite(scene, H, shadow, assets, season)
   for (const [x, z] of b.picnic_site) {
     shadow([x, z], 2.25, 1.66, 0.81, 0.19)
@@ -477,19 +477,74 @@ export function lakeBeach({
   }
 }
 
-// The three timber uprights just west of the court carry two exercise bars.
-function beachBars(H, frame, rod, shadow) {
+// Three steel pipes just west of the court, painted pale yellow, carry two exercise
+// bars. The bars go right through the pipes and stick out a little at the ends. The
+// paint has chipped down to rust, most of all near the ground (January 2017).
+function beachBars(scene, H, frame, rod, shadow) {
   const { at, angle, posts, rails } = beachBar
-  const { local, box } = frame(at[0], H(...at), at[1], angle)
-  for (const [u, height] of posts) {
-    box(u, height / 2 - 0.1, 0, 0.13, height + 0.2, 0.13, 0xb79765)
-    box(u, height + 0.004, 0, 0.138, 0.016, 0.138, 0x796041)
+  const { local } = frame(at[0], H(...at), at[1], angle)
+  const pipes = posts.map(([u, height]) => {
+    rod(local(u, -0.1, 0), local(u, 0.03, 0), barPost * 1.03, 0x7d6547)
     shadow(barPoint(u), 0.31, 0.35, 0.8, angle)
-  }
+    const pipe = new T.CylinderGeometry(barPost, barPost, height + 0.2, 18, 1)
+    return pipe.rotateY(u * 5).translate(...local(u, height / 2 - 0.1, 0))
+  })
+  const mesh = new T.Mesh(mergeGeometries(pipes), new T.MeshLambertMaterial({ map: pipePaint() }))
+  mesh.name = 'Beach bar posts'
+  mesh.castShadow = mesh.receiveShadow = true
+  scene.add(mesh)
   for (const { from, to, height } of rails) {
-    rod(local(from, height, 0), local(to, height, 0), 0.0175, 0x858786)
-    for (const u of [from, to]) box(u, height, 0, 0.138, 0.081, 0.136, 0x5c5750)
+    const ends = [from, to].map(u => u + (u < 0 ? -1 : u > 0 ? 1 : 0) * (barPost + 0.05))
+    rod(local(ends[0], height, 0), local(ends[1], height, 0), 0.0175, 0x3d3a3a)
+    // Yellow brushed over the bar beside each pipe, and a bead of rusty weld.
+    for (const [u, side] of [[from, 1], [to, -1]]) {
+      rod(local(u + side * barPost * 0.9, height, 0), local(u + side * (barPost + 0.016), height, 0), 0.0215, 0x9a7a4c)
+      rod(local(u + side * barPost, height, 0), local(u + side * (barPost + 0.12), height, 0), 0.0185, 0xa98f5d)
+    }
   }
+}
+
+// Thick pale paint, brushed on more than once. It has chipped through to rust and dark
+// steel, mostly on the lower half, and the rust has run a little way down.
+function pipePaint() {
+  const c = document.createElement('canvas')
+  c.width = 128
+  c.height = 1024
+  const g = c.getContext('2d')
+  let seed = 2017
+  const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
+  g.fillStyle = '#e9d6a6'
+  g.fillRect(0, 0, 128, 1024)
+  for (let i = 0; i < 60; i++) {
+    g.fillStyle = ['#f3e4bb', '#d9c38f', '#dcc792', '#eedcae'][i % 4] + '1c'
+    g.fillRect(128 * random() - 30, 1024 * random() - 40, 30 + 50 * random(), 30 + 120 * random())
+  }
+  const grime = g.createLinearGradient(0, 800, 0, 1024)
+  grime.addColorStop(0, '#6f583200')
+  grime.addColorStop(1, '#6f5832c0')
+  g.fillStyle = grime
+  g.fillRect(0, 800, 128, 224)
+  // Chips lie in loose groups, with sharp, uneven outlines.
+  let X = 0, Y = 0
+  for (let i = 0; i < 150; i++) {
+    if (i % 9 === 0) {
+      X = 128 * random()
+      Y = 1000 * (1 - random() ** 1.6)
+    }
+    const x = (X + 26 * (random() - 0.5) + 128) % 128, y = Y + 90 * (random() - 0.5), r = 0.5 + 2.1 * random() ** 3
+    g.fillStyle = '#a8713f24'
+    g.fillRect(x - r * 0.3, y, r * 0.7, 8 + 26 * random())
+    for (const [size, colour] of [[1, ['#8a5a36', '#6b4830', '#554a44'][i % 3]]]) {
+      g.fillStyle = colour
+      g.beginPath()
+      for (let k = 0; k < 7; k++) g.lineTo(x + r * size * Math.cos(k * 0.9) * (0.3 + 1.3 * random()), y + 2.6 * r * size * Math.sin(k * 0.9) * (0.3 + 1.3 * random()))
+      g.fill()
+    }
+  }
+  const map = new T.CanvasTexture(c)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
+  return map
 }
 
 // Painted boards on the old hut. Draw the green loops across the joins,
@@ -596,15 +651,20 @@ function cutGranite(scene, H, shadow, assets, season) {
       float oval=length((face-vec2(-.09,.047))*vec2(2.47,6.73));
       float shoulder=length((face-vec2(.338,.151))*vec2(7.6,8.9));
       float wear=look.a*(1.-smoothstep(.66,1.13,min(oval,shoulder)+.35*(band-.29)+.24*(haze-.36)));
-      float drift=.4+.32*sin(9.*face.x-14.*face.y)+.2*cos(14.*face.x+4.*face.y);
-      float snow=season.z*up*smoothstep(.32,.67,band*.4+.21*salts+.61*drift-.27*wear);
+      // Snow lies on most of the top and is trodden thin in the middle, where people stand.
+      float drift=(planeMix(crust,rockP*.31+.17,weights).g-.29)+.55*(planeMix(fracture,rockP*.57,weights).g-.36);
+      float snow=season.z*up*smoothstep(-.1,.085,drift+.4*(band-.29)+.22*(salts-.3)+.012-.08*wear);
+      // Old split faces are dark, with pale lichen.
+      float weathered=(1.-look.a)*(1.-smoothstep(.3,.8,n.y));
+      float lichen=weathered*smoothstep(.29,.43,planeMix(crust,rockP*2.3,weights).g*.75+.3*haze);
       float polish=wear*smoothstep(.95,.998,max(weights.y,weights.z))*(1.-snow);
       float roughnessFactor=mix(.92,.22,polish);
       vec3 grain=granite(rockP,n,1.,0.,vViewPosition.z)*vec3(.79,.86,.91);
       grain=grain*(1.-.66*mica)+vec3(.24,.23,.21)*quartz;
-      grain*=look.rgb;
+      grain*=look.rgb*(1.-.47*weathered);
+      grain=mix(grain,vec3(.235,.245,.2)*(.7+.9*salts),.55*lichen);
       grain*=mix(.46,1.,smoothstep(-.04,.105,bed+salts*.027))*(1.-.52*polish);
-      diffuseColor.rgb=mix(grain,vec3(.69,.76,.84)*(.86+.45*salts),snow);
+      diffuseColor.rgb=mix(grain,vec3(.76,.78,.8)*(.86+.45*salts),snow*.94);
     `).replace('#include <opaque_fragment>', `
       // The sky glances off smoother patches even in diffuse overcast light.
       // Use the existing hemisphere light so the reflection fades at dusk.

@@ -1752,7 +1752,7 @@ test('the garden terrace supports the gable and shrubs stay upright on both bank
       new THREE.Vector3(x + u * Math.cos(a) - w * Math.sin(a), y + v, z + u * Math.sin(a) + w * Math.cos(a)),
   })
   const { cover } = yardRoofs()
-  pondGardens({ H, frame, plants, cover, strip() {}, rod() {}, wood: batch, glass: batch, mesh: batch, tops: batch })
+  pondGardens({ H, frame, plants, cover, strip() {}, rod() {}, wood: batch, solid: batch, glass: batch, mesh: batch, tops: batch })
   for (let i = 3; i < plants.shrubs.length; i += 8) assert.ok(plants.shrubs[i] > 0 && plants.shrubs[i] < 5)
   const player = walker(town, {}, true, H)
   for (const { ring } of gardenObstacles()) {
