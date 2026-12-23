@@ -110,7 +110,9 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   const haze = near / (1 + range * near / limit)
   uniforms.air.value.set(indoors ? 0 : haze, hour.lamps, rain ? 1 : 0, night ? 1 : 0)
   scene.fog.color.copy(horizon)
-  scene.fog.density = day && !haze ? (cloudy ? 0.00067 : 0.00041) : 0.00031
+  // Haze already takes the distance to the colour of the horizon on foot. Fog on top of
+  // it is darker than the sky, and drew black hills on the night horizon.
+  scene.fog.density = day && !haze ? (cloudy ? 0.00067 : 0.00041) : haze && !indoors && state.mode === 'walk' ? 0 : 0.00031
   ambient.intensity = hour.ambient * (cloudy ? 1.66 : 1)
   ambient.color.setHex(night ? 0xc0d5ff : 0xe4efff)
   sun.intensity = hour.power * (cloudy ? 0.213 : 1)
