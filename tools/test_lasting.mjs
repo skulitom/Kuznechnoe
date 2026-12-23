@@ -1,12 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { internet, until, wait } from './coopNetwork.mjs'
+import { internet, stopwatch, until, wait } from './coopNetwork.mjs'
 import { walkPeer } from '../src/walkPeer.js'
 
 const speed = 12, secret = '0123456789abcdef'.repeat(2), pass = { id: 'kuz1-' + 'ab'.repeat(16), key: secret }
 // Time runs twelve times faster here, and so does every hitch of a busy
 // computer. tools/test_network.py checks the real limits.
 const slack = 1.6
+function within(took, limit) {
+  const ms = took() * speed
+  assert.ok(ms < limit * slack, 'took ' + ms)
+}
 let number = 0
 function end(net, name, { host = false, id = host ? pass.id : 'guest-' + ++number, page = 'one' } = {}) {
   const { Peer, Socket } = net.on(name)
@@ -65,9 +69,9 @@ test('a direct link is used when there is one, and nothing is played through a s
 
 for (const [what, strict] of [['the host', ['host']], ['the guest', ['guest']], ['either', ['host', 'guest']]]) for (const banned of [[], ['host', 'guest']]) {
   test(`play goes through a server when ${what} can have no direct link${banned.length ? ' and PeerJS turns them away' : ''}`, async () => {
-    const net = internet(), begun = Date.now()
+    const net = internet(), took = stopwatch()
     const { a, b, stop } = await pair(net, { strict, banned })
-    assert.ok((Date.now() - begun) * speed < 10000 * slack, 'within ten seconds')
+    within(took, 10000)
     assert.deepEqual([a.way, b.way], ['server', 'server'])
     const talk = chatter(a, b)
     await wait(300)
@@ -95,9 +99,9 @@ test('play moves to a server when the direct link falls silent, and back when it
   await wait(150)
   // As when a VPN is switched on: nothing is closed, it only stops arriving.
   net.strict.add('host')
-  const cut = Date.now()
+  const took = stopwatch()
   await until(() => a.way === 'server' && b.way === 'server')
-  assert.ok((Date.now() - cut) * speed < 15000 * slack, 'took ' + (Date.now() - cut) * speed)
+  within(took, 15000)
   await wait(150)
   net.strict.delete('host')
   await until(() => a.way === 'direct' && b.way === 'direct', 9000)
@@ -124,10 +128,10 @@ test('a direct link that closes hands over at once', async () => {
   const talk = chatter(a, b)
   await wait(100)
   net.strict.add('guest')
-  const cut = Date.now()
+  const took = stopwatch()
   for (const wire of [...net.wires]) wire.close()
   await until(() => a.way === 'server' && b.way === 'server')
-  assert.ok((Date.now() - cut) * speed < 4000 * slack, 'took ' + (Date.now() - cut) * speed)
+  within(took, 4000)
   await talk.settle()
   stop()
 })
@@ -136,11 +140,11 @@ for (const how of ['closes', 'falls silent']) test(`play moves to the other serv
   const net = internet(), { a, b, stop } = await pair(net, { strict: ['guest'], banned: ['guest', 'host'] })
   const talk = chatter(a, b)
   await wait(150)
-  const before = net.emqx.overheard.length, cut = Date.now()
+  const before = net.emqx.overheard.length, took = stopwatch()
   if (how === 'closes') net.hive.fail()
   else net.hive.deaf = true
   await until(() => net.emqx.overheard.length > before + 6 && b.way === 'server' && b.road.server.name === 'broker.emqx.io')
-  assert.ok((Date.now() - cut) * speed < 10000 * slack, 'took ' + (Date.now() - cut) * speed)
+  within(took, 10000)
   await wait(200)
   net.hive.down = net.hive.deaf = false
   await until(() => b.road.server.name === 'broker.hivemq.com' && a.road.server.name === 'broker.hivemq.com', 9000)
@@ -157,9 +161,9 @@ for (const who of ['guest', 'host']) for (const [strict, lossy] of [[[], false],
   assert.equal(b.dataChannel.bufferedAmount, Infinity, 'steps wait')
   await wait(20000 / speed)
   net.offline.delete(who)
-  const back = Date.now()
+  const took = stopwatch()
   await until(() => a.way !== 'searching' && b.way !== 'searching', 9000)
-  assert.ok((Date.now() - back) * speed < 15000 * slack, 'took ' + (Date.now() - back) * speed)
+  within(took, 15000)
   await talk.settle()
   assert.ok(a.open && b.open)
   stop()

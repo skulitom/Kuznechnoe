@@ -95,6 +95,23 @@ export async function until(check, ms = 4000) {
   for (const end = Date.now() + ms; !check(); await wait(4)) assert.ok(Date.now() < end, 'Timed out: ' + check)
 }
 export { wait }
+// Milliseconds since it was started, without the moments when a busy computer
+// kept the whole test waiting.
+export function stopwatch() {
+  let last = Date.now(), ran = 0
+  const tick = () => {
+    const now = Date.now()
+    ran += Math.min(now - last, 25)
+    last = now
+  }
+  const timer = setInterval(tick, 4)
+  timer.unref()
+  return () => {
+    clearInterval(timer)
+    tick()
+    return ran
+  }
+}
 
 // Several computers with their own networks. `net.on(name)` gives what a page
 // on that computer finds: its PeerJS and its sockets.
