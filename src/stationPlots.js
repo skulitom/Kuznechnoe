@@ -159,7 +159,7 @@ function wires({ frame, H, rod, cable }) {
     cable(mid, b)
   }
   // Ground each fence post separately along the sloping garden boundary.
-  for (const { xz, width, angle, boards } of gardenFences) {
+  for (const { xz, width, angle, boards, green } of gardenFences) {
     const { local: p, box } = frame(xz[0], 0, xz[1], angle)
     if (boards) {
       for (let u = 0.097; u < width; u += 0.171) {
@@ -175,8 +175,16 @@ function wires({ frame, H, rod, cable }) {
       a.y = H(a.x, a.z)
       const height = 1.35 + 0.07 * Math.sin(a.x * 5)
       const q = frame(...a, angle).local
-      rod(q(0, -0.15, 0), q(0.036, height, 0), 0.054, j % 3 === 1 ? 0x706052 : 0x4d4b42)
-      if (prev) {
+      rod(q(0, -0.15, 0), q(0.036, height, 0), green ? .034 : 0.054, green ? 0x2c6b4c : j % 3 === 1 ? 0x706052 : 0x4d4b42)
+      if (prev && green) {
+        // Welded mesh between thin painted posts.
+        for (let h = .1; h < 1.34; h += .155) rod(prev(.02, h, 0), q(.02, h, 0), .007, 0x3a8a63)
+        const n = Math.ceil(width / Math.ceil(width / 3.1) / .17)
+        for (let i = 1; i < n; i++) {
+          const low = prev(.02, .1, 0).lerp(q(.02, .1, 0), i / n), high = prev(.02, 1.33, 0).lerp(q(.02, 1.33, 0), i / n)
+          rod(low, high, .006, 0x3a8a63)
+        }
+      } else if (prev) {
         for (const h of [0.24, 0.53, 0.86, 1.16]) cable(prev(0.02, h, 0), q(0.02, h, 0), 0x6d7166)
         // A second low rail catches the light where the fine strands disappear.
         rod(prev(0.02, 1.24, 0), q(0.02, 1.24, 0), 0.032, 0x72675b)

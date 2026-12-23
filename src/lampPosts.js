@@ -2,6 +2,7 @@ import * as T from 'three'
 import { onForecourt } from './stationPlan.js'
 import { inLakeBend } from './lakeRoad.js'
 import { streetName } from './novostroyekRoadPlan.js'
+import { stationStreet, worksStreet, worksWidth } from './stationRoadsPlan.js'
 import { cellKey, edgeDetail } from './spatialBatches.js'
 import { onFireStation } from './fireStationPlan.js'
 import { onLane } from './lane.js'
@@ -173,7 +174,7 @@ function concrete(c, w, h) {
 export function* roadLampSites(roads) {
   for (const [line, w, , name] of roads) {
     // The hill drive, Pionerskaya, Molodyozhnaya, Zelyonaya, Zaozyornaya and Ladozhskaya have their own lamps.
-    if (w < 5 || onLane(line) || isLane(line, name) || name === pionerskaya || name === molodyozhnaya || name === zaozyornayaName || name === ladozhskaya) continue
+    if (w < 5 || onLane(line) || isLane(line, name) || name === pionerskaya || name === stationStreet || name === molodyozhnaya || name === zaozyornayaName || name === ladozhskaya) continue
     const photographed = name === gagarina ? gagarinaLamps : []
     for (const [x, z, across] of photographed) yield [x, z, streetPoint(line, z)[2] + (across ? Math.PI : 0)]
     // One old post lights the bend by the station, beside the bus platform.
@@ -207,7 +208,7 @@ export function* roadLampSites(roads) {
           if (x > 514 && x < 520 && z > 550 && z < 559) step = 6
           // The two lamps sit just before the turn-ins to the rail yard.
           if (name === 'Приозерское шоссе' && x > 508 && x < 544 && z > 763 && z < 802) step = 10.5
-          const foot = [x - Math.sin(ang) * off + Math.cos(ang) * step, z + Math.cos(ang) * off + Math.sin(ang) * step, ang]
+          const foot = [x - Math.sin(ang) * off + Math.cos(ang) * step, z + Math.cos(ang) * off + Math.sin(ang) * step, ang, ...name === worksStreet || w === worksWidth ? [true] : []]
           // Old poles light the way into the town and round the shore, see novostroyekRoadPlan.js.
           if (name === streetName && x > 866) { carry += 39; continue }
           // Timber poles stand along the southern highway.

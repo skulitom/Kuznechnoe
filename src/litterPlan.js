@@ -29,9 +29,11 @@ export const parkBench = site(1213.8, -233.2, bench.length, bench.depth, .43)
 export const container = { width: 1.3, depth: 1, height: 1.2 }
 export const collection = [
   [1377.8, -25, -.24], [1315.4, -312.4, 1.5], [935.9, -161.2, -.21], [1070.3, -390.6, .36],
-  [221.8, -2.6, .43], [54.9, -209.3, -.26], [750, 931.4, .95], [985.4, 1156.8, 1.68],
+  [221.8, -2.6, .43], [54.9, -209.3, -.26], [746.6, 934, .95], [985.4, 1156.8, 1.68],
 ].map(([x, z, a]) => site(x, z, 3.5, 1.9, a))
 export const containers = collection.flatMap(({ point, a }) => [-.8, .78].map((u, i) => ({ ...site(...point(u, -.12 + .1 * i), container.width, container.depth, a + .05 - .09 * i), ...container })))
+// The street view of August 2019 shows four behind the iron sheets on Privokzalnaya.
+containers.push(...[-2.44, 2.5].map((u, i) => ({ ...site(...collection[6].point(u, -.1), container.width, container.depth, collection[6].a + .06 * i), ...container })))
 
 const inTown = data => data.architecture && data.roads
 const hasDormitory = data => data.buildings.some(([id]) => id === dormitoryId)

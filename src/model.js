@@ -127,6 +127,8 @@ import { southRoadside } from './southRoad.js'
 import { isRoadHouse, smoothTar, wornTar } from './southRoadPlan.js'
 import { novostroyekRoad, novostroyekVerges, paleSand } from './novostroyekRoad.js'
 import { freshTar } from './novostroyekRoadPlan.js'
+import { stationRoads, stationRoadsides } from './stationRoads.js'
+import { garageId } from './stationRoadsPlan.js'
 import { molodyozhnayaFences, molodyozhnayaRoad, molodyozhnayaStreet } from './molodyozhnayaStreet.js'
 import { yubileynayaFence, yubileynayaRoad, yubileynayaStreet } from './yubileynayaStreet.js'
 import { annexeId, schoolAnnexe } from './schoolAnnexe.js'
@@ -355,7 +357,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       id === 171778300 || id === 799400803 || id === bendHouseId || crossingBuildings.has(id) ||
       id === hospitalId || id === hospitalYardId || id === restHouseId || id === fireStationId ||
       cornerShops.has(id) || id === hotel.id || id === serviceHouse.id || id === gymId ||
-      id === milkaId || id === milkaBarn
+      id === milkaId || id === milkaBarn || id === garageId
     ) {
       // Keep the original seed sequence for unrelated scenery and trees.
       rand()
@@ -720,6 +722,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       continue // the flight after the turn belongs to the station outbuilding
     }
     if (stairs && line[0][0] === 1284.5 && line[0][1] === -0.8) continue // two flights at No 4
+    if (stationRoads(line, name, { strip, northRoad, roads, gravel, H })) continue
     const inTown = novostroyekRoad(line, name, w, { strip, northRoad, roads, H })
     if (inTown && line[0][0] === 1534.8) {
       // Fan the two minor roads into the curved pavement.
@@ -1416,6 +1419,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   stationPlots({ frame, H, brick: redWalls, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
   if (data.buildings.some(([id]) => id === bendHouseId))
     railBend({ frame, H, rod, cable, solid, tops, plants, garageBatches, roadLookup, asphalt, Batch, scene, surface, assets, season, overcast })
+  stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, roads, plants, garageBatches })
   instances(new T.BoxGeometry(), boxes.splice(gardenBoxes))
   instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(gardenRods))
   await breathe()
@@ -1786,7 +1790,9 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       ${shoulderWear}
       ${paleSand}
       ${forkMargin}
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.844,.897,.96)*texture2D(map,vMapUv*2.3).r,season.z*.844);
+      // Open sand has no line of travel to follow.
+      vec2 fallen=vColor.g>vColor.r*1.04?courtXY*.62:vMapUv*2.3;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.844,.897,.96)*texture2D(map,fallen).r,season.z*.844);
     `,
       )
   }

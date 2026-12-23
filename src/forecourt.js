@@ -3,6 +3,7 @@ import { bearing, railPoint, yardPanels, yardCars } from './stationPlan.js'
 import { paving } from './paving.js'
 import { entry, lot, shell, sill } from './grocerPlan.js'
 import { grocer } from './grocer.js'
+import { roadPoles } from './stationRoadsPlan.js'
 
 const tau = Math.PI * 2
 
@@ -548,13 +549,12 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     }
   }
   let prior
-  for (const u of [-193, -159, -128, -98, -67, -34.4, -5.3, 18.61, 51.4, 86.24, 120]) {
-    const w = -65.49 - u * 0.0042 - (u >= -67 && u <= -5 ? 1.6 : 0)
+  for (const [u, w, lit] of roadPoles) {
     const { local, box, lamp } = site(u, w)
     rod(local(0, -0.17, 0), local(0, 8.31, 0), 0.14, 0xa5a49b)
     rod(local(0, -0.12, 0), local(0, 1.879, 0), 0.151, 0xe3dfd2)
     box(0, 2.156, 0, 0.29, 0.307, 0.288, 0x6a6b61)
-    lamp([0, 7.846, 0], [0, 8.707, 1.665], 0.94)
+    if (lit) lamp([0, 7.846, 0], [0, 8.707, 1.665], 0.94)
     if (prior) {
       for (const y of [7.18, 7.537, 7.894]) {
         let start = prior(0, y, 0),

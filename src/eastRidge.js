@@ -11,6 +11,7 @@ import { pastFountain } from './fountainPlan.js'
 import { pastShops } from './shopApproaches.js'
 import { pastFireStation } from './fireStationPlan.js'
 import { pastYard } from './tsentralnayaPlan.js'
+import { haulGrade } from './stationRoadsPlan.js'
 import { churchOpening, churchGrade } from './churchPlan.js'
 import { atGardenTurn, centreGrade, centreMeadow } from './centrePlan.js'
 export { pineTrail, trailX } from './ridgeClearings.js'
@@ -81,6 +82,7 @@ export function eastGrade(raw, data) {
   churchGrade(raw)
   centreGrade(raw, data.roads)
   railwayGrade(raw)
+  haulGrade(raw)
   const n = Math.sqrt(raw.length),
     s = 5600 / (n - 1)
   for (let z = -32; z <= 160; z += s)

@@ -30,6 +30,7 @@ import { isMiddleHome, middleObstacles } from './tsentralnayaHomesPlan.js'
 import { dormitoryId, ladozhskayaObstacles } from './ladozhskayaPlan.js'
 import { longHouses, southObstacles } from './southRoadPlan.js'
 import { roadsideShop, townObstacles } from './novostroyekRoadPlan.js'
+import { stationRoadsObstacles } from './stationRoadsPlan.js'
 import { lakePlan, lanePlan, plotPlan, roadPlan, gardenFences, plotTrees, plotPosts } from './upperPlots.js'
 import { lakeApproach } from './lakeRoad.js'
 import { centralObstacles, iceLevel, onRink } from './centralPlan.js'
@@ -266,6 +267,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   if (data.buildings.some(([id]) => id === hallId)) for (const item of pineRoadObstacles(data)) index(item)
   if (data.buildings.some(([id]) => id === longHouses[0].id)) for (const item of southObstacles(data)) index(item)
   if (data.buildings.some(([id]) => id === roadsideShop)) for (const item of townObstacles(data)) index(item)
+  for (const item of stationRoadsObstacles(data)) index(item)
   if (data.buildings.some(([id]) => id === 223392936)) {
     for (const { ring } of newPlots) index(ring)
     for (const { ring } of gardenRoofs) index(ring)

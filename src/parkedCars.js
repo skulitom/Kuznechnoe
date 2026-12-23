@@ -5,11 +5,11 @@ import * as T from 'three'
 import { preparedDetail } from './cellMeshes.js'
 import { parked } from './eastLayout.js'
 import { tipper } from './stationGardens.js'
+import { lorries } from './stationRoadsPlan.js'
 
 // The orange three-axle truck between the two timber sheds. Axles are
 // placed from the local grade, including the slight fall towards the drive.
-function parkedTipper({ frame, H, rod, shade }) {
-  const { xz: [x, z], angle } = tipper
+function parkedTipper({ frame, H, rod, shade }, { xz: [x, z], angle }) {
   const y = H(x, z)
   const { local: p, box } = frame(x, y, z, angle)
   const tyre = 0x272729, steel = 0x39393a, glass = 0x37474c, red = 0xb4391b
@@ -71,7 +71,7 @@ export function wheelOutline(index, start) {
 // the local four-point ground plane, including the sloping apron at No. 7.
 // One of them can also be drawn by itself, to be pushed about.
 export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets, cars = parked }) {
-  if (cars === parked) parkedTipper({ frame, H, rod, shade })
+  if (cars === parked) for (const lorry of [tipper, ...lorries]) parkedTipper({ frame, H, rod, shade }, lorry)
   const lots = new Map()
   const rubber = 0x202126,
     trim = 0x2b2e31,

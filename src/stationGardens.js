@@ -221,11 +221,11 @@ allotment(98, -119, 113, -89, 101)
 allotment(115, -122, 136, -89, 120)
 // Approximate fence lines in the February 2021 station panorama.
 // Leave breaks facing the path. The clearing to the west is a play yard.
-function boundary(points, boards = false) {
+function boundary(points, boards = false, green = false) {
   for (let i = 1; i < points.length; i++) {
     const [a, b] = points[i - 1], [x, z] = points[i]
     const segment = yard((a + x) / 2, (b + z) / 2, Math.hypot(x - a, z - b), 0.085, Math.atan2(z - b, x - a))
-    gardenFences.push({ ...plot(...segment), boards })
+    gardenFences.push({ ...plot(...segment), boards, green })
   }
 }
 boundary([[920.3, 1029.3], [916.7, 1020.4], [916.6, 1008.8], [924, 1007], [928.6, 1019.2]])
@@ -237,7 +237,8 @@ boundary([[937.6, 1037.7], [937, 1038], [928, 1020], [926.6, 1017.6]])
 boundary([[925.8, 1011], [945.2, 1003.4]])
 boundary([[928, 1020], [949.5, 1016.5]])
 boundary([[930.8, 1058.7], [937.4, 1071], [944.9, 1067]])
-boundary([[905, 1084], [887.5, 1093.4], [893, 1101], [910.2, 1091], [907, 1086]])
+// Green mesh by August 2019.
+boundary([[905, 1084], [887.5, 1093.4], [893, 1101], [910.2, 1091], [907, 1086]], false, true)
 
 // The long fence turns at the end shed and breaks at the vehicle entrance.
 boundary([[939.7, 1072.9], [954.8, 1074.06], [961.5, 1073.8]])
