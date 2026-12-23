@@ -50,7 +50,7 @@ export function softShapes({ sheet, print, rod, oval }) {
     lathe(x, y, d, [[0, h / 2], [rx - 0.004, h / 2], [rx, h / 2 - 0.004], [rx, -h / 2], [0, -h / 2]], color, { stretch: rd / rx, segments })
 
   // A stuffed cushion facing (nx, nd), leaning back from its lower edge.
-  function cushion(key, x, y, d, w, h, thick, nx, nd, { lean = 0, roll = 0, back, tint = 0xffffff, plump = 4 } = {}) {
+  function cushion(key, x, y, d, w, h, thick, nx, nd, { lean = 0, roll = 0, back, tint = 0xffffff, plump = 4, rope } = {}) {
     const n = 10, c = cos(lean), s = sin(lean)
     const point = (i, j, face) => {
       const u = (2 * j) / n - 1, v = 1 - (2 * i) / n
@@ -68,6 +68,9 @@ export function softShapes({ sheet, print, rod, oval }) {
       const soft = q => 1 - abs((2 * q) / n - 1) ** 3
       sheet(map, rows, { uv, color: tint, shade: (i, j) => 0.74 + 0.3 * (soft(i) * soft(j)) ** 0.5 })
     }
+    // A twisted cord is sewn along the seam.
+    if (rope) for (const side of [0, 1, 2, 3])
+      tube(Array.from({ length: n + 1 }, (_, i) => side < 2 ? point(side * n, i, 1) : point(i, (side - 2) * n, 1)), 0.0065, rope, { segments: 6 })
   }
 
   // A padded top, softly rounded over all four edges. `skirt` hangs below.
@@ -133,11 +136,12 @@ export function softShapes({ sheet, print, rod, oval }) {
   }
 
   // Gathered cloth from one end of a rail to the other, seen from the room.
-  function drape(key, [x, d], [X, D], top, bottom, { folds = 6, depth = 0.034, part = [0, 1], tint = 0xffffff, map, flare = 0.04, hem = 0 } = {}) {
+  function drape(key, [x, d], [X, D], top, bottom, { folds = 6, depth = 0.034, part = [0, 1], tint = 0xffffff, map, flare = 0.04, hem = 0, loose = 0 } = {}) {
     const [cloth, [u, v, w, h]] = print(key)
     const length = hypot(X - x, D - d), ax = (X - x) / length, ad = (D - d) / length
     const n = folds * 8, levels = [0, 0.03, 0.35, 0.7, 1]
-    const wave = (j, t) => sin((j / 8) * 2 * PI + 0.8 * sin(j * 0.21) + t * 0.3)
+    // A `loose` cloth bunches into deep folds with smoother stretches between.
+    const wave = (j, t) => sin((j / 8) * 2 * PI + (0.8 + 1.5 * loose) * sin(j * 0.21 + loose) + t * 0.3) * (1 - 0.42 * loose * (1 + sin(j * 0.17 + 2 * loose)))
     const rows = levels.map(t => Array.from({ length: n + 1 }, (_, j) => {
       const q = j / n, swing = depth * (0.55 + 0.45 * t) * wave(j, t)
       const run = length * (q + (q - 0.5) * flare * t)
