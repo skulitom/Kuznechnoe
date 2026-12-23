@@ -161,7 +161,7 @@ export function snowView(scene, camera, roads, reduced) {
         // Snow hitting a coat fans back towards the thrower. Ground
         // impacts keep their low, upward spray.
         const a = i * 2.4, speed = .6 + (i % 6) * .28
-        const size = (.027 + .008 * (i % 4)) * (1 - t / .43)
+        const size = (.027 + .008 * (i % 4)) * (burst.fine ? .3 : 1) * (1 - t / .43)
         const r = burst.hit ? .035 + speed * t : speed * t
         const recoil = burst.hit ? (.65 + i % 4 * .38) * t : 0
         const y = burst.hit ? Math.sin(a) * r + t * (.8 - 4.9 * t)

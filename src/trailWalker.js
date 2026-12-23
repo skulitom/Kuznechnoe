@@ -10,13 +10,15 @@ import { sparklerModel } from './sparklerView.js'
 import { jacketColor } from './partyPlayers.js'
 import { shoulderHeight, under } from './dive.js'
 import { barAhead, hangDrop, pullHeight } from './pullUpBar.js'
+import { armAngle, legAngle, soles } from './angelPlan.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // The origin is the soles when standing, the plank when seated and the
 // mattress below the eyes when lying down.
 // Local -Z is forward, as it is for the first-person camera.
 const shoulders = 0.571 // above the hips
-export function trailWalker(reduced = false) {
+// `own` is your own body, seen from inside its head.
+export function trailWalker(reduced = false, own = false) {
   const group = (parent) => {
     const node = new T.Group()
     parent?.add(node)
@@ -88,9 +90,10 @@ export function trailWalker(reduced = false) {
   // The day pack that some have found, with its canvas straps.
   const daypack = group(chest)
   wearPack(daypack, box)
-  ball(chest, wool, 0, 0.556, 0.065, 0.252, 0.14, 0.195)
-  ball(chest, navy, 0, 0.595, -0.024, 0.204, 0.087, 0.179)
+  const collar = [ball(chest, wool, 0, 0.556, 0.065, 0.252, 0.14, 0.195), ball(chest, navy, 0, 0.595, -0.024, 0.204, 0.087, 0.179)]
+  for (const part of collar) part.visible = !own
   head.position.y = 0.64
+  head.visible = !own
   box(head, skin, 0, 0.11, -0.032, 0.227, 0.262, 0.222, 0.075)
   ball(head, hair, 0, 0.14, 0.008, 0.126, 0.142, 0.123)
   ball(head, skin, 0, 0.097, -0.145, 0.021, 0.031, 0.022)
@@ -401,6 +404,9 @@ export function trailWalker(reduced = false) {
     sunk = 0,
     treading = 0,
     flip = 0,
+    fallen = 0,
+    swept = 0,
+    rising = 0,
     previous = null
   // Stretch the right arm out towards a spot in the world. It can't reach
   // round behind the back.
@@ -466,8 +472,14 @@ export function trailWalker(reduced = false) {
     shadow.visible = !seated && !p.onShoulders && !p.jumping && !p.climbing && p.depth < 0.03
     const pos = root.position
     const snap = !previous || Math.hypot(p.x - pos.x, p.z - pos.z, p.y - pos.y) > 7.5
+    // Down in the snow they fall over backwards on the spot. The place of the
+    // figure goes from the soles to the eyes, so it must not slide there.
+    const snowy = !!p.lying && p.sweep != null, turned = snowy !== (!!previous?.lying && previous.sweep != null)
+    if (turned && !snap) rising = snowy ? 0 : .6
+    fallen = !snowy ? 0 : snap && !own || instant || reduced ? 1 : Math.min(1, fallen + dt / .8)
+    rising = Math.max(0, rising - dt)
     const x = pos.x, z = pos.z
-    if (snap || instant) {
+    if (snap || instant || turned) {
       pos.copy(p)
       follow.copy(p)
     } else {
@@ -496,18 +508,19 @@ export function trailWalker(reduced = false) {
     if (heave < .002) heave = 0
     strokes = stoop ? strokes + dt : 0
     const facing = p.seatYaw ?? p.hang?.[1] ?? (kneels ? Math.atan2(pos.x - pet.x, pos.z - pet.z) : p.yaw)
-    yaw += Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw)) * blend
+    yaw += Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw)) * (turned ? 1 : blend)
     // Look around without rotating legs through the backrest.
     const look = seated || p.hang ? Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) : 0
     head.rotation.y += (T.MathUtils.clamp(look, -1.24, 1.24) - head.rotation.y) * blend
     root.rotation.y = yaw
-    const distance = snap ? 0 : Math.hypot(dx, dz)
+    const distance = snap || turned ? 0 : Math.hypot(dx, dz)
     const speed = distance / Math.max(0.01, dt)
     // On ice they glide with their feet still.
     pace += ((p.sliding ? 0 : Math.min(1, speed / 3.2)) - pace) * blend
     if (!p.sliding) phase += distance * (p.swimming ? 1.8 : 3.33) * (dx * Math.sin(yaw) + dz * Math.cos(yaw) > 0 ? -1 : 1)
     immersion += (p.depth - immersion) * blend
-    duck += (Math.max(p.crouch / 0.67, stoop && kneels ? .97 : 0, grasp ? low : 0) - duck) * (stoop || heave ? 1 - Math.exp(-dt * 9) : blend)
+    if (turned && !snowy && !snap) duck = .97
+    duck += (Math.max(p.crouch / 0.67, stoop && kneels ? .97 : 0, grasp ? low : 0) - duck) * (rising ? 1 - Math.exp(-dt * 6) : stoop || heave ? 1 - Math.exp(-dt * 9) : blend)
     sunk += (under(p) - sunk) * blend
     // Swimmers stretch out on the water. They tread it upright to go under
     // or to hold somebody on their shoulders.
@@ -555,6 +568,12 @@ export function trailWalker(reduced = false) {
       chest.rotation.x = -0.05
       head.rotation.x = -T.MathUtils.clamp(Math.PI / 2 + p.pitch, 0, 0.6)
     }
+    if (snowy) {
+      const lean = Math.PI / 2 * fallen ** 2.2
+      hips.rotation.x = lean
+      hips.position.set(0, .929 * Math.cos(lean) + .08 * Math.sin(lean), .929 * Math.sin(lean) - soles)
+      swept += (p.sweep - swept) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 24))
+    } else hips.position.x = 0
     if (p.swimming) {
       const tread = shoulderHeight({ depth: p.depth }) - shoulders
       hips.position.y = T.MathUtils.lerp(0.115, tread, treading)
@@ -596,10 +615,15 @@ export function trailWalker(reduced = false) {
         arm.rotation.x = -0.02
         arm.rotation.z = side * 0.12
         fore.rotation.x = 0.06
+        if (snowy) {
+          arm.rotation.x = fore.rotation.x = 0
+          arm.rotation.z = side * (armAngle(swept) + .6 * Math.sin(Math.PI * fallen))
+          leg.rotation.z = side * legAngle(swept)
+        }
       }
       if (p.climbing) arm.rotation.x = 2.45
       // The gloves stay on until the arm has come down from a throw.
-      fist.material = material(carrying || flung < swingTime ? navy : skin)
+      fist.material = material(carrying || snowy || flung < swingTime ? navy : skin)
       if (side === 1) {
         if (carrying) {
           if (p.lens && !binoculars) {

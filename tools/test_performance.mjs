@@ -86,7 +86,7 @@ test('editing paths stay separate from the Pages build', () => {
   assert.equal(texturePath('ground', true), 'geo/ground.webp')
   assert.equal(texturePath('ground', true, ['ground']), 'geo/ground.avif')
   assert.equal(texturePath('spruces', false), 'textures/spruces.png')
-  assert.equal(texturePath('school', false), 'photos/school.jpg')
+  assert.equal(texturePath('school', false), 'textures/school.jpg')
   assert.equal(texturePath('foliage', true), 'textures/foliage.webp')
   assert.equal(texturePath('pioner13', true, ['pioner13']), 'textures/pioner13.jpg')
   for (const name of masks) assert.ok(existsSync('public/' + maskPath(name, false)), name)

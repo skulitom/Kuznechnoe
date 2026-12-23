@@ -26,9 +26,9 @@ export const bins = [
   { x: door[0], z: door[1], level: lot.level, rim: .66, r: .34 },
   ...urns,
 ]
-export function openings(ground, roads = []) {
+export function openings(ground, roads = [], more = []) {
   const street = streetLine(roads), [x, z] = street ? streetPoint(street, -138.7, -6) : []
-  return [...bins, ...(street ? [{ x, z, rim: .94, r: .36 }] : [])].map((b, i) => ({ i, x: b.x, z: b.z, r: b.r, y: (b.level ?? ground(b.x, b.z) + (b.lift ?? 0)) + b.rim }))
+  return [...bins, ...(street ? [{ x, z, rim: .94, r: .36 }] : []), ...more].map((b, i) => ({ i, x: b.x, z: b.z, r: b.r, y: (b.level ?? ground(b.x, b.z) + (b.lift ?? 0)) + b.rim }))
 }
 
 // The one in front of you, within an arm's length and near the middle of the view.

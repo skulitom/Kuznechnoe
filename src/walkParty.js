@@ -81,7 +81,7 @@ export function position(s, player) {
     yaw: round(Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw))),
     pitch: round(s.pitch),
     crouch: round(s.crouch),
-    ...(s.seat && { seatYaw: round(s.seat.yaw), ...(s.seat.lying && { lying: true }) }),
+    ...(s.seat && { seatYaw: round(s.seat.yaw), ...(s.seat.lying && { lying: true }), ...(s.seat.snow && { sweep: round(s.sweep) }) }),
     ...(s.pull > .1 && { pull: Math.round(4 * s.pull) / 4 }),
     ...(s.fling < Infinity ? {} : held(s)),
     ...(s.pack && { pack: true }),
@@ -133,7 +133,11 @@ export function readPosition(raw) {
   if (p.sliding === true) pose.sliding = true
   if (p.seatYaw !== undefined) {
     pose.seatYaw = p.seatYaw
-    if (p.lying === true) pose.lying = true
+    if (p.lying === true) {
+      pose.lying = true
+      // Making a snow angel: how far the arms and legs are out.
+      if (inside(p.sweep, 0, 1)) pose.sweep = p.sweep
+    }
   }
   if (p.lens === true) {
     pose.lens = true
@@ -230,7 +234,7 @@ const patience = 90000
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onDoor, onDoors, doorsNow, onCats }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onDoor, onDoors, doorsNow, onCats }) {
   let room = null
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
@@ -534,6 +538,19 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (!host && link.ready && readHeavy(data.slice(6))) onHeavy?.(data.slice(6))
           return
         }
+        // A friend in the snow asks, and the host tells everyone.
+        if (data.startsWith('angel ')) {
+          if (!link.ready) return
+          const text = data.slice(6)
+          if (!host) return void onAngel?.(text)
+          const now = Date.now()
+          link.sweeps = Math.min(16, (link.sweeps ?? 16) + (now - (link.swept ?? now)) * .012)
+          link.swept = now
+          if (link.sweeps < 1 || !onAngel?.(text, JSON.parse(link.pose))) return
+          link.sweeps--
+          broadcast(data, 0, true)
+          return
+        }
         // The whole row of doors, some time after the last one moved.
         if (data.startsWith('doors ')) {
           const row = !host && link.ready && readDoors(data.slice(6))
@@ -747,6 +764,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (first && host) {
           for (const [id, text] of lying()) conn.send('item ' + id + ' ' + text)
           for (const news of fireNews?.() ?? []) conn.send('fire ' + news)
+          for (const text of angelNews?.() ?? []) conn.send('angel ' + text)
           if (doorsNow) conn.send('doors ' + doorsNow())
         }
         receive(pose, !host && first && !r.back, source)
@@ -997,6 +1015,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (room?.host) broadcast('fire ' + news, 0, true)
     },
     askFire: deed => !!room && !room.host && request('fire ' + deed),
+    tellAngel(text) {
+      if (room?.host) broadcast('angel ' + text, 0, true)
+    },
+    askAngel: text => !!room && !room.host && request('angel ' + text),
     get drops() { return room?.items ?? local },
     dropRocket(point) {
       if (!room || room.host) return put(point)

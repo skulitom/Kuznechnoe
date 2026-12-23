@@ -1355,8 +1355,8 @@ with sync_playwright() as pw:
             shot(id+"-detail")
             if id == "pionerskaya":
                 click("#photo")
-                click("#next")
-                assert "Earlier school building" in p.locator("#dialog").inner_text()
+                assert "3D reconstruction" in p.locator("#dialog .caption").inner_text()
+                assert not p.locator("#next").count()
                 key("Escape")
             click("#walkHere")
             expect(True)

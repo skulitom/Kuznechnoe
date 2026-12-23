@@ -4192,7 +4192,7 @@ test('all eastern residential doorways and the matched cameras have open approac
       }
     }
   }
-  assert.equal(n, 89) // Includes the four stairwells at Pionerskaya 3.
+  assert.equal(n, 88) // Includes the four stairwells at Pionerskaya 3. The dormitory's door is in test_ladozhskaya.mjs.
   for (const [x, z] of [
     [959.78, 1078.37],
     [948.18, 1117.42],
@@ -5574,7 +5574,8 @@ test('the Gagarina service row follows the slope beneath both leaves of each doo
     }
   }
 })
-import { schoolRow, dormitory } from '../src/schoolHomes.js'
+import { schoolRow } from '../src/schoolHomes.js'
+import { dormitoryId as dormitory } from '../src/ladozhskayaPlan.js'
 
 test('the school houses and dormitory retain open sight lines and distinct foundations', () => {
   const player = walker(town, {}, true)
@@ -8859,7 +8860,8 @@ test('every roadside pole has a lens, halo and light on the road, including slop
   // Zelyonaya, the lane behind it and the southern road have few lamps on timber poles instead of a row of concrete ones.
   // The views of 2025 show no lamp on the highway between the level crossing and the lake, so 12 went there. The track by the
   // railway and Zaozyornaya lost their concrete rows too. Zaozyornaya has a lamp at its mouth and a few on timber poles.
-  assert.ok(posts.count + pionerskayaLamps.length + molodyozhnayaLamps.length + zelyonayaLamps.length + zaozyornayaLamps.length + 1 + lampRow.length + lampRowNorth.length + 2 >= 171, posts.count)
+  // Ladozhskaya has one on a timber pole and three on the dormitory.
+  assert.ok(posts.count + pionerskayaLamps.length + molodyozhnayaLamps.length + zelyonayaLamps.length + zaozyornayaLamps.length + 1 + 4 + lampRow.length + lampRowNorth.length + 2 >= 171, posts.count)
   assert.equal(lights.length, posts.count)
   const { glows, field } = streetLighting(scene, lights, climate)
   // The heads are grouped by neighbourhood. Every lamp has exactly one.

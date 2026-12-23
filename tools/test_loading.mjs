@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { inspect } from 'node:util'
 import * as T from 'three'
 import sharp from 'sharp'
@@ -165,8 +165,7 @@ test('a painter waits for its photographs, in a worker and on the page', async (
 
 test('the walls know the size of every photograph before it arrives', async () => {
   for (const name in sizes) {
-    const file = existsSync(`public/photos/${name}.jpg`) && !townTextures.includes(name) ? `public/photos/${name}.jpg` : 'public/' + texturePath(name, false)
-    const { width, height } = await sharp(file).metadata()
+    const { width, height } = await sharp('public/' + texturePath(name, false)).metadata()
     assert.deepEqual(sizes[name], [width, height], name)
   }
   // Every photograph that panels() puts on a wall.

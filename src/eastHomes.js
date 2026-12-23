@@ -1,4 +1,4 @@
-import { schoolHomes, schoolRow, dormitory } from './schoolHomes.js'
+import { schoolHomes, schoolRow } from './schoolHomes.js'
 import { terraceHomes, tradingBlock, shopCorner } from './terraceHomes.js'
 import { terraces } from './terracePlan.js'
 import { panels, photoPlane } from './projection.js'
@@ -19,7 +19,6 @@ const tiles = [286, 285, 284, 283, 282, 258, null, 318, 319, 302, 303, 304, 305,
 export const easternHeights = new Map([
   ...Array.from(terraces.keys(), (id) => [id, 16.05]),
   ...Array.from(schoolRow, ([id, no]) => [id, no === 9 ? 7.05 : 7.38]),
-  [dormitory, 15.96],
   [132125886, 15.95],
   [23984016, 16.04],
   [138475045, 6.8],
@@ -141,7 +140,7 @@ export function eastHomes(scene, assets, rod, steps, canvas, Batch) {
       return top
     }
     const data = { ...side, surface, wall, tile, tube, pipe, entry, rect, forward: Math.cos(angle) > 0 }
-    if (schoolRow.has(id) || id === dormitory) schoolHomes(data, schoolSkin)
+    if (schoolRow.has(id)) schoolHomes(data, schoolSkin)
     else if (id === 23984016) tradingBlock(data, terraceSkin)
     else if (terraces.has(id)) terraceHomes(data, terraceSkin)
     else if (id === 75039773) yubileynaya(data, four, steps)

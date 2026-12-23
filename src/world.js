@@ -23,11 +23,13 @@ import { atmosphere, lightScene, outdoorMaterials, skyUpdates } from './atmosphe
 import { precipitation } from './precipitation.js'
 import { trackTexture } from './lakeWinter.js'
 import { snowView } from './snowView.js'
+import { angelView } from './angelView.js'
 import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
 import { fitPonds, pondBlocks, pondGreens } from './pondPlan.js'
 import { pondSedge } from './pondSedge.js'
 import { shopWalks } from './shopApproaches.js'
+import { pavedYards } from './litterPlan.js'
 import { eastWood } from './eastWood.js'
 import { eastGrade, fillBlocks, ridgeOpening, woodlandRoad } from './eastRidge.js'
 import { pathDistance, sandDistance, trailX } from './ridgeClearings.js'
@@ -88,7 +90,7 @@ import { cragPlan } from './cragPlan.js'
 import { cragMeshes } from './crags.js'
 import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
-import { asset, binary, photoURL } from './assets.js'
+import { asset, binary } from './assets.js'
 import { pictures } from './pictures.js'
 import { alone as only, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, programsReady, surfacesOf } from './warmUp.js'
 import { unpainted } from './latePaint.js'
@@ -182,7 +184,7 @@ export async function createWorld(canvas, townData, progress) {
   }
   for (const name of townTextures) if (paints.includes(name)) texture(name, sources)
   for (const name of ['town', 'station', 'school', 'train'])
-    assets[name] = (paints.includes(name) ? sources : townImages).load(name === 'school' ? asset(texturePath(name)) : photoURL(name), decoded(name))
+    assets[name] = (paints.includes(name) ? sources : townImages).load(asset(texturePath(name)), decoded(name))
   for (const name of townTextures) if (!paints.includes(name)) texture(name, townImages)
   for (const name of landscapeTextures) texture(name, landscape)
   // Known from the start, so that they can be sent before the walls are built.
@@ -244,6 +246,8 @@ export async function createWorld(canvas, townData, progress) {
   const dome = sky(scene, overcast, season, climate)
   const paved = [...data.roads, ...hillPaths, ...yardTracks, ...shopWalks]
   const roads = roadIndex(paved)
+  // The paving at the staircases came later. What is sown before it keeps its place and gets trimmed.
+  const doorways = pavedYards(data), trodden = roadIndex([...paved, ...doorways])
   yardGrade(raw, H, roads)
   fitPonds(raw, data.lakes, roads)
   const easternTracks = roadIndex(data.roads.filter(([line]) => woodlandRoad(line)))
@@ -408,6 +412,7 @@ export async function createWorld(canvas, townData, progress) {
   for (const v of greens.grass) plants.meadow.push(v)
   for (const tree of greens.trees) plants.trees.push(tree)
   const sedge = pondSedge(scene, greens.tufts, season, overcast, small, breeze)
+  for (const [line, width] of doorways) walks.keepClear(line, width)
   walks.trim(plants.shrubs, 8)
   const { refreshTrees, prepareSeasons, bushes, woods } = forest(
     scene,
@@ -417,7 +422,7 @@ export async function createWorld(canvas, townData, progress) {
     small,
     assets.spruces.image,
     software,
-    roads,
+    trodden,
     assets.foliage.image,
     plants,
     overcast,
@@ -449,7 +454,7 @@ export async function createWorld(canvas, townData, progress) {
   const patches = plantPatches(plants, roads, cleared, (x, z, gap) => streams.inside(x, z, gap) || streams.inPond(x, z))
   const atlas = plantAtlas()
   const wild = wildPlants(scene, patches, season, overcast, breeze, small, atlas)
-  const forage = wildSpots((x, z) => !roads.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && !streams.inPond(x, z) && Math.abs(floor(x, z) - H(x, z)) < .4)
+  const forage = wildSpots((x, z) => !trodden.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && !streams.inPond(x, z) && Math.abs(floor(x, z) - H(x, z)) < .4)
   const showForage = forageView(scene, camera, forage, floor, season, breeze, small)
   const lakeAt = waterField(data.lakes)
   // Room for a campfire: soft level ground among the trees, away from roads,
@@ -457,13 +462,13 @@ export async function createWorld(canvas, townData, progress) {
   const railLines = roadIndex(data.rails.map(line => [Array.isArray(line[0][0]) ? line[0] : line, 3, 1, '']))
   const houses = betweenHouses(data.buildings)
   function hearthSpot(x, z) {
-    if (roads.blocked(x, z, null, 1.1) || railLines.blocked(x, z, null, 3) || streams.inside(x, z, 1.4) || lakeAt(x, z)) return false
+    if (trodden.blocked(x, z, null, 1.1) || railLines.blocked(x, z, null, 3) || streams.inside(x, z, 1.4) || lakeAt(x, z)) return false
     const nearest = woods.trunk(x, z, 13)
     if (nearest < 1.2 || nearest > 13 || !houses(x - 7, z, x + 7, z) || !houses(x, z - 7, x, z + 7)) return false
     const heights = [[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5]].map(([a, b]) => floor(x + a, z + b))
     return Math.max(...heights) - Math.min(...heights) < .27
   }
-  const sticks = fallenSticks(woods, floor, (x, z) => !roads.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
+  const sticks = fallenSticks(woods, floor, (x, z) => !trodden.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
   const showSticks = stickView(scene, camera, sticks, floor, season, small)
   const snakes = grassSnakes({
     ground: floor,
@@ -487,12 +492,13 @@ export async function createWorld(canvas, townData, progress) {
     ground: floor, clear: betweenHouses(data.buildings), breeze, reduced,
   })
   const showInsects = insectView(scene)
-  const cats = neighbourhoodCats(scene, H, roads)
+  const cats = neighbourhoodCats(scene, H, trodden)
   walks.clear() // Only the packed GPU data is needed after planting.
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
   const showNotes = notesView(scene, reduced), showLost = lostView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
-  const showSnow = snowView(scene, camera, roads, reduced)
+  const showSnow = snowView(scene, camera, trodden, reduced)
+  const showAngels = angelView(scene, { reduced, ready: model => addVisitor(model) })
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
   const showThings = thingView(scene, reduced), showCooking = cookView(scene, reduced)
@@ -554,7 +560,7 @@ export async function createWorld(canvas, townData, progress) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -621,6 +627,7 @@ export async function createWorld(canvas, townData, progress) {
       camera.rotateZ(kick.roll)
     }
     showSnow(state, snow, !state.wave && !state.binoculars && !cats.petting, slot)
+    showAngels(state, angels, player, slot, time)
     spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
     showThings(things, mode === 'walk' ? camera.position : null, time)
@@ -712,11 +719,17 @@ export async function createWorld(canvas, townData, progress) {
     if (small) for (const strokes of unpainted()) await inSlices(strokes)
     prepareSeasons()
   }
+  function addVisitor(model) {
+    visitors.push(model)
+    scene.add(model)
+    // Friends stay out of sight until their first step arrives.
+    if (parallel) renderer.compile(model, camera, scene)
+  }
   function hands() {
     showWave ??= waveView(camera)
     showPoints ??= pointView(scene, camera, distance, reduced)
     showSplash ??= splashView(scene, reduced)
-    return [showSnow.furnish(), camera, showPoints.group, showSplash.group]
+    return [showSnow.furnish(), showAngels.furnish(), camera, showPoints.group, showSplash.group]
   }
   function resize() {
     renderer.setPixelRatio(software ? 0.55 : budget.fit(sharpest()))
@@ -775,12 +788,7 @@ export async function createWorld(canvas, townData, progress) {
     hearthSpot,
     surfaces: surfaces(scene),
     data,
-    addVisitor(model) {
-      visitors.push(model)
-      scene.add(model)
-      // Friends stay out of sight until their first step arrives.
-      if (parallel) renderer.compile(model, camera, scene)
-    },
+    addVisitor,
     H: floor,
     terrain: H,
     nature: { brush: thickets(bushes), frozen: streams.frozen },

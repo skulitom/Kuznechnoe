@@ -88,7 +88,15 @@ export function findBed(rows, s, blocked, other) {
 export function seatView(state, camera, view) {
   const m = state.seatMotion
   if (!m) return
-  const k = m.remaining ** 2 * (3 - 2 * m.remaining)
+  // Falling over backwards, the heels stay where they are and the head swings
+  // down in an arc, faster and faster.
+  const k = m.fall ? 1 - (1 - m.remaining) ** 2.2 : m.remaining ** 2 * (3 - 2 * m.remaining)
+  if (m.fall) {
+    const bulge = 1.36 * k * (1 - k)
+    camera.x += bulge * sin(state.yaw)
+    camera.z += bulge * cos(state.yaw)
+    camera.y += bulge
+  }
   const yaw = state.yaw + m.turn * k, pitch = state.pitch + m.tilt * k
   camera.x += m.dx * k
   camera.y += m.dy * k

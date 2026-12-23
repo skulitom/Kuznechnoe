@@ -55,7 +55,8 @@ export const places = [
       tilt: (-9 * Math.PI) / 180,
       walkFov: 38,
     },
-    photos: ['church', 'church-thaw', 'water'],
+    photos: ['church', 'church-porch', 'church-thaw'],
+    render: true,
     about:
       'The gold dome comes into view above the fork in the gravel road. Keep left to climb to the porch, past the granite outcrop on the right.',
   },
@@ -71,6 +72,7 @@ export const places = [
     pose: [1250, 723, -2.38, 0.2, 392, 3],
     walk: [1135, 448],
     photos: ['lake'],
+    render: true,
     about:
       'Follow the long inlet southeast between the wooded ridges. The railway runs beyond the trees on the southwest side.',
   },
@@ -98,6 +100,7 @@ export const places = [
       walkFov: 65,
     },
     photos: ['station', 'station-0384', 'station-saloon', 'station-cash', 'station-island', 'station-winter', 'train'],
+    render: true,
     about:
       'Board the train through its open red doors: there is a map beside the sliding doors, and you can sit in the blue seats. The way into the station is on the platform side, under «Билетная касса». On Privokzalnaya the maroon «Продукты» grocery is open for bread, sausage, pies, kvass, juice in glass cones and ice cream.',
   },
@@ -125,6 +128,7 @@ export const places = [
     tilt: -0.09774,
     high: 16,
     photos: ['town'],
+    render: true,
     about:
       'Two paths lead from Yubileynaya Street past the granite bust to the steps of the House of Culture. The route to Okunovka begins here. Across the street, look for the blue post office sign at No. 8A. At Yubileynaya 3, climb the tiled steps under the canopy to visit the «Одежда +» clothes shop. The pharmacy is under another canopy at the far end of the same block, and the «Умка-2» children’s shop is open at No. 5.',
   },
@@ -270,6 +274,7 @@ export const places = [
     heading: 319,
     tilt: 0.162,
     photos: ['quarry'],
+    render: true,
     about:
       'From the southeast bench, look for dark slopes of broken granite and pale bands of crushed stone along the haul tracks. Individual boulders and tyre marks are approximate.',
   },
@@ -307,7 +312,8 @@ export const places = [
     heading: 309,
     tilt: -0.1,
     high: 12,
-    photos: ['pionerskaya', 'school'],
+    photos: ['pionerskaya'],
+    render: true,
     about:
       'The school faces Molodyozhnaya. Follow Pionerskaya downhill for the arched balconies on the left, and the whitewashed poplars and former houses at 4, 6 and 8 on the right, reconstructed from the 2010s. The old brick water tower stands on the rock behind the poplars by the school lot.',
   },
@@ -434,7 +440,7 @@ export const places = [
     label: 'Solnishko',
     icon: Store,
     pose: [1191, 62, 0.665, 0.302, 24, 3.12],
-    walk: [1206.6, 87.78],
+    walk: [1206.1, 85.6],
     lookout: [1208.96, 90.24, 30.93, 307.4, 8.79, 67.23],
     heading: 310.8,
     tilt: 0.075,
@@ -1519,19 +1525,44 @@ export const places = [
     about:
       'A reddish dirt street drops from the highway to the garden plots. On the corner leans an old willow with two trunks, beside a concrete pole and a heap of granite grit. Across the meadow stands a green house under a burgundy roof, then sheds, greenhouses and vegetable beds. The start of the street follows photos of 2025, and the plots follow a view from above. The walls and windows of the houses hidden from the road are estimates.',
   },
+  {
+    id: 'ladozhskaya',
+    shortRu: 'Ладожская',
+    name: 'Ladozhskaya Street',
+    ru: 'Ладожская улица',
+    label: 'Ladozhskaya',
+    icon: Building2,
+    pose: [1222, -424, .92, .42, 96, 5],
+    walk: [1230.5, -422.65],
+    heading: 344,
+    tilt: 0,
+    walkFov: 60,
+    otherWalk: {
+      ru: 'К магазину',
+      en: 'To the shop',
+      walk: [1175, -377],
+      heading: 333,
+      tilt: 0,
+      walkFov: 60,
+    },
+    high: 5,
+    photos: ['ladozhskaya', 'ladozhskaya-house'],
+    render: true,
+    aboutRu:
+      'Короткая улица ведёт от Пионерской во двор кирпичного общежития. Над входом нависает бетонный козырёк на двух зелёных столбах, рядом клонится старый клён, на балконах сушится бельё. Асфальт потрескался, в ямах стоят лужи. В начале улицы магазинчик под синей крышей, за ивами мастерская в доме 6. Двор и магазин сделаны по снимкам 2019 и 2025 годов, торец и западная стена общежития по фотографии 2020 года. Скрытые стороны дома 6, сараи в конце улицы и высота деревьев приблизительные.',
+    about:
+      'A short street leads from Pionerskaya into the yard of the brick dormitory. A concrete canopy hangs over the entrance on two green posts, an old maple leans beside it, and washing dries on the balconies. The asphalt is cracked, with puddles in the holes. A small shop with a blue roof stands at the start of the street, and the workshop at No. 6 is behind the willows. The yard and the shop follow street views of 2019 and 2025. The end wall and the west wall of the dormitory follow a photo of 2020. The hidden sides of No. 6, the sheds at the far end and the heights of the trees are estimates.',
+  },
 ]
+// The photographs behind some of the wall textures, with their authors. Players
+// never see them as pictures: the cards of the places are taken in the game.
 export const photos = {
-  church: ['Kuznechnoye_Church_007_2936.jpg', 'Ludvig14', 'by-sa/4.0'],
-  lake: ['Kuznechnoye_lake_-_panoramio.jpg', 'Alexey Komarov', 'by/3.0'],
   train: ['Электропоезд_ЭТ2МЛ-078_на_станции_Кузнечное.JPG', 'Никич', 'by-sa/3.0'],
   station: ['Кузнечное_вокзал.JPG', 'Никич', 'by-sa/3.0'],
   school: ['Кузнечное_Л,О,_школа.jpg', 'Пётр Иванов'],
-  quarry: ['Кузнечное_карьер_Ровное.jpg', 'Пётр Иванов'],
   town: ['Кузнечное_Ровное_ДК_на_ул.Юбилейная.jpg', 'Пётр Иванов'],
-  water: ['Кузнечное_церковь.jpg', 'Пётр Иванов'],
 }
 export function credit(key, en = true) {
-  if (!photos[key]) return en ? '3D reconstruction' : 'Трёхмерная реконструкция'
   const [file, author, license] = photos[key]
   const source =
     '<a href="https://commons.wikimedia.org/wiki/File:' +
