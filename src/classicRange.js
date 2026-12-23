@@ -1,4 +1,4 @@
-// Cult classics for Pyaterochka and Solnishko: the packets, tins and bottles
+// Cult classics for the shops of the town: the packets, tins and bottles
 // people remember. Prices are illustrative, like the rest of the set dressing.
 
 // Each pack gives its size in metres, the size of the printed face and the
@@ -17,6 +17,7 @@ export const packs = {
   glass: pack('glass', [0.073, 0.297, 0.073], [0.073, 0.131], 128),
   pet: pack('pet', [0.089, 0.325, 0.089], [0.089, 0.0975], 160),
   milk: pack('milk', [0.075, 0.206, 0.075], [0.075, 0.0515], 144),
+  flask: pack('milk', [0.056, 0.135, 0.056], [0.056, 0.05], 128),
   gable: pack('gable', [0.092, 0.226, 0.085], [0.092, 0.226], 144),
   pyramid: pack('pyramid', [0.142, 0.129, 0.132], [0.142, 0.129], 184),
   tub: pack('tub', [0.096, 0.078, 0.096], [0.096, 0.064], 168, { stack: 2 }),
@@ -29,6 +30,7 @@ export const packs = {
   packet: box(0.092, 0.142, 0.056, 152),
   slab: box(0.158, 0.077, 0.013, 240),
   bar: box(0.132, 0.036, 0.03, 208, { stack: 4 }),
+  strip: box(0.088, 0.026, 0.024, 152, { stack: 4 }),
   brick: box(0.114, 0.073, 0.04, 184, { stack: 2 }),
   small: box(0.088, 0.061, 0.03, 160, { stack: 3 }),
   gift: box(0.208, 0.122, 0.042, 256, { stack: 2 }),
@@ -231,6 +233,25 @@ export const classics = {
     kartofel: ['Московский', 'картофель', 79, 'sweets'],
     palochki: ['Кукурузные', 'палочки', 54, 'sweets'],
     semechki: ['Бабкины семечки', 'отборные', 69, 'pouch'],
+    polosatik: ['Жёлтый полосатик', 'солёно-сушёный', 89, 'flow'],
+    kalmar: ['Кальмар', 'сушёный, соломкой', 95, 'vac'],
+    fistashki: ['Фисташки', 'жареные, солёные', 149, 'pouch'],
+    arahis: ['Арахис', 'жареный, солёный', 45, 'vac'],
+  },
+  remedy: {
+    askorbinka: ['Аскорбинка', 'с глюкозой', 18, 'strip'],
+    shipovnik: ['Сироп шиповника', 'с витамином C', 95, 'flask', 0x7a3a16, 0xf4f1e6],
+    romashka: ['Ромашка', 'Чай травяной', 78, 'tea'],
+  },
+  // These stand on the shelves for show. They are not on the menu in
+  // foodPlan.js, so nobody can take them.
+  wine: {
+    saperavi: ['Саперави', 'красное сухое', 459, 'glass', 0x1d1a12, 0x6a1a26],
+    kindz: ['Киндзмараули', 'красное полусладкое', 549, 'glass', 0x1d1a12, 0xc8923a],
+    kagor: ['Кагор', 'десертное', 389, 'glass', 0x17140f, 0x2a1a16],
+    muskat: ['Мускат', 'белое полусладкое', 369, 'glass', 0x9aa23a, 0xd4ab47],
+    rkats: ['Ркацители', 'белое сухое', 419, 'glass', 0x7f9a4a, 0x2f6a4a],
+    zhiguli: ['Жигулёвское', 'пиво светлое', 65, 'glass', 0x5a2c0c, 0xc9b06a],
   },
 }
 
@@ -374,9 +395,9 @@ export const classicDisplays = {
   // The shallow bays at the ends of the aisles.
   crunch: [
     [0.49, 'kartofel palochki kartofel'],
-    [0.83, 'semechki kirieshki semechki'],
+    [0.83, 'semechki fistashki semechki'],
     [1.17, 'palochki kartofel palochki'],
-    [1.51, 'kirieshki semechki kirieshki'],
+    [1.51, 'arahis kalmar polosatik arahis'],
     [1.83, 'semechki kirieshki semechki'],
   ],
 }

@@ -200,13 +200,14 @@ function tapsOf(kit, top) {
   hanging(kit, 'taps', x + 0.24, 2.44, counter.front + 0.24, 1.45, 0.202)
 }
 
-// Two tall fridges with glass doors.
-function fridge(kit) {
-  const { classics, glass } = kit, w = against(kit, room.right, fridges.back, -1, 0), wide = (fridges.back - fridges.front) / 2, deep = fridges.right - fridges.left, top = 1.98, levels = [0.28, 0.66, 1.02, 1.36, 1.66]
-  for (const [i, id] of ['milk', 'drinks'].entries()) {
-    const t = (i + 0.5) * wide, l = t - wide / 2 + 0.01, r = t + wide / 2 - 0.01, coat = i ? lit(0xc4491f, 1.1) : lit(0x2c78b5, 1.1)
+// Tall fridges with glass doors, side by side along a wall. Each has a coat
+// colour and five shelves, lowest first.
+export function glassFridges({ classics, glass }, w, wide, deep, list) {
+  const top = 1.98, levels = [0.28, 0.66, 1.02, 1.36, 1.66]
+  for (const [i, { coat, rows }] of list.entries()) {
+    const t = (i + 0.5) * wide, l = t - wide / 2 + 0.01, r = t + wide / 2 - 0.01
     w.box(t, 0.12, deep / 2, wide - 0.02, 0.24, deep, enamel)
-    for (let k = 0; k < 9; k++) w.box(t - 0.36 + k * 0.09, 0.13, deep + 0.002, 0.05, 0.1, 0.006, 0x8d9396)
+    spread(l + 0.02, r - 0.02, 9, u => w.box(u, 0.13, deep + 0.002, 0.05, 0.1, 0.006, 0x8d9396))
     w.box(t, 1.1, 0.03, wide - 0.02, 1.74, 0.06, lit(0xe6f1f2, 1.28))
     for (const u of [l + 0.02, r - 0.02]) w.box(u, 1.1, deep / 2, 0.04, 1.74, deep - 0.02, enamel)
     w.box(t, top + 0.09, deep / 2, wide - 0.02, 0.2, deep, coat)
@@ -214,7 +215,7 @@ function fridge(kit) {
     for (const [j, y] of levels.entries()) {
       w.box(t, y - 0.01, deep / 2, wide - 0.1, 0.014, deep - 0.12, 0xd3dee0)
       const [x, , d] = w.at(t, y, 0.09)
-      classics.row({ keys: cold[id][j].split(' '), x, y, d, nx: -1, nd: 0, length: wide - 0.14, front: deep - 0.2, room: (levels[j + 1] ?? top) - y - 0.03, deep: 3 })
+      classics.row({ keys: rows[j].split(' '), x, y, d, nx: w.nx, nd: w.nd, length: wide - 0.14, front: deep - 0.2, room: (levels[j + 1] ?? top) - y - 0.03, deep: 3 })
     }
     w.pane(glass, [[l + 0.04, 0.27, deep], [r - 0.04, 0.27, deep], [r - 0.04, top - 0.03, deep], [l + 0.04, top - 0.03, deep]])
     for (const u of [l + 0.03, r - 0.03]) w.box(u, 1.12, deep, 0.05, 1.72, 0.03, 0xe3e6e6)
@@ -356,7 +357,7 @@ export function fitOut(kit, ground) {
   shellOfRoom(kit, ground)
   backShelves(kit)
   serving(kit)
-  fridge(kit)
+  glassFridges(kit, against(kit, room.right, fridges.back, -1, 0), (fridges.back - fridges.front) / 2, fridges.right - fridges.left, [{ coat: lit(0x2c78b5, 1.1), rows: cold.milk }, { coat: lit(0xc4491f, 1.1), rows: cold.drinks }])
   vegetables(kit)
   byTheDoor(kit)
   forestTable(kit)

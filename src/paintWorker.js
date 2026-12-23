@@ -1,3 +1,4 @@
+import { aptekaFloor, aptekaPrint, aptekaSigns } from './aptekaPrint.js'
 import { clothesFloorPrint, clothesPrint } from './clothesPrint.js'
 import { dormitoryArt, dormitoryBricks } from './dormitory.js'
 import { driveMask } from './driveMask.js'
@@ -17,6 +18,7 @@ import { gastronomPrint, terrazzo } from './gastronomPrint.js'
 import { grocerFloorPrint, grocerPrint } from './grocerPrint.js'
 import { hallFloor } from './hallFloor.js'
 import { groceryPrint } from './marketPrint.js'
+import { krasnoeFloor, krasnoePrint, krasnoeSigns } from './krasnoePrint.js'
 import { milkaFloor, milkaPrint, sandMap } from './milkaPrint.js'
 import { pharmacyPrint } from './pharmacyPrint.js'
 import { pineRoadPaint } from './pineRoad.js'
@@ -35,9 +37,9 @@ import { yardShadows } from './yardShadows.js'
 
 // Every painter that is marked with `away` from sheet.js, by the same name.
 export const painters = {
-  brownPaint, clothesFloorPrint, clothesPrint, dormitoryArt, dormitoryBricks, driveMask, everestPrint, fabrics, fittingsPaint, flatPaint,
+  aptekaFloor, aptekaPrint, aptekaSigns, brownPaint, clothesFloorPrint, clothesPrint, dormitoryArt, dormitoryBricks, driveMask, everestPrint, fabrics, fittingsPaint, flatPaint,
   floorShade, frontPrint, gastronomPrint, granite, grocerFloorPrint, grocerPrint, groceryPrint, hallFloor,
-  hospitalArt, hospitalBricks, hospitalRoof, leafMat, marksPaint, milkaFloor, milkaPrint, mosaicPaint, panesPaint,
+  hospitalArt, hospitalBricks, hospitalRoof, krasnoeFloor, krasnoePrint, krasnoeSigns, leafMat, marksPaint, milkaFloor, milkaPrint, mosaicPaint, panesPaint,
   pharmacyPrint, pineRoadPaint, planterPaint, plinthPaint, postFront, redBrick, renderFinish, restHouseArt,
   restHouseRoof, sandMap, shopGlass, silicateBricks, slateTile, snowTracks, southRoadPaint, stairPaint, stationArt,
   stationBricks,

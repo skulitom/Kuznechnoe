@@ -4,7 +4,7 @@ import { food } from './foodPlan.js'
 // it takes the kettle, a pot or the frying pan, what goes in, and the words on
 // the button.
 const list = [
-  ['home-tea', 'kettle', 'slon tea36 krasnodar nuri beseda ivan maisky', 'Заварить чай', 'Brew tea'],
+  ['home-tea', 'kettle', 'slon tea36 krasnodar nuri beseda ivan maisky romashka', 'Заварить чай', 'Brew tea'],
   ['home-coffee', 'kettle', 'indian pele nescafe jockey', 'Сделать кофе', 'Make coffee'],
   ['home-barley', 'kettle', 'tsikory yachmen', 'Сделать кофейный напиток', 'Make canteen coffee'],
   ['home-cocoa', 'pot', 'yarlyk', 'Сварить какао', 'Make cocoa'],

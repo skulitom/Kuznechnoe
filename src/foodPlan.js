@@ -231,6 +231,13 @@ home-shchi | тарелка щей/тарелку щей | plate of cabbage soup
 fire-bread | ржаной хлеб на палке | rye bread on a stick | bite 3 | 0
 fire-sausage | сосиска на палке/сосиску на палке | sausage on a stick | bite 3 | 0
 fire-potato | печёная картошка/печёную картошку | potato baked in the coals | bite 3 | 0
+askorbinka | аскорбинка с глюкозой/аскорбинку с глюкозой | vitamin C tablets with glucose | bag 6
+shipovnik | сироп шиповника | rosehip syrup | drink 4
+romashka | ромашковый чай | chamomile tea | cook 6
+polosatik | сушёный «Жёлтый полосатик» | dried yellow-stripe fish | bag 6
+kalmar | сушёный кальмар | dried squid | bag 6
+fistashki | фисташки | pistachios | bag 6
+arahis | солёный арахис | salted peanuts | bag 6
 `
 
 // A shelf card gives the price of a kilo. One apple is a good deal less.
@@ -256,7 +263,7 @@ const remainders = {
   wrapper: ['обёртка/обёртку', 'wrapper'], core: ['огрызок', 'apple core'], peel: ['кожура/кожуру', 'peel'],
 }
 const vessels = Object.entries({
-  bottle: 'buratino kremsoda sayany pepsi borjomi ess4 ess17 narzan polustrovo istochnik nikola ochakovo steklo kefirchik dushes baikal tarhun chernoburatino',
+  bottle: 'buratino kremsoda sayany pepsi borjomi ess4 ess17 narzan polustrovo istochnik nikola ochakovo steklo kefirchik dushes baikal tarhun chernoburatino shipovnik',
   cup: 'smetana chudo rastishka yantar viola ikorka', core: 'semerenko aport', peel: 'mandarin lemon',
   tin: 'sgush varenka kakao goroshek kukuruza tushonka turist shproty kilka saira tresk kapusta vetchina', jar: 'ikra kabachok ogurtsy lecho honey jam',
 }).flatMap(([kind, ids]) => ids.split(' ').map(id => [id, kind]))
