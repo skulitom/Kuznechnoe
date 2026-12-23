@@ -10,8 +10,8 @@ const pondBeds = [
 ]
 const lakeBeds = [
   [274.2, -100.5], [272, -107.3], [274.1, -110], [262, -120], [269, -128],
-  [252, -156], [251, -157.6], [262, -184], [238, -213], [234, -229],
-  [261, -244], [259, -254], [255, -185], [232, -283],
+  [252, -156], [251, -157.6], [262, -184], [247, -214], [235, -227],
+  [240, -256], [224, -246], [255, -185], [237, -286], [270, -366], [262, -371], [196, -312],
 ]
 
 export function lilyBeds(lake, garden) {
@@ -26,7 +26,7 @@ export function lilyBeds(lake, garden) {
       const a = angle + 2.4 * i, reach = 0.235 * Math.sqrt(i) * (0.84 + rand() * 0.58)
       const x = u + Math.sin(a) * reach, z = v + Math.cos(a) * reach * 0.74
       const r = 0.079 + rand() * 0.109
-      if (!(water(x, z)?.depth > 0.03)) continue
+      if (!(water(x, z)?.depth > 0.03) || [[0, r], [0, -r], [r, 0], [-r, 0]].some(([a, b]) => !water(x + a, z + b))) continue
       if (pads.some(p => (x - p.x) ** 2 + (z - p.z) ** 2 < (r + p.r + 0.022) ** 2)) continue
       pads.push({ x, z, r, yaw: rand() * 6.28, tint: rand(), flower: !i || rand() < 0.084 })
     }

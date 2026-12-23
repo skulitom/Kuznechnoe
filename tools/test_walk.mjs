@@ -6949,6 +6949,7 @@ test('the footbridge Walk view lines up with the step and deck corners in the su
   assert.ok(rms < 15, `corner error ${rms.toFixed(2)} px per axis`)
 })
 
+import { onMat } from '../src/railMat.js'
 test('a single water polygon and submerged floor lead from the railway deck to open water', () => {
   const heights = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2).slice()
   fitRailLake(heights, town.lakes)
@@ -6978,7 +6979,9 @@ test('a single water polygon and submerged floor lead from the railway deck to o
         assert.ok(terrain.treeGround(x, z) < level, 'dry lakebed at ' + [x,z])
       }
     }
-    if (z > -240 && z % 2 === 0) assert.ok(player.start((cuts[0] + cuts[1]) / 2, z, 0).error)
+    // Only the floating mat carries a visitor. Elsewhere the lake is open water.
+    const middle = (cuts[0] + cuts[1]) / 2
+    if (z > -240 && z % 2 === 0) assert.equal(!!player.start(middle, z, 0).error, !onMat(middle, z, ring), `${middle} ${z}`)
   }
   for (const [line] of town.rails) {
     for (let i = 1; i < line.length; i++) {

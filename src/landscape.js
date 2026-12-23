@@ -26,6 +26,7 @@ import { bareTrees } from './bareTrees.js'
 import { inSlices } from './frameBudget.js'
 import { forestFloor } from './treeShade.js'
 import { litterMap, fallenLeaves, driftingLeaves } from './forestFloor.js'
+import { groveGLSL } from './creekWood.js'
 import { trackMargin } from './forestPlan.js'
 import { boletes } from './boletes.js'
 import { branchAtlas, drawCrowns, drawShoots } from './branchAtlas.js'
@@ -50,6 +51,7 @@ import { inGarden } from './allotmentPlan.js'
 import { bedTexture, clearWater, troddenSand } from './lakeBed.js'
 import { vergeSurface } from './okunovkaVerge.js'
 import { lakeFloor, woodClearing } from './lakeWoods.js'
+import { matPicture, matStep, matWater } from './railMat.js'
 import { reedOpening, meadowShader, marshTreeHeight, onSandHeaps } from './railMarsh.js'
 import { gardenMargin } from './pondGardens.js'
 import { cornerView, cornerGrove } from './crossroads.js'
@@ -162,6 +164,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       'varying float bankWet,sandFill; varying vec3 woodland; uniform sampler2D fen,haul,geology,cover,grass,sand,floorMap; uniform vec3 season;\n' +
       forestFloor +
       fallenLeaves +
+      groveGLSL +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -607,6 +610,13 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         float fringe=smoothstep(.018,.67,bankWet+grit*.82-.214);
         diffuseColor.rgb=mix(diffuseColor.rgb,wet,fringe*(1.-season.z*.81));
       }
+      // Leaf mould and nettles in the wet wood along the creek.
+      if(town.x>296. && town.x<376. && town.y<130. && town.y>5.){
+        float wood=creekGrove(vec2(town.x,-town.y));
+        float mould=texture2D(floorMap,town*.21).g*.6+texture2D(grass,town*.093).g*.7;
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.052,.043,.022),vec3(.05,.074,.022),smoothstep(.3,.62,mould))*(.45+1.3*mould)*(1.+vec3(.9,.45,.1)*season.y),.82*wood*(1.-season.z));
+        woods=max(woods,.93*wood);
+      }
       if(vViewPosition.z<32.){
         float shade=texture2D(rootShade,(rockP.xz-shadeCentre)/80.+.5).r;
         woods=max(woods,.89*smoothstep(.04,.59,shade));
@@ -826,6 +836,8 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       shore: { value: null },
       bed: { value: null },
       pondLife: { value: null },
+      floatingMat: { value: null },
+      matSize: { value: new T.Vector2() },
       mirrorLevel: { value: -1000 },
       snowTracks: { value: null },
       clock: { value: 0 },
@@ -838,7 +850,8 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `
       varying vec4 proj;varying vec3 wp;
-      uniform sampler2D tDiffuse,shore,bed,pondLife;
+      uniform sampler2D tDiffuse,shore,bed,pondLife,floatingMat;
+      uniform vec2 matSize;
       ${snowPrints}
       uniform float clock,cloudLevel,mirrorLevel;uniform vec3 season,zenith;
       uniform vec4 swimmer;
@@ -903,10 +916,12 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
         }
         else if(p.x>182.&&p.x<299.&&p.y< -90.&&p.y> -384.){
           // From duckweed under the deck into one sheltered, reflective lake.
-          reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend*.087,.001,.999)).rgb;
+          bend*=.25;
+          reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend*.35,.001,.999)).rgb;
           float marsh=smoothstep(-181.,-118.,p.y+23.*(a-.5));
-          vec3 tea=mix(vec3(.025,.067,.047),vec3(.008,.035,.017),marsh);
-          vec3 tint=mix(vec3(.68,.765,.66),vec3(.35,.5,.24),marsh);
+          // Brown with peat, and nearly black in the deeper pools.
+          vec3 tea=mix(vec3(.013,.014,.0085),vec3(.008,.035,.017),marsh);
+          vec3 tint=mix(vec3(.74,.75,.68),vec3(.35,.5,.24),marsh);
           vec3 skyTint=mix(vec3(.36,.383,.272),vec3(.101,.142,.061),marsh);
           float haze=smoothstep(35.,133.,dist);
           c=mix(tea,mix(reflected*tint,skyTint,.48*haze),fresnel*(.72+.18*haze-.36*marsh));
@@ -927,6 +942,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
         c+=vec3(.18,.25,.26)*crest;
         c=mix(c,vec3(.55,.66,.72)*(.78+.25*a),season.z);
         ${winterIce}
+        ${matWater}
         c=mix(c,vec3(.36,.29,.17),straw*.8);
         c=mix(c,vec3(.69,.81,.87),1.-exp(-pow(dist*.00031,2.)));
         gl_FragColor=vec4(c,1.);
@@ -949,6 +965,11 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   u.shore.value = shore
   u.bed.value = bedTexture(lakes)
   u.pondLife.value = lifeTexture()
+  const { data: mat, cols, rows } = matPicture()
+  const floating = u.floatingMat.value = new T.DataTexture(mat, cols, rows)
+  floating.magFilter = floating.minFilter = T.LinearFilter
+  floating.needsUpdate = true
+  u.matSize.value.set(cols * matStep, rows * matStep)
   u.snowTracks.value = tracks
   u.cloudLevel = overcast
   u.season = season
