@@ -9,7 +9,7 @@ export function treeShade() {
   const map = new T.DataTexture(pixels, n, n, T.RedFormat)
   map.minFilter = map.magFilter = T.LinearFilter
   const centre = new T.Vector2(Infinity, Infinity)
-  const cells = new Map()
+  const cells = new Map(), sprigs = new Map()
   const nearby = []
   const cell = x => Math.floor(x / 16)
   let positions, undergrowth
@@ -17,10 +17,13 @@ export function treeShade() {
     undergrowth = stampGround
     positions = base.array
     for (let i = 0; i < base.count; i++) {
-      if (species.getX(i) >= 8 || base.getW(i) < 1.8) continue
+      // Bushes and foliage on modelled branches cast no root shade of their own.
+      const loose = species.getX(i) >= 8
+      if (!loose && base.getW(i) < 1.8) continue
+      const into = loose ? sprigs : cells
       const key = 1000 * cell(base.getX(i)) + cell(base.getZ(i))
-      if (!cells.has(key)) cells.set(key, [])
-      cells.get(key).push(i)
+      if (!into.has(key)) into.set(key, [])
+      into.get(key).push(i)
     }
   }
   function stamp(x, z, radius, strength = 1) {
@@ -38,14 +41,14 @@ export function treeShade() {
   }
   // Reuse the same cells for the longer tree sightline. The ground texture
   // still covers just five cells on each axis, regardless of tree distance.
-  function collect(list, radius) {
+  function collect(list, radius, from = cells) {
     // The eye can be anywhere inside the central cell.
     const extent = Math.ceil(radius / 16)
     const a = cell(centre.x), b = cell(centre.y)
     list.length = 0
     for (let i = a - extent; i <= a + extent; i++)
       for (let j = b - extent; j <= b + extent; j++) {
-        const group = cells.get(i * 1000 + j)
+        const group = from.get(i * 1000 + j)
         if (group) for (const id of group) list.push(id)
       }
   }
@@ -63,7 +66,7 @@ export function treeShade() {
     undergrowth?.(stamp)
     map.needsUpdate = true
   }
-  return { index, update, map, centre, nearby, collect, stamp }
+  return { index, update, map, centre, nearby, collect, stamp, sprigs }
 }
 
 export const forestFloor = `

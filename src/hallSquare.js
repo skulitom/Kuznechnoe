@@ -143,7 +143,7 @@ export function hallSquare(site) {
     garden.pot(u, w, y + 0.56 * r, r)
     for (let k = 0; k < 4; k++) {
       const q = local(u + 0.28 * r * Math.sin(k * 4), y + 0.49 * r, w + 0.42 * r * Math.cos(k * 4))
-      addCrown(plants, q.x, q.y, q.z, r * 0.34, 6, 0.58, 0.51, k * 0.24)
+      addCrown(plants, q.x, q.y, q.z, r * 0.34, 6, 0.58, 0.51, k * 0.24, 0)
     }
   }
   for (const [u, w] of stairPlanters) bowl(u, w, 21.09, 0.54, 0x285c52)

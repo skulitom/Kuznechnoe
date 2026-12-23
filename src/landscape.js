@@ -28,10 +28,10 @@ import { forestFloor } from './treeShade.js'
 import { litterMap, fallenLeaves, driftingLeaves } from './forestFloor.js'
 import { trackMargin } from './forestPlan.js'
 import { boletes } from './boletes.js'
-import { branchAtlas, drawCrowns } from './branchAtlas.js'
+import { branchAtlas, drawCrowns, drawShoots } from './branchAtlas.js'
 import { fireweed } from './plantAtlas.js'
 import { nearbyTrees, treeLimits, detailGLSL, breezeGLSL } from './treeDetail.js'
-import { stemPixels, plantTree, plantShrub, treeProjection } from './treePlacement.js'
+import { stemPixels, plantTree, plantShrub, treeProjection, heldAt, raised, variationGLSL } from './treePlacement.js'
 import { clearing, onExercisePad } from './centralPlan.js'
 import { inGrocer } from './grocerPlan.js'
 import { inPlots } from './upperPlots.js'
@@ -1064,9 +1064,9 @@ function canopy(spruces, leaves, crowns = null) {
   let c = document.createElement('canvas')
   c.width = 2048
   c.height = crowns ? 2048 : 1536
-  // Only the summer atlas supplies conifers. Filling this unused row
-  // in the bare atlas bleeds dark trunk bases over distant birch tips
-  // when mipmapped against the sky.
+  // Only the summer atlas supplies conifers. In the bare atlas their dark trunk
+  // bases would bleed over distant birch tips when mipmapped against the sky, so
+  // that row holds the bare shoots of the crowns, which stay clear of its edge.
   if (crowns) {
     const ctx = c.getContext('2d', { willReadFrequently: true })
     drawCrowns(ctx, crowns.image)
@@ -1267,22 +1267,22 @@ export function forest(
       // A negative fourth component marks leaf clusters on modelled branches.
       const hue = rand(),
         value = rand()
-      for (const [j, crown] of crowns.entries()) {
-        pos.push(...crown)
-        colour.push(8 + ((k + j) % 4), hue, (value + j * 0.23) % 1, -1)
+      for (const [j, [u, y, w, size, hold = 0.35]] of crowns.entries()) {
+        pos.push(u, y, w, size)
+        colour.push(8 + ((k + j) % 4), hue, (value + j * 0.23) % 1, heldAt(hold))
       }
     } else {
       const hue = rand(), shade = rand(), variation = rand()
       if (k >= 4) {
         // Foliage attached to a particular twig, in the model's own frame.
         pos.push(x, H(x, z) + lift, z, h)
-        colour.push(4 + k, hue, shade, k < 8 ? -1 : variation)
+        colour.push(4 + k, hue, shade, k < 8 ? heldAt(share ?? 0.35) : variation)
       } else {
         // A tall lift is the upper part of a tree with a separate 3D trunk.
-        if (rooted) near[planted.push(pos.length / 4) - 1] = share
+        near[planted.push(pos.length / 4) - 1] = share
         const foot = rooted ? treeGround(x, z) + Math.min(0, lift) : H(x, z) + lift
         plantTree(pos, x, foot, z, rooted ? marshTreeHeight(x, z, h, H) : h, k >= 0)
-        colour.push(4 + k, hue, shade, variation)
+        colour.push(4 + k, hue, shade, rooted ? variation : raised(variation))
       }
     }
   }
@@ -1325,7 +1325,7 @@ export function forest(
     float chance=species.x<7.5?(centre?.69:.26):(centre?.41:.14);
     return season.y>.5&&fract(species.y*8.3+species.z*3.3)<chance?1.:0.;
   }`
-  const foliageGLSL = defoliation + `
+  const foliageGLSL = variationGLSL + defoliation + `
     vec3 treeTint(vec4 base,vec4 species,float leaf,vec3 season) {
       vec3 pine=mix(vec3(.023,.072,.048),vec3(.129,.208,.084),species.y);
       vec3 birch=mix(vec3(.047,.147,.046),vec3(.219,.354,.087),species.y);
@@ -1378,14 +1378,14 @@ export function forest(
       ${detailGLSL}
       ${breezeGLSL}
       attribute float treeLimit;
-      varying vec3 toEye;
+      varying vec3 toEye,vViewPosition;
       varying float detail;
       uniform vec3 season;
       varying vec2 tex;varying vec3 tint;varying float haze;varying float leaf; varying float highCrown;
       void main(){
         vec3 d=cameraPosition-base.xyz;
         float far=length(d);
-        if((species.x>7.5&&far>${forestRange.shrubs}.) || far>${forestRange.far}. || (far>${forestRange.mid}.&&species.w<.36)){
+        if((species.x>7.5&&far>${forestRange.shrubs}.) || far>${forestRange.far}. || (far>${forestRange.mid}.&&variationOf(species.w)<.36)){
           gl_Position=vec4(2.,2.,2.,1.);return;
         }
         detail=treeDetail(base.xyz,treeLimit);
@@ -1401,9 +1401,11 @@ export function forest(
           point.xz+=vec2(1.,.42)*gust(base.xz)*bend*(species.x>7.5?.028:.011);
         }
         toEye=cameraPosition-point;
-        gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
+        vec4 view=viewMatrix*vec4(point,1.);
+        vViewPosition=-view.xyz;
+        gl_Position=projectionMatrix*view;
         // Snow clings unevenly to the tips, especially on the short pines.
-        frost=mix(.13,.82,max(0.,species.w))*smoothstep(.8,9.,base.w);
+        frost=mix(.13,.82,variationOf(species.w))*smoothstep(.8,9.,base.w);
         tint=treeTint(base,species,leaf,season);
         if(base.x< -625. && base.x> -1045. && base.z< -1160. && base.z> -1570.)frost*=.44;
         haze=1.-exp(-pow(far*.00040,2.35));
@@ -1412,7 +1414,7 @@ export function forest(
       varying vec2 tex;varying vec3 tint;varying float haze;varying float leaf; varying float highCrown;
       uniform sampler2D trees,bareAtlas; varying float deciduous, frost;
       ${detailGLSL}
-      varying vec3 toEye;
+      varying vec3 toEye,vViewPosition;
       varying float detail;
       uniform float overcast;
       uniform vec3 season;
@@ -1468,10 +1470,12 @@ export function forest(
           c*=.52+.48*smoothstep(.014,.132,aboveFoot);
         }
         float coverage=bare?smoothstep(.112,.53,t.a):1.;
+        vec4 diffuseColor=vec4(c,1.);
         gl_FragColor=vec4(mix(c,vec3(.69,.81,.87),haze),coverage);
         #include <colorspace_fragment>
       }`,
   })
+  mat.userData.streetObjects = true
   mat.map = mat.uniforms.trees.value
   mat.alphaTest = 0.31
   mat.shadowSide = T.DoubleSide
@@ -1517,7 +1521,10 @@ export function forest(
     const texture = canopy(spruces, leaves)
     // Painted in memory, each batch costs its own time. The GPU would keep
     // every stroke for the first winter frame and stop there for a second.
-    yield* bareTrees(texture.image.getContext('2d', { willReadFrequently: true }))
+    const sheet = texture.image.getContext('2d', { willReadFrequently: true })
+    drawShoots(sheet, branches.image)
+    yield
+    yield* bareTrees(sheet)
     bareAtlas.value = texture
   }
   const winter = winterTrees()

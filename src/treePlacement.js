@@ -17,10 +17,20 @@ export function dandelion(petals, x, h, z, j, scale = 1, tilt = 1) {
   )
 }
 
+// Foliage that hangs on a modelled branch has a negative last number. Below minus one it
+// says where in the cluster the branch ends, so that the shoots grow out of the wood.
+export const heldAt = (share) => -1 - Math.max(0, Math.min(0.98, share))
+
+// A tree top that stands on a modelled trunk has two added to its variation. It needs no roots.
+export const raised = (variation) => 2 + variation
+export const variationOf = (number) => number < 1.5 ? number : number - 2
+export const variationGLSL = 'float variationOf(float w){return w<1.5?max(0.,w):w-2.;}\n'
+
 // Leaf clusters shed their leaves in winter and keep their twigs, without growing
-// a second bare trunk. Keep the seeded variation draw even for these attached leaves.
-export function addCrown(plants, x, y, z, h, kind, hue, shade, variation) {
-  plants.shrubs.push(x, y, z, h, kind, hue, shade, -1 - variation)
+// a second bare trunk. `hold` is the height of the branch end above y, in cluster heights.
+// Callers still draw a variation, so that everything planted after them stays where it was.
+export function addCrown(plants, x, y, z, h, kind, hue, shade, variation, hold = 0.3) {
+  plants.shrubs.push(x, y, z, h, kind, hue, shade, heldAt((hold + 0.17) / 1.24))
 }
 
 // A little overlap covers the transparent margin and the downhill side of
@@ -54,10 +64,7 @@ export const treeProjection = slimStand + `
     float kind=species.x;
     float column=mod(kind,4.);
     bool bough=kind>11.5;
-    bool twigs=species.w<0. && bare>.5;
-    bool spray=(species.w<0. && !twigs) || bough;
-    // In winter an attached crown shows the boughs of a leafless tree, cut off at its fork.
-    if(twigs){column=2.+mod(kind,2.);corner.y=mix(.21,1.,corner.y);}
+    bool spray=species.w<0. || bough;
     float width=.68+.04*float(kind>3.5&&!bough)+species.y*.16+.74*step(7.5,kind);
     width*=standWidth(base,species);
     float root=0.;
@@ -83,7 +90,8 @@ export const treeProjection = slimStand + `
     offset+=pitch*(corner.y-pivot)*vec3(up.x,0.,up.z)*.76;
     float side=bare>.5 && species.z>.5 ? -corner.x : corner.x;
     uv=(vec2(column,2.-floor(kind*.25))+vec2(.5+side,corner.y))*vec2(.25,1./3.);
-    if(species.w<0.&&!twigs)uv.y+=1.;
+    // Attached leaves have a row of their own. Their bare shoots are at the top of the winter sheet.
+    if(species.w<0.)uv.y+=bare>.5?2./3.:1.;
     if(bough)uv=(vec2(column,2.)+vec2(.5+side,.27+.725*corner.y))*vec2(.25,1./3.);
     return base.xyz+base.w*offset;
   }

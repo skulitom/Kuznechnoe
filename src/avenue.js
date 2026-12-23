@@ -16,6 +16,8 @@ export function avenueTree(at, random, rod, plants) {
   const size = 7.42 + random() * 4.6
   const crown = at(lean * 1.62, 4.97, lean * 0.54)
   rod(elbow, crown, r * 0.74, bark)
+  // The leader was cut back once and has sprouted again.
+  addCrown(plants, crown.x, crown.y - size * 0.11, crown.z, size * 0.5, 5, 0.2 + 0.3 * Math.abs(lean), 0.45, 0, 0.22)
   for (let j = 0; j < 3; j++) {
     const t = j * 2.1 + random() * 0.45 + 9.2 * lean
     const spread = 1.56 + 0.51 * Math.sin(t * 2.77)
@@ -29,7 +31,7 @@ export function avenueTree(at, random, rod, plants) {
     rod(joint, tip, girth * 0.55, bark)
     rod(joint, at(lean + Math.cos(t - 1.24) * 1.43, 5.92, Math.sin(t - 0.83) * 1.89), girth * 0.34, bark)
     const h = size * (j === 0 ? 0.93 : 0.63)
-    addCrown(plants, tip.x, tip.y - h * 0.218, tip.z, h, j === 1 ? 7 : 5, random() * 0.58, random(), random())
+    addCrown(plants, tip.x, tip.y - h * 0.218, tip.z, h, j === 1 ? 7 : 5, random() * 0.58, random(), random(), 0.218)
   }
 }
 
