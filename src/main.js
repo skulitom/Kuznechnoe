@@ -2653,7 +2653,11 @@ async function start() {
     onPickup: pickedUp,
     // There was no room for it there.
     onReturn: pickedUp,
-    onFire: (text, pose) => pose ? campfire.requested(text, pose) : campfire.receive(text),
+    onFire(text, pose) {
+      if (pose) return campfire.requested(text, pose)
+      const { gained } = campfire.receive(text) ?? {}
+      if (gained) belt.show(2400, { [gained]: 1 })
+    },
     fireNews: () => campfire.news(),
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)

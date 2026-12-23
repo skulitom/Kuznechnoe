@@ -498,7 +498,7 @@ function trunk(length, thick) {
     put(x, cos(a) * r, sin(a) * r)
     if (i && k) {
       const q = i * (sides + 1) + k, p = q - sides - 1
-      index.push(p - 1, q - 1, q, p - 1, q, p)
+      index.push(p - 1, q, q - 1, p - 1, p, q)
     }
   }
   for (const end of [0, 1]) {
@@ -512,7 +512,7 @@ function trunk(length, thick) {
         if (j === rings) swatch.set(0x4d4036)
         row.push(put(x, cos(a) * r, sin(a) * r))
         if (j && k) {
-          const quad = end ? [before[k - 1], row[k], row[k - 1], before[k - 1], before[k], row[k]] : [before[k - 1], row[k - 1], row[k], before[k - 1], row[k], before[k]]
+          const quad = end ? [before[k - 1], row[k - 1], row[k], before[k - 1], row[k], before[k]] : [before[k - 1], row[k], row[k - 1], before[k - 1], before[k], row[k]]
           index.push(...quad)
         }
       }

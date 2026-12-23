@@ -134,7 +134,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     if (act !== 'dig') return
     bag.buyFood('fire-potato')
     hold('fire-potato')
-    return true
+    return 'fire-potato'
   }
   function use(job = target()) {
     if (!job) return
@@ -160,8 +160,9 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     // The next potato comes out of the bag.
     if (act === 'bury') hold(bag.portions('potato') ? 'potato' : null)
     if (act === 'lay') built++
-    if (!guest()) granted(act)
-    return { act, ...(act === 'dig' && { gained: 'fire-potato' }) }
+    // A guest gets it when the host says so.
+    const gained = guest() ? undefined : granted(act)
+    return { act, ...(gained && { gained }) }
   }
   // A click with sticks in the hand lays one down.
   function stoke() {
@@ -198,8 +199,8 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
   function receive(text) {
     if (text === 'yes' || text === 'no') {
       const act = asked.shift()
-      if (act) (text === 'yes' ? granted : refund[act])?.(act)
-      return true
+      if (text === 'no') refund[act]?.()
+      return { gained: text === 'yes' ? granted(act) : undefined }
     }
     if (!guest()) return
     if (text === 'all') {

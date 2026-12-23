@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
+import * as T from 'three'
 import { campfirePlay, stokeTime } from '../src/campfire.js'
 import { eastMap } from '../src/eastRidge.js'
 import {
@@ -11,6 +12,7 @@ import {
 import { fromFire, isFood } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { handful } from '../src/foragePlan.js'
+import { campLogs } from '../src/hearthView.js'
 import { hearthLevel, hearthReach, hearthWave } from '../src/hearthSound.js'
 import { pocket } from '../src/pocket.js'
 import { roadIndex } from '../src/roads.js'
@@ -363,7 +365,7 @@ function pair() {
 }
 
 test('friends lay, feed and share the same fire', () => {
-  const { host, guest, deliver, link } = pair()
+  const { host, guest, deliver, link, post } = pair()
   guest.sticks(5)
   guest.act()
   assert.equal(guest.s.sticks, 4)
@@ -401,10 +403,20 @@ test('friends lay, feed and share the same fire', () => {
   host.wait(11)
   deliver()
   assert.equal(offer(guest), 'dig')
-  guest.fire.use()
+  assert.equal(guest.fire.use().gained, undefined, 'not theirs yet')
   host.act()
   deliver()
   assert.deepEqual([host.bag.portions('fire-potato'), guest.bag.portions('fire-potato')], [3, 0])
+  mine.potatoes.push(bakeTime)
+  host.wait(11)
+  deliver()
+  guest.hold(null)
+  guest.fire.use()
+  assert.equal(guest.s.food, null)
+  assert.ok(host.fire.requested(post.host.shift(), guest.s))
+  assert.equal(guest.fire.receive('yes').gained, 'fire-potato')
+  assert.equal(guest.s.food, 'fire-potato')
+  deliver()
   // Back at home are the guest's own fires.
   link.on = false
   assert.equal(guest.fire.fires.size, camps.length)
@@ -519,6 +531,22 @@ test('a toasted slice stays as brown when it is thrown to a friend', () => {
   assert.equal(friend.s.toasts['fire-bread'], thing.t)
   assert.ok(friend.toss.refuses(thing), 'one at a time')
   for (const bad of [{ t: 2 }, { t: -1 }, { t: 'x' }, { k: 'alenka', r: 3, t: .5 }]) assert.equal(readThing(JSON.stringify({ ...JSON.parse(writeThing(thing)), ...bad })), undefined)
+})
+
+test('the logs are solid from every side', () => {
+  const { geometry } = campLogs(new T.Scene(), () => 0, { value: new T.Vector3() }), { position } = geometry.attributes, index = geometry.index
+  const [a, b, c, middle, face] = Array.from({ length: 5 }, () => new T.Vector3())
+  let area = 0
+  for (let i = 0; i < index.count; i += 3) {
+    ;[a, b, c].forEach((v, k) => v.fromBufferAttribute(position, index.getX(i + k)))
+    middle.copy(a).add(b).add(c).divideScalar(3)
+    face.crossVectors(b.sub(a), c.sub(a))
+    if (face.length() < 1e-9) continue
+    const end = Math.abs(Math.abs(middle.x) - log.length / 2) < 1e-6
+    assert.ok(end ? face.x * middle.x > 0 : face.y * middle.y + face.z * middle.z > 0, `face ${i / 3} looks inwards`)
+    area += face.length() / 2
+  }
+  assert.ok(area > 2 * Math.PI * log.thick * log.length * .9)
 })
 
 test('sticks fill a hand and no more', () => {
