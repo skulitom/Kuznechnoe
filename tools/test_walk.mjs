@@ -833,7 +833,7 @@ test('a roaming cat can choose different streets at the same junction', () => {
   function walk(choice) {
     const pets = neighbourhoodCats(new THREE.Scene(), H, undefined, () => choice)
     const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
-    for (let i = 0; i < 1000; i++) pets.step(s, 0.1)
+    for (let i = 0; i < 2000; i++) pets.step(s, 0.1)
     return pets.locations()[0]
   }
   const left = walk(0), right = walk(0.99)

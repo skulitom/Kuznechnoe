@@ -1,0 +1,75 @@
+// What each cat is like, and how that shows. `bold` is how readily it comes to
+// people, `chatty` how often it speaks, `lazy` how long it lies about, and
+// `pitch` its voice, where a small cat is high and a big tom low.
+import { raining } from './conditions.js'
+import { treats } from './cookPlan.js'
+
+export const natures = Object.fromEntries([
+  // Ryzhik meets everybody at the shop door and walks along for a while.
+  ['Ryzhik', .95, .9, .35, 1],
+  // Busya has seen many trains, and sleeps through most of them.
+  ['Busya', .55, .45, .85, 1.1],
+  // Dymok would rather be asked twice.
+  ['Dymok', .25, .3, .4, .96],
+  ['Marusya', .8, .6, .15, 1.19],
+  // Barsik is the big tom from Vulkan. He gets up for sausage.
+  ['Barsik', .5, .5, .9, .8],
+  ['Persik', .85, .8, .5, 1.04],
+  ['Sonya', .45, .25, 1, 1.13],
+  // Sima lives by the pond and trusts nobody who runs.
+  ['Sima', .12, .2, .3, .92],
+  ['Luna', .5, .4, .5, 1.08],
+  ['Iskra', .75, .65, .15, 1.22],
+  ['Nochka', .2, .25, .35, 1.02],
+  ['Snezhok', .8, .5, .3, .97],
+  ['Plyushka', .6, .7, .95, .9],
+  ['Kaplya', .7, .9, .2, 1.15],
+  ['Tuman', .3, .15, .5, .87],
+  ['Luchik', .85, .7, .3, 1.06],
+  ['Metel', .4, .4, .1, 1.1],
+  ['Nyusha', .7, .5, .9, 1.05],
+].map(([name, bold, chatty, lazy, pitch]) => [name, { bold, chatty, lazy, pitch }]))
+
+// What a cat does while it stays in one place. The numbers go to friends.
+export const acts = ['sit', 'wash', 'lie', 'doze', 'stretch', 'dash']
+export const [sit, wash, lie, doze, stretch, dash] = acts.keys()
+export const stretching = 1.9
+
+const between = (random, low, high) => low + (high - low) * random()
+
+// How good the spot is for lying down: warm and dry, best of all in the sun.
+export function comfort({ season, weather, timeOfDay }) {
+  if (raining(weather) || weather === 'snow' || season === 3) return 0
+  const hour = timeOfDay === 'night' ? .3 : timeOfDay === 'evening' ? .65 : 1
+  return hour * (weather === 'clear' || weather == null ? 1 : .6) * (season === 1 ? 1 : .75)
+}
+
+// A cat that stops somewhere of its own accord does something with the time.
+export function pastime({ lazy }, s, random, soft = comfort(s)) {
+  const rest = lazy * soft, wants = [[sit, .5], [wash, .55], [lie, .7 * rest], [doze, 1.1 * rest]]
+  let left = random() * wants.reduce((sum, [, weight]) => sum + weight, 0)
+  const [act] = wants.find(([, weight]) => (left -= weight) < 0) ?? wants[0]
+  const [low, high] = { [sit]: [3, 8], [wash]: [8, 14], [lie]: [10, 22], [doze]: [18, 38 + 20 * lazy] }[act]
+  return { act, seconds: between(random, low, high) }
+}
+
+// What a person carries that a cat can smell.
+export const offered = p => p.food && treats.has(p.food) && (p.foodLeft ?? p.left) > 0
+
+// Walking pace is 3.8 m/s and running is 8. Someone who stands still long
+// enough, crouches or holds out food can be visited. The reach is in metres.
+export function welcome({ bold }, { still, crouch, food }) {
+  if (still < (crouch ? .4 : .7 + 2.2 * (1 - bold))) return
+  // A shy one waits to be asked nicely.
+  if (bold < .3 && !crouch && !food) return
+  return {
+    reach: 2.5 + 7.5 * bold + (crouch ? 3 : 0) + (food ? 6 : 0),
+    // How likely it is to set off, for every second.
+    rate: (.07 + .42 * bold) * (food || crouch ? 3 : 1),
+  }
+}
+// Seconds of company, and how long it then keeps to itself.
+export const interest = ({ bold }, random) => 13 + 24 * bold + 9 * random()
+export const solitude = ({ bold }, random) => (55 + 60 * random()) * (1.35 - bold)
+// Running straight at a cat sends it off. A bold one only moves over late.
+export const fright = ({ bold }) => 2.6 + 4.2 * (1 - bold)

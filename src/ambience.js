@@ -23,6 +23,7 @@ import { footVolume, stepSound, stepLevel, splashes, wetStep, takes as stepTakes
 import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
 import { forageSound, forageLevel } from './forageSound.js'
+import { crySound, cryHeard } from './catVoice.js'
 import { hearthLevel, hearthRate, hearthWave } from './hearthSound.js'
 import { waterWatch, waterSound, waterGain, waterTakes } from './waterAudio.js'
 import { under } from './dive.js'
@@ -624,7 +625,7 @@ export function walkAmbience(data, state, notify) {
     playOnce(panes(event))
   }
 
-  let purrBuffer, voice
+  let purrBuffer, voice, cries = 0, lastCry = null
   function stopPurr() {
     if (!voice) return
     voice.gain.setTargetAtTime(0, context.currentTime, 0.024)
@@ -638,6 +639,18 @@ export function walkAmbience(data, state, notify) {
     voice = context.createGain()
     src.connect(voice).connect(master)
     src.start(context.currentTime + 0.34)
+  }
+
+  // A cat speaks up, from where it is.
+  async function meow({ kind, take, pitch, ...cat }) {
+    if (!active || state.mode !== 'walk') return
+    const heard = cryHeard(cat, state, !last?.onRoof && indoors(state.x, state.z))
+    if (!heard) return
+    const buffer = await stage.sound('cat' + kind + take, () => crySound(context, kind, take))
+    if (!active) return
+    stage.play(buffer, { ...heard, rate: pitch })
+    lastCry = kind
+    cries++
   }
 
   // Brief intercom buzz on the same master channel as the walking sounds.
@@ -1063,6 +1076,7 @@ export function walkAmbience(data, state, notify) {
     hearth(at) { burning = at },
     thunder,
     purr,
+    meow,
     rockSignal,
     groundShake,
     blast,
@@ -1081,6 +1095,8 @@ export function walkAmbience(data, state, notify) {
       underfoot,
       calls: called,
       lastCall,
+      cries,
+      lastCry,
       playing:
         active &&
         context?.state === 'running' &&
