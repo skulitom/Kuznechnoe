@@ -11,7 +11,7 @@ export function controlSheet({ icon, touch, mode }) {
   const click = tr('ЛКМ', 'Click'), wheel = tr('Колесо', 'Wheel'), space = tr('Пробел', 'Space')
   const walk = touch
     ? [
-        [tr('Джойстик', 'Stick'), tr('идти', 'walk')],
+        [tr('Джойстик', 'Stick'), tr('идти, до упора — бежать', 'walk, all the way to run')],
         [tr('Провести пальцем', 'Swipe'), tr('осмотреться', 'look around')],
         [tr('Рюкзак', 'Backpack'), tr('достать предмет', 'take out an item')],
         [tr('Коснуться', 'Tap'), tr('действие предмета, пустой рукой — показать', 'use the item, or point with an empty hand')],
@@ -23,7 +23,7 @@ export function controlSheet({ icon, touch, mode }) {
         [keys('W A S D'), tr('идти', 'walk')],
         [keys('Shift'), tr('бежать, плыть быстрее', 'run, swim faster')],
         [keys(space), tr('прыгнуть, забраться', 'jump, climb')],
-        [keys('C'), tr('присесть', 'crouch')],
+        [keys('C'), tr('присесть, в воде нырнуть', 'crouch, dive in water')],
         [keys('E'), tr('открыть, взять, купить, сесть, погладить', 'open, take, buy, sit, pet')],
         [keys(click), tr('действие предмета, пустой рукой — показать', 'use the item, or point with an empty hand')],
         [keys(tr('ПКМ', 'Right-click')), tr('бросить предмет, держите — дальше', 'throw the item, hold for more power')],

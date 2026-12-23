@@ -24,6 +24,7 @@ import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
 import { forageSound, forageLevel } from './forageSound.js'
 import { waterWatch, waterSound, waterGain, waterTakes } from './waterAudio.js'
+import { under } from './dive.js'
 import { hums, humMap, humLoop } from './townHums.js'
 import { callWatch, callSound } from './farCalls.js'
 import { gust, limiter, soundStage } from './soundStage.js'
@@ -390,7 +391,8 @@ export function walkAmbience(data, state, notify) {
   const Context = window.AudioContext || window.webkitAudioContext
   const mixAt = natureMap(data), humsAt = humMap(data)
   const tracks = new Map()
-  let context, master, breeze, stage, ground, mix, pauseTimer, last
+  const clearEars = 20000
+  let context, master, depths, submerged = false, breeze, stage, ground, mix, pauseTimer, last
   let muted = false,
     active = false,
     away = false,
@@ -524,6 +526,17 @@ export function walkAmbience(data, state, notify) {
     source.onended = () => playing.delete(source)
   }
   // Picking, eating, and burs that fly and cling.
+  // A friend landing in the lake, going under or coming up.
+  function water(kind, { x, z }, loud = 1) {
+    if (!active || state.mode !== 'walk') return
+    const dx = x - state.x, dz = z - state.z, distance = Math.hypot(dx, dz), near = Math.max(0, 1 - distance / 70)
+    if (!near) return
+    const sound = kind === 'rise' || kind === 'bubble' ? 'drain' : kind, take = Math.floor(Math.random() * waterTakes)
+    stage.play(stage.sound(sound + take, () => waterSound(context, sound, take)), {
+      level: (.3 + .7 * loud) * waterGain(sound) * near * near, rate: .93 + .14 * Math.random(),
+      pan: distance < .5 ? 0 : .6 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance),
+    })
+  }
   function forage(kind, { x, z }, loud = 1) {
     if (!active || state.mode !== 'walk') return
     const dx = x - state.x, dz = z - state.z, distance = Math.hypot(dx, dz), level = (.4 + .6 * loud) * forageLevel(kind, distance)
@@ -861,6 +874,11 @@ export function walkAmbience(data, state, notify) {
     if (!active) return
     syncSparkler()
     syncSpray()
+    const below = under({ crouch: state.crouch, depth: state.immersion }) > .5
+    if (below !== submerged) {
+      submerged = below
+      depths.frequency.setTargetAtTime(below ? 520 : clearEars, context.currentTime, below ? .05 : .09)
+    }
     liven(time, onRoof)
     if (mix?.store && !onRoof) tracks.get('store')?.scan?.(time, state)
     const { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading } = state
@@ -922,7 +940,11 @@ export function walkAmbience(data, state, notify) {
         context = new Context()
         master = context.createGain()
         master.gain.value = 0
-        master.connect(limiter(context))
+        // Under water everything but the bubbles goes dull.
+        depths = context.createBiquadFilter()
+        depths.type = 'lowpass'
+        depths.frequency.value = clearEars
+        master.connect(depths).connect(limiter(context))
         breeze = context.createGain()
         breeze.connect(master)
         stage = soundStage(context, master)
@@ -990,6 +1012,7 @@ export function walkAmbience(data, state, notify) {
     firework,
     cracker,
     forage,
+    water,
     thunder,
     purr,
     rockSignal,

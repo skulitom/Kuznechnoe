@@ -111,6 +111,8 @@ import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunUpper, sunStatus, s
 import { createWorld, journey } from './world.js'
 import { clamp, sampler } from './landscape.js'
 import { bounds, eyeHeight, walker } from './walk.js'
+import { under } from './dive.js'
+import { splashWatch } from './splash.js'
 import { captureMouse, mouseLook, walkLens } from './mouseLook.js'
 import { atlas } from './atlas.js'
 import { mapGuide } from './mapGuide.js'
@@ -748,15 +750,19 @@ function pins() {
   }
 }
 function walkHint() {
-  return finePointer() ? 'WASD walk · Shift run · Space jump · Esc menu' : 'Stick to walk · swipe to look'
+  return finePointer() ? 'WASD walk · Shift run · Space jump · Esc menu' : 'Stick to walk, all the way to run'
 }
 function dropHint(text) {
   if (el('status').textContent === t(text)) el('status').hidden = true
 }
+// Swimmers can only jump onto the shoulders of a friend under water.
+function paddling() {
+  return !!s.swimming && !player.lift()
+}
 function syncJump() {
-  const button = el('jump')
-  button.textContent = s.swimming ? tr('Быстрее', 'Faster') : tr('Прыжок', 'Jump')
-  button.classList.toggle('swim', !!s.swimming)
+  const button = el('jump'), swim = paddling()
+  button.textContent = swim ? tr('Быстрее', 'Faster') : tr('Прыжок', 'Jump')
+  button.classList.toggle('swim', swim)
   if (!s.swimming) keys.delete('swimFast')
   el('throw').textContent = tr('Бросить', 'Throw')
 }
@@ -1966,7 +1972,7 @@ function syncAim(cat) {
 }
 
 function navigate() {
-  const fingers = new Map()
+  const fingers = new Map(), stick = el('joystick')
   let pan = false,
     joy = [0, 0]
   let sparkPointer
@@ -1977,9 +1983,8 @@ function navigate() {
     tosses?.cancel()
     look.reset()
     keys.clear()
-    joy = [0, 0]
+    letStickGo()
     player.stop()
-    el('joystick').firstChild.style.transform = ''
     fingers.clear()
     dirty = true
   }
@@ -2231,14 +2236,25 @@ function navigate() {
   pins.onwheel = e => {
     if (s.mode === 'map') map.onwheel(e)
   }
-  const stick = el('joystick')
   function joystick(e) {
     const b = stick.getBoundingClientRect()
     let x = e.clientX - b.x - b.width / 2,
       y = e.clientY - b.y - b.height / 2,
       k = Math.max(31, hypot(x, y))
     joy = [x / k, y / k]
-    stick.firstChild.style.transform = 'translate(' + joy[0] * 31 + 'px,' + joy[1] * 31 + 'px)'
+    // Past the rim of the stick the walk turns into a run. Coming back needs a
+    // little more, so a thumb resting on the rim does not flicker.
+    const rim = b.width / 2, runs = hypot(x, y) > rim * (keys.has('stickRun') ? .95 : 1.15)
+    keys[runs ? 'add' : 'delete']('stickRun')
+    stick.classList.toggle('run', runs)
+    const out = runs ? rim * .86 : 31
+    stick.firstChild.style.transform = 'translate(' + joy[0] * out + 'px,' + joy[1] * out + 'px)'
+  }
+  function letStickGo() {
+    joy = [0, 0]
+    keys.delete('stickRun')
+    stick.classList.remove('run')
+    stick.firstChild.style.transform = ''
   }
   stick.onpointerdown = (e) => {
     stick.setPointerCapture(e.pointerId)
@@ -2247,10 +2263,7 @@ function navigate() {
   stick.onpointermove = (e) => {
     if (!modal.open && stick.hasPointerCapture(e.pointerId)) joystick(e)
   }
-  stick.onlostpointercapture = () => {
-    joy = [0, 0]
-    stick.firstChild.style.transform = ''
-  }
+  stick.onlostpointercapture = letStickGo
   const crouch = el('duoCrouch')
   crouch.onpointerdown = (e) => {
     e.preventDefault()
@@ -2264,7 +2277,7 @@ function navigate() {
   }
   el('jump').onpointerdown = (e) => {
     e.preventDefault()
-    if (s.swimming) {
+    if (paddling()) {
       e.currentTarget.setPointerCapture(e.pointerId)
       keys.add('swimFast')
     } else jumpOrStand()
@@ -2464,8 +2477,7 @@ function navigate() {
       if (stairDoor.advance(s, dt, reduced)) dirty = true
       if (apartmentDoor.advance(s, dt, reduced)) dirty = true
       if (advanceWindows(s, dt, reduced)) dirty = true
-      const swimming = s.swimming
-      const fast = keys.has('shift') || keys.has('swimFast')
+      const fast = keys.has('shift') || keys.has('swimFast') || keys.has('stickRun')
       const duck = ctrlHeld() || keys.has('c') || (keys.has('touchCrouch') && friends.others.length > 0)
       if (player.step(dt, x, z, fast, footfall, duck, friends.others)) {
         dirty = true
@@ -2476,9 +2488,7 @@ function navigate() {
         dropHint(walkHint())
       }
       if (!bag.earned.has('train') && aboard(s.x, s.z) && !player.onRoof) bag.unlock('train')
-      if (swimming !== s.swimming) {
-        syncJump()
-      }
+      if (paddling() !== el('jump').classList.contains('swim')) syncJump()
       if (s.swimming) bag.unlock('swim')
       outing.step(dt)
       return
@@ -2571,8 +2581,8 @@ async function start() {
     friends: () => friends.others, sound: ambience.forage, drawn: groundSeen })
   chart = atlas(map, data, H)
   guide = mapGuide(places, chart, icon, result => {
-    if (result && !result.lines && !s.labels) setLabels(true)
     if (result && selected) el('close').click()
+    if (result && !result.lines && world) visit(result)
     dirty = true
   })
   points = pointPlay({ s, player, reduced, sight: world?.sight,
@@ -2646,11 +2656,28 @@ async function start() {
     el('strip')?.onscroll()
   }
   let simTime = performance.now()
+  const breaks = splashWatch()
+  // What the lake shows of everybody in it.
+  function stirWater(dt) {
+    if (!world || (s.mode !== 'walk' && s.mode !== 'aerial')) return
+    const people = friends.others.map(p => ({ ...p, who: p.slot }))
+    if (s.mode === 'walk') people.push({ who: 'me', x: s.x, y: player.surface(s.x, s.z) + s.jump, z: s.z, crouch: s.crouch,
+      depth: s.immersion, swimming: s.swimming, onShoulders: s.onShoulders, jumping: !s.onShoulders && s.jump > .03 })
+    for (const event of breaks(people, dt)) {
+      if (event.who !== 'me') ambience.water(event.kind, event, event.kind === 'bubble' ? .1 : event.size)
+      else if (event.kind === 'bubble') continue
+      world.splash(event)
+      dirty = true
+    }
+    if (friends.stirring) world.reflect()
+    if (world.splashing) dirty = true
+  }
   const update = (dt) => {
     const time = (simTime += dt * 1000)
     input(dt)
     back.sync()
     friends.update(dt)
+    stirWater(dt)
     const schedule = friends.schedulesBlasts && !document.hidden
     if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (fireworkShow.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -2697,8 +2724,19 @@ async function start() {
       dirty = true
     }
   }
+  // The water closes over the view from below.
+  let murky = 0
+  function syncMurk() {
+    const dive = s.mode === 'walk' ? under({ crouch: s.crouch, depth: s.immersion }) : 0
+    const cover = clamp((dive - .4) / .5, 0, 1)
+    if (cover === murky) return
+    murky = cover
+    el('murk').hidden = !cover
+    el('murk').style.setProperty('--cover', cover.toFixed(3))
+  }
   function draw() {
     const time = simTime
+    syncMurk()
     if (
       dirty ||
       (world?.tv.needsFrame && time - lastFrame > (world.software ? 80 : 20)) ||

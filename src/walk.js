@@ -13,6 +13,7 @@ import { bogTrunks, nearBog } from './volkovskoye.js'
 import { bankClumps } from './marshAlders.js'
 import { marshCrossing } from './railMarsh.js'
 import { waterField } from './swimming.js'
+import { crouchDrop, eyeSink, shoulderHeight, under } from './dive.js'
 import { kioskId } from './fairPlan.js'
 import { easternObstacles } from './novostroyekPlan.js'
 import { pondObstacles, pondFences } from './forestPondPlan.js'
@@ -100,12 +101,15 @@ function nearWall(points, x, z, margin) {
 }
 
 // The soles stay on the same surface as the view and collision height lower.
-const crouchDrop = 0.67
 const standingHeight = 1.87
 export function eyeHeight(state) {
   if (state.seat) return state.seat.eye ?? 0.81
-  const drop = Math.max(state.crouch ?? 0, 1.43 * (state.immersion ?? 0))
-  return 1.77 - drop - 0.15 * flatInterior(state) * Math.max(0, 1 - drop / crouchDrop) + state.bob
+  const drop = Math.max(state.crouch ?? 0, eyeSink * (state.immersion ?? 0))
+  const height = 1.77 - drop - 0.15 * flatInterior(state) * Math.max(0, 1 - drop / crouchDrop) + state.bob
+  // The lake bed is drawn right below the surface. Under water the view stays
+  // just above it, behind the murk that covers the screen.
+  const dive = under({ crouch: state.crouch, depth: state.immersion })
+  return dive ? height + (0.1 + 0.4 * state.bob - height) * dive : height
 }
 
 export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof) {
@@ -486,6 +490,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // Keep the rider's height in s.jump so headroom, roof edges, camera and
   // network poses all use the same feet. Only a jump can catch shoulders.
   let liftAge = -1, earlyJump = 0, takeoffYaw = 0, baseSlot
+  // Standing on shoulders in a lake is not touching the water's surface.
+  const footing = 0.015
+  let mates = [], sunk = 0, plunge = 0
   let sampledX, sampledZ, sampledSeason
   // Start partway through a step so a short tap has a prompt first contact.
   const startPhase = 0.8
@@ -502,7 +509,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     s.seat = s.seatMotion = null
     s.crouch = s.jump = vy = stride = 0
     s.onShoulders = false
-    s.flip = earlyJump = 0
+    s.flip = earlyJump = sunk = plunge = 0
     liftAge = -1
     s.swimming = s.wading = s.onIce = false
     s.waterLevel = null
@@ -516,18 +523,19 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     reach = -Infinity
   }
   // The lake plane supports movement. Lower the view relative to that plane
-  // so a jump still has a solid landing and a crouch never submerges the eyes.
+  // so a jump still has a solid landing.
   function updateWater(ground, dt = Infinity) {
     sampledX = s.x
     sampledZ = s.z
     sampledSeason = s.season
     const lake = waterAt(s.x, s.z)
     const contact = lake && !s.jump && ground <= lake.level + 0.04
-    s.waterLevel = contact ? lake.level : null
+    s.waterLevel = contact || (lake && s.onShoulders) ? lake.level : null
     s.onIce = !!contact && s.season === 3
-    const depth = contact && !s.onIce ? lake.depth : 0
-    s.swimming = depth >= 0.9
-    s.wading = depth > 0 && !s.swimming
+    // Shoulders below the surface leave whoever stands on them shin-deep.
+    const depth = s.onShoulders ? sunk : contact && !s.onIce ? lake.depth : 0
+    s.swimming = !s.onShoulders && depth >= 0.9
+    s.wading = !s.onShoulders && depth > 0 && !s.swimming
     if (s.swimming) queued = 0
     s.swimPace = depth * Math.min(1, Math.hypot(vx, vz) / 3)
     // Ease a landing from above, even if the jump cleared all the shallows.
@@ -564,20 +572,21 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       else boost(liftAge)
     }
   }
+  const afloat = friend => friend.depth >= 0.03
   function nearBase(friend, ground, radius) {
-    return friend && !friend.jumping && !friend.onShoulders && !friend.climbing &&
-      !friend.swimming && friend.depth < 0.03 && friend.seatYaw == null &&
+    return friend && !friend.jumping && !friend.onShoulders && !friend.climbing && friend.seatYaw == null &&
       Math.abs(friend.y - ground) <= stepHeight &&
       Math.hypot(s.x - friend.x, s.z - friend.z) <= radius
   }
-  function shoulders(friend, feet, ground, t) {
-    const riding = s.onShoulders
-    if (!nearBase(friend, ground, riding ? 0.68 : 0.56)) {
+  function shoulders(friend, feet, ground, t, idle) {
+    const riding = s.onShoulders, lake = friend && afloat(friend)
+    if (!nearBase(friend, ground, lake ? (riding ? 1 : 0.8) : riding ? 0.68 : 0.56)) {
       s.onShoulders = false
       return
     }
     const low = friend.crouch >= 0.55
-    const top = friend.y + 1.5 - friend.crouch
+    const height = shoulderHeight(friend)
+    const top = lake ? ground + Math.max(footing, height) : friend.y + height
     if (!riding) {
       if (!low || feet < top || ground + s.jump > top) return
       // Absorb the approach speed so releasing forward won't slide us off.
@@ -587,6 +596,36 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     liftAge = low ? -1 : Math.max(0, liftAge + t)
     s.jump = feet + clamp(top - feet, -6 * t, 6 * t) - ground
+    sunk = lake ? Math.max(0, -height) / eyeSink : 0
+    // Nobody can see the shoulders in a lake, or keep still on them. Drift
+    // along with the friend unless walking off.
+    const dx = friend.x - s.x, dz = friend.z - s.z, away = Math.hypot(dx, dz)
+    if (lake && idle && away) {
+      const k = Math.min(1, 3.4 * t / away)
+      s.x += dx * k
+      s.z += dz * k
+    }
+  }
+  // A swimmer has nothing to jump from, so in the water a jump beside a friend
+  // who has ducked under climbs onto their shoulders.
+  function lift() {
+    if (s.jump || vy || !(s.swimming || s.wading)) return
+    const ground = surface(s.x, s.z)
+    return mates.find(p => afloat(p) && p.crouch >= 0.55 && nearBase(p, ground, 1.6) &&
+      !mates.some(q => q.onShoulders && Math.hypot(q.x - p.x, q.z - p.z) < 0.5))
+  }
+  function climbOn(friend) {
+    glide(0.35, () => {
+      stop()
+      vy = 0
+      baseSlot = friend.slot
+      liftAge = -1
+      sunk = Math.max(0, -shoulderHeight(friend)) / eyeSink
+      s.onShoulders = true
+      s.jump = footing
+      s.x = friend.x
+      s.z = friend.z
+    })
   }
   function seatAction(other) {
     if (grip || vy || s.onShoulders || Number.isFinite(roofY)) return
@@ -650,7 +689,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   function jump() {
     if (s.seat) return toggleSeat()
     refreshWater()
-    if (grip || s.swimming) return
+    if (grip) return
+    const friend = lift()
+    if (friend) return climbOn(friend)
+    if (s.swimming) return
     if (s.onShoulders || (!s.jump && !vy) || grace > 0) launch(surface(s.x, s.z) + s.jump)
     else if (vy <= 0) queued = 0.15
   }
@@ -691,8 +733,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (Math.hypot(right, back) < 0.1) return changed
       toggleSeat()
     }
-    const friends = walkers(others)
-    const duck = crouch && !s.swimming
+    const friends = mates = walkers(others)
+    const duck = crouch || plunge > 0
     if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset &&
         (reduced || (!s.immersion && !s.swimming && !s.wading)) &&
         (s.crouch === (duck ? crouchDrop : 0) || (!duck && !canStand(surface(s.x, s.z))))) return changed
@@ -707,7 +749,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       dt -= t
       grace = Math.max(0, grace - t)
       queued = Math.max(0, queued - t)
-      const target = crouch && !s.swimming ? crouchDrop : 0
+      plunge = Math.max(0, plunge - t)
+      const target = crouch || plunge ? crouchDrop : 0
       const low = target > 0 || s.crouch > 0
       const stairs = hasStairs && !Number.isFinite(roofY) && inStairs(s.x, s.z)
       if (earlyJump) {
@@ -727,7 +770,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const targetX = axisX * speed, targetZ = axisZ * speed
       // Release under a low canopy keeps the player down until there is room.
       if (s.crouch !== target && (target || canStand(ground))) {
-        s.crouch = reduced ? target : s.crouch + (target - s.crouch) * (1 - Math.exp(-22 * t))
+        s.crouch = reduced ? target : s.crouch + (target - s.crouch) * (1 - Math.exp((s.swimming || s.wading ? -11 : -22) * t))
         if (Math.abs(s.crouch - target) < 0.001) s.crouch = target
       }
       const height = standingHeight - s.crouch
@@ -868,7 +911,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         // Stay with the same base even if a second player walks underneath.
         const friend = s.onShoulders ? friends.find(p => p.slot === baseSlot)
           : friends.find(p => p.crouch >= 0.55 && nearBase(p, ground, 0.56))
-        shoulders(friend, feet, ground, t)
+        shoulders(friend, feet, ground, t, !right && !back)
       }
       const beforeCeiling = s.jump
       // A canopy is walkable above and still leaves a passage underneath.
@@ -927,6 +970,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         const pace = Math.hypot(vx, vz)
         if (s.swimming || s.wading) {
           footPhase = startPhase
+          // Falling into deep water goes under for a moment.
+          if (s.swimming && !reduced && vy < -5) plunge = Math.min(0.6, -0.045 * vy)
         } else if (airborne) {
           footPhase = 0
           if (vy < -2) onFootfall?.(pace, true)
@@ -957,7 +1002,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   reset()
   return {
-    start, beside, standOnRoof, reset, jump, step, stop, surface, refreshWater, seatAction, toggleSeat, openWindow,
+    start, beside, standOnRoof, reset, jump, lift, step, stop, surface, refreshWater, seatAction, toggleSeat, openWindow,
     // Snow follows the terrain and frozen water, excluding raised furniture and roofs.
     snowGround: (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? -Infinity),
     room,

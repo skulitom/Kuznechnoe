@@ -1037,6 +1037,33 @@ dialog.gallery {
   background: #ffffffb8;
   border-radius: 50%;
 }
+#joystick.run {
+  border-color: var(--sun);
+}
+#joystick.run span {
+  background: var(--sun);
+}
+/* The lake over the view while diving. Everything through it takes the colour
+   of the scene, so it stays dark at night. */
+#murk {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(#1c4a3f4d, #0c2b2799 42%, #051714e0);
+  -webkit-backdrop-filter: blur(6px) brightness(0.62) saturate(0.8) sepia(0.4) hue-rotate(38deg);
+  backdrop-filter: blur(6px) brightness(0.62) saturate(0.8) sepia(0.4) hue-rotate(38deg);
+  box-shadow: 0 -2px 0 #dcefe94d;
+  transform: translateY(calc(100% - var(--cover, 0) * 102%));
+}
+#murk[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #murk {
+    transform: none;
+    opacity: var(--cover, 0);
+  }
+}
 @media (hover: hover) {
   button.glass:hover,
   .zoom button:hover,

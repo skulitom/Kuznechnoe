@@ -829,6 +829,46 @@ def map_places(mobile=False):
     print('Map places', 'touch' if mobile else 'mouse', flush=True)
 
 
+def run_and_search():
+    """The stick runs once pushed past its rim, and a found place opens its card on the map."""
+    box = p.locator('#joystick').bounding_box()
+    x, y, rim = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2, box['width'] / 2
+    def drag(part):
+        # A clear stretch of road each time.
+        p.evaluate("location.hash='walk=61.12352948,29.89089627,113," + str(6 + part) + ",65'")
+        p.wait_for_timeout(100)
+        p.mouse.move(x, y)
+        p.mouse.down()
+        for to in ((part,) if part != 1 else (1.4, 1)):
+            p.mouse.move(x, y - rim * to)
+        step(700)
+        speed = math.hypot(state()['velocity']['x'], state()['velocity']['z'])
+        if part == 1.4:
+            shot('mobile-run')
+        p.mouse.up()
+        assert not p.locator('#joystick.run').count()
+        return speed
+    walk, edge, run, held = drag(.7), drag(1.05), drag(1.4), drag(1)
+    assert abs(walk - 3.8) < .1 and abs(edge - 3.8) < .1 and abs(run - 8) < .1 and abs(held - 8) < .1, (walk, edge, run, held)
+    p.locator('button[data-mode=map]').tap()
+    labels = p.locator('#labels').get_attribute('aria-checked')
+    def find(text):
+        p.locator('#mapQuery').tap()
+        p.fill('#mapQuery', text)
+        p.locator('#mapResults [role=option]').first.tap()
+    find('церк')
+    p.wait_for_selector('.detail')
+    p.wait_for_selector('.pin.focus')
+    assert state()['mode'] == 'map' and 'Church' in state()['place'], state()['place']
+    assert p.locator('#labels').get_attribute('aria-checked') == labels
+    # A street has no card, and closes the one that was open.
+    find('Гагарина')
+    p.wait_for_function("!document.querySelector('.detail')")
+    p.locator('button[data-mode=walk]').tap()
+    assert state()['mode'] == 'walk'
+    print('Run and search', flush=True)
+
+
 def back_and_refresh(mobile=False):
     """The browser's Back closes what is open, and a refresh keeps the walk."""
     def press(selector):
@@ -1442,6 +1482,7 @@ with sync_playwright() as pw:
         p.locator('[data-mode=walk]').tap()
         point_at(True)
         map_places(True)
+        run_and_search()
         p.close()
         p = open_view(fallback=True)
         assert state()["mode"] == "map" and not p.locator("#pick").count()

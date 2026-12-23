@@ -70,6 +70,7 @@ import { drawLater, nearestFirst, prepareFacades, programsReady, surfacesOf } fr
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
+import { splashView } from './splashView.js'
 import { landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
@@ -403,7 +404,7 @@ export async function createWorld(canvas, townData, progress) {
     }
   }
   const tv = television(scene, camera), visitors = []
-  let showWave, showPoints, stampWild
+  let showWave, showPoints, showSplash, stampWild, drawnAt = 0
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   // What is seen at a spot on the screen, or in the middle of the view.
   function sight(at) {
@@ -496,6 +497,8 @@ export async function createWorld(canvas, townData, progress) {
     const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H, reduced ? 0 : time)
     showLightning(state.weather === 'thunderstorm' ? state.lightning : null)
     showNewYear(state, time)
+    drawnAt = time
+    showSplash?.draw(time, climate.daylight.value, canvas.height * camera.projectionMatrix.elements[5] / 2)
     const sunMoved = updateSky(state, climate.lightning.value.w)
     weatherFX(state, time, indoors)
     railway.update(camera.position, camera)
@@ -555,7 +558,8 @@ export async function createWorld(canvas, townData, progress) {
   function hands() {
     showWave ??= waveView(camera)
     showPoints ??= pointView(scene, camera, distance, reduced)
-    return [showSnow.furnish(), camera, showPoints.group]
+    showSplash ??= splashView(scene, reduced)
+    return [showSnow.furnish(), camera, showPoints.group, showSplash.group]
   }
   function resize() {
     renderer.setPixelRatio(software ? 0.55 : budget.fit(sharpest()))
@@ -616,6 +620,11 @@ export async function createWorld(canvas, townData, progress) {
     roads,
     software,
     // A drink in someone's hand has not come to rest yet.
+    // The mirror is kept while only the ripples move. A friend moving in the
+    // water needs a new one.
+    reflect: () => lake.refresh(),
+    splash: event => (showSplash ??= splashView(scene, reduced)).add(event),
+    get splashing() { return !!showSplash?.moving(drawnAt) },
     get sloshing() { return flow.lively },
     resize,
     render,

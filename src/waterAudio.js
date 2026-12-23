@@ -1,5 +1,6 @@
 import { dice, draw, finish, puff } from './synth.js'
 import { bubbles } from './stepAudio.js'
+import { under } from './dive.js'
 
 const rate = 32000
 export const waterTakes = 4
@@ -12,7 +13,8 @@ export function waterWatch() {
   return state => {
     const { x, z, swimming = false, wading = false, jump = 0 } = state
     const wet = swimming || wading, before = last
-    last = { x, z, swimming, wading, wet, jump, frozen: state.season === 3 }
+    const down = wet && under({ crouch: state.crouch, depth: state.immersion }) > 0.5
+    last = { x, z, swimming, wading, wet, down, jump, frozen: state.season === 3 }
     if (!before || last.frozen || before.frozen) return []
     const moved = Math.hypot(x - before.x, z - before.z)
     if (moved > 3) {
@@ -25,7 +27,8 @@ export function waterWatch() {
     if (wet && before.jump > 0.02 && jump <= 0.02) {
       events.push({ kind: 'splash', level: swimming ? 1 : 0.62 })
       travelled = 0
-    } else if (swimming && before.wading) events.push({ kind: 'stroke', level: 0.8 })
+    } else if (down !== before.down && wet && before.wet) events.push({ kind: down ? 'dip' : 'drain', level: 0.8 })
+    else if (swimming && before.wading) events.push({ kind: 'stroke', level: 0.8 })
     else if (before.wet && !wet) {
       events.push({ kind: 'drain', level: 0.7 })
       travelled = 0
@@ -35,7 +38,7 @@ export function waterWatch() {
     const stride = swimming ? 1.35 : 0.72
     if (travelled >= stride) {
       travelled -= stride
-      events.push({ kind: swimming ? 'stroke' : 'wade', level: swimming ? 0.8 : 0.5 + 0.5 * depth })
+      events.push({ kind: swimming || down ? 'stroke' : 'wade', level: down ? 0.45 : swimming ? 0.8 : 0.5 + 0.5 * depth })
     }
     return events
   }
@@ -64,6 +67,12 @@ const recipes = {
   drain: { gain: 0.09, seconds: 1.15, paint(w, r) {
     puff(w, rate, r, { at: 0, attack: 0.05, decay: 6, length: 0.7, hertz: 1900, q: 0.5, level: 0.7, rough: 0.8 })
     bubbles(w, rate, r, { at: 0.04, length: 1, count: 54, low: 800, high: 3800, level: 0.17 })
+  } },
+  // Water closes overhead, then a breath rises past the ears.
+  dip: { gain: 0.16, seconds: 1.3, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.05, decay: 9, length: 0.6, hertz: 330, q: 0.6, level: 1.1, rough: 0.2 })
+    puff(w, rate, r, { at: 0.02, attack: 0.04, decay: 13, length: 0.4, hertz: 1500, q: 0.5, level: 0.4, rough: 0.5 })
+    bubbles(w, rate, r, { at: 0.14, length: 1, count: 40, low: 190, high: 900, level: 0.2 })
   } },
 }
 

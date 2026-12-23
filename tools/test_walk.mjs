@@ -1224,7 +1224,8 @@ test('Okunovka Beach leads through shallows to a surface swim and back to dry la
     w.jump()
     w.step(1.5, 1, -1, true, dryFootstep, true)
     assert.equal(s.jump, 0)
-    assert.equal(s.crouch, 0)
+    // Holding crouch swims under water, with the view just above the lake bed.
+    assert.ok(s.swimming && s.crouch === 0.67 && Math.abs(eyeHeight(s) - 0.1) < 0.02)
     assert.ok(Math.abs(Math.hypot(w.velocity().x, w.velocity().z) - 2.95) < 0.01)
     w.step(2, 0, 0, false, dryFootstep)
     assert.ok(Math.abs(eyeHeight(s) - 0.34) <= (reduced ? 1e-6 : 0.02))

@@ -48,6 +48,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   button.onclick = wave
   el('app').append(hud)
 
+  // Whether anybody stands on the shoulders of someone at this spot.
+  const carries = p => [s, ...others].some(q => q !== p && q.onShoulders && Math.hypot(q.x - p.x, q.z - p.z) < 1)
   function busy() {
     return s.swimming || player.climbing || world.cats.petting || s.binoculars
   }
@@ -77,8 +79,10 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     return visitors.get(slot)
   }
   function showFriends(y) {
+    const wet = s.immersion > .03
     let cue = s.flip ? tr('Сальто назад!', 'Backflip!')
-      : s.onShoulders ? tr('Прыгай, когда друг встаёт', 'Jump as they stand') : ''
+      : !s.onShoulders ? '' : s.waterLevel != null ? tr('Прыгай, когда друг выныривает', 'Jump as they come up')
+        : tr('Прыгай, когда друг встаёт', 'Jump as they stand')
     for (const p of others) {
       const { badge, pointer, metres, incoming } = visitors.get(p.slot)
       const dx = p.x - s.x, dz = p.z - s.z
@@ -93,8 +97,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       }
       badge.classList.toggle('waving', incoming > 0 || !!points.arm(p.slot))
       if (!cue && p.onShoulders && s.crouch >= 0.55 && distance < 2)
-        cue = tr('Встань для толчка', 'Stand to boost')
-      if (!cue && p.crouch >= 0.55 && !p.onShoulders && !p.jumping && !p.swimming && !s.jump && distance < 3.5)
+        cue = wet ? tr('Вынырни для толчка', 'Come up to boost') : tr('Встань для толчка', 'Stand to boost')
+      if (!cue && p.crouch >= 0.55 && s.crouch < 0.55 && !p.onShoulders && !p.jumping && !p.climbing && !s.jump && distance < 3.5 && !carries(p))
         cue = tr('Прыгай на плечи', 'Jump onto shoulders') + ' · ' + (p.slot + 1)
     }
     if (jumpCue.textContent !== cue) {
@@ -323,7 +327,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     shared.id = 'sharedConditions'
     shared.innerHTML = icon(UsersRound, 16) + tr('Общие настройки группы', 'Shared with everyone')
     el('menu').prepend(shared)
-    crouch.title = crouch.ariaLabel = tr('Зажмите, чтобы присесть', 'Hold to crouch')
+    crouch.title = crouch.ariaLabel = tr('Зажмите, чтобы присесть или нырнуть', 'Hold to crouch or dive')
     bearings.title = tr('Направление и расстояние до друзей', 'Direction and distance to friends')
     updateButton()
   }
@@ -611,7 +615,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       reply = Math.max(0, reply - dt)
       const lighter = catchSpark(s.sparkler && !s.sparkTime && !s.wave ? remember() : null, others, dt)
       if (lighter) onSpark()
-      const camera = s.mode === 'walk' ? { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump } : null
+      const camera = s.mode === 'walk' ? { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump, riding: s.onShoulders } : null
       for (const p of others) {
         const entry = visitors.get(p.slot)
         if (entry.incoming) {
@@ -622,12 +626,17 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
           if (entry.pickup) entry.pickup = Math.max(0, entry.pickup - dt)
           const age = entry.receivedAt == null ? Infinity : (performance.now() - entry.receivedAt) / 1000
           entry.receivedAt = null
+          p.carries = p.swimming && carries(p)
           entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced), entry.pickup, points.arm(p.slot), age)
           if (entry.moving > 0 || p.sparkTime || p.lit) invalidate()
           entry.moving -= dt
         }
       }
       if (camera) showFriends(camera.y)
+    },
+    // Whether a friend in or above a lake has just moved.
+    get stirring() {
+      return others.some(p => visitors.get(p.slot).moving > 0 && (p.depth > .03 || p.jumping || p.onShoulders))
     },
     state: () => ({
       status: mode,

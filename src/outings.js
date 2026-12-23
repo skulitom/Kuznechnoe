@@ -115,7 +115,7 @@ export function outings({ s, player, bag, data, friends, snow, quarry }) {
     if (friends.waving) theirs = now
     if (Math.abs(mine - theirs) < 8) bag.unlock('waves')
     if (s.seat && others.some(p => p.seatYaw != null && near(p, 2.5))) bag.unlock('sideBySide')
-    if (s.onShoulders || (s.crouch > .3 && others.some(p => p.onShoulders && p.y > feet + .5 && hypot(p.x - s.x, p.z - s.z) < .75))) bag.unlock('shoulders')
+    if (s.onShoulders || (s.crouch > .3 && others.some(p => p.onShoulders && (s.immersion > .03 || p.y > feet + .5) && hypot(p.x - s.x, p.z - s.z) < .75))) bag.unlock('shoulders')
     if (s.flip) bag.unlock('flip')
     if (snow?.bursts.some(b => b.mine && b.hit)) bag.unlock('snowball')
     // Whoever held out the flame shares the credit. The other one knows already.

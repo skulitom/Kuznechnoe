@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { invitation, inviteText, poseActions, position, readPosition, walkParty } from '../src/walkParty.js'
 import { wavePose, waveDuration } from '../src/wave.js'
 import { trailWalker } from '../src/trailWalker.js'
-import { walker } from '../src/walk.js'
+import { eyeHeight, walker } from '../src/walk.js'
 import { roofField } from '../src/roofWalk.js'
 import { shopPoint } from '../src/shopPlan.js'
 import { inSunShop, sunUpper } from '../src/sunPlan.js'
@@ -140,8 +140,7 @@ test('walking over a partner or jumping over an unavailable base never gives a l
   const { state, w, step } = partners()
   step(1, base)
   assert.ok(!state.onShoulders && !state.jump)
-  for (const changes of [{ crouch: 0 }, { jumping: true }, { swimming: true }, { depth: 0.4 },
-    { climbing: true }, { seatYaw: 0 }, { onShoulders: true }, { x: 1 }, { y: 1 }]) {
+  for (const changes of [{ crouch: 0 }, { jumping: true }, { climbing: true }, { seatYaw: 0 }, { onShoulders: true }, { x: 1 }, { y: 1 }]) {
     w.jump()
     const friend = { ...base, ...changes }
     step(0.4, friend)
@@ -194,6 +193,134 @@ test('timing controls both height and backwards travel, allowing a late network 
   const early = flight(-0.08, Math.PI / 2)
   assert.ok(early.flipped && early.x > 2 && Math.abs(early.z) < 0.001)
   assert.ok(!flight(-0.31).flipped)
+})
+
+// Two friends in a lake whose bed shelves from the bank at x = 0.
+function bathers(x, depth, reduced = true) {
+  const state = { x, z: 0, yaw: 0, pitch: 0, season: 1 }
+  const lakes = [[5, [[0, -60], [80, -60], [80, 60], [0, 60]], []]]
+  const w = walker({ lakes, buildings: [] }, state, reduced, () => 5)
+  w.step(1 / 60, 0, 0, false)
+  assert.ok(Math.abs(state.immersion - depth) < 0.06, 'depth ' + state.immersion)
+  const friend = { ...base, x: x + 1.2, y: 5, depth, swimming: depth >= 0.9 }
+  const step = (seconds, mate = friend, forward = 0) => w.step(seconds, 0, forward, false, undefined, false, mate)
+  const send = () => readPosition(JSON.stringify(position(state, w)))
+  return { state, w, friend, step, send }
+}
+
+test('a friend who ducks under water offers their shoulders, in the deep and in the shallows', () => {
+  for (const [x, depth, high] of [[20, 1, 0.1], [2.6, 0.62, 0.914], [1.3, 0.2, 1.311]]) for (const reduced of [true, false]) {
+    const { state, w, friend, step, send } = bathers(x, depth, reduced)
+    // A jump on its own, or beside a friend who is up, does what it always did.
+    step(0.1, { ...friend, crouch: 0 })
+    assert.ok(!w.lift())
+    step(0.1, { ...friend, x: x + 3 })
+    assert.ok(!w.lift())
+    step(0.05)
+    assert.ok(w.lift())
+    w.jump()
+    step(0.8)
+    const low = send()
+    assert.ok(low.onShoulders && !low.jumping && !low.swimming, JSON.stringify(low))
+    assert.ok(Math.hypot(low.x - friend.x, low.z) < 0.01)
+    // Under water the rider is left standing shin-deep.
+    if (depth > 0.6) assert.ok(low.y < 5.05 && low.depth > 0.25 && low.depth < 0.3, JSON.stringify(low))
+    else assert.ok(low.y > 5.4 && low.depth === 0)
+    assert.ok(Math.abs(eyeHeight(state) - 1.77 + 1.43 * low.depth) < 0.02)
+    // They swim along together.
+    for (let i = 1; i <= 40; i++) step(0.05, { ...friend, x: friend.x + i * 0.1, z: -i * 0.05 })
+    const mate = { ...friend, x: friend.x + 4, z: -2 }
+    step(0.3, mate)
+    assert.ok(state.onShoulders && Math.hypot(state.x - mate.x, state.z - mate.z) < 0.01)
+    step(0.5, { ...mate, crouch: 0 })
+    const up = send()
+    assert.ok(up.onShoulders && Math.abs(up.y - 5 - high) < 0.03 && up.depth < 0.02, JSON.stringify(up))
+  }
+})
+
+test('coming up at the right moment throws a friend into a backflip that ends in the water', () => {
+  const flight = (x, depth, wait) => {
+    const { state, w, friend, step, send } = bathers(x, depth)
+    step(0.05)
+    w.jump()
+    step(0.6)
+    const up = { ...friend, crouch: 0 }
+    step(wait, up)
+    w.jump()
+    let peak = 0, flipped = false, time = 0
+    while (state.jump && time < 3) {
+      step(1 / 60, up)
+      time += 1 / 60
+      peak = Math.max(peak, state.jump)
+      if (state.flip) {
+        flipped = true
+        assert.ok(send(), 'a valid pose in the air')
+      }
+    }
+    assert.ok(time > 0.8 && !state.onShoulders && !state.flip)
+    step(0.4, up)
+    assert.ok(state.swimming || state.wading)
+    return { peak, flipped, z: state.z }
+  }
+  for (const [x, depth] of [[20, 1], [2.6, 0.62], [1.3, 0.2]]) {
+    const good = flight(x, depth, 0.1), late = flight(x, depth, 0.7)
+    assert.ok(good.flipped && !late.flipped)
+    assert.ok(good.peak > 2.6 && good.peak > late.peak + 1 && good.z > 3, JSON.stringify([good, late]))
+    assert.ok(late.peak > 1.4 && late.z === 0)
+  }
+})
+
+test('shoulders in the water take one friend at a time and let go when their owner leaves', () => {
+  const { state, w, friend, step } = bathers(20, 1)
+  const third = { ...friend, slot: 2, crouch: 0, swimming: false, onShoulders: true }
+  step(0.1, [friend, third])
+  assert.ok(!w.lift())
+  w.jump()
+  assert.ok(!state.onShoulders && !state.jump && state.swimming)
+  step(0.1)
+  w.jump()
+  step(0.5)
+  assert.ok(state.onShoulders)
+  step(0.1, [])
+  assert.ok(!state.onShoulders)
+  step(0.4, [])
+  assert.ok(state.swimming && !state.jump)
+  // Walking off is possible as well.
+  step(0.1, { ...friend, x: state.x + 1 })
+  w.jump()
+  const mate = { ...friend, x: state.x }
+  step(0.4, mate)
+  assert.ok(state.onShoulders)
+  step(1.2, mate, -1)
+  assert.ok(!state.onShoulders && state.swimming)
+})
+
+test('a jump from the shallows can land on hidden shoulders too', () => {
+  const { state, w, friend, step } = bathers(3, 0.74)
+  const mate = { ...friend, x: 3.4, crouch: 0 }
+  step(0.1, mate)
+  w.jump()
+  step(0.4, mate)
+  assert.ok(state.jump > 1.4 && !state.onShoulders)
+  step(0.6, { ...mate, crouch: 0.67 })
+  assert.ok(state.onShoulders)
+})
+
+test('a high fall goes under for a moment, and holding crouch stays there', () => {
+  const s = { x: -0.3, z: 0, yaw: 0, season: 1 }
+  const w = walker({ buildings: [], lakes: [[0, [[0, -20], [24, -20], [24, 20], [0, 20]], []]] }, s, false)
+  w.jump()
+  w.step(0.78, 1, 0, true)
+  let deepest = 1
+  for (let t = 0; t < 1.6; t += 1 / 60) {
+    w.step(1 / 60, 0, 0, false)
+    if (s.swimming) deepest = Math.min(deepest, eyeHeight(s))
+  }
+  assert.ok(deepest < 0.2 && Math.abs(eyeHeight(s) - 0.34) < 0.04 && !s.crouch, 'deepest ' + deepest)
+  w.step(1, 0, 0, false, undefined, true)
+  assert.ok(s.crouch === 0.67 && eyeHeight(s) < 0.14)
+  w.step(1, 0, 0, false)
+  assert.ok(!s.crouch && Math.abs(eyeHeight(s) - 0.34) < 0.04)
 })
 
 test('a ceiling blocks shoulder lifts, and reset clears an active backflip', () => {
@@ -475,7 +602,10 @@ test('shoulder jump timing and using an item are urgent, ordinary animation fram
   assert.ok(step({ crouch: .5499 })) // 0.55 on the wire
   assert.ok(!step({ crouch: .67 }))
   assert.ok(step({ crouch: .5 }))
-  assert.ok(step({ onShoulders: true, jump: .85 }))
+  assert.ok(step({ swimming: true, crouch: 0 }))
+  assert.ok(step({ crouch: .67 }), 'ducking under is urgent')
+  assert.ok(step({ crouch: 0 }))
+  assert.ok(step({ swimming: false, onShoulders: true, jump: .85 }))
   assert.ok(!step({ jump: 1.1 }))
   assert.ok(step({ onShoulders: false, jump: 1.6 }))
   assert.ok(!step({ jump: 1.8 }))

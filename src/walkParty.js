@@ -40,7 +40,7 @@ const round = (n) => Math.round(n * 1000) / 1000
 export function poseActions() {
   let hand, stance, seat, using
   return (s, player, item) => {
-    const next = s.onShoulders ? 'shoulders' : s.swimming ? 'swimming' : player.climbing ? 'climbing' :
+    const next = s.onShoulders ? 'shoulders' : s.swimming ? round(s.crouch) >= .55 ? 'dipped' : 'swimming' : player.climbing ? 'climbing' :
       s.jump > .03 ? 'jumping' : round(s.crouch) >= .55 ? 'crouched' : 'standing'
     const use = s.sparkler ? (s.reaching ? 'drawing' : s.sparkTime > 0 ? 'lit' : '') :
       s.cracker ? s.crackerLit > 0 : s.can ? !!s.spraying : s.lens ? !!s.binoculars :

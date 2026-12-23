@@ -7,11 +7,13 @@ import { fluffLeft } from './dandelion.js'
 import { crackerKinds } from './crackerPlan.js'
 import { sparklerModel } from './sparklerView.js'
 import { jacketColor } from './partyPlayers.js'
+import { shoulderHeight, under } from './dive.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // The origin is the soles when standing, the plank when seated and the
 // mattress below the eyes when lying down.
 // Local -Z is forward, as it is for the first-person camera.
+const shoulders = 0.571 // above the hips
 export function trailWalker(reduced = false) {
   const group = (parent) => {
     const node = new T.Group()
@@ -348,6 +350,8 @@ export function trailWalker(reduced = false) {
     pace = 0,
     duck = 0,
     immersion = 0,
+    sunk = 0,
+    treading = 0,
     flip = 0,
     previous = null
   // Stretch the right arm out towards a spot in the world. It can't reach
@@ -428,6 +432,10 @@ export function trailWalker(reduced = false) {
     phase += distance * (p.swimming ? 1.8 : 3.33) * (dx * Math.sin(yaw) + dz * Math.cos(yaw) > 0 ? -1 : 1)
     immersion += (p.depth - immersion) * blend
     duck += (p.crouch / 0.67 - duck) * blend
+    sunk += (under(p) - sunk) * blend
+    // Swimmers stretch out on the water. They tread it upright to go under
+    // or to hold somebody on their shoulders.
+    treading += (+(p.swimming && (p.crouch > 0.2 || !!p.carries)) - treading) * blend
     // Only the start of a go and whether they carry on are known. The rest of
     // the movement follows from the time.
     if (p.food && p.eating) {
@@ -472,10 +480,12 @@ export function trailWalker(reduced = false) {
       head.rotation.x = -T.MathUtils.clamp(Math.PI / 2 + p.pitch, 0, 0.6)
     }
     if (p.swimming) {
-      hips.position.y = 0.115
-      chest.rotation.x = -1.18
-      head.rotation.x = 1.03 - p.pitch * 0.26
+      const tread = shoulderHeight({ depth: p.depth }) - shoulders
+      hips.position.y = T.MathUtils.lerp(0.115, tread, treading)
+      chest.rotation.x = T.MathUtils.lerp(-1.18, -0.05, treading)
+      head.rotation.x = T.MathUtils.lerp(1.03 - p.pitch * 0.26, -p.pitch * 0.5, treading)
     }
+    if (sunk > 0.001) hips.position.y += (shoulderHeight(p) - shoulders - 0.05 - hips.position.y) * sunk
     const carrying = !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food) && !wave && !p.climbing && !p.swimming
     flung += dt
     drawn += ((carrying && p.pull || 0) - drawn) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 12))
@@ -490,11 +500,11 @@ export function trailWalker(reduced = false) {
       arm.rotation.y = fore.rotation.z = 0
       arm.rotation.z = side * 0.093
       if (p.swimming) {
-        leg.rotation.x = -1.26 + swing * 0.27
-        shin.rotation.x = -0.2
+        leg.rotation.x = T.MathUtils.lerp(-1.26 + swing * 0.27, 0.5 + swing * 0.3, treading)
+        shin.rotation.x = T.MathUtils.lerp(-0.2, -0.8, treading)
         foot.rotation.x = 0.36
-        arm.rotation.x = 2.38 + swing * 0.46
-        arm.rotation.z = side * (0.85 + Math.cos(phase) * 0.47)
+        arm.rotation.x = T.MathUtils.lerp(2.38 + swing * 0.46, 0.45, treading)
+        arm.rotation.z = side * T.MathUtils.lerp(0.85 + Math.cos(phase) * 0.47, 1.15, treading)
       }
       if (seated) {
         leg.rotation.x = Math.PI / 2
@@ -624,7 +634,7 @@ export function trailWalker(reduced = false) {
     // Don't draw the rider's boots through the supporting player's eyes.
     root.visible = !camera || (p.onShoulders
       ? Math.hypot(camera.x - pos.x, camera.z - pos.z) > 0.75
-      : Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > 0.55)
+      : camera.riding || Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > 0.55)
   }
   return { root, update, touch, wear, fluff,
     fling() { if (!reduced) flung = 0 } }

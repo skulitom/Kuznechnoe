@@ -1,4 +1,4 @@
-"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, or --refresh to reload both pages."""
+"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, or --water to jump off shoulders in a lake."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import math
@@ -16,11 +16,11 @@ out = Path('.cache/together')
 out.mkdir(exist_ok=True, parents=True)
 
 
-def open_game(url, mobile=False):
+def open_game(url, mobile=False, motion='reduce'):
     browser = pw.chromium.launch(channel="chrome", chromium_sandbox=True, headless=True,
         args=['--mute-audio', '--disable-background-timer-throttling'])
     p = browser.new_page(viewport={'width':390,'height':844} if mobile else {'width':1120,'height':695},
-        has_touch=mobile, is_mobile=mobile, reduced_motion='reduce', accept_downloads=False)
+        has_touch=mobile, is_mobile=mobile, reduced_motion=motion, accept_downloads=False)
     p.set_default_timeout(38000)
     ignore_real_mouse(p)
     p.on('pageerror', lambda exc: errors.append(str(exc)[:120]))
@@ -111,6 +111,76 @@ def refresh_walk():
         until(guest, "t.status==='ended'")
         assert not errors, errors
         print('Host refresh passed', flush=True)
+    finally:
+        for p in pages:
+            p.context.browser.close()
+
+
+def water_walk():
+    """Duck under the lake, take a friend on the shoulders and throw them into a backflip. Both ways round."""
+    deep, near = '61.1363714,29.84476526', '61.1363714,29.84478754'
+    pages = []
+    # Jump as soon as the friend comes up, as quickly as a person would.
+    leap = """()=>{const look=()=>{
+        if(JSON.parse(render_game_to_text()).together.players[0].crouch>=.55)return requestAnimationFrame(look)
+        setTimeout(()=>document.querySelector('#jump').click(),40)};look()}"""
+    def throw(low, rider, down, up):
+        assert state(rider)['swimming'] and rider.locator('#jump').text_content() == 'Быстрее'
+        down()
+        until(low, "s.crouching && s.eyeHeight<.13")
+        assert low.locator('#murk').is_visible()
+        until(rider, "t.players[0].crouch>=.55 && document.querySelector('#jump').textContent==='Прыжок'")
+        assert 'Прыгай на плечи' in rider.locator('.jumpCue').text_content()
+        shot(rider, 'water-diver')
+        rider.evaluate("document.querySelector('#jump').click()")
+        until(rider, "s.onShoulders && s.eyeHeight<1.4")
+        until(low, "t.players[0].onShoulders && t.players[0].depth>.25")
+        assert 'Вынырни' in low.locator('.jumpCue').text_content()
+        shot(low, 'water-below')
+        shot(rider, 'water-riding')
+        before = state(rider)
+        rider.evaluate(leap)
+        up()
+        until(rider, "s.flip>0")
+        until(low, "t.players[0].flip>0")
+        shot(low, 'water-flip')
+        until(rider, "s.swimming && !s.jump && !s.flip")
+        after = state(rider)
+        assert dist(before, after) > 2.5 and after['velocity']['up'] == 0, after
+        until(low, "t.players[0].swimming && !s.crouching && s.eyeHeight>.3")
+        assert not low.locator('#murk').is_visible()
+    try:
+        host = open_game(base + '#walk=' + deep + ',90,0,73')
+        pages.append(host)
+        host.click('#together')
+        host.click('#hostWalk')
+        host.wait_for_selector('#inviteLink')
+        link = host.input_value('#inviteLink')
+        host.click('#dismiss')
+        guest = open_game(link, True)
+        pages.append(guest)
+        guest.locator('#joinWalk').tap()
+        for p in pages:
+            until(p, "t.players?.length===1")
+        guest.evaluate("location.hash='walk=" + near + ",270,0,73'")
+        until(host, "Math.abs(t.players[0].x-s.x-1.2)<.1 && t.players[0].swimming")
+        throw(host, guest, lambda: host.keyboard.down('c'), lambda: host.keyboard.up('c'))
+        print('A computer lifted a phone', flush=True)
+        # The same address again would not move anyone.
+        guest.evaluate("location.hash='walk=" + near + ",271,0,73'")
+        until(host, "Math.abs(t.players[0].x-s.x-1.2)<.1 && t.players[0].swimming")
+        box = guest.locator('#duoCrouch').bounding_box()
+        def hold():
+            guest.mouse.move(box['x'] + box['width']/2, box['y'] + box['height']/2)
+            guest.mouse.down()
+        throw(guest, host, hold, guest.mouse.up)
+        print('A phone lifted a computer', flush=True)
+        assert not errors, errors
+    except Exception:
+        for i, p in enumerate(pages):
+            shot(p, 'water-failure-' + str(i))
+            print(i, str(state(p))[:1500], flush=True)
+        raise
     finally:
         for p in pages:
             p.context.browser.close()
@@ -227,6 +297,9 @@ def group_walk():
 with sync_playwright() as pw:
     if '--refresh' in sys.argv:
         refresh_walk()
+        sys.exit(0)
+    if '--water' in sys.argv:
+        water_walk()
         sys.exit(0)
     if '--group' in sys.argv:
         group_walk()
