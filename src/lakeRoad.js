@@ -1,6 +1,8 @@
 import { Color } from 'three'
 import { gardenPoles, onCentreBay, vergePole, centreCrossing, crossingLift, centreLinks, centreWalkLift } from './centrePlan.js'
 import { crossSection, paving } from './paving.js'
+import { linePaint, shoulderTone } from './novostroyekRoad.js'
+import { coatWidth, freshTar } from './novostroyekRoadPlan.js'
 
 // The western shore of Lake Kuznechnoe. Use the paired road and pavement
 // polylines to keep their surfaces and intersections together through the S.
@@ -145,8 +147,8 @@ export function lakeApproach(data) {
 
 // Mitred pavement, with the same terrain facets as the road. Use the
 // section normals for both edges of a kerb so the blocks meet on turns.
-function centrePavement(grit, asphalt, solid, H) {
-  const concrete = [0xada89d, 0xaba79d, 0xb8b2a7, 0xa49f94, 0xb3afa4]
+function centrePavement(grit, roads, solid, H) {
+  const concrete = [0xc3c1ba, 0xbdbbb4, 0xc9c7c0, 0xb8b6af, 0xc5c2ba]
   for (const [i, link] of centreLinks.entries()) {
     const { a, b, size, start, lake, lift } = link
     const edge = (t, k) => {
@@ -155,9 +157,9 @@ function centrePavement(grit, asphalt, solid, H) {
     }
     const at = (t, k) => [...edge(t, k), k / 1.84 + 0.5, (start + t * size) / 1.79]
     const grade = (x, z) => H(x, z) + lift(start + (x - a.x) * link.dx + (z - a.z) * link.dz)
-    // Gravel gutter on the lake side, patch asphalt around the forest bay.
-    if (!lake) paving(asphalt, [at(0, 0.9), at(0, 2.1), at(1, 2.1), at(1, 0.9)], 0.074, new Color(0x847f7b), H)
-    const colour = new Color(lake ? 0xb19c8e : 0x999789)
+    // Sand washes down into the gutter on the forest side.
+    if (!lake) paving(roads, [at(0, 0.9), at(0, 2.1), at(1, 2.1), at(1, 0.9)], 0.074, new Color(shoulderTone), H)
+    const colour = new Color(lake ? 0xb1a79f : 0x9c9c9c)
     const count = Math.ceil(size / 1.25)
     for (let j = 0; j < count; j++) {
       const t = j / count, next = (j + 1) / count
@@ -171,7 +173,7 @@ function centrePavement(grit, asphalt, solid, H) {
         const C = block(next, 0.995, 0.016), D = block(t, 0.995, 0.016)
         const tone = (i * 3 + j + side + 1) % concrete.length
         solid.face([A, B, C, D], concrete[tone])
-        solid.face([D, C, block(next, 0.995, -0.31), block(t, 0.995, -0.31)], 0x848079)
+        solid.face([D, C, block(next, 0.995, -0.31), block(t, 0.995, -0.31)], 0xb4b2ab)
       }
     }
   }
@@ -190,10 +192,8 @@ export function lakeRoad(
   plan,
   {
     strip,
-    asphalt,
     roseRoad,
-    stationRoad,
-    gravel,
+    northRoad,
     roads,
     solid,
     tops,
@@ -214,10 +214,10 @@ export function lakeRoad(
   const line = [...plan.lead, ...plan.line]
   let seed = 29158
   const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
-  strip(gravel, line, 3.85, 0.059, 0x9e8b79, 4.4, -3.37)
-  strip(stationRoad, line, 7.91, 0.085, 0x82817e, 7.77)
+  strip(roads, line, 3.85, 0.059, shoulderTone, 4.4, -3.6)
+  strip(northRoad, line, coatWidth, 0.085, freshTar, 7.2)
   // Interrupt the edge markings at both pull-outs and the church turn.
-  const mark = (from, to, offset) => strip(roads, line.slice(from, to + 1), 0.098, 0.118, 0xbeb8ab, 6, offset)
+  const mark = (from, to, offset) => strip(roads, line.slice(from, to + 1), 0.11, 0.119, linePaint, 6, offset)
   const until = x => line.findIndex(p => p[0] <= x)
   const before = until(1089), after = until(1085)
   mark(0, before, -3.47)
@@ -228,12 +228,10 @@ export function lakeRoad(
   mark(until(1023), line.length - 1, -3.47)
   mark(until(1058), line.length - 1, 3.47)
   mark(0, before, 0)
-  const bend = plan.lead.length + plan.way.findIndex(segment => segment.d > 57)
-  // Paired solid lines on the approach to the bend beside the stop.
-  for (const side of [-1, 1]) strip(roads, line.slice(after, bend + 1), 0.109, 0.119, 0xd7d2c5, 6, 0.122 * side)
-  strip(roads, line.slice(bend), 0.105, 0.119, 0xbcb4a1)
+  // In 2019 a single worn line ran on from the crossing and all the way round the bend.
+  mark(after, line.length - 1, 0)
   const grit = new Batch()
-  centrePavement(grit, asphalt, solid, H)
+  centrePavement(grit, roads, solid, H)
   // Gravel fans out into the two lowered path ends at the church lane.
   // Carry the same wheel track coordinates out to its narrower neck.
   const mouth = [[2.8, 5.76], [4.7, 4.66], [6.7, 4.03], [8.1, 3.22], [10.6, 2.21]]
@@ -246,7 +244,7 @@ export function lakeRoad(
     paving(roseRoad, [corner(...a, -1), corner(...a, 1), corner(...b, 1), corner(...b, -1)], 0.067, new Color(0xc7a693), H)
   }
   for (const stretch of walks) {
-    strip(grit, stretch, 1.84, 0.194, 0x979384, 1.79)
+    strip(grit, stretch, 1.84, 0.194, 0x9c9c9c, 1.79)
     const runs = segments(stretch)
     for (const k of [-1, 1]) {
       let last
@@ -260,9 +258,9 @@ export function lakeRoad(
         for (let j = 0; j < n; j++) {
           const d = (s.length * (j + 1)) / n
           const end = [edge(d, 0, 0.21), edge(d, 1, 0.21), edge(d, 1, -0.095)]
-          const colour = [0xaaa594, 0xaaa69e, 0x938f8b, 0x999896][Math.floor(random() * 4)]
+          const colour = [0xc3c1ba, 0xbdbbb4, 0xb8b6af, 0xc7c5be][Math.floor(random() * 4)]
           solid.face([last[0], end[0], end[1], last[1]], colour)
-          solid.face([last[2], end[2], end[1], last[1]], (i * n + j) % 3 === 1 ? 0xbab6ad : 0x757571)
+          solid.face([last[2], end[2], end[1], last[1]], (i * n + j) % 3 === 1 ? 0xbcbab3 : 0xb0aea7)
           last = end
         }
       }
@@ -278,7 +276,9 @@ export function lakeRoad(
         `#include <color_fragment>
           vec3 chips=texture2D(map,vMapUv).rgb;
           float grit=dot(chips,vec3(.26,.59,.15));
-          diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.68,.79,.87)*(.31+grit*2.5),vec3(.62,.71,.79)*(.67+grit),season.z);`,
+          // Fine grey asphalt, the same age as the road.
+          float fine=texture2D(map,vMapUv*3.7).g;
+          diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.72,.75,.79)*(.7+grit*.45+fine*.5),vec3(.62,.71,.79)*(.67+grit),season.z);`,
       )
   }
   // The white temporary barriers were beside the rock cut in 2019.
