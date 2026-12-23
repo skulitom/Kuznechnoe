@@ -308,10 +308,12 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
       ready.clear()
     }
     if (road?.kind !== 'direct') link.settled = now
-    // Nobody answered, or the friend did and no road leads there.
-    const patience = line.list.some(s => s.slow()) ? 28000 : 14000
-    if (!link.open && now - link.begun > patience / speed) refuse(link, peer.friend === 1 ? 'old' : peer.friend ? 'direct' : 'lost')
-    else if (!link.open && !mayBeDirect && now - link.begun > (patience - 5000) / speed) peer.emit('error', Object.assign(new Error('Nobody there'), { type: 'peer-unavailable' }))
+    // Nobody answered, or the friend did and no road leads there. A server that
+    // is slow to let us in gets longer, and then a moment to be used.
+    if (line.list.some(s => s.slow())) link.queued = now
+    const waited = now - link.begun, over = limit => waited > limit / speed && (waited > 32000 / speed || !(now - link.queued < 5000 / speed))
+    if (!link.open && over(14000)) refuse(link, peer.friend === 1 ? 'old' : peer.friend ? 'direct' : 'lost')
+    else if (!link.open && !mayBeDirect && over(9000)) peer.emit('error', Object.assign(new Error('Nobody there'), { type: 'peer-unavailable' }))
   }
   function askOn(server, link, now, every) {
     link.askedAt ??= new Map()

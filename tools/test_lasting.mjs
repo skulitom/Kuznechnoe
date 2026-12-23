@@ -171,6 +171,25 @@ test('a server that takes long to let somebody in is waited for, not started ove
   }
 })
 
+test('a guest who got to the host through PeerJS still waits for a slow server', async () => {
+  // PeerJS brings them together, but only a server can carry the play.
+  const net = internet()
+  net.emqx.fail()
+  net.strict.add('guest')
+  const host = end(net, 'host', { host: true })
+  await until(() => host.peer.open && host.peer.line.list[0].open)
+  net.hive.queue = 16000 / speed
+  const guest = end(net, 'guest'), took = stopwatch()
+  await until(() => guest.peer.open)
+  guest.dial()
+  await until(() => guest.link.open || guest.link.closed, 9000)
+  assert.ok(guest.link.open, 'given up: ' + guest.link.why)
+  within(took, 20000)
+  assert.equal(guest.link.way, 'server')
+  guest.peer.destroy()
+  host.peer.destroy()
+})
+
 test('a slow server does not keep anybody from the other one', async () => {
   const net = internet(), took = stopwatch()
   net.hive.queue = 12000 / speed

@@ -31,7 +31,7 @@ errors = []
 # without a single address for a direct link, as strict networks do, and makes
 # an open one fall silent. `online` false swallows everything without a word.
 # Servers in `down` refuse connections, those in `deaf` never answer, and
-# those in `slow` take 11 seconds to let anybody in, as HiveMQ sometimes does.
+# those in `slow` take 16 seconds to let anybody in, as HiveMQ sometimes does.
 network = r"""(() => {
   const net = window.testNet = Object.assign({ direct: true, online: true, down: [], deaf: [], slow: [] }, SETTINGS)
   const sockets = new Set(), links = new Set()
@@ -55,7 +55,7 @@ network = r"""(() => {
       for (const kind of ['open', 'message']) this.addEventListener(kind, e => cut(this) && e.stopImmediatePropagation())
       const calledAt = Date.now()
       this.addEventListener('message', e => {
-        const early = net.slow.includes(host) && calledAt + 11000 - Date.now()
+        const early = net.slow.includes(host) && calledAt + 16000 - Date.now()
         if (!(early > 0)) return
         e.stopImmediatePropagation()
         setTimeout(() => this.dispatchEvent(new MessageEvent('message', { data: e.data })), early)
@@ -270,8 +270,9 @@ def joins():
             walks_on(host, guest, 0)
             if '--said' in flags: tell((host, guest), 'said')
             print(f'{name}: let in after {guest.joined:.1f} s, both drawn after {took:.1f} s, {expected}', flush=True)
-            # With two services in trouble at once it only has to work.
-            assert took < (20 if 'slow' in name and 'down' in name else 10), took
+            # Without one of the servers it has to work, however long the other
+            # takes to let people in. HiveMQ sometimes needs a quarter of a minute.
+            assert took < (30 if {hive, emqx} & {*mine.get('down', []), *mine.get('deaf', [])} else 10), took
         except Exception:
             tell((host, guest), 'join-failed')
             raise
