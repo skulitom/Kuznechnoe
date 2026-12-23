@@ -57,6 +57,7 @@ import { graniteField } from './granite.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
 import { ridgeCulling } from './ridgeCulling.js'
 import { breathe, frameBudget, inSlices } from './frameBudget.js'
+import { keepOnCard } from './onCard.js'
 import { quickSheets } from './sheetUpload.js'
 import { cutExcavation } from './forestPlan.js'
 import { meadow } from './meadow.js'
@@ -717,6 +718,11 @@ export async function createWorld(canvas, townData, progress) {
       ...things.map(root => ({ surfaces: surfacesOf([root], known) })),
     ]
     drawLater(renderer, scene, camera, () => nearestFirst(surfacesOf([scene], known), camera.position), indoors)
+  }
+  if (small && !software) {
+    keepOnCard(gl, scene)
+    // After the browser has lost the card, only a fresh start brings the town back.
+    canvas.addEventListener('webglcontextrestored', () => location.reload())
   }
   return {
     cats,

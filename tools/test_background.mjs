@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { breathe } from '../src/frameBudget.js'
 import { groundCrew } from '../src/groundCrew.js'
+import * as T from 'three'
+import { distantDetail } from '../src/cellMeshes.js'
+import { keepOnCard } from '../src/onCard.js'
 import { buffersOf, groundTiles } from '../src/groundTiles.js'
 import { sampler } from '../src/paving.js'
 import { roadIndex } from '../src/roads.js'
@@ -227,4 +230,50 @@ test('the page shapes the ground itself when no worker answers', async t => {
   assert.ok(broken.worker.gone && silent.worker.gone)
   assert.deepEqual(await groundCrew(data, [], small, plain, () => { throw new Error('not allowed') }).now(), own)
   assert.deepEqual(await groundCrew(data, [], small, plain, null).now(), own)
+})
+
+test('shapes leave the memory once they are on the graphics card, and come back byte for byte', () => {
+  const buffers = [], bound = {}
+  const gl = {
+    ARRAY_BUFFER_BINDING: 'array', ELEMENT_ARRAY_BUFFER_BINDING: 'index', COPY_READ_BUFFER: 'copy', reads: 0,
+    getParameter: name => bound[name],
+    bindBuffer(target, buffer) { bound[target] = buffer },
+    getBufferSubData(target, offset, into) { this.reads++; into.set(bound[target].slice()) },
+  }
+  // What three does when it sends an attribute.
+  const upload = (holder, target) => { buffers.push(bound[target] = holder.array.slice()); holder.onUploadCallback() }
+  const numbers = (Type, size) => Type.from({ length: size }, (_, i) => i * 7 % 251)
+  const mesh = new T.InstancedMesh(new T.BufferGeometry(), new T.MeshBasicMaterial(), 1000), { geometry } = mesh
+  geometry.setAttribute('position', new T.BufferAttribute(numbers(Float32Array, 12000), 3))
+  geometry.setAttribute('moving', new T.BufferAttribute(numbers(Float32Array, 12000), 3).setUsage(T.DynamicDrawUsage))
+  geometry.setAttribute('few', new T.BufferAttribute(numbers(Float32Array, 30), 3))
+  geometry.setAttribute('uv', new T.InterleavedBufferAttribute(new T.InterleavedBuffer(numbers(Int16Array, 24000), 3), 2, 0))
+  geometry.setIndex(new T.BufferAttribute(numbers(Uint32Array, 12000), 1))
+  const { position, moving, few, uv } = geometry.attributes, { index } = geometry
+  const original = position.array, matrices = mesh.instanceMatrix.array
+  const distant = Object.assign(geometry.clone(), { userData: {} })
+  distantDetail(new T.Mesh(distant))
+  keepOnCard(gl, new T.Group().add(mesh, new T.Mesh(geometry), new T.Mesh(distant)))
+  assert.ok(!Object.hasOwn(distant.attributes.position, 'onUploadCallback'), 'its outline is made during the walk')
+  for (const holder of [position, moving, few, uv.data, mesh.instanceMatrix]) upload(holder, 'array')
+  upload(index, 'index')
+  const gone = holder => !!Object.getOwnPropertyDescriptor(holder, 'array').get
+  assert.deepEqual([position, moving, few, uv.data, index, mesh.instanceMatrix].map(gone), [true, false, false, true, true, true])
+  assert.deepEqual([position.count, index.count, gl.reads], [4000, 12000, 0])
+  assert.ok(geometry.boundingSphere && mesh.boundingSphere, 'three will not ask for the numbers again')
+  assert.notEqual(position.array, original)
+  assert.deepEqual(position.array, original)
+  assert.equal(position.getX(1), original[3])
+  assert.equal(gl.reads, 1, 'it is read once and then kept')
+  assert.ok(uv.data.array instanceof Int16Array && index.array instanceof Uint32Array)
+  // A change after that goes the ordinary way.
+  position.setX(1, 5)
+  upload(position, 'array')
+  assert.equal(position.array[3], 5)
+  assert.ok(!gone(position))
+  // Thrown away, and used again later.
+  assert.ok(gone(mesh.instanceMatrix))
+  mesh.dispose()
+  for (const buffer of buffers) buffer.fill(0)
+  assert.deepEqual(mesh.instanceMatrix.array, matrices)
 })
