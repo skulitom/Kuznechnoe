@@ -5070,6 +5070,15 @@ test('shoots grow from the very end of a branch, and no bush or crown turns with
     // As large as the flat picture that stands for it far away.
     assert.ok(low > -0.45 && high > 0.4 && high < 0.75 && wide > 0.4 && wide < 0.8, `${low} ${high} ${wide}`)
   }
+  // Without leaves a bush keeps few of its sprays, or its twigs close up into a wall.
+  const sprays = type => {
+    const { surface } = treeShape(type).attributes, count = [0, 0, 0]
+    for (let i = 0; i < surface.count; i++) if (surface.getZ(i) >= 0) count[surface.getZ(i)] += 1 / 6
+    return count.map(Math.round)
+  }
+  const [, leafy, bare] = sprays(9)
+  assert.ok(bare >= 11 && bare < 0.4 * leafy, `${bare} of ${bare + leafy}`)
+  assert.deepEqual([sprays(7)[1], sprays(8)[1]], [0, 0])
   // The number that a caller gives leads back to the end of its branch.
   const plants = { shrubs: [] }, tip = 12.5, h = 4.2
   addCrown(plants, 3, tip - 0.4 * h, -2, h, 5, 0.3, 0.4, 0.5, 0.4)
