@@ -96,9 +96,15 @@ export function branchAtlas() {
   g.translate(0, 512)
   // Split the ground layer in two without growing the crown atlas.
   g.scale(1, 2)
-  frond(g)
-  g.translate(256, 0)
-  bilberry(g, rand)
+  for (const draw of [frond, bilberry]) {
+    g.save()
+    g.beginPath()
+    g.rect(3, 2, 250, 253)
+    g.clip()
+    draw(g, rand)
+    g.restore()
+    g.translate(256, 0)
+  }
   g.restore()
   const texture = new T.CanvasTexture(sheet)
   texture.anisotropy = 2

@@ -20,7 +20,9 @@ import { gardenMargin } from './pondGardens.js'
 import { cornerView } from './crossroads.js'
 
 const { cos, sin, floor, PI } = Math
-export const kinds = ['clover', 'grass', 'cream', 'mugwort', 'fern', 'brush', 'pine', 'heath', 'lichen']
+export const kinds = ['clover', 'grass', 'cream', 'mugwort', 'fern', 'brush', 'pine', 'heath', 'lichen', 'bracken', 'horsetail', 'lily', 'sorrel', 'fir']
+// Those that still stand in winter.
+const woodyKinds = new Set(['pine', 'brush', 'fir'])
 const up = new T.Vector3(0, 1, 0)
 const radial = (a, r, y) => new T.Vector3(cos(a) * r, y, sin(a) * r)
 
@@ -104,6 +106,47 @@ export function plantShape(kind) {
       const t = i / 8
       spray(root, radial(i * 2.4, 0.28 + 0.61 * t, 1 - 0.74 * t), 0.37, tile.fern, 0.31 * cos(i), 0.11 + 0.27 * t)
     }
+  } else if (kind === 'bracken') {
+    // Each frond is held out flat on a bare stalk, broad at the base like a triangle.
+    for (let i = 0; i < 2; i++) {
+      const a = 2.6 * i, tall = .74 - .2 * i, knee = radial(a, .1, tall)
+      stem(root, knee, .011, .007, -4)
+      const at = t => radial(a, .1 + .86 * t, tall + .13 * sin(2.4 * t) - .2 * t * t)
+      stem(knee, at(.9), .006, .002, -4)
+      for (let j = 0; j < 6; j++) for (const way of [-1, 1]) {
+        const t = .02 + .15 * j, p = at(t), long = .56 * (1 - t ** 1.25) + .05
+        spray(p, p.clone().add(radial(a + way * (1.3 - .5 * t), long, -.09 * long / .5)), long * .52, tile.fern, .16 * way, .035)
+      }
+      spray(at(.86), at(1.12), .16, tile.fern, 0)
+    }
+  } else if (kind === 'horsetail') {
+    for (let i = 0; i < 4; i++) {
+      const a = 2.4 * i, p = radial(a, .08 + .13 * i, -.03), q = p.clone().add(radial(a, .06, 1.02 - .16 * i))
+      for (const roll of [.4 * i, .4 * i + 1.57]) spray(p, q, .62, tile.horsetail, roll)
+    }
+  } else if (kind === 'lily') {
+    for (let i = 0; i < 3; i++) {
+      const a = 2.1 * i, p = radial(a, .36, -.04)
+      for (const way of [-.8, .8]) spray(p, p.clone().add(radial(a + way, .42, .82 - .1 * i)), .52, tile.lily, .35 * way, .09)
+      if (i < 2) spray(p, p.clone().add(radial(a + 1.6, .1, .84)), .56, tile.bells, .7 * i)
+    }
+  } else if (kind === 'sorrel') {
+    // Small tufts, so that they follow the ground. The fraction marks the lighter green of its leaves.
+    for (let i = 0; i < 4; i++) {
+      const a = 2.4 * i
+      spray(radial(a, -.52 + .1 * i, -.1), radial(a, .8 - .06 * i, -.02 + .16 * (i % 2)), 1.05, tile.mat + .25, .24 * cos(2 * i), .1 + .05 * i)
+    }
+  } else if (kind === 'fir') {
+    const top = radial(1, .02, .94)
+    stem(root, top, .019, .003, -1)
+    for (let level = 0; level < 8; level++) {
+      const t = level / 8, p = root.clone().lerp(top, .1 + .84 * t)
+      for (let i = 0; i < 6 - (level > 5); i++) {
+        const a = 1.047 * i + .52 * level + .3 * sin(3 * i + level), long = .4 * (1 - .82 * t) * (1 + .16 * sin(5 * i + 2 * level))
+        spray(p, p.clone().add(radial(a, long, .05 + .1 * t - .16 * long)), .8 * long + .05, tile.fir, .3 * sin(4 * i + level), .02 + .05 * long)
+      }
+    }
+    for (const roll of [0, 1.57]) spray(radial(1, .02, .84), radial(1, .02, 1.06), .1, tile.fir, roll)
   } else if (kind === 'pine') {
     const top = radial(0.57, 0.03, 0.96)
     stem(root, top, 0.016, 0.003, -1)
@@ -282,6 +325,11 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           else if(season.x>.5 || seed.y<.37)st.z=${tile.leaves}.;
           else if(seed.y<.54)st.z=${tile.white}.;
         } else if(st.z==${tile.cream}. && season.y>.5) st.z=${tile.grass}.;
+        else if(st.z==${tile.bells}.) {
+          // It flowers around the end of spring and has berries in autumn.
+          if(season.y>.5)st.z=${tile.fruit}.;
+          else if(season.x<.5 && seed.y>.3)st.z=${tile.lily}.;
+        }
         else if(st.z==${tile.heather}. && root.w<${heatherHeight}) st.z=${tile.lingon}.;
         tone=seed.y;
         light=(.68+.51*seed.x)*(.41+.69*smoothstep(-.06,.85,position.y));
@@ -300,7 +348,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
         if(cover<1. && treeDither(gl_FragCoord.xy)>=cover) discard;
         vec3 c;
         if(st.z<0.){
-          c=st.z< -2.5?vec3(.135,.106,.079):st.z< -1.5?vec3(.162,.048,.045):vec3(.119,.057,.032);
+          c=st.z< -3.5?mix(vec3(.13,.19,.055),vec3(.3,.17,.06),season.y):st.z< -2.5?vec3(.135,.106,.079):st.z< -1.5?vec3(.162,.048,.045):vec3(.119,.057,.032);
           float fleck=sin(37.*st.x+sin(212.*st.y))*sin(21.*st.x+57.*st.y);
           c*=.82+.28*st.x+.13*st.y+.18*fleck;
         } else {
@@ -310,10 +358,15 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           if(t.a<.32)discard;
           vec3 rgb=min(vec3(1.),t.rgb/max(t.a,.47));
           c=rgb*rgb*(.62+.49*st.y);
-          if(id==${tile.mat}.) c*=vec3(1.18,1.32,1.34);
-          if(id==${tile.needles}.||id==${tile.candle}.) {
+          if(id==${tile.mat}.) c*=st.z>${tile.mat}.1?vec3(1.12,1.02,.5):vec3(1.18,1.32,1.34);
+          if(id==${tile.needles}.||id==${tile.candle}.||id==${tile.fir}.) {
             c*=vec3(.77,.85,.84);
-            c=mix(c,vec3(.67,.73,.79),season.z*smoothstep(.33,.79,rgb.g)*(.23+.68*st.y));
+            // On a young fir the snow lies on every branch.
+            c=mix(c,vec3(.67,.73,.79),season.z*(id==${tile.fir}.?.85*smoothstep(.2,.42,rgb.g+.25*st.y-.1):smoothstep(.33,.79,rgb.g)*(.23+.68*st.y)));
+          } else if(id>${tile.lichen}.5) {
+            // Lily leaves go yellow first, horsetail turns pale straw. The berries stay red.
+            c*=mix(vec3(.82,.9,.74),vec3(.98,1.16,.78),season.x);
+            if(id<${tile.bells}.)c=mix(c,vec3(1.35+.5*tone,1.02,.24)*c.g,season.y*.9);
           } else if(id>${tile.spent}.5) {
             // Heather flowers in late summer and turns rusty. The other two stay as they are.
             // Buds, open bells and spent ones stand side by side, so few plants are all mauve.
@@ -342,7 +395,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
     mesh.frustumCulled = false
     mesh.visible = false
     scene.add(mesh)
-    const woody = kind === 'pine' || kind === 'brush'
+    const woody = woodyKinds.has(kind)
     const range = material.uniforms.detailRadius.value * (woody ? 1.6 : 1)
     return { mesh, woody, range, roots: [] }
   })

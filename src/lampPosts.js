@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { onForecourt } from './stationPlan.js'
 import { inLakeBend } from './lakeRoad.js'
+import { streetName } from './novostroyekRoadPlan.js'
 import { cellKey, edgeDetail } from './spatialBatches.js'
 import { onFireStation } from './fireStationPlan.js'
 import { onLane } from './lane.js'
@@ -200,15 +201,15 @@ export function* roadLampSites(roads) {
           !(photographed.length && z < 29) &&
           Math.hypot(x - 594, z - 823) > 47
         ) {
-          // Put the lamp stems behind the raised footway and outside the bus bay.
-          const off = w / 2 + (w === 7.5 && x > 1028 && x < 1240 && z > 150 && z < 368
-            ? (x > 1057 && x < 1080 ? 10.5 : 2.9) : 1.2)
+          const off = w / 2 + 1.2
           // Leave the stockpiles clear.
           let step = 0
           if (x > 514 && x < 520 && z > 550 && z < 559) step = 6
           // The two lamps sit just before the turn-ins to the rail yard.
           if (name === 'Приозерское шоссе' && x > 508 && x < 544 && z > 763 && z < 802) step = 10.5
           const foot = [x - Math.sin(ang) * off + Math.cos(ang) * step, z + Math.cos(ang) * off + Math.sin(ang) * step, ang]
+          // Old poles light the way into the town and round the shore, see novostroyekRoadPlan.js.
+          if (name === streetName && x > 866) { carry += 39; continue }
           // Timber poles stand along the southern highway.
           if (name === 'Приозерское шоссе' && x > 20 && x < 400 && z > -34 && z < 676) { carry += 39; continue }
           // The highway past the level crossing has no lamps, nor has the track by the railway.

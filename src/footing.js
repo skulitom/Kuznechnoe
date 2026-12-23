@@ -80,11 +80,13 @@ export function footing(data) {
   // Smaller patches are listed last on the map, on top of larger ones.
   const patches = data.areas.map(patch)
   const layer = (x, z, kinds) => patches.some(p => kinds.includes(p.kind) && covers(p, x, z))
-  return (s, onRoof = false, { raised = 0, block = false } = {}) => {
+  return (s, onRoof = false, { raised = 0, block = false, on } = {}) => {
     const { x, z, season } = s
     if (onRoof) return 'metal'
     const floor = flooring(s)
     if (floor) return floor
+    // A fallen trunk or a boulder in the woods.
+    if (on) return on
     if (planks(x, z)) return 'wood'
     const front = shopFront(x, z)
     if (front) return front

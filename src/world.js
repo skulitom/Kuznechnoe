@@ -54,6 +54,7 @@ import { cornerPlot, gradeTsentralnaya, onCorner } from './tsentralnayaPlan.js'
 import { gradeVolcano } from './volcanoPlan.js'
 import { gradePineRoad, onPineRoad } from './pineRoadPlan.js'
 import { bankBlocks, onSouthRoad } from './southRoadPlan.js'
+import { townBlocks } from './novostroyekRoadPlan.js'
 import { bogForest, tussocks } from './bogForest.js'
 import { onBendPaving } from './railBendPlan.js'
 import { yardStraw } from './oldTrees.js'
@@ -85,6 +86,9 @@ import { fallenSticks } from './fallenSticks.js'
 import { stickView } from './stickModel.js'
 import { mushroomSpots, surveyWoods } from './mushroomPlan.js'
 import { mushroomView } from './mushroomModel.js'
+import { woodPlants } from './woodPlants.js'
+import { woodFloor, trunkRadius } from './woodFloorPlan.js'
+import { woodFloorView } from './woodFloorModel.js'
 import { berrySpots, smallPlaces } from './berryPlan.js'
 import { campLogs, hearthView } from './hearthView.js'
 import { thickets } from './thickets.js'
@@ -285,7 +289,7 @@ export async function createWorld(canvas, townData, progress) {
   await breathe()
   const tracks = trackTexture(painting)
   const shade = treeShade()
-  const { samples, lay } = turf(scene, raw, grass, season, assets, cover, tracks, shade)
+  const { samples, lay, shelter } = turf(scene, raw, grass, season, assets, cover, tracks, shade)
   // In each pause from here on, send the graphics card one picture that is
   // ready. Two are for the shelves of a shop that is furnished later on.
   const shelved = [assets.lemonade, assets.korochki]
@@ -383,7 +387,7 @@ export async function createWorld(canvas, townData, progress) {
   const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...shoreBlocks(data.lakes), ...bankBlocks(data), ...lakeWood(data).stones,
     ...pondBlocks(data.lakes, (x, z, gap) => roads.blocked(x, z, null, gap)),
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
-      Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r)), ...creekStones(streams, H)])
+      Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r)), ...creekStones(streams, H), ...townBlocks(data)])
   await rest()
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)
@@ -427,7 +431,12 @@ export async function createWorld(canvas, townData, progress) {
       mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 118
     )
   }
+  // The ground itself, and the ground with the trunks and boulders that lie on it.
+  let lying
   function floor(x, z) {
+    return lying ? lying.level(x, z, soil(x, z)) : soil(x, z)
+  }
+  function soil(x, z) {
     const ground = streams.floor(x, z, works.level(x, z))
     const rock = hikeFloor(x, z, rockFloor(x, z, cragLevel(x, z, ridges(x, z, ground))), H)
     const track = railway.floor(x, z, crossingFloor(x, z, rock))
@@ -467,7 +476,7 @@ export async function createWorld(canvas, townData, progress) {
   walks.trim(plants.shrubs, 8)
   // No fern comes up where berries or mushrooms grow.
   const smallGrowth = smallPlaces()
-  const { refreshTrees, prepareSeasons, askViews, forgetViews, bushes, woods } = forest(
+  const { refreshTrees, prepareSeasons, askViews, forgetViews, bushes, woods, stand } = forest(
     scene,
     new Uint16Array(trees),
     streams.shoreHeight,
@@ -483,8 +492,9 @@ export async function createWorld(canvas, townData, progress) {
     shade,
     breeze,
     streams.inPond,
-    smallGrowth.has,
+    (x, z) => smallGrowth.has(x, z) || !!lying?.covers(x, z, .1),
   )
+  shelter(...stand)
   // Keep the tufts off the paths and out of the strawberries.
   const cleared = {
     trim(rows, stride) {
@@ -507,7 +517,10 @@ export async function createWorld(canvas, townData, progress) {
   await rest()
   const patches = plantPatches(plants, roads, cleared, (x, z, gap) => streams.inside(x, z, gap) || streams.inPond(x, z))
   const atlas = plantAtlas()
-  const wild = wildPlants(scene, patches, season, overcast, breeze, small, atlas)
+  // The plants of the forest join them once its trees are known.
+  let forestPlants
+  const lowPlants = { get: key => (forestPlants ?? patches).get(key) }
+  const wild = wildPlants(scene, lowPlants, season, overcast, breeze, small, atlas)
   const forage = wildSpots((x, z) => !trodden.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && !streams.inPond(x, z) && Math.abs(floor(x, z) - H(x, z)) < .4)
   const showForage = forageView(scene, camera, forage, floor, season, breeze, small, (x, z, r) => lowBerries(x, z, r))
   const lakeAt = waterField(data.lakes)
@@ -522,7 +535,25 @@ export async function createWorld(canvas, townData, progress) {
     const heights = [[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5]].map(([a, b]) => floor(x + a, z + b))
     return Math.max(...heights) - Math.min(...heights) < .27
   }
-  const sticks = fallenSticks(woods, floor, (x, z) => !trodden.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
+  // Trunks that have come down, boulders, stumps and anthills lie away from the
+  // paths, the houses and the campfires.
+  const brush = thickets(bushes), everyTree = surveyWoods(new Uint16Array(trees))
+  const openWood = (x, z, r) => !trodden.blocked(x, z, null, r + .35) && trackMargin(x, z) > r + .3 && !railLines.blocked(x, z, null, r + 2) && !streams.inside(x, z, r + .1) &&
+    !lakeAt(x, z) && !exposed(x, z) && Math.abs(soil(x, z) - H(x, z)) < .3 && !brush(x, z) && camps.every(([a, b]) => Math.hypot(a - x, b - z) > 6) &&
+    houses(x - 12, z, x + 12, z) && houses(x, z - 12, x, z + 12)
+  forestPlants = woodPlants(patches, everyTree, soil, (x, z, r) => openWood(x, z, r) && !lying.covers(x, z, .15), (x, z) => {
+    const brook = streams.nearest(x, z, 3)
+    return !!brook && brook.dist < 11 + 3 * Math.sin(.31 * x + .17 * z)
+  })
+  lying = woodFloor(everyTree, soil, openWood, streams.lines, p => {
+    for (let s = -p.reach; s <= p.reach; s += .8) if (p.kind === 'log' || !s) {
+      grassVisibility.part(p.x + (p.dx ?? 0) * s, p.z + (p.dz ?? 0) * s, .7)
+      // Only what has been planted so far: the forest's own plants keep clear of it by themselves.
+      partPlants(patches, p.x + (p.dx ?? 0) * s, p.z + (p.dz ?? 0) * s, .55)
+    }
+  })
+  const showWoodFloor = woodFloorView(scene, camera, lying, season, small, assets)
+  const sticks = fallenSticks(woods, floor, (x, z) => !lying.covers(x, z, .4) && !trodden.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
   const showSticks = stickView(scene, camera, sticks, floor, season, small)
   // Mushrooms and berries grow in the woods and not in anybody's yard, some of
   // the mushrooms always beside the trail to the ruins. The grass stays low round them.
@@ -530,21 +561,19 @@ export async function createWorld(canvas, townData, progress) {
     const [a, b] = ruinsTrail[i], t = (i % 4 < 2 ? 1.6 : -1.9) / Math.hypot(x - a, z - b)
     return [x + (z - b) * t, z - (x - a) * t]
   })
-  const brush = thickets(bushes)
   function forestFloor(x, z) {
-    if (trodden.blocked(x, z, null, .5) || trackMargin(x, z) < .38 || railLines.blocked(x, z, null, 2) || streams.inside(x, z, .3) || lakeAt(x, z) || exposed(x, z) || Math.abs(floor(x, z) - H(x, z)) > .3) return false
+    if (trodden.blocked(x, z, null, .5) || trackMargin(x, z) < .38 || railLines.blocked(x, z, null, 2) || streams.inside(x, z, .3) || lakeAt(x, z) || exposed(x, z) || Math.abs(soil(x, z) - H(x, z)) > .3 || lying.covers(x, z, .12)) return false
     if (woods.trunk(x, z, 9) > 9 || camps.some(([a, b]) => Math.hypot(a - x, b - z) < 3) || !houses(x - 12, z, x + 12, z) || !houses(x, z - 12, x, z + 12)) return false
     return !brush(x, z)
   }
-  const everyTree = surveyWoods(new Uint16Array(trees))
   const mushrooms = mushroomSpots(everyTree, floor, forestFloor, glades, ({ x, z }) => {
     grassVisibility.part(x, z, .5)
-    partPlants(patches, x, z, .24)
+    partPlants(lowPlants, x, z, .24)
     smallGrowth.add(x, z, .45)
   })
   const lowBerries = berrySpots(everyTree, floor, forestFloor, (x, z) => !mushrooms(x, z, .4).length && !sticks(x, z, .45).length, (bushes, x, z) => {
     grassVisibility.part(x, z, 1.5)
-    partPlants(patches, x, z, 1.3)
+    partPlants(lowPlants, x, z, 1.3)
     for (const p of bushes) smallGrowth.add(p.x, p.z, .3)
   })
   // Found well before they come into view, so that nobody sees the grass sink.
@@ -565,7 +594,7 @@ export async function createWorld(canvas, townData, progress) {
     covers(x, z) {
       const near = []
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-        const rows = patches.get((Math.floor(x / 16) + i) * 1000 + Math.floor(z / 16) + j) ?? []
+        const rows = lowPlants.get((Math.floor(x / 16) + i) * 1000 + Math.floor(z / 16) + j) ?? []
         for (let k = 0; k < rows.length; k += 5)
           if (Math.hypot(rows[k] - x, rows[k + 2] - z) < 5) near.push([rows[k], rows[k + 2]])
       }
@@ -771,8 +800,10 @@ export async function createWorld(canvas, townData, progress) {
       stampWild?.(press)
       showForage.stamp(press)
       showMushrooms.stamp(press)
+      showWoodFloor.stamp(press, shade.centre)
     } : undefined)
     if (mode === 'walk') showSticks(gathered)
+    if (mode === 'walk') showWoodFloor.draw(reduced ? 0 : time)
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
     grassVisibility(camera)
@@ -896,7 +927,15 @@ export async function createWorld(canvas, townData, progress) {
     addVisitor,
     H: floor,
     terrain: H,
-    nature: { brush, frozen: streams.frozen },
+    nature: {
+      brush, frozen: streams.frozen,
+      round(x, z, visit) {
+        woods.each(x, z, .9, (a, b, tall) => visit(a, b, trunkRadius(tall)))
+        lying.solid(x, z, visit)
+      },
+      rests: lying.seats,
+      beneath: (x, z) => lying.beneath(x, z, soil(x, z)),
+    },
     handrails: works.handrails,
     roof,
     roads,

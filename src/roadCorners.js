@@ -215,7 +215,10 @@ const turning = `
     }
     if (rolled > .01) {
       float chips = texture2D(aggregate, p * .43).g, silty = texture2D(map, p * .37).g;
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.318,.311,.3) * (.86 + .3 * chips + .22 * silty), .85 * rolled * paved * (1. - .6 * dust));
+      // A bluish tone is the newer grey coat on the road through the town.
+      float fresh = smoothstep(1.02, 1.1, tone.b / tone.r);
+      vec3 coat = mix(vec3(.318,.311,.3) * (.86 + .3 * chips + .22 * silty), vec3(.232,.249,.272) * (.83 + .3 * chips + .22 * silty), fresh);
+      diffuseColor.rgb = mix(diffuseColor.rgb, coat, mix(.85, .93, fresh) * rolled * paved * (1. - .6 * dust));
     }
     // Away from the corners the strips keep their own edges.
     float inside = smoothstep(.12, .75, edge + .3 * grain);

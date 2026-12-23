@@ -179,15 +179,16 @@ export function treeShape(type) {
     return finish()
   }
   if (type === 4) {
-    // Unfurl from one crown, from upright young blades to arching outer ones.
-    for (let i = 0; i < 9; i++) {
-      const a = i * 2.4, reach = .38 + i * .114
-      const right = radial(a + 1.57, .156 + .103 * random(), .089 * (random() - .5))
+    // Unfurl from one crown, from upright young blades to arching outer ones
+    // with their tips hanging.
+    for (let i = 0; i < 12; i++) {
+      const a = i * 2.4 + .3 * random(), out = i / 11, reach = .3 + 1.02 * out
+      const right = radial(a + 1.57, .19 + .08 * random(), .12 * (random() - .5))
       const normal = radial(a, -.52, .85)
-      const height = .83 + random() * .36
-      for (let k = 0; k <= 3; k++) {
-        const t = k / 3
-        const p = radial(a, reach * t ** 1.47, -.081 + t * (1.52 - t * reach) * height)
+      const height = .86 + random() * .3 - .2 * out, drop = .34 + 1.02 * out
+      for (let k = 0; k <= 4; k++) {
+        const t = k / 4
+        const p = radial(a, reach * t ** 1.3, -.081 + t * (1.5 - drop * t) * height)
         const n = pos.length / 3
         vertex(p.clone().sub(right), normal, 0, t, 3)
         vertex(p.clone().add(right), normal, 1, t, 3)
@@ -446,10 +447,10 @@ const solidTrees = foliageGLSL => ({
           if(berry && season.x>.5)discard;
           c=leaf*leaf;
           if(!berry){
-            c*=mix(vec3(.73,.8,.66),vec3(.98,1.14,.72),season.x);
+            c*=mix(vec3(.82,.86,.72),vec3(1.06,1.22,.78),season.x);
             c=mix(c,vec3(.58+.96*frost,.31+.48*frost,.116)*c.g,season.y);
           }
-          c*=(.11+.68*st.y)*(.41+.57*frost+.22*abs(dot(lightNormal,sunRay))*(1.-overcast));
+          c*=(.05+.62*st.y)*(.36+.46*frost+.22*abs(dot(lightNormal,sunRay))*(1.-overcast));
         }else if(st.z>3.5){
           c=mix(vec3(.063,.106,.023),vec3(.321,.333,.101),frost)*(.23+st.y*st.y);
           c=mix(c,vec3(.32,.17,.045)*(.35+st.y),season.y);
@@ -470,7 +471,7 @@ const solidTrees = foliageGLSL => ({
           float radial=(.39+.76*st.y)*(.79+.55*sun*(1.-overcast));
           c=tint*(.19+1.91*tone*tone)*radial*(.55+.86*level);
           if(fern){
-            vec3 fernTint=mix(vec3(.044,.142,.062),vec3(.163,.286,.061),frost);
+            vec3 fernTint=mix(vec3(.052,.142,.041),vec3(.152,.262,.056),frost);
             c=mix(fernTint,vec3(.43,.197,.041),season.y)*tone*radial*(.65+.81*st.y);
           }
           else if(texel.r>texel.g){

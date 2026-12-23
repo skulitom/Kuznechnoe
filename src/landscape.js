@@ -36,6 +36,7 @@ import { inGrocer } from './grocerPlan.js'
 import { inPlots } from './upperPlots.js'
 import { courtWinter } from './courtWinter.js'
 import { inLakeBend } from './lakeRoad.js'
+import { townOpening } from './novostroyekRoadPlan.js'
 import { onCentreBay } from './centrePlan.js'
 import { onHospital } from './hospitalPlan.js'
 import { onLawn, onRestHouse, restGrove } from './restHousePlan.js'
@@ -81,6 +82,7 @@ import * as T from 'three'
 import { plantGlade } from './glades.js'
 import { billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
 import { treeIndex } from './fallenSticks.js'
+import { groveGround } from './groveGround.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
 export const rand = (() => {
@@ -133,12 +135,12 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
     courtWinter(s, season, assets)
     minerals(s, assets)
     s.vertexShader =
-      'attribute float wet; attribute vec4 fillDepth; varying float bankWet,sandFill; varying vec3 woodland;\n' +
+      'attribute float wet,grove; attribute vec4 fillDepth; varying float bankWet,sandFill,wooded; varying vec3 woodland;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
-      bankWet=wet; sandFill=fillDepth.x; woodland=fillDepth.yzw;
+      bankWet=wet; wooded=grove; sandFill=fillDepth.x; woodland=fillDepth.yzw;
       rockP=position;
       rockN=normal;
     `,
@@ -163,7 +165,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       '\n' +
       snowPrints +
       gritShader +
-      'varying float bankWet,sandFill; varying vec3 woodland; uniform sampler2D fen,haul,geology,cover,grass,sand,floorMap; uniform vec3 season;\n' +
+      'varying float bankWet,sandFill,wooded; varying vec3 woodland; uniform sampler2D fen,haul,geology,cover,grass,sand,floorMap; uniform vec3 season;\n' +
       forestFloor +
       fallenLeaves +
       groveGLSL +
@@ -669,12 +671,13 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.052,.043,.022),vec3(.05,.074,.022),smoothstep(.3,.62,mould))*(.45+1.3*mould)*(1.+vec3(.9,.45,.1)*season.y),.82*wood*(1.-season.z));
         woods=max(woods,.93*wood);
       }
-      if(vViewPosition.z<32.){
-        float shade=texture2D(rootShade,(rockP.xz-shadeCentre)/80.+.5).r;
+      woods=max(woods,wooded*(1.-max(weights.y,weights.z)));
+      if(vViewPosition.z<90.){
+        float shade=vViewPosition.z<33.?texture2D(rootShade,(rockP.xz-shadeCentre)/80.+.5).r:0.;
         woods=max(woods,.89*smoothstep(.04,.59,shade));
         // The map calls strips of ground under these crowns grass. The ground picture is
         // dark there, so lay needles and leaves over it as in the woods on either side.
-        if(town.x>1540. && town.x<1940. && town.y< -150. && town.y> -560.){
+        if(vViewPosition.z<32. && town.x>1540. && town.x<1940. && town.y< -150. && town.y> -560.){
           float tone=dot(texture2D(map,vMapUv).rgb,vec3(.33));
           float canopy=(1.-smoothstep(.026,.07,tone))*(1.-sandFill)*(1.-max(weights.y,weights.z));
           woods=max(woods,.9*canopy);
@@ -717,6 +720,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
   const blank = new T.BufferAttribute(new Uint8Array(4 * (n + 1) ** 2), 4, true)
   const dry = new T.BufferAttribute(new Float32Array((n + 1) ** 2), 1)
   const boxOf = ([x, y, z, u, v, w]) => new T.Box3(new T.Vector3(x, y, z), new T.Vector3(u, v, w))
+  const laid = []
   // Lay the tiles once their shapes are known. See groundTiles.js.
   function lay(shapes) {
     shapes.forEach((shape, i) => {
@@ -734,6 +738,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       g.boundingSphere = new T.Sphere(new T.Vector3(...shape.sphere), shape.sphere[3])
       g.boundingBox = boxOf(shape.box)
       const m = new T.Mesh(g, grounds[uses[i]])
+      laid.push(g)
       cullByBox(m, g.boundingBox)
       m.matrixAutoUpdate = false
       // The costliest surface to shade goes after everything that stands on it.
@@ -753,6 +758,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       for (const bank of shape.banks) {
         const part = new T.BufferGeometry(), box = boxOf(bank.box), index = new T.BufferAttribute(bank.index, 1)
         for (const [name, attr] of Object.entries(g.attributes)) part.setAttribute(name, attr)
+        laid.push(part)
         part.setIndex(index)
         part.boundingBox = box
         part.boundingSphere = box.getBoundingSphere(new T.Sphere())
@@ -769,13 +775,27 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       }
     })
   }
+  // Needles and moss spread under the trees that were planted. The value sits
+  // in four bytes, which every graphics card can read as they are.
+  function shelter(rows, count, share) {
+    const thick = groveGround(rows, count, dim, share), spread = new Map()
+    for (const g of laid) {
+      const { position } = g.attributes
+      if (!spread.has(position)) {
+        const near = new Uint8Array(4 * position.count)
+        for (let i = 0; i < position.count; i++) near[4 * i] = thick[Math.round((position.getZ(i) + 2800) / cell) * dim + Math.round((position.getX(i) + 2800) / cell)]
+        spread.set(position, near.some(v => v) && new T.InterleavedBufferAttribute(new T.InterleavedBuffer(near, 4), 1, 0, true))
+      }
+      if (spread.get(position)) g.setAttribute('grove', spread.get(position))
+    }
+  }
   // A small square for each program, so they can start compiling early.
   const samples = grounds.map(material => {
     const m = new T.Mesh(new T.PlaneGeometry(), material)
     m.receiveShadow = true
     return m
   })
-  return { samples, lay }
+  return { samples, lay, shelter }
 }
 
 // Fractal cirrus, haze at the horizon and a warm directional glow.
@@ -1170,6 +1190,7 @@ export function forest(
       (x > 145 && x < 223 && z > 0 && z < 145 && roads.blocked(x, z, null, 1.5)) ||
       (x > 1064 && x < 1235 && z > -80 && z < -10 && roads.blocked(x, z, null, 1.3)) ||
       onCentreBay(x, z, 2) ||
+      townOpening(x, z, h) ||
       (inLakeBend(x, z) &&
         (roads.blocked(x, z, null, Math.max(4, h * 0.44)) || (x > 942 && z > 420 && z < 467 && x < 1010))) ||
       onEastSite(x, z) || onShopBay(x, z, 1.65) ||
@@ -1514,7 +1535,7 @@ export function forest(
   }
   // Leafless trees are photographed at the first need, or in a quiet moment before it.
   const prepareSeasons = renderer => { views.take(renderer, true) }
-  return { refreshTrees, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount) }
+  return { refreshTrees, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), stand: [geom.attributes.base.array, forestCount, small ? (software ? .12 : .73) : 1] }
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.
