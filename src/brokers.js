@@ -95,8 +95,12 @@ export function serverLine({ secret, urls = brokers, Socket = globalThis.WebSock
   function server(url, rank) {
     const name = new URL(url).hostname
     const s = { name, rank, pace: (paces[name] ?? usualPace) / speed, open: false, down: false, parcels: 0, bytes: 0 }
-    let socket = null, connected = false, last = 0, tries = 0, begun = 0, id = 0
-    let retry, giveUp, checking
+    // `socket` is the connection that has let us in. A busy server can take a
+    // quarter of a minute to do that, and one that is dropped has to queue
+    // again, so the slow ones stay in `waiting` while others are tried.
+    let socket = null, last = 0, tries = 0, begun = 0, id = 0
+    let retry, checking
+    const waiting = new Map()
     let writing = Promise.resolve(), reading = Promise.resolve()
     const asked = new Map()
     s.hearing = new Set()
@@ -105,22 +109,31 @@ export function serverLine({ secret, urls = brokers, Socket = globalThis.WebSock
       clearTimeout(retry)
       retry = null
       if (closed || socket) return
+      if (waiting.size >= 4) return again()
       begun = Date.now()
+      let mine
       try {
-        socket = new Socket(url, 'mqtt')
+        mine = new Socket(url, 'mqtt')
       } catch {
         return lost()
       }
-      const mine = socket
       mine.binaryType = 'arraybuffer'
-      giveUp = setTimeout(stop, (pressing ? 4000 : 8000) / speed)
+      const about = { opened: false, timers: [
+        setTimeout(() => about.opened ? lost() : drop(mine), (pressing ? 4000 : 8000) / speed),
+        setTimeout(() => drop(mine), 25000 / speed),
+      ] }
+      waiting.set(mine, about)
       const read = reader((kind, body) => {
         if (kind === 0x20) {
-          if (body[1]) return stop()
-          clearTimeout(giveUp)
-          connected = true
+          if (body[1] || !waiting.has(mine)) return drop(mine)
+          forget(mine)
+          clearTimeout(retry)
+          retry = null
+          socket = mine
+          for (const other of [...waiting.keys()]) drop(other)
           for (const topic of ears.keys()) subscribe(topic)
-        } else if (kind === 0x90) {
+        } else if (socket !== mine) return
+        else if (kind === 0x90) {
           const topic = asked.get(body[0] * 256 + body[1])
           asked.delete(body[0] * 256 + body[1])
           if (body[2] === 128) return stop()
@@ -138,40 +151,56 @@ export function serverLine({ secret, urls = brokers, Socket = globalThis.WebSock
           }).catch(() => {})
         }
       })
-      mine.onopen = () => socket === mine && mine.send(packet(0x10, [...field('MQTT'), 4, 2, 0, 180, ...field('k' + nonce(10))]))
+      const gone = () => socket === mine ? stop() : drop(mine)
+      mine.onopen = () => {
+        if (!waiting.has(mine)) return
+        about.opened = true
+        mine.send(packet(0x10, [...field('MQTT'), 4, 2, 0, 180, ...field('k' + nonce(10))]))
+      }
       mine.onmessage = ({ data }) => {
-        if (socket !== mine) return
+        if (socket !== mine && !waiting.has(mine)) return
         last = Date.now()
         try {
           read(data)
         } catch {
-          stop()
+          gone()
         }
       }
-      mine.onclose = mine.onerror = () => socket === mine && stop()
+      mine.onclose = mine.onerror = gone
+    }
+    function forget(mine) {
+      waiting.get(mine)?.timers.forEach(clearTimeout)
+      waiting.delete(mine)
+    }
+    // Give up on one that has not let us in.
+    function drop(mine) {
+      if (!waiting.has(mine)) return
+      forget(mine)
+      mine.close()
+      if (!socket && !waiting.size) lost()
     }
     function stop() {
       const old = socket
       if (!old) return
       socket = null
-      connected = false
-      clearTimeout(giveUp)
       clearTimeout(checking)
       checking = null
       asked.clear()
       old.close()
       lost()
     }
+    function again() {
+      if (!closed) retry ??= setTimeout(attempt, (pressing ? 1200 : Math.min(120000, 3000 * 2 ** tries++)) / speed)
+    }
     function lost() {
       Object.assign(s, { open: false, down: true })
       s.hearing.clear()
       if (closed) return
-      clearTimeout(retry)
-      retry = setTimeout(attempt, (pressing ? 1200 : Math.min(120000, 3000 * 2 ** tries++)) / speed)
+      again()
       for (const ear of [...ears.values()].flatMap(set => [...set])) ear.lost?.(s)
     }
     const put = bytes => {
-      if (!connected || socket.readyState !== 1) return false
+      if (socket?.readyState !== 1) return false
       socket.send(bytes)
       return true
     }
@@ -179,7 +208,7 @@ export function serverLine({ secret, urls = brokers, Socket = globalThis.WebSock
       id = id % 65000 + 1
       if (!no) asked.set(id, topic)
       s.hearing.delete(topic)
-      if (connected) put(packet(no ? 0xa2 : 0x82, [id >> 8, id & 255, ...field(topic), ...(no ? [] : [0])]))
+      put(packet(no ? 0xa2 : 0x82, [id >> 8, id & 255, ...field(topic), ...(no ? [] : [0])]))
     }
     function publish({ topic, bytes }) {
       if (!put(packet(0x30, field(topic), bytes))) return
@@ -191,6 +220,8 @@ export function serverLine({ secret, urls = brokers, Socket = globalThis.WebSock
       return { topic, bytes: await (await box).seal(message, topic) }
     }
     return Object.assign(s, {
+      // Whether it has answered and may still let us in.
+      slow: () => !socket && [...waiting.values()].some(w => w.opened),
       subscribe,
       // Sealing takes a moment. Messages must still leave in order.
       send(to, message) {
@@ -200,7 +231,7 @@ export function serverLine({ secret, urls = brokers, Socket = globalThis.WebSock
       prepare: (to, message) => wrap(to, message).then(parcel => () => publish(parcel)),
       // A dead connection can look alive for minutes. Ask for a sign of life.
       check() {
-        if (!connected || checking) return
+        if (!socket || checking) return
         const since = Date.now()
         put(packet(0xc0, []))
         checking = setTimeout(() => {
@@ -209,18 +240,22 @@ export function serverLine({ secret, urls = brokers, Socket = globalThis.WebSock
         }, 2500 / speed)
       },
       hurry() {
-        if (!socket && Date.now() - begun > 1000 / speed) attempt()
+        const since = Date.now() - begun
+        if (!socket && since > (waiting.size ? 5000 : 1000) / speed) attempt()
       },
       attempt,
       quit() {
         clearTimeout(retry)
-        clearTimeout(giveUp)
         clearTimeout(checking)
+        for (const mine of [...waiting.keys()]) {
+          forget(mine)
+          mine.onopen = mine.onmessage = mine.onclose = mine.onerror = null
+          mine.close()
+        }
         // Let the last words out first.
         writing.then(() => {
           const old = socket
           socket = null
-          connected = false
           s.open = false
           if (!old) return
           old.onmessage = old.onclose = old.onerror = null

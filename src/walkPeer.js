@@ -309,8 +309,9 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     }
     if (road?.kind !== 'direct') link.settled = now
     // Nobody answered, or the friend did and no road leads there.
-    if (!link.open && now - link.begun > 14000 / speed) refuse(link, peer.friend === 1 ? 'old' : peer.friend ? 'direct' : 'lost')
-    else if (!link.open && !mayBeDirect && now - link.begun > 9000 / speed) peer.emit('error', Object.assign(new Error('Nobody there'), { type: 'peer-unavailable' }))
+    const patience = line.list.some(s => s.slow()) ? 28000 : 14000
+    if (!link.open && now - link.begun > patience / speed) refuse(link, peer.friend === 1 ? 'old' : peer.friend ? 'direct' : 'lost')
+    else if (!link.open && !mayBeDirect && now - link.begun > (patience - 5000) / speed) peer.emit('error', Object.assign(new Error('Nobody there'), { type: 'peer-unavailable' }))
   }
   function askOn(server, link, now, every) {
     link.askedAt ??= new Map()

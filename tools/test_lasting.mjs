@@ -152,6 +152,35 @@ for (const how of ['closes', 'falls silent']) test(`play moves to the other serv
   stop()
 })
 
+test('a server that takes long to let somebody in is waited for, not started over', async () => {
+  // Two of HiveMQ's four machines took 11 to 17 s in a bad hour.
+  for (const queue of [11000, 17000]) {
+    const net = internet(), took = stopwatch()
+    net.emqx.fail()
+    net.hive.queue = queue / speed
+    const { a, b, stop } = await pair(net, { strict: ['guest'], banned: ['guest', 'host'] })
+    // Both have to queue, one after the other at worst.
+    within(took, 2 * queue + 4000)
+    assert.equal(b.way, 'server')
+    assert.ok(net.hive.opened <= 10, 'without storming it: ' + net.hive.opened)
+    const talk = chatter(a, b)
+    await wait(100)
+    await talk.settle()
+    assert.equal(net.hive.sockets.size, 2, 'one connection each in the end')
+    stop()
+  }
+})
+
+test('a slow server does not keep anybody from the other one', async () => {
+  const net = internet(), took = stopwatch()
+  net.hive.queue = 12000 / speed
+  const { b, stop } = await pair(net, { strict: ['guest'], banned: ['guest', 'host'] })
+  within(took, 6000)
+  assert.equal(b.road.server.name, 'broker.emqx.io')
+  await until(() => b.road.server.name === 'broker.hivemq.com', 9000)
+  stop()
+})
+
 for (const who of ['guest', 'host']) for (const [strict, lossy] of [[[], false], [[], true], [['host'], false]]) test(`a ${who} without internet for twenty seconds comes back ${strict.length ? 'through a server' : lossy ? 'to a direct link that lost everything' : 'directly'}`, async () => {
   const net = Object.assign(internet(), { lossy }), { a, b, stop } = await pair(net, { strict })
   const talk = chatter(a, b)

@@ -30,9 +30,10 @@ errors = []
 # Stands between the page and its network. `direct` false leaves the page
 # without a single address for a direct link, as strict networks do, and makes
 # an open one fall silent. `online` false swallows everything without a word.
-# Servers in `down` refuse connections, those in `deaf` never answer.
+# Servers in `down` refuse connections, those in `deaf` never answer, and
+# those in `slow` take 11 seconds to let anybody in, as HiveMQ sometimes does.
 network = r"""(() => {
-  const net = window.testNet = Object.assign({ direct: true, online: true, down: [], deaf: [] }, SETTINGS)
+  const net = window.testNet = Object.assign({ direct: true, online: true, down: [], deaf: [], slow: [] }, SETTINGS)
   const sockets = new Set(), links = new Set()
   net.said = []
   const cut = socket => !net.online || net.deaf.includes(socket.host)
@@ -52,6 +53,13 @@ network = r"""(() => {
       for (const kind of ['open', 'close']) this.addEventListener(kind, () => note(kind + ' ' + host))
       this.addEventListener('close', () => sockets.delete(this))
       for (const kind of ['open', 'message']) this.addEventListener(kind, e => cut(this) && e.stopImmediatePropagation())
+      const calledAt = Date.now()
+      this.addEventListener('message', e => {
+        const early = net.slow.includes(host) && calledAt + 11000 - Date.now()
+        if (!(early > 0)) return
+        e.stopImmediatePropagation()
+        setTimeout(() => this.dispatchEvent(new MessageEvent('message', { data: e.data })), early)
+      })
     }
     send(data) { if (!cut(this)) super.send(data) }
   }
@@ -242,6 +250,8 @@ def joins():
         ('HiveMQ down, no direct link', dict(down=[hive], direct=False), dict(down=[hive]), 'server'),
         ('EMQX down, no direct link', dict(down=[emqx], direct=False), dict(down=[emqx]), 'server'),
         ('HiveMQ silent, no direct link', dict(deaf=[hive], direct=False), dict(deaf=[hive]), 'server'),
+        ('HiveMQ slow to let in, no direct link', dict(slow=[hive], direct=False), dict(slow=[hive]), 'server'),
+        ('HiveMQ slow to let in and EMQX down, no direct link', dict(slow=[hive], down=[emqx], direct=False), dict(slow=[hive], down=[emqx]), 'server'),
     ]
     part = option('part')
     if part:
@@ -260,7 +270,8 @@ def joins():
             walks_on(host, guest, 0)
             if '--said' in flags: tell((host, guest), 'said')
             print(f'{name}: let in after {guest.joined:.1f} s, both drawn after {took:.1f} s, {expected}', flush=True)
-            assert took < 10, took
+            # With two services in trouble at once it only has to work.
+            assert took < (20 if 'slow' in name and 'down' in name else 10), took
         except Exception:
             tell((host, guest), 'join-failed')
             raise
