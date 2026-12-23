@@ -43,6 +43,22 @@
 @keyframes calling {
   to { color: #ffd37a; scale: 1.5; }
 }
+.hid svg {
+  display: none;
+}
+.hideAway {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: #ffffff14;
+  text-align: left;
+}
+.hideAway span {
+  flex: 1;
+}
 .waving .playerNumber {
   box-shadow: 0 0 0 2px white;
 }

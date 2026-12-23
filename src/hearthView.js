@@ -482,7 +482,7 @@ export function hearthView(scene, climate, ground, season, { reduced, small, sof
 
 // A piece of pine with furrowed bark, a little moss on top and rings at the
 // sawn ends. It lies along X.
-function trunk(length, thick) {
+export function trunk(length, thick) {
   const steps = 46, sides = 48, place = [], colour = [], index = [], swatch = new T.Color(), moss = new T.Color(0x5f6b38), pale = new T.Color(0xc2a273), core = new T.Color(0x8f6b43)
   const wave = (x, a) => sin(a * 5 + 3 * sin(x * 2.3 + a) + x * 1.5), put = (x, y, z) => {
     place.push(x, y, z)

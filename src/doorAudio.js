@@ -12,6 +12,7 @@ export const leaves = [
   { kind: 'timber', open: 'ticketOpen', at: 'ticketSwing' },
   { kind: 'timber', open: 'grocerOpen', at: 'grocerSwing' },
   ...doorSounds,
+  { kind: 'rope', open: 'ladderDown', at: 'ladder' },
   { kind: 'gate', open: 'powerOpen', at: 'powerSwing' },
   { kind: 'steel', open: 'stairOpen', at: 'stairSwing' },
   { kind: 'flat', open: 'apartmentOpen', at: 'apartmentSwing' },
@@ -122,6 +123,12 @@ const recipes = {
     slam(w, r, 0.004, 0.95, timber, 9.5)
     latch(w, r, 0.018, 0.36)
   } },
+  // Wooden rungs knock on the wall one after another.
+  rope: { gain: 0.09, seconds: 1.3, open: (w, r) => {
+    for (let i = 0; i < 9; i++) impact(w, rate, r, { at: 0.02 + i * 0.085 + 0.02 * r(), level: 0.3 + 0.3 * r(), balance: board, decay: 34 })
+  }, close: (w, r) => {
+    for (let i = 0; i < 6; i++) impact(w, rate, r, { at: 0.03 + i * 0.16 + 0.03 * r(), level: 0.16 + 0.14 * r(), balance: board, decay: 38 })
+  }, shut: (w, r) => impact(w, rate, r, { at: 0.004, level: 0.5, balance: board, decay: 26 }) },
   // The handle turns, the paint lets go of the frame and the panes shiver.
   window: { gain: 0.1, seconds: 1.05, open: (w, r) => {
     impact(w, rate, r, { at: 0.03, level: 0.2, balance: click, decay: 40 })

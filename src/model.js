@@ -49,6 +49,7 @@ import { creekFloor } from './creekPlan.js'
 import { roofField } from './roofWalk.js'
 import { creekWorks, grit, valleyTower } from './creek.js'
 import { westStairs, westRoad } from './westRoad.js'
+import { parkedCars } from './parkedCars.js'
 import { forecourt } from './forecourt.js'
 import { platformWays, depotBuildings, railLocal, yardFrames } from './stationPlan.js'
 import { platform as buildPlatform } from './platform.js'
@@ -1252,6 +1253,10 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     strip(downhill, muddyTrack, 3.2, 0.066, 0xa3917f, 4.4)
     strip(downhill, porchTrack, 3.1, 0.066, 0xa89a88, 4.4)
   }
+  // The one stuck in a rut on Zelyonaya Street moves, so it is drawn by itself.
+  const stuckCar = new T.Group(), others = rods.length
+  parkedCars({ scene: stuckCar, season, Batch, H: () => 0, frame, rod, shade() {}, assets, cars: [[0, 0, 0, 0x8c9a6b, 'car']] })
+  instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(others), true, stuckCar)
   await breathe()
   westRoad({
     garageBatches,
@@ -2046,6 +2051,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     rooms: [...[updateStairs, updateMarket, updateSunShop, updateGrocer].map(update => update.furnish), ...fronts, ...[updateMilka, ...yardRooms].filter(Boolean).map(update => update.furnish)],
     rocks,
     pondRocks,
+    stuckCar,
     roof,
     stairHeight: (x, z, h) =>
       churchFloor(x, z, localFloor(x, z, stairHeight(x, z, hospitalFloor(x, z, restHouseFloor(x, z, fireStationFloor(x, z, cornerFloor(x, z, h))))))),

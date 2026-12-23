@@ -1,0 +1,220 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { heavyPlay } from '../src/heavy.js'
+import { carAt, carBlocks, hutTop, ladder, lid, logHome, logLength, onHut, places, plank, readHeavy, writeHeavy } from '../src/heavyPlan.js'
+import { eastMap } from '../src/eastRidge.js'
+import { sampler } from '../src/landscape.js'
+import { leaves } from '../src/doorAudio.js'
+import { choose } from '../src/offers.js'
+import { roofField } from '../src/roofWalk.js'
+import { walker } from '../src/walk.js'
+import { position, readPosition } from '../src/walkParty.js'
+
+const { hypot, sin, cos, atan2, PI } = Math
+const flat = () => 5
+const player = { surface: flat, snowGround: flat, climbing: false, onRoof: false, wallAt: () => false, scale() {}, stepTo() {} }
+
+// Several people who tell one another where they stand and what they hold.
+function party(count = 2, more = {}) {
+  const people = Array.from({ length: count }, (_, slot) => {
+    const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: .3, jump: 0, crouch: 0, burs: 0, immersion: 0 }, own = { ...player, stepTo: at => Object.assign(s, at) }
+    return { s, own, slot, others: [] }
+  })
+  const fires = [{ id: 7, x: 631.7, z: -140, y: 5, wood: 4 }]
+  for (const p of people) p.play = heavyPlay({ s: p.s, player: p.own, friends: () => p.others, guest: () => p.slot > 0, fires: () => fires, feed: f => { f.wood += 12 }, reduced: true, ...more })
+  const share = () => {
+    for (const p of people) p.others = people.filter(q => q !== p && !q.gone).map(q => {
+      const pose = readPosition(JSON.stringify(position({ mealAge: Infinity, fling: Infinity, snowballAge: Infinity, ...q.s }, q.own)))
+      assert.ok(pose, 'the pose is understood')
+      return pose
+    })
+    for (const p of people.slice(1)) assert.ok(p.play.match(people[0].play.row()))
+  }
+  const wait = seconds => { for (let t = 0; t < seconds; t += .05) { share(); for (const p of people) p.play.step(.05) } }
+  const goTo = (p, kind, i) => {
+    const at = places(kind, p.s.heavy)[i], mid = kind === 'log' ? p.s.heavy.log : kind === 'car' ? carAt(p.s.heavy.car) : lid
+    Object.assign(p.s, { x: at.x, z: at.z, yaw: atan2(at.x - mid.x, at.z - mid.z) })
+  }
+  return { people, fires, wait, goTo, share }
+}
+
+test('one can only rock the car, two push it out, and everybody agrees where it is', () => {
+  const { people: [a, b, late], wait, goTo } = party(3)
+  goTo(a, 'car', 0)
+  goTo(b, 'car', 1)
+  assert.equal(a.play.target()?.act, 'car')
+  a.play.use()
+  assert.equal(a.s.hold, 'car')
+  wait(20)
+  assert.equal(a.s.heavy.car, 0, 'not on your own')
+  assert.ok(carBlocks(0, carAt(0).x, carAt(0).z))
+  b.play.use()
+  wait(3)
+  assert.ok(a.s.heavy.car > .1 && a.s.heavy.car < 1)
+  b.play.use()
+  assert.equal(b.s.hold, null)
+  wait(12)
+  assert.equal(a.s.heavy.car, 0, 'it slides back when one of them lets go')
+  b.play.use()
+  wait(14)
+  assert.equal(a.s.heavy.car, 2)
+  assert.ok(!a.s.hold && !b.s.hold, 'there is nothing left to push')
+  assert.equal(late.s.heavy.car, 2)
+  assert.ok(!carBlocks(2, carAt(0).x, carAt(0).z) && carBlocks(2, carAt(2).x, carAt(2).z))
+  assert.equal(b.play.target(), undefined)
+})
+
+test('two carry the log to a fire, one alone lifts an end and walks off without it', () => {
+  const { people: [a, b, late], wait, goTo, fires } = party(3)
+  goTo(a, 'log', 0)
+  a.play.use()
+  wait(1)
+  assert.ok(a.s.heavy.lift[0] > .1 && a.s.heavy.lift[0] < .25 && !a.s.heavy.lift[1], 'one end off the ground')
+  assert.deepEqual(a.play.steer(0, -1), [0, -1])
+  assert.equal(a.s.hold, null)
+  assert.equal(a.s.heavy.log.x, logHome.x)
+  goTo(a, 'log', 0)
+  a.play.use()
+  goTo(b, 'log', 1)
+  wait(.1)
+  // The other end is the only one left.
+  assert.equal(b.play.target()?.act, 'log')
+  b.play.use()
+  wait(1)
+  assert.ok(a.s.heavy.lift[0] > .5 && a.s.heavy.lift[1] > .5)
+  for (let i = 0; i < 600 && hypot(a.s.heavy.log.x - fires[0].x, a.s.heavy.log.z - fires[0].z) > 1.4; i++) {
+    for (const p of [a, b]) {
+      const dx = fires[0].x - p.s.x, dz = fires[0].z - p.s.z, d = hypot(dx, dz), [, back] = p.play.steer(0, -1)
+      assert.ok(back > -1 && back < 0, 'slowly')
+      p.s.x -= dx / d * back * .1
+      p.s.z -= dz / d * back * .1
+    }
+    wait(.05)
+    assert.ok(hypot(a.s.x - b.s.x, a.s.z - b.s.z) < logLength + 1.2, 'they stay at its ends')
+  }
+  assert.ok(hypot(late.s.heavy.log.x - a.s.heavy.log.x, late.s.heavy.log.z - a.s.heavy.log.z) < .3)
+  assert.equal(a.play.target()?.act, 'feed')
+  a.play.use()
+  wait(.3)
+  assert.equal(fires[0].wood, 16)
+  assert.equal(late.s.heavy.log.fire, 7)
+  assert.ok(!a.s.hold && !b.s.hold)
+  goTo(b, 'log', 1)
+  assert.equal(b.play.target(), undefined, 'nobody takes it out of the fire')
+  // When it has burnt down there is another one in the forest.
+  fires[0].wood = 0
+  wait(.2)
+  assert.deepEqual([late.s.heavy.log.x, late.s.heavy.log.z, late.s.heavy.log.fire], [logHome.x, logHome.z, 0])
+})
+
+test('the stone opens for two and closes again, and a friend who leaves lets go', () => {
+  const { people: [a, b, late], wait, goTo } = party(3)
+  goTo(a, 'stone', 0)
+  a.play.use()
+  wait(1)
+  assert.ok(late.s.heavy.stone < .12, 'it only rocks')
+  goTo(b, 'stone', 1)
+  b.play.use()
+  wait(1)
+  assert.equal(late.s.heavy.stone, 1)
+  assert.equal(late.play.hands(late.others.find(p => p.hold)).length, 2)
+  b.gone = true
+  wait(1)
+  assert.ok(late.s.heavy.stone < .12)
+  // Jumping or sitting down lets go as well.
+  a.s.jump = .4
+  wait(.1)
+  assert.equal(a.s.hold, null)
+})
+
+test('what the host says about heavy things is checked, and a hold is part of the pose', () => {
+  const state = { log: { x: 631.72, z: -140.01, a: -1.2, fire: 3 }, car: 1.5 }
+  assert.deepEqual(readHeavy(writeHeavy(state)), state)
+  for (const bad of ['', '1 2 3', '1 2 3 4 5 6', '1 2 3 4 x', '99999 0 0 0 0', '1 2 3 .5 0', '1 2 3 0 9', '1 2 3 0 -1', 'NaN 0 0 0 0']) assert.equal(readHeavy(bad), undefined, bad)
+  const { people: [a] } = party(1), pose = position({ mealAge: Infinity, fling: Infinity, snowballAge: Infinity, ...a.s, hold: 'car' }, a.own)
+  assert.equal(readPosition(JSON.stringify(readPosition(JSON.stringify(pose)))).hold, 'car', 'passed on by the host too')
+  assert.ok(!readPosition(JSON.stringify({ ...pose, hold: 'moon' }))?.hold)
+})
+
+const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+const raw = readFileSync('public/geo/height.bin')
+const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
+const corners = [[-4.24, -6.26], [4.24, -6.26], [4.24, 6.26], [-4.24, 6.26]].map(([u, w]) => { const { x, z } = onHut(u, w); return [x, hutTop, z] })
+function climber(x, z) {
+  const roof = roofField(H), s = { mode: 'walk', x, z, yaw: 0, pitch: 0, season: 1 }
+  roof.face(corners)
+  const p = walker(town, s, true, H, H, [], roof)
+  p.reset()
+  return { s, p }
+}
+
+test('nobody gets onto the hut alone, but a friend on their shoulders does and lets the ladder down', () => {
+  let tries = 0
+  for (const [u0, w0, u1, w1] of [[-4.7, -6.8, 4.7, -6.8], [4.7, -6.8, 4.7, 6.8], [4.7, 6.8, -4.7, 6.8], [-4.7, 6.8, -4.7, -6.8]]) for (let t = 0; t <= 1; t += .05) {
+    const at = onHut(u0 + (u1 - u0) * t, w0 + (w1 - w0) * t), mid = onHut(0, 0), { s, p } = climber(at.x, at.z)
+    s.yaw = atan2(at.x - mid.x, at.z - mid.z)
+    p.jump()
+    for (let i = 0; i < 30; i++) p.step(.05, 0, -1, true)
+    assert.ok(!p.onRoof && !p.climbing, `alone at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`)
+    tries++
+  }
+  assert.ok(tries > 70)
+  // From a friend's shoulders by the end wall, where the note is.
+  const at = onHut(1.2, -6.75), mid = onHut(1.2, 0), { s, p } = climber(at.x, at.z), y = p.surface(at.x, at.z)
+  const mate = { ...position({ ...s, crouch: .67, jump: 0, mealAge: Infinity, fling: Infinity }, p), slot: 1, crouch: .67 }
+  s.yaw = atan2(at.x - mid.x, at.z - mid.z)
+  p.jump()
+  for (let i = 0; i < 16; i++) p.step(.05, 0, 0, false, undefined, false, mate)
+  assert.ok(s.onShoulders)
+  for (let i = 0; i < 10; i++) p.step(.05, 0, 0, false, undefined, false, { ...mate, crouch: 0 })
+  p.jump()
+  for (let i = 0; i < 80 && !p.onRoof; i++) p.step(.05, 0, -1, false, undefined, false, { ...mate, crouch: 0 })
+  for (let i = 0; i < 40; i++) p.step(.05, 0, 0, false)
+  assert.ok(p.onRoof, `up from ${y.toFixed(1)}`)
+  Object.assign(s, { x: ladder.top.x, z: ladder.top.z })
+  const own = heavyPlay({ s, player: p, reduced: true })
+  assert.equal(own.target()?.act, 'lower')
+  own.use()
+  own.step(.05)
+  assert.ok(s.ladderDown && s.ladder === 1)
+  assert.equal(own.target()?.act, 'raise')
+  assert.ok(leaves.some(l => l.open === 'ladderDown'), 'shared like a door')
+})
+
+test('the ladder leads up onto the roof, and there are two places on the bench', () => {
+  const { s, p } = climber(ladder.foot.x, ladder.foot.z), own = heavyPlay({ s, player: p, reduced: true })
+  s.yaw = ladder.yaw
+  assert.equal(own.target(), undefined, 'out of reach until somebody lets it down')
+  s.ladderDown = true
+  assert.equal(own.target()?.act, 'climb')
+  own.use()
+  assert.ok(p.climbing)
+  for (let i = 0; i < 70; i++) p.step(.05, 0, 0, false)
+  assert.ok(p.onRoof && Math.abs(p.surface(s.x, s.z) - hutTop) < .1)
+  const front = [-sin(plank.a) * .5, cos(plank.a) * .5].map(v => v * -1)
+  Object.assign(s, { x: plank.x + front[0], z: plank.z + front[1] })
+  assert.ok(p.seatAction())
+  p.toggleSeat()
+  assert.ok(s.seat && s.seat.y > hutTop)
+  const mine = { ...position({ ...s, mealAge: Infinity, fling: Infinity }, p), slot: 1 }
+  p.toggleSeat()
+  assert.ok(p.onRoof, 'standing up does not drop them through the roof')
+  s.yaw += PI
+  assert.ok(p.seatAction([mine]), 'the other half is still free')
+})
+
+test('E takes what is in the middle of the view, and the first in line when two are as close', () => {
+  const asked = [], thing = (kind, off) => () => { asked.push(kind); return off == null ? undefined : { kind, off } }
+  assert.equal(choose([thing('door', .5), thing('berry', .05)]).kind, 'berry')
+  assert.equal(choose([thing('door', .3), thing('berry', .25)]).kind, 'door')
+  assert.equal(choose([thing('door', .4), thing('berry', .2)]).kind, 'door', 'neither is really looked at')
+  assert.equal(choose([thing('friend'), thing('seat', .12)]).kind, 'seat')
+  assert.equal(choose([thing('bottle', .3), thing('seat', .12)]).kind, 'seat', 'a bottle well to the side does not keep anybody from sitting')
+  assert.equal(choose([thing('bottle', .15), thing('seat', .12)]).kind, 'bottle')
+  assert.equal(choose([thing('backpack', .19), thing('fire', 0)]).kind, 'fire', 'a little to the side is not looked at')
+  asked.length = 0
+  assert.equal(choose([thing('cat', .09), thing('door', 0)]).kind, 'cat')
+  assert.deepEqual(asked, ['cat'])
+  assert.equal(choose([thing('cat'), thing('door')]), undefined)
+})

@@ -1,8 +1,8 @@
 import { eyeHeight } from './walk.js'
 import { handful } from './foragePlan.js'
 import {
-  addStick, aimedGround, aimsAt, around, baked, bakeTime, burn, campFires, canAdd, coldLife, glow, hot, isSkewer, light, makeFire,
-  mostFires, mostPotatoes, need, onStick, readDeed, readFire, ready, ring, skewers, sticksIn, toasted, toastPower, wetness, writeDeed, writeFire,
+  addStick, aimedGround, aimsAt, around, baked, bakeTime, burn, campFires, canAdd, coldLife, glow, hot, isSkewer, light, logWood, makeFire,
+  most, mostFires, mostPotatoes, need, onStick, readDeed, readFire, ready, ring, skewers, sticksIn, toasted, toastPower, wetness, writeDeed, writeFire,
 } from './firePlan.js'
 
 const { hypot, min, max, abs, exp } = Math
@@ -310,6 +310,18 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
   return {
     target, use, stoke, press, release, after, step, receive, requested, news, keep, rekindle,
     get fires() { return fires() },
+    around: () => [...fires().values()],
+    // A whole log, carried here by two.
+    feed({ id }) {
+      const fire = own.get(id)
+      if (!fire) return
+      const before = { lit: fire.lit, wood: fire.wood }
+      fire.wood = min(most + logWood, fire.wood + logWood)
+      fire.cold = 0
+      if (hot(fire)) fire.lit = fire.burnt = true
+      noise(fire, before, 'add')
+      send(writeFire(fire))
+    },
     get revision() { return revision },
     // The nearest burning one, for its sound.
     nearest() {

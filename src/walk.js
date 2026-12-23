@@ -126,7 +126,7 @@ const pushing = { crouch: 0.6, walk: 0.9, run: 1.5 }
 
 // The world adds what only it knows: the height of the ice on a stream and how
 // thick the bushes are, from 0 in the open to 1 in the middle of one.
-export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0 } = {}) {
+export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false } = {}) {
   const cell = (v) => Math.floor(v / 64)
   const grid = new Map()
   // Plans can supply a bare wall footprint, a height above the local
@@ -335,6 +335,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
 
   function obstacle(x, z, moving = false, clearance = -Infinity, upper = s.sunUpper, step = s.stairStep) {
+    if (heavy(x, z) && !(moving && heavy(s.x, s.z)) && clearance < baseSurface(x, z) + 1.4) return 'wall'
     if (s.event === 'new-year' && (x - firX) ** 2 + (z - firZ) ** 2 < firSite.radius ** 2 &&
         (!moving || (s.x - firX) ** 2 + (s.z - firZ) ** 2 >= firSite.radius ** 2)) return 'tree'
     const aboveBay = moving && roof && clearance >= stairBay.sill + 15.3
@@ -653,7 +654,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     })
   }
   function seatAction(other) {
-    if (grip || s.hang || vy || s.onShoulders || Number.isFinite(roofY)) return
+    if (grip || s.hang || vy || s.onShoulders) return
+    if (Number.isFinite(roofY)) return findSeat(seats.filter(row => row.roof), s, (x, z) => roof.height(x, z), (x, z) => !Number.isFinite(roof.height(x, z)), other)
     if (hasStation && aboard(s.x, s.z)) return trainSeat(s, other)
     let rows = seats
     if (hasStation && inTicketOffice(s.x, s.z)) {
@@ -684,6 +686,25 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       turn: Math.atan2(Math.sin(turn), Math.cos(turn)), tilt: pitch - s.pitch,
     }
   }
+  // Take the last step to something and face it.
+  function stepTo({ x, z, yaw = s.yaw }) {
+    glide(.3, () => {
+      stop()
+      s.x = x
+      s.z = z
+      s.yaw = yaw
+    })
+  }
+  // Up a ladder, to the edge of a roof and over it.
+  function scale({ x, z, dx, dz, yaw }) {
+    const top = roof?.height(x + dx, z + dz) ?? -Infinity
+    if (grip || !Number.isFinite(top)) return
+    stepTo({ x, z, yaw })
+    const feet = surface(x, z)
+    vy = 0
+    reach = roofY = -Infinity
+    grip = { x, z, feet, dx, dz, top, clearance: top + .1, time: 0, duration: 2.6 }
+  }
   function openWindow() {
     if (!hasStairs) return false
     return useWindow(s, (x, z) => !obstacle(x, z), spot => glide(0.42, () => {
@@ -696,13 +717,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const seat = s.seat ? null : seatAction(other)
     if (seat === undefined) return false
     const destination = seat || s.seat.exit
-    const { stairStep } = s
+    const { stairStep } = s, level = roofY
     glide((seat || s.seat).lying ? 0.85 : 0.42, () => {
       reset()
       // The flat stays on its own storey while the walker rests in it.
       s.stairStep = stairStep
       s.x = destination.x
       s.z = destination.z
+      roofY = level
       if (seat) {
         s.seat = seat
         s.yaw = seat.lookYaw ?? seat.yaw
@@ -1077,7 +1099,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   reset()
   return {
-    start, beside, standOnRoof, reset, jump, lift, step, stop, surface, refreshWater, seatAction, toggleSeat, barAction, useBar, openWindow,
+    start, beside, standOnRoof, reset, jump, lift, step, stop, surface, refreshWater, seatAction, toggleSeat, barAction, useBar, openWindow, stepTo, scale,
     // Snow follows the terrain and frozen water, excluding raised furniture and roofs.
     snowGround: (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? iceAt(x, z)),
     room,

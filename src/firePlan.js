@@ -4,7 +4,8 @@ import { bounds } from './walk.js'
 // how friends are told about it. Wood is counted in sticks.
 const { max, min, exp, hypot, sin, cos, PI, ceil, round } = Math
 
-export const need = 4, most = 12
+// A log keeps it going for as long as twelve more.
+export const need = 4, most = 12, logWood = 12
 // Seconds that one stick feeds the flames, and that the coals glow after them.
 export const stickTime = 46, coalTime = 190
 // Below this the coals are too cold to toast on or to catch a new stick.
@@ -107,7 +108,7 @@ export function readFire(text) {
   const p = parse(text)
   if (!p || typeof p !== 'object') return
   const { i, x, y, z, a, w, h, c, o = 0, p: potatoes = [] } = p
-  if (!whole(i, 1e9) || !spot(p) || !within(y, -50, 300) || !within(a, -7, 7) || !within(w, 0, most) || !within(h, 0, 1) || !within(c, 0, 1) || !within(o, 0, 1e6) ||
+  if (!whole(i, 1e9) || !spot(p) || !within(y, -50, 300) || !within(a, -7, 7) || !within(w, 0, most + logWood) || !within(h, 0, 1) || !within(c, 0, 1) || !within(o, 0, 1e6) ||
       !Array.isArray(potatoes) || potatoes.length > mostPotatoes || !potatoes.every(age => within(age, 0, bakeTime))) return
   return { ...makeFire(i, x, y, z, a), wood: w, heat: h, coal: c, lit: p.l === 1, burnt: p.b === 1, cold: o, potatoes }
 }

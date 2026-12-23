@@ -4,6 +4,39 @@ import { jacketColor } from './partyPlayers.js'
 import { barAhead, handsOnBar } from './pullUpBar.js'
 import { sleeveView } from './wave.js'
 
+// The walker's own hands on something heavy that lies in the world.
+export function graspView(scene) {
+  const group = new T.Group()
+  scene.add(group)
+  const arms = [-1, 1].map(side => {
+    const arm = new T.Group(), fist = carryHand(true, new T.Group())
+    fist.scale.y = side
+    const { sleeve, jacket } = sleeveView(arm, new T.Group())
+    sleeve.scale.setScalar(.92)
+    arm.add(fist)
+    group.add(arm)
+    return { arm, fist, sleeve, jacket, side }
+  })
+  const back = new T.Vector3(), along = new T.Vector3(), down = new T.Vector3(0, -1, 0), basis = new T.Matrix4(), shoulder = new T.Vector3(), forearm = new T.Vector3(0, -1, 0)
+  return (points, camera, slot) => {
+    group.visible = !!points
+    if (!points) return
+    // Level, whichever way the eyes look.
+    along.subVectors(points[1], points[0]).setY(0).normalize()
+    back.set(-along.z, 0, along.x)
+    for (const { arm, fist, sleeve, jacket, side } of arms) {
+      arm.position.copy(points[side < 0 ? 0 : 1])
+      fist.quaternion.setFromRotationMatrix(basis.makeBasis(back, shoulder.copy(along).negate(), down))
+      sleeve.position.copy(back).multiplyScalar(.045).addScaledVector(down, .055)
+      shoulder.copy(camera.position).addScaledVector(along, side * .23).addScaledVector(down, .3).addScaledVector(back, .34).sub(arm.position)
+      // As long as it takes to reach out of sight.
+      sleeve.scale.y = Math.max(.92, shoulder.length() / .52)
+      sleeve.quaternion.setFromUnitVectors(forearm, shoulder.normalize())
+      jacket.color.setHex(jacketColor(slot))
+    }
+  }
+}
+
 // The walker's own hands on a pull-up bar. They stay on the bar in the world
 // while the eyes rise past them, so they are not fixed to the camera.
 export function gripView(scene, camera) {

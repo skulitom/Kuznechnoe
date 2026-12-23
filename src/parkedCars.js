@@ -69,13 +69,14 @@ export function wheelOutline(index, start) {
 // Section lofts for the cars in the July photographs. No number plates
 // or logos from the source pictures. All wheel centres are fitted to
 // the local four-point ground plane, including the sloping apron at No. 7.
-export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets }) {
-  parkedTipper({ frame, H, rod, shade })
+// One of them can also be drawn by itself, to be pushed about.
+export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets, cars = parked }) {
+  if (cars === parked) parkedTipper({ frame, H, rod, shade })
   const lots = new Map()
   const rubber = 0x202126,
     trim = 0x2b2e31,
     chrome = 0x999fa3
-  for (const [x, z, angle, paint, type] of parked) {
+  for (const [x, z, angle, paint, type] of cars) {
     const key = cellKey(x, z, 128)
     if (!lots.has(key)) lots.set(key, { panels: new Batch(), glazing: new Batch(), outline: [] })
     const { panels, glazing, outline } = lots.get(key)
