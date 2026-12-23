@@ -30,6 +30,7 @@ import { eastWood } from './eastWood.js'
 import { eastGrade, fillBlocks, pineDistance, ridgeOpening, woodlandRoad } from './eastRidge.js'
 import { pathDistance, sandDistance, trailX } from './ridgeClearings.js'
 import { hollowBlocks } from './hollowPlan.js'
+import { lakeHeath, lakeWood } from './lakeWoods.js'
 import { hikeBlocks, hikeClearing, hikeFloor, hikeHeath } from './hikePlan.js'
 import { hike } from './hike.js'
 import { covers, patch } from './patches.js'
@@ -336,7 +337,7 @@ export async function createWorld(canvas, townData, progress) {
   const churchBrow = outcrop(scene, browSite, cliffTop, season, assets)
   const lovers = loversRock(scene, H, cliffTop, season, overcast, assets, plants)
   const cragLevel = (x, z, ground) => lovers.level(x, z, churchBrow(x, z, crags.level(x, z, ground)))
-  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(),
+  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...lakeWood(data).stones,
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
       Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r))])
   await rest()
@@ -413,7 +414,7 @@ export async function createWorld(canvas, townData, progress) {
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, cleared)
   plants.heath = [...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop),
-    ...heath([hollowHeath], null, H), ...heath([hikeHeath], null, H), ...heath(lovers.sites, lovers.level, cliffTop), ...trackBerries]
+    ...heath([hollowHeath], null, H), ...heath([hikeHeath], null, H), ...heath(lakeHeath, null, H), ...heath(lovers.sites, lovers.level, cliffTop), ...trackBerries]
   await rest()
   const patches = plantPatches(plants, roads, cleared, streams.inside)
   const atlas = plantAtlas()

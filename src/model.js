@@ -18,6 +18,7 @@ import { ascentGround } from './ascentGround.js'
 import { replacedLink } from './novostroyekAscent.js'
 import { plots } from './upperPlots.js'
 import { forestShoulders, onNorthRoad } from './northRoad.js'
+import { lakeLane, lakeWoods } from './lakeWoods.js'
 import { allotments } from './allotments.js'
 import { isGarage, garageLane } from './garages.js'
 import { yardRoofs } from './yardRoofs.js'
@@ -1415,6 +1416,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   garageBatches.boards.finish(scene, boardMap, {}, true)
   sheets.finish(scene, assets, season)
   forestShoulders({ scene, H: shoreHeight, plants, roads: data.roads, Batch, assets, frame, rod, cable })
+  lakeWoods({ H, data, plants, rod, frame })
   walks.draw({ scene, H, Batch, assets, season })
   await breathe()
   const joins = paths.junctions(edges.paved)
@@ -1525,6 +1527,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
           vec3 shoulder=vec3(.269,.215,.152)*(.57+.74*stone)*max(.34,3.74*grit);
           diffuseColor.rgb=mix(tar,shoulder,berm)*(.93+.22*patches);
           worn=mix(.84,1.06,dust);
+          vec2 place=vec2(1184.7,60.9)+mat2(.93356,.35843,-.35843,.93356)*courtXY;
+          ${lakeLane}
         #endif
         #if STATION_ROAD
           vec2 uv=vMapUv;

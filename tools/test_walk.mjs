@@ -4682,6 +4682,7 @@ test('all garage doors face accessible ramps that end before the highway', () =>
 })
 
 import { northStand, onNorthRoad, forestShoulders } from '../src/northRoad.js'
+import { lakeWood } from '../src/lakeWoods.js'
 import { shoreNodes, vergeRise, vergePoint, vergeCoord } from '../src/okunovkaVerge.js'
 import { marshAlders } from '../src/marshAlders.js'
 
@@ -5078,10 +5079,10 @@ test('road clearance keeps the open edge, end caps and ignored route', () => {
 })
 
 test('the corrected forest bends join their side tracks and leave room for the walk', () => {
-  const stems = northStand(town.roads).trunks,
+  const stems = [...northStand(town.roads).trunks, ...lakeWood(town).stems.map(t => [t.x, t.z])],
     lookup = roadIndex(town.roads)
   const p = walker(town, {}, true)
-  assert.ok(stems.length > 130)
+  assert.ok(stems.length > 600)
   for (const [x, z] of stems) {
     assert.ok(!lookup.blocked(x, z, null, 1.74))
     assert.ok(p.start(x, z, 0).error)

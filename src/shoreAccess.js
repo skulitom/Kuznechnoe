@@ -11,11 +11,13 @@ export const patches = [
   [-808.3, -1561.7, 4.53, 7.46],
   [-810.9, -1551.35, 6.41, 8.82],
   [-816.2, -1543.77, 7.93, 7.1],
+  // The western half of the car park, past a few trees (2025 street view and satellite view).
+  [-838.2, -1578.6, 7.4, 6.1],
 ]
 
 export function beachClearing(x, z, margin = 0) {
   if (nearSlab(x, z, 1.5 + margin)) return true
-  if (x < -841 || x > -788 || z < -1601 || z > -1528) return false
+  if (x < -849 || x > -788 || z < -1601 || z > -1528) return false
   return patches.some(([a, b, rx, rz]) => ((x - a) / (rx + margin)) ** 2 + ((z - b) / (rz + margin)) ** 2 < 1)
 }
 
@@ -208,7 +210,7 @@ export const shoreSurface = `
     float veil=(1.-smoothstep(.27,1.45,edge))*(1.-.91*toes);
     diffuseColor.rgb=mix(diffuseColor.rgb,base,veil*.95);
   }
-  if (rockP.x > -841. && rockP.x < -788. && rockP.z > -1601. && rockP.z < -1528.) {
+  if (rockP.x > -849. && rockP.x < -788. && rockP.z > -1601. && rockP.z < -1528.) {
     vec2 p=rockP.xz;
     float edge=10.;
     ${patches

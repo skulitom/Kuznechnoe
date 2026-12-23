@@ -14,6 +14,7 @@ import { flatStep } from './flatPlan.js'
 import { aboard, onYardDrive, railLocal, stationSurface } from './stationPlan.js'
 import { marshCrossing } from './railMarsh.js'
 import { hikeBoards } from './hikePlan.js'
+import { woodSurface } from './lakeWoods.js'
 import { covers, patch } from './patches.js'
 import { span, reach, crossings } from './creekPlan.js'
 import { crossing, trackPosition } from './levelCrossing.js'
@@ -87,6 +88,8 @@ export function footing(data) {
     const front = shopFront(x, z)
     if (front) return front
     if (x > 747 && x < 886 && z > 1046 && z < 1218 && stationSurface(...railLocal(x, z)) > 0.1) return 'asphalt'
+    const wood = woodSurface(x, z)
+    if (wood) return wood
     const road = roads.underfoot(x, z)
     if (rails.underfoot(x, z)) {
       const [u, w] = trackPosition(x, z)

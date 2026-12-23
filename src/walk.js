@@ -43,6 +43,7 @@ import { signalFoot, wirePosts } from './railFootpath.js'
 import { forkPosts } from './pondFork.js'
 import { culvertInlet } from './shoreline.js'
 import { northStand } from './northRoad.js'
+import { lakeWood } from './lakeWoods.js'
 import { hillTrees, gardenLamp } from './lookout.js'
 import { trunks } from './forestPlan.js'
 import {
@@ -215,7 +216,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
   }
   if (data.roads)
-    for (const [x, z, , r] of northStand(data.roads).trunks)
+    for (const [x, z, , r] of [...northStand(data.roads).trunks, ...lakeWood(data).stems.map((t) => [t.x, t.z, t.h, t.r])])
       index([
         [x - r, z - r],
         [x + r, z - r],

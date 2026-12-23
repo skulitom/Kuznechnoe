@@ -44,6 +44,7 @@ import { onPineRoad } from './pineRoadPlan.js'
 import { pondOpening, findPond } from './forestPondPlan.js'
 import { inGarden } from './allotmentPlan.js'
 import { vergeSurface } from './okunovkaVerge.js'
+import { lakeFloor, woodClearing } from './lakeWoods.js'
 import { reedOpening, meadowShader, marshTreeHeight, onSandHeaps } from './railMarsh.js'
 import { gardenMargin } from './pondGardens.js'
 import { atShop } from './shopPlan.js'
@@ -402,6 +403,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         }
       }
       ${meadowShader}
+      ${lakeFloor}
       ${vergeSurface}
       vec3 exposure=texture2D(geology,(vMapUv*1400.+.5)/1401.).rgb;
       if(max(exposure.r,exposure.g)>.003){
@@ -1105,7 +1107,7 @@ export function forest(
       (x > 1274 && x < 1298 && z < -199 && z > -245) ||
       byYard(x, z, 2.49) ||
       beachClearing(x, z, 1.6) ||
-      shoreOpening(x, z) ||
+      shoreOpening(x, z) || woodClearing(x, z) ||
       (x < -300 && x > -853 && z < -576 && z > -1596 && roads.blocked(x, z, null, Math.min(4, h * 0.32))) ||
       (x > 145 && x < 223 && z > 0 && z < 145 && roads.blocked(x, z, null, 1.5)) ||
       (x > 1064 && x < 1235 && z > -80 && z < -10 && roads.blocked(x, z, null, 1.3)) ||
@@ -1205,8 +1207,8 @@ export function forest(
   // The remaining entries include loose sprays on independently modelled
   // town trees. Never give those a second stem or a root-level fern.
   const forestCount = pos.length / 4
-  const planted = []
-  for (const [x, z, h, k, lift = 0, crowns] of plants.trees) {
+  const planted = [], near = []
+  for (const [x, z, h, k, lift = 0, crowns, share] of plants.trees) {
     const rooted = !crowns && k < 4 && lift <= 0.5
     if (
       onCentreBay(x, z, 2) || onBendPaving(x, z, 1) ||
@@ -1241,7 +1243,7 @@ export function forest(
         colour.push(4 + k, hue, shade, k < 8 ? -1 : variation)
       } else {
         // A tall lift is the upper part of a tree with a separate 3D trunk.
-        if (rooted) planted.push(pos.length / 4)
+        if (rooted) near[planted.push(pos.length / 4) - 1] = share
         const foot = rooted ? treeGround(x, z) + Math.min(0, lift) : H(x, z) + lift
         plantTree(pos, x, foot, z, rooted ? marshTreeHeight(x, z, h, H) : h, k >= 0)
         colour.push(4 + k, hue, shade, variation)
@@ -1273,7 +1275,7 @@ export function forest(
   geom.setAttribute('base', new T.InstancedBufferAttribute(new Float32Array(pos), 4))
   geom.setAttribute('species', new T.InstancedBufferAttribute(new Float32Array(colour), 4))
   const range = small ? 76 : 112
-  const limits = treeLimits(geom.attributes, forestCount, planted, range)
+  const limits = treeLimits(geom.attributes, forestCount, planted, range, near)
   geom.setAttribute('treeLimit', new T.InstancedBufferAttribute(limits, 1))
 
   // In late autumn the poplars lose their leaves before some of the
@@ -1307,6 +1309,8 @@ export function forest(
       if(base.x>1370.&&base.x<1730.&&base.z> -813.&&base.z< -478.){
         tint*=mix(vec3(1.),vec3(.59,.65,.57),smoothstep(2.,9.,base.w));
       }
+      // Sunlit needles by the lake road are olive, not blue.
+      if(leaf<.5 && base.x< -272. && base.x> -1012. && base.z< -640. && base.z> -1745.)tint*=species.x<.5?vec3(1.42,1.08,.72):vec3(1.08,.98,.74);
       if(base.x< -625. && base.x> -1045. && base.z< -1160. && base.z> -1570.){
         tint*=mix(vec3(1.),vec3(.62,.71,.68),smoothstep(3.,10.,base.w));
       }

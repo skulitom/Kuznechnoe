@@ -1028,12 +1028,12 @@ export const places = [
     tilt: 8.1 * Math.PI / 180,
     walkFov: 56,
     high: 3,
-    photos: ['okunovka-road', 'okunovka-verge', 'okunovka-path'],
+    photos: ['okunovka-road', 'okunovka-wood', 'okunovka-verge', 'okunovka-path'],
     render: true,
     aboutRu:
-      'Слева за канавой между соснами видно озеро. За поворотом две калитки в синем заборе выходят на тропинку к пляжу. Летом у воды слышен шелест камышей. Форму канавы и расположение деревьев мы оценили по двум зимним панорамам.',
+      'Слева за канавой между соснами видно озеро. За поворотом две калитки в синем заборе выходят на тропинку к пляжу. Летом у воды слышен шелест камышей. Лес вдоль дороги, старый асфальт, грунт за развилкой и валуны у бокового проезда сделаны по панорамам 2025 года, канава и склон к озеру — по двум зимним панорамам 2017 года. Место каждого дерева выбрано на глаз.',
     about:
-      'Look left across the ditch for a glimpse of the lake between the pines. Beyond the bend, two openings in the blue fence lead to a sandy trail. In summer you can hear the reeds rustling by the water. The ditch and tree positions are estimated from two winter panoramas.',
+      'Look left across the ditch for a glimpse of the lake between the pines. Beyond the bend, two openings in the blue fence lead to a sandy trail. In summer you can hear the reeds rustling by the water. The wood, the old asphalt, the packed dirt past the fork and the boulders by the side track follow street views from 2025, and the ditch and the slope to the lake follow two winter views from 2017. The place of each tree is a guess.',
   },
   {
     id: 'pond-fork',

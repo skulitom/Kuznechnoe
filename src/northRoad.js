@@ -1,5 +1,6 @@
 import { vergeCoord, vergePoint, vergeRise } from './okunovkaVerge.js'
 import { roadIndex } from './roads.js'
+import { lakeView } from './lakeWoods.js'
 
 export const onNorthRoad = ([x, z]) => (x === -299.2 && z === -571.9) || (x === -597.4 && z === -1303.4)
 const { sin, cos, hypot } = Math
@@ -69,6 +70,8 @@ export function northStand(roads) {
   for (const [u, w, height, radius] of [
     [2.61, 9.34, 14.2, .096], [3.91, 8.03, 16.38, .122], [5.79, 9.74, 17.04, .19],
   ]) trunks.push([...vergePoint(u, w), height, radius])
+  // Only the stretch above the lake is planted here. See lakeWoods.js for the rest of the way.
+  for (let j = trunks.length - 1; j >= 0; j--) if (!lakeView(trunks[j][0], trunks[j][1])) trunks.splice(j, 1)
   return { trunks, verges }
 }
 
@@ -81,6 +84,7 @@ export function forestShoulders({ scene, H: base, plants, roads, Batch, assets, 
     plants.shrubs.push(x, y, z, h, k, random() * 0.53, random() * 0.64, random())
   for (const point of verges) {
     const [x, z] = point(0.59 + random() * 0.81)
+    if (!lakeView(x, z)) continue
     const y = H(x, z),
       h = 0.16 + random() * 0.39
     plants.grass.push(x, y - 0.04, z, h)
@@ -89,7 +93,8 @@ export function forestShoulders({ scene, H: base, plants, roads, Batch, assets, 
     const edge = 1.32 + random() * 1.37
     const [a, b] = point(edge)
     const density = 0.57 + 0.27 * sin(x * 0.24 + z * 0.47) + 0.29 * cos(z * 0.182)
-    if (random() < density) shrub(a, H(a, b) - 0.16, b, 0.78 + random() * 1.23, random() > 0.5 ? 5 : 7)
+    // Single bushes with gaps between them. A row of them reads as a clipped hedge.
+    if (random() < density * .3) shrub(a, H(a, b) - 0.16, b, 0.5 + random() * 1.05, random() > 0.5 ? 5 : 7)
     if (random() < 0.074) {
       const [u, v] = point(3.44 + random() * 1.5)
       plants.trees.push([u, v, 3 + random() * 4.9, -1 - Math.floor(random() * 4)])
@@ -263,8 +268,11 @@ function shoreUnderstory({ plants, H, frame, rod, cable, lookup }) {
             }
           }
           if (i >= (slender ? 4 : 3)) {
-            const size = Math.min(h * 0.58, 1.17 + 0.85 * rand())
-            crowns.push([tip.x, tip.y - 0.43 * size, tip.z, size])
+            // Thin tops with the lake and the sky showing through, not one round head.
+            const size = Math.min(h * 0.42, .74 + 0.62 * rand())
+            crowns.push([tip.x, tip.y - 0.3 * size, tip.z, size])
+            const turn = a + i * 2.44, out = size * .62
+            crowns.push([tip.x + out * sin(turn), tip.y - .55 * size, tip.z + out * cos(turn), size * .82])
           }
         }
         base = tip

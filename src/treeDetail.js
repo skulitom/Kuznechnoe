@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { barkTexture } from './branchAtlas.js'
+import { slimStand } from './treePlacement.js'
 import { viewSlope, outsideView } from './spatialBatches.js'
 
 const up = new T.Vector3(0, 1, 0)
@@ -202,7 +203,7 @@ export function treeShape(type) {
 // One byte per stem, shared by the spatial query and both draw passes.
 // Keep taller trees longer. The fixed seed staggers the change among
 // neighbours without depending on walk direction, frame rate or weather.
-export function treeLimits({ base, species }, forestCount, planted, range) {
+export function treeLimits({ base, species }, forestCount, planted, range, near = []) {
   const limits = new Uint8Array(base.count)
   function assign(i) {
     const height = base.getW(i)
@@ -211,7 +212,11 @@ export function treeLimits({ base, species }, forestCount, planted, range) {
     limits[i] = Math.round(range * (0.7 + 0.15 * size + 0.15 * species.getW(i)))
   }
   for (let i = 0; i < forestCount; i++) assign(i)
-  for (const i of planted) assign(i)
+  planted.forEach((i, j) => {
+    assign(i)
+    // A closed wood hides its own depth, so its trees can turn flat sooner.
+    if (near[j]) limits[i] = Math.round(limits[i] * near[j])
+  })
   return limits
 }
 
@@ -251,6 +256,7 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
       ${detailGLSL}
       ${foliageGLSL}
       ${breezeGLSL}
+      ${slimStand}
       void main(){
         bool fern=surface.z>2.5;
         // Overlap coverage a little where the two silhouettes differ.
@@ -265,7 +271,7 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
         float a=species.w*6.2831853;
         mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
         vec3 p=position*h;
-        p.xz=turn*p.xz*mix(.82,1.18,species.y);
+        p.xz=turn*p.xz*mix(.82,1.18,species.y)*standWidth(base,species);
         if(surface.z>4.5){
           p.xz*=1.09;
           p.y*=.63+.47*species.z;

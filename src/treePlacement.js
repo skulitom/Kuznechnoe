@@ -43,7 +43,13 @@ export function plantShrub(positions, x, y, z, h, kind, ground) {
 
 // Same pivot and texture coordinates in the main pass and the shadow map.
 // Tilt around the foot for rooted trees, around the branch for a spray.
-export const treeProjection = `
+// Trees that grow close together stay slim, as in the wood along the lake road.
+export const slimStand = `
+  float standWidth(vec4 base,vec4 species){
+    if(base.x< -1012. || base.x> -272. || base.z< -1745. || base.z> -640. || species.x>7.5)return 1.;
+    return species.x<.5 ? .6 : .74;
+  }`
+export const treeProjection = slimStand + `
   vec3 treeVertex(vec4 base,vec4 species,vec2 corner,float bare,out vec2 uv) {
     float kind=species.x;
     float column=mod(kind,4.);
@@ -53,6 +59,7 @@ export const treeProjection = `
     // In winter an attached crown shows the boughs of a leafless tree, cut off at its fork.
     if(twigs){column=2.+mod(kind,2.);corner.y=mix(.21,1.,corner.y);}
     float width=.68+.04*float(kind>3.5&&!bough)+species.y*.16+.74*step(7.5,kind);
+    width*=standWidth(base,species);
     float root=0.;
     if(kind>3.5 && kind<7.5 && bare<.5){
       const vec4 offsets=vec4(${atlasStem.join(',')});
