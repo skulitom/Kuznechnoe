@@ -137,7 +137,7 @@ const pushing = { crouch: 0.6, walk: 0.9, run: 1.5 }
 
 // The world adds what only it knows: the height of the ice on a stream and how
 // thick the bushes are, from 0 in the open to 1 in the middle of one.
-export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false } = {}) {
+export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath } = {}) {
   const cell = (v) => Math.floor(v / 64)
   const grid = new Map()
   // Plans can supply a bare wall footprint, a height above the local
@@ -354,6 +354,30 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     return height
   }
 
+  // Trunks and anthills are round. Whoever is inside one, after a jump from
+  // another place, can still walk out of it.
+  function against(x, z, moving) {
+    let hit = false
+    round?.(x, z, (a, b, r) => {
+      const d = Math.hypot(x - a, z - b)
+      if (d < (moving ? r - 0.06 : r) && !(moving && d >= Math.hypot(s.x - a, s.z - b))) hit = true
+    })
+    return hit
+  }
+  // Walk round them instead of stopping, even when heading straight for the middle.
+  function swerve(t) {
+    for (let pass = 0; pass < 2; pass++) round(s.x + vx * t, s.z + vz * t, (a, b, r) => {
+      const dx = s.x - a, dz = s.z - b, d = Math.hypot(dx, dz)
+      if (d < 0.01 || Math.hypot(dx + vx * t, dz + vz * t) >= r) return
+      const nx = dx / d, nz = dz / d, into = vx * nx + vz * nz
+      if (into >= 0) return
+      const along = vz * nx - vx * nz, least = pass ? 0 : -0.4 * into
+      const slide = Math.abs(along) < least ? least * (along < 0 ? -1 : 1) : along
+      vx = -nz * slide
+      vz = nx * slide
+    })
+  }
+
   function obstacle(x, z, moving = false, clearance = -Infinity, upper = s.sunUpper, step = s.stairStep) {
     if (heavy(x, z) && !(moving && heavy(s.x, s.z)) && clearance < baseSurface(x, z) + 1.4) return 'wall'
     if (s.event === 'new-year' && (x - firX) ** 2 + (z - firZ) ** 2 < firSite.radius ** 2 &&
@@ -373,6 +397,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (nearBog(x, z))
       for (const [a, b, , r] of bogTrunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
     if (!openGround(x, z)) return 'edge'
+    if (against(x, z, moving)) return 'tree'
     if (hikeBlocked(x, z) || loversBlocked(x, z) || shoreBlocked(x, z)) return 'tree'
     if (x > 1105 && x < 1145 && z > 141 && z < 167)
       for (const [a, b, r] of trunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
@@ -680,7 +705,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (grip || s.hang || vy || s.onShoulders) return
     if (Number.isFinite(roofY)) return findSeat(seats.filter(row => row.roof), s, (x, z) => roof.height(x, z), (x, z) => !Number.isFinite(roof.height(x, z)), other)
     if (hasStation && aboard(s.x, s.z)) return trainSeat(s, other)
-    let rows = seats
+    let rows = rests ? seats.concat(rests(s.x, s.z)) : seats
     if (hasStation && inTicketOffice(s.x, s.z)) {
       // At the corner the adjacent row can be closer than the chair in front.
       const sx = Math.sin(s.yaw), cz = Math.cos(s.yaw)
@@ -1009,6 +1034,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         // Keep pressing against a ledge during the rise. move() still
         // rejects every blocked step until the boots clear its edge.
         const risingFlip = s.flip && vy > 0
+        if (round && (vx || vz)) swerve(t)
         if (vx && !move(s.x + vx * t, s.z, vx * targetX > 0) && !risingFlip) vx = 0
         if (vz && !move(s.x, s.z + vz * t, vz * targetZ > 0) && !risingFlip) vz = 0
       }
@@ -1171,7 +1197,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // separate step or block. Footsteps use it to tell paving from grass.
     stand(x = s.x, z = s.z) {
       const level = baseSurface(x, z)
-      return { raised: level - (terrain?.(x, z) ?? level), block: landingHeight(x, z) >= level - 0.001 }
+      return { raised: level - (terrain?.(x, z) ?? level), block: landingHeight(x, z) >= level - 0.001, on: beneath?.(x, z) }
     },
     // Step out of the way of a door that a friend swings into you.
     giveWay() {

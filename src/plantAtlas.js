@@ -21,8 +21,13 @@ export const tile = {
   heather: 16,
   lingon: 17,
   lichen: 18,
+  horsetail: 19,
+  lily: 20,
+  bells: 21,
+  fruit: 22,
+  fir: 23,
 }
-export const atlasRows = 5
+export const atlasRows = 6
 
 const { sin, cos, PI } = Math
 function stroke(g, colour, width, x, y, u, v) {
@@ -81,43 +86,51 @@ export function fireweed(g, rand) {
 
 // A branching bilberry spray for the undergrowth, only leaves and twigs.
 export function bilberry(g, rand) {
-  for (let j = -2; j <= 2; j++) {
-    const x = 125 + 42 * j + 13 * rand(), y = 19 + 47 * rand() + 13 * j * j
-    const dx = (x - 128) / 9, dy = (y - 253) / 9
-    stroke(g, '#747037', 3.2, 128, 253, x, y)
-    for (let i = 1; i <= 9; i++) {
-      const u = 128 + dx * i, v = 253 + dy * i
-      const side = i % 2 ? 1 : -1
-      const a = side * (.35 + .94 * rand()) + .17 * j
-      const w = 11 + rand() * 7
-      const p = u + sin(a) * w, q = v - cos(a) * w
-      const green = ['#4d782c', '#789e40', '#a4b951', '#568441'][Math.floor(rand() * 4)]
-      oval(g, green, p, q, w * .56, w, a)
-      stroke(g, '#b4ca77', 1.26, u, v, p + sin(a) * w * .72, q - cos(a) * w * .72)
-      // Keep the sprays as they were without the berries. Those grow on the
-      // bushes that can be picked, so nobody reaches for painted ones.
-      if (i > 3) rand()
-    }
+  // Many thin green stems that fork, with small leaves all the way up.
+  const greens = ['#3f6a2b', '#56843a', '#6f9a41', '#4a7634', '#83a84c']
+  const leaf = (x, y, a, w) => {
+    oval(g, greens[Math.floor(rand() * 5)], x + sin(a) * w, y - cos(a) * w, w * .52, w, a)
+    stroke(g, '#93b45f', .9, x, y, x + sin(a) * w * 1.5, y - cos(a) * w * 1.5)
   }
+  function shoot(x, y, a, length, thick, fork) {
+    const n = Math.round(length / 13)
+    for (let i = 1; i <= n; i++) {
+      a += (rand() - .5) * .3 - a * .04
+      const u = x + sin(a) * length / n, v = y - cos(a) * length / n
+      stroke(g, '#66702f', thick * (1.1 - .6 * i / n), x, y, u, v)
+      if (i > 1 || !fork) for (const side of [-1, 1]) leaf(u, v, a + side * (.6 + .7 * rand()), 5.5 + 3.4 * rand())
+      if (fork && i > 1 && i < n && i % 2 === 0) shoot(u, v, a + (i % 4 ? 1 : -1) * (.5 + .35 * rand()), length * (.34 + .18 * rand()), thick * .6, false)
+      x = u
+      y = v
+    }
+    leaf(x, y, a, 8)
+  }
+  for (let j = -3; j <= 3; j++) shoot(128 + 5 * j, 254, .2 * j + .1 * (rand() - .5), 212 - 13 * Math.abs(j) - 30 * rand(), 3, true)
 }
 
-// The same lobed frond is used in the shade beneath mature trees.
+// The same lobed frond is used in the shade beneath mature trees. Its leaflets
+// almost touch and are cut in their turn, longest a third of the way up.
 export function frond(g) {
-  stroke(g, '#bfd97a', 2.7, 128, 254, 128, 8)
+  stroke(g, '#a9bf6a', 2.5, 128, 254, 128, 6)
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 17; i++) {
-      const t = Math.max(0, (i + 0.28 * side) / 17)
-      const len = 100 * (1 - t ** 1.5) ** 0.72 * (0.85 + 0.12 * sin(9 * t) + 0.07 * sin(i * 23))
+    for (let i = 0; i < 25; i++) {
+      const t = Math.max(0, (i + .3 * side) / 25)
+      const len = 100 * Math.min(1, .5 + 1.7 * t) * (1 - t ** 1.9) ** .85 * (.95 + .05 * sin(i * 23)) + 3
       g.save()
-      g.translate(128, 211 - t * 201)
-      g.rotate(side * (1.32 - 0.68 * t))
-      const width = 5.47 - 2.94 * t
-      for (let j = 0; j < 11; j++) {
-        const u = j / 11
-        const shade = 37 + 12 * t + 5 * sin(i * 13 + j)
-        oval(g, 'hsl(124 31% ' + shade + '%)', 0, -u * len, width * (1 - 0.76 * u), len * 0.091)
+      g.translate(128, 226 - t * 219)
+      g.rotate(side * (1.44 - .62 * t))
+      const wide = 5.2 - 2.9 * t, light = 37 + 11 * t + 4 * sin(i * 13), cuts = Math.max(3, Math.round(len / 6))
+      // One narrow leaflet, with teeth that hardly stand out of it.
+      g.fillStyle = 'hsl(108 34% ' + light + '%)'
+      g.beginPath()
+      g.moveTo(0, 0)
+      for (const way of [-1, 1]) for (let k = 0; k <= cuts; k++) {
+        const u = way < 0 ? k / cuts : 1 - k / cuts, reach = wide * (1 - u ** 2.2) ** .8
+        g.lineTo(way * reach * .8, -u * len + 1.5)
+        g.lineTo(way * reach * 1.12, -u * len - 1.6)
       }
-      stroke(g, '#a9c670', 1.35, 0, 0, 0, -len * 0.92)
+      g.fill()
+      stroke(g, 'hsl(84 36% ' + (light + 14) + '%)', 1.1, 0, 0, 0, -len * .94)
       g.restore()
     }
   }
@@ -368,6 +381,67 @@ export function plantAtlas() {
         for (const s of [-0.7, 0.7]) stroke(g, c, 2, u, v, u + 7 * cos(b + s), v + 7 * sin(b + s))
       }
     }
+  })
+  // Wood horsetail: a jointed stem with rings of fine branches that hang at the ends.
+  paint(tile.horsetail, () => {
+    stroke(g, '#8fa45a', 5, 128, 254, 128, 20)
+    for (let i = 0; i < 12; i++) {
+      const y = 214 - 16.5 * i, l = 96 * (1 - (i / 12.6) ** 1.6) * (i ? 1 : .8)
+      stroke(g, '#5f5434', 5.4, 128, y + 3, 128, y - 1)
+      for (let k = 0; k < 15; k++) {
+        const u = -1 + 2 * k / 14 + .06 * (rand() - .5), x = 128 + u * l, up = 20 * (1 - Math.abs(u)) + 7
+        g.strokeStyle = ['#5d7f36', '#7a9a48', '#8fae58'][Math.floor(3 * rand())]
+        g.lineWidth = 2.5
+        g.beginPath()
+        g.moveTo(128, y)
+        g.quadraticCurveTo(128 + u * l * .55, y - up, x, y + 13 * Math.abs(u))
+        g.stroke()
+        for (const t of [.45, .7]) stroke(g, '#86a653', 1.7, 128 + u * l * t, y - up * .55 * (1 - t * t), 128 + u * l * (t + .13), y - up * .4 + 11 * t)
+      }
+    }
+  })
+  // One leaf of lily of the valley, broad and pointed, with veins from end to end.
+  paint(tile.lily, () => {
+    const edge = t => 62 * Math.sin(PI * Math.min(1, .1 + .9 * t) ** .82) + 2
+    g.fillStyle = '#4f7f35'
+    g.beginPath()
+    g.moveTo(128, 254)
+    for (let t = 0; t <= 1; t += .05) g.lineTo(128 - edge(t), 246 - 238 * t)
+    g.lineTo(128, 4)
+    for (let t = 1; t >= 0; t -= .05) g.lineTo(128 + edge(t), 246 - 238 * t)
+    g.fill()
+    for (let k = -6; k <= 6; k++) for (let t = 0; t < .97; t += .05) stroke(g, k ? k % 2 ? '#6d9a4a' : '#42702c' : '#9dbb72', k ? 2.2 : 3.4, 128 + k / 7 * edge(t), 246 - 238 * t, 128 + k / 7 * edge(t + .05), 246 - 238 * (t + .05))
+  })
+  // Its flowers hang to one side of a bent stalk, and turn into red berries.
+  for (const id of [tile.bells, tile.fruit]) paint(id, () => {
+    const at = t => [96 + 74 * t ** 2.2, 254 - 236 * t + 26 * t ** 6]
+    for (let t = 0; t < 1; t += .05) stroke(g, id === tile.fruit ? '#a58a4e' : '#86a653', 5, ...at(t), ...at(t + .05))
+    for (let i = 0; i < 8; i++) {
+      const [x, y] = at(.36 + .084 * i), r = 14.5 - i, u = x + 19 - .6 * i, v = y + 13
+      stroke(g, '#93ad63', 2.4, x, y, u, v - r * .6)
+      if (id === tile.fruit) {
+        if (i % 3 === 1) continue
+        oval(g, '#a8240f', u, v + 2, r * .85, r * .85)
+        oval(g, '#e8583a', u - r * .25, v - r * .1, r * .4, r * .35)
+        continue
+      }
+      oval(g, '#dfe5cf', u, v + 1, r * .95, r)
+      oval(g, '#ffffff', u - r * .15, v - 1, r * .74, r * .8)
+      for (const k of [-1, 0, 1]) oval(g, '#f7f8ee', u + k * r * .62, v + r * .92, r * .36, r * .3)
+    }
+  })
+  // A flat fir spray: short needles on both sides of every twig, lighter at the ends.
+  paint(tile.fir, () => {
+    const twig = (x, y, a, l) => {
+      const u = x + sin(a) * l, v = y - cos(a) * l, n = Math.round(l / 3.4)
+      stroke(g, '#5a4027', 3, x, y, u, v)
+      for (let i = 0; i <= n; i++) for (const way of [-1, 1]) {
+        const t = i / n, b = a + way * (.95 - .35 * t), k = 14 + 3 * rand()
+        stroke(g, 'hsl(' + (128 - 26 * t) + ' ' + (30 + 8 * rand()) + '% ' + (17 + 13 * t + 9 * rand()) + '%)', 2.5, x + (u - x) * t, y + (v - y) * t, x + (u - x) * t + sin(b) * k, y + (v - y) * t - cos(b) * k)
+      }
+    }
+    for (let i = 0; i < 7; i++) for (const way of [-1, 1]) twig(128, 226 - 27 * i, way * (.98 - .035 * i), 104 * (1 - (i / 7.6) ** 1.5) + 8)
+    twig(128, 254, 0, 232)
   })
   const texture = new T.CanvasTexture(canvas)
   texture.premultiplyAlpha = true
