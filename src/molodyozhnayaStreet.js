@@ -100,7 +100,10 @@ export function molodyozhnayaStreet({ H, V, frame, rod, cable, solid, apron, bou
         const t = a + k * 1.05, out = .16 + .3 * rand()
         rod(tip, tip.clone().add(V(Math.cos(t) * out, .55 + .6 * rand(), Math.sin(t) * out)), .013, 0x645a4c)
       }
-      if (j % 2 === 0) addCrown(plants, tip.x, tip.y - .25, tip.z, 1 + .4 * rand(), 5 + 2 * (j % 4 === 0), .2 + .3 * rand(), .3 + .4 * rand(), rand())
+      if (j % 2 === 0) {
+        const size = 1 + .4 * rand()
+        addCrown(plants, tip.x, tip.y - .25, tip.z, size, 5 + 2 * (j % 4 === 0), .2 + .3 * rand(), .3 + .4 * rand(), rand(), .25 / size)
+      }
     }
   }
   for (const [s, off, h, kind] of [...poplars, ...thicket]) plant(s, off, h, kind)

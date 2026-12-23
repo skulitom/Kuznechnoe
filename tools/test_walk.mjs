@@ -143,13 +143,13 @@ import { places } from '../src/places.js'
 import { waterField } from '../src/swimming.js'
 import { journey } from '../src/world.js'
 import { sampler } from '../src/landscape.js'
-import { addCrown, plantShrub, plantTree } from '../src/treePlacement.js'
+import { addCrown, heldAt, plantShrub, plantTree } from '../src/treePlacement.js'
 import { treeShade } from '../src/treeShade.js'
 import { boletes } from '../src/boletes.js'
 import { driftingLeaves } from '../src/forestFloor.js'
 import { lilyBeds, waterLilies } from '../src/waterLilies.js'
 import { plantPatches, wildPlants } from '../src/wildPlants.js'
-import { nearbyTrees, treeLimits } from '../src/treeDetail.js'
+import { nearbyTrees, treeLimits, treeShape } from '../src/treeDetail.js'
 import { footpaths, pathLift } from '../src/footpaths.js'
 import { roadProfiles, gravelWidth } from '../src/roadSurface.js'
 import { streetCovers } from '../src/streets.js'
@@ -4922,7 +4922,12 @@ test('woodland detail is rooted and repeatable across tile, height and road boun
       assert.ok(position.array.every(Number.isFinite))
       for (let i = 0; i < geometry.instanceCount; i++) {
         const p = new THREE.Vector4().fromBufferAttribute(base, i)
-        if (species.getX(i) >= 8) {
+        if (species.getX(i) === 9) {
+          // The bush keeps its place. Only its shape is another one.
+          assert.deepEqual(p.toArray(), [8, 7, 4, 2])
+          geometry.computeBoundingBox()
+          assert.ok(geometry.boundingBox.min.y < 0.2 && geometry.boundingBox.max.y > 0.8)
+        } else if (species.getX(i) >= 8) {
           assert.ok(p.x < -14)
           assert.ok(Math.abs(p.y - ground(p.x, p.z)) < 1e-5)
         } else {
@@ -4935,7 +4940,7 @@ test('woodland detail is rooted and repeatable across tile, height and road boun
     return instances
   }
   const initial = draw(0.1, 7)
-  assert.deepEqual(initial.filter(row => row[0] !== 8).map(row => row[0]).sort(), [1, 4])
+  assert.deepEqual(initial.filter(row => row[0] !== 8).map(row => row[0]).sort(), [1, 4, 9])
   assert.ok(initial.length > 2)
   const berryPatch = scene.children.find(({ geometry }) => geometry.attributes.surface.getZ(0) === 5)
   assert.ok(berryPatch.visible && berryPatch.geometry.instanceCount > 0)
@@ -5032,6 +5037,35 @@ test('trees stay in view through tile crossings, turns and changes of lens', () 
     for (const z of [-0.01, -15.99, -16.01, -29, -31, -32.01, -41, -48.01, -59])
       assert.ok(view(z).some(([x, v, limit]) => x === 0 && v === -60 && limit === range))
   }
+})
+
+test('shoots grow from the very end of a branch, and no bush or crown turns with the viewer', () => {
+  // The shape of a crown starts at its origin, which the shader puts at the end of the branch.
+  for (const type of [7, 8, 10]) {
+    const { position, surface } = treeShape(type).attributes
+    let nearest = Infinity, low = Infinity, high = -Infinity, wide = 0
+    for (let i = 0; i < position.count; i++) {
+      const p = new THREE.Vector3().fromBufferAttribute(position, i)
+      if (surface.getZ(i) < 0) nearest = Math.min(nearest, p.length())
+      low = Math.min(low, p.y); high = Math.max(high, p.y); wide = Math.max(wide, Math.hypot(p.x, p.z))
+    }
+    assert.ok(nearest < 0.01, `${nearest}`)
+    // As large as the flat picture that stands for it far away.
+    assert.ok(low > -0.45 && high > 0.4 && high < 0.75 && wide > 0.4 && wide < 0.8, `${low} ${high} ${wide}`)
+  }
+  // The number that a caller gives leads back to the end of its branch.
+  const plants = { shrubs: [] }, tip = 12.5, h = 4.2
+  addCrown(plants, 3, tip - 0.4 * h, -2, h, 5, 0.3, 0.4, 0.5, 0.4)
+  const [, y, , size, , , , held] = plants.shrubs
+  assert.ok(Math.abs(y - 0.17 * size + (-1 - held) * 1.24 * size - tip) < 1e-9)
+  for (const share of [-1, 0, 0.5, 3]) assert.ok(heldAt(share) <= -1 && heldAt(share) > -2)
+  // Near ones are solid whatever their kind, and the larger ones for longer.
+  const attr = numbers => new THREE.InstancedBufferAttribute(new Float32Array(numbers), 4)
+  const limits = treeLimits({
+    base: attr([0, 0, 0, 9, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 3]),
+    species: attr([9, 0, 0, heldAt(0.3), 9, 0, 0, heldAt(0.3), 10, 0, 0, 0.5, 13, 0, 0, 0.5]),
+  }, 0, [], 112)
+  assert.ok(limits[0] > limits[1] && limits[1] > limits[2] && limits[2] > 20 && limits[3] > 40, `${limits}`)
 })
 
 test('contact shade stays at the root across tile boundaries and ignores loose leaves', () => {

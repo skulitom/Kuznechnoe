@@ -298,8 +298,8 @@ export function hillFixtures({ H, V, frame, rod, cable, strip, footway, boulder,
             cable(end, end.clone().add(V(k * .27, .4, side * .31)), tips)
           }
           const size = (1.21 + .44 * Math.cos(i * 5.6 + a + x)) * (i < 4 ? .59 : 1.08)
-          crowns.push([tip.x, tip.y - .44 * size, tip.z, size])
-          if (i >= 6) crowns.push([elbow.x, elbow.y - size * .23, elbow.z, size * .78])
+          crowns.push([tip.x, tip.y - .44 * size, tip.z, size, .44])
+          if (i >= 6) crowns.push([elbow.x, elbow.y - size * .23, elbow.z, size * .78, .23 / .78])
         }
       }
       base = next

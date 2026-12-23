@@ -11,7 +11,7 @@ export function rowan(site, h, rand, { V, rod, plants, berries }) {
     const root = fork.clone().lerp(local(-.15 * h, .72 * h, 0), rand() * .7)
     rod(root, tip, .0065 * h, bark)
     const crown = h * (.36 + .1 * rand())
-    addCrown(plants, tip.x, tip.y - crown * .34, tip.z, crown, 5 + j % 2, .3 + .3 * rand(), .3 + .5 * rand(), rand())
+    addCrown(plants, tip.x, tip.y - crown * .34, tip.z, crown, 5 + j % 2, .3 + .3 * rand(), .3 + .5 * rand(), rand(), .34)
     // Flat bunches of berries hang at the outside of the crown.
     for (let k = 0; k < 6; k++) {
       const t = a + 1.5 * (rand() - .5), far = reach + crown * (.12 + .26 * rand())

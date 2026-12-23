@@ -605,7 +605,7 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
         const size = Math.min(h * 0.289, h * 0.087 + len * 1.61)
         const crownY = tip.y - size * 0.368
         const overBank = index === 1 || index === 5
-        crowns.push([tip.x, overBank ? Math.max(crownY, channelTop(u) + 0.23) : crownY, tip.z, size])
+        crowns.push([tip.x, overBank ? Math.max(crownY, channelTop(u) + 0.23) : crownY, tip.z, size, 0.368])
       }
       if (depth > 2 || r > 0.015) {
         const bend = pos.clone().lerp(tip, 0.38 + random() * 0.19)
@@ -714,7 +714,7 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
         )
     if (index === 1) {
       for (const p of [...forward.slice(4), ...leaders.flatMap((path) => path.slice(4))])
-        crowns.push([p.x, p.y - 0.16, p.z, 0.47])
+        crowns.push([p.x, p.y - 0.16, p.z, 0.47, 0.34])
     }
     if (index === 0) {
       for (const [du, dw, t] of [

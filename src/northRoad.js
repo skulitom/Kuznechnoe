@@ -270,7 +270,7 @@ function shoreUnderstory({ plants, H, frame, rod, cable, lookup }) {
           if (i >= (slender ? 4 : 3)) {
             // Thin tops with the lake and the sky showing through, not one round head.
             const size = Math.min(h * 0.42, .74 + 0.62 * rand())
-            crowns.push([tip.x, tip.y - 0.3 * size, tip.z, size])
+            crowns.push([tip.x, tip.y - 0.3 * size, tip.z, size, .3])
             const turn = a + i * 2.44, out = size * .62
             crowns.push([tip.x + out * sin(turn), tip.y - .55 * size, tip.z + out * cos(turn), size * .82])
           }

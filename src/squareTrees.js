@@ -98,9 +98,9 @@ export function plantedTrees({ Batch, scene, H, rod, plants, assets }, local) {
       sprigs(split, twig, r + 0.76, 0.98)
       sprigs(tip, end, r, 1.18)
       const size = h * (0.32 + 0.015 * k)
-      addCrown(plants, tip.x, tip.y - size * 0.24, tip.z, size, 5 + (k % 3), 0.54, (k * 0.42) % 1, 0.72)
+      addCrown(plants, tip.x, tip.y - size * 0.24, tip.z, size, 5 + (k % 3), 0.54, (k * 0.42) % 1, 0.72, 0.24)
     }
-    addCrown(plants, top.x, top.y - h * 0.23, top.z, 0.48 * h, 5, 0.34, 0.49, 0.56)
+    addCrown(plants, top.x, top.y - h * 0.23, top.z, 0.48 * h, 5, 0.34, 0.49, 0.56, 0.23 / 0.48)
   }
   const twigs = new BufferGeometry()
   twigs.setAttribute('position', new Float32BufferAttribute(shoots, 3))

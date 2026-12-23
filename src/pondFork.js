@@ -205,7 +205,7 @@ export function pondWillows({ H, rod, plants }) {
         const twig = new T.Vector3(sign * 0.43 + 0.3 * Math.sin(t), 0.66 + 0.3 * Math.cos(t + sign), sign * 0.33)
         rod(tip, tip.clone().add(twig), 0.009, 0x473d31)
       }
-      addCrown(plants, tip.x, tip.y - 1.3, tip.z, height * 0.57, 4 + (i % 4), 0.32, 0.41, i * 0.19)
+      addCrown(plants, tip.x, tip.y - 1.3, tip.z, height * 0.57, 4 + (i % 4), 0.32, 0.41, i * 0.19, 1.3 / (height * 0.57))
     }
   }
 }
