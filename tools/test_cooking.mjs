@@ -196,7 +196,7 @@ test('a cat takes a treat from the hand, and only what it likes', () => {
   hold('sosiski')
   assert.equal(meals.treat(), 'sosiski')
   for (let i = food('sosiski').portions; i; i--) assert.equal(meals.share(), 'sosiski')
-  assert.ok(!bag.portions('sosiski') && s.food === null && !meals.share())
+  assert.ok(!bag.portions('sosiski') && s.food === 'rest-sosiski' && !meals.share())
 
   const scene = new T.Scene(), town = neighbourhoodCats(scene, () => 0), [home] = cats
   const near = { mode: 'walk', x: home.x, z: home.z + .9, yaw: 0, pitch: .3, jump: 0, stairStep: 0, season: 0, weather: 'clear', timeOfDay: 'daytime' }
