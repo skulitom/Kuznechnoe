@@ -4,13 +4,13 @@ import { away } from './sheet.js'
 import { pack, pens, regions, tau } from './flatOrnament.js'
 
 const sizes = {
-  suns: [512, 688], brocade: [448, 576], damask: [384, 576], greek: [384, 640], frill: [1024, 128], walnut: [256, 384],
+  suns: [512, 688], brocade: [448, 576], damask: [384, 576], greek: [384, 640], frill: [1024, 128], walnut: [320, 448],
   leaves: [576, 480], cathedral: [280, 400], arch: [160, 288], hex: [256, 256], patches: [256, 256],
   sprigs: [256, 256], tabby: [256, 256], pups: [256, 256], wash: [220, 308],
   thistle: [160, 224], greens: [192, 192], aqua: [128, 192], poppet: [96, 192],
   roses: [96, 192], swans: [256, 192], nasturtiums: [384, 264], feathers: [256, 160], dial: [160, 160],
   berries: [112, 144], pines: [176, 128], lane: [176, 128], gingham: [128, 128], quilting: [128, 128],
-  motif: [64, 128], bough: [384, 256],
+  motif: [64, 128], bough: [384, 256], fleece: [128, 128], gloss: [128, 256],
 }
 const width = 2048, height = 1536
 export const cells = pack(sizes, width, height)
@@ -20,7 +20,7 @@ const { sin, cos, PI, floor } = Math
 
 export function fabrics(surface) {
   return away(surface, 'fabrics')(width, height, g => {
-    const { rand, pick, rect, dot, line, poly, at, flower, leaf, ribbon, acanthus, maple, dab, brushed, thread, cell, paint } = pens(g, cells, 2016)
+    const { rand, pick, rect, dot, line, poly, at, flower, leaf, ribbon, acanthus, maple, dab, brushed, thread, veneer, cell, paint } = pens(g, cells, 2016)
 
     // Yellow kitchen curtains: brown and orange squares strung on fine lines,
     // with rings and small triangles between them.
@@ -67,9 +67,10 @@ export function fabrics(surface) {
       }
       thread(w, h, false, 0.06)
     }, [448, 640])
-    // The cactus room: small bronze flowers climbing over oatmeal cloth.
-    cell('damask', '#cfc19c', (w, h) => {
-      const inks = ['#86673c', '#6c5230', '#a08455'], step = w / 5
+    // The cactus room: small brown flowers climbing over old gold cloth.
+    cell('damask', '#c4a871', (w, h) => {
+      const inks = ['#7a5830', '#5f4426', '#94733f'], step = w / 5
+      for (let i = 0; i < 260; i++) leaf(rand() * w, rand() * h, 5 + rand() * 7, rand() * 6, pick(['#ad8f5a', '#d3ba86', '#b79a63']))
       for (let i = -1; i < 6; i++) {
         const run = t => [(i + 0.5) * step + 20 * sin(t * tau * 2.5 + i * 1.9), h * t]
         ribbon(run, () => 2.4, inks[0], 70)
@@ -78,8 +79,8 @@ export function fabrics(surface) {
           line('M' + x + ' ' + y + ' q' + f * 16 + ' -4 ' + f * 25 + ' 13', inks[1], 1.7)
           if (j % 3) for (let k = 0; k < 4; k++) leaf(x + f * (9 + k * 8), y + (k % 2 ? 12 : -8) + k * 2, 8.5, f > 0 ? (k % 2 ? 0.9 : -0.7) : (k % 2 ? 2.2 : -2.4), inks[k % 3])
           else {
-            flower(x + f * 27, y + 13, 15, 6, inks[0], '#efe4c4', j)
-            flower(x + f * 27, y + 13, 8.5, 5, '#e2d3ab', inks[1], j)
+            flower(x + f * 27, y + 13, 16, 6, inks[0], '#efe4c4', j)
+            flower(x + f * 27, y + 13, 9, 5, '#dcc590', inks[1], j)
             leaf(x + f * 11, y + 15, 8, 1.2, inks[2])
           }
           acanthus(x - f * 20, y + 7, 12, f > 0 ? 2.6 : 0.5, j % 2, inks[(j + 1) % 3])
@@ -107,13 +108,36 @@ export function fabrics(surface) {
     tulle('greek', 512, 1440, [960, 1290])
     tulle('frill', 2048, 280, [150])
 
-    cell('walnut', '#5e3a27', (w, h) => {
-      for (let i = 0; i < 420; i++) {
-        const x = rand() * w, y = rand() * h * 1.3 - 60
-        line('M' + x + ' ' + y + ' q' + (rand() * 9 - 4) + ' 40 0 ' + (60 + rand() * 150), rand() < 0.6 ? '#2f190f4a' : '#a36d4633', 0.8 + rand())
+    cell('walnut', '#673f2d', veneer('#2f170f', '#b27a57'))
+    // Short plush on the cat tree, brushed every way.
+    cell('fleece', '#a9a7a4', (w, h) => {
+      for (let i = 0; i < 2600; i++) {
+        const a = rand() * tau, l = 3 + rand() * 5
+        line('M' + rand() * w + ' ' + rand() * h + ' q' + l * cos(a) + ' ' + l * sin(a) + ' ' + 1.6 * l * cos(a + 0.7) + ' ' + 1.6 * l * sin(a + 0.7), i % 2 ? '#ffffff30' : '#4c4a4a2c', 1.3)
       }
-      for (let i = 0; i < 9; i++) line('M' + (w / 2 - 66 + i * 7) + ' ' + h + ' Q' + (w / 2 - 20 + i) + ' ' + (h * (0.1 + i * 0.05)) + ' ' + (w / 2 + 66 - i * 7) + ' ' + h, '#2f190f20', 1.6)
     })
+    // Reflections of the windows and lamps in gloss paint and varnish.
+    {
+      const [x, y, w, h] = cells.gloss
+      g.clearRect(x, y, w, h)
+      g.save()
+      g.beginPath()
+      g.rect(x + 2, y + 2, w - 4, h - 4)
+      g.clip()
+      for (const [u, v, rx, ry, a] of [[0.3, 0.2, 0.13, 0.22, 0.5], [0.42, 0.3, 0.08, 0.3, 0.34], [0.68, 0.26, 0.16, 0.26, 0.24], [0.36, 0.72, 0.1, 0.24, 0.16], [0.8, 0.7, 0.1, 0.3, 0.12]]) {
+        g.save()
+        g.translate(x + u * w, y + v * h)
+        g.scale(rx * w, ry * h)
+        const light = g.createRadialGradient(0, 0, 0, 0, 0, 1)
+        light.addColorStop(0, 'rgba(255,253,246,' + a + ')')
+        light.addColorStop(0.5, 'rgba(255,253,246,' + a * 0.45 + ')')
+        light.addColorStop(1, 'rgba(255,253,246,0)')
+        g.fillStyle = light
+        g.fillRect(-1, -1, 2, 2)
+        g.restore()
+      }
+      g.restore()
+    }
     // Raised arch of the cherry kitchen fronts, lit from above.
     cell('arch', '#8d4220', (w, h) => {
       for (let i = 0; i < 260; i++) rect(rand() * w, rand() * h, 1, 30 + rand() * 80, rand() < 0.5 ? '#4e1f0c26' : '#d1794426')
@@ -179,11 +203,11 @@ export function fabrics(surface) {
       for (let i = 0; i < 2600; i++) rect(rand() * w, rand() * h, 1.4, 3, i % 2 ? '#fff0da24' : '#5a40301e')
       for (let j = 0; j < 8; j++) for (let i = 0; i < 6; i++) {
         const x = i * w / 6 + (j % 2) * w / 12 + 10, y = j * h / 8 + 14, f = (i + j) % 2 ? 1 : -1
-        line('M' + (x - 11 * f) + ' ' + (y + 8) + ' q' + 8 * f + ' -15 ' + 21 * f + ' -9 M' + x + ' ' + y + ' q' + 2 * f + ' 8 ' + 9 * f + ' 9', '#a58b74', 1.1)
-        for (const [u, v, a] of [[-9, 4, 1], [8, -8, -0.4], [9, 7, 0.5], [3, 9, 1.4]]) leaf(x + u * f, y + v, 4.6, a * f, '#a88d76')
-        flower(x, y - 2, 6, 6, '#a07f6d', '#d8c6ae', i)
-        flower(x, y - 2, 3.4, 5, '#b49483', '#80624f', i)
-        flower(x + 12 * f, y - 10, 3.4, 5, '#d3bfa6', '#a07f6d', j)
+        line('M' + (x - 11 * f) + ' ' + (y + 8) + ' q' + 8 * f + ' -15 ' + 21 * f + ' -9 M' + x + ' ' + y + ' q' + 2 * f + ' 8 ' + 9 * f + ' 9', '#8d705a', 1.1)
+        for (const [u, v, a] of [[-9, 4, 1], [8, -8, -0.4], [9, 7, 0.5], [3, 9, 1.4]]) leaf(x + u * f, y + v, 4.6, a * f, (i + j) % 3 ? '#8d6f5a' : '#6d5040')
+        flower(x, y - 2, 5.6, 6, '#7d5d4b', '#cdb79c', i)
+        flower(x, y - 2, 3.2, 5, '#a68671', '#5f4537', i)
+        flower(x + 12 * f, y - 10, 3.4, 5, '#d3bfa6', '#8a6957', j)
       }
       thread(w, h, true, 0.03)
     })

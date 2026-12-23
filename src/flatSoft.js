@@ -9,11 +9,13 @@ export function softShapes({ sheet, print, rod, oval }) {
   const clear = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, opacity: 0.32, depthWrite: false })
 
   // Spin a profile of [radius, height] pairs, listed from the top down.
-  function lathe(x, y, d, profile, color, { glass, stretch = 1, segments = 20 } = {}) {
-    sheet(glass ? clear : glaze, profile.map(([r, h]) => Array.from({ length: segments + 1 }, (_, i) => {
+  // `key` covers it in a print, `size` metres to a repeat.
+  function lathe(x, y, d, profile, color, { glass, stretch = 1, segments = 20, key, size } = {}) {
+    const [map, uv] = key ? print(key) : [glass ? clear : glaze]
+    sheet(map, profile.map(([r, h]) => Array.from({ length: segments + 1 }, (_, i) => {
       const a = (i * 2 * PI) / segments
       return [x + r * sin(a), y + h, d - r * stretch * cos(a)]
-    })), { color, closed: true })
+    })), { uv, color, closed: true, size })
   }
   // Polished metal mirrors the ceiling, a dark line of wall and the floor.
   const shine = up => {
@@ -91,7 +93,7 @@ export function softShapes({ sheet, print, rod, oval }) {
       // Break the face where the pattern turns around.
       const stops = n => [...Array.from({ length: Math.ceil(n / size - 1e-6) }, (_, i) => i * size), n]
       const rows = stops(tall).map(g => stops(wide).map(f => [a + p * f + u * g, b + q * f + v * g, c + s * f + t * g]))
-      const swap = key === 'walnut' && wide > tall && !upright
+      const swap = (key === 'walnut' || key === 'teak') && wide > tall && !upright
       const cut = size > 0.6 && max(wide, tall) < size * 0.6 ? start * 0.4 : 0
       sheet(map, rows, { uv: [uv[0] + uv[2] * cut, uv[1], uv[2] * (1 - cut), uv[3]], color: tint, size, swap })
     }
@@ -101,6 +103,21 @@ export function softShapes({ sheet, print, rod, oval }) {
     side([b, t, e], [-1, 0, 0], down, w, h)
     side([a, t, c], [1, 0, 0], down, w, h)
     side([a, t, e], [1, 0, 0], [0, 0, -1], w, l)
+  }
+  // A padded back seen from the room, like a drape. It is stitched into upright
+  // channels, or buttoned down in diamonds when it has `rows`.
+  function quilt(key, [x, d], [X, D], top, bottom, rise, { columns, rows = 0, lean = 0, tint = 0xffffff, size = 0.9 } = {}) {
+    const [map, uv] = print(key), length = hypot(X - x, D - d), ax = (X - x) / length, ad = (D - d) / length
+    const n = columns * 6, m = rows ? rows * 6 : 6
+    const swell = (i, j) => {
+      const u = (j / n) * columns, v = (i / m) * rows
+      const plump = rows ? abs(sin(PI * (u + v)) * sin(PI * (u - v))) ** 0.4 : abs(sin(PI * u)) ** 0.55
+      return plump * (1 - abs((2 * i) / m - 1) ** 5)
+    }
+    sheet(map, Array.from({ length: m + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => {
+      const q = (length * j) / n, out = rise * swell(i, j) + (lean * i) / m
+      return [x + ax * q + ad * out, top + ((bottom - top) * i) / m, d + ad * q - ax * out]
+    })), { uv, color: tint, size, shade: (i, j) => 0.7 + 0.36 * swell(i, j) })
   }
   // A round bolster between two points, closed at both ends.
   function bolster(key, [x, d], [X, D], y, r, { tint = 0xffffff, flat = 1, size = 0.9 } = {}) {
@@ -116,7 +133,7 @@ export function softShapes({ sheet, print, rod, oval }) {
   }
 
   // Gathered cloth from one end of a rail to the other, seen from the room.
-  function drape(key, [x, d], [X, D], top, bottom, { folds = 6, depth = 0.034, part = [0, 1], tint = 0xffffff, map, flare = 0.04 } = {}) {
+  function drape(key, [x, d], [X, D], top, bottom, { folds = 6, depth = 0.034, part = [0, 1], tint = 0xffffff, map, flare = 0.04, hem = 0 } = {}) {
     const [cloth, [u, v, w, h]] = print(key)
     const length = hypot(X - x, D - d), ax = (X - x) / length, ad = (D - d) / length
     const n = folds * 8, levels = [0, 0.03, 0.35, 0.7, 1]
@@ -125,7 +142,7 @@ export function softShapes({ sheet, print, rod, oval }) {
       const q = j / n, swing = depth * (0.55 + 0.45 * t) * wave(j, t)
       const run = length * (q + (q - 0.5) * flare * t)
       // The front of a rail running along +x faces the smaller depths.
-      return [x + ax * run + ad * swing, top + (bottom - top) * t, d + ad * run - ax * swing]
+      return [x + ax * run + ad * swing, top + (bottom - top) * t + hem * t * wave(j, 1), d + ad * run - ax * swing]
     }))
     sheet(map || cloth, rows, { uv: [u + part[0] * w, v, (part[1] - part[0]) * w, h], color: tint,
       shade: (i, j) => 0.86 + 0.17 * wave(j, levels[i]) })
@@ -165,5 +182,5 @@ export function softShapes({ sheet, print, rod, oval }) {
         roll: 0.5 * (rand() - 0.5), tint: tints[i % tints.length], keep })
     }
   }
-  return { lathe, tube, board, cushion, pad, block, bolster, drape, twig, ficus, glaze }
+  return { lathe, tube, board, cushion, pad, block, bolster, quilt, drape, twig, ficus, glaze }
 }
