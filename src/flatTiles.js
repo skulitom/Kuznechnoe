@@ -7,7 +7,8 @@ import { pack, pens, regions, tau } from './flatOrnament.js'
 const sizes = {
   patchwork: [432, 1146], cream: [528, 494], bamboo: [528, 250], blossom: [384, 560], waffle: [288, 384], terry: [176, 448],
   ribs: [240, 448], checks: [256, 256], clouds: [256, 256], reeds: [96, 256], sticker: [96, 208], heater: [64, 144],
-  plush: [96, 96], pack: [128, 96], wipes: [96, 96], decor: [64, 96],
+  plush: [96, 96], pack: [128, 96], wipes: [96, 96], decor: [64, 96], suede: [480, 256], lozenge: [128, 128], pastry: [208, 144],
+  frond: [416, 208], sprig: [288, 208],
 }
 const width = 2048, height = 1152
 export const tileCells = pack(sizes, width, height)
@@ -309,6 +310,81 @@ export function wetPatterns(surface) {
       rect(20, 22, 56, 44, '#eef5f3')
       rect(27, 29, 42, 30, '#8fb8bd')
       rect(33, 40, 30, 5, '#f7fbfa')
+    })
+
+    // Corner couch of the kitchen: worn brown suede with small stitched
+    // windows, ladders and kites scattered over it.
+    cell('suede', '#8d5f3e', (w, h) => {
+      for (let i = 0; i < 260; i++) dot(rand() * w, rand() * h, 14 + rand() * 34, pick(['#a8764c12', '#6d432916', '#9c6c4614', '#744a3014']), 10 + rand() * 22, rand() * 3)
+      for (let i = 0; i < 2600; i++) rect(rand() * w, rand() * h, 1.4, 1.8, i % 2 ? '#d9a87a1c' : '#3a1f1220')
+      const seam = '#4a2c1c', pale = '#c39a6d'
+      const frame = (a, b, c) => { g.strokeStyle = c; g.lineWidth = 1.7; g.strokeRect(-a / 2, -b / 2, a, b) }
+      const patches = [
+        // A window of four panes.
+        () => { rect(-19, -19, 38, 38, '#a57a5388'); frame(38, 38, seam); line('M0 -19 V19 M-19 0 H19', seam, 1.7); for (const x of [-9, 10]) line('M' + x + ' -15 V15', pale, 1.2) },
+        // A ladder of dark bars between two lines.
+        () => { rect(-13, -24, 26, 48, '#7a4d3266'); for (let k = 0; k < 7; k++) rect(-10, -21 + k * 6.4, 20, k % 3 ? 2.2 : 4, k % 2 ? pale : seam); frame(28, 50, seam) },
+        // A square with a kite in it.
+        () => { rect(-22, -20, 44, 40, '#a87f5a77'); frame(44, 40, seam); poly([[0, -16], [16, 0], [0, 16], [-16, 0]], '#7f5233aa', seam, 1.5); line('M-16 0 H16 M0 -16 V16', pale, 1.1) },
+        // Loose rows of short stitches.
+        () => { for (let k = 0; k < 4; k++) for (let i = 0; i < 6; i++) rect(-24 + i * 8 + (k % 2) * 3, -9 + k * 6, 5, 1.7, k % 2 ? pale : seam) },
+      ]
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++)
+        at((i + 0.5 + (j % 2) * 0.34) * w / 6 - 6, (j + 0.5) * h / 3 + 9 * sin(i * 2.7 + j), 0.14 * sin(i * 3 + j * 5), 0.86 + 0.16 * sin(i + j * 2), patches[(i * 3 + j * 2 + (i >> 1)) % 4])
+    })
+    // Tea towel over its back: white and sage diamonds.
+    cell('lozenge', '#f1efe6', (w, h) => {
+      for (let j = 0; j <= 5; j++) for (let i = 0; i <= 8; i++) {
+        const x = i * w / 8, y = j * h / 5
+        poly([[x, y - h / 10], [x + w / 16, y], [x, y + h / 10], [x - w / 16, y]], '#a7ac9a')
+      }
+      thread(w, h, true, 0.05)
+    })
+    // Glass board on the worktop, printed with dumplings on a dish.
+    cell('pastry', '#5b2d22', (w, h) => {
+      for (let i = 0; i < 60; i++) dot(rand() * w, rand() * h, 6 + rand() * 18, pick(['#7a3d2a55', '#3f1d1755', '#8d533555']), 5 + rand() * 12, rand() * 3)
+      dot(70, 96, 58, '#d9cdb4', 38)
+      dot(70, 95, 53, '#f1e7cf', 34)
+      for (let i = 0; i < 17; i++) {
+        const a = i * 2.4, r = 9 * Math.sqrt(i)
+        dot(70 + r * 1.25 * cos(a), 94 + r * 0.78 * sin(a), 10, '#c99c5c', 7.4, a)
+        dot(69 + r * 1.25 * cos(a), 92 + r * 0.78 * sin(a), 8, '#ecd3a0', 5.4, a)
+      }
+      poly([[122, 40], [178, 24], [196, 52], [140, 70]], '#e8dcb6', '#b79f70', 2)
+      line('M134 46 L184 33 M138 56 L189 43', '#c9b88c', 2)
+      dot(40, 32, 20, '#8f4a7c', 17)
+      dot(36, 27, 8, '#c48bb4', 6)
+      for (let i = 0; i < 9; i++) leaf(150 + rand() * 46, 88 + rand() * 40, 13, rand() * 6, pick(['#5f7f3c', '#7f9c4e', '#48662e']))
+    })
+    // House plants of the kitchen, cut out around the leaves, tips to the
+    // right: a feathery asparagus and a drooping twig of the weeping ficus.
+    cell('frond', '#0000', (w, h) => {
+      const greens = ['#5b8a3a', '#6d9c46', '#48742f', '#83ad58', '#3f6829']
+      const along = t => [6 + (w - 30) * t, h / 2 + 7 * sin(t * 5)]
+      for (let i = 0; i < 30; i++) for (const s of [-1, 1]) {
+        const t = 0.04 + 0.95 * i / 30, [x, y] = along(t), long = 84 * sin(PI * (0.2 + 0.74 * t)) * (0.82 + 0.3 * rand()), a = s * (0.75 + 0.2 * rand())
+        line('M' + x + ' ' + y + ' l' + long * cos(a) + ' ' + long * sin(a), '#5d7a35', 2)
+        for (let k = 1; k < 12; k++) for (const q of [-1, 1]) {
+          const u = long * (k / 12), b = a + q * (0.7 + 0.35 * rand()), l = 12 * (1.15 - 0.5 * k / 12)
+          line('M' + (x + u * cos(a)) + ' ' + (y + u * sin(a)) + ' l' + l * cos(b) + ' ' + l * sin(b), pick(greens), 2.5)
+        }
+      }
+      line('M' + along(0) + ' ' + Array.from({ length: 12 }, (_, i) => 'L' + along((i + 1) / 12)).join(' '), '#6f8a42', 3.4)
+    })
+    cell('sprig', '#0000', (w, h) => {
+      const greens = ['#3f6f2b', '#4f8236', '#335d25', '#5f9142', '#2b5120']
+      const along = t => [5 + (w - 62) * t, h / 2 + 12 * sin(t * 4)]
+      const blade = (x, y, l, a, c) => {
+        leaf(x + l * cos(a), y + l * sin(a), l, a, c)
+        line('M' + x + ' ' + y + ' l' + 1.7 * l * cos(a) + ' ' + 1.7 * l * sin(a), '#84a85a', 1.4)
+      }
+      line('M' + along(0) + ' ' + Array.from({ length: 12 }, (_, i) => 'L' + along((i + 1) / 12)).join(' '), '#6a5a36', 3.6)
+      for (let i = 0; i < 17; i++) {
+        const t = 0.05 + 0.95 * i / 17, [x, y] = along(t), s = i % 2 ? 1 : -1, a = s * (0.62 + 0.3 * rand()), stalk = 9 + 13 * rand()
+        line('M' + x + ' ' + y + ' l' + stalk * cos(a) + ' ' + stalk * sin(a), '#6a6a36', 2.4)
+        blade(x + stalk * cos(a), y + stalk * sin(a), 21 + 8 * rand(), a - s * 0.24, pick(greens))
+      }
+      blade(...along(1), 26, 0.1, '#5f9142')
     })
     return paint()
   })

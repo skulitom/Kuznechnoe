@@ -5,7 +5,7 @@ import { pack, pens, regions, tau } from './flatOrnament.js'
 
 const sizes = {
   suns: [512, 688], brocade: [448, 576], damask: [384, 576], greek: [384, 640], frill: [1024, 128], walnut: [256, 384],
-  leaves: [640, 448], cathedral: [280, 400], arch: [160, 288], hex: [256, 256], patches: [256, 256],
+  leaves: [576, 480], cathedral: [280, 400], arch: [160, 288], hex: [256, 256], patches: [256, 256],
   sprigs: [256, 256], tabby: [256, 256], pups: [256, 256], wash: [220, 308],
   thistle: [160, 224], greens: [192, 192], aqua: [128, 192], poppet: [96, 192],
   roses: [96, 192], swans: [256, 192], nasturtiums: [384, 264], feathers: [256, 160], dial: [160, 160],
@@ -20,7 +20,7 @@ const { sin, cos, PI, floor } = Math
 
 export function fabrics(surface) {
   return away(surface, 'fabrics')(width, height, g => {
-    const { rand, pick, rect, dot, line, poly, flower, leaf, ribbon, acanthus, maple, dab, brushed, thread, cell, paint } = pens(g, cells, 2016)
+    const { rand, pick, rect, dot, line, poly, at, flower, leaf, ribbon, acanthus, maple, dab, brushed, thread, cell, paint } = pens(g, cells, 2016)
 
     // Yellow kitchen curtains: brown and orange squares strung on fine lines,
     // with rings and small triangles between them.
@@ -127,24 +127,26 @@ export function fabrics(surface) {
       for (const [x, y, a, b] of [[0, h - 4, w, 4], [w - 4, 0, 4, h]]) rect(x, y, a, b, '#3c150888')
     })
 
-    // Kitchen mat: maple leaves on a flecked brown ground, along both sides
-    // of a plain panel with clipped corners.
-    cell('leaves', '#76552f', function* (w, h) {
+    // Kitchen rug: maple leaves on a flecked tan ground, winding round a
+    // plain panel with clipped corners.
+    cell('leaves', '#8f7049', function* (w, h) {
       for (let i = 0; i < 5200; i++) rect(rand() * w, rand() * h, 1.6, 4 + rand() * 13, pick(['#c69d6340', '#3c251638', '#a87e4a3c', '#54371f40']))
       yield
       const dark = '#21140d'
-      for (const s of [-1, 1]) {
-        const run = t => [w * t, h / 2 + s * (h * 0.3 + 15 * sin(t * tau * 2 + s))]
-        ribbon(run, () => 5, dark, 50)
-        for (let i = 0; i < 11; i++) {
-          const [x, y] = run((i + 0.5) / 11), q = i % 2 ? 1 : -1, r = i % 3 ? 33 : 43
-          maple(x, y + q * 20, r, q * (1 + 0.5 * sin(i * 2.3)) + (i % 4 ? 0 : 0.6), i % 3 ? '#a3793f' : '#c9a468', dark, dark)
-          maple(x + 29, y - q * 22, 19, -q * 1.3 + i, '#8b6233', dark, dark)
-          for (let k = 0; k < 3; k++) dot(x - 24 + k * 6, y - q * (28 + k * 3), 4, k % 2 ? '#c9a468' : dark)
+      // Each side carries its own stem, set in from the edge by `far`.
+      const far = 82
+      for (const [turn, long, wide] of [[0, w, h], [1, h, w], [2, w, h], [3, h, w]]) at(w / 2, h / 2, turn * PI / 2, 1, () => {
+        const span = long - 2 * far, run = t => [span * (t - 0.5), far - wide / 2 + 13 * sin(t * tau * 2 + turn)], n = Math.round(span / 50)
+        ribbon(run, () => 5, dark, 40)
+        for (let i = 0; i <= n; i++) {
+          const [x, y] = run(i / n), q = i % 2 ? 1 : -1, r = i % 3 ? 31 : 41
+          maple(x, y + q * 20, r, q * (1 + 0.5 * sin(i * 2.3)) + (i % 4 ? 0 : 0.6), i % 3 ? '#b8935c' : '#dcc08c', dark, dark)
+          if (i < n) maple(x + 25, y - q * 21, 18, -q * 1.3 + i, '#a07c4a', dark, dark)
+          for (let k = 0; k < 3; k++) dot(x - 21 + k * 6, y - q * (27 + k * 3), 3.8, k % 2 ? '#dcc08c' : dark)
         }
-      }
-      for (const [t, c, l] of [[0, dark, 7], [0, '#c9a468', 3], [13, '#a3793f', 2]]) {
-        const a = w * 0.2 + t, b = w * 0.8 - t, y = h * 0.36 + t, Y = h * 0.64 - t, k = 30
+      })
+      for (const [t, c, l] of [[0, dark, 6], [0, '#dcc08c', 2.6], [12, '#5b4026', 2]]) {
+        const a = w * 0.29 + t, b = w * 0.71 - t, y = h * 0.34 + t, Y = h * 0.66 - t, k = 30
         poly([[a + k, y], [b - k, y], [b, y + k], [b, Y - k], [b - k, Y], [a + k, Y], [a, Y - k], [a, y + k]], null, c, l)
       }
       for (const [t, c, l] of [[5, '#352012', 11], [15, '#b48b52', 2.5], [21, '#352012', 3]]) { g.strokeStyle = c; g.lineWidth = l; g.strokeRect(t, t, w - 2 * t, h - 2 * t) }

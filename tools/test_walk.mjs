@@ -3290,8 +3290,11 @@ test('the couches seat a walker and both beds let one lie down, within the room 
     ['returnSeat', 1.4, 6.9, -1.3],
     ['sofaBed', 4.6, -1.8, -Math.PI / 2],
     ['studyChair', 5.1, -1.9, Math.PI / 2],
-    ['kitchenStool', 2.25, -3.6, Math.PI],
-    ['bench', 2.6, -3.9, 2.78],
+    // Four places around one table, picked by looking at them.
+    ['kitchenStool', 2.55, -3.6, Math.PI],
+    ['bench', 2.6, -3.58, 2.7],
+    ['trestle', 1.86, -4.5, Math.PI / 2],
+    ['windowBench', 1.86, -4.5, 2.2],
     ['catBed', 4.8, 5, Math.PI / 2, true],
     ['cactusBed', 5.2, 2.6, 0, true],
   ]) {
@@ -3362,7 +3365,7 @@ test('every window in the flat opens and closes from inside, moving the walker o
   const run = () => { for (let i = 0; i < 80; i++) advanceWindows(s, 0.02, false) }
   let moved = 0
   for (const [name, u, d, heading] of [
-    ['kitchen', 1.3, -4.9, Math.PI],
+    ['kitchen', 1.42, -4.9, Math.PI],
     ['kitchen', 1.7, -4.6, Math.PI],
     ['computer', 5.3, -3.2, Math.PI + 0.4],
     ['cactus', 5.4, 2.5, Math.PI / 2],
@@ -3394,7 +3397,7 @@ test('every window in the flat opens and closes from inside, moving the walker o
   }
   assert.ok(moved > 0)
   // Look away, stand too far back or be on another floor and it stays shut.
-  for (const [u, d, heading] of [[1.7, -4.6, 0], [1.7, -3.6, Math.PI]]) {
+  for (const [u, d, heading] of [[1.7, -4.6, 0], [1.87, -3.6, Math.PI]]) {
     stand(u, d, heading)
     assert.equal(windowAction(s), undefined)
   }
@@ -3611,8 +3614,8 @@ test('the kitchen door folds back along the passage, under a cupboard at the hei
   for (const d of [-2.2, -2.6, -3]) assert.ok(Math.abs(ceiling(d) - 2.1) < 1e-6)
   assert.ok(Math.abs(ceiling(-4) - 2.68) < 1e-6)
   // The leaf stands against the cupboards and leaves the kitchen wall free.
-  for (let d = 0; d > -3.95; d -= 0.025) assert.ok(!flatBlocked(2.62, d), String(d))
-  assert.ok(flatBlocked(3, -2.6) && !flatBlocked(2.88, -3.8))
+  for (let d = 0; d > -3.65; d -= 0.025) assert.ok(!flatBlocked(2.62, d), String(d))
+  assert.ok(flatBlocked(3, -2.6) && !flatBlocked(2.66, -3.6))
 })
 
 test('the living room wraps behind the stairwell without changing floors or the indoor viewpoint', () => {
@@ -3737,9 +3740,17 @@ test('walk the furnished second-floor flat, visit Nyusha and return to the stair
     walkTo(1.23, -1.105, 'toilet')
     walkTo(2.665, -2.71, 'passage')
     walkTo(0.98, -2.71, 'bath')
-    walkTo(2.665, -4.04, 'kitchen')
-    walkTo(1.58, -4.85, 'kitchen')
-    walkTo(1.58, -4.04, 'kitchen')
+    // Past the stool and the cooker, along the table to the window and back.
+    walkTo(2.6, -3.57, 'kitchen')
+    walkTo(1.87, -3.57, 'kitchen')
+    walkTo(1.87, -4.3, 'kitchen')
+    walkTo(1.6, -4.85, 'kitchen')
+    walkTo(1.6, -4.3, 'kitchen')
+    walkTo(1, -4.3, 'kitchen')
+    walkTo(1.87, -4.3, 'kitchen')
+    walkTo(1.87, -3.57, 'kitchen')
+    walkTo(2.6, -3.57, 'kitchen')
+    walkTo(2.665, -2.71, 'passage')
     walkTo(2.665, 0, 'hall')
     walkTo(-1.26, 0, undefined)
   }

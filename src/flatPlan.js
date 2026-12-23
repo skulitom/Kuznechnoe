@@ -147,14 +147,20 @@ export const furniture = {
   // The panel runs from wall to wall, with the toilet standing before it.
   wc: [0.16, -1.3, 0.93, -0.92],
   kitchen: [0.09, -5.29, 0.68, -3.23],
-  oven: [0.68, -3.82, 1.24, -3.23],
-  kitchenStool: [2.1, -4.6, 2.42, -4.28],
+  // The cooker stands on its own, with towels hanging in the gap by the sink.
+  oven: [1.06, -3.8, 1.58, -3.23],
+  kitchenStool: [2.38, -4.21, 2.7, -3.89],
+  windowStool: [0.84, -5.12, 1.14, -4.82],
   balconyPlant: [5.52, 7.33, 5.97, 7.82],
   portfolio: [6.01, -4.16, 6.25, -3.74],
   deskPlant: [3.43, -4.07, 3.72, -3.74],
-  table: [1.98, -5.1, 2.68, -4.47],
-  bench: [2.72, -5.29, 3.18, -4.62],
-  climber: [2.89, -4.58, 3.17, -4.28],
+  // A long table runs from the window towards the door. The corner couch goes
+  // round it, along the wall and under the window.
+  table: [2.22, -4.92, 2.86, -3.97],
+  bench: [2.74, -5.13, 3.19, -4.1],
+  windowBench: [2.2, -5.13, 2.74, -4.68],
+  trestle: [2.13, -4.86, 2.43, -4.26],
+  climber: [2.9, -3.77, 3.18, -3.47],
 }
 // Upholstered seats run along x or d and face away from their backrests.
 // The centre line sits just in front of the back, clear of arms and cushions.
@@ -164,9 +170,11 @@ export const couches = [
   { room: 'living', name: 'returnSeat', x: 0.62, d: 7.33, width: 0.68, faces: '-d' },
   { room: 'computer', name: 'sofaBed', x: 3.68, d: -1.83, width: 1.18, faces: 'x' },
   { room: 'computer', name: 'studyChair', x: 6.0, d: -1.94, width: 0.46, faces: '-x' },
-  // Both places at the kitchen table, with the knees under the cloth.
-  { room: 'kitchen', name: 'bench', x: 2.985, d: -4.92, width: 0.68, faces: '-x', pitch: 0.28 },
-  { room: 'kitchen', name: 'kitchenStool', x: 2.26, d: -4.3, width: 0.68, faces: '-d', pitch: 0.28 },
+  // Around the kitchen table, with the knees under the cloth.
+  { room: 'kitchen', name: 'bench', x: 2.99, d: -4.5, width: 1.02, faces: '-x', pitch: 0.28, aim: 5 },
+  { room: 'kitchen', name: 'windowBench', x: 2.52, d: -4.95, width: 0.68, faces: 'd', pitch: 0.28, aim: 5 },
+  { room: 'kitchen', name: 'trestle', x: 2.2, d: -4.56, width: 0.68, faces: 'x', pitch: 0.28, aim: 5 },
+  { room: 'kitchen', name: 'kitchenStool', x: 2.54, d: -4.02, width: 0.68, faces: '-d', pitch: 0.28, aim: 5 },
 ]
 // Lie with the head on the pillow, looking a little towards the cat or the
 // window. Nyusha keeps the near side of her bed.
