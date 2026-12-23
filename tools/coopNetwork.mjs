@@ -5,10 +5,11 @@ import { EventEmitter } from 'node:events'
 
 // Enough of an MQTT server for the walk, with everything that passes through
 // it. `down` refuses connections, `deaf` swallows everything without a word,
-// and `limit` passes on only so many messages a second from each connection.
+// `limit` passes on only so many messages a second from each connection, and
+// `queue` is how long somebody new waits to be let in.
 export function townSquare({ pieces = false, delay = 1, limit = Infinity } = {}) {
   const topics = new Map(), overheard = [], sockets = new Set()
-  const square = { overheard, topics, sockets, down: false, deaf: false, opened: 0, dropped: 0, delay, limit,
+  const square = { overheard, topics, sockets, down: false, deaf: false, opened: 0, dropped: 0, delay, limit, queue: 0,
     fail() {
       square.down = true
       for (const socket of [...sockets]) socket.close()
@@ -43,7 +44,7 @@ export function townSquare({ pieces = false, delay = 1, limit = Infinity } = {})
       do size += (bytes[at] & 127) * 128 ** (at - 1)
       while (bytes[at++] & 128)
       assert.equal(bytes.length, at + size)
-      if (kind === 0x10) return this.receive(Uint8Array.of(0x20, 2, 0, 0))
+      if (kind === 0x10) return void setTimeout(() => this.receive(Uint8Array.of(0x20, 2, 0, 0)), square.queue)
       if (kind === 0xc0) return this.receive(Uint8Array.of(0xd0, 0))
       const start = kind === 0x30 ? at : at + 2
       const end = start + 2 + bytes[start] * 256 + bytes[start + 1]
