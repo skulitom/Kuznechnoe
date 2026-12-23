@@ -15,12 +15,14 @@ import { stairPaint } from './stairPaint.js'
 import { stopArtwork } from './stopArtwork.js'
 import { wallPaint } from './substationWall.js'
 import { tiledFloor } from './sunPrint.js'
+import { brownPaint, marksPaint, mosaicPaint, panesPaint, plinthPaint } from './tiledPaint.js'
 import { frontPrint, volcanoPrint } from './volcanoPrint.js'
 import { yardShadows } from './yardShadows.js'
 
 // Every painter that is marked with `away` from sheet.js, by the same name.
 export const painters = {
   fabrics, textiles, wetPatterns,
+  brownPaint, marksPaint, mosaicPaint, panesPaint, plinthPaint,
   driveMask, everestPrint, floorShade, frontPrint, gastronomPrint, granite, grocerFloorPrint,
   groceryPrint, grocerPrint, hallFloor, milkaPrint, pharmacyPrint, planterPaint, sandMap,
   stairPaint, stopArtwork, tiledFloor, volcanoPrint, wallPaint, yardShadows,

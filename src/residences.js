@@ -2,7 +2,6 @@ import { pioneerHomes, pionerEaves } from './pioneerHomes.js'
 import { house23, house23Front } from './house23.js'
 import { bathhouse } from './bathhouse.js'
 import { wingId, upperOutline } from './novostroyekPlan.js'
-import { yardOpening, gableOpening } from './stairPlan.js'
 import { brickWing } from './novostroyekWing.js'
 import { schoolRow, schoolRoof } from './schoolHomes.js'
 import { schoolVents, schoolWing } from './stadium.js'
@@ -82,7 +81,7 @@ export function residences({
   const steps = landings()
   const enclosedBalconies = []
   const pioneer = pioneerHomes({ scene, assets, rod, solid, steps, Batch })
-  const east = eastHomes(scene, assets, rod, steps)
+  const east = eastHomes(scene, assets, rod, steps, surface, Batch)
   const court = courts(scene, assets, rod, steps)
   const west = westHomes(scene, assets, rod, steps)
   const bricks = new Batch(),
@@ -252,13 +251,10 @@ export function residences({
         })
         continue
       }
-      // The south stairwell replaces the entire centre panel, including its windows.
-      const openBay = id === wingId && doors[0]?.node === 28
-      const flatWindow = id === wingId && (yardOpening(side, base) || gableOpening(side, base))
       // The doors of the open shops are real openings in the wall.
       const open = shopFronts.filter(({ plan }) => plan.id === id && plan.corner[0] === x && plan.corner[1] === z)
       const ownDoor = new Set(doors.filter(d => open.some(({ plan }) => d.u > plan.along + plan.door.opening.left && d.u < plan.along + plan.door.opening.right)))
-      const gaps = flatWindow ? [{ ...flatWindow, top: flatWindow.head }] : open.map(({ plan: { along, sill, door: { opening } } }) => ({
+      const gaps = open.map(({ plan: { along, sill, door: { opening } } }) => ({
         left: along + opening.left, right: along + opening.right, sill, top: sill + opening.top,
       }))
       const course = open.length ? 1.19 : pitch
@@ -267,9 +263,6 @@ export function residences({
           ground: at(plan.along + plan.door.entry.x + 3, 0.4), scene, surface, Batch, local, box, rod, steps, roof: tops.roof, angle, base, porchLight,
         }))
       }
-      // At the last rear corner of number 4 the second-floor loggia
-      // and living room look out through the same openings from both sides.
-      const rearFlat = id === wingId && x === 1220.5 && z === 100
       if (school && x === 951 && z === -478.1) {
         solid.face(face(0, L, bottom, floor + .025), 0x85817a)
         schoolWing({ L, box, face, bricks, image, eaves, floor, pitch })
@@ -279,27 +272,18 @@ export function residences({
         schoolWall(side, { bottom, ground: at, box, rod, local, face, image, bricks, solid, shadow, steps, angle, base, porchLight })
         continue
       }
-      const strips = openBay ? [[0, doors[0].u - 1.47], [doors[0].u + 1.47, L]] : [[0, L]]
-      for (const [l, r] of strips) {
+      // Number 4 on Novostroyek brings its own walls, see tiledBlock.js.
+      if (id !== wingId) {
         const plinth = id === house23 ? 0x894733 : 0x85817a
-        pierced(l, r, bottom, floor + 0.025, gaps.filter(g => g.sill < floor).map(g => ({ ...g, top: Infinity })), (...at) => solid.face(face(...at), plinth))
-        const a = repeat * l / L, b = repeat * r / L
-        const own = rearFlat ? [[0.34, 2.99], [3.85, 5.89]].map(([left, right]) => ({ left, right, sill: 5.51, top: 6.91 })) : gaps
-        if (own.length && own.every(g => g.left > l && g.right < r)) {
-          pierced(l, r, floor, eaves, own, (left, right, lo, hi) => {
+        pierced(0, L, bottom, floor + 0.025, gaps.filter(g => g.sill < floor).map(g => ({ ...g, top: Infinity })), (...at) => solid.face(face(...at), plinth))
+        if (gaps.length) {
+          pierced(0, L, floor, eaves, gaps, (left, right, lo, hi) => {
             const s = repeat * left / L, t = repeat * right / L
             const y = (lo - floor) / course, top = (hi - floor) / course
             finish.face(face(left, right, lo, hi), tint, [s, y, t, y, t, top, s, top])
           })
-          if (rearFlat) for (const { left, right, sill, top } of own) {
-            const mid = (left + right) / 2, width = right - left
-            // Stop at the plaster. The curtains hang close behind these frames.
-            for (const end of [left, right]) box(end, 6.21, -0.005, 0.074, 1.44, 0.17, 0xd0cec5)
-            for (const h of [sill, top]) box(mid, h, 0.0175, width + 0.12, 0.078, 0.215, 0xe2ded6)
-            for (const i of [-1, 1]) box(mid + width * i / 6, 6.21, 0, 0.045, 1.41, 0.061, 0xe2ded6)
-          }
         } else if (oldFinish.has(id)) oldPlaster(oldFinish.get(id), { L, low: floor, high: eaves, local, concrete, solid })
-        else finish.face(face(l, r, floor, eaves), tint, [a, 0, b, 0, b, v, a, v])
+        else finish.face(face(0, L, floor, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
       }
       const over = pitched ? 0.48 : 0.14
       box(L / 2, eaves - 0.035, over * 0.38, L + over * 2, 0.19, over * 1.32, roof)
@@ -324,12 +308,12 @@ export function residences({
         continue
       if (
         east.decorate({
-          openBay,
-          rearFlat,
-          flatWindow,
           apron,
           concrete,
           id,
+          x,
+          z,
+          bottom,
           L,
           angle,
           doors,

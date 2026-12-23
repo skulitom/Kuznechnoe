@@ -16,18 +16,23 @@ import {
   back,
   flights,
   halfWidth,
+  ceiling,
+  stairLights,
 } from './stairPlan.js'
 
 const maroon = 0x733d32,
   iron = 0x252122,
   enamel = 0xeee2cf,
   cement = 0x948c81
+const cream = [1300, 1034, 728, 128]
 const concrete = [768, 1024, 512, 512],
   paving = [0, 1024, 768, 512],
   plaster = [1280, 1024, 768, 512]
-const white = [1728, 768, 320, 256]
 const gap = 0.105
-const ceiling = 15.286
+// Floors and side walls stop short of the tiled front, which ends at d = 0.
+const skin = 0.03
+// The walls go on past the top landing to the last panel joint.
+const headwall = 5.5 * pitch
 function group(parent, x = 0, y = 0, d = 0) {
   const g = new T.Group()
   g.position.set(x, y, -d)
@@ -178,29 +183,6 @@ function porch(parts) {
   for (const side of [-1, 1]) {
     box(x + side * (width / 2 + 0.021), height / 2, 0.015, 0.042, height, 0.257, 0x53332c)
     box(x + side * (width / 2 + 0.058), height / 2, -0.041, 0.04, height, 0.03, 0x918576)
-    // Pale mosaic facing and relief blocks on the plinth.
-    for (let j = 0; j < 3; j++) {
-      face([768, 1536, 512, 512], side * (2.114 + j * 1.088), 0.32, -0.103, 1.088, 1.14)
-      for (let i = 0; i < 2; i++) {
-        const u = side * (1.842 + j * 1.088 + i * 0.544)
-        for (let k = 0; k < 4; k++) {
-          if ((j === 1 || (j === 0 && i === 1) || (j === 2 && i === 0)) && k !== 3) continue
-          face(white, u, 1.182 + k * 0.58, -0.073, 0.544, 0.58)
-        }
-      }
-    }
-    const cx = side * 3.202
-    for (const dir of [-1, 1]) {
-      for (let j = 0; j < 3; j++) face(white, cx + 0.954 * dir, 1.182 + 0.58 * j, -0.073, 0.268, 0.58)
-      face([640, 1856, 128, 192], cx + 0.407 * dir, 1.76, -0.061, 0.816, 1.65)
-      box(cx + 0.823 * dir, 1.762, -0.079, 0.062, 1.735, 0.113, 0xb9bcb0)
-      box(cx, 1.76 + dir * 0.837, -0.088, 1.688, 0.072, 0.104, 0xb9bcb0)
-    }
-    box(cx, 1.76, -0.088, 0.078, 1.67, 0.097, 0xc1c5b8)
-    if (side > 0) box(cx, 2.09, -0.091, 1.623, 0.057, 0.081, 0xb6ad94)
-    box(cx, 0.904, -0.117, 1.794, 0.064, 0.249, 0xcfc8bb)
-    box(cx, 0.862, -0.073, 3.266, 0.043, 0.093, 0x918376)
-    box(cx, 3.188, -0.026, 3.266, 0.046, 0.151, 0x7a7971)
   }
   box(x, height + 0.047, 0.02, width + 0.141, 0.094, 0.206, 0x958c7b)
   box(x, 0.008, 0, width, 0.026, 0.254, 0x564944)
@@ -253,8 +235,9 @@ function porch(parts) {
   top([1216, 768, 512, 256], x, 0.023, -0.412, 0.67, 0.45)
 }
 
-function landingWindows(parts) {
-  const { box, face, panel } = parts
+// The brown tiles outside belong to the front in tiledBlock.js. Fit the frames
+// into its openings and plaster the wall behind them.
+function landingWindows(outside, inside) {
   const pane = new T.MeshBasicMaterial({
     color: 0x9bb8b6,
     side: T.DoubleSide,
@@ -262,36 +245,45 @@ function landingWindows(parts) {
     depthWrite: false,
     opacity: 0.195,
   })
-  for (let n = 1; n <= 4; n++) {
-    const base = n * pitch
-    const lower = base + 0.789,
-      upper = base + 2.45
-    const start = n === 1 ? 2.67 : base - pitch + 2.45
-    const strip = (a, b) => {
-      box(0, (a + b) / 2, 0.06, 3.14, b - a, 0.17, maroon)
-      face([1216, 480, 832, Math.min(284, (b - a) * 232)], 0, (a + b) / 2, -0.029, 3.14, b - a)
-      face([1280, 1260, 768, 260], 0, (a + b) / 2, 0.148, 3.04, b - a, 0, 1)
+  const post = -0.245
+  for (const { low, high, half } of stairLights) {
+    const y = (low + high) / 2, h = high - low
+    // Old cream paint on both faces, each lit from its own side.
+    for (const [parts, d, color] of [[outside, 0.116, 0xd6cdb6], [inside, 0.142, enamel]]) {
+      const { box } = parts
+      for (const sign of [-1, 1]) {
+        box(sign * (half - 0.02), y, d, 0.056, h, 0.026, color)
+        box(0, y + sign * (h / 2 - 0.02), d, 2 * half, 0.056, 0.026, color)
+      }
+      box(post, y, d, 0.062, h, 0.026, color)
+      // The narrow light opens. Its sash stands a little proud.
+      const l = -half + 0.03, r = post - 0.02
+      for (const u of [l, r]) box(u, y, d + (parts === inside ? 0.014 : -0.012), 0.034, h - 0.1, 0.02, color)
+      for (const sign of [-1, 1]) box((l + r) / 2, y + sign * (h / 2 - 0.062), d + (parts === inside ? 0.014 : -0.012), r - l, 0.034, 0.02, color)
     }
-    strip(start, lower)
-    if (n === 4) strip(upper, 15.29)
-    const y = (lower + upper) / 2,
-      h = upper - lower
-    for (const i of [-1, 1]) {
-      box(i * 1.438, y, 0.061, 0.274, h, 0.17, maroon)
-      face([1216, 0, 75, 456], i * 1.438, y, -0.029, 0.274, h)
-      box(i * 1.39, y, 0.163, 0.235, h, 0.037, 0x829f91)
-    }
-    for (let j = -2; j <= 2; j++) box(j * 0.646, y, 0.088, 0.064, h, 0.127, enamel)
-    for (const Y of [lower + 0.03, upper - 0.036, upper - 0.389]) box(0, Y, 0.089, 2.65, 0.067, 0.13, enamel)
-    box(0, lower, 0.059, 2.845, 0.067, 0.545, 0xc7bba1)
-    panel(pane, [
-      [-1.29, lower, 0.078],
-      [1.29, lower, 0.078],
-      [1.29, upper, 0.078],
-      [-1.29, upper, 0.078],
-    ])
+    inside.box(post - 0.02, y - 0.1, 0.172, 0.018, 0.09, 0.02, 0x8b8577)
+    inside.box(0, low - 0.012, 0.175, 2 * half + 0.09, 0.03, 0.08, 0xd9d0bb)
+    outside.panel(pane, [[-half, low, 0.128], [half, low, 0.128], [half, high, 0.128], [-half, high, 0.128]])
   }
-  for (const sign of [-1, 1]) box(sign * 1.535, 8.92, 0.033, 0.079, 12.48, 0.149, 0x8b7063)
+  // Green to the shoulder and cream above, storey by storey, then cream only.
+  const d = 0.156
+  for (let n = 0; n <= 5; n++) {
+    const from = n ? n * pitch : 2.67, to = Math.min((n + 1) * pitch, ceiling)
+    const [x, y, w, h] = n === 5 ? cream : plaster, tall = n === 5 ? to - from : pitch
+    const holes = stairLights.filter(({ low, high }) => high > from && low < to)
+    const put = (l, r, lo, hi) => inside.face(
+      [x + (0.5 - r / 3.04) * w, y + (1 - (hi - (n === 5 ? from : n * pitch)) / tall) * h, ((r - l) / 3.04) * w, ((hi - lo) / tall) * h],
+      (l + r) / 2, (lo + hi) / 2, d, r - l, hi - lo, 0, 1)
+    let start = from
+    for (const { low, high, half } of holes) {
+      const lo = Math.max(low, from), hi = Math.min(high, to)
+      if (lo > start) put(-halfWidth, halfWidth, start, lo)
+      put(-halfWidth, -half, lo, hi)
+      put(half, halfWidth, lo, hi)
+      start = hi
+    }
+    if (to > start) put(-halfWidth, halfWidth, start, to)
+  }
 }
 
 // Fit each closed flat door to its wall. u runs across the leaf as seen
@@ -428,7 +420,7 @@ function landing(parts, n) {
         box(sign * (halfWidth - 0.018), level + 0.059, (l + r) / 2, 0.032, 0.117, r - l, 0x49453e)
     }
   }
-  slab(0, front, y)
+  slab(skin, front, y)
   slab(rear, back, h)
   for (const sign of [-1, 1]) {
     const x = sign * halfWidth
@@ -469,16 +461,21 @@ function landing(parts, n) {
     if (n === 0) {
       const fill = (l, r, bottom, top) =>
         box(sign * (halfWidth + 0.067), (bottom + top) / 2, (l + r) / 2, 0.124, top - bottom, r - l, 0x8ca999)
-      if (sign === -1) fill(0, back, -1.07, 15.51)
+      if (sign === -1) fill(skin, back, -1.07, headwall)
       else {
-        fill(0, jambs[0], -1.07, 15.51)
-        fill(jambs[1], back, -1.07, 15.51)
+        fill(skin, jambs[0], -1.07, headwall)
+        fill(jambs[1], back, -1.07, headwall)
         fill(jambs[0], jambs[1], -1.07, flatLevel)
-        fill(jambs[0], jambs[1], flatLevel + flatEntry.height, 15.51)
+        fill(jambs[0], jambs[1], flatLevel + flatEntry.height, headwall)
       }
     }
   }
-  if (!n) box(0, 7.71, back + 0.067, width, 15.836, 0.127, 0x829d8e)
+  if (!n) {
+    box(0, headwall / 2 - 0.1, back + 0.067, width, headwall + 0.2, 0.127, 0x829d8e)
+    // Cream plaster closes the walls above the last flight.
+    for (const sign of [-1, 1])
+      face(cream, sign * (halfWidth + 0.002), (4.9 * pitch + ceiling) / 2, back / 2, back, ceiling - 4.9 * pitch, -sign, 0)
+  }
   face(plaster, 0, h + pitch / 2, back, width, pitch)
   // Looking in from the stairs, one flat on each side and one straight ahead.
   const sideDoor = rear + 0.895
@@ -602,7 +599,7 @@ function vestibule(parts) {
       box(-1.35, h - 0.032, d - 0.057, 0.015, 0.04, 0.094, enamel)
       rod([-1.35, h - 0.039, d + 0.094], [-1.327, h - 0.039, d + 0.094], 0.014, iron)
     }
-  box(0, ceiling + 0.088, back / 2, 3.15, 0.176, back, 0xe6ddc7)
+  box(0, ceiling + 0.088, (skin + back) / 2, 3.15, 0.176, back - skin, 0xe6ddc7)
   // Guard the space over the last return flight at the fifth floor.
   for (let i = 0; i <= 9; i++) {
     const x = -0.13 - i * 0.15
@@ -619,7 +616,9 @@ export function stairwell(scene, surface, preparePatterns = false) {
   const door = metalDoor(root, map)
   const outside = kit(group(root), map)
   porch(outside)
-  landingWindows(outside)
+  const hall = group(root)
+  const inside = kit(hall, map, true)
+  landingWindows(outside, inside)
   outside.finish()
   // A single small pool under the canopy. It reaches the moving leaf
   // in world space without adding another scene-wide point light.
@@ -656,8 +655,6 @@ export function stairwell(scene, surface, preparePatterns = false) {
         )
     }
   })
-  const hall = group(root)
-  const inside = kit(hall, map, true)
   vestibule(inside)
   for (let n = 0; n < 5; n++) landing(inside, n)
   for (let n = 0; n < flights; n++) flight(inside, n)
@@ -679,6 +676,13 @@ export function stairwell(scene, surface, preparePatterns = false) {
   shades.box(1.54, 1.62, 8.07, 2.22, 1.52, 0.04, 0xffffff)
   shades.box(4.75, 1.62, 8.07, 2.81, 1.52, 0.04, 0xffffff)
   shades.finish()
+  // The same for the stair windows once the whole stairwell is put away.
+  const far = group(root)
+  const blinds = batch(far)
+  for (const { low, high, half } of stairLights) blinds.box(0, (low + high) / 2, 0.17, 2 * half + 0.04, high - low + 0.04, 0.02, 0xffffff)
+  blinds.finish()
+  const dusk = far.children[0].material
+  dusk.userData.cabin = true
   const tint = distant.children[0].material
   tint.userData.cabin = true
   let updateFlat
@@ -694,6 +698,8 @@ export function stairwell(scene, surface, preparePatterns = false) {
     door.rotation.y = stairDoor.rotation(state)
     const dist = eye.distanceToSquared(root.position)
     hall.visible = dist < 130 ** 2
+    far.visible = !hall.visible
+    if (far.visible) dusk.color.setHex(state.timeOfDay === 'night' ? 0xe8c795 : state.timeOfDay === 'evening' ? 0xc9b48f : 0x5f6f68)
     leaf.rotation.y = apartmentDoor.rotation(state)
     flat.visible = dist < 48 ** 2
     distant.visible = !flat.visible

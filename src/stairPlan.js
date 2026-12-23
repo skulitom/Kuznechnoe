@@ -15,6 +15,13 @@ export const pitch = 2.895,
   rise = pitch / 16
 export const flights = 9,
   lastStep = flights * 8
+export const ceiling = 15.7
+// Two small windows light each storey, one low over the half landing and one
+// high, at even heights up the brown panel. A last one lights the top floor.
+export const stairLights = Array.from({ length: 9 }, (_, i) => {
+  const low = pitch + 0.21 + (i * pitch) / 2
+  return { low, high: low + 0.93, half: 0.685 }
+})
 const c = Math.cos(stairBay.angle),
   sn = Math.sin(stairBay.angle)
 
@@ -128,7 +135,7 @@ export function stairCeiling(x, z, step) {
     const h = underLintel(u - halfWidth, -w - flatDepth) ? flatEntry.height : flatHeight
     return stairBay.sill + flatStep * rise + h
   }
-  return stairBay.sill + Math.min(15.28, stairStep(x, z, step) * rise + pitch - 0.37)
+  return stairBay.sill + Math.min(ceiling - 0.006, stairStep(x, z, step) * rise + pitch - 0.37)
 }
 export function stairBlocked(x, z, s, step = s.stairStep || 0) {
   const p = stairLocal(x, z)

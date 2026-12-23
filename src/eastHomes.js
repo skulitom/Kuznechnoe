@@ -4,6 +4,9 @@ import { terraces } from './terracePlan.js'
 import { panels, photoPlane } from './projection.js'
 import { doorParts } from './doorParts.js'
 import { panelBlocks } from './panelBlocks.js'
+import { tiledBlock } from './tiledBlock.js'
+import { eaves as tiledEaves } from './tiledPlan.js'
+import { wingId } from './novostroyekPlan.js'
 import { railHomes } from './railHomes.js'
 import { yubileynaya } from './yubileynaya.js'
 import { gagarina } from './gagarina.js'
@@ -23,7 +26,7 @@ export const easternHeights = new Map([
   [138475042, 6.8],
   [138475038, 7.02],
   [223392936, 6.98],
-  [17857373, 15.98],
+  [wingId, tiledEaves],
   [166152622, 15.96],
   [166152623, 15.96],
   [40810477, 15.92],
@@ -41,11 +44,12 @@ export const rect = (x, y, r, b) => [
   [x, b],
 ]
 const metal = 0x515153
-export function eastHomes(scene, assets, rod, steps) {
+export function eastHomes(scene, assets, rod, steps, canvas, Batch) {
   const schoolSkin = panels(scene, assets.schoolwork)
   const terraceSkin = panels(scene, assets.terraces)
   const four = panels(scene, assets.endwall)
   const skin = panels(scene, assets.eastwork)
+  const tiled = tiledBlock({ scene, surface: canvas, Batch })
   function surface(id, coords, point, n = 4, m = 3, glass) {
     const cell = tiles.indexOf(id)
     if (cell < 0) throw Error('Unknown street photograph')
@@ -140,7 +144,8 @@ export function eastHomes(scene, assets, rod, steps) {
     else if (id === 23984016) tradingBlock(data, terraceSkin)
     else if (terraces.has(id)) terraceHomes(data, terraceSkin)
     else if (id === 75039773) yubileynaya(data, four, steps)
-    else if (id === 175525466 || id === 69713250 || id === 17857373) panelBlocks(data)
+    else if (id === wingId) tiled.wall(data)
+    else if (id === 175525466 || id === 69713250) panelBlocks(data)
     else if (id === 138475045 || id === 138475048 || id === 138475042 || id === 138475038 || id === 223392936)
       railHomes(data)
     else gagarina(data, steps)
@@ -152,6 +157,7 @@ export function eastHomes(scene, assets, rod, steps) {
     surface,
     finish: () => {
       skin.finish()
+      tiled.finish()
       // Across the valley, the thin terrace cladding and wall can round
       // to the same depth. Bias the printed surface, leaving the masonry
       // in place where stairs and railings run behind other buildings.

@@ -3007,7 +3007,6 @@ import { cells } from '../src/flatFabrics.js'
 import { textileCells } from '../src/flatTextiles.js'
 import { tileCells } from '../src/flatTiles.js'
 import { batch } from '../src/shopBatch.js'
-import { panelBlocks } from '../src/panelBlocks.js'
 import { blockedByVisitor, loopOffset, nearTV, picture, tvProjection } from '../src/television.js'
 import { apartment } from '../src/apartment.js'
 import { stairwell } from '../src/stairwell.js'
@@ -3192,15 +3191,6 @@ test('the cactus bedroom looks through all three panes and the end wall above th
     assert.ok(Math.abs(x - halfWidth - outside) < 0.015)
     assert.ok(Math.abs(-z - flatDepth - d - sign * width / 2) < 0.001)
   }
-  // The photographic cladding and projecting panel joints must also leave the view clear.
-  const clear = (a, b, lo, hi) => b <= left + 0.05 || a >= right - 0.05 || hi <= sill + 0.05 || lo >= head - 0.05
-  const skip = () => {}
-  panelBlocks({
-    ...side, L: side.length, id: wingId, eaves: 15.98, forward: true, flatWindow,
-    shadow: skip, tube: skip, image: skip,
-    wall: (_, corners, u, w, a, b) => assert.ok(clear(u, u + w, a, b)),
-    box: (u, y, z, w, h) => assert.ok(clear(u - w / 2, u + w / 2, y - h / 2, y + h / 2)),
-  })
   const group = new THREE.Group()
   apartment(group, () => new THREE.Texture())
   group.updateMatrixWorld()
