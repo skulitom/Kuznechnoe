@@ -609,11 +609,22 @@ def inventory(mobile=False):
     p.evaluate("location.hash='walk=61.12246520,29.88209237,21.0032,12,60,2'")
     p.wait_for_function("['rockets','sparklers'].includes(JSON.parse(render_game_to_text()).shop.action)")
     assert not bar()
+    # The bar goes away by itself after a moment, so everything on it is read at once.
+    p.evaluate('''() => {
+        const belt = document.querySelector('#belt'), all = selector => [...belt.querySelectorAll(selector)]
+        const watch = new MutationObserver(() => {
+            if (!belt.classList.contains('show')) return
+            watch.disconnect()
+            window.beltSeen = [all('[data-item]').map(b => b.dataset.item), all('em').map(e => e.textContent)]
+        })
+        watch.observe(belt, { attributes: true })
+    }''')
     use('#shopDoor')
     step(300)
-    assert bar() == ['lens', 'rockets', 'sparklers'] and held() in ('rockets', 'sparklers'), (bar(), held())
-    assert p.locator('#belt em').all_inner_texts() == ['+6', '+6']
     shot('mobile-bar' if mobile else 'bar')
+    seen = p.evaluate('window.beltSeen')
+    assert seen == [['lens', 'rockets', 'sparklers'], ['+6', '+6']], seen
+    assert held() in ('rockets', 'sparklers'), held()
     p.wait_for_selector('#belt.show', state='detached')
     if mobile:
         use('#bagButton')
