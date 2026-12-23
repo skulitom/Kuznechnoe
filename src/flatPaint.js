@@ -4,7 +4,6 @@ import { away } from './sheet.js'
 export const cloth = {
   oak: [0, 0, 0.5, 0.5],
   cherry: [0.5, 0, 0.25, 0.5],
-  drape: [0.75, 0, 0.25, 0.5],
   painting: [0.5, 0.75, 0.25, 0.25],
   lace: [0.75, 0.75, 0.25, 0.125],
 }
@@ -48,10 +47,6 @@ export function flatPaint(surface) {
       g.moveTo(x, y)
       g.quadraticCurveTo(x + 8, y + 35, x, y + rand() * 170)
       g.stroke()
-    }
-    for (let i = 0; i < 256; i++) {
-      const q = 0.86 + 0.1 * Math.sin(i * 0.193) + 0.04 * Math.cos(i * 0.37)
-      fill(768 + i, 0, 1, 512, 'rgb(' + [255 * q, 225 * q, 201 * q] + ')')
     }
 
     const sky = g.createLinearGradient(0, 768, 0, 1024)

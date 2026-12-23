@@ -19,8 +19,8 @@ const enamel = 0xfff7df, brass = 0xd69a45, iron = 0x393334, skirting = 0xb27c4c,
   birch = 0xc18851, plaster = 0xefe1bb, steel = 0xa5adae
 const half = Math.PI / 2
 // Wallpaper by room. Both sides of a partition keep their own colour.
-const papers = { hall: 0xe5d8bf, passage: 0xbca492, toilet: 0xe2c698, living: 0xc7d5cc, cactus: 0xf2ddd6, nyusha: 0xcfe0d3,
-  computer: 0xf3e0b0, kitchen: 0xdde6bd }
+const papers = { hall: 0xe0dcc6, passage: 0xbca492, toilet: 0xe2c698, living: 0xcfdcd6, cactus: 0xf2ddd6, nyusha: 0xcfe0d3,
+  computer: 0xf3e6cb, kitchen: 0xdde6bd }
 
 // Papers by relief, as the shader sees their hue: green and blue over red.
 // The batch shades box faces a touch warm, which takes 2.5% off the blue.
@@ -78,7 +78,7 @@ function lighting(material, lights) {
         else shade*=.8+.2*smoothstep(.0,.25,max(side,ends));
         if(p.y<.04) shade*=texture2D(shadeMap,(vec2(30.,202.)+p.xz*34.)/vec2(256.,512.)).r;
         #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
-        // Raised wallpapers, told apart by the hue of the paper: pearly flakes
+        // Raised wallpapers, told apart by the hue of the paper: fine squiggles
         // in the hall, combed swirls in Nyusha's room, a woven grid by the
         // cacti, brown grit in the passage and a faint relief elsewhere. Painted wood stays smooth.
         vec2 hue=vColor.gb/max(vColor.r,.001);
@@ -95,8 +95,8 @@ function lighting(material, lights) {
             float fine=texture2D(shadeMap,wallUV*1.37).g, grit=.6*texture2D(shadeMap,wallUV*.83).g+.4*texture2D(shadeMap,wallUV*.47+.37).g;
             shade*=1.2-.3*smoothstep(.2,.75,fine)-.3*smoothstep(.4,.72,grit);
           } else {
-            vec2 fine=relief==2. ? vec2(1.5,.8) : vec2(1.3);
-            float depth=relief==1. ? .3 : relief==2. ? .27 : .07;
+            float fine=relief==2. ? .62 : 1.3;
+            float depth=relief==1. ? .24 : relief==2. ? .3 : .06;
             shade*=1.+depth*(texture2D(shadeMap,wallUV*fine).b-.5);
           }
         }
@@ -105,13 +105,16 @@ function lighting(material, lights) {
         if(!leftSide && p.z>1. && p.z<4.)
           reach=max(reach,p.x-3.45-.72*abs(p.z-${cactusWindow.d}));
         float sky=smoothstep(0.,3.1,reach)*flatDay;
-        float glow=.88+.13*cos(2.02*(p.x-1.6))+.06*cos(2.8*p.z);
-        vec3 warm=vec3(1.11,.96,.83)*glow;
+        float glow=.92+.1*cos(2.02*(p.x-1.6))+.05*cos(2.8*p.z);
+        // Yellow bulbs in the kitchen, bathroom and toilet, plainer light in
+        // the hall and the rooms along it.
+        float plain=max(smoothstep(-.655,-.585,p.z),.6*smoothstep(3.21,3.28,p.x));
+        vec3 warm=mix(vec3(1.11,.96,.83),vec3(1.1,1.035,.96),plain)*glow;
         // Fade inside the partition. A hard cutoff at the plaster face
         // alternates between both lighting levels as the camera moves.
         float balcony=p.z-${rooms.balcony[1]};
         if(!leftSide) warm*=mix(1.,.34,smoothstep(-.035,.035,balcony));
-        outgoingLight *= shade*(warm+sky*vec3(.54,.72,.96));
+        outgoingLight *= shade*(warm+sky*vec3(.38,.48,.62));
         #include <opaque_fragment>
       `)
   }
@@ -197,14 +200,15 @@ function bedroomWindow(kit, glass) {
   kit.drape('damask', [rail - 0.05, l - 0.27], [rail - 0.05, l + 0.05], 2.44, 0.8, { folds: 5, depth: 0.024 })
   const net = kit.sheer
   // Two lengths of net meet over the fixed pane, clear of the opening sash.
-  kit.drape('greek', [rail, l + 0.05], [rail, l + 0.75], 2.43, 0.3, { folds: 9, depth: 0.012, map: net })
-  kit.drape('greek', [rail + 0.012, l + 0.73], [rail + 0.012, d + mullion - 0.03], 2.43, 0.3, { folds: 9, depth: 0.012, map: net })
-  kit.drape('frill', [rail - 0.024, l - 0.06], [rail - 0.024, r + 0.06], 2.47, 2.265, { folds: 24, depth: 0.012, map: net, flare: 0 })
+  kit.drape('greek', [rail, l + 0.05], [rail, l + 0.75], 2.43, 0.3, { folds: 6, depth: 0.02, map: net })
+  kit.drape('greek', [rail + 0.012, l + 0.73], [rail + 0.012, d + mullion - 0.03], 2.43, 0.3, { folds: 6, depth: 0.02, map: net })
+  kit.drape('frill', [rail - 0.03, l + 0.04], [rail - 0.03, r - 0.07], 2.47, 2.272, { folds: 13, depth: 0.024, map: net, flare: 0, hem: 0.012 })
 }
 
 function shell(kit) {
   const { box, face, top, cylinder, oval, panel } = kit
   const glass = kit.glass = pane()
+  kit.papers = papers
   kit.sheer = new T.MeshBasicMaterial({ map: kit.weave, vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide })
   const head = flatEntry.height
   const [loungeLeft, loungeFront] = rooms.living
@@ -360,10 +364,21 @@ function shell(kit) {
       for (const q of [-1, 1]) piece(s * 0.025, 1.33, v + (q * reach) / 2, 0.009, 1.18, 0.022, 0xfaf8f2)
       face('reeds', leaf.hinge + s * 0.0245, 1.33, leaf.at + v, reach, 1.18, s, 0, 0xe8ece6)
     }
+    // The lounge door is made of narrow boards. All of them shine a little.
+    if (at === loungeFront) for (const s of [-1, 1]) for (let i = 1; i < 12; i++)
+      piece(s * 0.0226, 1.036, (leaf.swing * i * w) / 12, 0.002, 2.0, 0.005, 0xc9c4b8)
+    const spot = (u, y, q) => (leaf.vertical ? [leaf.at + q, y, leaf.hinge + u] : [leaf.hinge + u, y, leaf.at + q])
     for (const s of [-1, 1]) {
-      piece(s * 0.024, 0.966, 1.76 * v, 0.007, 0.141, 0.044, steel)
-      piece(s * 0.047, 0.968, 1.76 * v, 0.078, 0.038, 0.042, iron)
-      piece(s * 0.086, 0.968, 1.65 * v, 0.027, 0.03, 0.145, steel)
+      if (!glazed) {
+        const [gx, gy, gd] = spot(s * 0.0245, 1.1, v)
+        kit.label(kit.sheer, gx, gy, gd, w - 0.05, 1.8, leaf.vertical ? 0 : s, leaf.vertical ? s : 0, weaves.gloss)
+      }
+      // A steel plate with a round lever that points back at the hinge.
+      const q = 1.78 * v, way = -leaf.swing
+      piece(s * 0.0245, 0.975, q, 0.005, 0.165, 0.038, steel)
+      oval(...spot(s * 0.028, 0.925, q), 0.006, 0.013, 0.006, iron)
+      kit.tube([spot(s * 0.024, 1.005, q), spot(s * 0.058, 1.005, q), spot(s * 0.07, 1.005, q + way * 0.012), spot(s * 0.072, 1.004, q + way * 0.05), spot(s * 0.07, 1.001, q + way * 0.115)], 0.0095, 0xaab0b2, { metal: true })
+      oval(...spot(s * 0.07, 1.001, q + way * 0.115), 0.0095, 0.0095, 0.0095, 0xb4babc)
     }
   }
   kit.veils = []
@@ -376,16 +391,17 @@ function shell(kit) {
   // Bronze panels in the lounge, rust damask in the study and the printed
   // yellow curtains of the kitchen. Each is [cloth, folds, from, to, hem].
   for (const [x, d, w, panels] of [
-    [1.54, 7.94, 3, [['drape', 7, 0.02, 0.69, 0.05, 0xab8b60], ['drape', 7, 2.4, 3.08, 0.05, 0xab8b60]]],
+    [1.54, 7.94, 3, [['bronze', 7, 0.02, 0.69, 0.04], ['bronze', 7, 2.4, 3.08, 0.04]]],
     [4.98, -4.239, 2.5, [['brocade', 6, 3.72, 4.27, 0.045], ['brocade', 6, 5.7, 6.24, 0.045]]],
     [1.7, -5.175, 2.06, [['suns', 2, 0.76, 0.935, 0.36], ['suns', 9, 1.8, 2.73, 0.36]]],
   ]) {
-    const front = d < 0 ? 1 : -1
-    cylinder(x, 2.46, d, 0.018, w + 0.1, iron, 0, half)
-    for (const s of [-1, 1]) oval(x + s * (w / 2 + 0.06), 2.46, d, 0.034, 0.03, 0.03, iron)
+    // The rail of the lounge hangs right under the ceiling.
+    const front = d < 0 ? 1 : -1, rail = front < 0 ? 2.57 : 2.46
+    cylinder(x, rail, d, 0.018, w + 0.1, iron, 0, half)
+    for (const s of [-1, 1]) oval(x + s * (w / 2 + 0.06), rail, d, 0.034, 0.03, 0.03, iron)
     if (x !== 1.7) {
       // Plain tulle: to the floor in the lounge, to the desk in the study.
-      const net = d < 0 ? 2.255 : 2.56, low = d < 0 ? 0.835 : 0.07, h = 2.405 - low, y = low + h / 2
+      const net = d < 0 ? 2.255 : 2.56, low = d < 0 ? 0.835 : 0.07, h = rail - 0.055 - low, y = low + h / 2
       kit.label(sheer, x + net * 0.193, y, d - front * 0.068, net * 0.385, h, 0, front, prints.voile)
       kit.veils.push({ name: front < 0 ? 'living' : 'computer', map: sheer.map, x: x - net * 0.193, y,
         d: d - front * 0.068, w: net * 0.385, h, front, uv: prints.voile })
@@ -394,8 +410,8 @@ function shell(kit) {
       // Run the cloth so that its face looks into the room.
       const [u, v] = front > 0 ? [to, from] : [from, to]
       const width = Math.abs(to - from)
-      kit.drape(key, [u, d], [v, d], 2.43, hem, { folds, depth: 0.032, tint, part: key === 'suns' ? [0, Math.min(1, width * 1.07)] : [0, 1] })
-      for (let i = 0; i <= folds; i++) cylinder(from + (width * i) / folds, 2.445, d, 0.024, 0.009, iron, 0, half)
+      kit.drape(key, [u, d], [v, d], rail - 0.03, hem, { folds, depth: 0.032, tint, part: key === 'suns' ? [0, Math.min(1, width * 1.07)] : [0, 1] })
+      for (let i = 0; i <= folds; i++) cylinder(from + (width * i) / folds, rail - 0.015, d, 0.024, 0.009, iron, 0, half)
     }
   }
 }
