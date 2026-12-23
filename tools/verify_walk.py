@@ -560,7 +560,7 @@ with sync_playwright() as pw:
     ignore_real_mouse(page)
     page.goto(start)
     # A busy computer can take over half a minute.
-    page.wait_for_selector('#loading', state='detached', timeout=30000)
+    page.wait_for_selector('#loading', state='detached', timeout=95000)
     page.locator('#world').click(position={"x": 350, "y": 210})
     page.wait_for_function('!!document.pointerLockElement')
     # Sweep through the full turn in mouse samples, as a real swipe would.
