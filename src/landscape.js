@@ -3,6 +3,7 @@ import { inRailClearing, onRailApron } from './zelyonaya.js'
 import { isBroadleaf, onLanePlots, onPlotFloor } from './zelyonayaPlan.js'
 import { bendClearing, onBendPaving } from './railBendPlan.js'
 import { inCrossingYard } from './crossingYard.js'
+import { piece } from './sceneAssets.js'
 import { onPioneerPaving, hallMeadow } from './pioneerGreen.js'
 import { inCourt } from './fountainPlan.js'
 import { byYard } from './novYards.js'
@@ -1038,14 +1039,9 @@ function canopy(spruces, leaves, crowns = null) {
     const ctx = c.getContext('2d', { willReadFrequently: true })
     drawCrowns(ctx, crowns.image)
     ctx.translate(0, 512)
-    for (const [i, [x, w, stem]] of [
-      [0, 497, 248],
-      [1978, 459, 244],
-      [2445, 288, 132],
-      [2729, 412, 216],
-    ].entries()) {
-      const width = i === 2 ? 244 : 386
-      ctx.drawImage(spruces, x, 0, w, 1024, i * 512 + 256 - (stem / w) * width, 0, width, 510)
+    for (const [i, stem] of [248, 244, 132, 216].entries()) {
+      const width = i === 2 ? 244 : 386, part = piece('spruces', i, spruces), w = part[2]
+      ctx.drawImage(spruces, ...part, i * 512 + 256 - (stem / w) * width, 0, width, 510)
     }
     for (let i = 0; i < 4; i++) {
       ctx.save()

@@ -1,3 +1,4 @@
+import { piece } from './sceneAssets.js'
 import { awayWith } from './sheet.js'
 
 // Sheets that borrow a piece of one of the town's photographs. The workers can
@@ -193,16 +194,6 @@ export function fittingsPaint(surface, assets, plates) {
       g.font = 'bold ' + size + 'px Arial'
       g.fillText(str, 128, y, max)
     }
-    const photo = [
-      [624, 149, 53, 62],
-      [722, 132, 50, 65],
-      [805, 122, 54, 63],
-      [629, 263, 51, 57],
-      [728, 249, 50, 62],
-      [810, 239, 58, 65],
-      [476, 180, 42, 58],
-      [546, 165, 49, 53],
-    ]
     for (let i = 0; i <= notices; i++) {
       g.save()
       g.translate((i % cols) * 256, Math.floor(i / cols) * 192)
@@ -216,7 +207,7 @@ export function fittingsPaint(surface, assets, plates) {
         rect('#bdb5a6', 11, 12, 234, 171)
         rect('#4a443c', 14, 14, 228, 160)
         rect(trim, 19, 20, 218, 152)
-        g.drawImage(assets.school.image, ...photo[i % 8], 26, 27, 204, 138)
+        g.drawImage(assets.school.image, ...piece('school', i % 8, assets.school.image), 26, 27, 204, 138)
         dressWindow(g, rect, i)
         for (let j = 1; j < leaves; j++) {
           const x = 26 + (204 * j) / leaves
@@ -344,7 +335,7 @@ export function fittingsPaint(surface, assets, plates) {
         rect('#362f2c', 0, 0, 256, 192)
         for (const x of [11, 130]) {
           rect('#e5e1d6', x, 10, 115, 172)
-          g.drawImage(assets.school.image, ...photo[5], x + 10, 17, 95, 107)
+          g.drawImage(assets.school.image, ...piece('school', 5, assets.school.image), x + 10, 17, 95, 107)
           rect('#162b37bb', x + 10, 17, 95, 107)
           rect('#c1beb2', x + 9, 132, 97, 42)
           rect('#d8d6ce', x + 13, 134, 90, 38)

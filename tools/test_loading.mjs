@@ -251,7 +251,7 @@ function browser(t, sizes) {
   const before = {}
   const fake = {
     fetch: async url => ({ ok: true, blob: async () => ({ url }) }),
-    Image: class { set src(url) { this.naturalWidth = sizes[url] * 1000; this.naturalHeight = 1000; queueMicrotask(() => this.onload()) } },
+    Image: class { set src(url) { this.naturalWidth = sizes[url] * 1000; this.naturalHeight = 1000; queueMicrotask(() => sizes[url] ? this.onload() : this.onerror(new Error('unreadable'))) } },
     ImageData: class {},
     document: { createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: () => ({ data: [0] }) }) }) },
     createImageBitmap: async blob => blob.url ? new Promise(resolve => decoding.push({ url: blob.url, finish: () => {
@@ -314,6 +314,20 @@ test('early uploads make room, and a texture whose settings change is sent again
   await images.upload(renderer)
   assert.deepEqual(sent, ['a', 'b', 'later', 'c'])
   assert.deepEqual([a, b, later, c].map((x, i) => x.version - versions[i]), [1, 0, 0, 0])
+})
+
+test('a browser that cannot read an AVIF gets the WebP', async t => {
+  const { decoding, settle } = browser(t, { 'old.webp': 5, 'new.avif': 5 })
+  const images = pictures(72), batch = images.batch()
+  const [old] = [batch.load('old.avif'), batch.load('new.avif')]
+  await batch.ready()
+  await settle()
+  assert.equal(old.image.naturalWidth, 5000)
+  assert.deepEqual(decoding.map(d => d.url).sort(), ['new.avif', 'old.webp'])
+  assert.deepEqual(await old.userData.file, { url: 'old.webp' }, 'the workers get the readable one as well')
+  const broken = images.batch()
+  broken.load('neither.avif')
+  await assert.rejects(broken.ready(), /neither/)
 })
 
 test('one picture goes over in a pause, and one that is only cut out is never sent', async t => {

@@ -1,9 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
+import sharp from 'sharp'
 import * as T from 'three'
-import { packGrid } from './pagesAssets.mjs'
-import { channels, restoreGrid, texturePath } from '../src/sceneAssets.js'
+import { packData, packedPictures, print } from './pagesAssets.mjs'
+import { layouts, unpack } from '../src/dataPack.js'
+import { maskPath, masks, piece, pieceAt, pieces, texturePath } from '../src/sceneAssets.js'
 import { billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
 import { ridgeCulling, ridgeHorizon } from '../src/ridgeCulling.js'
 import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
@@ -55,25 +58,71 @@ test('batched timber keeps tapered branches, bark seams and outward faces', () =
   }
 })
 
-test('Pages restores signed heights and interleaved tree data byte for byte', () => {
-  for (const [words, stride] of [
-    [new Int16Array([-32768, 32767, -9, 0, 833, 833, -800]), channels.height],
-    [new Uint16Array([2, 0, 65535, 1, 65535, 0, 3, 45, 7]), channels.trees],
+test('Pages restores the terrain, the trees and the statue byte for byte', () => {
+  const words = (type, list) => Buffer.from(new type(list).buffer)
+  // Jumps over the whole range have to survive too.
+  const wild = Array.from({ length: 49 }, (_, i) => (i * 48271 * (i + 7) & 65535) - 32768)
+  const statue = Buffer.concat([
+    words(Uint32Array, [3]), words(Int16Array, [-9, 32767, 0, 5, -32768, 7, 1, 2, 3]),
+    words(Uint16Array, [2, 1, 0, 0, 2, 65535]), Buffer.from([0, 255, 130]),
+  ])
+  for (const [name, input] of [
+    ['height', words(Int16Array, wild)],
+    ['height', words(Int16Array, [-32768])],
+    ['trees', words(Uint16Array, [2, 0, 65535, 1, 65535, 0, 3, 45, 7])],
+    ['stonemason', statue],
+    ...Object.keys(layouts).map(name => [name, readFileSync(`public/geo/${name}.bin`)]),
   ]) {
-    const input = Buffer.from(words.buffer)
-    const packed = gunzipSync(packGrid(input, stride))
-    assert.deepEqual(Buffer.from(restoreGrid(packed, stride)), input)
-    assert.throws(() => restoreGrid(packed.subarray(1), stride), /Incomplete/)
+    const packed = gunzipSync(packData(name, input))
+    assert.ok(Buffer.from(unpack(name, packed)).equals(input), name)
+    assert.throws(() => unpack(name, packed.subarray(1)), /Incomplete/)
   }
-  assert.throws(() => restoreGrid(new Uint8Array(4), channels.trees), /Incomplete/)
+  assert.throws(() => unpack('trees', new Uint8Array(4)), /Incomplete/)
 })
 
 test('editing paths stay separate from the Pages build', () => {
   assert.equal(texturePath('ground', false), 'geo/ground.jpg')
   assert.equal(texturePath('ground', true), 'geo/ground.webp')
+  assert.equal(texturePath('ground', true, ['ground']), 'geo/ground.avif')
   assert.equal(texturePath('spruces', false), 'textures/spruces.png')
-  assert.equal(texturePath('spruces', true), 'textures/spruces.webp')
-  assert.equal(texturePath('pioner13', true), 'textures/pioner13.jpg')
+  assert.equal(texturePath('school', false), 'photos/school.jpg')
+  assert.equal(texturePath('foliage', true), 'textures/foliage.webp')
+  assert.equal(texturePath('pioner13', true, ['pioner13']), 'textures/pioner13.jpg')
+  for (const name of masks) assert.ok(existsSync('public/' + maskPath(name, false)), name)
+})
+
+test('painters cut the same parts out of a whole picture and out of a strip', async () => {
+  for (const name in pieces) {
+    const whole = await sharp('public/' + texturePath(name, false)).metadata()
+    const strip = { width: pieceAt(name, pieces[name].length) - 8 }
+    assert.notEqual(whole.width, strip.width)
+    let edge = 0
+    for (const [i, [x, y, width, height]] of pieces[name].entries()) {
+      assert.ok(x + width <= whole.width && y + height <= whole.height, name)
+      assert.deepEqual(piece(name, i, whole), [x, y, width, height])
+      const [left, top, ...size] = piece(name, i, strip)
+      assert.deepEqual([top, ...size], [0, width, height])
+      assert.ok(left >= edge && left + width <= strip.width, name)
+      edge = left + width
+    }
+  }
+})
+
+test('the build only uses packed pictures of the originals as they are now', async t => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs')
+  const root = mkdtempSync('.cache/packed-')
+  t.after(() => rmSync(root, { recursive: true }))
+  assert.deepEqual(packedPictures(root), [])
+  for (const dir of ['packed', 'public/textures']) mkdirSync(root + '/' + dir, { recursive: true })
+  for (const name of ['endwall', 'terraces', 'eastwork']) writeFileSync(`${root}/public/textures/${name}.jpg`, name)
+  for (const name of ['endwall', 'terraces']) writeFileSync(`${root}/packed/${name}.avif`, name)
+  const marks = Object.fromEntries(['endwall', 'terraces', 'eastwork'].map(name => [name, print(`${root}/public/textures/${name}.jpg`)]))
+  writeFileSync(root + '/packed/index.json', JSON.stringify(marks))
+  writeFileSync(root + '/public/textures/terraces.jpg', 'repainted')
+  const said = []
+  t.mock.method(console, 'warn', text => said.push(text))
+  assert.deepEqual(packedPictures(root), ['endwall'])
+  assert.deepEqual(said.map(text => text.split(' ')[0]), ['terraces', 'eastwork'])
 })
 
 test('culling keeps billboard attributes aligned and includes the tips of crowns', () => {

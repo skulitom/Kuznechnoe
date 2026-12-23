@@ -1,46 +1,80 @@
-import { readFile, writeFile, unlink, mkdir } from 'node:fs/promises'
+import { copyFile, readFile, writeFile, unlink, mkdir } from 'node:fs/promises'
+import { existsSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { places } from '../src/places.js'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import sharp from 'sharp'
-import { channels, restoreGrid, landscapeTextures, townTextures, texturePath } from '../src/sceneAssets.js'
+import { layouts, pack, unpack } from '../src/dataPack.js'
+import { landscapeTextures, maskPath, masks, pieceAt, pieces, townTextures, texturePath } from '../src/sceneAssets.js'
 
-// Separate low/high bytes of neighbouring differences so the repeated
-// sign bytes compress well. Check the actual round trip on each build.
-export function packGrid(input, stride) {
-  const length = input.length / 2
-  const packed = Buffer.alloc(input.length)
-  for (let i = 0, k = 0; i < stride; i++) {
-    let previous = 0
-    for (let j = i; j < length; j += stride, k++) {
-      const word = input.readUInt16LE(2 * j)
-      const delta = word - previous
-      packed[k] = delta
-      packed[k + length] = delta >> 8
-      previous = word
-    }
-  }
-  if (!input.equals(Buffer.from(restoreGrid(packed, stride)))) throw new Error('Terrain round trip failed')
-  return gzipSync(packed)
+// Check the actual round trip on each build.
+export function packData(name, input) {
+  const packed = pack(name, input)
+  if (!input.equals(Buffer.from(unpack(name, packed)))) throw new Error('Round trip failed: ' + name)
+  return gzipSync(packed, { level: 9 })
 }
 
+// Pictures packed by tools/pack_pictures.mjs, as long as nobody has changed the
+// originals since. A changed one is served as WebP until it is packed again.
+const print = file => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 16)
+export const original = (name, root = 'public') => join(root, texturePath(name, false))
+export function packedPictures(root = '.') {
+  const list = join(root, 'packed/index.json')
+  if (!existsSync(list)) return []
+  return Object.entries(JSON.parse(readFileSync(list, 'utf8'))).filter(([name, mark]) => {
+    const fresh = existsSync(join(root, 'packed', name + '.avif')) && print(original(name, join(root, 'public'))) === mark
+    if (!fresh) console.warn(`${name} has changed. Run node tools/pack_pictures.mjs ${name} to make its download smaller again.`)
+    return fresh
+  }).map(([name]) => name)
+}
+export { print }
+
+// Cut the needed parts out of a picture and put them side by side.
+async function strip(name, source) {
+  const parts = pieces[name], width = pieceAt(name, parts.length) - 8, height = Math.max(...parts.map(part => part[3]))
+  const layers = await Promise.all(parts.map(async ([left, top, width, height], i) =>
+    ({ input: await sharp(source).ensureAlpha().extract({ left, top, width, height }).png().toBuffer(), left: pieceAt(name, i), top: 0 })))
+  return sharp({ create: { width, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(layers).png().toBuffer()
+}
+
+// Preserve the exact tile dimensions and UVs of the photographic atlases. More
+// effort would make these smaller, but also a little less like the originals.
+export const webp = (name, source) => sharp(source).webp({
+  quality: name.endsWith('_n') ? 93 : name.endsWith('work') || name === 'terraces' ? 76 : 85,
+  alphaQuality: 100,
+})
+
 export async function pagesAssets(dir) {
-  for (const [name, stride] of Object.entries(channels)) {
+  for (const name in layouts) {
     const stem = join(dir, 'geo', name)
-    const raw = await readFile(stem + '.bin')
-    await writeFile(stem + '.delta.bin', packGrid(raw, stride))
+    await writeFile(stem + '.packed.bin', packData(name, await readFile(stem + '.bin')))
   }
+  // The maps of the land keep every pixel.
+  for (const name of masks) {
+    const source = join(dir, maskPath(name, false)), output = join(dir, maskPath(name, true))
+    await sharp(source).webp({ lossless: true, exact: true, quality: 100, effort: 6 }).toFile(output)
+    const [before, after] = await Promise.all([source, output].map(file => sharp(file).removeAlpha().toColourspace('srgb').raw().toBuffer()))
+    if (!before.equals(after)) throw new Error('Round trip failed: ' + name)
+    await unlink(source)
+  }
+  for (const name in pieces) {
+    const source = await strip(name, join(dir, texturePath(name, false)))
+    // The small windows are cheap to keep exactly as they are in the photograph.
+    await sharp(source).webp(name === 'school' ? { lossless: true, quality: 100, effort: 6 } : { quality: 85, alphaQuality: 100 }).toFile(join(dir, texturePath(name, true)))
+  }
+  await unlink(join(dir, texturePath('spruces', false)))
+  // Older browsers still get the WebP of these.
+  for (const name of packedPictures()) await copyFile(join('packed', name + '.avif'), join(dir, texturePath(name, true, [name])))
   // Limit concurrent full-resolution decodes on small CI runners.
-  const queue = [...townTextures, ...landscapeTextures, 'ground']
+  const queue = [...townTextures, ...landscapeTextures, 'ground'].filter(name => !pieces[name])
   async function encode() {
     while (queue.length) {
       const name = queue.pop()
       const source = join(dir, texturePath(name, false))
-      const output = join(dir, texturePath(name, true))
+      const output = join(dir, texturePath(name, true, []))
       if (output === source) continue
-      // Preserve the exact tile dimensions and UVs of the photographic atlases.
-      const quality = name.endsWith('_n') ? 93 : name.endsWith('work') || name === 'terraces' ? 76 : 85
-      await sharp(source).webp({ quality, alphaQuality: 100 }).toFile(output)
+      await webp(name, source).toFile(output)
       await unlink(source)
     }
   }

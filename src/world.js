@@ -88,7 +88,7 @@ import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
 import { splashView } from './splashView.js'
-import { cutouts, paints, photographs, sizes, landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
+import { cutouts, maskPath, paints, photographs, sizes, landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
 import { graspView, gripView } from './gripView.js'
@@ -176,7 +176,7 @@ export async function createWorld(canvas, townData, progress) {
   }
   for (const name of townTextures) if (paints.includes(name)) texture(name, sources)
   for (const name of ['town', 'station', 'school', 'train'])
-    assets[name] = (paints.includes(name) ? sources : townImages).load(photoURL(name), !cutouts.includes(name))
+    assets[name] = (paints.includes(name) ? sources : townImages).load(name === 'school' ? asset(texturePath(name)) : photoURL(name), !cutouts.includes(name))
   for (const name of townTextures) if (!paints.includes(name)) texture(name, townImages)
   for (const name of landscapeTextures) texture(name, landscape)
   // Known from the start, so that they can be sent before the walls are built.
@@ -186,10 +186,10 @@ export async function createWorld(canvas, townData, progress) {
     assets[name].userData.size = sizes[name]
   }
   const grass = landscape.load(asset(texturePath('ground')))
-  const coast = landscape.load(asset('geo/shore.png'))
-  const cover = landscape.load(asset('geo/cover.png'))
-  assets.haul = landscape.load(asset('geo/haul.png'))
-  assets.geology = landscape.load(asset('geo/geology.png'))
+  const coast = landscape.load(asset(maskPath('shore')))
+  const cover = landscape.load(asset(maskPath('cover')))
+  assets.haul = landscape.load(asset(maskPath('haul')))
+  assets.geology = landscape.load(asset(maskPath('geology')))
   for (const name of ['lemonade', 'korochki']) assets[name] = landscape.load(asset('textures/' + name + '.jpg'))
   foodPhotos(assets)
   const [data, elevation, trees, stonemason, beyond] = await geography

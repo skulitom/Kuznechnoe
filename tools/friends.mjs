@@ -22,7 +22,7 @@ function uri(file) {
 const assets = {}
 for (const folder of ['audio', 'geo', 'photos', 'textures']) {
   for (const name of readdirSync(path.join('dist', folder))) {
-    if (name.endsWith('.delta.bin')) continue
+    if (name.endsWith('.packed.bin') || name.endsWith('.avif')) continue
     const key = folder + '/' + name
     assets[key] = uri(key)
   }

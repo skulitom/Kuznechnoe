@@ -95,20 +95,29 @@ export function pictures(most = 0, watch = file => file) {
     })
   }
 
+  async function open(url, image) {
+    const response = await fetch(url, { priority: 'low' })
+    if (!response.ok) throw new Error(response.status)
+    const blob = await response.blob(), local = URL.createObjectURL(blob)
+    await new Promise((resolve, reject) => {
+      image.onload = resolve
+      image.onerror = reject
+      image.src = local
+    }).finally(() => URL.revokeObjectURL(local))
+    return blob
+  }
+
   // A group of files that some stage of loading depends on.
   function batch() {
     const files = []
     let failed
     function load(url, sent = true) {
       const texture = new T.Texture(), image = new Image()
-      const file = fetch(url, { priority: 'low' }).then(async response => {
-        if (!response.ok) throw new Error(response.status)
-        const blob = await response.blob(), local = URL.createObjectURL(blob)
-        await new Promise((resolve, reject) => {
-          image.onload = resolve
-          image.onerror = reject
-          image.src = local
-        }).finally(() => URL.revokeObjectURL(local))
+      const file = open(url, image).catch(error => {
+        // An older browser cannot read an AVIF.
+        if (!url.endsWith('.avif')) throw error
+        return open(url.replace(/avif$/, 'webp'), image)
+      }).then(blob => {
         texture.image = image
         texture.needsUpdate = true
         const size = image.naturalWidth * image.naturalHeight / 1e6
