@@ -202,7 +202,7 @@ function bedroomWindow(kit, glass) {
   // Two lengths of net meet over the fixed pane, clear of the opening sash.
   kit.drape('greek', [rail, l + 0.05], [rail, l + 0.75], 2.43, 0.3, { folds: 6, depth: 0.02, map: net })
   kit.drape('greek', [rail + 0.012, l + 0.73], [rail + 0.012, d + mullion - 0.03], 2.43, 0.3, { folds: 6, depth: 0.02, map: net })
-  kit.drape('frill', [rail - 0.03, l + 0.04], [rail - 0.03, r - 0.07], 2.47, 2.22, { folds: 13, depth: 0.024, map: net, flare: 0, hem: 0.012 })
+  kit.drape('frill', [rail - 0.03, l + 0.04], [rail - 0.03, r - 0.07], 2.47, 2.272, { folds: 13, depth: 0.024, map: net, flare: 0, hem: 0.012 })
 }
 
 function shell(kit) {
