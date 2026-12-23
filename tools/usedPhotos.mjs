@@ -6,6 +6,7 @@ import { approaches, routePlants } from '../src/okunovka.js'
 import { sampler } from '../src/paving.js'
 import { roadIndex } from '../src/roads.js'
 import { sizes } from '../src/sceneAssets.js'
+import { unpainted } from '../src/latePaint.js'
 
 export const cell = 32
 const read = name => new Uint8Array(readFileSync(new URL('../public/geo/' + name, import.meta.url))).buffer
@@ -56,6 +57,8 @@ export async function usedParts(margin) {
       },
     })
     await town(scene, data, H, { value: new T.Vector3() }, assets, roads, approaches(data, H), routePlants(data, H, roads), { value: 0 })
+    // Rooms that wait for a visitor are painted here too, while the stand-ins are there.
+    for (const strokes of unpainted()) for (const _ of strokes);
     scene.traverse(({ geometry, material }) => {
       for (const { map, emissiveMap } of [material ?? []].flat()) for (const name of new Set([map, emissiveMap].map(m => seen.get(m)))) {
         if (!(name in sizes)) continue

@@ -1224,7 +1224,12 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   streetMarket({ frame, scene, H, rod, tops, asphalt, surface, Batch, glass: shopGlass, plants, petals })
   gagarinaCourt({ data, H, frame, strip, asphalt, apron, gravel, footway, rod, cable, solid, plants, roadLookup })
   const redWalls = new Batch()
-  if (data.buildings.some(([id]) => id === towerId)) waterTower({ V, solid, brick: redWalls, boulder, plants, petals, roadLookup, H })
+  // Granite is varied in the order it is added, so these stones come after all the others.
+  const lateRocks = []
+  if (data.buildings.some(([id]) => id === towerId)) waterTower({
+    V, solid, plants, petals, roadLookup, H, scene, surface, assets, season, overcast, Batch, rod, frame, strip, footway, tops,
+    late: (x, z, w, h, a, tint) => lateRocks.push([new T.Matrix4().compose(V(x, H(x, z) - h * .5, z), new T.Quaternion().setFromAxisAngle(up, a), V(w, h, w * .77)), tint]),
+  })
   const annexe = data.buildings.find(([id]) => id === annexeId)
   if (annexe) schoolAnnexe(annexe[1], { H, frame, brick: redWalls, solid, tops, rod, Color: T.Color })
   await breathe()
@@ -1404,6 +1409,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   townEntrance({ frame, H, rod, solid, tops, scene, Batch, surface, plants, asphalt, apron, strip })
   const pondRocks = []
   forestPond({ H, plants, frame, rod, cable, rocks: pondRocks, roadLookup })
+  pondRocks.push(...lateRocks)
   mastRoad({ frame, H, rod, tops, plants, asphalt, strip, gravel, garageBatches, brick: redWalls, cable })
   const yard = new Batch()
   stationYard({ garageBatches, frame, H, rod, cable, solid, tops, yard, plants, roadLookup })

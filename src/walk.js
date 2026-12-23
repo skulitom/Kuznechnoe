@@ -70,6 +70,7 @@ import { restingPlaces } from './flatSeats.js'
 import { throughWindow, useWindow } from './casements.js'
 import { flatStep } from './flatPlan.js'
 import { openShops, shopAt } from './openShops.js'
+import { towerId, towerObstacles } from './waterTowerPlan.js'
 import { milkaId, milkaObstacles } from './milkaPlan.js'
 import { grocerId, grocerBlocked, grocerCeiling, grocerFloor, inGrocer, onGrocerRoof } from './grocerPlan.js'
 import { inTicketOffice, ticketBlocked, ticketCeiling, hallLevel, chairs } from './ticketPlan.js'
@@ -233,6 +234,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   for (const p of eastObstacles(data)) index(p)
   if (hasSun) for (const p of shopObstacles()) index(p)
   if (data.roads?.some(([, , , name]) => name === pionerskaya)) for (const item of streetObstacles()) index(item)
+  if (data.buildings.some(([id]) => id === towerId)) for (const item of towerObstacles()) index(item)
   if (data.roads?.some(([, , , name]) => name === molodyozhnaya)) for (const item of youthObstacles()) index(item)
   if (data.roads?.some(([, , , name]) => name === yubileynaya)) for (const item of yubileynayaObstacles()) index(item)
   if (data.buildings.some(([id]) => id === schoolId))

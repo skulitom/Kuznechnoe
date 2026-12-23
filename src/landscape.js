@@ -65,7 +65,7 @@ import { onPionerskaya } from './pionerskaya.js'
 import { onStreet, trodden } from './pionerskayaPlan.js'
 import { inHedge, onStreet as onMolodyozhnaya } from './molodyozhnayaPlan.js'
 import { planted as onYubileynaya } from './yubileynayaPlan.js'
-import { lotMeadow } from './waterTowerPlan.js'
+import { knollOpen, lotMeadow } from './waterTowerPlan.js'
 import { onStadium, schoolClearing, schoolRegrowth } from './stadiumPlan.js'
 import { loversBirch, loversTreeHeight } from './loversRockPlan.js'
 import { powerClearing, onPowerApron } from './substationPlan.js'
@@ -1190,7 +1190,7 @@ export function forest(
       inStationYard(x, z) ||
       stationClearing(x, z) ||
       powerClearing(x, z, Math.min(3.7, h * 0.31)) ||
-      onPionerskaya(x, z) || onStreet(x, z) || onMolodyozhnaya(x, z) || onYubileynaya(x, z) || lotMeadow(x, z) ||
+      onPionerskaya(x, z) || onStreet(x, z) || onMolodyozhnaya(x, z) || onYubileynaya(x, z) || lotMeadow(x, z) || knollOpen(x, z) ||
       schoolClearing(x, z) ||
       (x > -858 && x < -775 && z > -1545 && z < -1513) ||
       (x > 570 && x < 589 && z < -119 && z > -142) ||

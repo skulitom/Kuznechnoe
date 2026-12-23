@@ -361,6 +361,10 @@ export async function createWorld(canvas, townData, progress) {
   let strawSeed = 77
   const straw = yardStraw(H, roads).map(rows => tussocks(scene, rows, season, overcast, () => (strawSeed = Math.imul(strawSeed, 16807) >>> 0) / 4294967296, small, breeze, true, 1.8))
   const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze, (x, z) => cragLevel(x, z, H(x, z)))
+  // The dry tufts on the tower's knoll keep their own random numbers, so the woods stay as they were.
+  let knollSeed = 45161996
+  const knollRandom = () => (knollSeed = (Math.imul(knollSeed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const knollGrass = plants.straw && tussocks(scene, plants.straw, season, overcast, knollRandom, small, breeze, true, 2.1)
   const showHike = hike(scene, H, assets, plants, roads, season, overcast)
   await rest()
   const ofKind = (kind) => {
@@ -705,6 +709,7 @@ export async function createWorld(canvas, townData, progress) {
     dryGrass(camera)
     for (const show of straw) show(camera)
     youngGrass(camera)
+    knollGrass?.(camera)
     if (refreshTrees(camera)) renderer.shadowMap.needsUpdate = true
     const span = r > 520 ? 1040 : r > 175 ? 480 : 205
     if (
