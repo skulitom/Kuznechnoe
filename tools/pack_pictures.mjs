@@ -2,63 +2,94 @@
 //
 //   node tools/pack_pictures.mjs [name ...]
 //
-// Looks for the smallest AVIF that is at least as close to the original as the
-// WebP of the build, by four measures: the error in brightness, the error in
-// all colours, the likeness of structures (SSIM), and the tint of small squares,
-// because the ground is so dark in places that a slight tint would show. Keeps it
-// in packed/ if it saves at least 3 %. Run it again after changing an original.
+// The walls show only parts of the house photographs. The sky and the trees
+// around them would take up most of the file, so they are blurred here. The
+// blur keeps the average colours, which a distant wall may still touch.
+//
+// Then look for the smallest AVIF whose visible parts are at least as close to
+// the original as the WebP of the build, by four measures: the error in
+// brightness, the error in all colours, the likeness of structures (SSIM), and
+// the tint of small squares, because the ground is so dark in places that a
+// slight tint would show. Keep it in packed/ if it saves at least 3 %. Run this
+// again after changing an original, or after moving a wall to another part.
 import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs'
 import sharp from 'sharp'
-import { original, print, webp } from './pagesAssets.mjs'
+import { bits, original, print, webp } from './pagesAssets.mjs'
+import { cell, usedParts } from './usedPhotos.mjs'
 import { landscapeTextures, pieces, townTextures } from '../src/sceneAssets.js'
 
 sharp.concurrency(4)
 const pixels = async file => (await sharp(file).toColourspace('srgb').removeAlpha().raw().toBuffer({ resolveWithObject: true }))
-function closeness({ data: a, info: { width, height } }, { data: b }) {
-  const count = width * height, A = new Float32Array(count), B = new Float32Array(count)
-  let bright = 0, all = 0, alike = 0, blocks = 0
-  for (let k = 0, i = 0; k < count; k++, i += 3) {
-    A[k] = .299 * a[i] + .587 * a[i + 1] + .114 * a[i + 2]
-    B[k] = .299 * b[i] + .587 * b[i + 1] + .114 * b[i + 2]
-    bright += (A[k] - B[k]) ** 2
-    all += ((a[i] - b[i]) ** 2 + (a[i + 1] - b[i + 1]) ** 2 + (a[i + 2] - b[i + 2]) ** 2) / 3
+
+// Everything outside the used squares becomes a smooth change between their average colours.
+function blurred({ data, info: { width, height } }, { wide, high, cells }) {
+  const mean = new Float32Array(wide * high * 3), out = Buffer.from(data)
+  for (let v = 0; v < high; v++) for (let u = 0; u < wide; u++) {
+    const right = Math.min(width, (u + 1) * cell), bottom = Math.min(height, (v + 1) * cell), count = (right - u * cell) * (bottom - v * cell)
+    for (let y = v * cell; y < bottom; y++) for (let x = u * cell; x < right; x++)
+      for (let c = 0; c < 3; c++) mean[(v * wide + u) * 3 + c] += data[(y * width + x) * 3 + c] / count
   }
-  for (let y = 0; y + 8 <= height; y += 8) for (let x = 0; x + 8 <= width; x += 8, blocks++) {
+  const between = (at, most) => {
+    const t = Math.min(most - 1, Math.max(0, (at + .5) / cell - .5)), i = Math.min(most - 2, Math.floor(t))
+    return [i, t - i]
+  }
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (cells[Math.floor(y / cell) * wide + Math.floor(x / cell)]) continue
+    const [u, s] = between(x, wide), [v, t] = between(y, high), k = v * wide + u
+    for (let c = 0; c < 3; c++) {
+      const colour = i => mean[i * 3 + c]
+      out[(y * width + x) * 3 + c] = Math.round((colour(k) * (1 - s) + colour(k + 1) * s) * (1 - t) + (colour(k + wide) * (1 - s) + colour(k + wide + 1) * s) * t)
+    }
+  }
+  return out
+}
+
+function closeness({ data: a, info: { width, height } }, { data: b }, parts) {
+  const seen = (x, y) => !parts || parts.cells[Math.floor(y / cell) * parts.wide + Math.floor(x / cell)]
+  let bright = 0, all = 0, alike = 0, blocks = 0, squares = 0
+  const off = [0, 0, 0], light = (p, i) => .299 * p[i] + .587 * p[i + 1] + .114 * p[i + 2]
+  for (let y = 0; y + 8 <= height; y += 8) for (let x = 0; x + 8 <= width; x += 8) {
+    if (!seen(x, y)) continue
     let ma = 0, mb = 0, aa = 0, bb = 0, ab = 0
     for (let j = 0; j < 64; j++) {
-      const at = (y + (j >> 3)) * width + x + (j & 7), p = A[at], q = B[at]
+      const i = ((y + (j >> 3)) * width + x + (j & 7)) * 3, p = light(a, i), q = light(b, i)
+      bright += (p - q) ** 2
+      all += ((a[i] - b[i]) ** 2 + (a[i + 1] - b[i + 1]) ** 2 + (a[i + 2] - b[i + 2]) ** 2) / 3
       ma += p / 64; mb += q / 64; aa += p * p / 64; bb += q * q / 64; ab += p * q / 64
     }
     alike += (2 * ma * mb + 6.5) * (2 * (ab - ma * mb) + 58.5) / ((ma * ma + mb * mb + 6.5) * (aa - ma * ma + bb - mb * mb + 58.5))
+    blocks++
   }
-  const decibels = error => 10 * Math.log10(65025 * count / error)
-  return [decibels(bright), decibels(all), alike / blocks, -tint(a, b, width, height)]
-}
-
-// How far the average colour of a square of 16 pixels is off, for the worst of red, green and blue.
-function tint(a, b, width, height) {
-  const wide = width >> 4, high = height >> 4, off = [0, 0, 0]
-  for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) for (let c = 0; c < 3; c++) {
-    let sum = 0
-    for (let j = 0; j < 256; j++) {
-      const at = 3 * ((y * 16 + (j >> 4)) * width + x * 16 + (j & 15)) + c
-      sum += a[at] - b[at]
+  // How far the average colour of a square of 16 pixels is off, for the worst of red, green and blue.
+  for (let y = 0; y + 16 <= height; y += 16) for (let x = 0; x + 16 <= width; x += 16) {
+    if (!seen(x, y)) continue
+    squares++
+    for (let c = 0; c < 3; c++) {
+      let sum = 0
+      for (let j = 0; j < 256; j++) {
+        const i = ((y + (j >> 4)) * width + x + (j & 15)) * 3 + c
+        sum += a[i] - b[i]
+      }
+      off[c] += (sum / 256) ** 2
     }
-    off[c] += (sum / 256) ** 2
   }
-  return Math.sqrt(Math.max(...off) / (wide * high))
+  const decibels = error => 10 * Math.log10(65025 * 64 * blocks / error)
+  return [decibels(bright), decibels(all), alike / blocks, -Math.sqrt(Math.max(...off) / squares)]
 }
 
 const list = existsSync('packed/index.json') ? JSON.parse(readFileSync('packed/index.json', 'utf8')) : {}
 const possible = [...townTextures, ...landscapeTextures, 'ground'].filter(name => !pieces[name] && name !== 'foliage' && name !== 'pioner13')
 mkdirSync('packed', { recursive: true })
+const used = await usedParts(48)
 async function improve(name) {
   if (!possible.includes(name)) throw new Error('Not a photograph without see-through parts: ' + name)
-  const source = original(name), before = await webp(name, source).toBuffer(), truth = await pixels(source), goal = closeness(truth, await pixels(before))
+  const source = original(name), truth = await pixels(source), parts = used[name], { width, height } = truth.info
+  const before = await webp(name, source).toBuffer(), goal = closeness(truth, await pixels(before), parts)
+  const plain = sharp(parts ? blurred(truth, parts) : truth.data, { raw: { width, height, channels: 3 } })
   let low = 54, high = 85, best
   while (low <= high) {
-    const quality = low + high >> 1, avif = await sharp(source).avif({ quality, effort: 6, chromaSubsampling: '4:2:0' }).toBuffer()
-    const found = closeness(truth, await pixels(avif))
+    const quality = low + high >> 1, avif = await plain.clone().avif({ quality, effort: 6, chromaSubsampling: '4:2:0' }).toBuffer()
+    const found = closeness(truth, await pixels(avif), parts)
     if (found.every((value, i) => value >= goal[i])) {
       best = { avif, quality, found }
       high = quality - 1
@@ -70,7 +101,7 @@ async function improve(name) {
   delete list[name]
   if (good) {
     writeFileSync(`packed/${name}.avif`, best.avif)
-    list[name] = print(source)
+    list[name] = { original: print(source), ...parts && { kept: bits(parts.cells).toString('base64') } }
   } else rmSync(`packed/${name}.avif`, { force: true })
   writeFileSync('packed/index.json', JSON.stringify(Object.fromEntries(Object.entries(list).sort()), null, 2) + '\n')
 }

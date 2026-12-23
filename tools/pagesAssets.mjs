@@ -16,15 +16,20 @@ export function packData(name, input) {
 }
 
 // Pictures packed by tools/pack_pictures.mjs, as long as nobody has changed the
-// originals since. A changed one is served as WebP until it is packed again.
+// originals since, or put a part on a wall that is not kept in the packed one.
+// Any other is served whole, as WebP, until it is packed again. `used` tells
+// which parts the walls need now.
 const print = file => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 16)
 export const original = (name, root = 'public') => join(root, texturePath(name, false))
-export function packedPictures(root = '.') {
+export const bits = cells => Buffer.from(Array.from({ length: Math.ceil(cells.length / 8) }, (_, i) => cells.slice(8 * i, 8 * i + 8).reduce((byte, one, j) => byte | one << j, 0)))
+export function packedPictures(used, root = '.') {
   const list = join(root, 'packed/index.json')
   if (!existsSync(list)) return []
-  return Object.entries(JSON.parse(readFileSync(list, 'utf8'))).filter(([name, mark]) => {
-    const fresh = existsSync(join(root, 'packed', name + '.avif')) && print(original(name, join(root, 'public'))) === mark
-    if (!fresh) console.warn(`${name} has changed. Run node tools/pack_pictures.mjs ${name} to make its download smaller again.`)
+  return Object.entries(JSON.parse(readFileSync(list, 'utf8'))).filter(([name, { original: mark, kept }]) => {
+    const parts = kept && Buffer.from(kept, 'base64')
+    const fresh = existsSync(join(root, 'packed', name + '.avif')) && print(original(name, join(root, 'public'))) === mark &&
+      (!kept || used?.[name] && bits(used[name].cells).every((byte, i) => !(byte & ~parts[i])))
+    if (!fresh) console.warn(`${name} or the walls with it have changed. Run node tools/pack_pictures.mjs ${name} to make its download smaller again.`)
     return fresh
   }).map(([name]) => name)
 }
@@ -32,9 +37,9 @@ export { print }
 
 // Nothing can be built before these are here. The page asks for them together
 // with the script, which would otherwise have to arrive first.
-export const firstFiles = () => [
+export const firstFiles = packed => [
   'geo/town.json', 'geo/far.bin', ...Object.keys(layouts).map(name => `geo/${name}.packed.bin`),
-  ...paints.map(name => name === 'town' ? 'photos/town.jpg' : texturePath(name, true, packedPictures())),
+  ...paints.map(name => name === 'town' ? 'photos/town.jpg' : texturePath(name, true, packed)),
 ]
 
 // Cut the needed parts out of a picture and put them side by side.
@@ -52,7 +57,7 @@ export const webp = (name, source) => sharp(source).webp({
   alphaQuality: 100,
 })
 
-export async function pagesAssets(dir) {
+export async function pagesAssets(dir, packed) {
   for (const name in layouts) {
     const stem = join(dir, 'geo', name)
     await writeFile(stem + '.packed.bin', packData(name, await readFile(stem + '.bin')))
@@ -72,7 +77,7 @@ export async function pagesAssets(dir) {
   }
   await unlink(join(dir, texturePath('spruces', false)))
   // Older browsers still get the WebP of these.
-  for (const name of packedPictures()) await copyFile(join('packed', name + '.avif'), join(dir, texturePath(name, true, [name])))
+  for (const name of packed) await copyFile(join('packed', name + '.avif'), join(dir, texturePath(name, true, [name])))
   // Limit concurrent full-resolution decodes on small CI runners.
   const queue = [...townTextures, ...landscapeTextures, 'ground'].filter(name => !pieces[name])
   async function encode() {

@@ -4,7 +4,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import * as T from 'three'
-import { packData, packedPictures, print } from './pagesAssets.mjs'
+import { bits, packData, packedPictures, print } from './pagesAssets.mjs'
+import { cell, usedParts } from './usedPhotos.mjs'
 import { layouts, unpack } from '../src/dataPack.js'
 import { maskPath, masks, piece, pieceAt, pieces, texturePath } from '../src/sceneAssets.js'
 import { billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
@@ -112,17 +113,39 @@ test('the build only uses packed pictures of the originals as they are now', asy
   const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs')
   const root = mkdtempSync('.cache/packed-')
   t.after(() => rmSync(root, { recursive: true }))
-  assert.deepEqual(packedPictures(root), [])
+  assert.deepEqual(packedPictures({}, root), [])
   for (const dir of ['packed', 'public/textures']) mkdirSync(root + '/' + dir, { recursive: true })
   for (const name of ['endwall', 'terraces', 'eastwork']) writeFileSync(`${root}/public/textures/${name}.jpg`, name)
   for (const name of ['endwall', 'terraces']) writeFileSync(`${root}/packed/${name}.avif`, name)
-  const marks = Object.fromEntries(['endwall', 'terraces', 'eastwork'].map(name => [name, print(`${root}/public/textures/${name}.jpg`)]))
+  const marks = Object.fromEntries(['endwall', 'terraces', 'eastwork'].map(name => [name, { original: print(`${root}/public/textures/${name}.jpg`) }]))
   writeFileSync(root + '/packed/index.json', JSON.stringify(marks))
   writeFileSync(root + '/public/textures/terraces.jpg', 'repainted')
   const said = []
   t.mock.method(console, 'warn', text => said.push(text))
-  assert.deepEqual(packedPictures(root), ['endwall'])
-  assert.deepEqual(said.map(text => text.split(' ')[0]), ['terraces', 'eastwork'])
+  assert.deepEqual(packedPictures({}, root), ['endwall'])
+  assert.deepEqual(said.splice(0).map(text => text.split(' ')[0]), ['terraces', 'eastwork'])
+  // Ten squares, of which the packed picture keeps the first and the last three.
+  const squares = list => ({ endwall: { cells: Uint8Array.from({ length: 10 }, (_, i) => +list.includes(i)) } })
+  marks.endwall.kept = bits(squares([0, 7, 8, 9]).endwall.cells).toString('base64')
+  writeFileSync(root + '/packed/index.json', JSON.stringify({ endwall: marks.endwall }))
+  assert.deepEqual(packedPictures(squares([7, 9]), root), ['endwall'])
+  assert.equal(said.length, 0)
+  assert.deepEqual(packedPictures(squares([6, 9]), root), [], 'a wall shows a part that is blurred')
+  assert.deepEqual(packedPictures(undefined, root), [], 'nobody knows what the walls show')
+  assert.equal(said.length, 2)
+})
+
+test('the walls only show parts that the packed photographs keep', async () => {
+  const used = await usedParts(16), list = JSON.parse(readFileSync('packed/index.json', 'utf8'))
+  for (const name of ['eastwork', 'courtwork', 'brickwork', 'schoolwork', 'terraces', 'endwall', 'pioner12']) {
+    const { cells } = used[name], shown = cells.filter(Boolean).length / cells.length
+    assert.ok(shown > 0.05 && shown < 0.7, name + ' shows ' + shown)
+    assert.ok(list[name].kept, name)
+  }
+  // Two painters take plaster and a door from these.
+  const has = (name, x, y) => used[name].cells[Math.floor(y / cell) * used[name].wide + Math.floor(x / cell)]
+  assert.ok(has('eastwork', 420, 1060) && has('courtwork', 2280, 3530))
+  assert.deepEqual(packedPictures(used), Object.keys(list), 'run node tools/pack_pictures.mjs for the others')
 })
 
 test('culling keeps billboard attributes aligned and includes the tips of crowns', () => {
