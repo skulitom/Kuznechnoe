@@ -49,8 +49,10 @@ export function upperGardens({
       const u = span * j
       const y = foot(u)
       const width = wire ? 0.067 : 0.115
-      box(u, y + height * 0.45, 0, width, height + 0.285, width + 0.04, wire ? metal : endGrain)
-      box(u, y + height * 0.95 + 0.143, 0, width + 0.036, 0.047, width + 0.072, 0x5a5751)
+      // At the crossroads the posts stand behind the boards and end below their tops.
+      const back = fixedHeight && !wire
+      box(u, y + height * (back ? 0.4 : 0.45), back ? side * 0.12 : 0, width, height + (back ? -0.2 : 0.285), width + 0.04, wire ? metal : endGrain)
+      if (!back) box(u, y + height * 0.95 + 0.143, 0, width + 0.036, 0.047, width + 0.072, 0x5a5751)
       if (j === count) break
       const b = u + span
       const y2 = foot(b)
@@ -80,13 +82,14 @@ export function upperGardens({
       }
       const n = Math.round(span / 0.117)
       for (let i = 0; i < n; i++) {
-        const a = u + (i * span) / n + 0.005,
-          b = a + span / n - 0.011
+        const gap = fixedHeight ? 0.002 : 0.005
+        const a = u + (i * span) / n + gap,
+          b = a + span / n - 2.2 * gap
         const t = foot((a + b) / 2),
           level = t + height + (random() - 0.5) * 0.049
         const h = t + 0.019 + 0.038 * random(),
           d = 0.013 * (random() - 0.5)
-        const tone = wood.clone().multiplyScalar(0.945 + random() * 0.95)
+        const tone = wood.clone().multiplyScalar(fixedHeight ? 1.05 + random() * 0.5 : 0.945 + random() * 0.95)
         const du = random() * 0.85,
           dv = random() * 0.4
         const dx = du + 0.066

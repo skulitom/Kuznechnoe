@@ -114,7 +114,8 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   // it is darker than the sky, and drew black hills on the night horizon.
   scene.fog.density = day && !haze ? (cloudy ? 0.00067 : 0.00041) : haze && !indoors && state.mode === 'walk' ? 0 : 0.00031
   ambient.intensity = hour.ambient * (cloudy ? 1.66 : 1)
-  ambient.color.setHex(night ? 0xc0d5ff : 0xe4efff)
+  // Under a closed sky the light is nearly neutral.
+  ambient.color.setHex(night ? 0xc0d5ff : cloudy ? 0xebeef2 : 0xe4efff)
   sun.intensity = hour.power * (cloudy ? 0.213 : 1)
   sun.color.setHex(cloudy && day ? 0xf2f1ed : hour.light)
   return indoors

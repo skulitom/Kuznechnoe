@@ -1,11 +1,12 @@
 import { cookTime, dishOf, recipes, takes } from './cookPlan.js'
 import { count, food, left, roomFor } from './foodPlan.js'
-import { flatDepth, flatStep } from './flatPlan.js'
+import { flatDepth, flatStep, furniture } from './flatPlan.js'
 import { flatRoom, halfWidth, stairPoint } from './stairPlan.js'
 
 // The cooker and the electric kettle in the kitchen of the flat, by its own
 // measurements and on the ground plan of the town.
-export const stove = [.957, -3.528], jug = [.4, -3.95]
+const [l, front, r, back] = furniture.oven
+export const stove = [(l + r) / 2, (front + back) / 2 - .003], jug = [.4, -3.95]
 const place = ([x, d]) => { const [a, b] = stairPoint(halfWidth + x, -flatDepth - d); return { x: a, z: b } }
 const spots = { pot: place(stove), pan: place(stove), kettle: place(jug) }
 const beat = 1.9

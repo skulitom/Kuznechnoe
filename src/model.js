@@ -74,6 +74,9 @@ import { bendFootway, railBend } from './railBend.js'
 import { sidingDetails } from './railFootpath.js'
 import { levelCrossing } from './levelCrossing.js'
 import { avenue } from './avenue.js'
+import { oldTrees } from './oldTrees.js'
+import { packedStreet, plainShoulder, snowNoise, troddenLane } from './junctionSnow.js'
+import { knollRocks } from './pondGardens.js'
 import { fairDrive, magnitId, kioskId } from './fairPlan.js'
 import { hospital } from './hospital.js'
 import { hospitalId, hospitalYardId, hospitalFloor } from './hospitalPlan.js'
@@ -1489,7 +1492,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       s.uniforms.aggregate = { value: assets.rocky_gravel }
       s.fragmentShader =
         (batch === forestLane ? forestNoise + '\n' : '') +
-        'uniform vec3 season; uniform float factor; uniform sampler2D aggregate; uniform sampler2D drive;\n' +
+        'uniform vec3 season; uniform float factor; uniform sampler2D aggregate; uniform sampler2D drive;\n' + snowNoise +
         s.fragmentShader.replace('#include <map_fragment>', '').replace(
           '#include <color_fragment>',
           `
@@ -1738,6 +1741,14 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
             #endif
             diffuseColor.rgb=mix(diffuseColor.rgb,packedSnow,packedWeight);
           #endif
+          {
+            vec2 town=vec2(1184.7,60.9)+mat2(.93356,.35843,-.35843,.93356)*courtXY;
+            #if CITY_ASPHALT
+              ${packedStreet}
+            #endif
+            ${plainShoulder}
+            ${troddenLane}
+          }
         }
       `,
         )
@@ -1939,6 +1950,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   await breathe()
   const wind = stonemason({ scene, frame, H, rod, assets, season, plants, solid, Batch, apron, surface })
   avenue({ roads: data.roads, lookup: roadLookup, H, plants, rod, frame })
+  oldTrees({ scene, H, assets, plants, season, overcast })
+  for (const [x, z, w, h, turn, tint, lift] of knollRocks) boulder(x, z, w, h, turn, tint, lift)
   crossingDetails({ solid, plants, paths: works.paths, handrails: works.handrails, frame, rod, cable, H, tops, season, assets, scene, Batch })
   await breathe()
   const { height: residentialHeight, updateShops: updateFronts, rooms: fronts } = residences({

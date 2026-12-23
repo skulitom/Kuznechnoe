@@ -7,6 +7,8 @@ import { slabs } from './beachStone.js'
 // from the bend in the mapped shore, looking west from the centre of the sand.
 export const clump = [-839.8, -1512.95]
 export const driftwood = [-837.4, -1513.5]
+// A sawn log on the other side of the narrow offcut (January 2017).
+export const sawnLog = [-843.35, -1517.1]
 
 export function beachBank({ H: terrain, frame, rod, shadow, rocks, plants, tops, roadLookup, scene, Batch }) {
   const H = (x, z) => terrain(x, z) + vergeRise(x, z)
@@ -77,13 +79,23 @@ export function beachBank({ H: terrain, frame, rod, shadow, rocks, plants, tops,
     ],
     0x695947,
   )
+  {
+    const [x, z] = sawnLog
+    const { local } = frame(x, H(x, z), z, 0.62)
+    shadow(sawnLog, 0.62, 0.3, 0.8, 0.62)
+    rod(local(-0.44, 0.115, 0), local(0.44, 0.125, 0), 0.128, 0x4e4034)
+    for (const s of [-1, 1]) rod(local(s * 0.436, 0.12, 0), local(s * 0.446, 0.12, 0), 0.114, 0xa88559)
+    tops.face([local(-0.43, 0.247, -0.07), local(0.43, 0.257, -0.07), local(0.43, 0.257, 0.07), local(-0.43, 0.247, 0.07)], 0x695947)
+  }
 
   // Forked alders have bare shoots right down to the water in January.
   // Small crowns use the seasonal leaf atlas, leaving the branches visible.
   const twigs = new Batch()
   // Narrow tapering branch segments, split into a few bent sections. Give
   // twigs a sharp end even when the camera is only a step from the clump.
+  let skipped = false
   function branch(a, b, r, tip, color) {
+    if (skipped) return
     const axis = b.clone().sub(a).normalize()
     const u = axis
       .clone()
@@ -148,7 +160,7 @@ export function beachBank({ H: terrain, frame, rod, shadow, rocks, plants, tops,
         }
         prev = next
       }
-      if (h > 4) {
+      if (h > 4 && !skipped) {
         // The alder already has a forked 3D stem, down to the roots.
         plants.trees.push([prev.x, prev.z, h * 0.67, 5 + (j % 3), prev.y - terrain(prev.x, prev.z) - h * 0.42, undefined, 0.42 / 0.67])
       }
@@ -156,7 +168,11 @@ export function beachBank({ H: terrain, frame, rod, shadow, rocks, plants, tops,
     if (h < 4) plants.shrubs.push(x, ground - 0.03, z, h * 0.96, 5, random(), random(), random())
   }
   shadow(clump, 1.65, 1.35)
+  // The tall clump by the logs is drawn with the other old trees, in oldTrees.js. Run
+  // through the same random numbers, so that everything after it stays in place.
+  skipped = true
   alder(...clump, 8.56, 1.86, 4)
+  skipped = false
   alder(-842.95, -1513.43, 4.28, 0.99, 3)
   for (let i = 0; i < 24; i++) {
     const x = -846 + random() * 9.5

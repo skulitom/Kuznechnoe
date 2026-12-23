@@ -125,7 +125,7 @@ function fittings(root, { map, textile, weave, glaze }, lights, detail) {
   const paint = new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide })
   const fabric = new T.MeshBasicMaterial({ map: textile, vertexColors: true, side: T.DoubleSide })
   const woven = new T.MeshBasicMaterial({ map: weave, vertexColors: true, side: T.DoubleSide, alphaTest: 0.5 })
-  const tiled = new T.MeshBasicMaterial({ map: glaze, vertexColors: true, side: T.DoubleSide })
+  const tiled = new T.MeshBasicMaterial({ map: glaze, vertexColors: true, side: T.DoubleSide, alphaTest: 0.5 })
   const ink = key => weaves[key] ? woven : prints[key] ? fabric : tiles[key] ? tiled : paint
   const uv = key => {
     if (weaves[key]) return weaves[key]

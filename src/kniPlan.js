@@ -93,43 +93,91 @@ export function gardenSpans(emit) {
   }
 }
 
-// Estimated planting line along the fence. Leave a break at the side road.
+// Trees around the pine crossroads: x, z, height, trunk radius, form (see oldTrees.js).
+// Bearings follow the panorama of January 2017, distances and heights are estimates.
 export const highwayTrees = [
-  [-187.66, -302.51, 13.2, 0.215],
+  [-187.66, -302.51, 13.2, 0.19, { stems: 2 }],
   [...cornerPoint(4.54, -38.09), 10.9, 0.163],
-  [-191.87, -309.32, 14.2, 0.206],
+  [-191.87, -309.32, 14.2, 0.206, { stems: 2 }],
   [-195.26, -314.26, 12.0, 0.178],
-  [-197.92, -319.11, 14.9, 0.222],
-  [-201.34, -324.64, 9.66, 0.14],
-  [...cornerPoint(5.26, -6.11), 17.8, 0.29, true],
-  [...cornerPoint(5.4, 5.45), 12.6, 0.325, false, true],
-  [-214.83, -346.88, 11.8, 0.15],
-  [-218.54, -352.47, 14.1, 0.176],
-  [-222.38, -358.68, 11.4, 0.164],
+  [-197.92, -319.11, 14.9, 0.2, { stems: 2 }],
+  [-201.34, -324.64, 12.4, 0.15],
+  // The pine at the corner of the fence, and three together across the lane.
+  [...cornerPoint(8.25, -7.35), 20.4, 0.3, { kind: 'pine', clear: 0.55, spread: 0.17 }],
+  [...cornerPoint(27.2, -7.1), 19.2, 0.2, { kind: 'pine', clear: 0.4, spread: 0.18 }],
+  [...cornerPoint(28.8, -8.6), 20.6, 0.21, { kind: 'pine', clear: 0.44, spread: 0.17 }],
+  [...cornerPoint(30.3, -7.3), 18.4, 0.18, { kind: 'pine', clear: 0.38, spread: 0.18 }],
+  // Cut back to stubs by the bend, with a leaning maple behind it.
+  [...cornerPoint(5.4, 5.45), 9.6, 0.27, { kind: 'pruned', lean: [0.25, 0.1], stubs: [[2, 0.15, 0.42], [5, 3.4, 0.5], [6, 0.7, 0.62]] }],
+  [-214.83, -346.88, 12.4, 0.17, { lean: [4.4, -0.6], clear: 0.42, spread: 0.6 }],
+  [-218.54, -352.47, 14.1, 0.176, { stems: 3 }],
+  [-222.38, -358.68, 11.4, 0.164, { stems: 2 }],
   [...cornerPoint(-8.31, -37.81), 14.43, 0.22],
-  [...cornerPoint(-9.16, -25.43), 13.12, 0.16],
-  [...cornerPoint(-7.24, -13.72), 10.81, 0.13],
-  [...cornerPoint(-6.24, -4.17), 13.62, 0.14, false, false, 3],
-  [...cornerPoint(-8.34, 7.34), 12.06, 0.21, false, false, 2],
-  [...cornerPoint(25.28, -5.62), 16.9, 0.29, true],
-  [...cornerPoint(5.01, -8.89), 12.1, 0.18],
-  [...cornerPoint(4.52, -15.61), 14.26, 0.134],
+  [...cornerPoint(-9.16, -25.43), 13.6, 0.24, { clear: 0.24, spread: 0.7 }],
+  // A crooked young tree beside the concrete ring.
+  [...cornerPoint(-9.3, -14.2), 3.3, 0.05, { lime: 0, clear: 0.34, spread: 0.7 }],
+  // Four old stems from one root in front of the hedge.
+  [...cornerPoint(-9.15, -5.05), 15.4, 0.245, { stems: 4, clear: 0.25, lime: 1.05 }],
+  // By No. 11: a stout maple with one limb reaching out over the drive.
+  [...cornerPoint(-8.34, 7.34), 13.4, 0.36, { clear: 0.3, spread: 0.72, arm: [0.95, 3.4, 0.62, 7.4] }],
+  [...cornerPoint(5.9, -10.7), 13.8, 0.27, { stems: 3, clear: 0.3 }],
+  [...cornerPoint(4.52, -15.61), 14.26, 0.17, { stems: 2 }],
   // The lane opens between two low forks and ends in a grove at No. 5.
   [...cornerPoint(-49.4, 2.87), 14.8, 0.23],
   [...cornerPoint(-43.5, 10.2), 9.1, 0.165],
   [...cornerPoint(-49, 9), 9.6, 0.14],
   [...cornerPoint(-54, 14), 11.4, 0.19],
   [...cornerPoint(-60, -6), 9, 0.16],
-  [...cornerPoint(-11.6, 9.34), 10.24, 0.15],
+  [...cornerPoint(-11.6, 9.34), 8.4, 0.09, { lime: 0, clear: 0.2 }],
   [...cornerPoint(-38, 5.2), 6.5, 0.105],
   [...cornerPoint(-48, 4.9), 7.9, 0.13],
-  [...cornerPoint(-10, -5.4), 7, 0.11],
   [...cornerPoint(-57, 6.1), 7, 0.095],
-  [...cornerPoint(-12.5, -10.2), 9.46, 0.13],
+  // Along the wall of No. 11 towards the station.
+  [...cornerPoint(-7.2, 21.5), 12.6, 0.17, { stems: 2 }],
+  [...cornerPoint(-7.6, 30.4), 13.4, 0.18],
+  [...cornerPoint(-7.1, 39.2), 12.2, 0.16, { stems: 2 }],
+  [...cornerPoint(5.6, 28.4), 12.8, 0.17],
 ]
 
+// Fruit trees, birches and a few pines behind the board fences, no whitewash.
+const yard = { lime: 0, clear: 0.2, spread: 0.75 }, slim = { kind: 'pine', clear: 0.44, spread: 0.13 }
+export const yardTrees = [
+  [10.6, -13.6, 6.6, 0.075, yard], [13.6, -11.2, 5.2, 0.065, yard], [15.6, -16.4, 7.2, 0.08, yard], [19.2, -12.4, 5.6, 0.065, yard],
+  [11.8, -20.2, 7.4, 0.085, yard], [17.2, -21.4, 6.2, 0.07, yard], [23.6, -14.6, 6.8, 0.075, yard], [9.4, -26.6, 8.2, 0.09, yard],
+  [13.2, -30.4, 7, 0.08, yard], [21.4, -14.2, 8.6, 0.12, { kind: 'pine', clear: 0.12, spread: 0.23 }],
+  [8.4, -30.6, 17.4, 0.2, slim], [9.2, -33.4, 16.6, 0.19, slim], [8.1, -37.2, 18, 0.2, slim],
+  [14.8, 11.6, 4.6, 0.06, yard], [19.6, 9.4, 4.2, 0.055, yard],
+].map(([u, w, ...tree]) => [...cornerPoint(u, w), ...tree])
+
+// Clipped hedges, in the frame of the crossing. The one by No. 3 turns the corner
+// well back from the road, the other runs below the windows of No. 11.
+export const hedges = [
+  { path: [[-7.6, -11.2], [-9.4, -8.6], [-11.2, -5.4], [-12.6, -3.6], [-15.2, -2.9]], h: 1.5, rows: 3 },
+  { path: [[-8.9, -23.4], [-9.1, -19]], h: 0.9, rows: 2 },
+  { path: [[-6.9, 12.5], [-7.4, 24], [-7.6, 40]], h: 1.15, rows: 3 },
+  { path: [[-15.56, 7.8], [-15.4, 10.5]], h: 0.8, rows: 1 },
+  { path: [[-23.6, 8.4], [-23.4, 10.3]], h: 0.85, rows: 1 },
+  { path: [[-41, 5], [-41, 14]], h: 1.8, rows: 2 },
+  { path: [[-45.3, 8.95], [-45.3, 15]], h: 2.1, rows: 2 },
+  { path: [[-48.7, 3.8], [-48.7, 11.8]], h: 1.9, rows: 2 },
+]
+// A lamp on a leaning wooden pole behind the hedge, and a nesting box on a pole
+// inside the garden. Both show in the same panorama.
+export const hedgeLamp = [...cornerPoint(-11.4, -10.6), 9.8]
+export const nestPole = [...cornerPoint(9.4, -11.6), 10.6]
+// Where the ditch in front of No. 3 enters its pipe, and a concrete well ring.
+export const wellRing = cornerPoint(-9.9, -12.6)
+export const culvert = [...cornerPoint(-4.6, -27.5), 0.53]
+export const ditch = [[-4.75, -27], [-5.1, -20], [-5.6, -14], [-6.4, -9.6], [-7.6, -6.4]].map((p) => cornerPoint(...p))
+
 export function kniObstacles(at) {
-  for (const [x, z, , r] of highwayTrees) at([x, z])(0, 0, r * 2, r * 2)
+  for (const [x, z, , r, form] of highwayTrees) {
+    const wide = r * (form?.stems > 1 ? 3.6 : 2)
+    at([x, z])(0, 0, wide, wide)
+  }
+  for (const [x, z, , r] of yardTrees) at([x, z])(0, 0, r * 2, r * 2)
+  for (const [x, z] of [hedgeLamp, nestPole]) at([x, z])(0, 0, 0.3, 0.3)
+  at(wellRing)(0, 0, 1.02, 1.02, 0.46)
   for (const [x, z] of [...kniTrees, ...brickLaneTrees, [-94.25, -170.8]]) at([x, z])(0, 0, 0.224, 0.224)
   const stop = at(kniStop)
   stop(0, -0.856, 4.76, 0.112)

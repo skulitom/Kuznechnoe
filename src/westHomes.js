@@ -178,7 +178,8 @@ export function westHomes(scene, assets, rod, steps) {
     }
     // Repeat clean courses between openings. The lower part of each end
     // is taken from an unobscured patch just above the cabinet roofs.
-    if ((twins.has(id) || id === eleven || id === seventeen) && !short) {
+    // No. 11 keeps its warm grey-brown brick on the long sides too (January 2017).
+    if ((twins.has(id) || id === seventeen) && !short) {
       const n = Math.round(L / 4.28)
       const rows = Math.round((eaves - 0.56) / 1.42)
       for (let i = 0; i < n; i++)

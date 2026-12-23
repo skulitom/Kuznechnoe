@@ -102,28 +102,7 @@ export function plantedTrees({ Batch, scene, H, rod, plants, assets }, local) {
     }
     addCrown(plants, top.x, top.y - h * 0.23, top.z, 0.48 * h, 5, 0.34, 0.49, 0.56, 0.23 / 0.48)
   }
-  const twigs = new BufferGeometry()
-  twigs.setAttribute('position', new Float32BufferAttribute(shoots, 3))
-  const wood = new LineBasicMaterial({ color: 0x392f25, transparent: true, depthWrite: false })
-  wood.onBeforeCompile = (s) => {
-    s.vertexShader =
-      'varying float fade;\n' +
-      s.vertexShader.replace(
-        '#include <project_vertex>',
-        `
-      #include <project_vertex>
-      fade = .63*(1.-smoothstep(12.,68.,-mvPosition.z));`,
-      )
-    s.fragmentShader =
-      'varying float fade;\n' +
-      s.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
-      #include <color_fragment>
-      diffuseColor.a*=fade;`,
-      )
-  }
-  scene.add(new LineSegments(twigs, wood))
+  fineTwigs(scene, shoots, 0x392f25, 68)
   const { material } = trunks.finish(scene, assets.concrete_wall_004, {}, true)
   material.onBeforeCompile = (s) => {
     s.fragmentShader =
@@ -145,4 +124,38 @@ export function plantedTrees({ Batch, scene, H, rod, plants, assets }, local) {
       `,
       )
   }
+}
+
+// One batch of hairlines for the last shoots of a crown, fading out with distance.
+// With `width` in metres the hairlines thin out with distance, like real shoots that
+// are narrower than a pixel.
+export function fineTwigs(scene, shoots, color, reach, strength = 0.63, width = 0) {
+  const twigs = new BufferGeometry()
+  twigs.setAttribute('position', new Float32BufferAttribute(shoots, 3))
+  const wood = new LineBasicMaterial({ color, transparent: true, depthWrite: false })
+  // Each reach is written into the shader, so it needs a program of its own.
+  wood.customProgramCacheKey = () => 'twigs ' + reach + ' ' + strength + ' ' + width
+  wood.onBeforeCompile = (s) => {
+    s.vertexShader =
+      'varying float fade;\n' +
+      s.vertexShader.replace(
+        '#include <project_vertex>',
+        `
+      #include <project_vertex>
+      ${width
+    ? `fade = min(${strength.toFixed(2)}, ${(width * 500).toFixed(3)}*projectionMatrix[1][1]/max(.1,-mvPosition.z))*(1.-smoothstep(${(reach * 0.6).toFixed(1)},${reach.toFixed(1)},-mvPosition.z));`
+    : `fade = ${strength.toFixed(2)}*(1.-smoothstep(12.,${reach.toFixed(1)},-mvPosition.z));`}`,
+      )
+    s.fragmentShader =
+      'varying float fade;\n' +
+      s.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+      #include <color_fragment>
+      diffuseColor.a*=fade;`,
+      )
+  }
+  const lines = new LineSegments(twigs, wood)
+  scene.add(lines)
+  return lines
 }

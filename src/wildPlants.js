@@ -12,6 +12,8 @@ import { trackMargin } from './forestPlan.js'
 import { switchClearing } from './rockShip.js'
 import { centreMeadow } from './centrePlan.js'
 import { nearSlab } from './beachStone.js'
+import { gardenMargin } from './pondGardens.js'
+import { cornerView } from './crossroads.js'
 
 const { cos, sin, floor, PI } = Math
 export const kinds = ['clover', 'grass', 'cream', 'mugwort', 'fern', 'brush', 'pine', 'heath', 'lichen']
@@ -177,7 +179,7 @@ export function plantPatches(plants, roads, walks, wet) {
       const margin = trackMargin(x, z)
       const stand = floor(x / 3) * 2048 + floor(z / 3)
       const wild = t < 0.18 && h > 0.42 && margin > 1 && !wood.has(stand) &&
-        !centreMeadow(x, z) && !mownLawn(x, z) && !streetLawn(x, z) && !youthLawn(x, z) && !onLakePlots(x, z) && !onLadozhskaya(x, z) && !nearSlab(x, z, 3.4) && !roads.blocked(x, z, null, 1.15)
+        !centreMeadow(x, z) && !mownLawn(x, z) && !streetLawn(x, z) && !youthLawn(x, z) && !onLakePlots(x, z) && !onLadozhskaya(x, z) && !nearSlab(x, z, 3.4) && Math.hypot(x + 839.8, z + 1512.95) > 6 && !gardenMargin(x, z) && !cornerView(x, z) && !roads.blocked(x, z, null, 1.15)
       let kind, size
       if (wild) {
         kind = u < 0.42 ? 'pine' : 'brush'

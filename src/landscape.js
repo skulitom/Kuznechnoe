@@ -52,6 +52,8 @@ import { vergeSurface } from './okunovkaVerge.js'
 import { lakeFloor, woodClearing } from './lakeWoods.js'
 import { reedOpening, meadowShader, marshTreeHeight, onSandHeaps } from './railMarsh.js'
 import { gardenMargin } from './pondGardens.js'
+import { cornerView, cornerGrove } from './crossroads.js'
+import { thinSnow } from './junctionSnow.js'
 import { atShop } from './shopPlan.js'
 import { onEastLawn } from './eastGardens.js'
 import { courtLawn } from './courtGardens.js'
@@ -395,17 +397,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         float flakes=texture2D(fragments,m*.31).r;
         float cover=smoothstep(.202,.41,rough*.37+flakes*.74);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.845,.888,.944)*(.71+.61*rough),close*(.11+.85*cover));
-        // Snow is thinner below the two rows of trees at the crossroads.
-        vec2 off=rockP.xz-vec2(-212.6,-334.5);
-        if(dot(off,off)<3249.){
-          vec2 road=mat2(.848048,-.529919,-.529919,-.848048)*off;
-          float bank=1.-smoothstep(.41,3.95,min(abs(road.x+6.6),abs(road.x-5.63)));
-          bank*=smoothstep(2.55,6.1,abs(road.y-1.12))*(1.-smoothstep(38.,52.,abs(road.y)));
-          float debris=texture2D(floorMap,rockP.xz*.092).g;
-          float litter=smoothstep(.419,.51,rough*.52+flakes*.43+debris*.25);
-          vec3 earth=vec3(.185,.123,.076)*(.32+2.*debris);
-          diffuseColor.rgb=mix(diffuseColor.rgb,earth,close*bank*(.06+.84*litter));
-        }
+        ${thinSnow}
       }
       ${meadowShader}
       ${lakeFloor}
@@ -1158,7 +1150,7 @@ export function forest(
       (x > 190 && x < 306 && z > 171 && z < 396 && roads.blocked(x, z, null, 3.12)) ||
       clearing(x, z) ||
       kniClearing(x, z) ||
-      cornerPlot(x, z) || onPineRoad(x, z, 1.2) || onSouthRoad(x, z, 1.4) || onRoadPlots(x, z) ||
+      cornerPlot(x, z) || cornerView(x, z) || onPineRoad(x, z, 1.2) || onSouthRoad(x, z, 1.4) || onRoadPlots(x, z) ||
       (x > -290 && x < 30 && z < -41 && z > -306 && roads.blocked(x, z, null, Math.min(4, h * 0.34))) ||
       (x > -204 && x < 19 && z < -231 && z > -506 && roads.blocked(x, z, null, 2.82)) ||
       (z > -288 && z < -236 && Math.abs(x - 0.724 * z - 184.3) < 8) ||
@@ -1237,6 +1229,8 @@ export function forest(
     h = loversTreeHeight(x, z, schoolRegrowth(x, z, h), H(x, z))
     if (!broad && isBroadleaf(x, z)) { broad = true; h *= .74 }
     broad ||= loversBirch(x, z)
+    // Bare limes and birches close the views from the crossroads, not firs.
+    if (!broad && cornerGrove(x, z)) { broad = true; h = Math.min(h * 0.72, 11.5) }
     plantTree(pos, x, treeGround(x, z), z, marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H), broad)
     colour.push((broad ? 4 : 0) + Math.floor(rand() * 4), rand(), rand(), rand())
   }
@@ -1317,7 +1311,7 @@ export function forest(
   // In late autumn the poplars lose their leaves before some of the
   // smaller garden trees. Use the same silhouettes in the shadow pass.
   const bareAtlas = { value: null }
-  const defoliation = `float leafless(vec4 base,vec4 species,vec3 season){
+  const defoliation = variationGLSL + `float leafless(vec4 base,vec4 species,vec3 season){
     if(species.x<3.5||species.x>11.5)return 0.;
     if(season.z>.5)return 1.;
     if(species.w<0.)return 0.;
@@ -1325,7 +1319,7 @@ export function forest(
     float chance=species.x<7.5?(centre?.69:.26):(centre?.41:.14);
     return season.y>.5&&fract(species.y*8.3+species.z*3.3)<chance?1.:0.;
   }`
-  const foliageGLSL = variationGLSL + defoliation + `
+  const foliageGLSL = defoliation + `
     vec3 treeTint(vec4 base,vec4 species,float leaf,vec3 season) {
       vec3 pine=mix(vec3(.023,.072,.048),vec3(.129,.208,.084),species.y);
       vec3 birch=mix(vec3(.047,.147,.046),vec3(.219,.354,.087),species.y);
@@ -1457,7 +1451,7 @@ export function forest(
           c=mix(c,t.rgb*t.rgb*vec3(1.43,1.03,.87),trunk*(1.-smoothstep(.695,.80,tex.y)));
         }
         if(tex.y<.333)c*=vec3(.61,.77,.59)*(.36+smoothstep(.0,.28,tex.y));
-        c*=mix(vec3(1.),vec3(.45,.55,.64),overcast);
+        c*=mix(vec3(1.),vec3(.49,.545,.57),overcast);
         c=mix(c,vec3(.58,.65,.69)*brightness*brightness,season.z*frost*smoothstep(.54,1.12,brightness));
         if(bare) {
           // Mip levels include some transparent texels between thin twigs.

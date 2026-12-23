@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { barkTexture } from './branchAtlas.js'
-import { slimStand, variationOf } from './treePlacement.js'
+import { slimStand, variationOf, leavesOnly } from './treePlacement.js'
 import { viewSlope, outsideView } from './spatialBatches.js'
 
 const up = new T.Vector3(0, 1, 0)
@@ -340,20 +340,23 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
           gl_Position=vec4(2.,2.,2.,1.);return;
         }
         kind=species.x;
+        if(sprig && leavesOnly(species.w) && bare>.5){
+          gl_Position=vec4(2.,2.,2.,1.);return;
+        }
         bool bough=sprig && kind>11.5;
         float leaf=bough?0.:step(3.5,kind);
         float h=fern||sprig?base.w:(base.w-.08)/(1.+mix(.032,.041,leaf));
         float a=(sprig?fract(species.y*7.31+species.z*3.7+base.x*.37):species.w)*6.2831853;
         mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
         vec3 p=position*h;
-        p.xz=turn*p.xz*(sprig?.92+.24*species.y:mix(.82,1.18,species.y)*standWidth(base,species));
+        p.xz=turn*p.xz*(sprig?(.92+.24*species.y)*slimSpray(species.w):mix(.82,1.18,species.y)*standWidth(base,species));
         if(surface.z>4.5){
           p.xz*=1.09;
           p.y*=.63+.47*species.z;
         }
         // A modelled trunk already stands where the roots of this tree would spread.
         if(!sprig && !fern && species.w>1.5 && position.y<.04)p.xz*=.3;
-        p+=base.xyz+vec3(0.,bough?h*.4:sprig?h*max(0.,-1.-species.w):base.w-h,0.);
+        p+=base.xyz+vec3(0.,bough?h*.4:sprig?h*branchEnd(species.w):base.w-h,0.);
         level=position.y;
         float sway=level*level*.011;
         if(sprig){
@@ -446,7 +449,7 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
           else if(texel.r>texel.g)c=vec3(.051,.037,.025)*(.49+.59*level)*(kind>7.5 && kind<11.5?1.7:1.);
           else if(kind<3.5 || kind>11.5)c=mix(c,vec3(.68,.76,.81),season.z*frost*st.y*smoothstep(.54,.98,tone));
         }
-        c*=mix(vec3(1.),vec3(.62,.7,.78),overcast);
+        c*=mix(vec3(1.),vec3(.65,.7,.725),overcast);
         // Twigs under a street lamp take its light like the trunk that carries them.
         vec4 diffuseColor=vec4(c,1.);
         gl_FragColor=diffuseColor;
@@ -603,6 +606,8 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
       if (stand.length < 7 * (candidates.length + few)) stand = new Float64Array(14 * (candidates.length + few))
       standing = 0
       for (const i of loose) {
+        // Leaves of the old trees, with nothing left of them in winter.
+        if (winter && leavesOnly(species.getW(i))) continue
         const limit = treeLimit.getX(i), h = base.getW(i), y = base.getY(i)
         // They spread wider than a tree of the same height.
         if (limit) stand.set([base.getX(i), y, base.getZ(i), 1.4 * h, limit * limit, species.getX(i) > 11.5 ? 10 : species.getW(i) >= 0 ? 9 : h < 3 ? 8 : 7, i], 7 * standing++)

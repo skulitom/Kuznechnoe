@@ -52,7 +52,8 @@ import { cornerPlot, gradeTsentralnaya, onCorner } from './tsentralnayaPlan.js'
 import { gradeVolcano } from './volcanoPlan.js'
 import { gradePineRoad, onPineRoad } from './pineRoadPlan.js'
 import { bankBlocks, onSouthRoad } from './southRoadPlan.js'
-import { bogForest } from './bogForest.js'
+import { bogForest, tussocks } from './bogForest.js'
+import { yardStraw } from './oldTrees.js'
 import { bogPlan } from './volkovskoye.js'
 import { fitRailLake } from './railMarsh.js'
 import { waterField, waterLevels } from './swimming.js'
@@ -353,6 +354,8 @@ export async function createWorld(canvas, townData, progress) {
   await rest()
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)
+  let strawSeed = 77
+  const straw = yardStraw(H, roads).map(rows => tussocks(scene, rows, season, overcast, () => (strawSeed = Math.imul(strawSeed, 16807) >>> 0) / 4294967296, small, breeze, true, 1.8))
   const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze, (x, z) => cragLevel(x, z, H(x, z)))
   const showHike = hike(scene, H, assets, plants, roads, season, overcast)
   await rest()
@@ -685,6 +688,7 @@ export async function createWorld(canvas, townData, progress) {
     grassVisibility(camera)
     sedge(camera)
     dryGrass(camera)
+    for (const show of straw) show(camera)
     youngGrass(camera)
     if (refreshTrees(camera)) renderer.shadowMap.needsUpdate = true
     const span = r > 520 ? 1040 : r > 175 ? 480 : 205

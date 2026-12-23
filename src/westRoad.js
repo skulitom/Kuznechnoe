@@ -360,7 +360,7 @@ export function westRoad({
   }
   for (const [u, w, h, k] of [
     [1.22, 7.14, 12.24, 3],
-    [13.87, 5.85, 16, -2],
+    [13.87, 5.85, 13.2, 2], // bare in the photo of January 2017, not a spruce
     [21, 4.89, 14.94, 1],
     [30.54, 6.02, 12.42, 0],
     [37, 4.98, 15, 2],
@@ -446,7 +446,9 @@ export function westRoad({
     [-225, -389],
   ].entries()) {
     if (roadLookup.blocked(x, z, null, 1.15)) continue
-    plants.trees.push([x, z, 10.43 + 5 * random(), i % 4])
+    const h = 10.43 + 5 * random()
+    // Only currant bushes stand behind the sheds at the crossroads.
+    if (i > 1) plants.trees.push([x, z, h, i % 4])
     clump(x, z, 1.766, 1.52)
   }
   for (const stall of counters) {

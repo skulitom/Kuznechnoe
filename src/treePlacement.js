@@ -21,10 +21,19 @@ export function dandelion(petals, x, h, z, j, scale = 1, tilt = 1) {
 // says where in the cluster the branch ends, so that the shoots grow out of the wood.
 export const heldAt = (share) => -1 - Math.max(0, Math.min(0.98, share))
 
+// The old trees have every twig modelled. Their leaves fall and leave nothing behind, which
+// is two below that. The leaves of a young tree also keep close to its stem, two lower still.
+export const leavesAt = (share, slim = false) => heldAt(share) - (slim ? 4 : 2)
+export const leavesOnly = (number) => number < -2.5
+
 // A tree top that stands on a modelled trunk has two added to its variation. It needs no roots.
 export const raised = (variation) => 2 + variation
 export const variationOf = (number) => number < 1.5 ? number : number - 2
-export const variationGLSL = 'float variationOf(float w){return w<1.5?max(0.,w):w-2.;}\n'
+export const variationGLSL = `float variationOf(float w){return w<1.5?max(0.,w):w-2.;}
+  float branchEnd(float w){return w<-1.?mod(-1.-w,2.):0.;}
+  bool leavesOnly(float w){return w<-2.5;}
+  float slimSpray(float w){return w<-4.5?.52:1.;}
+`
 
 // Leaf clusters shed their leaves in winter and keep their twigs, without growing
 // a second bare trunk. `hold` is the height of the branch end above y, in cluster heights.
@@ -61,12 +70,13 @@ export const slimStand = `
   }`
 export const treeProjection = slimStand + `
   vec3 treeVertex(vec4 base,vec4 species,vec2 corner,float bare,out vec2 uv) {
+    if(leavesOnly(species.w) && bare>.5){uv=vec2(0.);return base.xyz;}
     float kind=species.x;
     float column=mod(kind,4.);
     bool bough=kind>11.5;
     bool spray=species.w<0. || bough;
     float width=.68+.04*float(kind>3.5&&!bough)+species.y*.16+.74*step(7.5,kind);
-    width*=standWidth(base,species);
+    width*=standWidth(base,species)*slimSpray(species.w);
     float root=0.;
     if(kind>3.5 && kind<7.5 && bare<.5){
       const vec4 offsets=vec4(${atlasStem.join(',')});
