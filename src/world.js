@@ -161,7 +161,8 @@ export async function createWorld(canvas, townData, progress) {
   // Start downloads in dependency order. The page's painters need the pixels
   // of three pictures. Everything else only needs handles until the first
   // frame, so keep loading it while the town is being built.
-  const images = pictures(small ? 0 : 72, progress.fetching)
+  // A phone has memory for one large picture at a time.
+  const images = pictures(software ? 0 : small ? 17 : 72, progress.fetching)
   const sources = images.batch(), townImages = images.batch(), landscape = images.batch()
   // The offline editions are a single file, without a second one for the workers.
   // Drawing without a graphics card keeps every core busy as it is.
@@ -169,15 +170,18 @@ export async function createWorld(canvas, townData, progress) {
   const painting = alone ? null : paintShop()
   paintWith(painting)
   const assets = {}
+  // The ground is in every view, but a phone only takes those photographs of
+  // houses that it comes across.
+  const decoded = name => !cutouts.includes(name) && !(small && (townTextures.includes(name) || photographs.includes(name)))
   function texture(name, { load }) {
-    const tex = load(asset(texturePath(name)), !cutouts.includes(name))
+    const tex = load(asset(texturePath(name)), decoded(name))
     tex.wrapS = tex.wrapT = T.RepeatWrapping
     tex.anisotropy = 4
     assets[name] = tex
   }
   for (const name of townTextures) if (paints.includes(name)) texture(name, sources)
   for (const name of ['town', 'station', 'school', 'train'])
-    assets[name] = (paints.includes(name) ? sources : townImages).load(name === 'school' ? asset(texturePath(name)) : photoURL(name), !cutouts.includes(name))
+    assets[name] = (paints.includes(name) ? sources : townImages).load(name === 'school' ? asset(texturePath(name)) : photoURL(name), decoded(name))
   for (const name of townTextures) if (!paints.includes(name)) texture(name, townImages)
   for (const name of landscapeTextures) texture(name, landscape)
   // Known from the start, so that they can be sent before the walls are built.
@@ -191,7 +195,7 @@ export async function createWorld(canvas, townData, progress) {
   const cover = landscape.load(asset(maskPath('cover')))
   assets.haul = landscape.load(asset(maskPath('haul')))
   assets.geology = landscape.load(asset(maskPath('geology')))
-  for (const name of ['lemonade', 'korochki']) assets[name] = landscape.load(asset('textures/' + name + '.jpg'))
+  for (const name of ['lemonade', 'korochki']) assets[name] = landscape.load(asset('textures/' + name + '.jpg'), !small)
   foodPhotos(assets)
   const [data, elevation, trees, stonemason, beyond] = await geography
   assets.stonemason = stonemason
@@ -261,7 +265,7 @@ export async function createWorld(canvas, townData, progress) {
       renderer.compile(only(object), camera, lit)
     }
     if (lit) gl.flush()
-    if (!small) images.uploadSome(renderer, shelved, 1)
+    images.uploadSome(renderer, shelved, 1)
     return breathe()
   }
   await rest()
@@ -707,7 +711,7 @@ export async function createWorld(canvas, townData, progress) {
     for (const furnish of [showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, showHearths.furnish, hands]) things.push(...[furnish()].flat())
   }
   await progress.stage('lights')
-  if (!small) await images.upload(renderer)
+  await images.upload(renderer)
   await painting?.done()
   if (parallel) await programsReady(renderer.info.programs)
   if (!small) {
