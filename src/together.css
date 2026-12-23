@@ -46,6 +46,10 @@
 .hid svg {
   display: none;
 }
+/* Their connection is being mended. */
+#bearings > .away {
+  opacity: .45;
+}
 .hideAway {
   display: flex;
   align-items: center;

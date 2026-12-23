@@ -10,6 +10,7 @@ import { canShare, sparkCatcher } from './sparkShare.js'
 import { readPlanted, writePlanted } from './fireworks.js'
 import { readDoors, sharedDoors } from './sharedDoors.js'
 import { keepGroup, keepTown, lastGroup, lastTown } from './resume.js'
+import { newestPage, page } from './pageVersion.js'
 import './together.css'
 
 const el = (id) => document.getElementById(id)
@@ -35,6 +36,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   }
   const catchSpark = sparkCatcher()
   const doors = sharedDoors(s)
+  // How each friend is connected, and whose page is out of date.
+  let ways = new Map(), newest
   // Time left for a friend's door to swing into this player, until the next
   // word about the cats, and until which moment they may be moved in sight.
   let swinging = 0, catNews = 0, settling = 0
@@ -130,19 +133,21 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   const label = () => tr('Гулять вместе', 'Walk together')
 
   const errors = () => ({
-    invalid: tr('Проверьте ссылку или код приглашения.', 'Check your invitation link or code.'),
-    offline: tr(
-      'Не удалось установить соединение. Проверьте интернет или попробуйте другую сеть.',
-      'Couldn’t connect. Check your internet connection or try another network.',
-    ),
+    // Each says what is wrong and one thing to do about it.
+    invalid: tr('Такого приглашения нет. Проверьте ссылку или код.', 'That isn’t a valid invite. Check the link or code.'),
+    offline: navigator.onLine === false
+      ? tr('Нет интернета. Подключитесь к сети и попробуйте снова.', 'You’re offline. Connect to the internet and try again.')
+      : tr('Ваша сеть не пускает к серверам, через которые находят друзей. Попробуйте мобильный интернет.',
+          'Your network blocks the servers that friends meet through. Try mobile data.'),
+    old: tr('У друга открыта старая версия игры. Попросите друга обновить страницу.', 'Your friend has an older version open. Ask them to reload the page.'),
     full: tr('В группе уже четверо. Попробуйте снова, когда освободится место.', 'All four spots are taken. Try again when someone leaves.'),
     expired: tr(
       'Приглашение недоступно. Попросите друга создать новое.',
       'This invite is unavailable. Ask your friend to create a new one.',
     ),
     direct: tr(
-      'Друг найден, но ваши сети не дают соединиться напрямую. Попробуйте другую сеть, мобильный интернет или VPN.',
-      'Found your friend, but your networks won’t let you connect directly. Try another network, mobile data or a VPN.',
+      'Друг найден, но ваши сети не соединяются ни напрямую, ни через сервер. Попробуйте мобильный интернет.',
+      'Found your friend, but your networks can’t connect directly or through a server. Try mobile data.',
     ),
     lost: tr('Связь потеряна. Попробуйте подключиться снова.', 'Connection lost. Try joining again.'),
     ended: tr('Ведущий завершил прогулку.', 'The host ended the walk.'),
@@ -171,9 +176,29 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   const party = walkParty({
     // PeerJS probes WebRTC on import. Keep that work out of solo walks.
     loadPeer: async () => {
-      const [{ Peer }, { meetingPeer }] = await Promise.all([import('peerjs'), import('./meeting.js')])
-      return (id, pass) => meetingPeer(Peer, id, pass)
+      const [{ Peer }, { walkPeer }] = await Promise.all([import('peerjs'), import('./walkPeer.js')])
+      return (id, pass) => walkPeer(Peer, id, pass, { page })
     },
+    onWays(now) {
+      const before = ways
+      ways = now
+      for (const [slot, { way, old, page: theirs }] of now) {
+        visitors.get(slot)?.badge.classList.toggle('away', way === 'searching')
+        if (old && !before.get(slot)?.old && (party.slot === 0 || !slot)) tell(playerName(slot) + tr(': старая версия игры. Попросите обновить страницу.', ' has an older version open. Ask them to reload the page.'), 7000)
+        // Different pages: see which of the two is the one now published.
+        if (theirs && page && theirs !== page && newest === undefined) {
+          newest = ''
+          newestPage().then(name => {
+            newest = name
+            if (name && name !== page) tell(tr('Вышла новая версия игры. Обновите страницу, прогулка продолжится.', 'A newer version is out. Reload the page and the walk carries on.'), 7000)
+            if (showing() && mode === 'connected') open()
+          })
+        }
+      }
+      if (showing() && mode === 'connected') open()
+      invalidate()
+    },
+    onOld: () => tell(tr('Друг не может войти: у него старая версия игры. Попросите обновить страницу.', 'A friend can’t join because they have an older version open. Ask them to reload the page.'), 8000),
     sample: remember,
     conditions: () => s,
     onConditions,
@@ -352,6 +377,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         invalidate()
       }
       if (!party.active) last = null
+      if (mode !== 'connected') ways = new Map()
       const message = errors()[next]
       updateButton()
       if (next === 'connected') {
@@ -402,6 +428,13 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     bearings.title = tr('Направление и расстояние до друзей', 'Direction and distance to friends')
     updateButton()
   }
+  function connection(slot) {
+    const { way, old, page: theirs } = ways.get(slot) ?? {}
+    return [
+      way === 'direct' ? tr('напрямую', 'direct') : way === 'server' ? tr('через сервер', 'through a server') : way && tr('связь восстанавливается…', 'reconnecting…'),
+      (old || theirs && newest === page && theirs !== page) && tr('старая версия, пусть обновит страницу', 'older version, ask them to reload'),
+    ].filter(Boolean).join(' · ')
+  }
   function begin(code) {
     if (!code && !startHost()) return
     host = !code
@@ -418,8 +451,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       'Walk together with up to four people. Everyone has their own map and camera. Anyone can change the season, weather and time of day for the group.',
     )
     const notice = tr(
-      'Для связи используется PeerJS и WebRTC. Участники могут видеть IP-адреса друг друга. Приглашайте только тех, кому доверяете.',
-      'PeerJS and WebRTC connect the group. Players may see each other’s IP addresses. Invite only people you trust.',
+      'Друзья находят друг друга через PeerJS, HiveMQ и EMQX и играют напрямую, поэтому могут видеть IP-адреса друг друга. Если сети не дают соединиться напрямую, игра идёт через HiveMQ или EMQX в зашифрованном виде. Приглашайте только тех, кому доверяете.',
+      'Friends find each other through PeerJS, HiveMQ and EMQX and play over a direct link, so they may see each other’s IP addresses. If your networks allow no direct link, play goes through HiveMQ or EMQX, encrypted. Invite only people you trust.',
     )
     const end = action(
       'leaveWalk',
@@ -461,7 +494,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const roster = [party.slot, ...others.map(p => p.slot)].sort().map(slot => {
         const me = slot === party.slot
         const who = me ? tr('Вы', 'You') : playerName(slot)
-        const role = slot === 0 ? tr('Ведущий', 'Host') : ''
+        const role = [slot === 0 && tr('Ведущий', 'Host'), !me && connection(slot)].filter(Boolean).join(' · ')
         const person = others.find(p => p.slot === slot)
         const near = person?.hid || s.hid && (me || person) ? me || person.hid ? tr('прячется', 'hiding') : '' : person && last ? Math.round(Math.hypot(person.x - last.x, person.z - last.z, person.y - last.y)) + tr(' м', ' m') : ''
         return `<div class="companion">${number(slot)}<div>${who}<small>${role}</small></div><b>${near}</b></div>`
@@ -479,6 +512,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       content = `<div class="partyCount">${mode === 'waiting' ? tr('Ждём друзей', 'Waiting for friends')
         : count === partySize ? tr('Все в сборе', 'Group full') : tr('На прогулке', 'On this walk')}<b>${count} / ${partySize}</b></div>
         <div class="partyRoster">${roster}</div>
+        ${newest && newest !== page ? '<p class="newerPage">' + tr('Вышла новая версия игры. Обновите страницу, прогулка продолжится.', 'A newer version is out. Reload the page and the walk carries on.') + '</p>' : ''}
         ${mode === 'connected' ? `<button id="hide" class="hideAway" role="switch" aria-checked="${!!s.hid}">${icon(EyeOff)}<span>${tr('Я прячусь', 'I’m hiding')}</span><i class="switch"></i></button>` : ''}
         ${invite ? '<p>' + hint + '</p><input id="inviteLink" aria-label="' + copy + '" readonly>' : ''}
         <div class="pairActions">${invite ? action('copyInvite', Copy, copy) : ''}${end}</div>
@@ -761,6 +795,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     },
     state: () => ({
       status: mode,
+      ...(party.active ? { ways: Object.fromEntries(Array.from(ways, ([slot, { way }]) => [slot, way])), servers: party.servers } : {}),
       ...(party.active ? { host, slot: party.slot, players: others } : {}),
       ...(others.length ? { friend: others[0] } : {}),
       ...(waving ? { waving: true } : {}),
