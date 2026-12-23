@@ -206,6 +206,8 @@ def join(page, host, players=1, seconds=30):
     until(page, "t.status==='connected'", seconds)
     page.joined = time.time() - start
     until(page, 't.players?.length===' + str(players), seconds)
+    if page.joined > 9:
+        tell([host, page], 'slow-join')
     until(host, 't.players?.length===' + str(players), seconds)
     return time.time() - start
 

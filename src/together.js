@@ -15,6 +15,11 @@ import './together.css'
 
 const el = (id) => document.getElementById(id)
 
+// The first use of WebRTC holds a page up for seconds in some browsers, and
+// loading PeerJS already counts. A page opened from an invite does that while
+// it loads, so that joining takes no longer than the network needs.
+export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
+
 export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, tea }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
@@ -176,7 +181,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   const party = walkParty({
     // PeerJS probes WebRTC on import. Keep that work out of solo walks.
     loadPeer: async () => {
-      const [{ Peer }, { walkPeer }] = await Promise.all([import('peerjs'), import('./walkPeer.js')])
+      const [{ Peer }, { walkPeer }] = await networking()
       return (id, pass) => walkPeer(Peer, id, pass, { page })
     },
     onWays(now) {

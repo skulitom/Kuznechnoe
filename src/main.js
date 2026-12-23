@@ -12,7 +12,7 @@ import { onRink } from './centralPlan.js'
 import { choose } from './offers.js'
 import { outings } from './outings.js'
 import { makePhone } from './phone.js'
-import { together } from './together.js'
+import { networking, together } from './together.js'
 import { asset, binary, download, photoURL, previewURL } from './assets.js'
 import {
   createElement,
@@ -149,7 +149,7 @@ import { sources, sphereViewer } from './photos.js'
 import { controlSheet } from './controls.js'
 import { learn, learned } from './hints.js'
 import { loadingBar } from './loadingBar.js'
-import { keepPlace, lastPlace } from './resume.js'
+import { hadGroup, keepPlace, lastPlace } from './resume.js'
 import { backButton } from './backButton.js'
 import { makeBelt } from './belt.js'
 
@@ -2752,6 +2752,7 @@ function navigate() {
 
 async function start() {
   const townData = download(asset('geo/town.json')).then(r => r.json()).then(eastMap)
+  if (location.hash.startsWith('#together=') || hadGroup()) networking().catch(() => {})
   if (canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
     world = await createWorld(canvas, townData, loadingBar(el('loading')))
     // A lost graphics card comes back with an empty picture, even when nobody moves.
