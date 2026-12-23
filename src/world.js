@@ -160,7 +160,9 @@ export async function createWorld(canvas, townData, progress) {
   const images = pictures(small ? 0 : 72, progress.fetching)
   const townImages = images.batch(), landscape = images.batch()
   // The offline editions are a single file, without a second one for the workers.
-  const painting = small || window.bundledAssets ? null : paintShop()
+  // Drawing without a graphics card keeps every core busy as it is.
+  const alone = software || !!window.bundledAssets
+  const painting = alone ? null : paintShop()
   paintWith(painting)
   const assets = {}
   function texture(name, { load }) {
@@ -232,7 +234,7 @@ export async function createWorld(canvas, townData, progress) {
   yardGrade(raw, H, roads)
   const easternTracks = roadIndex(data.roads.filter(([line]) => woodlandRoad(line)))
   const streams = channels(data, H, roads)
-  const ground = groundCrew(data, paved, raw, streams, small || window.bundledAssets ? null : undefined)
+  const ground = groundCrew(data, paved, raw, streams, alone ? null : undefined)
   await breathe()
   const tracks = snowTracks()
   const shade = treeShade()
