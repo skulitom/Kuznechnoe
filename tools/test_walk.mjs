@@ -3014,13 +3014,13 @@ import {
   stairBay, stairDoor, stairEntry, stairLocal, stairPoint, inStairs, rise as stairRise,
   apartmentDoor, flatRoom, halfWidth, stairCeiling, yardOpening, gableOpening,
 } from '../src/stairPlan.js'
-import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows, cactusWindow, casements, screen } from '../src/flatPlan.js'
+import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows, cactusWindow, casements, screen, wallScreen } from '../src/flatPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { cells } from '../src/flatFabrics.js'
 import { textileCells } from '../src/flatTextiles.js'
 import { tileCells } from '../src/flatTiles.js'
 import { batch } from '../src/shopBatch.js'
-import { blockedByVisitor, facing, loopOffset, nearTV, picture, tvProjection } from '../src/television.js'
+import { blockedByVisitor, facing, loopOffset, nearTV, picture, sets, tvProjection } from '../src/television.js'
 import { apartment } from '../src/apartment.js'
 import { stairwell } from '../src/stairwell.js'
 import {
@@ -3529,6 +3529,23 @@ test('the computer room TV is reachable past the open door and only from the fro
   assert.ok(!nearTV(look(4.11, -3.34, 0.61)))
 })
 
+test('the living room TV answers from the sofa, the armchair and the desk, when looked at', () => {
+  const look = (u, d, heading, more) => {
+    const [x, z] = stairPoint(halfWidth + u, -flatDepth - d)
+    return { x, z, stairStep: flatStep, mode: 'walk', pitch: 0, yaw: -stairBay.angle - heading, ...more }
+  }
+  // The heading from a place in the room to the middle of the glass.
+  const at = (u, d) => Math.atan2(wallScreen.x - u, wallScreen.d - d)
+  for (const [u, d] of [[1.6, 6.6], [0.45, 4.4], [1.9, 5.1]]) assert.equal(nearTV(look(u, d, at(u, d))), 'lounge')
+  assert.equal(nearTV(look(-0.25, 6.25, at(-0.25, 6.25), { seat: {} })), 'lounge')
+  assert.equal(nearTV(look(5.2, -2, 0)), 'study')
+  for (const s of [
+    look(1.6, 6.6, at(1.6, 6.6) + Math.PI), look(1.6, 6.6, at(1.6, 6.6) - 0.6), look(1.6, 6.6, at(1.6, 6.6), { pitch: 0.7 }),
+    look(1.3, 1.8, at(1.3, 1.8)), look(4.2, 6.4, -Math.PI / 2), look(1.6, 6.6, at(1.6, 6.6), { stairStep: flatStep + 16 }),
+    look(1.6, 6.6, at(1.6, 6.6), { mode: 'map' }),
+  ]) assert.ok(!nearTV(s))
+})
+
 test('the in-world TV follows the actual walking lens from either side of the cabinet', () => {
   // Check the rendered glass as well as the projection. A bookcase or a
   // cabinet upright in front of it would otherwise show through the player.
@@ -3541,6 +3558,13 @@ test('the in-world TV follows the actual walking lens from either side of the ca
     const ray = new THREE.Raycaster(start, target.clone().sub(start).normalize())
     const [hit] = ray.intersectObject(flat)
     assert.ok(hit && hit.point.distanceTo(target) < 0.001)
+  }
+  // Nothing hangs or stands before the wide glass, seen from the sofa.
+  for (const u of [-0.48, 0, 0.48]) for (const v of [-0.48, 0.48]) {
+    const start = new THREE.Vector3(0.3, 1.31, -6.25)
+    const target = new THREE.Vector3(wallScreen.x, wallScreen.y + v * wallScreen.height, -wallScreen.d + u * wallScreen.width)
+    const [hit] = new THREE.Raycaster(start, target.clone().sub(start).normalize()).intersectObject(flat)
+    assert.ok(hit && hit.point.distanceTo(target) < 0.006)
   }
   for (const [w, h, fov, offset] of [[1440, 900, 73, -0.85], [375, 820, 64, 0.3], [640, 320, 28, 0]]) {
     const camera = new THREE.PerspectiveCamera(fov, w / h, 0.12, 1000)
@@ -3563,6 +3587,23 @@ test('the in-world TV follows the actual walking lens from either side of the ca
     camera.updateMatrixWorld()
     assert.equal(tvProjection(camera, w, h), undefined)
   }
+  // The set in the living room is turned to the sofa. Its left edge, for
+  // somebody sitting there, is the one by the window.
+  const [w, h] = [1280, 720], camera = new THREE.PerspectiveCamera(60, w / h, 0.12, 1000)
+  const point = (x, y, d) => {
+    const [X, z] = stairPoint(halfWidth + x, -flatDepth - d)
+    return new THREE.Vector3(X, stairBay.sill + flatStep * stairRise + y, z)
+  }
+  camera.position.copy(point(0.2, 1.31, 6.1))
+  camera.lookAt(point(wallScreen.x, 1.4, 6.5))
+  camera.updateMatrixWorld()
+  const projection = tvProjection(camera, w, h, sets.lounge)
+  for (const u of [0, 1]) for (const v of [0, 1]) {
+    const pixel = new THREE.Vector3(960 * u, 540 * v, 0).applyMatrix4(projection)
+    const corner = point(wallScreen.x, wallScreen.y + (0.5 - v) * wallScreen.height, wallScreen.d + (0.5 - u) * wallScreen.width).project(camera)
+    assert.ok(Math.abs(pixel.x - (corner.x + 1) * w / 2) < 0.01 && Math.abs(pixel.y - (1 - corner.y) * h / 2) < 0.01)
+  }
+  assert.ok(facing(projection, w, h, sets.lounge))
 })
 
 test('the programme starts when the middle of the glass comes into view', () => {
@@ -3590,6 +3631,16 @@ test('a friend crossing the view hides the embedded player until the line of sig
   visitor.position.lerpVectors(camera.position, centre, 1.4)
   visitor.updateMatrixWorld()
   assert.ok(!blockedByVisitor(camera, [visitor]))
+  // Somebody by the edge of the wide set hides its picture as well.
+  const { glass, spots } = sets.lounge
+  camera.position.set(0, -0.2, 2.6).applyMatrix4(glass)
+  visitor.position.lerpVectors(camera.position, spots[1], 0.5)
+  visitor.rotation.setFromRotationMatrix(glass)
+  visitor.updateMatrixWorld()
+  assert.ok(blockedByVisitor(camera, [visitor], sets.lounge))
+  visitor.position.set(1.2, -0.4, 1.2).applyMatrix4(glass)
+  visitor.updateMatrixWorld()
+  assert.ok(!blockedByVisitor(camera, [visitor], sets.lounge))
 })
 
 test('a local tape fits the TV glass at its original aspect with normal depth testing', () => {

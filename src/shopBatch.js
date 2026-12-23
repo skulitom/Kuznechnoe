@@ -46,12 +46,21 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
     const f = faces.get(map), k = f.p.length / 3, n = rows[0].length, last = rows.length - 1
     const tint = new T.Color(color), across = new T.Vector3(), down = new T.Vector3()
     const step = (v, [a, b, c], [x, y, d]) => v.set(x - a, y - b, c - d)
-    const along = points => {
+    const along = (points, ring) => {
       let total = 0
       const at = points.map((q, i) => (total += i && Math.hypot(...q.map((v, j) => v - points[i - 1][j]))))
-      return size ? at.map(v => 1 - Math.abs(1 - (v / size) % 2)) : at.map((v, i) => (total ? v / total : i / (at.length - 1)))
+      if (!size) return at.map((v, i) => (total ? v / total : i / (at.length - 1)))
+      // A print that goes round several times ends where it began.
+      const turns = total / size, whole = ring && turns > 1.5 ? 2 * Math.round(turns / 2) : turns
+      const q = at.map(v => (total ? (v / total) * whole : 0))
+      // It may only turn back at a point of the grid, or it would smear.
+      for (let m = 1, i = 1; m < whole; m++) {
+        while (i < q.length - 1 && q[i] < m) i++
+        if (q[i] - q[i - 1] < 0.5) q[m - q[i - 1] < q[i] - m ? i - 1 : i] = m
+      }
+      return q.map(v => 1 - Math.abs(1 - v % 2))
     }
-    const us = along(rows[rows.length >> 1]), vs = along(rows.map(row => row[n >> 1]))
+    const us = along(rows[rows.length >> 1], closed), vs = along(rows.map(row => row[n >> 1]))
     rows.forEach((row, i) => row.forEach(([x, y, d], j) => {
       step(across, row[j ? j - 1 : closed ? n - 2 : 0], row[j < n - 1 ? j + 1 : closed ? 1 : j])
       step(down, rows[Math.max(0, i - 1)][j], rows[Math.min(last, i + 1)][j])

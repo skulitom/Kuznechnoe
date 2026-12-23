@@ -191,7 +191,8 @@ function award(id) {
   }, 2600)
 }
 let phone, showRailMap, chooseTape, pc, showComputer
-const canUseTV = () => nearTV(s) && !player.onRoof
+// Which of the two sets answers, 'study' or 'lounge'.
+const nearSet = () => !player.onRoof && nearTV(s)
 const canUseComputer = () => nearComputer(s) && !player.onRoof
 const readingRailMap = () => modal.open && modal.classList.contains('railMap')
 const usingComputer = () => modal.open && modal.classList.contains('computer')
@@ -1215,13 +1216,13 @@ function switchMode(mode, capture = true) {
   sync()
   dock()
 }
-function setTV(elapsed) {
-  world.tv.power(elapsed)
+function setTV(elapsed, set) {
+  world.tv[set].power(elapsed)
   dirty = true
 }
-function switchTV(on) {
-  setTV(on ? 0 : null)
-  friends.switchTV(on)
+function switchTV(on, set) {
+  setTV(on ? 0 : null, set)
+  friends.switchTV(on, set)
 }
 function tapeFailed() {
   tell(tr('Не удалось воспроизвести видео', 'Couldn’t play this video'))
@@ -1470,7 +1471,7 @@ const providers = [
     return id && { kind: 'action', what: 'can', id, off: 0 }
   },
   () => {
-    const sun = sunAction(s), what = sunPacks.includes(sun) ? sun : canUseTV() ? 'tv' : canUseComputer() ? 'computer' : canReadMap() ? 'diagram' : null
+    const sun = sunAction(s), what = sunPacks.includes(sun) ? sun : nearSet() ? 'tv' : canUseComputer() ? 'computer' : canReadMap() ? 'diagram' : null
     if (what) return { kind: 'action', what, off: level() }
     if (s.seat) return
     const door = powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) || windowAction(s) || ticketAction(s) || grocerDoor.action(s) || shopDoors.action(s) || sun || doorAction(s)
@@ -1544,7 +1545,10 @@ function interact() {
       return holdCan(id)
     }
     if (sunPacks.includes(what)) return takePack(what)
-    if (what === 'tv') return world.tv.needsTape ? chooseTape() : switchTV(!world.tv.on)
+    if (what === 'tv') {
+      const set = nearSet(), tv = world.tv[set]
+      return tv.needsTape ? chooseTape() : switchTV(!tv.on, set)
+    }
     if (what === 'computer') return showComputer()
     if (what === 'diagram') return showRailMap()
     if (powerAction(s) && usePowerDoor(s)) {
@@ -1622,7 +1626,8 @@ function syncDoor() {
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
   button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || hearth || pal || find || load))
   button.classList.toggle('buy', !!ware)
-  button.classList.toggle('watching', action === 'tv' && world.tv.on)
+  const tv = action === 'tv' && world.tv[nearSet()]
+  button.classList.toggle('watching', !!tv.on)
   if (action === 'tv') button.title = tr('T · Выбрать видео на устройстве', 'T · Choose a video on this device')
   else button.removeAttribute('title')
   button.classList.toggle('pet', !!cat || !!secret)
@@ -1706,8 +1711,8 @@ function syncDoor() {
       action === 'owls' ? tr('Взять петарды «Филин»', 'Take Eagle Owl bangers') :
       action === 'pickup' ? tr('Поднять ', 'Pick up ') + tr(...askFor(friends.drops.get(pickup).k)) :
       action === 'can' ? tr('Взять баллончик', 'Take spray can') :
-      action === 'tv' ? world.tv.needsTape ? tr('Вставить кассету', 'Insert tape')
-        : world.tv.on ? tr('Выключить телевизор', 'Turn off TV') : tr('Включить телевизор', 'Turn on TV') :
+      tv ? tv.needsTape ? tr('Вставить кассету', 'Insert tape')
+        : tv.on ? tr('Выключить телевизор', 'Turn off TV') : tr('Включить телевизор', 'Turn on TV') :
       action === 'computer' ? pc?.on ? tr('Сесть за компьютер', 'Use computer') : tr('Включить компьютер', 'Turn on computer') :
       action === 'diagram' ? tr('Посмотреть схему', 'Read rail map') :
       action === 'buzz' ? tr('Нажать звонок', 'Buzz in') :
@@ -2218,10 +2223,10 @@ function navigate() {
     input.type = 'file'
     input.accept = 'video/mp4,video/webm'
     input.onchange = () => {
-      const file = input.files[0]
-      if (!file || !canUseTV()) return
-      world.tv.insert(file)
-      if (!world.tv.on) switchTV(true)
+      const file = input.files[0], set = nearSet()
+      if (!file || !set) return
+      world.tv[set].insert(file)
+      if (!world.tv[set].on) switchTV(true, set)
       world.tv.update(s, !ambience.enabled, tapeFailed)
       dirty = true
     }
@@ -2529,7 +2534,7 @@ function navigate() {
   }
   el('shopDoor').onclick = interact
   el('shopDoor').oncontextmenu = e => {
-    if (!canUseTV()) return
+    if (!nearSet()) return
     e.preventDefault()
     chooseTape()
   }
@@ -2582,7 +2587,7 @@ function navigate() {
       else rocketAction({ r: 'launch', x: 'hold', z: 'drop', y: 'sparkler' }[k])
       return
     }
-    if (k === 't' && !e.ctrlKey && canUseTV()) {
+    if (k === 't' && !e.ctrlKey && nearSet()) {
       e.preventDefault()
       if (!e.repeat) chooseTape()
       return
@@ -3109,7 +3114,7 @@ async function start() {
         toss: tosses.status(),
         pointing: points.status(),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
-        tv: world?.tv.on ? 'on' : canUseTV() ? 'nearby' : null,
+        tv: world?.tv.on ? ['study', 'lounge'].filter(set => world.tv[set].on).join(' ') + ' on' : nearSet() ? 'nearby' : null,
         computer: { state: pc?.state ?? 'off', using: usingComputer(), nearby: canUseComputer(), programs: pc?.programs ?? [] },
         outing: outing.status(),
         phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,
