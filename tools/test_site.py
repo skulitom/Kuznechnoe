@@ -972,11 +972,18 @@ def pet_cat(mobile=False):
         p.keyboard.up('s')
         assert not state()['cat']['petting'] and not prompt.is_visible()
 
-    step(34000)
-    moved = state()['cats']
-    assert len(moved) == 8
-    for a, b in zip(start['cats'], moved):
-        assert a['name'] == b['name'] and (a['x']-b['x'])**2 + (a['z']-b['z'])**2 > 4**2
+    # They all roam, also out of sight. Some first finish a nap or keep you company.
+    away = set()
+    for wait in (34000, *[15000] * 8):
+        step(wait)
+        moved = state()['cats']
+        assert [c['name'] for c in moved] == [c['name'] for c in start['cats']] and len(moved) == 8
+        away |= {a['name'] for a, b in zip(start['cats'], moved) if (a['x']-b['x'])**2 + (a['z']-b['z'])**2 > 4**2}
+        if wait == 34000:
+            assert len(away) >= 6, away
+        if len(away) == 8:
+            break
+    assert len(away) == 8, away
     if mobile:
         p.locator('#phoneButton').tap()
         p.locator('[data-app=cats]').tap(timeout=20000 * busy)

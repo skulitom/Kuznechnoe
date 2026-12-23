@@ -47,6 +47,7 @@ import { onRoadPlots, onSouthRoad, stoneView } from './southRoadPlan.js'
 import { onShkolnayaFloor, onShkolnayaPlots } from './shkolnayaPlan.js'
 import { onAlmazFloor, onAlmazPlots } from './almazPlan.js'
 import { onGardenFloor, onGardenStreets } from './gardenStreetsPlan.js'
+import { byMiddleStreet, onMiddleFloor, onMiddlePlots } from './tsentralnayaHomesPlan.js'
 import { pondOpening } from './forestPondPlan.js'
 import { inGarden } from './allotmentPlan.js'
 import { bedTexture, clearWater, troddenSand } from './lakeBed.js'
@@ -372,6 +373,18 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         vec3 turf=mix(vec3(.112,.232,.036)*tuft,vec3(.215,.25,.075)*tuft,straw*.42);
         diffuseColor.rgb=mix(diffuseColor.rgb,mix(turf,vec3(.2,.165,.1)*(.41+fleck*1.28),worn*.34),.9*edge*(1.-.6*weights.x));
       }`).join('\n      ')}
+      // Tsentralnaya from the shops to the garages: lush verges and gardens beside the narrow road.
+      if(rockP.x> -185. && rockP.x<50. && rockP.z> -440. && rockP.z< -185.){
+        vec2 d=rockP.xz-vec2(15.7,-215.1);
+        float s=dot(d,vec2(-.5906,-.807)), off=dot(d,vec2(.807,-.5906));
+        float edge=(1.-smoothstep(26.,44.,abs(off)))*smoothstep(-14.,8.,s)*(1.-smoothstep(214.,250.,s));
+        float clump=texture2D(grass,m.yx/3.87).g, fleck=texture2D(grass,m/1.65).r;
+        float lie=.5+5.5*(clump-.378)+4.*(fleck-.431)+6.*(texture2D(grass,m/9.4).g-.378);
+        float worn=smoothstep(.52,.68,texture2D(floorMap,rockP.xz*.047+.37).g+.25*fleck);
+        float tuft=clamp(.4+1.1*lie,.34,1.9);
+        vec3 turf=vec3(.108,.212,.036)*tuft;
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(turf,vec3(.2,.165,.1)*(.41+fleck*1.28),worn*.3),.9*edge*(1.-.6*weights.x));
+      }
       // The narrow island in front of No. 9 is mostly trodden earth.
       if(rockP.x>1018. && rockP.x<1084. && rockP.z> -206. && rockP.z< -170.){
         vec2 d=rockP.xz-vec2(1055.6,-191.43);
@@ -1145,7 +1158,7 @@ export function forest(
     let broad = trees[i + 2] > 255
     if (small && rand() < (software ? 0.88 : 0.27)) continue
     if (
-      inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) || onLanePlots(x, z) || onShkolnayaPlots(x, z) || onShkolnayaFloor(x, z, 1.2) || onAlmazPlots(x, z) || onAlmazFloor(x, z, 1.2) || onGardenStreets(x, z) || onGardenFloor(x, z, 1.2) || onLakePlots(x, z) || onLadozhskaya(x, z) ||
+      inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) || onLanePlots(x, z) || onShkolnayaPlots(x, z) || onShkolnayaFloor(x, z, 1.2) || onAlmazPlots(x, z) || onAlmazFloor(x, z, 1.2) || onGardenStreets(x, z) || onGardenFloor(x, z, 1.2) || byMiddleStreet(x, z) || onMiddleFloor(x, z, 1.2) || onLakePlots(x, z) || onLadozhskaya(x, z) ||
       hallMeadow(x, z) ||
       onPioneerPaving(x, z, 2.3) ||
       inCourt(x, z, 2.49) ||
@@ -1309,7 +1322,7 @@ export function forest(
     // Shrub cards pivot to face the camera. Check their spread at the
     // road edge as well as the stem, leaving high branch sprays alone.
     if (onCentreBay(x, z, h * 0.7) || (d >= 0 && onBendPaving(x, z, h * .7))) continue
-    if (onRailApron(x, z, h * 0.4) || (k < 8 && d >= 0 && (onPlotFloor(x, z, h * 0.25) || onLakeFloor(x, z, h * 0.25) || onLadozhskayaFloor(x, z, h * 0.25) || onShkolnayaFloor(x, z, h * 0.25) || onAlmazFloor(x, z, h * 0.25) || onGardenFloor(x, z, h * 0.25)))) continue
+    if (onRailApron(x, z, h * 0.4) || (k < 8 && d >= 0 && (onPlotFloor(x, z, h * 0.25) || onLakeFloor(x, z, h * 0.25) || onLadozhskayaFloor(x, z, h * 0.25) || onShkolnayaFloor(x, z, h * 0.25) || onAlmazFloor(x, z, h * 0.25) || onGardenFloor(x, z, h * 0.25) || onMiddleFloor(x, z, h * 0.25)))) continue
     if (k < 8 && d >= 0 && (onHospital(x, z, 0.1 + h * 0.3) || onFireStation(x, z, 0.1 + h * 0.3) || stationGrounds(x, z))) continue
     if (k < 8 && d >= 0 && (onRestHouse(x, z, h * 0.1) || onLawn(x, z) || onCorner(x, z, h * 0.15) || onPineRoad(x, z, h * 0.15) || onSouthRoad(x, z, h * 0.15) || stoneView(x, z) || onMilka(x, z, h * 0.3))) continue
     if (k < 8 && d >= 0 && !inHedge(x, z) && roads.blocked(x, z, null, 0.3 + 0.74 * h)) continue
@@ -1542,7 +1555,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
           if (a > 592 && a < 645 && b > -110 + (a - 596) * 0.45 && roads.blocked(a, b, null, 2.4)) continue
           if (
             onPioneerPaving(a, b, 0.22) || onShopBay(a, b, 0.32) || onCentreBay(a, b, 0.55) || onBendPaving(a, b, .38) ||
-            onHospital(a, b, 0.2) || onRestHouse(a, b, 0.15) || onCorner(a, b, 0.15) || onPineRoad(a, b, 0.1) || onSouthRoad(a, b, 0.1) || onMilka(a, b, 0.05) || onLakeFloor(a, b, 0.1) || onLadozhskayaFloor(a, b, 0.1) || onShkolnayaFloor(a, b, 0.1) || onAlmazFloor(a, b, 0.1) || onGardenFloor(a, b, 0.1) || onFireStation(a, b, 0.2) || stationGrounds(a, b) ||
+            onHospital(a, b, 0.2) || onRestHouse(a, b, 0.15) || onCorner(a, b, 0.15) || onPineRoad(a, b, 0.1) || onSouthRoad(a, b, 0.1) || onMilka(a, b, 0.05) || onLakeFloor(a, b, 0.1) || onLadozhskayaFloor(a, b, 0.1) || onShkolnayaFloor(a, b, 0.1) || onAlmazFloor(a, b, 0.1) || onGardenFloor(a, b, 0.1) || onMiddleFloor(a, b, 0.1) || onFireStation(a, b, 0.2) || stationGrounds(a, b) ||
             onStadium(a, b, 1.3) ||
             inCourt(a, b, 0.16) ||
             byYard(a, b, 0.16) ||

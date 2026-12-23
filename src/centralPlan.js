@@ -58,13 +58,15 @@ export const powerPoles = [
   [-175.9, -481.3],
   [-159.6, -453.8],
   [-135.8, -424.9],
-  [-116, -400.8],
-  [-97.4, -377.6],
-  [-76.5, -348.3],
-  [-54.9, -317.6],
-  [-33.4, -287.3],
-  [-13.2, -258.6],
-  [8, -230.5],
+  // Between the shops and the garages the street views of 2019 and 2025 show where each one stands.
+  // The third value says whether there is a lamp, the fourth how far an old wooden pole leans.
+  [-121.6, -412.6, true],
+  [-117.4, -384.2, false],
+  [-97.2, -358],
+  [-73, -326.6],
+  [-48.6, -296.4, false, .55],
+  [-25.6, -264.4],
+  [-6.5, -238.6],
   [29.7, -202.6],
   [48.7, -177.5],
   [70, -151.6],
@@ -88,7 +90,6 @@ export const sheds = [
   [-148.6, -445.1, 0.87],
   [-145.7, -441.6, 0.87],
   [-141.8, -438.4, 0.87],
-  [-99.1, -394.9, 2.654],
 ]
 // OSM kindergarten perimeter 139743557. Break for pedestrian and
 // service entrances by the two wings. Opening positions are estimates.
