@@ -1337,6 +1337,25 @@ test('leaving while the network library is loading cannot open a late connection
   assert.equal(party.active, false)
 })
 
+test('a guest is told when the friend was found but the networks would not connect them', async t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] })
+  for (const [found, reason] of [[true, 'direct'], [false, 'lost']]) {
+    const peer = new EventEmitter(), conn = new EventEmitter(), said = []
+    Object.assign(conn, { serialization: 'raw', close: () => conn.emit('close') })
+    Object.assign(peer, { open: true, destroy: () => peer.emit('close'), connect: () => conn })
+    let given
+    const guest = walkParty({ makePeer: (id, pass) => { given = pass; return peer }, sample: () => null, receive() {}, changed: kind => said.push(kind) })
+    const code = 'K1-' + '1'.repeat(32) + '-' + '2'.repeat(32)
+    await guest.start(code)
+    assert.deepEqual(given, { code, id: 'kuz1-' + '1'.repeat(32), key: '2'.repeat(32) })
+    peer.emit('open')
+    if (found) conn.emit('iceStateChanged', 'checking')
+    conn.emit('close')
+    assert.equal(said.at(-1), reason)
+    assert.equal(guest.active, false)
+  }
+})
+
 test('four walkers share rocket bursts and ground items with a single winner per pickup', t => {
   t.mock.timers.enable({ apis: ['setInterval'] })
   const peer = new EventEmitter()

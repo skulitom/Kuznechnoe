@@ -383,7 +383,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     }
     function attach(conn, peer) {
       if (!active() || conn.serialization !== 'raw') return conn.close()
-      let link, rejected = false
+      let link, rejected = false, found = false
       const live = () => active() && r.peer === peer && (host || r.conn === conn)
       const timeout = setTimeout(() => conn.close(), 15000)
       function reject(reason) {
@@ -785,8 +785,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         clearTimeout(timeout)
         if (!live()) return
         if (link) drop(link)
-        else if (!host) fail('lost')
+        else if (!host) fail(found ? 'direct' : 'lost')
       }
+      // Both sides know each other’s addresses. Only the networks between can stop them.
+      conn.on('iceStateChanged', () => { found = true })
       conn.on('error', closed)
       conn.on('close', closed)
     }
@@ -893,7 +895,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (!makePeer) makePeer = await loadPeer()
         if (!active()) return
         r.started = Date.now()
-        peer = r.peer = makePeer(host ? pass.id : 'guest-' + nonce())
+        peer = r.peer = makePeer(host ? pass.id : 'guest-' + nonce(), pass)
       } catch {
         if (active()) fail('offline')
         return

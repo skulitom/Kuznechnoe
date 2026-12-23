@@ -140,6 +140,10 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       'Приглашение недоступно. Попросите друга создать новое.',
       'This invite is unavailable. Ask your friend to create a new one.',
     ),
+    direct: tr(
+      'Друг найден, но ваши сети не дают соединиться напрямую. Попробуйте другую сеть, мобильный интернет или VPN.',
+      'Found your friend, but your networks won’t let you connect directly. Try another network, mobile data or a VPN.',
+    ),
     lost: tr('Связь потеряна. Попробуйте подключиться снова.', 'Connection lost. Try joining again.'),
     ended: tr('Ведущий завершил прогулку.', 'The host ended the walk.'),
   })
@@ -167,8 +171,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   const party = walkParty({
     // PeerJS probes WebRTC on import. Keep that work out of solo walks.
     loadPeer: async () => {
-      const { Peer } = await import('peerjs')
-      return id => new Peer(id, { secure: true, debug: 0 })
+      const [{ Peer }, { meetingPeer }] = await Promise.all([import('peerjs'), import('./meeting.js')])
+      return (id, pass) => meetingPeer(Peer, id, pass)
     },
     sample: remember,
     conditions: () => s,

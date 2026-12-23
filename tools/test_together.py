@@ -1,4 +1,4 @@
-"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, or --water to jump off shoulders in a lake."""
+"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, or --water to jump off shoulders in a lake. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import math
@@ -18,7 +18,8 @@ out.mkdir(exist_ok=True, parents=True)
 
 def open_game(url, mobile=False, motion='reduce'):
     browser = pw.chromium.launch(channel="chrome", chromium_sandbox=True, headless=True,
-        args=['--mute-audio', '--disable-background-timer-throttling'])
+        args=['--mute-audio', '--disable-background-timer-throttling'] +
+            (['--host-resolver-rules=MAP 0.peerjs.com ~NOTFOUND'] if '--without-peerjs' in sys.argv else []))
     p = browser.new_page(viewport={'width':390,'height':844} if mobile else {'width':1120,'height':695},
         has_touch=mobile, is_mobile=mobile, reduced_motion=motion, accept_downloads=False)
     p.set_default_timeout(38000)
@@ -330,7 +331,8 @@ with sync_playwright() as pw:
         step(host,'d',210)
         print('host waiting', flush=True)
         guest=open_game(base if standalone else link,True)
-        assert sockets.count('0.peerjs.com')==1
+        # Opening the link connects nothing yet. A host PeerJS refuses keeps knocking.
+        assert sockets.count('0.peerjs.com')==1 or '--without-peerjs' in sys.argv
         if standalone:
             guest.click('#together')
             guest.fill('#invitation',link)
