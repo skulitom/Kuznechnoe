@@ -87,17 +87,19 @@ export function treeShape(type) {
   }
   // Shoots that go on from the end of a modelled branch, which is the origin, or from the
   // foot of a bush. Every one of them starts on wood, and none turns with the viewer.
-  function shoot(from, knee, tip, r, w, side) {
+  // Tile 1 marks a spray that is only there for its leaves. A bare bush goes without it,
+  // or its twigs would close up into a wall.
+  function shoot(from, knee, tip, r, w, side, more = 2) {
     wood(from, knee, r, r * 0.68, 4)
     wood(knee, tip, r * 0.68, r * 0.22, 3)
     const ahead = tip.clone().sub(knee)
     const on = tip.clone().addScaledVector(ahead, 0.55).addScaledVector(up, w * 0.35)
     fan(knee, tip.clone().addScaledVector(ahead, 0.16), w, 2, random() * 0.8 - 0.4)
-    fan(knee.clone().lerp(tip, 0.55), on, w * 0.9, 2, 1.2 + random() * 0.5)
+    fan(knee.clone().lerp(tip, 0.55), on, w * 0.9, more, 1.2 + random() * 0.5)
     for (const turn of [-1, 1]) {
       const start = turn < 0 ? knee : knee.clone().lerp(tip, 0.38)
       const end = start.clone().add(ahead.clone().applyAxisAngle(up, turn * (0.75 + random() * 0.4)).multiplyScalar(side)).addScaledVector(up, w * 0.55)
-      fan(start, end, w * 0.86, 2, random() * 1.4 - 0.7)
+      fan(start, end, w * 0.86, more, random() * 1.4 - 0.7)
     }
   }
   if (type === 7 || type === 8) {
@@ -140,9 +142,9 @@ export function treeShape(type) {
       const foot = radial(a, 0.03 + 0.17 * t, 0.08)
       const knee = radial(a, 0.07 + 0.23 * t, 0.34 - 0.08 * t + 0.08 * random())
       const tip = radial(a + 0.3 * random(), 0.12 + 0.34 * t, 0.78 - 0.3 * t * t - 0.08 * random())
-      shoot(foot, knee, tip, 0.0036 * (1 - 0.3 * t), 0.13, 0.9)
+      shoot(foot, knee, tip, 0.0036 * (1 - 0.3 * t), 0.13, 0.9, 1)
       // Leaves reach down to the grass, so that a hedge does not stand on legs.
-      fan(foot, radial(a - 0.5, 0.24 + 0.2 * t, 0.46 - 0.06 * t), 0.15, 2, random() * 1.2 - 0.6)
+      fan(foot, radial(a - 0.5, 0.24 + 0.2 * t, 0.46 - 0.06 * t), 0.15, i % 3 ? 1 : 2, random() * 1.2 - 0.6)
     }
     return finish()
   }
@@ -332,7 +334,9 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
         // Overlap coverage a little where the two silhouettes differ.
         weight=fern?1.-smoothstep(.65*detailRadius,detailRadius,distance(treeEye,base.xyz))
                    :min(1.,treeDetail(base.xyz,treeLimit)*1.25);
-        if(weight<=0. || (fern && season.z>.5)){
+        bare=leafless(base,species,season);
+        bool shed=sprig && bare>.5 && surface.z>.5 && surface.z<1.5;
+        if(weight<=0. || shed || (fern && season.z>.5)){
           gl_Position=vec4(2.,2.,2.,1.);return;
         }
         kind=species.x;
