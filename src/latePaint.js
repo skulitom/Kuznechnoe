@@ -1,3 +1,5 @@
+import { discard } from './sheetUpload.js'
+
 // Pictures for a room that nobody has entered yet. A painter written as a
 // generator may stop after each of its pictures. The canvas is finished in the
 // pauses of a walk, or on the spot when the graphics card asks for it first.
@@ -17,7 +19,33 @@ export function paintLater(texture, strokes) {
 }
 
 // Inspect the source before reading .image, which would finish it immediately.
-export const pendingPaint = texture => unfinished.has(texture.source)
+export const pendingPaint = texture => unfinished.has(texture.source) || sent.has(texture.source)
+
+// The page needs a sheet from a worker only until the graphics card has it. Keep
+// the way to paint it instead of up to sixteen megabytes. When the browser loses
+// what is on the card, the page paints the sheet once more.
+const sent = new WeakSet()
+export function letGo(texture, paint) {
+  const { source } = texture
+  const hold = value => {
+    sent.delete(source)
+    Object.defineProperty(source, 'data', { configurable: true, enumerable: true, writable: true, value })
+  }
+  discard(source.data)
+  sent.add(source)
+  Object.defineProperty(source, 'data', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      hold(null)
+      // Unlike a worker, the page paints from the top down.
+      texture.flipY = true
+      paint()
+      return source.data
+    },
+    set: hold,
+  })
+}
 
 // What is left to paint, for all pictures or for the materials of one object.
 export const unpainted = () => [...unfinished.values()]

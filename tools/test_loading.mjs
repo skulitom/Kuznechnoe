@@ -7,6 +7,7 @@ import sharp from 'sharp'
 import { paintShop } from '../src/paintShop.js'
 import { painters, picture } from '../src/paintWorker.js'
 import { granite, leafMat, numbers, planterPaint } from '../src/fountainPaint.js'
+import { pendingPaint } from '../src/latePaint.js'
 import { pictures } from '../src/pictures.js'
 import { paints, sizes, texturePath, townTextures } from '../src/sceneAssets.js'
 import { trails, yard } from '../src/milkaPlan.js'
@@ -174,6 +175,30 @@ test('the walls know the size of every photograph before it arrives', async () =
   // What the page paints from has to be loaded first, or a worker gets it as a file.
   for (const file of readdirSync('src')) if (!['photoPaint.js', 'world.js'].includes(file))
     for (const [, name] of readFileSync('src/' + file, 'utf8').matchAll(/\bassets\.(\w+)\.image\b/g)) assert.ok(paints.includes(name), file + ' ' + name)
+})
+
+test('a sheet leaves the memory once the graphics card has it, and the page can paint it again', async () => {
+  const { work, workers } = shop({ hands: 1 }), map = new T.Texture()
+  let painted = 0
+  work.order(map, ['a'], () => { painted++; map.image = 'by hand'; map.needsUpdate = true })
+  const bitmap = { close() { this.closed = true } }
+  workers[0].onmessage({ data: [workers[0].sent[0][0], bitmap] })
+  await work.done()
+  assert.deepEqual([map.image === bitmap, map.flipY, pendingPaint(map), bitmap.closed], [true, false, false, undefined])
+  // What three does at the end of every upload.
+  map.onUpdate(map)
+  assert.ok(bitmap.closed)
+  assert.ok(pendingPaint(map), 'nobody may read it by accident')
+  assert.equal(painted, 0)
+  // The browser has lost the graphics card.
+  const { version } = map
+  assert.equal(map.image, 'by hand')
+  assert.deepEqual([painted, map.flipY, map.version > version, pendingPaint(map)], [1, true, true, false])
+  assert.equal(map.image, 'by hand')
+  assert.equal(painted, 1)
+  map.onUpdate(map)
+  map.image = 'another'
+  assert.deepEqual([map.image, pendingPaint(map), painted], ['another', false, 1])
 })
 
 test('the page paints everything itself when a worker fails or is not allowed', async () => {

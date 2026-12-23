@@ -1,3 +1,5 @@
+import { letGo } from './latePaint.js'
+
 // Painting a sheet takes the page up to a fifth of a second, and there are more
 // than a hundred of them. While the town is built, painters that need nothing
 // from the page work in the background instead. The page gets the texture at
@@ -23,6 +25,7 @@ export function paintShop(hire = newWorker, hands = 2) {
       // Its rows are already in the order the graphics card wants.
       texture.flipY = false
       texture.needsUpdate = true
+      texture.onUpdate = () => letGo(texture, paint)
     } else paint()
     if (!asked.size) for (const resolve of waiting.splice(0)) resolve()
   }
