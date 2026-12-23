@@ -321,23 +321,23 @@ test('a quarry shot trembles underfoot, then arrives at the speed of sound, with
       if (t <= e.ground) assert.equal(v, null)
       if (!v) continue
       for (const k in v) assert.ok(Number.isFinite(v[k]), k)
-      assert.ok(Math.hypot(v.x, v.y, v.z) < 0.08 && Math.abs(v.roll) < 0.02)
+      assert.ok(Math.hypot(v.x, v.y, v.z) < 0.16 && Math.abs(v.roll) < 0.04)
       if (last) assert.ok(Math.abs(v.pitch - last.pitch) < jolt, `jolt at ${t}`)
       last = v
       most = Math.max(most, Math.hypot(v.pitch, v.yaw))
     }
     const rest = tremor({ ...e, elapsed: e.air + 3 })
-    assert.ok(!rest || Math.hypot(rest.pitch, rest.yaw) < 0.0002, 'it dies away')
+    assert.ok(!rest || Math.hypot(rest.pitch, rest.yaw) < 0.0004, 'it dies away')
     return most
   }
   // In town it swells and fades, and no single frame may jolt the view.
-  const near = strongest(pit, 0.004), town_ = strongest(yard, 0.0012), edge = strongest(far, 0.0012)
-  assert.ok(town_ > 0.003 && town_ < 0.008, `town shake ${town_}`)
-  assert.ok(near > 2 * town_ && near < 0.03 && town_ > 1.3 * edge, `${near} ${town_} ${edge}`)
+  const near = strongest(pit, 0.008), town_ = strongest(yard, 0.0024), edge = strongest(far, 0.0024)
+  assert.ok(town_ > 0.008 && town_ < 0.016, `town shake ${town_}`)
+  assert.ok(near > 2 * town_ && near < 0.06 && town_ > 1.3 * edge, `${near} ${town_} ${edge}`)
   // Every step towards the pit is felt, right up to the drill holes.
-  const steps = [3000, 2000, 1300, 800, 450, 250, 120].map(d => strongest(blastAt([], { x: 555, z: -1745 + d }), 0.02))
+  const steps = [3000, 2000, 1300, 800, 450, 250, 120].map(d => strongest(blastAt([], { x: 555, z: -1745 + d }), 0.04))
   for (let i = 1; i < steps.length; i++) assert.ok(steps[i] > 1.12 * steps[i - 1], steps.join(' '))
-  assert.ok(steps.at(-1) < 0.06)
+  assert.ok(steps.at(-1) < 0.12)
 })
 
 test('the pressure wave pushes a walker near the pit away from it, whichever way they look', () => {
@@ -347,7 +347,7 @@ test('the pressure wave pushes a walker near the pit away from it, whichever way
     const right = push.x - still.x, back = push.z
     // From the camera's own axes to the map's.
     const x = right * Math.cos(yaw) + back * Math.sin(yaw), z = -right * Math.sin(yaw) + back * Math.cos(yaw)
-    assert.ok(Math.hypot(x, z) > 0.01 && (x * 90 + z * 120) / Math.hypot(x, z) / 150 > 0.99, `${yaw}: ${x} ${z}`)
+    assert.ok(Math.hypot(x, z) > 0.02 && (x * 90 + z * 120) / Math.hypot(x, z) / 150 > 0.99, `${yaw}: ${x} ${z}`)
   }
 })
 
