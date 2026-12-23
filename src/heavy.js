@@ -1,0 +1,168 @@
+import { between, carAt, carBlocks, handsOn, ladder, lid, logHome, places, reach, readHeavy, writeHeavy } from './heavyPlan.js'
+
+const { sin, cos, hypot, abs, max, min } = Math
+const near = (p, x, z, r) => hypot(p.x - x, p.z - z) < r
+
+// Who has hold of what is part of everybody's pose. The host works out from it
+// where the car and the log end up, and tells the others.
+export function heavyPlay({ s, player, friends = () => [], guest = () => false, empty = () => {}, sound = () => {}, fires = () => [], feed = () => {}, reduced = false }) {
+  const state = s.heavy = { log: { ...logHome, fire: 0 }, lift: [0, 0], car: 0, sway: 0, stone: 0, crew: 0 }
+  let beat = 0, carried = false, was = 0
+  s.hold = null
+
+  const busy = () => s.mode !== 'walk' || s.swimming || s.seat || s.jump || s.onShoulders || s.hang || s.binoculars || player.climbing
+  const crew = kind => [...friends().filter(p => p.hold === kind), ...(s.hold === kind ? [s] : [])]
+  // The nearest of the two places that nobody has taken.
+  function place(kind, r) {
+    const mates = friends().filter(p => p.hold === kind)
+    return places(kind, state).filter(p => near(p, s.x, s.z, r) && !mates.some(m => near(m, p.x, p.z, .5)))
+      .sort((p, q) => hypot(p.x - s.x, p.z - s.z) - hypot(q.x - s.x, q.z - s.z))[0]
+  }
+  const ahead = (p, least) => {
+    const dx = p.x - s.x, dz = p.z - s.z, d = hypot(dx, dz)
+    return d < .4 || (-dx * sin(s.yaw) - dz * cos(s.yaw)) / d > least
+  }
+  function target() {
+    if (busy()) return
+    if (s.hold) return { act: s.hold === 'log' && crew('log').length > 1 && fireBy() ? 'feed' : 'release' }
+    if (near(ladder.top, s.x, s.z, 1.9) && player.onRoof) return { act: s.ladderDown ? 'raise' : 'lower', at: ladder.top, y: .1 }
+    if (player.onRoof) return
+    if (s.ladderDown && near(ladder.foot, s.x, s.z, 1.5) && ahead(ladder, .3)) return { act: 'climb', at: ladder, y: 1.4 }
+    if (near(lid, s.x, s.z, 1.7) && ahead(lid, .5) && place('stone', 2)) return { act: 'stone', at: lid, y: .1 }
+    if (state.car < 1 && near(carAt(state.car), s.x, s.z, 3.8) && place('car', 1.25) && ahead(carAt(state.car), .5)) return { act: 'car', at: carAt(state.car), y: .8 }
+    if (!state.log.fire && near(state.log, s.x, s.z, 2.4)) {
+      const spot = place('log', 1.35)
+      if (spot && ahead(state.log, .1)) return { act: 'log', at: { x: (spot.x + state.log.x) / 2, z: (spot.z + state.log.z) / 2 }, y: .15 }
+    }
+  }
+  const fireBy = () => fires().find(f => near(f, state.log.x, state.log.z, 1.9))
+  function release() {
+    if (!s.hold) return
+    s.hold = null
+    sound('stick', s)
+  }
+  function use(job = target()) {
+    if (!job) return
+    const { act } = job
+    if (act === 'release' || act === 'feed') release()
+    else if (act === 'lower' || act === 'raise') s.ladderDown = act === 'lower'
+    else if (act === 'climb') player.scale({ ...ladder.foot, dx: ladder.top.x - ladder.foot.x, dz: ladder.top.z - ladder.foot.z, yaw: ladder.yaw })
+    else {
+      const spot = place(act, 2)
+      if (!spot) return
+      empty()
+      player.stepTo(spot)
+      s.hold = act
+      sound('ash', s)
+    }
+    return act
+  }
+  // Movement keys while something is held: together the log can be carried,
+  // slowly. Otherwise a step lets go.
+  function steer(right, back) {
+    if (!s.hold || hypot(right, back) < .1) return [right, back]
+    if (s.hold === 'log' && crew('log').length > 1) return [right * .62, back * .62]
+    // Leaning on a car, forward is pushing.
+    if (s.hold === 'car' && back < 0 && abs(right) < .5) return [0, 0]
+    release()
+    return [right, back]
+  }
+  // Nobody can walk away with one end only.
+  function tether() {
+    if (s.hold !== 'log') return
+    const mate = friends().find(p => p.hold === 'log')
+    if (!mate) return
+    const dx = s.x - mate.x, dz = s.z - mate.z, d = hypot(dx, dz)
+    if (d > reach + 1.6) return release()
+    const fit = max(reach - .3, min(reach + .12, d))
+    if (d < .2 || abs(fit - d) < .001) return
+    const x = mate.x + dx / d * fit, z = mate.z + dz / d * fit
+    if (!player.wallAt(x, player.surface(s.x, s.z) + .4, z)) {
+      s.x = x
+      s.z = z
+    }
+  }
+
+  function step(dt) {
+    if (s.hold && busy()) release()
+    tether()
+    const before = JSON.stringify([state.lift, state.car, state.sway, state.stone, state.log, s.ladder]), ease = k => reduced ? 1 : 1 - Math.exp(-dt * k)
+    beat += dt
+    // The ladder unrolls or is pulled up.
+    const down = s.ladderDown ? 1 : 0, l = s.ladder ?? 0
+    s.ladder = reduced ? down : l + max(-dt / 1.1, min(dt / .8, down - l))
+    // One pair of hands only makes the stone rock.
+    const stone = crew('stone').length, open = stone > 1 ? 1 : stone ? .06 + .03 * sin(beat * 7) : 0
+    if (stone > 1 && was < 2) sound('ash', lid)
+    if (stone < 2 && was > 1) sound('clunk', lid)
+    was = stone
+    state.stone += (open - state.stone) * ease(stone > 1 ? 2.6 : 7)
+    if (abs(open - state.stone) < .001) state.stone = open
+
+    const pushing = state.crew = state.car < 1 ? crew('car').length : 0, from = state.car
+    const heave = max(0, sin(beat * 3.4))
+    state.sway += ((pushing ? (pushing > 1 ? .11 : .035) * sin(beat * 3.4) : 0) - state.sway) * ease(9)
+    if (abs(state.sway) < .0005) state.sway = 0
+    if (!guest()) {
+      if (state.car >= 1) state.car = min(2, state.car + dt / 2.6)
+      else if (pushing > 1) state.car = min(1, state.car + dt * heave / 2.1)
+      else state.car = max(0, state.car - dt * .16)
+    }
+    if (pushing && heave > .97 && beat - (state.squelch ?? -9) > 1) {
+      state.squelch = beat
+      sound('plop', carAt(state.car))
+    }
+    if (from < 1 && state.car >= 1) sound('splash', carAt(1))
+    if (s.hold === 'car' && state.car >= 1) s.hold = null
+    else if (s.hold === 'car' && from !== state.car) {
+      // Walk along behind it.
+      const a = carAt(from), b = carAt(state.car)
+      s.x += b.x - a.x
+      s.z += b.z - a.z
+    }
+
+    const bearers = crew('log').slice(0, 2), { log } = state
+    if (bearers.length === 2) {
+      // Keep each end with whoever took it.
+      const [p, q] = bearers, along = (q.x - p.x) * cos(log.a) + (q.z - p.z) * sin(log.a)
+      Object.assign(log, along < 0 ? between(q, p) : between(p, q))
+      carried = true
+    } else if (carried) {
+      carried = false
+      sound('clunk', log)
+      const fire = fireBy()
+      if (fire && !guest()) {
+        Object.assign(log, { x: fire.x, z: fire.z, fire: fire.id })
+        feed(fire)
+      }
+    }
+    for (const i of [0, 1]) {
+      const end = i ? 1 : -1, held = bearers.length === 2 ? .72 : bearers.some(p => ((p.x - log.x) * cos(log.a) + (p.z - log.z) * sin(log.a)) * end > 0) ? .16 + .02 * sin(beat * 6) : 0
+      state.lift[i] += (held - state.lift[i]) * ease(held ? 6 : 11)
+      if (abs(held - state.lift[i]) < .002) state.lift[i] = held
+    }
+    if (log.fire && s.hold === 'log') s.hold = null
+    // Burnt down. There is always another one where that came from.
+    if (log.fire && !guest() && !fires().some(f => f.id === log.fire && f.wood > 1.5)) Object.assign(log, logHome, { fire: 0 })
+    return before !== JSON.stringify([state.lift, state.car, state.sway, state.stone, state.log, s.ladder])
+  }
+
+  return {
+    target, use, steer, step, release, state,
+    blocks: (x, z) => carBlocks(state.car, x, z),
+    hands: p => p.hold ? handsOn(p.hold, state, p).map(({ x, z, up }) => ({ x, y: player.snowGround(x, z) + up, z })) : null,
+    row: () => writeHeavy(state),
+    // The host says where things are. What is in people's hands stays there.
+    match(text) {
+      const next = readHeavy(text)
+      if (!next) return false
+      if (crew('log').length < 2) Object.assign(state.log, next.log)
+      state.car = next.car
+      return true
+    },
+    home() {
+      Object.assign(state.log, logHome, { fire: 0 })
+      state.car = 0
+    },
+  }
+}

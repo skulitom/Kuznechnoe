@@ -14,7 +14,7 @@ import './together.css'
 
 const el = (id) => document.getElementById(id)
 
-export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires }) {
+export function together({ world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   // Friends who come back after a refresh are not announced one by one.
@@ -222,6 +222,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       return onFire(text, pose)
     },
     fireNews: () => fires().news(),
+    onHeavy: text => heavy().match(text),
+    heavyNow: () => heavy().row(),
     onDoor(i, way, slot) {
       const by = others.find(o => o.slot === slot)
       doors.turn(i, way, by && { x: by.x, z: by.z })
@@ -566,13 +568,14 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   }
   // Alone too: a refresh leaves the town as it was.
   function keepWorld() {
-    if (world) keepTown({ items: party.lying(), doors: doors.row(), fires: fires().keep(), planted: writePlanted(s.planted ?? []) })
+    if (world) keepTown({ items: party.lying(), doors: doors.row(), fires: fires().keep(), heavy: heavy().row(), planted: writePlanted(s.planted ?? []) })
   }
   function returnWorld() {
-    const { items, doors: row, fires: lit, planted } = lastTown()
+    const { items, doors: row, fires: lit, heavy: moved, planted } = lastTown()
     party.layOut(items)
     if (readDoors(row)) doors.match(row, true)
     fires().rekindle(lit)
+    if (typeof moved === 'string') heavy().match(moved)
     if (typeof planted === 'string') s.planted = readPlanted(planted) ?? []
   }
   function keepSession() {
@@ -702,7 +705,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
           entry.strike = Math.max(0, (entry.strike ?? 0) - dt)
           entry.five = Math.max(0, Math.min(1, (entry.five ?? 0) + (p.up === 'five' ? 5 : -5) * dt))
           if (entry.strike || entry.five % 1) invalidate()
-          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime))
+          entry.avatar.update(p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p))
           if (entry.moving > 0 || p.sparkTime || p.lit || p.pet != null) invalidate()
           entry.moving -= dt
         }

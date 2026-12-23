@@ -374,6 +374,23 @@ export function trailWalker(reduced = false) {
     arm.quaternion.slerpQuaternions(atRest[0], stretched[0], stoop)
     fore.quaternion.slerpQuaternions(atRest[1], stretched[1], stoop)
   }
+  // Both hands on something heavy. Low things take a deep bend.
+  let heave = 0, low = 0, lean = 0
+  const held2 = [new T.Vector3(), new T.Vector3()]
+  function hold() {
+    freshen(chest)
+    limbs.forEach((limb, i) => {
+      const { arm, fore, side } = limb
+      chest.worldToLocal(spot.copy(held2[side === 1 ? 1 : 0]))
+      atRest[0].copy(arm.quaternion)
+      atRest[1].copy(fore.quaternion)
+      reachFor(limb, spot, aside.set(.45 * side, -1, .35))
+      stretched[0].copy(arm.quaternion)
+      stretched[1].copy(fore.quaternion)
+      arm.quaternion.slerpQuaternions(atRest[0], stretched[0], heave)
+      fore.quaternion.slerpQuaternions(atRest[1], stretched[1], heave)
+    })
+  }
   let puffed = 0
   const follow = new T.Vector3()
   let yaw = 0,
@@ -433,7 +450,7 @@ export function trailWalker(reduced = false) {
     root.position.multiplyScalar(decay).addScaledVector(follow, t * decay).addScaledVector(target, 1 - (1 + t) * decay)
     follow.lerp(target, 1 - decay)
   }
-  function update(p, dt, slot, camera, instant, wave, pickup = 0, aim = null, age = Infinity, cat = null, strike = 0) {
+  function update(p, dt, slot, camera, instant, wave, pickup = 0, aim = null, age = Infinity, cat = null, strike = 0, grasp = null) {
     if (!p) {
       root.visible = false
       previous = null
@@ -470,6 +487,13 @@ export function trailWalker(reduced = false) {
     if (kneels) pet.copy(cat)
     stoop += ((kneels ? 1 : 0) - stoop) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 7))
     if (stoop < .002) stoop = 0
+    if (grasp) {
+      grasp.forEach((h, i) => held2[i].copy(h))
+      low = T.MathUtils.clamp(1 - (grasp[0].y - p.y - .1) / .6, 0, .92)
+      lean = p.hold === 'car' ? .5 : .1 + .3 * low
+    }
+    heave += ((grasp ? 1 : 0) - heave) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 9))
+    if (heave < .002) heave = 0
     strokes = stoop ? strokes + dt : 0
     const facing = p.seatYaw ?? p.hang?.[1] ?? (kneels ? Math.atan2(pos.x - pet.x, pos.z - pet.z) : p.yaw)
     yaw += Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw)) * blend
@@ -483,7 +507,7 @@ export function trailWalker(reduced = false) {
     pace += ((p.sliding ? 0 : Math.min(1, speed / 3.2)) - pace) * blend
     if (!p.sliding) phase += distance * (p.swimming ? 1.8 : 3.33) * (dx * Math.sin(yaw) + dz * Math.cos(yaw) > 0 ? -1 : 1)
     immersion += (p.depth - immersion) * blend
-    duck += (Math.max(p.crouch / 0.67, stoop && kneels ? .97 : 0) - duck) * (stoop ? 1 - Math.exp(-dt * 9) : blend)
+    duck += (Math.max(p.crouch / 0.67, stoop && kneels ? .97 : 0, grasp ? low : 0) - duck) * (stoop || heave ? 1 - Math.exp(-dt * 9) : blend)
     sunk += (under(p) - sunk) * blend
     // Swimmers stretch out on the water. They tread it upright to go under
     // or to hold somebody on their shoulders.
@@ -517,7 +541,7 @@ export function trailWalker(reduced = false) {
     hips.position.y = 0.929 - 0.46 * duck - 0.945 * immersion + 0.026 * Math.abs(walk)
     chest.position.y = -0.109 * duck
     chest.position.z = seated ? -0.024 : 0
-    chest.rotation.x = -0.54 * duck - 0.065 * pace - 0.49 * tuck
+    chest.rotation.x = -0.54 * duck - 0.065 * pace - 0.49 * tuck - lean * heave
     if (seated) {
       hips.position.y = 0.1
       chest.rotation.x = -0.14
@@ -698,6 +722,7 @@ export function trailWalker(reduced = false) {
     }
     const pointing = !!aim && !wave && !carrying && !p.climbing && pointAt(limbs[1], aim)
     if (stoop) strokeCat(limbs[carrying ? 0 : 1])
+    if (heave) hold()
     if (finger) finger.visible = pointing
     if (pointing) limbs[1].fist.visible = false
     previous = p

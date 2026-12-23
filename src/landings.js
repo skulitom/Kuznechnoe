@@ -1,3 +1,4 @@
+import { hutTop, plank } from './heavyPlan.js'
 import { site } from './allotmentPlan.js'
 import { benchAngle, winterBeach } from './beach.js'
 import { slabs, slabSeats } from './beachStone.js'
@@ -116,6 +117,7 @@ export function addLandings(data, terrain, add) {
       row([...clubPoint(shelter.yard - 0.64, shelter.near + half * t), a], half - 0.32, shelterFloor(terrain) + 0.432)
   }
   if (!data.beach) return rows
+  rows.push({ ...plank, y: hutTop + plank.height })
   // Logs round the old fire rings in the forest.
   for (const at of camps) for (const { x, z, a } of logsAt(at)) seat([x, z, a], log.length, 2 * log.thick, log.seat, 0, terrain(x, z), { back: 1 })
   // The backless seats on the north shore look south over the water.

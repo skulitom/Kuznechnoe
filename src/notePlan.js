@@ -1,3 +1,5 @@
+import { hutEnd, onHut, trackSide } from './heavyPlan.js'
+
 // Handwritten notes, small adverts and price cards about the town. Some answer
 // one another from the other end of it, and they name nobody.
 //
@@ -9,7 +11,8 @@ const walls = {
   board: [-142.8, -252.139, -.0139], bus: [-57.174, -117.326, 2.3714], centre: [1043.163, 378.269, -2.1697], forest: [1060.881, 318.234, .9452],
   grocery: [806.228, 1007.452, 2.2175], market: [1320.086, 12.942, .8446], hut: [-805.055, -1537.724, -.2547], shed: [-799.872, -1533.781, -.2553],
   counter: [1190.734, 58.023, -.3666], boxes: [1212.316, 86.686, -.3805], landing: [1211.061, 89.282, 2.7611],
-  tickets: [799.016, 1071.276, 2.1857], everest: [-60.8286, -263.7483, -.9307],
+  tickets: [799.016, 1071.276, 2.1857], hutEnd: [...Object.values(onHut(1.35, -6.25)), hutEnd], vent: [...Object.values(onHut(-.98, 1.9)), trackSide],
+  everest: [-60.8286, -263.7483, -.9307],
 }
 // Battens stand out from the huts.
 const proud = new Set(['hut', 'shed', 'forest', 'centre'])
@@ -37,6 +40,8 @@ umbrella | lined | Найден зонт. Дождя с тех пор не бы�
 oars | squared | Кто взял лодку: верните вёсла. Кто взял вёсла: зачем? | Whoever has the boat: bring back the oars. Whoever has the oars: why? | hut .12 45.8
 water | plain | Вода тёплая./В термосе. | The water is warm./In the flask. | shed .1 45.7
 chess-back | plain | Шахматисту с достоинством: ваш ход. Жду с мая. | To the dignified chess player: your move. Waiting since May. | everest 0 26.9
+roof | plain | Наверху хорошо. В одиночку не залезть, проверено. | It is nice up there. Not a chance on your own, we tried. | hutEnd 0 13.95
+front-row | card | Первый ряд. Поезда по_расписанию, облака — без. | Front row. Trains on schedule, clouds whenever. | vent 0 17.24
 garage-back | squared | Куплю гараж./С доставкой. | Wanted: garage. Must be delivered. | everest .02 26.62`
 
 export const notes = list.trim().split('\n').map(line => {

@@ -5,6 +5,7 @@ import { partySize } from './partyPlayers.js'
 import { blastCooldown } from './quarry.js'
 import { passes, readThing, writeThing } from './tossPlan.js'
 import { signs } from './pals.js'
+import { holds, readHeavy } from './heavyPlan.js'
 import { readPoint, writePoint } from './pointing.js'
 import { readRocket, readDrop, readPlanted, writePlanted, withinReach } from './fireworks.js'
 import { canIds, sprayReach } from './sprayPlan.js'
@@ -85,6 +86,7 @@ export function position(s, player) {
     ...(s.fling < Infinity ? {} : held(s)),
     ...(s.pack && { pack: true }),
     ...(s.offer && { up: s.offer }),
+    ...(s.hold && { hold: s.hold }),
     ...(s.petting != null && { pet: s.petting }),
     ...(s.pot && { pot: foodIds.indexOf(s.pot.dish), ...(s.pot.ready && { ready: true }) }),
     depth: round(s.immersion),
@@ -178,6 +180,7 @@ export function readPosition(raw) {
   if (climbing && Array.isArray(p.hang) && p.hang.length === 2 && inside(p.hang[0], .5, 2.8) && inside(p.hang[1], -3.142, 3.142)) pose.hang = p.hang
   if (p.pack === true) pose.pack = true
   if (p.up === 'five' || p.up === 'clink') pose.up = p.up
+  if (holds.includes(p.hold) && !p.swimming && !p.jumping) pose.hold = p.hold
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
   return pose
@@ -187,7 +190,7 @@ export function readPosition(raw) {
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'seatYaw', 'lying',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food',
-  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up']
+  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up', 'hold']
 function changedAction(a, b) {
   if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime) return true
   for (const key of actionKeys) if (a[key] !== b[key]) return true
@@ -223,7 +226,7 @@ const patience = 90000
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onDoor, onDoors, doorsNow, onCats }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onDoor, onDoors, doorsNow, onCats }) {
   let room = null
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
@@ -522,6 +525,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (cats) onCats?.(cats)
           return
         }
+        // Where the heavy things are: only the host says so.
+        if (data.startsWith('heavy ')) {
+          if (!host && link.ready && readHeavy(data.slice(6))) onHeavy?.(data.slice(6))
+          return
+        }
         // The whole row of doors, some time after the last one moved.
         if (data.startsWith('doors ')) {
           const row = !host && link.ready && readDoors(data.slice(6))
@@ -811,6 +819,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (link.ready) {
           stand(link, r.slot, own, 'planted')
           stand(link, r.slot, clothes, 'worn')
+          if (host) stand(link, r.slot, heavyNow?.(), 'heavy')
         }
         // Late joiners get the older strokes first, a few packets at a time.
         for (let i = 0; i < paintLimit && link.ready && nextPaint && canSend(conn); i++) {
