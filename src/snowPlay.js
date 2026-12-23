@@ -316,9 +316,14 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
     return burning || !!moving || old !== revision || oldMarks !== markRevision ||
       !!(fading && Math.floor(time * 12) !== Math.floor((time - dt) * 12))
   }
+  // Powder thrown up where somebody lands.
+  function puff({ x, y, z }) {
+    if (bursts.length >= 10) bursts.shift()
+    bursts.push({ x, y, z, born: time, fine: true })
+  }
   const kick = () => struck ? snowKick(time - struck.time, struck.side, reduced) : null
   return {
-    prints, balls, bursts, step, action, use, clear, ground: player.snowGround, kick,
+    prints, balls, bursts, puff, step, action, use, clear, ground: player.snowGround, kick,
     marks, lightSparkler, igniteSparkler, releaseSparkler, stowSparkler, takeInHand,
     get markRevision() { return markRevision },
     receive: (pose, slot) => launch(pose, true, slot ?? pose.slot ?? 0),

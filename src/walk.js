@@ -724,8 +724,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       s.z = spot.z
     }))
   }
-  function toggleSeat(other) {
-    const seat = s.seat ? null : seatAction(other)
+  function toggleSeat(other, seat = s.seat ? null : seatAction(other)) {
     if (seat === undefined) return false
     const destination = seat || s.seat.exit
     const { stairStep } = s, level = roofY
@@ -740,8 +739,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         s.seat = seat
         s.yaw = seat.lookYaw ?? seat.yaw
         s.pitch = seat.pitch
-      } else if (destination.yaw != null) s.yaw = destination.yaw
+      } else {
+        if (destination.yaw != null) s.yaw = destination.yaw
+        if (destination.pitch != null) s.pitch = destination.pitch
+      }
     })
+    if (seat?.snow && s.seatMotion) s.seatMotion.fall = true
     return true
   }
   function barAction(other) {
@@ -822,7 +825,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       changed = true
     }
     if (s.seat) {
-      if (Math.hypot(right, back) < 0.1) return changed
+      // In the snow the arms and legs go from side to side, and a step gets up.
+      if (s.seat.snow) s.aside = right
+      if (s.seat.snow ? Math.abs(back) < 0.5 : Math.hypot(right, back) < 0.1) return changed
       toggleSeat()
     }
     if (s.hang) {
@@ -1111,6 +1116,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   reset()
   return {
     start, beside, standOnRoof, reset, jump, lift, step, stop, surface, refreshWater, seatAction, toggleSeat, barAction, useBar, openWindow, stepTo, scale,
+    rest: seat => toggleSeat(undefined, seat),
     // Snow follows the terrain and frozen water, excluding raised furniture and roofs.
     snowGround: (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? iceAt(x, z)),
     room,

@@ -1,0 +1,157 @@
+import { across, angelField, eyesOf, lies, neck, readAngel, soles, steps, strokes, writeAngel } from './angelPlan.js'
+import { heldItem } from './pocket.js'
+
+const { sin, cos, hypot, abs, floor, max, min, PI } = Math
+// One stroke out and back, and the fall that comes before it, in seconds.
+export const strokeTime = 1.7, fallTime = .8
+const stride = soles - neck
+// Straight back if there is room, or else a little to one side.
+const turns = [0, .5, -.5, 1, -1, 1.6, -1.6, 2.3, -2.3, PI]
+
+// Look down at untouched snow, fall over backwards and sweep the arms and legs.
+// Everybody sees it, and it stays until the snow melts.
+export function angelPlay({ s, player, soft = () => true, friends = () => [], guest = () => false, send = () => {}, ask = () => {}, empty = () => {}, sound = () => {}, puff = () => {}, reduced = false }) {
+  // As with things on the ground, visiting a friend's world only swaps it in.
+  const own = angelField(), shared = angelField()
+  const field = () => guest() ? shared : own
+  let mine = null, phase = 0, goal = 0, falling = 0, pressed = false, told = 0
+  let known = '', found
+  const heard = new Map()
+  s.sweep = s.aside = 0
+
+  // The height of open snow, if that is what is there.
+  function snow(x, z) {
+    const y = player.snowGround(x, z)
+    if (abs(player.surface(x, z) - y) < .03 && !player.wallAt(x, y + .3, z)) return y
+  }
+  const free = () => s.mode === 'walk' && s.season === 3 && s.pitch > .62 && !s.seat && !s.seatMotion && !s.jump && !s.swimming && !s.onShoulders && !s.hold && !s.wave &&
+    !s.binoculars && !player.climbing && !player.onRoof && !heldItem(s) && hypot(player.velocity().x, player.velocity().z) < .3
+  function room() {
+    for (const turn of turns) {
+      const yaw = s.yaw + turn, angel = { x: s.x + stride * sin(yaw), z: s.z + stride * cos(yaw), yaw, arm: 0, leg: 0, rub: 0 }
+      if ([-.4, .3, 1.1].some(v => { const at = across(angel, 0, v); return field().near(at.x, at.z, 1.15) })) continue
+      const y = lies(angel, snow)
+      if (y == null || ![[0, 0], [-.75, 0], [.75, 0], [0, 1.2]].every(([u, v]) => soft(...Object.values(across(angel, u, v))))) continue
+      // Get up past the feet, so that nothing is spoilt, and turn round to look.
+      const exit = [.55, .3, 0].map(v => across(angel, 0, stride + v)).find(p => snow(p.x, p.z) != null)
+      return { angel: readAngel(writeAngel(angel)), y, exit: { ...exit ?? { x: s.x, z: s.z }, yaw: yaw + PI, pitch: .8 } }
+    }
+  }
+  function target() {
+    if (!free()) return
+    // Not while looking at one that is there already.
+    const d = 1.77 / Math.tan(s.pitch)
+    if (field().near(s.x - d * sin(s.yaw), s.z - d * cos(s.yaw), .8)) return
+    const key = [s.x.toFixed(2), s.z.toFixed(2), s.yaw.toFixed(1), field().revision].join(' ')
+    if (key !== known) {
+      known = key
+      found = room()
+    }
+    if (found && !friends().some(p => [-.3, .5, 1.3].some(v => { const at = across(found.angel, 0, v); return hypot(p.x - at.x, p.z - at.z) < .85 }))) return found
+  }
+  function use(to = target()) {
+    if (!to) return false
+    empty()
+    const { angel, y, exit } = to
+    mine = { ...angel }
+    phase = s.sweep = s.aside = told = 0
+    // The first two strokes come by themselves.
+    goal = 2
+    falling = reduced ? .001 : fallTime
+    player.rest({ ...eyesOf(angel), y, yaw: angel.yaw, pitch: -.3, eye: .36, lying: true, snow: true, winter: true, exit })
+    return true
+  }
+  function tell() {
+    told = 0
+    const text = writeAngel(mine)
+    if (guest()) ask(text)
+    else send(text)
+  }
+  // Others are heard, too: the fall, and every stroke.
+  function listen() {
+    for (const p of friends()) {
+      const last = heard.get(p.slot)
+      if (p.sweep == null) {
+        if (last) heard.delete(p.slot)
+        continue
+      }
+      const way = !last || abs(p.sweep - last.sweep) < .004 ? 0 : Math.sign(p.sweep - last.sweep)
+      if (!last) sound('flop', p)
+      else if (way && way !== last.way) sound('sweep', p)
+      heard.set(p.slot, { sweep: p.sweep, way: way || (last?.way ?? 0) })
+    }
+  }
+  function step(dt) {
+    if (!guest()) shared.clear()
+    if (s.season !== 3) {
+      own.clear()
+      shared.clear()
+    }
+    listen()
+    if (!s.seat?.snow || !mine) {
+      if (mine && told) tell()
+      mine = null
+      s.sweep = s.aside = 0
+      pressed = false
+      return false
+    }
+    if (falling > 0) {
+      falling -= dt
+      if (falling > 0) return true
+      field().add(mine)
+      tell()
+      sound('flop', s)
+      for (const [u, v] of [[-.55, .35], [.55, .35], [-.35, 1.1], [.35, 1.1]]) puff({ ...across(mine, u, v), y: s.seat.y })
+    }
+    // Any push finishes the stroke, so the arms always come back to rest.
+    if (pressed || abs(s.aside) > .3) goal = max(goal, floor(phase + .02) + 1)
+    if (phase >= goal) return false
+    const before = floor(2 * phase + .02)
+    phase = min(goal, phase + dt / strokeTime)
+    s.sweep = (1 - cos(2 * PI * phase)) / 2
+    const half = floor(2 * phase + .02), reach = Math.round(steps * s.sweep)
+    if (half !== before || phase - dt / strokeTime <= 0) sound('sweep', s)
+    const rub = min(strokes, half)
+    if (reach > mine.arm || rub > mine.rub) {
+      mine.arm = mine.leg = max(mine.arm, reach)
+      mine.rub = max(mine.rub, rub)
+      field().add(mine)
+      told++
+    }
+    // Several times in a stroke is enough for friends to see it grow.
+    if (told > 4 || told && (phase >= goal || half !== before)) tell()
+    return true
+  }
+  return {
+    target, use, step,
+    press() {
+      if (!mine) return false
+      pressed = true
+      return true
+    },
+    release() { pressed = false },
+    get list() { return field().list },
+    get revision() { return field().revision },
+    get busy() { return !!mine },
+    // Somebody may be about to lie down, so the figure can be made ready.
+    get ready() { return !!found },
+    // The host hears that a friend lies in the snow, and tells everybody.
+    requested(text, pose) {
+      const angel = readAngel(text)
+      if (!angel || s.season !== 3 || hypot(pose.x - angel.x, pose.z - angel.z) > 3) return false
+      own.add(angel)
+      return true
+    },
+    receive(text) {
+      const angel = readAngel(text)
+      return !!angel && shared.add(angel)
+    },
+    news: () => own.list.map(writeAngel),
+    restore(texts) {
+      if (Array.isArray(texts)) for (const text of texts) {
+        const angel = readAngel(text)
+        if (angel) own.add(angel)
+      }
+    },
+  }
+}
