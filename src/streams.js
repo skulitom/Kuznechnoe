@@ -4,6 +4,7 @@ import { findPond } from './forestPondPlan.js'
 import { pondEdges } from './pondPlan.js'
 import { atSpillway, culvertInlet, lakeEdge, ratnoyeEdge } from './shoreline.js'
 import { vergeCells, vergeRise, vergeSubdivisions } from './okunovkaVerge.js'
+import { matFloor, onMat } from './railMat.js'
 import {
   railwayLake,
   marshBox,
@@ -252,6 +253,7 @@ export function channels(data, H, roads) {
     return raw + delta
   }
   function floor(x, z, h) {
+    if (railLake && onMat(x, z, railLake[1])) return Math.max(h, matFloor(x, z))
     if (!cut[grid(x, z)]) return h
     const raw = H(x, z)
     // Gravel overlaps the foot of the birch ridge. Follow the higher
@@ -514,9 +516,14 @@ export function runningWater(scene, plan, uniforms, mainLevel, noise, overcast) 
         vec3 sky=mix(vec3(.18,.27,.32),vec3(.53,.69,.78),.48+.49*slope.y);
         vec2 uv=proj.xy/proj.w+slope*vec2(.024,.058);
         float visible=(1.-smoothstep(.13,1.55,abs(wp.y-mirror)))*(1.-smoothstep(27.,58.,dist));
+        // The town creek runs brown with peat, under alders that close above it.
+        float brook=step(300.,wp.x)*step(wp.x,353.)*step(-135.,wp.z)*step(wp.z,16.);
+        float roofed=brook*smoothstep(-133.,-124.,wp.z)*(1.-smoothstep(-20.,-3.,wp.z))*(1.-.35*season.x-.3*season.y);
+        sky=mix(sky,mix(vec3(.038,.052,.026),vec3(.21,.26,.2),smoothstep(.52,.86,swirls*.5+riffle*.5)),.82*roofed);
         vec3 refl=mix(sky,texture2D(tDiffuse,clamp(uv,.002,.998)).rgb,visible);
         refl*=vec3(.73,.788,.795)*(1.-.41*shallow);
         vec3 tea=mix(vec3(.014,.046,.037),vec3(.063,.078,.046),shallow);
+        tea=mix(tea,mix(vec3(.021,.017,.009),vec3(.082,.06,.032),shallow),brook);
         vec3 color=mix(tea*(.73+swirls*.49),refl,fresnel);
         float glint=pow(max(0.,dot(reflect(-ray,n),normalize(vec3(-1.,.83,.49)))),159.);
         float detail=noise(p*vec2(18.,67.)-vec2(0.,t*54.)+riffle*2.);
@@ -526,8 +533,8 @@ export function runningWater(scene, plan, uniforms, mainLevel, noise, overcast) 
         if(current.w>.5)alpha*=.47+season.x*.53;
         float frost=fbm(wp.xz*2.52);
         float flakes=fbm(wp.xz*15.7);
-        float snow=smoothstep(.38,.869,frost*.78+flakes*.21+.27*shallow);
-        vec3 ice=mix(vec3(.181,.264,.328),vec3(.667,.764,.889),snow);
+        float snow=smoothstep(.38-.16*brook,.869-.3*brook,frost*.78+flakes*.21+.27*shallow);
+        vec3 ice=mix(mix(vec3(.181,.264,.328),vec3(.21,.235,.23),brook),mix(vec3(.667,.764,.889),vec3(.74,.785,.85),brook),snow);
         ice*=vec3(.857,.921,.993)*(.789+.37*flakes)*(1.-.12*overcast);
         float seam=abs(noise(wp.xz*.845+frost*.3)-.51);
         ice*=1.-.19*(1.-smoothstep(.002,.009,seam))*(1.-snow);

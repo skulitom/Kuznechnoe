@@ -1,5 +1,6 @@
 import { bogLake, bogLevel } from './volkovskoye.js'
-import { joinMarsh, marshCrossing } from './railMarsh.js'
+import { joinMarsh, marshCrossing, marshLevel } from './railMarsh.js'
+import { onMat } from './railMat.js'
 
 // Keep the player and reflected surface on the very same shoreline and datum.
 export function waterLevels(lakes) {
@@ -47,6 +48,8 @@ export function waterField(lakes) {
         dist2 = Math.min(dist2, (u - e.dx * t) ** 2 + (v - e.dz * t) ** 2)
       }
       if (inside) {
+        // The floating mat of the railway lake carries a walker.
+        if (level === marshLevel && onMat(x, z)) return null
         const d = Math.sqrt(dist2) / shallows
         return { level, depth: d * d * (3 - 2 * d) }
       }

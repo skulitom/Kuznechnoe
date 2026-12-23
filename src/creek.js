@@ -11,6 +11,7 @@ import {
   glasshouse,
   mast,
 } from './creekPlan.js'
+import { creekDeadwood } from './creekWood.js'
 
 // The summer views show warm crushed stone, fine pale wheel wear and
 // standing water in the shallower holes. UV.y runs continuously uphill.
@@ -340,6 +341,9 @@ function utilityPoles({ H, frame, rod, cable }) {
   }
 }
 
+// The tallest scrub is alder and birch with proper trunks. Between them only low bushes stay.
+const upright = (x, z) => { const v = Math.sin(x * 12.99 + z * 78.23) * 43758.55; return v - Math.floor(v) }
+
 export function creekBanks(ctx) {
   const { H, frame, rod, plants, random, shade, roadLookup, grass, strip, gravel, data, solid } = ctx
   utilityPoles(ctx)
@@ -372,16 +376,20 @@ export function creekBanks(ctx) {
     )
       return
     if (x > 352 && x < 366 && z > 1.69 - h && z < 5.3) return
-    plants.shrubs.push(
-      x,
-      H(x, z) - 0.08,
-      z,
-      h,
-      random() < 0.51 ? 5 : random() < 0.72 ? 7 : 6,
-      random() * 0.73,
-      random() * 0.69,
-      random(),
-    )
+    const row = [x, H(x, z) - 0.08, z, h, random() < 0.51 ? 5 : random() < 0.72 ? 7 : 6, random() * 0.73, random() * 0.69, random()]
+    if (h > 2.5) {
+      const lot = upright(x, z)
+      if (lot < 0.32) plants.trees.push([x, z, 1.32 * h, lot < 0.07 ? 0 : 2])
+      if (lot < 0.32 || lot > 0.74) return
+      row[3] = h = 0.44 * h
+    } else if (h > 1.45 && z < 3 && x < 353) {
+      // Saplings instead of a clipped hedge beside the bridge.
+      const lot = upright(x, z)
+      if (lot < 0.3) plants.trees.push([x, z, 1.85 * h, lot < 0.05 ? 0 : 2])
+      if (lot < 0.3 || lot > 0.6) return
+      row[3] = h = 0.55 * h
+    }
+    plants.shrubs.push(...row)
     if (h > 1.65) shade(x, z, h * 0.82, 0.15)
   }
   // Close, broken bands of scrub rather than a regular row of tall trees.
@@ -456,6 +464,7 @@ export function creekBanks(ctx) {
       random() < 0.45 ? 0x938b82 : 0xc2bdb4,
     )
   }
+  creekDeadwood({ H, rod, V: frame(0, 0, 0, 0).local })
   // The pitched roof on the garden side appears through the shrubs.
   const [a, b, t] = glasshouse
   const { box, local } = frame(a, H(a, b), b, t)

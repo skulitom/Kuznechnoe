@@ -59,6 +59,10 @@ import { fitRailLake } from './railMarsh.js'
 import { waterField, waterLevels } from './swimming.js'
 import { findPond } from './forestPondPlan.js'
 import { waterLilies } from './waterLilies.js'
+import * as mat from './railMat.js'
+import { railReeds, reedPlots, wetWood } from './railReedPlan.js'
+import { creekStones, creekWood, groveBox } from './creekWood.js'
+import { reedCanopy } from './railReeds.js'
 import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { groundCrew } from './groundCrew.js'
@@ -350,7 +354,7 @@ export async function createWorld(canvas, townData, progress) {
   const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...shoreBlocks(data.lakes), ...bankBlocks(data), ...lakeWood(data).stones,
     ...pondBlocks(data.lakes, (x, z, gap) => roads.blocked(x, z, null, gap)),
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
-      Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r))])
+      Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r)), ...creekStones(streams, H)])
   await rest()
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)
@@ -374,6 +378,7 @@ export async function createWorld(canvas, townData, progress) {
   const ctx = surface.getContext('2d', { willReadFrequently: true })
   ctx.drawImage(assets.geology.image, 0, 0)
   const mask = ctx.getImageData(0, 0, 1401, 1401).data
+  const wetland = railReeds(data)
   function exposed(x, z) {
     const i = 4 * (Math.round((x + 2800) / 4) + 1401 * Math.round((z + 2800) / 4))
     return (
@@ -381,7 +386,7 @@ export async function createWorld(canvas, townData, progress) {
       onHospital(x, z, 1.3) || onRestHouse(x, z, 0.4) ||
       onFireStation(x, z, 1.3) || fireStationPlot(x, z) ||
       onCorner(x, z, 1.3) || cornerPlot(x, z) || onPineRoad(x, z, 0.5) || onSouthRoad(x, z, 0.4) || farmClearing(x, z) || onMilka(x, z, 0.5) ||
-      bog.opening(x, z) || hikeClearing(x, z) || loversClearing(x, z) || lakeRock.clearing(x, z, 0.5) ||
+      wetland?.bare(x, z) || bog.opening(x, z) || hikeClearing(x, z) || loversClearing(x, z) || lakeRock.clearing(x, z, 0.5) ||
       streams.inside(x, z, 1.05) ||
       mask[i + 1] > 58 ||
       mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 118
@@ -412,7 +417,16 @@ export async function createWorld(canvas, townData, progress) {
   for (const v of greens.shrubs) plants.shrubs.push(v)
   for (const v of greens.grass) plants.meadow.push(v)
   for (const tree of greens.trees) plants.trees.push(tree)
-  const sedge = pondSedge(scene, greens.tufts, season, overcast, small, breeze)
+  const pathClose = (x, z, gap) => roads.blocked(x, z, null, gap)
+  wetWood(wetland, H, pathClose, plants)
+  const survey = new Uint16Array(trees), standing = plants.trees.filter(([x, z, h]) => h > 2 && x > groveBox[0] && x < groveBox[2] && z > groveBox[1] && z < groveBox[3])
+  for (let i = 0; i < survey.length; i += 3) {
+    const x = survey[i] / 10 - 2800, z = survey[i + 1] / 10 - 2800
+    if (x > groveBox[0] && x < groveBox[2] && z > groveBox[1] && z < groveBox[3] && survey[i + 2] & 255) standing.push([x, z])
+  }
+  creekWood({ streams, H, blocked: pathClose, plants, taken: standing })
+  const sedge = pondSedge(scene, greens.tufts, season, overcast, small, breeze, reedPlots(wetland, mat, H, pathClose))
+  const reedTops = reedCanopy(scene, wetland, H, season, overcast)
   const shops = openShops.filter(shop => data.buildings.some(([id]) => id === shop.id))
   for (const [line, width] of [...doorways, ...shops.flatMap(shop => shop.doorsteps)]) walks.keepClear(line, width)
   walks.trim(plants.shrubs, 8)
@@ -687,6 +701,7 @@ export async function createWorld(canvas, townData, progress) {
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
     grassVisibility(camera)
     sedge(camera)
+    reedTops(camera)
     dryGrass(camera)
     for (const show of straw) show(camera)
     youngGrass(camera)

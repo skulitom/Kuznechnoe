@@ -1553,6 +1553,34 @@ export const places = [
     about:
       'A short street leads from Pionerskaya into the yard of the brick dormitory. A concrete canopy hangs over the entrance on two green posts, an old maple leans beside it, and washing dries on the balconies. The asphalt is cracked, with puddles in the holes. A small shop with a blue roof stands at the start of the street, and the workshop at No. 6 is behind the willows. The yard and the shop follow street views of 2019 and 2025. The end wall and the west wall of the dormitory follow a photo of 2020. The hidden sides of No. 6, the sheds at the far end and the heights of the trees are estimates.',
   },
+  {
+    id: 'reed-lake',
+    shortRu: 'Озеро в камышах',
+    name: 'The floating bog by the railway',
+    ru: 'Сплавина у железной дороги',
+    label: 'Reed lake',
+    icon: Sprout,
+    pose: [238, -268, 1.1, .42, 118, 3],
+    walk: [255, -262],
+    heading: 250,
+    tilt: 12 * Math.PI / 180,
+    walkFov: 70,
+    otherWalk: {
+      ru: 'Ольховый ручей',
+      en: 'The alder creek',
+      walk: [341.5, -20],
+      heading: 338,
+      tilt: 12 * Math.PI / 180,
+      walkFov: 70,
+    },
+    high: 2,
+    photos: ['reed-lake', 'alder-creek'],
+    render: true,
+    aboutRu:
+      'Озеро у путей почти заросло. Сверху видно светлый ковёр из осоки и мха, который плавает на воде, тёмные окна и островок. По ковру можно пройти, а в окне легко искупаться. К северу до самого карьера тянется высокий тростник. Ручей с Зелёной улицы течёт сюда под ольхами. Очертания взяты со снимка сверху. Растения под деревьями, камни в ручье и упавшие стволы приблизительные.',
+    about:
+      'The lake by the tracks has almost grown over. From above one sees a pale carpet of sedge and moss that floats on the water, dark pools and a small island. The carpet carries a walker, the pools do not. Tall reeds stretch north towards the quarry. The creek from Zelyonaya Street flows here under alders. The outlines follow a satellite view. The plants below the trees, the stones in the creek and the fallen trunks are estimates.',
+  },
 ]
 // The photographs behind some of the wall textures, with their authors. Players
 // never see them as pictures: the cards of the places are taken in the game.

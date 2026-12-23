@@ -351,12 +351,12 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
   }
   for (const [matrix] of stones) add(matrix)
   // Blocks below the cliffs and benches lean with the slope of the scree.
-  for (const { x, z, r, spin, flat, deep, cut } of fallen) {
+  for (const { x, z, r, spin, flat, deep, cut, y = H(x, z) } of fallen) {
     const c = Math.cos(spin), s = Math.sin(spin), b = r * deep, h = r * flat
     const dx = (H(x + r, z) - H(x - r, z)) / (2 * r), dz = (H(x, z + r) - H(x, z - r)) / (2 * r)
     add(new T.Matrix4().set(
       c * r, 0, -s * b, x,
-      0.6 * r * (c * dx + s * dz), h, 0.6 * b * (-s * dx + c * dz), H(x, z) - (cut ? 0.2 : 0.34) * h,
+      0.6 * r * (c * dx + s * dz), h, 0.6 * b * (-s * dx + c * dz), y - (cut ? 0.2 : 0.34) * h,
       s * r, 0, c * b, z, 0, 0, 0, 1), cut)
   }
   for (const [x, z, a, size, type] of data.outcrops) {
