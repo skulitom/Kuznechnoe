@@ -99,6 +99,8 @@ test('what is in the two hands decides what E does with a friend', () => {
   assert.ok(steps.length === 1 && Math.abs(steps[0].z + 1.3) < .01 && Math.abs(steps[0].x) < .01)
   assert.equal(pair({}, { y: 8 }).pals.target(), undefined, 'and on the same level')
   assert.equal(pair({}, { food: 'alenka', left: 3 }).pals.target(), undefined, 'no high five with full hands')
+  assert.equal(pair({}, { seatYaw: 0 }).pals.target().act, 'five', 'somebody on a bench can be greeted')
+  assert.equal(pair({}, { seatYaw: 0, lying: true }).pals.target(), undefined, 'and somebody lying down is left alone')
   assert.equal(pair({}, { burs: 2 }).pals.target().act, 'bur')
   assert.equal(pair({}, { burs: 2, up: 'five' }).pals.target().act, 'five', 'a raised hand is answered first')
   const drink = pair({ food: 'buratino', foodLeft: 3, mealAge: Infinity }, { food: 'home-tea', left: 2 })

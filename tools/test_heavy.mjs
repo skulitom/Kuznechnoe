@@ -108,6 +108,30 @@ test('two carry the log to a fire, one alone lifts an end and walks off without 
   assert.deepEqual([late.s.heavy.log.x, late.s.heavy.log.z, late.s.heavy.log.fire], [logHome.x, logHome.z, 0])
 })
 
+test('a log carried head first goes on the fire as soon as its end is there', () => {
+  const { people: [a, b], wait, goTo, fires: [fire] } = party(2)
+  goTo(a, 'log', 0)
+  a.play.use()
+  goTo(b, 'log', 1)
+  wait(.1)
+  b.play.use()
+  wait(1)
+  // One behind the other, on a line that leads to the fire.
+  const stand = away => {
+    Object.assign(a.s, { x: fire.x + away, z: fire.z })
+    Object.assign(b.s, { x: fire.x + away + 2.9, z: fire.z })
+    wait(.3)
+  }
+  stand(3.5)
+  assert.equal(a.play.target()?.act, 'release')
+  stand(1.6)
+  assert.ok(hypot(a.s.heavy.log.x - fire.x, a.s.heavy.log.z - fire.z) > 2.5, 'its middle is still far')
+  assert.equal(a.play.target()?.act, 'feed')
+  a.play.use()
+  wait(.3)
+  assert.equal(fire.wood, 16)
+})
+
 test('the stone opens for two and closes again, and a friend who leaves lets go', () => {
   const { people: [a, b, late], wait, goTo } = party(3)
   goTo(a, 'stone', 0)

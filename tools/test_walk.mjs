@@ -290,6 +290,14 @@ test('a second visitor can sit beside a friend and airborne walkers cannot sit',
   assert.ok(p.toggleSeat({ x: first.x, z: first.z, seatYaw: first.yaw }))
   assert.ok(Math.hypot(s.x - first.x, s.z - first.z) > 0.5)
   assert.ok(!s.seatMotion)
+  // Whoever follows the link to somebody on a bench arrives in front of them, a
+  // few steps away, wherever the sitter happens to look.
+  for (const slot of [1, 2, 3]) for (const yaw of [first.yaw, first.yaw + 1.4, first.yaw - 1.4]) {
+    const at = p.beside({ x: first.x, z: first.z, y: stoneFloor, yaw, seatYaw: first.yaw }, [], slot)
+    const dx = at.x - first.x, dz = at.z - first.z, far = Math.hypot(dx, dz)
+    assert.ok(far > 1.7 && far < 3.6, `${far} m away`)
+    assert.ok((-dx * Math.sin(first.yaw) - dz * Math.cos(first.yaw)) / far > .6, 'in front')
+  }
   p.reset()
   assert.ok(!s.seat && !s.seatMotion)
 })

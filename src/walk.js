@@ -457,14 +457,17 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       insideSun = inSunShop(p.x, p.z),
       insideGrocer = inGrocer(p.x, p.z),
       insideRoom = shopAt(p.x, p.z)
+    // A bench or a log is solid. Whoever sits there is met from the front, and
+    // the way to them starts at their knees.
+    const sits = p.seatYaw != null && !onTop
     for (const radius of [2.65, 1.75, 1.12, 3.5]) {
-      for (let i = 0; i < 24; i++) {
-        const angle = p.yaw + spread * Math.PI / 5 + ((i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI) / 12
+      for (let i = 0; i < (sits ? 9 : 24); i++) {
+        const angle = (sits ? p.seatYaw : p.yaw) + spread * Math.PI / 5 + ((i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI) / 12
         let clear = true,
           x,
           z
         const count = Math.ceil(radius / 0.32)
-        for (let j = 1; j <= count; j++) {
+        for (let j = sits ? Math.ceil(0.8 / 0.32) : 1; j <= count; j++) {
           x = p.x - (radius * Math.sin(angle) * j) / count
           z = p.z - (radius * Math.cos(angle) * j) / count
           const y = height(x, z)
