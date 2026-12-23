@@ -133,7 +133,7 @@ export const isShkolnayaHouse = id => id > 1000 && drawn.has(id)
 export const fences = [
   { points: [[250.3, 2780.7], [260.8, 2783.7], [267.2, 2791.9], [273.4, 2799.4]], kind: 'pillars', high: 1.75 },
   { points: [[250.3, 2780.7], [243.6, 2778.9], [238, 2778]], kind: 'planks', high: 1.15, tone: 0x5b4c40 },
-  { points: [[236.6, 2778], [231.6, 2774.6], [226.6, 2768.6]], kind: 'planks', high: 1.1, tone: 0x5b4c40 },
+  { points: [[236.6, 2778], [231.6, 2774.6], [229.6, 2773.2]], kind: 'planks', high: 1.1, tone: 0x5b4c40 },
   // What is left of the low pickets along the track by the bus stop.
   { points: [[160.4, 2723.6], [162, 2728], [164.8, 2731.2], [167.8, 2732.8]], kind: 'pickets', high: .62, tone: 0x8d8474, worn: true },
   { points: [[140.8, 2737.8], [144.2, 2734.7]], kind: 'sheets', high: 1.9, tone: 0x9fb0bb },

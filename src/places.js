@@ -1590,7 +1590,7 @@ export const places = [
     icon: BusFront,
     pose: [165, 2716, .92, .42, 150, 7],
     walk: [178.6, 2737.6],
-    heading: 325,
+    heading: 345,
     tilt: 0,
     walkFov: 60,
     otherWalk: {

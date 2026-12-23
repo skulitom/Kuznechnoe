@@ -10,6 +10,7 @@ import {
 import { shkolnayaRoad, shkolnayaStreet } from '../src/shkolnaya.js'
 import { outskirtWoods, standAt } from '../src/outskirtWoods.js'
 import { bounds, oldSouth, openGround, ways as openWays } from '../src/outskirts.js'
+import { places } from '../src/places.js'
 import { sampler } from '../src/paving.js'
 import { roadIndex } from '../src/roads.js'
 import { walker } from '../src/walk.js'
@@ -19,6 +20,8 @@ const town = JSON.parse(read('town.json')), raw = read('height.bin')
 const H = sampler(new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)))
 const V = (x, y, z) => new T.Vector3(x, y, z)
 const named = (name) => town.roads.filter(([, , , street]) => street === name)
+// The path that leaves Kooperatsii towards the west, past the ends of the old fence.
+const woodPath = town.roads.find(([line]) => line[0][0] === 264.6 && line[1][0] === 240.9)[0]
 const spread = (line, step) => {
   const points = []
   for (let i = 1; i < line.length; i++) {
@@ -46,7 +49,7 @@ test('the plan uses the lines and houses of the map', () => {
 })
 
 test('houses, trees, posts and fences leave the roads and each other free', () => {
-  const ways = [[highway, roadWidth / 2], [highwayNorth, roadWidth / 2], [highwayWest, roadWidth / 2], [highwayEnd, roadWidth / 2], [lane, 2.8], [sideRoad, 2.5], [villageTrack, 1.9], ...tracks.map((t) => [t.points, t.width / 2])]
+  const ways = [[highway, roadWidth / 2], [highwayNorth, roadWidth / 2], [highwayWest, roadWidth / 2], [highwayEnd, roadWidth / 2], [lane, 2.8], [sideRoad, 2.5], [villageTrack, 1.9], [woodPath, 1.3], ...tracks.map((t) => [t.points, t.width / 2])]
   const clear = (x, z, room, name) => {
     for (const [line, half] of ways) for (const [a, b] of spread(line, .5)) assert.ok(Math.hypot(a - x, b - z) > half + room, `${name} ${x.toFixed(1)}, ${z.toFixed(1)} by ${a.toFixed(1)}, ${b.toFixed(1)}`)
   }
@@ -91,6 +94,9 @@ test('a walker can follow both streets, reach the doors and not leave the ground
       if (h.z + u * s + w * c < bounds.south) free(h.x + u * c - w * s, h.z + u * s + w * c, `door of ${h.id}`)
     }
   }
+  for (const [x, z] of spread(woodPath, .5)) if (x > 230) free(x, z, 'wood path')
+  const place = places.find((p) => p.id === 'shkolnaya')
+  for (const [x, z] of [place.walk, place.otherWalk.walk]) free(x, z, 'place')
   for (const h of [...houses, ...shell.parts]) assert.ok(player.start(h.x, h.z, 0).error, h.id)
   for (const o of shkolnayaObstacles()) { const ring = o.ring ?? o; assert.ok(ring.length >= 4 && ring.flat().every(Number.isFinite)) }
   for (const [x, z] of [[-300, 2600], [600, 2700], [200, 2799]]) assert.ok(player.start(x, z, 0).error, [x, z])
