@@ -14,7 +14,7 @@ export const mushrooms = {
   syroezhka: { name: ['сыроежка', 'сыроежку', 'russula'], pine: 7, birch: 7, group: [1, 3], gap: .36 },
   ryzhik: { name: ['рыжик', 'рыжик', 'saffron milk cap'], pine: 5, birch: 0, group: [2, 4], gap: .22, late: true },
   // A whole bunch at the foot of a tree, picked in one go.
-  openok: { name: ['опята', 'опята', 'bunch of honey mushrooms'], pine: 5, birch: 14, group: [1, 2], gap: .3, late: true, trunk: true },
+  openok: { name: ['опята', 'опята', 'bunch of honey mushrooms'], pine: 5, birch: 14, group: [1, 2], gap: .1, late: true, trunk: true },
   // Poisonous, and only there to be admired.
   muhomor: { name: ['мухомор', 'мухомор', 'fly agaric'], group: [1, 2], gap: .34 },
 }
@@ -27,6 +27,8 @@ const { sin, cos, sqrt, floor, ceil, hypot, PI } = Math
 const cell = 8
 // How many corners of the forest have some, and how many of those are fly agarics.
 const share = .5, rare = .02
+// How far the roots reach out from the middle of a trunk, for each metre of the tree.
+const spread = .03
 
 // Every tree of the survey, with 1 for a leafy one where its height above the
 // sea would be. Phones draw fewer of them, but mushrooms grow in the same places.
@@ -60,6 +62,12 @@ export function mushroomSpots(woods, ground, clear = () => true, glades = [], gr
     const k = key(floor(x / cell), floor(z / cell))
     always.set(k, [...always.get(k) ?? [], [x, z]])
   }
+  // Clear of the roots, which reach farther out under a tall tree.
+  function rooted(x, z) {
+    let hit = false
+    woods.each(x, z, 1, (a, b, tall) => { hit ||= hypot(a - x, b - z) < Math.max(.3, spread * tall + .06) })
+    return hit
+  }
   function group(x, z, found) {
     let trees = 0, leafy = 0, least = Infinity, trunk
     woods.each(x, z, 8, (a, b, tall, broad) => {
@@ -69,7 +77,7 @@ export function mushroomSpots(woods, ground, clear = () => true, glades = [], gr
       leafy += broad
       if (d < least) {
         least = d
-        trunk = [a, b]
+        trunk = [a, b, tall]
       }
     })
     if (trees < 5) return
@@ -77,9 +85,9 @@ export function mushroomSpots(woods, ground, clear = () => true, glades = [], gr
     const { group: [fewest, more], gap, late, trunk: foot } = mushrooms[id], [u, v] = foot ? trunk : [x, z]
     const count = fewest + floor((more + 1) * hash(x, z, 4)), turn = 2 * PI * hash(x, z, 5), autumn = late || hash(x, z, 6) < .5
     for (let i = 0; i < count; i++) {
-      const a = turn + i * 2.39996 + .5 * hash(x, z, 10 + i), r = foot ? gap + .06 * i : gap * sqrt(i) * (.9 + .5 * hash(x, z, 30 + i))
+      const a = turn + i * 2.39996 + .5 * hash(x, z, 10 + i), r = foot ? gap + .06 * i + spread * trunk[2] : gap * sqrt(i) * (.9 + .5 * hash(x, z, 30 + i))
       const px = u + r * cos(a), pz = v + r * sin(a)
-      if (!clear(px, pz) || (!foot && woods.trunk(px, pz, 1) < .45)) continue
+      if (!clear(px, pz) || rooted(px, pz)) continue
       const y = ground(px, pz)
       if (!Number.isFinite(y)) continue
       found.push({
