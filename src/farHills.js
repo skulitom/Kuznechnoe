@@ -107,12 +107,20 @@ export function farHills(scene, heights, bytes, season) {
       vec3 lake=mix(vec3(.27,.36,.42),vec3(.72,.78,.85),season.z);
       diffuseColor.rgb=mix(wood,lake,smoothstep(.4,.6,vLook.y));`)
   }
-  for (const { positions, look, index } of farShape(heights, farGround(bytes))) {
-    const geo = new T.BufferGeometry()
-    geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-    geo.setAttribute('look', new T.Float32BufferAttribute(look, 3))
-    geo.setIndex(index)
-    geo.computeVertexNormals()
-    scene.add(new T.Mesh(geo, material))
+  // All of it in one draw. The triangles behind the walker cost less than a dozen draws.
+  const positions = [], looks = [], triangles = []
+  for (const { positions: at, look, index } of farShape(heights, farGround(bytes))) {
+    const first = positions.length / 3
+    for (const v of at) positions.push(v)
+    for (const v of look) looks.push(v)
+    for (const i of index) triangles.push(first + i)
   }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  geo.setAttribute('look', new T.Float32BufferAttribute(looks, 3))
+  geo.setIndex(triangles)
+  geo.computeVertexNormals()
+  const mesh = new T.Mesh(geo, material)
+  mesh.frustumCulled = false
+  scene.add(mesh)
 }

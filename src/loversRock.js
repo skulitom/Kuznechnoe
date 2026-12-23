@@ -2,7 +2,7 @@ import * as T from 'three'
 import { outcrop, rockRoots } from './outcrop.js'
 import { woodland } from './undergrowth.js'
 import { pineSprays } from './bogForest.js'
-import { deadTree, hearth, lilies, loversSites, poles, ringRadius, rockPines } from './loversRockPlan.js'
+import { deadTree, hearth, lilies, loversSites, poles, ringRadius, rockPines, summit } from './loversRockPlan.js'
 
 const { sin, cos, PI } = Math
 const V = (...p) => new T.Vector3(...p)
@@ -83,8 +83,6 @@ export function loversRock(scene, H, cliffTop, season, overcast, assets, plants)
   }
   finish()
   rockRoots(scene, rockPines.filter((p) => p[2] > 3).map(([x, z, , r]) => [x, z, Math.max(0.09, r)]), floor, assets)
-  hearthMark(scene, floor, season)
-  rings(scene, H, assets, season, rand)
   // Yellow grass in the hollows of the rock and round its edge.
   for (let i = 0; i < 1500; i++) {
     const x = 698 + 72 * rand(), z = 424 + 76 * rand(), h = 0.16 + 0.24 * rand(), y = floor(x, z)
@@ -94,12 +92,36 @@ export function loversRock(scene, H, cliffTop, season, overcast, assets, plants)
     if (over > 0.9) continue
     plants.meadow.push(x, y - 0.02, z, h)
   }
-  const show = lilyPatches(scene, H, season)
-  return { level, sites, update: show }
+  // The small things do not show from the far side of the woods. They are made once the
+  // town has appeared, or when someone comes near.
+  const small = new T.Group(), inside = new T.Group()
+  small.name = "lovers' rock"
+  small.position.set(summit[0], H(...summit), summit[1])
+  inside.position.copy(small.position).negate()
+  small.add(inside)
+  small.visible = false
+  scene.add(small)
+  let show
+  const furnish = () => {
+    if (!show) {
+      hearthMark(inside, floor, assets, season)
+      rings(inside, H, assets, season)
+      show = lilyPatches(inside, H, season)
+    }
+    return small
+  }
+  const update = (eye) => {
+    small.visible = Math.hypot(eye.x - summit[0], eye.z - summit[1]) < 260
+    if (small.visible) {
+      furnish()
+      show(eye)
+    }
+  }
+  return { level, sites, update, furnish }
 }
 
 // Ash and charcoal rubbed into the ground, thinning out to the sides.
-function hearthMark(scene, floor, season) {
+function hearthMark(scene, floor, assets, season) {
   const position = [], uv = [], index = [], n = 14, [x, z] = hearth
   for (let j = 0; j <= 3; j++) for (let i = 0; i < n; i++) {
     const a = (i / n) * 2 * PI, r = (j / 3) * (0.95 + 0.16 * sin(3 * a) + 0.1 * sin(5 * a + 1)), u = x + r * cos(a), v = z + r * sin(a)
@@ -115,13 +137,15 @@ function hearthMark(scene, floor, season) {
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   geo.setIndex(index)
   geo.computeVertexNormals()
-  const mat = new T.MeshLambertMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })
+  const mat = new T.MeshLambertMaterial({ userData: { late: true }, transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })
   mat.onBeforeCompile = (s) => {
     s.uniforms.season = season
+    s.uniforms.grit = { value: assets.rocky_gravel }
     s.vertexShader = 'varying vec3 at;varying float edge;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nat=position;edge=uv.x;')
-    s.fragmentShader = 'uniform vec3 season;varying vec3 at;varying float edge;\n' + s.fragmentShader.replace('#include <color_fragment>', `
-      float speck=fract(sin(dot(floor(at.xz*34.),vec2(12.99,78.23)))*43758.5);
-      diffuseColor.rgb=mix(vec3(.028,.025,.023),vec3(.16,.15,.14),step(.8,speck)*.8);
+    s.fragmentShader = 'uniform vec3 season;uniform sampler2D grit;varying vec3 at;varying float edge;\n' + s.fragmentShader.replace('#include <color_fragment>', `
+      // Crumbs of ash and charcoal.
+      float speck=texture2D(grit,at.xz*.83).g;
+      diffuseColor.rgb=mix(vec3(.024,.021,.02),vec3(.15,.138,.127),smoothstep(.1,.62,speck));
       diffuseColor.a=(1.-smoothstep(.45,1.,edge+.3*(speck-.5)))*.88*(1.-.93*season.z);`)
   }
   const mesh = new T.Mesh(geo, mat)
@@ -130,39 +154,37 @@ function hearthMark(scene, floor, season) {
 }
 
 // Short lengths of concrete well ring with broken stone heaped inside.
-function rings(scene, H, assets, season, rand) {
+function rings(scene, H, assets, season) {
+  let seed = 218311
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const profile = [[ringRadius, -0.25], [ringRadius, 0.5], [ringRadius - 0.09, 0.52], [ringRadius - 0.1, 0.3]].map(([r, y]) => new T.Vector2(r, y))
   const shell = new T.LatheGeometry(profile, 26)
-  const concrete = new T.MeshLambertMaterial({ color: 0xa5a196, side: T.DoubleSide })
-  const snowy = (mat, key) => {
-    mat.onBeforeCompile = (s) => {
-      s.uniforms.season = season
-      s.uniforms.grit = { value: assets.rocky_gravel }
-      s.vertexShader = 'varying vec3 at,facing;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        mat4 place=modelMatrix;
-        #ifdef USE_INSTANCING
-        place=modelMatrix*instanceMatrix;
-        #endif
-        at=(place*vec4(position,1.)).xyz;facing=mat3(place)*normal;`)
-      s.fragmentShader = 'uniform vec3 season;uniform sampler2D grit;varying vec3 at,facing;\n' + s.fragmentShader.replace('#include <color_fragment>', `
-        #include <color_fragment>
-        float grain=texture2D(grit,vec2(at.x+at.z,at.y)*.6).g;
-        diffuseColor.rgb*=.62+1.1*grain;
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.78,.86),season.z*smoothstep(.45,.8,normalize(facing).y+.5*(grain-.3)));`)
-    }
-    mat.customProgramCacheKey = () => key
-    return mat
+  const mat = new T.MeshLambertMaterial({ userData: { late: true } })
+  mat.customProgramCacheKey = () => 'ring'
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.season = season
+    s.uniforms.grit = { value: assets.rocky_gravel }
+    s.vertexShader = 'varying vec3 at,facing;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      mat4 place=modelMatrix*instanceMatrix;
+      at=(place*vec4(position,1.)).xyz;facing=mat3(place)*normal;`)
+    s.fragmentShader = 'uniform vec3 season;uniform sampler2D grit;varying vec3 at,facing;\n' + s.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      float grain=texture2D(grit,vec2(at.x+at.z,at.y)*.6).g;
+      diffuseColor.rgb*=.62+1.1*grain;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.78,.86),season.z*smoothstep(.45,.8,normalize(facing).y+.5*(grain-.3)));`)
   }
-  snowy(concrete, 'ring')
-  const rubble = new T.InstancedMesh(new T.DodecahedronGeometry(0.13, 0), snowy(new T.MeshLambertMaterial({ flatShading: true }), 'ring stone'), poles.length * 26)
+  const rubble = new T.InstancedMesh(new T.DodecahedronGeometry(0.13, 0), mat, poles.length * 26)
+  const wells = new T.InstancedMesh(shell, mat, poles.length)
   const at = new T.Object3D(), tone = new T.Color()
   let k = 0
-  for (const { x, z } of poles) {
-    const y = H(x, z), mesh = new T.Mesh(shell, concrete)
-    mesh.position.set(x, y, z)
-    mesh.rotation.set(0.03, x, -0.04)
-    mesh.castShadow = mesh.receiveShadow = true
-    scene.add(mesh)
+  poles.forEach(({ x, z }, n) => {
+    const y = H(x, z)
+    at.position.set(x, y, z)
+    at.rotation.set(0.03, x, -0.04)
+    at.scale.setScalar(1)
+    at.updateMatrix()
+    wells.setMatrixAt(n, at.matrix)
+    wells.setColorAt(n, tone.set(0xa5a196))
     for (let i = 0; i < 26; i++) {
       const a = 2.4 * i, r = 0.075 * Math.sqrt(i + 1.6)
       at.position.set(x + r * cos(a), y + 0.45 - 0.3 * r + 0.07 * rand(), z + r * sin(a))
@@ -172,10 +194,12 @@ function rings(scene, H, assets, season, rand) {
       rubble.setMatrixAt(k, at.matrix)
       rubble.setColorAt(k++, tone.setHSL(0.05, 0.05 + 0.08 * rand(), 0.42 + 0.2 * rand()))
     }
+  })
+  for (const mesh of [wells, rubble]) {
+    mesh.castShadow = mesh.receiveShadow = true
+    mesh.computeBoundingSphere()
+    scene.add(mesh)
   }
-  rubble.castShadow = rubble.receiveShadow = true
-  rubble.computeBoundingSphere()
-  scene.add(rubble)
 }
 
 // Two broad leaves and an arching stem with a row of bells in late spring.
@@ -217,7 +241,7 @@ function lilyPatches(scene, H, season) {
   // Thin leaves take the light from above on both sides.
   geo.setAttribute('normal', new T.Float32BufferAttribute(tint.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
   geo.setIndex(index)
-  const mat = new T.MeshLambertMaterial({ side: T.DoubleSide })
+  const mat = new T.MeshLambertMaterial({ userData: { late: true }, side: T.DoubleSide })
   mat.onBeforeCompile = (s) => {
     s.uniforms.season = season
     s.vertexShader = 'uniform vec3 season;attribute vec3 tint;varying vec3 look;varying float hue;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>

@@ -637,7 +637,7 @@ export async function createWorld(canvas, townData, progress) {
   // go: a pause here lasts until the graphics card has caught up.
   const places = [], things = []
   if (!small) {
-    for (const furnish of [...rooms, cats.furnish]) places.push(...[furnish()].flat())
+    for (const furnish of [...rooms, cats.furnish, lovers.furnish]) places.push(...[furnish()].flat())
     for (const furnish of [showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, showHearths.furnish, hands]) things.push(...[furnish()].flat())
   }
   await progress.stage('lights')

@@ -1017,8 +1017,8 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       // The reflection camera must not project a second, mirrored beam.
       const enabled = flashlight.value.w
       flashlight.value.w = 0
-      const warm = fires.value.map(fire => fire.w)
-      for (const fire of fires.value) fire.w = 0
+      const glow = fires.value.elements, one = glow[3], two = glow[7]
+      glow[3] = glow[7] = 0
       creek.mesh.visible = false
       const lens = camera.projectionMatrix.elements, across = lens[0], up = lens[5]
       lens[0] /= spareView
@@ -1029,7 +1029,8 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
         lens[0] = across
         lens[5] = up
         flashlight.value.w = enabled
-        fires.value.forEach((fire, i) => { fire.w = warm[i] })
+        glow[3] = one
+        glow[7] = two
         creek.mesh.visible = true
         this.matrixWorld.elements[13] = baseY
       }

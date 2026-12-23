@@ -404,9 +404,9 @@ export function hearthView(scene, climate, ground, season, { reduced, small, sof
     })
   }
 
-  const eye = new T.Vector3(), near = [], light = climate.fires.value, sight = new T.Matrix4()
+  const eye = new T.Vector3(), near = [], light = climate.fires.value.elements, sight = new T.Matrix4()
   function draw(fires, camera, time, dt, height, wind = .5) {
-    for (const spot of light) spot.w = 0
+    light[3] = light[7] = 0
     if (!fires) {
       group.visible = false
       return
@@ -462,10 +462,13 @@ export function hearthView(scene, climate, ground, season, { reduced, small, sof
       smoke.visible = own.state.value.w > .01 && d < 110
       sparks.visible = !reduced && (f.heat > .05 || f.coal > .25) && d < 60
       halo.visible = f.heat > .02 || f.coal > .05
-      const lamp = light.find(spot => !spot.w)
-      if (lamp && glow(f) > .02 && d < 60) {
+      const lamp = light[3] ? light[7] ? -1 : 4 : 0
+      if (lamp >= 0 && glow(f) > .02 && d < 60) {
         at.set(f.x, hearth.position.y + .5 + .25 * heat, f.z).applyMatrix4(sight)
-        lamp.set(at.x + (reduced ? 0 : .05 * sin(t * 11)), at.y + (reduced ? 0 : .06 * sin(t * 7.7)), at.z, (heat * flicker + .16 * f.coal) * (.1 + 1.02 * dark ** 1.4) * min(1, (60 - d) / 12))
+        light[lamp] = at.x + (reduced ? 0 : .05 * sin(t * 11))
+        light[lamp + 1] = at.y + (reduced ? 0 : .06 * sin(t * 7.7))
+        light[lamp + 2] = at.z
+        light[lamp + 3] = (heat * flicker + .16 * f.coal) * (.1 + 1.02 * dark ** 1.4) * min(1, (60 - d) / 12)
       }
     })
   }
