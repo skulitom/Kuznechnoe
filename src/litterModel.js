@@ -4,7 +4,7 @@ import { merge, part, solid } from './foodParts.js'
 import { collection, collectionWalks, containers, litter, newBins } from './litterPlan.js'
 import { outlineDistance } from './outline.js'
 import { roadIndex } from './roads.js'
-import { cellKey } from './spatialBatches.js'
+import { boundFurniture, cellKey } from './spatialBatches.js'
 
 const { PI, sin } = Math
 const block = (x, y, z, w, h, d, color, turn = 0, tip = 0) =>
@@ -179,15 +179,14 @@ export function drawLitter({ scene, data, H, material, season, lay }) {
       mesh.setColorAt(i, tone.setRGB(.88 + .14 * age, .9 + .1 * age, .88 + .16 * (1 - age)))
     })
     mesh.castShadow = mesh.receiveShadow = true
-    mesh.matrixAutoUpdate = false
-    mesh.computeBoundingSphere()
+    boundFurniture(mesh, kind === 'container' ? 1.5 : .6)
     scene.add(mesh)
   }
   // Everything that lies about in one block of the town is one small mesh.
   const paving = doorYards(data).flatMap(y => [...y.slabs, ...y.paths].map(ring => [ring, y.lift + .068]))
   const roads = roadIndex([...data.roads, ...collectionWalks(data)]), groups = new Map()
   for (const { x, z, kind, turn: way, shade } of litter(data)) {
-    const group = cellKey(x, z, 208)
+    const group = cellKey(x, z, 416)
     const under = paving.find(([ring]) => Math.abs(ring[0][0] - x) < 30 && Math.abs(ring[0][1] - z) < 30 && outlineDistance(ring, x, z) > 0)
     const y = H(x, z) + (under ? under[1] : roads.blocked(x, z, null, 0) ? .066 : .012)
     if (!groups.has(group)) groups.set(group, { x, y, z, parts: [] })

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { prepareClassics } from './classicPrint.js'
 import { terrazzo } from './gastronomPrint.js'
 import { glazing, shopWindows } from './retailPlan.js'
-import { doorBlocks, lamplight, leafGroup, litSign, shopGlass, shopInside } from './shopKit.js'
+import { doorBlocks, lamplight, leafGroup, litSign, sheets, shopGlass, shopInside } from './shopKit.js'
 import { stockKit } from './stockKit.js'
 import { along, entry, glass as panesAt, opening, panes, room, sill, sweetShop } from './sweetShopPlan.js'
 import { outUv, sweetShopPrint, sweetShopSigns } from './sweetShopPrint.js'
@@ -86,11 +86,7 @@ export function sweetShopFront(ctx) {
   const holes = [{ ...opening, low: 0, high: opening.top }, ...runs].map(({ left, right, low, high }) => [(left + right) / 2, (low + high) / 2, -0.4, right - left, high - low, 0])
   const { root, shade, update, furnish: rest } = shopInside(ctx, sweetShop, dusk, group => furnish(group, surface, glass), holes)
   front(ctx, root, map, sign)
-  for (const { left, right, low, high } of runs) {
-    const sheet = new T.Mesh(new T.PlaneGeometry(right - left, high - low), glass)
-    sheet.position.set((left + right) / 2, (low + high) / 2, 0.36)
-    root.add(sheet)
-  }
+  root.add(sheets(runs.map(({ left, right, low, high }) => [(left + right) / 2, (low + high) / 2, 0.36, right - left, high - low]), glass))
   const leaves = [1, -1].map(s => [s, leaf(root, Batch, s, map)])
   let expected
   return Object.assign((eye, state) => {

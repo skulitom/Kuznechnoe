@@ -15,6 +15,8 @@ export function settle(uniform) {
   }
 }
 
+// Sorting compares each thing with about ten others, and asking a material for its rank takes
+// longer than comparing two numbers. So `note` writes them down first, once for each thing.
 export function drawOrder({ properties }) {
   const ranks = new Map()
   // A material has no program until it is first drawn. Settle its place after that.
@@ -27,10 +29,29 @@ export function drawOrder({ properties }) {
     }
     return material.drawRank = ranks.get(program.id)
   }
-  return (a, b) => {
-    const m = a.material, n = b.material
-    return a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder ||
-      (m === n ? 0 : (m.drawRank ?? rank(m)) - (n.drawRank ?? rank(n)) || m.id - n.id) ||
-      a.materialVariant - b.materialVariant || a.z - b.z || a.id - b.id
+  return {
+    note(items) {
+      for (const item of items) {
+        const { material } = item
+        item.rank = material.drawRank ?? rank(material)
+        item.finish = material.id
+      }
+    },
+    compare: (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder ||
+      a.rank - b.rank || a.finish - b.finish ||
+      a.materialVariant - b.materialVariant || a.z - b.z || a.id - b.id,
   }
+}
+
+export function orderDrawing(renderer) {
+  const { renderLists } = renderer, { get } = renderLists, { note, compare } = drawOrder(renderer)
+  renderLists.get = (scene, depth) => {
+    const list = get(scene, depth), { opaque } = list
+    if (!Object.hasOwn(opaque, 'sort')) opaque.sort = function (order) {
+      note(this)
+      return Array.prototype.sort.call(this, order)
+    }
+    return list
+  }
+  renderer.setOpaqueSort(compare)
 }

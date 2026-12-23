@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { paving } from './paving.js'
 import { batch } from './shopBatch.js'
-import { doorBlocks, leafGroup, pierced, shopGlass, shopInside } from './shopKit.js'
+import { doorBlocks, leafGroup, pierced, sheets, shopGlass, shopInside } from './shopKit.js'
 import {
   angle, barn, board, corner, dome, dugout, farmClearing, ground, hut, labyrinth, logs, long, milka, milkaId, onMilka,
   plankHouse, roadSign, room, shut, sill, steps, stools, tents, terrace, trails, veranda, verandaDoor, wide, windows, yard, yardDoor,
@@ -511,12 +511,8 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
   const placed = (name, u, y, w) => { const [x, d] = wallPoint(shell, name, u, w); return [x, y, -d] }
   const { root, update, furnish: rest } = shopInside({ scene, local, angle }, { along: 0, sill, room, doors: milka.doors }, 0x4d4a46, group => furnish(group, surface, glass),
     openings.map(({ wall, left, right, sill: lo, top }) => [...placed(wall, (left + right) / 2, (lo + top) / 2, -0.235), right - left, top - lo, turns[wall]]))
-  for (const { wall, left, right, sill: lo, top } of windows) {
-    const sheet = new T.Mesh(new T.PlaneGeometry(right - left, top - lo), glass)
-    sheet.position.set(...placed(wall, (left + right) / 2, (lo + top) / 2, -0.062))
-    sheet.rotation.y = turns[wall]
-    root.add(sheet)
-  }
+  root.add(sheets(windows.map(({ wall, left, right, sill: lo, top }) =>
+    [...placed(wall, (left + right) / 2, (lo + top) / 2, -0.062), right - left, top - lo, turns[wall]]), glass))
   const leaves = milka.doors.map(door => {
     const side = new T.Group()
     side.position.set(...placed(door.wall, 0, 0, 0))

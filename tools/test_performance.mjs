@@ -11,7 +11,7 @@ import { maskPath, masks, piece, pieceAt, pieces, texturePath } from '../src/sce
 import { billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
 import { ridgeCulling, ridgeHorizon } from '../src/ridgeCulling.js'
 import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
-import { drawOrder, settle } from '../src/drawOrder.js'
+import { orderDrawing, settle } from '../src/drawOrder.js'
 import { saplings } from '../src/saplings.js'
 import { graniteField, rubbleSize } from '../src/granite.js'
 import { yardRoofs } from '../src/yardRoofs.js'
@@ -445,8 +445,20 @@ test('solid things that share a program are drawn together', () => {
   }
   const items = [item(7, 1), item(3, 2), item(7, 3), item(3, 4, -1), item(3, 5), item(7, 6)]
   items.push({ ...items[0], z: 0, id: 9 })
-  const compare = drawOrder(renderer), sorted = () => [...items].sort(compare).map(i => i.z)
-  const order = [...items].sort(compare).map(i => i.program)
+  // The way three.js does it: with lists it keeps, and calls to their own sort.
+  const kept = { opaque: [] }
+  renderer.renderLists = { get: () => kept }
+  renderer.setOpaqueSort = compare => { renderer.compare = compare }
+  orderDrawing(renderer)
+  const arrange = () => {
+    const { opaque } = renderer.renderLists.get()
+    opaque.length = 0
+    opaque.push(...items)
+    opaque.sort(renderer.compare)
+    return [...opaque]
+  }
+  const sorted = () => arrange().map(i => i.z)
+  const order = arrange().map(i => i.program)
   assert.equal(order[0], 3, 'the draw order that was asked for comes first')
   assert.equal(order.slice(1).filter((p, i, all) => i && p !== all[i - 1]).length, 1, 'then one change of program')
   assert.ok(sorted().indexOf(0) + 1 === sorted().indexOf(1), 'near to far within a material')
@@ -457,7 +469,7 @@ test('solid things that share a program are drawn together', () => {
   assert.equal(fresh.material.drawRank, undefined)
   programs.set(fresh.material, { id: 3, getUniforms: () => ({ map: {} }) })
   fresh.program = 3
-  const again = [...items].sort(compare).map(i => i.program)
+  const again = arrange().map(i => i.program)
   assert.equal(again.slice(1).filter((p, i, all) => i && p !== all[i - 1]).length, 1)
 })
 
@@ -624,6 +636,172 @@ test('a mesh at rest is asked in turns, and in every frame once it has moved', (
   wall.matrixWorldNeedsUpdate = true
   scene.updateMatrixWorld()
   assert.equal(x(wall), 2)
+})
+
+test('a group in which nothing moves rests as a whole, and wakes for whatever is shown or moved in it', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1.6, .1, 400), shape = new T.BoxGeometry()
+  scene.matrixAutoUpdate = false
+  const renderer = { shadowMap: { enabled: false } }
+  skipStill(scene)(renderer)
+  const shop = new T.Group(), sign = new T.Mesh(shape), shelf = new T.Group(), ware = new T.Mesh(shape), door = new T.Mesh(shape)
+  const lamps = new T.Group(), bulb = new T.Mesh(shape)
+  shape.computeBoundingSphere()
+  shelf.visible = false
+  shelf.add(ware)
+  shop.add(sign, shelf, door)
+  shop.position.z = 50
+  lamps.add(bulb, new T.PointLight())
+  lamps.position.z = 50
+  scene.add(camera, shop, lamps)
+  let count = 0
+  const compose = door.updateMatrix, x = o => o.matrixWorld.elements[12]
+  function frame(times = 1) {
+    let given
+    for (let i = 0; i < times; i++) {
+      scene.updateMatrixWorld()
+      scene.onBeforeRender(renderer, scene, camera, null)
+      given = [...scene.children]
+      scene.onAfterRender(renderer, scene, camera)
+    }
+    return given
+  }
+  assert.ok(frame().includes(shop))
+  const at = frame(200)
+  assert.ok(!at.includes(shop), 'behind the back it is left out as a whole')
+  assert.ok(at.includes(lamps), 'light reaches around the corner')
+  camera.rotation.y = Math.PI
+  assert.ok(frame().includes(shop))
+  camera.rotation.y = 0
+  // Whoever asks where a hidden ware is gets an answer that is half a second old at most.
+  ware.position.x = 5
+  frame(33)
+  assert.equal(x(ware), 5)
+  const still = new T.Group(), part = new T.Mesh(shape), inside = new T.Group(), jar = new T.Mesh(shape)
+  inside.visible = false
+  inside.add(jar)
+  still.add(part, inside)
+  scene.add(still)
+  frame(100)
+  jar.position.x = 3
+  inside.visible = true
+  const given = frame()
+  assert.equal(x(jar), 3, 'what is shown is in place at once')
+  assert.ok(given.includes(still))
+  // The first move may take eight frames to be seen, all others show at once.
+  frame(100)
+  door.updateMatrix = function () { count++; compose.call(this) }
+  door.position.x = 1
+  frame(8)
+  assert.equal(x(door), 1)
+  frame(100)
+  door.position.x = 2
+  frame()
+  assert.equal(x(door), 2)
+  assert.equal(count, 2)
+})
+
+test('a drawing is given only what can be in view, and the scene gets its whole list back', () => {
+  let seed = 11
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1.6, .1, 400), frustum = new T.Frustum(), view = new T.Matrix4()
+  scene.matrixAutoUpdate = false
+  const renderer = { shadowMap: { enabled: true, autoUpdate: false, needsUpdate: false } }
+  let asked = 0
+  scene.onBeforeRender = () => { asked++ }
+  skipStill(scene)(renderer)
+  const shape = new T.BoxGeometry(4, 3, 5), low = new T.Vector3(), row = new T.InstancedMesh(shape, new T.MeshBasicMaterial(), 2)
+  for (let i = 0; i < 300; i++) {
+    const mesh = new T.Mesh(shape)
+    if (i % 3) mesh.position.set(300 * rand() - 150, 10 * rand(), 300 * rand() - 150)
+    mesh.rotation.y = rand()
+    mesh.scale.setScalar(1 + rand())
+    if (i % 3 === 0) {
+      mesh.rotation.y = 0
+      mesh.scale.setScalar(1)
+      low.set(300 * rand() - 150, 0, 300 * rand() - 150)
+      cullByBox(mesh, new T.Box3(low.clone(), low.clone().addScalar(9)))
+    }
+    if (i % 3 < 2) {
+      mesh.updateMatrix()
+      mesh.matrixAutoUpdate = false
+    }
+    mesh.visible = i % 5 > 0
+    scene.add(mesh)
+  }
+  row.setMatrixAt(0, new T.Matrix4())
+  row.setMatrixAt(1, new T.Matrix4().setPosition(3, 0, 0))
+  row.computeBoundingSphere()
+  row.matrixAutoUpdate = false
+  const lamp = new T.PointLight(), sky = new T.Mesh(shape), group = new T.Group(), all = scene.children
+  sky.frustumCulled = false
+  sky.position.y = lamp.position.y = 9000
+  scene.add(camera, lamp, sky, group, row)
+  const count = all.length
+  function draw(eye = camera) {
+    scene.updateMatrixWorld()
+    scene.onBeforeRender(renderer, scene, eye, null)
+    const given = scene.children
+    return given
+  }
+  const inView = mesh => {
+    frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    return mesh.intersectsFrustum(frustum)
+  }
+  let left = 0
+  for (let i = 0; i < 90; i++) {
+    camera.position.set(100 * rand() - 50, 2, 100 * rand() - 50)
+    camera.rotation.y = 6.28 * rand()
+    const given = new Set(draw())
+    for (const o of all) {
+      if (o.visible && (!o.isMesh || !o.frustumCulled || inView(o))) assert.ok(given.has(o))
+      else if (i > 60 && given.has(o)) left++
+    }
+    assert.ok([camera, lamp, sky, group].every(o => given.has(o)))
+    scene.onAfterRender(renderer, scene, camera)
+    assert.equal(scene.children, all)
+  }
+  assert.equal(left, 0, 'nothing hidden or out of view is left once all are at rest')
+  assert.equal(asked, 90, 'whoever listened before still does')
+  // The sun needs all of them, and so does a mirror that draws the scene in the middle of a drawing.
+  renderer.shadowMap.needsUpdate = true
+  assert.equal(draw(), all)
+  scene.onAfterRender(renderer, scene, camera)
+  renderer.shadowMap.needsUpdate = false
+  const outer = draw(), short = outer.length
+  assert.ok(short < count / 2)
+  const back = camera.clone()
+  back.rotation.y += Math.PI
+  back.updateMatrixWorld()
+  const mirrored = [...draw(back)]
+  assert.ok(mirrored.some(o => all.includes(o) && o.isMesh && !inView(o)))
+  scene.onAfterRender(renderer, scene, back)
+  scene.onAfterRender(renderer, scene, camera)
+  assert.equal(scene.children, all)
+  assert.equal(all.length, count)
+  // A part that is drawn on its own stays as it is.
+  const part = [all[0]]
+  scene.children = part
+  scene.matrixWorldAutoUpdate = false
+  scene.onBeforeRender(renderer, scene, camera, null)
+  assert.equal(scene.children, part)
+  scene.onAfterRender(renderer, scene, camera)
+  assert.equal(scene.children, part)
+  scene.children = all
+  scene.matrixWorldAutoUpdate = true
+  // A layer that keeps changing its extent is asked anew each time.
+  camera.position.set(0, 0, 0)
+  camera.rotation.y = 0
+  for (const x of [900, 0, 900, 0]) {
+    row.setMatrixAt(1, new T.Matrix4().setPosition(x, 0, -20))
+    row.setMatrixAt(0, new T.Matrix4().setPosition(x, 0, -20))
+    row.computeBoundingSphere()
+    let given
+    for (let i = 0; i < 9; i++) {
+      given = draw()
+      scene.onAfterRender(renderer, scene, camera)
+    }
+    if (!x) assert.ok(given.includes(row))
+  }
 })
 
 test('packed boxes give the same answer as three for any view, also for a box that was moved', () => {

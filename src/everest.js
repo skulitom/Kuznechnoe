@@ -3,7 +3,7 @@ import { prepareClassics } from './classicPrint.js'
 import { entry, everestShop, freezer, opening, room, wings } from './everestPlan.js'
 import { everestFloor, everestPrint } from './everestPrint.js'
 import { fitOut } from './everestStock.js'
-import { doorBlocks, leafGroup, shopGlass, shopInside } from './shopKit.js'
+import { doorBlocks, leafGroup, sheets, shopGlass, shopInside } from './shopKit.js'
 import { stockKit } from './stockKit.js'
 import { everest as house, everestWindows } from './tsentralnayaPlan.js'
 
@@ -39,11 +39,7 @@ export function yardShop({ scene, frame, surface, Batch }, { house, shop, openin
   const middle = ([l, r, lo, hi]) => [(l + r) / 2, (lo + hi) / 2 - sill, r - l, hi - lo], holes = openings.map(middle)
   const { root, update, furnish: rest } = shopInside({ scene, local, angle: house.a }, { along: 0, sill, room, doors: shop.doors }, dusk, group => furnish(group, surface, glass),
     [[(opening.left + opening.right) / 2, opening.top / 2, opening.right - opening.left, opening.top], ...holes].map(([x, y, w, h]) => [x, y, -0.2, w, h, 0]))
-  for (const [x, y, w, h] of [...holes, ...panes.map(middle)]) {
-    const pane = new T.Mesh(new T.PlaneGeometry(w, h), glass)
-    pane.position.set(x, y, -0.1)
-    root.add(pane)
-  }
+  root.add(sheets([...holes, ...panes.map(middle)].map(([x, y, w, h]) => [x, y, -0.1, w, h]), glass))
   const leaves = [1, -1].map(s => [s, leaf(root, Batch, s, glass)])
   let expected
   return Object.assign((eye, state) => {

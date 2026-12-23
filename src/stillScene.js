@@ -1,4 +1,5 @@
-import { Object3D } from 'three'
+import { Box3, Frustum, Matrix4, Object3D, Vector3 } from 'three'
+import { ballInView, batchBox, inView, take } from './spatialBatches.js'
 
 const { updateMatrixWorld: walk } = Object3D.prototype
 
@@ -11,9 +12,10 @@ const { updateMatrixWorld: walk } = Object3D.prototype
 //
 // Even the question whether a thing has moved adds up, with hundreds of single meshes that
 // never do. One that has not moved for a while is asked in every eighth frame. If it moves
-// after all, it is asked in every frame from then on.
+// after all, it is asked in every frame from then on. A group rests once everything in it does.
 const patience = 40, turns = 8
-let turnNow = 0
+// Hidden parts of a group take turns too. A group at rest comes by less often.
+let turnNow = 0, lap = 0, laps = 32
 const napping = new WeakSet()
 function stands(object) {
   const { position: p, quaternion: q, scale: s } = object, e = object.matrix.elements
@@ -25,15 +27,15 @@ function stands(object) {
     e[4] === (xy - wz) * s.y && e[5] === (1 - (xx + zz)) * s.y && e[6] === (yz + wx) * s.y &&
     e[8] === (xz + wy) * s.z && e[9] === (yz - wx) * s.z && e[10] === (1 - (xx + yy)) * s.z
 }
-// Returns whether the object itself has moved.
+// Returns whether the object or anything in it has moved.
 function refresh(object, force) {
   let moved = false
   if (object.matrixAutoUpdate && (object.lastParent !== object.parent || !stands(object))) {
     object.lastParent = object.parent
     object.updateMatrix()
-    moved = true
   }
   if (object.matrixWorldNeedsUpdate || force) {
+    moved = object.matrixWorldNeedsUpdate
     if (object.matrixWorldAutoUpdate) object.matrixWorld.multiplyMatrices(object.parent.matrixWorld, object.matrix)
     object.matrixWorldNeedsUpdate = false
     force = true
@@ -45,51 +47,194 @@ function refresh(object, force) {
     if (child.children.length > 0) {
       if (child.visible) whole = napping.delete(child) || force
       else if (napping.has(child)) {
-        if (child.id % 32 !== turnNow % 32) continue
+        if (child.id % laps !== lap % laps) continue
         // It may have missed a move of the group.
         whole = true
       } else napping.add(child)
     }
-    if (child.updateMatrixWorld === walk) refresh(child, whole)
-    else child.updateMatrixWorld(whole)
+    if (child.updateMatrixWorld === walk) moved = refresh(child, whole) || moved
+    else {
+      child.updateMatrixWorld(whole)
+      moved = true
+    }
   }
   return moved
 }
+
+// The size of the largest side after turning and stretching.
+const stretch = e => Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]))
+const unmoved = e => e[0] === 1 && e[5] === 1 && e[10] === 1 && e[12] === 0 && e[13] === 0 && e[14] === 0
+
+// Room for everything that is shown in a group. Returns false if there is something in it that
+// has no known extent, or that lights or follows the walker. Hidden parts are noted in `veiled`.
+const bounds = new Box3(), part = new Box3(), middle = new Vector3()
+function measure(object, veiled) {
+  if (!object.visible) {
+    veiled.push(object)
+    return true
+  }
+  if (object.updateMatrixWorld !== walk) return false
+  const e = object.matrixWorld.elements
+  if (object.isMesh) {
+    const box = batchBox(object)
+    if (!object.frustumCulled) return false
+    if (box) {
+      if (!unmoved(e)) return false
+      bounds.union(box)
+    } else {
+      const sphere = object.boundingSphere === undefined ? object.geometry.boundingSphere : object.boundingSphere
+      if (!sphere || Object.hasOwn(object, 'intersectsFrustum')) return false
+      const size = sphere.radius * stretch(e)
+      middle.copy(sphere.center).applyMatrix4(object.matrixWorld)
+      bounds.union(part.set(middle, middle).expandByScalar(size))
+    }
+  } else if (!object.isGroup && object.type !== 'Object3D') return false
+  for (const child of object.children) if (!measure(child, veiled)) return false
+  return true
+}
+
+// Then Three asks every object, hidden or not, whether it is in view, one after the other all
+// over the memory. Note down in passing which ones are shown and where the resting ones lie.
+// With what this returns, a drawing is given only those that can be in view.
 export function skipStill(scene) {
   const asleep = new WeakSet()
-  // Side by side with the children: who stood there, and for how many frames without a move.
-  const known = [], rest = []
-  let turn = 0
+  // Side by side with the children: who stood there, for how many frames without a move,
+  // and whether its place never changes by itself.
+  const known = [], rest = [], fixed = []
+  // Where to look up what it takes up: its box if above zero, its sphere below if under zero,
+  // nothing at zero. A sphere that has changed is not relied on again.
+  const place = [], balls = [], loose = []
+  // The hidden parts of a resting group. As soon as one is shown, the group is asked again.
+  const veiled = []
+  const shown = []
+  let turn = 0, amount = 0, listed = null, all = null
+
+  function keep(i, x, y, z, radius) {
+    const at = 4 * i
+    if (place[i] < 0 && (balls[at] !== x || balls[at + 1] !== y || balls[at + 2] !== z || balls[at + 3] !== radius)) {
+      loose[i] = true
+      return 0
+    }
+    balls[at] = x; balls[at + 1] = y; balls[at + 2] = z; balls[at + 3] = radius
+    return -1
+  }
+  function find(child, i) {
+    if (!child.isMesh || !child.frustumCulled) return 0
+    const e = child.matrixWorld.elements
+    if (child.boxAt) return unmoved(e) ? child.boxAt : 0
+    if (loose[i] || Object.hasOwn(child, 'intersectsFrustum')) return 0
+    const sphere = child.boundingSphere === undefined ? child.geometry.boundingSphere : child.boundingSphere
+    if (!sphere) return 0
+    const { x, y, z } = sphere.center
+    // Three adds these up in another order. Leave room for the last digit.
+    return keep(i, e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14],
+      sphere.radius * stretch(e) + .01)
+  }
+  function findGroup(group, i) {
+    bounds.makeEmpty()
+    if (!measure(group, veiled[i] = [])) {
+      rest[i] = 0
+      return 0
+    }
+    if (loose[i] || bounds.isEmpty()) return 0
+    bounds.getCenter(middle)
+    return keep(i, middle.x, middle.y, middle.z, middle.distanceTo(bounds.max) + .01)
+  }
+  function unveiled(i) {
+    for (const part of veiled[i]) if (part.visible) return true
+    return false
+  }
+
   scene.updateMatrixWorld = function (force) {
+    putBack()
+    listed = null
     if (force || this.matrixAutoUpdate || this.matrixWorldNeedsUpdate) return walk.call(this, force)
     const { children } = this
     let hidden = 0
+    amount = 0
     turnNow++
     for (let i = 0; i < children.length; i++) {
-      const child = children[i], group = child.children.length > 0
-      if (!group && child.updateMatrixWorld === walk) {
-        if (!child.matrixAutoUpdate) {
-          if (child.matrixWorldNeedsUpdate) refresh(child, false)
-          continue
+      const child = children[i], due = i + turnNow
+      if (known[i] !== child) {
+        known[i] = child
+        rest[i] = place[i] = 0
+        fixed[i] = loose[i] = false
+        for (let k = 4 * i; k < 4 * i + 4; k++) balls[k] = 0
+      } else if (fixed[i] && due % (place[i] > 0 ? 64 : turns) && !child.matrixWorldNeedsUpdate) {
+        if (child.visible) shown[amount++] = i
+        continue
+      }
+      const group = child.children.length > 0, plain = child.updateMatrixWorld === walk, { visible } = child
+      if (visible) shown[amount++] = i
+      fixed[i] = false
+      if (!group && plain && !child.matrixAutoUpdate) {
+        if (child.matrixWorldNeedsUpdate) {
+          refresh(child, false)
+          place[i] = 0
         }
-        if (known[i] !== child) {
-          known[i] = child
-          rest[i] = 0
-        }
+        fixed[i] = true
+        place[i] = find(child, i)
+      } else if (visible || !group) {
         // Lights, and whatever is drawn wherever the eye is, always answer. So does a hidden
         // thing: it has to be in place when it appears.
-        if (rest[i] > patience && (i + turnNow) % turns && child.visible && child.isMesh && child.frustumCulled && !child.matrixWorldNeedsUpdate) continue
-        rest[i] = refresh(child, false) && rest[i] > 0 ? -Infinity : rest[i] + 1
-      } else if (child.visible || !group) {
+        if (rest[i] > patience && visible && !child.matrixWorldNeedsUpdate) {
+          if (group ? unveiled(i) : !child.isMesh || !child.frustumCulled) rest[i] = place[i] = 0
+          else if (due % turns) continue
+        }
         const woken = group && asleep.delete(child)
-        if (child.updateMatrixWorld === walk) refresh(child, woken)
-        else child.updateMatrixWorld(woken)
-      } else if (hidden++ === turn || !asleep.has(child) || child.matrixWorldNeedsUpdate) {
-        asleep.add(child)
-        child.updateMatrixWorld()
+        if (!plain) {
+          child.updateMatrixWorld(woken)
+          continue
+        }
+        const resting = rest[i] > patience
+        lap = resting ? Math.floor(turnNow / turns) : turnNow
+        laps = resting ? 32 / turns : 32
+        const moved = refresh(child, woken)
+        rest[i] = moved && rest[i] > 0 ? -Infinity : visible ? rest[i] + 1 : Math.min(rest[i], 1)
+        place[i] = rest[i] <= patience ? 0 : group ? findGroup(child, i) : find(child, i)
+      } else {
+        rest[i] = Math.min(rest[i], 0)
+        place[i] = 0
+        lap = turnNow
+        laps = 32
+        if (hidden++ === turn || !asleep.has(child) || child.matrixWorldNeedsUpdate) {
+          asleep.add(child)
+          child.updateMatrixWorld()
+        }
       }
     }
     turn = turn + 1 < hidden ? turn + 1 : 0
+    listed = children
+  }
+
+  function putBack() {
+    if (all) scene.children = all
+    all = null
+  }
+  return ({ shadowMap }) => {
+    const { onBeforeRender: before, onAfterRender: after } = scene
+    const frustum = new Frustum(), view = new Matrix4(), near = []
+    scene.onBeforeRender = function (renderer, ...rest) {
+      before.call(this, renderer, ...rest)
+      const camera = rest[1], { children } = this
+      // The sun sees the whole town. And something else may be drawn on its own for once.
+      if (children !== listed || !this.matrixWorldAutoUpdate || (shadowMap.enabled && (shadowMap.autoUpdate || shadowMap.needsUpdate))) return
+      view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      take(frustum.setFromProjectionMatrix(view, camera.coordinateSystem, camera.reversedDepth))
+      let count = 0
+      for (let n = 0; n < amount; n++) {
+        const i = shown[n], at = place[i]
+        if (at > 0 ? inView(at) : at === 0 || ballInView(balls, 4 * i)) near[count++] = children[i]
+      }
+      near.length = count
+      all = children
+      this.children = near
+    }
+    // By the time a mirror draws the scene again, the drawing around it has long gone through its list.
+    scene.onAfterRender = function (...rest) {
+      putBack()
+      after.call(this, ...rest)
+    }
   }
 }
 

@@ -4,7 +4,7 @@ import { merge, part } from './foodParts.js'
 import { drawLitter, weathered } from './litterModel.js'
 import { parkBench } from './litterPlan.js'
 import { paving } from './paving.js'
-import { cellKey } from './spatialBatches.js'
+import { boundFurniture, cellKey } from './spatialBatches.js'
 
 const { hypot, max, round, sin } = Math
 const green = 0x46ab66, iron = 0x252a38, concrete = 0x9b9586
@@ -71,8 +71,7 @@ export function drawDoorYards({ scene, data, H, season, asphalt, apron, solid })
       mesh.setColorAt(i, tone.setRGB(.86 + .16 * age, .9 + .1 * age, .84 + .22 * (1 - age)))
     })
     mesh.castShadow = mesh.receiveShadow = true
-    mesh.matrixAutoUpdate = false
-    mesh.computeBoundingSphere()
+    boundFurniture(mesh, .6)
     scene.add(mesh)
   }
   drawLitter({ scene, data, H, material, season, lay: (ring, color) => lay(apron, ring, .06, color, 3) })

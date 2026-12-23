@@ -34,18 +34,25 @@ function enter(box, sphere) {
 }
 const same = ({ normal: n, constant }, i) => sides[i] === n.x && sides[i + 1] === n.y && sides[i + 2] === n.z && sides[i + 3] === constant
 // Three sides that meet in a point pin down a view and its angle. The far end can move by itself.
-function take({ planes }) {
+export function take({ planes }) {
   if (same(planes[0], 0) && same(planes[2], 8) && same(planes[5], 20) && sides[19] === planes[4].constant) return
   for (let i = 0; i < 6; i++) {
     const { normal: n, constant } = planes[i]
     sides[4 * i] = n.x; sides[4 * i + 1] = n.y; sides[4 * i + 2] = n.z; sides[4 * i + 3] = constant
   }
 }
-function inView(at) {
+export function inView(at) {
   for (let i = 0; i < 24; i += 4) {
     const x = sides[i], y = sides[i + 1], z = sides[i + 2]
     if (x * table[x > 0 ? at + 3 : at] + y * table[y > 0 ? at + 4 : at + 1] + z * table[z > 0 ? at + 5 : at + 2] + sides[i + 3] < 0) return false
   }
+  return true
+}
+
+// The same for spheres, which lie four numbers apart: centre and radius.
+export function ballInView(balls, at) {
+  const x = balls[at], y = balls[at + 1], z = balls[at + 2], radius = balls[at + 3]
+  for (let i = 0; i < 24; i += 4) if (sides[i] * x + sides[i + 1] * y + sides[i + 2] * z + sides[i + 3] < -radius) return false
   return true
 }
 
@@ -144,6 +151,12 @@ export function edgeDetail(mesh, surface, distance, distant = surface, far = Inf
 // zoomed in this much. Beyond that it need not be submitted at all.
 const reaches = new WeakMap()
 export const batchReach = mesh => reaches.get(mesh)
+
+// Furniture of the street, all of one size. It is left out where a piece takes up less than a pixel.
+export function boundFurniture(mesh, size) {
+  boundInstances(mesh)
+  reaches.set(mesh, (height, zoom) => size * Math.max(850, height) * zoom)
+}
 
 // Static, opaque boxes and six-sided rods. Pack larger fittings first so
 // distant cells can submit just a prefix, without rebuilding GPU buffers.

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Tools shared by the shops that can be walked into: drawing on canvas,
 // fitting out one wall at a time, porch blocks, door leaves and iron scrolls.
@@ -170,6 +171,11 @@ export function barRail({ rod, local }, { from, to, foot }, color = 0x6d7780) {
   }
 }
 
+// Flat panes of one material, listed as [x, y, z, width, height, turn], drawn as one.
+export function sheets(list, material) {
+  return new T.Mesh(mergeGeometries(list.map(([x, y, z, w, h, turn = 0]) => new T.PlaneGeometry(w, h).rotateY(turn).translate(x, y, z))), material)
+}
+
 // The room behind a street door. It is fitted out as someone comes near, or in
 // advance, and put away when they leave. From far off only a dim doorway shows, or a dim
 // pane in each of the openings listed as [x, y, z, width, height, turn].
@@ -179,13 +185,7 @@ export function shopInside({ scene, local, angle }, { along, sill, room, doors: 
   root.position.copy(local(along, sill, 0))
   root.rotation.y = -angle
   scene.add(root)
-  const dim = new T.Group(), shade = new T.MeshBasicMaterial({ color: dusk })
-  for (const [x, y, z, w, h, turn] of dark) {
-    const pane = new T.Mesh(new T.PlaneGeometry(w, h), shade)
-    pane.position.set(x, y, z)
-    pane.rotation.y = turn
-    dim.add(pane)
-  }
+  const shade = new T.MeshBasicMaterial({ color: dusk }), dim = sheets(dark, shade)
   root.add(dim)
   let interior
   function fitOut() {

@@ -109,7 +109,7 @@ import { waveView } from './wave.js'
 import { graspView, gripView } from './gripView.js'
 import { neighbourhoodCats } from './cats.js'
 import { skipEmpty, skipHidden, skipStill } from './stillScene.js'
-import { drawOrder } from './drawOrder.js'
+import { orderDrawing } from './drawOrder.js'
 import { foodPhotos } from './foodModel.js'
 import { flow } from './liquid.js'
 import { ledgeBlocks, schoolSite } from './schoolLedges.js'
@@ -164,7 +164,7 @@ export async function createWorld(canvas, townData, progress) {
   // The world frame never moves. Let each animated child update its own
   // transform without forcing every fixed mesh to multiply by identity.
   scene.matrixAutoUpdate = false
-  skipStill(scene)
+  const drawNear = skipStill(scene)
   skipHidden(camera)
   const geography = Promise.all([townData, binary('height'), binary('trees'), binary('stonemason'), binary('far')].map(progress.fetching))
   // Start downloads in dependency order. The page's painters need the pixels
@@ -533,9 +533,10 @@ export async function createWorld(canvas, townData, progress) {
   cullCells(scene)
   const limitHaze = hazeCells(scene)
   output.attach(scene, skipEmpty)
-  renderer.setOpaqueSort(drawOrder(renderer))
+  orderDrawing(renderer)
   await rest()
   const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw))
+  drawNear(renderer)
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const view = new T.Vector3(),
     projected = new T.Vector3()
