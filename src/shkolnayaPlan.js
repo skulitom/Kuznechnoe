@@ -158,7 +158,7 @@ export const flowers = { x: -814.6, z: 2777.4, r: 1.15 }
 const along = (line, from, to, step, off) => Array.from({ length: floor((to - from) / step) + 1 }, (_, i) => line.spot(from + i * step, off).slice(0, 2))
 export const poleRuns = [
   along(east, 26, 300, 45.6, -9.2), along(coop, 34, 128, 31, -11), along(west, 16, 236, 44, 9.6),
-  [[-806.4, 2736.2], [-797.6, 2706], [-792.8, 2682], [-783.6, 2657]],
+  [[-806.4, 2736.2], [-798.4, 2710], [-792.8, 2682], [-783.6, 2657]],
 ]
 export const lampPoles = [[2, 0], [4, 0], [0, 1], [3, 1], [1, 2], [3, 2]]
 export const post = [163.4, 2727.6]
