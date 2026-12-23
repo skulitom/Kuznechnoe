@@ -32,10 +32,10 @@ Alone, as two friends, as four with one of them on a phone, and with one friend
 | 7 | Three hidden finds: a backpack, a whistle and a thermos | done | All three found, kept after a refresh, and tea poured for a friend on a phone. A late joiner sees the pack |
 | 8 | Hand over what you hold, and catch what a friend throws | done | A phone caught the bottle on the first throw, and three friends handed things over |
 | 9 | Small gestures with E: clink, high five, pick off a bur | done | A computer and a phone clinked and gave a high five on the published page, and a third friend saw it |
-| 10 | Four things only possible together | in progress | A roof by the railway, a secret under a stone, a log for the campfire and a car in a rut |
-| 11 | Lost friends find each other by whistle, light, smoke or rocket | open | |
-| 12 | Hide and seek for 2 to 4 | open | |
-| 13 | From the link to doing something together in two minutes | open | |
+| 10 | Four things only possible together | done | A roof by the railway, a secret under a stone, a log for the campfire and a car in a rut. A computer and a phone did them on the published page, a late friend watched |
+| 11 | Lost friends find each other by whistle, light, smoke or rocket | in progress | A flashlight shows across the stadium at night, smoke over a campfire from 400 m, a whistle from the right side |
+| 12 | Hide and seek for 2 to 4 | in progress |  |
+| 13 | From the link to doing something together in two minutes | in progress | From the link to a high five in 24 s on a computer and on a phone, 17 s of it loading |
 | 14 | E does what you are looking at, and the prompt matches | in progress | |
 
 ## Found by playing

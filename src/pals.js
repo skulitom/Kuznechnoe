@@ -2,10 +2,11 @@ import { food, isRest, keeps } from './foodPlan.js'
 import { heldItem } from './pocket.js'
 
 const { sin, cos, hypot, abs, max, min } = Math
-export const offerTime = 7, strikeTime = .42, palReach = 1.9
+export const offerTime = 7, strikeTime = .42, palReach = 3, foundReach = 5
 // Signs between friends. A high five and a clink need both, the others happen
 // at once, and a whistle is for everybody.
-export const signs = ['whistle', 'five', 'clink', 'bur']
+// Whoever has been found while hiding is no longer hidden.
+export const signs = ['whistle', 'five', 'clink', 'bur', 'found']
 const asks = ['five', 'clink']
 
 const drinks = id => !!id && !isRest(id) && food(id).way === 'drink'
@@ -20,6 +21,11 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
   const free = () => s.mode === 'walk' && !s.swimming && !player.climbing && !s.binoculars && !s.onShoulders && !(s.fling < Infinity)
   const level = () => player.surface(s.x, s.z) + s.jump
 
+  // Close enough to a hidden friend to see that it is them.
+  const spotted = () => s.mode === 'walk' && !s.hid && friends().find(p => {
+    const dx = p.x - s.x, dz = p.z - s.z, far = hypot(dx, dz)
+    return p.hid && far < foundReach && abs(p.y - level()) < 3 && (-dx * sin(s.yaw) - dz * cos(s.yaw)) > .9 * far
+  })
   function facing() {
     if (!free()) return
     let best, least = .3
@@ -35,6 +41,8 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
     return best
   }
   function target() {
+    const hiding = spotted()
+    if (hiding) return { friend: hiding, act: 'found' }
     const friend = facing()
     if (!friend) return
     const mine = !heldItem(s)
@@ -48,12 +56,24 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
     }
     if (emptyHanded(friend) && !s.seat && friend.seatYaw === undefined) return { friend, act: 'five' }
   }
+  // One step up to them, so that the hands can meet.
+  function approach({ x, z }) {
+    const dx = s.x - x, dz = s.z - z, far = hypot(dx, dz)
+    if (far < 1.6 || s.seat || s.jump) return
+    const to = { x: x + 1.35 * dx / far, z: z + 1.35 * dz / far }
+    if (!player.wallAt(to.x, player.surface(to.x, to.z) + .5, to.z)) player.stepTo(to)
+  }
   function use(to = target()) {
     if (!to) return
     const { friend, act } = to
+    if (act !== 'found') approach(friend)
     if (asks.includes(act)) {
       s.offer = act
       left = offerTime
+    } else if (act === 'found') {
+      sign('found', friend.slot)
+      friend.hid = false
+      sound('clap', friend)
     } else if (act === 'bur') {
       sign('bur', friend.slot)
       sound('rip', friend)
@@ -77,7 +97,7 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
     let moving = false
     if (s.offer) {
       left -= dt
-      const near = friends().find(p => p.up === s.offer && hypot(p.x - s.x, p.z - s.z) < palReach + .5)
+      const near = friends().find(p => p.up === s.offer && hypot(p.x - s.x, p.z - s.z) < 2.4)
       const still = free() && (s.offer === 'five' ? !heldItem(s) : drinks(s.food))
       // One of the two says that it happened, so that it happens once.
       if (near && still && !strike && left > strikeTime && near.slot > slot()) {

@@ -1,4 +1,4 @@
-import { UsersRound, Check, Copy, Footprints, UserRoundPlus, LogOut, Hand, Navigation2, ChevronsDown } from 'lucide'
+import { UsersRound, Check, Copy, Footprints, UserRoundPlus, LogOut, Hand, Navigation2, ChevronsDown, EyeOff } from 'lucide'
 import { tr } from './language.js'
 import { invitation, inviteText, poseActions, position, walkParty } from './walkParty.js'
 import { trailWalker } from './trailWalker.js'
@@ -20,7 +20,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   // Friends who come back after a refresh are not announced one by one.
   let away = false, reunion = 0
   const others = []
-  let yaw, pitch
+  let yaw, pitch, back = false
   const actionChanged = poseActions()
   const visitors = new Map()
   // The rockets each friend has left standing, by player.
@@ -97,11 +97,12 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const turn = 'rotate(' + Math.round(angle * 180 / Math.PI) + 'deg)'
       if (pointer.style.transform !== turn) pointer.style.transform = turn
       const distance = Math.hypot(dx, dz, p.y - y)
-      const label = Math.round(distance) + tr(' м', ' m')
+      const label = p.hid ? tr('прячется', 'hiding') : s.hid ? '' : Math.round(distance) + tr(' м', ' m')
       if (metres.textContent !== label) {
         metres.textContent = label
-        badge.setAttribute('aria-label', playerName(p.slot) + ' · ' + label)
+        badge.setAttribute('aria-label', playerName(p.slot) + (label && ' · ' + label))
       }
+      badge.classList.toggle('hid', !!(p.hid || s.hid))
       badge.classList.toggle('calling', visitors.get(p.slot).calling > 0)
       badge.classList.toggle('waving', incoming > 0 || !!points.arm(p.slot))
       if (!cue && p.onShoulders && s.crouch >= 0.55 && distance < 2)
@@ -197,6 +198,14 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const p = others.find(o => o.slot === slot)
       if (!p) return
       const entry = visitors.get(slot)
+      if (what === 'found') {
+        if (to === party.slot && s.hid) {
+          s.hid = false
+          tell(playerName(slot) + tr(' нашёл вас', ' found you'), 2300)
+          refreshGroup()
+        }
+        return invalidate()
+      }
       if (what === 'whistle') entry.calling = 2.4
       else for (const each of [slot, to]) if (each !== party.slot && visitors.has(each)) visitors.get(each).strike = strikeTime
       if (what === 'bur' && to === party.slot && s.worn?.length) {
@@ -316,6 +325,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         s.wave = null
         hud.hidden = true
         others.length = 0
+        s.hid = false
         standing.clear()
         clothes.clear()
         hopes = []
@@ -331,6 +341,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const message = errors()[next]
       updateButton()
       if (next === 'connected') {
+        s.hid ||= back
+        back = false
         settling = performance.now() + 2600
         catNews = 0
         if (showing()) modal.close()
@@ -437,7 +449,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         const who = me ? tr('Вы', 'You') : playerName(slot)
         const role = slot === 0 ? tr('Ведущий', 'Host') : ''
         const person = others.find(p => p.slot === slot)
-        const near = person && last ? Math.round(Math.hypot(person.x - last.x, person.z - last.z, person.y - last.y)) + tr(' м', ' m') : ''
+        const near = person?.hid || s.hid && (me || person) ? me || person.hid ? tr('прячется', 'hiding') : '' : person && last ? Math.round(Math.hypot(person.x - last.x, person.z - last.z, person.y - last.y)) + tr(' м', ' m') : ''
         return `<div class="companion">${number(slot)}<div>${who}<small>${role}</small></div><b>${near}</b></div>`
       }).join('')
       const copy = standalone ? tr('Скопировать код', 'Copy code') : tr('Скопировать ссылку', 'Copy invite link')
@@ -453,13 +465,14 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       content = `<div class="partyCount">${mode === 'waiting' ? tr('Ждём друзей', 'Waiting for friends')
         : count === partySize ? tr('Все в сборе', 'Group full') : tr('На прогулке', 'On this walk')}<b>${count} / ${partySize}</b></div>
         <div class="partyRoster">${roster}</div>
+        ${mode === 'connected' ? `<button id="hide" class="hideAway" role="switch" aria-checked="${!!s.hid}">${icon(EyeOff)}<span>${tr('Я прячусь', 'I’m hiding')}</span><i class="switch"></i></button>` : ''}
         ${invite ? '<p>' + hint + '</p><input id="inviteLink" aria-label="' + copy + '" readonly>' : ''}
         <div class="pairActions">${invite ? action('copyInvite', Copy, copy) : ''}${end}</div>
         <small>${mode === 'waiting'
           ? tr('Можно гулять, пока ждёте друзей. Приглашение действует до конца прогулки.',
             'Keep exploring while you wait. The invite works until you end the walk.')
-          : tr('Стрелки на карте совпадают с цветом куртки и номером игрока.',
-            'Map markers match each player’s jacket and number.')}</small>`
+          : tr('Кто прячется, того нет ни на стрелках, ни на карте, пока его не найдут.',
+            'Whoever hides has no arrow and is not on the map until somebody finds them.')}</small>`
     } else if (mode === 'connecting' || mode === 'returning') {
       content =
         '<p role="status">' +
@@ -503,6 +516,11 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         '</small>'
     }
     dialog(title + content, 'together')
+    if (el('hide')) el('hide').onclick = () => {
+      s.hid = !s.hid
+      el('hide').setAttribute('aria-checked', String(s.hid))
+      refreshGroup()
+    }
     if (el('hostWalk')) el('hostWalk').onclick = () => begin()
     if (el('invitation')) {
       const field = el('invitation')
@@ -565,6 +583,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     if (host && group.sky) onConditions(group.sky)
     party.start(group.code, group)
     last = group.at
+    back = !!last?.hid
   }
   // Alone too: a refresh leaves the town as it was.
   function keepWorld() {
@@ -602,7 +621,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
     point: party.point,
     sign(what, to) {
       const entry = visitors.get(to)
-      if (entry && what !== 'bur') entry.strike = strikeTime
+      if (entry && what !== 'bur' && what !== 'found') entry.strike = strikeTime
       party.sign(what, to)
     },
     throwSnowball: party.throwSnowball,
@@ -645,6 +664,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       resume(world && lastGroup())
     },
     get others() { return others },
+    // Nobody is on the map of someone who hides, and they are on nobody's.
+    get shown() { return s.hid ? [] : others.filter(p => !p.hid) },
     get waving() { return others.some(p => visitors.get(p.slot).incoming > 0) },
     // An unlit sparkler in a friend's hand that this player can light.
     get sparkTarget() {
@@ -689,6 +710,8 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const camera = s.mode === 'walk' ? { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump, riding: s.onShoulders } : null
       for (const p of others) {
         const entry = visitors.get(p.slot)
+        // Nor can they be seen from above.
+        if (!camera && p.hid) entry.avatar.root.visible = false
         if (entry.calling > 0) {
           entry.calling -= dt
           invalidate()
@@ -697,7 +720,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
           entry.incoming = p.swimming || p.climbing ? 0 : Math.max(0, entry.incoming - dt)
           invalidate()
         }
-        if (camera || s.mode === 'aerial') {
+        if (camera || s.mode === 'aerial' && !p.hid) {
           if (entry.pickup) entry.pickup = Math.max(0, entry.pickup - dt)
           const age = entry.receivedAt == null ? Infinity : (performance.now() - entry.receivedAt) / 1000
           entry.receivedAt = null

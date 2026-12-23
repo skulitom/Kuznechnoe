@@ -732,7 +732,7 @@ function pins() {
       const [x, y] = chart.point(spot.x, spot.z)
       Object.assign(el('spawn').style, { left: x + 'px', top: y + 'px' })
     }
-    if (onMap) return guide.layout(s, all, walkSpot(), friends.others, spot, selected)
+    if (onMap) return guide.layout(s, all, walkSpot(), friends.shown, spot, selected)
     if (el('pins').hidden) return
     const used = []
     const W = innerWidth,
@@ -1606,10 +1606,10 @@ function syncDoor() {
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
   } else if (pal || find) {
     const name = find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos') }[find.id]
-      : pal.act === 'five' ? tr('Дать пять', 'High five') : pal.act === 'clink' ? tr('Чокнуться', 'Clink') : pal.act === 'bur' ? tr('Снять репей', 'Pick off a bur')
+      : pal.act === 'found' ? tr('Нашёл!', 'Found you!') : pal.act === 'five' ? tr('Дать пять', 'High five') : pal.act === 'clink' ? tr('Чокнуться', 'Clink') : pal.act === 'bur' ? tr('Снять репей', 'Pick off a bur')
         : pal.act === 'pour' ? tr('Налить чаю', 'Pour some tea') : tr('Отдать ', 'Give ') + tr(...askFor(pal.k))
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'five' ? Hand : HandHelping, 17) + name
+      button.querySelector('span').innerHTML = icon(find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
   } else if (bin) {
     const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
@@ -2981,7 +2981,7 @@ async function start() {
     ) {
       if (s.mode === 'map') {
         chart.constrain()
-        chart.draw(s, walkSpot(), friends.others, drawPins())
+        chart.draw(s, walkSpot(), friends.shown, drawPins())
       } else if (s.mode === 'photo' && compareModel) {
         const p = local[photo]
         const [x, z, heading] = p.match || [p.x, p.z, 270]

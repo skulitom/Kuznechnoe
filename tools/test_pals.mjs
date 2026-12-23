@@ -91,7 +91,12 @@ function pair(me = {}, other = {}) {
 test('what is in the two hands decides what E does with a friend', () => {
   assert.equal(pair().pals.target().act, 'five')
   assert.equal(pair({ yaw: 2 }).pals.target(), undefined, 'only somebody in front')
-  assert.equal(pair({}, { z: -2.4 }).pals.target(), undefined, 'and close')
+  assert.equal(pair({}, { z: -3.2 }).pals.target(), undefined, 'and close')
+  // Someone who has just joined stands a few steps away. E walks up to them.
+  const apart = pair({}, { z: -2.65 }), steps = []
+  Object.assign(player, { stepTo: to => steps.push(to) })
+  assert.equal(apart.pals.use(), 'five')
+  assert.ok(steps.length === 1 && Math.abs(steps[0].z + 1.3) < .01 && Math.abs(steps[0].x) < .01)
   assert.equal(pair({}, { y: 8 }).pals.target(), undefined, 'and on the same level')
   assert.equal(pair({}, { food: 'alenka', left: 3 }).pals.target(), undefined, 'no high five with full hands')
   assert.equal(pair({}, { burs: 2 }).pals.target().act, 'bur')

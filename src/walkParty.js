@@ -87,6 +87,8 @@ export function position(s, player) {
     ...(s.pack && { pack: true }),
     ...(s.offer && { up: s.offer }),
     ...(s.hold && { hold: s.hold }),
+    ...(s.flashlight && { torch: true }),
+    ...(s.hid && { hid: true }),
     ...(s.petting != null && { pet: s.petting }),
     ...(s.pot && { pot: foodIds.indexOf(s.pot.dish), ...(s.pot.ready && { ready: true }) }),
     depth: round(s.immersion),
@@ -181,6 +183,8 @@ export function readPosition(raw) {
   if (p.pack === true) pose.pack = true
   if (p.up === 'five' || p.up === 'clink') pose.up = p.up
   if (holds.includes(p.hold) && !p.swimming && !p.jumping) pose.hold = p.hold
+  if (p.torch === true) pose.torch = true
+  if (p.hid === true) pose.hid = true
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
   return pose
@@ -190,7 +194,7 @@ export function readPosition(raw) {
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'seatYaw', 'lying',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food',
-  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up', 'hold']
+  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up', 'hold', 'torch', 'hid']
 function changedAction(a, b) {
   if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime) return true
   for (const key of actionKeys) if (a[key] !== b[key]) return true
