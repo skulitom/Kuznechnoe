@@ -401,7 +401,7 @@ export function walkAmbience(data, state, notify) {
     // Storage can be disabled for a local file.
   }
 
-  let rumble, shot
+  let rumble, shot, report
   // Walls take the top off a far-off sound. Ease through doorways.
   function muffle({ gain, filter, level }, sheltered, glide = .11) {
     const t = context.currentTime
@@ -549,11 +549,14 @@ export function walkAmbience(data, state, notify) {
     const { roll, panes } = groundRoll(context, event)
     playOnce(roll, event.ground)
     playOnce(panes, event.ground)
+    // Worked out before anything moves, so the view never stalls mid-shake.
+    report = { event, ...quarryReport(context, event) }
     return true
   }
   function blast(event) {
     if (!active) return
-    const { boom, panes } = quarryReport(context, event)
+    const { boom, panes } = report?.event === event ? report : quarryReport(context, event)
+    report = null
     const source = context.createBufferSource(), pan = context.createStereoPanner?.()
     const gain = context.createGain(), filter = context.createBiquadFilter()
     source.buffer = boom
@@ -568,7 +571,7 @@ export function walkAmbience(data, state, notify) {
     } else gain.connect(master)
     source.onended = () => { if (shot === sound) shot = null }
     source.start()
-    playOnce(panes)
+    playOnce(panes(event))
   }
 
   let purrBuffer, voice
