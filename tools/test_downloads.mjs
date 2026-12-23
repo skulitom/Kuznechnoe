@@ -1,0 +1,106 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { webcrypto } from 'node:crypto'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { downloads } from '../src/downloads.js'
+import { firstFiles, markFiles, markOf } from './pagesAssets.mjs'
+
+const soon = () => new Promise(resolve => setTimeout(resolve))
+const location = { href: 'https://example.test/Kuznechnoe/?season=winter#walk=1,2' }
+
+// A store like the browser's, a site with files and a browser cache of what was fetched from it.
+function browser(files) {
+  const kept = new Map(), recent = new Map(), asked = []
+  const store = {
+    async match(url) { return kept.get(url)?.clone() },
+    async keys() { return [...kept.keys()].map(url => ({ url })) },
+    async delete(url) { return kept.delete(url) },
+    async put(url, response) { kept.set(url, response) },
+  }
+  return {
+    files, kept, recent, asked, location, crypto: webcrypto,
+    caches: { async open() { return store } },
+    async fetch(url, options = {}) {
+      const path = url.replace('./', '')
+      if (options.cache === 'only-if-cached') return new Response(recent.get(path), { status: recent.has(path) ? 200 : 504 })
+      asked.push(path)
+      recent.set(path, files[path])
+      return new Response(files[path])
+    },
+  }
+}
+const marksOf = files => Object.fromEntries(Object.entries(files).map(([path, text]) => [path, markOf(Buffer.from(text))]))
+const text = async file => (await file).text()
+
+test('a later visit fetches only the files that have changed', async () => {
+  const web = browser({ 'geo/town.json': 'streets', 'textures/wall.avif': 'bricks', 'textures/spare.webp': 'unused' })
+  let page = downloads(marksOf(web.files), ['geo/town.json'], [], web)
+  assert.equal(await text(page.get('./geo/town.json')), 'streets')
+  assert.equal(await text(page.get('./textures/wall.avif')), 'bricks')
+  assert.deepEqual(web.asked, ['geo/town.json', 'textures/wall.avif'], 'the early file is fetched once')
+  assert.equal(web.kept.size, 0, 'nothing is stored while the town is built')
+  await page.keep(soon)
+  assert.equal(web.kept.size, 2)
+
+  web.asked.length = 0
+  web.recent.clear()
+  web.files['geo/town.json'] = 'more streets'
+  page = downloads(marksOf(web.files), ['geo/town.json'], [], web)
+  assert.equal(await text(page.get('./geo/town.json')), 'more streets')
+  assert.equal(await text(page.get('./textures/wall.avif')), 'bricks')
+  assert.deepEqual(web.asked, ['geo/town.json'])
+  await page.keep(soon)
+  assert.equal(web.kept.size, 2, 'the old streets are gone')
+  assert.deepEqual(web.asked, ['geo/town.json'], 'keeping a file never fetches it again')
+})
+
+test('a file from before a publication is not kept under the new mark', async () => {
+  const web = browser({ 'geo/town.json': 'old' })
+  const page = downloads({ 'geo/town.json': markOf(Buffer.from('new')) }, [], [], web)
+  await page.get('./geo/town.json')
+  await page.keep(soon)
+  assert.equal(web.kept.size, 0)
+})
+
+test('without a store, or for an unknown file, it is an ordinary download', async () => {
+  for (const caches of [undefined, { open: () => Promise.reject(new Error('private')) }]) {
+    const web = { ...browser({ 'geo/town.json': 'streets', 'audio/wind.mp3': 'hush' }), caches }
+    const page = downloads(marksOf({ 'geo/town.json': 'streets' }), ['geo/town.json'], [], web)
+    assert.equal(await text(page.get('./geo/town.json')), 'streets')
+    assert.equal(await text(page.get('./audio/wind.mp3')), 'hush')
+    await page.keep(soon)
+  }
+  const web = browser({})
+  web.fetch = async () => { throw new Error('offline') }
+  const page = downloads({ 'geo/town.json': 'x' }, ['geo/town.json'], [], web)
+  await soon()
+  await assert.rejects(page.get('./geo/town.json'), /offline/)
+})
+
+test('the page carries the marks of the files next to it and begins with the first ones', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'kuznechnoe-'))
+  t.after(() => rmSync(dir, { recursive: true }))
+  const first = firstFiles(['concrete_wall_004', 'concrete_moss'])
+  for (const folder of ['geo', 'textures', 'assets']) mkdirSync(join(dir, folder))
+  const scripts = ['assets/groundWorker-1.js', 'assets/paintWorker-2.js']
+  for (const path of [...scripts, 'assets/index-3.js']) writeFileSync(join(dir, path), 'postMessage(1)')
+  for (const path of first) writeFileSync(join(dir, path), path + ' itself')
+  const page = '<head>\n    <script type="module" crossorigin src="./assets/index.js"></script>\n    <link rel="stylesheet" href="./a.css">\n  </head>'
+  writeFileSync(join(dir, 'index.html'), page)
+  await markFiles(dir, first)
+  const made = readFileSync(join(dir, 'index.html'), 'utf8')
+  const [whole, script] = made.match(/<script id="downloads">(.*?)<\/script>\s*/s)
+  assert.equal(made.replace(whole, ''), page)
+  // It has to run without anything from its module.
+  const web = browser(Object.fromEntries(first.map(path => [path, path + ' itself']))), window = {}
+  new Function('window', 'globalThis', script)(window, web)
+  await soon()
+  assert.deepEqual(web.asked.toSorted(), [...first, ...scripts].sort())
+  for (const path of first) await window.downloads.get('./' + path)
+  await window.downloads.keep(soon)
+  assert.equal(web.kept.size, first.length, 'every mark fits its file')
+  writeFileSync(join(dir, 'index.html'), page)
+  await assert.rejects(markFiles(dir, ['geo/none.bin']), /Not in the build/)
+})

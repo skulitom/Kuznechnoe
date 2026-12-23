@@ -13,7 +13,7 @@ import { choose } from './offers.js'
 import { outings } from './outings.js'
 import { makePhone } from './phone.js'
 import { together } from './together.js'
-import { asset, binary, photoURL, previewURL } from './assets.js'
+import { asset, binary, download, photoURL, previewURL } from './assets.js'
 import {
   createElement,
   Box,
@@ -2745,7 +2745,7 @@ function navigate() {
 }
 
 async function start() {
-  const townData = fetch(asset('geo/town.json')).then(r => r.json()).then(eastMap)
+  const townData = download(asset('geo/town.json')).then(r => r.json()).then(eastMap)
   if (canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
     world = await createWorld(canvas, townData, loadingBar(el('loading')))
     data = world.data
@@ -3191,6 +3191,7 @@ async function start() {
   el('loading').remove()
   // Prepare bare branches and any remaining pictures after the first playable frame.
   setTimeout(() => world?.prepare())
+  setTimeout(() => globalThis.downloads?.keep(), 10000)
 }
 start().catch((e) => {
   console.error(e)
