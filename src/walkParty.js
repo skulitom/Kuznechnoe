@@ -14,6 +14,8 @@ import { isSkewer } from './firePlan.js'
 import { eatTime, readBur, readStick, readWorn, writeStick, writeWorn } from './forage.js'
 import { findIds } from './foragePlan.js'
 import { blowTime, puffs, readBlow } from './dandelion.js'
+import { readDoor, readDoors } from './sharedDoors.js'
+import { readCats } from './sharedCats.js'
 
 // One invite per group. The server sees a random routing ID. The second
 // half of the invite is checked over the data channel before sending a pose.
@@ -39,7 +41,7 @@ const round = (n) => Math.round(n * 1000) / 1000
 // Continuous motion, fuse timers and spray distance stay on the 25 Hz
 // clock. Compare crouching at the same threshold a partner sees on receipt.
 export function poseActions() {
-  let hand, stance, seat, using
+  let hand, stance, seat, using, pet
   return (s, player, item) => {
     const next = s.onShoulders ? 'shoulders' : s.swimming ? round(s.crouch) >= .55 ? 'dipped' : 'swimming' : player.climbing ? 'climbing' :
       s.jump > .03 ? 'jumping' : round(s.crouch) >= .55 ? 'crouched' : 'standing'
@@ -47,7 +49,8 @@ export function poseActions() {
       s.cracker ? s.crackerLit > 0 : s.can ? !!s.spraying : s.lens ? !!s.binoculars :
       s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
       s.finds ? s.eating < eatTime || s.blowing < blowTime : false
-    const changed = item !== hand || next !== stance || seat !== s.seat || use !== using
+    const changed = item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting
+    pet = s.petting
     hand = item
     stance = next
     seat = s.seat
@@ -79,6 +82,7 @@ export function position(s, player) {
     ...(s.seat && { seatYaw: round(s.seat.yaw), ...(s.seat.lying && { lying: true }) }),
     ...(s.pull > .1 && { pull: Math.round(4 * s.pull) / 4 }),
     ...(s.fling < Infinity ? {} : held(s)),
+    ...(s.petting != null && { pet: s.petting }),
     ...(s.pot && { pot: foodIds.indexOf(s.pot.dish), ...(s.pot.ready && { ready: true }) }),
     depth: round(s.immersion),
     upper: !!s.sunUpper,
@@ -167,6 +171,7 @@ export function readPosition(raw) {
   // What they have on the cooker at home.
   if (Number.isInteger(p.pot) && foodIds[p.pot] && isDish(foodIds[p.pot])) pose.pot = { dish: foodIds[p.pot], ready: p.ready === true }
   if (inside(p.pull, .1, 1)) pose.pull = p.pull
+  if (Number.isInteger(p.pet) && inside(p.pet, 0, 40)) pose.pet = p.pet
   if (climbing && Array.isArray(p.hang) && p.hang.length === 2 && inside(p.hang[0], .5, 2.8) && inside(p.hang[1], -3.142, 3.142)) pose.hang = p.hang
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
@@ -177,7 +182,7 @@ export function readPosition(raw) {
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'seatYaw', 'lying',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food',
-  'eating', 'roasting', 'blowing', 'sparkler', 'reaching']
+  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet']
 function changedAction(a, b) {
   if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime) return true
   for (const key of actionKeys) if (a[key] !== b[key]) return true
@@ -213,7 +218,7 @@ const patience = 90000
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onDoor, onDoors, doorsNow, onCats }) {
   let room = null
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
@@ -502,6 +507,20 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           return
         }
 
+        // The host tells where the cats have got to.
+        if (data.startsWith('cats ')) {
+          const cats = !host && link.ready && readCats(data.slice(5))
+          if (cats) onCats?.(cats)
+          return
+        }
+        // The whole row of doors, some time after the last one moved.
+        if (data.startsWith('doors ')) {
+          const row = !host && link.ready && readDoors(data.slice(6))
+          if (row) onDoors?.(row, !link.doors)
+          if (row) link.doors = true
+          return
+        }
+
         // Only direct host messages can light the sky. Rate-limit even a
         // valid host and ignore late strikes after a change of weather.
         if (data.startsWith('bolt ')) {
@@ -543,6 +562,22 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             }
             onWave?.(source)
           }
+          return
+        }
+        if (data.startsWith('door ')) {
+          const door = link.ready && readDoor(data.slice(5))
+          if (!door) return
+          if (host) {
+            const now = Date.now()
+            link.turns = Math.min(12, (link.turns ?? 12) + (now - (link.turned ?? now)) * .006)
+            link.turned = now
+            r.doorsAt = now + 700
+            // Too many at once: they get the host's row back.
+            if (link.turns < 1) return
+            link.turns--
+            broadcast(data, source, true)
+          }
+          onDoor?.(...door, source)
           return
         }
         if (data.startsWith('point ')) {
@@ -681,6 +716,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           // They find everything lying still, and a sparkler partly burnt.
           for (const [id, item] of local) conn.send('item ' + id + ' ' + writeItem(item.k ? { ...item, legs: null, ...(item.k === 'sparklers' && { r: Math.max(0, item.r - (item.age ?? 0)) }) } : item))
           for (const news of fireNews?.() ?? []) conn.send('fire ' + news)
+          if (doorsNow) conn.send('doors ' + doorsNow())
         }
         receive(pose, !host && first && !r.back, source)
         if (first && !host) pump()
@@ -703,6 +739,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       let message
       // Rockets left standing are sent when they change, and to late joiners.
       const own = writePlanted(planted?.() ?? [])
+      if (host && r.doorsAt && now > r.doorsAt) {
+        r.doorsAt = 0
+        broadcast('doors ' + doorsNow(), 0, true)
+      }
       const clothes = writeWorn(worn?.() ?? [])
       function stand(link, id, list, topic) {
         if (!list || (link.standing.get(topic + id) ?? '[]') === list) return
@@ -897,6 +937,18 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     stickBur(to, bur, seed) {
       if (room?.links.size) broadcast('stick ' + writeStick(to, bur, seed), 0, true)
     },
+    turnDoor(i, way) {
+      if (!room?.links.size) return
+      if (room.host) {
+        room.doorsAt = Date.now() + 700
+        broadcast('door ' + i + ' ' + way, 0, true)
+      } else request('door ' + i + ' ' + way)
+    },
+    // Only the host knows for sure where the cats are.
+    tellCats(news) {
+      if (room?.host) for (const text of news) broadcast('cats ' + text)
+    },
+    get leads() { return !!room?.host && room.links.size > 0 },
     // The host tells everyone about a campfire, and a guest asks the host.
     tellFire(news) {
       if (room?.host) broadcast('fire ' + news, 0, true)

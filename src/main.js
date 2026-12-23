@@ -2564,7 +2564,7 @@ function navigate() {
       if (swingTicketDoor(s, dt, reduced)) dirty = true
       if (grocerDoor.advance(s, dt, reduced)) dirty = true
       if (shopDoors.advance(s, dt, reduced)) dirty = true
-      if (advancePowerDoor(s, dt, reduced)) dirty = true
+      if (advancePowerDoor(s, dt, reduced, friends.others)) dirty = true
       if (stairDoor.advance(s, dt, reduced)) dirty = true
       if (apartmentDoor.advance(s, dt, reduced)) dirty = true
       if (advanceWindows(s, dt, reduced)) dirty = true
@@ -2804,7 +2804,9 @@ async function start() {
     if (spray?.step(dt)) dirty = true
     if (world?.ship.step(s, dt)) dirty = true
     const petting = world?.cats.petting
-    if (world?.cats.step(s, dt)) {
+    const catsMoved = world?.cats.step(s, dt, friends.others)
+    s.petting = world?.cats.stroked
+    if (catsMoved) {
       // Resolve individual footfalls up close. Keep distant cats and
       // software rendering on the lower refresh budget.
       if (petting || (world.cats.closeMotion && !world.software) || time - lastFrame > (world.software ? 85 : 28))

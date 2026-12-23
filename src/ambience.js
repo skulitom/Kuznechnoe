@@ -860,10 +860,13 @@ export function walkAmbience(data, state, notify) {
   let doors, hands, waters, farther, lastCall = null, called = 0, breathing = 0
   function liven(time, onRoof) {
     const stairs = !onRoof && inStairs(state.x, state.z)
-    for (const { kind, move } of doors(state)) {
+    for (const { kind, move, from } of doors(state)) {
+      const dx = from ? from.x - state.x : 0, dz = from ? from.z - state.z : 0, distance = Math.hypot(dx, dz), near = 1 - distance / 32
+      if (!(near > 0)) continue
       const room = kind === 'steel' || kind === 'flat' ? 'stairs' : kind === 'window' || kind === 'gate' ? undefined : 'hall'
       stage.play(stage.sound(kind + move, () => doorSound(context, kind, move)),
-        { level: doorGain(kind), rate: .97 + .06 * Math.random(), room, echo: room ? room === 'stairs' ? stairs ? .4 : .2 : .16 : 0 })
+        { level: doorGain(kind) * (from ? near * near : 1), rate: .97 + .06 * Math.random(), room, echo: room ? room === 'stairs' ? stairs ? .4 : .2 : .16 : 0,
+          ...(distance > .5 && { pan: .6 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance) }) })
     }
     for (const { kind, level } of hands(state))
       stage.play(stage.sound(kind, () => handSound(context, kind)), { level: level * handGain(kind), rate: .96 + .08 * Math.random() })

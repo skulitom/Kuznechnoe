@@ -10,6 +10,7 @@ import { flatStep, flatDepth } from './flatPlan.js'
 import { inTicketOffice } from './ticketPlan.js'
 import { shopAt } from './openShops.js'
 import { inGrocer } from './grocerPlan.js'
+import { chance, writeCats } from './sharedCats.js'
 
 // Local metres, height above terrain, resting yaw and the surface
 // that reflects light onto the underside of the coat.
@@ -66,13 +67,16 @@ const distance = (s, cat) => Math.hypot(s.x - cat.x, s.z - cat.z)
 const sight = 42
 const lifts = { sand: 0.092, paving: 0.083, gravel: 0.067, asphalt: 0.082, grass: 0 }
 
-function roamingCat(home, index, exits, roads, random) {
+function roamingCat(home, index, exits, roads, given, links) {
   const offset = new T.Vector3()
   const pace = 0.76 + (index * 0.07) % 0.18
   const phase = index * 2.4
   const start = home.site || home.name
-  const c = { ...home, lighting: catLighting(), move, leave }
+  const c = { ...home, lighting: catLighting(), move, leave, told, follow: hear }
   let link, direction, along, remaining, rest, close, speed, yawRate
+  // Friends on one walk count along, so their cats choose the same way.
+  let choices = Math.floor(1e6 * Math.random()), haste = 0, next, astray = 0
+  const random = given ?? (() => chance(index * 7919 + choices++))
   reset()
 
   function reset() {
@@ -105,10 +109,12 @@ function roamingCat(home, index, exits, roads, random) {
   // or a busy junction is a good place to sit and then double back.
   function arrive() {
     const site = direction > 0 ? link.to : link.from
-    const choices = exits.get(site).filter(edge => !edge.users)
+    const open = exits.get(site).filter(edge => !edge.users)
     link.users--
-    follow(choices.length ? choices[Math.floor(random() * choices.length)] : link, site)
-    if (!choices.length || cats.some(cat => cat.name === site)) {
+    const picked = open.length ? open[Math.floor(random() * open.length)] : link
+    follow(next && exits.get(site).includes(next) ? next : picked, site)
+    next = null
+    if (!open.length || cats.some(cat => cat.name === site)) {
       rest = 5 + random() * 9
       remaining = 15 + random() * 22
     }
@@ -134,7 +140,73 @@ function roamingCat(home, index, exits, roads, random) {
     c.lift = T.MathUtils.damp(c.lift, lift, 9, step)
   }
 
-  function move(s, dt, petting, others) {
+  // Where it is on its way, for friends on the same walk.
+  function told() {
+    if (!link) return
+    const whole = v => Math.max(0, Math.round(10 * v))
+    return [index, links.indexOf(link), +(direction > 0), whole(along), whole(rest), whole(remaining), choices]
+  }
+  // Go where the host's cat goes. A small lead or lag is walked off; `jump`
+  // allows it to turn up somewhere else, which nobody should see happen.
+  function hear([, at, way, a, wait, left, count], jump) {
+    const edge = links[at]
+    if (!edge) return
+    const there = a / 10, still = wait / 10, far = left / 10
+    choices = count
+    haste = 0
+    const same = edge === link && Math.abs(there - along) < .5
+    if (jump && !same) {
+      // Nobody is looking.
+    } else if (edge === link) {
+      direction = way ? 1 : -1
+      const behind = (there - along) * direction
+      if (Math.abs(behind) < 4) {
+        astray = 0
+        if (still && behind > .3) {
+          rest = 0
+          remaining = behind
+        } else {
+          rest = still
+          remaining = Math.max(.01, far + behind)
+          haste = T.MathUtils.clamp(.3 * behind, -.35, .35)
+        }
+        return
+      }
+    } else if (link) {
+      // One of the two has just turned the corner.
+      const ends = way ? edge.from : edge.to, left = direction > 0 ? link.length - along : along
+      if ((direction > 0 ? link.to : link.from) === ends && left + (way ? there : edge.length - there) < 4) {
+        next = edge
+        rest = 0
+        remaining = left + 1
+        haste = .35
+        return
+      }
+      const start = direction > 0 ? link.from : link.to, gone = direction > 0 ? along : link.length - along
+      if ((way ? edge.to : edge.from) === start && gone + (way ? edge.length - there : there) < 4) return
+    }
+    if (!jump && link && ++astray < 14) return
+    astray = 0
+    if (link) link.users--
+    link = edge
+    link.users++
+    direction = way ? 1 : -1
+    along = Math.min(there, link.length)
+    rest = still
+    remaining = Math.max(.01, far)
+    speed = 0
+    link.path.getPointAt(along / link.length, offset)
+    c.x = offset.x
+    c.z = offset.z
+    link.path.getTangentAt(along / link.length, offset).multiplyScalar(direction)
+    c.heading = Math.atan2(offset.x, offset.z)
+    ground(10)
+    return true
+  }
+
+  function move(people, dt, petting, others) {
+    // The nearest of the people about, or whoever is stroking it.
+    const s = c.friend ?? people.reduce((a, b) => distance(b, c) < distance(a, c) ? b : a)
     if (!link) {
       const routes = exits.get(start)
       follow(routes.find(edge => !edge.users) || routes[0], start)
@@ -191,7 +263,7 @@ function roamingCat(home, index, exits, roads, random) {
     const rhythm = 1 + 0.055 * Math.sin(1.37 * along + phase)
     const room = Math.min(remaining, ahead + 0.01, blocked ? Math.max(0, d - 0.63) : Infinity)
     const target = rest ? 0 : Math.min(Math.sqrt(4 * room),
-      cruise * rhythm * smooth(c.rise, 0.34, 0.95) * (1 - smooth(Math.abs(turn), 0.24, 1.04)))
+      cruise * (1 + haste) * rhythm * smooth(c.rise, 0.34, 0.95) * (1 - smooth(Math.abs(turn), 0.24, 1.04)))
     speed = petting ? 0 : T.MathUtils.damp(speed, target, rest ? 12 : 8, dt)
     if (rest && speed < 0.025) speed = 0
     const step = Math.min(ahead, remaining, speed * dt)
@@ -218,7 +290,7 @@ function roamingCat(home, index, exits, roads, random) {
       }
     }
     if (ahead - step < 0.001 && !rest) arrive()
-    return wasUp || c.rise > 0 || glancing || Math.abs(pivot) > 0.001
+    return petting || wasUp || c.rise > 0 || glancing || Math.abs(pivot) > 0.001
   }
   return c
 }
@@ -230,10 +302,10 @@ function updateCatMatrices(force) {
   if (this.visible || force) T.Group.prototype.updateMatrixWorld.call(this, force)
 }
 
-export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
-  const exits = catPaths(cats)
+export function neighbourhoodCats(scene, terrain, roads, random) {
+  const exits = catPaths(cats), links = [...new Set([...exits.values()].flat())]
   const spots = [...cats, ...visitors].map((home, i) => {
-    const c = roamingCat(home, i, exits, roads, random)
+    const c = roamingCat(home, i, exits, roads, random, links)
     c.y = terrain(c.x, c.z) + c.lift
     return c
   })
@@ -276,7 +348,7 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
     stroke = { cat, t: 0, x: s.x, z: s.z, yaw: s.yaw, pitch: s.pitch, treat, wait: treat ? eating : 0 }
     return true
   }
-  function step(s, dt) {
+  function step(s, dt, friends = []) {
     const active = !!stroke
     if (stroke) {
       stroke.t += dt
@@ -293,9 +365,19 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
       if (outNow(c, s)) roaming.push(c)
       else if (c.leave()) c.y = terrain(c.x, c.z) + c.lift
     }
-    if (s.mode !== 'walk' || s.target) return active
+    for (const c of all) {
+      c.friend = stroke?.cat === c ? null : friends.find(p => all[p.pet] === c) ?? null
+      const fond = c.fond ?? 0
+      c.fond = Math.max(0, Math.min(1, fond + (c.friend ? 1.7 : -2.4) * dt))
+      if (c.fond !== fond || c.friend) redraw ||= distance(s, c) <= sight
+    }
+    // While friends are about, their cats walk on whatever this player does.
+    const here = s.mode === 'walk' && !s.target, people = here ? [s, ...friends] : friends
+    if (!people.length) return active
     for (const c of roaming) {
-      const moving = c.move(s, dt, stroke?.cat === c, roaming)
+      const moving = c.move(people, dt, stroke?.cat === c || !!c.friend, roaming)
+      if (!here && moving) c.y = terrain(c.x, c.z) + c.lift
+      if (!here) continue
       if (moving) {
         c.y = terrain(c.x, c.z) + c.lift
         const range = distance(s, c)
@@ -305,6 +387,17 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
       }
     }
     return redraw
+  }
+  // What the host tells friends, and what they make of it. A cat out of sight
+  // may turn up in its new place at once.
+  const news = () => writeCats(roaming.map(c => c.told()).filter(Boolean))
+  function hear(list, s, all) {
+    for (const cat of list) {
+      const c = spots[cat[0]]
+      if (!c) continue
+      const unseen = s.mode !== 'walk' || distance(s, c) > sight || (s.x - c.x) * Math.sin(s.yaw) + (s.z - c.z) * Math.cos(s.yaw) < -1
+      if (stroke?.cat !== c && c.follow(cat, all || unseen)) c.y = terrain(c.x, c.z) + c.lift
+    }
   }
   function status(s, floor) {
     const target = action(s, floor)
@@ -357,12 +450,13 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
     c.lighting.update(c, s)
     c.root.visible = true
     const d = distance(s, c)
-    const facing = d < 0.33 ? s.yaw : Math.atan2(s.x - c.x, s.z - c.z)
-    const mine = stroke?.cat === c, t = mine ? stroke.t : 0, late = mine ? Math.max(0, t - stroke.wait) : 0, treat = mine && stroke.treat
-    const focus = t ? (reduced ? 1 : smooth(t, 0, 0.64) * (1 - smooth(late, 2.42, duration))) : 0
-    const rub = t ? smooth(late, 0.48, 0.81) * (1 - smooth(late, 2.14, 2.48)) : 0
+    const mine = stroke?.cat === c, friend = !mine && c.friend, t = mine ? stroke.t : 0, late = mine ? Math.max(0, t - stroke.wait) : 0, treat = mine && stroke.treat
+    if (friend) c.toward = Math.atan2(friend.x - c.x, friend.z - c.z)
+    const facing = !mine && c.fond ? c.toward : d < 0.33 ? s.yaw : Math.atan2(s.x - c.x, s.z - c.z)
+    const focus = t ? (reduced ? 1 : smooth(t, 0, 0.64) * (1 - smooth(late, 2.42, duration))) : mine ? 0 : smooth(c.fond ?? 0, 0, 1)
+    const rub = t ? smooth(late, 0.48, 0.81) * (1 - smooth(late, 2.14, 2.48)) : mine ? 0 : smooth(c.fond ?? 0, .6, 1)
     const offer = treat ? smooth(t, 0.3, 0.72) * (1 - smooth(t, 1.62, 2)) : 0, eaten = smooth(t, 0.92, 1.56)
-    const phase = (late - 0.78) * 8
+    const phase = (t ? late - 0.78 : time) * 8
     const rise = smooth(c.rise, 0, 1)
     const attention = (1 - smooth(d, 3, 7)) * (1 - focus) * (1 - 0.85 * rise)
     const turn = c === nyusha ? T.MathUtils.clamp(wrap(facing - c.heading), -0.62, 0.62) * attention
@@ -390,7 +484,10 @@ export function neighbourhoodCats(scene, terrain, roads, random = Math.random) {
   return {
     materials: all.flatMap(({ lighting }) => [lighting.material, lighting.heart]),
     locations: s => (s ? spots.filter(c => outNow(c, s)) : roaming).map(({ name, x, z }) => ({ name, x, z })),
-    action, step, pet, status, draw, furnish,
+    action, step, pet, status, draw, furnish, news, hear,
+    // Which one is being stroked, and where its head is, for friends.
+    get stroked() { return stroke ? all.indexOf(stroke.cat) : null },
+    at: i => all[i] && { x: all[i].x, y: all[i].y + .36, z: all[i].z },
     get petting() { return !!stroke },
     get closeMotion() { return closeMotion },
   }

@@ -84,10 +84,13 @@ export function powerAction(s) {
   return action === 'open' && doorCoords(s.x, s.z)[1] > 0 ? 'buzz' : action
 }
 export const usePowerDoor = gate.use
-export function advancePowerDoor(s, dt, reduced) {
+export function advancePowerDoor(s, dt, reduced, friends = []) {
   if (s.powerOpen) {
-    const p = doorCoords(s.x, s.z)
-    if (!p || Math.hypot(...p) > 3.5) s.powerOpen = false
+    const near = ({ x, z }) => {
+      const p = doorCoords(x, z)
+      return !!p && Math.hypot(...p) <= 3.5
+    }
+    if (!near(s) && !friends.some(near)) s.powerOpen = false
   }
   return gate.advance(s, dt, reduced)
 }

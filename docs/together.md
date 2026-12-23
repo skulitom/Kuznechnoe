@@ -1,0 +1,45 @@
+# More fun together
+
+Small, real, quietly funny things to do on a walk with friends. A row is done
+when its new behaviour has a test, works between connected players, for
+somebody who joins late, after a refresh and on a phone, and has been checked
+on the published page. A row that still feels wrong after two honest tries is
+dropped and its code taken out.
+
+## Played first (23 December 2026)
+
+Alone, as two friends, as four with one of them on a phone, and with one friend
+500 m away.
+
+- One walker stood in the open door of Solnishko while the friend beside them saw it shut.
+- Ryzhik sat 11 m apart on two screens and drifted further.
+- Petting a cat looked to friends like standing still with the arms down.
+- After the last sip the bottle was gone from the hand.
+- Looking at a friend offered nothing to do.
+- A lost friend was only a number and a distance.
+- On a phone nothing said what one could do together.
+
+## Rows
+
+| | What | Status | Proof |
+| --- | --- | --- | --- |
+| 1 | Doors and windows match for all friends, late joiners too | in progress | |
+| 2 | Cats are in the same place for everyone, and friends see you pet one | in progress | |
+| 3 | Things on the ground survive a host refresh | open | |
+| 4 | Finished food and drink leave what they really would | open | |
+| 5 | The town's bins work, by hand or with a good throw | open | |
+| 6 | Dry jokes on notes, price cards and adverts | open | |
+| 7 | Three hidden finds: a backpack, a whistle and a thermos | open | |
+| 8 | Hand over what you hold, and catch what a friend throws | open | |
+| 9 | Small gestures with E: clink, high five, pick off a bur | open | |
+| 10 | Four things only possible together | open | |
+| 11 | Lost friends find each other by whistle, light, smoke or rocket | open | |
+| 12 | Hide and seek for 2 to 4 | open | |
+| 13 | From the link to doing something together in two minutes | open | |
+| 14 | E does what you are looking at, and the prompt matches | open | |
+
+## Found by playing
+
+| | Problem | Status | Proof |
+| --- | --- | --- | --- |
+| A | A friend who pointed or ate from a bag left their coat and pack standing behind them | in progress | |

@@ -1119,6 +1119,21 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const level = baseSurface(x, z)
       return { raised: level - (terrain?.(x, z) ?? level), block: landingHeight(x, z) >= level - 0.001 }
     },
+    // Step out of the way of a door that a friend swings into you.
+    giveWay() {
+      if (s.seat || s.hang || !obstacle(s.x, s.z, true)) return false
+      const base = surface(s.x, s.z)
+      for (let r = .04; r < 1.4; r += .05) {
+        for (let i = 0; i < 20; i++) {
+          const x = s.x + r * Math.sin(i * Math.PI / 10), z = s.z - r * Math.cos(i * Math.PI / 10)
+          if (obstacle(x, z, true) || waterAt(x, z) || Math.abs(surface(x, z) - base) > .4) continue
+          s.x = x
+          s.z = z
+          return true
+        }
+      }
+      return false
+    },
     waterAt,
     get climbing() { return !!grip || pulling || !!s.hang },
     // Carried along by the ice with both feet still.
