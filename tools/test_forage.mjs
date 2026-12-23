@@ -82,7 +82,9 @@ test('tall grass makes way for a patch and the rest stays', () => {
 
 test('each plant has its season', () => {
   assert.deepEqual([0, 1, 2, 3].map(n => cropAt('strawberry', n)), [false, true, false, false])
-  for (const kind of ['blueberry', 'raspberry']) assert.deepEqual([0, 1, 2, 3].map(n => cropAt(kind, n)), [false, true, false, false])
+  assert.deepEqual([0, 1, 2, 3].map(n => cropAt('raspberry', n)), [false, true, false, false])
+  assert.deepEqual([0, 1, 2, 3].map(n => cropAt('blueberry', n)), [false, true, true, false])
+  assert.deepEqual([0, 1, 2, 3].map(n => cropAt('lingonberry', n)), [false, false, true, false])
   assert.deepEqual([0, 1, 2, 3].map(n => cropAt('burdock', n)), [false, true, true, true])
   assert.deepEqual([0, 1, 2, 3].map(n => cropAt('dandelion', n)), [true, true, false, false])
   // Only the first head of a plant has gone to seed in spring.
@@ -168,7 +170,7 @@ test('everything gathered has a place in the hand and in the backpack', t => {
   // Mushrooms go in with the food.
   for (const kind in crops) if (kind !== 'mushroom') assert.ok(isFind(finds[kind]) && handful[finds[kind]] > 0)
   for (const id in mouthful) assert.equal(handful[id] % mouthful[id], 0)
-  for (const id of ['berries', 'blueberries', 'raspberries', 'burs']) {
+  for (const id of ['berries', 'blueberries', 'raspberries', 'lingonberries', 'burs']) {
     const hand = findsHand(id), shown = count => {
       hand.userData.show(count, false)
       let n = 0

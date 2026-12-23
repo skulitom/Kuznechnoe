@@ -44,7 +44,7 @@ const poses = { standing: {}, crouching: { crouch: .67 }, sitting: { seatYaw: 0 
 
 test('berries lie on a level palm whose fingers carry on from the forearm', t => {
   canvas(t)
-  for (const finds of ['berries', 'blueberries', 'raspberries', 'burs']) for (const [name, pose] of Object.entries(poses)) {
+  for (const finds of ['berries', 'blueberries', 'raspberries', 'lingonberries', 'burs']) for (const [name, pose] of Object.entries(poses)) {
     const f = friend({ finds, ...pose })
     assert.equal(f.count, 1)
     bends(f.right)
@@ -59,7 +59,7 @@ test('berries lie on a level palm whose fingers carry on from the forearm', t =>
 
 test('eating brings the palm to the lips', t => {
   canvas(t)
-  for (const finds of ['berries', 'blueberries', 'raspberries']) for (const [name, pose] of Object.entries(poses)) {
+  for (const finds of ['berries', 'blueberries', 'raspberries', 'lingonberries']) for (const [name, pose] of Object.entries(poses)) {
     const f = friend({ finds, eating: true, ...pose })
     bends(f.right)
     const lips = spot(f.head, 0, .05, -.145), palm = spot(f.held, 0, -.04, 0)
