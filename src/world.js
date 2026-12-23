@@ -49,7 +49,8 @@ import { channels, banks } from './streams.js'
 import { graniteField } from './granite.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
 import { ridgeCulling } from './ridgeCulling.js'
-import { frameBudget, inSlices } from './frameBudget.js'
+import { breathe, frameBudget, inSlices } from './frameBudget.js'
+import { quickSheets } from './sheetUpload.js'
 import { cutExcavation } from './forestPlan.js'
 import { meadow } from './meadow.js'
 import { plantPatches, wildPlants } from './wildPlants.js'
@@ -80,7 +81,7 @@ import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
 import { splashView } from './splashView.js'
-import { landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
+import { cutouts, photographs, landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
 import { gripView } from './gripView.js'
@@ -133,6 +134,7 @@ export async function createWorld(canvas, townData, progress) {
   renderer.debug.checkShaderErrors = !import.meta.env?.PROD || !!window.checkShaders
   const gl = renderer.getContext(),
     debug = gl.getExtension('WEBGL_debug_renderer_info')
+  quickSheets(gl)
   const software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
   const small = software || matchMedia('(pointer:coarse)').matches
   const scene = new T.Scene(),
@@ -153,14 +155,19 @@ export async function createWorld(canvas, townData, progress) {
   paintWith(painting)
   const assets = {}
   function texture(name, { load }) {
-    const tex = load(asset(texturePath(name)))
+    const tex = load(asset(texturePath(name)), !cutouts.includes(name))
     tex.wrapS = tex.wrapT = T.RepeatWrapping
     tex.anisotropy = 4
     assets[name] = tex
   }
-  for (const name of ['town', 'station', 'school', 'train']) assets[name] = townImages.load(photoURL(name))
+  for (const name of ['town', 'station', 'school', 'train']) assets[name] = townImages.load(photoURL(name), !cutouts.includes(name))
   for (const name of townTextures) texture(name, townImages)
   for (const name of landscapeTextures) texture(name, landscape)
+  // Known from the start, so that they can be sent before the walls are built.
+  for (const name of photographs) {
+    assets[name].colorSpace = T.SRGBColorSpace
+    assets[name].anisotropy = 8
+  }
   const grass = landscape.load(asset(texturePath('ground')))
   const coast = landscape.load(asset('geo/shore.png'))
   const cover = landscape.load(asset('geo/cover.png'))
@@ -215,9 +222,18 @@ export async function createWorld(canvas, townData, progress) {
   yardGrade(raw, H, roads)
   const easternTracks = roadIndex(data.roads.filter(([line]) => woodlandRoad(line)))
   const streams = channels(data, H, roads)
+  await breathe()
   const tracks = snowTracks()
   const shade = treeShade()
   const tiles = turf(scene, raw, grass, season, assets, cover, streams, data.infill, tracks, shade)
+  // In each pause from here on, send the graphics card one picture that is
+  // ready. Two are for the shelves of a shop that is furnished later on.
+  const shelved = [assets.lemonade, assets.korochki]
+  function rest() {
+    if (!small) images.uploadSome(renderer, shelved, 1)
+    return breathe()
+  }
+  await rest()
   const levels = waterLevels(data.lakes)
   const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight, camera, climate.fires)
   const materials = outdoorMaterials(climate)
@@ -238,8 +254,9 @@ export async function createWorld(canvas, townData, progress) {
   const works = approaches(data, H),
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  await rest()
   const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updateStairs, rooms, stairHeight, rocks, pondRocks, roof } = town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updateStairs, rooms, stairHeight, rocks, pondRocks, roof } = await town(
     scene,
     data,
     H,
@@ -250,8 +267,11 @@ export async function createWorld(canvas, townData, progress) {
     plants,
     overcast,
     streams.shoreHeight,
+    rest,
   )
+  await rest()
   if (!small) prepareFacades(renderer, scene)
+  await rest()
   // Most programs are known by now. Let them compile during the planting.
   if (parallel) {
     scene.traverse(object => {
@@ -262,11 +282,13 @@ export async function createWorld(canvas, townData, progress) {
     renderer.compile(scene, camera)
     gl.flush()
   }
+  await rest()
   banks(streams, H, roads, plants, rocks)
   // Granite variants are seeded in insertion order. Keep the existing banks unchanged.
   rocks.push(...pondRocks)
   const gardenPond = findPond(data.lakes)
   const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
+  await rest()
   const crags = cragPlan([...(data.crags ?? []), ...scarpFaces(H), ...ledgeFaces], H, roads.blocked)
   const cliffs = cragMeshes(scene, crags, season, assets)
   const cliffTop = (x, z) => crags.level(x, z, H(x, z))
@@ -275,10 +297,12 @@ export async function createWorld(canvas, townData, progress) {
   const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(),
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
       Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r))])
+  await rest()
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)
   const youngGrass = eastWood(scene, data, H, assets, plants, roads, season, overcast, small, breeze, (x, z) => cragLevel(x, z, H(x, z)))
   const showHike = hike(scene, H, assets, plants, roads, season, overcast)
+  await rest()
   const ofKind = (kind) => {
     const list = data.areas.filter(a => a[0] === kind).map(patch)
     return (x, z) => list.some(p => covers(p, x, z))
@@ -286,9 +310,6 @@ export async function createWorld(canvas, townData, progress) {
   const trackBerries = plantQuarryWood({ H, plants, marsh: ofKind(3), scrub: ofKind(2), blocked: (x, z, gap) => roads.blocked(x, z, null, gap) })
   await landscape.ready()
   await progress.stage('forest')
-  // The graphics card can prepare these during the planting. The two photos
-  // are for the shelves of a shop that is furnished later on.
-  if (!small) images.uploadSome(renderer, [assets.lemonade, assets.korochki])
   const surface = document.createElement('canvas')
   surface.width = surface.height = 1401
   // Read from memory. A canvas on the GPU would wait for every queued upload.
@@ -315,6 +336,7 @@ export async function createWorld(canvas, townData, progress) {
     return stationFloor(x, z, stairHeight(x, z, track))
   }
 
+  await rest()
   const lilies = waterLilies(scene, season, breeze, gardenPond, streams.railLake)
   walks.trim(plants.shrubs, 8)
   const { refreshTrees, prepareSeasons, bushes, woods } = forest(
@@ -342,11 +364,13 @@ export async function createWorld(canvas, townData, progress) {
       clearPatches(rows, stride)
     },
   }
+  await rest()
   cleared.trim(plants.meadow)
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, cleared)
   plants.heath = [...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop),
     ...heath([hollowHeath], null, H), ...heath([hikeHeath], null, H), ...trackBerries]
+  await rest()
   const patches = plantPatches(plants, roads, cleared, streams.inside)
   const atlas = plantAtlas()
   const wild = wildPlants(scene, patches, season, overcast, breeze, small, atlas)
@@ -381,6 +405,7 @@ export async function createWorld(canvas, townData, progress) {
     },
   })
   const showSnakes = snakeView(scene)
+  await rest()
   const insects = smallWings({
     heads: flowerHeads({ patches, painted: atlas.userData.heads, cards: plants.flowers, drawn: plants.flowerHeads, wild: forage, ground: floor,
       open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1) }),
@@ -400,10 +425,12 @@ export async function createWorld(canvas, townData, progress) {
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small)
   const showLightning = lightningView(scene, climate.lightning)
+  await rest()
   cullCells(scene)
   const limitHaze = hazeCells(scene)
   output.attach(scene, skipEmpty)
   renderer.setOpaqueSort(drawOrder(renderer))
+  await rest()
   const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw))
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const view = new T.Vector3(),
@@ -622,11 +649,13 @@ export async function createWorld(canvas, townData, progress) {
   }
   // Furnish the rooms and fill the pockets while the programs compile. Later
   // on, any of this would stop the walk for as long as it takes. A phone has
-  // less memory, so there each thing waits until it is needed. Do it all in one
-  // go: a pause here lasts until the graphics card has caught up.
+  // less memory, so there each thing waits until it is needed.
   const places = [], things = []
   if (!small) {
-    for (const furnish of [...rooms, cats.furnish]) places.push(...[furnish()].flat())
+    for (const furnish of [...rooms, cats.furnish]) {
+      places.push(...[furnish()].flat())
+      await rest()
+    }
     for (const furnish of [showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, showHearths.furnish, hands]) things.push(...[furnish()].flat())
   }
   await progress.stage('lights')

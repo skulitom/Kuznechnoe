@@ -243,7 +243,8 @@ class Batch {
   }
 }
 
-export function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H) {
+// `breathe` gives the page a turn between two parts of the town.
+export async function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H, breathe = () => {}) {
   const boxes = [],
     lamps = [],
     rods = [],
@@ -602,6 +603,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
         ])
       },
     })
+  await breathe()
   const roadLines = shore?.roads || data.roads
   const busLoop = kniLoop(roadLines)
   if (busLoop) strip(stationRoad, busLoop.line, 4.82, 0.079, 0x918e87, 5.65)
@@ -1105,6 +1107,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       for (let side of [-1, 1]) strip(roads, line, 0.12, 0.122, 0xeee5cd, 8, side * (w / 2 - 0.27))
     }
   }
+  await breathe()
   creekWorks({ frame, rod, apron, H, scene, assets, Batch, season })
   // Keep removable beach fittings out of year-round street batches.
   function fixtureGroup(build) {
@@ -1124,6 +1127,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     instances(new T.BoxGeometry(), boxes.splice(boxStart))
     instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(rodStart))
   }
+  await breathe()
   const railway = sidingDetails({
     rails: data.rails,
     beds: works.beds,
@@ -1176,6 +1180,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       }
     }
   }
+  await breathe()
   const petals = new Batch()
   const school = data.buildings.some(([id]) => id === schoolId)
   stadium({
@@ -1186,28 +1191,33 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       yubileynayaFence({ H, V, rod, net })
     }),
   })
+  await breathe()
   const updateGrocer = forecourt({
     frame, scene, H, rod, cable, solid, tops, assets, apron, footway, gravel, plants,
     Batch, surface, roadLookup, gravelProfile: profiles.get(gravel),
   })
   forkGarden({ plants, petals, H, roadLookup })
   turnLawn({ plants, petals, H, roadLookup })
+  await breathe()
   const berries = new Batch(), needles = new Batch()
   pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, boulder, plants, petals, berries, roadLookup })
   molodyozhnayaStreet({ H, V, frame, rod, cable, solid, apron, boulder, plants, petals, berries, roadLookup })
   yubileynayaStreet({ H, V, frame, rod, cable, solid, apron, plants, petals, berries, needles, roadLookup })
+  await breathe()
   houseOfCulture({
     frame, scene, H, roof, assets, season, rod, apron, solid, plants, asphalt, surface, Batch,
     gravel, strip, footway, roadLookup, petals,
   })
   postOffice({ data, frame, H, scene, rod, solid, tops, walls, plants, asphalt, surface, Batch })
   const shopGlass = new Batch()
+  await breathe()
   streetMarket({ frame, scene, H, rod, tops, asphalt, surface, Batch, glass: shopGlass, plants, petals })
   gagarinaCourt({ data, H, frame, strip, asphalt, apron, gravel, footway, rod, cable, solid, plants, roadLookup })
   const redWalls = new Batch()
   if (data.buildings.some(([id]) => id === towerId)) waterTower({ V, solid, brick: redWalls, boulder, plants, petals, roadLookup, H })
   const annexe = data.buildings.find(([id]) => id === annexeId)
   if (annexe) schoolAnnexe(annexe[1], { H, frame, brick: redWalls, solid, tops, rod, Color: T.Color })
+  await breathe()
   const updateSunShop = sunShop({ brick: redWalls, glass: shopGlass, frame, rod, H, tops, scene, solid, surface, assets, Batch, season, apron })
   shopYard({ frame, rod, H, scene, surface, assets, Batch, season, plants, cable })
   // The central and northern courts share the same two material batches.
@@ -1222,12 +1232,16 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       sheets.cover(a, b, c, tint)
     },
   }
+  await breathe()
   transformerHouses(data.buildings, { garageBatches, H, frame, rod, solid, scene, Batch, surface, apron })
   yubileynayaYards({ buildings: data.buildings, H, frame, rod, solid, tops, garageBatches, scene, surface, season, Batch, plants })
+  await breathe()
   hospital({ data, frame, H, scene, rod, cable, solid, tops, plants, asphalt, surface, season, Batch })
   restHouse({ data, frame, H, scene, rod, solid, tops, plants, petals, asphalt, surface, season, Batch })
+  await breathe()
   const updateMilka = milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plants, cover: garageBatches.cover, boulder, surface, season, Batch })
   fireStation({ data, frame, H, scene, rod, cable, solid, tops, plants, petals, asphalt, paint, surface, season, Batch })
+  await breathe()
   tsentralnaya({ data, frame, H, roadLookup, scene, rod, cable, solid, tops, plants, petals, asphalt, surface, season, Batch })
   const yardRooms = [[everestId, everestRoom], [groceryId, gastronomRoom]].filter(([shop]) => data.buildings.some(([id]) => id === shop)).map(([, open]) => open({ scene, frame, surface, Batch }))
   pineRoadside({ data, frame, H, scene, rod, solid, tops, plants, petals, surface, season, Batch })
@@ -1238,6 +1252,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     strip(downhill, muddyTrack, 3.2, 0.066, 0xa3917f, 4.4)
     strip(downhill, porchTrack, 3.1, 0.066, 0xa89a88, 4.4)
   }
+  await breathe()
   westRoad({
     garageBatches,
     tops,
@@ -1267,6 +1282,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     data,
     Batch,
   })
+  await breathe()
   const updateTrain = buildPlatform({ frame, H, roof, scene, assets, apron, rod, cable, solid, plants, Batch, surface, season })
   levelCrossing({ data, frame, H, rod, cable, solid, tops, apron, asphalt, roads, gravel, plants })
   for (const [path, width] of yardTracks)
@@ -1289,6 +1305,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     asphalt,
     roadLookup,
   })
+  await breathe()
   fountainCourt({ scene, frame, assets, solid, cable, asphalt, H, Batch, surface, season, plants })
   const { floor: garageFloor, finish: finishGarages } = garageLane({
     data,
@@ -1306,6 +1323,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     assets,
   })
   for (const path of pondPaths) strip(footway, path, 1.69, 0.039, 0xad987e, 2.34)
+  await breathe()
   const boardMap = allotments({
     asphalt,
     garageBatches,
@@ -1330,6 +1348,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   })
 
   for (const [line, width] of shopWalks) strip(footway, line, width, 0.044, 0xb29983, 3.1)
+  await breathe()
   const updateMarket = pyaterochka({
     scene,
     assets,
@@ -1347,6 +1366,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     cable,
     plants,
   })
+  await breathe()
   churchApproach({ H, strip, roseRoad, rocks, scene, season, Batch })
   shopVerges({ H, plants, roadLookup })
   wingGround({ H, strip, gravel, apron, plants, rod, frame, roadLookup, cable })
@@ -1365,12 +1385,14 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     cable,
     roadLookup,
   })
+  await breathe()
   townEntrance({ frame, H, rod, solid, tops, scene, Batch, surface, plants, asphalt, apron, strip })
   const pondRocks = []
   forestPond({ H, plants, frame, rod, cable, rocks: pondRocks, roadLookup })
   mastRoad({ frame, H, rod, tops, plants, asphalt, strip, gravel, garageBatches, brick: redWalls, cable })
   const yard = new Batch()
   stationYard({ garageBatches, frame, H, rod, cable, solid, tops, yard, plants, roadLookup })
+  await breathe()
   const gardenBoxes = boxes.length, gardenRods = rods.length
   crossingYard({ frame, H, rod, solid, plants, garageBatches, roadLookup }, data.buildings)
   zelyonaya({ frame, H, rod, cable, solid, tops, plants, garageBatches, strip, gravel })
@@ -1379,11 +1401,13 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     railBend({ frame, H, rod, cable, solid, tops, plants, garageBatches, roadLookup, asphalt, Batch, scene, surface })
   instances(new T.BoxGeometry(), boxes.splice(gardenBoxes))
   instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(gardenRods))
+  await breathe()
   finishGarages()
   garageBatches.boards.finish(scene, boardMap, {}, true)
   sheets.finish(scene, assets, season)
   forestShoulders({ scene, H: shoreHeight, plants, roads: data.roads, Batch, assets, frame, rod, cable })
   walks.draw({ scene, H, Batch, assets, season })
+  await breathe()
   const joins = paths.junctions(edges.paved)
   trimJunctions(joins, plants)
   const corners = roadCorners(paths.nodes.values(), edges.paved, paths.beside)
@@ -1392,6 +1416,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   edges.draw({ scene, H, Batch, assets, season, plants })
   cornerSurface(corners, { scene, H, Batch, assets, season })
   junctionSurface(joins, { scene, H, Batch, assets, season })
+  await breathe()
   // Paving already follows the terrain with a physical height offset.
   // A slope bias drags it in front of contact shadows at grazing angles.
   const flat = { polygonOffset: true, polygonOffsetUnits: -1 }
@@ -1695,6 +1720,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
         pondGravel(s, assets, batch === downhill ? 'through' : 'branch')
     }
   }
+  await breathe()
   const verges = roads.finish(
     scene,
     surface(256, 256, (c, w, h) => {
@@ -1782,6 +1808,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   })
   trail.visible = thread.visible = false
 
+  await breathe()
   // Transmission corridors, lattice pylons and the Kuznechnaya yard.
   const steel = 0x747875
   function tower(x, z, y, ang, rise) {
@@ -1847,6 +1874,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
       prev = pins
     }
   }
+  await breathe()
   roadsidePosts(scene, data.roads, H, frame, rod, surface)
   // Retain the town's seeded details after replacing the polygon-edge rocks.
   for (const [k, path] of data.areas)
@@ -1882,9 +1910,11 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   }
   // Preserve the procedural seed after retiring the old ring of fourteen rocks.
   for (let k = 0; k < 14; k++) rand()
+  await breathe()
   const wind = stonemason({ scene, frame, H, rod, assets, season, plants, solid, Batch, apron, surface })
   avenue({ roads: data.roads, lookup: roadLookup, H, plants, rod, frame })
   crossingDetails({ solid, plants, paths: works.paths, handrails: works.handrails, frame, rod, cable, H, tops, season, assets, scene, Batch })
+  await breathe()
   const { height: residentialHeight, updateShops: updateFronts, rooms: fronts } = residences({
     redWalls,
     season,
@@ -1900,10 +1930,12 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
     surface,
     assets,
   })
+  await breathe()
   finishBrickwork(redWalls, scene, surface, assets)
   const concrete = assets.concrete_wall_004
   const updateStairs = stairwell(scene, surface, !!shop)
   const updateOffice = stationBuilding({ frame, scene, H, assets, rod, cable, apron: new Batch(), season, plants,surface })
+  await breathe()
   const plaza = apron.finish(scene, concrete, flat)
   plaza.material.userData.pavement = true
   plaza.material.onBeforeCompile = (s) => {
@@ -1947,6 +1979,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
   })
   markings.finish(scene, null, flat).material.userData.pavement = true
   parish({ scene, frame, rod, cable, tops, H, assets, season, Batch, overcast, plants, roadLookup })
+  await breathe()
   solid.finish(scene, null, {}, true).material.userData.streetObjects = true
   walls.finish(scene, facade(assets.concrete_wall_004.image), {}, true)
   const roofs = tops.finish(scene, null, {}, true)
@@ -1959,6 +1992,7 @@ export function town(scene, data, H, season, assets, roadLookup, works, plants, 
         '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.77,.79),season.z*.93);',
       )
   }
+  await breathe()
   instances(new T.BoxGeometry(), boxes)
   instances(new T.CylinderGeometry(1, 1, 1, 6), rods)
   const g = new T.BufferGeometry()

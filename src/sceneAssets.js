@@ -12,6 +12,11 @@ export const landscapeTextures = [
   'forrest_ground_01', 'spruces', 'rock_pitted_mossy', 'rock_pitted_mossy_n', 'lichen_rock',
 ]
 
+// The painters cut pieces out of these. The graphics card never needs them.
+export const cutouts = ['school', 'spruces']
+// Photographs of houses and trains, laid over the walls as they are.
+export const photographs = ['town', 'station', 'train', ...townTextures.filter(name => !['concrete_wall_004', 'foliage', 'concrete_moss'].includes(name))]
+
 export function texturePath(name, packed = import.meta.env?.PROD) {
   const path = name === 'ground' ? 'geo/ground' : 'textures/' + name
   if (packed && name !== 'pioner13') return path + '.webp'

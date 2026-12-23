@@ -99,7 +99,7 @@ export function pictures(most = 0, watch = file => file) {
   function batch() {
     const files = []
     let failed
-    function load(url) {
+    function load(url, sent = true) {
       const texture = new T.Texture(), image = new Image()
       const file = fetch(url, { priority: 'low' }).then(async response => {
         if (!response.ok) throw new Error(response.status)
@@ -112,7 +112,7 @@ export function pictures(most = 0, watch = file => file) {
         texture.image = image
         texture.needsUpdate = true
         const size = image.naturalWidth * image.naturalHeight / 1e6
-        if (!most) return
+        if (!most || !sent) return
         const picture = { texture, size, bitmap: decode(blob, size) }
         picture.bitmap.then(bitmap => { picture.decoded = bitmap })
         queue.push(picture)
@@ -142,8 +142,8 @@ export function pictures(most = 0, watch = file => file) {
 
   // Hand over what is decoded so far, and make room for the rest. Leave out
   // the pictures whose materials come later.
-  function uploadSome(renderer, later = []) {
-    for (const picture of queue.filter(p => p.decoded && !later.includes(p.texture))) {
+  function uploadSome(renderer, later = [], most = Infinity) {
+    for (const picture of queue.filter(p => p.decoded && !later.includes(p.texture)).slice(0, most)) {
       queue.splice(queue.indexOf(picture), 1)
       send(renderer, picture, picture.decoded)
     }

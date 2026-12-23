@@ -222,3 +222,21 @@ test('early uploads make room, and a texture whose settings change is sent again
   assert.deepEqual(sent, ['a', 'b', 'later', 'c'])
   assert.deepEqual([a, b, later, c].map((x, i) => x.version - versions[i]), [1, 0, 0, 0])
 })
+
+test('one picture goes over in a pause, and one that is only cut out is never sent', async t => {
+  const { decoding, sent, renderer, settle } = browser(t, { a: 5, cut: 5, b: 5 })
+  const images = pictures(72), batch = images.batch()
+  const [, cut] = [batch.load('a'), batch.load('cut', false), batch.load('b')]
+  await batch.ready()
+  await settle()
+  assert.deepEqual(decoding.map(d => d.url), ['a', 'b'])
+  for (const each of decoding.splice(0)) each.finish()
+  await settle()
+  images.uploadSome(renderer, [], 1)
+  assert.deepEqual(sent, ['a'])
+  images.uploadSome(renderer, [], 1)
+  assert.deepEqual(sent, ['a', 'b'])
+  await images.upload(renderer)
+  assert.deepEqual(sent, ['a', 'b'])
+  assert.ok(cut.image.naturalWidth, 'the page can still draw from it')
+})

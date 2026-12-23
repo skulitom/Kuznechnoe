@@ -316,7 +316,8 @@ export const marksPaint = surface => away(surface, 'marksPaint')(...marksSheet, 
   const cones = new Map()
   function cone(colour) {
     if (!cones.has(colour)) {
-      const sheet = spare(64, 64), g = sheet.getContext('2d'), fade = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+      // Without this a worker asks the graphics card, and waits until the page has time to answer.
+      const sheet = spare(64, 64), g = sheet.getContext('2d', { willReadFrequently: true }), fade = g.createRadialGradient(32, 32, 0, 32, 32, 32)
       const [red, green, blue] = [1, 3, 5].map(i => parseInt(colour.slice(i, i + 2), 16))
       for (const [at, alpha] of [[0, 1], [0.34, 0.92], [0.5, 0.42], [0.7, 0.1], [1, 0]]) fade.addColorStop(at, `rgba(${red},${green},${blue},${alpha})`)
       g.fillStyle = fade

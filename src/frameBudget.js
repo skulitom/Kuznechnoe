@@ -6,6 +6,21 @@ const spareTime = () => new Promise(resolve => {
   else setTimeout(resolve, 0)
 })
 
+// Let everybody else have a turn between two pieces of loading work: finished
+// pictures from the workers, the moving bar and the browser itself. A timer
+// would wait at least four milliseconds each time.
+let door
+const waiting = []
+export const breathe = () => new Promise(resolve => {
+  if (typeof MessageChannel !== 'function') return void setTimeout(resolve)
+  if (!door) {
+    door = new MessageChannel()
+    door.port1.onmessage = () => waiting.shift()()
+  }
+  waiting.push(resolve)
+  door.port2.postMessage(0)
+})
+
 // Do long work in short batches, with input and drawing in between.
 export async function inSlices(steps) {
   while (true) {
