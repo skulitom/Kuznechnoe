@@ -66,7 +66,7 @@ import { creekStones, creekWood, groveBox } from './creekWood.js'
 import { reedCanopy } from './railReeds.js'
 import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
-import { groundCrew } from './groundCrew.js'
+import { groundCrew, groundWorker } from './groundCrew.js'
 import { graniteField } from './granite.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
 import { ridgeCulling } from './ridgeCulling.js'
@@ -181,7 +181,10 @@ export async function createWorld(canvas, townData, progress) {
   scene.matrixAutoUpdate = false
   const drawNear = skipStill(scene)
   skipHidden(camera)
-  const geography = Promise.all([townData, binary('height'), binary('trees'), binary('stonemason'), binary('far')].map(progress.fetching))
+  const geography = Promise.all([townData, binary('height'), binary('far')].map(progress.fetching))
+  // The land can take shape before these two are here.
+  const [statue, woodland] = [binary('stonemason'), binary('trees')].map(progress.fetching)
+  for (const file of [statue, woodland]) file.catch(() => {})
   // Start downloads in dependency order. The page's painters need the pixels
   // of three pictures. Everything else only needs handles until the first
   // frame, so keep loading it while the town is being built.
@@ -192,6 +195,7 @@ export async function createWorld(canvas, townData, progress) {
   // Drawing without a graphics card keeps every core busy as it is.
   const alone = software || !!window.bundledAssets
   const painting = alone ? null : paintShop()
+  const digger = alone ? null : groundWorker()
   paintWith(painting)
   const assets = {}
   // The ground is in every view, but a phone only takes those photographs of
@@ -204,10 +208,14 @@ export async function createWorld(canvas, townData, progress) {
     assets[name] = tex
   }
   for (const name of townTextures) if (paints.includes(name)) texture(name, sources)
+  // The planting works with the pixels of these three, so they come before the rest.
+  texture('spruces', landscape)
+  texture('foliage', townImages)
+  assets.geology = landscape.load(asset(maskPath('geology')))
   for (const name of ['town', 'station', 'school', 'train'])
     assets[name] = (paints.includes(name) ? sources : townImages).load(asset(texturePath(name)), decoded(name))
-  for (const name of townTextures) if (!paints.includes(name)) texture(name, townImages)
-  for (const name of landscapeTextures) texture(name, landscape)
+  for (const name of townTextures) if (!assets[name]) texture(name, townImages)
+  for (const name of landscapeTextures) if (!assets[name]) texture(name, landscape)
   // Known from the start, so that they can be sent before the walls are built.
   for (const name of photographs) {
     assets[name].colorSpace = T.SRGBColorSpace
@@ -220,11 +228,9 @@ export async function createWorld(canvas, townData, progress) {
   const coast = landscape.load(asset(maskPath('shore')))
   const cover = landscape.load(asset(maskPath('cover')))
   assets.haul = landscape.load(asset(maskPath('haul')))
-  assets.geology = landscape.load(asset(maskPath('geology')))
   for (const name of ['lemonade', 'korochki']) assets[name] = landscape.load(asset('textures/' + name + '.jpg'), !small)
   foodPhotos(assets)
-  const [data, elevation, trees, stonemason, beyond] = await geography
-  assets.stonemason = stonemason
+  const [data, elevation, beyond] = await geography
   await progress.stage('terrain')
   const raw = new Int16Array(elevation)
   cutExcavation(raw)
@@ -275,7 +281,7 @@ export async function createWorld(canvas, townData, progress) {
   fitPonds(raw, data.lakes, roads)
   const easternTracks = roadIndex(data.roads.filter(([line]) => woodlandRoad(line)))
   const streams = channels(data, H, roads)
-  const ground = groundCrew(data, paved, raw, streams, alone ? null : undefined)
+  const ground = groundCrew(data, paved, raw, streams, digger && (() => digger))
   await breathe()
   const tracks = trackTexture(painting)
   const shade = treeShade()
@@ -319,6 +325,7 @@ export async function createWorld(canvas, townData, progress) {
   // Without the workers the page paints from all of these photographs itself.
   await sources.ready()
   if (alone) await townImages.ready()
+  assets.stonemason = await statue
   await progress.stage('town')
   await painting?.ready()
   const works = approaches(data, H),
@@ -395,8 +402,9 @@ export async function createWorld(canvas, townData, progress) {
     return (x, z) => list.some(p => covers(p, x, z))
   }
   const trackBerries = plantQuarryWood({ H, plants, marsh: ofKind(3), scrub: ofKind(2), blocked: (x, z, gap) => roads.blocked(x, z, null, gap) })
-  await townImages.ready()
-  await landscape.ready()
+  // Others may still be on their way.
+  if (alone) await landscape.ready()
+  else await Promise.all(['spruces', 'foliage', 'geology'].map(name => assets[name].userData.file))
   await progress.stage('forest')
   lay(await ground.now())
   const surface = document.createElement('canvas')
@@ -446,7 +454,7 @@ export async function createWorld(canvas, townData, progress) {
   for (const tree of greens.trees) plants.trees.push(tree)
   const pathClose = (x, z, gap) => roads.blocked(x, z, null, gap)
   wetWood(wetland, H, pathClose, plants)
-  const survey = new Uint16Array(trees), standing = plants.trees.filter(([x, z, h]) => h > 2 && x > groveBox[0] && x < groveBox[2] && z > groveBox[1] && z < groveBox[3])
+  const trees = await woodland, survey = new Uint16Array(trees), standing = plants.trees.filter(([x, z, h]) => h > 2 && x > groveBox[0] && x < groveBox[2] && z > groveBox[1] && z < groveBox[3])
   for (let i = 0; i < survey.length; i += 3) {
     const x = survey[i] / 10 - 2800, z = survey[i + 1] / 10 - 2800
     if (x > groveBox[0] && x < groveBox[2] && z > groveBox[1] && z < groveBox[3] && survey[i + 2] & 255) standing.push([x, z])
@@ -835,6 +843,8 @@ export async function createWorld(canvas, townData, progress) {
     for (const furnish of [showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, showHearths.furnish, hands]) things.push(...[furnish()].flat())
   }
   await progress.stage('lights')
+  await townImages.ready()
+  await landscape.ready()
   await images.upload(renderer)
   await painting?.done()
   // The page has things of its own to do while the last programs compile. It

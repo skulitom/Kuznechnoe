@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite'
-import { firstFiles, packedPictures } from './tools/pagesAssets.mjs'
+import { firstFiles, markFiles, packedPictures } from './tools/pagesAssets.mjs'
 
 // Without knowing which parts of the photographs the walls show, publish whole ones.
 async function upToDate() {
@@ -20,10 +20,10 @@ export default defineConfig(async ({ command }) => {
     plugins: [{
       name: 'pack-landscape',
       apply: 'build',
-      transformIndexHtml: () => firstFiles(packed).map(href => ({ tag: 'link', attrs: { rel: 'preload', as: 'fetch', crossorigin: '', href: './' + href }, injectTo: 'head' })),
       async writeBundle({ dir }) {
         const { pagesAssets } = await import('./tools/pagesAssets.mjs')
         await pagesAssets(dir, packed)
+        await markFiles(dir, firstFiles(packed))
       },
     }],
     // Keep the offline editions self-contained while delaying module evaluation.
