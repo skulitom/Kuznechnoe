@@ -12,6 +12,7 @@ import { partySize } from './partyPlayers.js'
 import { tremor } from './quarry.js'
 import { seatView } from './seating.js'
 import { television } from './television.js'
+import { monitorGlass } from './computer.js'
 import { atmosphere, lightScene, outdoorMaterials, skyUpdates } from './atmosphere.js'
 import { precipitation } from './precipitation.js'
 import { snowTracks } from './lakeWinter.js'
@@ -433,7 +434,7 @@ export async function createWorld(canvas, townData, progress) {
       }
     }
   }
-  const tv = television(scene, camera), visitors = []
+  const tv = television(scene, camera), monitor = monitorGlass(scene), visitors = []
   let showWave, showPoints, showSplash, showGrip, stampWild, burned, drawnAt = 0
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   // What is seen at a spot on the screen, or in the middle of the view.
@@ -643,6 +644,7 @@ export async function createWorld(canvas, townData, progress) {
     snakes,
     insects,
     tv,
+    monitor,
     ship,
     spray,
     forage,

@@ -3008,7 +3008,7 @@ import { textileCells } from '../src/flatTextiles.js'
 import { tileCells } from '../src/flatTiles.js'
 import { batch } from '../src/shopBatch.js'
 import { panelBlocks } from '../src/panelBlocks.js'
-import { blockedByVisitor, loopOffset, nearTV, picture, tvProjection } from '../src/television.js'
+import { blockedByVisitor, loopOffset, nearTV, onGlass, picture, tvProjection } from '../src/television.js'
 import { apartment } from '../src/apartment.js'
 import { stairwell } from '../src/stairwell.js'
 import {
@@ -3517,10 +3517,19 @@ test('the in-world TV follows the actual walking lens from either side of the ca
       assert.ok(Math.abs(pixel.x - (corner.x + 1) * w / 2) < 0.01)
       assert.ok(Math.abs(pixel.y - (1 - corner.y) * h / 2) < 0.01)
     }
+    assert.ok(onGlass(projection, w, h, false) && onGlass(projection, w, h, true))
     camera.rotateY(Math.PI)
     camera.updateMatrixWorld()
     assert.equal(tvProjection(camera, w, h), undefined)
   }
+})
+
+test('the programme returns to the glass a little later than it leaves it', () => {
+  const shift = x => new THREE.Matrix4().makeTranslation(x, 0, 0)
+  assert.ok(!onGlass(undefined, 1000, 800, false))
+  assert.ok(onGlass(shift(300), 1000, 800, true))
+  assert.ok(onGlass(shift(-310), 1000, 800, false) && !onGlass(shift(-310), 1000, 800, true))
+  assert.ok(!onGlass(shift(-330), 1000, 800, false) && !onGlass(shift(690), 1000, 800, false))
 })
 
 test('a friend crossing the view hides the embedded player until the line of sight clears', () => {

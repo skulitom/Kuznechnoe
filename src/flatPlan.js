@@ -179,6 +179,8 @@ export const screen = {
   width: 0.416,
   height: 0.312,
 }
+// The glass of the monitor on the desk, tipped a little towards the chair.
+export const monitor = { x: 4.66, y: 1.1, d: -3.944, width: 0.37, height: 0.295, lean: 0.06 }
 
 function near({ vertical, at, a, b }, x, d) {
   const u = vertical ? d : x

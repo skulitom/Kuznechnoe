@@ -71,6 +71,7 @@ export function controlSheet({ icon, touch, mode }) {
     tr('Ракеты, огни и петарды бесплатно лежат на втором этаже «Солнышка».', 'Rockets, sparklers and firecrackers are free upstairs at Solnishko.'),
     tr('В магазинах можно купить еду и напитки: посмотрите на полку, потом съешьте или выпейте покупку где угодно.', 'You can buy food and drinks in the shops: look at a shelf, then eat or drink wherever you like.'),
     tr('Крупу, пельмени, чай и овощи приготовьте на плите в квартире: дом Новостроек, 4. Колбасой и рыбой угостите кошку.', 'Cook grains, pelmeni, tea and vegetables on the stove in the flat at 4 Novostroyek. Share sausage and fish with a cat.'),
+    tr('В той же квартире работают телевизор и компьютер: порисуйте или сыграйте в «Сапёра».', 'The TV and the computer in the same flat both work: draw a picture or play Minesweeper.'),
     tr('Всё, что в руке, можно бросить другу: он поднимет.', 'Whatever is in your hand can be thrown to a friend, who can pick it up.'),
     tr('На пляже Окунёвки есть турник: повисните и подтягивайтесь. Сделайте шаг, чтобы отпустить.', 'There are pull-up bars on Okunovka beach. Hang on and pull yourself up, then take a step to let go.'),
     tr('Зимой посмотрите на снег у ног и слепите снежок.', 'In winter, look at the snow by your feet to make a snowball.'),
