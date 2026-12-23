@@ -60,6 +60,14 @@ if __name__ == "__main__":
     if "--ground" in sys.argv:
         height = flatten(height)
         np.rint(height * 100).astype("<i2").tofile(out / "height.bin")
+    # Beside the garden streets the game takes further crowns off the ground. They stand as trees here.
+    grade = (
+        "const fs = await import('node:fs'), { gradeGardens } = await import('./src/gardenStreetsPlan.js');"
+        "const file = fs.readFileSync('public/geo/height.bin'), raw = new Int16Array(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));"
+        "gradeGardens(raw, JSON.parse(fs.readFileSync('public/geo/town.json')).lakes); fs.writeSync(1, Buffer.from(raw.buffer))"
+    )
+    graded = subprocess.run(["node", "--input-type=module", "-e", grade], capture_output=True, check=True).stdout
+    height = np.frombuffer(graded, "<i2").reshape(1401, 1401) / 100
     crowns = np.nan_to_num(canopy(cache, height))
     code = "import('./src/outskirts.js').then(m => console.log(JSON.stringify(m.ways)))"
     ways = json.loads(subprocess.run(["node", "-e", code], capture_output=True, check=True, text=True).stdout)

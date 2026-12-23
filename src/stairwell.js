@@ -374,7 +374,12 @@ function movingDoor(hall, map) {
     else {
       // The warm timber lining, raised mouldings and locks travel with
       // the steel leaf. The frame and outward sweep stay on the landing.
-      leaf.box(-0.5, 1.05, 0.036, 0.965, 2.055, 0.009, 0x86492f)
+      leaf.box(-0.5, 1.05, 0.036, 0.965, 2.055, 0.009, 0x8f5135)
+      // Bands and pores of the veneer.
+      for (let i = 0; i < 30; i++) {
+        const w = 0.006 + 0.03 * Math.abs(Math.sin(i * 2.3)), x = -0.975 + 0.95 * ((i * 0.618) % 1)
+        leaf.box(Math.max(-0.978 + w / 2, x), 1.05, 0.0404 + i * 0.00001, w, 2.05, 0.0006, [0x8a4d32, 0x935539, 0x8d5034][i % 3])
+      }
       // A tall panel with an arched head, a bowl at its foot and scooped
       // corners. The lower panel dips along its top to follow the bowl.
       const l = -0.8, r = -0.2, q = 0.062, m = -0.5
@@ -398,7 +403,12 @@ function movingDoor(hall, map) {
     }
     leaf.box(-0.875, 0.947, 0.045 * s, 0.056, 0.23, 0.02, s < 0 ? 0xad8a55 : 0x39302d)
     leaf.box(-0.875, 0.99, 0.073 * s, 0.027, 0.03, 0.062, iron)
-    leaf.box(-0.819, 0.99, 0.102 * s, 0.145, 0.028, 0.03, s < 0 ? 0xe1b677 : 0x4a413d)
+    if (s < 0) leaf.box(-0.819, 0.99, -0.102, 0.145, 0.028, 0.03, 0xe1b677)
+    else {
+      // The lever inside is a thin curve with a turned-up end.
+      const bow = [[-0.876, 0.99], [-0.845, 1.003], [-0.808, 0.998], [-0.775, 0.984], [-0.748, 0.982]]
+      for (let i = 1; i < bow.length; i++) leaf.rod([...bow[i - 1], 0.104], [...bow[i], 0.104], 0.0085, 0x8d8982)
+    }
     leaf.rod([-0.5, 1.51, 0], [-0.5, 1.51, 0.053 * s], s < 0 ? 0.021 : 0.011, s < 0 ? 0xc8a05b : 0x6f747a)
   }
   leaf.finish()

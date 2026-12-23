@@ -3,10 +3,11 @@
 // a street are open, with some room beside them to step in among the trees.
 import { streetLine } from './streetLine.js'
 import { oldWest, trailEnd, westward } from './hikePlan.js'
+import { shorePath, streets, woodPath } from './gardenStreetsPlan.js'
 
 export const oldSouth = 1950, oldNorth = -2475, oldEast = 2140
 // The terrain ends at 2800 m. Stay a few steps away from it.
-export const bounds = { west: trailEnd, east: oldEast, north: -2786, south: 2786 }
+export const bounds = { west: trailEnd, east: 2786, north: -2786, south: 2786 }
 
 // [points of the map, half width]. The first point lies inside the old rectangle or on another way.
 const southWays = [
@@ -41,8 +42,14 @@ const northWays = [
   [[[-944, -2791.2], [-970.5, -2777.6], [-996.9, -2767], [-1011.3, -2761.1]], 24],
   [[[-857.1, -2772], [-944, -2776]], 14],
 ]
-export const ways = { south: southWays, north: northWays }
-const reach = [...southWays, ...northWays].map(([points, half]) => {
+// The garden streets in the south-east. The path along the lake and the one through the wood are estimates.
+const { central, beryozovaya, klenovaya, kalinovaya, lesnaya, centralEast, spur } = streets
+const eastWays = [
+  [shorePath, 9], [[shorePath.at(-1), central[0]], 9], [central, 38], [centralEast, 38], [spur, 16], [beryozovaya, 30], [klenovaya, 34], [kalinovaya, 34], [lesnaya, 30],
+  [[[2293, 2712], [2322, 2694], [2350, 2684]], 26], [[[2071, 2716], [2058, 2745], [2048, 2754]], 14], [[[2107, 2762], [2084, 2786]], 12], [woodPath, 9],
+]
+export const ways = { south: southWays, north: northWays, east: eastWays }
+const reach = Object.values(ways).flat().map(([points, half]) => {
   const xs = points.map(p => p[0]), zs = points.map(p => p[1])
   return { ...streetLine(points), half, west: Math.min(...xs) - half, east: Math.max(...xs) + half, north: Math.min(...zs) - half, south: Math.max(...zs) + half }
 })
@@ -56,7 +63,7 @@ const outward = (x, z) => reach.some(({ along, length, half, west, east, north, 
 export function openGround(x, z) {
   if (x < bounds.west || x > bounds.east || z < bounds.north || z > bounds.south) return false
   if (x < oldWest) return westward(x, z)
-  return (z >= oldNorth && z <= oldSouth) || outward(x, z)
+  return (x <= oldEast && z >= oldNorth && z <= oldSouth) || outward(x, z)
 }
 
 // Outlines of all of it, for the map. They overlap.
