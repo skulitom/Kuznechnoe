@@ -752,10 +752,11 @@ export function trailWalker(reduced = false, own = false) {
     previous = p
     if (measured) root.matrixWorldNeedsUpdate = true
     measured = false
-    // Don't draw the rider's boots through the supporting player's eyes.
+    // Don't draw the rider's boots through the supporting player's eyes. On a
+    // short bench two people sit half a metre apart and still see each other.
     root.visible = !camera || (p.onShoulders
       ? Math.hypot(camera.x - pos.x, camera.z - pos.z) > 0.75
-      : camera.riding || Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > 0.55)
+      : camera.riding || Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > (seated ? .45 : .55))
   }
   return { root, update, touch, wear, fluff,
     fling() { if (!reduced) flung = 0 } }
