@@ -1653,12 +1653,12 @@ function syncDoor() {
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
   } else if (plant || burs) {
     const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : plant.food ? tr('Сорвать ', 'Pick a ') + tr(...food(plant.food).ask) : {
-      strawberry: tr('Сорвать землянику', 'Pick a strawberry'), blueberry: tr('Собрать чернику', 'Pick blueberries'),
+      strawberry: tr('Сорвать землянику', 'Pick a strawberry'), blueberry: tr('Собрать чернику', 'Pick blueberries'), lingonberry: tr('Собрать бруснику', 'Pick lingonberries'),
       raspberry: tr('Сорвать малину', 'Pick a raspberry'), dandelion: tr('Сорвать одуванчик', 'Pick a dandelion'),
       burdock: tr('Оторвать репьи', 'Pull off burs'), branch: tr('Поднять палку', 'Pick up a stick'),
     }[plant.kind]
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, blueberry: Grape, dandelion: Flower, branch: FlameKindling, mushroom: Mushroom }[plant?.kind] ?? Leaf, 17) + name
+      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, lingonberry: Cherry, blueberry: Grape, dandelion: Flower, branch: FlameKindling, mushroom: Mushroom }[plant?.kind] ?? Leaf, 17) + name
   } else if (hearth) {
     const { act, count, need, id } = hearth
     const name = act === 'lay' ? tr('Сложить костёр', 'Build a campfire')

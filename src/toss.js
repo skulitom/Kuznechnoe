@@ -1,7 +1,7 @@
 import { eyeHeight } from './walk.js'
 import { binAhead } from './bins.js'
 import { count, food, isFood, isRest, left, roomFor, single } from './foodPlan.js'
-import { handful, isFind } from './foragePlan.js'
+import { handful, isFind, mouthful } from './foragePlan.js'
 import { heldItem } from './pocket.js'
 import { isCan } from './sprayPlan.js'
 import { isSkewer } from './firePlan.js'
@@ -199,7 +199,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     if (s.cracker) return s.crackerLit > 0 ? { k: s.cracker, lit: true } : !(s.crackerThrow < crackerTime) && bag.crackers(s.cracker) ? { k: s.cracker } : undefined
     if (s.finds) {
       if (!s[s.finds]) return
-      return { k: s.finds, ...(s.finds === 'blueberries' && { n: min(3, s.blueberries) }), ...(s.finds === 'clocks' ? { r: s.fluff } : s.finds === 'burs' && { r: s.burDry ? 1 : 0 }) }
+      return { k: s.finds, ...(mouthful[s.finds] > 1 && { n: min(mouthful[s.finds], s[s.finds]) }), ...(s.finds === 'clocks' ? { r: s.fluff } : s.finds === 'burs' && { r: s.burDry ? 1 : 0 }) }
     }
     if (s.food) return s.foodLeft ? { k: s.food, r: s.foodLeft, ...(isSkewer(s.food) && { t: s.toasts?.[s.food] ?? 0 }) } : undefined
     if (s.snowball) return { k: 'snowball' }

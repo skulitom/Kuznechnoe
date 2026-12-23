@@ -28,7 +28,7 @@ const most = id => isFood(id) ? food(id).portions : id === 'clocks' ? puffs : id
 const names = {
   rockets: ['ракету', 'rocket'], sparklers: ['бенгальский огонь', 'sparkler'], lens: ['бинокль', 'binoculars'], snowball: ['снежок', 'snowball'],
   petards: ['петарду', 'firecracker'], owls: ['петарду «Филин»', 'Eagle Owl banger'],
-  berries: ['землянику', 'strawberry'], blueberries: ['чернику', 'blueberries'], raspberries: ['малину', 'raspberry'],
+  berries: ['землянику', 'strawberry'], blueberries: ['чернику', 'blueberries'], raspberries: ['малину', 'raspberry'], lingonberries: ['бруснику', 'lingonberries'],
   burs: ['репей', 'bur'], clocks: ['одуванчик', 'dandelion'], sticks: ['палку', 'stick'],
 }
 export const askFor = id => isFood(id) ? food(id).ask : isCan(id) ? ['баллончик', 'spray can'] : names[id] ?? names.rockets

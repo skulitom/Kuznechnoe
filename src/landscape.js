@@ -1128,6 +1128,7 @@ export function forest(
   shade,
   breeze,
   drowned = () => false,
+  taken = () => false,
 ) {
   const geom = new T.InstancedBufferGeometry()
   geom.setAttribute(
@@ -1375,7 +1376,7 @@ export function forest(
   const clear = (x, z) => !drowned(x, z) && !roads.blocked(x, z, null, 0.54) && !onBendPaving(x, z, .58) && !exposed(x, z) && trackMargin(x, z) > .38
   const leavesInAir = driftingLeaves(scene, shade, geom.attributes, uniforms)
   shade.index(geom.attributes.base, geom.attributes.species, leavesInAir)
-  const updateDetail = nearbyTrees(scene, geom, shade, uniforms, branches, foliageGLSL, treeGround, clear, {
+  const updateDetail = nearbyTrees(scene, geom, shade, uniforms, branches, foliageGLSL, treeGround, (x, z) => !taken(x, z) && clear(x, z), {
     forestCount, range,
   })
   // Far away, each of them is a picture of the same solid tree.

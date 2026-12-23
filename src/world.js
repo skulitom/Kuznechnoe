@@ -85,6 +85,7 @@ import { fallenSticks } from './fallenSticks.js'
 import { stickView } from './stickModel.js'
 import { mushroomSpots, surveyWoods } from './mushroomPlan.js'
 import { mushroomView } from './mushroomModel.js'
+import { berrySpots, smallPlaces } from './berryPlan.js'
 import { campLogs, hearthView } from './hearthView.js'
 import { thickets } from './thickets.js'
 import { grassSnakes } from './snakes.js'
@@ -464,6 +465,8 @@ export async function createWorld(canvas, townData, progress) {
   const shops = openShops.filter(shop => data.buildings.some(([id]) => id === shop.id))
   for (const [line, width] of [...doorways, ...shops.flatMap(shop => shop.doorsteps)]) walks.keepClear(line, width)
   walks.trim(plants.shrubs, 8)
+  // No fern comes up where berries or mushrooms grow.
+  const smallGrowth = smallPlaces()
   const { refreshTrees, prepareSeasons, askViews, forgetViews, bushes, woods } = forest(
     scene,
     new Uint16Array(trees),
@@ -480,6 +483,7 @@ export async function createWorld(canvas, townData, progress) {
     shade,
     breeze,
     streams.inPond,
+    smallGrowth.has,
   )
   // Keep the tufts off the paths and out of the strawberries.
   const cleared = {
@@ -505,7 +509,7 @@ export async function createWorld(canvas, townData, progress) {
   const atlas = plantAtlas()
   const wild = wildPlants(scene, patches, season, overcast, breeze, small, atlas)
   const forage = wildSpots((x, z) => !trodden.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && !streams.inPond(x, z) && Math.abs(floor(x, z) - H(x, z)) < .4)
-  const showForage = forageView(scene, camera, forage, floor, season, breeze, small)
+  const showForage = forageView(scene, camera, forage, floor, season, breeze, small, (x, z, r) => lowBerries(x, z, r))
   const lakeAt = waterField(data.lakes)
   // Room for a campfire: soft level ground among the trees, away from roads,
   // water, tracks and houses.
@@ -520,27 +524,37 @@ export async function createWorld(canvas, townData, progress) {
   }
   const sticks = fallenSticks(woods, floor, (x, z) => !trodden.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
   const showSticks = stickView(scene, camera, sticks, floor, season, small)
-  // Mushrooms grow in the woods and not in anybody's yard, some of them always
-  // beside the trail to the ruins. The grass stays low round them.
+  // Mushrooms and berries grow in the woods and not in anybody's yard, some of
+  // the mushrooms always beside the trail to the ruins. The grass stays low round them.
   const glades = ruinsTrail.slice(1).map(([x, z], i) => {
     const [a, b] = ruinsTrail[i], t = (i % 4 < 2 ? 1.6 : -1.9) / Math.hypot(x - a, z - b)
     return [x + (z - b) * t, z - (x - a) * t]
   })
   const brush = thickets(bushes)
-  function mushroomSpot(x, z) {
+  function forestFloor(x, z) {
     if (trodden.blocked(x, z, null, .5) || trackMargin(x, z) < .38 || railLines.blocked(x, z, null, 2) || streams.inside(x, z, .3) || lakeAt(x, z) || exposed(x, z) || Math.abs(floor(x, z) - H(x, z)) > .3) return false
     if (woods.trunk(x, z, 9) > 9 || camps.some(([a, b]) => Math.hypot(a - x, b - z) < 3) || !houses(x - 12, z, x + 12, z) || !houses(x, z - 12, x, z + 12)) return false
     return !brush(x, z)
   }
-  const mushrooms = mushroomSpots(surveyWoods(new Uint16Array(trees)), floor, mushroomSpot, glades, ({ x, z }) => {
+  const everyTree = surveyWoods(new Uint16Array(trees))
+  const mushrooms = mushroomSpots(everyTree, floor, forestFloor, glades, ({ x, z }) => {
     grassVisibility.part(x, z, .5)
     partPlants(patches, x, z, .24)
+    smallGrowth.add(x, z, .45)
+  })
+  const lowBerries = berrySpots(everyTree, floor, forestFloor, (x, z) => !mushrooms(x, z, .4).length && !sticks(x, z, .45).length, (bushes, x, z) => {
+    grassVisibility.part(x, z, 1.5)
+    partPlants(patches, x, z, 1.3)
+    for (const p of bushes) smallGrowth.add(p.x, p.z, .3)
   })
   // Found well before they come into view, so that nobody sees the grass sink.
   let looked
   function lookAhead({ x, z }) {
     const here = Math.floor(x / 8) + ' ' + Math.floor(z / 8)
-    if (here !== looked) mushrooms(x, z, 46)
+    if (here !== looked) {
+      mushrooms(x, z, 46)
+      lowBerries(x, z, 46)
+    }
     looked = here
   }
   const showMushrooms = mushroomView(scene, camera, shade.centre, mushrooms, season, small)
@@ -874,7 +888,7 @@ export async function createWorld(canvas, townData, progress) {
     spray,
     forage,
     // What lies or grows about in the forest, near a place.
-    litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r)),
+    litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r), lowBerries(x, z, r)),
     woods,
     hearthSpot,
     surfaces: surfaces(scene),

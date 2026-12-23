@@ -9,7 +9,7 @@ import { cans, rattleBeat } from './sprayPlan.js'
 import { crackerIds, crackerKinds, strikeTime, throwTime } from './crackerPlan.js'
 import { findOrder } from './foragePlan.js'
 import { crackerModel, prop } from './crackerModel.js'
-import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, looseMaterial, raspberryGeometry, raspSize } from './forageModel.js'
+import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, lingonberryGeometry, lingonSize, looseMaterial, raspberryGeometry, raspSize } from './forageModel.js'
 import { eatTime, throwTime as tossTime } from './forage.js'
 import { flingTime } from './tossPlan.js'
 import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
@@ -312,8 +312,8 @@ export function findsHand(kind) {
     return hand
   }
   const pile = new T.Group()
-  const models = heap[kind].map(([x, y, z], i) => {
-    const [shape, size] = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize] }[kind] ?? []
+  const models = (heap[kind] ?? heap.blueberries).map(([x, y, z], i) => {
+    const [shape, size] = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize], lingonberries: [lingonberryGeometry, lingonSize] }[kind] ?? []
     const model = shape ? new T.Mesh(shape(), looseMaterial()) : burModel(false)
     if (shape) model.scale.setScalar(size)
     model.position.set(x, y, z)

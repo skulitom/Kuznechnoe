@@ -130,6 +130,7 @@ export const crops = {
   dandelion: { most: 3, bunch: 1, reach: 2.5, regrow: 150 },
   blueberry: { most: 9, bunch: 3, least: 2, reach: 2.5, regrow: 200 },
   raspberry: { most: 9, bunch: 1, least: 4, reach: 2.4, regrow: 200 },
+  lingonberry: { most: 9, bunch: 3, least: 2, reach: 2.5, regrow: 200 },
   // Dead sticks under the trees, for a campfire.
   branch: { most: 3, bunch: 1, reach: 2.6, regrow: 240 },
   // Each on its own, so the one in view is the one that is picked.
@@ -137,23 +138,24 @@ export const crops = {
 }
 // What each plant gives, and how much of it fits in one hand. Friends are told
 // the place in this list, so new finds go at the end.
-export const finds = { strawberry: 'berries', burdock: 'burs', dandelion: 'clocks', blueberry: 'blueberries', raspberry: 'raspberries', branch: 'sticks' }
+export const finds = { strawberry: 'berries', burdock: 'burs', dandelion: 'clocks', blueberry: 'blueberries', raspberry: 'raspberries', branch: 'sticks', lingonberry: 'lingonberries' }
 export const findIds = Object.values(finds)
 // The order in which they come out of the backpack: berries first.
-export const findOrder = ['berries', 'blueberries', 'raspberries', 'burs', 'clocks', 'sticks']
+export const findOrder = ['berries', 'blueberries', 'raspberries', 'lingonberries', 'burs', 'clocks', 'sticks']
 export const isFind = id => findIds.includes(id)
 // Far more than the hand shows, so nobody has to stop picking.
-export const handful = { berries: 99, burs: 99, clocks: 99, blueberries: 99, raspberries: 99, sticks: 30 }
+export const handful = { berries: 99, burs: 99, clocks: 99, blueberries: 99, raspberries: 99, lingonberries: 99, sticks: 30 }
 // How many go into the mouth at once.
-export const mouthful = { berries: 1, blueberries: 3, raspberries: 1 }
+export const mouthful = { berries: 1, blueberries: 3, raspberries: 1, lingonberries: 3 }
 
 // s.season runs from spring (0) to winter (3). All the berries flower in
-// spring and ripen in summer. Burs are green in summer. Then they dry out on
+// spring and ripen in summer, apart from the lingonberries, which are still
+// pale then and red in autumn. A few blueberries hold on until then. Burs are green in summer. Then they dry out on
 // the stalk and hang there until the new leaves come. Dandelions are mostly
 // yellow in spring, with a few white clocks, and all white in summer. Mushrooms
 // come up in summer, and the late ones join them in autumn.
-export const cropAt = (kind, season) => kind === 'branch' || (kind === 'mushroom' ? season === 1 || season === 2 : kind === 'dandelion' ? season < 2 : kind === 'burdock' ? season > 0 : season === 1)
-export const ripe = (p, season) => !cropAt(p.kind, season) || p.late && season < 2 ? 0 : p.kind === 'dandelion' && season === 0 ? p.crop & 1 : p.crop
+export const cropAt = (kind, season) => kind === 'branch' || (kind === 'mushroom' || kind === 'blueberry' ? season === 1 || season === 2 : kind === 'lingonberry' ? season === 2 : kind === 'dandelion' ? season < 2 : kind === 'burdock' ? season > 0 : season === 1)
+export const ripe = (p, season) => !cropAt(p.kind, season) || p.late && season < 2 ? 0 : p.kind === 'dandelion' && season === 0 ? p.crop & 1 : p.kind === 'blueberry' && season === 2 ? p.seed < .34 ? p.crop & 7 : 0 : p.crop
 export const dryBurs = season => season !== 1
 
 const hash = (x, z, k) => {
@@ -169,30 +171,30 @@ const beds = {
   dandelion: [dandelionPatches, 7, 6, 1.15, .88, .42],
   blueberry: [blueberryPatches, 9, 6, 1.24, .84, .44],
   raspberry: [raspberryPatches, 5, 4, 1.05, .84, .3],
+  lingonberry: [[], 11, 7, 1.2, .86, .46],
 }
+export const berryPatches = [...strawberryPatches, ...blueberryPatches, ...raspberryPatches, ...haunts]
 
 // Every plant of a patch, always in the same order.
-export function wildSpots(clear = () => true) {
-  const plants = []
-  for (const [kind, [patches, fewest, more, spread, small, taller]] of Object.entries(beds)) {
-    const { most, bunch, least = 1 } = crops[kind]
-    patches.forEach(([x, z], patch) => {
-      const count = fewest + floor(more * hash(x, z, 1))
-      const turn = 2 * PI * hash(x, z, 2)
-      for (let i = 0; i < count; i++) {
-        const a = turn + i * 2.4 + .5 * hash(x, z, 10 + i)
-        const r = spread ? spread * sqrt((i + .35) / count) : i ? .82 + .22 * hash(x, z, 30 + i) : 0
-        const px = x + cos(a) * r, pz = z + sin(a) * r
-        const seed = hash(px, pz, 3)
-        if (!clear(px, pz, kind)) continue
-        plants.push({
-          kind, patch, x: px, z: pz, seed, yaw: 2 * PI * hash(px, pz, 4),
-          size: spread ? small + taller * hash(px, pz, 5) : (i ? .74 : .92) + .24 * hash(px, pz, 5),
-          crop: (1 << (kind === 'burdock' ? headCount : bunch * (least + floor((most / bunch - least + 1) * hash(px, pz, 6))))) - 1,
-        })
-      }
+export function plantBed(plants, kind, x, z, clear, patch) {
+  const [, fewest, more, spread, small, taller] = beds[kind], { most, bunch, least = 1 } = crops[kind]
+  const count = fewest + floor(more * hash(x, z, 1)), turn = 2 * PI * hash(x, z, 2)
+  for (let i = 0; i < count; i++) {
+    const a = turn + i * 2.4 + .5 * hash(x, z, 10 + i)
+    const r = spread ? spread * sqrt((i + .35) / count) : i ? .82 + .22 * hash(x, z, 30 + i) : 0
+    const px = x + cos(a) * r, pz = z + sin(a) * r
+    const seed = hash(px, pz, 3)
+    if (!clear(px, pz, kind)) continue
+    plants.push({
+      kind, patch, x: px, z: pz, seed, yaw: 2 * PI * hash(px, pz, 4),
+      size: spread ? small + taller * hash(px, pz, 5) : (i ? .74 : .92) + .24 * hash(px, pz, 5),
+      crop: (1 << (kind === 'burdock' ? headCount : bunch * (least + floor((most / bunch - least + 1) * hash(px, pz, 6))))) - 1,
     })
   }
+}
+export function wildSpots(clear = () => true) {
+  const plants = []
+  for (const [kind, [patches]] of Object.entries(beds)) patches.forEach(([x, z], patch) => plantBed(plants, kind, x, z, clear, patch))
   return plants
 }
 

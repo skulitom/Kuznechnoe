@@ -9,7 +9,7 @@ const up = new T.Vector3(0, 1, 0)
 const sheet = [1024, 512]
 const regions = {
   burdock: [4, 4, 320, 400], leaflet: [336, 4, 168, 212], dandelion: [336, 224, 100, 186],
-  raspberry: [520, 4, 220, 320], blueberry: [752, 4, 150, 236],
+  raspberry: [520, 4, 220, 320], blueberry: [752, 4, 150, 236], lingonberry: [752, 250, 140, 236],
 }
 const plain = [.445, .12]
 export const part = { leaf: 0, stem: 1, fruit: 2, cup: 3, flower: 4, stalk: 5, tuft: 6, frond: 7, clock: 8 }
@@ -100,6 +100,10 @@ function leafSheet() {
     return [max(0, body * (.96 - .045 * tooth)), t]
   }, ['#7fae48', '#74a944', '#83b64f', '#97c25c'], '#5d8a36', 'rgba(222,236,164,.55)',
   Array.from({ length: 5 }, (_, i) => [.1 + .15 * i, .27 + .15 * i, .86 - .08 * i, .4]), 173)
+  // A lingonberry leaf is thick and smooth, broadest above the middle, with a pale groove.
+  blade(g, regions.lingonberry, t => [max(0, sin(PI * t ** 1.25) ** .6), t],
+    ['#5f8f3c', '#3f7a31', '#478535', '#5a9a42'], '#2f5f27', 'rgba(206,226,158,.6)',
+    Array.from({ length: 4 }, (_, i) => [.16 + .17 * i, .32 + .17 * i, .7 - .08 * i, .4]), 211)
   g.fillStyle = '#fff'
   g.fillRect(400, 420, 112, 92)
   const map = new T.CanvasTexture(canvas)
@@ -269,6 +273,18 @@ export function blueberryGeometry(fine = true) {
   return blues[fine] = mergeGeometries([tagged(skin, part.fruit), ...crown])
 }
 
+// A lingonberry, one unit across: round and shiny, paler on the shaded side.
+const lingons = {}
+export function lingonberryGeometry(fine = true) {
+  if (lingons[fine]) return lingons[fine]
+  const skin = painted(new T.IcosahedronGeometry(.5, fine ? 4 : 1).scale(1, .95, 1), (x, y, z) => {
+    if (y < -.43) return 0x5a1418
+    return blend(blend(0xe86a55, 0xbd1420, (y + .42) * 3.4), 0xff6a58, (y + .3 * x - .26) * 2.6 + .1 * sin(z * 9))
+  })
+  const crown = fine ? star(4, .07, [.13, -.455], [.24, -.5], 0x7d1d1f, part.fruit) : []
+  return lingons[fine] = mergeGeometries([tagged(skin, part.fruit), ...crown])
+}
+
 // Raspberries are built from their drupelets. On the cane one hangs from its
 // sepals and sits on a pale core. The core stays behind, so a picked berry is hollow.
 const rasps = {}
@@ -361,7 +377,7 @@ export function burGeometry(dry = false, fine = true) {
 
 // Drawn sizes in metres. Berries and burs are a little larger than life, so
 // that they can be made out from eye level.
-export const berrySize = .031, burSize = .056, blueSize = .026, raspSize = .034
+export const berrySize = .031, burSize = .056, blueSize = .026, raspSize = .034, lingonSize = .023
 
 export function strawberryGeometry() {
   const b = builder(), rand = seeded(5177), v = (r, y, a) => new T.Vector3(sin(a) * r, y, cos(a) * r)
@@ -405,6 +421,9 @@ export function strawberryGeometry() {
   return b.geometry()
 }
 
+// A berry from farther away.
+const dot = (hue, id) => tagged(painted(new T.IcosahedronGeometry(.45, 0).scale(1, 1.1, 1), (x, y) => blend(hue, 0xffffff, .12 + .3 * y)), id)
+
 // Five petals round a yellow middle, facing +Y.
 function blossom() {
   const middle = tagged(painted(new T.ConeGeometry(.3, .24, 6).translate(0, .14, 0), () => 0xd9cf7a), part.flower)
@@ -414,7 +433,7 @@ function blossom() {
 // A low bush of thin green twigs. The berries hang singly under the outer leaves.
 export function blueberryBush(fine = true) {
   const b = builder(), rand = seeded(7321), v = (r, y, a) => new T.Vector3(sin(a) * r, y, cos(a) * r)
-  const berry = blueberryGeometry(false), root = new T.Vector3(0, -.03, 0), tips = []
+  const berry = fine ? blueberryGeometry(false) : dot(0x4d62b8, part.fruit), root = new T.Vector3(0, -.03, 0), tips = []
   const greens = [0xffffff, 0xd6e6bc, 0xb9d69c, 0xe9f2cd, 0xf3d9b2]
   const leaf = (at, a, pitch, size) => b.leaf(at, a, pitch, size, size * .64, { region: 'blueberry', droop: .2, fold: .35, across: 2, along: 1, hex: greens[floor(5 * rand() ** 1.4)] })
   for (let i = 0; i < 10; i++) {
@@ -444,10 +463,39 @@ export function blueberryBush(fine = true) {
   return b.geometry()
 }
 
+// Short upright shoots from a creeping stem, with small stiff leaves that stay
+// green under the snow. The berries hang from the tips in tight bunches.
+export function lingonberryBush(fine = true) {
+  const b = builder(), rand = seeded(4421), v = (r, y, a) => new T.Vector3(sin(a) * r, y, cos(a) * r)
+  const berry = fine ? lingonberryGeometry(false) : dot(0xd01c26, part.fruit), greens = [0xffffff, 0xe3efcf, 0xcfe0b4, 0xf0e2b8], tips = []
+  for (let i = 0; i < 12; i++) {
+    const a = i * 2.4 + .5 * rand(), reach = .02 + .15 * sqrt(i / 11), h = .165 - .05 * (i / 11) + .025 * rand()
+    const foot = v(reach * .7, -.02, a), top = v(reach + .02, h, a)
+    b.tube(fine ? [foot, v(reach * .82, h * .55, a), top] : [foot, top], [.0023, .0014], [0x7d5c3e, 0x8d9d4e], part.stem, 0, 3)
+    const leaves = fine ? 9 : 6
+    for (let k = 0; k < leaves; k++) {
+      const f = (k + .8) / leaves, size = (fine ? .032 : .043) * (.8 + .35 * rand()) * (1.1 - .3 * f)
+      b.leaf(foot.clone().lerp(top, .16 + .84 * f), a + k * 2.4 + .4 * rand(), .35 + .45 * f, size, size * .6,
+        { region: 'lingonberry', droop: .16, fold: .3, across: 2, along: 1, hex: greens[floor(4 * rand() ** 1.5)] })
+    }
+    tips.push([top, a])
+  }
+  // Three bunches on the outer shoots, where they catch the light.
+  for (const [n, i] of [11, 9, 10].entries()) {
+    const [top, a] = tips[i]
+    for (let j = 0; j < 4; j++) {
+      const k = 3 * n + j % 3, t = a + (j - 1.5) * .95, hang = top.clone().add(v(.012 + .005 * (j % 2), -.002 - .013 * (j >> 1), t)), axis = v(-.45, 1, t)
+      if (fine) b.tube([top, hang], [.0009, .0008], 0xb9704f, part.stalk, k, 3)
+      b.add(berry, hang.addScaledVector(axis.clone().normalize(), -.45 * lingonSize), axis, lingonSize * (.9 + .24 * rand()), part.fruit, k)
+      if (fine) b.add(tagged(painted(new T.SphereGeometry(.5, 6, 4), () => 0xf6d9d6), part.flower), hang, axis, .012, part.flower, k)
+    }
+  }
+  return b.geometry()
+}
+
 // Two or three arching canes. Last year's wood stands through the winter.
 export function raspberryCanes(fine = true) {
   const b = builder(), rand = seeded(3389), v = (r, y, a) => new T.Vector3(sin(a) * r, y, cos(a) * r)
-  const dot = (hue, id) => tagged(painted(new T.IcosahedronGeometry(.45, 0).scale(1, 1.1, 1), (x, y) => blend(hue, 0xffffff, .12 + .3 * y)), id)
   const berry = fine ? raspberryGeometry(false) : dot(0xd42a50, part.fruit), green = fine ? raspberryGeometry(false, false) : dot(0xc3bb80, part.tuft), flower = blossom()
   const across = fine ? 2 : 1, along = fine ? 3 : 1
   const spray = (at, a, pitch, size, id = part.leaf) => {
@@ -721,7 +769,13 @@ export function plantMaterial(season, breeze) {
         bool left = mod(floor(trait.x / exp2(part.y) + .001), 2.) > .5;
         vec3 root = instanceMatrix[3].xyz;
         float grow = 1. - smoothstep(.82, 1., distance(cameraPosition, root) / trait.z);
-        if (kind > 3.5) {
+        if (kind > 4.5) {
+          // Lingonberries are pale in summer and red in autumn.
+          if (season.z > .5) grow = 0.;
+          if (id == 2.) grow *= season.x < .5 && left ? 1. - .2 * summer : 0.;
+          if (id == 4.) grow *= season.x;
+          transformed.xz += vec2(.6, .25) * .02 * transformed.y * sin(forageBreeze * 1.7 + root.x * 3. + trait.y * 6.);
+        } else if (kind > 3.5) {
           // Bare canes are all that is left in winter.
           if (season.z > .5 && id != 1.) grow = 0.;
           if (id == 0.) grow *= 1. - .14 * season.x;
@@ -732,7 +786,7 @@ export function plantMaterial(season, breeze) {
             sin(forageBreeze * 1.6 - dot(root.xz, vec2(.36, .18)) + trait.y * 5.);
         } else if (kind > 2.5) {
           if (season.z > .5) grow = 0.;
-          if (id == 2.) grow *= summer > .5 && left ? 1. : 0.;
+          if (id == 2.) grow *= season.x < .5 && left ? 1. : 0.;
           if (id == 4.) grow *= season.x;
           transformed.xz += vec2(.6, .25) * .035 * transformed.y * sin(forageBreeze * 1.7 + root.x * 3. + trait.y * 6.);
         } else if (kind > 1.5) {
@@ -775,15 +829,16 @@ export function plantMaterial(season, breeze) {
             c = mix(c, c * vec3(1.12, 1.16, .8), season.x);
             vec3 old = vForage.z > 3.5 ? mix(vec3(1.75, 1.3, .36), vec3(1.7, .74, .3), smoothstep(.5, .95, tone))
               : vForage.z > 2.5 ? mix(vec3(2.2, .42, .24), vec3(1.7, .8, .24), smoothstep(.6, 1., tone)) : burdock > .5 ? mix(vec3(1.5, .98, .42), vec3(1.05, .7, .38), tone) : mix(vec3(2.3, .5, .22), vec3(1.9, .98, .28), smoothstep(.55, .95, tone));
-            c = mix(c, old * bright, season.y * (vForage.z < .5 || vForage.z > 2.5 ? .9 : vForage.z < 1.5 ? .86 : .55));
+            c = mix(c, old * bright, season.y * (vForage.z > 4.5 ? .06 : vForage.z < .5 || vForage.z > 2.5 ? .9 : vForage.z < 1.5 ? .86 : .55));
             // Raspberry leaves are felted white underneath.
-            if (vForage.z > 3.5 && gl_FrontFacing) c = mix(c, vec3(.5, .56, .44) * (.6 + bright), .62);
+            if (vForage.z > 3.5 && vForage.z < 4.5 && gl_FrontFacing) c = mix(c, vec3(.5, .56, .44) * (.6 + bright), .62);
           } else if (vForage.z < .5 && (id == 2. || id == 4.)) {
             // Small and bright, so they catch the eye even in the shade.
             c *= 1.3;
           } else if (vForage.z > 2.5) {
             // Berries and flowers stay easy to spot in the shade.
-            c *= id == 1. || id == 5. ? 1. : id == 2. ? (vForage.z > 3.5 ? 1.5 : 1.3) : 1.25;
+            if (id == 2. && vForage.z > 4.5) c = mix(vec3(.6, .66, .4) * (.55 + bright), c, season.y);
+            c *= id == 1. || id == 5. ? 1. : id == 2. ? 1.5 : 1.25;
           } else if (vForage.z > 1.5) {
             c *= id == 8. ? 2.1 : id == 4. ? 1.2 : 1.;
           } else if (vForage.z > .5) {
