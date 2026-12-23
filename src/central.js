@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { paving } from './paving.js'
 import { sheds, lockers, rinkPoint, gymPoint, gymAngle, bars } from './centralPlan.js'
+import { byMiddleStreet } from './tsentralnayaHomesPlan.js'
 
 // Metal doors face the service lane. Individual thresholds follow the
 // grade, leaving a stepped roofline rather than a single sloping box.
@@ -164,8 +165,10 @@ export function centralYards({
     const x = axis + 5.56 + random() * 62.52
     if (roadLookup.blocked(x, z, null, 2.73) || sheds.some(([a, b]) => Math.hypot(x - a, z - b) < 5.45))
       continue
-    if (i % 4 === 0 || i % 7 === 0)
-      plants.trees.push([x, z, 9.9 + random() * 12, random() < 0.41 ? i % 4 : -(1 + (i % 3))])
+    if (i % 4 === 0 || i % 7 === 0) {
+      const tree = [x, z, 9.9 + random() * 12, random() < 0.41 ? i % 4 : -(1 + (i % 3))]
+      if (!byMiddleStreet(x, z)) plants.trees.push(tree)
+    }
     if (i % 3 === 1) clump(x, z, 2.6, 1.37 + random() * 2.06, 7)
     if (i % 7 === 1) rocks(x, z, 0.36 + random() ** 2 * 1.51)
     grass(x, z, 6, 4.2, 17)

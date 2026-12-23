@@ -20,6 +20,8 @@ export function southRoad(data) {
 
 // Strips of forest highway in this colour get the smooth pale coat of 2019.
 export const smoothTar = 0xeeeae4
+// The same on Tsentralnaya, where dust from the gardens has turned it brown.
+export const wornTar = 0xd2c9bd
 
 // ----- The long plastered houses -----
 // +u runs along the front, left to right for a visitor facing it. +w points out.

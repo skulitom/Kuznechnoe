@@ -5389,7 +5389,7 @@ test('the uphill lane, three junctions and the beach route share the corrected h
 test('all garden entrances are clear and fences, porches, parked cars and trunks are solid', () => {
   const player = walker(town, {}, true)
   const lots = plotPlan(town.buildings)
-  assert.equal(lots.length, 23)
+  assert.equal(lots.length, 18)
   for (const { walls, depth, entry, ring, u } of lots) {
     const heights = ring.map((p) => H(...p))
     assert.ok(Math.max(...heights) - Math.min(...heights) < 1.6)

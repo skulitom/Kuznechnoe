@@ -933,9 +933,12 @@ function grounds({ frame, H, rod, cable, solid, plants, petals, asphalt, art, ra
   // Utility poles. One by 3А carries yellow notices.
   for (const [i, [x, z, h]] of poles.entries()) {
     const f = spot(x, z, workshop.a), top = f.local(0.05, h, 0)
-    rod(f.local(0, -0.3, 0), top, 0.115, i ? 0x978c7d : 0x6c5b49)
-    rod(f.local(0.05, h - 0.25, -0.55), f.local(0.05, h - 0.25, 0.55), 0.045, 0x5f574c)
-    for (const w of [-0.48, 0, 0.48]) rod(f.local(0.05, h - 0.25, w), f.local(0.05, h - 0.02, w), 0.032, 0xcfd2cd)
+    // The one by 3А carries the line along the street and stands in `powerPoles`.
+    if (!i) {
+      rod(f.local(0, -0.3, 0), top, 0.115, 0x6c5b49)
+      rod(f.local(0.05, h - 0.25, -0.55), f.local(0.05, h - 0.25, 0.55), 0.045, 0x5f574c)
+      for (const w of [-0.48, 0, 0.48]) rod(f.local(0.05, h - 0.25, w), f.local(0.05, h - 0.02, w), 0.032, 0xcfd2cd)
+    }
     if (i) {
       const g = spot(x, z, grocery.a - PI / 2)
       sign(g, -0.11, 0.11, 1.35, 1.66, tiles.notice, 0.13)
