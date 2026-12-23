@@ -1,12 +1,12 @@
 // The walk used to stay inside one rectangle. Some named streets lie past its edges, where the
-// map and the woods go on for another eight hundred metres. Out there only the ways that lead to
+// map and the woods go on for some hundred metres. Out there only the ways that lead to
 // a street are open, with some room beside them to step in among the trees.
 import { streetLine } from './streetLine.js'
 import { oldWest, trailEnd, westward } from './hikePlan.js'
 
 export const oldSouth = 1950, oldNorth = -2475, oldEast = 2140
 // The terrain ends at 2800 m. Stay a few steps away from it.
-export const bounds = { west: trailEnd, east: oldEast, north: oldNorth, south: 2786 }
+export const bounds = { west: trailEnd, east: oldEast, north: -2786, south: 2786 }
 
 // [points of the map, half width]. The first point lies inside the old rectangle or on another way.
 const southWays = [
@@ -27,12 +27,26 @@ const southWays = [
   [[[-803, 2703.1], [-787, 2650]], 26],
   [[[-1076.5, 2499.8], [-1070.9, 2457], [-1077.3, 2401.5], [-1053.7, 2343.8], [-1046.6, 2299.7], [-1009.8, 2286.6], [-957.1, 2261.3], [-869.2, 2241.6], [-819.1, 2228.1], [-774.5, 2203.2], [-752.3, 2177.1], [-724.1, 2163.4], [-693.2, 2166], [-650.6, 2147.9], [-637.3, 2121.3], [-616.9, 2117.2], [-604.6, 2089.4], [-606.6, 2061.6], [-573.3, 2042.1], [-553, 2011.2], [-538.7, 1995.9], [-540.7, 1963.9], [-537.2, 1931]], 14],
 ]
-export const ways = { south: southWays }
-const reach = southWays.map(([points, half]) => {
+// North of the town the road runs on to Almaz, the garden settlement with the four Lines.
+const northWays = [
+  [[[-738, -2415], [-744.1, -2450], [-753, -2500.4], [-758, -2513], [-765.5, -2528.2], [-782.6, -2553.5], [-795.9, -2572.8], [-800.3, -2579.3], [-813.1, -2601], [-824, -2621.9], [-833.3, -2642.8], [-844.8, -2673.2], [-856.7, -2712], [-857.9, -2727.2], [-858.8, -2744.5], [-857.1, -2776], [-856.7, -2786]], 22],
+  // The 1st Line with the yard of No. 161, and the 2nd Line.
+  [[[-795.9, -2572.8], [-850.1, -2539.5], [-856, -2512]], 24],
+  [[[-833.3, -2642.8], [-911.7, -2594.3]], 25],
+  // The wheel track to the blue house and the mown field round it.
+  [[[-863.4, -2626.8], [-884.2, -2629.4], [-902.6, -2639.4], [-904, -2668], [-930, -2694]], 22],
+  // The 3rd Line, the footpath through the meadow behind it, and the 4th Line.
+  [[[-857.9, -2727.2], [-969.6, -2676]], 27],
+  [[[-958, -2682], [-976, -2726], [-990, -2768]], 20],
+  [[[-944, -2791.2], [-970.5, -2777.6], [-996.9, -2767], [-1011.3, -2761.1]], 24],
+  [[[-857.1, -2772], [-944, -2776]], 14],
+]
+export const ways = { south: southWays, north: northWays }
+const reach = [...southWays, ...northWays].map(([points, half]) => {
   const xs = points.map(p => p[0]), zs = points.map(p => p[1])
   return { ...streetLine(points), half, west: Math.min(...xs) - half, east: Math.max(...xs) + half, north: Math.min(...zs) - half, south: Math.max(...zs) + half }
 })
-const southward = (x, z) => reach.some(({ along, length, half, west, east, north, south }) => {
+const outward = (x, z) => reach.some(({ along, length, half, west, east, north, south }) => {
   if (x < west || x > east || z < north || z > south) return false
   const [s, off] = along(x, z)
   return Math.abs(off) < half && s > -half && s < length + half
@@ -42,7 +56,7 @@ const southward = (x, z) => reach.some(({ along, length, half, west, east, north
 export function openGround(x, z) {
   if (x < bounds.west || x > bounds.east || z < bounds.north || z > bounds.south) return false
   if (x < oldWest) return westward(x, z)
-  return z <= oldSouth || southward(x, z)
+  return (z >= oldNorth && z <= oldSouth) || outward(x, z)
 }
 
 // Outlines of all of it, for the map. They overlap.
@@ -51,7 +65,7 @@ export function openOutlines() {
     const steps = Math.ceil(length / 12), left = [], right = []
     for (let i = 0; i <= steps; i++) for (const [side, off] of [[left, -half], [right, half]]) {
       const [x, z] = spot(length * i / steps, off)
-      side.push([x, Math.min(z, bounds.south)])
+      side.push([x, Math.max(bounds.north, Math.min(z, bounds.south))])
     }
     return [...left, ...right.reverse()]
   })

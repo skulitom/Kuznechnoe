@@ -30,6 +30,7 @@ import { patches as shorePatches } from './shoreAccess.js'
 import { beachPlan, benchAngle, hutAngle, netAngle, winterBeach } from './beach.js'
 import { slabs } from './beachStone.js'
 import { openOutlines } from './outskirts.js'
+import { later } from './almazPlan.js'
 import { clamp } from './landscape.js'
 import { tr } from './language.js'
 import { roadIndex } from './mapLayout.js'
@@ -66,7 +67,7 @@ function hillshade(H) {
 }
 export function atlas(canvas, data, H) {
   const { runs, streets } = roadIndex(data.roads)
-  const numbers = data.buildings.filter(b => b[5]).map(b => houseNumber(b[1], b[5])).filter(Boolean)
+  const numbers = data.buildings.filter(b => b[5] && !later.has(b[0])).map(b => houseNumber(b[1], b[5])).filter(Boolean)
   const lakes = data.lakes.map(joinMarsh)
   const shore = beachPlan(data.beach)
   let relief, open
@@ -90,7 +91,7 @@ export function atlas(canvas, data, H) {
   }
   function constrain() {
     view.x = clamp(view.x, -2200, 2200)
-    view.z = clamp(view.z, -2500, 2200)
+    view.z = clamp(view.z, -2780, 2780)
   }
   home()
   const point = (x, z) => [
@@ -410,6 +411,7 @@ export function atlas(canvas, data, H) {
       }
     if (s > 0.125)
       for (const [id, p, type] of data.buildings) {
+        if (later.has(id)) continue
         if (id === kioskId) {
           for (const k of pavilions) fill(k.ring, '#968171')
           continue

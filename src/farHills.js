@@ -61,8 +61,9 @@ export function farShape(heights, far) {
       }
       const [x, z] = at(edge), y = ground(x, z), n = hash(x, z), lake = far.water(...at(edge + 45))
       // Beside the trail in the west planted trees go on past the edge, so the wall waits behind them.
-      // The two pieces of Shkolnaya leave the map in the south, with trees of their own past the edge.
-      const open = side === 2 ? clamp(5 - abs(z + 830) / 80) : side === 1 ? max(clamp(5 - abs(x - 230) / 42), clamp(5 - abs(x + 830) / 40)) : 0
+      // The two pieces of Shkolnaya leave the map in the south, and Almaz does in the north, with trees
+      // of their own past the edge.
+      const open = side === 2 ? clamp(5 - abs(z + 830) / 80) : side === 1 ? max(clamp(5 - abs(x - 230) / 42), clamp(5 - abs(x + 830) / 40)) : side === 3 ? clamp(5 - abs(x + 935) / 30) : 0
       const foot = at(edge - 3)
       put(part, foot[0], min(y, ground(...foot)) - 2.5, foot[1], 0, 0, 0.45)
       const tall = lake ? 0.4 : (10 + 4 * leafy(x, z) + 6 * n) * (1 - open) - open

@@ -1609,6 +1609,34 @@ export const places = [
     about:
       'Shkolnaya Street is the highway itself, among pines almost two kilometres south-west of the station. There is a bus stop, the old log house No. 1 and the turning to Kooperatsii Street. A second piece of the street lies a kilometre further west, with a timber house in a clearing and a blue house behind an orange fence. No. 1 had burnt down by 2025, so it stands here as an older view from above shows it. The rest follows street views of May 2025. The heights of the houses, their hidden walls and the places of the poles are estimates.',
   },
+  {
+    id: 'almaz',
+    shortRu: 'Алмаз',
+    name: 'Almaz and the four Lines',
+    ru: 'Алмаз, четыре линии',
+    label: 'Almaz',
+    icon: Sprout,
+    pose: [-900, -2650, .7, .5, 190, 26],
+    walk: [-846, -2651.4],
+    heading: 300,
+    tilt: 0,
+    walkFov: 60,
+    otherWalk: {
+      ru: 'К красному дому',
+      en: 'To the red house',
+      walk: [-872, -2721],
+      heading: 268,
+      tilt: 0,
+      walkFov: 52,
+    },
+    high: 5,
+    photos: ['almaz', 'almaz-red-house', 'almaz-blue-house'],
+    render: true,
+    aboutRu:
+      'Садовое товарищество «Алмаз» стоит в двух с половиной километрах к северу от станции, между дорогой и железной дорогой. Его улицы называются линиями, с 1-й по 4-ю. Здесь всё так, как видно сверху 6 сентября 2016 года: несколько домов под красными и синими крышами, сараи, грядки и высокая некошеная трава. Дома, построенные позже, не показаны. Снимков с земли нет, поэтому стены, окна, высота домов и столбы приблизительные.',
+    about:
+      'The garden settlement Almaz lies two and a half kilometres north of the station, between the road and the railway. Its streets are called Lines, from the 1st to the 4th. Everything here follows a view from above of 6 September 2016: a few houses under red and blue roofs, sheds, vegetable beds and tall grass that nobody cuts. Houses built later are not shown. There are no pictures from the ground, so the walls, the windows, the heights and the poles are estimates.',
+  },
 ]
 // The photographs behind some of the wall textures, with their authors. Players
 // never see them as pictures: the cards of the places are taken in the game.

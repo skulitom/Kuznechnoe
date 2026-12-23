@@ -118,9 +118,10 @@ test('the woods by the road are the same every time and keep off roads and yards
     return plants
   }
   const plants = run()
-  assert.ok(plants.trees.length > 8000 && plants.trees.length < 14000, plants.trees.length)
+  const south = plants.trees.filter(([, z]) => z > 0)
+  assert.ok(south.length > 8000 && south.length < 14000, south.length)
   assert.equal(JSON.stringify(run().trees), JSON.stringify(plants.trees))
-  for (const [x, z, h] of plants.trees) {
+  for (const [x, z, h] of south) {
     assert.ok(z > 1780 && z < 2810 && h > 1.5 && h < 24, [x, z, h])
     assert.ok(!onShkolnayaPlots(x, z), [x, z])
     assert.ok(!roads.blocked(x, z, null, 1), [x, z])

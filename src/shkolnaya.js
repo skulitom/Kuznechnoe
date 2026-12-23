@@ -2,13 +2,14 @@ import * as T from 'three'
 import { paving } from './paving.js'
 import { blot, roadFurniture, zebraBars } from './roadFurniture.js'
 import { dandelion } from './treePlacement.js'
+import { third, village } from './villageHouses.js'
 import {
   bays, beds, beltTrees, coop, crossings, east, endTrees, farPlatform, fences, flowers, footing, gateposts, highway, highwayEnd, highwayNorth, highwayWest, houses, lampPoles, lane,
   maples, markers, mouths, north, notice, onShkolnayaFloor, onShkolnayaPlots, platform, poleRuns, post, roadWidth, shell, shelter, sideRoad, signs, snag, tracks, villageTrack,
   west, yards, yardTrees,
 } from './shkolnayaPlan.js'
 
-const { PI, abs, ceil, cos, floor, hypot, max, min, round, sin, sqrt } = Math
+const { PI, abs, cos, floor, hypot, max, min, sin, sqrt } = Math
 const same = (line, other) => line.length === other.length && line[0][0] === other[0][0] && line[0][1] === other[0][1]
 const crossingWays = [[185, 2718.4], [-868.7, 2734.5]]
 
@@ -39,180 +40,14 @@ export function shkolnayaRoad(line, w, { strip, asphalt, gravel, roads }) {
   return crossingWays.some(([x, z]) => line[0][0] === x && line[0][1] === z)
 }
 
-// Three kinds of masonry side by side: pale blocks, light brick and rounded field stones.
-function masonry(c, w, h) {
-  let seed = 771
-  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296, third = w / 3
-  c.fillStyle = '#7f7d76'
-  c.fillRect(0, 0, w, h)
-  const course = (x0, wide, rows, columns, tones, joint) => {
-    for (let j = 0; j < rows; j++) for (let i = -1; i < columns; i++) {
-      const bw = wide / columns, bh = h / rows, x = x0 + (i + (j % 2 ? .5 : 0)) * bw, l = max(x0, x), r = min(x0 + wide, x + bw)
-      if (r <= l) continue
-      c.fillStyle = tones[floor(tones.length * rand())]
-      c.fillRect(l, j * bh, r - l - joint, bh - joint)
-      for (let k = 0; k < 26; k++) { c.fillStyle = k % 2 ? 'rgba(60,56,48,.10)' : 'rgba(255,255,250,.12)'; c.fillRect(l + rand() * (r - l - 4), j * bh + rand() * (bh - 4), 1 + 3 * rand(), 1 + 2 * rand()) }
-    }
-  }
-  course(0, third, 12, 6, ['#b9b8b1', '#aeada6', '#c1c0ba', '#b4b2a9'], 2)
-  c.fillStyle = '#a89c8c'
-  c.fillRect(third, 0, third, h)
-  course(third, third, 18, 5, ['#cbb89a', '#c4ad8f', '#d3c3a8', '#bfa588', '#c9b293'], 3)
-  c.fillStyle = '#6f6a62'
-  c.fillRect(2 * third, 0, third, h)
-  for (let i = 0; i < 95; i++) {
-    const x = 2 * third + 14 + rand() * (third - 28), y = 14 + rand() * (h - 28), r = 12 + 14 * rand()
-    c.fillStyle = ['#a7a199', '#b8a79c', '#8f8b85', '#c0b6aa', '#9b8f86'][floor(5 * rand())]
-    c.beginPath(); c.ellipse(x, y, r, r * (.62 + .3 * rand()), 3 * rand(), 0, 7); c.fill()
-    c.strokeStyle = 'rgba(50,46,40,.55)'; c.lineWidth = 2; c.stroke()
-  }
-}
-// Window sashes: the old kind with one pane over two, two plain panes, and a white cross.
-function sashes(c, w, h) {
-  const tile = w / 3
-  for (let i = 0; i < 3; i++) {
-    const x = i * tile, g = c.createLinearGradient(x, 0, x + tile, h)
-    for (const [k, tone] of [[0, '#5a6a70'], [.45, '#27323a'], [1, '#39464a']]) g.addColorStop(k, tone)
-    c.fillStyle = g
-    c.fillRect(x, 0, tile, h)
-    c.fillStyle = i === 1 ? 'rgba(214,206,186,.5)' : 'rgba(236,232,220,.72)'
-    for (const [l, r] of [[.06, .3], [.7, .94]]) { c.beginPath(); c.moveTo(x + l * tile, 0); c.lineTo(x + r * tile, 0); c.lineTo(x + (l < .5 ? .16 : .94) * tile, h); c.lineTo(x + (l < .5 ? .06 : .84) * tile, h); c.fill() }
-    c.fillStyle = '#eceae2'
-    const bar = (u, v, U, W) => c.fillRect(x + u * tile, v * h, U * tile, W * h)
-    bar(0, 0, 1, .055); bar(0, .945, 1, .055); bar(0, 0, .065, 1); bar(.935, 0, .065, 1)
-    if (i === 0) { bar(0, .29, 1, .05); bar(.47, .29, .06, .71) }
-    if (i === 1) bar(.465, 0, .07, 1)
-    if (i === 2) { bar(.47, 0, .06, 1); bar(0, .33, 1, .035); bar(0, .65, 1, .035) }
-  }
-}
-const third = (k, l = 0, r = 1, lo = 0, hi = 1) => [[l, lo], [r, lo], [r, hi], [l, hi]].flatMap(([u, v]) => [(k + .004 + .992 * u) / 3, v])
-const sashOf = { sash: 0, plain: 1, cross: 2 }
-const doorOf = { door: 0x6d4a35, dark: 0x2c2925, green: 0x8a9a8e }
-
 export function shkolnayaStreet(kit) {
-  const { H, V, frame, rod, cable, solid, tops, strip, gravel, asphalt, roads, plants, petals, garageBatches, roadLookup, Batch, surface, scene, boulder } = kit
+  const { H, V, frame, rod, cable, solid, tops, strip, gravel, asphalt, roads, plants, petals, garageBatches, roadLookup, boulder } = kit
   let seed = 60911
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const stone = new Batch(), panes = new Batch(), rooms = [], { boards, metal } = garageBatches
+  const { stone, at, quad, house, fence, bed, finish } = village(kit, rand), { metal } = garageBatches
   const { wire } = roadFurniture({ H, V, frame, rod, cable, solid, plants }, east.spot)
-  const at = (x, z, a = 0) => frame(x, H(x, z), z, a)
-  const tone = (hex, k) => new T.Color(hex).multiplyScalar(k)
-  const quad = ({ local }, l, r, lo, hi, w = 0) => [local(l, lo, w), local(r, lo, w), local(r, hi, w), local(l, hi, w)]
 
-  // ----- Walls -----
-  // Pieces of a wall between its openings, as [left, right, low, high].
-  function pieces(long, high, holes) {
-    const cuts = [...new Set([-long / 2, long / 2, ...holes.flatMap(([u, w]) => [u - w / 2, u + w / 2])])].sort((a, b) => a - b), out = []
-    for (let i = 1; i < cuts.length; i++) {
-      const [l, r] = [cuts[i - 1], cuts[i]], hole = holes.find(([u, w]) => abs((l + r) / 2 - u) < w / 2)
-      if (!hole) out.push([l, r, 0, high])
-      else { if (hole[2] > .1) out.push([l, r, 0, hole[2]]); if (hole[3] < high) out.push([l, r, hole[3], high]) }
-    }
-    return out
-  }
-  // Planks stand upright. Planed timber lies flat, so its picture is turned.
-  const skin = (f, l, r, lo, hi, colour, w = 0, flat = false) => boards.face(quad(f, l, r, lo, hi, w), colour,
-    flat ? [lo / 2.4, l / 4, lo / 2.4, r / 4, hi / 2.4, r / 4, hi / 2.4, l / 4] : [l / 2.35, lo / 3, r / 2.35, lo / 3, r / 2.35, hi / 3, l / 2.35, hi / 3])
-  function wall(h, f, long, holes, end) {
-    const { walls, eave, tint, trim } = h, logs = walls === 'logs', high = holes.filter(([, , , head]) => head <= eave)
-    for (const [l, r, lo, hi] of pieces(long, eave, high)) {
-      skin(f, l, r, lo, hi, tone(tint, logs ? .75 : 1.75), 0, walls === 'timber')
-      if (!logs) continue
-      // Round logs. They cross at the corners, so those of the end walls lie half a log higher.
-      for (let y = end ? .2 : .1, k = 0; y < eave - .06; y += .205, k++) {
-        if (y < lo + .02 || y > hi - .02) continue
-        const out = .24 + .05 * sin(7 * y + long)
-        rod(f.local(l <= -long / 2 + .01 ? l - out : l, y, 0), f.local(r >= long / 2 - .01 ? r + out : r, y, 0), .112, tone(tint, .86 + .22 * abs(sin(3.7 * k + long + l))))
-      }
-    }
-    const deep = logs ? .12 : .02
-    for (const [u, w, sill, head, kind] of holes) {
-      const y = (sill + head) / 2, tall = head - sill
-      if (kind in sashOf) {
-        f.box(u, y, deep, w + .2, tall + .2, .07, trim)
-        panes.face(quad(f, u - w / 2, u + w / 2, sill, head, deep + .04), 0xffffff, third(sashOf[kind]))
-        const lit = rand(), glow = lit > .62 ? lit : lit * .5
-        rooms.push(-.5, -.5, glow, .5, -.5, glow, .5, .5, glow, -.5, .5, glow)
-        f.box(u, sill - .1, deep + .06, w + .3, .05, .16, trim)
-        // Old houses have a carved board over the window.
-        if (kind === 'sash') { f.box(u, head + .2, deep + .03, w + .34, .16, .08, trim); f.box(u, head + .31, deep + .05, w * .6, .08, .08, trim) }
-      } else {
-        f.box(u, y, deep - .02, w + .2, tall + .16, .1, trim)
-        skin(f, u - w / 2, u + w / 2, sill, head, tone(doorOf[kind], 1.6), deep + .04)
-        f.box(u + w * .36, sill + tall * .48, deep + .07, .05, .16, .05, 0x3a3835)
-        if (h.foot < .2) continue
-        // Steps down to the ground.
-        const p = f.local(u, 0, .9), drop = p.y - H(p.x, p.z), n = max(1, ceil(drop / .19))
-        for (let j = 0; j < n; j++) f.box(u, -drop * j / n - (drop - drop * j / n + .1) / 2, .3 + .28 * j, w + .5, drop - drop * j / n + .1, .3, [0x9a9080, 0x7f7666][j % 2])
-      }
-    }
-  }
-
-  // ----- A house with its foundation, walls, gables, roof and chimneys -----
-  for (const h of houses) {
-    const { x, z, w, d, a, eave, rise, over, knee, trim } = h, ground = h.ring.map(p => H(...p)), low = min(...ground), high = max(...ground)
-    const base = max(high + .1, (low + high) / 2 + h.foot), f = frame(x, base, z, a), logs = h.walls === 'logs'
-    const face = (u, v, turn) => { const p = f.local(u, 0, v); return frame(p.x, base, p.z, a + turn) }
-    const sides = [[face(0, d / 2, 0), w, h.front, false], [face(0, -d / 2, PI), w, h.back, false], [face(-w / 2, 0, PI / 2), d, h.left, true], [face(w / 2, 0, -PI / 2), d, h.right, true]]
-    for (const [f, long, holes, end] of sides) {
-      wall(h, f, long, holes, end)
-      // The foundation goes down to the lowest corner. Sheds stand on stones.
-      for (let u = -long / 2; u < long / 2 - .01; u += 2.4) {
-        const r = min(long / 2, u + 2.4), v = base - low + .5
-        stone.face(quad(f, u, r, -v, .02, .05), h.foot < .2 ? 0x8a8378 : 0xd2cdc2, third(2, 0, (r - u) / 2.4, 0, min(1, v / 2.4)))
-      }
-      if (!logs) {
-        f.box(0, .06, .04, long + .06, .16, .06, trim)
-        for (const u of [-long / 2 + .06, long / 2 - .06]) f.box(u, eave / 2, .03, .15, eave, .06, h.corner ?? trim)
-      }
-    }
-    // Half of the section, from the eave up to the ridge, as [distance from the ridge line, height].
-    const half = d / 2, pitch = knee ? (knee[1] + .1) / knee[0] : rise / half, slopes = [[half + over * (knee ? .3 : 1), eave - pitch * over * (knee ? .3 : 1)], ...knee ? [[half - knee[0], eave + knee[1]]] : [], [0, eave + rise]]
-    for (const [f, long, holes, end] of sides) {
-      if (!end) continue
-      const hip = h.hip && f === sides[2][0] ? h.hip : 0, rim = [[-half, eave], [half, eave], ...knee ? [[half - knee[0], eave + knee[1]]] : [], ...hip ? [[half * hip / rise, eave + rise - hip], [-half * hip / rise, eave + rise - hip]] : [[0, eave + rise]], ...knee ? [[knee[0] - half, eave + knee[1]]] : []]
-      for (let i = 2; i < rim.length; i++) {
-        const tri = [rim[0], rim[i - 1], rim[i]]
-        boards.face(tri.map(([u, y]) => f.local(u, y, .03)), tone(h.gable, 1.75), tri.flatMap(([u, y]) => h.walls === 'timber' ? [y / 2.4, u / 4] : [u / 2.35, y / 3]), [0, 1, 2])
-      }
-      f.box(0, eave, .06, d + .1, .14, .08, trim)
-      const out = over - .02
-      for (const k of [-1, 1]) for (let i = 1; i < slopes.length; i++) {
-        const [p, q] = [slopes[i - 1], slopes[i]], stop = hip && i === slopes.length - 1 ? [half * hip / rise, eave + rise - hip] : q
-        rod(f.local(k * p[0], p[1] - .06, out), f.local(k * stop[0], stop[1] - .06, out), .06, trim)
-      }
-      for (const [u, , sill, head, kind] of holes) if (head > eave && kind in sashOf && !knee) f.box(u, head, .1, .2, .1, .1, trim)
-      if (!holes.length && rise > 1.5 && !hip) { f.box(0, eave + rise * .38, .05, .72, .72, .05, trim); f.box(0, eave + rise * .38, .075, .54, .54, .05, 0x2f3a3f) }
-    }
-    const l = -w / 2 - over, r = w / 2 + over
-    for (const k of [-1, 1]) {
-      for (let i = 1; i < slopes.length; i++) {
-        const [[p, y], [q, Y]] = [slopes[i - 1], slopes[i]], on = (u, t, drop = 0) => f.local(u, y + (Y - y) * t - drop, k * (p + (q - p) * t))
-        if (h.shingle || h.hip !== undefined) {
-          // Felt strips or old sheets, laid in courses. The half hip cuts one upper corner off.
-          const cut = h.hip && i === slopes.length - 1 ? h.hip / rise * half / p : 0, rows = 7, bays = ceil((r - l) / 2.1)
-          for (let j = 0; j < rows; j++) for (let b = 0; b < bays; b++) {
-            const [t, s] = [j / rows, (j + 1) / rows], left = v => l + (v > 1 - cut ? (v - 1 + cut) / cut * (over + .9) : 0), u = (v, m) => m ? l + (r - l) * m / bays : left(v)
-            tops.face([on(u(t, b), t), on(u(t, b + 1), t), on(u(s, b + 1), s), on(u(s, b), s)], tone(h.roof, .84 + .3 * abs(sin(5.1 * b + 2.3 * j + k + x))))
-          }
-          if (cut && k > 0) {
-            const top = eave + rise, y = top - h.hip, v = half * h.hip / rise
-            tops.face([f.local(l, y - .1, -v - .1), f.local(l, y - .1, v + .1), f.local(l + over + .9, top, 0)], h.roof, null, [0, 1, 2])
-          }
-        } else garageBatches.cover(on(l, 0), on(r, 0), on(l, 1), h.roof)
-        solid.face([on(l, 0, .07), on(r, 0, .07), on(r, 1, .07), on(l + (h.hip ? over + .9 : 0), 1, .07)], 0x4e443a)
-        if (h.lights && k > 0 && i === 1) for (const u of h.lights) solid.face([[-.4, .36], [.4, .36], [.4, .7], [-.4, .7]].map(([a, t]) => on(u + a, t, -.05)), 0x39454c)
-      }
-      f.box(0, slopes[0][1] - .05, k * (slopes[0][0] + .01), r - l, .14, .05, trim)
-    }
-    rod(f.local(l + (h.hip ? over + .9 : 0), eave + rise + .03, 0), f.local(r, eave + rise + .03, 0), .08, tone(h.roof, .8))
-    for (const [u, v] of h.chimneys ?? []) {
-      const y = eave + rise * (1 - abs(v) / half), top = eave + rise + .75
-      f.box(u, (y + top) / 2 - .2, v, .56, top - y + .4, .56, h.id === 448873397 ? 0x5a5653 : 0x8f5f49)
-      f.box(u, top + .03, v, .68, .1, .68, h.id === 448873397 ? 0x474341 : 0x7a4d3a)
-      f.box(u, top + .12, v, .34, .1, .34, 0x2c2927)
-    }
-  }
+  for (const h of houses) house(h)
   porchOfHut(houses.find(({ id }) => id === 1))
   function porchOfHut({ x, z, a, w, d, eave, over }) {
     // Split logs are stacked under the eave of the hut.
@@ -244,36 +79,7 @@ export function shkolnayaStreet(kit) {
     for (let i = 0; i < 26; i++) { const u = 3 * rand(), v = 3 * rand(), p = shell.parts[1].point(-4.6 + u, -3 + v); boulder(p[0], p[1], .3 + .2 * rand(), .2, 6 * rand(), 0xaaa9a2) }
   }
 
-  // ----- Fences -----
-  for (const { points, kind, high, tone: tint, worn } of fences) for (let i = 1; i < points.length; i++) {
-    const [[x, z], [X, Z]] = [points[i - 1], points[i]], run = hypot(X - x, Z - z), n = max(1, round(run / (kind === 'pillars' ? 3.3 : 2.5))), a = Math.atan2(Z - z, X - x)
-    const p = (k, up) => { const u = x + (X - x) * k, v = z + (Z - z) * k; return V(u, H(u, v) + up, v) }
-    for (let j = 0; j <= n; j++) {
-      const k = j / n, q = min(1, (j + 1) / n), foot = frame(...p(k, 0), a)
-      if (kind === 'pillars') {
-        for (const turn of [0, PI / 2, PI, -PI / 2]) { const c = foot.local(.24 * sin(-turn) * -1, 0, .24 * cos(turn)), s = frame(c.x, foot.local(0, 0, 0).y, c.z, a + turn); stone.face(quad(s, -.24, .24, -.3, high + .1), 0xffffff, third(2, .1 * j % .7, .1 * j % .7 + .2, 0, .8)) }
-        const top = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => foot.local(.3 * u, high + .1, .3 * v)), peak = foot.local(0, high + .32, 0)
-        for (let c = 0; c < 4; c++) tops.face([top[c], top[(c + 1) % 4], peak], 0x2f5fa0, null, [0, 1, 2])
-      } else if (kind === 'wire') rod(p(k, -.2), p(k, high), .028, tint)
-      else if (!worn || j % 2) rod(p(k, -.2), p(k, high + .06), .05, 0x5f564a)
-      if (j === n) continue
-      const l = run / n
-      if (kind === 'pillars' || kind === 'sheets') metal.face([p(k, .12), p(q, .12), p(q, high - .06), p(k, high - .06)], kind === 'pillars' ? 0x4d82c4 : tint, [0, 0, l / 2.35, 0, l / 2.35, 1, 0, 1])
-      else if (kind === 'planks') {
-        boards.face([p(k, .06), p(q, .06), p(q, high - .04 * sin(9 * j)), p(k, high + .05 * sin(5 * j))], new T.Color(tint).multiplyScalar(1.5), [0, 0, l / 2.35, 0, l / 2.35, .5, 0, .5])
-        rod(p(k, high * .8), p(q, high * .8), .035, 0x6b6052)
-      } else if (kind === 'wire') for (const up of [.1, .4, .7, 1, high - .03]) cable(p(k, up), p(q, up), 0x4d5355)
-      else {
-        // Pickets on two rails. Old ones lean and some are gone.
-        for (const up of [.22, high - .2]) if (!worn || rand() > .3) rod(p(k, up), p(q, up), .028, tint)
-        for (let t = 0; t < l; t += .145) {
-          if (worn && rand() < .34) continue
-          const m = k + (q - k) * t / l, lean = worn ? .3 * (rand() - .5) : 0, c = new T.Color(tint).multiplyScalar(.82 + .36 * rand())
-          rod(p(m, -.02), p(m + lean / run, high * (.94 + .1 * rand())), .032, c)
-        }
-      }
-    }
-  }
+  for (const f of fences) fence(f)
   for (const [x, z] of gateposts) {
     const g = at(x, z, .14), y = 1.28
     for (const [u, v, turn] of [[0, .26, 0], [0, -.26, PI], [-.26, 0, PI / 2], [.26, 0, -PI / 2]]) { const c = g.local(u, 0, v); stone.face(quad(frame(c.x, c.y, c.z, .14 + turn), -.26, .26, -.3, y), 0xffffff, third(1, 0, .4, 0, .9)) }
@@ -405,12 +211,7 @@ export function shkolnayaStreet(kit) {
   for (const [x, z, long, wide] of [[159, 2733.6, 1.5, .7], [161, 2734.2, .9, .5], [-804.6, 2716, 1.1, .5], [262, 2779.6, 1.2, .6]]) blot(roads, [0, 0, long, wide], .092, 0x5f574e, { spot: (u, v) => [x + u, z + v], H })
 
   // ----- Gardens -----
-  for (const [x, z, a, long, wide] of beds) {
-    const { local, box } = at(x, z, a)
-    for (const k of [-1, 1]) box(0, .04, k * wide / 2, long, .24, .04, 0x8b7a62)
-    solid.face([[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([u, v]) => local(u * long / 2, .12, v * wide / 2)), 0x4c3d2f)
-    for (let u = -long / 2 + .3; u < long / 2; u += .5) { const q = local(u, .1, .5 * (rand() - .5)); plants.meadow.push(q.x, q.y, q.z, .14 + .18 * rand()) }
-  }
+  for (const b of beds) bed(b)
   {
     // Orange tulips inside a ring of stones on the lawn.
     const { x, z, r } = flowers
@@ -441,10 +242,5 @@ export function shkolnayaStreet(kit) {
     else if (patch > -.4) dandelion(petals, x, H(x, z), z, i, .9 + .4 * size)
   }
 
-  const masonwork = stone.finish(scene, surface(768, 256, masonry), {}, true)
-  masonwork.name = 'shkolnaya masonry'
-  const glazing = panes.finish(scene, surface(768, 256, sashes))
-  glazing.name = 'shkolnaya windows'
-  glazing.geometry.setAttribute('room', new T.Float32BufferAttribute(rooms, 3))
-  glazing.material.userData.homeWindows = 'photo'
+  finish('shkolnaya')
 }

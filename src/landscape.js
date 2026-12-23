@@ -47,6 +47,7 @@ import { cornerPlot, onCorner } from './tsentralnayaPlan.js'
 import { onPineRoad } from './pineRoadPlan.js'
 import { onRoadPlots, onSouthRoad, stoneView } from './southRoadPlan.js'
 import { onShkolnayaFloor, onShkolnayaPlots } from './shkolnayaPlan.js'
+import { onAlmazFloor, onAlmazPlots } from './almazPlan.js'
 import { pondOpening } from './forestPondPlan.js'
 import { inGarden } from './allotmentPlan.js'
 import { bedTexture, clearWater, troddenSand } from './lakeBed.js'
@@ -348,6 +349,17 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         float worn=smoothstep(.46,.66,texture2D(floorMap,rockP.xz*.037).g+.3*fleck);
         vec3 turf=vec3(.148,.236,.056)*pow(max(.24,clump*1.71+fleck*.68),1.55);
         diffuseColor.rgb=mix(diffuseColor.rgb,mix(turf,vec3(.19,.165,.09)*(.41+fleck*1.28),worn*.3),.9*edge*(1.-.6*weights.x));
+      }
+      // Almaz: meadow that nobody cuts, straw-coloured in patches, with greener grass near the houses.
+      if(rockP.x> -1062. && rockP.x< -690. && rockP.z> -2801. && rockP.z< -2400.){
+        float clump=texture2D(grass,m.yx/3.87).g, fleck=texture2D(grass,m/1.65).r;
+        float edge=smoothstep(-1062.,-1030.,rockP.x)*(1.-smoothstep(-740.,-690.,rockP.x))*(1.-smoothstep(-2470.,-2400.,rockP.z));
+        // Blades lie in all directions, so three scales of the grass picture are set against each other.
+        float lie=.5+5.5*(clump-.378)+4.*(fleck-.431)+6.*(texture2D(grass,m/9.4).g-.378);
+        float straw=smoothstep(.05,1.,.2+5.*(texture2D(floorMap,rockP.xz*.027).g-.53)+.6*lie);
+        float tuft=clamp(.32+1.1*lie,.28,1.9);
+        vec3 turf=vec3(.112,.168,.04)*tuft;
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(turf,vec3(.268,.226,.098)*tuft,straw*.72),.92*edge*(1.-.6*weights.x));
       }
       // The narrow island in front of No. 9 is mostly trodden earth.
       if(rockP.x>1018. && rockP.x<1084. && rockP.z> -206. && rockP.z< -170.){
@@ -1160,7 +1172,7 @@ export function forest(
     let broad = trees[i + 2] > 255
     if (small && rand() < (software ? 0.88 : 0.27)) continue
     if (
-      inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) || onLanePlots(x, z) || onShkolnayaPlots(x, z) || onShkolnayaFloor(x, z, 1.2) || onLakePlots(x, z) || onLadozhskaya(x, z) ||
+      inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) || onLanePlots(x, z) || onShkolnayaPlots(x, z) || onShkolnayaFloor(x, z, 1.2) || onAlmazPlots(x, z) || onAlmazFloor(x, z, 1.2) || onLakePlots(x, z) || onLadozhskaya(x, z) ||
       hallMeadow(x, z) ||
       onPioneerPaving(x, z, 2.3) ||
       inCourt(x, z, 2.49) ||
@@ -1324,7 +1336,7 @@ export function forest(
     // Shrub cards pivot to face the camera. Check their spread at the
     // road edge as well as the stem, leaving high branch sprays alone.
     if (onCentreBay(x, z, h * 0.7) || (d >= 0 && onBendPaving(x, z, h * .7))) continue
-    if (onRailApron(x, z, h * 0.4) || (k < 8 && d >= 0 && (onPlotFloor(x, z, h * 0.25) || onLakeFloor(x, z, h * 0.25) || onLadozhskayaFloor(x, z, h * 0.25) || onShkolnayaFloor(x, z, h * 0.25)))) continue
+    if (onRailApron(x, z, h * 0.4) || (k < 8 && d >= 0 && (onPlotFloor(x, z, h * 0.25) || onLakeFloor(x, z, h * 0.25) || onLadozhskayaFloor(x, z, h * 0.25) || onShkolnayaFloor(x, z, h * 0.25) || onAlmazFloor(x, z, h * 0.25)))) continue
     if (k < 8 && d >= 0 && (onHospital(x, z, 0.1 + h * 0.3) || onFireStation(x, z, 0.1 + h * 0.3) || stationGrounds(x, z))) continue
     if (k < 8 && d >= 0 && (onRestHouse(x, z, h * 0.1) || onLawn(x, z) || onCorner(x, z, h * 0.15) || onPineRoad(x, z, h * 0.15) || onSouthRoad(x, z, h * 0.15) || stoneView(x, z) || onMilka(x, z, h * 0.3))) continue
     if (k < 8 && d >= 0 && !inHedge(x, z) && roads.blocked(x, z, null, 0.3 + 0.74 * h)) continue
@@ -1617,7 +1629,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
           if (a > 592 && a < 645 && b > -110 + (a - 596) * 0.45 && roads.blocked(a, b, null, 2.4)) continue
           if (
             onPioneerPaving(a, b, 0.22) || onShopBay(a, b, 0.32) || onCentreBay(a, b, 0.55) || onBendPaving(a, b, .38) ||
-            onHospital(a, b, 0.2) || onRestHouse(a, b, 0.15) || onCorner(a, b, 0.15) || onPineRoad(a, b, 0.1) || onSouthRoad(a, b, 0.1) || onMilka(a, b, 0.05) || onLakeFloor(a, b, 0.1) || onLadozhskayaFloor(a, b, 0.1) || onShkolnayaFloor(a, b, 0.1) || onFireStation(a, b, 0.2) || stationGrounds(a, b) ||
+            onHospital(a, b, 0.2) || onRestHouse(a, b, 0.15) || onCorner(a, b, 0.15) || onPineRoad(a, b, 0.1) || onSouthRoad(a, b, 0.1) || onMilka(a, b, 0.05) || onLakeFloor(a, b, 0.1) || onLadozhskayaFloor(a, b, 0.1) || onShkolnayaFloor(a, b, 0.1) || onAlmazFloor(a, b, 0.1) || onFireStation(a, b, 0.2) || stationGrounds(a, b) ||
             onStadium(a, b, 1.3) ||
             inCourt(a, b, 0.16) ||
             byYard(a, b, 0.16) ||

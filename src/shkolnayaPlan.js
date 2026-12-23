@@ -58,7 +58,7 @@ export const bays = [{ line: east, s: east.along(152.8, 2743.6)[0], side: -1, lo
 // ----- Houses -----
 // Middle, length along the ridge, depth, angle, then the height of the walls and the rise of the roof.
 // `walls` is logs, planks or blocks. Openings are [from the middle, width, sill, head, kind] on the
-// front (+w), the back, and the gables at the left and right end.
+// front (+w), the back, and the gables at the left and right end. villageHouses.js builds them.
 const house = (id, x, z, w, d, a, rest) => ({ id, ...site(x, z, w, d, a), foot: .35, over: .5, ...rest })
 export const schoolHouse = 170599751
 export const houses = [
@@ -94,7 +94,7 @@ export const houses = [
   }),
   // The western piece. Honey-coloured timber, a dark roof and white frames, in the hollow below the road.
   house(448873397, -809.6, 2789.2, 8.8, 8, .325, {
-    walls: 'timber', tint: 0xb87a3c, eave: 2.55, rise: 1.75, roof: 0x4c4744, shingle: true, over: .75, chimneys: [[-.6, .3]], trim: 0xf0efe8, gable: 0xb3753a, white: true,
+    walls: 'timber', tint: 0xb87a3c, eave: 2.55, rise: 1.75, roof: 0x4c4744, shingle: true, over: .75, chimneys: [[-.6, .3]], soot: true, trim: 0xf0efe8, gable: 0xb3753a, white: true,
     front: [[-2.4, 1.4, .8, 2.1, 'plain'], [1.8, 1, .02, 2.1, 'door']], back: [], left: [[-1.7, 1, .75, 2.15, 'cross'], [1.7, 1, .75, 2.15, 'cross']], right: [[0, 1, .75, 2.15, 'cross']],
   }),
   house(448873398, -793.4, 2794, 6, 5, -.75, {
