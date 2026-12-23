@@ -231,7 +231,8 @@ export function woodFloor(woods, soil, clear = () => true, streams = [], grown =
         } else if (p.kind === 'stump') rows.push({ x: p.x, z: p.z, y: p.y + p.height, a: p.yaw, width: .68, edge: .02 })
         else if (p.kind === 'boulder' && p.height > .3 && p.height < .72) rows.push({ x: p.x, z: p.z, y: top(p, p.x, p.z), a: p.yaw, width: .7 + .5 * p.size, edge: .5 * p.size })
       })
-      return rows
+      // Looking a little down, at the forest floor ahead.
+      return rows.map(row => ({ ...row, pitch: -.05 }))
     },
   }
 }

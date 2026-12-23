@@ -361,7 +361,8 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           if(id==${tile.mat}.) c*=st.z>${tile.mat}.1?vec3(1.12,1.02,.5):vec3(1.18,1.32,1.34);
           if(id==${tile.needles}.||id==${tile.candle}.||id==${tile.fir}.) {
             c*=vec3(.77,.85,.84);
-            c=mix(c,vec3(.67,.73,.79),season.z*smoothstep(.33,.79,rgb.g)*(.23+.68*st.y));
+            // On a young fir the snow lies on every branch.
+            c=mix(c,vec3(.67,.73,.79),season.z*(id==${tile.fir}.?.85*smoothstep(.2,.42,rgb.g+.25*st.y-.1):smoothstep(.33,.79,rgb.g)*(.23+.68*st.y)));
           } else if(id>${tile.lichen}.5) {
             // Lily leaves go yellow first, horsetail turns pale straw. The berries stay red.
             c*=mix(vec3(.82,.9,.74),vec3(.98,1.16,.78),season.x);

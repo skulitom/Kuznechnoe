@@ -168,6 +168,7 @@ test('a trunk, a stump and a low stone are good to sit on', () => {
     assert.ok(player.seatAction(), `no seat on a ${kind}`)
     player.toggleSeat()
     assert.ok(s.seat, kind)
+    assert.ok([s.x, s.z, s.yaw, s.pitch, s.seat.y].every(Number.isFinite), `nothing to see from a ${kind}`)
   }
 })
 
