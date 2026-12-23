@@ -110,20 +110,15 @@ def breathing(n, interval):
     return keys[i] + (keys[i + 1] - keys[i]) * f * f * (3 - 2 * f)
 
 
-def frost(out, twigs=0.9, haze=0.2, grains=0.24):
-    # Air through bare twigs, and fine dry snow sifting over the crust. Stronger
-    # gusts are a little brighter, and nothing in it holds a note.
+def frost(out):
+    # Air through bare twigs, a little brighter in the stronger gusts. It has no
+    # notes, which sound like a pipe, and no blowing snow: that is only hiss, and
+    # hiss sounds like static.
     n = len(out)
     gust = 0.68 * breathing(n, 5.7) + 0.32 * breathing(n, 1.9)
     for c in range(2):
         blow = np.roll(gust, c * 7400)
-        out[:, c] = twigs * ((1 - 0.45 * blow) * air(430, 1.1, n) + 0.8 * blow * air(1050, 1.1, n))
-        flutter = np.exp(0.55 * air(9, 0.8, n))
-        out[:, c] += haze * (0.15 + blow ** 1.6) * flutter * air(3300, 0.8, n)
-        # Single grains, most of them too faint to pick out.
-        fall = (rng.random(n) < 0.035 * blow ** 1.5) * rng.exponential(1, n) ** 1.6 * rng.choice([-1, 1], n)
-        spray = np.fft.irfft(np.fft.rfft(fall) * np.exp(-0.5 * (np.log2(np.maximum(np.fft.rfftfreq(n, 1 / RATE), 1) / 4000) / 0.6) ** 2), n)
-        out[:, c] += grains * spray / np.sqrt(np.mean(spray ** 2))
+        out[:, c] = (1 - 0.45 * blow) * air(330, 0.95, n) + 0.55 * blow * air(760, 0.85, n)
         out[:, c] *= 0.5 + 0.5 * blow
 
 
@@ -168,6 +163,6 @@ def render(layer, seconds, rms):
 
 if __name__ == "__main__":
     # Name layers to render only those, for example `season_sounds.py frost`.
-    for layer, seconds, rms in [(crickets, 23, -34), (frogs, 29, -30), (leaves, 27, -28), (frost, 33, -27), (owl, 5, -26)]:
+    for layer, seconds, rms in [(crickets, 23, -34), (frogs, 29, -30), (leaves, 27, -28), (frost, 33, -29), (owl, 5, -26)]:
         if len(sys.argv) < 2 or layer.__name__ in sys.argv[1:]:
             render(layer, seconds, rms)
