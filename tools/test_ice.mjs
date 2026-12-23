@@ -10,6 +10,7 @@ import { snowPlay } from '../src/snowPlay.js'
 import { channels } from '../src/streams.js'
 import { trailWalker } from '../src/trailWalker.js'
 import { position, readPosition } from '../src/walkParty.js'
+import { oldWest, westward } from '../src/hikePlan.js'
 import { bounds, walker } from '../src/walk.js'
 
 const { hypot } = Math
@@ -154,7 +155,7 @@ test('the hockey rink and the streams of the town freeze over', () => {
   let seen = 0, slid = 0
   for (const { pts } of streams.lines) for (let i = 6; i < pts.length - 6; i += 40) {
     const { x, z, y, w: half, dir } = pts[i]
-    if (half < 1 || x < bounds.west || x > bounds.east || z < bounds.north || z > bounds.south || w.waterAt(x, z) || roads.blocked(x, z, null, 3)) continue
+    if (half < 1 || x < bounds.west || x > bounds.east || z < bounds.north || z > bounds.south || (x < oldWest && !westward(x, z)) || w.waterAt(x, z) || roads.blocked(x, z, null, 3)) continue
     seen++
     s.season = 1
     const bed = w.surface(x, z)

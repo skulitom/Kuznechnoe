@@ -310,7 +310,9 @@ export function nearbyTrees(scene, geometry, shade, uniforms, branches, foliageG
           float grain=sampleBark.r;
           float crack=texture2D(barkMap,st.xy*vec2(3.,2.41)).r;
           float rough=.24+grain*1.12+crack*.58;
-          c=kind<3.5?mix(vec3(.107,.069,.045),vec3(.29,.125,.055),smoothstep(.17,.61,level)):vec3(.126,.092,.063);
+          // Only the pine is orange higher up. A spruce stays grey-brown.
+          c=kind<.5?mix(vec3(.107,.069,.045),vec3(.29,.125,.055),smoothstep(.17,.61,level))
+            :kind<3.5?mix(vec3(.108,.09,.073),vec3(.142,.108,.08),smoothstep(.2,.7,level)):vec3(.126,.092,.063);
           c*=rough;
           if(kind>3.5 && kind<5.5){
             float pale=smoothstep(.12,.92,sampleBark.g);

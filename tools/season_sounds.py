@@ -1,6 +1,7 @@
 """Render the original Walk ambience layers with NumPy, SciPy and ffmpeg."""
 from pathlib import Path
 import subprocess
+import sys
 
 import numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve
@@ -91,24 +92,39 @@ def leaves(out):
             place(out, start + uniform(0, 0.23), brush * volume, angle)
 
 
-def frost(out):
-    # Moving bands of cold air and a faint, breathy resonance through branches.
+def air(centre, width, n):
+    # Noise with one broad, smooth hump, `width` octaves to either side. Narrow
+    # bands ring at a fixed note and sound like wind blowing down a pipe.
+    freq = np.fft.rfftfreq(n, 1 / RATE)
+    freq[0] = freq[1]
+    shape = np.exp(-0.5 * (np.log2(freq / centre) / width) ** 2) / np.sqrt(freq)
+    samples = np.fft.irfft(np.fft.rfft(rng.normal(size=n)) * shape, n)
+    return samples / np.sqrt(np.mean(samples ** 2))
+
+
+def breathing(n, interval):
+    # Like drift, but it eases in and out instead of turning a corner.
+    keys = uniform(0, 1, int(n / interval / RATE) + 2)
+    t = np.arange(n) / interval / RATE
+    i, f = t.astype(int), t % 1
+    return keys[i] + (keys[i + 1] - keys[i]) * f * f * (3 - 2 * f)
+
+
+def frost(out, twigs=0.9, haze=0.2, grains=0.24):
+    # Air through bare twigs, and fine dry snow sifting over the crust. Stronger
+    # gusts are a little brighter, and nothing in it holds a note.
     n = len(out)
-    gust = (0.58 * drift(n, 3.2) + 0.42 * drift(n, 0.95)) ** 2
+    gust = 0.68 * breathing(n, 5.7) + 0.32 * breathing(n, 1.9)
     for c in range(2):
-        swell = np.roll(gust, c * 8600)
-        whistle = band(382, 405, n) + 0.41 * band(561, 582, n)
-        out[:, c] = (0.079 + swell) * (band(84, 310, n) + 0.31 * band(600, 1900, n))
-        out[:, c] += swell ** 1.7 * (1.82 * whistle + 1.12 * band(2200, 5700, n))
-    for _ in range(9):
-        t = uniform(0, n / RATE)
-        angle = uniform(0.16, 1.4)
-        count = rng.integers(4, 13)
-        for i in range(count):
-            x = np.arange(int(RATE * 0.116)) / RATE
-            creak = np.sin(tau * (480 - 14 * i) * x) + band(320, 890, len(x))
-            place(out, t, uniform(0.24, 0.77) * creak * np.exp(-x * 63), angle)
-            t += uniform(0.009, 0.046)
+        blow = np.roll(gust, c * 7400)
+        out[:, c] = twigs * ((1 - 0.45 * blow) * air(430, 1.1, n) + 0.8 * blow * air(1050, 1.1, n))
+        flutter = np.exp(0.55 * air(9, 0.8, n))
+        out[:, c] += haze * (0.15 + blow ** 1.6) * flutter * air(3300, 0.8, n)
+        # Single grains, most of them too faint to pick out.
+        fall = (rng.random(n) < 0.035 * blow ** 1.5) * rng.exponential(1, n) ** 1.6 * rng.choice([-1, 1], n)
+        spray = np.fft.irfft(np.fft.rfft(fall) * np.exp(-0.5 * (np.log2(np.maximum(np.fft.rfftfreq(n, 1 / RATE), 1) / 4000) / 0.6) ** 2), n)
+        out[:, c] += grains * spray / np.sqrt(np.mean(spray ** 2))
+        out[:, c] *= 0.5 + 0.5 * blow
 
 
 def owl(out):
@@ -151,8 +167,7 @@ def render(layer, seconds, rms):
 
 
 if __name__ == "__main__":
-    render(crickets, 23, -34)
-    render(frogs, 29, -30)
-    render(leaves, 27, -28)
-    render(frost, 33, -27)
-    render(owl, 5, -26)
+    # Name layers to render only those, for example `season_sounds.py frost`.
+    for layer, seconds, rms in [(crickets, 23, -34), (frogs, 29, -30), (leaves, 27, -28), (frost, 33, -27), (owl, 5, -26)]:
+        if len(sys.argv) < 2 or layer.__name__ in sys.argv[1:]:
+            render(layer, seconds, rms)

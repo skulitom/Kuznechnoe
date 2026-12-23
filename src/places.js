@@ -1,5 +1,6 @@
 import { bendView, climbView } from './forestPondPlan.js'
 import { fork as sandyFork } from './hollowPlan.js'
+import { trailSpot } from './hikePlan.js'
 import { gardenStart } from './stationGardens.js'
 import { glade, ledge } from './eastRidge.js'
 import { school } from './stadiumPlan.js'
@@ -1365,6 +1366,34 @@ export const places = [
     render: true,
     about:
       'A dark red house with a gambrel roof at the edge of the woods. Inside is a café with a small museum of old Karelia: finds laid out in sand, costumes, a samovar and typewriters. The veranda is open, and paths behind the yard climb to a turf dugout, a stone labyrinth and two tents.',
+  },
+  {
+    id: 'hike',
+    shortRu: 'Тропа Хо Ши Мина',
+    name: 'Ho Chi Minh trail',
+    ru: 'Тропа Хо Ши Мина',
+    label: 'Ho Chi Minh trail',
+    icon: Waypoints,
+    pose: [...trailSpot(112).slice(0, 2), 1.32, .5, 120, 2],
+    walk: trailSpot(140.5).slice(0, 2),
+    heading: 288,
+    tilt: -.14,
+    walkFov: 52,
+    otherWalk: {
+      ru: 'К мостику через ручей',
+      en: 'To the footbridge',
+      walk: trailSpot(49).slice(0, 2),
+      heading: 272,
+      tilt: .14,
+      walkFov: 60,
+    },
+    high: 4,
+    photos: ['hike', 'hike-bridge'],
+    render: true,
+    aboutRu:
+      'От старой карьерной дороги тропа уходит в ельник под уличной табличкой, увешанной ношеными ботинками. Дальше корни поперёк тропы, лужи, жерди на мокром месте и мостик через ручей. Здесь первые 160 метров, а продолжение лежит за краем карты. Деревья, камни и упавшие стволы расставлены примерно.',
+    about:
+      'From the old quarry road the trail enters a spruce wood under a street plate hung with worn-out boots. Beyond it are roots across the path, puddles, poles over the wet ground and a footbridge. These are the first 160 metres. The rest lies past the edge of the map. The trees, stones and fallen trunks are estimates.',
   },
 ]
 export const photos = {

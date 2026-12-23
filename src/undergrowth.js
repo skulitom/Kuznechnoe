@@ -75,7 +75,7 @@ export function woodland(scene, H, assets, plants, rand, ground = H) {
   let count = 0
   const { sin, cos } = Math
   const up = new T.Vector3(0, 1, 0)
-  function wood(a, b, r, t, k) {
+  function limb(a, b, r, t, k) {
     if (a.equals(b)) return
     const sides = r > .12 ? 12 : Math.max(r, t) < .032 ? 4 : 6
     bark.push({ a: a.clone(), b: b.clone(), r, t, k, sides })
@@ -85,8 +85,10 @@ export function woodland(scene, H, assets, plants, rand, ground = H) {
     const base = ground(x, z)
     let center = new T.Vector3(x, base - 0.183, z)
     trunk?.push(center)
-    const shade = pine ? 0x696255 : 0x786f5e
+    const shade = 0x696255
     const leaves = []
+    // Broadleaf trees come whole from the forest, trunk and roots included.
+    const wood = pine ? limb : () => {}
     for (let j = 0; j < 5; j++) {
       const a = j * 1.26 + rand() * 0.52,
         d = r * (2.51 + rand() * 1.8)
@@ -152,7 +154,8 @@ export function woodland(scene, H, assets, plants, rand, ground = H) {
       for (const [u, y, v, size] of leaves)
         plants.shrubs.push(u, y, v, size, 8 + (Math.floor(size * 11) % 4), rand() * 0.26, 0.12 + rand() * 0.31, rand())
     } else {
-      plants.trees.push([x, z, h, Math.floor(rand() * 4), 0, leaves])
+      // An empty crown keeps the random sequence of everything planted later.
+      plants.trees.push([x, z, h, Math.floor(rand() * 4), 0, []])
       plants.trees.push([x, z, h * 1.09, 2])
     }
   }
@@ -162,7 +165,7 @@ export function woodland(scene, H, assets, plants, rand, ground = H) {
     scene.add(mesh)
     return mesh
   }
-  return { tree, wood, finish }
+  return { tree, wood: limb, finish }
 }
 
 export function undergrowth(scene, H, season, assets, plants, roads, rand, ridge, ground) {

@@ -68,9 +68,11 @@ import { wingId } from './novostroyekPlan.js'
 import { stairBay, inStairs, flatInterior, flatRoom, stairLocal, stairStep, stairBlocked, stairFloor, stairCeiling, stairFromHeight, rise as stairRise } from './stairPlan.js'
 import { findGrip, handReach, pullUp } from './roofWalk.js'
 import { clamp } from './landscape.js'
+import { hikeBlocked, oldWest, trailEnd, westward } from './hikePlan.js'
 
-// Leave a scenic margin between the player and the edge of the terrain mesh.
-export const bounds = { west: -1930, east: 2140, north: -2475, south: 1950 }
+// Leave a scenic margin between the player and the edge of the terrain mesh. In the far west
+// only the quarry track and the trail at its end are open.
+export const bounds = { west: trailEnd, east: 2140, north: -2475, south: 1950 }
 function inside(points, x, z) {
   let odd = false
   for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
@@ -340,7 +342,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       for (const [a, b, , r] of eastPines) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
     if (nearBog(x, z))
       for (const [a, b, , r] of bogTrunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
-    if (x < bounds.west || x > bounds.east || z < bounds.north || z > bounds.south) return 'edge'
+    if (x < bounds.west || x > bounds.east || z < bounds.north || z > bounds.south || (x < oldWest && !westward(x, z))) return 'edge'
+    if (hikeBlocked(x, z)) return 'tree'
     if (x > 1105 && x < 1145 && z > 141 && z < 167)
       for (const [a, b, r] of trunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
     if (

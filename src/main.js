@@ -112,6 +112,7 @@ import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunUpper, sunStatus, s
 import { createWorld, journey } from './world.js'
 import { clamp, sampler } from './landscape.js'
 import { bounds, eyeHeight, walker } from './walk.js'
+import { oldWest } from './hikePlan.js'
 import { captureMouse, mouseLook, walkLens } from './mouseLook.js'
 import { atlas } from './atlas.js'
 import { mapGuide } from './mapGuide.js'
@@ -1896,7 +1897,8 @@ function move(right, back) {
   } else {
     let X = s.x + cos(s.yaw) * right + sin(s.yaw) * back,
       Z = s.z - sin(s.yaw) * right + cos(s.yaw) * back
-    s.x = clamp(X, bounds.west, bounds.east)
+    // The trail in the far west can be visited, but the view does not wander off from there.
+    s.x = clamp(X, Math.min(oldWest, s.x), bounds.east)
     s.z = clamp(Z, bounds.north, bounds.south)
   }
   flight = null
