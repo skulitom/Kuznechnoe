@@ -3,13 +3,14 @@ import { cellar } from './classicCellar.js'
 import { chiller } from './classicChiller.js'
 import { pantry } from './classicPantry.js'
 import { pen } from './classicPen.js'
+import { sweets } from './classicSweets.js'
 import { inSlices } from './frameBudget.js'
 
 // Every package face and its price card share one sheet. Faces keep their
 // true proportions, so round tins and long boxes are packed into rows.
 const width = 2048, gap = 2
 export const ticketSize = [148, 50]
-const art = { ...pantry, ...chiller, ...cellar }
+const art = { ...pantry, ...chiller, ...cellar, ...sweets }
 
 function layout() {
   const cells = []

@@ -1,5 +1,5 @@
 import { dining } from './flatDining.js'
-import { flatHeight as H, furniture, loft, rooms } from './flatPlan.js'
+import { flatHeight as H, furniture, loft, openings, rooms } from './flatPlan.js'
 
 const enamel = 0xfff7df, cream = 0xf1e9d2, brass = 0xcf9a52, iron = 0x2c2829, cherry = 0x8d4220, dark = 0x542411,
   steel = 0xa9afaf, white = 0xfffcf4
@@ -251,16 +251,31 @@ function counter(kit) {
   box(0.594, top + 0.006, -3.79, 0.02, 0.0025, 0.14, 0xcfd3d3, -0.1)
 }
 
+// A dark blue bag of recycling, tied at the neck, with a carton beside it.
+function recycling({ sheet, glaze, box, rod }) {
+  const [l, a, r, b] = furniture.binBag, x = (l + r) / 2 - 0.02, d = (a + b) / 2
+  const profile = [[0.055, 0.4], [0.03, 0.365], [0.016, 0.34], [0.04, 0.325], [0.092, 0.28], [0.118, 0.19], [0.122, 0.09], [0.1, 0.012], [0, 0.004]]
+  const crease = (i, k) => 1 + (i < 3 ? 0.3 : 0.085) * Math.sin(k * 1.9 + i * 0.7) * Math.cos(k * 0.8 - i * 1.3)
+  sheet(glaze, profile.map(([q, y], i) => Array.from({ length: 25 }, (_, j) => {
+    const k = j % 24, t = (k / 12) * Math.PI
+    return [x + q * crease(i, k) * Math.sin(t), y, d - 0.94 * q * crease(i, k) * Math.cos(t)]
+  })), { color: 0x2c3350, closed: true, shade: (i, k) => 0.86 + 0.5 * Math.max(0, crease(i + 1, k % 24) - 1) * (i < 3 ? 1 : 5) })
+  rod(x - 0.018, 0.342, d - 0.012, 0.036, 0.004, 0, 0.006, 0xb9c0cc)
+  box(r - 0.03, 0.1, d - 0.03, 0.07, 0.2, 0.095, 0xdfe7ee, 0.2)
+  box(r - 0.031, 0.115, d - 0.031, 0.072, 0.07, 0.097, 0x5b92c4, 0.2)
+}
+
 function cooker(kit) {
   const { box, face, cylinder, oval, rod, lathe, cushion } = kit
   // It faces the window, in front of its own block of green tiles. White and
   // aqua mosaic fills the wall from there to the sink.
   const [l, a, r, b] = furniture.oven, x = (l + r) / 2, d = (a + b) / 2 - 0.003, w = r - l - 0.014, wall = -3.2135
-  const block = l - 0.03, tiles = r - block + 0.03, middle = block + tiles / 2, high = 1.64, corner = 0.16
-  for (const i of [0, 1]) face('aqua', corner + (i + 0.5) * (block - corner) / 2, high - 0.375, wall, (block - corner) / 2, 0.75, 0, -1)
-  box(middle, high - 0.55, wall - 0.004, tiles, 1.1, 0.018, 0xd6d4b6)
-  face('greens', middle, high - 0.36, wall - 0.0135, tiles - 0.012, 0.7, 0, -1)
-  face('greens', middle, high - 0.91, wall - 0.0135, tiles - 0.012, 0.38, 0, -1)
+  const block = l - 0.04, tiles = r - block + 0.045, middle = block + tiles / 2, high = 1.64, corner = 0.16, proud = 0.045
+  for (const i of [0, 1, 2]) face('aqua', corner + (i + 0.5) * (block - corner) / 3, high - 0.375, wall, (block - corner) / 3, 0.75, 0, -1)
+  // The block stands proud of the wall and ends at the frame of the door.
+  box(middle, high / 2, wall - proud / 2, tiles, high, proud, 0xd6d4b6)
+  face('greens', middle, high - 0.36, wall - proud - 0.001, tiles - 0.012, 0.7, 0, -1)
+  face('greens', middle, high - 0.91, wall - proud - 0.001, tiles - 0.012, 0.38, 0, -1)
   box(x, 0.47, d, w, 0.84, b - a - 0.05, enamel)
   box(x, 0.03, d, w - 0.04, 0.06, b - a - 0.09, iron)
   box(x, 0.9, d, w + 0.02, 0.03, b - a - 0.02, 0xfffbed)
@@ -294,7 +309,7 @@ function cooker(kit) {
   rod(x - 0.21, 0.975, d - 0.19, -0.12, 0.014, -0.07, 0.013, 0x1c1a1b)
 
   // Towels and a quilted mitt hang from a rail of hooks beside the cooker.
-  const hang = (corner + block) / 2 + 0.2
+  const hang = block - 0.23
   box(hang, 1.5, wall - 0.008, 0.26, 0.022, 0.012, white)
   const [terry, pile] = kit.print('plush')
   const towel = (u, wide, low, color) => {
@@ -315,17 +330,19 @@ function cooker(kit) {
     }
   }
   // Scissors on a hook of their own.
-  const snip = corner + 0.2
+  const snip = block - 0.56
   oval(snip, 1.512, wall - 0.01, 0.018, 0.022, 0.006, 0x3d68a8)
   for (const s of [-1, 1]) {
     rod(snip, 1.42, wall - 0.012, s * 0.02, 0.09, 0, 0.004, steel)
     lathe(snip + s * 0.016, 1.395, wall - 0.012, [[0.018, 0.004], [0.022, 0], [0.018, -0.004]], 0x2d4c86, { segments: 12 })
   }
 
+  recycling(kit)
+
   // Wooden shelf with a clay jug, two coffee tins and a pepper mill.
   const y = 1.93, sd = wall - 0.075
-  box(x + 0.05, y, sd, 0.6, 0.022, 0.15, 0xa85b2c)
-  for (const s of [-1, 1]) box(x + 0.05 + s * 0.22, y - 0.05, wall - 0.03, 0.02, 0.09, 0.05, 0x8b4720)
+  box(x - 0.01, y, sd, 0.62, 0.022, 0.15, 0xa85b2c)
+  for (const s of [-1, 1]) box(x - 0.01 + s * 0.22, y - 0.05, wall - 0.03, 0.02, 0.09, 0.05, 0x8b4720)
   lathe(x - 0.15, y + 0.012, sd, [[0, 0.17], [0.02, 0.16], [0.026, 0.135], [0.05, 0.12], [0.062, 0.07], [0.048, 0.015], [0.05, 0]], 0x7e3b1c)
   rod(x - 0.21, y + 0.075, sd, -0.04, 0.04, 0, 0.009, 0x7e3b1c)
   for (const [u, c] of [[0.0, 0x2f5a3c], [0.095, 0x2e4778]]) {
@@ -335,7 +352,7 @@ function cooker(kit) {
   lathe(x + 0.2, y + 0.012, sd, [[0, 0.2], [0.014, 0.19], [0.01, 0.17], [0.024, 0.15], [0.013, 0.1], [0.026, 0.05], [0.027, 0]], 0x5d2c17, { segments: 14 })
   lathe(x + 0.29, y + 0.012, sd, [[0, 0.075], [0.03, 0.06], [0.036, 0.03], [0.02, 0]], 0xc9b189, { segments: 14 })
   for (const s of [-1, 1]) for (const [v, h] of [[0.016, 0.05], [-0.022, 0.034]])
-    oval(x + 0.21 + s * 0.035, 1.62 + v, wall - 0.03, 0.036, h * 0.62, 0.006, s * v > 0 ? 0xf2802a : 0xe8641e, 0, s * 0.6)
+    oval(x + 0.21 + s * 0.035, 1.62 + v, wall - proud - 0.014, 0.036, h * 0.62, 0.006, s * v > 0 ? 0xf2802a : 0xe8641e, 0, s * 0.6)
   // Red currants in a frame above the shelf.
   box(x + 0.02, 2.31, wall - 0.0085, 0.25, 0.3, 0.022, 0x4d2c1c)
   face('berries', x + 0.02, 2.31, wall - 0.021, 0.2, 0.25, 0, -1)
@@ -343,6 +360,25 @@ function cooker(kit) {
 
 // White cupboards line one side of the passage, and another is built over the
 // door at its end. The patchwork runner carries on across the threshold.
+// A red towel with a crocheted flower hangs over the kitchen door, which
+// stands open along the cupboards.
+function towelOnDoor({ sheet, print, oval, glaze }) {
+  const { leaf } = openings.find(o => !o.vertical && o.at === rooms.kitchen[3])
+  const x = leaf.hinge, top = 2.049, wide = 0.7, d = leaf.at + 0.6
+  const [plush, pile] = print('plush')
+  const fall = [[0.034, 1.72], [0.031, 1.97], [0.022, top + 0.003], [0, top + 0.01], [-0.024, top + 0.003], [-0.031, 1.97], [-0.034, 1.72], [-0.036, 1.42], [-0.038, 1.12]]
+  const drop = i => Math.max(0, i - 4) / 4
+  sheet(plush, fall.map(([out, y], i) => Array.from({ length: 23 }, (_, j) => {
+    const t = j / 22 - 0.5
+    return [x + out - 0.005 * drop(i) * (1 + Math.sin(j * 1.15 + 0.4 * i)), y - 0.012 * drop(i) * Math.cos(t * 5), d + t * wide * (1 - 0.03 * drop(i))]
+  })), { uv: pile, color: 0xdc4a3c, shade: (i, j) => (i === 8 ? 0.8 : 1) * (0.92 + 0.1 * drop(i) * Math.sin(j * 1.15 + 0.4 * i)) })
+  // A band of coarser weave near the hem.
+  sheet(glaze, [1.215, 1.19].map(y => [-0.5, 0.5].map(t => [x - 0.0485, y, d + t * wide * 0.97])), { color: 0xc23c31 })
+  const flower = [x - 0.049, 1.4]
+  for (let i = 0; i < 6; i++) oval(flower[0], flower[1] + 0.042 * Math.sin(i * 1.047), d + 0.042 * Math.cos(i * 1.047), 0.008, 0.028, 0.028, i % 2 ? 0xffc23a : 0xffcf52)
+  oval(flower[0] - 0.006, flower[1], d, 0.009, 0.021, 0.021, 0xd98a22)
+}
+
 export function passage(kit) {
   const { box, cylinder, oval, mat, print, sheet } = kit
   const paint = 0xf1eee6, seam = 0xb9b2a2, black = 0x26221f
@@ -379,7 +415,8 @@ export function passage(kit) {
   mat('patchwork', 2.61, 0.009, -1.92, 0.86, 2.28)
   // A cut piece of the same carpet lies across the way in.
   const [ink, [u, v, w, h]] = print('patchwork')
-  sheet(ink, [1.63, 2.4, 3.18].map(x => [-3.79, -3.5, -3.21].map(z => [x, 0.008, z])), { uv: [u + w * 0.32, v, w * 0.68, h * 0.7] })
+  sheet(ink, [2.02, 2.6, 3.18].map(x => [-3.79, -3.5, -3.21].map(z => [x, 0.008, z])), { uv: [u + w * 0.49, v, w * 0.51, h * 0.7] })
+  towelOnDoor(kit)
 }
 
 // The refrigerator, laundry and washing-up area form one continuous run.

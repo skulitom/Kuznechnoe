@@ -142,8 +142,37 @@ function desk({ box, block, cylinder, rod, oval, lathe, sheet, glaze, cushion })
   cushion(null, cx, 0.86, cd + 0.225, 0.44, 0.52, 0.1, 0, -1, { lean: 0.08, tint: 0x2f2d30, plump: 3 })
 }
 
+// A full plastic carrier: creased white sides with coloured rings above a
+// green band, and two loose handles.
+function carrier({ sheet, glaze, oval, tube }) {
+  const [l, a, r, b] = furniture.bag, x = (l + r) / 2, d = (a + b) / 2, w = (r - l) / 2 - 0.01, e = (b - a) / 2 - 0.005
+  const at = (t, y) => {
+    const c = Math.cos(t), s = Math.sin(t), full = 0.9 + 0.14 * Math.sin(Math.min(1, y / 0.42) * Math.PI * 0.8)
+    const crease = 1 + 0.03 * Math.sin(t * 7 + y * 19) + 0.02 * Math.sin(t * 13 - y * 31), lean = 0.02 * y * Math.sin(t * 2)
+    const round = v => Math.sign(v) * Math.abs(v) ** 0.45
+    return [x + w * full * crease * round(s) + lean, y + (y > 0.38 ? 0.012 * Math.sin(t * 5) : 0), d - e * full * crease * round(c)]
+  }
+  const n = 48
+  const band = (levels, color) => sheet(glaze, levels.map(y => Array.from({ length: n + 1 }, (_, j) => at((j % n) * 2 * Math.PI / n, y))), { color, closed: true,
+    shade: (i, j) => 1 + 0.07 * Math.sin((j % n) * 0.92 + levels[i] * 19) })
+  band([0.42, 0.37, 0.31, 0.25, 0.19, 0.155], 0xf6f5f1)
+  band([0.155, 0.12, 0.08, 0.05], 0x79b83c)
+  band([0.05, 0.02, 0.002], 0xf1efe9)
+  for (let i = 0; i < 88; i++) {
+    const t = Math.PI * (0.92 + 0.98 * ((i * 0.618) % 1)), y = 0.18 + 0.21 * ((i * 0.381 + 0.13) % 1), [u, v, z] = at(t, y)
+    // Flat against whichever side of the bag it is on.
+    const side = Math.abs(u - x) / w > Math.abs(z - d) / e, q = 0.009 + 0.005 * ((i * 0.77) % 1), c = [0x3a63ad, 0xd5473d, 0x49a35a, 0x7a4d9a, 0xe0913a, 0x3aa0b8][i % 6]
+    oval(u, v, z, side ? 0.003 : q, q, side ? q : 0.003, c)
+    oval(u, v, z, side ? 0.0042 : q * 0.5, q * 0.5, side ? q * 0.5 : 0.0042, 0xf6f5f1)
+  }
+  for (const s of [-1, 1]) tube(Array.from({ length: 9 }, (_, i) => {
+    const t = i / 8
+    return [x - 0.055 + 0.11 * t + s * 0.01, 0.4 + 0.085 * Math.sin(t * Math.PI), d + s * (0.05 + 0.03 * Math.sin(t * Math.PI))]
+  }), 0.007, 0xf3f1ea, { segments: 6 })
+}
+
 export function study(kit, { books, armchair }) {
-  const { box, cylinder, rod, lathe, board, ficus, face, oval } = kit
+  const { box, cylinder, lathe, board, ficus, face, oval } = kit
   bookcase(kit, books)
   portfolio(kit)
   sofaBed(kit)
@@ -153,23 +182,15 @@ export function study(kit, { books, armchair }) {
   armchair(kit, 'studyChair', -1)
   const wall = 6.318, d = (furniture.studyChair[1] + furniture.studyChair[3]) / 2
   box(wall - 0.012, 1.19, d + 0.02, 0.016, 0.4, 0.58, 0x2a2438)
-  face('nasturtiums', wall - 0.021, 1.19, d + 0.02, 0.575, 0.395, -1, 0)
+  face('nasturtiums', wall - 0.021, 1.19, d + 0.02, 0.575, 0.395, -1, 0, 0xd2c6cc)
   box(wall - 0.012, 1.86, d - 0.1, 0.02, 0.58, 0.43, 0xa0653a)
   face('wash', wall - 0.0235, 1.86, d - 0.1, 0.37, 0.52, -1, 0)
-  // Paper carrier with coloured dots beside the television.
-  const [l, a, r, b] = furniture.bag, x = (l + r) / 2, m = (a + b) / 2
-  box(x, 0.2, m, r - l - 0.02, 0.38, b - a - 0.02, 0xf4f2ec)
-  box(x, 0.09, m, r - l - 0.012, 0.11, b - a - 0.012, 0x79b83c)
-  for (let i = 0; i < 45; i++) {
-    const u = (i % 9) / 8 - 0.5, y = 0.185 + Math.floor(i / 9) * 0.042, c = [0x3a63ad, 0xd5473d, 0x49a35a, 0x7a4d9a, 0xe0913a][(i * 3) % 5]
-    if (i % 2) oval(l + 0.0095, y, m + u * (b - a - 0.07), 0.002, 0.013, 0.013, c)
-    oval(x + u * (r - l - 0.07), y, a + 0.0095, 0.013, 0.013, 0.002, c)
-  }
-  for (const z of [a + 0.03, b - 0.03]) for (const s of [-1, 1]) rod(x + s * 0.06, 0.38, z, -s * 0.05, 0.08, 0, 0.004, 0xf4f2ec)
+  // Shopping bag with coloured dots beside the television.
+  carrier(kit)
   // Rolled window screens behind the open door, and the ficus by the desk.
   const [p, q, u, v] = furniture.deskPlant, px = (p + u) / 2, pd = (q + v) / 2
   lathe(px, 0, pd, [[0.13, 0.27], [0.138, 0.262], [0.136, 0.23], [0.092, 0]], 0xf3f1ea)
   board(px, 0.245, pd, 0.125, 0.125, 0.01, 0x35261c)
-  ficus(px, 0.25, pd, 1.62, 0.3, { count: 110, from: 0.2, lean: [0.12, 0.05], limits: [[3.33, 3.95], [-4.12, -3.52]] })
+  ficus(px, 0.25, pd, 1.9, 0.29, { count: 128, from: 0.08, lean: [0.1, -0.03], broad: 1.25, tints: [0xb9cfa4, 0xa5bd93, 0xcadcae, 0x93ab86], limits: [[3.33, 4.0], [-4.13, -3.5]] })
   cylinder(3.36, 1.329, -4.27, 0.022, 2.658, 0xf5f2ed)
 }

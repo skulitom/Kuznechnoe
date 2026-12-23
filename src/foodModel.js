@@ -167,6 +167,10 @@ const bare = {
   }),
   halva: ([w, h, d]) => ({ skin: block(w * .94, h * .9, d * .86, speckle(0xc7ad7c, 0xe8d8ae), { soft: .004 }), flesh: 0xd2bb8c }),
   gematogen: ([w, h, d]) => ({ skin: block(w * .95, h * .82, d * .5, 0x4b2115, { relief: grooves(w, h, 6, 1) }), flesh: 0x5c2b1b }),
+  kozinaki: ([w, h, d]) => ({ skin: block(w * .95, h * .84, d * .62, speckle(0xd9a350, 0xf3e4bd, .42), { soft: .003 }), flesh: (y, z) => sin(y * 900) * cos(z * 800) > .1 ? 0xf0dfb4 : 0xc98a3c }),
+  shcherbet: s => ({ ...brick(s, speckle(0xe3c08a, 0xb5713a, .12)), flesh: (y, z) => sin(y * 330) * cos(z * 410) > .66 ? 0xc0854a : 0xe6c592 }),
+  tort: ([w, h, d]) => ({ skin: block(w * .95, h * .93, d * .84, (x, y, z) => abs(z) > d * .36 ? 0x5a2f1b : floor((z / d + .5) * 9) % 2 ? 0x6b3a20 : 0xe2b673, { relief: grooves(w, h, 10, 6, .0014) }), flesh: (y, z) => floor((z / d + .5) * 9) % 2 ? 0x6b3a20 : 0xe2b673 }),
+  petushok: () => rooster(),
   tvorog: s => brick(s, curd), massa: s => ({ ...brick(s, speckle(0xf3e6c2, 0x7a4a2a, .06)), flesh: (y, z) => sin(y * 480) * cos(z * 610) > .82 ? 0x5e3520 : 0xf6ebcd }),
   syrok: s => glazed(s, dark), aleksandrov: s => glazed(s, 0x2b130c), druzhba: s => brick(s, 0xf3d57c), volna: s => brick(s, 0xf4dc92),
   rossiysky: s => cheese(s, 0xf0c552), gollandsky: s => cheese(s, 0xf3cd62),
@@ -198,6 +202,16 @@ const bare = {
   sloyka: () => ({ skin: merge([0, 1, 2, 3].map(i => part(block(.128 - i * .008, .009, .098 - i * .007, i % 2 ? 0xc27a35 : 0xe3a550, { soft: .003 }).translate(0, -.015 + i * .0095, 0), i % 2 ? 0xb87030 : 0xe0a04c)).concat(oval(0, .0195, 0, .044, .005, .032, 0x8f2430))), flesh: (z, y) => floor(abs(y * 420)) % 2 ? 0xf5dfaa : 0xd6a058, size: [.128, .045, .098] }),
   cheburek: () => ({ skin: merge([oval(0, 0, 0, .082, .0145, .058, speckle(0xd49a3d, 0xa9651c, .3)), oval(-.005, .004, .004, .056, .0165, .036, 0xdca648)]), flesh: (z, y) => abs(y) < .007 && abs(z) < .038 ? 0x7b4a33 : 0xf0d6a0, size: [.164, .04, .116] }),
   fruktovoe: ([w, h]) => ({ skin: solid([[h * .42, w * .4], [h * .86, w * .445], [h * .95, w * .4], [h * 1.03, w * .3], [h * 1.07, w * .14], [h * 1.08, 0]].flatMap(([y, r], i, all) => i ? round(4, t => [all[i - 1][0] + (y - all[i - 1][0]) * t, all[i - 1][1] + (r - all[i - 1][1]) * t]).slice(1) : [[y, r]]), speckle(0xe4637a, 0xf08c9a)), flesh: 0xee8092 }),
+}
+// Burnt sugar poured into a flat mould, on a stick.
+const rooster = () => {
+  const red = (x, y, z) => abs(z) > .0034 ? 0xe0461f : 0xb8240f, thin = (x, y, a, b, turn = 0) => part(oval(0, 0, 0, a, b, .0046, 0xffffff).rotateZ(turn).translate(x, y, 0), red)
+  return {
+    skin: merge([thin(0, .02, .019, .0145), thin(-.009, .034, .009, .013, .5), thin(-.0125, .0445, .0078, .0074), thin(-.021, .044, .0042, .0022, .2), thin(-.0125, .0525, .0062, .0036), thin(-.0165, .037, .0026, .0042),
+      thin(.0175, .031, .0062, .016, -.7), thin(.0225, .024, .0056, .0145, -1.05), thin(.013, .0355, .0056, .0135, -.3), thin(0, .007, .009, .0055),
+      part(new T.CylinderGeometry(.0021, .0021, .072, 9).translate(0, -.026, 0), 0xe9d3a4)]),
+    flesh: 0xf0653a, size: [.018, .118, .018],
+  }
 }
 const slab = ([w, h, d], color) => ({ skin: block(w * .96, h * .93, d * .78, color, { soft: .0025, relief: grooves(w * .96, h * .93, 5, 3) }), flesh: color })
 const brick = ([w, h, d], color) => ({ skin: block(w * .95, h * .92, d * .88, color), flesh: typeof color === 'function' ? cream : color })
@@ -239,6 +253,14 @@ const crouton = color => block(.026, .012, .012, speckle(color, 0x5d3414, .3), {
 const crumbs = {
   mishka: () => wrapped(0x3f78a8), shapochka: () => wrapped(0xb8322c), belochka: () => wrapped(0x3f7d4a), karakum: () => wrapped(0xd8a03a, 0x7a3a22), korovka: () => wrapped(0xf0cf5a),
   klyuchik: () => wrapped(0xe0ad38, 0xa8382c), barbaris: () => wrapped(0xc22f3c, 0xf3c9c4),
+  sever: () => wrapped(0x1f4f9a, 0xeaf4fb), lastochka: () => wrapped(0x17315f, 0xf7d24a), burevestnik: () => wrapped(0x1b6a8c, 0xf3ead0), shkolnye: () => wrapped(0x8a2a1c, 0xf0c95a),
+  trufel: () => wrapped(0x5a2f78, 0xe9c65c), grilyazh: () => wrapped(0x9a3a1c, 0xe9c65c), gusi: () => wrapped(0xfaf1da, 0xef8a1f), rakovye: () => wrapped(0xe8503a, 0xfdf4ee), kiskis: () => wrapped(0xf2c62c, 0xc8281f),
+  kurabye: () => merge([...round(6, t => oval(.0125 * cos(t * 2 * PI), .0125 * sin(t * 2 * PI), 0, .0085, .0085, .0052, t * 6 % 2 < 1 ? 0xe2ab58 : 0xecbd70)), oval(0, 0, .0035, .0058, .0058, .004, 0xb8241c)]),
+  ovsyanoe: () => solid([[-.0036, 0], [-.0036, .022], [.0014, .024], [.0046, .017], [.0054, 0]], speckle(0xc28846, 0xe9c68c, .3), 22).rotateX(PI / 2),
+  monpanse: () => merge([[0xd8332c, -.009, 0], [0xf2a51e, .008, .004], [0x5fae3c, 0, -.008]].map(([color, x, y]) => oval(x, y, 0, .0082, .0066, .0056, color, undefined, .5))),
+  pastila: () => merge([[-.0052, 0xfdf6f0], [.0052, 0xf6b8c8]].map(([z, color]) => block(.017, .044, .0104, color, { soft: .002, fine: .005 }).translate(0, 0, z))),
+  artek: () => block(.06, .026, .013, (x, y, z) => abs(z) < .002 || abs(abs(z) - .0052) < .0012 ? 0xc98a4a : 0xe9c07a, { soft: .0012, fine: .004 }),
+  solomka: () => merge([-1, 0, 1].map(i => part(new T.CapsuleGeometry(.0021, .086, 4, 8).rotateZ(i * .1).translate(i * .005, 0, i * .002), speckle(0xc98a3c, 0xf3d7a0, .12)))),
   sushki: () => part(new T.TorusGeometry(.0145, .0058, 9, 18), 0xd49c4c), ptichka: () => block(.034, .017, .017, 0x40200f, { soft: .003, fine: .006 }),
   zefir: () => merge([oval(0, 0, .006, .021, .018, .013, 0xfdf6f0), oval(0, 0, -.006, .021, .018, .013, 0xf3b6c2)]),
   limon: () => part(new T.CylinderGeometry(.021, .021, .009, 20, 1, false, 0, PI).rotateX(PI / 2), (x, y) => hypot(x, y) > .018 ? 0xe8ba22 : 0xf7dd58),
@@ -364,7 +386,7 @@ const packFor = id => homely[id] ? homeJar(id) : familyOf(id) ? classicPack(id) 
 
 // Which way things are held: a bottle or cup in the fist, a bar or a packet
 // by its edge, and a warm bun between the thumb and the fingers.
-const upright = new Set(['onion', 'lasunka', 'lakomka', 'sovcup', 'stakan', 'fruktovoe', 'semerenko', 'aport', 'mandarin', 'tomato', 'lemon'])
+const upright = new Set(['onion', 'lasunka', 'lakomka', 'sovcup', 'stakan', 'fruktovoe', 'semerenko', 'aport', 'mandarin', 'tomato', 'lemon', 'petushok'])
 const flat = new Set(['vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek'])
 const holds = { glass: .4, pet: .33, milk: .36, tin: .5, tub: .45, gable: .42, block: .42, pillow: .42, pyramid: .3, soda: .42 }
 
@@ -534,7 +556,7 @@ export function foodModel(id) {
   inner.add(bites)
   function stage(eaten) {
     if (stages.has(eaten)) return stages.get(eaten)
-    const made = new T.Group(), share = eaten / portions * (id === 'fruktovoe' ? .8 : .86) + (eaten ? .06 : 0)
+    const made = new T.Group(), share = eaten / portions * (id === 'fruktovoe' ? .8 : id === 'petushok' ? .42 : .86) + (eaten ? .06 : 0)
     if (id === 'bublik') ringPart(made, share)
     else {
       const { skin, face } = eaten ? cut(core, { axis, way: direction, share, arcs: min(.012, length * .1), phase: eaten * .37, flesh }) : { skin: core }
@@ -650,6 +672,7 @@ function tinned(id, pack, portions) {
 const crumbly = {
   borodinsky: 0x6a4a30, darnitsky: 0xb08e63, kirpich: 0xf0d9a4, nareznoy: 0xf3d79c, bublik: 0xe9bf74, vatrushka: 0xe9b768, bulochka: 0xecc67e, pirozhok: 0xe2ad62,
   sloyka: 0xf1cd84, cheburek: 0xe0a94f, pryanik: 0xb87a45, vafli: 0xe2b673, leningrad: 0x4a2516, lakomka: 0x4a2516, stakan: 0xd39a50, sovcup: 0xd39a50, lasunka: 0xd39a50,
+  kozinaki: 0xe9d3a0, shcherbet: 0xe3c08a, tort: 0xe2b673,
   halva: 0xdcc694, alenka: 0x7d4627, babaev: 0x3a1d12, vdohnov: 0x5a2f1b, syrok: 0x3a1d12, aleksandrov: 0x2b130c,
 }
 const familyMeat = new Set(['doktor', 'lyubit', 'molochnaya', 'servelat'])

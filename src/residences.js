@@ -329,9 +329,12 @@ export function residences({
           base,
           eaves,
           solid,
+          gaps,
         })
-      )
+      ) {
+        openUp()
         continue
+      }
       if (cornerHome({ id, side, box, local, at, terrace, image, shadow, base, rod, steps, solid, bricks }))
         continue
       if (court.decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, solid }))

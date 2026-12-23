@@ -3341,6 +3341,25 @@ test('the couches seat a walker and both beds let one lie down, within the room 
   assert.equal(p.seatAction(), undefined)
 })
 
+test('holding forward leads past the cooker into the kitchen and back out of it', () => {
+  const { p, stand, at } = flatVisit()
+  const go = (u, d, degrees, there) => {
+    stand(u, d, (degrees * Math.PI) / 180)
+    for (let i = 0; i < 420; i++) {
+      p.step(.012, 0, -1, false)
+      if (there(...at())) return true
+    }
+    p.stop()
+    return false
+  }
+  // From the doorway towards the window, aiming a little to the right.
+  const into = [], out = []
+  for (let turn = 190; turn <= 250; turn += 5) if (go(2.62, -3.2, turn, (u, d) => d < -4.3)) into.push(turn)
+  for (let turn = 5; turn <= 65; turn += 5) if (go(1.8, -4.5, turn, (u, d) => d > -3.2)) out.push(turn)
+  assert.ok(into.length >= 6, `in: ${into}`)
+  assert.ok(out.length >= 6, `out: ${out}`)
+})
+
 test('only one walker fits on a bed and a friend arrives on the floor beside it', () => {
   const { s, p, stand, floor } = flatVisit()
   for (const [u, d, heading] of [[4.8, 5, Math.PI / 2], [5.2, 2.6, 0], [1.4, 6.1, -Math.PI / 2]]) {
@@ -3397,7 +3416,7 @@ test('every window in the flat opens and closes from inside, moving the walker o
   }
   assert.ok(moved > 0)
   // Look away, stand too far back or be on another floor and it stays shut.
-  for (const [u, d, heading] of [[1.7, -4.6, 0], [1.87, -3.6, Math.PI]]) {
+  for (const [u, d, heading] of [[1.7, -4.6, 0], [2.3, -3.6, Math.PI]]) {
     stand(u, d, heading)
     assert.equal(windowAction(s), undefined)
   }
@@ -3742,13 +3761,18 @@ test('walk the furnished second-floor flat, visit Nyusha and return to the stair
     walkTo(0.98, -2.71, 'bath')
     // Past the stool and the cooker, along the table to the window and back.
     walkTo(2.6, -3.57, 'kitchen')
-    walkTo(1.87, -3.57, 'kitchen')
+    walkTo(2.17, -3.57, 'kitchen')
+    walkTo(2.17, -3.98, 'kitchen')
+    walkTo(2.02, -4.06, 'kitchen')
     walkTo(1.87, -4.3, 'kitchen')
     walkTo(1.6, -4.85, 'kitchen')
     walkTo(1.6, -4.3, 'kitchen')
     walkTo(1, -4.3, 'kitchen')
-    walkTo(1.87, -4.3, 'kitchen')
-    walkTo(1.87, -3.57, 'kitchen')
+    walkTo(1.08, -3.75, 'kitchen')
+    walkTo(1.08, -4.06, 'kitchen')
+    walkTo(2.02, -4.06, 'kitchen')
+    walkTo(2.17, -3.98, 'kitchen')
+    walkTo(2.17, -3.57, 'kitchen')
     walkTo(2.6, -3.57, 'kitchen')
     walkTo(2.665, -2.71, 'passage')
     walkTo(2.665, 0, 'hall')
@@ -6949,6 +6973,7 @@ test('the footbridge Walk view lines up with the step and deck corners in the su
   assert.ok(rms < 15, `corner error ${rms.toFixed(2)} px per axis`)
 })
 
+import { onMat } from '../src/railMat.js'
 test('a single water polygon and submerged floor lead from the railway deck to open water', () => {
   const heights = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2).slice()
   fitRailLake(heights, town.lakes)
@@ -6978,7 +7003,9 @@ test('a single water polygon and submerged floor lead from the railway deck to o
         assert.ok(terrain.treeGround(x, z) < level, 'dry lakebed at ' + [x,z])
       }
     }
-    if (z > -240 && z % 2 === 0) assert.ok(player.start((cuts[0] + cuts[1]) / 2, z, 0).error)
+    // Only the floating mat carries a visitor. Elsewhere the lake is open water.
+    const middle = (cuts[0] + cuts[1]) / 2
+    if (z > -240 && z % 2 === 0) assert.equal(!!player.start(middle, z, 0).error, !onMat(middle, z, ring), `${middle} ${z}`)
   }
   for (const [line] of town.rails) {
     for (let i = 1; i < line.length; i++) {

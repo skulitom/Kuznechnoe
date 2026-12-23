@@ -380,12 +380,13 @@ export function terraceHomes(side, skin) {
 // No. 1. The upper apartments sit on a taller shop floor. Count outward
 // from each OSM door to keep the staircase glazing on the centreline.
 export function tradingBlock(ctx, skin) {
-  const { L, box, local, doors, pipe, entry, rect, shadow, tube, image } = ctx
+  const { L, box, local, doors, pipe, entry, rect, shadow, tube, image, gaps } = ctx
   const wall = photoWall(skin, local)
   const high = 4.09,
     pitch = 2.94
-  box(L / 2, 1.862, 0.029, L, 4.356, 0.062, 0xddd6c7)
-  for (let i = 0; i < 4; i++) box(L / 2, 0.62 + 0.833 * i, 0.094, L, 0.116, 0.194, 0xa5a19b)
+  // One shop on the street side can be walked into. See sweetShop.js.
+  pierced(0, L, -0.316, 4.04, gaps, (l, r, lo, hi) => box((l + r) / 2, (lo + hi) / 2, 0.029, r - l, hi - lo, 0.062, 0xddd6c7))
+  if (!gaps.length) for (let i = 0; i < 4; i++) box(L / 2, 0.62 + 0.833 * i, 0.094, L, 0.116, 0.194, 0xa5a19b)
   box(L / 2, 4.04, 0.132, L, 0.189, 0.264, 0x857e76)
   const stair = [
     [1153, 229],
@@ -458,7 +459,7 @@ export function tradingBlock(ctx, skin) {
       }
     }
   } else {
-    if (L >= 14) shoppingFront(ctx, L)
+    if (L >= 14) shoppingFront(ctx, L, gaps)
     const count = L < 14 ? 4 : 23
     for (let j = 0; j < count; j++) {
       const w = L / count

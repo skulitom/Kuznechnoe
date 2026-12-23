@@ -18,7 +18,7 @@ const enamel = 0xfff7df, brass = 0xd69a45, iron = 0x393334, skirting = 0xb27c4c,
   birch = 0xc18851, plaster = 0xefe1bb, steel = 0xa5adae
 const half = Math.PI / 2
 // Wallpaper by room. Both sides of a partition keep their own colour.
-const papers = { hall: 0xe5d8bf, passage: 0xbca492, toilet: 0xe2c698, living: 0xc9d9c7, cactus: 0xf2ddd6, nyusha: 0xcfe0d3,
+const papers = { hall: 0xe5d8bf, passage: 0xbca492, toilet: 0xe2c698, living: 0xc7d5cc, cactus: 0xf2ddd6, nyusha: 0xcfe0d3,
   computer: 0xf3e0b0, kitchen: 0xdde6bd }
 
 // Papers by relief, as the shader sees their hue: green and blue over red.
@@ -120,8 +120,11 @@ function fittings(root, { map, textile, weave, glaze }, lights, detail) {
   // The live scene captures the shader and its cache key on childadded.
   // Finish the room lighting first, so a nearby shop can't share this program.
   const fixtures = new T.Group()
-  const b = batch(fixtures, detail)
-  const { cylinder, produce: oval, panel, sheet, label } = b
+  const b = batch(fixtures, detail), fine = batch(fixtures, { sides: 32, ball: [22, 15] })
+  const { panel, sheet, label } = b
+  // Plates, lids and dials need smoother edges than rods and buttons.
+  const cylinder = (x, y, d, r, ...rest) => (r > 0.042 ? fine : b).cylinder(x, y, d, r, ...rest)
+  const oval = (x, y, d, w, h, l, ...rest) => (Math.max(w, h, l) > 0.06 ? fine : b).produce(x, y, d, w, h, l, ...rest)
   const paint = new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide })
   const fabric = new T.MeshBasicMaterial({ map: textile, vertexColors: true, side: T.DoubleSide })
   const woven = new T.MeshBasicMaterial({ map: weave, vertexColors: true, side: T.DoubleSide, alphaTest: 0.5 })
@@ -152,11 +155,12 @@ function fittings(root, { map, textile, weave, glaze }, lights, detail) {
   }
   function finish() {
     b.finish()
+    fine.finish()
     for (const mesh of fixtures.children) lighting(mesh.material, lights)
     root.add(fixtures)
   }
   const print = key => [ink(key), uv(key)]
-  return { ...b, ...softShapes({ sheet, print, rod, oval }), oval, face, top, mat, rod, print, finish, fabric }
+  return { ...b, cylinder, ...softShapes({ sheet, print, rod, oval }), oval, face, top, mat, rod, print, finish, fabric }
 }
 
 function bedroomWindow(kit, glass) {
@@ -191,8 +195,10 @@ function bedroomWindow(kit, glass) {
   kit.drape('damask', [rail - 0.05, r - 0.075], [rail - 0.05, r + 0.27], 2.44, 1.03, { folds: 5, depth: 0.024 })
   kit.drape('damask', [rail - 0.05, l - 0.27], [rail - 0.05, l + 0.05], 2.44, 0.8, { folds: 5, depth: 0.024 })
   const net = kit.sheer
-  kit.drape('greek', [rail, l + 0.09], [rail, l + 0.72], 2.43, 0.3, { folds: 9, depth: 0.011, map: net })
-  kit.drape('frill', [rail - 0.02, l - 0.06], [rail - 0.02, r + 0.06], 2.47, 2.265, { folds: 26, depth: 0.009, map: net, flare: 0 })
+  // Two lengths of net meet over the fixed pane, clear of the opening sash.
+  kit.drape('greek', [rail, l + 0.05], [rail, l + 0.75], 2.43, 0.3, { folds: 9, depth: 0.012, map: net })
+  kit.drape('greek', [rail + 0.012, l + 0.73], [rail + 0.012, d + mullion - 0.03], 2.43, 0.3, { folds: 9, depth: 0.012, map: net })
+  kit.drape('frill', [rail - 0.024, l - 0.06], [rail - 0.024, r + 0.06], 2.47, 2.265, { folds: 24, depth: 0.012, map: net, flare: 0 })
 }
 
 function shell(kit) {
@@ -346,13 +352,13 @@ function shell(kit) {
     const v = (leaf.swing * w) / 2
     // Keep the leaf clear of the brass threshold and adjacent rugs.
     piece(0, 1.036, v, 0.045, 2.022, w - 0.024, 0xefece5)
-    // Plain gloss leaves. Only the kitchen door has a glazed upper half.
+    // Plain gloss leaves. Only the kitchen door has a long pane.
     const glazed = at === rooms.kitchen[3], reach = w - 0.25
     if (glazed) for (const s of [-1, 1]) {
-      for (const y of [1.02, 1.9]) piece(s * 0.025, y, v, 0.009, 0.022, reach + 0.022, 0xfaf8f2)
-      for (const q of [-1, 1]) piece(s * 0.025, 1.46, v + (q * reach) / 2, 0.009, 0.88, 0.022, 0xfaf8f2)
+      for (const y of [0.74, 1.92]) piece(s * 0.025, y, v, 0.009, 0.022, reach + 0.022, 0xfaf8f2)
+      for (const q of [-1, 1]) piece(s * 0.025, 1.33, v + (q * reach) / 2, 0.009, 1.18, 0.022, 0xfaf8f2)
+      face('reeds', leaf.hinge + s * 0.0245, 1.33, leaf.at + v, reach, 1.18, s, 0, 0xe8ece6)
     }
-    if (glazed) for (const s of [-1, 1]) face('reeds', leaf.hinge + s * 0.0245, 1.46, leaf.at + v, reach, 0.88, s, 0, 0xe8ece6)
     for (const s of [-1, 1]) {
       piece(s * 0.024, 0.966, 1.76 * v, 0.007, 0.141, 0.044, steel)
       piece(s * 0.047, 0.968, 1.76 * v, 0.078, 0.038, 0.042, iron)
@@ -369,7 +375,7 @@ function shell(kit) {
   // Bronze panels in the lounge, rust damask in the study and the printed
   // yellow curtains of the kitchen. Each is [cloth, folds, from, to, hem].
   for (const [x, d, w, panels] of [
-    [1.54, 7.94, 3, [['drape', 7, 0.02, 0.69, 0.05, 0x9f8468], ['drape', 7, 2.4, 3.08, 0.05, 0x9f8468]]],
+    [1.54, 7.94, 3, [['drape', 7, 0.02, 0.69, 0.05, 0xab8b60], ['drape', 7, 2.4, 3.08, 0.05, 0xab8b60]]],
     [4.98, -4.239, 2.5, [['brocade', 6, 3.72, 4.27, 0.045], ['brocade', 6, 5.7, 6.24, 0.045]]],
     [1.7, -5.175, 2.06, [['suns', 2, 0.76, 0.935, 0.36], ['suns', 9, 1.8, 2.73, 0.36]]],
   ]) {
@@ -393,7 +399,7 @@ function shell(kit) {
   }
 }
 
-function plant({ lathe, board, oval, rod }, x, y, d, size, cactus = false) {
+function plant({ lathe, board, oval, rod, twig }, x, y, d, size, cactus = false) {
   const r = size * (cactus ? 0.17 : 0.13)
   const soil = y + r * 1.55
   const clay = cactus ? 0xb8643e : enamel
@@ -420,20 +426,11 @@ function plant({ lathe, board, oval, rod }, x, y, d, size, cactus = false) {
     }
     return
   }
-  // Arching stems with pairs of broad leaves.
-  const greens = [0x497136, 0x73953e, 0x3c6430, 0x5d8439]
-  for (let i = 0; i < 7; i++) {
-    const a = i * 2.4, lean = size * (0.1 + 0.05 * (i % 3)), h = size * (0.62 + 0.09 * ((i * 5) % 4))
-    let [u, v, w] = [x, soil, d]
-    for (let k = 1; k <= 5; k++) {
-      const t = k / 5, U = x + lean * t * t * Math.cos(a) * 2, V = soil + h * (1.25 * t - 0.25 * t * t), W = d + lean * t * t * Math.sin(a) * 2
-      rod(u, v, w, U - u, V - v, W - w, 0.0045, 0x567a39)
-      if (k > 1) for (const s of [-1, 1]) {
-        const b = a + s * 1.1, q = size * 0.062
-        oval(U + q * Math.cos(b), V + 0.01, W + q * Math.sin(b), size * 0.078, size * 0.014, size * 0.036, greens[(i + k) % 4], -0.35 * Math.sin(b), 0.35 * Math.cos(b))
-      }
-      ;[u, v, w] = [U, V, W]
-    }
+  // Arching stems, bushier towards the middle.
+  for (let i = 0; i < 13; i++) {
+    const inner = i > 8, t = (i * 0.618) % 1
+    twig('sprig', [x, soil, d], i * 2.4, { long: size * ((inner ? 0.68 : 0.5) + 0.2 * t), wide: size * 0.36, up: (inner ? 1.56 : 1.42) - 0.12 * t, droop: (inner ? 0.35 : 1) + 0.5 * t,
+      roll: 0.6 * (t - 0.5), tint: [0xffffff, 0xeaf5d2, 0xdcebc4][i % 3] })
   }
 }
 
@@ -549,7 +546,7 @@ function cornerFicus(kit) {
   const [l, a, r, b] = furniture.corner, x = (l + r) / 2, d = (a + b) / 2
   kit.lathe(x, 0, d, [[0.18, 0.33], [0.195, 0.32], [0.195, 0.28], [0.13, 0]], 0xa4603c)
   kit.board(x, 0.3, d, 0.176, 0.176, 0.01, dark)
-  kit.ficus(x, 0.3, d, 1.75, 0.48, { count: 170, from: 0.2, limits: [[2.16, 3.12], [2.08, 3.12]] })
+  kit.ficus(x, 0.3, d, 1.85, 0.5, { count: 104, from: 0.16, limits: [[2.12, 3.15], [2.05, 3.16]] })
 }
 
 // Let the desktop workers start the slow patterns while the streets

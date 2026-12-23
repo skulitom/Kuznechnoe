@@ -130,24 +130,39 @@ export function softShapes({ sheet, print, rod, oval }) {
       shade: (i, j) => 0.86 + 0.17 * wave(j, levels[i]) })
   }
 
-  // A climbing or weeping ficus with small pointed leaves.
-  function ficus(x, y, d, height, spread, { from = 0.25, count = 90, lean = [0, 0], limits } = {}) {
-    let seed = 31
+  // A leafy twig that starts at a point, heads along (out, up) at the given
+  // angle and bends down under its own weight. `keep` holds it off the walls.
+  function twig(key, [x, y, d], angle, { long, wide, up = 0, droop = 0, roll = 0, tint, keep = p => p }) {
+    const [map, uv] = print(key), c = cos(angle), s = sin(angle), n = 6
+    sheet(map, [-0.5, 0, 0.5].map(v => Array.from({ length: n + 1 }, (_, i) => {
+      const t = i / n, bend = up - droop * t, run = long * t
+      const out = run * cos((up + bend) / 2), rise = run * sin((up + bend) / 2)
+      const side = v * wide, lift = abs(v) * -0.12 * wide
+      return keep([x + out * c - side * s * cos(roll), y + rise + side * sin(roll) + lift, d + out * s + side * c * cos(roll)])
+    })), { uv, color: tint, shade: () => 1.12 })
+  }
+
+  // A tall ficus: a few thin trunks twisting together, hung all the way up
+  // with drooping twigs. `limits` are the walls around it, along x and d.
+  const greens = [0xffffff, 0xe6efd8, 0xf6ffe6, 0xd3dfc6]
+  function ficus(x, y, d, height, spread, { from = 0.2, count = 84, lean = [0, 0], limits, stems = 3, broad = 0.72, tints = greens } = {}) {
+    let seed = 31 + count
     const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
-    const greens = [0x2f5a26, 0x3f6d2c, 0x4f7f35, 0x27491f]
-    const trunk = 5
-    for (let i = 0; i < trunk; i++)
-      rod(x + (lean[0] * i) / trunk + 0.012 * sin(i * 2), y + (height * i) / trunk, d + (lean[1] * i) / trunk,
-        lean[0] / trunk, height / trunk, lean[1] / trunk, 0.012 - i * 0.0013, 0x7d6142)
-    const clamp = (v, k) => (limits ? min(limits[k][1], max(limits[k][0], v)) : v)
+    const keep = ([u, v, w]) => {
+      const [[l, r], [a, b]] = limits ?? [[-9, 9], [-9, 9]]
+      return [min(r, max(l, u)), min(2.62, v), min(b, max(a, w))]
+    }
+    const stem = (k, t) => keep([x + lean[0] * t + (0.02 + 0.14 * spread * t) * cos(k * 2.1) + 0.03 * sin(t * 5 + k * 2) * t,
+      y + height * (1 - 0.13 * k) * t, d + lean[1] * t + (0.02 + 0.14 * spread * t) * sin(k * 2.1) + 0.03 * sin(t * 4 + k * 3) * t])
+    for (let k = 0; k < stems; k++) tube(Array.from({ length: 9 }, (_, i) => stem(k, i / 8.6)), 0.0125 - 0.003 * k, [0x86684a, 0x7d6142, 0x8c7352][k], { segments: 6 })
     for (let i = 0; i < count; i++) {
-      const t = from + (1 - from) * ((i + rand()) / count), a = i * 2.4 + rand(), r = spread * (0.25 + 0.75 * rand()) * (1.15 - 0.45 * t)
-      const bx = x + lean[0] * t, bd = d + lean[1] * t
-      const px = clamp(bx + r * cos(a), 0), pd = clamp(bd + r * sin(a), 1), py = y + height * t - r * 0.3
-      if (i % 4 === 0) rod(bx, py + r * 0.24, bd, px - bx, -r * 0.24, pd - bd, 0.003, 0x6b6a3a)
-      oval(px, py, pd, 0.034, 0.009, 0.017, greens[i % 4], 0.4 * sin(i), 0.7 * cos(i * 1.7))
-      oval(px + 0.03 * sin(a), py - 0.045, pd + 0.03 * cos(a), 0.012, 0.034, 0.018, greens[(i + 1) % 4], 0.4 * cos(i), 0.3)
+      const t = from + (0.99 - from) * ((i + rand()) / count), k = i % stems, long = spread * (0.72 + 0.36 * rand()) * (1.1 - 0.35 * t)
+      // Young shoots at the very top still point upwards.
+      const young = i > count - 7
+      twig('sprig', young ? stem(i % 2, 0.92) : stem(k, min(1, t * (1 + 0.12 * k))), i * 2.4 + rand(), { long: young ? long * 0.8 : long, wide: long * broad,
+        up: young ? 1.5 - 0.5 * rand() : 0.7 - 0.5 * rand(), droop: (young ? 1.1 : 1.7) + 0.7 * rand(),
+        roll: 0.5 * (rand() - 0.5), tint: tints[i % tints.length], keep })
     }
   }
-  return { lathe, tube, board, cushion, pad, block, bolster, drape, ficus, glaze }
+  return { lathe, tube, board, cushion, pad, block, bolster, drape, twig, ficus, glaze }
 }

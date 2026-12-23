@@ -170,20 +170,6 @@ function stools(kit) {
   box(mid, 0.2, (f + n) / 2, 0.028, 0.08, n - f - 0.2, umber)
 }
 
-// A leafy twig that starts at a point, heads along (out, up) at the given angle
-// and bends down under its own weight. `keep` holds it off the walls.
-function twig({ sheet, print }, key, [x, y, d], angle, { long, wide, up = 0, droop = 0, roll = 0, tint, keep = p => p }) {
-  const [map, uv] = print(key), c = cos(angle), s = sin(angle), n = 6
-  const rows = [-0.5, 0, 0.5].map(v => Array.from({ length: n + 1 }, (_, i) => {
-    const t = i / n, bend = up - droop * t, run = long * t
-    // Travelled distance along a curve that keeps bending down.
-    const out = run * cos((up + bend) / 2), rise = run * sin((up + bend) / 2)
-    const side = v * wide, lift = abs(v) * -0.12 * wide
-    return keep([x + out * c - side * s * cos(roll), y + rise + side * sin(roll) + lift, d + out * s + side * c * cos(roll)])
-  }))
-  sheet(map, rows, { uv, color: tint, shade: () => 1.12 })
-}
-
 function greenery(kit) {
   const { lathe, board, box, rod, tube, cylinder } = kit
   let seed = 11
@@ -195,14 +181,7 @@ function greenery(kit) {
   lathe(px, 0, pd, [[0.128, 0.235], [0.14, 0.23], [0.142, 0.2], [0.13, 0.19], [0.1, 0]], 0x7a4a2e)
   for (const y of [0.05, 0.1, 0.15]) lathe(px, y, pd, [[0.1105 + y * 0.158, 0.008], [0.1085 + y * 0.158, 0]], 0x5a331f)
   board(px, 0.212, pd, 0.127, 0.127, 0.01, 0x35261c)
-  const stem = (k, t) => [px + 0.02 * k + 0.03 * sin(t * 5 + k * 2) * t, 0.21 + (2.3 - 0.35 * k) * t, pd - 0.02 * k + 0.035 * sin(t * 4 + k * 3) * t]
-  for (const k of [0, 1, 2]) tube(Array.from({ length: 9 }, (_, i) => stem(k, i / 8)), 0.0125 - 0.003 * k, [0x86684a, 0x7d6142, 0x8c7352][k], { segments: 6 })
-  const inside = ([x, y, d]) => [min(3.182, max(2.78, x)), min(2.62, max(0.3, y)), min(-3.225, max(-4.1, d))]
-  for (let i = 0; i < 84; i++) {
-    const t = 0.2 + 0.79 * (i + rand()) / 84, long = (0.26 + 0.13 * rand()) * (1.1 - 0.35 * t)
-    twig(kit, 'sprig', stem(i % 3, min(1, t * (1 + 0.12 * (i % 3)))), i * 2.4 + rand(), { long, wide: long * 0.72, up: 0.7 - 0.5 * rand(), droop: 1.7 + 0.7 * rand(), roll: 0.5 * (rand() - 0.5),
-      tint: [0xffffff, 0xe6efd8, 0xf6ffe6, 0xd3dfc6][i % 4], keep: inside })
-  }
+  kit.ficus(px, 0.21, pd, 2.3, 0.36, { limits: [[2.78, 3.182], [-4.1, -3.225]] })
   box(3.176, 0.3, pd - 0.15, 0.012, 0.6, 0.26, 0xf4f1e8, 0, 0, 0.035)
   box(3.17, 0.24, pd + 0.1, 0.012, 0.48, 0.24, 0xe9e6dc, 0, 0, 0.04)
   for (const [x, d, h] of [[3.11, -3.9, 0.2], [3.05, -3.98, 0.15]]) {
@@ -221,7 +200,7 @@ function greenery(kit) {
   // Most fronds hang into the room, a few stand up behind them.
   for (let i = 0; i < 24; i++) {
     const back = i % 6 === 5, a = PI + (back ? 2.6 : 1.5) * (rand() - 0.5) * 1.3
-    twig(kit, 'frond', [wall - 0.1 + 0.03 * cos(a), y + 0.1, d + 0.04 * sin(a)], a, { long: (back ? 0.17 : 0.24) + 0.24 * rand(), wide: 0.1 + 0.05 * rand(), up: back ? 1.4 : 0.85 - 0.5 * rand(), droop: back ? 1.3 : 2.5 + 0.6 * rand(),
+    kit.twig('frond', [wall - 0.1 + 0.03 * cos(a), y + 0.1, d + 0.04 * sin(a)], a, { long: (back ? 0.17 : 0.24) + 0.24 * rand(), wide: 0.1 + 0.05 * rand(), up: back ? 1.4 : 0.85 - 0.5 * rand(), droop: back ? 1.3 : 2.5 + 0.6 * rand(),
       roll: 0.7 * (rand() - 0.5), tint: [0xffffff, 0xeef4de, 0xdfe9cc][i % 3], keep: ([x, h, z]) => [min(wall - 0.008, x), h, max(-5.13, z)] })
   }
   // Heating pipe in the corner and an old aerial lead down the wall.

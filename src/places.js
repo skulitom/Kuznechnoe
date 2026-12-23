@@ -302,7 +302,7 @@ export const places = [
     nearby: 'stadium',
     shortRu: 'Школа',
     aboutRu:
-      'Школа выходит на Молодёжную улицу. На спуске по Пионерской слева видны арочные балконы, справа — ряд побелённых тополей и бывшие дома № 4, 6 и 8 в облике 2010-х годов. За тополями у школьной площадки стоит старая кирпичная водонапорная башня.',
+      'Школа выходит на Молодёжную улицу. На спуске по Пионерской слева видны арочные балконы, справа — ряд побелённых тополей и бывшие дома № 4, 6 и 8 в облике 2010-х годов. За тополями, на горке над школьной площадкой, стоит старая кирпичная водонапорная башня. В неё можно войти: внутри сохранились надписи.',
     name: 'Kuznechnoe school',
     ru: 'Пионерская улица, 1А',
     label: 'School',
@@ -315,7 +315,7 @@ export const places = [
     photos: ['pionerskaya'],
     render: true,
     about:
-      'The school faces Molodyozhnaya. Follow Pionerskaya downhill for the arched balconies on the left, and the whitewashed poplars and former houses at 4, 6 and 8 on the right, reconstructed from the 2010s. The old brick water tower stands on the rock behind the poplars by the school lot.',
+      'The school faces Molodyozhnaya. Follow Pionerskaya downhill for the arched balconies on the left, and the whitewashed poplars and former houses at 4, 6 and 8 on the right, reconstructed from the 2010s. The old brick water tower stands on the knoll above the school lot, behind the poplars. Step inside to see its painted wall.',
   },
   {
     id: 'vulkan',
@@ -1098,8 +1098,8 @@ export const places = [
     high: 3.1,
     photos: ['street-market', 'market-fruit', 'market-bakery', 'market-kiosks', 'market-opposite'],
     render: true,
-    aboutRu: 'В базарный день у «Магнита» торгуют фруктами, выпечкой и мёдом. Напротив трёх павильонов через дорогу видна красная крыша киоска «Пресса». За ним магазины на первом этаже дома № 1. Прилавки, товары и цены условные.',
-    about: 'On market days, look for fruit, bread and honey outside Magnit. Across the road from the three kiosks, a red-roofed newsstand marks the way to the ground-floor shops at 1 Yubileynaya. The stalls, goods and prices are illustrative.',
+    aboutRu: 'В базарный день у «Магнита» торгуют фруктами, выпечкой и мёдом. Напротив трёх павильонов через дорогу видна красная крыша киоска «Пресса». За ним магазины на первом этаже дома № 1. Поднимитесь по ступеням под вывеску «Цветы»: внутри длинный прилавок сладостей, конфеты на развес, мясо и букеты. Прилавки, товары и цены условные.',
+    about: 'On market days, look for fruit, bread and honey outside Magnit. Across the road from the three kiosks, a red-roofed newsstand marks the way to the ground-floor shops at 1 Yubileynaya. Climb the steps under the flower sign to find a long counter of sweets, loose sweets by weight, meat and bouquets. The stalls, goods and prices are illustrative.',
   },
   {
     id: 'radio-mast',
@@ -1552,6 +1552,34 @@ export const places = [
       'Короткая улица ведёт от Пионерской во двор кирпичного общежития. Над входом нависает бетонный козырёк на двух зелёных столбах, рядом клонится старый клён, на балконах сушится бельё. Асфальт потрескался, в ямах стоят лужи. В начале улицы магазинчик под синей крышей, за ивами мастерская в доме 6. Двор и магазин сделаны по снимкам 2019 и 2025 годов, торец и западная стена общежития по фотографии 2020 года. Скрытые стороны дома 6, сараи в конце улицы и высота деревьев приблизительные.',
     about:
       'A short street leads from Pionerskaya into the yard of the brick dormitory. A concrete canopy hangs over the entrance on two green posts, an old maple leans beside it, and washing dries on the balconies. The asphalt is cracked, with puddles in the holes. A small shop with a blue roof stands at the start of the street, and the workshop at No. 6 is behind the willows. The yard and the shop follow street views of 2019 and 2025. The end wall and the west wall of the dormitory follow a photo of 2020. The hidden sides of No. 6, the sheds at the far end and the heights of the trees are estimates.',
+  },
+  {
+    id: 'reed-lake',
+    shortRu: 'Озеро в камышах',
+    name: 'The floating bog by the railway',
+    ru: 'Сплавина у железной дороги',
+    label: 'Reed lake',
+    icon: Sprout,
+    pose: [238, -268, 1.1, .42, 118, 3],
+    walk: [255, -262],
+    heading: 250,
+    tilt: 12 * Math.PI / 180,
+    walkFov: 70,
+    otherWalk: {
+      ru: 'Ольховый ручей',
+      en: 'The alder creek',
+      walk: [341.5, -20],
+      heading: 338,
+      tilt: 12 * Math.PI / 180,
+      walkFov: 70,
+    },
+    high: 2,
+    photos: ['reed-lake', 'alder-creek'],
+    render: true,
+    aboutRu:
+      'Озеро у путей почти заросло. Сверху видно светлый ковёр из осоки и мха, который плавает на воде, тёмные окна и островок. По ковру можно пройти, а в окне легко искупаться. К северу до самого карьера тянется высокий тростник. Ручей с Зелёной улицы течёт сюда под ольхами. Очертания взяты со снимка сверху. Растения под деревьями, камни в ручье и упавшие стволы приблизительные.',
+    about:
+      'The lake by the tracks has almost grown over. From above one sees a pale carpet of sedge and moss that floats on the water, dark pools and a small island. The carpet carries a walker, the pools do not. Tall reeds stretch north towards the quarry. The creek from Zelyonaya Street flows here under alders. The outlines follow a satellite view. The plants below the trees, the stones in the creek and the fallen trunks are estimates.',
   },
 ]
 // The photographs behind some of the wall textures, with their authors. Players

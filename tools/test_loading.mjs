@@ -40,7 +40,7 @@ test('every painter draws its own sheet without a page', async t => {
   t.after(() => { delete globalThis.OffscreenCanvas })
   assert.equal(typeof document, 'undefined')
   const room = { left: 0, front: 0, width: 5, depth: 4 }
-  const args = { granite: [7], planterPaint: [7], leafMat: [7], clothesFloorPrint: [{ left: 0, right: 6, front: 0, back: 8 }], terrazzo: [{ wide: 9, deep: 6 }], sandMap: [yard, trails], grocerFloorPrint: [room, { door: 1, joint: 2, aisle: 3 }],
+  const args = { granite: [7], planterPaint: [7], leafMat: [7], clothesFloorPrint: [{ left: 0, right: 6, front: 0, back: 8 }], terrazzo: [{ wide: 9, deep: 6, fine: 1 }], sandMap: [yard, trails], grocerFloorPrint: [room, { door: 1, joint: 2, aisle: 3 }],
     aptekaFloor: [{ wide: 6, deep: 5, paths: [[[1, 1], [3, 2]]] }], krasnoeFloor: [{ wide: 6, deep: 7, paths: [[[1, 1], [3, 2]]] }] }
   // Photographs travel as files, each only to a painter that asks for it.
   const assets = Object.fromEntries(['eastwork', 'concrete_wall_004', 'concrete_moss', 'foliage', 'school', 'courtwork', 'town', 'geology'].map(name =>
