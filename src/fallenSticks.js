@@ -5,7 +5,7 @@ const cell = 9, size = 512, middle = size / 2
 const key = (i, j) => (i + middle) * size + j + middle
 const inside = i => i >= -middle && i < middle
 
-const hash = (x, z, k) => {
+export const hash = (x, z, k) => {
   const v = sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453
   return v - floor(v)
 }
@@ -26,7 +26,7 @@ export function treeIndex(trees, count) {
     for (let i = floor((x - r) / cell); i <= floor((x + r) / cell); i++) for (let j = floor((z - r) / cell); j <= floor((z + r) / cell); j++) {
       if (!inside(i) || !inside(j)) continue
       const k = key(i, j)
-      for (let n = start[k]; n < start[k + 1]; n++) visit(trees[4 * filed[n]], trees[4 * filed[n] + 2], trees[4 * filed[n] + 3])
+      for (let n = start[k]; n < start[k + 1]; n++) visit(trees[4 * filed[n]], trees[4 * filed[n] + 2], trees[4 * filed[n] + 3], trees[4 * filed[n] + 1])
     }
   }
   return {
@@ -36,6 +36,17 @@ export function treeIndex(trees, count) {
       let least = Infinity
       each(x, z, r, (a, b) => { least = Math.min(least, hypot(a - x, b - z)) })
       return least
+    },
+    // Whether a trunk stands in the way from one place to another. It is about
+    // a hundredth of the tree's height across from the middle to the bark.
+    between(a, b) {
+      const dx = b.x - a.x, dz = b.z - a.z, far = hypot(dx, dz)
+      let hidden = false
+      if (far) each((a.x + b.x) / 2, (a.z + b.z) / 2, far / 2 + .4, (x, z, tall) => {
+        const along = ((x - a.x) * dx + (z - a.z) * dz) / far, r = .012 * tall
+        if (along > 0 && along < far && hypot(x - a.x, z - a.z) > r && Math.abs((x - a.x) * dz - (z - a.z) * dx) / far < r) hidden = true
+      })
+      return hidden
     },
     first: (i, j) => {
       let best, least = Infinity
