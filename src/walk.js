@@ -76,6 +76,7 @@ import { findGrip, handReach, pullUp } from './roofWalk.js'
 import { clamp } from './landscape.js'
 import { hikeBlocked, oldWest, trailEnd, westward } from './hikePlan.js'
 import { loversBlocked } from './loversRockPlan.js'
+import { shoreBlocked } from './shoreRockPlan.js'
 
 // Leave a scenic margin between the player and the edge of the terrain mesh. In the far west
 // only the quarry track and the trail at its end are open.
@@ -358,7 +359,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (nearBog(x, z))
       for (const [a, b, , r] of bogTrunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
     if (x < bounds.west || x > bounds.east || z < bounds.north || z > bounds.south || (x < oldWest && !westward(x, z))) return 'edge'
-    if (hikeBlocked(x, z) || loversBlocked(x, z)) return 'tree'
+    if (hikeBlocked(x, z) || loversBlocked(x, z) || shoreBlocked(x, z)) return 'tree'
     if (x > 1105 && x < 1145 && z > 141 && z < 167)
       for (const [a, b, r] of trunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
     if (

@@ -68,7 +68,7 @@ test('grass beside the slabs never grows up into a young pine or brush', () => {
 test('people sit down on every big slab, from either side where there is sand, in all seasons', () => {
   const s = { mode: 'walk', pitch: 0 }, p = walker(town, s, true, H, H)
   const rows = slabSeats(H)
-  assert.equal(rows.length, 5)
+  assert.equal(rows.length, 7)
   for (const season of [0, 1, 2, 3]) for (const row of rows) for (const side of row.back ? [1] : [-1, 1]) {
     const c = Math.cos(row.a), t = Math.sin(row.a), end = row.width / 2 - .34
     for (const along of [-end, 0, end]) {
@@ -92,7 +92,8 @@ test('people sit down on every big slab, from either side where there is sand, i
 })
 
 test('friends share the long slab without sitting in each other', () => {
-  const row = slabSeats(H).at(-1)
+  const long = slabs.find(s => s.name === 'long')
+  const row = slabSeats(H).find(r => Math.hypot(r.x - long.at[0], r.z - long.at[1]) < .2)
   const others = [], places = []
   for (let i = 0; i < 3; i++) {
     const s = { mode: 'walk', season: 1, pitch: 0 }, p = walker(town, s, true, H, H)

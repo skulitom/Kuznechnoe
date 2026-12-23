@@ -25,6 +25,11 @@ const plan = [
   // A narrow offcut, nearly level with the grass.
   { name: 'offcut', at: [-841.6, -1516.1], angle: -0.35, width: 1.55, depth: 0.34, tops: [0.15, 0.18, 0.17, 0.13],
     skew: [[0, 0.02], [0, 0], [-0.09, 0.03], [0.02, -0.03]], tint: [0.88, 0.9, 0.9] },
+  // Two cut blocks beside the wide gate, from a street view of September 2025.
+  { name: 'gate', at: [-812.9, -1555.1], angle: 0.42, width: 1.02, depth: 0.74, tops: [0.52, 0.5, 0.49, 0.53],
+    skew: [[0, 0.03], [-0.04, 0], [0.02, -0.03], [0.03, 0]], tint: [1.04, 0.97, 0.94], seat: {} },
+  { name: 'gateside', at: [-812, -1553.5], angle: 0.2, width: 0.86, depth: 0.7, tops: [0.44, 0.46, 0.43, 0.42],
+    skew: [[0.03, 0], [0, 0.04], [-0.03, 0], [0, -0.03]], tint: [0.92, 0.91, 0.9], seat: {} },
 ]
 const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
 
@@ -54,7 +59,7 @@ export const shoreBlock = slabs[0]
 
 // Trees and shrubs leave the stones open to the sand.
 export function nearSlab(x, z, reach) {
-  if (x < -849 || x > -802 || z < -1528 || z > -1507) return false
+  if (x < -849 || x > -802 || z < -1560 || z > -1507) return false
   return slabs.some(({ at, angle, width, depth }) => {
     const dx = x - at[0], dz = z - at[1], c = Math.cos(angle), s = Math.sin(angle)
     return Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - width / 2), Math.max(0, Math.abs(dz * c - dx * s) - depth / 2)) < reach

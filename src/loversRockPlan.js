@@ -48,7 +48,7 @@ export const loversFaces = (H) =>
   })])
 
 // The ground through its 4 m points without the flat triangles between them.
-function swell(H, [west, north, east, south]) {
+export function swell(H, [west, north, east, south]) {
   const step = 4, x0 = floor(west / step) - 2, z0 = floor(north / step) - 2
   const cols = Math.ceil(east / step) + 3 - x0, rows = Math.ceil(south / step) + 3 - z0
   const node = new Float32Array(cols * rows)

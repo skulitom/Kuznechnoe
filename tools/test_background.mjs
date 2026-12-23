@@ -12,6 +12,7 @@ import { browSite } from '../src/churchScarp.js'
 import { cragPlan } from '../src/cragPlan.js'
 import { heath } from '../src/heath.js'
 import { loversSites } from '../src/loversRockPlan.js'
+import { shoreSites } from '../src/shoreRockPlan.js'
 import * as T from 'three'
 import { distantDetail } from '../src/cellMeshes.js'
 import { keepOnCard } from '../src/onCard.js'
@@ -243,9 +244,9 @@ test('the page shapes the ground itself when no worker answers', async t => {
 
 test('open rock and heath are the same from the worker and from the page', async () => {
   globalThis.Worker ??= class {}
-  const data = { lakes: [], streams: [], waterways: [], infill: town.infill, crags: town.crags }, H = sampler(heights)
+  const { lakes } = town, data = { lakes, streams: [], waterways: [], infill: town.infill, crags: town.crags }, H = sampler(heights)
   // What the worker does, one part after the other.
-  const banks = bankShapes(H), top = cliffTop(town.crags, H), high = highShapes(H, top), whole = wholeHeath(H, top, banks, high)
+  const banks = bankShapes(H, lakes), top = cliffTop(town.crags, H), high = highShapes(H, top), whole = wholeHeath(H, top, banks, high, lakes)
   assert.ok([...banks, ...high].every(({ index, position }) => index.length > 3000 && index.every(k => k < position.length / 3)))
   let worker
   const crew = groundCrew(data, [], heights, plan, () => worker = { postMessage(message) { this.sent = message }, terminate() {} })
@@ -266,7 +267,8 @@ test('open rock and heath are the same from the worker and from the page', async
   // The page itself takes the cliffs from the plan with the fallen blocks, which lie beside them.
   const crags = cragPlan(cragFaces(town.crags, H), H, roadIndex(town.roads).blocked)
   const cliff = (x, z) => crags.level(x, z, H(x, z))
-  const pairs = [[hillRock, H, moved[0]], [schoolSite, H, moved[1]], ...highSites(H).map((site, i) => [site, cliff, high[i]])]
+  const shore = shoreSites(H, lakes), { shoreHeight } = plan
+  const pairs = [[hillRock, H, moved[0]], [schoolSite, H, moved[1]], ...shore.map((site, i) => [site, shoreHeight, moved[i + 2]]), ...highSites(H).map((site, i) => [site, cliff, high[i]])]
   const levels = pairs.map(([site, ground, shape]) => {
     const there = outcropSurface(site, ground, shape), here = outcropSurface(site, ground)
     assert.deepEqual(there.geo.attributes, here.geo.attributes)
@@ -278,13 +280,14 @@ test('open rock and heath are the same from the worker and from the page', async
     }
     return here.level
   })
-  const [hill, school, brow, ...lovers] = levels
+  const [hill, school, ledges, low, brow, ...lovers] = levels
   // On the page `ridges` tells the two banks apart in this way, and the hill lies away from its other parts.
   assert.match(read('../src/ridges.js').toString(), /if \(z < schoolSide\) return schoolLevel\(x, z, base\)\s+if \(ruinsZone\(x, z\)\) .*\s+if \(z < -7\) return hillLevel/)
   assert.ok(hillRock.box[1] > schoolSide && hillRock.box[3] < -7.8 && !ruinsZone(1087, -34) && schoolSite.box[3] < -460)
   const own = [
     ...heath([hillRock, schoolSite], (x, z, y) => (z < schoolSide ? school : hill)(x, z, y), H), ...heath([browSite], brow, cliff),
     ...openHeath(H), ...heath(loversSites(H), (x, z, y) => lovers.reduce((up, level) => level(x, z, up), y), cliff),
+    ...heath(shore, (x, z, y) => low(x, z, ledges(x, z, y)), shoreHeight),
   ]
   assert.ok(own.length > 50000 && own.length % 5 === 0 && own.every(Number.isFinite))
   assert.deepEqual([...whole], own)

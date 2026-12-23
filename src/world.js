@@ -106,6 +106,8 @@ import { cragFaces, openHeath } from './rockWork.js'
 import { browSite } from './churchScarp.js'
 import { loversBlocks, loversClearing } from './loversRockPlan.js'
 import { loversRock } from './loversRock.js'
+import { shoreRock } from './shoreRock.js'
+import { shoreBlocks } from './shoreRockPlan.js'
 import { farHills } from './farHills.js'
 import { byTower, gradeTower } from './waterTowerPlan.js'
 import { outcrop } from './outcrop.js'
@@ -289,7 +291,8 @@ export async function createWorld(canvas, townData, progress) {
     plants = routePlants(data, H, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   await rest()
-  const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, await ground.banks())
+  const banked = await ground.banks()
+  const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
   const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof } = await town(
     scene,
     data,
@@ -331,8 +334,9 @@ export async function createWorld(canvas, townData, progress) {
   const [browShape, ...loversShapes] = await ground.high()
   const churchBrow = outcrop(scene, browSite, cliffTop, season, assets, browShape)
   const lovers = loversRock(scene, H, cliffTop, season, overcast, assets, plants, loversShapes)
-  const cragLevel = (x, z, ground) => lovers.level(x, z, churchBrow(x, z, crags.level(x, z, ground)))
-  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...bankBlocks(data), ...lakeWood(data).stones,
+  const lakeRock = shoreRock(scene, { lakes: data.lakes, H: streams.shoreHeight, raw: H, season, overcast, assets, plants, shapes: banked.slice(2) })
+  const cragLevel = (x, z, ground) => lakeRock.level(x, z, lovers.level(x, z, churchBrow(x, z, crags.level(x, z, ground))))
+  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...shoreBlocks(data.lakes), ...bankBlocks(data), ...lakeWood(data).stones,
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
       Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r))])
   await rest()
@@ -363,7 +367,7 @@ export async function createWorld(canvas, townData, progress) {
       onHospital(x, z, 1.3) || onRestHouse(x, z, 0.4) ||
       onFireStation(x, z, 1.3) || fireStationPlot(x, z) ||
       onCorner(x, z, 1.3) || cornerPlot(x, z) || onPineRoad(x, z, 0.5) || onSouthRoad(x, z, 0.4) || farmClearing(x, z) || onMilka(x, z, 0.5) ||
-      bog.opening(x, z) || hikeClearing(x, z) || loversClearing(x, z) ||
+      bog.opening(x, z) || hikeClearing(x, z) || loversClearing(x, z) || lakeRock.clearing(x, z, 0.5) ||
       streams.inside(x, z, 1.05) ||
       mask[i + 1] > 58 ||
       mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 118
@@ -411,6 +415,7 @@ export async function createWorld(canvas, townData, progress) {
   plants.heath = [...await ground.heath(() => [
     ...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop),
     ...openHeath(H), ...heath(lovers.sites, lovers.level, cliffTop),
+    ...heath(lakeRock.sites, lakeRock.level, streams.shoreHeight),
   ]), ...trackBerries]
   await rest()
   const patches = plantPatches(plants, roads, cleared, streams.inside)

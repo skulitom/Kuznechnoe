@@ -1,6 +1,6 @@
 import { hutTop, plank } from './heavyPlan.js'
 import { site } from './allotmentPlan.js'
-import { benchAngle, winterBeach } from './beach.js'
+import { benchAngle, boxSeat, winterBeach } from './beach.js'
 import { slabs, slabSeats } from './beachStone.js'
 import { carPlan } from './carPlan.js'
 import { bench, parked } from './eastLayout.js'
@@ -122,7 +122,7 @@ export function addLandings(data, terrain, add) {
   for (const at of camps) for (const { x, z, a } of logsAt(at)) seat([x, z, a], log.length, 2 * log.thick, log.seat, 0, terrain(x, z), { back: 1 })
   // The backless seats on the north shore look south over the water.
   for (const [x, z] of data.beach.bench)
-    seat([x, z, benchAngle(x, z)], 2.04, 0.492, 0.487, 0, terrain(x, z), { back: -1, winter: false })
+    seat([x, z, benchAngle(x, z)], boxSeat.length, boxSeat.depth, boxSeat.height, 0, terrain(x, z), { back: -1, winter: false })
   for (const [x, z, a] of winterBeach.bench)
     seat([x, z, a], 2.4, 0.42, 0.435, 0, terrain(x, z), { winter: true })
   for (const slab of slabs) {

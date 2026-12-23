@@ -4712,6 +4712,18 @@ test('the whole Ratnoye shore meets the lake except where the open streams cut t
   const ground = channels(town, H, roadIndex(town.roads))
   const [level, ring] = town.lakes.find(([, path]) => path.some(p => atSpillway(...p)))
   const offset = (x, z) => ground.floor(x, z, H(x, z)) - level
+  // Metres from the mapped line, below zero over the lake.
+  const bank = (x, z) => {
+    let near = Infinity, inside = false
+    for (const [i, [a, b]] of ring.entries()) {
+      const [u, v] = ring[(i + 1) % ring.length], dx = u - a, dz = v - b, len2 = dx * dx + dz * dz
+      if (!len2) continue
+      const t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / len2))
+      near = Math.min(near, Math.hypot(x - a - t * dx, z - b - t * dz))
+      if (b > z !== v > z && x < a + (z - b) * dx / dz) inside = !inside
+    }
+    return inside ? -near : near
+  }
   let length = 0
   for (const [i, [x, z]] of ring.entries()) {
     const [u, v] = ring[(i + 1) % ring.length]
@@ -4720,9 +4732,13 @@ test('the whole Ratnoye shore meets the lake except where the open streams cut t
     for (let j = 0; j < d; j += 0.25) {
       const a = x + (u - x) * j / d, b = z + (v - z) * j / d
       const dy = offset(a, b)
-      assert.ok(dy < 0.05 && (dy > -0.05 || ground.inside(a, b, 1.5)), [a, b, dy])
-      // Half a metre into the polygon, even the tight turns are wet.
-      assert.ok(offset(a + (v - z) * 0.5 / d, b - (u - x) * 0.5 / d) < 0.01)
+      // Low spits and stones break the straight lines of the map, always towards the water.
+      assert.ok(dy < 0.21 && (dy > -0.05 || ground.inside(a, b, 1.5)), [a, b, dy])
+      // Beyond the longest spit, even the tight turns are wet.
+      for (const [far, deep, rise] of [[0.5, 0.4, 0.13], [1.3, 1.1, 0.02]]) {
+        const e = a + (v - z) * far / d, f = b - (u - x) * far / d
+        if (bank(e, f) < -deep) assert.ok(offset(e, f) < rise, [e, f, offset(e, f)])
+      }
     }
   }
   assert.ok(length > 1200)

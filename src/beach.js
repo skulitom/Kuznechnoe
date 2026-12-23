@@ -9,10 +9,12 @@ import { paving } from './paving.js'
 import { culvertInlet } from './shoreline.js'
 import { slabs } from './beachStone.js'
 import { barPoint, beachBar } from './pullUpBar.js'
+import { detailObstacles, iceHoleView, sandpitView, westWood } from './beachDetails.js'
 
 // The fence, entrances, seats, cabins, picnic and court centres come
 // from OSM. Spans, hut turns, colours and tree positions are estimates.
 export const benchAngle = (x, z) => 0.14 * Math.sin(1.83 * x + z)
+export const boxSeat = { length: 1.5, depth: 0.66, height: 0.487 }
 export const hutAngle = 0.255
 // This earlier winter layout is estimated from the court and ice views.
 // Keep the mapped pair of changing rooms and the line of seats intact
@@ -69,6 +71,7 @@ export function beachPlan(b, pipe) {
   for (const p of b.dressing_room) rect(p, hutAngle, 2.27, 1.59, undefined, false)
   for (const p of winterBeach.dressing_room) rect(p, p[2], 1.76, 1.49, undefined, true)
   for (const [u] of beachBar.posts) rect(barPoint(u), beachBar.angle, 0.13, 0.13)
+  detailObstacles(rect)
   // The seats, granite and table are indexed with their heights in landings.js.
   rect(clump, 0, 0.4, 0.4)
   for (const [x, z, , r] of [...eastPines, ...courtPines]) rect([x, z], 0, r * 2, r * 2)
@@ -365,34 +368,27 @@ export function lakeBeach({
 
     for (const [x, z] of b.bench) {
       const angle = benchAngle(x, z)
-      shadow([x, z], 1.83, 0.84, 0.71 + random() * 0.06, angle)
-      const { box, local } = frame(x, H(x, z), z, angle)
-      for (const s of [-1, 1]) {
-        box(0.69 * s, 0.17, 0, 0.105, 0.59, 0.49, 0x706f64)
-        box(0.69 * s, 0.391, 0, 0.13, 0.057, 0.55, 0x615b4b)
-      }
-      for (let k = -1; k <= 1; k++) {
-        const tone = random() > 0.5 ? 0xab9274 : 0xc3a987
-        box(0, 0.45, k * 0.168, 2.04, 0.069, 0.156, tone)
-        const v = k * 0.168
-        panels.face(
-          [
-            local(-1.02, 0.487, v - 0.076),
-            local(-1.02, 0.487, v + 0.076),
-            local(1.02, 0.487, v + 0.076),
-            local(1.02, 0.487, v - 0.076),
-          ],
-          tone,
-        )
-        for (const s of [-1, 1]) box(0.69 * s, 0.485, k * 0.168, 0.021, 0.01, 0.021, 0x564d46)
+      shadow([x, z], 1.42, 0.9, 0.71 + random() * 0.06, angle)
+      const { local, box } = frame(x, H(x, z), z, angle)
+      // A low dark box under grey boards, as in a photo of September 2024.
+      const u = boxSeat.length / 2 - 0.05, v = boxSeat.depth / 2 - 0.05
+      for (const [a, b] of [[[-u, -v], [u, -v]], [[u, -v], [u, v]], [[u, v], [-u, v]], [[-u, v], [-u, -v]]])
+        grain(local, [a[0], -0.14, a[1]], [b[0], -0.14, b[1]], [b[0], 0.44, b[1]], [a[0], 0.44, a[1]], 0x8a7d6b, a[0] === b[0] ? 0.36 : 0.9)
+      for (let k = -2; k <= 2; k++) {
+        const tone = [0x9d9a90, 0xb1aca0, 0x918c81, 0xaaa79c, 0xa09a8c][k + 2]
+        box(0, 0.463, k * 0.13, boxSeat.length + 0.03 * (k % 2), 0.048, 0.121, tone)
+        if (Math.abs(k) < 2) random()
+        for (const s of [-1, 1]) box(0.6 * s, 0.4855, k * 0.13, 0.018, 0.006, 0.018, 0x564d46)
       }
     }
     panels.finish(group, null, {}, true)
     finishWood(wood, group)
+    sandpitView(group, H, Batch, shadow)
   })
   const cold = fixtureGroup((group) => {
     beachFence(fence, wire, H, frame, rod, group, Batch, true)
     winterFittings(group, H, frame, Batch, makeShadow(group), roof, season)
+    iceHoleView(group, 43.49, Batch)
   })
   beachBars(H, frame, rod, shadow)
   cutGranite(scene, H, shadow, assets, season)
@@ -442,6 +438,7 @@ export function lakeBeach({
   }
   net.finish(warm)
   beachBank({ H, frame, rod, shadow, rocks, plants, tops, roadLookup, scene, Batch })
+  westWood(plants, H, roadLookup, (x, z) => b.picnic_site.some(([a, c]) => Math.hypot(a - x, c - z) < 4.4) || [...eastPines, ...courtPines].some(([a, c]) => Math.hypot(a - x, c - z) < 2))
   const concrete = new Batch()
   pipeMouth(culvertInlet(data), frame, concrete, solid, rocks)
   if (concrete.index.length) finishWood(concrete, scene)

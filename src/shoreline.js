@@ -20,10 +20,13 @@ export function culvertInlet(data) {
 export function ratnoyeEdge(lakes, H, register) {
   const lake = lakes?.find(([, ring]) => ring.some(([x, z]) => atSpillway(x, z)))
   if (!lake) return null
-  return lakeEdge(lake, H, register)
+  return lakeEdge(lake, H, register, Infinity, shoreWander)
 }
 
-export function lakeEdge([level, ring], H, register, southLimit = Infinity) {
+// Small spits and bays along the straight lines of the map, in metres towards the water.
+export const shoreWander = (x, z) => 0.52 + 0.27 * Math.sin(0.43 * x + 0.21 * z) + 0.15 * Math.sin(1.07 * x - 0.71 * z + 1) + 0.09 * Math.sin(2.3 * x + 1.9 * z)
+
+export function lakeEdge([level, ring], H, register, southLimit = Infinity, wander = () => 0) {
   const xs = ring.map((p) => p[0]),
     zs = ring.map((p) => p[1])
   const x0 = Math.floor(Math.min(...xs)) - 8,
@@ -75,10 +78,10 @@ export function lakeEdge([level, ring], H, register, southLimit = Infinity) {
     const old = H(x, z)
     const beach = fade((x + 857) / 17) * fade((-766 - x) / 22) * fade((-1480 - z) / 24)
     const slope = 0.195 - 0.155 * beach
-    const target = level + slope * d - 0.008
+    const target = level + slope * (d + wander(x, z)) - 0.008
     const transition = fade((Math.abs(d) - 0.46) / 4.54)
     let y = target + (old - target) * transition
-    if (inside) y = Math.min(y, level - 0.008)
+    if (inside) y = Math.min(y, Math.max(level - 0.008, target))
     offset[k] = y - old
     wet[k] = 1 - fade((d - 0.62) / 3.12)
     // A point on a 4 m tile edge is shared by both incident cells.

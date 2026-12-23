@@ -7,6 +7,35 @@ import { deadTree, hearth, lilies, loversSites, poles, ringRadius, rockPines, su
 const { sin, cos, PI } = Math
 const V = (...p) => new T.Vector3(...p)
 
+// Wind and thin soil keep these pines short, with flat tops and low boughs.
+export function rockPine([x, z, h, r], floor, tree, wood, spray, rand) {
+  if (h > 5) {
+    const trunk = []
+    tree(x, z, h, r, true, (a, b, c, size) => spray(a, b, c, 1.3 * size), trunk)
+    for (let i = 0; i < 9; i++) {
+      const t = (trunk.length - 1) * (0.26 + 0.045 * i), k = Math.floor(t), start = trunk[k].clone().lerp(trunk[k + 1], t - k)
+      const a = 2.4 * i + x, reach = h * (0.12 + 0.1 * rand()), tip = start.clone().add(V(cos(a) * reach, 0.5 * rand() - 0.3, sin(a) * reach))
+      wood(start, tip, r * 0.2, 0.01, 0x5a4a3b)
+      spray(tip.x, tip.y, tip.z, 0.8 + 0.5 * rand())
+    }
+    return
+  }
+  const base = V(x, floor(x, z) - 0.06, z), top = base.clone().add(V((rand() - 0.5) * 0.24 * h, h, (rand() - 0.5) * 0.24 * h))
+  wood(base, top, r, 0.006, 0x6d5644)
+  const whorls = Math.round(5 + 2.2 * h)
+  for (let i = 0; i < whorls; i++) {
+    const t = 0.14 + 0.8 * (i + 0.4 * rand()) / whorls, start = base.clone().lerp(top, t)
+    for (let j = 0; j < 5; j++) {
+      const a = 1.257 * j + 2.4 * i + rand() * 0.6, reach = h * (0.36 - 0.27 * t) * (0.7 + 0.5 * rand())
+      const tip = start.clone().add(V(cos(a) * reach, reach * (0.18 + 0.4 * rand()), sin(a) * reach))
+      wood(start, tip, r * 0.3, 0.004, 0x64503f)
+      spray(tip.x, tip.y, tip.z, Math.max(0.17, reach * 0.62))
+      if (reach > 0.3) spray((tip.x + start.x) / 2, (tip.y + start.y) / 2 + 0.03, (tip.z + start.z) / 2, reach * 0.5)
+    }
+  }
+  spray(top.x, top.y, top.z, 0.24 * h ** 0.6)
+}
+
 // `H` is the bare ground and `cliffTop` the ground with the faces of the wall on it.
 export function loversRock(scene, H, cliffTop, season, overcast, assets, plants, shapes = []) {
   const sites = loversSites(H), levels = sites.map((site, i) => outcrop(scene, site, cliffTop, season, assets, shapes[i]))
@@ -17,34 +46,7 @@ export function loversRock(scene, H, cliffTop, season, overcast, assets, plants,
   const { tree, wood, finish } = woodland(scene, H, assets, plants, rand, floor)
 
   const needles = [], spray = (x, y, z, size) => needles.push([x, y, z, size])
-  // Wind and thin soil keep these pines short, with flat tops and low boughs.
-  for (const [x, z, h, r] of rockPines) {
-    if (h > 5) {
-      const trunk = []
-      tree(x, z, h, r, true, (a, b, c, size) => spray(a, b, c, 1.3 * size), trunk)
-      for (let i = 0; i < 9; i++) {
-        const t = (trunk.length - 1) * (0.26 + 0.045 * i), k = Math.floor(t), start = trunk[k].clone().lerp(trunk[k + 1], t - k)
-        const a = 2.4 * i + x, reach = h * (0.12 + 0.1 * rand()), tip = start.clone().add(V(cos(a) * reach, 0.5 * rand() - 0.3, sin(a) * reach))
-        wood(start, tip, r * 0.2, 0.01, 0x5a4a3b)
-        spray(tip.x, tip.y, tip.z, 0.8 + 0.5 * rand())
-      }
-      continue
-    }
-    const base = V(x, floor(x, z) - 0.06, z), top = base.clone().add(V((rand() - 0.5) * 0.24 * h, h, (rand() - 0.5) * 0.24 * h))
-    wood(base, top, r, 0.006, 0x6d5644)
-    const whorls = Math.round(5 + 2.2 * h)
-    for (let i = 0; i < whorls; i++) {
-      const t = 0.14 + 0.8 * (i + 0.4 * rand()) / whorls, start = base.clone().lerp(top, t)
-      for (let j = 0; j < 5; j++) {
-        const a = 1.257 * j + 2.4 * i + rand() * 0.6, reach = h * (0.36 - 0.27 * t) * (0.7 + 0.5 * rand())
-        const tip = start.clone().add(V(cos(a) * reach, reach * (0.18 + 0.4 * rand()), sin(a) * reach))
-        wood(start, tip, r * 0.3, 0.004, 0x64503f)
-        spray(tip.x, tip.y, tip.z, Math.max(0.17, reach * 0.62))
-        if (reach > 0.3) spray((tip.x + start.x) / 2, (tip.y + start.y) / 2 + 0.03, (tip.z + start.z) / 2, reach * 0.5)
-      }
-    }
-    spray(top.x, top.y, top.z, 0.24 * h ** 0.6)
-  }
+  for (const pine of rockPines) rockPine(pine, floor, tree, wood, spray, rand)
   pineSprays(scene, needles, season, overcast, rand)
 
   // The dead tree at the edge, silver-grey and twisted, with short broken limbs.

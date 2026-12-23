@@ -119,7 +119,7 @@ const links = [
   // Follow the beach trail around the granite, benches and volleyball net.
   ['Persik', 'picnic', 'grass', [-837.5, -1531.4]],
   ['picnic', 'cabins', 'grass', [-846.4, -1524.7], [-840, -1524.8], [-832, -1523.5], [-822, -1523.2],
-    [-813, -1524.4], [-807, -1527.6], [-808, -1534.5]],
+    [-815.4, -1525.4], [-813.6, -1530.2], [-812.4, -1534.5], [-810.8, -1537.8]],
   ['cabins', 'Persik', 'grass', [-810, -1544.2], [-814.4, -1548.3], [-819, -1545]],
   // Shop drive, gravel beside the steps and the verge west of Vulkan.
   ['Barsik', 'shopSteps', 'asphalt', [-169.3, -226], [-166.8, -224], [-157.9, -219.3]],

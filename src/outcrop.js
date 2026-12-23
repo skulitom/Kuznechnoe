@@ -42,6 +42,18 @@ function outcropMaterial(season, assets) {
         vec2 line=(1.-smoothstep(wide*.4,wide*1.6+.03*fine,seam))*min(vec2(1.),.034/wide);
         stone*=1.-grey*.62*max(line.x,.8*line.y*step(.2,fract(sin(floor(a/2.7)*7.3)*91.)));
       }
+      // The south shore of Okunovka: long cracks along the ledges of shoreRockPlan.js, pinker
+      // stone, and a dark stain where the waves reach.
+      float lake=step(-846.,rockP.x)*step(rockP.x,-732.)*step(-1304.,rockP.z)*step(rockP.z,-1254.);
+      if(lake>0.){
+        float p=.0508*rockP.x+.9987*rockP.z, q=.0508*rockP.z-.9987*rockP.x;
+        float a=(p+.3*sin(q*.9)+.13*sin(q*2.7+1.))/2.3, b=(q+.55*p+.6*sin(p*.6)+2.9*sin(floor(a)*2.4))/6.2;
+        vec2 seam=abs(vec2(fract(a+.5)-.5,fract(b)-.5)*vec2(2.3,6.2));
+        vec2 wide=max(vec2(.02),fwidth(vec2(p,q))*.8);
+        vec2 line=(1.-smoothstep(wide*.4,wide*1.6+.035*fine,seam))*min(vec2(1.),.034/wide);
+        stone*=vec3(1.13,1.02,.96)*(1.-.6*max(line.x,.75*line.y));
+        stone*=1.-.46*(1.-season.z)*(1.-smoothstep(.04,.4,rockP.y-43.49+.3*(wander-.3)));
+      }
       // The ice left the tops bare and pale. Sheltered sides carry thick cushions,
       // dry and mustard-coloured in the sun, with needles caught at their edges.
       stone*=1.+.22*smoothstep(.7,.97,n.y);
@@ -64,7 +76,7 @@ function outcropMaterial(season, assets) {
         vec3 snow=vec3(.71,.79,.91)*(.81+.19*cloud+.12*wander+.09*n.y);
         vec3 damp=stone*vec3(.24,.29,.36);
         // Moss on a steep side holds frost. Without it these sides went black.
-        damp=mix(damp,stone*.55+vec3(.115,.128,.14)*(.35+1.5*fine),max(moss,grey)*(1.-smoothstep(.45,.8,n.y)));
+        damp=mix(damp,stone*.55+vec3(.115,.128,.14)*(.35+1.5*fine),max(moss,max(grey,.8*lake))*(1.-smoothstep(.45,.8,n.y)));
         stone=mix(stone,mix(damp,snow,drift),season.z);
       }
       diffuseColor.rgb=stone;

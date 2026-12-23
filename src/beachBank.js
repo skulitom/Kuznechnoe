@@ -21,24 +21,24 @@ export function beachBank({ H: terrain, frame, rod, shadow, rocks, plants, tops,
     )
     rocks.push([m, 0x70665d])
   }
-  // The dark shelf rises from the water in broken courses. The granite
-  // instances share the mineral shader and Walk floor with the town rocks.
+  // Loose blocks at the foot of the ledges on the south shore. The ledges are in
+  // shoreRockPlan.js, and these keep the places of ten larger lumps drawn earlier.
   for (const [x, z, w, h] of [
-    [-784, -1280, 4.9, 2.1],
-    [-778, -1277, 4.6, 2.8],
-    [-772, -1275, 5.1, 2.1],
-    [-770, -1269, 4.8, 3.1],
-    [-764, -1272, 5.6, 3.9],
-    [-760, -1266, 5.8, 4.3],
-    [-756, -1269, 3.3, 2.7],
-    [-752, -1264, 5.1, 4.2],
-    [-747, -1270, 3.9, 2.5],
-    [-741, -1266, 3.9, 1.63],
+    [-784, -1280.6, 1.3, 0.8],
+    [-778, -1278.4, 1.1, 0.7],
+    [-772, -1275.4, 1.5, 0.9],
+    [-769, -1273.4, 0.9, 0.6],
+    [-764, -1274, 1.6, 1],
+    [-758.6, -1269.6, 1.2, 0.8],
+    [-755.4, -1266.4, 0.9, 0.55],
+    [-750.4, -1268.4, 1.4, 0.8],
+    [-747, -1272, 1.1, 0.7],
+    [-740.6, -1267.6, 1.3, 0.75],
   ]) {
     stone(x, z, w, h, w * 0.77, random() * 1.4 - 0.81)
     for (let i = 0; i < 5; i++) {
-      const scale = 0.37 + random() * 1.48
-      stone(x + w * (2 * random() - 1), z - random() * 3.6, scale, scale * 0.76, scale * 0.81, random() * 3)
+      const scale = 0.2 + random() * 0.62
+      stone(x + 3.4 * w * (2 * random() - 1), z + 0.6 - random() * 2.2, scale, scale * 0.76, scale * 0.81, random() * 3)
     }
   }
   // One rough boulder among the cut slabs, with a few small stones around.

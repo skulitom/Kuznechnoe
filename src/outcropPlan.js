@@ -11,8 +11,9 @@ const hash = (i, j) => {
 
 // Rows of blocks in a rock mass. `dome` gives the smooth height at a point. The result
 // steps between flat-lying sheets where `amount` is 1 and keeps the smooth surface at 0.
-export function jointed(dome, { angle = 0.3, wide = 1.5, long = 2.5, sheet = 0.22, uneven = 0.07, seam = 0.07, wander = 1 } = {}) {
-  const c = cos(angle), s = sin(angle), rim = 0.09
+// A wide `rim` rounds the steps. A block follows the slope until it is `hold` off its middle.
+export function jointed(dome, { angle = 0.3, wide = 1.5, long = 2.5, sheet = 0.22, uneven = 0.07, seam = 0.07, wander = 1, rim = 0.09, hold = 0.35 } = {}) {
+  const c = cos(angle), s = sin(angle)
   // Every sample on a block shares its middle, so look the block up after the first one.
   const blocks = new Map()
   const tread = (i, j, shift, smooth) => {
@@ -25,7 +26,7 @@ export function jointed(dome, { angle = 0.3, wide = 1.5, long = 2.5, sheet = 0.2
       const level = (floor(middle / sheet + 0.6 * hash(i, j)) + 0.4) * sheet
       blocks.set(key, (block = [middle, level, uneven * (hash(j, i + 31) - 0.5)]))
     }
-    return block[1] + max(-0.35, min(0.35, smooth - block[0])) * 0.5 + block[2]
+    return block[1] + max(-hold, min(hold, smooth - block[0])) * 0.5 + block[2]
   }
   return (x, z, amount = 1) => {
     const smooth = dome(x, z)

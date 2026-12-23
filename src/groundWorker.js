@@ -2,16 +2,16 @@ import { sampler } from './paving.js'
 import { roadIndex } from './roads.js'
 import { channels } from './streams.js'
 import { buffersOf, groundTiles } from './groundTiles.js'
-import { bankShapes, cliffTop, highShapes, rockBuffers, wholeHeath } from './rockWork.js'
+import { bankShapes, cliffTop, highShapes, shoreGround, wholeHeath } from './rockWork.js'
 
 // In the order in which the page wants them.
 onmessage = ({ data: [data, heights] }) => {
   const H = sampler(heights)
-  const banks = bankShapes(H)
+  const bank = shoreGround(H, data.lakes), banks = bankShapes(H, data.lakes, bank)
   postMessage(['banks', banks])
   const top = cliffTop(data.crags, H), high = highShapes(H, top)
   postMessage(['high', high])
-  const heath = wholeHeath(H, top, banks, high)
+  const heath = wholeHeath(H, top, banks, high, data.lakes, bank)
   postMessage(['heath', heath], [heath.buffer])
   const streams = channels(data, H, roadIndex(data.roads))
   const tiles = groundTiles(heights, streams, data.infill)

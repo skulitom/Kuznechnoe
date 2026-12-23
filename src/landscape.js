@@ -44,6 +44,7 @@ import { onPineRoad } from './pineRoadPlan.js'
 import { onRoadPlots, onSouthRoad, stoneView } from './southRoadPlan.js'
 import { pondOpening, findPond } from './forestPondPlan.js'
 import { inGarden } from './allotmentPlan.js'
+import { bedTexture, clearWater, troddenSand } from './lakeBed.js'
 import { vergeSurface } from './okunovkaVerge.js'
 import { lakeFloor, woodClearing } from './lakeWoods.js'
 import { reedOpening, meadowShader, marshTreeHeight, onSandHeaps } from './railMarsh.js'
@@ -543,6 +544,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       }
       ${parishSoil}
       ${shoreSurface}
+      ${troddenSand}
       ${winterSand}
       if(rockP.x>1210. && rockP.x<1460. && rockP.z>0. && rockP.z<390.){
         vec2 p=rockP.xz;
@@ -580,7 +582,9 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         float bar=smoothstep(-857.,-838.,p.x)*(1.-smoothstep(-792.,-769.,p.x))*smoothstep(1480.,1508.,-p.y);
         float rim=smoothstep(.43,.98,-bankWet+.22*(damp-.31));
         vec3 shingle=mix(vec3(.122,.086,.048),vec3(.088,.096,.031),smoothstep(.21,.46,windrow));
-        vec3 bank=mix(shingle,vec3(.37,.246,.132),bar)*light*(1.-.48*rim);
+        vec3 bank=mix(shingle,vec3(.385,.246,.122),bar)*light*(1.-.48*rim);
+        // A dark band of sand where the water has just been.
+        bank*=1.-bar*vec3(.4,.44,.48)*(1.-smoothstep(.014,.06,rockP.y-43.49+.07*(damp-.28)+.03*(grit-.3)));
         if(p.x>1940. && p.x<2042. && p.y>150. && p.y<221.){
           float wet=1.-smoothstep(.012,.175,rockP.y-13.45+.064*(grit-.27));
           vec3 gravel=vec3(.25,.167,.101)*clamp(.23+grit*2.21+fleck*.41,.31,1.57);
@@ -802,6 +806,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       color: { value: null },
       textureMatrix: { value: null },
       shore: { value: null },
+      bed: { value: null },
       snowTracks: { value: null },
       clock: { value: 0 },
       swimmer: { value: new T.Vector4() },
@@ -813,7 +818,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `
       varying vec4 proj;varying vec3 wp;
-      uniform sampler2D tDiffuse,shore;
+      uniform sampler2D tDiffuse,shore,bed;
       ${snowPrints}
       uniform float clock,cloudLevel;uniform vec3 season;
       uniform vec4 swimmer;
@@ -842,19 +847,19 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
         vec3 blue=mix(vec3(.046,.255,.245),vec3(.011,.135,.209),smoothstep(.0,.5,depth));
         if(p.x>440.&&p.x<580.&&p.y< -25.&&p.y> -242.)blue=mix(vec3(.046,.077,.038),vec3(.018,.045,.046),a);
         bool okunovka=p.x> -1050.&&p.x< -644.&&p.y> -1545.&&p.y< -1177.;
-        if(okunovka){
-          blue=mix(vec3(.20,.108,.048),vec3(.029,.048,.053),smoothstep(.03,.36,depth));
-          // Darken the little pools where the stream beds meet the sand.
-          float outlet=min(length(p+vec2(691.,1442.4)),length(p+vec2(1042.2,1512.6)));
-          blue=mix(blue,vec3(.027,.059,.043),1.-smoothstep(.95,5.61,outlet+.68*(a-.5)));
-          bend*=.28+.37*smoothstep(.23,.91,depth);
-          reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend,.001,.999)).rgb;
-        }
         blue*=.75+.4*a+.27*ripple;
         float fresnel=.12+.74*pow(1.-max(0.,ray.y),4.);
         if(okunovka){
-          fresnel*=.54+.38*smoothstep(.04,.87,depth);
-          reflected*=vec3(.79,.85,.9);
+          ${clearWater}
+          // Darken the little pools where the stream beds meet the sand.
+          float outlet=min(length(p+vec2(691.,1442.4)),length(p+vec2(1042.2,1512.6)));
+          blue=mix(under,vec3(.027,.059,.043),1.-smoothstep(.95,5.61,outlet+.68*(a-.5)));
+          // Small waves tilt towards the viewer and mirror higher, bluer sky than still water would.
+          float open=smoothstep(2.,14.,bank);
+          bend*=.22+.33*open;
+          bend.y-=.02*open*(1.-ray.y);
+          reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend,.001,.999)).rgb*vec3(.74,.83,.92);
+          fresnel=.02+.84*pow(1.-max(0.,ray.y),4.6);
         }
         // Forest reflections dominate the enclosed ponds on the descent.
         if(p.x>440.&&p.x<590.&&p.y< -25.&&p.y> -242.){
@@ -898,7 +903,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
             c*=.41+.59*smoothstep(.51,1.39,shade);
           }
         }
-        else c+=vec3(.64,.8,.91)*smoothstep(.82,.98,ripple)*.54;
+        else c+=vec3(.64,.8,.91)*smoothstep(.82,.98,ripple)*(okunovka?.05:.54);
         c+=vec3(1.,.88,.58)*pow(max(0.,dot(reflect(-ray,normalize(vec3(bend.x*9.,1.,bend.y*7.))),sunRay)),170.)*1.7*(1.-cloudLevel);
         c+=vec3(.18,.25,.26)*crest;
         c=mix(c,vec3(.55,.66,.72)*(.78+.25*a),season.z);
@@ -922,6 +927,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   lake.position.y = mainLevel
   const u = lake.material.uniforms
   u.shore.value = shore
+  u.bed.value = bedTexture(lakes)
   u.snowTracks.value = tracks
   u.cloudLevel = overcast
   u.season = season
