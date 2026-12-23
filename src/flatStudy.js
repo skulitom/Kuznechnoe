@@ -1,6 +1,6 @@
 import { furniture, monitor } from './flatPlan.js'
 
-const cherry = 0x6b3423, dark = 0x3b2119, black = 0x1f1d20, iron = 0x2c2a2c, white = 0xf6f3ea, printer = 0xe5ddca, steel = 0xa9afaf
+const cherry = 0x583728, dark = 0x3b2119, black = 0x1f1d20, iron = 0x2c2a2c, white = 0xf6f3ea, printer = 0xe5ddca, steel = 0xa9afaf
 const half = Math.PI / 2
 
 // One wide bay of books behind sliding glass, on a deeper two-door base.
@@ -9,18 +9,18 @@ function bookcase(kit, books) {
   const [l, a, r, b] = furniture.shelves
   const d = (a + b) / 2, long = b - a, front = l + 0.05, x = (front + r) / 2, w = r - front
   box(r - 0.012, 1.25, d, 0.022, 2, long - 0.02, dark)
-  block('walnut', (l + r) / 2, 0.235, d, r - l, 0.43, long, { tint: 0xe8c4ae })
-  block('walnut', (l + r) / 2, 0.462, d, r - l + 0.01, 0.024, long + 0.012, { tint: 0xffd9c0 })
+  block('walnut', (l + r) / 2, 0.235, d, r - l, 0.43, long, { tint: 0xd8c6ba })
+  block('walnut', (l + r) / 2, 0.462, d, r - l + 0.01, 0.024, long + 0.012, { tint: 0xeedccd })
   for (const [i, z] of [a + long * 0.26, b - long * 0.26].entries()) {
-    box(l - 0.004 - 0.007 * i, 0.235, z, 0.012, 0.38, long / 2 + 0.01, 0x4a2a1d)
-    face('walnut', l - 0.0105 - 0.007 * i, 0.235, z, long / 2, 0.37, -1, 0, 0xd9b39c)
+    box(l - 0.004 - 0.007 * i, 0.235, z, 0.012, 0.38, long / 2 + 0.01, 0x3f281d)
+    face('walnut', l - 0.0105 - 0.007 * i, 0.235, z, long / 2, 0.37, -1, 0, 0xc4b2a6)
     cylinder(l - 0.013 - 0.007 * i, 0.36, z + (i ? 1 : -1) * (long / 4 - 0.05), 0.012, 0.006, steel, 0, half)
   }
-  for (const z of [a + 0.012, b - 0.012]) block('walnut', x, 1.36, z, w, 1.8, 0.024, { tint: 0xffc9ae, size: 1.6 })
+  for (const z of [a + 0.012, b - 0.012]) block('walnut', x, 1.36, z, w, 1.8, 0.024, { tint: 0xeedccd, size: 1.6 })
   const levels = [0.474, 0.77, 1.07, 1.37, 1.67, 1.97]
   for (const y of [...levels.slice(1), 2.26]) {
     box(x, y - 0.01, d, w - 0.01, 0.022, long - 0.03, cherry)
-    box(front + 0.004, y - 0.01, d, 0.01, 0.026, long - 0.03, 0x8a4830)
+    box(front + 0.004, y - 0.01, d, 0.01, 0.026, long - 0.03, 0x70472f)
   }
   for (const [i, y] of levels.entries()) books(kit, front + 0.035, y + 0.002, a + (i ? 0.03 : 0.3), long - (i ? 0.06 : 0.42), 0.26, -1, 0, 300 + i * 47, 0.17)
   // Flat stacks at the bottom, an old photograph and one upright cover.
@@ -142,9 +142,9 @@ function desk({ box, block, cylinder, rod, oval, lathe, sheet, glaze, cushion })
   cushion(null, cx, 0.86, cd + 0.225, 0.44, 0.52, 0.1, 0, -1, { lean: 0.08, tint: 0x2f2d30, plump: 3 })
 }
 
-// A full plastic carrier: creased white sides with coloured rings above a
-// green band, and two loose handles.
-function carrier({ sheet, glaze, oval, tube }) {
+// A full plastic carrier: creased white sides printed with coloured badges
+// above a green band, and two loose handles.
+function carrier({ sheet, glaze, print, tube }) {
   const [l, a, r, b] = furniture.bag, x = (l + r) / 2, d = (a + b) / 2, w = (r - l) / 2 - 0.01, e = (b - a) / 2 - 0.005
   const at = (t, y) => {
     const c = Math.cos(t), s = Math.sin(t), full = 0.9 + 0.14 * Math.sin(Math.min(1, y / 0.42) * Math.PI * 0.8)
@@ -153,18 +153,14 @@ function carrier({ sheet, glaze, oval, tube }) {
     return [x + w * full * crease * round(s) + lean, y + (y > 0.38 ? 0.012 * Math.sin(t * 5) : 0), d - e * full * crease * round(c)]
   }
   const n = 48
-  const band = (levels, color) => sheet(glaze, levels.map(y => Array.from({ length: n + 1 }, (_, j) => at((j % n) * 2 * Math.PI / n, y))), { color, closed: true,
-    shade: (i, j) => 1 + 0.07 * Math.sin((j % n) * 0.92 + levels[i] * 19) })
-  band([0.42, 0.37, 0.31, 0.25, 0.19, 0.155], 0xf6f5f1)
+  const band = (levels, color, key) => {
+    const [map, uv] = key ? print(key) : [glaze]
+    sheet(map, levels.map(y => Array.from({ length: n + 1 }, (_, j) => at((j % n) * 2 * Math.PI / n, y))), { uv, size: key && 0.21, color, closed: true,
+      shade: (i, j) => 1 + 0.07 * Math.sin((j % n) * 0.92 + levels[i] * 19) })
+  }
+  band([0.42, 0.38, 0.33, 0.28, 0.23, 0.19, 0.155], 0xf6f5f1, 'badges')
   band([0.155, 0.12, 0.08, 0.05], 0x79b83c)
   band([0.05, 0.02, 0.002], 0xf1efe9)
-  for (let i = 0; i < 88; i++) {
-    const t = Math.PI * (0.92 + 0.98 * ((i * 0.618) % 1)), y = 0.18 + 0.21 * ((i * 0.381 + 0.13) % 1), [u, v, z] = at(t, y)
-    // Flat against whichever side of the bag it is on.
-    const side = Math.abs(u - x) / w > Math.abs(z - d) / e, q = 0.009 + 0.005 * ((i * 0.77) % 1), c = [0x3a63ad, 0xd5473d, 0x49a35a, 0x7a4d9a, 0xe0913a, 0x3aa0b8][i % 6]
-    oval(u, v, z, side ? 0.003 : q, q, side ? q : 0.003, c)
-    oval(u, v, z, side ? 0.0042 : q * 0.5, q * 0.5, side ? q * 0.5 : 0.0042, 0xf6f5f1)
-  }
   for (const s of [-1, 1]) tube(Array.from({ length: 9 }, (_, i) => {
     const t = i / 8
     return [x - 0.055 + 0.11 * t + s * 0.01, 0.4 + 0.085 * Math.sin(t * Math.PI), d + s * (0.05 + 0.03 * Math.sin(t * Math.PI))]

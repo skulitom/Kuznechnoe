@@ -54,15 +54,16 @@ export function readStick(text) {
 }
 
 // Where the drawn plant offers its fruit: the middle and the size of the aim.
-const heart = p => p.kind === 'branch' ? { low: p.y + .03, high: p.y + .1, wide: .46 } : p.kind === 'burdock'
+const heart = p => p.kind === 'branch' ? { low: p.y + .03, high: p.y + .1, wide: .46 } : p.kind === 'mushroom' ? { low: p.y + .02, high: p.y + .13 * p.size, wide: .2 } : p.kind === 'burdock'
   ? { low: p.y + .34 * p.size, high: p.y + 1.4 * p.size, wide: .46 * p.size }
   : p.kind === 'raspberry' ? { low: p.y + .5 * p.size, high: p.y + 1.32 * p.size, wide: .44 }
     : p.kind === 'dandelion' ? { low: p.y + .16 * p.size, high: p.y + .3 * p.size, wide: .24 }
       : p.kind === 'blueberry' ? { low: p.y + .1, high: p.y + .27 * p.size, wide: .27 }
         : { low: p.y + .06, high: p.y + .16 * p.size, wide: .3 }
 
-// `more` finds what lies about in the forest near a place.
-export function foragePlay({ s, player, plants, fits = () => true, more = () => [], clothes = [], friends = () => [], touch = () => {}, drawn,
+// `more` finds what lies about in the forest near a place, and `basket` puts
+// a mushroom in with the food if there is room. One `behind` a trunk is out of reach.
+export function foragePlay({ s, player, plants, fits = () => true, more = () => [], basket = () => false, behind = () => false, clothes = [], friends = () => [], touch = () => {}, drawn,
   sound = () => {}, send = () => {}, stick = () => {}, leave, blow = () => {}, onStuck = () => {}, onCaught = () => {}, tasted = () => {}, random = Math.random }) {
   const picked = new Map(), loose = [], brushed = new Set()
   let time = 0, revision = 0, near = [], from = { x: Infinity, z: 0 }, season = s.season, stuck = 0, eaten = 0, food
@@ -91,6 +92,7 @@ export function foragePlay({ s, player, plants, fits = () => true, more = () => 
       const { low, high, wide } = heart(p), { reach } = crops[p.kind]
       const ax = p.x - e.x, az = p.z - e.z
       if (hypot(ax, az) > reach) continue
+      if (p.food && behind(e, p)) continue
       // Nearest point of the upright plant to the sightline, in a few steps.
       for (let i = 0; i <= 4; i++) {
         const ay = low + (high - low) * i / 4 - e.y, along = ax * dx + ay * dy + az * dz
@@ -106,6 +108,14 @@ export function foragePlay({ s, player, plants, fits = () => true, more = () => 
   }
   function pick(p = target()) {
     if (!p) return
+    if (p.food) {
+      if (!left(p)) return
+      if (!basket(p.food)) return 'full'
+      picked.set(p, { mask: 1, time })
+      revision++
+      sound('pluck', p)
+      return p.food
+    }
     const id = finds[p.kind], room = handful[id] - s[id]
     if (room <= 0 || !fits(id)) return 'full'
     const crop = left(p), { bunch, most } = crops[p.kind]
@@ -363,11 +373,12 @@ export function foragePlay({ s, player, plants, fits = () => true, more = () => 
       const p = target(), closest = plants.concat(more(s.x, s.z, 60)).reduce((a, q) => {
         if (!left(q)) return a
         const d = hypot(q.x - s.x, q.z - s.z)
-        return !a[q.kind] || d < a[q.kind].distance ? { ...a, [q.kind]: { x: q.x, z: q.z, distance: d } } : a
+        const kind = q.food ?? q.kind
+        return !a[kind] || d < a[kind].distance ? { ...a, [kind]: { x: q.x, z: q.z, distance: d } } : a
       }, {})
       return {
         held: s.finds ?? null, ...Object.fromEntries(findIds.map(id => [id, s[id]])), worn: s.worn.length, stuck, eaten,
-        aimed: p?.kind ?? null, nearest: closest,
+        aimed: p?.food ?? p?.kind ?? null, nearest: closest,
         flying: loose.filter(b => !b.rest).map(({ x, y, z }) => ({ x, y, z })), resting: loose.filter(b => b.rest).length,
       }
     },

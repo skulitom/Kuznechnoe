@@ -46,7 +46,7 @@ const policy =
 doc = doc
   .replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="' + policy + '">')
   .replace('<title>', '<title>Friends · ')
-  .replace(/<link rel="preload"[^>]*>\s*/g, '')
+  .replace(/<script id="downloads">.*?<\/script>\s*/s, '')
   .replaceAll('./pine.svg', uri('pine.svg'))
   .replace(style[0], () => '<style>' + css + '</style>')
   .replace(script[0], '')

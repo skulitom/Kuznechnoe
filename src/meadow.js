@@ -5,10 +5,11 @@ import { outsideView, viewSlope } from './spatialBatches.js'
 // Short bent blades at walking distance. The shader hides them beyond 68 m,
 // so keep the plots small enough that few hidden blades are ever submitted.
 const plot = 32
+const plotAt = (x, z) => Math.floor(x / plot) * 4096 + Math.floor(z / plot)
 export function meadowPlots(points) {
   const groups = new Map()
   for (let i = 0; i < points.length; i += 4) {
-    const group = Math.floor(points[i] / plot) * 4096 + Math.floor(points[i + 2] / plot)
+    const group = plotAt(points[i], points[i + 2])
     if (!groups.has(group)) groups.set(group, [])
     groups.get(group).push(points[i], points[i + 1], points[i + 2], points[i + 3])
   }
@@ -129,9 +130,17 @@ export function meadow(scene, points, season, overcast, small, breeze) {
   // The first plot registers the shared material with the lighting. The
   // others only take up graphics memory once somebody walks near them.
   if (plots.length) plots[0].near = plant(plots[0], shape)
+  // Keeps the grass short round something small on the ground.
+  const byPlace = new Map(plots.map(item => [plotAt(item.root.array[0], item.root.array[2]), item]))
+  function part(x, z, r) {
+    for (const key of new Set([plotAt(x - r, z - r), plotAt(x - r, z + r), plotAt(x + r, z - r), plotAt(x + r, z + r)])) {
+      const roots = byPlace.get(key)?.root.array ?? []
+      for (let i = 0; i < roots.length; i += 4) if (Math.hypot(roots[i] - x, roots[i + 2] - z) < r) roots[i + 3] = Math.min(roots[i + 3], .05)
+    }
+  }
   const forward = new T.Vector3(), lastEye = new T.Vector3(), lastDirection = new T.Vector3()
   let lastSlope, lastGrowing
-  return (camera) => {
+  return Object.assign((camera) => {
     const growing = season.value.z < 0.5
     const slope = viewSlope(camera, forward)
     const eye = camera.position
@@ -177,7 +186,7 @@ export function meadow(scene, points, season, overcast, small, breeze) {
       show(item.near, near, nearChanged)
       show(item.far, far, farChanged)
     }
-  }
+  }, { part })
   function show(mesh, count, changed) {
     if (!mesh) return
     if (changed) mesh.geometry.attributes.root.needsUpdate = true

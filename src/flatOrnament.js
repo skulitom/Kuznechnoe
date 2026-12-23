@@ -96,13 +96,15 @@ export function pens(g, cells, seed) {
   // Two rings of blunt petals, dark at the base, around a seeded heart.
   const daisy = (x, y, r, n, { ink, dark, light, heart }, turn = 0) => {
     const petals = g.createRadialGradient(0, 0, r * 0.2, 0, 0, r)
-    petals.addColorStop(0, dark)
-    petals.addColorStop(0.42, light)
-    petals.addColorStop(0.86, light)
+    petals.addColorStop(0, ink)
+    petals.addColorStop(0.36, dark)
+    petals.addColorStop(0.62, light)
+    petals.addColorStop(0.9, light)
     petals.addColorStop(1, dark)
-    for (const [long, shift] of [[1, 0], [0.74, 0.5]]) for (let i = 0; i < n; i++) {
-      const R = r * long * (0.93 + 0.07 * sin(i * 2.7 + x)), w = R * 3 / n
-      at(x, y, turn + (i + shift) * tau / n, 1, () => {
+    // Petals differ in length and lean a little, the way they were drawn.
+    for (const [long, shift] of [[1, 0], [0.76, 0.5]]) for (let i = 0; i < n; i++) {
+      const R = r * long * (0.88 + 0.12 * sin(i * 2.7 + x)), w = R * (2.7 + 0.5 * sin(i * 1.9 + y)) / n
+      at(x, y, turn + (i + shift + 0.16 * sin(i * 3.1 + y)) * tau / n, 1, () => {
         g.beginPath()
         g.moveTo(r * 0.14, 0)
         g.bezierCurveTo(R * 0.4, -w * 0.4, R * 0.6, -w, R * 0.86, -w * 0.72)
@@ -111,18 +113,23 @@ export function pens(g, cells, seed) {
         g.fillStyle = petals
         g.fill()
         g.strokeStyle = ink
-        g.lineWidth = max(1.6, r * 0.024)
+        g.lineWidth = max(1.3, r * 0.017)
         g.stroke()
         line('M' + r * 0.24 + ' 0 L' + R * 0.8 + ' 0 M' + R * 0.45 + ' ' + -w * 0.1 + ' L' + R * 0.76 + ' ' + -w * 0.38 +
           ' M' + R * 0.45 + ' ' + w * 0.1 + ' L' + R * 0.76 + ' ' + w * 0.38, ink + '88', max(0.8, r * 0.009))
       })
     }
-    dot(x, y, r * 0.245, ink)
-    dot(x, y, r * 0.205, heart)
-    const seeds = r > 60 ? 54 : 20
+    // A broad heart: a ragged ring of pale florets round a dark middle.
+    const wide = r * 0.33, middle = g.createRadialGradient(x, y, 0, x, y, wide)
+    middle.addColorStop(0, ink)
+    middle.addColorStop(0.45, heart)
+    middle.addColorStop(1, dark)
+    dot(x, y, wide * 1.07, ink)
+    dot(x, y, wide, middle)
+    const seeds = r > 60 ? 150 : 34
     for (let i = 0; i < seeds; i++) {
-      const q = r * 0.225 * sqrt((i + 0.5) / seeds), a = i * 2.4
-      dot(x + q * cos(a), y + q * sin(a), max(1, r * 0.017), i % 3 ? ink : light)
+      const t = sqrt((i + 0.5) / seeds), q = wide * 1.03 * t, a = i * 2.4
+      dot(x + q * cos(a), y + q * sin(a), max(0.9, r * 0.014 * (0.7 + 0.8 * t)), t > 0.55 && i % 2 ? light : ink, max(0.8, r * 0.009), a)
     }
   }
   // A plume: a curved spine with barbs that shorten towards its tip.
@@ -192,6 +199,17 @@ export function pens(g, cells, seed) {
     for (let i = 0; i < (across ? h : w); i += 2)
       rect(across ? 0 : i, across ? i : 0, across ? w : 1, across ? 1 : h, i % 4 ? 'rgba(0,0,0,' + strength + ')' : 'rgba(255,255,255,' + strength + ')')
   }
+  // Varnished veneer: long fine pores over slow bands, with one flame of
+  // wider rings up the middle.
+  const veneer = (dark, pale) => function* (w, h) {
+    for (let i = 0; i < 26; i++) rect(rand() * w, 0, 8 + rand() * 26, h, (i % 2 ? dark : pale) + '12')
+    for (let i = 0; i < 9; i++) line('M' + (w / 2 - 74 + i * 7.4) + ' ' + h + ' C' + (w / 2 - 50 + i * 5) + ' ' + h * (0.34 + i * 0.05) + ' ' + (w / 2 + 50 - i * 5) + ' ' + h * (0.34 + i * 0.05) + ' ' + (w / 2 + 74 - i * 7.4) + ' ' + h, dark + '2c', 1.8)
+    yield
+    for (let i = 0; i < 2600; i++) {
+      const x = rand() * w, y = rand() * (h + 80) - 80, l = 14 + rand() * 60, bend = 3 * sin(x * 0.05 + y * 0.01)
+      line('M' + x + ' ' + y + ' q' + bend + ' ' + l / 2 + ' 0 ' + l, (i % 3 ? dark : pale) + (i % 3 ? '38' : '24'), 0.7)
+    }
+  }
   // Draw a cell at its own size, or in the units of a larger design. They wait
   // for `paint`, which does one at a time. A slow drawing can yield on the way.
   const waiting = []
@@ -217,5 +235,5 @@ export function pens(g, cells, seed) {
       yield
     }
   }
-  return { rand, pick, rect, dot, line, poly, at, flower, leaf, ribbon, acanthus, daisy, plume, maple, stones, dab, brushed, thread, cell, paint }
+  return { rand, pick, rect, dot, line, poly, at, flower, leaf, ribbon, acanthus, daisy, plume, maple, stones, dab, brushed, thread, veneer, cell, paint }
 }
