@@ -88,6 +88,7 @@ function rockMaterial(season, assets, faces, zone) {
     `,
       )
     s.fragmentShader =
+      (zone ? '#define FAR\n' : '') +
       common.replace(/attribute[^;]*;/, '') +
       'uniform vec3 season;\n' +
       s.fragmentShader

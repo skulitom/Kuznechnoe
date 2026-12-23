@@ -74,23 +74,30 @@ export function ridgeCulling(scene, renderer, sun, heights) {
   const horizon = ridgeHorizon(heights), identity = new Matrix4()
   const shadow = sun.shadow.getFrustum()
   let active = false, revision = 0, x, z, height, zoom
+  // For each batch: how it is tested against the view, how far it can be seen, and what was
+  // found out for the present place of the walker.
+  const tests = [], reaches = [], found = []
+  function inSight(frustum) {
+    const i = this.hillAt, state = found[i]
+    // Only the walk uses this eye. The sun, lake reflections and the
+    // one-pixel sight ray still get their own complete view.
+    const walking = active && frustum !== shadow && !renderer.getRenderTarget()
+    // What a hill hides stays hidden until the walker has moved on.
+    if (walking && state === -revision && this.matrixWorld.equals(identity)) return false
+    if (!tests[i].call(this, frustum)) return false
+    if (!walking || state === revision) return true
+    const box = batchBox(this), reach = reaches[i]
+    const visible = !(reach && beyond(box, reach(height, zoom))) && !horizon.hidden(box)
+    found[i] = visible ? revision : -revision
+    return visible || !this.matrixWorld.equals(identity)
+  }
   scene.traverse(mesh => {
-    const box = batchBox(mesh)
-    if (!box || mesh.matrixAutoUpdate) return
-    const intersects = mesh.intersectsFrustum
-    const reach = batchReach(mesh)
-    let checked = -1, visible
-    mesh.intersectsFrustum = function (frustum) {
-      if (!intersects.call(this, frustum)) return false
-      if (!active) return true
-      if (checked !== revision) {
-        visible = !(reach && beyond(box, reach(height, zoom))) && !horizon.hidden(box)
-        checked = revision
-      }
-      // Only the walk uses this eye. The sun, lake reflections and the
-      // one-pixel sight ray still get their own complete view.
-      return visible || frustum === shadow || !!renderer.getRenderTarget() || !this.matrixWorld.equals(identity)
-    }
+    if (!batchBox(mesh) || mesh.matrixAutoUpdate) return
+    mesh.hillAt = tests.length
+    tests.push(mesh.intersectsFrustum)
+    reaches.push(batchReach(mesh))
+    found.push(0)
+    mesh.intersectsFrustum = inSight
   })
   // The eye may have moved by the slack since this was last asked.
   function beyond({ min, max }, reach) {

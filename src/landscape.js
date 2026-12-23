@@ -156,6 +156,13 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       vec2 m=vMapUv*5600.;
       vec3 grassGrain=texture2D(grass,m/6.).rgb*vec3(2.12,2.03,2.8);
       vec3 weights=groundWeights(vMapUv+clamp(grassGrain.rb-.75,-.6,.6)*.000064);
+      // The aerial view under the trees round the quarry bleeds in from the white stone.
+      // At the head of the hiking trail the wood also takes in the rim of the stone floor.
+      if(rockP.x< -700. && rockP.z> -1450. && rockP.z<640.){
+        float wooded=weights.x+(rockP.x< -2560.?weights.z:0.);
+        float pale=smoothstep(.13,.3,dot(diffuseColor.rgb,vec3(.3,.6,.1)));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.083,.1,.043),pale*smoothstep(0.,.6,wooded));
+      }
       vec3 grain=grassGrain*max(0.,1.-dot(weights,vec3(1.)));
       if(weights.x>0.)grain+=weights.x*texture2D(floorMap,m/7.).rgb*vec3(2.3,2.72,3.8);
       if(weights.y>0.)grain+=weights.y*texture2D(sand,m/11.).rgb*1.83;
@@ -578,7 +585,8 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
           woods=max(woods,.9*canopy);
           diffuseColor.rgb=max(diffuseColor.rgb,vec3(.03,.026,.014)*canopy*(1.-season.z));
         }
-        if(woods>.01 && season.z<.5 && abs(bankWet)<.001){
+        woods*=1.-smoothstep(.04,.62,abs(bankWet));
+        if(woods>.01 && season.z<.5){
           diffuseColor.rgb=forestBed(diffuseColor.rgb,town,woods,shade,length(vViewPosition));
         }
         diffuseColor.rgb*=1.-.56*shade*(1.-smoothstep(21.,32.,length(vViewPosition)));
@@ -719,6 +727,8 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
       const [x, z] = at(v, 2800)
       const y = heights[Math.round((z + 2800) / cell) * dim + Math.round((x + 2800) / cell)] * 0.01
       const start = positions.length / 3
+      // Beside the trail in the west the wood goes on at the same level, on dark ground.
+      const near = side === 1 ? clamp(5 - Math.abs(v + 760) / 80, 0, 1) : 0
       const n =
         0.47 +
         0.18 * Math.sin(i * 0.06) +
@@ -726,8 +736,8 @@ export function turf(scene, heights, ground, season, assets, cover, streams, inf
         0.12 * Math.sin(i * 0.43) +
         0.16 * Math.cos(i * 2.27)
       for (const [factor, h, color] of [
-        [1, y - 0.18, 0x456044],
-        [1.02, y + 14 + n * 12, 0x455f49],
+        [1, y - 0.18, near > .5 ? 0x232a18 : 0x456044],
+        [1.02, y + (14 + n * 12) * (1 - near) + near, near > .5 ? 0x27311d : 0x455f49],
         [1.24, 42 + 48 * n, 0x566f62],
         [1.8, 50 + 97 * n, 0x95a69b],
       ]) {
@@ -1281,6 +1291,8 @@ export function forest(
       }
     }
   }
+  // The bushes that are left stand in the walker's way.
+  const bushes = []
   for (let i = 0; i < plants.shrubs.length; i += 8) {
     const [x, y, z, h, k, a, b, d] = plants.shrubs.slice(i, i + 8)
     // Shrub cards pivot to face the camera. Check their spread at the
@@ -1295,7 +1307,10 @@ export function forest(
     if (sandTrack(x,z)<1.32+h*.26 || (h > 1.3 && k < 8 && shoreOpening(x, z)) || onPioneerPaving(x, z, 0.55) || inCourt(x, z, 0.68) || byYard(x, z, 0.68) || beachClearing(x, z, 1.46))
       continue
     if (d < 0 || k >= 8) pos.push(x, y - h * 0.17, z, h * 1.24)
-    else plantShrub(pos, x, y, z, h, k, treeGround)
+    else {
+      plantShrub(pos, x, y, z, h, k, treeGround)
+      bushes.push(x, z, h)
+    }
     colour.push(4 + k, a, b, d)
   }
   geom.setAttribute('base', new T.InstancedBufferAttribute(new Float32Array(pos), 4))
@@ -1526,7 +1541,7 @@ export function forest(
     }
     return true
   }
-  return { refreshTrees, prepareSeasons }
+  return { refreshTrees, prepareSeasons, bushes }
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.

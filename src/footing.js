@@ -13,6 +13,8 @@ import { inStairs, flatRoom } from './stairPlan.js'
 import { flatStep } from './flatPlan.js'
 import { aboard, onYardDrive, railLocal, stationSurface } from './stationPlan.js'
 import { marshCrossing } from './railMarsh.js'
+import { hikeBoards } from './hikePlan.js'
+import { covers, patch } from './patches.js'
 import { span, reach, crossings } from './creekPlan.js'
 import { crossing, trackPosition } from './levelCrossing.js'
 
@@ -25,7 +27,7 @@ function local([x0, z0, angle], x, z) {
   return [(x - x0) * c + (z - z0) * s, (z - z0) * c - (x - x0) * s]
 }
 function planks(x, z) {
-  if (marshCrossing(x, z)) return true
+  if (marshCrossing(x, z) || hikeBoards(x, z)) return true
   if (x < 311 || x > 362 || z < 2 || z > 36) return false
   const [u, v] = local(span, x, z)
   if (Math.abs(v) < 0.94 && u > -0.87 && u < reach + 0.84) return true
@@ -54,20 +56,6 @@ function shopFront(x, z) {
   const [u, w] = shopLocal(x, z)
   if (u > 8.52 && u < 11.32 && w >= 0 && w < landingSteps.at(-1)[0]) return 'concrete'
   if (yard.some(([left, right, near, far]) => u > left && u < right && w >= near && w < far)) return 'gravel'
-}
-
-function patch([kind, points]) {
-  const xs = points.map(p => p[0]), zs = points.map(p => p[1])
-  return { kind, points, west: Math.min(...xs), east: Math.max(...xs), north: Math.min(...zs), south: Math.max(...zs) }
-}
-function covers({ points, west, east, north, south }, x, z) {
-  if (x < west || x > east || z < north || z > south) return false
-  let inside = false
-  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const [a, b] = points[i], [c, d] = points[j]
-    if (b > z !== d > z && x < a + (z - b) * (c - a) / (d - b)) inside = !inside
-  }
-  return inside
 }
 
 // Which floor the walker is on indoors, or undefined out of doors.

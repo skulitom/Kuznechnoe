@@ -428,8 +428,9 @@ export function trailWalker(reduced = false) {
     root.rotation.y = yaw
     const distance = snap ? 0 : Math.hypot(dx, dz)
     const speed = distance / Math.max(0.01, dt)
-    pace += (Math.min(1, speed / 3.2) - pace) * blend
-    phase += distance * (p.swimming ? 1.8 : 3.33) * (dx * Math.sin(yaw) + dz * Math.cos(yaw) > 0 ? -1 : 1)
+    // On ice they glide with their feet still.
+    pace += ((p.sliding ? 0 : Math.min(1, speed / 3.2)) - pace) * blend
+    if (!p.sliding) phase += distance * (p.swimming ? 1.8 : 3.33) * (dx * Math.sin(yaw) + dz * Math.cos(yaw) > 0 ? -1 : 1)
     immersion += (p.depth - immersion) * blend
     duck += (p.crouch / 0.67 - duck) * blend
     sunk += (under(p) - sunk) * blend

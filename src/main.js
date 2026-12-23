@@ -113,6 +113,7 @@ import { clamp, sampler } from './landscape.js'
 import { bounds, eyeHeight, walker } from './walk.js'
 import { under } from './dive.js'
 import { splashWatch } from './splash.js'
+import { oldWest } from './hikePlan.js'
 import { captureMouse, mouseLook, walkLens } from './mouseLook.js'
 import { atlas } from './atlas.js'
 import { mapGuide } from './mapGuide.js'
@@ -1880,7 +1881,8 @@ function move(right, back) {
   } else {
     let X = s.x + cos(s.yaw) * right + sin(s.yaw) * back,
       Z = s.z - sin(s.yaw) * right + cos(s.yaw) * back
-    s.x = clamp(X, bounds.west, bounds.east)
+    // The trail in the far west can be visited, but the view does not wander off from there.
+    s.x = clamp(X, Math.min(oldWest, s.x), bounds.east)
     s.z = clamp(Z, bounds.north, bounds.south)
   }
   flight = null
@@ -2520,7 +2522,7 @@ async function start() {
     tell('WebGL 2 is unavailable. Showing the interactive map.', 6000)
   }
   trip = journey(data.route)
-  player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof)
+  player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof, world?.nature)
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
     if (muted !== undefined && !menuOpen())

@@ -15,7 +15,7 @@ export function heath(sites, level, H) {
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const rows = [], step = 0.46
   const rock = (x, z) => { const y = H(x, z); return level(x, z, y) - y }
-  for (const { box: [west, north, east, south], keep = () => true, open = 0, bare = false } of sites)
+  for (const { box: [west, north, east, south], keep = () => true, open = 0, bare = false, low = false } of sites)
     for (let a = west; a < east; a += step)
       for (let b = north; b < south; b += step) {
         const x = a + step * rand(), z = b + step * rand(), size = rand(), chance = rand(), cover = drift(x, z)
@@ -32,9 +32,9 @@ export function heath(sites, level, H) {
         let beside = false
         for (let i = 0; i < 4 && !beside && !bare; i++) beside = rock(x + 1.2 * cos(i * 1.571 + 0.4), z + 1.2 * sin(i * 1.571 + 0.4)) > 0.15
         if (chance > (beside ? 0.7 + 0.17 * cover : open * (1 + cover))) continue
-        const pale = chance < 0.07
-        // Taller plants are heather, low ones lingonberry.
-        const tall = drift(z * 0.7 + 31, x * 0.7) > -0.2
+        const pale = !low && chance < 0.07
+        // Taller plants are heather, low ones lingonberry. Heather needs more light than a spruce wood has.
+        const tall = !low && drift(z * 0.7 + 31, x * 0.7) > -0.2
         rows.push(x, H(x, z) - 0.02, z, pale ? 0.15 + 0.15 * size : tall ? 0.27 + 0.15 * size : 0.13 + 0.09 * size, pale ? 1 : 0)
       }
   return rows

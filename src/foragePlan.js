@@ -1,11 +1,13 @@
 // Wild berries, burdock and dandelions gone to seed. They grow where the
 // ground was checked to be open, on the same spots for everyone, whatever their device draws around it.
 import { haunts } from './snakePlan.js'
+import { gladeRaspberries, gladeStrawberries, shadeBlueberries } from './deepWoods.js'
 
 const { sin, cos, sqrt, floor, PI } = Math
 
-// Sunny edges of the woods, beside the paths.
+// Sunny edges of the woods, beside the paths, and glades deep inside.
 export const strawberryPatches = [
+  ...gladeStrawberries,
   [-1775.9, 1712.9], [-1503.6, 1687.3], [-1454, -225], [-1418.1, 1649.8], [-1316.7, 1655.2],
   [-1273.9, 117.6], [-1250.6, 407.3], [-1249.4, -55.7], [-1058.4, -681.8],
   [-1021.4, -1628.5], [-1010.4, -78.9], [-985.1, 1241.4], [-933.2, -1201], [-899.3, -1534.6], [-820.4, -1229.4],
@@ -72,8 +74,9 @@ export const dandelionPatches = [
   [1889.4, 927.7], [1896.3, -1313], [1898.7, 518.7], [1899.6, -1257.5],
 ]
 
-// On the needles under the pines, along the forest trails.
+// On the needles under the pines, along the forest trails and far from them.
 export const blueberryPatches = [
+  ...shadeBlueberries,
   [-1424.6, -173.3], [-1291.5, 1594], [-1128.5, 1286.5], [-1109, -752.3], [-1049.3, 1305.2], [-968, 1192.2],
   [-932.5, 1215.4], [-922.2, 1123.9], [-881.9, 1053.3], [-850.2, 1146.9], [-784.8, 1107.9], [-735.3, 1107.1],
   [-664.2, 1636], [-647.4, 1122.6], [-565.1, 1206], [-501.2, 1558.5], [-488.1, 1267], [-441.5, 1584.3],
@@ -96,8 +99,9 @@ export const blueberryPatches = [
   [1020.4, 190.4], [1051.6, 300.9], [1068.5, 100.5], [1130.3, 83.3], [1348.8, -577.5], [1590, 307.8],
 ]
 
-// Thickets at the edge of lanes and clearings.
+// Thickets at the edge of lanes and clearings, and in gaps between the trees.
 export const raspberryPatches = [
+  ...gladeRaspberries,
   [-1442.8, 580.2], [-1343.2, -1972.7], [-1321.4, 1665.2], [-1293.5, -1939.4],
   [-1165.6, -290.1], [-1105.2, -1389.5], [-1099.7, -1885.4], [-1001, -47.9], [-878.7, -1998.9],
   [-851.8, -956.8], [-849.7, -1889.2], [-738.3, -64.7], [-666.5, -893.4], [-664.1, 198.9], [-655.9, -824.8],

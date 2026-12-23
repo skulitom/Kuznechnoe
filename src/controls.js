@@ -67,13 +67,13 @@ export function controlSheet({ icon, touch, mode }) {
         [keys('J') + keys('L'), tr('повернуть камеру', 'turn the camera')],
       ]
   const ideas = [
-    tr('Зайдите в озеро, чтобы поплыть. Зимой по льду можно ходить.', 'Walk into a lake to swim. In winter you can cross the ice.'),
+    tr('Зайдите в озеро, чтобы поплыть. Зимой по льду можно ходить, но он скользкий.', 'Walk into a lake to swim. In winter you can cross the ice, but it is slippery.'),
     tr('Ракеты, огни и петарды бесплатно лежат на втором этаже «Солнышка».', 'Rockets, sparklers and firecrackers are free upstairs at Solnishko.'),
     tr('В магазинах можно купить еду и напитки: посмотрите на полку, потом съешьте или выпейте покупку где угодно.', 'You can buy food and drinks in the shops: look at a shelf, then eat or drink wherever you like.'),
     tr('Крупу, пельмени, чай и овощи приготовьте на плите в квартире: дом Новостроек, 4. Колбасой и рыбой угостите кошку.', 'Cook grains, pelmeni, tea and vegetables on the stove in the flat at 4 Novostroyek. Share sausage and fish with a cat.'),
     tr('Всё, что в руке, можно бросить другу: он поднимет.', 'Whatever is in your hand can be thrown to a friend, who can pick it up.'),
     tr('Зимой посмотрите на снег у ног и слепите снежок.', 'In winter, look at the snow by your feet to make a snowball.'),
-    tr('Летом поспевают ягоды: земляника на опушках, черника под соснами, малина у лесных дорожек. На лужайках одуванчики, у сараев лопух.', 'Berries ripen in summer: strawberries at wood edges, blueberries under the pines, raspberries by forest paths. Dandelions grow on lawns and burdock by the sheds.'),
+    tr('Летом поспевают ягоды: земляника на опушках, черника под соснами, малина у лесных дорожек. В глухом лесу их тоже много. На лужайках одуванчики, у сараев лопух.', 'Berries ripen in summer: strawberries at wood edges, blueberries under the pines, raspberries by forest paths. Plenty grow deep in the woods too. Dandelions grow on lawns and burdock by the sheds.'),
     tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
     tr('Кошки, секреты и подсказки к ним — в телефоне.', 'Cats, secrets and their clues are in your phone.'),
     tr('В меню погоды есть «Новый год» с ёлкой и салютом.', 'The season menu has a New Year event with a tree and fireworks.'),

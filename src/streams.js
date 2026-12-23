@@ -345,6 +345,11 @@ export function channels(data, H, roads) {
     const s = nearest(x, z)
     return s && s.dist < s.width + margin
   }
+  // The top of the ice in winter. Under a road the stream runs through a pipe.
+  function frozen(x, z) {
+    const s = nearest(x, z)
+    return s && s.dist < s.width && !roads.blocked(x, z, null, 0.05) ? s.level : -Infinity
+  }
   // Plant stems at the actual bank surface, including the cut to the
   // culvert. The separate roadside ditch has its own root offsets.
   function shoreHeight(x, z) {
@@ -364,7 +369,7 @@ export function channels(data, H, roads) {
     }
     return grid
   }
-  return { nearest, lines, floor, carve, inside, shoreHeight, treeGround, railLake, ridgeGrid }
+  return { nearest, lines, floor, carve, inside, frozen, shoreHeight, treeGround, railLake, ridgeGrid }
 }
 
 // Keep banks passable. Set small clumps of sedges and angular washed
