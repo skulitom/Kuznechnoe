@@ -1,4 +1,4 @@
-import { copyFile, readFile, writeFile, unlink, mkdir } from 'node:fs/promises'
+import { copyFile, readFile, readdir, writeFile, unlink, mkdir } from 'node:fs/promises'
 import { existsSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { places } from '../src/places.js'
@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { layouts, pack, unpack } from '../src/dataPack.js'
+import { downloads } from '../src/downloads.js'
 import { landscapeTextures, paints, maskPath, masks, pieceAt, pieces, townTextures, texturePath } from '../src/sceneAssets.js'
 
 // Check the actual round trip on each build.
@@ -36,11 +37,30 @@ export function packedPictures(used, root = '.') {
 export { print }
 
 // Nothing can be built before these are here. The page asks for them together
-// with the script, which would otherwise have to arrive first.
+// with the script, which would otherwise have to arrive first. The land comes
+// first, then what the walls are painted from, then the statue. The trees are
+// planted much later, so they must not hold up any of these.
 export const firstFiles = packed => [
-  'geo/town.json', 'geo/far.bin', ...Object.keys(layouts).map(name => `geo/${name}.packed.bin`),
+  'geo/town.json', 'geo/far.bin', 'geo/height.packed.bin',
   ...paints.map(name => texturePath(name, true, packed)),
+  'geo/stonemason.packed.bin',
 ]
+
+// The page knows each file by its contents, since the date says nothing on GitHub Pages.
+export const markOf = bytes => createHash('sha256').update(bytes).digest('base64').slice(0, 12)
+export async function markFiles(dir, first) {
+  const marks = {}
+  for (const folder of ['geo', 'textures']) for (const name of (await readdir(join(dir, folder))).sort()) {
+    marks[folder + '/' + name] = markOf(await readFile(join(dir, folder, name)))
+  }
+  for (const path of first) if (!marks[path]) throw new Error('Not in the build: ' + path)
+  const scripts = (await readdir(join(dir, 'assets'))).filter(name => /^(ground|paint)Worker-.*\.js$/.test(name)).sort().map(name => 'assets/' + name)
+  if (scripts.length !== 2) throw new Error('The scripts of the workers have other names now')
+  const page = join(dir, 'index.html'), text = await readFile(page, 'utf8'), place = '<script type="module"'
+  if (text.split(place).length !== 2) throw new Error('No single place for the downloads in the page')
+  const script = `<script id="downloads">window.downloads=(${downloads})(${[marks, first, scripts].map(list => JSON.stringify(list))})</script>`
+  await writeFile(page, text.replace(place, () => script + '\n    ' + place))
+}
 
 // Cut the needed parts out of a picture and put them side by side.
 async function strip(name, source) {

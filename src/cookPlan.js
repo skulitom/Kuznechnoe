@@ -1,4 +1,5 @@
 import { food } from './foodPlan.js'
+import { goodMushrooms } from './mushroomPlan.js'
 
 // What the kitchen at 4 Novostroyek makes of the shopping: the dish, whether
 // it takes the kettle, a pot or the frying pan, what goes in, and the words on
@@ -21,6 +22,7 @@ const list = [
   ['home-potatoes', 'pan', 'potato', 'Пожарить картошку', 'Fry potatoes'],
   ['home-borsch', 'pot', 'beet', 'Сварить борщ', 'Make borscht'],
   ['home-shchi', 'pot', 'cabbage', 'Сварить щи', 'Make cabbage soup'],
+  ['home-mushrooms', 'pan', goodMushrooms.join(' '), 'Пожарить грибы', 'Fry mushrooms'],
 ]
 export const recipes = new Map(list.map(([dish, on, goods, ...ask]) => [dish, { dish, on, goods: goods.split(' '), ask }]))
 const uses = new Map(list.flatMap(([dish, , goods]) => goods.split(' ').map(id => [id, dish])))

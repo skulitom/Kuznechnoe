@@ -28,12 +28,16 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   }
   const carried = () => bag.foods().reduce((n, id) => n + count(id, bag.portions(id)), 0)
 
+  function stow(id) {
+    if (carried() >= roomFor || !fits(id)) return false
+    bag.buyFood(id)
+    return true
+  }
   function buy() {
     const found = target()
     if (!found) return
     const { id, price } = found.ware
-    if (carried() >= roomFor || !fits(id)) return 'full'
-    bag.buyFood(id)
+    if (!stow(id)) return 'full'
     takeWare(found)
     bought++
     spent += price
@@ -131,7 +135,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     return { pitch: food(s.food).way === 'drink' ? .022 * raise : -.009 * tug, roll: 0 }
   }
   return {
-    target, buy, held, use, press, treat, share, release, step, eating, kick,
+    target, buy, stow, held, use, press, treat, share, release, step, eating, kick,
     status: () => {
       const at = target()?.ware
       return {

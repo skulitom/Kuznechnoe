@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { download } from './assets.js'
 
 // Ignored options would leave a picture upside down. Try them on two pixels.
 async function flips() {
@@ -96,7 +97,7 @@ export function pictures(most = 0, watch = file => file) {
   }
 
   async function open(url, image) {
-    const response = await fetch(url, { priority: 'low' })
+    const response = await download(url, { priority: 'low' })
     if (!response.ok) throw new Error(response.status)
     const blob = await response.blob(), local = URL.createObjectURL(blob)
     await new Promise((resolve, reject) => {
