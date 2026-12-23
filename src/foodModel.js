@@ -416,7 +416,8 @@ function holder(r) {
 // `show(left, open)` takes the portions still in this one. `hold` tells the
 // hand how to close round it, and `lips` is the point that goes to the mouth.
 export function foodModel(id) {
-  const { way, portions } = food(id), group = new T.Group()
+  const { way, portions, of, kind } = food(id), group = new T.Group()
+  if (of) return emptied(of, kind)
   if (glasses.has(id)) {
     const { group: glass, show, size: [w, h, d], grip } = glassware(id)
     group.add(glass)
@@ -553,6 +554,36 @@ export function foodModel(id) {
       else lips.set(crossed, offset[1] + end, 0)
     },
   }
+}
+// What stays in the hand: the same bottle, tin or packet with nothing in it, a
+// crumpled wrapper with its print, a core or a strip of peel.
+function emptied(id, kind) {
+  const show = () => {}, group = new T.Group(), hold = ['ball'], lips = new T.Vector3()
+  if (kind === 'core') {
+    const apple = id === 'aport' ? 0xb3352c : 0x86a83c, flesh = 0xeadfae
+    group.add(new T.Mesh(merge([
+      solid([[-.03, 0], [-.029, .011], [-.022, .021], [-.018, .019]], apple, 14), solid([[-.018, .019], [-.008, .0105], [.007, .0095], [.016, .018]], flesh, 14),
+      solid([[.016, .018], [.022, .021], [.028, .012], [.025, 0]], apple, 14), solid([[.024, .0012], [.043, .0018], [.044, 0]], 0x5a3d26, 6),
+      ...[0, 2.2, 4.1].map(a => oval(.0095 * sin(a), -.002, .0095 * cos(a), .0022, .0046, .0014, 0x4a2a17, [0, a, 0], .5)),
+    ]), plain()))
+    return { group, hold, lips, show }
+  }
+  if (kind === 'wrapper' || kind === 'peel') {
+    const geo = new T.IcosahedronGeometry(kind === 'peel' ? .031 : .028, 3), { position: p } = geo.attributes
+    for (let i = 0; i < p.count; i++) {
+      const [x, y, z] = [p.getX(i) * 62, p.getY(i) * 62, p.getZ(i) * 62]
+      const fold = .74 + .26 * abs(sin(1.9 * x + 2.3 * z) * cos(2.6 * y - 1.4 * x)) + .1 * sin(4.1 * y + 3.3 * z)
+      p.setXYZ(i, p.getX(i) * fold * 1.12, p.getY(i) * fold * (kind === 'peel' ? .45 : .8), p.getZ(i) * fold)
+    }
+    geo.deleteAttribute('normal')
+    geo.computeVertexNormals()
+    const paint = packFor(id)?.skin
+    group.add(new T.Mesh(paint ? geo : part(geo, (x, y) => id === 'lemon' ? y > 0 ? 0xe9c93a : 0xf4ecc0 : y > 0 ? 0xe8862c : 0xf6dcb0), paint ?? plain()))
+    return { group, hold, lips, show }
+  }
+  const model = foodModel(id)
+  model.show(0, true)
+  return { ...model, piece: null, show }
 }
 // A cabbage leaf: a pale rib up the middle, thinner ribs leaving it, and a
 // lighter rim.

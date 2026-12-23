@@ -39,6 +39,16 @@ const recipes = {
     puff(w, rate, r, { at: 0.26, attack: 0.12, decay: 6.5, length: 0.55, hertz: 3300, q: 0.5, level: 0.32, rough: 0.5 })
     puff(w, rate, r, { at: 0.24, attack: 0.05, decay: 8, length: 0.4, hertz: 420, q: 0.7, level: 0.4, rough: 0.25 })
   } },
+  // A bottle or a tin down a steel urn, and a crumpled paper.
+  bin: { level: 0.15, reach: 26, seconds: 0.62, paint(w, r) {
+    strike(w, rate, r, { at: 0.004, level: 0.8, soft: 0.002, modes: [[212, 1, 15], [347, 0.7, 19], [591, 0.45, 26], [1130, 0.25, 44]] })
+    strike(w, rate, r, { at: 0.12, level: 0.34, modes: [[1720, 1, 60], [2950, 0.5, 90], [212, 0.7, 20]] })
+    strike(w, rate, r, { at: 0.21, level: 0.17, modes: [[1840, 1, 70], [260, 0.6, 26]] })
+  } },
+  rustle: { level: 0.07, reach: 12, seconds: 0.32, paint(w, r) {
+    grains(w, rate, r, { at: 0, length: 0.16, count: 60, low: 1500, high: 6400, level: 0.4, decay: 900 })
+    strike(w, rate, r, { at: 0.05, level: 0.3, soft: 0.004, modes: [[225, 1, 26], [360, 0.5, 34]] })
+  } },
   toss: { level: 0.05, reach: 8, seconds: 0.24, paint(w, r) {
     puff(w, rate, r, { at: 0, attack: 0.07, decay: 24, length: 0.22, hertz: 1250, q: 0.6, level: 1 })
   } },

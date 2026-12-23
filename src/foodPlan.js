@@ -247,6 +247,32 @@ const foods = new Map(menu.trim().split('\n').map(line => {
   return [id, { id, name: [capital(name), capital(english)], ask: [accusative, english], way, portions: +portions, price: +(price ?? priced.get(id)) }]
 }))
 
+// What is left in the hand after the last of it: Russian names in two cases
+// and the English one. Bread, pies and sausages go down whole, and glasses and
+// plates stay where they belong.
+const remainders = {
+  bottle: ['пустая бутылка/пустую бутылку', 'empty bottle'], carton: ['пустой пакет', 'empty carton'], cup: ['пустой стаканчик', 'empty cup'],
+  tin: ['пустая банка/пустую банку', 'empty tin'], jar: ['пустая банка/пустую банку', 'empty jar'], pack: ['пустая пачка/пустую пачку', 'empty packet'],
+  wrapper: ['обёртка/обёртку', 'wrapper'], core: ['огрызок', 'apple core'], peel: ['кожура/кожуру', 'peel'],
+}
+const vessels = Object.entries({
+  bottle: 'buratino kremsoda sayany pepsi borjomi ess4 ess17 narzan polustrovo istochnik nikola ochakovo steklo kefirchik dushes baikal tarhun chernoburatino',
+  cup: 'smetana chudo rastishka yantar viola ikorka', core: 'semerenko aport', peel: 'mandarin lemon',
+  tin: 'sgush varenka kakao goroshek kukuruza tushonka turist shproty kilka saira tresk kapusta vetchina', jar: 'ikra kabachok ogurtsy lecho honey jam',
+}).flatMap(([kind, ids]) => ids.split(' ').map(id => [id, kind]))
+const vesselOf = new Map(vessels)
+const eatenWhole = /^(home-|fire-|kruzhka|sok|gazirovka|carrot|onion|borod|darn|kirpich$|narez|bublik|vatr|bulo|piro|sloy|cheb|tomato|cucumber|pryanik|stakan|doktor|lyubit|molochnaya|servelat|salo$|seld$|skumbria)/
+for (const { id, way } of [...foods.values()]) {
+  const kind = vesselOf.get(id) ?? (eatenWhole.test(id) ? null : { drink: 'carton', bag: 'pack', bite: 'wrapper' }[way])
+  if (!kind) continue
+  const [russian, english] = remainders[kind], [name, accusative = name] = russian.split('/')
+  foods.set('rest-' + id, { id: 'rest-' + id, of: id, kind, name: [capital(name), capital(english)], ask: [accusative, english], way: 'rest', portions: 1, price: 0 })
+}
+export const isRest = id => !!id && id.startsWith('rest-')
+export const remainder = id => foods.has('rest-' + id) ? 'rest-' + id : null
+// A bottle stays in the hand as it is. A wrapper is crumpled first.
+export const staysInHand = id => !['wrapper', 'core', 'peel', undefined].includes(foods.get('rest-' + id)?.kind)
+
 export const foodIds = [...foods.keys()]
 export const isFood = id => foods.has(id)
 export const food = id => foods.get(id)

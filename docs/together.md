@@ -23,11 +23,11 @@ Alone, as two friends, as four with one of them on a phone, and with one friend
 
 | | What | Status | Proof |
 | --- | --- | --- | --- |
-| 1 | Doors and windows match for all friends, late joiners too | in progress | |
-| 2 | Cats are in the same place for everyone, and friends see you pet one | in progress | |
-| 3 | Things on the ground survive a host refresh | open | |
-| 4 | Finished food and drink leave what they really would | open | |
-| 5 | The town's bins work, by hand or with a good throw | open | |
+| 1 | Doors and windows match for all friends, late joiners too | done | Four walkers, a phone and a late joiner among them, had the same doors and window |
+| 2 | Cats are in the same place for everyone, and friends see you pet one | done | Within 0.5 m on four screens, 11 m before. A friend kneels with a hand on the cat |
+| 3 | Things on the ground survive a host refresh | done | Three things, an open door and a burning fire were the same after the host reloaded, for a late joiner too |
+| 4 | Finished food and drink leave what they really would | in progress | |
+| 5 | The town's bins work, by hand or with a good throw | in progress | |
 | 6 | Dry jokes on notes, price cards and adverts | open | |
 | 7 | Three hidden finds: a backpack, a whistle and a thermos | open | |
 | 8 | Hand over what you hold, and catch what a friend throws | open | |
@@ -42,4 +42,4 @@ Alone, as two friends, as four with one of them on a phone, and with one friend
 
 | | Problem | Status | Proof |
 | --- | --- | --- | --- |
-| A | A friend who pointed or ate from a bag left their coat and pack standing behind them | in progress | |
+| A | A friend who pointed or ate from a bag left their coat and pack standing behind them | done | The pack stays on the back while kneeling, pointing and eating |

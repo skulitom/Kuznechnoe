@@ -1,5 +1,6 @@
 import { eyeHeight } from './walk.js'
-import { count, food, isFood, left, roomFor } from './foodPlan.js'
+import { binAhead } from './bins.js'
+import { count, food, isFood, isRest, left, roomFor } from './foodPlan.js'
 import { handful, isFind } from './foragePlan.js'
 import { isCan } from './sprayPlan.js'
 import { isSkewer } from './firePlan.js'
@@ -14,9 +15,9 @@ const { hypot, sin, cos, min, max, sqrt, abs, floor } = Math
 
 // Follow a throw to where it comes to rest. The whole way is worked out once,
 // by whoever throws, so everybody sees the same arcs and the same landing.
-export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room = () => {}, touch = () => {}, waterAt = () => {}, bodies = [], snow = false, lively = false }) {
+export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room = () => {}, touch = () => {}, waterAt = () => {}, bodies = [], snow = false, lively = false, bins = [] }) {
   const legs = [], feeler = {}, rebound = lively ? -.6 : -.28, hop = lively ? .8 : .55
-  let from = { x, y, z, vx, vy, vz }, t = 0, total = 0, knocks = 0, drops = 0, floats = false, landed = false, struck
+  let from = { x, y, z, vx, vy, vz }, t = 0, total = 0, knocks = 0, drops = 0, floats = false, landed = false, struck, bin
   const turnTo = (vx, vy, vz) => {
     if (t) legs.push([from.x, from.y, from.z, from.vx, from.vy, from.vz, t])
     total += t
@@ -35,6 +36,21 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room
   while (total + t < 7 && legs.length < 7) {
     t += tick
     const nx = from.x + from.vx * t, ny = from.y + from.vy * t - gravity / 2 * t * t, nz = from.z + from.vz * t, fall = from.vy - gravity * t
+    // Down through the opening of a litter bin.
+    bin = fall < 0 && bins.find(b => y >= b.y && ny < b.y + .03 && hypot(nx - b.x, nz - b.z) < b.r)
+    if (bin) {
+      x = nx
+      y = ny
+      z = nz
+      turnTo(0, 0, 0)
+      landed = true
+      x = bin.x
+      y -= .2
+      z = bin.z
+      legs.push([nx, ny, nz, 0, -1, 0, .08])
+      total += .08
+      break
+    }
     // Indoors it meets the walls, counters and shelves you see. Before they are
     // measured, a counter is a wall.
     const here = room(x, y, z), at = room(nx, ny, nz) ?? here, bounce = lively ? snow && !at ? .34 : .64 : snow && !at ? .1 : .3
@@ -158,14 +174,14 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room
     leg[1] -= y
     leg[2] -= z
   }
-  return { x, y: y - thick, z, legs, floats, struck }
+  return { x, y: y - thick, z, legs, floats, struck, ...(bin && { bin: bin.i }) }
 }
 
 // Holding the button draws the arm back, and letting go throws what is in the
 // hand. It then belongs to whoever picks it up.
 // `hold` takes something else in hand, `stop` ends a meal after this mouthful,
 // and `drops` is everything lying about.
-export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, random = Math.random }) {
+export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bins = [], random = Math.random }) {
   s.pull = 0
   s.fling = Infinity
   let held, pressed = false, late = false, after, thrown = 0, waiting = false
@@ -207,7 +223,8 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
       return s[k] ? k : null
     } else if (isFood(k)) {
       bag.eatFood(k, r)
-      return bag.portions(k) ? k : null
+      // Standing at a bin, the next empty one comes to hand.
+      return bag.portions(k) ? k : isRest(k) ? bag.rests()[0] ?? null : null
     } else if (k === 'snowball') s.hasSnowball = false
     return null
   }
@@ -260,14 +277,33 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     if (k === 'burs' && force && prick(.55 + .75 * force)) return k
     if (k === 'snowball' && force && lob(6 + 13 * force)) return k
     const shot = launch(force), end = flight(shot, {
-      surface: player.surface, wallAt: player.wallAt, roofTop: player.roofTop, waterAt: player.waterAt, room: player.room, touch: rooms?.touch, snow: s.season === 3, bodies: friends(), lively: k === 'myach',
+      surface: player.surface, wallAt: player.wallAt, roofTop: player.roofTop, waterAt: player.waterAt, room: player.room, touch: rooms?.touch, snow: s.season === 3, bodies: friends(), lively: k === 'myach', bins: isRest(k) || isFind(k) ? bins : [],
     })
-    const item = { ...thing, x: end.x, y: end.y, z: end.z, legs: end.legs, a: random() * 6.28 - 3.14, s: floor(random() * 1e6), ...(end.floats && { w: 1 }) }
+    const item = { ...thing, x: end.x, y: end.y, z: end.z, legs: end.legs, a: random() * 6.28 - 3.14, s: floor(random() * 1e6), ...(end.floats && { w: 1 }), ...(end.bin !== undefined && { b: end.bin }) }
     if (!send(item)) return 'full'
     after = part(thing)
     s.fling = 0
     sound('toss', s)
     return k
+  }
+  // Everything empty goes into the bin in front of you, a few of them in sight.
+  const empties = () => bag.rests().reduce((n, id) => n + bag.portions(id), 0)
+  const bin = () => quiet() && held === undefined && !eating() && empties() ? binAhead(bins, { x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z }, s.yaw, s.pitch) : undefined
+  function tidy() {
+    const to = bin()
+    if (!to) return
+    let n = 0
+    for (const k of [...(isRest(s.food) ? [s.food] : []), ...bag.rests()]) while (bag.eatFood(k)) {
+      if (n >= 5) continue
+      const from = launch(0), t = .4 + .13 * n++, y = to.y - .2
+      send({ k, r: 1, x: to.x, y, z: to.z, b: to.i, a: random() * 6.28 - 3.14, s: floor(random() * 1e6),
+        legs: [[from.x - to.x, from.y - y, from.z - to.z, (to.x - from.x) / t, (y - from.y) / t + gravity / 2 * t, (to.z - from.z) / t, t]] })
+    }
+    if (isRest(s.food)) {
+      s.fling = 0
+      after = null
+    }
+    return true
   }
   // Something else is in the hand now.
   function changed() {
@@ -308,7 +344,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
       if (flying) moving = true
       if (item.legs && flying) {
         item.knocks ??= knocks(item)
-        for (const { at, hard, last } of item.knocks) if (before < at && item.age >= at) sound(last && item.w ? 'splash' : landing(item.k), along(item, at, spot), hard)
+        for (const { at, hard, last } of item.knocks) if (before < at && item.age >= at) sound(last && item.w ? 'splash' : last && item.b !== undefined ? landing(item.k) === 'clunk' ? 'bin' : 'rustle' : landing(item.k), along(item, at, spot), hard)
       }
       if (!item.w && item.seen === undefined && hypot(item.x - s.x, item.z - s.z) < 38) {
         if (rooms && !rooms.ready) waiting = true
@@ -320,8 +356,8 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
         else item.lift += (item.seen - item.lift) * min(1, 9 * dt)
       }
       if (item.r && item.k === 'sparklers') moving = true
-      // Snow melts and a sparkler burns down, wherever they lie.
-      if (hosting() && id > 0 && (item.k === 'snowball' && s.season !== 3 || item.k === 'sparklers' && item.r > 0 && item.age >= item.r)) remove(id)
+      // Snow melts and a sparkler burns down, wherever they lie. A bin keeps what it gets.
+      if (hosting() && id > 0 && (item.b !== undefined && item.age > (item.time ?? 0) || item.k === 'snowball' && s.season !== 3 || item.k === 'sparklers' && item.r > 0 && item.age >= item.r)) remove(id)
     }
     return moving
   }
@@ -372,7 +408,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     return { item: k === 'rockets' ? 'rocket' : k === 'sparklers' ? 'sparkler' : k, gained: { [k]: n } }
   }
   return {
-    press, release, cancel, step, changed, refuses, collect, inHand,
+    press, release, cancel, step, changed, refuses, collect, inHand, bin, tidy, empties,
     get charging() { return held !== undefined },
     // The drawn ground and rooms are measured a little at a time, ahead of a
     // throw and while something new lies near.
@@ -385,4 +421,4 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   }
 }
 const metal = new Set(['lens', 'sparklers'])
-const landing = k => k === 'myach' ? 'bounce' : isFood(k) ? food(k).way === 'drink' ? 'clunk' : 'plop' : isCan(k) || metal.has(k) ? 'clunk' : k === 'sticks' ? 'stick' : isFind(k) ? 'patter' : 'plop'
+const landing = k => k === 'myach' ? 'bounce' : isRest(k) ? ['bottle', 'tin', 'jar'].includes(food(k).kind) ? 'clunk' : 'patter' : isFood(k) ? food(k).way === 'drink' ? 'clunk' : 'plop' : isCan(k) || metal.has(k) ? 'clunk' : k === 'sticks' ? 'stick' : isFind(k) ? 'patter' : 'plop'

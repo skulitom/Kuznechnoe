@@ -132,6 +132,7 @@ export function gagarinaStreet({ lines, H, V, frame, rod, cable, solid, apron, b
   const bin = frame(ux, H(ux, uz), uz, turn)
   bin.box(0, .47, 0, .52, .82, .4, 0x2f7a55)
   bin.box(0, .91, 0, .57, .07, .45, 0x276648)
+  bin.box(0, .946, 0, .45, .012, .33, 0x1d2321)
   for (const s of [-1, 1]) bin.box(s * .23, .05, 0, .05, .12, .34, 0x3b3f3e)
 
   // Fine cracks across the climb, filled with tar.

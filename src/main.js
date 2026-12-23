@@ -72,6 +72,7 @@ import {
   Flower,
   Flame,
   FlameKindling,
+  Trash2,
   Volume2,
   VolumeX,
 } from 'lucide'
@@ -84,6 +85,7 @@ import { pointPlay } from './pointing.js'
 import { cans, isCan, nozzles } from './sprayPlan.js'
 import { fireworks, nearbyThing } from './fireworks.js'
 import { tossPlay } from './toss.js'
+import { openings } from './bins.js'
 import { campfirePlay, stokeTime } from './campfire.js'
 import { along, askFor } from './tossPlan.js'
 import { drawnGround } from './surfaces.js'
@@ -93,7 +95,7 @@ import { eatTime, foragePlay, throwTime } from './forage.js'
 import { foodPlay } from './foodPlay.js'
 import { cookPlay } from './cooking.js'
 import { recipes } from './cookPlan.js'
-import { food, fromFire, isFood } from './foodPlan.js'
+import { food, fromFire, isFood, isRest } from './foodPlan.js'
 import { findOrder, isFind, mouthful } from './foragePlan.js'
 import { blowTime, dandelionPlay } from './dandelion.js'
 import { staffClothes } from './staffPlan.js'
@@ -1241,6 +1243,7 @@ function toggleItem(id) {
   if (world.cats.petting) return
   if (id === 'finds') return nextFind()
   if (isFind(id)) return take(s.finds === id ? null : id)
+  if (id === 'rest') return take(isRest(s.food) ? null : bag.rests()[0] ?? null)
   if (isFood(id)) return take(s.food === id ? null : id)
   if (heldItem(s) === id) return take(null)
   if (isCan(id)) return holdCan(id)
@@ -1276,7 +1279,7 @@ function syncNozzle() {
 // Berries first, then burs and dandelions, then food from the shops, then an
 // empty hand.
 function nextFind() {
-  const order = [...findOrder.filter(id => s[id]), ...bag.foods()], now = s.finds ?? s.food
+  const now = s.finds ?? s.food, rests = bag.rests(), order = [...findOrder.filter(id => s[id]), ...bag.foods(), ...(isRest(now) ? [now] : rests.slice(0, 1))]
   if (order.length) return take(order[order.indexOf(now) + 1] ?? null)
   if (now) return take(null)
   belt.show()
@@ -1463,7 +1466,8 @@ function interact() {
     ambience.rockSignal()
     bag.discover('granite')
     dirty = true
-  } else if (wild.target()) gather()
+  } else if (tosses.tidy()) dirty = true
+  else if (wild.target()) gather()
   else if (campfire.target()) tend()
   else if (meals.target()) shop()
   else if (kitchen.target()) cook()
@@ -1493,17 +1497,18 @@ function syncDoor() {
   const cat = !action && !s.hang && world?.cats.action(s, player.surface)
   const secret = !action && !s.hang && !cat && player && world?.ship.action(s, walkEye)
   const still = s.seat || s.hang
-  const plant = !still && !action && !cat && !secret && wild?.target()
-  const hearth = !s.hang && !action && !cat && !secret && !plant && campfire?.target()
-  const ware = !still && !action && !cat && !secret && !plant && !hearth && meals?.target()?.ware
-  const dish = !still && !action && !cat && !secret && !plant && !hearth && !ware && kitchen?.target()
-  const seat = !hearth && (s.seat || !action && !cat && !secret && !plant && !ware && !dish && player?.seatAction(friends?.others))
-  const bar = s.hang || (!action && !cat && !secret && !plant && !hearth && !ware && !dish && !seat && player?.barAction(friends?.others))
-  const burs = !action && !cat && !secret && !plant && !hearth && !ware && !dish && !seat && !bar && s.mode === 'walk' && !s.binoculars && s.worn?.length
-  button.toggleAttribute('hidden', (!action && !cat && !seat && !secret && !plant && !hearth && !ware && !dish && !bar && !burs) || !!world?.cats.petting)
+  const bin = !still && !action && !cat && !secret && !!tosses?.bin()
+  const plant = !still && !action && !cat && !secret && !bin && wild?.target()
+  const hearth = !s.hang && !action && !cat && !secret && !bin && !plant && campfire?.target()
+  const ware = !still && !action && !cat && !secret && !bin && !plant && !hearth && meals?.target()?.ware
+  const dish = !still && !action && !cat && !secret && !bin && !plant && !hearth && !ware && kitchen?.target()
+  const seat = !hearth && (s.seat || !action && !cat && !secret && !bin && !plant && !ware && !dish && player?.seatAction(friends?.others))
+  const bar = s.hang || (!action && !cat && !secret && !bin && !plant && !hearth && !ware && !dish && !seat && player?.barAction(friends?.others))
+  const burs = !action && !cat && !secret && !bin && !plant && !hearth && !ware && !dish && !seat && !bar && s.mode === 'walk' && !s.binoculars && s.worn?.length
+  button.toggleAttribute('hidden', (!action && !cat && !seat && !secret && !bin && !plant && !hearth && !ware && !dish && !bar && !burs) || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!plant || !!burs || !!dish || !!hearth)
+  button.classList.toggle('gather', !!bin || !!plant || !!burs || !!dish || !!hearth)
   button.classList.toggle('buy', !!ware)
   button.classList.toggle('watching', action === 'tv' && world.tv.on)
   if (action === 'tv') button.title = tr('T · Выбрать видео на устройстве', 'T · Choose a video on this device')
@@ -1513,7 +1518,10 @@ function syncDoor() {
   button.classList.toggle('bench', !!seat || !!bar)
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
-  if (plant || burs) {
+  if (bin) {
+    const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
+  } else if (plant || burs) {
     const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : {
       strawberry: tr('Сорвать землянику', 'Pick a strawberry'), blueberry: tr('Собрать чернику', 'Pick blueberries'),
       raspberry: tr('Сорвать малину', 'Pick a raspberry'), dandelion: tr('Сорвать одуванчик', 'Pick a dandelion'),
@@ -2001,7 +2009,7 @@ function primaryAction(aim) {
     if (way === 'play') {
       windUp()
       lobbing = true
-    } else if (way === 'cook') belt.show()
+    } else if (way === 'cook' || way === 'rest') belt.show()
     else if (campfire.press() || meals.press()) dirty = true
     return
   }
@@ -2677,7 +2685,7 @@ async function start() {
       friends.throwSnowball(speed)
       return true
     },
-    friends: () => friends.others, sound: ambience.forage, drawn: groundSeen })
+    friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: world ? openings(world.terrain, data.roads) : [] })
   chart = atlas(map, data, H)
   guide = mapGuide(places, chart, icon, result => {
     if (result && selected) el('close').click()

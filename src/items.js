@@ -1,7 +1,7 @@
-import { Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Milk, PartyPopper, Rocket, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
+import { Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
-import { food, isDish, left } from './foodPlan.js'
+import { food, isDish, isRest, left } from './foodPlan.js'
 import { findOrder, isFind } from './foragePlan.js'
 import { tr } from './language.js'
 import { heldItem, slotKeys } from './pocket.js'
@@ -112,8 +112,15 @@ export function carried(s, bag) {
   const inHand = id => isFind(id) ? s.finds === id : held === id
   const here = Object.keys(count).filter(id => count[id] || inHand(id) || (id === 'rockets' && s.planted?.length))
   const foods = bag.foods(), slotOf = id => isFind(id) ? 'finds' : id
-  bag.settle([...new Set([...here.map(slotOf), ...(foods.length ? ['finds'] : [])])])
+  bag.settle([...new Set([...here.map(slotOf), ...(foods.length || bag.rests().length ? ['finds'] : [])])])
   const shopping = foods.map(id => ({ ...foodItem(id, bag), slot: 'finds', key: bag.slotFor('finds'), held: s.food === id }))
+  // Everything empty shares one place, after the rest.
+  const rests = bag.rests()
+  if (rests.length) {
+    const inHand = isRest(s.food), [id] = inHand ? [s.food] : rests, empties = rests.reduce((n, id) => n + bag.amount(id), 0)
+    shopping.push({ id, slot: 'finds', key: bag.slotFor('finds'), held: inHand, food: true, rest: 1, portions: 1, count: empties > 1 ? empties : null, shape: Trash2, colour: '#b9c2bd',
+      name: empties > 1 && !inHand ? tr('Пустые упаковки', 'Empties') : tr(...food(id).name), use: tr('Бросьте в урну или другу.', 'Throw it in a bin, or to a friend.') })
+  }
   return here.map(id => {
     const [shape, name, use, colour] = kinds[id], slot = slotOf(id)
     return { id, slot, key: bag.slotFor(slot), shape, name: tr(...name), use: tr(...use), colour,

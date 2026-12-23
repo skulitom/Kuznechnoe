@@ -40,7 +40,7 @@ export function nearbyThing(drops, s, player) {
   const pose = { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump }
   let nearest, best = Infinity
   for (const [id, item] of drops) {
-    if (id < 0 || item.age < item.time || (s.swimming && !item.w) || !withinReach(item, pose)) continue
+    if (id < 0 || item.b !== undefined || item.age < item.time || (s.swimming && !item.w) || !withinReach(item, pose)) continue
     const dx = item.x - s.x, dz = item.z - s.z
     const d = Math.hypot(dx, dz)
     if (d >= best || (d > .65 && -dx * Math.sin(s.yaw) - dz * Math.cos(s.yaw) < .42 * d)) continue

@@ -2,7 +2,7 @@ import { cats, albumCats, visitors } from './cats.js'
 import { secrets } from './secrets.js'
 import { canIds } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
-import { count, dishIds, fireIds, food, foodIds, roomFor } from './foodPlan.js'
+import { count, dishIds, fireIds, food, foodIds, isRest, roomFor } from './foodPlan.js'
 import { mouthful } from './foragePlan.js'
 import { places } from './places.js'
 import { badges, goals } from './badges.js'
@@ -286,7 +286,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return true
     },
     // Food is counted in bites and sips, so an open bottle stays open.
-    foods: () => [...meals.keys()],
+    foods: () => [...meals.keys()].filter(id => !isRest(id)),
+    // Empty bottles, tins and wrappers, the latest first.
+    rests: () => [...meals.keys()].filter(isRest).reverse(),
     portions: id => meals.get(id) ?? 0,
     amount: id => meals.has(id) ? count(id, meals.get(id)) : 0,
     buyFood(id, portions = food(id)?.portions) {

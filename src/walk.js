@@ -34,6 +34,7 @@ import { fireStationId, fireStationObstacles } from './fireStationPlan.js'
 import { cornerObstacles, cornerShops, hotel, serviceHouse, vergeObstacles } from './tsentralnayaPlan.js'
 import { hallId, pineRoadObstacles } from './pineRoadPlan.js'
 import { shelterObstacles } from './entrancePlan.js'
+import { urns } from './bins.js'
 import { railStop, stopSign, returnSign, litterBin, railSigns, plotScreens, porch as bendPorch } from './railBendPlan.js'
 import { vergeRail, spanFeet } from './crossingYard.js'
 import { centreRoofs, centreFences, centrePlatforms, crossingPosts, waysideCross, gardenPoles } from './centrePlan.js'
@@ -172,6 +173,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     for (const ring of shelterObstacles(railStop, stopSign)) index(ring)
     for (const { ring } of [...railSigns, returnSign]) index(ring)
     index({ ring: litterBin.ring, height: .73 })
+    for (const { ring } of urns) index({ ring, height: .6 })
     for (const { ring } of plotScreens) index({ ring, height: 1.86 })
     index(bendPorch.ring)
     for (const item of laneObstacles) index(item)

@@ -9,7 +9,7 @@ import { readRocket, readDrop, readPlanted, writePlanted, withinReach } from './
 import { canIds, sprayReach } from './sprayPlan.js'
 import { crackerIds } from './crackerPlan.js'
 import { readCracker } from './crackers.js'
-import { food, foodIds, isDish, mealTime } from './foodPlan.js'
+import { food, foodIds, isDish, isRest, mealTime } from './foodPlan.js'
 import { isSkewer } from './firePlan.js'
 import { eatTime, readBur, readStick, readWorn, writeStick, writeWorn } from './forage.js'
 import { findIds } from './foragePlan.js'
@@ -232,7 +232,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     if (local.size >= capacity) {
       // The oldest berries, burs and snowballs make room, then food. Nothing
       // else is swept away.
-      const old = [...local], [stale] = old.find(([, i]) => findIds.includes(i.k) || i.k === 'snowball') ?? old.find(([, i]) => foodIds.includes(i.k)) ?? []
+      const old = [...local], [stale] = old.find(([, i]) => findIds.includes(i.k) || i.k === 'snowball') ?? old.find(([, i]) => isRest(i.k)) ?? old.find(([, i]) => foodIds.includes(i.k)) ?? []
       if (!stale) return false
       take(stale, nobody)
     }
