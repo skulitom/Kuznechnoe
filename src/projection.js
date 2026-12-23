@@ -53,14 +53,15 @@ export function panels(scene, texture) {
     if (litPanels.length) {
       const room = new Float32Array(positions.length)
       for (const { base, columns, rows, glass } of litPanels) {
-        const [cx, cy, w, h] = glass
+        // A staircase is always lit. Rooms go by where they are.
+        const [cx, cy, w, h, always] = glass
         let k = base * 3
         const n = Math.sin(positions[k] * 12.89 + positions[k+1] * 3.3 + positions[k+2] * 7.41) * 44752
         for (let j = 0; j <= rows; j++)
           for (let i = 0; i <= columns; i++) {
             room[k++] = (i / columns - cx) / w
             room[k++] = (j / rows - cy) / h
-            room[k++] = n - Math.floor(n)
+            room[k++] = always ?? n - Math.floor(n)
           }
       }
       geo.setAttribute('room', new T.BufferAttribute(room, 3))

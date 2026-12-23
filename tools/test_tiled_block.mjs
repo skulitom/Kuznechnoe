@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import sharp from 'sharp'
 import { eastMap } from '../src/eastRidge.js'
 import { elevations } from '../src/frontage.js'
 import { wingId, upperOutline } from '../src/novostroyekPlan.js'
@@ -10,6 +11,7 @@ import { eaves, endFoot, endPitch, endPlan, joint, levels, openings, paintStrips
 import { addressCells, marksSheet, paneCells, paneSheet, rustCell, sealantCells, stains } from '../src/tiledPaint.js'
 import { tiledBlock } from '../src/tiledBlock.js'
 import { panelBlocks } from '../src/panelBlocks.js'
+import { panels, photoPlane } from '../src/projection.js'
 
 const town = eastMap(JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url))))
 const base = stairBay.sill - 0.232
@@ -285,7 +287,7 @@ test('night light at Gagarina 7 and 8 stays above the sills in the photographed 
         ...side, id, L: side.length, eaves: 15.97, forward: Math.cos(side.angle) > 0, solid: { face: skip },
         shadow: skip, tube: skip, surface: skip, entry: () => 2.6, local: () => [0, 0, 0],
         box: (u, y, d, w, h) => sills.push({ u, w, top: y + h / 2, h }),
-        wall: (k, corners, u, w, lo, hi, off, n, m, glass) => glass && lights.push({ u, w, lo, hi, glass }),
+        wall: (k, corners, u, w, lo, hi, off, n, m, glass) => glass && glass.length === 4 && lights.push({ u, w, lo, hi, glass }),
       })
       for (const { u, w, lo, hi, glass: [cx, cy, a, b] } of lights) {
         const shown = [cx - a / 2, cx + a / 2, cy - b / 2, cy + b / 2]
@@ -298,4 +300,82 @@ test('night light at Gagarina 7 and 8 stays above the sills in the photographed 
     }
   }
   assert.deepEqual([...seen].sort(), [0, 1, 2, 3])
+})
+
+test('every stair window at Gagarina 7 and 8 is lit, and only its glass', () => {
+  // Corners of the two panes in one storey of the staircase, measured in the
+  // 1500 by 1000 photograph 186307.
+  const storey = [[917, 200], [988, 186], [988, 316], [917, 329]]
+  const across = photoPlane(...storey), panes = [[0.175, 0.905, 0.19, 0.447], [0.195, 0.905, 0.61, 0.862]]
+  for (const id of [175525466, 69713250]) {
+    const building = town.buildings.find(b => b[0] === id), skip = () => {}
+    let stairs = 0
+    for (const side of elevations(building[1], town.architecture[id].entrances)) {
+      const parts = []
+      let door = null
+      panelBlocks({
+        ...side, id, L: side.length, eaves: 15.97, forward: Math.cos(side.angle) > 0, solid: { face: skip },
+        shadow: skip, tube: skip, surface: skip, entry: (u) => { door = u; return 2.6 }, local: () => [0, 0, 0], box: skip,
+        wall: (k, corners, u, w, lo, hi, off, n, m, glass) => glass?.length === 5 && parts.push({ k, corners, u, w, lo, hi, glass }),
+      })
+      if (!parts.length) continue
+      stairs++
+      parts.sort((a, b) => b.hi - a.hi)
+      assert.equal(parts.length, 8, 'two windows on each of the four storeys above the door')
+      parts.forEach(({ k, corners, u, w, lo, hi, glass: [cx, cy, a, b, always] }, i) => {
+        assert.equal(k, 307)
+        near(u + w / 2, door)
+        // The two halves of a storey meet, and so do the storeys.
+        if (i) near(hi, parts[i - 1].lo)
+        const top = parts[i - i % 2].hi, height = top - parts[i - i % 2 + 1].lo, [left, right, head, foot] = panes[i % 2]
+        near(height, endPitch)
+        near(cx - a / 2, left, 0.002)
+        near(cx + a / 2, right, 0.002)
+        const from = (top - hi + (hi - lo) * (cy - b / 2)) / height, to = (top - hi + (hi - lo) * (cy + b / 2)) / height
+        near(from, head, 0.002)
+        near(to, foot, 0.002)
+        // The picture is cut where the wall is, so neither half is stretched.
+        const cut = [top - hi, top - hi, top - lo, top - lo].map(v => v / height)
+        corners.forEach((corner, j) => across([0, 1, 1, 0][j], cut[j]).forEach((v, n) => near(corner[n], v, 1e-6)))
+        assert.ok(always > 0.98 && always < 1, 'the staircase is lit all night')
+      })
+    }
+    assert.equal(stairs, 3, 'one staircase behind each entrance')
+  }
+})
+
+test('a room lights by its place and a staircase always does', () => {
+  const lit = (glass) => {
+    let made = null
+    const skin = panels({ add: (mesh) => { made = mesh } }, { image: { width: 4, height: 4 } })
+    skin.add((s, t) => [s * 2, 3 - t, 1], (s, t) => [s, t], 2, 2, glass)
+    skin.finish()
+    return [...made.geometry.getAttribute('room').array].filter((_, i) => i % 3 === 2)
+  }
+  const room = lit([0.5, 0.5, 0.5, 0.5]), stairs = lit([0.5, 0.5, 0.5, 0.5, 0.999])
+  assert.equal(new Set(room).size, 1)
+  assert.ok(room[0] >= 0 && room[0] < 1 && Math.abs(room[0] - 0.999) > 0.01)
+  for (const v of stairs) near(v, 0.999, 1e-6)
+})
+
+test('the unused photograph of 4 Novostroyek stays off the eastern sheet', async () => {
+  const listed = readFileSync(new URL('../src/eastHomes.js', import.meta.url), 'utf8').match(/const tiles = \[([^\]]+)\]/)[1].split(',').map(v => v.trim())
+  assert.equal(listed.length, 16)
+  assert.equal(listed[6], 'null')
+  assert.ok(!listed.includes('316'))
+  const recipe = readFileSync(new URL('./highway_materials.py', import.meta.url), 'utf8')
+  assert.doesNotMatch(recipe, /186316\s*:/)
+  const { data, info: { width, height, channels } } = await sharp(readFileSync(new URL('../public/textures/eastwork.jpg', import.meta.url))).raw().toBuffer({ resolveWithObject: true })
+  assert.deepEqual([width, height, channels], [4096, 3072, 3])
+  for (const [i, name] of listed.entries()) {
+    // The background is #b5b3ae, give or take the picture compression.
+    let painted = 0
+    for (let y = 0; y < 768; y++)
+      for (let x = 0; x < 1024; x++) {
+        const k = ((Math.floor(i / 4) * 768 + y) * 4096 + i % 4 * 1024 + x) * 3
+        if (Math.abs(data[k] - 181) > 8 || Math.abs(data[k + 1] - 179) > 8 || Math.abs(data[k + 2] - 174) > 8) painted++
+      }
+    if (name === 'null') assert.equal(painted, 0, 'something is painted in the empty place')
+    else assert.ok(painted > 50000, `place ${i} on the sheet has lost its photograph`)
+  }
 })

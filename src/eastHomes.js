@@ -13,8 +13,9 @@ import { gagarina } from './gagarina.js'
 
 // Original and adapted imagery by 3dfxVoodoo3, DomoPhoto, 14 July 2020.
 // CC BY-SA 4.0. Source pages in public/licenses.txt. UV coordinates use
-// the 1500 × 1000 originals. The atlas only contains masked sections.
-const tiles = [286, 285, 284, 283, 282, 258, 316, 318, 319, 302, 303, 304, 305, 306, 307, 308]
+// the 1500 × 1000 originals. The atlas only contains masked sections. One
+// place on it is empty.
+const tiles = [286, 285, 284, 283, 282, 258, null, 318, 319, 302, 303, 304, 305, 306, 307, 308]
 export const easternHeights = new Map([
   ...Array.from(terraces.keys(), (id) => [id, 16.05]),
   ...Array.from(schoolRow, ([id, no]) => [id, no === 9 ? 7.05 : 7.38]),

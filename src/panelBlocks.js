@@ -1,4 +1,5 @@
 import { balconyBays } from './eastLayout.js'
+import { photoPlane } from './projection.js'
 import { endPitch } from './tiledPlan.js'
 // Two 121-LO blocks at Gagarina 7 and 8 share a 3 m panel grid. Door recesses
 // follow the actual mapped returns. The apartment side has groups of two and
@@ -58,6 +59,13 @@ export function panelBlocks({
     306: [[0.495, 0.3225, 0.61, 0.485], [0.4685, 0.34, 0.525, 0.469]],
     307: [[0.528, 0.519, 0.594, 0.4375], [0.5625, 0.5, 0.575, 0.425]],
   }
+  // One storey of the staircase, with two windows. Each half of the picture
+  // has its own window: where the half ends, and the glass inside it.
+  const staircase = photoPlane([917, 200], [988, 186], [988, 316], [917, 329])
+  const landings = [
+    [0, 0.53, [0.54, 0.3185, 0.73, 0.257]],
+    [0.53, 1, [0.55, 0.736, 0.71, 0.252]],
+  ]
   function bay(u, w, n) {
     const y = 0.56 + n * pitch
     const cell = n % 2
@@ -77,7 +85,10 @@ export function panelBlocks({
         wall(307, [[792, 237], [895, 214], [895, 335], [792, 351]], a, b - a, y, y + pitch, 0.026, 4, 3)
       const width = 2.58
       if (n) {
-        wall(307, [[917, 200], [988, 186], [988, 316], [917, 329]], u - width / 2, width, y, y + pitch, 0.028)
+        for (const [top, end, [cx, cy, w, h]] of landings) {
+          const corners = [staircase(0, top), staircase(1, top), staircase(1, end), staircase(0, end)], part = end - top
+          wall(307, corners, u - width / 2, width, y + (1 - end) * pitch, y + (1 - top) * pitch, 0.028, 4, 3, [cx, (cy - top) / part, w, h / part, 0.999])
+        }
         box(u, y + 0.052, 0.068, width, 0.062, 0.13, 0x969494)
       } else {
         box(u, 1.63, 0.061, width, 2.15, 0.067, teal)

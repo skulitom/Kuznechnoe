@@ -44,7 +44,10 @@ east = {
     186283: [(66,135,1459,698),(69,698,963,821)],
     186282: [(139,184,1394,681)],
     186258: [(296,216,1440,617),(807,617,1440,717)],
-    186316: [(61,15,1439,682),(176,682,1188,768)],
+    # Left empty, so the others keep their places. 4 Novostroyek is drawn by
+    # tiledPaint.js. Do not put its photograph back: there is a swastika
+    # scratched on the wall.
+    None: [],
     186318: [(84,28,1344,711),(174,711,1163,875)],
     186319: [(183,8,1231,827)],
     186302: [(110,47,1076,726)],
@@ -90,6 +93,9 @@ yubileynaya = {186263: [(643, 62, 1198, 602), (646, 602, 997, 955),
 def pack(regions, name, compact=False):
     entries = []
     for number, boxes in regions.items():
+        if not boxes:
+            entries.append([None, []])
+            continue
         data = Path(f".cache/domo/{number}.jpg").read_bytes()
         entries.append(["data:image/jpeg;base64," + b64encode(data).decode(), boxes])
     with sync_playwright() as api:
@@ -104,6 +110,7 @@ def pack(regions, name, compact=False):
             ctx.fillStyle = '#b5b3ae'
             ctx.fillRect(0,0,atlas.width,atlas.height)
             for (const [i,[uri,regions]] of entries.entries()) {
+                if (!uri) continue
                 const im = new Image()
                 im.src = uri
                 await im.decode()
