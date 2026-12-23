@@ -13,17 +13,30 @@ export function streetLine(route) {
     return [a[0] + dx * d - dz * off, a[1] + dz * d + dx * off, Math.atan2(dz, dx)]
   }
   // The way back: how far along the street a point is, and how far to its right.
-  function along(x, z) {
-    let best = [0, Infinity]
-    for (let i = 1; i < route.length; i++) {
-      const [a, b] = [route[i - 1], route[i]], length = at[i] - at[i - 1]
-      const dx = (b[0] - a[0]) / length, dz = (b[1] - a[1]) / length
-      const d = (x - a[0]) * dx + (z - a[1]) * dz
-      const t = Math.max(i === 1 ? -Infinity : 0, Math.min(i === route.length - 1 ? Infinity : length, d))
-      const off = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)
-      if (off < Math.abs(best[1])) best = [at[i - 1] + t, (z - a[1]) * dx < (x - a[0]) * dz ? -off : off]
+  // The woods ask this for hundreds of thousands of points, so every piece is
+  // measured once here, and only one that may be the nearest gets an exact distance.
+  const pieces = route.slice(1).map((b, i) => {
+    const a = route[i], length = at[i + 1] - at[i]
+    return {
+      x: a[0], z: a[1], start: at[i], dx: (b[0] - a[0]) / length, dz: (b[1] - a[1]) / length,
+      from: i ? 0 : -Infinity, to: i === route.length - 2 ? Infinity : length,
     }
-    return best
+  })
+  function along(x, z) {
+    let s = 0, side = Infinity, near = Infinity, limit = Infinity
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i], u = x - p.x, v = z - p.z
+      const t = Math.max(p.from, Math.min(p.to, u * p.dx + v * p.dz))
+      const a = u - p.dx * t, b = v - p.dz * t
+      if (a * a + b * b > limit) continue
+      const off = Math.hypot(a, b)
+      if (!(off < near)) continue
+      near = off
+      limit = off * off * (1 + 1e-9)
+      s = p.start + t
+      side = v * p.dx < u * p.dz ? -off : off
+    }
+    return [s, side]
   }
   // A run of points at one distance from the centre line.
   function beside(from, to, off, step = 5) {

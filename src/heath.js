@@ -25,7 +25,8 @@ export function heath(sites, level, H) {
         // How likely a plant is on the rock, right beside it and further away. Looking for
         // the rock takes the longest, so do it only when the answer matters.
         const shelf = lichen * (0.1 + 0.1 * cover), foot = 0.7 + 0.17 * cover, away = open * (1 + cover)
-        if (chance > max(shelf, foot, away) || !keep(x, z)) continue
+        // Bare ground has no rock to grow on or beside.
+        if (chance > (bare ? away : max(shelf, foot, away)) || !keep(x, z)) continue
         const over = bare ? 0 : rock(x, z)
         if (over > 0.12) {
           // Lichen needs a level shelf. A steep side holds only moss.
