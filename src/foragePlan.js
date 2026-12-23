@@ -207,7 +207,7 @@ export function clearPatches(rows, stride = 4) {
   for (let i = 0; i < rows.length; i += stride) {
     const x = rows[i], z = rows[i + 2]
     if (cells.get(key(x, z))?.some(([a, b, r, low]) => rows[i + 3] > low && (x - a) ** 2 + (z - b) ** 2 < r * r)) continue
-    if (i !== kept) rows.copyWithin(kept, i, i + stride)
+    if (i !== kept) for (let j = 0; j < stride; j++) rows[kept + j] = rows[i + j]
     kept += stride
   }
   rows.length = kept

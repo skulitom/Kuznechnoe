@@ -21,7 +21,24 @@ export function roadIndex(roads) {
       }
     }
   }
-  const at = (x, z) => grid.get(cell(x) * 1000 + cell(z))
+  // The planting asks for hundreds of thousands of spots, so lay the squares out in one table.
+  let west = Infinity, east = -Infinity, north = Infinity, south = -Infinity
+  for (const key of grid.keys()) {
+    const a = Math.round(key / 1000), b = key - a * 1000
+    west = Math.min(west, a)
+    east = Math.max(east, a)
+    north = Math.min(north, b)
+    south = Math.max(south, b)
+  }
+  const deep = south - north + 1, table = grid.size ? new Array((east - west + 1) * deep).fill(undefined) : []
+  for (const [key, found] of grid) {
+    const a = Math.round(key / 1000)
+    table[(a - west) * deep + key - a * 1000 - north] = found
+  }
+  const at = (x, z) => {
+    const a = cell(x), b = cell(z)
+    if (a >= west && a <= east && b >= north && b <= south) return table[(a - west) * deep + b - north]
+  }
   function distanceSquared(x, z, s) {
     const X = x - s.x,
       Z = z - s.z

@@ -21,7 +21,7 @@ import { television } from './television.js'
 import { monitorGlass } from './computer.js'
 import { atmosphere, lightScene, outdoorMaterials, skyUpdates } from './atmosphere.js'
 import { precipitation } from './precipitation.js'
-import { snowTracks } from './lakeWinter.js'
+import { trackTexture } from './lakeWinter.js'
 import { snowView } from './snowView.js'
 import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
@@ -240,7 +240,7 @@ export async function createWorld(canvas, townData, progress) {
   const streams = channels(data, H, roads)
   const ground = groundCrew(data, paved, raw, streams, alone ? null : undefined)
   await breathe()
-  const tracks = snowTracks()
+  const tracks = trackTexture(painting)
   const shade = treeShade()
   const { samples, lay } = turf(scene, raw, grass, season, assets, cover, tracks, shade)
   // In each pause from here on, send the graphics card one picture that is

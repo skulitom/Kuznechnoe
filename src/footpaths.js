@@ -61,7 +61,7 @@ export function footpaths(wooded) {
         const t = clamp((u * s.dx + v * s.dz) * s.inv)
         return (u - t * s.dx) ** 2 + (v - t * s.dz) ** 2 < (s.r * .82 + margin) ** 2
       })) continue
-      if (i !== kept) rows.copyWithin(kept, i, i + stride)
+      if (i !== kept) for (let j = 0; j < stride; j++) rows[kept + j] = rows[i + j]
       kept += stride
     }
     rows.length = kept

@@ -176,7 +176,7 @@ export function trimJunctions(joins, plants) {
       const crown = stride === 8 && (rows[i + 4] >= 8 || rows[i + 7] < 0)
       const spread = rows[i + 3] * (stride === 8 ? 0.72 : 0.24)
       if (!crown && verge.blocked(rows[i], rows[i + 2], null, 0.22 + spread)) continue
-      if (kept !== i) rows.copyWithin(kept, i, i + stride)
+      if (i !== kept) for (let j = 0; j < stride; j++) rows[kept + j] = rows[i + j]
       kept += stride
     }
     rows.length = kept

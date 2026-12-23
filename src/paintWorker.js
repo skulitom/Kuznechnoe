@@ -19,6 +19,7 @@ import { groceryPrint } from './marketPrint.js'
 import { milkaFloor, milkaPrint, sandMap } from './milkaPrint.js'
 import { pharmacyPrint } from './pharmacyPrint.js'
 import { pineRoadPaint } from './pineRoad.js'
+import { snowTracks } from './snowTracks.js'
 import { stairPaint } from './stairPaint.js'
 import { stopArtwork } from './stopArtwork.js'
 import { wallPaint } from './substationWall.js'
@@ -36,7 +37,7 @@ export const painters = {
   floorShade, frontPrint, gastronomPrint, granite, grocerFloorPrint, grocerPrint, groceryPrint, hallFloor,
   hospitalArt, hospitalBricks, hospitalRoof, leafMat, marksPaint, milkaFloor, milkaPrint, mosaicPaint, panesPaint,
   pharmacyPrint, pineRoadPaint, planterPaint, plinthPaint, postFront, redBrick, renderFinish, restHouseArt,
-  restHouseRoof, sandMap, shopGlass, silicateBricks, slateTile, stairPaint, stationArt, stationBricks,
+  restHouseRoof, sandMap, shopGlass, silicateBricks, slateTile, snowTracks, stairPaint, stationArt, stationBricks,
   stationConcrete, stopArtwork, terrazzo, textiles, tiledFloor, tsentralnayaPaint, turfTile, umkaFloor,
   volcanoPrint, wallPaint, wetPatterns, yardPlaster, yardShadows,
 }
@@ -64,20 +65,21 @@ async function open(files) {
 }
 
 export async function picture(name, [first, ...rest]) {
-  let canvas
+  let canvas, upright
   const photos = first?.files && await open(first.files)
   const args = first === undefined ? [] : [photos || first, ...rest]
   // The painter runs just as it does on the page. Draw only the sheet asked for.
   painters[name]((width, height, draw, options) => {
     if (options?.away?.[0] === name) {
       canvas = new OffscreenCanvas(width, height)
+      upright = options.upright
       const strokes = draw(canvas.getContext('2d', { willReadFrequently: true }), width, height)
       if (strokes?.next) for (const _ of strokes);
     }
     return {}
   }, ...args)
   for (const name in photos) photos[name].image.close()
-  return createImageBitmap(canvas, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
+  return createImageBitmap(canvas, { imageOrientation: upright ? 'none' : 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
 }
 
 async function work({ data: [id, name, args] }) {
