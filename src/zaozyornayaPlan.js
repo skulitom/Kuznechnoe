@@ -8,6 +8,7 @@
 import { site } from './allotmentPlan.js'
 import { sampler } from './paving.js'
 import { streetLine } from './streetLine.js'
+import { covers, patch, strips } from './patches.js'
 
 const { min, max, hypot, round, ceil, PI } = Math
 
@@ -282,29 +283,17 @@ const homeRooms = homes.map(ring => {
   const [a, , c] = ring, w = hypot(ring[0][0] - ring[1][0], ring[0][1] - ring[1][1]), d = hypot(ring[1][0] - c[0], ring[1][1] - c[1])
   return [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, .5 * hypot(w, d)]
 })
-const near = (line, x, z, width) => line.some(([a, b], i) => {
-  if (!i) return false
-  const [c, d] = line[i - 1], dx = a - c, dz = b - d, t = max(0, min(1, ((x - c) * dx + (z - d) * dz) / (dx * dx + dz * dz)))
-  return hypot(x - c - t * dx, z - d - t * dz) < width
-})
+const onTrack = strips([{ points: track, reach: 1 }, ...pads.map(({ points, width }) => ({ points, reach: width / 2 - .1 }))])
 // Houses with their porches, sheds, beds, frames and trodden ground, where no grass or bush may stand.
 export function onLakeFloor(x, z, margin = 0) {
   if (!(x > 250 && x < 570 && z > 680 && z < 1320) && !(x > 675 && x < 790 && z > 1985 && z < 2080)) return false
-  return hypot(x - 324, z - 1021.3) < 2.6 + margin || near(track, x, z, 1 + margin) || pads.some(p => near(p.points, x, z, p.width / 2 - .1 + margin)) || homeRooms.some(([a, b, r]) => hypot(x - a, z - b) < r + .4 + margin) || lakeSheds.some(s => s.contains(x, z, .3 + margin)) ||
+  return hypot(x - 324, z - 1021.3) < 2.6 + margin || onTrack(x, z, margin) || homeRooms.some(([a, b, r]) => hypot(x - a, z - b) < r + .4 + margin) || lakeSheds.some(s => s.contains(x, z, .3 + margin)) ||
     glasshouses.some(s => s.contains(x, z, .3 + margin)) || beds.some(([a, b, turn, long, wide]) => {
       const c = Math.cos(turn), s = Math.sin(turn), u = (x - a) * c + (z - b) * s, v = (z - b) * c - (x - a) * s
       return Math.abs(u) < long / 2 + .1 + margin && Math.abs(v) < wide / 2 + .1 + margin
     })
 }
 
-const inside = (x, z, ring) => {
-  let hit = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [a, b] = ring[i], [c, d] = ring[j]
-    if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) hit = !hit
-  }
-  return hit
-}
 // Garden plots and open meadow, where the only trees are the ones listed above.
 const open = [
   [[315, 1009], [331, 1000], [345, 988], [380, 1000], [440, 1008], [482, 1024], [484, 1074], [440, 1086], [398, 1088], [378, 1070], [352, 1050], [330, 1034], [317, 1024]],
@@ -313,10 +302,10 @@ const open = [
   [[440, 1150], [466, 1152], [470, 1178], [444, 1176]], [[489, 1216], [530, 1216], [556, 1228], [568, 1256], [548, 1284], [520, 1292], [500, 1304], [488, 1280], [462, 1284], [462, 1270], [505, 1246]],
   [[456, 1294], [470, 1294], [472, 1312], [458, 1312]], [[274, 838], [302, 824], [418, 768], [424, 870], [378, 922], [336, 962], [302, 966], [296, 930], [284, 880]],
   [[284, 1000], [300, 976], [316, 984], [312, 1004], [300, 1012]], [[742, 1984], [778, 1984], [792, 2010], [778, 2040], [776, 2076], [720, 2078], [712, 2044], [736, 2030]],
-]
+].map(ring => patch([0, ring]))
 export function onLakePlots(x, z) {
   if (!(x > 272 && x < 570 && z > 766 && z < 1314) && !(x > 710 && x < 794 && z > 1982 && z < 2080)) return false
-  return open.some(ring => inside(x, z, ring))
+  return open.some(p => covers(p, x, z))
 }
 
 const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]

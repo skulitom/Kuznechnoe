@@ -221,22 +221,32 @@ function facade(concrete) {
   })
 }
 
+// Thousands of faces share a few colours, and reading one takes three powers.
+const tones = new Map()
+function tone(colour) {
+  if (typeof colour === 'object') return colour
+  let found = tones.get(colour)
+  if (!found) tones.set(colour, found = new T.Color(colour))
+  return found
+}
+const square = [0, 1, 2, 0, 2, 3]
+
 class Batch {
   vertices = []
   uv = []
   colours = []
   index = []
-  face(pts, colour, uv, indices = [0, 1, 2, 0, 2, 3]) {
+  face(pts, colour, uv, indices = square) {
     this.roof?.face(pts, indices)
-    const start = this.vertices.length / 3
+    const { vertices, colours, index } = this, start = vertices.length / 3
+    const { r, g, b } = tone(colour)
     for (const p of pts) {
-      if (p.isVector3) this.vertices.push(p.x, p.y, p.z)
-      else this.vertices.push(p[0], p[1], p[2])
+      if (p.isVector3) vertices.push(p.x, p.y, p.z)
+      else vertices.push(p[0], p[1], p[2])
+      colours.push(r, g, b)
     }
-    const col = new T.Color(colour)
-    for (let i = 0; i < pts.length; i++) this.colours.push(col.r, col.g, col.b)
     if (uv) this.uv.push(...uv)
-    for (let i of indices) this.index.push(start + i)
+    for (const i of indices) index.push(start + i)
   }
   finish(scene, map = null, options = {}, cast = false, sharedMaterial = null) {
     const geo = new T.BufferGeometry()

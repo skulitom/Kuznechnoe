@@ -128,8 +128,8 @@ export function installMarket(scene, surface, signs, assets) {
 function salesFloor(parent, surface, assets) {
   const parts = batch(parent)
   const { box, cylinder, produce, panel, label, finish } = parts
-  let seed = 197684472
-  const roll = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  const dice = seed => () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  const start = 197684472, roll = dice(start)
   const atlas = printStock(surface)
   const { print, price, sign } = atlas
   const products = brandedStock(parent, atlas, assets)
@@ -144,17 +144,25 @@ function salesFloor(parent, surface, assets) {
   const { chair, till } = tillFurniture(parts, surface, atlas, hang, shelves.classics)
   // Draw the floor once including a soft skirt of occlusion around the
   // displays. Its UV origin is at the far wall. Each tile is 45 cm wide.
-  const tiles = surface(2048, 1536, (ctx, w, h) => {
+  // Painted in the pauses of the walk, from a sequence of its own. What is built
+  // after the floor goes on with the numbers that follow.
+  const wide = 55, deep = 40, specks = 18000
+  for (let i = 0; i < wide * deep + 2 * specks; i++) roll()
+  const tiles = surface(2048, 1536, function* (ctx, w, h) {
+    const roll = dice(start)
     ctx.fillStyle = '#928a79'
     ctx.fillRect(0, 0, w, h)
     ctx.scale(w / salesEnd, h / rear)
-    for (let j = 0; j < 40; j++)
-      for (let i = 0; i < 55; i++) {
+    for (let j = 0; j < deep; j++) {
+      for (let i = 0; i < wide; i++) {
         const c = Math.floor(214 + roll() * 14)
         ctx.fillStyle = 'rgb(' + c + ',' + (c - 4) + ',' + (c - 18) + ')'
         ctx.fillRect(i * 0.45, j * 0.45, 0.443, 0.443)
       }
-    for (let k = 0; k < 18000; k++) {
+      yield
+    }
+    for (let k = 0; k < specks; k++) {
+      if (k % 250 === 249) yield
       ctx.fillStyle = k % 2 ? '#f3f2ec2b' : '#4b3b2816'
       ctx.fillRect(roll() * salesEnd, roll() * rear, 0.022, 0.022)
     }
@@ -164,6 +172,7 @@ function salesFloor(parent, surface, assets) {
         ctx.fillStyle = 'rgba(31,25,17,' + (0.019 + (14 - n) * 0.004) + ')'
         ctx.fillRect(x - width / 2 - pad, rear - d - depth / 2 - pad, width + pad * 2, depth + pad * 2)
       }
+      yield
     }
   })
   // Reflect the overhead light strips on the polished tiles at glancing angles.

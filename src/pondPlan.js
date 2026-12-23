@@ -115,7 +115,7 @@ export function fitPonds(raw, lakes, roads) {
 
 // Metre by metre along the ponds that a walk can reach: a low lip of peat and roots, wet at the
 // foot. `register(col, row)` hears of every four-metre cell that the line comes close to.
-const lip = 2
+const lip = 2, edged = 2
 export function pondEdges(lakes, register, onRoad = () => false) {
   const cells = new Map(), flood = new Uint8Array(1400 * 1400)
   const cell = v => floor((v + 2800) / 4)
@@ -157,6 +157,7 @@ export function pondEdges(lakes, register, onRoad = () => false) {
         for (let col = max(0, ceil((across[k] + 2798) / 4)); col <= min(1399, floor((across[k + 1] + 2798) / 4)); col++) flood[row * 1400 + col] = 1
     }
   }
+  for (const key of cells.keys()) flood[key] = edged
   // Metres from the water, below zero in it, and its level.
   let away, level
   function measure(edges, x, z) {
@@ -173,9 +174,9 @@ export function pondEdges(lakes, register, onRoad = () => false) {
   }
   const at = (x, z) => cell(z) * 1400 + cell(x)
   function sample(x, z, h) {
-    const edges = cells.get(at(x, z))
-    if (!edges) return null
-    measure(edges, x, z)
+    const key = at(x, z)
+    if (flood[key] !== edged) return null
+    measure(cells.get(key), x, z)
     // A road along the water keeps its height, down to the edge of the gravel.
     if (away >= lip || onRoad(x, z, .05)) return null
     const deep = level - .3
@@ -186,9 +187,9 @@ export function pondEdges(lakes, register, onRoad = () => false) {
     return { y, wet: -(1 - ease((away - .25) / 1.35)) }
   }
   function inside(x, z) {
-    const edges = cells.get(at(x, z))
-    if (!edges) return flood[at(x, z)] > 0
-    measure(edges, x, z)
+    const key = at(x, z)
+    if (flood[key] !== edged) return flood[key] > 0
+    measure(cells.get(key), x, z)
     return away < 0
   }
   return { sample, inside, has: (col, row) => cells.has(row * 1400 + col), count: () => cells.size }

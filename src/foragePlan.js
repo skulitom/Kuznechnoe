@@ -194,19 +194,26 @@ export function wildSpots(clear = () => true) {
 }
 
 // Tall grass would hide the low ones, and the snakes. Rows start with x, y, z and a height.
-export function clearPatches(rows, stride = 4) {
-  const cells = new Map(), key = (x, z) => floor(x / 4) * 8192 + floor(z / 4)
+const clearKey = (x, z) => floor(x / 4) * 8192 + floor(z / 4)
+let clearCells
+function clearings() {
+  const cells = new Map()
   for (const [list, r, low] of [[strawberryPatches, 1.15, .15], [burdockStands, .5, .22], [dandelionPatches, 1.4, .2], [blueberryPatches, 1.5, .15], [raspberryPatches, 1.25, .3], [haunts, .7, .1], [camps, 2.4, .06]])
     for (const [x, z] of list)
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-        const k = key(x + 4 * i, z + 4 * j)
+        const k = clearKey(x + 4 * i, z + 4 * j)
         if (!cells.has(k)) cells.set(k, [])
         cells.get(k).push([x, z, r, low])
       }
+  return cells
+}
+export function clearPatches(rows, stride = 4) {
+  const cells = clearCells ??= clearings()
   let kept = 0
   for (let i = 0; i < rows.length; i += stride) {
     const x = rows[i], z = rows[i + 2]
-    if (cells.get(key(x, z))?.some(([a, b, r, low]) => rows[i + 3] > low && (x - a) ** 2 + (z - b) ** 2 < r * r)) continue
+    const found = cells.get(clearKey(x, z))
+    if (found && found.some(([a, b, r, low]) => rows[i + 3] > low && (x - a) ** 2 + (z - b) ** 2 < r * r)) continue
     if (i !== kept) for (let j = 0; j < stride; j++) rows[kept + j] = rows[i + j]
     kept += stride
   }

@@ -3184,6 +3184,7 @@ async function start() {
     draw()
     requestAnimationFrame(frame)
   }
+  await world?.ready()
   elapsed = simTime
   frame(elapsed)
   await world?.shown()

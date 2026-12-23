@@ -4,6 +4,7 @@
 // one to three views and are good to about a metre. The ground west of the street was checked
 // against the view of July 2022, because the camera of 2019 was tilted there. Heights of trees,
 // the depth of the hedges and the bars on the sports ground are estimates.
+import { covers, patch as bounded } from './patches.js'
 import { run, streetLine } from './streetLine.js'
 
 export const molodyozhnaya = 'Молодёжная улица'
@@ -150,19 +151,13 @@ export const fenceHigh = 1.95
 // One more lamp lights the drive beside the annexe.
 export const driveLamp = [1000.8, -352.6, 2.8]
 
-const inside = (ring, x, z) => {
-  let odd = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [a, b] = ring[i], [c, d] = ring[j]
-    if (b > z !== d > z && x < (c - a) * (z - b) / (d - b) + a) odd = !odd
-  }
-  return odd
-}
-export const onMeadow = (x, z) => x > 940 && x < 1013 && z > -362 && z < -303 && inside(meadow, x, z)
+const inside = covers, area = ring => bounded([0, ring])
+const mead = area(meadow), sports = area(playground)
+export const onMeadow = (x, z) => x > 940 && x < 1013 && z > -362 && z < -303 && inside(mead, x, z)
 const near = (x, z) => x > 936 && x < 1056 && z > -396 && z < -172
-const court = [[991.6, -264.8], [1001.8, -293], [976, -303.4], [964, -275.2]]
-const yard = [[1017, -348.5], [1022, -368], [1024.6, -384.4], [986, -397.2], [981, -372], [984.6, -354.4], [1002, -349.4]]
-const paved = [[1011.4, -307.6], [1009.2, -295.4], [1004, -293.6], [994.4, -292.4], [986.4, -297.4], [992, -304], [1002, -306.6]]
+const court = area([[991.6, -264.8], [1001.8, -293], [976, -303.4], [964, -275.2]])
+const yard = area([[1017, -348.5], [1022, -368], [1024.6, -384.4], [986, -397.2], [981, -372], [984.6, -354.4], [1002, -349.4]])
+const paved = area([[1011.4, -307.6], [1009.2, -295.4], [1004, -293.6], [994.4, -292.4], [986.4, -297.4], [992, -304], [1002, -306.6]])
 
 // Everything that stands beside the street is placed here, so the surveyed crowns are left out.
 export function onStreet(x, z) {
@@ -179,7 +174,7 @@ export function inHedge(x, z) {
 // No grass on what is paved or worn bare, nor on the sports ground.
 export function trodden(x, z) {
   if (!near(x, z)) return false
-  if (inside(paved, x, z) || inside(playground, x, z)) return true
+  if (inside(paved, x, z) || inside(sports, x, z)) return true
   const [s, off] = along(x, z)
   return Math.abs(off) < half + .25 && s > 0 || pavements.some((p) => s > p.from - .2 && s < p.to + .2 && Math.abs(off - p.off) < p.wide / 2 + .1)
 }

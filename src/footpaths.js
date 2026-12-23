@@ -8,11 +8,14 @@ import { litterMap } from './forestFloor.js'
 export const pathLift = .0325
 const cell = 4
 const key = (x, z) => x * 65536 + z
+const side = 1404, half = side / 2
 const clamp = t => Math.min(1, Math.max(0, t))
 
 // `wooded` tells where a path runs under trees.
 export function footpaths(wooded) {
   const drawn = new Map(), bare = new Map()
+  // Most plants stand in a square without any path. One look at this table settles that.
+  const crossed = new Uint8Array(side * side)
   // The share of a link that lies in a wood, so that the edge of a wood is not a hard line.
   const woods = (x, z, dx, dz) => [0, .25, .5, .75, 1].filter(t => wooded?.(x + t * dx, z + t * dz)).length / 5
   function add(points, width, gravel = false, tiles = drawn) {
@@ -40,6 +43,7 @@ export function footpaths(wooded) {
           if (!tile) {
             tile = { x: k * cell, z: j * cell, parts: [] }
             tiles.set(id, tile)
+            if (Math.min(k, j) >= -half && Math.max(k, j) < half) crossed[(k + half) * side + j + half] = 1
           }
           tile.parts.push(part)
         }
@@ -49,6 +53,16 @@ export function footpaths(wooded) {
 
   // Paving that is drawn elsewhere, and only has to stay free of plants.
   const keepClear = (points, width) => add(points.map(([x, z]) => ({ x, z })), width / .82, false, bare)
+
+  function under(tile, x, z, margin) {
+    if (!tile) return false
+    for (const s of tile.parts) {
+      const u = x - s.x, v = z - s.z
+      const t = clamp((u * s.dx + v * s.dz) * s.inv)
+      if ((u - t * s.dx) ** 2 + (v - t * s.dz) ** 2 < (s.r * .82 + margin) ** 2) return true
+    }
+    return false
+  }
 
   // The verge generator runs after the model is built. Filter at the end
   // so replacement routes also clear tufts seeded alongside the old ways.
@@ -60,17 +74,12 @@ export function footpaths(wooded) {
     }
     for (let i = 0; i < rows.length; i += stride) {
       const x = rows[i], z = rows[i + 2]
-      const id = key(Math.floor(x / cell), Math.floor(z / cell))
-      const tile = drawn.get(id), pad = bare.get(id)
-      if (!tile && !pad) { keep(i); continue }
+      const k = Math.floor(x / cell), j = Math.floor(z / cell), known = k >= -half && k < half && j >= -half && j < half
+      if (known && !crossed[(k + half) * side + j + half]) { keep(i); continue }
+      const id = key(k, j)
       const crown = stride === 8 && (rows[i + 4] >= 8 || rows[i + 7] < 0)
       const margin = Math.min(.57, rows[i + 3] * (stride === 8 ? .7 : .36))
-      const under = s => {
-        const u = x - s.x, v = z - s.z
-        const t = clamp((u * s.dx + v * s.dz) * s.inv)
-        return (u - t * s.dx) ** 2 + (v - t * s.dz) ** 2 < (s.r * .82 + margin) ** 2
-      }
-      if (crown || !tile?.parts.some(under) && !pad?.parts.some(under)) keep(i)
+      if (crown || !under(drawn.get(id), x, z, margin) && !under(bare.get(id), x, z, margin)) keep(i)
     }
     rows.length = kept
   }

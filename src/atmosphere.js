@@ -272,6 +272,7 @@ export function outdoorMaterials(uniforms) {
     })
     // Models created on approach can register a shared material in advance.
     prepare(extra)
+    return field.map
   }
   return { prepare, finish }
 }
