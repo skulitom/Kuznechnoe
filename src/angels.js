@@ -10,12 +10,12 @@ const turns = [0, .5, -.5, 1, -1, 1.6, -1.6, 2.3, -2.3, PI]
 
 // Look down at untouched snow, fall over backwards and sweep the arms and legs.
 // Everybody sees it, and it stays until the snow melts.
-export function angelPlay({ s, player, soft = () => true, friends = () => [], guest = () => false, send = () => {}, ask = () => {}, empty = () => {}, sound = () => {}, puff = () => {}, reduced = false }) {
+export function angelPlay({ s, player, soft = () => true, friends = () => [], fires = () => [], guest = () => false, send = () => {}, ask = () => {}, empty = () => {}, sound = () => {}, puff = () => {}, reduced = false }) {
   // As with things on the ground, visiting a friend's world only swaps it in.
   const own = angelField(), shared = angelField()
   const field = () => guest() ? shared : own
-  let mine = null, phase = 0, goal = 0, falling = 0, pressed = false, told = 0
-  let known = '', found
+  let mine = null, phase = 0, goal = 0, falling = 0, pressed = false, told = 0, swishes = 0
+  let known = '', found, winter = s.season === 3
   const heard = new Map()
   s.sweep = s.aside = 0
 
@@ -47,14 +47,15 @@ export function angelPlay({ s, player, soft = () => true, friends = () => [], gu
       known = key
       found = room()
     }
-    if (found && !friends().some(p => [-.3, .5, 1.3].some(v => { const at = across(found.angel, 0, v); return hypot(p.x - at.x, p.z - at.z) < .85 }))) return found
+    // A friend or a campfire may have come since.
+    if (found && ![...friends(), ...fires()].some(p => [-.3, .5, 1.3].some(v => { const at = across(found.angel, 0, v); return hypot(p.x - at.x, p.z - at.z) < .85 }))) return found
   }
   function use(to = target()) {
     if (!to) return false
     empty()
     const { angel, y, exit } = to
     mine = { ...angel }
-    phase = s.sweep = s.aside = told = 0
+    phase = s.sweep = s.aside = told = swishes = 0
     // The first two strokes come by themselves.
     goal = 2
     falling = reduced ? .001 : fallTime
@@ -85,8 +86,10 @@ export function angelPlay({ s, player, soft = () => true, friends = () => [], gu
     if (!guest()) shared.clear()
     if (s.season !== 3) {
       own.clear()
-      shared.clear()
+      // Somebody who joins from summer hears of the angels before the winter.
+      if (winter) shared.clear()
     }
+    winter = s.season === 3
     listen()
     if (!s.seat?.snow || !mine) {
       if (mine && told) tell()
@@ -110,7 +113,11 @@ export function angelPlay({ s, player, soft = () => true, friends = () => [], gu
     phase = min(goal, phase + dt / strokeTime)
     s.sweep = (1 - cos(2 * PI * phase)) / 2
     const half = floor(2 * phase + .02), reach = Math.round(steps * s.sweep)
-    if (half !== before || phase - dt / strokeTime <= 0) sound('sweep', s)
+    // Once each way, but not when the arms are back and stop there.
+    if (half >= swishes && half < 2 * goal) {
+      swishes = half + 1
+      sound('sweep', s)
+    }
     const rub = min(strokes, half)
     if (reach > mine.arm || rub > mine.rub) {
       mine.arm = mine.leg = max(mine.arm, reach)

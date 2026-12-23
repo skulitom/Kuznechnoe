@@ -474,7 +474,7 @@ export function trailWalker(reduced = false, own = false) {
     const snap = !previous || Math.hypot(p.x - pos.x, p.z - pos.z, p.y - pos.y) > 7.5
     // Down in the snow they fall over backwards on the spot. The place of the
     // figure goes from the soles to the eyes, so it must not slide there.
-    const snowy = p.lying && p.sweep != null, turned = snowy !== !!(previous?.lying && previous.sweep != null)
+    const snowy = !!p.lying && p.sweep != null, turned = snowy !== (!!previous?.lying && previous.sweep != null)
     if (turned && !snap) rising = snowy ? 0 : .6
     fallen = !snowy ? 0 : snap && !own || instant || reduced ? 1 : Math.min(1, fallen + dt / .8)
     rising = Math.max(0, rising - dt)
