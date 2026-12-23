@@ -217,14 +217,11 @@ function counter(kit) {
   hook(-3.5, 1.47)
   rod(wall + 0.01, 1.22, -3.5, 0, 0.23, 0, 0.008, 0xe0592a)
   lathe(wall + 0.018, 1.17, -3.5, [[0.016, 0.06], [0.026, 0.05], [0.028, 0]], 0xe9e4d4, { segments: 12 })
-  // Floral board, kettle, hand blender, filter jug, bowl and detergent.
+  // Floral board, hand blender, filter jug, bowl and detergent. The kettle
+  // between them can be used, and is in teaView.js.
   box(wall + 0.02, 1.08, -4.04, 0.016, 0.31, 0.2, 0xd99a62, 0, 0, -0.06)
   face('roses', wall + 0.034, 1.08, -4.04, 0.185, 0.3, 1, 0)
   const top = 0.91
-  lathe(0.4, top, -3.95, [[0, 0.225], [0.05, 0.215], [0.058, 0.2], [0.065, 0.11], [0.085, 0.03], [0.085, 0]], 0xf6efd9)
-  rod(0.4, top + 0.19, -3.89, 0, 0.004, 0.055, 0.011, 0xf6efd9)
-  rod(0.4, top + 0.194, -3.835, 0, -0.13, 0.012, 0.011, 0xf6efd9)
-  rod(0.4, top + 0.17, -4.0, 0, 0.03, -0.035, 0.017, 0xf6efd9)
   lathe(0.24, top, -3.76, [[0.016, 0.34], [0.024, 0.32], [0.025, 0.2], [0.014, 0.17]], 0xf3f1ec, { segments: 14 })
   lathe(0.24, top, -3.76, [[0.0245, 0.27], [0.0275, 0.262], [0.0275, 0.232], [0.0245, 0.226]], 0x8c1f2b, { segments: 14 })
   lathe(0.24, top, -3.76, [[0.012, 0.17], [0.012, 0.03], [0.028, 0.02], [0.028, 0]], steel, { segments: 14 })

@@ -107,6 +107,7 @@ import { crackerPlay } from './crackers.js'
 import { eatTime, foragePlay, throwTime } from './forage.js'
 import { foodPlay } from './foodPlay.js'
 import { cookPlay } from './cooking.js'
+import { teaPlay } from './teaPlay.js'
 import { recipes } from './cookPlan.js'
 import { food, fromFire, isFood, isRest } from './foodPlan.js'
 import { dryBurs, findOrder, handful, isFind, mouthful } from './foragePlan.js'
@@ -226,6 +227,7 @@ let player,
   wild,
   meals,
   kitchen,
+  tea,
   campfire,
   fluff,
   outing,
@@ -1317,6 +1319,12 @@ function cook() {
   if (result === 'full') return refuse()
   belt.show(2400, result.taken ? { [result.taken]: 1 } : {})
 }
+function serveTea() {
+  const result = tea.use()
+  if (!result) return
+  dirty = true
+  if (result === 'full') return refuse()
+}
 function tend() {
   const result = campfire.use()
   if (!result) return
@@ -1493,6 +1501,10 @@ const providers = [
     return what && { kind: 'ware', what, off: 0 }
   },
   () => {
+    const what = tea?.target()
+    return what && { kind: 'tea', what, off: what.off }
+  },
+  () => {
     const what = !s.seat && kitchen?.target()
     return what && { kind: 'dish', what, off: 0 }
   },
@@ -1560,6 +1572,7 @@ function interact() {
   else if (kind === 'hearth') tend()
   else if (kind === 'ware') shop()
   else if (kind === 'dish') cook()
+  else if (kind === 'tea') serveTea()
   else if (kind === 'burs') takeOffBurs()
   else if (kind === 'snow') {
     if (!angels.use(what)) return
@@ -1601,11 +1614,11 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = offer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), seat = is('seat'), bar = is('bar'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy')
-  button.toggleAttribute('hidden', !here || !!world?.cats.petting)
+    dish = is('dish'), cuppa = is('tea'), seat = is('seat'), bar = is('bar'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy')
+  button.toggleAttribute('hidden', !here || cuppa?.act === 'wait' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!(bin || plant || burs || dish || hearth || pal || find || load))
+  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || hearth || pal || find || load))
   button.classList.toggle('buy', !!ware)
   button.classList.toggle('watching', action === 'tv' && world.tv.on)
   if (action === 'tv') button.title = tr('T · Выбрать видео на устройстве', 'T · Choose a video on this device')
@@ -1661,6 +1674,15 @@ function syncDoor() {
     const name = dish.ready ? tr('Взять ', 'Take ') + tr(...food(dish.dish).ask) : tr(...recipes.get(dish.dish).ask)
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(CookingPot, 17) + name
+  } else if (cuppa) {
+    const { act, who } = cuppa
+    const name = act === 'boil' ? tr('Поставить чайник', 'Put the kettle on')
+      : act === 'brew' ? tr('Заварить чай', 'Brew the tea')
+        : act === 'take' ? tr('Взять чай', 'Take the tea')
+          : act === 'wait' ? ''
+            : who?.me ? tr('Налить себе чаю', 'Pour yourself some tea')
+              : who ? tr('Налить чаю · ', 'Pour tea for ') + friends.nameOf(who.slot) : tr('Налить стакан чая', 'Pour a glass of tea')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Coffee, 17) + name
   } else if (bar) {
     const name = s.hang ? tr('Подтянуться', 'Pull up') + (bar.count ? ' · ' + bar.count : '') : tr('Повиснуть', 'Hang on')
     if (button.querySelector('span').textContent !== name)
@@ -2802,6 +2824,14 @@ async function start() {
   campfire = campfirePlay({ s, player, bag, fits: room, clear: world?.hearthSpot, drawn: groundSeen, hold: putInHand, sound: ambience.forage,
     guest: () => !!friends && !friends.schedulesBlasts, send: news => friends?.tellFire(news), ask: deed => friends.askFire(deed) })
   kitchen = cookPlay({ s, bag, fits: room, hold: putInHand, sound: ambience.forage })
+  tea = teaPlay({ s, bag, fits: room, offBy, sound: ambience.forage,
+    hold(id) {
+      putInHand(id)
+      belt.show(2400, { [id]: 1 })
+    },
+    friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
+    send: text => friends?.tellTea(text), ask: text => friends.askTea(text),
+    treated: slot => tell(friends.nameOf(slot) + tr(' налил вам чаю', ' poured you some tea'), 2300) })
   heavy = heavyPlay({ s, player, reduced, friends: () => friends?.others ?? [], guest: () => !!friends && !friends.schedulesBlasts,
     empty: () => putInHand(null), sound: ambience.forage, fires: campfire.around, feed: campfire.feed })
   const underfoot = footing(data), softly = new Set(['grass', 'leaves', 'litter', 'earth', 'sand', 'bog'])
@@ -2853,6 +2883,7 @@ async function start() {
     fires: () => campfire,
     heavy: () => heavy,
     angels: () => angels,
+    tea: () => tea,
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
@@ -2948,6 +2979,7 @@ async function start() {
     if (heavy.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (angels.step(dt)) dirty = true
     if (kitchen.step(dt) && s.mode === 'walk') dirty = true
+    if (tea.step(dt) && s.mode === 'walk') dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (world?.sloshing && s.mode === 'walk') dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -3070,6 +3102,7 @@ async function start() {
         forage: { ...wild.status(), ...fluff.status() },
         food: meals.status(),
         kitchen: kitchen.status(),
+        tea: tea.status(),
         campfire: campfire.status(),
         toss: tosses.status(),
         pointing: points.status(),

@@ -1450,6 +1450,63 @@ test('a thrown thing flies for everybody and goes to whoever picks it up first',
   assert.equal(host.drops.size, 79)
 })
 
+test('the host makes the tea for everybody, and guests only ask', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter(), asked = []
+  peer.open = true
+  peer.destroy = () => peer.emit('close')
+  let ticket, willing = true
+  const host = walkParty({
+    makePeer: () => peer, changed: (_, key) => { ticket = key }, sample: () => base, receive() {},
+    onTea: (text, from, slot) => { asked.push([text, from.x, slot]); return willing }, teaNow: () => '32 0 00000',
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const join = () => {
+    const c = connection()
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', 'tea boil')
+    c.emit('data', JSON.stringify(base))
+    return c
+  }
+  const poured = c => c.out.filter(m => m.startsWith('tea '))
+  const a = join(), b = join()
+  assert.deepEqual(asked, [], 'nobody asks before they are here')
+  for (const c of [a, b]) assert.deepEqual(poured(c), ['tea 32 0 00000'], 'a latecomer finds the kettle on')
+  a.emit('data', 'tea boil')
+  b.emit('data', 'tea pour 2')
+  assert.deepEqual(asked, [['boil', base.x, 1], ['pour 2', base.x, 2]])
+  host.tellTea('- 5 00400 2 pour 2')
+  for (const c of [a, b]) assert.equal(poured(c).at(-1), 'tea - 5 00400 2 pour 2')
+  asked.length = 0
+  for (let i = 0; i < 40; i++) a.emit('data', 'tea take 2')
+  assert.ok(asked.length < 40 && asked.length > 3, 'nobody can empty the table in a blink')
+  assert.ok(!host.askTea('boil'), 'the host does not ask')
+})
+
+test('a guest hears about the tea from the host alone', t => {
+  const peer = new EventEmitter(), c = connection(), heard = []
+  peer.connect = () => c
+  peer.destroy = () => peer.emit('close')
+  const guest = walkParty({ makePeer: () => peer, changed() {}, receive() {}, sample: () => base, onTea: (text, from) => heard.push([text, from]), teaNow: () => '- 0 00000' })
+  t.after(() => guest.leave())
+  assert.ok(!guest.askTea('boil'))
+  guest.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  c.emit('data', JSON.stringify(base))
+  c.emit('data', 'tea - 6 00000 0 brew')
+  assert.deepEqual(heard, [['- 6 00000 0 brew', undefined]])
+  assert.ok(guest.askTea('pour 1'))
+  assert.equal(c.out.at(-1), 'tea pour 1')
+  const sent = c.out.length
+  guest.tellTea('- 6 44444')
+  assert.equal(c.out.length, sent, 'a guest cannot fill the glasses of others')
+})
+
 test('a guest sees their own throw at once and gets it back if it was refused', t => {
   const peer = new EventEmitter(), c = connection(), returned = []
   peer.connect = () => c

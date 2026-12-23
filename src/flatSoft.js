@@ -21,7 +21,8 @@ export function softShapes({ sheet, print, rod, oval }) {
     const i = max(1, steps.findIndex(([h]) => h >= up - 1e-6)), [a, p] = steps[i - 1], [b, q] = steps[i]
     return p + ((q - p) * (up - a)) / (b - a)
   }
-  // A bent pipe or hose through a list of points.
+  // A bent pipe or hose through a list of points. A spout has a radius for
+  // each of them.
   function tube(points, r, color, { segments = 9, metal } = {}) {
     const unit = v => { const l = hypot(...v) || 1; return v.map(q => q / l) }
     const cross = ([a, b, c], [p, q, s]) => [b * s - c * q, c * p - a * s, a * q - b * p]
@@ -37,7 +38,7 @@ export function softShapes({ sheet, print, rod, oval }) {
       tones.push(Array.from({ length: segments + 1 }, (_, j) => shine(side[1] * cos((j * 2 * PI) / segments) + over[1] * sin((j * 2 * PI) / segments))))
       return Array.from({ length: segments + 1 }, (_, j) => {
         const q = (j * 2 * PI) / segments
-        return [x, y, d].map((v, k) => v + r * (side[k] * cos(q) + over[k] * sin(q)))
+        return [x, y, d].map((v, k) => v + (r[i] ?? r) * (side[k] * cos(q) + over[k] * sin(q)))
       })
     })
     sheet(glaze, rows, { color, closed: true, shade: metal && ((i, j) => tones[i][j]) })

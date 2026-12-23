@@ -13,6 +13,7 @@ import { prints, textiles } from './flatTextiles.js'
 import { tiles, wetPatterns } from './flatTiles.js'
 import { tvCabinet } from './tvCabinet.js'
 import { flatWindows, pane, rearWindow } from './flatWindows.js'
+import { teaThings } from './teaView.js'
 
 const enamel = 0xfff7df, brass = 0xd69a45, iron = 0x393334, skirting = 0xb27c4c, dark = 0x583126,
   birch = 0xc18851, plaster = 0xefe1bb, steel = 0xa5adae
@@ -571,9 +572,10 @@ export function apartment(root, surface, patterns = flatPatterns(surface)) {
   toilet(kit)
   kit.finish()
   const showWindows = flatWindows(root, group => fittings(group, maps, lights), kit.veils)
+  const showTea = teaThings(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
   const tree = new T.Group(), ficus = new T.Group()
   root.add(tree, ficus)
-  function update(state) {
+  function update(state, time = 0) {
     tree.visible = state.season === 3
     ficus.visible = !tree.visible
     const corner = tree.visible ? tree : ficus
@@ -584,6 +586,7 @@ export function apartment(root, surface, patterns = flatPatterns(surface)) {
       plants.finish()
     }
     showWindows(state)
+    if (state.tea) showTea(state.tea, time)
     lights.flatDay.value = { night: 0, evening: 0.36, morning: 0.67 }[state.timeOfDay] ?? 1
   }
   return update

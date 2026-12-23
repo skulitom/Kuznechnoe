@@ -57,8 +57,10 @@ function table(kit) {
   cover(kit, 'checks', x, 0.7525, d, w, long, 0.2, 0.4)
   cover(kit, 'clouds', x, 0.7575, d, w + 0.004, long + 0.004, 0.026, 0.5)
 
-  // At the window end: three tiers of fruit, a carafe, the porcelain teapot
-  // and sugar bowl. Then white bowls, biscuits and the striped mug.
+  // At the window end: three tiers of fruit, a carafe and the sugar bowl of
+  // the porcelain set. Its teapot can be used, and is in teaView.js. Then white
+  // bowls, biscuits and the striped mug, leaving the middle free for
+  // glasses of tea.
   const top = 0.758
   const [fx, fd] = [x + 0.17, d - 0.2]
   cylinder(fx, top + 0.17, fd, 0.005, 0.34, steel)
@@ -67,16 +69,11 @@ function table(kit) {
     for (let i = 0; i < n; i++) oval(fx + reach * cos(i * 6.283 / n + h * 9), top + h + 0.038, fd + reach * sin(i * 6.283 / n + h * 9), 0.036, 0.034, 0.036, list[i % list.length])
   }
   oval(fx, top + 0.35, fd, 0.012, 0.012, 0.012, steel)
-  const [cx, cd] = [x - 0.03, d - 0.36]
+  const [cx, cd] = [x + 0.04, d - 0.36]
   lathe(cx, top, cd, [[0.036, 0.27], [0.024, 0.225], [0.03, 0.19], [0.062, 0.1], [0.064, 0.05], [0.05, 0]], 0xd9e8ec, { glass: true })
   lathe(cx, top, cd, [[0.038, 0.276], [0.038, 0.262]], 0x3a3a38)
   const posy = (u, y, v, r) => { for (let i = 0; i < 8; i++) oval(u + r * sin(i * 0.8), y + 0.011 * (i % 3 - 1), v + r * cos(i * 0.8), 0.011, 0.009, 0.011, [0xc65b6a, 0x7c9a57, 0x8d6aa0][i % 3]) }
-  const [tx, td] = [x - 0.02, d - 0.18], china = 0xf5f1e6
-  lathe(tx, top, td, [[0, 0.155], [0.012, 0.15], [0.01, 0.135], [0.04, 0.125], [0.075, 0.08], [0.066, 0.025], [0.045, 0]], china)
-  rod(tx - 0.07, top + 0.055, td, -0.06, 0.06, 0, 0.012, china)
-  rod(tx + 0.065, top + 0.1, td, 0.04, -0.03, 0, 0.007, china)
-  rod(tx + 0.105, top + 0.07, td, -0.035, -0.035, 0, 0.007, china)
-  posy(tx, top + 0.078, td, 0.073)
+  const china = 0xf5f1e6
   const [ux, ud] = [x + 0.09, d - 0.02]
   lathe(ux, top, ud, [[0, 0.115], [0.01, 0.11], [0.008, 0.1], [0.034, 0.09], [0.052, 0.055], [0.046, 0.018], [0.034, 0]], china)
   posy(ux, top + 0.054, ud, 0.05)
@@ -87,7 +84,7 @@ function table(kit) {
   rod(mx - 0.037, top + 0.074, md, -0.026, -0.008, 0, 0.006, 0x2c4a78)
   rod(mx - 0.063, top + 0.066, md, 0.026, -0.036, 0, 0.006, 0x2c4a78)
   for (const [u, v, k] of [[x - 0.2, d - 0.28, 1], [x + 0.2, d + 0.08, 0.86]]) lathe(u, top, v, [[0.062 * k, 0.042], [0.057 * k, 0.042], [0.032 * k, 0.008], [0, 0.006]], 0xf6f5f0)
-  const [bx, bd] = [x - 0.04, d + 0.2]
+  const [bx, bd] = [x + 0.19, d + 0.285]
   lathe(bx, top, bd, [[0.095, 0.02], [0.06, 0.004], [0, 0.004]], 0xeef1f0)
   for (let i = 0; i < 6; i++) oval(bx + 0.042 * cos(i * 1.05), top + 0.018 + 0.006 * (i % 2), bd + 0.042 * sin(i * 1.05), 0.026, 0.009, 0.026, i % 2 ? 0xc98b4a : 0xa4632f)
 }

@@ -1,0 +1,154 @@
+import * as T from 'three'
+import { steamer } from './kitchenSpace.js'
+import { boilTime, full, hot, kettleAt, places, spans, steaming, tableTop, teapotAt, worktop } from './teaPlan.js'
+
+const { sin, cos, min, max, atan2, PI } = Math
+const china = 0xf5f1e6, enamel = 0xf6efd9, black = 0x3b3c40, silver = 0xb9bdc0, half = PI / 2
+
+// The porcelain teapot of the set, with its spout towards the couch by the
+// window. Everything is drawn where it stands, for the light of the room.
+const [tx, td] = teapotAt, [kx, kd] = kettleAt, table = tableTop, bench = worktop
+function drawPot({ lathe, tube, oval }) {
+  lathe(tx, table, td, [[0.031, 0.126], [0.04, 0.121], [0.06, 0.104], [0.0745, 0.08], [0.0755, 0.054], [0.066, 0.025], [0.05, 0.006], [0.045, 0]], china, { segments: 32 })
+  tube([[tx - 0.058, table + 0.045, td], [tx - 0.084, table + 0.056, td], [tx - 0.099, table + 0.078, td], [tx - 0.113, table + 0.104, td], [tx - 0.136, table + 0.122, td]], [0.017, 0.0145, 0.0115, 0.009, 0.0075], china, { segments: 12 })
+  tube([[tx + 0.06, table + 0.1, td], [tx + 0.082, table + 0.11, td], [tx + 0.104, table + 0.105, td], [tx + 0.115, table + 0.083, td], [tx + 0.105, table + 0.057, td], [tx + 0.07, table + 0.036, td]], 0.0062, china, { segments: 10 })
+  for (let i = 0; i < 10; i++) oval(tx + 0.0745 * sin(i * 0.628 + 0.3), table + 0.078 + 0.011 * (i % 3 - 1), td + 0.0745 * cos(i * 0.628 + 0.3), 0.011, 0.009, 0.011, [0xc65b6a, 0x7c9a57, 0x8d6aa0][i % 3])
+}
+function drawLid({ lathe }) {
+  lathe(tx, table, td, [[0, 0.161], [0.011, 0.157], [0.0125, 0.151], [0.007, 0.145], [0.012, 0.141], [0.03, 0.135], [0.0385, 0.127], [0.036, 0.122], [0, 0.122]], china, { segments: 28 })
+  lathe(tx, table, td, [[0.0392, 0.1285], [0.0392, 0.1262]], 0xc9a24e, { segments: 28 })
+}
+const tip = new T.Vector3(-0.136, 0.122, 0)
+
+// The cordless kettle, and the stand it goes back to.
+function drawKettle({ lathe, tube }) {
+  lathe(kx, bench, kd, [[0, 0.225], [0.03, 0.221], [0.05, 0.212], [0.057, 0.196], [0.065, 0.11], [0.082, 0.032], [0.085, 0.022], [0.084, 0.012], [0, 0.012]], enamel, { segments: 32 })
+  lathe(kx, bench, kd, [[0, 0.235], [0.012, 0.232], [0.012, 0.218]], black, { segments: 14 })
+  tube([[kx, bench + 0.163, kd - 0.046], [kx, bench + 0.18, kd - 0.064], [kx, bench + 0.202, kd - 0.084]], [0.021, 0.017, 0.012], enamel, { segments: 12 })
+  tube([[kx, bench + 0.192, kd + 0.048], [kx, bench + 0.2, kd + 0.08], [kx, bench + 0.192, kd + 0.108], [kx, bench + 0.16, kd + 0.12], [kx, bench + 0.1, kd + 0.116], [kx, bench + 0.064, kd + 0.098], [kx, bench + 0.056, kd + 0.074]], 0.0098, enamel, { segments: 10 })
+}
+function drawStand({ lathe }) {
+  lathe(kx, bench, kd, [[0, 0.012], [0.08, 0.012], [0.087, 0.008], [0.088, 0]], black, { segments: 32 })
+}
+const lip = new T.Vector3(0, 0.206, 0.087)
+
+// A glass in its holder, the same as in the hand. The one there is lit by the
+// sky, and would be black on a table under the lamp. Its handle is to the
+// right of whoever sits at that place.
+const handles = [2.6, -0.6, -2, 1.1, 2.9]
+const drawGlass = i => ({ lathe, tube, rod }) => {
+  const [x, d] = places[i], on = (a, y, out) => [x + out * sin(a), table + y, d - out * cos(a)]
+  lathe(x, table, d, [[0.0345, 0.115], [0.0338, 0.06], [0.03, 0.008], [0, 0.007]], 0xdcebe9, { glass: true, segments: 28 })
+  lathe(x, table, d, [[0.0348, 0.1155], [0.0348, 0.1135]], 0xeef4f2, { glass: true, segments: 28 })
+  lathe(x, table, d, [[0.0355, 0.014], [0.0365, 0.006], [0.0385, 0.004], [0.036, 0]], silver, { segments: 28 })
+  lathe(x, table, d, [[0.0362, 0.061], [0.0368, 0.058], [0.036, 0.052]], silver, { segments: 28 })
+  for (let k = 0; k < 16; k++) for (const lean of [-1, 1]) {
+    const [a, b] = [on(k * PI / 8, 0.012, 0.0356), on((k + lean) * PI / 8, 0.054, 0.0364)]
+    rod(...a, ...b.map((v, j) => v - a[j]), 0.0009, 0x9da2a6)
+  }
+  tube([[0.056, 0.036], [0.064, 0.05], [0.058, 0.063], [0.042, 0.066], [0.022, 0.056], [0.011, 0.036]].map(([y, out]) => on(3.7 + handles[i], y, out)), 0.0027, silver, { segments: 7, metal: true })
+}
+const drawTea = i => ({ lathe }) => lathe(places[i][0], table, places[i][1], [[0, 0.1], [0.0325, 0.1], [0.0318, 0.06], [0.0282, 0.0085], [0, 0.0085]], 0x782a08, { segments: 28 })
+
+const ease = (v, a, b) => T.MathUtils.smoothstep(v, a, b)
+const at = ([x, d], y) => new T.Vector3(x, y, -d)
+const above = (to, { x, y, z }, up) => to.set(x, y + up, z)
+const home = { kettle: at(kettleAt, worktop), pot: at(teapotAt, tableTop) }
+const spout = new T.Vector3(), rim = new T.Vector3(), turned = new T.Vector3()
+
+// Moves a vessel from its place until its mouth is over `over`, and tips it.
+function tilt(vessel, from, mouth, over, { go, tip: lean, yaw, axis, angle, arc }) {
+  vessel.rotation.set(0, yaw * go, 0)
+  vessel.rotation[axis] = angle * lean
+  turned.copy(mouth).applyEuler(vessel.rotation)
+  vessel.position.copy(from).lerp(turned.negate().add(over), go)
+  vessel.position.y += arc * sin(PI * go)
+}
+function stream(jet, on, from, low) {
+  jet.visible = !!on
+  if (!on) return
+  jet.position.copy(from)
+  jet.scale.y = max(0.01, from.y - low)
+}
+
+// The tea things in the kitchen, as everybody on the walk left them. `draw`
+// makes the fittings of the flat inside a group.
+export function teaThings(root, draw) {
+  // A piece drawn at its place, in a group that turns about its foot.
+  function piece(paint, foot) {
+    const moving = new T.Group(), inner = new T.Group(), kit = draw(inner)
+    paint(kit)
+    kit.finish()
+    inner.position.copy(foot).negate()
+    moving.rotation.order = 'YXZ'
+    moving.position.copy(foot)
+    moving.add(inner)
+    return moving
+  }
+  const teapot = piece(drawPot, home.pot), lid = piece(drawLid, home.pot), jug = piece(drawKettle, home.kettle), stand = piece(drawStand, home.kettle)
+  lid.position.set(0, 0, 0)
+  teapot.add(lid)
+  const lamp = piece(({ oval }) => oval(kx + 0.086, bench + 0.008, kd, 0.006, 0.006, 0.006, 0xff7a2a), home.kettle)
+  lamp.visible = false
+  root.add(teapot, jug, stand, lamp)
+  const puffs = steamer(root, false, places.length + 2), glasses = places.map(() => null)
+  let jets, look = 0, steamed = false
+  function pour() {
+    const jet = (color, opacity) => {
+      const mesh = new T.Mesh(new T.CylinderGeometry(0.0026, 0.0034, 1, 8).translate(0, -0.5, 0), new T.MeshBasicMaterial({ color, opacity, transparent: true }))
+      root.add(mesh)
+      return mesh
+    }
+    return { water: jet(0xe6f1f4, 0.6), brew: jet(0x9c3d0a, 0.88) }
+  }
+  function glassAt(i) {
+    const foot = at(places[i], tableTop + 0.001), stood = piece(drawGlass(i), foot), drink = piece(drawTea(i), foot)
+    drink.position.set(0, 0, 0)
+    stood.add(drink)
+    root.add(stood)
+    return { stood, drink }
+  }
+  return (tea, time) => {
+    const { act } = tea, span = act && spans[act.act], age = act?.age ?? 0, steam = []
+    const flowing = span && age > span.flow[0] && age < span.flow[1], run = span ? ease(age, ...span.flow) : 0
+    if (act) jets ??= pour()
+
+    // The kettle comes over to the table, fills the pot and goes back.
+    const filling = act?.act === 'brew'
+    above(spout, home.pot, 0.245)
+    tilt(jug, home.kettle, lip, spout, { go: filling ? ease(age, 0, 0.85) * (1 - ease(age, 2.45, span.time)) : 0, tip: filling ? ease(age, 0.75, 1.05) * (1 - ease(age, 2.2, 2.5)) : 0, yaw: half, axis: 'x', angle: 0.8, arc: 0.22 })
+    const aside = filling ? ease(age, 0.35, 0.7) * (1 - ease(age, 2.5, 2.9)) : 0
+    lid.position.set(0.05 * aside, 0.06 * sin(PI * aside) + 0.035 * aside, -0.115 * aside)
+    lamp.visible = tea.boil !== null && !hot(tea)
+
+    // The pot goes to one glass at a time.
+    const pouring = act?.act === 'pour', cup = pouring ? at(places[act.place], tableTop) : home.pot
+    if (pouring) look = atan2(cup.z - home.pot.z, home.pot.x - cup.x)
+    above(rim, cup, 0.17)
+    tilt(teapot, home.pot, tip, rim, { go: pouring ? ease(age, 0, 0.5) * (1 - ease(age, 1.45, span.time)) : 0, tip: pouring ? ease(age, 0.35, 0.62) * (1 - ease(age, 1.32, 1.56)) : 0, yaw: look, axis: 'z', angle: 0.72, arc: 0.05 })
+    if (jets) {
+      stream(jets.water, filling && flowing, spout, tableTop + 0.06 + 0.05 * run)
+      stream(jets.brew, pouring && flowing, rim, tableTop + 0.012 + 0.08 * run)
+    }
+
+    tea.cups.forEach((some, i) => {
+      if (!some) {
+        if (glasses[i]) glasses[i].stood.visible = false
+        return
+      }
+      const { stood, drink } = glasses[i] ??= glassAt(i), now = pouring && act.place === i
+      stood.visible = true
+      stood.scale.setScalar(now ? 0.4 + 0.6 * ease(age, 0, 0.25) : 1)
+      drink.scale.y = max(0.01, (now ? run : 1) * some / full)
+      const warm = now ? run : min(1, (steaming - tea.since[i]) / 40)
+      if (warm > 0) steam.push({ from: [places[i][0], tableTop + 0.11, -places[i][1]], strong: 0.85 * warm, wide: 0.6 })
+    })
+    if (tea.boil !== null) {
+      const heat = tea.boil < boilTime ? ease(tea.boil, 1, boilTime) : max(0.35, 1 - (tea.boil - boilTime) / 40)
+      steam.push({ from: [home.kettle.x, home.kettle.y + 0.215, home.kettle.z + 0.08], strong: 1.7 * heat, wide: 1.25 })
+    }
+    if (tea.pot && !pouring && tea.brewed < steaming) steam.push({ from: [home.pot.x - 0.13, home.pot.y + 0.125, home.pot.z], strong: 0.7 * min(1, (steaming - tea.brewed) / 40), wide: 0.5 })
+    if (steam.length || steamed) puffs(steam, time)
+    steamed = steam.length > 0
+  }
+}

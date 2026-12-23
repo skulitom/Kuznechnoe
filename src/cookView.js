@@ -5,8 +5,7 @@ import { cooking } from './dishModel.js'
 import { food } from './foodPlan.js'
 import { foodModel } from './foodModel.js'
 import { gloss, merge, part, plain, solid } from './foodParts.js'
-import { flatDepth, flatStep } from './flatPlan.js'
-import { halfWidth, rise, stairBay } from './stairPlan.js'
+import { kitchenSpace, steamer } from './kitchenSpace.js'
 
 const [x, d] = stove, [kettleX, kettleD] = jug
 // The front right ring for your own pot, and the back ones for friends.
@@ -21,26 +20,11 @@ const enamel = () => {
     ear(1), ear(-1),
   ])
 }
-function softDot() {
-  const n = 32, data = new Uint8Array(n * n * 4)
-  for (let i = 0; i < n * n; i++) {
-    const r = Math.hypot(i % n - 15.5, Math.floor(i / n) - 15.5) / 15.5
-    data.set([255, 255, 255, 255 * Math.max(0, 1 - r) ** 1.6], i * 4)
-  }
-  const map = new T.DataTexture(data, n, n)
-  map.magFilter = map.minFilter = T.LinearFilter
-  map.needsUpdate = true
-  return map
-}
 
 // What is on the cooker at grandma's: your own pot, and those of friends.
 export function cookView(scene, reduced) {
-  const flat = new T.Group(), kitchen = new T.Group(), shown = []
-  let steam, pot
-  flat.position.set(stairBay.x, stairBay.sill, stairBay.z)
-  flat.rotation.y = -stairBay.angle
-  kitchen.position.set(halfWidth, flatStep * rise, -flatDepth)
-  flat.add(kitchen)
+  const { flat, kitchen } = kitchenSpace(), shown = [], puffs = steamer(kitchen, reduced, rings.length)
+  let pot
   const middle = new T.Vector3(x, 1, -d)
 
   function furnish(dish, slot) {
@@ -69,25 +53,6 @@ export function cookView(scene, reduced) {
     }
     kitchen.add(group)
     return { dish, on, group, inside, fill, mouth, since: 0 }
-  }
-  function puffs(list, time) {
-    if (!steam) {
-      const map = softDot()
-      steam = Array.from({ length: 18 }, () => {
-        const puff = new T.Sprite(new T.SpriteMaterial({ map, color: 0xf3efe6, transparent: true, opacity: 0, depthWrite: false }))
-        kitchen.add(puff)
-        return puff
-      })
-    }
-    let i = 0
-    for (const { from: [a, b, c], strong } of list) for (let k = 0; k < 6 && i < steam.length; k++, i++) {
-      const f = reduced ? (k + .5) / 6 : (time * .42 + k / 6 + a) % 1, sway = Math.sin(k * 2.4 + 5 * f + (reduced ? 0 : time * .3))
-      steam[i].visible = true
-      steam[i].position.set(a + .022 * sway * (.4 + f), b + .24 * f, c + .018 * Math.cos(k * 3.1 + 4 * f) * (.4 + f))
-      steam[i].scale.setScalar(.055 + .12 * f)
-      steam[i].material.opacity = strong * .44 * Math.sin(Math.PI * f) ** 1.2
-    }
-    for (; i < steam.length; i++) steam[i].visible = false
   }
   return (mine, others, eye, time) => {
     const pots = [mine, ...(others ?? []).map(p => p.pot).filter(Boolean)].slice(0, rings.length)

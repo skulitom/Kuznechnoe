@@ -688,7 +688,7 @@ export async function createWorld(canvas, townData, progress) {
     updateGrocer(camera.position, state)
     updateShops(camera.position, state)
     updatePower?.(state)
-    updateStairs(camera.position, state)
+    updateStairs(camera.position, state, reduced ? 0 : time)
     showNotes(state)
     if (state.heavy) showHeavy(state.heavy, time, mode === 'walk' ? camera.position : null, state.ladder)
     showGrasp(mode === 'walk' && heavy?.hands(state), camera, slot)

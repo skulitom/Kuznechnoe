@@ -234,7 +234,7 @@ const patience = 90000
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onDoor, onDoors, doorsNow, onCats }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onTea, teaNow, onDoor, onDoors, doorsNow, onCats }) {
   let room = null
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
@@ -458,6 +458,15 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           conn.send(done ? 'fire yes' : 'fire no')
           return
         }
+        // Something to do with the kettle, the teapot or a glass at the table. The
+        // host does it for them, or lets it be.
+        if (host && link.ready && data.startsWith('tea ')) {
+          const now = Date.now()
+          link.pours = Math.min(6, (link.pours ?? 6) + (now - (link.poured ?? now)) * .004)
+          link.poured = now
+          if (link.pours >= 1 && onTea?.(data.slice(4), JSON.parse(link.pose), link.id)) link.pours--
+          return
+        }
         if (host && link.ready && /^take [1-9]\d{0,9}$/.test(data)) {
           const id = Number(data.slice(5))
           const item = local.get(id), pose = JSON.parse(link.pose)
@@ -471,6 +480,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             return
           }
           if (data.startsWith('fire ')) return void onFire?.(data.slice(5))
+          if (data.startsWith('tea ')) return void onTea?.(data.slice(4))
           if (data === 'back') {
             const lost = r.flying.shift()
             if (lost && r.items.delete(-lost.s - 1)) onReturn?.(lost)
@@ -766,6 +776,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           for (const news of fireNews?.() ?? []) conn.send('fire ' + news)
           for (const text of angelNews?.() ?? []) conn.send('angel ' + text)
           if (doorsNow) conn.send('doors ' + doorsNow())
+          if (teaNow) conn.send('tea ' + teaNow())
         }
         receive(pose, !host && first && !r.back, source)
         if (first && !host) pump()
@@ -1018,6 +1029,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     tellAngel(text) {
       if (room?.host) broadcast('angel ' + text, 0, true)
     },
+    // Tea in the kitchen goes the same way.
+    tellTea(text) {
+      if (room?.host) broadcast('tea ' + text, 0, true)
+    },
+    askTea: text => !!room && !room.host && request('tea ' + text),
     askAngel: text => !!room && !room.host && request('angel ' + text),
     get drops() { return room?.items ?? local },
     dropRocket(point) {

@@ -693,7 +693,7 @@ export function stairwell(scene, surface, preparePatterns = false) {
     for (const season of [3, 1]) updateFlat({ season })
     return flat
   }
-  function update(eye, state) {
+  function update(eye, state, time) {
     lamp.value = state.timeOfDay === 'night' ? 1 : state.timeOfDay === 'evening' ? 0.27 : 0
     door.rotation.y = stairDoor.rotation(state)
     const dist = eye.distanceToSquared(root.position)
@@ -706,7 +706,7 @@ export function stairwell(scene, surface, preparePatterns = false) {
     if (distant.visible) tint.color.setHex(state.timeOfDay === 'night' || state.timeOfDay === 'evening' ? 0xffd09a : 0x809399)
     if (flat.visible) {
       furnish()
-      updateFlat(state)
+      updateFlat(state, time)
     }
   }
   return Object.assign(update, { furnish })
