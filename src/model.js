@@ -119,6 +119,9 @@ import { isShkolnayaHouse, onShkolnayaFloor, onShkolnayaPlots, schoolHouse } fro
 import { outskirtWoods } from './outskirtWoods.js'
 import { almazRoad, almazStreet } from './almaz.js'
 import { isAlmazHouse, markHouse, onAlmazFloor, onAlmazPlots } from './almazPlan.js'
+import { gardenRoad, gardenStreets } from './gardenStreets.js'
+import { isGardenStreetHouse, lakeLevel, onGardenFloor, onGardenStreets } from './gardenStreetsPlan.js'
+import { oldSouth } from './outskirts.js'
 import { southRoadside } from './southRoad.js'
 import { isRoadHouse, smoothTar } from './southRoadPlan.js'
 import { molodyozhnayaFences, molodyozhnayaRoad, molodyozhnayaStreet } from './molodyozhnayaStreet.js'
@@ -333,7 +336,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       return
     if (
       kind === 'kindergarten' ||
-      plots.has(id) || isLaneHouse(id) || isLakeHouse(id) || isLadozhskayaHouse(id) || isShkolnayaHouse(id) || isAlmazHouse(id) || isRoadHouse(id) ||
+      plots.has(id) || isLaneHouse(id) || isLakeHouse(id) || isLadozhskayaHouse(id) || isShkolnayaHouse(id) || isAlmazHouse(id) || isGardenStreetHouse(id) || isRoadHouse(id) ||
       isGarage(id) ||
       id === shopId ||
       id === bathId ||
@@ -805,7 +808,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     if (zelyonayaRoad(line, name, w, { strip, gravel, footway, boulder })) continue
     if (zaozyornayaRoad(line, name, w, { strip, gravel, footway, asphalt, boulder })) continue
     if (ladozhskayaRoad(line, name, w, { strip, asphalt, gravel })) continue
-    if (shkolnayaRoad(line, w, { strip, asphalt, gravel, roads }) || almazRoad(line, { strip, gravel })) continue
+    if (shkolnayaRoad(line, w, { strip, asphalt, gravel, roads }) || almazRoad(line, { strip, gravel }) || gardenRoad(line, { strip, gravel })) continue
     if (schoolDrive(line, w, { strip, asphalt, roads })) continue
     if (courtRoad(line, w, { strip, asphalt, stationRoad, footway, gravel, roads, apron, H })) continue
     // The service drive turns into the gravel apron behind Solnishko.
@@ -1442,6 +1445,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   const hasOutskirts = data.buildings.some(([id]) => id === schoolHouse)
   if (hasOutskirts) shkolnayaStreet({ H, V, frame, rod, cable, solid, tops, strip, gravel, asphalt, roads, plants, petals, garageBatches, roadLookup, Batch, surface, scene, boulder })
   if (data.buildings.some(([id]) => id === markHouse)) almazStreet({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, surface, scene })
+  if (data.buildings.some(([id]) => id === markHouse)) gardenStreets({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, surface, scene })
   southRoadside({ data, frame, H, V, scene, rod, cable, solid, tops, plants, petals, surface, season, Batch, garageBatches, strip, gravel, roads, boulder })
   stationPlots({ frame, H, brick: redWalls, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
   if (data.buildings.some(([id]) => id === bendHouseId))
@@ -1454,7 +1458,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   sheets.finish(scene, assets, season)
   forestShoulders({ scene, H: shoreHeight, plants, roads: data.roads, Batch, assets, frame, rod, cable })
   lakeWoods({ H, data, plants, rod, frame })
-  if (hasOutskirts) outskirtWoods({ H, plants, clear: (x, z, margin) => !roadLookup.blocked(x, z, null, margin) && !onShkolnayaPlots(x, z) && !onShkolnayaFloor(x, z, margin) && !onAlmazPlots(x, z) && !onAlmazFloor(x, z, margin) })
+  if (hasOutskirts) outskirtWoods({ H, plants, clear: (x, z, margin) => !roadLookup.blocked(x, z, null, margin) && !onShkolnayaPlots(x, z) && !onShkolnayaFloor(x, z, margin) && !onAlmazPlots(x, z) && !onAlmazFloor(x, z, margin) && !onGardenStreets(x, z) && !onGardenFloor(x, z, margin) && (z < oldSouth || x < 1740 || H(x, z) > lakeLevel + .14) })
   walks.draw({ scene, H, Batch, assets, season })
   await breathe()
   const joins = paths.junctions(edges.paved)

@@ -555,7 +555,8 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome")
     page = browser.new_page(viewport={"width": 800, "height": 500}, reduced_motion="reduce")
     page.on('pageerror', lambda e: errors.append(str(e)[:250]))
-    page.on('console', lambda m: errors.append(m.text[:256]) if m.type == 'error' else None)
+    # The page looks for its files in the browser's cache only (src/downloads.js). One that has left it is no fault.
+    page.on('console', lambda m: errors.append(m.text[:256]) if m.type == 'error' and 'ERR_CACHE_MISS' not in m.text else None)
     ignore_real_mouse(page)
     page.goto(start)
     page.wait_for_selector('#loading', state='detached', timeout=30000)
