@@ -147,7 +147,8 @@ export class LastingLink extends Emitter {
     const { road, speed } = this
     if (road) {
       if (this.#owes && (now - this.#owes) * speed > (road.kind === 'direct' ? 700 : 350)) road.wake(this)
-      if (road.kind === 'server' && !this.silent && this.#again === this.#sent.length && this.#sent.length && (now - this.#sent[0].at) * speed > 1500) this.resend()
+      // A direct link should bring everything, but does not after some cuts.
+      if (!this.silent && this.#again === this.#sent.length && this.#sent.length && (now - this.#sent[0].at) * speed > (road.kind === 'direct' ? 3000 : 1500)) this.resend()
       if ((now - Math.max(this.heard, this.asked ?? 0)) * speed > 2300) {
         this.asked = now
         road.ask(this)

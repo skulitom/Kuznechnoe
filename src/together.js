@@ -494,7 +494,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
       const roster = [party.slot, ...others.map(p => p.slot)].sort().map(slot => {
         const me = slot === party.slot
         const who = me ? tr('Вы', 'You') : playerName(slot)
-        const role = [slot === 0 && tr('Ведущий', 'Host'), !me && connection(slot)].filter(Boolean).join(' · ')
+        const role = [slot === 0 && tr('Ведущий', 'Host'), !me && connection(slot)].filter(Boolean).join(' · ').replace(/^./, letter => letter.toUpperCase())
         const person = others.find(p => p.slot === slot)
         const near = person?.hid || s.hid && (me || person) ? me || person.hid ? tr('прячется', 'hiding') : '' : person && last ? Math.round(Math.hypot(person.x - last.x, person.z - last.z, person.y - last.y)) + tr(' м', ' m') : ''
         return `<div class="companion">${number(slot)}<div>${who}<small>${role}</small></div><b>${near}</b></div>`

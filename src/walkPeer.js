@@ -214,6 +214,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     links.set(k, link)
     if (!host) link.on('open', () => line.list.forEach(s => prepare(s, pass.id, { k })))
     link.on('ended', () => {
+      link.attempt?.conn.close()
       links.delete(k)
       over.add(k)
     })
@@ -235,8 +236,10 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     const attempt = (link.attempt = { conn, until: now + 12000 / speed })
     const road = attempt.road = directRoad(conn)
     road.link = link.id
-    let plain = false
-    const failed = () => {
+    let plain = false, over = false
+    const failed = attempt.failed = () => {
+      if (over) return
+      over = true
       if (link.attempt === attempt) {
         link.attempt = null
         link.directAt = Date.now() + [4, 10, 20, 40, 60][Math.min(4, link.tries - 1)] * 1000 / speed
@@ -278,7 +281,11 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     const { road, attempt } = link
     if (attempt) {
       if (link.road === attempt.road) link.attempt = null
-      else if (now > attempt.until) attempt.conn.close()
+      else if (now > attempt.until) {
+        // PeerJS says nothing when a link closes that never opened.
+        attempt.conn.close()
+        attempt.failed()
+      }
     } else if (mayBeDirect && inner?.open && road?.kind !== 'direct' && now >= link.directAt) tryDirect(link, now)
 
     const need = link.silent
@@ -290,7 +297,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
       // A road that fell silent may be broken anywhere, so ask everywhere.
       for (const s of usable.sort((a, b) => a.rank - b.rank)) {
         if (!road && s !== usable[0] && now - link.asking < 900 / speed) continue
-        askOn(s, link, now, 1000)
+        askOn(s, link, now, now - link.asking > 10000 / speed ? 2500 : 1000)
       }
     } else if (road?.kind === 'server') {
       // Go back to the better server once it works again.

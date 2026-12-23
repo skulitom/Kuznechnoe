@@ -9,7 +9,7 @@ Every part opens its own Chrome windows and prints what it measured:
 
 Networks are simulated inside each page. Nothing on this computer is changed.
 Pass the address of the site, or https://example.test/Kuznechnoe/ for dist/.
---old=ADDRESS adds a friend whose page is from before play through a server."""
+--old=FOLDER holds a build from before play through a server, for a friend who has not reloaded."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import json
@@ -34,6 +34,7 @@ errors = []
 network = r"""(() => {
   const net = window.testNet = Object.assign({ direct: true, online: true, down: [], deaf: [] }, SETTINGS)
   const sockets = new Set(), links = new Set()
+  net.said = []
   const cut = socket => !net.online || net.deaf.includes(socket.host)
   net.fail = host => {
     net.down.push(host)
@@ -47,6 +48,8 @@ network = r"""(() => {
       super(away ? 'wss://' + host + '.blocked.invalid/' : url, protocol)
       this.host = host
       sockets.add(this)
+      note('calls ' + host)
+      for (const kind of ['open', 'close']) this.addEventListener(kind, () => note(kind + ' ' + host))
       this.addEventListener('close', () => sockets.delete(this))
       for (const kind of ['open', 'message']) this.addEventListener(kind, e => cut(this) && e.stopImmediatePropagation())
     }
@@ -70,13 +73,19 @@ network = r"""(() => {
     }
   }
   // The last things said through the servers, without steps and addresses.
-  net.said = []
   const say = (mark, bytes) => {
     const text = new TextDecoder().decode(bytes)
     if (text.includes('"candidate":') || /"m":\["(from . )?\{/.test(text)) return
     net.said.push((Date.now() % 1e6) + ' ' + mark + ' ' + text.replace(/(\d+\.){3}\d+/g, 'x').slice(0, 150))
     if (net.said.length > 40) net.said.shift()
   }
+  const note = text => net.said.push((Date.now() % 1e6) + ' ' + text)
+  // When the page itself stood still.
+  let beat = Date.now()
+  setInterval(() => {
+    if (Date.now() - beat > 400) note('stood still for ' + (Date.now() - beat) + ' ms')
+    beat = Date.now()
+  }, 50)
   const { encrypt, decrypt } = SubtleCrypto.prototype
   SubtleCrypto.prototype.encrypt = function (way, key, bytes) {
     say('>', bytes)
@@ -105,6 +114,16 @@ network = r"""(() => {
 })()"""
 
 
+def serve(page, place, root):
+    def built(route):
+        file = (root / urlsplit(route.request.url).path.removeprefix('/Kuznechnoe/')).resolve()
+        if file == root:
+            file = file / 'index.html'
+        assert file.is_relative_to(root)
+        route.fulfill(path=file)
+    page.route(place + '**', built)
+
+
 def open_game(url, mobile=False, lang='', **net):
     browser = pw.chromium.launch(channel='chrome', chromium_sandbox=True, headless=True,
         args=['--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'])
@@ -115,14 +134,9 @@ def open_game(url, mobile=False, lang='', **net):
     p.add_init_script(network.replace('SETTINGS', json.dumps(net)))
     p.add_init_script("localStorage['kuznechnoe.pocket.v1'] ??= '{\"rockets\":30}'")
     p.on('pageerror', lambda exc: errors.append(str(exc)[:160]))
-    if url.startswith('https://example.test/'):
-        def built(route):
-            file = (Path('dist') / urlsplit(route.request.url).path.removeprefix('/Kuznechnoe/')).resolve()
-            if file == Path('dist').resolve():
-                file = file / 'index.html'
-            assert file.is_relative_to(Path('dist').resolve())
-            route.fulfill(path=file)
-        p.route('https://example.test/Kuznechnoe/**', built)
+    for place, folder in (('https://example.test/Kuznechnoe/', 'dist'), ('https://old.test/Kuznechnoe/', option('old', ''))):
+        if url.startswith(place):
+            serve(p, place, Path(folder).resolve())
     p.goto(url, timeout=120000)
     p.wait_for_selector('#loading', state='detached', timeout=120000)
     return p
@@ -241,7 +255,7 @@ def joins():
 
 
 def group():
-    seconds = int(option('seconds', 180))
+    seconds, players = int(option('seconds', 180)), int(option('players', 4))
     pages = []
     kinds = ['host, with a direct link', 'without PeerJS', 'no direct link', 'no direct link, phone']
     grocery = 'walk=61.11395299,29.87504886,233,0,66'
@@ -249,6 +263,12 @@ def group():
     def place(p, x, z, heading, pitch=0):
         p.evaluate('hash=>{location.hash=hash}', f'walk={61.123 - z / 111430},{29.86 + x / 53890},{heading},{pitch},66')
         until(p, f"Math.hypot(s.x-({x}),s.z-({z}))<.4&&Math.abs((s.heading-({heading})+540)%360-180)<.5", 15)
+    def use(p, *words):
+        """Presses E once the prompt offers this, and says which it was."""
+        p.wait_for_function("words=>words.some(w=>document.querySelector('#shopDoor').innerText.includes(w))", arg=words, timeout=8000)
+        text = p.inner_text('#shopDoor')
+        p.keyboard.press('e')
+        return next(w for w in words if w in text)
     def everybody(condition, wait=8):
         return max(until(p, condition, wait) for p in pages)
     def lying(p):
@@ -256,26 +276,26 @@ def group():
     try:
         host, link = host_walk('walk=61.122,29.8745,90')
         pages.append(host)
-        for i, net in enumerate([dict(down=[peerjs]), dict(direct=False), dict(direct=False)], 1):
+        for i, net in enumerate([dict(down=[peerjs]), dict(direct=False), dict(direct=False)][:players - 1], 1):
             p = open_game(link, **net)
             pages.append(p)
             took = join(p, host, i)
             print(f'{kinds[i]}: player {i} in the walk after {took:.1f} s', flush=True)
         for p in pages:
-            until(p, 't.players?.length===3', 20)
-        until(host, "t.ways[1]==='direct'&&t.ways[2]==='server'&&t.ways[3]==='server'", 15)
-        print('Ways seen by the host', state(host)['together']['ways'], 'by guest 3', state(pages[3])['together']['ways'], flush=True)
+            until(p, f't.players?.length==={players - 1}', 20)
+        if players == 4:
+            until(host, "t.ways[1]==='direct'&&t.ways[2]==='server'&&t.ways[3]==='server'", 15)
+            print('Ways seen by the host', state(host)['together']['ways'], 'by guest 3', state(pages[3])['together']['ways'], flush=True)
         slots = [state(p)['together']['slot'] for p in pages]
         # Everybody has a few sticks for the fire.
-        for p in pages:
-            place(p, *camp, 90)
+        for i, p in enumerate(pages):
+            place(p, camp[0] + 5, camp[1] + 2 * i, 90)
             for _ in range(3):
                 have = state(p)['forage']['sticks']
                 near = state(p)['forage']['nearest']['branch']
                 place(p, near['x'], near['z'] + .8, 0, 62)
-                p.keyboard.press('e')
+                use(p, 'Поднять палку')
                 until(p, f's.forage.sticks>{have}', 5)
-        base_fire = next(f for f in state(host)['campfire']['fires'] if f['id'] == 1)['sticks']
         def stroll(p, i, on=True):
             for key in ('w', 'j' if i % 2 else 'l'):
                 (p.keyboard.down if on else p.keyboard.up)(key)
@@ -290,8 +310,8 @@ def group():
         slow = {k: [] for k in done}
         door, start, turn = state(host)['grocery']['door'] > .5, time.time(), 0
         added, lit = 0, False
-        while time.time() - start < seconds or turn % 4:
-            i, kind = turn % 4, ['throws', 'pickups', 'doors', 'fires'][(turn // 4 + turn) % 4]
+        while time.time() - start < seconds or turn % players:
+            i, kind = turn % players, ['throws', 'pickups', 'doors', 'fires'][(turn // 4 + turn) % 4]
             p = pages[i]
             stroll(p, i, False)
             before = lying(host)
@@ -301,10 +321,13 @@ def group():
                 if not state(p)['fireworks']['held']:
                     p.keyboard.press('x')
                     until(p, 's.fireworks.held', 5)
-                p.mouse.move(400, 250)
-                p.mouse.down(button='right')
-                p.wait_for_timeout(120)
-                p.mouse.up(button='right')
+                if p is pages[-1] and players == 4:
+                    p.locator('#throw').tap()
+                else:
+                    p.mouse.move(400, 250)
+                    p.mouse.down(button='right')
+                    p.wait_for_timeout(120)
+                    p.mouse.up(button='right')
                 slow[kind].append(everybody(f's.toss.lying.length==={len(before) + 1}'))
                 assert all(lying(q) == lying(host) for q in pages)
             elif kind == 'pickups':
@@ -312,46 +335,39 @@ def group():
                 thing = state(p)['toss']['lying'][-1]
                 rockets = state(p)['fireworks']['rockets']
                 place(p, thing['x'], thing['z'] + .8, 0, 55)
-                until(p, "!!s.fireworks.pickup", 5)
-                p.keyboard.press('e')
-                slow[kind].append(everybody(f"!s.toss.lying.some(t=>t.id==={json.dumps(thing['id'])})"))
+                until(p, 's.fireworks.pickup', 8)
+                taken = state(p)['fireworks']['pickup']
+                use(p, 'Поднять ракету')
+                slow[kind].append(everybody(f"!s.toss.lying.some(t=>t.id==={json.dumps(taken)})&&s.toss.lying.length==={len(before) - 1}"))
                 until(p, f"s.fireworks.rockets==={rockets + 1}", 5)
             elif kind == 'doors':
                 # A small turn, so that the address is a new one each time.
                 p.evaluate('hash=>{location.hash=hash}', grocery.replace('233', f'{233 + (turn % 50) / 100}'))
                 until(p, f"s.grocery.action==='{'close' if door else 'open'}'", 15)
-                p.keyboard.press('e')
+                use(p, 'Закрыть дверь' if door else 'Открыть дверь')
                 door = not door
                 slow[kind].append(everybody(f"(s.grocery.door>.5)==={'true' if door else 'false'}"))
             elif kind == 'fires':
                 place(p, camp[0], camp[1] + 1.5, 0, 45)
-                act = state(p)['campfire']['offer']
                 sticks = state(p)['forage']['sticks']
-                if act == 'light':
-                    p.keyboard.press('e')
+                if not sticks and added != 4:
+                    kind = None
+                elif use(p, 'Разжечь костёр', 'Добавить палку', 'Подбросить палку') == 'Разжечь костёр':
                     lit = True
-                elif act == 'add' and sticks:
-                    p.keyboard.press('e')
+                    slow[kind].append(everybody('s.campfire.fires.find(f=>f.id===1).lit'))
+                else:
                     until(p, f's.forage.sticks==={sticks - 1}', 5)
                     added += 1
-                else:
-                    print('nothing to do at the fire', act, sticks, flush=True)
-                    kind = None
-                if kind:
-                    # Everybody looks at the same fire in their own list.
-                    p.wait_for_timeout(300)
-                    now = [[f for f in state(q)['campfire']['fires'] if f['id'] == 1] for q in pages]
-                    counts = {f[0]['sticks'] for f in now if f}
-                    assert len(counts) == 1 and all(f[0]['lit'] == lit for f in now if f), now
-                    if not lit:
-                        assert counts == {base_fire + added}, (counts, base_fire, added)
-                    slow[kind].append(.3)
+                    # It burns down once it is lit, so count exactly before that.
+                    slow[kind].append(everybody(f's.campfire.fires.find(f=>f.id===1).sticks{">=" if lit else "==="}{1 if lit else added}'))
+                now = [next(f for f in state(q)['campfire']['fires'] if f['id'] == 1) for q in pages]
+                assert all(f['lit'] == lit for f in now) and max(f['sticks'] for f in now) - min(f['sticks'] for f in now) <= (1 if lit else 0), now
             if kind:
                 done[kind] += 1
             place(p, *homes[i], 90 * i)
             stroll(p, i)
             turn += 1
-            assert all(len(state(q)['together'].get('players', [])) == 3 for q in pages), 'somebody was dropped'
+            assert all(len(state(q)['together'].get('players', [])) == players - 1 for q in pages), 'somebody was dropped'
         for i, p in enumerate(pages):
             stroll(p, i, False)
         lasted = time.time() - start
@@ -371,7 +387,7 @@ def group():
                 took = sorted(at - first[key] for key, at in got.items() if key in first)
             total += [] if i == 1 else took
             within = sum(t <= 250 for t in took) / len(took)
-            print(f'{kinds[i]}: {len(took) / lasted / 3:.1f} steps a second from each friend, median {took[len(took) // 2]} ms, 95% {took[int(len(took) * .95)]} ms, within 250 ms {within:.2%}', flush=True)
+            print(f'{kinds[i]}: {len(took) / lasted / (players - 1):.1f} steps a second from each friend, median {took[len(took) // 2]} ms, 95% {took[int(len(took) * .95)]} ms, within 250 ms {within:.2%}', flush=True)
             assert within >= .95
         for p, was in zip(pages, sent):
             now = state(p)['together']
@@ -379,11 +395,11 @@ def group():
         final = [lying(p) for p in pages]
         assert all(f == final[0] for f in final), final
         have = sum(state(p)['fireworks']['rockets'] for p in pages) + len(final[0])
-        print(f'Rockets in all: {have} of 120. Slowest to reach everybody:', {k: round(max(v), 2) for k, v in slow.items() if v}, flush=True)
-        assert have == 120
+        print(f'Rockets in all: {have} of {30 * players}. Slowest to reach everybody:', {k: round(max(v), 2) for k, v in slow.items() if v}, flush=True)
+        assert have == 30 * players
         shot(host, 'group-host')
-        pages[3].click('#together')
-        shot(pages[3], 'group-list')
+        pages[-1].click('#together')
+        shot(pages[-1], 'group-list')
         assert not errors, errors
         print('Group passed', flush=True)
     except Exception:
@@ -478,12 +494,14 @@ def returns():
             p.evaluate('sessionStorage.testDirect="no"')
         for who, page in (('Guest', guest), ('Host', host)):
             before = [state(p) for p in both()]
+            start = time.time()
             page.reload(timeout=120000)
             page.wait_for_selector('#loading', state='detached', timeout=120000)
+            loading = time.time() - start
             start = time.time()
             for p in both():
                 until(p, "t.status==='connected'&&t.players?.length===1&&Object.values(t.ways??{})[0]==='server'", 20)
-            same(before, who + ' refreshed the page', time.time() - start)
+            same(before, f'{who} refreshed the page, which took {loading:.0f} s to load', time.time() - start)
         # The VPN is off again.
         for p in both():
             p.evaluate('sessionStorage.testDirect="yes",testNet.direct=true')
@@ -532,18 +550,32 @@ def words():
             page.wait_for_timeout(300)
             text = page.locator('.companion').all_inner_texts()
             print(' / '.join(' '.join(t.split()) for t in text), flush=True)
-            assert any(('through a server' if english else 'через сервер') in t for t in text), text
+            assert any(('through a server' if english else 'через сервер') in t.lower() for t in text), text
             shot(page, 'list-' + ('en' if english else 'ru') + ('-host' if page is host else ''))
             page.click('#dismiss')
-        old = option('old')
-        if old:
+        if option('old'):
             # A friend with the previous version. Directly it still works.
-            stale = open_game(old + '#' + link.split('#')[1], direct=False)
+            stale = open_game('https://old.test/Kuznechnoe/#' + link.split('#')[1], direct=False)
             pages.append(stale)
             stale.click('#joinWalk')
             host.wait_for_function("/старая версия/.test(document.body.innerText)", timeout=45000)
             print('Host told:', host.evaluate("[...document.querySelectorAll('*')].filter(e=>!e.children.length&&/старая версия/.test(e.textContent)).map(e=>e.textContent)[0]"), flush=True)
             shot(host, 'old-version')
+            # And a new page visiting an old one.
+            other = open_game('https://old.test/Kuznechnoe/#walk=61.124382,29.88147,90', direct=False)
+            pages.append(other)
+            other.click('#together')
+            other.click('#hostWalk')
+            other.wait_for_selector('#inviteLink')
+            visitor = open_game(base + '#' + other.input_value('#inviteLink').split('#')[1])
+            pages.append(visitor)
+            visitor.click('#joinWalk')
+            text = problem(visitor)
+            print('Guest told:', text, flush=True)
+            assert 'старая версия' in text
+            for page in (stale, other, visitor):
+                pages.remove(page)
+                close(page)
         close(guest)
         pages.remove(guest)
         # Nobody can be reached, each for its own reason.

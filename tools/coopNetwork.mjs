@@ -105,6 +105,8 @@ export function internet() {
     hive, emqx, wires,
     // Computers with no network, that PeerJS turns away, or that allow no direct link.
     offline: new Set(), banned: new Set(), strict: new Set(), peerjs: true, calls: 0,
+    // A direct link holds back what it cannot deliver, or loses it.
+    lossy: false,
     online: name => !net.offline.has(name),
     allows: (a, b) => net.online(a) && net.online(b) && !net.strict.has(a) && !net.strict.has(b),
   }
@@ -154,7 +156,10 @@ export function internet() {
     }
     // Everything arrives in order, also after a pause.
     flow() {
-      while (this.open && this.queue.length && net.allows(this.owner, this.other.owner)) this.other.emit('data', this.queue.shift())
+      while (this.open && this.queue.length && (net.lossy || net.allows(this.owner, this.other.owner))) {
+        const data = this.queue.shift()
+        if (net.allows(this.owner, this.other.owner)) this.other.emit('data', data)
+      }
     }
     close() {
       if (this.gone) return
@@ -163,7 +168,8 @@ export function internet() {
       if (was) this.flow()
       this.open = false
       wires.delete(this)
-      this.emit('close')
+      // PeerJS says nothing if it never opened.
+      if (was) this.emit('close')
       if (this.other && !this.other.gone && net.allows(this.owner, this.other.owner)) setTimeout(() => this.other.close(), 2)
     }
   }
