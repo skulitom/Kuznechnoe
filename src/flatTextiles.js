@@ -221,41 +221,35 @@ export function textiles(surface) {
     }, [960, 640])
 
     // Throw of both armchairs: brown rosettes, paisleys and curled leaves.
-    cell('throw', '#bda792', (w, h) => {
-      const dark = '#301a17', mid = '#6d4335', pale = '#e6d8c2'
-      const rosette = (x, y, r, k) => {
-        for (let i = 0; i < 9; i++) dot(x + r * 0.72 * cos(i * tau / 9 + k), y + r * 0.72 * sin(i * tau / 9 + k), r * 0.33, dark)
-        dot(x, y, r * 0.78, mid)
-        for (let i = 0; i < 7; i++) dot(x + r * 0.5 * cos(i * tau / 7 + k), y + r * 0.5 * sin(i * tau / 7 + k), r * 0.2, dark)
-        dot(x, y, r * 0.4, pale)
-        dot(x, y, r * 0.26, mid)
-        dot(x, y, r * 0.12, dark)
+    cell('throw', '#b7a18c', (w, h) => {
+      const dark = '#38201b', mid = '#6a4334', pale = '#ece1cd', step = w / 5
+      const bloom = (x, y, r, k) => {
+        for (const [grow, c] of [[0.41, pale], [0.33, dark]]) for (let i = 0; i < 8; i++) dot(x + r * 0.68 * cos(i * tau / 8 + k), y + r * 0.68 * sin(i * tau / 8 + k), r * grow, c)
+        dot(x, y, r * 0.7, dark)
+        for (let i = 0; i < 6; i++) dot(x + r * 0.44 * cos(i * tau / 6 - k), y + r * 0.44 * sin(i * tau / 6 - k), r * 0.12, '#b7a18c')
+        dot(x, y, r * 0.24, pale)
+        dot(x, y, r * 0.14, mid)
       }
-      const paisley = (x, y, s, turn, flip) => at(x, y, turn, [s, flip ? -s : s], () => {
-        for (const [q, c] of [[1, dark], [0.78, pale], [0.6, mid], [0.3, pale]]) {
-          g.fillStyle = c
-          g.beginPath()
-          g.moveTo(-0.9 * q, 0.55 * q)
-          g.bezierCurveTo(-1.1 * q, -0.7 * q, 0.7 * q, -0.95 * q, 0.75 * q, -0.05 * q)
-          g.bezierCurveTo(0.8 * q, 0.8 * q, -0.4 * q, 0.75 * q, -0.45 * q, 0.2 * q)
-          g.bezierCurveTo(-0.6 * q, 0.35 * q, -0.75 * q, 0.5 * q, -0.9 * q, 0.55 * q)
-          g.fill()
+      // Feathery leaves along a curl, edged in cream like the blooms.
+      const spray = (x, y, s, turn, flip) => at(x, y, turn, [s, flip ? -s : s], () => {
+        const curl = t => [-1 + 1.9 * t, 0.42 * sin(t * PI * 1.25)]
+        for (const [grow, c] of [[0.07, pale], [0, dark]]) {
+          ribbon(curl, t => 0.13 * (1 - t) + 0.05 + grow, c)
+          for (let i = 0; i < 6; i++) for (const q of [-1, 1]) {
+            const t = 0.08 + i * 0.16, [u, v] = curl(t), a = q * 1.05 + 0.5 * cos(t * PI * 1.25), l = 0.34 * (1 - 0.45 * t) + grow
+            leaf(u + 0.3 * cos(a), v + 0.3 * sin(a), l, a, c)
+          }
         }
-        for (let i = 0; i < 6; i++) leaf(0.98 * cos(i * 0.5 - 1.9), 0.98 * sin(i * 0.5 - 1.9), 0.21, i * 0.5 - 1.9, dark)
       })
-      const step = 104
-      for (let j = -1; j < 7; j++) for (let i = -1; i < 5; i++) {
-        const x = i * step + (j % 2) * step / 2 + 28, y = j * step * 0.95 + 34
-        for (let k = 0; k < 4; k++) {
-          const a = k * PI / 2 + 0.75
-          leaf(x + 34 * cos(a), y + 34 * sin(a), 11, a, mid)
-          leaf(x + 45 * cos(a + 0.4), y + 45 * sin(a + 0.4), 8, a + 0.9, dark)
+      // The cell stands for a square of cloth.
+      at(0, 0, 0, [1, h / w], () => {
+        for (let j = 0; j <= 5; j++) for (let i = 0; i <= 5; i++) {
+          const x = (i + 0.5 * (j % 2)) * step + 9 * sin(i * 3 + j * 5), y = j * step * 1.02 + 8 * cos(i * 4 + j)
+          if ((i + 2 * j) % 3) bloom(x, y, 27 + 5 * sin(i * 7 + j * 3), i + j)
+          else spray(x, y, 40, (i * 1.7 + j * 2.3) % 6.28, (i + j) % 2)
+          for (let k = 0; k < 3; k++) leaf(x + 44 * cos(k * 2.1 + i), y + 44 * sin(k * 2.1 + i), 8, k * 2.1 + i + 1.2, k ? mid : dark)
         }
-        rosette(x, y, 30, i + j)
-        paisley(x + step / 2, y + 2, 27, (i + j) % 2 ? 0.7 : 2.4, (i + j) % 2)
-        rosette(x + step / 2 - 4, y + step * 0.46, 13, i)
-        for (const s of [-1, 1]) ribbon(t => [x + s * (30 + 22 * sin(PI * t)), y + 24 + 42 * t], t => 5 * sin(PI * t) + 1, s > 0 ? dark : mid)
-      }
+      })
       thread(w, h, true, 0.05)
     })
 
@@ -306,7 +300,7 @@ export function textiles(surface) {
       g.translate(x, y)
       for (let i = 0; i < w; i++) {
         const u = i * tau / w, fold = 0.5 + 0.3 * sin(17 * u + 1.4 * sin(5 * u)) + 0.2 * sin(39 * u + 2 * sin(7 * u))
-        rect(i, 0, 1, h, 'rgba(246,249,253,' + (0.2 + 0.24 * fold).toFixed(3) + ')')
+        rect(i, 0, 1, h, 'rgba(246,249,253,' + (0.3 + 0.34 * fold).toFixed(3) + ')')
       }
       rect(0, h - 22, w, 16, '#ffffff30')
       rect(0, h - 6, w, 6, '#ffffff59')

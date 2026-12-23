@@ -147,19 +147,21 @@ export const furniture = {
   // The panel runs from wall to wall, with the toilet standing before it.
   wc: [0.16, -1.3, 0.93, -0.92],
   kitchen: [0.09, -5.29, 0.68, -3.23],
-  // The cooker stands on its own, with towels hanging in the gap by the sink.
-  oven: [1.06, -3.8, 1.58, -3.23],
-  kitchenStool: [2.38, -4.21, 2.7, -3.89],
+  // The cooker stands right beside the doorway, away from the sink. A bag of
+  // recycling waits in the gap, under the towels.
+  oven: [1.46, -3.79, 1.98, -3.262],
+  binBag: [0.98, -3.48, 1.26, -3.24],
+  kitchenStool: [2.48, -4.3, 2.8, -3.98],
   windowStool: [0.84, -5.12, 1.14, -4.82],
   balconyPlant: [5.52, 7.33, 5.97, 7.82],
   portfolio: [6.01, -4.16, 6.25, -3.74],
   deskPlant: [3.43, -4.07, 3.72, -3.74],
   // A long table runs from the window towards the door. The corner couch goes
   // round it, along the wall and under the window.
-  table: [2.22, -4.92, 2.86, -3.97],
+  table: [2.28, -4.96, 2.88, -4.13],
   bench: [2.74, -5.13, 3.19, -4.1],
-  windowBench: [2.2, -5.13, 2.74, -4.68],
-  trestle: [2.13, -4.86, 2.43, -4.26],
+  windowBench: [2.24, -5.13, 2.74, -4.68],
+  trestle: [2.19, -4.84, 2.49, -4.26],
   climber: [2.9, -3.77, 3.18, -3.47],
 }
 // Upholstered seats run along x or d and face away from their backrests.
@@ -172,9 +174,9 @@ export const couches = [
   { room: 'computer', name: 'studyChair', x: 6.0, d: -1.94, width: 0.46, faces: '-x' },
   // Around the kitchen table, with the knees under the cloth.
   { room: 'kitchen', name: 'bench', x: 2.99, d: -4.5, width: 1.02, faces: '-x', pitch: 0.28, aim: 5 },
-  { room: 'kitchen', name: 'windowBench', x: 2.52, d: -4.95, width: 0.68, faces: 'd', pitch: 0.28, aim: 5 },
-  { room: 'kitchen', name: 'trestle', x: 2.2, d: -4.56, width: 0.68, faces: 'x', pitch: 0.28, aim: 5 },
-  { room: 'kitchen', name: 'kitchenStool', x: 2.54, d: -4.02, width: 0.68, faces: '-d', pitch: 0.28, aim: 5 },
+  { room: 'kitchen', name: 'windowBench', x: 2.55, d: -4.95, width: 0.68, faces: 'd', pitch: 0.28, aim: 5 },
+  { room: 'kitchen', name: 'trestle', x: 2.26, d: -4.55, width: 0.68, faces: 'x', pitch: 0.28, aim: 5 },
+  { room: 'kitchen', name: 'kitchenStool', x: 2.64, d: -4.12, width: 0.68, faces: '-d', pitch: 0.28, aim: 5 },
 ]
 // Lie with the head on the pillow, looking a little towards the cat or the
 // window. Nyusha keeps the near side of her bed.
@@ -200,6 +202,9 @@ function near({ vertical, at, a, b }, x, d) {
 export function underLintel(x, d) {
   return openings.some(o => near(o, x, d)) || (x > loft[0] && x < loft[2] && d > loft[1] - 0.3 && d < loft[3] + 0.3)
 }
+// Hips and shoulders pass over the edges of the cooker, the table and its low
+// seats, so one can squeeze between them.
+const slim = new Set(['table', 'kitchenStool', 'trestle', 'oven'])
 export function flatBlocked(x, d) {
   if (walls.some(w => near(w, x, d))) return true
   for (const o of openings) {
@@ -209,8 +214,10 @@ export function flatBlocked(x, d) {
     if (Math.abs((vertical ? d : x) - hinge) < 0.255 && along > 0 && along < o.b - o.a + 0.21) return true
   }
   for (const name in furniture) {
-    const [a, b, c, e] = furniture[name]
-    if (x > a - 0.21 && x < c + 0.21 && d > b - 0.21 && d < e + 0.21) return true
+    // The same distance all the way round, also at the corners.
+    const [a, b, c, e] = furniture[name], room = slim.has(name) ? 0.16 : 0.21
+    const u = Math.max(a - x, x - c, 0), v = Math.max(b - d, d - e, 0)
+    if (u * u + v * v < room * room) return true
   }
   return false
 }

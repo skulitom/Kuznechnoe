@@ -26,7 +26,8 @@ export function findSeat(rows, s, surface, blocked, other) {
     if (d > 0.82 && toward < 0.22 * d) continue
     // Couches in one room stand close together. Prefer the one in view.
     // Around a table the closest is often not the one meant: `aim` is stricter.
-    if (row.room) d += (row.aim ?? 1.2) * (1 - toward / max(d, 0.01))
+    // Judge the aim by the nearest place on the seat, not by its middle.
+    if (row.room) d += (row.aim ?? 1.2) * (1 - ((dx - u * c) * sin(s.yaw) + (dz - u * t) * cos(s.yaw)) / max(d, 0.01))
     if (d > range || s.pitch < -0.68) continue
     const rise = row.y - surface(s.x, s.z)
     if (rise > 0.96 || rise < -0.64) continue
