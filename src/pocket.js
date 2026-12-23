@@ -1,6 +1,6 @@
 import { cats, albumCats, visitors } from './cats.js'
 import { secrets } from './secrets.js'
-import { canIds, isCan } from './sprayPlan.js'
+import { canIds } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
 import { count, dishIds, food, foodIds, roomFor } from './foodPlan.js'
 import { mouthful } from './foragePlan.js'
@@ -39,17 +39,13 @@ export const themes = {
   signal: ['Сигнал', 'Signal', '#183b68'],
 }
 
-// Stable shortcuts survive empty stacks and seasonal changes.
+// Everything you carry has a number key. A new thing takes the first free one,
+// so gaps fill up in order, and keeps it for as long as you have any.
 export const slotKeys = '1234567890'
-const defaults = { lens: '1', rockets: '2', sparklers: '3', snowball: '4', petards: '8', owls: '9' }
-const kept = Object.keys(defaults)
-// Spray cans turn up on a walk and are gone after a reload. They take the
-// next shortcuts, and never appear in a save.
-canIds.forEach((id, i) => { defaults[id] = slotKeys[4 + i] })
-// A handful of berries, burs or dandelions is not worth saving either. Food
-// from the shops shares their key.
-defaults.finds = '0'
-const items = Object.keys(defaults)
+// Spray cans turn up on a walk and are gone after a reload, so a save leaves
+// them out. Berries, burs, dandelions and food from the shops share one key.
+const kept = ['lens', 'rockets', 'sparklers', 'snowball', ...crackerIds, 'finds']
+const items = [...kept, ...canIds]
 
 export function heldItem(s) {
   if (s.can) return s.can
@@ -104,35 +100,35 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     }
   }
   data ||= {}
-  const slots = { ...defaults }, cans = new Set()
+  const cans = new Set()
   // Thrown binoculars are back after a reload, like the cans in their places.
   let lenses = 1
+  function numbers(from) {
+    const to = {}
+    for (const id of kept) {
+      const digit = from?.[id]
+      if (typeof digit === 'string' && /^[0-9]$/.test(digit) && !Object.values(to).includes(digit)) to[id] = digit
+    }
+    return to
+  }
+  // The numbers in use, and those the player picked for things by hand. A thing
+  // comes back to a picked number if that is still free.
+  const slots = numbers(data.slots), chosen = numbers(data.chosen)
   const owner = digit => items.find(id => slots[id] === digit)
-  // A can that is still hidden leaves its slot empty.
-  const itemAt = digit => {
-    const id = owner(digit)
-    if (!isCan(id) || cans.has(id)) return id
+  // Called with everything carried now, each time someone looks at the numbers.
+  function settle(here) {
+    const gone = items.filter(id => slots[id] && !here.includes(id)), fresh = here.filter(id => !slots[id])
+    for (const id of gone) delete slots[id]
+    for (const id of fresh) slots[id] = [chosen[id], ...slotKeys].find(digit => digit && !owner(digit))
+    if (gone.length || fresh.length) save()
   }
   function assignSlot(id, digit) {
-    if (!items.includes(id) || typeof digit !== 'string' || !/^[0-9]$/.test(digit) || digit === slots[id]) return
+    if (!items.includes(id) || !slots[id] || typeof digit !== 'string' || !/^[0-9]$/.test(digit) || digit === slots[id]) return
     const other = owner(digit)
     if (other) slots[other] = slots[id]
-    slots[id] = digit
+    for (const each of items) if (chosen[each] === digit) delete chosen[each]
+    slots[id] = chosen[id] = digit
     save()
-  }
-  // Saves from before the firecrackers have no numbers for them. They and the
-  // cans fit in around the numbers that were chosen.
-  const chosen = data.slots ? kept.filter(id => !isCracker(id) || data.slots[id] !== undefined) : []
-  if (chosen.length && chosen.every(id => typeof data.slots[id] === 'string' && /^[0-9]$/.test(data.slots[id])) &&
-      new Set(chosen.map(id => data.slots[id])).size === chosen.length) {
-    for (const id of chosen) slots[id] = data.slots[id]
-    const placed = [...chosen]
-    for (const id of [...crackerIds, ...canIds, 'finds']) {
-      if (placed.includes(id)) continue
-      const taken = placed.map(other => slots[other])
-      slots[id] = [defaults[id], ...'5678901234'].find(digit => !taken.includes(digit))
-      placed.push(id)
-    }
   }
   // Old saves also recorded cats when the prompt appeared. Only hearts count now.
   const petted = known(data.petted, catIds)
@@ -169,7 +165,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       petted: [...petted],
       found: [...found],
       earned: [...earned],
-      ...(kept.some(id => slots[id] !== defaults[id]) && { slots: Object.fromEntries(kept.map(id => [id, slots[id]])) }),
+      ...(kept.some(id => slots[id]) && { slots: numbers(slots) }),
+      ...(kept.some(id => chosen[id]) && { chosen: numbers(chosen) }),
       ...(rockets && { rockets }),
       ...(sparklers && { sparklers }),
       ...Object.fromEntries(crackerIds.filter(id => crackers[id]).map(id => [id, crackers[id]])),
@@ -254,7 +251,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     earned,
     cans,
     slotFor: id => slots[id],
-    itemAt,
+    itemAt: owner,
+    settle,
     assignSlot,
     get lenses() { return lenses },
     takeLens() { lenses++ },

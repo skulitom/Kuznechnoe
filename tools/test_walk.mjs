@@ -185,6 +185,7 @@ import { cats, visitors, albumCats, neighbourhoodCats } from '../src/cats.js'
 import { catPaths } from '../src/catPaths.js'
 import { catModel, strideLength } from '../src/catModel.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from '../src/pocket.js'
+import { carried } from '../src/items.js'
 import { secrets } from '../src/secrets.js'
 import { roadIndex as mapRoads, searchIndex, labelSpace, mapScale } from '../src/mapLayout.js'
 import { greenRails, stumpPosition } from '../src/westLayout.js'
@@ -444,20 +445,26 @@ test('inventory slots are stable across stock changes, exchange numbers and surv
   let data = JSON.stringify({ rockets: 4 })
   const storage = () => ({ getItem: () => data, setItem: (_, value) => { data = value } })
   const bag = pocket(undefined, storage)
-  const first = ['lens', 'rockets', 'sparklers', 'snowball']
-  assert.deepEqual(Array.from('1234', bag.itemAt), first)
+  const s = { planted: [] }
+  carried(s, bag)
+  assert.deepEqual(Array.from('123', bag.itemAt), ['lens', 'rockets', undefined])
   bag.assignSlot('rockets', '0')
   bag.assignSlot('lens', '3')
   bag.takeSparklers(1)
-  bag.useSparkler()
+  carried(s, bag)
+  assert.equal(bag.slotFor('sparklers'), '1')
+  bag.assignSlot('sparklers', '3')
   for (const bad of [['nothing', '9'], ['lens', '10'], ['lens', 1], ['__proto__', '3']]) bag.assignSlot(...bad)
   const after = pocket(undefined, storage)
-  assert.equal(after.slotFor('rockets'), '0')
-  // Berries and burs start on 0, so they changed places with the rockets.
-  assert.deepEqual(Array.from('01234', after.itemAt), ['rockets', 'sparklers', 'finds', 'lens', 'snowball'])
+  carried(s, after)
+  assert.deepEqual(Array.from('0123', after.itemAt), ['rockets', 'lens', undefined, 'sparklers'])
   assert.equal(after.rockets, 4)
-  data = JSON.stringify({ ...after.state(), slots: { ...after.state().slots, rockets: '3' } })
-  assert.deepEqual(Array.from('1234', pocket(undefined, storage).itemAt), first)
+  // Two things on one number in a damaged save. A save from before the numbers filled up in
+  // order names things that are not carried.
+  data = JSON.stringify({ rockets: 4, slots: { lens: '1', rockets: '1', sparklers: '2', snowball: '4', petards: 8 } })
+  const mended = pocket(undefined, storage)
+  carried(s, mended)
+  assert.deepEqual(Array.from('1234', mended.itemAt), ['lens', 'rockets', undefined, undefined])
 })
 
 test('phone logs each petted cat once, independent of steps and discoveries', () => {

@@ -703,6 +703,8 @@ def inventory(mobile=False):
     use('#shopDoor') if mobile else key('e')
     step(600)
     assert held() == 'petards', held()
+    # The first free number: the binoculars were moved off 1 on a keyboard.
+    assert state()['phone']['shortcuts'][:4] == (['lens', 'rockets', 'sparklers', 'petards'] if mobile else ['petards', 'rockets', 'sparklers', None]), state()['phone']['shortcuts']
     fire()
     assert state()['crackers']['lit'], state()['crackers']
     fire()

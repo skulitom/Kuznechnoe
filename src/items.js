@@ -89,8 +89,9 @@ export function foodItem(id, bag) {
       (rest < portions ? ' ' + tr(`Осталось ${rest} из ${portions}.`, `${rest} of ${portions} left.`) : '') }
 }
 
-// Everything on the player, in the order of the number keys. What was gathered
-// shares one number, so each kind follows the last under the same key.
+// Everything on the player, in the order of the number keys. This also gives new
+// things their numbers. What was gathered or bought shares one number, so each
+// kind follows the last under the same key.
 export function carried(s, bag) {
   const held = heldItem(s)
   const count = {
@@ -103,16 +104,15 @@ export function carried(s, bag) {
     ...Object.fromEntries(findOrder.map(id => [id, s[id] || 0])),
   }
   const stacks = id => ['rockets', 'sparklers'].includes(id) || crackerIds.includes(id) || isFind(id) || (id === 'lens' && bag.lenses > 1)
-  const slot = 'finds', key = bag.slotFor(slot)
-  const shopping = bag.foods().map(id => ({ ...foodItem(id, bag), slot, key, held: s.food === id }))
-  return Object.keys(count).flatMap(id => {
-    const slot = isFind(id) ? 'finds' : id
-    const inHand = isFind(id) ? s.finds === id : held === id
-    // The last sparkler is still in the hand while it burns.
-    const here = count[id] || inHand || (id === 'rockets' && s.planted?.length)
-    if (!here) return []
-    const [shape, name, use, colour] = kinds[id]
-    return [{ id, slot, key: bag.slotFor(slot), shape, name: tr(...name), use: tr(...use), colour,
-      count: stacks(id) ? count[id] : null, held: inHand }]
+  // The last sparkler is still in the hand while it burns.
+  const inHand = id => isFind(id) ? s.finds === id : held === id
+  const here = Object.keys(count).filter(id => count[id] || inHand(id) || (id === 'rockets' && s.planted?.length))
+  const foods = bag.foods(), slotOf = id => isFind(id) ? 'finds' : id
+  bag.settle([...new Set([...here.map(slotOf), ...(foods.length ? ['finds'] : [])])])
+  const shopping = foods.map(id => ({ ...foodItem(id, bag), slot: 'finds', key: bag.slotFor('finds'), held: s.food === id }))
+  return here.map(id => {
+    const [shape, name, use, colour] = kinds[id], slot = slotOf(id)
+    return { id, slot, key: bag.slotFor(slot), shape, name: tr(...name), use: tr(...use), colour,
+      count: stacks(id) ? count[id] : null, held: inHand(id) }
   }).concat(shopping).sort((a, b) => slotKeys.indexOf(a.key) - slotKeys.indexOf(b.key))
 }

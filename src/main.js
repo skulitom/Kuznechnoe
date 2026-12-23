@@ -2,6 +2,7 @@ import '@fontsource-variable/onest'
 import './style.css'
 import { badges } from './badges.js'
 import { heldItem, pocket, slotKey, slotKeys } from './pocket.js'
+import { carried } from './items.js'
 import { outings } from './outings.js'
 import { makePhone } from './phone.js'
 import { together } from './together.js'
@@ -2332,7 +2333,7 @@ function navigate() {
     if (digit) {
       e.preventDefault()
       if (e.repeat) return
-      const id = bag.itemAt(digit)
+      const id = carried(s, bag).find(i => i.key === digit)?.slot
       if (!id) return belt.show()
       toggleItem(id)
       return

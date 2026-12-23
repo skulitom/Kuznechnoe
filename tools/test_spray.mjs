@@ -12,6 +12,7 @@ import { sprayView, maxFaces } from '../src/sprayView.js'
 import { carryView } from '../src/carryHand.js'
 import { snowPlay } from '../src/snowPlay.js'
 import { heldItem, pocket } from '../src/pocket.js'
+import { carried } from '../src/items.js'
 import { invitation, position, readPosition, walkParty } from '../src/walkParty.js'
 import { bounds } from '../src/walk.js'
 import { preparedDetail } from '../src/cellMeshes.js'
@@ -64,25 +65,25 @@ test('a can is offered only up close and near the centre of view', () => {
   assert.ok(!aimedAt({ ...s, pitch: Math.atan2(eye, far) }, eye, { ...can, z: -far }))
 })
 
-test('found cans take the next shortcuts, stay unnamed while hidden and never reach a save', () => {
+test('found cans take the first free number and never reach a save', () => {
   let data = null
   const storage = () => ({ getItem: () => data, setItem: (_, value) => { data = value } })
   const bag = pocket(undefined, storage)
-  assert.deepEqual(Array.from('567', bag.itemAt), [undefined, undefined, undefined])
+  const s = { planted: [] }
   bag.cans.add('sprayBlue')
-  assert.deepEqual(Array.from('567', bag.itemAt), [undefined, 'sprayBlue', undefined])
-  bag.step()
-  assert.ok(!data.includes('spray') && !('slots' in bag.state()))
-  // Moving the binoculars onto a hidden can swaps the two quietly.
+  carried(s, bag)
+  assert.deepEqual(Array.from('123', bag.itemAt), ['lens', 'sprayBlue', undefined])
+  bag.assignSlot('sprayBlue', '1')
   bag.assignSlot('lens', '5')
-  assert.equal(bag.itemAt('1'), undefined)
+  assert.deepEqual(Array.from('125', bag.itemAt), ['sprayBlue', undefined, 'lens'])
+  bag.step()
   assert.ok(!data.includes('spray'))
   const after = pocket(undefined, storage)
   assert.equal(after.cans.size, 0)
   assert.equal(after.itemAt('5'), 'lens')
   canIds.forEach(id => after.cans.add(id))
-  const keys = canIds.map(after.slotFor)
-  assert.equal(new Set([...keys, '5', '2', '3', '4']).size, 7)
+  carried(s, after)
+  assert.deepEqual(canIds.map(after.slotFor), ['1', '2', '3'])
   assert.equal(heldItem({ can: 'sprayGreen' }), 'sprayGreen')
   assert.ok(isCan('sprayRed') && !isCan('lens') && !isCan(undefined))
 })
