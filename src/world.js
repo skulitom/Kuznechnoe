@@ -102,11 +102,12 @@ import { foodPhotos } from './foodModel.js'
 import { flow } from './liquid.js'
 import { ledgeBlocks, schoolSite } from './schoolLedges.js'
 import { heath } from './heath.js'
-import { browSite, scarpFaces } from './churchScarp.js'
-import { loversBlocks, loversClearing, loversFaces } from './loversRockPlan.js'
+import { cragFaces, openHeath } from './rockWork.js'
+import { browSite } from './churchScarp.js'
+import { loversBlocks, loversClearing } from './loversRockPlan.js'
 import { loversRock } from './loversRock.js'
 import { farHills } from './farHills.js'
-import { byTower, gradeTower, ledgeFaces } from './waterTowerPlan.js'
+import { byTower, gradeTower } from './waterTowerPlan.js'
 import { outcrop } from './outcrop.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
 import { town, mix, dist, paintWith } from './model.js'
@@ -324,11 +325,12 @@ export async function createWorld(canvas, townData, progress) {
   const gardenPond = findPond(data.lakes)
   const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
   await rest()
-  const crags = cragPlan([...(data.crags ?? []), ...scarpFaces(H), ...ledgeFaces, ...loversFaces(H)], H, roads.blocked)
+  const crags = cragPlan(cragFaces(data.crags, H), H, roads.blocked)
   const cliffs = cragMeshes(scene, crags, season, assets)
   const cliffTop = (x, z) => crags.level(x, z, H(x, z))
-  const churchBrow = outcrop(scene, browSite, cliffTop, season, assets)
-  const lovers = loversRock(scene, H, cliffTop, season, overcast, assets, plants)
+  const [browShape, ...loversShapes] = await ground.high()
+  const churchBrow = outcrop(scene, browSite, cliffTop, season, assets, browShape)
+  const lovers = loversRock(scene, H, cliffTop, season, overcast, assets, plants, loversShapes)
   const cragLevel = (x, z, ground) => lovers.level(x, z, churchBrow(x, z, crags.level(x, z, ground)))
   const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...bankBlocks(data), ...lakeWood(data).stones,
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
@@ -406,8 +408,10 @@ export async function createWorld(canvas, townData, progress) {
   cleared.trim(plants.meadow)
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
   const roadside = verges(scene, data, H, season, roads, plants, overcast, breeze, cleared)
-  plants.heath = [...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop),
-    ...await ground.heath(), ...heath(lovers.sites, lovers.level, cliffTop), ...trackBerries]
+  plants.heath = [...await ground.heath(() => [
+    ...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop),
+    ...openHeath(H), ...heath(lovers.sites, lovers.level, cliffTop),
+  ]), ...trackBerries]
   await rest()
   const patches = plantPatches(plants, roads, cleared, streams.inside)
   const atlas = plantAtlas()

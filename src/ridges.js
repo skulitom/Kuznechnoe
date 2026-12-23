@@ -8,6 +8,7 @@ import { forestRuins } from './forestRuins.js'
 import { ruinsZone, ruinsLocal, ruinsFloor, pitEdge, trackMargin, ridge, ridgeCaps, ridgePoint } from './forestPlan.js'
 
 import { hill, hillRock, hillTrees } from './lookout.js'
+import { schoolSide } from './rockWork.js'
 import { bankTrees } from './gagarinaFork.js'
 import { outcrop, rockRoots } from './outcrop.js'
 import { schoolRock } from './schoolRock.js'
@@ -117,7 +118,7 @@ export function ridgeDetails(scene, H, season, assets, plants, roads, reduced, o
   const hillLevel = outcrop(scene, hillRock, H, season, assets, hillShape)
   const schoolLevel = schoolRock(scene, H, season, assets, plants, overcast, schoolShape)
   function level(x, z, base) {
-    if (z < -505) return schoolLevel(x, z, base)
+    if (z < schoolSide) return schoolLevel(x, z, base)
     if (ruinsZone(x, z)) return ruinsFloor(x, z, base)
     if (z < -7) return hillLevel(x, z, base)
     if (x < 1064 || x > 1154 || z > 180) return base

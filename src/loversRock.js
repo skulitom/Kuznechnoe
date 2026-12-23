@@ -8,8 +8,8 @@ const { sin, cos, PI } = Math
 const V = (...p) => new T.Vector3(...p)
 
 // `H` is the bare ground and `cliffTop` the ground with the faces of the wall on it.
-export function loversRock(scene, H, cliffTop, season, overcast, assets, plants) {
-  const sites = loversSites(H), levels = sites.map((site) => outcrop(scene, site, cliffTop, season, assets))
+export function loversRock(scene, H, cliffTop, season, overcast, assets, plants, shapes = []) {
+  const sites = loversSites(H), levels = sites.map((site, i) => outcrop(scene, site, cliffTop, season, assets, shapes[i]))
   const level = (x, z, base) => levels.reduce((y, up) => up(x, z, y), base)
   const floor = (x, z) => level(x, z, cliffTop(x, z))
   let seed = 730461

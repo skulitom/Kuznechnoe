@@ -91,15 +91,11 @@ export function outcropShape(site, H) {
 }
 export const outcropBuffers = shape => Object.values(shape).map(list => list.buffer)
 
-export function outcropSurface(site, H, shape) {
-  shape ??= outcropShape(site, H)
+// The walking height uses the same corners as the triangles.
+export function outcropLevel(site, { height, relief }) {
   const { west, north, east, south, c, s, x0, z0, wide, deep, cols, rows, step } = frame(site)
-  const { height, relief } = shape, shown = drawn({ height, relief, cols })
-  const geo = new T.BufferGeometry()
-  for (const name of ['position', 'lay', 'normal']) geo.setAttribute(name, new T.BufferAttribute(shape[name], 3))
-  geo.setIndex(new T.BufferAttribute(shape.index, 1))
-  // The walking height uses the same corners as the triangles.
-  function level(x, z, base) {
+  const shown = drawn({ height, relief, cols })
+  return (x, z, base) => {
     if (x < west || x > east || z < north || z > south) return base
     const dx = x - x0, dz = z - z0
     const a = (dx * c + dz * s + wide) / step, b = (dz * c - dx * s + deep) / step
@@ -112,5 +108,12 @@ export function outcropSurface(site, H, shape) {
       : height[k + cols + 1] * (u + v - 1) + height[k + 1] * (1 - v) + height[k + cols] * (1 - u)
     return Math.max(base, y)
   }
-  return { geo, level, sparse: new T.BufferAttribute(shape.sparse, 1) }
+}
+
+export function outcropSurface(site, H, shape) {
+  shape ??= outcropShape(site, H)
+  const geo = new T.BufferGeometry()
+  for (const name of ['position', 'lay', 'normal']) geo.setAttribute(name, new T.BufferAttribute(shape[name], 3))
+  geo.setIndex(new T.BufferAttribute(shape.index, 1))
+  return { geo, level: outcropLevel(site, shape), sparse: new T.BufferAttribute(shape.sparse, 1) }
 }

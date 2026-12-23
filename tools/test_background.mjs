@@ -4,8 +4,14 @@ import { readFileSync } from 'node:fs'
 import { breathe } from '../src/frameBudget.js'
 import { groundCrew } from '../src/groundCrew.js'
 import { outcropSurface } from '../src/outcropShape.js'
-import { bankShapes, openHeath, rockBuffers } from '../src/rockWork.js'
+import { bankShapes, cliffTop, cragFaces, highShapes, highSites, openHeath, rockBuffers, schoolSide, wholeHeath } from '../src/rockWork.js'
 import { hillRock } from '../src/lookout.js'
+import { schoolSite } from '../src/schoolLedges.js'
+import { ruinsZone } from '../src/forestPlan.js'
+import { browSite } from '../src/churchScarp.js'
+import { cragPlan } from '../src/cragPlan.js'
+import { heath } from '../src/heath.js'
+import { loversSites } from '../src/loversRockPlan.js'
 import * as T from 'three'
 import { distantDetail } from '../src/cellMeshes.js'
 import { keepOnCard } from '../src/onCard.js'
@@ -214,7 +220,7 @@ test('tiles go over without a copy, each piece of memory once', () => {
 
 test('the page shapes the ground itself when no worker answers', async t => {
   globalThis.Worker ??= class {}
-  const data = { lakes: [], streams: [], waterways: [], infill: town.infill }
+  const data = { lakes: [], streams: [], waterways: [], infill: town.infill, crags: [] }
   const plain = { carve: () => null }, small = heights.slice(0, 29 * 29)
   const own = groundTiles(small, plain, town.infill)
   const crew = act => {
@@ -237,27 +243,51 @@ test('the page shapes the ground itself when no worker answers', async t => {
 
 test('open rock and heath are the same from the worker and from the page', async () => {
   globalThis.Worker ??= class {}
-  const data = { lakes: [], streams: [], waterways: [], infill: town.infill }, H = sampler(heights)
-  const own = { banks: bankShapes(H), heath: openHeath(H) }
-  assert.ok(own.banks.every(({ index, position }) => index.length > 3000 && index.every(k => k < position.length / 3)))
-  assert.ok(own.heath.length > 5000 && own.heath.length % 5 === 0 && own.heath.every(Number.isFinite))
-  // The parts come one by one, and the page can use each at once.
+  const data = { lakes: [], streams: [], waterways: [], infill: town.infill, crags: town.crags }, H = sampler(heights)
+  // What the worker does, one part after the other.
+  const banks = bankShapes(H), top = cliffTop(town.crags, H), high = highShapes(H, top), whole = wholeHeath(H, top, banks, high)
+  assert.ok([...banks, ...high].every(({ index, position }) => index.length > 3000 && index.every(k => k < position.length / 3)))
   let worker
-  const crew = groundCrew(data, [], heights, plan, () => worker = { postMessage() {}, terminate() {} })
-  const sent = structuredClone(bankShapes(H)), moved = structuredClone(sent, { transfer: rockBuffers(sent) })
+  const crew = groundCrew(data, [], heights, plan, () => worker = { postMessage(message) { this.sent = message }, terminate() {} })
+  assert.equal(worker.sent[0].crags, town.crags)
+  // The page can use each part as soon as it is here.
+  const sent = structuredClone(banks), moved = structuredClone(sent, { transfer: rockBuffers(sent) })
   assert.equal(sent[0].height.length, 0)
   worker.onmessage({ data: ['banks', moved] })
-  const banks = await crew.banks()
-  assert.equal(banks, moved)
-  assert.deepEqual(await crew.heath(5), own.heath, 'late, so the page makes it')
-  const there = outcropSurface(hillRock, H, banks[0]), here = outcropSurface(hillRock, H)
-  assert.deepEqual(there.geo.attributes, here.geo.attributes)
-  assert.deepEqual([there.geo.index, there.sparse], [here.geo.index, here.sparse])
-  for (let i = 0; i < 400; i++) {
-    const x = 1068 + i * .1, z = -8 - i * 7.7 % 54
-    assert.equal(there.level(x, z, H(x, z)), here.level(x, z, H(x, z)))
+  assert.equal(await crew.banks(), moved)
+  assert.deepEqual(await crew.high(5), [], 'late, so the page makes them')
+  assert.equal(await crew.heath(() => 'own', 5), 'own')
+  worker.onmessage({ data: ['heath', whole] })
+  assert.equal(await crew.heath(() => 'own'), whole)
+  for (const hire of [null, () => { throw new Error('not allowed') }]) {
+    const nobody = groundCrew(data, [], heights, plan, hire)
+    assert.deepEqual([await nobody.banks(), await nobody.high(), await nobody.heath(() => 'own')], [[], [], 'own'])
   }
-  for (const hire of [null, () => { throw new Error('not allowed') }]) assert.deepEqual(await groundCrew(data, [], heights, plan, hire).banks(), own.banks)
+  // The page itself takes the cliffs from the plan with the fallen blocks, which lie beside them.
+  const crags = cragPlan(cragFaces(town.crags, H), H, roadIndex(town.roads).blocked)
+  const cliff = (x, z) => crags.level(x, z, H(x, z))
+  const pairs = [[hillRock, H, moved[0]], [schoolSite, H, moved[1]], ...highSites(H).map((site, i) => [site, cliff, high[i]])]
+  const levels = pairs.map(([site, ground, shape]) => {
+    const there = outcropSurface(site, ground, shape), here = outcropSurface(site, ground)
+    assert.deepEqual(there.geo.attributes, here.geo.attributes)
+    assert.deepEqual([there.geo.index, there.sparse], [here.geo.index, here.sparse])
+    const [west, north, east, south] = site.box
+    for (let i = 0; i < 400; i++) {
+      const x = west - 1 + (east - west + 2) * (i / 400), z = north - 1 + (south - north + 2) * (i * .618 % 1), base = ground(x, z)
+      assert.equal(there.level(x, z, base), here.level(x, z, base))
+    }
+    return here.level
+  })
+  const [hill, school, brow, ...lovers] = levels
+  // On the page `ridges` tells the two banks apart in this way, and the hill lies away from its other parts.
+  assert.match(read('../src/ridges.js').toString(), /if \(z < schoolSide\) return schoolLevel\(x, z, base\)\s+if \(ruinsZone\(x, z\)\) .*\s+if \(z < -7\) return hillLevel/)
+  assert.ok(hillRock.box[1] > schoolSide && hillRock.box[3] < -7.8 && !ruinsZone(1087, -34) && schoolSite.box[3] < -460)
+  const own = [
+    ...heath([hillRock, schoolSite], (x, z, y) => (z < schoolSide ? school : hill)(x, z, y), H), ...heath([browSite], brow, cliff),
+    ...openHeath(H), ...heath(loversSites(H), (x, z, y) => lovers.reduce((up, level) => level(x, z, up), y), cliff),
+  ]
+  assert.ok(own.length > 50000 && own.length % 5 === 0 && own.every(Number.isFinite))
+  assert.deepEqual([...whole], own)
 })
 
 test('shapes leave the memory once they are on the graphics card, and come back byte for byte', () => {

@@ -1,11 +1,15 @@
 import { pineDistance } from './eastRidge.js'
+import { browSite, scarpFaces } from './churchScarp.js'
+import { cragPlan } from './cragPlan.js'
 import { heath } from './heath.js'
 import { hikeHeath } from './hikePlan.js'
 import { lakeHeath } from './lakeWoods.js'
 import { hillRock } from './lookout.js'
-import { outcropBuffers, outcropShape } from './outcropShape.js'
+import { loversFaces, loversSites } from './loversRockPlan.js'
+import { outcropBuffers, outcropLevel, outcropShape } from './outcropShape.js'
 import { pathDistance, sandDistance } from './ridgeClearings.js'
 import { schoolSite } from './schoolLedges.js'
+import { ledgeFaces } from './waterTowerPlan.js'
 
 // Rock and low growth that depend on nothing but the shape of the land. The
 // worker that shapes the ground does these first, while the page goes on. The
@@ -17,8 +21,29 @@ const hollowHeath = {
   bare: true,
 }
 
-// The bank of the lookout and the ledges behind the school.
+// The bank of the lookout and the ledges behind the school, which begin north of this line.
+export const schoolSide = -505
 export const bankShapes = H => [hillRock, schoolSite].map(site => outcropShape(site, H))
 // Each wood starts its own row of random numbers.
-export const openHeath = H => Float64Array.from([[hollowHeath], [hikeHeath], lakeHeath].flatMap(sites => heath(sites, null, H)))
+export const openHeath = H => [[hollowHeath], [hikeHeath], lakeHeath].flatMap(sites => heath(sites, null, H))
 export const rockBuffers = shapes => shapes.flatMap(outcropBuffers)
+
+export const cragFaces = (crags, H) => [...(crags ?? []), ...scarpFaces(H), ...ledgeFaces, ...loversFaces(H)]
+// The rock above the church and Lovers' Rock stand on top of the cliffs.
+export const highSites = H => [browSite, ...loversSites(H)]
+export const cliffTop = (crags, H) => {
+  const plan = cragPlan(cragFaces(crags, H), H)
+  return (x, z) => plan.level(x, z, H(x, z))
+}
+export const highShapes = (H, top) => highSites(H).map(site => outcropShape(site, top))
+
+// All heath in the order of the page, on the rocks as well.
+export function wholeHeath(H, top, banks, high) {
+  const sites = highSites(H), [brow, ...lovers] = sites.map((site, i) => outcropLevel(site, high[i]))
+  const [hill, school] = [hillRock, schoolSite].map((site, i) => outcropLevel(site, banks[i]))
+  return Float64Array.from([
+    ...heath([hillRock, schoolSite], (x, z, base) => (z < schoolSide ? school : hill)(x, z, base), H),
+    ...heath([browSite], brow, top), ...openHeath(H),
+    ...heath(sites.slice(1), (x, z, base) => lovers.reduce((y, level) => level(x, z, y), base), top),
+  ])
+}
