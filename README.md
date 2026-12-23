@@ -73,7 +73,7 @@ The travel line is a visual reconstruction. It does not establish public access,
 
 ### Quarry blasts
 
-During morning and daytime walks, Rovnoye quarry blasts every 7–14 minutes of active play. The ground trembles first. The sound follows at its real speed, about six seconds later in the town centre, as a low roll with echoes off the ridges. Farther from the pit it is duller and quieter, and the tremble is fainter. Try standing [by Solnishko](https://skulitom.github.io/Kuznechnoe/?lang=en#walk=61.12239960,29.88213813,21.0032,6,65) to hear the windows rattle. The host sets the timing for a shared walk. Each player hears the blast from their own position. Press **N** to mute game sounds or use your device’s reduced motion setting to disable the shake.
+During morning and daytime walks, Rovnoye quarry blasts every 7–14 minutes of active play. The ground trembles first. The sound follows at its real speed, about six seconds later in the town centre, as a low roll with echoes off the ridges. In town the view only sways. On the rim of the pit it shakes hard, row by row of the shot, and close to the drill holes the pressure wave pushes you back as well. Farther away the blast is duller and quieter. Loose windows knock in their frames, a few times across town and in a clatter nearer the pit, and glasses clink in the cupboards indoors. Try standing [by Solnishko](https://skulitom.github.io/Kuznechnoe/?lang=en#walk=61.12239960,29.88213813,21.0032,6,65) to hear the windows rattle. The host sets the timing for a shared walk. Each player hears the blast from their own position. Press **N** to mute game sounds or use your device’s reduced motion setting to disable the shake.
 
 ## Walk together · Вместе
 

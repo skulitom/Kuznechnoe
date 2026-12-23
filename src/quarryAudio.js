@@ -15,41 +15,106 @@ function firing(random) {
   return holes
 }
 
-// Loose sashes tap their frames as slow pressure swings push them to and
-// fro. Panes are damped by their putty, so each tap is a dull, short tick.
-function panes(context, seconds, drive, { rattle, pan }, random) {
+// What works loose in an old house: how strongly each thing leans on its stop
+// (mm/s2), its play (mm), how long a knock lasts (s), how well it bounces, and
+// the notes it gives as hertz, spread, level and decay.
+const sash = {
+  lean: 1900, play: 0.7, contact: 0.0005, bounce: 0.44, level: 1,
+  notes: [[155, 60, 0.6, 72], [370, 130, 0.75, 98], [810, 260, 0.8, 118], [1480, 420, 0.8, 150], [2600, 700, 0.5, 210]],
+}
+// Glasses in a cupboard stand on their own weight, close enough to touch.
+const glasses = {
+  lean: 3100, play: 0.35, contact: 0.0005, bounce: 0.6, level: 0.1,
+  notes: [[1750, 700, 0.6, 26], [3300, 900, 0.4, 38], [5100, 1200, 0.16, 60]],
+}
+
+// Pushed off its stop by a slow swing of pressure, a loose thing knocks to and
+// fro until it settles. A weak swing gives one tap and a strong one a clatter.
+function knocks(seconds, swing, { lean, play, bounce }, loose, random) {
+  const step = 1 / 6000, hits = [], gap = play * (0.6 + 0.8 * random())
+  const sway = [6.5, 9.2, 13.1, 17.6].map(hertz => [2 * Math.PI * hertz * (0.9 + 0.2 * random()), 2 * Math.PI * random()])
+  let x = 0, v = 0, force = 0
+  for (let i = 0; i < seconds / step; i++) {
+    if (i % 12 === 0) {
+      const t = i * step
+      force = 0
+      for (const [w, phase] of sway) force += 0.5 * Math.sin(w * t + phase)
+      force *= swing(t) * loose
+    }
+    if (!x && !v && force <= 1) continue
+    v += lean * (force - 1) * step
+    x += v * step
+    if (x > 0 && x < gap) continue
+    const speed = Math.abs(v)
+    x = x <= 0 ? 0 : gap
+    v *= -bounce
+    if (speed > 3) hits.push([i * step, speed / 40])
+    else if (!x) v = 0
+  }
+  return hits
+}
+
+function ring(wave, rate, hits, { contact, notes }, random) {
+  const push = new Float32Array(wave.length), spans = []
+  for (const [t, speed] of hits) {
+    // A hard knock is over sooner, which makes it brighter. Putty and old
+    // paint take the worst of it.
+    const first = Math.round(t * rate), length = Math.max(4, contact * rate * speed ** -0.2)
+    const force = 1.5 * speed ** 1.2 / (1 + 0.8 * speed ** 1.2)
+    for (let j = 0; j < length && first + j < push.length; j++)
+      push[first + j] += force * Math.sin(Math.PI * j / length) * (0.7 + 0.6 * random()) / length
+    const last = Math.min(wave.length, first + Math.ceil(rate * 7 / notes[0][3]))
+    if (spans.length && spans.at(-1)[1] >= first) spans.at(-1)[1] = last
+    else spans.push([first, last])
+  }
+  for (const [hertz, spread, level, decay] of notes) {
+    const w = 2 * Math.PI * (hertz + spread * (random() - 0.5)) / rate, r = Math.exp(-decay / rate)
+    const turn = 2 * r * Math.cos(w), fall = r * r, gain = level * Math.sin(w)
+    for (const [first, last] of spans)
+      for (let j = first, a = 0, b = 0; j < last; j++) {
+        const y = turn * a - fall * b + gain * push[j]
+        b = a
+        a = y
+        wave[j] += y * Math.min(1, (last - j) / 60)
+      }
+  }
+}
+
+function panes(context, seconds, drive, { rattle, pan, inside }, random) {
   if (rattle < 0.02) return null
   const rate = 24000, buffer = context.createBuffer(2, Math.ceil(seconds * rate), rate)
-  const left = buffer.getChannelData(0), right = buffer.getChannelData(1)
-  const tick = new Float32Array(rate * 0.07)
-  for (let pane = 0; pane < 4; pane++) {
-    const modes = [[205, 90, 0.75, 75], [720, 400, 1, 125], [1650, 800, 0.4, 210], [2900, 1100, 0.13, 340]]
-      .map(([low, spread, level, decay]) => [2 * Math.PI * (low + spread * random()) / rate, level, decay / rate])
-    let scrape = 0
-    for (let j = 0; j < tick.length; j++) {
-      scrape += 0.3 * (random() * 2 - 1 - scrape)
-      tick[j] = 0.5 * scrape * Math.exp(-0.018 * j)
-      for (const [w, level, decay] of modes) tick[j] += 0.4 * level * Math.sin(w * j) * Math.exp(-decay * j)
-      tick[j] *= Math.min(1, j / 14) * Math.min(1, (tick.length - 1 - j) / 200)
-    }
-    const sway = 9 + 7 * random(), slack = 0.26 + 0.3 * random()
-    const near = pane ? 0.25 + 0.45 * random() : 1
-    const side = Math.max(-0.8, Math.min(0.8, 0.5 * pan + 0.7 * (random() - 0.5)))
-    const strike = (t, level) => {
-      const first = Math.round(t * rate)
-      for (let j = 0; j < tick.length && first + j < left.length; j++) {
-        left[first + j] += level * (1 - side) * tick[j]
-        right[first + j] += level * (1 + side) * tick[j]
+  const ears = [buffer.getChannelData(0), buffer.getChannelData(1)]
+  const reach = 2.7 * rattle ** 0.5, swing = t => reach * drive(t)
+  const things = [sash, sash, sash, sash, ...inside ? [glasses, glasses] : []]
+  for (const [i, thing] of things.entries()) {
+    const hits = knocks(seconds - 0.2, swing, thing, i ? 0.65 + 0.65 * random() : 1.1, random)
+    // The nearest window first, then others along the wall or in the next room.
+    const metres = i && thing === sash ? 3 + 13 * random() : 0
+    const side = Math.max(-0.8, Math.min(0.8, (i ? 0.5 : 0.9) * pan + (i ? 1.3 : 0.4) * (random() - 0.5)))
+    if (!hits.length) continue
+    const wave = new Float32Array(buffer.length)
+    ring(wave, rate, hits, thing, random)
+    const level = 0.1 * rattle ** 0.5 * thing.level / (1 + metres / 5)
+    const air = smooth(5200 / (1 + metres / 6), rate), late = Math.round(metres / 343 * rate)
+    // One soft reflection from the wall across the yard, or across the room.
+    const back = late + Math.round(rate * (inside ? 0.007 + 0.009 * random() : 0.03 + 0.04 * random()))
+    let a = 0, b = 0, dull = 0
+    for (let j = 0; j < wave.length; j++) {
+      a += air * (wave[j] - a)
+      b += air * (a - b)
+      dull += 0.2 * (b - dull)
+      if (j + late < wave.length) {
+        ears[0][j + late] += level * (1 - side) * b
+        ears[1][j + late] += level * (1 + side) * b
+      }
+      if (j + back < wave.length) {
+        ears[0][j + back] += 0.3 * level * (1 + side) * dull
+        ears[1][j + back] += 0.3 * level * (1 - side) * dull
       }
     }
-    for (let t = random() / sway; t < seconds - 0.1; t += (0.33 + 0.34 * random()) / sway) {
-      const push = drive(t) * (0.6 + 0.7 * random())
-      if (push < slack) continue
-      const level = 0.3 * rattle * near * (push - slack)
-      strike(t, level)
-      strike(t + 0.004 + 0.011 * random(), level * (0.25 + 0.4 * random()))
-    }
   }
+  for (const ear of ears)
+    for (let j = 1; j <= 400; j++) ear[ear.length - j] *= (j - 1) / 400
   return buffer
 }
 
@@ -156,5 +221,6 @@ export function quarryReport(context, event, random = Math.random) {
   let most = 0
   for (const energy of shot) most = Math.max(most, energy)
   const drive = t => Math.sqrt((shot[Math.round(t / slice)] + echo[Math.round(t / slice)]) / most)
-  return { boom, panes: panes(context, Math.min(3.4, seconds), drive, event, random) }
+  // The walker may turn or go indoors before any of this is heard.
+  return { boom, panes: now => panes(context, Math.min(3.4, seconds), drive, now, random) }
 }

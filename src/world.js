@@ -478,8 +478,12 @@ export async function createWorld(canvas, townData, progress) {
       const motion = tremor(blast)
       if (motion) {
         camera.translateX(motion.x)
+        camera.translateZ(motion.z)
         camera.position.y += motion.y
-        camera.rotateX(motion.pitch)
+        // Binoculars would blow the same shake up out of all proportion.
+        const steady = Math.min(1, Math.sqrt(fov / 60))
+        camera.rotateY(steady * motion.yaw)
+        camera.rotateX(steady * motion.pitch)
         camera.rotateZ(motion.roll)
       }
     }
