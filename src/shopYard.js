@@ -404,7 +404,7 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
   for (const u of [17.28, 20.54, 23.81]) box(u, rear + 0.607, 50.284, 0.066, 1.728, 0.071, 0x4f493d)
   for (const a of [0.183, 1.329]) box(20.54, rear + a, 50.284, 6.53, 0.06, 0.057, iron)
   for (let i = 0; i < 73; i++)
-    box(17.29 + 0.09 * i, rear + 0.748, 50.292, 0.096, 1.26, 0.033, i % 2 ? 0x5a6d68 : 0x475451)
+    box(17.29 + 0.09 * i, rear + 0.748, 50.292, 0.09, 1.26, 0.033, i % 2 ? 0x5a6d68 : 0x475451)
 
   // Weathered granite and scree on the verge beside the tiled base.
   for (const [u, w, r] of [

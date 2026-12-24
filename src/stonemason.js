@@ -212,7 +212,7 @@ export function stonemason({ scene, frame, H, rod, assets, season, plants, solid
         m = (end + low) / 2,
         w = end - low
       box(m, y - 0.081, 0, w, 0.162, f.width, 0xa99f92)
-      box(m, y - 0.74, 0, w, 1.316, f.width - 0.09, 0x706863)
+      box(m, y - 0.78, 0, w, 1.236, f.width - 0.09, 0x706863)
       box(end - 0.039, y - 0.021, 0, 0.086, 0.04, f.width + 0.024, 0xbeb7a6)
       const side = f.width / 2
       for (let j = 0; j < 4; j++) {

@@ -82,7 +82,7 @@ export function stationYard({ garageBatches, frame, H, rod, cable, solid, tops, 
           [0x665548, 0x78675a, 0x544f47, 0x94806c, 0x685f51][Math.floor(rand() * 5)],
         )
       }
-      box(0, 1.04, d * b * 0.5, a, 2.56, 0.09, 0x514335)
+      box(0, 1.04, d * b * 0.5, a - 0.04, 2.56, 0.09, 0x514335)
       for (let i = -a / 2 + 0.09; i < a / 2; i += 0.179) {
         const high = 2.53 + (0.38 * i) / a
         box(

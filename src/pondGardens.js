@@ -269,7 +269,7 @@ function greenhouse([p, arch], { H, frame, rod, glass: panes, solid, wood }) {
     for (const u of [-l, l]) {
       rod(local(u, -0.27, v), local(u, edge, v), 0.024, steel)
       if (j === count) continue
-      glass.face([local(u, 0, v), local(u, edge, v), local(u, edge, b), local(u, 0, b)], color)
+      glass.face([local(u, 0.17, v), local(u, edge, v), local(u, edge, b), local(u, 0.17, b)], color)
     }
   }
   for (const t of [0, n / 2, n]) rod(section(t, -r), section(t, r), 0.027, steel)

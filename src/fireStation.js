@@ -518,7 +518,7 @@ export function fireStation({
     // The waves end in a scalloped line above the gutterless eave.
     const wave = slateWidth / 7
     for (let w = back; w < forward - wave * 0.6; w += wave)
-      solid.face([local(l, y - 0.03, w), local(l, y - 0.03, w + wave * 0.9), local(l, y + 0.035, w + wave * 0.65), local(l, y + 0.035, w + wave * 0.25)], 0x6b6866)
+      solid.face([local(l, y - 0.02, w + wave * 0.04), local(l, y - 0.02, w + wave * 0.86), local(l, y + 0.035, w + wave * 0.65), local(l, y + 0.035, w + wave * 0.25)], 0x6b6866)
   }
   cover(eastEave, ridge.u, mainRoof(eastEave), ridge.y, backEdge, frontEdge, true)
   cover(westEave, ridge.u, mainRoof(westEave), ridge.y, backEdge, annexBack, true)
@@ -532,7 +532,7 @@ export function fireStation({
   for (const w of [frontEdge, backEdge])
     for (const u of [eastEave, w > 0 ? meet + 0.7 : westEave]) {
       const y = mainRoof(u)
-      solid.face([local(u, y - 0.21, w), local(ridge.u, ridge.y - 0.21, w), local(ridge.u, ridge.y - 0.045, w), local(u, y - 0.045, w)], 0xa89c92)
+      solid.face([local(u, y - 0.21, w), local(ridge.u, ridge.y - 0.21, w), local(ridge.u, ridge.y - 0.05, w), local(u, y - 0.05, w)], 0xa89c92)
       solid.face([local(u, y - 0.05, w), local(ridge.u, ridge.y - 0.05, w), local(ridge.u, ridge.y + 0.03, w), local(u, y + 0.03, w)], 0x5d5a59)
     }
   // Eave boards, soffits and the boxed end of the main roof beside the bay.
@@ -557,7 +557,7 @@ export function fireStation({
     local(annexEave, annexRoof(annexEave) + 0.03, w0 - 0.24), local(start - 0.1, annexRoof(start) + 0.03, w0 - 0.24)], 0x5a686d)
   // Low eave on the painted wall: a thin edge, rafter ends and an ochre strip.
   const eave = annexRoof(annexEave)
-  solid.face([local(annexEave, eave - 0.12, annexBack), local(annexEave, eave - 0.12, frontEdge), local(annexEave, eave - 0.01, frontEdge), local(annexEave, eave - 0.01, annexBack)], 0x4a4d4e)
+  solid.face([local(annexEave, eave - 0.12, annexBack), local(annexEave, eave - 0.12, frontEdge), local(annexEave, eave - 0.02, frontEdge), local(annexEave, eave - 0.02, annexBack)], 0x4a4d4e)
   solid.face([local(annexEave, eave - 0.12, annexBack), local(annexEave, eave - 0.12, frontEdge), local(R, under(R), frontEdge), local(R, under(R), annexBack)], 0x857a6a)
   for (let w = -0.5; w > -A; w -= 1.06) box(R + 0.16, eave - 0.13, w, 0.32, 0.07, 0.09, 0x4e4438)
   mural.box(A / 2, under(R) - 0.06, 0.03, A, 0.12, 0.05, 0xd79f5d)

@@ -175,7 +175,7 @@ function wires({ frame, H, rod, cable }) {
       a.y = H(a.x, a.z)
       const height = 1.35 + 0.07 * Math.sin(a.x * 5)
       const q = frame(...a, angle).local
-      rod(q(0, -0.15, 0), q(0.036, height, 0), green ? .034 : 0.054, green ? 0x2c6b4c : j % 3 === 1 ? 0x706052 : 0x4d4b42)
+      rod(q(0, -0.15, 0), q(0.036, height, 0), green ? .034 : 0.054, green ? 0x2c6b4c : Math.round(a.x * 7) % 3 === 1 ? 0x706052 : 0x4d4b42)
       if (prev && green) {
         // Welded mesh between thin painted posts.
         for (let h = .1; h < 1.34; h += .155) rod(prev(.02, h, 0), q(.02, h, 0), .007, 0x3a8a63)

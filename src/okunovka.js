@@ -222,7 +222,7 @@ export function crossingDetails(options) {
       const u = (run - 0.012) * 0.5,
         v = width * 0.5
       // Thin exposed edges, a darker underside and textured upper face.
-      box(0, -0.085, 0, u * 2, 0.16, width, 0x948577)
+      box(0, -0.0875, 0, u * 2, 0.155, width, 0x948577)
       // The worn metal nosing. Rows from 50 up mark it for the slab shader, which
       // buries most of it in trodden snow.
       const nose = [[u - 0.026, 0.005], [u + 0.007, 0.004], [u + 0.007, -0.04]]

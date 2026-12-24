@@ -122,9 +122,9 @@ export function forecourt({
     for (const s of [-1, 1]) {
       solid.face(
         [
-          local((s * l) / 2, h - 0.02, -d / 2),
+          local((s * l) / 2, h, -d / 2),
           local((s * l) / 2, h + rise - 0.025, 0),
-          local((s * l) / 2, h - 0.02, d / 2),
+          local((s * l) / 2, h, d / 2),
         ],
         gableColor,
         null,

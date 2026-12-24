@@ -83,7 +83,7 @@ export function platform(ctx) {
   ]) {
     const len = b - a,
       mid = (b + a) / 2
-    box(mid, h - 0.141, (l + r) / 2, len, 0.268, r - l, stone)
+    box(mid, h - 0.151, (l + r) / 2, len, 0.248, r - l, stone)
     if (h === island) slab(a, l, b, r, h, 0xd9cebb)
     else platformTop(surfacing, local, [[a, l], [a, r], [b, r], [b, l]], () => h, r)
     if (h === lower) box(mid, 0.146, 0, len, 0.299, 3.43, 0x827663)

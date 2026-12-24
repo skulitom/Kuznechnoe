@@ -117,7 +117,7 @@ export function backyards({ H, V, frame, rod, cable, solid, strip, footway, gara
   function kennel({ kennel: s, ring, home }, k) {
     const { x, z, a } = s, ground = s.ring.map(p => H(...p)), base = max(...ground) - .02, f = frame(x, base, z, a), [l, r, eave, ridge] = [.48, .6, .7, 1.04]
     const tint = [0x86705a, 0x9a8a70, 0x6f7f78, 0x8a5f48, 0x7c6c5a][k % 5], trim = 0x574b3e, front = side(f, base, a, 0, r, 0)
-    f.box(0, -.1, 0, 2 * l + .06, .3, 2 * r + .06, 0x5d5143)
+    f.box(0, -.1, 0, 2 * l + .08, .3, 2 * r + .08, 0x5d5143)
     planks(front, 2 * l, .04, eave, eave, tint)
     planks(side(f, base, a, 0, -r, PI), 2 * l, .04, eave, eave, tint)
     planks(side(f, base, a, -l, 0, PI / 2), 2 * r, .04, eave, eave, tint)
