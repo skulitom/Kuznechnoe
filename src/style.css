@@ -1432,7 +1432,7 @@ dialog.gallery {
   }
 }
 #app:has(#menu:not([hidden]), #settingsMenu:not([hidden])) #goOn,
-#app:has(#goOn:not([hidden])) #geo {
+#app:has(#goOn:not([hidden])) #geo:not(.spot) {
   display: none;
 }
 /* The way to somewhere: below the friends at the top left, as quiet as they are. */
@@ -1454,7 +1454,7 @@ dialog.gallery {
 #goal:not([data-mark='up']) .up,
 #goal:not([data-mark='down']) .down,
 #app.locked #goal .stop,
-#app:has(.jumpCue:not([hidden])) #goal {
+#app:has(#walkFriend:not([hidden]) .jumpCue:not([hidden])) #goal {
   display: none;
 }
 #goal i {
