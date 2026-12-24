@@ -2041,6 +2041,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   await breathe()
   instances(new T.BoxGeometry(), boxes)
   instances(new T.CylinderGeometry(1, 1, 1, 6), rods)
+  // They are drawn from copies. The functions returned below would keep the lists for good.
+  boxes.length = rods.length = 0
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.BufferAttribute(cables.used, 3))
   g.setAttribute('color', new T.BufferAttribute(cableColors.used, 3))

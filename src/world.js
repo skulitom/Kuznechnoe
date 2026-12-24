@@ -653,6 +653,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     kind: landKind, house: houseDistance(data.buildings), taken: planted([plants.meadow, plants.grass]), woods: everyTree, soil,
     clear: (x, z, r) => openWood(x, z, r) && !lying.covers(x, z, r),
   })
+  // All that was to be planted stands by now, and the lists would stay for the whole walk.
+  for (const rows of [plants.trees, plants.shrubs, plants.grass, plants.meadow]) rows.length = 0
   const field = fieldView(scene, fieldGround, season, overcast, breeze, small)
   const showWoodFloor = woodFloorView(scene, camera, lying, season, small, assets)
   const sticks = fallenSticks(woods, floor, (x, z) => !lying.covers(x, z, .4) && !trodden.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
