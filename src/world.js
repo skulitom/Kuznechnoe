@@ -89,6 +89,7 @@ import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { groundCrew, groundWorker } from './groundCrew.js'
 import { sow, strewStones, waterline, waterside } from './waterside.js'
+import { roadsideGrass } from './roadsideGrass.js'
 import { graniteField } from './granite.js'
 import { outcropStones } from './outcropStones.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
@@ -613,7 +614,9 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   await rest()
   cleared.trim(plants.meadow)
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
-  const roadside = verges(scene, data, streams.pondGround, season, roads, plants, overcast, breeze, cleared)
+  const along = await ground.grass(() => roadsideGrass(data.roads, streams.pondGround, roads))
+  sow(along.tufts, plants.grass)
+  const roadside = verges(scene, along.sown, season, plants, overcast, breeze, cleared)
   plants.heath = [...await ground.heath(() => [
     ...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop),
     ...openHeath(H), ...heath(lovers.sites, lovers.level, cliffTop),

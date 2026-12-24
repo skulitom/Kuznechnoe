@@ -7,7 +7,9 @@ import { breathe } from '../src/frameBudget.js'
 import { groundCrew } from '../src/groundCrew.js'
 import { outcropSurface } from '../src/outcropShape.js'
 import { bankShapes, cliffTop, cragFaces, highShapes, highSites, openHeath, rockBuffers, schoolSide, shoreShapes, wholeHeath } from '../src/rockWork.js'
-import { hillRock } from '../src/lookout.js'
+import { hillPaths, hillRock } from '../src/lookout.js'
+import { yardTracks } from '../src/novYards.js'
+import { shopWalks } from '../src/shopApproaches.js'
 import { schoolSite } from '../src/schoolLedges.js'
 import { ruinsZone } from '../src/forestPlan.js'
 import { browSite } from '../src/churchScarp.js'
@@ -26,6 +28,7 @@ import { channels } from '../src/streams.js'
 import { drawn } from '../src/warmUp.js'
 import { outcropStones } from '../src/outcropStones.js'
 import { oldGroves } from '../src/oldTrees.js'
+import { roadsideGrass } from '../src/roadsideGrass.js'
 import { buffersIn, sow, strewStones, waterline, waterside } from '../src/waterside.js'
 
 const read = path => readFileSync(new URL('../public/' + path, import.meta.url))
@@ -226,7 +229,7 @@ test('tiles go over without a copy, each piece of memory once', () => {
 
 test('the page shapes the ground itself when no worker answers', async t => {
   globalThis.Worker ??= class {}
-  const data = { lakes: [], streams: [], waterways: [], infill: town.infill, crags: [], outcrops: [] }
+  const data = { lakes: [], streams: [], waterways: [], infill: town.infill, crags: [], outcrops: [], roads: ['street'] }
   const plain = { carve: () => null }, small = heights.slice(0, 29 * 29)
   const own = groundTiles(small, plain, town.infill)
   const crew = act => {
@@ -235,8 +238,12 @@ test('the page shapes the ground itself when no worker answers', async t => {
   }
   const good = crew(worker => queueMicrotask(() => worker.onmessage({ data: ['tiles', 'tiles'] })))
   assert.equal(await good.work.now(), 'tiles')
+  assert.ok(!good.worker.gone, 'the grass is still to come')
+  good.worker.onmessage({ data: ['grass', 'grass'] })
+  assert.equal(await good.work.grass(() => 'own'), 'grass')
   assert.ok(good.worker.gone)
-  assert.deepEqual(good.worker.sent, [{ ...data, roads: ['road'] }, small])
+  assert.equal(await good.work.heath(() => 'own', 1e9), 'own', 'nobody waits for a worker that has gone')
+  assert.deepEqual(good.worker.sent, [{ ...data, roads: ['road'], streets: ['street'] }, small])
   assert.equal(small.length, 29 * 29, 'the page still needs the heights')
   const broken = crew(worker => queueMicrotask(() => worker.onerror(new Error('blocked'))))
   assert.deepEqual(await broken.work.now(), own)
@@ -348,6 +355,22 @@ test('what grows by the water is the same from the worker and from the page', as
   const crew = groundCrew({}, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
   worker.onmessage({ data: ['growth', moved] })
   assert.equal(await crew.growth(() => 'own'), moved)
+})
+
+test('the grass along the roads is the same from the worker and from the page', async () => {
+  const H = sampler(heights), paths = [...hillPaths, ...yardTracks, ...shopWalks], paved = [...town.roads, ...paths], ground = plan.pondGround
+  const here = roadsideGrass(town.roads, ground, roadIndex(paved))
+  // In the worker the streets are copies. Each must still be known as one of the roads, or its own edge would keep its grass away.
+  let worker
+  const crew = groundCrew(town, paved, heights, () => plan, () => worker = { postMessage(message) { this.sent = structuredClone(message) }, terminate() {} })
+  const [data] = worker.sent, there = roadsideGrass(data.streets, ground, roadIndex(data.roads))
+  assert.deepEqual(there, here)
+  assert.ok(here.tufts.length > 200000 && here.tufts.length % 4 === 0 && here.tufts.every(Number.isFinite) && here.sown !== roadsideGrass([], H, roadIndex([])).sown)
+  const moved = structuredClone(there, { transfer: buffersIn(there) })
+  assert.ok(!there.tufts.length && moved.sown === here.sown, 'nothing is copied')
+  worker.onmessage({ data: ['grass', moved] })
+  assert.equal(await crew.grass(() => 'own'), moved)
+  assert.deepEqual(await groundCrew(town, paved, heights, () => plan, null).grass(() => 'own'), 'own')
 })
 
 test('the old trees come from the worker whole, with the dice for their needles and hedges', async () => {

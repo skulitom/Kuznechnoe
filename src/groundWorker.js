@@ -6,6 +6,7 @@ import { buffersOf, groundTiles } from './groundTiles.js'
 import { bankShapes, cliffTop, highShapes, shoreGround, shoreShapes, wholeHeath } from './rockWork.js'
 import { outcropStones } from './outcropStones.js'
 import { oldGroves } from './oldTrees.js'
+import { roadsideGrass } from './roadsideGrass.js'
 import { buffersIn, waterline, waterside } from './waterside.js'
 
 // In the order in which the page wants them. It waits for the first part, so send that alone.
@@ -28,4 +29,7 @@ onmessage = ({ data: [data, heights] }) => {
   postMessage(['stones', stones], [stones.buffer])
   const tiles = groundTiles(heights, streams, data.infill)
   postMessage(['tiles', tiles], buffersOf(tiles))
+  // Grass grows along the town's own streets only, not along the paths that were added to them.
+  const grass = roadsideGrass(data.streets, streams.pondGround, roads)
+  postMessage(['grass', grass], buffersIn(grass))
 }

@@ -10,21 +10,25 @@ export function groundWorker(hire = newWorker) {
   }
 }
 
-// Have the ground, the open rock with its stones, the oldest trees and the growth by the water
-// shaped in the background. Each function gives one part once it is needed, and shapes it on
+// Have the ground, the open rock with its stones, the oldest trees and the growth by the water and
+// the roads shaped in the background. Each function gives one part once it is needed, and shapes it on
 // the page if there is no worker, if it fails, or if it stays quiet. `plan` gives the plan of
 // the streams, which the page may still be working out.
-export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops }, roads, heights, plan, hire = newWorker) {
+export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops, roads: streets }, roads, heights, plan, hire = newWorker) {
   const arrived = {}, parts = {}
-  for (const name of ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'stones', 'tiles']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
-  const stop = () => { for (const name in arrived) arrived[name](null) }
+  for (const name of ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'stones', 'tiles', 'grass']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
   let worker
+  // What has not come by then never will, so let nobody wait for it.
+  const stop = () => {
+    worker?.terminate()
+    for (const name in arrived) arrived[name](null)
+  }
   if (!hire || typeof Worker === 'undefined') stop()
   else try {
     worker = hire()
     worker.onmessage = ({ data: [name, part] }) => arrived[name]?.(part)
     worker.onerror = worker.onmessageerror = stop
-    worker.postMessage([{ lakes, streams, waterways, infill, crags, outcrops, roads }, heights])
+    worker.postMessage([{ lakes, streams, waterways, infill, crags, outcrops, roads, streets }, heights])
   } catch { stop() }
   async function get(name, here, limit = 1500) {
     let late
@@ -44,11 +48,13 @@ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops 
     trees: (here, limit) => get('trees', here, limit),
     growth: (here, limit) => get('growth', here, limit),
     stones: (here, limit) => get('stones', here, limit),
+    // After ten seconds without the ground, do the rest without the worker too.
+    now: (limit = 10000) => get('tiles', () => (stop(), groundTiles(heights, plan(), infill)), limit),
     // The last part, so the worker can go.
-    async now(limit = 10000) {
-      const tiles = await get('tiles', () => groundTiles(heights, plan(), infill), limit)
-      worker?.terminate()
-      return tiles
+    async grass(here, limit) {
+      const tufts = await get('grass', here, limit)
+      stop()
+      return tufts
     },
   }
 }
