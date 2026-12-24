@@ -3,8 +3,9 @@ import { heldItem } from './pocket.js'
 
 const { sin, cos, hypot, abs, max, min } = Math
 export const offerTime = 7, strikeTime = .42, palReach = 3, foundReach = 5
-// Signs between friends. A leaf is one of plantain, laid where it hurts. A high five and a clink need both, the others happen
-// at once, and a whistle is for everybody.
+// Signs between friends. A high five and a clink need both, the others happen
+// at once, and a whistle is for everybody. A leaf is one of plantain, laid where
+// it hurts.
 // Whoever has been found while hiding is no longer hidden.
 export const signs = ['whistle', 'five', 'clink', 'bur', 'found', 'leaf']
 const asks = ['five', 'clink']
