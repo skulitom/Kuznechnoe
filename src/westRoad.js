@@ -479,6 +479,7 @@ export function westRoad({
     rod,
     cable,
     strip,
+    footway,
     turnoff,
     gravel,
     plants,

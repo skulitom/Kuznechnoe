@@ -9,6 +9,7 @@ export function upperGardens({
   rod,
   cable,
   strip,
+  footway,
   turnoff,
   gravel,
   plants,
@@ -137,21 +138,17 @@ export function upperGardens({
   boards.material.bumpMap = assets.concrete_wall_004
   boards.material.bumpScale = 0.038
 
-  for (const line of plotDrives) strip(turnoff, line, 1.81, 0.064, 0xc6baa7, 3.6)
+  for (const line of plotDrives) strip(footway, line, 1.5, 0.05, 0xc6baa7)
   // Worn gravel between the asphalt edge and the gates and parking spaces.
-  for (const [a, b, w] of [
-    [[-264.8, -468.7], [-257.2, -472.87], 6.74],
-    [[-255.29, -419], [-248.37, -422.83], 6.96],
-    [[-263.65, -457.2], [-275.35, -455.42], 3.61],
-    [[-288.94, -452.71], [-274.66, -455.37], 4.07],
-    [[-306, -479.6], [-298.1, -489.01], 2.44],
-    [[-275.85, -491.99], [-301.16, -483.56], 3.51],
-    [[-257.17, -426.74], [-262.63, -428.04], 2.51],
-    [[-287.87, -539.07], [-276.31, -542.81], 6.12],
-    [[-263.38, -457.8], [-255.81, -459.13], 3.43],
-    [[-232.09, -482.5], [-231.45, -485.96], 4.31],
+  for (const [w, ...line] of [
+    [6.74, [-264.8, -468.7], [-257.2, -472.87]],
+    [6.96, [-255.29, -419], [-248.37, -422.83]],
+    [3.9, [-263.65, -457.2], [-275, -455.2], [-289, -452.6]],
+    [3.43, [-263.38, -457.8], [-255.81, -459.13]],
+    [3.51, [-275.85, -491.99], [-301.16, -483.56], [-303.9, -483.66]],
+    [4.31, [-232.09, -482.5], [-231.45, -485.96]],
   ])
-    strip(turnoff, [a, b], w, 0.058, 0xbdaf9b, 4.6)
+    strip(turnoff, line, w, 0.058, 0xbdaf9b, 4.6)
   for (const [x, z, a] of plotCars) {
     const { local } = frame(x, 0, z, a)
     const ends = [-3, 3].map((u) => {
