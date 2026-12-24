@@ -126,13 +126,13 @@ test('the brick shell is closed, and its doorway and windows go right through', 
     }
     finish(scene, map) { made[map.name] = this.list; return { material: {} } }
   }
-  const solid = new Batch(), tops = new Batch(), stones = []
+  const solid = new Batch(), tops = new Batch(), stones = [], scene = new T.Scene()
   const V = (x, y, z) => new T.Vector3(x, y, z)
   const canvas = globalThis.document
   globalThis.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) }
   try {
     waterTower({
-      V, solid, tops, petals: new Batch(), plants, late: (...s) => stones.push(s), roadLookup: { blocked: () => false }, H: () => 30, scene: new T.Scene(), assets: { rocky_gravel: { name: 'ash' } },
+      V, solid, tops, petals: new Batch(), plants, late: (...s) => stones.push(s), roadLookup: { blocked: () => false }, H: () => 30, scene, assets: { rocky_gravel: { name: 'ash' } },
       surface: (w, h, draw) => ({ name: draw.name }), season: { value: new T.Vector3() }, overcast: { value: 0 }, Batch, strip() {},
       rod: (a, b, r) => assert.ok([...a, ...b, r].every(Number.isFinite) && r > 0),
       frame: () => ({ box: (...b) => assert.ok(b.every(Number.isFinite)) }),
@@ -142,6 +142,16 @@ test('the brick shell is closed, and its doorway and windows go right through', 
   for (const { points, uv, index } of [...Object.values(made).flat(), ...solid.list, ...tops.list]) {
     assert.ok(points.every((p) => Number.isFinite(p.x + p.y + p.z)) && Math.max(...index) < points.length)
     if (uv) assert.ok(uv.length === 2 * points.length && uv.every(Number.isFinite))
+  }
+  // The trees around it are whole, and none grows into the wall.
+  for (const name of ['tower trees', 'tower birch']) {
+    const { position } = scene.getObjectByName(name).geometry.attributes
+    assert.ok(position.count > 400 && position.array.every(Number.isFinite), name)
+    for (let i = 0; i < position.count; i++) {
+      // The ground is lower here than in the town.
+      const wall = position.getY(i) - 30 + tower.foot > tower.shaft - .5 ? tower.tankRadius : tower.shaftRadius
+      assert.ok(Math.hypot(position.getX(i) - tower.x, position.getZ(i) - tower.z) > wall + .05, `${name} ${i}`)
+    }
   }
   const top = Math.max(...made.bricks.flatMap(({ points }) => points.map((p) => p.y)))
   assert.ok(Math.abs(top - tower.tank) < .01)
