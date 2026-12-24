@@ -36,4 +36,4 @@ export const cookTime = { kettle: 5, pot: 6, pan: 6 }
 export const takes = (id, left) => food(id).way === 'cook' ? 1 : left
 
 // What a cat won't turn down.
-export const treats = new Set('sosiski doktor lyubit molochnaya vetchina kilka shproty saira tresk seld skumbria krab tushonka okun plotva yorsh'.split(' '))
+export const treats = new Set('sosiski doktor lyubit molochnaya vetchina kilka shproty saira tresk seld skumbria krab tushonka shchuryonok shchuka okun plotva lesch yorsh'.split(' '))
