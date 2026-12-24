@@ -21,6 +21,20 @@ function look(program) {
   program.getAttributes()
 }
 
+// Tell apart what is still hidden among the things that joined the scene after the first `from`.
+// `others` stands in for the scene without it.
+export function setAside(scene, from = 0) {
+  const unseen = object => !object.visible || (object.geometry ? object.isInstancedMesh && !object.count : object.children.every(unseen))
+  const hidden = new Set(scene.children.slice(from).filter(unseen))
+  return {
+    hidden,
+    others: {
+      traverse: see => { for (const child of scene.children) if (!hidden.has(child)) child.traverse(see) },
+      traverseVisible() {},
+    },
+  }
+}
+
 // For a shape that is worked out on approach. Three makes a different program for a shape
 // without points, so the one that is needed later would stop the walk. Start with one triangle
 // that may turn out to be anywhere, or the real shape would be taken to be as small as this.
