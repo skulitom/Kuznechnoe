@@ -86,6 +86,7 @@ export function controlSheet({ icon, touch, mode }) {
     tr('По лестнице на вышке связи можно подняться на самый верх, оттуда виден весь посёлок. Ещё одна ведёт вверх внутри старой водонапорной башни за школой.', 'A ladder leads to the top of the radio mast, where you can see the whole town. Another one climbs up inside the old water tower behind the school.'),
     tr('В «Вулкане» продают верёвку с узлами. Встаньте с ней у края скалы: она привяжется к дереву за спиной, и по ней слезут и залезут все. Спускаться быстрее с Shift.', 'Vulkan sells a knotted rope. Stand at the edge of a rock with it: it is tied to a tree behind you, and everybody can climb down and up. Hold Shift to go down faster.'),
     tr('Друг не может залезть на последний уступ? Посмотрите на него сверху и подайте руку.', 'A friend can’t get up the last ledge? Look down at them from the top and give them a hand.'),
+    tr('С верхней страховкой не страшно сорваться. Повесьте верёвку, встаньте в шаге от неё и возьмите её в руки, а друг внизу привяжется и полезет по скале.', 'With a rope from above a fall is nothing to fear. Hang one up, stand a pace beside it and take hold of it. Then a friend ties in below and climbs the rock.'),
     tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
     tr('Кошки, секреты и подсказки к ним — в телефоне.', 'Cats, secrets and their clues are in your phone.'),
     tr('В меню погоды есть «Новый год» с ёлкой и салютом.', 'The season menu has a New Year event with a tree and fireworks.'),

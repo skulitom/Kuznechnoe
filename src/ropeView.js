@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { knotOf, tight } from './belay.js'
 
 // The ropes that hang down the rocks: two turns round the tree, over the ground to the edge and down,
 // with a knot every 35 cm and what is left of it in loose turns at the foot. A new one runs out over
@@ -132,7 +133,8 @@ export const thrown = (age, tied) => tied * min(1, age / .4) + 4.9 * max(0, age 
 export function ropeView(scene) {
   const shown = new Map()
   let begun = false
-  return function show(hung, eye, time) {
+  // While a friend is tied to one, only its upper part lies there, as far as the edge: `tied` has those.
+  return function show(hung, eye, time, tied = []) {
     for (const [way, mesh] of shown) if (!hung.includes(way)) {
       scene.remove(mesh)
       mesh.geometry.dispose()
@@ -153,13 +155,82 @@ export function ropeView(scene) {
         shown.set(way, mesh)
       }
       mesh.visible = far < seen + path.drop
-      const { upTo, whole } = mesh.geometry.userData, out = thrown(time - mesh.userData.born, path.tied + .1 + 2 * PI * way.r * 2.25)
+      const { upTo, whole } = mesh.geometry.userData, edge = path.tied + .1 + 2 * PI * way.r * 2.25, out = thrown(time - mesh.userData.born, edge)
       if (out < whole) {
         moving = true
         mesh.geometry.setDrawRange(0, upTo(out))
-      } else mesh.geometry.setDrawRange(0, Infinity)
+      } else mesh.geometry.setDrawRange(0, tied.includes(way.id) ? upTo(edge) : Infinity)
     }
     begun = true
     return moving
+  }
+}
+
+// The rope that a friend holds, see belay.js: out of a coil through both hands, over the edge and tight
+// down to whoever is tied in. `at(p)` is where somebody is drawn, and `hands(p, at)` their two hands.
+const most = 96
+export function tautView(scene, faces) {
+  const shown = new Map(), bend = new T.IcosahedronGeometry(1, 1).scale(.026, .036, .026)
+  function build() {
+    const g = new T.BufferGeometry(), index = [], n = sides + 1
+    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) g.setAttribute(name, new T.BufferAttribute(new Float32Array(most * n * size), size).setUsage(T.DynamicDrawUsage))
+    for (let i = 1; i < most; i++) for (let j = 0; j < sides; j++) {
+      const k = i * n + j
+      index.push(k - n, k - n + 1, k, k, k - n + 1, k + 1)
+    }
+    g.setIndex(index)
+    const mesh = new T.Mesh(g, ropePaint()), knot = new T.Mesh(bend, ropePaint())
+    mesh.name = 'tight rope'
+    mesh.userData.loose = true
+    mesh.frustumCulled = false
+    mesh.castShadow = true
+    mesh.add(knot)
+    scene.add(mesh)
+    return { mesh, knot, ways: [{}, {}] }
+  }
+  // Where it touches the rock is only asked again after a hand's breadth.
+  function way(kept, path, to) {
+    if (!kept.line || hypot(kept.x - to.x, kept.y - to.y, kept.z - to.z) > .12) Object.assign(kept, { x: to.x, y: to.y, z: to.z, line: tight(path, to, faces) })
+    return [...kept.line.slice(0, -1), to]
+  }
+  return function show(strung, at, hands) {
+    for (const [id, { mesh }] of shown) if (!strung.some(rope => rope.id === id)) {
+      scene.remove(mesh)
+      mesh.geometry.dispose()
+      shown.delete(id)
+    }
+    for (const { id, path, top, p, climber } of strung) {
+      const feet = at(p), both = hands(p, feet)
+      if (!both) continue
+      let rope = shown.get(id)
+      if (!rope) shown.set(id, rope = build())
+      const { mesh, knot, ways } = rope, [guide, brake] = both, { lip } = path, X = brake.x - feet.x, Z = brake.z - feet.z
+      // What is left lies at their feet.
+      const line = [], coil = { x: feet.x + 1.5 * X, y: feet.y + .012, z: feet.z + 1.5 * Z }
+      for (let i = 0; i <= 26; i++) {
+        const w = i / 26 * 4 * PI, r = .17 + .02 * sin(2.3 * w)
+        line.push({ x: coil.x + r * cos(w), y: coil.y + .012 * i / 26 + .006 * abs(sin(3 * w)), z: coil.z + r * sin(w) })
+      }
+      for (const [k, h] of [[.25, .12], [.12, .5]]) line.push({ x: brake.x + k * (coil.x + .17 - brake.x), y: feet.y + h, z: brake.z + k * (coil.z - brake.z) })
+      line.push(brake, guide)
+      if (climber) {
+        const place = at(climber), end = knotOf(path, place), fists = climber.fists ?? []
+        // Up from the foot of the rock it goes the same way.
+        line.push(...top ? [lip] : way(ways[1], path, guide).reverse(), ...way(ways[0], path, fists[0] ?? end).slice(1), ...fists.length ? [...fists.slice(1), end] : [])
+        knot.position.copy(end)
+      } else if (top) line.push(lip)
+      else line.push(path.knots.reduce((a, b) => abs(b.y - feet.y - .9) < abs(a.y - feet.y - .9) ? b : a))
+      knot.visible = !!climber
+      // Never more than there is room for.
+      while (line.length > most) line.splice(line.length >> 1, 1)
+      const tube = strand(line), { attributes } = mesh.geometry, whole = tube.at.at(-1) / plait
+      // The pattern stays with the climber, and so the rope is seen to run through the hands.
+      for (let i = 1; i < tube.uv.length; i += 2) tube.uv[i] -= whole
+      for (const name of ['position', 'normal', 'uv']) {
+        attributes[name].array.set(tube[name])
+        attributes[name].needsUpdate = true
+      }
+      mesh.geometry.setDrawRange(0, (line.length - 1) * sides * 6)
+    }
   }
 }

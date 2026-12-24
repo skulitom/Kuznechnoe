@@ -188,7 +188,7 @@ test('friends are told of it, and older pages see somebody who kneels and reache
   p.top.help.use(p.top.help.target())
   p.run(.6)
   const raw = JSON.stringify(position(p.top.s, p.top.player)), pose = readPosition(raw)
-  assert.ok(raw.length < 420 && signs.includes('hand') && signs.indexOf('hand') === signs.length - 1)
+  assert.ok(raw.length < 420 && signs.includes('hand'))
   assert.equal(pose.up, 'hand')
   assert.ok(pose.crouch > .6 && pose.use && abs(pose.use.y - 2.06) < .1)
   assert.deepEqual(readPosition(passOn(raw)), pose, 'the host passes it on')

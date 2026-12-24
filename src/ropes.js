@@ -7,10 +7,11 @@ import { longestRope, mostRopes, readKnot, readRope, ropeId, writeKnot, writeRop
 // answered by an older host, comes back.
 const { abs, cos, hypot, sin } = Math
 const patience = 2.5
-// How far from a tree its rope can be untied, and how near the hands must be to take hold.
+// How far from a tree its rope can be untied, and how near the hands must be to take hold. A friend
+// who climbs on a rope from above keeps it `busy`, see belay.js.
 const handy = 1.9, close = 1.5
 
-export function ropePlay({ s = {}, player, trees = () => [], faces, friends = () => [], fits = () => true, guest = () => false, send = () => {}, ask = () => false, gain = () => {}, spend = () => {} }) {
+export function ropePlay({ s = {}, player, trees = () => [], faces, friends = () => [], busy = () => false, fits = () => true, guest = () => false, send = () => {}, ask = () => false, gain = () => {}, spend = () => {} }) {
   const own = new Map(), asked = []
   let away = null, next = 1, revision = 0, stepped = 0
   const near = (r, p, reach) => hypot(r.x - p.x, r.z - p.z) < reach && abs(r.y - p.y) < 6
@@ -106,6 +107,7 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
     if (!player || !free()) return
     const y = player.surface(s.x, s.z), dx = -sin(s.yaw), dz = -cos(s.yaw)
     for (const way of hung()) {
+      if (busy(way.path)) continue
       const { rope, path, id } = way, X = path.lip.x - s.x, Z = path.lip.z - s.z
       // At the edge above it, looking out.
       if (hypot(X, Z) < close && abs(path.lip.y - y) < 1.6 && dx * path.dx + dz * path.dz > 0.2) return { act: 'down', id, path }
@@ -137,7 +139,7 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
   // The one that a body can take hold of where it is, whichever way it looks.
   function by(x, y, z, least = 0.9) {
     let best
-    for (const { path } of hung()) for (const k of path.knots) if (k.y > y + 0.9 && k.y < y + 2) {
+    for (const { path } of hung()) if (!busy(path)) for (const k of path.knots) if (k.y > y + 0.9 && k.y < y + 2) {
       const d = hypot(k.x - x, k.z - z)
       if (d < least) {
         least = d
@@ -165,7 +167,7 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
     knots(x, y, z, add) {
       let best, least = 1.8
       const each = visit => { for (const k of best.knots) if (k.y > y - 1 && k.y < y + 3.2) visit(k, hypot(k.x - x, k.z - z)) }
-      const nearest = hung().filter(({ path: p }) => x > p.west - 1.8 && x < p.east + 1.8 && z > p.north - 1.8 && z < p.south + 1.8)
+      const nearest = hung().filter(({ path: p }) => !busy(p) && x > p.west - 1.8 && x < p.east + 1.8 && z > p.north - 1.8 && z < p.south + 1.8)
       let found
       for (const { path } of nearest) {
         best = path

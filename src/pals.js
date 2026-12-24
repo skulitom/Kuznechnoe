@@ -7,8 +7,9 @@ export const offerTime = 7, strikeTime = .42, palReach = 3, foundReach = 5
 // at once, and a whistle is for everybody. A leaf is one of plantain, laid where
 // it hurts.
 // Whoever has been found while hiding is no longer hidden. A hand down from the top of a rock is
-// taken by the friend below, which is in helpUp.js.
-export const signs = ['whistle', 'five', 'clink', 'bur', 'found', 'leaf', 'hand']
+// taken by the friend below, which is in helpUp.js. `held` is the jerk when a fall ends on the rope
+// that a friend holds, see belay.js.
+export const signs = ['whistle', 'five', 'clink', 'bur', 'found', 'leaf', 'hand', 'held']
 const asks = ['five', 'clink']
 
 const drinks = id => !!id && !isRest(id) && food(id).way === 'drink'

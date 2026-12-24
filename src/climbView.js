@@ -193,6 +193,19 @@ export function climbView(scene) {
     turned(arm.turn)
     sleeved(arm, arm.flat)
   }
+  // Both hands on the rope of a friend who climbs, see belay.js. Each point of `guard` says where the
+  // rope goes from there.
+  function brace(guard, eyes, camera) {
+    camera.getWorldDirection(view)
+    out.set(-view.x, 0, -view.z).normalize()
+    right.set(out.z, 0, -out.x)
+    arms.forEach((arm, i) => {
+      for (const node of [arm.turn, arm.sleeve, arm.upper]) node.visible = true
+      shoulder.copy(eyes).addScaledVector(upright, -.33).addScaledVector(right, .2 * arm.side).addScaledVector(out, .1)
+      rest.copy(guard[i])
+      clutch(arm, rest, guard[i].to, theirs.subVectors(shoulder, rest))
+    })
+  }
   const lower = [belt, body, ...legs.flatMap(l => [l.thigh, l.shin, l.boot])]
   // Over an edge: the fingers hook it first, and then the palms press on a level top until the
   // knees are up. After that the arms go back to the sides.
@@ -218,15 +231,15 @@ export function climbView(scene) {
       sleeved(arm, hook.visible ? hook : palm)
     })
   }
-  return (climb, over, camera, slot, helping, sway = null) => {
+  return (climb, over, camera, slot, helping, sway = null, guard = null) => {
     const wall = climb ?? over
     lean = sway
-    group.visible = !!(wall || helping)
+    group.visible = !!(wall || helping || guard)
     if (!group.visible) return
     for (const jacket of jackets) jacket.color.setHex(jacketColor(slot))
     if (!wall) {
       for (const node of lower) node.visible = false
-      return help(helping, camera.position, camera)
+      return helping ? help(helping, camera.position, camera) : brace(guard, camera.position, camera)
     }
     // Out from the wall, and to the climber's right.
     out.set(wall.nx, 0, wall.nz)

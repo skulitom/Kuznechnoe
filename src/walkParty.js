@@ -69,6 +69,8 @@ export function poseActions() {
   }
 }
 
+// What somebody does with both hands or holds out to a friend.
+const ups = ['five', 'clink', 'hand', 'belay', 'tied']
 // What friends see in the hand. Nothing, while it is just being thrown.
 const held = s => ({
   ...(s.lens && { lens: true, ...(s.binoculars && { looking: true }) }),
@@ -101,7 +103,7 @@ export function position(s, player) {
     ...(s.busy && { busy: s.busy }),
     ...(s.use && { use: writeUse(s.use) }),
     ...(s.pack && { pack: true }),
-    ...(s.offer && { up: s.offer }),
+    ...((s.offer || s.tied) && { up: s.offer ?? 'tied' }),
     ...(s.hold && { hold: s.hold }),
     ...(s.flashlight && { torch: true }),
     ...(s.helmet && { helmet: s.helmet }),
@@ -217,7 +219,7 @@ export function readPosition(raw) {
   const use = readUse(p.use, pose)
   if (use) pose.use = use
   if (p.pack === true) pose.pack = true
-  if (p.up === 'five' || p.up === 'clink' || p.up === 'hand') pose.up = p.up
+  if (ups.includes(p.up)) pose.up = p.up
   if (holds.includes(p.hold) && !p.swimming && !p.jumping) pose.hold = p.hold
   if (p.torch === true) pose.torch = true
   if (readHelmet(p.helmet)) pose.helmet = p.helmet

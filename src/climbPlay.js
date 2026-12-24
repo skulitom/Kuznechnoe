@@ -10,6 +10,10 @@ export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = 
   let breath = 0, silent = 0, shown = 1, from = null, asked = 0, below
   // `limb` is the hand or boot that has just arrived somewhere.
   function tell(kind, limb) {
+    if (kind === 'tight') {
+      if (!silent) hint('tight', tr('Верёвка не пускает дальше: держитесь ближе к ней', 'The rope lets you go no further that way. Stay closer to its line'), 3000, 3)
+      return void (silent = 6)
+    }
     if (kind === 'hold' || kind === 'foot') return sound(limb.pole ? 'rung' : limb.cord ? 'cord' : limb.bark ? 'bark' : kind === 'hold' ? 'hold' : 'toe', s, .55 + .45 * random())
     moved()
     if (kind === 'grab') {

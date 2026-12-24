@@ -1082,8 +1082,22 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     c.side = right * (c.mirror ?? 1)
     c.lift = -back
     // Tired out on a rope, the climber hangs in a loop of it until the arms can go on.
-    if (c.rest && s.arms > .45) c.rest = false
+    if (c.rest && s.arms > .45) {
+      c.rest = false
+      spent = 0
+    }
     if (c.rest) c.side = c.lift = 0
+    // A rope from above lets nobody get far from its line, and on the way up it draws them back to it.
+    const drawn = s.tied && !c.rest && rock.belay.draws(c.x, c.y, c.z)
+    if (drawn) {
+      const { firm } = drawn, way = drawn.x * c.nz - drawn.z * c.nx < 0 ? -1 : 1, against = c.side * way < 0
+      if (against) c.side *= 1 - firm
+      if (c.lift > 0) {
+        c.side += (way - c.side) * firm
+        c.lift *= 1 - .4 * firm
+      }
+      if (firm > .7 && (against || c.lift > 0)) tell('tight')
+    }
     const going = !c.rest && Math.hypot(right, back) > .1
     while (dt > 1e-9) {
       const t = Math.min(1 / 60, dt)
@@ -1162,16 +1176,24 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       return
     }
   }
-  // Take hold of a rope, at its foot or over the edge from above. `path` is from ropePath.js.
-  function takeRope({ lip, dx, dz, knots }) {
+  // Take hold of a rope, at its foot or over the edge from above. `path` is from ropePath.js. The rope
+  // of whoever is tied in, from belay.js, has `caught` them after a short fall.
+  function takeRope({ lip, dx, dz, knots }, caught = false) {
     if (!hands || grip || s.climb || s.seat || s.hang || s.onShoulders || s.swimming) return false
     const feet = surface(s.x, s.z) + s.jump, above = feet > lip.y - 1
-    for (const down of above ? [1.15, 1.45, 1.8, 2.2] : [0]) for (const out of [.4, .7, .2]) {
+    for (const down of above ? [1.15, 1.45, 1.8, 2.2] : [0]) for (const out of caught ? [.2, .35, .6] : [.4, .7, .2]) {
       const y = above ? lip.y - down : feet, high = y + (above ? down : 1.4)
       const { x, z } = above ? lip : knots.reduce((a, b) => Math.abs(b.y - high) < Math.abs(a.y - high) ? b : a)
       if (obstacle(x + dx * out, z + dz * out, true, y + .1)) continue
-      const c = hands.begin(x + dx * out, y, z + dz * out, -dx, -dz, { slab: 1.5, ...above && { far: 1.9, front: 1.4, from: .3, to: down - .15 } })
-      if (typeof c === 'object') return hangFrom(c, false, above ? .8 : .45)
+      const c = hands.begin(x + dx * out, y, z + dz * out, -dx, -dz, { slab: 1.5, caught, ...above && { far: 1.9, front: 1.4, from: .3, to: down - .15 } })
+      if (typeof c !== 'object') continue
+      hangFrom(c, false, above ? .8 : caught ? .3 : .45)
+      if (caught) {
+        c.tied = c.rest = true
+        c.slipped = 1.4
+        rock.belay.caught()
+      }
+      return true
     }
     return false
   }
@@ -1374,6 +1396,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           reach = roofY = -Infinity
           handsOver()
         }
+      }
+      // Tied in, every fall is a short one.
+      if (s.tied && vy < -3.8 && s.jump > .9 && !grip) {
+        const line = rock?.belay?.stop(s.x, ground + s.jump, s.z)
+        if (line && takeRope(line, true)) return true
       }
       looked += t
       if (hands && !grip && !s.flip && looked > 1 / 30 && (outside || hands.ladder(s.x, ground + s.jump, s.z))) {

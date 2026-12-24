@@ -10,7 +10,7 @@ import { fishView } from './fishView.js'
 import { rodId } from './fishPlan.js'
 import { heldItem } from './pocket.js'
 import { away, isSled } from './sledPlan.js'
-import { ropeView } from './ropeView.js'
+import { ropeView, tautView } from './ropeView.js'
 import { sledView } from './sledView.js'
 import { pineStems } from './undergrowth.js'
 import { cookView } from './cookView.js'
@@ -875,7 +875,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     }
   }
   const tv = televisions(scene, camera), monitor = monitorGlass(scene), visitors = []
-  let showWave, showSore, showPoints, showSplash, showToys, showLines, showSled, showGrip, showClimb, showRopes, unrolling, hugged = {}, stampWild, burned, drawnAt = 0, rush = 0
+  const figure = slot => visitors.find(({ userData }) => userData.slot === slot && userData.fists)
+  let showWave, showSore, showPoints, showSplash, showToys, showLines, showSled, showGrip, showClimb, showRopes, showTaut, unrolling, hugged = {}, stampWild, burned, drawnAt = 0, rush = 0
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   // What is seen at a spot on the screen, or in the middle of the view.
   function sight(at) {
@@ -889,7 +890,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding, ropes) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -970,7 +971,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
         camera.rotateZ(motion.roll)
       }
     }
-    for (const shaken of [snow, crackers, meals, player]) {
+    for (const shaken of [snow, crackers, meals, player, belaying]) {
       const kick = mode === 'walk' && !reduced && shaken?.kick()
       if (!kick) continue
       camera.rotateX(kick.pitch)
@@ -980,12 +981,15 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     const wall = mode === 'walk' && !at ? state.climb : null, edge = mode === 'walk' && !at ? state.press : null
     showSnow(state, snow, !state.wave && !state.binoculars && !wall && !edge && !cats.petting && !(state.ride && isSled(state.food)), slot)
     if (sledding?.sleds.length || sledding?.tracks.pieces.length || showSled?.lively || state.ride) showSled ??= sledView(scene, roads, { reduced, ready: addVisitor })
-    showSled?.(state, sledding, slot, slot => visitors.find(({ userData }) => userData.slot === slot && userData.fists), walkSurface, time)
+    showSled?.(state, sledding, slot, figure, walkSurface, time)
     if (treads?.prints.length) showTreads ??= sandPrintView(scene, trodden)
     if (treads) showTreads?.(treads, climate.sunRay.value, Math.min(1, sun.intensity / 2.7))
     showAngels(state, angels, player, slot, time)
     if (ropes?.hung.length) showRopes ??= ropeView(scene)
-    unrolling = showRopes?.(ropes.hung, camera.position, time)
+    const strung = belaying?.strung() ?? []
+    unrolling = showRopes?.(ropes.hung, camera.position, time, strung.filter(rope => rope.climber).map(rope => rope.id))
+    if (strung.length) showTaut ??= tautView(scene, rock.faces)
+    showTaut?.(strung, p => p.me ? p : figure(p.slot)?.position ?? p, belaying.hands)
     spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
     showThings(things, mode === 'walk' ? camera.position : null, time, state.season === 3)
@@ -999,12 +1003,12 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     const hang = mode === 'walk' && !at ? state.hang : null
     if (hang) showGrip ??= gripView(scene, camera)
     showGrip?.(hang, slot)
-    const helping = mode === 'walk' && !at && !cats.petting ? state.help : null
-    if (wall || edge || helping) showClimb ??= climbView(scene)
+    const helping = mode === 'walk' && !at && !cats.petting ? state.help : null, guard = mode === 'walk' && !at && !cats.petting ? state.guard : null
+    if (wall || edge || helping || guard) showClimb ??= climbView(scene)
     showClimb?.(wall, edge, camera, slot, helping, wall && hugged.tree ? (x, y, z) => {
       const by = swayed(hugged.tree, y, time), to = closer(hugged.tree, x, y, z)
       return { x: by.x + to.x, z: by.z + to.z }
-    } : null)
+    } : null, guard)
     const marks = points?.marks ?? []
     if (marks.length) showPoints ??= pointView(scene, camera, distance, reduced)
     showPoints?.draw(marks, slot, innerHeight, mode === 'walk' ? points?.hand : null, time)
