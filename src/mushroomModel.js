@@ -153,8 +153,9 @@ export function mushroomModel(id) {
 }
 
 // The ones around the camera. They shrink away before they are too far to see.
-export function mushroomView(scene, camera, middle, near, season, small) {
-  const count = small ? 40 : 90, reach = small ? 17 : 26
+// The same draws other small things that are picked one by one, from their own shapes.
+export function mushroomView(scene, camera, middle, near, season, small, { geometry = mushroomGeometry, first = mushroomIds[0], name = 'mushrooms ', most = small ? 40 : 90, lean = .14 } = {}) {
+  const count = most, reach = small ? 17 : 26
   const fade = { value: new T.Vector2(small ? 11 : 17, small ? 16 : 24) }
   const material = new T.MeshLambertMaterial({ vertexColors: true })
   material.customProgramCacheKey = () => 'mushrooms'
@@ -166,19 +167,19 @@ export function mushroomView(scene, camera, middle, near, season, small) {
   }
   const meshes = new Map()
   function batch(id) {
-    const mesh = new T.InstancedMesh(mushroomGeometry(id, small), material, count)
+    const mesh = new T.InstancedMesh(geometry(id, small), material, count)
     mesh.count = 0
     mesh.visible = false
     mesh.frustumCulled = false
     mesh.receiveShadow = true
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    mesh.name = 'mushrooms ' + id
+    mesh.name = name + id
     scene.add(mesh)
     meshes.set(id, mesh)
     return mesh
   }
   // One is there from the start, so that the shader is ready.
-  batch(mushroomIds[0])
+  batch(first)
   const eye = new T.Vector3(Infinity, 0, 0), matrix = new T.Matrix4(), turn = new T.Quaternion(), tilt = new T.Euler(), at = new T.Vector3(), size = new T.Vector3()
   let revision = -1, standing = [], when, gone = 0, last
   const seasonNow = () => season.value.z ? 3 : season.value.y ? 2 : season.value.x ? 0 : 1
@@ -207,7 +208,7 @@ export function mushroomView(scene, camera, middle, near, season, small) {
       }
       const mesh = meshes.get(p.food) ?? batch(p.food)
       if (mesh.count === count) continue
-      tilt.set(.14 * (dice(p.seed * 70) - .5), p.yaw, .14 * (dice(p.seed * 50) - .5))
+      tilt.set(lean * (dice(p.seed * 70) - .5), p.yaw, lean * (dice(p.seed * 50) - .5))
       matrix.compose(at.set(p.x, p.y, p.z), turn.setFromEuler(tilt), size.setScalar(p.size))
       mesh.setMatrixAt(mesh.count++, matrix)
     }

@@ -1,0 +1,51 @@
+import { collection, junkBox, oldSet } from './litterPlan.js'
+import { market, yardBins } from './novostroyekPlan.js'
+import { binSpots, shopPoint } from './shopPlan.js'
+import { partIds } from './partPlan.js'
+
+const { sin, PI } = Math
+const hash = n => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v) }
+
+// Where something lies: [x, z] and, on top of something, how far above the ground at `foot`.
+const row = (u, w) => ({ at: shopPoint(u, w) })
+const on = (u, w, foot, up) => ({ at: shopPoint(u, w), foot, up })
+const lid = i => shopPoint(binSpots[i], 49.533), set = [oldSet.x, oldSet.z], box = [junkBox.x, junkBox.z]
+const home = [
+  // Round the old television and the box of junk, and on top of them.
+  on(22.9, 48.2, box, .345), row(23.5, 48.3), row(22.5, 48.05), on(24.08, 48.78, set, .575), row(23.36, 47.86), row(22.62, 48.56), row(24.2, 48.05), row(21.9, 47.72),
+  // In front of the bins, on two of the lids and in the open bin.
+  row(20.62, 48.36), row(18.95, 48.5), row(17.3, 48.7), on(21.4, 49.08, lid(2), 1.363), on(18.5, 49.08, lid(0), 1.363), on(22.75, 49.2, lid(3), 1.216),
+  // By the bin at the door, the one on the square and the one at the stop.
+  { at: [1205.75, 87.8] }, { at: [1192.6, 64.9] }, { at: [1250.95, 72] },
+]
+const away = [
+  ...collection.flatMap(({ point }, i) => [{ at: point(i % 2 ? 1.95 : -1.95, .5) }, ...i % 3 ? [{ at: point(.35 - .5 * (i % 2), 1.05) }] : []]),
+  { at: market.point(yardBins[0][0] + .75, yardBins[0][1] + 1.15) }, { at: market.point(yardBins[0][0] + 1.6, yardBins[0][1] + .95) },
+]
+
+// On another day other things have been thrown out. Neighbours in the list are never the same.
+export const today = () => Math.floor(Date.now() / 864e5)
+export function partSpots(day = today()) {
+  const n = partIds.length, spot = step => ({ at: [x, z], foot, up }, i) => {
+    const turn = 2 * PI * hash(i + step * 31 + day * 7)
+    return { kind: 'part', food: partIds[(i * step + day * 2) % n], x, z, foot, up, yaw: turn, seed: hash(i + day), size: 1.25, crop: 1 }
+  }
+  return [...home.map(spot(1)), ...away.map(spot(4))]
+}
+
+// The parts near a place. `ground` is the height of the land, and `drawn` that of the paving on
+// it, which is only known once the town is there.
+export function partField(ground, drawn = () => undefined, spots = partSpots()) {
+  for (const p of spots) p.y = p.foot ? ground(...p.foot) + p.up : ground(p.x, p.z) + .075
+  function settle(p) {
+    const y = drawn(p.x, ground(p.x, p.z) + .1, p.z)
+    if (!Number.isFinite(y)) return
+    p.y = y
+    p.settled = true
+  }
+  return (x, z, r) => spots.filter(p => {
+    if (Math.abs(p.x - x) > r || Math.abs(p.z - z) > r || Math.hypot(p.x - x, p.z - z) > r) return false
+    if (!p.foot && !p.settled) settle(p)
+    return true
+  })
+}

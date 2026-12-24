@@ -19,7 +19,7 @@ import { notesView } from './notes.js'
 import { lostView } from './lostModel.js'
 import { heavyView } from './heavyView.js'
 import { beaconView } from './beacons.js'
-import { groundSheets, surfaces } from './surfaces.js'
+import { drawnGround, groundSheets, surfaces } from './surfaces.js'
 import { partySize } from './partyPlayers.js'
 import { tremor } from './quarry.js'
 import { seatView } from './seating.js'
@@ -95,7 +95,10 @@ import { forageView } from './forageView.js'
 import { fallenSticks } from './fallenSticks.js'
 import { stickView } from './stickModel.js'
 import { mushroomSpots, surveyWoods } from './mushroomPlan.js'
+import { partIds } from './partPlan.js'
 import { mushroomView } from './mushroomModel.js'
+import { partGeometry } from './partModel.js'
+import { partField } from './partField.js'
 import { woodPlants } from './woodPlants.js'
 import { fieldPlan, houseDistance, landCover, openFlowers, planted } from './fieldPlan.js'
 import { fieldView } from './fieldView.js'
@@ -663,6 +666,9 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     looked = here
   }
   const showMushrooms = mushroomView(scene, camera, shade.centre, mushrooms, season, small)
+  let paving
+  const parts = partField(H, (x, y, z) => paving && drawnGround(paving, x, y, z))
+  const showParts = mushroomView(scene, camera, shade.centre, parts, season, small, { geometry: partGeometry, first: partIds[0], name: 'parts ', most: 12, lean: .05 })
   const snakes = grassSnakes({
     ground: floor,
     open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1),
@@ -987,6 +993,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     roadside(camera)
     if (mode === 'walk') lookAhead(camera.position)
     const changed = wild(camera), stampForage = showForage.draw(gathered, drifting), stampMushrooms = mode === 'walk' && showMushrooms.draw(gathered)
+    if (mode === 'walk') showParts.draw(gathered)
     stampWild = changed ?? stampWild
     shade.update(camera.position, changed || stampForage || stampMushrooms ? press => {
       stampWild?.(press)
@@ -1125,10 +1132,10 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     spray,
     forage,
     // What lies or grows about in the forest, near a place.
-    litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r), lowBerries(x, z, r)),
+    litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r), lowBerries(x, z, r), parts(x, z, r)),
     woods,
     hearthSpot,
-    surfaces: surfaces(scene),
+    surfaces: paving = surfaces(scene),
     sheets: groundSheets(scene),
     data,
     addVisitor,
