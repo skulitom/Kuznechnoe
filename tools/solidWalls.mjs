@@ -73,7 +73,13 @@ export function gaps({ scene, data, H }, houses, lines) {
       }).filter(d => !Number.isNaN(d))
       const first = Math.min(...ways), last = Math.max(...ways)
       if (!(last > first)) continue
+      // A line of sight that the walk counts on keeps a tenth of a metre from both sides of the
+      // house, even if the walker has moved 2 m since. Closer ones only follow the plaster.
+      const aside = ring.map(([px, pz]) => (pz - z) * dx - (px - x) * dz)
+      if (Math.min(-Math.min(...aside), Math.max(...aside)) < .1) continue
       let met = false
+      // Lines that run under the ground show nothing either.
+      for (let d = first; d <= last + 1.5 && !met; d++) met = foot + height + dy * (d - first) < H(x + dx * d, z + dz * d) - .3
       // A line that all but follows a wall enters the plaster long before it enters the house.
       for (let k = 0; k < triangles.length && !met; k += 9) {
         const d = meets(triangles, k, x, foot + height - dy * first, z, dx, dy, dz)
