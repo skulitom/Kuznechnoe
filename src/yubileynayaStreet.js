@@ -14,10 +14,10 @@ import {
 export function yubileynayaRoad(name, { strip, asphalt, roads, H }) {
   if (name !== yubileynaya) return
   // A patch between two distances with uneven edges.
-  const ragged = (batch, [from, to, near, far], lift, tone) => {
+  const ragged = (batch, [from, to, near, far], lift, tone, taper = 0) => {
     const rim = [], n = Math.max(5, Math.round((to - from) / 1.3)), loose = Math.min(.3, (far - near) / 4), at = (k) => from + (to - from) * k / n
     for (let k = 0; k <= n; k++) rim.push([at(k), near + loose * (.6 * Math.sin(2.3 * k + from) + (k % n ? 0 : 1))])
-    for (let k = n; k >= 0; k--) rim.push([at(k), far + .2 * loose * Math.sin(1.7 * k + 1)])
+    for (let k = n; k >= 0; k--) rim.push([at(k), near + (far - near) * (taper ? Math.min(1, .06 + Math.min(at(k) - from, to - at(k)) / taper) : 1) + .2 * loose * Math.sin(1.7 * k + 1)])
     paving(batch, rim.map(([s, off]) => { const [x, z] = spot(s, off); return [x, z, x / 5.3, z / 5.3] }), lift, new Color(tone), H)
   }
   for (const [from, to] of dashes) strip(roads, beside(from, to, .02), .12, .118, 0xcfcbc0)
@@ -40,8 +40,9 @@ export function yubileynayaRoad(name, { strip, asphalt, roads, H }) {
     strip(roads, crack, .03, .1125, 0x4c4742)
   }
 
-  // Cars have turned the verge by No. 7 into a yard of packed sand.
-  ragged(roads, [apron.from, apron.to, apron.near, apron.far], .094, 0x968d80)
+  // Cars have turned the verge by No. 7 into a yard of packed sand. It thins out at both ends and
+  // lies below the footpath and the drive that cross it.
+  ragged(roads, [apron.from, apron.to, apron.near, apron.far], .042, 0x968d80, 5)
 
   // No kerb by the market: gravel up to a worn gutter that holds water.
   strip(roads, beside(gutter.from, gutter.to, gutter.off + .5, 3), 1.7, .094, 0x9b8f7e)
