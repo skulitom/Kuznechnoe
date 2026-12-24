@@ -1774,12 +1774,6 @@ dialog.gallery {
   margin-top: 2px;
   white-space: nowrap;
 }
-.walkInfo a.pill {
-  height: 35px;
-  background: #ffffff15;
-  padding: 0 13px;
-  font-size: 12px;
-}
 #app.locked #bottom {
   display: none;
 }
@@ -1862,10 +1856,6 @@ dialog.gallery {
 @media (max-width: 405px) {
   .walkInfo b {
     font-size: 13px;
-  }
-  .walkInfo a.pill {
-    padding: 0 10px;
-    gap: 4px;
   }
 }
 

@@ -198,7 +198,6 @@ def eastern_places(mobile=False):
             assert turn['mode'] == 'walk' and abs(turn['heading'] - 82.67) < .02
             assert abs(turn['x'] - 1910.50828) < .01 and abs(turn['z'] - 249.38034) < .01
             assert abs(turn['pitchDown'] + 21.31) < .01
-            p.wait_for_function("document.querySelector('#compare')?.href.includes('pano=4izMMPZT-79nfejghxWK1Q')")
             if not mobile:
                 p.keyboard.press('Escape')
                 expect(False)
@@ -303,10 +302,6 @@ def eastern_places(mobile=False):
             expect(True)
             assert abs(state()['heading']-heading)<.02 and abs(state()['verticalFov']-lens)<.02
         s=state()
-        if key == 'forest-pond':
-            p.wait_for_function("document.querySelector('#compare')?.href.includes('pano=cT3nk_HOIMyQE9Y5Si5BgA')")
-        if key in ('nov-yards','nov-sheds','stadium'):
-            p.wait_for_function("document.querySelector('#compare')?.href.includes('basemap=satellite')")
         assert s['mode']=='walk' and abs(s['x']-x)<.02 and abs(s['z']-z)<.02
         shot(('mobile-' if mobile else '')+key+'-walk')
         if key == 'marsh-bridge':
@@ -1363,11 +1358,11 @@ with sync_playwright() as pw:
         expect(False)
         p.evaluate("location.hash='walk=61.122650,29.878890,232'")
         p.wait_for_function("Math.abs(JSON.parse(render_game_to_text()).x-1018)<1")
-        # The walk position changes during hashchange. The address and
-        # reference link update in the next rendered frame.
-        p.wait_for_function("""()=>document.querySelector('#address')?.textContent.includes('Gagarina')
-                            && document.querySelector('#compare')?.href.includes('heading=232')""")
-        assert "Gagarina" in p.locator("#address").inner_text()
+        # The walk position changes during hashchange. The address updates in
+        # the next rendered frame.
+        p.wait_for_function("document.querySelector('#address')?.textContent.includes('Gagarina')")
+        # The bar names the place and copies a link to it. Nothing there leads out of the game.
+        assert not p.locator('#bottom a').count()
         # After a jump the insects come with the first frame that is drawn there.
         p.wait_for_function("Object.keys(JSON.parse(render_game_to_text()).insects.kinds).length")
         before = state()
@@ -1391,32 +1386,33 @@ with sync_playwright() as pw:
         assert before.pop("crickets")["count"] == after.pop("crickets")["count"], "the switch drove the crickets away"
         assert after == before, {k: (before.get(k), v) for k, v in after.items() if v != before.get(k)}
         setting('language')
-        assert "heading=232" in p.locator("#compare").get_attribute("href")
+        p.wait_for_function("document.querySelector('#address').textContent.includes('Gagarina')")
         shot("gagarin")
-        for id, heading, link in [
-            ("yubileynaya", 292, "pitch=8.0"),
-            ("pionerskaya", 309, "pitch=5.7"),
-            ("vulkan", 167, "/photo/186300/"),
-            ("highway", 8.3, "/photo/186280/"),
-            ("railhomes", 357.4, "/photo/186284/"),
-            ("gagarina", 337.1, "/photo/186306/"),
-            ("novostroyek", 201, "pitch=4.4"),
-            ("sunshop", 310.8, "pitch=-4.3"),
-            ("ruins", 295, "pitch=-13.7"),
-            ("hill", 86, "pitch=-4.9"),
-            ("creek", 279.63, "pitch=-3.8"),
-            ("rink", 53.6, "basemap=satellite"),
-            ("terraces", 60.1, "/photo/186271/"),
-            ("molodyozhnaya", 64.3, "/photo/186312/"),
-            ("bathhouse", 292, "pitch=1.4"),
-            ("uppercourt", 1.7, "/photo/186281/"),
-            ("stone", 103, "pitch=10.7"),
-            ("pyaterochka", 311.62, "pitch=-1.2"),
-            ("kni", 237, "basemap=satellite"),
+        for id, heading in [
+            ("yubileynaya", 292),
+            ("pionerskaya", 309),
+            ("vulkan", 167),
+            ("highway", 8.3),
+            ("railhomes", 357.4),
+            ("gagarina", 337.1),
+            ("novostroyek", 201),
+            ("sunshop", 310.8),
+            ("ruins", 295),
+            ("hill", 86),
+            ("creek", 279.63),
+            ("rink", 53.6),
+            ("terraces", 60.1),
+            ("molodyozhnaya", 64.3),
+            ("bathhouse", 292),
+            ("uppercourt", 1.7),
+            ("stone", 103),
+            ("pyaterochka", 311.62),
+            ("kni", 237),
         ]:
             click("[data-mode=aerial]")
             click(place(id))
             shot(id+"-detail")
+            assert not p.locator("#bottom a").count(), id
             if id == "pionerskaya":
                 click("#photo")
                 assert "3D reconstruction" in p.locator("#dialog .caption").inner_text()
@@ -1433,8 +1429,6 @@ with sync_playwright() as pw:
                 assert abs(state()["verticalFov"] - lens) < .01
             key("Escape")
             expect(False)
-            p.wait_for_function("f=>document.querySelector('#compare').href.includes(f)",
-                                arg=f"heading={round(heading)}&{link}&fov=" if link.startswith("pitch") else link)
             shot(id+"-walk")
         p.evaluate("location.hash='view=novostroyek'")
         p.wait_for_selector('#otherWalk')

@@ -5,13 +5,6 @@ import { site } from './allotmentPlan.js'
 export const bendView = [1939.420265, 60.551062, 335.97, -9.1]
 export const climbView = [1910.50828, 249.38034, 82.67, -21.31]
 
-// Only pin the supplied panorama at the matching junction. Once the
-// player walks away, use the normal nearest-view search along the road.
-export function pondPanorama(x, z) {
-  if (Math.hypot(x - bendView[0], z - bendView[1]) < 5) return 'cT3nk_HOIMyQE9Y5Si5BgA'
-  if (Math.hypot(x - climbView[0], z - climbView[1]) < 5) return '4izMMPZT-79nfejghxWK1Q'
-}
-
 // Follow OSM 39485016 around the bend and continue the gravel finish
 // over the visible stretch of 177875026, which has no surface tag.
 // Keep the same road count and leave the southern continuation alone.
