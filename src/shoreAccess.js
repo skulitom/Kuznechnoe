@@ -15,10 +15,14 @@ export const patches = [
   [-838.2, -1578.6, 7.4, 6.1],
 ]
 
-export function beachClearing(x, z, margin = 0) {
-  if (nearSlab(x, z, 1.5 + margin)) return true
+// Where the drivers leave their cars above the beach.
+export function onCarPark(x, z, margin = 0) {
   if (x < -849 || x > -788 || z < -1601 || z > -1528) return false
   return patches.some(([a, b, rx, rz]) => ((x - a) / (rx + margin)) ** 2 + ((z - b) / (rz + margin)) ** 2 < 1)
+}
+
+export function beachClearing(x, z, margin = 0) {
+  return nearSlab(x, z, 1.5 + margin) || onCarPark(x, z, margin)
 }
 
 // The mapped paths end where they meet the beach polygon. A faint
@@ -176,7 +180,7 @@ export const shoreSurface = `
      }`,
       )
       .join('\n')}
-    float grain=texture2D(sand,p*.73).r;
+    float grain=sandTone(p*.11).r;
     float rock=texture2D(fragments,p*.45).g;
     float pine=texture2D(floorMap,p*.31).g;
     float roots=texture2D(grass,p*.16).g;
@@ -200,15 +204,17 @@ export const shoreSurface = `
     diffuseColor.rgb=mix(diffuseColor.rgb,turf,1.-smoothstep(3.7,6.,d));
     float soil=smoothstep(-775.,-753.,p.x);
     vec3 base=mix(vec3(.419,.304,.184),vec3(.187,.131,.094),soil);
-    float fleck=.28+grain*.97+rock*.84+pine*.47;
+    float fleck=.45+grain*.97+rock*.3+pine*.36;
     base*=clamp(fleck,.42,1.66);
     float wear=1.-smoothstep(.19,.74,abs(edge));
-    base*=.57+.50*grit+.51*roots;
+    base*=.72+.2*grit+.51*roots;
     base*=.87+.27*wear;
     vec3 winter=vec3(.615,.694,.782)*(.67+.31*fleck+.12*grain);
     base=mix(base,winter,season.z);
     float veil=(1.-smoothstep(.27,1.45,edge))*(1.-.91*toes);
     diffuseColor.rgb=mix(diffuseColor.rgb,base,veil*.95);
+    sandy=mix(sandy,.75-.4*soil,veil);
+    stony=mix(stony,.12+.2*soil,veil);
   }
   if (rockP.x > -849. && rockP.x < -788. && rockP.z > -1601. && rockP.z < -1528.) {
     vec2 p=rockP.xz;
@@ -222,7 +228,7 @@ export const shoreSurface = `
     vec2 uv=mat2(.52,.854,-.854,.52)*p;
     float loose=texture2D(fragments,uv*.64).g;
     float chips=texture2D(fragments,p*.17).g;
-    float grain=texture2D(sand,p*.77).r;
+    float grain=sandTone(p*.13).r;
     float mottles=texture2D(grass,p*.144).g;
     float rim=edge+1.8*(chips-.27)+1.37*(mottles-.27)+1.05*(loose-.27);
     vec2 centre=p+vec2(817.1,1577.92);
@@ -230,7 +236,7 @@ export const shoreSurface = `
     float worn=texture2D(fragments,mat2(.042,.021,-.021,.042)*p).r;
     scuff+=.039*sin(p.x*3.721-p.y*2.81)+.35*(worn-.3);
     float rut=1.-smoothstep(.09,.46,abs(scuff-.805)+.18*(chips-.31));
-    float sun=clamp(.16+1.16*loose+.81*chips+.46*grain,.21,1.63);
+    float sun=clamp(.43+.16*loose+.81*chips+.46*grain,.21,1.63);
     sun*=clamp(.72+.89*worn+.12*noise(p*7.1),.69,1.36);
     float wash=smoothstep(-1581.,-1543.,p.y+5.*mottles);
     vec3 base=mix(vec3(.341,.263,.203),vec3(.482,.337,.219),wash);
@@ -242,6 +248,11 @@ export const shoreSurface = `
              .84*smoothstep(-3.53,.57,rim+1.69*worn-1.68*chips)*(1.-lane));
     float snow=smoothstep(-.4,.37,grain+.62*chips-.25-.22*rut);
     base=mix(base,vec3(.747,.794,.865)*(.66+.79*grain),season.z*snow);
-    diffuseColor.rgb=mix(diffuseColor.rgb,base,1.-smoothstep(-.7,1.25,rim));
+    float laid=1.-smoothstep(-.7,1.25,rim);
+    diffuseColor.rgb=mix(diffuseColor.rgb,base,laid);
+    // Tyres press the stones into the sand and roll the hollows flat.
+    float pressed=max(rut,.8*lane);
+    stony=mix(stony,mix(.33,.17,pressed),laid);
+    sandy=mix(sandy,mix(.5,.2,pressed),laid);
   }
 `

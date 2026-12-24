@@ -58,7 +58,7 @@ test('footsteps match the ground that is drawn, indoors and out', () => {
   assert.equal(at(...place('power')), 'gravel')
   assert.equal(at(...place('rail')), 'ballast')
   assert.equal(at(...place('beach')), 'sand')
-  assert.equal(at(...place('quarry')), 'stone')
+  assert.equal(at(...place('quarry')), 'gravel')
   assert.equal(at(...place('ruins')), 'litter')
   assert.equal(at(...place('ruins'), { season: 2 }), 'leaves')
   assert.equal(at(782, 997), 'gravel') // service yard at the station

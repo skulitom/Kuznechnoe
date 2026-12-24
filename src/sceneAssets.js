@@ -7,7 +7,7 @@ export const townTextures = [
   'pioner10', 'pioner12', 'pioner14', 'pioner13', 'pioner3',
 ]
 export const landscapeTextures = [
-  'grass_ground', 'gravel_road', 'asphalt_02', 'rocky_gravel', 'aerial_sand',
+  'grass_ground', 'gravel_road', 'asphalt_02', 'rocky_gravel',
   'forrest_ground_01', 'rock_pitted_mossy', 'rock_pitted_mossy_n', 'lichen_rock',
 ]
 

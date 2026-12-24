@@ -27,7 +27,7 @@ export function snowKick(age, side, reduced) {
 }
 
 // Sample distance independently of sound playback, screen refresh and network messages.
-function trail(press) {
+export function trail(press) {
   let last, distance = 0, side = 1
   return (pose) => {
     const prev = last
@@ -56,6 +56,11 @@ function trail(press) {
     }
   }
 }
+
+export const stance = (s, player) => ({
+  x: s.x, z: s.z, yaw: s.yaw, jumping: !!s.jump, crouch: s.crouch,
+  seatYaw: s.seat?.yaw, climbing: player.climbing, roof: player.onRoof, sliding: player.sliding,
+})
 
 const refusal = .42
 
@@ -279,10 +284,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
     const old = revision, oldMarks = markRevision
     const walking = s.mode === 'walk'
     if (!walking || (struck && time - struck.time >= burstLife)) struck = null
-    localTrail(walking ? {
-      x: s.x, z: s.z, yaw: s.yaw, jumping: !!s.jump, crouch: s.crouch,
-      seatYaw: s.seat?.yaw, climbing: player.climbing, roof: player.onRoof, sliding: player.sliding,
-    } : null)
+    localTrail(walking ? stance(s, player) : null)
     const friends = walkers(other)
     if (s.reaching || tips.has('local')) draw('local', s)
     trails.forEach((track, slot) => {

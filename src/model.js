@@ -128,6 +128,7 @@ import { isGardenStreetHouse, lakeLevel, onGardenFloor, onGardenStreets } from '
 import { oldSouth } from './outskirts.js'
 import { southRoadside } from './southRoad.js'
 import { isRoadHouse, smoothTar, wornTar } from './southRoadPlan.js'
+import { looseGround } from './grit.js'
 import { novostroyekRoad, novostroyekVerges, paleSand } from './novostroyekRoad.js'
 import { freshTar } from './novostroyekRoadPlan.js'
 import { stationRoads, stationRoadsides } from './stationRoads.js'
@@ -1520,7 +1521,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
           if(edge<.51) discard;
           float fade=smoothstep(.51,.93,edge);
           diffuseColor.rgb*=mix(vec3(.35,.35,.2),vec3(.94,.93,.9),fade)
-            *(.77+.43*cover.g)*(.35+1.53*speck)*(.61+chip);
+            *(.77+.43*cover.g)*(.7+.53*speck)*(.74+.5*chip);
+          stony=.32*fade;
         #endif
         #if WOODROAD
           vec2 uv=vMapUv;
@@ -1542,7 +1544,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
           float wornMix=clamp(coat*coat*6.3,.066,1.3);
           vec3 tar=vec3(.314,.303,.291)*wornMix*(.79+.58*dust)*(.94+.127*tyre);
           tar*=.72+coarse*.62+.18*grit+.072*wear;
-          vec3 shoulder=vec3(.269,.215,.152)*(.57+.74*stone)*max(.34,3.74*grit);
+          vec3 shoulder=vec3(.269,.215,.152)*(.57+.74*stone)*(.75+.9*grit);
           // A pale strip colour stands for the smooth old coat south of the town.
           float rolled=step(.6,vColor.r);
           // One with more blue than red is the newer coat on the road through the town. It is
@@ -1551,8 +1553,9 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
           berm=mix(berm,smoothstep(.425,.486,rim),fresh);
           tar=mix(tar,vec3(.318,.311,.3)*(.8+.3*coarse+.22*dust)*(1.+.07*tyre),rolled*.8);
           tar=mix(tar,vec3(.232,.249,.272)*(.8+.3*coarse+.22*dust)*(1.-.06*tyre),rolled*fresh*.88);
-          shoulder=mix(shoulder,vec3(.40,.315,.255)*(.62+.5*stone+.5*grit),rolled*.75);
-          shoulder=mix(shoulder,vec3(.41,.36,.32)*(.66+.5*stone+.5*grit),rolled*fresh*.9);
+          shoulder=mix(shoulder,vec3(.40,.315,.255)*(.69+.5*stone+.2*grit),rolled*.75);
+          shoulder=mix(shoulder,vec3(.41,.36,.32)*(.73+.5*stone+.2*grit),rolled*fresh*.9);
+          stony=.5*berm;
           diffuseColor.rgb=mix(tar,shoulder,berm)*(.93+.22*patches*(1.-rolled));
           worn=mix(.84,1.06,dust);
           vec2 place=vec2(1184.7,60.9)+mat2(.93356,.35843,-.35843,.93356)*courtXY;
@@ -1569,7 +1572,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
           float shoulder=smoothstep(.318,.471,rim);
           float patches=smoothstep(.34,.55,dust+.08*chips);
           vec3 asphalt=mix(diffuseColor.rgb,vec3(.268,.247,.223)*pow(max(.35,grit*2.81),1.15),.29+.29*patches);
-          diffuseColor.rgb=mix(asphalt,vec3(.298,.253,.207)*pow(max(.38,chips*3.52),1.31),shoulder);
+          diffuseColor.rgb=mix(asphalt,vec3(.298,.253,.207)*(.6+1.2*chips),shoulder);
+          stony=.5*shoulder;
           diffuseColor.rgb*=(.89+.56*dust)*(.83+.59*grit);
           float wet=smoothstep(.682,.75,dust+.19*grit+.034*sin(uv.y*33.));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.168,.149,.127),wet*.58);
@@ -1580,7 +1584,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
         #if RED_GRAVEL
           ${grit}
           if(courtXY.x> -95. && courtXY.y>221.){
-            diffuseColor.rgb=mix(vec3(.32,.236,.209),vec3(.459,.352,.324),clamp(.13+.35*wheel+.33*chip,0.,1.))*clamp(.37+.52*textureGain+.55*chip,.48,1.41);
+            diffuseColor.rgb=mix(vec3(.32,.236,.209),vec3(.459,.352,.324),clamp(.13+.35*wheel+.33*chip,0.,1.))*clamp(.483+.52*textureGain+.12*chip,.48,1.41);
           }
         #endif
         #if CITY_ASPHALT && !STATION_ROAD
@@ -1616,7 +1620,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
             // Blend the coarser railway ballast out along the trail.
             float railway=1.-smoothstep(8.,20.,distance(courtXY,vec2(${shopLocal(273.8, -104.15).join(',')})));
             rim+=railway*(.158*(stones-.28)+.11*(grit-.32));
-            diffuseColor.rgb*=mix(1.,clamp(.38+stones*1.46+grit*.74,.41,1.54),railway);
+            diffuseColor.rgb*=mix(1.,clamp(.79+stones*.5+grit*.2,.41,1.54),railway);
+            stony=max(stony,.7*railway);
             vec2 delta=vec2(1184.7,60.9)+mat2(.93356,.35843,-.35843,.93356)*courtXY-vec2(278.8,-105.2);
             vec2 bridge=mat2(-.97865,-.20552,.20552,-.97865)*delta;
             float occlusion=(1.-smoothstep(.51,1.24,abs(bridge.y)))*smoothstep(-.41,.16,bridge.x)*(1.-smoothstep(10.03,10.62,bridge.x));
@@ -1636,11 +1641,12 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
             float wash=texture2D(aggregate,uv*vec2(.83,.49)).r;
             lane*=smoothstep(.15,.43,wash+.06*sin(uv.y*.734));
             diffuseColor.rgb*=mix(vec3(1.01,.975,.931),vec3(1.055,1.06,1.065),lane)
-              *mix(pebbles,1.,.26+.45*lane)*(.645+dust*1.11);
+              *mix(pebbles,1.,.68+.25*lane)*(.645+dust*1.11);
             float crystals=texture2D(aggregate,courtXY*1.23).g;
             diffuseColor.rgb*=mix(vec3(.932,.949,.995),vec3(1.08,1.02,.975),lane)
-              *clamp(.64+1.32*crystals,.59,1.54);
+              *clamp(.9+.33*crystals,.59,1.54);
             marks*=.46+.29*lane;
+            stony=mix(.44,.15,lane);
           #endif
           #if TRAIL==5
             vec2 soilUV=courtXY;
@@ -1652,25 +1658,30 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
             float gritPatch=smoothstep(.46,.69,fbm(soilUV*.347)+.64*(grit-.28));
             float grass=smoothstep(.102,.181,rut+.049*sin(uv.y*1.654)+.029*sin(uv.y*4.1));
             vec3 soil=mix(vec3(.096,.067,.042),vec3(.326,.231,.152),smoothstep(.32,.72,moss+.36*(stone-.27)));
-            soil*=clamp(-.19+1.96*stone+2.21*grit+1.37*(n-.52),.32,1.91);
+            soil*=clamp(.45+1.1*stone+.65*grit+1.37*(n-.52),.32,1.91);
             float debris=smoothstep(.53,.71,stone+.27*moss+.48*(grit-.32));
-            soil=mix(soil,vec3(.503,.439,.391),max(debris,.53*gritPatch));
-            soil*=.74+.78*noise(soilUV*26.4)+.27*gritPatch;
+            soil=mix(soil,vec3(.503,.439,.391),max(.4*debris,.53*gritPatch));
+            soil*=1.13+.27*gritPatch;
             vec3 herbs=mix(vec3(.032,.049,.012),vec3(.116,.144,.029),smoothstep(.34,.69,n+.31*(moss-.49)));
             herbs*=clamp(.16+1.83*n+1.14*(grit-.28),.29,1.56);
             herbs*=.58+.98*noise(soilUV*31.2);
             grass*=1.-.47*gritPatch;
             diffuseColor.rgb=mix(soil*vec3(1.67,1.78,1.81),herbs*1.24,grass);
+            stony=mix(.24,.5,gritPatch)*(1.-grass);
             rim+=.131*(n-.46)+.078*stone-.024;
           #endif
           if (rim>.422)discard;
           float margin=smoothstep(.267,.456,rim);
-          float chips=mix(1.,clamp(pieces*pieces,.44,1.86),.24+margin*.4);
+          float chips=mix(1.,clamp(pieces*pieces,.44,1.86),.08+margin*.15);
+          #if TRAIL==4
+            stony=.2;
+            sandy=.5;
+          #endif
           #if TRAIL==5
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.059,.075,.024)*(.49+1.71*n),margin);
           #else
           diffuseColor.rgb*=mix(vec3(1.04,.936,.845),vec3(.54,.51,.381),margin);
-          diffuseColor.rgb*=(.87+.14*marks)*(.49+grain*1.42)*chips*(.68+.36*sand);
+          diffuseColor.rgb*=(.87+.14*marks)*(.81+grain*.5)*chips*(.68+.36*sand);
           #endif
           #if TRAIL==1
             // Feather the lane into the compressed aggregate at Solnishko.
@@ -1762,11 +1773,23 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
             ${plainShoulder}
             ${troddenLane}
           }
+          // Snow fills the gaps between the stones. Boots leave it as uneven as sand.
+          #if WOODROAD
+            sandy=.5*berm;
+          #elif STATION_ROAD
+            sandy=.5*shoulder;
+          #elif !CITY_ASPHALT
+            sandy=.5;
+          #endif
+          #if !CITY_ASPHALT || STATION_ROAD
+            stony*=.15;
+          #endif
         }
       `,
         )
       if (batch === downhill || batch === turnoff)
         pondGravel(s, assets, batch === downhill ? 'through' : 'branch')
+      if (batch !== asphalt) looseGround(s, assets)
     }
   }
   await breathe()
@@ -1799,8 +1822,11 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       // Open sand has no line of travel to follow.
       vec2 fallen=vColor.g>vColor.r*1.04?courtXY*.62:vMapUv*2.3;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.844,.897,.96)*texture2D(map,fallen).r,season.z*.844);
+      stony*=1.-.85*season.z;
+      sandy=mix(sandy,.5,season.z);
     `,
       )
+    looseGround(s, assets)
   }
   // Keep the scenery seed after retiring the painted track texture.
   for (let i = 0; i < 24000 * 5; i++) rand()

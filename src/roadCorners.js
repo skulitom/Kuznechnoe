@@ -4,6 +4,7 @@ import { drape } from './paving.js'
 import { asphaltWear, townAsphalt } from './roadSurface.js'
 import { courtWinter } from './courtWinter.js'
 import { forkWear } from './gagarinaFork.js'
+import { looseGround } from './grit.js'
 
 const { atan2, cos, max, min, PI, sin } = Math
 
@@ -135,6 +136,7 @@ export function cornerSurface(corners, { scene, H, Batch, assets, season }) {
     shader.uniforms.season = season
     shader.fragmentShader = 'uniform sampler2D corners, aggregate; uniform vec3 season;\n' + snowNoise +
       shader.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', turning)
+    looseGround(shader, assets)
   }
 }
 
@@ -199,8 +201,10 @@ const turning = `
     float wash = texture2D(aggregate, p * .185).g - .266;
     float rim = edge + .52 + .62 * stones + .51 * fine + .96 * wash;
     vec3 loose = mix(vec3(.186,.155,.119), vec3(.333,.283,.22), smoothstep(-.08,.1,wash + .52 * stones))
-      * clamp(.98 + 1.5 * fine + .9 * stones, .55, 1.45) * (.8 + .2 * smoothstep(0.,.28,rim));
+      * clamp(1. + .2 * fine + .6 * stones, .55, 1.45) * (.8 + .2 * smoothstep(0.,.28,rim));
     float paved = smoothstep(-.07, .0, border);
+    stony = .52 * (1. - paved) * (1. - .85 * season.z);
+    sandy = .5 * (1. - paved) * season.z;
     diffuseColor.rgb = mix(loose, diffuseColor.rgb, paved);
     // The streets in chipped grey asphalt have a finish of their own.
     if (mixed > .01) {

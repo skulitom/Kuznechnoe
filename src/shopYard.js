@@ -1,3 +1,4 @@
+import { looseGround } from './grit.js'
 import { courtWinter } from './courtWinter.js'
 import * as T from 'three'
 import { paving } from './paving.js'
@@ -882,7 +883,6 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
     mesh.material.onBeforeCompile = (shader) => {
       shader.uniforms.weather = season
       shader.uniforms.stone = { value: assets.rocky_gravel }
-      if (mesh === base) shader.uniforms.tarmac = { value: assets.asphalt_02 }
       shader.vertexShader =
         'varying vec2 yard;\n' +
         shader.vertexShader.replace(
@@ -894,7 +894,7 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
      `,
         )
       shader.fragmentShader =
-        'varying vec2 yard; uniform vec3 weather;uniform sampler2D stone,tarmac;\n' +
+        'varying vec2 yard; uniform vec3 weather;uniform sampler2D stone;\n' +
         shader.fragmentShader.replace('#include <map_fragment>', '').replace(
           '#include <color_fragment>',
           `
@@ -927,16 +927,13 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
          float outcrop=texture2D(stone,p.yx*.035+vec2(.13,.064)).g-.264;
          vec2 patchUV=mat2(.081,-.061,.061,.081)*p;
          float coarse=texture2D(stone,patchUV).r-.411;
-         vec2 streak=mat2(.052,.29,-.289,.052)*p;
-         float tar=texture2D(tarmac,patchUV+vec2(.38,.79)).g;
-         float baseGrain=texture2D(tarmac,streak).r;
          float blotch=outcrop*.75+.49*coarse+.572*(drift-.411);
          float marks=track*(.53+.4*smoothstep(-.094,.08,blotch));
          float wheelPath=1.-smoothstep(1.13,2.55,lane+blotch);
          float surfaceMix=smoothstep(-.104,.054,blotch-.075+.234*wheelPath);
          float roughness=clamp(1.+.84*(grit-.411)+.82*(chips-.264)+1.08*blotch,.43,1.59);
          vec3 loose=vec3(.247,.208,.166)*roughness*clamp(1.+(fine-.474)*3.5,.65,1.23);
-         vec3 pressed=vec3(.197,.179,.156)*clamp(.94+1.69*(tar-.352)+1.28*(baseGrain-.355)+coarse*.824,.46,1.43);
+         vec3 pressed=vec3(.197,.179,.156)*clamp(.94+coarse*.824,.46,1.43);
          vec3 ground=mix(loose,pressed,surfaceMix*.92)*(1.-.288*marks+.128*wheelPath);
          float scrape=smoothstep(.178,.239,blotch+.62*(sand-.346)+.37*(grit-.411));
          ground=mix(ground,vec3(.137,.104,.074)*roughness,.654*scrape);
@@ -966,6 +963,8 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
          vec3 growth=mix(vec3(.071,.082,.028),vec3(.146,.163,.048),smoothstep(-.049,.081,blotch));
          growth=mix(growth,vec3(.175,.109,.044),weather.y*.779);
          diffuseColor.rgb=mix(ground,growth*roughness,verge*.86);
+         // Tyres press the stones into the lanes and throw the loose ones to the sides.
+         stony=mix(.56,.2,max(wheelPath,.7*surfaceMix))*(1.-.85*verge)*(1.-.7*weather.z);
        #else
          float aggregate=texture2D(stone,p*.36).g;
          diffuseColor.rgb*=wear*(.26+1.48*sand)*(.635+grit*.79)*clamp(.36+aggregate*1.91,.55,1.31);
@@ -988,7 +987,9 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
        occlusion+=1.-smoothstep(.01,1.05,bed);
        diffuseColor.rgb*=1.-.58*min(1.,occlusion);`,
         )
-      if (mesh === base) courtWinter(shader, season, assets, 'float edge=abs(p.y-20.3);')
+      if (mesh !== base) return
+      courtWinter(shader, season, assets, 'float edge=abs(p.y-20.3);')
+      looseGround(shader, assets, 'weather.z')
     }
   }
 }

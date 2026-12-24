@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { onShoulder } from './bendRoadPlan.js'
+import { looseGround } from './grit.js'
 
 const { abs, ceil, floor, hypot, max, min } = Math
 const cell = 4, wide = 16
@@ -195,6 +196,7 @@ export function wornEdges(buildings = []) {
       shader.uniforms.season = season
       shader.fragmentShader = 'uniform sampler2D outline, aggregate; uniform vec3 season;\n' +
         shader.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', rim)
+      looseGround(shader, assets)
     }
   }
   return { collect, strip, ends, draw, trace, paved, outline }
@@ -246,16 +248,18 @@ const rim = `
   float seam = (1. - smoothstep(.015, .085, abs(edge + .16 * wander) + .1 * grit));
   cover = mix(cover, max(cover * smoothstep(-.12, .2, wash + .8 * silt + .5 * grit) * .62, seam * .5), joint);
   if (cover < .004) discard;
-  float grain = clamp(.94 + 1.35 * fine + 1.1 * grit + .7 * stones + 1.05 * speck, .45, 1.6);
+  // The stones and grains themselves come from grit.js.
+  float grain = clamp(.97 + .25 * fine + .5 * grit + .7 * stones + .25 * speck, .55, 1.5);
   float tint = smoothstep(-.17, .18, wash + .8 * silt + .4 * stones);
   vec3 earth = mix(vec3(.158,.118,.072), vec3(.335,.27,.2), tint);
   vec3 dust = mix(vec3(.3,.252,.195), vec3(.44,.375,.3), tint);
   // Dark damp soil under the grass roots, paler dust where wheels carry it.
   vec3 soil = mix(earth * .74, dust, smoothstep(-.6 * outer, .55 * inner, e));
-  soil = mix(soil, vec3(.52,.475,.4), .7 * smoothstep(.13, .33, fine + .7 * grit));
+  soil = mix(soil, vec3(.52,.475,.4), .15 * smoothstep(.13, .33, fine + .7 * grit));
   soil *= grain;
   soil = mix(soil, vec3(.085,.077,.066) * grain, joint * seam * .8);
   vec3 snow = vec3(.8,.84,.9) * (.72 + .3 * grain);
   diffuseColor.rgb = mix(soil, snow, season.z * clamp(.8 + .9 * wander, .45, .97));
   diffuseColor.a *= cover;
+  stony = .48 * (1. - .85 * season.z);
 `

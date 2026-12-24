@@ -14,6 +14,7 @@ import { textiles } from './flatTextiles.js'
 import { wetPatterns } from './flatTiles.js'
 import { floorShade } from './flatShade.js'
 import { granite, leafMat, planterPaint } from './fountainPaint.js'
+import { gritLayers } from './gritLayers.js'
 import { gastronomPrint, terrazzo } from './gastronomPrint.js'
 import { grocerFloorPrint, grocerPrint } from './grocerPrint.js'
 import { hallFloor } from './hallFloor.js'
@@ -92,6 +93,10 @@ export async function picture(name, [first, ...rest]) {
 
 async function work({ data: [id, name, args] }) {
   try {
+    if (name === 'gritLayers') {
+      const layers = gritLayers(...args)
+      return postMessage([id, layers], [layers.data.buffer])
+    }
     const bitmap = await picture(name, args)
     postMessage([id, bitmap], [bitmap])
   } catch (error) {

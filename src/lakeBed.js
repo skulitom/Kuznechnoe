@@ -65,17 +65,10 @@ export const troddenSand = `
   if(season.z<.5 && rockP.x> -866. && rockP.x< -760. && rockP.z> -1558. && rockP.z< -1490.){
     vec2 p=rockP.xz;
     float warm=smoothstep(.05,.13,diffuseColor.r-diffuseColor.b)*smoothstep(.15,.24,diffuseColor.r);
-    float seen=1.-smoothstep(14.,46.,vViewPosition.z), dents=.5, lit=0., trod=0.;
-    if(seen*warm>0.){
-      dents=.58*noise(p*4.7)+.42*noise(p*9.3+4.);
-      vec2 aside=p+vec2(.07,.05);
-      lit=dents-.58*noise(aside*4.7)-.42*noise(aside*9.3+4.);
-      trod=smoothstep(.2,.62,noise(p*.23+9.)+.35*noise(p*.9));
-    }
     // Sand does not turn with the leaves. Undo the tint that autumn and spring give the turf.
     float inland=p.x<-840.?-1526.-.9*(p.x+840.):p.x<-805.?-1553.+.27*(p.x+820.):-1545.+.46*(p.x+805.);
-    float open=smoothstep(-2.,1.,p.y-inland+1.2*(dents-.5));
+    float open=smoothstep(-2.,1.,p.y-inland+1.2*(noise(p*4.7)-.5));
     diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.),vec3(.8,1.13,1.25),season.y)*mix(vec3(1.),vec3(.93,.86,.88),season.x),warm*open);
-    diffuseColor.rgb*=mix(vec3(1.),vec3(1.05,.97,.87)*(1.+seen*trod*(1.05*lit+.2*(dents-.5))),warm);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(1.05,.97,.87),warm);
   }
 `

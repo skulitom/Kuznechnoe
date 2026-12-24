@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { paving } from './paving.js'
 import { addCrown } from './treePlacement.js'
+import { looseGround, strewn } from './grit.js'
 
 // The pond road runs west to east, the two ruts leave it towards the north.
 // A common pair of signed distances lets both roads and their verge share a
@@ -45,6 +46,7 @@ export function forkPaving({ axes, H, Batch, scene, assets, season }) {
     }
   }
   const mesh = pad.finish(scene, assets.gravel_road)
+  mesh.material.userData.pavement = mesh.material.userData.unpaved = true
   mesh.material.onBeforeCompile = (s) => {
     s.uniforms.aggregate = { value: assets.rocky_gravel }
     s.uniforms.season = season
@@ -52,6 +54,7 @@ export function forkPaving({ axes, H, Batch, scene, assets, season }) {
       'uniform sampler2D aggregate; uniform vec3 season;\n' +
       s.fragmentShader.replace('#include <map_fragment>', '')
     pondGravel(s, assets, 'fork')
+    looseGround(s, assets)
   }
   return mesh
 }
@@ -114,7 +117,7 @@ export function pondGravel(s, assets, part) {
       float rim=road-1.77-flare*(lanes.x<0.?1.14:.52);
       float apron=max(branch-1.49-mouth*1.39,-d-.46);
       float shoulder=min(rim,apron)+scuff;
-      if(shoulder>.23 && coverage>.98)discard;
+      if(shoulder>.23 && coverage>.98 && !(shoulder<.7 && ${strewn('shoulder-.23')}))discard;
       float tyre=abs(branch-.637-.12*mouth+.044*sin(2.13*lanes.y+d*1.4));
       // Broken patches of weed and fine pink spoil in the centre strip.
       float fleck=texture2D(laneGrass,q.yx*.73).g;
@@ -134,15 +137,12 @@ export function pondGravel(s, assets, part) {
       float path=smoothstep(-.08,2.7,d)*arm;
       float compact=mix(.28+.45*rut,.21+.54*(1.-smoothstep(.01,.32,tyre)),path);
       float warm=clamp((.42*soil+.35*dust+.54*grit+.42*pieces)*1.43,.29,1.53);
-      float grain=mix(warm*warm,warm,compact);
+      // The stones themselves come from grit.js.
+      float grain=mix(.68,mix(warm*warm,warm,compact),.45);
       vec3 gravel=mix(vec3(.399,.353,.328),vec3(.562,.513,.46),compact)*grain;
-      gravel+=.11*smoothstep(.334,.51,grit)*(.28+.67*path);
-      float ballast=texture2D(aggregate,q*.35).g;
-      float pale=texture2D(aggregate,q.yx*.127).r;
-      float coarse=clamp(.6*grit+.48*pieces+1.9*ballast+1.04*patchiness+.45*pale-.3,.41,1.75);
-      gravel*=vec3(1.18,1.087,.946)*mix(coarse*coarse,coarse,compact);
+      float coarse=clamp(.6*grit+.48*pieces+1.04*patchiness+.38,.41,1.75);
+      gravel*=vec3(1.18,1.087,.946)*mix(1.,mix(coarse*coarse,coarse,compact),.4);
       gravel*=1.-.23*bare*path;
-      gravel+=smoothstep(.36,.58,ballast)*.28;
       // Pale stone dust between the gardens and the causeway, with
       // coarser exposed chips at the worn edges and in the ruts.
       float powder=(1.-path)*smoothstep(-.18,.63,1.72-road-.56*scuff);
@@ -154,11 +154,14 @@ export function pondGravel(s, assets, part) {
       turf*=1.-.42*green;
       turf+=vec3(.019,.04,.009)*fleck*green;
       float tufts=smoothstep(.15,.84,mask+1.52*(grit-.27)+1.44*(patchiness-.27)+.38*(pieces-.41));
-      vec3 color=mix(gravel,turf*clamp(warm,.64,1.31),.93*max(tufts,green*.82));
+      float grown=.93*max(tufts,green*.82);
+      vec3 color=mix(gravel,turf*clamp(warm,.64,1.31),grown);
       float wheel=mix(rut,1.-green,path);
       vec3 snow=vec3(.74,.796,.88)*(.74+.83*dust-.145*wheel);
       vec3 result=mix(color,snow,season.z*(.95-.055*tufts));
       diffuseColor.rgb=mix(diffuseColor.rgb,result,coverage);
+      stony=mix(stony,shoulder>.23?1.:mix(.55,.2,compact)*(1.-grown)*(1.-.85*season.z),coverage);
+      sandy=mix(sandy,.5*season.z,coverage);
      }
     }
     #include <alphamap_fragment>
