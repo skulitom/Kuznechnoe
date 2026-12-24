@@ -32,7 +32,7 @@ import { coarseIndex, cullCells, distantDetail, gridIndex, hazeCells, preparedDe
 import { wheelOutline } from '../src/parkedCars.js'
 import { meadow, meadowPlots } from '../src/meadow.js'
 import { housing, plainHousing } from '../src/lampPosts.js'
-import { frameBudget, inSlices } from '../src/frameBudget.js'
+import { frameBudget, inSlices, stepwise } from '../src/frameBudget.js'
 import { treeShape } from '../src/treeDetail.js'
 import { cellOf, forms, frameOf, sheetSize, treeViews, viewsOf } from '../src/treeViews.js'
 import { woodland } from '../src/undergrowth.js'
@@ -2579,4 +2579,50 @@ test('long work rests while nobody has a use for it', async () => {
   goOn()
   assert.equal(await work, 'done')
   assert.equal(steps, 3)
+})
+
+test('a room is furnished in the pauses of the walk before its turn, or at once for whoever comes earlier', async () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(), log = []
+  const room = (name, x) => {
+    const at = new T.Group()
+    at.position.x = x
+    scene.add(at)
+    const furnish = stepwise(function* () {
+      const inside = Object.assign(new T.Mesh(new T.BoxGeometry()), { name })
+      for (const part of ['walls', 'shelves', 'goods']) {
+        log.push(part + ' of the ' + name)
+        // Longer than a pause.
+        for (const until = performance.now() + 9; performance.now() < until;);
+        yield
+      }
+      at.add(inside)
+      return inside
+    }, at)
+    return { at, furnish, ahead: furnish.ahead, get surfaces() { return [furnish()] } }
+  }
+  const market = room('market', 90), kiosk = room('kiosk', 20), library = room('library', 700)
+  // Somebody is at the door of the library when only its walls are there.
+  const early = library.ahead()
+  early.next()
+  assert.deepEqual(log, ['walls of the library'])
+  assert.equal(library.at.children.length, 0)
+  const inside = library.furnish()
+  assert.deepEqual(log, ['walls of the library', 'shelves of the library', 'goods of the library'])
+  assert.ok(library.furnish() === inside && early.next().done && library.at.children.length === 1, 'nothing is made twice')
+  log.length = 0
+  let turns = 0
+  const count = setInterval(() => log.push('turn ' + ++turns))
+  const renderer = {
+    info: { programs: [] }, shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
+    compile(root) { root.traverse(({ name }) => log.push('ask ' + name)) },
+    render(scene) { log.push(scene.children.find(o => o.isMesh).name) },
+  }
+  await drawLater(renderer, scene, camera, () => [], [market, kiosk, library], () => new Promise(resolve => setImmediate(resolve)))
+  clearInterval(count)
+  const work = log.filter(entry => !entry.startsWith('turn')), parts = name => ['walls', 'shelves', 'goods'].map(part => part + ' of the ' + name)
+  assert.deepEqual(work, [...parts('kiosk'), 'ask kiosk', ...parts('market'), 'ask market', 'ask library', 'kiosk', 'market', 'library'])
+  for (const name of ['kiosk', 'market']) {
+    const [walls, shelves, goods] = parts(name).map(part => log.indexOf(part))
+    assert.ok(shelves > walls + 1 && goods > shelves + 1, 'others get a turn between two steps')
+  }
 })

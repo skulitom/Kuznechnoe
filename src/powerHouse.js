@@ -775,7 +775,7 @@ function clockHands(group) {
 }
 
 // The town adds the flashlight and the like to whatever joins it, so the rooms are finished before that.
-function furnish(site, surface, lights) {
+function* furnish(site, surface, lights) {
   // This house has lamps of its own.
   site.userData.lamplit = false
   const group = new T.Group()
@@ -783,7 +783,11 @@ function furnish(site, surface, lights) {
   const halo = new T.MeshBasicMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending })
   const kit = { ...parts, print, halo, glow: { box: shining.box, cylinder: shining.cylinder, produce: shining.produce, panel: shining.panel } }
   controlPanels(kit, panels, [room.left, 15.8])
-  for (const fit of [shellOf, wiring, dutyRoom, mainHall, oldHall, keyRoom, relayRoom, knifeRoom, age]) fit(kit)
+  yield
+  for (const fit of [shellOf, wiring, dutyRoom, mainHall, oldHall, keyRoom, relayRoom, knifeRoom, age]) {
+    fit(kit)
+    yield
+  }
   shining.finish()
   group.traverse(({ material }) => { if (material) material.userData.cabin = true })
   parts.finish()
@@ -803,7 +807,7 @@ export function powerHouseFront({ scene, frame, rod, surface, Batch }) {
   const { box, local } = frame(corner[0], level - sill, corner[1], angle), lights = { value: new T.Vector4(0, 0, 1, 1) }
   const hole = ({ left, right, low = 0, high = opening.top }) => [(left + right) / 2, (low + high) / 2, -0.38, right - left, high - low, 0], pane = z => ({ left, right, low, high }) => [(left + right) / 2, (low + high) / 2, z, right - left, high - low]
   let show
-  const { root, shade, update, furnish: rest } = shopInside({ scene, local, angle }, powerHouse, dusk, group => { show = furnish(group, surface, lights) },
+  const { root, shade, update, furnish: rest } = shopInside({ scene, local, angle }, powerHouse, dusk, function* (group) { show = yield* furnish(group, surface, lights) },
     [...[opening, windows[0]].map(hole), [room.right + 0.02, mainOpening.pane / 2, -(mainOpening.left + mainOpening.right) / 2, mainOpening.right - mainOpening.left, mainOpening.pane, PI / 2]], shell.right / 2)
   front({ local, box, rod })
   root.add(sheets(windows.filter(w => !w.milky).map(pane(-0.13)), shopGlass()))

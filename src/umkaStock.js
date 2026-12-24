@@ -408,9 +408,10 @@ function corner(kit) {
   }
 }
 
-export function fitOut(kit, floor) {
+export function* fitOut(kit, floor) {
   const { box, print } = kit
   plainWalls(kit, umka, height, { floor, ceiling: { map: null, size: 1, color: bright(0.82, 0.82, 0.79) }, wall, trim, skirt: 0xb98f62, shade: bright(1.75) })
+  yield
   // The painted frieze runs right round under the ceiling.
   const frieze = print.crop('frieze'), y = height - 0.13, tint = bright(1)
   const run = (x, d, nx, nd, long) => {
@@ -426,11 +427,8 @@ export function fitOut(kit, floor) {
     box(x, height - 0.03, d, 1.24, 0.06, 0.17, 0xdedfda)
     for (const k of [-0.04, 0.04]) print.glow([[x - 0.58, height - 0.063, d + k - 0.018], [x + 0.58, height - 0.063, d + k - 0.018], [x + 0.58, height - 0.063, d + k + 0.018], [x - 0.58, height - 0.063, d + k + 0.018]], bright(1.2))
   }
-  toyWall(kit)
-  clothing(kit)
-  footwear(kit)
-  rockingHorse(kit)
-  needlework(kit)
-  counterTop(kit)
-  corner(kit)
+  for (const part of [toyWall, clothing, footwear, rockingHorse, needlework, counterTop, corner]) {
+    yield
+    part(kit)
+  }
 }

@@ -115,7 +115,7 @@ export function pharmacyShop(ctx) {
 }
 
 let tiles
-function furnish(group, surface, glass) {
+function* furnish(group, surface, glass) {
   // Office ceiling: speckled squares in a white grid, two to a side.
   tiles ??= surface(256, 256, (g, w, h) => {
     g.fillStyle = '#e4e5e2'
@@ -133,7 +133,10 @@ function furnish(group, surface, glass) {
       g.fillRect(0, k + 5, w, 1)
     }
   })
-  const parts = batch(group, { sides: 12, ball: [10, 7] })
-  fitOut({ ...parts, glass, print: pharmacyPrint(surface, parts) }, pharmacyFloor(surface, room), tiles)
+  yield
+  const parts = batch(group, { sides: 12, ball: [10, 7] }), kit = { ...parts, glass, print: pharmacyPrint(surface, parts) }, floor = pharmacyFloor(surface, room)
+  yield
+  fitOut(kit, floor, tiles)
+  yield
   parts.finish()
 }

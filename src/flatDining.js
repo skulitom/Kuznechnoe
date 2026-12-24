@@ -242,10 +242,11 @@ function pictures(kit) {
   for (const [x, y] of [[0.6, 1.4], [0.68, 1.85], [2.86, 1.5], [2.92, 2.2], [2.9, 1.15]]) sprig(x, y, -5.3125, 0, 1)
 }
 
-export function dining(kit) {
+export function* dining(kit) {
   table(kit)
   couch(kit)
   stools(kit)
+  yield
   greenery(kit)
   pictures(kit)
 }

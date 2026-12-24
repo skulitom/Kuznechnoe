@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { stepwise } from './frameBudget.js'
 import { mains } from './powerCut.js'
 import { lamplit } from './roomLamps.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -194,13 +195,13 @@ export function shopInside({ scene, local, angle }, { along, sill, room, doors: 
   const shade = new T.MeshBasicMaterial({ color: dusk }), dim = sheets(dark, shade)
   root.add(dim)
   let interior
-  function fitOut() {
-    if (interior) return interior
-    interior = lamplit(new T.Group())
-    root.add(interior)
-    furnish(interior)
+  // A walk may go on in between, so nobody sees the room before everything is in it.
+  const fitOut = stepwise(function* () {
+    const inside = lamplit(new T.Group())
+    yield* furnish(inside) ?? []
+    root.add(interior = inside)
     return interior
-  }
+  }, root, 60 + Math.abs(middle))
   return {
     root, shade,
     furnish: fitOut,

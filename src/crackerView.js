@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { stepwise } from './frameBudget.js'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { smokeLife } from './crackers.js'
 import { crackerModel } from './crackerModel.js'
@@ -399,12 +400,13 @@ export function crackerView(scene, reduced) {
     }
   }
 
-  function furnish() {
+  const furnish = stepwise(function* () {
     glow ??= discs(group, 2200, true)
     pools()
+    yield
     rings()
     return group
-  }
+  })
   function draw(play, state) {
     if (!play) return
     const dark = { night: 1, evening: .85, morning: .65 }[state.timeOfDay] ?? .4

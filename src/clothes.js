@@ -113,11 +113,15 @@ export function clothesShop(ctx) {
   }, { furnish: fitOut })
 }
 
-function furnish(group, surface, glass) {
+function* furnish(group, surface, glass) {
   const parts = batch(group, { sides: 14, ball: [12, 9] })
   const kit = { ...parts, glass, print: clothesPrint(surface, parts) }
+  yield
   walls(kit, clothesFloorPrint(surface, room), height)
+  yield
   frontRoom(kit)
+  yield
   backRoom(kit)
+  yield
   parts.finish()
 }

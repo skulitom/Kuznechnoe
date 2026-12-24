@@ -107,21 +107,24 @@ export function sunInside(ray) {
 const beams = { morning: [1.75, 1.28, 0.8], daytime: [1.55, 1.42, 1.2], evening: [1.42, 0.78, 0.38], night: [0.17, 0.225, 0.34] }
 
 let reaches
-function survey() {
-  if (reaches) return reaches
-  const near = far => (x, d) => 1 / (1 + (x * x + d * d) / far ** 2)
-  reaches = { lamps: {}, windows: {} }
+export function* survey() {
+  if (reaches) return
+  const near = far => (x, d) => 1 / (1 + (x * x + d * d) / far ** 2), found = { lamps: {}, windows: {} }
   for (const [name, { room, bulbs, over, far = over ? 1.1 : 3.3, mean = over ? 0.13 : 1, even = over ? 0.55 : 0.4 }] of Object.entries(lamps)) {
     const glow = near(far)
-    reaches.lamps[name] = spread(room, (x, d) => bulbs.reduce((v, [u, w]) => v + glow(x - u, d - w), 0), even, mean, bulbs)
+    found.lamps[name] = spread(room, (x, d) => bulbs.reduce((v, [u, w]) => v + glow(x - u, d - w), 0), even, mean, bulbs)
+    yield
   }
-  for (const [name, gap] of Object.entries(lights)) reaches.windows[name] = spread(name, (x, d) => share(x, d, gap) ** 0.65, 0.33, gap.mean)
+  for (const [name, gap] of Object.entries(lights)) {
+    found.windows[name] = spread(name, (x, d) => share(x, d, gap) ** 0.65, 0.33, gap.mean)
+    yield
+  }
   // Nyusha's room has the balcony for a window, so more comes through that door than a doorway in
   // the middle of the flat would pass on.
   const door = gaps.find(({ rooms: q }) => q.includes('nyusha') && q.includes('balcony'))
   const beyond = spread('nyusha', (x, d) => sqrt(share(x, d, door)), 0.45, 0.42)
-  reaches.windows.balcony = reaches.windows.balcony.map((v, i) => v + beyond[i])
-  return reaches
+  found.windows.balcony = found.windows.balcony.map((v, i) => v + beyond[i])
+  reaches = found
 }
 // The fibres and the garland of the New Year tree.
 const tree = [[2.7, 2.6]], garland = [0.2, 0.15, 0.085]
@@ -138,7 +141,8 @@ export function flatLight() {
     const key = [timeOfDay, weather, season === 3, powered(state), white, ray ? ray.x : 0, ...on].join()
     if (key === before) return false
     before = key
-    const found = survey()
+    for (const _ of survey());
+    const found = reaches
     sums.fill(0)
     const add = (field, [r, g, b]) => {
       for (let i = 0; i < field.length; i++) {

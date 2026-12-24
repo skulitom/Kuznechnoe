@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { stepwise } from './frameBudget.js'
+import { paintLater } from './latePaint.js'
 import { mains, unlit } from './powerCut.js'
 import { club, depot, firSite, terraceLevel } from './plazas.js'
 import { shopAngle, shopPoint } from './shopPlan.js'
@@ -14,12 +16,8 @@ function seeded() {
 
 // Needle sprays share one small cutout texture. Keep the branch structure
 // identical under the snow so changing season doesn't rearrange the tree.
-function spray(snow) {
+function* needles(g, snow) {
   const random = seeded()
-  const canvas = document.createElement('canvas')
-  canvas.width = 384
-  canvas.height = 512
-  const g = canvas.getContext('2d')
   g.lineCap = 'round'
   function line(x, y, u, w, width, colour) {
     g.strokeStyle = colour
@@ -29,7 +27,7 @@ function spray(snow) {
     g.lineTo(u, w)
     g.stroke()
   }
-  function shoot(x, y, a, len, order) {
+  function* shoot(x, y, a, len, order) {
     const dx = sin(a) * len, dy = -cos(a) * len
     line(x, y, x + dx, y + dy, 2 + order * 2, '#314832')
     const count = order === 2 ? 38 : order ? 15 : 32
@@ -38,7 +36,7 @@ function spray(snow) {
       const turn = a + f * (.44 + random() * .58)
       const b = x + dx * t, c = y + dy * t
       if (order) {
-        shoot(b, c, turn, (order === 2 ? 144 : 43) * (1 - t * .78) * (.82 + random() * .33), order - 1)
+        yield* shoot(b, c, turn, (order === 2 ? 144 : 43) * (1 - t * .78) * (.82 + random() * .33), order - 1)
       } else {
         const l = 7 + random() * 15
         const shade = Math.round(24 + random() * 18 + 11 * t)
@@ -49,10 +47,17 @@ function spray(snow) {
       line(x, y, x + .94 * dx, y + .94 * dy, 14, '#abc9d3')
       line(x, y - 4, x + .88 * dx, y + .88 * dy - 4, 11, '#e8f7ff')
     }
+    if (order) yield
   }
-  shoot(192, 505, 0, 464, 2)
+  yield* shoot(192, 505, 0, 464, 2)
+}
+function spray(snow) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 384
+  canvas.height = 512
   const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.SRGBColorSpace
+  paintLater(texture, needles(canvas.getContext('2d'), snow))
   return texture
 }
 
@@ -309,7 +314,7 @@ function dressing(site, height, leaves, clock, dusk) {
       rod(lid, tip, .073, ribbon, 'bow')
     }
   }
-  function tree() {
+  function* tree() {
     const { u, w } = firSite
     const base = terraceLevel(w) - club.floor
     const at = (a, y, r) => v(u + r * sin(a), base + y, w + r * cos(a))
@@ -324,6 +329,7 @@ function dressing(site, height, leaves, clock, dusk) {
       gift(at(a, .33, 1.94 + .21 * random()), .44 + .28 * random(), a + .4 * random(),
         [0xb02437, 0x057474, 0x184679, 0xf1a33f][i % 4], i % 2 ? gold : 0xfff2ce)
     }
+    yield
     for (let i = 0; i < 22; i++) {
       const h = 1.16 + .389 * i, r = radius(h)
       const count = Math.ceil(12 + 7 * r)
@@ -342,6 +348,7 @@ function dressing(site, height, leaves, clock, dusk) {
         }
       }
     }
+    yield
     for (let i = 0; i < 9; i++) {
       const h = 1.53 + i * .895
       const count = Math.round(radius(h) * 5.6)
@@ -398,12 +405,12 @@ export function newYear(scene, H, reduced) {
   // The star, the snowflakes and the banner, which shine as long as there is power.
   const shining = []
   let leaves, pool
-  function furnish() {
-    if (leaves) return display
+  const furnish = stepwise(function* () {
     leaves = new T.MeshLambertMaterial({ vertexColors: true, alphaTest: .31, side: T.DoubleSide })
     const dress = (site, y) => dressing(site, y, leaves, clock, dusk)
     const square = dress(club, club.floor)
-    square.tree()
+    yield* square.tree()
+    yield
     pool = treeLight(square.group)
     square.swag(1.15, 9.03, .48, 16.86, 4, .64, true)
     square.swag(6.52, 2.97, 2.12, 6.2, 3, .23)
@@ -417,12 +424,16 @@ export function newYear(scene, H, reduced) {
     const shop = dress({ x, z, angle: shopAngle }, 28.01)
     shop.swag(8.04, 2.45, 1.94, 3.76, 2, .16)
     shop.swag(.12, 5.63, .29, 11.7, 4, .32, true)
-    display.add(square.finish(), shop.finish())
+    yield
+    display.add(square.finish())
+    yield
+    display.add(shop.finish())
+    yield
     display.traverse(({ material }) => { if (material?.isMeshBasicMaterial && material !== pool) shining.push(material) })
     leaves.map = textures[0] = spray(false)
     scene.add(display)
     return display
-  }
+  })
   function update(state, time) {
     display.visible = state.event === 'new-year'
     if (!display.visible) return

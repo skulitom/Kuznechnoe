@@ -1,4 +1,4 @@
-import { letGo, pendingPaint } from './latePaint.js'
+import { letGo, paintOnDemand, pendingPaint } from './latePaint.js'
 
 // Painting a sheet takes the page up to a fifth of a second, and there are more
 // than a hundred of them. While the town is built, painters that need nothing
@@ -7,13 +7,14 @@ import { letGo, pendingPaint } from './latePaint.js'
 const newWorker = () => new Worker(new URL('./paintWorker.js', import.meta.url), { type: 'module' })
 
 export function paintShop(hire = newWorker, hands = 2) {
-  const asked = new Map(), waiting = [], dry = [], load = new Map()
+  const asked = new Map(), finished = [], load = new Map()
   let workers = [], count = 0, open = true, warm = 0, start
   const started = new Promise(resolve => { start = resolve })
   function finish(id, bitmap) {
     const order = asked.get(id)
-    if (!order) return
-    const { texture, paint, photos, worker } = order
+    // Somebody could not wait for this one.
+    if (!order) return void bitmap?.close?.()
+    const { texture, paint, photos, worker, settle } = order
     if (!bitmap && photos) {
       // The page cannot paint from a photograph that is still on its way either.
       order.photos = null
@@ -27,9 +28,9 @@ export function paintShop(hire = newWorker, hands = 2) {
       texture.flipY = false
       texture.needsUpdate = true
       texture.onUpdate = () => letGo(texture, paint)
-      dry.push(texture)
+      finished.push(texture)
     } else paint()
-    if (!asked.size) for (const resolve of waiting.splice(0)) resolve()
+    settle()
   }
   // Whatever the workers have not delivered gets painted on the page.
   function close() {
@@ -51,11 +52,13 @@ export function paintShop(hire = newWorker, hands = 2) {
     }
   } catch { close() }
   return {
+    // Whether anybody is there to paint.
+    get open() { return open },
     // The finished sheets that nobody has fetched so far, up to this many pixels at a time.
     collect(pixels = 4e6) {
       const some = []
-      while (dry.length && pixels > 0) {
-        const texture = dry.shift()
+      while (finished.length && pixels > 0) {
+        const texture = finished.shift()
         // It may have been drawn in the meantime. Asking for its picture would paint it again.
         if (pendingPaint(texture)) continue
         pixels -= texture.image.width * texture.image.height
@@ -76,17 +79,25 @@ export function paintShop(hire = newWorker, hands = 2) {
       const id = ++count, worker = workers.reduce((a, b) => load.get(b) < load.get(a) ? b : a), names = Object.keys(args[0]?.files ?? {})
       const photos = names.length ? Promise.all(Object.values(args[0].files)) : null
       load.set(worker, load.get(worker) + 1)
-      asked.set(id, { texture, paint, photos, worker })
+      const order = { texture, paint, photos, worker }
+      order.settled = new Promise(resolve => { order.settle = resolve })
+      asked.set(id, order)
+      // Whoever draws with it before it is dry gets it from the page.
+      if (!photos) {
+        paintOnDemand(texture, () => finish(id))
+        texture.needsUpdate = true
+      }
       if (photos) photos.then(files => worker.postMessage([id, name, [{ files: Object.fromEntries(names.map((n, i) => [n, files[i]])) }, ...args.slice(1)]]))
       else worker.postMessage([id, name, args])
       return true
     },
-    // The page takes over from a worker that has gone quiet.
-    async done(limit = 10000) {
-      const late = setTimeout(close, limit)
-      if (asked.size) await new Promise(resolve => waiting.push(resolve))
+    // Everything that has been ordered so far. After a while the page paints what is missing. A
+    // worker that has gone quiet may only be slow, so it goes on with what is ordered later.
+    async dry(limit = 10000) {
+      const orders = [...asked], late = setTimeout(() => orders.forEach(([id]) => finish(id)), limit)
+      await Promise.all(orders.map(([, { settled }]) => settled))
       clearTimeout(late)
-      close()
     },
+    close,
   }
 }

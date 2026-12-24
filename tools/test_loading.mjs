@@ -134,12 +134,12 @@ test('painting workers share the sheets and hand over finished pictures', async 
   const maps = ['a', 'b', 'c'].map(name => {
     const map = new T.Texture()
     assert.equal(work.order(map, [name, 1, 2], () => { painted.push(name); map.image = { name } }), true)
-    assert.equal(map.version, 0, 'an unfinished texture must not be uploaded')
+    assert.ok(pendingPaint(map), 'an unfinished texture must not be uploaded')
     return map
   })
   assert.deepEqual(workers.map(w => w.sent.length).sort(), [1, 2])
   let finished = false
-  const done = work.done().then(() => { finished = true })
+  const done = work.dry().then(() => { finished = true })
   for (const worker of workers) for (const [id, name, args] of worker.sent) {
     await turn()
     assert.equal(finished, false)
@@ -147,9 +147,10 @@ test('painting workers share the sheets and hand over finished pictures', async 
     worker.onmessage({ data: [id, { from: name }] })
   }
   await done
+  assert.ok(maps.every(m => m.version && !m.flipY && !pendingPaint(m)))
   assert.deepEqual(maps.map(m => m.image.from), ['a', 'b', 'c'])
-  assert.ok(maps.every(m => m.version === 1 && !m.flipY))
   assert.deepEqual(painted, [])
+  work.close()
   assert.ok(workers.every(w => w.gone))
   assert.equal(work.order(new T.Texture(), ['late'], () => 0), false, 'the page paints whatever comes later')
 })
@@ -167,7 +168,38 @@ test('the next sheet goes to the worker with the least to do', async () => {
   order('e')
   assert.deepEqual([has(0), has(1)], ['ae', 'bcd'])
   for (const [i, n] of [[0, 0], [0, 1], [1, 2]]) dry(i, n)
-  await work.done()
+  await work.dry()
+})
+
+test('the first picture does not wait for the sheets of the rooms, and nobody waits in a room', async () => {
+  const { work, workers } = shop({ hands: 1 }), painted = [], [worker] = workers
+  const order = name => {
+    const map = new T.Texture()
+    work.order(map, [name], () => { painted.push(name); map.image = { name, by: 'page' }; map.needsUpdate = true })
+    return map
+  }
+  const deliver = n => {
+    const picture = { by: 'worker', close() { this.closed = true } }
+    worker.onmessage({ data: [worker.sent[n][0], picture] })
+    return picture
+  }
+  const street = order('street'), first = work.dry(), shelves = order('shelves'), floor = order('floor'), rooms = work.dry()
+  let ready = 0
+  rooms.then(() => { ready++ })
+  deliver(0)
+  await first
+  assert.deepEqual([street.image.by, ready], ['worker', 0])
+  // Somebody is in the shop already. Three looks for the picture of whatever has a version.
+  const { version } = shelves
+  assert.ok(version && pendingPaint(shelves))
+  assert.equal(shelves.image.by, 'page')
+  assert.ok(shelves.version > version && !pendingPaint(shelves))
+  assert.ok(deliver(1).closed, 'the picture of the worker comes too late')
+  assert.equal(shelves.image.by, 'page')
+  assert.equal(ready, 0)
+  deliver(2)
+  await rooms
+  assert.deepEqual([floor.image.by, painted], ['worker', ['shelves']])
 })
 
 test('finished sheets are handed on once, a few at a time, and never painted again', async () => {
@@ -204,13 +236,13 @@ test('a painter waits for its photographs, in a worker and on the page', async (
   const [[id, name, args]] = quick.worker.sent
   assert.deepEqual([name, args], ['a', [{ files: { wall: 'wall file', town: 'town file' } }, 7]])
   quick.worker.onmessage({ data: [id, 'picture'] })
-  await quick.work.done()
+  await quick.work.dry()
   assert.deepEqual([quick.map.image, quick.painted.length], ['picture', 0])
   // The worker breaks before the photograph is here. The page has to wait for it too.
   const broken = order()
   broken.worker.onerror()
   let finished = false
-  const done = broken.work.done().then(() => { finished = true })
+  const done = broken.work.dry().then(() => { finished = true })
   await turn()
   assert.deepEqual([broken.painted.length, finished], [0, false])
   broken.arrive('wall file')
@@ -237,7 +269,7 @@ test('a sheet leaves the memory once the graphics card has it, and the page can 
   work.order(map, ['a'], () => { painted++; map.image = 'by hand'; map.needsUpdate = true })
   const bitmap = { close() { this.closed = true } }
   workers[0].onmessage({ data: [workers[0].sent[0][0], bitmap] })
-  await work.done()
+  await work.dry()
   assert.deepEqual([map.image === bitmap, map.flipY, pendingPaint(map), bitmap.closed], [true, false, false, undefined])
   // What three does at the end of every upload.
   map.onUpdate(map)
@@ -263,15 +295,17 @@ test('the page paints everything itself when a worker fails or is not allowed', 
   // One painter came back without a picture.
   const [worker] = workers.filter(w => w.sent[0][1] === 'a')
   worker.onmessage({ data: [worker.sent[0][0]] })
-  assert.deepEqual([map.image, map.flipY, map.version, other.version], ['by hand', true, 1, 0])
+  assert.deepEqual([pendingPaint(map), pendingPaint(other)], [false, true])
+  assert.deepEqual([map.image, map.flipY, work.open], ['by hand', true, true])
   worker.onerror()
-  assert.deepEqual([other.image, other.flipY, other.version], ['by hand', true, 1])
+  assert.deepEqual([work.open, pendingPaint(other)], [false, false])
+  assert.deepEqual([other.image, other.flipY], ['by hand', true])
   await work.ready()
-  await work.done()
+  await work.dry()
   const none = paintShop(() => { throw new Error('blocked') })
-  assert.equal(none.order(new T.Texture(), ['a'], () => 0), false)
+  assert.deepEqual([none.open, none.order(new T.Texture(), ['a'], () => 0)], [false, false])
   await none.ready()
-  await none.done()
+  await none.dry()
 })
 
 test('the bark and the twigs are made once, by the paint shop if there is one', () => {
@@ -303,16 +337,25 @@ test('building waits for warm workers, though never for long', async () => {
   const slow = shop().work, begun = performance.now()
   await slow.ready(20)
   assert.ok(performance.now() - begun < 2000)
-  await work.done()
-  await slow.done()
 })
 
 test('a worker that never answers does not hold up the town', async () => {
-  const { work, workers } = shop(), map = new T.Texture()
-  work.order(map, ['a'], () => { map.image = 'by hand'; map.needsUpdate = true })
-  await work.done(20)
+  const { work, workers: [worker] } = shop({ hands: 1 }), map = new T.Texture(), later = new T.Texture(), painted = []
+  work.order(map, ['a'], () => { painted.push('a'); map.image = 'by hand'; map.needsUpdate = true })
+  const waited = work.dry(20)
+  work.order(later, ['b'], () => { painted.push('b') })
+  await waited
+  assert.ok(!pendingPaint(map))
   assert.equal(map.image, 'by hand')
-  assert.ok(workers.every(w => w.gone))
+  // It was only slow. The page has not touched the sheet that nobody waited for.
+  const [late, good] = [0, 1].map(() => ({ close() { this.closed = true } }))
+  worker.onmessage({ data: [worker.sent[0][0], late] })
+  worker.onmessage({ data: [worker.sent[1][0], good] })
+  await work.dry()
+  assert.deepEqual([map.image, late.closed, later.image === good, good.closed, painted], ['by hand', true, true, undefined, ['a']])
+  assert.deepEqual([work.open, worker.gone], [true, undefined])
+  work.close()
+  assert.ok(worker.gone)
 })
 
 // Stand-ins for the browser: every file is `sizes[url]` megapixels.
