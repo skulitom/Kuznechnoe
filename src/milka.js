@@ -9,6 +9,7 @@ import {
 import { boardTile, crops, milkaFloor, milkaPrint, sand, sandMap, size, stones, stoneTile, timber } from './milkaPrint.js'
 import { fitOut } from './milkaStock.js'
 import { stall } from './wares.js'
+import { onTrim } from './spatialBatches.js'
 
 const { PI, sin, cos, hypot, max, min, round, abs } = Math
 const red = 0x7a3f35, bare = 0xa2714a, fresh = 0xd99a55, honey = 0xc78544, white = 0xf3f3ef, granite = 0xf6efe4
@@ -114,7 +115,7 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
     box(2.98, -0.34, 0.09, 0.46, 0.52, 0.08, white)
     box(2.98, -0.34, 0.135, 0.3, 0.36, 0.01, 0x39434a)
     poster(cafe, 'front', 4.78, 1.2, 0.075, 1.95, 1.22, 'farm')
-    wallBox(cafe, 'front', 4.78, 1.2, 0.04, 1.99, 1.26, 0.02, 0x16223d)
+    wallBox(cafe, 'front', 4.78, 1.2, 0.05, 1.99, 1.26, 0.04, 0x16223d)
   }
 
   function porchAndVeranda() {
@@ -286,7 +287,7 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
       const f = spot(place.x, place.z, place.angle)
       for (const u of [-w / 2 + 0.06, w / 2 - 0.06]) beam(f.local(u, -0.3, 0), f.local(u, y + h / 2 + 0.12, 0), 0.08, 0.08, frameColor)
       f.box(0, y, 0.03, w, h, 0.03, frameColor)
-      const p = (i, j) => f.local(i * (w / 2 - 0.02), y + j * (h / 2 - 0.02), 0.065)
+      const p = (i, j) => f.local(i * (w / 2 - 0.02), y + j * (h / 2 - 0.02), 0.05)
       prints.face([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], 0xffffff, crop(id))
       f.box(0, y + h / 2 + 0.13, 0.03, w + 0.2, 0.05, 0.24, frameColor)
     }
@@ -503,7 +504,7 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
     }
   }
   const atlas = milkaPrint(surface)
-  for (const [parts, map] of [[woodwork, timber(surface)], [rubble, stones(surface)], [prints, atlas]]) parts.finish(scene, map, {}, true).material.userData.streetObjects = true
+  for (const [parts, map, options] of [[woodwork, timber(surface)], [rubble, stones(surface)], [prints, atlas, onTrim]]) parts.finish(scene, map, options, true).material.userData.streetObjects = true
   const flowers = blooms.finish(scene, atlas, { alphaTest: 0.42 }, true)
   flowers.material.userData.streetObjects = true
   const snow = drift.finish(scene)

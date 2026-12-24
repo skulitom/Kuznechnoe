@@ -178,7 +178,8 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
       }
       if (!logs && !coated(h.walls)) {
         f.box(0, .06, .04, long + .06, .16, .06, trim)
-        for (const u of [-long / 2 + .06, long / 2 - .06]) f.box(u, eave / 2, .03, .15, eave, .06, h.corner ?? trim)
+        // Where twin houses meet, one corner board lies over the other.
+        for (const k of [-1, 1]) f.box(k * (long / 2 - .06), eave / 2, .03 - .003 * k, .15, eave, .06, h.corner ?? trim)
       }
     }
     // Half of the section, from the eave up to the ridge, as [distance from the ridge line, height].

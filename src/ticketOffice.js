@@ -116,10 +116,10 @@ export function ticketOffice({ scene, surface, local: p, box, rod, plants, petal
   }
   for (const side of [-1, 1])
     box(
-      entry.x + side * (entry.width / 2 + 0.052),
+      entry.x + side * (entry.width / 2 + 0.05),
       sill + entry.height / 2,
       4.014,
-      0.104,
+      0.108,
       entry.height,
       0.35,
       trim,
