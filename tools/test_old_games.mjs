@@ -179,12 +179,16 @@ test('a friend in the room sees which game is on, and an old number is refused',
   assert.equal(atComputer(s, 31, [{ ...friend, x: 1220 }]), undefined)
   // What plays on the friend's screen goes on by itself and starts again at the end.
   for (const id of oldNames) {
-    const shown = pilot(id, games[id].make), where = ({ game: g }) => JSON.stringify(g.me ? [g.me.x, g.me.at, g.me.a] : g.all.map(s => [s.x, s.y]))
-    let before
+    const shown = pilot(id, games[id].make), where = ({ game: g }) => JSON.stringify(g.me ? [g.me.x, g.me.y, g.me.at, g.me.a] : g.all.map(s => [s.x, s.y]))
+    let before, still = 0, longest = 0
     for (let i = 0; i < 700; i++) {
-      if (i % 100 === 99) before = where(shown)
       shown.step(0.15)
+      const now = where(shown)
+      still = now === before ? still + 0.15 : 0
+      longest = max(longest, still)
+      before = now
     }
-    assert.ok(shown.game.state === 'play' && where(shown) !== before, id)
+    assert.equal(shown.game.state, 'play', id)
+    assert.ok(longest < 5, `${id} stood still for ${longest} s`)
   }
 })
