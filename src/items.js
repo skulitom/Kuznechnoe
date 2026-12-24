@@ -9,6 +9,7 @@ import { fishIds, isFish, rodId } from './fishPlan.js'
 import { Disc } from './discIcon.js'
 import { Sled } from './sledIcon.js'
 import { discId, sledId } from './sledPlan.js'
+import { Plantain } from './plantainIcon.js'
 import { tr } from './language.js'
 import { heldItem, slotKeys } from './pocket.js'
 import { cans } from './sprayPlan.js'
@@ -26,6 +27,7 @@ const kinds = {
   raspberries: [Cherry, ['Малина', 'Raspberries'], ['Сладкая, хоть на варенье. Можно съесть.', 'Sweet enough for jam. Good to eat.'], '#f0559a'],
   lingonberries: [Cherry, ['Брусника', 'Lingonberries'], ['Кислая, с горчинкой. Поспевает вместе с грибами.', 'Tart and a little bitter. Ripe when the mushrooms are.'], '#e8484f'],
   burs: [Leaf, ['Репьи', 'Burs'], ['Бросьте в друга, и репей прицепится.', 'Throw one at a friend and it sticks.'], '#9ac46a'],
+  leaves: [Plantain, ['Подорожник', 'Plantain'], ['В детстве лист прикладывали к больному месту. Приложите и вы: себе или другу.', 'As children we laid a leaf on whatever hurt. Try it, for yourself or a friend.'], '#8fce5d'],
   clocks: [Flower, ['Одуванчики', 'Dandelions'], ['Подуйте, и семена разлетятся.', 'Blow, and the seeds fly off.'], '#f4f1e2'],
   sticks: [FlameKindling, ['Палки', 'Sticks'], ['Сложите костёр в лесу или наденьте на палку хлеб и сосиски.', 'Build a campfire in the woods, or toast bread and sausages on one.'], '#cfa36c'],
   ...Object.fromEntries(cans.map(({ id, paint, name }) => [id, [SprayCan, name,

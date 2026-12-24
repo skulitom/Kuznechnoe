@@ -18,6 +18,7 @@ import { readLine, rodId, writeLine } from './fishPlan.js'
 import { eatTime, readBur, readStick, readWorn, writeStick, writeWorn } from './forage.js'
 import { findIds } from './foragePlan.js'
 import { blowTime, puffs, readBlow } from './dandelion.js'
+import { soreness } from './remedy.js'
 import { readDoor, readDoors } from './sharedDoors.js'
 import { readCats } from './sharedCats.js'
 
@@ -45,15 +46,16 @@ const round = (n) => Math.round(n * 1000) / 1000
 // Continuous motion, fuse timers and spray distance stay on the 25 Hz
 // clock. Compare crouching at the same threshold a partner sees on receipt.
 export function poseActions() {
-  let hand, stance, seat, using, pet
+  let hand, stance, seat, using, pet, hurts
   return (s, player, item) => {
     const next = s.onShoulders ? 'shoulders' : s.swimming ? round(s.crouch) >= .55 ? 'dipped' : 'swimming' : player.climbing ? 'climbing' :
       s.jump > .03 ? 'jumping' : round(s.crouch) >= .55 ? 'crouched' : 'standing'
     const use = s.sparkler ? (s.reaching ? 'drawing' : s.sparkTime > 0 ? 'lit' : '') :
       s.cracker ? s.crackerLit > 0 : s.can ? !!s.spraying : s.lens ? !!s.binoculars :
       s.food === rodId ? s.line?.stage + s.line?.out : s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
-      s.finds ? s.eating < eatTime || s.blowing < blowTime : false
-    const changed = item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting
+      s.finds ? s.eating < eatTime || s.blowing < blowTime : false, sore = soreness(s)
+    const changed = item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts
+    hurts = sore
     pet = s.petting
     hand = item
     stance = next
@@ -97,6 +99,7 @@ export function position(s, player) {
     ...(s.flashlight && { torch: true }),
     ...(s.helmet && { helmet: s.helmet }),
     ...(s.hid && { hid: true }),
+    ...(soreness(s) && { sore: soreness(s) }),
     ...(s.petting != null && { pet: s.petting }),
     ...(s.pot && { pot: foodIds.indexOf(s.pot.dish), ...(s.pot.ready && { ready: true }) }),
     depth: round(s.immersion),
@@ -206,6 +209,7 @@ export function readPosition(raw) {
   if (p.torch === true) pose.torch = true
   if (readHelmet(p.helmet)) pose.helmet = p.helmet
   if (p.hid === true) pose.hid = true
+  if ([1, 2, 3].includes(p.sore)) pose.sore = p.sore
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
   return pose
@@ -215,7 +219,7 @@ export function readPosition(raw) {
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
-  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up', 'hold', 'torch', 'helmet', 'hid']
+  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up', 'hold', 'torch', 'helmet', 'hid', 'sore']
 function changedAction(a, b) {
   // A sled turns under whoever sits on it, so only sitting down and getting up count.
   if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime || (a.seatYaw == null) !== (b.seatYaw == null)) return true

@@ -86,7 +86,7 @@ import { ridgeCulling } from './ridgeCulling.js'
 import { breathe, frameBudget, inSlices } from './frameBudget.js'
 import { keepOnCard } from './onCard.js'
 import { quickSheets } from './sheetUpload.js'
-import { cutExcavation, trackMargin, trail as ruinsTrail } from './forestPlan.js'
+import { cutExcavation, ruinsLocal, ruinsZone, trackMargin, trail as ruinsTrail, wallDistance } from './forestPlan.js'
 import { camps } from './firePlan.js'
 import { meadow } from './meadow.js'
 import { plantPatches, wildPlants, partPlants } from './wildPlants.js'
@@ -98,6 +98,7 @@ import { mushroomSpots, surveyWoods } from './mushroomPlan.js'
 import { mushroomView } from './mushroomModel.js'
 import { woodPlants } from './woodPlants.js'
 import { fieldPlan, houseDistance, landCover, openFlowers, planted } from './fieldPlan.js'
+import { nettleBeds, plantainSpots } from './weedPlan.js'
 import { fieldView } from './fieldView.js'
 import { woodFloor, trunkRadius } from './woodFloorPlan.js'
 import { woodFloorView } from './woodFloorModel.js'
@@ -139,6 +140,8 @@ import { splashView } from './splashView.js'
 import { cutouts, maskPath, paints, photographs, sizes, landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
+import { soreView } from './soreView.js'
+import { soreness } from './remedy.js'
 import { graspView, gripView } from './gripView.js'
 import { gritTexture } from './grit.js'
 import { cats as catHomes, neighbourhoodCats } from './cats.js'
@@ -589,7 +592,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   }
   const wild = wildPlants(scene, lowPlants, season, overcast, breeze, small, atlas)
   const forage = wildSpots((x, z) => !trodden.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && !streams.inPond(x, z) && Math.abs(floor(x, z) - H(x, z)) < .4)
-  const showForage = forageView(scene, camera, forage, floor, season, breeze, small, (x, z, r) => lowBerries(x, z, r))
+  const showForage = forageView(scene, camera, forage, floor, season, breeze, small, (x, z, r, far) => lowBerries(x, z, r).concat(plantains(x, z, r), nettles(x, z, far)))
   const lakeAt = waterField(data.lakes)
   // Room for a campfire: soft level ground among the trees, away from roads,
   // water, tracks and houses.
@@ -651,6 +654,18 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     partPlants(lowPlants, x, z, 1.3)
     for (const p of bushes) smallGrowth.add(p.x, p.z, .3)
   })
+  // Nettles and plantain leave the pavements, the rails and the bare rock alone.
+  const weedy = (x, z, gap) => !trodden.blocked(x, z, null, gap) && !roofed(x, z) && floor(x, z) - H(x, z) < .03 && !railLines.blocked(x, z, null, .4) &&
+    !streams.inside(x, z, .1) && !streams.inPond(x, z) && !lakeAt(x, z) && !exposed(x, z) && !onBendPaving(x, z, .2) && ![4, 5, 11].includes(landKind(x, z))
+  // They fill the damp corners of the unfinished foundations too, but not the tops of the walls.
+  const nettles = nettleBeds(floor, (x, z) => ruinsZone(x, z) && wallDistance(...ruinsLocal(x, z)) > .2 && floor(x, z) < 27.2 || weedy(x, z, .3))
+  const plantains = plantainSpots(trodden.near, floor, (x, z) => weedy(x, z, .08) && trackMargin(x, z) > .08, (x, z) => nearHouse(x, z) < 40 ? .85 : .3, plants => {
+    for (const { x, z } of plants) {
+      grassVisibility.part(x, z, .3)
+      field.part(x, z, .3)
+      partPlants(lowPlants, x, z, .26)
+    }
+  })
   // Found well before they come into view, so that nobody sees the grass sink.
   let looked
   function lookAhead({ x, z }) {
@@ -658,6 +673,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     if (here !== looked) {
       mushrooms(x, z, 46)
       lowBerries(x, z, 46)
+      plantains(x, z, 46)
     }
     looked = here
   }
@@ -830,7 +846,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     }
   }
   const tv = televisions(scene, camera), monitor = monitorGlass(scene), visitors = []
-  let showWave, showPoints, showSplash, showToys, showLines, showSled, showGrip, stampWild, burned, drawnAt = 0, rush = 0
+  let showWave, showSore, showPoints, showSplash, showToys, showLines, showSled, showGrip, stampWild, burned, drawnAt = 0, rush = 0
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   // What is seen at a spot on the screen, or in the middle of the view.
   function sight(at) {
@@ -935,6 +951,9 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     showCrackers(crackers, state)
     if (state.wave) showWave ??= waveView(camera)
     showWave?.(state.wave)
+    const nursed = mode === 'walk' && !at && !cats.petting && !state.binoculars && soreness(state) > 1 && state
+    if (nursed) showSore ??= soreView(camera)
+    showSore?.(nursed || null, slot, reduced)
     const hang = mode === 'walk' && !at ? state.hang : null
     if (hang) showGrip ??= gripView(scene, camera)
     showGrip?.(hang, slot)
@@ -1048,6 +1067,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   }
   function hands() {
     showWave ??= waveView(camera)
+    showSore ??= soreView(camera)
     showPoints ??= pointView(scene, camera, distance, reduced)
     showSplash ??= splashView(scene, reduced)
     showToys ??= toyView(scene)
@@ -1124,7 +1144,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     spray,
     forage,
     // What lies or grows about in the forest, near a place.
-    litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r), lowBerries(x, z, r)),
+    litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r), lowBerries(x, z, r), plantains(x, z, r), nettles(x, z, r)),
     woods,
     hearthSpot,
     surfaces: surfaces(scene),

@@ -57,7 +57,7 @@ export function readStick(text) {
 const heart = p => p.kind === 'branch' ? { low: p.y + .03, high: p.y + .1, wide: .46 } : p.kind === 'mushroom' ? { low: p.y + .02, high: p.y + .13 * p.size, wide: .2 } : p.kind === 'burdock'
   ? { low: p.y + .34 * p.size, high: p.y + 1.4 * p.size, wide: .46 * p.size }
   : p.kind === 'raspberry' ? { low: p.y + .5 * p.size, high: p.y + 1.32 * p.size, wide: .44 }
-    : p.kind === 'dandelion' ? { low: p.y + .16 * p.size, high: p.y + .3 * p.size, wide: .24 }
+    : p.kind === 'plantain' ? { low: p.y + .03, high: p.y + .1 * p.size, wide: .26 } : p.kind === 'dandelion' ? { low: p.y + .16 * p.size, high: p.y + .3 * p.size, wide: .24 }
       : p.kind === 'lingonberry' ? { low: p.y + .04, high: p.y + .17 * p.size, wide: .25 } : p.kind === 'blueberry' ? { low: p.y + .1, high: p.y + .27 * p.size, wide: .27 }
         : { low: p.y + .06, high: p.y + .16 * p.size, wide: .3 }
 
@@ -361,7 +361,7 @@ export function foragePlay({ s, player, plants, fits = () => true, more = () => 
     return moving || s.worn.length !== count
   }
   return {
-    target, pick, use, toss, step, receive, wear, pullOff, taken, loose,
+    target, pick, use, toss, step, around, receive, wear, pullOff, taken, loose,
     // A bur has become something on the ground. This can come from inside a
     // step, so the list keeps its order until the next one.
     settled(seed) {

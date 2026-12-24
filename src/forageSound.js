@@ -45,6 +45,25 @@ const recipes = {
     strike(w, rate, r, { at: 0.12, level: 0.34, modes: [[1720, 1, 60], [2950, 0.5, 90], [212, 0.7, 20]] })
     strike(w, rate, r, { at: 0.21, level: 0.17, modes: [[1840, 1, 70], [260, 0.6, 26]] })
   } },
+  // Leaves brushed aside, and a short breath in through the teeth.
+  sting: { level: 0.075, reach: 7, seconds: 0.8, paint(w, r) {
+    grains(w, rate, r, { at: 0, length: 0.16, count: 50, low: 1300, high: 5200, level: 0.3, decay: 900 })
+    puff(w, rate, r, { at: 0.17, attack: 0.3, decay: 20, length: 0.5, hertz: 4100, q: 0.6, level: 0.62, rough: 0.12 })
+    puff(w, rate, r, { at: 0.17, attack: 0.28, decay: 18, length: 0.48, hertz: 1900, q: 0.7, level: 0.2, rough: 0.1 })
+  } },
+  // A sole gives way and a palm skids over grit, with the same breath after it.
+  graze: { level: 0.08, reach: 8, seconds: 0.85, paint(w, r) {
+    grains(w, rate, r, { at: 0, length: 0.2, count: 90, low: 900, high: 3600, level: 0.42, decay: 700 })
+    puff(w, rate, r, { at: 0, attack: 0.02, decay: 22, length: 0.24, hertz: 760, q: 0.6, level: 0.6, rough: 0.7 })
+    puff(w, rate, r, { at: 0.26, attack: 0.28, decay: 20, length: 0.46, hertz: 4000, q: 0.6, level: 0.5, rough: 0.12 })
+  } },
+  // A cool leaf patted flat, then a slow breath out.
+  soothe: { level: 0.08, reach: 6, seconds: 1.5, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.012, decay: 30, length: 0.16, hertz: 620, q: 0.7, level: 0.8, rough: 0.3 })
+    grains(w, rate, r, { at: 0.01, length: 0.09, count: 18, low: 1200, high: 3800, level: 0.16, decay: 800 })
+    puff(w, rate, r, { at: 0.42, attack: 0.22, decay: 4.5, length: 1, hertz: 920, q: 0.55, level: 0.5, rough: 0.2 })
+    puff(w, rate, r, { at: 0.44, attack: 0.24, decay: 6, length: 0.9, hertz: 2700, q: 0.5, level: 0.13, rough: 0.25 })
+  } },
   rustle: { level: 0.07, reach: 12, seconds: 0.32, paint(w, r) {
     grains(w, rate, r, { at: 0, length: 0.16, count: 60, low: 1500, high: 6400, level: 0.4, decay: 900 })
     strike(w, rate, r, { at: 0.05, level: 0.3, soft: 0.004, modes: [[225, 1, 26], [360, 0.5, 34]] })

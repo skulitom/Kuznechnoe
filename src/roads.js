@@ -88,5 +88,6 @@ export function roadIndex(roads) {
     }
     return widest
   }
-  return { blocked, street, direction, underfoot }
+  // The stretches that pass near a place, or none.
+  return { blocked, street, direction, underfoot, near: at }
 }

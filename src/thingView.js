@@ -4,7 +4,7 @@ import { canModel } from './sprayTin.js'
 import { crackerModel } from './crackerModel.js'
 import { foodModel } from './foodModel.js'
 import { food, glasses, isFood } from './foodPlan.js'
-import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, lingonberryGeometry, lingonSize, looseMaterial, raspberryGeometry, raspSize } from './forageModel.js'
+import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, lingonberryGeometry, lingonSize, looseMaterial, plantainLeaf, raspberryGeometry, raspSize } from './forageModel.js'
 import { fluffLeft } from './dandelion.js'
 import { rocketModel } from './rocketModel.js'
 import { sparklerModel } from './sparklerView.js'
@@ -31,6 +31,7 @@ function model({ k, n, r, t }) {
   if (k === 'snowball') return snowballModel()
   if (k === 'burs') return burModel(!!r)
   if (k === 'sticks') return stickModel()
+  if (k === 'leaves') return new T.Mesh(plantainLeaf(), looseMaterial())
   if (k === 'clocks') {
     const clock = clockModel()
     clock.userData.show(fluffLeft(r))

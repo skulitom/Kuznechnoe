@@ -167,8 +167,8 @@ test('everything gathered has a place in the hand and in the backpack', t => {
   assert.deepEqual([...findOrder].sort(), [...findIds].sort())
   // Friends on an earlier version know the first three by these numbers.
   assert.deepEqual(findIds.slice(0, 3), ['berries', 'burs', 'clocks'])
-  // Mushrooms go in with the food.
-  for (const kind in crops) if (kind !== 'mushroom') assert.ok(isFind(finds[kind]) && handful[finds[kind]] > 0)
+  // Mushrooms go in with the food, and nobody picks nettles.
+  for (const kind in crops) if (!['mushroom', 'nettle'].includes(kind)) assert.ok(isFind(finds[kind]) && handful[finds[kind]] > 0)
   for (const id in mouthful) assert.equal(handful[id] % mouthful[id], 0)
   for (const id of ['berries', 'blueberries', 'raspberries', 'lingonberries', 'burs']) {
     const hand = findsHand(id), shown = count => {

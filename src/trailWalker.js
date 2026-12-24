@@ -10,6 +10,7 @@ import { wearPack } from './lostModel.js'
 import { again, food, mealPose, openTime, sealed } from './foodPlan.js'
 import { burModel, seedModel } from './forageModel.js'
 import { fluffLeft } from './dandelion.js'
+import { looseMaterial, plantainLeaf } from './forageModel.js'
 import { mouthful } from './foragePlan.js'
 import { crackerKinds } from './crackerPlan.js'
 import { sparklerModel } from './sparklerView.js'
@@ -273,6 +274,36 @@ export function trailWalker(reduced = false, own = false, coat) {
   }
   // Sticks in the fist, upright and leaning a little ahead.
   const bundled = { low: pose([.2, .27, -.35], [-.34, .1, -.06], [.04, -.03, .046]), high: pose([.2, .27, -.35], [-.34, .1, -.06], [.04, -.03, .046]), flat: pose([.16, .3, -.36], [-.8, .1, 0], [.04, -.03, .046]) }
+  // A plantain leaf by its stalk, and how it is laid on the back of the left hand.
+  const patch = [-.03, -.31, -.36]
+  const leafy = { low: upright.low, high: pose([.045, -.27, -.37], [-.5, .1, 1.1], [.062, -.08, .026]), flat: upright.flat }
+  let poultice, sorely = 0, aching = 0
+  // The left hand is held up in front, bare. It is shaken when it has just been
+  // stung, and kept still while there is a leaf on it.
+  function nurse(limb, p, dt, still) {
+    const leaf = p.sore === 3
+    aching = p.sore === 2 ? aching + dt : 0
+    sorely += ((p.sore > 1 ? 1 : 0) - sorely) * (still ? 1 : 1 - Math.exp(-dt * 10))
+    if (poultice) poultice.visible = leaf && sorely > .5
+    if (sorely < .02) return
+    const { arm, fore, fist } = limb
+    calm[0].copy(arm.quaternion)
+    calm[1].copy(fore.quaternion)
+    target.set(...patch).applyQuaternion(head.quaternion).add(head.position)
+    if (!reduced && aching && aching < 1.2) target.x += .045 * Math.sin(aching * 31) * (1 - aching / 1.2)
+    reachFor(limb, target, aside.set(-.5, -1, .25))
+    arm.quaternion.slerpQuaternions(calm[0], turn.copy(arm.quaternion), sorely)
+    fore.quaternion.slerpQuaternions(calm[1], turn.copy(fore.quaternion), sorely)
+    fist.material = material(skin)
+    if (leaf && !poultice) {
+      poultice = new T.Mesh(plantainLeaf(), looseMaterial())
+      poultice.position.set(.05, -.29, -.052)
+      poultice.rotation.set(0, Math.PI, 1.25)
+      poultice.scale.setScalar(.9)
+      fore.add(poultice)
+    }
+  }
+  const calm = [new T.Quaternion(), new T.Quaternion()]
   const target = new T.Vector3(), lips = new T.Vector3(), aside = new T.Vector3(), join = new T.Vector3()
   const want = new T.Quaternion(), level = new T.Quaternion(), across = new T.Vector3(1, 0, 0), euler = new T.Euler()
   let raise = 0, cheer = 0
@@ -855,7 +886,7 @@ export function trailWalker(reduced = false, own = false, coat) {
           }
           puffed = p.blowing ? puffed + dt : 0
           if (p.finds === 'clocks') gathered.clocks.userData.show(fluffLeft(p.fluff ?? 2, p.blowing ? puffed : undefined))
-          else if (p.finds) gathered[p.finds].userData.show(mouthful[p.finds] > 1 ? 11 : p.finds === 'sticks' ? 5 : 4, p.dry)
+          else if (p.finds) gathered[p.finds].userData.show(mouthful[p.finds] > 1 ? 11 : p.finds === 'sticks' ? 5 : p.finds === 'leaves' ? 2 : 4, p.dry)
           if (p.snowball && !snowball) {
             const snow = ball(fore, 0xeef6ff, 0, 0, 0, .079, .079, .079)
             snowball = carryHand('ball', snow)
@@ -880,9 +911,9 @@ export function trailWalker(reduced = false, own = false, coat) {
             spark.update(p.sparkTime, reduced)
           }
           const cupped = p.snowball ? snowball : p.finds && gathered[p.finds]
-          raise += ((p.food ? meal.raise : p.eating || p.blowing ? 1 : 0) - raise) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * (p.food ? 30 : 13)))
+          raise += ((p.food ? meal.raise : p.eating || p.blowing || p.finds === 'leaves' && p.sore === 3 ? 1 : p.finds === 'leaves' ? strike : 0) - raise) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * (p.food ? 30 : 13)))
           peer += ((p.looking ? 1 : 0) - peer) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 10))
-          if (cupped) bring(limbs[1], cupped, p.finds === 'clocks' ? upright : p.finds === 'sticks' ? bundled : palmUp, reachDown, p.lying)
+          if (cupped) bring(limbs[1], cupped, p.finds === 'clocks' ? upright : p.finds === 'leaves' ? leafy : p.finds === 'sticks' ? bundled : palmUp, reachDown, p.lying)
           else if (p.food) {
             const hand = meals[p.food]
             held += ((p.roasting ? 1 : 0) - held) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 7))
@@ -941,6 +972,9 @@ export function trailWalker(reduced = false, own = false, coat) {
       }
     }
     const pointing = !!aim && !wave && !carrying && !p.climbing && pointAt(limbs[1], aim)
+    if (p.swimming || p.climbing || rides || p.lying || p.food === rodId || p.lens || heave || stoop) sorely = 0
+    else if (p.sore > 1 || sorely) nurse(limbs[0], p, dt, snap || instant || reduced)
+    if (poultice && !sorely) poultice.visible = false
     if (stoop) strokeCat(limbs[carrying ? 0 : 1])
     if (heave) hold()
     if (finger) finger.visible = pointing

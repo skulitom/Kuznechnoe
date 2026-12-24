@@ -3,10 +3,10 @@ import { heldItem } from './pocket.js'
 
 const { sin, cos, hypot, abs, max, min } = Math
 export const offerTime = 7, strikeTime = .42, palReach = 3, foundReach = 5
-// Signs between friends. A high five and a clink need both, the others happen
+// Signs between friends. A leaf is one of plantain, laid where it hurts. A high five and a clink need both, the others happen
 // at once, and a whistle is for everybody.
 // Whoever has been found while hiding is no longer hidden.
-export const signs = ['whistle', 'five', 'clink', 'bur', 'found']
+export const signs = ['whistle', 'five', 'clink', 'bur', 'found', 'leaf']
 const asks = ['five', 'clink']
 
 const drinks = id => !!id && !isRest(id) && food(id).way === 'drink'
@@ -14,7 +14,7 @@ const emptyHanded = p => !(p.lens || p.rocket || p.snowball || p.sparkler || p.c
 
 // What E does with the friend you are looking at. Nothing has to be learnt:
 // what is in the two hands decides it.
-export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign, sound = () => {}, pick = () => {} }) {
+export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign, sound = () => {}, pick = () => {}, spend = () => {} }) {
   let left = 0, strike = 0
   s.offer = null
   s.raised = s.strike = 0
@@ -53,6 +53,7 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
     // there you can still clink, hand things over and pick off burs.
     if (friend.seatYaw != null && !friend.lying && player.seatAction(friends())) return
     if (toast) return { friend, act: 'clink', back: false }
+    if (friend.sore && friend.sore < 3 && s.finds === 'leaves' && s.leaves) return { friend, act: 'leaf' }
     if (friend.burs && (mine || s.finds === 'burs')) return { friend, act: 'bur' }
     if (s.food === 'thermos' && s.foodLeft > 1) return { friend, act: 'pour' }
     // On a sled they need both hands, and nobody needs a second sled or whistle.
@@ -85,6 +86,10 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
       sign('bur', friend.slot)
       sound('rip', friend)
       pick()
+    } else if (act === 'leaf') {
+      sign('leaf', friend.slot)
+      sound('soothe', friend)
+      spend()
     } else if (act === 'pour') {
       if (!tosses().give(friend, { k: 'flask-tea', r: food('flask-tea').portions })) return
       bag.eatFood('thermos')
