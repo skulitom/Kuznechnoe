@@ -2,6 +2,7 @@
 import json
 import math
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
@@ -696,7 +697,8 @@ def inventory(mobile=False):
     def quiet():
         said = p.locator('#status')
         words = said.inner_text() if said.is_visible() else ''
-        assert not words or any(w in words for w in ('WASD', 'Stick to', 'Джойстик', 'Achievement', 'Достижение')), words
+        # Only a find or a lesson may be on the line.
+        assert not words or re.search(r'WASD|Stick|Джойстик|Achievement|Достижение|· \d+ (of|из) |look around|осмотреться|Shift|phone|телефон|[Mm]ap|арта', words), words
     def fire():
         # Reacquiring mouse look consumes a click. A walk link to another
         # position at the till can release it again.
@@ -903,7 +905,7 @@ def back_and_refresh(mobile=False):
             box = p.locator(selector).bounding_box()
             assert min(box['width'], box['height']) >= 44, (selector, box)
     assert state()['mode'] == 'walk'
-    finger('#settings', '#season', '#together', '#north', '#phoneButton', '#bagButton', '#flashlight', '#jump')
+    finger('#settings', '#season', '#together', '#north', '#phoneButton', '#bagButton', '#flashlight', '#jump', '#duck')
     if mobile:
         press('#phoneButton')
     else:
@@ -1276,6 +1278,9 @@ with sync_playwright() as pw:
         click('[data-season="1"]')
         swimming()
         # Restore the town overview for the later map hit test.
+        key("Home")
+        assert state()["mode"] == "walk", 'Home throws nobody out of a walk'
+        click('[data-mode=aerial]')
         key("Home")
         assert state()["mode"] == "aerial"
         click("#season")

@@ -1408,6 +1408,108 @@ dialog.gallery {
 #app.locked #status {
   top: 34px;
 }
+/* How to get the interface back is all that is left on the view. */
+.clean #app > #status.alone:not([hidden]) {
+  display: block !important;
+}
+/* With a free cursor in the walk. A click goes through it to the view. */
+#goOn {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 12px 22px;
+  border-radius: 30px;
+  font-size: 15px;
+  font-weight: 620;
+  pointer-events: none;
+  animation: goOn 0.25s 0.35s both;
+}
+@keyframes goOn {
+  from {
+    opacity: 0;
+  }
+}
+#app:has(#menu:not([hidden]), #settingsMenu:not([hidden])) #goOn {
+  display: none;
+}
+/* The way to somewhere: below the friends at the top left, as quiet as they are. */
+#goal {
+  position: absolute;
+  left: var(--gutter);
+  top: calc(max(25px, env(safe-area-inset-top)) + 78px);
+  gap: 7px;
+  min-height: 38px;
+  max-width: 250px;
+  padding: 0 12px;
+  border-radius: 30px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#app:not([data-mode='walk']) #goal,
+#goal .arrived,
+#goal.there :is(.needle, .stop),
+#goal:not([data-mark='up']) .up,
+#goal:not([data-mark='down']) .down,
+#app.locked #goal .stop,
+#app:has(.jumpCue:not([hidden])) #goal {
+  display: none;
+}
+#goal i {
+  display: grid;
+  flex: none;
+}
+#goal .needle,
+#goal.there .arrived {
+  display: grid;
+  color: var(--sun);
+}
+#goal span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #b6cbd4;
+}
+#goal .stop {
+  color: #b6cbd4;
+}
+#leadThere[aria-pressed='true'] {
+  color: var(--sun);
+  box-shadow: inset 0 0 0 1.5px var(--sun);
+}
+#app:has(#walkFriend:not([hidden])) #goal {
+  top: calc(max(25px, env(safe-area-inset-top)) + 130px);
+}
+#app.locked #goal {
+  top: max(16px, env(safe-area-inset-top));
+}
+#app.locked:has(#walkFriend:not([hidden])) #goal {
+  top: calc(max(16px, env(safe-area-inset-top)) + 52px);
+}
+/* Messages keep clear of it: between the sides of a wide window, below it on a small one. */
+#app[data-mode='walk']:has(#goal:not([hidden])) #status {
+  max-width: calc(100vw - 2 * (262px + var(--gutter)));
+}
+@media (max-width: 990px), (max-height: 600px) {
+  #app:not(.locked) #goal {
+    top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+  }
+  #app:not(.locked):has(#walkFriend:not([hidden])) #goal {
+    top: calc(max(14px, env(safe-area-inset-top)) + 110px);
+  }
+  #app[data-mode='walk']:has(#goal:not([hidden])) #status {
+    top: calc(max(14px, env(safe-area-inset-top)) + 102px);
+    max-width: 88vw;
+  }
+  #app[data-mode='walk']:has(#walkFriend:not([hidden])):has(#goal:not([hidden])) #status {
+    top: calc(max(14px, env(safe-area-inset-top)) + 164px);
+  }
+}
+@media (pointer: coarse) {
+  #goal {
+    min-height: 44px;
+  }
+}
 /* Pinching does this on a touchscreen. */
 @media (pointer: coarse) {
   .zoom {
@@ -1506,9 +1608,26 @@ dialog.gallery {
 #jump.swim {
   font-size: 13px;
 }
-#throw {
+#jump[data-grasp='still'] {
+  color: #ffffff80;
+}
+#duck {
   position: absolute;
   right: calc(var(--gutter) + 74px);
+  bottom: calc(max(60px, env(safe-area-inset-bottom)) + 4px);
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  font-size: 11.5px;
+  touch-action: none;
+}
+#duck.held {
+  color: var(--ink);
+  background: var(--sun);
+}
+#throw {
+  position: absolute;
+  right: calc(var(--gutter) + 140px);
   bottom: calc(max(60px, env(safe-area-inset-bottom)) + 4px);
   width: 58px;
   height: 58px;
@@ -1547,6 +1666,7 @@ dialog.gallery {
 }
 @media (pointer: fine) {
   #jump,
+  #duck,
   #nozzle,
   #throw,
   #joystick {
@@ -1647,8 +1767,16 @@ dialog.gallery {
   #nozzle {
     bottom: 196px;
   }
+  #duck,
   #throw {
     bottom: 124px;
+  }
+}
+/* Too narrow for three beside the stick. */
+@media (max-width: 370px) and (pointer: coarse) {
+  #throw {
+    right: calc(var(--gutter) + 74px);
+    bottom: 192px;
   }
 }
 @media (max-height: 520px) and (pointer: coarse) {
@@ -1660,8 +1788,8 @@ dialog.gallery {
     right: calc(var(--gutter) + 81px);
     bottom: 110px;
   }
+  #duck,
   #throw {
-    right: calc(var(--gutter) + 76px);
     bottom: 44px;
   }
   #bottom.walkInfo {
@@ -1813,6 +1941,7 @@ dialog.gallery {
 @media (pointer: coarse) {
   #shopDoor {
     bottom: 96px;
+    min-height: 44px;
   }
 }
 /* Clear of the stick and Jump on an upright phone. */
@@ -1821,7 +1950,7 @@ dialog.gallery {
     bottom: 238px;
   }
 }
-#app:has(#shopDoor.seated) #jump {
+#app:has(#shopDoor.seated) :is(#jump, #duck) {
   display: none;
 }
 #shopDoor.pet span, #shopDoor.bench span, #shopDoor.gather span, #shopDoor.buy span {

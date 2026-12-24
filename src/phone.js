@@ -58,6 +58,7 @@ import {
   Flame,
   Link,
   PartyPopper,
+  Navigation2,
 } from 'lucide'
 import { albumCats as cats, visitors, outNow } from './cats.js'
 import { badges, chapters } from './badges.js'
@@ -66,6 +67,7 @@ import { carried } from './items.js'
 import { kinds as inPockets, space } from './lostPlan.js'
 import { secrets } from './secrets.js'
 import { tr, english } from './language.js'
+import { lead, leads } from './guide.js'
 import { lakeWallpaper, catPortrait, graniteScene, quarryScene } from './phoneArt.js'
 import { quarryDistance } from './quarry.js'
 
@@ -128,6 +130,11 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
   const isOpen = () => modal.open && modal.classList.contains('phone')
   const text = (pair) => tr(pair[0], pair[1])
   const amount = n => n.toLocaleString(english ? 'en-US' : 'ru-RU')
+  // Nyusha never leaves her flat, so there is a way to her once somebody has met her.
+  const wayTo = (name, out) => {
+    const at = out.find(c => c.name === name) ?? (name === 'Nyusha' && bag.seen.has(name) ? cats.find(c => c.name === name) : null)
+    return at && { x: at.x, z: at.z, [name === 'Nyusha' ? 'place' : 'cat']: name, name: [album[name][0], name] }
+  }
   const tick = () => {
     const now = new Date()
     const clock = modal.querySelector('time')
@@ -152,7 +159,10 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         hint.closest('.portrait').classList.toggle('out', here)
         if (here) count++
       }
-      const spot = positions.find(c => c.name === cat.name)
+      const spot = walking && wayTo(cat.name, positions), way = hint.nextElementSibling
+      way.hidden = !spot
+      hint.hidden = !!spot
+      if (spot) way.setAttribute('aria-pressed', leads(s, spot))
       const [, where, place] = album[cat.name]
       let label = tr(where, place)
       if (spot) {
@@ -161,7 +171,8 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         const heading = (Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8
         label = metres <= 2 ? tr('Рядом', 'Nearby') : Math.round(metres) + tr(' м · ', ' m · ') + compass[heading]
       }
-      if (hint.textContent !== label) hint.textContent = label
+      const line = spot ? way.lastElementChild : hint
+      if (line.textContent !== label) line.textContent = label
     }
     const out = modal.querySelector('[data-out]')
     if (out) out.textContent = count + ' / ' + visitors.length
@@ -194,7 +205,8 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       return `<div class="portrait ${seen ? 'met' : ''}">
         ${catPortrait(seen ? coat : 'unknown')}
         <div><b>${seen ? tr(ru, name) : tr('Не найден', 'Not found')}${heart}</b>
-        <small data-cat="${name}">${tr(where, place)}</small></div>
+        <small data-cat="${name}">${tr(where, place)}</small>
+        <button class="catWay" data-lead="${name}" title="${tr('Показать дорогу', 'Lead me there')}" hidden>${icon(Navigation2, 13)}<em></em></button></div>
         ${clue ? `<div class="visitWhen">${icon(clue[2], 16)}${text(clue)}</div>` : ''}
       </div>`
     })
@@ -453,6 +465,11 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       }
       if (b.hasAttribute('data-blast')) {
         if (unlocked && quarry.trigger()) modal.close()
+        else tick()
+        return
+      }
+      if (b.dataset.lead) {
+        if (lead(s, wayTo(b.dataset.lead, catLocations(s)))) modal.close()
         else tick()
         return
       }

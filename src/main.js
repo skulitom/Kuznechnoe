@@ -101,6 +101,7 @@ import {
   Trash2,
   SlidersHorizontal,
   Volume2,
+  Navigation2,
   VolumeX,
   HardHat,
   Phone,
@@ -178,7 +179,8 @@ import { learn, learned } from './hints.js'
 import { badgeLine, foundLine, lessons, lineUp } from './lessons.js'
 import { mistiness } from './groundMist.js'
 import { loadingBar } from './loadingBar.js'
-import { hadGroup, keepPlace, lastPlace } from './resume.js'
+import { hadGroup, keepGoal, keepPlace, lastGoal, lastPlace } from './resume.js'
+import { goalBadge, lead, leads, wayfinder } from './guide.js'
 import { backButton } from './backButton.js'
 import { makeBelt } from './belt.js'
 import { doingNow, useTime } from './busyPlan.js'
@@ -351,6 +353,7 @@ function syncWalkKeyboard() {
 const belt = makeBelt({ root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, openBag: () => phone.open('inventory') })
 function tell(text, ms = 3300) {
   clearTimeout(toastTimer)
+  el('status').classList.remove('alone')
   el('status').textContent = t(text)
   el('status').hidden = false
   toastTimer = setTimeout(() => (el('status').hidden = true), ms)
@@ -873,14 +876,24 @@ const lastHand = () => padded ? 'pad' : finePointer() ? 'keys' : 'touch'
 function paddling() {
   return !!s.swimming && !player.lift()
 }
-// On a wall the button leaps where the stick points. Without a direction it lets go.
+// On a wall the button leaps where the stick points, or away from it for whoever has turned round.
+// Without a direction it waits, because letting go has a button of its own.
 function grasp() {
-  return s.climb ? s.climb.lift > .3 || Math.abs(s.climb.side) > .3 ? 'leap' : 'drop' : ''
+  const c = s.climb
+  return !c ? '' : c.lift > .3 || Math.abs(c.side) > .3 || cos(s.yaw - atan2(c.nx, c.nz)) < -.2 ? 'leap' : 'still'
+}
+// What the two buttons under the right thumb do now, in one number.
+function thumbs() {
+  return +paddling() + 2 * !!s.swimming + 4 * !!s.hang + 8 * keys.has('touchCrouch') + 16 * ['', 'leap', 'still'].indexOf(grasp())
 }
 function syncJump() {
-  const button = el('jump'), swim = paddling(), grasped = button.dataset.grasp = grasp()
-  button.textContent = swim ? tr('Быстрее', 'Faster') : s.hang || grasped === 'drop' ? tr('Слезть', 'Let go') : grasped ? tr('Рывок', 'Leap') : tr('Прыжок', 'Jump')
+  const button = el('jump'), low = el('duck'), swim = paddling(), grasped = button.dataset.grasp = grasp(), down = keys.has('touchCrouch')
+  button.textContent = swim ? tr('Быстрее', 'Faster') : s.hang ? tr('Вверх', 'Pull up') : grasped ? tr('Рывок', 'Leap') : tr('Прыжок', 'Jump')
   button.classList.toggle('swim', swim)
+  low.textContent = s.hang || grasped ? tr('Слезть', 'Let go') : s.swimming ? down ? tr('Всплыть', 'Come up') : tr('Нырнуть', 'Dive')
+    : down ? tr('Встать', 'Stand') : tr('Присесть', 'Crouch')
+  low.classList.toggle('held', down)
+  syncJump.shown = thumbs()
   if (!s.swimming) keys.delete('swimFast')
   el('throw').textContent = tr('Бросить', 'Throw')
 }
@@ -905,7 +918,7 @@ function sync() {
   el('weather').hidden = s.mode === 'photo' || s.mode === 'map' || !world
   syncDoor()
   syncJump()
-  el('jump').hidden = el('joystick').hidden = s.mode !== 'walk'
+  el('jump').hidden = el('duck').hidden = el('joystick').hidden = s.mode !== 'walk'
   syncNozzle()
   el('phoneButton').hidden = el('bagButton').hidden = el('flashlight').hidden = s.mode !== 'walk'
   flashlightButton()
@@ -1009,6 +1022,16 @@ function walkFrom(p) {
   if (p) Object.assign(s, { x: p.pose[0], z: p.pose[1] })
   startWalk(p)
 }
+// Where a newcomer sets out.
+const firstStep = { x: 1157, z: -154, yaw: 1.256 }
+// Shown the way on foot, from wherever the walk was left. Asked again, it stops.
+function leadTo(p) {
+  const from = walkSpot() || firstStep, far = ([x, z]) => hypot(x - from.x, z - from.z)
+  const [[x, z]] = [p.walk || p.pose, p.otherWalk?.walk].filter(Boolean).sort((a, b) => far(a) - far(b))
+  const on = lead(s, { x, z, place: p.id, name: [p.shortRu || p.ru || p.label, p.label] })
+  el('leadThere').setAttribute('aria-pressed', on)
+  if (on) travel(from, true)
+}
 function pickStart(point) {
   const where = point ? player.start(...point, 25, false, true) : null
   s.picking = true
@@ -1035,16 +1058,28 @@ function startBar() {
     dock()
   }
 }
-let wantLock = false, lockWorks = false
+let wantLock = false, lockWorks = false, lockFails = false, lockAsked = 0
+// With a free cursor in the walk, say how to get back into the view.
+function syncGoOn() {
+  const node = el('goOn'), hide = s.mode !== 'walk' || !world || modal.open || padded || lockFails || !finePointer() ||
+    document.pointerLockElement === canvas || performance.now() - lockAsked < 600
+  if (hide === node.hidden) return
+  node.textContent = tr('Щёлкните, чтобы продолжить', 'Click to go on')
+  node.hidden = hide
+}
 function lockMouse(tries = 5) {
   if (!finePointer() || document.pointerLockElement === canvas) return
   wantLock = true
+  lockAsked = performance.now()
   look.reset()
   captureMouse(canvas).catch(() => {
     if (!wantLock || s.mode !== 'walk' || modal.open || document.pointerLockElement) return
     // Chrome refuses a new capture for about a second after Esc. Wait it out.
     if (tries) setTimeout(() => wantLock && s.mode === 'walk' && !modal.open && lockMouse(tries - 1), 320)
-    else tell('Click the scene to retry mouse capture, or drag to look around.')
+    else {
+      lockFails = true
+      tell('Click the scene to retry mouse capture, or drag to look around.')
+    }
   })
 }
 // Keep the orbit target in front of the window so zoom and rotate remain available.
@@ -1275,11 +1310,7 @@ function switchMode(mode, capture = true) {
       [s.x, s.z] = chosen ? [chosen.x, chosen.z] : p.pose
       s.yaw = world.roads.direction(s.x, s.z, s.yaw)
     }
-    if (fallback && !p) {
-      s.x = 1157
-      s.z = -154
-      s.yaw = 1.256
-    }
+    if (fallback && !p) Object.assign(s, firstStep)
     startWalk(p, capture)
     return
   } else {
@@ -2112,6 +2143,7 @@ function detail(p) {
     <section><h2>${tr(p.shortRu, p.name)}</h2>${!english && p.shortRu === p.ru ? '' : `<small lang="ru">${p.ru}</small>`}<p>${tr(p.aboutRu, p.about)}</p>
     <div class="actions">
     <button id="walkHere" class="accent pill">${icon(Footprints, 16)}${t('Walk here')}</button>
+    ${world ? `<button id="leadThere" class="pill" aria-pressed="${leads(s, { place: p.id })}">${icon(Navigation2, 16)}${tr('Показать дорогу', 'Lead me there')}</button>` : ''}
     ${p.id === 'station' ? `<button class="pill" id="railMapButton">${icon(TrainFront, 16)}${tr('Схема электрички', 'Rail map')}</button>` : ''}
     ${p.otherWalk ? '<button id="otherWalk" class="pill">' + icon(Camera, 16) + tr(p.otherWalk.ru, p.otherWalk.en) + '</button>' : ''}
     ${ref ? `<a class="pill" href="${street(...ref)}" target="_blank" rel="noopener">${t('Street View')} ${icon(ExternalLink, 14)}</a>` : ''}
@@ -2121,6 +2153,7 @@ function detail(p) {
     </div></section>${btn('close', X, 'Close place', 'round')}`
   el('photo').onclick = () => gallery(p)
   el('walkHere').onclick = () => walkFrom(p)
+  if (world) el('leadThere').onclick = () => leadTo(p)
   if (p.id === 'station') el('railMapButton').onclick = showRailMap
   if (p.otherWalk) el('otherWalk').onclick = () => {
     leave()
@@ -2399,6 +2432,7 @@ function primaryAction(aim) {
 // The crosshair shows while there is something to aim, and around a spray can
 // it is as wide as the line would be on that surface.
 function syncAim(cat) {
+  syncGoOn()
   const aim = el('aim')
   // While the cursor is free, a click only takes the mouse back.
   const paused = lockWorks && document.pointerLockElement !== canvas
@@ -2535,11 +2569,14 @@ function navigate() {
       fingers.clear()
       document.activeElement?.blur()
       lockWorks = dirty = true
+      lockFails = false
       if (s.mode !== 'walk' || modal.open) document.exitPointerLock()
     } else {
       release()
+      lockAsked = 0
       if (s.mode === 'walk' && !modal.open) document.body.classList.remove('clean')
     }
+    syncGoOn()
   })
   document.addEventListener(window.PointerEvent ? 'pointermove' : 'mousemove', (e) => {
     if (!modal.open && document.pointerLockElement === canvas && s.mode === 'walk' && look.move(e)) dirty = true
@@ -2740,13 +2777,25 @@ function navigate() {
     if (!modal.open && stick.hasPointerCapture(e.pointerId)) joystick(e)
   }
   stick.onlostpointercapture = letStickGo
-  const crouch = el('duoCrouch')
-  crouch.onpointerdown = (e) => {
+  // Low for as long as the thumb stays, or after a tap until the next one, so that both thumbs are
+  // free to creep about.
+  let thumb = false, stay = false, tapped = 0
+  el('duck').onpointerdown = (e) => {
     e.preventDefault()
-    crouch.setPointerCapture(e.pointerId)
+    e.currentTarget.setPointerCapture(e.pointerId)
+    thumb = true
+    tapped = keys.has('touchCrouch') || s.climb || s.hang ? -Infinity : e.timeStamp
     keys.add('touchCrouch')
   }
-  crouch.onlostpointercapture = () => keys.delete('touchCrouch')
+  el('duck').onlostpointercapture = (e) => {
+    thumb = false
+    stay = e.timeStamp - tapped < 250
+  }
+  el('duck').onclick = (e) => {
+    if (e.detail) return
+    stay = !keys.has('touchCrouch')
+    keys.add('touchCrouch')
+  }
   function jumpOrStand() {
     if (s.seat) interact()
     else player.jump()
@@ -2757,7 +2806,11 @@ function navigate() {
     if (paddling()) {
       e.currentTarget.setPointerCapture(e.pointerId)
       keys.add('swimFast')
-    } else jumpOrStand()
+    } else if (s.hang) interact()
+    else if (grasp() !== 'still') {
+      stay = false
+      jumpOrStand()
+    }
   }
   el('jump').onlostpointercapture = () => keys.delete('swimFast')
   el('jump').onclick = (e) => {
@@ -2901,11 +2954,17 @@ function navigate() {
       return
     }
     if (k === 'h') {
-      document.body.classList.toggle('clean')
+      const bare = document.body.classList.toggle('clean'), line = el('status')
+      if (line.classList.contains('alone')) line.hidden = true
+      if (bare && !learned('bare', 3)) {
+        hint('bare', tr('H — вернуть интерфейс', 'H brings everything back'), 2600, 3)
+        line.classList.add('alone')
+      }
       return
     }
     if (k === 'home') {
-      reset()
+      // Out of the walk only on purpose.
+      if (s.mode !== 'walk') reset()
       return
     }
     if (k === 'c' && s.mode === 'photo' && !e.repeat) {
@@ -3042,9 +3101,8 @@ function navigate() {
       if (advanceWindows(s, dt, reduced)) dirty = true
       if (settleLamps(s)) dirty = true
       if (advanceHouse(s, dt, reduced, friends.others)) dirty = true
-      const hanging = !!s.hang
       const fast = keys.has('shift') || keys.has('swimFast') || keys.has('stickRun') || keys.has('padRun') || keys.has('stride')
-      const duck = ctrlHeld() || keys.has('c') || keys.has('padDuck') || (keys.has('touchCrouch') && friends.others.length > 0)
+      const duck = ctrlHeld() || keys.has('c') || keys.has('padDuck') || keys.has('touchCrouch')
       if (s.hold) [x, z] = heavy.steer(x, z)
       // Hands need the faces of whatever stands close by.
       world.surfaces.prepareNear(s.x, s.z)
@@ -3063,7 +3121,9 @@ function navigate() {
       teacher.step(dt, x, z, fast, duck)
       if (!bag.earned.has('train') && aboard(s.x, s.z) && !player.onRoof) bag.unlock('train')
       if (climbing.step(dt)) dirty = true
-      if (paddling() !== el('jump').classList.contains('swim') || hanging !== !!s.hang || el('jump').dataset.grasp !== grasp()) syncJump()
+      // The walker has felt even the shortest tap by now.
+      if (!thumb && (!stay || s.climb || s.hang || s.seat)) keys.delete('touchCrouch')
+      if (syncJump.shown !== thumbs()) syncJump()
       if (s.swimming) bag.unlock('swim')
       outing.step(dt)
       return
@@ -3292,6 +3352,9 @@ async function start() {
       take('burs', { burs: 1 })
     } })
   outing = outings({ s, player, bag, data, friends, snow, quarry })
+  s.goal = lastGoal()
+  const way = wayfinder({ s, feet: () => player.surface(s.x, s.z) + s.jump, cats: () => world?.cats.locations(s) ?? [], say: lines.news,
+    show: goalBadge({ root: el('app'), icon, stop: () => lead(s, null) }) })
   ambience.loudness(tuning.volume)
   header()
   drawPins = pins()
@@ -3314,7 +3377,10 @@ async function start() {
   // Right after the tap or key that opened something. On a slow phone, Back
   // can come before the next frame.
   for (const type of ['click', 'keydown']) window.addEventListener(type, back.sync)
-  const remember = () => keepPlace(s.mode === 'walk' ? standing() : overWalk && stood)
+  const remember = () => {
+    keepPlace(s.mode === 'walk' ? standing() : overWalk && stood)
+    keepGoal(s.goal)
+  }
   window.addEventListener('pagehide', remember)
   document.addEventListener('visibilitychange', () => document.hidden && remember())
   window.onresize = () => {
@@ -3348,6 +3414,7 @@ async function start() {
     const time = (simTime += dt * 1000)
     input(dt)
     lines.step(dt)
+    way.step(dt)
     back.sync()
     watchComputer()
     friends.update(dt)
@@ -3497,6 +3564,7 @@ async function start() {
       {
         mode: s.mode,
         line: el('status').hidden ? null : el('status').textContent,
+        goal: s.goal ?? null,
         together: friends.state(),
         fireworks: { rockets: bag.rockets, held: !!s.rocket, pickup: pickupTarget() || null,
           sparklers: bag.sparklers, sparkler: !!s.sparkler, burning: s.sparkTime || 0, reaching: !!s.reaching,

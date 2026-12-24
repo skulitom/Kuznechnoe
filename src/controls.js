@@ -18,6 +18,7 @@ export function controlSheet({ icon, touch, mode }) {
         [tr('Бросить', 'Throw'), tr('бросить предмет, держите — дальше', 'throw the item, hold for more power')],
         [tr('Два пальца', 'Pinch'), tr('приблизить', 'zoom')],
         [tr('Прыжок', 'Jump'), tr('и вперёд, чтобы забраться или уцепиться за скалу', 'and move forward to climb up or take hold of rock')],
+        [tr('Присесть', 'Crouch'), tr('держите или коснитесь; в воде нырнуть, со скалы слезть', 'hold it or tap it; dives in water, lets go of rock')],
       ]
     : [
         [keys('W A S D'), tr('идти', 'walk')],

@@ -1,4 +1,4 @@
-import { UsersRound, Check, Copy, Footprints, UserRoundPlus, LogOut, Hand, Navigation2, ChevronsDown, EyeOff } from 'lucide'
+import { UsersRound, Check, Copy, Footprints, UserRoundPlus, LogOut, Hand, Navigation2, EyeOff } from 'lucide'
 import { tr } from './language.js'
 import { invitation, inviteText, poseActions, position, walkParty } from './walkParty.js'
 import { eyeHeight } from './walk.js'
@@ -56,12 +56,10 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
   hud.className = 'glass'
   hud.hidden = true
   hud.innerHTML = `<div id="bearings"></div><div class="jumpCue" hidden></div>
-    <button id="wave" aria-keyshortcuts="V">${icon(Hand, 19)}<span></span><kbd aria-hidden="true">V</kbd></button>
-    <button id="duoCrouch">${icon(ChevronsDown, 21)}</button>`
+    <button id="wave" aria-keyshortcuts="V">${icon(Hand, 19)}<span></span><kbd aria-hidden="true">V</kbd></button>`
   const bearings = hud.querySelector('#bearings')
   const jumpCue = hud.querySelector('.jumpCue')
   const button = hud.querySelector('#wave')
-  const crouch = hud.querySelector('#duoCrouch')
   const caption = button.querySelector('span')
   button.onclick = wave
   el('app').append(hud)
@@ -141,7 +139,6 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     const disabled = !!(waving || busy())
     if (button.disabled !== disabled) button.disabled = disabled
     hud.classList.toggle('reply', reply > 0)
-    crouch.classList.toggle('held', s.crouch > 0.55)
   }
 
   const standalone = location.protocol === 'file:'
@@ -452,7 +449,6 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     shared.id = 'sharedConditions'
     shared.innerHTML = icon(UsersRound, 16) + tr('Общие настройки группы', 'Shared with everyone')
     el('menu').prepend(shared)
-    crouch.title = crouch.ariaLabel = tr('Зажмите, чтобы присесть или нырнуть', 'Hold to crouch or dive')
     bearings.title = tr('Направление и расстояние до друзей', 'Direction and distance to friends')
     updateButton()
   }
