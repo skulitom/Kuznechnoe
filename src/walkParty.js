@@ -495,9 +495,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (conn.open) conn.send(reason)
         setTimeout(() => conn.close(), 200)
       }
+      // A lasting link takes this along with its first greeting.
+      if (!host && conn.lasting) conn.send('join ' + pass.key)
       conn.on('open', () => {
         if (!live()) return conn.close()
-        if (!host) conn.send('join ' + pass.key)
+        if (!host && !conn.lasting) conn.send('join ' + pass.key)
       })
       conn.on('data', (data, hasty) => {
         if (!live() || rejected || !conn.open || typeof data !== 'string' || data.length > 440) return
