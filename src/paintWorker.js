@@ -2,6 +2,7 @@ import './hypot.js'
 import { aptekaFloor, aptekaPrint, aptekaSigns } from './aptekaPrint.js'
 import { barkMarks } from './barkMarks.js'
 import { bendKerbPaint } from './bendRoad.js'
+import { branchPaint } from './branchAtlas.js'
 import { clothesFloorPrint, clothesPrint, porchPaint } from './clothesPrint.js'
 import { dormitoryArt, dormitoryBricks } from './dormitory.js'
 import { driveMask } from './driveMask.js'
@@ -50,7 +51,7 @@ import { yardShadows } from './yardShadows.js'
 
 // Every painter that is marked with `away` from sheet.js, by the same name.
 export const painters = {
-  aptekaFloor, aptekaPrint, aptekaSigns, barSigns, bendKerbPaint, birchBark, brownPaint, clothesFloorPrint,
+  aptekaFloor, aptekaPrint, aptekaSigns, barSigns, bendKerbPaint, birchBark, branchPaint, brownPaint, clothesFloorPrint,
   clothesPrint, coatPaint, doorPaint, dormitoryArt, dormitoryBricks, driveMask, everestPrint, fabrics, fittingsPaint,
   flatPaint, floorShade, frontPrint, gastronomPrint, granite, graniteBlocks, grocerFloorPrint, grocerPrint, groceryPrint, hallFloor,
   hallNotices, hospitalArt, hospitalBricks, hospitalRoof, houseFronts, iceTexture, krasnoeFloor, krasnoePrint,

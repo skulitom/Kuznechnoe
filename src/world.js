@@ -155,7 +155,7 @@ import { soreness } from './remedy.js'
 import { graspView, gripView } from './gripView.js'
 import { rockHands } from './rockHands.js'
 import { gritTexture } from './grit.js'
-import { barkTexture } from './branchAtlas.js'
+import { barkTexture, branchAtlas } from './branchAtlas.js'
 import { cats as catHomes, neighbourhoodCats } from './cats.js'
 import { catPaths } from './catPaths.js'
 import { solidHouses } from './solidHouses.js'
@@ -276,6 +276,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const coast = landscape.load(asset(maskPath('shore')))
   const cover = landscape.load(asset(maskPath('cover')))
   assets.haul = landscape.load(asset(maskPath('haul')))
+  // These maps are grey. One number for each point takes a quarter of the room on the graphics card.
+  for (const map of [coast, cover, assets.haul]) map.format = T.RedFormat
   for (const name of ['lemonade', 'korochki']) assets[name] = landscape.load(asset('textures/' + name + '.jpg'), !small)
   foodPhotos(assets)
   const [data, elevation, beyond] = await geography
@@ -337,6 +339,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const tracks = trackTexture(painting)
   assets.grits = gritTexture(painting, small || software ? 512 : 1024)
   barkTexture(painting)
+  branchAtlas(painting)
   const shade = treeShade()
   const { samples, lay, shelter } = turf(scene, raw, grass, season, assets, cover, tracks, shade)
   // In each pause from here on, send the graphics card one picture that is
@@ -555,7 +558,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   walks.trim(plants.shrubs, 8)
   // No fern comes up where berries or mushrooms grow.
   const smallGrowth = smallPlaces()
-  const { refreshTrees, prepareSeasons, askViews, forgetViews, bushes, woods, stems, stand } = forest(
+  const { refreshTrees, prepareSeasons, askViews, forgetViews, bushes, woods, posts, stems, stand } = forest(
     scene,
     new Uint16Array(trees),
     streams.shoreHeight,
@@ -697,6 +700,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // Found well before they come into view, so that nobody sees the grass sink.
   let looked
   function lookAhead({ x, z }) {
+    forestPlants.ahead(x, z)
     const here = Math.floor(x / 8) + ' ' + Math.floor(z / 8)
     if (here !== looked) {
       mushrooms(x, z, 46)
@@ -1200,7 +1204,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     nature: {
       brush, soil, frozen: streams.frozen, face: (x, z) => cliffFace.level(x, z, -Infinity),
       round(x, z, visit) {
-        woods.each(x, z, .9, (a, b, tall) => visit(a, b, trunkRadius(tall)))
+        woods.each(x, z, .9, (a, b, tall, y) => visit(a, b, trunkRadius(tall), y + tall))
+        posts.each(x, z, .9, (a, b, r, top) => visit(a, b, r + .19, top))
         lying.solid(x, z, visit)
       },
       rests: lying.seats,

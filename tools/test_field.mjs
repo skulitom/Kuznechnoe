@@ -7,6 +7,7 @@ import { fieldView, flowerShape } from '../src/fieldView.js'
 import { flowerHeads } from '../src/flowerHeads.js'
 import { insects } from '../src/insects.js'
 import { kinds } from '../src/wildPlants.js'
+import { treeKinds } from '../src/treeKinds.js'
 import * as T from 'three'
 
 const town = JSON.parse(readFileSync('public/geo/town.json'))
@@ -76,6 +77,28 @@ test('nothing grows on rock, in the quarry, by the houses or where something is 
   const path = fieldPlan({ ...bare, clear: (x, z, r) => Math.abs(x - 8) > 1 + r }).plot(0, 0)
   for (const list of [path.tufts, path.blooms, path.herbs]) for (const [x] of rows(list)) assert.ok(Math.abs(x - 8) > 1)
   assert.ok(path.tufts.length)
+})
+
+test('a gap between the trees of a wood is no meadow', () => {
+  // A tree every four metres round an opening nine metres wide.
+  const trees = []
+  for (let a = -40; a <= 56; a += 4) for (let b = -40; b <= 56; b += 4) if (hypot(a - 8, b - 8) > 4.5) trees.push([a, b])
+  const wood = kind => ({
+    kinds: trees.map(() => kind),
+    each(x, z, r, visit) { trees.forEach(([a, b], n) => { if (hypot(a - x, b - z) < r) visit(a, b, 15, kind & 1, n) }) },
+  })
+  const plot = woods => fieldPlan({ ...bare, woods }).plot(0, 0), open = plot(bare.woods)
+  for (const kind of [treeKinds.pine, treeKinds.spruce, treeKinds.birch]) {
+    const { tufts, blooms, herbs } = plot(wood(kind))
+    assert.equal(blooms.length + herbs.length, 0)
+    // Some grass comes up where light falls in, and least of all among spruces.
+    assert.ok(tufts.length < .2 * open.tufts.length)
+    if (kind === treeKinds.spruce) assert.equal(tufts.length, 0)
+    else assert.ok(tufts.length > 0)
+  }
+  // Two or three trees on a meadow leave it a meadow.
+  const few = plot({ each: (x, z, r, visit) => { for (const a of [2, 14]) if (hypot(a - x, 2 - z) < r) visit(a, 2) } })
+  assert.ok(few.blooms.length > .6 * open.blooms.length)
 })
 
 test('each season has its own flowers', () => {

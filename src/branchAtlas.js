@@ -1,14 +1,11 @@
 import * as T from 'three'
 import { barkMarks } from './barkMarks.js'
 import { bilberry, frond } from './plantAtlas.js'
+import { away } from './sheet.js'
 
 // Each square starts at the branch collar (bottom centre). Draw dormant
 // twigs separately so winter keeps the very same forks behind the leaves.
-export function branchAtlas() {
-  const sheet = document.createElement('canvas')
-  sheet.width = 1536
-  sheet.height = 1024
-  const g = sheet.getContext('2d', { willReadFrequently: true })
+export const branchPaint = surface => away(surface, 'branchPaint')(1536, 1024, g => {
   let seed = 71
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   g.lineCap = 'round'
@@ -84,7 +81,7 @@ export function branchAtlas() {
       grow(256, 508, a, a === 0 ? 365 : 302, 8.5, 2)
     }
     g.restore()
-    if (!pine) g.drawImage(sheet, i * 512, 0, 512, 512, i * 512, 512, 512, 512)
+    if (!pine) g.drawImage(g.canvas, i * 512, 0, 512, 512, i * 512, 512, 512, 512)
     g.save()
     g.translate(i * 512, 0)
     g.beginPath()
@@ -107,13 +104,29 @@ export function branchAtlas() {
     g.translate(256, 0)
   }
   g.restore()
-  const texture = new T.CanvasTexture(sheet)
+})
+
+// The sheet of twigs and the bark are made once, by the paint shop if there is one. So
+// whoever asks first brings the shop along.
+let twigs, bark
+export function branchAtlas(shop) {
+  if (twigs) return twigs
+  const texture = twigs = new T.Texture()
   texture.anisotropy = 2
+  branchPaint((width, height, draw, { away: order }) => {
+    function paint() {
+      const sheet = document.createElement('canvas')
+      sheet.width = width
+      sheet.height = height
+      draw(sheet.getContext('2d', { willReadFrequently: true }))
+      texture.image = sheet
+      texture.needsUpdate = true
+    }
+    if (!shop?.order(texture, order, paint)) paint()
+  })
   return texture
 }
 
-// Made once, by the paint shop if there is one. So whoever asks first brings the shop along.
-let bark
 export function barkTexture(shop) {
   if (bark) return bark
   const texture = bark = new T.DataTexture(null, 512, 1024)

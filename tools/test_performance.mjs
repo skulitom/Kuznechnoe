@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import * as T from 'three'
@@ -99,6 +99,22 @@ test('editing paths stay separate from the Pages build', () => {
   for (const name of masks) assert.ok(existsSync('public/' + maskPath(name, false)), name)
 })
 
+test('the grey maps of the land go to the graphics card with one number for each point, and no shader asks for more', async () => {
+  assert.match(readFileSync('src/world.js', 'utf8'), /of \[coast, cover, assets\.haul\]\) map\.format = T\.RedFormat/)
+  for (const name of ['shore', 'cover', 'haul']) assert.equal((await sharp('public/' + maskPath(name, false)).metadata()).channels, 1, name)
+  const found = new Set()
+  for (const file of readdirSync('src').filter(name => name.endsWith('.js'))) {
+    const source = readFileSync('src/' + file, 'utf8')
+    for (const { 0: call, 1: name, index } of source.matchAll(/texture(?:2D|Lod|Grad)?\(\s*(shore|cover|haul)\s*,/g)) {
+      let end = index + call.length
+      for (let open = 1; open; end++) open += source[end] === '(' ? 1 : source[end] === ')' ? -1 : 0
+      assert.match(source.slice(end, end + 3), /^\.r\W/, `${file} reads ${name}`)
+      found.add(name)
+    }
+  }
+  assert.equal(found.size, 3)
+})
+
 test('painters cut the same parts out of a whole picture and out of a strip', async () => {
   for (const name in pieces) {
     const whole = await sharp('public/' + texturePath(name, false)).metadata()
@@ -142,10 +158,22 @@ test('the build only uses packed pictures of the originals as they are now', asy
   assert.equal(said.length, 2)
 })
 
-// The whole town, built once for two tests.
-let leaks
-const photographed = usedParts(16, built => { leaks = gaps(built, solidHouses(built.data.buildings, built.H), 250) })
+// The whole town, built once for three tests.
+let leaks, posts
+const photographed = usedParts(16, built => {
+  leaks = gaps(built, solidHouses(built.data.buildings, built.H), 250)
+  posts = built.plants.posts
+})
 photographed.catch(() => {})
+
+test('lamps, poles and the legs of pylons stop a person like trunks', async () => {
+  await photographed
+  const found = (x, z) => { for (let i = 0; i < posts.length; i += 4) if (Math.hypot(posts[i] - x, posts[i + 2] - z) < posts[i + 3] + .1) return true }
+  // Two street lamps, two poles by the road and two legs of a pylon.
+  for (const [x, z] of [[250.86, 534.87], [710.98, 769.37], [285.7, 562.6], [-21.3, -446.9], [-37.47, -535.36], [-39.96, -539.93]]) assert.ok(found(x, z), `${x} ${z}`)
+  assert.ok(posts.every(Number.isFinite) && posts.length > 4 * 2000)
+  for (let i = 3; i < posts.length; i += 4) assert.ok(posts[i] >= .035 && posts[i] < .7, posts.slice(i - 3, i + 1).join(' '))
+})
 
 test('nothing can be seen through a house that hides what is behind it', async () => {
   await photographed
