@@ -224,6 +224,37 @@ test('an older host never answers, and nobody loses a rope', () => {
   assert.equal(p.guest.bag.count, 1)
 })
 
+test('an answer that comes late, over a bad line, neither doubles a rope nor loses one', () => {
+  const p = pair(), all = () => p.host.play.ropes.length + p.guest.bag.count
+  p.guest.play.act(p.guest.play.target())
+  p.guest.run(3)
+  assert.equal(p.guest.bag.count, 1, 'back in the bag so far')
+  p.deliver()
+  assert.deepEqual([p.host.play.ropes.length, p.guest.play.ropes.length, all()], [1, 1, 1], 'tied, and out of it again')
+  // The same with one that is taken back.
+  p.guest.play.act({ act: 'untie', id: p.host.play.ropes[0].id })
+  p.guest.run(3)
+  assert.equal(p.guest.bag.count, 0)
+  p.deliver()
+  assert.deepEqual([p.host.play.ropes.length, p.guest.play.ropes.length, all()], [0, 0, 1])
+  // A late no changes nothing, and the next answer belongs to the next question.
+  p.guest.play.use({ x: 300, y: 12.75, z: 0, yaw: 3, length: 30 })
+  p.guest.run(3)
+  const before = p.guest.bag.count
+  p.guest.s.food = ropeId
+  p.guest.play.act(p.guest.play.target())
+  p.deliver()
+  assert.deepEqual([p.guest.bag.count, p.host.play.ropes.length], [before - 1, 1])
+  // On a new line nobody answers what was asked on the old one.
+  p.guest.play.act({ act: 'untie', id: p.host.play.ropes[0].id })
+  p.wire.length = 0
+  p.guest.run(3)
+  p.join()
+  const now = p.guest.bag.count
+  p.guest.play.receive('yes')
+  assert.equal(p.guest.bag.count, now)
+})
+
 test('the host only believes what could be true, and a refresh keeps every rope', () => {
   const { play } = climb(), at = { x: 0, y: 12, z: 0 }
   assert.ok(!play.requested('tie 300 12.75 0 3.14 30', at), 'far from whoever asks')

@@ -51,7 +51,7 @@ function page(x) {
   const player = quiet({ surface: () => 10, climbing: false, onRoof: false, beside: p => ({ x: p.x + 1, z: 0 }) })
   const world = quiet({ cats: quiet({ news: () => [], petting: false, stirred: false, visiting: false }), tv: { study: { elapsed: null }, lounge: { elapsed: null } } })
   const friends = together(quiet({ world, s, player, modal, reduced: true, icon: () => '', tell: text => said.push(text), startHost: () => true, travel: at => Object.assign(s, at),
-    fires: town, heavy: town, angels: town, tea: town, ropes: town, belaying: town, summits: town, sledding: nothing, points: quiet({}),
+    fires: town, heavy: town, angels: town, tea: town, ropes: town, belaying: town, summits: town, home: () => ({}), sledding: nothing, points: quiet({}),
     dialog(html, kind) {
       modal.classList.add(kind)
       Object.assign(modal, { innerHTML: html, open: true, close: () => { modal.open = false } })

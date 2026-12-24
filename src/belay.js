@@ -65,6 +65,20 @@ export function tight({ lip, dx, dz }, to, faces = () => {}) {
   return line.map(({ a, h, r }) => ({ x: lip.x + dx * r + dz * a, y: h, z: lip.z + dz * r - dx * a }))
 }
 
+// Who hangs on which rope: as many as there are ropes for, and each as near to its line as that
+// allows. Two teams that climb side by side stay the teams they `were`.
+const fits = ({ way: { path } }, c) => room(path, c) > -2.5 && stance(path, c).out < 7
+function share([h, ...rest], climbers, were) {
+  if (!h) return { count: 0, far: 0, teams: [] }
+  let best = share(rest, climbers, were)
+  for (const c of climbers) if (fits(h, c)) {
+    const { count, far, teams } = share(rest, climbers.filter(other => other !== c), were)
+    const total = far + abs(stance(h.way.path, c).aside) - (were.get(c.slot) === h.p.slot ? 4 : 0)
+    if (count + 1 > best.count || count + 1 === best.count && total < best.far) best = { count: count + 1, far: total, teams: [[h, c], ...teams] }
+  }
+  return best
+}
+
 // The knots on it, counted from its lower end, since that end moves with the climber. A little
 // more than that hangs below for whoever wants to be let down.
 export function knotsOn(line, more = 0) {
@@ -82,11 +96,14 @@ export function knotsOn(line, more = 0) {
 }
 
 export function belayPlay({ s, player, ropes = () => null, faces, friends = () => [], slot = () => 0, nameOf = () => '', sign = () => {}, sound = () => {}, say = () => {}, hint = () => {}, moved = () => {}, held = () => {} }) {
+  const teams = new Map()
   let line = null, partner = null, last = 0, taken = 0, waited = 0, warned = 0, known = null, jerk = 0, told = null, faint = 0, breath = 0
   s.tied = null
   const here = () => ({ x: s.x, y: s.climb ? s.climb.y : player.surface(s.x, s.z) + s.jump, z: s.z, slot: slot(), me: true, climbing: !!s.climb || !!s.press, jumping: !!s.jump })
   const hung = () => ropes()?.hung ?? []
-  const idle = () => s.mode === 'walk' && !s.seat && !s.hang && !s.jump && !s.swimming && !s.onShoulders && !s.ride && !s.hold && !s.binoculars && !player.climbing
+  // Free to do something with a rope. A step down over a bump of rock takes both feet off the ground
+  // for a moment, and is no reason to let go of one.
+  const idle = (hop = 0) => s.mode === 'walk' && !s.seat && !s.hang && !(s.jump > hop) && !s.swimming && !s.onShoulders && !s.ride && !s.hold && !s.binoculars && !player.climbing
   const willing = p => !p.swimming && !p.onShoulders && !p.hang && !p.hold && p.ride == null && p.seatYaw == null && p.up !== 'belay'
   // To the edge and down again it takes twice the length.
   const doubles = ({ rope, path }) => path.end.landed && path.tied + 2 * path.drop + 1 < rope.length
@@ -95,10 +112,10 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
   function wayOf(p) {
     let best, least = 5.4
     for (const way of hung()) {
-      const { lip, end } = way.path, up = abs(lip.y - p.y) < 2.2 ? flat(lip, p) : Infinity, down = end.landed && abs(end.y - p.y) < 2.4 ? flat(end, p) : Infinity
-      if (min(up, down) >= least) continue
-      least = min(up, down)
-      best = { way, top: up <= down, far: least }
+      const { lip, end } = way.path, top = p.y > (lip.y + end.y) / 2, from = top ? lip : end, far = flat(from, p)
+      if (far >= least || abs(from.y - p.y) > 3.4 || !top && !end.landed) continue
+      least = far
+      best = { way, top, far }
     }
     return best
   }
@@ -109,15 +126,18 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
     known = []
     const mine = s.offer === 'belay' || s.tied ? here() : null, all = friends()
     if (!hung().length || !mine && !all.some(p => p.up === 'belay')) return known
-    const tied = [...(s.tied ? [mine] : []), ...all.filter(p => p.up === 'tied')], busy = new Set()
+    const tied = [...(s.tied ? [mine] : []), ...all.filter(p => p.up === 'tied')]
     const holders = [...(s.offer === 'belay' ? [mine] : []), ...all.filter(p => p.up === 'belay')].sort((a, b) => a.slot - b.slot)
     for (const p of holders) {
       const h = { p, ...wayOf(p) }
       // One holds it. Whoever else has their hands on it only looks on.
-      if (!h.way || known.some(other => other.way === h.way)) continue
-      known.push(h)
-      h.climber = tied.filter(c => !busy.has(c) && room(h.way.path, c) > -2.5 && stance(h.way.path, c).out < 7).sort((a, b) => room(h.way.path, b) - room(h.way.path, a))[0]
-      if (h.climber) busy.add(h.climber)
+      if (h.way && !known.some(other => other.way === h.way)) known.push(h)
+    }
+    const found = share(known, tied, teams).teams
+    teams.clear()
+    for (const [h, c] of found) {
+      h.climber = c
+      teams.set(c.slot, h.p.slot)
     }
     return known
   }
@@ -140,7 +160,8 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
       const { lip, end } = way.path, up = abs(lip.y - me.y) < 1.6 ? flat(lip, me) : Infinity, down = doubles(way) ? foot(way) : Infinity
       const top = up > above[0] && up < above[1]
       if (!top && !(down > below[0] && down < below[1]) || !looks(top ? lip : end)) continue
-      const friend = friends().filter(p => willing(p) && p.y < lip.y - 1.6 && flat(p, end) < team && abs(stance(way.path, p).aside) < team).sort((a, b) => flat(a, end) - flat(b, end))[0]
+      // Not for somebody whom another friend holds already.
+      const friend = friends().filter(p => willing(p) && !at.some(h => h.climber?.slot === p.slot) && p.y < lip.y - 1.6 && flat(p, end) < team && abs(stance(way.path, p).aside) < team).sort((a, b) => flat(a, end) - flat(b, end))[0]
       if (friend) return { act: 'belay', friend }
     }
   }
@@ -192,32 +213,37 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
     held(friend, !h.top)
   }
 
-  // Whoever holds the rope can take careful steps near its end, to see the climber better. Nobody
-  // steps over the edge like that, or walks off while a friend is up on the rock.
+  // Whoever holds the rope can take careful steps near its end, to see the climber better. The
+  // walker keeps them off the edge, see `fits` in walk.js. Nobody walks off while a friend is up on
+  // the rock.
   function steer(right, back) {
     if (s.offer !== 'belay' || hypot(right, back) < .1) return [right, back]
-    const h = mine(), c = cos(s.yaw), k = sin(s.yaw), y = player.surface(s.x, s.z)
+    const h = mine(), c = cos(s.yaw), k = sin(s.yaw)
     if (h) {
-      const to = (right, back, far) => ({ x: s.x + far * (c * right + k * back), z: s.z + far * (c * back - k * right) })
-      const steep = ([right, back]) => [.2, .45].some(far => {
-        const { x, z } = to(right, back, far)
-        return y - player.floor(x, z, y + .5) > 1
-      })
-      // Along the edge, if not towards it.
-      const way = [[right, back], [right, 0], [0, back]].find(way => hypot(...way) > .1 && !steep(way))
-      if (!way) return [0, 0]
-      ;[right, back] = way
-      const end = h.top ? h.way.path.lip : h.way.path.end, far = flat(end, to(right, back, .45))
+      const end = h.top ? h.way.path.lip : h.way.path.end, far = flat(end, { x: s.x + .45 * (c * right + k * back), z: s.z + .45 * (c * back - k * right) })
       if (far < (h.top ? above : below)[1] || far < flat(end, s)) return [.55 * right, .55 * back]
       if (onWall(h.climber)) {
-        if (!warned) hint('belaying', tr('Друг на скале, держите верёвку', 'Your friend is up on the rock, so hold the rope'), 3200, 3)
-        warned = 4
+        warn()
         return [0, 0]
       }
     }
     letGo()
     moved()
     return [right, back]
+  }
+  function warn() {
+    if (!warned) hint('belaying', tr('Друг на скале, держите верёвку', 'Your friend is up on the rock, so hold the rope'), 3200, 3)
+    warned = 4
+  }
+  // Before a jump. Says whether both hands have something better to do.
+  function clings() {
+    if (s.offer !== 'belay') return false
+    if (onWall(mine()?.climber)) warn()
+    else {
+      letGo()
+      moved()
+    }
+    return s.offer === 'belay'
   }
 
   // While a climber hangs on it, it goes through both hands.
@@ -238,7 +264,8 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
 
   function guard(dt) {
     const h = mine()
-    if (!h || !idle() || heldItem(s) || h.far > (h.top ? above : below)[1] + .7) {
+    if (!h || !idle(.6) || heldItem(s) || h.far > (h.top ? above : below)[1] + .7) {
+      if (partner !== null) say(tr('Верёвка выскользнула из рук! Без страховки: ', 'The rope slipped out of your hands! Nobody holds ') + nameOf(partner), 3600)
       letGo()
       moved()
       return true
@@ -324,7 +351,7 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
     return lively
   }
   return {
-    target, use, steer, step, stop, caught, met, hands, cancel() {
+    target, use, steer, clings, step, stop, caught, met, hands, cancel() {
       letGo()
       s.tied = line = null
     },

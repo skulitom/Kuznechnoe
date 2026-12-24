@@ -2867,7 +2867,7 @@ function navigate() {
   }
   function jumpOrStand() {
     if (s.seat) interact()
-    else player.jump()
+    else if (!belaying?.clings()) player.jump()
     syncJump()
   }
   el('jump').onpointerdown = (e) => {
@@ -3378,7 +3378,7 @@ async function start() {
     spend() {
       bag.eatFood(ropeId)
       putInHand(null)
-    } })
+    }, lose: () => bag.eatFood(ropeId) })
   summits = summitPlay({ s, player, bag, friends: () => friends?.others ?? [], guest: () => !!friends && !friends.schedulesBlasts, name: () => tuning.name, hint,
     send: text => friends.tellSummit(text), ask: text => friends.askSummit(text),
     signed({ top, name }) {
@@ -3490,7 +3490,7 @@ async function start() {
       dirty = true
       friends.moved()
     } })
-  loose = looseRock({ s, player, ground: world?.terrain, faces: world?.nature.rock.faces, friends: () => friends.others, sound: ambience.climb, say: tell, hint,
+  loose = looseRock({ s, player, ground: world?.terrain, faces: world?.nature.rock.faces, ropes: () => ropes.hung, friends: () => friends.others, sound: ambience.climb, say: tell, hint,
     startle: p => friends.startle(p, .5), call: slot => friends.talk.receive(tr('Камень!', 'Rock!'), slot) })
   outing = outings({ s, player, bag, data, friends, snow, quarry })
   s.goal = lastGoal()

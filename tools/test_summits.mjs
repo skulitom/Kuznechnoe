@@ -281,7 +281,8 @@ test('the log counts a natural wall from the ground to the top, and rain makes i
   const dry = climb(wallNear(1198, -1493))
   const gained = dry.feet() - dry.base
   assert.ok(gained > 10, `up ${gained.toFixed(1)} m`)
-  assert.ok(abs(dry.bag.climbs.wall - gained) < 1 && abs(dry.bag.climbs.up - gained) < 1.5, JSON.stringify(dry.bag.climbs))
+  // The first step may be a ledge that is only jumped on to.
+  for (const id of ['wall', 'up']) assert.ok(dry.bag.climbs[id] > gained - 2 && dry.bag.climbs[id] < gained + .5, JSON.stringify(dry.bag.climbs))
   assert.deepEqual(dry.earned, ['offGround', 'tenMetres'])
   assert.equal(dry.bag.climbs.fall, 0)
   const wet = climb(wallNear(1198, -1493), { weather: 'rain' })

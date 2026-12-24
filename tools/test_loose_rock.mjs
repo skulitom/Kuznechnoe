@@ -22,9 +22,9 @@ function holds(least, most = 1, kind = quarried) {
   }
   return list
 }
-function page(at = {}, friends = []) {
+function page(at = {}, friends = [], ropes = []) {
   const s = { mode: 'walk', x: 0, z: 30, jump: 0, crouch: 0, arms: 1, ...at }, news = { sounds: [], said: [], calls: [], hurt: [] }
-  const rock = looseRock({ s, player: { floor, surface: () => s.y ?? 0 }, ground, faces, friends: () => friends, sound: (kind, at, loud) => news.sounds.push([kind, loud]),
+  const rock = looseRock({ s, player: { floor, surface: () => s.y ?? 0 }, ground, faces, ropes: () => ropes, friends: () => friends, sound: (kind, at, loud) => news.sounds.push([kind, loud]),
     say: text => news.said.push(text), hint: (id, text) => news.said.push(text), startle: p => news.hurt.push(p.slot), call: slot => news.calls.push(slot) })
   const run = seconds => { for (let t = 0; t < seconds; t += 1 / 60) rock.step(1 / 60) }
   return { s, rock, run, ...news }
@@ -102,6 +102,16 @@ test('friends see the same stones, worked out from where the hands are, and hear
   }
   // The pose is in whole centimetres, so a hold right between two places may be taken for the next one.
   assert.ok(same > 8 * other, [same, other])
+  // Hands on a rope that hangs down the rock leave it as it is.
+  const [knot] = holds(.65), path = { west: knot.x, east: knot.x, north: .05, south: .05, knots: [0, 1, 2].map(i => ({ x: knot.x, y: knot.y + .4 * i, z: .1 })) }
+  for (const [ropes, stones] of [[[], true], [[{ path }], false]]) {
+    const watcher = page({}, friends, ropes), at = { x: knot.x, y: knot.y - 1.4, z: .4, nx: 0, nz: 1 }, low = { x: knot.x, y: knot.y - .9, z: .05 }
+    friends[0] = pose(at, low, low, low, low)
+    watcher.rock.step(0)
+    friends[0] = pose(at, knot, low, low, low)
+    watcher.rock.step(0)
+    assert.equal(watcher.rock.stones.length > 0, stones)
+  }
   // Nothing comes off while the hands stay and only the body moves.
   const [hold] = holds(.65), mine = page({}, friends)
   friends.length = 0

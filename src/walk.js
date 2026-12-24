@@ -691,7 +691,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   let liftAge = -1, earlyJump = 0, takeoffYaw = 0, baseSlot
   // Standing on shoulders in a lake is not touching the water's surface.
   const footing = 0.015
-  let mates = [], sunk = 0, plunge = 0
+  let mates = [], sunk = 0, plunge = 0, slidFrom = null
   let sampledX, sampledZ, sampledSeason
   // Start partway through a step so a short tap has a prompt first contact.
   const startPhase = 0.8
@@ -1193,7 +1193,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   // Along the wall, up and down.
   function clamber(dt, right, back, run, crouch) {
-    const c = s.climb
+    const c = s.climb, { x, y, z, lean, turn, rest } = c
+    slidFrom = null
     // Whoever came here with bent knees still holds the key for a moment.
     if (!crouch) c.bent = false
     else if (!c.bent) {
@@ -1271,7 +1272,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
     }
     updateWater(surface(s.x, s.z))
-    return true
+    // Nothing has to be drawn again while the climber rests. Tired arms tremble, and a tree sways.
+    return s.climb !== c || going || c.rest !== rest || c.slipped > 1 || Math.abs(c.sway) > .001 || !reduced && s.arms < .3 ||
+      c.limbs.some(limb => limb.t < 1 || limb.bark && !reduced) ||
+      Math.abs(c.x - x) + Math.abs(c.y - y) + Math.abs(c.z - z) + Math.abs(c.lean - lean) + Math.abs(c.turn - turn) > 1e-5
   }
   // An edge ahead with a wall below it that hands can hold: gives back the first moment of the climb
   // down, face to the rock. The search is only repeated after a step or a turn.
@@ -1353,6 +1357,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (s.seat) return toggleSeat()
     if (s.hang) return letGo()
     if (s.climb) return leap()
+    // Both hands are on a friend's rope.
+    if (s.offer === 'belay') return
     refreshWater()
     if (grip) return
     const friend = lift()
@@ -1562,7 +1568,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
       looked += t
       bumped = Math.max(0, bumped - t)
-      if (hands && !grip && !laden && !s.flip && looked > 1 / 30 && (outside || hands.ladder(s.x, ground + s.jump, s.z))) {
+      if (hands && !grip && !laden && !s.flip && s.offer !== 'belay' && looked > 1 / 30 && (outside || hands.ladder(s.x, ground + s.jump, s.z))) {
         if (leapt) leapt.age += looked
         looked = 0
         // At the end of a leap, in a fall on demand, and in a jump or a long push against the rock.
@@ -1671,6 +1677,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         if (Number.isFinite(roofY) && !Number.isFinite(support) && feet > base + 1.5 && start(x, z, 1, false, true).error) return false
         top = Math.max(base, support)
         if (lid < (airborne ? feet : top) + height) return false
+        // Whoever holds a friend's rope is tied to the tree as well, and takes no step over the edge
+        // or on to rock that nobody can stand on.
+        if (s.offer === 'belay' && (top < feet - .55 || hands && fallLine(x, z))) return false
         let rise = top - feet
         // The shoulders keep off a wall of rock, and off the bulge over the feet.
         const way = Math.hypot(x - s.x, z - s.z)
@@ -1862,7 +1871,13 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       // Nobody stands on rock as steep as this. The body slides on, and every knock takes some speed.
       if (hands && !s.jump && !s.onShoulders && !Number.isFinite(roofY)) {
         const down = fallLine(s.x, s.z)
+        slidFrom = down ? Math.max(slidFrom ?? -Infinity, ground) : null
         if (down) {
+          // A rope from above ends this as well.
+          if (s.tied && slidFrom - ground > .9) {
+            const line = rock?.belay?.stop(s.x, ground, s.z)
+            if (line && takeRope(line, true)) return true
+          }
           if (vy < -3) {
             tell('scrape')
             scraped()

@@ -38,15 +38,16 @@ test('kerbs of any height are taken softly', () => {
   }
 })
 
-test('a hillside takes breath, a road does not', () => {
+// Legs lift the body by 2.4 m in a second at most.
+test('a steep hillside takes breath, a road does not', () => {
   for (const run of [false, true]) {
     const flat = pace(0, run)
     assert.ok(Math.abs(flat - (run ? 8 : 3.8)) < .1, flat)
     assert.ok(Math.abs(pace(8, run) - flat) < .1, 'a road up a hill')
-    assert.ok(pace(20, run) < .95 * flat && pace(30, run) < .8 * flat && pace(45, run) < .6 * flat)
-    assert.ok(pace(30, run) > .6 * flat, 'and still nobody crawls')
-    assert.ok(pace(-20, run) >= flat, 'downhill')
+    assert.ok(pace(45, run) < .7 * flat && pace(45, run) > 2.2, 'and still nobody crawls')
+    assert.ok(pace(-20, run) >= flat - .01, 'downhill')
   }
+  assert.ok(pace(20, true) < .9 * 8 && pace(30, true) < .6 * 8 && pace(30, true) > 3.8, 'a run gets slower first')
 })
 
 const pad = more => ({ index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), ...more })

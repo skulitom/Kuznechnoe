@@ -488,6 +488,31 @@ test('the view does not tremble on the way up', () => {
   assert.ok(turns < 14, `${turns} times in and out in ${frames} frames`)
 })
 
+test('at rest the view stays where it is, and nothing has to be drawn again', () => {
+  let rests = 0, sways = 0
+  for (const c of open.slice(0, 26)) {
+    const v = visit(c)
+    climb(v, 4)
+    if (!v.s.climb) continue
+    press(v, 8, 0, 0)
+    if (!v.s.climb) continue
+    rests++
+    v.s.arms = 1
+    const from = v.s.yaw
+    let drawn = 0, most = 0
+    for (let i = 0; i < 120; i++) {
+      if (v.p.step(1 / 60, 0, 0, false)) drawn++
+      most = Math.max(most, Math.abs(v.s.yaw - from))
+    }
+    sways = Math.max(sways, most)
+    assert.ok(drawn < 3, `${c.x} ${c.z}: ${drawn} of 120 frames`)
+    // The first push is worth a picture.
+    assert.ok(v.p.step(1 / 60, 0, -1, false))
+  }
+  assert.ok(rests > 15, `${rests}`)
+  assert.ok(sways < .002, `${sways}`)
+})
+
 test('the gap under a lip whose top block ends lower is closed, and hands feel it', () => {
   let closed = 0
   for (const c of plan.columns) {

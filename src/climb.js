@@ -276,6 +276,8 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
   function look(c) {
     const moved = hypot(c.x - at.x, c.y - at.y, c.z - at.z)
     if (owner === c && moved < 0.28 && abs(c.turn) < 0.1) return
+    // Which way it has turned the last time that it was looked at from a new side.
+    if (abs(c.turn) >= 0.1) c.way = c.turn
     if (owner !== c || !(moved < 0.28)) gather(c)
     view.draw(c.nx, c.nz, (c.x - at.x) * c.nx + (c.z - at.z) * c.nz + 0.55)
     c.turn = 0
@@ -645,8 +647,12 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
     c.z = at.z + at.tz * u + at.nz * w
 
     // Face the wall as it turns.
-    const turn = view.turned(u, v + 0.6, v + 1.8), before = c.turn
-    c.turn += clamp((turn - c.turn) * (1 - exp(-5 * t)), -2.4 * t, 2.4 * t)
+    let turn = view.turned(u, v + 0.6, v + 1.8)
+    // From another side a rough wall seems to face another way. Only a real corner turns the body
+    // back, and no corner is worth less than three degrees. So the view does not sway.
+    if (turn * c.way < 0 && abs(turn) < 0.35) turn = 0
+    const before = c.turn, lag = turn - before
+    c.turn += clamp((lag - clamp(lag, -0.05, 0.05)) * (1 - exp(-5 * t)), -2.4 * t, 2.4 * t)
     c.nx = at.nx * cos(c.turn) + at.nz * sin(c.turn)
     c.nz = at.nz * cos(c.turn) - at.nx * sin(c.turn)
     c.turning = c.turn - before

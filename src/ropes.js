@@ -11,13 +11,14 @@ const patience = 2.5
 // who climbs on a rope from above keeps it `busy`, see belay.js.
 const handy = 1.9, close = 1.5
 
-export function ropePlay({ s = {}, player, trees = () => [], faces, friends = () => [], busy = () => false, fits = () => true, guest = () => false, send = () => {}, ask = () => false, gain = () => {}, spend = () => {} }) {
-  const own = new Map(), asked = []
+export function ropePlay({ s = {}, player, trees = () => [], faces, friends = () => [], busy = () => false, fits = () => true, guest = () => false, send = () => {}, ask = () => false, gain = () => {}, spend = () => {}, lose = spend }) {
+  const own = new Map(), asked = [], late = []
   let away = null, next = 1, revision = 0, stepped = 0
   const near = (r, p, reach) => hypot(r.x - p.x, r.z - p.z) < reach && abs(r.y - p.y) < 6
   function forget() {
     away = null
     revision++
+    late.length = 0
     // A rope that was not tied after all goes back into the bag.
     for (const { tie } of asked.splice(0)) if (tie) gain()
   }
@@ -55,16 +56,18 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
   }
   function receive(text) {
     if (text === 'yes' || text === 'no') {
+      // On a bad line an answer may come after all. By then the rope is back in the bag, and one that
+      // hangs on a tree leaves it again.
+      const old = late.shift()
+      if (old) return void (text === 'yes' && (old.tie ? lose : gain)())
       const act = asked.shift()
       // Tied: it is out of the bag already. Taken: here it is.
       if (act && act.tie === (text === 'no')) gain()
       return
     }
     if (!guest()) return
-    if (text === 'all') {
-      ropes().clear()
-      return void revision++
-    }
+    // The first word on a new line. Nobody answers there what was asked on the old one.
+    if (text === 'all') return void forget()
     const gone = /^gone ([1-9]\d{0,9})$/.exec(text), rope = readRope(text)
     if (gone) ropes().delete(Number(gone[1]))
     else if (rope && (ropes().size < mostRopes || ropes().has(rope.id))) ropes().set(rope.id, rope)
@@ -197,7 +200,10 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
     step(dt) {
       ropes()
       for (const act of asked) act.left -= dt
-      while (asked[0]?.left <= 0) if (asked.shift().tie) gain()
+      while (asked[0]?.left <= 0) {
+        late.push(asked[0])
+        if (asked.shift().tie) gain()
+      }
       const changed = stepped !== revision
       stepped = revision
       return changed

@@ -37,9 +37,10 @@ function cliff(tall = 9, { bare = [0, 0] } = {}) {
   }, floorAt: (x, z, y) => tall <= y && z <= .02 ? tall : z > .02 && y >= 0 ? 0 : none }
 }
 const knotted = { id: 1, x: 0, z: -3, yaw: PI, length: 30 }
-// Friends round one rope, each with a page of their own. What they see of each other has been over the wire.
+// Friends round one rope, each with a page of their own. What they see of each other has been over the
+// wire. There can be `more` ropes at other trees along the same edge.
 function party(rock, ...places) {
-  const wire = [], tied = { ...knotted, y: rock.tall + .75 }
+  const wire = [], tied = [0, ...rock.more ?? []].map((x, i) => ({ ...knotted, id: i + 1, x, y: rock.tall + .75 }))
   const pages = places.map((at, slot) => {
     const s = { mode: 'walk', season: 1, weather: 'clear', pitch: .5, fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity, immersion: 0, crouch: 0, ...at }
     const me = { slot, s, news: [], said: [], sounds: [], held: [] }, friends = () => pages.filter(o => o !== me).map(o => ({ ...o.pose(), slot: o.slot }))
@@ -51,8 +52,8 @@ function party(rock, ...places) {
     Object.assign(s, { pitch: .5, ...at })
     me.pose = () => readPosition(JSON.stringify(position(s, me.player)))
     me.friends = friends
-    me.ropes = ropes = ropePlay({ s, player: me.player, trees: () => [{ x: 0, z: -3, foot: rock.tall, r: .14 }], faces: rock.faces, friends, busy: path => belay.busy(path) })
-    ropes.restore([writeRope(tied)])
+    me.ropes = ropes = ropePlay({ s, player: me.player, trees: x => [{ x, z: -3, foot: rock.tall, r: .14 }], faces: rock.faces, friends, busy: path => belay.busy(path) })
+    ropes.restore(tied.map(writeRope))
     me.belay = belay = belayPlay({ s, player: me.player, ropes: () => ropes, faces: rock.faces, friends, slot: () => slot, nameOf: n => 'ABCD'[n], sign: (what, to) => wire.push([what, to, slot]),
       sound: kind => me.sounds.push(kind), say: text => me.said.push(text), hint: (id, text) => me.said.push(text), held: (...v) => me.held.push(v) })
     me.height = () => me.player.surface(s.x, s.z) + s.jump
@@ -330,6 +331,95 @@ test('careful steps at the edge, and nobody walks off while a friend is up on th
   me.walk = [0, 1, false, false]
   other.run(3)
   assert.ok(!me.s.offer && !me.s.guard)
+})
+
+test('no bump, no block and no edge makes whoever holds the rope let go of it', () => {
+  // Rough ground behind the edge: a bump of 30 cm, a hole as deep as a man, and a high block.
+  const rock = cliff(), bumpy = (x, z) => rock.level(x, z) + (z > .02 ? 0 : x > 1.7 && x < 2.2 ? .3 : x < .9 && x > .4 ? -1.7 : z < -1.6 && x > .9 ? 2.6 : 0)
+  const uneven = { ...rock, level: bumpy, floorAt: (x, z, y) => bumpy(x, z) <= y ? bumpy(x, z) : none }
+  for (const [name, x, z] of [['over the bump', 1, 0], ['into the hole', -1, 0], ['over the edge', 0, 1], ['up the block', 0, -1]]) {
+    const { top, low, run } = roped(uneven)
+    low.walk[1] = -1
+    run(3)
+    assert.ok(low.s.climb, 'on the rock')
+    low.walk[1] = 0
+    top.s.yaw = 0
+    top.walk = [x, z, false, false]
+    let least = 99, out = 0
+    run(2.5, () => {
+      least = min(least, top.height())
+      out = max(out, top.s.x)
+      return !top.s.guard
+    })
+    assert.ok(top.pose().up === 'belay' && low.s.tied, name)
+    assert.ok(least > 8.95, `${name}: ${least}`)
+    if (x > 0) assert.ok(out > 2.2, `over it and on, ${out}`)
+    // Space does not help either, as long as the friend is up there.
+    assert.equal(top.belay.clings(), true)
+    top.player.jump()
+    run(.5)
+    assert.ok(top.pose().up === 'belay' && top.height() < 9.4, name)
+  }
+  // With nobody on the rock both hands are free for a jump.
+  const { top, run } = roped()
+  assert.equal(top.belay.clings(), false)
+  top.player.jump()
+  run(.2)
+  assert.ok(!top.s.offer && top.height() > 9.5)
+})
+
+test('whoever loses the rope hears about it', () => {
+  const { top, low, run } = roped()
+  low.walk[1] = -1
+  run(3)
+  // Somebody has put them down elsewhere.
+  Object.assign(top.s, { x: 14, z: -4 })
+  run(.1)
+  assert.ok(!top.s.offer)
+  assert.match(top.said.at(-1), /(выскользнула|slipped).*B$/)
+})
+
+test('steep rock that cannot be stood on ends on the rope too', () => {
+  // The upper part is a slab of 72 degrees without any holds.
+  const rock = cliff(), slab = (x, z) => z <= .02 ? 9 : z < 2.4 ? 9 - 3 * z : 0
+  const { low, run } = roped({ ...rock, level: slab, floorAt: (x, z, y) => slab(x, z) <= y ? slab(x, z) : none, faces: () => {} }, { z: 2.7 })
+  Object.assign(low.s, { x: .1, z: .7, jump: .2 })
+  const from = low.height()
+  run(3, () => onRope(low))
+  assert.ok(onRope(low), `slid to ${low.height()}`)
+  assert.ok(from - low.height() < 1.6, `${from} ${low.height()}`)
+})
+
+test('two teams side by side keep their own ropes', () => {
+  const { pages: [a, b, c, d], run } = party({ ...cliff(), more: [3] }, { x: -1.3, z: -.4, yaw: -PI / 2 - .3 }, foot, { x: 4.3, z: -.4, yaw: PI / 2 + .3 }, { x: 3.2, z: .9, yaw: 0 })
+  run(.1)
+  a.belay.use()
+  c.belay.use()
+  run(.1)
+  b.belay.use()
+  d.belay.use()
+  run(.1)
+  const teams = [{ rope: 1, by: 0, top: true, climber: 1 }, { rope: 2, by: 2, top: true, climber: 3 }]
+  const check = when => { for (const me of [a, b, c, d]) assert.deepEqual(me.belay.status().ropes, teams, when) }
+  check('at the foot')
+  // One goes up and over to the side, right above the other one.
+  b.walk = [0, -1, false, false]
+  run(5)
+  b.walk = [1, 0, false, false]
+  let furthest = 0
+  run(6, () => {
+    furthest = max(furthest, b.s.x)
+    check(`${b.s.x}`)
+  })
+  assert.ok(furthest > 1.8, `${furthest}`)
+  d.walk = [-1, 0, false, false]
+  run(1.2)
+  assert.ok(d.s.x < b.s.x, 'they have changed sides')
+  check('crossed')
+  // Someone who already hangs on a rope needs no other.
+  a.belay.use()
+  run(.1)
+  assert.notEqual(a.belay.target()?.friend?.slot, 3)
 })
 
 test('a rope that is long enough can be held from the foot of the rock', () => {

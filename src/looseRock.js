@@ -28,9 +28,9 @@ export function looseness(x, y, z, kind) {
   return r < part ? 1 - r / part : 0
 }
 
-// `ground(x, z)` is the bare ground, which also lies under overhanging rock, and `call(slot)` lets a
-// friend shout a warning.
-export function looseRock({ s, player, ground = () => -Infinity, faces = () => {}, friends = () => [], sound = () => {}, say = () => {}, hint = () => {}, startle = () => {}, call = () => {} }) {
+// `ground(x, z)` is the bare ground, which also lies under overhanging rock, `ropes` are the ways of
+// those that hang there, and `call(slot)` lets a friend shout a warning.
+export function looseRock({ s, player, ground = () => -Infinity, faces = () => {}, ropes = () => [], friends = () => [], sound = () => {}, say = () => {}, hint = () => {}, startle = () => {}, call = () => {} }) {
   const stones = [], gone = new Set(), grips = new Map()
   let jerk = 0
 
@@ -65,6 +65,7 @@ export function looseRock({ s, player, ground = () => -Infinity, faces = () => {
   function tell(what, limb) {
     if ((what === 'hold' || what === 'foot') && limb && s.climb && !limb.cord && !limb.bark && !limb.pole) crumble(limb, limb.kind, s.climb.nx, s.climb.nz)
   }
+  const cord = (x, y, z) => ropes().some(({ path: p }) => x > p.west - .2 && x < p.east + .2 && z > p.north - .2 && z < p.south + .2 && p.knots.some(k => hypot(k.x - x, k.y - y, k.z - z) < .15))
   // Friends tell where their hands and boots are, but not on what.
   function madeOf({ x, y, z }) {
     let made
@@ -78,7 +79,7 @@ export function looseRock({ s, player, ground = () => -Infinity, faces = () => {
     grips.set(p.slot, now)
     if (before) for (let i = 0; i < 12; i += 3) {
       const [x, y, z] = now.slice(i, i + 3)
-      if (hypot(x - before[i], y - before[i + 1], z - before[i + 2]) < .08 || !looseness(x, y, z, quarried)) continue
+      if (hypot(x - before[i], y - before[i + 1], z - before[i + 2]) < .08 || !looseness(x, y, z, quarried) || cord(x, y, z)) continue
       const kind = madeOf({ x, y, z })
       if (kind) crumble({ x, y, z }, kind, sin(grip[0]), cos(grip[0]), p.slot)
     }
