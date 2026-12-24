@@ -329,7 +329,7 @@ export function terraceHomes(side, skin) {
             ],
         u - w / 2,
         w,
-        y + (ten ? 0.272 : 0.033),
+        y + (ten ? 0.31 : 0.033),
         y + 1.057,
         d + 0.064,
       )
