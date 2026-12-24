@@ -12,7 +12,7 @@ async function upToDate() {
 // takes along whatever it needs that no part before it has. What is imported on demand has to
 // stay out of them, because they all run at the start, and PeerJS probes WebRTC when it runs.
 // The quicker Math.hypot belongs to the first part: the others take hold of it as they begin.
-export const parts = { three: /node_modules.three|src.hypot\.js/, food: /src.foodModel\.js/, homes: /src.residences\.js/, model: /src.model\.js/, world: /src.world\.js/ }
+export const parts = { three: /node_modules.three|src.(hypot|quickShapes)\.js/, food: /src.foodModel\.js/, homes: /src.residences\.js/, model: /src.model\.js/, world: /src.world\.js/ }
 const groups = Object.entries(parts).map(([name, test], i) => ({ name, test, priority: 9 - i }))
 
 export default defineConfig(async ({ command, mode }) => {
