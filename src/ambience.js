@@ -25,6 +25,7 @@ import { handWatch, handSound, handGain } from './handAudio.js'
 import { forageSound, forageLevel } from './forageSound.js'
 import { cryHeard, cryKinds, crySound, cryTakes } from './catVoice.js'
 import { yardHeard, yardSound, yardTakes } from './yardVoice.js'
+import { cricketHeard, cricketSound } from './cricketSound.js'
 import { hearthLevel, hearthRate, hearthWave } from './hearthSound.js'
 import { waterWatch, waterSound, waterGain, waterTakes } from './waterAudio.js'
 import { under } from './dive.js'
@@ -631,7 +632,7 @@ export function walkAmbience(data, state, notify) {
     playOnce(panes(event))
   }
 
-  let purrBuffer, voice, cries = 0, lastCry = null
+  let purrBuffer, voice, cries = 0, chirps = 0, lastCry = null
   function stopPurr() {
     if (!voice) return
     voice.gain.setTargetAtTime(0, context.currentTime, 0.024)
@@ -687,6 +688,15 @@ export function walkAmbience(data, state, notify) {
     const now = context.currentTime, buffer = await stage.sound('yard' + name + take, () => yardSound(context, name, take))
     if (!active || context.currentTime - now > .5) return
     stage.play(buffer, { ...heard, rate, level: heard.level * (inside ? mix.outside : 1) })
+  }
+
+  // The crickets nearby, one by one. The chorus of all the others is a layer of its own.
+  function chirp({ kind, take, pitch, delay, ...from }) {
+    if (!active || state.mode !== 'walk') return
+    const heard = cricketHeard({ kind, ...from }, state), open = mix?.outside ?? 1
+    if (!heard || heard.level * open < .001) return
+    stage.play(stage.sound(kind + take, () => cricketSound(context, kind, take)), { ...heard, level: heard.level * open, rate: pitch, delay })
+    chirps++
   }
 
   // Brief intercom buzz on the same master channel as the walking sounds.
@@ -1124,6 +1134,7 @@ export function walkAmbience(data, state, notify) {
     purr,
     meow,
     yard,
+    chirp,
     expectCats,
     rockSignal,
     groundShake,
@@ -1144,6 +1155,7 @@ export function walkAmbience(data, state, notify) {
       calls: called,
       lastCall,
       cries,
+      chirps,
       lastCry,
       playing:
         active &&

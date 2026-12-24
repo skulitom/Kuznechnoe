@@ -3085,6 +3085,9 @@ async function start() {
     if (world?.snakes.step(s, dt, friends.others)) dirty = true
     if (world?.snakes.noticed) bag.unlock('snake')
     if (world?.glowworms.step(s, dt, friends.others) && !world.software && time - lastFrame > 28) dirty = true
+    // The clock sets the beat of the crickets too, so friends hear the same ones.
+    if (world?.crickets.step(s, dt, friends.others, Date.now() / 1000) && !world.software && (world.crickets.close || time - lastFrame > 28)) dirty = true
+    for (const voice of world?.crickets.sounds ?? []) ambience.chirp(voice)
     if (world?.insects.step(s, dt, friends.others, wild) && !world.software && (world.insects.close || time - lastFrame > 28)) dirty = true
     // The clock on the wall is the same for everybody, and so is what passes high above.
     if (world?.birds.step(s, dt, friends.others, Date.now() / 1000) && !world.software && (world.birds.close || time - lastFrame > 28)) dirty = true
@@ -3257,6 +3260,7 @@ async function start() {
               snakes: world.snakes.status(s),
               insects: world.insects.status(s),
               glowworms: world.glowworms.status(s),
+              crickets: world.crickets.status(s),
               birds: world.birds.status(s),
               animals: world.animals.status(s),
               shop: sunStatus(s) ?? { inside: inShop(x, z), door: s.doorSlide || 0, action: doorAction(s) || null },

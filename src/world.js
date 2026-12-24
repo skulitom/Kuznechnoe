@@ -108,6 +108,8 @@ import { betweenHouses, flowerHeads } from './flowerHeads.js'
 import { insects as smallWings } from './insects.js'
 import { glowworms as shiningWorms } from './glowworms.js'
 import { glowwormView } from './glowwormView.js'
+import { crickets as chirpers } from './crickets.js'
+import { cricketView } from './cricketView.js'
 import { cranePair, gulls, swifts, underRoof, waterFlocks } from './birdPlan.js'
 import { flocks } from './birds.js'
 import { birdView } from './birdView.js'
@@ -724,6 +726,15 @@ export async function createWorld(canvas, townData, progress) {
     return trunks > 1 && trunks < 9 && fieldGround.lush(x, z) > .28
   } })
   const showGlowworms = glowwormView(scene, material => materials.prepare(material))
+  // Crickets like open grass, on lawns as well as in the meadows.
+  const crickets = chirpers({ ground: floor, place(x, z) {
+    const land = landKind(x, z)
+    if (land > 3 && land < 7 || land > 9 || roofed(x, z) || lakeAt(x, z) || streams.inside(x, z, .3) || trodden.blocked(x, z, null, .5) || railLines.blocked(x, z, null, 1.5) || exposed(x, z)) return false
+    let trunks = 0
+    everyTree.each(x, z, 7, (a, b) => { trunks += Math.hypot(a - x, b - z) < 7 })
+    return trunks < 3
+  } })
+  const showCrickets = cricketView(scene, material => materials.prepare(material))
   let rippled = 0
   const cats = neighbourhoodCats(scene, H, trodden)
   walks.clear() // Only the packed GPU data is needed after planting.
@@ -935,6 +946,7 @@ export async function createWorld(canvas, townData, progress) {
     if (mode === 'walk') showWoodFloor.draw(reduced ? 0 : time)
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
+    showCrickets(mode === 'walk' && !at ? crickets.list : [], camera, reduced ? 0 : time)
     showBirds(mode === 'walk' && !at ? birds.list : [], animals.scraps.length ? [...birds.scraps, ...animals.scraps] : birds.scraps, camera)
     showAnimals(mode === 'walk' && !at ? animals : null, camera, time)
     showGlowworms(mode === 'walk' && !at ? glowworms.list : [], camera, renderer)
@@ -1050,6 +1062,7 @@ export async function createWorld(canvas, townData, progress) {
     snakes,
     insects,
     glowworms,
+    crickets,
     birds,
     animals,
     tv,

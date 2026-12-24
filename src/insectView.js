@@ -280,11 +280,11 @@ const colours = (g, colour) => {
 }
 // 0 for the body, otherwise the side the wing is on.
 const part = (g, wing) => g.setAttribute('wing', new T.BufferAttribute(new Float32Array(g.attributes.position.count).fill(wing), 1))
-function egg([x, y, z], [w, h, l], colour, detail = 8) {
+export function egg([x, y, z], [w, h, l], colour, detail = 8) {
   const g = new T.SphereGeometry(1, detail, max(6, detail)).rotateX(PI / 2).scale(w, h, l).translate(x, y, z).toNonIndexed()
   return part(colours(g, typeof colour === 'function' ? colour : () => colour), 0)
 }
-function hair(from, to, width, colour) {
+export function hair(from, to, width, colour) {
   const a = new T.Vector3(...from), b = new T.Vector3(...to), axis = b.clone().sub(a), g = new T.CylinderGeometry(width * .7, width, axis.length(), 3, 1, true)
   g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), axis.normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)
   return part(colours(g.toNonIndexed(), () => colour), 0)
