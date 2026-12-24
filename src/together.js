@@ -883,6 +883,8 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     throwBur: party.throwBur,
     blowSeeds: party.blowSeeds,
     fluff: (slot, hit) => visitors.get(slot)?.avatar.fluff(hit),
+    // Confetti on their hat and shoulders.
+    dust: (slot, color, from) => visitors.get(slot)?.avatar.dust(color, from),
     nameOf: playerName,
     talk,
     // Show a bur on the friend at once. Their own list settles it.
@@ -1016,8 +1018,8 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
       talk.step(dt, camera && { x: s.x, y: camera.y, z: s.z })
     },
     // A bang makes those close to it jump.
-    startle({ x, y, z }, reach = 13) {
-      for (const p of others) if (Math.hypot(p.x - x, p.y - y, p.z - z) < reach) visitors.get(p.slot).avatar.startle()
+    startle({ x, y, z }, reach = 13, but) {
+      for (const p of others) if (p.slot !== but && Math.hypot(p.x - x, p.y - y, p.z - z) < reach) visitors.get(p.slot).avatar.startle()
     },
     // Whether a friend in or above a lake has just moved.
     get stirring() {

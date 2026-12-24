@@ -1,3 +1,4 @@
+import { popperId } from '../src/popperPlan.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
@@ -105,9 +106,9 @@ test('a soda machine pours another glass after a short wait', t => {
   assert.ok(!shop.taken, 'nothing is missing from the shelves')
 })
 
-// A paper plane is folded from a page.
-const found = ['thermos', 'flask-tea', 'whistle', 'sanki', 'samolyotik', ...mushroomIds, ...fishIds, ...partIds]
-const toys = ['blow', 'soap', 'squirt']
+// A paper plane is folded from a page, and party poppers are free at the till with the fireworks.
+const found = ['thermos', 'flask-tea', 'whistle', 'sanki', 'samolyotik', popperId, ...mushroomIds, ...fishIds, ...partIds]
+const toys = ['blow', 'soap', 'squirt', 'pop']
 test('the menu holds what can be eaten, cooked or played with', () => {
   assert.equal(new Set(foodIds).size, foodIds.length)
   for (const id of foodIds) {
@@ -426,7 +427,7 @@ test('every food opens, shrinks and reaches the lips', () => {
       assert.ok(spot(held, ...held.userData.wrist.toArray()).distanceTo(spot(right, 0, -foreArm, 0)) < .012, id)
       assert.ok(right.rotation.x > 0 && right.rotation.x < 2.75, id)
       const gap = spot(held, ...held.userData.lips.toArray()).distanceTo(spot(head, 0, .045, -.145))
-      if (eating && !['bag', 'fold', 'soap', 'squirt'].includes(way)) assert.ok(gap < .03, `${id}: ${gap} from the lips`)
+      if (eating && !['bag', 'fold', 'soap', 'squirt', 'pop'].includes(way)) assert.ok(gap < .03, `${id}: ${gap} from the lips`)
       // The ring is held a little way in front of the mouth.
       else assert.ok(eating && way === 'soap' ? gap > .06 && gap < .2 : gap > .15, `${id}: ${gap}`)
     }

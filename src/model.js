@@ -147,6 +147,7 @@ import { residences } from './residences.js'
 import { rand } from './landscape.js'
 import { paintLater } from './latePaint.js'
 import { frontNumbers, houseFronts, sandNumbers, vergeSand } from './streetPaint.js'
+import { roofSnow } from './roofSnow.js'
 
 const { sin, cos, PI, hypot, atan2 } = Math
 const V = (x, y, z) => new T.Vector3(x, y, z)
@@ -2022,15 +2023,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   solid.finish(scene, null, {}, true).material.userData.streetObjects = true
   walls.finish(scene, houseFronts(surface, assets, frontNumbers(rand)), {}, true)
   const roofs = tops.finish(scene, null, {}, true)
-  roofs.material.onBeforeCompile = (s) => {
-    s.uniforms.season = season
-    s.fragmentShader =
-      'uniform vec3 season;\n' +
-      s.fragmentShader.replace(
-        '#include <color_fragment>',
-        '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.77,.79),season.z*.93);',
-      )
-  }
+  roofSnow(roofs.material, season)
   await breathe()
   instances(new T.BoxGeometry(), boxes)
   instances(new T.CylinderGeometry(1, 1, 1, 6), rods)

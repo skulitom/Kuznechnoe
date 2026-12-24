@@ -13,6 +13,8 @@ import { Rope } from './ropeIcon.js'
 import { ropeId } from './ropePlan.js'
 import { discId, sledId } from './sledPlan.js'
 import { Plantain } from './plantainIcon.js'
+import { Petard } from './petardIcon.js'
+import { popperId } from './popperPlan.js'
 import { tr } from './language.js'
 import { heldItem, slotKeys } from './pocket.js'
 import { cans } from './sprayPlan.js'
@@ -23,7 +25,7 @@ const kinds = {
   rockets: [Rocket, ['Ракеты', 'Rockets'], ['Поставьте на улице и подожгите фитиль.', 'Stand one outside, then light its fuse.']],
   sparklers: [Sparkles, ['Бенгальские огни', 'Sparklers'], ['Зажгите и удерживайте, чтобы рисовать на снегу.', 'Light one, then hold to draw on snow.']],
   snowball: [Snowflake, ['Снежок', 'Snowball'], ['Прицельтесь и бросьте. Растает после зимы.', 'Aim and throw. It melts after winter.']],
-  petards: [PartyPopper, crackerKinds.petards.name, ['Чиркните о коробок и бросьте.', 'Strike it on the box, then throw.']],
+  petards: [Petard, crackerKinds.petards.name, ['Чиркните о коробок и бросьте.', 'Strike it on the box, then throw.']],
   owls: [Bomb, crackerKinds.owls.name, ['Подожгите фитиль и бросьте.', 'Light the fuse, then throw.']],
   berries: [Cherry, ['Земляника', 'Strawberries'], ['Душистая, как в детстве. Можно съесть.', 'Sweet, like summers at grandma’s. Good to eat.'], '#ff7466'],
   blueberries: [Grape, ['Черника', 'Blueberries'], ['Можно съесть. Язык станет фиолетовым!', 'Good to eat. Your tongue will turn purple!'], '#6f8dff'],
@@ -51,7 +53,7 @@ const shelves = [
   [Mushroom, '#d99a5b', goodMushrooms.join(' ') + ' home-mushrooms fire-mushroom'], [Mushroom, '#ff5f4a', 'muhomor'],
   [FishingRod, '#d9a860', rodId], [Sled, '#ef6a56', sledId], [Disc, '#ff5a6b', discId], [Rope, '#f0785a', ropeId], [Fish, '#a9c48a', fishIds.join(' ')], [Fish, '#e0a05a', 'fire-fish fire-chunks'],
   [Candy, '#f08bb8', 'rafinad honey'], [Coffee, '#8fb6a0', 'thermos flask-tea'], [Megaphone, '#d5dadd', 'whistle'], [CircuitBoard, '#7fc08a', partIds.join(' ')], [Volleyball, '#f0705f', 'myach'],
-  [NotebookText, '#8fc49a', 'tetrad'], [Send, '#e8eef2', 'samolyotik'], [Disc3, '#ff9d4a', 'tarelka'], [Bell, '#ef5b4c', 'nevalyashka'], [Tornado, '#f0c23a', 'yula'], [CircleDashed, '#a9d8f5', 'puzyri'], [Droplets, '#5fc3ea', 'pistolet'],
+  [PartyPopper, '#ff7d6b', popperId], [NotebookText, '#8fc49a', 'tetrad'], [Send, '#e8eef2', 'samolyotik'], [Disc3, '#ff9d4a', 'tarelka'], [Bell, '#ef5b4c', 'nevalyashka'], [Tornado, '#f0c23a', 'yula'], [CircleDashed, '#a9d8f5', 'puzyri'], [Droplets, '#5fc3ea', 'pistolet'],
   [Lollipop, '#f0729c', 'ledenets'], [Croissant, '#c98d4e', 'kalitka'], [Soup, '#e8b04a', 'uha'], [CakeSlice, '#8b7fd6', 'chernichnik'], [CakeSlice, '#f3e3c0', 'slivochnaya'], [CupSoda, '#d8344f', 'mors'], [Coffee, '#c79a3a', 'travyanoy'],
   [Salad, '#e0b92f', 'gorchitsa'], [Salad, '#eee6cd', 'hren'], [Salad, '#e0533a', 'dip-salsa'], [Salad, '#7ea2e0', 'dip-ranch'],
   [Ham, '#f2918a', 'druzhba volna yantar viola rossiysky gollandsky kosichka doktor lyubit molochnaya servelat krab'],
@@ -93,6 +95,7 @@ const tastes = {
   rafinad: ['Вприкуску с чаем', 'One lump between the teeth, then a sip of tea'],
   kisel: ['Грызть сухим вкуснее всего. Можно и сварить дома', 'Best of all chewed dry. You can cook it at home, too'],
   doshirak: ['Можно грызть сухим, а дома залить кипятком', 'Crunch it dry, or pour boiling water on it at home'],
+  [popperId]: ['Направьте вверх и дёрните за верёвочку. Раздайте друзьям и хлопните вместе', 'Point it up and pull the string. Hand them round and pop them together'],
   myach: ['Бросьте, и он поскачет', 'Throw it and watch it bounce'],
   tetrad: ['Из каждого листа выйдет самолётик', 'Every page makes a paper plane'],
   samolyotik: ['Запустите. Лучше всего с крыши!', 'Send it flying. Best of all from a roof!'],

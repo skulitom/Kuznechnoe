@@ -5,6 +5,7 @@ import { parts } from './partPlan.js'
 import { fish, rodId, rodPrice } from './fishPlan.js'
 import { ropeId, ropePrice } from './ropePlan.js'
 import { discId, discPrice, sledId } from './sledPlan.js'
+import { popperId } from './popperPlan.js'
 
 // Everything in the shops that a walker can use. Most of it is eaten or drunk
 // on the spot. What says `cook` is made into something hot at home, that many
@@ -309,7 +310,7 @@ const foods = new Map(menu.trim().split('\n').map(line => {
 const remainders = {
   bottle: ['пустая бутылка/пустую бутылку', 'empty bottle'], carton: ['пустой пакет', 'empty carton'], cup: ['пустой стаканчик', 'empty cup'],
   tin: ['пустая банка/пустую банку', 'empty tin'], jar: ['пустая банка/пустую банку', 'empty jar'], pack: ['пустая пачка/пустую пачку', 'empty packet'],
-  wrapper: ['обёртка/обёртку', 'wrapper'], core: ['огрызок', 'apple core'], peel: ['кожура/кожуру', 'peel'],
+  tube: ['пустая хлопушка/пустую хлопушку', 'spent party popper'], wrapper: ['обёртка/обёртку', 'wrapper'], core: ['огрызок', 'apple core'], peel: ['кожура/кожуру', 'peel'],
 }
 const vessels = Object.entries({
   bottle: 'buratino kremsoda sayany pepsi borjomi ess4 ess17 narzan polustrovo istochnik nikola ochakovo steklo kefirchik dushes baikal tarhun chernoburatino shipovnik',
@@ -349,6 +350,12 @@ for (const [id, [names, english]] of Object.entries(parts)) {
   foods.set(id, { id, name: [capital(name), capital(english)], ask: [accusative, english], way: 'look', portions: 1, price: 0 })
 }
 // Friends send each other the places in this list, so new things go to its end.
+// A party popper has one string to pull.
+foods.set(popperId, { id: popperId, name: ['Хлопушка', 'Party popper'], ask: ['хлопушку', 'party popper'], way: 'pop', portions: 1, price: 0 })
+{
+  const [russian, english] = remainders.tube, [name, accusative] = russian.split('/')
+  foods.set('rest-' + popperId, { id: 'rest-' + popperId, of: popperId, kind: 'tube', name: [capital(name), capital(english)], ask: [accusative, english], way: 'rest', portions: 1, price: 0 })
+}
 foods.set(ropeId, { id: ropeId, name: ['Верёвка с узлами', 'Knotted rope'], ask: ['верёвку с узлами', 'knotted rope'], way: 'tie', portions: 1, price: ropePrice })
 export const keeps = id => id === 'thermos' ? 1 : 0
 export const single = id => id === 'thermos' || id === 'whistle' || id === rodId || id === sledId || id === discId || id === ropeId
@@ -375,13 +382,13 @@ export const edible = id => foods.get(id).way in mealTime
 // Seconds in one go, and when it is swallowed. A new pack is opened first, in
 // the time before zero. Keeping the button down goes from `at` back `to` an
 // earlier moment, where the hands are in the same place.
-export const mealTime = { drink: 1.9, bite: 1.55, bag: 1.25, blow: 1.3, fold: 1.05, soap: 1.3, squirt: .5 }
-export const swallow = { drink: 1.05, bite: .42, bag: .3, blow: .26, fold: .62, soap: .26, squirt: .09 }
+export const mealTime = { drink: 1.9, bite: 1.55, bag: 1.25, blow: 1.3, fold: 1.05, soap: 1.3, squirt: .5, pop: 1.7 }
+export const swallow = { drink: 1.05, bite: .42, bag: .3, blow: .26, fold: .62, soap: .26, squirt: .09, pop: .52 }
 export const openTime = .72
-export const again = { drink: { at: 1.34, to: .46 }, bite: { at: 1.12, to: .1435 }, bag: { at: .82, to: 0 }, blow: { at: 9, to: 0 }, fold: { at: 9, to: 0 }, soap: { at: 1, to: .25 }, squirt: { at: .36, to: .08 } }
+export const again = { drink: { at: 1.34, to: .46 }, bite: { at: 1.12, to: .1435 }, bag: { at: .82, to: 0 }, blow: { at: 9, to: 0 }, fold: { at: 9, to: 0 }, soap: { at: 1, to: .25 }, squirt: { at: .36, to: .08 }, pop: { at: 9, to: 0 } }
 // What is served in a glass or a mug.
 export const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza', 'gazirovka', 'flask-tea', 'mors', 'travyanoy', ...dishIds.filter(id => foods.get(id).way === 'drink')])
-const unwrapped = new Set([...glasses, 'tetrad', 'puzyri', 'pistolet', 'ledenets', 'kalitka', 'uha', 'chernichnik', 'slivochnaya', 'petushok', 'thermos', 'whistle', ...dishIds, ...fireIds, 'carrot', 'onion', 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
+const unwrapped = new Set([...glasses, popperId, 'tetrad', 'puzyri', 'pistolet', 'ledenets', 'kalitka', 'uha', 'chernichnik', 'slivochnaya', 'petushok', 'thermos', 'whistle', ...dishIds, ...fireIds, 'carrot', 'onion', 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
   'semerenko', 'aport', 'mandarin', 'lemon', 'tomato', 'cucumber', 'pepper'])
 export const sealed = (id, left) => left === foods.get(id).portions && !unwrapped.has(id)
 // As much as fits in one shopping bag.
@@ -420,6 +427,8 @@ export function mealPose(way, age, round = 0) {
   if (way === 'blow' || way === 'soap') return { ...still, raise: ease(age, 0, .24) * (1 - ease(age, 1, mealTime.blow)) }
   // The trigger gives a small kick each time.
   if (way === 'squirt') return { ...still, raise: ease(age, 0, .08) * (1 - ease(age, .36, mealTime.squirt)), tug: pulse(age, .09, .13, .3) }
+  // It goes up ahead while the other hand finds the string and pulls it out.
+  if (way === 'pop') return { ...still, raise: ease(age, 0, .34) * (1 - ease(age, 1.15, mealTime.pop)), reach: ease(age, .02, .34) * (1 - ease(age, .86, 1.3)), twist: ease(age, .42, .54), tug: pulse(age, .52, .56, .86), open: age > .52 }
   // The other hand tears a page out and folds it.
   if (way === 'fold') return { ...still, reach: ease(age, 0, .26) * (1 - ease(age, .74, mealTime.fold)), twist: ease(age, .28, .56) }
   // For the next piece the hand goes straight from the mouth to the packet.

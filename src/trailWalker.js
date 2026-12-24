@@ -8,12 +8,13 @@ import { iceRodPose, nodOf } from './icePlan.js'
 import { hanging } from './discModel.js'
 import { discHigh, isSled, sledHigh, sledId } from './sledPlan.js'
 import { wearPack } from './lostModel.js'
-import { again, food, mealPose, openTime, sealed } from './foodPlan.js'
+import { again, food, mealPose, openTime, sealed, swallow } from './foodPlan.js'
 import { burModel, seedModel } from './forageModel.js'
 import { fluffLeft } from './dandelion.js'
 import { looseMaterial, plantainLeaf } from './forageModel.js'
 import { mouthful } from './foragePlan.js'
 import { crackerKinds } from './crackerPlan.js'
+import { confettiDots } from './confettiDots.js'
 import { sparklerModel } from './sparklerView.js'
 import { shoulderHeight, under } from './dive.js'
 import { barAhead, hangDrop, pullHeight } from './pullUpBar.js'
@@ -222,6 +223,20 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     model.quaternion.setFromUnitVectors(upward, out)
     cloth[part].node.add(model)
     downy.push({ model, left: 7 + 6 * Math.random() })
+  }
+  // Confetti comes down on hats, collars and shoulders, on the side it was shot from.
+  const dots = confettiDots()
+  function dust(color, from, random = Math.random) {
+    root.worldToLocal(at.set(from.x, from.y, from.z))
+    const side = Math.atan2(at.x, at.z)
+    for (let i = 0; i < 8; i++) {
+      const a = side + 2 * (random() - .5), high = random() < .45, wide = high ? .13 : .21, way = out.set(-Math.sin(a), -.1 - .7 * random(), -Math.cos(a)).normalize()
+      at.set(wide * (2 * random() - 1), high ? 1.8 + .1 * random() : 1.28 + .2 * random(), (high ? .1 : .06) * (2 * random() - 1)).addScaledVector(way, -.5)
+      const spot = view.settleOn(at, way)
+      if (!spot) continue
+      dots.add(spot, color)
+      return true
+    }
   }
   // Measuring halfway through a pose marks the joints as drawn, so ask again
   // for the parts that hang on them. Else the coat stays where it was.
@@ -434,6 +449,12 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       lifted.place.set(.13, -.13, -.44)
       return
     }
+    if (way === 'pop') {
+      // Well out ahead, with its mouth up and away.
+      lifted.turn.setFromEuler(euler.set(-.8, .05, .06))
+      lifted.place.set(.1, -.17, -.4)
+      return
+    }
     if (way === 'soap') {
       lifted.turn.setFromEuler(euler.set(.1, .1, .08))
       lifted.place.set(0, .035, -.25).sub(sip.copy(lips).applyQuaternion(lifted.turn))
@@ -488,7 +509,9 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     lips.set(-.005, .042, -.165).applyQuaternion(head.quaternion).add(head.position)
     const between = snack.lerp(lips, carry)
     between.z -= .05 * Math.sin(Math.PI * carry)
-    between.x -= .05 * twist * reach
+    // The string of a party popper is pulled down, a wrapper aside.
+    if (hand.userData.way === 'pop') between.y -= .13 * twist * reach
+    else between.x -= .05 * twist * reach
     if (morsel) {
       // A fork is level at the mouth, with the food towards it.
       const { tip: long = 0 } = morsel.userData, dive = long && 1.35 * carry
@@ -933,15 +956,16 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     else if (aim) watch = look(aim)
     else if (angling && (p.line === 'lifting' || p.line === 'caught')) watch = { x: .2, y: -.35 }
     else if (angling && lineOut(p.line)) watch = look(tip.set(p.floatX, p.y - .4, p.floatZ))
-    else if (raised && !drinks) watch = low3
+    else if (raised && !drinks && way !== 'pop') watch = low3
     // The hand that was stung.
     else if (sorely > .3) watch = { x: .06, y: -.7 }
-    const five = wave || strike > .05 || p.up
+    // Holding a rope for somebody, or hanging on one, is serious work.
+    const five = wave || strike > .05 || (p.up && p.up !== 'belay' && p.up !== 'tied'), hurrah = eats && way === 'pop' && clock > swallow.pop
     moods.feel(view.face, dt, {
       eyes: eye && !prone ? look(eye) : null, watch, reading: reading * share,
-      joy: Math.max(five ? 1 : 0, .85 * stoop, p.line === 'caught' ? .95 : 0, p.jumping && flip > .02 ? .8 : 0, p.sliding ? .6 : 0, p.hold === 'sled' ? .5 : 0),
+      joy: Math.max(five || hurrah ? 1 : 0, .85 * stoop, p.line === 'caught' ? .95 : 0, p.jumping && flip > .02 ? .8 : 0, p.sliding ? .6 : 0, p.hold === 'sled' ? .5 : 0),
       glad: p.sparkler || p.finds || p.snowball || p.food ? 1 : 0,
-      chew: eats && !drinks ? meal.chew : 0, bite: raised * (drinks || way === 'soap' || p.blowing ? 0 : p.finds ? .6 : 1 - Math.min(1, 4 * meal.chew)),
+      chew: eats && !drinks ? meal.chew : 0, bite: raised * (drinks || way === 'soap' || way === 'pop' || p.blowing ? 0 : p.finds ? .6 : 1 - Math.min(1, 4 * meal.chew)),
       sip: drinks ? raised : 0, blow: p.blowing ? smooth(raise, .5, 1) : way === 'soap' ? raised : 0,
       worry: p.sore === 2 ? .9 * sorely : p.sore === 1 ? .3 : 0, strain: Math.max(.9 * heave, p.sore === 2 ? .45 * sorely : 0, p.hang ? .85 : 0, p.grip ? .35 : 0, p.lit ? .5 : 0), peer: Math.max(doing === 'shade' ? share : 0, p.lens && p.looking ? 1 : 0, angling && ['nibble', 'bite', 'playing'].includes(p.line) ? .7 : 0, p.pull ?? 0),
       thrill: Math.max(p.jumping ? Math.max(0, falling) : 0, flip > .02 && flip < .98 ? .6 : 0), under: sunk > .4 ? 1 : 0,
@@ -962,6 +986,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       downy[i].model.removeFromParent()
       downy.splice(i, 1)
     }
+    dots.step(dt, !!p.swimming)
     const seated = p.seatYaw != null
     shadow.visible = !seated && !p.onShoulders && !p.jumping && !p.climbing && p.depth < 0.03
     const pos = root.position
@@ -1378,7 +1403,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       ? Math.hypot(camera.x - pos.x, camera.z - pos.z) > 0.75
       : camera.riding || Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > (rides ? .2 : seated ? .45 : .55))
   }
-  return { root, chest, head, limbs, face: view.face, view, update, touch, wear, fluff,
+  return { root, chest, head, limbs, face: view.face, view, update, touch, wear, fluff, dust,
     // Where the light in their hand comes out.
     lamp: () => shining && root.visible ? shining.children[0].userData.lens.localToWorld(lens.set(0, .0905, 0)) : null,
     fling() { if (!reduced) flung = 0 }, startle() { moods?.startle() } }

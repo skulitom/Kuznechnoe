@@ -741,6 +741,21 @@ def inventory(mobile=False):
     assert state()['crackers']['bangs'] == 1, state()['crackers']
     quiet()
     shot('mobile-cracker-inside' if mobile else 'cracker-inside')
+    # The party poppers stand at the left end of the same counter.
+    for turn in (340, 336, 332, 328, 324, 320):
+        p.evaluate("turn => location.hash = `walk=61.12246520,29.88209237,${turn}.01,12,60,2`", turn)
+        p.wait_for_function("turn => Math.abs(JSON.parse(render_game_to_text()).heading - turn) < .1", arg=turn)
+        step(50)
+        if (state()['shop'] or {}).get('action') == 'poppers':
+            break
+    use('#shopDoor') if mobile else key('e')
+    step(300)
+    assert state()['food']['held'] == 'hlopushka' and state()['food']['bag']['hlopushka'] == 6, state()['food']
+    fire()
+    step(1700)
+    assert state()['poppers']['popped'] == 1 and state()['food']['bag']['hlopushka'] == 5, (state()['poppers'], state()['food'])
+    quiet()
+    shot('mobile-popper-inside' if mobile else 'popper-inside')
     if not mobile:
         key('Escape')
         expect(False)

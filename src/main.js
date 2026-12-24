@@ -139,6 +139,8 @@ import { eatTime, foragePlay, throwTime } from './forage.js'
 import { creatures, likesOf } from './animalPlan.js'
 import { foodPlay } from './foodPlay.js'
 import { toyPlay } from './toyPlay.js'
+import { popperPlay } from './popperPlay.js'
+import { popperId, popperPack } from './popperPlan.js'
 import { cookPlay } from './cooking.js'
 import { teaPlay } from './teaPlay.js'
 import { recipes } from './cookPlan.js'
@@ -298,7 +300,7 @@ let player,
   nibbling = false,
   wild,
   remedy,
-  meals, toys, fishing, sledding, ropes,
+  meals, toys, poppers, fishing, sledding, ropes,
   kitchen,
   tea,
   campfire,
@@ -1498,6 +1500,11 @@ function takeOffBurs() {
   take('burs', { burs: count })
 }
 function takePack(kind) {
+  if (kind === 'poppers') {
+    let got = 0
+    while (got < popperPack && meals.stow(popperId)) got++
+    return got ? take(popperId, { [popperId]: got }) : refuse()
+  }
   if (!fits(s, bag, ...(isCracker(kind) ? [kind] : ['rockets', 'sparklers']))) return refuse()
   if (isCracker(kind)) {
     const { pack } = crackerKinds[kind]
@@ -2057,6 +2064,7 @@ function syncDoor() {
       action === 'sparklers' ? tr('Взять бенгальский огонь', 'Take sparkler') :
       action === 'petards' ? tr('Взять петарды «Дятел»', 'Take Woodpecker firecrackers') :
       action === 'owls' ? tr('Взять петарды «Филин»', 'Take Eagle Owl bangers') :
+      action === 'poppers' ? tr('Взять хлопушки', 'Take party poppers') :
       action === 'pickup' ? tr('Поднять ', 'Pick up ') + tr(...askFor(friends.drops.get(pickup).k)) :
       action === 'can' ? tr('Взять баллончик', 'Take spray can') :
       tv ? tv.needsTape ? tr('Вставить кассету', 'Insert tape')
@@ -3336,7 +3344,7 @@ async function start() {
     s, player, view: world.spray, surfaces: world.surfaces, found: new Set(),
     blocked: () => modal.open || !!world.cats.petting,
     // Anything thrown indoors has to land on the shelves and counters you see.
-    needed: () => petards.live.length > 0 || snow.balls.length > 0 || tosses.needed || friends.others.some(p => p.cracker) ||
+    needed: () => petards.live.length > 0 || snow.balls.length > 0 || tosses.needed || friends.others.some(p => p.cracker || p.food === popperId) || s.food === popperId ||
       (s.snowball && indoors(s.x, s.z)),
   })
   fireworkShow = fireworks({ s, player, bag, inside: indoors,
@@ -3377,6 +3385,7 @@ async function start() {
       ambience.forage('whistle', s)
       friends.sign('whistle')
     },
+    pop: () => poppers.pop(),
     inside: indoors, hold: putInHand, sound: ambience.forage,
     tasted(id) {
       bag.taste(id)
@@ -3384,6 +3393,8 @@ async function start() {
     },
     after: id => campfire.after(id) })
   toys = toyPlay({ s, player, friends: () => friends?.others ?? [], sound: ambience.forage, splash: event => world?.splash(event) })
+  poppers = popperPlay({ s, player, rooms, friends: () => friends?.others ?? [], sound: ambience.cracker,
+    cling: (slot, color, from) => friends.dust(slot, color, from), heard: (at, who) => friends?.startle(at, 4, who) })
   fishing = fishPlay({ s, player, bag, friends: () => friends?.others ?? [], hold: putInHand, stow: id => meals.stow(id), sound: ambience.forage, splash: event => world?.splash(event), turned: rodTip })
   campfire = campfirePlay({ s, player, bag, fits: room, clear: world?.hearthSpot, drawn: groundSeen, hold: putInHand, sound: ambience.forage,
     guest: () => !!friends && !friends.schedulesBlasts, send: news => friends?.tellFire(news), ask: deed => friends.askFire(deed) })
@@ -3612,6 +3623,7 @@ async function start() {
     if (tea.step(dt) && s.mode === 'walk') dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (toys.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    if (poppers.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (s.use && (s.use.left -= dt) <= 0) s.use = null
     if (fishing.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if ((sledding.step(dt) || world?.powdery) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -3709,7 +3721,7 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying, poppers)
       if (dirty) {
         const cat = syncDoor()
         syncAim(cat)
@@ -3758,6 +3770,7 @@ async function start() {
         remedy: remedy.status(),
         food: meals.status(),
         toys: toys.status(),
+        poppers: poppers.status(),
         fishing: fishing.status(),
         sledding: sledding.status(),
         ropes: ropes.status(),
