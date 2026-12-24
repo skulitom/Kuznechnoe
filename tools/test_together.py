@@ -3,7 +3,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 import math
 import sys
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError, sync_playwright
 from pointer import ignore_real_mouse
 
 base = next((arg for arg in sys.argv[1:] if not arg.startswith('--')), "http://127.0.0.1:5177/")
@@ -274,8 +274,16 @@ def fishing_walk():
             return lambda: touch.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': 200, 'y': 330}] if kind == 'touchStart' else []})
         host.evaluate("location.hash='walk=61.13662290,29.84476526,150,8,60'")
         guest.evaluate("location.hash='walk=61.13664,29.84482,180,4,66'")
-        guest.evaluate("document.querySelector('#bagButton')?.click()")
-        guest.locator('#belt [data-item=udochka]').tap()
+        # The bar goes away by itself after six seconds, which a busy machine can
+        # spend on the way to it. Then open it again.
+        for n in range(6):
+            if not guest.locator('#belt.show').count():
+                guest.evaluate("document.querySelector('#bagButton').click()")
+            try:
+                guest.locator('#belt [data-item=udochka]').tap(timeout=6000)
+                break
+            except TimeoutError:
+                assert n < 5, 'the rod could not be tapped'
         catch(guest, host, finger('touchStart'), finger('touchEnd'), lambda: guest.locator('#shopDoor').tap(), 'phone')
         assert not errors, errors
     except Exception:

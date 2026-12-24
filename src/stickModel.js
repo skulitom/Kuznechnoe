@@ -81,8 +81,9 @@ let single
 export const stickModel = () => new T.Mesh(single ??= branchGeometry(2, { length: .78 }), barkPaint())
 
 // A few of them in the fist, upright. More are shown as more are carried.
+const armful = { twigs: 2, length: .82, thick: .0125, thin: .0062 }
 export function bundleModel() {
-  const bundle = new T.Group(), shapes = [1, 2, 3].map(seed => branchGeometry(seed, { twigs: 2, length: .82, thick: .0125, thin: .0062 }).rotateZ(PI / 2))
+  const bundle = new T.Group(), shapes = [1, 2, 3].map(seed => branchGeometry(seed, armful).rotateZ(PI / 2))
   const sticks = Array.from({ length: 9 }, (_, i) => {
     const ring = i ? i < 5 ? .0125 : .02 : 0, a = i * 2.2, stick = new T.Mesh(shapes[i % 3], barkPaint())
     stick.position.set(cos(a) * ring, .07 + .07 * (dice(i * 3.7) - .5), sin(a) * ring)
@@ -90,6 +91,17 @@ export function bundleModel() {
     bundle.add(stick)
     return stick
   })
+  // The same sticks without their twigs, for the hand that closes on them.
+  bundle.userData.bare = count => {
+    const bare = new T.Group()
+    for (const [i, { position, quaternion }] of sticks.slice(0, count).entries()) {
+      const stick = new T.Mesh(branchGeometry(i % 3 + 1, { ...armful, twigs: 0 }).rotateZ(PI / 2))
+      stick.position.copy(position)
+      stick.quaternion.copy(quaternion)
+      bare.add(stick)
+    }
+    return bare
+  }
   bundle.userData.show = count => sticks.forEach((stick, i) => { stick.visible = i < count })
   return bundle
 }
