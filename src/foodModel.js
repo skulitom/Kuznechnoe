@@ -16,6 +16,8 @@ import { lostModels } from './lostModel.js'
 import { toyModels } from './toyModel.js'
 import { popperModel } from './popperModel.js'
 import { popperId } from './popperPlan.js'
+import { isRare, rareNumber } from './rarePlan.js'
+import { rocketModel } from './rocketModel.js'
 import { mushroomModel } from './mushroomModel.js'
 import { isMushroom } from './mushroomPlan.js'
 import { partModel } from './partModel.js'
@@ -501,6 +503,7 @@ export function foodModel(id) {
   if (lostModels[id]) return lostModels[id]()
   if (toyModels[id]) return toyModels[id]()
   if (id === popperId) return popperModel()
+  if (isRare(id)) return { group: rocketModel(rareNumber(id)), hold: ['skewer'], lips: new T.Vector3(), show() {} }
   if (isMushroom(id)) return mushroomModel(id)
   if (isPart(id)) return partModel(id)
   if (isFish(id)) return fishModel(id)

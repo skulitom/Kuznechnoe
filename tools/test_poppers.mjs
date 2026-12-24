@@ -337,7 +337,7 @@ test('the bag names it, says how it works and keeps it behind everything that wa
   assert.match(item.use, /верёвочку|string/)
   assert.ok(item.held && item.key)
   // Friends with an older page know every other number. Whatever is new goes behind it.
-  assert.deepEqual(foodIds.slice(-3), [popperId, 'rest-' + popperId, 'verevka'])
+  assert.deepEqual(foodIds.slice(475, 478), [popperId, 'rest-' + popperId, 'verevka'])
   assert.equal(food(popperId).price, 0)
   assert.equal(eyeHeight(c.s) > 1.5, true)
 })

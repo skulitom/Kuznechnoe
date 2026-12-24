@@ -288,7 +288,7 @@ test('its picture runs out over the ground and falls, and is whole in the end', 
 })
 
 test('it is a thing like any other: sold, carried once and explained', () => {
-  assert.equal(foodIds.at(-1), ropeId, 'friends with an older page know all the things before it by the same number')
+  assert.equal(foodIds[477], ropeId, 'friends with an older page know it and all the things before it by the same number')
   assert.ok(single(ropeId) && food(ropeId).price > 0)
   assert.ok(longestRope === 30)
 })

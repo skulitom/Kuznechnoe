@@ -15,6 +15,7 @@ import { discId, sledId } from './sledPlan.js'
 import { Plantain } from './plantainIcon.js'
 import { Petard } from './petardIcon.js'
 import { popperId } from './popperPlan.js'
+import { isRare, rareIds } from './rarePlan.js'
 import { tr } from './language.js'
 import { heldItem, slotKeys } from './pocket.js'
 import { cans } from './sprayPlan.js'
@@ -53,6 +54,7 @@ const shelves = [
   [Mushroom, '#d99a5b', goodMushrooms.join(' ') + ' home-mushrooms fire-mushroom'], [Mushroom, '#ff5f4a', 'muhomor'],
   [FishingRod, '#d9a860', rodId], [Sled, '#ef6a56', sledId], [Disc, '#ff5a6b', discId], [Rope, '#f0785a', ropeId], [Fish, '#a9c48a', fishIds.join(' ')], [Fish, '#e0a05a', 'fire-fish fire-chunks'],
   [Candy, '#f08bb8', 'rafinad honey'], [Coffee, '#8fb6a0', 'thermos flask-tea'], [Megaphone, '#d5dadd', 'whistle'], [CircuitBoard, '#7fc08a', partIds.join(' ')], [Volleyball, '#f0705f', 'myach'],
+  [Rocket, '#f0c257', rareIds[0]], [Rocket, '#b7e45e', rareIds[1]], [Rocket, '#ff7fae', rareIds[2]], [Rocket, '#a79cff', rareIds[3]], [Rocket, '#cfe8ff', rareIds[4]],
   [PartyPopper, '#ff7d6b', popperId], [NotebookText, '#8fc49a', 'tetrad'], [Send, '#e8eef2', 'samolyotik'], [Disc3, '#ff9d4a', 'tarelka'], [Bell, '#ef5b4c', 'nevalyashka'], [Tornado, '#f0c23a', 'yula'], [CircleDashed, '#a9d8f5', 'puzyri'], [Droplets, '#5fc3ea', 'pistolet'],
   [Lollipop, '#f0729c', 'ledenets'], [Croissant, '#c98d4e', 'kalitka'], [Soup, '#e8b04a', 'uha'], [CakeSlice, '#8b7fd6', 'chernichnik'], [CakeSlice, '#f3e3c0', 'slivochnaya'], [CupSoda, '#d8344f', 'mors'], [Coffee, '#c79a3a', 'travyanoy'],
   [Salad, '#e0b92f', 'gorchitsa'], [Salad, '#eee6cd', 'hren'], [Salad, '#e0533a', 'dip-salsa'], [Salad, '#7ea2e0', 'dip-ranch'],
@@ -147,6 +149,7 @@ export function foodItem(id, bag) {
   const taste = (id !== 'thermos' || rest) && tastes[noodles] && tr(...tastes[noodles]).replace(/[^!.]$/, '$&.')
   const plain = id === 'thermos' ? tr('Пустой. Чай можно заварить на кухне в доме Новостроек, 4.', 'Empty. Brew more tea in the kitchen at 4 Novostroyek.')
     : isMushroom(id) ? tr('Пожарьте на кухне в доме Новостроек, 4, или на палке у костра.', 'Fry it in the kitchen at 4 Novostroyek, or on a stick over a campfire.')
+    : isRare(id) ? tr('Редкая! Поставьте её на улице, когда стемнеет, и подожгите фитиль. Лучше позовите друзей.', 'A rare one! When it is dark, stand it outside and light the fuse. Better with friends.')
     : isPart(id) ? tr('Из старого радио или телевизора. Можно рассмотреть и поменяться с другом.', 'From an old radio or television. Have a good look, or swap it with a friend.')
     : isFish(id) ? tr('Зажарьте на палке у костра или отпустите в озеро.', 'Roast it on a stick over a campfire, or let it go in a lake.') + (treats.has(id) ? tr(' Кошки тоже любят.', ' Cats like it too.') : '')
     : way === 'cook' ? tr('Готовьте на кухне в доме Новостроек, 4.', 'Cook it in the kitchen at 4 Novostroyek.')

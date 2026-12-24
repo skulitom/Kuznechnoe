@@ -122,6 +122,7 @@ import {
   HardHat,
   Phone,
   PhoneOff,
+  Rocket,
 } from 'lucide'
 import { walkAmbience, indoors } from './ambience.js'
 import { quarryEvents } from './quarry.js'
@@ -151,6 +152,8 @@ import { foodPlay } from './foodPlay.js'
 import { toyPlay } from './toyPlay.js'
 import { popperPlay } from './popperPlay.js'
 import { popperId, popperPack } from './popperPlan.js'
+import { today } from './partField.js'
+import { isRare, rareIds, rareSpots } from './rarePlan.js'
 import { cookPlay } from './cooking.js'
 import { teaPlay } from './teaPlay.js'
 import { recipes } from './cookPlan.js'
@@ -1461,9 +1464,12 @@ function takePack(kind) {
   bag.takeSparklers(pack)
   take(kind === 'rockets' ? 'rocket' : 'sparkler', { rockets: pack, sparklers: pack })
 }
-function pickUpRocket() {
-  bag.takeRockets(1)
-  take('rocket', { rockets: 1 })
+// Takes back one that stands ready to be lit.
+function pickUpRocket({ rare }) {
+  const id = rareIds[rare - 1]
+  if (id) bag.buyFood(id)
+  else bag.takeRockets(1)
+  take(id ?? 'rocket', { [id ?? 'rockets']: 1 })
 }
 // Something thrown or put down is in the bag now, whoever it came from.
 function pickedUp(thing) {
@@ -1537,23 +1543,33 @@ function rocketAction(action) {
     return take(s.sparkler ? null : 'sparkler')
   }
   if (action === 'collect') {
-    const count = s.planted.length
-    if (!count) return
+    const rares = s.planted.filter(p => p.rare).map(p => rareIds[p.rare - 1]), count = s.planted.length - rares.length
+    if (!s.planted.length) return
     s.planted = []
-    bag.takeRockets(count)
+    if (count) bag.takeRockets(count)
+    for (const id of rares) bag.buyFood(id)
     dirty = true
-    return belt.show(2400, { rockets: count })
+    return belt.show(2400, { ...(count && { rockets: count }), ...Object.fromEntries(rares.map(id => [id, 1])) })
   }
   const planted = action === 'hold' && fireworkShow.target()
   if (planted) {
     fireworkShow.take(planted)
-    return pickUpRocket()
+    return pickUpRocket(planted)
   }
-  if (action !== 'launch' && !bag.rockets) return belt.show()
-  if (action === 'hold') return take(s.rocket ? null : 'rocket')
+  const rare = isRare(s.food) && s.food
+  const ready = bag.rockets ? 'rocket' : rareIds.find(id => bag.portions(id))
+  if (action !== 'launch' && !ready) return belt.show()
+  if (action === 'hold') return take(s.rocket || rare ? null : ready)
   if (action === 'drop') {
     const point = !s.swimming && !player.climbing && player.dropPoint()
-    if (!point || !friends.dropRocket(point)) return refuse()
+    if (!point) return refuse()
+    if (rare) {
+      if (!friends.toss({ ...point, k: rare, r: 1, a: Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw)), s: Math.floor(Math.random() * 1e6), legs: null })) return refuse()
+      bag.eatFood(rare)
+      return putInHand(null)
+    }
+    if (!bag.rockets) return belt.show()
+    if (!friends.dropRocket(point)) return refuse()
     bag.useRocket()
   } else {
     const result = fireworkShow.launch()
@@ -1561,6 +1577,8 @@ function rocketAction(action) {
     if (result === 'empty' || result === 'closer') return belt.show()
     // Under a roof, in the water or with no room for it.
     if (result !== 'planted' && result !== 'lit') return refuse()
+    // With the hand empty, the next press lights the rare one that you have just planted.
+    if (rare) return putInHand(result === 'lit' ? rare : null)
     // Keep the next one ready, so several can go up in a row.
     return putInHand(bag.rockets > 0 && (s.rocket || result === 'planted') ? 'rocket' : null)
   }
@@ -1791,7 +1809,7 @@ function interact() {
     if (!world.ship.activate(s, walkEye)) return
     ambience.rockSignal()
     bag.discover('granite')
-  } else if (kind === 'find') takeFind(what.id)
+  } else if (kind === 'find') takeFind(what)
   else if (kind === 'tin') showNotebook(what)
   else if (kind === 'pal') pals.use(what)
   else if (kind === 'help') {
@@ -1891,13 +1909,17 @@ function writeNotebook(fresh) {
   }
   ;(sign ?? shut).focus({ preventScroll: true })
 }
-function takeFind(id) {
+function takeFind({ id, day }) {
   if (id !== 'backpack' && !fits(s, bag, id)) return refuse()
   ambience.forage('toss', s)
   if (id === 'backpack') {
     bag.takePack()
     s.pack = true
     return belt.show(2400)
+  }
+  if (isRare(id)) {
+    bag.hunt(id, day)
+    hint('rare', tr('Редкая ракета! Когда стемнеет, поставьте её на улице и подожгите', 'A rare rocket! When it is dark, stand it outside and light it'), 5200, 2)
   }
   bag.buyFood(id)
   take(id, { [id]: 1 })
@@ -1955,11 +1977,11 @@ function syncDoor() {
     const name = help.act === 'give' ? tr('Подать руку · ', 'Give a hand to ') + friends.nameOf(help.friend.slot) : help.act === 'take' ? tr('Взяться за руку', 'Take the hand') : tr('Убрать руку', 'Take your hand back')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
   } else if (pal || find) {
-    const name = find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider') }[find.id]
+    const name = find && isRare(find.id) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider') }[find.id]
       : pal.act === 'found' ? tr('Нашёл!', 'Found you!') : pal.act === 'five' ? tr('Дать пять', 'High five') : pal.act === 'clink' ? tr('Чокнуться', 'Clink') : pal.act === 'bur' ? tr('Снять репей', 'Pick off a bur') : pal.act === 'leaf' ? tr('Приложить подорожник · ', 'Plantain leaf for ') + friends.nameOf(pal.friend.slot)
         : pal.act === 'pour' ? tr('Налить чаю', 'Pour some tea') : tr('Отдать ', 'Give ') + tr(...askFor(pal.k))
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
+      button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
   } else if (bin) {
     const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
@@ -2479,6 +2501,7 @@ function primaryAction(aim) {
       dirty = true
       friends.moved()
     }
+    else if (way === 'rocket') rocketAction('launch')
     else if (['cook', 'rest', 'look'].includes(way)) belt.show()
     else if (campfire.press() || meals.press()) dirty = true
     return
@@ -3412,7 +3435,7 @@ async function start() {
       if (readingNotebook() && modal.dataset.top === top) writeNotebook()
     } })
   s.pack = bag.pack
-  finds = world && lostPlay({ s, player, bag, ground: world.terrain })
+  finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: rareSpots(today()) })
   tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
     drops: () => friends.drops, send: thing => friends.toss(thing), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
     crack: petards.hurl, prick: wild.toss,
@@ -3756,7 +3779,7 @@ async function start() {
           sparklers: bag.sparklers, sparkler: !!s.sparkler, burning: s.sparkTime || 0, reaching: !!s.reaching,
           planted: s.planted, aimed: s.planted.indexOf(fireworkShow.target()),
           drops: Array.from(friends.drops).filter(([, item]) => !item.k).map(([id, point]) => ({ id, ...point })),
-          active: fireworkShow.shells.map(({ seed, age, peak }) => ({ seed, age, peak })) },
+          active: fireworkShow.shells.map(({ seed, age, peak, rare }) => ({ seed, age, peak, rare })) },
         crackers: { ...Object.fromEntries(Object.keys(crackerKinds).map(id => [id, bag.crackers(id)])), ...petards.status() },
         spray: spray?.status(),
         forage: { ...wild.status(), ...fluff.status() },
