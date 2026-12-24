@@ -52,6 +52,18 @@ const recipes = {
     puff(w, rate, r, { at: .01, attack: .02, decay: 12, length: .36, hertz: 520, q: .5, level: .4, rough: .6 })
     grains(w, rate, r, { at: .05, length: .4, count: 14, low: 900, high: 3600, level: .14, decay: 240, bias: 1.2 })
   } },
+  // A fist closes on a knot, and the braid creaks under the weight.
+  cord: { gain: .032, seconds: .42, takes: 4, paint(w, r) {
+    puff(w, rate, r, { at: .004, attack: .018, decay: 24, length: .16, hertz: 1500 + 500 * r(), q: .6, level: .7, rough: .8 })
+    impact(w, rate, r, { at: .012, level: .3, balance: [-12, -5, -6, -12, -19, -27, -36, -46], decay: 40 })
+    grains(w, rate, r, { at: .06, length: .26, count: 11, low: 420, high: 1300, level: .2, decay: 300, bias: 1.1 })
+  } },
+  // Boots push off the wall while the rope runs through both hands.
+  kick: { gain: .05, seconds: .7, takes: 3, paint(w, r) {
+    impact(w, rate, r, { at: .008, level: .8, balance: [-7, -3, -5, -10, -17, -25, -33, -42], decay: 28 })
+    puff(w, rate, r, { at: .05, attack: .12, decay: 7, length: .6, hertz: 2100, q: .5, level: .6, rough: .7 })
+    grains(w, rate, r, { at: .02, length: .3, count: 9, low: 1500, high: 5000, level: .16, decay: 260, bias: 1.2 })
+  } },
 }
 
 export const climbKinds = Object.keys(recipes)

@@ -43,7 +43,7 @@ export function eastWood(scene, data, H, assets, plants, roads, season, overcast
   function scatter(x, z, h, kind) {
     if (hypot(x - 1601, z - 42) < 1.54 || hypot(x - 1612, z - 26) < 1.3) return
     if (
-      hypot(x - 1601, z - 42) < (small ? 15 : 24) ||
+      hypot(x - 1601, z - 42) < 24 ||
       hypot(x - 1612, z - 26) < 11 ||
       hypot(x - 1636, z - 62) < 6
     )

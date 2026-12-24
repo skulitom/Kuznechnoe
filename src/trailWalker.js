@@ -407,6 +407,12 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       lifted.place.set(0, .045, -.165).sub(sip.copy(lips).applyQuaternion(lifted.turn))
       return
     }
+    if (kind === 'coil') {
+      // Down at the side, clear of the leg.
+      carried.place.set(.33, .08, -.06)
+      carried.turn.setFromEuler(euler.set(.05, .5, 0))
+      return
+    }
     if (kind === 'handle') {
       // Down at the side, with the disc against the leg.
       carried.place.set(.31, -.09, -.02)

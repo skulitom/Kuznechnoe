@@ -113,11 +113,11 @@ test('the menu holds what can be eaten, cooked or played with', () => {
   for (const id of foodIds) {
     const { name, ask, way, portions, price } = food(id)
     assert.ok(name.every(Boolean) && ask.every(Boolean), id)
-    assert.ok(edible(id) ? mealTime[way] > swallow[way] : ['cook', 'play', 'rest', 'look', 'fish', 'sled'].includes(way), id)
+    assert.ok(edible(id) ? mealTime[way] > swallow[way] : ['cook', 'play', 'rest', 'look', 'fish', 'sled', 'tie'].includes(way), id)
     // The thermos holds six cups, and the last portion is the thermos itself.
     assert.ok(toys.includes(way) ? portions === 1 : way === 'fold' ? portions === 12 : portions >= (edible(id) ? 3 : 1) && portions - keeps(id) <= 6, `${id}: ${portions}`)
     // What is made at home has no price, nor has an empty bottle, and everything in a shop has one.
-    assert.ok(isDish(id) || fromFire(id) || isRest(id) || found.includes(id) ? price === 0 : price > 5 && price < 700, `${id} for ${price}`)
+    assert.ok(isDish(id) || fromFire(id) || isRest(id) || found.includes(id) ? price === 0 : price > 5 && price < 900, `${id} for ${price}`)
   }
   for (const id of ['maslo', 'sol', 'shampan', 'hozmylo', 'lotos', 'rockets', 'lens', 'berries', 'petards', ...Object.keys(classics.wine), undefined, null]) assert.ok(!isFood(id), String(id))
   for (const id of ['borodinsky', 'nareznoy', 'bublik']) assert.equal(food(id).price, cards[id][2])
@@ -405,7 +405,7 @@ test('every food opens, shrinks and reaches the lips', () => {
     }
     model.show(portions, false)
     const whole = size()
-    assert.ok(Math.max(whole.x, whole.y, whole.z) > .035 && Math.max(whole.x, whole.y, whole.z) < (id === rodId || food(id).way === 'sled' ? 1.1 : isSkewer(id) ? .6 : isFish(id) ? .65 : .4), `${id}: ${whole.toArray()}`)
+    assert.ok(Math.max(whole.x, whole.y, whole.z) > .035 && Math.max(whole.x, whole.y, whole.z) < (id === rodId || food(id).way === 'sled' ? 1.1 : isSkewer(id) ? .6 : isFish(id) ? .65 : way === 'tie' ? .45 : .4), `${id}: ${whole.toArray()}`)
     if (!edible(id)) {
       model.show(1, true)
       assert.deepEqual(size().toArray(), whole.toArray(), `${id} stays as it was bought`)

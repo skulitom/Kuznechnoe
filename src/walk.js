@@ -915,7 +915,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const base = supportSurface(x, z), top = roof?.height(x, z, false, y) ?? -Infinity
     return Math.max(base <= y ? base : -Infinity, top)
   }
-  const hands = rock && climber({ faces: rock.faces, floorAt: standAt, wet: rock.wet, cold: () => s.season === 3 ? 1 : 0, chance, reduced })
+  const hands = rock && climber({ faces: rock.faces, ropes: rock.ropes, floorAt: standAt, wet: rock.wet, cold: () => s.season === 3 ? 1 : 0, chance, reduced })
   const tell = (kind, limb) => rock?.tell?.(kind, limb)
   // Up over an edge, to a place where both feet fit.
   function mount(x, z, feet, over) {
@@ -953,6 +953,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (typeof c === 'string') {
       const over = c === 'far' && pressed && s.jump && hands.edge()
       if (over && over.top - feet > .3) return mount(s.x, s.z, feet, over)
+      // A rope that hangs right here will do, whichever way the climber looks.
+      const path = !spent && rock.ropeBy?.(s.x, feet, s.z)
+      if (path && takeRope(path)) return true
       if (c === 'smooth') s.smooth = 1.5
       return false
     }
@@ -1018,7 +1021,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (Math.abs(along) > .2) c.mirror = along < 0 ? -1 : 1
     c.side = right * (c.mirror ?? 1)
     c.lift = -back
-    const going = Math.hypot(right, back) > .1
+    // Tired out on a rope, the climber hangs in a loop of it until the arms can go on.
+    if (c.rest && s.arms > .45) c.rest = false
+    if (c.rest) c.side = c.lift = 0
+    const going = !c.rest && Math.hypot(right, back) > .1
     while (dt > 1e-9) {
       const t = Math.min(1 / 60, dt)
       dt -= t
@@ -1031,6 +1037,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       s.jump = Math.max(0, c.y - surface(c.x, c.z))
       s.arms = clamp(s.arms - hands.strain(c, going, run) * t, 0, 1)
       if (c.caught) tell(c.caught.hand ? 'hold' : 'foot', c.caught)
+      if (c.kick) tell('kick')
       if (event?.over && mount(c.x, c.z, c.y, event.over)) break
       if (event?.stand) {
         const top = roof?.height(c.x, c.z, false, c.y + .3) ?? -Infinity
@@ -1046,6 +1053,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (event?.slip) {
         s.arms = Math.max(0, s.arms - .07)
         tell('slip')
+      }
+      if (!s.arms && c.rope) {
+        if (!c.rest) tell('hang')
+        c.rest = true
+        break
       }
       if (!s.arms) {
         release(1.2)
@@ -1086,10 +1098,25 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       return
     }
   }
+  // Take hold of a rope, at its foot or over the edge from above. `path` is from ropePath.js.
+  function takeRope({ lip, dx, dz, knots }) {
+    if (!hands || grip || s.climb || s.seat || s.hang || s.onShoulders || s.swimming) return false
+    const feet = surface(s.x, s.z) + s.jump, above = feet > lip.y - 1
+    for (const down of above ? [1.15, 1.45, 1.8, 2.2] : [0]) for (const out of [.4, .7, .2]) {
+      const y = above ? lip.y - down : feet, high = y + (above ? down : 1.4)
+      const { x, z } = above ? lip : knots.reduce((a, b) => Math.abs(b.y - high) < Math.abs(a.y - high) ? b : a)
+      if (obstacle(x + dx * out, z + dz * out, true, y + .1)) continue
+      const c = hands.begin(x + dx * out, y, z + dz * out, -dx, -dz, { slab: 1.5, ...above && { far: 1.9, front: 1.4, from: .3, to: down - .15 } })
+      if (typeof c === 'object') return hangFrom(c, false, above ? .8 : .45)
+    }
+    return false
+  }
   function climbDown(bent = false) {
     const c = edgeBelow()
-    if (!c) return false
-    glide(.8, () => {
+    return !!c && hangFrom(c, bent)
+  }
+  function hangFrom(c, bent, time = .8) {
+    glide(time, () => {
       stop()
       roofY = reach = -Infinity
       s.x = c.x
@@ -1098,6 +1125,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       s.climb = c
       s.jump = Math.max(0, c.y - supportSurface(c.x, c.z))
     })
+    vy = 0
+    flung = false
+    leapt = null
     c.bent = bent
     tell('grab')
     return true
@@ -1648,7 +1678,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   reset()
   return {
     start, beside, standOnRoof, reset, jump, lift, step, stop, surface, refreshWater, seatAction, toggleSeat, barAction, useBar, openWindow, stepTo, scale,
-    edgeBelow, climbDown,
+    edgeBelow, climbDown, takeRope,
+    // The highest place to stand over a point that is not above y.
+    floor: standAt,
     rest: seat => toggleSeat(undefined, seat),
     // A sled under the player goes by the same walls, steps and roofs.
     sled: { stops: stopsSled, carry: carrySled, level: (x, z) => Math.max(supportSurface(x, z), Number.isFinite(roofY) ? roof?.height(x, z) ?? -Infinity : -Infinity), thick: (x, z) => Number.isFinite(roofY) ? 0 : brush(x, z, 0),

@@ -6,7 +6,7 @@ import { blockCorners, blockIndex, cragBlocks, lipDrop } from './cragBlocks.js'
 const { floor: whole, max, min } = Math
 
 // What a face is made of, for whoever climbs it.
-export const natural = 1, quarried = 2, turf = 3
+export const natural = 1, quarried = 2, turf = 3, bark = 4, cord = 5
 
 export function cragField(plan, blocks = cragBlocks(plan)) {
   const shaped = new Map(), squares = new Map()

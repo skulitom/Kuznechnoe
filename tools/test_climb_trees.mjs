@@ -1,0 +1,144 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import * as T from 'three'
+import { plantTree } from '../src/treePlacement.js'
+import { treeLimbs, treeShape } from '../src/treeDetail.js'
+import { climbTrees } from '../src/climbTrees.js'
+import { climbable } from '../src/climbable.js'
+import { everywhere, sampler } from '../src/landscape.js'
+import { walker } from '../src/walk.js'
+
+const paint = new Proxy({}, { get: (_, k) => /Gradient$|Pattern$/.test(k) ? () => ({ addColorStop() {} }) : /ImageData$/.test(k) ? (a, b, w = a, h = b) => ({ data: new Uint8ClampedArray(4 * w * h), width: w, height: h }) : () => {}, set: () => true })
+globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
+
+const { hypot, cos, sin, atan2, PI } = Math
+// Trees planted as landscape.js does it.
+function stand(trees) {
+  const base = [], species = []
+  for (const { x, z, ground = 10, h, kind, hue = .5, tone = .5, spin = .3 } of trees) {
+    plantTree(base, x, ground, z, h, kind > 3.5)
+    species.push(kind, hue, tone, spin)
+  }
+  return climbTrees(new Float32Array(base), new Float32Array(species))
+}
+const near = (a, b, d, say = '') => assert.ok(Math.abs(a - b) <= d, `${say} ${a} is not ${b} within ${d}`)
+const typeOf = kind => kind < .5 ? 0 : kind < 3.5 ? 1 : kind < 5.5 ? 2 : 3
+const some = [
+  { x: 100, z: 40, h: 20, kind: 0.2, hue: .1, tone: .9, spin: .13 }, { x: 130, z: 40, h: 17, kind: 2.4, hue: .8, tone: .2, spin: .71 },
+  { x: 160, z: 40, h: 15, kind: 4.6, hue: .5, tone: .5, spin: .42 }, { x: 190, z: 40, h: 24, kind: 6.1, hue: .6, tone: .3, spin: .05 },
+  // In the wood along the lake road they are slimmer.
+  { x: -600, z: -900, h: 18, kind: 0.1, hue: .9, tone: .1, spin: .97 }]
+
+test('every kind of tree has a ladder of branches, and asking for it does not change the tree', () => {
+  for (const [type, count, first, stubs] of [[0, 24, .4, 8], [1, 46, .1, 8], [2, 17, .24, 3], [3, 17, .24, 3]]) {
+    const limbs = treeLimbs(type), live = limbs.filter(l => !l.dead)
+    assert.deepEqual([live.length, limbs.length - live.length], [count, stubs])
+    near(live[0].t, first, 1e-9)
+    assert.ok(limbs.every((l, i) => !i || l.t >= limbs[i - 1].t) && live.at(-1).t > .89 && live.at(-1).t < .94)
+    assert.deepEqual(treeShape(type, []).attributes.position.array, treeShape(type).attributes.position.array)
+  }
+})
+
+test('the stem and the branches are where the vertex shader draws them', () => {
+  const { treeAt } = stand(some)
+  some.forEach((t, n) => {
+    const tree = treeAt(t.x + .6, t.z, .8), type = typeOf(t.kind)
+    assert.equal(tree.row, n)
+    near(tree.foot, 10, 1e-4); near(tree.h, t.h, 1e-4); near(tree.first, t.h * [.4, .1, .24, .24][type], 1e-3)
+    const { position, surface } = treeShape(type).attributes, a = 2 * PI * t.spin, slim = t.x < -272 && t.x > -1012 && t.z > -1745 && t.z < -640 ? (type ? .74 : .6) : 1
+    const wide = (.82 + .36 * t.hue) * slim * t.h
+    let rings = 0
+    for (let i = 0; i < 260; i++) {
+      const x = position.getX(i) * wide, y = position.getY(i), z = position.getZ(i) * wide
+      if (surface.getZ(i) >= 0 || y < .1 || y > .9) continue
+      const m = tree.at(y * t.h), dx = t.x + cos(a) * x - sin(a) * z + y * t.h * (t.hue - .5) * .071 - m.x, dz = t.z + sin(a) * x + cos(a) * z + y * t.h * (t.tone - .5) * .071 - m.z
+      near(hypot(dx, dz), m.r, .03, `${tree.kind} at ${(y * t.h).toFixed(1)} m`)
+      rings++
+    }
+    assert.ok(rings > 60, rings)
+    for (const l of tree.limbs) if (!l.dead) {
+      const m = tree.at(l.up)
+      near(hypot(l.from.x - m.x, l.from.z - m.z), 0, .002); near(l.from.y, 10 + l.up, .002)
+    }
+  })
+})
+
+test('the nearest bark wins, and a small tree that is always flat is no tree to climb', () => {
+  const { treeAt } = stand([{ x: 0, z: 0, h: 20, kind: 0.1 }, { x: 1.5, z: 0, h: 9, kind: 1.5 }, { x: 40, z: 0, h: 2.8, kind: 1.5 }])
+  assert.equal(treeAt(.5, 0).row, 0)
+  assert.equal(treeAt(1.2, 0).row, 1)
+  assert.equal(treeAt(-3, 0, 1), null)
+  assert.equal(treeAt(40, .3, 2), null)
+})
+
+const town = JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url)))
+function atFoot(t, side) {
+  const trees = stand([t]), tree = trees.treeAt(t.x, t.z, 2), r = .012 * t.h + .19
+  const s = { x: t.x + 1.6 * sin(side), z: t.z + 1.6 * cos(side), yaw: side, pitch: 0, season: 1, weather: 'clear', mode: 'walk' }
+  const p = walker({ ...town, roads: [], buildings: [], crags: [] }, s, true, () => 10, () => 10, [], null, {
+    round: (x, z, visit) => { if (hypot(x - t.x, z - t.z) < 2) visit(t.x, t.z, r) }, rock: { ...climbable([trees]), wet: () => 0 }, chance: () => .999 })
+  return { s, p, tree }
+}
+
+test('anybody can jump at a trunk, climb into the crown, go round the stem and come down again', () => {
+  for (const t of some.slice(0, 4)) for (let side = 0; side < 2 * PI; side += PI / 3) {
+    const { s, p, tree } = atFoot(t, side), say = `${tree.kind} from ${side.toFixed(1)}`, go = (seconds, right, back, until = () => false) => { for (let q = 0; q < seconds && !until(); q += 1 / 60) p.step(1 / 60, right, back, false) }
+    go(.15, 0, -1)
+    p.jump()
+    go(1.5, 0, -1, () => s.climb)
+    assert.ok(s.climb, say + ': no hold')
+    let rest = false
+    for (let q = 0; q < 90 && s.climb; q += 1 / 60) {
+      rest = rest ? s.arms < .7 : s.arms < .15
+      p.step(1 / 60, 0, rest ? 0 : -1, false)
+    }
+    // At the top the climber stays, with the feet where the stem is still as thick as an arm.
+    assert.ok(s.climb, say + ': fell')
+    near(s.jump, Math.min(t.h - .85, tree.upTo(.045)), .45, say)
+    const from = atan2(s.x - tree.at(s.jump).x, s.z - tree.at(s.jump).z)
+    s.arms = 1
+    go(1, 1, 0)
+    assert.ok(s.climb && s.jump > .7 * t.h, say + ': fell while going round')
+    assert.ok(Math.abs(Math.sin((atan2(s.x - tree.at(s.jump).x, s.z - tree.at(s.jump).z) - from) / 2)) > .2, say + ': did not go round')
+    // The bare stem under the crown has nothing to rest on.
+    for (let q = 0; q < 90 && s.climb; q += 1 / 60) {
+      rest = s.jump > tree.first + 1.5 && (rest ? s.arms < .95 : s.arms < .5)
+      p.step(1 / 60, 0, rest ? 0 : 1, false)
+    }
+    assert.ok(!s.climb && s.jump < 1.6, say + ': not down')
+  }
+})
+
+test('a phone grows the same forest as a computer, only with fewer low trees', async () => {
+  const read = name => { const b = readFileSync(new URL('../public/geo/' + name, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
+  const H = sampler(new Int16Array(read('height.bin'))), trees = new Uint16Array(read('trees.bin')), quiet = new Proxy({}, { get: () => () => {} })
+  // Every page draws its random numbers from the start, so each gets the module for itself.
+  const woods = async small => {
+    const { forest } = await import('../src/landscape.js?small=' + small)
+    const scene = new T.Scene(), plants = { trees: Array.from({ length: 40 }, (_, i) => [900 + 7 * i, 1700, 6 + i % 9, i % 3 ? 1 : -4]), shrubs: [], grass: [], meadow: [], flowers: [] }
+    const { stand: [base, count, share], climbs } = forest(scene, trees, H, { value: new T.Vector3() }, small, false, { blocked: () => false }, plants, { value: 0 }, () => false, H, () => false, quiet, { value: 0 })
+    const rows = new Map()
+    for (let i = 0; i < base.length / 4; i++) rows.set(base[4 * i] + ' ' + base[4 * i + 2], base.slice(4 * i, 4 * i + 4).join(' '))
+    return { rows, count, share, climbs }
+  }
+  const computer = await woods(false), phone = await woods(true)
+  let tall = 0
+  for (const [at, row] of phone.rows) assert.equal(row, computer.rows.get(at), 'the same place and height')
+  for (const [at, row] of computer.rows) if (+row.split(' ')[3] >= everywhere * 1.05) {
+    tall++
+    assert.ok(phone.rows.has(at), `${row} is missing on a phone`)
+  }
+  assert.ok(tall > 80000, `${tall} tall ones`)
+  assert.ok(phone.share > .7 && phone.share < .76 && computer.share === 1, `a phone draws ${phone.share} of them`)
+  near(phone.count / computer.count, phone.share, 1e-9)
+  // A friend holds the same bark and the same branches on both.
+  let checked = 0, n = 0
+  for (const at of phone.rows.keys()) if (n++ % 40 === 0) {
+    const [x, z] = at.split(' ').map(Number), [a, b] = [computer, phone].map(w => w.climbs.treeAt(x, z, .1))
+    if (!b || b.x !== x || b.z !== z) continue
+    assert.deepEqual([a.x, a.z, a.kind, a.h, a.at(3), a.limbs.at(-1)], [b.x, b.z, b.kind, b.h, b.at(3), b.limbs.at(-1)])
+    checked++
+  }
+  assert.ok(checked > 3000, checked)
+})

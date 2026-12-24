@@ -1,6 +1,8 @@
 // A rope hangs down from its knot. On the wire it is one row: its number, the place of the knot, the
 // way it falls and its length.
 const { round, abs } = Math
+// Thirty metres, with a knot every 35 cm for bare hands.
+export const ropeId = 'verevka', ropePrice = 890
 export const mostRopes = 8, longestRope = 30
 const place = '(-?\\d{1,4}(?:\\.\\d{1,2})?)', shape = `${place} ${place} ${place} (-?\\d(?:\\.\\d{1,3})?) (\\d{1,2}(?:\\.\\d)?)`
 const row = new RegExp(`^([1-9]\\d{0,9}) ${shape}$`), wish = new RegExp(`^tie ${shape}$`)

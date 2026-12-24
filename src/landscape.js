@@ -31,6 +31,7 @@ import { trackMargin } from './forestPlan.js'
 import { branchAtlas } from './branchAtlas.js'
 import { fireweed } from './plantAtlas.js'
 import { nearbyTrees, treeLimits, detailGLSL, breezeGLSL, woodGLSL, standingStem } from './treeDetail.js'
+import { climbTrees } from './climbTrees.js'
 import { plantTree, plantShrub, treePose, heldAt, raised, variationGLSL } from './treePlacement.js'
 import { brightest, treeViews, viewGLSL } from './treeViews.js'
 import { clearing, onExercisePad } from './centralPlan.js'
@@ -88,7 +89,7 @@ import { onTurnLawn } from './gagarinaPlan.js'
 import * as T from 'three'
 import { plantGlade } from './glades.js'
 import { billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
-import { treeIndex } from './fallenSticks.js'
+import { hash, treeIndex } from './fallenSticks.js'
 import { groveGround } from './groveGround.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
@@ -1216,6 +1217,8 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   }
 }
 
+// Trees from this height on stand in the same places for everybody, on a phone too.
+export const everywhere = 12
 // Paint a small atlas of layered branches. The instanced crowns lean toward
 // overhead cameras, keeping a full silhouette at high viewing angles.
 export function forest(
@@ -1244,12 +1247,12 @@ export function forest(
   geom.setIndex([0, 1, 2, 0, 2, 3])
   const pos = [],
     colour = []
+  let spared = 0
   for (let i = 0; i < trees.length; i += 3) {
     const x = trees[i] / 10 - 2800,
       z = trees[i + 1] / 10 - 2800
     let h = (trees[i + 2] & 255) / 10
     let broad = trees[i + 2] > 255
-    if (small && rand() < (software ? 0.88 : 0.27)) continue
     if (
       inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) || onLanePlots(x, z) || onShkolnayaPlots(x, z) || onShkolnayaFloor(x, z, 1.2) || onAlmazPlots(x, z) || onAlmazFloor(x, z, 1.2) || onBackyard(x, z, .8) || onGardenStreets(x, z) || onGardenFloor(x, z, 1.2) || byMiddleStreet(x, z) || onMiddleFloor(x, z, 1.2) || onLakePlots(x, z) || onLadozhskaya(x, z) ||
       hallMeadow(x, z) ||
@@ -1361,6 +1364,13 @@ export function forest(
     broad ||= loversBirch(x, z)
     // Bare limes and birches close the views from the crossroads, not firs.
     if (!broad && cornerGrove(x, z)) { broad = true; h = Math.min(h * 0.72, 11.5) }
+    // A phone draws fewer of the low trees. Everything else about the forest is the same on every
+    // device, because friends climb its trees together and tie their ropes to them.
+    if ((software || small && h < everywhere) && hash(x, z, 5) < (software ? 0.88 : 0.45)) {
+      spared++
+      for (let j = 0; j < 4; j++) rand()
+      continue
+    }
     plantTree(pos, x, treeGround(x, z), z, marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H), broad)
     colour.push((broad ? 4 : 0) + Math.floor(rand() * 4), rand(), rand(), rand())
   }
@@ -1612,7 +1622,7 @@ export function forest(
   }
   // Leafless trees are photographed at the first need, or in a quiet moment before it.
   const prepareSeasons = renderer => { views.take(renderer, true) }
-  return { refreshTrees, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), stand: [geom.attributes.base.array, forestCount, small ? (software ? .12 : .73) : 1] }
+  return { refreshTrees, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), climbs: climbTrees(geom.attributes.base.array, geom.attributes.species.array, forestCount), stand: [geom.attributes.base.array, forestCount, forestCount / (forestCount + spared)] }
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.

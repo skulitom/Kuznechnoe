@@ -236,7 +236,7 @@ const context = {
   },
 }
 test('the sounds of a climb are clean, short and quieter from afar', () => {
-  for (const kind of climbKinds) for (let take = 0; take < climbTakes; take++) {
+  for (const kind of climbKinds) for (let take = 0; take < climbTakes(kind); take++) {
     const buffer = climbSound(context, kind, take), wave = buffer.getChannelData(0)
     let peak = 0
     for (const v of wave) peak = Math.max(peak, Math.abs(v))

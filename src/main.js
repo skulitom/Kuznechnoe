@@ -16,6 +16,9 @@ import { gamepad } from './gamepad.js'
 import { shown, tune, tuning, tuningSheet } from './tuning.js'
 import { fishPlay } from './fishing.js'
 import { sledPlay } from './sledding.js'
+import { ropePlay } from './ropes.js'
+import { ropeId } from './ropePlan.js'
+import { Rope } from './ropeIcon.js'
 import { Disc } from './discIcon.js'
 import { discId, sledId } from './sledPlan.js'
 import { Sled } from './sledIcon.js'
@@ -272,7 +275,7 @@ let player,
   nibbling = false,
   wild,
   remedy,
-  meals, toys, fishing, sledding,
+  meals, toys, fishing, sledding, ropes,
   kitchen,
   tea,
   campfire,
@@ -1659,6 +1662,11 @@ const providers = [
     const what = !s.seat && player?.barAction(friends?.others)
     return what && { kind: 'bar', what, off: roomy }
   },
+  // A rope goes before bare rock.
+  () => {
+    const what = ropes?.target()
+    return what && { kind: 'rope', what, off: what.act === 'untie' ? offBy({ ...what.rope }) * .5 : near }
+  },
   // Down over the edge of a cliff.
   () => climbing?.edge() && { kind: 'edge', what: true, off: roomy },
   // A fish from the bag can go back into the water too.
@@ -1679,7 +1687,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'lamp', 'burs', 'animal', 'secret', 'find'])
+const handled = new Set(['rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'lamp', 'burs', 'animal', 'secret', 'find'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight(), far = Math.min(distance, 1.4)
@@ -1739,6 +1747,7 @@ function interact() {
     bag.discover('granite')
   } else if (kind === 'find') takeFind(what.id)
   else if (kind === 'pal') pals.use(what)
+  else if (kind === 'rope') useRope(what)
   else if (kind === 'heavy') heavy.use(what)
   else if (kind === 'bin') tosses.tidy()
   else if (kind === 'plant') gather()
@@ -1784,6 +1793,24 @@ function interact() {
     syncJump()
   }
 }
+// Tie the rope in the hand to the tree behind, take hold of one that hangs, or take it back.
+function useRope(what) {
+  const done = ropes.act(what)
+  if (done === 'bare') tell(tr('Верёвку нужно к чему-то привязать. Поищите дерево у края', 'The rope has to be tied to something. Look for a tree near the edge'), 3200)
+  else if (done === 'level') tell(tr('Встаньте у края обрыва и посмотрите вниз', 'Stand at the edge of a cliff and look over it'), 3200)
+  if (!done || done === 'bare' || done === 'level') return
+  dirty = true
+  el('status').hidden = true
+  if (done === 'up' || done === 'down') {
+    standStill()
+    syncJump()
+  } else {
+    ambience.climb('cord', s)
+    if (done === 'tie') hint('rope', tr('Верёвка висит. По ней можно спуститься и подняться, друзьям тоже', 'The rope is up. You and your friends can climb down and up it'), 4200, 2)
+    else belt.show(2400, { [ropeId]: 1 })
+  }
+  friends.moved()
+}
 function takeFind(id) {
   if (id !== 'backpack' && !fits(s, bag, id)) return refuse()
   ambience.forage('toss', s)
@@ -1804,7 +1831,7 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = offer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), cuppa = is('tea'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), edge = is('edge'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf')
+    dish = is('dish'), cuppa = is('tea'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), edge = is('edge'), rope = is('rope'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf')
   // During a ride nothing covers the view. E still gets up, and on a phone
   // there has to be something to press.
   const gliding = s.ride?.speed > 1.2 && finePointer()
@@ -1819,7 +1846,7 @@ function syncDoor() {
   else button.removeAttribute('title')
   button.classList.toggle('pet', !!cat || !!beast || !!secret)
   button.classList.toggle('switch', !!secret)
-  button.classList.toggle('bench', !!seat || !!bar || !!edge || !!snowy || !!lift)
+  button.classList.toggle('bench', !!seat || !!bar || !!edge || !!rope || !!snowy || !!lift)
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
   if (lift) {
@@ -1894,6 +1921,9 @@ function syncDoor() {
     const name = { lift: tr('Снять трубку', 'Lift the receiver'), dial: tr('Набрать номер', 'Dial a number'), hang: tr('Положить трубку', 'Hang up'),
       light: tr('Включить свет', 'Turn on the light'), dark: tr('Выключить свет', 'Turn off the light'), don: hat && tr(`Надеть ${hat.ru} каску`, `Put on the ${hat.en} helmet`), doff: tr('Повесить каску', 'Hang the helmet up') }[duty.act]
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(hat ? HardHat : 'light dark'.includes(duty.act) ? Lightbulb : duty.act === 'hang' ? PhoneOff : Phone, 17) + name
+  } else if (rope) {
+    const name = { tie: tr('Привязать верёвку', 'Tie the rope'), untie: tr('Снять верёвку', 'Take the rope'), up: tr('Лезть по верёвке', 'Climb the rope'), down: tr('Спуститься по верёвке', 'Go down the rope') }[rope.act]
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Rope, 17) + name
   } else if (bar) {
     const name = s.hang ? tr('Подтянуться', 'Pull up') + (bar.count ? ' · ' + bar.count : '') : tr('Повиснуть', 'Hang on')
     if (button.querySelector('span').textContent !== name)
@@ -2364,6 +2394,7 @@ function primaryAction(aim) {
       windUp()
       lobbing = true
     } else if (way === 'fish') useRod()
+    else if (way === 'tie') useRope(ropes.tie())
     else if (way === 'sled') {
       if (!sledding.press()) return
       el('status').hidden = true
@@ -3099,7 +3130,7 @@ async function start() {
   const water = { s, shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }
   player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature,
     tread: treadOf({ ...water, underfoot, stand: () => player.stand() }),
-    rock: world && { ...world.nature.rock, wet: wetnessOf(water), tell: (kind, limb) => climbing?.tell(kind, limb) },
+    rock: world && { ...world.nature.rock, ropes: (...at) => ropes?.knots(...at), ropeBy: (...at) => ropes?.by(...at), wet: wetnessOf(water), tell: (kind, limb) => climbing?.tell(kind, limb) },
     blocked: (x, z) => !!heavy?.blocks(x, z) || !!world?.animals.blocks(x, z) })
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
@@ -3204,6 +3235,12 @@ async function start() {
   angels = angelPlay({ s, player, reduced, friends: () => friends?.others ?? [], fires: campfire.around, guest: () => !!friends && !friends.schedulesBlasts,
     soft: (x, z) => !indoors(x, z) && (player.waterAt(x, z) ? bareIce(x, z) : !onRink(x, z) && softGround(underfoot({ x, z, season: s.season }, false, player.stand(x, z)), s.season)),
     send: text => friends.tellAngel(text), ask: text => friends.askAngel(text), empty: () => putInHand(null), sound: ambience.forage, puff: snow.puff })
+  ropes = ropePlay({ s, player, trees: world?.nature.trunks, faces: world?.nature.rock.faces, friends: () => friends?.others ?? [], guest: () => !!friends && !friends.schedulesBlasts,
+    send: text => friends?.tellRope(text), ask: text => friends.askRope(text), gain: () => bag.buyFood(ropeId),
+    spend() {
+      bag.eatFood(ropeId)
+      putInHand(null)
+    } })
   s.pack = bag.pack
   finds = world && lostPlay({ s, player, bag, ground: world.terrain })
   tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
@@ -3226,7 +3263,7 @@ async function start() {
   friends = together({
     doing: () => doingNow({ hidden: document.hidden, mode: s.mode, dialog: modal.open && (['railMap', 'computer', 'phone'].find(kind => modal.classList.contains(kind)) ?? 'page'),
       page: phone.page, belt: belt.opened, menu: menuOpen(), fov: s.fov, lens: s.binoculars, moving: Math.hypot(player.velocity().x, player.velocity().z) > .3 }),
-    world, s, player, sledding: () => sledding, dialog, modal, icon, tell, startHost, travel, reduced, points,
+    world, s, player, sledding: () => sledding, ropes: () => ropes, dialog, modal, icon, tell, startHost, travel, reduced, points,
     onThrow: snow.receive,
     onPaint: (strokes, link) => spray?.receive(strokes, link),
     nextPaint: (link, own) => spray?.next(link, own),
@@ -3365,6 +3402,7 @@ async function start() {
     if (fishing.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if ((sledding.step(dt) || world?.powdery) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     ambience.sleds(sledding.sleds)
+    if ((ropes.step(dt) || world?.unrolling) && s.mode !== 'map') dirty = true
     if (world?.sloshing && s.mode === 'walk') dirty = true
     if (remedy.step(dt) && s.mode === 'walk') dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -3456,7 +3494,7 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys, treads, sledding)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys, treads, sledding, ropes)
       if (dirty) {
         const cat = syncDoor()
         syncAim(cat)
@@ -3505,6 +3543,7 @@ async function start() {
         toys: toys.status(),
         fishing: fishing.status(),
         sledding: sledding.status(),
+        ropes: ropes.status(),
         kitchen: kitchen.status(),
         tea: tea.status(),
         campfire: campfire.status(),
@@ -3592,10 +3631,11 @@ async function start() {
     )
   }
   const frame = (time) => {
+    // Asked for first, so that an error in one frame does not stop all the others.
+    requestAnimationFrame(frame)
     update(clamp((time - elapsed) / 1000, 0, 0.1))
     elapsed = time
     draw()
-    requestAnimationFrame(frame)
   }
   await world?.ready()
   elapsed = simTime

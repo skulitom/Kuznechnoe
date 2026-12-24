@@ -394,8 +394,8 @@ export function foodHand(id) {
   // The fingers close on the full pack.
   show(portions, false)
   let hand
-  if (kind === 'cord' || kind === 'handle') {
-    // The end of a rope, with whatever it pulls left behind, or a handle.
+  if (kind === 'cord' || kind === 'handle' || kind === 'coil') {
+    // The end of a rope, with whatever it pulls left behind, a handle, or a whole rope coiled up.
     hand = carryHand(true, about.item = cord())
     about.wrist = new T.Vector3(.039, -.023, .05)
   } else if (kind === 'ball' || kind === 'skewer' || kind === 'rod') {
@@ -419,7 +419,7 @@ export function foodHand(id) {
     about.level = plate && plated(id)
     about.wrist = plate ? new T.Vector3(.06, .028, .075) : new T.Vector3(.06, -.075, .024)
   }
-  if (!['skewer', 'grip', 'pinch', 'rod', 'fish', 'cord', 'handle'].includes(kind)) about.show = (left = portions, eating = false) => {
+  if (!['skewer', 'grip', 'pinch', 'rod', 'fish', 'cord', 'handle', 'coil'].includes(kind)) about.show = (left = portions, eating = false) => {
     show(left, eating || left < portions)
     model.visible = left > 0 || way !== 'bite'
   }
@@ -815,6 +815,10 @@ export function carryView(camera, ball) {
         // Held out low and flat, like a racket.
         group.position.set(h * camera.aspect * (.6 - .06 * narrow), h * (-.62 + .16 * narrow), -.5)
         group.quaternion.copy(ready ??= hanging([-.86, .16, .5], [-.5, -.34, -.8]))
+      } else if (kind === 'coil') {
+        // Held up a little, so that the turns can be seen.
+        group.position.set(h * camera.aspect * (.52 - .1 * narrow), h * (-.2 + .06 * narrow), -.62)
+        group.quaternion.setFromEuler(euler.set(.1, -.42, .1))
       } else if (kind === 'cord') {
         // Low beside the coat, where the rope goes back.
         group.position.set(h * camera.aspect * (.58 - .05 * narrow), h * (-.66 + .2 * narrow), -.43)

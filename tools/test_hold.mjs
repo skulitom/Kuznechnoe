@@ -165,7 +165,7 @@ test('the fingers close on whatever is held', t => {
   const loose = []
   for (const id of foodIds.filter(id => !isRest(id))) {
     const held = foodHand(id), { kind, portions } = held.userData
-    if (['skewer', 'rod', 'ball', 'cord', 'handle'].includes(kind) || id === 'samolyotik') continue
+    if (['skewer', 'rod', 'ball', 'cord', 'handle', 'coil'].includes(kind) || id === 'samolyotik') continue
     held.userData.show(portions)
     const gaps = spaces(held), thumb = gaps.pop(), touching = gaps.filter(gap => gap < .005).length
     // Under something small the last fingers curl up.

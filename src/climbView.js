@@ -8,9 +8,7 @@ import { openHand, sleeveView } from './wave.js'
 const { cos, max, min, sin, sqrt } = Math
 const held = color => new T.MeshLambertMaterial({ userData: { held: true }, color })
 
-// A right hand that hooks its fingers over an edge. The edge is the origin: the wall falls away
-// below it, towards -Y, and the ledge goes back towards -Z.
-function hookedHand() {
+function bareHand() {
   const hand = new T.Group(), skin = held(0xc88a67), nail = held(0xe5ab8b)
   const add = (geometry, material = skin) => {
     const mesh = new T.Mesh(geometry, material)
@@ -21,6 +19,13 @@ function hookedHand() {
     add(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p))), 16, radius, 10))
     for (const end of [points[0], points.at(-1)]) add(new T.SphereGeometry(radius, 10, 8)).position.set(...end)
   }
+  return { hand, add, bent, nail }
+}
+
+// A right hand that hooks its fingers over an edge. The edge is the origin: the wall falls away
+// below it, towards -Y, and the ledge goes back towards -Z.
+function hookedHand() {
+  const { hand, add, bent, nail } = bareHand()
   add(new T.CylinderGeometry(.039, .034, .07, 16)).position.set(0, -.112, .036)
   hand.children[0].scale.z = .74
   const palm = add(new RoundedBoxGeometry(.101, .098, .046, 3, .021))
@@ -35,6 +40,31 @@ function hookedHand() {
   }
   bent(.0165, [-.04, -.082, .024], [-.062, -.056, .018], [-.066, -.03, .016], [-.058, -.008, .017])
   hand.userData.wrist = new T.Vector3(0, -.14, .038)
+  return hand
+}
+
+// A right fist round a rope that hangs along Y. The palm is on its right, the fingers go round behind it.
+function ropeHand() {
+  const { hand, add, bent, nail } = bareHand()
+  const palm = add(new RoundedBoxGeometry(.036, .092, .08, 3, .017))
+  palm.position.set(.037, -.003, .012)
+  palm.rotation.y = .16
+  const wrist = add(new T.CylinderGeometry(.034, .038, .07, 16))
+  wrist.position.set(.047, -.05, .05)
+  wrist.rotation.set(.75, 0, .12)
+  wrist.scale.x = .76
+  for (const [y, radius, reach] of [[.036, .0127, .012], [.0125, .0135, .017], [-.0115, .0132, .015], [-.0345, .0114, .008]]) {
+    bent(radius, [.038, y, -.022], [.018, y + .001, -.034], [-.008, y, -.032], [-.025, y - .002, -.014], [-.022, y - .003, .006], [-.006, y - .003, reach])
+    const tip = add(new T.SphereGeometry(1, 12, 8), nail)
+    tip.scale.set(radius * .8, radius * .66, .003)
+    tip.position.set(-.008, y - .003, reach + radius - .002)
+  }
+  // The thumb closes over them.
+  bent(.0155, [.044, -.018, .04], [.034, .012, .047], [.014, .034, .044], [-.008, .04, .036])
+  const tip = add(new T.SphereGeometry(1, 12, 8), nail)
+  tip.scale.set(.012, .0105, .003)
+  tip.position.set(-.006, .042, .0505)
+  hand.userData.wrist = new T.Vector3(.05, -.066, .068)
   return hand
 }
 
@@ -59,14 +89,14 @@ export function climbView(scene) {
     return mesh
   }
   const arms = [-1, 1].map(side => {
-    const turn = new T.Group(), hook = hookedHand(), flat = flatHand(), { sleeve, jacket } = sleeveView(group, new T.Group(), .27)
-    turn.add(hook, flat)
+    const turn = new T.Group(), hook = hookedHand(), flat = flatHand(), fist = ropeHand(), { sleeve, jacket } = sleeveView(group, new T.Group(), .27)
+    turn.add(hook, flat, fist)
     turn.scale.x = side
     group.add(turn)
     jackets.push(jacket)
     // From the elbow towards the shoulder, along +Y.
     const upper = part(group, new T.CapsuleGeometry(.088, .3, 5, 16).translate(0, .15, 0), jacket)
-    return { side, turn, hook, flat, sleeve, upper }
+    return { side, turn, hook, flat, fist, sleeve, upper }
   })
   const legs = [-1, 1].map(side => {
     const thigh = part(group, new T.CapsuleGeometry(.1, .4, 5, 14).translate(0, .2, 0), navy), shin = part(group, new T.CapsuleGeometry(.082, .36, 5, 14).translate(0, .18, 0), navy)
@@ -129,11 +159,12 @@ export function climbView(scene) {
   function press({ x, y, z, rise, level, t }, eyes) {
     const flat = level ? T.MathUtils.smoothstep(t, .1, .32) : 0, gone = T.MathUtils.smoothstep(t, .46, .66)
     arms.forEach((arm, i) => {
-      const { side, turn, hook, flat: palm, sleeve, upper } = arm
+      const { side, turn, hook, flat: palm, fist, sleeve, upper } = arm
       for (const node of [turn, sleeve, upper]) node.visible = gone < 1
       if (gone === 1) return
       hook.visible = flat < .5
       palm.visible = !hook.visible
+      fist.visible = false
       shoulder.copy(eyes).addScaledVector(upright, -.33).addScaledVector(right, .2 * side).addScaledVector(out, .13)
       turn.position.set(x, y + rise[i] + .012 * flat, z).addScaledVector(right, .25 * side).addScaledVector(out, -.1 * flat)
       turn.position.lerp(way.copy(shoulder).addScaledVector(upright, -.6).addScaledVector(right, .06 * side), gone)
@@ -162,22 +193,23 @@ export function climbView(scene) {
     body.quaternion.setFromRotationMatrix(basis.makeBasis(right, upright, out))
     belt.quaternion.copy(body.quaternion)
     climb.limbs.forEach((limb, i) => {
-      const { side, hand, t, bare, left } = limb
+      const { side, hand, t, bare, left, cord } = limb
       if (hand) {
-        const arm = arms[i], open = t < .12 ? left : t < .8 || bare
-        arm.hook.visible = !open
-        arm.flat.visible = open
+        const arm = arms[i], open = t < .12 ? left : t < .8 || bare, palm = open ? arm.flat : cord ? arm.fist : arm.hook
+        for (const shape of [arm.hook, arm.flat, arm.fist]) shape.visible = shape === palm
         reach(limb, .07)
+        // A fist sits on top of its knot.
+        if (cord) end.addScaledVector(upright, .042)
         arm.turn.position.copy(end)
         shoulder.copy(eyes).addScaledVector(upright, -.33).addScaledVector(right, .2 * side).addScaledVector(out, .13)
         // The fingers point away from the shoulder.
         way.subVectors(end, shoulder)
-        const roll = max(-.5, min(.8, side * Math.atan2(way.dot(right), max(.1, way.y + .35)) * .55))
+        const roll = cord ? 0 : max(-.5, min(.8, side * Math.atan2(way.dot(right), max(.1, way.y + .35)) * .55))
         ahead.copy(upright).multiplyScalar(cos(roll)).addScaledVector(right, side * sin(roll))
         ahead.addScaledVector(away, -ahead.dot(away)).normalize()
         across.crossVectors(ahead, away)
         turned(arm.turn)
-        sleeved(arm, open ? arm.flat : arm.hook)
+        sleeved(arm, palm)
       } else {
         const { thigh, shin, boot } = legs[i - 2]
         reach(limb, .1)

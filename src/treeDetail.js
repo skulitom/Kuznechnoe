@@ -35,7 +35,8 @@ export function standingStem(base, species, i) {
   }
 }
 
-export function treeShape(type) {
+// `limbs` collects where each branch leaves the stem, bends and ends, in heights of the tree.
+export function treeShape(type, limbs) {
   const pine = type === 0,
     spruce = type === 1,
     birch = type === 2,
@@ -254,6 +255,7 @@ export function treeShape(type) {
       .add(radial(theta - 0.34, reach * 0.39, rise * (broad ? 0.43 : 0.14) - (spruce ? 0.026 : 0)))
     const tip = foot.clone().add(radial(theta, reach, rise))
     const r = radius(h) * (broad ? 0.56 : 0.26)
+    limbs?.push({ t: h, foot, knee, tip, r, dead: false })
     wood(foot, knee, r, r * 0.68, 5)
     wood(knee, tip, r * 0.7, r * 0.16)
     const tile = birch ? 1 : broad ? 2 : 0
@@ -280,6 +282,7 @@ export function treeShape(type) {
       angle = 2.34 * j
     const knot = a.clone().add(radial(angle, 0.012 + 0.014 * random(), random() * 0.013))
     const b = knot.clone().add(radial(angle + 0.52, 0.006 + 0.009 * random(), random() * 0.016))
+    limbs?.push({ t, foot: a, knee: knot, tip: b, r: 0.0029, dead: true })
     wood(a, knot, 0.0029, 0.0019)
     wood(knot, b, 0.0019, 0.00073)
   }
@@ -301,8 +304,9 @@ export function treeLimits({ base, species }, forestCount, planted, range, near 
   for (let i = 0; i < forestCount; i++) assign(i)
   planted.forEach((i, j) => {
     assign(i)
-    // A closed wood hides its own depth, so its trees can turn flat sooner.
-    if (near[j]) limits[i] = Math.round(limits[i] * near[j])
+    // A closed wood hides its own depth, so its trees can turn flat sooner, but not round somebody
+    // who sits in the crown.
+    if (near[j]) limits[i] = Math.max(Math.round(limits[i] * near[j]), Math.ceil(1.5 * base.getW(i)))
   })
   // Bushes and the crowns on modelled branches. A flat one turns to face the viewer,
   // which shows more the larger and the nearer it is.
@@ -742,3 +746,7 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
   update.shader = { ...solidTrees(foliageGLSL), uniforms }
   return update
 }
+
+// The branches of a kind from the lowest up, the same for every tree of the kind.
+const ladders = []
+export const treeLimbs = type => ladders[type] ??= (list => { treeShape(type, list); return list.sort((a, b) => a.t - b.t) })([])

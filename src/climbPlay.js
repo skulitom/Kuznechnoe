@@ -10,7 +10,7 @@ export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = 
   let breath = 0, silent = 0, shown = 1, from = null, asked = 0, below
   // `limb` is the hand or boot that has just arrived somewhere.
   function tell(kind, limb) {
-    if (kind === 'hold' || kind === 'foot') return sound(limb.pole ? 'rung' : limb.bark ? 'bark' : kind === 'hold' ? 'hold' : 'toe', s, .55 + .45 * random())
+    if (kind === 'hold' || kind === 'foot') return sound(limb.pole ? 'rung' : limb.cord ? 'cord' : limb.bark ? 'bark' : kind === 'hold' ? 'hold' : 'toe', s, .55 + .45 * random())
     moved()
     if (kind === 'grab') {
       sound('hold', s)
@@ -19,6 +19,8 @@ export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = 
         : tr('W — лезть, пробел с направлением — рывок, C — отпустить', 'W climbs, Space with a direction leaps, C lets go'), 6500, 2)
     } else if (kind === 'over') sound('heave', s)
     else if (kind === 'leap') sound('heave', s, .7)
+    else if (kind === 'kick') sound('kick', s, .7 + .3 * random())
+    else if (kind === 'hang') hint('hang', tr('Повисите в петле, пока руки не отдохнут', 'Hang in a loop of the rope until your arms have rested'), 3600, 2)
     else if (kind === 'weak') say(tr('На рывок сил уже нет', 'Your arms are too tired to leap'), 1800)
     else if (kind === 'spent') hint('spent', tr('Дайте рукам отдохнуть пару секунд', 'Give your arms a moment to rest'), 2400, 3)
     else if (kind === 'slip') sound('slip', s)
@@ -50,6 +52,7 @@ export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = 
     }
     let changed = false
     if (s.climb) {
+      if (s.climb.rope && s.climb.stuck > .6 && s.climb.lift < 0) hint('ropeEnd', tr('Верёвка кончилась. Дальше по скале или обратно наверх', 'This is the end of the rope. Climb on down the rock, or back up'), 3600, 3)
       if (s.arms < tired) {
         breath -= dt
         if (breath <= 0) {

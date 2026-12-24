@@ -10,7 +10,9 @@ import { fishView } from './fishView.js'
 import { rodId } from './fishPlan.js'
 import { heldItem } from './pocket.js'
 import { away, isSled } from './sledPlan.js'
+import { ropeView } from './ropeView.js'
 import { sledView } from './sledView.js'
+import { pineStems } from './undergrowth.js'
 import { cookView } from './cookView.js'
 import { crackerView } from './crackerView.js'
 import { sprayView } from './sprayView.js'
@@ -540,7 +542,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   walks.trim(plants.shrubs, 8)
   // No fern comes up where berries or mushrooms grow.
   const smallGrowth = smallPlaces()
-  const { refreshTrees, prepareSeasons, askViews, forgetViews, bushes, woods, stems, stand } = forest(
+  const { refreshTrees, prepareSeasons, askViews, forgetViews, bushes, woods, stems, climbs, stand } = forest(
     scene,
     new Uint16Array(trees),
     streams.shoreHeight,
@@ -860,7 +862,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     }
   }
   const tv = televisions(scene, camera), monitor = monitorGlass(scene), visitors = []
-  let showWave, showSore, showPoints, showSplash, showToys, showLines, showSled, showGrip, showClimb, stampWild, burned, drawnAt = 0, rush = 0
+  let showWave, showSore, showPoints, showSplash, showToys, showLines, showSled, showGrip, showClimb, showRopes, unrolling, stampWild, burned, drawnAt = 0, rush = 0
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   // What is seen at a spot on the screen, or in the middle of the view.
   function sight(at) {
@@ -874,7 +876,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding, ropes) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -959,6 +961,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     if (treads?.prints.length) showTreads ??= sandPrintView(scene, trodden)
     if (treads) showTreads?.(treads, climate.sunRay.value, Math.min(1, sun.intensity / 2.7))
     showAngels(state, angels, player, slot, time)
+    if (ropes?.hung.length) showRopes ??= ropeView(scene)
+    unrolling = showRopes?.(ropes.hung, camera.position, time)
     spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
     showThings(things, mode === 'walk' ? camera.position : null, time, state.season === 3)
@@ -1152,7 +1156,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const seen = paving = surfaces(scene)
   // Bedrock on a grid of its own, on top of the ground.
   const bedrock = [browSite, ...lovers.sites, ...lakeRock.sites, hillRock, schoolSite].map(site => site.box)
-  const rock = climbable([cliffRock, rockFloor, {
+  const rock = climbable([cliffRock, rockFloor, climbs, {
     near: (x, z) => bedrock.some(([west, north, east, south]) => x > west && x < east && z > north && z < south),
     faces(...box) {
       for (const { faces } of [churchBrow, lovers, lakeRock, { faces: bankFaces }]) faces(...box)
@@ -1184,11 +1188,15 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     nature: {
       brush, frozen: streams.frozen,
       round(x, z, visit) {
-        woods.each(x, z, .9, (a, b, tall) => visit(a, b, trunkRadius(tall)))
+        const trunk = (a, b, tall) => visit(a, b, trunkRadius(tall))
+        woods.each(x, z, .9, trunk)
+        climbs.planted(x, z, .9, trunk)
         lying.solid(x, z, visit)
       },
       rests: lying.seats,
       rock,
+      treeAt: climbs.treeAt,
+      trunks: (x, z, reach) => climbs.trunks(x, z, reach).concat(pineStems.filter(p => Math.hypot(p[0] - x, p[1] - z) < reach).map(([x, z, foot, r]) => ({ x, z, foot, r }))),
       brook: streams.nearest,
       beneath(x, z) {
         const level = soil(x, z), found = lying.beneath(x, z, level)
@@ -1218,6 +1226,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     },
     splash: event => (showSplash ??= splashView(scene, reduced)).add(event),
     get splashing() { return !!showSplash?.moving(drawnAt) },
+    // A rope is still falling down a cliff.
+    get unrolling() { return !!unrolling },
     get sloshing() { return flow.lively },
     resize,
     ready,
