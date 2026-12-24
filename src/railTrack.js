@@ -268,16 +268,27 @@ function detailCells(scene, Batch, assets, cells) {
   }
 }
 
+const widths = [-halfBed, -1.42, 1.42, halfBed]
+// The stones along the edge lie on the ground here and halfway to the next sections.
+export function bedSection(points, i, H) {
+  const p = points[i], edge = (p, w) => H(p.x + p.nx * w, p.z + p.nz * w)
+  return widths.map(w => {
+    const x = p.x + p.nx * w, z = p.z + p.nz * w
+    if (Math.abs(w) < halfBed) return [x, p.y, z]
+    const h = edge(p, w)
+    let rise = 0
+    for (const q of [points[i - 1], points[i + 1]]) if (q)
+      rise = Math.max(rise, H((x + q.x + q.nx * w) / 2, (z + q.z + q.nz * w) / 2) - (h + edge(q, w)) / 2)
+    return [x, h + .033 + rise, z]
+  })
+}
+
 export function trackNetwork({ scene, Batch, assets, rails, beds, H, stone }) {
   const cells = new Map(), ground = new Map()
-  const widths = [-halfBed, -1.42, 1.42, halfBed]
   for (const { points, concrete } of trackRuns(rails, beds, H)) {
     let prev
-    for (const p of points) {
-      const section = widths.map(w => {
-        const x = p.x + p.nx * w, z = p.z + p.nz * w
-        return [x, Math.abs(w) > 1.42 ? H(x,z) + .033 : p.y, z]
-      })
+    for (const [i, p] of points.entries()) {
+      const section = bedSection(points, i, H)
       if (prev) {
         const { p: a, section: last } = prev
         for (let j = 1; j < 4; j++) {
