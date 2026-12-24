@@ -391,6 +391,64 @@ def leaf_walk():
             p.context.browser.close()
 
 
+def popper_walk():
+    """A computer and a phone pop a party popper at each other, and the paper stays on the friend."""
+    pages = []
+    popped = lambda page: state(page)['poppers']['popped']
+    try:
+        host = open_game(base + '?season=winter&time=evening&sky=clear#walk=61.12224616,29.88216738,0,3,60', motion='no-preference', bag='{"food":{"hlopushka":2}}')
+        pages.append(host)
+        host.click('#together')
+        host.click('#hostWalk')
+        host.wait_for_selector('#inviteLink')
+        link = host.input_value('#inviteLink')
+        host.click('#dismiss')
+        guest = open_game(link, True, motion='no-preference', bag='{"food":{"hlopushka":1}}')
+        pages.append(guest)
+        guest.locator('#joinWalk').tap()
+        for p in pages:
+            until(p, "t.players?.length===1")
+        # Face to face on the snow, two and a half metres apart.
+        guest.evaluate("location.hash='walk=61.12226861,29.88216738,180,3,60'")
+        until(host, "Math.hypot(t.players[0].x-s.x,t.players[0].z-s.z)<3")
+        host.keyboard.press('2')
+        until(host, "s.food.held==='hlopushka'")
+        guest.locator('#bagButton').tap()
+        guest.locator('#belt [data-item=hlopushka]').tap()
+        until(guest, "s.food.held==='hlopushka'")
+        for p in pages:
+            until(p, "t.players[0].food==='hlopushka'")
+        host.mouse.click(560, 340)
+        until(host, "s.poppers.popped===1")
+        until(guest, "s.poppers.popped===1")
+        guest.wait_for_timeout(250)
+        shot(guest, 'popper-friend')
+        until(host, "s.poppers.dusted>3")
+        guest.touchscreen.tap(195, 330)
+        until(guest, "s.poppers.popped===2")
+        until(host, "s.poppers.popped===2")
+        host.wait_for_timeout(250)
+        shot(host, 'popper-phone')
+        until(guest, "s.poppers.dusted>3")
+        # The last one leaves the empty tube, and the friend sees that too.
+        until(guest, "s.food.held==='rest-hlopushka'")
+        until(host, "t.players[0].food==='rest-hlopushka'")
+        until(host, "s.food.held==='hlopushka'&&s.food.bag.hlopushka===1")
+        assert popped(host) == popped(guest) == 2
+        assert not errors, errors
+        print('Party poppers passed', flush=True)
+    except Exception:
+        for i, p in enumerate(pages):
+            shot(p, 'popper-failure-' + str(i))
+            now = state(p)
+            print(i, now['poppers'], now['food'], str(now['together'])[:900], flush=True)
+        print(errors, flush=True)
+        raise
+    finally:
+        for p in pages:
+            p.context.browser.close()
+
+
 def sledding_walk():
     """Ride down a hill on one sled, and then in a train, on a computer and a phone."""
     pages = []
@@ -603,6 +661,9 @@ with sync_playwright() as pw:
         sys.exit(0)
     if '--leaf' in sys.argv:
         leaf_walk()
+        sys.exit(0)
+    if '--poppers' in sys.argv:
+        popper_walk()
         sys.exit(0)
     if '--sledding' in sys.argv:
         sledding_walk()

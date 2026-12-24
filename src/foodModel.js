@@ -14,6 +14,8 @@ import { isSkewer } from './firePlan.js'
 import { onSkewer } from './skewerModel.js'
 import { lostModels } from './lostModel.js'
 import { toyModels } from './toyModel.js'
+import { popperModel } from './popperModel.js'
+import { popperId } from './popperPlan.js'
 import { mushroomModel } from './mushroomModel.js'
 import { isMushroom } from './mushroomPlan.js'
 import { partModel } from './partModel.js'
@@ -498,6 +500,7 @@ export function foodModel(id) {
   if (of) return emptied(of, kind)
   if (lostModels[id]) return lostModels[id]()
   if (toyModels[id]) return toyModels[id]()
+  if (id === popperId) return popperModel()
   if (isMushroom(id)) return mushroomModel(id)
   if (isPart(id)) return partModel(id)
   if (isFish(id)) return fishModel(id)
@@ -646,6 +649,11 @@ export function foodModel(id) {
 // crumpled wrapper with its print, a core or a strip of peel.
 function emptied(id, kind) {
   const show = () => {}, group = new T.Group(), hold = ['ball'], lips = new T.Vector3()
+  if (kind === 'tube') {
+    const spent = popperModel()
+    spent.show(0)
+    return { ...spent, show }
+  }
   if (kind === 'core') {
     const apple = id === 'aport' ? 0xb3352c : 0x86a83c, flesh = 0xeadfae
     group.add(new T.Mesh(merge([

@@ -32,11 +32,11 @@ function thrower({ season = 3, wall = () => false, lake = () => null, rooms, red
   return { bag, s, player, heard, sent, spent, play, run, hold, sounds: () => heard.map(([kind]) => kind) }
 }
 
-test('the till offers both firecrackers beside the rockets and sparklers', () => {
-  assert.deepEqual(sunPacks, ['petards', 'owls', 'rockets', 'sparklers'])
+test('the till offers party poppers and both firecrackers beside the rockets and sparklers', () => {
+  assert.deepEqual(sunPacks, ['poppers', 'petards', 'owls', 'rockets', 'sparklers'])
   const offers = new Set(), order = []
   const d = 3.9
-  for (let u = 3.3; u < 6.4; u += .05) {
+  for (let u = 3.1; u < 6.4; u += .05) {
     const [x, z] = shopPoint((crackerStand.x + rocketStand.x) / 2, -d)
     const [tx, tz] = shopPoint(u, -crackerStand.d)
     const s = { mode: 'walk', x, z, yaw: Math.atan2(x - tx, z - tz), pitch: .3, sunUpper: true, jump: 0, sunDoors: [] }
@@ -293,7 +293,7 @@ test('the view shakes briefly close by and never with reduced motion', () => {
 })
 
 test('every sound starts cleanly, ends in silence and stays below full scale', () => {
-  assert.deepEqual([...crackerSounds].sort(), ['boom', 'boomInside', 'depth', 'drop', 'lighter', 'plunk', 'pop', 'popInside', 'strike', 'toss'])
+  assert.deepEqual([...crackerSounds].sort(), ['boom', 'boomInside', 'depth', 'drop', 'lighter', 'plunk', 'pop', 'popInside', 'popper', 'popperInside', 'strike', 'toss'])
   for (const kind of crackerSounds) {
     const noise = crackerNoise(kind)
     const wave = noise.samples ?? noise

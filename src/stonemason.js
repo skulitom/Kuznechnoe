@@ -18,22 +18,12 @@ function figure(bytes) {
   const pts = new Int16Array(bytes, 4, 3 * n)
   const tris = new Uint16Array(bytes, 4 + 6 * n, (bytes.byteLength - 4 - 7 * n) / 2)
   const shade = new Uint8Array(bytes, bytes.byteLength - n, n)
-  geo.setAttribute(
-    'position',
-    new T.Float32BufferAttribute(
-      Float32Array.from(pts, (x) => x * 0.0001),
-      3,
-    ),
-  )
+  const at = new Float32Array(3 * n), grey = new Uint8Array(3 * n)
+  for (let i = 0; i < 3 * n; i++) at[i] = pts[i] * 0.0001
+  for (let i = 0, k = 0; i < n; i++) grey[k++] = grey[k++] = grey[k++] = shade[i]
+  geo.setAttribute('position', new T.BufferAttribute(at, 3))
   geo.setIndex(new T.BufferAttribute(tris, 1))
-  geo.setAttribute(
-    'color',
-    new T.BufferAttribute(
-      Uint8Array.from({ length: n * 3 }, (_, i) => shade[Math.floor(i / 3)]),
-      3,
-      true,
-    ),
-  )
+  geo.setAttribute('color', new T.BufferAttribute(grey, 3, true))
   indexedNormals(geo)
   return geo
 }

@@ -80,7 +80,8 @@ test('they take one place in the bag, and friends can throw them to each other',
     assert.ok(isThing(id) && food(id).ask.every(Boolean) && foodItem(id, bag).use.length > 10, id)
     assert.equal(readThing(writeThing({ x: 1186, y: 28, z: 113, k: id, r: 1, a: 1, s: 5 }))?.k, id)
   }
-  assert.ok(foodIds.slice(-partIds.length).every(isPart), 'after everything that older saves know')
+  const first = foodIds.indexOf(partIds[0])
+  assert.ok(foodIds.slice(first, first + partIds.length).every(isPart) && first > foodIds.indexOf('sanki'), 'after everything that older saves know')
 })
 
 test('the shapes lie flat, fit the hand and stay cheap', () => {

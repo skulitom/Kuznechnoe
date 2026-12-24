@@ -13,6 +13,7 @@ import { away, isSled } from './sledPlan.js'
 import { sledView } from './sledView.js'
 import { cookView } from './cookView.js'
 import { crackerView } from './crackerView.js'
+import { popperView } from './popperView.js'
 import { sprayView } from './sprayView.js'
 import { drawUrns } from './binModel.js'
 import { notesView } from './notes.js'
@@ -805,7 +806,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
   const showThings = thingView(scene, reduced), showCooking = cookView(scene, reduced)
-  const showCrackers = crackerView(scene, reduced)
+  const showCrackers = crackerView(scene, reduced), showConfetti = popperView(scene, reduced)
   campLogs(scene, floor, season)
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
   // From here on, the glow of the lamps, the snow and the rooms are not part of the weather outside.
@@ -876,7 +877,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding, poppers) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -965,6 +966,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     showThings(things, mode === 'walk' ? camera.position : null, time, state.season === 3)
     showCooking(state.pot, others, mode === 'walk' ? camera.position : null, time, state.season)
     showCrackers(crackers, state)
+    showConfetti(poppers)
     if (state.wave) showWave ??= waveView(camera)
     showWave?.(state.wave)
     const nursed = mode === 'walk' && !at && !cats.petting && !state.binoculars && soreness(state) > 1 && state

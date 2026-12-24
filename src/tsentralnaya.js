@@ -7,6 +7,7 @@ import { silicate, silicateTile } from './restHouse.js'
 import { slate, slateRun, slateWidth } from './fireStation.js'
 import { windowPanes } from './windowPanes.js'
 import { entry as groceryEntry } from './gastronomPlan.js'
+import { roofSnow } from './roofSnow.js'
 import {
   hotel, hotelPath, hotelStep, hotelTrees, serviceHouse, serviceTrees, vergePost,
   annex, attic, beds, cornerShops, cornerTrees, crates, drive, everest, everestDoor, everestRoof, everestWindows, fieldWall, fruitTrees,
@@ -796,11 +797,7 @@ export function tsentralnaya({
   }
   const roof = sheets.finish(scene, slate(surface), {}, true)
   roof.name = 'Tsentralnaya roofs'
-  roof.material.onBeforeCompile = shader => {
-    shader.uniforms.season = season
-    shader.fragmentShader = 'uniform vec3 season;\n' + shader.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.77,.79),season.z*.93);')
-  }
+  roofSnow(roof.material, season)
   const glazing = panes.finish(scene, atlas)
   glazing.name = 'Tsentralnaya windows'
   glazing.geometry.setAttribute('room', new T.Float32BufferAttribute(rooms, 3))
