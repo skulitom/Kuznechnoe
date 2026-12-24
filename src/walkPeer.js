@@ -46,7 +46,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
         if (part) l.push([link.id, part.a, part.n, part.s, part.m.map(text => {
           if (!place.has(text)) place.set(text, words.push(text) - 1)
           return place.get(text)
-        })])
+        }), ...part.again ? [1] : []])
       }
       if (l.length) server.send(host ? all : pass.id, { type: 'PLAY', l, m: words })
       if (dirty.size) plan()
@@ -70,7 +70,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
         dirty.add(link)
         plan()
       },
-      ask: (link, c = 'ask') => say(link, c),
+      ask: link => say(link, 'ask'),
       left: link => dirty.delete(link),
       end(link) {
         const part = link.take()
@@ -94,7 +94,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
           if (!link.more) break
         }
       },
-      ask: (_, c = 'ask') => say({ c }),
+      ask: () => say({ c: 'ask' }),
       // It fell silent, or there is a better one.
       left: () => setTimeout(() => conn.close(), 250 / speed),
       end(link) {
@@ -110,8 +110,6 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
   function control(link, c, road) {
     if (c === 'ask') {
       if (host || link.road === road) link.answer()
-    } else if (c === 'again') {
-      if (link.road === road) link.resend()
     } else if (c === 'end') {
       over.add(link.id)
       link.close(true)
@@ -175,7 +173,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
         const link = Array.isArray(part) && links.get(part[0])
         if (!link || !Array.isArray(part[4])) continue
         follow(link, part[2], road)
-        link.hear({ a: part[1], s: part[3], m: part[4].map(i => m[i]) })
+        link.hear({ a: part[1], s: part[3], m: part[4].map(i => m[i]), again: part[5] })
       }
       return
     }
@@ -299,6 +297,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     } else if (mayBeDirect && inner?.open && road?.kind !== 'direct' && now >= link.directAt) tryDirect(link, now)
 
     const need = quiet(link)
+    if (!need) link.asking = 0
     const wait = 1800 / speed
     if (need && (road || link.open || now - link.begun > wait || !mayBeDirect || link.metadata.slot)) {
       if (!stopHearing) hearAll()
@@ -419,7 +418,11 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     ready(server) {
       if (host) prepare(server, all, { visit })
       // What was said while it was away went nowhere.
-      for (const link of links.values()) if (link.road?.server === server) link.resend()
+      for (const link of links.values()) {
+        if (link.road?.server === server) link.resend()
+        // It may be another network now, without the VPN that was in the way.
+        if (!link.attempt) link.directAt = Math.min(link.directAt, Date.now() + 1500 / speed)
+      }
       if (!mayBeDirect) opened()
     },
     lost: () => !mayBeDirect && line.list.every(s => s.down) && noWay(),

@@ -7,7 +7,14 @@ async function upToDate() {
   return packedPictures(await usedParts(16).catch(error => console.warn('The town could not be built to look at its walls:', error)))
 }
 
-export default defineConfig(async ({ command }) => {
+// In one piece our script would be compiled and run only after its last byte. Cut at these
+// places, each part is compiled and run while the next ones are still on their way. A part
+// takes along whatever it needs that no part before it has. What is imported on demand has to
+// stay out of them, because they all run at the start, and PeerJS probes WebRTC when it runs.
+export const parts = { three: /node_modules.three/, food: /src.foodModel\.js/, homes: /src.residences\.js/, model: /src.model\.js/, world: /src.world\.js/ }
+const groups = Object.entries(parts).map(([name, test], i) => ({ name, test, priority: 9 - i }))
+
+export default defineConfig(async ({ command, mode }) => {
   const packed = command === 'build' ? await upToDate() : []
   return {
     define: { 'import.meta.env.AVIF': JSON.stringify(packed) },
@@ -26,7 +33,14 @@ export default defineConfig(async ({ command }) => {
         await markFiles(dir, firstFiles(packed))
       },
     }],
-    // Keep the offline editions self-contained while delaying module evaluation.
-    build: { chunkSizeWarningLimit: 850, rolldownOptions: { output: { codeSplitting: false } } },
+    // The offline edition for friends is a single file, made from a single script.
+    // Most functions run before the first picture. The first line asks the browser to
+    // compile all of them in the background, and not one by one in the way of the page.
+    build: {
+      cssCodeSplit: false, chunkSizeWarningLimit: 850,
+      rolldownOptions: { output: { codeSplitting: mode !== 'friends' && { groups }, postBanner: '//# allFunctionsCalledOnLoad' } },
+      // Otherwise a list of what the imports on demand need would stand before that line.
+      modulePreload: { resolveDependencies: (_, files, { hostType }) => hostType === 'html' ? files : [] },
+    },
   }
 })

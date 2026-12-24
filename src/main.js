@@ -1018,7 +1018,7 @@ function openLocation() {
 function travel({ x, z, yaw, pitch, upper, roof, stairStep: step, y, fov, autoLens, flashlight }, capture = false) {
   leave()
   Object.assign(s, { x, z, yaw })
-  startWalk(null, capture, upper, roof, step ?? (inStairs(x, z) ? stairFromHeight(x, z, y) : 0))
+  startWalk(null, capture, upper, roof && (y ?? true), step ?? (inStairs(x, z) ? stairFromHeight(x, z, y) : 0))
   if (pitch != null) s.pitch = pitch
   if (fov && !autoLens) Object.assign(s, { fov, autoLens: false })
   if (flashlight) {
@@ -1066,7 +1066,7 @@ function startWalk(p, capture = true, upper = false, roof = false, step = 0) {
   s.mode = 'walk'
   stood = null
   outing?.land()
-  if (roof) player.standOnRoof()
+  if (roof) player.standOnRoof(roof)
   player.refreshWater()
   // A photo stop can open on its measured lens. Leave a wider field on
   // portrait screens and retain the normal zoom range once walking.
@@ -1085,7 +1085,7 @@ function startWalk(p, capture = true, upper = false, roof = false, step = 0) {
 // Everything needed to put the walker back on the same spot.
 const standing = () => ({
   x: s.x, z: s.z, yaw: s.yaw, pitch: s.pitch,
-  upper: s.sunUpper, roof: player.onRoof, stairStep: s.stairStep,
+  upper: s.sunUpper, roof: player.onRoof, y: player.surface(s.x, s.z), stairStep: s.stairStep,
   fov: s.binoculars?.fov ?? s.fov, autoLens: s.binoculars?.autoLens ?? s.autoLens, flashlight: s.flashlight,
 })
 // What Back would step out of, from the view up to the window on top of it.

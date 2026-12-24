@@ -161,6 +161,7 @@ import { catPaths } from './catPaths.js'
 import { solidHouses } from './solidHouses.js'
 import { skipEmpty, skipHidden, skipStill } from './stillScene.js'
 import { orderDrawing } from './drawOrder.js'
+import { drawAgain } from './sameAgain.js'
 import { foodPhotos } from './foodModel.js'
 import { flow } from './liquid.js'
 import { ledgeBlocks, schoolSite } from './schoolLedges.js'
@@ -176,7 +177,7 @@ import { farHills } from './farHills.js'
 import { byTower, gradeTower } from './waterTowerPlan.js'
 import { gradePowerHouse } from './powerHousePlan.js'
 import { outcrop } from './outcrop.js'
-import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
+import { sampler, sky, turf, forest, inTown, water, clamp, verges } from './landscape.js'
 import { town, mix, dist, paintWith } from './model.js'
 import { paintShop } from './paintShop.js'
 
@@ -397,7 +398,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // Without the workers the page paints from all of these photographs itself.
   await sources.ready()
   if (alone) await townImages.ready()
-  assets.stonemason = await statue
+  assets.stonemason = statue
   await progress.stage('town')
   await painting?.ready()
   const works = approaches(data, H),
@@ -495,14 +496,16 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   function exposed(x, z) {
     const i = 4 * (Math.round((x + 2800) / 4) + 1401 * Math.round((z + 2800) / 4))
     return (
-      ridgeOpening(data, easternTracks, x, z) || crags.bare(x, z) || byTower(x, z) ||
-      onHospital(x, z, 1.3) || onRestHouse(x, z, 0.4) ||
-      onFireStation(x, z, 1.3) || fireStationPlot(x, z) ||
-      onCorner(x, z, 1.3) || cornerPlot(x, z) || onPineRoad(x, z, 0.5) || onSouthRoad(x, z, 0.4) || farmClearing(x, z) || onMilka(x, z, 0.5) ||
-      wetland?.bare(x, z) || bog.opening(x, z) || hikeClearing(x, z) || loversClearing(x, z) || lakeRock.clearing(x, z, 0.5) ||
-      streams.inside(x, z, 1.05) ||
       mask[i + 1] > 58 ||
-      mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 118
+      (mask[i] > 166 && mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 118) ||
+      crags.bare(x, z) || bog.opening(x, z) || hikeClearing(x, z) || lakeRock.clearing(x, z, 0.5) ||
+      streams.inside(x, z, 1.05) ||
+      inTown(x, z) && (
+        ridgeOpening(data, easternTracks, x, z) || byTower(x, z) || loversClearing(x, z) || wetland?.bare(x, z) ||
+        onHospital(x, z, 1.3) || onRestHouse(x, z, 0.4) ||
+        onFireStation(x, z, 1.3) || fireStationPlot(x, z) ||
+        onCorner(x, z, 1.3) || cornerPlot(x, z) || onPineRoad(x, z, 0.5) || onSouthRoad(x, z, 0.4) || farmClearing(x, z) || onMilka(x, z, 0.5)
+      )
     )
   }
   // The ground itself, and the ground with the trunks and boulders that lie on it.
@@ -531,7 +534,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     }
     rows.length = kept
   }
-  for (const rows of [plants.grass, plants.meadow, plants.flowers]) keepDry(rows)
+  // Grass and flowers still get their turn, once all of them are there.
   keepDry(plants.shrubs, 8)
   const greens = growth.ponds
   sow(greens.shrubs, plants.shrubs)
@@ -838,6 +841,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     shopLamps.added(object)
   })
   orderDrawing(renderer)
+  drawAgain(renderer)
   gather()
   await rest()
   const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw), solidHouses(data.buildings, H))

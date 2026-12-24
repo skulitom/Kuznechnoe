@@ -1,5 +1,6 @@
 import { shopFloor } from './shopFloor.js'
 import { sampler } from './paving.js'
+import { bySquares } from './patches.js'
 
 // The Milka farm at Zaozyornaya 1: a café with a small museum of old Karelia
 // in a dark red gambrel house, an older plank house beside it and a yard on
@@ -123,8 +124,8 @@ const turned = ({ x: X, z: Z, angle: a }, x, z) => {
 export const farmClearing = (x, z) => nearFarm(x, z) && !outside(clearing, x, z)
 
 // Where nothing may sprout: the houses, the decks and the trodden sand.
-export function onMilka(x, z, pad = 0) {
-  if (!nearFarm(x, z)) return false
+export const onMilka = (x, z, pad = 0) => nearFarm(x, z) && onFarm(x, z, pad)
+const onFarm = bySquares((x, z, pad) => {
   const a = x - corner[0], b = z - corner[1], c = Math.cos(angle), s = Math.sin(angle)
   const u = c * a + s * b, d = s * a - c * b
   if (box(u, d, { left: plankHouse.left, right: 7.3, front: 0, back: long }, pad) || box(u, d, { left: -0.1, right: 7.3, front: long, back: long + veranda.far }, pad)) return true
@@ -140,7 +141,7 @@ export function onMilka(x, z, pad = 0) {
     const t = Math.max(0, Math.min(1, ((x - A) * dx + (z - B) * dz) / (dx * dx + dz * dz)))
     return Math.hypot(x - A - t * dx, z - B - t * dz) < width / 2 + pad
   }))
-}
+})
 
 // The survey is smooth, so the hill runs through the floor of the café. Cut
 // the shelf that the houses, the veranda and the yard door stand on, and two
