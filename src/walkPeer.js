@@ -260,6 +260,11 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
     links.set(k, link)
     if (!host) link.on('open', () => line.list.forEach(s => prepare(s, pass.id, { k })))
     link.on('ended', () => {
+      // The host may have heard me and let me in, although their answer has not come yet.
+      if (!host && !link.visit) {
+        link.attempt?.road.end(link)
+        link.askedAt?.forEach((_, server) => roadOf(server).say(link, 'end'))
+      }
       link.attempt?.conn.close()
       links.delete(k)
       over.add(k)
