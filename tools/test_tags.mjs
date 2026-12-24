@@ -110,6 +110,8 @@ test('a tag is left out of lakes and out of the way of a pointing finger', () =>
 
 test('somebody who hides has no tag and no words over the head', () => {
   const { tag, step, avatar } = friend({ z: -12 })
+  // The picture is drawn anew for that, also where nothing else moves.
+  assert.deepEqual([step(), step({}, { gone: true }), step({}, { gone: true }), step(), step()], [false, true, false, true, false])
   tag.say(['Не ищите меня'])
   const sprites = () => avatar.root.children.filter(o => o.isSprite)
   step()

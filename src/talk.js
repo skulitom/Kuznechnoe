@@ -8,13 +8,16 @@ import './talk.css'
 // Talking on a walk: a list of ready phrases, a field for one's own words, and what the others say.
 const { abs, hypot, max, min } = Math
 const patience = 9 // seconds until an unused list goes away
+const pause = .7 // seconds between two letters, at the most
 const most = 3 // lines at the top
 const dark = () => document.body.classList.contains('clean')
+// What lies over the view. Nobody can read words behind it.
+const panes = '#walkFriend, #talkPanel, #status, nav, #tools, #controls, #joystick, #jump, #belt, #shopDoor, #bottom'
 
 export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, number, tagOf, me, send, sound, letGo, lockMouse, invalidate }) {
   const app = hud.parentNode, status = document.getElementById('status')
   // Either '', 'list' or 'field'.
-  let open = '', unused = 0, locked = false
+  let open = '', unused = 0, locked = false, deaf = 0
   const allowed = allowance()
   // What each friend has said lately, and the lines at the top.
   const said = new Map()
@@ -49,6 +52,11 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
     show(open)
   }
   function show(what) {
+    // Nobody can choose or write in what they do not see.
+    if (what && dark()) {
+      document.body.classList.remove('clean')
+      invalidate()
+    }
     open = what
     unused = 0
     panel.hidden = !open
@@ -119,6 +127,13 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
     close()
     lockMouse()
   })
+  // Whoever is writing when the last friend leaves goes on for a moment, and that must not move the game.
+  window.addEventListener('keydown', e => {
+    if (deaf <= 0) return
+    if (!e.repeat) deaf = pause
+    e.preventDefault()
+    e.stopImmediatePropagation()
+  }, true)
   // A press on the view only puts the field away.
   window.addEventListener('pointerdown', e => {
     if (open !== 'field' || e.target.tagName !== 'CANVAS') return
@@ -128,13 +143,12 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
     e.stopPropagation()
   }, true)
 
-  // The lines hang right below whatever the game itself says.
+  // The lines hang right below whatever the game itself says, and clear of the friends' arrows and the list.
   function place() {
     if (!lines.length) return
-    const top = parseFloat(getComputedStyle(status).top) || 0
-    const { left } = heard.getBoundingClientRect(), taken = open && panel.getBoundingClientRect()
-    let y = status.hidden ? top : status.getBoundingClientRect().bottom + 6
-    if (taken && taken.right > left && taken.bottom > y) y = taken.bottom + 6
+    const { left } = heard.getBoundingClientRect()
+    let y = status.hidden ? parseFloat(getComputedStyle(status).top) || 0 : status.getBoundingClientRect().bottom + 6
+    for (const { right, bottom } of [hud.getBoundingClientRect(), panel.getBoundingClientRect()]) if (right > left && bottom > y) y = bottom + 6
     heard.style.setProperty('--under', y + 'px')
   }
   const moved = new MutationObserver(place)
@@ -158,23 +172,34 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
     where.textContent = way && wayName(way)
     what.textContent = words
     node.append(who, ' ', where, ' ', what)
-    lines.push({ slot, words, node, where, left, way })
+    lines.push({ slot, words, node, where, left, way, over: false })
     heard.append(node)
-    while (lines.length > most) lines.shift().node.remove()
+    // A page in the background clears nothing away.
+    while (lines.length > 3 * most) lines.shift().node.remove()
     place()
   }
   function receive(text, slot) {
     const words = readWords(text), p = others.find(o => o.slot === slot)
     if (!p || !words) return
-    const friend = said.get(slot) ?? { words: [], over: false, other: 0, asked: 0, clear: false }
+    const friend = said.get(slot) ?? { words: [], over: false, other: 0, clear: false, lift: 0 }
     friend.words = [...friend.words.filter(w => w.words !== words).slice(-1), { words, left: readingTime(words) }]
-    friend.asked = 0
+    // How much room new words take is known once they are drawn, so they are looked at twice.
+    Object.assign(friend, { fresh: 2, asked: 0, aside: false })
     said.set(slot, friend)
     add({ slot, words, left: readingTime(words) })
     // From where they are, or from nowhere if they hide. Even far away it is heard.
     const near = p.hid ? 0 : min(1, 6 / max(.1, hypot(p.x - s.x, p.z - s.z)))
     sound({ x: s.x + (p.x - s.x) * near, z: s.z + (p.z - s.z) * near })
     invalidate()
+  }
+  // Whether the buttons, or what somebody else says, lie over the words of a friend.
+  function covered(slot, x, y, { width, height }) {
+    const hits = pane => {
+      const { left, right, top, bottom } = pane.getBoundingClientRect()
+      // The empty rim may go under.
+      return right > left && left < x + width / 2 - 10 && right > x - width / 2 + 10 && top < y && bottom > y - height
+    }
+    return [...app.querySelectorAll(panes)].some(hits) || lines.some(line => line.slot !== slot && !line.over) && hits(heard)
   }
   // Whether the words can be read over the friend's own head.
   function overhead(p, friend, dt, feet) {
@@ -186,27 +211,35 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
     if (top.x < size.width / 2 + 4 || top.x > innerWidth - size.width / 2 - 4 || top.y < size.height + 4) return false
     // Asking what stands in between draws a small picture, so not every time.
     if ((friend.asked -= dt) < 0) {
-      friend.asked = .6
+      if (friend.fresh) friend.fresh--
+      friend.asked = friend.fresh ? 0 : .6
       friend.clear = sight(look).distance > far - max(.6, .05 * far)
+      // Once there was no room for them, words stay at the top, or one would have to look for them again.
+      const y = top.y - friend.lift
+      if (!friend.fresh) friend.aside ||= y < size.height + 4 || covered(p.slot, top.x, y, size)
     }
-    return friend.clear
+    return friend.clear && !friend.aside
   }
 
   // When friends stand together, the words of the nearest hang lowest and the others above them.
   function stack() {
     const taken = []
-    for (const [slot, { top }] of [...said].filter(([, f]) => f.over && f.top).sort((a, b) => a[1].far - b[1].far)) {
-      const tag = tagOf(slot), { width, height } = tag.size
+    for (const [slot, friend] of [...said].filter(([, f]) => f.over && f.top).sort((a, b) => a[1].far - b[1].far)) {
+      const tag = tagOf(slot), { width, height } = tag.size, { top } = friend
       let y = top.y
       for (const other of taken) if (abs(other.x - top.x) < (other.width + width) / 2 + 5 && y > other.y - other.height - 5 && y - height < other.y + 5) y = other.y - other.height - 5
-      tag.raise(top.y - y)
+      tag.raise(friend.lift = top.y - y)
       taken.push({ x: top.x, y, width, height })
       taken.sort((a, b) => b.y - a.y)
     }
   }
   function step(dt, feet) {
     here = feet
-    if (open && s.mode !== 'walk') close()
+    deaf -= dt
+    if (open && (s.mode !== 'walk' || !others.length)) {
+      if (open === 'field') deaf = pause
+      close()
+    }
     if (open === 'list' && (unused += dt) > patience) close()
     // Nothing is missed while a page covers the view.
     const age = modal.open ? 0 : dt
@@ -221,35 +254,32 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
           friend.over = over
           friend.other = 0
         }
-        friend.shown = true
+        friend.shown = !friend.fresh
       }
       tagOf(slot).say(p && friend.over ? friend.words.map(w => w.words) : [])
       if (!p || !friend.words.length) said.delete(slot)
     }
     if (said.size) stack()
+    let news = false
     for (const line of lines) {
       line.left -= age
-      const way = wayTo(line.slot)
+      const way = wayTo(line.slot), over = !!said.get(line.slot)?.over
       if (line.way !== way) line.where.textContent = (line.way = way) && wayName(way)
-      line.node.classList.toggle('over', !!said.get(line.slot)?.over)
-      if (line.left < 0) line.node.remove()
+      if (line.over === over) continue
+      line.node.classList.toggle('over', line.over = over)
+      news = true
     }
+    // Words that hang over a head take no room at the top.
+    if (lines.length > most) for (const line of lines.filter(line => !line.over).slice(0, -most)) line.left = -1
     if (lines.some(line => line.left < 0)) {
-      lines = lines.filter(line => line.left >= 0)
-      place()
+      lines = lines.filter(line => line.left >= 0 || line.node.remove())
+      news = true
     }
-  }
-  function clear() {
-    if (open) close()
-    if (!lines.length && !said.size) return
-    for (const { node } of lines) node.remove()
-    for (const slot of said.keys()) tagOf(slot).say([])
-    lines = []
-    said.clear()
+    if (news) place()
   }
 
   return {
-    mount, receive, step, clear,
+    mount, receive, step,
     get typing() { return open === 'field' },
     // Returns whether the key was meant for this.
     key(e, k) {

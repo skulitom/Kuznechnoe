@@ -208,7 +208,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
   }
   function remember() {
     // Whoever is writing something looks at their phone.
-    s.busy = party.active ? talk.typing ? 'phone' : doing() : null
+    s.busy = party.active ? talk.typing && !document.hidden ? 'phone' : doing() : null
     if (party.active && s.mode === 'walk') last = position(s, player)
     else if (last?.sparkTime != null) {
       delete last.stroke
@@ -510,6 +510,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     if (!code && !startHost()) return
     host = !code
     guestCode = code || ''
+    // Nobody from an earlier walk is here.
+    names.clear()
     // A phone can leave the cursor in the field while another button is tapped.
     el('ownName')?.blur()
     party.start(code)
@@ -868,7 +870,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         invalidate()
       }
       const turned = doors.changes()
-      if (!others.length) return talk.clear()
+      // The last words of a friend who has gone can still be read.
+      if (!others.length) return talk.step(dt)
       for (const [i, way] of turned) party.turnDoor(i, way)
       if (swinging > 0) {
         swinging -= dt
