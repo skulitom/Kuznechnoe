@@ -491,6 +491,8 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     mesh.receiveShadow = true
     scene.add(mesh)
   }
+  // The small stones are drawn from copies and nobody walks on them.
+  rubble.clear()
   // The plain copies cast the shadows, so these can change without a new shadow map.
   const close = shapes.map(({ near }) => {
     const mesh = new T.InstancedMesh(near, mat, 256)

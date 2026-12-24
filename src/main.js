@@ -1,6 +1,7 @@
 import './hypot.js'
 import '@fontsource-variable/onest'
 import './style.css'
+import './quickShapes.js'
 import { badges } from './badges.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from './pocket.js'
 import { carried, titleOf } from './items.js'

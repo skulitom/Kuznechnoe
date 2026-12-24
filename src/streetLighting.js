@@ -40,16 +40,20 @@ export function lampField(lights) {
 
 // The terrain already uses the available texture units on small GPUs.
 // Interpolate the same footprint on the terrain grid with one byte per vertex.
+// The banks of a tile are drawn from the points of the tile, so they share its light too.
 export function terrainLight(geometry, field) {
-  const p = geometry.attributes.position
-  const { data, width, height } = field.map.image
-  const intensity = new Uint8Array(p.count)
-  const { array, count } = p, { x: west, y: north } = field.box
-  for (let i = 0; i < count; i++) {
-    const x = Math.floor(array[3 * i] - west), z = Math.floor(array[3 * i + 2] - north)
-    if (x >= 0 && z >= 0 && x < width && z < height) intensity[i] = data[2 * (z * width + x)]
+  const p = geometry.attributes.position, lit = field.lit ??= new Map()
+  if (!lit.has(p)) {
+    const { data, width, height } = field.map.image
+    const intensity = new Uint8Array(p.count)
+    const { array, count } = p, { x: west, y: north } = field.box
+    for (let i = 0; i < count; i++) {
+      const x = Math.floor(array[3 * i] - west), z = Math.floor(array[3 * i + 2] - north)
+      if (x >= 0 && z >= 0 && x < width && z < height) intensity[i] = data[2 * (z * width + x)]
+    }
+    lit.set(p, new T.BufferAttribute(intensity, 1, true))
   }
-  geometry.setAttribute('streetLight', new T.BufferAttribute(intensity, 1, true))
+  geometry.setAttribute('streetLight', lit.get(p))
 }
 
 export function streetLighting(scene, lights, climate) {
