@@ -1,3 +1,4 @@
+import { openBin } from './openBin.js'
 import * as T from 'three'
 import {
   serviceWagons,
@@ -239,9 +240,7 @@ export function platform(ctx) {
     }
   }
   for (const [u, w, h] of stationBins) {
-    box(u, h + 0.33, w, 0.414, 0.66, 0.417, 0x697c75)
-    box(u, h + 0.657, w, 0.441, 0.077, 0.444, iron)
-    box(u, h + 0.695, w, 0.371, 0.011, 0.362, 0x221f1a)
+    openBin(box, u, w, 0.414, 0.417, h, h + 0.695, 0x697c75, { rim: iron, edge: 0.077 })
   }
   for (const [u, w, height, k] of [
     [48.9, -9.65, 9, 1],

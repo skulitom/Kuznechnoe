@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { birdIds, birds } from './birdPlan.js'
+import { mostSeeds } from './feedPlan.js'
 import { outsideView, viewSlope } from './spatialBatches.js'
 
 const { PI, abs, cos, floor, hypot, max, min, sin, sqrt } = Math
@@ -341,7 +342,7 @@ function feathers([x, w, y], joints = [0, 0, 0, 0]) {
   return material
 }
 
-const most = { swan: 4, crane: 4, craneFlying: 34, gull: 24, swift: 24, drake: 24, duck: 24, duckling: 30 }
+const most = { pigeon: 56, swan: 4, crane: 4, craneFlying: 34, gull: 24, swift: 24, drake: 24, duck: 24, duckling: 30 }
 // A disc or a pair of ripples that fades towards its edge.
 function faint(position, alpha, index) {
   const g = new T.BufferGeometry()
@@ -379,6 +380,26 @@ function ripples() {
   return faint(position, alpha, index)
 }
 
+// A sunflower seed lying flat: dark, with a pale stripe along each side of the ridge.
+function kernel() {
+  const position = [], colour = [], dark = [.05, .045, .045], pale = [.85, .81, .72]
+  const ring = [[0, -.5], [.17, -.18], [.24, .14], [.15, .4], [0, .5], [-.15, .4], [-.24, .14], [-.17, -.18]]
+  ring.forEach(([x, z], i) => {
+    const [u, w] = ring[(i + 1) % ring.length], shade = i % 4 === 1 || i % 4 === 2 ? pale : dark, rim = i % 4 === 2 ? pale : dark
+    for (const s of [.45, 0]) {
+      const a = [x, 0, z], b = [u, 0, w], c = [x * s, .16 * (1 - s) + .05, z * (s ? .8 : .3)], d = [u * s, .16 * (1 - s) + .05, w * (s ? .8 : .3)]
+      if (s) position.push(...a, ...c, ...b, ...b, ...c, ...d)
+      else position.push(x * .45, .138, z * .8, 0, .18, 0, u * .45, .138, w * .8)
+      for (let k = 0; k < (s ? 6 : 3); k++) colour.push(...s ? rim : shade)
+    }
+  })
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(position, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(colour, 3))
+  g.computeVertexNormals()
+  return g
+}
+
 export function birdView(scene) {
   const group = new T.Group()
   group.name = 'birds'
@@ -405,7 +426,8 @@ export function birdView(scene) {
   const flat = more => new T.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, ...more })
   const shadows = batch(disc(), flat({ color: 0x000000, opacity: .42 }), 70), wakes = batch(ripples(), flat({ color: 0xdfe8ee, opacity: .34 }), 50)
   const bits = batch(new T.IcosahedronGeometry(1, 0).scale(1, .6, .8), new T.MeshLambertMaterial({ color: 0xe0c491 }), 20)
-  const all = [...Object.values(meshes), shadows, wakes, bits]
+  const seeds = batch(kernel(), new T.MeshLambertMaterial({ vertexColors: true }), mostSeeds)
+  const all = [...Object.values(meshes), shadows, wakes, bits, seeds]
 
   const matrix = new T.Matrix4(), turn = new T.Quaternion(), tilt = new T.Euler(0, 0, 0, 'YXZ'), at = new T.Vector3(), size = new T.Vector3(), forward = new T.Vector3()
   function put(mesh) {
@@ -413,8 +435,8 @@ export function birdView(scene) {
     mesh.setMatrixAt(mesh.count++, matrix)
     return true
   }
-  return (list, scraps, camera) => {
-    const eye = camera.position, slope = list.length ? viewSlope(camera, forward) : 0
+  return (list, scraps, camera, grain = []) => {
+    const eye = camera.position, slope = list.length || grain.length ? viewSlope(camera, forward) : 0
     for (const mesh of all) mesh.count = 0
     for (const b of list) {
       if (outsideView(b.x - eye.x, b.z - eye.z, forward, slope, b.high ? 3 : 1.6)) continue
@@ -440,6 +462,14 @@ export function birdView(scene) {
     for (const c of scraps) {
       matrix.compose(at.set(c.x, c.y, c.z), turn.setFromEuler(tilt.set(c.seed, 9 * c.seed, 0)), size.setScalar(.008 + .006 * c.seed))
       put(bits)
+    }
+    // From further off nobody could tell a seed from the ground.
+    for (const c of grain) {
+      const d = c.wait > 0 ? Infinity : hypot(c.x - eye.x, c.y - eye.y, c.z - eye.z)
+      if (d > 14 || outsideView(c.x - eye.x, c.z - eye.z, forward, slope, .5)) continue
+      const spin = c.fall > 0 ? 9 * c.fall : 0
+      matrix.compose(at.set(c.x, c.y, c.z), turn.setFromEuler(tilt.set(spin, 2 * PI * c.turn, spin)), size.setScalar(.016 + min(.014, .0026 * d)))
+      put(seeds)
     }
     for (const mesh of all) {
       mesh.visible = mesh.count > 0

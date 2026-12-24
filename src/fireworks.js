@@ -1,6 +1,8 @@
 import { bounds } from './walk.js'
 import { partySize } from './partyPlayers.js'
 import { club, clubPoint } from './plazas.js'
+import { apart, freshSeed, isRareKind, paletteOf, styleOf } from './burstPlan.js'
+import { isRare, rareNumber } from './rarePlan.js'
 
 export const ascent = 1.55, lifetime = ascent + 2.85
 const interval = .6
@@ -19,13 +21,17 @@ export function readDrop(raw) {
 }
 
 // The rockets someone has left standing, as sent to friends.
-export const writePlanted = points => JSON.stringify(points.map(({ x, y, z }) =>
-  [x, y, z].map(n => Math.round(n * 1000) / 1000)))
+// A rare one has its number after its place.
+export const writePlanted = points => JSON.stringify(points.map(({ x, y, z, rare }) =>
+  [...[x, y, z].map(n => Math.round(n * 1000) / 1000), ...(rare ? [rare] : [])]))
 export function readPlanted(text) {
   let list
   try { list = JSON.parse(text) } catch { return }
   if (!Array.isArray(list) || list.length > maxPlanted) return
-  const points = list.map(p => Array.isArray(p) ? readDrop(JSON.stringify({ x: p[0], y: p[1], z: p[2] })) : null)
+  const points = list.map(p => {
+    const at = Array.isArray(p) && readDrop(JSON.stringify({ x: p[0], y: p[1], z: p[2] }))
+    return at && isRareKind(p[3]) ? { ...at, rare: p[3] } : at
+  })
   if (points.every(Boolean)) return points
 }
 
@@ -40,7 +46,7 @@ export function nearbyThing(drops, s, player) {
   const pose = { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump }
   let nearest, best = Infinity
   for (const [id, item] of drops) {
-    if (id < 0 || item.b !== undefined || item.age < item.time || (s.swimming && !item.w) || !withinReach(item, pose)) continue
+    if (id < 0 || item.b !== undefined || item.g || item.age < item.time || (s.swimming && !item.w) || !withinReach(item, pose)) continue
     const dx = item.x - s.x, dz = item.z - s.z
     const d = Math.hypot(dx, dz)
     if (d >= best || (d > .65 && -dx * Math.sin(s.yaw) - dz * Math.cos(s.yaw) < .42 * d)) continue
@@ -50,19 +56,21 @@ export function nearbyThing(drops, s, player) {
   return nearest
 }
 
-// A single launch describes the complete flight, burst and both sounds.
+// A single launch describes the complete flight, burst and both sounds. The seed
+// decides the colours. Without one they follow from the time of the launch, and a
+// kind that this version does not know bursts like an ordinary one.
 // Only the host may mark a shot as part of the town display.
 export function readRocket(text) {
   let p
   try { p = JSON.parse(text) } catch { return }
   if (!p) return
-  const { x, y, z, yaw, angle, seed, at } = p
+  const { x, y, z, yaw, angle, at, seed = at % 0x100000000, rare } = p
   if (![x, y, z, yaw, angle].every(Number.isFinite) ||
       x < bounds.west || x > bounds.east || z < bounds.north || z > bounds.south ||
       y < -50 || y > 305 || Math.abs(yaw) > Math.PI || angle < .83 || angle > 1.52 ||
       !Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff ||
       !Number.isSafeInteger(at) || at < 0) return
-  return { x, y, z, yaw, angle, seed, at, ...(p.celebration === true ? { celebration: true } : p.fuse === true && { fuse: true }) }
+  return { x, y, z, yaw, angle, seed, at, ...(isRareKind(rare) && { rare }), ...(p.celebration === true ? { celebration: true } : p.fuse === true && { fuse: true }) }
 }
 
 export function rocketPath(shot, age, out) {
@@ -77,7 +85,7 @@ export function rocketPath(shot, age, out) {
 }
 
 export function fireworks({ s, player, bag, inside, sound, send }) {
-  const shells = []
+  const shells = [], recent = []
   if (s) s.planted ??= []
   let cooldown = 0
   let countdown = 5, volley = 0
@@ -88,16 +96,20 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
     const age = delay > 0 && delay < .45 ? delay : 0
     if (shells.length >= maxShells) shells.shift()
     const peak = rocketPath(shot, ascent, {})
+    if (!shot.rare) recent.push(paletteOf(shot.seed))
+    if (recent.length >= apart) recent.shift()
     shells.push({ ...shot, age: age - (shot.fuse ? fuseTime : 0), peak })
     sound(shot.fuse ? 'fuse' : 'launch', shot)
   }
-  const spare = () => bag.rockets > 0
+  // The rare one in your hand, by its number.
+  const special = () => isRare(s.food) && bag.portions(s.food) > 0 ? rareNumber(s.food) : 0
+  const spare = () => special() > 0 || bag.rockets > 0
   // The planted rocket in front of you. With another one ready in your hand
   // you have to look straight at it, so a row of them can stand close together.
   function target() {
     if (!s.planted.length || s.mode !== 'walk') return
     const pose = { x: s.x, y: player.surface(s.x, s.z), z: s.z }
-    const direct = s.rocket && spare()
+    const direct = (s.rocket || special()) && spare()
     let nearest, best = Infinity
     for (const p of s.planted) {
       if (!withinReach(p, pose)) continue
@@ -135,13 +147,14 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
       const p = [0, .35, -.35, .7, -.7].map(turn => player.dropPoint(turn)).find(p => p &&
         (player.onRoof || !inside(p.x, p.z)) && Math.hypot(p.x - s.x, p.z - s.z) >= .55 && !crowded(p))
       if (!p) return 'blocked'
-      if (!bag.useRocket()) return
-      s.planted = [...s.planted, p]
+      const rare = special()
+      if (!(rare ? bag.eatFood(s.food) : bag.useRocket())) return
+      s.planted = [...s.planted, rare ? { ...p, rare } : p]
       return 'planted'
     }
     const shot = {
       ...lit, fuse: true, yaw: Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw)), angle: 1.48,
-      seed: Math.floor(Math.random() * 0x100000000), at: Date.now(),
+      seed: freshSeed(recent), at: Date.now(),
     }
     take(lit)
     cooldown = interval
@@ -162,7 +175,7 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
     const [x, z] = clubPoint([4, 54, 23][volley], -42)
     const shot = {
       celebration: true, x, y: club.floor, z, yaw: -club.angle, angle: volley === 2 ? 1.36 : 1.22,
-      seed: Math.floor(Math.random() * 0x100000000), at: Date.now(),
+      seed: freshSeed(recent), at: Date.now(),
     }
     receive(shot)
     send(shot)
@@ -182,8 +195,8 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
       }
       shell.age += dt
       if (previous < 0 && shell.age >= 0) sound('launch', shell)
-      if (previous < ascent && shell.age >= ascent) sound('burst', shell.peak)
-      if (shell.age >= lifetime) shells.splice(i, 1)
+      if (previous < ascent && shell.age >= ascent) sound('burst', shell.peak, shell.rare)
+      if (shell.age >= ascent + styleOf(shell).lasts) shells.splice(i, 1)
     }
     return true
   }

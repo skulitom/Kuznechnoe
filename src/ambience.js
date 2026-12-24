@@ -17,6 +17,7 @@ import { beachReeds } from './shoreAccess.js'
 import { atSpillway, culvertInlet } from './shoreline.js'
 import { rattleBeat } from './sprayPlan.js'
 import { crackerVoice } from './crackerSound.js'
+import { rareBurst } from './burstSound.js'
 import { fade, nearest, outline } from './nearby.js'
 import { footing } from './footing.js'
 import { footVolume, stepSound, stepLevel, splashes, wetStep, takes as stepTakes } from './stepAudio.js'
@@ -638,15 +639,17 @@ export function walkAmbience(data, state, notify) {
   function capClick() {
     if (active && state.mode === 'walk') playOnce(fireBuffers.cap ??= capSound(context, false))
   }
-  function firework(kind, point) {
+  function firework(kind, point, rare) {
     if (!active || state.mode !== 'walk') return
+    // The sound of a rare burst is made while the fuse burns.
+    if (kind === 'fuse' && point.rare) fireBuffers['burst' + point.rare] ??= rareBurst(context, point.rare)
     const dx = point.x - state.x, dz = point.z - state.z
     const distance = Math.hypot(dx, dz)
     const burst = kind === 'burst'
     const level = fade(distance, kind === 'fuse' ? 12 : burst ? 950 : 190) / (1 + distance / (burst ? 145 : 42))
     if (level < .01) return
     const src = context.createBufferSource(), volume = context.createGain()
-    src.buffer = fireBuffers[kind] ??= kind === 'fuse' ? fizz(context) : fireworkSound(context, burst)
+    src.buffer = fireBuffers[rare ? kind + rare : kind] ??= rare ? rareBurst(context, rare) : kind === 'fuse' ? fizz(context) : fireworkSound(context, burst)
     volume.gain.value = .29 * level * (indoors(state.x, state.z) ? .42 : 1)
     const pan = context.createStereoPanner?.()
     if (pan) {
@@ -1247,7 +1250,12 @@ export function walkAmbience(data, state, notify) {
     // The birds in sight, and those that have just flown up.
     birds(at) {
       flocks = at
-      if (active) for (const { kind, x, z, count } of at.calls) {
+      if (active) for (const { kind, x, z, count, coo } of at.calls) {
+        if (coo) {
+          const heard = hearing('pigeon', [x, z], state)
+          if (heard.level > .004) call({ kind: 'pigeon', ...heard, passing: false, rate: .94 + .12 * Math.random(), times: [{ delay: 0, take: Math.floor(3 * Math.random()), level: .4 + .25 * Math.random() }] })
+          continue
+        }
         const take = birds[kind].length < .2 ? 0 : birds[kind].length < .4 || birds[kind].on === 'water' ? 1 : 2, heard = hearing('wings', [x, z], state)
         if (heard.level < .004) continue
         call({ kind: 'wings', ...heard, passing: false, rate: 1,

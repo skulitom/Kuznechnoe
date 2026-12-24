@@ -1,3 +1,4 @@
+import { openBin } from './openBin.js'
 import * as T from 'three'
 import { paving } from './paving.js'
 import { shelter } from './townEntrance.js'
@@ -109,8 +110,7 @@ function platforms(ctx) {
   shelter(ctx, railStop, [stopSign, returnSign], platformHeight, 'Кузнечное')
   const { x, z, a } = litterBin
   const { box } = frame(x, H(x, z) + platformHeight, z, a)
-  box(0, 0.396, 0, 0.405, 0.58, 0.38, 0x285341)
-  box(0, 0.684, 0, 0.42, 0.022, 0.399, 0x181f19)
+  openBin(box, 0, 0, 0.405, 0.38, 0.106, 0.69, 0x285341)
   for (const side of [-1, 1]) {
     box(side * 0.223, 0.34, 0, 0.037, 0.74, 0.06, 0x42483f)
     box(0, 0.7, side * 0.188, 0.43, 0.053, 0.036, 0x3a7452)
