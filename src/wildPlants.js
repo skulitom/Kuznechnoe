@@ -99,14 +99,25 @@ export function plantShape(kind) {
       spray(root, radial(1.6 * i, 0.23, 0.58 + 0.15 * sin(i * 4)), 0.4, tile.herb, 0.81 * i)
     spray(head.clone().multiplyScalar(0.73), radial(1, 0.065, 1.05), 0.22, tile.herb, 0.87)
   } else if (kind === 'heath') {
-    // Loose shoots from one foot, some lying, with gaps between them.
-    for (let i = 0; i < 9; i++) {
-      const a = 2.4 * i, r = .1 + .085 * i
-      spray(radial(a, r * .3, -.1), radial(a, r * 1.12, 1.03 - .052 * i), 1.02, tile.heather, .6 * cos(3 * i))
+    // Loose shoots from one foot. Those in the middle stand, the others lean out between them.
+    for (let i = 0; i < 8; i++) {
+      const a = 2.4 * i, r = i < 3 ? .12 : .34 + .075 * i
+      spray(radial(a, r * .3, -.1), radial(a, r, i < 3 ? 1.03 - .05 * i : .92 - .045 * i), i < 3 ? 1.05 : .86, tile.heather, .5 * cos(3 * i))
     }
   } else if (kind === 'lichen') {
-    for (let i = 0; i < 3; i++)
-      spray(radial(2.1 * i, -0.82, -0.05), radial(2.1 * i + 0.3, 0.86, -0.04), 1.7 - 0.3 * i, tile.lichen, 0.3 * cos(2.4 * i), 0.18 + 0.13 * i)
+    // Three round cushions of different sizes, each with the whole picture laid over it.
+    for (const [a, out, r, high, sides] of [[0, .32, .6, .34, 6], [2.4, .5, .46, .27, 5], [4.4, .52, .36, .21, 5]]) {
+      const middle = radial(a, out, 0), n = positions.length / 3
+      for (const [part, y] of [[.6, .92 * high], [1, -.06]]) for (let i = 0; i < sides; i++) {
+        const t = 2 * PI * i / sides + part
+        vertex(middle.clone().add(radial(t, part * r, y)), .5 + .47 * part * cos(t), .5 + .47 * part * sin(t), tile.lichen)
+      }
+      for (let i = 0; i < sides; i++) {
+        const at = n + i, next = n + (i + 1) % sides
+        if (i > 1) indices.push(n, at, at - 1)
+        indices.push(at, next, at + sides, next, next + sides, at + sides)
+      }
+    }
   } else if (kind === 'fern') {
     for (let i = 0; i < 9; i++) {
       const t = i / 8
@@ -431,7 +442,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
         }
         else if(st.z==${tile.heather}. && root.w<${heatherHeight}) st.z=${tile.lingon}.;
         tone=seed.y;
-        light=(.68+.51*seed.x)*(.41+.69*smoothstep(-.06,surface.z==${tile.maylily + .25}?.42:.85,position.y));
+        light=(.68+.51*seed.x)*(.41+.69*smoothstep(-.06,surface.z==${tile.maylily + .25}?.42:surface.z==${tile.lichen}.?.3:.85,position.y));
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `
@@ -456,6 +467,8 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           // The gaps between the leaflets of a fern show from a little farther off.
           vec4 t=texture2D(atlas,(cell+st.xy)*vec2(.25,${1 / atlasRows}),id==${tile.fern}.?-1.:0.);
           if(t.a<.32)discard;
+          // A fan of shoots seen along its edge would look like one long blade.
+          if(id==${tile.heather}. && length(vec2(dFdx(st.y),dFdy(st.y)))<.3*length(vec2(dFdx(st.x),dFdy(st.x))))discard;
           vec3 rgb=min(vec3(1.),t.rgb/max(t.a,.47));
           c=rgb*rgb*(.62+.49*st.y);
           if(id==${tile.mat}.) c*=st.z>${tile.mat}.1?vec3(3.3,2.4,2.1):vec3(1.18,1.32,1.34);
@@ -509,17 +522,17 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
             c*=mix(vec3(.9,.82,.95),vec3(.98,1.12,.82),season.x);
             if(id<${tile.bells}.)c=mix(c,vec3(1.35+.5*tone,1.02,.24)*c.g,season.y*.9);
           } else if(id>${tile.spent}.5) {
-            // Heather flowers in late summer and turns rusty. The other two stay as they are.
-            // Buds, open bells and spent ones stand side by side, so few plants are all mauve.
+            // Most heather still has whitish buds in July, and the first bushes are pink. In autumn it
+            // turns rusty, and the dry bells stay on till spring. The other two stay as they are.
             if(id==${tile.heather}.){
               float bell=smoothstep(.02,.1,rgb.r-rgb.g);
               float open=smoothstep(.3,1.,tone)*(.35+.65*smoothstep(.45,.95,st.y));
-              vec3 dull=mix(vec3(.115,.125,.052),vec3(.25,.145,.085),max(.35-.2*season.x,season.y))*(.5+1.2*rgb.g);
-              c=mix(c*.8,mix(dull,c*vec3(.62,.6,.66),open*(1.-max(season.x,season.y))),bell);
+              vec3 dull=mix(mix(vec3(.3,.31,.21),vec3(.16,.115,.07),season.x),vec3(.25,.145,.085),season.y)*(.4+.8*rgb.g);
+              c=mix(c*vec3(.8,.85,.66),mix(dull,c*vec3(.74,.62,.66),open*(1.-max(season.x,season.y))),bell);
             }
             c*=mix(vec3(1.),vec3(1.12,.83,.72),season.y*.6*step(id,${tile.lingon}.5));
             if(id==${tile.lingon}.) c*=vec3(.78,.7,.6);
-            if(id==${tile.lichen}.) c*=vec3(1.04,1.03,.9)*(.95+.4*tone);
+            if(id==${tile.lichen}.) c=rgb*rgb*(.82+.26*tone);
           } else if(id!=${tile.bareBirch}. && id!=${tile.bareWillow}.) {
             c*=mix(vec3(.94,1.,.88),vec3(1.04,1.2,.82),season.x);
             vec3 straw=vec3(1.04+.84*tone,.57+.31*tone,.23)*c.g;
