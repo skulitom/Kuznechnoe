@@ -476,15 +476,15 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     if (u > -34.7 && u < -10.2 && w < -63) return
     plants.shrubs.push(x, H(x, z), z, ...foliage)
   }
-  const tree = (u, w, h, k, paint = false) => {
-    plants.trees.push([...railPoint(u, w), h, k])
+  const tree = (u, w, h, k, paint = false, hue, light) => {
+    plants.trees.push([...railPoint(u, w), h, k, 0, undefined, undefined, hue, light])
     if (paint) {
       const f = site(u, w)
       rod(f.local(0, -0.14, 0), f.local(0, 1.278, 0), 0.152, 0xd1cdba)
       rod(f.local(0, 1.259, 0), f.local(0.073, 3.69, 0.114), 0.112, 0x544836)
     }
   }
-  for (const [u, w, h, k] of [
+  for (const [u, w, h, k, hue, light] of [
     [-60.1, -45.3, 9.82, 0], [-58.87, -42.6, 8.44, 2],
     [-47.8, -36.67, 8.41, 0],
     [-5.1, -53.34, 12, 1],
@@ -495,9 +495,9 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     [40.6, -54.17, 15, -3],
     [46.7, -53.6, 14.6, 2],
     [53.13, -55.29, 15, 2],
-    [26.49, -37.95, 9.2, 0],
-    // Broad crown behind the gable, on the grass short of the diagonal path.
-    [20.93, -29.36, 10.63, 1],
+    [41.5, -41.2, 9.2, 0],
+    // The old round willow behind the gable, across the diagonal path.
+    [28.4, -37, 16.2, 2, .42, .9],
     [6.46, -16.18, 11, 3],
     [-9.3, -18.92, 15, 1],
     [4.9, -71.69, 11, 0],
@@ -508,7 +508,7 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     [-3.6, -82.13, 10, 2],
     [13.14, -95.91, 8.94, 0],
   ]) {
-    tree(u, w, h, k, w < -60)
+    tree(u, w, h, k, w < -60, hue, light)
   }
   for (const u of [-8.1, -2.1, 3.47, 7.99, 18.29, 20.57])
     tree(u, -66.78 + random() * 0.62, 5.66 + random() * 2, 2, true)

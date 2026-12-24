@@ -42,7 +42,7 @@ export function platformWall(photo, front, local, box) {
 
 // The long track-facing wall, seen from the platform in the summer view.
 // The grille patterns differ between the two windows.
-export function ticketOffice({ scene, surface, local: p, box, rod, plants }) {
+export function ticketOffice({ scene, surface, local: p, box, rod, plants, petals }) {
   const sheet = surface(1024, 1024, (c) => {
     const rect = (x, y, w, h, color) => {
       c.fillStyle = color
@@ -141,8 +141,12 @@ export function ticketOffice({ scene, surface, local: p, box, rod, plants }) {
     const v = p(x, 0.134, z)
     plants.grass.push(v.x, v.y, v.z, h)
     if (j % 2 === 0 || x < 0.78) {
-      rod(v, p(x, 0.14 + h, z), 0.008, 0x567034)
-      rod(p(x, 0.14 + h, z), p(x, 0.18 + h, z), 0.035, x < 0.78 ? 0xe8b532 : [0xc65a6f, 0xf2ddb2, 0xb4364b][j % 3])
+      // Heads of petals that turn a little to the light. Like the dandelions they go for the cold months.
+      const head = (r, lift, count) => Array.from({ length: count }, (_, i) => p(x + r * Math.cos(2 * Math.PI * i / count), 0.16 + h + lift + 0.3 * r * Math.sin(2 * Math.PI * i / count + j), z + r * Math.sin(2 * Math.PI * i / count)))
+      const fan = [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5]
+      petals.face([p(x - 0.006, 0.134, z), p(x + 0.006, 0.134, z), p(x, 0.16 + h, z)], 0x567034, null, [0, 1, 2])
+      petals.face(head(0.046, 0, 6), x < 0.78 ? 0xe8a532 : [0xc65a6f, 0xf2ddb2, 0xb4364b][j % 3], null, fan)
+      petals.face(head(0.024, 0.014, 6), x < 0.78 ? 0xf2c84c : [0xd98a94, 0xf4e8b0, 0xd06a72][j % 3], null, fan)
     }
   }
   return ticketHall(scene, surface)

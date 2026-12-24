@@ -1,5 +1,6 @@
 import { seatTaken } from './partyPlayers.js'
 import { stationSteps } from './railPlots.js'
+import { flight, flightEnd, flightLine, flightRise, handrail } from './dutyPlan.js'
 
 // Metres along the platform from the bottom of the northern stair, and
 // across it toward the island. All five OSM platform segments share this frame.
@@ -136,6 +137,9 @@ export const wirePosts = [
   [54.1, -4.38],
   [79.45, -4.7],
   [105, -4.86],
+  // Two more stand below the duty office in the photographs of the 1980s.
+  [138.5, -3.5],
+  [163.4, -3.5],
 ]
 export const nameBoards = [9.4, 51.05]
 export const accessRamp = { base: flights[1], left: -2.49, right: -1.38, landing: 1.37 }
@@ -197,6 +201,8 @@ export function stationSurface(u, w) {
       break
     }
   }
+  const step = flightRise(u, w)
+  if (step != null) return step
   if (u >= -19.2 && u <= 18.66 && w >= 5.7 && w <= 7.63) return island
   if (u >= -2.9 && u <= -0.72 && w >= 1.45 && w <= 4.84) return board
   for (const a of flights) {
@@ -250,6 +256,9 @@ export function depotObstacles() {
   rect(blueMid, blueW(blueMid), carLength * cars, 3.46, blueTurn)
   for (const { u, w, length, turn } of islandTrain) rect(u, w, length, 3.15, turn)
   for (const [u, w] of wirePosts) rect(u, w, 0.24, 0.23)
+  // The pipe rails of the steps up to the duty office.
+  const bankRail = (x, z) => datum + flightLine(-railLocal(x, z)[1]) + .98
+  for (const k of [-1, 1]) rect(flight.u + k * handrail.off, -(flight.from + flightEnd) / 2, .055, flightEnd - flight.from + .2, 0, { top: bankRail })
   rect(wirePosts[2][0] - 1.43, wirePosts[2][1], 0.24, 0.23)
   const { base, left, right } = accessRamp
   const rampRail = (x, z) => {
@@ -267,6 +276,7 @@ export function depotObstacles() {
   }
   rect(31.45, -2.37, 3.36, 0.09, 0, { top: () => datum + deck + 2.375 })
   rect(31.45, -2.02, 2.87, 0.52, 0, { top: () => datum + deck + 0.481 })
+  for (const u of [29.84, 33.06]) rect(u, -1.99, 0.05, 0.78, 0, { top: () => datum + deck + 2.375 })
   rect(-21.27, -55.24, 6.32, 4.75)
   rect(-35, -50.81, 2.2, 3.08, -0.032, { height: 2.18 }) // lock-up beside the grocery
   for (const [u, w, , angle] of yardCars) rect(u, w, 4.21, 1.74, angle)

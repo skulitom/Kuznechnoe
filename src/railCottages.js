@@ -26,14 +26,11 @@ function windowFrame({ box }, u, v, bottom, width, height, paint) {
 function cottage(context, site, i) {
   const { solid, rod, frame, garageBatches: batches } = context
   const { w, d, paint, eave, rise } = site
-  const office = site === byTracks[1]
   const large = site === byTracks[0]
   const f = foundation(site, context)
   const { box, local: p } = f
-  const trim = office || large ? 0xe1ddd1 : [0xcfbc98, 0xc1cfc2, 0xded7bd][i % 3]
-  const roof = office ? (x, y, z) => p(z, y, -x) : p
-  const half = (office ? d : w) / 2
-  const length = (office ? w : d) / 2
+  const trim = large ? 0xe1ddd1 : [0xcfbc98, 0xc1cfc2, 0xded7bd][i % 3]
+  const half = w / 2, length = d / 2
   const sheet = [0x686760, 0x735146, 0x565d60, 0x747578][i % 4]
   const wall = (a, b, span) => {
     const u = span / 2.64, v = (eave - 0.19) / 2.6
@@ -42,62 +39,34 @@ function cottage(context, site, i) {
   for (const k of [-1, 1]) {
     wall(h => p(-w / 2, h, k * d / 2), h => p(w / 2, h, k * d / 2), w)
     wall(h => p(k * w / 2, h, -d / 2), h => p(k * w / 2, h, d / 2), d)
-    solid.face([roof(-half, eave, k * length), roof(half, eave, k * length),
-      roof(0, eave + rise, k * length)], paint, null, [0, 1, 2])
-    const edge = z => roof(k * (half + 0.23), eave - rise * 0.23 / half, z)
+    solid.face([p(-half, eave, k * length), p(half, eave, k * length),
+      p(0, eave + rise, k * length)], paint, null, [0, 1, 2])
+    const edge = z => p(k * (half + 0.23), eave - rise * 0.23 / half, z)
     const overhang = length + 0.28
-    batches.cover(edge(-overhang), edge(overhang), roof(0, eave + rise, -overhang), sheet)
+    batches.cover(edge(-overhang), edge(overhang), p(0, eave + rise, -overhang), sheet)
     rod(edge(-overhang), edge(overhang), 0.074, 0x51483e)
     for (const j of [-1, 1]) {
-      rod(edge(j * overhang), roof(0, eave + rise, j * overhang), 0.078, trim)
-      box(k * w / 2, eave / 2, j * d / 2, 0.12, eave, 0.12, office ? trim : 0x594639)
+      rod(edge(j * overhang), p(0, eave + rise, j * overhang), 0.078, trim)
+      box(k * w / 2, eave / 2, j * d / 2, 0.12, eave, 0.12, 0x594639)
     }
   }
   const side = frame(...p(-w / 2, 0, 0), site.a + Math.PI / 2)
   const back = frame(...p(0, 0, -d / 2), site.a + Math.PI)
   const v = d / 2
-  if (office) {
-    for (let n = 0; n < 5; n++) windowFrame(f, -10 + n * 2.36, v, 0.87, 1.19, 1.89, trim)
-    for (const u of [-3.44, 0, 3.44]) windowFrame(side, u, 0, 0.96, 1.09, 1.74, trim)
-    shedDoor(frame(...p(2.8, 0.19, v), site.a), batches, 1.29, 2.31, 0x797e73, i)
-    const end = frame(...p(w / 2, 0, 0), site.a - Math.PI / 2)
-    for (const u of [-3.44, 0, 3.44]) windowFrame(end, u, 0, .96, 1.09, 1.74, trim)
-    for (const gable of [side, end]) {
-      gable.box(0, eave, .034, d, .11, .12, trim)
-      windowFrame(gable, 0, 0, eave + .32, .81, .68, trim)
-    }
-    // Little pitched porch on the lane side, just below the main eave.
-    for (const k of [-1, 1]) {
-      const edge = u => p(2.8 + k * 1.02, 2.64, v + u)
-      batches.cover(edge(-.04), edge(1.38), p(2.8, 3.17, v - .04), 0x555f5d)
-      rod(edge(1.38), p(2.8, 3.17, v + 1.38), .059, trim)
-      rod(p(2.8 + k * .82, 2.05, v), p(2.8 + k * .82, 2.69, v + .98), .05, 0x4f5857)
-      rod(p(k * (w / 2 - .31), 3.52, v + .18), p(k * (w / 2 - .31), .26, v + .18), .069, 0x696e6c)
-    }
-    box(2.8, 0.09, v + 0.51, 1.84, 0.22, 1.11, 0x949488)
-    for (const u of [6.98, 8.1]) box(u, 2.45, v + 0.04, 0.44, 0.33, 0.13, 0x4e5451)
+  box(0, eave + rise * 0.35, v + 0.04, 0.56, 0.64, 0.14, trim)
+  box(0, eave + rise * 0.35, v + 0.12, 0.42, 0.52, 0.04, 0x3a3d39)
+  if (large) {
+    for (const u of [-1.52, 1.52]) windowFrame(f, u, v, 0.97, 1.76, 1.36, trim)
+    shedDoor(frame(...p(-w / 2, 0.2, 2.2), site.a + Math.PI / 2), batches, 1.05, 2.07, paint, i, true)
   } else {
-    box(0, eave + rise * 0.35, v + 0.04, 0.56, 0.64, 0.14, trim)
-    box(0, eave + rise * 0.35, v + 0.12, 0.42, 0.52, 0.04, 0x3a3d39)
-    if (large) {
-      for (const u of [-1.52, 1.52]) windowFrame(f, u, v, 0.97, 1.76, 1.36, trim)
-      shedDoor(frame(...p(-w / 2, 0.2, 2.2), site.a + Math.PI / 2), batches, 1.05, 2.07, paint, i, true)
-    } else {
-      shedDoor(frame(...p(-w * 0.233, 0.21, v), site.a), batches, 0.92, 1.95, paint, i, true)
-      box(-w * 0.233, 0.11, v + 0.26, 1.29, 0.21, 0.62, 0x857d6b)
-      windowFrame(f, w * 0.19, v, 0.93, w * 0.25, 1.16, trim)
-    }
-    windowFrame(side, -d * 0.19, 0, 0.94, 1.02, 1.14, trim)
+    shedDoor(frame(...p(-w * 0.233, 0.21, v), site.a), batches, 0.92, 1.95, paint, i, true)
+    box(-w * 0.233, 0.11, v + 0.26, 1.29, 0.21, 0.62, 0x857d6b)
+    windowFrame(f, w * 0.19, v, 0.93, w * 0.25, 1.16, trim)
   }
-  if (office) {
-    for (const u of [-9, -6.6, -3, .6, 3, 6.6, 9]) windowFrame(back, u, 0, .87, 1.19, 1.89, trim)
-    box(-1.4, 5.14, 3.03, .98, 2.05, .78, 0x786457)
-    box(-1.4, 6.21, 3.03, 1.17, .13, .97, 0x3b3a39)
-  } else {
-    for (const k of [-1, 1]) windowFrame(back, k * w / 4, v, 0.91, 0.84, 1.19, trim)
-    box(w * 0.14, eave + rise - 0.43, d * 0.22, .33, 2.46, .33, 0x775748)
-    box(w * 0.14, eave + rise + 0.82, d * 0.22, .43, 0.1, .43, 0x524942)
-  }
+  windowFrame(side, -d * 0.19, 0, 0.94, 1.02, 1.14, trim)
+  for (const k of [-1, 1]) windowFrame(back, k * w / 4, v, 0.91, 0.84, 1.19, trim)
+  box(w * 0.14, eave + rise - 0.43, d * 0.22, .33, 2.46, .33, 0x775748)
+  box(w * 0.14, eave + rise + 0.82, d * 0.22, .43, 0.1, .43, 0x524942)
 }
 
 // February 2021 view through the spruce. The wall openings and stair
@@ -221,7 +190,7 @@ function orchard({ plants, roadLookup, H }) {
   const exclusions = [...newPlots, ...byTracks, formerToilets]
   for (const [x, z, n, size] of [
     [935, 1140, 26, 9], [943, 1141, 17, 11], [912, 1157, 17, 10], [902, 1160, 9, 7],
-    [880, 1153, 13, 9], [888, 1189, 11, 6], [918, 1186, 13, 8], [923, 1174, 18, 10],
+    [880, 1153, 13, 9], [918, 1186, 13, 8], [923, 1174, 18, 10],
     [946, 1184, 11, 6], [953, 1162, 9, 6], [964, 1196, 10, 7], [978, 1220, 13, 9],
     [1005, 1172, 10, 6], [1029, 1196, 13, 5], [1046, 1231, 14, 8], [1063, 1168, 10, 12],
     [929, 1146, 15, 9], [941, 1148, 13, 7], [913, 1161, 8, 9], [894, 1164, 9, 7],
@@ -246,7 +215,8 @@ function orchard({ plants, roadLookup, H }) {
 
 export function railCottages(context) {
   stationOutbuilding(context)
-  for (const [i, site] of [...byTracks, ...gardenHouses].entries()) cottage(context, site, i)
+  // The duty office stands on the second plot, see dutyPost.js.
+  for (const [i, site] of [byTracks[0], null, ...gardenHouses].entries()) if (site) cottage(context, site, i)
   for (const [i, site] of workshops.entries()) workshop(context, site, i)
   feeder(context)
   approaches(context)
