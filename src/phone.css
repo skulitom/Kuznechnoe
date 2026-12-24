@@ -651,11 +651,11 @@ dialog.phone::backdrop {
   background: var(--sun);
   color: var(--ink);
 }
-.album.visitors {
+.album:is(.visitors, .hiders) {
   grid-template-columns: 1fr;
   gap: 6px;
 }
-.visitors .portrait {
+:is(.visitors, .hiders) .portrait {
   display: grid;
   grid-template-columns: 40px 1fr auto;
   align-items: center;
@@ -664,14 +664,27 @@ dialog.phone::backdrop {
   gap: 10px;
   border: 1px solid transparent;
 }
-.visitors .portrait > svg {
+:is(.visitors, .hiders) .portrait > svg {
   width: 40px;
   height: 36px;
 }
-.visitors .portrait span {
+:is(.visitors, .hiders) .portrait span {
   position: static;
   margin-left: 5px;
   vertical-align: middle;
+}
+/* A riddle is all there is to go on, so it stays readable. */
+.hiders .portrait small {
+  display: block;
+  color: #d3e0e5;
+  line-height: 1.35;
+}
+.hiders .catWay {
+  margin-top: 7px;
+}
+.visitCount b {
+  white-space: nowrap;
+  margin-left: 10px;
 }
 .visitWhen {
   display: flex;
