@@ -1,11 +1,12 @@
 import * as T from 'three'
 import { cookTime, recipes } from './cookPlan.js'
-import { jug, stove } from './cooking.js'
-import { cooking } from './dishModel.js'
+import { feast, jug, stove } from './cooking.js'
+import { cooking, saladBowl } from './dishModel.js'
 import { food } from './foodPlan.js'
 import { foodModel } from './foodModel.js'
 import { gloss, merge, part, plain, solid } from './foodParts.js'
 import { kitchenSpace, steamer } from './kitchenSpace.js'
+import { tableTop } from './teaPlan.js'
 
 const [x, d] = stove, [kettleX, kettleD] = jug
 // The front right ring for your own pot, and the back ones for friends.
@@ -24,7 +25,7 @@ const enamel = () => {
 // What is on the cooker at grandma's: your own pot, and those of friends.
 export function cookView(scene, reduced) {
   const { flat, kitchen } = kitchenSpace(), shown = [], puffs = steamer(kitchen, reduced, rings.length)
-  let pot
+  let pot, supper, steamed = false
   const middle = new T.Vector3(x, 1, -d)
 
   function furnish(dish, slot) {
@@ -54,13 +55,23 @@ export function cookView(scene, reduced) {
     kitchen.add(group)
     return { dish, on, group, inside, fill, mouth, since: 0 }
   }
-  return (mine, others, eye, time) => {
+  function serve() {
+    const { bowl, salad, spoon } = saladBowl()
+    supper = new T.Group()
+    supper.add(new T.Mesh(bowl, gloss()), new T.Mesh(salad, plain()), new T.Mesh(spoon, gloss()))
+    supper.position.set(feast.at[0], tableTop + .001, -feast.at[1])
+    kitchen.add(supper)
+  }
+  return (mine, others, eye, time, season) => {
+    const festive = season === feast.season
+    if (festive && eye && !supper) serve()
+    if (supper) supper.visible = festive
     const pots = [mine, ...(others ?? []).map(p => p.pot).filter(Boolean)].slice(0, rings.length)
     if (!eye || !pots.some(Boolean)) {
       flat.visible = false
-      if (!eye || !shown.length) return
+      if (!eye || !shown.length && !festive) return
     }
-    if (pots.some(Boolean) && !flat.parent) scene.add(flat)
+    if ((festive || pots.some(Boolean)) && !flat.parent) scene.add(flat)
     const steaming = []
     for (let slot = 0; slot < rings.length; slot++) {
       const cook = pots[slot]
@@ -79,10 +90,11 @@ export function cookView(scene, reduced) {
       if (on !== 'kettle' || done > .75) steaming.push({ from: mouth.map((v, i) => v + group.position.getComponent(i)), strong: cook.ready ? .7 : T.MathUtils.smoothstep(done, 0, .3) })
     }
     while (shown.length && !shown.at(-1)) shown.pop()
-    if (!steaming.length) return
+    if (!steaming.length && !festive) return
     flat.updateWorldMatrix(false, true)
     flat.visible = kitchen.localToWorld(spot.copy(middle)).distanceTo(eye) < 16
-    if (flat.visible) puffs(steaming, time)
+    if (flat.visible && (steaming.length || steamed)) puffs(steaming, time)
+    steamed = steaming.length > 0
   }
 }
 const spot = new T.Vector3()

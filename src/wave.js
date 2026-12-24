@@ -18,8 +18,8 @@ export function wavePose(remaining, reduced) {
 // Pointing leaves only the index finger straight.
 export function openHand(closeUp = false, pointing = false) {
   const hand = new T.Group()
-  const skin = new T.MeshLambertMaterial({ color: 0xc88a67 })
-  const nail = new T.MeshLambertMaterial({ color: 0xe5ab8b })
+  const skin = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xc88a67 })
+  const nail = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xe5ab8b })
   function part(geometry, x, y, z, angle = 0) {
     const mesh = new T.Mesh(geometry, skin)
     mesh.position.set(x, y, z)
@@ -63,7 +63,7 @@ export function openHand(closeUp = false, pointing = false) {
 // A forearm in front of the camera, with the wrist at the origin.
 export function sleeveView(camera, hand) {
   const sleeve = new T.Group()
-  const jacket = new T.MeshLambertMaterial()
+  const jacket = new T.MeshLambertMaterial({ userData: { held: true } })
   sleeve.add(hand)
   camera.add(sleeve)
   // Ribbed navy cuff with the same gold trim as the cat-petting sleeve.
@@ -72,8 +72,8 @@ export function sleeveView(camera, hand) {
     mesh.position.y = y
     sleeve.add(mesh)
   }
-  const knit = new T.MeshLambertMaterial({ color: 0x233442 })
-  const gold = new T.MeshLambertMaterial({ color: 0xfbc758 })
+  const knit = new T.MeshLambertMaterial({ userData: { held: true }, color: 0x233442 })
+  const gold = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xfbc758 })
   band(0.061, 0.096, 0.46, -0.293, jacket)
   band(0.05, 0.058, 0.07, -0.033, knit)
   for (const y of [-0.016, -0.031]) band(0.055, 0.056, 0.006, y, gold)

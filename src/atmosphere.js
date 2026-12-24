@@ -3,7 +3,11 @@ import { raining } from './conditions.js'
 import { aboard, datum } from './stationPlan.js'
 import { inShop } from './marketPlan.js'
 import { inSunShop, sill } from './sunPlan.js'
-import { inStairs, stairBay } from './stairPlan.js'
+import { flatRoom, inStairs, rise, stairBay } from './stairPlan.js'
+import { flatStep } from './flatPlan.js'
+import { lampNames, lampOn, lamps } from './flatLamps.js'
+import { keys, powerHouse } from './powerHousePlan.js'
+import { oldTower } from './waterTowerPlan.js'
 import { inTicketOffice } from './ticketPlan.js'
 import { shopAt } from './openShops.js'
 import { inGrocer, onGrocerRoof } from './grocerPlan.js'
@@ -30,6 +34,8 @@ export function atmosphere() {
     zenith: { value: new T.Color() },
     horizon: { value: new T.Color() },
     daylight: { value: new T.Color() },
+    // The same for people and for what they carry, who may stand in a lit room. The last number is 1 there.
+    roomlight: { value: new T.Vector4() },
     stormTime: { value: -1 },
     lightning: { value: new T.Vector4(0, 0, 0, 0) },
     // Drawing buffer centre (pixels), inverse focal length (1/pixel), enabled.
@@ -130,7 +136,32 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   ambient.color.setHex(night ? 0xc0d5ff : cloudy ? 0xebeef2 : 0xe4efff)
   sun.intensity = hour.power * (cloudy ? 0.213 : 1)
   sun.color.setHex(cloudy && day ? 0xf2f1ed : hour.light)
+  const { r, g, b } = uniforms.daylight.value
+  uniforms.roomlight.value.set(r, g, b, 0)
+  const lit = indoors && !day ? roomLight(state, x, y, z) : 0
+  if (lit) {
+    // As bright as by day, and in the colour of a lamp.
+    const now = brightness(ambient.color, ambient.intensity, sun.color, sun.intensity), then = brightness(swatch.setHex(0xe4efff), hours.daytime.ambient, other.setHex(hours.daytime.light), hours.daytime.power)
+    const level = lit * then / now
+    uniforms.roomlight.value.set(level * 1.05, level * .985, level * .87, 1)
+  }
   return indoors
+}
+const swatch = new T.Color(), other = new T.Color()
+const grey = c => .3 * c.r + .55 * c.g + .15 * c.b
+const brightness = (a, p, b, q) => grey(a) * p + .45 * grey(b) * q
+// How bright it is where somebody stands: 1 under a lamp, 0 where only the sky gives light.
+export function roomLight(state, x, y, z) {
+  const dim = { morning: .85, evening: .42 }[state.timeOfDay] ?? .13
+  if (inStairs(x, z) && y < stairBay.sill + 15.5) {
+    const room = Math.abs(y - stairBay.sill - flatStep * rise - 1.5) < 1.3 && flatRoom(x, z)
+    return room ? lampNames.some(name => lamps[name].room === room && !lamps[name].over && lampOn(state, name)) ? 1 : dim : 0
+  }
+  const shop = shopAt(x, z)
+  if (shop === oldTower) return 0
+  if (shop !== powerHouse) return 1
+  const [u, d] = powerHouse.coords(x, z)
+  return d < 3.5 ? 1 : Math.max(.2, state[(d < 6.2 && u > 6.9 && u < 8.3 ? keys[0] : keys[1]).at] || 0)
 }
 
 const stormLight = new T.Color(.75, .85, 1.1)
@@ -223,16 +254,19 @@ export function outdoorMaterials(uniforms, misty = true) {
       const photo = windows === 'photo'
       const surface = mat.userData.cabin ? 'cabin' : windows ||
         (terrain ? 'terrain' : streetObjects ? 'props' : streetLens ? 'lens' : paving ? 'asphalt' : unpaved ? 'gravel' : pavement ? 'paths' : 'outdoor')
-      mat.customProgramCacheKey = () => key + '-weather-' + surface
+      // People and what they carry share the lamp of the room the walker is in. Somebody far off stands outside it.
+      const held = (mat.userData.held || mat.userData.late) && (mat.isMeshLambertMaterial || mat.isMeshPhongMaterial)
+      mat.customProgramCacheKey = () => key + '-weather-' + surface + (held ? '-held' : '')
       mat.onBeforeCompile = function(shader, renderer) {
         before.call(this, shader, renderer)
-        const loose = isLoose(shader.fragmentShader)
+        const loose = isLoose(shader.fragmentShader), bareRock = shader.fragmentShader.includes('vec3 slimed(')
         shader.fragmentShader = loose ? leanFirst(beam(true) + shader.fragmentShader) : beam(false) + shader.fragmentShader
         // The train has its own interior lighting, independent of the sky.
         if (mat.userData.cabin) {
           shader.uniforms.flashlight = uniforms.flashlight
           shader.fragmentShader = shader.fragmentShader.replace('#include <colorspace_fragment>', `
-            gl_FragColor.rgb += beamLight(gl_FragColor.rgb) * max(1. - gl_FragColor.rgb, 0.);
+            // A dark room can name the colour its things have in the light.
+            gl_FragColor.rgb += beamLight(${mat.userData.bare ?? 'gl_FragColor.rgb'}) * max(1. - gl_FragColor.rgb, 0.);
             #include <colorspace_fragment>
           `)
           return
@@ -257,10 +291,16 @@ export function outdoorMaterials(uniforms, misty = true) {
         shader.fragmentShader = (windows ? 'varying vec3 vRoom;\n' : '') + (misty ? mistGLSL + (terrain ? 'varying vec4 vMist;\n' : 'uniform sampler2D mistLand;\n') : '') +
           (attribute ? 'varying float vLamp;\n' : '') +
           (mapped ? 'uniform sampler2D streetMap; uniform vec4 streetBox;\n' : '') +
-          'uniform vec4 air; uniform vec3 horizon,daylight,sunRay;\n' +
+          'uniform vec4 air; uniform vec3 horizon,daylight,sunRay;\n' + (held ? 'uniform vec4 roomlight;\n' : '') +
           shader.fragmentShader.replace('#include <colorspace_fragment>', `
             vec3 reflectedBeam = beamLight(gl_FragColor.rgb) + fireLight(gl_FragColor.rgb);
-            gl_FragColor.rgb *= daylight;
+            ${held ? `
+              // Between walls the light has no colour of the sunset or the moon in it.
+              float walls = smoothstep(14., 9., length(vViewPosition));
+              vec3 light = gl_FragColor.rgb / max(diffuseColor.rgb, .02);
+              light = mix(light, vec3(dot(light, vec3(.3, .55, .15))), walls * roomlight.w);
+              gl_FragColor.rgb = light * max(diffuseColor.rgb, .02) * mix(daylight, roomlight.rgb, walls);
+            ` : 'gl_FragColor.rgb *= daylight;'}
             // In a light this weak the eye loses its sense for colour, for red and yellow first.
             if(air.w > 1.5) gl_FragColor.rgb = mix(vec3(.90,1.,1.13)*dot(gl_FragColor.rgb,vec3(.16,.62,.22)), gl_FragColor.rgb, .6);
             gl_FragColor.rgb += reflectedBeam * max(1. - gl_FragColor.rgb, 0.);
@@ -289,6 +329,12 @@ export function outdoorMaterials(uniforms, misty = true) {
               float damp = air.z * (1. - LYING_SNOW) * (1. - sheltered);
               ${unpaved ? '' : 'gl_FragColor.rgb *= mix(vec3(1.), vec3(.64,.606,.562), damp * min(1., 1.6 * (stony + sandy)));'}
               gl_FragColor.rgb += horizon * .13 * damp * min(1., 1.5 * stony) * pow(1. - abs(dot(normal,normalize(vViewPosition))), 3.);
+            ` : ''}
+            ${bareRock ? `
+              // Rain runs over bare rock, darkens it and shines where it turns to the sky.
+              float film = air.z * (1. - season.z);
+              gl_FragColor.rgb *= mix(vec3(1.), vec3(.6,.605,.62), film);
+              gl_FragColor.rgb += horizon * .12 * film * pow(1. - abs(dot(normal,normalize(vViewPosition))), 3.);
             ` : ''}
             ${streetLens ? `
               gl_FragColor.rgb += vec3(1.65,1.17,.67)*vLamp*smoothstep(.08,.59,air.y);

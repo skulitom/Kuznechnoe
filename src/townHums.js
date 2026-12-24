@@ -11,10 +11,11 @@ import { freezer, sunCoords, inSunShop } from './sunPlan.js'
 import { inTicketOffice } from './ticketPlan.js'
 import { chest, cooler, grocerCoords, inGrocer } from './grocerPlan.js'
 import { aboard } from './stationPlan.js'
+import { phoneAt, powerHouse } from './powerHousePlan.js'
 
 // Steady sounds that belong to one place: machines, clocks and dripping
 // roofs. The loop starts the first time that a walk comes within earshot.
-export const hums = ['transformer', 'corona', 'fridge', 'clock', 'carriage', 'sill', 'eaves']
+export const hums = ['transformer', 'corona', 'fridge', 'clock', 'carriage', 'sill', 'eaves', 'dialtone', 'ringing']
 
 // Metres across the hall and towards the balcony, as in the flat's plan.
 // One clock hangs over the keys in the hall, the other above the desk.
@@ -55,6 +56,13 @@ export function humMap(data) {
       weight += level
     }
     mix.transformerPan = weight ? 0.7 * balance / weight : 0
+    // The control house is never quiet: the walls and the floor pass the hum on.
+    if (!onRoof && powerHouse.inside(x, z)) {
+      mix.transformer = Math.max(mix.transformer, powerHouse.floorAt(x, z) === 'tile' ? 0.21 : 0.15)
+      const near = 1 / (1 + (Math.hypot(x - phoneAt.x, z - phoneAt.z) / 0.9) ** 2)
+      if (s.dutyPhoneOpen && !s.dutyDialOpen) mix[s.dutyCall ? 'ringing' : 'dialtone'] = 0.05 * near
+      mix.clock = 0.08 * near ** 0.3
+    }
 
     const wet = raining(weather), damp = wet || weather === 'mist' || weather === 'snow'
     if (damp && outside) {
@@ -160,6 +168,13 @@ const loops = {
   carriage: random => drone(random, 6, [
     [100, 0.024, 0.2], [300, 0.011, 0.5], [600, 0.004, 0.6],
   ], [[210, 0.5, 0.12], [900, 0.4, 0.05], [2600, 0.6, 0.009]]),
+  // What the receiver says: a steady 425 Hz, or a long tone and four seconds of nothing.
+  dialtone: random => drone(random, 2, [[425, 0.16], [850, 0.012]], [[1500, 0.5, 0.012]]),
+  *ringing(random) {
+    const wave = yield* drone(random, 5, [], [[1500, 0.5, 0.012]])
+    for (let i = 0; i < wave.length; i++) { const t = i / rate - 0.4, edge = Math.min(1, t * 60, (1 - t) * 60); if (edge > 0) wave[i] += 0.17 * edge * Math.sin(tau * 425 * t) }
+    return wave
+  },
   *sill(random) {
     const wave = new Float32Array(9 * rate)
     // Drops on thin tin. The sheet is nailed down, so it knocks and does not ring.

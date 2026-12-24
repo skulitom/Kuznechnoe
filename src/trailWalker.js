@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { helmetGeometry } from './helmet.js'
+import { helmets } from './powerHousePlan.js'
 import { openHand } from './wave.js'
 import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, leftPinch, sprayHand, tears } from './carryHand.js'
 import { lineOut, rodId, rodPose } from './fishPlan.js'
@@ -59,10 +61,10 @@ export function trailWalker(reduced = false, own = false, coat) {
   root.add(shadow)
   const colors = new Map()
   const material = (color) => {
-    if (!colors.has(color)) colors.set(color, new T.MeshLambertMaterial({ color }))
+    if (!colors.has(color)) colors.set(color, new T.MeshLambertMaterial({ userData: { held: true }, color }))
     return colors.get(color)
   }
-  const shell = new T.MeshLambertMaterial()
+  const shell = new T.MeshLambertMaterial({ userData: { held: true } })
   function part(parent, geo, color, x, y, z) {
     const mesh = new T.Mesh(geo, color === null ? shell : material(color))
     mesh.position.set(x, y, z)
@@ -102,9 +104,25 @@ export function trailWalker(reduced = false, own = false, coat) {
   ball(head, skin, 0, 0.097, -0.145, 0.021, 0.031, 0.022)
   for (const side of [-1, 1])
     box(head, 0x633830, side * 0.013, 0.052, -0.142, 0.028, 0.005, 0.004).rotation.z = side * 0.15
-  ball(head, null, 0, 0.232, -0.017, 0.145, 0.128, 0.151)
-  part(head, new T.CylinderGeometry(0.15, 0.15, 0.068, 24), navy, 0, 0.201, -0.019)
-  box(head, cream, 0, 0.203, -0.17, 0.046, 0.036, 0.009)
+  const cap = [ball(head, null, 0, 0.232, -0.017, 0.145, 0.128, 0.151),
+  part(head, new T.CylinderGeometry(0.15, 0.15, 0.068, 24), navy, 0, 0.201, -0.019),
+  box(head, cream, 0, 0.203, -0.17, 0.046, 0.036, 0.009)]
+  // A hard hat from the substation takes the place of the cap.
+  let hat, hatColor
+  function putOn(n) {
+    if (n === hatColor) return
+    hatColor = n
+    if (n && !hat) {
+      hat = new T.Mesh(helmetGeometry(), new T.MeshLambertMaterial({ userData: { held: true }, side: T.DoubleSide }))
+      hat.position.set(0, 0.2, -0.012)
+      hat.scale.set(1.05, 1.12, 1.05)
+      hat.castShadow = true
+      head.add(hat)
+    }
+    if (n) hat.material.color.set(helmets[n - 1].color)
+    if (hat) hat.visible = !!n
+    for (const piece of cap) piece.visible = !n
+  }
   const limbs = []
   const hand = openHand()
   hand.position.y = -0.273
@@ -648,6 +666,7 @@ export function trailWalker(reduced = false, own = false, coat) {
     const dx = pos.x - x, dz = pos.z - z
     const blend = snap || instant ? 1 : 1 - Math.exp(-dt * 22)
     daypack.visible = !!p.pack
+    putOn(p.helmet)
     cheer += ((p.up === 'clink' ? 1 : 0) + .7 * (p.food ? strike : 0) - cheer) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 11))
     cloth[0].box[4] = p.pack ? .3 : .155
     const kneels = !!cat && !p.swimming && !p.climbing && !p.jumping && p.seatYaw == null

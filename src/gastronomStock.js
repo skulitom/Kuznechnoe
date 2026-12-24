@@ -39,7 +39,7 @@ const pies = ['vatrushka', 'bulochka', 'pirozhok', 'sloyka']
 // Bins under the window: the front row, then the one behind it.
 export const bins = [
   ['potato', 0xb48a55], ['carrot', 0xe0762a], ['beet', 0x7a2440], ['cabbage', 0xb9cf8a], ['onion', 0xc98a3c], ['cucumber', 0x4f7f35],
-  ['semerenko', 0x9dbb4a], ['aport', 0xb8322a], ['lemon', 0xf2ce39], ['tomato', 0xd8402c], ['mandarin', 0xee8a22], ['potato', 0xbb9360],
+  ['semerenko', 0x9dbb4a], ['aport', 0xb8322a], ['lemon', 0xf2ce39], ['tomato', 0xd8402c], ['mandarin', 0xee8a22], ['pepper', 0xc42a1c],
 ]
 // What is printed for this shop. The rest have a card in the shared range.
 const local = new Set(['carrot', 'beet', 'cabbage'])
@@ -197,7 +197,7 @@ function milk(kit) {
 // Loose vegetables in wooden bins. The sill of the window is just above.
 function vegetables(kit) {
   const { box, produce, print, classics } = kit, pitch = (greens.right - greens.left) / 6, wide = greens.right - greens.left, mid = (greens.left + greens.right) / 2
-  const shape = { potato: [0.056, 0.042, 0.046], carrot: [0.026, 0.025, 0.09], beet: [0.052, 0.048, 0.052], cabbage: [0.098, 0.086, 0.098], cucumber: [0.036, 0.034, 0.075] }
+  const shape = { potato: [0.056, 0.042, 0.046], carrot: [0.026, 0.025, 0.09], beet: [0.052, 0.048, 0.052], cabbage: [0.098, 0.086, 0.098], cucumber: [0.036, 0.034, 0.075], pepper: [0.04, 0.038, 0.05] }
   for (const [i, [kind, color]] of bins.entries()) {
     const back = i > 5, x = greens.left + (i % 6 + 0.5) * pitch, y = back ? 0.68 : 0.46, d = greens.back - (back ? 0.67 : 0.23)
     box(x, y - 0.1, d, pitch - 0.03, 0.02, 0.42, honey, 0, 0.22)
@@ -217,6 +217,7 @@ function vegetables(kit) {
         // A cabbage keeps an outer leaf, a carrot a stub of green.
         if (head) produce(u + 0.02, h + 0.02, d + v - 0.012, tone[0] * 0.98, tone[1] * 0.98, tone[2] * 0.96, 0xd3e0a6)
         if (kind === 'carrot') produce(u, h + 0.012, d + v + 0.088, 0.01, 0.01, 0.016, 0x5f8a3a)
+        if (kind === 'pepper') produce(u, h + 0.02, d + v + 0.045, 0.009, 0.012, 0.014, 0x5f8a3a)
       }
       offered(kit, kind, [u, h - tone[1], d + v], tone.map(r => 2 * r), lay, { open: true })
     }

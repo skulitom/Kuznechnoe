@@ -19,8 +19,8 @@ import { foodModel } from './foodModel.js'
 import { food, mealPose, mealTime, plated, remainder, remains } from './foodPlan.js'
 import { lasts, lineOut, rodPose } from './fishPlan.js'
 
-const wool = new T.MeshLambertMaterial({ color: 0x334b64 })
-const trim = new T.MeshLambertMaterial({ color: 0xffbf54 })
+const wool = new T.MeshLambertMaterial({ userData: { held: true }, color: 0x334b64 })
+const trim = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xffbf54 })
 const grips = {}
 
 // Local -Z points away from the walker. Shape the glove around the actual
@@ -301,7 +301,7 @@ export function binocularModel() {
       part(new T.BoxGeometry(.004, .004, .04).rotateZ(angle), 0x44515a,
         -.0785 + .031 * Math.cos(angle), .031 * Math.sin(angle), .032)
     }
-    optics = new T.Mesh(mergeGeometries(parts), new T.MeshLambertMaterial({ vertexColors: true }))
+    optics = new T.Mesh(mergeGeometries(parts), new T.MeshLambertMaterial({ userData: { held: true }, vertexColors: true }))
   }
   const glass = optics.clone()
   glass.scale.setScalar(lensSize)
@@ -420,7 +420,7 @@ function tornStrip() {
     const { position: p } = strip.attributes
     for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + .02, p.getY(i) - .014 + 6 * p.getX(i) ** 2, .009 * Math.sin(p.getX(i) * 90))
     strip.computeVertexNormals()
-    foil = new T.MeshLambertMaterial({ color: 0xdfe2e4, side: T.DoubleSide })
+    foil = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xdfe2e4, side: T.DoubleSide })
   }
   return new T.Mesh(strip, foil)
 }
@@ -456,7 +456,7 @@ class HandGroup extends T.Group {
 
 export function carryView(camera, ball) {
   const tip = new T.Vector3()
-  const sleeve = new T.MeshLambertMaterial()
+  const sleeve = new T.MeshLambertMaterial({ userData: { held: true } })
   const group = new HandGroup()
   camera.add(group)
   function forearm(parent) {
@@ -629,7 +629,7 @@ export function carryView(camera, ball) {
     const t = age - .42, there = t > 0 && t < .6
     if (!bits) {
       if (!there) return
-      bits = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshLambertMaterial(), 14)
+      bits = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshLambertMaterial({ userData: { held: true } }), 14)
       bits.frustumCulled = false
       camera.add(bits)
     }
