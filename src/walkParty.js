@@ -479,11 +479,13 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     // A step goes on in the way it came. If the last one before a rest may have got lost, it comes
     // again, and goes on again.
     function relay(recipient, { id, step, t, hasty }) {
-      const last = recipient.sent.get(id)
+      const last = recipient.sent.get(id), now = Date.now()
       if (last?.step === step && (last.sure || hasty)) return
       const text = 'from ' + id + ' ' + stamped(step, t), sure = !hasty || !last || !recipient.conn.hurry?.(shorten(text))
+      // Without a channel for steps every second one is enough, and pump sends the last.
+      if (sure && hasty && last && now - last.at < 29) return
       if (sure) recipient.conn.send(text)
-      recipient.sent.set(id, { step, sure })
+      recipient.sent.set(id, { step, sure, at: now })
     }
     function attach(conn, peer) {
       if (!active() || conn.serialization !== 'raw') return conn.close()
@@ -495,9 +497,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (conn.open) conn.send(reason)
         setTimeout(() => conn.close(), 200)
       }
+      // A lasting link takes this along with its first greeting.
+      if (!host && conn.lasting) conn.send('join ' + pass.key)
       conn.on('open', () => {
         if (!live()) return conn.close()
-        if (!host) conn.send('join ' + pass.key)
+        if (!host && !conn.lasting) conn.send('join ' + pass.key)
       })
       conn.on('data', (data, hasty) => {
         if (!live() || rejected || !conn.open || typeof data !== 'string' || data.length > 440) return
@@ -909,7 +913,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           // If a step was followed by a jump or hand change, relay it too.
           // Further bursts, slow receivers and sky changes go through pump,
           // which a hidden page cannot count on.
-          if (globalThis.document?.hidden || !link.forwarded || (!link.relayedAction && changedAction(link.forwarded, pose))) {
+          // Hasty steps come with every frame, and none of them waits.
+          if (globalThis.document?.hidden || (hasty ? link.passed++ < 4 : !link.forwarded || (!link.relayedAction && changedAction(link.forwarded, pose)))) {
             link.relayedAction = !!link.forwarded
             link.forwarded = pose
             for (const other of r.links.values()) {
@@ -964,6 +969,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       }
       for (const link of r.links.values()) {
         link.forwarded = null
+        link.passed = 0
         link.earlyAction = false
         if (now - Math.max(link.lastSeen, link.conn.heard ?? 0) > (link.conn.lasting ? link.conn.patience : link.ready ? 35000 : 15000)) {
           drop(link)
@@ -1091,7 +1097,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         else fail('lost')
       })
     }
-    // Whoever moves sends 30 steps a second, see moved(). Still players only send the existing heartbeat.
+    // Whoever moves sends 30 or 60 steps a second, see moved(). Still players only send the existing heartbeat.
     // Spread the existing three paint packets per 80 ms over two ticks.
     // Handshakes can flush poses without advancing the paint queue.
     let paintBatch = 1
@@ -1111,11 +1117,13 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     get session() { return room && { code: room.code, host: room.host, slot: room.slot, me: room.me } },
     // Called in every frame of a walk. Every second one goes out at 60 Hz, and one
     // discrete action in between. A step must not use up the action slot.
+    // Where steps have a channel of their own they are light, and every one goes out.
+    // Friends show each step when the next one is there, so they see it that much sooner.
     moved(action = false) {
       if (!room || room.edits) return
       let message, now = Date.now()
       for (const link of room.links.values()) {
-        if ((action ? link.earlyAction : now - link.stepped < 29) || !link.ready || link.sendConditions || !canSend(link.conn)) continue
+        if ((action ? link.earlyAction : now - link.stepped < (link.unsure ? 12 : 29)) || !link.ready || link.sendConditions || !canSend(link.conn)) continue
         if (!message) {
           const pose = sample()
           if (!pose) return

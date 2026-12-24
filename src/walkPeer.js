@@ -138,7 +138,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     }
   }
   function greet(message, road, src, reply) {
-    const { k, a, back, meta, page: theirs } = message
+    const { k, a, s, m, back, meta, page: theirs } = message
     expected.delete(src)
     if (typeof k !== 'string' || !/^[a-f0-9]{16}$/.test(k)) return
     let link = links.get(k)
@@ -156,6 +156,8 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     if (!fresh) return
     peer.emit('connection', link)
     link.begin()
+    // What they came to say is answered along with the greeting.
+    link.hear({ s, m })
   }
   function welcomed({ k, a, page: theirs, visit: which }, road) {
     const link = links.get(k)
@@ -193,7 +195,8 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     if (Array.isArray(l) && Array.isArray(m)) {
       for (const part of l) {
         const link = Array.isArray(part) && links.get(part[0])
-        if (!link || !Array.isArray(part[4])) continue
+        // What overtakes the greeting comes again.
+        if (!link?.open || !Array.isArray(part[4])) continue
         follow(link, part[2], road)
         link.hear({ a: part[1], s: part[3], m: part[4].map(i => m[i]), again: part[5] })
       }
@@ -252,8 +255,10 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
 
   // ---- The guest looks for roads
 
-  function hello(link, extra) {
-    return { c: 'hello', k: link.id, a: link.got, back: !!link.visit, page, meta: link.metadata, ...extra }
+  // How long a direct link may take before the servers are asked as well.
+  const wait = 1800 / speed
+  function hello(link) {
+    return { c: 'hello', k: link.id, a: link.got, back: !!link.visit, page, meta: link.metadata, ...(!link.open && link.ahead()) }
   }
   // Less and less often, also when a direct link opens but does not hold.
   const later = link => Date.now() + [3, 4, 10, 20, 40, 60][Math.min(5, link.tries)] * 1000 / speed
@@ -320,8 +325,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
 
     const need = quiet(link)
     if (!need) link.asking = 0
-    const wait = 1800 / speed
-    if (need && (road || link.open || now - link.begun > wait || !mayBeDirect || link.metadata.slot)) {
+    if (need && (road || link.open || now - link.begun >= wait || !mayBeDirect || link.metadata.slot)) {
       if (!stopHearing) hearAll()
       link.asking ||= now
       const usable = [...ready]
@@ -357,7 +361,10 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
   function hearAll() {
     stopHearing = line.listen(all, { got, ready(s) {
       ready.add(s)
-      for (const link of links.values()) link.askedAt?.delete(s)
+      for (const link of links.values()) {
+        link.askedAt?.delete(s)
+        if (!link.open) seek(link, Date.now())
+      }
     }, lost(s) {
       ready.delete(s)
       // The other server may still be there. Do not wait for this one's silence.
@@ -373,6 +380,9 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     const now = Date.now()
     Object.assign(link, { begun: now, settled: now, directAt: now })
     queueMicrotask(() => seek(link, now))
+    // By the time a server is needed, it listens.
+    if (!stopHearing) hearAll()
+    setTimeout(() => seek(link, Date.now()), wait)
     return link
   }
   function opened() {

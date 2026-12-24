@@ -109,6 +109,12 @@ export class LastingLink extends Emitter {
   }
   // Every road keeps the order, so a gap means that something was lost.
   #gap(now) { return this.#early.size && (now - (this.missed ?? 0)) * this.speed > 500 }
+  // What a guest has to say before anybody has answered. It goes along with every greeting.
+  ahead() {
+    this.#again = 0
+    const { s, m } = this.take() ?? {}
+    return { s, m }
+  }
   get more() { return this.#waiting.length > 0 || this.#again < this.#sent.length }
   hear({ a, s, m, again }) {
     if (this.closed) return
