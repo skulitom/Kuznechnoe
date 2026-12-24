@@ -2,6 +2,7 @@ import { tidyName } from './desktopFiles.js'
 import { calculator, levels, minefield } from './desktopGames.js'
 import { image, make } from './desktopIcons.js'
 import { tr } from './language.js'
+import { oldNames } from './screenPlan.js'
 
 const yesNo = () => [['yes', tr('Да', 'Yes')], ['no', tr('Нет', 'No')], [null, tr('Отмена', 'Cancel')]]
 
@@ -457,7 +458,7 @@ export function software(os) {
       const list = {
         computer: () => [folder('docs'), folder('disk'), os.tile('floppy', tr('Дискета 3,5 (A:)', '3½ Floppy (A:)'), () => empty('a')), os.tile('disc', tr('Дисковод (D:)', 'CD Drive (D:)'), () => empty('d'))],
         disk: () => [folder('docs'), folder('games'), os.tile('folder', tr('Система', 'System'), () => os.ask({ title: tr('Система', 'System'), icon: 'warn', text: tr('Эти файлы нужны компьютеру. Лучше их не трогать.', 'The computer needs these files. Better leave them alone.') }))],
-        games: () => ['notepad', 'paint', 'mines', 'calc'].map(key => os.tile(key, programs[key].name, programs[key].start)),
+        games: () => ['notepad', 'paint', 'calc', 'mines', ...oldNames].map(key => os.tile(key, programs[key].name, programs[key].start)),
         docs: () => files.list().map(file => os.tile(file.kind, file.name, () => os.openFile(file), [
           [tr('Открыть', 'Open'), () => os.openFile(file)], null, [tr('Удалить', 'Delete'), () => drop(file)]])),
         bin: () => binned.map(file => os.tile(file.kind, file.name, () => restore(file), [[tr('Восстановить', 'Restore'), () => restore(file)]])),
@@ -510,14 +511,23 @@ export function software(os) {
     move(first)
   }
 
+  // The games come when they are first wanted. Their names are the same in every language.
+  const old = (id, name) => ({ name, start: () => import('./oldGames.js').then(m => m.play(os, id, name),
+    () => os.ask({ title: name, icon: 'warn', text: tr('Игра не загрузилась. Проверьте связь и попробуйте ещё раз.', 'The game did not load. Check the connection and try again.') })) })
   const programs = {
     computer: { name: tr('Мой компьютер', 'My Computer'), start: () => explorer('computer') },
     docs: { name: tr('Мои документы', 'My Documents'), start: () => explorer('docs') },
     bin: { name: tr('Корзина', 'Recycle Bin'), start: () => explorer('bin') },
+    disk: { name: tr('Диск (C:)', 'Local Disk (C:)'), start: explorer },
     notepad: { name: tr('Блокнот', 'Notepad'), start: notepad },
     paint: { name: tr('Рисование', 'Paint'), start: paint },
     mines: { name: tr('Сапёр', 'Minesweeper'), start: mines },
     calc: { name: tr('Калькулятор', 'Calculator'), start: calc },
+    half: old('half', 'Half-Life'),
+    half2: old('half2', 'Half-Life 2'),
+    gta2: old('gta2', 'GTA 2'),
+    andreas: old('andreas', 'GTA: San Andreas'),
+    hammer: old('hammer', 'Warhammer 40,000'),
   }
   return programs
 }

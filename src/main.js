@@ -138,9 +138,11 @@ import { gradeSquare, treeVisit } from './plazas.js'
 import { gradeStadium, onStadium } from './stadiumPlan.js'
 import { aboard } from './stationPlan.js'
 import { nearDiagram, readDiagram } from './railDiagram.js'
-import { nearTV } from './television.js'
+import { inStudy, nearTV } from './television.js'
 import { nearComputer } from './computer.js'
 import { desktop } from './desktop.js'
+import { friendScreen } from './friendScreen.js'
+import { atComputer } from './screenPlan.js'
 import { powerAction, usePowerDoor, advancePowerDoor } from './substationPlan.js'
 import { inShop, doorAction, slideDoor, useDoor } from './marketPlan.js'
 import { inStairs, stairDoor, apartmentDoor, flatRoom, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
@@ -216,6 +218,18 @@ const nearSet = () => !player.onRoof && nearTV(s)
 const canUseComputer = () => nearComputer(s) && !player.onRoof
 const readingRailMap = () => modal.open && modal.classList.contains('railMap')
 const usingComputer = () => modal.open && modal.classList.contains('computer')
+// What a friend at the computer plays can be watched over their shoulder.
+let theirScreen, watching = false
+function watchComputer() {
+  s.pc = usingComputer() ? pc.screen : 0
+  const friend = friends.others.length && !s.pc && inStudy(s) && atComputer(s, player.surface(s.x, s.z), friends.others)
+  if (!friend && !watching) return
+  theirScreen ??= friendScreen()
+  if (theirScreen.step(friend ? friend.pc : 0, performance.now() / 1000)) dirty = true
+  else if (friend) return
+  watching = !!friend
+  world.monitor.show(friend ? theirScreen.sketch : pc?.on && pc.sketch)
+}
 const canReadMap = () => nearDiagram(s) && !player.onRoof
 const modes = [
   ['aerial', Box, '3D view'],
@@ -3119,6 +3133,7 @@ async function start() {
     const time = (simTime += dt * 1000)
     input(dt)
     back.sync()
+    watchComputer()
     friends.update(dt)
     stirWater(dt)
     const schedule = friends.schedulesBlasts && !document.hidden
@@ -3283,7 +3298,7 @@ async function start() {
         pointing: points.status(),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
         tv: world?.tv.on ? ['study', 'lounge'].filter(set => world.tv[set].on).join(' ') + ' on' : nearSet() ? 'nearby' : null,
-        computer: { state: pc?.state ?? 'off', using: usingComputer(), nearby: canUseComputer(), programs: pc?.programs ?? [] },
+        computer: { state: pc?.state ?? 'off', using: usingComputer(), nearby: canUseComputer(), programs: pc?.programs ?? [], game: pc?.playing?.status },
         outing: outing.status(),
         phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,
           held: heldItem(s) ?? null, shortcuts: Array.from(slotKeys, bag.itemAt),
