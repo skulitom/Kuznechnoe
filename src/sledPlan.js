@@ -258,7 +258,8 @@ export function chase(c, p, dt) {
   c.since += dt
   const old = c.last
   if (old.x !== p.x || old.z !== p.z || old.y !== p.y || old.seatYaw !== p.seatYaw || c.since > .25) {
-    const t = clamp(c.since, .02, .5)
+    // Their page says when each step was made, or else only the arrival tells.
+    const gap = p.t - old.t, t = gap > 0 && gap < 500 ? gap / 1000 : clamp(c.since, .02, .5)
     const k = .55
     c.vx += ((p.x - old.x) / t - c.vx) * k
     c.vy += ((p.y - old.y) / t - c.vy) * k

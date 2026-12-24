@@ -37,8 +37,10 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     function leave() {
       timer = null
       if (!dirty.size) return
+      last = Math.max(due, Date.now())
       const words = [], place = new Map(), l = []
       for (const link of dirty) {
+        link.emit('leaving')
         const part = link.road === road && link.take()
         if (!part || !link.more) dirty.delete(link)
         if (part) l.push([link.id, part.a, part.n, part.s, part.m.map(text => {
@@ -46,10 +48,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
           return place.get(text)
         })])
       }
-      if (l.length) {
-        last = Math.max(due, Date.now())
-        server.send(host ? all : pass.id, { type: 'PLAY', l, m: words })
-      }
+      if (l.length) server.send(host ? all : pass.id, { type: 'PLAY', l, m: words })
       if (dirty.size) plan()
     }
     function plan() {

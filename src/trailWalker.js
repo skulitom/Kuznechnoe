@@ -604,6 +604,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   }
   let puffed = 0, squared = .55, headTurn = 0, looked = 0
   const follow = new T.Vector3()
+  // Still in the air on this screen, though they have landed on their own.
+  let aloft = false, land = 0, led
   const steps = footwork(reduced)
   let yaw = 0,
     phase = 0,
@@ -882,7 +884,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     }
     dots.step(dt, !!p.swimming)
     const seated = p.seatYaw != null
-    shadow.visible = !seated && !p.onShoulders && !p.jumping && !p.climbing && p.depth < 0.03
+    // Where the steps have got to, when they are played back.
+    const at = around.at ?? p
     const pos = root.position
     const snap = !previous || Math.hypot(p.x - pos.x, p.z - pos.z, p.y - pos.y) > 7.5
     // Down in the snow they fall over backwards on the spot. The place of the
@@ -895,17 +898,23 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     const rides = p.ride != null && p.seatYaw != null && !p.lying
     // Where the sled is has been evened out already.
     if (snap || instant || turned || rides) {
-      pos.copy(p)
-      follow.copy(p)
+      pos.copy(snap && !rides ? at : p)
+      follow.copy(pos)
     } else {
       // At 30 fps, assigning every packet to a frame boundary makes a
       // steady run pulse. Split the pre-arrival time between samples so
       // even a packet just before drawing gets half a frame of response.
-      const prior = Math.max(0, dt - age) * .5, rate = every > 55 ? Math.max(16, 2000 / every) : 50
-      if (prior) track(previous, prior, rate)
-      track(p, dt - prior, rate)
+      // Steps that are played back move all the time, also during a long frame.
+      const prior = (at === p ? Math.max(0, dt - age) : dt) * .5, rate = Math.max(16, 2000 / every)
+      if (prior) track(led ?? previous, prior, rate)
+      track(at, dt - prior, rate)
     }
-    const dx = pos.x - x, dz = pos.z - z
+    led = around.at
+    const dx = pos.x - x, dz = pos.z - z, flown = aloft
+    // On the way down a hill they touch the ground higher than where they are by now.
+    land = p.jumping ? -Infinity : Math.max(land, p.y)
+    aloft = p.jumping || aloft && !snap && pos.y > land + .08 && !seated && !p.onShoulders && !p.climbing && !p.swimming
+    shadow.visible = !seated && !p.onShoulders && !aloft && !p.climbing && p.depth < 0.03
     const blend = snap || instant ? 1 : 1 - Math.exp(-dt * 22)
     daypack.visible = !!p.pack
     putOn(p.helmet)
@@ -923,7 +932,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     heave += ((grasp ? 1 : 0) - heave) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 9))
     if (heave < .002) heave = 0
     strokes = stoop ? strokes + dt : 0
-    const facing = p.seatYaw ?? p.hang?.[1] ?? (kneels ? Math.atan2(pos.x - pet.x, pos.z - pet.z) : p.yaw)
+    const facing = p.seatYaw ?? p.hang?.[1] ?? (kneels ? Math.atan2(pos.x - pet.x, pos.z - pet.z) : at.yaw)
     yaw += Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw)) * (turned || rides ? 1 : blend)
     // Look around without rotating legs through the backrest.
     const look = seated || p.hang ? Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) : 0
@@ -938,8 +947,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     rush += ((p.sliding ? 0 : T.MathUtils.smoothstep(speed, 2, 7.5)) - rush) * ease(8)
     if (p.swimming) phase += distance * 1.8 * (dx * Math.sin(yaw) + dz * Math.cos(yaw) > 0 ? -1 : 1)
     if (p.climbing && !snap) climbed += pos.y - y
-    falling += ((p.jumping ? T.MathUtils.clamp((y - pos.y) / Math.max(.01, dt) / 4, -.4, 1) : 0) - falling) * ease(12)
-    landed = previous?.jumping && !p.jumping && !p.swimming && !p.onShoulders ? 0 : landed + dt
+    falling += ((aloft ? T.MathUtils.clamp((y - pos.y) / Math.max(.01, dt) / 4, -.4, 1) : 0) - falling) * ease(12)
+    landed = flown && !aloft && !p.swimming && !p.onShoulders ? 0 : landed + dt
     breath += reduced ? 0 : dt
     const able = p.busy && !grasp && !kneels && !wave && !p.climbing && !p.swimming && !p.jumping && !p.onShoulders ? p.busy : null
     if (still || engaged <= 0) doing = able
@@ -978,14 +987,14 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     head.rotation.x += (tilt - T.MathUtils.lerp(nod, down, bows) * .63 - duck * (kneels || stretch || bows ? .3 : -.3) + .8 * (.05 * pace + .15 * rush) - head.rotation.x) * blend
     // Rotate about the hips in the walker's local frame. Positive X
     // takes the head towards +Z (backwards). Ease through the last packet.
-    if (!p.jumping) flip = 0
+    if (!aloft) flip = 0
     else flip += ((p.flip ?? (flip ? 1 : 0)) - flip) * blend
     const tuck = Math.sin(Math.PI * flip) ** 2
     hips.rotation.x = Math.PI * (1 - Math.cos(Math.PI * flip))
     const walk = Math.sin(phase) * pace * (1 - tuck)
     const bend = duck * 1.105
     // Afloat, in the air, on a seat or on their own two feet.
-    const now = p.lying ? 'lying' : rides ? 'sledding' : seated ? 'seated' : p.hang ? 'hanging' : p.climbing ? 'climbing' : p.swimming || sunk > .3 ? 'swimming' : p.onShoulders ? 'riding' : p.jumping ? 'jumping' : 'standing'
+    const now = p.lying ? 'lying' : rides ? 'sledding' : seated ? 'seated' : p.hang ? 'hanging' : p.climbing ? 'climbing' : p.swimming || sunk > .3 ? 'swimming' : p.onShoulders ? 'riding' : aloft ? 'jumping' : 'standing'
     const onFeet = now === 'standing', knees = landed < .36 && !still ? .24 * Math.sin(Math.PI * landed / .36) : 0
     const floor = around.ground && p.depth < .03 ? (x, z) => around.ground(x, z) - p.y : undefined
     const gait = steps.walk({ x: pos.x, z: pos.z, dx, dz, dt, facing: yaw, ground: onFeet ? floor : undefined, snap: snap || instant || turned || !onFeet, glide: !!p.sliding, duck: Math.min(1, duck + knees), kneel: duck * (1 - heave) })

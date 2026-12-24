@@ -1,5 +1,6 @@
 import { UsersRound, Check, Copy, Footprints, UserRoundPlus, LogOut, Hand, Navigation2, ChevronsDown, EyeOff } from 'lucide'
 import { tr } from './language.js'
+import { playback } from './playback.js'
 import { invitation, inviteText, poseActions, position, walkParty } from './walkParty.js'
 import { eyeHeight } from './walk.js'
 import { trailWalker } from './trailWalker.js'
@@ -91,7 +92,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       badge.title = playerName(slot)
       badge.style.setProperty('--jacket', markerColor(slot))
       badge.innerHTML = number(slot) + icon(Navigation2, 15) + '<b></b>'
-      visitors.set(slot, { avatar, badge, pointer: badge.querySelector('svg'), metres: badge.querySelector('b'), incoming: 0, every: 40 })
+      visitors.set(slot, { avatar, badge, pointer: badge.querySelector('svg'), metres: badge.querySelector('b'), incoming: 0, steps: playback() })
     }
     return visitors.get(slot)
   }
@@ -193,6 +194,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     else delete last?.busy
     return last
   }
+  // When this page last moved everybody. A step is as old as the frame that made it.
+  let frame = 0
   const party = walkParty({
     // PeerJS probes WebRTC on import. Keep that work out of solo walks.
     loadPeer: async () => {
@@ -220,6 +223,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     },
     onOld: () => tell(tr('Друг не может войти: у него старая версия игры. Попросите обновить страницу.', 'A friend can’t join because they have an older version open. Ask them to reload the page.'), 8000),
     sample: remember,
+    clock: () => frame,
     conditions: () => s,
     onConditions,
     onThrow,
@@ -331,12 +335,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       // Asked for only when it is drawn, and no part of what they sent.
       Object.defineProperty(current, 'lamp', { get: () => p.torch ? entry.avatar.lamp() : null })
       if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => current[k] !== old[k])) {
-        // Keep arrival time local. A first step after a pause gets the whole frame.
-        const now = performance.now(), gap = now - (entry.steppedAt ?? 0)
-        entry.receivedAt = entry.moving > 0 ? now : null
-        // How often their steps come, while they are walking.
-        if (gap < 400) entry.every += (gap - entry.every) * .12
-        entry.steppedAt = now
+        entry.steps.hear(current, performance.now())
         entry.moving = 0.64
         if (old && ((p.lens && !old.lens) || (p.rocket && !old.rocket) || (p.sparkler && !old.sparkler) || (p.snowball && !old.snowball) || (p.can && p.can !== old.can) || (p.cracker && p.cracker !== old.cracker) || (p.finds && p.finds !== old.finds) || (p.food && p.food !== old.food))) {
           entry.incoming = 0
@@ -697,7 +696,10 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
   return {
     mount,
     wave,
-    moved: party.moved,
+    moved() {
+      frame = performance.now()
+      party.moved()
+    },
     stopWave() {
       waving = 0
       s.wave = null
@@ -770,6 +772,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       return party.active && last
     },
     update(dt) {
+      frame = performance.now()
       if (waving) {
         waving = s.mode === 'walk' && !busy() ? Math.max(0, waving - dt) : 0
         s.wave = waving ? { ...wavePose(waving, reduced), slot: party.slot } : null
@@ -822,14 +825,14 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         }
         if (camera || s.mode === 'aerial' && !p.hid) {
           if (entry.pickup) entry.pickup = Math.max(0, entry.pickup - dt)
-          const age = entry.receivedAt == null ? Infinity : (performance.now() - entry.receivedAt) / 1000
-          entry.receivedAt = null
+          const around = near(p, camera)
+          around.at = entry.steps.at(dt, performance.now())
           p.carries = p.swimming && carries(p)
           p.ice = s.season === 3
           entry.strike = Math.max(0, (entry.strike ?? 0) - dt)
           entry.five = Math.max(0, Math.min(1, (entry.five ?? 0) + (p.up === 'five' ? 5 : -5) * dt))
           if (entry.strike || entry.five % 1) invalidate()
-          entry.avatar.update(sledding()?.shown(p) ?? p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? sledding()?.pushing(p) ?? null, entry.every, near(p, camera))
+          entry.avatar.update(sledding()?.shown(p) ?? p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), Infinity, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? sledding()?.pushing(p) ?? null, entry.steps.every / 2, around)
           if (entry.moving > 0 || p.sparkTime || p.lit || p.pet != null) invalidate()
           entry.moving -= dt
         }

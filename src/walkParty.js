@@ -45,8 +45,8 @@ export function inviteText(base, code) {
 }
 const round = (n) => Math.round(n * 1000) / 1000
 // Discrete changes can be sent before rendering, even during a run.
-// Continuous motion, fuse timers and spray distance stay on the 25 Hz
-// clock. Compare crouching at the same threshold a partner sees on receipt.
+// Continuous motion, fuse timers and spray distance keep to the usual pace of
+// the steps. Compare crouching at the same threshold a partner sees on receipt.
 export function poseActions() {
   let hand, stance, seat, using, pet, hurts
   return (s, player, item) => {
@@ -221,6 +221,7 @@ export function readPosition(raw) {
   if ([1, 2, 3].includes(p.sore)) pose.sore = p.sore
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
+  if (Number.isInteger(p.t) && inside(p.t, 0, 1e7)) pose.t = p.t
   return pose
 }
 
@@ -284,7 +285,7 @@ const channels = { tv: 'study', lounge: 'lounge' }
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onTea, teaNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onTea, teaNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, clock }) {
   let room = null
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
@@ -325,13 +326,16 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     const link = room.links.get(0)
     if (!link?.ready || !(sure ? link.conn.open : canSend(link.conn))) return false
     // Send the current feet position first, even between regular pose ticks.
-    link.conn.send(JSON.stringify(sample()))
+    link.conn.send(stamped(JSON.stringify(sample())))
     link.conn.send(message)
     return true
   }
   const canSend = (link) => link.open && (link.dataChannel?.bufferedAmount ?? 0) <= 4096
+  // When the step was made, by the clock of this page. The same step always goes out in the same words.
+  let said, written
+  const stamped = pose => !clock || pose === said ? written ?? pose : (said = pose, written = pose.slice(0, -1) + ',"t":' + Math.round(clock()) % 1e7 + '}')
   function sendPose(link, message, now) {
-    link.conn.send(message)
+    link.conn.send(stamped(message))
     link.lastSend = now
     link.lastPose = message
   }
@@ -499,6 +503,12 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           link = { id, conn, me: conn.metadata?.me, lastSeen: Date.now(), ready: false, sendConditions: host && !!conditions, sendTV: new Set(Object.keys(channels)), sent: new Map(), standing: new Map() }
           r.links.set(id, link)
           conn.on('way', () => r.links.get(id) === link && tellWays())
+          // A parcel is about to leave for a server. It takes the newest step along.
+          conn.on('leaving', () => {
+            if (r.links.get(id) !== link || !link.lastPose) return
+            const message = JSON.stringify(sample())
+            if (message !== link.lastPose) sendPose(link, message, Date.now())
+          })
           status('connected')
           tellWays()
           if (host) pump()
@@ -948,8 +958,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           message = JSON.stringify(pose)
         }
 
-        link.resting = message === link.lastPose
-        if (!link.resting || now - link.lastSend > 1900) sendPose(link, message, now)
+        // Steps leave with the frame that made them. This is for pages that draw too seldom.
+        if (message === link.lastPose ? now - link.lastSend > 1900 : !(now - link.stepped < 36)) sendPose(link, message, link.stepped = now)
         if (host && link.ready && !link.toldDark) {
           link.toldDark = true
           // A host who came back has power again, even if it was dark before.
@@ -1035,7 +1045,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         else fail('lost')
       })
     }
-    // 25 Hz while moving. Still players only send the existing heartbeat.
+    // Whoever moves sends 30 steps a second, see moved(). Still players only send the existing heartbeat.
     // Spread the existing three paint packets per 80 ms over two ticks.
     // Handshakes can flush poses without advancing the paint queue.
     let paintBatch = 1
@@ -1053,22 +1063,22 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     // the host a little while.
     pause: () => end('idle', room?.host ? 'wait' : 'bye'),
     get session() { return room && { code: room.code, host: room.host, slot: room.slot, me: room.me } },
-    // One first step or turn after a pause and one discrete action can
-    // go out before drawing. A step must not use up the action slot.
+    // Called in every frame of a walk. Every second one goes out at 60 Hz, and one
+    // discrete action in between. A step must not use up the action slot.
     moved(action = false) {
       if (!room || room.edits) return
-      let message
+      let message, now = Date.now()
       for (const link of room.links.values()) {
-        if ((action ? link.earlyAction : !link.resting) || !link.ready || link.sendConditions || !canSend(link.conn)) continue
+        if ((action ? link.earlyAction : now - link.stepped < 29) || !link.ready || link.sendConditions || !canSend(link.conn)) continue
         if (!message) {
           const pose = sample()
           if (!pose) return
           message = JSON.stringify(pose)
         }
         if (message !== link.lastPose) {
-          link.resting = false
           link.earlyAction = action
-          sendPose(link, message, Date.now())
+          if (!action) link.stepped = now
+          sendPose(link, message, now)
         }
       }
     },

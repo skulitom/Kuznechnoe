@@ -444,6 +444,23 @@ test('only the newest steps wait for a parcel, but never at the cost of what was
   stop()
 })
 
+test('a parcel takes along the step that is newest when it leaves, and still waits its turn', async () => {
+  const net = internet(), { a, b, stop } = await pair(net, { strict: ['host'] }), left = []
+  await wait(100)
+  a.news.length = 0
+  b.on('leaving', () => {
+    left.push(performance.now())
+    b.send('{"left":' + left.length + '}')
+  })
+  const timer = setInterval(() => b.send('{"x":1}'), 2)
+  await until(() => a.news.length > 8)
+  clearInterval(timer)
+  assert.ok(a.news.slice(1).every(text => text.includes('left')), a.news.join())
+  const { pace } = b.road.server
+  assert.ok(left.slice(2).every((at, i) => at - left[i + 1] > pace - 2), `${pace}: ${left}`)
+  stop()
+})
+
 test('leaving is said at once, on every road and from a closing page', async () => {
   for (const strict of [[], ['host']]) for (const who of ['host', 'guest']) {
     const net = internet(), { host, guest, a, b, stop } = await pair(net, { strict })
