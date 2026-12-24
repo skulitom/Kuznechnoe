@@ -39,6 +39,9 @@ export const schoolMouth = [turnOut(kerbs[1]), turnIn(kerbs[2])]
 export const dirtMouths = [
   [turnOut(kerbs[0]), turnIn(kerbs[1])], [turnIn(kerbs[4]), turnOut(kerbs[3])], [turnIn(kerbs[5]), turnOut(kerbs[4])],
 ]
+// Asphalt between the kerb of Pionerskaya and its lane.
+const bend = turnIn(kerbs[6])
+export const corner = [bend, bend.map(([, off]) => [183, off])]
 
 // Asphalt pavement along the houses, open at the dirt drives, and behind the railing on
 // the side of the school.

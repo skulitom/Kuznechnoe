@@ -31,6 +31,11 @@ export const mouthSides = [
   [...turnOut(kerbs[1], 4), [133.2, -11.6], [134.8, -14]],
   [...turnIn(kerbs[2].slice(0, 5), 4), [142, -12], [141.4, -14]],
 ]
+// Asphalt also fills the corners between the other kerbs and the lanes they turn into.
+export const corners = [
+  [turnOut(kerbs[2], 5), turnIn(kerbs[3], 5)],
+  [[[138.5, 3], ...kerbs[5].map(([, off]) => [138.5, off])], [[134.8, 3], ...kerbs[5]]],
+]
 
 // Ladozhskaya opens between the kerbs on both sides of it: where its asphalt starts and ends
 // at one distance from the centre line.

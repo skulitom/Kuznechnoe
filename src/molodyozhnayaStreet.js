@@ -4,7 +4,7 @@ import { kerbLayer } from './kerbstones.js'
 import { paving } from './paving.js'
 import { blot, roadFurniture, spread, zebraBars } from './roadFurniture.js'
 import {
-  molodyozhnaya, roadWidth, half, streetLength, spot, beside, asphaltFrom, puddles, kerbs, schoolMouth, dirtMouths, pavements, railings, railPanel, zebras,
+  molodyozhnaya, roadWidth, half, streetLength, spot, beside, asphaltFrom, puddles, kerbs, schoolMouth, corner, dirtMouths, pavements, railings, railPanel, zebras,
   bump, lamps, topped, poplars, thicket, willow, hedge, roses, gapPath, playground, apron as gravelApron, patch, mesh, slats, meshHigh,
   bars, swing, bin, meadow, trails, rocks, meadowTrees, greenhouse, plotFence, gate, wicket, gateHigh, schoolFence, fenceHigh, driveLamp,
   onMeadow, trodden,
@@ -29,7 +29,9 @@ export function molodyozhnayaRoad(points, name, w, { strip, asphalt, gravel, roa
   strip(roads, beside(asphaltFrom, streetLength, 0), roadWidth + .5, .05, 0xaaa08c)
   strip(asphalt, beside(asphaltFrom, streetLength, 0), roadWidth, .087, 0x98938c)
   spread(asphalt, schoolMouth, .084, 0x98938c, { spot, H })
-  for (const sides of dirtMouths) spread(gravel, sides, .048, 0xa99c86, { spot, H })
+  spread(asphalt, corner, .06, 0x98938c, { spot, H })
+  // The first one widens the apron of the sports ground.
+  for (const [i, sides] of dirtMouths.entries()) spread(i ? gravel : roads, sides, .048, i ? 0xa99c86 : 0xa89b87, { spot, H })
   for (const { from, to, off, wide } of pavements) {
     strip(roads, beside(from, to, off), wide + .3, .046, 0xa79d89)
     strip(asphalt, beside(from, to, off), wide, .068, 0x8f8b85)

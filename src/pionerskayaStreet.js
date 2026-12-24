@@ -4,7 +4,7 @@ import { kerbLayer } from './kerbstones.js'
 import { roadFurniture, spread } from './roadFurniture.js'
 import { rowan } from './rowan.js'
 import {
-  pionerskaya, roadWidth, half, streetLength, spot, beside, kerbs, mouthSides, fence, footpath, gravelPath, wornPath, lawnPath,
+  pionerskaya, roadWidth, half, streetLength, spot, beside, kerbs, mouthSides, corners, fence, footpath, gravelPath, wornPath, lawnPath,
   bump, lamps, lotLamp, trodden, poplars, trees, thicket, maple, rowans, boulders, sheets, waste, slabs,
 } from './pionerskayaPlan.js'
 
@@ -40,6 +40,7 @@ export function pionerskayaRoad(points, name, w, { strip, asphalt, roads, footwa
     strip(asphalt, beside(258 + i * 5.2, i === 2 ? streetLength : 263.2 + i * 5.2, 0), wide, .087, 0x938e87)
   // The mouth of Ladozhskaya is paved. The dirt starts behind the kerbs.
   spread(asphalt, mouthSides, .084, 0x938e87, { spot, H })
+  for (const sides of corners) spread(asphalt, sides, .06, 0x938e87, { spot, H })
   // Worn paint: unbroken by the school and round the bend, short marks across the drive,
   // then six metres on and two off.
   const paint = (from, to) => strip(roads, beside(from, to, .05), .12, .118, 0xc3bfb4)
