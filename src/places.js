@@ -1665,6 +1665,34 @@ export const places = [
     about:
       'A garden settlement by the lake, two kilometres south-east of the station: Tsentralnaya, Beryozovaya, Klenovaya, Kalinovaya and Lesnaya Streets. Another piece of Tsentralnaya lies half a kilometre further east, beyond a wood. The houses, sheds, greenhouses and colours of the roofs are as a view from above shows them on 6 September 2016. There are no pictures from the ground, so the walls, windows, fences, poles and heights are estimates. The path along the lake and the one through the wood are guesses too, because the trees hide them from above.',
   },
+  {
+    id: 'granite-steps',
+    shortRu: 'Гранитные уступы',
+    name: 'Granite steps',
+    ru: 'Гранитные уступы в лесу',
+    label: 'Granite steps',
+    icon: Mountain,
+    pose: [2190, 195, 0.5, 0.6, 190, 8],
+    walk: [2203.5, 217.5],
+    heading: 320,
+    tilt: -0.05,
+    walkFov: 66,
+    otherWalk: {
+      ru: 'К уступам у болота',
+      en: 'To the steps by the bog',
+      walk: [2392.6, -478.5],
+      heading: 340,
+      tilt: -0.05,
+      walkFov: 66,
+    },
+    high: 5,
+    photos: ['granite-steps', 'granite-steps-bog', 'granite-steps-ridge'],
+    render: true,
+    aboutRu:
+      'На холме к востоку от церкви и в лесах по обе стороны шоссе из-под сосен выходит гранит. Стенки высотой с дом стоят ступенями, под ними лежат острые глыбы. На стенку можно залезть: подойдите вплотную и прыгните. Сами места известны, но с воздуха камень закрыт деревьями, поэтому стенки поставлены там, где склон круче всего, а их очертания и высота приблизительны.',
+    about:
+      'On the hill east of the church, and in the woods on both sides of the highway, granite comes out from under the pines. Walls as high as a house stand in steps, with sharp blocks below them. You can climb a wall: walk right up to it and jump. The woods are the right ones, but trees hide the rock from above, so the walls stand where the slope is steepest, and their outlines and heights are approximate.',
+  },
 ]
 // The photographs behind some of the wall textures, with their authors. Players
 // never see them as pictures: the cards of the places are taken in the game.
