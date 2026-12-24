@@ -15,6 +15,7 @@ import { shopAt } from './openShops.js'
 import { inGrocer } from './grocerPlan.js'
 import { aboard } from './stationPlan.js'
 import { chance, offPath, writeCats } from './sharedCats.js'
+import { above, hiders, inView, noticed } from './hiders.js'
 
 // Local metres, height above terrain, resting yaw and the surface
 // that reflects light onto the underside of the coat.
@@ -61,7 +62,7 @@ const houseCat = {
   y: stairBay.sill + flatStep * rise + 0.5, heading: -stairBay.angle - Math.PI / 2,
   stride: 0, cycle: 0, rise: 0, surface: 'paving',
 }
-export const albumCats = [...cats, houseCat, ...visitors]
+export const albumCats = [...cats, houseCat, ...visitors, ...hiders]
 // Seconds of petting. A treat is eaten out of the hand first.
 const duration = 3, eating = 1.5
 const smooth = (v, a, b) => T.MathUtils.smoothstep(v, a, b)
@@ -954,8 +955,8 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
 }
 
 // The cat in the flat sleeps on the bed, washes there, and greets whoever
-// comes in. She never leaves the room.
-function homeCat(home, index, roll) {
+// comes in. She never leaves the room. Where nobody could lie down, `soft` is 0.
+function homeCat(home, index, roll, soft = 1.2) {
   const c = living({ ...home, lighting: catLighting(), away: false }, roll)
   let rest = 6, company = 0
   c.told = () => [index, 0, 0, 0, Math.round(10 * rest), 0, 0, c.act, c.said]
@@ -971,7 +972,7 @@ function homeCat(home, index, roll) {
     if (petting) c.become(sit)
     rest = petting ? 3 : Math.max(0, rest - dt)
     if (!rest) {
-      const plan = pastime(c.nature, {}, roll, 1.2)
+      const plan = pastime(c.nature, {}, roll, soft)
       rest = plan.seconds
       if (lead) c.become(plan.act)
     }
@@ -984,6 +985,32 @@ function homeCat(home, index, roll) {
   return c
 }
 
+// How near somebody has to be before a hidden cat says anything.
+const earshot = 14
+// A hidden cat stays in its place. It calls quietly while somebody is about, which is
+// how it is found, and once it has been stroked it keeps still for a while.
+function hidingCat(home, index, roll, terrain) {
+  const c = homeCat({ ...home, y: home.y ?? terrain(home.x, home.z) + home.up, stride: 0, cycle: 0, rise: 0 }, index, roll, home.lies ? 1.2 : 0)
+  if (home.room) {
+    c.lighting.material.userData.cabin = true
+    c.lighting.material.emissive.setHex(0x110e0c)
+  }
+  const { move } = c
+  c.move = (dt, petting, lead, near) => {
+    if (near && lead && !petting && !c.hush) {
+      if (c.act === doze) c.become(sit)
+      c.say('mew', 24 - 10 * c.nature.chatty)
+    }
+    return move(dt, petting, lead, false)
+  }
+  c.petted = () => {
+    c.hush = 0
+    c.say('trill')
+    c.hush = 75
+  }
+  return c
+}
+
 // A preloaded cat has dozens of moving parts. Its path continues in step(),
 // but only a visible pose needs world matrices. Keep explicit scene updates
 // (including a changed parent transform) and refresh the whole pose on return.
@@ -991,7 +1018,8 @@ function updateCatMatrices(force) {
   if (this.visible || force) T.Group.prototype.updateMatrixWorld.call(this, force)
 }
 
-export function neighbourhoodCats(scene, terrain, roads, random) {
+// `shy` is the chance that the hidden ones live by. It never changes what the others do.
+export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.random) {
   const exits = catPaths(cats), links = [...new Set([...exits.values()].flat())]
   // Without a map of what is open, the cats keep to their paths.
   const land = { open: null, level: terrain, drawn: null, aloft: null, prey: null, iced: null, thawed: null }
@@ -1003,7 +1031,9 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
   const nyusha = homeCat(houseCat, spots.length, random ?? Math.random)
   nyusha.lighting.material.userData.cabin = true
   nyusha.lighting.material.emissive.setHex(0x110e0c)
-  const all = [...spots, nyusha]
+  // They come last, because friends know every cat by its number.
+  const hidden = hiders.map((home, i) => hidingCat(home, spots.length + 1 + i, shy, terrain))
+  const all = [...spots, nyusha, ...hidden]
   const point = new T.Vector3()
   const watched = onlookers()
   // What the cats have just said, for whoever is there to hear it.
@@ -1016,10 +1046,13 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
     let closest, range = sight
     const home = s.stairStep === flatStep && flatRoom(s.x, s.z) === 'nyusha'
     for (const c of all) {
-      if (home !== (c === nyusha) || !outNow(c, s)) continue
+      if (!c.hidden && home !== (c === nyusha) || !outNow(c, s)) continue
       const d = distance(s, c)
       if (d < range) {
-        if (floor) {
+        // Nobody is told about a hidden one before they look at it.
+        if (c.hidden) {
+          if (!floor || !noticed(s, c, floor(s.x, s.z))) continue
+        } else if (floor) {
           if (d > 2 || Math.abs(floor(s.x, s.z) - c.y) > 0.55) continue
           const forward = (s.x - c.x) * Math.sin(s.yaw) + (s.z - c.z) * Math.cos(s.yaw)
           // Nyusha shares her bed. Looking along it offers the pillow instead.
@@ -1034,7 +1067,7 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
   function action(s, floor) {
     if (stroke || s.seat || s.jump || s.swimming || s.wading || s.onIce) return
     const c = nearby(s, floor)
-    if (c === nyusha) return c
+    if (c === nyusha || c?.hidden) return c
     if (c && !indoors(s.x, s.z)) return c
   }
   function pet(s, floor, treat) {
@@ -1081,7 +1114,7 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
       if (!c.spoke) return
       c.spoke = false
       silence = 3.2
-      if (here && distance(s, c) < sight) words.push({ ...c.cry, pitch: c.nature.pitch, x: c.x, z: c.z, inside: c === nyusha })
+      if (here && distance(s, c) < sight) words.push({ ...c.cry, pitch: c.nature.pitch, x: c.x, z: c.z, inside: c === nyusha || c.room !== undefined })
     }
     for (const c of roaming) {
       if (here && distance(s, c) < sight) about = true
@@ -1101,13 +1134,24 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
     about ||= mine
     if (mine) heard(nyusha)
     else nyusha.spoke = false
+    const feet = here && land.level(s.x, s.z) + (s.jump || 0)
+    const inWay = (c, k) => above(c, k.x, k.z, k.mine ? feet : k.p.y) === undefined
+    for (const c of hidden) {
+      const near = people.filter(k => Math.hypot(k.x - c.x, k.z - c.z) < sight && !inWay(c, k))
+      if (!near.length) continue
+      const close = near.some(k => Math.hypot(k.x - c.x, k.z - c.z) < earshot), mine = near.some(k => k.mine)
+      if (c.move(dt, stroke?.cat === c || !!c.friend, lead, close && !hushed()) && mine) redraw = true
+      about ||= mine
+      if (mine) heard(c)
+      else c.spoke = false
+    }
     return redraw
   }
   // What the host tells friends, and what they make of it. A cat out of sight
   // may turn up in its new place at once.
   function news(some) {
     // A visitor that sits still is where it was.
-    const list = [...roaming, nyusha].filter(c => !some || c.news || c.away && Math.hypot(c.x - c.toldX, c.z - c.toldZ) > .05)
+    const list = [...roaming, nyusha, ...hidden].filter(c => !some || c.news || c.away && Math.hypot(c.x - c.toldX, c.z - c.toldZ) > .05)
     for (const c of list) Object.assign(c, { news: false, toldX: c.x, toldZ: c.z })
     return writeCats(list.map(c => c.told()).filter(Boolean))
   }
@@ -1115,7 +1159,7 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
     for (const cat of list) {
       const c = all[cat[0]]
       if (!c) continue
-      if (c === nyusha) {
+      if (c === nyusha || c.hidden) {
         c.follow(cat, first)
         continue
       }
@@ -1157,7 +1201,8 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
     // changes the camera, keeping the petted cat in focus throughout.
     for (const c of all) {
       const visible = s.mode === 'walk' && !s.target && outNow(c, s) && distance(s, c) < sight &&
-        (c !== nyusha || (s.stairStep === flatStep && !!flatRoom(s.x, s.z)))
+        (c !== nyusha || (s.stairStep === flatStep && !!flatRoom(s.x, s.z))) &&
+        (!c.hidden || inView(c, s, land.level(s.x, s.z)))
       if (c.root) c.root.visible = visible
       if (c.hand) c.hand.visible = false
       if (visible && stroke?.cat !== c) pose(c, s, time, camera, view, fov, reduced, aspect)
@@ -1173,7 +1218,7 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
     up.set(terrain(x - 0.16, z) - terrain(x + 0.16, z), 0.32, terrain(x, z - 0.16) - terrain(x, z + 0.16))
     // The ice is level, whatever the bottom of the lake does.
     if (c.away && land.iced?.(x, z)) up.lerp(vertical, smooth(c.y - terrain(x, z), .08, .16))
-    if (c !== nyusha) c.root.quaternion.setFromUnitVectors(vertical, up.normalize())
+    if (c !== nyusha && !c.hidden) c.root.quaternion.setFromUnitVectors(vertical, up.normalize())
     c.lighting.update(c, s)
     c.root.visible = true
     const d = distance(s, c)
@@ -1186,7 +1231,7 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
     const phase = (t ? late - 0.78 : time) * 8
     const rise = smooth(c.rise, 0, 1)
     const attention = (1 - smooth(d, 3, 7)) * (1 - focus) * (1 - 0.85 * rise)
-    const turn = c === nyusha ? T.MathUtils.clamp(wrap(facing - c.heading), -0.62, 0.62) * attention
+    const turn = c === nyusha || c.hidden ? T.MathUtils.clamp(wrap(facing - c.heading), -0.62, 0.62) * attention
       : c.gaze * (1 - focus)
     c.body.rotation.y = c.heading + wrap(facing - c.heading) * focus
     // The head goes down to the hand, with small nods as it chews.
@@ -1201,7 +1246,7 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
     if (!c.hand) reach(c)
     c.hand.visible = true
     c.hand.animate(rub, phase, late / duration, offer, treat, eaten)
-    point.set(c.x + Math.sin(facing) * 0.8, c.y + 0.695, c.z + Math.cos(facing) * 0.8)
+    point.set(c.x + Math.sin(facing) * 0.8, c.y + (c.lens ?? 0.695), c.z + Math.cos(facing) * 0.8)
     camera.lerp(point, focus)
     view.lerp(point.set(c.x, c.y + 0.303, c.z), focus)
     // Keep the ears, whiskers and heart in frame on portrait phones.
@@ -1215,7 +1260,7 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
     // Where the ground is open and how high it is, once the walker knows, and where the birds are.
     explore: more => Object.assign(land, more),
     // Whether friends should hear at once what a cat is up to.
-    get stirred() { return roaming.some(c => c.news) || nyusha.news },
+    get stirred() { return roaming.some(c => c.news) || nyusha.news || hidden.some(c => c.news) },
     get visiting() { return roaming.some(c => c.away) },
     // Which one is being stroked, and where its head is, for friends.
     get stroked() { return stroke ? all.indexOf(stroke.cat) : null },

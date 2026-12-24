@@ -127,6 +127,28 @@ export function loversSites(H) {
   })
 }
 
+// A place near a point on one of the long joints, which run along the back of the hill or `across`
+// it, and from 0 to 1 how much moss creeps out of the joint there. The shader in outcrop.js draws
+// the same lines.
+export function jointNear(x, z, across) {
+  let p = .7712 * x - .6365 * z, q = .7712 * z + .6365 * x, moist
+  const bend = () => .048 * sin(q * .9) + .021 * sin(q * 2.7 + 1)
+  if (across) {
+    // Each row of sheets has one of these, on its upper or its lower side.
+    const slant = .34 * p + .12 * sin(p * .8), row = floor((.94 * q + slant) / 6.4 + .5), shift = .17 * sin(row * 2.3)
+    q = (6.4 * (row + (shift > 0 ? .5 : -.5) - shift) - slant) / .94
+    const chance = sin(floor((p + bend()) / 2.7) * 7.3) * 91
+    moist = chance - floor(chance) < .2 ? 0 : ease((sin(p * .83 + 1.7 * row) + .5 * sin(p * 2.1 + row) + .3) / 1.1)
+  } else {
+    const line = floor((p + bend()) / 2.7 + .5)
+    p = 2.7 * line - bend()
+    moist = ease((sin(q * .61 + 2.1 * line) + .5 * sin(q * 1.7 + line) + .3) / 1.1)
+  }
+  // The shader turns by rounded numbers, whose squares make a little less than one.
+  const whole = .7712 ** 2 + .6365 ** 2
+  return [(.7712 * p + .6365 * q) / whole, (.7712 * q - .6365 * p) / whole, moist]
+}
+
 // Pines rooted in cracks and at the rim: x, z, height, trunk radius. The two tall ones stand
 // at the edge in the photos. Where the small ones grow is an estimate.
 export const rockPines = [
@@ -136,6 +158,15 @@ export const rockPines = [
   [703.6, 464.6, 2.6, 0.04], [718.8, 455.6, 1.4, 0.026], [741.4, 488.8, 1.6, 0.028], [721.4, 463.8, 1.2, 0.024],
 ]
 export const deadTree = { x: 720.2, z: 438.6, h: 3.7, r: 0.085 }
+
+// Plants that people photographed on and under the rock in the summers from 2022 to 2026: kind, x, z
+// and size. Their phones place them only to within some metres.
+export const ledgePlants = [
+  ['juniper', 726.4, 438.8, 1.1], ['juniper', 766, 463.4, 0.62], ['fern', 763.2, 455.4, 1], ['fern', 764.4, 457, 0.86],
+  ['fern', 712.8, 474.6, 0.85], ['fern', 714.1, 475.8, 0.78], ['polypody', 745.2, 489.8, 0.24], ['polypody', 745.6, 489.3, 0.2],
+  ['orpine', 761.9, 456.2, 0.3], ['orpine', 725.4, 476.5, 0.32], ['orpine', 713.6, 487.2, 0.28], ['seal', 703.4, 459.2, 0.38], ['seal', 703.9, 459.8, 0.42],
+  ['seal', 704.3, 459.1, 0.36], ['seal', 703.1, 460, 0.4],
+]
 
 // A pole and its leaning brace stand in concrete rings filled with broken granite. A photo
 // shows them beside the path. The place along it is an estimate.

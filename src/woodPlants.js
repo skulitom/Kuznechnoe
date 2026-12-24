@@ -5,6 +5,7 @@
 // that somebody visits.
 import { hash } from './fallenSticks.js'
 import { floraRecords } from './floraRecords.js'
+import { coverAt, knollPlant } from './knollPlants.js'
 import { standAt } from './treeKinds.js'
 import { kinds } from './wildPlants.js'
 
@@ -78,14 +79,18 @@ function choose(x, z, { trees, pine, spruce, birch, aspen, alder }, damp) {
 }
 
 // `patches` holds the rows of the plants already set out, by corners of 16 m. Its
-// own `get` adds those of the forest the first time a corner is asked for.
-export function woodPlants(patches, woods, ground, clear, damp = () => false) {
+// own `get` adds those of the forest the first time a corner is asked for. `knolls` is the
+// granite of knollField, and `ledges(i, j)` lists what grows on boulders and shaped rock.
+export function woodPlants(patches, woods, ground, clear, damp = () => false, knolls, ledges = () => []) {
   const done = new Set()
   let known
   function grow(i, j) {
-    const rows = []
-    const add = (kind, x, z, size) => {
-      if (clear(x, z, .3 * size)) rows.push(x, ground(x, z) + .004, z, size, kinds.indexOf(kind))
+    const rows = [], rocky = knolls?.near(i * side, j * side, side)
+    // Plants of the woods need soil, also on a knoll.
+    const soft = (x, z) => { const open = knolls.open(x, z); return open < .03 || coverAt(x, z, open, knolls.steep(x, z)) > 1 }
+    const put = (kind, x, y, z, size) => rows.push(x, y, z, size, kinds.indexOf(kind))
+    const add = (kind, x, z, size, anywhere) => {
+      if (clear(x, z, .3 * size) && (!rocky || anywhere || soft(x, z))) put(kind, x, ground(x, z) + .004, z, size)
     }
     // A few plants of one kind round a spot, `k` tells several such groups apart.
     const group = (name, x, z, count, k, ring) => {
@@ -95,14 +100,23 @@ export function woodPlants(patches, woods, ground, clear, damp = () => false) {
         add(name, x + cos(turn) * out + stray(200), z + sin(turn) * out + stray(300), least + more * hash(x, z, 20 + n + k))
       }
     }
+    for (const plant of ledges(i, j)) put(...plant)
     known ??= recorded(clear)
     for (const { name, x, z, size } of known.get(1000 * i + j) ?? []) {
-      if (size) add(name, x, z, size)
+      if (size) add(name, x, z, size, true)
       else group(name, x, z, 2.2 * habits[name][2], 100, 0)
     }
     for (let a = 0; a < spots; a++) for (let b = 0; b < spots; b++) {
       const x = (i + (a + hash(i * spots + a, j * spots + b, 1)) / spots) * side, z = (j + (b + hash(i * spots + a, j * spots + b, 2)) / spots) * side
       const stand = standAt(woods, x, z, 7), { trees, leafy, pine, spruce, birch, near } = stand
+      if (rocky && knolls.near(x - 2, z - 2, 4)) {
+        const steep = knolls.steep(x, z)
+        for (let n = 0; n < 25; n++) {
+          const u = (i + (a + (n % 5 + hash(x, z, 200 + n)) / 5) / spots) * side, v = (j + (b + (Math.floor(n / 5) + hash(x, z, 240 + n)) / 5) / spots) * side, open = knolls.open(u, v)
+          const plant = open > .03 && knollPlant(u, v, open, steep, trees, drift)
+          if (plant) add(plant[0], u, v, plant[1], true)
+        }
+      }
       if (!trees) continue
       const wet = damp(x, z), broad = leafy / trees
       // Young firs come up on their own or a few together, where some light falls in, saplings
