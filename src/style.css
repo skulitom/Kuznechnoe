@@ -1442,7 +1442,7 @@ dialog.gallery {
   top: calc(max(25px, env(safe-area-inset-top)) + 78px);
   gap: 7px;
   min-height: 38px;
-  max-width: 250px;
+  max-width: min(250px, 77vw);
   padding: 0 12px;
   border-radius: 30px;
   font-size: 13px;
@@ -1455,6 +1455,10 @@ dialog.gallery {
 #goal:not([data-mark='down']) .down,
 #app.locked #goal .stop,
 #app:has(#walkFriend:not([hidden]) .jumpCue:not([hidden])) #goal {
+  display: none;
+}
+/* The words while a friend is waited for stand in the same place, see waitingNote.css. */
+#app:has(#waitingNote:not([hidden])) #goal {
   display: none;
 }
 #goal i {
@@ -1508,10 +1512,35 @@ dialog.gallery {
 }
 /* A phone on its side has little height, but room in the middle. */
 @media (min-width: 800px) and (max-height: 600px) {
-  #app[data-mode='walk']:has(#goal:not([hidden])) #status,
+  #app[data-mode='walk']:has(#goal:not([hidden])) #status {
+    top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+    max-width: calc(100vw - 2 * (262px + var(--gutter)));
+  }
+}
+/* A computer spreads the friends out too far for that. */
+@media (min-width: 800px) and (max-height: 600px) and (pointer: coarse) {
   #app[data-mode='walk']:has(#walkFriend:not([hidden])):has(#goal:not([hidden])) #status {
     top: calc(max(14px, env(safe-area-inset-top)) + 52px);
-    max-width: calc(100vw - 2 * (235px + var(--gutter)));
+  }
+}
+/* The header hangs lower on a tablet held upright. */
+@media (min-width: 761px) and (max-width: 990px) and (min-height: 601px) {
+  #app[data-mode='walk']:not(.locked):has(#goal:not([hidden]), #walkFriend:not([hidden])) :is(#goal, #walkFriend, #status) {
+    margin-top: 11px;
+  }
+}
+/* So far down, a message stands beside the compass and the buttons below it. */
+@media (max-width: 500px) and (max-height: 780px) {
+  #app[data-mode='walk']:has(#walkFriend:not([hidden])) #status {
+    max-width: calc(100vw - 126px);
+  }
+}
+/* On a small upright phone the compass and the buttons below it begin where the messages are. */
+@media (max-width: 600px) and (max-height: 720px) and (orientation: portrait) {
+  #app[data-mode='walk'] #status,
+  #app[data-mode='walk']:has(#goal:not([hidden])) #status {
+    left: calc(50% - 32px);
+    max-width: calc(100vw - 2 * var(--gutter) - 64px);
   }
 }
 @media (pointer: coarse) {
@@ -1957,6 +1986,12 @@ dialog.gallery {
 @media (pointer: coarse) and (max-width: 520px) {
   #shopDoor {
     bottom: 238px;
+  }
+}
+/* Throw stands above Crouch there. */
+@media (pointer: coarse) and (max-width: 370px) {
+  #shopDoor {
+    bottom: 258px;
   }
 }
 #app:has(#shopDoor.seated) :is(#jump, #duck) {
