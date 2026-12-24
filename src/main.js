@@ -94,6 +94,8 @@ import {
   Grape,
   Flower,
   Flame,
+  CassetteTape,
+  Square,
   FlameKindling,
   Trash2,
   Volume2,
@@ -108,6 +110,8 @@ import { thunderstorm } from './thunderstorm.js'
 import { powerCut, powered } from './powerCut.js'
 import { snowPlay } from './snowPlay.js'
 import { sandPrints } from './sandPrints.js'
+import { tapePlay } from './tapePlay.js'
+import { cassettes } from './tapePlan.js'
 import { sprayPaint } from './spray.js'
 import { pointPlay } from './pointing.js'
 import { cans, isCan, nozzles } from './sprayPlan.js'
@@ -274,6 +278,7 @@ let player,
   meals, toys, poppers, fishing, sledding,
   kitchen,
   tea,
+  music,
   campfire,
   fluff,
   outing,
@@ -1622,6 +1627,10 @@ const providers = [
     return what && { kind: 'tea', what, off: what.off }
   },
   () => {
+    const what = !s.seat && music?.target()
+    return what && { kind: 'tape', what, off: what.off }
+  },
+  () => {
     const what = kitchen?.target()
     return what && { kind: 'dish', what, off: what.bowl ? .05 : 0 }
   },
@@ -1651,7 +1660,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'lamp', 'burs', 'animal', 'secret', 'find'])
+const handled = new Set(['pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'lamp', 'burs', 'animal', 'secret', 'find'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight(), far = Math.min(distance, 1.4)
@@ -1720,6 +1729,7 @@ function interact() {
   else if (kind === 'ware') shop()
   else if (kind === 'dish') cook()
   else if (kind === 'tea') serveTea()
+  else if (kind === 'tape') dirty = !!music.use() || dirty
   else if (kind === 'lamp') toggleLamp(s, what.name)
   else if (kind === 'duty') useHouse(s, what)
   else if (kind === 'burs') takeOffBurs()
@@ -1772,14 +1782,14 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = offer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), cuppa = is('tea'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf')
+    dish = is('dish'), cuppa = is('tea'), tape = is('tape'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf')
   // During a ride nothing covers the view. E still gets up, and on a phone
   // there has to be something to press.
   const gliding = s.ride?.speed > 1.2 && finePointer()
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || light || duty || hearth || pal || find || load || slippery || soothing))
+  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || tape || light || duty || hearth || pal || find || load || slippery || soothing))
   button.classList.toggle('buy', !!ware)
   const tv = action === 'tv' && world.tv[nearSet()]
   button.classList.toggle('watching', !!tv.on)
@@ -1854,6 +1864,10 @@ function syncDoor() {
             : who?.me ? tr('Налить себе чаю', 'Pour yourself some tea')
               : who ? tr('Налить чаю · ', 'Pour tea for ') + friends.nameOf(who.slot) : tr('Налить стакан чая', 'Pour a glass of tea')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Coffee, 17) + name
+  } else if (tape) {
+    const name = tape.act === 'swap' ? tr('Поставить: ', 'Put on: ') + tr(...cassettes[tape.next].title)
+      : tape.act === 'stop' ? tr('Остановить кассету', 'Stop the tape') : tr('Включить кассету', 'Play the tape')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(tape.act === 'swap' ? CassetteTape : tape.act === 'stop' ? Square : Play, 17) + name
   } else if (light) {
     const name = light.flame ? light.on ? tr('Задуть свечу', 'Blow out the candle') : tr('Зажечь свечу', 'Light the candle')
       : light.on ? tr('Выключить свет', 'Turn off the light') : tr('Включить свет', 'Turn on the light')
@@ -3064,6 +3078,8 @@ async function start() {
     friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
     send: text => friends?.tellTea(text), ask: text => friends.askTea(text),
     treated: slot => tell(friends.nameOf(slot) + tr(' налил вам чаю', ' poured you some tea'), 2300) })
+  music = tapePlay({ s, offBy, sound: ambience.forage, guest: () => !!friends && !friends.schedulesBlasts,
+    send: text => friends?.tellHome('tape ' + text), ask: text => friends.askHome('tape ' + text) })
   heavy = heavyPlay({ s, player, reduced, friends: () => friends?.others ?? [], guest: () => !!friends && !friends.schedulesBlasts,
     empty: () => putInHand(null), sound: ambience.forage, fires: campfire.around, feed: campfire.feed })
   treads = sandPrints(s, player, (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)))
@@ -3125,6 +3141,7 @@ async function start() {
     heavy: () => heavy,
     angels: () => angels,
     tea: () => tea,
+    home: () => ({ tape: music }),
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
@@ -3234,6 +3251,7 @@ async function start() {
     if (angels.step(dt)) dirty = true
     if (kitchen.step(dt) && s.mode === 'walk') dirty = true
     if (tea.step(dt) && s.mode === 'walk') dirty = true
+    if (music.step(dt) && s.mode === 'walk') dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (toys.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (poppers.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -3384,6 +3402,7 @@ async function start() {
         sledding: sledding.status(),
         kitchen: kitchen.status(),
         tea: tea.status(),
+        music: music.status(),
         campfire: campfire.status(),
         toss: tosses.status(),
         pointing: points.status(),

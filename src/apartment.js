@@ -14,6 +14,7 @@ import { prints, textiles } from './flatTextiles.js'
 import { tiles, wetPatterns } from './flatTiles.js'
 import { tvCabinet } from './tvCabinet.js'
 import { flatWindows, pane, rearWindow } from './flatWindows.js'
+import { tapeDeck } from './tapeView.js'
 import { teaThings } from './teaView.js'
 import { flatLight, flatLightGLSL } from './flatLight.js'
 import { lamps } from './flatLamps.js'
@@ -660,13 +661,14 @@ export function apartment(root, surface, patterns = flatPatterns(surface)) {
   kitchen(kit)
   lounge(kit)
   study(kit, { books, armchair })
-  tvCabinet(kit, surface)
+  const labels = tvCabinet(kit, surface)
   passage(kit)
   bathroom(kit, root)
   toilet(kit)
   kit.finish()
   const showWindows = flatWindows(root, group => fittings(group, maps, lights), kit.veils)
   const showTea = teaThings(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
+  const showDeck = tapeDeck(root, labels, group => fittings(group, maps, lights, { sides: 14, ball: [10, 7] }))
   const showCandles = candles(root, light, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
   const tree = new T.Group(), ficus = new T.Group()
   root.add(tree, ficus)
@@ -682,6 +684,7 @@ export function apartment(root, surface, patterns = flatPatterns(surface)) {
     }
     showWindows(state)
     if (state.tea) showTea(state.tea, time)
+    if (state.deck) showDeck(state.deck, time)
     light.update(state, ray)
     showCandles(state, time)
   }

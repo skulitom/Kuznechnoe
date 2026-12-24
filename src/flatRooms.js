@@ -755,6 +755,7 @@ function cactusRoom(kit, plant) {
   block('walnut', tx, 0.6, ta + 0.05, tr - tl - 0.06, 0.24, 0.02, { tint: 0xa58878 })
   chair(kit, 'deskChair', '-d', { seat: 'patches', loose: 'gingham' })
   chair(kit, 'spareChair', '-d', { seat: 'patches' })
+  // Its near end is taken by the cassette player, which is in tapeView.js.
   books(kit, 5.42, 0.76, 1.33, 0.3, 0.24, 0, 1, 260)
   lathe(5.88, 0.76, 1.3, [[0.036, 0.09], [0.033, 0]], 0x4f7f97, { segments: 14 })
   for (let i = 0; i < 5; i++) rod(5.88 + 0.01 * Math.cos(i * 2), 0.77, 1.3 + 0.01 * Math.sin(i * 2), 0.02 * Math.cos(i * 1.3), 0.13, 0.02 * Math.sin(i * 1.3), 0.004, [0xd2352b, 0x2c5bb0, 0xe2b33c, 0x24835e, ink][i])

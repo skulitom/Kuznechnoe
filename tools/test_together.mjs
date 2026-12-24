@@ -1606,6 +1606,35 @@ test('the host makes the tea for everybody, and guests only ask', t => {
   assert.ok(!host.askTea('boil'), 'the host does not ask')
 })
 
+test('things to play with at home are asked for by name and told to everybody', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter(), asked = []
+  peer.open = true
+  peer.destroy = () => peer.emit('close')
+  let ticket
+  const host = walkParty({
+    makePeer: () => peer, changed: (_, key) => { ticket = key }, sample: () => base, receive() {},
+    onHome: (text, from, slot) => { asked.push([text, from.x, slot]); return true }, homeNow: () => ['tape 1 1 305', 'sofa ------'],
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const c = connection()
+  peer.emit('connection', c)
+  c.emit('data', 'join ' + invitation(ticket).key)
+  c.emit('data', 'home tape play')
+  c.emit('data', JSON.stringify(base))
+  assert.deepEqual(asked, [])
+  assert.deepEqual(c.out.filter(m => m.startsWith('home ')), ['home tape 1 1 305', 'home sofa ------'], 'a latecomer hears the music')
+  c.emit('data', 'home tape stop')
+  assert.deepEqual(asked, [['tape stop', base.x, 1]])
+  host.tellHome('tape 1 0 311 stop')
+  assert.equal(c.out.at(-1), 'home tape 1 0 311 stop')
+  for (let i = 0; i < 60; i++) c.emit('data', 'home tape play')
+  assert.ok(asked.length < 20, 'nobody can rattle the keys')
+  assert.ok(!host.askHome('tape play'))
+})
+
 test('a guest hears about the tea from the host alone', t => {
   const peer = new EventEmitter(), c = connection(), heard = []
   peer.connect = () => c

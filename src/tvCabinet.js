@@ -175,4 +175,5 @@ export function tvCabinet(kit, surface) {
   box(x, y - 0.203, d - 0.001, 0.288, 0.014, 0.011, black)
   for (let i = 0; i < 5; i++) box(x - 0.112 + i * 0.022, y - 0.203, d - 0.008, 0.017, 0.006, 0.006, 0x404046)
   cylinder(x + 0.168, y - 0.198, d - 0.003, 0.004, 0.009, 0xff4126, half)
+  return map
 }

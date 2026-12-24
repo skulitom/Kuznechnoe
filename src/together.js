@@ -21,7 +21,7 @@ const el = (id) => document.getElementById(id)
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ world, s, player, sledding = () => {}, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, tea, doing = () => null }) {
+export function together({ world, s, player, sledding = () => {}, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, tea, home = () => ({}), doing = () => null }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   // Friends who come back after a refresh are not announced one by one.
@@ -290,6 +290,14 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       return pose ? tea().requested(text, pose, slot) : tea().match(text)
     },
     teaNow: () => tea().row(),
+    // The things to play with in the flat, each by its name.
+    onHome(text, pose, slot) {
+      const [, name, rest] = /^(\w+) (.*)$/.exec(text) ?? [], thing = Object.hasOwn(home(), name ?? '') && home()[name]
+      if (!thing) return false
+      invalidate()
+      return pose ? thing.requested(rest, pose, slot) : thing.match(rest)
+    },
+    homeNow: () => Object.entries(home()).map(([name, thing]) => name + ' ' + thing.row()),
     onHeavy: text => heavy().match(text),
     heavyNow: () => heavy().row(),
     onDoor(i, way, slot) {
@@ -663,16 +671,17 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
   }
   // Alone too: a refresh leaves the town as it was.
   function keepWorld() {
-    if (world) keepTown({ items: party.lying(), doors: doors.row(), fires: fires().keep(), heavy: heavy().row(), angels: angels().news(), tea: tea().row(), planted: writePlanted(s.planted ?? []) })
+    if (world) keepTown({ items: party.lying(), doors: doors.row(), fires: fires().keep(), heavy: heavy().row(), angels: angels().news(), tea: tea().row(), home: Object.fromEntries(Object.entries(home()).map(([name, thing]) => [name, thing.row()])), planted: writePlanted(s.planted ?? []) })
   }
   function returnWorld() {
-    const { items, doors: row, fires: lit, heavy: moved, angels: made, tea: poured, planted } = lastTown()
+    const { items, doors: row, fires: lit, heavy: moved, angels: made, tea: poured, home: played, planted } = lastTown()
     party.layOut(items)
     if (readDoors(row)) doors.match(row, true)
     fires().rekindle(lit)
     if (typeof moved === 'string') heavy().match(moved)
     angels().restore(made)
     tea().match(poured)
+    for (const [name, thing] of Object.entries(home())) if (typeof played?.[name] === 'string') thing.match(played[name])
     if (typeof planted === 'string') s.planted = readPlanted(planted) ?? []
   }
   function keepSession() {
@@ -738,6 +747,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     askAngel: party.askAngel,
     tellTea: party.tellTea,
     askTea: party.askTea,
+    tellHome: party.tellHome,
+    askHome: party.askHome,
     pickUp: party.pickUp,
     get drops() { return party.drops },
     blast: party.blast,
