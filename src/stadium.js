@@ -166,7 +166,7 @@ export function stadium(parts) {
     plants.trees.push([x, z, h, 2])
     if (v < 0) {
       const planter = frame(x, H(x, z), z, school.angle)
-      planter.box(0, 0.043, 0, 2, 0.21, 2, 0x797663)
+      planter.box(0, -0.032, 0, 2, 0.36, 2, 0x797663)
       planter.box(0, 0.15, 0, 1.78, 0.04, 1.78, 0x594530)
     }
   }

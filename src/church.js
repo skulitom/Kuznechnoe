@@ -298,7 +298,7 @@ export function parish({
     const centre = (x + end) / 2
     for (const sign of [-1, 1]) {
       const mid = sign * 1.01
-      box(centre, h / 2 - 0.042, mid, end - x, h + 0.061, 2.02, 0x766d62)
+      box(centre, h / 2 - 0.092, mid, end - x, h + 0.161, 2.02, 0x766d62)
       box(centre - 0.006, h - 0.035, mid, end - x + 0.016, 0.07, 2.02, i % 2 ? 0x9e988f : 0xa49b8c)
     }
   }

@@ -322,7 +322,7 @@ export function lakeBeach({
       shadow([x, z], 2.5, 1.85, 0.89, hutAngle)
       const y = H(x, z) + 0.068,
         { local, box } = frame(x, y, z, hutAngle)
-      box(0, 0.029, 0, 2.34, 0.11, 1.68, 0x52483e)
+      box(0, -0.046, 0, 2.34, 0.26, 1.68, 0x52483e)
       for (const s of [-1, 1]) {
         for (const t of [-1, 1]) box(s * 1.1, 1, t * 0.753, 0.099, 2.27, 0.093, 0x39566a)
         // Offset the entrances on the side facing away from the water.
