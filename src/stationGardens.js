@@ -29,7 +29,7 @@ export function pastStationGardens(road) {
     return [[line[0], [918.8, 1158.3], [898.5, 1170.3], [895.68, 1175.06], laneTurn,
       [890.35, 1176.38], laneEnd], 3.35, ...road.slice(2)]
   if (x === 890.6 && z === 1180.6)
-    return [[laneTurn, [892.34, 1181.88], [881.4, 1189.1]], ...road.slice(1)]
+    return [[laneTurn, [892.34, 1181.88], [881.4, 1189.1], [880.4, 1189.9]], ...road.slice(1)]
   if (x === 876.7 && z === 1159.6) return [[laneEnd, ...line.slice(1)], ...road.slice(1)]
   if (x === 873.3 && z === 1154.7)
     return [[line[0], line[1], formerToilets.point(.5, 3.4)], ...road.slice(1)]

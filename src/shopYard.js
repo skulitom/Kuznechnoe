@@ -199,8 +199,8 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
   )
   paved(
     [
-      [0.36, 0],
-      [0.36, 4.41],
+      [0, 0],
+      [0, 4.41],
       [15.49, 4.41],
       [14.2, 0],
     ],

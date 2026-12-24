@@ -94,9 +94,9 @@ export function laneWorks({ strip, line, frame, H, rod, cable, stationRoad, grav
     [
       lanePoint(-10.8, 12.94),
       lanePoint(-10.31, 15.14),
-      lanePoint(-9.14, 19.2),
-      lanePoint(-5.11, 24.73),
-      lanePoint(-3, 27.3),
+      lanePoint(-8.6, 18.9),
+      lanePoint(-4.1, 23.9),
+      lanePoint(-1.9, 26.5),
     ],
     1.11,
     0.057,

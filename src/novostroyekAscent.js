@@ -57,7 +57,7 @@ export const paths = [
 // whitewashed pole. The narrower uphill spur skirts the pole and pine.
 const turn = forty.point(-.03, 3.24)
 const sidePaths = [
-  [paths[1][2], forty.point(-.51, 2.38), turn, [1215.61, 8.01], [1213.78, 6.4], [1208.36, 6.56]],
+  [paths[1][2], forty.point(-.51, 2.38), turn, [1215.61, 8.01], [1213.78, 6.4], [1209, 5.2]],
   [turn, forty.point(.28, 4.35), forty.point(1.43, 4.83), forty.point(3.75, 5.91),
     forty.point(5.06, 5.95), [1212.9, 14.7], [1203.4, 32.2], [1196.9, 40.8]],
 ]
@@ -142,7 +142,7 @@ export const slopeCars = [
   [1240.46, -36.23, -1.31, 0x35465a, 'wagon'],
   [1237.81, -37.19, -1.24, 0x989388, 'car'],
   [1228.07, -40.24, 1.84, 0x383535, 'hatch'],
-  [1210.79, 46.35, 0.37, 0x495766, 'car'],
+  [1211.03, 45.75, 0.37, 0x495766, 'car'],
 ]
 
 export function ascentFloor(x, z, h) {
