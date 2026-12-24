@@ -1855,8 +1855,9 @@ function syncDoor() {
               : who ? tr('Налить чаю · ', 'Pour tea for ') + friends.nameOf(who.slot) : tr('Налить стакан чая', 'Pour a glass of tea')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Coffee, 17) + name
   } else if (light) {
-    const name = light.on ? tr('Выключить свет', 'Turn off the light') : tr('Включить свет', 'Turn on the light')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Lightbulb, 17) + name
+    const name = light.flame ? light.on ? tr('Задуть свечу', 'Blow out the candle') : tr('Зажечь свечу', 'Light the candle')
+      : light.on ? tr('Выключить свет', 'Turn off the light') : tr('Включить свет', 'Turn on the light')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(light.flame ? Flame : Lightbulb, 17) + name
   } else if (duty) {
     const hat = duty.act.startsWith('do') && helmets[duty.n - 1]
     const name = { lift: tr('Снять трубку', 'Lift the receiver'), dial: tr('Набрать номер', 'Dial a number'), hang: tr('Положить трубку', 'Hang up'),

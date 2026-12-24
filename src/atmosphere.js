@@ -15,7 +15,7 @@ import { streetLighting, terrainLight } from './streetLighting.js'
 import { mistAt, mistCells, mistGLSL, mistiness, mistReach } from './groundMist.js'
 import { hourOf, nightOf, silverClouds, whiteNight } from './summerNight.js'
 import { isLoose, leanFirst } from './grit.js'
-import { mains, roomLevel } from './powerCut.js'
+import { candlesLit, mains, roomLevel } from './powerCut.js'
 
 // Dawn is in the east (+x), evening in the west. Light colours are sRGB,
 // while haze, sky and the remaining ambient light use linear RGB.
@@ -130,7 +130,8 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   const limit = mist ? 0.45 : snow ? 0.31 : rain ? 0.26 : 0.18
   const haze = near / (1 + range * near / limit)
   uniforms.dusk.value = hour.lamps
-  uniforms.air.value.set(indoors ? 0 : haze, hour.lamps * mains(state), rain ? 1 : 0, white ? 2 : night ? 1 : 0)
+  // Below nought, the second number tells the windows of the town how many candles burn.
+  uniforms.air.value.set(indoors ? 0 : haze, hour.lamps * (mains(state) - candlesLit(state)), rain ? 1 : 0, white ? 2 : night ? 1 : 0)
   uniforms.silver.value = white ? silverClouds(nightOf(Date.now() / 1000)) : 0
   scene.fog.color.copy(horizon)
   // Haze already takes the distance to the colour of the horizon on foot. Fog on top of
@@ -164,7 +165,7 @@ export function roomLight(state, x, y, z) {
   const dim = { morning: .85, evening: .42 }[state.timeOfDay] ?? .13
   if (inStairs(x, z) && y < stairBay.sill + 15.5) {
     const room = Math.abs(y - stairBay.sill - flatStep * rise - 1.5) < 1.3 && flatRoom(x, z)
-    return room ? lampNames.some(name => lamps[name].room === room && !lamps[name].over && lampOn(state, name)) ? 1 : dim : 0
+    return room ? lampNames.some(name => lamps[name].room === room && !lamps[name].over && lampOn(state, name)) ? 1 : lampNames.some(name => lamps[name].room === room && lamps[name].flame && lampOn(state, name)) ? Math.max(dim, .4) : dim : 0
   }
   const shop = shopAt(x, z)
   if (shop === oldTower) return 0
@@ -369,10 +370,11 @@ export function outdoorMaterials(uniforms, misty = true) {
             ` : ''}
             ${windows ? `
               ${photo ? 'float glass=1.-smoothstep(.397,.5,max(abs(vRoom.x),abs(vRoom.y)));' : ''}
-              float lit = smoothstep(.98-.48*air.y,1.-.48*air.y,vRoom.z)*air.y;
+              float lit = smoothstep(.98-.48*air.y,1.-.48*air.y,vRoom.z)*max(air.y,0.);
               vec3 warmth = mix(vec3(1.,.44,.13),vec3(1.,.85,.64),fract(vRoom.z*27.));
               float pane=1.-smoothstep(.21,.54,diffuseColor.g);
-              gl_FragColor.rgb += warmth * lit * glass * pane * (.23 + diffuseColor.g * 1.69);
+              lit += .2 * step(1. + .11 * air.y, fract(vRoom.z * 53.));
+              gl_FragColor.rgb += (air.y < 0. ? vec3(1.,.5,.16) : warmth) * lit * glass * pane * (.23 + diffuseColor.g * 1.69);
             ` : ''}
             if(air.x > 0.) {
               float depthInAir = air.x / max(gl_FragCoord.w,.00001);

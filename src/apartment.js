@@ -1,3 +1,4 @@
+import { candles } from './candles.js'
 import * as T from 'three'
 import { batch } from './shopBatch.js'
 import { bathroom, toilet } from './flatBath.js'
@@ -666,6 +667,7 @@ export function apartment(root, surface, patterns = flatPatterns(surface)) {
   kit.finish()
   const showWindows = flatWindows(root, group => fittings(group, maps, lights), kit.veils)
   const showTea = teaThings(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
+  const showCandles = candles(root, light, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
   const tree = new T.Group(), ficus = new T.Group()
   root.add(tree, ficus)
   function update(state, time = 0, ray) {
@@ -681,6 +683,7 @@ export function apartment(root, surface, patterns = flatPatterns(surface)) {
     showWindows(state)
     if (state.tea) showTea(state.tea, time)
     light.update(state, ray)
+    showCandles(state, time)
   }
   return update
 }
