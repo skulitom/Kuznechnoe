@@ -24,7 +24,8 @@ function stage(note) {
 }
 
 // For each photograph the squares of 32 pixels that are used, with `margin` pixels around them.
-export async function usedParts(margin) {
+// Building the town takes a while, so `visit` may look at the finished one too.
+export async function usedParts(margin, visit) {
   const used = {}, seen = new Map()
   for (const name in sizes) {
     const [width, height] = sizes[name], wide = Math.ceil(width / cell), high = Math.ceil(height / cell)
@@ -67,6 +68,7 @@ export async function usedParts(margin) {
         for (let i = 0; i < (order?.length ?? uv.count); i += 3) mark(name, [corner(i), corner(i + 1), corner(i + 2)])
       }
     })
+    visit?.({ scene, data, H })
   } finally { leave() }
   return used
 }
