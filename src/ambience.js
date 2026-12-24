@@ -1134,9 +1134,14 @@ export function walkAmbience(data, state, notify) {
     waters = waterWatch()
     farther ??= callWatch(data, Math.random, kind => flocks?.heard(kind) ?? [])
     update()
-    master.gain.setTargetAtTime(1, context.currentTime, 0.16)
+    master.gain.setTargetAtTime(volume, context.currentTime, 0.16)
   }
 
+  let volume = 1
+  function loudness(value) {
+    volume = value
+    if (active) master.gain.setTargetAtTime(volume, context.currentTime, 0.05)
+  }
   function toggle() {
     muted = interacted && !muted
     interacted = true
@@ -1176,6 +1181,7 @@ export function walkAmbience(data, state, notify) {
   }
   return {
     update,
+    loudness,
     footfall,
     snowEffect,
     rattle,

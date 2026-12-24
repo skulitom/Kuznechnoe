@@ -602,7 +602,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   let give = firm, feltX, feltZ, feltSeason, feltWeather, fallX = 0, fallZ = 0
   // The share of the usual pace, how deep standing feet have settled, the extra depth of a
   // landing, and the time since a sole shot away with the side it went to.
-  let share = 1, mire = 0, landed = 0, slipAge = -1, slipSide = 1
+  let share = 1, mire = 0, landed = 0, slipAge = -1, slipSide = 1, lastDrop = 0
   // Hands on rock: the way to a wall that a leap goes for, the time since the leap or since the
   // last look for a hold, how long the walker has been pushing against a wall, and how steep the
   // rock is that they walk up.
@@ -623,7 +623,6 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     feltWeather = s.weather
     give = !tread || Number.isFinite(roofY) || s.onShoulders || s.swimming || icy ? firm : tread()
     fallX = fallZ = 0
-    if (give.hold >= slick && give.sink < 0.05) return
     const reach = 0.3
     fallX = (land(s.x - reach, s.z) - land(s.x + reach, s.z)) / (2 * reach)
     fallZ = (land(s.x, s.z - reach) - land(s.x, s.z + reach)) / (2 * reach)
@@ -1020,7 +1019,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     c.side = right * (c.mirror ?? 1)
     c.lift = -back
     const going = Math.hypot(right, back) > .1
-    while (dt > 0) {
+    while (dt > 1e-9) {
       const t = Math.min(1 / 60, dt)
       dt -= t
       const event = hands.advance(c, t, c.side, c.lift, run, s.arms)
@@ -1219,7 +1218,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       sx = Math.sin(s.yaw)
     const axisX = (cx * right + sx * back) / norm,
       axisZ = (-sx * right + cx * back) / norm
-    while (dt > 0) {
+    while (dt > 1e-9) {
       const t = Math.min(1 / 120, dt)
       dt -= t
       grace = Math.max(0, grace - t)
@@ -1248,10 +1247,13 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const uphill = Math.max(-0.2, -axisX * fallX - axisZ * fallZ) * (give.hold < slick ? Math.max(0.9, 0.6 * weight / give.hold) : 0.9)
       // Careful steps lose less.
       const left = low ? Math.sqrt(give.walk) : run ? give.run : give.walk
-      share += (left * Math.max(give.hold < slick ? 0.3 : 0.5, 1 - uphill) * (1 - 3 * mire) - share) * (1 - Math.exp(-9 * t))
+      // A road hardly slows anybody. From about 11 degrees a firm hillside does, and down it goes a little faster.
+      const steady = give.hold >= slick && give.sink < 0.05
+      const toll = steady ? 0.9 * Math.max(Math.min(0, uphill), uphill - 0.2) : uphill
+      share += (left * Math.max(give.hold < slick || steady ? 0.3 : 0.5, 1 - toll) * (1 - 3 * mire) - share) * (1 - Math.exp(-9 * t))
       if (Math.abs(share - 1) < 0.0001) share = 1
       // Steep rock is taken with hands on the knees.
-      const usual = landSpeed * share / (1 + 1.25 * Math.max(0, incline - .75))
+      const steep = 1 / (1 + 1.25 * Math.max(0, incline - .75)), usual = landSpeed * (steady ? Math.min(share, steep) : share * steep)
       const dryPace = usual + (Math.min(usual, low ? pushing.crouch : run ? pushing.run : pushing.walk) - usual) * thick
       const speed = dryPace + ((run ? 2.95 : 1.85) - dryPace) * s.immersion
       const targetX = axisX * speed, targetZ = axisZ * speed
@@ -1363,8 +1365,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         const top = Math.max(base, support)
         let rise = top - feet
         // The shoulders keep off a wall of rock, and off the bulge over the feet.
-        if (rock && !Number.isFinite(support) && rock.near(x, z)) {
-          const k = girth / Math.hypot(x - s.x, z - s.z)
+        const way = Math.hypot(x - s.x, z - s.z)
+        if (rock && way && !Number.isFinite(support) && rock.near(x, z)) {
+          const k = girth / way
           const ahead = supportSurface(x + (x - s.x) * k, z + (z - s.z) * k)
           if (ahead > feet + wallRise) rise = Math.max(rise, ahead - feet)
           else slope = Math.max(slope, (ahead - top) / girth)
@@ -1435,7 +1438,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       // Over the edge of a rock the boots lose it at once, at any pace.
       const off = drop > .06 && rock?.near(s.x, s.z) && drop > .03 + 1.7 * Math.hypot(s.x - fromX, s.z - fromZ)
       if (!airborne && !off && drop <= stepHeight) {
-        if (Math.abs(drop) > 0.065) stepOffset = clamp(stepOffset + drop, -0.36, 0.36)
+        // Any sudden edge is eased, however low. An even slope is no edge.
+        if (Math.abs(drop) > Math.abs(lastDrop) + 0.012) stepOffset = clamp(stepOffset + drop - lastDrop, -0.36, 0.36)
+        lastDrop = drop
       } else {
         if (!airborne) grace = 0.12
         // Keep absolute foot height across an edge. A pull-up replaces

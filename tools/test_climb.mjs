@@ -478,3 +478,15 @@ test('the gap under a lip whose top block ends lower is closed, and hands feel i
   }
   assert.ok(closed > 10, closed)
 })
+
+test('a walker who comes to rest beside rock never asks for a place that is no place', () => {
+  const c = open[0], v = visit(c), asked = []
+  const ground = (x, z) => {
+    if (!Number.isFinite(x + z)) asked.push([x, z])
+    return field.level(x, z, H(x, z))
+  }
+  const p = walker(town, v.s, false, ground, H, [], undefined, { rock: { ...world(), tell() {} }, chance: numbers(3) })
+  // Frames of every length, as browsers have them.
+  for (let i = 0; i < 900; i++) p.step([1 / 60, .025, .1, .0083, .05][i % 5], 0, i % 90 < 40 ? -1 : 0, i % 180 > 90)
+  assert.deepEqual(asked, [])
+})

@@ -12,6 +12,8 @@ import { footing, softGround } from './footing.js'
 import { treadOf, wetnessOf } from './tread.js'
 import { onRink } from './centralPlan.js'
 import { choose } from './offers.js'
+import { gamepad } from './gamepad.js'
+import { shown, tune, tuning, tuningSheet } from './tuning.js'
 import { fishPlay } from './fishing.js'
 import { sledPlay } from './sledding.js'
 import { Disc } from './discIcon.js'
@@ -97,6 +99,7 @@ import {
   Flame,
   FlameKindling,
   Trash2,
+  SlidersHorizontal,
   Volume2,
   VolumeX,
   HardHat,
@@ -195,7 +198,7 @@ const btn = (id, shape, label, cls = 'round glass') =>
   icon(shape) +
   '</button>'
 const { sin, cos, atan2, hypot, round } = Math
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+const reduced = tuning.calm || matchMedia('(prefers-reduced-motion: reduce)').matches
 const compact = () => innerWidth < 760
 const local = window.localViews || []
 const canvas = el('world'),
@@ -245,7 +248,7 @@ const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -
 const pose = ([x, z, yaw, pitch, r, lift]) => ({ x, z, yaw, pitch, r, lift })
 const s = { ...pose(home()), ...loadPreferences(), mode: 'aerial', flashlight: false, ...openAllDay, ...standingOpen }
 s.folded = readPreference('folded') === 'true'
-const look = mouseLook(s)
+const look = mouseLook(s, tuning)
 const finePointer = () => matchMedia('(pointer:fine)').matches
 let player,
   friends,
@@ -372,6 +375,31 @@ modal.onclick = (e) => {
     const b = modal.getBoundingClientRect()
     if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) modal.close()
   }
+}
+// Look speed, field of view and volume change at once, behind the page.
+function settingsPage() {
+  closeMenus()
+  dialog(tuningSheet({ touch: !finePointer(), sound: ambience.supported }), 'controls')
+  for (const n of modal.querySelectorAll('[data-tune]')) {
+    const key = n.dataset.tune
+    if (n.type === 'range') n.oninput = () => {
+      tune(key, +n.value)
+      n.nextElementSibling.textContent = shown(key)
+      if (key === 'lens') s.autoLens = true
+      retune()
+    }
+    else n.onclick = () => {
+      tune(key, !tuning[key])
+      n.setAttribute('aria-checked', String(tuning[key]))
+    }
+  }
+}
+function retune() {
+  ambience.loudness(tuning.volume)
+  if (s.mode !== 'walk') return
+  s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
+  if (s.autoLens) s.fov = s.walkLens
+  dirty = true
 }
 function help() {
   closeMenus()
@@ -625,6 +653,7 @@ function header() {
     <div class="dropdown"><button class="round glass" id="settings" aria-controls="settingsMenu" aria-expanded="false" title="${t('Menu')}" aria-label="${t('Menu')}">${icon(MenuIcon)}</button>
     <div hidden class="glass menu" id="settingsMenu">
       ${row('help', Keyboard, tr('Управление', 'Controls'), key('F1'), 'aria-keyshortcuts="F1"')}
+      ${row('tuning', SlidersHorizontal, tr('Настройки', 'Settings'))}
       ${toggle('sound', Volume2, tr('Звуки', 'Sounds'), key('N'))}
       ${toggle('labels', MapPin, tr('Названия мест', 'Place names'))}
       ${row('fullscreen', document.fullscreenElement ? Minimize : Maximize, t('Fullscreen'), key('G'), 'aria-keyshortcuts="G"')}
@@ -676,6 +705,7 @@ function header() {
     syncWalkKeyboard()
   }
   el('help').onclick = help
+  el('tuning').onclick = settingsPage
   el('credits').onclick = () => {
     closeMenus()
     dialog(sources())
@@ -1133,7 +1163,7 @@ function startWalk(p, capture = true, upper = false, roof = false, step = 0) {
   player.refreshWater()
   // A photo stop can open on its measured lens. Leave a wider field on
   // portrait screens and retain the normal zoom range once walking.
-  s.walkLens = walkLens(innerWidth, innerHeight)
+  s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
   s.autoLens = !p?.walkFov || innerWidth <= innerHeight
   s.fov = s.autoLens ? s.walkLens : p.walkFov
   s.pitch = p?.tilt ?? (p?.id === 'station' ? -0.112 : 0.018)
@@ -1240,7 +1270,7 @@ function switchMode(mode, capture = true) {
     if (fallback && !p) {
       s.x = 1157
       s.z = -154
-      s.yaw = 1.35
+      s.yaw = 1.256
     }
     startWalk(p, capture)
     return
@@ -1991,8 +2021,10 @@ function dock() {
   const onMap = s.mode === 'map'
   const collapsed = onMap ? mapFolded : folded
   bar.className = 'places' + (collapsed ? ' folded' : '')
-  bar.innerHTML = `<div class="dockHead"><button class="pill glass" id="collapse">${icon(Images, 17)} ${t('Places')} ${icon(collapsed ? ChevronUp : ChevronDown, 14)}</button>
-    ${onMap && world ? '<button id="pick" class="pill accent">' + icon(Footprints, 17) + tr('Выбрать старт', 'Pick walk start') + '</button>' : world ? '<button id="route" class="pill accent">' + icon(Route, 18) + t('Okunovka route') + '</button><button hidden id="walkView" class="pill glass">' + icon(Footprints, 17) + t('Walk here') + '</button>' : ''}
+  // Somebody who has not walked yet sees first where the walk begins.
+  const fresh = !onMap && world && !walkSpot()
+  bar.innerHTML = `<div class="dockHead">${fresh ? '<button id="startWalk" class="pill accent">' + icon(Footprints, 17) + tr('Начать прогулку', 'Start walking') + '</button>' : ''}<button class="pill glass" id="collapse">${icon(Images, 17)} ${t('Places')} ${icon(collapsed ? ChevronUp : ChevronDown, 14)}</button>
+    ${onMap && world ? '<button id="pick" class="pill accent">' + icon(Footprints, 17) + tr('Выбрать старт', 'Pick walk start') + '</button>' : world ? '<button id="route" class="pill ' + (fresh ? 'glass' : 'accent') + '" aria-label="' + t('Okunovka route') + '">' + icon(Route, 18) + '<span>' + t('Okunovka route') + '</span></button><button hidden id="walkView" class="pill glass">' + icon(Footprints, 17) + t('Walk here') + '</button>' : ''}
     ${onMap ? (world ? '<button id="mapRoute" class="pill glass">' + t('Okunovka route') + ' · ' +
       (trip.length / 1000).toLocaleString(english ? 'en' : 'ru', { maximumFractionDigits: 1 }) + tr(' км', ' km') + '</button>' : '') :
       learned('orbit') ? '' : '<span class="instruction">' + icon(Orbit, 15) + tr(' Тяните для поворота <em></em> Колесо для масштаба', ' Drag to rotate <em></em> Scroll to zoom') + '</span>'}</div>
@@ -2022,6 +2054,7 @@ function dock() {
   }
   if (el('pick')) el('pick').onclick = () => pickStart()
   if (el('route')) el('route').onclick = () => beginRoute()
+  if (el('startWalk')) el('startWalk').onclick = () => switchMode('walk')
   if (el('walkView')) {
     el('walkView').onclick = () => walkFrom()
     syncReset()
@@ -2230,8 +2263,9 @@ function zoom(factor, x, y) {
   if (s.mode === 'map') chart.zoom(factor, x, y)
   else if (s.mode === 'photo') fov = clamp(fov / factor, 32, 95)
   else if (s.mode === 'walk') {
-    s.autoLens = false
-    s.fov = clamp(s.fov / factor, 12, 73)
+    // All the way out is the usual lens again.
+    s.fov = clamp(s.fov / factor, 12, s.walkLens)
+    s.autoLens = s.fov === s.walkLens
   } else s.r = clamp(s.r / factor, 12, 1940)
   dirty = true
 }
@@ -2611,9 +2645,10 @@ function navigate() {
       } else if (!two) {
         const orbit = s.mode === 'aerial'
         if (orbit) learnOrbit()
-        const k = s.mode === 'photo' ? fov * 0.000052 : 0.0048
-        s.yaw += (orbit ? -dx : dx) * k
-        s.pitch = clamp(s.pitch + (orbit ? dy : -dy) * k, orbit ? 0.09 : -1.33, orbit ? 1.38 : 1.18)
+        const walks = s.mode === 'walk', turns = orbit || (walks && tuning.swipe)
+        const k = s.mode === 'photo' ? fov * 0.000052 : 0.0048 * (walks ? tuning.look : 1)
+        s.yaw += (turns ? -dx : dx) * k
+        s.pitch = clamp(s.pitch + (turns !== (walks && tuning.invert) ? dy : -dy) * k, orbit ? 0.09 : -1.33, orbit ? 1.38 : 1.18)
       }
       dirty = true
     }
@@ -2865,6 +2900,10 @@ function navigate() {
     }
     if (e.target.tagName === 'INPUT' || route) return
     if (['+', '=', '-'].includes(k)) zoom(k === '-' ? 0.81 : 1.25)
+    if (k === 'shift' && s.mode === 'walk' && tuning.stride) {
+      if (!e.repeat) keys.has('stride') ? keys.delete('stride') : keys.add('stride')
+      return
+    }
     if (movement.includes(k)) {
       e.preventDefault()
       keys.add(k)
@@ -2875,15 +2914,95 @@ function navigate() {
     }
   }
   window.onkeyup = (e) => keys.delete(keyName(e))
+  const poll = gamepad()
+  let pad = poll()
+  // In a panel the D-pad goes from button to button by where they are on the screen.
+  function focusOn(box, dx, dy) {
+    const all = [...box.querySelectorAll('button:not(:disabled), a[href], input, summary')].filter(n => n.checkVisibility())
+    const from = all.find(n => n === document.activeElement)
+    const middle = n => {
+      const b = n.getBoundingClientRect()
+      return [b.x + b.width / 2, b.y + b.height / 2]
+    }
+    let best = all.find(n => n.id !== 'dismiss'), least = Infinity
+    if (from && from.id !== 'dismiss') {
+      const [x, y] = middle(from)
+      best = from
+      for (const n of all) {
+        const [u, v] = middle(n), along = (u - x) * dx + (v - y) * dy, aside = Math.abs((u - x) * dy) + Math.abs((v - y) * dx)
+        if (along > 4 && along + 2.5 * aside < least) [best, least] = [n, along + 2.5 * aside]
+      }
+    }
+    best?.focus()
+    best?.scrollIntoView({ block: 'nearest' })
+  }
+  function nextItem(by) {
+    const list = carried(s, bag).filter(i => i.key), now = list.findIndex(i => i.slot === heldItem(s))
+    if (!list.length) return belt.show()
+    toggleItem(list[(now + by + list.length + (now < 0 && by < 0)) % list.length].slot)
+  }
+  function press(b) {
+    const box = modal.open ? modal : menuOpen() && el(menus[menuOpen()])
+    if (b === 'menu') return modal.open ? modal.close() : openMenu(menuOpen() ? null : 'settings')
+    if (b === 'y' && (!modal.open || phone.isOpen())) return phone.isOpen() ? modal.close() : phone.open()
+    if (box) {
+      const way = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[b]
+      if (way) focusOn(box, ...way)
+      else if (b === 'a') box.contains(document.activeElement) && document.activeElement.click()
+      else if (b === 'b') modal.open ? phone.back() || modal.close() : closeMenus()
+      return
+    }
+    if (route) return b === 'a' ? el('play').click() : b === 'b' ? stepBack() : undefined
+    if (b === 'view') return switchMode(s.mode === 'map' && walkSpot() ? 'walk' : 'map', false)
+    if (s.mode !== 'walk') return b === 'a' ? switchMode('walk', false) : b === 'b' && stepsIn() ? stepBack() : undefined
+    if (b === 'a') paddling() ? keys.add('swimFast') : jumpOrStand()
+    else if (b === 'b') keys.add('padDuck')
+    else if (b === 'x') interact()
+    else if (b === 'ls') keys.has('padRun') ? keys.delete('padRun') : keys.add('padRun')
+    else if (b === 'rs') useLens()
+    else if (b === 'lb' || b === 'rb') nextItem(b === 'rb' ? 1 : -1)
+    else if (b === 'lt') windUp()
+    else if (b === 'rt') primaryAction()
+    else if (b === 'up') toggleFlashlight()
+    else if (b === 'down') friends.wave()
+  }
+  function lift(b) {
+    if (b === 'a') keys.delete('swimFast')
+    else if (b === 'b') keys.delete('padDuck')
+    else if (b === 'lt') throwIt()
+    else if (b === 'rt') endPress()
+  }
+  // Every frame, in menus too.
+  function readPad(dt) {
+    pad = poll()
+    pad.pressed.forEach(press)
+    pad.released.forEach(lift)
+    // A run lasts until the stick comes back.
+    if (Math.hypot(...pad.move) < .3) keys.delete('padRun')
+    const [x, y] = pad.look
+    if ((!x && !y) || route || modal.open) return
+    if (s.mode === 'walk') {
+      const slow = Math.min(1, s.fov / s.walkLens)
+      s.yaw -= x * 2.8 * slow * dt
+      s.pitch = clamp(s.pitch + y * 1.9 * slow * dt, -1.5, 1.5)
+    } else if (s.mode === 'aerial') {
+      flight = null
+      s.yaw -= x * 1.6 * dt
+      s.pitch = clamp(s.pitch + y * dt, .09, 1.38)
+    } else if (s.mode === 'map') chart.zoom(Math.exp(-y * 1.6 * dt), innerWidth / 2, innerHeight / 2)
+    else return
+    dirty = true
+  }
   window.onblur = release
   function footfall(pace, landing) {
     if (!landing) bag.step()
     ambience.footfall(pace, landing, player.stand())
   }
   return (dt) => {
+    readPad(dt)
     if (route || modal.open) return
-    let x = +keys.has('d') - keys.has('a') + keys.has('arrowright') - keys.has('arrowleft') + joy[0]
-    let z = +keys.has('s') - keys.has('w') + keys.has('arrowdown') - keys.has('arrowup') + joy[1]
+    let x = +keys.has('d') - keys.has('a') + keys.has('arrowright') - keys.has('arrowleft') + joy[0] + pad.move[0]
+    let z = +keys.has('s') - keys.has('w') + keys.has('arrowdown') - keys.has('arrowup') + joy[1] + pad.move[1]
     const turn = Number(keys.has('j')) - Number(keys.has('l'))
     const speed = dt * (keys.has('shift') ? 3 : 1) * (s.mode === 'map' ? 405 : s.r * 0.56)
     if (turn) {
@@ -2903,8 +3022,8 @@ function navigate() {
       if (settleLamps(s)) dirty = true
       if (advanceHouse(s, dt, reduced, friends.others)) dirty = true
       const hanging = !!s.hang
-      const fast = keys.has('shift') || keys.has('swimFast') || keys.has('stickRun')
-      const duck = ctrlHeld() || keys.has('c') || (keys.has('touchCrouch') && friends.others.length > 0)
+      const fast = keys.has('shift') || keys.has('swimFast') || keys.has('stickRun') || keys.has('padRun') || keys.has('stride')
+      const duck = ctrlHeld() || keys.has('c') || keys.has('padDuck') || (keys.has('touchCrouch') && friends.others.length > 0)
       if (s.hold) [x, z] = heavy.steer(x, z)
       // Hands need the faces of whatever stands close by.
       world.surfaces.prepareNear(s.x, s.z)
@@ -3152,6 +3271,7 @@ async function start() {
       take('burs', { burs: 1 })
     } })
   outing = outings({ s, player, bag, data, friends, snow, quarry })
+  ambience.loudness(tuning.volume)
   header()
   drawPins = pins()
   const input = navigate()
@@ -3180,7 +3300,7 @@ async function start() {
     world?.resize()
     if (s.mode === 'map') chart.resize()
     if (s.mode === 'walk') {
-      s.walkLens = walkLens(innerWidth, innerHeight)
+      s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
       if (s.autoLens) s.fov = s.walkLens
     }
     dirty = true
