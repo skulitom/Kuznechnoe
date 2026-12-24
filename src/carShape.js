@@ -221,7 +221,7 @@ export function shell(body, far) {
       else if (i === 2) {
         skin = clad ? trim : end && !square ? bumper : paint
         if (!far && !square && front && to <= .6) [skin, uv] = print(mesh, 0, .6)
-      } else if (i === 3 && (strip || corner && square)) skin = trim
+      } else if (i === 3 && (strip || square && (clad ? end : corner))) skin = trim
       else if (i === 5 && to < 1) {
         if (from >= .6) [skin, uv] = print(front ? body.lamp : tall ? post : tail, .6, .985)
         else if (front) [skin, uv] = print(body.grille, 0, .6)
