@@ -648,7 +648,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             if (!id) return reject('full')
             conn.send('welcome ' + id)
             // Whoever comes back may remember other numbers.
-            if (slot || r.faces.join('') !== plain) conn.send('faces ' + r.faces.join(''))
+            if (slot || face != null || r.faces.join('') !== plain) conn.send('faces ' + r.faces.join(''))
             if (r.term) conn.send('term ' + r.term)
           } else {
             // A two-player host from an earlier Friends edition uses plain welcome.
@@ -1140,7 +1140,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       const step = Math.min(500, now - r.ticked)
       if (r.until) r.until += now - r.ticked - step
       r.ticked = now
-      if (!host && clock && r.gone && r.state === 'returning') {
+      // A page that was refreshed meanwhile waits like the others.
+      if (!host && clock && r.back && r.state === 'returning') {
         r.waited += step
         // Asked in vain over a connection that works, or else it may be me who is cut off.
         if (r.peer?.friend || r.peer?.disconnected) r.asked = 0
