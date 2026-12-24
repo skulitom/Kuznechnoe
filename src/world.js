@@ -677,13 +677,14 @@ export async function createWorld(canvas, townData, progress) {
   function animalGround(x, z, kind) {
     if (roofed(x, z) || lakeAt(x, z) || streams.inside(x, z, .2) || railLines.blocked(x, z, null, 1)) return false
     const land = landKind(x, z), wooded = land === 1 || land === 9
-    if (kind === 'squirrel') {
-      let trunks = 0
-      everyTree.each(x, z, 13, (a, b, tall) => { trunks += tall >= 8 && Math.hypot(a - x, b - z) < 13 })
-      return trunks > 2 && trackMargin(x, z) > 1
+    const trunks = () => {
+      let count = 0
+      everyTree.each(x, z, 13, (a, b, tall) => { count += tall >= 8 && Math.hypot(a - x, b - z) < 13 })
+      return count
     }
+    if (kind === 'squirrel') return trackMargin(x, z) > 1 && trunks() > 2
     if (kind === 'hedgehog') return nearHouse(x, z) < 32 && land !== 6 && trackMargin(x, z) > .6 && fieldGround.lush(x, z) < .4
-    if (kind === 'hare') return (land === 8 || land === 4) && nearHouse(x, z) > 44 && trackMargin(x, z) > 2
+    if (kind === 'hare') return (land === 8 || land === 4) && nearHouse(x, z) > 44 && trackMargin(x, z) > 2 && trunks() < 3
     return land === 8 || wooded
   }
   // Where a wide meadow meets the forest, well away from the houses.
