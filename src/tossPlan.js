@@ -43,7 +43,8 @@ const names = {
 export const askFor = id => isFood(id) ? food(id).ask : isCan(id) ? ['баллончик', 'spray can'] : names[id] ?? names.rockets
 
 const trim = n => Math.round(n * 100) / 100
-export const maxLegs = 8
+// In all legs of a throw together, so that it fits in a message: eight arcs, or more slides.
+export const mostNumbers = 56
 
 // Something lying about: where it rests, and how it got there. A leg of seven
 // numbers is an arc, with a place, a velocity and a time. One of five is a
@@ -68,7 +69,7 @@ export function readThing(raw) {
   const { x, y, z, k, n = 1, r, t: toast, a = 0, s, w, b, by, to, legs = [] } = p, inside = (v, low, high) => Number.isFinite(v) && v >= low && v <= high
   if (!isThing(k) || !inside(x, bounds.west, bounds.east) || !inside(z, bounds.north, bounds.south) || !inside(y, -50, 300) || !inside(a, -7, 7) ||
       !Number.isInteger(n) || !inside(n, 1, 3) || !Number.isSafeInteger(s) || s < 0 || (by !== undefined && !inside(by, 0, 9)) || (to !== undefined && ![0, 1, 2, 3].includes(to)) || (b !== undefined && !(Number.isInteger(b) && inside(b, 0, 400))) ||
-      !Array.isArray(legs) || legs.length > maxLegs || (toast !== undefined && !(isSkewer(k) && inside(toast, 0, 1)))) return
+      !Array.isArray(legs) || legs.flat().length > mostNumbers || (toast !== undefined && !(isSkewer(k) && inside(toast, 0, 1)))) return
   const rest = most(k), whole = k !== 'sparklers'
   if (rest ? !inside(r, isFood(k) ? 1 : 0, rest) || (whole && !Number.isInteger(r)) : r !== undefined) return
   let time = 0

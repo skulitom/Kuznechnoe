@@ -296,9 +296,12 @@ export function forecourt({
   const rear = site(63.02, -25.14, 10.16)
   facade(rear, 4.194, 3.32, 3.11, 0xd5cbbb, true)
   rear.box(0, 3.11, 0, 4.56, 0.184, 3.93, metal)
+  const lid = (hut, y, w, d) => tops.roof?.face([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => hut.local(i * w / 2, y, j * d / 2)))
+  lid(rear, 3.202, 4.56, 3.93)
   const wc = site(50.23, -31.89, 10.7)
   facade(wc, 6.056, 3.371, 2.83, 0xcecbc2)
   wc.box(0, 2.859, 0, 6.46, 0.198, 3.89, 0x545a5b)
+  lid(wc, 2.958, 6.46, 3.89)
   for (const x of [-1.45, 1.45]) entrance(wc, x, 1.72, 0.091, 0x565f67, 0x495763)
   // Low brick service building south of the ticket office. The winter
   // view shows the sloping fascia through the trees, with a dark opening.
@@ -481,6 +484,7 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     if (paint) {
       const f = site(u, w)
       rod(f.local(0, -0.14, 0), f.local(0, 1.278, 0), 0.152, 0xd1cdba)
+      plants.posts.push(...f.local(0, 3.69, 0), .16)
       rod(f.local(0, 1.259, 0), f.local(0.073, 3.69, 0.114), 0.112, 0x544836)
     }
   }

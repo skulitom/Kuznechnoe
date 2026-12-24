@@ -3,7 +3,11 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { block, gloss, merge, part, plain, solid } from './foodParts.js'
 import { cordModel, sledModel } from './sledModel.js'
 import { discInHand, discModel } from './discModel.js'
+import { ropeCoil, ropeInHand } from './ropeModel.js'
+import { ropeId } from './ropePlan.js'
 import { discId, isSled, sledId } from './sledPlan.js'
+import { isRare, rareNumber } from './rarePlan.js'
+import { rocketModel } from './rocketModel.js'
 
 const steel = 0xb4babd, shade = 0x7f868a
 const made = {}
@@ -69,7 +73,13 @@ function disc() {
   group.add(body)
   return { group, hold: ['handle'], cord: discInHand, lips: new T.Vector3(), show() {} }
 }
-export const lostModels = { thermos, whistle, 'flask-tea': cup, [sledId]: sled, [discId]: disc }
+function rope() {
+  const group = new T.Group(), body = ropeCoil()
+  body.castShadow = body.receiveShadow = true
+  group.add(body)
+  return { group, hold: ['coil'], cord: ropeInHand, lips: new T.Vector3(), show() {} }
+}
+export const lostModels = { thermos, whistle, 'flask-tea': cup, [sledId]: sled, [discId]: disc, [ropeId]: rope }
 
 // The canvas day pack, on somebody's back.
 export function wearPack(back, box) {
@@ -100,6 +110,11 @@ export function lostView(scene) {
       wearPack(inner, box)
       for (const side of [-1, 1]) box(inner, 0x344a50, side * .1, .37, .088, .05, .37, .03, .012)
       inner.rotation.set(-.2, 0, 0)
+    } else if (isRare(id)) {
+      const rocket = rocketModel(rareNumber(id))
+      rocket.castShadow = true
+      rocket.position.y = .21
+      inner.add(rocket)
     } else {
       const { group: thing, show } = lostModels[id]()
       show(1)

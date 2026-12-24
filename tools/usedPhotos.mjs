@@ -57,7 +57,8 @@ export async function usedParts(margin, visit) {
         return all[name]
       },
     })
-    await town(scene, data, H, { value: new T.Vector3() }, assets, roads, approaches(data, H), routePlants(data, H, roads), { value: 0 })
+    const works = approaches(data, H), plants = routePlants(data, H, roads)
+    const built = await town(scene, data, H, { value: new T.Vector3() }, assets, roads, works, plants, { value: 0 })
     // Rooms that wait for a visitor are painted here too, while the stand-ins are there.
     for (const strokes of unpainted()) for (const _ of strokes);
     scene.traverse(({ geometry, material }) => {
@@ -68,7 +69,7 @@ export async function usedParts(margin, visit) {
         for (let i = 0; i < (order?.length ?? uv.count); i += 3) mark(name, [corner(i), corner(i + 1), corner(i + 2)])
       }
     })
-    visit?.({ scene, data, H })
+    visit?.({ ...built, scene, data, H, works, plants })
   } finally { leave() }
   return used
 }

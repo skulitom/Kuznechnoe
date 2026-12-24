@@ -70,9 +70,6 @@ const ru = {
     'Щёлкните ещё раз для захвата мыши или зажмите кнопку и перемещайте мышь.',
   'WASD swim · Shift swim faster': 'WASD — плыть · Shift — плыть быстрее',
   'Stick to swim · hold Faster to speed up': 'Джойстик — плыть · «Быстрее» — ускориться',
-  'Stick to walk, all the way to run': 'Джойстик — идти, до упора — бежать',
-  'WASD walk · Shift run · Space jump · Esc menu':
-    'WASD — идти · Shift — бежать · Пробел — прыжок · Esc — меню',
   'Click the view to look around': 'Щёлкните, чтобы осмотреться',
   'Fullscreen · Ctrl or C to crouch · Esc for cursor':
     'На весь экран · Ctrl или C — присесть · Esc — курсор',

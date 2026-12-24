@@ -395,8 +395,8 @@ export function foodHand(id) {
   // The fingers close on the full pack.
   show(portions, false)
   let hand
-  if (kind === 'cord' || kind === 'handle') {
-    // The end of a rope, with whatever it pulls left behind, or a handle.
+  if (kind === 'cord' || kind === 'handle' || kind === 'coil') {
+    // The end of a rope, with whatever it pulls left behind, a handle, or a whole rope coiled up.
     hand = carryHand(true, about.item = cord())
     about.wrist = new T.Vector3(.039, -.023, .05)
   } else if (kind === 'ball' || kind === 'skewer' || kind === 'rod') {
@@ -420,7 +420,7 @@ export function foodHand(id) {
     about.level = plate && plated(id)
     about.wrist = plate ? new T.Vector3(.06, .028, .075) : new T.Vector3(.06, -.075, .024)
   }
-  if (!['skewer', 'grip', 'pinch', 'rod', 'fish', 'cord', 'handle'].includes(kind)) about.show = (left = portions, eating = false) => {
+  if (!['skewer', 'grip', 'pinch', 'rod', 'fish', 'cord', 'handle', 'coil'].includes(kind)) about.show = (left = portions, eating = false) => {
     show(left, eating || left < portions)
     model.visible = left > 0 || way !== 'bite'
   }
@@ -785,7 +785,7 @@ export function carryView(camera, ball) {
       const { kind, way, lips, show, piece, crumb, portions } = meals[meal].userData, age = s.mealAge ?? Infinity
       const eating = age < mealTime[way], now = reduced || !eating ? Infinity : age, jaw = eating ? .008 * Math.sin(15 * age) : 0
       const { raise, tug, chew, dip, carry, away, piece: held, reach, twist, open } = mealPose(way, now, s.mealRound)
-      const size = h * Math.min(2.45, camera.aspect * 3.1), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect), level = plated(meal) && flat, even = Math.max(.12, Math.min(.85, .14 + .8 * (s.pitch || 0)))
+      const long = way === 'rocket', size = h * Math.min(long ? 2.15 : 2.45, camera.aspect * (long ? 2.6 : 3.1)), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect), level = plated(meal) && flat, even = Math.max(.12, Math.min(.85, .14 + .8 * (s.pitch || 0)))
       show(way === 'drink' ? remains(s.foodLeft, age) : s.foodLeft, eating && open, s.toasts?.[meal])
       // The empty bottle or packet goes down before the next one comes up.
       if (!s.foodLeft && !s.foodStays && eating && !reduced) lift *= 1 - T.MathUtils.smoothstep(age, mealTime[way] - .34, mealTime[way])
@@ -795,7 +795,7 @@ export function carryView(camera, ball) {
       if (kind === 'skewer') {
         // Carried upright, and held out over the fire.
         const out = reduced ? Number(!!s.roasting) : s.roastReach || 0
-        group.position.set(h * camera.aspect * (.6 - .06 * narrow), h * (-.72 + .18 * narrow), -.43)
+        group.position.set(h * camera.aspect * (.6 - .06 * narrow), h * ((long ? -.82 : -.72) + .18 * narrow), -.43)
         group.quaternion.setFromEuler(euler.set(-.3 - .62 * out, 0, .3 + .16 * out))
         // The food ends up in the middle of the view, where the flames are.
         if (out) group.position.lerp(mouth.set(h * .02, -h * .1, -.72).sub(spot.set(0, .34 * size, 0).applyQuaternion(group.quaternion)), out)
@@ -816,6 +816,10 @@ export function carryView(camera, ball) {
         // Held out low and flat, like a racket.
         group.position.set(h * camera.aspect * (.6 - .06 * narrow), h * (-.62 + .16 * narrow), -.5)
         group.quaternion.copy(ready ??= hanging([-.86, .16, .5], [-.5, -.34, -.8]))
+      } else if (kind === 'coil') {
+        // Held up a little, so that the turns can be seen.
+        group.position.set(h * camera.aspect * (.52 - .1 * narrow), h * (-.2 + .06 * narrow), -.62)
+        group.quaternion.setFromEuler(euler.set(.1, -.42, .1))
       } else if (kind === 'cord') {
         // Low beside the coat, where the rope goes back.
         group.position.set(h * camera.aspect * (.58 - .05 * narrow), h * (-.66 + .2 * narrow), -.43)

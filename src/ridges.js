@@ -135,5 +135,9 @@ export function ridgeDetails(scene, H, season, assets, plants, roads, reduced, o
   const rooted = [...hillTrees, ...bankTrees].filter((t) => t[4]).map(([x, z, , r]) => [x, z, r])
   rooted.push(...schoolPines.map(([u, v, , r]) => [...school.point(u, v), r]))
   rockRoots(scene, rooted, (x, z) => level(x, z, H(x, z)), assets)
-  return { level, ship }
+  const faces = (...box) => {
+    hillLevel.faces(...box)
+    schoolLevel.faces(...box)
+  }
+  return { level, faces, ship }
 }

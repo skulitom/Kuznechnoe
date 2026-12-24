@@ -3,8 +3,10 @@ import { range } from './marketRange.js'
 import { mushrooms, poisonous } from './mushroomPlan.js'
 import { parts } from './partPlan.js'
 import { fish, rodId, rodPrice } from './fishPlan.js'
+import { ropeId, ropePrice } from './ropePlan.js'
 import { discId, discPrice, sledId } from './sledPlan.js'
 import { popperId } from './popperPlan.js'
+import { rareFoods, rareIds } from './rarePlan.js'
 
 // Everything in the shops that a walker can use. Most of it is eaten or drunk
 // on the spot. What says `cook` is made into something hot at home, that many
@@ -348,15 +350,18 @@ for (const [id, [names, english]] of Object.entries(parts)) {
   const [name, accusative = name] = names.split('/')
   foods.set(id, { id, name: [capital(name), capital(english)], ask: [accusative, english], way: 'look', portions: 1, price: 0 })
 }
-// A party popper has one string to pull. Friends are sent the place in this list, so
-// it stands at the very end.
+// Friends send each other the places in this list, so new things go to its end.
+// A party popper has one string to pull.
 foods.set(popperId, { id: popperId, name: ['Хлопушка', 'Party popper'], ask: ['хлопушку', 'party popper'], way: 'pop', portions: 1, price: 0 })
 {
   const [russian, english] = remainders.tube, [name, accusative] = russian.split('/')
   foods.set('rest-' + popperId, { id: 'rest-' + popperId, of: popperId, kind: 'tube', name: [capital(name), capital(english)], ask: [accusative, english], way: 'rest', portions: 1, price: 0 })
 }
+foods.set(ropeId, { id: ropeId, name: ['Верёвка с узлами', 'Knotted rope'], ask: ['верёвку с узлами', 'knotted rope'], way: 'tie', portions: 1, price: ropePrice })
+// Rare fireworks. They are found, planted and lit, one at a time.
+for (const [id, name, ask] of rareFoods) foods.set(id, { id, name, ask, way: 'rocket', portions: 1, price: 0 })
 export const keeps = id => id === 'thermos' ? 1 : 0
-export const single = id => id === 'thermos' || id === 'whistle' || id === rodId || id === sledId || id === discId
+export const single = id => id === 'thermos' || id === 'whistle' || id === rodId || id === sledId || id === discId || id === ropeId
 export const isRest = id => !!id && id.startsWith('rest-')
 export const remainder = id => foods.has('rest-' + id) ? 'rest-' + id : null
 // A bottle stays in the hand as it is. A wrapper is crumpled first.
@@ -386,7 +391,7 @@ export const openTime = .72
 export const again = { drink: { at: 1.34, to: .46 }, bite: { at: 1.12, to: .1435 }, bag: { at: .82, to: 0 }, blow: { at: 9, to: 0 }, fold: { at: 9, to: 0 }, soap: { at: 1, to: .25 }, squirt: { at: .36, to: .08 }, pop: { at: 9, to: 0 } }
 // What is served in a glass or a mug.
 export const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza', 'gazirovka', 'flask-tea', 'mors', 'travyanoy', ...dishIds.filter(id => foods.get(id).way === 'drink')])
-const unwrapped = new Set([...glasses, popperId, 'tetrad', 'puzyri', 'pistolet', 'ledenets', 'kalitka', 'uha', 'chernichnik', 'slivochnaya', 'petushok', 'thermos', 'whistle', ...dishIds, ...fireIds, 'carrot', 'onion', 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
+const unwrapped = new Set([...glasses, popperId, ...rareIds, 'tetrad', 'puzyri', 'pistolet', 'ledenets', 'kalitka', 'uha', 'chernichnik', 'slivochnaya', 'petushok', 'thermos', 'whistle', ...dishIds, ...fireIds, 'carrot', 'onion', 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
   'semerenko', 'aport', 'mandarin', 'lemon', 'tomato', 'cucumber', 'pepper'])
 export const sealed = (id, left) => left === foods.get(id).portions && !unwrapped.has(id)
 // As much as fits in one shopping bag.

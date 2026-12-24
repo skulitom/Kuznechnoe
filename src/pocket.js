@@ -5,8 +5,10 @@ import { crackerIds, isCracker } from './crackerPlan.js'
 import { count, dishIds, fireIds, food, foodIds, isRest, roomFor, single } from './foodPlan.js'
 import { mouthful } from './foragePlan.js'
 import { partIds } from './partPlan.js'
+import { rareIds } from './rarePlan.js'
 import { places } from './places.js'
 import { badges, goals } from './badges.js'
+import { readEntry, tops } from './summitPlan.js'
 
 // Match the existing stable English IDs. The names used by the petting prompt
 // are in the accusative, whereas the album needs the nominative.
@@ -70,7 +72,11 @@ const key = 'kuznechnoe.pocket.v1'
 const catIds = albumCats.map((c) => c.name)
 const secretIds = secrets.map((e) => e.id)
 const berryIds = Object.keys(mouthful)
-const placeIds = places.map(p => p.id)
+const placeIds = places.map(p => p.id), topIds = tops.map(top => top.id)
+// The numbers of the climbing log in metres, and the most each can sensibly be: the highest wall without
+// touching the ground, all the way up rock put together, the highest point on foot and the longest fall.
+const metres = { wall: 200, up: 1e6, high: 200, fall: 200 }
+const mostSignatures = 60
 const point = at => Array.isArray(at) && at.length === 2 && at.every(v => Number.isFinite(v) && Math.abs(v) < 5000)
 const known = (values, ids) => new Set(ids.filter((id) => Array.isArray(values) && values.includes(id)))
 
@@ -84,7 +90,9 @@ function offlineTab() {
   }
 }
 
-export function pocket(notify = () => {}, storage = () => localStorage, tab = offlineTab()) {
+// `counted` hears about each new thing of a kind that is counted: which one, how many there are
+// now and how many it takes.
+export function pocket(notify = () => {}, storage = () => localStorage, tab = offlineTab(), counted = () => {}) {
   let data, saved = true
   try {
     data = JSON.parse(storage().getItem(key) ?? 'null')
@@ -144,12 +152,18 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const meals = new Map(foodIds.filter(id => Number.isSafeInteger(data.food?.[id]) && data.food[id] > 0)
     .map(id => [id, Math.min(data.food[id], (single(id) ? 1 : roomFor) * food(id).portions)]))
   let pack = data.pack === true
+  // The day on which each rare rocket was last found.
+  const hunted = Object.fromEntries(rareIds.filter(id => Number.isSafeInteger(data.hunted?.[id])).map(id => [id, data.hunted[id]]))
   let steps = Number.isSafeInteger(data.steps) && data.steps > 0 ? data.steps : 0
   const visited = known(data.visited, placeIds), tasted = known(data.tasted, [...berryIds, ...foodIds])
   const hills = Array.isArray(data.hills) ? data.hills.filter(point).slice(0, goals.hills) : []
   // The walk under way: where it began, where it is and what it has passed.
   let walk = point(data.walk?.from) && point(data.walk.at)
     ? { from: data.walk.from, at: data.walk.at, via: ['centre', 'shore'].filter(id => Array.isArray(data.walk.via) && data.walk.via.includes(id)) } : null
+  // Your own lines in the notebooks on the tops, and which tops have one.
+  const signed = known(data.signed, topIds)
+  let signatures = Array.isArray(data.signatures) ? data.signatures.filter(text => readEntry(text)).slice(-mostSignatures) : []
+  const climbs = Object.fromEntries(Object.entries(metres).map(([id, most]) => [id, data.climbs?.[id] > 0 && data.climbs[id] <= most ? data.climbs[id] : 0]))
   const berries = () => berryIds.filter(id => tasted.has(id)).length
   const dishes = () => dishIds.filter(id => tasted.has(id)).length
   const parts = () => partIds.filter(id => tasted.has(id)).length
@@ -159,6 +173,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const tally = {
     steps: () => steps, farSteps: () => steps, hills: () => hills.length, places: () => visited.size,
     berries, snacks: () => tasted.size - berries() - dishes() - roasts() - parts(), kitchen: dishes, radio: parts,
+    threeTops: () => signed.size, allTops: () => signed.size,
     cats: () => cats.filter(c => petted.has(c.name)).length, visitors: () => visitors.filter(c => petted.has(c.name)).length,
   }
   const availableThemes = () => Object.keys(themes).filter(id => id !== 'signal' || found.has('granite'))
@@ -179,10 +194,13 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(meals.size && { food: Object.fromEntries(meals) }),
       ...(fireIds.some(id => toasts[id] && meals.has(id)) && { toast: Object.fromEntries(fireIds.filter(id => toasts[id] && meals.has(id)).map(id => [id, toasts[id]])) }),
       ...(pack && { pack }),
+      ...(Object.keys(hunted).length && { hunted: { ...hunted } }),
       ...(visited.size && { visited: [...visited] }),
       ...(tasted.size && { tasted: [...tasted] }),
       ...(hills.length && { hills }),
       ...(walk && { walk }),
+      ...(signed.size && { signed: [...signed], signatures }),
+      ...(Object.values(climbs).some(Boolean) && { climbs }),
       wallpaper,
     }
   }
@@ -211,6 +229,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!catIds.includes(name) || petted.has(name)) return
     petted.add(name)
     save()
+    counted('cats', name, petted.size, catIds.length)
     unlock('pet')
     if (complete(cats)) unlock('cats')
     if (complete(visitors)) unlock('visitors')
@@ -227,20 +246,42 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (won.length) won.forEach(unlock)
     else save()
   }
+  function tellCount(kind, id) {
+    const count = tally[kind]()
+    if (count <= goals[kind]) counted(kind, id, count, goals[kind])
+  }
   function visit(id) {
     if (!placeIds.includes(id) || visited.has(id)) return
     visited.add(id)
+    tellCount('places', id)
     reach('places')
   }
   function climb(x, z) {
     if (hills.length >= goals.hills) return
     hills.push([x, z])
+    tellCount('hills')
     reach('hills')
+  }
+  function sign(id, text) {
+    if (!topIds.includes(id) || !readEntry(text)) return
+    signed.add(id)
+    signatures = [...signatures, text].slice(-mostSignatures)
+    reach('threeTops', 'allTops')
+  }
+  // These numbers only grow, a centimetre or more at a time.
+  function climbedTo(marks) {
+    let grown = false
+    for (const [id, value] of Object.entries(marks)) if (value > climbs[id] + .01) {
+      climbs[id] = Math.min(metres[id], Math.round(100 * value) / 100)
+      grown = true
+    }
+    if (grown) save()
   }
   // What has been eaten or drunk, and which radio parts have been found.
   function taste(id) {
     if (tasted.has(id) || (!berryIds.includes(id) && !foodIds.includes(id))) return
     tasted.add(id)
+    if (!fireIds.includes(id)) tellCount(berryIds.includes(id) ? 'berries' : dishIds.includes(id) ? 'kitchen' : partIds.includes(id) ? 'radio' : 'snacks', id)
     reach('berries', 'snacks', 'kitchen', 'radio')
   }
   function theme(id) {
@@ -270,6 +311,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get pack() { return pack },
     takePack() {
       pack = true
+      save()
+    },
+    hunted: id => hunted[id],
+    hunt(id, day) {
+      if (!rareIds.includes(id) || !Number.isSafeInteger(day)) return
+      hunted[id] = day
       save()
     },
     get sparklers() { return sparklers },
@@ -340,6 +387,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     hills,
     visit,
     climb,
+    signed,
+    get signatures() { return signatures },
+    sign,
+    climbs,
+    climbedTo,
     taste,
     get walk() { return walk },
     // Written down with the next footstep.

@@ -131,7 +131,7 @@ export function powerObstacles(data, boundary) {
   ])
   for (const [x, z] of tanks) pad(x, z, 10.6, 7.4)
   for (const [x, z, count] of cabinets) pad(x, z, 1.67, count * 1.2 + 0.62)
-  for (const [x, z] of stands) pad(x, z, 4.36, 2.06)
+  for (const [x, z] of stands) for (const u of [-1.71, 1.71]) pad(x + u, z, 0.94, 2.06)
   const feet = (x, z, span) => {
     for (const side of [-1, 1]) pad(x + side * span / 2, z, 1.06, 1.32)
   }

@@ -5,14 +5,15 @@ import * as T from 'three'
 // inside the 80 m patch even when the eye reaches the edge of the square.
 export function treeShade() {
   const n = 512, span = 80, density = n / span
-  const pixels = new Uint8Array(n * n)
+  // `still` is the same without berries and mushrooms, which come and go while the walker stays in one square.
+  const pixels = new Uint8Array(n * n), still = new Uint8Array(n * n)
   const map = new T.DataTexture(pixels, n, n, T.RedFormat)
   map.minFilter = map.magFilter = T.LinearFilter
   const centre = new T.Vector2(Infinity, Infinity)
   const cells = new Map(), sprigs = new Map()
   const nearby = []
   const cell = x => Math.floor(x / 16)
-  let positions, undergrowth
+  let positions, undergrowth, level, settling = false, stale = false, square = 0
   function index(base, species, stampGround) {
     undergrowth = stampGround
     positions = base.array
@@ -30,12 +31,15 @@ export function treeShade() {
     const r = density * radius
     const u = (x - centre.x) * density + (n - 1) * 0.5
     const v = (z - centre.y) * density + (n - 1) * 0.5
-    for (let j = Math.max(0, Math.ceil(v - r)); j <= Math.min(n - 1, v + r); j++) {
-      for (let k = Math.max(0, Math.ceil(u - r)); k <= Math.min(n - 1, u + r); k++) {
-        const q = ((j - v) ** 2 + (k - u) ** 2) / (r * r)
-        if (q >= 1) continue
-        const dst = j * n + k
-        pixels[dst] = Math.max(pixels[dst], 255 * strength * (1 - q) ** 3)
+    const most = 255 * strength, left = Math.max(0, Math.ceil(u - r)), right = Math.min(n - 1, u + r)
+    for (let j = Math.max(0, Math.ceil(v - r)), last = Math.min(n - 1, v + r); j <= last; j++) {
+      for (let k = left; k <= right; k++) {
+        const p = 1 - ((j - v) * (j - v) + (k - u) * (k - u)) / (r * r)
+        if (p <= 0) continue
+        // A product takes a third of the time of a power.
+        const dst = j * n + k, value = most * (p * p * p)
+        if (value > pixels[dst]) pixels[dst] = value
+        if (settling && value > still[dst]) still[dst] = value
       }
     }
   }
@@ -52,21 +56,47 @@ export function treeShade() {
         if (group) for (const id of group) list.push(id)
       }
   }
-  function update({ x, z }, stampPlants) {
-    const a = cell(x), b = cell(z)
-    if (!stampPlants && centre.x === a * 16 + 8 && centre.y === b * 16 + 8) return
-    centre.set(a * 16 + 8, b * 16 + 8)
-    pixels.fill(0)
-    collect(nearby, 32)
-    for (const i of nearby) {
-      const p = i * 4
-      stamp(positions[p], positions[p + 2], Math.min(1.62, 0.16 + positions[p + 3] * 0.078))
-    }
-    stampPlants?.(stamp)
-    undergrowth?.(stamp)
+  // Another square, or a step of 16 m up or down a slope, where the shoots of other trees count.
+  const moved = ({ x, y = 0, z }) => centre.x !== cell(x) * 16 + 8 || centre.y !== cell(z) * 16 + 8 || level !== Math.round(y / 16)
+  // What is stamped here stays until the walker has moved on.
+  function settle(work) {
+    settling = true
+    work()
+    settling = false
+  }
+  // `stampPlants` asks for all of it anew, `stampFinds` only for what comes and goes.
+  function update(eye, stampPlants, stampFinds) {
+    if (stampPlants || moved(eye)) {
+      centre.set(cell(eye.x) * 16 + 8, cell(eye.z) * 16 + 8)
+      level = Math.round((eye.y ?? 0) / 16)
+      square++
+      stale = false
+      pixels.fill(0)
+      still.fill(0)
+      collect(nearby, 32)
+      settle(() => {
+        for (const i of nearby) {
+          const p = i * 4
+          stamp(positions[p], positions[p + 2], Math.min(1.62, 0.16 + positions[p + 3] * 0.078))
+        }
+        stampPlants?.(stamp)
+        undergrowth?.(stamp)
+      })
+    } else if (stampFinds) pixels.set(still)
+    else return
+    stampFinds?.(stamp)
     map.needsUpdate = true
   }
-  return { index, update, map, centre, nearby, collect, stamp, sprigs }
+  // Something small was found. No fern grows beside it, so the next stamping has to start from nothing.
+  function found(x, z) {
+    if (Math.abs(x - centre.x) < 50 && Math.abs(z - centre.y) < 50) stale = true
+  }
+  return {
+    index, update, moved, settle, found, map, centre, nearby, collect, stamp, cells, sprigs,
+    // Goes up whenever all of it was made anew.
+    get square() { return square },
+    get stale() { return stale },
+  }
 }
 
 export const forestFloor = `

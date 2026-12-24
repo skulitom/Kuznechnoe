@@ -5,11 +5,13 @@ import { readFileSync } from 'node:fs'
 import { surveyWoods } from '../src/mushroomPlan.js'
 import { atlasRows, tile } from '../src/plantAtlas.js'
 import { kinds, partPlants, plantShape } from '../src/wildPlants.js'
-import { drift, woodPlants } from '../src/woodPlants.js'
+import { drift, habits, woodPlants } from '../src/woodPlants.js'
+import { treeKinds } from '../src/treeKinds.js'
+import { floraRecords } from '../src/floraRecords.js'
 
 const raw = readFileSync('public/geo/trees.bin')
 const woods = surveyWoods(new Uint16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)))
-const forest = ['bracken', 'horsetail', 'lily', 'sorrel', 'fir']
+const forest = [...Object.keys(habits), 'fir', 'rowan', 'juniper']
 const key = (x, z) => Math.floor(x / 16) * 1000 + Math.floor(z / 16)
 // All rows of the corners around a place.
 function around(plants, x, z, r = 4) {
@@ -25,10 +27,48 @@ test('every kind of forest plant grows somewhere, and horsetail only where it is
   const plants = woodPlants(new Map(), woods, () => 3, () => true, x => x > 1500), seen = {}
   for (const [x, z] of [[1500, 300], [0, 1300], [1300, -900], [-700, 400]]) for (const p of around(plants, x, z)) {
     seen[p.kind] = (seen[p.kind] ?? 0) + 1
-    assert.ok(forest.includes(p.kind) && p.y > 3 && p.size > .1 && p.size < 2)
+    assert.ok(forest.includes(p.kind) && p.y > 3 && p.size > .1 && p.size < 2.7)
     if (p.kind === 'horsetail') assert.ok(p.x > 1496)
   }
   for (const kind of forest) assert.ok(seen[kind] > 20, `${kind}: ${seen[kind]}`)
+})
+
+// A wood of one kind of tree, 160 m across, with a tree every six metres.
+function pure(kind) {
+  const rows = []
+  for (let i = 0; i < 26; i++) for (let j = 0; j < 26; j++) rows.push(28000 + 60 * i + 25 * Math.sin(7 * i + 3 * j), 28000 + 60 * j + 25 * Math.cos(5 * i - 4 * j), 150 + 256 * treeKinds[kind])
+  return woodPlants(new Map(), surveyWoods(new Uint16Array(rows)), () => 0, () => true)
+}
+
+test('what comes up depends on the trees: lilies under aspens, sorrel on the needles, tall herbs under alders', () => {
+  const found = {}
+  for (const kind of ['pine', 'spruce', 'birch', 'aspen', 'alder']) {
+    const seen = found[kind] = { all: 0 }
+    for (const p of around(pure(kind), 80, 80)) {
+      seen[p.kind] = (seen[p.kind] ?? 0) + 1
+      if (!['fir', 'rowan', 'juniper'].includes(p.kind)) seen.all++
+    }
+  }
+  const most = name => Object.keys(found).reduce((a, b) => (found[a][name] ?? 0) > (found[b][name] ?? 0) ? a : b)
+  for (const [name, kind] of Object.entries({ hairgrass: 'pine', reed: 'pine', maylily: 'spruce', oakfern: 'spruce', sorrel: 'spruce', sward: 'birch', bracken: 'aspen', lily: 'aspen', fern: 'alder', meadowsweet: 'alder', bramble: 'alder' }))
+    assert.equal(most(name), kind, name + ' ' + JSON.stringify(found))
+  // Cow-wheat grows under all but alders. A birch wood has next to no lilies, a spruce wood hardly any grass.
+  assert.ok(['pine', 'spruce', 'birch', 'aspen'].every(kind => found[kind].cowwheat > 5 * (found.alder.cowwheat ?? 0) + 50), JSON.stringify(found))
+  assert.ok((found.birch.lily ?? 0) < .3 * found.aspen.lily && (found.spruce.sward ?? 0) < .2 * found.birch.sward, JSON.stringify(found))
+  assert.ok(!found.pine.fern && !found.pine.oakfern && !found.alder.juniper && !found.birch.fir)
+  assert.ok(found.pine.juniper > 5 && found.birch.rowan > found.pine.rowan)
+})
+
+test('plants grow where visitors photographed them, junipers and rowans with their own height', () => {
+  const plants = woodPlants(new Map(), woods, () => 0, () => true)
+  for (const [kind, places] of Object.entries(floraRecords)) for (const [x, z, tall] of places) {
+    const near = around(plants, x, z, 1).filter(p => p.kind === kind && Math.hypot(p.x - x, p.z - z) < 2.5)
+    if (habits[kind]) assert.ok(near.length >= habits[kind][2], `${kind} at ${x}, ${z}: ${near.length}`)
+    else assert.ok(near.some(p => p.x === x && p.z === z && Math.abs(p.size - Math.min(3.2, tall / 115)) < .01), `${kind} at ${x}, ${z}`)
+  }
+  // Where a path runs over the spot, the plant stands beside it.
+  const [x, z] = floraRecords.juniper[0], path = woodPlants(new Map(), woods, () => 0, (a, b, r) => Math.abs(a - x) > 3 + r)
+  assert.ok(around(path, x, z, 1).some(p => p.kind === 'juniper' && Math.abs(p.x - x) > 3 && Math.hypot(p.x - x, p.z - z) < 5))
 })
 
 test('they stay where they are, whichever way one comes, and are worked out only once', () => {
@@ -44,6 +84,21 @@ test('they stay where they are, whichever way one comes, and are worked out only
   assert.ok(around(one, -1100, -500).length > 50)
 })
 
+test('a walker finds the next corners worked out already, one in every frame', () => {
+  let asked = 0
+  const plants = woodPlants(new Map(), woods, () => 0, () => ++asked > 0)
+  around(plants, 1500, 300, 2)
+  for (let i = 0; i < 56; i++) {
+    const before = asked
+    plants.ahead(1500, 300)
+    assert.ok(asked > before && asked < before + 600)
+  }
+  const all = asked, next = around(plants, 1516, 300, 3)
+  plants.ahead(1500, 300)
+  assert.equal(asked, all)
+  assert.deepEqual(next, around(woodPlants(new Map(), woods, () => 0, () => true), 1516, 300, 3))
+})
+
 test('they join the plants already there and leave room where they are told to', () => {
   const town = new Map([[key(1500, 300), new Float32Array([1501, 7, 301, .5, 0])]])
   const plants = woodPlants(town, woods, () => 0, x => x < 1502), rows = around(plants, 1500, 300, 0)
@@ -56,12 +111,15 @@ test('they join the plants already there and leave room where they are told to',
 })
 
 test('the new plants have finite shapes of a modest size, drawn on their own pictures', () => {
-  const most = { bracken: 320, horsetail: 20, lily: 60, sorrel: 30, fir: 330 }
+  const most = {
+    bracken: 320, horsetail: 20, lily: 60, sorrel: 30, fir: 330, fern: 60, cowwheat: 12, reed: 36, bramble: 48, maylily: 30,
+    oakfern: 64, hairgrass: 8, sward: 10, rowan: 80, juniper: 170, strawberry: 16, seal: 40, meadowsweet: 24,
+  }
   for (const kind of forest) {
     const g = plantShape(kind), at = g.attributes.position, surface = g.attributes.surface
     assert.ok(Array.from(at.array).every(Number.isFinite), kind)
     assert.ok(g.index.count / 3 <= most[kind], `${kind} has ${g.index.count / 3} triangles`)
-    for (let i = 0; i < at.count; i++) assert.ok(Math.hypot(at.getX(i), at.getZ(i)) < 1.6 && at.getY(i) < 1.35 && at.getY(i) > -.35, `${kind} ${at.getY(i)}`)
+    for (let i = 0; i < at.count; i++) assert.ok(Math.hypot(at.getX(i), at.getZ(i)) < 1.6 && at.getY(i) < (kind === 'reed' ? 2 : 1.35) && at.getY(i) > -.35, `${kind} ${at.getY(i)}`)
     for (let i = 0; i < surface.count; i++) assert.ok(surface.getZ(i) < 4 * atlasRows)
   }
   assert.equal(new Set(Object.values(tile)).size, Object.keys(tile).length)

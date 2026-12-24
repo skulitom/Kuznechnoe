@@ -8,9 +8,10 @@ import { isCan } from './sprayPlan.js'
 import { isSkewer } from './firePlan.js'
 import { isCracker, throwTime as crackerTime } from './crackerPlan.js'
 import { popperId } from './popperPlan.js'
+import { isRare } from './rarePlan.js'
 import { eatTime, throwTime as burTime } from './forage.js'
 import { blowTime, puffs } from './dandelion.js'
-import { along, flingTime, gliders, knocks, loft, maxLegs, power, share, speedOf, standing, tapTime } from './tossPlan.js'
+import { along, flingTime, gliders, knocks, loft, mostNumbers, power, share, speedOf, standing, tapTime } from './tossPlan.js'
 import { hand, meets, rebound } from './rooms.js'
 
 const gravity = 9.81
@@ -18,15 +19,16 @@ export const thick = .05
 const { hypot, sin, cos, min, max, sqrt, abs, floor } = Math
 
 // Where to cut the way of something that rolls into straight pieces, so few and so that whoever
-// sees only those sees it close to where it was. A point has a place, a time and a speed.
+// sees only those sees it close to where it was. Above or below the ground shows more than to one
+// side. A point has a place, a time and a speed.
 function cuts(way, most) {
-  for (let slack = .05; ; slack *= 2) {
+  for (let slack = .05; ; slack *= 1.4) {
     const list = [0]
     for (let i = 2; i < way.length; i++) {
       const first = list.at(-1), a = way[first], b = way[i]
       for (let j = first + 1; j < i; j += 1 + (i - first >> 3)) {
         const p = way[j], f = share((p[3] - a[3]) / (b[3] - a[3]), gain(a, b))
-        if (hypot(a[0] + (b[0] - a[0]) * f - p[0], a[1] + (b[1] - a[1]) * f - p[1], a[2] + (b[2] - a[2]) * f - p[2]) <= slack) continue
+        if (hypot((a[0] + (b[0] - a[0]) * f - p[0]) * .4, a[1] + (b[1] - a[1]) * f - p[1], (a[2] + (b[2] - a[2]) * f - p[2]) * .4) <= slack) continue
         list.push(i - 1)
         break
       }
@@ -43,6 +45,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
   let from = { x, y, z, vx, vy, vz }, t = 0, total = 0, knocks = 0, drops = 0, floats = false, landed = false, struck, bin
   // `air` is the pull on something that glides, until it first touches anything.
   let [ax, ay, az] = air ?? [0, -gravity, 0]
+  const spare = () => mostNumbers - legs.flat().length
   const place = () => [from.x + from.vx * t + ax / 2 * t * t, from.y + from.vy * t + ay / 2 * t * t, from.z + from.vz * t + az / 2 * t * t]
   const turnTo = (vx, vy, vz) => {
     if (t) legs.push([from.x, from.y, from.z, from.vx, from.vy, from.vz, t, ...air ? [ax, ay, az] : []])
@@ -73,7 +76,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
     const here = room(x, y, z), at = room(a, h, b), top = roofTop(a, b)
     return (!(seen && here && at) && wallAt(a, h, b, seen)) || ((at ?? here)?.floor ?? ground(a, b)) + thick > max(h, y + .16) || (h <= top && y <= top && (roofTop(x, z) < y - 1 ? h > top - .3 : !seen && h > top - .25))
   }
-  while (total + t < 18 && legs.length < maxLegs - 1) {
+  while (total + t < 18 && spare() > 13) {
     // Twelve centimetres at a time.
     const tick = min(1 / 30, .12 / hypot(from.vx + ax * t, from.vy + ay * t, from.vz + az * t))
     t += tick
@@ -164,7 +167,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
       const step = max(.03, min(.08, speed / 50)), c = x + ux * step, d = z + uz * step, next = lies(c, d), hit = meets(touch, solid, feeler, x, y, z, ux, 0, uz, step + thick), wall = hit?.ny <= .5 && hit
       if (!(next > y - thick - .2)) {
         // With no leg left to fall on, it stays at the edge.
-        over = legs.length < maxLegs - 1
+        over = spare() > 11
         break
       }
       if (wall || next > y - thick + .14) {
@@ -188,7 +191,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
       z = d
       track.push([x, y, z, age, speed])
     }
-    cuts(track, max(1, maxLegs - legs.length - (over ? 2 : 0))).forEach((i, n, all) => {
+    cuts(track, max(1, floor((spare() - (over ? 14 : 0)) / 5))).forEach((i, n, all) => {
       const a = track[i], b = track[all[n + 1] ?? track.length - 1]
       if (b !== a) legs.push([a[0], a[1], a[2], b[3] - a[3], gain(a, b)])
     })
@@ -507,4 +510,4 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   }
 }
 const metal = new Set(['lens', 'sparklers'])
-const landing = k => k === 'myach' ? 'bounce' : isPart(k) ? 'clunk' : ['samolyotik', 'tetrad', 'leaves', popperId].includes(k) ? 'patter' : food(k)?.way === 'play' || k === 'pistolet' ? 'clunk' : isRest(k) ? ['bottle', 'tin', 'jar'].includes(food(k).kind) ? 'clunk' : 'patter' : isFood(k) ? food(k).way === 'drink' ? 'clunk' : 'plop' : isCan(k) || metal.has(k) ? 'clunk' : k === 'sticks' ? 'stick' : isFind(k) ? 'patter' : 'plop'
+const landing = k => k === 'myach' ? 'bounce' : isRare(k) ? 'stick' : isPart(k) ? 'clunk' : ['samolyotik', 'tetrad', 'leaves', popperId].includes(k) ? 'patter' : food(k)?.way === 'play' || k === 'pistolet' ? 'clunk' : isRest(k) ? ['bottle', 'tin', 'jar'].includes(food(k).kind) ? 'clunk' : 'patter' : isFood(k) ? food(k).way === 'drink' ? 'clunk' : 'plop' : isCan(k) || metal.has(k) ? 'clunk' : k === 'sticks' ? 'stick' : isFind(k) ? 'patter' : 'plop'

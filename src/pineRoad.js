@@ -6,7 +6,7 @@ import { slate, slateRun, slateWidth } from './fireStation.js'
 import { dandelion } from './treePlacement.js'
 import { roofSnow } from './roofSnow.js'
 import {
-  beside, empty, emptyOpenings, gabions, growth, hall, hallBack, hallDoor, hallId, hallWindows, onPineRoad, parking, pineRoad, rail, wings,
+  beside, empty, emptyOpenings, gabions, growth, hall, hallBack, hallDoor, hallId, hallWindows, onPineRoad, parking, pineRoad, railPosts, wings,
 } from './pineRoadPlan.js'
 
 const { PI, hypot, min, max, ceil, round } = Math
@@ -249,16 +249,11 @@ export function pineRoadside({ data, frame, H, scene, rod, solid, tops, plants, 
 
   // ----- Steel rail above the hollow -----
   {
-    const zinc = 0xb4b9b8, n = round((rail.to - rail.from) / 3)
-    const post = i => {
-      const [x, z] = road.at(rail.from + (rail.to - rail.from) * i / n, rail.offset)
-      return new T.Vector3(x, H(x, z), z)
-    }
-    for (let i = 0; i <= n; i++) {
-      const p = post(i)
+    const zinc = 0xb4b9b8, posts = railPosts(road).map(([x, z]) => new T.Vector3(x, H(x, z), z))
+    for (const [i, p] of posts.entries()) {
       rod(p.clone().setY(p.y - 0.4), p.clone().setY(p.y + 0.74), 0.05, 0x8f9594)
       if (!i) continue
-      const q = post(i - 1)
+      const q = posts[i - 1]
       for (const [y, Y, tint] of [[0.42, 0.52, 0x949a99], [0.52, 0.62, zinc], [0.62, 0.72, 0xa3a9a8]])
         solid.face([[q, y], [p, y], [p, Y], [q, Y]].map(([v, up]) => new T.Vector3(v.x - 0.06, v.y + up, v.z + 0.05)), tint)
     }
