@@ -1216,6 +1216,9 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   }
 }
 
+// The box around the town, with its station, its ponds and the hill behind them.
+export const inTown = (x, z) => x > -400 && x < 2110 && z > -740 && z < 1320
+
 // Paint a small atlas of layered branches. The instanced crowns lean toward
 // overhead cameras, keeping a full silhouette at high viewing angles.
 export function forest(
@@ -1251,15 +1254,22 @@ export function forest(
     let broad = trees[i + 2] > 255
     if (small && rand() < (software ? 0.88 : 0.27)) continue
     if (
-      inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) || onLanePlots(x, z) || onShkolnayaPlots(x, z) || onShkolnayaFloor(x, z, 1.2) || onAlmazPlots(x, z) || onAlmazFloor(x, z, 1.2) || onBackyard(x, z, .8) || onGardenStreets(x, z) || onGardenFloor(x, z, 1.2) || byMiddleStreet(x, z) || onMiddleFloor(x, z, 1.2) || onLakePlots(x, z) || onLadozhskaya(x, z) ||
+      onShkolnayaPlots(x, z) || onShkolnayaFloor(x, z, 1.2) || onAlmazPlots(x, z) || onAlmazFloor(x, z, 1.2) || onBackyard(x, z, .8) || onGardenStreets(x, z) || onGardenFloor(x, z, 1.2) || onLakePlots(x, z) ||
+      beachClearing(x, z, 1.6) ||
+      shoreOpening(x, z) || woodClearing(x, z) ||
+      (x < -300 && x > -853 && z < -576 && z > -1596 && roads.blocked(x, z, null, Math.min(4, h * 0.32))) ||
+      (x > -858 && x < -775 && z > -1545 && z < -1513) ||
+      onSandHeaps(x, z, H) ||
+      exposed(x, z) ||
+      roads.blocked(x, z, null, 0.14) ||
+      // Places in the town. Nearly three trees of four stand outside of it and need not be asked about them.
+      inTown(x, z) && (
+      inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) || onLanePlots(x, z) || byMiddleStreet(x, z) || onMiddleFloor(x, z, 1.2) || onLadozhskaya(x, z) ||
       hallMeadow(x, z) ||
       onPioneerPaving(x, z, 2.3) ||
       inCourt(x, z, 2.49) ||
       (x > 1274 && x < 1298 && z < -199 && z > -245) ||
       byYard(x, z, 2.49) ||
-      beachClearing(x, z, 1.6) ||
-      shoreOpening(x, z) || woodClearing(x, z) ||
-      (x < -300 && x > -853 && z < -576 && z > -1596 && roads.blocked(x, z, null, Math.min(4, h * 0.32))) ||
       (x > 145 && x < 223 && z > 0 && z < 145 && roads.blocked(x, z, null, 1.5)) ||
       (x > 1064 && x < 1235 && z > -80 && z < -10 && roads.blocked(x, z, null, 1.3)) ||
       onCentreBay(x, z, 2) ||
@@ -1273,7 +1283,6 @@ export function forest(
       (x > 655 && x < 870 && z > -116 && z < 54 && roads.blocked(x, z, null, h * 0.36)) ||
       gardenMargin(x, z) ||
       reedOpening(x, z) ||
-      onSandHeaps(x, z, H) ||
       (x > 278 && x < 322 && z > -148 && z < -83 && h > 7 && x > 290 + 0.1 * (z + 121)) ||
       (x > 328 && x < 435 && z > -54 && z < 115 && x > 329 + 0.34 * z && x < 412 + 0.31 * z) ||
       (x > 190 && x < 306 && z > 171 && z < 396 && roads.blocked(x, z, null, 3.12)) ||
@@ -1300,13 +1309,11 @@ export function forest(
       powerClearing(x, z, Math.min(3.7, h * 0.31)) ||
       onPionerskaya(x, z) || onStreet(x, z) || onMolodyozhnaya(x, z) || onYubileynaya(x, z) || lotMeadow(x, z) || knollOpen(x, z) ||
       schoolClearing(x, z) ||
-      (x > -858 && x < -775 && z > -1545 && z < -1513) ||
       (x > 570 && x < 589 && z < -119 && z > -142) ||
       (x > 579 && x < 597 && z < -97 && z > -115) ||
-      exposed(x, z) ||
-      roads.blocked(x, z, null, 0.14) ||
       inClearing(x, z) ||
       (x > 980 && x < 1410 && Math.abs(z + 159 - (x - 1143) * 0.369) < 19 && roads.blocked(x, z, null, 1.35))
+      )
     ) {
       for (let i = 0; i < 4; i++) rand()
       continue
