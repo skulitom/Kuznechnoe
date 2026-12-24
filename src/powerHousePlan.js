@@ -2,20 +2,25 @@ import { shopFloor } from './shopFloor.js'
 import { garageId } from './substationPlan.js'
 
 // The old control house of the substation: the yard side of the long building whose other side
-// is garages. Remembered: the age of the place, an entry hall with protective gear hanging on
-// its right side, a dark corridor straight ahead of the entrance, rooms full of shining
-// switches behind it, a telephone with a dial and a hum that never stops. The measurements, the
-// duty room and the make of the switches are guesses. x runs to the right along the front as
-// seen from the yard, d in from it, in metres.
+// is garages. Remembered: the age of the place, the main door in the end wall by the gate and
+// another one that was used less, an entry hall with protective gear hanging on its right side, a
+// dark corridor straight ahead of the entrance, rooms full of shining switches along it, a
+// telephone with a dial and a hum that never stops. The measurements, the duty room, the place of
+// the second door and the make of the switches are guesses. x runs to the right along the front as
+// seen from the yard, d in from it, in metres. The main door is at the far end of x.
 const { PI, atan2, cos, hypot, max, min, sin, sqrt } = Math
 export const yardLevel = 18.82, sill = 0.32, height = 3.3
 export const corner = [454.9, -102.3], angle = atan2(-0.2, 31.6)
-export const shell = { left: 0, right: 16.2, front: 0, back: 9.75 }
-export const room = { left: 0.35, right: 15.8, front: 0.4, back: 9.6 }
+export const shell = { left: 0, right: 31.6, front: 0, back: 9.75 }
+export const room = { left: 0.35, right: 31.2, front: 0.4, back: 9.6 }
 export const level = yardLevel + sill
 
 export const entry = { x: 7.6, w: -0.12, width: 0.96, height: 2.1, outwardAngle: 100 * PI / 180 }
 export const opening = { left: 7.1, right: 8.1, top: 2.13 }
+// The main door has two leaves and a pane over them. Here u runs to the right along the end wall
+// as seen from the gate, which is the same as d.
+export const mainEntry = { x: 3.225, w: -0.12, width: 0.95, height: 2.34, pair: true, outwardAngle: 100 * PI / 180 }
+export const mainOpening = { left: 1.775, right: 3.725, top: 2.37, pane: 2.86 }
 // The duty room looks out over the yard. The two panes on the right are milky: batteries stand
 // behind them, and that room stays locked.
 export const windows = [[1.3, 4.1], [10.6, 12.4], [13.4, 15.2]].map(([left, right], i) => ({ left, right, low: 0.95, high: 2.65, milky: i > 0 }))
@@ -23,11 +28,18 @@ export const windows = [[1.3, 4.1], [10.6, 12.4], [13.4, 15.2]].map(([left, righ
 // Thin walls, most with one way through: along d in a wall at x, along x in a wall at d.
 export const inner = [
   { left: 5.55, right: 5.7, front: room.front, back: 3.4, gap: [1.5, 2.5], top: 2.1 },
-  { left: 9.5, right: 9.65, front: room.front, back: 3.4 },
-  { left: room.left, right: room.right, front: 3.4, back: 3.55, gap: [6.9, 8.3], top: 2.45 },
+  { left: 9.5, right: 9.65, front: room.front, back: 3.4, gap: [2.1, 3.25], top: 2.3 },
+  { left: room.left, right: 9.65, front: 3.4, back: 3.55, gap: [6.9, 8.3], top: 2.45 },
+  // The long corridor from the main hall, with the room of the control desk on its right.
+  { left: 9.65, right: 20, front: 3.4, back: 3.55, gap: [16.5, 17.7], top: 2.1 },
+  { left: 20, right: 27.15, front: 3.4, back: 3.55, gap: [24.9, 26.4], top: 2.45 },
+  { left: 9.65, right: 27.15, front: 1.8, back: 1.95 },
+  { left: 27.15, right: 27.3, front: room.front, back: room.back, gap: [2.05, 3.35], top: 2.45 },
+  { left: 27.3, right: room.right, front: 5.6, back: 5.75 },
+  { left: 15.8, right: 15.95, front: 3.55, back: room.back, gap: [4.35, 5.35], top: 2.1 },
   { left: 6.75, right: 6.9, front: 3.55, back: 6.2, gap: [4.35, 5.35], top: 2.1 },
   { left: 8.3, right: 8.45, front: 3.55, back: 6.2, gap: [4.35, 5.35], top: 2.1 },
-  { left: room.left, right: room.right, front: 6.2, back: 6.35, gap: [6.9, 8.3], top: 2.45 },
+  { left: room.left, right: 15.8, front: 6.2, back: 6.35, gap: [6.9, 8.3], top: 2.45 },
 ]
 export const lengthways = wall => wall.right - wall.left > 1
 const partitions = inner.flatMap(({ gap, top, ...wall }) => !gap ? [wall] : lengthways(wall)
@@ -38,13 +50,19 @@ export const chair = [2.7, 1.82]
 export const couch = { left: room.left, right: 1.2, front: 1.42, back: 3.38 }
 export const shelf = { left: 4.4, right: 5.5, front: 3.05, back: 3.4 }
 export const teaTable = { left: 4.4, right: 5.5, front: room.front, back: 0.9 }
-export const bench = { left: 9.1, right: 9.5, front: 0.7, back: 3.1 }
-export const poles = { left: 5.74, right: 6.84, front: 3.12, back: 3.4 }
+export const bench = { left: 28.7, right: 31.1, front: 5.2, back: 5.6 }
+export const poles = { left: 27.4, right: 28.5, front: 5.32, back: 5.6 }
 export const racks = [{ left: 1.2, right: 6.3, front: 3.55, back: 4 }, { left: 1.2, right: 6.3, front: 5.75, back: 6.2 }, { left: room.left, right: 0.8, front: 3.55, back: 6.2 }]
 export const boards = { left: 8.85, right: 15.4, front: 5.85, back: 6.2 }
-export const cabinets = { left: 8.85, right: 13.1, front: 3.55, back: 3.95 }
+export const cabinets = { left: 8.85, right: 15.65, front: 3.55, back: 3.95 }
 export const panels = { left: 0.68, right: 15.47, front: 8.95, back: 9.55, count: 17 }
-const battery = { left: 9.65, right: room.right, front: room.front, back: 3.4 }
+// The room next to the main hall: a desk of keys and lamps faces a second wall of panels, and more
+// copper switches stand behind whoever sits there.
+export const farPanels = { left: 16.3, right: 26.74, front: 8.95, back: 9.55, count: 12 }
+export const keyDesk = { left: 19.1, right: 24.1, front: 6.35, back: 7.25 }
+export const farBoards = { left: 18.5, right: 23.9, front: 3.55, back: 3.9 }
+export const farChair = [21.6, 5.72]
+const battery = { left: 9.65, right: 27.15, front: room.front, back: 1.8 }, store = { left: 27.3, right: room.right, front: 5.75, back: room.back }
 
 const plan = shopFloor({
   name: 'powerHouse', id: garageId, title: ['Подстанция «Кузнечная»', 'Kuznechnaya substation'],
@@ -52,28 +70,38 @@ const plan = shopFloor({
   porch: [
     { left: 6.7, right: 8.5, near: 0, far: 1.05, top: sill },
     { left: 6.7, right: 8.5, near: 1.05, far: 1.38, top: sill / 2 },
+    { wall: 'right', left: 1.35, right: 4.15, near: 0, far: 1.35, top: sill },
+    { wall: 'right', left: 1.35, right: 4.15, near: 1.35, far: 1.7, top: sill / 2 },
   ],
   fittings: [
-    { left: desk.x - desk.width / 2, right: desk.x + desk.width / 2, front: room.front, back: desk.d + desk.depth / 2 }, couch, shelf, teaTable, bench, poles, ...racks, boards, cabinets, battery,
-    { left: room.left, right: room.right, front: panels.front, back: room.back },
+    { left: desk.x - desk.width / 2, right: desk.x + desk.width / 2, front: room.front, back: desk.d + desk.depth / 2 }, couch, shelf, teaTable, bench, poles, ...racks, boards, cabinets, battery, store, keyDesk, farBoards,
+    { left: room.left, right: 27.15, front: panels.front, back: room.back },
   ],
-  doors: [{ name: 'powerHouse', entry, opening, sound: 'timber' }],
+  doors: [{ name: 'powerHouse', entry, opening, sound: 'timber' }, { name: 'powerHouseMain', entry: mainEntry, opening: mainOpening, wall: 'right', sound: 'timber' }],
 })
-// Floor boards in the two front rooms, tiles in the corridor and behind it.
-export const powerHouse = { ...plan, floorAt(x, z) { return plan.coords(x, z)?.[1] > 3.5 ? 'tile' : 'boards' } }
+// Which lamps light a place. The two halls and the duty room are the front, the rest is behind them.
+export function zoneOf(x, d) {
+  if (x > 27.225) return d < 5.675 ? 'front' : 'rooms'
+  if (d < 3.475) return x < 9.575 ? 'front' : 'corridor'
+  return d < 6.275 && x > 6.825 && x < 8.375 ? 'corridor' : 'rooms'
+}
+// Floor boards in the front rooms, tiles in the corridors and behind them.
+export const powerHouse = { ...plan, floorAt(x, z) { const p = plan.coords(x, z); return p && zoneOf(...p) !== 'front' ? 'tile' : 'boards' } }
 
 // The bank behind the building would come up through its floor. The survey's grid is 4 m wide.
 export function gradePowerHouse(raw) {
   const n = sqrt(raw.length), grid = 5600 / (n - 1)
-  for (const x of [456, 460, 464, 468, 472]) raw[Math.round((-112 + 2800) / grid) * n + Math.round((x + 2800) / grid)] = Math.round(100 * (yardLevel + 0.05))
+  for (const x of [456, 460, 464, 468, 472, 476]) raw[Math.round((-112 + 2800) / grid) * n + Math.round((x + 2800) / grid)] = Math.round(100 * (yardLevel + 0.05))
 }
 // The outer wall of the building from p to q in pieces around the door and the windows:
 // [from, to, low, high, whether it is the plinth].
+const far = plan.point(shell.right, 0)
 export function yardWall(p, q, low, foot, high) {
   const long = hypot(q[0] - p[0], q[1] - p[1])
-  const along = Math.abs(q[1] - p[1]) < 1, here = along && hypot(p[0] - corner[0], p[1] - corner[1]) < 0.1, back = along && hypot(q[0] - corner[0], q[1] - corner[1]) < 0.1
+  const front = Math.abs(q[1] - p[1]) < 1, end = Math.abs(q[0] - p[0]) < 1, from = front ? corner : far, starts = ([x, z]) => (front || end) && hypot(x - from[0], z - from[1]) < 0.12
+  const here = starts(p), back = starts(q)
   if (!here && !back) return [[0, long, low, foot, true], [0, long, foot, high, false]]
-  const holes = [{ ...opening, low: 0, high: opening.top }, ...windows].map(h => ({ l: back ? long - h.right : h.left, r: back ? long - h.left : h.right, lo: level + h.low, hi: level + h.high })).sort((a, b) => a.l - b.l)
+  const holes = (front ? [{ ...opening, low: 0, high: opening.top }, ...windows] : [{ ...mainOpening, low: 0, high: mainOpening.pane }]).map(h => ({ l: back ? long - h.right : h.left, r: back ? long - h.left : h.right, lo: level + h.low, hi: level + h.high })).sort((a, b) => a.l - b.l)
   const out = [], fill = (l, r, lo, hi) => {
     if (lo < foot) out.push([l, r, lo, min(hi, foot), true])
     if (hi > foot) out.push([l, r, max(lo, foot), hi, false])
@@ -85,26 +113,28 @@ export function yardWall(p, q, low, foot, high) {
 }
 
 const at = (x, y, d) => { const [X, Z] = plan.point(x, d); return { x: X, y: level + y, z: Z } }
-// The chair at the duty desk looks out of the window. The old sofa stands against the end wall.
+// The chair at the duty desk looks out of the window and the one at the keys looks at the panels. The old sofa stands against the end wall.
 export const houseSeats = [
   { ...at(chair[0], 0.47, chair[1]), a: angle + PI, width: 0.68, back: 1, pitch: 0, room: true },
+  { ...at(farChair[0], 0.47, farChair[1]), a: angle, width: 0.68, back: 1, pitch: 0, room: true },
   { ...at(couch.left + 0.42, 0.46, (couch.front + couch.back) / 2), a: angle + PI / 2, width: 1.86, back: 1, pitch: 0, edge: 0.05, room: true },
 ]
 
 // ----- Helmets -----
-// They hang in a row on the right of the hall. Anybody may take one, and it hangs there again afterwards.
+// They hang in a row on the right of the main hall. Anybody may take one, and it hangs there again afterwards.
 export const helmets = [
   { color: 0xe9e6da, ru: 'белую', en: 'white' }, { color: 0xd8702a, ru: 'оранжевую', en: 'orange' }, { color: 0x7a4a2e, ru: 'старую коричневую', en: 'old brown' },
   { color: 0xb8322b, ru: 'красную', en: 'red' }, { color: 0xd9b13a, ru: 'жёлтую', en: 'yellow' },
-].map((helmet, i) => ({ ...helmet, spot: [bench.right - 0.17, 1.8, 2.84 - 0.47 * i] }))
+].map((helmet, i) => ({ ...helmet, spot: [bench.left + 0.26 + 0.47 * i, 1.8, bench.back - 0.17] }))
 export const readHelmet = n => Number.isInteger(n) && n > 0 && n <= helmets.length ? n : undefined
 
 // ----- Light -----
-// The front rooms are always lit: somebody is on duty. The corridor and the rooms behind it stay
-// dark until a visitor turns the key, and everybody on the walk sees the same.
+// The front rooms are always lit: somebody is on duty. The corridors and the rooms along them stay
+// dark until a visitor turns a key, and everybody on the walk sees the same. Each circuit can be
+// turned on from either end. A spot is a place on a wall and the way that wall looks.
 export const keys = [
-  { name: 'corridor', open: 'dutyCorridorOpen', at: 'dutyCorridorSwing', spot: [8.44, 1.42, 3.385] },
-  { name: 'rooms', open: 'dutyRoomsOpen', at: 'dutyRoomsSwing', spot: [8.285, 1.42, 5.62] },
+  { name: 'corridor', open: 'dutyCorridorOpen', at: 'dutyCorridorSwing', spots: [[27.312, 1.42, 3.66, 1, 0], [8.44, 1.42, 3.385, 0, -1]] },
+  { name: 'rooms', open: 'dutyRoomsOpen', at: 'dutyRoomsSwing', spots: [[24.6, 1.42, 3.385, 0, -1], [8.285, 1.42, 5.62, -1, 0]] },
 ]
 
 // ----- Telephone -----
@@ -120,7 +150,7 @@ function off(s, eye, p) {
   const ahead = -sin(s.yaw) * dx - cos(s.yaw) * dz, aside = cos(s.yaw) * dx - sin(s.yaw) * dz
   return { away, off: ahead <= 0 ? PI : hypot(atan2(aside, ahead), atan2(-dy, hypot(dx, dz)) - s.pitch) }
 }
-const pegs = helmets.map(({ spot }) => at(...spot)), knobs = keys.map(({ spot }) => at(...spot))
+const pegs = helmets.map(({ spot }) => at(...spot)), knobs = keys.flatMap(({ spots }, n) => spots.map(([x, y, d]) => ({ ...at(x, y, d), n })))
 // What can be done with whatever is in the middle of the view: { act, n, off }.
 export function houseAction(s, eye, taken = []) {
   if (!ready(s) || !powerHouse.inside(s.x, s.z)) return
@@ -129,7 +159,7 @@ export function houseAction(s, eye, taken = []) {
   if (s.seat) return
   let best
   const offer = (act, n, o) => { if (!best || o < best.off) best = { act, n, off: o } }
-  knobs.forEach((p, i) => { const { away, off: o } = off(s, eye, p); if (away < 1.8 && o < 0.26) offer(s[keys[i].open] ? 'dark' : 'light', i, o) })
+  knobs.forEach(p => { const { away, off: o } = off(s, eye, p); if (away < 1.8 && o < 0.26) offer(s[keys[p.n].open] ? 'dark' : 'light', p.n, o) })
   pegs.forEach((p, i) => {
     const n = i + 1, { away, off: o } = off(s, eye, p)
     // Any free peg will do for the one on your head.

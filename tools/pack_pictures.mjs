@@ -12,10 +12,14 @@
 // the tint of small squares, because the ground is so dark in places that a
 // slight tint would show. Keep it in packed/ if it saves at least 3 %. Run this
 // again after changing an original, or after moving a wall to another part.
+//
+// A few photographs are smaller as they are than as WebP. They stay JPEG, with
+// every visible pixel as it was, and only lose the detail of what nobody sees.
 import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs'
 import sharp from 'sharp'
-import { bits, original, print, webp } from './pagesAssets.mjs'
+import { bits, original, packedPath, print, webp } from './pagesAssets.mjs'
 import { cell, usedParts } from './usedPhotos.mjs'
+import { trimJpeg } from './trimJpeg.mjs'
 import { landscapeTextures, pieces, townTextures } from '../src/sceneAssets.js'
 
 sharp.concurrency(4)
@@ -78,12 +82,20 @@ function closeness({ data: a, info: { width, height } }, { data: b }, parts) {
 }
 
 const list = existsSync('packed/index.json') ? JSON.parse(readFileSync('packed/index.json', 'utf8')) : {}
-const possible = [...townTextures, ...landscapeTextures, 'ground'].filter(name => !pieces[name] && name !== 'foliage' && name !== 'pioner13')
+// Not the one of the House of Culture: the granite bust takes its colours from there in a shader, which `used` does not know.
+const jpegs = ['pioner13', 'station', 'train']
+const possible = [...new Set([...townTextures, ...landscapeTextures, 'ground', ...jpegs])].filter(name => !pieces[name] && name !== 'foliage')
 mkdirSync('packed', { recursive: true })
 const used = await usedParts(48)
 async function improve(name) {
   if (!possible.includes(name)) throw new Error('Not a photograph without see-through parts: ' + name)
-  const source = original(name), truth = await pixels(source), parts = used[name], { width, height } = truth.info
+  const source = original(name), parts = used[name]
+  if (jpegs.includes(name)) {
+    const before = readFileSync(source), after = trimJpeg(before, parts, cell)
+    console.log(name, before.length, '->', after.length)
+    return keep(name, after, source, parts)
+  }
+  const truth = await pixels(source), { width, height } = truth.info
   const before = await webp(name, source).toBuffer(), goal = closeness(truth, await pixels(before), parts)
   const plain = sharp(parts ? blurred(truth, parts) : truth.data, { raw: { width, height, channels: 3 } })
   let low = 54, high = 85, best
@@ -98,11 +110,14 @@ async function improve(name) {
   const show = values => values.map((v, i) => v.toFixed(i === 2 ? 4 : 2)).join(' ')
   const good = best && best.avif.length < .97 * before.length
   console.log(name, before.length, show(goal), best ? `-> quality ${best.quality}: ${best.avif.length}, ${show(best.found)}` : '', good ? '' : 'stays WebP')
+  keep(name, good && best.avif, source, parts)
+}
+function keep(name, bytes, source, parts) {
   delete list[name]
-  if (good) {
-    writeFileSync(`packed/${name}.avif`, best.avif)
+  if (bytes) {
+    writeFileSync(packedPath(name), bytes)
     list[name] = { original: print(source), ...parts && { kept: bits(parts.cells).toString('base64') } }
-  } else rmSync(`packed/${name}.avif`, { force: true })
+  } else rmSync(packedPath(name), { force: true })
   writeFileSync('packed/index.json', JSON.stringify(Object.fromEntries(Object.entries(list).sort()), null, 2) + '\n')
 }
 const queue = process.argv.length > 2 ? process.argv.slice(2) : [...possible]

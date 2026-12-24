@@ -63,6 +63,8 @@ export function surfaces(scene) {
     scene.updateMatrixWorld(true)
     scene.traverse(o => {
       if (!o.isMesh || known.has(o) || moving.has(o)) return
+      // Its corners move, though it stays where it is, like the cushions of a sofa.
+      if (o.userData.shifts) return moving.add(o)
       const fixed = o.matrixWorld.equals(still)
       if (!fixed && roomy(o) && !held(o)) return found.push(o)
       if (!solid(o)) return

@@ -27,6 +27,8 @@ export default defineConfig(async ({ command }) => {
       },
     }],
     // Keep the offline editions self-contained while delaying module evaluation.
-    build: { chunkSizeWarningLimit: 850, rolldownOptions: { output: { codeSplitting: false } } },
+    // Most functions run before the first picture. The first line asks the browser to
+    // compile all of them in the background, and not one by one in the way of the page.
+    build: { chunkSizeWarningLimit: 850, rolldownOptions: { output: { codeSplitting: false, postBanner: '//# allFunctionsCalledOnLoad' } } },
   }
 })
