@@ -40,7 +40,7 @@ Alone, as two friends, as four with one of them on a phone, and with one friend
 | 15 | Fish side by side from the shore | done | A friend sees the rod swing, the line, the float, the bend and the fish in the hand, and hears the reel. A computer and a phone each caught a fish while the other watched every step (`tools/test_together.py --fishing`) |
 | 16 | Ride down a hill together | done | A phone jumped on behind a computer's sled and braked it to a stop. Then the computer held on to the phone's slider, rode down in a train and let go (`tools/test_together.py --sledding`). Three in a train, a push from behind and pulling a friend uphill were each played with real browsers, and both agreed on where the sled was to about 0.1 m |
 | 17 | Fish side by side through the ice | done | A friend sees the short rod nod and bend, the line in the hole, and the fish come up and lie on the snow, and hears it softly. A computer and a phone each caught a fish while the other watched every step (`tools/test_together.py --ice`). Nobody can take the hole that a friend is fishing in. A friend whose page is older has no holes, boxes or logs: they see the angler sit on nothing with the long rod, a float and rings on the ice, and the fish in the hand |
-| 18 | Lay a plantain leaf on a friend's nettle sting | PENDING |
+| 18 | Lay a plantain leaf on a friend's nettle sting | done | A phone walked into the nettles, and the friend at a computer heard it, saw the hand held up and laid a leaf on it. Then the phone picked a leaf and did the same by itself, and the friend saw that too (`tools/test_together.py --leaf`) |
 
 ## Found by playing
 
