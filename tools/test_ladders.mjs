@@ -65,6 +65,20 @@ test('a ladder ends at its floors, and below its last rung nothing is left to ho
   assert.ok(hands.down(0, 8, -.9)?.ladder === simple && !hands.down(3, 8, -.9))
 })
 
+test('the step over an edge on to a ladder is drawn from start to end, and whoever rests there needs no new picture', () => {
+  const s = { x: 0, z: -.9, yaw: 0, pitch: 0, season: 1, weather: 'clear', mode: 'walk' }, level = (x, z) => z < -.1 ? 8 : 0
+  const p = walker({ buildings: [], lakes: [], roads: [] }, s, false, level, level, [], null, { chance: () => 1, rock: { near: () => true, wet: () => 0, ladders: [simple], faces() {}, tell: () => {} } })
+  s.yaw = PI
+  p.step(.1, 0, 0, false)
+  assert.ok(p.climbDown() && s.climb.ladder === simple && s.seatMotion)
+  let skipped = 0
+  while (s.seatMotion) if (!p.step(1 / 60, 0, 0, false)) skipped++
+  assert.equal(skipped, 0)
+  let drawn = 0
+  for (let i = 0; i < 120; i++) if (p.step(1 / 60, 0, 0, false)) drawn++
+  assert.ok(s.climb && drawn < 3, `${drawn} pictures`)
+})
+
 // The whole town, built once.
 let play
 const built = usedParts(16, t => {
@@ -75,9 +89,8 @@ const built = usedParts(16, t => {
   // On the ground or on a floor at the height y.
   const put = (x, z, y, yaw) => {
     p.reset()
-    Object.assign(s, { x, z, yaw, seat: null, hang: null, floorY: y == null ? undefined : y + .3 })
-    if (y != null) p.standOnRoof()
-    s.floorY = undefined
+    Object.assign(s, { x, z, yaw, seat: null, hang: null })
+    if (y != null) p.standOnRoof(y + .2)
   }
   const go = (seconds, right, back, fast = false, until = () => false) => {
     let t = 0

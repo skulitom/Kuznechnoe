@@ -1274,7 +1274,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     updateWater(surface(s.x, s.z))
     // Nothing has to be drawn again while the climber rests. Tired arms tremble, and a tree sways.
-    return s.climb !== c || going || c.rest !== rest || c.slipped > 1 || Math.abs(c.sway) > .001 || !reduced && s.arms < .3 ||
+    return s.climb !== c || going || s.crouch > 0 || c.rest !== rest || c.slipped > 1 || Math.abs(c.sway) > .001 || !reduced && s.arms < .3 ||
       c.limbs.some(limb => limb.t < 1 || limb.bark && !reduced) ||
       Math.abs(c.x - x) + Math.abs(c.y - y) + Math.abs(c.z - z) + Math.abs(c.lean - lean) + Math.abs(c.turn - turn) > 1e-5
   }
@@ -1316,12 +1316,20 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // of whoever is tied in, from belay.js, has `caught` them after a short fall.
   function takeRope({ lip, dx, dz, knots }, caught = false) {
     if (!hands || grip || s.climb || s.seat || s.hang || s.onShoulders || s.swimming) return false
-    const feet = surface(s.x, s.z) + s.jump, above = feet > lip.y - 1
+    const feet = surface(s.x, s.z) + s.jump, above = feet > lip.y - 1, tries = []
     for (const down of above ? [1.15, 1.45, 1.8, 2.2] : [0]) for (const out of caught ? [.2, .35, .6] : [.4, .7, .2]) {
       const y = above ? lip.y - down : feet, high = y + (above ? down : 1.4)
       const { x, z } = above ? lip : knots.reduce((a, b) => Math.abs(b.y - high) < Math.abs(a.y - high) ? b : a)
-      if (obstacle(x + dx * out, z + dz * out, true, y + .1)) continue
-      const c = hands.begin(x + dx * out, y, z + dz * out, -dx, -dz, { slab: 1.5, caught, ...above && { far: 1.9, front: 1.4, from: .3, to: down - .15 } })
+      tries.push([x + dx * out, y, z + dz * out, -dx, -dz, above && { far: 1.9, front: 1.4, from: .3, to: down - .15 }])
+    }
+    // Beside a corner the rock may face another way than the edge up there. Then the wall that the climber looks at will do.
+    if (caught) for (const away of [0, .15, .35]) {
+      const nx = Math.sin(s.yaw), nz = Math.cos(s.yaw)
+      tries.push([s.x + nx * away, feet, s.z + nz * away, -nx, -nz])
+    }
+    for (const [x, y, z, ax, az, reach] of tries) {
+      if (obstacle(x, z, true, y + .1)) continue
+      const c = hands.begin(x, y, z, ax, az, { slab: 1.5, caught, ...reach })
       if (typeof c !== 'object') continue
       hangFrom(c, false, above ? .8 : caught ? .3 : .45)
       if (caught) {
@@ -1473,7 +1481,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       letGo()
     }
     if (s.smooth) s.smooth = Math.max(0, s.smooth - dt)
-    if (s.climb) return clamber(dt, right, back, run, crouch)
+    if (s.climb) return clamber(dt, right, back, run, crouch) || changed
     // Whoever has just come up to a narrow place stands there until the key that led up is released.
     if (brink) {
       if (Math.hypot(right, back) < .1) brink = false
@@ -1578,7 +1586,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         const caught = rungs ? grab(-rungs.nx, -rungs.nz, 0, drops) : !outside ? false : leapt ? leapt.age > .2 && vy < 2.4 && grab(leapt.dx, leapt.dz) :
           clutch && s.jump > .3 ? vy > -13 && grab(dx, dz, .05 + .055 * Math.max(0, -vy - 2)) :
           wish && (Number.isFinite(reach) ? vy <= 3 && vy >= -4.5 && s.jump > .3 : pressed > (run ? .16 : .42)) && grab(dx, dz)
-        if (s.climb) return clamber((ticks - 1 - i) * t, right, back, run, crouch)
+        if (s.climb) {
+          clamber((ticks - 1 - i) * t, right, back, run, crouch)
+          return true
+        }
         if (caught) continue
         if (pressed > .42) pressed = .2
       }

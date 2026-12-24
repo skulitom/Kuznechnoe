@@ -29,6 +29,8 @@ function attempt(c, along) {
   // One smudge for both hands, and none on what only the boots like. The first holds show where to start.
   const kept = [], start = holds[0]?.[1]
   for (const [x, y, z, q] of holds) if (q > (y - start < 1 ? .35 : .5) && !kept.some(k => hypot(k[0] - x, k[1] - y, k[2] - z) < .16)) kept.push([x, y, z])
+  // From the ground one has to see where it starts, and to reach that.
+  if (!(kept[0]?.[1] < c.top - c.rise + 2.6)) return
   const gaps = max(...kept.map((k, i) => k[1] - (kept[i - 1]?.[1] ?? base + 1.4)), c.top - (kept.at(-1)?.[1] ?? 0))
   return { x: c.x, z: c.z, rise: c.rise, up: feet() - base, seconds, least, slips, holds: kept, gaps, score: least + min(1.2, kept.length / c.rise) - .06 * slips - .25 * max(0, gaps - 1.4) }
 }

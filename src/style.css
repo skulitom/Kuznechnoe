@@ -2003,7 +2003,7 @@ dialog.gallery {
   font: 750 15px 'Onest Variable', sans-serif;
 }
 @media (pointer: coarse) {
-  #shopDoor kbd { display: none }
+  #shopDoor:not(.pad) kbd { display: none }
   #shopDoor { padding: 10px 18px; color: var(--sun) }
 }
 

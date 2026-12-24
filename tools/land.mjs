@@ -12,19 +12,22 @@ import { cutExcavation } from '../src/forestPlan.js'
 import { gradeGardens } from '../src/gardenStreetsPlan.js'
 import { gradeHospital } from '../src/hospitalPlan.js'
 import { sampler } from '../src/landscape.js'
-import { hillRock } from '../src/lookout.js'
+import { hillPaths, hillRock } from '../src/lookout.js'
 import { gradeMilka } from '../src/milkaPlan.js'
 import { surveyWoods } from '../src/mushroomPlan.js'
 import { gradeServiceYard } from '../src/novostroyekPlan.js'
+import { yardGrade, yardTracks } from '../src/novYards.js'
 import { outcropSurface } from '../src/outcrop.js'
 import { outcropFaces, outcropLevel, outcropShape } from '../src/outcropShape.js'
 import { gradePineRoad } from '../src/pineRoadPlan.js'
 import { gradeSquare } from '../src/plazas.js'
+import { fitPonds } from '../src/pondPlan.js'
 import { gradePowerHouse } from '../src/powerHousePlan.js'
 import { fitRailLake } from '../src/railMarsh.js'
 import { roadIndex } from '../src/roads.js'
 import { cragFaces, highSites } from '../src/rockWork.js'
 import { schoolSite } from '../src/schoolLedges.js'
+import { shopWalks } from '../src/shopApproaches.js'
 import { gradeStadium } from '../src/stadiumPlan.js'
 import { waterField } from '../src/swimming.js'
 import { gradeTsentralnaya } from '../src/tsentralnayaPlan.js'
@@ -49,7 +52,11 @@ gradeGardens(raw, town.lakes)
 for (const grade of [gradeVolcano, gradeTower, gradePowerHouse]) grade(raw)
 
 export const terrain = sampler(raw)
-export const roads = roadIndex(town.roads), land = landCover(town.areas), house = houseDistance(town.buildings)
+export const roads = roadIndex([...town.roads, ...hillPaths, ...yardTracks, ...shopWalks]), land = landCover(town.areas), house = houseDistance(town.buildings)
+// Every step of the page counts. The blocks of all the cliffs come out of one long row of chances, so a pond
+// beside one of them gives all that follow other ledges.
+yardGrade(raw, terrain, roads)
+fitPonds(raw, town.lakes, roads)
 export const trees = surveyWoods(new Uint16Array(bytes('trees.bin'))), water = waterField(town.lakes)
 export const crags = cragPlan(cragFaces(town.crags, terrain), terrain, roads.blocked)
 const cliffs = cragField(crags, cragBlocks(crags)), cliffTop = (x, z) => crags.level(x, z, terrain(x, z))

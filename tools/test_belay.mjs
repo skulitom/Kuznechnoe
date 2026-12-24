@@ -43,7 +43,7 @@ function party(rock, ...places) {
   const wire = [], tied = [0, ...rock.more ?? []].map((x, i) => ({ ...knotted, id: i + 1, x, y: rock.tall + .75 }))
   const pages = places.map((at, slot) => {
     const s = { mode: 'walk', season: 1, weather: 'clear', pitch: .5, fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity, immersion: 0, crouch: 0, ...at }
-    const me = { slot, s, news: [], said: [], sounds: [], held: [] }, friends = () => pages.filter(o => o !== me).map(o => ({ ...o.pose(), slot: o.slot }))
+    const me = { slot, s, news: [], said: [], sounds: [], held: [] }, friends = () => pages.filter(o => o !== me).map(o => ({ ...o.pose(), ...o.seen?.(), slot: o.slot }))
     let ropes, belay
     me.player = walker({ buildings: [], lakes: [], roads: [] }, s, false, rock.level, rock.level, [], null, { chance: () => .999, rock: { near: () => true, faces: rock.faces, wet: () => 0, tell: kind => me.news.push(kind),
       ropes: (...v) => s.tied ? belay.knots(...v) : ropes.knots(...v), ropeBy: (...v) => s.tied ? undefined : ropes.by(...v),
@@ -388,6 +388,33 @@ test('steep rock that cannot be stood on ends on the rope too', () => {
   run(3, () => onRope(low))
   assert.ok(onRope(low), `slid to ${low.height()}`)
   assert.ok(from - low.height() < 1.6, `${from} ${low.height()}`)
+})
+
+test('a fall beside rock that faces another way than the edge ends on the rope too', () => {
+  // Round a corner: the wall beside the climber is turned by 75 degrees.
+  const rock = cliff(), turn = 75 * PI / 180, c = cos(turn), k = sin(turn), put = (a, y, b) => [b * k + a * c - .25, y, b * c - a * k + .5]
+  const corner = { ...rock, faces: (x0, y0, z0, x1, y1, z1, add) => rock.faces(-99, y0, -99, 99, y1, 99, (ax, ay, az, bx, by, bz, cx, cy, cz, kind) => add(...put(ax, ay, az), ...put(bx, by, bz), ...put(cx, cy, cz), kind)) }
+  const { low, run } = roped(corner)
+  Object.assign(low.s, { x: .15, z: .75, yaw: turn, jump: 6 })
+  run(3, () => onRope(low))
+  assert.ok(onRope(low), `down to ${low.height()}`)
+  assert.ok(low.height() > 4, `${low.height()}`)
+})
+
+test('whoever holds the rope hears that the friend is up, although their body is seen a little later', () => {
+  const { top, low, run } = roped(), past = []
+  low.seen = () => past[0]
+  low.walk = [0, -1, false, false]
+  run(30, () => {
+    const { x, y, z, climbing, jumping } = low.pose()
+    past.push({ x, y, z, climbing, jumping })
+    if (past.length > 14) past.shift()
+    if (!low.s.tied) low.walk[1] = 0
+    return !low.s.tied && !past[0].climbing && !past[0].jumping
+  })
+  assert.ok(low.height() > 8.9)
+  run(.1)
+  assert.match(top.said.at(-1), /^B (наверху|is up)!$/)
 })
 
 test('two teams side by side keep their own ropes', () => {

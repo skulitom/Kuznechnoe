@@ -13,7 +13,7 @@ export function summitPlay({ s, player, bag, friends = () => [], guest = () => f
   const own = notebooks(), shared = notebooks()
   const book = () => guest() ? shared : own
   const hand = floor(36 * random()).toString(36)
-  let clock = 0
+  let clock = 0, lastX, lastZ
   const add = (book, text) => {
     const entry = readEntry(text)
     return entry && book.add(entry) && entry
@@ -29,14 +29,18 @@ export function summitPlay({ s, player, bag, friends = () => [], guest = () => f
       return far < reach && abs(player.surface(x, z) - player.surface(s.x, s.z)) < 1.2 && (-dx * sin(s.yaw) - dz * cos(s.yaw)) / far > .55
     })
   }
-  // Nothing to sign while your last line is still fresh.
-  const ready = id => !book().at(id).some(entry => mine(entry) && wallClock() - entry.at < again)
+  // Nothing to sign while your last line is still fresh. The clock may have been put right since then.
+  const ready = id => !book().at(id).some(entry => mine(entry) && abs(wallClock() - entry.at) < again)
   function sign(id) {
     const top = topOf(id)
     if (!top || !ready(id)) return false
     const level = player.surface(top.x, top.z), beside = friends().filter(p => hypot(p.x - top.x, p.z - top.z) < company && abs(p.y - level) < 6)
-    const entry = makeEntry({ top: id, state: s, crowd: 1 + beside.length, hand, name: name() }), text = writeEntry(entry)
-    book().add(entry)
+    const entry = makeEntry({ top: id, state: s, crowd: 1 + beside.length, hand, name: name() })
+    // Friends without a name may have the same hand. Both of their lines belong on the page.
+    while (!book().add(entry)) entry.hand = ((parseInt(entry.hand, 36) + 1) % 36).toString(36)
+    // Your own notebook has the line as well when you are back in your own town.
+    if (guest()) own.add(entry)
+    const text = writeEntry(entry)
     bag.sign(id, text)
     if (beside.length) bag.unlock('samePen')
     if (guest()) ask(text)
@@ -59,12 +63,16 @@ export function summitPlay({ s, player, bag, friends = () => [], guest = () => f
     own.clear()
     for (const entry of [...before.filter(entry => !there.has(writeEntry(entry))), ...written]) own.add(entry)
   }
-  // What the heap of stones is, the first time somebody comes close to one.
+  // What the heap of stones is, the first time somebody comes close to one. Whoever starts right beside it
+  // is still reading how to walk.
   function step(dt) {
     if (!guest() && shared.list.length) shared.clear()
     if (s.mode !== 'walk' || (clock += dt) < .5) return
     clock = 0
-    if (tops.some(({ x, z }) => hypot(x - s.x, z - s.z) < 12))
+    const moved = hypot(s.x - lastX, s.z - lastZ) > .3
+    lastX = s.x
+    lastZ = s.z
+    if (moved && tops.some(({ x, z }) => hypot(x - s.x, z - s.z) < 12))
       hint('cairn', tr('Груда камней на вершине называется тур. В нём коробка с тетрадью', 'The heap of stones is a cairn. There is a tin with a notebook in it'), 4600)
   }
   return {

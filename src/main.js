@@ -913,7 +913,7 @@ function fly(to) {
 }
 function leave() {
   if (s.mode === 'walk') stood = standing()
-  if (phone?.isOpen() || readingRailMap() || usingComputer()) modal.close()
+  if (phone?.isOpen() || readingRailMap() || readingNotebook() || usingComputer()) modal.close()
   world?.tv.unload()
   s.flashlight = false
   s.binoculars = null
@@ -1873,7 +1873,9 @@ function writeNotebook(fresh) {
     ambience.forage('scratch', s)
     writeNotebook(true)
   }
-  else shut.onclick = () => {
+  else shut.onclick = e => {
+    // A double click on the button that was here a moment ago would shut the book on the new line.
+    if (e.detail > 1) return
     ambience.forage('clunk', s)
     modal.close()
   }
@@ -1905,6 +1907,7 @@ function syncDoor() {
   const gliding = s.ride?.speed > 1.2 && finePointer()
   const press = lastHand() === 'pad' ? 'X' : 'E', key = button.querySelector('kbd')
   if (key.textContent !== press) key.textContent = press
+  button.classList.toggle('pad', press === 'X')
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
@@ -2589,6 +2592,10 @@ function navigate() {
     showPanel('<div class="held"></div>', 'notebook')
     modal.setAttribute('aria-label', tr('Тетрадь на вершине', 'Summit notebook'))
     modal.dataset.top = top.id
+    // Enter signs, and held a little too long it would shut the book as well.
+    modal.querySelector('.held').onkeydown = e => {
+      if (e.repeat && e.key === 'Enter') e.preventDefault()
+    }
     writeNotebook()
   }
   // The computer stays as it was left, and shows its screen to the room.
@@ -3066,7 +3073,11 @@ function navigate() {
       }
     }
   }
-  window.onkeyup = (e) => keys.delete(keyName(e))
+  // The space bar presses the button that has the focus when it comes up, unless `false` here stops
+  // that. A jump has to stop it, because Firefox would press the button as well.
+  let taken = false
+  addEventListener('keydown', e => { if (e.key === ' ') taken = e.defaultPrevented })
+  window.onkeyup = (e) => keys.delete(keyName(e)) || e.key === ' ' && !taken
   const poll = gamepad()
   let pad = poll()
   // In a panel the D-pad goes from button to button by where they are on the screen.
@@ -3245,7 +3256,7 @@ async function start() {
   trip = journey(data.route)
   const underfoot = footing(data)
   const water = { s, shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }
-  player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature,
+  player = walker(data, s, reduced, world?.H ?? H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature,
     tread: treadOf({ ...water, underfoot, stand: () => player.stand() }),
     rock: world && { ...world.nature.rock,
       // Whoever is tied in has the rope at the waist, and it hangs nowhere else.
@@ -3490,7 +3501,7 @@ async function start() {
       dirty = true
       friends.moved()
     } })
-  loose = looseRock({ s, player, ground: world?.terrain, faces: world?.nature.rock.faces, ropes: () => ropes.hung, friends: () => friends.others, sound: ambience.climb, say: tell, hint,
+  loose = looseRock({ s, player, ground: world?.terrain, faces: world?.nature.rock.faces, ropes: () => ropes.hung.filter(way => !belaying?.busy(way.path)), friends: () => friends.others, sound: ambience.climb, say: tell, hint,
     startle: p => friends.startle(p, .5), call: slot => friends.talk.receive(tr('Камень!', 'Rock!'), slot) })
   outing = outings({ s, player, bag, data, friends, snow, quarry })
   s.goal = lastGoal()

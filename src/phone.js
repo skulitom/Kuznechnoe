@@ -274,7 +274,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
     const walking = s.mode === 'walk', { wall, up, high, fall } = bag.climbs
     const metres = v => (v < 10 ? Math.round(10 * v) / 10 : Math.round(v)).toLocaleString(english ? 'en-US' : 'ru-RU') + tr(' м', ' m')
     const marks = [[wall, tr('самая высокая стена', 'highest wall')], [up, tr('по скалам всего', 'climbed altogether')],
-      [high, tr('выше всего пешком', 'highest on foot')], [fall, tr('самое долгое падение', 'longest fall')]]
+      [high, tr('выше всего пешком', 'highest on foot')], [fall, tr('самое большое падение', 'longest fall')]]
     const far = ({ x, z }) => Math.hypot(x - s.x, z - s.z), list = walking ? [...tops].sort((a, b) => far(a) - far(b)) : tops
     const way = tr('Показать дорогу', 'Show the way')
     return `<div class="climbs">${marks.map(([value, name]) => `<div><b>${value ? metres(value) : '—'}</b><small>${name}</small></div>`).join('')}</div>

@@ -289,9 +289,12 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
         }
       }
     } else if (partner !== null) {
+      // They untie at once. Their body is seen a moment later, still on its way over the edge.
       const p = friends().find(p => p.slot === partner)
-      if (p && !p.climbing && p.y > path.lip.y - 1) say(nameOf(partner) + tr(' наверху!', ' is up!'), 2600)
-      partner = null
+      if (!onWall(p)) {
+        if (p?.y > path.lip.y - 1) say(nameOf(partner) + tr(' наверху!', ' is up!'), 2600)
+        partner = null
+      }
     }
     // Nobody wants to climb after all.
     if (!climber && (waited += friends().some(p => willing(p) && flat(p, path.end) < 1.6 * team) ? 0 : dt) > 6) {

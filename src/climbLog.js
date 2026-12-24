@@ -7,6 +7,8 @@ const stroll = 2.5
 const sway = .4
 // Farther down than a jump on the spot comes back.
 const fell = 1.6
+// No jump gets the boots higher up than this.
+const hop = 2
 // Farther than a sprint could go in one frame is a trip over the map.
 const trip = 12
 const heights = [[5, 'offGround'], [10, 'tenMetres'], [20, 'quarryWall']]
@@ -30,24 +32,29 @@ export function climbLog({ s, player, bag }) {
     if (climb) write()
     climb = null
   }
+  // Ladders, masts, walls, trees and ropes have holds for hands as well, but this is about rock.
+  const strange = limb => limb?.pole || limb?.bark || limb?.cord || limb?.hand && !limb.kind
   // What climbPlay hears from the walker: hands on the rock, and the body over the edge.
   function tell(kind, limb) {
-    // Masts, trees and knots have holds too, but this is about rock. Whoever is tied to the rope
-    // and helps themselves with a knot climbs on from there.
+    // Whoever is tied to the rope and helps themselves with a knot climbs on from there.
     if (climb && limb?.cord && s.tied) {
       write()
       Object.assign(climb, { low: feet(), peak: feet(), high: feet(), best: 0 })
-    } else if (climb && (limb?.pole || limb?.bark || limb?.cord)) climb.other = true
+    } else if (climb && strange(limb)) climb.other = true
     if (kind === 'over' && climb) climb.over = true
     if (kind !== 'grab') return
-    const y = feet()
-    if (top - y > fell && !s.tied) bag.unlock('caught')
+    const y = feet(), limbs = s.climb?.limbs ?? []
+    if (top - y > fell && !s.tied && limbs.some(limb => limb.hand && !strange(limb))) bag.unlock('caught')
     const low = min(y, stood ?? y)
     climb ??= { low, peak: low, high: max(y, stood ?? y), best: 0 }
+    // That holds from the first moment, before a hand has moved. A rope is no rock either, except for
+    // somebody who is tied to it.
+    climb.other ||= limbs.some(limb => strange(limb) && !(limb.cord && s.tied))
     // After a fall the way down starts again.
     if (top !== undefined) climb.high = y
     climb.over = climb.rest = false
-    top = undefined
+    // From here on a fall begins where the hands were, not where the boots last stood.
+    top = stood = undefined
   }
   function reach(y) {
     if (climb.other) return
@@ -59,18 +66,21 @@ export function climbLog({ s, player, bag }) {
     for (const [metres, id] of heights) if (climb.best >= metres) bag.unlock(id)
     if (climb.high - y >= 8) bag.unlock('downClimb')
   }
+  function land(y) {
+    if (top - y > 2) bag.climbedTo({ fall: top - y })
+  }
   function stand(y) {
-    const drop = top - y
-    if (drop > 2) bag.climbedTo({ fall: drop })
-    // Down again, on the ground or on some ledge.
-    if (drop > fell) finish()
+    land(y)
+    // Down again, on the ground or on some ledge. The rock beside a tree is a climb of its own.
+    if (top - y > fell || climb?.other) finish()
     if (climb && !climb.rest) {
       if (climb.over) reach(y)
-      if (climb.over && !climb.other && raining(s.weather) && y - climb.low >= 4) bag.unlock('wetRock')
+      if (climb.over && raining(s.weather) && y - climb.low >= 4) bag.unlock('wetRock')
       Object.assign(climb, { rest: true, x: s.x, z: s.z, y })
       write()
     } else if (climb && (hypot(s.x - climb.x, s.z - climb.z) > stroll || abs(y - climb.y) > 1)) finish()
-    stood = y
+    // A hop onto a block at the foot of a wall is part of the wall, unless one stays up there.
+    stood = top !== undefined && y - stood < hop ? min(y, stood) : y
     top = undefined
   }
   return {
@@ -80,6 +90,8 @@ export function climbLog({ s, player, bag }) {
       // On a sled, on a bench or on a friend nobody climbs or falls.
       const carried = s.ride || s.seat || s.onShoulders
       if (carried || hypot(s.x - lastX, s.z - lastZ) > trip) {
+        // The longest falls end flat on the back, and that is a seat as well.
+        if (s.seat?.fallen) land(feet())
         finish()
         stood = top = undefined
       }
