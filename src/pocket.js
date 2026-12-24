@@ -95,7 +95,7 @@ const placeIds = places.map(p => p.id), topIds = tops.map(top => top.id)
 const metres = { wall: 200, up: 1e6, high: 200, fall: 200 }
 const mostSignatures = 60
 // How far from a bin a throw has to start to be worth telling, in metres.
-export const longThrow = 6
+export const longThrow = 5.6
 const point = at => Array.isArray(at) && at.length === 2 && at.every(v => Number.isFinite(v) && Math.abs(v) < 5000)
 const known = (values, ids) => new Set(ids.filter((id) => Array.isArray(values) && values.includes(id)))
 
