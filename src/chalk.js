@@ -4,7 +4,7 @@ import { raining } from './conditions.js'
 
 const { hypot, abs, max, sin } = Math
 // Half a smudge, and how far off it can still be made out, in metres.
-const hand = .115, far = 42
+const hand = .17, far = 42
 
 // What is left of a polygon inside of a small box: one side after another is cut off.
 function clip(ring, centre, r) {
@@ -54,11 +54,11 @@ function chalkMaterial(assets) {
       // Thick where the fingers were, thin at the rim, and never in the pits of the grain.
       float much=texture2D(patches,vChalk.xz*1.3+vec2(vChalk.y*1.1,vChalk.y*.7)+vRubbed.w*.37).g;
       float grit=texture2D(patches,vChalk.xz*7.+vChalk.y*5.3).g;
-      float edge=length(vRubbed.xyz*vec3(1.,1.3,1.))+1.3*(much-.45);
-      float a=.68*smoothstep(1.02,.2,edge)*smoothstep(.16,.5,grit+.25*(1.-edge));
+      float edge=length(vRubbed.xyz*vec3(1.,1.15,1.))+1.7*(much-.42);
+      float a=.74*smoothstep(1.,.15,edge)*smoothstep(.14,.46,grit+.25*(1.-edge));
       a*=1.-smoothstep(${(far - 16).toFixed(1)},${far.toFixed(1)},vViewPosition.z);
       if(a<.01)discard;
-      diffuseColor=vec4(vec3(.88,.88,.86),a);`)
+      diffuseColor=vec4(vec3(.94,.94,.92),a);`)
   }
   mat.customProgramCacheKey = () => 'chalk'
   return mat

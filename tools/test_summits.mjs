@@ -379,10 +379,10 @@ test('chalk lies on real holds of six to eight walls, from where hands start up 
     for (let i = 0; i < position.count; i += 3) {
       const [a, b, c] = [0, 1, 2].map(k => corner(i + k)), [u, v] = [b, c].map(p => p.map((q, k) => q - a[k])), n = rubbed.getW(i)
       area[n] += hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2
-      for (const p of [a, b, c]) assert.ok(hypot(...p.map((q, k) => q - holds[n][k])) < .26, id)
+      for (const p of [a, b, c]) assert.ok(p.every((q, k) => Math.abs(q - holds[n][k]) < .21), `${id}: farther than a hand from hold ${n}`)
     }
     // Not in the air and not inside of the rock: run tools/chalk.mjs again if this fails.
-    area.forEach((a, i) => assert.ok(a > .01 && a < .3, `${id}: ${Math.round(1e4 * a)} cm² of rock at hold ${i}`))
+    area.forEach((a, i) => assert.ok(a > .03 && a < .6, `${id}: ${Math.round(1e4 * a)} cm² of rock at hold ${i}`))
   }
 })
 

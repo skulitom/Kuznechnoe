@@ -1799,12 +1799,9 @@ function interact() {
   }
 }
 // The way to a top, from the climbing log. This is the place for lead(s, goal) of the guide.
-function showWay({ x, z, name }) {
+function showWay({ x, z, name }, far) {
   s.goal = { x, z, y: player.surface(x, z), name: tr(...name) }
-  const far = Math.round(Math.hypot(x - s.x, z - s.z)), way = (Math.round(Math.atan2(x - s.x, s.z - z) * 4 / Math.PI) + 8) % 8
-  tell(s.goal.name + ' · ' + far + tr(' м ', ' m ') + tr(['на север', 'на северо-восток', 'на восток', 'на юго-восток', 'на юг', 'на юго-запад', 'на запад', 'на северо-запад'],
-    ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'])[way], 4200)
-  dirty = true
+  tell(s.goal.name + ' · ' + far, 4200)
 }
 function writeNotebook(fresh) {
   const id = modal.dataset.top, top = topOf(id), held = modal.querySelector('.held')
