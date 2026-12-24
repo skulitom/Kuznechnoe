@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { outcropStones, rubbleSize, stoneLook } from './outcropStones.js'
 import { boundInstances } from './spatialBatches.js'
 
 // Shared between cut faces, loose blocks and the natural ground. Project
@@ -286,11 +287,9 @@ function stoneGroups(list) {
   return parts.filter(part => part.length)
 }
 
-// Stones narrower than this are drawn from the plain shapes at every distance.
-export const rubbleSize = 0.59
 // The detailed copies stand within this many metres. Small stones have a narrower ring.
 const detail = 62, ring = (r) => detail * Math.min(3, 0.45 + 0.4 * r)
-export function graniteField(scene, data, H, season, assets, roads, stones, fallen = [], waterline = () => undefined) {
+export function graniteField(scene, data, H, season, assets, roads, stones, fallen = [], waterline = () => undefined, strewn = outcropStones(data.outcrops, H, roads, waterline)) {
   // Stones close to the walker use the full shape. The shader folds away their
   // plain copies inside the same ring: centre x and z, then the radius.
   const zone = { value: new T.Vector3() }
@@ -365,31 +364,28 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     bins = new Map(),
     rubble = new Map()
   const key = (x, z) => Math.floor(x / 12) * 1024 + Math.floor(z / 12)
+  function put(map, k, stone) {
+    const list = map.get(k)
+    if (list) list.push(stone)
+    else map.set(k, [stone])
+  }
   let seed = 151
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  function add(matrix, cut = 0) {
+  const add = (matrix, cut = 0) => place(matrix, cut, ...stoneLook(matrix.elements, cut, rand, waterline))
+  function place(matrix, cut, shape, tone, water) {
     const e = matrix.elements,
       x = e[12],
       z = e[14],
-      r = Math.hypot(e[0], e[2]),
-      shape = (rand() < (cut ? 0.86 : 0.2) ? 2 : 0) + (rand() < 0.5 ? 1 : 0), water = waterline(x, z) - e[13]
+      r = Math.hypot(e[0], e[2])
     if (r < rubbleSize) {
-      const cell = Math.floor(x / 300) + 32 * Math.floor(z / 300)
-      if (!rubble.has(cell)) rubble.set(cell, [])
-      rubble.get(cell).push({ matrix, cut, tone: 0.62 + 0.66 * rand(), shape: 3, water })
+      put(rubble, Math.floor(x / 300) + 32 * Math.floor(z / 300), { matrix, cut, tone, shape, water })
       return
     }
-    const group = Math.floor(x / fieldSpan) + 20 * Math.floor(z / fieldSpan)
-    if (!groups.has(group)) groups.set(group, [])
-    const rock = { matrix, cut, tone: 0.8 + 0.4 * rand(), shape, water, r, flat: e[5] < 0.16, inverse: matrix.clone().invert(), seen: 0 }
-    groups.get(group).push(rock)
+    const rock = { matrix, cut, tone, shape, water, r, flat: e[5] < 0.16, inverse: null, seen: 0 }
+    put(groups, Math.floor(x / fieldSpan) + 20 * Math.floor(z / fieldSpan), rock)
     const reach = r + Math.hypot(e[8], e[10])
     for (let i = Math.floor((x - reach) / 12); i <= Math.floor((x + reach) / 12); i++)
-      for (let j = Math.floor((z - reach) / 12); j <= Math.floor((z + reach) / 12); j++) {
-        const k = i * 1024 + j
-        if (!bins.has(k)) bins.set(k, [])
-        bins.get(k).push(rock)
-      }
+      for (let j = Math.floor((z - reach) / 12); j <= Math.floor((z + reach) / 12); j++) put(bins, i * 1024 + j, rock)
   }
   for (const [matrix] of stones) add(matrix)
   // Blocks below the cliffs and benches lean with the slope of the scree.
@@ -401,64 +397,8 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
       0.6 * r * (c * dx + s * dz), h, 0.6 * b * (-s * dx + c * dz), y - (cut ? 0.2 : 0.34) * h,
       s * r, 0, c * b, z, 0, 0, 0, 1), cut)
   }
-  for (const [x, z, a, size, type] of data.outcrops) {
-    // Continuous bedrock on the two mapped shelves at Maloye Volkovskoye.
-    if (x > 1440 && x < 1540 && z > -630 && z < -484 && type === 0) continue
-    const cut = type === 1
-    seed = (Math.floor(x * 87) ^ Math.imul(Math.floor(z * 97), 5381)) >>> 0
-    const count = type === 2 ? 1 : cut ? 6 : 4
-    for (let i = 0; i < count; i++) {
-      const angle = a + (rand() - 0.5) * (i ? 0.91 : 0.34)
-      const c = Math.cos(angle),
-        s = Math.sin(angle)
-      const length = size * (i ? 0.056 + 0.29 * rand() : cut ? 0.37 + 0.36 * rand() : 0.77 + 0.234 * rand())
-      const width = length * (0.44 + 0.44 * rand())
-      const h = width * ((cut ? 0.52 : 0.416) + rand() * 0.54)
-      const u = i ? (rand() - 0.5) * size * 2.1 : 0,
-        v = i ? (rand() - 0.5) * size * 1.45 : 0
-      const X = x + c * u - s * v + (type !== 2 ? rand() - 0.5 : 0),
-        Z = z + c * v + s * u + (type !== 2 ? rand() - 0.5 : 0)
-      if (roads.blocked(X, Z, null, length + 0.42)) continue
-      const dx = (H(X + length, Z) - H(X - length, Z)) / (2 * length)
-      const dz = (H(X, Z + length) - H(X, Z - length)) / (2 * length)
-      const tilt = 0.68
-      add(
-        new T.Matrix4().set(
-          c * length,
-          0,
-          -s * width,
-          X,
-          tilt * length * (c * dx + s * dz),
-          h,
-          tilt * width * (-s * dx + c * dz),
-          H(X, Z) - (cut || type === 2 ? 0.24 : 0.4) * h,
-          s * length,
-          0,
-          c * width,
-          Z,
-          0,
-          0,
-          0,
-          1,
-        ),
-        cut ? 1 : 0,
-      )
-    }
-    // Fans of loose fragments around the larger pieces near the cuts.
-    if (cut || (type === 0 && rand() < 0.34)) {
-      const n = cut ? 10 : 4
-      for (let i = 0; i < n; i++) {
-        const X = x + size * (rand() - 0.5) * 1.82,
-          Z = z + size * (rand() - 0.5) * 1.8
-        const r = 0.11 + 0.46 * rand() ** 2
-        if (roads.blocked(X, Z, null, r + 0.14)) continue
-        const piece = new T.Matrix4().makeRotationY(6.28 * rand())
-        piece.scale(new T.Vector3(r, r * (0.55 + 0.56 * rand()), r * (0.52 + 0.41 * rand())))
-        piece.setPosition(X, H(X, Z) - 0.087 * r, Z)
-        add(piece, cut ? 1 : 0)
-      }
-    }
-  }
+  for (let i = 0; i < strewn.length; i += 20)
+    place(new T.Matrix4().fromArray(strewn, i), strewn[i + 16], strewn[i + 17], strewn[i + 18], strewn[i + 19])
   // A broken block on the approach, stepped faces on the scarp, and
   // shallow slabs along the crowns. Use the same triangles for walking.
   seed = 9842
@@ -486,7 +426,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     slab.setPosition(x, H(x, z) - 0.18 * rise, z)
     add(slab)
   }
-  const loose = []
+  const loose = [], tint = new T.Color()
   const fields = [...groups.values()].flatMap(stoneGroups)
   fields.push(...rubble.values())
   for (const list of fields) {
@@ -497,7 +437,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     mesh.renderOrder = rockOrder
     list.forEach(({ matrix, cut, tone, shape, water }, i) => {
       mesh.setMatrixAt(i, matrix)
-      mesh.setColorAt(i, new T.Color(cut, tone, packWater(shape, water)))
+      mesh.setColorAt(i, tint.setRGB(cut, tone, packWater(shape, water)))
     })
     boundInstances(mesh)
     if (small) loose.push(mesh)
@@ -540,7 +480,6 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     scene.add(mesh)
     return mesh
   })
-  const tint = new T.Color()
   let visit = 0
   function focus(x, z) {
     if (Math.hypot(x - zone.value.x, z - zone.value.y) < 9 && zone.value.z) return
@@ -583,9 +522,12 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
   const floor = (x, z, ground) => {
     const nearby = bins.get(key(x, z))
     if (!nearby) return ground
-    for (const { matrix, shape, inverse, flat } of nearby) {
+    for (const rock of nearby) {
+      const { matrix, shape, flat } = rock
       if (flat) continue
-      local.set(x, 0, z).applyMatrix4(inverse)
+      // Hardly anybody comes near most of the stones, so only the others are ever turned round.
+      rock.inverse ??= matrix.clone().invert()
+      local.set(x, 0, z).applyMatrix4(rock.inverse)
       if (Math.abs(local.x) > 1.02 || Math.abs(local.z) > 1.02) continue
       const v = shapes[shape].near.attributes.position.array
       for (const j of footings[shape](local.x, local.z)) {

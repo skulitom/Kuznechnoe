@@ -2,7 +2,7 @@ import * as T from 'three'
 import { clump } from './beachBank.js'
 import { slabs } from './beachStone.js'
 import { barPoint, beachBar } from './pullUpBar.js'
-import { woodland } from './undergrowth.js'
+import { timber, timberMesh } from './undergrowth.js'
 import { needleCushions, hedgeCards } from './oldTreeCards.js'
 import { leavesAt } from './treePlacement.js'
 import { fineTwigs } from './squareTrees.js'
@@ -20,11 +20,15 @@ const steps = [8, 6, 5]
 // Heavier limbs bend towards the light, thin ones wander.
 const crook = [0.16, 0.3, 0.44], rise = [0.035, 0.05, 0.03]
 
-export function grove({ scene, H, assets, plants, season, overcast }, seed, leaf = 1) {
-  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+const roll = seed => (Math.imul(seed, 1664525) + 1013904223) >>> 0
+
+// Where every limb, shoot, needle and leaf of a group of trees goes. It is nothing but numbers, so the
+// worker for the ground can settle it while the page builds the houses.
+export function grove(H, seed, leaf = 1) {
+  const rand = () => (seed = roll(seed)) / 4294967296
   const between = (a, b) => a + (b - a) * rand()
-  const { wood, finish } = woodland(scene, H, assets, plants, rand)
-  const shoots = [], needles = []
+  const { wood, buffers } = timber()
+  const shoots = [], needles = [], shrubs = []
   const side = V(), across = V()
   // Turn away from a limb by an angle, in a direction around its axis.
   function away(d, angle, spin) {
@@ -89,7 +93,7 @@ export function grove({ scene, H, assets, plants, season, overcast }, seed, leaf
   }
   function cluster({ x, y, z }, size, narrow = false) {
     const h = max(0.55 * leaf, size * leaf)
-    plants.shrubs.push(x, y - h * 0.36, z, h, 5 + Math.floor(rand() * 3), between(0.2, 0.7), between(0.15, 0.6), leavesAt(0.43, narrow))
+    shrubs.push(x, y - h * 0.36, z, h, 5 + Math.floor(rand() * 3), between(0.2, 0.7), between(0.15, 0.6), leavesAt(0.43, narrow))
   }
 
   // Limes and maples of the roadside, whitewashed at the foot. `lean` tips the
@@ -263,40 +267,52 @@ export function grove({ scene, H, assets, plants, season, overcast }, seed, leaf
       }
       for (let u = 0.2; u < long; u += 0.42) {
         const [x, z] = spot(u, (rand() - 0.5) * wide * 0.8)
-        plants.shrubs.push(x, H(x, z) - 0.06, z, h * between(0.98, 1.16), 5 + Math.floor(rand() * 3), between(0.3, 0.7), between(0.3, 0.6), leavesAt(0.3))
+        shrubs.push(x, H(x, z) - 0.06, z, h * between(0.98, 1.16), 5 + Math.floor(rand() * 3), between(0.3, 0.7), between(0.3, 0.6), leavesAt(0.3))
       }
     }
   }
 
-  // Each site gets meshes of its own, so the far one can be culled.
-  function done(reach) {
-    const timber = finish()
-    timber.name = 'old trees'
-    fineTwigs(scene, shoots, 0x2b251f, reach, 0.72, 0.0125)
-    if (canes.length) fineTwigs(scene, canes, 0x382820, reach, 0.72, 0.014)
-    if (cards.length) hedgeCards(scene, cards, season, overcast, rand)
-    if (needles.length) needleCushions(scene, needles, season, overcast, rand)
-  }
-  return { broad, pruned, pine, sapling, bush, hedge, done }
+  // `seed` says where the dice have got to. The pictures of the needles and the hedge go on from there.
+  const settled = () => ({
+    wood: buffers(), shoots: new Float32Array(shoots), canes: new Float32Array(canes), shrubs: new Float64Array(shrubs), cards, needles, seed,
+  })
+  return { broad, pruned, pine, sapling, bush, hedge, settled }
 }
 
-export function oldTrees(context) {
-  const street = grove(context, 60417)
+// Each site gets meshes of its own, so the far one can be culled.
+export function raiseTrees({ scene, assets, plants, season, overcast }, { wood, shoots, canes, shrubs, cards, needles, seed }, reach) {
+  const rand = () => (seed = roll(seed)) / 4294967296, mesh = timberMesh(wood, assets)
+  for (const v of shrubs) plants.shrubs.push(v)
+  mesh.name = 'old trees'
+  scene.add(mesh)
+  fineTwigs(scene, shoots, 0x2b251f, reach, 0.72, 0.0125)
+  if (canes.length) fineTwigs(scene, canes, 0x382820, reach, 0.72, 0.014)
+  if (cards.length) hedgeCards(scene, cards, season, overcast, rand)
+  if (needles.length) needleCushions(scene, needles, season, overcast, rand)
+}
+
+// The trees of the street, of the gardens by the pond and of the beach.
+export function oldGroves(H) {
+  const street = grove(H, 60417)
   for (const [x, z, h, r, form = {}] of [...highwayTrees, ...yardTrees]) street[form.kind ?? 'broad'](x, z, h, r, form)
   for (const row of hedges) street.hedge(row)
-  street.done(95)
 
-  const garden = grove(context, 19073, 0.62)
+  const garden = grove(H, 19073, 0.62)
   for (const [x, z, h, r, form] of knollPines) garden.pine(x, z, h, r, form)
   for (const [x, z, h, r, form = {}] of gardenTrees) garden[form.kind ?? 'broad'](x, z, h, r, form)
   for (const [x, z, h, pale] of knollSaplings) garden.sapling(x, z, h, pale)
   for (const [x, z, h] of bankBushes) garden.bush(x, z, h)
-  garden.done(80)
 
   // The alder on the shore by the swimming beach: slim boles from one root.
-  const shore = grove(context, 8287)
+  const shore = grove(H, 8287)
   shore.broad(...clump, 5.9, 0.064, { stems: 6, clear: 0.2, spread: 0.4, lime: 0, bark: 0x40372f })
-  shore.done(110)
+  return [street, garden, shore].map(site => site.settled())
+}
+
+export function oldTrees(context, [street, garden, shore]) {
+  raiseTrees(context, street, 95)
+  raiseTrees(context, garden, 80)
+  raiseTrees(context, shore, 110)
 }
 
 // Straw left standing at the foot of the bank, in the verges and along the

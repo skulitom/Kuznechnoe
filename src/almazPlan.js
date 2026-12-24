@@ -7,7 +7,7 @@
 // later and are left out. There is no picture from the ground, so walls, windows, heights and poles are estimates.
 import { site } from './allotmentPlan.js'
 import { streetLine } from './streetLine.js'
-import { covers, patch, strips } from './patches.js'
+import { bySquares, covers, patch, strips } from './patches.js'
 
 const { hypot, abs, floor, sin } = Math
 export const lineNames = ['1-ая линия', '2-ая линия', '3-я линия', '4-ая линия']
@@ -158,11 +158,10 @@ export const endTrees = []
 // ----- Ground that stays clear -----
 const onTrack = strips([...tracks, ...yards].map(({ points, width }) => ({ points, reach: width / 2 - .15 })))
 const here = (x, z) => z < -2470 && x < -740 && x > -1060
-export function onAlmazFloor(x, z, margin = 0) {
-  if (!here(x, z)) return false
-  return houses.some(h => h.contains(x, z, .25 + margin)) || greenhouse.contains(x, z, .1 + margin) || onTrack(x, z, margin) ||
-    beds.some(([a, b, , w]) => abs(x - a) < w / 2 + margin && abs(z - b) < 1 + margin) || piles.some(([a, b, , l]) => hypot(x - a, z - b) < l / 2 + margin) || heaps.some(([a, b, r]) => hypot(x - a, z - b) < r + margin)
-}
+const onFloor = bySquares((x, z, margin) =>
+  houses.some(h => h.contains(x, z, .25 + margin)) || greenhouse.contains(x, z, .1 + margin) || onTrack(x, z, margin) ||
+  beds.some(([a, b, , w]) => abs(x - a) < w / 2 + margin && abs(z - b) < 1 + margin) || piles.some(([a, b, , l]) => hypot(x - a, z - b) < l / 2 + margin) || heaps.some(([a, b, r]) => hypot(x - a, z - b) < r + margin))
+export const onAlmazFloor = (x, z, margin = 0) => here(x, z) && onFloor(x, z, margin)
 // Mown yards first, then the meadow between them. The only trees there are the ones above.
 export const mown = [
   [[-916, -2611], [-896, -2612], [-866, -2632], [-862, -2652], [-874, -2664], [-893, -2660], [-902, -2676], [-918, -2694], [-940, -2684], [-930, -2650]],

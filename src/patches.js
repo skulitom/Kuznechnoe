@@ -30,6 +30,19 @@ export function strips(lines) {
     return false
   }
 }
+// For a test of whether anything stands or lies within `margin` of a place. The planting asks such a test
+// tens of thousands of times, mostly where there is nothing near. So it is asked once for the middle of each
+// square of 4 m, with room for the whole square and the usual margins, and again only where it found something.
+export function bySquares(test) {
+  const size = 4, most = 2, known = new Map()
+  return (x, z, margin) => {
+    if (margin > most) return test(x, z, margin)
+    const i = Math.floor(x / size), j = Math.floor(z / size), key = i * 4096 + j
+    let near = known.get(key)
+    if (near === undefined) known.set(key, near = test((i + .5) * size, (j + .5) * size, most + .71 * size))
+    return near && test(x, z, margin)
+  }
+}
 // Woods and their clearings, where needles and leaves lie on the ground.
 export function woodland(areas) {
   const woods = areas.filter(([kind]) => kind === 1 || kind === 9).map(patch)

@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { inspect } from 'node:util'
 import * as T from 'three'
 import sharp from 'sharp'
+import { barkTexture } from '../src/branchAtlas.js'
 import { paintShop } from '../src/paintShop.js'
 import { painters, picture } from '../src/paintWorker.js'
 import { granite, leafMat, numbers, planterPaint } from '../src/fountainPaint.js'
@@ -271,6 +272,19 @@ test('the page paints everything itself when a worker fails or is not allowed', 
   assert.equal(none.order(new T.Texture(), ['a'], () => 0), false)
   await none.ready()
   await none.done()
+})
+
+test('the bark is made once, by the paint shop if there is one', () => {
+  const orders = [], shop = { order: (...order) => orders.push(order) }, bark = barkTexture(shop)
+  assert.equal(bark.version, 0, 'an unfinished texture must not be uploaded')
+  assert.equal(barkTexture(), bark)
+  assert.equal(orders.length, 1)
+  const [[texture, order, paint]] = orders
+  assert.deepEqual([texture, order], [bark, ['barkMarks']])
+  // The page can do it too, and does not turn plain numbers over.
+  bark.flipY = true
+  paint()
+  assert.deepEqual([bark.image.width, bark.image.height, bark.image.data.length, bark.flipY, bark.version], [512, 1024, 4 * 512 * 1024, false, 1])
 })
 
 test('building waits for warm workers, though never for long', async () => {

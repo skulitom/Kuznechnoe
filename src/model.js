@@ -75,7 +75,7 @@ import { bendFootway, railBend } from './railBend.js'
 import { sidingDetails } from './railFootpath.js'
 import { levelCrossing } from './levelCrossing.js'
 import { avenue } from './avenue.js'
-import { oldTrees } from './oldTrees.js'
+import { oldGroves, oldTrees } from './oldTrees.js'
 import { packedStreet, plainShoulder, snowNoise, troddenLane } from './junctionSnow.js'
 import { knollRocks } from './pondGardens.js'
 import { fairDrive, magnitId, kioskId } from './fairPlan.js'
@@ -230,7 +230,7 @@ class Batch {
 }
 
 // `breathe` gives the page a turn between two parts of the town.
-export async function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H, breathe = () => {}) {
+export async function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H, breathe = () => {}, groves = () => oldGroves(H)) {
   const boxes = [],
     lamps = [],
     rods = [],
@@ -1943,7 +1943,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   // On a slow line the statue may still be on its way.
   const wind = stonemason({ scene, frame, H, rod, assets, statue: await assets.stonemason, season, plants, solid, Batch, apron, surface })
   avenue({ roads: data.roads, lookup: roadLookup, H, plants, rod, frame })
-  oldTrees({ scene, H, assets, plants, season, overcast })
+  oldTrees({ scene, assets, plants, season, overcast }, await groves())
   for (const [x, z, w, h, turn, tint, lift] of knollRocks) boulder(x, z, w, h, turn, tint, lift)
   crossingDetails({ solid, plants, paths: works.paths, handrails: works.handrails, frame, rod, cable, H, tops, season, assets, scene, Batch })
   await breathe()
