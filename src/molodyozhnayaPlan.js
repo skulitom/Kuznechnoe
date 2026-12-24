@@ -5,7 +5,7 @@
 // against the view of July 2022, because the camera of 2019 was tilted there. Heights of trees,
 // the depth of the hedges and the bars on the sports ground are estimates.
 import { covers, patch as bounded } from './patches.js'
-import { run, streetLine } from './streetLine.js'
+import { run, streetLine, turnIn, turnOut } from './streetLine.js'
 
 export const molodyozhnaya = 'Молодёжная улица'
 export const roadWidth = 6.1
@@ -26,27 +26,32 @@ export const puddles = [[7.4, -.9, 1.3, .55], [16.2, 1.1, 1.7, .62], [23.1, .5, 
 const edge = half + .1
 // Kerbs turn into the drives. The apron of the sports ground and the drives stay open.
 export const kerbs = [
-  [[52.5, -6], [53, -5.1], [54.2, -4.3], [56.4, -3.6], [60, -3.25], ...run(63, 124, -edge), [126.4, -3.4], [128, -4.2], [129, -5.4]],
+  [[57.6, -4.95], [54.6, -4.28], [53, -3.92], [52.6, -3.65], [53.1, -3.37], [54.8, -3.2], ...run(57, 124, -edge), [126.4, -3.4], [128, -4.2], [129, -5.4]],
   [[140.6, -5.2], [141.2, -4], [142.6, -3.3], ...run(145, 168, -edge), [170.4, -3.5], [172, -4.6], [172.9, -6.6]],
-  [[184.4, -6.9], [184.9, -4.9], [186, -3.6], ...run(188, 222, -edge), [225, -3.5], [227.7, -4.4]],
-  [[50.6, 5.2], [51.3, 4.2], [53, 3.6], [56, 3.2], ...run(58.5, 89.6, edge), [91.2, 3.5], [92.1, 4.6], [92.4, 6]],
-  [[100.4, 6], [100.7, 4.4], [101.7, 3.5], ...run(104, 133, edge), [134.6, 3.6], [135.6, 4.7], [136, 6.2]],
-  [[141.6, 6.2], [141.9, 4.7], [142.9, 3.6], ...run(145, 173, edge), [175.6, 3.2]],
-  [[186.6, 7.2], [186.9, 5], [188, 3.6], ...run(190.4, 220, edge), [223.6, 3.4], [226, 4.2], [227.1, 5.1]],
+  [[184.4, -6.8], [184.9, -4.9], [186, -3.6], ...run(188, 222, -edge), [225, -3.5], [227.7, -4.4]],
+  [[48.6, 6], [49.3, 4.9], [50.4, 3.9], [51.6, 3.35], ...run(53.2, 89, edge), [91, 3.5], [91.9, 4.6], [92.2, 6]],
+  [[98.3, 6], [98.6, 4.5], [99.6, 3.55], ...run(102, 133.2, edge), [135.1, 3.55], [136.2, 4.6], [136.6, 6.2]],
+  [[142.9, 6.2], [143.2, 4.7], [144.2, 3.6], ...run(146.4, 173, edge), [175.6, 3.2]],
+  [[185.4, 6.6], [185.6, 5.1], [186.3, 4.1], [187.3, 3.45], ...run(188.6, 222, edge), [225.7, 3.2], [227.3, 3.5], [228.7, 4.5]],
+]
+// The school drive on the west side is asphalt between its kerbs, the other mouths are dirt.
+export const schoolMouth = [turnOut(kerbs[1]), turnIn(kerbs[2])]
+export const dirtMouths = [
+  [turnOut(kerbs[0]), turnIn(kerbs[1])], [turnIn(kerbs[4]), turnOut(kerbs[3])], [turnIn(kerbs[5]), turnOut(kerbs[4])],
 ]
 
-// Asphalt pavement along the houses, with gaps at the dirt drives, and behind the railing on
+// Asphalt pavement along the houses, open at the dirt drives, and behind the railing on
 // the side of the school.
 export const pavements = [
-  { from: 51, to: 91.6, off: 4.05, wide: 1.65 },
-  { from: 101.2, to: 135, off: 4.05, wide: 1.65 },
-  { from: 142, to: 177.4, off: 4.05, wide: 1.65 },
-  { from: 182.6, to: 227.6, off: -4.3, wide: 1.5 },
+  { from: 48.6, to: 91.2, off: 4.05, wide: 1.65 },
+  { from: 99.4, to: 135.4, off: 4.05, wide: 1.65 },
+  { from: 143.4, to: 181.2, off: 4.05, wide: 1.65 },
+  { from: 185.6, to: 227.6, off: -4.3, wide: 1.5 },
 ]
 // Galvanised panels between the kerb and the pavement.
 export const railings = [
-  { from: 109.6, to: 117.6, off: 3.4 }, { from: 119, to: 131, off: 3.4 }, { from: 142.8, to: 174.8, off: 3.4 },
-  { from: 184.6, to: 222.6, off: -3.5 },
+  { from: 109.6, to: 117.6, off: 3.4 }, { from: 119, to: 131, off: 3.4 }, { from: 144.8, to: 174.8, off: 3.4 },
+  { from: 186.6, to: 222.6, off: -3.5 },
 ]
 export const railPanel = 2, railHigh = 1.02
 export const zebras = [{ s: 179, long: 3.6 }, { s: 225.2, long: 3.6 }]
@@ -69,7 +74,7 @@ export const signs = [
   { s: 163.4, off: 5.3, faces: 'south', top: 2.95, plates: [['cushion', 2.6, .72]] },
   { s: 169, off: 5.6, faces: 'south', top: 3.1, plates: [['forty', 2.74, .66], ['near150', 2.18, .64]] },
   { s: 175.8, off: 5.3, faces: 'south', top: 3.28, paired: true, plates: [['brightCrossing', 2.8, .98]] },
-  { s: 184.6, off: -5.5, faces: 'north', top: 3.28, paired: true, plates: [['brightCrossing', 2.8, .98]] },
+  { s: 185.2, off: -5.5, faces: 'north', top: 3.28, paired: true, plates: [['brightCrossing', 2.8, .98]] },
   { s: 180.5, off: -7.1, faces: 'east', top: 2.8, plates: [['closed', 2.46, .66]] },
   { s: 188.3, off: -5.6, faces: 'north', top: 3.1, plates: [['forty', 2.74, .66], ['near150', 2.18, .64]] },
   { s: 223.2, off: -5.5, faces: 'north', top: 3.2, paired: true, plates: [['crossing', 2.86, .72]] },
@@ -109,7 +114,7 @@ export const gapPath = line([[92.6, -3], [93.5, -5.4], [95, -8.6], [96.6, -11.4]
 // The old sports ground, its gravel apron, and the last of the asphalt laid across that.
 export const playground = [[989.4, -267.5], [999.3, -292.4], [976.6, -301.4], [966.6, -276.6]]
 const side = (i, t) => { const a = playground[i], b = playground[(i + 1) % 4]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] }
-export const apron = [spot(134.2, -2.6).slice(0, 2), [1002.6, -301.2], [995.6, -299.6], [989.4, -298.2]]
+export const apron = [spot(134.8, -2.6).slice(0, 2), spot(134.8, -5.4).slice(0, 2), [1002.6, -301.2], [995.6, -299.6], [989.4, -298.2]]
 export const patch = [[1004.4, -302.4], [1002, -306], [994, -303], [996.9, -299.7]]
 // Dark mesh three metres high, with a way in from the apron and another from the street.
 export const mesh = [[side(0, .13), side(0, 1), side(1, .24)], [side(1, .4), side(1, 1)], [side(3, 0), side(3, .93)]]
@@ -157,6 +162,7 @@ export const onMeadow = (x, z) => x > 940 && x < 1013 && z > -362 && z < -303 &&
 const near = (x, z) => x > 936 && x < 1056 && z > -396 && z < -172
 const court = area([[991.6, -264.8], [1001.8, -293], [976, -303.4], [964, -275.2]])
 const yard = area([[1017, -348.5], [1022, -368], [1024.6, -384.4], [986, -397.2], [981, -372], [984.6, -354.4], [1002, -349.4]])
+const forecourt = area([...schoolMouth[0], ...[...schoolMouth[1]].reverse()].map(([s, off]) => spot(s, off).slice(0, 2)))
 const paved = area([[1011.4, -307.6], [1009.2, -295.4], [1004, -293.6], [994.4, -292.4], [986.4, -297.4], [992, -304], [1002, -306.6]])
 
 // Everything that stands beside the street is placed here, so the surveyed crowns are left out.
@@ -174,7 +180,7 @@ export function inHedge(x, z) {
 // No grass on what is paved or worn bare, nor on the sports ground.
 export function trodden(x, z) {
   if (!near(x, z)) return false
-  if (inside(paved, x, z) || inside(sports, x, z)) return true
+  if (inside(paved, x, z) || inside(sports, x, z) || inside(forecourt, x, z)) return true
   const [s, off] = along(x, z)
   return Math.abs(off) < half + .25 && s > 0 || pavements.some((p) => s > p.from - .2 && s < p.to + .2 && Math.abs(off - p.off) < p.wide / 2 + .1)
 }

@@ -733,8 +733,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       continue
     }
     if (gagarinaRoad(line, name, w, { strip, asphalt, roads })) continue
-    if (pionerskayaRoad(line, name, w, { strip, asphalt, roads, footway })) continue
-    if (molodyozhnayaRoad(line, name, w, { strip, asphalt, roads, footway, H })) continue
+    if (pionerskayaRoad(line, name, w, { strip, asphalt, roads, footway, H })) continue
+    if (molodyozhnayaRoad(line, name, w, { strip, asphalt, gravel, roads, footway, H })) continue
     if (zelyonayaRoad(line, name, w, { strip, gravel, footway, boulder })) continue
     if (zaozyornayaRoad(line, name, w, { strip, gravel, footway, asphalt, boulder })) continue
     if (ladozhskayaRoad(line, name, w, { strip, asphalt, gravel })) continue

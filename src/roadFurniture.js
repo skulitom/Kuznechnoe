@@ -128,6 +128,12 @@ export function zebraBars({ s, long }, half, { spot, solid, H }) {
     paving(solid, bar, .112, white, H)
   }
 }
+// The paving of a mouth from the road inwards, between its left and its right side as seen when
+// turning in.
+export function spread(batch, [left, right], lift, tone, { spot, H }) {
+  const colour = new Color(tone), at = (p) => { const [x, z] = spot(...p); return [x, z, x / 5.3, z / 5.3] }
+  for (let i = 1; i < left.length; i++) paving(batch, [left[i - 1], right[i - 1], right[i], left[i]].map(at), lift, colour, H)
+}
 // A flat irregular blot on the ground: mud, a puddle or bare earth.
 export function blot(batch, [s, off, long, wide], lift, tone, { spot, H }) {
   const rim = Array.from({ length: 11 }, (_, k) => {

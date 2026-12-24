@@ -2,9 +2,9 @@ import { Color } from 'three'
 import { addCrown, dandelion } from './treePlacement.js'
 import { kerbLayer } from './kerbstones.js'
 import { paving } from './paving.js'
-import { blot, roadFurniture, zebraBars } from './roadFurniture.js'
+import { blot, roadFurniture, spread, zebraBars } from './roadFurniture.js'
 import {
-  molodyozhnaya, roadWidth, half, streetLength, spot, beside, asphaltFrom, puddles, kerbs, pavements, railings, railPanel, zebras,
+  molodyozhnaya, roadWidth, half, streetLength, spot, beside, asphaltFrom, puddles, kerbs, schoolMouth, dirtMouths, pavements, railings, railPanel, zebras,
   bump, lamps, topped, poplars, thicket, willow, hedge, roses, gapPath, playground, apron as gravelApron, patch, mesh, slats, meshHigh,
   bars, swing, bin, meadow, trails, rocks, meadowTrees, greenhouse, plotFence, gate, wicket, gateHigh, schoolFence, fenceHigh, driveLamp,
   onMeadow, trodden,
@@ -15,7 +15,7 @@ const replaced = new Set(['986.1,-217.3', '1044.2,-396.7', '1030.3,-340.2', '104
 
 // The road with its paint, the pavements, the sports ground and the trails over the meadow.
 // Returns true when it has laid this line of the map.
-export function molodyozhnayaRoad(points, name, w, { strip, asphalt, roads, footway, H }) {
+export function molodyozhnayaRoad(points, name, w, { strip, asphalt, gravel, roads, footway, H }) {
   if (w === 1.55 && replaced.has(points[0].join())) return true
   if (name !== molodyozhnaya) return false
   // Mud and gravel by No. 8, with two ruts worn below the crown.
@@ -28,11 +28,8 @@ export function molodyozhnayaRoad(points, name, w, { strip, asphalt, roads, foot
 
   strip(roads, beside(asphaltFrom, streetLength, 0), roadWidth + .5, .05, 0xaaa08c)
   strip(asphalt, beside(asphaltFrom, streetLength, 0), roadWidth, .087, 0x98938c)
-  // The corner with Yubileynaya and the mouths of the drives.
-  strip(asphalt, beside(asphaltFrom, 53, 0), roadWidth + 3, .084, 0x98938c)
-  strip(asphalt, [spot(177.6, -2.6), spot(177.4, -5), spot(177.2, -7.6)].map((p) => p.slice(0, 2)), 8.6, .085, 0x95908a)
-  strip(asphalt, [spot(181.6, 2.6), spot(181.9, 5.2), spot(182.4, 8)].map((p) => p.slice(0, 2)), 6.6, .085, 0x95908a)
-  for (const s of [96.4, 138.8]) strip(roads, [spot(s, 2.7), spot(s, 6.4)].map((p) => p.slice(0, 2)), 5.2, .056, 0xa99c86)
+  spread(asphalt, schoolMouth, .084, 0x98938c, { spot, H })
+  for (const sides of dirtMouths) spread(gravel, sides, .048, 0xa99c86, { spot, H })
   for (const { from, to, off, wide } of pavements) {
     strip(roads, beside(from, to, off), wide + .3, .046, 0xa79d89)
     strip(asphalt, beside(from, to, off), wide, .068, 0x8f8b85)

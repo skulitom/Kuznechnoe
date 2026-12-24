@@ -2,7 +2,7 @@
 // 29 August 2019. Positions are [s, off]: metres along the mapped centre line from the school,
 // and metres to its right (south) when walking away from the school. They come from bearings
 // in one to three of eight views and are good to about a metre. Tree heights are estimates.
-import { run, streetLine } from './streetLine.js'
+import { run, streetLine, turnIn, turnOut } from './streetLine.js'
 
 export const pionerskaya = 'Пионерская улица'
 export const roadWidth = 6.7
@@ -21,10 +21,15 @@ const edge = half + 0.1
 export const kerbs = [
   [[37.4, -9.2], [37.9, -6.9], [39.2, -5], [41.2, -3.95], ...run(44, 108, -edge)],
   [[116.6, -4.9], [118.2, -3.8], ...run(120.6, 126, -edge), [128.2, -3.9], [129.6, -5.1], [130.4, -6.9], [130.8, -9.2]],
-  [[143.4, -9.8], [145.2, -7.7], [148, -6], [151.6, -4.7], [155, -4.1], [156.6, -4.9], [157.1, -6.6], [157.2, -8.6]],
-  [[163, -9], [163.2, -6.5], [164.3, -4.6], [166.4, -3.7], ...run(169, 238, -edge)],
-  [[5.4, 6.4], [5.9, 4.6], [7.4, 3.6], ...run(10, 109.6, edge)],
-  [[133.4, 6.6], [134.4, 8.2], [134.7, 10.6]],
+  [[143.4, -9.8], [145.2, -7.7], [148, -6], [151.6, -4.7], [154.4, -3.75], [155.6, -3.72], [156.5, -4.35], [157.2, -5.35], [157.5, -6.6], [157.65, -8.6]],
+  [[161.9, -9], [161.75, -6.7], [161.95, -5.45], [162.6, -4.4], [163.65, -3.72], ...run(165, 238, -edge)],
+  [[4.71, 4.85], [6.2, 3.8], [7.9, 3.5], ...run(10, 109.6, edge)],
+  [[135.5, 4.35], [136.2, 5.35], [136.45, 6.7], [136.42, 9.4]],
+]
+// The asphalt mouth of Ladozhskaya between two of them, narrowing to the lane.
+export const mouthSides = [
+  [...turnOut(kerbs[1], 4), [133.2, -11.6], [134.8, -14]],
+  [...turnIn(kerbs[2].slice(0, 5), 4), [142, -12], [141.4, -14]],
 ]
 
 // Ladozhskaya opens between the kerbs on both sides of it: where its asphalt starts and ends
@@ -47,7 +52,7 @@ export function trodden(x, z) {
 
 // Low galvanised panels between the kerb and the footpath to the school.
 export const fence = { from: 8, to: 110, off: 3.86, panel: 2, high: 1.02 }
-export const footpath = { from: 5.5, to: 111, off: 5.25, wide: 3.3 }
+export const footpath = { from: 3.4, to: 111, off: 5.25, wide: 3.3 }
 // From the end of the asphalt it goes on as gravel and runs out into the shoulder.
 export const gravelPath = [[110.6, 5.3], [114.6, 5.2], [119, 4.9], [123.6, 4.6], [128, 4.7]]
 // Feet have worn another line through the grass on the way to the bend. It passes the lamps
