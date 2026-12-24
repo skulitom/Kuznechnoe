@@ -749,9 +749,12 @@ export function residences({
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetUnits: -4,
   })
+  // Panes lie a centimetre in front of their frames, which are boxes: the same bias as those.
   const windows = glazing.finish(scene, atlas.texture, {
+    polygonOffset: true,
+    polygonOffsetUnits: -3,
     emissive: white,
     emissiveMap: atlas.texture,
     emissiveIntensity: 0.27,

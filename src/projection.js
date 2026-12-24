@@ -80,6 +80,9 @@ export function panels(scene, texture) {
         emissive: 0xffffff,
         emissiveMap: texture,
         emissiveIntensity: 0.32,
+        // The photographs lie millimetres in front of a wall or of trim, so they carry the bias of the boxes.
+        polygonOffset: true,
+        polygonOffsetUnits: -3,
       }),
     )
     if (litPanels.length) mesh.material.userData.homeWindows = 'photo'
