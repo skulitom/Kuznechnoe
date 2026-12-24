@@ -112,6 +112,29 @@ export function swifts(roofs) {
   return out
 }
 
+// Whether a spot is under a roof, or as close to a wall as a bird would not go.
+export function underRoof(buildings, margin = .7) {
+  const grid = new Map(), cell = v => floor(v / 24)
+  for (const [, ring] of buildings) {
+    const xs = ring.map(p => p[0]), zs = ring.map(p => p[1])
+    for (let i = cell(Math.min(...xs) - margin); i <= cell(Math.max(...xs) + margin); i++) for (let j = cell(Math.min(...zs) - margin); j <= cell(Math.max(...zs) + margin); j++) {
+      const key = i * 4096 + j
+      if (!grid.has(key)) grid.set(key, [])
+      grid.get(key).push(ring)
+    }
+  }
+  return (x, z) => !!grid.get(cell(x) * 4096 + cell(z))?.some(ring => {
+    let within = false
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [a, b] = ring[j], [c, d] = ring[i], u = c - a, v = d - b
+      const t = Math.max(0, min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1)))
+      if (hypot(a + t * u - x, b + t * v - z) < margin) return true
+      if (b > z !== d > z && x < a + (z - b) / v * u) within = !within
+    }
+    return within
+  })
+}
+
 // Birds on the ground: at most one flock in each square of this size.
 export const block = 38
 const habits = [

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { periods, skies } from '../src/conditions.js'
-import { birdIds, birds, crew, crumbs, cranePair, groundFlock, gulls, inWedge, isAbout, swifts, waterFlocks, wedge } from '../src/birdPlan.js'
+import { birdIds, birds, crew, crumbs, cranePair, groundFlock, gulls, inWedge, isAbout, swifts, underRoof, waterFlocks, wedge } from '../src/birdPlan.js'
 import { flocks, sight } from '../src/birds.js'
 import { birdGeometry, birdShapes, birdView } from '../src/birdView.js'
 import { calls } from '../src/farCalls.js'
@@ -85,6 +85,14 @@ test('everybody meets the same flocks on the ground, and not everywhere', () => 
   const pair = cranePair((x, z) => hypot(x + 400, z - 300) < 150 ? 1 : 0)
   assert.ok(pair && hypot(pair.x + 400, pair.z - 300) < 130)
   assert.equal(cranePair(() => 0), null)
+})
+
+test('no bird stands inside a house', () => {
+  const roofed = underRoof([['a', [[0, 0], [30, 0], [30, 10], [10, 10], [10, 30], [0, 30]]]])
+  assert.ok(roofed(5, 5) && roofed(5, 25) && roofed(25, 5) && roofed(30.4, 5))
+  assert.ok(!roofed(20, 20) && !roofed(32, 5) && !roofed(-2, 5) && !roofed(500, 500))
+  const real = underRoof(town.buildings)
+  assert.ok(town.buildings.filter(([, ring]) => ring.length > 3).every(([, ring]) => ring.every(([x, z]) => real(x, z))))
 })
 
 test('water birds stay on the water, the others on the ground', () => {

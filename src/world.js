@@ -98,7 +98,7 @@ import { thickets } from './thickets.js'
 import { grassSnakes } from './snakes.js'
 import { betweenHouses, flowerHeads } from './flowerHeads.js'
 import { insects as smallWings } from './insects.js'
-import { cranePair, gulls, swifts, waterFlocks } from './birdPlan.js'
+import { cranePair, gulls, swifts, underRoof, waterFlocks } from './birdPlan.js'
 import { flocks } from './birds.js'
 import { birdView } from './birdView.js'
 import { insectView } from './insectView.js'
@@ -643,9 +643,9 @@ export async function createWorld(canvas, townData, progress) {
   const showInsects = insectView(scene)
   // Birds keep to the lakes, the paths and the yards. In tall grass nobody would see them.
   const busy = houseDistance(data.buildings.filter(b => ['apartments', 'retail', 'commercial', 'train_station', 'kiosk', 'supermarket'].includes(b[2])))
-  const nearHouse = houseDistance(data.buildings), ringOf = [[9, 0], [-9, 0], [0, 9], [0, -9]]
+  const nearHouse = houseDistance(data.buildings), roofed = underRoof(data.buildings), ringOf = [[9, 0], [-9, 0], [0, 9], [0, -9]]
   function birdGround(x, z, bird) {
-    if (lakeAt(x, z) || streams.inside(x, z, .2) || railLines.blocked(x, z, null, .6)) return
+    if (roofed(x, z) || lakeAt(x, z) || streams.inside(x, z, .2) || railLines.blocked(x, z, null, .6)) return
     const kind = landKind(x, z), path = trodden.blocked(x, z, null, .1)
     if (kind === 5 || !path && bird !== 'crane' && fieldGround.lush(x, z) > .3) return
     if (ringOf.some(([a, b]) => lakeAt(x + a, z + b))) return 'shore'
