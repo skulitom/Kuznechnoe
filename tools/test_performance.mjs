@@ -2033,6 +2033,28 @@ test('answers about the hills are worked out a little at a time and never from a
   assert.ok(!horizon.hidden(box), 'the ground hides nothing from somebody under it')
 })
 
+test('the horizon is worked out only in the directions that are asked about', () => {
+  const read = new Set(), houses = [[0, -60], [60, 0], [0, 60], [-60, 0]].map(([x, z], i) => ({
+    ring: new Proxy([[x - 9, z - 9], [x + 9, z - 9], [x + 9, z + 9], [x - 9, z + 9]], { get(ring, key) { read.add(i); return ring[key] } }), top: 9,
+  }))
+  const horizon = ridgeHorizon(new Int16Array(201 ** 2), houses), eye = new T.Vector3(0, 2, 0), box = new T.Box3(new T.Vector3(-1, 0, -100), new T.Vector3(1, 2, -98))
+  horizon.update(eye)
+  read.clear()
+  assert.ok(horizon.hidden(box))
+  assert.deepEqual([...read], [0], 'only the house on the way there')
+  eye.x = 1.5
+  assert.ok(!horizon.update(eye))
+  read.clear()
+  let frames = 1
+  while (!horizon.update(eye)) frames++
+  assert.ok(frames < 9)
+  assert.deepEqual([...read], [0], 'beforehand the one that was asked about last')
+  assert.ok(horizon.hidden(box))
+  read.clear()
+  assert.ok(horizon.hidden(box.translate(new T.Vector3(0, 0, 198))))
+  assert.deepEqual([...read], [2], 'and any other as soon as somebody turns to it')
+})
+
 test('only the walking camera skips batches behind hills, including during shadow refresh', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .12, 6300)
   const sun = new T.DirectionalLight(), heights = new Int16Array(201 ** 2)
