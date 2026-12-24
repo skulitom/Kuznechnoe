@@ -83,7 +83,6 @@ import {
   Move3d,
   Images,
   Link,
-  ExternalLink,
   RotateCcw,
   Orbit,
   Scan,
@@ -170,7 +169,6 @@ import { atlas } from './atlas.js'
 import { mapGuide } from './mapGuide.js'
 import { english, toggleLanguage, t, tr, nameOf, labelOf, streetName } from './language.js'
 import { places } from './places.js'
-import { pondPanorama } from './forestPondPlan.js'
 import { sources, sphereViewer } from './photos.js'
 import { controlSheet } from './controls.js'
 import { learn, learned } from './hints.js'
@@ -380,78 +378,6 @@ function help() {
   closeMenus()
   dialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode }), 'controls')
 }
-const satellite = (coords) =>
-  'https://www.google.com/maps/@?api=1&map_action=map&center=' + coords + '&zoom=19&basemap=satellite'
-function street(coords, angle, tilt, panorama) {
-  const base = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + coords +
-    '&heading=' + angle + (panorama ? '&pano=' + panorama : '')
-  if (tilt == null) return base
-  // Maps takes horizontal field of view and positive pitch points up.
-  const horizontal =
-    (2 * Math.atan((Math.tan(((s.fov ?? 73) * Math.PI) / 360) * innerWidth) / innerHeight) * 180) / Math.PI
-  return (
-    base + '&pitch=' + ((-tilt * 180) / Math.PI).toFixed(1) + '&fov=' + clamp(horizontal, 10, 100).toFixed(1)
-  )
-}
-const refs = {
-  'radio-mast': [['61.1235341,29.8897478', 100.43, -3.85 * Math.PI / 180]],
-  'street-market': [['61.1239042,29.8838814', 150.02, -19.03 * Math.PI / 180]],
-  bathhouse: [['61.1249384,29.8781768', 303, -0.045]],
-  creek: [['61.122916,29.8668468', 280, 0.0665]],
-  town: [['61.12458,29.8802809', 188, 0.0248]],
-  yubileynaya: [['61.1246015,29.8800895', 292, -0.14]],
-  pionerskaya: [['61.126533,29.8794167', 309, -0.1]],
-  station: [['61.1155912,29.8710099', 66]],
-  crossing: [['61.1155912,29.8710099', 66]],
-}
-// In the courtyards Street View may snap to a different street.
-// Offer a dated photograph only while the camera faces the matching wall.
-const streetPhotos = [
-  [1041.66, -291.8, 340.5, 186310],
-  [1029.39, -255.23, 334.5, 186311],
-  [975.96, -225.63, 64.3, 186312],
-  [973.82, -225.13, 342.4, 186313],
-  [958.29, -176.02, 335, 186314],
-  [951.66, -163.71, 61.5, 186315],
-  [1173.12, -387.38, 47.5, 186309],
-  [959.78, 1078.37, 184.9, 186286],
-  [948.18, 1117.42, 178.6, 186285],
-  [927.02, 1127.32, 357.4, 186284],
-  [916.64, 1048.13, 284.5, 186283],
-  [687.66, 838, 283.8, 186282],
-  [784.12, 820.2, 196.1, 186258],
-  [1180.83, 102.72, 60.4, 186316],
-  [1188.92, 108.57, 322.7, 186318],
-  [887.96, -6.28, 86, 186319],
-  [860.56, -22.67, 72, 186302],
-  [977.52, 3.07, 67.2, 186303],
-  [969.43, -8.92, 340.4, 186304],
-  [1044.14, -93.72, 259.4, 186305],
-  [1050.75, -77.64, 337.1, 186306],
-  [989.26, -109.41, 77.7, 186307],
-  [1162.95, -48.49, 319.1, 186308],
-  [1235.75, 19.4, 310.8, 186263],
-  [1195.61, -139.44, 59, 186269],
-  [1337.7, -180.8, 278.3, 186270],
-  [1292.53, -174.08, 60.1, 186271],
-  [1195.53, -135.51, 154.8, 186264],
-  [1118.59, -129.03, 82, 186266],
-  [1298, -188.18, 168.7, 186260],
-  [-173.55, -233.55, 167, 186300],
-  [-90.88, -184.36, 79, 186278],
-  [-111.17, -217.87, 84.4, 186279],
-  [-115.32, -224.18, 8.3, 186280],
-  [-208.53, -344, 279.3, 186277],
-  [-355.03, -406.95, 1.7, 186281],
-  [160.33, 111.31, 63.6, 186301],
-  [176.35, 81.23, 352.6, 186273],
-  [135.93, 53.71, 66.7, 186274],
-  [-293.22, -368.21, 187.9, 186272],
-  [-348.57, -400.31, 112.2, 186275],
-  [-334.67, -415.64, 67.9, 186276],
-  [42.38, -188.8, 108, 186317],
-  [1245.91, -260.5, 143, 186259],
-]
 function gallery(p, i = 0) {
   const id = p.photos[i],
     many = p.photos.length > 1,
@@ -1933,43 +1859,14 @@ function updateWalkInfo() {
   else name = streetName(address) || t('Kuznechnoe')
   const addressLabel = el('address')
   if (addressLabel.textContent !== name) addressLabel.textContent = name
-  const link = el('compare')
-  const bearing = round(((((-s.yaw * 180) / Math.PI) % 360) + 360) % 360)
-  const ref = streetPhotos.find(
-    ([x, z, b]) => Math.hypot(x - s.x, z - s.z) < 8 && Math.cos(((b - bearing) * Math.PI) / 180) > 0.866,
-  )
-  // The nearest panorama can be on a different street at the rink and upper bend.
-  const overhead =
-    atStadium ||
-    atPond ||
-    (s.x > 1330 && s.x < 1455 && s.z > 23 && s.z < 204) ||
-    (s.x > 1222 && s.x <= 1330 && s.z > 159 && s.z < 366) ||
-    Math.hypot(s.x - 104.8, s.z + 74) < 37 ||
-    (s.x > 665 && s.x < 930 && s.z > -104 && s.z < 51) ||
-    address === 'Центральная улица' ||
-    (s.x > -381 && s.x < -192 && s.z > -570 && s.z < -242) ||
-    (s.x >= -192 && s.x < -18 && s.z < -89 && s.z > -292) ||
-    (s.z < -308 && s.z > -493 && Math.abs(s.x - 0.74 * s.z - 173) < 26)
-  const label = t(ref ? 'Photo · 2020' : overhead ? 'Satellite map' : 'Street View') + ' '
-  if (link.firstChild.nodeValue !== label) link.firstChild.nodeValue = label
-  const href = ref
-    ? 'https://xn--d1aqfbaa1ao.xn--p1ai/photo/' + ref[3] + '/'
-    : overhead
-      ? satellite(lat + ',' + lon)
-      : street(lat + ',' + lon, bearing, s.pitch, pondPanorama(s.x, s.z))
-  if (link.getAttribute('href') !== href) link.href = href
 }
 function dock() {
   if (s.mode === 'walk') {
     bar.className = 'walkInfo glass'
-    // On a touchscreen the bar is a small label. Tap it for the two links.
+    // On a touchscreen the bar is a small label. Tap it for the walk link.
     const tag = finePointer() ? 'div' : 'button'
     bar.innerHTML =
-      `<${tag} id="where"${finePointer() ? '' : ' aria-expanded="false"'}><b id="address"></b><small id="geo">${finePointer() ? t('Click the view to look around') : ''}</small></${tag}><a class="pill" target="_blank" rel="noopener" id="compare">` +
-      t('Street View') +
-      ' ' +
-      icon(ExternalLink, 14) +
-      '</a>' +
+      `<${tag} id="where"${finePointer() ? '' : ' aria-expanded="false"'}><b id="address"></b><small id="geo">${finePointer() ? t('Click the view to look around') : ''}</small></${tag}>` +
       btn('copySpot', Link, location.protocol === 'file:' ? 'Copy coordinates' : 'Copy walk link', 'round')
     updateWalkInfo()
     if (!finePointer()) el('where').onclick = () =>
@@ -2065,7 +1962,6 @@ function dock() {
 }
 function detail(p) {
   const nearby = p.nearby && places.find((place) => place.id === p.nearby)
-  const ref = refs[p.id]?.[0]
   bar.className = 'detail glass'
   bar.innerHTML = `<button id="photo" aria-label="${tr('Увеличить картинку', 'Enlarge picture')} · ${nameOf(p)}">
     <img src="${photoURL(p.photos[0])}" alt="${nameOf(p)}">${icon(Scan, 17)}</button>
@@ -2074,7 +1970,6 @@ function detail(p) {
     <button id="walkHere" class="accent pill">${icon(Footprints, 16)}${t('Walk here')}</button>
     ${p.id === 'station' ? `<button class="pill" id="railMapButton">${icon(TrainFront, 16)}${tr('Схема электрички', 'Rail map')}</button>` : ''}
     ${p.otherWalk ? '<button id="otherWalk" class="pill">' + icon(Camera, 16) + tr(p.otherWalk.ru, p.otherWalk.en) + '</button>' : ''}
-    ${ref ? `<a class="pill" href="${street(...ref)}" target="_blank" rel="noopener">${t('Street View')} ${icon(ExternalLink, 14)}</a>` : ''}
     ${p.lookout ? '<button class="pill" id="lookout">' + icon(Camera, 16) + tr('Вид из окна', 'Window view') + '</button>' : ''}
     ${p.stop ? '<button class="pill" id="join">' + icon(Route, 15) + tr('Маршрут', 'Route') + '</button>' : ''}
     ${nearby ? '<button id="nearby" class="pill">' + icon(nearby.icon, 16) + labelOf(nearby) + '</button>' : ''}
