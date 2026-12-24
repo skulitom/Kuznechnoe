@@ -142,7 +142,7 @@ export function bathhouse({
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   for (const s of [-1, 1]) {
     cap(9.255, s * 5.865, 4.27, 8.84, high)
-    box(7.176, 25.71, s * 5.865, 0.137, 2.02, 8.84, 0x615d58)
+    box(7.176, 25.71, s * 5.865, 0.137, 2.02, 8.86, 0x615d58)
     for (let row = 0; row < 6; row++) {
       let v = 1.456
       const y = middle + 0.034 + 0.246 * row

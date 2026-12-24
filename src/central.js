@@ -73,17 +73,17 @@ export function centralYards({
     const tan = [0x69685b, 0x7c726b, 0x675b4e, 0x858478, 0x7b645a][i % 5]
     const paint = garage ? [0x327771, 0x78635a, 0x67777d, 0xa14237, 0x73736a, 0x596567][i % 6] : 0x5e5144
     const h = 2.47 + 0.087 * Math.sin(i * 6.81)
-    box(0, h / 2 - 0.61, 0, 3.46, h + 1.22, 5.73, tan)
+    box(0, h / 2 - 0.61, 0, 3.41, h + 1.22, 5.68, tan)
     box(0, h - 0.084, 0, 3.51, 0.166, 5.91, 0x49453f)
     const edge = (u, v) => local(u, h + 0.066 - v * 0.016, v)
     cover(edge(-1.766, -3.065), edge(1.766, -3.065), edge(-1.766, 3.065), garage ? 0xa6a49c : 0x594e49)
     for (const v of [-2.873, 2.873]) {
       stone.face(
         [
-          local(-1.724, -0.6, v),
-          local(1.724, -0.6, v),
-          local(1.724, h - 0.17, v),
-          local(-1.724, h - 0.17, v),
+          local(-1.737, -0.6, v),
+          local(1.737, -0.6, v),
+          local(1.737, h - 0.17, v),
+          local(-1.737, h - 0.17, v),
         ],
         i % 4 === 0 ? 0xd8d2bf : 0xe4e0da,
         [0, 0, 0.739, 0, 0.739, 1, 0, 1],
@@ -94,7 +94,7 @@ export function centralYards({
     for (const side of [-1, 1]) {
       const corner = (v, y) => local(side * 1.737, y, v)
       stone.face(
-        [corner(-2.865, -0.5), corner(2.865, -0.5), corner(2.865, h - 0.152), corner(-2.865, h - 0.152)],
+        [corner(-2.873, -0.5), corner(2.873, -0.5), corner(2.873, h - 0.152), corner(-2.873, h - 0.152)],
         i % 3 === 1 ? 0xb4a795 : 0xbcb9af,
         [0, 0, 1.223, 0, 1.223, 1, 0, 1],
       )
