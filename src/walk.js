@@ -86,6 +86,7 @@ import { inTicketOffice, ticketBlocked, ticketCeiling, hallLevel, chairs } from 
 import { wingId } from './novostroyekPlan.js'
 import { stairBay, inStairs, flatInterior, flatRoom, stairLocal, stairStep, stairBlocked, stairFloor, stairCeiling, stairFromHeight, rise as stairRise } from './stairPlan.js'
 import { findGrip, handReach, pullUp } from './roofWalk.js'
+import { climber } from './climb.js'
 import { clamp } from './landscape.js'
 import { hikeBlocked } from './hikePlan.js'
 import { openGround } from './outskirts.js'
@@ -147,11 +148,16 @@ const slipping = 0.4, recovery = 0.8
 const pushing = { crouch: 0.6, walk: 0.9, run: 1.5 }
 // The highest step that the runners of a sled still get over.
 const sledStep = 0.3
+// Rock that rises this much within a hand's breadth of the body is a wall, and from this slope on
+// nothing stands on it.
+const girth = 0.26, wallRise = 0.62, sheer = 2.4
 
 // The world adds what only it knows: the height of the ice on a stream and how
 // thick the bushes are, from 0 in the open to 1 in the middle of one. `tread` tells how the
-// ground under the walker gives way, see tread.js.
-export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath, tread, chance = Math.random } = {}) {
+// ground under the walker gives way, see tread.js. `rock` has the faces that can be climbed: where
+// there are any, `near(x, z)`, the faces themselves in a box, how wet they are, and `tell(kind)`
+// for what happens to the hands and boots on them.
+export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath, tread, rock, chance = Math.random } = {}) {
   const cell = (v) => Math.floor(v / 64)
   const grid = new Map()
   // Plans can supply a bare wall footprint, a height above the local
@@ -593,6 +599,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // The share of the usual pace, how deep standing feet have settled, the extra depth of a
   // landing, and the time since a sole shot away with the side it went to.
   let share = 1, mire = 0, landed = 0, slipAge = -1, slipSide = 1
+  // Hands on rock: the way to a wall that a leap goes for, the time since the leap or since the
+  // last look for a hold, how long the walker has been pushing against a wall, and how steep the
+  // rock is that they walk up.
+  // `flung` keeps the way of a leap or a push off the wall until the next landing.
+  let leapt = null, looked = 0, pressed = 0, clutch = 0, incline = 0, flung = false
   const felt = () => s.x === feltX && s.z === feltZ && s.season === feltSeason && s.weather === feltWeather
   // The slope of the land itself. Benches and steps are no slope.
   const land = (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? -Infinity)
@@ -629,7 +640,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   function reset() {
     stop()
-    s.seat = s.seatMotion = s.hang = null
+    s.seat = s.seatMotion = s.hang = s.climb = leapt = null
+    s.arms = 1
+    pressed = clutch = incline = 0
+    flung = false
     s.crouch = s.jump = vy = stride = 0
     s.sink = mire = landed = 0
     share = 1
@@ -756,7 +770,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     })
   }
   function seatAction(other) {
-    if (grip || s.hang || vy || s.onShoulders) return
+    if (grip || s.hang || s.climb || vy || s.onShoulders) return
     if (Number.isFinite(roofY)) return findSeat(seats.filter(row => row.roof), s, (x, z) => roof.height(x, z), (x, z) => !Number.isFinite(roof.height(x, z)), other)
     if (hasStation && aboard(s.x, s.z)) return trainSeat(s, other)
     let rows = rests ? seats.concat(rests(s.x, s.z)) : seats
@@ -839,7 +853,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     return true
   }
   function barAction(other) {
-    if (!bars.length || grip || vy || s.onShoulders || Number.isFinite(roofY)) return
+    if (!bars.length || grip || s.climb || vy || s.onShoulders || Number.isFinite(roofY)) return
     return findBar(bars, s, surface, other)
   }
   function hangOn(hang) {
@@ -871,16 +885,183 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     vx = vz = vy = 0
     reach = -Infinity
   }
+  // The highest place to stand over a point, not counting what is above y.
+  function standAt(x, z, y) {
+    const base = supportSurface(x, z), top = roof?.height(x, z, false, y) ?? -Infinity
+    return Math.max(base <= y ? base : -Infinity, top)
+  }
+  const hands = rock && climber({ faces: rock.faces, floorAt: standAt, wet: rock.wet, cold: () => s.season === 3 ? 1 : 0, chance, reduced })
+  const tell = (kind, limb) => rock.tell?.(kind, limb)
+  // Up over an edge, to a place where both feet fit.
+  function mount(x, z, feet, over) {
+    if (obstacle(over.x, over.z, true, over.top + .1) || waterAt(over.x, over.z)) return false
+    stop()
+    vy = 0
+    s.climb = leapt = null
+    reach = roofY = -Infinity
+    grip = { x, z, feet, dx: over.x - x, dz: over.z - z, top: over.top, clearance: over.top + .08, time: 0,
+      duration: .38 + .3 * Math.max(0, over.top - feet), rock: true }
+    tell('over')
+    return true
+  }
+  // Take hold of the wall in this direction, or go straight over a low one.
+  function grab(dx, dz, cost = 0) {
+    const feet = surface(s.x, s.z) + s.jump, c = hands.begin(s.x, feet, s.z, dx, dz)
+    if (typeof c === 'string') {
+      const over = c === 'far' && pressed && s.jump && hands.edge()
+      if (over && over.top - feet > .3) return mount(s.x, s.z, feet, over)
+      if (c === 'smooth') s.smooth = 1.5
+      return false
+    }
+    stop()
+    vy = s.sink = mire = landed = 0
+    s.flip = earlyJump = clutch = pressed = 0
+    s.onShoulders = flung = false
+    reach = roofY = -Infinity
+    leapt = null
+    s.climb = c
+    s.arms = Math.max(0, s.arms - cost)
+    tell('grab')
+    return true
+  }
+  // Away from the wall, and down.
+  function release(push = .9) {
+    const { nx, nz, vv } = s.climb
+    s.climb = leapt = null
+    flung = true
+    vx = nx * push
+    vz = nz * push
+    vy = Math.min(0, vv)
+    reach = -Infinity
+  }
+  // From hold to hold, or off the wall towards wherever the walker looks.
+  function leap() {
+    const c = s.climb, facing = Math.cos(s.yaw - Math.atan2(c.nx, c.nz))
+    if (facing < -.2) {
+      release(0)
+      vx = -Math.sin(s.yaw) * 4.4
+      vz = -Math.cos(s.yaw) * 4.4
+      vy = 4.6
+      return tell('off')
+    }
+    if (!(c.lift > .3) && !(Math.abs(c.side) > .3)) return release()
+    if (s.arms < .12) return tell('weak')
+    const l = Math.hypot(c.side, Math.max(0, c.lift)), side = c.side / l, lift = Math.max(0, c.lift) / l
+    release(0)
+    vx = c.nz * side * 3.1 + c.nx * .35
+    vz = -c.nx * side * 3.1 + c.nz * .35
+    vy = 3.4 + 2.6 * lift
+    s.arms -= .12
+    leapt = { dx: -c.nx, dz: -c.nz, age: 0 }
+    tell('leap')
+  }
+  // Along the wall, up and down.
+  function clamber(dt, right, back, run, crouch) {
+    const c = s.climb
+    if (crouch) {
+      release()
+      return true
+    }
+    // Left and right as the climber sees them, also when looking back over a shoulder.
+    const along = Math.cos(s.yaw - Math.atan2(c.nx, c.nz))
+    if (Math.abs(along) > .2) c.mirror = along < 0 ? -1 : 1
+    c.side = right * (c.mirror ?? 1)
+    c.lift = -back
+    const going = Math.hypot(right, back) > .1
+    while (dt > 0) {
+      const t = Math.min(1 / 60, dt)
+      dt -= t
+      const event = hands.advance(c, t, c.side, c.lift, run, s.arms)
+      s.x = c.x
+      s.z = c.z
+      s.yaw += c.turning
+      s.crouch *= Math.exp(-14 * t)
+      if (s.crouch < .01) s.crouch = 0
+      s.jump = Math.max(0, c.y - surface(c.x, c.z))
+      s.arms = clamp(s.arms - hands.strain(c, going, run) * t, 0, 1)
+      if (c.caught) tell(c.caught.hand ? 'hold' : 'foot', c.caught)
+      if (event?.over && mount(c.x, c.z, c.y, event.over)) break
+      if (event?.stand) {
+        const top = roof?.height(c.x, c.z, false, c.y + .3) ?? -Infinity
+        s.climb = null
+        s.jump = 0
+        if (top > supportSurface(c.x, c.z) + .02) roofY = top
+        break
+      }
+      if (event?.off) {
+        release()
+        break
+      }
+      if (event?.slip) {
+        s.arms = Math.max(0, s.arms - .07)
+        tell('slip')
+      }
+      if (!s.arms) {
+        release(1.2)
+        tell('fall')
+        break
+      }
+    }
+    updateWater(surface(s.x, s.z))
+    return true
+  }
+  // An edge ahead with a wall below it that hands can hold: gives back the first moment of the climb
+  // down, face to the rock. The search is only repeated after a step or a turn.
+  let edgeX, edgeZ, edgeYaw, below
+  function edgeBelow() {
+    if (!hands || grip || s.climb || s.seat || s.hang || s.jump || vy || s.onShoulders || s.swimming) return
+    if (Math.hypot(s.x - edgeX, s.z - edgeZ) < .06 && Math.abs(s.yaw - edgeYaw) < .05) return below
+    edgeX = s.x
+    edgeZ = s.z
+    edgeYaw = s.yaw
+    below = undefined
+    if (!rock.near(s.x, s.z) && !Number.isFinite(roofY)) return
+    const dx = -Math.sin(s.yaw), dz = -Math.cos(s.yaw)
+    for (let d = .15, y = surface(s.x, s.z); d < 1.5; d += .15) {
+      const x = s.x + dx * d, z = s.z + dz * d
+      if (obstacle(x, z, true, y + .2)) return
+      if (standAt(x + dx * .45, z + dz * .45, y + .4) > y - 1.5) {
+        y = standAt(x, z, y + .4)
+        continue
+      }
+      for (const down of [1.15, 1.45, 1.8]) {
+        const c = hands.begin(x + dx * .4, y - down, z + dz * .4, -dx, -dz, { far: 1.9, front: 1.4, from: .3, to: down - .15, slab: 1.1 })
+        // Onto a ledge it is only a step.
+        if (typeof c !== 'string' && standAt(c.x, c.z, c.y + .9) < c.y - .1) return below = c
+      }
+      return
+    }
+  }
+  function climbDown() {
+    const c = edgeBelow()
+    if (!c) return false
+    glide(.8, () => {
+      stop()
+      roofY = reach = -Infinity
+      s.x = c.x
+      s.z = c.z
+      s.yaw = Math.atan2(c.nx, c.nz)
+      s.climb = c
+      s.jump = Math.max(0, c.y - supportSurface(c.x, c.z))
+    })
+    tell('grab')
+    return true
+  }
   function jump() {
     if (s.seat) return toggleSeat()
     if (s.hang) return letGo()
+    if (s.climb) return leap()
     refreshWater()
     if (grip) return
     const friend = lift()
     if (friend) return climbOn(friend)
     if (s.swimming) return
     if (s.onShoulders || (!s.jump && !vy) || grace > 0) launch(surface(s.x, s.z) + s.jump)
-    else if (vy <= 0) queued = 0.15
+    else if (vy <= 0) {
+      queued = 0.15
+      // In a fall the hands reach for whatever goes by.
+      clutch = 0.35
+    }
   }
   // What stops a sled whose runners are at the height `y`, with somebody on it.
   function stopsSled(x, z, y) {
@@ -926,7 +1107,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     let changed = refreshWater()
     if (seasonChanged) {
       if (s.seat?.winter != null && s.seat.winter !== (s.season === 3)) toggleSeat()
-      if (grip && !Number.isFinite(roof.height(grip.x + grip.dx, grip.z + grip.dz))) grip = null
+      if (grip && !grip.rock && !Number.isFinite(roof.height(grip.x + grip.dx, grip.z + grip.dz))) grip = null
       if (Number.isFinite(roofY) && !Number.isFinite(roof.height(s.x, s.z))) {
         s.jump += Math.max(0, roofY - baseSurface(s.x, s.z))
         roofY = -Infinity
@@ -953,6 +1134,13 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
       letGo()
     }
+    if (s.smooth) s.smooth = Math.max(0, s.smooth - dt)
+    if (s.climb) return clamber(dt, right, back, run, crouch)
+    if (s.arms < 1) {
+      // The arms recover quickly on firm ground.
+      if (!s.jump) s.arms = Math.min(1, s.arms + .3 * dt)
+      changed = true
+    }
     const friends = mates = walkers(others)
     const duck = crouch || plunge > 0
     if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset && settled() &&
@@ -970,6 +1158,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       grace = Math.max(0, grace - t)
       queued = Math.max(0, queued - t)
       plunge = Math.max(0, plunge - t)
+      clutch = Math.max(0, clutch - t)
       const target = crouch || plunge ? crouchDrop : 0
       const low = target > 0 || s.crouch > 0
       const stairs = hasStairs && !Number.isFinite(roofY) && inStairs(s.x, s.z)
@@ -993,7 +1182,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const left = low ? Math.sqrt(give.walk) : run ? give.run : give.walk
       share += (left * Math.max(give.hold < slick ? 0.3 : 0.5, 1 - uphill) * (1 - 3 * mire) - share) * (1 - Math.exp(-9 * t))
       if (Math.abs(share - 1) < 0.0001) share = 1
-      const usual = landSpeed * share
+      // Steep rock is taken with hands on the knees.
+      const usual = landSpeed * share / (1 + 1.25 * Math.max(0, incline - .75))
       const dryPace = usual + (Math.min(usual, low ? pushing.crouch : run ? pushing.run : pushing.walk) - usual) * thick
       const speed = dryPace + ((run ? 2.95 : 1.85) - dryPace) * s.immersion
       const targetX = axisX * speed, targetZ = axisZ * speed
@@ -1005,9 +1195,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const height = standingHeight - s.crouch
       const feet = ground + s.jump
       const peak = feet + Math.max(0, vy) ** 2 / (2 * gravity)
-      if (roof && !grip && !s.flip && !stairs && !(hasSun && inSunShop(s.x, s.z)) && !(hasGrocer && inGrocer(s.x, s.z)) && !underRoof(s.x, s.z) && Number.isFinite(reach) && !shortHop && vy <= 3 && vy >= -4.5) {
-        const speed = Math.hypot(targetX, targetZ)
-        const dx = speed ? targetX / speed : -sx, dz = speed ? targetZ / speed : -cx
+      const outside = !grip && !s.flip && !stairs && !(hasSun && inSunShop(s.x, s.z)) && !(hasGrocer && inGrocer(s.x, s.z)) && !underRoof(s.x, s.z)
+      const wish = Math.hypot(targetX, targetZ), dx = wish ? targetX / wish : -sx, dz = wish ? targetZ / wish : -cx
+      if (roof && outside && Number.isFinite(reach) && !shortHop && vy <= 3 && vy >= -4.5) {
         grip = findGrip(roof, s.x, s.z, dx, dz, feet, peak, (x, z, height) =>
           !obstacle(x, z, true, height) && !waterAt(x, z) && baseSurface(x, z) <= height)
         if (grip) {
@@ -1017,12 +1207,25 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           reach = roofY = -Infinity
         }
       }
+      looked += t
+      if (hands && outside && !grip && looked > 1 / 30) {
+        if (leapt) leapt.age += looked
+        looked = 0
+        // At the end of a leap, in a fall on demand, and in a jump or a long push against the rock.
+        const caught = leapt ? leapt.age > .2 && vy < 2.4 && grab(leapt.dx, leapt.dz) :
+          clutch && s.jump > .3 ? vy > -13 && grab(dx, dz, .05 + .055 * Math.max(0, -vy - 2)) :
+          wish && (Number.isFinite(reach) ? vy <= 3 && vy >= -4.5 && s.jump > .3 : pressed > (run ? .16 : .42)) && grab(dx, dz)
+        if (s.climb) return clamber(dt, right, back, run, crouch)
+        if (caught) continue
+        if (pressed > .42) pressed = .2
+      }
       if (grip) {
         const p = pullUp(grip, t)
         s.x = p.x
         s.z = p.z
         if (p.done) {
-          roofY = grip.top
+          // The top of a rock is ground like any other.
+          roofY = grip.rock && supportSurface(p.x, p.z) > grip.top - .06 ? -Infinity : grip.top
           grip = null
           footPhase = 0
           onFootfall?.(0, true)
@@ -1039,7 +1242,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         if (tread && !felt() && (rest || s.season !== feltSeason || s.weather !== feltWeather || !(Math.hypot(s.x - feltX, s.z - feltZ) < 0.15))) feel()
       }
       // Preserve the backward impulse, with enough air control to steer.
-      const blend = 1 - Math.exp(-t * (s.flip ? 1.3 : airborne ? 14 : s.swimming ? 6 : give.push))
+      const blend = 1 - Math.exp(-t * (s.flip || (flung && airborne) ? 1.3 : airborne ? 14 : s.swimming ? 6 : give.push))
       const steer = s.flip ? 0.4 : shortHop && (!run || low) ? 0.5 : 1
       // In the air only a jump from something slippery is hard to steer.
       const hold = icy ? scrape : airborne && give.hold >= slick ? Infinity : grips(Math.hypot(vx, vz)) * (slipAge >= 0 && slipAge < slipping ? 0.4 : 1)
@@ -1061,8 +1264,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (Math.abs(vx) < 0.001) vx = 0
       if (Math.abs(vz) < 0.001) vz = 0
 
-      const allowed = airborne ? 0.015 : stepHeight
-      let next = ground, pull = 0, nextRoof = roofY
+      const allowed = airborne ? 0.015 : stepHeight, fromX = s.x, fromZ = s.z
+      let next = ground, pull = 0, nextRoof = roofY, slope = 0, wall = false
       // Test both axes against the same starting height. Keep sliding
       // along walls without assisting through a solid.
       function move(x, z, pushing) {
@@ -1083,7 +1286,15 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         const base = supportSurface(x, z)
         const support = y <= feet + allowed && y > base ? y : -Infinity
         const top = Math.max(base, support)
-        const rise = top - feet
+        let rise = top - feet
+        // The shoulders keep off a wall of rock, and off the bulge over the feet.
+        if (rock && !Number.isFinite(support) && rock.near(x, z)) {
+          const k = girth / Math.hypot(x - s.x, z - s.z)
+          const ahead = supportSurface(x + (x - s.x) * k, z + (z - s.z) * k)
+          if (ahead > feet + wallRise) rise = Math.max(rise, ahead - feet)
+          else slope = Math.max(slope, (ahead - top) / girth)
+          wall ||= pushing && rise > wallRise
+        }
         if (rise > allowed) {
           // Jumping from right against a low seat would otherwise carry
           // the player well past it. Sprint retains the full jump arc.
@@ -1096,7 +1307,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
             // A rail above a raised platform can be well above the normal
             // step assist from the downhill side. Only extend a real jump
             // to a known handhold, never to arbitrary steep terrain.
-            const ledge = top <= reach && rise <= 0.8
+            const ledge = feet + rise <= reach && rise <= 0.8
             const rail = !ledge && !shortHop && rise <= handReach && top === landingHeight(x, z)
             if (ledge || rail) pull = Math.max(pull, rise)
           }
@@ -1139,8 +1350,16 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         if (vz && !move(s.x, s.z + vz * t, vz * targetZ > 0) && !risingFlip) vz = 0
       }
 
+      if (hands) {
+        incline += (slope - incline) * (1 - Math.exp(-10 * t))
+        if (incline < .01) incline = 0
+        // Only head-on. Along a wall the walker goes on.
+        pressed = wall && Math.hypot(vx, vz) < .4 * wish ? pressed + t : Math.max(0, pressed - 3 * t)
+      }
       const drop = ground - next
-      if (!airborne && drop <= stepHeight) {
+      // Over the edge of a rock the boots lose it at once, at any pace.
+      const off = drop > .06 && rock?.near(s.x, s.z) && drop > .03 + 1.7 * Math.hypot(s.x - fromX, s.z - fromZ)
+      if (!airborne && !off && drop <= stepHeight) {
         if (Math.abs(drop) > 0.065) stepOffset = clamp(stepOffset + drop, -0.36, 0.36)
       } else {
         if (!airborne) grace = 0.12
@@ -1205,6 +1424,18 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         s.onShoulders = false
         s.flip = earlyJump = 0
       }
+      // Nobody stands on rock as steep as this. The body slides on, and every knock takes some speed.
+      if (hands && !s.jump && !s.onShoulders && !Number.isFinite(roofY)) {
+        const down = fallLine(s.x, s.z)
+        if (down) {
+          if (vy < -3) tell('scrape')
+          s.jump = .012
+          vy = Math.min(.62 * vy, -1.4)
+          vx = down.x * 1.2
+          vz = down.z * 1.2
+          reach = -Infinity
+        }
+      }
       // The last fractional substep can stop just short of a diagonal
       // rail. Keep the climbing pose through that one physics tick.
       if (!s.jump || s.onShoulders || (!right && !back) || vy < -gravity / 120) pulling = false
@@ -1216,6 +1447,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         if (queued) launch(ground + s.jump)
       } else if (!s.jump) {
         s.flip = earlyJump = 0
+        flung = false
+        leapt = null
         // Blocked velocity components have already been zeroed by move().
         // Count only distance travelled on the ground, even with head bob off.
         const pace = Math.hypot(vx, vz)
@@ -1259,6 +1492,21 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     return true
   }
+  // The way down from a place in the middle of a steep face. An edge or a ledge has level rock on
+  // one side, and boots hold there.
+  let faceX, faceZ, face = null
+  function fallLine(x, z) {
+    if (x === faceX && z === faceZ) return face
+    faceX = x
+    faceZ = z
+    face = null
+    if (!rock.near(x, z)) return null
+    const d = .1, dx = supportSurface(x - d, z) - supportSurface(x + d, z), dz = supportSurface(x, z - d) - supportSurface(x, z + d), l = Math.hypot(dx, dz)
+    if (l < 2 * d * sheer) return null
+    const here = supportSurface(x, z), nx = dx / l, nz = dz / l
+    if (here - supportSurface(x + nx * d, z + nz * d) > d * sheer && supportSurface(x - nx * d, z - nz * d) - here > d * sheer) face = { x: nx, z: nz }
+    return face
+  }
   // On something slippery a sole can shoot away as the weight comes on it: often in a run or
   // a landing, seldom at a walk and never in careful low steps.
   function slip(pace, risk, low) {
@@ -1291,6 +1539,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   reset()
   return {
     start, beside, standOnRoof, reset, jump, lift, step, stop, surface, refreshWater, seatAction, toggleSeat, barAction, useBar, openWindow, stepTo, scale,
+    edgeBelow, climbDown,
     rest: seat => toggleSeat(undefined, seat),
     // A sled under the player goes by the same walls, steps and roofs.
     sled: { stops: stopsSled, carry: carrySled, level: (x, z) => Math.max(supportSurface(x, z), Number.isFinite(roofY) ? roof?.height(x, z) ?? -Infinity : -Infinity), thick: (x, z) => Number.isFinite(roofY) ? 0 : brush(x, z, 0),
@@ -1355,11 +1604,17 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       return false
     },
     waterAt,
-    get climbing() { return !!grip || pulling || !!s.hang },
+    get climbing() { return !!grip || pulling || !!s.hang || !!s.climb },
     // Carried along by the ice, or down a wet stone, with both feet still.
     get sliding() { return sliding },
     // How the view tips while a sole shoots away.
     kick() {
+      if (s.climb && !reduced) {
+        const { sway, slipped } = s.climb, jerk = Math.max(0, slipped - 1) / .4
+        // Tired arms begin to shake.
+        const shake = Math.max(0, .3 - s.arms) * .02
+        return { pitch: -.03 * jerk + shake * Math.sin(s.climb.age * 47), roll: -.014 * sway + .03 * jerk + shake * Math.sin(s.climb.age * 39) }
+      }
       const tip = reduced ? 0 : stumble()
       return tip ? { pitch: -0.035 * tip, roll: 0.06 * slipSide * tip } : null
     },

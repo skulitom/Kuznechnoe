@@ -10,6 +10,7 @@ let material
 function outcropMaterial(season, assets) {
   if (material) return material
   material = new T.MeshLambertMaterial()
+  material.userData.rock = true
   material.onBeforeCompile = (s) => {
     minerals(s, assets)
     s.uniforms.season = season

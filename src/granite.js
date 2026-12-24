@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { boundInstances } from './spatialBatches.js'
+import { natural, quarried } from './cragField.js'
 
 // Shared between cut faces, loose blocks and the natural ground. Project
 // in metres so the grain continues around a corner without a UV seam.
@@ -295,6 +296,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
   // plain copies inside the same ring: centre x and z, then the radius.
   const zone = { value: new T.Vector3() }
   const mat = new T.MeshLambertMaterial(), plain = new T.MeshLambertMaterial(), chips = new T.MeshLambertMaterial()
+  for (const m of [mat, plain, chips]) m.userData.rock = true
   const surface = (near, far) => (s) => {
     minerals(s, assets)
     s.uniforms.season = season
@@ -361,6 +363,8 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
       '#include <begin_vertex>', `float kind=instanceColor.b; vec3 transformed=${pick('position')};`)
   }
   const footings = shapes.map(({ near }) => footing(near))
+  // Counts the searches, so that a stone in several squares is found once in each.
+  let visit = 0
   const groups = new Map(),
     bins = new Map(),
     rubble = new Map()
@@ -541,7 +545,6 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     return mesh
   })
   const tint = new T.Color()
-  let visit = 0
   function focus(x, z) {
     if (Math.hypot(x - zone.value.x, z - zone.value.y) < 9 && zone.value.z) return
     zone.value.set(x, z, detail)
@@ -607,6 +610,26 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     return ground
   }
   floor.near = (x, z) => bins.has(key(x, z))
+  // The same triangles for hands, see climb.js.
+  floor.faces = (x0, y0, z0, x1, y1, z1, add) => {
+    visit++
+    const c = new Float64Array(9)
+    for (let i = Math.floor(x0 / 12); i <= Math.floor(x1 / 12); i++) for (let j = Math.floor(z0 / 12); j <= Math.floor(z1 / 12); j++)
+      for (const rock of bins.get(i * 1024 + j) ?? []) {
+        if (rock.seen === visit || rock.flat) continue
+        rock.seen = visit
+        const e = rock.matrix.elements, reach = rock.r + Math.hypot(e[8], e[10])
+        if (e[12] + reach < x0 || e[12] - reach > x1 || e[14] + reach < z0 || e[14] - reach > z1) continue
+        if (e[13] + e[5] + Math.abs(e[1]) + Math.abs(e[9]) < y0 || e[13] - 1.85 * e[5] - Math.abs(e[1]) - Math.abs(e[9]) > y1) continue
+        const v = shapes[rock.shape].near.attributes.position.array
+        for (let k = 0; k < v.length; k += 9) {
+          for (let n = 0; n < 9; n += 3) for (let m = 0; m < 3; m++) c[n + m] = e[m] * v[k + n] + e[4 + m] * v[k + n + 1] + e[8 + m] * v[k + n + 2] + e[12 + m]
+          if (Math.min(c[0], c[3], c[6]) > x1 || Math.max(c[0], c[3], c[6]) < x0 || Math.min(c[1], c[4], c[7]) > y1 ||
+              Math.max(c[1], c[4], c[7]) < y0 || Math.min(c[2], c[5], c[8]) > z1 || Math.max(c[2], c[5], c[8]) < z0) continue
+          add(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], rock.cut ? quarried : natural)
+        }
+      }
+  }
   floor.focus = focus
   floor.close = close
   // Reject distant debris before Three builds and sorts the render list.

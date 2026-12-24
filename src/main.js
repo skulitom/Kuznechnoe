@@ -8,7 +8,7 @@ import { palPlay } from './pals.js'
 import { heavyPlay } from './heavy.js'
 import { angelPlay } from './angels.js'
 import { footing, softGround } from './footing.js'
-import { treadOf } from './tread.js'
+import { treadOf, wetnessOf } from './tread.js'
 import { onRink } from './centralPlan.js'
 import { choose } from './offers.js'
 import { fishPlay } from './fishing.js'
@@ -2843,6 +2843,8 @@ function navigate() {
       const fast = keys.has('shift') || keys.has('swimFast') || keys.has('stickRun')
       const duck = ctrlHeld() || keys.has('c') || (keys.has('touchCrouch') && friends.others.length > 0)
       if (s.hold) [x, z] = heavy.steer(x, z)
+      // Hands need the faces of whatever stands close by.
+      world.surfaces.prepareNear(s.x, s.z)
       // On a sled they steer, push and brake.
       if (sledding?.active) {
         if (sledding.drive(dt, x, z)) {
@@ -2896,8 +2898,10 @@ async function start() {
   }
   trip = journey(data.route)
   const underfoot = footing(data)
+  const water = { s, shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }
   player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature,
-    tread: treadOf({ s, underfoot, stand: () => player.stand(), shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }),
+    tread: treadOf({ ...water, underfoot, stand: () => player.stand() }),
+    rock: world && { ...world.nature.rock, wet: wetnessOf(water) },
     blocked: (x, z) => !!heavy?.blocks(x, z) || !!world?.animals.blocks(x, z) })
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
@@ -3324,6 +3328,8 @@ async function start() {
               // How the ground gives way: the share of the usual pace, the depth of the boots and the hold.
               tread: { ...player.tread, depth: s.sink, sliding: player.sliding },
               climbing: player.climbing,
+              rock: s.climb ? { height: s.jump, hold: s.climb.hold, foot: s.climb.foot, lean: s.climb.lean, stuck: s.climb.stuck } : null,
+              arms: s.arms,
               onRoof: player.onRoof,
               flashlight: s.flashlight,
               nature: ambience.status(),

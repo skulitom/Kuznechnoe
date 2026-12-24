@@ -12,7 +12,7 @@ const V = (...p) => new T.Vector3(...p)
 // hold the ledges when the worker has already shaped them.
 export function shoreRock(scene, { lakes, H, raw, season, overcast, assets, plants, shapes = [] }) {
   const rock = plan(lakes)
-  if (!rock) return { sites: [], level: (x, z, y) => y, clearing: () => false }
+  if (!rock) return { sites: [], level: (x, z, y) => y, faces() {}, clearing: () => false }
   const clearing = (x, z, margin) => shoreClearing(rock, x, z, margin)
   const sites = shoreSites(raw, lakes), levels = sites.map((site, i) => outcrop(scene, site, H, season, assets, shapes[i]))
   const level = (x, z, base) => levels.reduce((y, up) => up(x, z, y), base)
@@ -83,5 +83,5 @@ export function shoreRock(scene, { lakes, H, raw, season, overcast, assets, plan
     if (h > 0.3) plants.grass.push(x, y - 0.03, z, h)
     else plants.meadow.push(x, y - 0.02, z, h)
   }
-  return { level, sites, clearing }
+  return { level, sites, faces: (...box) => levels.forEach(level => level.faces(...box)), clearing }
 }

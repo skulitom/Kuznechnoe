@@ -1,7 +1,7 @@
 // Quarry benches and natural cliffs, traced from the survey by tools/crags.py.
 // Each face is split into upright columns between joints. This module only holds
 // positions and heights, so walking and the tests need no graphics.
-export const capDepth = 8.3
+const capDepth = 8.3
 const { hypot, min, max, floor: whole, abs } = Math
 
 function numbers(seed) {
@@ -61,7 +61,7 @@ export function cragPlan(crags = [], H, blocked = () => false) {
       const lean = (cut ? 0.15 : 0.1) + 0.07 * rand()
       const bend = before ? abs(tx * before.tz - tz * before.tx) : 0
       const column = {
-        cut, bald: kind < 0, x, z, tx, tz, nx: -tz, nz: tx, top, foot: top - rise, rise, out, lean, order, slope: dip,
+        index: columns.length, cut, bald: kind < 0, x, z, tx, tz, nx: -tz, nz: tx, top, foot: top - rise, rise, out, lean, order, slope: dip,
         half: w / 2 + 0.05 + bend * (out + 1) * 0.6, s: m, w,
         reach: out + lean * rise + 0.35, back: H(x + tz * capDepth, z - tx * capDepth),
         crown: (rand() - 0.42) * (cut ? 0.34 : 0.62),
@@ -124,6 +124,36 @@ export function cragPlan(crags = [], H, blocked = () => false) {
       if (d > -capDepth && d < c.reach) use(c, d, u)
     }
   }
+  // The turf or bare rock on top, as far as the lip.
+  function crest(x, z) {
+    let y = -Infinity
+    find(x, z, (c, d, u) => { if (d < c.out - 0.25) y = max(y, browAt(c, d, u)) })
+    return y
+  }
+  // Every column with rock in a box, once each. Chipped fronts bulge a little past the plan.
+  const seen = new Uint32Array(columns.length)
+  let visit = 0
+  function around(x0, z0, x1, z1, use) {
+    visit++
+    for (let i = whole((x0 - 1.4) / 12); i <= whole((x1 + 1.4) / 12); i++)
+      for (let j = whole((z0 - 1.4) / 12); j <= whole((z1 + 1.4) / 12); j++)
+        for (const c of bins.get(i * 1024 + j) ?? []) if (seen[c.index] !== visit) {
+          seen[c.index] = visit
+          use(c)
+        }
+  }
+  // Rows of the drawn brow from the lip back, as distances out from the line of the face.
+  const rows = (c) => [c.out - 0.22, c.out - 0.62, c.out - 1.5, -3.4, -5.8, -capDepth]
+  // The strip between this column and the one before it, and what is left at either end: six
+  // corners for each ring across it, with how far they lie behind the lip.
+  function strip(c) {
+    const prior = c.before && hypot(c.before.x - c.x, c.before.z - c.z) < 9 ? c.before : null
+    const ring = (p, u) => rows(p).map((d, j) =>
+      [p.x + p.tx * u + p.nx * d, brow(p, d) - (j === 5 ? 0.16 : 0), p.z + p.tz * u + p.nz * d, d])
+    const rings = [ring(prior ?? c, prior ? 0 : -c.half), ring(c, 0)]
+    if (!prior || columns[c.index + 1]?.before !== c) rings.push(ring(c, c.half))
+    return { rings, of: [prior ?? c, c, c] }
+  }
   function level(x, z, ground) {
     let y = ground
     find(x, z, (c, d, u) => {
@@ -141,5 +171,5 @@ export function cragPlan(crags = [], H, blocked = () => false) {
     find(x, z, (c, d) => { hit ||= d > -1.6 })
     return hit
   }
-  return { columns, fallen, level, bare, brow, near: (x, z) => bins.has(key(x, z)) }
+  return { columns, fallen, level, crest, bare, brow, around, strip, near: (x, z) => bins.has(key(x, z)) }
 }

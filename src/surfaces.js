@@ -1,9 +1,10 @@
-import { DoubleSide, Matrix4 } from 'three'
+import { DoubleSide, Matrix4, Vector3 } from 'three'
 
 // Paint has to land on the wall you see, not on the simplified outline used
 // for walking. Search the triangles of everything that is fixed in place.
 const faces = 64
 const fields = 22 // corners, their normals, the face normal, kind
+export { fields as faceFields }
 const twoSided = 1, unpainted = 2
 const still = new Matrix4()
 const span = 64
@@ -40,22 +41,51 @@ export function surfaces(scene) {
   // Doors, trains, cats and people have a transform of their own. They stop
   // the spray, but paint would stay behind in the air when they move.
   const known = new Map(), shared = new WeakMap(), moving = new Set()
-  let work = null, ready = false, local = null
-  const m = new Matrix4()
+  // What has been found but not measured yet, with the middle of it and how far it reaches.
+  const later = new Map()
+  let work = null, ready = false, local = null, listed = false, round = null
+  const m = new Matrix4(), middle = new Vector3()
 
-  function* measure() {
-    const found = []
+  function list() {
+    listed = true
     // Hidden things too, which the scene otherwise leaves for later.
     scene.updateMatrixWorld(true)
     scene.traverse(o => {
-      if (!o.isMesh || known.has(o) || moving.has(o)) return
+      if (!o.isMesh || known.has(o) || moving.has(o) || later.has(o)) return
       const fixed = o.matrixWorld.equals(still)
-      if (!fixed && roomy(o) && !held(o)) return found.push(o)
+      if (!fixed && roomy(o) && !held(o)) return later.set(o, null)
       if (!solid(o)) return
-      if (fixed) found.push(o)
+      if (fixed) later.set(o, null)
       else if (!o.isInstancedMesh && !held(o)) moving.add(o)
     })
+  }
+  function extent(mesh) {
+    const owner = mesh.isInstancedMesh ? mesh : mesh.geometry
+    if (!owner.boundingSphere) owner.computeBoundingSphere()
+    const { center, radius } = owner.boundingSphere
+    middle.copy(center).applyMatrix4(mesh.matrixWorld)
+    return { x: middle.x, z: middle.z, r: radius * mesh.matrixWorld.getMaxScaleOnAxis() }
+  }
+  // Everything, or only what reaches into a circle.
+  function* measure(circle) {
     let done = 0
+    if (!listed) {
+      list()
+      yield
+    }
+    const found = []
+    for (const [mesh, known] of later) {
+      if (circle) {
+        const at = known ?? extent(mesh)
+        if (!known) {
+          later.set(mesh, at)
+          if (++done % 400 === 0) yield
+        }
+        if (Math.hypot(at.x - circle.x, at.z - circle.z) > at.r + circle.r) continue
+      }
+      found.push(mesh)
+    }
+    done = 0
     for (const mesh of found) {
       const g = mesh.geometry, p = g.attributes.position.array, index = faceList(g)
       const place = mesh.matrixWorld.equals(still) ? null : mesh.matrixWorld.clone()
@@ -106,6 +136,7 @@ export function surfaces(scene) {
         if (box[b + 3 + k] > all[3 + k]) all[3 + k] = box[b + 3 + k]
       }
       known.set(mesh, { box, all, index, place, shape })
+      later.delete(mesh)
       local = null
       if ((done += box.length / 60) > 6000) {
         done = 0
@@ -117,14 +148,31 @@ export function surfaces(scene) {
   // in hand. Rooms furnished later join on the next pass.
   function prepare(ms = 3) {
     if (ready && !work) return true
-    work ??= measure()
+    if (work?.circle) work = null
+    work ??= { steps: measure() }
+    return forward(ms) ? ready = true : ready
+  }
+  function forward(ms) {
     for (const end = performance.now() + ms; ;) {
-      if (work.next().done) {
+      if (work.steps.next().done) {
         work = null
-        return ready = true
+        return true
       }
-      if (performance.now() >= end) return ready
+      if (performance.now() >= end) return false
     }
+  }
+  // Hands only need what is close. That takes a moment, and more follows on the way.
+  function prepareNear(x, z, r = 32, ms = 2) {
+    if (ready || (work && !work.circle)) return prepare(ms)
+    if (!work && round && Math.hypot(x - round.x, z - round.z) < r / 2) return true
+    if (!work) {
+      const circle = { x, z, r }
+      work = { circle, steps: measure(circle) }
+    }
+    const { circle } = work
+    if (!forward(ms)) return false
+    round = circle
+    return true
   }
 
   // Checking the whole town takes a few milliseconds. Remember the blocks of
@@ -145,7 +193,8 @@ export function surfaces(scene) {
   }
 
   let out = new Float32Array(fields * 2048)
-  function collect(x0, y0, z0, x1, y1, z1) {
+  // `rocky` is false for whoever has the rock from elsewhere, see climbable.js.
+  function collect(x0, y0, z0, x1, y1, z1, rocky = true) {
     let n = 0
     const c = new Float32Array(9), v = [0, 0, 0]
     const apart = (a, i) => a[i] > x1 || a[i + 3] < x0 || a[i + 2] > z1 || a[i + 5] < z0 || a[i + 1] > y1 || a[i + 4] < y0
@@ -200,6 +249,7 @@ export function surfaces(scene) {
     for (const { mesh, box, index, blocks, place, shape } of neighbourhood(x0, z0, x1, z1)) {
       const g = shape ?? mesh.geometry, kind = (mesh.material.side === DoubleSide ? twoSided : 0) + (place ? unpainted : 0)
       let visible
+      if (!rocky && mesh.material.userData.rock) continue
       for (const b of blocks) {
         if (apart(box, b)) continue
         visible ??= shown(mesh)
@@ -244,9 +294,13 @@ export function surfaces(scene) {
     return { data: out.slice(0, n * fields), count: n }
   }
   return {
-    prepare, collect,
+    prepare, prepareNear, collect,
     // Look for furniture added since the last pass.
-    refresh() { if (ready) work ??= measure() },
+    refresh() {
+      listed = false
+      round = null
+      if (ready) work ??= { steps: measure() }
+    },
     get ready() { return ready },
     get size() { return known.size },
   }

@@ -70,6 +70,10 @@ export function dampness(y, shore, brook) {
   return max(shore ? near(shore.away, y - shore.level, 3.2) : 0, brook ? near(brook.dist - brook.width, y - brook.level, 1.6) : 0)
 }
 
+// How wet a rock is at a place, for hands and boots.
+export const wetnessOf = ({ s, shore = () => null, brook = () => null }) => (x, y, z) =>
+  max(raining(s.weather) ? 1 : s.weather === 'mist' ? .35 : 0, dampness(y, shore(x, z), brook(x, z)))
+
 // What the walker of `s` stands on right now. `stand` comes from the walker itself.
 export const treadOf = ({ s, underfoot, stand, shore = () => null, brook = () => null }) => () => {
   if (flooring(s)) return firm

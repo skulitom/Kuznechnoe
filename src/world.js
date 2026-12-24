@@ -127,6 +127,8 @@ import { hillPaths, hillRock } from './lookout.js'
 import { ridgeDetails } from './ridges.js'
 import { cragPlan } from './cragPlan.js'
 import { cragMeshes } from './crags.js'
+import { cragField } from './cragField.js'
+import { climbable } from './climbable.js'
 import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { asset, binary } from './assets.js'
@@ -387,7 +389,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   await rest()
   const banked = await ground.banks()
-  const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
+  const { level: ridges, faces: bankFaces, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
   const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof } = await town(
     scene,
     data,
@@ -426,7 +428,11 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const churchBrow = outcrop(scene, browSite, cliffTop, season, assets, browShape)
   const lovers = loversRock(scene, H, cliffTop, season, overcast, assets, plants, loversShapes)
   const lakeRock = shoreRock(scene, { lakes: data.lakes, H: streams.shoreHeight, raw: H, season, overcast, assets, plants, shapes: await ground.shore() })
-  const cragLevel = (x, z, ground) => lakeRock.level(x, z, lovers.level(x, z, churchBrow(x, z, crags.level(x, z, ground))))
+  // The town is built on the plain steps of the plan, as the worker knows no others. Once it stands,
+  // boots get the ledges as they are drawn.
+  const cliffRock = cragField(crags, cliffs.blocks)
+  let steps = crags
+  const cragLevel = (x, z, ground) => lakeRock.level(x, z, lovers.level(x, z, churchBrow(x, z, steps.level(x, z, ground))))
   // The water beside a stone, from a lake or a brook.
   const { shore } = waterField(data.lakes)
   const waterline = (x, z) => {
@@ -1111,6 +1117,16 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     forgetViews()
     renderer.shadowMap.needsUpdate = true
   })
+  steps = cliffRock
+  const seen = surfaces(scene)
+  // Bedrock on a grid of its own, on top of the ground.
+  const bedrock = [browSite, ...lovers.sites, ...lakeRock.sites, hillRock, schoolSite].map(site => site.box)
+  const rock = climbable([cliffRock, rockFloor, {
+    near: (x, z) => bedrock.some(([west, north, east, south]) => x > west && x < east && z > north && z < south),
+    faces(...box) {
+      for (const { faces } of [churchBrow, lovers, lakeRock, { faces: bankFaces }]) faces(...box)
+    },
+  }], seen)
   return {
     cats,
     snakes,
@@ -1128,7 +1144,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r), lowBerries(x, z, r)),
     woods,
     hearthSpot,
-    surfaces: surfaces(scene),
+    surfaces: seen,
     sheets: groundSheets(scene),
     data,
     addVisitor,
@@ -1141,6 +1157,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
         lying.solid(x, z, visit)
       },
       rests: lying.seats,
+      rock,
       brook: streams.nearest,
       beneath(x, z) {
         const level = soil(x, z), found = lying.beneath(x, z, level)

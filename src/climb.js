@@ -1,0 +1,458 @@
+import { clamp } from './landscape.js'
+import { natural, quarried, turf } from './cragField.js'
+
+// Climbing with hands and feet. Nothing here knows about cliffs, boulders or balconies. It gets
+// the faces that are drawn near the climber and looks for ledges, edges and cracks in them, as a
+// climber would. The body only goes where the hands find something to hold.
+const { abs, atan, atan2, ceil, cos, exp, floor: whole, hypot, max, min, round, sin, sqrt } = Math
+const ease = (a, b, v) => {
+  const t = clamp((v - a) / (b - a), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
+// What the climber sees of the wall in front: columns as wide as a hand and rows of 5 cm, from
+// below the boots to as high as an arm reaches. Each cell says how far out the wall stands there.
+const columns = 21, rows = 74, across = 0.1, up = 0.05, left = -1, low = -0.7
+const column = u => round((u - left) / across), row = v => round((v - low) / up)
+const none = -Infinity
+
+// How well bare rock holds where it has no edge at all. The granite of Kuznechnoye is coarse, with
+// crystals as big as a fingernail. Fresh faces in the quarry are smoother, and anything built has none.
+const rough = { [natural]: 0.3, [quarried]: 0.18, [turf]: 0.45 }
+// Below this there is nothing to hold.
+export const least = 0.12
+
+export function wallView(faces) {
+  const depth = new Float32Array(columns * rows), kinds = new Uint8Array(columns * rows), grip = new Float32Array(columns * rows)
+  let soup = new Float32Array(10 * 512), count = 0
+  // Where the view was taken from and which way the wall faces, as a level direction. `tx, tz`
+  // runs along the wall to the climber's right.
+  const at = { x: NaN, y: 0, z: 0, nx: 0, nz: 1, tx: 1, tz: 0 }
+  function add(ax, ay, az, bx, by, bz, cx, cy, cz, kind = 0) {
+    if (10 * (count + 1) > soup.length) {
+      const more = new Float32Array(2 * soup.length)
+      more.set(soup)
+      soup = more
+    }
+    const o = 10 * count++
+    soup[o] = ax - at.x; soup[o + 1] = ay - at.y; soup[o + 2] = az - at.z
+    soup[o + 3] = bx - at.x; soup[o + 4] = by - at.y; soup[o + 5] = bz - at.z
+    soup[o + 6] = cx - at.x; soup[o + 7] = cy - at.y; soup[o + 8] = cz - at.z
+    soup[o + 9] = kind
+  }
+  // Take in everything around a body whose soles are at y.
+  function gather(x, y, z) {
+    at.x = x
+    at.y = y
+    at.z = z
+    count = 0
+    faces(x - 1.7, y + low, z - 1.7, x + 1.7, y + low + rows * up, z + 1.7, add)
+  }
+  // Look at it along the wall's own direction. What stands further out than `front` is something else.
+  function draw(nx, nz, front) {
+    const l = hypot(nx, nz) || 1
+    nx = at.nx = nx / l
+    nz = at.nz = nz / l
+    const tx = at.tx = nz, tz = at.tz = -nx
+    depth.fill(none)
+    for (let o = 0; o < 10 * count; o += 10) {
+      const u0 = soup[o] * tx + soup[o + 2] * tz, v0 = soup[o + 1], w0 = soup[o] * nx + soup[o + 2] * nz
+      const u1 = soup[o + 3] * tx + soup[o + 5] * tz - u0, v1 = soup[o + 4] - v0, w1 = soup[o + 3] * nx + soup[o + 5] * nz - w0
+      const u2 = soup[o + 6] * tx + soup[o + 8] * tz - u0, v2 = soup[o + 7] - v0, w2 = soup[o + 6] * nx + soup[o + 8] * nz - w0
+      // Faces that look away are the back of something.
+      const area = u1 * v2 - u2 * v1
+      if (area < 1e-7) continue
+      const from = max(0, ceil((u0 + min(0, u1, u2) - left) / across)), to = min(columns - 1, whole((u0 + max(0, u1, u2) - left) / across))
+      const under = max(0, ceil((v0 + min(0, v1, v2) - low) / up)), over = min(rows - 1, whole((v0 + max(0, v1, v2) - low) / up))
+      for (let c = from; c <= to; c++) {
+        const u = left + c * across - u0
+        for (let r = under; r <= over; r++) {
+          const v = low + r * up - v0, a = (u * v2 - u2 * v) / area, b = (u1 * v - u * v1) / area
+          if (a < -1e-6 || b < -1e-6 || a + b > 1.000001) continue
+          const w = w0 + a * w1 + b * w2, k = c * rows + r
+          if (w > depth[k] && w <= front) {
+            depth[k] = w
+            kinds[k] = soup[o + 9]
+          }
+        }
+      }
+    }
+    judge()
+  }
+  // How well each place holds. Fingers pull on whatever steps back as it goes up. The side of a
+  // crack or a corner holds less, and bare rock depends on its grain.
+  function judge() {
+    for (let c = 0, k = 0; c < columns; c++) for (let r = 0; r < rows; r++, k++) {
+      const w = depth[k]
+      if (w === none) {
+        grip[k] = 0
+        continue
+      }
+      const above = r + 2 < rows ? max(depth[k + 1], depth[k + 2]) : w
+      const step = above === none ? 0.3 : w - above
+      let side = 0
+      if (c) side = depth[k - rows] === none ? 0.2 : abs(w - depth[k - rows])
+      if (c < columns - 1) side = max(side, depth[k + rows] === none ? 0.2 : abs(w - depth[k + rows]))
+      // The grain is not the same everywhere, but it stays with the rock.
+      const u = left + c * across, X = at.x + at.tx * u + at.nx * w, Y = at.y + low + r * up, Z = at.z + at.tz * u + at.nz * w
+      const bare = (rough[kinds[k]] ?? 0) * (1 + 0.45 * sin(X * 7.1 + Y * 3.3) * sin(Z * 6.7 - Y * 4.9))
+      grip[k] = max(bare, ease(0.015, 0.1, step), 0.6 * ease(0.06, 0.16, side))
+    }
+  }
+  return {
+    at, depth, grip, kinds, gather, draw,
+    out(u, v) {
+      const c = column(u), r = row(v)
+      return c < 0 || r < 0 || c >= columns || r >= rows ? none : depth[c * rows + r]
+    },
+    // How far out an upright body has to stand, so that nothing between two heights is inside it.
+    clear(u, from, to, radius) {
+      let need = none
+      const last = min(rows - 1, row(to))
+      for (let c = max(0, ceil((u - radius - left) / across)); c <= min(columns - 1, whole((u + radius - left) / across)); c++) {
+        const d = left + c * across - u, more = sqrt(max(0, radius * radius - d * d))
+        for (let r = max(0, row(from)); r <= last; r++) need = max(need, depth[c * rows + r] + more)
+      }
+      return need
+    },
+    // How far out the wall is on average between two heights, and how much of it there is.
+    mean(u, half, from, to) {
+      let sum = 0, found = 0, all = 0
+      for (let c = max(0, column(u - half)); c <= min(columns - 1, column(u + half)); c++)
+        for (let r = max(0, row(from)); r <= min(rows - 1, row(to)); r++, all++) if (depth[c * rows + r] !== none) {
+          sum += depth[c * rows + r]
+          found++
+        }
+      return { out: found ? sum / found : none, share: all ? found / all : 0 }
+    },
+    // How far the wall turns to the right of the way it is looked at. Past an outer corner it
+    // counts as falling back, so that the body goes round it.
+    turned(u, from, to) {
+      const first = max(0, column(u - 0.4)), last = min(columns - 1, column(u + 0.4))
+      let top = 0, bottom = 0
+      for (let r = max(0, row(from)); r <= min(rows - 1, row(to)); r += 2) {
+        let nearest = none, furthest = Infinity
+        for (let c = first; c <= last; c++) if (depth[c * rows + r] !== none) {
+          nearest = max(nearest, depth[c * rows + r])
+          furthest = min(furthest, depth[c * rows + r])
+        }
+        if (nearest === none) continue
+        const lost = max(furthest - 0.35, nearest - 0.7)
+        let n = 0, d = 0, w = 0, dd = 0, dw = 0
+        for (let c = first; c <= last; c++, n++) {
+          const a = left + c * across - u, b = max(depth[c * rows + r], lost)
+          d += a
+          w += b
+          dd += a * a
+          dw += a * b
+        }
+        top += dw - d * w / n
+        bottom += dd - d * d / n
+      }
+      return bottom ? -atan(top / bottom) : 0
+    },
+    // The highest face that looks up over a point, between two heights.
+    top(x, z, from, to) {
+      let y = none
+      const X = x - at.x, Z = z - at.z
+      for (let o = 0; o < 10 * count; o += 10) {
+        const a = soup[o + 3] - soup[o], b = soup[o + 5] - soup[o + 2], c = soup[o + 6] - soup[o], d = soup[o + 8] - soup[o + 2]
+        const det = a * d - b * c
+        if (det > -1e-7) continue
+        const px = X - soup[o], pz = Z - soup[o + 2], i = (px * d - pz * c) / det, j = (pz * a - px * b) / det
+        if (i < -1e-6 || j < -1e-6 || i + j > 1.000001) continue
+        const h = at.y + soup[o + 1] + i * (soup[o + 4] - soup[o + 1]) + j * (soup[o + 7] - soup[o + 1])
+        if (h >= from && h <= to && h > y) y = h
+      }
+      return y
+    },
+  }
+}
+
+// The build of whoever climbs, in metres: the height of the shoulders and the hips, how far a hand
+// or a boot gets from there, the room for the chest and how far the arms keep it off the wall.
+const shoulder = 1.44, hip = 0.88, arm = 0.86, leg = 0.98, chest = 0.3, straight = 0.18
+// Less steep than this it is walked up.
+export const walkable = 0.62
+
+// `floorAt(x, z, y)` is the highest place to stand there that is not above y. `wet` is 1 in rain or
+// by the water and `cold` is 1 in winter.
+export function climber({ faces, floorAt, wet = () => 0, cold = () => 0, chance = Math.random, reduced = false }) {
+  const view = wallView(faces), { at } = view
+  let owner = null
+
+  function look(c) {
+    const moved = hypot(c.x - at.x, c.y - at.y, c.z - at.z)
+    if (owner === c && moved < 0.28 && abs(c.turn) < 0.1) return
+    if (owner !== c || !(moved < 0.28)) gather(c)
+    view.draw(c.nx, c.nz, (c.x - at.x) * c.nx + (c.z - at.z) * c.nz + 0.55)
+    c.turn = 0
+    owner = c
+  }
+  const gather = c => view.gather(c.x, c.y, c.z)
+  const place = (u, v, w) => ({ x: at.x + at.tx * u + at.nx * w, y: at.y + v, z: at.z + at.tz * u + at.nz * w })
+  // Sweat, rain and ice take more from a rough wall than from a good edge.
+  const worth = (q, slip) => q * (1 - slip * (0.55 - 0.3 * q))
+
+  // The best place for a hand or a boot of a body at u, v and w that is on its way du, dv.
+  function find(limb, u, v, w, du, dv) {
+    const { side, hand } = limb, from = hand ? shoulder : hip, length = hand ? arm : leg
+    const wantU = u + side * (hand ? 0.24 : 0.16) + (hand ? 0.34 : 0.22) * du
+    const wantV = v + (hand ? 1.62 + (dv > 0 ? 0.5 : 0.4) * dv : 0.16 + (dv > 0 ? 0.36 : 0.12) * dv)
+    // The chest leans in over a slab.
+    const lean = clamp(w - view.out(u, v + 1.2) - 0.45, 0, 0.6), out = w - (hand ? lean : lean / 2)
+    let best = null, most = none
+    for (let c = max(0, column(wantU - 0.4)); c <= min(columns - 1, column(wantU + 0.4)); c++) {
+      const cu = left + c * across
+      // Hands and feet do not cross.
+      if ((cu - u) * side < -0.06) continue
+      for (let r = max(0, row(wantV - 0.42)); r <= min(rows - 1, row(wantV + 0.42)); r++) {
+        const k = c * rows + r, q = view.grip[k]
+        if (q < least) continue
+        const cv = low + r * up
+        if (hypot(cu - u - side * 0.18, cv - v - from, view.depth[k] - out + 0.1) > length) continue
+        const score = q - 0.95 * hypot(cu - wantU, cv - wantV)
+        if (score > most) {
+          most = score
+          best = k
+        }
+      }
+    }
+    if (best === null) return
+    const c = whole(best / rows), hu = left + c * across, hv = low + (best - c * rows) * up + up / 2
+    return { ...place(hu, hv, view.depth[best]), u: hu, v: hv, q: view.grip[best], kind: view.kinds[best] }
+  }
+  function send(limb, hold, time) {
+    limb.fx = limb.x
+    limb.fy = limb.y
+    limb.fz = limb.z
+    limb.x = hold.x
+    limb.y = hold.y
+    limb.z = hold.z
+    limb.q = hold.q
+    limb.kind = hold.kind
+    limb.t = 0
+    limb.time = time
+  }
+
+  // Take hold of a wall ahead, in the direction dx, dz. Gives back the climb, or a word on why not:
+  // 'far' without a wall, 'slope' where it can be walked up and 'smooth' without holds. The wall is
+  // looked for between two heights, from `front` ahead of the body to `far` behind that. Whoever
+  // comes down from above starts on rounder rock, up to a lean of `slab`.
+  function begin(x, y, z, dx, dz, { far = 0.95, front = 0.3, from = 0.9, to = 1.7, slab = walkable } = {}) {
+    const c = { x, y, z, nx: -dx, nz: -dz, turn: 0, vu: 0, vv: 0, lean: 0, hold: 0, foot: 0, stuck: 0, age: 0, slipped: 0, stood: false, sway: 0, caught: null }
+    owner = null
+    gather(c)
+    view.draw(-dx, -dz, front)
+    for (let pass = 0; pass < 2; pass++) {
+      const a = view.turned(0, from - 0.2, to + 0.1), s = sin(a), k = cos(a), { nx, nz } = at
+      if (abs(a) > 1.05) return 'far'
+      view.draw(nx * k + nz * s, nz * k - nx * s, front)
+    }
+    c.nx = at.nx
+    c.nz = at.nz
+    const middle = view.mean(0, 0.2, from, to)
+    if (middle.share < 0.55 || middle.out < -far) return 'far'
+    if (dx * -c.nx + dz * -c.nz < 0.45) return 'far'
+    c.lean = leaning(0, 0)
+    if (c.lean > slab) return 'slope'
+    const w = max(0, view.clear(0, 0.2, 1.9, chest))
+    c.x += c.nx * w
+    c.z += c.nz * w
+    c.limbs = [-1, 1, -1, 1].map((side, i) => ({ side, hand: i < 2, x: 0, y: 0, z: 0, q: 0, kind: 0, t: 1, time: 0.2 }))
+    for (const limb of c.limbs) {
+      const hold = find(limb, 0, 0, w, 0, limb.hand ? 0.25 : 0)
+      if (!hold) {
+        if (limb.hand) return 'smooth'
+        Object.assign(limb, place(limb.side * 0.15, 0.1, view.out(limb.side * 0.15, 0.1)))
+        if (!Number.isFinite(limb.x)) Object.assign(limb, place(limb.side * 0.15, 0.1, w - chest))
+        continue
+      }
+      // Hands come up from the sides as the body arrives.
+      Object.assign(limb, place(limb.side * 0.25, limb.hand ? 1.2 : 0.05, 0))
+      send(limb, hold, 0.16)
+    }
+    c.hold = (c.limbs[0].q + c.limbs[1].q) / 2
+    owner = c
+    return c
+  }
+  // How far the wall leans back, as an angle from upright. An overhang leans the other way.
+  function leaning(u, v) {
+    const feet = view.mean(u, 0.25, v + 0.25, v + 0.65), hands = view.mean(u, 0.25, v + 1.3, v + 1.8)
+    if (!feet.share || !hands.share) return 0
+    return atan2(feet.out - hands.out, 1.1)
+  }
+  // Somewhere to stand over the edge, low enough to press the body up to it and with room for a
+  // body there. A narrow ledge with more wall behind it is only a rest on the way.
+  function overEdge(u, v, w) {
+    for (let d = 0.3; d < 1.4; d += 0.11) {
+      const p = place(u, v, w - d), top = floorAt(p.x, p.z, p.y + 1.36)
+      if (!(top > p.y + 0.12)) continue
+      const level = (a, b) => abs(floorAt(p.x + at.tx * a + at.nx * b, p.z + at.tz * a + at.nz * b, top + 0.4) - top) < 0.24
+      if (!level(0.16, 0) || !level(-0.16, 0) || !level(0, -0.18) || !level(0, 0.1)) continue
+      const h = top - at.y
+      if (view.clear(u, h + 0.3, h + 1.7, 0.2) > w - d + 0.06) continue
+      const wall = view.mean(u, 0.2, h + 0.9, h + 1.6)
+      if (wall.share > 0.5 && wall.out > w - d - 0.55) continue
+      return { x: p.x, z: p.z, top }
+    }
+  }
+
+  const seen = limb => ({ u: (limb.x - at.x) * at.tx + (limb.z - at.z) * at.tz, v: limb.y - at.y })
+  // Send a hand and a boot on to new holds if they lag behind a body at u, v and w that is on its
+  // way du, dv. Says whether the hands get anywhere. One hand moves at a time, and so do the feet.
+  function crawl(c, u, v, w, du, dv, hurry) {
+    const [lh, rh, lf, rf] = c.limbs
+    let found = true
+    if ((du || dv) && lh.t === 1 && rh.t === 1) {
+      const lag = h => {
+        const { u: hu, v: hv } = seen(h)
+        return du * (u + h.side * 0.24 - hu) + dv * (v + (dv > 0 ? 1.62 : 1.45) - hv)
+      }
+      const p = lag(lh), q = lag(rh)
+      if (max(p, q) > 0.14) {
+        found = false
+        for (const limb of p > q ? [lh, rh] : [rh, lh]) {
+          const hold = find(limb, u, v, w, du, dv), old = seen(limb)
+          // Only for a hold that brings the climber on.
+          if (!hold || du * (hold.u - old.u) + dv * (hold.v - old.v) < 0.1) continue
+          send(limb, hold, (0.15 + 0.14 * (1 - hold.q)) / (hurry ? 1.35 : 1))
+          found = true
+          break
+        }
+      }
+    }
+    if (lf.t === 1 && rf.t === 1) {
+      const lag = f => {
+        const { u: fu, v: fv } = seen(f)
+        return hypot(u + f.side * 0.16 - fu, v + 0.18 - fv)
+      }
+      const p = lag(lf), q = lag(rf), foot = p > q ? lf : rf
+      if (max(p, q) > 0.24) {
+        const hold = find(foot, u, v, w, du, dv)
+        if (hold && hypot(hold.x - foot.x, hold.y - foot.y, hold.z - foot.z) > 0.08) send(foot, hold, 0.18)
+        // Without a hold the sole only scrapes along the wall.
+        else if (max(p, q) > 0.5) foot.q = 0
+      }
+    }
+    return found
+  }
+  function swing(c, t) {
+    c.caught = null
+    for (const limb of c.limbs) if (limb.t < 1) {
+      limb.t = min(1, limb.t + t / limb.time)
+      if (limb.t === 1) c.caught = limb
+    }
+  }
+
+  // Move for t seconds. `side` and `lift` are the way to go along the wall, from -1 to 1. `arms` is
+  // the strength that is left, from 1 to 0. Gives back what happened, if anything did:
+  //   { stand }   the boots are on something to stand on
+  //   { over }    the body can go over the edge, to a place { x, z, top }
+  //   { off }     there is no wall here any more
+  //   { slip }    a boot or a hand came off, and the body dropped a little
+  function advance(c, t, side, lift, hurry, arms) {
+    look(c)
+    const slippery = max(wet(c.x, c.y, c.z), 0.7 * cold())
+    const more = max(1, hypot(side, lift)), du = side / more, dv = lift / more, going = hypot(du, dv) > 0.1
+    let u = (c.x - at.x) * at.tx + (c.z - at.z) * at.tz, v = c.y - at.y, w = (c.x - at.x) * at.nx + (c.z - at.z) * at.nz
+    const [lh, rh] = c.limbs
+    c.age += t
+    swing(c, t)
+    const planted = lh.t === 1 && rh.t === 1
+    c.hold += ((worth(lh.q, slippery) + worth(rh.q, slippery)) / 2 - c.hold) * (1 - exp(-8 * t))
+    c.lean += (leaning(u, v) - c.lean) * (1 - exp(-6 * t))
+    const slab = ease(0.08, 0.55, c.lean), roof = ease(0.03, 0.5, -c.lean)
+    // Reach, then pull. A steady glide would feel like a lift.
+    const beat = reduced || !going ? 1 : planted ? 1.25 : 0.75
+    const pace = (0.5 + 0.8 * c.hold) * (1 + 0.3 * slab) * (1 - 0.4 * roof) * (hurry ? 1.5 : 1) * (0.55 + 0.45 * ease(0, 0.25, arms)) * beat
+    const quick = 1 - exp(-12 * t)
+    c.vu += (du * pace * 0.9 - c.vu) * quick
+    c.vv += (dv * pace - c.vv) * quick
+    if (!going && hypot(c.vu, c.vv) < 0.01) c.vu = c.vv = 0
+
+    // Nobody gets further from a hold than their arm is long, or presses down much below the chest.
+    const held = [lh, rh].filter(h => h.t === 1).map(h => ({ ...seen(h), side: h.side }))
+    const far = (h, a, b) => hypot(h.u - a - h.side * 0.18, h.v - b - shoulder)
+    const free = (a, b) => held.every(h => !(far(h, a, b) > arm && far(h, a, b) > far(h, u, v)) && !(b > v && h.v < b + 0.72))
+    let a = u + c.vu * t, b = v + c.vv * t
+    if (!free(a, b)) {
+      if (free(a, v)) b = v
+      else if (free(u, b)) a = u
+      else {
+        a = u
+        b = v
+      }
+      if (a === u) c.vu = 0
+      if (b === v) c.vv = 0
+    }
+    // Go round what sticks out, but not round half a metre of it.
+    let need = view.clear(a, b + 0.2, b + 1.92, chest)
+    if (need === none || need > w + 0.42) {
+      const still = view.clear(u, v + 0.2, v + 1.92, chest)
+      if (need === none && still === none) return { off: true }
+      a = u
+      b = v
+      c.vu = c.vv = 0
+      need = still
+      c.stuck += t
+    }
+    // Good holds are held with straight arms. That is easier, and shows more of the wall.
+    const stand = need + straight * (1 - 0.7 * roof)
+    w += (stand - w) * (1 - exp(-(stand > w ? 14 : 6) * t))
+    w = max(w, need - 0.05)
+    u = a
+    v = b
+    c.x = at.x + at.tx * u + at.nx * w
+    c.y = at.y + v
+    c.z = at.z + at.tz * u + at.nz * w
+
+    // Face the wall as it turns.
+    const turn = view.turned(u, v + 0.6, v + 1.8), before = c.turn
+    c.turn += clamp((turn - c.turn) * (1 - exp(-5 * t)), -2.4 * t, 2.4 * t)
+    c.nx = at.nx * cos(c.turn) + at.nz * sin(c.turn)
+    c.nz = at.nz * cos(c.turn) - at.nx * sin(c.turn)
+    c.turning = c.turn - before
+    // The shoulders dip to the side of the arm that reaches.
+    c.sway += ((lh.t < 1 ? 1 : rh.t < 1 ? -1 : 0) - c.sway) * (1 - exp(-7 * t))
+
+    if (crawl(c, u, v, w, du, dv, hurry)) c.stuck = 0
+    else if (going && planted) c.stuck += t
+    c.foot += (max(...c.limbs.map(f => f.hand ? 0 : worth(f.q, slippery))) - c.foot) * (1 - exp(-8 * t))
+
+    const under = floorAt(c.x, c.z, c.y + 0.3)
+    c.stood = c.y <= under + 0.03
+    if (c.stood) {
+      c.y = max(c.y, under)
+      if (lift <= 0.1) return { stand: true }
+    }
+    if (lift > 0.1) {
+      const over = overEdge(u, v, w)
+      if (over) return { over }
+    }
+    // A boot shoots off a wet or bare place now and then, and the hands take the jerk.
+    if (c.slipped > 0) c.slipped = max(0, c.slipped - t)
+    else if (going && !reduced) {
+      const loose = ease(0.5, 0.12, c.foot) * (0.05 + 0.5 * slippery) + 0.25 * ease(0.3, 0, arms) * (1 - c.hold)
+      if (chance() < loose * t) {
+        c.slipped = 1.4
+        c.vv = -1.1
+        return { slip: true }
+      }
+    }
+  }
+
+  // What the arms lose in a second here, or win back as a negative number.
+  function strain(c, going, hurry) {
+    if (c.stood) return -0.3
+    const slippery = max(wet(c.x, c.y, c.z), 0.7 * cold())
+    // Standing on a ledge with the face to the wall takes no strength at all.
+    if (!going && c.foot > 0.6 && c.lean > -0.12) return -0.15
+    const steep = c.lean > 0 ? 1 - 0.8 * ease(0, 0.6, c.lean) : 1 + 3 * min(1, -c.lean / 0.5)
+    const poor = 1.12 - 0.62 * c.hold - 0.28 * c.foot
+    return 0.03 * steep * (0.45 + 1.5 * poor) * (going ? hurry ? 2.4 : 1.2 : 0.8) * (1 + 0.6 * slippery)
+  }
+  // After `begin` found no wall: a place over a low edge right ahead of the same body.
+  const edge = () => overEdge(0, 0, 0)
+  return { view, begin, edge, advance, strain }
+}

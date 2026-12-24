@@ -33,7 +33,8 @@ export function roofField(terrain) {
     const p = (i, j) => local(u + width * i / 2, y, w + depth * j / 2)
     face([p(-1,-1), p(1,-1), p(1,1), p(-1,1)], undefined, false)
   }
-  function height(x, z, solidOnly = false) {
+  // `below` leaves out whatever is higher, such as the roof over a balcony.
+  function height(x, z, solidOnly = false, below = Infinity) {
     let top = -Infinity
     const bin = grid.get(key(cell(x), cell(z)))
     if (!bin) return top
@@ -41,8 +42,10 @@ export function roofField(terrain) {
       if ((solidOnly && !p.solid) || (p.enabled && !p.enabled())) continue
       const dx = x - p.x, dz = z - p.z
       const u = dx * p.ux + dz * p.uz, v = dx * p.vx + dz * p.vz
-      if (u >= -1e-7 && v >= -1e-7 && u + v <= 1.0000001)
-        top = Math.max(top, p.y + u * p.dy + v * p.dv)
+      if (u >= -1e-7 && v >= -1e-7 && u + v <= 1.0000001) {
+        const y = p.y + u * p.dy + v * p.dv
+        if (y <= below && y > top) top = y
+      }
     }
     return top
   }

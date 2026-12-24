@@ -108,10 +108,40 @@ export function outcropLevel(site, { height, relief }) {
   }
 }
 
+// And so do the hands, see climb.js: every triangle that reaches into a box.
+export function outcropFaces(site, { height, relief }) {
+  const { west, north, east, south, c, s, x0, z0, wide, deep, cols, rows, step } = frame(site)
+  const shown = drawn({ height, relief, cols })
+  return (left, low, back, right, high, front, add) => {
+    if (left > east || right < west || back > south || front < north) return
+    let i0 = Infinity, i1 = -Infinity, j0 = Infinity, j1 = -Infinity
+    for (const x of [left - x0, right - x0]) for (const z of [back - z0, front - z0]) {
+      const a = (x * c + z * s + wide) / step, b = (z * c - x * s + deep) / step
+      i0 = Math.min(i0, a)
+      i1 = Math.max(i1, a)
+      j0 = Math.min(j0, b)
+      j1 = Math.max(j1, b)
+    }
+    const at = (i, j) => {
+      const u = i * step - wide, v = j * step - deep
+      return [x0 + c * u - s * v, height[j * cols + i], z0 + s * u + c * v]
+    }
+    for (let j = Math.max(0, Math.floor(j0)); j <= Math.min(rows - 2, Math.floor(j1)); j++) for (let i = Math.max(0, Math.floor(i0)); i <= Math.min(cols - 2, Math.floor(i1)); i++) {
+      const k = j * cols + i, p = height[k], q = height[k + 1], r = height[k + cols], t = height[k + cols + 1]
+      if (Math.min(p, q, r, t) > high || Math.max(p, q, r, t) < low || !shown(k, 1)) continue
+      const a = at(i, j), b = at(i + 1, j), d = at(i, j + 1), e = at(i + 1, j + 1)
+      add(...a, ...d, ...b, 1)
+      add(...b, ...d, ...e, 1)
+    }
+  }
+}
+
 export function outcropSurface(site, H, shape) {
   shape ??= outcropShape(site, H)
   const geo = new T.BufferGeometry()
   for (const name of ['position', 'lay', 'normal']) geo.setAttribute(name, new T.BufferAttribute(shape[name], 3))
   geo.setIndex(new T.BufferAttribute(shape.index, 1))
-  return { geo, level: outcropLevel(site, shape), sparse: new T.BufferAttribute(shape.sparse, 1) }
+  const level = outcropLevel(site, shape)
+  level.faces = outcropFaces(site, shape)
+  return { geo, level, sparse: new T.BufferAttribute(shape.sparse, 1) }
 }
