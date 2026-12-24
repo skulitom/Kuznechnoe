@@ -115,6 +115,11 @@ test('what is in the two hands decides what E does with a friend', () => {
   Object.assign(player, { stepTo: to => steps.push(to) })
   assert.equal(apart.pals.use(), 'five')
   assert.ok(steps.length === 1 && Math.abs(steps[0].z + 1.3) < .01 && Math.abs(steps[0].x) < .01)
+  // Through a shop window they only wave.
+  Object.assign(player, { blockedAt: (x, z) => z < -.6 && z > -1 })
+  assert.equal(apart.pals.use(), 'five')
+  assert.equal(steps.length, 1)
+  Object.assign(player, { blockedAt: () => false })
   assert.equal(pair({}, { y: 8 }).pals.target(), undefined, 'and on the same level')
   assert.equal(pair({}, { food: 'alenka', left: 3 }).pals.target(), undefined, 'no high five with full hands')
   assert.equal(pair({}, { seatYaw: 0 }).pals.target().act, 'five', 'somebody on a bench can be greeted')
