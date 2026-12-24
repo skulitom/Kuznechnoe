@@ -236,6 +236,9 @@ export function cragMeshes(scene, plan, season, assets, blocks = cragBlocks(plan
   close.receiveShadow = true
   close.renderOrder = rockOrder
   close.visible = false
+  // These are all around the eye. The scene remembers where a thing lies for a few frames, so
+  // after a jump across the map the cliffs would have been missing at first.
+  close.frustumCulled = false
   close.boundingSphere = new T.Sphere()
   scene.add(close)
   return {

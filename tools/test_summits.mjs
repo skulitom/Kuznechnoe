@@ -2,14 +2,18 @@
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
+import { readFileSync } from 'node:fs'
+import { PerspectiveCamera, Scene } from 'three'
 import { badges, chapters, goals } from '../src/badges.js'
 import { cairnGeometry } from '../src/cairns.js'
 import { chalk, smudges } from '../src/chalk.js'
 import { chalkLines } from '../src/chalkHolds.js'
 import { climbLog } from '../src/climbLog.js'
+import { cragMeshes } from '../src/crags.js'
 import { openGround } from '../src/outskirts.js'
 import { pocket } from '../src/pocket.js'
 import { cairnRadius, makeEntry, mostPerTop, notebooks, oldEntries, reach, readEntry, remark, stonesOf, topOf, tops, wallClock, writeEntry } from '../src/summitPlan.js'
+import { skipEmpty, skipStill } from '../src/stillScene.js'
 import { summitPlay } from '../src/summits.js'
 import { climbWall, crags, floor, house, roads, rock, terrain, trees, visitor, wallNear, water } from './land.mjs'
 
@@ -537,6 +541,15 @@ test('the climbing chapter lists its achievements once and names all of them', (
   for (const id of chapter.ids) assert.equal(badges[id].length, 4)
 })
 
+test('the land of these tests is made in the same steps as the land on the page', () => {
+  const read = file => readFileSync(new URL(file, import.meta.url), 'utf8'), here = read('land.mjs').split(/^import .*\n/m).at(-1)
+  const steps = Array.from(read('../src/world.js').matchAll(/^ {2}(?:\w+\.)?(\w+)\(raw\b/gm), ([, name]) => name), places = steps.map(name => here.search(new RegExp(`\\b${name}\\b`)))
+  assert.ok(steps.length > 15 && steps.at(-1) === 'fitPonds', steps.join(', '))
+  // One step less, and the chalk lies on rock that nobody sees. Run tools/chalk.mjs again after a change here.
+  assert.deepEqual(steps.filter((_, i) => places[i] < 0), [])
+  assert.deepEqual(places, places.toSorted((a, b) => a - b), 'in the same order')
+})
+
 test('chalk lies on real holds of six to eight walls, from where hands start up to the edge', () => {
   assert.ok(chalkLines.length >= 6 && chalkLines.length <= 8)
   for (const { id, holds } of chalkLines) {
@@ -553,6 +566,30 @@ test('chalk lies on real holds of six to eight walls, from where hands start up 
     }
     // Not in the air and not inside of the rock: run tools/chalk.mjs again if this fails.
     area.forEach((a, i) => assert.ok(a > .03 && a < .6, `${id}: ${Math.round(1e4 * a)} cm² of rock at hold ${i}`))
+  }
+})
+
+test('the rock under the chalk is in the first picture after a jump across the map', () => {
+  // The scene looks where a still thing lies in every eighth frame, so jump in two different frames.
+  for (const frames of [16, 17]) {
+    const scene = new Scene(), camera = new PerspectiveCamera(62, 1.5, .1, 9000), renderer = { shadowMap: {} }, drawNear = skipStill(scene)
+    scene.matrixAutoUpdate = false
+    const cliffs = cragMeshes(scene, crags, { value: 1 }, null)
+    scene.traverse(skipEmpty)
+    drawNear(renderer)
+    const drawn = ({ holds: [[x, y, z]] }) => {
+      camera.position.set(x + 3, y, z)
+      camera.lookAt(x, y, z)
+      camera.updateMatrixWorld()
+      cliffs.focus(camera.position)
+      scene.updateMatrixWorld()
+      scene.onBeforeRender(renderer, scene, camera)
+      const there = cliffs.close.count > 0 && scene.children.includes(cliffs.close)
+      scene.onAfterRender(renderer, scene, camera)
+      return there
+    }
+    for (let i = 0; i < frames; i++) assert.ok(drawn(chalkLines[0]))
+    assert.ok(drawn(chalkLines[1]), 'the cliffs of ' + chalkLines[1].id)
   }
 })
 
