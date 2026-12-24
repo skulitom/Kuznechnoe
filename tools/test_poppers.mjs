@@ -281,6 +281,34 @@ test('confetti is drawn in one piece and the oldest makes room', () => {
   assert.equal(c.poppers.step(1 / 60), false, 'nothing moves any more, so nothing has to be drawn')
 })
 
+test('with less motion the paper simply lies there, as soon as it is known where', () => {
+  const { rooms, ground } = flatScene(), scene = new T.Scene(), draw = popperView(scene, true)
+  // Every look takes so long that only a few pieces are found in one step.
+  let time = 0
+  const c = party({ x: .6 }, ground, [], { rooms, clock: () => time += .3 })
+  c.poppers.pop()
+  const [paper, ribbons] = draw.group.children.filter(o => o.isInstancedMesh || o.geometry.index?.count > 100), m = new T.Matrix4(), v = new T.Vector3()
+  const check = () => {
+    const { position } = ribbons.geometry.attributes
+    assert.ok(position.array.every(Number.isFinite), 'streamers have a place')
+    if (!paper.visible) return false
+    for (let i = 0; i < paper.count; i++) {
+      paper.getMatrixAt(i, m)
+      v.setFromMatrixPosition(m)
+      assert.ok(v.y >= 3 && v.y < 3.8, `${v.x} ${v.y} ${v.z}`)
+    }
+    return true
+  }
+  let seen = 0
+  for (let i = 0; i < 400; i++) {
+    c.run(1 / 60)
+    draw(c.poppers)
+    if (check()) seen ||= i + 1
+  }
+  assert.ok(seen > 1 && seen < 400, `${seen}`)
+  assert.equal(paper.count, flakes)
+})
+
 test('a small soft clap, much quieter than a banger', () => {
   for (const kind of ['popper', 'popperInside']) {
     const wave = crackerNoise(kind), rate = 32000, loud = (a, b) => Math.sqrt(wave.slice(a * rate, b * rate).reduce((n, v) => n + v * v, 0) / ((b - a) * rate))

@@ -29,7 +29,7 @@ export function popperView(scene, reduced) {
   const smoke = discs(group, 96, false)
   group.add(paper, ribbons)
 
-  const falling = [], uncurling = []
+  const falling = [], uncurling = [], waiting = []
   let laid = 0, hung = 0, smoking = false
   const matrix = new T.Matrix4(), turn = new T.Quaternion(), euler = new T.Euler(), at = {}, spot = new T.Vector3(), scale = new T.Vector3(), tint = new T.Color()
   const place = new T.Vector3(), before = new T.Vector3(), along = new T.Vector3(), across = new T.Vector3(), face = new T.Vector3()
@@ -101,12 +101,14 @@ export function popperView(scene, reduced) {
     geometry.setDrawRange(0, 6 * (steps - 1) * min(hung, maxStreamers))
     paper.instanceColor.needsUpdate = color.needsUpdate = paper.visible = ribbons.visible = true
   }
-  // Whoever asked for less motion sees it lying there at once.
+  // Whoever asked for less motion sees it lying there, once every piece has its place.
   const age = (one, now) => reduced ? Infinity : now - one.born
+  const placed = p => p.lands < Infinity, ready = pop => !reduced || pop.flakes.every(placed) && pop.streamers.every(r => r.links.every(placed))
   function draw(play) {
     if (!play) return
     const { fresh, puffs, now } = play
-    for (const pop of fresh.splice(0)) begin(pop)
+    waiting.push(...fresh.splice(0))
+    while (waiting.length && ready(waiting[0])) begin(waiting.shift())
     if (falling.length) {
       for (let i = falling.length - 1; i >= 0; i--) if (flutter(falling[i], age(falling[i], now))) falling.splice(i, 1)
       paper.instanceMatrix.needsUpdate = true
