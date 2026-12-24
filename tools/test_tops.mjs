@@ -87,6 +87,44 @@ test('hands go over a fence that is too thin to stand on', () => {
   assert.ok(s.z < -.3, s.z)
 })
 
+test('a lattice tower is climbed from its corners as well as from its sides', () => {
+  // Four legs with rungs and crosses between them, like the floodlight towers by the railway. The
+  // hands see the far side through the near one.
+  const bars = [], half = .85, bar = (x, y, z, X, Y, Z, w = .07) => {
+    const long = Math.hypot(X - x, Y - y, Z - z), g = new T.BoxGeometry(w, long, w)
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(X - x, Y - y, Z - z).divideScalar(long)))
+    bars.push(g.translate((x + X) / 2, ground + (y + Y) / 2, (z + Z) / 2))
+  }
+  const corners = [[-half, -half], [half, -half], [half, half], [-half, half]]
+  corners.forEach(([x, z], i) => {
+    const [X, Z] = corners[(i + 1) % 4]
+    bar(x, 0, z, x, 12, z, .12)
+    for (let y = 0; y < 12; y++) {
+      bar(x, y + .6, z, X, y + .6, Z)
+      bar(x, y + .6, z, X, y + 1.6, Z)
+      bar(X, y + .6, Z, x, y + 1.6, z)
+    }
+  })
+  const { s, p, feet, go, put } = yard(bars, [outline(0, 0, 2 * half, 2 * half)])
+  for (let k = 0; k < 16; k++) {
+    const a = k * Math.PI / 8, from = `from ${k * 22.5}°`
+    put(4 * Math.sin(a), 4 * Math.cos(a), a)
+    let up = 0
+    // Walk against it and jump, as anybody would, and then just go on.
+    for (let i = 0; i < 60 && up < 8; i++) {
+      if (!s.climb && !s.jump && Math.hypot(s.x, s.z) < 2.2) p.jump()
+      go(.5, 0, -1)
+      up = Math.max(up, feet())
+    }
+    assert.ok(up >= 8, `${from}: ${up.toFixed(1)} m`)
+  }
+  // Through the gaps there is nothing to stand on, and a single pole gives no hold.
+  const pole = yard([box(0, 0, 0, .1, 9, .1)], [outline(0, 0, .1, .1)])
+  pole.put(0, 2)
+  for (let i = 0; i < 6; i++) { pole.p.jump(); pole.go(1, 0, -1) }
+  assert.ok(!pole.s.climb && pole.feet() < 2)
+})
+
 test('an open wagon is climbed into and out of again', () => {
   const [w, d, thin] = [6, 2.8, .08], side = [box(0, 1.45, -d / 2, w, 1.7, thin), box(0, 1.45, d / 2, w, 1.7, thin), box(-w / 2, 1.45, 0, thin, 1.7, d), box(w / 2, 1.45, 0, thin, 1.7, d)]
   // The ribs of the sides are what hands and boots find.

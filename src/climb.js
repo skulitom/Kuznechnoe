@@ -5,7 +5,7 @@ import { rungs } from './ladders.js'
 // Climbing with hands and feet. Nothing here knows about cliffs, boulders or balconies. It gets
 // the faces that are drawn near the climber and looks for ledges, edges and cracks in them, as a
 // climber would. The body only goes where the hands find something to hold.
-const { abs, atan, atan2, ceil, cos, exp, floor: whole, hypot, max, min, round, sin, sqrt } = Math
+const { abs, atan, atan2, ceil, cos, exp, floor: whole, hypot, max, min, round, sin, sqrt, tan } = Math
 const ease = (a, b, v) => {
   const t = clamp((v - a) / (b - a), 0, 1)
   return t * t * (3 - 2 * t)
@@ -141,15 +141,39 @@ export function wallView(faces, ropes) {
       }
       return need
     },
-    // How far out the wall is on average between two heights, and how much of it there is.
-    mean(u, half, from, to) {
-      let sum = 0, found = 0, all = 0
-      for (let c = max(0, column(u - half)); c <= min(columns - 1, column(u + half)); c++)
-        for (let r = max(0, row(from)); r <= min(rows - 1, row(to)); r++, all++) if (depth[c * rows + r] !== none) {
+    // How far out the wall is on average between two heights, and how much of it there is. What
+    // lies more than `thick` behind its front is only seen through a lattice, like the other side
+    // of a tower.
+    mean(u, half, from, to, thick = Infinity) {
+      const first = max(0, column(u - half)), last = min(columns - 1, column(u + half)), bottom = max(0, row(from)), top = min(rows - 1, row(to))
+      let sum = 0, found = 0, all = 0, front = none
+      if (thick < Infinity) for (let c = first; c <= last; c++) for (let r = bottom; r <= top; r++) front = max(front, depth[c * rows + r])
+      for (let c = first; c <= last; c++)
+        for (let r = bottom; r <= top; r++, all++) if (depth[c * rows + r] !== none && depth[c * rows + r] >= front - thick) {
           sum += depth[c * rows + r]
           found++
         }
       return { out: found ? sum / found : none, share: all ? found / all : 0 }
+    },
+    // How far out the bars of a lattice are, if both hands find some at about every other height
+    // between two. There may be nothing but air in the middle.
+    bars(from, to, thick) {
+      const bottom = max(0, row(from)), top = min(rows - 1, row(to)), l = column(-0.55), r = column(0.55)
+      let sum = 0, found = 0, front = none
+      for (let c = l; c <= r; c++) for (let k = c * rows + bottom; k <= c * rows + top; k++) front = max(front, depth[k])
+      for (const [first, last] of [[l, column(-0.1)], [column(0.1), r]]) {
+        let levels = 0
+        for (let i = bottom; i <= top; i++) {
+          const before = found
+          for (let c = first; c <= last; c++) if (depth[c * rows + i] !== none && depth[c * rows + i] >= front - thick) {
+            sum += depth[c * rows + i]
+            found++
+          }
+          if (found > before) levels++
+        }
+        if (levels < 0.4 * (top - bottom + 1)) return none
+      }
+      return sum / found
     },
     // How far the wall turns to the right of the way it is looked at. Past an outer corner it
     // counts as falling back, so that the body goes round it.
@@ -164,9 +188,15 @@ export function wallView(faces, ropes) {
         }
         if (nearest === none) continue
         const lost = max(furthest - 0.35, nearest - 0.7)
+        // Gaps between the bars of a lattice say nothing about where it turns.
+        let from = first, to = last
+        while (depth[from * rows + r] < nearest - 0.7) from++
+        while (depth[to * rows + r] < nearest - 0.7) to--
         let n = 0, d = 0, w = 0, dd = 0, dw = 0
-        for (let c = first; c <= last; c++, n++) {
+        for (let c = first; c <= last; c++) {
+          if (c > from && c < to && depth[c * rows + r] < nearest - 0.7) continue
           const a = left + c * across - u, b = max(depth[c * rows + r], lost)
+          n++
           d += a
           w += b
           dd += a * a
@@ -354,10 +384,10 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
     }
     c.nx = at.nx
     c.nz = at.nz
-    const middle = view.mean(0, 0.2, from, to)
+    const thick = 0.3 + (to - from) * tan(slab), middle = view.mean(0, 0.2, from, to, thick), wall = middle.share < 0.55 ? view.bars(from, to, thick) : middle.out
     // A rope in front of the chest will do, whatever is behind it.
     const line = view.knots.length ? view.ropeAt((from + to) / 2) : null, rope = line && abs(line.u) < 0.5 && line.w > -far && line.w < front + 0.3
-    if (!rope && (middle.share < 0.55 || middle.out < -far)) return 'far'
+    if (!rope && wall < -far) return 'far'
     if (dx * -c.nx + dz * -c.nz < 0.45) return 'far'
     c.lean = leaning(0, 0)
     if (c.lean > slab && !rope) return 'slope'
@@ -385,7 +415,7 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
   }
   // How far the wall leans back, as an angle from upright. An overhang leans the other way.
   function leaning(u, v) {
-    const feet = view.mean(u, 0.25, v + 0.25, v + 0.65), hands = view.mean(u, 0.25, v + 1.3, v + 1.8)
+    const feet = view.mean(u, 0.25, v + 0.25, v + 0.65, 0.7), hands = view.mean(u, 0.25, v + 1.3, v + 1.8, 0.7)
     if (!feet.share || !hands.share) return 0
     return atan2(feet.out - hands.out, 1.1)
   }
