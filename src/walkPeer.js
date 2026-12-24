@@ -33,12 +33,14 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
   // what it has for the whole group into one parcel.
   function serverRoad(server) {
     const dirty = new Set()
-    let timer = null, last = 0
+    let timer = null, last = 0, due = 0
     function leave() {
       timer = null
       if (!dirty.size) return
+      last = Math.max(due, Date.now())
       const words = [], place = new Map(), l = []
       for (const link of dirty) {
+        link.emit('leaving')
         const part = link.road === road && link.take()
         if (!part || !link.more) dirty.delete(link)
         if (part) l.push([link.id, part.a, part.n, part.s, part.m.map(text => {
@@ -46,30 +48,29 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
           return place.get(text)
         })])
       }
-      if (l.length) {
-        last = Date.now()
-        server.send(host ? all : pass.id, { type: 'PLAY', l, m: words })
-      }
+      if (l.length) server.send(host ? all : pass.id, { type: 'PLAY', l, m: words })
       if (dirty.size) plan()
     }
     function plan() {
-      if (timer) return
-      const wait = last + server.pace - Date.now()
-      // What one moment brings goes into one parcel.
-      timer = setTimeout(leave, Math.max(0, wait))
+      const now = Date.now()
+      // The timers of a hidden page come a second or even a minute late, so it
+      // would rather be a little early.
+      const early = globalThis.document?.hidden ? 20 / speed : 0
+      if (timer === true || (timer && now < due - early)) return
+      clearTimeout(timer)
+      due = Math.max(now, last + server.pace)
+      // What one moment brings goes into one parcel, and needs no timer.
+      timer = due - early > now ? setTimeout(leave, due - now) : (queueMicrotask(leave), true)
     }
     const say = (link, c, more) => server.send(host ? link.src : pass.id, { type: 'PLAY', c, k: link.id, ...more })
     const road = {
       kind: 'server', server,
+      get backlog() { return server.backlog },
       wake(link) {
         dirty.add(link)
-        // A hidden page may have to wait a whole minute for its timer.
-        if (timer && Date.now() - last > server.pace * 4) {
-          clearTimeout(timer)
-          leave()
-        } else plan()
+        plan()
       },
-      ask: link => say(link, 'ask'),
+      ask: (link, c = 'ask') => say(link, c),
       left: link => dirty.delete(link),
       end(link) {
         const part = link.take()
@@ -93,7 +94,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
           if (!link.more) break
         }
       },
-      ask: () => say({ c: 'ask' }),
+      ask: (_, c = 'ask') => say({ c }),
       // It fell silent, or there is a better one.
       left: () => setTimeout(() => conn.close(), 250 / speed),
       end(link) {
@@ -109,6 +110,8 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
   function control(link, c, road) {
     if (c === 'ask') {
       if (host || link.road === road) link.answer()
+    } else if (c === 'again') {
+      if (link.road === road) link.resend()
     } else if (c === 'end') {
       over.add(link.id)
       link.close(true)
@@ -139,11 +142,11 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     if (!link) return
     link.page = typeof theirs === 'string' ? theirs.slice(0, 40) : ''
     link.visit = which
-    const { silent } = link
+    const silent = quiet(link)
     link.hear({ a })
     // The first answer wins, unless this road is better than the present one.
     if (link.road !== road && (silent || better(road, link.road))) {
-      if (link.road?.kind === 'direct') Object.assign(link, { tries: 0, directAt: Date.now() + 3000 / speed })
+      if (link.road?.kind === 'direct') link.directAt = later(link)
       link.turn++
       link.travel(road)
     }
@@ -151,6 +154,9 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     link.asking = 0
     link.begin()
   }
+  // Not heard for a while, although asked on this road. Whoever answers on
+  // another one meanwhile is there, and it is the road that is gone.
+  const quiet = link => link.silent || (Date.now() - link.heard) * speed > 2800
   const rank = road => road.kind === 'direct' ? -1 : road.server.rank
   const better = (a, b) => !b || rank(a) < rank(b)
 
@@ -229,6 +235,8 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
   function hello(link, extra) {
     return { c: 'hello', k: link.id, a: link.got, back: !!link.visit, page, meta: link.metadata, ...extra }
   }
+  // Less and less often, also when a direct link opens but does not hold.
+  const later = link => Date.now() + [3, 4, 10, 20, 40, 60][Math.min(5, link.tries)] * 1000 / speed
   function tryDirect(link, now) {
     link.tries = (link.tries ?? 0) + 1
     let conn
@@ -245,12 +253,11 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
       over = true
       if (link.attempt === attempt) {
         link.attempt = null
-        link.directAt = Date.now() + [4, 10, 20, 40, 60][Math.min(4, link.tries - 1)] * 1000 / speed
+        link.directAt = later(link)
       }
       if (plain) return link.close(true)
       if (link.road === road) {
-        link.directAt = Date.now() + 2000 / speed
-        link.tries = 0
+        link.directAt = later(link)
         link.travel(null)
       }
       // An older page cannot use the servers, so that was all there is.
@@ -291,7 +298,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
       }
     } else if (mayBeDirect && inner?.open && road?.kind !== 'direct' && now >= link.directAt) tryDirect(link, now)
 
-    const need = link.silent
+    const need = quiet(link)
     const wait = 1800 / speed
     if (need && (road || link.open || now - link.begun > wait || !mayBeDirect || link.metadata.slot)) {
       if (!stopHearing) hearAll()
@@ -311,6 +318,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
       ready.clear()
     }
     if (road?.kind !== 'direct') link.settled = now
+    else if (now - link.settled > 60000 / speed) link.tries = 0
     // Nobody answered, or the friend did and no road leads there. A server that
     // is slow to let us in gets longer, and then a moment to be used.
     if (line.list.some(s => s.slow())) link.queued = now
@@ -326,7 +334,14 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
   }
   // The host's parcels for the group.
   function hearAll() {
-    stopHearing = line.listen(all, { got, ready: s => ready.add(s), lost: s => ready.delete(s) })
+    stopHearing = line.listen(all, { got, ready(s) {
+      ready.add(s)
+      for (const link of links.values()) link.askedAt?.delete(s)
+    }, lost(s) {
+      ready.delete(s)
+      // The other server may still be there. Do not wait for this one's silence.
+      for (const link of links.values()) if (link.road?.server === s) link.travel(null)
+    } })
   }
   const got = (message, server) => message.type === 'PLAY' && !peer.destroyed && play(message, server)
 
@@ -403,6 +418,8 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     got,
     ready(server) {
       if (host) prepare(server, all, { visit })
+      // What was said while it was away went nowhere.
+      for (const link of links.values()) if (link.road?.server === server) link.resend()
       if (!mayBeDirect) opened()
     },
     lost: () => !mayBeDirect && line.list.every(s => s.down) && noWay(),
@@ -443,24 +460,31 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     else if (!renewals || (now - renewedAt) * speed > 5000 * 2 ** renewals) {
       renewals++
       renewedAt = now
-      line.list.forEach(s => s.renew())
+      // One that still brings a friend's words is fine.
+      for (const s of line.list) if (![...links.values()].some(l => !l.silent && l.road?.server === s)) s.renew()
     }
     if (trouble) line.check()
     if (trouble !== troubled || trouble) line.press(troubled = trouble)
   }
   const timer = setInterval(tick, 200 / speed)
   // A phone changed from Wi-Fi to mobile data, or a VPN was switched.
-  function changed() {
+  // Chrome also tells every new guess of the speed, which is no reason to call.
+  const network = globalThis.navigator?.connection
+  let kind = network?.type
+  function changed({ type }) {
+    const moved = type === 'online' || network.type !== kind
+    kind = network?.type
     line.check()
     line.press(true)
     troubled = true
     for (const link of links.values()) {
-      if (link.road) link.road.ask(link)
+      link.road?.ask(link)
+      if (!moved) continue
       if (!link.attempt) link.directAt = Date.now() + 1500 / speed
       link.tries = 0
     }
   }
-  const watched = [[globalThis.window, 'online'], [globalThis.navigator?.connection, 'change']].filter(([target]) => target?.addEventListener)
+  const watched = [[globalThis.window, 'online'], [network, 'change']].filter(([target]) => target?.addEventListener)
   for (const [target, name] of watched) target.addEventListener(name, changed)
   return Object.assign(peer, {
     connect,
