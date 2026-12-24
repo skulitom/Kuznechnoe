@@ -194,6 +194,7 @@ import { thunderstorm } from '../src/thunderstorm.js'
 import { forks } from '../src/lightning.js'
 import { snowPlay, printLife, sparkLife, markLife, maxMarks } from '../src/snowPlay.js'
 import { cats, visitors, albumCats, neighbourhoodCats } from '../src/cats.js'
+import { hiders } from '../src/hiders.js'
 import { catPaths } from '../src/catPaths.js'
 import { catModel, strideLength } from '../src/catModel.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from '../src/pocket.js'
@@ -649,7 +650,7 @@ test('reduced motion illuminates the entire ridge together and leaving the walk 
 test('visitor locations and pet prompts follow all season, weather and time combinations', () => {
   const pets = neighbourhoodCats(new THREE.Scene(), H)
   const regulars = cats.map(c => c.name)
-  assert.equal(new Set(albumCats.map(c => c.name)).size, 18)
+  assert.equal(new Set(albumCats.map(c => c.name)).size, 27)
   for (const season of [0, 1, 2, 3]) for (const weather of skies) for (const timeOfDay of periods) {
     const s = { mode: 'walk', x: 0, z: 0, season, weather, timeOfDay }
     const expected = [...regulars]
@@ -761,7 +762,7 @@ test('the cats are reachable from the street and petting never moves the walker'
     const draw = aspect => neighbourhood.draw(s, 1.1, new THREE.Vector3(s.x, H(s.x, s.z) + 1.77, s.z),
       new THREE.Vector3(), 68, false, aspect)
     assert.ok(draw(0.46) > draw(1.6))
-    const neighbours = cats.filter(cat => Math.hypot(cat.x - s.x, cat.z - s.z) < 42)
+    const neighbours = [...cats, ...hiders.filter(cat => cat.room === undefined)].filter(cat => Math.hypot(cat.x - s.x, cat.z - s.z) < 42)
     assert.equal(scene.children.filter(o => o.visible).length, neighbours.length)
     neighbourhood.step(s, 2)
     assert.ok(neighbourhood.status(s, H).canPet)

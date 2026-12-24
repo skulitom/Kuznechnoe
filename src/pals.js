@@ -88,6 +88,7 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
       left = offerTime
     } else if (act === 'found') {
       sign('found', friend.slot)
+      bag.unlock('seek')
       friend.hid = false
       sound('clap', friend)
     } else if (act === 'bur') {
@@ -112,6 +113,7 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
     s.offer ??= act
     left = min(left || strikeTime, strikeTime)
     sound(act === 'five' ? 'clap' : 'cheers', with_)
+    bag.unlock(act)
   }
   function step(dt) {
     let moving = false

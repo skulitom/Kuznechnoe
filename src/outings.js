@@ -10,6 +10,7 @@ import { inRing } from './edgeField.js'
 import { findPond } from './forestPondPlan.js'
 import { quarryDistance } from './quarry.js'
 import { partySize } from './partyPlayers.js'
+import { camps } from './firePlan.js'
 
 const { hypot, max, min } = Math
 
@@ -50,6 +51,7 @@ export function hikes(data) {
     { id: 'ruins', gap: (x, z) => pitEdge(...ruinsLocal(x, z)) - .5, away: 15 },
     { id: 'overlook', gap: circle(ledge, 5), away: 10 },
     { id: 'mast', gap: circle([mast.x, mast.z], 13), away: 25 },
+    { id: 'almaz', gap: circle([-846, -2651.4], 45), away: 500 },
     ...(pond ? [{ id: 'pond', gap: bank(pond[1], 9), away: 25 }] : []),
     ...(pools.length ? [{ id: 'bog', gap: (x, z) => min(...pools.map(gap => gap(x, z))), away: 25 }] : []),
   ]
@@ -59,7 +61,10 @@ const landmarks = places.map(p => {
   return { id: p.id, gap: (x, z) => min(...spots.map(gap => gap(x, z))), away: 15 }
 })
 
-export function outings({ s, player, bag, data, friends, snow, quarry }) {
+const rings = camps.map((at, id) => ({ id, gap: circle(at, 4), away: 15 }))
+
+// `also` hears how far somebody has walked since the last look, and when that was.
+export function outings({ s, player, bag, data, friends, snow, quarry, also = () => {} }) {
   const spots = hikes(data), [top] = spots
   let clock = 0, swum = 0, strolled = 0, now = 0, mine = -Infinity, theirs = -Infinity, offered
 
@@ -82,6 +87,7 @@ export function outings({ s, player, bag, data, friends, snow, quarry }) {
     const { x, z } = s, { from, via } = bag.walk
     for (const spot of spots) if (!bag.earned.has(spot.id) && arrived(spot)) bag.unlock(spot.id)
     if (!bag.earned.has('places')) for (const spot of landmarks) if (!bag.visited.has(spot.id) && arrived(spot)) bag.visit(spot.id)
+    if (!bag.earned.has('rings')) for (const ring of rings) if (!bag.noted.rings.has(ring.id) && arrived(ring)) bag.note('rings', ring.id)
     if (!bag.earned.has('trek')) {
       for (const [name, at] of [['centre', centre], ['shore', shore]])
         if (!via.includes(name) && hypot(x - at[0], z - at[1]) < 45) via.push(name)
@@ -139,6 +145,7 @@ export function outings({ s, player, bag, data, friends, snow, quarry }) {
       const moved = track()
       explore(moved)
       company(moved)
+      also(moved, now)
     },
     status: () => ({ from: bag.walk?.from ?? null, via: bag.walk?.via ?? [], swum, strolled }),
   }
