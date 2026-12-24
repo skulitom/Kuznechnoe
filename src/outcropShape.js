@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { indexedNormals } from './meshNormals.js'
 
 // Bedrock on a fine grid turned to face its joints, so that a step falls along a row of
 // corners. Only the squares near or above the ground are kept. `top(x, z, ground)` is
@@ -12,21 +13,18 @@ const frame = ({ box, angle = 0, step = 0.125 }) => {
   return { west, north, east, south, c, s, x0, z0, wide, deep, cols, rows, step }
 }
 const drawn = ({ height, relief, cols }) => (k, n) => {
-  for (const a of [k, k + n, k + n * cols, k + n * cols + n]) if (height[a] < -500) return false
-  for (let b = 0; b <= n; b++) for (let a = 0; a <= n; a++) if (relief[k + a + b * cols] > -0.12) return true
+  const below = k + n * cols
+  if (height[k] < -500 || height[k + n] < -500 || height[below] < -500 || height[below + n] < -500) return false
+  for (let row = k; row <= below; row += cols) for (let a = row; a <= row + n; a++) if (relief[a] > -0.12) return true
   return false
 }
 // All that takes long, as plain lists of numbers that a worker can send over.
 export function outcropShape(site, H) {
   const { west, north, east, south, c, s, x0, z0, wide, deep, cols, rows, step } = frame(site)
   const { top, moss = () => 0 } = site
-  const place = (i, j) => {
-    const u = i * step - wide, v = j * step - deep
-    return [x0 + c * u - s * v, z0 + s * u + c * v]
-  }
   const height = new Float32Array(cols * rows).fill(-1e3), relief = new Float32Array(cols * rows).fill(-1)
   const sample = (i, j) => {
-    const [x, z] = place(i, j), k = j * cols + i
+    const u = i * step - wide, v = j * step - deep, x = x0 + c * u - s * v, z = z0 + s * u + c * v, k = j * cols + i
     if (x < west || x > east || z < north || z > south) return -1e3
     const ground = H(x, z), y = top(x, z, ground)
     relief[k] = y - ground
@@ -83,7 +81,7 @@ export function outcropShape(site, H) {
   geo.setAttribute('position', new T.BufferAttribute(positions, 3))
   const Index = corners.length > 65535 ? T.Uint32BufferAttribute : T.Uint16BufferAttribute
   geo.setIndex(new Index(full, 1))
-  geo.computeVertexNormals()
+  indexedNormals(geo)
   return {
     height, relief, position: positions, lay, normal: geo.attributes.normal.array,
     index: geo.index.array, sparse: new Index(sparse, 1).array,

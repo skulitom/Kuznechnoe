@@ -300,13 +300,13 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const dome = sky(scene, overcast, season, climate)
   const paved = [...data.roads, ...hillPaths, ...yardTracks, ...shopWalks]
   const roads = roadIndex(paved)
-  // The paving at the staircases came later. What is sown before it keeps its place and gets trimmed.
-  const doorways = pavedYards(data), trodden = roadIndex([...paved, ...doorways])
   yardGrade(raw, H, roads)
   fitPonds(raw, data.lakes, roads)
   const easternTracks = roadIndex(data.roads.filter(([line]) => woodlandRoad(line)))
   // Let the worker begin at once, because the page needs the first rocks soon.
   const ground = groundCrew(data, paved, raw, () => streams, digger && (() => digger))
+  // The paving at the staircases came later. What is sown before it keeps its place and gets trimmed.
+  const doorways = pavedYards(data), trodden = roadIndex([...paved, ...doorways])
   const streams = channels(data, H, roads)
   await breathe()
   const tracks = trackTexture(painting)

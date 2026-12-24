@@ -69,8 +69,13 @@ function dome(u, v) {
     if (abs(q) > 1.9) continue
     const front = ease((q + 0.25) / 0.8), broken = 0.8 * front
     const U = u + (cornerU - u) * broken, V = v + (cornerV - v) * broken
-    const r = outlines[i]((U - x) / a, (V - z - skew * (U - x)) / b)
-    const cap = rise * (0.66 + 0.34 * ease((q + 1) / 1.5)) - 0.1 * rise * r * r
+    // Most ledges are too low to show here, whatever their outline.
+    const most = rise * (0.66 + 0.34 * ease((q + 1) / 1.5))
+    if (most <= best) continue
+    const slope = min(a, b) * (0.5 + 3.1 * front)
+    const r = outlines[i]((U - x) / a, (V - z - skew * (U - x)) / b, 1 - (best - 0.08) / slope + 1e-6)
+    if (r === Infinity) continue
+    const cap = most - 0.1 * rise * r * r
     const y = min(cap, 0.08 + (1 - r) * min(a, b) * (0.5 + 3.1 * front))
     if (y > best) (best = y), (facing = front)
   }
@@ -103,7 +108,7 @@ export const schoolSite = {
   moss(x, z) {
     const [u, v] = school.axes(x, z)
     let shade = 0
-    for (const [a, b] of schoolPines) shade = max(shade, 1 - hypot(u - a, v - b) / 5)
+    for (const [a, b] of schoolPines) if (abs(u - a) < 5 && abs(v - b) < 5) shade = max(shade, 1 - hypot(u - a, v - b) / 5)
     return 0.1 + 0.34 * shade + 0.13 * sin(0.31 * u + 0.23 * v)
   },
 }
