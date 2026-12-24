@@ -109,6 +109,9 @@ import { woodFloor, trunkRadius } from './woodFloorPlan.js'
 import { woodFloorView } from './woodFloorModel.js'
 import { berrySpots, smallPlaces } from './berryPlan.js'
 import { campLogs, hearthView } from './hearthView.js'
+import { chalk } from './chalk.js'
+import { cairns } from './cairns.js'
+import { cairnRadius, tops } from './summitPlan.js'
 import { thickets } from './thickets.js'
 import { grassSnakes } from './snakes.js'
 import { livestock } from './backyardLife.js'
@@ -445,6 +448,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // The town is built on the plain steps of the plan, as the worker knows no others. Once it stands,
   // boots get the ledges as they are drawn.
   const cliffRock = cragField(crags, cliffs.blocks)
+  const showChalk = chalk(scene, (...box) => { for (const { faces } of [cliffRock, churchBrow, lovers, lakeRock]) faces(...box) }, assets)
   let steps = crags
   const onRock = (x, z, ground) => lakeRock.level(x, z, lovers.level(x, z, churchBrow(x, z, ground)))
   const cragLevel = (x, z, ground) => onRock(x, z, steps.level(x, z, ground))
@@ -651,6 +655,13 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     clear: (x, z, r) => openWood(x, z, r) && !lying.covers(x, z, r),
   })
   const field = fieldView(scene, fieldGround, season, overcast, breeze, small)
+  // Nothing grows up through the cairns.
+  for (const { x, z } of tops) {
+    grassVisibility.part(x, z, .8)
+    field.part(x, z, .8)
+    partPlants(lowPlants, x, z, .7)
+    smallGrowth.add(x, z, .9)
+  }
   const showWoodFloor = woodFloorView(scene, camera, lying, season, small, assets)
   const sticks = fallenSticks(woods, floor, (x, z) => !lying.covers(x, z, .4) && !trodden.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
   const showSticks = stickView(scene, camera, sticks, floor, season, small)
@@ -821,6 +832,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showThings = thingView(scene, reduced), showCooking = cookView(scene, reduced)
   const showCrackers = crackerView(scene, reduced)
   campLogs(scene, floor, season)
+  cairns(scene, floor, season, assets)
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
   // From here on, the glow of the lamps, the snow and the rooms are not part of the weather outside.
   watching = false
@@ -1042,6 +1054,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     cliffs.focus(camera.position)
     showHike.update(camera.position)
     lovers.update(camera.position)
+    showChalk(camera.position, state)
     updateTrain(camera.position, state, camera.projectionMatrix.elements[5] * Math.max(1, canvas.height / 1080))
     updateMarket(camera.position, state, reduced ? null : time)
     updateSunShop(camera.position, state)
@@ -1236,6 +1249,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
         climbs.planted(x, z, .9, trunk)
         lying.solid(x, z, visit)
         posts.round(x, z, visit)
+        for (const top of tops) if (Math.abs(top.x - x) < 2 && Math.abs(top.z - z) < 2) visit(top.x, top.z, cairnRadius)
       },
       rests: lying.seats,
       rock,

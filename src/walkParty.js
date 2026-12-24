@@ -302,7 +302,7 @@ const channels = { tv: 'study', lounge: 'lounge' }
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onTea, teaNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, clock }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onTea, teaNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, clock }) {
   let room = null
   // The number of whoever is at this place. Places are only for the wire.
   const number = place => room?.faces[place] ?? place
@@ -765,6 +765,19 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           broadcast(data, 0, true)
           return
         }
+        // A line in a notebook on a top goes the same way, though nobody signs often.
+        if (data.startsWith('summit ')) {
+          if (!link.ready) return
+          const text = data.slice(7)
+          if (!host) return void onSummit?.(text)
+          const now = Date.now()
+          link.signing = Math.min(4, (link.signing ?? 4) + (now - (link.signedAt ?? now)) / 5000)
+          link.signedAt = now
+          if (link.signing < 1 || !onSummit?.(text, JSON.parse(link.pose))) return
+          link.signing--
+          broadcast(data, 0, true)
+          return
+        }
         // The whole row of doors, some time after the last one moved.
         if (data.startsWith('doors ')) {
           const row = !host && link.ready && readDoors(data.slice(6))
@@ -1019,6 +1032,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           for (const [id, text] of lying()) conn.send('item ' + id + ' ' + text)
           for (const news of fireNews?.() ?? []) conn.send('fire ' + news)
           for (const text of angelNews?.() ?? []) conn.send('angel ' + text)
+          for (const text of summitNews?.() ?? []) conn.send('summit ' + text)
           for (const text of ropeNews?.() ?? []) conn.send('rope ' + text)
           if (doorsNow) conn.send('doors ' + doorsNow())
           if (teaNow) conn.send('tea ' + teaNow())
@@ -1307,6 +1321,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     tellAngel(text) {
       if (room?.host) broadcast('angel ' + text, 0, true)
     },
+    tellSummit(text) {
+      if (room?.host) broadcast('summit ' + text, 0, true)
+    },
+    askSummit: text => !!room && !room.host && request('summit ' + text),
     // Tea in the kitchen goes the same way.
     tellTea(text) {
       if (room?.host) broadcast('tea ' + text, 0, true)

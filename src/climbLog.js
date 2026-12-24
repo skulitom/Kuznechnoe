@@ -1,0 +1,103 @@
+import { raining } from './conditions.js'
+
+const { max, min, hypot, abs } = Math
+// Climbing on after a rest on a ledge is still the same wall. A walk along it starts a new one.
+const stroll = 2.5
+// Less up and down than this is only the body moving on its holds.
+const sway = .4
+// Farther down than a jump on the spot comes back.
+const fell = 1.6
+// Farther than a sprint could go in one frame is a trip over the map.
+const trip = 12
+const heights = [[5, 'offGround'], [10, 'tenMetres'], [20, 'quarryWall']]
+
+// The climbing log on the phone: metres that were really climbed, with no points for them. The few
+// achievements that ask for a height are told from the same numbers.
+export function climbLog({ s, player, bag }) {
+  // The climb under way: its lowest and highest point, and where the climber stood on a ledge.
+  let climb = null, up = 0
+  // Heights of the last safe stand and of the top of a fall.
+  let stood, top, lastX, lastZ, clock = 0
+  // Under an overhang the ground there is the top of the rock, but a climber knows better.
+  const feet = () => s.climb ? s.climb.y : player.surface(s.x, s.z) + s.jump
+
+  // Written down now and then, not in every frame.
+  function write() {
+    bag.climbedTo({ wall: climb.best, up: bag.climbs.up + up })
+    up = 0
+  }
+  function finish() {
+    if (climb) write()
+    climb = null
+  }
+  // What climbPlay hears from the walker: hands on the rock, and the body over the edge.
+  function tell(kind, limb) {
+    // Masts, trees and knots have holds too, but this is about rock. Whoever is tied to the rope
+    // and helps themselves with a knot climbs on from there.
+    if (climb && limb?.cord && s.tied) {
+      write()
+      Object.assign(climb, { low: feet(), peak: feet(), high: feet(), best: 0 })
+    } else if (climb && (limb?.pole || limb?.bark || limb?.cord)) climb.other = true
+    if (kind === 'over' && climb) climb.over = true
+    if (kind !== 'grab') return
+    const y = feet()
+    if (top - y > fell && !s.tied) bag.unlock('caught')
+    const low = min(y, stood ?? y)
+    climb ??= { low, peak: low, high: max(y, stood ?? y), best: 0 }
+    // After a fall the way down starts again.
+    if (top !== undefined) climb.high = y
+    climb.over = climb.rest = false
+    top = undefined
+  }
+  function reach(y) {
+    if (climb.other) return
+    climb.low = min(climb.low, y)
+    climb.high = max(climb.high, y)
+    up += max(0, y - climb.peak)
+    climb.peak = max(y, min(climb.peak, y + sway))
+    climb.best = max(climb.best, y - climb.low)
+    for (const [metres, id] of heights) if (climb.best >= metres) bag.unlock(id)
+    if (climb.high - y >= 8) bag.unlock('downClimb')
+  }
+  function stand(y) {
+    const drop = top - y
+    if (drop > 2) bag.climbedTo({ fall: drop })
+    // Down again, on the ground or on some ledge.
+    if (drop > fell) finish()
+    if (climb && !climb.rest) {
+      if (climb.over) reach(y)
+      if (climb.over && !climb.other && raining(s.weather) && y - climb.low >= 4) bag.unlock('wetRock')
+      Object.assign(climb, { rest: true, x: s.x, z: s.z, y })
+      write()
+    } else if (climb && (hypot(s.x - climb.x, s.z - climb.z) > stroll || abs(y - climb.y) > 1)) finish()
+    stood = y
+    top = undefined
+  }
+  return {
+    tell,
+    step(dt) {
+      if (s.mode !== 'walk') return
+      // On a sled, on a bench or on a friend nobody climbs or falls.
+      const carried = s.ride || s.seat || s.onShoulders
+      if (carried || hypot(s.x - lastX, s.z - lastZ) > trip) {
+        finish()
+        stood = top = undefined
+      }
+      lastX = s.x
+      lastZ = s.z
+      if (carried) return
+      if (s.climb) return climb && reach(feet())
+      // Over an edge or a fence: neither standing nor falling.
+      if (player.climbing) return
+      if (s.jump > 0) {
+        top = max(top ?? stood ?? -Infinity, feet())
+        return
+      }
+      if ((clock += dt) < .25 && top === undefined && !climb) return
+      clock = 0
+      const y = feet(), from = bag.walk?.from
+      stand(y)
+      if (!player.onRoof && !s.swimming && from && hypot(s.x - from[0], s.z - from[1]) > 50) bag.climbedTo({ high: y })
+    },
+  }
+}

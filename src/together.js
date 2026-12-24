@@ -31,7 +31,7 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ world, s, player, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, tea, doing = () => null, onWords, letGo, lockMouse }) {
+export function together({ world, s, player, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, tea, doing = () => null, onWords, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   // Friends who come back after a refresh are not announced one by one.
@@ -277,7 +277,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     },
     // The host leaves, and somebody else leads and looks after the town from now on.
     onHeir(next, left, mine) {
-      if (mine) for (const kept of [fires(), angels(), ropes()]) kept.adopt()
+      if (mine) for (const kept of [fires(), angels(), ropes(), summits()]) kept.adopt()
       successor = playerName(left) + tr(' уходит. ', ' left. ') + (mine ? tr('Теперь ведёте вы, приглашение то же', 'You lead the walk now, with the same invite') : tr('Теперь ведёт ', '') + playerName(next) + tr('', ' leads now'))
     },
     // Frames are what friends walk in. A pose is as old as the last one.
@@ -367,6 +367,11 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
       return pose ? ropes().requested(text, pose) : ropes().receive(text)
     },
     ropeNews: () => ropes().news(),
+    onSummit(text, pose) {
+      invalidate()
+      return pose ? summits().requested(text, pose) : summits().receive(text)
+    },
+    summitNews: () => summits().news(),
     onTea(text, pose, slot) {
       invalidate()
       return pose ? tea().requested(text, pose, slot) : tea().match(text)
@@ -826,16 +831,17 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
   }
   // Alone too: a refresh leaves the town as it was.
   function keepWorld() {
-    if (world) keepTown({ items: party.lying(), doors: doors.row(), fires: fires().keep(), heavy: heavy().row(), angels: angels().news(), ropes: ropes().keep(), tea: tea().row(), planted: writePlanted(s.planted ?? []) })
+    if (world) keepTown({ items: party.lying(), doors: doors.row(), fires: fires().keep(), heavy: heavy().row(), angels: angels().news(), ropes: ropes().keep(), summits: summits().news(), tea: tea().row(), planted: writePlanted(s.planted ?? []) })
   }
   function returnWorld() {
-    const { items, doors: row, fires: lit, heavy: moved, angels: made, ropes: hung, tea: poured, planted } = lastTown()
+    const { items, doors: row, fires: lit, heavy: moved, angels: made, ropes: hung, summits: written, tea: poured, planted } = lastTown()
     party.layOut(items)
     if (readDoors(row)) doors.match(row, true)
     fires().rekindle(lit)
     if (typeof moved === 'string') heavy().match(moved)
     angels().restore(made)
     ropes().restore(hung)
+    summits().restore(written)
     tea().match(poured)
     if (typeof planted === 'string') s.planted = readPlanted(planted) ?? []
   }
@@ -901,6 +907,8 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     askAngel: party.askAngel,
     tellRope: party.tellRope,
     askRope: party.askRope,
+    tellSummit: party.tellSummit,
+    askSummit: party.askSummit,
     tellTea: party.tellTea,
     askTea: party.askTea,
     pickUp: party.pickUp,

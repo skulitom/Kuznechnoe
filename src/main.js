@@ -9,7 +9,11 @@ import { helpUp } from './helpUp.js'
 import { belayPlay } from './belay.js'
 import { heavyPlay } from './heavy.js'
 import { angelPlay } from './angels.js'
+import { summitPlay } from './summits.js'
+import { notebookPage } from './notebookPage.js'
+import { topOf } from './summitPlan.js'
 import { climbPlay, tired } from './climbPlay.js'
+import { climbLog } from './climbLog.js'
 import { footing, softGround } from './footing.js'
 import { treadOf, wetnessOf } from './tread.js'
 import { onRink } from './centralPlan.js'
@@ -88,6 +92,7 @@ import {
   Pause,
   X,
   Mountain,
+  NotebookPen,
   Move3d,
   Images,
   Link,
@@ -233,11 +238,12 @@ function award(id) {
 }
 const calledIt = (kind, id) => kind === 'places' ? labelOf(places.find(p => p.id === id)) : kind === 'cats' ? tr(album[id][0], id)
   : kind === 'hills' ? tr('Холм выше 60 м', 'A hill above 60 m') : titleOf(id)
-let phone, showRailMap, chooseTape, pc, showComputer
+let phone, showRailMap, chooseTape, pc, showComputer, showNotebook
 // Which of the two sets answers, 'study' or 'lounge'.
 const nearSet = () => !player.onRoof && nearTV(s)
 const canUseComputer = () => nearComputer(s) && !player.onRoof
 const readingRailMap = () => modal.open && modal.classList.contains('railMap')
+const readingNotebook = () => modal.open && modal.classList.contains('notebook')
 const usingComputer = () => modal.open && modal.classList.contains('computer')
 // What a friend at the computer plays can be watched over their shoulder.
 let theirScreen, watching = false
@@ -283,6 +289,8 @@ let player,
   finds,
   heavy,
   angels,
+  summits,
+  climbs,
   climbing,
   teacher,
   points,
@@ -1685,6 +1693,11 @@ const providers = [
     const what = belaying?.target()
     return what && { kind: 'belay', what, off: { rest: 0, untie: roomy }[what.act] ?? near }
   },
+  // The tin in a cairn on one of the tops.
+  () => {
+    const what = summits?.target()
+    return what && { kind: 'tin', what, off: Math.max(0, offBy(ground(what, .6)) - .3) }
+  },
   () => {
     const what = !s.ride && pals?.target()
     return what && { kind: 'pal', what, off: Math.max(0, offBy(ground(what.friend, 1.1)) - .35) }
@@ -1744,7 +1757,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'lamp', 'burs', 'animal', 'secret', 'find'])
+const handled = new Set(['rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'lamp', 'burs', 'animal', 'secret', 'find', 'tin'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight(), far = Math.min(distance, 1.4)
@@ -1804,6 +1817,7 @@ function interact() {
     ambience.rockSignal()
     bag.discover('granite')
   } else if (kind === 'find') takeFind(what.id)
+  else if (kind === 'tin') showNotebook(what)
   else if (kind === 'pal') pals.use(what)
   else if (kind === 'help') {
     el('status').hidden = true
@@ -1880,6 +1894,24 @@ function useRope(what) {
   }
   friends.moved()
 }
+function writeNotebook(fresh) {
+  const id = modal.dataset.top, top = topOf(id), held = modal.querySelector('.held')
+  held.innerHTML = notebookPage({ top, level: player.surface(top.x, top.z), entries: summits.entries(id), mine: summits.mine, ready: summits.ready(id), named: !!tuning.name })
+  const lines = held.querySelector('ol')
+  if (summits.entries(id).length) lines.scrollTop = lines.scrollHeight
+  if (fresh) lines.lastElementChild.classList.add('fresh')
+  const sign = held.querySelector('[data-sign]'), shut = held.querySelector('[data-shut]')
+  if (sign) sign.onclick = () => {
+    if (!summits.sign(id)) return
+    ambience.forage('scratch', s)
+    writeNotebook(true)
+  }
+  else shut.onclick = () => {
+    ambience.forage('clunk', s)
+    modal.close()
+  }
+  ;(sign ?? shut).focus({ preventScroll: true })
+}
 function takeFind(id) {
   if (id !== 'backpack' && !fits(s, bag, id)) return refuse()
   ambience.forage('toss', s)
@@ -1900,14 +1932,14 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = offer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), cuppa = is('tea'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf')
+    dish = is('dish'), cuppa = is('tea'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf')
   // During a ride nothing covers the view. E still gets up, and on a phone
   // there has to be something to press.
   const gliding = s.ride?.speed > 1.2 && finePointer()
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || light || duty || hearth || pal || help || find || load || slippery || soothing))
+  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || light || duty || hearth || pal || help || find || tin || load || slippery || soothing))
   button.classList.toggle('buy', !!ware)
   const tv = action === 'tv' && world.tv[nearSet()]
   button.classList.toggle('watching', !!tv.on)
@@ -1924,6 +1956,9 @@ function syncDoor() {
   } else if (soothing) {
     const name = tr('Приложить подорожник', 'Lay the plantain leaf on')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Plantain, 17) + name
+  } else if (tin) {
+    const name = tr('Открыть коробку', 'Open the tin')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
   } else if (slippery) {
     const name = tr('Отпустить ', 'Let the ') + tr(fish[slippery].name[1], fish[slippery].name[2] + ' go')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(FishIcon, 17) + name
@@ -2547,8 +2582,8 @@ function navigate() {
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
-  phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, rocketAction, aimedRocket: () => fireworkShow.target(), quarry, dialog: showPanel, catLocations: world?.cats.locations })
-  let resumeLook = false
+  phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, rocketAction, aimedRocket: () => fireworkShow.target(), quarry, dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
+  let resumeLook = false, strolled = 0
   function freeCursor() {
     resumeLook = document.pointerLockElement === canvas
     if (resumeLook) document.exitPointerLock()
@@ -2595,6 +2630,15 @@ function navigate() {
     }
     size(false)
     paper.focus({ preventScroll: true })
+  }
+  // The notebook from a cairn. The page is written anew when somebody signs it, here or on a friend's screen.
+  showNotebook = top => {
+    freeCursor()
+    ambience.forage('clunk', s)
+    showPanel('<div class="held"></div>', 'notebook')
+    modal.setAttribute('aria-label', tr('Тетрадь на вершине', 'Summit notebook'))
+    modal.dataset.top = top.id
+    writeNotebook()
   }
   // The computer stays as it was left, and shows its screen to the room.
   showComputer = () => {
@@ -2914,7 +2958,7 @@ function navigate() {
       }
       return
     }
-    if (k === 'e' && !e.ctrlKey && readingRailMap()) {
+    if (k === 'e' && !e.ctrlKey && (readingRailMap() || readingNotebook())) {
       e.preventDefault()
       if (!e.repeat) modal.close()
       return
@@ -3259,7 +3303,8 @@ async function start() {
         1400,
       )
   })
-  climbing = climbPlay({ s, player, sound: ambience.climb, hint, say: tell, touch: () => !finePointer(),
+  climbs = climbLog({ s, player, bag })
+  climbing = climbPlay({ s, player, sound: ambience.climb, hint, say: tell, log: climbs.tell, touch: () => !finePointer(),
     moved() {
       dirty = true
       friends?.moved()
@@ -3365,6 +3410,12 @@ async function start() {
       bag.eatFood(ropeId)
       putInHand(null)
     } })
+  summits = summitPlay({ s, player, bag, friends: () => friends?.others ?? [], guest: () => !!friends && !friends.schedulesBlasts, name: () => tuning.name, hint,
+    send: text => friends.tellSummit(text), ask: text => friends.askSummit(text),
+    signed({ top, name }) {
+      tell((name || tr('Кто-то', 'Somebody')) + tr(' · запись в тетради: ', ' signed the notebook: ') + tr(...topOf(top).name), 3600)
+      if (readingNotebook() && modal.dataset.top === top) writeNotebook()
+    } })
   s.pack = bag.pack
   finds = world && lostPlay({ s, player, bag, ground: world.terrain })
   tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
@@ -3398,7 +3449,11 @@ async function start() {
         if (remedy.tend()) tell(tr('Вам приложили подорожник · ', 'A plantain leaf for you from ') + friends.nameOf(friend.slot), 2600)
         return
       }
-      if (what === 'hand') return mine ? helping.met(friend) : ambience.forage('clap', friend)
+      if (what === 'hand') {
+        if (!mine) return ambience.forage('clap', friend)
+        bag.unlock('lentHand')
+        return helping.met(friend)
+      }
       if (what === 'held') return mine ? belaying.met(friend) : ambience.climb('cord', friend)
       if (mine) return pals.met(what, friend)
       ambience.forage({ five: 'clap', clink: 'cheers', bur: 'rip' }[what], friend)
@@ -3419,6 +3474,7 @@ async function start() {
     fires: () => campfire,
     heavy: () => heavy,
     angels: () => angels,
+    summits: () => summits,
     tea: () => tea,
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
@@ -3460,7 +3516,7 @@ async function start() {
     friends.moved()
   } })
   belaying = belayPlay({ s, player, ropes: () => ropes, faces: world?.nature.rock.faces, friends: () => friends.others, slot: () => friends.slot, nameOf: friends.nameOf, sign: friends.sign,
-    sound: ambience.climb, say: tell, hint, moved() {
+    sound: ambience.climb, say: tell, hint, held: () => bag.unlock('safeHands'), moved() {
       dirty = true
       friends.moved()
     } })
@@ -3550,6 +3606,8 @@ async function start() {
     if (pals.step(dt)) dirty = true
     if (heavy.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (angels.step(dt)) dirty = true
+    summits.step(dt)
+    climbs.step(dt)
     if (kitchen.step(dt) && s.mode === 'walk') dirty = true
     if (tea.step(dt) && s.mode === 'walk') dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -3771,6 +3829,7 @@ async function start() {
               quarry: { event: quarry.event, cooldown: quarry.cooldown, cameraMotion: !reduced },
               snow: snow.status(),
               angels: angels.list.length,
+              summits: { signed: [...bag.signed], lines: summits.count },
               cat: world.cats.status(s, player.surface),
               cats: world.cats.locations(s),
               snakes: world.snakes.status(s),
