@@ -137,6 +137,9 @@ const upright = new T.Quaternion().setFromEuler(new T.Euler(.4, .5, .3)).invert(
 function cutlery(key, make) {
   const mesh = new T.Mesh(once(key, make), plain()), whole = new T.Group()
   mesh.quaternion.copy(upright)
+  // How far below the fingers the food on it is.
+  mesh.geometry.computeBoundingBox()
+  whole.userData.tip = -mesh.geometry.boundingBox.min.y - .008
   whole.add(mesh)
   return whole
 }
@@ -157,11 +160,11 @@ function levels(group, key, make, material) {
 export function dishModel(id, portions) {
   const { bowl, level, fill, piece } = dishes[id], inside = bowl ? insideBowl : insidePlate, group = new T.Group(), inner = new T.Group()
   const [r, h] = bowl ? [.0775, .0555] : [.0995, .0335]
-  inner.position.set((bowl ? -.041 : .03) - r, .008 - h, 0)
+  inner.position.set((bowl ? .028 : .03) - r, .008 - h, 0)
   group.add(inner)
   inner.add(new T.Mesh(crockery[!!bowl] ??= bowl ? flowered() : platter(), gloss()))
   const show = levels(inner, id, left => fill(left / portions, level(left / portions), reach(inside, level(left / portions))), plain())
-  return { group, hold: ['plate', .006], lips: new T.Vector3((bowl ? -.041 : .03) - r - .012, bowl ? .055 : .062, 0), piece: () => cutlery(id + ' fork', piece), show }
+  return { group, hold: ['plate'], lips: new T.Vector3((bowl ? .028 : .03) - r - .012, bowl ? .055 : .062, 0), piece: () => cutlery(id + ' fork', piece), show }
 }
 
 // Contents of tins and jars: the colour of the surface and what lies in it.

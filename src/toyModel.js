@@ -40,7 +40,7 @@ function samolyotik() {
     g.computeVertexNormals()
     return g
   }, plain()).position.y = .034
-  return { group, hold: ['grip'], lips: new T.Vector3(0, .07, -.05), show() {} }
+  return { group, hold: ['pinch', .047, .045], lips: new T.Vector3(0, .07, -.05), show() {} }
 }
 // An orange disc with rings on it.
 export const discColors = [0xf07f2c, 0xf9c23a]
@@ -49,7 +49,7 @@ function tarelka() {
   const disc = mesh(group, 'disc', () => solid([[-.018, r - .004], [-.02, r], [-.008, r + .0015], [0, r - .005], [.004, r * .84], [.0052, r * .8], [.0052, r * .62], [.0066, r * .6], [.0066, r * .3], [.0078, r * .28], [.0078, 0]].flatMap(([y, a], i, all) => i ? [[y, a]] : [all[1], [y, a]]),
     (x, y, z) => { const a = Math.hypot(x, z) / r; return a > .79 && a < .86 || a > .28 && a < .4 ? discColors[1] : discColors[0] }, 48), gloss())
   disc.position.set(.03 - r, .006, 0)
-  return { group, hold: ['plate', .006], lips: new T.Vector3(.03 - r, .02, 0), show() {} }
+  return { group, hold: ['plate'], lips: new T.Vector3(.03 - r, .02, 0), show() {} }
 }
 // The red doll that cannot be laid down.
 export const dollRound = .055
@@ -69,7 +69,7 @@ function nevalyashka() {
     ...[.022, -.004].map(y => oval(0, y, Math.sqrt(r * r - y * y) - .001, .0066, .0066, .003, white, [-Math.asin(y / r), 0, 0], .5)),
     ...round(17, t => oval(.0305 * cos(2 * PI * t), r - .0062, .0305 * sin(2 * PI * t), .0062, .0042, .0062, white, undefined, .3)),
   ]), gloss())
-  return { group, hold: ['wrap', r + .003, r + .003, 2], lips: new T.Vector3(0, r, 0), show() {} }
+  return { group, hold: ['wrap', r + .003], lips: new T.Vector3(0, r, 0), show() {} }
 }
 // A tin top with stripes, standing on its point.
 export const topTip = .012
@@ -80,7 +80,7 @@ function yula() {
       (x, y, z) => { const a = Math.hypot(x, z), hit = paint.find(([h]) => y <= h) ?? [0, 0x4f9a63]; return y > .034 && y < .0455 && a > .06 && Math.floor(Math.atan2(x, z) * 14 / PI) % 2 ? 0xf7f1e0 : y < .014 ? 0xc3c8cc : hit[1] }, 56),
     rod(.0042, .046, 0xc3c8cc).translate(0, .108, 0), oval(0, .134, 0, .0105, .0095, .0105, 0xd8443c, undefined, .6),
   ]), gloss()).position.set(-.034, .008 - .034, 0)
-  return { group, hold: ['plate', .02], lips: new T.Vector3(-.034, .1, 0), show() {} }
+  return { group, hold: ['plate'], lips: new T.Vector3(-.034, .1, 0), show() {} }
 }
 // A little bottle of soapy water, and the ring on its stick.
 const ring = .0165, ringUp = .092
@@ -97,7 +97,7 @@ function puzyri() {
   // The film of soap across it.
   const film = new T.Mesh(once('film', () => part(new T.CircleGeometry(ring, 24).translate(0, ringUp, 0), 0xcfeaf8)), once('film paint', () => new T.MeshBasicMaterial({ color: 0xcfeaf8, transparent: true, opacity: .2, side: T.DoubleSide, depthWrite: false })))
   group.add(film)
-  return { group, hold: ['wrap', .0245, .0245, 2], lips: new T.Vector3(0, ringUp, 0), show() {} }
+  return { group, hold: ['wrap', .0245], lips: new T.Vector3(0, ringUp, 0), show() {} }
 }
 // Clear green plastic with the water in the back of it.
 export const muzzle = [0, .062, -.158]

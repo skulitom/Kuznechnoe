@@ -485,8 +485,9 @@ function holder(r) {
   ])
 }
 
-// `show(left, open)` takes the portions still in this one. `hold` tells the
-// hand how to close round it, and `lips` is the point that goes to the mouth.
+// `show(left, open)` takes the portions still in this one. `hold` is the way
+// that the hand takes it, and for upright things how far they reach towards the
+// wrist. The fingers find its outline themselves. `lips` goes to the mouth.
 export function foodModel(id) {
   const { way, portions, of, kind } = food(id), group = new T.Group()
   if (of) return emptied(of, kind)
@@ -501,7 +502,7 @@ export function foodModel(id) {
   if (glasses.has(id)) {
     const { group: glass, show, size: [w, h, d], grip } = glassware(id)
     group.add(glass)
-    return { group, hold: ['wrap', w / 2 + roomy, d / 2 + roomy, 2], lips: new T.Vector3(0, h - grip, 0), show: left => show(left / portions) }
+    return { group, hold: ['wrap', d / 2 + roomy], lips: new T.Vector3(0, h - grip, 0), show: left => show(left / portions) }
   }
   if (plated(id)) return dishModel(id, portions)
   if (isSkewer(id)) return { ...onSkewer(id, portions, cut), hold: ['skewer'] }
@@ -527,8 +528,7 @@ export function foodModel(id) {
     return m
   }
   const lips = new T.Vector3(), gap = drinks[id] ? roomy : 0
-  const hold = plate ? ['plate', h / 2] : across ? ['edge', min(way === 'bag' ? .03 : .066, d / 2)] : ['wrap', min(w / 2, .05) + gap, min(d / 2, .05) + gap, ['block', 'gable', 'pillow', 'pyramid'].includes(pack?.shape) ? 6 : 2]
-  if (id === 'treugolnik') hold.splice(1, 2, .046, .042)
+  const hold = plate ? ['plate'] : across ? ['edge'] : ['wrap', id === 'treugolnik' ? .042 : min(d / 2, .05) + gap]
   if (way === 'drink') {
     const { shape } = pack, seen = drinks[id] && drinkFor(id, shape, size), glued = shape === 'glass' || shape === 'milk'
     let skin = pack.skin
@@ -680,7 +680,7 @@ function exerciseBook({ label, skin, solid: inside, size: [w, h, d] }) {
   whole.add(new T.Mesh(label, skin))
   if (inside) whole.add(new T.Mesh(inside, plain()))
   group.add(whole)
-  return { group, hold: ['edge', max(.003, d / 2)], lips: new T.Vector3(side - w * .2, h / 2 - .03, 0), show() {} }
+  return { group, hold: ['edge'], lips: new T.Vector3(side - w * .2, h / 2 - .03, 0), show() {} }
 }
 // Something to cook, or a ball. It stays as it was bought.
 function takenHome(id, pack, content) {
@@ -689,13 +689,13 @@ function takenHome(id, pack, content) {
   if (content) {
     whole.add(new T.Mesh(content.skin, id === 'myach' ? gloss() : plain()))
     if (w > .12) return { group, hold: ['ball'], lips: new T.Vector3(0, h / 2, 0), show() {} }
-    return { group, hold: ['wrap', w / 2, d / 2, 2], lips: new T.Vector3(0, h / 2, 0), show() {} }
+    return { group, hold: ['wrap', d / 2], lips: new T.Vector3(0, h / 2, 0), show() {} }
   }
   whole.position.y = -h * (holds[pack.shape] ?? .42)
   whole.add(new T.Mesh(pack.label, pack.skin))
   if (pack.solid) whole.add(new T.Mesh(pack.solid, pack.shape === 'tin' ? gloss() : plain()))
   if (pack.lid) whole.add(new T.Mesh(pack.lid, plain()))
-  return { group, hold: ['wrap', min(w / 2, .05), min(d / 2, .05), pack.shape === 'tin' || pack.shape === 'jar' ? 2 : 6], lips: new T.Vector3(0, h * .55, 0), show() {} }
+  return { group, hold: ['wrap', min(d / 2, .05)], lips: new T.Vector3(0, h * .55, 0), show() {} }
 }
 // A tin or a jar with its lid on, and then open. Flat tins lie on the hand.
 function tinned(id, pack, portions) {
@@ -720,7 +720,7 @@ function tinned(id, pack, portions) {
   }
   const [x, y] = [inner.position.x, inner.position.y + tall]
   return {
-    group, piece, hold: lying ? ['plate', d / 2] : ['wrap', min(w / 2, .05), min(d / 2, .05), 2], lips: new T.Vector3(x - .008, y + .052, 0),
+    group, piece, hold: lying ? ['plate'] : ['wrap', min(d / 2, .05)], lips: new T.Vector3(x - .008, y + .052, 0),
     show(left, opened) {
       closed.visible = !opened
       open.visible = !!opened

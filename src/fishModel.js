@@ -237,10 +237,12 @@ export function roastBody(long) {
   return body.scale(long, long, long)
 }
 
-// Wet, so it shines a little. `hold` is how thick it is where the hand goes.
+// Wet, so it shines a little. `hold` is how thick it is on the side of the wrist.
 export function fishModel(id) {
   const { long } = fish[id], { body, thin, eyes, half } = shape(kindOf[id]), group = new T.Group(), whole = new T.Group()
   whole.add(new T.Mesh(body, gloss()), new T.Mesh(thin, plain()), new T.Mesh(eyes, gloss()))
+  // Fins fold away under the fingers.
+  whole.children[1].userData.soft = true
   whole.scale.setScalar(long)
   // The middle of the body is in the middle of the hand.
   const [back, belly, wide] = half.map(v => v * long)
@@ -249,5 +251,5 @@ export function fishModel(id) {
   const nose = max(.088, held * long)
   whole.position.y = nose - held * long
   group.add(whole)
-  return { group, hold: ['fish', max(.016, (back + belly) / 2), max(.012, wide)], lips: new T.Vector3(0, nose, 0), show() {} }
+  return { group, hold: ['fish', max(.012, wide)], lips: new T.Vector3(0, nose, 0), show() {} }
 }

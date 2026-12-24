@@ -149,7 +149,7 @@ export function mushroomModel(id) {
   mesh.scale.setScalar(scale)
   mesh.position.y = -at * scale
   group.add(mesh)
-  return { group, hold: ['wrap', thick * scale + .004, thick * scale + .004, 2], lips: new T.Vector3(0, .06, 0), show() {} }
+  return { group, hold: ['wrap', thick * scale + .004], lips: new T.Vector3(0, .06, 0), show() {} }
 }
 
 // The ones around the camera. They shrink away before they are too far to see.

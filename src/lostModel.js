@@ -23,7 +23,7 @@ function thermos() {
     solid([[.215, 0], [.215, .0145], [.229, .0165], [.231, 0]], 0xb98a5c),
   ]), gloss())
   const cap = mesh(body, 'cap', () => solid([[.206, .0275], [.206, .0312], [.21, .0318], [.247, .0338], [.251, .031], [.252, 0]], steel), gloss())
-  return { group, hold: ['wrap', .0405 + roomy, .0405 + roomy, 2], lips: new T.Vector3(0, .231 - grip, 0), show: (left, open) => { cap.visible = !open } }
+  return { group, hold: ['wrap', .0405 + roomy], lips: new T.Vector3(0, .231 - grip, 0), show: (left, open) => { cap.visible = !open } }
 }
 // That lid with tea in it.
 function cup() {
@@ -33,7 +33,7 @@ function cup() {
   mesh(body, 'cup', () => solid([[0, 0], [0, .0275], [.004, .029], [.046, .0338], [.048, .0332], [.046, .0326], [.005, .0278], [.004, 0]], steel), gloss())
   const tea = mesh(body, 'tea', () => part(new T.CircleGeometry(1, 28).rotateX(-Math.PI / 2), 0x8a4415), plain())
   return {
-    group, hold: ['wrap', .032 + roomy, .032 + roomy, 2], lips: new T.Vector3(0, .046 - grip, 0),
+    group, hold: ['wrap', .032 + roomy], lips: new T.Vector3(0, .046 - grip, 0),
     show(left) {
       tea.visible = left > 0
       tea.position.y = .008 + .032 * left / 3
@@ -51,7 +51,7 @@ function whistle() {
   ]), gloss())
   // Held by the ring, so that all of it can be seen.
   for (const m of group.children) m.position.x = -.02
-  return { group, hold: ['edge', .007], lips: new T.Vector3(-.057, .0068, 0), show() {} }
+  return { group, hold: ['edge'], lips: new T.Vector3(-.057, .0068, 0), show() {} }
 }
 export const lostModels = { thermos, whistle, 'flask-tea': cup }
 
