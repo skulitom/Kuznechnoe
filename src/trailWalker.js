@@ -1041,7 +1041,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     let below = -.45
     if (seated && !rides && !p.lying && around.ground) {
       const ahead = around.ground(pos.x - .5 * Math.sin(facing), pos.z - .5 * Math.cos(facing)) - p.y
-      below = ahead > -.62 && ahead < -.12 ? ahead : ahead <= -.62 ? null : below
+      // Down on a floor the knees are drawn up.
+      below = ahead > -.62 && (ahead < -.12 || p.low) ? ahead : ahead <= -.62 ? null : below
     }
     for (const [i, { side, arm, fore, leg, shin, foot }] of limbs.entries()) {
       const swing = side * walk

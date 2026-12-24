@@ -373,6 +373,12 @@ const recipes = {
       puff(w, rate, r, { at: at + 0.004, attack: 0.02, decay: 24, length: 0.2, hertz: 1250, q: 0.5, level: level * 0.3, rough: 0.7 })
     }
   } },
+  // A big stuffed cushion lands on a carpet.
+  plump: { level: 0.1, reach: 9, seconds: 0.5, paint(w, r) {
+    puff(w, rate, r, { at: 0.004, attack: 0.012, decay: 19, length: 0.4, hertz: 150, q: 0.6, level: 1, rough: 0.2 })
+    puff(w, rate, r, { at: 0.01, attack: 0.02, decay: 24, length: 0.3, hertz: 520, q: 0.5, level: 0.4, rough: 0.5 })
+    puff(w, rate, r, { at: 0.03, attack: 0.05, decay: 17, length: 0.42, hertz: 1700, q: 0.5, level: 0.1, rough: 0.6 })
+  } },
   // A key of the cassette player goes down on its spring and catches.
   key: { level: 0.05, reach: 7, seconds: 0.34, paint(w, r) {
     strike(w, rate, r, { at: 0.012, level: 0.45, soft: 0.002, modes: [[340, 1, 60], [820, 0.6, 95], [1650, 0.25, 160]] })

@@ -503,14 +503,13 @@ function cornerSofa(kit) {
   block('plush', (r + end) / 2, 0.225, 7.24, end - r, 0.33, 0.8, velour)
   box(mid, 0.035, (a + b) / 2, depth - 0.06, 0.07, long - 0.08, walnut)
   box((r + end) / 2, 0.035, 7.27, end - r, 0.07, 0.7, walnut)
-  pad('plush', mid + 0.06, 0.38, a + 1.26, depth - 0.12, 2.2, 0.11, { skirt: 0.05, turn: true, size: 0.3, tint: 0xb99d7d })
-  pad('plush', (r + end) / 2, 0.38, 7.18, end - r, 0.68, 0.11, { skirt: 0.05, size: 0.3, tint: 0xb99d7d })
+  // Only the corner of the seat is fixed.
+  pad('plush', mid + 0.06, 0.38, 7.31, depth - 0.12, 0.416, 0.11, { skirt: 0.05, turn: true, size: 0.3, tint: 0xb99d7d })
   // Along the wall the back is stitched into upright rolls. Under the window
   // it is buttoned in diamonds. Between them the back cuts across the corner
   // below an open shelf, and a thick pad runs on top of all three.
   const cut = 0.56, u = l + cut, v = b - cut
-  kit.quilt('sprigs', [l + 0.17, a + 0.16], [l + 0.17, v], 0.97, 0.44, 0.06, { columns: 12, lean: 0.05 })
-  kit.quilt('sprigs', [u, b - 0.165], [end - 0.02, b - 0.165], 0.97, 0.44, 0.055, { columns: 5, rows: 3, lean: 0.05 })
+  kit.quilt('sprigs', [u, b - 0.165], [end - 0.9, b - 0.165], 0.97, 0.44, 0.055, { columns: 1, rows: 3, lean: 0.05 })
   kit.quilt('sprigs', [l + 0.17, v], [u, b - 0.165], 0.68, 0.44, 0.03, { columns: 5, lean: 0.03 })
   kit.sheet(kit.glaze, [[[l + 0.17, 0.68, v], [u, 0.68, b - 0.165]], [[l + 0.09, 0.68, b - 0.07], [l + 0.09, 0.68, b - 0.07]]], { color: walnut })
   box(l + 0.1, 0.78, (v + b) / 2, 0.012, 0.32, cut, dark)
@@ -531,15 +530,9 @@ function cornerSofa(kit) {
   oval(r + 0.022, 0.6, a + 0.115, 0.006, 0.014, 0.014, 0x7d6149)
   block('plush', end - 0.05, 0.36, 7.24, 0.09, 0.36, 0.76, velour)
   bolster('sprigs', [end - 0.055, 6.875], [end - 0.055, 7.5], 0.56, 0.062, { flat: 0.9 })
-  // Blue blanket over the seat and a feather-print pillow in the corner.
-  pad('swans', mid + 0.07, 0.492, 6.03, depth - 0.1, 1.22, 0.022, { skirt: 0.2, turn: true, wrinkle: 0.004, tint: 0xe6ebf0 })
+  // A feather-print pillow in the corner. The blanket and the basket are in fortView.js, like the
+  // six cushions that come off.
   cushion('feathers', 0.02, 0.67, 7.16, 0.6, 0.38, 0.16, 0.66, -0.75, { lean: 0.34, roll: 0.04 })
-  // A flowered basket with a camera in it, at the end of the seat.
-  kit.lathe(0.9, 0.495, 7.28, [[0.108, 0.108], [0.118, 0.1], [0.124, 0.06], [0.112, 0.02], [0.098, 0.004]], new T.Color(1.5, 0.74, 1.3), { segments: 32, key: 'sprigs', size: 0.42, stretch: 0.86 })
-  kit.lathe(0.9, 0.5, 7.28, [[0, 0.06], [0.104, 0.064], [0.108, 0.103]], 0xa76a83, { segments: 32, stretch: 0.86 })
-  for (const s of [-1, 1]) kit.tube(Array.from({ length: 13 }, (_, i) => { const a = (i * Math.PI) / 12; return [0.9 + 0.066 * Math.cos(a), 0.59 + 0.062 * Math.sin(a), 7.28 + s * (0.09 + 0.02 * Math.sin(a))] }), 0.0065, 0xd98fae, { segments: 8 })
-  camera(kit, 0.885, 0.565, 7.275)
-  remote(kit, 0.62, 0.499, 7.03, 0.6)
 }
 
 function sittingArea(kit, plant) {
