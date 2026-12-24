@@ -281,7 +281,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   }
 
   // How fast the friends on foot go.
-  const onFoot = () => friends().filter(p => p.seatYaw == null && !p.swimming && !p.climbing).map(p => ({ ...p, pace: walks.get(p.slot)?.pace ?? 0 }))
+  const onFoot = () => friends().filter(p => p.seatYaw == null && !p.swimming && !p.climbing).map(p => ({ ...p, x: (p.told ?? p).x, z: (p.told ?? p).z, pace: walks.get(p.slot)?.pace ?? 0 }))
   function pacing() {
     for (const p of friends()) {
       const w = walks.get(p.slot)

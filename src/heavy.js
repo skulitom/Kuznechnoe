@@ -77,7 +77,7 @@ export function heavyPlay({ s, player, friends = () => [], guest = () => false, 
   // Nobody can walk away with one end only.
   function tether() {
     if (s.hold !== 'log') return
-    const mate = friends().find(p => p.hold === 'log')
+    const other = friends().find(p => p.hold === 'log'), mate = other?.told ?? other
     if (!mate) return
     const dx = s.x - mate.x, dz = s.z - mate.z, d = hypot(dx, dz)
     if (d > reach + 1.6) return release()

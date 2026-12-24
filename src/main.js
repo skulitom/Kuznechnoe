@@ -3100,7 +3100,9 @@ async function start() {
       world.splash(event)
       dirty = true
     }
-    if (friends.stirring) world.reflect()
+    const { stirring } = friends
+    if (stirring > 1) world.reflect()
+    else if (stirring) world.ripple(simTime)
     if (world.splashing) dirty = true
   }
   const update = (dt) => {

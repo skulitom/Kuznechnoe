@@ -94,6 +94,44 @@ test('friends who stand still or are far away do not make the page draw all the 
   assert.ok(await asked(page, 30, walk) > .9)
 })
 
+test('a friend who stops is drawn where they stopped, on the map and in the water too', async t => {
+  const page = open(), one = await friend('one', { x: 6, z: -4 })
+  t.after(() => {
+    one.party.leave()
+    heard.pagehide()
+  })
+  await until(() => page.friends.others.length === 1)
+  // The last picture asked for shows them where they are.
+  let drawn
+  page.s.mode = 'map'
+  await asked(page, 80, i => {
+    if (page.asked) drawn = page.friends.others[0].x
+    page.asked = 0
+    if (i > 30) return
+    one.s.x += .05
+    one.party.moved()
+  })
+  assert.ok(Math.abs(drawn - one.s.x) < .001, `${drawn} instead of ${one.s.x}`)
+  // Far out in the lake, and the mirror still follows, only not as often as nearby.
+  page.s.mode = 'walk'
+  const swim = async () => {
+    const seen = new Set()
+    await asked(page, 30, () => {
+      one.s.x += .02
+      one.party.moved()
+      seen.add(page.friends.stirring)
+    })
+    return Math.max(...seen)
+  }
+  Object.assign(one.s, { x: 6, immersion: .5 })
+  assert.equal(await swim(), 2)
+  one.s.x = 200
+  await swim()
+  assert.equal(await swim(), 1)
+  await asked(page, 60)
+  assert.equal(page.friends.stirring, 0)
+})
+
 test('whoever hides stays hidden while the host refreshes the page', async t => {
   let host = await friend('other', {}, true)
   const page = open(1)

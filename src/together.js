@@ -26,7 +26,7 @@ export const networking = () => Promise.all([import('peerjs'), import('./walkPee
 
 export function together({ world, s, player, sledding = () => {}, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, tea, doing = () => null }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
-  let waving = 0, reply = 0
+  let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
   let away = false, reunion = 0
   const others = []
@@ -342,7 +342,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         // They are not there yet for whoever looks at them.
         if (even && old) stay(old, current)
         // Asked for only when it is drawn, and no part of what they sent.
-        Object.defineProperty(current, 'lamp', { get: () => p.torch ? entry.avatar.lamp() : null })
+        // Hands that push or pull are where they were last said to be, not where they are drawn.
+        Object.defineProperties(current, { lamp: { get: () => p.torch ? entry.avatar.lamp() : null }, told: { value: told } })
         // Keep arrival time local. A first step after a pause gets the whole frame.
         const gap = now - (entry.steppedAt ?? 0)
         entry.receivedAt = entry.moving > 0 ? now : null
@@ -400,6 +401,9 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       const was = mode
       mode = next
       pass = code
+      // Whoever comes after the last friend has left for good does not know of any hiding.
+      clearTimeout(alone)
+      if (mode === 'waiting') alone = setTimeout(() => { s.hid = false }, 90000)
       if (mode !== 'connected') {
         waving = reply = 0
         s.wave = null
@@ -822,7 +826,14 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       const lighter = catchSpark(s.sparkler && !s.sparkTime && !s.wave ? remember() : null, others, dt)
       if (lighter) onSpark()
       const camera = s.mode === 'walk' ? { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump, riding: s.onShoulders } : null, now = performance.now()
-      for (const p of others) visitors.get(p.slot).even = visitors.get(p.slot).pace.step(dt, now, p)
+      for (const p of others) {
+        const entry = visitors.get(p.slot), { x, z, yaw } = p
+        entry.even = entry.pace.step(dt, now, p)
+        if (p.x === x && p.z === z && p.yaw === yaw) continue
+        // Their feet still have to settle after the last step.
+        entry.moving = Math.max(entry.moving, .5)
+        if (s.mode === 'map') invalidate()
+      }
       for (const p of others) {
         const entry = visitors.get(p.slot), { even } = entry
         // Nor can they be seen from above.
@@ -856,9 +867,9 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     startle({ x, y, z }, reach = 13, but) {
       for (const p of others) if (p.slot !== but && Math.hypot(p.x - x, p.y - y, p.z - z) < reach) visitors.get(p.slot).avatar.startle()
     },
-    // Whether a friend in or above a lake has just moved.
+    // Whether a friend in or above a lake has just moved: 2 for one nearby, 1 for one far away.
     get stirring() {
-      return others.some(p => visitors.get(p.slot).moving > 0 && plain(p) && (p.depth > .03 || p.jumping || p.onShoulders))
+      return Math.max(0, ...others.map(p => visitors.get(p.slot).moving > 0 && (p.depth > .03 || p.jumping || p.onShoulders) ? 1 + plain(p) : 0))
     },
     state: () => ({
       status: mode,

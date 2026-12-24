@@ -362,10 +362,17 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       }
     })
   }
+  // Nobody answered for what had just left the hand.
+  function giveBack({ flying, placing }) {
+    for (const lost of flying) onReturn?.(lost)
+    if (placing) onPickup?.({})
+  }
   function end(reason = 'idle', farewell = 'bye') {
     const r = room
     room = null
     if (r) {
+      // Over a link that still works, the host gets it before the farewell.
+      if (r.links.get(0)?.conn.silent) giveBack(r)
       clearInterval(r.timer)
       clearTimeout(r.wait)
       if (farewell) r.peer?.farewell?.(farewell)
@@ -438,9 +445,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (reason === 'replaced') setTimeout(() => link.conn.close(), 200)
       else link.conn.close()
       if (!host) {
-        // Nobody answered for what had just left the hand, so it goes back.
-        for (const lost of r.flying) onReturn?.(lost)
-        if (r.placing) onPickup?.({})
+        giveBack(r)
         if (reason === 'ended') return end(reason, false)
         // The host is refreshing the page, or the network is gone for a moment.
         Object.assign(r, { back: true, until: Date.now() + patience, tries: 0, why: reason === 'wait' ? 'ended' : 'lost', items: new Map(), flying: [], placing: false })
@@ -869,8 +874,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           // A guest has already waited for its own movement tick. Forward
           // the first change in this interval without waiting a second time.
           // If a step was followed by a jump or hand change, relay it too.
-          // Further bursts, slow receivers and sky changes go through pump.
-          if (!link.forwarded || (!link.relayedAction && changedAction(link.forwarded, pose))) {
+          // Further bursts, slow receivers and sky changes go through pump,
+          // which a hidden page cannot count on.
+          if (globalThis.document?.hidden || !link.forwarded || (!link.relayedAction && changedAction(link.forwarded, pose))) {
             link.relayedAction = !!link.forwarded
             link.forwarded = pose
             for (const other of r.links.values()) {
