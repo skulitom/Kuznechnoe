@@ -175,6 +175,23 @@ test('saved lines, tops and metres are checked when they are read', () => {
   assert.deepEqual([open().signed.size, open().signatures.length, open().climbs.wall], [0, 0, 0])
 })
 
+test('a line from a day that has not come yet does not close the page for good', () => {
+  const late = drawer(), at = wallClock() + 30 * 24 * 60
+  late.storage.setItem('kuznechnoe.pocket.v1', JSON.stringify({ signed: ['pit'], signatures: [writeEntry(makeEntry({ top: 'pit', at, state: { season: 0, weather: 'mist', timeOfDay: 'night' } }))] }))
+  const me = reader('pit', {}, { drawers: late })
+  assert.equal(me.summits.entries('pit')[0].at, at)
+  assert.ok(me.summits.sign('pit') && !me.summits.ready('pit'))
+})
+
+test('the word about the cairns comes to somebody who walks up to one, not over the first words on how to walk', () => {
+  const said = [], me = reader('south', { back: 1.5 }, { hint: id => said.push(id) }), wait = seconds => { for (let t = 0; t < seconds; t += .1) me.summits.step(.1) }
+  wait(3)
+  assert.deepEqual(said, [], 'started beside it')
+  me.s.z += .8
+  wait(1)
+  assert.deepEqual(said, ['cairn'])
+})
+
 // Players in one process, joined by plain objects in place of the network, as in test_party.
 const hosts = new Map(), walks = []
 function makePeer(id) {
@@ -255,9 +272,24 @@ test('friends read the same page in the same order, also one who joins later and
   one.summits.inherit()
   one.guest = false
   assert.deepEqual(one.page(), ['Боря', 'Аня', 'Вера'])
-  // Without friends, your own notebooks are back.
+  // Without friends, your own notebooks are back, with what you wrote at your friend's.
   late.guest = false
-  assert.deepEqual(late.page(), [])
+  assert.deepEqual(late.page(), ['Вера'])
+  assert.deepEqual(reader('cliff', {}, { drawers: late.drawers }).summits.entries('cliff').map(entry => entry.name), ['Вера'], 'the same as after a reload')
+})
+
+test('two friends without a name and with the same pen both get their line', async () => {
+  const host = walkerAt('west', '', 0), one = walkerAt('west', '', .6)
+  one.guest = true
+  host.party.start()
+  await until(() => host.code, 'the host opens a walk')
+  one.party.start(host.code)
+  await until(() => host.seen.size && one.seen.size, 'the guest is there')
+  assert.ok(one.summits.sign('west'))
+  await until(() => host.page().length === 1, 'the host has heard')
+  assert.ok(host.summits.ready('west') && host.summits.sign('west'))
+  await until(() => one.page().length === 2)
+  for (const { summits } of [host, one]) assert.deepEqual(summits.entries('west').map(summits.mine).sort(), [false, true], 'one of the two lines is your own')
 })
 
 test('the host only takes a line from somebody who stands there, with a sensible clock', () => {

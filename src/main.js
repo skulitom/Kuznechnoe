@@ -946,7 +946,7 @@ function fly(to) {
 }
 function leave() {
   if (s.mode === 'walk') stood = standing()
-  if (phone?.isOpen() || readingRailMap() || usingComputer()) modal.close()
+  if (phone?.isOpen() || readingRailMap() || readingNotebook() || usingComputer()) modal.close()
   world?.tv.unload()
   s.flashlight = false
   s.binoculars = null
