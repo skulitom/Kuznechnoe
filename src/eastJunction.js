@@ -25,7 +25,7 @@ export function eastJunction({
   for (const [id, ring] of data.buildings) {
     if (!garageRow(id)) continue
     if (eastStore(id)) {
-      storeRow(id, ring, { H, frame, garageBatches, rod, strip, gravel })
+      storeRow(id, ring, { H, frame, garageBatches, rod, gravel })
       continue
     }
     const [[x, z], [X, Z]] = id === 621990891 ? ring.slice(3).concat(ring) : ring

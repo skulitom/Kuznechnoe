@@ -1,3 +1,5 @@
+import { Color } from 'three'
+import { paving } from './paving.js'
 import { gardenHouses, workshops, byTracks, greenBox, spurPole, newPlots, formerToilets, stationSteps, stationRails } from './railPlots.js'
 import { datum } from './stationPlan.js'
 import { gardenRoofs, yardPoles } from './stationGardens.js'
@@ -171,16 +173,16 @@ function feeder(context) {
   cable(q(0, 6.54, 0), p(0.74, 4.68, -0.4))
 }
 
-function approaches({ strip, gravel }) {
-  // A worn apron along the doors and the two accesses onto Zavodskaya.
-  for (const site of workshops.slice(0, 2)) {
-    const front = site.d / 2
-    strip(gravel, [site.point(-site.w / 2, front + 2.39), site.point(site.w / 2, front + 2.39)],
-      5.12, 0.036, 0x948c7e, 3.1)
-  }
+function approaches({ strip, gravel, H }) {
+  // A worn apron along the doors of both workshops and past the gap between them, and the access
+  // onto Zavodskaya.
+  const ends = workshops.slice(0, 2).flatMap((site) => [-1, 1].map((k) => [0, 4.95].map((v) => {
+    const [x, z] = site.point(k * site.w / 2, site.d / 2 + v)
+    return [x, z, x / 5.1, z / 5.1]
+  })))
+  for (let i = 1; i < 4; i++) paving(gravel, [...ends[i - 1], ends[i][1], ends[i][0]], 0.036, new Color(0x9f8e78), H)
   for (const [line, width] of [
     [[[1076.4, 1124.9], [1082.8, 1126.8]], 4.9],
-    [[[1088, 1145], [1093.3, 1143.8], [1107.8, 1155.74], [1111.7, 1156.57]], 4.7],
     [[[881.03, 1169], [884.36, 1166.8]], 1.47],
     [[[906.88, 1178.65], [904.87, 1176.5], [901.04, 1175], [897.91, 1170.8]], 1.09],
   ]) strip(gravel, line, width, 0.041, 0x968371, 2.68)

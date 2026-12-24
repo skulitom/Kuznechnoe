@@ -1,4 +1,6 @@
+import { Color } from 'three'
 import { workshopRows } from './novYards.js'
+import { paving } from './paving.js'
 // OpenStreetMap relation 18709847 covers both sides of Priozerskoye Shosse.
 // Only the footprints and land use are mapped. Finishes and bay counts are estimates.
 // Front edge, door paints, roof and optional apron length in a courtyard.
@@ -281,7 +283,9 @@ export function garageLane({
       rod(local(u, top + 0.71, w), local(u, top + 0.79, w), 0.14, 0x393636)
     }
     if (nov) {
-      strip(gravel, [at(-0.69, reach * 0.48), at(W + 0.71, reach * 0.48)], reach + 1.36, 0.039, 0x98816b, 5.3)
+      // Plain gravel, since wheels cross it on the way to the doors.
+      const corners = [at(-0.69, 0), at(-0.69, reach + 0.65), at(W + 0.71, reach + 0.65), at(W + 0.71, 0)]
+      paving(gravel, corners.map(([x, z]) => [x, z, x / 5.1, z / 5.1]), 0.039, new Color(0x9f8e78), H)
       // Exposed conduit beneath the eaves, junction boxes and sheet-steel vents.
       rod(local(0, top - 0.124, 0.08), local(W, top - 0.124, 0.08), 0.021, 0x473c33)
       for (let j = 0; j <= doors.length; j++) {
