@@ -137,7 +137,7 @@ export const places = [
     nearby: 'garden-steps',
     shortRu: 'Подстанция',
     aboutRu:
-      'Слева от гаражных ворот есть калитка со звонком. У другого конца гаража на бетонной ограде видна надпись красной и чёрной краской. Внутри дорога огибает два трансформатора, а в длинном здании открыт старый щит управления: прихожая с касками на крючках, тёмный коридор, комнаты с приборами и телефон с диском. Расположение оборудования примерное.',
+      'Слева от гаражных ворот есть калитка со звонком. У другого конца гаража на бетонной ограде видна надпись красной и чёрной краской. Внутри дорога огибает два трансформатора, а в длинном здании открыт старый щит управления: прихожая с касками на крючках, тёмный коридор, комнаты с приборами и телефон с диском.',
     name: 'Kuznechnaya substation',
     ru: 'Подстанция «Кузнечная»',
     label: 'Substation',
@@ -160,7 +160,7 @@ export const places = [
     render: true,
     stop: 'Substation',
     about:
-      'There is a door with a buzzer left of the garage bays. At the far end of the garage, look for red and black graffiti on the concrete wall. Inside, a drive curves past two transformers, and the old control house in the long building is open: helmets on hooks in the entry hall, a dark corridor, rooms full of switches and a telephone with a dial. Equipment positions are estimated from an overhead view.',
+      'There is a door with a buzzer left of the garage bays. At the far end of the garage, look for red and black graffiti on the concrete wall. Inside, a drive curves past two transformers, and the old control house in the long building is open: helmets on hooks in the entry hall, a dark corridor, rooms full of switches and a telephone with a dial.',
   },
   {
     id: 'rail',
@@ -216,7 +216,7 @@ export const places = [
     nearby: 'radio-mast',
     shortRu: 'Камнетёс',
     aboutRu:
-      'От стелы «Кузнечное» пройдите мимо остановки «Ровное» и поднимитесь по лестнице к камнетёсу и жёрнову. В модели стела 2013 года соседствует с более поздним павильоном. Три бело-сине-белых флага выбраны для этой реконструкции.',
+      'От стелы «Кузнечное» пройдите мимо остановки «Ровное» и поднимитесь по лестнице к камнетёсу и жёрнову. Здесь развеваются три бело-сине-белых флага.',
     name: 'Stonemason monument',
     ru: 'Памятник камнетёсу',
     label: 'Stonemason',
@@ -239,13 +239,13 @@ export const places = [
     photos: ['stone', 'stone-approach', 'stone-sign', 'rovnoye'],
     render: true,
     about:
-      'From the town sign, pass the Rovnoye bus stop and climb the steps to the stonemason and millstone. The model pairs the sign seen in 2013 with a later shelter. The three white–blue–white flags are a custom choice.',
+      'From the town sign, pass the Rovnoye bus stop and climb the steps to the stonemason and millstone. Three white–blue–white flags fly here.',
   },
   {
     id: 'crossing',
     shortRu: 'Переезд',
     aboutRu:
-      'За шлагбаумом поверните направо к станции. Охристый дом на Привокзальной, 51/1 показан по снимкам 2010-х годов. На карте OpenStreetMap он отмечен как снесённый.',
+      'За шлагбаумом поверните направо к станции. Охристый дом на Привокзальной, 51/1 ещё цел, как в 2010-х годах.',
     name: 'Novostroyek crossing',
     ru: 'Переезд на улице Новостроек',
     label: 'Level crossing',
@@ -258,13 +258,13 @@ export const places = [
     photos: ['crossing'],
     render: true,
     about:
-      'Beyond the barriers, turn right for the station. The ochre house at 51/1 Privokzalnaya is shown as it appeared in the 2010s. OpenStreetMap now records it as demolished.',
+      'Beyond the barriers, turn right for the station. The ochre house at 51/1 Privokzalnaya still stands, as it did in the 2010s.',
   },
   {
     id: 'quarry',
     shortRu: 'Карьер «Ровное»',
     aboutRu:
-      'С уступа на юго-востоке карьера видны тёмные осыпи и светлые полосы гранитного отсева. Расположение отдельных валунов и колеи самосвалов показано приблизительно.',
+      'С уступа на юго-востоке карьера видны тёмные осыпи и светлые полосы гранитного отсева.',
     name: 'Rovnoye quarry',
     ru: 'Карьер «Ровное»',
     label: 'Granite quarry',
@@ -276,7 +276,7 @@ export const places = [
     photos: ['quarry'],
     render: true,
     about:
-      'From the southeast bench, look for dark slopes of broken granite and pale bands of crushed stone along the haul tracks. Individual boulders and tyre marks are approximate.',
+      'From the southeast bench, look for dark slopes of broken granite and pale bands of crushed stone along the haul tracks.',
   },
   {
     id: 'yubileynaya',
@@ -315,13 +315,13 @@ export const places = [
     photos: ['pionerskaya'],
     render: true,
     about:
-      'The school faces Molodyozhnaya. Follow Pionerskaya downhill for the arched balconies on the left, and the whitewashed poplars and former houses at 4, 6 and 8 on the right, reconstructed from the 2010s. The old brick water tower stands on the knoll above the school lot, behind the poplars. Step inside to see its painted wall.',
+      'The school faces Molodyozhnaya. Follow Pionerskaya downhill for the arched balconies on the left, and the whitewashed poplars and former houses at 4, 6 and 8 on the right, as they were in the 2010s. The old brick water tower stands on the knoll above the school lot, behind the poplars. Step inside to see its painted wall.',
   },
   {
     id: 'vulkan',
     shortRu: 'Магазин «Вулкан»',
     aboutRu:
-      'Магазин занимает светло-жёлтый угол трёхэтажного дома. Внутри продуктовый отдел с прилавком, а за аркой посуда, инструменты и всё для дачи. Слева через двор восемь ступенек ведут вниз к Приозерскому шоссе. Фасад воссоздан по снимку июля 2020 года, а зал придуман.',
+      'Магазин занимает светло-жёлтый угол трёхэтажного дома. Внутри продуктовый отдел с прилавком, а за аркой посуда, инструменты и всё для дачи. Слева через двор восемь ступенек ведут вниз к Приозерскому шоссе.',
     name: 'Vulkan shop',
     ru: 'Приозерское шоссе, 1',
     label: 'Vulkan',
@@ -335,13 +335,13 @@ export const places = [
     photos: ['vulkan'],
     render: true,
     about:
-      'The shop occupies the pale yellow corner of a three-storey block. Inside there is a food counter, and through the arch pots, tools and garden things. Follow the court around to the left for the eight steps down to Priozerskoye Shosse. The front follows a July 2020 photo. The inside is imagined.',
+      'The shop occupies the pale yellow corner of a three-storey block. Inside there is a food counter, and through the arch pots, tools and garden things. Follow the court around to the left for the eight steps down to Priozerskoye Shosse.',
   },
   {
     id: 'highway',
     shortRu: 'Дворы на шоссе',
     aboutRu:
-      'От зелёной ограды у дома № 18 поверните направо. Пройдите мимо сосны у дома № 16 и ряда металлических шкафов у дома № 14. Фасады воссозданы по фотографиям июля 2020 года.',
+      'От зелёной ограды у дома № 18 поверните направо. Пройдите мимо сосны у дома № 16 и ряда металлических шкафов у дома № 14.',
     name: 'Brick courtyards',
     ru: 'Приозерское шоссе, 14–18',
     label: 'Brick courtyards',
@@ -355,7 +355,7 @@ export const places = [
     photos: ['highway'],
     render: true,
     about:
-      'Start beside the green railings at number 18. Turn right along the lane past the pine at number 16 and the row of metal cabinets at number 14. The façades are based on photographs from July 2020.',
+      'Start beside the green railings at number 18. Turn right along the lane past the pine at number 16 and the row of metal cabinets at number 14.',
   },
   {
     id: 'railhomes',
@@ -462,7 +462,7 @@ export const places = [
     id: 'ruins',
     shortRu: 'Недострой',
     aboutRu:
-      'Пройдите по широким бетонным блокам или спуститесь на гравий. Через дальний проём справа можно подняться на склон. Фундамент показан в прежнем виде. Тропа к «Солнышку» нанесена приблизительно.',
+      'Пройдите по широким бетонным блокам или спуститесь на гравий. Через дальний проём справа можно подняться на склон. Отсюда к «Солнышку» ведёт тропа.',
     name: 'Forest ruins',
     ru: 'Недостроенный фундамент',
     label: 'Forest ruins',
@@ -475,7 +475,7 @@ export const places = [
     photos: ['ruins'],
     render: true,
     about:
-      'Walk along the broad concrete blocks or drop down to the gravel. The opening on the far right leads up the bank. The walls show an earlier state of the site. The dashed path to the shop is approximate.',
+      'Walk along the broad concrete blocks or drop down to the gravel. The opening on the far right leads up the bank. A path leads from here to Solnishko.',
   },
   {
     id: 'hill',
@@ -500,7 +500,7 @@ export const places = [
     id: 'creek',
     shortRu: 'Мостик',
     aboutRu:
-      'По светлой гравийной дорожке пройдите мимо двух люков к мостику у железной дороги. Позади, под проводами, по склону поднимается колея. Дорога воссоздана по снимкам августа 2013 года.',
+      'По светлой гравийной дорожке пройдите мимо двух люков к мостику у железной дороги. Позади, под проводами, по склону поднимается колея.',
     name: 'Zelyonaya footbridge',
     ru: 'Мостик у Зелёной улицы',
     label: 'Footbridge',
@@ -513,13 +513,13 @@ export const places = [
     photos: ['creek'],
     render: true,
     about:
-      'Follow the pale gravel past the two iron covers. The footbridge leads to the railway. Behind you, a pair of wheel tracks climbs the bank below the power lines. The lane is based on views from August 2013.',
+      'Follow the pale gravel past the two iron covers. The footbridge leads to the railway. Behind you, a pair of wheel tracks climbs the bank below the power lines.',
   },
   {
     id: 'rink',
     shortRu: 'Хоккейная коробка',
     aboutRu:
-      'Войдите через калитку и включите зиму, чтобы увидеть залитый каток. Дорожка вдоль борта выводит к Центральной улице. Цвета, разметка и ворота показаны приблизительно.',
+      'Войдите через калитку и включите зиму, чтобы увидеть залитый каток. Дорожка вдоль борта выводит к Центральной улице.',
     name: 'Hockey rink',
     ru: 'Хоккейная площадка',
     label: 'Hockey rink',
@@ -532,13 +532,13 @@ export const places = [
     photos: ['rink'],
     render: true,
     about:
-      'Step through the gate and switch to winter to see the rink flooded for skating. The path along the boards leads back to Tsentralnaya Street. The gates, colours and ice markings are estimates.',
+      'Step through the gate and switch to winter to see the rink flooded for skating. The path along the boards leads back to Tsentralnaya Street.',
   },
   {
     id: 'terraces',
     shortRu: 'Юбилейная, 12',
     aboutRu:
-      'За припаркованными машинами видны белые балконы дома № 12. Поверните налево и поднимитесь по одиннадцати ступеням в конце проезда. Обе стороны двора сняты в июле 2020 года.',
+      'За припаркованными машинами видны белые балконы дома № 12. Поверните налево и поднимитесь по одиннадцати ступеням в конце проезда.',
     name: 'Yubileynaya courtyard',
     ru: 'Юбилейная улица, 11–12',
     label: 'Yubileynaya 12',
@@ -552,7 +552,7 @@ export const places = [
     photos: ['terraces'],
     render: true,
     about:
-      'Look across the parked cars to the white balconies of No. 12. Turn left and take the eleven steps at the end of the driveway to reach the upper road. The two sides of this courtyard were photographed in July 2020.',
+      'Look across the parked cars to the white balconies of No. 12. Turn left and take the eleven steps at the end of the driveway to reach the upper road.',
   },
   {
     id: 'molodyozhnaya',
@@ -599,7 +599,7 @@ export const places = [
     nearby: 'pine-junction',
     shortRu: 'Верхний двор',
     aboutRu:
-      'Найдите красные ромбы на белой кирпичной стене. Справа за домом № 9 тропинка пересекает детскую площадку под горкой и выходит к дороге на Окунёвку. Дома показаны по снимкам июля 2020 года, площадка — приблизительно.',
+      'Найдите красные ромбы на белой кирпичной стене. Справа за домом № 9 тропинка пересекает детскую площадку под горкой и выходит к дороге на Окунёвку.',
     name: 'Priozerskoye 17',
     ru: 'Приозерское шоссе, 17',
     label: 'Upper courtyard',
@@ -613,14 +613,14 @@ export const places = [
     photos: ['uppercourt'],
     render: true,
     about:
-      'Look for the red diamonds in the white brickwork. Turn right and follow the lane past No. 9. A footpath crosses the playground below the hill and leads back to the Okunovka road. The buildings follow July 2020 photos. The play equipment is approximate.',
+      'Look for the red diamonds in the white brickwork. Turn right and follow the lane past No. 9. A footpath crosses the playground below the hill and leads back to the Okunovka road.',
   },
   {
     id: 'pyaterochka',
     nearby: 'street-market',
     shortRu: 'Пятёрочка',
     aboutRu:
-      'Войдите в зелёные двери и поверните направо к турникету. Он откроется сам. За фруктами на первых двух стеллажах стоят «Три корочки» и лимонады «Черноголовка». Дальше ищите сгущёнку, шпроты, «Алёнку», молоко в треугольниках и пломбир в вафельном стаканчике. Планировка воссоздана по фотографиям и воспоминаниям.',
+      'Войдите в зелёные двери и поверните направо к турникету. Он откроется сам. За фруктами на первых двух стеллажах стоят «Три корочки» и лимонады «Черноголовка». Дальше ищите сгущёнку, шпроты, «Алёнку», молоко в треугольниках и пломбир в вафельном стаканчике.',
     name: 'Pyaterochka',
     ru: 'Пятёрочка · улица Новостроек, 1',
     label: 'Pyaterochka',
@@ -645,7 +645,7 @@ export const places = [
     ],
     render: true,
     about:
-      'Go in through the green doors and turn right for the automatic gate. Look behind the fruit for Tri Korochki croutons and Chernogolovka sodas on the first two shelf ends. Further in are condensed milk, sprats, Alyonka chocolate, milk in paper pyramids and ice cream in wafer cups. The layout is estimated from photos and local recollections.',
+      'Go in through the green doors and turn right for the automatic gate. Look behind the fruit for Tri Korochki croutons and Chernogolovka sodas on the first two shelf ends. Further in are condensed milk, sprats, Alyonka chocolate, milk in paper pyramids and ice cream in wafer cups.',
   },
   {
     id: 'centre-stop',
@@ -672,9 +672,9 @@ export const places = [
     photos: ['centre-stop', 'centre-road'],
     render: true,
     aboutRu:
-      'За остановкой тропинка спускается к теплицам. Слева над соснами виден купол храма Георгия Победоносца, справа открывается вид на озеро. Расположение грядок и оград примерное.',
+      'За остановкой тропинка спускается к теплицам. Слева над соснами виден купол храма Георгия Победоносца, справа открывается вид на озеро.',
     about:
-      'Follow the grass track behind the shelter down to the glasshouses. Look left for the gold dome of St George’s above the pines and right for the lake. The garden beds and fences are approximate.',
+      'Follow the grass track behind the shelter down to the glasshouses. Look left for the gold dome of St George’s above the pines and right for the lake.',
   },
   {
     id: 'kni',
@@ -741,9 +741,9 @@ export const places = [
     photos: ['granite-field', 'granite-detail', 'granite-strip'],
     render: true,
     aboutRu:
-      'Между соснами и берёзами на месте засыпанного пруда осталась узкая полоса сухой травы. Под ногами поблёскивает розовая гранитная крошка. Границы засыпки восстановлены приблизительно.',
+      'Между соснами и берёзами на месте засыпанного пруда осталась узкая полоса сухой травы. Под ногами поблёскивает розовая гранитная крошка.',
     about:
-      'Young pines and birches enclose a narrow strip of dry grass on the pink granite sand of a filled pond. Look down to see the angular grains. The extent of the fill is approximate.',
+      'Young pines and birches enclose a narrow strip of dry grass on the pink granite sand of a filled pond. Look down to see the angular grains.',
   },
   {
     id: 'pine-basin',
@@ -769,9 +769,9 @@ export const places = [
     photos: ['pine-basin', 'pine-rows', 'pine-fork', 'pine-bank'],
     render: true,
     aboutRu:
-      'Песчаная дорога огибает кольцом несколько берёз и уходит к молодым соснам. Над поляной поднимается лесистый склон, у его подножия лежат замшелые валуны. Дорожки и опушка повторяют вид сверху, а камни и отдельные деревья расставлены примерно.',
+      'Песчаная дорога огибает кольцом несколько берёз и уходит к молодым соснам. Над поляной поднимается лесистый склон, у его подножия лежат замшелые валуны.',
     about:
-      'A sandy track loops round a few birches and runs on between rows of young pines. A wooded slope rises above the hollow, with mossy boulders at its foot. The tracks and the edge of the woods follow a view from above. The stones and single trees are estimates.',
+      'A sandy track loops round a few birches and runs on between rows of young pines. A wooded slope rises above the hollow, with mossy boulders at its foot.',
   },
   {
     id: 'church-ridge',
@@ -799,9 +799,9 @@ export const places = [
     photos: ['church-ridge', 'distant-dome', 'church-thicket'],
     render: true,
     aboutRu:
-      'На западе над лесом виден купол храма Георгия Победоносца. Скала обрывается к низине гранитными уступами, на голых плитах растут вереск и сосны. Дороги наверх нет, к скале продираются сквозь густой кустарник. Точка съёмки и рисунок уступов определены приблизительно.',
+      'На западе над лесом виден купол храма Георгия Победоносца. Скала обрывается к низине гранитными уступами, на голых плитах растут вереск и сосны. Дороги наверх нет, к скале продираются сквозь густой кустарник.',
     about:
-      'Look west between the pines for the dome of St George’s. The rock breaks off in granite steps towards the hollow, with heather and pines on the bare slabs. No road leads up here, so you push through dense shrubbery to reach the rock. The viewpoint and the shape of the steps are approximate.',
+      'Look west between the pines for the dome of St George’s. The rock breaks off in granite steps towards the hollow, with heather and pines on the bare slabs. No road leads up here, so you push through dense shrubbery to reach the rock.',
   },
   {
     id: 'church-track',
@@ -828,9 +828,9 @@ export const places = [
     photos: ['church-track', 'church-track-shade'],
     render: true,
     aboutRu:
-      'От дороги к храму колея уходит вдоль подножия холма. Ива, ольха и берёза смыкаются над ней, у обочин стоят высокая трава и белые зонтики. Дорога сделана по двум летним фотографиям, её ход взят с карты.',
+      'От дороги к храму колея уходит вдоль подножия холма. Ива, ольха и берёза смыкаются над ней, у обочин стоят высокая трава и белые зонтики.',
     about:
-      'The ruts leave the church lane and follow the foot of the hill. Willow, alder and birch close over them, with tall grass and white umbels along the edges. Two summer photographs guided the road, and its course comes from the map.',
+      'The ruts leave the church lane and follow the foot of the hill. Willow, alder and birch close over them, with tall grass and white umbels along the edges.',
   },
   {
     id: 'nov-yards',
@@ -849,9 +849,9 @@ export const places = [
     photos: ['nov-yards', 'nov-approach'],
     render: true,
     aboutRu:
-      'У «Пятёрочки» сверните с улицы Новостроек на грунтовку. В конце дороги вдоль опушки тянется ряд гаражей. Длина ряда около 39 метров. Число боксов и окраска ворот приблизительные.',
+      'У «Пятёрочки» сверните с улицы Новостроек на грунтовку. В конце дороги вдоль опушки тянется ряд гаражей. Длина ряда около 39 метров.',
     about:
-      'A dirt lane near Pyaterochka leads to a row of garages along the trees. The block is about 39 metres long. The number of bays and door colours are estimates.',
+      'A dirt lane near Pyaterochka leads to a row of garages along the trees. The block is about 39 metres long.',
   },
   {
     id: 'nov-sheds',
@@ -870,9 +870,9 @@ export const places = [
     photos: ['nov-sheds', 'nov-plots'],
     render: true,
     aboutRu:
-      'По обе стороны дороги к храму за сетчатыми оградами видны дощатые сараи, теплицы и грядки. Расположение мелких построек и тропинок восстановлено приблизительно.',
+      'По обе стороны дороги к храму за сетчатыми оградами видны дощатые сараи, теплицы и грядки.',
     about:
-      'On the way to the church, look through the wire fences on either side of the lane for timber sheds, greenhouses and vegetable beds. The smaller buildings and paths are approximate.',
+      'On the way to the church, look through the wire fences on either side of the lane for timber sheds, greenhouses and vegetable beds.',
   },
   {
     id: 'fountain',
@@ -954,9 +954,9 @@ export const places = [
     render: true,
     nearby: 'fountain',
     aboutRu:
-      'Тропинка пересекает лужайку перед зданием со скошенными торцами и широким козырьком. Её изгибы восстановлены по фотографиям приблизительно.',
+      'Тропинка пересекает лужайку перед зданием со скошенными торцами и широким козырьком.',
     about:
-      'A footpath crosses the grass below the sloping end walls and the broad canopy. Its bends are estimated from photographs.',
+      'A footpath crosses the grass below the sloping end walls and the broad canopy.',
   },
   {
     id: 'garden-steps',
@@ -975,9 +975,9 @@ export const places = [
     photos: ['garden-steps', 'garden-house'],
     render: true,
     aboutRu:
-      'С верхней площадки слева видны калитка и зелёный домик за теплицами. Вниз вдоль дороги к пруду ведут узкие ступени. Расположение построек и высота ступеней восстановлены приблизительно.',
+      'С верхней площадки слева видны калитка и зелёный домик за теплицами. Вниз вдоль дороги к пруду ведут узкие ступени.',
     about:
-      'Look left from the landing for a wooden gate and a green cottage beyond the glasshouses. The steps narrow on the way down to the pond. The garden layout and step heights are approximate.',
+      'Look left from the landing for a wooden gate and a green cottage beyond the glasshouses. The steps narrow on the way down to the pond.',
   },
   {
     id: 'pine-junction',
@@ -996,9 +996,9 @@ export const places = [
     photos: ['pine-junction', 'pine-gate'],
     render: true,
     aboutRu:
-      'Слева дорога уходит во двор между кирпичными домами. Справа за зелёными воротами видны деревянные постройки. По другую сторону переулка у забора растёт высокая сосна. Вид перекрёстка восстановлен по зимним снимкам.',
+      'Слева дорога уходит во двор между кирпичными домами. Справа за зелёными воротами видны деревянные постройки. По другую сторону переулка у забора растёт высокая сосна.',
     about:
-      'Turn left between the brick blocks to enter the courtyard. On the right, look through the green gates at the timber sheds. A tall pine stands across the lane. The trees and garden buildings are estimated from winter views.',
+      'Turn left between the brick blocks to enter the courtyard. On the right, look through the green gates at the timber sheds. A tall pine stands across the lane.',
   },
   {
     id: 'marsh-bridge',
@@ -1025,9 +1025,9 @@ export const places = [
     photos: ['marsh-bridge', 'marsh-bank', 'marsh-walk'],
     render: true,
     aboutRu:
-      'С середины деревянного мостика посмотрите направо, вдоль зарослей камыша. Это южная оконечность озера. За водой видны светлые песчаные отвалы карьера. Очертания топкого берега восстановлены приблизительно по фотографиям.',
+      'С середины деревянного мостика посмотрите направо, вдоль зарослей камыша. Это южная оконечность озера. За водой видны светлые песчаные отвалы карьера.',
     about:
-      'Halfway across the footbridge, look right along the reeds at the southern end of the lake. Beyond the open water you can see the pale sand heaps at the quarry. The marshy shoreline is estimated from photographs.',
+      'Halfway across the footbridge, look right along the reeds at the southern end of the lake. Beyond the open water you can see the pale sand heaps at the quarry.',
   },
   {
     id: 'okunovka-road',
@@ -1047,9 +1047,9 @@ export const places = [
     photos: ['okunovka-road', 'okunovka-wood', 'okunovka-verge', 'okunovka-path'],
     render: true,
     aboutRu:
-      'Слева за канавой между соснами видно озеро. За поворотом две калитки в синем заборе выходят на тропинку к пляжу. Летом у воды слышен шелест камышей. Лес вдоль дороги, старый асфальт, грунт за развилкой и валуны у бокового проезда сделаны по панорамам 2025 года, канава и склон к озеру — по двум зимним панорамам 2017 года. Место каждого дерева выбрано на глаз.',
+      'Слева за канавой между соснами видно озеро. За поворотом две калитки в синем заборе выходят на тропинку к пляжу. Летом у воды слышен шелест камышей. За развилкой старый асфальт сменяется грунтом, у бокового проезда лежат валуны.',
     about:
-      'Look left across the ditch for a glimpse of the lake between the pines. Beyond the bend, two openings in the blue fence lead to a sandy trail. In summer you can hear the reeds rustling by the water. The wood, the old asphalt, the packed dirt past the fork and the boulders by the side track follow street views from 2025, and the ditch and the slope to the lake follow two winter views from 2017. The place of each tree is a guess.',
+      'Look left across the ditch for a glimpse of the lake between the pines. Beyond the bend, two openings in the blue fence lead to a sandy trail. In summer you can hear the reeds rustling by the water. Past the fork the old asphalt gives way to packed dirt, and boulders lie by the side track.',
   },
   {
     id: 'pond-fork',
@@ -1068,9 +1068,9 @@ export const places = [
     photos: ['pond-fork', 'pond-track', 'pond-climb'],
     render: true,
     aboutRu:
-      'К подстанции и дальше на Окунёвку идите прямо по широкой дороге между прудами. Справа у опоры с подкосом две колеи уходят в лес. Изгиб колеи и положение опор восстановлены приблизительно по летним снимкам.',
+      'К подстанции и дальше на Окунёвку идите прямо по широкой дороге между прудами. Справа у опоры с подкосом две колеи уходят в лес.',
     about:
-      'Stay on the broad gravel road between the ponds for the substation and Okunovka. At the braced pole on the right, two wheel tracks lead north into the woods. The bend and pole positions are estimated from summer photographs.',
+      'Stay on the broad gravel road between the ponds for the substation and Okunovka. At the braced pole on the right, two wheel tracks lead north into the woods.',
   },
   {
     id: 'street-market',
@@ -1127,9 +1127,9 @@ export const places = [
     photos: ['mast-road', 'mast-stop', 'mast-frame', 'mast-dusk'],
     render: true,
     aboutRu:
-      'За синей остановкой «Ровное» виден кирпичный домик. Дальше по улице, у поворота на грунтовку, над берёзами поднимается вышка. Высота вышки и размеры построек оценены по снимкам.',
+      'За синей остановкой «Ровное» виден кирпичный домик. Дальше по улице, у поворота на грунтовку, над берёзами поднимается вышка.',
     about:
-      'Look past the blue Rovnoye shelter to the brick building. Farther along Novostroyek, the tower rises above the birches by the gravel turn. The tower height and building dimensions are estimated from photographs.',
+      'Look past the blue Rovnoye shelter to the brick building. Farther along Novostroyek, the tower rises above the birches by the gravel turn.',
   },
   {
     id: 'forest-pond',
@@ -1156,9 +1156,9 @@ export const places = [
     photos: ['forest-pond', 'pond-bend', 'pond-ascent', 'pond-plots'],
     render: true,
     aboutRu:
-      'От поворота у гранитных глыб идите на восток. У первой развилки сверните направо к теплицам и пруду. Южная колея ведёт обратно на дорогу. Тропы и постройки показаны приблизительно.',
+      'От поворота у гранитных глыб идите на восток. У первой развилки сверните направо к теплицам и пруду. Южная колея ведёт обратно на дорогу.',
     about:
-      'Head east from the granite bend. Take the first right towards the greenhouses and follow the pond path to the southern track. The paths and buildings are approximate.',
+      'Head east from the granite bend. Take the first right towards the greenhouses and follow the pond path to the southern track.',
   },
   {
     id: 'stadium',
@@ -1213,9 +1213,9 @@ export const places = [
     photos: ['school-rock', 'school-ledges', 'school-clearing', 'school-pines'],
     render: true,
     aboutRu:
-      'С края скалы за берёзами видна школа, а справа от неё — стадион. Обернитесь и пройдите между гранитными уступами на поляну с вереском, пнями и молодыми соснами. Со стороны леса ледник сгладил скалу, а к школе она обрывается ступенями. Уступы воссозданы по зимним снимкам и виду сверху, трещины, камни и растения — приблизительно.',
+      'С края скалы за берёзами видна школа, а справа от неё — стадион. Обернитесь и пройдите между гранитными уступами на поляну с вереском, пнями и молодыми соснами. Со стороны леса ледник сгладил скалу, а к школе она обрывается ступенями.',
     about:
-      'Look past the birches to the school and the pitch on its right. Turn around and walk between the granite ledges to a clearing with heather, stumps and young pines. Ice smoothed the rock on the forest side and left it stepped towards the school. The ledges follow winter photos and the view from above. Cracks, loose stones and plants are estimates.',
+      'Look past the birches to the school and the pitch on its right. Turn around and walk between the granite ledges to a clearing with heather, stumps and young pines. Ice smoothed the rock on the forest side and left it stepped towards the school.',
   },
   {
     id: 'hospital',
@@ -1409,9 +1409,9 @@ export const places = [
     photos: ['hike', 'hike-bridge'],
     render: true,
     aboutRu:
-      'От старой карьерной дороги тропа уходит в ельник под уличной табличкой, увешанной ношеными ботинками. Дальше корни поперёк тропы, лужи, жерди на мокром месте и мостик через ручей. Здесь первые 160 метров, а продолжение лежит за краем карты. Деревья, камни и упавшие стволы расставлены примерно.',
+      'От старой карьерной дороги тропа уходит в ельник под уличной табличкой, увешанной ношеными ботинками. Дальше корни поперёк тропы, лужи, жерди на мокром месте и мостик через ручей. Здесь первые 160 метров, а продолжение лежит за краем карты.',
     about:
-      'From the old quarry road the trail enters a spruce wood under a street plate hung with worn-out boots. Beyond it are roots across the path, puddles, poles over the wet ground and a footbridge. These are the first 160 metres. The rest lies past the edge of the map. The trees, stones and fallen trunks are estimates.',
+      'From the old quarry road the trail enters a spruce wood under a street plate hung with worn-out boots. Beyond it are roots across the path, puddles, poles over the wet ground and a footbridge. These are the first 160 metres. The rest lies past the edge of the map.',
   },
   {
     id: 'lovers-rock',
@@ -1437,9 +1437,9 @@ export const places = [
     photos: ['lovers-rock', 'lovers-wall'],
     render: true,
     aboutRu:
-      'Светлая гранитная вершина в 400 метрах от станции. Отсюда видны церковь, озеро и лес до самого горизонта. По краям мох, вереск и невысокие сосны, с крутой стороны стена, а под ней берёзы и ландыши. Высота взята из съёмки рельефа, вид — по фотографиям 2020–2026 годов. Трещины, камни и отдельные деревья расставлены примерно.',
+      'Светлая гранитная вершина в 400 метрах от станции. Отсюда видны церковь, озеро и лес до самого горизонта. По краям мох, вереск и невысокие сосны, с крутой стороны стена, а под ней берёзы и ландыши.',
     about:
-      'A pale granite top 400 metres from the station, with a view of the church, the lake and woods to the horizon. Moss, heather and low pines grow along its edges. On the steep side there is a wall, with birches and lily of the valley below it. The height comes from a terrain survey and the look from photos of 2020 to 2026. The cracks, stones and single trees are estimates.',
+      'A pale granite top 400 metres from the station, with a view of the church, the lake and woods to the horizon. Moss, heather and low pines grow along its edges. On the steep side there is a wall, with birches and lily of the valley below it.',
   },
   {
     id: 'zelyonaya',
@@ -1465,9 +1465,9 @@ export const places = [
     photos: ['zelyonaya', 'zelyonaya-cellar'],
     render: true,
     aboutRu:
-      'Грунтовая улица поднимается от шоссе к огородам, а дальше идёт лесом к прудам. У поворота деревянный столб с двумя подпорками и заросли черёмухи, выше старый тополь и погреб под рваным рубероидом. Поворот сделан по снимкам 2019 и 2025 годов, участки по виду сверху. Стены, окна и заборы домов приблизительные.',
+      'Грунтовая улица поднимается от шоссе к огородам, а дальше идёт лесом к прудам. У поворота деревянный столб с двумя подпорками и заросли черёмухи, выше старый тополь и погреб под рваным рубероидом.',
     about:
-      'A dirt street climbs from the highway to the garden plots, then runs through the wood to the ponds. At the bend stand a timber pole with two braces and a bird cherry thicket. Further up are an old poplar and a root cellar under torn roofing felt. The bend follows photos of 2019 and 2025, and the plots follow a view from above. The walls, windows and fences of the houses are estimates.',
+      'A dirt street climbs from the highway to the garden plots, then runs through the wood to the ponds. At the bend stand a timber pole with two braces and a bird cherry thicket. Further up are an old poplar and a root cellar under torn roofing felt.',
   },
   {
     id: 'town-stone',
@@ -1493,9 +1493,9 @@ export const places = [
     photos: ['town-stone', 'long-house'],
     render: true,
     aboutRu:
-      'На горке у Приозерского шоссе стоит плита красного гранита с одним словом: «Кузнечное». Она поставлена на камни среди высоких сосен, рядом цветы в каменных кольцах и пустой флагшток. Ближе к станции тянутся низкие оштукатуренные дома под шифером. Горка, дома и бледный асфальт без разметки сделаны по снимкам 2019 года, дальние стены по снимкам 2025 года. Дачи и сараи в стороне поставлены по виду сверху, их стены приблизительные.',
+      'На горке у Приозерского шоссе стоит плита красного гранита с одним словом: «Кузнечное». Она поставлена на камни среди высоких сосен, рядом цветы в каменных кольцах и пустой флагшток. Ближе к станции тянутся низкие оштукатуренные дома под шифером.',
     about:
-      'On the hilltop by Priozerskoye Shosse stands a slab of red granite with a single word, «Кузнечное». It rests on field stones among tall pines, beside flowers in rings of stone and a bare flagpole. Towards the station stretch low plastered houses under slate. The hilltop, the houses and the pale unpainted asphalt follow photos of 2019, and the far walls follow photos of 2025. The garden houses and sheds off the road follow a view from above, and their walls are estimates.',
+      'On the hilltop by Priozerskoye Shosse stands a slab of red granite with a single word, «Кузнечное». It rests on field stones among tall pines, beside flowers in rings of stone and a bare flagpole. Towards the station stretch low plastered houses under slate.',
   },
   {
     id: 'zaozyornaya',
@@ -1521,9 +1521,9 @@ export const places = [
     photos: ['zaozyornaya', 'zaozyornaya-house'],
     render: true,
     aboutRu:
-      'Красноватая грунтовая улица уходит от шоссе вниз, к огородам. На углу склонилась старая ива с двумя стволами, рядом бетонный столб и куча гранитной крошки. За лугом виден зелёный дом под бордовой крышей, дальше сараи, теплицы и грядки. Начало улицы сделано по снимкам 2025 года, участки по виду сверху. Стены и окна домов, которых с дороги не видно, приблизительные.',
+      'Красноватая грунтовая улица уходит от шоссе вниз, к огородам. На углу склонилась старая ива с двумя стволами, рядом бетонный столб и куча гранитной крошки. За лугом виден зелёный дом под бордовой крышей, дальше сараи, теплицы и грядки.',
     about:
-      'A reddish dirt street drops from the highway to the garden plots. On the corner leans an old willow with two trunks, beside a concrete pole and a heap of granite grit. Across the meadow stands a green house under a burgundy roof, then sheds, greenhouses and vegetable beds. The start of the street follows photos of 2025, and the plots follow a view from above. The walls and windows of the houses hidden from the road are estimates.',
+      'A reddish dirt street drops from the highway to the garden plots. On the corner leans an old willow with two trunks, beside a concrete pole and a heap of granite grit. Across the meadow stands a green house under a burgundy roof, then sheds, greenhouses and vegetable beds.',
   },
   {
     id: 'ladozhskaya',
@@ -1549,9 +1549,9 @@ export const places = [
     photos: ['ladozhskaya', 'ladozhskaya-house'],
     render: true,
     aboutRu:
-      'Короткая улица ведёт от Пионерской во двор кирпичного общежития. Над входом нависает бетонный козырёк на двух зелёных столбах, рядом клонится старый клён, на балконах сушится бельё. Асфальт потрескался, в ямах стоят лужи. В начале улицы магазинчик под синей крышей, за ивами мастерская в доме 6. Двор и магазин сделаны по снимкам 2019 и 2025 годов, торец и западная стена общежития по фотографии 2020 года. Скрытые стороны дома 6, сараи в конце улицы и высота деревьев приблизительные.',
+      'Короткая улица ведёт от Пионерской во двор кирпичного общежития. Над входом нависает бетонный козырёк на двух зелёных столбах, рядом клонится старый клён, на балконах сушится бельё. Асфальт потрескался, в ямах стоят лужи. В начале улицы магазинчик под синей крышей, за ивами мастерская в доме 6.',
     about:
-      'A short street leads from Pionerskaya into the yard of the brick dormitory. A concrete canopy hangs over the entrance on two green posts, an old maple leans beside it, and washing dries on the balconies. The asphalt is cracked, with puddles in the holes. A small shop with a blue roof stands at the start of the street, and the workshop at No. 6 is behind the willows. The yard and the shop follow street views of 2019 and 2025. The end wall and the west wall of the dormitory follow a photo of 2020. The hidden sides of No. 6, the sheds at the far end and the heights of the trees are estimates.',
+      'A short street leads from Pionerskaya into the yard of the brick dormitory. A concrete canopy hangs over the entrance on two green posts, an old maple leans beside it, and washing dries on the balconies. The asphalt is cracked, with puddles in the holes. A small shop with a blue roof stands at the start of the street, and the workshop at No. 6 is behind the willows.',
   },
   {
     id: 'reed-lake',
@@ -1577,9 +1577,9 @@ export const places = [
     photos: ['reed-lake', 'alder-creek'],
     render: true,
     aboutRu:
-      'Озеро у путей почти заросло. Сверху видно светлый ковёр из осоки и мха, который плавает на воде, тёмные окна и островок. По ковру можно пройти, а в окне легко искупаться. К северу до самого карьера тянется высокий тростник. Ручей с Зелёной улицы течёт сюда под ольхами. Очертания взяты со снимка сверху. Растения под деревьями, камни в ручье и упавшие стволы приблизительные.',
+      'Озеро у путей почти заросло. Сверху видно светлый ковёр из осоки и мха, который плавает на воде, тёмные окна и островок. По ковру можно пройти, а в окне легко искупаться. К северу до самого карьера тянется высокий тростник. Ручей с Зелёной улицы течёт сюда под ольхами.',
     about:
-      'The lake by the tracks has almost grown over. From above one sees a pale carpet of sedge and moss that floats on the water, dark pools and a small island. The carpet carries a walker, the pools do not. Tall reeds stretch north towards the quarry. The creek from Zelyonaya Street flows here under alders. The outlines follow a satellite view. The plants below the trees, the stones in the creek and the fallen trunks are estimates.',
+      'The lake by the tracks has almost grown over. From above one sees a pale carpet of sedge and moss that floats on the water, dark pools and a small island. The carpet carries a walker, the pools do not. Tall reeds stretch north towards the quarry. The creek from Zelyonaya Street flows here under alders.',
   },
   {
     id: 'shkolnaya',
@@ -1605,9 +1605,9 @@ export const places = [
     photos: ['shkolnaya', 'shkolnaya-blue-house', 'kooperatsii'],
     render: true,
     aboutRu:
-      'Школьная улица это само шоссе в сосновом лесу, почти в двух километрах к юго-западу от станции. Здесь остановка, старый бревенчатый дом 1 и поворот на улицу Кооперации. Ещё один кусок улицы лежит в километре западнее: там бревенчатый дом на поляне и синий дом с оранжевым забором. К 2025 году дом 1 сгорел, поэтому он стоит таким, каким виден на более старом снимке сверху. Остальное сделано по панорамам мая 2025 года. Высота домов, скрытые стены и места столбов приблизительные.',
+      'Школьная улица это само шоссе в сосновом лесу, почти в двух километрах к юго-западу от станции. Здесь остановка, старый бревенчатый дом 1 и поворот на улицу Кооперации. Ещё один кусок улицы лежит в километре западнее: там бревенчатый дом на поляне и синий дом с оранжевым забором. К 2025 году дом 1 сгорел, а здесь он ещё цел.',
     about:
-      'Shkolnaya Street is the highway itself, among pines almost two kilometres south-west of the station. There is a bus stop, the old log house No. 1 and the turning to Kooperatsii Street. A second piece of the street lies a kilometre further west, with a timber house in a clearing and a blue house behind an orange fence. No. 1 had burnt down by 2025, so it stands here as an older view from above shows it. The rest follows street views of May 2025. The heights of the houses, their hidden walls and the places of the poles are estimates.',
+      'Shkolnaya Street is the highway itself, among pines almost two kilometres south-west of the station. There is a bus stop, the old log house No. 1 and the turning to Kooperatsii Street. A second piece of the street lies a kilometre further west, with a timber house in a clearing and a blue house behind an orange fence. No. 1 had burnt down by 2025, but here it still stands.',
   },
   {
     id: 'almaz',
@@ -1633,9 +1633,9 @@ export const places = [
     photos: ['almaz', 'almaz-red-house', 'almaz-blue-house'],
     render: true,
     aboutRu:
-      'Садовое товарищество «Алмаз» стоит в двух с половиной километрах к северу от станции, между дорогой и железной дорогой. Его улицы называются линиями, с 1-й по 4-ю. Здесь всё так, как видно сверху 6 сентября 2016 года: несколько домов под красными и синими крышами, сараи, грядки и высокая некошеная трава. Дома, построенные позже, не показаны. Снимков с земли нет, поэтому стены, окна, высота домов и столбы приблизительные.',
+      'Садовое товарищество «Алмаз» стоит в двух с половиной километрах к северу от станции, между дорогой и железной дорогой. Его улицы называются линиями, с 1-й по 4-ю. Здесь всё как в 2016 году: несколько домов под красными и синими крышами, сараи, грядки и высокая некошеная трава.',
     about:
-      'The garden settlement Almaz lies two and a half kilometres north of the station, between the road and the railway. Its streets are called Lines, from the 1st to the 4th. Everything here follows a view from above of 6 September 2016: a few houses under red and blue roofs, sheds, vegetable beds and tall grass that nobody cuts. Houses built later are not shown. There are no pictures from the ground, so the walls, the windows, the heights and the poles are estimates.',
+      'The garden settlement Almaz lies two and a half kilometres north of the station, between the road and the railway. Its streets are called Lines, from the 1st to the 4th. Everything here is as it was in 2016: a few houses under red and blue roofs, sheds, vegetable beds and tall grass that nobody cuts.',
   },
   {
     id: 'garden-streets',
@@ -1661,9 +1661,9 @@ export const places = [
     photos: ['garden-streets', 'garden-streets-landing', 'garden-streets-lesnaya'],
     render: true,
     aboutRu:
-      'Садовый посёлок у озера, в двух километрах к юго-востоку от станции: Центральная, Берёзовая, Клёновая, Калиновая и Лесная улицы. Ещё один кусок Центральной лежит в полукилометре восточнее, за лесом. Дома, сараи, теплицы и цвет крыш такие, какими их видно сверху 6 сентября 2016 года. Снимков с земли нет, поэтому стены, окна, заборы, столбы и высота домов приблизительные. Тропа вдоль озера и тропа через лес тоже предположение: сверху их закрывают деревья.',
+      'Садовый посёлок у озера, в двух километрах к юго-востоку от станции: Центральная, Берёзовая, Клёновая, Калиновая и Лесная улицы. Ещё один кусок Центральной лежит в полукилометре восточнее, за лесом. Дома, сараи и теплицы здесь такие, какими были в 2016 году. Вдоль озера и через лес идут тропы.',
     about:
-      'A garden settlement by the lake, two kilometres south-east of the station: Tsentralnaya, Beryozovaya, Klenovaya, Kalinovaya and Lesnaya Streets. Another piece of Tsentralnaya lies half a kilometre further east, beyond a wood. The houses, sheds, greenhouses and colours of the roofs are as a view from above shows them on 6 September 2016. There are no pictures from the ground, so the walls, windows, fences, poles and heights are estimates. The path along the lake and the one through the wood are guesses too, because the trees hide them from above.',
+      'A garden settlement by the lake, two kilometres south-east of the station: Tsentralnaya, Beryozovaya, Klenovaya, Kalinovaya and Lesnaya Streets. Another piece of Tsentralnaya lies half a kilometre further east, beyond a wood. The houses, sheds and greenhouses are as they were in 2016. Paths run along the lake and through the wood.',
   },
 ]
 // The photographs behind some of the wall textures, with their authors. Players

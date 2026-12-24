@@ -330,7 +330,7 @@ for (const seed of [1, 2, 3, 4]) test('friends see the same visit and hear the s
   guest.explore(land)
   const as = (p, slot) => ({ x: p.x, z: p.z, yaw: p.yaw, y: H(p.x, p.z), slot })
   const at = (town, s) => town.locations(s).find(c => c.name === 'Ryzhik')
-  let next = 0, soon = 0, visited = 0, worst = 0
+  let next = 0, soon = 0, visited = 0, spared = 0, worst = 0
   const heard = [[], []]
   for (const text of host.news()) guest.hear(readCats(text), g, true)
   for (let i = 0; i < 30 * 150; i++) {
@@ -346,6 +346,7 @@ for (const seed of [1, 2, 3, 4]) test('friends see the same visit and hear the s
     soon -= tick
     if (next < 0 || host.stirred || (soon < 0 && host.visiting)) {
       const news = host.news(next >= 0)
+      if (!news.length) spared++
       for (const text of news) {
         const list = readCats(text)
         assert.ok(list, text)
@@ -359,6 +360,7 @@ for (const seed of [1, 2, 3, 4]) test('friends see the same visit and hear the s
     if (t > 2) worst = Math.max(worst, far(at(host, h), at(guest, g)))
   }
   assert.ok(visited > 200, 'the cat visits the guest: ' + visited)
+  assert.ok(spared > 20, 'nothing to say while it sits there: ' + spared)
   assert.ok(worst < 2.4, 'never far apart: ' + worst.toFixed(2))
   assert.ok(far(at(host, h), at(guest, g)) < 1.2)
   assert.ok(heard[0].length)

@@ -127,16 +127,19 @@ with sync_playwright() as pw:
             const s=JSON.parse(render_game_to_text())
             return s.mode==='walk' && Math.hypot(s.x-x,s.z-z)<.03
                && Math.abs(s.heading-h)<.1 && Math.abs(s.pitchDown-t)<.1
-               && document.querySelector('#compare')?.href.includes('heading='+Math.round(h)+'&pitch=')
         }""",arg=[x,z,heading,tilt],timeout=6000)
         state = json.loads(p.evaluate("render_game_to_text()"))
         assert math.isfinite(state["elevation"])
         p.screenshot(path=root/(label+".jpg"), quality=94,
                      style="#app>:not(canvas){display:none!important}")
+        size = p.viewport_size
+        across = 2*math.degrees(math.atan(math.tan(math.radians(state["verticalFov"])/2)*size["width"]/size["height"]))
         results.append({
             "view":label, "street":street, "camera_offset_m":round(dist,2),
             "road_width_m":width, "elevation_m":state["elevation"],
-            "walk":base+"#"+mark, "reference":p.locator("#compare").get_attribute("href")
+            "walk":base+"#"+mark, "reference":
+                "https://www.google.com/maps/@?api=1&map_action=pano"
+                f"&viewpoint={lat},{lon}&heading={round(heading)}&pitch={-tilt:.1f}&fov={min(100, across):.1f}"
         })
         print(label, street, f"{dist:.2f} m from centreline, {width:.1f} m width")
         if dist>width/2:

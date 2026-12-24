@@ -619,6 +619,38 @@ test('a moving guest reaches peers in one tick and slow links catch up without r
   assert.equal(b.out.length, 3)
 })
 
+test('friends of a host whose page is hidden still see each other walk and paint', t => {
+  // Only the date goes on. The timer of a hidden page may take a minute.
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 })
+  const peer = new EventEmitter()
+  peer.destroy = () => {}
+  let ticket, strokes = []
+  const host = walkParty({
+    makePeer: () => peer, sample: () => base, receive() {},
+    changed: (_, pass) => { ticket = pass },
+    onPaint: text => strokes.push(text), nextPaint: link => link.id === 2 && strokes.shift(),
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const [a, b] = [connection(), connection()]
+  for (const c of [a, b]) {
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', JSON.stringify(base))
+  }
+  b.out.length = 0
+  for (let i = 1; i <= 50; i++) {
+    t.mock.timers.setTime(1000 + 40 * i)
+    a.emit('data', JSON.stringify({ ...base, x: i }))
+    a.emit('data', 'paint ' + i)
+    const last = b.out.findLast(m => m.startsWith('from 1 '))
+    assert.ok(i < 2 || i - JSON.parse(last.slice(7)).x <= 1, 'step ' + i)
+  }
+  assert.ok(b.out.filter(m => m.startsWith('paint ')).length > 20)
+  assert.ok(b.out.filter(m => m.startsWith('from 1 ')).length <= 50, 'nothing goes out twice')
+})
+
 test('the first step and a shared sky change reach ready links before the next tick', async t => {
   t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
   const peer = new EventEmitter()
@@ -919,6 +951,13 @@ test('a host tells everybody about the power, and whoever joins in the dark', t 
   party.dark(0, 0)
   t.mock.timers.tick(400)
   assert.deepEqual(c.out.filter(m => m.startsWith('dark')), ['dark 42 18', 'dark 0 0'])
+  // The host may have refreshed the page in the dark, and has power again.
+  const back = connection()
+  peer.emit('connection', back)
+  back.emit('data', 'join ' + invitation(pass).key)
+  back.emit('data', JSON.stringify(base))
+  t.mock.timers.tick(400)
+  assert.deepEqual(back.out.filter(m => m.startsWith('dark')), ['dark 0 0'])
 })
 
 test('guests adopt the host sky before spawning and send only local edits, even under backpressure', t => {
@@ -1647,6 +1686,66 @@ test('a guest hears about the tea from the host alone', t => {
   assert.equal(c.out.length, sent, 'a guest cannot fill the glasses of others')
 })
 
+test('a door opened while the connection is being mended is told afterwards', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter(), c = connection()
+  peer.connect = () => c
+  peer.destroy = () => {}
+  const guest = walkParty({ makePeer: () => peer, changed() {}, receive() {}, sample: () => base })
+  t.after(() => guest.leave())
+  guest.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  c.emit('data', JSON.stringify(base))
+  c.dataChannel = { bufferedAmount: Infinity }
+  guest.turnDoor(4, 1)
+  assert.ok(guest.askAngel('1 2 3'))
+  assert.deepEqual(c.out.slice(-4), [JSON.stringify(base), 'door 4 1', JSON.stringify(base), 'angel 1 2 3'])
+  // Whether these can be done, the player learns at once.
+  assert.ok(!guest.askFire('light 1') && !guest.askTea('boil') && !guest.toss(thrown))
+})
+
+test('the host repeats the doors only when whoever moved one is ready to believe it', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
+  const peer = new EventEmitter(), c = connection()
+  peer.destroy = () => {}
+  let ticket
+  const host = walkParty({ makePeer: () => peer, changed: (_, key) => { ticket = key }, receive() {}, sample: () => base, doorsNow: () => '010' })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  peer.emit('connection', c)
+  c.emit('data', 'join ' + invitation(ticket).key)
+  c.emit('data', JSON.stringify(base))
+  c.out.length = 0
+  c.emit('data', 'door 1 1')
+  t.mock.timers.tick(1200)
+  assert.ok(!c.out.includes('doors 010'))
+  t.mock.timers.tick(200)
+  assert.ok(c.out.includes('doors 010'))
+})
+
+test('what was in the air when the host was lost comes back', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] })
+  const peer = new EventEmitter(), c = connection(), returned = []
+  let rockets = 0
+  peer.connect = () => c
+  peer.destroy = () => {}
+  const guest = walkParty({ makePeer: () => peer, changed() {}, receive() {}, sample: () => base, onReturn: item => returned.push(item.s), onPickup: () => rockets++ })
+  t.after(() => guest.leave())
+  guest.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  c.emit('data', JSON.stringify(base))
+  assert.ok(guest.toss(thrown) && guest.toss({ ...thrown, s: 78 }))
+  c.emit('data', 'item 5 ' + JSON.stringify({ ...thrown, by: 2 }))
+  assert.ok(guest.dropRocket({ x: 0, y: 0, z: -1 }))
+  c.close()
+  assert.deepEqual([returned, rockets], [[78], 1])
+})
+
 test('a guest sees their own throw at once and gets it back if it was refused', t => {
   const peer = new EventEmitter(), c = connection(), returned = []
   peer.connect = () => c
@@ -1678,6 +1777,25 @@ test('a guest sees their own throw at once and gets it back if it was refused', 
   c.emit('data', 'item 7 ' + JSON.stringify({ ...thrown, k: 'tank' }))
   assert.equal(guest.drops.size, 2)
   assert.ok(!guest.toss({ ...thrown, r: 99 }))
+})
+
+test('what the host let through reaches a guest in full, even if a stall brings it all at once', t => {
+  const peer = new EventEmitter(), c = connection(), seen = {}
+  const count = what => () => { seen[what] = (seen[what] ?? 0) + 1 }
+  peer.connect = () => c
+  peer.destroy = () => {}
+  const guest = walkParty({ makePeer: () => peer, changed() {}, receive() {}, sample: () => base,
+    onRocket: count('rocket'), onCracker: count('cracker'), onThrow: count('throw'), onBlow: count('blow'), onBur: count('bur'), onSign: count('sign') })
+  t.after(() => guest.leave())
+  guest.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  c.emit('data', JSON.stringify(base))
+  const here = { x: 0, y: 11, z: 0 }, flies = { ...here, vx: 1, vy: 1, vz: 1 }, at = Date.now()
+  for (const seed of [1, 2]) for (const message of ['rocket ' + JSON.stringify({ ...here, yaw: 0, angle: 1.3, seed, at }), 'cracker ' + JSON.stringify({ kind: 0, ...flies, left: 1, seed, at }),
+    'throw ' + JSON.stringify(base), 'blow ' + JSON.stringify({ ...here, yaw: 0, pitch: 0, n: 1, seed, at }), 'bur ' + JSON.stringify({ ...flies, dry: 0, seed, at }), 'sign whistle']) c.emit('data', 'from 1 ' + message)
+  assert.deepEqual(seen, { rocket: 2, cracker: 2, throw: 2, blow: 2, bur: 2, sign: 2 })
 })
 
 test('a guest sees simultaneous host and town rockets without replaying duplicate launches', t => {
