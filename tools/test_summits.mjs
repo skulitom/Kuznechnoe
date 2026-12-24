@@ -120,8 +120,13 @@ test('a line reaches a friend as it was written, and nothing else does', () => {
     assert.equal(readEntry(bad), undefined, String(bad))
   // A name from somebody else is cleaned here too.
   assert.equal(readEntry(text.replace(/\[.*/, '["<img src=x>"]')).name, 'img srcx')
-  for (let season = 0; season < 4; season++) for (let sky = 0; sky < 6; sky++) for (let time = 0; time < 4; time++) for (const words of remark({ season, sky, time, crowd: 2 }))
-    assert.ok(words.length > 10 && words.length < 70 && !words.includes('undefined'))
+  for (let season = 0; season < 4; season++) for (let sky = 0; sky < 6; sky++) for (let time = 0; time < 4; time++) {
+    // Three tops in a row on the same day read differently, and the same line always reads the same.
+    const said = tops.slice(0, 3).map(({ id }) => remark({ top: id, at: 29000000, season, sky, time, crowd: 2 }))
+    for (const words of said.flat()) assert.ok(words.length > 10 && words.length < 70 && !words.includes('undefined'), words)
+    assert.equal(new Set(said.flat()).size, 6)
+    assert.deepEqual(remark({ top: tops[1].id, at: 29000000, season, sky, time, crowd: 2 }), said[1])
+  }
 })
 
 test('a page has room for a few lines of every top and drops the oldest one first', () => {

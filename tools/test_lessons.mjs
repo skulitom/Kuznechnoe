@@ -101,13 +101,13 @@ test('the first line is there at once and goes with the first steps, for good', 
 test('a newcomer meets one lesson at a time, and none that they have done already', () => {
   const p = pupil()
   p.teacher.begin()
-  p.act(80, { push: 1 })
+  p.act(130, { push: 1 })
   const [walk, look, run, phone, ...more] = p.page.seen
   assert.match(walk, /WASD/)
   assert.match(look, /мыш/)
   assert.match(run, /Shift/)
   assert.match(phone, /^Q /)
-  assert.match(more[0], /^M /)
+  assert.ok(more.some(line => /^M /.test(line)), more.join(' | '))
   // Whoever looks round, runs and opens the phone by themselves never hears of it.
   const q = pupil()
   q.teacher.begin()

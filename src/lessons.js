@@ -112,8 +112,9 @@ export function lessons({ s, player, lines, hand = () => 'keys', looking = () =>
     dive: () => afloat > 1,
     look: () => walked > 3.5 && looking(),
     run: () => walked > 9 && !s.swimming,
-    phone: () => walked > 40,
-    map: () => walked > 60,
+    // By now the first places have been found, and those lines need room too.
+    phone: () => walked > 50,
+    map: () => walked > 100,
   }
   function did(id) {
     if (!left.delete(id)) return

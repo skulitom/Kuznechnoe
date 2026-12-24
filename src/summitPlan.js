@@ -100,23 +100,25 @@ export const makeEntry = ({ top, state, crowd = 1, hand = '0', name = '', at = w
 })
 
 // One line about the day, from what was sent. Nobody has to think of something on a windy top.
+// Which of the three depends on the top and the minute, so a day out does not repeat itself and
+// friends still read the same words.
 const crowds = [['', ''], ['', ''], ['Вдвоём. ', 'Two of us. '], ['Втроём. ', 'Three of us. '], ['Вчетвером. ', 'Four of us. ']]
 const words = {
-  thunderstorm: ['Гроза. Пишу быстро.', 'Thunderstorm. Writing fast.'],
-  rain: ['Дождь. Страница мокрая, подпись настоящая.', 'Rain. The page is wet, the signature is real.'],
-  snow: ['Снег. Ручка пишет через раз.', 'Snow. The pen works every other word.'],
-  mist: ['Туман. Вид где-то рядом.', 'Mist. The view is around here somewhere.'],
-  night: ['Темно. Подпись на ощупь.', 'Dark. Signed by feel.'],
-  morning: ['Утро. Дальше только завтрак.', 'Morning. Nothing left but breakfast.'],
-  evening: ['Вечер. Пора вниз, но не сразу.', 'Evening. Time to go down, but not at once.'],
-  overcast: ['Пасмурно. Всё равно хорошо.', 'Overcast. Good all the same.'],
-  winter: ['Мороз и солнце. Пальцы против.', 'Frost and sun. My fingers disagree.'],
-  clear: ['Ясно. Вид на месте.', 'Clear. The view is where it should be.'],
+  thunderstorm: [['Гроза. Пишу быстро.', 'Thunderstorm. Writing fast.'], ['Гремит. А я тут самая высокая точка.', 'Thunder. And I am the highest point.'], ['Гроза. Расписаться и вниз.', 'Thunderstorm. Sign and down.']],
+  rain: [['Дождь. Страница мокрая, подпись настоящая.', 'Rain. The page is wet, the signature is real.'], ['Льёт. Гранит как мыло.', 'Pouring. The granite is like soap.'], ['Дождь. Зато вся скала моя.', 'Rain. The whole rock to myself, at least.']],
+  snow: [['Снег. Ручка пишет через раз.', 'Snow. The pen works every other word.'], ['Снег. Тур пришлось откапывать.', 'Snow. Had to dig the cairn out.'], ['Метёт. Своих следов уже не видно.', 'Blowing snow. My tracks are gone already.']],
+  mist: [['Туман. Вид где-то рядом.', 'Mist. The view is around here somewhere.'], ['Туман. По карте это вершина.', 'Mist. The map says this is the top.'], ['Туман. Поезд слышно, станции не видно.', 'Mist. I hear a train but see no station.']],
+  night: [['Темно. Подпись на ощупь.', 'Dark. Signed by feel.'], ['Ночь. Внизу ещё горят окна.', 'Night. Some windows are still lit down there.'], ['Ночь. Фонарик в зубах.', 'Night. Torch between my teeth.']],
+  morning: [['Утро. Дальше только завтрак.', 'Morning. Nothing left but breakfast.'], ['Рано. Посёлок ещё спит.', 'Early. The town is still asleep.'], ['Утро. Глаза открылись только тут.', 'Morning. My eyes only opened up here.']],
+  evening: [['Вечер. Пора вниз, но не сразу.', 'Evening. Time to go down, but not at once.'], ['Вечер. Внизу топят печи.', 'Evening. They are lighting the stoves down there.'], ['Вечер. Чай в термосе ещё тёплый.', 'Evening. The tea in the flask is still warm.']],
+  overcast: [['Пасмурно. Всё равно хорошо.', 'Overcast. Good all the same.'], ['Серо. Зато скала сухая.', 'Grey. But the rock is dry.'], ['Облака низко. Почти достать.', 'Low clouds. Almost within reach.']],
+  winter: [['Мороз и солнце. Пальцы против.', 'Frost and sun. My fingers disagree.'], ['Мороз. Чернила думают.', 'Frost. The ink is thinking about it.'], ['Солнце, снег скрипит. Вниз не хочется.', 'Sun and creaking snow. Not going down yet.']],
+  clear: [['Ясно. Вид на месте.', 'Clear. The view is where it should be.'], ['Ясно. Видно почти до дома.', 'Clear. I can almost see home.'], ['Солнце. Камень тёплый, сижу.', 'Sun. The rock is warm, so I am sitting.']],
 }
-export function remark({ season, sky, time, crowd }) {
+export function remark({ top, at = 0, season, sky, time, crowd }) {
   const kind = skies[sky], day = words[['thunderstorm', 'rain', 'snow', 'mist'].includes(kind) ? kind
     : periods[time] !== 'daytime' ? periods[time] : kind === 'clear' && season === 3 ? 'winter' : kind]
-  return [0, 1].map(k => crowds[crowd][k] + day[k])
+  return [0, 1].map(k => crowds[crowd][k] + day[(at + Math.max(0, tops.findIndex(t => t.id === top))) % day.length][k])
 }
 
 // The notebooks of one town, in the order people signed. The same line twice counts once, and a full
