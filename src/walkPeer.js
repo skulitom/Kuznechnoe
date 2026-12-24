@@ -85,9 +85,30 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     const say = data => {
       if (conn.open) conn.send(JSON.stringify(data))
     }
-    return {
+    // A lost packet holds up everything behind it for as long as it takes to notice. So steps have
+    // a channel of their own, where one that gets lost is not sent again. Both sides open it
+    // without a word, and older pages do not, so it counts once something has come through it.
+    let steps, works = false
+    try {
+      steps = conn.peerConnection.createDataChannel('steps', { negotiated: true, id: 10, ordered: false, maxRetransmits: 0 })
+      steps.onopen = () => [0, 300, 900].forEach(ms => setTimeout(() => steps.readyState === 'open' && steps.send('here'), ms / speed))
+      steps.onmessage = ({ data }) => {
+        works = true
+        const link = data !== 'here' && links.get(road.link)
+        if (!link) return
+        link.heard = Date.now()
+        link.emit('data', data, true)
+      }
+    } catch { /* Then they go with everything else. */ }
+    const road = {
       kind: 'direct', conn,
       get backlog() { return conn.dataChannel?.bufferedAmount ?? 0 },
+      hurry(text) {
+        if (!works || steps.readyState !== 'open') return false
+        // While older ones still wait to leave, another would only wait as well.
+        if (steps.bufferedAmount < 500) steps.send(text)
+        return true
+      },
       wake(link) {
         for (let part; (part = link.take()); ) {
           say(part)
@@ -102,6 +123,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
         say({ c: 'end' })
       },
     }
+    return road
   }
   const roadOf = server => roads.get(server) ?? (roads.set(server, serverRoad(server)), roads.get(server))
 

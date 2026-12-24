@@ -77,6 +77,10 @@ export class LastingLink extends Emitter {
     if (this.#waiting.length + this.#sent.length > most) return this.close()
     this.road?.wake(this)
   }
+  // A step that may get lost, past everything else. Says whether this road can do that.
+  hurry(text) {
+    return !this.closed && !!this.road?.hurry?.(text)
+  }
   // What should travel next, or nothing.
   take(limit = 6000) {
     const now = Date.now(), m = []

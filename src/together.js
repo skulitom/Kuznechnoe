@@ -89,6 +89,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     if (!visitors.has(slot)) {
       const avatar = trailWalker(reduced)
       avatar.root.userData.slot = slot
+      // Dressed first, because the graphics card gets ready for what it is shown.
+      avatar.view.dress(slot)
       world.addVisitor(avatar.root)
       const badge = document.createElement('div')
       badge.title = playerName(slot)
@@ -202,6 +204,9 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     // PeerJS probes WebRTC on import. Keep that work out of solo walks.
     loadPeer: async () => {
       const [{ Peer }, { walkPeer }] = await networking()
+      // The figure of the first friend takes a moment that would stop the walk when they arrive.
+      // So make it while the servers answer.
+      requestAnimationFrame(() => setTimeout(() => visitor(host ? 1 : 0)))
       return (id, pass) => walkPeer(Peer, id, pass, { page })
     },
     onWays(now) {

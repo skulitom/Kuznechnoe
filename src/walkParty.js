@@ -121,7 +121,8 @@ export function position(s, player) {
     ...(s.hang && { hang: [round(s.hang.y - player.surface(s.x, s.z) - s.jump), round(s.hang.yaw)] }),
   }
 }
-export function readPosition(raw) {
+// `short` ones leave out what is usual.
+export function readPosition(raw, short) {
   if (typeof raw !== 'string' || raw.length > 420) return
   let p
   try {
@@ -130,6 +131,7 @@ export function readPosition(raw) {
     return
   }
   if (!p || typeof p !== 'object') return
+  if (short) p = { ...usual, ...p }
   const inside = (v, a, b) => Number.isFinite(v) && v >= a && v <= b
   if (
     !inside(p.x, bounds.west, bounds.east) ||
@@ -229,6 +231,12 @@ export function readPosition(raw) {
 // When a step was taken, in milliseconds by the walker’s own clock. Friends draw it from that as
 // evenly as it was walked. It is no part of the pose: who stands still says nothing new.
 const stamped = (pose, t) => t === undefined ? pose : pose.slice(0, -1) + ',"t":' + t + '}'
+// Most steps are taken upright and on dry ground. Saying so would fill more than half of them.
+const usual = { crouch: 0, depth: 0, upper: false, roof: false, jumping: false, swimming: false, climbing: false }
+const needless = new RegExp(`,"(${Object.keys(usual).join('|')})":(0|false)(?=[,}])`, 'g')
+export const shorten = step => step.replace(needless, '')
+// Steps can overtake each other, but not by more than a moment.
+const overtaken = (t, last) => t !== last && (last - t + 100000) % 100000 < 3000
 
 // What a host passes on to the others: only what has been checked, but written the way it
 // came. Otherwise they would not see what somebody holds.
@@ -337,8 +345,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
   }
   const canSend = (link) => link.open && (link.dataChannel?.bufferedAmount ?? 0) <= 4096
   const time = () => clock && Math.round(clock()) % 100000
-  function sendPose(link, message, now) {
-    link.conn.send(stamped(message, time()))
+  // A hasty step may get lost, except for the first.
+  function sendPose(link, message, now, hasty) {
+    const step = stamped(message, time())
+    link.unsure = hasty && link.lastPose !== undefined && !!link.conn.hurry?.(shorten(step))
+    if (!link.unsure) link.conn.send(step)
     link.lastSend = now
     link.lastPose = message
   }
@@ -465,10 +476,14 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         status(r.peer.open ? 'waiting' : 'connecting')
       }
     }
-    function relay(recipient, { id, pose, t }) {
-      if (recipient.sent.get(id) === pose) return
-      recipient.conn.send('from ' + id + ' ' + stamped(pose, t))
-      recipient.sent.set(id, pose)
+    // A step goes on in the way it came. If the last one before a rest may have got lost, it comes
+    // again, and goes on again.
+    function relay(recipient, { id, step, t, hasty }) {
+      const last = recipient.sent.get(id)
+      if (last?.step === step && (last.sure || hasty)) return
+      const text = 'from ' + id + ' ' + stamped(step, t), sure = !hasty || !last || !recipient.conn.hurry?.(shorten(text))
+      if (sure) recipient.conn.send(text)
+      recipient.sent.set(id, { step, sure })
     }
     function attach(conn, peer) {
       if (!active() || conn.serialization !== 'raw') return conn.close()
@@ -484,8 +499,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (!live()) return conn.close()
         if (!host) conn.send('join ' + pass.key)
       })
-      conn.on('data', (data) => {
+      conn.on('data', (data, hasty) => {
         if (!live() || rejected || !conn.open || typeof data !== 'string' || data.length > 440) return
+        // Whatever comes past everything else can only be a step of somebody who has arrived.
+        if (hasty && (!link?.ready || !/^(from \d )?\{/.test(data))) return
         if (!link) {
           let id = 0
           if (host) {
@@ -508,7 +525,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             Object.assign(r, { slot, until: 0, why: null })
           }
           clearTimeout(timeout)
-          link = { id, conn, me: conn.metadata?.me, lastSeen: Date.now(), ready: false, sendConditions: host && !!conditions, sendTV: new Set(Object.keys(channels)), sent: new Map(), standing: new Map() }
+          link = { id, conn, me: conn.metadata?.me, lastSeen: Date.now(), ready: false, sendConditions: host && !!conditions, sendTV: new Set(Object.keys(channels)), sent: new Map(), standing: new Map(), times: new Map() }
           r.links.set(id, link)
           conn.on('way', () => r.links.get(id) === link && tellWays())
           // A parcel is about to leave for a server. It takes the newest step along.
@@ -706,6 +723,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         let source = link.id
         if (!host && data.startsWith('left ')) {
           const departed = guestSlots.find(slot => data === 'left ' + slot)
+          link.times.delete(departed)
           if (departed && departed !== r.slot) removed?.(departed)
           return
         }
@@ -873,15 +891,19 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           }
           return
         }
-        const pose = readPosition(data)
-        if (!pose) return
+        const pose = readPosition(data, hasty)
+        if (!pose || hasty && !link.times.has(source)) return
+        const step = host && passOn(data, pose)
+        // What they do is judged by where they were when they did it, which comes in order.
+        if (host && !hasty) link.pose = step
+        if (overtaken(pose.t, link.times.get(source))) return
+        link.times.set(source, pose.t)
         if (!host && source) return receive(pose, false, source)
         link.lastSeen = Date.now()
         const first = !link.ready
         link.ready = true
-        link.t = pose.t
         if (host) {
-          link.pose = passOn(data, pose)
+          Object.assign(link, { step, t: pose.t, hasty })
           // A guest has already waited for its own movement tick. Forward
           // the first change in this interval without waiting a second time.
           // If a step was followed by a jump or hand change, relay it too.
@@ -966,7 +988,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (host) {
           for (const other of r.links.values()) {
             const { id, planted, worn } = other
-            if (id === link.id || !other.pose) continue
+            if (id === link.id || !other.step) continue
             relay(link, other)
             // A new guest ignores these until the host's own pose has arrived.
             if (link.ready) {
@@ -981,8 +1003,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           message = JSON.stringify(pose)
         }
 
-        // Steps leave with the frame that made them. This is for pages that draw too seldom.
-        if (message === link.lastPose ? now - link.lastSend > 1900 : !(now - link.stepped < 36)) sendPose(link, message, link.stepped = now)
+        // Steps leave with the frame that made them. This is for pages that draw too seldom, and
+        // for the last step, in case it got lost.
+        if (message === link.lastPose ? now - link.lastSend > (link.unsure ? 100 : 1900) : !(now - link.stepped < 36)) sendPose(link, message, link.stepped = now)
         if (host && link.ready && !link.toldDark) {
           link.toldDark = true
           // A host who came back has power again, even if it was dark before.
@@ -1101,7 +1124,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (message !== link.lastPose) {
           link.earlyAction = action
           if (!action) link.stepped = now
-          sendPose(link, message, now)
+          sendPose(link, message, now, true)
         }
       }
     },
