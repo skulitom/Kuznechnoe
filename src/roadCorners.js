@@ -21,8 +21,10 @@ export function roadCorners(nodes, paved = () => false, beside = () => []) {
   const found = []
   for (const { x, z, arms: all, end } of nodes) {
     // A crossing that is mapped from kerb to kerb has no mouth.
-    const arms = all.filter(arm => arm.surface === 'asphalt' && !(arm.width < 2.4 && all.some(road => road.surface === 'asphalt' &&
-      road.width > 2 * arm.width && arm.run * Math.abs(arm.dx * road.dz - arm.dz * road.dx) < road.width / 2 + .8)))
+    const arms = all.filter(arm => arm.surface === 'asphalt' && !(arm.width < 2.4 && all.some(road => {
+      const sine = Math.abs(arm.dx * road.dz - arm.dz * road.dx)
+      return road.surface === 'asphalt' && road.width > 2 * arm.width && sine > .3 && arm.run * sine < road.width / 2 + .8
+    })))
     if (arms.length < 2) continue
     const order = arms.map(arm => ({ arm, angle: atan2(arm.dz, arm.dx) })).sort((p, q) => p.angle - q.angle)
     const arcs = []
