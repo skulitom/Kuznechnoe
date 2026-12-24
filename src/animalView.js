@@ -1,11 +1,11 @@
 import * as T from 'three'
 import { creatures } from './animalPlan.js'
-import { animalGeometry, cowBell, restOf } from './animalModel.js'
+import { animalShapes, cowBell, restOf } from './animalModel.js'
 import { animalRig, bodies } from './animalPose.js'
 import { coats } from './animalCoats.js'
 import { chains } from './chains.js'
-import { collar, dogGeometry, dogPose, dogRest } from './dogModel.js'
-import { henGeometry, henPose, henRest } from './henModel.js'
+import { collar, dogPose, dogRest, dogShape } from './dogModel.js'
+import { henPose, henRest, henShape } from './henModel.js'
 import { onHand } from './animals.js'
 import { disc } from './birdView.js'
 import { herdsman } from './herdsman.js'
@@ -18,7 +18,7 @@ const smooth = t => t * t * (3 - 2 * t)
 // takes on patches, and an elk among far trees can fade out.
 // [hairs in a metre, how much they show]
 const hairs = { squirrel: [520, .34], hedgehog: [420, .22], hare: [330, .3], elk: [95, .3], cow: [120, .13], dog: [150, .24], hen: [300, .12] }
-const rests = { ...restOf, dog: dogRest, hen: henRest }, poses = { ...bodies, dog: dogPose, hen: henPose }, shapes = { dog: dogGeometry, hen: henGeometry }
+const rests = { ...restOf, dog: dogRest, hen: henRest }, poses = { ...bodies, dog: dogPose, hen: henPose }, shapes = { ...animalShapes, dog: dogShape, hen: henShape }
 function skin(kind) {
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   const uniforms = { hair: { value: new T.Vector2(...hairs[kind]) }, seen: { value: 1 }, dark: { value: new T.Color() }, light: { value: new T.Color() }, patches: { value: 0 } }
@@ -53,11 +53,20 @@ function skin(kind) {
   return material
 }
 
-const geometries = new Map()
+const geometries = new Map(), begun = new Map()
 let bellShape
-function body(kind, variant) {
+// Shaping one takes longer than a frame has. What is not ready at the time `until` is carried on
+// with at the next call.
+function body(kind, variant, until = Infinity) {
   const key = kind + (variant || '')
-  if (!geometries.has(key)) geometries.set(key, shapes[kind]?.(variant || undefined) ?? animalGeometry(kind, variant))
+  if (!geometries.has(key) && !begun.has(key)) begun.set(key, shapes[kind](variant || undefined))
+  while (begun.has(key) && performance.now() < until) {
+    const { done, value } = begun.get(key).next()
+    if (done) {
+      begun.delete(key)
+      geometries.set(key, value)
+    }
+  }
   return geometries.get(key)
 }
 
@@ -101,7 +110,9 @@ export function creature(kind, { variant = false, coat = kind === 'cow' ? 'black
   }
 }
 
-// Bodies are made as the animals come near, one at a time, and used again for others.
+// Bodies are made as the animals come near, one at a time, and used again for others. The shape
+// of a new kind or coat is worked out on the way there, in an eighth of the time. Only after a
+// jump is it wanted at once.
 export function animalView(scene, prepare, reduced) {
   const group = new T.Group(), worn = new Map(), spare = {}
   group.name = 'animals'
@@ -127,14 +138,14 @@ export function animalView(scene, prepare, reduced) {
   const first = make('hare')
   first.mesh.visible = first.fresh = false
   spare.hare = [first]
+  const was = new T.Vector3(Infinity)
+  let jumped, until
   function bodyFor(c, mayMake) {
     let b = worn.get(c.id)
     if (!b) {
-      b = spare[c.kind]?.pop()
-      if (!b) {
-        if (!mayMake) return
-        b = make(c.kind, c.variant)
-      }
+      const used = spare[c.kind]?.length
+      if (!used && !mayMake || !body(c.kind, c.variant, until)) return
+      b = used ? spare[c.kind].pop() : make(c.kind, c.variant)
       worn.set(c.id, b)
       b.wear(c.variant, c.coat, c.seed / 40)
       b.ring(c.order === 0)
@@ -172,13 +183,17 @@ export function animalView(scene, prepare, reduced) {
     const dt = min(.1, max(0, time - (then ?? time)) / 1000), opening = then === undefined
     then = time
     const list = wild?.list ?? [], eye = camera.position, slope = list.length ? viewSlope(camera, forward) : 0, ids = new Set()
-    let mayMake = true
+    let mayMake = true, waiting = false
+    if (!(was.distanceTo(eye) < 8)) jumped = true
+    was.copy(eye)
+    until = jumped ? Infinity : performance.now() + max(2, 120 * dt)
     shadows.count = 0
     tied.length = 0
     for (const c of list) {
       const { sight } = creatures[c.kind], d = hypot(c.x - eye.x, c.z - eye.z), held = c === wild.held
       if (d > sight + 20 && !held) continue
       const b = bodyFor(c, mayMake || opening)
+      waiting ||= !b
       if (!b) continue
       if (b.fresh) mayMake = b.fresh = false
       ids.add(c.id)
@@ -198,6 +213,7 @@ export function animalView(scene, prepare, reduced) {
       matrix.compose(at.set(c.x, c.y + .014, c.z), turn.setFromEuler(tilt.set(-c.pitch, c.yaw, 0)), size.set(wide * c.size, 1, long * c.size))
       shadows.setMatrixAt(shadows.count++, matrix)
     }
+    jumped &&= waiting
     drawChains(tied, wild?.ground, wild?.stand)
     shadows.visible = shadows.count > 0
     shadows.instanceMatrix.needsUpdate = shadows.visible
