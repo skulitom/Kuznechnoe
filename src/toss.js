@@ -12,6 +12,7 @@ import { popperId } from './popperPlan.js'
 import { isRare } from './rarePlan.js'
 import { eatTime, throwTime as burTime } from './forage.js'
 import { blowTime, puffs } from './dandelion.js'
+import { strewTime } from './feedPlan.js'
 import { along, flingTime, gliders, knocks, loft, mostNumbers, power, share, speedOf, standing, tapTime } from './tossPlan.js'
 import { hand, meets, rebound } from './rooms.js'
 
@@ -274,7 +275,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   let held, pressed = false, late = false, after, thrown = 0, waiting = false, swept = 0, trod
   const time = () => held ?? 0
   const quiet = () => s.mode === 'walk' && !s.swimming && !player.climbing && !s.wave && !s.binoculars
-  const eating = () => s.eating < eatTime || s.blowing < blowTime || s.burThrow < burTime || (s.food && s.mealAge < Infinity)
+  const eating = () => s.eating < eatTime || s.blowing < blowTime || s.burThrow < burTime || s.strewing < strewTime || (s.food && s.mealAge < Infinity)
 
   // What is in the hand now, and what is left of it.
   function inHand() {

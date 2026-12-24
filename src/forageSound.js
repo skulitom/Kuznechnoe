@@ -238,6 +238,11 @@ const recipes = {
     grains(w, rate, r, { at: 0.002, length: 0.09, count: 13, low: 900, high: 3800, level: 0.8, decay: 620, bias: 1.6 })
     puff(w, rate, r, { at: 0, attack: 0.003, decay: 48, length: 0.1, hertz: 700, q: 0.6, level: 0.4, rough: 0.4 })
   } },
+  // A handful of sunflower seeds: a dry rustle out of the packet, then they come down one after another.
+  strew: { level: 0.042, reach: 11, seconds: 0.72, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.05, decay: 17, length: 0.24, hertz: 2300, q: 0.5, level: 0.22, rough: 0.7 })
+    grains(w, rate, r, { at: 0.2, length: 0.42, count: 30, low: 1100, high: 3600, level: 0.7, decay: 520, bias: 0.8 })
+  } },
   // Something soft drops on the ground.
   plop: { level: 0.09, reach: 14, seconds: 0.26, paint(w, r) {
     puff(w, rate, r, { at: 0.001, attack: 0.004, decay: 34, length: 0.15, hertz: 210, q: 0.7, level: 1, rough: 0.3 })
