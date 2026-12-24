@@ -335,7 +335,7 @@ const crossing = `
     float projection = dot(p, arm.xy);
     float along = clamp(projection, 0., arm.z);
     float d = length(p - arm.xy * max(projection, 0.));
-    float signedWidth = arm.w - d;
+    float signedWidth = min(arm.w - d, arm.z + 1. - projection);
     if (soil.w < -1.5) {
       // Asphalt that stops here is broken back unevenly, and loose stone
       // lies all along the end of it, out to both of its corners.
@@ -415,8 +415,8 @@ const crossing = `
   float grain = clamp(.96 + .16 * grit + .4 * stone + .8 * sand, .6, 1.4);
   // Crushed granite is as pale at the sides as under the wheels.
   float granite = smoothstep(.8, .86, earth.b / earth.r);
-  // The dark edge of a lane fades where its mouth runs out along the road.
-  float verge = (1. - smoothstep(-.12, min(.63, .7 * broad), rim)) * (1. - .75 * smoothstep(-1.6, -.2, kerb));
+  // The dark edge of a lane fades where it runs out over asphalt.
+  float verge = (1. - smoothstep(-.12, min(.63, .7 * broad), rim)) * (1. - .75 * smoothstep(-1.6, -.2, max(kerb, cut.z)));
   float mould = smoothstep(-.16, .19, .58 * bank + .86 * sand + .2 * stone);
   float compact = wear * (.66 + .34 * smoothstep(-.1, .05, bank + .32 * stone));
   float loose = smoothstep(.02, .3, .4 * stone + .9 * bank + .3 * grit) * (1. - .7 * compact);

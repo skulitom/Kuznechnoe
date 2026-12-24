@@ -100,10 +100,11 @@ export function wornEdges(buildings = []) {
   function ends(nodes) {
     for (const { x, z, arms } of nodes) {
       if (arms.length !== 1 || arms[0].surface === 'foot') continue
-      const [{ dx, dz, width, height }] = arms
+      const [{ dx, dz, width, height }] = arms, r = width / 2
       // Nothing where paving carries on, nor where the end only just looks out from under a road.
-      if (meets({ lift: height }, x - dx * .5, z - dz * .5) !== 2 || !meets({ lift: height }, x + dx, z + dz)) continue
-      const r = width / 2
+      const open = o => meets({ lift: height }, x - dx * .5 - dz * o, z - dz * .5 + dx * o) === 2 && meets({ lift: height }, x + dx - dz * o, z + dz + dx * o)
+      // A gravel shoulder looks out on both sides of one.
+      if (!open(0) && !(open(r - .3) && open(.3 - r))) continue
       outline.push({ x: x - dz * r, z: z + dx * r, dx: 2 * dz * r, dz: -2 * dx * r, side: 1, lift: height, style: 3 })
     }
   }
@@ -226,7 +227,8 @@ const rim = `
       float wide = .5 / sqrt(kind.x), bow = min(wide, .95);
       vec2 q = vec2(abs(dot(v, line.zw) * kind.x * 2. - 1.) * wide - wide - .12, across - bow) + bow;
       float within = bow - length(max(q, 0.)) - min(max(q.x, q.y), 0.);
-      if (within > end) {
+      // A short pad has another end close by.
+      if (across > -1.7 && within > end) {
         end = within;
         back = -across;
       }
