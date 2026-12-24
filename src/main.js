@@ -3110,7 +3110,7 @@ async function start() {
     watchComputer()
     friends.update(dt)
     stirWater(dt)
-    const schedule = friends.schedulesBlasts && !document.hidden
+    const schedule = friends.schedulesBlasts
     if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     const lit = powered(s)
     if (outage.step(dt)) {
@@ -3368,6 +3368,14 @@ async function start() {
   await world?.ready()
   elapsed = simTime
   frame(elapsed)
+  // A page in the background draws nothing, but the host's friends play on in its world.
+  setInterval(() => {
+    if (!document.hidden) return
+    const now = performance.now()
+    let left = friends.others.length && friends.schedulesBlasts ? Math.min(60, (now - elapsed) / 1000) : 0
+    elapsed = now
+    for (; left > 0; left -= .1) update(Math.min(.1, left))
+  }, 1000)
   await world?.shown()
   el('loading').remove()
   // Prepare bare branches and any remaining pictures after the first playable frame.
