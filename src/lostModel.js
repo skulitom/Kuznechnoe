@@ -6,6 +6,8 @@ import { discInHand, discModel } from './discModel.js'
 import { ropeCoil, ropeInHand } from './ropeModel.js'
 import { ropeId } from './ropePlan.js'
 import { discId, isSled, sledId } from './sledPlan.js'
+import { isRare, rareNumber } from './rarePlan.js'
+import { rocketModel } from './rocketModel.js'
 
 const steel = 0xb4babd, shade = 0x7f868a
 const made = {}
@@ -108,6 +110,11 @@ export function lostView(scene) {
       wearPack(inner, box)
       for (const side of [-1, 1]) box(inner, 0x344a50, side * .1, .37, .088, .05, .37, .03, .012)
       inner.rotation.set(-.2, 0, 0)
+    } else if (isRare(id)) {
+      const rocket = rocketModel(rareNumber(id))
+      rocket.castShadow = true
+      rocket.position.y = .21
+      inner.add(rocket)
     } else {
       const { group: thing, show } = lostModels[id]()
       show(1)

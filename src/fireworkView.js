@@ -1,47 +1,17 @@
 import * as T from 'three'
 import { ascent, fuseTime, maxShells, rocketPath } from './fireworks.js'
+import { flight, mostDots, palettes, paletteOf, starsOf, styleOf, turning } from './burstPlan.js'
 import { rocketModel } from './rocketModel.js'
 import { embers } from './sparklerView.js'
 
-// Bright cores, coloured skirts and falling gold. The ring is tilted so
-// two friends standing on different sides see the same shape in space.
 const gold = [1, .64, .19], hot = [1, .94, .72]
-const colours = [
-  [[1, .085, .19], gold],
-  [[.15, .78, 1], [.96, .25, .8]],
-  [[.2, 1, .64], gold],
-  [gold, [.47, .38, 1]],
-]
-const stars = 136, trail = 16
-function pattern({ seed, yaw, angle }) {
-  let n = seed
-  const rand = () => (n = (Math.imul(1664525, n) + 1013904223) >>> 0) / 4294967296
-  const [outer, inner] = colours[seed % colours.length]
-  const ring = seed % 4 === 1
-  // Tilt the ring relative to the launch, so the shooter never sees it edge-on.
-  const tilt = angle - .32
-  const across = new T.Vector3(Math.cos(yaw), 0, -Math.sin(yaw))
-  const up = new T.Vector3(Math.sin(yaw) * Math.sin(tilt), Math.cos(tilt), Math.cos(yaw) * Math.sin(tilt))
-  return Array.from({ length: stars }, (_, i) => {
-    const a = i * 2.39996 + rand() * .12
-    const core = i >= 100
-    const y = 1 - 2 * ((core ? i - 100 : i) + rand()) / (core ? stars - 100 : 100)
-    const belt = ring && !core
-    const r = belt ? 1 : Math.sqrt(1 - y * y)
-    const v = (core ? 12 : 26) * (.84 + rand() * .31)
-    const w = v * r * Math.sin(a)
-    const u = v * r * Math.cos(a)
-    return {
-      vx: belt ? u * across.x + w * up.x : u, vy: belt ? w * up.y : v * y, vz: belt ? u * across.z + w * up.z : w,
-      tint: core ? inner : i % 8 ? outer : hot, life: 1.45 + 1.34 * rand(), phase: 45 * rand(),
-    }
-  })
-}
+// A quick, steady answer between 0 and 1 for each spark at each moment.
+const flicker = n => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v) }
 
 // Lazily allocate a single dynamic point cloud for all simultaneous displays.
 // Only the populated part of the buffers moves to the GPU.
 function cloud(scene) {
-  const count = maxShells * (stars * (trail + 1) + 128)
+  const count = maxShells * (mostDots + 128)
   const geometry = new T.BufferGeometry()
   function attribute(name, size) {
     const attr = new T.BufferAttribute(new Float32Array(count * size), size).setUsage(T.DynamicDrawUsage)
@@ -88,6 +58,7 @@ function cloud(scene) {
   return {
     mesh,
     dot(x, y, z, colour, size, opacity) {
+      if (used >= count) return
       pos.setXYZ(used, x, y, z)
       tint.setXYZW(used, ...colour, opacity)
       width.setX(used++, size)
@@ -106,8 +77,8 @@ function cloud(scene) {
 
 // Planted rockets stand upright with a visible fuse. A lit fuse is timed
 // by the same shared shot as the flight, independent of its owner's pose.
-function plantedRocket(scene) {
-  const model = rocketModel()
+function plantedRocket(scene, rare) {
+  const model = rocketModel(rare)
   const curve = new T.QuadraticBezierCurve3(
     new T.Vector3(.13, .045, .04), new T.Vector3(.126, .15, .04), new T.Vector3(.02, .12, .02))
   const fuse = new T.Mesh(new T.TubeGeometry(curve, 20, .005, 6),
@@ -120,10 +91,12 @@ function plantedRocket(scene) {
 }
 
 export function fireworkView(scene, reduced) {
-  const planted = []
-  let used = 0
+  // The ordinary ones, then those of each rare kind.
+  const planted = [], used = []
   function place(point, age) {
-    const { model, fuse, sparks, curve } = planted[used++] ??= plantedRocket(scene)
+    const kind = point.rare ?? 0, nth = used[kind] ?? 0
+    const { model, fuse, sparks, curve } = (planted[kind] ??= [])[nth] ??= plantedRocket(scene, kind)
+    used[kind] = nth + 1
     model.visible = true
     model.position.set(point.x, point.y + .178, point.z)
     sparks.group.visible = age < 0
@@ -136,22 +109,22 @@ export function fireworkView(scene, reduced) {
     }
   }
   let points
-  const p = new T.Vector3()
+  const p = new T.Vector3(), now = [0, 0, 0]
   function furnish() {
     points ??= cloud(scene)
     points.mesh.visible = false
-    planted[0] ??= plantedRocket(scene)
-    planted[0].model.visible = false
-    return [points.mesh, planted[0].model]
+    const [first] = planted[0] ??= [plantedRocket(scene)]
+    first.model.visible = false
+    return [points.mesh, first.model]
   }
   function draw(shells, local, others) {
-    used = 0
+    used.length = 0
     for (const p of local ?? []) place(p)
     for (const { planted } of others ?? []) for (const q of planted ?? []) {
       if (!shells?.some(h => h.fuse && Math.hypot(h.x - q.x, h.z - q.z) < .03)) place(q)
     }
     for (const shot of shells ?? []) if (shot.age < 0) place(shot, shot.age)
-    for (let i = used; i < planted.length; i++) planted[i].model.visible = false
+    planted.forEach((all, kind) => { for (let i = used[kind] ?? 0; i < all.length; i++) all[i].model.visible = false })
     if (!shells?.length) {
       if (points) points.mesh.visible = false
       return
@@ -178,22 +151,32 @@ export function fireworkView(scene, reduced) {
         }
       }
       if (t < 0) continue
-      const { x, y, z } = shot.peak
-      shot.stars ??= pattern(shot)
-      if (!reduced && t < .45) dot(x, y, z, hot, 24, .64 * (1 - t / .45) ** 2)
+      const { x, y, z } = shot.peak, style = styleOf(shot), { trail, tail, head, width, flash, glitter, crackle } = style, long = tail(t)
+      shot.stars ??= starsOf(shot)
+      if (!reduced && t < .45) dot(x, y, z, shot.rare ? hot : palettes[paletteOf(shot.seed)].heart, flash, .64 * (1 - t / .45) ** 2)
       for (const star of shot.stars) {
-        if (t > star.life + .42) continue
-        const { vx, vy, vz, tint, phase, life } = star
+        const since = t - (star.at ?? 0), { tint, turn, phase, life } = star
+        if (since < 0) continue
+        if (crackle && since > life) for (let i = 0; i < crackle; i++) {
+          // It breaks into sparks that come and go around the place where it went out.
+          const gone = since - life - .3 * flicker(phase + i), a = phase + i * 2.39996, b = 1 - 2 * (i + .5) / crackle, r = 2.7 * -Math.expm1(-6 * gone), flat = r * Math.sqrt(1 - b * b)
+          if (gone < 0 || gone > .42 || !reduced && flicker(phase + i * 7 + Math.floor(t * 24)) < .42) continue
+          flight(style, star, life, p)
+          dot(x + p.x + flat * Math.cos(a), y + p.y + r * b - 2 * gone * gone, z + p.z + flat * Math.sin(a), hot, 1.15, 1.9 * (1 - gone / .42))
+        }
+        if (since > life + long) continue
+        const f = turning(since / life), g = 1 - f, end = star.tail
+        for (let c = 0; c < 3; c++) now[c] = tint[c] * g + turn[c] * f
         // Drag slows the initial bloom. Each ember drops after it leaves the trail.
         const shimmer = reduced || t < .72 ? 1 : .76 + .24 * Math.cos(phase + t * 24)
         for (let i = 0; i <= trail; i++) {
-          const u = i / trail, age = t - .42 * u
+          const u = i / trail, age = since - long * u
           if (age < 0 || age > life) continue
-          const travel = -Math.expm1(-1.03 * age) / 1.03
-          const fade = Math.min(1, (life - age) * 1.5) * (1 - u) * shimmer
-          dot(x + vx * travel + .69 * age * age, y + vy * travel - 2.8 * age * age - u * u,
-            z + vz * travel, i < 8 || phase < 22 ? tint : gold,
-            i ? .76 : 1.43, fade * (i ? .88 : 1.42))
+          flight(style, star, age, p)
+          let fade = Math.min(1, (life - age) * 1.5) * (1 - u) * shimmer
+          // Long tails and flat shapes glitter along their whole length.
+          if (glitter && !reduced && since > .8) fade *= 1 - glitter + glitter * Math.cos(phase + i * 2.3 + t * 11)
+          dot(x + p.x, y + p.y - (shot.rare ? 0 : u * u), z + p.z, u < .5 ? now : end, i ? width : head, fade * (i ? .88 : 1.42))
         }
       }
     }
