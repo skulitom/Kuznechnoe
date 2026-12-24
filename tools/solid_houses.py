@@ -9,11 +9,11 @@ there says how many metres its walls go up from the ground without a gap, and
 nought that something can be seen past or through them.
 Without --measure, this looks around from a few hundred places and makes sure
 that nothing in sight counts as hidden. With --measure it works the numbers out
-again, which is worth doing when many houses have changed. It
-only ever lowers a number, because it may miss a gap that was found before, so
-run it a few times with another --seed, and delete the file to start afresh.
-One house can simply be lowered or taken out by hand. Doors are shut in one half of the pages and
-open in the other. Use real graphics: --channel chrome.
+again, which is worth doing when many houses have changed. It only ever lowers
+a number, because it may miss a gap that was found before, so run it a few
+times with another --seed, and delete the file to start afresh. To correct one
+house, lower its number by hand or put a nought. Doors are shut in one half of
+the pages and open in the other. Use real graphics: --channel chrome.
 """
 import argparse
 import json
