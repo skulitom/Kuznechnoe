@@ -279,12 +279,14 @@ function greenhouse([p, arch], { H, frame, rod, glass: panes, solid, wood }) {
     box(0, 1.55, v, 0.865, 0.045, 0.048, steel)
   }
   for (const u of [-l, l]) {
+    // The end board reaches the ground, or keeps its straight edge where the ground is higher.
+    const foot = v => { const p = on(u, -0.1, v); p.y = Math.min(p.y, local(u, 0.17, v).y); return p }
     wood.face(
-      [on(u, -0.1, -r), local(u, 0.17, -r), local(u, 0.17, r), on(u, -0.1, r)],
+      [foot(-r), local(u, 0.17, -r), local(u, 0.17, r), foot(r)],
       0x675343,
       [0, 0, 0.34, 0, 0.34, 2, 0, 2],
     )
-    laid(0.6 * u, 0.13, 0, w * 0.287, 0.39, d - 0.06, 0x57432c)
+    laid(0.6 * u, 0, 0, w * 0.287, 0.39, d - 0.06, 0x57432c)
   }
 }
 
