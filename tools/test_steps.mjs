@@ -165,3 +165,47 @@ test('a short step says as much as a whole one', () => {
     assert.equal(readPosition(short), undefined)
   }
 })
+
+test('steps on a channel of their own come with every frame, and the host passes them on at once', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
+  const peer = new EventEmitter()
+  peer.destroy = () => {}
+  let ticket, x = 0
+  const host = walkParty({ makePeer: () => peer, changed: (_, key) => { ticket = key }, receive() {}, sample: () => ({ ...pose, x }), clock: Date.now })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const [a, b, older] = [true, true, false].map(quick => {
+    const c = Object.assign(new EventEmitter(), { open: true, serialization: 'raw', out: [], send(text) { this.out.push(text) }, hasty: [], hurry(text) { return quick && !!this.hasty.push([Date.now(), text]) }, close() {} })
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', JSON.stringify({ ...pose, t: 0 }))
+    return c
+  })
+  t.mock.timers.tick(80)
+  older.out.length = 0
+  const step = i => a.emit('data', shorten(JSON.stringify({ ...pose, x: i, t: Date.now() })), true)
+  for (let i = 1; i <= 60; i++) {
+    t.mock.timers.tick(i % 3 ? 17 : 16)
+    x = i
+    host.moved()
+    step(i)
+  }
+  const [own, passed] = [/^\{/, /^from 1 /].map(which => b.hasty.filter(([, text]) => which.test(text)))
+  for (const list of [own, passed]) {
+    assert.ok(list.length >= 59, `${list.length}`)
+    assert.ok(list.every(([at, text]) => text.includes(`"t":${at}}`)), 'none of them waits')
+  }
+  // An older page gets as many as before.
+  for (const which of [/^\{/, /^from 1 /]) {
+    const { length } = older.out.filter(text => which.test(text))
+    assert.ok(length >= 25 && length <= 33, `${length}`)
+  }
+  // Whoever sends far too many does not make the host do the same.
+  t.mock.timers.tick(40)
+  b.hasty.length = 0
+  for (let i = 0; i < 50; i++) step(100 + i)
+  assert.ok(b.hasty.length <= 4)
+  t.mock.timers.tick(80)
+  assert.ok(b.hasty.at(-1)[1].includes('"x":149,') && older.out.findLast(text => /^from 1 /.test(text)).includes('"x":149,'), 'but the last one arrives')
+})
