@@ -2,6 +2,7 @@ import { camps, logsAt } from './firePlan.js'
 import { isRest } from './foodPlan.js'
 import { carried } from './items.js'
 import { isMushroom } from './mushroomPlan.js'
+import { isFish } from './fishPlan.js'
 import { field, seats } from './stadiumPlan.js'
 
 const { sin, cos, hypot } = Math
@@ -21,11 +22,12 @@ export const lost = [
 
 // Pockets hold ten different things, however many there are of each, and the
 // backpack makes that twenty. Everything empty counts as one thing, and so do
-// all the mushrooms. Whoever already carries more keeps it all.
+// all the mushrooms and all the fish. Whoever already carries more keeps it all.
+const alike = (a, b) => a === b || isMushroom(a) && isMushroom(b) || isFish(a) && isFish(b)
 export const space = bag => bag.pack ? 20 : 10
-export const kinds = (s, bag) => carried(s, bag).filter((i, n, all) => i.id !== 'snowball' && (i.count !== 0 || i.held) && (!isMushroom(i.id) || n === all.findIndex(j => isMushroom(j.id))))
+export const kinds = (s, bag) => carried(s, bag).filter((i, n, all) => i.id !== 'snowball' && (i.count !== 0 || i.held) && n === all.findIndex(j => alike(i.id, j.id)))
 export function fits(s, bag, ...ids) {
-  const here = kinds(s, bag), fresh = ids.filter(id => id !== 'snowball' && !isRest(id) && !here.some(i => i.id === id || isMushroom(i.id) && isMushroom(id)))
+  const here = kinds(s, bag), fresh = ids.filter(id => id !== 'snowball' && !isRest(id) && !here.some(i => alike(i.id, id)))
   return !fresh.length || here.length + fresh.length <= space(bag)
 }
 

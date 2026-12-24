@@ -2,6 +2,7 @@ import * as T from 'three'
 import { block, merge, part, plain, solid } from './foodParts.js'
 import { late } from './liquid.js'
 import { skewerModel } from './stickModel.js'
+import { roastBody } from './fishModel.js'
 
 const { sin, cos, abs } = Math
 
@@ -34,8 +35,8 @@ function toastPaint() {
   return { paint, toast }
 }
 
-// A thick slice of rye with the stick through it, and a sausage slid on
-// lengthways with three cuts across it. The bitten end is cut off by `cut`.
+// A thick slice of rye with the stick through it, a sausage slid on lengthways
+// with three cuts across it, a small fish the same way, and pieces of a big one. The bitten end is cut off by `cut`.
 const shapes = {
   'fire-bread': () => ({
     middle: .335, tall: .088, flesh: 0x8a5f3e, crumb: 0x6a4a30,
@@ -56,6 +57,17 @@ const shapes = {
     const cuts = (x, y, z) => z > .002 && [-.026, 0, .026].some(at => abs(y - at - x * .55) < .0022) ? 0xf0b9a4 : 0xd98873
     return { middle: .343, tall: long, flesh: 0xeba896, skin: part(skin, cuts) }
   },
+  'fire-fish': () => ({ middle: .33, tall: .15, flesh: 0xf1dfc6, crumb: 0xe9d3b4, skin: roastBody(.18) }),
+  'fire-chunks': () => ({
+    middle: .34, tall: .1, flesh: 0xf3e2cb, crumb: 0xe9d3b4,
+    skin: merge([-.0355, 0, .0355].map((y, i) => {
+      const w = .029 - .002 * i, paint = (x, h, z) => {
+        const r = Math.hypot(x, z / .74)
+        return abs(h) < .0125 && r > w - .003 ? z > .012 || z < -.012 ? 0xb9b27a : 0x59632f : r < .006 ? 0xcbb595 : r > w - .004 ? 0x8f8a58 : 0xf0dcc4
+      }
+      return solid([[-.014, 0], [-.014, .006], [-.014, .016], [-.0135, w - .003], [-.0115, w], [0, w + .0006], [.0115, w], [.0135, w - .003], [.014, .016], [.014, .006], [.014, 0]], paint, 28).scale(1, 1, .74).rotateY(i * .5).translate(0, y, 0)
+    })),
+  }),
   // Three caps in a row, one for each bite.
   'fire-mushroom': () => ({
     middle: .34, tall: .0945, flesh: 0xf1e7cf, crumb: 0xd9c7a0,

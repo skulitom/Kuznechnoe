@@ -15,6 +15,7 @@ import { flingTime } from './tossPlan.js'
 import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
 import { foodModel } from './foodModel.js'
 import { food, mealPose, mealTime, plated, remains } from './foodPlan.js'
+import { lasts, lineOut, rodPose } from './fishPlan.js'
 
 const wool = new T.MeshLambertMaterial({ color: 0x334b64 })
 const trim = new T.MeshLambertMaterial({ color: 0xffbf54 })
@@ -333,12 +334,18 @@ export function findsHand(kind) {
 // Food in the hand that suits its shape. `userData.lips` is what goes to the
 // mouth, and `userData.show` opens the pack and takes the bites.
 export function foodHand(id) {
-  const { group: model, hold, lips, show, piece, crumb } = foodModel(id), [kind, ...size] = hold
+  const { group: model, hold, lips, show, piece, crumb, rod } = foodModel(id), [kind, ...size] = hold
   // A stick in the fist, with something to toast at the other end, or the
   // handle of a toy.
-  if (kind === 'skewer' || kind === 'grip') {
+  if (kind === 'skewer' || kind === 'grip' || kind === 'rod') {
     const hand = carryHand(true, model), { way, portions } = food(id)
-    hand.userData = { kind, lips, way, crumb, portions, item: model, show, wrist: new T.Vector3(.039, -.023, .05) }
+    hand.userData = { kind, lips, way, crumb, portions, item: model, show, rod, wrist: new T.Vector3(.039, -.023, .05) }
+    return hand
+  }
+  if (kind === 'fish') {
+    // Round the thickest part, with the palm under the belly.
+    const hand = carryHand(['wrap', ...size, 2], model), { way, portions } = food(id)
+    hand.userData = { kind, lips, way, portions, item: model, show, wrist: new T.Vector3(size[0] + .028, -.052, size[1] + .02) }
     return hand
   }
   const plate = kind === 'plate', palm = kind === 'ball', hand = carryHand(palm ? kind : [plate ? 'edge' : kind, ...(kind === 'wrap' ? size : [0, size[0]])], model), [mitten] = hand.children
@@ -354,6 +361,17 @@ export function foodHand(id) {
     wrist: palm ? wrist : kind === 'wrap' ? new T.Vector3(size[0] + .028, -.052, size[1] + .02) : plate ? new T.Vector3(.06, .028, .075) : new T.Vector3(.06, -.075, .024),
   }
   return hand
+}
+
+// The left hand holds a fish by the middle, level and with its nose to the left.
+// `wrist` is where the arm joins it.
+export function fishHand(id) {
+  const hand = foodHand(id), { wrist, item } = hand.userData, whole = new T.Group()
+  hand.scale.x = -1
+  hand.rotation.z = Math.PI / 2
+  whole.add(hand)
+  whole.userData = { item, wrist: new T.Vector3(-wrist.y, -wrist.x, wrist.z) }
+  return whole
 }
 
 // Camera motion forces an update down the entire hierarchy, even for
@@ -410,7 +428,7 @@ export function carryView(camera, ball) {
   camera.add(other)
   function helper(kind) {
     if (!other.children.length) {
-      forearm(other).position.set(-.058, -.075, .03)
+      forearm(other)
     }
     other.children[0].rotation.set(-.86, 0, -.42)
     if (kind && !helpers[kind]) {
@@ -425,6 +443,7 @@ export function carryView(camera, ball) {
     }
     for (const id in helpers) helpers[id].visible = id === kind
     for (const id in snacks) snacks[id].visible = false
+    other.children[0].position.set(-.058, -.075, .03)
     return helpers[kind]
   }
   let fist, palm, wand, spark, binoculars
@@ -477,6 +496,61 @@ export function carryView(camera, ball) {
     for (const key in snacks) snacks[key].visible = key === id
     return snacks[id].userData.bit
   }
+  // The rod leans towards the float and stays where it is while the eyes move
+  // up and down. The left hand winds the reel and takes the fish.
+  const pole = { tilt: .42, long: 0, turn: 0, wound: 0, at: 0 }, aim = new T.Euler(0, 0, 0, 'YXZ'), knob = new T.Vector3()
+  function angling(s, hand, h, narrow, size, reduced) {
+    const { rod } = hand.userData, { line } = s, to = rodPose(line), out = lineOut(line.stage), now = performance.now() / 1000, dt = Math.max(0, Math.min(.1, now - pole.at))
+    const quick = reduced ? 1 : 1 - Math.exp(-to.pace * dt)
+    let turn = 0
+    if (out) {
+      turn = Math.atan2(s.x - line.x, s.z - line.z) - s.yaw
+      turn = Math.max(-.85, Math.min(.85, Math.atan2(Math.sin(turn), Math.cos(turn))))
+    }
+    pole.at = now
+    pole.tilt += (to.tilt - pole.tilt) * quick
+    pole.long += (to.long - pole.long) * (reduced ? 1 : 1 - Math.exp(-6 * dt))
+    pole.turn += (turn - pole.turn) * (reduced ? 1 : 1 - Math.exp(-8 * dt))
+    const rise = Math.PI / 2 - pole.tilt + .85 * pole.long * (s.pitch || 0)
+    group.position.set(h * camera.aspect * (.56 - .05 * narrow), h * (-.62 + .2 * narrow), -.43)
+    group.quaternion.setFromEuler(aim.set(Math.max(-.15, Math.min(1.5, rise)) - Math.PI / 2, .1 + pole.turn, 0))
+    // The thin end gives towards the float.
+    spot.set(line.x, line.level, line.z).applyMatrix4(camera.matrixWorldInverse).sub(group.position).applyQuaternion(handTurn.copy(group.quaternion).invert())
+    rod.pose(pole.long, out ? line.bend : line.stage === 'swing' ? -.12 * line.force : 0, out ? spot.x : 0, out ? spot.z : -1)
+    if (line.stage === 'playing' && !reduced) pole.wound += dt * (line.winding ? 7 : 0)
+    else if (line.stage === 'back' && !reduced) pole.wound += 9 * dt
+    rod.wind(pole.wound)
+    // Shaping a fish takes a moment. Nobody notices it while the float lies still.
+    if (line.stage === 'waiting' && line.next && line.age > 1.2) snacks['fish ' + line.next] ??= fishHand(line.next)
+    const fishing = line.stage === 'lifting' || line.stage === 'caught', reeling = line.stage === 'playing' || line.stage === 'back'
+    if (fishing) {
+      const key = 'fish ' + line.id, age = line.age
+      snacks[key] ??= fishHand(line.id)
+      helper(null)
+      if (snacks[key].parent !== other) other.add(snacks[key])
+      snacks[key].visible = true
+      const { item, wrist } = snacks[key].userData, up = reduced || line.stage === 'caught' ? 1 : T.MathUtils.smoothstep(age, .35, lasts.lifting - .1)
+      item.visible = line.stage === 'caught'
+      other.children[0].position.copy(wrist)
+      // It beats its tail now and then, less and less.
+      const lively = reduced || line.stage !== 'caught' ? 0 : Math.exp(-age * .35) * Math.max(0, Math.sin(age * 2.1)) ** 3
+      other.position.set(-h * camera.aspect * (.27 - .06 * narrow), h * (-.34 - 1.1 * (1 - up) + .012 * lively * Math.sin(age * 31)), -.5)
+      other.rotation.set(.16, .3 + .1 * lively * Math.sin(age * 27), .07 + .05 * lively * Math.sin(age * 23))
+    } else if (reeling) {
+      snackHand('reel')
+      other.children[0].position.set(-.058, -.075, .03)
+      const a = pole.wound
+      knob.set(-.034, .138 - .031 * Math.sin(a), -.064 + .031 * Math.cos(a)).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
+      other.position.copy(knob)
+      other.rotation.set(-.35, .5, -.75)
+    }
+    other.visible = fishing || reeling
+    if (!other.visible) return
+    other.scale.setScalar(size)
+    other.children[0].quaternion.copy(handTurn.copy(other.quaternion).invert()).multiply(leftTurn)
+  }
+  // The rod and the hand under the fish, for the line between them.
+  const tackle = () => ({ rod: { ...meals.udochka.userData.rod, model: meals.udochka.userData.item, long: pole.long }, palm: snacks['fish ' + pole.fish]?.userData.item })
   // A few crumbs fall as a bite comes off.
   let bits
   function crumbs(age, h, from, colour) {
@@ -641,6 +715,13 @@ export function carryView(camera, ball) {
           group.position.y -= h * (.08 * tug - 1.5 * chew * jaw)
           if (crumb && !reduced) crumbs(age, h, mouth, crumb)
         }
+      } else if (kind === 'rod') {
+        pole.fish = s.line.id
+        angling(s, meals[meal], h, narrow, size, reduced)
+      } else if (kind === 'fish') {
+        // Level across the view, with its nose to the right.
+        group.position.set(h * camera.aspect * (.4 - .16 * narrow), h * (-.42 + .14 * narrow), -.47)
+        group.quaternion.setFromEuler(euler.set(.16, -.3, -Math.PI / 2 - .07))
       } else if (kind === 'grip') {
         // A water pistol or a paper plane points where you look.
         const plane = meal === 'samolyotik'
@@ -776,5 +857,5 @@ export function carryView(camera, ball) {
       camera.userData.nozzle = tip.set(x, y + canGrip, z).applyMatrix4(group.matrix)
     }
   }
-  return Object.assign(draw, { furnish })
+  return Object.assign(draw, { furnish, tackle })
 }

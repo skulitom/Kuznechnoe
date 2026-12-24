@@ -84,6 +84,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
   function visitor(slot) {
     if (!visitors.has(slot)) {
       const avatar = trailWalker(reduced)
+      avatar.root.userData.slot = slot
       world.addVisitor(avatar.root)
       const badge = document.createElement('div')
       badge.title = playerName(slot)
@@ -772,7 +773,7 @@ export function together({ world, s, player, dialog, modal, icon, tell, startHos
         // Looking around doesn't move the feet. Also get jumps and item
         // changes out promptly when already walking, once per simulation frame.
         const action = actionChanged(s, player, s.finds || s.food || heldItem(s))
-        if (action || s.yaw !== yaw || s.pitch !== pitch) party.moved(action)
+        if (action || s.yaw !== yaw || s.pitch !== pitch || (s.food && s.line?.drifting)) party.moved(action)
         yaw = s.yaw
         pitch = s.pitch
       }

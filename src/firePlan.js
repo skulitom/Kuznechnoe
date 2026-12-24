@@ -1,4 +1,5 @@
 import { goodMushrooms } from './mushroomPlan.js'
+import { inPieces, wholeFish } from './fishPlan.js'
 import { bounds } from './walk.js'
 
 // A campfire: how it burns, what it does to bread, sausages and potatoes, and
@@ -82,12 +83,13 @@ export const glow = f => max(f.heat, .3 * f.coal)
 
 // What goes on a stick, and what that makes. Each is a slice or a sausage from
 // a whole loaf or packet.
-export const onStick = { borodinsky: 'fire-bread', darnitsky: 'fire-bread', sosiski: 'fire-sausage', ...Object.fromEntries(goodMushrooms.map(id => [id, 'fire-mushroom'])) }
-export const skewers = ['fire-bread', 'fire-sausage', 'fire-mushroom']
+export const onStick = { borodinsky: 'fire-bread', darnitsky: 'fire-bread', sosiski: 'fire-sausage', ...Object.fromEntries(goodMushrooms.map(id => [id, 'fire-mushroom'])),
+  ...Object.fromEntries(wholeFish.map(id => [id, 'fire-fish'])), ...Object.fromEntries(inPieces.map(id => [id, 'fire-chunks'])) }
+export const skewers = ['fire-bread', 'fire-sausage', 'fire-mushroom', 'fire-fish', 'fire-chunks']
 export const isSkewer = id => skewers.includes(id)
 // Browning runs from 0 to 1. Around the middle it is golden and best, and at
 // the end it is charcoal. Seconds from raw to burnt over a good flame.
-export const toastTime = { 'fire-bread': 19, 'fire-sausage': 27, 'fire-mushroom': 23 }
+export const toastTime = { 'fire-bread': 19, 'fire-sausage': 27, 'fire-mushroom': 23, 'fire-fish': 26, 'fire-chunks': 30 }
 export const golden = [.3, .72]
 export const done = toast => toast >= golden[0] && toast <= golden[1]
 export const toastPower = f => f.lit ? .55 + .45 * f.heat : f.coal > warm ? .3 + .5 * f.coal : 0

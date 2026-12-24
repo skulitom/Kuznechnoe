@@ -7,6 +7,8 @@ const looks = {
   splash: { rings: [[3.4, 2.3, 0.9, 0], [2.3, 1.9, 0.75, 0.22]], drops: 130, up: 5.4, out: 1.7 },
   rise: { rings: [[1.9, 1.5, 0.6, 0]], drops: 34, up: 2.5, out: 1.2 },
   dip: { rings: [[1.8, 1.5, 0.6, 0]], drops: 14, up: 1.7, out: 1 },
+  // The float comes down, or something touches it.
+  plip: { rings: [[.85, 1.7, .5, 0], [.5, 1.3, .4, .3]], drops: 3, up: 1, out: .5 },
   bubble: { rings: [[2.6, 1, 0.75, 0]], drops: 3, up: 3.6, out: 1.4 },
 }
 
