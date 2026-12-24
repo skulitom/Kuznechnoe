@@ -90,10 +90,10 @@
   background: var(--sun);
   color: var(--ink);
 }
-/* With this button the arrows of three friends reach under what stands in the middle of the screen. */
-@media (min-width: 991px) and (max-width: 1500px) {
-  #app.locked:has(#walkFriend:not([hidden]) #bearings > :nth-child(3)) #status {
-    top: 68px;
+/* What the game says meanwhile waits below the field. */
+@media (min-width: 991px) and (max-width: 1760px) and (min-height: 601px) {
+  #app[data-mode='walk']:has(#talkPanel form:not([hidden])) #status {
+    margin-top: 61px;
   }
 }
 /* What friends say out of sight. */
@@ -183,7 +183,7 @@
     top: calc(max(14px, env(safe-area-inset-top)) + 52px);
     transform: none;
     justify-items: end;
-    max-width: 44vw;
+    max-width: min(44vw, max(290px, calc(100vw - 500px)));
   }
 }
 @media (max-width: 600px) and (orientation: portrait), (max-height: 520px) and (min-width: 601px) {
@@ -237,5 +237,18 @@
   }
   #talkPanel [data-say] {
     min-height: 44px;
+  }
+}
+/* On a phone on its side messages of the game stand beside the arrows, and the lines of friends below them. */
+@media (min-width: 800px) and (max-height: 600px) and (pointer: coarse) {
+  #app[data-mode='walk']:has(#walkFriend:not([hidden])) #status {
+    top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+    left: calc(50% + 170px);
+    max-width: calc(100vw - 540px);
+  }
+}
+@media (min-width: 800px) and (max-height: 520px) and (pointer: coarse) {
+  #app[data-mode='walk']:has(#status:not([hidden])) #heard {
+    top: var(--under);
   }
 }
