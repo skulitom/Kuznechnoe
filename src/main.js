@@ -182,6 +182,7 @@ import { controlSheet } from './controls.js'
 import { learn, learned } from './hints.js'
 import { mistiness } from './groundMist.js'
 import { loadingBar } from './loadingBar.js'
+import { tipReader } from './loadingTips.js'
 import { hadGroup, keepPlace, lastPlace } from './resume.js'
 import { backButton } from './backButton.js'
 import { makeBelt } from './belt.js'
@@ -3685,13 +3686,16 @@ async function start() {
   elapsed = simTime
   frame(elapsed)
   await world?.shown()
+  closeTips()
   el('loading').remove()
   // Prepare bare branches and any remaining pictures after the first playable frame.
   setTimeout(() => world?.prepare())
   setTimeout(() => globalThis.downloads?.keep(), 10000)
 }
+const closeTips = tipReader(el('tip'))
 start().catch((e) => {
   console.error(e)
+  closeTips()
   el('loading').innerHTML = tr(
     '<b>Не удалось загрузить посёлок</b><span>Проверьте подключение к сети и повторите попытку.</span><button class="accent pill">Повторить</button>',
     '<b>Couldn’t load the landscape</b><span>Check your connection and try again.</span><button class="accent pill">Retry</button>',

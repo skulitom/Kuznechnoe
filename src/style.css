@@ -106,6 +106,16 @@ canvas:active {
   color: #c8d8d4;
   font-size: 14px;
 }
+#tip {
+  width: min(430px, 84vw);
+  min-height: 63px;
+  margin: 18px 0 0;
+  color: #c8d8d4;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
 #loading [role='progressbar'] {
   width: min(230px, 62vw);
   height: 5px;
