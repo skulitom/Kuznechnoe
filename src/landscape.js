@@ -1238,6 +1238,8 @@ export function forest(
   breeze,
   drowned = () => false,
   taken = () => false,
+  // Where the roots of a tree find a hold.
+  foothold = (x, z) => [x, z],
 ) {
   const geom = new T.InstancedBufferGeometry()
   geom.setAttribute(
@@ -1375,7 +1377,8 @@ export function forest(
       continue
     }
     common.push(!rare)
-    plantTree(pos, x, treeGround(x, z), z, marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H), broad)
+    const [u, v] = foothold(x, z)
+    plantTree(pos, u, treeGround(u, v), v, marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H), broad)
     colour.push((broad ? 4 : 0) + Math.floor(rand() * 4), rand(), rand(), rand())
   }
   // The remaining entries include loose sprays on independently modelled
@@ -1420,8 +1423,9 @@ export function forest(
       } else {
         // A tall lift is the upper part of a tree with a separate 3D trunk.
         near[planted.push(pos.length / 4) - 1] = share
-        const foot = rooted ? treeGround(x, z) + Math.min(0, lift) : H(x, z) + lift
-        plantTree(pos, x, foot, z, rooted ? marshTreeHeight(x, z, h, H) : h, k >= 0)
+        const [u, v] = rooted ? foothold(x, z) : [x, z]
+        const foot = rooted ? treeGround(u, v) + Math.min(0, lift) : H(x, z) + lift
+        plantTree(pos, u, foot, v, rooted ? marshTreeHeight(x, z, h, H) : h, k >= 0)
         colour.push(4 + k, hue, shade, rooted ? variation : raised(variation))
       }
     }

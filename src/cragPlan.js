@@ -171,5 +171,13 @@ export function cragPlan(crags = [], H, blocked = () => false) {
     find(x, z, (c, d) => { hit ||= d > -1.6 })
     return hit
   }
-  return { columns, fallen, level, crest, bare, brow, around, strip, near: (x, z) => bins.has(key(x, z)) }
+  // On the face or right at its foot, where the drawn blocks stand higher than the plain steps.
+  function front(x, z) {
+    for (const c of bins.get(key(x, z)) ?? []) {
+      const a = x - c.x, b = z - c.z, d = a * c.nx + b * c.nz
+      if (abs(a * c.tx + b * c.tz) < c.half + 0.2 && d > c.out - 1.5 && d < c.reach + 1.3) return true
+    }
+    return false
+  }
+  return { columns, fallen, level, crest, bare, brow, around, strip, front, near: (x, z) => bins.has(key(x, z)) }
 }

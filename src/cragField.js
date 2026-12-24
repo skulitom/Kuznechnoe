@@ -3,7 +3,7 @@ import { blockCorners, blockIndex, cragBlocks, lipDrop } from './cragBlocks.js'
 // The rock of the cliffs exactly as it is drawn close by. Boots stand on these ledges, hands
 // take hold of these edges and nobody passes through the bulge of a block. Everything is
 // worked out where somebody is, and kept for the next step there.
-const { floor: whole, max, min } = Math
+const { PI, cos, floor: whole, max, min, sin } = Math
 
 // What a face is made of, for whoever climbs it.
 export const natural = 1, quarried = 2, turf = 3, bark = 4, cord = 5
@@ -89,13 +89,32 @@ export function cragField(plan, blocks = cragBlocks(plan)) {
     }
     return y
   }
+  // The surface a boot meets from above: ledges, the lip and the ground on either side.
+  function level(x, z, ground) {
+    const rock = top(x, z)
+    return max(ground, plan.near(x, z) ? plan.crest(x, z) : -Infinity, rock)
+  }
+  // A tree on a cliff stands where its roots have rock or soil all round, and never half over the
+  // edge of a block. This is the nearest such place, up to a metre away. `H` is the ground.
+  function foothold(x, z, H) {
+    if (!plan.front(x, z)) return [x, z]
+    const firm = (x, z) => {
+      const y = level(x, z, H(x, z)) - .5
+      for (let k = 0; k < 8; k++) {
+        const a = x + .32 * cos(k * PI / 4), b = z + .32 * sin(k * PI / 4)
+        if (level(a, b, H(a, b)) < y) return false
+      }
+      return true
+    }
+    if (firm(x, z)) return [x, z]
+    for (const r of [.25, .5, .75, 1]) for (let k = 0; k < 12; k++) {
+      const a = x + r * cos(k * PI / 6), b = z + r * sin(k * PI / 6)
+      if (firm(a, b)) return [a, b]
+    }
+    return [x, z]
+  }
   return {
-    faces, top, blocks,
-    // The surface a boot meets from above: ledges, the lip and the ground on either side.
-    level(x, z, ground) {
-      const rock = top(x, z)
-      return max(ground, plan.near(x, z) ? plan.crest(x, z) : -Infinity, rock)
-    },
+    faces, top, blocks, level, foothold,
     near: (x, z) => plan.near(x, z),
   }
 }

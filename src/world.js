@@ -443,7 +443,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // boots get the ledges as they are drawn.
   const cliffRock = cragField(crags, cliffs.blocks)
   let steps = crags
-  const cragLevel = (x, z, ground) => lakeRock.level(x, z, lovers.level(x, z, churchBrow(x, z, steps.level(x, z, ground))))
+  const onRock = (x, z, ground) => lakeRock.level(x, z, lovers.level(x, z, churchBrow(x, z, ground)))
+  const cragLevel = (x, z, ground) => onRock(x, z, steps.level(x, z, ground))
   // The water beside a stone, from a lake or a brook.
   const { shore } = waterField(data.lakes)
   const waterline = (x, z) => {
@@ -555,13 +556,17 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     plants,
     overcast,
     exposed,
-    (x, z) => cragLevel(x, z, ridges(x, z, streams.treeGround(x, z))),
+    // The trees of the cliffs grow on the ledges that are drawn, so that no trunk is stuck in a block.
+    (x, z) => onRock(x, z, (crags.front(x, z) ? cliffRock : crags).level(x, z, ridges(x, z, streams.treeGround(x, z)))),
     streams.inside,
     shade,
     breeze,
     streams.inPond,
     (x, z) => smallGrowth.has(x, z) || !!lying?.covers(x, z, .1),
+    (x, z) => cliffRock.foothold(x, z, H),
   )
+  // Filed now, so that the first touch of a tree does not hold up a frame.
+  climbs.treeAt(0, 0)
   const landKind = landCover(data.areas)
   shelter(...stand, (x, z) => landKind(x, z) === 8)
   // Keep the tufts off the paths and out of the strawberries.

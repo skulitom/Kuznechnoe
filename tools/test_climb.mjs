@@ -367,6 +367,25 @@ test('the climber can rest, move along the face, and climb down to the foot', ()
   assert.equal(tried, 6)
 })
 
+test('a tree on a cliff stands on a ledge that is drawn, with rock or soil all round its foot', () => {
+  let asked = 0, loose = 0, sunk = 0, moved = 0
+  const level = (x, z) => field.level(x, z, H(x, z))
+  for (const c of plan.columns.filter((_, i) => i % 37 === 0)) for (const d of [c.out - 1, c.out, (c.out + c.reach) / 2, c.reach]) {
+    const x = c.x + c.nx * d, z = c.z + c.nz * d, [a, b] = field.foothold(x, z, H), y = level(a, b)
+    assert.ok(Math.hypot(a - x, b - z) < 1.001)
+    asked++
+    if (a !== x || b !== z) moved++
+    if ([0, 1, 2, 3, 4, 5].some(k => level(a + .3 * Math.cos(k * 1.047), b + .3 * Math.sin(k * 1.047)) < y - .6)) loose++
+    if (level(x, z) - plan.level(x, z, H(x, z)) > .5) sunk++
+  }
+  assert.ok(asked > 300 && moved > asked / 5, `${moved} of ${asked}`)
+  assert.ok(loose < asked / 25, `${loose} of ${asked} stand over an edge`)
+  // The plain steps of the plan would have left many of them in the middle of a block.
+  assert.ok(sunk > asked / 20, `${sunk}`)
+  // Away from the face nothing changes, and it costs nothing.
+  assert.deepEqual(field.foothold(1000, 1000, H), [1000, 1000])
+})
+
 test('letting go falls down the face, outside of the blocks, and the hands can catch hold again', () => {
   const list = open.filter(c => c.rise > 9 && !c.cut).slice(0, 4), scrapes = []
   let caught = 0

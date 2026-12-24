@@ -20,7 +20,8 @@ function trunkShape(type, draw) {
   return {
     width,
     stem: t => new T.Vector3(lean * t + Math.sin(t * 11) * width * 0.39, t, Math.sin(t * 8) * width * 0.42),
-    radius: t => width * (1 - 0.89 * t) * (1 + 0.74 * Math.max(0, 1 - Math.max(0, t) * 26)),
+    // The last shoot runs out to a point.
+    radius: t => width * (1 - 0.89 * t) * (1 + 0.74 * Math.max(0, 1 - Math.max(0, t) * 26)) * Math.min(1, Math.max(.05, (.985 - t) / .07)),
   }
 }
 // The same for one tree as it stands in the forest, `up` metres above its foot. It follows
@@ -418,6 +419,8 @@ const solidTrees = foliageGLSL => ({
         // Their trunk is dark below, so no white birch goes on from it.
         if(!fern && species.w>1.5 && kind>3.5 && kind<5.5)kind+=2.;
         toEye=cameraPosition-p;
+        // Up in a crown the leaves give way a little farther from the eyes, for the view out.
+        if(!fern)toEye/=1.+.42*smoothstep(1.9,3.4,cameraPosition.y-base.y);
         vec4 view=viewMatrix*vec4(p,1.);
         vViewPosition=-view.xyz;
         gl_Position=projectionMatrix*view;
