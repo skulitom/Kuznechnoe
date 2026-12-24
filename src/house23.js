@@ -77,14 +77,15 @@ export function house23Front({
     }
   }
   const flights = doors.map(({ u }) => u + Math.sign(u - mid) * 1.06)
+  const { used: laid } = apron.uv, { used: tints } = apron.colours
   for (let i = first; i < apron.vertices.length / 3; i++) {
-    const u = apron.uv[i * 2] * 3,
-      w = apron.uv[i * 2 + 1] * 3
+    const u = laid[i * 2] * 3,
+      w = laid[i * 2 + 1] * 3
     const porch = u < wing ? 5.84 : u < L - wing ? gallery : 0
     const edge = Math.min(...flights.map((a) => Math.abs(a - u)))
     const underRoof = 0.37 + 0.63 * Math.min(1, Math.max(0, (w - porch + 0.76) / 2))
     const stairs = Math.min(1, 0.37 + Math.max(0, edge - 1.25, w - 5.91) * 0.61)
-    for (let j = 0; j < 3; j++) apron.colours[i * 3 + j] *= underRoof * stairs
+    for (let j = 0; j < 3; j++) tints[i * 3 + j] *= underRoof * stairs
   }
   brick(0, L, bottom, floor, 0x924834)
   brick(wing, L - wing, floor, eaves, 0x984c39)

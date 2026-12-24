@@ -14,6 +14,7 @@ import { shopAt } from '../src/openShops.js'
 import { indoors, natureMap } from '../src/ambience.js'
 import { flooring } from '../src/footing.js'
 import { waterTower } from '../src/waterTower.js'
+import { Numbers } from '../src/numbers.js'
 import { sampler } from '../src/paving.js'
 import { walker } from '../src/walk.js'
 
@@ -119,7 +120,7 @@ test('the two concrete walls stand in the ground and meet the tower', () => {
 test('the brick shell is closed, and its doorway and windows go right through', () => {
   const made = {}, plants = { trees: [], shrubs: [], meadow: [], grass: [] }
   class Batch {
-    list = []; colours = []; vertices = []
+    list = []; colours = new Numbers(); vertices = []
     face(points, colour, uv, index = [0, 1, 2, 0, 2, 3]) {
       this.list.push({ points, uv, index })
       for (const _ of points) { this.colours.push(0, 0, 0); this.vertices.push(0, 0, 0) }

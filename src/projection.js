@@ -69,6 +69,8 @@ export function panels(scene, texture) {
       geo.setAttribute('room', new T.BufferAttribute(room, 3))
     }
     geo.setIndex(index)
+    // The wall has copies of them. Whoever holds on to add() need not hold these.
+    positions.length = uv.length = index.length = 0
     indexedNormals(geo)
     texture.colorSpace = T.SRGBColorSpace
     texture.anisotropy = 8

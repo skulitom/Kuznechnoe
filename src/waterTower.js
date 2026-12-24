@@ -221,7 +221,7 @@ export function waterTower({ V, solid, late, plants, petals, roadLookup, H, scen
   const paper = (a, b, low, high) => {
     const v = (y) => (y - tower.floor) * 100 / tall, start = plaster.colours.length, ends = [[b, low], [a, low], [a, high], [b, high]]
     plaster.face(ends.map(([deg, y]) => at(inner, deg, y)), 0xffffff, ends.flatMap(([deg, y]) => [u(deg), v(y)]))
-    for (const [i, end] of ends.entries()) { const k = lit(...end); plaster.colours.splice(start + 3 * i, 3, k * 1.03, k, k * .93) }
+    for (const [i, end] of ends.entries()) { const k = lit(...end); plaster.colours.used.set([k * 1.03, k, k * .93], start + 3 * i) }
   }
   const rows = [[tower.floor - .4, door.head, 'door', .7], [door.head, windows.sill, 'none', .6], [windows.sill, windows.head, 'windows', .6], [windows.head, ceiling, 'none', .8]]
   for (const [low, high, open, by] of rows) for (const [a, b] of rise(low, high, by)) band(inner, a, b, open, paper)
