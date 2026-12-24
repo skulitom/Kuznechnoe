@@ -15,6 +15,7 @@ import { solidHouses } from '../src/solidHouses.js'
 import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
 import { orderDrawing, settle } from '../src/drawOrder.js'
 import { hush, wakeAll } from '../src/quietShapes.js'
+import { drawAgain } from '../src/sameAgain.js'
 import { saplings } from '../src/saplings.js'
 import { graniteField, rubbleSize } from '../src/granite.js'
 import { yardRoofs } from '../src/yardRoofs.js'
@@ -570,6 +571,129 @@ test('a shape that never changes is not asked again, and any change, copy or los
   assert.deepEqual(names(row), [])
   row.attributes.position.needsUpdate = true
   assert.deepEqual(names(row), ['position'])
+})
+
+test('what shares its material with the thing before it is drawn the short way, unless anything about it has changed', () => {
+  let bound = null, believed = null, place, thing, full = 0, hook = () => {}
+  const drawn = [], shapes = new Map()
+  const gl = { TRIANGLES: 4, UNSIGNED_SHORT: 'two', UNSIGNED_INT: 'four', getParameter: () => bound, bindVertexArray(shape) { bound = shape } }
+  for (const name of ['drawElements', 'drawElementsInstanced', 'drawArrays', 'drawArraysInstanced']) gl[name] = (...rest) => {
+    assert.equal(bound.index, thing.geometry.index, 'the shape has the corners of this thing')
+    drawn.push([name, bound.key, place, ...rest.slice(1)])
+  }
+  const map = { modelMatrix: { setValue(_, matrix) { place = matrix.elements[12] } } }, programs = [{ getUniforms: () => ({ map }) }, { getUniforms: () => ({ map }) }]
+  // Like Three, it only switches to a shape if it takes another one to be in use, and lets go of all after a picture.
+  const renderer = {
+    domElement: new EventTarget(), info: { update() {} }, getContext: () => gl, properties: { get: () => ({ currentProgram: programs[0] }) },
+    render(scene, camera) {
+      for (const object of scene.children) {
+        hook(object)
+        object.onBeforeRender()
+        thing = object
+        this.renderBufferDirect(camera, scene, object.geometry, object.material, object, null)
+      }
+      gl.bindVertexArray(believed = null)
+    },
+    renderBufferDirect(camera, scene, geometry, material, object) {
+      const key = object.isInstancedMesh ? object : geometry
+      if (!shapes.has(key)) shapes.set(key, { key: key.id })
+      if (believed !== shapes.get(key)) gl.bindVertexArray(believed = shapes.get(key))
+      assert.equal(bound, shapes.get(key), 'it draws the shape that it means to draw')
+      bound.index = geometry.index
+      full++
+    },
+  }
+  drawAgain(renderer)
+  const material = new T.MeshBasicMaterial(), scene = new T.Scene(), camera = new T.Camera(), box = () => new T.Mesh(new T.BoxGeometry(), material)
+  const first = box(), second = box(), row = new T.InstancedMesh(new T.BoxGeometry(), material, 3), loose = new T.Mesh(new T.BoxGeometry().toNonIndexed(), material), last = box()
+  second.geometry.setDrawRange(6, 12)
+  // The last one has the shape of the first and a material of its own.
+  scene.add(first, second, row, loose, last, new T.Mesh(first.geometry, new T.MeshBasicMaterial()))
+  scene.children.forEach((object, i) => { object.position.x = i })
+  scene.updateMatrixWorld()
+  const picture = () => {
+    full = drawn.length = 0
+    renderer.render(scene, camera)
+    return full
+  }
+  assert.equal(picture(), 6, 'the first time Three has to look at all of them')
+  const short = (end = ['drawElements', last.geometry.id, 4, 36, 'two', 0]) => {
+    assert.equal(picture(), 2)
+    assert.deepEqual(drawn, [
+      ['drawElements', second.geometry.id, 1, 12, 'two', 12],
+      ['drawElementsInstanced', row.id, 2, 36, 'two', 0, 3],
+      ['drawArrays', loose.geometry.id, 3, 0, 36],
+      end,
+    ])
+  }
+  short()
+  // Each of these is seen once by Three, and then the short way is right again.
+  const list = () => new T.InstancedBufferAttribute(new Float32Array(48), 16)
+  for (const change of [
+    () => { second.geometry.index.needsUpdate = true },
+    () => second.geometry.setIndex([...second.geometry.index.array]),
+    () => second.geometry.setAttribute('uv', second.geometry.attributes.uv.clone()),
+    () => { second.geometry = second.geometry.clone() },
+    () => {
+      shapes.delete(second.geometry)
+      second.geometry.dispose()
+    },
+    () => { row.instanceMatrix = list() },
+    () => { row.instanceColor = list() },
+    () => {
+      shapes.delete(row)
+      row.dispose()
+    },
+  ]) {
+    change()
+    assert.equal(picture(), 3, `${change}`)
+    short()
+  }
+  // After an odd one the material has to be set up anew for the next.
+  second.receiveShadow = true
+  assert.equal(picture(), 4)
+  second.receiveShadow = false
+  second.scale.x = -1
+  second.updateMatrixWorld()
+  assert.equal(picture(), 4)
+  second.scale.x = 1
+  second.updateMatrixWorld()
+  short()
+  hook = object => { if (object === row) material.needsUpdate = true }
+  assert.equal(picture(), 3)
+  // A mirror draws a picture in the middle of the other one.
+  hook = object => {
+    if (object !== row) return
+    hook = () => {}
+    renderer.render(scene, new T.Camera())
+  }
+  assert.equal(picture(), 5)
+  short()
+  // The material of the shadows is changed for each of them, and they are drawn without a scene.
+  const shadow = new T.MeshDepthMaterial()
+  hook = object => { if (object === row) for (const other of [second, last]) renderer.renderBufferDirect(camera, null, other.geometry, shadow, other, null) }
+  assert.equal(picture(), 5)
+  hook = () => {}
+  row.count = 0
+  picture()
+  assert.equal(drawn.length, 3, 'nothing of an empty row')
+  row.count = 3
+  programs.reverse()
+  assert.equal(picture(), 6, 'another program numbers its lists in another way')
+  short()
+  shapes.clear()
+  renderer.domElement.dispatchEvent(new Event('webglcontextrestored'))
+  assert.equal(picture(), 6, 'a new graphics card knows none of the old shapes')
+  short()
+  // Two of the same shape, one near and one far away, that each choose their own corners.
+  const near = first.geometry.index, far = new T.BufferAttribute(near.array.slice(0, 6), 1), twins = [first, last]
+  last.geometry = first.geometry
+  twins.forEach((twin, i) => { twin.onBeforeRender = () => twin.geometry.setIndex(i ? far : near) })
+  for (let i = 0; i < 3; i++) picture()
+  assert.deepEqual([full, drawn.length], [3, 3], 'the corners of the other one are in the way')
+  first.onBeforeRender = last.onBeforeRender
+  picture()
+  short(['drawElements', first.geometry.id, 4, 6, 'two', 0])
 })
 
 test('a movable object is only recomputed on the frames it moves in', () => {

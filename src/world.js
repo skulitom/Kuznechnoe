@@ -155,6 +155,7 @@ import { catPaths } from './catPaths.js'
 import { solidHouses } from './solidHouses.js'
 import { skipEmpty, skipHidden, skipStill } from './stillScene.js'
 import { orderDrawing } from './drawOrder.js'
+import { drawAgain } from './sameAgain.js'
 import { foodPhotos } from './foodModel.js'
 import { flow } from './liquid.js'
 import { ledgeBlocks, schoolSite } from './schoolLedges.js'
@@ -823,6 +824,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     shopLamps.added(object)
   })
   orderDrawing(renderer)
+  drawAgain(renderer)
   gather()
   await rest()
   const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw), solidHouses(data.buildings, H))
