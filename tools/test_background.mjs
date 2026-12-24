@@ -30,6 +30,8 @@ import { outcropStones } from '../src/outcropStones.js'
 import { oldGroves } from '../src/oldTrees.js'
 import { roadsideGrass } from '../src/roadsideGrass.js'
 import { pavedYards } from '../src/litterPlan.js'
+import { landCover } from '../src/fieldPlan.js'
+import { besideGrid, groveGround, groves } from '../src/groveGround.js'
 import { noRoom, openGround } from '../src/treeRoom.js'
 import { treeHeight } from '../src/treeKinds.js'
 import { woodlandRoad } from '../src/eastRidge.js'
@@ -242,9 +244,11 @@ test('the page shapes the ground itself when no worker answers', async t => {
   }
   const good = crew(worker => queueMicrotask(() => worker.onmessage({ data: ['tiles', 'tiles'] })))
   assert.equal(await good.work.now(), 'tiles')
-  assert.ok(!good.worker.gone, 'the grass is still to come')
   good.worker.onmessage({ data: ['grass', 'grass'] })
   assert.equal(await good.work.grass(() => 'own'), 'grass')
+  assert.ok(!good.worker.gone, 'the ground under the trees is still to come')
+  good.worker.onmessage({ data: ['groves', 'groves'] })
+  assert.equal(await good.work.groves(), 'groves')
   assert.ok(good.worker.gone)
   assert.equal(await good.work.heath(() => 'own', 1e9), 'own', 'nobody waits for a worker that has gone')
   assert.deepEqual(good.worker.sent, [{ ...data, roads: ['road'], streets: ['street'] }, small])
@@ -377,7 +381,7 @@ test('the grass along the roads is the same from the worker and from the page', 
   assert.deepEqual(await groundCrew(town, paved, heights, () => plan, null).grass(() => 'own'), 'own')
 })
 
-test('the worker finds the same trees without room as the page', async t => {
+test('the worker finds the same trees without room as the page, and the same ground under the others', async t => {
   const H = sampler(heights), paved = [...town.roads, ...hillPaths, ...yardTracks, ...shopWalks], doorways = pavedYards(town), trees = read('geo/trees.bin')
   const survey = new Uint16Array(trees.buffer.slice(trees.byteOffset, trees.byteOffset + trees.length)), parts = {}
   // The script of the worker itself, which answers with one part after the other.
@@ -401,9 +405,33 @@ test('the worker finds the same trees without room as the page', async t => {
     if (!!crowded[n] !== !!own) assert.fail(`tree ${n}: worker ${crowded[n]}, page ${own}`)
   }
   assert.ok(crowded.length === survey.length / 3 && some > 8000 && some < 40000, `${some} without room`)
-  assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'stones', 'tiles', 'crowded', 'grass'], 'in the order in which the page wants them')
+  // Then the page tells where its trees stand. Woods and meadows reach every corner of the ground, those by the brooks too.
+  const { cover } = landCover(town.areas), rows = Float32Array.from({ length: 80000 }, (_, n) => n % 4 === 3 ? 9 : survey[3 * (3 * (n >> 2)) + (n % 4 >> 1)] / 10 - 2800)
+  const species = Float32Array.from(rows, (_, n) => [0, 1, 5, 8][(n >> 2) % 4]), stand = [rows, 16000, .5, species, 20000]
+  crew.planted(...stand, cover)
+  desk.onmessage({ data: ['groves', parts.groves] })
+  const near = await crew.groves(), { thick, leafy, spruce } = groveGround(rows, 16000, 1401, .5, species, 20000), kind = landCover(town.areas)
+  let woods = 0, meadows = 0, birches = 0, spruces = 0, bends = 0
+  for (const [tile, { position }] of parts.tiles.entries()) for (let k = 0; k < position.length / 3; k++) {
+    const x = position[3 * k], z = position[3 * k + 2], n = Math.round((z + 2800) / 4) * 1401 + Math.round((x + 2800) / 4)
+    const [wood, meadow, leaves, others] = near[tile]?.subarray(4 * k, 4 * k + 4) ?? [0, 0, 0, 255]
+    if (wood !== thick[n] || meadow !== (kind(x, z) === 8 ? 255 : 0) || leaves !== leafy[n] || others !== 255 - spruce[n]) assert.fail(`corner ${k} of tile ${tile}`)
+    if (wood) woods++
+    if (meadow) meadows++
+    if (leaves) birches++
+    if (others < 255) spruces++
+    if (k > 10200 && (wood || meadow)) bends++
+  }
+  assert.ok(woods > 100000 && meadows > 50000 && birches > 100000 && spruces > 100000 && bends > 50000, `${[woods, meadows, birches, spruces, bends]}`)
+  assert.ok(near.length === 196 && near.some(four => !four), 'nothing at all for a bare tile')
+  assert.deepEqual(near, groves(...stand, cover, parts.tiles.map(({ position }, tile) => besideGrid(position, tile, 1401)), 1401))
+  assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'stones', 'tiles', 'crowded', 'grass', 'groves'], 'in the order in which the page wants them')
   assert.deepEqual(parts.grass, roadsideGrass(town.roads, streams.pondGround, roadIndex(paved)))
-  assert.equal(await groundCrew(town, paved, heights, () => plan, null).crowded(), null, 'the page asks for each tree itself')
+  const nobody = groundCrew(town, paved, heights, () => plan, null)
+  assert.equal(await nobody.crowded(), null, 'the page asks for each tree itself')
+  nobody.survey(survey.buffer)
+  nobody.planted(...stand, cover)
+  assert.equal(await nobody.groves(), null, 'and spreads the woods itself')
 })
 
 test('the old trees come from the worker whole, with the dice for their needles and hedges', async () => {

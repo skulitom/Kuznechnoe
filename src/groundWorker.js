@@ -3,6 +3,7 @@ import { sampler } from './paving.js'
 import { roadIndex } from './roads.js'
 import { channels } from './streams.js'
 import { buffersOf, groundTiles } from './groundTiles.js'
+import { besideGrid, groves } from './groveGround.js'
 import { cragPlan } from './cragPlan.js'
 import { woodlandRoad } from './eastRidge.js'
 import { bankShapes, cliffTop, cragFaces, highShapes, shoreGround, shoreShapes, wholeHeath } from './rockWork.js'
@@ -31,7 +32,9 @@ onmessage = ({ data: [data, heights] }) => {
   postMessage(['growth', growth], buffersIn(growth))
   const stones = outcropStones(data.outcrops, H, roads, waterline(data.lakes, streams))
   postMessage(['stones', stones], [stones.buffer])
-  const tiles = groundTiles(heights, streams, data.infill)
+  const tiles = groundTiles(heights, streams, data.infill), dim = Math.sqrt(heights.length)
+  // The tiles themselves go over to the page, so note for the last part where their corners are.
+  const beside = tiles.map(({ position }, tile) => besideGrid(position, tile, dim))
   postMessage(['tiles', tiles], buffersOf(tiles))
   // The trees of the survey come in a message of their own, and the page wants to plant them next.
   onmessage = ({ data: trees }) => {
@@ -42,5 +45,13 @@ onmessage = ({ data: [data, heights] }) => {
     // Grass grows along the town's own streets only, not along the paths that were added to them.
     const grass = roadsideGrass(data.streets, streams.pondGround, roads)
     postMessage(['grass', grass], buffersIn(grass))
+    onmessage = spread(beside, dim)
   }
+}
+
+// By now the page plants the trees. It tells where they stand, and the woods spread over the ground. This does
+// not hold on to the plans above, so while the worker waits for the trees it takes up less memory.
+const spread = (beside, dim) => ({ data: [rows, count, share, species, total, cover] }) => {
+  const near = groves(rows, count, share, species, total, cover, beside, dim)
+  postMessage(['groves', near], near.flatMap(buffersIn))
 }

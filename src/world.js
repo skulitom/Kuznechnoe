@@ -599,7 +599,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // Filed now, so that the first touch of a tree does not hold up a frame.
   climbs.treeAt(0, 0)
   const landKind = landCover(data.areas)
-  shelter(...stand, (x, z) => landKind(x, z) === 8)
+  ground.planted(...stand, landKind.cover)
   // Keep the tufts off the paths and out of the strawberries.
   const cleared = {
     trim(rows, stride) {
@@ -1225,6 +1225,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     }
     for (const furnish of [showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, showHearths.furnish, hands]) things.push(...[furnish()].flat())
   }
+  shelter(await ground.groves(), ...stand, landKind.cover)
   await progress.stage('lights')
   await townImages.ready()
   await landscape.ready()

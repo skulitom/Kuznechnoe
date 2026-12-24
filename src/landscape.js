@@ -68,7 +68,7 @@ import { plantGlade } from './glades.js'
 import { billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
 import { hash, treeIndex } from './fallenSticks.js'
 import { drawnKind, grownAmongOthers, isLeafy, treeHeight, treeKind } from './treeKinds.js'
-import { groveGround } from './groveGround.js'
+import { besideGrid, groves } from './groveGround.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
 export const rand = (() => {
@@ -796,30 +796,15 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
     })
   }
   // Needles, leaves and moss spread under the trees that were planted, and grass where the
-  // map has a meadow. Each corner has four bytes: how thick the wood is, whether it is
-  // meadow, how much of the wood is leafy, and how much of it is not spruce. In that way the
-  // ground of a tile without any of this, which reads 0, 0, 0 and 1, is that of a pine wood.
-  function shelter(rows, count, share, species, total, meadow = () => false) {
-    const { thick, leafy, spruce } = groveGround(rows, count, dim, share, species, total), spread = new Map()
+  // map has a meadow. The worker may have the four bytes for each corner ready, tile by tile.
+  function shelter(near, rows, count, share, species, total, cover) {
+    // A tile shares its corners with its banks.
+    const tiles = [...new Set(laid.map(g => g.attributes.position))]
+    near ??= groves(rows, count, share, species, total, cover, tiles.map(({ array }, tile) => besideGrid(array, tile, dim)), dim)
+    const spread = near.map(four => four && new T.InterleavedBufferAttribute(new T.InterleavedBuffer(four, 4), 4, 0, true))
     for (const g of laid) {
-      const { position } = g.attributes
-      if (!spread.has(position)) {
-        const near = new Uint8Array(4 * position.count)
-        const { array, count } = position
-        let used = false
-        for (let i = 0; i < count; i++) {
-          const x = array[3 * i], z = array[3 * i + 2]
-          const n = Math.round((z + 2800) / cell) * dim + Math.round((x + 2800) / cell)
-          const k = 4 * i
-          near[k] = thick[n]
-          near[k + 1] = meadow(x, z) ? 255 : 0
-          near[k + 2] = leafy[n]
-          near[k + 3] = 255 - spruce[n]
-          used ||= near[k] + near[k + 1] + near[k + 2] + spruce[n] > 0
-        }
-        spread.set(position, used && new T.InterleavedBufferAttribute(new T.InterleavedBuffer(near, 4), 4, 0, true))
-      }
-      if (spread.get(position)) g.setAttribute('grove', spread.get(position))
+      const grove = spread[tiles.indexOf(g.attributes.position)]
+      if (grove) g.setAttribute('grove', grove)
     }
   }
   // A small square for each program, so they can start compiling early.

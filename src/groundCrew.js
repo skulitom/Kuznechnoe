@@ -16,7 +16,7 @@ export function groundWorker(hire = newWorker) {
 // the streams, which the page may still be working out.
 export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops, doorways, roads: streets }, roads, heights, plan, hire = newWorker) {
   const arrived = {}, parts = {}
-  for (const name of ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'stones', 'tiles', 'crowded', 'grass']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
+  for (const name of ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'stones', 'tiles', 'crowded', 'grass', 'groves']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
   let worker
   // What has not come by then never will, so let nobody wait for it.
   const stop = () => {
@@ -53,11 +53,14 @@ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops,
     // The trees of the survey have a file of their own. The worker looks for their places once it is here.
     survey: trees => worker?.postMessage(trees),
     crowded: limit => get('crowded', () => null, limit),
+    grass: (here, limit) => get('grass', here, limit),
+    // Tell the worker where the trees stand in the end, for the ground under them.
+    planted: (...stand) => worker?.postMessage(stand),
     // The last part, so the worker can go.
-    async grass(here, limit) {
-      const tufts = await get('grass', here, limit)
+    async groves(limit) {
+      const near = await get('groves', () => null, limit)
       stop()
-      return tufts
+      return near
     },
   }
 }
