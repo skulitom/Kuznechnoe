@@ -62,7 +62,7 @@ export function eastJunction({
       box(u, h - 0.224, 0.011, w - 0.12, 0.118, 0.149, 0xa3978e)
       const metal = doors[(j + id) % doors.length]
       for (const sign of [-1, 1]) {
-        box(u + sign * w * 0.209, y + 0.955, 0.015, w * 0.411, 2.37, 0.061, 0x3c342f)
+        box(u + sign * w * 0.209, y + 0.955, 0.031, w * 0.411, 2.37, 0.093, 0x3c342f)
         const leaf = (t, v) => p(u + sign * w * t, y + v, 0.081)
         garageBatches.metal.face(
           [leaf(0.004, -0.119), leaf(0.414, -0.119), leaf(0.414, 2.13), leaf(0.004, 2.13)],

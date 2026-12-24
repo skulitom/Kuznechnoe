@@ -1,4 +1,5 @@
 import { workshopRows } from './novYards.js'
+import { onTrim } from './spatialBatches.js'
 // OpenStreetMap relation 18709847 covers both sides of Priozerskoye Shosse.
 // Only the footprints and land use are mapped. Finishes and bay counts are estimates.
 // Front edge, door paints, roof and optional apron length in a courtyard.
@@ -319,7 +320,7 @@ export function garageLane({
           [j, v - 0.25, j + 0.125, v - 0.25, j + 0.125, v, j, v],
         )
       }
-      box(u, y + h * 0.5, 0.007, width + 0.19, h + 0.13, 0.066, 0x302c29)
+      box(u, y + h * 0.5, 0.019, width + 0.19, h + 0.13, 0.09, 0x302c29)
       box(u, y + h + 0.13, 0.056, width + 0.42, 0.165, 0.114, 0xb3afa6)
       box(u, y + h + 0.011, 0.106, width + 0.31, 0.079, 0.076, paint)
       for (const side of [-1, 1]) {
@@ -423,14 +424,14 @@ export function garageLane({
     }
   }
   function finish() {
-    numbers.finish(scene, stencil, { alphaTest: 0.36 })
+    numbers.finish(scene, stencil, { alphaTest: 0.36, ...onTrim })
     // Use two frequencies of pitted concrete for the missing paint, runoff
     // and dirty courses at the foot of a wall. Cut the gloss at the reveals.
     for (const [batch, tile] of [
       [stone, mortar],
       [metal, steel],
     ]) {
-      const mesh = batch.finish(scene, tile, {}, true)
+      const mesh = batch.finish(scene, tile, batch === metal ? onTrim : {}, true)
       mesh.material.defines = { STEEL: batch === metal ? 1 : 0 }
       mesh.material.onBeforeCompile = (s) => {
         s.uniforms.pitting = { value: assets.concrete_moss }
