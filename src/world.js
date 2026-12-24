@@ -92,7 +92,7 @@ import { graniteField } from './granite.js'
 import { outcropStones } from './outcropStones.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
 import { ridgeCulling } from './ridgeCulling.js'
-import { breathe, frameBudget, inSlices } from './frameBudget.js'
+import { breathe, frameBudget, inSlices, stepwise } from './frameBudget.js'
 import { keepOnCard } from './onCard.js'
 import { quickSheets } from './sheetUpload.js'
 import { cutExcavation, ruinsLocal, ruinsZone, trackMargin, trail as ruinsTrail, wallDistance } from './forestPlan.js'
@@ -360,12 +360,12 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // Ask for some of the programs too, once they are known. The graphics card takes one
   // thing after another, and the page stands still while too much is waiting there.
   let unasked = [], watching = false, upTo = 0
-  const listed = new Map(), shadowed = new Set()
+  const listed = new Map(), shadowed = new Set(), lit = lightsOf(scene)
   function rest() {
     // What has been built since the last pause. All of it is looked through again now and then.
     if (watching) for (; upTo < scene.children.length; upTo++) scene.children[upTo].traverse(list)
-    if (listed.size) {
-      const end = performance.now() + 20, lit = lightsOf(scene)
+    if (unasked.length) {
+      const end = performance.now() + 20
       let i = 0
       while (i < unasked.length && performance.now() < end) renderer.compile(only(unasked[i++]), camera, lit)
       unasked = unasked.slice(i)
@@ -1181,16 +1181,23 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     // Friends stay out of sight until their first step arrives.
     if (parallel) renderer.compile(model, camera, scene)
   }
-  function hands() {
+  const hands = stepwise(function* () {
     showWave ??= waveView(camera)
+    yield
     showSore ??= soreView(camera)
+    yield
     showPoints ??= pointView(scene, camera, distance, reduced)
+    yield
     showSplash ??= splashView(scene, reduced)
+    yield
     showToys ??= toyView(scene)
+    yield
     showLines ??= fishView(scene, camera, reduced)
+    yield
     showTreads ??= sandPrintView(scene, trodden)
-    return [showSnow.furnish(), showAngels.furnish(), camera, showPoints.group, showSplash.group, showToys.group, showLines.group, showTreads.group]
-  }
+    const snow = yield* showSnow.furnish()
+    return [snow, showAngels.furnish(), camera, showPoints.group, showSplash.group, showToys.group, showLines.group, showTreads.group]
+  })
   function resize() {
     renderer.setPixelRatio(software ? 0.55 : budget.fit(sharpest()))
     renderer.setSize(innerWidth, innerHeight, false)
@@ -1207,36 +1214,54 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     renderer.compile(scene, camera)
     gl.flush()
   }
-  // Furnish the rooms and fill the pockets while the programs compile. Later
-  // on, any of this would stop the walk for as long as it takes. A phone has
+  // The furniture of the rooms, the cats and the things for the pockets. Any of this would
+  // stop the walk for as long as it takes, so it is made a step at a time, whenever the page
+  // has nothing else to do. Whoever comes near earlier gets the rest at once. A phone has
   // less memory, so there each thing waits until it is needed.
-  const places = [], things = []
-  if (!small) {
-    for (const furnish of [...rooms, cats.furnish, lovers.furnish]) {
-      places.push(...[furnish()].flat())
+  const later = small ? [] : [...rooms, ...cats.models, lovers.furnish, showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, showHearths.furnish, hands]
+  async function meanwhile(wait) {
+    let waiting = true
+    const over = () => { waiting = false }
+    wait.then(over, over)
+    for (const make of later) for (const _ of make.ahead()) {
       await rest()
+      if (!waiting) return wait
     }
-    for (const furnish of [showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, showHearths.furnish, hands]) things.push(...[furnish()].flat())
+    return wait
   }
   await progress.stage('lights')
   await townImages.ready()
   await landscape.ready()
   await images.upload(renderer)
-  // The last sheets may dry while the page gets ready for the first picture.
-  const dry = painting?.done()
-  // The page has things of its own to do while the last programs compile. It
-  // waits for them right before the first picture.
-  async function ready() {
-    if (parallel) await programsReady(renderer.info.programs)
-    await dry
-    if (small) return
+  // The page has things of its own to do while the last programs compile and the last sheets
+  // dry. It waits for them right before the first picture. `s` is where the visit begins.
+  async function ready(s) {
     // A mirror would draw the lake shore once more.
-    const known = new Set(lake.mirrors)
-    const indoors = [
-      ...places.map(at => ({ at, surfaces: surfacesOf([at], known) })),
-      ...things.map(root => ({ surfaces: surfacesOf([root], known) })),
-    ]
-    drawLater(renderer, scene, camera, () => nearestFirst(surfacesOf([scene], known), camera.position), indoors)
+    const known = new Set(lake.mirrors), spot = new T.Vector3()
+    const indoors = later.map(make => {
+      let surfaces
+      return { make, at: make.at, ahead: make.ahead, dry: () => painting?.dry(60000), get surfaces() { return surfaces ??= surfacesOf([make()].flat(), known) } }
+    })
+    // What is in sight from the start has to be there now, and so do its programs.
+    const inSight = ({ make, at }) => make === showNewYear.furnish ? s.event === 'new-year' :
+      at && s.mode === 'walk' && at.getWorldPosition(spot).distanceTo({ x: s.x, y: spot.y, z: s.z }) < make.reach
+    for (const room of indoors) {
+      const near = inSight(room)
+      // Without the workers the page would paint the goods in the middle of the walk.
+      if (!near && painting?.open) continue
+      for (const _ of room.ahead()) await rest()
+      const { surfaces } = room
+      if (near && parallel) for (const object of surfaces) renderer.compile(only(object), camera, lit)
+    }
+    const streets = surfacesOf([scene], known)
+    await meanwhile(Promise.all([parallel && programsReady(renderer.info.programs), painting?.dry()]))
+    // The painters go on with the sheets of the rooms.
+    if (small) painting?.close()
+    else drawLater(renderer, scene, camera, () => nearestFirst(streets, camera.position), indoors).then(() => {
+      painting?.close()
+      // Hands and feet find the furniture from now on too.
+      seen.refresh()
+    })
   }
   if (small && !software) {
     keepOnCard(gl, scene)
@@ -1336,7 +1361,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     ready,
     render,
     // Drawing without a graphics card finishes each picture before the next anyway.
-    shown: () => software ? null : drawn(gl),
+    shown: () => software ? null : meanwhile(drawn(gl)),
     point,
     groundAt,
     sight,

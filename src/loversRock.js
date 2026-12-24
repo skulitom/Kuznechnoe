@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { stepwise } from './frameBudget.js'
 import { outcrop, outcrops, rockRoots } from './outcrop.js'
 import { woodland } from './undergrowth.js'
 import { pineSprays } from './bogForest.js'
@@ -103,14 +104,13 @@ export function loversRock(scene, H, cliffTop, season, overcast, assets, plants,
   small.visible = false
   scene.add(small)
   let show
-  const furnish = () => {
-    if (!show) {
-      hearthMark(inside, floor, assets, season)
-      rings(inside, H, assets, season)
-      show = lilyPatches(inside, H, season)
-    }
+  const furnish = stepwise(function* () {
+    hearthMark(inside, floor, assets, season)
+    rings(inside, H, assets, season)
+    yield
+    show = lilyPatches(inside, H, season)
     return small
-  }
+  }, small, 260)
   const update = (eye) => {
     small.visible = Math.hypot(eye.x - summit[0], eye.z - summit[1]) < 260
     if (small.visible) {

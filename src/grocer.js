@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { stepwise } from './frameBudget.js'
 import { lamplit } from './roomLamps.js'
 import { chest, counter, entry, grocerAngle, grocerDoor, shell, sill } from './grocerPlan.js'
 import { batch } from './shopBatch.js'
@@ -85,13 +86,12 @@ export function grocer({ shop, scene, surface, Batch }) {
   dusk.position.set(entry.x, entry.height / 2, -shell.wall)
   root.add(dusk)
   let interior, expected
-  function fitOut() {
-    if (interior) return interior
-    interior = lamplit(new T.Group())
-    root.add(interior)
-    furnish(interior, surface)
+  const fitOut = stepwise(function* () {
+    const inside = lamplit(new T.Group())
+    yield* furnish(inside, surface)
+    root.add(interior = inside)
     return interior
-  }
+  }, root)
   function update(eye, state) {
     const distance = eye.distanceToSquared(root.position)
     door.rotation.y = grocerDoor.rotation(state)
@@ -106,7 +106,7 @@ export function grocer({ shop, scene, surface, Batch }) {
   return Object.assign(update, { furnish: fitOut })
 }
 
-function furnish(group, surface) {
+function* furnish(group, surface) {
   const parts = batch(group, { sides: 16 }), print = grocerPrint(surface, parts)
   const shop = stall(group, 3.6), classics = classicStock(group, surface, parts, 'У станции')
   const glass = new T.MeshBasicMaterial({
@@ -116,8 +116,12 @@ function furnish(group, surface) {
   const floor = grocerFloorPrint(surface, { left: wall, front: wall, width: shell.width - 2 * wall, depth: shell.depth - 2 * wall },
     { door: entry.x, joint: chest.right - 0.04, aisle: counter.front })
   const kit = { ...parts, print, classics, glass, shop }
+  yield
   room(kit, floor)
-  for (const fit of [backShelves, bread, fridges, deli, redChest, freezer, serving, sweets, streetSide, farEnd]) fit(kit)
-  classics.finish()
+  for (const fit of [backShelves, bread, fridges, deli, redChest, freezer, serving, sweets, streetSide, farEnd]) {
+    fit(kit)
+    yield
+  }
+  yield* classics.steps()
   parts.finish()
 }

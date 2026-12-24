@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { stepwise } from './frameBudget.js'
 import { lamplit } from './roomLamps.js'
 import { shopAngle, shopPoint } from './shopPlan.js'
 import { counter, doorX, leaf, opening, rise, sill, stair } from './sunPlan.js'
@@ -227,26 +228,31 @@ export function installSunShop(scene, surface) {
   const print = shopPrint(surface)
   const swing = entrance(root, glass, print)
   let interior, lift, expected
-  function furnish() {
-    if (interior) return interior
-    interior = lamplit(group(root))
+  const furnish = stepwise(function* () {
+    const inside = lamplit(new T.Group())
     const floor = tiledFloor(surface)
-    lift = hatch(interior, print)
+    lift = hatch(inside, print)
+    yield
     for (const upper of [false, true]) {
-      const storey = group(interior, 0, upper ? rise : 0)
+      const storey = group(inside, 0, upper ? rise : 0)
       const parts = batch(storey),
         sign = print(parts)
       // The shelves behind the counter are the seller's to reach.
       const shop = !upper && stall(storey, 4.3), classics = shop && classicStock(storey, surface, parts, 'Солнышко')
       sunRoom(parts, sign, floor, upper)
+      yield
       if (!upper) stairs(parts, sign)
+      yield
       fitCounter(parts, sign, glass, upper, shop)
+      yield
       stockRoom(parts, sign, glass, upper, classics, shop)
-      if (classics) classics.finish()
+      yield
+      if (classics) yield* classics.steps()
       parts.finish()
     }
+    root.add(interior = inside)
     return interior
-  }
+  }, root)
   function update(eye, state) {
     const distance = eye.distanceToSquared(root.position)
     root.visible = distance < 600 ** 2
