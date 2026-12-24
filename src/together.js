@@ -146,6 +146,8 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     }
     return visitors.get(slot)
   }
+  // Whether a step of theirs shows. From afar the usual few frames a second are enough.
+  const plain = p => reduced || world.software || s.mode !== 'walk' || Math.hypot(p.x - s.x, p.z - s.z) * (s.fov ?? 73) < 4500
   // The floor under the feet of those close by, and the eyes they may look back at.
   const eye = { x: 0, y: 0, z: 0 }, close = { ground: (x, z) => player.surface(x, z), eye }, far = { eye }
   function near(p, camera) {
@@ -298,6 +300,8 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     },
     onOld: () => tell(tr('Друг не может войти: у него старая версия игры. Попросите обновить страницу.', 'A friend can’t join because they have an older version open. Ask them to reload the page.'), 8000),
     sample: remember,
+    // Frames are what friends walk in. A pose is as old as the last one.
+    clock: () => document.timeline?.currentTime ?? performance.now(),
     conditions: () => s,
     onConditions,
     onThrow,
@@ -416,9 +420,10 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
       const index = others.findIndex(o => o.slot === slot)
       const old = others[index]
       const told = { ...p, slot, planted: standing.get(slot), burs: clothes.get(slot)?.length || 0 }, before = entry.told, now = performance.now(), even = entry.pace.hear(told, t, now, old)
+      // Whoever stands still repeats it now and then. That is nothing new to draw.
       if (!old || !before || Object.keys(told).length !== Object.keys(before).length || Object.keys(told).some(k => !same(told[k], before[k]))) {
         entry.told = told
-        const current = { ...told }
+        const current = { ...told, t }
         // They are not there yet for whoever looks at them.
         if (even && old) stay(old, current)
         // Asked for only when it is drawn, and no part of what they sent.
@@ -444,7 +449,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
           entry.metAt = !away && now > reunion ? now : -Infinity
           if (others.length > 1 && !first && performance.now() > reunion) tell(playerName(slot) + tr(' на связи', ' joined'), 2300)
         }
-        invalidate()
+        if (plain(p)) invalidate()
       }
     },
     removed(slot) {
@@ -497,7 +502,8 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
         s.wave = null
         hud.hidden = true
         others.length = 0
-        s.hid = false
+        // Nobody is found just because a connection was replaced.
+        if (!party.active) s.hid = false
         standing.clear()
         clothes.clear()
         hopes = []
@@ -1021,7 +1027,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
           // The figure compares them with the frame before.
           const there = world.swaying?.(p) ?? p
           entry.avatar.update(even ? { ...there } : sledding()?.shown(p) ?? there, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? belaying()?.hands(p, entry.avatar.root.position) ?? sledding()?.pushing(p) ?? null, even ? 0 : entry.every, near(p, camera))
-          if (entry.moving > 0 || p.sparkTime || p.lit || p.pet != null) invalidate()
+          if (plain(p) && (entry.moving > 0 || p.sparkTime || p.lit || p.eating || p.blowing || p.pet != null)) invalidate()
           entry.moving -= dt
         }
         if (entry.tag.step(dt, { gone: !camera || p.hid || s.hid || document.body.classList.contains('clean'), night: s.timeOfDay === 'night', thick: s.weather === 'mist' })) invalidate()
@@ -1035,7 +1041,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     },
     // Whether a friend in or above a lake has just moved.
     get stirring() {
-      return others.some(p => visitors.get(p.slot).moving > 0 && (p.depth > .03 || p.jumping || p.onShoulders))
+      return others.some(p => visitors.get(p.slot).moving > 0 && plain(p) && (p.depth > .03 || p.jumping || p.onShoulders))
     },
     state: () => ({
       status: mode,
