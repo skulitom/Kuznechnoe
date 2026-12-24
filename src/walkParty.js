@@ -403,13 +403,15 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     return !room?.host ? [] : [...room.links.values()].filter(link => link.t !== undefined && link.conn.open)
       .sort((a, b) => late(a) - late(b) || number(a.id) - number(b.id))
   }
+  // Ends the question below at once.
+  let hurry
   // Leave the walk to a friend. First comes a question, to be sure that somebody hears it. Who
   // leads is said to everybody at once and only one time, or two of them would.
   function handOver() {
     const waiting = heirs()
     if (!waiting.length) return end()
     const r = quit()
-    let over = false, left
+    let over = false, left, asked
     function finish(...words) {
       if (over) return
       over = true
@@ -419,12 +421,20 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       setTimeout(() => r.peer?.destroy(), 300)
     }
     function ask() {
-      const next = waiting.shift()
+      const next = asked = waiting.shift()
       if (!next) return finish('bye')
       left = waiting.length ? 15 : 40
       // Older pages only hear that they should wait.
       next.conn.on('data', text => text === 'lead' && finish('heir ' + next.id, 'wait'))
       next.conn.send('lead')
+    }
+    // The page closes before anybody has answered. A friend with a direct link still hears who
+    // leads. Through a server only the words that are ready can be said, and then it is over.
+    hurry = () => {
+      if (over) return
+      const next = [asked, ...waiting].find(({ conn }) => conn.open && (conn.way ?? 'direct') === 'direct')
+      r.peer?.farewell?.(next ? 'wait' : 'bye')
+      finish(...next ? ['heir ' + next.id, 'wait'] : ['bye'])
     }
     ask()
     // In small steps, so that a page that stutters still hears the answer first.
@@ -587,7 +597,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             id = [old?.id, slot, ...guestSlots.filter(n => !r.kept?.includes(n)), ...guestSlots].find(n => guestSlots.includes(n) && !r.links.has(n))
             if (!id) return reject('full')
             conn.send('welcome ' + id)
-            if (r.faces.join('') !== plain) conn.send('faces ' + r.faces.join(''))
+            // Whoever comes back may remember other numbers.
+            if (slot || r.faces.join('') !== plain) conn.send('faces ' + r.faces.join(''))
           } else {
             // A two-player host from an earlier Friends edition uses plain welcome.
             const slot = data === 'welcome' ? 1 : guestSlots.find(slot => data === 'welcome ' + slot)
@@ -1163,6 +1174,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (!live() || r.links.size || ['connecting', 'returning'].includes(r.state)) return
         r.started = Date.now()
         r.until = r.started + patience
+        r.gone = 'lost'
         status('connecting')
       })
       peer.on('close', () => {
@@ -1196,7 +1208,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     },
     // The page is closing. It may only be a refresh, so the group waits for
     // the host a little while.
-    pause: () => end('idle', room?.host ? 'wait' : 'bye'),
+    pause() {
+      hurry?.()
+      end('idle', room?.host ? 'wait' : 'bye')
+    },
     get session() {
       if (!room) return room
       const faces = room.faces.join('')
