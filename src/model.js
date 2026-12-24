@@ -718,7 +718,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
         [
           [1488, -94.7],
           [1490.46, -95.93],
-          [1493.41, -100.51],
+          [1494.63, -102.4],
         ],
         3.46,
         0.065,
