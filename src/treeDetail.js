@@ -532,7 +532,8 @@ const solidTrees = foliageGLSL => ({
           c=leaf*leaf;
           if(!berry){
             c*=mix(vec3(.82,.86,.72),vec3(1.06,1.22,.78),season.x);
-            c=mix(c,vec3(.58+.96*frost,.31+.48*frost,.116)*c.g,season.y);
+            // By autumn most of the leaves are crimson, and some bushes are still green.
+            c=mix(c,vec3(1.32,.42,.24)*c.g,season.y*smoothstep(.12,.62,frost)*.92);
           }
           c*=(.05+.62*st.y)*(.36+.46*frost+.22*abs(dot(lightNormal,sunRay))*(1.-overcast));
         }else if(st.z>3.5){
@@ -547,7 +548,8 @@ const solidTrees = foliageGLSL => ({
             // takes over, which makes them a little stronger.
             vec4 texel=texture2D(branches,sprayAt,bare>.5?1.4:.5);
           #else
-            vec4 texel=texture2D(branches,sprayAt);
+            // The gaps between the leaflets of a fern show from a little farther off.
+            vec4 texel=texture2D(branches,sprayAt,fern?-1.2:0.);
           #endif
           if(texel.a<(fern?.37:.285))discard;
           float tone=texel.g/max(.5,texel.a);
@@ -555,7 +557,7 @@ const solidTrees = foliageGLSL => ({
           float radial=(.39+.76*st.y)*(.79+.55*sun*(1.-overcast));
           c=tint*(.19+1.91*tone*tone)*radial*(.55+.86*level);
           if(fern){
-            vec3 fernTint=mix(vec3(.052,.142,.041),vec3(.152,.262,.056),frost);
+            vec3 fernTint=mix(vec3(.07,.148,.056),vec3(.165,.272,.092),frost);
             c=mix(fernTint,vec3(.43,.197,.041),season.y)*tone*radial*(.65+.81*st.y);
           }
           else if(texel.r>texel.g){
@@ -578,6 +580,12 @@ const solidTrees = foliageGLSL => ({
       }
   `,
 })
+
+// What comes up round a wild tree: how much there is, what part of it is fern and what part
+// grass. The rest are bilberries, in a mound round the foot of every other pine and of every
+// third spruce or leafy tree. The needles of a spruce wood stay bare for the most part. Ferns
+// like the damp ground of alders.
+const company = kind => kind < .5 ? [.85, .02, .4, .55] : kind < 3.6 ? [.5, .06, .12, .34] : kind > 6 && kind < 6.5 ? [.9, .5, .38, .34] : [.8, .06, .7, .34]
 
 // Reuse the terrain's spatial index. Only rebuild the list of potential
 // trees and generate undergrowth when crossing a cell boundary.
@@ -640,33 +648,32 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
         spin = species.getW(i)
       const x = base.getX(i),
         z = base.getZ(i)
-      // Wild bracken grows in patches away from the planted town trees.
+      // Nothing wild comes up round the planted town trees.
       if (tone < 0.12) continue
       const count = range < 20 ? 6 : 14
-      for (let j = 0; j < count * tone + 2; j++) {
+      const [much, ferns, grass, mounds] = company(species.getX(i)), mound = (7.3 * spin + .4) % 1 < mounds
+      for (let j = 0; j < much * (count * tone + 2); j++) {
         const a = spin * 6.28 + j * 2.4
-        const radius = 0.51 + j * 0.239
-        const u = x + Math.sin(a) * radius + hue - 0.5
+        const roll = (spin + j * 0.418) % 1, light = (spin + j * 0.67) % 1
+        const what = roll < ferns ? 4 : roll < ferns + grass ? 5 : 6
+        if (what === 6 && !mound) continue
+        // The bilberries stand in a mound round the foot of the tree, the others wherever there is room.
+        const radius = what === 6 ? .38 + .115 * j : 0.51 + j * 0.239 / much
+        const u = x + Math.sin(a) * radius + (what === 6 ? 0 : hue - 0.5)
         const v = z + Math.cos(a) * radius
         if (!inReach(u, v, range + 1.1) || !clear(u, v)) continue
         const size = 0.29 + 0.48 * ((hue + j * 0.39) % 1)
-        const glade = Math.sin(u * .59 + v * .38) + Math.cos(v * .73 - u * .42)
-        const fern = (spin + j * 0.418) % 1 > 0.61 + glade * .13
-        const light = (spin + j * 0.67) % 1
-        const y = ground(u, v)
-        group[fern ? 4 : 5].roots.push(u, y, v, fern ? size : size * 0.7, 8, hue, tone, light, 0)
-        // Repeat a few small offshoots in drifts. Sample the slope under
-        // each individual crown and leave the low spots between stands open.
-        const shoots = glade > .95 ? 4 : glade > -.25 ? 2 : fern ? 1 : 0
-        for (let k = 0; k < shoots; k++) {
-          const angle = a + k * 2.4
-          const r = .25 + .18 * k + .23 * light
+        if (what !== 6) {
+          group[what].roots.push(u, ground(u, v), v, what === 4 ? size : size * .62, 8, hue, tone, light, 0)
+          continue
+        }
+        // Sample the slope under each shoot, highest in the middle of the mound.
+        for (let k = 0; k < 3; k++) {
+          const angle = a + k * 2.4, r = k * (.17 + .07 * light)
           const X = u + Math.cos(angle) * r, Z = v + Math.sin(angle) * r
           if (!inReach(X, Z, range) || !clear(X, Z)) continue
           const turn = (light + k * .421) % 1
-          const bracken = fern && k === 0
-          const h = bracken ? size * .67 : .17 + .16 * turn + .068 * glade
-          group[bracken ? 4 : 6].roots.push(X, ground(X, Z), Z, h, 8, light, tone, turn, 0)
+          group[6].roots.push(X, ground(X, Z), Z, .2 + .19 * turn - .006 * j, 8, light, tone, turn, 0)
         }
       }
     }
