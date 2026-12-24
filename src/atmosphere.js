@@ -6,7 +6,7 @@ import { inSunShop, sill } from './sunPlan.js'
 import { flatRoom, inStairs, rise, stairBay } from './stairPlan.js'
 import { flatStep } from './flatPlan.js'
 import { lampNames, lampOn, lamps } from './flatLamps.js'
-import { keys, powerHouse } from './powerHousePlan.js'
+import { keys, powerHouse, zoneOf } from './powerHousePlan.js'
 import { oldTower } from './waterTowerPlan.js'
 import { inTicketOffice } from './ticketPlan.js'
 import { shopAt } from './openShops.js'
@@ -170,9 +170,9 @@ export function roomLight(state, x, y, z) {
   if (shop === oldTower) return 0
   // A train brings its own power.
   if (shop !== powerHouse) return aboard(x, z) ? 1 : mains(state)
-  const [u, d] = powerHouse.coords(x, z)
+  const zone = zoneOf(...powerHouse.coords(x, z))
   // The batteries of the substation keep one weak lamp alight in front.
-  return d < 3.5 ? .35 + .65 * mains(state) : Math.max(.2, mains(state) * state[(d < 6.2 && u > 6.9 && u < 8.3 ? keys[0] : keys[1]).at] || 0)
+  return zone === 'front' ? .35 + .65 * mains(state) : Math.max(.2, mains(state) * state[keys[zone === 'corridor' ? 0 : 1].at] || 0)
 }
 
 const stormLight = new T.Color(.75, .85, 1.1)

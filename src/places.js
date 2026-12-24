@@ -160,7 +160,7 @@ export const places = [
     render: true,
     stop: 'Substation',
     about:
-      'There is a door with a buzzer left of the garage bays. At the far end of the garage, look for red and black graffiti on the concrete wall. Inside, a drive curves past two transformers, and the old control house in the long building is open: helmets on hooks in the entry hall, a dark corridor, rooms full of switches and a telephone with a dial. Equipment positions are estimated from an overhead view.',
+      'There is a door with a buzzer left of the garage bays. At the far end of the garage, look for red and black graffiti on the concrete wall. Inside, a drive curves past two transformers, and the old control house in the long building is open. Its main door is in the end wall next to the entrance: helmets on hooks in the hall, a dark corridor, rooms full of switches and a telephone with a dial. Equipment positions are estimated from an overhead view.',
   },
   {
     id: 'rail',
