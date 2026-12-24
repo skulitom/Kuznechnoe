@@ -28,6 +28,7 @@ import {
 } from './stationPlan.js'
 import { snowBanks } from './snowBanks.js'
 import { rollingStock } from './rollingStock.js'
+import { looseGround } from './grit.js'
 
 export function platform(ctx) {
   const { frame, apron, rod, cable, plants, H } = ctx
@@ -471,12 +472,16 @@ function approachSurface({ assets, scene, season }, local, batch) {
    float dust=texture2D(chips,vec2(vMapUv.y*1.51,vMapUv.x*1.6)).g;
    float grain=texture2D(map,vMapUv*6.7).r;
    float cluster=clamp(.24+.91*stones+.22*dust,.14,.9);
-   vec3 base=vec3(.326,.247,.172)*pow(max(.14,dirt*2.093),4.)*mix(.63+stones,.448+1.751*dust,cluster);
-   float border=smoothstep(.301,.305,vMapUv.x);
+   float border=smoothstep(.301,.305,vMapUv.x),earthen=1.-border;
+   // The stones themselves come from grit.js. Feet have worn a paler line along the middle.
+   float trodden=earthen*(1.-smoothstep(.25,1.1,abs(vMapUv.x*4.29+.62+1.4*(dirt-.48))));
+   vec3 base=vec3(.326,.247,.172)*pow(max(.3,dirt*2.093),1.4)*mix(1.,mix(.63+stones,.448+1.751*dust,cluster),.4)*(.94+.14*trodden);
+   stony=earthen*mix(.52,.24,trodden);
+   sandy=.35*earthen;
    base=mix(base,vec3(.44,.371,.284)*(.64+dust),border);
    float joint=abs(fract(vMapUv.y*9.)-.5);
    base*=1.-border*.41*smoothstep(.485,.5,joint);
-   base*=.37+grain*1.31;
+   base*=mix(.37+grain*1.31,1.,.75*earthen);
    if (vMapUv.x > 1.5) {
      float edge=(vMapUv.x-2.)*4.29;
      float rough=clamp(.45*dirt+.8*dust+.28*grain,0.,1.);
@@ -488,8 +493,11 @@ function approachSurface({ assets, scene, season }, local, batch) {
      base=vec3(.39,.344,.291)*clamp(.82+(rough-.5)*2.15+(stones-.3)*.63,.36,1.52);
      base=mix(base,vec3(.88,.865,.78)*(.65+grain),max(stripe,curb)*(.26+.74*wear));
    }
-   diffuseColor.rgb=mix(base,vec3(.73,.77,.79),season.z*.8);
+   diffuseColor.rgb=mix(base,mix(vec3(.73,.77,.79),vec3(.74,.79,.87)*(.93+.15*dirt-.07*trodden),earthen),season.z*mix(.8,.92,earthen));
+   stony*=1.-.8*season.z;
+   sandy=mix(sandy,.5*earthen,season.z);
   `,
       )
+    looseGround(s, assets)
   }
 }

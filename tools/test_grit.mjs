@@ -4,6 +4,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { eastMap } from '../src/eastRidge.js'
+import { bendSpot } from '../src/bendRoadPlan.js'
+import { railPoint } from '../src/stationPlan.js'
 import { footing } from '../src/footing.js'
 import { gritTexture, isLoose, leanFirst, looseGround } from '../src/grit.js'
 import { gritLayers } from '../src/gritLayers.js'
@@ -70,7 +72,9 @@ const count = (text, part) => text.split(part).length - 1
 test('the ground gets one more picture, one place and one tilt, in the order that light needs', () => {
   const assets = { grits: {} }, shader = plain()
   looseGround(shader, assets, 'weather.z')
-  assert.ok(shader.fragmentShader.includes('length(vViewPosition),weather.z)'))
+  // Its own word for snow, which the rain in atmosphere.js asks for as well.
+  assert.equal(count(shader.fragmentShader, '#define LYING_SNOW (weather.z)'), 1)
+  assert.ok(shader.fragmentShader.includes('length(vViewPosition),LYING_SNOW)'))
   assert.equal(shader.uniforms.grits.value, assets.grits)
   assert.equal(count(shader.fragmentShader, 'uniform mediump sampler2DArray'), 1)
   for (const code of [shader.vertexShader, shader.fragmentShader]) assert.equal(count(code, 'varying vec2 courtXY;'), 1)
@@ -97,6 +101,20 @@ test('feet hear the loose ground that is drawn', () => {
   for (const [x, z] of [[-274, -375], [-255, -400], [-845, -1600]]) assert.ok(!['sand', 'gravel'].includes(heard(x, z)), `${x} ${z}`)
   // Boulders and slabs on loose ground stay what they are.
   assert.equal(under({ x: 700, z: -1500, season: 1 }, false, { on: 'stone' }), 'stone')
+})
+
+test('feet hear the grit at the station bend, before the platform, and inside the substation', () => {
+  const is = (kind, places, more) => { for (const [x, z] of places) assert.equal(under({ x, z, season: 1 }, false, more), kind, `${x} ${z}`) }
+  // The open shoulder and the new pavements are loose. The road between them is not.
+  is('gravel', [bendSpot(52, 6.2), bendSpot(60, 6.2), bendSpot(80, 6)])
+  is('gravel', [bendSpot(30, 6.8), bendSpot(20, -5)], { raised: .15 })
+  is('asphalt', [bendSpot(60, 1), bendSpot(60, 4), bendSpot(20, 0)])
+  is('earth', [[803, 768], bendSpot(20, -6.9)])
+  is('gravel', [railPoint(-10, -.6), railPoint(-20, -2)], { raised: .1 })
+  is('concrete', [railPoint(-10, 1.4)], { raised: .1 })
+  is('asphalt', [railPoint(20, 0)], { raised: .9 })
+  is('gravel', [[433, -75.5], [469, -60]])
+  is('earth', [[430, -45], [420, -100]])
 })
 
 function stroll({ season = 1, ground = () => 'sand', wet = () => undefined, top = 5 } = {}) {

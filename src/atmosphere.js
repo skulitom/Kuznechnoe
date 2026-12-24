@@ -284,10 +284,10 @@ export function outdoorMaterials(uniforms, misty = true) {
                 }
               ` : ''}
             ` : ''}
-            ${loose && (terrain || unpaved) ? `
+            ${loose && !paving ? `
               // Rain darkens sand and earth, and wet stones glint where they turn to the sky.
-              float damp = air.z * (1. - season.z);
-              ${terrain ? 'gl_FragColor.rgb *= mix(vec3(1.), vec3(.64,.606,.562), damp * min(1., 1.6 * (stony + sandy)));' : ''}
+              float damp = air.z * (1. - LYING_SNOW) * (1. - sheltered);
+              ${unpaved ? '' : 'gl_FragColor.rgb *= mix(vec3(1.), vec3(.64,.606,.562), damp * min(1., 1.6 * (stony + sandy)));'}
               gl_FragColor.rgb += horizon * .13 * damp * min(1., 1.5 * stony) * pow(1. - abs(dot(normal,normalize(vViewPosition))), 3.);
             ` : ''}
             ${streetLens ? `

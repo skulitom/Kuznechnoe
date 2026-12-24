@@ -6,7 +6,8 @@ import { away } from './sheet.js'
 import {
   bendCourse, bendLength, bendPosition, bendSpot, cracks, crazed, ditch, edgeLine, holes, oldEdgeLine, pathMouth, pathPuddles, platformEnd, sandyPatch, shoulderEdge,
 } from './bendRoadPlan.js'
-import { pavementRise, sidewalks } from './railBendPlan.js'
+import { pavementRise, renewed, sidewalks } from './railBendPlan.js'
+import { looseGround, strewn } from './grit.js'
 
 const { abs, ceil, cos, floor, hypot, max, min, PI, round, sin } = Math
 const lift = .104 // over the old strips, under the paint of the crossing
@@ -21,8 +22,6 @@ function noise(x, y) {
   return mix(mix(hash(i, j), hash(i + 1, j), s), mix(hash(i, j + 1), hash(i + 1, j + 1), s), t) - .5
 }
 
-// Pavement stones that are new here: past the crossing, on both sides.
-export const renewed = ({ a }) => a[0] > 759
 const rows = [-1, 1].map((side) => sidewalks.filter((w) => w.side === side && renewed(w)).flatMap(({ a, b, end }) => end ? [a, b] : [a]).map(([x, z]) => bendPosition(x, z)))
 // Where the two kerbs stand, in metres from the middle.
 export function kerbs(s) {
@@ -159,22 +158,26 @@ function roadMesh({ scene, H, Batch, assets, season }) {
     courtWinter(shader, season, assets)
     Object.assign(shader.uniforms, { wear: { value: wear }, aggregate: { value: assets.rocky_gravel }, season })
     shader.fragmentShader = 'uniform sampler2D wear, aggregate; uniform vec3 season;\n' + grain + shader.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', roadway)
+    looseGround(shader, assets)
   }
 }
 
 const grain = `
   float bit(vec2 p) { return texture2D(aggregate, p).g - .266; }
-  // Walked and driven snow, thin enough for the ground to show between.
-  vec3 wintry(vec3 ground, vec2 p, float bare) {
-    float prints = texture2D(aggregate, p.yx * vec2(.61,.78)).r, silt = texture2D(aggregate, p * .14).b, fine = texture2D(aggregate, p * 1.7).g;
+  // Only the wider light and dark patches, without the stones of the picture.
+  float broad(vec2 p, float soft) { return texture2D(aggregate, p, soft).g - .266; }
+  // Walked and driven snow, thin enough for the ground to show between. It is smoother on earth.
+  vec3 wintry(vec3 ground, vec2 p, float bare, float earthen) {
+    float prints = texture2D(aggregate, p.yx * vec2(.61,.78), 2.5 * earthen).r, silt = texture2D(aggregate, p * .14).b, fine = mix(texture2D(aggregate, p * 1.7).g, .27, .7 * earthen);
+    prints = mix(prints, 1.8 * prints - .27, earthen);
     float snow = smoothstep(.24, .49, prints * .56 + fine * .34 + silt * .27);
     vec3 cover = vec3(.87,.893,.93) * (.76 + .46 * fine + .14 * prints);
     return mix(ground, cover, (.5 + .48 * snow) * (1. - bare));
   }
-  // The red granite of the quarries, crushed to grit.
+  // The red granite of the quarries, crushed to grit. The stones themselves come from grit.js.
   vec3 granite(vec3 tone, vec2 p) {
-    float a = bit(p * 1.9), b = bit(p * .63), c = bit(p.yx * .17), e = bit(mat2(.027,.016,-.016,.027) * p);
-    return tone * clamp(1. + 1.15 * a + .8 * b + .9 * c + .7 * e, .5, 1.5) * (vec3(1.) + vec3(.1,-.02,-.06) * clamp(6. * c, -1., 1.));
+    float b = broad(p * .63, 3.), c = broad(p.yx * .17, 3.), e = bit(mat2(.027,.016,-.016,.027) * p);
+    return tone * clamp(1. + .5 * b + 1.3 * c + .7 * e, .5, 1.5) * (vec3(1.) + vec3(.1,-.02,-.06) * clamp(9. * c, -1., 1.));
   }
 `
 const box = (w) => `(clamp((${w} - off) / aa + .5, 0., 1.) - clamp((-${w} - off) / aa + .5, 0., 1.))`
@@ -210,20 +213,27 @@ const roadway = `
     line = max(line, ${box('.055')} * smoothstep(${oldEdgeLine.from.toFixed(1)}, ${(oldEdgeLine.from + 1).toFixed(1)}, s) * (1. - smoothstep(60., ${oldEdgeLine.to.toFixed(1)}, s)) * (.2 + .5 * chipped));
     line *= smoothstep(.2, .9, s);
     // Sand washed down to the kerbs, and the open shoulder.
-    float loose = smoothstep(.46, .575, worn.g + .62 * grit + .5 * bed + .32 * fine);
+    float verge = worn.g + .62 * grit + .5 * bed + .32 * fine, loose = smoothstep(.46, .575, verge);
+    // Single stones roll out onto the asphalt.
+    bool stray = verge > .3 && verge < .5 && ${strewn('1.3 * (.52 - verge)')};
     float film = .3 * smoothstep(.2, .5, worn.g + .8 * bed);
     vec3 earth = granite(vec3(.186,.138,.117), p);
     float deep = smoothstep(4.9, 6., d) * smoothstep(42., 46., s);
-    float rut = bit(vec2(s * .045, d * .39)) + .55 * bit(vec2(s * .13 + 3., d * 1.1));
-    earth *= 1. + deep * (1.7 * rut - .1);
-    earth = mix(earth, vec3(.083,.061,.052) * (1. + 2. * fine), .55 * deep * smoothstep(.05, .13, -rut + .3 * bed));
+    // Buses pull off here. Two pale tracks run along the earth, and water stood in the lowest places.
+    float rut = 3. * broad(vec2(s * .045, d * .11), 5.), track = 1. - smoothstep(.12, .5, abs(abs(d - 6. + 1.6 * rut) - .78) + .5 * grit);
+    earth *= 1. + deep * (.8 * rut + .16 * track);
+    earth = mix(earth, vec3(.083,.061,.052) * (1. + .5 * fine), .5 * deep * smoothstep(.05, .13, -rut + .3 * bed));
     line *= 1. - .85 * loose;
     soaked = loose;
-    road = mix(road, earth, max(loose, film * (1. - hole)));
+    stony = stray ? 1. : loose * mix(.3, mix(.55, .22, track), deep);
+    sandy = .3 * loose;
+    road = mix(road, earth, stray ? 1. : max(loose, film * (1. - hole)));
     diffuseColor.rgb = mix(road, vec3(.63,.635,.6) * (1. + .5 * fine), line);
     if (season.z > .01) {
       float ruts = 1. - smoothstep(.05, .5, abs(abs(abs(d) - 1.75) - .8) + 1.6 * bed + .5 * grit);
-      vec3 snowy = wintry(diffuseColor.rgb, p, .36 * ruts * (1. - bay) + .1);
+      vec3 snowy = wintry(diffuseColor.rgb, p, .36 * ruts * (1. - bay) + .1, loose);
+      stony *= 1. - .85 * season.z;
+      sandy = mix(sandy, .5 * loose, season.z);
       diffuseColor.rgb = mix(diffuseColor.rgb, snowy, season.z);
     }
     pools = max(smoothstep(.068, .1, -bed - .6 * slow - .2 * fine), hole) * (1. - loose);
@@ -236,9 +246,11 @@ const soil = `
   vec2 p = courtXY;
   float kind = vMapUv.y, inner = vMapUv.x;
   float a = bit(p * 1.7), b = bit(p * .6), c = bit(p.yx * .16);
+  stony = kind > 1.5 ? 0. : kind > .5 ? .12 : .42;
+  sandy = kind > 1.5 ? 0. : kind > .5 ? 1. : .3;
   vec3 tone = granite(vec3(.19,.143,.121), p);
   // Black soil along the ditch, dug over and wet.
-  vec3 peat = mix(vec3(.028,.021,.016), vec3(.092,.068,.05), smoothstep(-.05, .11, b + .5 * c)) * clamp(1. + 2.6 * a, .4, 1.7);
+  vec3 peat = mix(vec3(.028,.021,.016), vec3(.092,.068,.05), smoothstep(-.05, .11, b + .5 * c)) * clamp(1. + .9 * a, .4, 1.7);
   tone = mix(tone, peat, step(.5, kind));
   diffuseColor.a *= smoothstep(.16, .5, inner + 1.1 * b + .8 * a + .7 * c);
   if (kind > 1.5) {
@@ -247,7 +259,8 @@ const soil = `
     tone = mix(vec3(.07,.058,.05), vec3(.42,.45,.48), .1 + .62 * low * low);
     diffuseColor.a = .92 * smoothstep(.26, .4, inner + 1.5 * b + 2.4 * c + .3 * a);
   }
-  diffuseColor.rgb = mix(tone, wintry(tone, p, .25), season.z);
+  diffuseColor.rgb = mix(tone, wintry(tone, p, .25, 1.), season.z);
+  stony *= 1. - .85 * season.z;
   diffuseColor.a *= 1. - .85 * season.z * step(.5, kind);
   if (diffuseColor.a < .004) discard;
 `
@@ -284,7 +297,9 @@ function gritMeshes({ scene, H, Batch, assets, season }, top, asphalt) {
     [slab, `
       vec2 p = courtXY;
       diffuseColor.rgb = granite(vec3(.205,.152,.133), p);
-      diffuseColor.rgb = mix(diffuseColor.rgb, wintry(diffuseColor.rgb, p, .05), season.z);`, { polygonOffset: true, polygonOffsetUnits: -1 }],
+      diffuseColor.rgb = mix(diffuseColor.rgb, wintry(diffuseColor.rgb, p, .05, 1.), season.z);
+      stony = .3 * (1. - .85 * season.z);
+      sandy = .3 + .2 * season.z;`, { polygonOffset: true, polygonOffsetUnits: -1 }],
     [patch, soil, { transparent: true, depthWrite: false, side: T.FrontSide }],
   ]) {
     const mesh = batch.finish(scene, assets.asphalt_02, options)
@@ -296,6 +311,7 @@ function gritMeshes({ scene, H, Batch, assets, season }, top, asphalt) {
       courtWinter(shader, season, assets)
       Object.assign(shader.uniforms, { aggregate: { value: assets.rocky_gravel }, season })
       shader.fragmentShader = 'uniform sampler2D aggregate; uniform vec3 season;\n' + grain + shader.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', code)
+      looseGround(shader, assets)
     }
   }
 }

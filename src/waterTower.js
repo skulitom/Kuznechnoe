@@ -10,6 +10,7 @@ import { addCrown, dandelion } from './treePlacement.js'
 import { pineSprays } from './bogForest.js'
 import { smoothWood } from './smoothWood.js'
 import { barkFinish } from './undergrowth.js'
+import { looseGround } from './grit.js'
 
 const { sin, cos, PI, hypot, sqrt, asin, atan2 } = Math
 const { foot, plinth, ceiling, shaft, tank, plinthRadius, shaftRadius, tankRadius, eaves, inner, door, windows } = tower
@@ -480,15 +481,22 @@ export function waterTower({ V, solid, late, plants, petals, roadLookup, H, scen
   outdoors(concrete.finish(scene, towerBoards(surface), {}, true))
   ash.finish(scene, assets.rocky_gravel).material.onBeforeCompile = (s) => {
     s.uniforms.season = season
-    s.fragmentShader = 'uniform vec3 season;\n' + clouds + s.fragmentShader.replace('#include <color_fragment>', `
+    s.fragmentShader = 'uniform vec3 season;\n' + clouds + s.fragmentShader.replace('#include <map_fragment>', `
+      // The cinders themselves come from grit.js.
+      diffuseColor.rgb*=mix(vec3(.36,.27,.21),texture2D(map,vMapUv).rgb,.25);`).replace('#include <color_fragment>', `
       #include <color_fragment>
+      float heaped=towerMottle(vMapUv*5.);
       // Soot has taken nearly all the colour out of it.
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),.8)*vec3(.8,.77,.7)*(.42+1.1*towerMottle(vMapUv*5.));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),.8)*vec3(.85,.77,.67)*(.62+.7*heaped);
       // Snow lies on the soil between the walls, and a little blows in over the threshold.
       float from=distance(vMapUv*1.7,vec2(${tower.x.toFixed(2)},${tower.z.toFixed(2)}));
+      stony=from>9.?.2:mix(.5,.85,smoothstep(.35,.62,heaped));
+      sandy=.6;
+      sheltered=step(from,3.);
       if(from<2.15)diffuseColor.rgb*=towerGloom();
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.88,.93),season.z*(from>9.?.94:.7*smoothstep(2.15,2.8,from)*smoothstep(.02,.12,diffuseColor.g)));
     `)
+    looseGround(s, assets)
   }
   const sheet = towerWall(surface)
   sheet.wrapT = T.ClampToEdgeWrapping
