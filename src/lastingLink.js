@@ -120,6 +120,14 @@ export class LastingLink extends Emitter {
         this.emit('data', text)
         if (this.closed) return
       }
+      const now = Date.now()
+      // Every road keeps the order, so a gap means that something was lost.
+      if (this.#early.size && (now - (this.missed ?? 0)) * this.speed > 500) {
+        this.missed = now
+        this.road?.ask(this, 'again')
+      }
+      // The timer of a hidden page may be too late to confirm it.
+      if (this.#owes && (now - this.#owes) * this.speed > 1000) this.road?.wake(this)
     }
     this.noticed()
   }
@@ -132,14 +140,26 @@ export class LastingLink extends Emitter {
     if (this.closed || this.road === road) return
     const old = this.road
     this.road = road
-    this.#again = 0
+    this.#rewind()
     old?.left?.(this)
     // Say so even if there is nothing to say.
     if (road) this.answer()
     this.noticed()
   }
-  resend() {
+  // Everything unconfirmed goes out again, but a step that a newer one has
+  // overtaken only as an empty word, which keeps the count.
+  #rewind() {
     this.#again = 0
+    const newer = new Set()
+    for (const old of [...this.#sent].reverse()) {
+      const whose = feet(old.text)
+      if (newer.has(whose)) old.text = ''
+      else if (whose) newer.add(whose)
+      else if (old.text) newer.clear()
+    }
+  }
+  resend() {
+    this.#rewind()
     this.answer()
   }
   tick(now) {

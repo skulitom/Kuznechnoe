@@ -94,7 +94,10 @@ export function serverLine({ secret, urls = brokers, Socket = globalThis.WebSock
 
   function server(url, rank) {
     const name = new URL(url).hostname
-    const s = { name, rank, pace: (paces[name] ?? usualPace) / speed, open: false, down: false, parcels: 0, bytes: 0 }
+    const s = { name, rank, pace: (paces[name] ?? usualPace) / speed, open: false, down: false, parcels: 0, bytes: 0,
+      // What a slow network has not taken yet.
+      get backlog() { return socket?.bufferedAmount ?? 0 },
+    }
     // `socket` is the connection that has let us in. A busy server can take a
     // quarter of a minute to do that, and one that is dropped has to queue
     // again, so the slow ones stay in `waiting` while others are tried.
@@ -194,7 +197,7 @@ export function serverLine({ secret, urls = brokers, Socket = globalThis.WebSock
       lost()
     }
     function again() {
-      if (!closed) retry ??= setTimeout(() => attempt(), (pressing ? 1200 : Math.min(120000, 3000 * 2 ** tries++)) / speed)
+      if (!closed) retry ??= setTimeout(() => attempt(), (pressing ? 1200 : Math.min(120000, 1000 * 3 ** tries++)) / speed)
     }
     function lost() {
       Object.assign(s, { open: false, down: true })
