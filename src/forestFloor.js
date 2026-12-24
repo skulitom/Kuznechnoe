@@ -109,7 +109,7 @@ export const fallenLeaves = `
     // don't repeat in rows. A few old leaves persist through spring.
     vec3 other=texture2D(litterMap,mat2(.31,.223,-.223,.31)*p).rgb;
     float leaves=max(bits.b*drift,other.b*(1.-moss*.79)*autumn);
-    vec3 ochre=mix(vec3(.246,.129,.038),vec3(.63,.283,.042),autumn);
+    vec3 ochre=mix(vec3(.246,.129,.038),mix(vec3(.50,.25,.045),vec3(.72,.46,.055),noise(p*.9+3.)),autumn);
     ochre*=.49+1.38*floorGrain.g;
     bed*=1.-(.66+.23*autumn)*(1.-bits.r)*(1.-.6*moss);
     bed=mix(bed,vec3(.285,.155,.055),needles);
@@ -154,7 +154,7 @@ export function driftingLeaves(scene, shade, { base, species }, { season, treeEy
         vec3 q=position*size;
         q.xy=mat2(c,-s,s,c)*q.xy;
         q.yz=mat2(s,c,-c,s)*q.yz;
-        tint=mix(vec3(.37,.074,.012),vec3(.87,.5,.061),seed)*(.61+abs(s)*.38+position.y*17.);
+        tint=mix(vec3(.55,.29,.028),vec3(.88,.61,.075),seed)*(.61+abs(s)*.38+position.y*17.);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p+q,1.);
       }`,
     fragmentShader: `
