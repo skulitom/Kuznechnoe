@@ -796,6 +796,17 @@ test('what shares its material with the thing before it is drawn the short way, 
   renderer.domElement.dispatchEvent(new Event('webglcontextrestored'))
   assert.equal(picture(), 6, 'a new graphics card knows none of the old shapes')
   short()
+  // A card that has just been lost does not say which shape is in use, so the short way has to wait.
+  const { getParameter } = gl, late = box()
+  late.position.x = 9
+  late.updateMatrixWorld()
+  scene.children.splice(1, 0, late)
+  gl.getParameter = () => null
+  assert.deepEqual([picture(), picture()], [3, 3])
+  gl.getParameter = getParameter
+  assert.deepEqual([picture(), picture()], [3, 2])
+  scene.children.splice(1, 1)
+  short()
   // Two of the same shape, one near and one far away, that each choose their own corners.
   const near = first.geometry.index, far = new T.BufferAttribute(near.array.slice(0, 6), 1), twins = [first, last]
   last.geometry = first.geometry

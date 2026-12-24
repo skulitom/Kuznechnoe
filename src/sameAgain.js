@@ -23,8 +23,10 @@ export function drawAgain(renderer) {
     const { index, attributes, morphAttributes, drawRange } = geometry, corners = (index ?? attributes.position)?.count
     // Three does not even switch to a shape of which it draws nothing.
     if (!object.isMesh || object.isSkinnedMesh || object.isBatchedMesh || material.wireframe || morphAttributes.position || !(drawRange.start <= corners)) return
-    if (object.isInstancedMesh) object.addEventListener('dispose', forget)
     const shape = inUse(), size = index && (index.numberSize ?? index.array.BYTES_PER_ELEMENT)
+    // There is none in the moment after the browser has lost the graphics card.
+    if (!shape) return
+    if (object.isInstancedMesh) object.addEventListener('dispose', forget)
     if (!shapes.has(shape)) shapes.set(shape, { shape })
     const item = Object.assign(shapes.get(shape), {
       program, layout: layoutOf(geometry), index, version: index?.version, copies: object.instanceMatrix, tints: object.instanceColor,
