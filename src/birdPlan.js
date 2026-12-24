@@ -131,6 +131,13 @@ export function swifts(roofs) {
   return out
 }
 
+// Where pigeons can always be found by day: open places by the shops, the bus stops, the
+// station and the blocks of flats.
+export const pigeonSpots = [
+  ['kni', -60, -143, 7], ['pyaterochka', 1321, 19, 8], ['station', 801, 1086, 7], ['square', 1107, -131, 9],
+  ['solnishko', 1206, 80, 8], ['market', 1293, -95, 9], ['courtyard', 1297, -171, 7],
+].map(([id, x, z, count], i) => ({ kind: 'pigeon', x, z, where: 'square', id: 'p-' + id, seed: hash(x, z, 271 + i), count }))
+
 // Whether a spot is under a roof, or as close to a wall as a bird would not go.
 export function underRoof(buildings, margin = .7) {
   const grid = new Map(), cell = v => floor(v / 24)

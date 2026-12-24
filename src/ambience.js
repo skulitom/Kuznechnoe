@@ -1250,7 +1250,12 @@ export function walkAmbience(data, state, notify) {
     // The birds in sight, and those that have just flown up.
     birds(at) {
       flocks = at
-      if (active) for (const { kind, x, z, count } of at.calls) {
+      if (active) for (const { kind, x, z, count, coo } of at.calls) {
+        if (coo) {
+          const heard = hearing('pigeon', [x, z], state)
+          if (heard.level > .004) call({ kind: 'pigeon', ...heard, passing: false, rate: .94 + .12 * Math.random(), times: [{ delay: 0, take: Math.floor(3 * Math.random()), level: .4 + .25 * Math.random() }] })
+          continue
+        }
         const take = birds[kind].length < .2 ? 0 : birds[kind].length < .4 || birds[kind].on === 'water' ? 1 : 2, heard = hearing('wings', [x, z], state)
         if (heard.level < .004) continue
         call({ kind: 'wings', ...heard, passing: false, rate: 1,
