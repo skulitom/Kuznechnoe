@@ -195,7 +195,7 @@ export function shell(body, far) {
   const way = [0]
   for (let j = 1; j < ribs.length; j++) way.push(way[j - 1] + hypot(...ribs[j][sill].map((x, i) => x - ribs[j - 1][sill][i])))
   for (let j = 1; j < ribs.length; j++) {
-    const a = stations[j], b = stations[j - 1], p = ribs[j], q = ribs[j - 1], front = j < ribs.length / 2, corner = a.f !== undefined || b.f !== undefined, end = corner || !a.next && abs(a.u) > wheel
+    const a = stations[j], b = stations[j - 1], p = ribs[j], q = ribs[j - 1], front = j < ribs.length / 2, corner = a.f !== undefined || b.f !== undefined, end = corner || abs(a.u) > wheel
     const from = min(a.f ?? 1, b.f ?? 1), to = max(a.f ?? 1, b.f ?? 1)
     // A picture of the sheet over the stations from lo to hi.
     const print = (i, lo, hi) => {
@@ -226,9 +226,9 @@ export function shell(body, far) {
       if (clad) for (const [s, d, t, o] of [[1, 0, 1, .016], [1, .016, 1.13, .014], [1.13, .014, 1.14, -.004]])
         part.add([lip(a, s, d), lip(b, s, d), lip(b, t, o), lip(a, t, o)], trim)
     }
-    // The bonnet and the boot run on a little below the glass.
+    // The bonnet and the boot run on below the glass to the ends of both screens.
     const [P, Q] = [p, q].map(rib => rib.at(-1))
-    if (P[0] > cowl[0] - .27 || Q[0] < deck[0] + .24) {
+    if (Q[0] > cowl[0] - .2 || P[0] < deck[0] + body.wrap) {
       const [R, S] = [P, Q].map(([u, , w]) => [u, lid(body, u, w * .5), w * .5])
       part.add([P, Q, S, R], paint)
       part.span(R, S)
