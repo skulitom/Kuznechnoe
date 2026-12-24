@@ -33,6 +33,14 @@ function wake(geometry) {
   if (geometry && quiet.delete(geometry)) list(geometry, true)
 }
 
+// Another answer as soon as a shape gets or loses a list of numbers, or is thrown away.
+const layouts = new WeakMap()
+export function layoutOf(geometry) {
+  let layout = layouts.get(geometry)
+  if (!layout) layouts.set(geometry, layout = {})
+  return layout
+}
+
 // A graphics card that has lost everything needs all of them once more.
 export function wakeAll() {
   for (const shape of all) wake(shape.deref())
@@ -59,6 +67,7 @@ for (const name of ['setAttribute', 'deleteAttribute', 'clone', 'toNonIndexed', 
   const own = prototype[name]
   prototype[name] = function (...rest) {
     wake(this)
+    layouts.delete(this)
     return own.apply(this, rest)
   }
 }
