@@ -5,6 +5,7 @@ import { channels } from './streams.js'
 import { buffersOf, groundTiles } from './groundTiles.js'
 import { besideGrid, groves } from './groveGround.js'
 import { cragPlan } from './cragPlan.js'
+import { cragShapes } from './crags.js'
 import { woodlandRoad } from './eastRidge.js'
 import { bankShapes, cliffTop, cragFaces, highShapes, shoreGround, shoreShapes, wholeHeath } from './rockWork.js'
 import { outcropStones } from './outcropStones.js'
@@ -30,6 +31,8 @@ onmessage = ({ data: [data, heights] }) => {
   const roads = roadIndex(data.roads), streams = channels(data, H, roads)
   const growth = waterside(data.lakes, streams, H, roads)
   postMessage(['growth', growth], buffersIn(growth))
+  const drawn = cragShapes(cliffs)
+  postMessage(['cliffs', drawn], [drawn, ...drawn.batches].flatMap(buffersIn))
   const stones = outcropStones(data.outcrops, H, roads, waterline(data.lakes, streams))
   postMessage(['stones', stones], [stones.buffer])
   const tiles = groundTiles(heights, streams, data.infill), dim = Math.sqrt(heights.length)

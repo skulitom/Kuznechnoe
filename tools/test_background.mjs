@@ -13,7 +13,9 @@ import { shopWalks } from '../src/shopApproaches.js'
 import { schoolSite } from '../src/schoolLedges.js'
 import { ruinsZone } from '../src/forestPlan.js'
 import { browSite } from '../src/churchScarp.js'
+import { cragField } from '../src/cragField.js'
 import { cragPlan } from '../src/cragPlan.js'
+import { cragMeshes, cragShapes } from '../src/crags.js'
 import { heath } from '../src/heath.js'
 import { loversSites } from '../src/loversRockPlan.js'
 import { shoreClearing, shoreRock, shoreSites } from '../src/shoreRockPlan.js'
@@ -338,6 +340,51 @@ test('open rock and heath are the same from the worker and from the page', async
   assert.deepEqual([...whole], own)
 })
 
+test('the cliffs are the same from the worker and from the page', async () => {
+  // The worker's plan has no fallen blocks. They change nothing about the faces.
+  const H = sampler(heights), crags = cragPlan(cragFaces(town.crags, H), H, roadIndex(town.roads).blocked), here = cragShapes(crags)
+  const there = cragShapes(cragPlan(cragFaces(town.crags, H), H)), { count } = here.blocks
+  assert.deepEqual(there, here)
+  const drawn = here.batches.reduce((n, { matrix }) => n + matrix.length / 16, 0), filed = here.squares.flatMap(({ blocks }) => blocks)
+  assert.ok(count > 30000 && drawn === count && filed.length === count && new Set(filed).size === count, 'each block once in a batch and once in a square')
+  const moved = structuredClone(there, { transfer: [there, ...there.batches].flatMap(buffersIn) })
+  assert.ok(!there.blocks.matrix.length && !there.batches[0].cap.index.length, 'nothing is copied')
+  const crew = groundCrew(town, [], heights, () => plan, () => ({ postMessage() { queueMicrotask(() => this.onmessage({ data: ['cliffs', moved] })) }, terminate() {} }))
+  assert.equal(await crew.cliffs(() => 'own'), moved)
+  assert.equal(await groundCrew(town, [], heights, () => plan, null).cliffs(() => 'own'), 'own')
+  // What the page makes of them.
+  const build = shapes => {
+    const scene = new T.Group(), { focus, close, blocks } = cragMeshes(scene, crags, { value: new T.Vector3() }, {}, shapes)
+    focus({ x: 1780, y: 40, z: 440 })
+    return { meshes: scene.children, close, field: cragField(crags, blocks) }
+  }
+  const mine = build(), other = build(moved)
+  assert.ok(mine.close.count > 100)
+  assert.equal(mine.meshes.length, 2 * here.batches.length + 1)
+  for (const [i, mesh] of mine.meshes.entries()) {
+    const twin = other.meshes[i]
+    assert.deepEqual([twin.count, twin.instanceMatrix?.array, twin.instanceColor?.array], [mesh.count, mesh.instanceMatrix?.array, mesh.instanceColor?.array])
+    assert.deepEqual([twin.geometry.attributes, twin.geometry.index], [mesh.geometry.attributes, mesh.geometry.index])
+    if (mesh === mine.close) continue
+    // Three's own sums for the box and the sphere, from the finished mesh.
+    const own = mesh.isInstancedMesh ? mesh : mesh.geometry, box = own.boundingBox.clone(), sphere = own.boundingSphere.clone()
+    own.computeBoundingBox()
+    assert.deepEqual([own.boundingBox.min, own.boundingBox.max], [box.min, box.max])
+    if (mesh.isInstancedMesh) own.boundingBox.getBoundingSphere(own.boundingSphere)
+    else own.computeBoundingSphere()
+    assert.deepEqual(own.boundingSphere, sphere)
+    const same = twin.isInstancedMesh ? twin : twin.geometry
+    assert.ok(same.boundingBox.equals(box) && same.boundingSphere.equals(sphere))
+  }
+  let rock = 0
+  for (let n = 0; n < crags.columns.length; n += 9) {
+    const { x, z, nx, nz, out } = crags.columns[n], u = x + nx * out, v = z + nz * out, y = mine.field.top(u, v)
+    assert.equal(other.field.top(u, v), y)
+    if (y > 0) rock++
+  }
+  assert.ok(rock > 500, `${rock}`)
+})
+
 test('what grows by the water is the same from the worker and from the page', async () => {
   const H = sampler(heights), make = () => waterside(town.lakes, plan, H, roadIndex(town.roads)), here = make(), sent = make()
   const buffers = buffersIn(sent), moved = structuredClone(sent, { transfer: buffers })
@@ -425,8 +472,9 @@ test('the worker finds the same trees without room as the page, and the same gro
   assert.ok(woods > 100000 && meadows > 50000 && birches > 100000 && spruces > 100000 && bends > 50000, `${[woods, meadows, birches, spruces, bends]}`)
   assert.ok(near.length === 196 && near.some(four => !four), 'nothing at all for a bare tile')
   assert.deepEqual(near, groves(...stand, cover, parts.tiles.map(({ position }, tile) => besideGrid(position, tile, 1401)), 1401))
-  assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'stones', 'tiles', 'crowded', 'grass', 'groves'], 'in the order in which the page wants them')
+  assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'tiles', 'crowded', 'grass', 'groves'], 'in the order in which the page wants them')
   assert.deepEqual(parts.grass, roadsideGrass(town.roads, streams.pondGround, roadIndex(paved)))
+  assert.deepEqual(parts.cliffs, cragShapes(crags))
   const nobody = groundCrew(town, paved, heights, () => plan, null)
   assert.equal(await nobody.crowded(), null, 'the page asks for each tree itself')
   nobody.survey(survey.buffer)

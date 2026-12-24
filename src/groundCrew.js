@@ -16,7 +16,7 @@ export function groundWorker(hire = newWorker) {
 // the streams, which the page may still be working out.
 export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops, doorways, roads: streets }, roads, heights, plan, hire = newWorker) {
   const arrived = {}, parts = {}
-  for (const name of ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'stones', 'tiles', 'crowded', 'grass', 'groves']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
+  for (const name of ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'tiles', 'crowded', 'grass', 'groves']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
   let worker
   // What has not come by then never will, so let nobody wait for it.
   const stop = () => {
@@ -47,6 +47,7 @@ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops,
     heath: (here, limit) => get('heath', here, limit),
     trees: (here, limit) => get('trees', here, limit),
     growth: (here, limit) => get('growth', here, limit),
+    cliffs: (here, limit) => get('cliffs', here, limit),
     stones: (here, limit) => get('stones', here, limit),
     // After ten seconds without the ground, do the rest without the worker too.
     now: (limit = 10000) => get('tiles', () => (stop(), groundTiles(heights, plan(), infill)), limit),

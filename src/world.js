@@ -145,7 +145,7 @@ import { crossingFloor } from './levelCrossing.js'
 import { hillPaths, hillRock } from './lookout.js'
 import { ridgeDetails } from './ridges.js'
 import { cragPlan } from './cragPlan.js'
-import { cragMeshes } from './crags.js'
+import { cragMeshes, cragShapes } from './crags.js'
 import { cragField } from './cragField.js'
 import { climbable } from './climbable.js'
 import { ladders } from './ladders.js'
@@ -466,7 +466,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   growth.marsh = null
   await rest()
   const faces = cragFaces(data.crags, H), crags = cragPlan(faces, H, roads.blocked), inWoods = faces.length - climbFaces(H).length
-  const cliffs = cragMeshes(scene, crags, season, assets)
+  const cliffs = cragMeshes(scene, crags, season, assets, await ground.cliffs(() => cragShapes(crags)))
   const cliffTop = (x, z) => crags.level(x, z, H(x, z))
   const [browShape, ...loversShapes] = await ground.high()
   const churchBrow = outcrop(scene, browSite, cliffTop, season, assets, browShape)
