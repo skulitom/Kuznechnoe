@@ -1,4 +1,5 @@
 import { hash, treeIndex } from './fallenSticks.js'
+import { isLeafy, treeHeight, treeKind } from './treeKinds.js'
 
 // The mushrooms of the woods round Kuznechnoe. All but the last are good to
 // eat once cooked. `pine` and `birch` say how often each comes up among the
@@ -36,20 +37,22 @@ export function rooted(woods, x, z) {
 }
 
 // Every tree of the survey, with 1 for a leafy one where its height above the
-// sea would be. Phones draw fewer of them, but mushrooms grow in the same places.
+// sea would be, and in `kinds` what each of them is. Phones draw fewer of them,
+// but mushrooms grow in the same places.
 export function surveyWoods(trees) {
-  const all = new Float32Array(trees.length / 3 * 4)
+  const all = new Float32Array(trees.length / 3 * 4), kinds = new Uint8Array(trees.length / 3)
   let count = 0
   for (let i = 0; i < trees.length; i += 3) {
-    const tall = (trees[i + 2] & 255) / 10, n = 4 * count
+    const tall = treeHeight(trees[i + 2]), n = 4 * count
     if (tall < 4) continue
+    kinds[count] = treeKind(trees[i + 2])
     all[n] = trees[i] / 10 - 2800
-    all[n + 1] = trees[i + 2] > 255
+    all[n + 1] = isLeafy(kinds[count])
     all[n + 2] = trees[i + 1] / 10 - 2800
     all[n + 3] = tall
     count++
   }
-  return treeIndex(all, count)
+  return { ...treeIndex(all, count), kinds }
 }
 
 function pickKind(leafy, byTree, dice) {
