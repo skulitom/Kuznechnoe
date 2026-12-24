@@ -82,6 +82,7 @@ import {
   Scan,
   Cherry,
   CookingPot,
+  Lightbulb,
   ShoppingBasket,
   Grape,
   Flower,
@@ -134,6 +135,7 @@ import { powerAction, usePowerDoor, advancePowerDoor } from './substationPlan.js
 import { inShop, doorAction, slideDoor, useDoor } from './marketPlan.js'
 import { inStairs, stairDoor, apartmentDoor, flatRoom, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
 import { advanceWindows, windowAction } from './casements.js'
+import { lampInView, settleLamps, toggleLamp } from './flatLamps.js'
 import { shopAt, shopDoors, standingOpen } from './openShops.js'
 import { inGrocer, grocerDoor, openAllDay } from './grocerPlan.js'
 import { inTicketOffice, ticketAction, useTicketDoor, swingTicketDoor } from './ticketPlan.js'
@@ -1503,6 +1505,11 @@ const providers = [
     const id = spray?.target()
     return id && { kind: 'action', what: 'can', id, off: 0 }
   },
+  // A switch often sits right beside a door. It goes first only when it is looked at.
+  () => {
+    const what = lampInView(s, walkEye())
+    return what && { kind: 'lamp', what, off: what.off }
+  },
   () => {
     const sun = sunAction(s), what = sunPacks.includes(sun) ? sun : nearSet() ? 'tv' : canUseComputer() ? 'computer' : canReadMap() ? 'diagram' : null
     if (what) return { kind: 'action', what, off: level() }
@@ -1631,6 +1638,7 @@ function interact() {
   else if (kind === 'ware') shop()
   else if (kind === 'dish') cook()
   else if (kind === 'tea') serveTea()
+  else if (kind === 'lamp') toggleLamp(s, what.name)
   else if (kind === 'burs') takeOffBurs()
   else if (kind === 'fish') {
     fishing.letGo()
@@ -1676,11 +1684,11 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = offer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), cuppa = is('tea'), seat = is('seat'), bar = is('bar'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy'), slippery = is('fish')
+    dish = is('dish'), cuppa = is('tea'), light = is('lamp'), seat = is('seat'), bar = is('bar'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy'), slippery = is('fish')
   button.toggleAttribute('hidden', !here || cuppa?.act === 'wait' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || hearth || pal || find || load || slippery))
+  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || light || hearth || pal || find || load || slippery))
   button.classList.toggle('buy', !!ware)
   const tv = action === 'tv' && world.tv[nearSet()]
   button.classList.toggle('watching', !!tv.on)
@@ -1749,6 +1757,9 @@ function syncDoor() {
             : who?.me ? tr('Налить себе чаю', 'Pour yourself some tea')
               : who ? tr('Налить чаю · ', 'Pour tea for ') + friends.nameOf(who.slot) : tr('Налить стакан чая', 'Pour a glass of tea')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Coffee, 17) + name
+  } else if (light) {
+    const name = light.on ? tr('Выключить свет', 'Turn off the light') : tr('Включить свет', 'Turn on the light')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Lightbulb, 17) + name
   } else if (bar) {
     const name = s.hang ? tr('Подтянуться', 'Pull up') + (bar.count ? ' · ' + bar.count : '') : tr('Повиснуть', 'Hang on')
     if (button.querySelector('span').textContent !== name)
@@ -2783,6 +2794,7 @@ function navigate() {
       if (stairDoor.advance(s, dt, reduced)) dirty = true
       if (apartmentDoor.advance(s, dt, reduced)) dirty = true
       if (advanceWindows(s, dt, reduced)) dirty = true
+      if (settleLamps(s)) dirty = true
       const hanging = !!s.hang
       const fast = keys.has('shift') || keys.has('swimFast') || keys.has('stickRun')
       const duck = ctrlHeld() || keys.has('c') || (keys.has('touchCrouch') && friends.others.length > 0)

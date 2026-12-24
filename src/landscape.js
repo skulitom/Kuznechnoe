@@ -26,6 +26,7 @@ import { inSlices } from './frameBudget.js'
 import { forestFloor } from './treeShade.js'
 import { litterMap, fallenLeaves, driftingLeaves } from './forestFloor.js'
 import { groveGLSL } from './creekWood.js'
+import { homeLeaf } from './homeWood.js'
 import { trackMargin } from './forestPlan.js'
 import { branchAtlas } from './branchAtlas.js'
 import { fireweed } from './plantAtlas.js'
@@ -1356,6 +1357,7 @@ export function forest(
     }
     h = loversTreeHeight(x, z, schoolRegrowth(x, z, h), H(x, z))
     if (!broad && isBroadleaf(x, z)) { broad = true; h *= .74 }
+    if (!broad && homeLeaf(x, z)) { broad = true; h *= .82 }
     broad ||= loversBirch(x, z)
     // Bare limes and birches close the views from the crossroads, not firs.
     if (!broad && cornerGrove(x, z)) { broad = true; h = Math.min(h * 0.72, 11.5) }
@@ -1366,7 +1368,8 @@ export function forest(
   // town trees. Never give those a second stem or a root-level fern.
   const forestCount = pos.length / 4
   const planted = [], near = []
-  for (const [x, z, h, k, lift = 0, crowns, share, own, light] of plants.trees) {
+  // A tree that brings all three of its numbers draws none, so nothing planted later moves.
+  for (const [x, z, h, k, lift = 0, crowns, share, own, light, turn] of plants.trees) {
     const rooted = !crowns && k < 4 && lift <= 0.5
     if (
       onCentreBay(x, z, 2) || onBendPaving(x, z, 1) ||
@@ -1382,7 +1385,7 @@ export function forest(
       inCourt(x, z, 1.39) ||
       byYard(x, z, 1.39)
     ) {
-      for (let i = 0; i < (crowns ? 2 : 3); i++) rand()
+      if (turn === undefined) for (let i = 0; i < (crowns ? 2 : 3); i++) rand()
       continue
     }
     if (crowns) {
@@ -1394,7 +1397,8 @@ export function forest(
         colour.push(8 + ((k + j) % 4), hue, (value + j * 0.23) % 1, heldAt(hold))
       }
     } else {
-      const drawn = rand(), hue = own ?? drawn, value = rand(), shade = light ?? value, variation = rand()
+      const draw = turn === undefined ? rand : () => 0
+      const drawn = draw(), hue = own ?? drawn, value = draw(), shade = light ?? value, variation = turn ?? draw()
       if (k >= 4) {
         // Foliage attached to a particular twig, in the model's own frame.
         pos.push(x, H(x, z) + lift, z, h)
