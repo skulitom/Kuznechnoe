@@ -1284,8 +1284,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       } else if (vx || vz) swerve(t, airborne ? [] : friends, ground)
       if (vx || vz) {
         const part = go(s.x + vx * t, s.z + vz * t, vx * targetX + vz * targetZ > 0)
-        // The next wall may run another way.
-        if (part) wallX = wallZ = 0
+        // The next wall may run another way. Somebody who slides on along this one keeps it in mind.
+        if (part && vx * wallX + vz * wallZ < 0.98 * Math.hypot(vx, vz)) wallX = wallZ = 0
         // Keep pressing against a ledge during the rise of a flip, until the boots clear its edge.
         if (part || !slide() && !(s.flip && vy > 0)) {
           vx *= part
