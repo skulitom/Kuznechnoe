@@ -3031,7 +3031,7 @@ async function start() {
       return true
     },
     friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: world ? openings(world.terrain, data.roads, newOpenings(data)) : [] })
-  chart = atlas(map, data, H)
+  chart = atlas(map, data, H, () => { dirty = true })
   guide = mapGuide(places, chart, icon, result => {
     if (result && selected) el('close').click()
     if (result && !result.lines && world) visit(result)

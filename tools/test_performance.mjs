@@ -14,6 +14,7 @@ import { ridgeCulling, ridgeHorizon } from '../src/ridgeCulling.js'
 import { solidHouses } from '../src/solidHouses.js'
 import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
 import { orderDrawing, settle, shareLights } from '../src/drawOrder.js'
+import { hillshade } from '../src/atlas.js'
 import { hush, wakeAll } from '../src/quietShapes.js'
 import { drawAgain } from '../src/sameAgain.js'
 import { saplings } from '../src/saplings.js'
@@ -2536,4 +2537,30 @@ test('the room nearest to the walker is ready first, and no room waits for the s
   assert.ok(log.indexOf('sun shop') < log.indexOf('street 5'))
   // The streets go on while a shop has to wait.
   assert.ok(log.slice(log.indexOf('sun shop'), log.indexOf('ready market')).filter(entry => entry.startsWith('street')).length >= 5)
+})
+
+test('the map does not wait for its relief, which is worked out a little at a time with every height read once', () => {
+  let asked = 0, step
+  const steps = hillshade((x, z) => (asked++, x < 0 ? x / 4 : z / 8), 32)
+  do {
+    const before = asked
+    step = steps.next()
+    assert.ok(asked - before <= 3 * 177, `${asked - before} heights without a pause`)
+  } while (!step.done)
+  assert.equal(asked, 177 ** 2)
+  const at = (column, row) => [...step.value.slice(4 * (175 * row + column), 4 * (175 * row + column) + 4)]
+  assert.deepEqual([at(20, 90), at(150, 90)], [[255, 253, 224, 27], [255, 253, 224, 14]], 'rises to the east, then to the south')
+})
+
+test('long work rests while nobody has a use for it', async () => {
+  let steps = 0, goOn
+  const work = inSlices(function* () {
+    for (; steps < 3; steps++) yield
+    return 'done'
+  }(), () => !goOn && new Promise(resolve => { goOn = resolve }))
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(steps, 0)
+  goOn()
+  assert.equal(await work, 'done')
+  assert.equal(steps, 3)
 })
