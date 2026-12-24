@@ -1521,7 +1521,15 @@ dialog.gallery {
   #app[data-mode='walk']:has(#goal:not([hidden])) #status,
   #app[data-mode='walk']:has(#walkFriend:not([hidden])):has(#goal:not([hidden])) #status {
     top: calc(max(14px, env(safe-area-inset-top)) + 52px);
-    max-width: calc(100vw - 2 * (235px + var(--gutter)));
+    max-width: calc(100vw - 2 * (255px + var(--gutter)));
+  }
+}
+/* On a small upright phone the compass and the buttons below it begin where the messages are. */
+@media (max-width: 600px) and (max-height: 720px) and (orientation: portrait) {
+  #app[data-mode='walk'] #status,
+  #app[data-mode='walk']:has(#goal:not([hidden])) #status {
+    left: calc(50% - 32px);
+    max-width: calc(100vw - 2 * var(--gutter) - 64px);
   }
 }
 @media (pointer: coarse) {

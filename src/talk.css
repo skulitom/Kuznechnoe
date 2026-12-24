@@ -179,6 +179,12 @@
     max-width: 44vw;
   }
 }
+/* What the game says stands between them there, in up to two lines. */
+@media (max-height: 520px) and (min-width: 800px) {
+  #app[data-mode='walk']:has(#status:not([hidden])):has(#goal:not([hidden])) #heard {
+    top: calc(max(14px, env(safe-area-inset-top)) + 120px);
+  }
+}
 @media (max-width: 600px) and (orientation: portrait), (max-height: 520px) and (min-width: 601px) {
   #heard p:nth-last-child(n + 3) {
     display: none;
