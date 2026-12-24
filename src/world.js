@@ -137,6 +137,7 @@ import { cragField } from './cragField.js'
 import { climbable } from './climbable.js'
 import { ladders } from './ladders.js'
 import { barred } from './barred.js'
+import { drawnTops } from './drawnTops.js'
 import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { asset, binary } from './assets.js'
@@ -403,7 +404,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   await rest()
   const banked = await ground.banks()
   const { level: ridges, faces: bankFaces, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof } = await town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, posts } = await town(
     scene,
     data,
     H,
@@ -1115,6 +1116,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   }
   function addVisitor(model) {
     visitors.push(model)
+    model.userData.alive = true
     scene.add(model)
     // Friends stay out of sight until their first step arrives.
     if (parallel) renderer.compile(model, camera, scene)
@@ -1195,6 +1197,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     },
   }], seen, barred(data))
   rock.ladders = ladders(H)
+  rock.tops = drawnTops(seen, H, rock.barred)
   return {
     cats,
     snakes,
@@ -1232,6 +1235,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
         woods.each(x, z, .9, trunk)
         climbs.planted(x, z, .9, trunk)
         lying.solid(x, z, visit)
+        posts.round(x, z, visit)
       },
       rests: lying.seats,
       rock,

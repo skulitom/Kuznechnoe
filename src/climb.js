@@ -121,6 +121,12 @@ export function wallView(faces, ropes) {
       const f = above.v - below.v > 1e-6 ? (v - below.v) / (above.v - below.v) : 0
       return { u: below.u + (above.u - below.u) * f, w: below.w + (above.w - below.w) * f, v }
     },
+    // What the wall is made of at one point, if there is any near it.
+    made(u, v) {
+      const r = row(v)
+      for (const c of [column(u), column(u - across), column(u + across)])
+        if (r >= 0 && r < rows && c >= 0 && c < columns && depth[c * rows + r] !== none) return kinds[c * rows + r]
+    },
     out(u, v) {
       const c = column(u), r = row(v)
       return c < 0 || r < 0 || c >= columns || r >= rows ? none : depth[c * rows + r]
@@ -399,6 +405,26 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
     }
   }
 
+  // The top of something too thin to stand on, such as a fence or the side of a wagon: how high it
+  // is, and a place behind it for the body, with nothing in between.
+  function thin(u, v, w) {
+    const wall = h => view.mean(u, 0.15, h, h + up).out, near = w - chest - 0.5
+    let h = v + 1.6
+    while (h > v + 0.3 && !(wall(h) > near)) h -= up
+    if (h <= v + 0.3 || h > v + 1.45 || view.clear(u, h + 2 * up, h + 1.5, 0.22) > w - 1.15) return
+    // The top of a tree or of a post is nothing to go over. It takes a rail, or boards side by side.
+    if (view.made(u, h) === bark || ![0, 1, 2].some(i => view.mean(u, 0.3, h - i * up, h - i * up).share > 0.5)) return
+    const front = wall(h), y = at.y + h
+    let deep = 0.05
+    for (let d = 0.05; d < 0.65 && d < deep + 0.15; d += 0.05) {
+      const p = place(u, h, front - d)
+      if (floorAt(p.x, p.z, y + 0.3) > y - 0.2) deep = d
+    }
+    if (deep > 0.55) return
+    const { x, z } = place(u, h, front - deep - 0.42)
+    return { x, z, lip: y + up, far: w - front, nx: at.nx, nz: at.nz }
+  }
+
   const seen = limb => ({ u: (limb.x - at.x) * at.tx + (limb.z - at.z) * at.tz, v: limb.y - at.y })
   // Send a hand and a boot on to new holds if they lag behind a body at u, v and w that is on its
   // way du, dv. Says whether the hands get anywhere. One hand moves at a time, and so do the feet.
@@ -491,6 +517,7 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
   // the strength that is left, from 1 to 0. Gives back what happened, if anything did:
   //   { stand }   the boots are on something to stand on
   //   { over }    the body can go over the edge, to a place { x, z, top }
+  //   { across }  the hands are on top of something thin, and there is room behind it, see `thin`
   //   { off }     there is no wall here any more
   //   { slip }    a boot or a hand came off, and the body dropped a little
   function advance(c, t, side, lift, hurry, arms) {
@@ -597,6 +624,11 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
     if (lift > 0.1) {
       const over = overEdge(u, v, w)
       if (over) return { over }
+      if (c.stuck > 0.15 && !(c.age < c.later)) {
+        const across = thin(u, v, w)
+        c.later = c.age + 0.3
+        if (across) return { across }
+      }
     }
     // A boot shoots off a wet or bare place now and then, and the hands take the jerk.
     if (c.slipped > 0) c.slipped = max(0, c.slipped - t)
@@ -628,5 +660,5 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
   }
   // After `begin` found no wall: a place over a low edge right ahead of the same body.
   const edge = () => overEdge(0, 0, 0)
-  return { view, begin, edge, advance, strain, ladder: (x, y, z, dx = 0, dz = 0) => steps.at(x, y, z, dx, dz, .34, .8), down: steps.down }
+  return { view, begin, edge, thin: () => thin(0, 0, 0), advance, strain, ladder: (x, y, z, dx = 0, dz = 0) => steps.at(x, y, z, dx, dz, .34, .8), down: steps.down }
 }

@@ -1,13 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { barred } from '../src/barred.js'
+import { climbable } from '../src/climbable.js'
+import { drawnTops } from '../src/drawnTops.js'
 import { ladders, rungs } from '../src/ladders.js'
 import { galleries, mast } from '../src/mastPlan.js'
+import { surfaces } from '../src/surfaces.js'
 import { round, tank, tower } from '../src/waterTowerPlan.js'
 import { walker } from '../src/walk.js'
+import { roadLampSites } from '../src/lampPosts.js'
+import { tipper } from '../src/stationGardens.js'
 import { usedParts } from './usedPhotos.mjs'
 
-const { atan2, abs, hypot, max, min, PI, sin, cos } = Math
+const { atan2, abs, floor, hypot, max, min, PI, sin, cos } = Math
+const middle = ring => [0, 1].map(i => ring.reduce((sum, p) => sum + p[i], 0) / ring.length)
 const simple = { x: 0, z: 0, nx: 0, nz: 1, low: 1.2, high: 9, rise: .3, width: .5, exits: [{ x: 0, z: -1, y: 5 }, { x: 0, z: -1, y: 8 }] }
 const run = (hands, c, seconds, side, lift, floor = 0) => {
   for (let t = 0; t < seconds; t += 1 / 60) {
@@ -188,4 +194,66 @@ test('hands leave high voltage and the church alone', async () => {
   for (const [line, high] of data.lines) if (high) for (const [x, z] of line) for (let a = 0; a < 6; a++, pylons++) assert.ok(no(x + 3 * cos(a), z + 3 * sin(a)))
   assert.ok(pylons > 30)
   assert.ok(!no(mast.x, mast.z) && !no(tower.x, tower.z) && !no(1200, 0))
+})
+
+test('a lorry, a stall, an open wagon and the lights of the yard hold whoever gets up there', async () => {
+  await built
+  const { scene, data, H, works, roof, stairHeight } = play, seen = surfaces(scene), no = barred(data), told = new Set()
+  while (!seen.prepare(100));
+  const s = { x: 1200, z: 0, yaw: 0, pitch: 0, season: 0, mode: 'walk' }, tops = drawnTops(seen, H, no)
+  const p = walker(data, s, true, (x, z) => stairHeight(x, z, works.level(x, z)), H, works.handrails, roof,
+    { rock: { ...climbable([], seen, no), ladders: ladders(H), tops, wet: () => 0, tell: kind => told.add(kind) }, chance: () => 1 })
+  const feet = () => p.surface(s.x, s.z) + s.jump, go = (seconds, right, back, until = () => false) => { for (let t = 0; t < seconds && !until(); t += 1 / 60) p.step(1 / 60, right, back, true) }
+  const put = (x, z, yaw) => { p.reset(); Object.assign(s, { x, z, yaw, seat: null, hang: null, climb: null, arms: 1, crouch: 0 }) }
+  // Up from any side, and down again on foot.
+  for (const [name, x, z, high] of [['tipper lorry', ...middle(tipper.ring), 1.4], ['wagon', 770.1, 1039.3, 1.3], ['floodlight tower', 777.6, 1061.1, 20.5], ['stall', 1262.53, -173.59, 1.2]]) {
+    let up = 0
+    for (let k = 0; k < 8 && !up; k++) {
+      const yaw = k * PI / 4
+      let far = .8
+      while (far < 9 && p.start(x + sin(yaw) * far, z + cos(yaw) * far, 0).error) far += .2
+      if (far >= 9) continue
+      put(x + sin(yaw) * (far + .5), z + cos(yaw) * (far + .5), yaw)
+      go(.6, 0, -1)
+      for (let i = 0; i < 4 && !up; i++) {
+        p.jump()
+        // With a rest whenever the arms are tired.
+        let rest = false
+        for (let t = 0; t < 60 && !(t > .5 && !s.climb && !p.climbing && !s.jump); t += 1 / 60) {
+          rest = rest ? s.arms < .8 : s.arms < .2
+          p.step(1 / 60, 0, rest ? 0 : -1, false)
+        }
+        if (!s.climb && !s.jump && feet() - H(s.x, s.z) > high) up = feet() - H(s.x, s.z)
+      }
+    }
+    assert.ok(up > high, `${name}: nobody gets up`)
+    const from = feet()
+    go(.3, 0, 0)
+    assert.ok(abs(feet() - from) < .05, `${name}: does not stand still`)
+    let down = false
+    for (let k = 0; k < 8 && !down; k++) {
+      s.yaw = k * PI / 4
+      for (let i = 0; i < 6 && !down; i++) {
+        go(1, 0, -1)
+        p.jump()
+        go(.6, 0, -1)
+        go(12, 0, -1, () => !s.climb && !p.climbing && !s.jump)
+        down = !s.climb && !s.jump && !p.climbing && feet() - H(s.x, s.z) < .6
+      }
+    }
+    assert.ok(down, `${name}: nobody gets down`)
+  }
+  // Under the wires of the freight yard nobody gets anywhere, and is told why.
+  const live = Array.from({ length: 4000 }, (_, i) => [720 + i % 80 * 3, 1050 + floor(i / 80) * 6]).find(([x, z]) => no(x, z) === 'live' && tops.height(x, z) === -Infinity && !p.start(x, z, 0).error)
+  assert.ok(live)
+  assert.ok([...told].includes('over'))
+  // Every lamp along the roads stops whoever walks into it.
+  let lamps = 0
+  for (const [x, z] of roadLampSites(data.roads)) {
+    let hit = false
+    play.posts.round(x + .1, z, (a, b) => { hit ||= hypot(a - x, b - z) < .01 })
+    assert.ok(hit, `lamp at ${x}, ${z}`)
+    lamps++
+  }
+  assert.ok(lamps > 90, lamps)
 })

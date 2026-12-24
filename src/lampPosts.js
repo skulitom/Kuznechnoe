@@ -14,6 +14,7 @@ import { isLane } from './zelyonayaPlan.js'
 import { unlit, zaozyornayaName } from './zaozyornayaPlan.js'
 import { ladozhskaya } from './ladozhskayaPlan.js'
 import { bendLamp } from './railBendPlan.js'
+import { postField } from './posts.js'
 
 // The pole, outreach and reflector all use the same site-local frame. The
 // lighting pass receives the world position under the glass, including on
@@ -194,11 +195,12 @@ export function* roadLampSites(roads) {
   }
 }
 
-export function roadsidePosts(scene, roads, H, frame, rod, surface) {
+export function roadsidePosts(scene, roads, H, frame, rod, surface, solid = postField()) {
   // Set the foot at the actual verge elevation rather than the road crown.
   const posts = []
   for (const [x, z, ang, old] of roadLampSites(roads)) {
     const { box, local, lamp } = frame(x, H(x, z), z, ang)
+    solid.add(x, z, .16)
     if (old) {
       // Brown with age, without the painted foot, and a steel collar for the arm.
       const tones = [0x54463c, 0x5d4f44, 0x584a3f, 0x4f4339]

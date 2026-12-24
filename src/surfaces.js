@@ -27,6 +27,11 @@ function held(o) {
   for (; o; o = o.parent) if (o.isCamera || o.userData.loose) return true
   return false
 }
+// Friends, cats and dogs.
+function alive(o) {
+  for (; o; o = o.parent) if (o.userData.alive) return true
+  return false
+}
 // Shops and carriages come with their light painted in, on plain materials.
 // They stop whatever hits them but hold no paint.
 const roomy = ({ isMesh, isSkinnedMesh, frustumCulled, material: m, geometry: g }) =>
@@ -40,7 +45,7 @@ const crate = ({ min, max }) => ({ attributes: { position: { count: 36, array: n
 export function surfaces(scene) {
   // Doors, trains, cats and people have a transform of their own. They stop
   // the spray, but paint would stay behind in the air when they move.
-  const known = new Map(), shared = new WeakMap(), moving = new Set()
+  const known = new Map(), shared = new WeakMap(), moving = new Map()
   // What has been found but not measured yet, with the middle of it and how far it reaches.
   const later = new Map()
   let work = null, ready = false, local = null, listed = false, round = null
@@ -56,7 +61,7 @@ export function surfaces(scene) {
       if (!fixed && roomy(o) && !held(o)) return later.set(o, null)
       if (!solid(o)) return
       if (fixed) later.set(o, null)
-      else if (!o.isInstancedMesh && !held(o)) moving.add(o)
+      else if (!o.isInstancedMesh && !held(o)) moving.set(o, alive(o))
     })
   }
   function extent(mesh) {
@@ -193,8 +198,9 @@ export function surfaces(scene) {
   }
 
   let out = new Float32Array(fields * 2048)
-  // `rocky` is false for whoever has the rock from elsewhere, see climbable.js.
-  function collect(x0, y0, z0, x1, y1, z1, rocky = true) {
+  // `rocky` is false for hands and boots. They have the rock from elsewhere, see climbable.js, and
+  // never use a cat or a friend as a step. `moved` hears of every thing with a transform of its own.
+  function collect(x0, y0, z0, x1, y1, z1, rocky = true, moved) {
     let n = 0
     const c = new Float32Array(9), v = [0, 0, 0]
     const apart = (a, i) => a[i] > x1 || a[i + 3] < x0 || a[i + 2] > z1 || a[i + 5] < z0 || a[i + 1] > y1 || a[i + 4] < y0
@@ -274,11 +280,12 @@ export function surfaces(scene) {
         }
       }
     }
-    for (const mesh of moving) {
+    for (const [mesh, living] of moving) {
       if (!mesh.parent) {
         moving.delete(mesh)
         continue
       }
+      if (living && !rocky) continue
       const g = mesh.geometry
       if (!g.boundingSphere) g.computeBoundingSphere()
       const { center, radius } = g.boundingSphere, e = mesh.matrixWorld.elements
@@ -286,7 +293,9 @@ export function surfaces(scene) {
       const x = e[0] * center.x + e[4] * center.y + e[8] * center.z + e[12]
       const y = e[1] * center.x + e[5] * center.y + e[9] * center.z + e[13]
       const z = e[2] * center.x + e[6] * center.y + e[10] * center.z + e[14]
-      if (x - r > x1 || x + r < x0 || y - r > y1 || y + r < y0 || z - r > z1 || z + r < z0 || !shown(mesh)) continue
+      if (x - r > x1 || x + r < x0 || y - r > y1 || y + r < y0 || z - r > z1 || z + r < z0) continue
+      moved?.(mesh)
+      if (!shown(mesh)) continue
       const index = faceList(g), count = (index ?? g.attributes.position).count
       const kind = unpainted + (mesh.material.side === DoubleSide ? twoSided : 0)
       for (let i = 0; i < count; i += 3) face(g, i, index, e, mesh.matrixWorld.determinant() < 0, kind)
@@ -301,6 +310,8 @@ export function surfaces(scene) {
       round = null
       if (ready) work ??= { steps: measure() }
     },
+    // Whether everything around a point has been found.
+    measured: (x, z) => ready || !!round && Math.hypot(x - round.x, z - round.z) < round.r - 4,
     get ready() { return ready },
     get size() { return known.size },
   }

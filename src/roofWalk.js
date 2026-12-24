@@ -114,6 +114,13 @@ function ease(t) {
 export function pullUp(grip, dt) {
   grip.time += dt
   const t = grip.time / grip.duration
+  // Over something thin there is nowhere to stand. The legs swing across, and the body hangs from
+  // the hands on the far side.
+  if (grip.across) {
+    const over = ease((t - 0.42) / 0.36)
+    return { x: grip.x + grip.dx * over, z: grip.z + grip.dz * over, done: t >= 1,
+      y: grip.feet + (grip.clearance - grip.feet) * ease(t / 0.52) + (grip.top - grip.clearance) * ease((t - 0.66) / 0.34) }
+  }
   const across = ease((t - 0.61) / 0.39)
   const y = grip.feet + (grip.clearance - grip.feet) * ease(t / 0.61)
     + (grip.top - grip.clearance) * ease((t - 0.88) / 0.12)

@@ -14,6 +14,7 @@ export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = 
       if (!silent) hint('tight', tr('Верёвка не пускает дальше: держитесь ближе к ней', 'The rope lets you go no further that way. Stay closer to its line'), 3000, 3)
       return void (silent = 6)
     }
+    if (kind === 'live') return hint('live', tr('Здесь высокое напряжение. Сюда не лезут', 'High voltage. Nobody climbs here'), 3000, 3)
     if (kind === 'hold' || kind === 'foot') return sound(limb.pole ? 'rung' : limb.cord ? 'cord' : limb.bark ? 'bark' : kind === 'hold' ? 'hold' : 'toe', s, .55 + .45 * random())
     moved()
     if (kind === 'grab') {

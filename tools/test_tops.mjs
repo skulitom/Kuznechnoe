@@ -1,0 +1,161 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { climbable } from '../src/climbable.js'
+import { drawnTops } from '../src/drawnTops.js'
+import { postField } from '../src/posts.js'
+import { roofField } from '../src/roofWalk.js'
+import { surfaces } from '../src/surfaces.js'
+import { walker } from '../src/walk.js'
+
+// A yard on level ground, ten metres up. Everything stands there with its outline alone, as most things
+// in the town do, so on the ground it is a wall without an end.
+const ground = 10, H = () => ground, material = new T.MeshLambertMaterial()
+const box = (x, y, z, w, h, d) => new T.BoxGeometry(w, h, d).translate(x, ground + y + h / 2, z)
+const outline = (x, z, w, d) => ({ ring: [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]] })
+function yard(parts, rings, { closed = () => false, more = [] } = {}) {
+  const scene = new T.Scene()
+  for (const g of parts) scene.add(new T.Mesh(g, material))
+  for (const o of more) scene.add(o)
+  const seen = surfaces(scene)
+  while (!seen.prepare(50));
+  let time = 0
+  const tops = drawnTops(seen, H, closed, () => time), said = []
+  const s = { x: 0, z: 0, yaw: 0, pitch: 0, season: 0, mode: 'walk', event: 'none' }
+  const p = walker({ buildings: [], roads: [], rails: [], areas: [], lakes: [], streams: [], lines: [] }, s, true, H, H, rings, roofField(H),
+    { rock: { ...climbable([], seen, closed), tops, wet: () => 0, tell: kind => said.push(kind) }, chance: () => 1 })
+  const feet = () => p.surface(s.x, s.z) + s.jump - ground
+  const go = (seconds, right, back, until = () => false) => { for (let t = 0; t < seconds && !until(); t += 1 / 60) { p.step(1 / 60, right, back, false); time += 1000 / 60 } }
+  const put = (x, z, yaw = 0) => { p.reset(); Object.assign(s, { x, z, yaw, jump: 0, climb: null, seat: null, hang: null, arms: 1 }); go(.1, 0, 0) }
+  return { s, p, tops, said, feet, go, put, scene, seen, wait: ms => { time += ms } }
+}
+const near = (a, b, d, say = '') => assert.ok(Math.abs(a - b) <= d, `${say} ${a} is not ${b} within ${d}`)
+
+test('a stack holds whoever gets up on it and stays a wall for everybody on the ground', () => {
+  const { s, p, feet, go, put } = yard([box(0, 0, 0, 3, 1.2, 2)], [outline(0, 0, 3, 2)])
+  put(0, 3)
+  go(3, 0, -1, () => s.z < 1.5)
+  go(.3, 0, -1)
+  near(s.z, 1.42, .1, 'stopped at the wall')
+  assert.equal(feet(), 0)
+  p.jump()
+  go(2, 0, -1, () => !s.jump && feet() > 1)
+  near(feet(), 1.2, .02, 'on top')
+  assert.ok(Math.abs(s.z) < 1.1)
+  // Along the top, and down on the other side.
+  go(.3, 1, 0)
+  near(feet(), 1.2, .02, 'still on top')
+  go(3, 0, -1, () => s.z < -2)
+  go(1, 0, 0)
+  assert.deepEqual([feet(), s.climb], [0, null])
+})
+
+test('a top has to hold a foot, and rails, wires and slopes do not', () => {
+  const slope = new T.BoxGeometry(2, .1, 2).rotateX(1).translate(30, ground + 1.5, 0)
+  const { tops } = yard([box(0, 1, 0, .06, .06, 4), box(10, 0, 0, .1, 1.5, .1), slope, box(20, .8, 0, 2, .05, .3)], [])
+  assert.equal(tops.height(0, 0), -Infinity, 'a rail')
+  assert.equal(tops.height(10, 0), -Infinity, 'a post')
+  assert.equal(tops.height(30, 0), -Infinity, 'a slope')
+  near(tops.height(20, 0), ground + .85, 1e-4, 'a board')
+  assert.equal(tops.height(20, 0, ground + .5), -Infinity, 'not from below')
+  assert.equal(tops.height(20, .3), -Infinity, 'beside the board')
+})
+
+test('hands go over a fence that is too thin to stand on', () => {
+  const { s, p, feet, go, put, said } = yard([box(0, 0, 0, 5, 2, .05)], [outline(0, 0, 5, .12)])
+  put(0, 1.4)
+  go(.4, 0, -1)
+  near(s.z, .47, .1)
+  p.jump()
+  let high = 0
+  go(2.5, 0, -1, () => { high = Math.max(high, feet()); return s.z < -.4 && !s.jump && !p.climbing })
+  assert.ok(s.z < -.4 && feet() < .1, `behind the fence at ${s.z}, ${feet()}`)
+  assert.ok(high > 1.95 && high < 2.4, `over the top at ${high}`)
+  assert.ok(said.includes('over'))
+  // On the ground nobody goes through it.
+  put(0, -1.4, Math.PI)
+  go(2, 0, -1)
+  assert.ok(s.z < -.3, s.z)
+})
+
+test('an open wagon is climbed into and out of again', () => {
+  const [w, d, thin] = [6, 2.8, .08], side = [box(0, 1.45, -d / 2, w, 1.7, thin), box(0, 1.45, d / 2, w, 1.7, thin), box(-w / 2, 1.45, 0, thin, 1.7, d), box(w / 2, 1.45, 0, thin, 1.7, d)]
+  // The ribs of the sides are what hands and boots find.
+  const ribs = [-1, 1].flatMap(k => Array.from({ length: 9 }, (_, i) => box(0, 1.5 + .18 * i, k * (d / 2 + .06), w, .05, .06)))
+  const { s, p, feet, go, put } = yard([box(0, .9, 0, w, .55, d), ...side, ...ribs, box(0, 0, 0, w, .9, .4)], [outline(0, 0, w, d + .2)])
+  put(0, 3)
+  go(.6, 0, -1)
+  p.jump()
+  go(20, 0, -1, () => !s.climb && !p.climbing && !s.jump && feet() > 1)
+  near(feet(), 1.45, .03, 'on the floor of the wagon')
+  assert.ok(Math.abs(s.z) < 1.3, s.z)
+  go(.5, 0, 1)
+  assert.ok(Math.abs(s.z) < 1.35, 'the sides are walls from inside too')
+  go(1.5, 0, -1)
+  p.jump()
+  go(8, 0, -1, () => s.z < -1.6 && !s.climb && !p.climbing && !s.jump)
+  assert.ok(s.z < -1.6 && feet() < .1, `out again at ${s.z}, ${feet()}`)
+})
+
+test('behind a high wall the body hangs from its top until the key is let go, and does not climb back', () => {
+  // Three metres and a half on the far side, two on this one.
+  const { s, p, feet, go, put } = yard([box(0, 0, 0, 6, 3.6, .1), box(0, 0, 1.6, 6, 1.4, 3.1)], [outline(0, 0, 6, .1), { ...outline(0, 1.6, 6, 3.1), height: 1.4 }])
+  put(0, 1.5)
+  near(feet(), 1.4, .01)
+  go(.5, 0, -1)
+  p.jump()
+  go(2.5, 0, -1)
+  assert.ok(s.climb && s.z < -.3, `hangs on the far side, ${s.z}`)
+  const y = feet()
+  near(y, 2.2, .25)
+  go(2, 0, -1)
+  near(feet(), y, .02, 'still there with the key held')
+  go(.1, 0, 0)
+  p.jump()
+  go(2, 0, 0)
+  assert.ok(feet() < .1 && s.z < -.4, `down at ${feet()}, ${s.z}`)
+})
+
+test('under an eave the hands find its edge, and a beam beside the knees stops no jump', () => {
+  const roof = box(0, 2.5, 0, 4, .12, 3), { s, p, feet, go, put } = yard([roof, box(0, 0, 0, 3, 2.5, .2), box(12, .7, .5, 3, .1, .5)], [outline(0, 0, 3, .2)])
+  put(0, 1)
+  p.jump()
+  let high = 0
+  go(.9, 0, 0, () => { high = Math.max(high, feet()); return false })
+  near(high, 2.5 - 1.87, .06, 'the head stops at the roof')
+  p.jump()
+  go(3, 0, -1, () => feet() > 2.5 && !p.climbing && !s.jump)
+  near(feet(), 2.62, .02, 'on the roof')
+  put(12, .5)
+  p.jump()
+  high = 0
+  go(.4, 0, 0, () => { high = Math.max(high, feet()); return false })
+  assert.ok(high > 1.2, high)
+})
+
+test('a top goes where its thing goes, and nobody stands on what lives or is closed', () => {
+  const cart = new T.Mesh(new T.BoxGeometry(2, 1, 2), material), cow = new T.Mesh(new T.BoxGeometry(2, 1, 2), material)
+  cart.position.set(0, ground + .5, 0)
+  cow.position.set(10, ground + .5, 0)
+  cow.userData.alive = true
+  const { tops, scene, wait } = yard([box(20, 0, 0, 2, 1, 2)], [], { closed: x => x > 15, more: [cart, cow] })
+  scene.updateMatrixWorld(true)
+  near(tops.height(0, 0), ground + 1, 1e-4)
+  assert.equal(tops.height(10, 0), -Infinity, 'a cow')
+  assert.equal(tops.height(20, 0), -Infinity, 'closed')
+  cart.position.x = 4
+  cart.updateMatrixWorld(true)
+  assert.equal(tops.height(0, 0), -Infinity, 'it has left')
+  wait(5000)
+  near(tops.height(4, 0), ground + 1, 1e-4, 'it is here now')
+})
+
+test('posts are found from every side and nothing else is', () => {
+  const posts = postField(), hits = (x, z) => { const all = []; posts.round(x, z, (...p) => all.push(p)); return all }
+  posts.add(8, -16, .16)
+  posts.add(700, 1200, .13)
+  for (const [x, z] of [[7.5, -15.6], [8.6, -16.7], [8, -16]]) assert.deepEqual(hits(x, z).map(p => p.slice(0, 2)), [[8, -16]])
+  assert.ok(hits(8, -16)[0][2] > .3 && hits(8, -16)[0][2] < .5)
+  assert.equal(hits(30, -16).length, 0)
+  assert.equal(posts.all.length, 2)
+})
