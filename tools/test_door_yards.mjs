@@ -1,3 +1,6 @@
+import { bins as courtBins } from '../src/retailPlan.js'
+import { yardBins } from '../src/novostroyekPlan.js'
+import { openBins } from '../src/shopPlan.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -91,13 +94,15 @@ test('each bench can be sat on, and the way from the door stays open', () => {
 
 test('litter can go into every new bin and container', () => {
   const holes = openings(H, town.roads, newOpenings(town)), before = openings(H, town.roads)
-  assert.equal(holes.length, before.length + bins.length + containers.length)
+  // And into the ones that stood there before: by Solnishko, behind the market, at the beach, in the
+  // court of the shops, on the sports ground and outside the house of culture.
+  assert.equal(holes.length, before.length + bins.length + containers.length + openBins.length + yardBins.length + 1 + courtBins.length + 2)
   assert.deepEqual(holes.slice(0, before.length), before)
   for (const { i, x, y, z } of holes) {
     assert.ok(readThing(writeThing({ x, y, z, k: 'rest-pepsi', r: 1, b: i, s: 7 }))?.b === i, i)
     assert.ok(Math.abs(y - H(x, z)) < 5)
   }
-  holes.slice(before.length).forEach(({ y, x, z }, i) => assert.ok(Math.abs(y - H(x, z) - (bins[i] ?? container).height) < .13))
+  holes.slice(before.length, before.length + bins.length + containers.length).forEach(({ y, x, z }, i) => assert.ok(Math.abs(y - H(x, z) - (bins[i] ?? container).height) < .13))
 })
 
 test('a little litter lies near the bins and containers, outside the houses and their walls', () => {

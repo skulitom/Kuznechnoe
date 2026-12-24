@@ -45,6 +45,28 @@ const recipes = {
     strike(w, rate, r, { at: 0.12, level: 0.34, modes: [[1720, 1, 60], [2950, 0.5, 90], [212, 0.7, 20]] })
     strike(w, rate, r, { at: 0.21, level: 0.17, modes: [[1840, 1, 70], [260, 0.6, 26]] })
   } },
+  // A bottle bursts: a dry crack, the walls falling apart, and splinters that skip away.
+  shatter: { level: 0.2, reach: 39, seconds: 1.25, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.0012, decay: 85, length: 0.09, hertz: 3300, q: 0.4, level: 0.8, rough: 0.8 })
+    strike(w, rate, r, { at: 0.001, level: 0.5, modes: [[760, 0.7, 90], [1890, 1, 75], [3270, 0.8, 85], [5120, 0.5, 110]] })
+    grains(w, rate, r, { at: 0.004, length: 0.2, count: 150, low: 2600, high: 11000, level: 0.6, decay: 420, bias: 1.8 })
+    for (let i = 0; i < 26; i++) {
+      const hertz = 2300 + 4300 * r()
+      strike(w, rate, r, { at: 0.02 + 0.85 * r() ** 1.9, level: 0.05 + 0.17 * r() ** 2 * (1 - i / 34), modes: [[hertz, 1, 34 + 40 * r()], [hertz * 1.57, 0.5, 70], [hertz * 2.21, 0.25, 95]] })
+    }
+  } },
+  // The same at the bottom of a bin.
+  crash: { level: 0.17, reach: 30, seconds: 0.9, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.002, decay: 60, length: 0.1, hertz: 1700, q: 0.5, level: 0.7, rough: 0.7 })
+    strike(w, rate, r, { at: 0.002, level: 0.5, soft: 0.002, modes: [[212, 1, 17], [347, 0.7, 21], [1690, 0.6, 80], [2950, 0.4, 95]] })
+    grains(w, rate, r, { at: 0.004, length: 0.18, count: 90, low: 1700, high: 6200, level: 0.45, decay: 480, bias: 1.6 })
+    for (let i = 0; i < 9; i++) strike(w, rate, r, { at: 0.03 + 0.4 * r() ** 1.6, level: 0.12 * r(), modes: [[1900 + 2600 * r(), 1, 60], [4300, 0.3, 110]] })
+  } },
+  // A sole on splinters.
+  shards: { level: 0.05, reach: 8, seconds: 0.34, paint(w, r) {
+    grains(w, rate, r, { at: 0, length: 0.17, count: 60, low: 2300, high: 9000, level: 0.45, decay: 700 })
+    for (let i = 0; i < 4; i++) strike(w, rate, r, { at: 0.02 + 0.16 * r(), level: 0.14 * r(), modes: [[2600 + 2900 * r(), 1, 85], [6100, 0.4, 140]] })
+  } },
   // Leaves brushed aside, and a short breath in through the teeth.
   sting: { level: 0.075, reach: 7, seconds: 0.8, paint(w, r) {
     grains(w, rate, r, { at: 0, length: 0.16, count: 50, low: 1300, high: 5200, level: 0.3, decay: 900 })

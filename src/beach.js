@@ -1,3 +1,4 @@
+import { openBin } from './openBin.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -268,9 +269,9 @@ export function lakeBeach({
     const [X, Z] = containerPoint([x, z])
     const { box, local } = frame(X, H(X, Z), Z, -0.24)
     shadow([X, Z], 1.32, 0.9, 0.82, -0.24)
-    box(0, 0.626, 0, 1.22, 0.918, 0.87, 0x40635e)
-    box(0, 1.048, 0, 1.285, 0.057, 0.944, 0x30514a)
-    box(0, 1.12, 0, 1.32, 0.081, 0.98, 0x636f62)
+    openBin(box, 0, 0, 1.22, 0.87, 0.167, 1.09, 0x40635e, { rim: 0x30514a, edge: 0.057, deep: 0.42 })
+    // The lid hangs open at the back.
+    box(0, 0.68, -0.52, 1.3, 0.86, 0.05, 0x636f62)
     for (const s of [-1, 1]) {
       for (const t of [-1, 1]) {
         const u = 0.51 * s,

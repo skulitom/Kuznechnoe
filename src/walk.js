@@ -442,7 +442,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const y = size === body ? -Infinity : clearance
     if (hasStation && (y < datum + deck + 2.65 && trainBlocked(x, z) || y < hallLevel + 4.8 && ticketBlocked(x, z, s))) return 'wall'
     if (hasSun && y < sunSill + 7.2 && sunBlocked(x, z, s, upper)) return 'wall'
-    if (hasGrocer && !(moving && roof && onGrocerRoof(clearance)) && grocerBlocked(x, z, s)) return 'wall'
+    if (hasGrocer && !(moving && roof && onGrocerRoof(clearance)) && grocerBlocked(x, z, s, y)) return 'wall'
     const below = shop => !(moving && roof && shop.over(clearance))
     if (shops.some(shop => below(shop) && shop.blocked(x, z, s))) return 'wall'
     if (hasMarket && shopBlocked(x, z, s) && y < baseSurface(x, z) + 5.5) return 'wall'

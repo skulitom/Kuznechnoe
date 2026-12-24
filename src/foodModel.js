@@ -442,7 +442,7 @@ const holds = { glass: .4, pet: .33, milk: .36, tin: .5, tub: .45, gable: .42, b
 
 // What can be seen through its bottle: the glass, the drink, and how much of
 // the light it stops.
-const drinks = {
+export const drinks = {
   buratino: [0xd3dfcb, 0xdd9618, .84], kremsoda: [0xd3dfcb, 0xe3bd55, .72], sayany: [0xcfdcc4, 0xb7a92f, .8], pepsi: [0xd6ddd8, 0x2b1008, .97],
   borjomi: [0x2f8a68, 0x1b6b4c, .72], ess4: [0x2f7548, 0x1c5a34, .74], ess17: [0x2f7548, 0x1c5a34, .74], narzan: [0x34794f, 0x1f5f3b, .74],
   polustrovo: [0xc3dbe2, 0xa9cdd8, .5], istochnik: [0xbad9ea, 0x9ccbe4, .5], nikola: [0xcdb79a, 0x4a220d, .95], ochakovo: [0xcdb79a, 0x522710, .95],

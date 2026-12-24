@@ -302,9 +302,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
   const writeItem = item => item.k ? writeThing(item) : JSON.stringify({ x: item.x, y: item.y, z: item.z })
   function put(item) {
     if (local.size >= capacity) {
-      // The oldest berries, burs and snowballs make room, then food. Nothing
-      // else is swept away.
-      const old = [...local], [stale] = old.find(([, i]) => findIds.includes(i.k) || i.k === 'snowball') ?? old.find(([, i]) => isRest(i.k)) ?? old.find(([, i]) => foodIds.includes(i.k)) ?? []
+      // Broken glass and what is in the bins make room, then the oldest berries, burs and
+      // snowballs, then food. Nothing else is swept away.
+      const old = [...local], [stale] = old.find(([, i]) => i.g) ?? old.find(([, i]) => i.b !== undefined && isRest(i.k)) ?? old.find(([, i]) => findIds.includes(i.k) || i.k === 'snowball') ?? old.find(([, i]) => isRest(i.k)) ?? old.find(([, i]) => foodIds.includes(i.k)) ?? []
       if (!stale) return false
       take(stale, nobody)
     }

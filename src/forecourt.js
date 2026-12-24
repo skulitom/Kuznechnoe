@@ -3,6 +3,7 @@ import { bearing, railPoint, yardPanels, yardCars } from './stationPlan.js'
 import { paving } from './paving.js'
 import { entry, lot, shell, sill } from './grocerPlan.js'
 import { grocer } from './grocer.js'
+import { openBin } from './openBin.js'
 import { roadPoles } from './stationRoadsPlan.js'
 
 const tau = Math.PI * 2
@@ -238,8 +239,7 @@ export function forecourt({
   shop.box(2.737, 0.035, -2.967, 1.81, 0.135, 0.712, 0x989085)
   shop.box(2.724, 2.68, -2.62, 0.17, 0.17, 0.1, metal)
   shop.lamp([2.724, 2.67, -2.8], [2.724, 2.7, -2.99], 0.4)
-  shop.box(3.838, 0.287, -3.139, 0.467, 0.659, 0.455, 0x635447)
-  shop.box(3.838, 0.61, -3.139, 0.525, 0.125, 0.518, 0x27292b)
+  openBin(shop.box, 3.838, -3.139, 0.5, 0.488, -0.04, 0.67, 0x635447, { rim: 0x27292b, edge: 0.11 })
   shop.box(6.219, 2.487, -1.461, 0.494, 0.668, 0.935, 0xe2e1d3)
   for (let j = 0; j < 9; j++) shop.box(6.47, 2.244 + j * 0.061, -1.461, 0.019, 0.023, 0.734, metal)
   const annex = site(-21.27, -55.24, 11.071, -0.032)

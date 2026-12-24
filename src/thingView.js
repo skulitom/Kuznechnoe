@@ -87,7 +87,7 @@ export function thingModel(item, cold = false) {
   box.getCenter(lying.position).negate()
   const whole = new T.Group()
   whole.add(lying)
-  whole.userData = { loose: true, half: size.y / 2, cold, burn: item.k === 'sparklers' ? body.userData.burn : null }
+  whole.userData = { loose: true, half: size.y / 2, long: size.z / 2, aside: size.x / 2, cold, burn: item.k === 'sparklers' ? body.userData.burn : null }
   return whole
 }
 
@@ -95,7 +95,7 @@ export function thingModel(item, cold = false) {
 // on their sticks, as they always have.
 export function thingView(scene, reduced) {
   const objects = new Map(), spare = new Map(), at = { x: 0, y: 0, z: 0, rest: 0 }, ahead = {}, nose = new T.Quaternion(), euler = new T.Euler(0, 0, 0, 'YXZ')
-  const lie = new T.Quaternion(), tumble = new T.Quaternion(), axis = new T.Vector3(), up = new T.Vector3(0, 1, 0)
+  const lie = new T.Quaternion(), tumble = new T.Quaternion(), axis = new T.Vector3(), up = new T.Vector3(0, 1, 0), side = new T.Vector3(1, 0, 0), front = new T.Vector3(0, 0, 1)
   // Models are kept for the next one of the same kind.
   const kind = ({ k, n, r, t }) => k === 'sparklers' ? k : [k, n, r, t].join()
   return (items, eye, time, cold = false) => {
@@ -127,20 +127,27 @@ export function thingView(scene, reduced) {
       }
       const { x, y, z } = item, age = item.age ?? 0
       // Not on its way into this player's hands, nor lying far off. From a high roof it may fly there.
-      mesh.visible = !(age - item.asked < .7) && (!eye || age < item.touch || Math.hypot(x - eye.x, z - eye.z) < 120)
+      mesh.visible = !(age - item.asked < .7) && !(item.g && age >= item.crash) && (!eye || age < item.touch || Math.hypot(x - eye.x, z - eye.z) < 120)
       if (!mesh.visible) continue
       if (!item.k) {
         mesh.position.set(x, y + .185, z)
         mesh.rotation.z = .12 * Math.sin(id * 3.7)
         continue
       }
-      const { half, burn } = mesh.userData, { legs = [], touch } = item
+      const { half: flat, long, aside, burn } = mesh.userData, { legs = [], touch } = item
+      // In a bin a bottle stands almost upright among the rest, and something wide lies nearer the middle.
+      const sunk = item.b === undefined ? 0 : T.MathUtils.smoothstep(age, item.time - .14, item.time), end = Math.max(long, aside), across = aside > Math.max(.2, long), inward = across ? 0 : sunk * Math.max(0, Math.min(.07, aside + flat - .06)), tilt = sunk * (end > 1.5 * flat ? Math.acos(Math.min(.8, .045 / end)) : .3 * Math.sin(item.s)), half = flat * Math.cos(tilt) + end * Math.abs(Math.sin(tilt))
       along(item, age, at)
       // In the air the middle is where the path runs. From the ground up it is half
       // the height of the thing itself.
       const down = T.MathUtils.smoothstep(age, touch - .16, touch), lift = item.w ? 0 : (item.lift ?? 0) * T.MathUtils.smoothstep(age, touch - .12, touch)
       mesh.position.set(at.x, at.y + thick + lift + (item.w ? .65 * half - thick : half - thick) * down, at.z)
+      if (inward) {
+        mesh.position.x += inward * Math.cos(item.a)
+        mesh.position.z -= inward * Math.sin(item.a)
+      }
       lie.setFromAxisAngle(up, item.a)
+      if (tilt) lie.multiply(tumble.setFromAxisAngle(across ? front : side, tilt))
       if (item.k === 'myach') {
         // A ball rolls the way it goes, and stops where it was left.
         for (let i = legs.length - 1, a = 0, b = 0; i >= at.leg && !reduced; i--) {

@@ -1,3 +1,4 @@
+import { openBin } from './openBin.js'
 import { Color } from 'three'
 import { addCrown, dandelion } from './treePlacement.js'
 import { kerbLayer } from './kerbstones.js'
@@ -163,7 +164,7 @@ export function molodyozhnayaStreet({ H, V, frame, rod, cable, solid, apron, bou
     rod(hang.local(-1.6, 2.4, 0), hang.local(1.6, 2.4, 0), .038, green)
     for (const u of [-.32, .32]) rod(hang.local(u, 2.4, 0), hang.local(u, .5, .05), .012, 0x6d6f6c)
     hang.box(0, .48, .05, .72, .045, .24, 0x7a6247)
-    frame(bin[0], H(...bin), bin[1], .35).box(0, .32, 0, .74, .72, .74, 0x9b978d)
+    openBin(frame(bin[0], H(...bin), bin[1], .35).box, 0, 0, .74, .74, -.04, .68, 0x9b978d, { thin: .07, edge: .05, deep: .3 })
   }
 
   // Weathered boards on the west side of the sports ground, with gaps between them.

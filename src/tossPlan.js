@@ -4,6 +4,7 @@ import { crackerIds, isCracker } from './crackerPlan.js'
 import { findIds, isFind } from './foragePlan.js'
 import { food, isFood } from './foodPlan.js'
 import { isSkewer } from './firePlan.js'
+import { isGlass } from './glassPlan.js'
 import { puffs } from './dandelion.js'
 import { sparkLife } from './snowPlay.js'
 
@@ -55,9 +56,9 @@ export function writeThing(thing) {
   // Fits in one message however often it bounced.
   return text.length < 410 ? text : write(thing, 10)
 }
-function write({ x, y, z, k, n, r, t, a, s, w, b, by, to, legs }, fine) {
+function write({ x, y, z, k, n, r, t, a, s, w, b, g, by, to, legs }, fine) {
   return JSON.stringify({
-    x: trim(x), y: trim(y), z: trim(z), k, ...(n > 1 && { n }), ...(r !== undefined && { r: trim(r) }), ...(t > 0 && { t: trim(t) }), a: trim(a ?? 0), s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(by !== undefined && { by }), ...(to !== undefined && { to }),
+    x: trim(x), y: trim(y), z: trim(z), k, ...(n > 1 && { n }), ...(r !== undefined && { r: trim(r) }), ...(t > 0 && { t: trim(t) }), a: trim(a ?? 0), s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(g && { g }), ...(by !== undefined && { by }), ...(to !== undefined && { to }),
     ...(legs?.length && { legs: legs.map(leg => leg.map((v, i) => i === (leg.length === 5 ? 3 : 6) ? Math.round(v * 1000) / 1000 : Math.round(v * fine) / fine)) }),
   })
 }
@@ -65,9 +66,9 @@ export function readThing(raw) {
   let p
   try { p = JSON.parse(raw) } catch { return }
   if (!p || typeof p !== 'object') return
-  const { x, y, z, k, n = 1, r, t: toast, a = 0, s, w, b, by, to, legs = [] } = p, inside = (v, low, high) => Number.isFinite(v) && v >= low && v <= high
+  const { x, y, z, k, n = 1, r, t: toast, a = 0, s, w, b, g, by, to, legs = [] } = p, inside = (v, low, high) => Number.isFinite(v) && v >= low && v <= high
   if (!isThing(k) || !inside(x, bounds.west, bounds.east) || !inside(z, bounds.north, bounds.south) || !inside(y, -50, 300) || !inside(a, -7, 7) ||
-      !Number.isInteger(n) || !inside(n, 1, 3) || !Number.isSafeInteger(s) || s < 0 || (by !== undefined && !inside(by, 0, 9)) || (to !== undefined && ![0, 1, 2, 3].includes(to)) || (b !== undefined && !(Number.isInteger(b) && inside(b, 0, 400))) ||
+      !Number.isInteger(n) || !inside(n, 1, 3) || !Number.isSafeInteger(s) || s < 0 || (by !== undefined && !inside(by, 0, 9)) || (to !== undefined && ![0, 1, 2, 3].includes(to)) || (b !== undefined && !(Number.isInteger(b) && inside(b, 0, 400))) || (g !== undefined && !(isGlass(k) && Number.isInteger(g) && inside(g, 1, maxLegs))) ||
       !Array.isArray(legs) || legs.length > maxLegs || (toast !== undefined && !(isSkewer(k) && inside(toast, 0, 1)))) return
   const rest = most(k), whole = k !== 'sparklers'
   if (rest ? !inside(r, isFood(k) ? 1 : 0, rest) || (whole && !Number.isInteger(r)) : r !== undefined) return
@@ -80,6 +81,8 @@ export function readThing(raw) {
   }
   if (time > 24) return
   return { x, y, z, k, n, ...(r !== undefined && { r }), ...(toast && { t: toast }), a, s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(by !== undefined && { by }), ...(to !== undefined && { to }), ...(legs.length && { legs }), time,
+    // Glass breaks at the end of so many legs, and the pieces drop down from there.
+    ...(g && { g, crash: legs.slice(0, g).reduce((sum, leg) => sum + spanOf(leg), 0) }),
     // The moment it first touches something.
     touch: legs.length > 1 && legs[0].length !== 5 ? legs[0][6] : time }
 }
