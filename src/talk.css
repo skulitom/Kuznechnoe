@@ -230,14 +230,23 @@
     text-align: center;
   }
 }
-/* While the list is open, what the game says hangs below it, or beside it on a low screen. */
+/* While the list is open it covers the way to a goal, and what the game says hangs below it, or beside it on a low screen. */
+#app:has(#talkPanel:not([hidden])) #goal {
+  display: none;
+}
 @media (max-width: 900px) and (min-height: 521px) {
-  #app[data-mode='walk']:has(#talkPanel:not([hidden])) #status {
+  #app[data-mode='walk']:has(#walkFriend:not([hidden])):has(#talkPanel:not([hidden])) #status {
     top: calc(max(14px, env(safe-area-inset-top)) + 294px);
   }
 }
+@media (max-width: 600px) and (orientation: portrait) {
+  #app[data-mode='walk']:has(#walkFriend:not([hidden])):has(#talkPanel:not([hidden])) #status {
+    left: calc(50% - 32px);
+    max-width: calc(100vw - 2 * var(--gutter) - 64px);
+  }
+}
 @media (max-height: 520px) {
-  #app[data-mode='walk']:has(#talkPanel:not([hidden])) #status {
+  #app[data-mode='walk']:has(#walkFriend:not([hidden])):has(#talkPanel:not([hidden])) #status {
     left: calc(50% + 150px);
     max-width: calc(100vw - 460px);
   }
