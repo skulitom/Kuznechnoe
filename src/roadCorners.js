@@ -1,7 +1,7 @@
 import { packedCorner, snowNoise } from './junctionSnow.js'
 import * as T from 'three'
 import { drape } from './paving.js'
-import { asphaltWear, townAsphalt } from './roadSurface.js'
+import { asphaltWear, coatHalf, townAsphalt } from './roadSurface.js'
 import { courtWinter } from './courtWinter.js'
 import { forkWear } from './gagarinaFork.js'
 import { looseGround } from './grit.js'
@@ -19,20 +19,26 @@ function sweep(a, b) {
 // between each pair of arms. Find the circle that touches both of their edges.
 export function roadCorners(nodes, paved = () => false, beside = () => []) {
   const found = []
-  for (const { x, z, arms: all } of nodes) {
-    const arms = all.filter(arm => arm.surface === 'asphalt')
+  for (const { x, z, arms: all, end } of nodes) {
+    // A crossing that is mapped from kerb to kerb has no mouth.
+    const arms = all.filter(arm => arm.surface === 'asphalt' && !(arm.width < 2.4 && all.some(road => road.surface === 'asphalt' &&
+      road.width > 2 * arm.width && arm.run * Math.abs(arm.dx * road.dz - arm.dz * road.dx) < road.width / 2 + .8)))
     if (arms.length < 2) continue
     const order = arms.map(arm => ({ arm, angle: atan2(arm.dz, arm.dx) })).sort((p, q) => p.angle - q.angle)
     const arcs = []
+    let notch = false
     for (let i = 0; i < order.length; i++) {
       const { arm: a, angle } = order[i], { arm: b, angle: next } = order[(i + 1) % order.length]
       const turn = (next - angle + 2 * PI) % (2 * PI)
+      // Two square ends that meet at an angle leave a wedge of grass on the outside.
+      const out = angle + turn / 2, rim = coatHalf(a) - .3
+      if (end && turn > PI + .03 && !paved(x + rim * cos(out), z + rim * sin(out))) notch = true
       if (turn < .3 || turn > 2.8) continue
       // Outward normals of the two facing edges.
       const nx = -a.dz, nz = a.dx, mx = b.dz, mz = -b.dx
       const det = nx * mz - nz * mx
       const centre = r => {
-        const p = a.width / 2 + r, q = b.width / 2 + r
+        const p = coatHalf(a) + r, q = coatHalf(b) + r
         return [(p * mz - q * nz) / det, (q * nx - p * mx) / det]
       }
       let r = sweep(a, b) * (turn > 1.9 ? 1.7 : 1), at, reach
@@ -48,7 +54,7 @@ export function roadCorners(nodes, paved = () => false, beside = () => []) {
       // Leave out the verge, or the whole corner, where a yard covers it.
       let covered = 0
       for (let k = -2; k <= 2; k++) {
-        const w = k * .21 * (PI - turn), c = cos(w) * (r - .4), s = sin(w) * (r - .4)
+        const w = k * .24 * (PI - turn), c = cos(w) * (r - .4), s = sin(w) * (r - .4)
         if (paved(x + at[0] + bx * c - bz * s, z + at[1] + bz * c + bx * s)) covered++
       }
       if (covered < 5)
@@ -60,15 +66,16 @@ export function roadCorners(nodes, paved = () => false, beside = () => []) {
       let step = 0
       for (const other of arms) {
         if (arm.dx * other.dx + arm.dz * other.dz > -.9) continue
-        step = max(step, (other.width - arm.width) / 2)
+        step = max(step, coatHalf(other) - coatHalf(arm))
       }
       return step < .12 || step > 2.4 ? 0 : step
     })
-    if (!arcs.length && !blend && !grow.some(Boolean)) continue
+    const whole = arcs.length || blend || grow.some(Boolean)
+    if (!whole && !notch) continue
     const core = max(...arms.map((arm, i) => max(arm.width / 2 + .6, 4 * grow[i])), ...arcs.map(arc => arc.reach + .3))
     // Another strip may end inside this junction without sharing its point.
     const height = max(...arms.map(arm => arm.height), ...beside({ x, z, arms }, 1).map(arm => arm.height))
-    found.push({ x, z, arms, grow, arcs, core, radius: core + 2.4, height })
+    found.push({ x, z, arms, grow, arcs, whole, core, radius: core + (whole ? 2.4 : .6), height })
   }
   return found
 }
@@ -111,12 +118,12 @@ export function cornerSurface(corners, { scene, H, Batch, assets, season }) {
   const columns = 1 + max(...corners.map(c => 2 * (c.arms.length + c.arcs.length)))
   const rows = new Float32Array(columns * corners.length * 4)
   const ground = new Batch()
-  corners.forEach(({ x, z, arms, grow, arcs, core, radius, height }, i) => {
+  corners.forEach(({ x, z, arms, grow, arcs, whole, core, radius, height }, i) => {
     const row = i * columns * 4
-    rows.set([arms.length, arcs.length, core, radius], row)
+    rows.set([arms.length, whole ? arcs.length : -1, core, radius], row)
     arms.forEach((arm, j) => {
       const { r, g, b } = new T.Color(arm.tone)
-      rows.set([arm.dx, arm.dz, arm.run, arm.width / 2, r, g, b, grow[j] + 10 * arm.station], row + 4 + 8 * j)
+      rows.set([arm.dx, arm.dz, arm.run, coatHalf(arm), r, g, b, grow[j] + 10 * arm.station], row + 4 + 8 * j)
     })
     arcs.forEach((arc, j) => rows.set([arc.x, arc.z, arc.r, arc.open, arc.bx, arc.bz, arc.covered ? 1 : 0, 0], row + 4 + 8 * (arms.length + j)))
     const point = (a, b) => [x + a, z + b, a, b]
@@ -146,9 +153,9 @@ const turning = `
   vec4 node = texelFetch(corners, ivec2(0, row), 0);
   float from = length(q);
   if (from > node.w) discard;
-  float edge = -100., bend = 0.;
+  float edge = -100., bend = 0., ahead = -100., shoulder = 0.;
   vec4 tone = vec4(0.);
-  float mixed = 0., rolled = 0., bare = 0.;
+  float mixed = 0., rolled = 0., cracked = 0., bare = 0.;
   int arms = int(node.x);
   for (int i = 0; i < arms; i++) {
     vec4 arm = texelFetch(corners, ivec2(1 + 2*i, row), 0);
@@ -162,12 +169,17 @@ const turning = `
       d += taper;
     }
     edge = max(edge, d);
+    ahead = max(ahead, dot(q, arm.xy));
     // Approaches in slightly different asphalt melt into one another.
     float weight = exp2(1.7 * clamp(d, -9., 3.));
     tone += weight * vec4(stuff.rgb, 1.);
-    mixed += weight * min(station, 1.);
+    mixed += weight * step(.5, station) * step(station, 1.5);
     rolled += weight * step(1.5, station);
+    cracked += weight * step(2.5, station);
+    // A road has a loose shoulder and a paved walk hardly any.
+    shoulder += weight * (arm.w < 1.15 ? .06 : station > .5 ? .15 * arm.w : .4);
   }
+  bend = max(bend, (1. - smoothstep(-.02, .12, ahead)) * smoothstep(-.8, -.5, edge));
   for (int i = 0; i < int(node.y); i++) {
     vec4 arc = texelFetch(corners, ivec2(1 + 2*(arms + i), row), 0);
     vec2 way = texelFetch(corners, ivec2(2 + 2*(arms + i), row), 0).xy;
@@ -175,6 +187,8 @@ const turning = `
     vec2 v = q - arc.xy;
     float d = length(v);
     if (d > arc.z / arc.w + .8) continue;
+    // It ends at the middle of both arms, or it would show behind a narrow walk.
+    if (dot(q, way) * arc.w + abs(q.x * way.y - q.y * way.x) * sqrt(1. - arc.w * arc.w) > 0.) continue;
     float within = smoothstep(arc.w - .035, arc.w + .012, dot(v, way) / max(d, .001));
     edge = max(edge, mix(-100., d - arc.z, step(.001, within)));
     bend = max(bend, within * smoothstep(-.75, -.4, d - arc.z));
@@ -185,6 +199,8 @@ const turning = `
   diffuseColor.rgb = tone.rgb / tone.w * worn * worn * 1.45;
   mixed /= tone.w;
   rolled /= tone.w;
+  cracked /= tone.w;
+  shoulder /= tone.w;
   {
     #define vRoadSize vec2(0.)
     ${asphaltWear}
@@ -199,7 +215,7 @@ const turning = `
     float fine = texture2D(aggregate, p * 1.26).g - .266;
     float stones = texture2D(aggregate, p * .57).g - .266;
     float wash = texture2D(aggregate, p * .185).g - .266;
-    float rim = edge + .52 + .62 * stones + .51 * fine + .96 * wash;
+    float rim = edge + shoulder + (.62 * stones + .51 * fine + .96 * wash) * min(1., 2.5 * shoulder);
     vec3 loose = mix(vec3(.186,.155,.119), vec3(.333,.283,.22), smoothstep(-.08,.1,wash + .52 * stones))
       * clamp(1. + .2 * fine + .6 * stones, .55, 1.45) * (.8 + .2 * smoothstep(0.,.28,rim));
     float paved = smoothstep(-.07, .0, border);
@@ -218,15 +234,15 @@ const turning = `
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(chipped, vec3(.298,.253,.207), dust * .6), mixed * paved);
     }
     if (rolled > .01) {
+      // The tone is that of the whole coat, not of the stones in it.
       float chips = texture2D(aggregate, p * .43).g, silty = texture2D(map, p * .37).g;
-      // A bluish tone is the newer grey coat on the road through the town.
-      float fresh = smoothstep(1.02, 1.1, tone.b / tone.r);
-      vec3 coat = mix(vec3(.318,.311,.3) * (.86 + .3 * chips + .22 * silty), vec3(.232,.249,.272) * (.83 + .3 * chips + .22 * silty), fresh);
-      diffuseColor.rgb = mix(diffuseColor.rgb, coat, mix(.85, .93, fresh) * rolled * paved * (1. - .6 * dust));
+      vec3 coat = tone.rgb / tone.w * (.84 + .3 * chips + .22 * silty) * mix(1., 1.3 * worn * worn, .6 * cracked);
+      diffuseColor.rgb = mix(diffuseColor.rgb, coat, .92 * rolled * paved * (1. - .6 * dust));
     }
     // Away from the corners the strips keep their own edges.
-    float inside = smoothstep(.12, .75, edge + .3 * grain);
-    float cover = mix(inside, max(paved, smoothstep(.0, .14, rim) * (1. - bare)), bend);
+    float inside = node.y < 0. ? 0. : smoothstep(.12, .75, edge + .3 * grain);
+    // Beside an old coat it gives way to the pale shoulder that this has already.
+    float cover = mix(inside, max(paved, smoothstep(.0, .14, rim) * (1. - max(bare, rolled))), bend);
     cover *= 1. - smoothstep(node.z, node.w, from + 1.7 * grain + 1.1 * bed);
     if (cover < .004) discard;
     diffuseColor.a *= cover;

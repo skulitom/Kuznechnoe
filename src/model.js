@@ -465,8 +465,11 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       // A paved walk is narrow enough for the gravel to spread over its end.
       const kind = surface === 'asphalt' ? (nominal < 2.4 ? undefined : 'hard') : surface && 'soft'
       dy = pavementLevel(points, width, dy, kind)
-      // The third kind of asphalt is the smooth old coat of the southern road.
-      if (surface && nominal <= 9) paths.add(sections, nominal, dy, surface, ...color === smoothTar ? [0x8d8b88, 2] : color === wornTar ? [0x7d7770, 2] : color === freshTar ? [0x7b7f83, 2] : [color, +(batch !== asphalt)])
+      // The third and fourth kinds of asphalt are rolled coats, smooth and cracked.
+      // Their joints are drawn in the colour that the strip comes out in.
+      const coat = batch === northRoad ? color === freshTar ? [0x82868a, 2] : color === smoothTar || color === wornTar ? [0x91908d, 2] : [0x8c8a87, 3] :
+        [color, batch === asphalt ? 0 : batch === turnoff ? .85 : 1]
+      if (surface && nominal <= 9) paths.add(sections, nominal, dy, surface, ...coat)
       if (surface) edges.strip(sections, width, dy, surface)
     }
     let prev,
@@ -1400,7 +1403,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   if (hasOutskirts) outskirtWoods({ H, plants, clear: (x, z, margin) => !roadLookup.blocked(x, z, null, margin) && !onShkolnayaPlots(x, z) && !onShkolnayaFloor(x, z, margin) && !onBackyard(x, z, margin) && !onAlmazPlots(x, z) && !onAlmazFloor(x, z, margin) && !onGardenStreets(x, z) && !onGardenFloor(x, z, margin) && (z < oldSouth || x < 1740 || H(x, z) > lakeLevel + .14) })
   walks.draw({ scene, H, Batch, assets, season })
   await breathe()
-  const joins = paths.junctions(edges.paved)
+  const joins = paths.junctions(edges.paved, edges.yard)
   trimJunctions(joins, plants)
   const corners = roadCorners(paths.nodes.values(), edges.paved, paths.beside)
   trimCorners(corners, plants)
