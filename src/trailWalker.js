@@ -259,6 +259,21 @@ export function trailWalker(reduced = false, own = false, coat) {
     arm.quaternion.setFromRotationMatrix(basis.makeBasis(x.crossVectors(y, z), y, z))
     fore.rotation.set(Math.PI - Math.acos(T.MathUtils.clamp((upperArm ** 2 + foreArm ** 2 - d * d) / (2 * upperArm * foreArm), -1, 1)), 0, 0)
   }
+  // The same for a leg in the frame of the hips. A knee folds the other way.
+  const thigh = .425, calf = .395
+  function stepOn({ leg, shin, foot }, to, pole, sole) {
+    way.subVectors(to, leg.position)
+    const d = T.MathUtils.clamp(way.length(), .2, thigh + calf - .004)
+    way.normalize()
+    const along = (thigh ** 2 - calf ** 2 + d * d) / (2 * d), off = Math.sqrt(Math.max(0, thigh ** 2 - along ** 2))
+    bow.copy(pole).addScaledVector(way, -pole.dot(way)).normalize()
+    const [x, y, z] = axes
+    y.copy(way).multiplyScalar(-along).addScaledVector(bow, -off).normalize()
+    z.copy(way).addScaledVector(y, -way.dot(y)).normalize()
+    leg.quaternion.setFromRotationMatrix(basis.makeBasis(x.crossVectors(y, z), y, z))
+    shin.rotation.set(Math.acos(T.MathUtils.clamp((thigh ** 2 + calf ** 2 - d * d) / (2 * thigh * calf), -1, 1)) - Math.PI, 0, 0)
+    foot.quaternion.copy(leg.quaternion).multiply(shin.quaternion).invert().multiply(sole)
+  }
   // Fix a hand to the end of the forearm, turned as asked in the chest's frame.
   const turn = new T.Quaternion(), tip = new T.Vector3()
   function attach({ arm, fore }, hand, want, wrist) {
@@ -654,6 +669,59 @@ export function trailWalker(reduced = false, own = false, coat) {
       reachFor(limb, target, aside.set(limb.side * .7, -1, .15))
     }
   }
+  // Hands and boots on the holds they have been told to be on. The body goes along smoothly, and a
+  // hand or a boot that has a new hold swings over to it.
+  const holds = Array.from({ length: 4 }, () => ({ from: new T.Vector3(), to: new T.Vector3(), at: new T.Vector3(), t: 1 }))
+  const local = holds.map(() => new T.Vector3()), joint = new T.Vector3(), shift = new T.Vector3()
+  const sole = new T.Quaternion(), splay = new T.Euler(0, 0, 0, 'YXZ'), passing = .2
+  function onHolds(p, dt, still) {
+    const [wall, ...cm] = p.grip, nx = Math.sin(wall), nz = Math.cos(wall)
+    freshen(root)
+    holds.forEach((h, i) => {
+      spot.set(p.x + cm[3 * i] / 100, p.y + cm[3 * i + 1] / 100, p.z + cm[3 * i + 2] / 100)
+      if (still || !previous?.grip) {
+        h.from.copy(spot)
+        h.to.copy(spot)
+        h.t = 1
+      } else if (h.to.distanceTo(spot) > .03) {
+        h.from.copy(h.at)
+        h.to.copy(spot)
+        h.t = 0
+      }
+      h.t = Math.min(1, h.t + dt / passing)
+      const e = h.t * h.t * (3 - 2 * h.t), off = .1 * Math.sin(Math.PI * h.t)
+      h.at.lerpVectors(h.from, h.to, e)
+      local[i].set(h.at.x + nx * off, h.at.y, h.at.z + nz * off)
+      root.worldToLocal(local[i])
+    })
+    const [lh, rh, lf, rf] = local
+    // Lean with the wall.
+    const tilt = T.MathUtils.clamp(Math.atan2(lf.z + rf.z - lh.z - rh.z, Math.max(.6, lh.y + rh.y - lf.y - rf.y)), -.35, .8)
+    chest.rotation.x = -.8 * tilt
+    hips.rotation.x = 0
+    hips.position.set(0, .9, 0)
+    chest.position.set(0, 0, 0)
+    // The arms of the figure are shorter than those of the climber, so the body follows the hands.
+    for (let pass = 0; pass < 4; pass++) limbs.forEach(({ side }, i) => {
+      joint.set(side * .235, .499, 0).applyAxisAngle(across, chest.rotation.x).add(hips.position)
+      shift.copy(local[i]).sub(joint)
+      // The palm, and not the wrist, lies on the rock.
+      const over = shift.length() - (upperArm + foreArm + .03)
+      if (over > 0 && holds[i].t > .5) hips.position.addScaledVector(shift.normalize(), .7 * over)
+    })
+    limbs.forEach((limb, i) => {
+      joint.copy(local[i]).sub(hips.position).applyAxisAngle(across, -chest.rotation.x)
+      joint.z += .05
+      reachFor(limb, joint, aside.set(limb.side * .55, -1, .3))
+      // The toes stand on the hold, the heel hangs out a little.
+      sole.setFromEuler(splay.set(.12, -limb.side * .5, 0))
+      joint.copy(local[2 + i]).sub(hips.position)
+      joint.y += .1
+      joint.z += .15
+      joint.x += limb.side * -.05
+      stepOn(limb, joint, aside.set(limb.side, .35, -.35), sole)
+    })
+  }
   // Critically damped tracking of the latest sample. Integrate two cascaded
   // filters together, without predicting through a wall. They take 20 ms each
   // at 25 Hz, and longer for the fewer samples that come through a server.
@@ -716,10 +784,10 @@ export function trailWalker(reduced = false, own = false, coat) {
     heave += ((grasp ? 1 : 0) - heave) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 9))
     if (heave < .002) heave = 0
     strokes = stoop ? strokes + dt : 0
-    const facing = p.seatYaw ?? p.hang?.[1] ?? (kneels ? Math.atan2(pos.x - pet.x, pos.z - pet.z) : p.yaw)
+    const facing = p.seatYaw ?? p.hang?.[1] ?? p.grip?.[0] ?? (kneels ? Math.atan2(pos.x - pet.x, pos.z - pet.z) : p.yaw)
     yaw += Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw)) * (turned || rides ? 1 : blend)
     // Look around without rotating legs through the backrest.
-    const look = seated || p.hang ? Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) : 0
+    const look = seated || p.hang || p.grip ? Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) : 0
     head.rotation.y += (T.MathUtils.clamp(look, -1.24, 1.24) - head.rotation.y) * blend
     root.rotation.set(0, yaw, 0)
     chest.rotation.z = head.rotation.z = 0
@@ -841,7 +909,7 @@ export function trailWalker(reduced = false, own = false, coat) {
       }
       if (p.climbing) {
         arm.rotation.x = 2.45
-        if (!p.hang) {
+        if (!p.hang && !p.grip) {
           // Hand over hand: one arm reaches for the next hold while the other knee comes up.
           const reach = Math.sin(p.y * 5.6 + (side > 0 ? Math.PI : 0) + 1.7 * (p.x + p.z))
           arm.rotation.x = 2.3 + .4 * reach
@@ -986,6 +1054,7 @@ export function trailWalker(reduced = false, own = false, coat) {
         foot.rotation.x = -.3
       }
     }
+    if (p.grip) onHolds(p, dt, snap || instant || reduced)
     const pointing = !!aim && !wave && !carrying && !p.climbing && pointAt(limbs[1], aim)
     if (p.swimming || p.climbing || rides || p.lying || p.food === rodId || p.lens || heave || stoop) sorely = 0
     else if (p.sore > 1 || sorely) nurse(limbs[0], p, dt, snap || instant || reduced)

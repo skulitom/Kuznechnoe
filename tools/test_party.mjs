@@ -1,0 +1,165 @@
+import { test, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import * as T from 'three'
+
+const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
+globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
+globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+const { position, readPosition, walkParty } = await import('../src/walkParty.js')
+const { readGrip, writeGrip } = await import('../src/gripPlan.js')
+const { cleanName, cleanWords, readName, writeName } = await import('../src/names.js')
+const { rodId } = await import('../src/fishPlan.js')
+const { trailWalker } = await import('../src/trailWalker.js')
+
+// Players in one process, joined by plain objects in place of the network.
+const player = { surface: () => 27.123, climbing: false, onRoof: false }
+const base = { x: 1190.123, z: 66.321, yaw: 1.234, pitch: -.12, crouch: 0, immersion: 0, jump: 0, fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity }
+const hosts = new Map(), walks = []
+function makePeer(id) {
+  const peer = Object.assign(new EventEmitter(), { open: false, destroy() { peer.destroyed = true } })
+  peer.connect = (to, { metadata, serialization }) => {
+    const ends = [0, 1].map(() => Object.assign(new EventEmitter(), { serialization, metadata, open: false }))
+    for (const [i, c] of ends.entries()) {
+      c.send = data => queueMicrotask(() => ends[1 - i].emit('data', data))
+      c.close = () => {
+        if (!c.open) return
+        c.open = false
+        c.emit('close')
+      }
+    }
+    queueMicrotask(() => {
+      hosts.get(to).emit('connection', ends[1])
+      for (const c of ends) c.open = true
+      for (const c of ends) c.emit('open')
+    })
+    return ends[0]
+  }
+  queueMicrotask(() => {
+    hosts.set(id, peer)
+    peer.open = true
+    peer.emit('open')
+  })
+  return peer
+}
+function person(more, hooks = {}) {
+  const s = { ...base, ...more }, me = { s, seen: new Map(), names: new Map(), heard: [] }
+  me.party = walkParty({
+    makePeer, sample: () => position(s, player), receive: (p, first, slot) => me.seen.set(slot, p), removed: slot => me.seen.delete(slot),
+    changed(state, code) {
+      me.state = state
+      me.code = code ?? me.code
+    },
+    named: () => me.name, onNamed: (name, slot) => me.names.set(slot, name), onSay: (words, slot) => me.heard.push([slot, words]), ...hooks,
+  })
+  walks.push(me.party)
+  return me
+}
+const until = async (ready, what) => {
+  for (let i = 0; i < 300; i++) {
+    if (ready()) return
+    await new Promise(done => setTimeout(done, 10))
+  }
+  assert.fail(what ?? String(ready))
+}
+async function group(...people) {
+  people[0].party.start()
+  await until(() => people[0].code, 'the host opens a walk')
+  for (const [i, guest] of people.slice(1).entries()) {
+    guest.party.start(people[0].code)
+    await until(() => people.slice(0, i + 2).every(p => p.seen.size === i + 1), 'everybody sees guest ' + (i + 1))
+  }
+  return people
+}
+after(() => {
+  for (const party of walks) party.leave()
+})
+
+test('guests see what the other guests hold, and not only the host does', async () => {
+  const [host, one, two] = await group(person({ food: 'alenka', foodLeft: 3 }), person({ x: 1192, food: 'buratino', foodLeft: 3, offer: 'clink' }), person({ x: 1194, can: 'sprayRed', spraying: 1.2 }))
+  const hand = p => p && Object.fromEntries(['food', 'left', 'can', 'spray', 'up'].filter(k => p[k] != null).map(k => [k, p[k]]))
+  assert.deepEqual(hand(two.seen.get(1)), { food: 'buratino', left: 3, up: 'clink' })
+  assert.deepEqual(hand(one.seen.get(2)), { can: 'sprayRed', spray: 1.2 })
+  assert.deepEqual(hand(two.seen.get(0)), { food: 'alenka', left: 3 })
+  Object.assign(one.s, { food: rodId, foodLeft: 1, offer: null, line: { stage: 'waiting', out: true, id: null, bend: .2, x: 1197, z: 66 } })
+  one.party.moved(true)
+  await until(() => two.seen.get(1)?.food === rodId)
+  const { line, bend, floatX, floatZ } = two.seen.get(1)
+  assert.deepEqual([line, bend, floatX, floatZ], ['waiting', .2, 1197, 66])
+  // Nothing about them is lost on the way round.
+  for (const more of [{ finds: 'blueberry' }, { cracker: 'petarda' }, { pot: { dish: 'pelmeni', ready: true }, food: null }]) {
+    Object.assign(one.s, { food: null, line: null, ...more })
+    one.party.moved(true)
+    await new Promise(done => setTimeout(done, 60))
+    assert.deepEqual(two.seen.get(1), host.seen.get(1), JSON.stringify(more))
+  }
+})
+
+// Hands on the wall above, boots below, as climb.js has them.
+const wall = { x: 1190.123, y: 31.5, z: 66.321, nx: .6, nz: .8 }
+const limb = (side, up, out) => ({ side, x: wall.x + side * .8 - out * .6, y: wall.y + up, z: wall.z - side * .6 - out * .8 })
+const climb = { ...wall, limbs: [limb(-.24, 1.66, .42), limb(.26, 1.92, .46), limb(-.15, .1, .4), limb(.17, .42, .38)] }
+
+test('friends are told where hands and boots of a climber are', () => {
+  const grip = writeGrip(climb)
+  assert.ok(readGrip(grip))
+  assert.equal(grip.length, 13)
+  const s = { ...base, climb, jump: 4.4, food: 'alenka', foodLeft: 2 }, up = { ...player, climbing: true }
+  const pose = readPosition(JSON.stringify(position(s, up)))
+  assert.deepEqual(pose.grip, grip)
+  assert.equal(pose.y, 31.5)
+  assert.ok(!pose.food, 'the hands are full')
+  // Nonsense is dropped, and the rest of the pose stays.
+  for (const bad of [[0], grip.slice(1), [...grip, 1], [4, ...grip.slice(1)], [0, ...Array(12).fill(1e4)], [0, ...Array(12).fill(.5)], 'grip']) {
+    const read = readPosition(JSON.stringify({ ...position(s, up), grip: bad }))
+    assert.ok(read && !('grip' in read), JSON.stringify(bad))
+  }
+  assert.ok(!('grip' in readPosition(JSON.stringify({ ...position(s, up), climbing: false }))))
+})
+
+test('a climbing friend is drawn with palms and toes on the holds', () => {
+  const figure = trailWalker(true), pose = readPosition(JSON.stringify(position({ ...base, climb, jump: 4.4 }, { ...player, climbing: true })))
+  for (let i = 0; i < 60; i++) figure.update(pose, 1 / 60)
+  figure.root.updateMatrixWorld(true)
+  const at = new T.Vector3(), off = ({ x, y, z }) => at.distanceTo(new T.Vector3(x, y, z))
+  for (const [i, { fist, foot }] of figure.limbs.entries()) {
+    fist.getWorldPosition(at)
+    assert.ok(off(climb.limbs[i]) < .16, `hand ${i} is ${off(climb.limbs[i]).toFixed(2)} m off`)
+    foot.localToWorld(at.set(0, -.1, -.15))
+    assert.ok(off(climb.limbs[2 + i]) < .16, `boot ${i} is ${off(climb.limbs[2 + i]).toFixed(2)} m off`)
+  }
+  // The back is towards whoever stands below.
+  figure.head.getWorldPosition(at)
+  assert.ok(at.y > wall.y + 1.2 && at.y < wall.y + 1.9, at.y)
+})
+
+test('names are short, plain and safe', () => {
+  assert.equal(cleanName('  Аня   Петрова '), 'Аня Петрова')
+  assert.equal(cleanName('<b x=1>Bob</b>'), 'b x1Bobb')
+  assert.equal(cleanName('Žofie O’Neil-Śmith'), 'Žofie O’Neil-Śmi')
+  assert.equal(cleanName('👩‍🚀 & "'), '')
+  assert.equal(cleanName(undefined), '')
+  assert.equal(readName(writeName('Анна')), 'Анна')
+  assert.equal(readName('[]'), '')
+  for (const bad of ['', '{}', '[1]', '["a","b"]', 'Анна']) assert.equal(readName(bad), undefined, bad)
+  assert.equal(cleanWords(' to\u202e  the\ntop '), 'to the top')
+  assert.equal(cleanWords('x'.repeat(500)).length, 120)
+})
+
+test('everybody learns the names, late joiners too, and words reach the whole group', async () => {
+  const people = [person({}), person({ x: 1192 }), person({ x: 1194 })], [host, one, two] = people
+  host.name = 'Оля'
+  one.name = 'Bob'
+  await group(...people)
+  await until(() => two.names.get(1) === 'Bob' && two.names.get(0) === 'Оля' && one.names.get(0) === 'Оля' && host.names.get(1) === 'Bob')
+  two.name = 'Лёша'
+  two.party.moved(true)
+  await until(() => host.names.get(2) === 'Лёша' && one.names.get(2) === 'Лёша')
+  one.party.say('Сюда!')
+  await until(() => host.heard.length && two.heard.length)
+  assert.deepEqual([host.heard, two.heard, one.heard], [[[1, 'Сюда!']], [[1, 'Сюда!']], []])
+  // Nobody can flood the others.
+  for (let i = 0; i < 20; i++) one.party.say('a' + i)
+  await new Promise(done => setTimeout(done, 80))
+  assert.ok(two.heard.length <= 5, two.heard.length)
+})

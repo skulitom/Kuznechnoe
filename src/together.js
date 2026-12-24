@@ -14,6 +14,8 @@ import { newestPage, page } from './pageVersion.js'
 import './together.css'
 
 const el = (id) => document.getElementById(id)
+// Hanging, climbing and cooking come as lists and objects, new ones with every pose.
+const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b)
 
 // The first use of WebRTC holds a page up for seconds in some browsers, and
 // loading PeerJS already counts. A page opened from an invite does that while
@@ -312,7 +314,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       const index = others.findIndex(o => o.slot === slot)
       const old = others[index]
       const current = { ...p, slot, planted: standing.get(slot), burs: clothes.get(slot)?.length || 0 }
-      if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => current[k] !== old[k])) {
+      if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => !same(current[k], old[k]))) {
         // Keep arrival time local. A first step after a pause gets the whole frame.
         const now = performance.now(), gap = now - (entry.steppedAt ?? 0)
         entry.receivedAt = entry.moving > 0 ? now : null
