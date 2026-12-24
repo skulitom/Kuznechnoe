@@ -119,8 +119,9 @@ export const beds = [[-923.2, -2683.4, -.43, 5, 1.2], [-922.4, -2681.6, -.43, 5,
 
 // ----- Fences -----
 export const fences = [
-  // Tall brown sheets all round the red house. The gate to the 3rd Line stands open.
-  { points: [[-919.7, -2705.2], [-927, -2701.2], [-944.3, -2740.6], [-922.4, -2750.4], [-905.5, -2712.9], [-916.7, -2706.8]], kind: 'sheets', high: 1.95, tone: 0x6d4a3a },
+  // Tall brown sheets all round the red house. The gate to the 3rd Line stands open, and a footpath comes in at the far corner.
+  { points: [[-919.7, -2705.2], [-927, -2701.2], [-943.5, -2738.8]], kind: 'sheets', high: 1.95, tone: 0x6d4a3a },
+  { points: [[-943, -2741.2], [-922.4, -2750.4], [-905.5, -2712.9], [-916.7, -2706.8]], kind: 'sheets', high: 1.95, tone: 0x6d4a3a },
   { points: [[-919.7, -2705.2], [-920.4, -2708.2]], kind: 'sheets', high: 1.9, tone: 0x75503f },
   // Posts and wire round No. 27, and old pickets beside No. 3.
   { points: [[-1008.8, -2798.6], [-998.6, -2773.2]], kind: 'wire', high: 1.3, tone: 0x7d7463 },
