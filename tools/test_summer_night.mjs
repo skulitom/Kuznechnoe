@@ -91,6 +91,24 @@ function meadow(more = {}) {
   return { s, worms, run, nearest }
 }
 
+test('a long night walk never loses the glow-worms on the way, nor does the next night', () => {
+  const { s, worms } = meadow()
+  let now = 1.7e9
+  const step = () => {
+    const before = new Map(worms.list.map(w => [w.id, w]))
+    worms.step(s, 1 / 30, [], now)
+    for (const w of worms.list) assert.ok(w.at.every(Number.isFinite) && w.lit >= 0)
+    return before
+  }
+  for (let i = 0; i < 1600; i++) {
+    s.z += 2
+    const before = step()
+    for (const w of worms.list) if (before.has(w.id)) assert.equal(w, before.get(w.id), 'one that is in sight stays the same')
+  }
+  now += 86400
+  step()
+})
+
 test('glow-worms sit in the same places for everybody and in others the next night', () => {
   const found = day => {
     const list = []

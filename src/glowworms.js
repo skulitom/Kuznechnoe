@@ -30,7 +30,10 @@ export function glowworms({ place, ground }) {
   function gather(s, night) {
     const now = `${floor(s.x / glowCell)} ${floor(s.z / glowCell)} ${night}`
     if (now === here) return
-    if (!here.endsWith(` ${night}`)) known.clear()
+    if (!here.endsWith(` ${night}`)) {
+      known.clear()
+      list = []
+    }
     here = now
     const reach = glowReach + glowCell, old = new Map(list.map(w => [w.id, w]))
     list = []
@@ -46,7 +49,11 @@ export function glowworms({ place, ground }) {
       }
       list.push(w)
     }
-    if (known.size > 4000) known.clear()
+    if (known.size > 4000) {
+      known.clear()
+      // Those in sight keep their light and their place.
+      for (const w of list) known.set(w.id, w)
+    }
   }
   // How fast each person has been going of late.
   function paceOf(p, id, dt) {
