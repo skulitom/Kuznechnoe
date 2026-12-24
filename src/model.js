@@ -994,10 +994,11 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     }
     if (line[0][0] === 203 && line[0][1] === 2.2 && w === 3.15) {
       // The bend beside No. 6 has a narrow raised kerb. Stop it where
-      // the path enters and where the drive opens onto the highway.
+      // the path enters and where the drive opens onto the highway,
+      // which it leaves at a sharp angle on one side.
       strip(stationRoad, line, w + 0.21, 0.071, 0xb3ada9, 5.2)
       for (const side of [-1, 1])
-        for (const part of [line.slice(0, 4), line.slice(3, 8)]) {
+        for (const part of [[mix(line[0], line[1], side > 0 ? .15 : .5), ...line.slice(1, 4)], line.slice(3, 8)]) {
           strip(roads, part, 0.19, 0.086, 0x7a756d, 3.75, side * (w / 2 + 0.064))
           strip(roads, part, 0.135, 0.119, 0xc7c1b7, 3.75, side * (w / 2 + 0.073))
         }

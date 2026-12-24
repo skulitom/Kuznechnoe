@@ -29,12 +29,12 @@ for (const [from, to] of [[48, 102.5], [105.5, 117], [125, 137.5], [140.5, 147],
 
 // South of the road the yard drive of No. 9 is asphalt up to a kerbed island. Where people
 // cross to the kindergarten the island is open.
-export const opening = [118.4, 123.5]
+export const opening = [118.7, 123.5]
 export const islandDeep = 6.9
 const edge = half + .32
 export const kerbs = [
-  [[86.6, edge], [86.2, 4.6], [86.4, islandDeep], ...run(90, 117, islandDeep), [118, 6.4], [118.3, 5], [118.1, edge]],
-  [[123.9, edge], [123.6, 4.8], [123.8, islandDeep], ...run(127, 144, islandDeep), [146, 6.2], [147, 4.6]],
+  [[86.6, edge], [86.2, 4.6], [86.4, islandDeep], ...run(90, 117, islandDeep), [118, 6.4], [118.5, 5], [118.65, edge]],
+  [[123.55, edge], [123.55, 4.8], [123.8, islandDeep], ...run(127, 144, islandDeep), [146, 6.2], [147, 4.6]],
 ]
 // The long broken edge by the market has no kerb, only a gutter with standing water. By No. 7
 // the ground is bare. All of these are on the south side: [from, to].

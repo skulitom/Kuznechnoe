@@ -5,6 +5,7 @@ import { hasKerb } from './yubileynayaPlan.js'
 import * as T from 'three'
 import { railPoint, datum, deck, bearing, nameBoards, yardFrames } from './stationPlan.js'
 import { paving } from './paving.js'
+import { roadIndex } from './roads.js'
 
 // Approximate details on the four town streets. Distances follow each
 // centreline in metres. Signed lateral offsets put inlets by the kerbs.
@@ -219,6 +220,8 @@ export function streetDetails(context) {
   streetIron(context)
   stationBoards(context)
   const [main, width] = roads.find(([, , , name]) => name === 'Юбилейная улица')
+  // The kerb stops where the rounded corner of a side road begins, and right beside a walk.
+  const shared = new Set(main.map(String)), corners = roadIndex(roads.filter(([line, wide]) => line !== main && wide >= 3.4 && line.some(p => shared.has(String(p)))))
   // Individual kerbstones follow the grade at BOTH ends, including the
   // long descent from the square. Keep the gaps at every intersecting path.
   const kerb = (x, z, angle, offset, len) => {
@@ -242,7 +245,7 @@ export function streetDetails(context) {
         if ((side === 1 && x > 1453 && z > -86) || !hasKerb(p.x, p.z)) continue
         const [u, w] = planCoordinates(club, p.x, p.z)
         if (w < 49 && u > opening[0] - 0.36 && u < opening[1] + 0.36) continue
-        if (roadLookup.blocked(p.x, p.z, main, 1.1)) continue
+        if (roadLookup.blocked(p.x, p.z, main, 1.1) || corners.blocked(p.x, p.z, null, 2.3)) continue
         if (p.x > 1281 && p.x < 1322 && walks.some((path) => path.contains(p.x, p.z, 0.38))) continue
         const a = edge((j * len) / count + 0.006),
           b = edge(((j + 1) * len) / count - 0.006)
