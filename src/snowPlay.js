@@ -248,7 +248,9 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
         return dx * dx + dz * dz <= hitRadius * hitRadius &&
           y + radius >= p.bottom + p.low * remaining && y - radius <= p.top + p.high * remaining
       })
-      if (blocked || hit) {
+      const man = !blocked && !hit && play.men?.struck(ball, radius)
+      if (man && !ball.remote) play.men.hit(man)
+      if (blocked || hit || man) {
         const burst = { x, y: Math.max(y, Math.min(y + radius, blocked?.y ?? y)), z, born: time, hit: !!hit, mine: !ball.remote }
         if (hit) {
           burst.target = hit.slot
@@ -324,7 +326,9 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
     bursts.push({ x, y, z, born: time, fine: true })
   }
   const kick = () => struck ? snowKick(time - struck.time, struck.side, reduced) : null
-  return {
+  const play = {
+    // Snowmen, which get in the way of a snowball.
+    men: null,
     prints, balls, bursts, puff, step, action, use, clear, ground: player.snowGround, kick,
     marks, lightSparkler, igniteSparkler, releaseSparkler, stowSparkler, takeInHand,
     get markRevision() { return markRevision },
@@ -346,4 +350,5 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
       bursts: bursts.length, hit: bursts.some(b => b.hit), hitYou: !!struck, kick: kick(),
     }),
   }
+  return play
 }

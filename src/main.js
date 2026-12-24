@@ -17,6 +17,7 @@ import { topOf } from './summitPlan.js'
 import { looseRock } from './looseRock.js'
 import { climbPlay, tired } from './climbPlay.js'
 import { climbLog } from './climbLog.js'
+import { snowmanPlay } from './snowmen.js'
 import { footing, softGround } from './footing.js'
 import { treadOf, wetnessOf } from './tread.js'
 import { onRink } from './centralPlan.js'
@@ -165,7 +166,7 @@ import { isRare, rareIds, rareSpots } from './rarePlan.js'
 import { cookPlay } from './cooking.js'
 import { teaPlay } from './teaPlay.js'
 import { recipes } from './cookPlan.js'
-import { food, fromFire, isFood, isRest } from './foodPlan.js'
+import { food, fromFire, isFood, isRest, single } from './foodPlan.js'
 import { isPart } from './partPlan.js'
 import { dryBurs, findOrder, handful, isFind, mouthful } from './foragePlan.js'
 import { Mushroom } from './mushroomIcon.js'
@@ -326,6 +327,7 @@ let player,
   climbs,
   climbing,
   teacher,
+  snowmen,
   points,
   // Keep eating berries while the button is down.
   nibbling = false,
@@ -1720,6 +1722,11 @@ const providers = [
     const what = !s.seat && fort?.target()
     return what && (what.act === 'in' || s.fort.list[what.n].at !== 'home') && { kind: 'fort', what, off: what.off }
   },
+  // A ball of snow at the feet comes before a friend beside it, but not before a raised hand.
+  () => {
+    const what = snowmen?.target()
+    return what?.act === 'roll' && !pals?.target()?.back && { kind: 'lump', what, off: what.off }
+  },
   () => {
     const what = !s.ride && pals?.target()
     return what && { kind: 'pal', what, off: Math.max(0, offBy(ground(what.friend, 1.1)) - .35) }
@@ -1767,6 +1774,10 @@ const providers = [
   // On a bench a step gets you up again, so the hand is free for the pigeons beside it.
   () => s.seat && seeds?.target() && world?.birds.about('pigeon', s, 45) && { kind: 'seeds', what: true, off: 0 },
   () => {
+    const what = snowmen?.target()
+    return what && what.act !== 'start' && { kind: 'lump', what, off: what.off }
+  },
+  () => {
     const what = s.seat || player?.seatAction(friends?.others)
     return what && { kind: 'seat', what, off: roomy }
   },
@@ -1788,6 +1799,11 @@ const providers = [
   },
   () => !s.seat && seeds?.target() && { kind: 'seeds', what: true, off: near },
   () => !s.seat && s.mode === 'walk' && !s.binoculars && s.worn?.length && { kind: 'burs', what: s.worn.length, off: near },
+  // Looking down at the snow with a snowball in the hand, even with a friend standing close by.
+  () => {
+    const what = snowmen?.target()
+    return what?.act === 'start' && { kind: 'lump', what, off: .05 }
+  },
   // Only when there is nothing else to do.
   () => {
     const what = angels?.target()
@@ -1801,11 +1817,16 @@ function offer() {
     const what = fort.target()
     return what && { kind: 'fort', what, off: 0 }
   }
+  // Nor with a big ball of snow in front.
+  if (snowmen?.rolling) {
+    const what = snowmen.target()
+    return what && { kind: 'lump', what, off: 0 }
+  }
   if (s.hang) return { kind: 'bar', what: s.hang }
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds'])
+const handled = new Set(['rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight(), far = Math.min(distance, 1.4)
@@ -1895,6 +1916,11 @@ function interact() {
   else if (kind === 'tape') dirty = !!music.use() || dirty
   else if (kind === 'fort') dirty = !!fort.use(what) || dirty
   else if (kind === 'water') useWater()
+  else if (kind === 'lump') {
+    const act = snowmen.use(what)
+    if (act === 'start') hint('snowman', tr('Идите вперёд: ком растёт на свежем снегу. Шаг назад, и вы его отпустите', 'Walk on: it grows as it rolls over fresh snow. Step back to let go'), 4600, 2)
+    if (act) friends.moved()
+  }
   else if (kind === 'lamp') toggleLamp(s, what.name)
   else if (kind === 'duty') useHouse(s, what)
   else if (kind === 'burs') takeOffBurs()
@@ -2005,7 +2031,7 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = recentOffer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), light = is('lamp'), wet = is('water'), duty = is('duty'), seat = is('seat'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf'), feeding = is('seeds')
+    dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), lump = is('lump'), light = is('lamp'), wet = is('water'), duty = is('duty'), seat = is('seat'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf'), feeding = is('seeds')
   // During a ride nothing covers the view. E still gets up, and on a phone
   // there has to be something to press.
   const gliding = s.ride?.speed > 1.2 && finePointer()
@@ -2015,7 +2041,7 @@ function syncDoor() {
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || tape || build || light || wet || duty || hearth || pal || help || find || tin || load || slippery || soothing || feeding))
+  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || tin || load || slippery || soothing || feeding))
   button.classList.toggle('buy', !!ware)
   const tv = action === 'tv' && world.tv[nearSet()]
   button.classList.toggle('watching', !!tv.on)
@@ -2106,6 +2132,15 @@ function syncDoor() {
         : act === 'lift' ? s.fort.list[n].at === 'home' ? tr('Снять подушку с дивана', 'Take the cushion off') : tr('Взять подушку', 'Take the cushion')
           : piece.at === 'up' ? tr('Поставить', 'Stand it up') : piece.at === 'roof' ? tr('Положить сверху', 'Lay it across') : tr('Положить', 'Lay it down')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(act === 'in' ? Tent : Sofa, 17) + name
+  } else if (lump) {
+    const { act, part, help } = lump, dressed = act === 'wear' || act === 'bare'
+    const name = tr(...dressed ? {
+      arms: [['Вставить руку', 'Add an arm'], ['Вынуть руку', 'Take the arm out']], nose: [['Приделать нос', 'Give it a nose'], ['Снять нос', 'Take the nose off']],
+      eyes: [['Сделать глаза', 'Give it eyes'], ['Снять глаза', 'Take the eyes off']], buttons: [['Сделать пуговицы', 'Give it buttons'], ['Снять пуговицы', 'Take the buttons off']],
+      hat: [['Надеть на голову', 'Put it on its head'], ['Снять с головы', 'Take it off its head']],
+    }[part][act === 'wear' ? 0 : 1] : { start: ['Катить ком', 'Roll a big snowball'], roll: help ? ['Помочь катить', 'Help push'] : ['Катить ком', 'Roll it'], drop: ['Отпустить ком', 'Let go of it'],
+      top: ['Поставить сверху', 'Lift it on top'], off: ['Снять верхний ком', 'Take the top one off'], fix: ['Поправить голову', 'Straighten the head'] }[act])
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Snowflake, 17) + name
   } else if (tape) {
     const name = tape.act === 'swap' ? tr('Поставить: ', 'Put on: ') + tr(...cassettes[tape.next].title)
       : tape.act === 'stop' ? tr('Остановить кассету', 'Stop the tape') : tr('Включить кассету', 'Play the tape')
@@ -3340,6 +3375,7 @@ function navigate() {
       const fast = keys.has('shift') || keys.has('swimFast') || keys.has('stickRun') || keys.has('padRun') || keys.has('stride')
       const duck = ctrlHeld() || keys.has('c') || keys.has('padDuck') || keys.has('touchCrouch')
       if (s.hold) [x, z] = heavy.steer(x, z)
+      else if (snowmen.rolling) [x, z] = snowmen.steer(x, z)
       if (s.offer === 'belay') [x, z] = belaying.steer(x, z)
       // Hands need the faces of whatever stands close by.
       world.surfaces.prepareNear(s.x, s.z)
@@ -3353,7 +3389,7 @@ function navigate() {
       }
       // Whoever holds a hand down kneels, and gets up to walk.
       if (helping.step(dt, -z, !!(x || z))) dirty = true
-      if (player.step(dt, x, z, fast && !s.hold, footfall, duck || s.offer === 'hand', friends.others)) {
+      if (player.step(dt, x, z, fast && !s.hold && !snowmen.rolling, footfall, duck || s.offer === 'hand', friends.others)) {
         dirty = true
         friends.moved()
       }
@@ -3407,7 +3443,7 @@ async function start() {
       ropes: (...at) => s.tied ? belaying.knots(...at) : ropes?.knots(...at), ropeBy: (...at) => s.tied ? undefined : ropes?.by(...at),
       belay: { stop: (...at) => belaying.stop(...at), caught: () => belaying.caught(), draws: (...at) => belaying.draws(...at) }, wet: wetnessOf(water), tell: (kind, limb) => climbing?.tell(kind, limb) },
     // Small things meet the car and the cushions as they are drawn.
-    blocked: (x, z, drawn) => !drawn && (!!heavy?.blocks(x, z) || !!fort?.blocks(x, z)) || !!world?.animals.blocks(x, z) })
+    blocked: (x, z, drawn) => !drawn && (!!heavy?.blocks(x, z) || !!fort?.blocks(x, z) || !!snowmen?.blocks(x, z)) || !!world?.animals.blocks(x, z) })
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
     if (muted !== undefined && !menuOpen())
@@ -3539,8 +3575,10 @@ async function start() {
   treads = sandPrints(s, player, (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)))
   sledding = sledPlay({ s, player, reduced, indoors, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, underfoot: (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)),
     sound: ambience.forage, puff: snow.puff, splash })
+  // Untouched snow, on land and on the lakes.
+  const deepSnow = (x, z) => !indoors(x, z) && (player.waterAt(x, z) ? bareIce(x, z) : !onRink(x, z) && softGround(underfoot({ x, z, season: s.season }, false, player.stand(x, z)), s.season))
   angels = angelPlay({ s, player, reduced, friends: () => friends?.others ?? [], fires: campfire.around, guest: () => !!friends && !friends.schedulesBlasts,
-    soft: (x, z) => !indoors(x, z) && (player.waterAt(x, z) ? bareIce(x, z) : !onRink(x, z) && softGround(underfoot({ x, z, season: s.season }, false, player.stand(x, z)), s.season)),
+    soft: deepSnow,
     send: text => friends.tellAngel(text), ask: text => friends.askAngel(text), empty: () => putInHand(null), sound: ambience.forage, puff: snow.puff })
   ropes = ropePlay({ s, player, trees: world?.nature.trunks, faces: world?.nature.rock.faces, friends: () => friends?.others ?? [], busy: path => belaying?.busy(path), guest: () => !!friends && !friends.schedulesBlasts,
     send: text => friends?.tellRope(text), ask: text => friends.askRope(text), gain: () => bag.buyFood(ropeId),
@@ -3554,6 +3592,31 @@ async function start() {
       tell((name || tr('Кто-то', 'Somebody')) + tr(' · запись в тетради: ', ' signed the notebook: ') + tr(...topOf(top).name), 3600)
       if (readingNotebook() && modal.dataset.top === top) writeNotebook('friend')
     } })
+  snowmen = snowmanPlay({ s, player, offBy, reduced, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
+    soft: deepSnow, open: (x, z) => !indoors(x, z) && (!player.waterAt(x, z) || bareIce(x, z)),
+    send: text => friends?.tellHome('snow ' + text), ask: text => friends.askHome('snow ' + text), empty: () => putInHand(null), moved: () => friends.moved(), sound: ambience.forage, puff: snow.puff,
+    whole: (id, n) => isFind(id) ? s[id] >= n : bag.portions(id) >= n * food(id).portions,
+    fits: id => room(id) && !(single(id) && bag.portions(id)),
+    spend(id, n) {
+      if (id === 'snowball') return void (s.hasSnowball = false)
+      if (isFind(id)) s[id] -= n
+      else bag.eatFood(id, n * food(id).portions)
+      if (!(isFind(id) ? s[id] : bag.portions(id))) putInHand(null)
+      dirty = true
+    },
+    give(id, n) {
+      if (id === 'burs' && !s.burs) s.burDry = true
+      if (isFind(id)) s[id] = Math.min(handful[id], s[id] + n)
+      else bag.buyFood(id, n * food(id).portions)
+      take(id, { [id]: n })
+    },
+    tell(why) {
+      refuse()
+      if (why !== 'full') tell(why === 'heavy' ? tr('Тяжёлый! Поднимите его вдвоём или скатайте ком поменьше', 'Too heavy! Lift it with a friend, or roll a smaller one')
+        : tr('Этот ком больше нижнего. Наверх нужен поменьше', 'This one is bigger than the one below. The top needs a smaller one'), 3200)
+    },
+    done: () => bag.unlock('snowman') })
+  snow.men = snowmen
   s.pack = bag.pack
   finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: rareSpots(today()) })
   tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
@@ -3621,7 +3684,7 @@ async function start() {
     angels: () => angels,
     summits: () => summits,
     tea: () => tea,
-    home: () => ({ tape: music, sofa: fort, water: plumbing }),
+    home: () => ({ tape: music, sofa: fort, water: plumbing, snow: snowmen }),
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
@@ -3762,6 +3825,7 @@ async function start() {
     if (angels.step(dt)) dirty = true
     summits.step(dt)
     climbs.step(dt)
+    if (snowmen.step(dt)) dirty = true
     if (kitchen.step(dt) && s.mode === 'walk') dirty = true
     if (tea.step(dt) && s.mode === 'walk') dirty = true
     if (music.step(dt) && s.mode === 'walk') dirty = true
@@ -3876,7 +3940,7 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying, poppers, loose)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying, poppers, loose, snowmen)
       if (dirty) {
         const cat = syncDoor()
         syncAim(cat)
@@ -3937,6 +4001,7 @@ async function start() {
         music: music.status(),
         fort: fort.status(),
         water: plumbing.status(),
+        snowmen: snowmen.status(),
         campfire: campfire.status(),
         toss: tosses.status(),
         pointing: points.status(),
