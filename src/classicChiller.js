@@ -723,16 +723,15 @@ const snack = (k) => {
         path('M0 -13 C10 -2 8 12 0 14 C-8 12 -10 -2 0 -13 Z', '#1c1a1a', '#c9c2b4', 1.4)
         path('M0 -9 V11', null, '#d9d2c4', 1.4)
       })
-      // Granny in a flowered kerchief.
-      oval(100, 156, 60, 58, '#f6c92f')
-      path('M56 170 C44 104 156 104 144 170 C146 200 54 200 56 170 Z', '#c5281f')
-      for (const [x, y] of [[64, 142], [82, 122], [118, 122], [136, 142], [100, 116]]) oval(x, y, 5, 5, '#ffe9a8')
-      oval(100, 162, 27, 28, '#f1c39c')
-      for (const x of [89, 111]) oval(x, 158, 3, 3.4, '#28405c')
-      path('M86 174 Q100 188 114 174', null, '#a8332c', 3.4)
-      path('M80 150 Q89 144 96 150 M104 150 Q111 144 120 150', null, '#8c6a50', 2.4)
-      say('БАБКИНЫ', 100, 50, 34, '#f6c92f', { font: 'black', width: 180 })
-      say('семечки', 100, 84, 34, 'white', { font: 'script', width: 172 })
+      // A sunflower with a full head of seeds.
+      for (let i = 0; i < 36; i++) at(100, 158, i * Math.PI / 18, () => {
+        const r = i % 2 ? 40 : 45
+        path(`M0 ${-r + 16} C-9 ${-r - 2} -6 ${-r - 14} 0 ${-r - 22} C6 ${-r - 14} 9 ${-r - 2} 0 ${-r + 16} Z`, i % 2 ? '#e79a17' : '#ffcb2e')
+      })
+      oval(100, 158, 33, 33, '#3a2413')
+      for (let i = 0; i < 90; i++) oval(100 + Math.cos(i * 2.4) * 3.3 * Math.sqrt(i), 158 + Math.sin(i * 2.4) * 3.3 * Math.sqrt(i), 1.7, 1.7, i > 60 ? '#8a5a22' : '#6a431c')
+      say('СЕМЕЧКИ', 100, 58, 40, '#ffcb2e', { font: 'black', width: 180 })
+      say('жареные', 100, 86, 24, 'white', { font: 'script', width: 150 })
       sealed()
     },
     polosatik() {

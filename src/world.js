@@ -1135,7 +1135,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
     showCrickets(mode === 'walk' && !at ? crickets.list : [], camera, reduced ? 0 : time)
-    showBirds(mode === 'walk' && !at ? birds.list : [], animals.scraps.length ? [...birds.scraps, ...animals.scraps] : birds.scraps, camera)
+    showBirds(mode === 'walk' && !at ? birds.list : [], animals.scraps.length ? [...birds.scraps, ...animals.scraps] : birds.scraps, camera, mode === 'walk' && !at ? birds.grain : undefined)
     showAnimals(mode === 'walk' && !at ? animals : null, camera, time)
     showGlowworms(mode === 'walk' && !at ? glowworms.list : [], camera, renderer)
     grassVisibility(camera)
