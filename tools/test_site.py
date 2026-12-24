@@ -1338,6 +1338,8 @@ with sync_playwright() as pw:
         assert after.pop("insects")["kinds"], "the switch cleared the air"
         assert before.pop("birds")["kinds"].keys() == after.pop("birds")["kinds"].keys(), "the switch drove the birds away"
         assert before.pop("animals")["kinds"].keys() == after.pop("animals")["kinds"].keys(), "the switch drove the animals away"
+        # Crickets start and stop by the clock.
+        assert before.pop("crickets")["count"] == after.pop("crickets")["count"], "the switch drove the crickets away"
         assert after == before, {k: (before.get(k), v) for k, v in after.items() if v != before.get(k)}
         setting('language')
         assert "heading=232" in p.locator("#compare").get_attribute("href")
