@@ -266,7 +266,7 @@ export function residences({
         }))
       }
       if (school && x === 951 && z === -478.1) {
-        solid.face(face(0, L, bottom, floor + .025), 0x85817a)
+        solid.face(face(0, L, bottom, floor), 0x85817a)
         schoolWing({ L, box, face, bricks, image, eaves, floor, pitch })
         continue
       }
@@ -278,7 +278,7 @@ export function residences({
       // 7 and 8 Gagarina. See tiledBlock.js.
       if (id !== wingId) {
         const plinth = id === house23 ? 0x894733 : 0x85817a
-        pierced(0, L, bottom, floor + 0.025, gaps.filter(g => g.sill < floor).map(g => ({ ...g, top: Infinity })), (...at) => solid.face(face(...at), plinth))
+        pierced(0, L, bottom, floor, gaps.filter(g => g.sill < floor).map(g => ({ ...g, top: Infinity })), (...at) => solid.face(face(...at), plinth))
         if (gaps.length) {
           pierced(0, L, floor, eaves, gaps, (left, right, lo, hi) => {
             const s = repeat * left / L, t = repeat * right / L

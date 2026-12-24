@@ -75,10 +75,10 @@ export function tiledBlock({ scene, surface, Batch }) {
     const { L, box, eaves: top } = data
     const { lay, pick, mark, upright, cheeks, glass, drips } = tools(data)
     const { floor: storey, parapet, seam, attic, holes, address } = endPlan({ ...data, length: L })
-    const size = [mosaicSize, mosaicSize], low = storey(0) + 0.025
+    const size = [mosaicSize, mosaicSize]
     const shade = (a, b) => (0xf6 - pick(a, b, 9)) * 0x10101
     for (const [l, r] of [[0, seam], [seam, L]])
-      for (let n = 0; n < storeys; n++) around(l, r, n ? storey(n) : low, storey(n + 1), holes, (...at) => lay(mosaic, size, shade(l, n), ...at))
+      for (let n = 0; n < storeys; n++) around(l, r, storey(n), storey(n + 1), holes, (...at) => lay(mosaic, size, shade(l, n), ...at))
     const under = [0, ...attic, L]
     for (let i = 1; i < under.length; i++) lay(mosaic, size, shade(under[i], 7), under[i - 1], under[i], parapet, top)
     box(L / 2, storey(0), 0.039, L, 0.045, 0.078, 0x96999b)
