@@ -1199,7 +1199,7 @@ test('each tree sheet is photographed once, and the leafless one waits until it 
     setRenderTarget: next => { target = next }, setClearColor: (colour, alpha) => { renderer.background = [colour, alpha] }, clear() {},
     render() { drawn++; if (target.texture.generateMipmaps) blurred++ },
   }
-  const shapes = Array.from({ length: 11 }, (_, type) => treeShape(type))
+  const shapes = Array.from({ length: 15 }, (_, type) => treeShape(type))
   const views = treeViews({ vertexShader: '', fragmentShader: '', uniforms: {}, shapes, small: true })
   const pictures = bare => forms.reduce((n, form, i) => n + (bare && !form.sheds ? 0 : form.kinds.length * viewsOf(i)), 0)
   assert.equal(views.take(renderer), true)

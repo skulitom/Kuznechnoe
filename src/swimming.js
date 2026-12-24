@@ -28,8 +28,11 @@ export function waterField(lakes) {
         for (let k = band(Math.min(z, endZ) - shallows); k <= last; k++) {
           if (!rows.has(k)) rows.set(k, new Map())
           const row = rows.get(k)
-          if (!row.has(lake)) row.set(lake, [])
-          row.get(lake).push(edge)
+          if (!row.has(lake)) row.set(lake, Object.assign([], { west: Infinity, east: -Infinity }))
+          const edges = row.get(lake)
+          edges.push(edge)
+          edges.west = Math.min(edges.west, x, endX)
+          edges.east = Math.max(edges.east, x, endX)
           for (let j = band(Math.min(x, endX) - shallows); j <= east; j++) banks.add(j * 4096 + k)
         }
       }
@@ -39,6 +42,7 @@ export function waterField(lakes) {
     const row = rows.get(band(z))
     if (!row || marshCrossing(x, z)) return null
     for (const [[level], edges] of row) {
+      if (x < edges.west || x > edges.east) continue
       let inside = false
       let dist2 = shallows * shallows
       for (const e of edges) {

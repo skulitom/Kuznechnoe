@@ -151,6 +151,26 @@ test('walking over a partner or jumping over an unavailable base never gives a l
   }
 })
 
+test('friends step round one another, and squeeze past where there is no room', () => {
+  const friend = { ...base, crouch: 0 }, wall = (x, X) => [`wall ${x}`, [[x, -4], [X, -4], [X, 4], [x, 4]]]
+  for (const [buildings, run] of [[[], false], [[], true], [[wall(-1, -.5), wall(.5, 1)], false]]) {
+    const { state, step } = partners(undefined, 0, buildings)
+    state.z = 2
+    let near = 9, wide = 0
+    for (let i = 0; i < 90; i++) {
+      step(1 / 60, friend, -1)
+      near = Math.min(near, Math.hypot(state.x, state.z))
+      wide = Math.max(wide, Math.abs(state.x))
+    }
+    assert.ok(state.z < -1.5, `still at ${state.z}`)
+    assert.ok(buildings.length ? wide < .09 : near > .48 && wide < .6, `${near} m from the friend, ${wide} m to the side`)
+  }
+  // On a plank they pass through each other rather than fall off.
+  const state = { x: 0, z: 2, yaw: 0, pitch: 0 }, w = walker({ lakes: [], buildings: [] }, state, true, x => Math.abs(x) < .2 ? 1 : 0)
+  for (let i = 0; i < 90; i++) w.step(1 / 60, 0, -1, false, undefined, false, { ...friend, y: 1 })
+  assert.ok(state.z < -1.5 && Math.abs(state.x) < .2, `${state.x}, ${state.z}`)
+})
+
 test('a rider drops smoothly on disconnect or partner movement, with no extra jump', () => {
   for (const lost of [undefined, { ...base, x: 2 }, { ...base, jumping: true }]) {
     const { w, state, mount, step } = partners()
@@ -603,6 +623,7 @@ test('a moving guest reaches peers in one tick and slow links catch up without r
 test('friends of a host whose page is hidden still see each other walk and paint', t => {
   // Only the date goes on. The timer of a hidden page may take a minute.
   t.mock.timers.enable({ apis: ['Date'], now: 1000 })
+  globalThis.document = { hidden: true }
   const peer = new EventEmitter()
   peer.destroy = () => {}
   let ticket, strokes = []
@@ -611,7 +632,10 @@ test('friends of a host whose page is hidden still see each other walk and paint
     changed: (_, pass) => { ticket = pass },
     onPaint: text => strokes.push(text), nextPaint: link => link.id === 2 && strokes.shift(),
   })
-  t.after(() => host.leave())
+  t.after(() => {
+    host.leave()
+    delete globalThis.document
+  })
   host.start()
   peer.emit('open')
   const [a, b] = [connection(), connection()]
@@ -628,8 +652,11 @@ test('friends of a host whose page is hidden still see each other walk and paint
     const last = b.out.findLast(m => m.startsWith('from 1 '))
     assert.ok(i < 2 || i - JSON.parse(last.slice(7)).x <= 1, 'step ' + i)
   }
+  // Several at once, and then they stand still.
+  for (const x of [51, 52, 53]) a.emit('data', JSON.stringify({ ...base, x }))
+  assert.equal(JSON.parse(b.out.findLast(m => m.startsWith('from 1 ')).slice(7)).x, 53)
   assert.ok(b.out.filter(m => m.startsWith('paint ')).length > 20)
-  assert.ok(b.out.filter(m => m.startsWith('from 1 ')).length <= 50, 'nothing goes out twice')
+  assert.ok(b.out.filter(m => m.startsWith('from 1 ')).length <= 53, 'nothing goes out twice')
 })
 
 test('the first step and a shared sky change reach ready links before the next tick', async t => {
@@ -1754,6 +1781,25 @@ test('what was in the air when the host was lost comes back', t => {
   assert.ok(guest.dropRocket({ x: 0, y: 0, z: -1 }))
   c.close()
   assert.deepEqual([returned, rockets], [[78], 1])
+})
+
+test('who leaves over a dead link takes back what nobody caught, and over a live one the host has it', () => {
+  for (const silent of [true, false]) {
+    const peer = new EventEmitter(), c = connection(), returned = []
+    let rockets = 0
+    peer.connect = () => c
+    peer.destroy = () => {}
+    const guest = walkParty({ makePeer: () => peer, changed() {}, receive() {}, sample: () => base, onReturn: item => returned.push(item.s), onPickup: () => rockets++ })
+    guest.start(code)
+    peer.emit('open')
+    c.emit('open')
+    c.emit('data', 'welcome 2')
+    c.emit('data', JSON.stringify(base))
+    assert.ok(guest.toss(thrown) && guest.dropRocket({ x: 0, y: 0, z: -1 }))
+    c.silent = silent
+    guest.leave()
+    assert.deepEqual([returned, rockets], silent ? [[thrown.s], 1] : [[], 0])
+  }
 })
 
 test('a guest sees their own throw at once and gets it back if it was refused', t => {

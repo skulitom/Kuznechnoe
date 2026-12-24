@@ -22,7 +22,7 @@ export function angelPlay({ s, player, soft = () => true, friends = () => [], fi
   // The height of open snow, if that is what is there.
   function snow(x, z) {
     const y = player.snowGround(x, z)
-    if (abs(player.surface(x, z) - y) < .03 && !player.wallAt(x, y + .3, z)) return y
+    if (abs(player.surface(x, z) - y) < .03 && !player.blockedAt(x, z, y + .3)) return y
   }
   const free = () => s.mode === 'walk' && s.season === 3 && s.pitch > .62 && !s.seat && !s.seatMotion && !s.jump && !s.swimming && !s.onShoulders && !s.hold && !s.wave &&
     !s.binoculars && !player.climbing && !player.onRoof && !heldItem(s) && hypot(player.velocity().x, player.velocity().z) < .3

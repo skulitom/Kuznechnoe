@@ -76,6 +76,8 @@ export function sofaCushions(root, make) {
     g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     g.setAttribute('color', new T.Float32BufferAttribute(color, 3))
     const mesh = new T.Mesh(g, material)
+    // What is thrown meets each cushion where it is now.
+    mesh.userData.shifts = true
     root.add(mesh)
     return { g, base: Float32Array.from(position), spans: homes.map((_, i) => [owner.indexOf(i), owner.lastIndexOf(i) + 1]) }
   })

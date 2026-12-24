@@ -111,6 +111,14 @@ test('letting go slides down the face to its foot, and a push forward catches ho
   assert.ok(t < 8 && p.y() < y - 2, `${p.y() - y} in ${t} s`)
   assert.ok(deep < 6, `${deep} frames inside the rock`)
   assert.ok(face(p.s.x, p.s.z) < p.y() + .7, 'outside of the drawn blocks')
+  // The same after a fall from any height, with ledges on the way that the blocks stick out over.
+  for (const c of open.slice(0, 26)) for (const seconds of [1.5, 3, 4.4, 5]) {
+    const f = at(c)
+    climb(f, seconds)
+    f.w.step(1 / 60, 0, 0, false, undefined, true)
+    press(f, 8, 0, 0, () => !!f.s.jump || !!f.w.rock)
+    assert.ok(!inside(f, .62), `${seconds} s up at ${c.x | 0}, ${c.z | 0}`)
+  }
   const q = at(c)
   climb(q, 6)
   const high = q.y()

@@ -273,6 +273,11 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     }
     const moved = hypot(at.x - s.x, at.z - s.z) > .001 || abs(at.y - seat.y) > .001 || abs(wrap(at.yaw - seat.yaw)) > .001
     settle(at)
+    // With its end in a wall there is still room to stand up in the middle.
+    if (player.sled.stops(at.x, at.z, at.y)) {
+      const { x, z } = placeOf(lead)
+      Object.assign(seat.exit, { x, z })
+    }
     // Whoever pulled you may sit down in front, or get up again.
     s.ride.last = owns(p)
     seat.eye = sledEye + (s.ride.last ? over : 0)
@@ -281,7 +286,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   }
 
   // How fast the friends on foot go.
-  const onFoot = () => friends().filter(p => p.seatYaw == null && !p.swimming && !p.climbing).map(p => ({ ...p, pace: walks.get(p.slot)?.pace ?? 0 }))
+  const onFoot = () => friends().filter(p => p.seatYaw == null && !p.swimming && !p.climbing).map(p => ({ ...p, x: (p.told ?? p).x, z: (p.told ?? p).z, pace: walks.get(p.slot)?.pace ?? 0 }))
   function pacing() {
     for (const p of friends()) {
       const w = walks.get(p.slot)

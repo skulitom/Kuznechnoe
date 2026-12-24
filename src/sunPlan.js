@@ -130,8 +130,11 @@ export function swingSunDoors(s, dt, reduced) {
     return reduced ? target : v + Math.sign(target - v) * Math.min(1.94 * dt, Math.abs(target - v))
   }
   const swing = s.sunSwing || 0,
-    lift = s.sunLift || 0
+    lift = s.sunLift || 0,
+    clear = !sunBlocked(s.x, s.z, s, s.sunUpper)
   s.sunSwing = advance(swing, s.sunOpen)
+  // The leaves stop at whoever stands in their way.
+  if (clear && sunBlocked(s.x, s.z, s, s.sunUpper)) s.sunSwing = swing
   s.sunLift = advance(lift, s.sunHatch)
   return swing !== s.sunSwing || lift !== s.sunLift
 }

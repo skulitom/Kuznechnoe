@@ -673,7 +673,7 @@ export function allotments({
       c.stroke()
     }
   })
-  mesh.finish(scene, chain, { alphaTest: 0.24 })
+  mesh.finish(scene, chain, { alphaTest: 0.24, userData: { net: true } })
 
   const film = glass.finish(scene, null, { transparent: true, opacity: 0.69, depthWrite: false })
   film.material.onBeforeCompile = (s) => {

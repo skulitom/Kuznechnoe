@@ -9,6 +9,7 @@ import { fortPlay } from '../src/fortPlay.js'
 import { sofaCushions } from '../src/fortView.js'
 import { batch } from '../src/shopBatch.js'
 import { softShapes } from '../src/flatSoft.js'
+import { cast, surfaces } from '../src/surfaces.js'
 import { spot } from '../src/teaPlan.js'
 
 const floor = spot([0, 0]).y
@@ -200,6 +201,11 @@ test('the cushions are drawn where they are, in one piece and without holes in t
   const show = sofaCushions(root, make), mesh = root.children.find(m => m.geometry), at = mesh.geometry.attributes.position, before = at.array.slice()
   const list = fresh(), fort = { list, shown: i => pose(list, i) }
   show(fort, 0)
+  const scene = new T.Scene().add(root), index = surfaces(scene)
+  while (!index.ready) index.prepare(50)
+  // A ball that comes along the middle of the lounge, half a metre up.
+  const ball = () => cast(index.collect(1, 0, -6, 2, 1, -3), 1.55, 0.5, -3.6, 0, 0, -1, 2)
+  assert.equal(ball(), undefined)
   assert.ok(before.every((v, i) => Math.abs(v - at.array[i]) < 1e-4), 'nothing moves while all are at home')
   apply(list, { act: 'lift', n: 3 }, 0)
   apply(list, { act: 'put', n: 3, piece: up(1.55, 4.5, 2) }, 0)
@@ -212,4 +218,6 @@ test('the cushions are drawn where they are, in one piece and without holes in t
   assert.ok(box.min.y > -0.02 && Math.abs(size.y - long) < 0.03 && Math.abs(size.x - wide) < 0.06 && size.z < 0.24, JSON.stringify(size))
   assert.ok(Math.abs(-(box.min.z + box.max.z) / 2 - 4.5) < 0.06)
   assert.equal(homes.length, 6)
+  const hit = ball()
+  assert.ok(Math.abs(hit.distance - 0.83) < 0.06 && !hit.holds, 'what is thrown meets the cushion where it stands now, and paint does not stay on it')
 })

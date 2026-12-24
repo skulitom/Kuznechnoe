@@ -145,7 +145,7 @@ for (const how of ['closes', 'falls silent']) test(`play moves to the other serv
   if (how === 'closes') net.hive.fail()
   else net.hive.deaf = true
   await until(() => net.emqx.overheard.length > before + 6 && b.way === 'server' && b.road?.server.name === 'broker.emqx.io')
-  within(took, how === 'closes' ? 2000 : 2900)
+  within(took, how === 'closes' ? 1000 : 2900)
   await wait(200)
   net.hive.down = net.hive.deaf = false
   await until(() => b.road?.server.name === 'broker.hivemq.com' && a.road.server.name === 'broker.hivemq.com', 9000)
