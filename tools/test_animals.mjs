@@ -51,6 +51,15 @@ test('each animal keeps its hours and seasons', () => {
   assert.deepEqual(about({ weather: 'thunderstorm', timeOfDay: 'evening' }), [])
   assert.ok(isAbout('elk', { ...fair, weather: 'mist' }) && !hiding({ ...fair, weather: 'mist' }) && hiding(fair))
 })
+test('what stands in the way is looked at only where the land suits an animal', () => {
+  const s = { mode: 'walk', x: 4, z: 4, yaw: 0, ...fair }, east = x => x > 20, asked = []
+  const wild = wildlife({ ground: () => 0, where: east, trees, random: dice(5), now: () => 3 * 864e5 })
+  wild.explore({ open: (x, z) => asked.push(x) && z > 0, level: () => 0 })
+  wild.step(s, 1 / 30, [], 1000)
+  assert.ok(asked.length > 3 && asked.every(east), asked.join())
+  const wildlings = wild.list.filter(c => c.kind !== 'cow')
+  assert.ok(wildlings.length && wildlings.every(({ home }) => east(home.x) && home.z > 0))
+})
 test('they like food that can be had here', () => {
   for (const kind of ['squirrel', 'hedgehog', 'cow']) {
     assert.ok(likesOf(kind).size > 3, kind)
