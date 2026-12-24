@@ -126,6 +126,16 @@ function nearWall(points, x, z, margin) {
   return !!wallPoint(points, x, z, margin)
 }
 
+// The last value on the way from `good` to `bad` that still passes.
+function halve(good, bad, passes, times) {
+  for (let i = 0; i < times; i++) {
+    const half = (good + bad) / 2
+    if (passes(half)) good = half
+    else bad = half
+  }
+  return good
+}
+
 // The soles stay on the same surface as the view and collision height lower.
 const standingHeight = 1.87
 export function eyeHeight(state) {
@@ -593,6 +603,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   let footPhase = startPhase
   // Whether the boots last pushed off from ice. In the air there is nothing better to push against.
   let icy = false, sliding = false
+  // The way along the wall that was touched last. In a corner, the way that was tried in
+  // vain, and for how long there is no point in trying it again.
+  let wallX = 0, wallZ = 0, stuckX = 0, stuckZ = 0, stuck = 0
   // How the ground gives way, where and in what weather that was asked, and which way it falls.
   let give = firm, feltX, feltZ, feltSeason, feltWeather, fallX = 0, fallZ = 0
   // The share of the usual pace, how deep standing feet have settled, the extra depth of a
@@ -1031,12 +1044,13 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       sx = Math.sin(s.yaw)
     const axisX = (cx * right + sx * back) / norm,
       axisZ = (-sx * right + cx * back) / norm
-    while (dt > 0) {
-      const t = Math.min(1 / 120, dt)
-      dt -= t
+    // Even ticks: a sliver left over at the end would cost as much as a whole one.
+    const ticks = Math.ceil(dt * 120 - 0.1), t = dt / ticks
+    for (let i = 0; i < ticks; i++) {
       grace = Math.max(0, grace - t)
       queued = Math.max(0, queued - t)
       plunge = Math.max(0, plunge - t)
+      stuck -= t
       const target = crouch || plunge ? crouchDrop : 0
       const low = target > 0 || s.crouch > 0
       const stairs = hasStairs && !Number.isFinite(roofY) && inStairs(s.x, s.z)
@@ -1144,10 +1158,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (Math.abs(vz) < 0.001) vz = 0
 
       const allowed = airborne ? 0.015 : stepHeight
-      let next = ground, pull = 0, nextRoof = roofY
-      // Test both axes against the same starting height. Keep sliding
-      // along walls without assisting through a solid.
-      function move(x, z, pushing) {
+      let next = ground, pull = 0, nextRoof = roofY, top = 0, support = -Infinity
+      // Whether the body fits there, and how high it would stand. Only the step that the
+      // player asks for is `pushing`: it can shorten a jump or bring the hands up to a ledge.
+      function fits(x, z, pushing) {
         if (obstacle(x, z, true, feet + allowed)) return false
         if (hasStation && feet + height > ticketCeiling(x, z)) return false
         if (hasSun && inSunShop(x, z) && !inSunShop(s.x, s.z) && feet + height > sunCeiling(x, z, false)) return false
@@ -1163,8 +1177,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           if (vy > 0 && y <= peak + handReach && roof.height(s.x, s.z) <= feet + allowed) return false
         }
         const base = supportSurface(x, z)
-        const support = y <= feet + allowed && y > base ? y : -Infinity
-        const top = Math.max(base, support)
+        support = y <= feet + allowed && y > base ? y : -Infinity
+        top = Math.max(base, support)
         const rise = top - feet
         if (rise > allowed) {
           // Jumping from right against a low seat would otherwise carry
@@ -1185,7 +1199,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           return false
         }
         // The blocks of a cliff stick out over the foot of it. Whoever is behind them may come out.
-        if (face && face(x, z) > Math.max(top, feet) + 0.6 && face(s.x, s.z) <= Math.max(ground, feet) + 0.6) return false
+        return !(face && face(x, z) > Math.max(top, feet) + 0.6 && face(s.x, s.z) <= Math.max(ground, feet) + 0.6)
+      }
+      function go(x, z, pushing) {
+        if (!fits(x, z, pushing)) return false
         s.x = x
         s.z = z
         if (hasStairs && !Number.isFinite(support)) s.stairStep = stairStep(x, z, s.stairStep)
@@ -1194,34 +1211,50 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         nextRoof = support
         return true
       }
-      if (hasStairs && !Number.isFinite(roofY) && (stairs || stairLocal(s.x, s.z)?.[1] < 1.7)) {
-        // Resolve movement along the rotated handrails and door jambs.
-        const c = Math.cos(stairBay.angle), sn = Math.sin(stairBay.angle)
-        let u = c * vx + sn * vz, w = c * vz - sn * vx
-        if (u && !move(s.x + c * u * t, s.z + sn * u * t, false)) u = 0
-        if (w && !move(s.x - sn * w * t, s.z + c * w * t, false)) w = 0
-        vx = c * u - sn * w
-        vz = sn * u + c * w
-      } else if (hasStation && aboard(s.x, s.z)) {
-        // Slide parallel to the carriage rather than snagging on each row
-        // of seats. A nearly straight walk follows the narrow centre aisle.
-        const c = Math.cos(bearing), sn = Math.sin(bearing)
-        let along = c * vx + sn * vz, across = c * vz - sn * vx
-        const offset = railLocal(s.x, s.z)[1] - express.w
-        if (Math.abs(offset) < 0.65 && Math.abs(across) < Math.abs(along) * 0.26)
-          across = -offset * Math.abs(along) * 1.5
-        if (across && !move(s.x - sn * across * t, s.z + c * across * t, false)) across = 0
-        if (along && !move(s.x + c * along * t, s.z + sn * along * t, false)) along = 0
-        vx = c * along - sn * across
-        vz = sn * along + c * across
-      } else {
-        // Keep pressing against a ledge during the rise. move() still
-        // rejects every blocked step until the boots clear its edge.
-        const risingFlip = s.flip && vy > 0
-        if (round && (vx || vz)) swerve(t)
-        if (vx && !move(s.x + vx * t, s.z, vx * targetX > 0) && !risingFlip) vx = 0
-        if (vz && !move(s.x, s.z + vz * t, vz * targetZ > 0) && !risingFlip) vz = 0
+      // Along the wall that was touched last, with the part of the pace that goes that way.
+      function along(time) {
+        const pace = vx * wallX + vz * wallZ
+        if (pace <= 0 || !go(s.x + wallX * pace * time, s.z + wallZ * pace * time)) return false
+        vx = wallX * pace
+        vz = wallZ * pace
+        return true
       }
+      // Shelves, trains and steps only tell whether the body fits. So feel for the way they
+      // run: go right up to them, then find the first way that is open on either side. Straight
+      // along a wall both turns make a half circle, less the gap that is left to it.
+      function slide() {
+        if (along(t)) return true
+        const pace = Math.hypot(vx, vz)
+        if (stuck > 0 && vx * stuckX + vz * stuckZ > 0.9998 * pace) return false
+        const near = halve(0, 1, part => fits(s.x + vx * t * part, s.z + vz * t * part), 6)
+        if (near) go(s.x + vx * t * near, s.z + vz * t * near)
+        const open = side => halve(Math.PI, 0, turn => {
+          const c = Math.cos(turn) * 0.01 / pace, sn = Math.sin(turn) * side * 0.01 / pace
+          return fits(s.x + c * vx - sn * vz, s.z + sn * vx + c * vz)
+        }, 8)
+        const left = open(1), right = open(-1), gap = Math.PI - left - right
+        const turn = Math.min(left, right) + (gap > 0 && gap < 0.7 ? gap / 2 : 0) + 0.006
+        const c = Math.cos(turn), sn = left < right ? Math.sin(turn) : -Math.sin(turn)
+        wallX = (c * vx - sn * vz) / pace
+        wallZ = (sn * vx + c * vz) / pace
+        stuckX = vx / pace
+        stuckZ = vz / pace
+        stuck = along(t * (1 - near)) ? 0 : 0.2
+        return !stuck
+      }
+      if (hasStation && aboard(s.x, s.z)) {
+        // A nearly straight walk follows the narrow centre aisle rather than
+        // snagging on each row of seats.
+        const c = Math.cos(bearing), sn = Math.sin(bearing)
+        const length = c * vx + sn * vz, offset = railLocal(s.x, s.z)[1] - express.w
+        if (Math.abs(offset) < 0.65 && Math.abs(c * vz - sn * vx) < Math.abs(length) * 0.26) {
+          const across = -offset * Math.abs(length) * 1.5
+          vx = c * length - sn * across
+          vz = sn * length + c * across
+        }
+      } else if (round && (vx || vz)) swerve(t)
+      // Keep pressing against a ledge during the rise of a flip, until the boots clear its edge.
+      if ((vx || vz) && !go(s.x + vx * t, s.z + vz * t, vx * targetX + vz * targetZ > 0) && !slide() && !(s.flip && vy > 0)) vx = vz = 0
 
       const drop = ground - next
       if (!airborne && drop <= stepHeight) {
@@ -1248,7 +1281,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           : friends.find(p => p.crouch >= 0.55 && nearBase(p, ground, 0.56))
         shoulders(friend, feet, ground, t, !right && !back)
       }
-      if (face && vy < -1 && s.jump > 0.6 && !grip && !Number.isFinite(roofY) && !s.onShoulders && ground < face(s.x, s.z) - 0.3 && face(s.x, s.z) > ground + s.jump + 0.3) {
+      if (face && vy < -1 && s.jump && !grip && !Number.isFinite(roofY) && !s.onShoulders && face(s.x, s.z) > ground + Math.max(0.6, s.jump + 0.3)) {
         crag = rockSlide(rock, s.x, s.z, ground + s.jump, -vy) ?? null
         if (crag) {
           vx = vz = vy = 0
