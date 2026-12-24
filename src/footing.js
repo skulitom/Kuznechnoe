@@ -95,7 +95,11 @@ export function footing(data) {
   const rails = roadIndex(data.rails.filter(([, platform]) => !platform).map(([line]) => [line, 2 * ballast, true, '']))
   // Smaller patches are listed last on the map, on top of larger ones.
   const patches = data.areas.map(patch)
-  const layer = (x, z, kinds) => patches.some(p => kinds.includes(p.kind) && covers(p, x, z))
+  const layer = (...kinds) => {
+    const some = patches.filter(p => kinds.includes(p.kind))
+    return (x, z) => some.some(p => covers(p, x, z))
+  }
+  const rock = layer(4, 5), beach = layer(11), quarry = layer(5), bare = layer(4), bog = layer(3), wood = layer(1, 9), soil = layer(6, 12)
   return (s, onRoof = false, { raised = 0, block = false, on } = {}) => {
     const { x, z, season } = s
     if (onRoof) return 'metal'
@@ -113,23 +117,23 @@ export function footing(data) {
     }
     const bend = bendGround(x, z)
     if (bend) return bend
-    const wood = woodSurface(x, z)
-    if (wood) return wood
+    const deck = woodSurface(x, z)
+    if (deck) return deck
     const road = roads.underfoot(x, z)
     if (rails.underfoot(x, z)) {
       const [u, w] = trackPosition(x, z)
       return Math.hypot(u, w) < 12 && road && !road.dirt || Math.hypot(x - crossing.x, z - crossing.z) < 4 ? 'concrete' : 'ballast'
     }
-    if (block || road?.stairs) return layer(x, z, [4, 5]) ? 'stone' : 'concrete'
+    if (block || road?.stairs) return rock(x, z) ? 'stone' : 'concrete'
     if (road && !road.dirt) return 'asphalt'
     if (road) return road.width < 2 ? 'earth' : 'gravel'
     if (onYardDrive(x, z) || onPowerDrive(x, z)) return 'gravel'
-    if (layer(x, z, [11]) || sandTrack(x, z) < 1.4) return 'sand'
+    if (beach(x, z) || sandTrack(x, z) < 1.4) return 'sand'
     const loose = looseGround(x, z)
     if (loose) return loose
     // The floors of the quarries are crushed stone. Boulders come as `on`.
-    if (layer(x, z, [5])) return 'gravel'
-    if (layer(x, z, [4])) return 'stone'
+    if (quarry(x, z)) return 'gravel'
+    if (bare(x, z)) return 'stone'
     // In town, yards and paths are a thin skin over the ground. Slabs and
     // steps are thicker, and the old foundation is filled with gravel.
     // West of the school, raised ground means earth banks and ditches.
@@ -137,9 +141,9 @@ export function footing(data) {
       if (Math.hypot(x - 1096, z - 213) < 40) return 'gravel'
       return raised > 0.14 ? 'concrete' : 'asphalt'
     }
-    if (layer(x, z, [3])) return 'bog'
-    if (layer(x, z, [1, 9])) return season === 2 ? 'leaves' : 'litter'
-    if (layer(x, z, [6, 12])) return 'earth'
+    if (bog(x, z)) return 'bog'
+    if (wood(x, z)) return season === 2 ? 'leaves' : 'litter'
+    if (soil(x, z)) return 'earth'
     return 'grass'
   }
 }
