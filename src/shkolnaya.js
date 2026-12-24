@@ -8,6 +8,7 @@ import {
   maples, markers, mouths, north, notice, onShkolnayaFloor, onShkolnayaPlots, platform, poleRuns, post, roadWidth, shell, shelter, sideRoad, signs, snag, tracks, villageTrack,
   west, yards, yardTrees,
 } from './shkolnayaPlan.js'
+import { joined, streetLine } from './streetLine.js'
 
 const { PI, abs, cos, floor, hypot, max, min, sin, sqrt } = Math
 const same = (line, other) => line.length === other.length && line[0][0] === other[0][0] && line[0][1] === other[0][1]
@@ -32,11 +33,11 @@ export function shkolnayaRoad(line, w, { strip, asphalt, gravel, roads }) {
   }
   if (same(line, lane)) {
     strip(gravel, line, 5.6, .07, 0xc7a28f)
-    strip(asphalt, coop.beside(3, 62, .2, 4), 5.2, .092, 0xa59d94)
+    strip(asphalt, [line[0], ...coop.beside(4, 62, .2, 4)], 5.2, .083, 0xa59d94)
     return true
   }
   if (same(line, sideRoad)) { strip(gravel, line, 5, .066, 0xbfa592); return true }
-  if (same(line, villageTrack)) { strip(gravel, line, 3.8, .07, 0xc3a897); return true }
+  if (same(line, villageTrack)) { strip(gravel, joined(line, [tracks[2].points[0]]), 3.8, .07, 0xc3a897); return true }
   return crossingWays.some(([x, z]) => line[0][0] === x && line[0][1] === z)
 }
 
@@ -202,13 +203,18 @@ export function shkolnayaStreet(kit) {
       paving(roads, (side > 0 ? quad.reverse() : quad).map(([a, b]) => [...at(a, b), 0, 0]), .108, new T.Color(0xc79a34), H)
     }
   }
-  // Mended patches in the asphalt, and puddles where the track leaves the bus stop.
+  // Mended patches in the asphalt.
   const patches = [[east, 88, -1.6, 2.4, 1], [east, 141, 1.4, 3.4, .8], [east, 158, -1.9, 1.7, .9], [east, 176, 1.8, 2.2, 1.2], [east, 232, -.6, 4.2, .7], [east, 268, 2, 2, .9], [west, 88, 1.7, 2.6, .9], [west, 112, -1.4, 3.6, .8], [west, 158, 1.5, 1.8, 1.1], [north, 40, -1.7, 3, .9], [north, 118, 1.6, 4.4, .8], [north, 214, -1.2, 2.4, 1.1], [north, 330, 1.8, 3.2, .9], [north, 452, -1.6, 2.8, 1]]
   for (const [line, s, off, long, wide] of patches) {
     const corners = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([u, v]) => { const [x, z] = line.spot(s + u * long, off + v * wide); return [x, z, x / 5.3, z / 5.3] })
     paving(asphalt, corners, .104, new T.Color(0x5e5c5a), H)
   }
-  for (const [x, z, long, wide] of [[159, 2733.6, 1.5, .7], [161, 2734.2, .9, .5], [-804.6, 2716, 1.1, .5], [262, 2779.6, 1.2, .6]]) blot(roads, [0, 0, long, wide], .092, 0x5f574e, { spot: (u, v) => [x + u, z + v], H })
+  // Puddles in the ruts, each inside a rim of wet mud.
+  for (const [line, s, off, long, wide] of [[tracks[0].points, 11, .75, 1.2, .3], [tracks[0].points, 13.4, -.75, .8, .24], [villageTrack, 31.4, .75, 1, .28], [lane, 100, -.75, 1.1, .3]]) {
+    const { spot } = streetLine(line)
+    blot(roads, [s, off, 1.2 * long, 1.35 * wide], .092, 0x84735f, { spot, H })
+    blot(roads, [s, off, long, wide], .096, 0x5f574e, { spot, H })
+  }
 
   // ----- Gardens -----
   for (const b of beds) bed(b)
