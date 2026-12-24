@@ -25,7 +25,7 @@ export function almazRoad(line, { strip, gravel }) {
   const i = [first, second, third, fourth].findIndex(other => same(line, other))
   if (i < 0) return false
   const { along, beside, length } = lines[i], [paved, wide] = [[31, 4], [length, 4.8], [76, 4.2], [length, 4.6]][i]
-  const starts = tracks.map(({ points }) => points[0]).filter(p => Math.abs(along(...p)[1]) < .1)
+  const starts = tracks.map(({ points }) => points[0]).filter(p => { const [s, off] = along(...p); return s < paved && Math.abs(off) < .1 })
   strip(gravel, joined(beside(0, paved, 0, 4), starts), wide, .074, pale)
   if (paved < length - 1) strip(gravel, beside(paved, length, 0, 4), 2.6, .066, between)
   return true
