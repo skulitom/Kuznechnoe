@@ -490,6 +490,16 @@ test('every model lies on the ground', () => {
   assert.equal(thick, .05)
 })
 
+test('a throw that ends far away is seen on its way there', () => {
+  const end = flight({ x: 0, y: 60, z: 0, vx: 30, vy: 0, vz: 0 }, open), scene = new T.Scene(), view = thingView(scene, false)
+  const item = { ...readThing(writeThing({ ...end, k: 'myach', r: 1, a: 1, s: 5 })), age: 1 }, eye = { x: 0, z: 0 }
+  view(new Map([[1, item]]), eye, 0)
+  assert.ok(end.x > 130 && scene.children[0].visible && scene.children[0].position.x < 60, `${end.x}`)
+  item.age = item.time + 1
+  view(new Map([[1, item]]), eye, 0)
+  assert.ok(!scene.children[0].visible)
+})
+
 test('a ball turns the way it rolls, and rests on the ground all along', () => {
   // Across a bank, down, and off a wall.
   const surface = (x, z) => .25 * Math.max(-8, Math.min(0, x)), end = flight({ x: -1, y: 1, z: 0, vx: 0, vy: 0, vz: -7 }, { ...open, lively: true, surface, wallAt: x => x < -11 })

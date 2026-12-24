@@ -29,7 +29,7 @@ export const photographs = Object.keys(sizes)
 // These have an AVIF that is smaller and still closer to the original than the
 // WebP is (tools/pack_pictures.mjs). The build lists those that are up to date.
 const avif = import.meta.env?.AVIF ?? []
-// These few are published as they are.
+// These few stay JPEG, with every pixel that a wall shows as it was.
 const whole = ['pioner13', 'town', 'station', 'train']
 export function texturePath(name, packed = import.meta.env?.PROD, modern = avif) {
   if (packed && pieces[name]) return 'textures/' + name + '-pieces.webp'

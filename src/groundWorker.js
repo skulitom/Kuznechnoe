@@ -1,3 +1,4 @@
+import './hypot.js'
 import { sampler } from './paving.js'
 import { roadIndex } from './roads.js'
 import { channels } from './streams.js'

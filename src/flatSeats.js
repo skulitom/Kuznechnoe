@@ -1,4 +1,5 @@
 import { beds as bedPlan, couches as couchPlan, flatDepth, flatStep } from './flatPlan.js'
+import { homes, seatRows } from './fortPlan.js'
 import { flatRoom, halfWidth, rise, stairBay, stairPoint } from './stairPlan.js'
 
 // Place the couches and beds of the flat in the town. Upholstery and
@@ -10,8 +11,8 @@ const place = (x, d) => {
 }
 
 const turn = { x: -Math.PI / 2, '-x': Math.PI / 2, d: Math.PI, '-d': 0 }
-const couches = couchPlan.map(({ room, x, d, width, faces, pitch = 0.04, aim }) => ({
-  ...place(x, d), a: stairBay.angle + turn[faces], width, y, back: -1, pitch, room, aim,
+const couches = couchPlan.map(({ room, name, x, d, width, faces, pitch = 0.04, aim }) => ({
+  ...place(x, d), a: stairBay.angle + turn[faces], width, y, back: -1, pitch, room, aim, name, at: [x, d],
 }))
 const beds = bedPlan.map(({ room, head, feet, eye, look, exits }) => {
   const from = place(...head), to = place(...feet)
@@ -19,10 +20,17 @@ const beds = bedPlan.map(({ room, head, feet, eye, look, exits }) => {
   return { room, y, eye, head: from, feet: to, yaw, lookYaw: yaw - look, exits: exits.map(p => place(...p)) }
 })
 
+// There is no sitting where the cushion of the big sofa has been taken away.
+function left(couch, list) {
+  const parts = list && seatRows[couch.name]
+  if (!parts || parts.every(i => list[i].at === 'home')) return couch
+  return parts.filter(i => list[i].at === 'home').map(i => ({ ...couch, ...place(couch.at[0], homes[i].at[2]), width: 0.8 }))
+}
+
 // Walls are thinner than the reach to a seat, so stay within one room.
 export function restingPlaces(s) {
   const room = s.stairStep === flatStep && flatRoom(s.x, s.z)
   if (!room) return
   const here = p => p.room === room
-  return { couches: couches.filter(here), beds: beds.filter(here) }
+  return { couches: couches.filter(here).flatMap(c => left(c, s.fort?.list)), beds: beds.filter(here) }
 }
