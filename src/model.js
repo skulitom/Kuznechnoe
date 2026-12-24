@@ -1140,7 +1140,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   const petals = new Batch()
   const school = data.buildings.some(([id]) => id === schoolId)
   stadium({
-    scene, H, frame, rod, solid, assets, season, strip, footway, apron, plants, Batch, surface,
+    scene, H, frame, rod, solid, assets, season, strip, footway, apron, gravel, plants, Batch, surface,
     fences: school && (net => {
       schoolGate({ H, V, frame, rod, solid, apron, plants, petals, roadLookup, net })
       molodyozhnayaFences({ H, V, rod, net })
