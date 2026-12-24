@@ -11,7 +11,7 @@ const crunchy = id => crisp.has(id) || /^(chips|snack|hanging)-/.test(id) || /^s
 // Buying what is under the crosshair in a shop, and eating it wherever you
 // like. `s.food` is in the hand, with `s.foodLeft` goes left in this one. A
 // press is one go, and holding on carries on to the last bite in the bag.
-export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, tasted = () => {}, after = () => null, aim = aimedWare, fits = () => true, blow = () => {} }) {
+export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, tasted = () => {}, after = () => null, aim = aimedWare, fits = () => true, blow = () => {}, pop = () => {} }) {
   let bought = 0, spent = 0, goes = 0
   let finishing = false, ready = 0
   s.food ??= null
@@ -118,6 +118,22 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
       }
       return true
     }
+    if (way === 'pop') {
+      if (passed(swallow.pop) && bag.eatFood(id)) {
+        s.foodLeft--
+        // The tube stays in the hand for a moment, also when there are more.
+        s.foodStays = !bag.portions(id)
+        goes++
+        pop()
+      }
+      if (s.mealAge < mealTime.pop) return true
+      const next = finished(id)
+      finishing = true
+      hold(next)
+      finishing = false
+      if (next !== id) s.mealMore = false
+      return true
+    }
     if (passed(.27 - openTime)) sound(way === 'drink' ? fizzy.has(id) ? 'fizz' : 'uncap' : tins.has(id) ? 'uncap' : 'wrapper', s)
     if (way === 'drink' && passed(.5)) sound('sip', s)
     if (way === 'bag' && plated(id) && passed(.27)) sound('clink', s, .4)
@@ -152,7 +168,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   }
   // Lean back a little to drink, and nod as a bite comes off.
   function kick() {
-    if (!s.food || !eating() || s.mode !== 'walk' || ['soap', 'squirt', 'fold'].includes(food(s.food).way)) return null
+    if (!s.food || !eating() || s.mode !== 'walk' || ['soap', 'squirt', 'fold', 'pop'].includes(food(s.food).way)) return null
     const { raise, tug } = mealPose(food(s.food).way, s.mealAge, s.mealRound)
     return { pitch: food(s.food).way === 'drink' ? .022 * raise : -.009 * tug, roll: 0 }
   }

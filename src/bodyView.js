@@ -90,7 +90,31 @@ export function bodyView(root, { hips, chest, head, limbs }, { own = false, hatl
     const shade = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
     body.material = [material, shade, shade]
   }
-  return { body, face, material, dress, settle, hollow, skeleton, frames }
+  // Where something light that drifts down along `way` past the point `from` comes to
+  // rest on the clothes, both for a figure that stands straight. The answer is in the
+  // frame of the joint that carries that part of them.
+  const carriers = new Map([[boneNames.indexOf('head'), head], [boneNames.indexOf('chest'), chest], ...limbs.map(({ side, arm }) => [boneNames.indexOf(side < 0 ? 'armL' : 'armR'), arm])])
+  let probe
+  function settleOn(from, way) {
+    if (!body.geometry.attributes.position) return
+    probe ??= { mesh: new T.Mesh(undefined, new T.MeshBasicMaterial({ side: T.DoubleSide })), ray: new T.Raycaster() }
+    probe.mesh.geometry = body.geometry
+    probe.ray.set(from, way)
+    const hits = []
+    probe.mesh.raycast(probe.ray, hits)
+    const [hit] = hits.sort((a, b) => a.distance - b.distance)
+    if (!hit) return
+    const { skinIndex, skinWeight } = body.geometry.attributes, a = hit.face.a
+    let most = 0
+    for (let i = 1; i < 4; i++) if (skinWeight.getComponent(a, i) > skinWeight.getComponent(a, most)) most = i
+    const joint = skinIndex.getComponent(a, most), node = carriers.get(joint)
+    // No paper on faces, and none under a helmet.
+    if (!node || (node === head && (hit.point.y < restAt.head[1] + .2 || worn % 2))) return
+    const out = hit.face.normal.clone()
+    if (out.dot(way) > 0) out.negate()
+    return { node, point: hit.point.applyMatrix4(boneInverses[joint]), out: out.transformDirection(boneInverses[joint]) }
+  }
+  return { body, face, material, dress, settle, hollow, settleOn, skeleton, frames }
 }
 
 // Everything in a group as one mesh. It keeps its own colours, unless a material is given.
