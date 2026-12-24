@@ -7,7 +7,8 @@ import { courtFloor } from './shopPlan.js'
 // `rows` are the heights of the lines around the body at the nose, over both wheels
 // and at the tail: underside, skirt, bumper, its top, lamps, their top, shoulder, deck.
 // `panes` are the ends of the side windows, below and above, `lamp` a picture on the
-// sheet in carShape.js, and `clad` stands for plastic sills and arches.
+// sheet in carShape.js, `belt` the ledge below the windows, and `clad` stands for plastic
+// sills and arches.
 const bodies = {
   car: {
     nose: 2.2, wide: 0.868, wheel: 1.324, r: 0.309, roof: 0.6,
@@ -60,10 +61,10 @@ const bodies = {
   },
   van: {
     nose: 2.2, wide: 0.88, wheel: 1.324, r: 0.309, roof: 0.72,
-    cowl: [1.22, 1.03], brow: [0.52, 1.625], crown: [-2.04, 1.81], deck: [-2.08, 1.07],
+    cowl: [1.22, 1.03], brow: [0.52, 1.625], crown: [-2.02, 1.81], deck: [-2.05, 1.072],
     bonnet: [[2.1, 0.8], [1.9, 0.885], [1.6, 0.96]], top: [[0.25, 1.755], [-0.25, 1.835], [-1.2, 1.862]], tail: [[-2.13, 1.045]],
     rows: [[0.22, 0.21, 0.21, 0.26], [0.32, 0.29, 0.29, 0.35], [0.5, 0.5, 0.5, 0.52], [0.54, 0.54, 0.54, 0.56], [0.64, 0.67, 0.72, 0.72], [0.8, 0.88, 0.93, 0.95], [0.832, 0.94, 0.985, 1.01], [0.855, 0.968, 1.015, 1.04]],
-    doors: [0.92, -0.12, -0.95], panes: [[0.98, 0.4, 0.55, 0.36], [0.5, 0.31, -0.08, -0.08], [-0.955, -0.955, -0.964, -0.964, true]], wrap: 0.08, loads: true, grille: 0.6, lamp: 3, strip: true, tall: true,
+    doors: [0.92, -0.12, -0.95], panes: [[0.98, 0.4, 0.55, 0.36], [0.5, 0.31, -0.08, -0.08], [-0.955, -0.955, -0.964, -0.964, true]], wrap: 0.15, belt: 0.05, loads: true, grille: 0.6, lamp: 3, strip: true, tall: true,
   },
 }
 // How far those lines lie behind the bumpers and the widest part, at the nose, the sides and the tail.
@@ -73,6 +74,9 @@ for (const body of Object.values(bodies)) {
   const { nose, wheel, bonnet, cowl, brow, top, crown, deck, tail } = body
   body.line = [...bonnet, cowl, brow, ...top, crown, deck, ...tail]
   body.insets = body.square ? boxy : soft
+  // The sides of a van run up almost without a ledge.
+  if (body.belt) body.insets = body.insets.map(([a, b, c]) => [a, b / 2, c])
+  else body.belt = 0.085
   // A tailgate stands up straight.
   if (body.tall) body.insets = body.insets.map(([a, b, c], i) => [a, b, i < 4 ? c : [0.035, 0.04, 0.055, 0.09][i - 4]])
   body.rims = body.rows.map(([a, b, c, d], i) => [[nose - body.insets[i][0], a], [wheel, b], [-wheel, c], [body.insets[i][2] - nose, d]])
@@ -86,9 +90,8 @@ export function along(line, u) {
   const [a, h] = line[i - 1], [b, k] = line[i]
   return h + (k - h) * Math.max(0, Math.min(1, (a - u) / (a - b)))
 }
-// How far the outer halves of the roof curve down, and the ledge below the windows.
+// How far the outer halves of the roof curve down.
 const camber = 0.045, arc = t => Math.max(0, 2 * Math.min(1, t) - 1) ** 2
-export const belt = 0.085
 export const roofAt = ({ line, roof, brow, crown }, u, w) => along(line, Math.max(crown[0], Math.min(brow[0], u))) - camber * arc(w / roof)
 // The bonnet and the boot, which run on a little under the windows.
 export function lid({ line, edge, wide, cowl, deck }, u, w) {
@@ -99,7 +102,7 @@ export function lid({ line, edge, wide, cowl, deck }, u, w) {
 export function carPlan(x, z, angle, type, H, lift = 0.066) {
   // About every third saloon is an old Zhiguli.
   const body = bodies[type === 'car' && Math.abs(Math.round(x * 7 + z * 13)) % 3 === 1 ? 'classic' : type]
-  const { nose, wide, wheel, cowl, deck, line, roof } = body
+  const { nose, wide, wheel, cowl, deck, line, roof, belt } = body
   const cosine = Math.cos(angle), sine = Math.sin(angle), track = wide - 0.12
   const point = (u, v) => [x + cosine * u - sine * v, z + sine * u + cosine * v]
   const ground = (u, v) => { const [X, Z] = point(u, v); return courtFloor(X, Z, H(X, Z) + lift) }

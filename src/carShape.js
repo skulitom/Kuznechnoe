@@ -1,5 +1,5 @@
 import { Color } from 'three'
-import { along, belt, lid, roofAt } from './carPlan.js'
+import { along, lid, roofAt } from './carPlan.js'
 
 // Three kinds of wheels, lamps and grilles on one sheet, in cells of 128 pixels.
 export const cell = 128
@@ -152,7 +152,7 @@ class Part {
 
 // Everything but the wheels. `far` leaves out what is narrower than a pixel from 100 m.
 export function shell(body, far) {
-  const part = new Part(), { nose, wide, wheel, r, roof, rows, rims, insets, cowl, brow, crown, deck, panes, grille, square, strip, clad, tall } = body
+  const part = new Part(), { nose, wide, wheel, r, roof, rows, rims, insets, cowl, brow, crown, deck, panes, grille, square, strip, clad, tall, belt } = body
   const arch = r + .05, cap = min(.42, nose - wheel - arch - .02), low = rows[0][1]
   const levels = far ? [0, 2, 4, 5, 7] : [...rows.keys()], fronts = far ? [0, .6, .985] : [0, .3, .6, .8, .92, .985], sill = levels.indexOf(4)
   // Narrower towards both ends in plan, and round at the corners.
