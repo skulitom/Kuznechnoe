@@ -4,6 +4,7 @@ import { away } from './sheet.js'
 import { silicate, silicateTile } from './restHouse.js'
 import { slate, slateRun, slateWidth } from './fireStation.js'
 import { dandelion } from './treePlacement.js'
+import { roofSnow } from './roofSnow.js'
 import {
   beside, empty, emptyOpenings, gabions, growth, hall, hallBack, hallDoor, hallId, hallWindows, onPineRoad, parking, pineRoad, rail, wings,
 } from './pineRoadPlan.js'
@@ -332,11 +333,7 @@ export function pineRoadside({ data, frame, H, scene, rod, solid, tops, plants, 
   }
   const covering = sheets.finish(scene, slate(surface), {}, true)
   covering.name = 'pine road roofs'
-  covering.material.onBeforeCompile = shader => {
-    shader.uniforms.season = season
-    shader.fragmentShader = 'uniform vec3 season;\n' + shader.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.77,.79),season.z*.93);')
-  }
+  roofSnow(covering.material, season)
   const glazing = panes.finish(scene, atlas)
   glazing.name = 'pine road windows'
   glazing.geometry.setAttribute('room', new T.Float32BufferAttribute(rooms, 3))

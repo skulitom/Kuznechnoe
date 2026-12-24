@@ -12,7 +12,7 @@ export function waterLevels(lakes) {
 const shallows = 4.5
 const band = (z) => Math.floor(z / 16)
 export function waterField(lakes) {
-  const rows = new Map()
+  const rows = new Map(), banks = new Set()
   for (const lake of waterLevels(lakes)) {
     const [, outer, holes = []] = lake
     for (const ring of [outer, ...holes]) {
@@ -24,12 +24,13 @@ export function waterField(lakes) {
         if (!dx && !dz) continue
         const edge = { x, z, endZ, dx, dz, inv: 1 / (dx * dx + dz * dz) }
         // Include nearby edges even if the horizontal test ray misses them.
-        const last = band(Math.max(z, endZ) + shallows)
+        const last = band(Math.max(z, endZ) + shallows), east = band(Math.max(x, endX) + shallows)
         for (let k = band(Math.min(z, endZ) - shallows); k <= last; k++) {
           if (!rows.has(k)) rows.set(k, new Map())
           const row = rows.get(k)
           if (!row.has(lake)) row.set(lake, [])
           row.get(lake).push(edge)
+          for (let j = band(Math.min(x, endX) - shallows); j <= east; j++) banks.add(j * 4096 + k)
         }
       }
     }
@@ -58,6 +59,8 @@ export function waterField(lakes) {
   }
   // The nearest shoreline within a few metres, from the land or from the water.
   function shore(x, z) {
+    // Hardly any spot in the woods and streets has a bank close by.
+    if (!banks.has(band(x) * 4096 + band(z))) return null
     let best = shallows * shallows, near = null
     for (const [[level], edges] of rows.get(band(z)) ?? []) for (const e of edges) {
       const u = x - e.x, v = z - e.z
