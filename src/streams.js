@@ -91,7 +91,7 @@ function reach(line, kind, H) {
 }
 
 export function channels(data, H, roads) {
-  // `cut` marks the same squares as `cells`, for the many plants that ask only that.
+  // `cut` marks the same squares as `cells`, for the many plants that ask only that. It says 2 where water runs.
   const cells = new Map(),
     cut = new Uint8Array(1400 * 1400),
     lines = [],
@@ -158,13 +158,14 @@ export function channels(data, H, roads) {
           x++
         ) {
           register(x, z).push(seg)
+          cut[key(x, z)] = 2
         }
     }
   }
   function nearest(x, z, radius = 0) {
     const cx = cell(x), cz = cell(z)
     // Most of the finely sampled shore and road verges contain no stream.
-    if (!radius && !cells.get(key(cx, cz))?.length) return null
+    if (!radius && cut[key(cx, cz)] !== 2) return null
     let best = Infinity, hit = null, along
     for (let iz = cz - radius; iz <= cz + radius; iz++)
       for (let ix = cx - radius; ix <= cx + radius; ix++) {

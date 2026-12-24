@@ -188,17 +188,22 @@ export function stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, r
   const { trees, bushes } = stationGrowth(data)
   // The town's own planting keeps off the bare yard and the open grass by the lane.
   // Most of the town's plants grow far from here, so look at the frame of an outline before its sides.
+  const framed = points => {
+    const [west, east, north, south] = [0, 1].flatMap(k => [min, max].map(f => f(...points.map(p => p[k]))))
+    return (x, z) => x >= west && x <= east && z >= north && z <= south
+  }
   const area = ring => {
-    const [west, east, north, south] = [0, 1].flatMap(k => [min, max].map(f => f(...ring.map(p => p[k]))))
-    return (x, z) => x >= west && x <= east && z >= north && z <= south && within(x, z, ring)
+    const near = framed(ring)
+    return (x, z) => near(x, z) && within(x, z, ring)
   }
   const lots = sandLots.map(area), bare = lots.slice(0, 5), meadow = area(laneMeadow)
-  const drop = (x, z, h) => bare.some(lot => lot(x, z)) || h > (x < 880 ? 1.4 : 2.6) && meadow(x, z)
+  const near = framed([...sandLots.slice(0, 5), laneMeadow].flat())
+  const drop = (x, z, h) => near(x, z) && (bare.some(lot => lot(x, z)) || h > (x < 880 ? 1.4 : 2.6) && meadow(x, z))
   function thin(rows, stride, height) {
     let kept = 0
     for (let i = 0; i < rows.length; i += stride) {
       if (drop(rows[i], rows[i + 2], height ? rows[i + height] : 0)) continue
-      for (let k = 0; k < stride; k++) rows[kept + k] = rows[i + k]
+      if (kept !== i) for (let k = 0; k < stride; k++) rows[kept + k] = rows[i + k]
       kept += stride
     }
     rows.length = kept
