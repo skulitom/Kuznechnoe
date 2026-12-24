@@ -112,6 +112,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], cranes, where, wa
     const Y = y + (to.y - y) * ease(u) + b.rise * sin(PI * min(1, u ** .8)) ** .8
     move(b, X, Y, Z, dt, 9)
     b.open = min(1, b.open + dt * 9)
+    b.floor = u < .5 ? b.from[1] : to.y
     b.legs = u < .1 || u > .88 && !to.hide ? birds[b.kind].on === 'ground' ? 1 : 0 : 0
     // It brakes with the body upright before it lands.
     if (u > .85 && !to.hide) b.pitch = damp(b.pitch, .6, 10, dt)
@@ -145,8 +146,8 @@ export function flocks({ ponds = [], soaring = [], roofs = [], cranes, where, wa
     const slow = time * .045 + 7 * f.seed, cx = f.x + 26 * sin(slow), cz = f.z + 26 * cos(1.3 * slow)
     const lift = gull ? 9 + 5 * f.seed + 1.7 * b.order + 1.6 * sin(.31 * time + b.seed) : 21 + 5 * sin(.4 * time + f.seed * 9) + 1.4 * sin(1.1 * time + b.seed)
     const late = gull ? 0 : b.order * .16, a = b.phase - b.turn * late, r = wide * (1 + (gull ? .2 : .42) * sin(2 * a + b.seed % 1))
-    const floor_ = gull ? f.level : ground(cx, cz)
-    move(b, cx + cos(a) * r + (gull ? 0 : sin(b.seed) * 2), floor_ + lift, cz + sin(a) * r + (gull ? 0 : cos(b.seed) * 2), dt, 8)
+    const base = f.base ??= gull ? f.level : ground(f.x, f.z)
+    move(b, cx + cos(a) * r + (gull ? 0 : sin(b.seed) * 2), base + lift, cz + sin(a) * r + (gull ? 0 : cos(b.seed) * 2), dt, 8)
     b.open = 1
     beat(b, dt, gull ? .5 : .55, gull ? .62 : .5)
   }
@@ -265,7 +266,8 @@ export function flocks({ ponds = [], soaring = [], roofs = [], cranes, where, wa
       const step = hops ? pace * 1.6 * max(0, sin(2 * PI * b.stride.hop)) : pace, go = min(d, step * dt * max(.15, cos(turn)))
       b.x += sin(b.yaw) * go
       b.z += cos(b.yaw) * go
-      b.y = ground(b.x, b.z) + (hops ? .22 * length * max(0, sin(2 * PI * b.stride.hop)) : 0)
+      b.floor = ground(b.x, b.z)
+      b.y = b.floor + (hops ? .22 * length * max(0, sin(2 * PI * b.stride.hop)) : 0)
       // A pigeon holds its head still and lets the body catch up.
       const u = b.stride.hop % 1
       b.head = hops ? 0 : (b.kind === 'pigeon' || b.kind === 'wagtail' || big ? .8 : .3) * (u < .3 ? u / .3 : 1 - (u - .3) / .7)
@@ -284,7 +286,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], cranes, where, wa
     } else {
       b.speed = 0
       b.stepping = 0
-      b.y = ground(b.x, b.z)
+      b.y = b.floor ??= ground(b.x, b.z)
       // Peck a few times, then look round.
       if (b.peck >= 0) b.peck += dt
       const down = b.peck >= 0 && b.wait > .15 ? max(0, sin(b.peck * (big ? 2.2 : 7.5))) ** 2 : 0

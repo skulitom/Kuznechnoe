@@ -867,7 +867,7 @@ export async function createWorld(canvas, townData, progress) {
     if (mode === 'walk') showWoodFloor.draw(reduced ? 0 : time)
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
-    showBirds(mode === 'walk' && !at ? birds.list : [], birds.scraps, camera, floor)
+    showBirds(mode === 'walk' && !at ? birds.list : [], birds.scraps, camera)
     grassVisibility(camera)
     field.draw(camera, mode === 'walk' ? [state, ...others] : [])
     sedge(camera)

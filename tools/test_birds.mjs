@@ -196,11 +196,11 @@ test('drawing passes on every bird in sight and none behind', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1.5, .1, 500), draw = birdView(scene)
   camera.updateMatrixWorld()
   const bird = (kind, x, z, more) => ({ kind, x, y: 0, z, yaw: 0, pitch: 0, roll: 0, head: 0, flap: 0, open: 0, legs: 1, size: 1, tone: 1, mode: 'stand', speed: 0, ...more })
-  draw([bird('crow', 0, -8), bird('crow', 0, 30), bird('crane', 0, -9, { open: 1 }), bird('drake', 1, -5, { mode: 'swim', speed: .5 })], [], camera, () => 0)
+  draw([bird('crow', 0, -8), bird('crow', 0, 30), bird('crane', 0, -9, { open: 1 }), bird('drake', 1, -5, { mode: 'swim', speed: .5 })], [], camera)
   const shown = scene.getObjectByName('birds').children.filter(m => m.visible).map(m => m.count)
   // One crow with its shadow, a crane on the wing with its own, and a drake with its wake.
   assert.equal(shown.reduce((a, b) => a + b), 6)
-  draw([], [], camera, () => 0)
+  draw([], [], camera)
   assert.ok(scene.getObjectByName('birds').children.every(m => !m.visible))
 })
 

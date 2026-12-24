@@ -413,7 +413,7 @@ export function birdView(scene) {
     mesh.setMatrixAt(mesh.count++, matrix)
     return true
   }
-  return (list, scraps, camera, floor_) => {
+  return (list, scraps, camera) => {
     const eye = camera.position, slope = list.length ? viewSlope(camera, forward) : 0
     for (const mesh of all) mesh.count = 0
     for (const b of list) {
@@ -428,7 +428,7 @@ export function birdView(scene) {
       }
       const { length } = birds[b.kind]
       if (d < 30 && (b.mode === 'stand' || b.mode === 'fly' && b.legs)) {
-        matrix.compose(at.set(b.x, floor_(b.x, b.z) + .012, b.z), turn.setFromEuler(tilt.set(0, b.yaw, 0)), size.set(length * .3, 1, length * .46))
+        matrix.compose(at.set(b.x, (b.floor ?? b.y) + .012, b.z), turn.setFromEuler(tilt.set(0, b.yaw, 0)), size.set(length * .3, 1, length * .46))
         put(shadows)
       }
       if (b.mode === 'swim' && b.speed > .12) {
