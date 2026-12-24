@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { noise } from './stoneSurface.js'
+import { laterShape } from './warmUp.js'
 
 // The tops of the reeds as one low sheet, for the view from the tracks and the hills. Close to the
 // visitor it sinks to the dead leaves on the ground, where single plants take its place.
@@ -91,7 +92,7 @@ export function reedCanopy(scene, plan, H, season, overcast) {
         #include <colorspace_fragment>
       }`,
   })
-  const mesh = new T.Mesh(new T.BufferGeometry(), material)
+  const mesh = new T.Mesh(laterShape(), material)
   mesh.matrixAutoUpdate = false
   mesh.visible = false
   scene.add(mesh)

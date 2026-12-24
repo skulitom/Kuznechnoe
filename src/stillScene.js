@@ -1,5 +1,5 @@
 import { Box3, Frustum, Matrix4, Object3D, Vector3 } from 'three'
-import { ballInView, batchBox, inView, take } from './spatialBatches.js'
+import { ballInView, batchBox, boxOf, inView, take } from './spatialBatches.js'
 
 const { updateMatrixWorld: walk } = Object3D.prototype
 
@@ -68,9 +68,27 @@ function refresh(object, force) {
 const stretch = e => Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]))
 const unmoved = e => e[0] === 1 && e[5] === 1 && e[10] === 1 && e[12] === 0 && e[13] === 0 && e[14] === 0
 
+// The corners of a plain shape, if they are at hand and the ball around it was made from them.
+// Others are moved about by their shader or come in many copies. A phone keeps its shapes on
+// the graphics card, and it would take far too long to fetch one from there.
+const loosely = .01
+function cornersOf(mesh) {
+  const { geometry } = mesh, { position } = geometry.attributes, { boundingSphere: ball } = geometry
+  if (mesh.isInstancedMesh || mesh.isSkinnedMesh || mesh.boundingSphere !== undefined || geometry.isInstancedBufferGeometry || !ball || !position) return null
+  if (!geometry.boundingBox) {
+    if (position.isInterleavedBufferAttribute || !Object.getOwnPropertyDescriptor(position, 'array')?.value) return null
+    geometry.computeBoundingBox()
+  }
+  const { min, max } = geometry.boundingBox, { center: c } = ball
+  return Math.abs(min.x + max.x - 2 * c.x) < loosely && Math.abs(min.y + max.y - 2 * c.y) < loosely && Math.abs(min.z + max.z - 2 * c.z) < loosely &&
+    ball.radius <= min.distanceTo(max) / 2 + loosely ? geometry.boundingBox : null
+}
+
 // Room for everything that is shown in a group. Returns false if there is something in it that
 // has no known extent, or that lights or follows the walker. Hidden parts are noted in `veiled`.
 const bounds = new Box3(), part = new Box3(), middle = new Vector3()
+// The same room, but as close around each thing as is known.
+const snug = new Box3(), corners = new Box3(), hull = new Box3()
 function measure(object, veiled) {
   if (!object.visible) {
     veiled.push(object)
@@ -84,12 +102,15 @@ function measure(object, veiled) {
     if (box) {
       if (!unmoved(e)) return false
       bounds.union(box)
+      snug.union(box)
     } else {
       const sphere = object.boundingSphere === undefined ? object.geometry.boundingSphere : object.boundingSphere
       if (!sphere || Object.hasOwn(object, 'intersectsFrustum')) return false
       const size = sphere.radius * stretch(e)
       middle.copy(sphere.center).applyMatrix4(object.matrixWorld)
       bounds.union(part.set(middle, middle).expandByScalar(size))
+      const own = cornersOf(object)
+      snug.union(own ? corners.copy(own).applyMatrix4(object.matrixWorld) : part)
     }
   } else if (!object.isGroup && object.type !== 'Object3D') return false
   for (const child of object.children) if (!measure(child, veiled)) return false
@@ -112,6 +133,8 @@ export function skipStill(scene) {
   // Nothing is noted for a thing that had no children when it came to rest.
   const veiled = []
   const shown = []
+  // The corners of what may lie behind a hill, six numbers each, and what was last found out.
+  const spans = [], behind = []
   let turn = 0, amount = 0, listed = null, all = null
 
   function keep(i, x, y, z, radius) {
@@ -123,25 +146,52 @@ export function skipStill(scene) {
     balls[at] = x; balls[at + 1] = y; balls[at + 2] = z; balls[at + 3] = radius
     return -1
   }
+  // Leave some room for what sways in the wind.
+  const sway = .3
+  function span(i, { min, max }) {
+    const at = 6 * i, high = max.y + sway
+    if (spans[at] === min.x && spans[at + 1] === min.y && spans[at + 2] === min.z && spans[at + 3] === max.x && spans[at + 4] === high && spans[at + 5] === max.z) return
+    spans[at] = min.x; spans[at + 1] = min.y; spans[at + 2] = min.z
+    spans[at + 3] = max.x; spans[at + 4] = high; spans[at + 5] = max.z
+    // It has moved, perhaps out from behind the hill.
+    behind[i] = 0
+  }
+  // Behind a hill, as far as the land knows. Each thing is asked once for each place of the walker.
+  function covered(land, revision, child, i) {
+    if (behind[i] === revision || behind[i] === -revision) return behind[i] < 0
+    if (place[i] > 0) hull.copy(boxOf(place[i]))
+    else hull.min.fromArray(spans, 6 * i), hull.max.fromArray(spans, 6 * i + 3)
+    const hidden = land.hidden(hull)
+    behind[i] = hidden ? -revision : revision
+    return hidden
+  }
   function find(child, i) {
     if (!child.isMesh || !child.frustumCulled) return 0
     const e = child.matrixWorld.elements
-    if (child.boxAt) return unmoved(e) ? child.boxAt : 0
+    if (child.boxAt) {
+      if (place[i] !== child.boxAt) behind[i] = 0
+      return unmoved(e) ? child.boxAt : 0
+    }
     if (loose[i] || Object.hasOwn(child, 'intersectsFrustum')) return 0
     const sphere = child.boundingSphere === undefined ? child.geometry.boundingSphere : child.boundingSphere
     if (!sphere) return 0
     const { x, y, z } = sphere.center
+    const own = cornersOf(child)
+    span(i, own ? corners.copy(own).applyMatrix4(child.matrixWorld)
+      : corners.set(middle.copy(sphere.center).applyMatrix4(child.matrixWorld), middle).expandByScalar(sphere.radius * stretch(e)))
     // Three adds these up in another order. Leave room for the last digit.
     return keep(i, e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14],
       sphere.radius * stretch(e) + .01)
   }
   function findGroup(group, i) {
     bounds.makeEmpty()
+    snug.makeEmpty()
     if (!measure(group, veiled[i] = [])) {
       rest[i] = 0
       return 0
     }
     if (loose[i] || bounds.isEmpty()) return 0
+    span(i, snug)
     bounds.getCenter(middle)
     return keep(i, middle.x, middle.y, middle.z, middle.distanceTo(bounds.max) + .01)
   }
@@ -164,7 +214,7 @@ export function skipStill(scene) {
       const child = children[i], due = i + turnNow
       if (known[i] !== child) {
         known[i] = child
-        rest[i] = place[i] = 0
+        rest[i] = place[i] = behind[i] = 0
         fixed[i] = 0
         loose[i] = false
         veiled[i] = null
@@ -225,7 +275,8 @@ export function skipStill(scene) {
     if (all) scene.children = all
     all = null
   }
-  return ({ shadowMap }) => {
+  // `land` knows what lies behind a hill.
+  return ({ shadowMap }, land) => {
     const { onBeforeRender: before, onAfterRender: after } = scene
     const frustum = new Frustum(), view = new Matrix4(), near = []
     scene.onBeforeRender = function (renderer, ...rest) {
@@ -235,10 +286,12 @@ export function skipStill(scene) {
       if (children !== listed || !this.matrixWorldAutoUpdate || (shadowMap.enabled && (shadowMap.autoUpdate || shadowMap.needsUpdate))) return
       view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       take(frustum.setFromProjectionMatrix(view, camera.coordinateSystem, camera.reversedDepth))
+      const revision = land?.revision ?? 0
       let count = 0
       for (let n = 0; n < amount; n++) {
         const i = shown[n], at = place[i]
-        if ((at > 0 ? inView(at) : at === 0 || ballInView(balls, 4 * i)) && children[i].visible) near[count++] = children[i]
+        if (!(at > 0 ? inView(at) : at === 0 || ballInView(balls, 4 * i)) || !children[i].visible) continue
+        if (at === 0 || !revision || !covered(land, revision, children[i], i)) near[count++] = children[i]
       }
       near.length = count
       all = children

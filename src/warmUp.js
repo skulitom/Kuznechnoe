@@ -1,4 +1,4 @@
-import { Object3D, Vector3, WebGLRenderTarget } from 'three'
+import { BufferAttribute, BufferGeometry, Object3D, Sphere, Vector3, WebGLRenderTarget } from 'three'
 import { inSlices } from './frameBudget.js'
 import { pendingPaint, strokesOf, unpainted } from './latePaint.js'
 import { sendSheet } from './sheetUpload.js'
@@ -19,6 +19,15 @@ const pause = () => new Promise(resolve => setTimeout(resolve, 10))
 function look(program) {
   program.getUniforms()
   program.getAttributes()
+}
+
+// For a shape that is worked out on approach. Three makes a different program for a shape
+// without points, so the one that is needed later would stop the walk. Start with one triangle
+// that may turn out to be anywhere, or the real shape would be taken to be as small as this.
+export function laterShape() {
+  const shape = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
+  shape.boundingSphere = new Sphere(undefined, 1e5)
+  return shape
 }
 
 // The first picture brings along everything in view, more than the graphics card

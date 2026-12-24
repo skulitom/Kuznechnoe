@@ -54,6 +54,7 @@ function skin(kind) {
 }
 
 const geometries = new Map()
+let bellShape
 function body(kind, variant) {
   const key = kind + (variant || '')
   if (!geometries.has(key)) geometries.set(key, shapes[kind]?.(variant || undefined) ?? animalGeometry(kind, variant))
@@ -69,7 +70,13 @@ export function creature(kind, { variant = false, coat = kind === 'cow' ? 'black
   mesh.frustumCulled = false
   mesh.matrixAutoUpdate = false
   mesh.receiveShadow = true
-  let bell
+  // Any cow may lead the herd. The bell has to be there from the start, because only what a
+  // body has on when it joins the scene is made ready for the screen.
+  const bell = kind === 'cow' && new T.Mesh(bellShape ??= cowBell(), new T.MeshLambertMaterial({ vertexColors: true }))
+  if (bell) {
+    bell.matrixAutoUpdate = bell.frustumCulled = bell.visible = false
+    mesh.add(bell)
+  }
   function wear(other, coat = '', seed = 0) {
     mesh.geometry = body(kind, other)
     look.patches.value = coat ? 1 + seed : 0
@@ -82,15 +89,7 @@ export function creature(kind, { variant = false, coat = kind === 'cow' ? 'black
     mesh, kind, material, wear,
     seen(share) { look.seen.value = share },
     // The first cow of the herd has the bell.
-    ring(has, finish = () => {}) {
-      if (has && !bell) {
-        bell = new T.Mesh(cowBell(), new T.MeshLambertMaterial({ vertexColors: true }))
-        bell.matrixAutoUpdate = bell.frustumCulled = false
-        finish(bell.material)
-        mesh.add(bell)
-      }
-      if (bell) bell.visible = has
-    },
+    ring(has) { if (bell) bell.visible = has },
     // Where a point of the body at rest is now, in the animal's own space.
     point: (bone, [x, y, z], out) => out.set(x, y, z).applyMatrix4(rig.bones[bone]),
     pose(state) {
@@ -116,20 +115,29 @@ export function animalView(scene, prepare, reduced) {
   const matrix = new T.Matrix4(), local = new T.Matrix4(), turn = new T.Quaternion(), way = new T.Quaternion(), tilt = new T.Euler(0, 0, 0, 'YXZ'), at = new T.Vector3(), size = new T.Vector3(), forward = new T.Vector3()
   const X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(), from = new T.Vector3()
   let man
+  function make(kind, variant) {
+    const b = creature(kind, { variant })
+    b.mesh.traverse(o => prepare(o.material))
+    group.add(b.mesh)
+    b.fresh = true
+    return b
+  }
+  // All of them share one program, which takes a third of a second to make. With one body
+  // here from the start, it is made with all the others before the walk begins. A hare is quick to shape.
+  const first = make('hare')
+  first.mesh.visible = first.fresh = false
+  spare.hare = [first]
   function bodyFor(c, mayMake) {
     let b = worn.get(c.id)
     if (!b) {
       b = spare[c.kind]?.pop()
       if (!b) {
         if (!mayMake) return
-        b = creature(c.kind, { variant: c.variant })
-        prepare(b.material)
-        group.add(b.mesh)
-        b.fresh = true
+        b = make(c.kind, c.variant)
       }
       worn.set(c.id, b)
       b.wear(c.variant, c.coat, c.seed / 40)
-      if (c.kind === 'cow') b.ring(c.order === 0, prepare)
+      b.ring(c.order === 0)
     }
     return b
   }
@@ -161,7 +169,7 @@ export function animalView(scene, prepare, reduced) {
   }
   let then
   return (wild, camera, time) => {
-    const dt = min(.1, max(0, time - (then ?? time)) / 1000), first = then === undefined
+    const dt = min(.1, max(0, time - (then ?? time)) / 1000), opening = then === undefined
     then = time
     const list = wild?.list ?? [], eye = camera.position, slope = list.length ? viewSlope(camera, forward) : 0, ids = new Set()
     let mayMake = true
@@ -170,7 +178,7 @@ export function animalView(scene, prepare, reduced) {
     for (const c of list) {
       const { sight } = creatures[c.kind], d = hypot(c.x - eye.x, c.z - eye.z), held = c === wild.held
       if (d > sight + 20 && !held) continue
-      const b = bodyFor(c, mayMake || first)
+      const b = bodyFor(c, mayMake || opening)
       if (!b) continue
       if (b.fresh) mayMake = b.fresh = false
       ids.add(c.id)

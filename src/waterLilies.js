@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { waterField } from './swimming.js'
+import { laterShape } from './warmUp.js'
 
 // Small colonies outside the reeds. The gaps between them leave the path
 // down to the pond, the bridge and the open channel clear.
@@ -105,7 +106,7 @@ export function waterLilies(scene, season, breeze, pond, lake) {
   }
   function bed(lake, garden) {
     if (!lake) return
-    const mesh = new T.Mesh(new T.BufferGeometry(), mat)
+    const mesh = new T.Mesh(laterShape(), mat)
     mesh.position.y = lake[0]
     mesh.visible = false
     scene.add(mesh)

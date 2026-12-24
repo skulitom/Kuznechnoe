@@ -41,6 +41,12 @@ export function take({ planes }) {
     sides[4 * i] = n.x; sides[4 * i + 1] = n.y; sides[4 * i + 2] = n.z; sides[4 * i + 3] = constant
   }
 }
+const entry = new T.Box3()
+export function boxOf(at) {
+  entry.min.fromArray(table, at)
+  entry.max.fromArray(table, at + 3)
+  return entry
+}
 export function inView(at) {
   for (let i = 0; i < 24; i += 4) {
     const x = sides[i], y = sides[i + 1], z = sides[i + 2]

@@ -86,7 +86,8 @@ export function notesView(scene, still) {
     if (map) return void (map.needsUpdate = true)
     map = Object.assign(new CanvasTexture(canvas), { colorSpace: SRGBColorSpace, anisotropy: 8, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter })
     const outside = new MeshLambertMaterial({ map }), inside = new MeshBasicMaterial({ map, color: 0xe8e6e0 })
-    outside.userData.streetObjects = true
+    // Written after the town is finished, it still needs the light of the hour and the torch.
+    outside.userData.streetObjects = outside.userData.late = true
     meshes = groups.map(list => {
       const mesh = new Mesh(sheet(list), list[0].note.indoors ? inside : outside)
       scene.add(mesh)

@@ -31,7 +31,7 @@ import { treeShape } from '../src/treeDetail.js'
 import { cellOf, forms, frameOf, sheetSize, treeViews, viewsOf } from '../src/treeViews.js'
 import { woodland } from '../src/undergrowth.js'
 import { paintLater } from '../src/latePaint.js'
-import { drawLater, drawPart, nearestFirst, portions, prepareFacades, surfacesOf } from '../src/warmUp.js'
+import { drawLater, drawPart, laterShape, nearestFirst, portions, prepareFacades, surfacesOf } from '../src/warmUp.js'
 
 test('batched timber keeps tapered branches, bark seams and outward faces', () => {
   const scene = new T.Scene()
@@ -920,6 +920,99 @@ test('a drawing is given only what can be in view, and the scene gets its whole 
   }
 })
 
+test('a drawing leaves out whatever rests behind a hill, but not in a mirror or after it has moved', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(90, 1, .1, 2000), heights = new Int16Array(201 ** 2)
+  heights.fill(1000, 79 * 201, 83 * 201)
+  scene.matrixAutoUpdate = false
+  let target = null
+  const renderer = { shadowMap: { enabled: true, autoUpdate: false, needsUpdate: false }, getRenderTarget: () => target }
+  const shape = () => {
+    const box = new T.BoxGeometry(60, 4, 4)
+    box.computeBoundingSphere()
+    return box
+  }
+  const single = new T.Mesh(shape()), pair = new T.Group(), near = new T.Mesh(shape()), tower = new T.Mesh(shape()), swaying = new T.Mesh(shape()), placed = new T.Mesh(shape())
+  single.position.set(0, 2, -200)
+  pair.position.set(0, 2, -230)
+  pair.add(new T.Mesh(shape()), new T.Mesh(shape()))
+  near.position.set(0, 2, -50)
+  tower.position.set(0, 60, -200)
+  // Its shader may take it anywhere inside this ball.
+  swaying.geometry.boundingSphere.radius = 50
+  swaying.position.set(0, 2, -210)
+  // This one is only moved by whoever puts it somewhere.
+  placed.matrixAutoUpdate = false
+  placed.matrix.setPosition(0, 2, -220)
+  placed.matrixWorldNeedsUpdate = true
+  scene.add(camera, single, pair, near, tower, swaying, placed)
+  const draw = skipStill(scene), sun = new T.DirectionalLight(), hills = ridgeCulling(scene, renderer, sun, heights)
+  draw(renderer, hills.land)
+  camera.position.y = 2
+  const frame = (count = 1) => {
+    let given
+    for (let i = 0; i < count; i++) {
+      camera.updateMatrixWorld()
+      hills(camera.position)
+      scene.updateMatrixWorld()
+      scene.onBeforeRender(renderer, scene, camera, target)
+      given = [...scene.children]
+      scene.onAfterRender(renderer, scene, camera)
+    }
+    return given
+  }
+  frame(60)
+  assert.deepEqual(frame(), [camera, near, tower, swaying])
+  target = {}
+  assert.deepEqual(frame(), [camera, single, pair, near, tower, swaying, placed], 'the lake shows them from below')
+  target = null
+  single.position.y = 60
+  pair.position.y = 60
+  const later = frame(8)
+  assert.ok(later.includes(single) && later.includes(pair), 'what has risen above the hill is seen')
+  assert.ok(!later.includes(placed))
+  placed.matrix.setPosition(0, 60, -220)
+  placed.matrixWorldNeedsUpdate = true
+  assert.ok(frame(8).includes(placed), 'so is what somebody has put on top, although the walker has not taken a step')
+  hills(null)
+  camera.position.y = 400
+  camera.rotation.x = -1
+  scene.updateMatrixWorld()
+  scene.onBeforeRender(renderer, scene, camera, target)
+  assert.equal(scene.children.length, 7, 'the view from above has no hills in the way')
+})
+
+test('a shape that is worked out on approach is drawn at once, wherever it turns out to be', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .1, 2000)
+  scene.matrixAutoUpdate = false
+  const renderer = { shadowMap: { enabled: false } }, reeds = new T.Mesh(laterShape()), lilies = new T.Mesh(laterShape())
+  assert.ok(reeds.geometry.attributes.position.count, 'without points it would need another program')
+  // Three does this when it sends a shape to the graphics card in advance.
+  for (const { geometry } of [reeds, lilies]) if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+  reeds.matrixAutoUpdate = false
+  reeds.visible = lilies.visible = false
+  scene.add(camera, reeds, lilies)
+  skipStill(scene)(renderer)
+  const frame = () => {
+    camera.updateMatrixWorld()
+    scene.updateMatrixWorld()
+    scene.onBeforeRender(renderer, scene, camera, null)
+    const given = [...scene.children]
+    scene.onAfterRender(renderer, scene, camera)
+    return given
+  }
+  camera.position.set(500, 0, 500)
+  for (let i = 0; i < 100; i++) frame()
+  for (const mesh of [reeds, lilies]) {
+    mesh.visible = true
+    mesh.geometry = new T.BoxGeometry(4, 4, 4).translate(500, 0, 400)
+    mesh.geometry.computeBoundingSphere()
+  }
+  for (let i = 0; i < 100; i++) {
+    const given = frame()
+    assert.ok(given.includes(reeds) && given.includes(lilies), `frame ${i}`)
+  }
+})
+
 test('packed boxes give the same answer as three for any view, also for a box that was moved', () => {
   let seed = 5
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -1399,27 +1492,92 @@ test('ridge occlusion needs continuous high ground across the full batch, in eve
     const row = (i, j) => (100 + sign * i) * (alongX ? 1 : 201) + (100 + j) * (alongX ? 201 : 1)
     const tile = (d, h, w, offset = 0) => alongX ? box(sign * d, h, offset, w) : box(offset, h, sign * d, w)
     heights.fill(0)
-    for (let j = -8; j <= 8; j++) heights[row(16, j)] = 700
-    const horizon = ridgeHorizon(heights)
+    for (let j = -8; j <= 8; j++) for (let i = 15; i < 19; i++) heights[row(i, j)] = 700
+    let horizon = ridgeHorizon(heights)
     const eye = new T.Vector3(0, 2, 0)
     assert.ok(horizon.update(eye))
     assert.ok(horizon.hidden(tile(310, 10)))
     assert.ok(!horizon.hidden(tile(310, 30)), 'the roof clears the ridge')
     assert.ok(!horizon.hidden(tile(310, 3, 100, 100)), 'a corner extends beyond the ridge')
     assert.ok(!horizon.hidden(tile(40, 2)), 'the near side must remain visible')
-    assert.ok(!horizon.update(new T.Vector3(.95, 2.25, -.95)))
+    assert.ok(!horizon.update(new T.Vector3(.65, 2.25, -.65)))
     assert.ok(horizon.update(new T.Vector3(0, 9, 0)))
     assert.ok(!horizon.hidden(tile(310, 10)), 'climbing above the skyline restores the view')
-    heights[row(16, 0)] = -32768
+    for (let i = 15; i < 19; i++) heights[row(i, 0)] = -32768
+    horizon = ridgeHorizon(heights)
     horizon.update(eye)
     assert.ok(!horizon.hidden(tile(310, 10)), 'a cut through the ridge breaks occlusion')
   }
 })
 
+test('nothing behind a hill can be seen from anywhere near the walker, over any land', () => {
+  let seed = 5
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const dim = 401, edge = 2 * (dim - 1), heights = new Int16Array(dim ** 2)
+  const waves = Array.from({ length: 14 }, (_, i) => [.004 + .003 * i * rand(), .004 + .003 * i * rand(), 6 * rand(), 900 / (i + 1)])
+  for (let j = 0; j < dim; j++) for (let i = 0; i < dim; i++)
+    heights[j * dim + i] = 2000 + waves.reduce((sum, [a, b, c, d]) => sum + d * Math.sin(4 * a * i + 4 * b * j + c), 0) + 60 * rand()
+  // The ground is drawn with two triangles to a square, never above both of these or below them.
+  const ground = (x, z) => {
+    const u = (x + edge) / 4, v = (z + edge) / 4, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, q = j * dim + i
+    const [h, right, down, both] = [heights[q], heights[q + 1], heights[q + dim], heights[q + dim + 1]]
+    return .01 * (a + b < 1 ? h + a * (right - h) + b * (down - h) : both + (1 - a) * (down - both) + (1 - b) * (right - both))
+  }
+  const horizon = ridgeHorizon(heights), box = new T.Box3(), eye = new T.Vector3(), from = new T.Vector3()
+  let hidden = 0, open = 0
+  for (let n = 0; n < 150; n++) {
+    eye.set(500 * rand() - 250, 0, 500 * rand() - 250)
+    eye.y = ground(eye.x, eye.z) + 1.7
+    horizon.update(eye)
+    assert.equal(horizon.x, eye.x)
+    for (let m = 0; m < 60; m++) {
+      const x = 1400 * rand() - 700, z = 1400 * rand() - 700, w = 2 + 60 * rand() ** 3, d = 2 + 60 * rand() ** 3
+      const low = ground(x, z) - 1
+      box.min.set(x - w / 2, low, z - d / 2)
+      box.max.set(x + w / 2, low + 1 + 12 * rand(), z + d / 2)
+      if (!horizon.hidden(box)) { open++; continue }
+      hidden++
+      for (let k = 0; k < 4; k++) for (const [px, pz] of [[box.min.x, box.min.z], [box.max.x, box.min.z], [box.min.x, box.max.z], [box.max.x, box.max.z], [x, z]]) {
+        const turn = 6.28 * rand(), step = 1.95 * Math.sqrt(rand())
+        from.set(eye.x + step * Math.cos(turn), eye.y + .49, eye.z + step * Math.sin(turn))
+        let met = false
+        for (let t = 0; t < 1 && !met; t += .002) {
+          const a = from.x + (px - from.x) * t, b = from.z + (pz - from.z) * t
+          met = from.y + (box.max.y - from.y) * t <= ground(a, b)
+        }
+        assert.ok(met, `the box at ${x}, ${z} can be seen from ${from.toArray()}`)
+      }
+    }
+  }
+  assert.ok(hidden > 300 && open > 300, `${hidden} hidden, ${open} open`)
+})
+
+test('answers about the hills are worked out a little at a time and never from an old place', () => {
+  const heights = new Int16Array(201 ** 2)
+  for (let i = 0; i < 201; i++) for (let j = 79; j < 83; j++) heights[j * 201 + i] = 900
+  const horizon = ridgeHorizon(heights), eye = new T.Vector3(0, 2, 0), box = new T.Box3(new T.Vector3(-5, 0, -300), new T.Vector3(5, 6, -290))
+  assert.ok(horizon.update(eye) && horizon.hidden(box))
+  let changes = 0
+  for (let i = 1; i <= 100; i++) {
+    eye.x = .08 * i
+    changes += horizon.update(eye)
+    assert.ok(Math.hypot(horizon.x - eye.x, horizon.z - eye.z) <= 2 && horizon.hidden(box))
+  }
+  assert.ok(changes > 2 && changes < 9, `${changes} changes on eight metres`)
+  eye.x = -90
+  assert.ok(horizon.update(eye), 'at once after a jump to another place')
+  assert.equal(horizon.x, -90)
+  eye.y = -3
+  heights.fill(0)
+  eye.x = 0
+  horizon.update(eye)
+  assert.ok(!horizon.hidden(box), 'the ground hides nothing from somebody under it')
+})
+
 test('only the walking camera skips batches behind hills, including during shadow refresh', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .12, 6300)
   const sun = new T.DirectionalLight(), heights = new Int16Array(201 ** 2)
-  heights.fill(1000, 84 * 201, 85 * 201)
+  heights.fill(1000, 82 * 201, 86 * 201)
   camera.position.y = 2
   const mesh = new T.Mesh(new T.BoxGeometry(10, 4, 10).translate(0, 6, -300))
   mesh.geometry.computeBoundingBox()

@@ -93,6 +93,20 @@ const smooth = (a, b, v) => {
   return t * t * (3 - 2 * t)
 }
 
+// What `drift` gives for this size, to the last bit, but only for points of one plot. They
+// share a few corners, so each corner is worked out once.
+export function driftOver(x0, z0, size, k) {
+  const west = floor(x0 / size), north = floor(z0 / size), deep = floor((z0 + side) / size) - north + 2
+  const corners = new Float64Array((floor((x0 + side) / size) - west + 2) * deep)
+  for (let c = 0; c < corners.length; c++) corners[c] = hash(west + floor(c / deep), north + c % deep, k)
+  return (x, z) => {
+    const u = x / size, v = z / size, i = floor(u), j = floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b)
+    const at = (i - west) * deep + j - north
+    const low = corners[at] * (1 - p) + corners[at + deep] * p, high = corners[at + 1] * (1 - p) + corners[at + deep + 1] * p
+    return low * (1 - q) + high * q
+  }
+}
+
 // `clear(x, z, r)` says where nothing is in the way. Every plot is worked out when
 // somebody comes near, always with the same result.
 export function fieldPlan({ kind, house, taken, woods, soil, clear }) {
@@ -108,7 +122,8 @@ export function fieldPlan({ kind, house, taken, woods, soil, clear }) {
     woods.each(x, z, 5, (a, b) => { shade += max(0, 1 - ((a - x) ** 2 + (b - z) ** 2) / 25) })
     return thick * max(0, 1 - .75 * shade)
   }
-  const tall = (x, z) => .24 + .5 * drift(x, z, 21, 33) + .16 * drift(x, z, 5, 34)
+  const heights = (slow, quick) => (x, z) => .24 + .5 * slow(x, z) + .16 * quick(x, z)
+  const tall = heights((x, z) => drift(x, z, 21, 33), (x, z) => drift(x, z, 5, 34))
 
   function grow(i, j) {
     const x0 = i * side, z0 = j * side, tufts = [], blooms = [], herbs = []
@@ -132,22 +147,28 @@ export function fieldPlan({ kind, house, taken, woods, soil, clear }) {
       if (free[k] === 2) free[k] = clear(x0 + 4 * floor(k / 4) + 2, z0 + 4 * (k % 4) + 2, 3.1)
       return free[k] || clear(x, z, r)
     }
+    const tall = heights(driftOver(x0, z0, 21, 33), driftOver(x0, z0, 5, 34)), gaps = driftOver(x0, z0, 2.6, 35)
     // Any first part of this row of points covers the whole plot evenly, so
     // from afar the last ones can be left out.
     const p = hash(i, j, 41), q = hash(i, j, 42)
     for (let n = 0; n < tuftsPerPlot; n++) {
       const x = x0 + side * ((p + .7548776662 * n) % 1), z = z0 + side * ((q + .5698402910 * n) % 1)
-      const here = net(thick, x, z), gap = drift(x, z, 2.6, 35)
-      if (here < .06 || hash(x, z, 43) > here * (.5 + .9 * gap) || !room(x, z, .2)) continue
+      const here = net(thick, x, z)
+      if (here < .06) continue
+      // The gaps lie between 0 and 1, and for most tufts the lot has decided before they matter.
+      const lot = hash(x, z, 43)
+      if (lot > here * 1.41 || lot > here * (.5 + .9 * gaps(x, z)) || !room(x, z, .2)) continue
       tufts.push(x, net(height, x, z) - .03, z, tall(x, z) * (.72 + .5 * hash(x, z, 44)) * (.55 + .45 * min(1, here * 1.4)), n / tuftsPerPlot)
     }
     flowers.forEach((name, k) => {
-      const [size, share, many, low, more] = habits[name], count = ceil(many * side * side)
+      const [size, share, many, low, more] = habits[name], count = ceil(many * side * side), patches = driftOver(x0, z0, size, 70 + k)
       for (let n = 0; n < count; n++) {
         const x = x0 + side * hash(i * 97 + n, j, 50 + k), z = z0 + side * hash(i, j * 97 + n, 60 + k)
+        const here = net(thick, x, z)
+        if (here < .15) continue
+        const lot = hash(x, z, 80 + k)
         // Thickest in the middle of a patch, with a few outside.
-        const patch = drift(x, z, size, 70 + k), here = net(thick, x, z)
-        if (here < .15 || hash(x, z, 80 + k) > here * (.006 + smooth(1 - share, 1.08 - .5 * share, patch)) || !room(x, z, .3)) continue
+        if (lot > here * 1.01 || lot > here * (.006 + smooth(1 - share, 1.08 - .5 * share, patches(x, z))) || !room(x, z, .3)) continue
         blooms.push(x, net(height, x, z) - .01, z, low + more * hash(x, z, 90 + k), k)
       }
     })

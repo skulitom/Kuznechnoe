@@ -1,73 +1,121 @@
 import { Matrix4 } from 'three'
 import { batchBox, batchReach } from './spatialBatches.js'
 
-// Project nearby terrain grid lines onto four horizontal fans. Each bin
-// records a *lower* bound on the skyline over the whole angular interval.
-// A gap anywhere in that interval keeps the distant scenery visible.
-const bins = 64, step = 4 / bins // lateral / forward in [-2, 2]
-const reach = 200, slack = 1
+// How far the ground hides what lies behind it, in every direction from the walker and at
+// every distance. The land is a grid of heights, so along each line of sight the steepest
+// ground so far hides everything lower that comes after it.
+//
+// Only what is certain counts. A sector is as high as its lowest corner, over the whole width
+// of the sector and as far to both sides as the walker may have moved since. From afar the
+// ground is drawn with fewer points, so there the lowest of 8 and then of 16 m counts.
+const sectors = 512, turn = sectors / (2 * Math.PI)
+const slack = 2 // metres the walker may move before the answer is worked out again
+const lift = .5 // and climb
+const rings = []
+for (let d = 12; d < 3900; d += Math.max(4, d * .03)) rings.push(d)
+// The last ring at this distance or before it, in steps of 4 m.
+const ringAt = new Int16Array(1000)
+for (let i = 0, k = -1; i < ringAt.length; i++) {
+  while (rings[k + 1] <= 4 * i) k++
+  ringAt[i] = k
+}
+const cos = new Float64Array(sectors + 1), sin = new Float64Array(sectors + 1)
+for (let i = 0; i <= sectors; i++) {
+  cos[i] = Math.cos(i / turn)
+  sin[i] = Math.sin(i / turn)
+}
+
+// The lowest corner of each square of the grid, and of 2 by 2 and 4 by 4 of them.
+function lowest(heights) {
+  const dim = Math.sqrt(heights.length), grids = [{ low: heights, n: dim, size: 4 }]
+  for (let level = 0; level < 3; level++) {
+    const { low: from, n: wide, size } = grids.at(-1), step = level ? 2 : 1, n = level ? wide >> 1 : wide - 1
+    const low = new Int16Array(n * n)
+    for (let j = 0, k = 0; j < n; j++) for (let i = 0, q = j * step * wide; i < n; i++, k++, q += step)
+      low[k] = Math.min(from[q], from[q + 1], from[q + wide], from[q + wide + 1])
+    grids.push({ low, n, size: level ? 2 * size : size })
+  }
+  grids.shift()
+  return { grids, edge: 2 * (dim - 1) }
+}
 
 export function ridgeHorizon(heights) {
-  const width = Math.sqrt(heights.length), center = (width - 1) / 2
-  const fans = Array.from({ length: 4 }, () => new Float64Array(bins))
-  let x = Infinity, y, z
+  const { grids, edge } = lowest(heights)
+  // For each sector and ring the steepest ground up to there. While the walker moves on, the
+  // next table is filled in a little in each frame.
+  const table = () => ({ x: Infinity, y: 0, z: 0, buried: false, steep: new Float32Array(sectors * rings.length) })
+  let now = table(), next = table(), filled = Infinity
 
-  function scan(fan, along, across, sign, stride, side) {
-    fan.fill(0)
-    // A line at most 200 m ahead and 400 m across is always on a full
-    // resolution tile (including the 283 m from corner to tile centre).
-    const first = Math.round(along / 4)
-    for (let offset = 4; offset <= 49; offset += 3) {
-      const row = first + sign * offset
-      if (Math.abs(row) > center) break
-      const d = (4 * row - along) * sign
-      const base = (row + center) * stride
-      // For a cached eye, movement along the ray's axis can shift the
-      // intercept by twice as much as movement across it.
-      const margin = 3 * slack
-      for (let i = 0; i < bins; i++) {
-        const start = across + (i * step - 2) * d
-        const lo = Math.floor((start - margin) / 4) + center
-        const hi = Math.ceil((start + step * d + margin) / 4) + center
-        if (lo < 0 || hi >= width) continue
-        let low = 32767
-        for (let j = lo; j <= hi; j++) low = Math.min(low, heights[base + j * side])
-        // A step back also lengthens the ray to the ridge. Use the
-        // longest run and the highest eye allowed by the cache.
-        fan[i] = Math.max(fan[i], (low * .01 - y - .1) / (d + slack))
+  function begin({ x, y, z }) {
+    const { low, n } = grids[0], i = Math.floor((x + edge) / 4), j = Math.floor((z + edge) / 4)
+    // From below, as in a cellar, the ground hides nothing.
+    Object.assign(next, { x, y: y + lift, z, buried: i >= 0 && j >= 0 && i < n && j < n && low[j * n + i] > -32768 && y < low[j * n + i] * .01 })
+    filled = 0
+  }
+  function fill(count) {
+    const { x, y, z, steep } = next, west = x + edge, north = z + edge, wide = slack + .1
+    for (const end = Math.min(sectors, filled + count); filled < end; filled++) {
+      const c0 = cos[filled], s0 = sin[filled], c1 = cos[filled + 1], s1 = sin[filled + 1]
+      let best = -Infinity
+      for (let k = 0, at = filled * rings.length; k < rings.length; k++, at++) {
+        const d = rings[k], { low, n, size } = grids[d < 150 ? 0 : d < 400 ? 1 : 2]
+        const xa = west + d * c0, xb = west + d * c1, za = north + d * s0, zb = north + d * s1
+        const i0 = Math.floor((Math.min(xa, xb) - wide) / size), i1 = Math.floor((Math.max(xa, xb) + wide) / size)
+        const j0 = Math.floor((Math.min(za, zb) - wide) / size), j1 = Math.floor((Math.max(za, zb) + wide) / size)
+        if (i0 >= 0 && j0 >= 0 && i1 < n && j1 < n) {
+          let least = 32767
+          for (let j = j0; j <= j1; j++) for (let q = j * n + i0, last = j * n + i1; q <= last; q++) if (low[q] < least) least = low[q]
+          const rise = least * .01 - y, slope = rise / (rise > 0 ? d + slack : d - slack)
+          if (slope > best) best = slope
+        }
+        steep[at] = best
       }
     }
-  }
-
-  function update(eye) {
-    if (Math.abs(eye.x - x) <= slack && Math.abs(eye.z - z) <= slack &&
-        eye.y <= y && eye.y >= y - .6) return false
-    x = eye.x
-    z = eye.z
-    y = eye.y + .3
-    scan(fans[0], x, z, 1, 1, width)
-    scan(fans[1], x, z, -1, 1, width)
-    scan(fans[2], z, x, 1, width, 1)
-    scan(fans[3], z, x, -1, width, 1)
+    if (filled < sectors) return false
+    filled = Infinity;
+    [now, next] = [next, now]
     return true
+  }
+  // What is hidden from one height is hidden from anywhere below it too.
+  const holds = (table, eye) => eye.y <= table.y && Math.hypot(eye.x - table.x, eye.z - table.z) <= slack
+
+  // Returns whether the answers have changed.
+  function update(eye) {
+    const busy = filled < sectors
+    if (!holds(now, eye)) {
+      if (!busy || !holds(next, eye)) begin(eye)
+      return fill(sectors)
+    }
+    if (busy) return fill(sectors / 8)
+    // Begin well before the old answers run out.
+    if (Math.hypot(eye.x - now.x, eye.z - now.z) > slack / 2 || eye.y > now.y - .4 * lift || eye.y < now.y - 4 * lift) begin(eye)
+    return false
   }
 
   function hidden({ min, max }) {
-    const dx = Math.max(min.x - x, x - max.x), dz = Math.max(min.z - z, z - max.z)
-    const near = Math.max(dx, dz)
-    if (near <= reach) return false
-    const east = dx > dz
-    const fan = east ? fans[+(x > max.x)] : fans[2 + (z > max.z)]
-    const far = east ? Math.max(max.x - x, x - min.x) : Math.max(max.z - z, z - min.z)
-    const left = east ? min.z - z : min.x - x, right = east ? max.z - z : max.x - x
-    const start = Math.floor((2 + left / (left < 0 ? near : far)) / step)
-    const end = Math.floor((2 + right / (right < 0 ? far : near)) / step)
-    if (start < 0 || end >= bins) return false
-    const slope = Math.max(0, (max.y - y) / near)
-    for (let i = start; i <= end; i++) if (fan[i] <= slope) return false
+    if (now.buried) return false
+    const { x, y, z, steep } = now
+    const west = min.x - x, east = max.x - x, north = min.z - z, south = max.z - z
+    const near = Math.hypot(Math.max(west, 0, -east), Math.max(north, 0, -south)) - slack
+    const ring = ringAt[Math.min(ringAt.length - 1, near / 4 | 0)]
+    if (near < rings[0] || ring < 0) return false
+    const rise = max.y - y
+    const slope = rise / (rise > 0 ? near : Math.hypot(Math.max(-west, east), Math.max(-north, south)) + slack)
+    // The box is clear of the walker, so it takes up less than half a turn.
+    const middle = Math.atan2(north + south, west + east)
+    let left = 0, right = 0
+    for (let i = 0; i < 4; i++) {
+      let a = Math.atan2(i & 1 ? south : north, i & 2 ? east : west) - middle
+      if (a > Math.PI) a -= 2 * Math.PI
+      else if (a < -Math.PI) a += 2 * Math.PI
+      if (a < left) left = a
+      if (a > right) right = a
+    }
+    for (let i = Math.floor((middle + left) * turn), last = Math.floor((middle + right) * turn); i <= last; i++)
+      if (steep[(i & sectors - 1) * rings.length + ring] <= slope) return false
     return true
   }
-  return { update, hidden, get x() { return x }, get z() { return z } }
+  return { update, hidden, get x() { return now.x }, get z() { return now.z } }
 }
 
 export function ridgeCulling(scene, renderer, sun, heights) {
@@ -104,7 +152,13 @@ export function ridgeCulling(scene, renderer, sun, heights) {
     const dx = Math.max(0, min.x - x, x - max.x), dz = Math.max(0, min.z - z, z - max.z)
     return Math.hypot(dx, dz) > reach + 2 * slack
   }
-  return (eye, tall = 0, closer = 1) => {
+  // The renderer asks this for the things that are not in any batch. The answer holds until
+  // the revision changes.
+  const land = {
+    get revision() { return active && !renderer.getRenderTarget() ? revision : 0 },
+    hidden: horizon.hidden,
+  }
+  return Object.assign((eye, tall = 0, closer = 1) => {
     active = !!eye
     if (!active) return
     const zoomed = tall !== height || closer !== zoom
@@ -114,5 +168,5 @@ export function ridgeCulling(scene, renderer, sun, heights) {
     zoom = closer
     x = horizon.x
     z = horizon.z
-  }
+  }, { land })
 }

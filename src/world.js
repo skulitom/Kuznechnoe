@@ -776,7 +776,7 @@ export async function createWorld(canvas, townData, progress) {
   gather()
   await rest()
   const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw))
-  drawNear(renderer)
+  drawNear(renderer, limitRidges.land)
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const gatherMist = mistOver(climate, () => inSlices(layMist({ height: H, kind: landKind, house: nearHouse, water: lakeAt, brook: (x, z) => streams.inside(x, z, 9) })))
   const view = new T.Vector3(),
