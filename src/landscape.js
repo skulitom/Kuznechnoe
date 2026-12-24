@@ -19,6 +19,7 @@ import { pondFinder, wildPonds } from './pondPlan.js'
 import { lifeTexture, lilyPads, pondWater } from './pondWater.js'
 import { runningWater } from './streams.js'
 import { minerals } from './granite.js'
+import { knollGround, knollLight } from './knollGround.js'
 import { onEastSite } from './novostroyekPlan.js'
 import { onShopBay } from './shopApproaches.js'
 import { kniClearing } from './kniPlan.js'
@@ -172,7 +173,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       noise +
       '\n' +
       snowPrints +
-      'varying float bankWet,sandFill; varying vec4 stand; varying vec3 woodland; uniform sampler2D fen,haul,geology,cover,grass,floorMap; uniform vec3 season;\n' +
+      'varying float bankWet,sandFill; varying vec4 stand; varying vec3 woodland; float knollRise=0.; uniform sampler2D fen,haul,geology,cover,grass,floorMap; uniform vec3 season;\n' +
       forestFloor +
       fallenLeaves +
       groveGLSL +
@@ -478,6 +479,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       ${lakeFloor}
       ${vergeSurface}
       vec3 exposure=texture2D(geology,(vMapUv*1400.+.5)/1401.).rgb;
+      vec2 wide=fwidth(m);
+      float footprint=max(wide.x,wide.y), knolls=0., rocky=0.;
       if(max(exposure.r,exposure.g)>.003){
         vec3 n=normalize(rockN);
         float grade=1.-n.y;
@@ -485,28 +488,25 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         float chips=texture2D(fragments,m*.34).g;
         float grain=texture2D(fragments,m*1.74).g;
         float vein=texture2D(fragments,mat2(.046,.016,-.016,.046)*m).g;
-        vec2 offset=vec2(vein-.273,texture2D(fragments,m.yx*.0067).r-.354);
         float wash=sandTone(m*.022).g;
         float streak=sandTone(mat2(.043,.02,-.009,.017)*m).r;
         float bare=smoothstep(.06,.87,exposure.r+(vein-.27)*1.67+(chips-.27)*.87);
         vec3 rock=granite(rockP,n,pit,season.z,vViewPosition.z);
         if(pit<.95){
-          // Turf, moss and needles fill the hollows. Ribs and steeper slabs stay bare.
-          // Stretched this far the picture shows the squares of its compression, so it is read coarsely.
-          float rib=texture2D(crust,mat2(.021,.008,-.012,.034)*m+offset*.2+(chips-.27)*.03,3.).g;
           float tuft=texture2D(crust,m*.17).g;
-          float hold=smoothstep(.06,.34,grade);
-          float turf=smoothstep(.31,.385,rib*.74+tuft*.2+chips*.14-.13*hold)*(1.-pit);
           // The same colours as the cliffs, from the samples at hand. A call to the full
           // weathering here adds seconds to the first load.
           float zone=2.6*(texture2D(crust,rockP.xz*.011+rockP.y*.004).g-.35)+.7*(tuft-.35)+.81;
           vec3 worn=rock*mix(vec3(1.09,.92,.85),mix(vec3(1.01,.98,.95),vec3(.76,.78,.8),smoothstep(.5,.82,zone)),smoothstep(.1,.45,zone));
-          worn=mix(worn,vec3(.4,.425,.375)*(.55+1.3*grain),.46*smoothstep(.33,.48,tuft+.35*(rib-.35)));
-          worn=mix(worn,vec3(.73,.79,.86)*(.76+.8*grain),.97*season.z*smoothstep(.34,.76,n.y+.5*(grain-.27)+.45*(tuft-.33)));
-          vec3 mat1=mix(vec3(.058,.083,.024),vec3(.135,.112,.05),smoothstep(.24,.44,tuft+.4*(grain-.28)));
-          mat1=mix(mat1,mat1*vec3(1.5,1.02,.72),season.y*.8)*(.5+1.7*grain);
-          mat1=mix(mat1,vec3(.7,.76,.84)*(.75+.7*grain),season.z*.95);
-          rock=mix(rock,mix(worn,mat1,turf*.94),1.-pit);
+          // Crusts, moss and lichen grow on it. Where soil lies in the hollows the floor of the forest goes on.
+          vec4 knoll=knollFloor(worn,rockP,n,exposure.r,stand.x,grain,chips,vViewPosition.z,footprint,season,knollRise);
+          knoll.rgb=mix(knoll.rgb,vec3(.73,.79,.86)*(.76+.8*grain),.97*season.z*smoothstep(.34,.76,n.y+.5*(grain-.27)+.45*(tuft-.33)));
+          rock=mix(rock,knoll.rgb,1.-pit);
+          knolls=(1.-pit)*smoothstep(.01,.08,exposure.r+.06*(chips-.27));
+          rocky=knolls*knoll.a;
+          bare=mix(knolls,bare,pit);
+          // The map shows most of it as rock, but only the stone is.
+          weights.z*=1.-knolls;
         }
         // Sifted fines settle on the flat haul surfaces. The steeper cuts
         // show broken grey stone mixed with exposed granite.
@@ -700,7 +700,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.052,.043,.022),vec3(.05,.074,.022),smoothstep(.3,.62,mould))*(.45+1.3*mould)*(1.+vec3(.9,.45,.1)*season.y),.82*wood*(1.-season.z));
         woods=max(woods,.93*wood);
       }
-      woods=max(woods,stand.x*(1.-max(weights.y,weights.z)));
+      woods=max(max(woods,stand.x*(1.-max(weights.y,weights.z))),.9*knolls)*(1.-.95*rocky);
       // The big meadows are green down to the soil, in the same swathes as their grass.
       if(stand.y>0.&&season.z<1.){
         float swath=.5+.25*sin(dot(rockP.xz,vec2(.23,.17)))+.25*cos(dot(rockP.xz,vec2(.13,-.31)));
@@ -732,6 +732,9 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       diffuseColor.rgb*=1.+(detail-.5)*.129*(1.-smoothstep(15.,120.,vViewPosition.z))*(1.-min(1.,2.*(stony+sandy)));
     `,
       )
+      // Its samplers are the ones of minerals(), which stand between the helpers above and main().
+      .replace('void main() {', () => knollGround + 'void main() {')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + knollLight)
     looseGround(s, assets)
   }
   // Each tile's program holds the places that lie on it. The text before compiling
