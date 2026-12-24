@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import * as T from 'three'
+import { WebGLLights } from 'three/src/renderers/webgl/WebGLLights.js'
 import { bits, packData, packedPictures, print } from './pagesAssets.mjs'
 import { cell, usedParts } from './usedPhotos.mjs'
 import { gaps } from './solidWalls.mjs'
@@ -114,6 +115,18 @@ test('the grey maps of the land go to the graphics card with one number for each
     }
   }
   assert.equal(found.size, 3)
+})
+
+test('three looks at the distances of the shadows and never at their colours, which take one byte', () => {
+  assert.match(readFileSync('src/world.js', 'utf8'), /this\.map\.texture\.format = T\.RedFormat/)
+  const sun = new T.DirectionalLight(), map = sun.shadow.map = new T.WebGLRenderTarget(4, 4)
+  sun.castShadow = true
+  map.texture.format = T.RedFormat
+  map.depthTexture = new T.DepthTexture(4, 4)
+  const lights = new WebGLLights({ has: () => true })
+  lights.setup([sun])
+  assert.equal(lights.state.directionalShadowMap[0], map.depthTexture)
+  assert.match(T.ShaderChunk.shadowmap_pars_fragment, /SHADOWMAP_TYPE_PCF \)\s+uniform sampler2DShadow directionalShadowMap/)
 })
 
 test('painters cut the same parts out of a whole picture and out of a strip', async () => {
