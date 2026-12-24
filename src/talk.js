@@ -1,0 +1,257 @@
+import { MessageCircle, SendHorizontal } from 'lucide'
+import { tr } from './language.js'
+import { longestWords } from './names.js'
+import { allowance, onScreen, ownWords, phrases, readingTime, readWords, wayName, whereabouts, writePhrase } from './words.js'
+import './talk.css'
+
+// Talking on a walk: a list of ready phrases, a field for one's own words, and what the others say.
+const { hypot, max, min } = Math
+const patience = 9 // seconds until an unused list goes away
+const most = 3 // lines at the top
+const dark = () => document.body.classList.contains('clean')
+
+export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, number, tagOf, me, send, sound, letGo, lockMouse, invalidate }) {
+  const app = hud.parentNode, status = document.getElementById('status')
+  // Either '', 'list' or 'field'.
+  let open = '', unused = 0, locked = false
+  const allowed = allowance()
+  // What each friend has said lately, and the lines at the top.
+  const said = new Map()
+  let lines = []
+
+  const button = document.createElement('button')
+  button.id = 'talk'
+  button.setAttribute('aria-keyshortcuts', 'T')
+  button.setAttribute('aria-controls', 'talkPanel')
+  const panel = document.createElement('div')
+  panel.id = 'talkPanel'
+  panel.hidden = true
+  panel.innerHTML = '<div></div><form><input enterkeyhint="send" autocomplete="off" spellcheck="false"><button></button></form>'
+  const [list, form] = panel.children, [field, go] = form.children
+  field.maxLength = longestWords
+  hud.append(button, panel)
+  const heard = document.createElement('div')
+  heard.id = 'heard'
+  heard.setAttribute('role', 'log')
+  heard.setAttribute('aria-relevant', 'additions')
+  app.append(heard)
+
+  // Also when the language changes.
+  function mount() {
+    button.innerHTML = icon(MessageCircle, 19) + '<kbd aria-hidden="true">T</kbd>'
+    button.title = button.ariaLabel = tr('Сказать друзьям', 'Say something')
+    list.innerHTML = Array.from(phrases, ([key, words], i) => `<button data-say="${key}"><kbd aria-hidden="true">${i + 1}</kbd>${tr(...words)}</button>`).join('') +
+      `<button data-say=""><kbd aria-hidden="true">Enter</kbd>${tr('Своими словами', 'My own words')}</button>`
+    field.placeholder = field.ariaLabel = tr('Что сказать друзьям?', 'Say something to your friends')
+    go.innerHTML = icon(SendHorizontal, 19)
+    go.title = go.ariaLabel = tr('Отправить', 'Send')
+    show(open)
+  }
+  function show(what) {
+    open = what
+    unused = 0
+    panel.hidden = !open
+    list.hidden = open !== 'list'
+    form.hidden = open !== 'field'
+    button.setAttribute('aria-expanded', String(!!open))
+    place()
+  }
+  function close() {
+    if (!open) return
+    show('')
+    // Space jumps again, and does not press a button once more.
+    if (hud.contains(document.activeElement)) document.activeElement.blur()
+  }
+  function type() {
+    show('field')
+    // Whoever was running stops, because the field takes the key that is let go.
+    letGo()
+    locked = !!document.pointerLockElement
+    field.focus({ preventScroll: true })
+  }
+  function say(text) {
+    if (!allowed(performance.now())) {
+      tell(tr('Помедленнее, они записывают', 'Slower, please. They are taking notes'), 2300)
+      return false
+    }
+    send(text)
+    add({ slot: me(), words: readWords(text), left: 2.2 })
+    invalidate()
+    return true
+  }
+  const phrase = key => say(writePhrase(key)) && close()
+
+  button.onclick = () => {
+    if (open) return close()
+    show('list')
+    button.blur()
+  }
+  list.onclick = e => {
+    const chosen = e.target.closest('button')?.dataset.say
+    if (chosen === '') type()
+    else if (chosen) phrase(chosen)
+  }
+  // The send button does not take the focus, or the keyboard of a phone would go down first.
+  go.onmousedown = e => e.preventDefault()
+  form.onsubmit = e => {
+    e.preventDefault()
+    const words = ownWords(field.value)
+    if (words && !say(words)) return
+    field.value = ''
+    close()
+  }
+  field.onkeydown = e => {
+    // No key of the game works while somebody is writing.
+    e.stopPropagation()
+    if (e.isComposing) return
+    if (e.key === 'Enter' && e.repeat) e.preventDefault()
+    if (e.key !== 'Escape') return
+    e.preventDefault()
+    close()
+  }
+  // The keyboard of the phone was put away. What is written stays for the next time.
+  field.onblur = () => setTimeout(() => open === 'field' && document.hasFocus() && document.activeElement !== field && close(), 250)
+  // Escape also lets go of the mouse, and the page hears of nothing else.
+  document.addEventListener('pointerlockchange', () => {
+    if (open !== 'field' || !locked || document.pointerLockElement) return
+    locked = false
+    if (!document.hasFocus()) return
+    close()
+    lockMouse()
+  })
+  // A press on the view only puts the field away.
+  window.addEventListener('pointerdown', e => {
+    if (open !== 'field' || e.target.tagName !== 'CANVAS') return
+    close()
+    if (e.pointerType === 'mouse' && !document.pointerLockElement) return
+    e.preventDefault()
+    e.stopPropagation()
+  }, true)
+
+  // The lines hang right below whatever the game itself says.
+  function place() {
+    if (!lines.length) return
+    const top = parseFloat(getComputedStyle(status).top) || 0
+    const box = status.hidden ? null : status.getBoundingClientRect(), taken = open && panel.getBoundingClientRect(), half = heard.offsetWidth / 2
+    let y = box ? box.bottom + 6 : top
+    if (taken && taken.right > innerWidth / 2 - half && taken.bottom > y) y = taken.bottom + 6
+    heard.style.top = y + 'px'
+  }
+  const moved = new MutationObserver(place)
+  moved.observe(status, { attributes: true, childList: true })
+  moved.observe(app, { attributes: true, attributeFilter: ['class', 'data-mode'] })
+  window.addEventListener('resize', place)
+
+  function add({ slot, words, left }) {
+    const node = document.createElement('p'), who = document.createElement('b'), where = document.createElement('span')
+    node.innerHTML = number(slot)
+    // Names and words of others only ever come in as text.
+    who.textContent = slot === me() ? tr('Вы', 'You') : nameOf(slot)
+    where.textContent = ''
+    node.append(who, where, document.createTextNode(words))
+    lines.push({ slot, node, where, left, way: '' })
+    heard.append(node)
+    while (lines.length > most) lines.shift().node.remove()
+    place()
+  }
+  function receive(text, slot) {
+    const words = readWords(text), p = others.find(o => o.slot === slot)
+    if (!p || !words) return
+    const friend = said.get(slot) ?? { words: [], over: false, other: 0, asked: 0, clear: false }
+    friend.words = [...friend.words.slice(-1), { words, left: readingTime(words) }]
+    friend.asked = 0
+    said.set(slot, friend)
+    add({ slot, words, left: readingTime(words) })
+    // From where they are, or from nowhere if they hide. Even far away it is heard.
+    const near = p.hid ? 0 : min(1, 6 / max(.1, hypot(p.x - s.x, p.z - s.z)))
+    sound({ x: s.x + (p.x - s.x) * near, z: s.z + (p.z - s.z) * near })
+    invalidate()
+  }
+  // Whether the words can be read over the friend's own head.
+  function overhead(p, friend, dt) {
+    if (s.mode !== 'walk' || p.hid || s.hid || dark()) return false
+    const { at, face, size } = tagOf(p.slot), { from } = friend
+    if (from) {
+      const spot = onScreen(from, s, innerWidth, innerHeight, at)
+      if (!spot || spot.x < size.width / 2 + 4 || spot.x > innerWidth - size.width / 2 - 4 || spot.y < size.height + 4) return false
+    }
+    // Asking what stands in between draws a small picture, so not every time.
+    if ((friend.asked -= dt) > 0 && from) return friend.clear
+    friend.asked = .6
+    const eye = sight().from, look = onScreen(eye, s, innerWidth, innerHeight, face), far = hypot(face.x - eye.x, face.y - eye.y, face.z - eye.z)
+    friend.from = eye
+    return friend.clear = !!look && far < (s.weather === 'mist' ? 70 : 150) && sight(look).distance > far - max(.6, .05 * far)
+  }
+
+  function step(dt, eye) {
+    if (open && s.mode !== 'walk') close()
+    if (open === 'list' && (unused += dt) > patience) close()
+    // Nothing is missed while a page covers the view.
+    const age = modal.open ? 0 : dt
+    for (const [slot, friend] of said) {
+      const p = others.find(o => o.slot === slot)
+      if (friend.words.some(w => (w.left -= age) <= 0)) friend.words = friend.words.filter(w => w.left > 0)
+      if (p && friend.words.length) {
+        // It takes a moment to change places, so nothing flickers while one looks around.
+        const over = overhead(p, friend, dt)
+        friend.other = over === friend.over ? 0 : friend.other + dt
+        if (friend.other > (friend.shown ? .3 : 0)) {
+          friend.over = over
+          friend.other = 0
+        }
+        friend.shown = true
+      }
+      tagOf(slot).say(p && friend.over ? friend.words.map(w => w.words) : [])
+      if (!p || !friend.words.length) said.delete(slot)
+      invalidate()
+    }
+    for (const line of lines) {
+      line.left -= age
+      const p = others.find(o => o.slot === line.slot), way = p && eye && !p.hid && !s.hid ? whereabouts(eye, s.yaw, p) : ''
+      if (line.way !== way) line.where.textContent = (line.way = way) && wayName(way)
+      line.node.classList.toggle('over', !!said.get(line.slot)?.over)
+      if (line.left < 0) line.node.remove()
+    }
+    if (lines.some(line => line.left < 0)) {
+      lines = lines.filter(line => line.left >= 0)
+      place()
+    }
+  }
+  function clear() {
+    if (open) close()
+    if (!lines.length && !said.size) return
+    for (const { node } of lines) node.remove()
+    for (const slot of said.keys()) tagOf(slot).say([])
+    lines = []
+    said.clear()
+  }
+
+  return {
+    mount, receive, step, clear,
+    get typing() { return open === 'field' },
+    // Returns whether the key was meant for this.
+    key(e, k) {
+      if (!others.length || e.ctrlKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return false
+      if (k === 't') {
+        if (!e.repeat) open ? close() : show('list')
+        return true
+      }
+      if (k === 'enter') {
+        // It presses the button that has the focus.
+        if (e.target.closest?.('button, a, summary')) return false
+        if (!e.repeat) type()
+        return true
+      }
+      if (open !== 'list') return false
+      if (k === 'escape' && !document.pointerLockElement) {
+        close()
+        return true
+      }
+      const i = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1], chosen = [...phrases.keys()][i - 1]
+      if (!i) return false
+      if (chosen && !e.repeat) phrase(chosen)
+      return true
+    },
+    state: () => ({ open, lines: lines.map(({ node, slot, way }) => ({ slot, way, text: node.textContent, over: node.classList.contains('over') })) }),
+  }
+}

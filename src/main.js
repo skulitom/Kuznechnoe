@@ -2799,6 +2799,11 @@ function navigate() {
       if (!e.repeat) help()
       return
     }
+    // In front of a TV set T still chooses the video.
+    if (s.mode === 'walk' && !route && !(k === 't' && nearSet()) && friends.talk.key(e, k)) {
+      e.preventDefault()
+      return
+    }
     const digit = s.mode === 'walk' && !route && slotKey(e)
     if (digit) {
       e.preventDefault()
@@ -2898,6 +2903,7 @@ function navigate() {
     }
     if (k === 'h') {
       document.body.classList.toggle('clean')
+      dirty = true
       return
     }
     if (k === 'home') {
@@ -3195,7 +3201,7 @@ async function start() {
     },
     friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
     send: text => friends?.tellTea(text), ask: text => friends.askTea(text),
-    treated: slot => tell(friends.nameOf(slot) + tr(' налил вам чаю', ' poured you some tea'), 2300) })
+    treated: slot => tell(friends.nameOf(slot) + tr(' угощает вас чаем', ' poured you some tea'), 2300) })
   heavy = heavyPlay({ s, player, reduced, friends: () => friends?.others ?? [], guest: () => !!friends && !friends.schedulesBlasts,
     empty: () => putInHand(null), sound: ambience.forage, fires: campfire.around, feed: campfire.feed })
   treads = sandPrints(s, player, (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)))
@@ -3268,6 +3274,9 @@ async function start() {
       return lit
     },
     onTV: setTV,
+    onWords: at => ambience.forage('psst', at),
+    letGo: () => keys.clear(),
+    lockMouse,
     onBlast: () => { if (!document.hidden) quarry.trigger(true) },
     onLightning: strike => { if (!document.hidden) storm.receive(strike) },
     onConditions(changes) {

@@ -1,0 +1,174 @@
+#talk {
+  padding: 0 12px;
+  min-height: 38px;
+  margin-left: 3px;
+  border-radius: 30px;
+  background: #ffffff18;
+  touch-action: manipulation;
+}
+#talk svg {
+  color: var(--sun);
+}
+#talk kbd,
+#talkPanel kbd {
+  font: inherit;
+  font-size: 11px;
+  border: 1px solid #ffffff55;
+  border-radius: 5px;
+  padding: 1px 4px;
+}
+#talk:hover,
+#talk[aria-expanded='true'] {
+  background: var(--sun);
+  color: var(--ink);
+}
+:is(#talk:hover, #talk[aria-expanded='true']) :is(svg, kbd) {
+  color: inherit;
+  border-color: currentColor;
+}
+/* What to say, right below the button that opens it. */
+#talkPanel {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  padding: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  background: #11262ef0;
+}
+#walkFriend:has(#talkPanel:not([hidden])) .jumpCue {
+  display: none;
+}
+#talkPanel > div {
+  display: grid;
+  gap: 2px;
+}
+#talkPanel [data-say] {
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 14px 0 8px;
+  border-radius: 14px;
+  touch-action: manipulation;
+}
+#talkPanel [data-say]:is(:hover, :active) {
+  background: #ffffff24;
+}
+#talkPanel [data-say] kbd {
+  min-width: 22px;
+}
+#talkPanel [data-say=''] kbd {
+  padding: 1px 6px;
+}
+#talkPanel form {
+  display: flex;
+  gap: 5px;
+  width: min(420px, calc(100vw - 2 * var(--gutter) - 12px));
+}
+#talkPanel input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  outline: 0;
+  background: #091e20;
+  color: white;
+  /* Smaller letters make an iPhone zoom in. */
+  font-size: 16px;
+}
+#talkPanel input::placeholder {
+  color: #a9bcbc;
+}
+#talkPanel form button {
+  flex: 0 0 48px;
+  border-radius: 14px;
+  background: var(--sun);
+  color: var(--ink);
+}
+/* What friends say out of sight. */
+#heard {
+  position: absolute;
+  left: 50%;
+  top: 108px;
+  z-index: 3;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  width: max-content;
+  max-width: min(88vw, 460px);
+  pointer-events: none;
+}
+#heard p {
+  margin: 0;
+  padding: 7px 15px 7px 8px;
+  border-radius: 18px;
+  background: #11262ee6;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#heard .playerNumber {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  margin-right: 7px;
+  font-size: 13px;
+  line-height: 1;
+}
+#heard b {
+  margin-right: 8px;
+  font-weight: 700;
+}
+#heard span:not(:empty) {
+  margin: 0 8px 0 -3px;
+  color: #b9cccc;
+}
+/* It hangs over the friend's head already, and is only read out here. */
+#heard .over {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (pointer: coarse) {
+  #talk {
+    min-height: 44px;
+  }
+  #talk kbd,
+  #talkPanel kbd {
+    display: none;
+  }
+}
+/* Large buttons for thumbs, and for windows too narrow for a list beside the messages. */
+@media (max-width: 900px), (max-height: 520px), (pointer: coarse) {
+  #talkPanel > div {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    width: min(330px, calc(100vw - 94px - 14px));
+  }
+  #talkPanel [data-say] {
+    justify-content: center;
+    gap: 6px;
+    min-height: 50px;
+    padding: 4px 6px;
+    background: #ffffff14;
+    font-size: 14px;
+    line-height: 1.15;
+    white-space: normal;
+    text-align: center;
+  }
+  #app[data-mode='walk']:has(#talkPanel:not([hidden])) #status {
+    top: calc(max(14px, env(safe-area-inset-top)) + 294px);
+  }
+}
+@media (max-height: 520px) {
+  #app[data-mode='walk']:has(#talkPanel:not([hidden])) #status {
+    left: calc(50% + 170px);
+    max-width: calc(50vw - 190px);
+  }
+}

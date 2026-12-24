@@ -46,6 +46,19 @@
 .hid svg {
   display: none;
 }
+/* A friend well above or below. */
+#bearings b:is([data-high='1'], [data-high='-1'])::after {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 8px;
+  margin-left: 4px;
+  background: var(--sun);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+#bearings b[data-high='-1']::after {
+  rotate: 180deg;
+}
 /* Their connection is being mended. */
 #bearings > .away {
   opacity: .45;
@@ -266,6 +279,20 @@ dialog.together {
 .together .companion small {
   margin: 0;
   line-height: 1.25;
+}
+.together .own div {
+  flex: 1;
+}
+.together .own input {
+  height: 34px;
+  padding: 0 10px;
+  margin: 0 0 3px -10px;
+  border-radius: 10px;
+}
+.together label.ownName {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
 }
 .companion b {
   margin-left: auto;
