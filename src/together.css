@@ -306,6 +306,8 @@ dialog.together {
   padding: 0 8px 0 6px;
   margin: 0 0 3px -7px;
   border-radius: 10px;
+  /* The ring keeps clear of the number and of the line below. */
+  outline-offset: -2px;
 }
 .own b:empty {
   display: none;

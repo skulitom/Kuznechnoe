@@ -139,7 +139,7 @@ test('words come and go over the head, and the picture rests in between', () => 
   assert.equal(photograph(words, eye).clear, 1)
   tag.say([])
   assert.equal(step(), true)
-  while (step());
+  while (step()) {}
   assert.equal(words.visible, false)
   // Up close there is no plate for the words to stand on.
   const lifted = words.center.y
