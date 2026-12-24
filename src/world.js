@@ -519,10 +519,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     }
     rows.length = kept
   }
-  // Grass creeps over the edge of a paved yard, but what grows from the ground does not come up through
-  // the middle of it. Weeds in a joint are planted near the top of the paving and stay.
-  const underPad = (x, y, z) => onPad(x, z) && y < H(x, z) + .02 && onPad(x - .4, z) && onPad(x + .4, z) && onPad(x, z - .4) && onPad(x, z + .4)
-  for (const rows of [plants.grass, plants.meadow, plants.flowers]) keepDry(rows, 4, underPad)
+  for (const rows of [plants.grass, plants.meadow, plants.flowers]) keepDry(rows)
   keepDry(plants.shrubs, 8)
   const greens = pondGreens(data.lakes, streams.pondGround, (x, z, gap) => roads.blocked(x, z, null, gap))
   for (const v of greens.shrubs) plants.shrubs.push(v)
@@ -564,12 +561,15 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   )
   const landKind = landCover(data.areas)
   shelter(...stand, (x, z) => landKind(x, z) === 8)
+  // Grass creeps over the edge of a paved yard, but what grows from the ground does not come up through
+  // the middle of it. Weeds in a joint are planted near the top of the paving and stay.
+  const underPad = (x, y, z) => onPad(x, z) && y < H(x, z) + .02 && onPad(x - .4, z) && onPad(x + .4, z) && onPad(x, z - .4) && onPad(x, z + .4)
   // Keep the tufts off the paths and out of the strawberries.
   const cleared = {
     trim(rows, stride) {
       walks.trim(rows, stride)
       clearPatches(rows, stride)
-      keepDry(rows, stride)
+      keepDry(rows, stride, underPad)
     },
   }
   gather()
