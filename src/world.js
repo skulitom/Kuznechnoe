@@ -556,7 +556,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   walks.trim(plants.shrubs, 8)
   // No fern comes up where berries or mushrooms grow.
   const smallGrowth = smallPlaces()
-  const { refreshTrees, prepareSeasons, askViews, forgetViews, bushes, woods, stems, stand } = forest(
+  const { refreshTrees, prepareSeasons, askViews, forgetViews, bushes, woods, posts, stems, stand } = forest(
     scene,
     new Uint16Array(trees),
     streams.shoreHeight,
@@ -1199,7 +1199,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     nature: {
       brush, soil, frozen: streams.frozen, face: (x, z) => cliffFace.level(x, z, -Infinity),
       round(x, z, visit) {
-        woods.each(x, z, .9, (a, b, tall) => visit(a, b, trunkRadius(tall)))
+        woods.each(x, z, .9, (a, b, tall, y) => visit(a, b, trunkRadius(tall), y + tall))
+        posts.each(x, z, .9, (a, b, r, top) => visit(a, b, r + .19, top))
         lying.solid(x, z, visit)
       },
       rests: lying.seats,

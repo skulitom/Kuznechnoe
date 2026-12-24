@@ -212,7 +212,7 @@ export function creekWorks({ frame, rod, apron, H, scene, assets, Batch, season 
 
 // Different supports appear either side of the gravel road. Return the
 // attachment points directly to the line builder so cables end on the trusses.
-export function valleyTower({ x, z, angle, H, frame, rod }) {
+export function valleyTower({ x, z, angle, H, frame, rod, posts }) {
   const iron = 0x514d46,
     fix = 0x302e29
   if (x === 409 && z === 25.5) {
@@ -247,6 +247,7 @@ export function valleyTower({ x, z, angle, H, frame, rod }) {
   for (const i of [-1, 1])
     for (const j of [-1, 1]) {
       const p = joint(i, 0, j)
+      posts.push(p.x, H(p.x, p.z) + .63, p.z, .42)
       box(2.56 * i, H(p.x, p.z) - H(x, z) + 0.084, 2.56 * j, 0.766, 1.1, 0.766, 0x89877d)
       for (let k = 0; k < 12; k++) {
         const h = k * 2,

@@ -165,7 +165,8 @@ elif local_walk == 'beach-access':
     points = [(-829.6,-1621),(-818.2,-1596.5)] + turn[:5] + first + first[-2::-1] + turn[6:-1] + second[:3]
 elif local_walk == 'church-track':
     # Leave the church lane, follow the foot of the hill and climb its south shoulder. No road
-    # goes on from there, so push through the bushes to the rock with the view of the dome.
+    # goes on from there, so push through the bushes, round the end of the granite steps, to the
+    # rock with the view of the dome.
     import subprocess
     code = """import {readFileSync} from 'node:fs'
     import {eastMap,ledge} from './src/eastRidge.js'
@@ -173,7 +174,7 @@ elif local_walk == 'church-track':
     const town=eastMap(JSON.parse(readFileSync('public/geo/town.json','utf8')))
     console.log(JSON.stringify([town.roads.find(([line])=>footRoad(line))[0].reverse(),ledge]))"""
     road,rock = json.loads(subprocess.check_output(['node','--input-type=module','-e',code]))
-    points = road[::3] + [road[-1],(1624,610),(1614,560),(1612,520),(1612,480),(1598,463),rock]
+    points = road[::3] + [road[-1],(1624,610),(1626,590),(1614,560),(1612,520),(1612,480),(1598,463),rock]
 elif local_walk == 'church':
     def parish(u,w):
         a = .943
@@ -672,7 +673,7 @@ with sync_playwright() as pw:
             assert levels[0] > 49 and min(levels) > 44 and levels[-1] < 44.6, levels
             assert max(r['error'] for r in records) < .12, records
         if local_walk=='church-track':
-            assert levels[0]<17 and 33<levels[len(points)-8]<35.5 and levels[-1]>36.8, levels
+            assert levels[0]<17 and 25<levels[len(points)-9]<27.5 and levels[-1]>36.8, levels
         if local_walk=='church':
             for k in range(6):
                 assert abs(levels[2+k]-(26.25+.157*(k+1)))<.02,levels
