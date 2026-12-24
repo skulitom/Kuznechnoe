@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cragBlocks } from './cragBlocks.js'
 import { minerals, weathering, bumped, rockOrder } from './granite.js'
 import { cellKey, cullByBox } from './spatialBatches.js'
 import { capDepth } from './cragPlan.js'
@@ -154,15 +155,13 @@ function rockMaterial(season, assets, faces, zone) {
   return mat
 }
 
-export function cragMeshes(scene, plan, season, assets) {
+export function cragMeshes(scene, plan, season, assets, blocks = cragBlocks(plan)) {
   const focus = () => {}
   if (!plan.columns.length) return { focus }
   const zone = { value: new T.Vector3() }
   const shape = jointBlock()
   const face = rockMaterial(season, assets, true), plain = rockMaterial(season, assets, true, zone)
   const brow = rockMaterial(season, assets, false)
-  let seed = 90211
-  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const cells = new Map(), squares = new Map()
   const cell = (c) => {
     // A few large batches. These are on show from most of the map, so every one costs a draw call.
@@ -173,37 +172,8 @@ export function cragMeshes(scene, plan, season, assets) {
   const matrix = new T.Matrix4()
   plan.columns.forEach((c, order) => {
     const group = cell(c), prior = c.before && Math.hypot(c.before.x - c.x, c.before.z - c.z) < 9 ? c.before : null
-    // Cut the column at the shared bedding joints, leaving some of them closed.
-    const joints = [c.top - 0.34 + 0.12 * rand()]
-    for (let i = c.beds.length - 1; i >= 0; i--)
-      if (rand() > (c.cut ? 0.36 : 0.24)) joints.push(c.beds[i] + (rand() - 0.5) * (c.cut ? 0.7 : 0.3))
-    joints.push(c.foot - 1.6)
-    joints.sort((a, b) => b - a)
-    let ledge = 0
-    const after = plan.columns[order + 1]?.before === c ? plan.columns[order + 1] : null
-    // Height of the lip to either side, so that no corner of the top block breaks through it.
-    const lip = (u) => {
-      const p = u < 0 ? prior : after
-      const t = p ? Math.min(1, Math.abs(u) / Math.max(0.5, Math.hypot(p.x - c.x, p.z - c.z))) : 0
-      return Math.min(plan.brow(c, c.out - 0.3), plan.brow(c, -2.2)) * (1 - t) +
-        (p ? Math.min(plan.brow(p, p.out - 0.3), plan.brow(p, -2.2)) : 0) * t
-    }
-    const left = lip(-c.half), right = lip(c.half), rake = (right - left) / (2 * c.half)
-    joints[0] = (left + right) / 2 - 0.1 - Math.max(0, lip(0) < (left + right) / 2 ? (left + right) / 2 - lip(0) : 0)
-    c.twist = (rand() - 0.5) * (c.cut ? 0.5 : 0.3)
-    c.slant = c.slope + (rand() - 0.5) * 0.05
-    for (let i = 1; i < joints.length; i++) {
-      const high = joints[i - 1], low = joints[i], y = (high + low) / 2, tall = (high - low) / 2 + 0.03
-      if (tall < 0.16) continue
-      ledge += (rand() - 0.38) * (c.cut ? 0.62 : 0.5)
-      const front = c.out + c.lean * (c.top - y) + Math.max(-0.45, Math.min(0.85, ledge)) * Math.min(1, i - 1) - 0.12
-      const deep = (front + 2.4) / 2, d = front - deep
-      const first = i === 1 ? 0.25 : 1
-      const yaw = (c.twist + (rand() - 0.5) * (c.cut ? 0.3 : 0.2)) * first, tilt = (rand() - 0.5) * 0.12 * first
-      const roll = i === 1 ? rake : c.slant + (rand() - 0.5) * (c.cut ? 0.11 : 0.09)
-      const nx = c.nx * Math.cos(yaw) - c.tx * Math.sin(yaw), nz = c.nz * Math.cos(yaw) - c.tz * Math.sin(yaw)
+    for (const { y, tall, deep, d, tilt, roll, nx, nz, wide, bright } of blocks[order]) {
       const tx = nz, tz = -nx
-      const wide = c.half + 0.06 + 0.12 * rand()
       group.blocks.push(
         matrix.clone().set(
           tx * wide, -nx * c.lean * tall, nx * deep, c.x + c.nx * d,
@@ -212,7 +182,7 @@ export function cragMeshes(scene, plan, season, assets) {
           0, 0, 0, 1,
         ),
       )
-      group.look.push(c.cut, 0.8 + 0.42 * rand(), c.foot)
+      group.look.push(c.cut, bright, c.foot)
     }
     // The brow is a strip between this column and the previous one.
     const base = group.vertices.length / 3
@@ -233,6 +203,17 @@ export function cragMeshes(scene, plan, season, assets) {
       }
       for (let j = 0; j < 5; j++) quad(group.index, j, j + 1)
       for (const [j, k] of [[0, 2], [2, 4], [4, 5]]) quad(group.sparse, j, k)
+    }
+    // Close the lip where the block under it does not come up as far.
+    const top = blocks[order][0]
+    const open = top ? plan.brow(c, c.out - 0.22) - top.y - top.tall : 0
+    if (open > 0.05) for (let i = 0; i < strips; i++) {
+      const first = group.vertices.length / 3
+      for (const v of [base + i * 6, base + i * 6 + 6]) for (const down of [0, open + 0.25]) {
+        group.vertices.push(group.vertices[v * 3], group.vertices[v * 3 + 1] - down, group.vertices[v * 3 + 2])
+        group.shade.push(c.cut, 0)
+      }
+      group.index.push(first, first + 1, first + 2, first + 2, first + 1, first + 3)
     }
   })
   for (const { blocks, look, vertices, shade, index, sparse } of cells.values()) {

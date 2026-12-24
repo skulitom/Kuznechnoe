@@ -808,7 +808,18 @@ export function trailWalker(reduced = false, own = false, coat) {
           leg.rotation.z = side * legAngle(swept)
         }
       }
-      if (p.climbing) arm.rotation.x = 2.45
+      if (p.climbing) {
+        arm.rotation.x = 2.45
+        if (!p.hang) {
+          // Hand over hand: one arm reaches for the next hold while the other knee comes up.
+          const reach = Math.sin(p.y * 5.6 + (side > 0 ? Math.PI : 0) + 1.7 * (p.x + p.z))
+          arm.rotation.x = 2.3 + .4 * reach
+          fore.rotation.x = .62 - .42 * reach
+          leg.rotation.x = .72 - .45 * reach
+          shin.rotation.x = -1.15 + .55 * reach
+          foot.rotation.x = .3
+        }
+      }
       else if (cord && side === 1 && !seated && !p.swimming && !p.onShoulders) {
         // Pulled along, with the arm behind.
         arm.rotation.x = -.5 + .5 * duck - .08 * swing

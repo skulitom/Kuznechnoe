@@ -129,6 +129,7 @@ import { crossingFloor } from './levelCrossing.js'
 import { hillPaths, hillRock } from './lookout.js'
 import { ridgeDetails } from './ridges.js'
 import { cragPlan } from './cragPlan.js'
+import { cragBlocks, cragFace } from './cragBlocks.js'
 import { cragMeshes } from './crags.js'
 import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
@@ -143,6 +144,7 @@ import { cutouts, maskPath, paints, photographs, sizes, landscapeTextures, townT
 import * as T from 'three'
 import { waveView } from './wave.js'
 import { graspView, gripView } from './gripView.js'
+import { rockHands } from './rockHands.js'
 import { gritTexture } from './grit.js'
 import { cats as catHomes, neighbourhoodCats } from './cats.js'
 import { catPaths } from './catPaths.js'
@@ -423,7 +425,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
   await rest()
   const crags = cragPlan(cragFaces(data.crags, H), H, roads.blocked)
-  const cliffs = cragMeshes(scene, crags, season, assets)
+  const joints = cragBlocks(crags), cliffs = cragMeshes(scene, crags, season, assets, joints), cliffFace = cragFace(crags, joints)
   const cliffTop = (x, z) => crags.level(x, z, H(x, z))
   const [browShape, ...loversShapes] = await ground.high()
   const churchBrow = outcrop(scene, browSite, cliffTop, season, assets, browShape)
@@ -486,6 +488,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   }
   // The ground itself, and the ground with the trunks and boulders that lie on it.
   let lying
+  // The rock as it is drawn, with the ledges of the cliffs.
+  const rockFace = (x, z) => Math.max(floor(x, z), cliffFace.level(x, z, -Infinity))
   function floor(x, z) {
     return lying ? lying.level(x, z, soil(x, z)) : soil(x, z)
   }
@@ -777,7 +781,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   walks.clear() // Only the packed GPU data is needed after planting.
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
-  const showNotes = notesView(scene, reduced), showLost = lostView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
+  const showNotes = notesView(scene, reduced), showLost = lostView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), onRock = rockHands(rockFace, (x, y, z) => floor(x, z) > y || cliffFace.solid(x, y, z)), showBeacons = beaconView(scene, climate)
   const showSnow = snowView(scene, camera, trodden, reduced)
   let showTreads
   const showAngels = angelView(scene, { reduced, ready: model => addVisitor(model) })
@@ -987,7 +991,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     updateStairs(camera.position, state, reduced ? 0 : time, climate.sunRay.value)
     showNotes(state)
     if (state.heavy) showHeavy(state.heavy, time, mode === 'walk' ? camera.position : null, state.ladder)
-    showGrasp(mode === 'walk' && (heavy?.hands(state) || !heldItem(state) && sledding?.hands()), camera, slot)
+    showGrasp(mode === 'walk' && (onRock(player?.rock, camera.position, time) || heavy?.hands(state) || !heldItem(state) && sledding?.hands()), camera, slot)
     showBeacons(others, hearth?.around(), mode === 'walk' ? camera.position : null, time, reduced)
     if (finds) showLost(finds.spots, mode === 'walk' ? camera.position : null, finds.gone)
     roadside(camera)
@@ -1142,7 +1146,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     H: floor,
     terrain: H,
     nature: {
-      brush, frozen: streams.frozen,
+      brush, frozen: streams.frozen, face: (x, z) => cliffFace.level(x, z, -Infinity),
       round(x, z, visit) {
         woods.each(x, z, .9, (a, b, tall) => visit(a, b, trunkRadius(tall)))
         lying.solid(x, z, visit)
