@@ -93,7 +93,7 @@ for (const [how, strict] of [['over direct links', []], ['through a server', ['o
     await until(() => !heir.ropes.ropes.length && !other.ropes.ropes.length)
     // Somebody comes late, by the link that was sent at the beginning.
     four.party.start(one.code)
-    await until(() => four.seen.size === 2 && four.party.slot === 0, 9000)
+    await until(() => [four, heir, other].every(p => p.seen.size === 2) && four.party.slot === 0, 9000)
     await until(() => four.town().things.length === 2 && four.town().fires.length === 1 && four.heavy.row() === moved)
     assert.deepEqual({ ...four.town(), ropes: town.ropes }, town)
     assert.deepEqual([numbers(four), numbers(heir), numbers(other)], [[1, 2], [0, 2], [0, 1]])

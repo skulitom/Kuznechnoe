@@ -373,6 +373,12 @@ const recipes = {
       puff(w, rate, r, { at: at + 0.004, attack: 0.02, decay: 24, length: 0.2, hertz: 1250, q: 0.5, level: level * 0.3, rough: 0.7 })
     }
   } },
+  // Somebody wants to say something: psst, through the teeth.
+  psst: { level: 0.05, reach: 24, seconds: 0.42, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.004, decay: 90, length: 0.05, hertz: 900, q: 0.7, level: 0.9, rough: 0.2 })
+    puff(w, rate, r, { at: 0.03, attack: 0.05, decay: 13, length: 0.24, hertz: 5600, q: 0.9, level: 0.8, rough: 0.12 })
+    puff(w, rate, r, { at: 0.275, attack: 0.003, decay: 70, length: 0.1, hertz: 3400, q: 0.6, level: 0.75, rough: 0.2 })
+  } },
 }
 export const forageSounds = Object.keys(recipes)
 
