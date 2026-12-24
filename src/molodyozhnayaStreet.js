@@ -30,8 +30,7 @@ export function molodyozhnayaRoad(points, name, w, { strip, asphalt, gravel, roa
   strip(asphalt, beside(asphaltFrom, streetLength, 0), roadWidth, .087, 0x98938c)
   spread(asphalt, schoolMouth, .084, 0x98938c, { spot, H })
   spread(asphalt, corner, .06, 0x98938c, { spot, H })
-  // The first one widens the apron of the sports ground.
-  for (const [i, sides] of dirtMouths.entries()) spread(i ? gravel : roads, sides, .048, i ? 0xa99c86 : 0xa89b87, { spot, H })
+  for (const sides of dirtMouths) spread(gravel, sides, .048, 0xa99c86, { spot, H })
   for (const { from, to, off, wide } of pavements) {
     strip(roads, beside(from, to, off), wide + .3, .046, 0xa79d89)
     strip(asphalt, beside(from, to, off), wide, .068, 0x8f8b85)
@@ -55,6 +54,8 @@ export function molodyozhnayaRoad(points, name, w, { strip, asphalt, gravel, roa
 
   // Gravel in front of the sports ground, and a bay of old asphalt laid over it.
   strip(roads, gravelApron, 10.4, .05, 0xa89b87)
+  // It widens to the kerbs at the street.
+  strip(roads, [spot(134.7, 2), spot(134.7, -6.8)].map((p) => p.slice(0, 2)), 13.6, .048, 0xa89b87)
   strip(roads, gapPath, 1.1, .046, 0xa39781)
   const slab = (ring, lift, tone) => paving(asphalt, ring.map(([x, z]) => [x, z, x / 5.3, z / 5.3]), lift, new Color(tone), H)
   slab(playground, .066, 0xa29e97)

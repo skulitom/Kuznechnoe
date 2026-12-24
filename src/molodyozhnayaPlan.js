@@ -34,11 +34,9 @@ export const kerbs = [
   [[142.9, 6.2], [143.2, 4.7], [144.2, 3.6], ...run(146.4, 173, edge), [175.6, 3.2]],
   [[185.4, 6.6], [185.6, 5.1], [186.3, 4.1], [187.3, 3.45], ...run(188.6, 222, edge), [225.7, 3.2], [227.3, 3.5], [228.7, 4.5]],
 ]
-// The school drive on the west side is asphalt between its kerbs, the other mouths are dirt.
+// The school drive on the west side is asphalt between its kerbs, the drives across from it are dirt.
 export const schoolMouth = [turnOut(kerbs[1]), turnIn(kerbs[2])]
-export const dirtMouths = [
-  [turnOut(kerbs[0]), turnIn(kerbs[1])], [turnIn(kerbs[4]), turnOut(kerbs[3])], [turnIn(kerbs[5]), turnOut(kerbs[4])],
-]
+export const dirtMouths = [[turnIn(kerbs[4]), turnOut(kerbs[3])], [turnIn(kerbs[5]), turnOut(kerbs[4])]]
 // Asphalt between the kerb of Pionerskaya and its lane.
 const bend = turnIn(kerbs[6])
 export const corner = [bend, bend.map(([, off]) => [183, off])]
