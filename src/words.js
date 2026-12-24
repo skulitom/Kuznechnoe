@@ -75,7 +75,7 @@ const ways = {
 }
 export function whereabouts(me, yaw, { x, y, z }) {
   const dx = x - me.x, dz = z - me.z, up = y - me.y
-  if (abs(up) > 2.5 && abs(up) > .8 * hypot(dx, dz)) return up > 0 ? 'above' : 'below'
+  if (abs(up) > max(1.2, .8 * hypot(dx, dz))) return up > 0 ? 'above' : 'below'
   const a = atan2(dx, -dz) + yaw, aside = atan2(sin(a), cos(a))
   return abs(aside) < PI / 4 ? 'ahead' : abs(aside) > .75 * PI ? 'behind' : aside > 0 ? 'right' : 'left'
 }

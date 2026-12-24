@@ -175,6 +175,11 @@
     width: 20px;
     font-size: 12px;
   }
+  /* This word is wider than any metres. */
+  #bearings > .hid {
+    grid-template-columns: auto;
+    justify-items: center;
+  }
   /* Beside the arrow, so that the metres of two friends do not touch. */
   #bearings > div:has([data-high='1'], [data-high='-1']) {
     position: relative;

@@ -101,6 +101,7 @@ test('somebody out of sight is said to be where one has to look', () => {
   assert.equal(at(3, -4, 9), 'above')
   assert.equal(at(3, -4, -9), 'below')
   assert.equal(at(0, -30, 9), 'ahead', 'a hill far ahead is ahead')
+  assert.equal(at(.1, .1, 1.5), 'above', 'on the shoulders')
   assert.equal(wayName('above'), 'над вами')
   assert.equal(inEnglish(() => wayName('left')), 'on your left')
 })

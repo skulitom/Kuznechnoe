@@ -135,7 +135,7 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
     const { left } = heard.getBoundingClientRect(), taken = open && panel.getBoundingClientRect()
     let y = status.hidden ? top : status.getBoundingClientRect().bottom + 6
     if (taken && taken.right > left && taken.bottom > y) y = taken.bottom + 6
-    heard.style.top = y + 'px'
+    heard.style.setProperty('--under', y + 'px')
   }
   const moved = new MutationObserver(place)
   moved.observe(status, { attributes: true, childList: true })
@@ -148,6 +148,8 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
     return p && here && !p.hid && !s.hid ? whereabouts(here, s.yaw, p) : ''
   }
   function add({ slot, words, left }) {
+    // Whoever calls the same thing again is not shown twice.
+    lines = lines.filter(line => line.slot !== slot || line.words !== words || line.node.remove())
     const node = document.createElement('p'), [who, where, what] = ['b', 'span', 'q'].map(tag => document.createElement(tag)), way = wayTo(slot)
     node.innerHTML = number(slot)
     node.firstChild.ariaHidden = 'true'
@@ -156,7 +158,7 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
     where.textContent = way && wayName(way)
     what.textContent = words
     node.append(who, ' ', where, ' ', what)
-    lines.push({ slot, node, where, left, way })
+    lines.push({ slot, words, node, where, left, way })
     heard.append(node)
     while (lines.length > most) lines.shift().node.remove()
     place()
@@ -165,7 +167,7 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
     const words = readWords(text), p = others.find(o => o.slot === slot)
     if (!p || !words) return
     const friend = said.get(slot) ?? { words: [], over: false, other: 0, asked: 0, clear: false }
-    friend.words = [...friend.words.slice(-1), { words, left: readingTime(words) }]
+    friend.words = [...friend.words.filter(w => w.words !== words).slice(-1), { words, left: readingTime(words) }]
     friend.asked = 0
     said.set(slot, friend)
     add({ slot, words, left: readingTime(words) })

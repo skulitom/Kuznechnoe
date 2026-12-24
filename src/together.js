@@ -252,7 +252,11 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       if (name && performance.now() - visitors.get(slot)?.metAt < 2500) tell(name + (others.length > 1 ? tr(' на связи', ' joined') : tr(' рядом', ' is with you')), 2300)
       if (mode === 'connected') redraw()
     },
-    onSay: talk.receive,
+    onSay(text, slot) {
+      talk.receive(text, slot)
+      // Their arrow stirs, as it does for a whistle.
+      if (visitors.has(slot)) visitors.get(slot).calling = 1.2
+    },
     onOld: () => tell(tr('Друг не может войти: у него старая версия игры. Попросите обновить страницу.', 'A friend can’t join because they have an older version open. Ask them to reload the page.'), 8000),
     sample: remember,
     conditions: () => s,

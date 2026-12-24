@@ -36,6 +36,9 @@
   border-radius: 20px;
   background: #11262ef0;
 }
+#walkFriend:has(#talkPanel:not([hidden])) {
+  z-index: 5;
+}
 #walkFriend:has(#talkPanel:not([hidden])) .jumpCue {
   display: none;
 }
@@ -91,7 +94,7 @@
 #heard {
   position: absolute;
   left: 50%;
-  top: 108px;
+  top: var(--under, 108px);
   z-index: 3;
   transform: translateX(-50%);
   display: grid;
@@ -128,6 +131,13 @@
   margin-left: 4px;
   quotes: none;
 }
+/* On the map the messages stand at the bottom, and these above them. */
+@media (min-height: 521px) {
+  #app[data-mode='map'] #heard {
+    top: auto;
+    bottom: calc(max(100px, env(safe-area-inset-bottom) + 98px) + 46px);
+  }
+}
 /* It hangs over the friend's head already, and is only read out here. */
 #heard .over {
   position: absolute;
@@ -157,6 +167,19 @@
     justify-items: start;
     max-width: calc(100vw - 94px);
   }
+}
+/* A phone on its side has room beside the arrows, and none to spare in the middle of the view. */
+@media (max-height: 520px) and (min-width: 601px) {
+  #heard {
+    left: auto;
+    right: calc(var(--gutter) + 58px);
+    top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+    transform: none;
+    justify-items: end;
+    max-width: 44vw;
+  }
+}
+@media (max-width: 600px) and (orientation: portrait), (max-height: 520px) and (min-width: 601px) {
   #heard p:nth-last-child(n + 3) {
     display: none;
   }
@@ -187,8 +210,11 @@
   }
 }
 @media (max-height: 520px) {
-  #app[data-mode='walk']:has(#talkPanel:not([hidden])) :is(#status, #heard) {
+  #app[data-mode='walk']:has(#talkPanel:not([hidden])) #status {
     left: calc(50% + 150px);
     max-width: calc(100vw - 460px);
+  }
+  #talkPanel [data-say] {
+    min-height: 44px;
   }
 }
