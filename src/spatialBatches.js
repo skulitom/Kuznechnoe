@@ -227,6 +227,8 @@ export function propMesh(geo, material, parts) {
   // The ends of a rod are only needed close up. Re-select both count and
   // index for every camera and shadow.
   const { whole, near, open } = nearSides(geo, material)
+  // Paint and snowballs look for the whole shape.
+  geo.userData.full = whole
   const endRange = Math.max(95, Math.sqrt(radius) * 1200)
   mesh.onBeforeRender = (renderer, scene, camera) => {
     const { x, z } = camera.position
