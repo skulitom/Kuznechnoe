@@ -44,7 +44,7 @@ export function plantain() {
       const t = i / 6, w = v * (t < .2 ? .16 * wide : wide * max(0, sin(PI * (.22 + .78 * t))) ** .7), r = .004 + long * t, y = .006 + .05 * t * (1.25 - t) + (v ? .0035 : 0) - .002 * v * v - .014 * t ** 3 + .0012 * n
       position.push(r * sin(a) + w * cos(a), y, r * cos(a) - w * sin(a))
       // Pale ribs run along the leaf.
-      c.set(v === 0 ? 0x7c9553 : v % 1 ? 0x4c7030 : 0x5b7d3b).multiplyScalar(1.02 + .42 * t - (n % 3) * .09).toArray(colour, colour.length)
+      c.set(v === 0 ? 0xa2ae58 : v % 1 ? 0x70823a : 0x859a45).multiplyScalar(1.02 + .42 * t - (n % 3) * .09).toArray(colour, colour.length)
     }
     for (let i = 0; i < 6; i++) for (const k of [0, 1, 2, 3]) { const p = first + 5 * i + k; index.push(p, p + 5, p + 1, p + 1, p + 5, p + 6) }
   }
