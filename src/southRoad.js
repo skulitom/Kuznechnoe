@@ -190,7 +190,7 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
       f.box(u, up, -h.depth / 2 + .7, thick + .24, .1, thick + .24, 0x75503f)
     }
     // Rain runs off the eaves at both ends of the front.
-    for (const u of [.2, h.length - .2]) rod(f.local(u, .15, .1), f.local(u, h.eaves - .3, .1), .045, 0x8b918f)
+    for (const u of [.2, h.length - .2]) rod(f.on(u, .2, .1), f.local(u, h.eaves - .3, .1), .045, 0x8b918f)
   }
 
   // ----- Fences of profiled sheets -----
