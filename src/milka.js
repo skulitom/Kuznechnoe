@@ -105,7 +105,7 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
     beam(at(mid, ridge[1] + 0.03, near), at(mid, ridge[1] + 0.03, far), 0.3, 0.05, 0x93a39b)
     // The loft window on the road side, still wrapped in polythene.
     box(2.86, 5.1, 0.02, 1.08, 1.26, 0.06, 0x6c6157)
-    box(2.86, 5.1, 0.045, 0.92, 1.1, 0.03, 0x59656a)
+    box(2.86, 5.1, 0.04, 0.92, 1.1, 0.02, 0x59656a)
     for (const [x, y, w, h, c] of [[2.72, 5.22, 0.62, 0.7, 0xb9b5ae], [3.0, 4.86, 0.7, 0.62, 0xa39f99], [2.84, 5.0, 0.5, 0.95, 0xcac6bf]]) solid.face([at(x - w / 2, y - h / 2, -0.075), at(x + w / 2, y - h / 2 + 0.05, -0.07), at(x + w / 2 - 0.06, y + h / 2, -0.066), at(x - w / 2 + 0.05, y + h / 2 - 0.04, -0.08)], c)
     box(2.86, 5.78, 0.05, 1.3, 0.05, 0.07, 0x8a7a68)
     box(mid, 5.3, -long - 0.03, 0.9, 1.0, 0.06, white)
@@ -114,7 +114,7 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
     box(2.98, -0.34, 0.09, 0.46, 0.52, 0.08, white)
     box(2.98, -0.34, 0.135, 0.3, 0.36, 0.01, 0x39434a)
     poster(cafe, 'front', 4.78, 1.2, 0.075, 1.95, 1.22, 'farm')
-    wallBox(cafe, 'front', 4.78, 1.2, 0.05, 1.99, 1.26, 0.04, 0x16223d)
+    wallBox(cafe, 'front', 4.78, 1.2, 0.04, 1.99, 1.26, 0.02, 0x16223d)
   }
 
   function porchAndVeranda() {
@@ -286,7 +286,7 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
       const f = spot(place.x, place.z, place.angle)
       for (const u of [-w / 2 + 0.06, w / 2 - 0.06]) beam(f.local(u, -0.3, 0), f.local(u, y + h / 2 + 0.12, 0), 0.08, 0.08, frameColor)
       f.box(0, y, 0.03, w, h, 0.03, frameColor)
-      const p = (i, j) => f.local(i * (w / 2 - 0.02), y + j * (h / 2 - 0.02), 0.05)
+      const p = (i, j) => f.local(i * (w / 2 - 0.02), y + j * (h / 2 - 0.02), 0.065)
       prints.face([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], 0xffffff, crop(id))
       f.box(0, y + h / 2 + 0.13, 0.03, w + 0.2, 0.05, 0.24, frameColor)
     }
@@ -372,7 +372,7 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
       for (let k = 0; k < n; k++) {
         solid.face([rim(k, level - 0.02), rim(k + 1, level - 0.02), V(x, level - 0.02, z)], 0x8d7a66, null, [0, 1, 2])
         const low = min(H(rim(k).x, rim(k).z), H(rim(k + 1).x, rim(k + 1).z)) - 0.1
-        beam(rim(k, level - 0.12), rim(k + 1, level - 0.12), 0.06, 0.2, 0x6f5a48)
+        beam(rim(k, level - 0.13), rim(k + 1, level - 0.13), 0.06, 0.2, 0x6f5a48)
         beam(rim(k, low), rim(k, level - 0.1), 0.1, 0.1, 0x5f4c3c)
       }
     }
@@ -452,13 +452,15 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
     for (let k = 0; k < bays; k++) {
       const ring = [mixed(d, a, k / bays), mixed(c, b, k / bays), mixed(c, b, (k + 1) / bays), mixed(d, a, (k + 1) / bays)]
       const low = min(...ring.map(p => H(...p))) - 0.4, up = max(...ring.map(p => H(...p))) + 0.95
+      // Two bays share the wall of the upper one.
       for (let i = 0; i < 4; i++) {
+        if (i === 2 && k < bays - 1) continue
         const p = ring[i], q = ring[(i + 1) % 4], l = hypot(q[0] - p[0], q[1] - p[1])
         woodwork.face([V(p[0], low, p[1]), V(q[0], low, q[1]), V(q[0], up, q[1]), V(p[0], up, p[1])], [0xb09a80, 0xa48e74][k % 2], corners([0, l / boardTile[0], low / boardTile[1], up / boardTile[1]]))
       }
       const eave = (p, y, o = 0.08) => { const m = mixed(ring[0], ring[2], 0.5); return V(p[0] + (p[0] - m[0]) * o, y, p[1] + (p[1] - m[1]) * o) }
       cover(eave(ring[0], up), eave(ring[1], up), eave(ring[3], up + 0.32), k % 2 ? 0x2f6fc0 : 0xf4f8ff)
-      woodwork.face([V(ring[2][0], up, ring[2][1]), V(ring[3][0], up, ring[3][1]), V(ring[3][0], up + 0.3, ring[3][1]), V(ring[2][0], up + 0.3, ring[2][1])], 0x8d745a, corners([0, 6, 0, 0.12]))
+      if (k === bays - 1) woodwork.face([V(ring[2][0], up, ring[2][1]), V(ring[3][0], up, ring[3][1]), V(ring[3][0], up + 0.3, ring[3][1]), V(ring[2][0], up + 0.3, ring[2][1])], 0x8d745a, corners([0, 6, 0, 0.12]))
     }
   }
 
