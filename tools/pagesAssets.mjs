@@ -38,12 +38,11 @@ export { print }
 
 // Nothing can be built before these are here. The page asks for them together
 // with the script, which would otherwise have to arrive first. The land comes
-// first, then what the walls are painted from, then the statue. The trees are
-// planted much later, so they must not hold up any of these.
+// first, then what the walls are painted from. The statue and the trees are put
+// up later, so they must not hold up any of these.
 export const firstFiles = packed => [
   'geo/town.json', 'geo/far.bin', 'geo/height.packed.bin',
   ...paints.map(name => texturePath(name, true, packed)),
-  'geo/stonemason.packed.bin',
 ]
 
 // The page knows each file by its contents, since the date says nothing on GitHub Pages.
