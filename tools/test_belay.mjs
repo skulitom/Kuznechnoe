@@ -379,6 +379,13 @@ test('nothing is left over when a walk ends, and nobody waits for ever', () => {
   assert.ok(!low.s.tied && !top.s.offer && !top.s.guard)
   run(.2)
   assert.deepEqual(top.belay.strung(), [])
+  // Hands that do something else are no longer drawn on the rope.
+  const again = roped()
+  again.run(.2)
+  assert.equal(again.top.s.guard.length, 2)
+  again.top.s.offer = 'five'
+  again.run(.1)
+  assert.ok(!again.top.s.guard && again.top.s.offer === 'five')
   // The friend who wanted to climb goes home.
   const other = party(cliff(), side, foot), [me, friend] = other.pages
   other.run(.1)

@@ -40,6 +40,8 @@ export function helpUp({ s, player, friends, sign, sound = () => {}, moved = () 
     return friends().find(p => p.up === 'hand' && inReach(me, p, .2) && (s.climb || turned(p) < 1.3) && player.roomBeside(me, p))
   }
   function target() {
+    // Both hands stay on a rope that somebody holds.
+    if (s.offer === 'belay') return
     const friend = above()
     if (friend) return { friend, act: 'take' }
     if (s.offer === 'hand') return { act: 'rest' }

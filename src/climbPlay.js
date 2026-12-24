@@ -6,7 +6,7 @@ const { max, min, random, round } = Math
 // Weaker than this the arms shake and the breath gets loud.
 export const tired = .32
 
-export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = () => {}, unlock = () => {}, log = () => {}, touch = () => false, moved = () => {} }) {
+export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = () => {}, unlock = () => {}, log = () => {}, hand = () => 'keys', moved = () => {} }) {
   let breath = 0, silent = 0, shown = 1, from = null, asked = 0, below
   // `limb` is the hand or boot that has just arrived somewhere.
   function tell(kind, limb) {
@@ -21,8 +21,11 @@ export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = 
     if (kind === 'grab') {
       sound('hold', s)
       from ??= player.surface(s.x, s.z) + s.jump
-      hint('climb', touch() ? tr('Ведите стик вверх, чтобы лезть. «Рывок» — прыгнуть, куда он показывает, «Слезть» — отпустить', 'Push the stick up to climb. Leap goes where it points, Let go drops')
-        : tr('W — лезть, пробел с направлением — рывок, C — отпустить', 'W climbs, Space with a direction leaps, C lets go'), 6500, 2)
+      hint('climb', {
+        touch: tr('Ведите стик вверх, чтобы лезть. «Рывок» — прыгнуть, куда он показывает, «Слезть» — отпустить', 'Push the stick up to climb. Leap goes where it points, Let go drops'),
+        pad: tr('Стик вверх — лезть, A с направлением — рывок, B — отпустить', 'Push the stick up to climb. A with a direction leaps, B lets go'),
+        keys: tr('W — лезть, пробел с направлением — рывок, C — отпустить', 'W climbs, Space with a direction leaps, C lets go'),
+      }[hand()], 6500, 2)
     } else if (kind === 'over') sound('heave', s)
     else if (kind === 'leap') sound('heave', s, .7)
     else if (kind === 'kick') sound('kick', s, .7 + .3 * random())

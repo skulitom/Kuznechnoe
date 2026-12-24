@@ -210,7 +210,7 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
       const end = h.top ? h.way.path.lip : h.way.path.end, far = flat(end, to(right, back, .45))
       if (far < (h.top ? above : below)[1] || far < flat(end, s)) return [.55 * right, .55 * back]
       if (onWall(h.climber)) {
-        if (!warned) hint('belaying', tr('Друг на скале, держите верёвку. Отпустить: E', 'Your friend is up on the rock, so hold the rope. E lets go'), 3200, 3)
+        if (!warned) hint('belaying', tr('Друг на скале, держите верёвку', 'Your friend is up on the rock, so hold the rope'), 3200, 3)
         warned = 4
         return [0, 0]
       }
@@ -311,6 +311,12 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
     let lively = jerk > 0
     jerk = max(0, jerk - dt / .5)
     if (s.offer === 'belay') lively = guard(dt) || lively
+    else if (s.guard) {
+      // The hands have found something else to do.
+      letGo()
+      moved()
+      lively = true
+    }
     if (s.tied) lively = climb(dt) || lively
     if (s.mode === 'walk') invite()
     // Back on the rock, or down on the ground.

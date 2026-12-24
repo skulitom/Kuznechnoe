@@ -143,6 +143,11 @@ test('a hand is only given with firm ground below, to somebody who can take it',
     p.top.s[key] = value
     assert.equal(p.top.help.target(), undefined, key)
   }
+  // Whoever holds a friend on a rope lets go of it for nothing but the prompt that says so.
+  const busy = pair()
+  busy.run(.2)
+  busy.top.s.offer = 'belay'
+  assert.equal(busy.top.help.target(), undefined)
   // With something over the head of the one below there is a floor between them.
   const p = pair()
   p.run(.2)

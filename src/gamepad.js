@@ -9,6 +9,8 @@ export function stick(x = 0, y = 0, bend = 1) {
   const out = Math.min(1, (size - rest) / (1 - rest)) ** bend / size
   return [x * out, y * out]
 }
+// Whether there is one that the game understands. Browsers only tell after its first button.
+export const plugged = (read = () => navigator.getGamepads?.() ?? []) => Array.from(read()).some(p => p?.connected && p.mapping === 'standard')
 export function gamepad(read = () => navigator.getGamepads?.() ?? []) {
   let index = null, held = null
   return () => {

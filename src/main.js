@@ -19,7 +19,7 @@ import { footing, softGround } from './footing.js'
 import { treadOf, wetnessOf } from './tread.js'
 import { onRink } from './centralPlan.js'
 import { choose } from './offers.js'
-import { gamepad } from './gamepad.js'
+import { gamepad, plugged } from './gamepad.js'
 import { shown, tune, tuning, tuningSheet } from './tuning.js'
 import { fishPlay } from './fishing.js'
 import { sledPlay } from './sledding.js'
@@ -436,7 +436,7 @@ function retune() {
 }
 function help() {
   closeMenus()
-  dialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode }), 'controls')
+  dialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode, pad: plugged() }), 'controls')
 }
 function gallery(p, i = 0) {
   const id = p.photos[i],
@@ -1488,19 +1488,20 @@ function useRod() {
 }
 // What to do next, the first few times.
 function rodTip(stage, id) {
-  const press = finePointer() ? tr('ЛКМ', 'Click') : tr('Коснитесь', 'Tap'), holds = finePointer() ? tr('Держите ЛКМ', 'Hold the left button') : tr('Держите палец', 'Hold a finger')
-  const { ice } = fishing.line
-  if (stage === 'ready' && ice) hint('icerod', press + (finePointer() ? tr(' — опустить леску в лунку', ' to let the line down the hole') : tr(', чтобы опустить леску в лунку', ' to let the line down the hole')), 5200)
-  else if (stage === 'waiting' && ice) hint('nod', tr('Ждите. Когда кончик удочки кивнёт — ', 'Wait. When the tip of the rod nods, ') + press.toLowerCase().replace('лкм', 'ЛКМ'), 5600)
+  const hand = lastHand(), press = { keys: tr('ЛКМ', 'Click'), pad: 'RT', touch: tr('Коснитесь', 'Tap') }[hand]
+  const holds = { keys: tr('Держите ЛКМ', 'Hold the left button'), pad: tr('Держите RT', 'Hold RT'), touch: tr('Держите палец', 'Hold a finger') }[hand]
+  const then = { keys: tr('ЛКМ', 'click'), pad: 'RT', touch: tr('коснитесь', 'tap') }[hand], { ice } = fishing.line
+  if (stage === 'ready' && ice) hint('icerod', press + (hand !== 'touch' ? tr(' — опустить леску в лунку', ' to let the line down the hole') : tr(', чтобы опустить леску в лунку', ' to let the line down the hole')), 5200)
+  else if (stage === 'waiting' && ice) hint('nod', tr('Ждите. Когда кончик удочки кивнёт — ', 'Wait. When the tip of the rod nods, ') + then, 5600)
   else if (stage === 'quiet' && ice) hint('icequiet', tr('Не клюёт. Попробуйте другую лунку', 'Nothing bites here. Try another hole'), 4200, 3)
   else if (stage === 'playing' && ice) hint('icereel', holds + tr(', чтобы вытянуть. Рвётся — отпустите', ' to bring it up. Let go when it pulls hard'), 4600, 2)
   else if (stage === 'ready') hint('rod', holds + tr(', чтобы замахнуться, и отпустите: дольше — дальше', ' to swing the rod back and let go: longer casts farther'), 5200)
-  else if (stage === 'waiting') hint('float', tr('Ждите. Когда поплавок уйдёт под воду — ', 'Wait. When the float goes under, ') + press.toLowerCase().replace('лкм', 'ЛКМ'), 5600)
+  else if (stage === 'waiting') hint('float', tr('Ждите. Когда поплавок уйдёт под воду — ', 'Wait. When the float goes under, ') + then, 5600)
   else if (stage === 'quiet') hint('quiet', tr('Не клюёт. Попробуйте забросить в другое место', 'Nothing bites here. Try another spot'), 4200, 3)
   else if (stage === 'playing') hint('reel', holds + tr(', чтобы подматывать. Рвётся — отпустите', ' to wind in. Let go when it pulls hard'), 4600, 2)
   else if (stage === 'caught') {
     const name = tr(fish[id].name[0], fish[id].name[2])
-    hint('catch', name[0].toUpperCase() + name.slice(1) + '. ' + press + tr(' — в рюкзак, ', ' to keep it, ') + (finePointer() ? 'E' : tr('кнопка', 'the button')) + tr(' — отпустить', ' to let it go'), 5200, 2)
+    hint('catch', name[0].toUpperCase() + name.slice(1) + '. ' + press + tr(' — в рюкзак, ', ' to keep it, ') + { keys: 'E', pad: 'X', touch: tr('кнопка', 'the button') }[hand] + tr(' — отпустить', ' to let it go'), 5200, 2)
   }
 }
 function syncThrow() {
@@ -1870,6 +1871,8 @@ function syncDoor() {
   // During a ride nothing covers the view. E still gets up, and on a phone
   // there has to be something to press.
   const gliding = s.ride?.speed > 1.2 && finePointer()
+  const press = lastHand() === 'pad' ? 'X' : 'E', key = button.querySelector('kbd')
+  if (key.textContent !== press) key.textContent = press
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
@@ -3043,9 +3046,11 @@ function navigate() {
     best?.scrollIntoView({ block: 'nearest' })
   }
   function nextItem(by) {
-    const list = carried(s, bag).filter(i => i.key), now = list.findIndex(i => i.slot === heldItem(s))
+    const list = carried(s, bag).filter(i => i.key).map(i => i.slot)
     if (!list.length) return belt.show()
-    toggleItem(list[(now + by + list.length + (now < 0 && by < 0)) % list.length].slot)
+    // Between the last thing and the first one the hand is empty.
+    const next = list[(Math.max(0, list.indexOf(heldItem(s)) + 1) + by + list.length + 1) % (list.length + 1) - 1]
+    next ? toggleItem(next) : take(null)
   }
   function press(b) {
     const box = modal.open ? modal : menuOpen() && el(menus[menuOpen()])
@@ -3053,7 +3058,11 @@ function navigate() {
     if (b === 'y' && (!modal.open || phone.isOpen())) return phone.isOpen() ? modal.close() : phone.open()
     if (box) {
       const way = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[b]
-      if (way) focusOn(box, ...way)
+      const at = document.activeElement
+      if (way?.[0] && at?.type === 'range' && box.contains(at)) {
+        way[0] < 0 ? at.stepDown() : at.stepUp()
+        at.dispatchEvent(new Event('input', { bubbles: true }))
+      } else if (way) focusOn(box, ...way)
       else if (b === 'a') box.contains(document.activeElement) && document.activeElement.click()
       else if (b === 'b') modal.open ? phone.back() || modal.close() : closeMenus()
       return
@@ -3089,9 +3098,9 @@ function navigate() {
     const [x, y] = pad.look
     if ((!x && !y) || route || modal.open) return
     if (s.mode === 'walk') {
-      const slow = Math.min(1, s.fov / s.walkLens)
+      const slow = Math.min(1, s.fov / s.walkLens) * tuning.look
       s.yaw -= x * 2.8 * slow * dt
-      s.pitch = clamp(s.pitch + y * 1.9 * slow * dt, -1.5, 1.5)
+      s.pitch = clamp(s.pitch + (tuning.invert ? -y : y) * 1.9 * slow * dt, -1.5, 1.5)
     } else if (s.mode === 'aerial') {
       flight = null
       s.yaw -= x * 1.6 * dt
@@ -3208,7 +3217,7 @@ async function start() {
       )
   })
   climbs = climbLog({ s, player, bag })
-  climbing = climbPlay({ s, player, sound: ambience.climb, hint, say: tell, touch: () => !finePointer(),
+  climbing = climbPlay({ s, player, sound: ambience.climb, hint, say: tell, hand: lastHand,
     log(kind, limb) {
       climbs.tell(kind, limb)
       loose.tell(kind, limb)
