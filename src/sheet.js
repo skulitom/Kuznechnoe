@@ -23,13 +23,17 @@ export function awayWith(surface, tag, assets, names, ...rest) {
 // Whatever is built afterwards then gets the same numbers as before.
 const blank = Object.fromEntries(['arc', 'beginPath', 'clearRect', 'drawImage', 'fill', 'fillRect', 'lineTo', 'moveTo', 'restore', 'rotate', 'save', 'scale', 'stroke', 'translate'].map(name => [name, () => {}]))
 export function foretell(draw, width, height, random) {
-  const numbers = []
+  // Some painters ask for a hundred thousand. Filling an array of numbers is much quicker than a list.
+  let numbers = new Float64Array(16384), count = 0
   draw({ ...blank }, width, height, () => {
-    const number = random()
-    numbers.push(number)
-    return number
+    if (count === numbers.length) {
+      const more = new Float64Array(2 * count)
+      more.set(numbers)
+      numbers = more
+    }
+    return numbers[count++] = random()
   })
-  return Float64Array.from(numbers)
+  return numbers.slice(0, count)
 }
 export const retell = numbers => {
   let i = 0

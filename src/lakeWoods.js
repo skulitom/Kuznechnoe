@@ -8,7 +8,7 @@ import { roadIndex } from './roads.js'
 import { beachClearing, shoreOpening } from './shoreAccess.js'
 import { vergeCoord } from './okunovkaVerge.js'
 
-const { sin, cos, hypot, min, max, floor } = Math
+const { abs, sin, cos, hypot, min, max, floor } = Math
 
 // The same points as in the map, so that this module needs no map data.
 export const lakeRoad = [
@@ -127,7 +127,7 @@ export function lakeWood(data) {
   }
   const open = (x, z, gap) => !lakeView(x, z) && !beachClearing(x, z, gap) && !shoreOpening(x, z) &&
     sheds.every(([a, b, c, d]) => x < a - gap || x > c + gap || z < b - gap || z > d + gap) &&
-    stones.every((b) => hypot(b.x - x, b.z - z) > b.r + .3)
+    stones.every((b) => abs(b.x - x) > b.r + .3 || hypot(b.x - x, b.z - z) > b.r + .3)
   const step = 2.95
   function stand(line, from, to, narrow, rows) {
     for (let s = from; s < to; s += step) for (const side of [-1, 1])
