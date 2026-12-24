@@ -990,7 +990,7 @@ const earshot = 14
 // how it is found, and once it has been stroked it keeps still for a while.
 function hidingCat(home, index, roll, terrain) {
   const c = homeCat({ ...home, y: home.y ?? terrain(home.x, home.z) + home.up, stride: 0, cycle: 0, rise: 0 }, index, roll, home.lies ? 1.2 : 0)
-  if (home.room !== undefined) {
+  if (home.room) {
     c.lighting.material.userData.cabin = true
     c.lighting.material.emissive.setHex(0x110e0c)
   }

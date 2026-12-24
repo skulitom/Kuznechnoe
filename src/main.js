@@ -33,6 +33,8 @@ import { Sled } from './sledIcon.js'
 import { fish } from './fishPlan.js'
 import { bareIce, byHoles } from './icePlan.js'
 import { outings } from './outings.js'
+import { feats } from './feats.js'
+import { sitting } from './hiders.js'
 import { makePhone } from './phone.js'
 import { networking, together } from './together.js'
 import { asset, binary, download, photoURL, previewURL } from './assets.js'
@@ -253,7 +255,8 @@ function award(id) {
   lines.news(() => badgeLine(badges[id], first, lastHand()), first ? 5 : 2.6)
 }
 const calledIt = (kind, id) => kind === 'places' ? labelOf(places.find(p => p.id === id)) : kind === 'cats' ? tr(album[id][0], id)
-  : kind === 'hills' ? tr('Холм выше 60 м', 'A hill above 60 m') : titleOf(id)
+  : kind === 'hills' ? tr('Холм выше 60 м', 'A hill above 60 m') : kind === 'rings' ? tr('Старое кострище', 'An old campfire')
+  : kind === 'paint' ? tr(...cans.find(c => c.id === id).name) : titleOf(id)
 let phone, showRailMap, chooseTape, pc, showComputer, showNotebook
 // Which of the two sets answers, 'study' or 'lounge'.
 const nearSet = () => !player.onRoof && nearTV(s)
@@ -1795,10 +1798,14 @@ function interact() {
     el('status').hidden = true
     ambience.purr()
     bag.petCat(what.name)
+    if (treat) bag.unlock('catTreat')
   } else if (kind === 'animal') {
     const likes = likesOf(what.kind)
     if (!meals.treat(likes)) {
-      if (world.animals.pet(what)) el('status').hidden = true
+      if (world.animals.pet(what)) {
+        el('status').hidden = true
+        bag.unlock('dog')
+      }
       return
     }
     if (!world.animals.feed(s)) return
@@ -3294,7 +3301,7 @@ async function start() {
   trip = journey(data.route)
   const underfoot = footing(data)
   const water = { s, shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }
-  player = walker(data, s, reduced, world?.H ?? H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature,
+  player = walker(data, s, reduced, world?.H ?? H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature, sitting,
     tread: treadOf({ ...water, underfoot, stand: () => player.stand() }),
     rock: world && { ...world.nature.rock,
       // Whoever is tied in has the rope at the waist, and it hangs nowhere else.
@@ -3542,7 +3549,8 @@ async function start() {
     } })
   loose = looseRock({ s, player, ground: world?.terrain, faces: world?.nature.rock.faces, ropes: () => ropes.hung.filter(way => !belaying?.busy(way.path)), friends: () => friends.others, sound: ambience.climb, say: tell, hint,
     startle: p => friends.startle(p, .5), call: slot => friends.talk.receive(tr('Камень!', 'Rock!'), slot) })
-  outing = outings({ s, player, bag, data, friends, snow, quarry })
+  outing = outings({ s, player, bag, data, friends, snow, quarry,
+    also: feats({ s, player, bag, friends, fishing, sledding, campfire, cats: () => world?.cats, animals: () => world?.animals }).step })
   s.goal = lastGoal()
   const way = wayfinder({ s, feet: () => player.surface(s.x, s.z) + s.jump, cats: () => world?.cats.locations(s) ?? [], say: lines.news,
     show: goalBadge({ root: el('app'), icon, stop: () => lead(s, null) }) })

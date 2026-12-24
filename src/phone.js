@@ -72,6 +72,33 @@ import {
   PenLine,
   FlagTriangleRight,
   Navigation,
+  Radio,
+  Leaf,
+  FishSymbol,
+  Wind,
+  Feather,
+  Castle,
+  Target,
+  Trash2,
+  Milk,
+  SprayCan,
+  Boxes,
+  Squirrel,
+  Dog,
+  ZapOff,
+  CalendarDays,
+  Gem,
+  CupSoda,
+  HandGrab,
+  Link2,
+  Tent,
+  MapPinCheck,
+  Droplets,
+  Glasses,
+  Crown,
+  Ham,
+  HandMetal,
+  Moon,
 } from 'lucide'
 import { albumCats as cats, visitors, outNow } from './cats.js'
 import { badges, chapters } from './badges.js'
@@ -83,6 +110,8 @@ import { tr, english } from './language.js'
 import { lead, leads } from './guide.js'
 import { lakeWallpaper, catPortrait, graniteScene, quarryScene } from './phoneArt.js'
 import { quarryDistance } from './quarry.js'
+import { Mushroom } from './mushroomIcon.js'
+import { Sled } from './sledIcon.js'
 import { tops } from './summitPlan.js'
 
 // Lucide has no snake.
@@ -101,8 +130,10 @@ const badgeIcons = {
   ice: ThermometerSnowflake,
   berries: Cherry,
   snake: Snake,
+  plantain: Leaf,
   snacks: Utensils,
   kitchen: CookingPot,
+  radio: Radio,
   campfire: FlameKindling,
   storm: CloudLightning,
   newYear: TreePine,
@@ -138,6 +169,39 @@ const badgeIcons = {
   spark: Flame,
   roped: Link,
   four: PartyPopper,
+  fish: Fish,
+  fishes: FishSymbol,
+  sled: Wind,
+  oldSled: Sled,
+  angel: Feather,
+  den: Castle,
+  farBin: Target,
+  tidy: Trash2,
+  glass: Milk,
+  paint: SprayCan,
+  rare: Rocket,
+  rares: Boxes,
+  mushrooms: Mushroom,
+  squirrel: Squirrel,
+  dog: Dog,
+  whiteSwim: Moon,
+  dark: ZapOff,
+  seasons: CalendarDays,
+  almaz: Gem,
+  rings: Tent,
+  five: HandMetal,
+  clink: CupSoda,
+  seek: Eye,
+  catch: HandGrab,
+  convoy: Link2,
+  fireside: FlameKindling,
+  reunion: MapPinCheck,
+  dive: Droplets,
+  peek: Search,
+  hiders: Glasses,
+  allCats: Crown,
+  catTreat: Ham,
+  catTail: Cat,
 }
 
 const visitClues = {

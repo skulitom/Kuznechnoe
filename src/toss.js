@@ -508,8 +508,10 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
       const before = item.age ?? 0
       item.age = before + dt
       const flying = before < (item.time ?? 0)
+      if (flying && item.age >= item.time && item.b !== undefined && item.by === self()) bag.bin(hypot(item.legs[0][0], item.legs[0][2]))
       if (id > 0 && caught(item)) {
         item.asked = item.age
+        if (item.to === undefined) bag.unlock('catch')
         sound('plop', s, .5)
         take(id)
       }
@@ -522,6 +524,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
       }
       if (item.g && before < item.crash + 1.6) {
         moving = true
+        if (before < item.crash && item.age >= item.crash && item.by === self()) bag.unlock('glass')
         if (before < item.crash && item.age >= item.crash) sound(item.b === undefined ? 'shatter' : 'crash', along(item, item.crash, spot))
       }
       if (!item.w && item.seen === undefined && hypot(item.x - s.x, item.z - s.z) < 38) {

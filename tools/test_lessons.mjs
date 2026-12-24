@@ -225,7 +225,7 @@ test('every find says how many there are, and the achievement for it comes secon
   store.clear()
   const heard = [], bag = pocket(id => heard.push(id), () => null, null, (...find) => heard.push(find))
   bag.petCat('Ryzhik')
-  assert.deepEqual(heard, [['cats', 'Ryzhik', 1, 18], 'pet'])
+  assert.deepEqual(heard, [['cats', 'Ryzhik', 1, 27], 'pet'])
   bag.petCat('Ryzhik')
   assert.equal(heard.length, 2)
   heard.length = 0
@@ -243,7 +243,7 @@ test('every find says how many there are, and the achievement for it comes secon
 
 test('finds and the first achievement read like sentences', () => {
   assert.equal(foundLine('places', 'Фонтан', 3, 25), 'Фонтан · 3 из 25 мест')
-  assert.equal(foundLine('cats', 'Рыжик', 1, 18), 'Рыжик · 1 из 18 кошек')
+  assert.equal(foundLine('cats', 'Рыжик', 1, 27), 'Рыжик · 1 из 27 кошек')
   assert.equal(foundLine('hills', 'Холм выше 60 м', 2, 3), 'Холм выше 60 м · 2 из 3')
   assert.equal(badgeLine(['Первые следы', 'First tracks'], false, 'keys'), 'Достижение · Первые следы')
   assert.equal(badgeLine(['Первые следы', 'First tracks'], true, 'keys'), 'Достижение · Первые следы. Остальные — в телефоне: Q')
