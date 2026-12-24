@@ -1240,7 +1240,13 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const event = hands.advance(c, t, c.side, c.lift, run, s.arms)
       s.x = c.x
       s.z = c.z
-      s.yaw += c.turning
+      // The view goes round a corner with the body, but only while the climber moves. What is left
+      // waits for the next move, unless somebody has looked round for themselves by then.
+      if (s.yaw !== c.seen) c.owed = 0
+      const turns = going ? c.turning + c.owed * (1 - Math.exp(-5 * t)) : 0
+      c.owed += c.turning - turns
+      s.yaw += turns
+      c.seen = s.yaw
       s.crouch *= Math.exp(-14 * t)
       if (s.crouch < .01) s.crouch = 0
       s.jump = Math.max(0, c.y - surface(c.x, c.z))

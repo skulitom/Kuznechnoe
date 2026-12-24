@@ -494,11 +494,12 @@ test('at rest the view stays where it is, and nothing has to be drawn again', ()
     const v = visit(c)
     climb(v, 4)
     if (!v.s.climb) continue
+    // From the moment the keys are let go, also while the body still settles round a corner.
+    const from = v.s.yaw
     press(v, 8, 0, 0)
     if (!v.s.climb) continue
     rests++
     v.s.arms = 1
-    const from = v.s.yaw
     let drawn = 0, most = 0
     for (let i = 0; i < 120; i++) {
       if (v.p.step(1 / 60, 0, 0, false)) drawn++
@@ -511,6 +512,29 @@ test('at rest the view stays where it is, and nothing has to be drawn again', ()
   }
   assert.ok(rests > 15, `${rests}`)
   assert.ok(sways < .002, `${sways}`)
+})
+
+test('the view follows the body round a corner with the next move, unless somebody has looked round', () => {
+  // The hands take hold of one side of this corner, and the body comes to rest on the other.
+  const c = plan.columns.filter(c => c.rise > 3.5).reduce((a, b) => Math.hypot(b.x - 446, b.z + 1547) < Math.hypot(a.x - 446, a.z + 1547) ? b : a)
+  let corners = 0
+  for (const look of [0, .4]) for (const side of [-.6, -.3, 0, .3, .6]) {
+    const v = visit(c, { x: c.x + c.nx * (c.reach + 1.1) + c.nz * side, z: c.z + c.nz * (c.reach + 1.1) - c.nx * side })
+    climb(v, 6, () => !v.s.climb)
+    if (!v.s.climb) continue
+    const from = v.s.yaw
+    press(v, 1.5, 0, 0)
+    if (!v.s.climb || Math.abs(v.s.climb.owed) < .25) continue
+    corners++
+    assert.equal(v.s.yaw, from)
+    v.s.yaw += look
+    const before = v.s.yaw, owed = v.s.climb.owed, turn = v.s.climb.turn
+    press(v, .6, 0, -1)
+    const by = v.s.yaw - before - (v.s.climb ? v.s.climb.turn - turn : 0)
+    if (look) assert.ok(Math.abs(by) < .02, `${by}`)
+    else assert.ok(by / owed > .8 && by / owed < 1.001, `${by} of ${owed}`)
+  }
+  assert.ok(corners > 3, `${corners}`)
 })
 
 test('the gap under a lip whose top block ends lower is closed, and hands feel it', () => {
