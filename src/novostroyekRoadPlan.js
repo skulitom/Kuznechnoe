@@ -70,6 +70,8 @@ export const mouths = [
   // The road to the garages.
   [[[1732, -62.6], [1734.6, -66], [1731.4, -75]], [[1766, -65.4], [1750, -70.6], [1738.6, -78]]],
 ]
+// The middle of the first one in the form of the town's roads. No line of the map runs there, and nothing grows on it.
+export const forkMouth = [[[1580.9, -67.2], [1588, -65.8]], 8.4]
 
 // ----- Poles: distance, offset, lean, kind. Timber on a concrete stub unless it says otherwise. -----
 export const poles = [
