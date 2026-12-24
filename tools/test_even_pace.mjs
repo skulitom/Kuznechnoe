@@ -111,6 +111,21 @@ test('a step that is late makes them wait, and then they go on from there', () =
   assert.ok(pace.status().wait < 270)
 })
 
+test('old news that somebody stands there does not hold up their next steps', () => {
+  const pace = evenPace(), shown = { ...base }, letters = [], place = t => .003 * (min(t, 2000) + max(0, t - 3500))
+  for (let t = 0; t < 5000; t += 33) if (t < 2030 || t > 3490) letters.push([t + 30, t, { ...base, z: place(t) }])
+  // They say it once more while they rest. It gets lost, and what is sent again arrives as they set off.
+  letters.push([3520, 2130, { ...base, z: place(2000) }])
+  letters.sort((a, b) => a[0] - b[0])
+  let behind = 0
+  for (let now = 0; now < 4900; now += 16.7) {
+    while (letters[0]?.[0] <= now) pace.hear(letters[0][2], letters[0][1], letters.shift()[0], shown)
+    pace.step(.0167, now, shown)
+    if (now > 300) behind = max(behind, place(now) - shown.z)
+  }
+  assert.ok(behind < .003 * 110, `${(behind / .003).toFixed()} ms behind`)
+})
+
 test('a page that starts anew has another clock, and far away nobody runs there', () => {
   for (const [x, soon] of [[3, .4], [90, 0]]) {
     const pace = evenPace(), shown = { ...base }

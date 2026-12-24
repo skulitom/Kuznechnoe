@@ -1,6 +1,6 @@
 import { cast } from './surfaces.js'
 
-const around = .9 // metres searched on each side of something in flight
+const around = .75 // metres searched on each side of something in flight
 const stale = 400 // milliseconds before a door may have moved
 const wide = .6 // metres across a column of `columns`
 

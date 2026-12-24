@@ -10,13 +10,13 @@ export function groundWorker(hire = newWorker) {
   }
 }
 
-// Have the ground and the open rock shaped in the background. Each function
-// gives one part once it is needed, and shapes it on the page if there is no
-// worker, if it fails, or if it stays quiet. `plan` gives the plan of the streams, which
-// the page may still be working out.
-export function groundCrew({ lakes, streams, waterways, infill, crags }, roads, heights, plan, hire = newWorker) {
+// Have the ground, the open rock with its stones, the oldest trees and the growth by the water
+// shaped in the background. Each function gives one part once it is needed, and shapes it on
+// the page if there is no worker, if it fails, or if it stays quiet. `plan` gives the plan of
+// the streams, which the page may still be working out.
+export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops }, roads, heights, plan, hire = newWorker) {
   const arrived = {}, parts = {}
-  for (const name of ['banks', 'shore', 'high', 'heath', 'tiles']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
+  for (const name of ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'stones', 'tiles']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
   const stop = () => { for (const name in arrived) arrived[name](null) }
   let worker
   if (!hire || typeof Worker === 'undefined') stop()
@@ -24,7 +24,7 @@ export function groundCrew({ lakes, streams, waterways, infill, crags }, roads, 
     worker = hire()
     worker.onmessage = ({ data: [name, part] }) => arrived[name](part)
     worker.onerror = worker.onmessageerror = stop
-    worker.postMessage([{ lakes, streams, waterways, infill, crags, roads }, heights])
+    worker.postMessage([{ lakes, streams, waterways, infill, crags, outcrops, roads }, heights])
   } catch { stop() }
   async function get(name, here, limit = 1500) {
     let late
@@ -38,6 +38,9 @@ export function groundCrew({ lakes, streams, waterways, infill, crags }, roads, 
     shore: limit => get('shore', () => [], limit),
     high: limit => get('high', () => [], limit),
     heath: (here, limit) => get('heath', here, limit),
+    trees: (here, limit) => get('trees', here, limit),
+    growth: (here, limit) => get('growth', here, limit),
+    stones: (here, limit) => get('stones', here, limit),
     // The last part, so the worker can go.
     async now(limit = 10000) {
       const tiles = await get('tiles', () => groundTiles(heights, plan(), infill), limit)

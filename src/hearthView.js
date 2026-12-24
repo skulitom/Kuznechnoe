@@ -80,7 +80,7 @@ function ashBed() {
   g.computeVertexNormals()
   const lumps = Array.from({ length: 26 }, (_, i) => {
     const size = .018 + .022 * dice(i + 40), a = i * 2.4, r = .3 * Math.sqrt((i + .5) / 26)
-    const lump = new T.IcosahedronGeometry(size, 0).scale(1.5, .75, 1).rotateY(i * 1.7).translate(sin(a) * r, .045 + .05 * (1 - r / .3) + .01 * dice(i), cos(a) * r).toNonIndexed(), n = lump.attributes.position.count
+    const lump = new T.IcosahedronGeometry(size, 0).scale(1.5, .75, 1).rotateY(i * 1.7).translate(sin(a) * r, .045 + .05 * (1 - r / .3) + .01 * dice(i), cos(a) * r), n = lump.attributes.position.count
     lump.deleteAttribute('uv')
     lump.computeVertexNormals()
     lump.setAttribute('color', new T.BufferAttribute(new Float32Array(3 * n).fill(.012), 3))

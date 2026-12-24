@@ -5,14 +5,16 @@ import { marshBed, marshDeck, marshDepth, marshLevel, meadowMargin, winterReedHe
 
 // The pool has a fringe of sedges, stands of upright stems in shallow
 // water, and a few taller reeds with russet heads. Leave irregular
-// windows of open water between them and below the deck.
-export function marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks) {
+// windows of open water between them and below the deck. Only the numbers
+// are worked out here, which the worker for the ground can do.
+export function marshGrowth(H, roads, streams, gardenPond) {
   let seed = 162
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const position = [],
     colour = [],
     index = [],
     bend = []
+  const shrubs = [], grass = [], stones = []
   const ink = new T.Color()
   function vertex(x, y, z, light, flex, drop = 0) {
     position.push(x, y, z)
@@ -101,7 +103,7 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
     }
     if (tall) reed(x, y, z, height * (Math.abs(side) < 3.25 ? 0.88 : 1.19))
     if (d < -0.46 && random() < 0.14 && (side < 0 || d < -0.77) && Math.abs(side) > 1.72 && !roads.blocked(x, z, null, 0.92))
-      plants.shrubs.push(
+      shrubs.push(
         x,
         y - 0.11,
         z,
@@ -124,7 +126,7 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
     [268.01, -104.71, 1.33],
   ]) {
     const y = marshBed(x, z, H(x, z))?.y ?? H(x, z)
-    plants.shrubs.push(x, y - 0.13, z, h, 5, random(), random(), random())
+    shrubs.push(x, y - 0.13, z, h, 5, random(), random(), random())
   }
   for (let j = 0; j < 680; j++) {
     const x = 278 + random() * 2.63,
@@ -133,7 +135,7 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
     const edge = side - Math.max(0, -along - 0.44) * 0.68
     if (Math.abs(edge) > 1.08 && Math.abs(edge) < 2.05 && along < 0.24) {
       const y = marshBed(x, z, H(x, z))?.y ?? H(x, z)
-      plants.grass.push(x, y - 0.06, z, 0.12 + random() * 0.42)
+      grass.push(x, y - 0.06, z, 0.12 + random() * 0.42)
     }
   }
   // A dense mat of thin, dark green stems wraps around both stringers.
@@ -213,7 +215,7 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
       const z = bz + (random() - 0.5) * 5.7
       if (marshDepth(x, z) > 0.03 || meadowMargin(x, z) < 0.2) continue
       const y = marshBed(x, z, H(x, z))?.y ?? H(x, z)
-      plants.shrubs.push(x, y - 0.11, z, 1.5 + random() * 2.11, i % 2 ? 5 : 7, random(), random(), random())
+      shrubs.push(x, y - 0.11, z, 1.5 + random() * 2.11, i % 2 ? 5 : 7, random(), random(), random())
     }
   }
   // Low brush on the western strip between the reed bed and the siding.
@@ -221,7 +223,7 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
     const z = -131 - random() * 43
     const x = 249 + 0.46 * (z + 131) + random() * 9
     if (marshDepth(x, z) > -2 || roads.blocked(x, z, null, 1.35)) continue
-    plants.shrubs.push(x, H(x, z) - 0.05, z, 1.33 + random() * 2.36, i % 2 ? 5 : 7, random(), random(), random())
+    shrubs.push(x, H(x, z) - 0.05, z, 1.33 + random() * 2.36, i % 2 ? 5 : 7, random(), random(), random())
   }
   // Finer stems and soft tussocks bridge the change in height from
   // wet silt to the gravel where a broad blade would look oversized.
@@ -235,19 +237,16 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
     for (let j = 0; j < 6; j++)
       blade(x, y, z, 0.26 + random() * 0.37, 0.008, 0.51 + random() * 0.34, j * 2.4 + u)
   }
+  // As the graphics card takes them.
   function finish() {
-    const geometry = new T.BufferGeometry()
-    geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3))
-    geometry.setAttribute('color', new T.Float32BufferAttribute(colour, 3))
-    geometry.setAttribute('bend', new T.Float32BufferAttribute(bend, 2))
-    geometry.setIndex(index)
+    const part = {
+      position: new Float32Array(position), colour: new Float32Array(colour), bend: new Float32Array(bend),
+      index: new (bend.length / 2 > 65535 ? Uint32Array : Uint16Array)(index),
+    }
     position.length = colour.length = bend.length = index.length = 0
-    return geometry
+    return part
   }
-  const geometry = finish()
-  // The dense stand at the footbridge is small in metres but contains
-  // hundreds of thousands of faces. Skip the parts behind the camera.
-  geometry.userData.cellSpan = 15
+  const stand = finish()
 
   // Follow the mapped waterline all the way around the lake. Most reed
   // beds peter out before the open water. A few reach several metres in.
@@ -277,10 +276,67 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
         if (by < marshLevel || roads.blocked(bx, bz, null, 1)) continue
         const low = Math.max(0, 1 - Math.hypot(bx - 260, bz + 378) / 22)
         const h = 0.41 + (1.85 - 1.61 * low) * growth
-        plants.shrubs.push(bx, by, bz, h, i % 2 ? 7 : 5, random(), random(), random())
+        shrubs.push(bx, by, bz, h, i % 2 ? 7 : 5, random(), random(), random())
       }
     }
   }
+  // Separate draw range for the distant garden pond. Match the local
+  // water level and leave a break at the end of the path.
+  const fringe = finish()
+  let pond
+  if (gardenPond) {
+    const [level, bank] = gardenPond
+    for (const [i, [x, z]] of bank.entries()) {
+      const [a, b] = bank[(i + 1) % bank.length]
+      const len = Math.hypot(x - a, z - b)
+      for (let d = 0; d < len; d += 0.12) {
+        const u = x + (a - x) * d / len, v = z + (b - z) * d / len
+        const cover = Math.cos(0.4*u + 0.16*v) + Math.sin(0.24*v)
+        const landing = Math.hypot(u - 1984, v - 170)
+        if (landing < 8.5 && landing > 0.86 && random() < 0.51) {
+          const px = u - (b - z) * random() * 1.28 / len
+          const pz = v + (a - x) * random() * 1.28 / len
+          const r = 0.055 + random() ** 3 * 0.26
+          stones.push(random() * 6.28, r, r * 0.58, r * 0.81, px, streams.treeGround(px, pz) - r * 0.08, pz)
+        }
+        if (landing < 5.5) {
+          // Low sedge roots on both lips of the approach, clear of the path.
+          if (landing < 0.94 || random() < 0.22) continue
+          const reach = random() * 1.48 - 1.15
+          const px = u + (b - z) * reach / len, pz = v - (a - x) * reach / len
+          const y = Math.max(level, streams.treeGround(px, pz)) - 0.043
+          const size = (0.18 + 0.14 * Math.sin(u * 3) + 0.25 * random()) * Math.min(1, landing / 3.2)
+          ink.setHex(random() < 0.38 ? 0x9ea040 : 0x537432)
+          for (let j = 0; j < 12; j++) blade(px, y, pz, size * (0.55 + random()), 0.017, random(), 2.4 * j + d)
+          continue
+        }
+        if (cover < -0.46) continue
+        const reach = random() * (1.48 + cover)
+        const px = u + (b - z) * reach / len, pz = v - (a - x) * reach / len
+        const height = 0.63 + 0.31 * cover + random() * 0.38
+        ink.setHex(i % 2 ? 0x607537 : 0x596d39)
+        for (let j = 0; j < 6; j++) blade(px, level - 0.072, pz, height * (0.62 + 0.46 * random()), 0.018, random() * 0.45, j * 2.4 + d)
+        if (random() < 0.13) reed(px, level - 0.055, pz, height * 1.14)
+      }
+    }
+    pond = finish()
+  }
+  return { stand, fringe, pond, shrubs: new Float64Array(shrubs), grass: new Float64Array(grass), stones: new Float64Array(stones) }
+}
+
+export function marshPlants(scene, season, H, { stand, fringe: sparse, pond: far }) {
+  function shape({ position, colour, bend, index }) {
+    const geometry = new T.BufferGeometry()
+    geometry.setAttribute('position', new T.BufferAttribute(position, 3))
+    geometry.setAttribute('color', new T.BufferAttribute(colour, 3))
+    geometry.setAttribute('bend', new T.BufferAttribute(bend, 2))
+    geometry.setIndex(new T.BufferAttribute(index, 1))
+    return geometry
+  }
+  const geometry = shape(stand)
+  // The dense stand at the footbridge is small in metres but contains
+  // hundreds of thousands of faces. Skip the parts behind the camera.
+  geometry.userData.cellSpan = 15
   const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
   const clock = { value: 0 }
   const alders = landingAlders(scene, season, clock, H)
@@ -312,52 +368,10 @@ export function marshPlants(scene, season, H, plants, roads, streams, gardenPond
       )
   }
   const mesh = new T.Mesh(geometry, mat)
-  const fringe = new T.Mesh(finish(), mat)
+  const fringe = new T.Mesh(shape(sparse), mat)
   scene.add(mesh, fringe)
-  // Separate draw range for the distant garden pond. Match the local
-  // water level and leave a break at the end of the path.
-  let pond
-  if (gardenPond) {
-    const [level, bank] = gardenPond
-    for (const [i, [x, z]] of bank.entries()) {
-      const [a, b] = bank[(i + 1) % bank.length]
-      const len = Math.hypot(x - a, z - b)
-      for (let d = 0; d < len; d += 0.12) {
-        const u = x + (a - x) * d / len, v = z + (b - z) * d / len
-        const cover = Math.cos(0.4*u + 0.16*v) + Math.sin(0.24*v)
-        const landing = Math.hypot(u - 1984, v - 170)
-        if (landing < 8.5 && landing > 0.86 && random() < 0.51) {
-          const px = u - (b - z) * random() * 1.28 / len
-          const pz = v + (a - x) * random() * 1.28 / len
-          const r = 0.055 + random() ** 3 * 0.26
-          const stone = new T.Matrix4().makeRotationY(random() * 6.28)
-          stone.scale(new T.Vector3(r, r * 0.58, r * 0.81))
-          stone.setPosition(px, streams.treeGround(px, pz) - r * 0.08, pz)
-          rocks.push([stone])
-        }
-        if (landing < 5.5) {
-          // Low sedge roots on both lips of the approach, clear of the path.
-          if (landing < 0.94 || random() < 0.22) continue
-          const reach = random() * 1.48 - 1.15
-          const px = u + (b - z) * reach / len, pz = v - (a - x) * reach / len
-          const y = Math.max(level, streams.treeGround(px, pz)) - 0.043
-          const size = (0.18 + 0.14 * Math.sin(u * 3) + 0.25 * random()) * Math.min(1, landing / 3.2)
-          ink.setHex(random() < 0.38 ? 0x9ea040 : 0x537432)
-          for (let j = 0; j < 12; j++) blade(px, y, pz, size * (0.55 + random()), 0.017, random(), 2.4 * j + d)
-          continue
-        }
-        if (cover < -0.46) continue
-        const reach = random() * (1.48 + cover)
-        const px = u + (b - z) * reach / len, pz = v - (a - x) * reach / len
-        const height = 0.63 + 0.31 * cover + random() * 0.38
-        ink.setHex(i % 2 ? 0x607537 : 0x596d39)
-        for (let j = 0; j < 6; j++) blade(px, level - 0.072, pz, height * (0.62 + 0.46 * random()), 0.018, random() * 0.45, j * 2.4 + d)
-        if (random() < 0.13) reed(px, level - 0.055, pz, height * 1.14)
-      }
-    }
-    pond = new T.Mesh(finish(), mat)
-    scene.add(pond)
-  }
+  const pond = far && new T.Mesh(shape(far), mat)
+  if (pond) scene.add(pond)
   return (time, x, z) => {
     clock.value = time
     const distance = Math.hypot(x - 274, z + 104)

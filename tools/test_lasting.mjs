@@ -265,6 +265,19 @@ test('a direct link that opens but never holds is tried less and less often', as
   stop()
 })
 
+test('whoever is heard again after a hitch is no longer looked for', async () => {
+  const net = internet(), { a, b, stop } = await pair(net), timer = setInterval(() => a.send('{"x":1}'), 5)
+  // By then a direct link needs no server.
+  await wait(33000 / speed)
+  net.offline.add('host')
+  await until(() => b.asking)
+  net.offline.delete('host')
+  await until(() => !b.asking)
+  clearInterval(timer)
+  assert.equal(b.way, 'direct')
+  stop()
+})
+
 test('only another network is a reason to try a direct link again at once', async t => {
   const network = Object.assign(new EventTarget(), { type: 'wifi' }), was = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
   Object.defineProperty(globalThis, 'navigator', { value: { connection: network }, configurable: true })
@@ -277,15 +290,19 @@ test('only another network is a reason to try a direct link again at once', asyn
   network.type = 'cellular'
   network.dispatchEvent(new Event('change'))
   assert.ok(b.directAt < planned && !b.tries)
+  // Desktop browsers do not tell. But their connection breaks and is made anew.
+  b.directAt = Date.now() + 60000
+  for (const s of [...net.hive.sockets]) if (s.who === 'guest') s.close()
+  await until(() => b.directAt < Date.now() + 1000)
   stop()
 })
 
 // Two ends of a link, and what they put on the road between them.
 function ends() {
-  const [a, b] = [0, 1].map(() => Object.assign(new LastingLink('k', {}, 1), { news: [], asked: [] }))
+  const [a, b] = [0, 1].map(() => Object.assign(new LastingLink('k', {}, 1), { news: [] }))
   for (const link of [a, b]) {
     link.on('data', text => link.news.push(text))
-    link.travel({ kind: 'server', wake() {}, ask: (_, c) => link.asked.push(c) })
+    link.travel({ kind: 'server', wake() {} })
   }
   return { a, b }
 }
@@ -301,8 +318,10 @@ test('a parcel that got lost is asked for at once, and overtaken steps are not r
   a.take()
   a.send('{"x":4}')
   b.hear(a.take())
-  assert.deepEqual([b.news, b.asked], [[], ['again']])
-  a.resend()
+  assert.deepEqual(b.news, [])
+  const word = b.take()
+  assert.equal(word.again, 1)
+  a.hear(word)
   b.hear(a.take())
   assert.deepEqual(b.news, ['{"x":1}', 'door 1 1', '', '', 'from 2 {"x":9}', '{"x":4}'])
   a.hear(b.take())
@@ -384,9 +403,9 @@ test('nothing is repeated to somebody who cannot hear', async () => {
   a.send('wave')
   const before = net.hive.overheard.length
   await wait(20000 / speed)
-  // Only a short question every now and then.
+  // Only a short question every now and then, and on every new connection who leads the walk.
   const said = net.hive.overheard.slice(before).filter(m => m.from.who === 'host')
-  assert.ok(said.length < 14 && said.every(m => m.bytes.length < 160), said.map(m => m.bytes.length).join())
+  assert.ok(said.length < 18 && said.every(m => m.bytes.length < 160), said.map(m => m.bytes.length).join())
   net.offline.delete('guest')
   stop()
 })
@@ -457,7 +476,8 @@ test('a parcel takes along the step that is newest when it leaves, and still wai
   clearInterval(timer)
   assert.ok(a.news.slice(1).every(text => text.includes('left')), a.news.join())
   const { pace } = b.road.server
-  assert.ok(left.slice(2).every((at, i) => at - left[i + 1] > pace - 2), `${pace}: ${left}`)
+  // One of them may be late, and the next one on time.
+  assert.ok((left.at(-1) - left[1]) / (left.length - 2) > .85 * pace, `${pace}: ${left}`)
   stop()
 })
 

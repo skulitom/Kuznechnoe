@@ -8,7 +8,7 @@
 // houses, the colours of walls that no view shows and the places of the poles are estimates.
 import { site } from './allotmentPlan.js'
 import { streetLine } from './streetLine.js'
-import { covers, patch, strips } from './patches.js'
+import { bySquares, covers, patch, strips } from './patches.js'
 
 const { max, hypot, sin, abs, floor } = Math
 export const shkolnaya = 'Школьная улица', kooperatsii = 'улица Кооперации'
@@ -219,13 +219,12 @@ export const beltTrees = []
 // ----- Ground that stays clear -----
 const onTrack = strips([...tracks, ...yards].map(({ points, width }) => ({ points, reach: width / 2 - .15 })))
 const here = (x, z) => z > 2615 && (x > 110 && x < 345 || x > -850 && x < -745)
-export function onShkolnayaFloor(x, z, margin = 0) {
-  if (!here(x, z)) return false
-  return houses.some(h => h.contains(x, z, .25 + margin)) || shell.parts.some(p => p.contains(x, z, .1 + margin)) ||
-    onTrack(x, z, margin) ||
-    [platform, shelter, footing].some(p => hypot(x - p.x, z - p.z) < max(p.w, p.d) / 2 + .2 + margin) ||
-    beds.some(([a, b, , w]) => abs(x - a) < w / 2 + margin && abs(z - b) < .75 + margin)
-}
+const onFloor = bySquares((x, z, margin) =>
+  houses.some(h => h.contains(x, z, .25 + margin)) || shell.parts.some(p => p.contains(x, z, .1 + margin)) ||
+  onTrack(x, z, margin) ||
+  [platform, shelter, footing].some(p => hypot(x - p.x, z - p.z) < max(p.w, p.d) / 2 + .2 + margin) ||
+  beds.some(([a, b, , w]) => abs(x - a) < w / 2 + margin && abs(z - b) < .75 + margin))
+export const onShkolnayaFloor = (x, z, margin = 0) => here(x, z) && onFloor(x, z, margin)
 // Yards and gardens. The only trees there are the ones above.
 const open = [
   [[118, 2660], [138, 2656], [164, 2660], [174, 2656], [194, 2656], [198, 2684], [204, 2698], [184, 2719], [170, 2732], [156, 2745], [138, 2750], [130, 2728], [122, 2704]],

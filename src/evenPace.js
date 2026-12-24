@@ -36,6 +36,8 @@ export function evenPace() {
     if (last) {
       at = last.t + ((t - last.t) % wrap + 1.5 * wrap) % wrap - wrap / 2
       gap = max(1, at - last.t)
+      // Whoever stands still says so again now and then. If that got lost and comes late, nobody has waited for it.
+      if (now - at > wait && [...between, 'yaw', ...bodily].every(key => p[key] === last.p[key])) return true
     }
     if (!last || abs(gap - now + heard) > 1500) {
       // The first step, or a clock that has started anew. They go on from where they are drawn.

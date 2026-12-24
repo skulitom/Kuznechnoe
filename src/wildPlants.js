@@ -207,7 +207,8 @@ export function plantShape(kind) {
 // lawns. Do not consume the town's random sequence or plant on flower cards.
 export function plantPatches(plants, roads, walks, wet) {
   const patches = new Map()
-  const occupied = new Set(),
+  // A bit for each square of 54 cm on the map, set when a plant stands there. A Set of so many lies all over the memory, and each look at it has to wait.
+  const across = 10400, occupied = new Uint32Array(across * across / 32),
     wood = new Set()
   const rows = []
   for (const points of [plants.grass, plants.meadow]) {
@@ -219,10 +220,10 @@ export function plantPatches(plants, roads, walks, wet) {
       const seed = x * 17.391 + z * 53.719
       const roll = seed - floor(seed)
       if (roll > (points === plants.grass ? 0.44 : 0.33)) continue
-      const cell = floor(x * 1.85) * 16384 + floor(z * 1.85)
-      if (occupied.has(cell)) continue
-      const wave = sin(x * 0.61 + z * 0.32) + cos(z * 0.87 - x * 0.36)
+      const cell = (floor(x * 1.85) + across / 2) * across + floor(z * 1.85) + across / 2
+      if (occupied[cell >> 5] >> cell & 1) continue
       const t = seed * 7.37 - floor(seed * 7.37)
+      const wave = h < 0.26 || t >= 0.7 ? 0 : sin(x * 0.61 + z * 0.32) + cos(z * 0.87 - x * 0.36)
       const u = seed * 31.17 - floor(seed * 31.17)
       const margin = trackMargin(x, z)
       const stand = floor(x / 3) * 2048 + floor(z / 3)
@@ -253,7 +254,7 @@ export function plantPatches(plants, roads, walks, wet) {
         wet(x, z, 0.11) || trodden(x, z) || youthTrodden(x, z) || jubileeTrodden(x, z) || onShkolnayaFloor(x, z, spread) || onAlmazFloor(x, z, spread) || onBackyard(x, z, spread * .6) || onGardenFloor(x, z, spread) || onMiddleFloor(x, z, spread)
       )
         continue
-      occupied.add(cell)
+      occupied[cell >> 5] |= 1 << cell
       if (kind === 'pine' || kind === 'brush') wood.add(stand)
       rows.push(x, points[i + 1] + (points === plants.grass ? 0.042 : 0.006), z, size, kinds.indexOf(kind))
     }
@@ -265,12 +266,23 @@ export function plantPatches(plants, roads, walks, wet) {
     rows.push(x, low[i + 1], z, size, kinds.indexOf(low[i + 4] ? 'lichen' : 'heath'))
   }
   walks.trim(rows, 5)
+  // Neighbours in the list mostly share a patch. All patches together fill a single array.
+  let last, patch
   for (let i = 0; i < rows.length; i += 5) {
     const key = floor(rows[i] / 16) * 1000 + floor(rows[i + 2] / 16)
-    if (!patches.has(key)) patches.set(key, [])
-    patches.get(key).push(rows[i], rows[i + 1], rows[i + 2], rows[i + 3], rows[i + 4])
+    if (key !== last) {
+      patch = patches.get(last = key)
+      if (!patch) patches.set(key, patch = [])
+    }
+    patch.push(i)
   }
-  for (const [key, values] of patches) patches.set(key, new Float32Array(values))
+  const all = new Float32Array(rows.length)
+  let filled = 0
+  for (const [key, starts] of patches) {
+    const from = filled
+    for (const i of starts) for (let k = 0; k < 5; k++) all[filled++] = rows[i + k]
+    patches.set(key, all.subarray(from, filled))
+  }
   return patches
 }
 

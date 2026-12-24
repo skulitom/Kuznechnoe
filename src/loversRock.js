@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { outcrop, rockRoots } from './outcrop.js'
+import { outcrop, outcrops, rockRoots } from './outcrop.js'
 import { woodland } from './undergrowth.js'
 import { pineSprays } from './bogForest.js'
 import { deadTree, hearth, lilies, loversSites, poles, ringRadius, rockPines, summit } from './loversRockPlan.js'
@@ -38,8 +38,7 @@ export function rockPine([x, z, h, r], floor, tree, wood, spray, rand) {
 
 // `H` is the bare ground and `cliffTop` the ground with the faces of the wall on it.
 export function loversRock(scene, H, cliffTop, season, overcast, assets, plants, shapes = []) {
-  const sites = loversSites(H), levels = sites.map((site, i) => outcrop(scene, site, cliffTop, season, assets, shapes[i]))
-  const level = (x, z, base) => levels.reduce((y, up) => up(x, z, y), base)
+  const sites = loversSites(H), level = outcrops(sites, sites.map((site, i) => outcrop(scene, site, cliffTop, season, assets, shapes[i])))
   const floor = (x, z) => level(x, z, cliffTop(x, z))
   let seed = 730461
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296

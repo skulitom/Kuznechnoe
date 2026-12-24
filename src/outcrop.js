@@ -102,6 +102,17 @@ export function outcrop(scene, site, H, season, assets, shape) {
   return level
 }
 
+// The height on several pieces of rock that lie together. Most questions are about places far from all of them.
+export function outcrops(sites, levels) {
+  const side = k => sites.map(({ box }) => box[k])
+  const west = Math.min(...side(0)), north = Math.min(...side(1)), east = Math.max(...side(2)), south = Math.max(...side(3))
+  return (x, z, y) => {
+    if (x < west || x > east || z < north || z > south) return y
+    for (const level of levels) y = level(x, z, y)
+    return y
+  }
+}
+
 // Pine roots feel their way over the rock and dive into cracks and soil.
 // Each tree is [x, z, trunk radius]. One mesh holds all of them.
 export function rockRoots(scene, trees, ground, assets) {
