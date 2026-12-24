@@ -1,0 +1,199 @@
+import * as T from 'three'
+import { animals } from './animalPlan.js'
+import { animalGeometry, cowBell, restOf } from './animalModel.js'
+import { animalRig, bodies } from './animalPose.js'
+import { coats } from './animalCoats.js'
+import { onHand } from './animals.js'
+import { disc } from './birdView.js'
+import { herdsman } from './herdsman.js'
+import { outsideView, viewSlope } from './spatialBatches.js'
+
+const { cos, hypot, max, min, sin, PI } = Math
+const smooth = t => t * t * (3 - 2 * t)
+
+// The coat of one animal. The hair is a fine grain that stays with the skin. White hide of a cow
+// takes on patches, and an elk among far trees can fade out.
+// [hairs in a metre, how much they show]
+const hairs = { squirrel: [520, .34], hedgehog: [420, .22], hare: [330, .3], elk: [95, .3], cow: [120, .13] }
+function skin(kind) {
+  const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  const uniforms = { hair: { value: new T.Vector2(...hairs[kind]) }, seen: { value: 1 }, dark: { value: new T.Color() }, light: { value: new T.Color() }, patches: { value: 0 } }
+  material.userData.unpainted = true
+  material.userData.look = uniforms
+  material.customProgramCacheKey = () => 'animal'
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader = 'varying vec3 vRest;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest=position;')
+    shader.fragmentShader = `varying vec3 vRest; uniform vec2 hair; uniform float seen,patches; uniform vec3 dark,light;
+      float dots(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+      float cloud(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(mix(dots(i),dots(i+vec3(1,0,0)),f.x),mix(dots(i+vec3(0,1,0)),dots(i+vec3(1,1,0)),f.x),f.y),
+          mix(mix(dots(i+vec3(0,0,1)),dots(i+vec3(1,0,1)),f.x),mix(dots(i+vec3(0,1,1)),dots(i+vec3(1,1,1)),f.x),f.y),f.z);}
+    ` + shader.fragmentShader.replace('#include <color_fragment>', `
+        #include <color_fragment>
+        if(seen<1.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>=seen)discard;
+        if(patches>0.){
+          float hide=smoothstep(.93,.99,min(vColor.r,min(vColor.g,vColor.b)));
+          vec3 q=vRest*vec3(1.6,1.5,1.25)+patches*7.31+vec3(sign(vRest.x)*3.7*step(.05,abs(vRest.x)),0.,0.);
+          float spot=cloud(q)*.72+cloud(q*2.7)*.21+cloud(q*9.)*.07;
+          // White feet, a white belly and a blaze down the face.
+          spot-=.5*smoothstep(.52,.2,vRest.y)*step(vRest.z,1.)+.22*smoothstep(.8,.55,vRest.y)+.4*smoothstep(.055,.02,abs(vRest.x))*smoothstep(1.12,1.2,vRest.z);
+          spot+=.22*smoothstep(1.,1.15,vRest.z);
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(light,dark,smoothstep(.455,.475,spot)),hide);
+        }
+        // Finer than a pixel, the hairs are left out.
+        float fine=hair.x*max(fwidth(vRest.y),max(fwidth(vRest.x),fwidth(vRest.z)));
+        float strand=cloud(vRest*hair.x*vec3(1.,.8,.28))*.6+cloud(vRest*hair.x*vec3(.37,.3,.1))*.4;
+        diffuseColor.rgb*=1.+hair.y*(strand-.5)*2.*(1.-smoothstep(.5,1.6,fine));`)
+  }
+  return material
+}
+
+const geometries = new Map()
+function body(kind, variant) {
+  const key = kind + !!variant
+  if (!geometries.has(key)) geometries.set(key, animalGeometry(kind, variant))
+  return geometries.get(key)
+}
+
+// One animal that can be put anywhere and in any pose.
+export function creature(kind, { variant = false, coat = kind === 'cow' ? 'black' : '', seed = 0 } = {}) {
+  const rest = restOf[kind], rig = animalRig(rest), material = skin(kind), { look } = material.userData, mesh = new T.SkinnedMesh(body(kind, variant), material)
+  // The bones are worked out in the animal's own space, not in the scene.
+  mesh.bindMode = 'detached'
+  mesh.bind(new T.Skeleton(rig.bones.map(matrixWorld => ({ matrixWorld })), rig.bones.map(() => new T.Matrix4())), new T.Matrix4())
+  mesh.frustumCulled = false
+  mesh.matrixAutoUpdate = false
+  mesh.receiveShadow = true
+  let bell
+  function wear(other, coat = '', seed = 0) {
+    mesh.geometry = body(kind, other)
+    look.patches.value = coat ? 1 + seed : 0
+    if (!coat) return
+    look.dark.value.set(coats[coat][0])
+    look.light.value.set(coats[coat][1])
+  }
+  wear(variant, coat, seed)
+  return {
+    mesh, kind, material, wear,
+    seen(share) { look.seen.value = share },
+    // The first cow of the herd has the bell.
+    ring(has, finish = () => {}) {
+      if (has && !bell) {
+        bell = new T.Mesh(cowBell(), new T.MeshLambertMaterial({ vertexColors: true }))
+        bell.matrixAutoUpdate = bell.frustumCulled = false
+        finish(bell.material)
+        mesh.add(bell)
+      }
+      if (bell) bell.visible = has
+    },
+    pose(state) {
+      rig.pose(bodies[kind](state, rest))
+      if (!bell) return
+      bell.matrix.copy(rig.bones[3])
+      bell.matrixWorldNeedsUpdate = true
+    },
+  }
+}
+
+// Bodies are made as the animals come near, one at a time, and used again for others.
+export function animalView(scene, prepare, reduced) {
+  const group = new T.Group(), worn = new Map(), spare = {}
+  group.name = 'animals'
+  scene.add(group)
+  const shadows = new T.InstancedMesh(disc(), new T.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, color: 0x000000, opacity: .46 }), 48)
+  shadows.count = 0
+  shadows.visible = shadows.frustumCulled = false
+  shadows.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  group.add(shadows)
+  const matrix = new T.Matrix4(), local = new T.Matrix4(), turn = new T.Quaternion(), way = new T.Quaternion(), tilt = new T.Euler(0, 0, 0, 'YXZ'), at = new T.Vector3(), size = new T.Vector3(), forward = new T.Vector3()
+  const X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(), from = new T.Vector3()
+  let man
+  function bodyFor(c, mayMake) {
+    let b = worn.get(c.id)
+    if (!b) {
+      b = spare[c.kind]?.pop()
+      if (!b) {
+        if (!mayMake) return
+        b = creature(c.kind, { variant: c.variant })
+        prepare(b.material)
+        group.add(b.mesh)
+        b.fresh = true
+      }
+      worn.set(c.id, b)
+      b.wear(c.variant, c.coat, c.seed / 40)
+      if (c.kind === 'cow') b.ring(c.order === 0, prepare)
+    }
+    return b
+  }
+  // On the hand it keeps to the arm, as the food does. `out` has where the feet are.
+  function perch(camera) {
+    const h = .43 / camera.projectionMatrix.elements[5], big = h * min(2.45, camera.aspect * 3.1), narrow = 1 - T.MathUtils.smoothstep(camera.aspect, .52, .94)
+    local.compose(at.set(h * camera.aspect * (.5 - .08 * narrow), h * (-.3 + .17 * narrow), -.47), turn.setFromEuler(tilt.set(.12, -.95, 0)), size.setScalar(1.25 * big))
+    return matrix.multiplyMatrices(camera.matrixWorld, local)
+  }
+  function stand(c, d) {
+    // Small ones are drawn a little larger from afar, or they would vanish.
+    const s = c.size * (c.kind === 'squirrel' || c.kind === 'hedgehog' ? 1.08 + min(.4, max(0, d - 8) * .014) : 1)
+    if (c.up) {
+      Y.set(...c.up)
+      Z.set(...c.ahead).addScaledVector(Y, -Z.dot(Y)).normalize()
+      X.crossVectors(Y, Z)
+      return matrix.makeBasis(X, Y, Z).scale(size.setScalar(s)).setPosition(c.x, c.y, c.z)
+    }
+    return matrix.compose(at.set(c.x, c.y, c.z), turn.setFromEuler(tilt.set(-c.pitch, c.yaw, 0)), size.setScalar(s))
+  }
+  // Between the ground and the hand in one leap.
+  function flight(camera, start, u) {
+    perch(camera).decompose(at, turn, size)
+    const y = at.y, small = size.x
+    at.lerpVectors(from.set(...start), at.clone(), u)
+    at.y = start[1] + (y - start[1]) * smooth(u) + .22 * sin(PI * u)
+    way.setFromEuler(tilt.set(-.9 * cos(PI * u), Math.atan2(camera.position.x - start[0], camera.position.z - start[2]), 0))
+    return matrix.compose(at, way.slerp(turn, u * u), size.setScalar(1.08 + (small - 1.08) * u))
+  }
+  let then
+  return (wild, camera, time) => {
+    const dt = min(.1, max(0, time - (then ?? time)) / 1000), first = then === undefined
+    then = time
+    const list = wild?.list ?? [], eye = camera.position, slope = list.length ? viewSlope(camera, forward) : 0, ids = new Set()
+    let mayMake = true
+    shadows.count = 0
+    for (const c of list) {
+      const { sight } = animals[c.kind], d = hypot(c.x - eye.x, c.z - eye.z), held = c === wild.held
+      if (d > sight + 20 && !held) continue
+      const b = bodyFor(c, mayMake || first)
+      if (!b) continue
+      if (b.fresh) mayMake = b.fresh = false
+      ids.add(c.id)
+      b.mesh.visible = held || !!c.fall || !outsideView(c.x - eye.x, c.z - eye.z, forward, slope, 3 * c.size)
+      if (!b.mesh.visible) continue
+      b.pose(c.pose)
+      b.seen(c.seen)
+      if (held && c.mode === 'leap') flight(camera, c.from, min(1, c.age / onHand.up))
+      else if (held) perch(camera)
+      else if (c.fall) flight(camera, [c.x, c.y, c.z], max(0, c.fall.left / onHand.down))
+      else stand(c, d)
+      b.mesh.matrix.copy(matrix)
+      b.mesh.matrixWorldNeedsUpdate = true
+      if (held || c.fall || c.up || d > 70 || c.seen < .5 || shadows.count === shadows.instanceMatrix.count) continue
+      const [wide, long] = { squirrel: [.075, .13], hedgehog: [.1, .14], hare: [.15, .3], elk: [.62, 1.25], cow: [.62, 1.25] }[c.kind]
+      matrix.compose(at.set(c.x, c.y + .014, c.z), turn.setFromEuler(tilt.set(-c.pitch, c.yaw, 0)), size.set(wide * c.size, 1, long * c.size))
+      shadows.setMatrixAt(shadows.count++, matrix)
+    }
+    shadows.visible = shadows.count > 0
+    shadows.instanceMatrix.needsUpdate = shadows.visible
+    for (const [id, b] of worn) if (!ids.has(id)) {
+      worn.delete(id)
+      b.mesh.visible = false
+      ;(spare[b.kind] ??= []).push(b)
+    }
+    const herder = wild?.herder, d = herder ? hypot(herder.x - eye.x, herder.z - eye.z) : Infinity
+    if (d < 260 && !man) {
+      man = herdsman(reduced)
+      man.root.traverse(o => { if (o.material) prepare(o.material) })
+      group.add(man.root)
+    }
+    man?.update(d < 260 && list.length ? herder : null, dt)
+  }
+}

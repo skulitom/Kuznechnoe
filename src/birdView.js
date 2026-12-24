@@ -351,7 +351,7 @@ function faint(position, alpha, index) {
   g.setIndex(index)
   return g
 }
-function disc() {
+export function disc() {
   const position = [0, 0, 0], alpha = [1], index = []
   for (let i = 0; i < 12; i++) {
     position.push(cos(i * PI / 6), 0, sin(i * PI / 6))

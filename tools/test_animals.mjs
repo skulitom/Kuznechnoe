@@ -1,0 +1,309 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { animals, eats, elkOut, elkPerDay, elkPlaces, hiding, homeIn, homes, isAbout, likesOf } from '../src/animalPlan.js'
+import { onHand, wildlife } from '../src/animals.js'
+import { animalRig, bodies, stillness } from '../src/animalPose.js'
+import { animalGeometry, restOf } from '../src/animalModel.js'
+import { along, herdAt, herdMiddle, herdSize, herdSpot, roundLength, roundTime, drivePace } from '../src/herdPlan.js'
+import { food } from '../src/foodPlan.js'
+import { houseDistance, landCover } from '../src/fieldPlan.js'
+import { dice } from '../src/snakePlan.js'
+
+const { hypot, sin, cos, PI, max, abs } = Math
+const town = JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url), 'utf8'))
+const fair = { season: 1, timeOfDay: 'daytime', weather: 'clear' }
+const about = more => Object.keys(animals).filter(k => isAbout(k, { ...fair, ...more }))
+// Trees on a grid of eight metres.
+const trees = { each(x, z, r, visit) {
+  for (let i = Math.ceil((x - r) / 8); i <= (x + r) / 8; i++) for (let j = Math.ceil((z - r) / 8); j <= (z + r) / 8; j++) visit(i * 8, j * 8, 16, false)
+} }
+function setting(kind, more = {}) {
+  const s = { mode: 'walk', x: 4, z: 4, yaw: 0, crouch: 0, food: null, ...fair, ...more }
+  const wild = wildlife({ ground: () => 0, where: (x, z, k) => k === kind, trees, random: dice(5), now: () => 3 * 864e5, edges: more.edges })
+  const run = (seconds, each = () => {}, others = []) => {
+    for (let t = 0; t < seconds; t += 1 / 30) {
+      wild.step(s, 1 / 30, others, 1000 + (run.time += 1 / 30))
+      if (each(t)) return t
+    }
+  }
+  run.time = 0
+  run(.04)
+  const near = () => wild.list.filter(c => c.kind === kind).sort((a, b) => hypot(a.x - s.x, a.z - s.z) - hypot(b.x - s.x, b.z - s.z))[0]
+  const gap = c => hypot(c.x - s.x, c.z - s.z)
+  // Stand so far east of the nearest one.
+  const beside = d => {
+    const { id, x, z } = near()
+    Object.assign(s, { x: x + d, z })
+    run(.04)
+    return wild.list.find(c => c.id === id)
+  }
+  return { s, wild, run, near, gap, beside }
+}
+
+test('each animal keeps its hours and seasons', () => {
+  assert.deepEqual(about(), ['squirrel', 'hare', 'cow'])
+  assert.deepEqual(about({ timeOfDay: 'evening' }), ['squirrel', 'hedgehog', 'hare', 'elk', 'cow'])
+  assert.deepEqual(about({ timeOfDay: 'night' }), ['hedgehog', 'hare', 'elk'])
+  assert.deepEqual(about({ season: 3, timeOfDay: 'evening' }), ['squirrel', 'hare', 'elk'])
+  assert.deepEqual(about({ weather: 'thunderstorm', timeOfDay: 'evening' }), [])
+  assert.ok(isAbout('elk', { ...fair, weather: 'mist' }) && !hiding({ ...fair, weather: 'mist' }) && hiding(fair))
+})
+test('they like food that can be had here', () => {
+  for (const kind of ['squirrel', 'hedgehog', 'cow']) {
+    assert.ok(likesOf(kind).size > 3, kind)
+    for (const id of likesOf(kind)) assert.ok(food(id), id)
+  }
+  assert.ok(eats('squirrel', 'semechki') && eats('cow', 'borodinsky') && eats('hedgehog', 'sosiski'))
+  assert.ok(!eats('squirrel', 'sosiski') && !eats('elk', 'borodinsky') && !eats('hare', null))
+})
+test('homes stay in their square and are the same for everybody', () => {
+  for (const kind in homes) {
+    const s = { ...fair, timeOfDay: 'evening' }, { cell, share } = homes[kind]
+    let count = 0
+    for (let i = -20; i < 20; i++) for (let j = -20; j < 20; j++) {
+      const p = homeIn(kind, i, j, s, () => true)
+      assert.deepEqual(p, homeIn(kind, i, j, s, () => true))
+      if (!p) continue
+      count++
+      assert.ok(p.x > i * cell && p.x < (i + 1) * cell && p.z > j * cell && p.z < (j + 1) * cell)
+    }
+    assert.ok(abs(count / 1600 - share) < .06, `${kind}: ${count}`)
+    assert.equal(homeIn(kind, 1, 1, s, () => false), undefined)
+  }
+})
+test('a few elk are out, far apart, and in other places on another day', () => {
+  const places = elkPlaces((x, z) => x > -1500 && z > -1500 ? 1 : undefined), one = elkOut(places, 20000), two = elkOut(places, 20001)
+  assert.equal(one.length, elkPerDay)
+  assert.deepEqual(one, elkOut(places, 20000))
+  assert.notDeepEqual(one.map(p => p.id), two.map(p => p.id))
+  for (const a of one) for (const b of one) assert.ok(a === b || hypot(a.x - b.x, a.z - b.z) > 500)
+})
+
+test('the cows stay in the meadow, well outside the town', () => {
+  const kind = landCover(town.areas), house = houseDistance(town.buildings, 200)
+  for (let t = 0; t < roundTime; t += 6) for (let i = 0; i <= herdSize; i++) {
+    const { x, z } = herdSpot(i, t)
+    assert.equal(kind(x, z), 8, `${x} ${z}`)
+    assert.ok(house(x, z) >= 200, `${x} ${z}`)
+    // Gardens and allotments are part of the town too.
+    for (const [dx, dz] of [[90, 0], [-90, 0], [0, 90], [0, -90]]) assert.notEqual(kind(x + dx, z + dz), 7)
+  }
+})
+test('the herd goes round at a walk without a jump, and stops to graze', () => {
+  let was = herdAt(0), grazing = 0
+  assert.ok(roundTime > 2400 && roundTime < 4200)
+  for (let t = 1; t <= roundTime + 5; t++) {
+    const now = herdAt(t), moved = (now.far - was.far + roundLength) % roundLength
+    assert.ok(moved <= drivePace + 1e-6 && moved >= 0, `${t} ${moved}`)
+    assert.ok(abs(now.spread - was.spread) < .05)
+    grazing += now.spread > .5
+    was = now
+  }
+  assert.ok(grazing > 900 && grazing < .6 * roundTime)
+  const a = along(-.5), b = along(.5)
+  assert.ok(hypot(a.x - b.x, a.z - b.z) < 1.2)
+})
+test('cows walk after their places, keep apart and never slide', () => {
+  const clock = 100, mid = herdMiddle(clock), { s, wild } = setting('none', { x: mid.x + 30, z: mid.z })
+  wild.step({ ...s, x: 5000 }, .03, [], clock)
+  wild.step(s, .03, [], clock)
+  assert.equal(wild.list.length, herdSize)
+  const old = new Map()
+  for (let t = 0; t < 1500; t += 1 / 20) {
+    Object.assign(s, { x: herdMiddle(clock + t).x + 30, z: herdMiddle(clock + t).z })
+    wild.step(s, 1 / 20, [], clock + t)
+    for (const c of wild.list) {
+      const p = old.get(c.id), spot = herdSpot(c.order, clock + t)
+      if (p) assert.ok(hypot(c.x - p[0], c.z - p[1]) < .16, 'jump')
+      assert.ok(hypot(spot.x - c.x, spot.z - c.z) < (spot.spread ? 36 : 22), `${c.id} is ${hypot(spot.x - c.x, spot.z - c.z)} m behind`)
+      if (c.speed > .3) assert.ok(c.pose.go > .3 && c.pose.eat < .75)
+      old.set(c.id, [c.x, c.z])
+    }
+  }
+  for (const a of wild.list) for (const b of wild.list) assert.ok(a === b || hypot(a.x - b.x, a.z - b.z) > 1)
+  assert.ok(hypot(wild.herder.x - herdMiddle(1600).x, wild.herder.z - herdMiddle(1600).z) < 45)
+})
+test('cows round somebody with bread each keep a side and never stand in one another', () => {
+  const clock = 100, mid = herdMiddle(clock), { s, wild } = setting('none', { x: mid.x + 6, z: mid.z + 6, yaw: PI / 4, food: 'borodinsky' })
+  wild.step({ ...s, x: 5000 }, .03, [], clock)
+  const along = c => [-.75, 0, .75].map(l => [c.x + Math.sin(c.yaw) * l, c.z + Math.cos(c.yaw) * l]), gap = (a, b) => Math.min(...along(a).flatMap(p => along(b).map(q => hypot(p[0] - q[0], p[1] - q[1]))))
+  let least = Infinity, close = Infinity
+  for (let t = 0; t < 40; t += 1 / 30) {
+    wild.step(s, 1 / 30, [], clock + t)
+    if (t < 25) continue
+    const cows = wild.list
+    for (const a of cows) {
+      close = Math.min(close, ...along(a).map(p => hypot(p[0] - s.x, p[1] - s.z)))
+      for (const b of cows) if (a !== b) least = Math.min(least, gap(a, b))
+    }
+  }
+  const guests = wild.list.filter(c => hypot(c.x - s.x, c.z - s.z) < 2.7)
+  assert.equal(guests.length, 3)
+  assert.ok(least > .8, `two cows ${least.toFixed(2)} m apart`)
+  assert.ok(close > .7, `a cow ${close.toFixed(2)} m from the visitor`)
+})
+test('a cow comes for bread, and nobody walks through her', () => {
+  const clock = 100, mid = herdMiddle(clock), { s, wild } = setting('none', { x: mid.x + 6, z: mid.z + 6, yaw: PI / 4, food: 'borodinsky' })
+  wild.step({ ...s, x: 5000 }, .03, [], clock)
+  let t = 0
+  for (; t < 60 && !wild.action(s); t += 1 / 20) wild.step(s, 1 / 20, [], clock + t)
+  const c = wild.action(s)
+  assert.equal(c?.kind, 'cow')
+  assert.ok(wild.blocks(c.x, c.z) && !wild.blocks(c.x + 2, c.z + 2))
+  assert.equal(wild.feed(s), c)
+  assert.equal(c.mode, 'eat')
+})
+
+test('a squirrel takes seeds from the hand of whoever stands still', () => {
+  const { s, wild, run, beside } = setting('squirrel', { food: 'semechki' })
+  beside(14)
+  assert.ok(run(90, () => wild.action(s)) < 90, 'nobody came')
+  const c = wild.action(s)
+  assert.ok(hypot(c.x - s.x, c.z - s.z) < 1.45)
+  assert.equal(wild.feed(s), c)
+  assert.equal(wild.held, c)
+  run(onHand.up + 1)
+  assert.equal(c.mode, 'hand')
+  assert.ok(c.pose.sit > .8 && c.pose.eat > .5)
+  run(onHand.stay + 1)
+  assert.equal(wild.held, null)
+  assert.ok(hypot(c.x - s.x, c.z - s.z) < 14 && c.mode !== 'hand')
+})
+test('it jumps down when that person walks off, and only comes for what it likes', () => {
+  const { s, wild, run, beside } = setting('squirrel', { food: 'semechki' })
+  beside(14)
+  run(90, () => wild.feed(s))
+  assert.ok(wild.held)
+  run(1.5)
+  run(2.5, () => { s.x += .13 })
+  assert.equal(wild.held, null)
+  const other = setting('squirrel', { food: 'borodinsky' })
+  assert.equal(other.run(60, () => other.wild.action(other.s)), undefined)
+})
+test('a squirrel flees up the nearest trunk and hides behind it', () => {
+  const { s, wild, run, beside } = setting('squirrel')
+  beside(24)
+  run(60, () => wild.list.some(c => c.mode === 'forage' && c.age > 1))
+  const c = wild.list.find(c => c.mode === 'forage')
+  assert.ok(c)
+  const up = run(25, () => {
+    if (c.mode === 'trunk' && c.h > 4) return true
+    const d = hypot(c.x - s.x, c.z - s.z) || 1
+    if (d > 2) {
+      s.x += (c.x - s.x) / d * .12
+      s.z += (c.z - s.z) / d * .12
+    }
+  })
+  assert.ok(up, `${c.mode} ${c.h}`)
+  run(3)
+  const { tree } = c
+  assert.ok(sin(c.a) * (tree.x - s.x) + cos(c.a) * (tree.z - s.z) > 0, 'on the near side')
+})
+test('a hedgehog curls up when somebody walks up, and uncurls when it is quiet', () => {
+  const { s, wild, run, beside } = setting('hedgehog', { timeOfDay: 'evening' })
+  const c = beside(6)
+  assert.ok(c)
+  run(6, () => { s.x += .04 * Math.sign(c.x - s.x); return c.mode === 'ball' })
+  run(.5)
+  assert.equal(c.mode, 'ball')
+  assert.ok(c.pose.ball > .8)
+  s.x = c.x + 1.7
+  run(5)
+  assert.notEqual(c.mode, 'ball')
+  s.food = 'sosiski'
+  assert.ok(run(40, () => { s.yaw = Math.atan2(s.x - c.x, s.z - c.z); return wild.action(s) === c }) < 40)
+  assert.equal(wild.feed(s), c)
+  run(2)
+  assert.equal(c.mode, 'eat')
+})
+test('a hare lies low by day until it is almost trodden on, and is off for good', () => {
+  for (const timeOfDay of ['daytime', 'evening']) {
+    const { s, run, gap, wild, beside } = setting('hare', { timeOfDay }), c = beside(44), form = timeOfDay === 'daytime'
+    assert.equal(c.mode === 'form', form)
+    let least = 99
+    run(30, () => {
+      if (c.mode === 'flee') return true
+      least = gap(c)
+      s.x += .125 * Math.sign(c.x - s.x)
+    })
+    assert.equal(c.mode, 'flee')
+    assert.ok(form ? least < 6 && least > 3 : least > 12 && least < 17, `${timeOfDay} ${least}`)
+    run(3)
+    assert.ok(gap(c) > 18, `${gap(c)}`)
+    run(8)
+    assert.ok(!wild.list.includes(c))
+  }
+})
+test('whoever creeps gets nearer to a hare than whoever runs', () => {
+  const start = (step, crouch) => {
+    const { s, run, gap, beside } = setting('hare', { timeOfDay: 'evening', crouch }), c = beside(44)
+    let least = 99
+    run(90, () => {
+      if (c.mode === 'flee') return true
+      least = gap(c)
+      s.x += step / 30 * Math.sign(c.x - s.x)
+    })
+    return least
+  }
+  assert.ok(start(1.5, .67) + 4 < start(3.8, 0) && start(3.8, 0) + 8 < start(8, 0))
+})
+test('an elk lifts its head, then goes off between the trees and is gone for the day', () => {
+  const place = { id: 'elk a', kind: 'elk', x: 0, z: 100, to: 0, seed: .3 }, { s, wild, run, near, gap } = setting('elk', { timeOfDay: 'evening', x: 0, z: 0, edges: () => [place] })
+  const c = near()
+  assert.ok(c.bull)
+  run(20, () => { s.z += .1; return gap(c) < 60 })
+  run(1.5)
+  assert.ok(c.pose.alert > .7 && c.mode !== 'leave', 'it did not look up')
+  run(20, () => { s.z += .12; return c.mode === 'leave' })
+  assert.ok(gap(c) > 30 && gap(c) < 40)
+  let z = c.z
+  run(6)
+  assert.ok(c.z > z + 5)
+  run(40)
+  assert.equal(wild.list.length, 0)
+  run(60)
+  assert.equal(wild.list.length, 0)
+})
+test('nobody appears in front of the walker', () => {
+  for (const kind of ['squirrel', 'hedgehog', 'hare']) {
+    const { s, wild, run } = setting(kind, { timeOfDay: 'evening', yaw: 0 }), known = new Set(wild.list.map(c => c.id))
+    run(40, () => {
+      s.z -= .1
+      for (const c of wild.list) {
+        if (known.has(c.id)) continue
+        known.add(c.id)
+        const d = hypot(c.x - s.x, c.z - s.z), ahead = (s.z - c.z) / d
+        assert.ok(ahead < .3 || d > .5 * animals[kind].sight, `${kind} ${d} m ahead`)
+      }
+    })
+    assert.ok(known.size > 1, kind)
+  }
+})
+
+test('the bodies hold together in every pose, with the feet on the ground', () => {
+  const states = [{}, { go: 1 }, { go: 1, gait: 'trot' }, { sit: 1, eat: 1 }, { eat: 1 }, { alert: 1, look: 1 }, { crouch: 1 }, { ball: 1 }]
+  for (const kind of Object.keys(restOf)) {
+    const rest = restOf[kind], rig = animalRig(rest), tall = max(...rest.pieces.flat().map(p => p[1]))
+    for (const state of states) for (let phase = 0; phase < 1; phase += .125) {
+      const feet = [], pose = bodies[kind]({ ...stillness(), ...state, gait: state.gait === 'trot' && kind !== 'elk' ? '' : state.gait ?? '', phase, time: 3 * phase }, rest)
+      for (const f of pose.feet) feet.push(f[1])
+      for (const m of rig.pose(pose)) assert.ok(m.elements.every(Number.isFinite), kind)
+      assert.ok(feet.every(y => y > -.002 * tall - .001 && y < tall), `${kind} ${JSON.stringify(state)} ${feet}`)
+    }
+  }
+})
+test('the models are whole, small enough and as big as the animals are', () => {
+  const height = { squirrel: [.12, .24], hedgehog: [.11, .15], hare: [.42, .5], elk: [2, 2.6], cow: [1.45, 1.65] }
+  for (const kind in height) for (const variant of [false, true]) {
+    const g = animalGeometry(kind, variant)
+    g.computeBoundingBox()
+    const { min, max: top } = g.boundingBox
+    assert.ok(g.index.count / 3 < 22000, kind)
+    assert.ok(top.y > height[kind][0] && top.y < height[kind][1] + .3 * (kind === 'elk'), `${kind} ${top.y}`)
+    assert.ok(min.y > -.02 && min.y < .02, `${kind} ${min.y}`)
+    const w = g.attributes.skinWeight.array
+    for (let i = 0; i < w.length; i += 4) assert.ok(abs(w[i] + w[i + 1] + w[i + 2] + w[i + 3] - 1) < 1e-5)
+    assert.ok(g.attributes.position.array.every(Number.isFinite))
+  }
+})

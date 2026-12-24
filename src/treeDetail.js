@@ -10,13 +10,38 @@ const radial = (angle, distance, rise = 0) =>
 
 // One reusable tree per habit. Build in units of tree height, with y=0
 // at the soil, so rotating a stand never changes its contact with a slope.
+// The stem of a pine, a spruce, a birch or another leafy tree of unit height: where its
+// middle is and how thick it is at each part of the height. `draw` bends it one way or the other.
+const seedOf = type => 12381 + type * 781
+const drawn = seed => (Math.imul(seed, 1664525) + 1013904223) >>> 0
+function trunkShape(type, draw) {
+  const broad = type >= 2, width = type === 2 ? 0.0105 : broad ? 0.017 : type === 0 ? 0.014 : 0.012
+  const lean = (broad ? 0.037 : 0.014) * (draw - 0.4)
+  return {
+    width,
+    stem: t => new T.Vector3(lean * t + Math.sin(t * 11) * width * 0.39, t, Math.sin(t * 8) * width * 0.42),
+    radius: t => width * (1 - 0.89 * t) * (1 + 0.74 * Math.max(0, 1 - Math.max(0, t) * 26)),
+  }
+}
+// The same for one tree as it stands in the forest, `up` metres above its foot. It follows
+// `treePose` and the leaning below, all but the wind.
+export function standingStem(base, species, i) {
+  const [x, , z, whole] = base.slice(4 * i, 4 * i + 4), [kind, hue, tone, spin] = species.slice(4 * i, 4 * i + 4), type = kind < .5 ? 0 : kind < 3.5 ? 1 : kind < 5.5 ? 2 : 3
+  const h = (whole - .08) / (1 + (kind < 3.5 ? .032 : .041)), slim = x < -1012 || x > -272 || z < -1745 || z > -640 ? 1 : kind < .5 ? .6 : .74
+  const wide = (.82 + .36 * hue) * slim, a = 2 * Math.PI * spin, c = Math.cos(a), s = Math.sin(a), { stem, radius } = trunkShape(type, drawn(seedOf(type)) / 4294967296)
+  return up => {
+    const t = up / h, p = stem(t)
+    return { x: x + (c * p.x - s * p.z) * h * wide + t * h * (hue - .5) * .071, z: z + (s * p.x + c * p.z) * h * wide + t * h * (tone - .5) * .071, r: radius(t) * h * wide }
+  }
+}
+
 export function treeShape(type) {
   const pine = type === 0,
     spruce = type === 1,
     birch = type === 2,
     broad = type >= 2
-  let seed = 12381 + type * 781
-  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  let seed = seedOf(type)
+  const random = () => (seed = drawn(seed)) / 4294967296
   const pos = [],
     normal = [],
     uv = [],
@@ -197,11 +222,7 @@ export function treeShape(type) {
     }
     return finish()
   }
-  const width = birch ? 0.0105 : broad ? 0.017 : pine ? 0.014 : 0.012
-  const lean = (broad ? 0.037 : 0.014) * (random() - 0.4)
-  const stem = (t) =>
-    new T.Vector3(lean * t + Math.sin(t * 11) * width * 0.39, t, Math.sin(t * 8) * width * 0.42)
-  const radius = (t) => width * (1 - 0.89 * t) * (1 + 0.74 * Math.max(0, 1 - Math.max(0, t) * 26))
+  const { width, stem, radius } = trunkShape(type, random())
   let prev = -0.035
   for (const t of [0.007, 0.045, 0.13, 0.23, 0.32, 0.43, 0.56, 0.68, 0.8, 0.91, 0.976]) {
     wood(stem(prev), stem(t), radius(prev), radius(t), t < 0.43 ? 10 : 6)

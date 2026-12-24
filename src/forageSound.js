@@ -261,6 +261,33 @@ const recipes = {
     puff(w, rate, r, { at: 0, attack: 0.014, decay: 17, length: 0.4, hertz: 150, q: 0.6, level: 1, rough: 0.3 })
     puff(w, rate, r, { at: 0.006, attack: 0.03, decay: 11, length: 0.55, hertz: 1150, q: 0.45, level: 0.5, rough: 0.7 })
   } },
+  // New sounds go last, because the place in this list decides how the others turn out.
+  // Claws up the bark of a pine.
+  scratch: { level: 0.05, reach: 22, seconds: 0.62, paint(w, r) {
+    for (let i = 0; i < 6; i++) grains(w, rate, r, { at: 0.004 + 0.085 * i + 0.02 * r(), length: 0.045, count: 15, low: 1700, high: 5600, level: 0.55 * (1 - 0.09 * i), decay: 1000 })
+  } },
+  // Small teeth on the shell of a seed.
+  gnaw: { level: 0.035, reach: 5, seconds: 0.5, paint(w, r) {
+    for (let i = 0; i < 7; i++) grains(w, rate, r, { at: 0.004 + 0.058 * i + 0.008 * r(), length: 0.018, count: 6, low: 2300, high: 6500, level: 0.4 + 0.3 * r(), decay: 1500 })
+  } },
+  // A hedgehog noses through the leaves, and puffs when it is touched.
+  snuffle: { level: 0.045, reach: 9, seconds: 0.7, paint(w, r) {
+    for (const [at, level] of [[0.01, 0.8], [0.17, 1], [0.36, 0.6]]) puff(w, rate, r, { at, attack: 0.03, decay: 26, length: 0.14, hertz: 1500, q: 0.7, level: level * 0.5, rough: 0.7 })
+    grains(w, rate, r, { at: 0.06, length: 0.5, count: 30, low: 1300, high: 5200, level: 0.24, decay: 800 })
+  } },
+  huff: { level: 0.05, reach: 7, seconds: 0.6, paint(w, r) {
+    for (const [at, level] of [[0.005, 1], [0.21, 0.6]]) puff(w, rate, r, { at, attack: 0.012, decay: 19, length: 0.2, hertz: 1900, q: 0.5, level, rough: 0.55 })
+  } },
+  // Grass torn off by the mouthful.
+  graze: { level: 0.06, reach: 15, seconds: 0.55, paint(w, r) {
+    grains(w, rate, r, { at: 0.01, length: 0.15, count: 80, low: 1100, high: 4400, level: 0.45, decay: 700 })
+    puff(w, rate, r, { at: 0.02, attack: 0.06, decay: 17, length: 0.26, hertz: 1700, q: 0.5, level: 0.5, rough: 0.8 })
+    puff(w, rate, r, { at: 0.31, attack: 0.02, decay: 24, length: 0.18, hertz: 520, q: 0.7, level: 0.4, rough: 0.5 })
+  } },
+  // A bell of folded sheet iron on a strap: dull, with hardly any ring.
+  bell: { level: 0.055, reach: 190, seconds: 1.1, paint(w, r) {
+    for (const [at, level] of [[0.004, 1], [0.24, 0.42]]) strike(w, rate, r, { at, level: level * 0.5, soft: 0.003, modes: [[612, 1, 9], [941, 0.55, 13], [1498, 0.3, 20], [2210, 0.12, 34], [318, 0.3, 18]] })
+  } },
 }
 export const forageSounds = Object.keys(recipes)
 

@@ -28,7 +28,7 @@ import { groveGLSL } from './creekWood.js'
 import { trackMargin } from './forestPlan.js'
 import { branchAtlas } from './branchAtlas.js'
 import { fireweed } from './plantAtlas.js'
-import { nearbyTrees, treeLimits, detailGLSL, breezeGLSL, woodGLSL } from './treeDetail.js'
+import { nearbyTrees, treeLimits, detailGLSL, breezeGLSL, woodGLSL, standingStem } from './treeDetail.js'
 import { plantTree, plantShrub, treePose, heldAt, raised, variationGLSL } from './treePlacement.js'
 import { brightest, treeViews, viewGLSL } from './treeViews.js'
 import { clearing, onExercisePad } from './centralPlan.js'
@@ -1552,7 +1552,7 @@ export function forest(
   }
   // Leafless trees are photographed at the first need, or in a quiet moment before it.
   const prepareSeasons = renderer => { views.take(renderer, true) }
-  return { refreshTrees, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), stand: [geom.attributes.base.array, forestCount, small ? (software ? .12 : .73) : 1] }
+  return { refreshTrees, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), stand: [geom.attributes.base.array, forestCount, small ? (software ? .12 : .73) : 1] }
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.

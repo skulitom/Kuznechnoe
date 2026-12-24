@@ -18,8 +18,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 // mattress below the eyes when lying down.
 // Local -Z is forward, as it is for the first-person camera.
 const shoulders = 0.571 // above the hips
-// `own` is your own body, seen from inside its head.
-export function trailWalker(reduced = false, own = false) {
+// `own` is your own body, seen from inside its head. `coat` is for somebody who is no friend.
+export function trailWalker(reduced = false, own = false, coat) {
   const group = (parent) => {
     const node = new T.Group()
     parent?.add(node)
@@ -476,7 +476,7 @@ export function trailWalker(reduced = false, own = false) {
       previous = null
       return
     }
-    shell.color.setHex(jacketColor(slot))
+    shell.color.setHex(coat ?? jacketColor(slot))
     for (let i = downy.length - 1; i >= 0; i--) {
       if ((downy[i].left -= dt) > 0) continue
       downy[i].model.removeFromParent()
@@ -772,6 +772,6 @@ export function trailWalker(reduced = false, own = false) {
       ? Math.hypot(camera.x - pos.x, camera.z - pos.z) > 0.75
       : camera.riding || Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > (seated ? .45 : .55))
   }
-  return { root, update, touch, wear, fluff,
+  return { root, chest, head, limbs, collar, update, touch, wear, fluff,
     fling() { if (!reduced) flung = 0 } }
 }

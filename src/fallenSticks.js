@@ -26,7 +26,7 @@ export function treeIndex(trees, count) {
     for (let i = floor((x - r) / cell); i <= floor((x + r) / cell); i++) for (let j = floor((z - r) / cell); j <= floor((z + r) / cell); j++) {
       if (!inside(i) || !inside(j)) continue
       const k = key(i, j)
-      for (let n = start[k]; n < start[k + 1]; n++) visit(trees[4 * filed[n]], trees[4 * filed[n] + 2], trees[4 * filed[n] + 3], trees[4 * filed[n] + 1])
+      for (let n = start[k]; n < start[k + 1]; n++) visit(trees[4 * filed[n]], trees[4 * filed[n] + 2], trees[4 * filed[n] + 3], trees[4 * filed[n] + 1], filed[n])
     }
   }
   return {

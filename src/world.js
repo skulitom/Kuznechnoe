@@ -97,6 +97,9 @@ import { berrySpots, smallPlaces } from './berryPlan.js'
 import { campLogs, hearthView } from './hearthView.js'
 import { thickets } from './thickets.js'
 import { grassSnakes } from './snakes.js'
+import { wildlife } from './animals.js'
+import { elkPlaces } from './animalPlan.js'
+import { animalView } from './animalView.js'
 import { betweenHouses, flowerHeads } from './flowerHeads.js'
 import { insects as smallWings } from './insects.js'
 import { cranePair, gulls, swifts, underRoof, waterFlocks } from './birdPlan.js'
@@ -483,7 +486,7 @@ export async function createWorld(canvas, townData, progress) {
   walks.trim(plants.shrubs, 8)
   // No fern comes up where berries or mushrooms grow.
   const smallGrowth = smallPlaces()
-  const { refreshTrees, prepareSeasons, askViews, forgetViews, bushes, woods, stand } = forest(
+  const { refreshTrees, prepareSeasons, askViews, forgetViews, bushes, woods, stems, stand } = forest(
     scene,
     new Uint16Array(trees),
     streams.shoreHeight,
@@ -670,6 +673,38 @@ export async function createWorld(canvas, townData, progress) {
     },
   })
   const showBirds = birdView(scene)
+  // Squirrels keep to the woods, hedgehogs to the yards and the hares to open ground.
+  function animalGround(x, z, kind) {
+    if (roofed(x, z) || lakeAt(x, z) || streams.inside(x, z, .2) || railLines.blocked(x, z, null, 1)) return false
+    const land = landKind(x, z), wooded = land === 1 || land === 9
+    if (kind === 'squirrel') {
+      let trunks = 0
+      everyTree.each(x, z, 13, (a, b, tall) => { trunks += tall >= 8 && Math.hypot(a - x, b - z) < 13 })
+      return trunks > 2 && trackMargin(x, z) > 1
+    }
+    if (kind === 'hedgehog') return nearHouse(x, z) < 32 && land !== 6 && trackMargin(x, z) > .6 && fieldGround.lush(x, z) < .4
+    if (kind === 'hare') return (land === 8 || land === 4) && nearHouse(x, z) > 44 && trackMargin(x, z) > 2
+    return land === 8 || wooded
+  }
+  // Where a wide meadow meets the forest, well away from the houses.
+  function elkEdge(x, z) {
+    if (landKind(x, z) !== 8 || nearHouse(x, z) < 47 || lakeAt(x, z) || nearHouse(x + 70, z) < 47 || nearHouse(x - 70, z) < 47 || nearHouse(x, z + 70) < 47 || nearHouse(x, z - 70) < 47) return
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6, wood = r => { const land = landKind(x + r * Math.sin(a), z + r * Math.cos(a)); return land === 1 || land === 9 }
+      if (wood(16) && wood(32) && wood(55) && landKind(x - 22 * Math.sin(a), z - 22 * Math.cos(a)) === 8) return a
+    }
+  }
+  // The trunk as it is drawn at that place, or nothing.
+  function stemAt(x, z) {
+    let found, least = .4
+    woods.each(x, z, 1, (a, b, tall, y, i) => {
+      const d = Math.hypot(a - x, b - z)
+      if (d < least) [least, found] = [d, i]
+    })
+    return found === undefined ? undefined : stems(found)
+  }
+  const animals = wildlife({ ground: floor, where: animalGround, trees: everyTree, stem: stemAt, edges: () => elkPlaces(elkEdge), clear: betweenHouses(data.buildings) })
+  const showAnimals = animalView(scene, material => materials.prepare(material), reduced)
   let rippled = 0
   const cats = neighbourhoodCats(scene, H, trodden)
   walks.clear() // Only the packed GPU data is needed after planting.
@@ -871,6 +906,7 @@ export async function createWorld(canvas, townData, progress) {
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
     showBirds(mode === 'walk' && !at ? birds.list : [], birds.scraps, camera)
+    showAnimals(mode === 'walk' && !at ? animals : null, camera, time)
     grassVisibility(camera)
     field.draw(camera, mode === 'walk' ? [state, ...others] : [])
     sedge(camera)
@@ -981,6 +1017,7 @@ export async function createWorld(canvas, townData, progress) {
     snakes,
     insects,
     birds,
+    animals,
     tv,
     monitor,
     ship,

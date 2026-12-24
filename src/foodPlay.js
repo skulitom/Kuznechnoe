@@ -69,10 +69,10 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     if (rest) bag.buyFood(rest)
     return bag.portions(id) ? id : after(id) ?? rest
   }
-  // One mouthful for a cat.
-  const treat = () => s.food && treats.has(s.food) && s.foodLeft && !eating() && !busy() && !(s.fling < Infinity) ? s.food : null
-  function share() {
-    const id = treat()
+  // One mouthful for a cat, or for whoever has the other `likes`.
+  const treat = (likes = treats) => s.food && likes.has(s.food) && s.foodLeft && !eating() && !busy() && !(s.fling < Infinity) ? s.food : null
+  function share(likes) {
+    const id = treat(likes)
     if (!id || !bag.eatFood(id)) return
     s.foodLeft--
     if (!s.foodLeft) hold(finished(id))

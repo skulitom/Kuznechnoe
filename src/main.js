@@ -105,6 +105,7 @@ import { drawnGround } from './surfaces.js'
 import { drawnRooms } from './rooms.js'
 import { crackerPlay } from './crackers.js'
 import { eatTime, foragePlay, throwTime } from './forage.js'
+import { animals, likesOf } from './animalPlan.js'
 import { foodPlay } from './foodPlay.js'
 import { toyPlay } from './toyPlay.js'
 import { cookPlay } from './cooking.js'
@@ -1482,6 +1483,10 @@ const providers = [
     const what = world?.cats.action(s, player.surface)
     return what && { kind: 'cat', what, off: offBy(ground(what, .2)) }
   },
+  () => {
+    const what = meals?.treat(likesOf(world?.animals.action(s)?.kind)) && world.animals.action(s)
+    return what && { kind: 'animal', what, off: offBy(ground(what, what.kind === 'cow' ? 1.1 : .15)) }
+  },
   () => world?.ship.action(s, walkEye) && { kind: 'secret', what: true, off: 0 },
   () => {
     const what = finds?.target()
@@ -1567,6 +1572,12 @@ function interact() {
     el('status').hidden = true
     ambience.purr()
     bag.petCat(what.name)
+  } else if (kind === 'animal') {
+    const likes = likesOf(what.kind)
+    if (!meals.treat(likes) || !world.animals.feed(s)) return
+    meals.share(likes)
+    ambience.forage(what.kind === 'squirrel' ? 'patter' : 'munch', what, .3)
+    el('status').hidden = true
   } else if (kind === 'secret') {
     if (!world.ship.activate(s, walkEye)) return
     ambience.rockSignal()
@@ -1620,7 +1631,7 @@ function syncDoor() {
   }
   const button = el('shopDoor')
   const here = offer(), is = kind => here?.kind === kind && here.what
-  const action = is('action'), pickup = here?.id, cat = is('cat'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
+  const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
     dish = is('dish'), cuppa = is('tea'), seat = is('seat'), bar = is('bar'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy')
   button.toggleAttribute('hidden', !here || cuppa?.act === 'wait' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
@@ -1631,7 +1642,7 @@ function syncDoor() {
   button.classList.toggle('watching', !!tv.on)
   if (action === 'tv') button.title = tr('T · Выбрать видео на устройстве', 'T · Choose a video on this device')
   else button.removeAttribute('title')
-  button.classList.toggle('pet', !!cat || !!secret)
+  button.classList.toggle('pet', !!cat || !!beast || !!secret)
   button.classList.toggle('switch', !!secret)
   button.classList.toggle('bench', !!seat || !!bar || !!snowy)
   button.classList.toggle('seated', !!s.seat)
@@ -1698,12 +1709,12 @@ function syncDoor() {
   } else if (snowy) {
     const name = tr('Упасть в снег', 'Fall back in the snow')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Snowflake, 17) + name
-  } else if (cat || seat || secret) {
-    const name = secret ? tr('Нажать на знак', 'Press the mark') : cat ? meals?.treat() ? tr('Угостить ' + cat.ru, 'Give ' + cat.name + ' some') : tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
+  } else if (cat || beast || seat || secret) {
+    const name = secret ? tr('Нажать на знак', 'Press the mark') : beast ? tr('Угостить ' + animals[beast.kind].ru, 'Feed ' + animals[beast.kind].en) : cat ? meals?.treat() ? tr('Угостить ' + cat.ru, 'Give ' + cat.name + ' some') : tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
       : s.seat ? s.seat.lying ? tr('Встать', 'Get up') : tr('Встать', 'Stand up')
         : seat.lying ? tr('Прилечь', 'Lie down') : tr('Сесть', 'Sit down')
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(secret ? CircleDot : cat ? PawPrint : s.seat ? PersonStanding : seat.lying ? BedSingle : Armchair, 17) + name
+      button.querySelector('span').innerHTML = icon(secret ? CircleDot : cat || beast ? PawPrint : s.seat ? PersonStanding : seat.lying ? BedSingle : Armchair, 17) + name
   } else if (action) {
     const name =
       action === 'rockets' ? tr('Взять ракету', 'Take rocket') :
@@ -2772,7 +2783,7 @@ async function start() {
     tell('WebGL 2 is unavailable. Showing the interactive map.', 6000)
   }
   trip = journey(data.route)
-  player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature, blocked: (x, z) => !!heavy?.blocks(x, z) })
+  player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature, blocked: (x, z) => !!heavy?.blocks(x, z) || !!world?.animals.blocks(x, z) })
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
     if (muted !== undefined && !menuOpen())
@@ -2811,6 +2822,7 @@ async function start() {
   const groundSeen = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? drawnGround(world.surfaces, x, y, z) : undefined
   world?.cats.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: groundSeen, aloft: () => player.onRoof || player.climbing })
   world?.birds.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface })
+  world?.animals.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface })
   petards = crackerPlay({ s, player, bag, rooms, reduced, spent: () => take(null), force: () => tosses?.force ?? 0,
     sound: ambience.cracker, send: shot => friends.throwCracker(shot),
     drawn: groundSeen })
@@ -3025,6 +3037,8 @@ async function start() {
     // The clock on the wall is the same for everybody, and so is what passes high above.
     if (world?.birds.step(s, dt, friends.others, Date.now() / 1000) && !world.software && (world.birds.close || time - lastFrame > 28)) dirty = true
     if (world) ambience.birds(world.birds)
+    if (world?.animals.step(s, dt, friends.others, Date.now() / 1000) && !world.software && (world.animals.close || time - lastFrame > 28)) dirty = true
+    for (const { name, x, z } of world?.animals.sounds ?? []) ambience.forage(name, { x, z }, .5 + .5 * Math.random())
     if (world?.birds.mirrored) world.ripple(time)
     if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof)
     if (world?.tv.on) world.tv.update(s, !ambience.enabled, tapeFailed)
@@ -3188,6 +3202,7 @@ async function start() {
               snakes: world.snakes.status(s),
               insects: world.insects.status(s),
               birds: world.birds.status(s),
+              animals: world.animals.status(s),
               shop: sunStatus(s) ?? { inside: inShop(x, z), door: s.doorSlide || 0, action: doorAction(s) || null },
               velocity: player.velocity(),
               mouseLocked: document.pointerLockElement === canvas,
