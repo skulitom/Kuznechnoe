@@ -213,7 +213,7 @@ export function tiledBlock({ scene, surface, Batch }) {
     function stack(u, w, j) {
       const d = 1.24
       const top = storey(4) + 2.73
-      for (const s of [-1, 1]) box(u + s * (w / 2 - 0.042), (storey(0) - 0.47 + top) / 2, 0.62, 0.082, top - storey(0) + 0.47, 1.24, 0xb9b7ae)
+      for (const s of [-1, 1]) box(u + s * (w / 2 - 0.052), (storey(0) - 0.47 + top) / 2, 0.62, 0.082, top - storey(0) + 0.47, 1.24, 0xb9b7ae)
       box(u, top + 0.06, 0.632, w, 0.166, 1.32, 0x6a6e6c)
       box(u, top + 0.42, 1.208, w - 0.022, 0.56, 0.16, 0xc6c7c3)
       for (let n = 0; n < storeys; n++) {

@@ -310,7 +310,7 @@ export function courts(scene, assets, rod, steps) {
     function recess(u, w, j) {
       // The galleries have full-height masonry piers. The dark returns
       // behind them make the changes of plane visible from the footpath.
-      box(u, eaves / 2 + 0.19, 0.063, w, eaves - 0.68, 0.089, 0x403c36)
+      box(u, eaves / 2 + 0.16, 0.063, w, eaves - 0.74, 0.089, 0x403c36)
       for (const side of [-1, 1])
         box(u + side * w * 0.49, eaves / 2 + 0.16, 0.257, 0.23, eaves - 0.56, 0.48, 0xbbb9ae)
       for (let n = 0; n < 4; n++) {

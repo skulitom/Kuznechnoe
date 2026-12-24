@@ -310,7 +310,7 @@ export function terraceHomes(side, skin) {
       image(2 + k, u, y + 0.718, 2.405, 1.746, 0.111)
       box(u, y, d * 0.5, w, 0.159, d + 0.106, 0x939189)
       box(u - w * 0.5 + 0.047, y + pitch * 0.5, d * 0.5, 0.109, pitch, d, 0xb8b6ac)
-      if (!recessed(i + 1)) box(u + w * 0.5 - 0.054, y + pitch * 0.5, d * 0.5, 0.108, pitch, d, 0xb8b6ac)
+      if (!recessed(i + 1)) box(u + w * 0.5 - 0.047, y + pitch * 0.5, d * 0.5, 0.109, pitch, d, 0xb8b6ac)
       box(u, y + (ten ? 0.665 : 0.551), d - 0.022, w, ten ? 0.792 : 1.018, 0.147, trim)
       wall(
         2,
@@ -331,7 +331,7 @@ export function terraceHomes(side, skin) {
         w,
         y + (ten ? 0.272 : 0.033),
         y + 1.057,
-        d + 0.058,
+        d + 0.064,
       )
       sill(u, y + 1.053, w, d + 0.038)
       if (ten) {
@@ -353,7 +353,7 @@ export function terraceHomes(side, skin) {
       const open = grey ? sample < 0 : (i * 3 + n * 5) % 7 < 4
       if (!open) {
         const t = grey ? sample : (i * 3 + n * 11) % glazing.length
-        wall(2, glazing[t], u - w * 0.48, w * 0.96, y + 1.059, y + pitch - 0.071, d, 3, 2)
+        wall(2, glazing[t], u - w * 0.48, w * 0.96, y + 1.059, y + pitch - 0.071, d + 0.008, 3, 2)
         for (let b = 0; b < 5; b++)
           box(u + w * (b * 0.242 - 0.484), y + 1.921, d + 0.027, 0.046, 1.742, 0.061, t === 2 ? 0x6c4937 : trim)
       } else {
@@ -386,7 +386,7 @@ export function tradingBlock(ctx, skin) {
     pitch = 2.94
   // One shop on the street side can be walked into. See sweetShop.js.
   pierced(0, L, -0.316, 4.04, gaps, (l, r, lo, hi) => box((l + r) / 2, (lo + hi) / 2, 0.029, r - l, hi - lo, 0.062, 0xddd6c7))
-  if (!gaps.length) for (let i = 0; i < 4; i++) box(L / 2, 0.62 + 0.833 * i, 0.094, L, 0.116, 0.194, 0xa5a19b)
+  if (!gaps.length) for (let i = 0; i < 4; i++) box(L / 2, 0.62 + 0.833 * i, 0.094, L + 0.012, 0.116, 0.194, 0xa5a19b)
   box(L / 2, 4.04, 0.132, L, 0.189, 0.264, 0x857e76)
   const stair = [
     [1153, 229],
