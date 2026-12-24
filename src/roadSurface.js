@@ -92,10 +92,9 @@ export const unpavedWear = `
   float stone = texture2D(aggregate, q.yx * .44).g - .266;
   float bank = texture2D(aggregate, q * .132).r - .399;
   float sand = texture2D(map, q.yx * .173).g - .344;
-  float fine = texture2D(map, q * 1.72).g - .344;
   float noise = .39 * stone + .48 * grit + .55 * sand;
   // The stones themselves come from grit.js. This is the wider unevenness of the colour.
-  float grain = clamp(.96 + .16 * grit + .3 * fine + .4 * stone + .8 * sand, .6, 1.4);
+  float grain = clamp(.96 + .16 * grit + .4 * stone + .8 * sand, .6, 1.4);
   float width = vRoadSize.x;
   float roadWear = 0.;
   stony = .5;

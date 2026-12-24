@@ -140,12 +140,9 @@ export function pondGravel(s, assets, part) {
       // The stones themselves come from grit.js.
       float grain=mix(.68,mix(warm*warm,warm,compact),.45);
       vec3 gravel=mix(vec3(.399,.353,.328),vec3(.562,.513,.46),compact)*grain;
-      float ballast=texture2D(aggregate,q*.35).g;
-      float pale=texture2D(aggregate,q.yx*.127).r;
-      float coarse=clamp(.6*grit+.48*pieces+1.9*ballast+1.04*patchiness+.45*pale-.3,.41,1.75);
+      float coarse=clamp(.6*grit+.48*pieces+1.04*patchiness+.38,.41,1.75);
       gravel*=vec3(1.18,1.087,.946)*mix(1.,mix(coarse*coarse,coarse,compact),.4);
       gravel*=1.-.23*bare*path;
-      gravel+=smoothstep(.36,.58,ballast)*.07;
       // Pale stone dust between the gardens and the causeway, with
       // coarser exposed chips at the worn edges and in the ruts.
       float powder=(1.-path)*smoothstep(-.18,.63,1.72-road-.56*scuff);

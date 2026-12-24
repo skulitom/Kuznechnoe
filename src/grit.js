@@ -9,7 +9,7 @@ export function gritTexture(shop, size) {
   map.minFilter = T.LinearMipmapLinearFilter
   map.magFilter = T.LinearFilter
   map.generateMipmaps = true
-  map.anisotropy = 8
+  map.anisotropy = 4
   const paint = () => {
     map.image = gritLayers(size)
     // The rows of a texture with layers cannot be turned over on the way to the card.
@@ -46,25 +46,40 @@ export const gritCode = `
     // Pale granite is dusty all over. Its stones differ less from each other.
     float shades=clamp(.4/dot(rock,vec3(.3,.55,.15)),.4,1.);
     if(sandy>.02) {
-      vec4 dent=texture(grits,vec3(p*.2,1.)), grain=texture(grits,vec3(mat2(.8,.6,-.6,.8)*p*2.3,1.));
-      slope+=sandy*(1.5*gritSlope(dent)+.7*gritSlope(grain));
-      tone*=1.+sandy*(1.-.7*snowy)*(.26*(dent.a-.5)+.9*(dent.b-.486)+1.7*(grain.b-.486)+.22*(grain.a-.5));
+      vec4 dent=texture(grits,vec3(p*.2,1.));
+      slope+=sandy*1.5*gritSlope(dent);
+      float shade=.26*(dent.a-.5)+.9*(dent.b-.486);
+      // Among many stones, and from further off, nobody makes out the grains.
+      float close=(1.-smoothstep(.16,.26,stony))*(1.-smoothstep(11.,18.,far));
+      if(close>0.) {
+        vec4 grain=texture(grits,vec3(mat2(.8,.6,-.6,.8)*p*2.3,1.));
+        slope+=close*sandy*.7*gritSlope(grain);
+        shade+=close*(1.7*(grain.b-.486)+.22*(grain.a-.5));
+      }
+      tone*=1.+sandy*(1.-.7*snowy)*shade;
     }
     if(stony>.02) {
-      vec4 big=texture(grits,vec3(p*.62*stoneSize,0.)), fine=texture(grits,vec3(mat2(.6,.8,-.8,.6)*p*2.17*stoneSize,0.));
+      vec4 big=texture(grits,vec3(p*.62*stoneSize,0.));
       // Earth and dust fill the gaps up to a level. Whatever is higher shows.
-      float level=mix(.64,.02,stony), chips=mix(.6,.06,min(1.,1.5*stony));
+      float level=mix(.64,.02,stony);
       // Snow leaves a stone bare here and there, in the more trodden places.
       if(snowy>0.)level+=snowy*(.42-1.9*(texture(grits,vec3(p*.043,1.)).b-.486));
-      float show=smoothstep(level,level+.05,big.a)*(1.-.25*snowy), bits=smoothstep(chips,chips+.12,fine.a)*(1.-show)*(1.-snowy);
+      float show=smoothstep(level,level+.05,big.a)*(1.-.25*snowy);
       vec3 grey=dot(rock,vec3(.3,.55,.15))*vec3(1.05,1.02,.99)+vec3(.012);
       float kind=fract(big.b*5.3);
       vec3 stone=mix(rock,grey*mix(vec3(1.),vec3(1.2,.94,.84),smoothstep(.55,.75,kind)),.7)*(1.+shades*(.95*big.b-.32));
       // Little light reaches down between stones in a heap.
       stone*=mix(1.,.42+.68*smoothstep(.04,.42,big.a),stony*stony);
-      tone=mix(tone*(1.-.3*stony*(1.-smoothstep(0.,.2,big.a))),mix(rock,grey,.5)*(1.+shades*(.95*fine.b-.38)),.85*bits);
+      tone*=1.-.3*stony*(1.-smoothstep(0.,.2,big.a));
+      // The chips between the stones, as far as they can be told apart.
+      float close=(1.-smoothstep(9.,16.,far))*(1.-snowy);
+      if(close>0. && show<1.) {
+        vec4 fine=texture(grits,vec3(mat2(.6,.8,-.8,.6)*p*2.17*stoneSize,0.));
+        float chips=mix(.6,.06,min(1.,1.5*stony)), bits=close*smoothstep(chips,chips+.12,fine.a);
+        tone=mix(tone,mix(rock,grey,.5)*(1.+shades*(.95*fine.b-.38)),.85*bits);
+        slope=mix(slope,gritSlope(fine),.8*bits);
+      }
       tone=mix(tone,stone,show);
-      slope=mix(slope,gritSlope(fine),.8*bits);
       slope=mix(slope,gritSlope(big),show);
     }
     lean=(viewMatrix*vec4(mat2(.93356,.35843,-.35843,.93356)*slope*seen,0.,0.).xzyw).xyz;
