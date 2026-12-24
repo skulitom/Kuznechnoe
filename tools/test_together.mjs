@@ -151,7 +151,7 @@ test('walking over a partner or jumping over an unavailable base never gives a l
 })
 
 test('a rider drops smoothly on disconnect or partner movement, with no extra jump', () => {
-  for (const lost of [undefined, { ...base, x: 2 }, { ...base, jumping: true }]) {
+  for (const lost of [undefined, { ...base, x: 2 }, { ...base, y: 1, jumping: true }]) {
     const { w, state, mount, step } = partners()
     mount()
     step(0.05, lost)

@@ -11,6 +11,10 @@ const between = ['x', 'y', 'z', 'pitch', 'crouch', 'depth']
 // These belong to the place of the body. Whatever else friends do is seen as soon as it is known.
 const bodily = ['jumping', 'flip', 'swimming', 'climbing', 'hang', 'grip', 'sliding', 'onShoulders', 'seatYaw', 'lying', 'sweep']
 const far = (a, b) => hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+// What is new about somebody does not move them. `onMe` is from src/carrying.js.
+export function stay(from, to) {
+  for (const key of [...between, 'yaw', ...bodily, 'onMe']) to[key] = from[key]
+}
 // Sitting or lying down takes no steps, and neither does being taken somewhere.
 const leaps = (a, b, time) => (a.seatYaw == null) !== (b.seatYaw == null) || !a.lying !== !b.lying || far(a, b) > max(leap, fastest * time / 1000)
 // How fast time passes for somebody who is so many milliseconds behind. A little is made up unseen.
@@ -22,10 +26,10 @@ export function evenPace() {
   const clear = () => { steps.length = needs.length = lags.length = 0 }
 
   // `t` is when the friend was there and `now` when we heard of it, in milliseconds. `shown` is
-  // how they are drawn at the moment.
+  // how they are drawn at the moment. Says whether their pace can be evened out.
   function hear(p, t, now, shown) {
     // Older pages do not say when, and sleds have their own way.
-    if (t === undefined || p.ride != null) return clear()
+    if (t === undefined || p.ride != null) return clear(), false
     const last = steps.at(-1)
     let start = last, at = t, gap = usual
     if (last) {
@@ -60,6 +64,7 @@ export function evenPace() {
     clock = min(clock, start.t)
     // Nobody looks.
     if (steps.length > 90) steps.splice(0, steps.length - 90)
+    return true
   }
 
   // Moves somebody on, `dt` seconds after the last time, and says whether it could be done.

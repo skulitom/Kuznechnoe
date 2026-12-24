@@ -13,7 +13,8 @@ import { readDoors, sharedDoors } from './sharedDoors.js'
 import { keepGroup, keepTown, lastGroup, lastTown } from './resume.js'
 import { newestPage, page } from './pageVersion.js'
 import { waitingNote } from './waitingNote.js'
-import { evenPace } from './evenPace.js'
+import { evenPace, stay } from './evenPace.js'
+import { carrying } from './carrying.js'
 import './together.css'
 
 const el = (id) => document.getElementById(id)
@@ -90,6 +91,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     pace.clear()
   }
 
+  const carry = carrying()
   // Whether anybody stands on the shoulders of someone at this spot.
   const carries = p => [s, ...others].some(q => q !== p && q.onShoulders && Math.hypot(q.x - p.x, q.z - p.z) < 1)
   function busy() {
@@ -359,13 +361,12 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       const entry = visitor(slot)
       const index = others.findIndex(o => o.slot === slot)
       const old = others[index]
-      const told = { ...p, slot, planted: standing.get(slot), burs: clothes.get(slot)?.length || 0 }, before = entry.told, now = performance.now()
-      entry.pace.hear(told, t, now, old)
+      const told = { ...p, slot, planted: standing.get(slot), burs: clothes.get(slot)?.length || 0 }, before = entry.told, now = performance.now(), even = entry.pace.hear(told, t, now, old)
       if (!old || !before || Object.keys(told).length !== Object.keys(before).length || Object.keys(told).some(k => !same(told[k], before[k]))) {
         entry.told = told
         const current = { ...told }
         // They are not there yet for whoever looks at them.
-        entry.pace.step(0, now, current)
+        if (even && old) stay(old, current)
         // Asked for only when it is drawn, and no part of what they sent.
         Object.defineProperty(current, 'lamp', { get: () => p.torch ? entry.avatar.lamp() : null })
         // Keep arrival time local. A first step after a pause gets the whole frame.
@@ -862,8 +863,10 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       const lighter = catchSpark(s.sparkler && !s.sparkTime && !s.wave ? remember() : null, others, dt)
       if (lighter) onSpark()
       const camera = s.mode === 'walk' ? { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump, riding: s.onShoulders } : null, now = performance.now()
+      for (const p of others) visitors.get(p.slot).even = visitors.get(p.slot).pace.step(dt, now, p)
+      carry(others, camera && { ...camera, slot: party.slot, crouch: s.crouch, depth: s.immersion, onShoulders: s.onShoulders, jumping: s.jump > .03, climbing: player.climbing, seatYaw: s.seat?.yaw }, dt, p => visitors.get(p.slot).even)
       for (const p of others) {
-        const entry = visitors.get(p.slot), even = entry.pace.step(dt, now, p)
+        const entry = visitors.get(p.slot), { even } = entry
         // Nor can they be seen from above.
         if (!camera && p.hid) entry.avatar.root.visible = false
         if (entry.calling > 0) {
