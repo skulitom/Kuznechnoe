@@ -133,7 +133,7 @@ export function skipStill(scene) {
   // Nothing is noted for a thing that had no children when it came to rest.
   const veiled = []
   const shown = []
-  // The corners of what may lie behind a hill, six numbers each, and what was last found out.
+  // The corners of what may lie behind a hill or a house, six numbers each, and what was last found out.
   const spans = [], behind = []
   let turn = 0, amount = 0, listed = null, all = null
 
@@ -153,10 +153,10 @@ export function skipStill(scene) {
     if (spans[at] === min.x && spans[at + 1] === min.y && spans[at + 2] === min.z && spans[at + 3] === max.x && spans[at + 4] === high && spans[at + 5] === max.z) return
     spans[at] = min.x; spans[at + 1] = min.y; spans[at + 2] = min.z
     spans[at + 3] = max.x; spans[at + 4] = high; spans[at + 5] = max.z
-    // It has moved, perhaps out from behind the hill.
+    // It has moved, perhaps out of hiding.
     behind[i] = 0
   }
-  // Behind a hill, as far as the land knows. Each thing is asked once for each place of the walker.
+  // Behind a hill or a house, as far as the land knows. Each thing is asked once for each place of the walker.
   function covered(land, revision, child, i) {
     if (behind[i] === revision || behind[i] === -revision) return behind[i] < 0
     if (place[i] > 0) hull.copy(boxOf(place[i]))
@@ -275,7 +275,7 @@ export function skipStill(scene) {
     if (all) scene.children = all
     all = null
   }
-  // `land` knows what lies behind a hill.
+  // `land` knows what lies behind a hill or a house.
   return ({ shadowMap }, land) => {
     const { onBeforeRender: before, onAfterRender: after } = scene
     const frustum = new Frustum(), view = new Matrix4(), near = []

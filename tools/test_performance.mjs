@@ -6,10 +6,12 @@ import sharp from 'sharp'
 import * as T from 'three'
 import { bits, packData, packedPictures, print } from './pagesAssets.mjs'
 import { cell, usedParts } from './usedPhotos.mjs'
+import { gaps } from './solidWalls.mjs'
 import { layouts, unpack } from '../src/dataPack.js'
 import { maskPath, masks, piece, pieceAt, pieces, texturePath } from '../src/sceneAssets.js'
 import { billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
 import { ridgeCulling, ridgeHorizon } from '../src/ridgeCulling.js'
+import { solidHouses } from '../src/solidHouses.js'
 import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
 import { orderDrawing, settle } from '../src/drawOrder.js'
 import { hush, wakeAll } from '../src/quietShapes.js'
@@ -138,8 +140,21 @@ test('the build only uses packed pictures of the originals as they are now', asy
   assert.equal(said.length, 2)
 })
 
+// The whole town, built once for two tests.
+let leaks
+const photographed = usedParts(16, built => { leaks = gaps(built, solidHouses(built.data.buildings, built.H), 250) })
+photographed.catch(() => {})
+
+test('nothing can be seen through a house that hides what is behind it', async () => {
+  await photographed
+  const listed = JSON.parse(readFileSync('src/solidHouses.json', 'utf8')), known = new Set(JSON.parse(readFileSync('public/geo/town.json', 'utf8')).buildings.map(([id]) => String(id)))
+  assert.ok(Object.values(listed).filter(Boolean).length > 250)
+  for (const id in listed) assert.ok(known.has(id) && (listed[id] === 0 || listed[id] > 2), `house ${id}`)
+  assert.deepEqual(leaks, [], 'lower these in src/solidHouses.json, or put a nought there')
+})
+
 test('the walls only show parts that the packed photographs keep', async () => {
-  const used = await usedParts(16), list = JSON.parse(readFileSync('packed/index.json', 'utf8'))
+  const used = await photographed, list = JSON.parse(readFileSync('packed/index.json', 'utf8'))
   for (const name of ['eastwork', 'courtwork', 'brickwork', 'schoolwork', 'terraces', 'endwall', 'pioner12']) {
     const { cells } = used[name], shown = cells.filter(Boolean).length / cells.length
     assert.ok(shown > 0.05 && shown < 0.7, name + ' shows ' + shown)
@@ -1618,6 +1633,97 @@ test('nothing behind a hill can be seen from anywhere near the walker, over any 
     }
   }
   assert.ok(hidden > 300 && open > 300, `${hidden} hidden, ${open} open`)
+})
+
+test('a house hides what is wholly behind it and lower than the line over its eaves', () => {
+  // Thirty metres long and ten deep, with its front 20 m from the walker.
+  const block = { ring: [[-15, -20], [15, -20], [15, -30], [-15, -30]], top: 12 }, flat = new Int16Array(201 ** 2)
+  const eye = new T.Vector3(0, 1.7, 0), box = (x, y, z, w = 4, h = 2) => new T.Box3().setFromCenterAndSize(new T.Vector3(x, y, z), new T.Vector3(w, h, 4))
+  const seen = (at, ...houses) => {
+    const horizon = ridgeHorizon(flat, houses)
+    horizon.update(at)
+    return box => !horizon.hidden(box)
+  }
+  for (const turned of [false, true]) {
+    const house = turned ? { ...block, ring: block.ring.toReversed() } : block, open = seen(eye, house)
+    assert.ok(!open(box(0, 1, -60)), 'a shed in the yard behind it')
+    assert.ok(!open(box(0, 5, -120, 4, 10)))
+    assert.ok(open(box(0, 30, -60)), 'a tree that stands out above the roof')
+    assert.ok(open(box(0, 1, -12)), 'a bench in front of it')
+    assert.ok(open(box(0, 1, -25)), 'its own rooms, because a door may be open')
+    assert.ok(open(box(0, 2, -31)), 'and what is on its back wall')
+    assert.ok(open(box(40, 1, -60)) && open(box(-40, 1, -60)), 'to the left and right of it')
+    assert.ok(open(box(24, 1, -40, 8)), 'and what shows a corner beside it')
+    assert.ok(open(box(0, 1, 60)), 'and behind the walker')
+  }
+  assert.ok(seen(eye)(box(0, 1, -60)), 'without the house it is in sight')
+  assert.ok(seen(new T.Vector3(0, 1.7, -25), block)(box(0, 1, -60)), 'from its own windows the yard is in sight')
+  assert.ok(seen(new T.Vector3(0, 1.7, -18.5), block)(box(0, 1, -60)), 'and from the doorstep, where one step leads inside')
+  assert.ok(seen(new T.Vector3(0, 30, 0), block)(box(0, 1, -60)), 'and from high above the roof')
+  // Two houses with a gap of four metres, which one can look through.
+  const pair = [-16, 16].map(x => ({ ring: [[x - 14, -20], [x + 14, -20], [x + 14, -30], [x - 14, -30]], top: 12 }))
+  assert.ok(seen(eye, ...pair)(box(0, 1, -60)))
+  // One house with a yard that is open to the back, whose front still reaches all the way across.
+  const yard = { ring: [[-15, -20], [15, -20], [15, -50], [10, -50], [10, -25], [-10, -25], [-10, -50], [-15, -50]], top: 12 }
+  assert.ok(!seen(eye, yard)(box(0, 1, -90)))
+  // And the same one from behind, where the two wings leave the middle open up to the front.
+  assert.ok(seen(new T.Vector3(0, 1.7, -80), yard)(box(0, 1, -40)))
+})
+
+test('nobody can see a thing that a house or a hill hides, whatever the shape of the house', () => {
+  let seed = 11, hidden = 0, byHouse = 0
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const dim = 201, edge = 2 * (dim - 1), heights = new Int16Array(dim ** 2)
+  for (let j = 0; j < dim; j++) for (let i = 0; i < dim; i++) heights[j * dim + i] = 1000 + 300 * Math.sin(.05 * i + 1) + 250 * Math.sin(.07 * j) + 30 * rand()
+  const ground = (x, z) => {
+    const u = (x + edge) / 4, v = (z + edge) / 4, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, q = j * dim + i
+    const [h, right, down, both] = [heights[q], heights[q + 1], heights[q + dim], heights[q + dim + 1]]
+    return .01 * (a + b < 1 ? h + a * (right - h) + b * (down - h) : both + (1 - a) * (down - both) + (1 - b) * (right - both))
+  }
+  // Plain blocks, corners, yards and towers with many small steps, turned any way.
+  const plans = [
+    [[-1, -.3], [1, -.3], [1, .3], [-1, .3]],
+    [[-1, -1], [1, -1], [1, -.5], [-.4, -.5], [-.4, 1], [-1, 1]],
+    [[-1, -.8], [1, -.8], [1, .8], [.6, .8], [.6, -.3], [-.6, -.3], [-.6, .8], [-1, .8]],
+    [[-.8, -.6], [-.2, -.6], [-.2, -.75], [.3, -.75], [.3, -.6], [.8, -.6], [.8, .1], [.95, .1], [.95, .5], [.8, .5], [.8, .7], [-.8, .7]],
+  ]
+  for (let n = 0; n < 28; n++) {
+    const houses = Array.from({ length: 9 }, (_, k) => {
+      const plan = plans[(n + k) % 4], a = 6.28 * rand(), size = 6 + 26 * rand(), x = 240 * rand() - 120, z = 240 * rand() - 120
+      const ring = plan.map(([u, v]) => [x + size * (u * Math.cos(a) - v * Math.sin(a)), z + size * (u * Math.sin(a) + v * Math.cos(a))])
+      return { ring: rand() < .5 ? ring.reverse() : ring, top: Math.max(...ring.map(p => ground(...p))) + 3 + 14 * rand() }
+    })
+    const inside = (ring, x, z) => ring.reduce((odd, [ax, az], i) => {
+      const [bx, bz] = ring[(i + 1) % ring.length]
+      return az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax ? !odd : odd
+    }, false)
+    const eye = new T.Vector3(200 * rand() - 100, 0, 200 * rand() - 100)
+    eye.y = ground(eye.x, eye.z) + (n % 5 ? 1.7 : 14)
+    const horizon = ridgeHorizon(heights, houses), bare = ridgeHorizon(heights), box = new T.Box3()
+    horizon.update(eye)
+    bare.update(eye)
+    for (let m = 0; m < 150; m++) {
+      const x = 700 * rand() - 350, z = 700 * rand() - 350, w = 1 + 30 * rand() ** 3, d = 1 + 30 * rand() ** 3, low = ground(x, z) - 1
+      box.min.set(x - w / 2, low, z - d / 2)
+      box.max.set(x + w / 2, low + 2 + 9 * rand(), z + d / 2)
+      if (!horizon.hidden(box)) {
+        assert.ok(!bare.hidden(box), 'a house never uncovers anything')
+        continue
+      }
+      hidden++
+      if (!bare.hidden(box)) byHouse++
+      for (let k = 0; k < 4; k++) for (const [px, pz] of [[box.min.x, box.min.z], [box.max.x, box.min.z], [box.min.x, box.max.z], [box.max.x, box.max.z], [x, z]]) {
+        const turn = 6.28 * rand(), step = 1.99 * Math.sqrt(rand()), fx = eye.x + step * Math.cos(turn), fz = eye.z + step * Math.sin(turn), fy = eye.y + .49, long = Math.hypot(px - fx, pz - fz)
+        let met = false
+        for (let t = 0; t < 1 && !met; t += .4 / long) {
+          const a = fx + (px - fx) * t, b = fz + (pz - fz) * t, h = fy + (box.max.y - fy) * t
+          met = h <= ground(a, b) || houses.some(({ ring, top }) => h <= top && inside(ring, a, b))
+        }
+        assert.ok(met, `the box at ${x}, ${z} can be seen from ${fx}, ${fz}`)
+      }
+    }
+  }
+  assert.ok(byHouse > 100 && hidden > byHouse, `${hidden} hidden, ${byHouse} of them by houses alone`)
 })
 
 test('answers about the hills are worked out a little at a time and never from an old place', () => {

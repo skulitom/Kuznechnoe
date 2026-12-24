@@ -143,6 +143,7 @@ import { graspView, gripView } from './gripView.js'
 import { gritTexture } from './grit.js'
 import { cats as catHomes, neighbourhoodCats } from './cats.js'
 import { catPaths } from './catPaths.js'
+import { solidHouses } from './solidHouses.js'
 import { skipEmpty, skipHidden, skipStill } from './stillScene.js'
 import { orderDrawing } from './drawOrder.js'
 import { foodPhotos } from './foodModel.js'
@@ -793,7 +794,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   orderDrawing(renderer)
   gather()
   await rest()
-  const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw))
+  const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw), solidHouses(data.buildings, H))
   drawNear(renderer, limitRidges.land)
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const gatherMist = mistOver(climate, async () => {
