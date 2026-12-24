@@ -78,7 +78,7 @@ function granite(assets, season) {
   }
   return mat
 }
-export function stonemason({ scene, frame, H, rod, assets, season, plants, solid, Batch, apron, surface }) {
+export function stonemason({ scene, frame, H, rod, assets, statue, season, plants, solid, Batch, apron, surface }) {
   const [cx, cz] = centre
   const stone = granite(assets, season)
   const carved = (geo, x, y, z, angle, material = stone) => {
@@ -106,7 +106,7 @@ export function stonemason({ scene, frame, H, rod, assets, season, plants, solid
   base(1.65, 0.145, 1.724, 0.206, 0x8b6457)
   base(1.36, 1.924, 1.406, 1.237, 0xb18d80)
   base(1.405, 0.044, 1.442, 2.221, 0xb99989)
-  carved(figure(assets.stonemason), cx, level + 2.239, cz, 1.488)
+  carved(figure(statue), cx, level + 2.239, cz, 1.488)
   // A real opening through the grindstone and a chamfer on both faces.
   const disc = new T.Shape()
   disc.absarc(0, 0, 0.859, 0, 2 * PI, false)

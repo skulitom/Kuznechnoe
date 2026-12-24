@@ -389,7 +389,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // Without the workers the page paints from all of these photographs itself.
   await sources.ready()
   if (alone) await townImages.ready()
-  assets.stonemason = await statue
+  assets.stonemason = statue
   await progress.stage('town')
   await painting?.ready()
   const works = approaches(data, H),

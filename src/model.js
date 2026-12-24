@@ -1945,7 +1945,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   // Preserve the procedural seed after retiring the old ring of fourteen rocks.
   for (let k = 0; k < 14; k++) rand()
   await breathe()
-  const wind = stonemason({ scene, frame, H, rod, assets, season, plants, solid, Batch, apron, surface })
+  // On a slow line the statue may still be on its way.
+  const wind = stonemason({ scene, frame, H, rod, assets, statue: await assets.stonemason, season, plants, solid, Batch, apron, surface })
   avenue({ roads: data.roads, lookup: roadLookup, H, plants, rod, frame })
   oldTrees({ scene, H, assets, plants, season, overcast })
   for (const [x, z, w, h, turn, tint, lift] of knollRocks) boulder(x, z, w, h, turn, tint, lift)
