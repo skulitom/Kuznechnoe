@@ -866,7 +866,8 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     const eyed = regard && wrap(Math.atan2(regard.cat.x - c.x, regard.cat.z - c.z) - c.heading)
     const turn = rest ? (petting ? look : eyed ?? 0) : wrap(tangent + curve * 0.28 - c.heading)
     const wasUp = c.rise > 0
-    const stopping = rest && (speed < 0.08 || petting) && c.act !== stretch
+    // It turns to what it looks at before it sits down.
+    const stopping = rest && (speed < 0.08 || petting) && c.act !== stretch && !(eyed != null && Math.abs(eyed) > .3 && c.act === sit && !petting)
     c.rise = T.MathUtils.clamp(c.rise + dt * (stopping ? -2.3 : c.lie < .25 ? 1.95 : 0), 0, 1)
     const rate = petting ? 8 : 3.7 * smooth(c.rise, 0.05, 0.61)
     yawRate = T.MathUtils.damp(yawRate, T.MathUtils.clamp(turn * 7, -rate, rate), 14, dt)
