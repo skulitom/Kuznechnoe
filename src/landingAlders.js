@@ -121,6 +121,8 @@ export function landingAlders(scene, season, breeze, H) {
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geo.setAttribute('flex', new T.Float32BufferAttribute(flex, 1))
   geo.setIndex(faces)
+  // The material below lives on, and these would with it.
+  positions.length = colors.length = flex.length = faces.length = 0
   const mat = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true })
   mat.onBeforeCompile = (s) => {
     s.uniforms.weather = season
