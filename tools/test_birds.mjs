@@ -1,0 +1,212 @@
+// The birds: where and when they are about, what frightens them and what brings them closer.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import * as T from 'three'
+import { periods, skies } from '../src/conditions.js'
+import { birdIds, birds, crew, crumbs, cranePair, groundFlock, gulls, inWedge, isAbout, swifts, waterFlocks, wedge } from '../src/birdPlan.js'
+import { flocks, sight } from '../src/birds.js'
+import { birdGeometry, birdShapes, birdView } from '../src/birdView.js'
+import { calls } from '../src/farCalls.js'
+import { foodIds, isFood } from '../src/foodPlan.js'
+import { waterField } from '../src/swimming.js'
+
+const { hypot, sin, cos, abs } = Math
+const town = JSON.parse(readFileSync('public/geo/town.json')), water = waterField(town.lakes)
+const fair = { mode: 'walk', season: 1, weather: 'clear', timeOfDay: 'daytime', x: 0, z: 0, yaw: 0, crouch: 0 }
+const chance = seed => () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+
+// A round pond of forty metres with a flat square beside it.
+const pond = (x, z) => hypot(x, z) < 40 ? { level: -.4, depth: 1 } : null
+const swimmers = { x: 30, z: 0, level: -.4, id: 'w0.0', size: 5000 }
+function scene({ x = 60, z = 0, seed = 5, season = 1, flock = { ...swimmers, seed: .2 }, where = (a, b) => pond(a, b) ? undefined : 'square', ...more } = {}) {
+  const s = { ...fair, x, z, season }, life = flocks({ ponds: flock ? [flock] : [], where, water: pond, ground: () => 0, random: chance(seed), ...more })
+  const run = (seconds, others, each) => { for (let t = 0; t < seconds; t += 1 / 30) { life.step(s, 1 / 30, others, 0); each?.(life.list) } }
+  life.step(s, 1 / 30, [], 0)
+  return { s, life, run, of: (...kinds) => life.list.filter(b => kinds.includes(b.kind)) }
+}
+const nearest = (list, s) => Math.min(...list.map(b => hypot(b.x - s.x, b.z - s.z)))
+
+test('each kind keeps to its season, hour and weather', () => {
+  for (const kind of birdIds) for (let season = 0; season < 4; season++) for (const weather of skies) for (const timeOfDay of periods)
+    assert.equal(typeof isAbout(kind, { season, weather, timeOfDay }), 'boolean')
+  const kinds = more => birdIds.filter(k => isAbout(k, { ...fair, ...more }))
+  // The lakes are frozen in winter.
+  for (const k of ['drake', 'duck', 'duckling', 'swan', 'gull', 'swift', 'wagtail', 'crane']) assert.ok(!kinds({ season: 3 }).includes(k), k)
+  assert.ok(kinds({ season: 3 }).includes('bullfinch') && kinds({ season: 3 }).includes('tit') && !kinds({}).includes('bullfinch'))
+  assert.ok(kinds({}).includes('swift') && !kinds({ season: 0 }).includes('swift') && !kinds({ season: 2 }).includes('swift'))
+  assert.deepEqual(kinds({ weather: 'thunderstorm' }), [])
+  // At night only the water birds are still out.
+  assert.ok(kinds({ timeOfDay: 'night' }).every(k => birds[k].on === 'water'))
+})
+
+test('flocks lie on open water of every larger lake, and there is one pair of swans', () => {
+  const all = waterFlocks(town.lakes, water)
+  assert.ok(all.length > 50)
+  for (const f of all) {
+    assert.equal(water(f.x, f.z)?.level, f.level)
+    assert.ok(all.every(o => o === f || hypot(o.x - f.x, o.z - f.z) >= 60))
+  }
+  assert.equal(all.filter(f => f.swans).length, 1)
+  assert.deepEqual(waterFlocks(town.lakes, water), all)
+  assert.equal(new Set(all.map(f => f.id)).size, all.length)
+  assert.ok(gulls(town.lakes).length > 10)
+  const roofs = swifts([[0, 0], [50, 0], [400, 0]])
+  assert.equal(roofs.length, 2)
+})
+
+test('ducklings only in summer, behind their mother', () => {
+  for (let n = 0; n < 20; n++) {
+    const flock = { seed: n / 20 }
+    for (const season of [0, 2]) assert.ok(!crew(flock, season).includes('duckling') && crew(flock, season).includes('drake'))
+    const summer = crew(flock, 1)
+    if (summer.includes('duckling')) assert.ok(summer[0] === 'duck' && summer.length >= 6 && summer.filter(k => k !== 'duckling').length === 1)
+  }
+  const { run, of, s } = scene({ x: 75 })
+  run(40)
+  const [mother] = of('duck'), brood = of('duckling')
+  assert.ok(brood.length >= 5)
+  for (const d of brood) assert.ok(hypot(d.x - mother.x, d.z - mother.z) < 4)
+  assert.ok(nearest(brood, s) > 5)
+})
+
+test('everybody meets the same flocks on the ground, and not everywhere', () => {
+  let met = 0
+  for (let i = -20; i < 20; i++) for (let j = -20; j < 20; j++) for (const place of ['square', 'yard', 'meadow', 'shore', 'wood']) {
+    const flock = groundFlock(i, j, fair, () => place)
+    assert.deepEqual(groundFlock(i, j, fair, () => place), flock)
+    if (!flock) continue
+    met++
+    assert.ok(flock.count > 0 && flock.count < 12 && birds[flock.kind].on === 'ground' && isAbout(flock.kind, fair))
+    if (flock.kind === 'pigeon') assert.equal(place, 'square')
+  }
+  assert.ok(met > 800 && met < 5000)
+  assert.equal(groundFlock(0, 0, fair, () => undefined), undefined)
+  const pair = cranePair((x, z) => hypot(x + 400, z - 300) < 150 ? 1 : 0)
+  assert.ok(pair && hypot(pair.x + 400, pair.z - 300) < 130)
+  assert.equal(cranePair(() => 0), null)
+})
+
+test('water birds stay on the water, the others on the ground', () => {
+  for (const season of [0, 1, 2]) {
+    const { run, life } = scene({ season, seed: 7 + season })
+    run(90, [], list => {
+      for (const b of list) {
+        assert.ok([b.x, b.y, b.z, b.yaw, b.pitch, b.roll, b.flap].every(Number.isFinite), b.kind)
+        if (b.mode === 'swim') assert.ok(pond(b.x, b.z), 'aground')
+        if (b.mode === 'stand') assert.ok(!pond(b.x, b.z) && b.y >= 0 && b.y < .1, b.kind + ' ' + b.y)
+      }
+    })
+    assert.ok(life.list.some(b => b.mode === 'swim') && life.list.some(b => b.mode === 'stand'))
+  }
+})
+
+test('a flock flies up from somebody running, and settles somewhere else', () => {
+  const { s, life, run, of } = scene({ flock: null })
+  const [first] = life.list.filter(b => b.mode === 'stand')
+  assert.ok(first)
+  const { flock } = first, count = flock.members.length, from = { x: flock.x, z: flock.z }
+  let wings = 0, high = 0
+  for (let i = 0; i < 400 && !wings; i++) {
+    const d = hypot(first.x - s.x, first.z - s.z)
+    s.x += (first.x - s.x) / d * .2
+    s.z += (first.z - s.z) / d * .2
+    life.step(s, 1 / 30, [], 0)
+    wings += life.calls.length
+  }
+  assert.equal(wings, 1)
+  assert.ok(hypot(first.x - s.x, first.z - s.z) > .8, 'nobody treads on them')
+  run(1.2, [], () => { high = Math.max(high, ...flock.members.map(b => b.y)) })
+  assert.ok(high > .8)
+  assert.ok(flock.members.some(b => b.mode === 'fly' && b.open > .9))
+  run(16)
+  assert.ok(flock.members.every(b => b.mode === 'stand'))
+  assert.ok(!flock.members.length || flock.members.length === count && hypot(flock.x - from.x, flock.z - from.z) > 8)
+  assert.ok(of(...birdIds).every(b => b.mode !== 'fly'))
+})
+
+test('standing quietly with bread brings the ducks over, and crumbs feed them', () => {
+  const met = food => {
+    const { s, life, run, of } = scene({ x: 42.5, food })
+    s.food = food
+    let eaten = 0, crumb = new Set()
+    run(70, [], () => {
+      for (const c of life.scraps) crumb.add(c)
+    })
+    eaten = [...crumb].filter(c => c.eaten).length
+    return { near: nearest(of('duck', 'duckling'), s), crumbs: crumb.size, eaten }
+  }
+  const fed = met('nareznoy'), without = met(undefined)
+  assert.ok(fed.near < 5 && fed.crumbs > 6 && fed.eaten > 3, JSON.stringify(fed))
+  assert.ok(without.near > fed.near && without.crumbs === 0)
+  for (const id of foodIds) assert.equal(typeof crumbs(id), 'boolean')
+  for (const id of ['borodinsky', 'nareznoy', 'semechki', 'fire-bread']) assert.ok(isFood(id) && crumbs(id))
+  assert.ok(!crumbs('kvas') && !crumbs(undefined))
+})
+
+test('friends frighten and feed them too', () => {
+  const { life, run, of, s } = scene({ x: 75 })
+  run(20, [{ slot: 2, x: 42, z: 0, yaw: Math.PI / 2, food: 'nareznoy' }])
+  run(30, [{ slot: 2, x: 42, z: 0, yaw: Math.PI / 2, food: 'nareznoy' }])
+  assert.ok(nearest(of('duck'), { x: 42, z: 0 }) < 6)
+  assert.ok(life.company > 0 && nearest(of('duck'), s) > 20)
+})
+
+test('nothing moves on the map, and the birds come afresh after a jump', () => {
+  const { s, life } = scene()
+  s.mode = 'map'
+  assert.equal(life.step(s, 1, [], 0), false)
+  Object.assign(s, { mode: 'walk', x: 5000, z: 5000 })
+  life.step(s, 1 / 30, [], 0)
+  assert.ok(life.list.every(b => hypot(b.x - s.x, b.z - s.z) < sight.air + 60))
+  assert.ok(!life.list.some(b => b.mode === 'swim'))
+})
+
+test('cranes cross the sky in a wedge in autumn and in spring, the same one for everybody', () => {
+  const seen = season => [...Array(840)].filter((_, t) => wedge(t, { ...fair, season })).length
+  assert.ok(seen(2) > 100 && seen(2) < 420 && seen(0) > 100)
+  assert.equal(seen(1) + seen(3), 0)
+  assert.equal(wedge(10, { ...fair, season: 2, weather: 'mist' }), undefined)
+  const a = scene({ season: 2 }), b = scene({ season: 2, seed: 99 })
+  for (const { life, s } of [a, b]) life.step(s, 1 / 30, [], 47)
+  const wedges = [a, b].map(({ life }) => life.list.filter(b => b.high).map(({ x, y, z }) => [x, y, z]))
+  assert.ok(wedges[0].length >= 13)
+  assert.deepEqual(wedges[0], wedges[1])
+  assert.ok(wedges[0].every(p => p[1] > 80))
+  // No two fly in one place.
+  const spots = [...Array(24)].map((_, i) => inWedge(i, 5))
+  for (const [i, p] of spots.entries()) for (const q of spots.slice(i + 1)) assert.ok(hypot(p[0] - q[0], p[1] - q[1]) > 1.5)
+})
+
+test('every bird has the size of its kind and wings on both sides', () => {
+  for (const id of birdShapes) {
+    const g = birdGeometry(id), { position, color, part } = g.attributes
+    for (const a of [position, color, part, g.attributes.normal]) assert.ok(a.array.every(Number.isFinite), id)
+    assert.ok(position.count / 3 < 1300, id)
+    g.computeBoundingBox()
+    const { min, max } = g.boundingBox, kind = birds[id === 'craneFlying' ? 'crane' : id]
+    assert.ok(abs(min.x + max.x) < .01 * kind.length, id)
+    if (id !== 'craneFlying') assert.ok((max.z - min.z) / kind.length > .85 && (max.z - min.z) / kind.length < 1.1, id)
+    if (kind.pace && id !== 'crane') assert.ok(part.array.includes(3) && part.array.includes(-3), id)
+    if (kind.on === 'ground' && id !== 'craneFlying') assert.ok(part.array.includes(5) && min.y > -.01 && min.y < .01, id)
+  }
+})
+
+test('drawing passes on every bird in sight and none behind', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1.5, .1, 500), draw = birdView(scene)
+  camera.updateMatrixWorld()
+  const bird = (kind, x, z, more) => ({ kind, x, y: 0, z, yaw: 0, pitch: 0, roll: 0, head: 0, flap: 0, open: 0, legs: 1, size: 1, tone: 1, mode: 'stand', speed: 0, ...more })
+  draw([bird('crow', 0, -8), bird('crow', 0, 30), bird('crane', 0, -9, { open: 1 }), bird('drake', 1, -5, { mode: 'swim', speed: .5 })], [], camera, () => 0)
+  const shown = scene.getObjectByName('birds').children.filter(m => m.visible).map(m => m.count)
+  // One crow with its shadow, a crane on the wing with its own, and a drake with its wake.
+  assert.equal(shown.reduce((a, b) => a + b), 6)
+  draw([], [], camera, () => 0)
+  assert.ok(scene.getObjectByName('birds').children.every(m => !m.visible))
+})
+
+test('the voices belong to birds that are there', () => {
+  for (const kind of ['duck', 'crane', 'sparrow', 'pigeon']) assert.equal(calls[kind].site(), null)
+  const { life } = scene({ season: 2 })
+  assert.equal(life.heard('duck').length, life.list.filter(b => b.kind === 'duck' || b.kind === 'drake').length)
+  assert.ok(life.heard('duck').every(p => p.length === 2))
+})

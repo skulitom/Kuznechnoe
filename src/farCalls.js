@@ -146,6 +146,25 @@ export const calls = {
     when: s => s.season === 3 && !raining(s.weather),
     site: (sites, s, random) => overWater(sites, s.x, s.z, 130, random),
   },
+  // Only from birds that are really there to be seen.
+  duck: {
+    gain: 0.11, ref: 32, range: 190, takes: 6, each: 3, repeat: [2, 6], every: [0.24, 0.42],
+    gap: () => 34, when: s => s.season !== 3 && s.weather !== 'thunderstorm', site: () => null,
+  },
+  crane: {
+    gain: 0.2, ref: 150, range: 900, takes: 4, each: 2, repeat: [2, 5], every: [0.9, 2.2],
+    gap: () => 17, when: s => s.season !== 3 && s.timeOfDay !== 'night', site: () => null,
+  },
+  sparrow: {
+    gain: 0.05, ref: 12, range: 60, takes: 8, each: 4, repeat: [3, 9], every: [0.18, 0.6],
+    gap: () => 13, when: s => s.timeOfDay !== 'night', site: () => null,
+  },
+  pigeon: {
+    gain: 0.075, ref: 12, range: 50, takes: 3, repeat: [1, 3], every: [1.9, 3.4],
+    gap: () => 24, when: s => s.timeOfDay !== 'night', site: () => null,
+  },
+  // Wings of a small bird, a pigeon and a crow, heard as they go up.
+  wings: { gain: 0.15, ref: 9, range: 70, takes: 3, repeat: [1, 1], every: [1, 1], gap: () => 60, when: () => false, site: () => null },
 }
 export const callKinds = Object.keys(calls)
 
@@ -165,7 +184,8 @@ export function hearing(kind, [x, z], s) {
 
 // Decide what is heard next, on the simulation clock. Changing the season or
 // the time of day drops a wait that belonged to the old conditions.
-export function callWatch(data, random = Math.random) {
+// `seen` lists where birds of a kind are in sight. Mostly it is one of those that calls.
+export function callWatch(data, random = Math.random, seen = () => []) {
   const sites = callSites(data), due = new Map()
   let previous, setting
   return (time, s) => {
@@ -186,7 +206,7 @@ export function callWatch(data, random = Math.random) {
       }
       if (time < due.get(kind)) continue
       due.set(kind, time + call.gap(s) * between(random, 0.55, 1.6))
-      const site = call.site(sites, s, random)
+      const birds = seen(kind), site = birds.length && random() < .8 ? birds[Math.floor(random() * birds.length)] : call.site(sites, s, random)
       if (!site) continue
       const heard = hearing(kind, site, s)
       if (heard.level < 0.004) continue
@@ -353,10 +373,59 @@ const takes = {
     }
     if (take < 3) impact(w, rate, r, { at: 0.012, level: 0.22, balance: [-34, -22, -11, -6, -7, -12, -20, -32], decay: 28 })
   },
+  *duck(w, r, take) {
+    // The duck quacks loudly. The drake has only a soft, hoarse voice.
+    const drake = take > 2, low = (drake ? 205 : 268) * (0.95 + 0.1 * r())
+    yield* voice(w, rate, r, {
+      at: 0.004, length: (drake ? 0.13 : 0.19) * (0.85 + 0.3 * r()), count: 16, breath: drake ? 0.5 : 0.18, rough: drake ? 0.5 : 0.24,
+      level: path([0, 0], [0.1, 0.8], [0.3, 1], [0.6, 0.6], [1, 0]), pitch: path([0, low * 0.94], [0.25, low * 1.06], [1, low * 0.82]), mouth: path([0, 0.8], [0.3, 1.1], [1, 0.8]),
+      formants: [[1150, 260, 1], [1980, 380, 0.7], [3100, 700, 0.2]],
+    })
+    balance(w, rate, [-52, -46, -30, -14, -4, -4, -14, -30])
+  },
+  *crane(w, r, take) {
+    // A bugle with a roll in it, from a windpipe longer than the neck.
+    const high = take > 1 ? 1.16 : 1, long = 0.62 + 0.24 * r(), top = 820 * high * (0.97 + 0.06 * r())
+    const loud = path([0, 0], [0.08, 0.6], [0.25, 0.85], [0.7, 1], [1, 0])
+    yield* voice(w, rate, r, {
+      at: 0.006, length: long, count: 8, breath: 0.07, rough: 0.12, level: p => loud(p) * (0.62 + 0.38 * Math.sin(tau * 27 * p * long)),
+      pitch: path([0, top * 0.72], [0.22, top * 0.8], [0.4, top], [0.85, top * 1.03], [1, top * 0.86]), mouth: path([0, 0.85], [0.5, 1.05], [1, 0.9]),
+      formants: [[960, 300, 1], [1750, 420, 0.6], [2700, 600, 0.22]],
+    })
+    balance(w, rate, [-54, -46, -34, -12, -2, -6, -17, -34])
+  },
+  *sparrow(w, r, take) {
+    const hertz = 3300 + 260 * (take >> 2) + 500 * r(), up = r() < 0.5 ? 1.22 : 0.84
+    yield* voice(w, rate, r, {
+      at: 0.004, length: 0.07 + 0.05 * r(), count: 3, breath: 0.05, rough: 0.12, level: swell(0.2, 0.4),
+      pitch: path([0, hertz * 0.9], [0.35, hertz * 1.2], [1, hertz * up]), formants: [[4200, 1500, 1]],
+    })
+  },
+  *pigeon(w, r) {
+    let at = 0.01
+    for (const [length, hertz, level] of [[0.28, 268, 0.6], [0.46, 318, 1], [0.24, 282, 0.7]]) {
+      const tune = hertz * (0.97 + 0.06 * r())
+      yield* voice(w, rate, r, {
+        at, length, count: 3, breath: 0.09, rough: 0.12, level: p => level * swell(0.35, 0.6)(p) * (0.75 + 0.25 * Math.sin(tau * 21 * p * length)),
+        pitch: path([0, tune * 0.93], [0.4, tune * 1.05], [1, tune * 0.92]), formants: [[330, 160, 1], [640, 260, 0.12]],
+      })
+      at += length + 0.03
+    }
+  },
+  *wings(w, r, take) {
+    const [count, gap, slow] = [[17, 0.052, 60], [11, 0.098, 40], [7, 0.2, 17]][take]
+    const tones = [[-46, -34, -22, -12, -6, -5, -10, -20], [-34, -18, -8, -5, -7, -12, -19, -30], [-20, -9, -5, -9, -14, -21, -30, -42]][take]
+    let at = 0.012
+    for (let i = 0; i < count; i++) {
+      yield
+      impact(w, rate, r, { at, level: (0.8 + 0.35 * r()) * Math.min(1, 0.55 + i / 4) * (1 - i / count) ** 0.8, decay: slow, tilt: 0.6, soft: 0.004, balance: tones })
+      at += gap * (1 + 0.02 * i) * (0.93 + 0.14 * r())
+    }
+  },
 }
 const seconds = {
   dog: 0.34, cock: 2.1, cuckoo: 0.68, woodpecker: 0.95, crow: 0.42, tit: 1.35, bullfinch: 0.33, gull: 0.4,
-  swift: 1.4, bell: 6.5, train: 27, ice: 2.4,
+  swift: 1.4, bell: 6.5, train: 27, ice: 2.4, duck: 0.3, crane: 0.95, sparrow: 0.2, pigeon: 1.15, wings: 1.7,
 }
 
 export function callSound(context, kind, take) {

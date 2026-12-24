@@ -28,7 +28,8 @@ import { hearthLevel, hearthRate, hearthWave } from './hearthSound.js'
 import { waterWatch, waterSound, waterGain, waterTakes } from './waterAudio.js'
 import { under } from './dive.js'
 import { hums, humMap, humLoop } from './townHums.js'
-import { callWatch, callSound } from './farCalls.js'
+import { callWatch, callSound, hearing } from './farCalls.js'
+import { birds } from './birdPlan.js'
 import { gust, limiter, soundStage } from './soundStage.js'
 
 const clamp = (x) => Math.max(0, Math.min(1, x))
@@ -883,7 +884,7 @@ export function walkAmbience(data, state, notify) {
 
   // Follow what the walker does and what goes on around them. These events
   // come from the state that is drawn, so nothing sounds without a cause.
-  let doors, hands, waters, farther, lastCall = null, called = 0, breathing = 0
+  let doors, hands, waters, farther, flocks, lastCall = null, called = 0, breathing = 0
   function liven(time, onRoof) {
     const stairs = !onRoof && inStairs(state.x, state.z)
     for (const { kind, move, from } of doors(state)) {
@@ -910,7 +911,7 @@ export function walkAmbience(data, state, notify) {
     for (const event of farther(time, state)) call(event)
   }
   // Walls keep out the small birds and dull the rest. Shops drown them out.
-  const near = new Set(['tit', 'bullfinch', 'swift'])
+  const near = new Set(['tit', 'bullfinch', 'swift', 'sparrow', 'pigeon', 'wings'])
   async function call({ kind, times, level, pan, dull, echo, passing, rate }) {
     const inside = !mix || mix.outside < 1
     let through = 1
@@ -1030,7 +1031,7 @@ export function walkAmbience(data, state, notify) {
     doors = doorWatch()
     hands = handWatch()
     waters = waterWatch()
-    farther ??= callWatch(data)
+    farther ??= callWatch(data, Math.random, kind => flocks?.heard(kind) ?? [])
     update()
     master.gain.setTargetAtTime(1, context.currentTime, 0.16)
   }
@@ -1082,6 +1083,16 @@ export function walkAmbience(data, state, notify) {
     cracker,
     forage,
     water,
+    // The birds in sight, and those that have just flown up.
+    birds(at) {
+      flocks = at
+      if (active) for (const { kind, x, z, count } of at.calls) {
+        const take = birds[kind].length < .2 ? 0 : birds[kind].length < .4 || birds[kind].on === 'water' ? 1 : 2, heard = hearing('wings', [x, z], state)
+        if (heard.level < .004) continue
+        call({ kind: 'wings', ...heard, passing: false, rate: 1,
+          times: Array.from({ length: Math.min(4, count) }, (_, i) => ({ delay: .09 * i + .06 * Math.random(), take, level: .5 + .3 * Math.random() })) })
+      }
+    },
     // The nearest campfire, or nothing.
     hearth(at) { burning = at },
     thunder,

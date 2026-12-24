@@ -1,0 +1,173 @@
+// Which birds live here, where, and when they are about. All of them are common on
+// the Karelian Isthmus. Everybody finds the same birds in the same places, but
+// the places are made up.
+import { raining } from './conditions.js'
+import { hash } from './fallenSticks.js'
+
+const { abs, ceil, cos, floor, hypot, min, sin, PI } = Math
+
+// Length in metres from the bill to the tail. `shy` is how close somebody may come at a
+// walk, `pace` how fast it flies, `beat` how often it beats its wings in a second.
+export const birds = {
+  drake: { length: .56, shy: 5, pace: 13, beat: 7, on: 'water' },
+  duck: { length: .53, shy: 5, pace: 13, beat: 7, on: 'water' },
+  duckling: { length: .17, shy: 5, pace: 0, beat: 0, on: 'water' },
+  swan: { length: 1.45, shy: 14, pace: 0, beat: 0, on: 'water' },
+  gull: { length: .39, shy: 12, pace: 8, beat: 2.6, on: 'air' },
+  swift: { length: .17, shy: 0, pace: 15, beat: 8, on: 'air' },
+  crow: { length: .47, shy: 8, pace: 9, beat: 4, on: 'ground' },
+  magpie: { length: .45, shy: 10, pace: 8.5, beat: 7, on: 'ground' },
+  pigeon: { length: .33, shy: 1.7, pace: 11, beat: 7, on: 'ground' },
+  sparrow: { length: .15, shy: 3.6, pace: 8.5, beat: 14, on: 'ground' },
+  tit: { length: .145, shy: 3.6, pace: 7.5, beat: 15, on: 'ground' },
+  bullfinch: { length: .165, shy: 4.6, pace: 7.5, beat: 13, on: 'ground' },
+  wagtail: { length: .185, shy: 4.5, pace: 8, beat: 11, on: 'ground' },
+  crane: { length: 1.15, shy: 34, pace: 11, beat: 2.3, on: 'ground' },
+}
+export const birdIds = Object.keys(birds)
+
+const [spring, summer, autumn, winter] = [0, 1, 2, 3]
+const awake = s => s.timeOfDay !== 'night' && s.weather !== 'thunderstorm'
+// The lakes freeze in winter, so the water birds have left by then.
+const about = {
+  drake: s => s.season !== winter && s.weather !== 'thunderstorm',
+  swan: s => s.season !== winter && s.weather !== 'thunderstorm',
+  gull: s => s.season !== winter && awake(s),
+  swift: s => s.season === summer && awake(s) && !raining(s.weather) && s.weather !== 'mist' && s.weather !== 'snow',
+  crow: awake, magpie: awake,
+  pigeon: awake,
+  sparrow: s => awake(s) && !raining(s.weather),
+  tit: s => awake(s) && !raining(s.weather) && s.season !== summer,
+  bullfinch: s => awake(s) && !raining(s.weather) && s.season === winter,
+  wagtail: s => awake(s) && !raining(s.weather) && s.season < winter && s.weather !== 'snow',
+  crane: s => awake(s) && s.season < autumn && s.weather !== 'snow',
+}
+about.duck = about.duckling = about.drake
+export const isAbout = (kind, s) => about[kind](s)
+
+// What a hand can offer them. Ducks, pigeons and sparrows know very well what bread is.
+const crumbly = new Set(['borodinsky', 'darnitsky', 'nareznoy', 'bulochka', 'vatrushka', 'solomka', 'semechki', 'fire-bread', 'pryanik'])
+export const crumbs = food => crumbly.has(food)
+export const beggars = new Set(['drake', 'duck', 'duckling', 'pigeon', 'sparrow'])
+
+// Flocks on the water, close enough to the bank to be seen from there. `water` gives the
+// level and the depth at a spot, or nothing on land.
+export function waterFlocks(lakes, water) {
+  const flocks = [], deep = (x, z) => water(x, z)?.depth > .25
+  lakes.forEach(([, ring], lake) => {
+    let area = 0
+    ring.forEach(([a, b], i) => {
+      const [c, d] = ring[(i || ring.length) - 1]
+      area += (c * b - a * d) / 2
+    })
+    const size = abs(area)
+    if (size < 900) return
+    const groups = min(9, 1 + floor(size / 16000))
+    for (let n = 0; n < groups; n++) {
+      // From some way along the bank, straight out until there is room to swim.
+      for (let go = 0; go < 14; go++) {
+        const i = floor(hash(lake, n * 31 + go, 201) * ring.length), [a, b] = ring[i], [c, d] = ring[(i + 1) % ring.length]
+        const long = hypot(c - a, d - b) || 1, out = 6 + 13 * hash(lake, n * 31 + go, 202), side = area > 0 ? -1 : 1, t = hash(lake, n * 31 + go, 203)
+        const x = a + (c - a) * t + side * (d - b) / long * out, z = b + (d - b) * t - side * (c - a) / long * out
+        const free = r => [0, 1, 2, 3, 4, 5].every(k => deep(x + r * cos(k * PI / 3), z + r * sin(k * PI / 3)))
+        if (!deep(x, z) || !free(3) || flocks.some(f => hypot(f.x - x, f.z - z) < 60)) continue
+        flocks.push({ x, z, level: water(x, z).level, id: `w${lake}.${n}`, seed: hash(x, z, 204), size })
+        break
+      }
+    }
+  })
+  // One pair of swans keeps to the nearest wide lake.
+  const wide = flocks.filter(f => f.size > 60000).sort((a, b) => hypot(a.x, a.z) - hypot(b.x, b.z))
+  if (wide.length) wide[0].swans = true
+  return flocks
+}
+// Who swims in a flock. Drakes and ducks stay in pairs in spring, in summer some ducks
+// lead a brood, and in autumn they gather before they leave.
+export function crew(flock, season) {
+  const { seed, swans } = flock
+  if (swans) return ['swan', 'swan']
+  if (season === summer) return seed < .55 ? ['duck', ...Array(5 + floor(seed * 7)).fill('duckling')] : ['drake', 'duck', 'drake'].slice(0, 2 + floor(seed * 1.6))
+  const pairs = season === autumn ? 2 + floor(seed * 3) : 1 + floor(seed * 2)
+  return Array.from({ length: pairs * 2 }, (_, i) => i % 2 ? 'duck' : 'drake')
+}
+// Gulls over the larger lakes, and swifts round the blocks of flats.
+export function gulls(lakes) {
+  const out = []
+  lakes.forEach(([level, ring], lake) => {
+    const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]), wide = Math.max(...xs) - Math.min(...xs), deep = Math.max(...zs) - Math.min(...zs)
+    if (wide * deep < 24000) return
+    const count = min(6, 1 + floor(wide * deep / 60000))
+    for (let n = 0; n < count; n++) {
+      // They keep near the banks, where people are.
+      const [x, z] = ring[floor(hash(lake, n, 211) * ring.length)]
+      out.push({ x, z, level, id: `g${lake}.${n}`, seed: hash(lake, n, 212), count: 1 + floor(3 * hash(lake, n, 213)) })
+    }
+  })
+  return out
+}
+
+export function swifts(roofs) {
+  const out = []
+  for (const [x, z] of roofs) if (out.every(p => hypot(p.x - x, p.z - z) > 130)) out.push({ x, z, id: `s${out.length}`, seed: hash(x, z, 214), count: 4 + floor(5 * hash(x, z, 215)) })
+  return out
+}
+
+// Birds on the ground: at most one flock in each square of this size.
+export const block = 38
+const habits = [
+  // By the shops and blocks of flats, by the houses, in the meadows, by the water and at
+  // the edge of a wood:
+  // [kind, how likely, from, to].
+  { place: 'square', list: [['pigeon', .19, 4, 10], ['sparrow', .2, 4, 8], ['crow', .07, 1, 2], ['wagtail', .06, 1, 2], ['bullfinch', .14, 3, 6]] },
+  { place: 'yard', list: [['sparrow', .2, 4, 8], ['crow', .1, 1, 3], ['magpie', .1, 1, 2], ['wagtail', .1, 1, 2], ['tit', .09, 2, 4], ['bullfinch', .2, 3, 6]] },
+  { place: 'meadow', list: [['crow', .14, 1, 4], ['magpie', .07, 1, 2], ['wagtail', .06, 1, 1]] },
+  { place: 'shore', list: [['wagtail', .34, 1, 2], ['crow', .16, 1, 2], ['bullfinch', .1, 2, 5]] },
+  { place: 'wood', list: [['tit', .1, 2, 4], ['magpie', .04, 1, 2], ['bullfinch', .13, 2, 5]] },
+]
+const byPlace = Object.fromEntries(habits.map(({ place, list }) => [place, list]))
+// `place(x, z)` names the kind of ground, or nothing where a bird could not stand.
+export function groundFlock(i, j, s, place) {
+  for (let go = 0; go < 5; go++) {
+    const x = (i + .1 + .8 * hash(i, j, 221 + go)) * block, z = (j + .1 + .8 * hash(i, j, 231 + go)) * block, where = place(x, z)
+    if (!where) continue
+    let roll = hash(i, j, 241)
+    for (const [kind, odds, least, most] of byPlace[where]) {
+      if (!isAbout(kind, s)) continue
+      if ((roll -= odds) < 0) return { kind, x, z, where, id: `${i}.${j}`, seed: hash(i, j, 242), count: least + floor((most - least + 1) * hash(i, j, 243)) }
+    }
+    return
+  }
+}
+
+// A pair of cranes walks in the middle of a wide meadow, away from the houses but not
+// so far that nobody would ever find them. `lush` is
+// 1 where the grass is thickest.
+export function cranePair(lush) {
+  let best = null, most = 0
+  for (let x = -1500; x < 1300; x += 50) for (let z = -1000; z < 1300; z += 50) {
+    let sum = 0
+    for (let k = 0; k < 9; k++) sum += lush(x + 38 * (k % 3 - 1), z + 38 * (floor(k / 3) - 1))
+    sum -= hypot(x, z) / 1100
+    if (sum > most) {
+      most = sum
+      best = { x, z }
+    }
+  }
+  return best && most > 5 ? { kind: 'crane', ...best, where: 'meadow', id: 'cranes', seed: .4, count: 2 } : null
+}
+
+// In autumn cranes pass over high up in a wedge, on their way south, and in spring they
+// come back. The clock is shared, so friends see the same wedge.
+const every = 420, crossing = 95
+export function wedge(clock, s) {
+  if (s.season !== autumn && s.season !== spring || !awake(s) || raining(s.weather) || s.weather === 'mist' || s.weather === 'snow') return
+  const n = floor(clock / every), t = clock - n * every
+  if (t > crossing) return
+  const count = 13 + 2 * floor(6 * hash(n, 3, 261)), way = (s.season === autumn ? PI * 1.2 : PI * .2) + .5 * (hash(n, 5, 262) - .5)
+  return { n, count, way, along: (t / crossing - .5) * 1150, aside: 190 * (hash(n, 7, 263) - .5), height: 85 + 30 * hash(n, 9, 264), t }
+}
+// Where each bird of the wedge keeps, behind the first one. One side is longer.
+export function inWedge(i, clock) {
+  const side = i % 2 ? 1 : -1, row = ceil(i / 2) + (side > 0 && i > 8 ? 1 : 0)
+  return [side * row * 2.6 + .5 * sin(.5 * clock + 2 * i), -row * 3.1 + .6 * sin(.37 * clock + 5 * i), .5 * sin(.6 * clock + i)]
+}

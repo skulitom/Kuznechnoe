@@ -2809,6 +2809,7 @@ async function start() {
     sound: ambience.firework, send: shot => friends.launchRocket(shot) })
   const groundSeen = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? drawnGround(world.surfaces, x, y, z) : undefined
   world?.cats.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: groundSeen, aloft: () => player.onRoof || player.climbing })
+  world?.birds.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface })
   petards = crackerPlay({ s, player, bag, rooms, reduced, spent: () => take(null), force: () => tosses?.force ?? 0,
     sound: ambience.cracker, send: shot => friends.throwCracker(shot),
     drawn: groundSeen })
@@ -3018,6 +3019,10 @@ async function start() {
     if (world?.snakes.step(s, dt, friends.others)) dirty = true
     if (world?.snakes.noticed) bag.unlock('snake')
     if (world?.insects.step(s, dt, friends.others, wild) && !world.software && (world.insects.close || time - lastFrame > 28)) dirty = true
+    // The clock on the wall is the same for everybody, and so is what passes high above.
+    if (world?.birds.step(s, dt, friends.others, Date.now() / 1000) && !world.software && (world.birds.close || time - lastFrame > 28)) dirty = true
+    if (world) ambience.birds(world.birds)
+    if (world?.birds.mirrored) world.ripple(time)
     if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof)
     if (world?.tv.on) world.tv.update(s, !ambience.enabled, tapeFailed)
     if (flight) {
@@ -3178,6 +3183,7 @@ async function start() {
               cats: world.cats.locations(s),
               snakes: world.snakes.status(s),
               insects: world.insects.status(s),
+              birds: world.birds.status(s),
               shop: sunStatus(s) ?? { inside: inShop(x, z), door: s.doorSlide || 0, action: doorAction(s) || null },
               velocity: player.velocity(),
               mouseLocked: document.pointerLockElement === canvas,

@@ -98,6 +98,9 @@ import { thickets } from './thickets.js'
 import { grassSnakes } from './snakes.js'
 import { betweenHouses, flowerHeads } from './flowerHeads.js'
 import { insects as smallWings } from './insects.js'
+import { cranePair, gulls, swifts, waterFlocks } from './birdPlan.js'
+import { flocks } from './birds.js'
+import { birdView } from './birdView.js'
 import { insectView } from './insectView.js'
 import { plantAtlas } from './plantAtlas.js'
 import { snakeView } from './snakeView.js'
@@ -637,6 +640,35 @@ export async function createWorld(canvas, townData, progress) {
     ground: floor, clear: betweenHouses(data.buildings), breeze, reduced,
   })
   const showInsects = insectView(scene)
+  // Birds keep to the lakes, the paths and the yards. In tall grass nobody would see them.
+  const busy = houseDistance(data.buildings.filter(b => ['apartments', 'retail', 'commercial', 'train_station', 'kiosk', 'supermarket'].includes(b[2])))
+  const nearHouse = houseDistance(data.buildings), ringOf = [[9, 0], [-9, 0], [0, 9], [0, -9]]
+  function birdGround(x, z, bird) {
+    if (lakeAt(x, z) || streams.inside(x, z, .2) || railLines.blocked(x, z, null, .6)) return
+    const kind = landKind(x, z), path = trodden.blocked(x, z, null, .1)
+    if (kind === 5 || !path && bird !== 'crane' && fieldGround.lush(x, z) > .3) return
+    if (ringOf.some(([a, b]) => lakeAt(x + a, z + b))) return 'shore'
+    if (kind === 1 || kind === 9) return woods.trunk(x, z, 9) > .8 ? 'wood' : undefined
+    return kind !== 6 && busy(x, z) < 30 ? 'square' : nearHouse(x, z) < 30 ? 'yard' : 'meadow'
+  }
+  const middle = ring => [0, 1].map(k => ring.reduce((sum, p) => sum + p[k], 0) / ring.length)
+  const birds = flocks({
+    ponds: waterFlocks(data.lakes, lakeAt), soaring: gulls(data.lakes), roofs: swifts(data.buildings.filter(b => b[2] === 'apartments').map(b => middle(b[1]))),
+    cranes: cranePair((x, z) => landKind(x, z) === 8 && nearHouse(x, z) > 45 && !lakeAt(x, z) ? fieldGround.lush(x, z) : 0),
+    where: birdGround, water: lakeAt, ground: floor, clear: betweenHouses(data.buildings), reduced,
+    crown(x, z, r) {
+      let best = null, least = r
+      everyTree.each(x, z, r, (a, b, tall) => {
+        const d = Math.hypot(a - x, b - z)
+        if (d < 6 || d > least || tall < 6) return
+        least = d
+        best = { x: a, z: b, y: floor(a, b) + .66 * tall }
+      })
+      return best
+    },
+  })
+  const showBirds = birdView(scene)
+  let rippled = 0
   const cats = neighbourhoodCats(scene, H, trodden)
   walks.clear() // Only the packed GPU data is needed after planting.
   const spray = sprayView(scene, camera, H, partySize - 1)
@@ -834,6 +866,7 @@ export async function createWorld(canvas, townData, progress) {
     if (mode === 'walk') showWoodFloor.draw(reduced ? 0 : time)
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
+    showBirds(mode === 'walk' && !at ? birds.list : [], birds.scraps, camera, floor)
     grassVisibility(camera)
     field.draw(camera, mode === 'walk' ? [state, ...others] : [])
     sedge(camera)
@@ -942,6 +975,7 @@ export async function createWorld(canvas, townData, progress) {
     cats,
     snakes,
     insects,
+    birds,
     tv,
     monitor,
     ship,
@@ -973,6 +1007,12 @@ export async function createWorld(canvas, townData, progress) {
     // The mirror is kept while only the ripples move. A friend moving in the
     // water needs a new one.
     reflect: () => lake.refresh(),
+    // Birds on the water: again, but only where the water is in sight.
+    ripple(time) {
+      if (software || time - rippled < (small ? 130 : 70)) return
+      rippled = time
+      lake.relight()
+    },
     splash: event => (showSplash ??= splashView(scene, reduced)).add(event),
     get splashing() { return !!showSplash?.moving(drawnAt) },
     get sloshing() { return flow.lively },
