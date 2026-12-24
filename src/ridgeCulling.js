@@ -192,11 +192,13 @@ export function ridgeCulling(scene, renderer, sun, heights, houses) {
     const dx = Math.max(0, min.x - x, x - max.x), dz = Math.max(0, min.z - z, z - max.z)
     return Math.hypot(dx, dz) > reach + 2 * slack
   }
-  // The renderer asks this for the things that are not in any batch. The answer holds until
-  // the revision changes.
+  // The renderer asks this for whatever stands still. The answer holds until the revision changes.
   const land = {
     get revision() { return active && !renderer.getRenderTarget() ? revision : 0 },
-    hidden: horizon.hidden,
+    hidden(box, mesh) {
+      const reach = reaches[mesh.hillAt]
+      return !!reach && beyond(box, reach(height, zoom)) || horizon.hidden(box)
+    },
   }
   return Object.assign((eye, tall = 0, closer = 1) => {
     active = !!eye
